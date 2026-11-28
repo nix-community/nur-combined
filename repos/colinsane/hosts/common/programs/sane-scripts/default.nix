@@ -4,50 +4,9 @@
   pkgs,
   ...
 }:
-let
-  declPackageSet = pkgs: {
-    packageUnwrapped = null;
-    suggestedPrograms = pkgs;
-  };
-in
 {
   sane.programs = {
-    "sane-scripts.bittorrent" = declPackageSet [
-      "sane-scripts.bt-add"
-      "sane-scripts.bt-rm"
-      "sane-scripts.bt-search"
-      "sane-scripts.bt-show"
-    ];
-    "sane-scripts.dev" = declPackageSet [
-      # "sane-scripts.clone"  # TODO: make `sane_clone` a shell alias
-      # "sane-scripts.dev-cargo-loop"
-      "sane-scripts.profile"
-    ];
-    "sane-scripts.cli" = declPackageSet [
-      "sane-scripts.date-set"
-      "sane-scripts.find-dotfiles"
-      "sane-scripts.ip-check"
-      "sane-scripts.private-do"
-      "sane-scripts.private-unlock"
-      "sane-scripts.rcp"
-      "sane-scripts.reboot"
-      "sane-scripts.reclaim-boot-space"
-      "sane-scripts.reclaim-disk-space"
-      "sane-scripts.secrets-dump"
-      "sane-scripts.secrets-update-keys"
-      "sane-scripts.shutdown"
-      "sane-scripts.sudo-redirect"
-      "sane-scripts.tag-media"
-      "sane-scripts.vpn"
-      "sane-scripts.which"
-      "sane-scripts.wipe"
-    ];
-    "sane-scripts.sys-utils" = declPackageSet [
-      "sane-scripts.ip-port-forward"
-      "sane-scripts.sync-music"
-    ];
-
-    "sane-scripts.bt-add".sandbox = {
+    "sane-bt-add".sandbox = {
       method = "bunpen";
       autodetectCliPaths = "existing"; # for adding a .torrent from disk
       net = "clearnet";
@@ -55,21 +14,21 @@ in
       extraPaths = [ "/run/secrets/transmission_passwd" ];
     };
 
-    "sane-scripts.bt-rm".sandbox = {
+    "sane-bt-rm".sandbox = {
       method = "bunpen";
       net = "clearnet";
       # TODO: migrate `transmission_passwd` to `secrets` api
       extraPaths = [ "/run/secrets/transmission_passwd" ];
     };
 
-    "sane-scripts.bt-search".sandbox = {
+    "sane-bt-search".sandbox = {
       method = "bunpen";
       net = "clearnet";
       # TODO: migrate `jackett_apikey` to `secrets` api
       extraPaths = [ "/run/secrets/jackett_apikey" ];
     };
 
-    "sane-scripts.bt-show".sandbox = {
+    "sane-bt-show".sandbox = {
       method = "bunpen";
       net = "clearnet";
       # TODO: migrate `transmission_passwd` to `secrets` api
@@ -79,16 +38,16 @@ in
     # the idea of this script is to `cd` into a fresh clone...
     # but that's an ephemeral operation that would be lost when the sandbox closes.
 
-    "sane-scripts.clone".packageUnwrapped =
-      (pkgs.sane-scripts.override {
+    "sane-clone".packageUnwrapped =
+      (pkgs.sane-clone.override {
         nix = config.sane.programs.nix.packageUnwrapped;
-      }).clone.overrideAttrs
+      }).overrideAttrs
         {
           dontCheckPackageConsistency = true;
         };
-    "sane-scripts.clone".sandbox.method = null; # TODO: sandbox
+    "sane-clone".sandbox.method = null; # TODO: sandbox
 
-    "sane-scripts.date-set".sandbox = {
+    "sane-date-set".sandbox = {
       method = "bunpen";
       whitelistSystemctl = true;
       # TODO: with the right polkit integration, wouldn't need superuser privs
@@ -98,7 +57,7 @@ in
       tryKeepUsers = true;
     };
 
-    "sane-scripts.dev-cargo-loop".sandbox = {
+    "sane-dev-cargo-loop".sandbox = {
       net = "clearnet";
       whitelistPwd = true;
       extraHomePaths = [
@@ -110,7 +69,7 @@ in
       ];
     };
 
-    "sane-scripts.profile".sandbox = {
+    "sane-profile".sandbox = {
       # should maybe be unconfined instead, since it runs a user program?
       autodetectCliPaths = "existing";
       extraPaths = [
@@ -118,7 +77,7 @@ in
       ];
     };
 
-    "sane-scripts.find-dotfiles".sandbox = {
+    "sane-find-dotfiles".sandbox = {
       method = "bunpen";
       extraHomePaths = [
         "/"
@@ -127,14 +86,14 @@ in
       ];
     };
 
-    "sane-scripts.ip-check".sandbox = {
+    "sane-ip-check".sandbox = {
       method = "bunpen";
       net = "all";
     };
 
-    "sane-scripts.ip-port-forward" = { };
+    "sane-ip-port-forward" = { };
 
-    "sane-scripts.private-do".sandbox = {
+    "sane-private-do".sandbox = {
       # because `mount` is a cap_sys_admin syscall, there's no great way to mount stuff dynamically like this.
       # instead, we put ourselves in a mount namespace, do the mount, and drop into a shell or run a command.
       # this actually has an OK side effect, that the mount isn't shared, and so we avoid contention/interleaving that would cause the ending `umount` to fail.
@@ -147,7 +106,7 @@ in
       extraPaths = [ "/" ];
     };
 
-    "sane-scripts.private-unlock" = {
+    "sane-private-unlock" = {
       suggestedPrograms = [ "systemctl" ];
       sandbox.extraPaths = [ "/run/gocryptfs" ];
       sandbox.whitelistSystemctl = true;
@@ -156,16 +115,16 @@ in
       '';
     };
 
-    "sane-scripts.reclaim-boot-space".sandbox = {
+    "sane-reclaim-boot-space".sandbox = {
       method = "bunpen";
       extraPaths = [ "/boot" ];
     };
 
-    "sane-scripts.rcp".sandbox.enable = false; # it's just a thin wrapper around rsync, which is already sandboxed
+    "sane-rcp".sandbox.enable = false; # it's just a thin wrapper around rsync, which is already sandboxed
     # but make sure rsync is always on PATH, so that we actually do get sandboxing :)
-    "sane-scripts.rcp".suggestedPrograms = [ "rsync" ];
+    "sane-rcp".suggestedPrograms = [ "rsync" ];
 
-    "sane-scripts.reboot".sandbox = {
+    "sane-reboot".sandbox = {
       method = "bunpen";
       whitelistSystemctl = true;
       capabilities = [
@@ -174,14 +133,14 @@ in
       tryKeepUsers = true; # allow `sudo sane-reboot`, for the case where the service manager is unreachable
     };
 
-    "sane-scripts.reclaim-disk-space".packageUnwrapped =
-      (pkgs.sane-scripts.override {
+    "sane-reclaim-disk-space".packageUnwrapped =
+      (pkgs.sane-reclaim-disk-space.override {
         nix = config.sane.programs.nix.packageUnwrapped;
-      }).reclaim-disk-space.overrideAttrs
+      }).overrideAttrs
         {
           dontCheckPackageConsistency = true;
         };
-    "sane-scripts.reclaim-disk-space".sandbox = {
+    "sane-reclaim-disk-space".sandbox = {
       method = "bunpen";
       extraPaths = [ "/nix/var/nix" ];
       capabilities = [
@@ -191,47 +150,47 @@ in
       tryKeepUsers = true;
     };
 
-    "sane-scripts.secrets-dump".sandbox.extraHomePaths = [
+    "sane-secrets-dump".sandbox.extraHomePaths = [
       ".config/sops"
       "knowledge/secrets"
     ];
-    "sane-scripts.secrets-dump".suggestedPrograms = [
+    "sane-secrets-dump".suggestedPrograms = [
       "gnugrep"
       "oath-toolkit"
       "sops"
     ];
     # sane-secrets-update-keys is a thin wrapper around sops + some utilities.
     # a bit excessive sandboxing the whole thing even when the utils are sandboxed, eh.
-    "sane-scripts.secrets-update-keys".sandbox.autodetectCliPaths = "existing";
-    "sane-scripts.secrets-update-keys".suggestedPrograms = [
+    "sane-secrets-update-keys".sandbox.autodetectCliPaths = "existing";
+    "sane-secrets-update-keys".suggestedPrograms = [
       "sops"
     ];
 
-    "sane-scripts.shutdown".sandbox = {
+    "sane-shutdown".sandbox = {
       method = "bunpen";
       whitelistSystemctl = true;
     };
 
-    "sane-scripts.stop-all-servo".sandbox = {
+    "sane-stop-all-servo".sandbox = {
       whitelistSystemctl = true;
     };
 
     # if `tee` isn't trustworthy we have bigger problems
-    "sane-scripts.sudo-redirect".sandbox.enable = false;
+    "sane-sudo-redirect".sandbox.enable = false;
 
-    "sane-scripts.sync-music" = { };
-    "sane-scripts.sync-from-iphone".sandbox.method = null; # TODO
+    "sane-sync-music" = { };
+    "sane-sync-from-iphone".sandbox.method = null; # TODO
 
-    "sane-scripts.tag-media".suggestedPrograms = [
+    "sane-tag-media".suggestedPrograms = [
       "exiftool" # for (slightly) better sandboxing than default exiftool
     ];
-    "sane-scripts.tag-media".sandbox = {
+    "sane-tag-media".sandbox = {
       method = "bunpen";
       autodetectCliPaths = "existing";
       whitelistPwd = true; # for music renaming
     };
 
-    "sane-scripts.vpn".fs = lib.foldl' (
+    "sane-vpn".fs = lib.foldl' (
       acc: vpn:
       let
         vpnCfg = config.sane.vpn."${vpn}";
@@ -252,24 +211,24 @@ in
         ".config/sane-vpn/default".symlink.text = vpn;
       })
     ) { } (builtins.attrNames config.sane.vpn);
-    "sane-scripts.vpn".sandbox = {
+    "sane-vpn".sandbox = {
       enable = false; # `sane-vpn do ...` wraps arbitrary commands; can't sandbox
       # method = "bunpen";
       # net = "all";
       # capabilities = [ "net_admin" ];
       # extraHomePaths = [ ".config/sane-vpn" ];
     };
-    "sane-scripts.vpn".suggestedPrograms = [
+    "sane-vpn".suggestedPrograms = [
       "gnugrep"
       "gnused"
       "iproute2"
       "nmcli"
-      "sane-scripts.ip-check"
+      "sane-ip-check"
     ];
 
-    "sane-scripts.which" = { };
+    "sane-which" = { };
 
-    "sane-scripts.wipe".sandbox = {
+    "sane-wipe".sandbox = {
       method = "bunpen";
       whitelistDbus.user.call."org.freedesktop.secrets" = "*"; # for `secret-tool` (TODO: reduce)
       whitelistSystemctl = true;
@@ -300,6 +259,6 @@ in
         ".persist/private/.mozilla"
       ];
     };
-    "sane-scripts.wipe".suggestedPrograms = [ "pkill" ];
+    "sane-wipe".suggestedPrograms = [ "pkill" ];
   };
 }

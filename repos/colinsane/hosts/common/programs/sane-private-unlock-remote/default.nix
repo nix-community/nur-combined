@@ -17,7 +17,7 @@ in
     ];
     sandbox.whitelistSsh = true;
     suggestedPrograms = [
-      "sane-scripts.secrets-dump"
+      "sane-secrets-dump"
       "ssh"
     ];
 

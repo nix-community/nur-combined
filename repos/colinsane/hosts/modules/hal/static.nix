@@ -27,7 +27,7 @@ in
     sane.programs.nmcli.enableFor = { system = false; user.colin = false; };  # blocked on networkmanager -> gobject-introspection, which fails eval when hasSharedLibraries == false
     sane.programs.pulsemixer.enableFor.user.colin = false;  # fails eval when hasSharedLibraries == false
     sane.programs.python3-repl.enableFor.user.colin = false;  # blocked on python3Packages.scipy -> pythran, which fails eval when hasSharedLibraries == false
-    sane.programs."sane-scripts.vpn".enableFor.user.colin = false;  # blocked on networkmanager -> gobject-introspection, which fails eval when hasSharedLibraries == false
+    sane.programs."sane-vpn".enableFor.user.colin = false;  # blocked on networkmanager -> gobject-introspection, which fails eval when hasSharedLibraries == false
     sane.programs.tcpdump.enableFor.system = false;  # blocked on bluez -> pygobject, which fails eval when hasSharedLibraries == false
   };
 }

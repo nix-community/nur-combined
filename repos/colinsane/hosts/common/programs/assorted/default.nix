@@ -220,11 +220,30 @@ in
       "readline" # for the config
       "ripgrep" # needed as a user package so that its user-level config file can be installed
       # "rsyslog"  # KEEP THIS HERE if you want persistent logging (TODO: port to systemd, store in /var/log/...)
+      "sane-bt-add"
+      "sane-bt-rm"
+      "sane-bt-search"
+      "sane-bt-show"
+      "sane-date-set"
       "sane-deadlines"
-      "sane-scripts.bittorrent"
-      "sane-scripts.cli"
+      "sane-find-dotfiles"
+      "sane-ip-check"
+      "sane-private-do"
+      "sane-private-unlock"
+      "sane-rcp"
+      "sane-reboot"
+      "sane-reclaim-boot-space"
+      "sane-reclaim-disk-space"
+      "sane-secrets-dump"
       "sane-secrets-unlock"
+      "sane-secrets-update-keys"
+      "sane-shutdown"
+      "sane-sudo-redirect"
       "sane-sysload"
+      "sane-tag-media"
+      "sane-vpn"
+      "sane-which"
+      "sane-wipe"
       "sc-im" # CLI spreadsheet editor
       "snapper"
       "sops" # for manually viewing secrets; outside `sane-secrets` (TODO: improve sane-secrets!)
@@ -257,7 +276,9 @@ in
       "nixpkgs-hammering"
       "nixpkgs-review"
       "qmk-udev-rules"
-      "sane-scripts.dev"
+      # "sane-clone"
+      # "sane-dev-cargo-loop"
+      "sane-profile"
       "sequoia-sq" # gpg tool
       # "via"
       # "wally-cli"

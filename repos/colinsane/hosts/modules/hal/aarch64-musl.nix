@@ -16,7 +16,7 @@ in
     sane.programs.megapixels.enableFor.user.colin = false;  # 2026-05-26: blocked on perlPackages.SUPER
     sane.programs.megapixels-next.enableFor.user.colin = false;  # 2026-05-26: blocked on perlPackages.SUPER
     # sane.programs.nix.packageUnwrapped = lib.mkVMOverride pkgs.nixVersions.latest;  # 2026-05-24: `pkgsMusl.pkgsCross.aarch64-multiplatform.pkgsStatic.lixPackageSets.latest.lix` fails *at runtime*
-    sane.programs."sane-scripts.tag-media".enableFor.user.colin = false;  # 2026-05-25: blocked on `pkgsMusl.pkgsCross.aarch64-multiplatform.python3Packages.pyexiftool`
+    sane.programs."sane-tag-media".enableFor.user.colin = false;  # 2026-05-25: blocked on `pkgsMusl.pkgsCross.aarch64-multiplatform.python3Packages.pyexiftool`
     sane.programs.subversion.enableFor = { system = false; user.colin = false; };  # blocked on apr (2026-05-24)
   };
 }

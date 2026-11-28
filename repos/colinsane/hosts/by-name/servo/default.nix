@@ -23,7 +23,7 @@
   sane.programs.consoleUtils.suggestedPrograms = [
     "consoleMediaUtils"  # notably, for go2tv / casting
     "pcConsoleUtils"
-    "sane-scripts.stop-all-servo"
+    "sane-stop-all-servo"
   ];
   sane.services.dyn-dns.enable = true;
   sane.nixcache.remote-builders.desko = false;
