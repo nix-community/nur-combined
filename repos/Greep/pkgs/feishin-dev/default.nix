@@ -24,13 +24,13 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "feishin";
-  version = "1.17.0-unstable-2026-11-11";
+  version = "1.17.0-unstable-2026-11-21";
 
   src = fetchFromGitHub {
     "owner" = "jeffvli";
     "repo" = "feishin";
-    "rev" = "9182c91c525f83e8d5da3fbb4a0825a793934b28";
-    "hash" = "sha256-qHAIyYgUH83/7AiEd0RhHaIukbAWOELjhD1jFrvHNtU=";
+    "rev" = "760b7829e3c2d9c3811ac46abc36e72f30f6d42d";
+    "hash" = "sha256-EcefJfMJXShPJeNbTMQK3BZAYwBL5kiIzE9sAhU8WGg=";
   };
 
   __structuredAttrs = true;
@@ -47,7 +47,7 @@ buildNpmPackage (finalAttrs: {
       src
       ;
     fetcherVersion = 4;
-    hash = "sha256-lrtoO2t/0TRbQu+CAhCp4BDoyrCvpP8LdBu7nGt99wc=";
+    hash = "sha256-w7gm0yMir6s+Vzx1ZE1TKFQf2DwI/Y8HCJVSXQSBftQ=";
   };
 
   env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
