@@ -31,7 +31,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "qsvenc";
-  version = "8.38";
+  version = "8.39";
 
   hardeningDisable = [ "all" ];
 
@@ -39,7 +39,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "rigaya";
     repo = "QSVEnc";
     tag = finalAttrs.version;
-    hash = "sha256-bdWB3jkh2TbHcm4YVqHa6e8KYITYr2usQBzK4xkv0jY=";
+    hash = "sha256-gRXYaLq4WjH3SP2xh/DpqUu2r15Ce/0kwnZ8gPm6eDU=";
     fetchSubmodules = true;
   };
 
