@@ -1,5 +1,5 @@
 schema = 4
-go = '1.25.5'
+go = '1.26.0'
 
 [mod]
   [mod.'filippo.io/age']
@@ -95,8 +95,8 @@ go = '1.25.5'
     hash = 'sha256-IDHJRFe/stX8k4dfxcByfC+qUOtPR9eTeIVpI8MMKzo='
 
   [mod.'github.com/database64128/tfo-go/v2']
-    version = 'v2.3.3'
-    hash = 'sha256-PM1kHLXD62DwiFOwkHYbxKAtwieRrGU6Gj8KLZ0ym8E='
+    version = 'v2.4.2'
+    hash = 'sha256-B57C+eNNGT5esG1i8K7WcOkOdqB+tZ0hO9tAeXozXeE='
 
   [mod.'github.com/dblohm7/wingoes']
     version = 'v0.0.0-20240119213807-a09d6be7affa'
@@ -515,8 +515,8 @@ go = '1.25.5'
     hash = 'sha256-MxonKnjbJMK4+XNBoJmo7vcFZpFw6l8KyhWYCJ+MXG4='
 
   [mod.'github.com/sagernet/sing']
-    version = 'v0.9.7-0.20261125120655-610c8699131b'
-    hash = 'sha256-7ui+XRmyhbQTnym2cfPev3GHWNobevuyLpJbFU3wP7Y='
+    version = 'v0.9.7-0.20261127131305-db09250ecaed'
+    hash = 'sha256-OnaME5SyerCV0d7vavwD30rRlh9+mUlk0JBtiy9Q/hs='
 
   [mod.'github.com/sagernet/sing-cloudflared']
     version = 'v0.1.4-0.20261125132439-71e2e5ed8ed0'
@@ -707,8 +707,8 @@ go = '1.25.5'
     hash = 'sha256-VZjl0fAM0p/nI81zh+pdBjzxFupx0UcKYXBBpL2ZS7k='
 
   [mod.'golang.org/x/sys']
-    version = 'v0.47.0'
-    hash = 'sha256-TpbRyWWqHjddP6QzUgAbaLd2EE0S+GYNRUIDJd18r98='
+    version = 'v0.49.0'
+    hash = 'sha256-/1S3yy3in72ygZT1CKymvOzJZqCMYiGSqZDfvSyB3LI='
 
   [mod.'golang.org/x/term']
     version = 'v0.45.0'

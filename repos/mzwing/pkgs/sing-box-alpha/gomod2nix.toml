@@ -91,8 +91,8 @@ go = '1.26.11'
     hash = 'sha256-IDHJRFe/stX8k4dfxcByfC+qUOtPR9eTeIVpI8MMKzo='
 
   [mod.'github.com/database64128/tfo-go/v2']
-    version = 'v2.3.3'
-    hash = 'sha256-PM1kHLXD62DwiFOwkHYbxKAtwieRrGU6Gj8KLZ0ym8E='
+    version = 'v2.4.2'
+    hash = 'sha256-B57C+eNNGT5esG1i8K7WcOkOdqB+tZ0hO9tAeXozXeE='
 
   [mod.'github.com/dblohm7/wingoes']
     version = 'v0.0.0-20260526185140-fb298caac7ca'
@@ -519,8 +519,8 @@ go = '1.26.11'
     hash = 'sha256-GT/gGkJlmpLU8AbTkxiiQXacrMl8tydfJt7UzkNhPzc='
 
   [mod.'github.com/sagernet/sing']
-    version = 'v0.9.7-0.20261125122036-9b11dbe28a7d'
-    hash = 'sha256-jDD2dycKlm0ue9KOU3y4TYWQNAPnQksgRh8WzXRqc4Q='
+    version = 'v0.9.7-0.20261127131308-bbcd8ecc42a3'
+    hash = 'sha256-gTQbdvojrEpguz1wEb2IFrFbZxU7ezJ1JaJYzbTqZro='
 
   [mod.'github.com/sagernet/sing-anytls']
     version = 'v0.0.0-20261124060518-f3865241cc12'

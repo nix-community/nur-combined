@@ -3,12 +3,12 @@
 { fetchzip }:
 
 let
-  version = "1.6.4";
-  rev = "v1.6.4";
-  npmDepsHash = "sha256-8Jj2u885Qsv/FOwxJbIovFWcMVkOQl2ata+CN1qs/m4=";
+  version = "1.6.5";
+  rev = "v1.6.5";
+  npmDepsHash = "sha256-ERr9hU0HbFrA1pjqmmL5tBpM8NDAWELVdjyZfTvMh+c=";
   src = fetchzip {
-    url = "https://codeload.github.com/colbymchenry/codegraph/tar.gz/v1.6.4";
-    hash = "sha256-V0Q/tivtO64vYkFOeWFXu1gGZCIAAtiT1Htz5xNkFns=";
+    url = "https://codeload.github.com/colbymchenry/codegraph/tar.gz/v1.6.5";
+    hash = "sha256-/T1j45AImOwsKVqQFjLoO+EV18omjvNIvF2Jdk0wWT8=";
     extension = "tar.gz";
   };
 in
