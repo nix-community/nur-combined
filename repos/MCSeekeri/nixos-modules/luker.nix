@@ -151,18 +151,14 @@ in
             ++ f cfg.listenAddressIPv4 "listenAddressIPv4"
             ++ f cfg.listenAddressIPv6 "listenAddressIPv6"
             ++ f cfg.whitelist "whitelist"
-            ++ [
-              "--serverPluginsPath=%S/SillyTavern/plugins"
-              "--globalExtensionsPath=%S/SillyTavern/extensions"
-            ]
           );
         User = cfg.user;
         Group = cfg.group;
         Restart = "always";
-        StateDirectory = "SillyTavern";
+        StateDirectory = "Luker";
         StateDirectoryMode = "0700";
         BindReadOnlyPaths = [
-          "/var/lib/SillyTavern/scaffold:${cfg.package}/lib/node_modules/@funnycups/luker/default/scaffold"
+          "/var/lib/Luker/scaffold:${cfg.package}/lib/node_modules/@funnycups/luker/default/scaffold"
         ];
         CapabilityBoundingSet = [ "" ];
         LockPersonality = true;
@@ -205,33 +201,37 @@ in
     users.groups.${cfg.group} = lib.mkIf (cfg.group == defaultGroup) { };
 
     systemd.tmpfiles.settings.luker = {
-      "/var/lib/SillyTavern/data".d = {
+      "/var/lib/Luker".d = {
         mode = "0700";
         inherit (cfg) user group;
       };
-      "/var/lib/SillyTavern/extensions".d = {
-        mode = "0700";
-        inherit (cfg) user group;
-      };
-      "/var/lib/SillyTavern/plugins".d = {
-        mode = "0700";
-        inherit (cfg) user group;
-      };
-      "/var/lib/SillyTavern/scaffold".d = {
+      "/var/lib/Luker/scaffold".d = {
         mode = "0700";
         inherit (cfg) user group;
       };
     }
     // lib.optionalAttrs (cfg.configFile != null) {
-      "/var/lib/SillyTavern/config.yaml"."L+" = {
+      "/var/lib/Luker/config.yaml"."L+" = {
         mode = "0600";
         argument = toString cfg.configFile;
         inherit (cfg) user group;
       };
     }
+    // lib.optionalAttrs (cfg.plugins != { }) {
+      "/var/lib/Luker/plugins".d = {
+        mode = "0700";
+        inherit (cfg) user group;
+      };
+    }
+    // lib.optionalAttrs (cfg.extensions != { }) {
+      "/var/lib/Luker/extensions/third-party".d = {
+        mode = "0700";
+        inherit (cfg) user group;
+      };
+    }
     // lib.mapAttrs' (
       name: src:
-      lib.nameValuePair "/var/lib/SillyTavern/plugins/${name}" {
+      lib.nameValuePair "/var/lib/Luker/plugins/${name}" {
         "L+" = {
           argument = toString src;
           inherit (cfg) user group;
@@ -240,7 +240,7 @@ in
     ) cfg.plugins
     // lib.mapAttrs' (
       name: src:
-      lib.nameValuePair "/var/lib/SillyTavern/extensions/${name}" {
+      lib.nameValuePair "/var/lib/Luker/extensions/third-party/${name}" {
         "L+" = {
           argument = toString src;
           inherit (cfg) user group;
