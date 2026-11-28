@@ -2,7 +2,7 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  sendmailPath ? "/run/wrappers/bin/sendmail",
+  system-sendmail,
   ...
 }:
 stdenv.mkDerivation rec {
@@ -12,8 +12,8 @@ stdenv.mkDerivation rec {
   src = fetchFromGitHub {
     owner = "vifino";
     repo = "NJE-II";
-    rev = "b1399fabe709aea91ed8a915a8489c8fd6ce630d";
-    hash = "sha256-2/XK/I5qPZ+pcBdRf8dbx8gX6S1f3Cyp9xoOxaPAlOQ=";
+    rev = "fe88594f65d153f26180d4f83a7f8e4f3200eba1";
+    hash = "sha256-aJULdbHnK7v86OD7SK4m4b8BBXSwjC15YtUd7DgBDoo=";
   };
 
   postPatch = ''
@@ -23,7 +23,7 @@ stdenv.mkDerivation rec {
       --replace-fail "/usr/local/nje/var/spool/bitnet/" "/var/spool/bitnet/"
 
     substituteInPlace mailify.c mailify.sh \
-      --replace-fail "/usr/lib/sendmail" "${sendmailPath}"
+      --replace-fail "/usr/lib/sendmail" "${system-sendmail}/bin/sendmail"
 
     substituteInPlace mailify.sh bmail.sh \
       --replace-fail "/usr/tmp" "/var/tmp"
