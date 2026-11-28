@@ -7,9 +7,9 @@
 }:
 let
   pname = "qwen-code";
-  version = "0.28.7";
-  srcHash = "sha256-O9gFQsNmD8wH+cmHqtfe3Im4VkMhWD0Xv41UONU2pvY=";
-  npmDepsHash = "sha256-YknRLUPLcoYDNmls42SVz++X9VEcqz+5dORBldyhPLI=";
+  version = "0.29.0";
+  srcHash = "sha256-xMRTJn2VkpqOv2hNwWSOpve68QTtWs0xCFAxFaCpZj4=";
+  npmDepsHash = "sha256-MvjH6HUB1Pk4feo1WLXTYK2OJiUkGd5znRECCuhlj5c=";
 
   src = runCommand "gemini-cli-src-with-lock" { } ''
     mkdir -p $out
