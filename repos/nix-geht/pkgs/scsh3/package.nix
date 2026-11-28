@@ -49,11 +49,11 @@
 in
   stdenv.mkDerivation (finalAttrs: {
     pname = "scsh3";
-    version = "3.18.77";
+    version = "3.18.84";
 
     src = fetchurl {
       url = "https://www.openscdp.org/download/scsh3/scsh-${finalAttrs.version}.zip";
-      hash = "sha256-HloGW3iIpmCgiJVtEQzlU56Ft2zzw/AutX5NMQS88oA=";
+      hash = "sha256-b8Ss6xwWl1ydQ/sSV5WMFLOJKbNS6UBwuKeEvNISlXA=";
     };
 
     sourceRoot = "scsh-${finalAttrs.version}";
