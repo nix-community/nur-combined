@@ -7,17 +7,17 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "luker";
-  version = "2.8.0";
+  version = "2.9.0";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "funnycups";
     repo = "Luker";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-nL3s65qSvtYAo1duagzJkI8zx2kT1dmtCuTbKAdRxlc=";
+    hash = "sha256-serpdowua0o2S77MmQvxsDTu0T5cIIUg14CJhPH0aBg=";
   };
 
-  npmDepsHash = "sha256-0iXiBigRcpxFz0Nrd7DuQJqQZpRN7p+XWeoVwEZusoY=";
+  npmDepsHash = "sha256-u8irXwQdrxUDq7l3wkxi9uNKotG24P7OnXqcNKIriAM=";
 
   npmFlags = [
     "--no-audit"
