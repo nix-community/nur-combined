@@ -19,16 +19,16 @@
   };
   baibot = {
     pname = "baibot";
-    version = "v2026.11.25.0";
+    version = "v2026.11.28.0";
     src = fetchFromGitHub {
       owner = "etkecc";
       repo = "baibot";
-      rev = "v2026.11.25.0";
+      rev = "v2026.11.28.0";
       fetchSubmodules = false;
-      sha256 = "sha256-NsGmRd7IOvksY1hfk1a1hBZIy4v+P5fj5cQESgaF9wM=";
+      sha256 = "sha256-ezPYQ4EAwe9Lz5icQf3W68N7wuZQcW6566Chq05AV3Q=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-NsGmRd7IOvksY1hfk1a1hBZIy4v+P5fj5cQESgaF9wM=/Cargo.lock";
+      lockFile = ./. + "/sha256-ezPYQ4EAwe9Lz5icQf3W68N7wuZQcW6566Chq05AV3Q=/Cargo.lock";
       outputHashes = {
 
       };
