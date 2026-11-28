@@ -162,7 +162,7 @@ in
         StateDirectory = "SillyTavern";
         StateDirectoryMode = "0700";
         BindReadOnlyPaths = [
-          "/var/lib/SillyTavern/scaffold:${cfg.package}/lib/node_modules/luker/default/scaffold"
+          "/var/lib/SillyTavern/scaffold:${cfg.package}/lib/node_modules/@funnycups/luker/default/scaffold"
         ];
         CapabilityBoundingSet = [ "" ];
         LockPersonality = true;

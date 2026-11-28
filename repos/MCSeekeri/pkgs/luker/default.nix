@@ -40,7 +40,7 @@ buildNpmPackage (finalAttrs: {
   '';
 
   postInstall = ''
-    mkdir -p $out/lib/node_modules/luker/{backups,public/scripts/extensions/third-party}
+    mkdir -p $out/lib/node_modules/@funnycups/luker/{backups,public/scripts/extensions/third-party}
   '';
 
   passthru.updateScript = nix-update-script { };
