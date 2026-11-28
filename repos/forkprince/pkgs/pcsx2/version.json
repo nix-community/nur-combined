@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "2.8.2",
   "asset": {
     "file": "pcsx2-v{version}-macos-Qt.tar.xz",
+    "hash": "sha256-PtnrQKM+rmcTQULCQlWgeb5ETwYWyilXWgSjeYH31CY=",
     "unpack": false
-  },
-  "version": "2.8.2",
-  "hash": "sha256-PtnrQKM+rmcTQULCQlWgeb5ETwYWyilXWgSjeYH31CY="
+  }
 }

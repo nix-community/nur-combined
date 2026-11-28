@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "0.3.7",
   "asset": {
     "file": "MacLean-{version}.tar.xz",
+    "hash": "sha256-2I6NwYnvDb/MqlfWGsJkjbebss54GgSfG74SRtbhrUs=",
     "unpack": false
-  },
-  "version": "0.3.7",
-  "hash": "sha256-2I6NwYnvDb/MqlfWGsJkjbebss54GgSfG74SRtbhrUs="
+  }
 }

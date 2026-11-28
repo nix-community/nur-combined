@@ -5,11 +5,11 @@
     "repo": "SpookySkeletons/proton-ge-rtsp",
     "skip_prerelease": true
   },
+  "version": "proton-rtsp-11.0-20260609-4",
   "asset": {
     "file": "{version}.tar.gz",
+    "hash": "sha256-ENLAPkz6PhqBpGibwjnWJE8NEnUnmoM81IuPQB9Ufoc=",
     "unpack": true
   },
-  "force": true,
-  "version": "proton-rtsp-11.0-20260609-4",
-  "hash": "sha256-ENLAPkz6PhqBpGibwjnWJE8NEnUnmoM81IuPQB9Ufoc="
+  "force": true
 }

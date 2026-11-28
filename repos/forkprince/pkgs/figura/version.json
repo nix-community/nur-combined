@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "1.4.2",
   "asset": {
     "file": "Figura.app.zip",
+    "hash": "sha256-LSK9Ba2vYnFMBa5rtLgvdhCUEXfdMCTd58JSrkVNomY=",
     "unpack": false
-  },
-  "version": "1.4.2",
-  "hash": "sha256-LSK9Ba2vYnFMBa5rtLgvdhCUEXfdMCTd58JSrkVNomY="
+  }
 }

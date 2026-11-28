@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "3.2.1",
   "asset": {
     "file": "Achico.app.zip",
+    "hash": "sha256-+NKY+BmmeqGwIhbVSHuo/KjK0sNfNxNbsHnrYclaxl8=",
     "unpack": false
-  },
-  "version": "3.2.1",
-  "hash": "sha256-+NKY+BmmeqGwIhbVSHuo/KjK0sNfNxNbsHnrYclaxl8="
+  }
 }

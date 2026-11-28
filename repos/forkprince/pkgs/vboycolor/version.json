@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "1.0.0-beta.12",
   "asset": {
     "file": "VBoyColor-v{version}-linux-x64.tar.gz",
+    "hash": "sha256-tgdYHlRuDjn4vB8LUecPvAadUFJToGz7nQQw5Oks0A8=",
     "unpack": true
-  },
-  "version": "1.0.0-beta.12",
-  "hash": "sha256-tgdYHlRuDjn4vB8LUecPvAadUFJToGz7nQQw5Oks0A8="
+  }
 }

@@ -5,10 +5,10 @@
     "repo": "rokartur/BetterAudio",
     "skip_prerelease": true
   },
+  "version": "26.6.2",
   "asset": {
     "file": "BetterAudio-{version}.zip",
+    "hash": "sha256-oLCKKlsEH02FibtLf0wnzy2We31+8ve/0JD0OuHwGas=",
     "unpack": false
-  },
-  "version": "26.6.2",
-  "hash": "sha256-oLCKKlsEH02FibtLf0wnzy2We31+8ve/0JD0OuHwGas="
+  }
 }

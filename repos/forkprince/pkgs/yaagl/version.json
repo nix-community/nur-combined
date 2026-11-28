@@ -5,11 +5,11 @@
     "repo": "yaagl/yet-another-anime-game-launcher",
     "skip_prerelease": true
   },
+  "version": "0.4.0",
   "asset": {
     "file": "Yaagl{0}{1}.app.tar.gz",
     "unpack": false
   },
-  "version": "0.4.0",
   "variants": {
     "gi-cn": {
       "substitutions": [

@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "0.5.1",
   "asset": {
     "file": "Nexus-Launcher-{version}-x86_64.AppImage",
+    "hash": "sha256-gsod5hcMZ6hSUT/DI8LMvNuBRiyrP8o/YUkEWUiMA8I=",
     "unpack": false
-  },
-  "version": "0.5.1",
-  "hash": "sha256-gsod5hcMZ6hSUT/DI8LMvNuBRiyrP8o/YUkEWUiMA8I="
+  }
 }

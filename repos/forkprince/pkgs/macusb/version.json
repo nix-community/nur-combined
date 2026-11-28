@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "2.6",
   "asset": {
     "file": "macUSB.{version}.dmg",
+    "hash": "sha256-Lki8XTFthZqnRCn0cVAXJufcy0/8tOOrHjbW+n3v4lQ=",
     "unpack": false
-  },
-  "version": "2.6",
-  "hash": "sha256-Lki8XTFthZqnRCn0cVAXJufcy0/8tOOrHjbW+n3v4lQ="
+  }
 }

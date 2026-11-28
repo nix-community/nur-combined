@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "1.31.0",
   "asset": {
     "file": "Supercharge.zip",
+    "hash": "sha256-rUMdMCJyuHa5f/9vj+No/FHbiXH5yr1MZ02CmCQgS3o=",
     "unpack": false
-  },
-  "version": "1.31.0",
-  "hash": "sha256-rUMdMCJyuHa5f/9vj+No/FHbiXH5yr1MZ02CmCQgS3o="
+  }
 }

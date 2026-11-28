@@ -47,7 +47,7 @@ async function single(file, { config, force }) {
 
   const hash = await getHash(url, unpack);
 
-  await update.single(file, { version, hash });
+  await update.single(file, { version, asset: { ...config.asset, hash } });
 
   console.log(`Updated to version ${version}`);
 }

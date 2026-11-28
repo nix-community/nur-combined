@@ -5,11 +5,11 @@
     "repo": "pythonlover02/Proton-Sarek",
     "skip_prerelease": true
   },
+  "version": "Proton-Sarek10-29",
   "asset": {
     "file": "{version}.tar.gz",
+    "hash": "sha256-evX7PztqFIVhugMyxWs8J6qQCglY901f8StlpwzgGqw=",
     "unpack": true
   },
-  "force": true,
-  "version": "Proton-Sarek10-29",
-  "hash": "sha256-evX7PztqFIVhugMyxWs8J6qQCglY901f8StlpwzgGqw="
+  "force": true
 }

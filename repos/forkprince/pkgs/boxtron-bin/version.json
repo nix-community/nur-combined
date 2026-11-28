@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "0.5.4",
   "asset": {
     "file": "boxtron.tar.xz",
+    "hash": "sha256-knkwNLourEp309zOmgorsdYj8lneoDSTMwsI0KCoRas=",
     "unpack": true
-  },
-  "version": "0.5.4",
-  "hash": "sha256-knkwNLourEp309zOmgorsdYj8lneoDSTMwsI0KCoRas="
+  }
 }

@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "0.2.0",
   "asset": {
     "file": "Minecraft.Bedrock.Launcher-{version}.dmg",
+    "hash": "sha256-RCuSKG2U6hVoaWomXOXQXWMuhS/PWYpYo4+uD8n4W7o=",
     "unpack": false
-  },
-  "version": "0.2.0",
-  "hash": "sha256-RCuSKG2U6hVoaWomXOXQXWMuhS/PWYpYo4+uD8n4W7o="
+  }
 }

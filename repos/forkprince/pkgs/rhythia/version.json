@@ -4,10 +4,10 @@
     "type": "github-release",
     "repo": "Rhythia/Client"
   },
+  "version": "0.2.0",
   "asset": {
     "file": "Linux.zip",
+    "hash": "sha256-RpW28u4zoxmHc4Jy1/+CZqWRYIrFjogcU1UXQqkrJiE=",
     "unpack": false
-  },
-  "version": "0.2.0",
-  "hash": "sha256-RpW28u4zoxmHc4Jy1/+CZqWRYIrFjogcU1UXQqkrJiE="
+  }
 }

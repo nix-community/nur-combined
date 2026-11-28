@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "1.32.0",
   "asset": {
     "file": "MacSai-{version}.dmg",
+    "hash": "sha256-tYKdivGFqv3BRFfp86LF5ACCvLfWGXlBP7N1Eb68SGg=",
     "unpack": false
-  },
-  "version": "1.32.0",
-  "hash": "sha256-tYKdivGFqv3BRFfp86LF5ACCvLfWGXlBP7N1Eb68SGg="
+  }
 }

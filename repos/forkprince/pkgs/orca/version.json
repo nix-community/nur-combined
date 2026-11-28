@@ -9,7 +9,6 @@
   "version": "1.4.281",
   "asset": {
     "file": "orca-macos-arm64.dmg",
-    "hash": "sha256-dMr7x9azwV1WqolgbXU6wx4uUf/kTBO2kXpqtQFMx9E="
-  },
-  "hash": "sha256-nbXk/WUg20D36OIOFtm9rdpqzwaQhqVMq6VMwhdansg="
+    "hash": "sha256-nbXk/WUg20D36OIOFtm9rdpqzwaQhqVMq6VMwhdansg="
+  }
 }

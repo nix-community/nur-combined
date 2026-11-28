@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
+  "version": "2.5.3",
   "asset": {
     "file": "OrcaSlicer_Mac_universal_V{version}.dmg",
+    "hash": "sha256-e8FimL9FL2xJfmOcfofX+RclwHWLqXgo+0goKhKa97w=",
     "unpack": false
-  },
-  "version": "2.5.3",
-  "hash": "sha256-e8FimL9FL2xJfmOcfofX+RclwHWLqXgo+0goKhKa97w="
+  }
 }
