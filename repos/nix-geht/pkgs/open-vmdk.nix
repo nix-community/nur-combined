@@ -7,13 +7,13 @@
 }:
 stdenv.mkDerivation rec {
   pname = "open-vmdk";
-  version = "0.3.7";
+  version = "0.3.13";
 
   src = fetchFromGitHub {
     owner = "vmware";
     repo = "open-vmdk";
     rev = "v${version}";
-    hash = "sha256-sxsTX6Au9YW233pkQ//g1y3412tLyDqmLX8sT3wNf2k=";
+    hash = "sha256-7mNtwpmBilkTk/ccr8nzIbkhu/fKRNMZ/vRrMdvlez8=";
   };
 
   installFlags = ["PREFIX=$(out)"];
@@ -43,7 +43,7 @@ stdenv.mkDerivation rec {
   meta = with lib; {
     description = "Assistant tool for creating Open Virtual Appliance (OVA)";
     homepage = "https://github.com/vmware/open-vmdk";
-    license = licenses.apsl20;
+    license = licenses.asl20;
     platforms = platforms.unix;
     maintainers = with maintainers; [vifino];
   };
