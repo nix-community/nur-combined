@@ -5,9 +5,10 @@
   gdk-pixbuf,
   glib,
   gtk3,
+  openssl,
   pango,
   pkg-config,
-  sqlite,
+  sqlcipher,
   zstd,
 }:
 
@@ -34,8 +35,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     gdk-pixbuf
     glib
     gtk3
+    openssl
     pango
-    sqlite
+    sqlcipher
     zstd
   ];
 

@@ -21,10 +21,11 @@
   gdk-pixbuf,
   glib,
   gtk3,
+  openssl,
   libsoup_3,
   pango,
   pipewire,
-  sqlite,
+  sqlcipher,
   wayland,
   webkitgtk_4_1,
   zstd,
@@ -79,9 +80,10 @@ stdenv.mkDerivation (finalAttrs: {
     glib
     gtk3
     libsoup_3
+    openssl
     pango
     pipewire
-    sqlite
+    sqlcipher
     webkitgtk_4_1
     zstd
   ]
@@ -115,7 +117,8 @@ stdenv.mkDerivation (finalAttrs: {
           throw "Platform not supported"
       } \
       -c.electronDist="../electron-dist" \
-      -c.electronVersion=${electron.version}
+      -c.electronVersion=${electron.version} \
+      -c.extraMetadata.autoUpdate=false
 
     runHook postBuild
   '';
