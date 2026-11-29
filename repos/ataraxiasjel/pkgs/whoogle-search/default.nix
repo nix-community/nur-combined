@@ -16,7 +16,6 @@
   stem,
   validators,
   waitress,
-  nix-update-script,
 }:
 buildPythonApplication rec {
   pname = "whoogle-search";
@@ -69,8 +68,6 @@ buildPythonApplication rec {
     validators
     waitress
   ];
-
-  passthru.updateScript = nix-update-script { };
 
   meta = with lib; {
     description = "A self-hosted, ad-free, privacy-respecting metasearch engine";

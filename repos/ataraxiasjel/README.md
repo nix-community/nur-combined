@@ -19,8 +19,6 @@ Disables NixOS's homepage-dashboard service.
 
 * [hoyolab-claim-bot](https://github.com/AtaraxiaSjel/hoyolab-claim-bot/), hoyolab daily claim bot for Hoyoverse games. Available as [services.hoyolab-claim-bot](modules/nixos/hoyolab.nix).
 
-* [kes](https://github.com/minio/kes), Key Managament Server for Object Storage and more. Available as [services.kes](modules/nixos/kes.nix).
-
 * [lanotifica](https://github.com/alessandrolattao/lanotifica), mirror Android notifications to your Linux desktop over the local network. Available as [services.lanotifica](modules/nixos/lanotifica.nix).
 
 * [mcp-gateway](https://github.com/MikkoParkkola/mcp-gateway), Universal MCP Gateway - single-port multiplexing with Meta-MCP for ~95% context token savings. Available as [services.mcp-gateway](modules/nixos/mcp-gateway.nix).
