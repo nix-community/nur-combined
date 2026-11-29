@@ -1686,6 +1686,8 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
 
   camoufox-unwrapped = callPackage ./pkgs/by-name/ca/camoufox-unwrapped/package.nix { };
 
+  concat-fuse = callPackage ./pkgs/by-name/co/concat-fuse/package.nix { };
+
 }
 
 # based on https://github.com/dtzWill/nur-packages
