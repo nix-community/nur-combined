@@ -1409,6 +1409,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "geckolib"
+version = "5.0.0"
+dependencies = [
+ "glam",
+ "log",
+ "serde",
+ "serde_json",
+ "sunrise-mod-api",
+]
+
+[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1974,6 +1985,16 @@ name = "itoa"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
+
+[[package]]
+name = "jei"
+version = "26.3.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "sunrise-mod-api",
+]
 
 [[package]]
 name = "jiff"
@@ -4645,6 +4666,7 @@ dependencies = [
  "sunrise-command",
  "sunrise-core",
  "sunrise-game-data",
+ "sunrise-game-discovery",
  "sunrise-gameplay",
  "sunrise-gameplay-common",
  "sunrise-hooks",
@@ -4682,7 +4704,6 @@ dependencies = [
  "ab_glyph",
  "bytemuck",
  "chrono",
- "gilrs",
  "glam",
  "indexmap",
  "log",
@@ -4698,9 +4719,9 @@ dependencies = [
  "sunrise-client-render",
  "sunrise-command",
  "sunrise-core",
- "sunrise-dualsense",
  "sunrise-friends",
  "sunrise-game-data",
+ "sunrise-game-discovery",
  "sunrise-gameplay-common",
  "sunrise-hooks",
  "sunrise-items",
@@ -4838,6 +4859,7 @@ dependencies = [
  "sunrise-audio-input",
  "sunrise-border",
  "sunrise-client-input",
+ "sunrise-client-render",
  "sunrise-command",
  "sunrise-connected",
  "sunrise-core",
@@ -4893,6 +4915,18 @@ dependencies = [
 [[package]]
 name = "sunrise-connected"
 version = "0.1.0"
+
+[[package]]
+name = "sunrise-controllers"
+version = "0.1.0"
+dependencies = [
+ "gilrs",
+ "log",
+ "serde_json",
+ "sunrise-dualsense",
+ "sunrise-mod-api",
+ "sunrise-theme",
+]
 
 [[package]]
 name = "sunrise-core"
@@ -5007,6 +5041,7 @@ dependencies = [
  "serde_json",
  "sunrise-mod-source",
  "syn 2.0.119",
+ "tempfile",
 ]
 
 [[package]]
@@ -5024,7 +5059,9 @@ dependencies = [
  "sunrise-command",
  "sunrise-core",
  "sunrise-game-data",
+ "sunrise-game-discovery",
  "sunrise-gameplay-common",
+ "sunrise-hooks",
  "sunrise-items",
  "sunrise-java-properties",
  "sunrise-level",
@@ -5062,6 +5099,7 @@ dependencies = [
  "sunrise-command",
  "sunrise-core",
  "sunrise-game-data",
+ "sunrise-game-discovery",
  "sunrise-hooks",
  "sunrise-items",
  "sunrise-level",
@@ -5456,16 +5494,20 @@ dependencies = [
 name = "sunrise-official"
 version = "0.1.0"
 dependencies = [
+ "jei",
  "log",
  "sunrise-addresses",
+ "sunrise-controllers",
  "sunrise-discord",
  "sunrise-friends",
  "sunrise-game",
  "sunrise-heartbeat",
+ "sunrise-mod-api",
  "sunrise-perf-overlay",
  "sunrise-perf-share",
  "sunrise-platform",
  "sunrise-reconnect",
+ "sunrise-video-plus",
  "winresource",
 ]
 
@@ -5489,6 +5531,7 @@ dependencies = [
  "sunrise-client-gameplay",
  "sunrise-gameplay",
  "sunrise-gameplay-common",
+ "sunrise-mod-api",
 ]
 
 [[package]]
@@ -5756,6 +5799,7 @@ dependencies = [
  "png",
  "sunrise-core",
  "sunrise-glsl",
+ "sunrise-mod-pipeline",
  "zip",
 ]
 
@@ -5785,6 +5829,7 @@ dependencies = [
  "sunrise-core",
  "sunrise-entity-data",
  "sunrise-game-data",
+ "sunrise-hooks",
  "sunrise-items",
  "sunrise-java-properties",
  "sunrise-level",
@@ -5851,6 +5896,13 @@ dependencies = [
  "object",
  "rustc-demangle",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "sunrise-video-plus"
+version = "0.1.0"
+dependencies = [
+ "sunrise-mod-api",
 ]
 
 [[package]]
