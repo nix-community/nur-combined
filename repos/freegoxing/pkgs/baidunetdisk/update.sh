@@ -13,8 +13,4 @@ if [[ -n ${UPDATE_NIX_OLD_VERSION:-} && $NEW_VERSION != "$UPDATE_NIX_OLD_VERSION
 	echo "Refusing to downgrade from $UPDATE_NIX_OLD_VERSION to $NEW_VERSION" >&2
 	exit 1
 fi
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-exec python3 "$script_dir/../../scripts/update-source.py" \
-	pkgs/baidunetdisk/default.nix "$NEW_VERSION" \
-	"http://wppkg.baidupcs.com/issue/netdisk/Linuxguanjia/$NEW_VERSION/baidunetdisk_${NEW_VERSION}_amd64.deb" \
-	--skip-same-version
+exec nix-update "$UPDATE_NIX_ATTR_PATH" --version "$NEW_VERSION"

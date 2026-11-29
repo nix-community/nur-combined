@@ -15,7 +15,4 @@ if [[ -n ${UPDATE_NIX_OLD_VERSION:-} && $NEW_VERSION != "$UPDATE_NIX_OLD_VERSION
 	echo "Refusing to downgrade from $UPDATE_NIX_OLD_VERSION to $NEW_VERSION" >&2
 	exit 1
 fi
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-exec python3 "$script_dir/../../scripts/update-source.py" \
-	pkgs/lceda-pro/default.nix "$NEW_VERSION" \
-	"https://image.lceda.cn/files/lceda-pro-linux-x64-$NEW_VERSION.zip"
+exec nix-update "$UPDATE_NIX_ATTR_PATH" --version "$NEW_VERSION"
