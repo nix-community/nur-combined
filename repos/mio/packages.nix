@@ -73,6 +73,24 @@ exportedByName
   wireguird = goV3OverrideAttrs (pkgs.callPackage ./pkgs/wireguird { });
   graphene-hardened-malloc = v3overrideAttrs pkgs.graphene-hardened-malloc;
 
+  miodroid-nftables = (miodroid.override { withNftables = true; }).overrideAttrs (old: {
+    passthru = builtins.removeAttrs (old.passthru or { }) [
+      "updateScript"
+      "tests"
+    ];
+  });
+  miodroid-iptables = (miodroid.override { withNftables = false; }).overrideAttrs (old: {
+    passthru = builtins.removeAttrs (old.passthru or { }) [
+      "updateScript"
+      "tests"
+    ];
+  });
+  miodroid-nvidia =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      miodroid.override { withNvidia = true; }
+    else
+      null;
+
   # https://github.com/a1ive/grub — a1ive's GRUB fork with mouse/touchscreen support
   # (efi_mouse + ps2mouse modules). Archived upstream but buildable.
   grub2-a1ive =

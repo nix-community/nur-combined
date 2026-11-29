@@ -68,100 +68,102 @@ let
     }:
     testers.runNixOSTest {
       name = "miodroid-${if rootless then "rootless-${strategy}" else "rootful"}";
-      nodes.machine = { lib, ... }: {
-        imports = [ ../../../modules/miodroid.nix ];
-        virtualisation.miodroid = lib.mkIf (!rootless) {
-          enable = true;
-          inherit package;
-          imagePackage = images;
-        };
-        virtualisation.miodroid-rootless = lib.mkIf rootless {
-          enable = true;
-          inherit package;
-          imagePackage = images;
-          imageStrategy = strategy;
-        };
-        boot.kernelPackages = binderKernel;
-        boot.kernelModules = [ "binder_linux" ];
-        virtualisation.memorySize = 6144;
-        virtualisation.cores = 4;
-        virtualisation.diskSize = 24576;
-        users.users.alice = {
-          isNormalUser = true;
-          extraGroups = [
-            "video"
-            "render"
-          ]
-          ++ lib.optionals rootless [
-            "miodroid"
-            "lxc-user"
-          ];
-          subUidRanges = [
-            {
-              startUid = 100000;
-              count = 2097152;
-            }
-          ];
-          subGidRanges = [
-            {
-              startGid = 100000;
-              count = 2097152;
-            }
-          ];
-        };
-        # Android asks for best-effort scheduling priorities. Give the test
-        # login the same limits as a desktop multimedia session.
-        security.pam.loginLimits = [
-          {
-            domain = "alice";
-            item = "nice";
-            type = "-";
-            value = "-20";
-          }
-          {
-            domain = "alice";
-            item = "rtprio";
-            type = "-";
-            value = "40";
-          }
-        ];
-        systemd.user.settings.Manager = {
-          DefaultLimitNICE = "-20";
-          DefaultLimitRTPRIO = "40";
-        };
-        systemd.user.services.miodroid-test-notification-receiver = {
-          description = "Miodroid VM notification test receiver";
-          serviceConfig = {
-            ExecStart = "${notificationReceiver}/bin/miodroid-notification-receiver";
-            Restart = "on-failure";
-            StandardOutput = "append:/tmp/miodroid-notifications.log";
-            StandardError = "append:/tmp/miodroid-notifications.log";
+      nodes.machine =
+        { lib, ... }:
+        {
+          imports = [ ../../../modules/miodroid.nix ];
+          virtualisation.miodroid = lib.mkIf (!rootless) {
+            enable = true;
+            inherit package;
+            imagePackage = images;
           };
-        };
-        networking.firewall.interfaces.lxcbr0.allowedTCPPorts = [ 8080 ];
-        environment.etc."miodroid-vm-test.apk".source = "${testApk}/miodroid-vm-test.apk";
-        environment.systemPackages = [
-          package
-          pkgs.weston
-          pkgs.pulseaudio
-          pkgs.wl-clipboard
-          pkgs.python3
-          notificationReceiver
-        ];
-        systemd.user.services.miodroid-test-container = lib.mkIf rootless {
-          serviceConfig = {
-            ExecStart = "${package}/bin/miodroid --details-to-stdout container start";
-            Delegate = true;
-            Type = "dbus";
-            BusName = "id.miodro.Container";
-            Environment = [
-              "MIODROID_ROOTLESS=1"
-              "MIODROID_WORK=/home/alice/.local/share/miodroid"
-              "MIODROID_ROOTLESS_OVERLAY=${if strategy == "overlay" then "1" else ""}"
+          virtualisation.miodroid-rootless = lib.mkIf rootless {
+            enable = true;
+            inherit package;
+            imagePackage = images;
+            imageStrategy = strategy;
+          };
+          boot.kernelPackages = binderKernel;
+          boot.kernelModules = [ "binder_linux" ];
+          virtualisation.memorySize = 6144;
+          virtualisation.cores = 4;
+          virtualisation.diskSize = 24576;
+          users.users.alice = {
+            isNormalUser = true;
+            extraGroups = [
+              "video"
+              "render"
+            ]
+            ++ lib.optionals rootless [
+              "miodroid"
+              "lxc-user"
+            ];
+            subUidRanges = [
+              {
+                startUid = 100000;
+                count = 2097152;
+              }
+            ];
+            subGidRanges = [
+              {
+                startGid = 100000;
+                count = 2097152;
+              }
             ];
           };
+          # Android asks for best-effort scheduling priorities. Give the test
+          # login the same limits as a desktop multimedia session.
+          security.pam.loginLimits = [
+            {
+              domain = "alice";
+              item = "nice";
+              type = "-";
+              value = "-20";
+            }
+            {
+              domain = "alice";
+              item = "rtprio";
+              type = "-";
+              value = "40";
+            }
+          ];
+          systemd.user.settings.Manager = {
+            DefaultLimitNICE = "-20";
+            DefaultLimitRTPRIO = "40";
+          };
+          systemd.user.services.miodroid-test-notification-receiver = {
+            description = "Miodroid VM notification test receiver";
+            serviceConfig = {
+              ExecStart = "${notificationReceiver}/bin/miodroid-notification-receiver";
+              Restart = "on-failure";
+              StandardOutput = "append:/tmp/miodroid-notifications.log";
+              StandardError = "append:/tmp/miodroid-notifications.log";
+            };
+          };
+          networking.firewall.interfaces.lxcbr0.allowedTCPPorts = [ 8080 ];
+          environment.etc."miodroid-vm-test.apk".source = "${testApk}/miodroid-vm-test.apk";
+          environment.systemPackages = [
+            package
+            pkgs.weston
+            pkgs.pulseaudio
+            pkgs.wl-clipboard
+            pkgs.python3
+            notificationReceiver
+          ];
+          systemd.user.services.miodroid-test-container = lib.mkIf rootless {
+            serviceConfig = {
+              ExecStart = "${package}/bin/miodroid --details-to-stdout container start";
+              Delegate = true;
+              Type = "dbus";
+              BusName = "id.miodro.Container";
+              Environment = [
+                "MIODROID_ROOTLESS=1"
+                "MIODROID_WORK=/home/alice/.local/share/miodroid"
+                "MIODROID_ROOTLESS_OVERLAY=${if strategy == "overlay" then "1" else ""}"
+              ];
+            };
+          };
         };
-      };
       testScript = ''
         import shlex
         import time
@@ -245,6 +247,9 @@ let
                 # construction time. The host turns this base property into
                 # vendor/waydroid.prop when the session starts.
                 machine.succeed((user_prefix if rootless else "") + "printf '%s\\n' 'persist.waydroid.forward_notifications=true' >> " + work + "/miodroid_base.prop")
+                # Stopped session commands must exit non-zero.
+                machine.fail(user("miodroid app list"))
+                machine.fail(user("miodroid prop get sys.boot_completed"))
                 if rootless:
                     machine.succeed(user("systemctl --user start miodroid-test-container.service"))
                 else:
@@ -266,8 +271,11 @@ let
                 assert machine.succeed(user("stat -c '%a' /run/user/1000/wayland-0 /run/user/1000/pulse/native")) == socket_modes
                 machine.succeed(user("test $(stat -c %a /run/user/1000) = 700"))
                 if rootless:
-                    # A rootless launch must not chmod host devices or require
-                    # global Binder nodes. Its Binder mount is per manager.
+                    # A rootless launch must not chmod host devices, write raw
+                    # images into /tmp, or require global Binder nodes. Its
+                    # Binder mount is per manager.
+                    machine.succeed("test ! -e /tmp/raw-images")
+                    machine.succeed(user("test -d $MIODROID_WORK/raw-images"))
                     machine.succeed("test ! -e /dev/binder")
                     machine.succeed(android("test $(id -u) = 0"))
                     machine.succeed(user("grep -q '2147483647' $MIODROID_WORK/lxc/miodroid/config"))
@@ -299,8 +307,10 @@ let
             with subtest("freeze, restart and stop"):
                 if rootless:
                     # User delegated cgroups do not expose cgroup.freeze to an
-                    # unprivileged LXC manager; exercise the supported lifecycle
-                    # operations without claiming freeze support.
+                    # unprivileged LXC manager; freeze must fail explicitly while
+                    # unfreeze on a RUNNING container is a safe no-op.
+                    machine.fail(user("miodroid container freeze"))
+                    machine.succeed(user("miodroid container unfreeze"))
                     machine.succeed(user("miodroid --details-to-stdout container restart"))
                 else:
                     # Restart also refreshes the desktop session services, so
@@ -327,6 +337,19 @@ in
     ${pkgs.python3}/bin/python3 ${./tests/socket-proxy.py} ${package}/lib/miodroid/tools/helpers/socket_proxy.py
     touch $out
   '';
+  nvidia-checks =
+    runCommand "miodroid-nvidia-checks"
+      {
+        nativeBuildInputs = [
+          pkgs.coreutils
+          pkgs.e2fsprogs
+          pkgs.android-tools
+        ];
+      }
+      ''
+        ${pkgs.python3}/bin/python3 ${./tests/nvidia-checks.py} ${package}
+        touch $out
+      '';
   rootful = mkTest { rootless = false; };
   rootless = mkTest { rootless = true; };
   rootless-grow = mkTest {

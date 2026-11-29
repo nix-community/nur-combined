@@ -24,7 +24,9 @@
   nix-update-script,
   callPackage,
   pkgsStatic,
+  python3,
   withNftables ? true,
+  withNvidia ? false,
 }:
 
 # miodroid: a fork of waydroid designed to coexist alongside an upstream
@@ -64,6 +66,7 @@ let
     buildPhase = "$CC -std=c11 -D_GNU_SOURCE -Os -Wall -Wextra -Werror -static $src -o miodroid-rootless-init";
     installPhase = "install -Dm755 miodroid-rootless-init $out/bin/miodroid-rootless-init";
   };
+  nvidiaStack = if withNvidia then callPackage ./nvidia.nix { } else null;
 in
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "miodroid";
@@ -208,11 +211,9 @@ python3Packages.buildPythonApplication (finalAttrs: {
           sed -i 's/Description=Waydroid Container/Description=Miodroid Container/' \
             systemd/miodroid-container.service
 
-          # Also add dma_heap for Android 13.  Keep the default check=True: LXC
-          # aborts the whole container on a mount entry whose source is missing, so
-          # an unconditional entry breaks every host that has no dma-heap device
-          # (the entry is simply left out there instead).
-          sed -i 's|make_entry("/dev/ion")|make_entry("/dev/ion")\n    make_entry("/dev/dma_heap", "dev/dma_heap")|' tools/helpers/lxc.py
+          # Note: do NOT bind-mount /dev/dma_heap itself with default create=file
+          # (it is a directory; lxc.py already binds /dev/dma_heap/* and LXC creates
+          # the parent directory automatically).
 
           # The Waydroid images pre-create the container mount points, so upstream
           # mounts tmpfs over them without creating anything.  A stock Android image
@@ -434,16 +435,19 @@ python3Packages.buildPythonApplication (finalAttrs: {
           # Apply runtime fixes against the fully rebranded source tree.
           patch -p1 --fuzz=0 < ${./patches/0008-rootless-runtime.patch}
           patch -p1 --fuzz=0 < ${./patches/0009-package-operation-results.patch}
+          ${python3}/bin/python3 ${./patch-runtime-fixes.py}
 
           # A failed command before initialization must fail to its caller.
           # Otherwise shell scripts report success without running Android.
           sed -i '/Miodroid is not initialized, run "miodroid init"/{n;s/return 0/return 1/;}' tools/__init__.py
           grep -A1 'Miodroid is not initialized, run "miodroid init"' tools/__init__.py | grep -q 'return 1'
 
-          # Both sides of the interface name contract: fail the build instead of
-          # shipping a renamed script whose named instances are silently offline.
+          # Both sides of the interface name contract and coexistence invariants.
           grep -q 'miodro-' tools/helpers/instance.py
           grep -q 'iface_name="miodro-' data/scripts/miodroid-net.sh
+          grep -q 'NFT_TABLE=' data/scripts/miodroid-net.sh
+          ! grep -rq 'id\.waydro\.' dbus/ tools/
+          ! grep -q ' -w container start' dbus/id.miodro.Container.service
 
   '';
 
@@ -518,6 +522,8 @@ python3Packages.buildPythonApplication (finalAttrs: {
             --replace-fail '@entrypoint@' "$out/lib/miodroid/waydroid.py"
           substituteInPlace $out/share/dbus-1/system-services/id.miodro.Container.service \
             --replace-fail '/usr/bin/miodroid' "$out/bin/miodroid"
+
+          ${lib.optionalString withNvidia nvidiaStack.installSnippet}
   '';
 
   preFixup = ''
@@ -533,7 +539,8 @@ python3Packages.buildPythonApplication (finalAttrs: {
           dnsmasq
           getent
           iproute2
-          (if withNftables then nftables else iptables)
+          nftables
+          iptables
         ]
       }
 
@@ -555,23 +562,39 @@ python3Packages.buildPythonApplication (finalAttrs: {
           util-linux
           wl-clipboard
         ]
+        ++ lib.optionals withNvidia nvidiaStack.runtimePackages
       )
     }"
 
   '';
 
+  postFixup = lib.optionalString withNvidia ''
+    cmp $out/lib/miodroid/tools/helpers/nvidia_native.py \
+      $out/lib/miodroid-nvidia/native/waydroid/nvidia_native.py
+  '';
+
   passthru = {
-    updateScript = nix-update-script { };
+    inherit withNftables withNvidia;
+    updateScript = if withNvidia then nvidiaStack.updateScript else nix-update-script { };
     tests =
       let
         tests = callPackage ./tests.nix { package = finalAttrs.finalPackage; };
       in
       {
+        desktop-sockets = tests.desktop-sockets;
+      }
+      // lib.optionalAttrs (withNftables && !withNvidia) {
         nixos = tests.rootful;
         nixos-rootless = tests.rootless;
         nixos-rootless-grow = tests.rootless-grow;
-        desktop-sockets = tests.desktop-sockets;
+      }
+      // lib.optionalAttrs withNvidia {
+        checks = tests.nvidia-checks;
       };
+  }
+  // lib.optionalAttrs withNvidia {
+    runtimePath = nvidiaStack.runtimePackages;
+    inherit nvidiaStack;
   };
 
   meta = {
@@ -583,8 +606,9 @@ python3Packages.buildPythonApplication (finalAttrs: {
     mainProgram = "miodroid";
     homepage = "https://github.com/waydroid/waydroid";
     license = lib.licenses.gpl3Only;
-    platforms = lib.platforms.linux;
+    platforms = if withNvidia then [ "x86_64-linux" ] else lib.platforms.linux;
     maintainers = [ ];
     # Credits to Valve Lepton project (https://gitlab.steamos.cloud/frame-public/lepton) for rootless architecture
+    # and Shiro836/waydroid-nvidia (https://github.com/Shiro836/waydroid-nvidia) for optional NVIDIA GPU acceleration
   };
 })

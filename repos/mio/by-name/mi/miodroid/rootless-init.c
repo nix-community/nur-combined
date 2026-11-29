@@ -35,7 +35,7 @@ int main(void) {
     const char *names[] = {"binder", "vndbinder", "hwbinder"};
     if (mkdir("/dev/binderfs", 0755) && errno != EEXIST)
         fail("mkdir binderfs");
-    if (mount("binder", "/dev/binderfs", "binder", MS_NOSUID, NULL))
+    if (mount("binder", "/dev/binderfs", "binder", MS_NOSUID | MS_NOEXEC, NULL))
         fail("mount binderfs");
     log_message("binderfs mounted");
     int control = open("/dev/binderfs/binder-control", O_RDONLY | O_CLOEXEC);
