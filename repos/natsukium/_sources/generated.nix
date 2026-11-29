@@ -8,15 +8,15 @@
 {
   claudecode-nvim = {
     pname = "claudecode-nvim";
-    version = "2390c6e45c4789072c293ac69de051d169668b29";
+    version = "8bcc7bb816750405b624b4a4e05f9ef367715d1e";
     src = fetchFromGitHub {
       owner = "coder";
       repo = "claudecode.nvim";
-      rev = "2390c6e45c4789072c293ac69de051d169668b29";
+      rev = "8bcc7bb816750405b624b4a4e05f9ef367715d1e";
       fetchSubmodules = false;
-      sha256 = "sha256-oMBPSRQFDmJ9Lq+ZP8vFMHaocm4sPX3D/orVMNwVXuM=";
+      sha256 = "sha256-hYIloEXlQzH0SDbxJgsQqk9P5ZQWOHGQ8i3JsPC1RuY=";
     };
-    date = "2026-06-25";
+    date = "2026-11-23";
   };
   copyq-darwin = {
     pname = "copyq-darwin";
@@ -28,15 +28,15 @@
   };
   emacs-plus = {
     pname = "emacs-plus";
-    version = "6489a284d333119a05c9b0c2175bedf68250d160";
+    version = "f5ffec406bc77eb5c0dd626aa355b2ee408e10da";
     src = fetchFromGitHub {
       owner = "d12frosted";
       repo = "homebrew-emacs-plus";
-      rev = "6489a284d333119a05c9b0c2175bedf68250d160";
+      rev = "f5ffec406bc77eb5c0dd626aa355b2ee408e10da";
       fetchSubmodules = false;
-      sha256 = "sha256-hip58YbxL9r7IVLQWHcdrB4wStbOahmOeWbXjCdw0Cs=";
+      sha256 = "sha256-6AgTqoGUFLJcSa9H29ehKZHvqPJiY1PaEJMyD9UwOtU=";
     };
-    date = "2026-10-02";
+    date = "2026-11-28";
   };
   hammerspoon = {
     pname = "hammerspoon";
@@ -48,25 +48,25 @@
   };
   paperwm-spoon = {
     pname = "paperwm-spoon";
-    version = "82f5dde20d40cf1bdef18ab92b2b847f16f368a3";
+    version = "630411e7f1401fa124cc5fe7cad3ee562e328624";
     src = fetchFromGitHub {
       owner = "mogenson";
       repo = "PaperWM.spoon";
-      rev = "82f5dde20d40cf1bdef18ab92b2b847f16f368a3";
+      rev = "630411e7f1401fa124cc5fe7cad3ee562e328624";
       fetchSubmodules = false;
-      sha256 = "sha256-qFnVrl+UwB5Gu7M6kFVZ3d2haL1m49/jTYD1eaMoPZw=";
+      sha256 = "sha256-lhv67mAG1n0uppCMvjXOqNWRyyJhb4dHMi8gDUK6AFM=";
     };
-    date = "2026-09-24";
+    date = "2026-10-30";
   };
   playwright-cli = {
     pname = "playwright-cli";
-    version = "v0.1.22";
+    version = "v0.1.25";
     src = fetchFromGitHub {
       owner = "microsoft";
       repo = "playwright-cli";
-      rev = "v0.1.22";
+      rev = "v0.1.25";
       fetchSubmodules = false;
-      sha256 = "sha256-80xzHvf7BHGvoKvMdkGeNUsUrpZrpw5eryuQM8NKT/E=";
+      sha256 = "sha256-WCtATa/1WKl7XJxvgrbgslKdH0vh4Bf/p6VX3nGC9rQ=";
     };
   };
   qmk-toolbox = {
@@ -87,42 +87,42 @@
   };
   skills-ref = {
     pname = "skills-ref";
-    version = "69ef37e9424c0a7ea9dd2293b559e43ec8176379";
+    version = "83021e2be457a9b6679148719c1f6074f0ad975e";
     src = fetchFromGitHub {
       owner = "agentskills";
       repo = "agentskills";
-      rev = "69ef37e9424c0a7ea9dd2293b559e43ec8176379";
+      rev = "83021e2be457a9b6679148719c1f6074f0ad975e";
       fetchSubmodules = false;
-      sha256 = "sha256-9coLvkonrdbkIAf6DVvCH6rfjPuyaCA/eb1RsFBMiSg=";
+      sha256 = "sha256-Q2oP3T9rjKIULarCDlsnGl8pow+6aHMB32bJ3gpfodY=";
     };
-    date = "2026-08-09";
+    date = "2026-11-04";
   };
   skkeleton = {
     pname = "skkeleton";
-    version = "b322ded0e3264536342e0c6766d97c52452af570";
+    version = "2e68be0fa1d3f3bfdb15aeef22aa5b4d32022034";
     src = fetchFromGitHub {
       owner = "vim-skk";
       repo = "skkeleton";
-      rev = "b322ded0e3264536342e0c6766d97c52452af570";
+      rev = "2e68be0fa1d3f3bfdb15aeef22aa5b4d32022034";
       fetchSubmodules = false;
-      sha256 = "sha256-j2YwMSB9gisKb6UwZKi0Mbx2xhzBWT2r58V38bFd/9g=";
+      sha256 = "sha256-ZiwABUqPLVCO+Fa0z6FKf3WjlZwryeFmY9FRleYjh2E=";
     };
-    date = "2026-10-02";
+    date = "2026-11-28";
   };
   vivaldi-darwin = {
     pname = "vivaldi-darwin";
-    version = "8.2.4133.80";
+    version = "8.3.4191.47";
     src = fetchurl {
-      url = "https://downloads.vivaldi.com/stable/Vivaldi.8.2.4133.80.universal.dmg";
-      sha256 = "sha256-hcP32y/Oidsk4sOdf7RB82LII+FnfW7opTCdjK/sF3k=";
+      url = "https://downloads.vivaldi.com/stable/Vivaldi.8.3.4191.47.universal.dmg";
+      sha256 = "sha256-06JnDBzu1+10aabcDFvDjypAKT808ql4rf1bgkRKyPI=";
     };
   };
   zen-browser = {
     pname = "zen-browser";
-    version = "1.22.3b";
+    version = "1.24.3b";
     src = fetchurl {
-      url = "https://github.com/zen-browser/desktop/releases/download/1.22.3b/zen.macos-universal.dmg";
-      sha256 = "sha256-cdv+OU7S9tHrmD/wzG35djxD/Gd3IgKHmmpAeUwU4aE=";
+      url = "https://github.com/zen-browser/desktop/releases/download/1.24.3b/zen.macos-universal.dmg";
+      sha256 = "sha256-hvagHnhglddmHGg1c5agDNPhadauXhdiRQd7twGvi2U=";
     };
   };
 }

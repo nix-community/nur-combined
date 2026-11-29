@@ -1,7 +1,7 @@
 {
     "claudecode-nvim": {
         "cargoLock": null,
-        "date": "2026-06-25",
+        "date": "2026-11-23",
         "extract": null,
         "name": "claudecode-nvim",
         "passthru": null,
@@ -13,12 +13,12 @@
             "name": null,
             "owner": "coder",
             "repo": "claudecode.nvim",
-            "rev": "2390c6e45c4789072c293ac69de051d169668b29",
-            "sha256": "sha256-oMBPSRQFDmJ9Lq+ZP8vFMHaocm4sPX3D/orVMNwVXuM=",
+            "rev": "8bcc7bb816750405b624b4a4e05f9ef367715d1e",
+            "sha256": "sha256-hYIloEXlQzH0SDbxJgsQqk9P5ZQWOHGQ8i3JsPC1RuY=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "2390c6e45c4789072c293ac69de051d169668b29"
+        "version": "8bcc7bb816750405b624b4a4e05f9ef367715d1e"
     },
     "copyq-darwin": {
         "cargoLock": null,
@@ -37,7 +37,7 @@
     },
     "emacs-plus": {
         "cargoLock": null,
-        "date": "2026-10-02",
+        "date": "2026-11-28",
         "extract": null,
         "name": "emacs-plus",
         "passthru": null,
@@ -49,12 +49,12 @@
             "name": null,
             "owner": "d12frosted",
             "repo": "homebrew-emacs-plus",
-            "rev": "6489a284d333119a05c9b0c2175bedf68250d160",
-            "sha256": "sha256-hip58YbxL9r7IVLQWHcdrB4wStbOahmOeWbXjCdw0Cs=",
+            "rev": "f5ffec406bc77eb5c0dd626aa355b2ee408e10da",
+            "sha256": "sha256-6AgTqoGUFLJcSa9H29ehKZHvqPJiY1PaEJMyD9UwOtU=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "6489a284d333119a05c9b0c2175bedf68250d160"
+        "version": "f5ffec406bc77eb5c0dd626aa355b2ee408e10da"
     },
     "hammerspoon": {
         "cargoLock": null,
@@ -73,7 +73,7 @@
     },
     "paperwm-spoon": {
         "cargoLock": null,
-        "date": "2026-09-24",
+        "date": "2026-10-30",
         "extract": null,
         "name": "paperwm-spoon",
         "passthru": null,
@@ -85,12 +85,12 @@
             "name": null,
             "owner": "mogenson",
             "repo": "PaperWM.spoon",
-            "rev": "82f5dde20d40cf1bdef18ab92b2b847f16f368a3",
-            "sha256": "sha256-qFnVrl+UwB5Gu7M6kFVZ3d2haL1m49/jTYD1eaMoPZw=",
+            "rev": "630411e7f1401fa124cc5fe7cad3ee562e328624",
+            "sha256": "sha256-lhv67mAG1n0uppCMvjXOqNWRyyJhb4dHMi8gDUK6AFM=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "82f5dde20d40cf1bdef18ab92b2b847f16f368a3"
+        "version": "630411e7f1401fa124cc5fe7cad3ee562e328624"
     },
     "playwright-cli": {
         "cargoLock": null,
@@ -106,12 +106,12 @@
             "name": null,
             "owner": "microsoft",
             "repo": "playwright-cli",
-            "rev": "v0.1.22",
-            "sha256": "sha256-80xzHvf7BHGvoKvMdkGeNUsUrpZrpw5eryuQM8NKT/E=",
+            "rev": "v0.1.25",
+            "sha256": "sha256-WCtATa/1WKl7XJxvgrbgslKdH0vh4Bf/p6VX3nGC9rQ=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v0.1.22"
+        "version": "v0.1.25"
     },
     "qmk-toolbox": {
         "cargoLock": null,
@@ -145,7 +145,7 @@
     },
     "skills-ref": {
         "cargoLock": null,
-        "date": "2026-08-09",
+        "date": "2026-11-04",
         "extract": null,
         "name": "skills-ref",
         "passthru": null,
@@ -157,16 +157,16 @@
             "name": null,
             "owner": "agentskills",
             "repo": "agentskills",
-            "rev": "69ef37e9424c0a7ea9dd2293b559e43ec8176379",
-            "sha256": "sha256-9coLvkonrdbkIAf6DVvCH6rfjPuyaCA/eb1RsFBMiSg=",
+            "rev": "83021e2be457a9b6679148719c1f6074f0ad975e",
+            "sha256": "sha256-Q2oP3T9rjKIULarCDlsnGl8pow+6aHMB32bJ3gpfodY=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "69ef37e9424c0a7ea9dd2293b559e43ec8176379"
+        "version": "83021e2be457a9b6679148719c1f6074f0ad975e"
     },
     "skkeleton": {
         "cargoLock": null,
-        "date": "2026-10-02",
+        "date": "2026-11-28",
         "extract": null,
         "name": "skkeleton",
         "passthru": null,
@@ -178,12 +178,12 @@
             "name": null,
             "owner": "vim-skk",
             "repo": "skkeleton",
-            "rev": "b322ded0e3264536342e0c6766d97c52452af570",
-            "sha256": "sha256-j2YwMSB9gisKb6UwZKi0Mbx2xhzBWT2r58V38bFd/9g=",
+            "rev": "2e68be0fa1d3f3bfdb15aeef22aa5b4d32022034",
+            "sha256": "sha256-ZiwABUqPLVCO+Fa0z6FKf3WjlZwryeFmY9FRleYjh2E=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "b322ded0e3264536342e0c6766d97c52452af570"
+        "version": "2e68be0fa1d3f3bfdb15aeef22aa5b4d32022034"
     },
     "vivaldi-darwin": {
         "cargoLock": null,
@@ -194,11 +194,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-hcP32y/Oidsk4sOdf7RB82LII+FnfW7opTCdjK/sF3k=",
+            "sha256": "sha256-06JnDBzu1+10aabcDFvDjypAKT808ql4rf1bgkRKyPI=",
             "type": "url",
-            "url": "https://downloads.vivaldi.com/stable/Vivaldi.8.2.4133.80.universal.dmg"
+            "url": "https://downloads.vivaldi.com/stable/Vivaldi.8.3.4191.47.universal.dmg"
         },
-        "version": "8.2.4133.80"
+        "version": "8.3.4191.47"
     },
     "zen-browser": {
         "cargoLock": null,
@@ -209,10 +209,10 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-cdv+OU7S9tHrmD/wzG35djxD/Gd3IgKHmmpAeUwU4aE=",
+            "sha256": "sha256-hvagHnhglddmHGg1c5agDNPhadauXhdiRQd7twGvi2U=",
             "type": "url",
-            "url": "https://github.com/zen-browser/desktop/releases/download/1.22.3b/zen.macos-universal.dmg"
+            "url": "https://github.com/zen-browser/desktop/releases/download/1.24.3b/zen.macos-universal.dmg"
         },
-        "version": "1.22.3b"
+        "version": "1.24.3b"
     }
 }

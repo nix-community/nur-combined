@@ -2,10 +2,10 @@
   {
     "adguard-adblocker" = buildMozillaXpiAddon {
       pname = "adguard-adblocker";
-      version = "5.5.2.3";
+      version = "5.5.4.55";
       addonId = "adguardadblocker@adguard.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4986231/adguard_adblocker-5.5.2.3.xpi";
-      sha256 = "008ff8e4d1e7764bbb2c24c35962fc7b43894101b27e2ba310e040b80b1d1e8f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5229923/adguard_adblocker-5.5.4.55.xpi";
+      sha256 = "937dd8130b119dd8fcaa1bf486452880e63a69b57047ba448d13fa1d75064cee";
       meta = with lib;
       {
         homepage = "https://adguard.com/";
@@ -59,10 +59,10 @@
     };
     "kiseppe-price-chart-kindle" = buildMozillaXpiAddon {
       pname = "kiseppe-price-chart-kindle";
-      version = "2.0.11";
+      version = "2.0.12";
       addonId = "kiseppe_ff@example.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4557993/kiseppe_price_chart_kindle-2.0.11.xpi";
-      sha256 = "3ac33d68ba64386d55dd35e40eba019db6cb47ed1c67107b90de108822d66031";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5255248/kiseppe_price_chart_kindle-2.0.12.xpi";
+      sha256 = "26afb2fa3b59a482f919ede200b12b319e382fcda76195077b31ae478189827b";
       meta = with lib;
       {
         homepage = "https://yapi.ta2o.net/kndlsl/kiseppe/";
