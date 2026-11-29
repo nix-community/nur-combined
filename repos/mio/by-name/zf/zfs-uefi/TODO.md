@@ -73,25 +73,62 @@ serial output, not just from a successful build.
    occupies it. The host has no root/zpool, so the dataset cannot be repaired
    from Linux either.
 
-### Next steps, in order
+### Resolution: the mount works, the install was poisoned
 
-1. **Start from a clean Windows install** (the current qcow2 has been through
-   several pools, `zpool destroy`s and disk swaps, and its driver now reports
-   volumes that cannot be opened at all). Install Windows 10/11 once, install
-   OpenZFS 2.4.4rc9, attach one ZFS disk and leave it attached.
-2. On that install, create the pool in a single command with the documented
-   layout — pool root gets the drive letter, `zfs create -o mountpoint=/win`
-   for the Windows tree — then immediately `dism /Apply-Image` the install.wim
-   into `<letter>:\win` and check the mount before anything else. Do not run
-   `zfs set` on a mounted dataset, and do not swap the pool disk afterwards.
-3. If the mount is still unusable on a fresh install, that is a reproducible
-   OpenZFS-on-Windows bug worth filing upstream (volume opens with
-   `ERROR_INVALID_PARAMETER`, `zunmount` EBUSY), and the remaining route is to
-   write the dataset with Linux OpenZFS — import the pool in a ZFS-capable
-   live image, apply the image there, fix the hive with `chntpw`/`reged`, then
-   `zpool export` and boot it with Quibble.
-4. Once Windows boots, record the working steps here and turn them into a VM
-   test next to the existing reader tests.
+A clean Windows 10 install with OpenZFS 2.4.4rc9 mounts ZFS datasets without
+problems. With the documented layout the driver logs
+`sending mountpoint: '\??\-:'` for the pool root and
+`sending mountpoint: '\??\F:\win'` for the child, `dir F:\` reports
+`Volume in drive F is tank8` with 61.5 GB free, and both `echo hi >
+F:\win\probe.txt` plus `type F:\win\probe.txt` work. The data also survives a
+reboot: after re-importing, `probe.txt` was still in the dataset. So blocker 2
+above was a property of that particular Windows install (many pools,
+`zpool destroy`s and disk swaps under one driver), not of the layout or of
+OpenZFS on Windows in general.
+
+Two more traps found while rebuilding:
+
+- **Windows Setup takes the second disk as `DiskID 0`.** With the raw pool disk
+  attached during installation, `DiskConfiguration` fails with *Setup was
+  unable to create a new system partition or locate an existing system
+  partition*. Install with only the Windows disk attached and add the pool
+  disk afterwards.
+- **The ESP must really be FAT32.** `libguestfs`'s `mkfs vfat` picks FAT16 for a
+  300 MiB partition (`blkid` shows `SEC_TYPE: msdos`, `VERSION: FAT16`) and UEFI
+  Setup then refuses to install. Write a FAT32 image with `mkfs.vfat -F 32` and
+  `upload` it onto the partition instead (`mkfs-opts` has no FAT-type option,
+  and the `command` API needs a mount first).
+- **The OpenZFS installer needs the VC++ runtime.** On a clean image the Inno
+  installer dies with *VCRUNTIME140.dll was not found*; run `vc_redist.x64.exe
+  /install /quiet /norestart` first, then the installer with `/VERYSILENT
+  /SUPPRESSMSGBOXES /NORESTART`.
+
+### Working recipe so far
+
+1. Install Windows 10 (only the Windows disk attached), set the Administrator
+   password, log in.
+2. Attach the pool disk and the tools ISO, install the VC++ runtime, then
+   OpenZFS.
+3. Create the pool once, with no later `zfs set`:
+   `zpool create -f -o ashift=12 -O compression=lz4 -O atime=off tank8
+   Harddisk1Partition2` and `zfs create -o mountpoint=/win tank8/win`. The pool
+   root takes the first free letter (here `F:`) and the child appears as
+   `F:\win`.
+4. **`dism /Apply-Image` does not work onto ZFS** — it fails with
+   `Error: 5 Access is denied` because it only writes to NTFS. Mount the image
+   read-only on `C:` and copy the tree instead:
+   `dism /Mount-Wim /WimFile:D:\sources\install.wim /Index:1
+   /MountDir:C:\wimmount /ReadOnly`, then
+   `robocopy C:\wimmount F:\win /E /COPY:DAT /DCOPY:DAT /R:0 /W:0`.
+5. After every reboot the child dataset's junction is stale (`dir F:\win`
+   gives *File Not Found* although `zfs list` shows it mounted at `/win`);
+   `zfs umount tank8/win` then `zfs mount tank8/win` re-points it
+   (`zunmount(tank8/win,F:/win) returns 0`) and the files reappear.
+6. Still to do: copy the `OpenZFS`/`zfs` drivers into the offline tree, import
+   the service key into the offline `SYSTEM` hive with `Start=0`, `Type=1`,
+   `Group=Boot Bus Extender` and `zfs_boot_import`, set
+   `zpool set bootfs=tank8/win tank8`, export, put Quibble plus `zfs.efi` in
+   the ESP at 1 MiB, and boot the pool alone.
 
 ### Working notes on the boot path itself
 
