@@ -46,19 +46,19 @@
     sourceProvenance = [lib.sourceTypes.binaryNativeCode];
   };
 
+  passthru = {
+    inherit jvmPack;
+    jdks = selectedJdks;
+    javaPaths = javaPaths;
+  };
+
   common = {
     inherit pname version src meta;
-
-    passthru = {
-      inherit jvmPack;
-      jdks = selectedJdks;
-      javaPaths = javaPaths;
-    };
   };
 in
   if stdenvNoCC.hostPlatform.isDarwin
   then
-    stdenvNoCC.mkDerivation (lib.helper.mkDarwin (common
+    (stdenvNoCC.mkDerivation (lib.helper.mkDarwin (common
       // {
         nativeBuildInputs = [_7zz makeWrapper];
 
@@ -67,10 +67,13 @@ in
             --prefix FREESMLAUNCHER_JAVA_PATHS : "${javaPaths}" \
             --prefix PATH : "${javaBinPath}"
         '';
-      }))
+      })))
+    // {inherit passthru;}
   else
     lib.helper.mkAppImage (common
       // {
+        inherit passthru;
+
         desktopName = "Freesm Launcher";
         desktopComment = "Discover, manage, and play Minecraft instances";
         desktopId = "org.freesmlauncher.FreesmLauncher";
