@@ -1,0 +1,72 @@
+--- a/src/apiset.cpp	2026-11-29 22:41:04.919281868 +1100
++++ b/src/apiset.cpp	2026-11-29 22:41:04.967281568 +1100
+@@ -362,6 +362,33 @@
+ }
+ 
+ bool search_api_set(wchar_t* dll, wchar_t* newname, uint16_t version) {
++    // Kernel API sets (ext-ms-win-ntos-*) have no host DLL in the schema: the
++    // kernel owns them and binds them to its own routines.  Their contract
++    // version also does not have to match the one the schema lists (21H2's
++    // ntfs.sys imports ...-ksr-l1-1-1, the schema defines ...-l1-1-3), so a
++    // schema lookup can never succeed for them.
++    {
++        static const wchar_t prefix[] = L"ext-ms-win-ntos-";
++        bool match = true;
++
++        for (unsigned int i = 0; i < sizeof(prefix) / sizeof(wchar_t) - 1; i++) {
++            wchar_t c = dll[i];
++
++            if (c >= 'A' && c <= 'Z')
++                c = c - 'A' + 'a';
++
++            if (c != prefix[i]) {
++                match = false;
++                break;
++            }
++        }
++
++        if (match) {
++            wcsncpy(newname, L"ntoskrnl.exe", MAX_PATH);
++            return true;
++        }
++    }
++
+     if (version == _WIN32_WINNT_WIN8)
+         return search_api_set_80(dll, newname);
+     else if (version == _WIN32_WINNT_WINBLUE)
+--- a/src/boot.cpp	2026-11-29 22:41:04.920281862 +1100
++++ b/src/boot.cpp	2026-11-29 22:41:04.968281562 +1100
+@@ -3753,6 +3753,33 @@
+                             print_string(t);
+ 
+                             print_error("ResolveImports", Status);
++
++                            // A kernel API set import cannot be resolved from
++                            // the kernel's export table, because the kernel
++                            // binds those itself; leave the thunk zero the way
++                            // Windows leaves routines its build does not use.
++                            {
++                                static const char prefix[] = "ext-ms-win-ntos-";
++                                bool kernel = true;
++
++                                for (unsigned int k = 0; k < sizeof(prefix) - 1; k++) {
++                                    char c = name[k];
++
++                                    if (c >= 'A' && c <= 'Z')
++                                        c = c - 'A' + 'a';
++
++                                    if (c != prefix[k]) {
++                                        kernel = false;
++                                        break;
++                                    }
++                                }
++
++                                if (kernel) {
++                                    print_string("Ignoring unresolved kernel API set import.\n");
++                                    break;
++                                }
++                            }
++
+                             goto end;
+                         }
+                         break;

@@ -62,7 +62,10 @@ mingw.stdenv.mkDerivation {
 
   hardeningDisable = [ "all" ];
 
-  patches = [ ./nix.patch ];
+  patches = [
+    ./nix.patch
+    ./apisets.patch
+  ];
 
   # Upstream's own preset; the freestanding link flags and the runtime archive
   # hook are part of nix.patch, so the toolchain file stays upstream's.

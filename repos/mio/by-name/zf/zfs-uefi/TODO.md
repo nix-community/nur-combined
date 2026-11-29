@@ -238,41 +238,36 @@ It now stops at
 ext-ms-win-ntos-ksr-l1-1-1.dll not found in API set array.
 ```
 
-which is Quibble's own API-set mapping (`src/apiset.cpp`) getting a schema that
-does not carry that name. Next, in order:
+which is Quibble's own API-set mapping (`src/apiset.cpp`) not finding the name
+in the schema.
 
-1. Finish the tree. The dataset still holds the tree written by the aborted
-   `xcopy`, so files can be missing, and the schema and the driver set must come
-   from one complete apply.
-2. If it survives that, compare the schema Quibble builds against the hive it
-   was given: the hive here is a `reg save` of a *running* install, while the
-   tree is from `install.wim`, and those two revisions can disagree.
+Root cause: those are *kernel* API sets. All twelve `ext-ms-win-ntos-*` entries
+in the image's `apisetschema.dll` have an empty host, because the kernel binds
+them to its own routines instead of to a DLL, and the importing file does not
+even have to name the same contract version (`ntfs.sys` and `fvevol.sys` import
+`...-ksr-l1-1-1`, while the schema defines `...-ksr-l1-1-3`). An exact-name
+schema lookup can therefore never succeed, and Quibble dropped the imports.
+Fixed in the `quibble` package: the whole `ext-ms-win-ntos-` prefix is resolved
+against `ntoskrnl.exe`, and functions the kernel does not export are left
+unbound the way Windows leaves the ones it does not use (`ntoskrnl.exe` has no
+`PiDq*` export at all).
 
-Two traps found on the way:
+The boot no longer stops at the API sets: Quibble reads the hive, the NLS files
+and `\Windows\INF`, then prints `Calling KiSystemStartup...`.
 
-- The ESP carries driver directories in **both** `\EFI\BOOT\drivers` and
-  `\EFI\Microsoft\Boot\drivers`, and Quibble is booted from
-  `\EFI\BOOT\BOOTX64.EFI`, so it loads `\EFI\BOOT\drivers\zfs.efi`.
-  Replacing only the Microsoft copy leaves the old driver in use, which looks
-  like a build that changed nothing.
-- `strings -el` is fine for spotting a key name in a hive, but it says nothing
-  about which key holds it; walk the `nk` records instead.
+### Next blocker: no ZFS driver once the kernel has the machine
 
+The console freezes there, and the log above it says why: every driver Quibble
+loaded came from `\Windows\System32\drivers`, and `OpenZFS.sys` is not in the
+list. The reader has done its job and is gone after the handoff, so the kernel
+starts with no driver that can read the dataset -- no boot volume, nothing to
+page in, nothing to display.
 
-### Working notes on the boot path itself
-
-- `zfs.efi` is read-only and independent of the Windows driver: it opens the
-  bootfs dataset, reads `ntoskrnl.exe` and hands control to Quibble. So the
-  other half of this task (pool readable, kernel loaded) is already proven and
-  does not depend on Windows being able to mount anything.
-- The hive it fails on is `\Windows\System32\config\SYSTEM` of the bootfs
-  dataset. That hive must come from an offline image (`DISM /Apply-Image`,
-  which also avoids WinSxS hardlink inflation) rather than a `robocopy` of a
-  running install.
-- The offline hive needs `Services\OpenZFS` copied in from the live driver's
-  key with `Start=0` (boot-start) and `zfs_boot_import` (`REG_QWORD`) set, and
-  the `OpenZFS`/`zfs` `.sys` files copied beside it, or the kernel cannot open
-  its own boot volume once it starts.
+The service is already in the hive taken from the installed system (`Start=0`,
+`Type=1`, `Group="Boot Bus Extender"`), so the open question is which list
+Quibble walks when it loads drivers before the handoff, and why `OpenZFS.sys` is
+not on it. That is the next thing to instrument. The tree is also still the one
+written by the aborted `xcopy`, so a complete apply is still owed.
 
 ## Task: make zstd-compressed datasets readable
 
