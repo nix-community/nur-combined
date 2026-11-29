@@ -9,7 +9,7 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "nanogpt-data";
-  version = "0-unstable-2026-11-21";
+  version = "0-unstable-2026-11-29";
 
   src = lib.fileset.toSource {
     root = ./.;

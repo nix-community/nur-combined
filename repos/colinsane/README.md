@@ -1,22 +1,24 @@
 ![hello](doc/hello.gif)
 
-# .❄️≡We|_c0m3 7o m`/ f14k≡❄️.
+# .❄️≡We|\_c0m3 7o m\`/ f14k≡❄️.
 
 (er, it's not a flake anymore. welcome to my nix files.)
 
 ## What's Here
 
 this is the top-level repo from which i configure/deploy all my NixOS machines:
+
 - desktop
 - laptop
 - server
 - mobile phone (Pinephone)
 
 everything outside of [hosts/](./hosts/) and [secrets/](./secrets/) is intended for export, to be importable for use by 3rd parties.
-the only hard dependency for my exported pkgs/modules should be [nixpkgs][nixpkgs].
-building [hosts/](./hosts/) will require [sops][sops].
+the only hard dependency for my exported pkgs/modules should be [nixpkgs].
+building [hosts/](./hosts/) will require [sops].
 
 you might specifically be interested in these files (elaborated further in #key-points-of-interest):
+
 - [my packages](./pkgs/by-name)
 - [my implementation of impermanence](./modules/persist/default.nix)
 - my way of deploying dotfiles/configuring programs per-user:
@@ -26,19 +28,12 @@ you might specifically be interested in these files (elaborated further in #key-
 
 if you find anything here genuinely useful, message me so that i can work to upstream it!
 
-[nixpkgs]: https://github.com/NixOS/nixpkgs
-[sops]: https://github.com/Mic92/sops-nix
-[uninsane-org]: https://uninsane.org
-
-
 ## Using This Repo In Your Own Config
 
-follow the instructions [here][NUR] to access my packages through the Nix User Repositories.
-
-[NUR]: https://nur.nix-community.org/
-
+follow the instructions [here][nur] to access my packages through the Nix User Repositories.
 
 ## Layout
+
 - `doc/`
   - instructions for tasks i find myself doing semi-occasionally in this repo.
 - `hosts/`
@@ -66,7 +61,6 @@ follow the instructions [here][NUR] to access my packages through the Nix User R
 - `templates/`
   - used to instantiate short-lived environments.
   - used to auto-fill the boiler-plate portions of new packages.
-
 
 ## Key Points of Interest
 
@@ -106,15 +100,12 @@ i.e. you might find value in using these in your own config:
     `fs.".config/git"` instead of `fs."/home/colin/.config/git"`
   - simplified `systemd.services` API
 
-[home-manager]: https://github.com/nix-community/home-manager
-
-
 ## Mirrors
 
 this repo exists in a few known locations:
+
 - primary: <https://git.uninsane.org/colin/nix-files>
 - mirror: <https://github.com/nix-community/nur-combined/tree/master/repos/colinsane>
-
 
 ## Contact
 
@@ -123,3 +114,8 @@ you can reach me via any method listed [here](https://uninsane.org/about).
 patches, for this repo or any other i host, will be warmly welcomed in any manner you see fit:
 `git send-email`, DM'ing the patch over Matrix/Lemmy/ActivityPub/etc, even a literal PR where you
 link me to your own clone.
+
+[home-manager]: https://github.com/nix-community/home-manager
+[nixpkgs]: https://github.com/NixOS/nixpkgs
+[nur]: https://nur.nix-community.org/
+[sops]: https://github.com/Mic92/sops-nix

@@ -6,7 +6,12 @@ let
 in
 {
   sane.persist.sys.byStore.plaintext = lib.mkIf cfg.enable [
-    { user = "pict-rs"; group = "pict-rs"; path = cfg.dataDir; method = "bind"; }
+    {
+      user = "pict-rs";
+      group = "pict-rs";
+      path = cfg.dataDir;
+      method = "bind";
+    }
   ];
 
   systemd.services.pict-rs.serviceConfig = {
@@ -15,7 +20,7 @@ in
     User = "pict-rs";
     Group = "pict-rs";
   };
-  users.groups.pict-rs = {};
+  users.groups.pict-rs = { };
   users.users.pict-rs = {
     group = "pict-rs";
     isSystemUser = true;

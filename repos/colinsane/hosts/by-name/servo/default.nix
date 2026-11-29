@@ -19,9 +19,9 @@
   # sane.programs.matrix-synapse.enableFor.user.colin = true;
 
   sane.roles.build-machine.enable = true;
-  sane.programs.sane-deadlines.config.showOnLogin = false;  # ~/knowledge doesn't always exist
+  sane.programs.sane-deadlines.config.showOnLogin = false; # ~/knowledge doesn't always exist
   sane.programs.consoleUtils.suggestedPrograms = [
-    "consoleMediaUtils"  # notably, for go2tv / casting
+    "consoleMediaUtils" # notably, for go2tv / casting
     "pcConsoleUtils"
     "sane-stop-all-servo"
   ];
@@ -44,4 +44,3 @@
   #   "net.core.rmem_max" = 4194304;  # 4MB
   # };
 }
-

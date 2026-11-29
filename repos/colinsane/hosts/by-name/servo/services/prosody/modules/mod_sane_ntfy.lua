@@ -4,17 +4,17 @@
 --
 -- much of this code is lifted from Prosody's own `mod_cloud_notify`
 
-local jid = require"util.jid";
+local jid = require("util.jid")
 
-local ntfy = module:get_option_string("ntfy_binary", "ntfy");
-local ntfy_topic = module:get_option_string("ntfy_topic", "xmpp");
+local ntfy = module:get_option_string("ntfy_binary", "ntfy")
+local ntfy_topic = module:get_option_string("ntfy_topic", "xmpp")
 
-module:log("info", "initialized");
+module:log("info", "initialized")
 
 local function is_urgent(stanza)
   if stanza.name == "message" then
     if stanza:get_child("propose", "urn:xmpp:jingle-message:0") then
-      return true, "jingle call";
+      return true, "jingle call"
     end
   end
 end
@@ -30,23 +30,21 @@ local function publish_ntfy(message)
   end
 end
 
-
 local function archive_message_added(event)
   -- event is: { origin = origin, stanza = stanza, for_user = store_user, id = id }
-  local stanza = event.stanza;
-  local to = stanza.attr.to;
-  to = to and jid.split(to) or event.origin.username;
+  local stanza = event.stanza
+  local to = stanza.attr.to
+  to = to and jid.split(to) or event.origin.username
 
   -- only notify if the stanza destination is the mam user we store it for
   if event.for_user == to then
-    local is_urgent_stanza, urgent_reason = is_urgent(event.stanza);
+    local is_urgent_stanza, urgent_reason = is_urgent(event.stanza)
 
     if is_urgent_stanza then
-      module:log("info", "urgent push for %s (%s)", to, urgent_reason);
+      module:log("info", "urgent push for %s (%s)", to, urgent_reason)
       publish_ntfy(urgent_reason)
     end
   end
 end
 
-
-module:hook("archive-message-added", archive_message_added);
+module:hook("archive-message-added", archive_message_added)

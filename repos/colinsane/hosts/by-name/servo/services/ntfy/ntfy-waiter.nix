@@ -3,37 +3,46 @@
 # notably, it provides a mechanism by which the caller can be confident of an interval in which
 # zero traffic will occur on the TCP connection, thus allowing it to enter sleep w/o fear of hitting
 # race conditions in the Pinephone WoL feature.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.sane.ntfy-waiter;
   portLow = 5550;
   portHigh = 5559;
   portRange = lib.range portLow portHigh;
   numPorts = portHigh - portLow + 1;
-  mkService = port: let
-    silence = port - portLow;
-    flags = lib.optional cfg.verbose "--verbose";
-    cli = [
-      (lib.getExe cfg.package)
-      "--port"
-      "${toString port}"
-      "--silence"
-      "${toString silence}"
-    ] ++ flags;
-  in {
-    "ntfy-waiter-${toString silence}" = {
-      # TODO: run not as root (e.g. as ntfy-sh)
-      description = "wait for notification, with ${toString silence} seconds of guaranteed silence";
-      serviceConfig = {
-        Type = "simple";
-        Restart = "always";
-        RestartSec = "5s";
-        ExecStart = lib.concatStringsSep " " cli;
+  mkService =
+    port:
+    let
+      silence = port - portLow;
+      flags = lib.optional cfg.verbose "--verbose";
+      cli = [
+        (lib.getExe cfg.package)
+        "--port"
+        "${toString port}"
+        "--silence"
+        "${toString silence}"
+      ]
+      ++ flags;
+    in
+    {
+      "ntfy-waiter-${toString silence}" = {
+        # TODO: run not as root (e.g. as ntfy-sh)
+        description = "wait for notification, with ${toString silence} seconds of guaranteed silence";
+        serviceConfig = {
+          Type = "simple";
+          Restart = "always";
+          RestartSec = "5s";
+          ExecStart = lib.concatStringsSep " " cli;
+        };
+        after = [ "network.target" ];
+        wantedBy = [ "ntfy-sh.service" ];
       };
-      after = [ "network.target" ];
-      wantedBy = [ "ntfy-sh.service" ];
     };
-  };
 in
 {
   options = with lib; {
@@ -62,14 +71,16 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    sane.ports.ports = lib.mkMerge (lib.forEach portRange (port: {
-      "${toString port}" = {
-        protocol = [ "tcp" ];
-        visibleTo.doof = true;
-        visibleTo.lan = true;
-        description = "colin-notification-waiter-${toString (port - portLow + 1)}-of-${toString numPorts}";
-      };
-    }));
+    sane.ports.ports = lib.mkMerge (
+      lib.forEach portRange (port: {
+        "${toString port}" = {
+          protocol = [ "tcp" ];
+          visibleTo.doof = true;
+          visibleTo.lan = true;
+          description = "colin-notification-waiter-${toString (port - portLow + 1)}-of-${toString numPorts}";
+        };
+      })
+    );
     systemd.services = lib.mkMerge (builtins.map mkService portRange);
   };
 }

@@ -12,7 +12,7 @@
   networking.hostName = "cadey";
   sane.cpu = lib.mkDefault "x86_64";
 
-  sane.roles.client = true;  # for WiFi creds
+  sane.roles.client = true; # for WiFi creds
 
   # TODO: port to `sane.programs` interface
   services.xserver.desktopManager.kodi.enable = true;

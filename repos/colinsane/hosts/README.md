@@ -1,4 +1,5 @@
 ## directory structure
+
 - by-name/<hostname>: entrypoints for each host
   - populates config specific to the given `hostname`
   - forwards to `common/`

@@ -29,7 +29,11 @@ buildNpmPackage (finalAttrs: {
     runHook postInstall
   '';
 
-  passthru.updateScript = nix-update-script { };
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--version-regex=pi-simplify-(.*)"
+    ];
+  };
 
   meta = {
     description = "A Pi extension that reviews recently changed code for clarity, consistency, and maintainability improvements.";

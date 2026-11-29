@@ -37,8 +37,9 @@ check_collation_mismatches() {
   while IFS= read -r db; do
     if [ -n "$db" ]; then
       log_info "Checking database: $db for collation mismatches..."
-      local mismatches=$(psql --dbname="$db" -Atc \
-        "SELECT 'Mismatch in table ' || table_name || ' column ' || column_name || ' with collation ' || collation_name
+      local mismatches=$(
+        psql --dbname="$db" -Atc \
+          "SELECT 'Mismatch in table ' || table_name || ' column ' || column_name || ' with collation ' || collation_name
          FROM information_schema.columns
          WHERE collation_name IS NOT NULL AND collation_name <> 'default' AND table_schema = 'public'
          EXCEPT

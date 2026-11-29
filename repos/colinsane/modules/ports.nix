@@ -1,48 +1,67 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.sane.ports;
 
-  portOpts = with lib; types.submodule {
-    options = {
-      protocol = mkOption {
-        type = types.listOf (types.enum [ "udp" "tcp" ]);
-        apply = lib.unique;
-      };
-      visibleTo.lan = mkOption {
-        type = types.bool;
-        default = false;
-        # XXX: if a service is visible to the WAN, it ends up visible to the LAN as well.
-        # technically solvable  (explicitly drop packets delivered from LAN IPs) but doesn't make much sense.
-      };
-      visibleTo.wan = mkOption {
-        type = types.bool;
-        default = false;
-      };
-      description = mkOption {
-        type = types.str;
-        description = ''
-          short description of why this port is open.
-          this is shown, for example, in an upstream's UPnP status page.
-        '';
-        default = "colin-${config.net.hostName}";
-        defaultText = lib.literalExpression ''"colin-''${config.net.hostName}"'';
+  portOpts =
+    with lib;
+    types.submodule {
+      options = {
+        protocol = mkOption {
+          type = types.listOf (
+            types.enum [
+              "udp"
+              "tcp"
+            ]
+          );
+          apply = lib.unique;
+        };
+        visibleTo.lan = mkOption {
+          type = types.bool;
+          default = false;
+          # XXX: if a service is visible to the WAN, it ends up visible to the LAN as well.
+          # technically solvable  (explicitly drop packets delivered from LAN IPs) but doesn't make much sense.
+        };
+        visibleTo.wan = mkOption {
+          type = types.bool;
+          default = false;
+        };
+        description = mkOption {
+          type = types.str;
+          description = ''
+            short description of why this port is open.
+            this is shown, for example, in an upstream's UPnP status page.
+          '';
+          default = "colin-${config.net.hostName}";
+          defaultText = lib.literalExpression ''"colin-''${config.net.hostName}"'';
+        };
       };
     };
-  };
 
   # gives networking.firewall value for a given "${port}" = portCfg.
-  firewallConfigForPort = port: portCfg:
+  firewallConfigForPort =
+    port: portCfg:
     # any form of visibility means we need to open the firewall
-    lib.mkIf (lib.foldlAttrs (acc: _: vis: acc || vis) false portCfg.visibleTo) {
-      allowedTCPPorts = lib.optional (lib.elem "tcp" portCfg.protocol) (lib.toInt port);
-      allowedUDPPorts = lib.optional (lib.elem "udp" portCfg.protocol) (lib.toInt port);
-    };
+    lib.mkIf
+      (lib.foldlAttrs (
+        acc: _: vis:
+        acc || vis
+      ) false portCfg.visibleTo)
+      {
+        allowedTCPPorts = lib.optional (lib.elem "tcp" portCfg.protocol) (lib.toInt port);
+        allowedUDPPorts = lib.optional (lib.elem "udp" portCfg.protocol) (lib.toInt port);
+      };
 
-  upnpServiceForPort = port: portCfg:
+  upnpServiceForPort =
+    port: portCfg:
     lib.mkIf portCfg.visibleTo.wan {
       "upnp-forward-${port}" = {
         description = "forward port ${port} (${portCfg.description}) from upstream gateway to this host";
-        restartTriggers = [(builtins.toJSON portCfg)];
+        restartTriggers = [ (builtins.toJSON portCfg) ];
 
         serviceConfig = {
           Type = "oneshot";
@@ -50,13 +69,14 @@ let
           Restart = "on-failure";
           RestartSec = "3min";
           ExecStart =
-          let
-            portFwd = lib.getExe pkgs.sane-ip-port-forward;
-            forwards = map (proto: "${proto}:${port}:${portCfg.description}") portCfg.protocol;
-          in ''
-            ${portFwd} -v -d ${toString cfg.upnpLeaseDuration} \
-              ${lib.escapeShellArgs forwards}
-          '';
+            let
+              portFwd = lib.getExe pkgs.sane-ip-port-forward;
+              forwards = map (proto: "${proto}:${port}:${portCfg.description}") portCfg.protocol;
+            in
+            ''
+              ${portFwd} -v -d ${toString cfg.upnpLeaseDuration} \
+                ${lib.escapeShellArgs forwards}
+            '';
         };
 
         after = [ "network.target" ];
@@ -92,7 +112,7 @@ in
 
       ports = mkOption {
         type = types.attrsOf portOpts;
-        default = {};
+        default = { };
       };
     };
   };

@@ -1,4 +1,4 @@
-From b288c5da89d9c75589904de6e5ff3b9e9fd3ff8a Mon Sep 17 00:00:00 2001
+From c2338648b3e2b1ee3cb326d53b284ca89d00d9d2 Mon Sep 17 00:00:00 2001
 From: Colin <colin@uninsane.org>
 Date: Thu, 26 Nov 2026 22:24:05 +0000
 Subject: [PATCH] ibusMinimal: fix cross compilation

@@ -11,7 +11,12 @@
 #
 # ## docs
 # - tool calling, chat templates: <https://github.com/ggml-org/llama.cpp/blob/master/docs/function-calling.md>
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.sane.services.llama-cpp;
 in
@@ -42,7 +47,7 @@ in
       numa = "numactl";
       threads = 48;
       threads-batch = 48;
-      # XXX(2026-11-22): flash attention destroys CPU decode speed by up to 35%. 
+      # XXX(2026-11-22): flash attention destroys CPU decode speed by up to 35%.
       flash-attn = "off";
       # XXX(2026-11-22): default of 4 parallel slots decreases decode speed by 10-20% _even when only one slot is active_.
       parallel = 1;
@@ -59,7 +64,7 @@ in
       # but not always supported by model -- check logs:
       # > srv    load_model: swa_full is not supported by this model, it will be disabled
       # swa-full = true;
-      cache-ram = 32768;  # prompt cache (applies iff swa-full not supported by model?). default is 8192 (MiB)
+      cache-ram = 32768; # prompt cache (applies iff swa-full not supported by model?). default is 8192 (MiB)
       # ctx-checkpoints = 128;  # experimental. each checkpoint is 50 MiB. defaults to 32 checkpoints.
       # ubatch-size is how many tokens to process simultaneously?
       # default: 512. higher values generally increase throughput, but also increase memory use.
@@ -76,8 +81,8 @@ in
       # cache-k,v = q5_1,q5_1: maybe a slight bias toward looping?
       # cache-type-k = "f16";
       # cache-type-v = "q8_0";
-      no-warmup = true;  # faster load -> eval, by not feeding it a dummy prompt on load
-      no-mmproj = true;  # don't load vision weights
+      no-warmup = true; # faster load -> eval, by not feeding it a dummy prompt on load
+      no-mmproj = true; # don't load vision weights
 
       # coherence (keep the model from becoming pathological)
       # in actuality, tweaking DRY settings seems to induce typos in non-quantized models!
@@ -98,7 +103,7 @@ in
       # "--no-repack"
     };
 
-    users.groups.llama-cpp = {};
+    users.groups.llama-cpp = { };
 
     users.users.llama-cpp = {
       group = "llama-cpp";
@@ -111,7 +116,7 @@ in
     systemd.services.llama-cpp.serviceConfig.CPUAffinity = "0-127";
     systemd.services.llama-cpp.serviceConfig.NUMAPolicy = "bind";
     systemd.services.llama-cpp.serviceConfig.NUMAMask = "0";
-    systemd.services.llama-cpp.serviceConfig.DynamicUser = lib.mkForce false;  # not required, but DynamicUser is confusing
+    systemd.services.llama-cpp.serviceConfig.DynamicUser = lib.mkForce false; # not required, but DynamicUser is confusing
     systemd.services.llama-cpp.serviceConfig.User = "llama-cpp";
     systemd.services.llama-cpp.environment.MESA_SHADER_CACHE_DIR = "/var/cache/llama-cpp";
     # networking isn't required for anything but accepting client connections (wireguard),
@@ -125,12 +130,17 @@ in
     sane.persist.sys.byStore.private = [
       # mesa_shader_cache/ and radv_builtin_shaders/
       # otherwise these take a solid 10 minutes to build on first run!
-      { user = "llama-cpp"; group = config.users.users.llama-cpp.group; path = "/var/cache/llama-cpp"; method = "bind"; }
+      {
+        user = "llama-cpp";
+        group = config.users.users.llama-cpp.group;
+        path = "/var/cache/llama-cpp";
+        method = "bind";
+      }
     ];
 
     sane.ports.ports."11435" = {
       protocol = [ "tcp" ];
-      visibleTo.lan = true;  # TODO: restrict to just wireguard clients
+      visibleTo.lan = true; # TODO: restrict to just wireguard clients
       description = "colin-llama-cpp";
     };
   };

@@ -2,7 +2,12 @@
 # - nix-build -A hosts.moby-min.config.system.build.boot
 # - rsync -arv ./result/ SD/
 # - /nix/store/i2hh0lv8zir29yvcis2d6pmwaw9n35dm-android-tools-35.0.2/bin/fastboot boot /nix/store/irbyqxkxv75qsvy1l132zcg3rhwxxh88-ablPayloadPocophone
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   loader-conf = pkgs.writeText "loader.conf" ''
     timeout 5
@@ -55,26 +60,29 @@ let
   '';
 in
 {
-  system.build.boot = pkgs.runCommand "boot" {
-  } ''
-    mkdir -p $out/loader
-    cp ${loader-conf} $out/loader/loader.conf
+  system.build.boot =
+    pkgs.runCommand "boot"
+      {
+      }
+      ''
+        mkdir -p $out/loader
+        cp ${loader-conf} $out/loader/loader.conf
 
-    mkdir -p $out/loader/entries
-    cp ${entry1} $out/loader/entries/entry1.conf
-    cp ${entry-pmos} $out/loader/entries/entry-pmos.conf
+        mkdir -p $out/loader/entries
+        cp ${entry1} $out/loader/entries/entry1.conf
+        cp ${entry-pmos} $out/loader/entries/entry-pmos.conf
 
-    # Artifacts extracted from postmarketOS releases live under EFI/pmos.
-    mkdir -p $out/EFI/pmos
-    cp ${pmos-initrd}/pmos-initrd $out/EFI/pmos/pmos-initrd
+        # Artifacts extracted from postmarketOS releases live under EFI/pmos.
+        mkdir -p $out/EFI/pmos
+        cp ${pmos-initrd}/pmos-initrd $out/EFI/pmos/pmos-initrd
 
-    # Artifacts built by Nix live under EFI/nixos.
-    mkdir -p $out/EFI/nixos
-    cp ${config.boot.kernelPackages.kernel}/Image $out/EFI/nixos/nixos-kernel
-    cp ${config.hardware.deviceTree.package}/${config.hardware.deviceTree.name} $out/EFI/nixos/nixos-dtb
-    cp ${config.system.build.initialRamdisk}/initrd $out/EFI/nixos/nixos-initrd
+        # Artifacts built by Nix live under EFI/nixos.
+        mkdir -p $out/EFI/nixos
+        cp ${config.boot.kernelPackages.kernel}/Image $out/EFI/nixos/nixos-kernel
+        cp ${config.hardware.deviceTree.package}/${config.hardware.deviceTree.name} $out/EFI/nixos/nixos-dtb
+        cp ${config.system.build.initialRamdisk}/initrd $out/EFI/nixos/nixos-initrd
 
-    mkdir -p $out/EFI/BOOT
-    cp ${pkgs.systemd}/lib/systemd/boot/efi/systemd-bootaa64.efi $out/EFI/BOOT/BOOTAA64.EFI
-  '';
+        mkdir -p $out/EFI/BOOT
+        cp ${pkgs.systemd}/lib/systemd/boot/efi/systemd-bootaa64.efi $out/EFI/BOOT/BOOTAA64.EFI
+      '';
 }

@@ -18,31 +18,31 @@ let
 
   userOpts = { name, ... }: {
     config =
-    let
-      ent-ids = cfg."${name}" or {};
-      uid = ent-ids.uid or null;
-    in
-    {
-      uid = lib.mkIf (uid != null) uid;
-    };
+      let
+        ent-ids = cfg."${name}" or { };
+        uid = ent-ids.uid or null;
+      in
+      {
+        uid = lib.mkIf (uid != null) uid;
+      };
   };
 
   groupOpts = { name, ... }: {
     config =
-    let
-      ent-ids = cfg."${name}" or {};
-      gid = ent-ids.gid or null;
-    in
-    {
-      gid = lib.mkIf (gid != null) gid;
-    };
+      let
+        ent-ids = cfg."${name}" or { };
+        gid = ent-ids.gid or null;
+      in
+      {
+        gid = lib.mkIf (gid != null) gid;
+      };
   };
 in
 {
   options = {
     sane.ids = mkOption {
       type = types.attrsOf id;
-      default = {};
+      default = { };
       description = ''
         mapping from user/group name to gids/uids you expect that entity to have.
         for users/groups created elsewhere *without* an id, this is used to provide them a fixed/stable id.
@@ -60,30 +60,18 @@ in
   config = {
     # guarantee determinism in uid/gid generation for users:
     assertions = lib.mkMerge [
-      (
-        lib.mapAttrsToList
-          (name: user: {
-            assertion = user.uid != null;
-            message = "non-deterministic uid detected for: ${name}\n  please add a mapping in hosts/common/ids.nix";
-          })
-          config.users.users
-      )
-      (
-        lib.mapAttrsToList
-          (name: group: {
-            assertion = group.gid != null;
-            message = "non-deterministic gid detected for: ${name}\n  please add a mapping in hosts/common/ids.nix";
-          })
-          config.users.groups
-      )
-      (
-        lib.mapAttrsToList
-          (name: user: {
-            assertion = !user.autoSubUidGidRange;
-            message = "non-deterministic subUids/Guids detected for: ${name}";
-          })
-          config.users.users
-      )
+      (lib.mapAttrsToList (name: user: {
+        assertion = user.uid != null;
+        message = "non-deterministic uid detected for: ${name}\n  please add a mapping in hosts/common/ids.nix";
+      }) config.users.users)
+      (lib.mapAttrsToList (name: group: {
+        assertion = group.gid != null;
+        message = "non-deterministic gid detected for: ${name}\n  please add a mapping in hosts/common/ids.nix";
+      }) config.users.groups)
+      (lib.mapAttrsToList (name: user: {
+        assertion = !user.autoSubUidGidRange;
+        message = "non-deterministic subUids/Guids detected for: ${name}";
+      }) config.users.users)
     ];
   };
 }

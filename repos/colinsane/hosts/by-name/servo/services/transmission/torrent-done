@@ -122,8 +122,7 @@ fi
 
 # remove noisy files:
 # -iname means "insensitive", but the syntax is NOT regex -- more similar to shell matching
-destructive find_ "$DEST_DIR/" -type f \(\
-     -iname '*downloaded?from*' \
+destructive find_ "$DEST_DIR/" -type f \( -iname '*downloaded?from*' \
   -o -iname '(xxxpav69).txt' \
   -o -iname '*upcoming?releases*' \
   -o -iname 'ETRG.mp4' \

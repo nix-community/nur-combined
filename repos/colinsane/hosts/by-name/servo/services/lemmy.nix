@@ -3,12 +3,17 @@
 # - <repo:LemmyNet/lemmy:docker/nginx.conf>
 # - <repo:LemmyNet/lemmy-ansible:templates/nginx.conf>
 
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  uiPort = 1234;  # default ui port is 1234
+  uiPort = 1234; # default ui port is 1234
   backendPort = 8536; # default backend port is 8536
   # ^^^ i guess the "backend" port is used for federation?
-  pict-rs = pkgs.pict-rs;
+  inherit (pkgs) pict-rs;
   # pict-rs configuration is applied in this order:
   # - via toml
   # - via env vars (overrides everything above)
@@ -23,7 +28,8 @@ let
     media.video.allow_audio = true;
     media.video.max_frame_count = 30 * 60 * 60;
   };
-in {
+in
+{
   config = lib.mkIf (config.sane.maxBuildCost >= 2) {
     services.lemmy = {
       enable = true;
@@ -54,12 +60,12 @@ in {
       # LEMMY_DATABASE_URL = lib.mkForce "postgres://lemmy@?host=/run/postgresql";  # WORKS
       LEMMY_DATABASE_URL = lib.mkForce "postgres://lemmy@/lemmy?host=/run/postgresql";
     };
-    users.groups.lemmy = {};
+    users.groups.lemmy = { };
     users.users.lemmy = {
       group = "lemmy";
       isSystemUser = true;
     };
-    users.groups.lemmy-ui = {};
+    users.groups.lemmy-ui = { };
     users.users.lemmy-ui = {
       group = "lemmy-ui";
       isSystemUser = true;
@@ -79,7 +85,7 @@ in {
       serviceConfig.Group = "lemmy";
 
       # switch postgres from Requires -> Wants, so that postgres may restart without taking lemmy down with it.
-      requires = lib.mkForce [];
+      requires = lib.mkForce [ ];
       wants = [ "postgresql.service" ];
 
       # hardening (systemd-analyze security lemmy)
@@ -145,19 +151,25 @@ in {
       serviceConfig.RestrictNamespaces = true;
       serviceConfig.RestrictSUIDSGID = true;
       serviceConfig.SystemCallArchitectures = "native";
-      serviceConfig.SystemCallFilter = [ "@system-service" "@pkey" "@sandbox" ];
+      serviceConfig.SystemCallFilter = [
+        "@system-service"
+        "@pkey"
+        "@sandbox"
+      ];
     };
 
     # vvv DO NOT REMOVE: defaults to 0.3, instead of latest, so always need to explicitly set this.
     services.pict-rs.package = pict-rs;
 
     systemd.services.pict-rs = {
-      serviceConfig.ExecStart = lib.mkForce (lib.concatStringsSep " " [
-        (lib.getExe pict-rs)
-        "--config-file"
-        tomlConfig
-        "run"
-      ]);
+      serviceConfig.ExecStart = lib.mkForce (
+        lib.concatStringsSep " " [
+          (lib.getExe pict-rs)
+          "--config-file"
+          tomlConfig
+          "run"
+        ]
+      );
 
       # hardening (systemd-analyze security pict-rs)
       # TODO: upstream into nixpkgs

@@ -10,7 +10,7 @@
   sane.ports.ports."80" = {
     protocol = [ "tcp" ];
     visibleTo.lan = true;
-    visibleTo.ovpns = true;  # so that letsencrypt can procure a cert for the mx record
+    visibleTo.ovpns = true; # so that letsencrypt can procure a cert for the mx record
     visibleTo.doof = true;
     description = "colin-http-uninsane.org";
   };
@@ -45,7 +45,6 @@
   # enables sendfile, tcp_nopush, tcp_nodelay, keepalive_timeout 65
   services.nginx.recommendedOptimisation = true;
 
-
   # serve any site not otherwise declared, if it's static.
   # because we define it dynamically, SSL isn't trivial. support only http
   # documented <https://nginx.org/en/docs/http/ngx_http_core_module.html#server_name>
@@ -70,15 +69,30 @@
   security.acme.defaults.email = "admin.acme@uninsane.org";
 
   sane.persist.sys.byStore.plaintext = [
-    { user = "acme"; group = "acme"; path = "/var/lib/acme"; method = "bind"; }
+    {
+      user = "acme";
+      group = "acme";
+      path = "/var/lib/acme";
+      method = "bind";
+    }
   ];
   sane.persist.sys.byStore.private = [
-    { user = "colin"; group = "users"; path = "/var/www/sites"; method = "bind"; }
+    {
+      user = "colin";
+      group = "users";
+      path = "/var/www/sites";
+      method = "bind";
+    }
   ];
   sane.persist.sys.byStore.ephemeral = [
     # logs *could* be persisted to private storage, but then there's the issue of
     # "what if servo boots, isn't unlocked, and the whole / tmpfs is consumed by logs"
-    { user = "nginx"; group = "nginx"; path = "/var/log/nginx"; method = "bind"; }
+    {
+      user = "nginx";
+      group = "nginx";
+      path = "/var/log/nginx";
+      method = "bind";
+    }
   ];
 
   # create a self-signed SSL certificate for use with literally any domain.

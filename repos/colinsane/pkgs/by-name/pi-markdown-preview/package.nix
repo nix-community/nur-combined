@@ -8,17 +8,17 @@
 }:
 mkPiExtension (finalAttrs: {
   pname = "pi-markdown-preview";
-  version = "0.27.1";
+  version = "0.28.0";
 
   src = fetchFromGitHub {
     owner = "omaclaren";
     repo = "pi-markdown-preview";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-xD2S4u/m7m7pWNugf5MILOUcIsybgcNZzuljSJcN9pw=";
+    hash = "sha256-kuarBFRIvgMI06KGUE1WSZtN53WplaVTttpBEI0EINs=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-PrCj5z344758mouZcl53Hfvy4oIHv8F3ToNco8XWByE=";
+  npmDepsHash = "sha256-MevOCSoYXccdz9RwtJJkbIEo5uNgV+qbemE75KAVkiA=";
 
   propagatedBuildInputs = [
     pandoc

@@ -80,46 +80,52 @@
 # TODO: remove this file
 # it's been obsoleted by hosts/modules/gui/sxmo/hooks/sxmo_suspend.sh
 
-
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.sane.wowlan;
-  patternOpts = with lib; types.submodule {
-    options = {
-      tcp.destPort = mkOption {
-        type = types.nullOr types.port;
-        default = null;
-        description = ''
-          IP port from which the packet was *sent*.
-          use this if you want to wake when an outbound connection shows activity
-          (e.g. this machine made a long-running HTTP request, and the other side finally has data for us).
-        '';
-      };
-      tcp.sourcePort = mkOption {
-        type = types.nullOr types.port;
-        default = null;
-        description = ''
-          IP port on which the packet was *received*.
-          use this if you want to wake on inbound connections
-          (e.g. sshing *into* this machine).
-        '';
-      };
-      arp.destIp = mkOption {
-        type = types.nullOr types.str;
-        default = null;
-        description = ''
-          IP address being queried.
-          e.g. `"192.168.0.100"`
-        '';
+  patternOpts =
+    with lib;
+    types.submodule {
+      options = {
+        tcp.destPort = mkOption {
+          type = types.nullOr types.port;
+          default = null;
+          description = ''
+            IP port from which the packet was *sent*.
+            use this if you want to wake when an outbound connection shows activity
+            (e.g. this machine made a long-running HTTP request, and the other side finally has data for us).
+          '';
+        };
+        tcp.sourcePort = mkOption {
+          type = types.nullOr types.port;
+          default = null;
+          description = ''
+            IP port on which the packet was *received*.
+            use this if you want to wake on inbound connections
+            (e.g. sshing *into* this machine).
+          '';
+        };
+        arp.destIp = mkOption {
+          type = types.nullOr types.str;
+          default = null;
+          description = ''
+            IP address being queried.
+            e.g. `"192.168.0.100"`
+          '';
+        };
       };
     };
-  };
 in
 {
   options = with lib; {
     sane.wowlan.enable = mkEnableOption "Wake on Wireless LAN packets";
     sane.wowlan.patterns = mkOption {
-      default = [];
+      default = [ ];
       type = types.listOf patternOpts;
       description = ''
         each entry represents a pattern which if seen in a packet should wake the system.
@@ -133,33 +139,44 @@ in
     systemd.services.wowlan = {
       description = "configure the WiFi chip to wake the system on specific activity";
       path = [ pkgs.rtl8723cs-wowlan ];
-      script = let
-        tcpArgs = { destPort, sourcePort }:
-          [ "tcp" ]
-          ++ lib.optionals (destPort != null) [ "--dest-port" (toString destPort) ]
-          ++ lib.optionals (sourcePort != null) [ "--source-port" (toString sourcePort) ]
-        ;
-        arpArgs = { destIp }:
-          [ "arp" ]
-          ++ lib.optionals (destIp != null) [ "--dest-ip" (toString destIp) ]
-        ;
-        maybeCallHelper = maybe: args:
-          lib.optionalString
-            maybe
-            ((lib.escapeShellArgs ([ "rtl8723cs-wowlan" ] ++ args)) + "\n")
-        ;
-        applyPattern = pat:
-          (maybeCallHelper (pat.tcp != { destPort = null; sourcePort = null; }) (tcpArgs pat.tcp))
-          +
-          (maybeCallHelper (pat.arp != { destIp = null; }) (arpArgs pat.arp))
-        ;
-        appliedPatterns = lib.concatStringsSep
-          ""
-          (map applyPattern cfg.patterns);
-      in ''
-        rtl8723cs-wowlan enable-clean
-        ${appliedPatterns}
-      '';
+      script =
+        let
+          tcpArgs =
+            { destPort, sourcePort }:
+            [ "tcp" ]
+            ++ lib.optionals (destPort != null) [
+              "--dest-port"
+              (toString destPort)
+            ]
+            ++ lib.optionals (sourcePort != null) [
+              "--source-port"
+              (toString sourcePort)
+            ];
+          arpArgs =
+            { destIp }:
+            [ "arp" ]
+            ++ lib.optionals (destIp != null) [
+              "--dest-ip"
+              (toString destIp)
+            ];
+          maybeCallHelper =
+            maybe: args:
+            lib.optionalString maybe ((lib.escapeShellArgs ([ "rtl8723cs-wowlan" ] ++ args)) + "\n");
+          applyPattern =
+            pat:
+            (maybeCallHelper (
+              pat.tcp != {
+                destPort = null;
+                sourcePort = null;
+              }
+            ) (tcpArgs pat.tcp))
+            + (maybeCallHelper (pat.arp != { destIp = null; }) (arpArgs pat.arp));
+          appliedPatterns = lib.concatStringsSep "" (map applyPattern cfg.patterns);
+        in
+        ''
+          rtl8723cs-wowlan enable-clean
+          ${appliedPatterns}
+        '';
       serviceConfig = {
         # TODO: re-run this periodically, just to be sure?
         # it's kinda bad if this fails or gets undone unexpectedly.

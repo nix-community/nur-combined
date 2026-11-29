@@ -4,7 +4,13 @@
   sane.persist.sys.byStore.ephemeral = [
     # N.B.: tor hidden service hostnames aren't deterministic, so if you need them
     # to be preserved across reboots then persist /var/lib/tor/onion in "private" store.
-   { user = "tor"; group = "tor"; mode = "0710"; path = "/var/lib/tor"; method = "bind"; }
+    {
+      user = "tor";
+      group = "tor";
+      mode = "0710";
+      path = "/var/lib/tor";
+      method = "bind";
+    }
   ];
 
   # tor: `tor.enable` doesn't start a relay, exit node, proxy, etc. it's minimal.
@@ -19,7 +25,7 @@
   services.tor.settings.DataDirectoryGroupReadable = true;
   # StateDirectoryMode defaults to 0700, and thereby prevents the onion hostnames from being group readable
   systemd.services.tor.serviceConfig.StateDirectoryMode = lib.mkForce "0710";
-  users.users.tor.homeMode = "0710";  # home mode defaults to 0700, causing readability problems, enforced by nixos "users" activation script
+  users.users.tor.homeMode = "0710"; # home mode defaults to 0700, causing readability problems, enforced by nixos "users" activation script
 
-  services.tor.settings.SafeLogging = false;  # show actual .onion names in the syslog, else debugging is impossible
+  services.tor.settings.SafeLogging = false; # show actual .onion names in the syslog, else debugging is impossible
 }

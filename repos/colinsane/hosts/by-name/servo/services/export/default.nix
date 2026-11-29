@@ -5,12 +5,15 @@
     ./sftpgo
   ];
 
-  users.groups.export = {};
+  users.groups.export = { };
 
   fileSystems."/var/export/media" = {
     # everything in here could be considered publicly readable (based on the viewer's legal jurisdiction)
     device = "/var/media";
-    options = [ "rbind" "nofail" ];
+    options = [
+      "rbind"
+      "nofail"
+    ];
     fsType = "auto";
   };
   # fileSystems."/var/export/playground" = {
@@ -31,7 +34,13 @@
   # to query the quota/status:
   # - `sudo btrfs qgroup show -re /var/export/playground`
   sane.persist.sys.byStore.ext = [
-    { user = "root"; group = "export"; mode = "0775"; path = "/var/export/playground"; method = "bind"; }
+    {
+      user = "root";
+      group = "export";
+      mode = "0775";
+      path = "/var/export/playground";
+      method = "bind";
+    }
   ];
 
   sane.fs."/var/export/README.md" = {

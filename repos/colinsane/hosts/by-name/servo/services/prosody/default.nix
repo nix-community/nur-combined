@@ -53,7 +53,12 @@
 # - disable or fix bosh (jabber over http):
 #   - "certmanager: No certificate/key found for client_https port 0"
 
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   # enables very verbose logging
@@ -62,7 +67,12 @@ in
 {
   sane.persist.sys.byStore.private = [
     # TODO: mode?
-    { user = "prosody"; group = "prosody"; path = "/var/lib/prosody"; method = "bind"; }
+    {
+      user = "prosody";
+      group = "prosody";
+      path = "/var/lib/prosody";
+      method = "bind";
+    }
   ];
   sane.ports.ports."5000" = {
     protocol = [ "tcp" ];
@@ -80,7 +90,7 @@ in
     protocol = [ "tcp" ];
     visibleTo.doof = true;
     visibleTo.lan = true;
-    description = "colin-xmpps-client-to-server";  # XMPP over TLS
+    description = "colin-xmpps-client-to-server"; # XMPP over TLS
   };
   sane.ports.ports."5269" = {
     protocol = [ "tcp" ];
@@ -90,7 +100,7 @@ in
   sane.ports.ports."5270" = {
     protocol = [ "tcp" ];
     visibleTo.doof = true;
-    description = "colin-xmpps-server-to-server";  # XMPP over TLS
+    description = "colin-xmpps-server-to-server"; # XMPP over TLS
   };
   sane.ports.ports."5280" = {
     protocol = [ "tcp" ];
@@ -102,13 +112,13 @@ in
     protocol = [ "tcp" ];
     visibleTo.doof = true;
     visibleTo.lan = true;
-    description = "colin-xmpp-prosody-https";  # necessary?
+    description = "colin-xmpp-prosody-https"; # necessary?
   };
 
   users.users.prosody.extraGroups = [
-    "nginx"  # provide access to certs
-    "ntfy-sh"  # access to secret ntfy topic
-    "turnserver"  # to access the coturn shared secret
+    "nginx" # provide access to certs
+    "ntfy-sh" # access to secret ntfy topic
+    "turnserver" # to access the coturn shared secret
   ];
 
   security.acme.certs."uninsane.org".extraDomainNames = [
@@ -130,32 +140,34 @@ in
 
   sane.dns.zones."uninsane.org".inet = {
     # XXX: SRV records have to point to something with a A/AAAA record; no CNAMEs
-    A."xmpp" =                "%ANATIVE%";
+    A."xmpp" = "%ANATIVE%";
     CNAME."conference.xmpp" = "xmpp";
-    CNAME."upload.xmpp" =     "xmpp";
+    CNAME."upload.xmpp" = "xmpp";
 
     # _Service._Proto.Name    TTL Class SRV    Priority Weight Port Target
     # - <https://xmpp.org/extensions/xep-0368.html>
     # something's requesting the SRV records for conference.xmpp, so let's include it
     # nothing seems to request XMPP SRVs for the other records (except @)
     # lower numerical priority field tells clients to prefer this method
-    SRV."_xmpps-client._tcp.conference.xmpp" =       "3 50 5223 xmpp";
-    SRV."_xmpps-server._tcp.conference.xmpp" =       "3 50 5270 xmpp";
-    SRV."_xmpp-client._tcp.conference.xmpp" =        "5 50 5222 xmpp";
-    SRV."_xmpp-server._tcp.conference.xmpp" =        "5 50 5269 xmpp";
+    SRV."_xmpps-client._tcp.conference.xmpp" = "3 50 5223 xmpp";
+    SRV."_xmpps-server._tcp.conference.xmpp" = "3 50 5270 xmpp";
+    SRV."_xmpp-client._tcp.conference.xmpp" = "5 50 5222 xmpp";
+    SRV."_xmpp-server._tcp.conference.xmpp" = "5 50 5269 xmpp";
 
-    SRV."_xmpps-client._tcp" =                "3 50 5223 xmpp";
-    SRV."_xmpps-server._tcp" =                "3 50 5270 xmpp";
-    SRV."_xmpp-client._tcp" =                 "5 50 5222 xmpp";
-    SRV."_xmpp-server._tcp" =                 "5 50 5269 xmpp";
+    SRV."_xmpps-client._tcp" = "3 50 5223 xmpp";
+    SRV."_xmpps-server._tcp" = "3 50 5270 xmpp";
+    SRV."_xmpp-client._tcp" = "5 50 5222 xmpp";
+    SRV."_xmpp-server._tcp" = "5 50 5269 xmpp";
   };
 
   # help Prosody find its certificates.
   # pointing it to /var/lib/acme doesn't quite work because it expects the private key
   # to be named `privkey.pem` instead of acme's `key.pem`
   # <https://prosody.im/doc/certificates#automatic_location>
-  environment.etc."prosody/certs/uninsane.org/fullchain.pem".source = "/var/lib/acme/uninsane.org/fullchain.pem";
-  environment.etc."prosody/certs/uninsane.org/privkey.pem".source = "/var/lib/acme/uninsane.org/key.pem";
+  environment.etc."prosody/certs/uninsane.org/fullchain.pem".source =
+    "/var/lib/acme/uninsane.org/fullchain.pem";
+  environment.etc."prosody/certs/uninsane.org/privkey.pem".source =
+    "/var/lib/acme/uninsane.org/key.pem";
 
   services.prosody = {
     enable = true;
@@ -231,7 +243,7 @@ in
       # see: <https://prosody.im/doc/modules/mod_admin_shell>
       # see: <https://prosody.im/doc/console>
       "admin_shell"
-      "admin_telnet"  # needed by admin_shell
+      "admin_telnet" # needed by admin_shell
       # lastactivity: XEP-0012: allow users to query how long another user has been idle for
       # - not sure why i enabled this; think it was in someone's config i referenced
       "lastactivity"
@@ -241,10 +253,12 @@ in
       # legacy coturn integration
       # see: <https://modules.prosody.im/mod_turncredentials.html>
       # "turncredentials"
-    ] ++ lib.optionals config.services.ntfy-sh.enable [
+    ]
+    ++ lib.optionals config.services.ntfy-sh.enable [
       "sane_ntfy"
-    ] ++ lib.optionals enableDebug [
-      "stanza_debug"  # logs EVERY stanza as debug: <https://prosody.im/doc/modules/mod_stanza_debug>
+    ]
+    ++ lib.optionals enableDebug [
+      "stanza_debug" # logs EVERY stanza as debug: <https://prosody.im/doc/modules/mod_stanza_debug>
     ];
 
     extraConfig = ''
@@ -284,11 +298,12 @@ in
 
       -- s2s_require_encryption = true
       -- c2s_require_encryption = true
-    '' + lib.optionalString config.services.ntfy-sh.enable ''
+    ''
+    + lib.optionalString config.services.ntfy-sh.enable ''
       ntfy_binary = "${lib.getExe' pkgs.ntfy-sh "ntfy"}"
       ntfy_topic = readAll("/run/secrets/ntfy-sh-topic")
     '';
-    checkConfig = false;  # secrets aren't available at build time
+    checkConfig = false; # secrets aren't available at build time
   };
 
   systemd.services.prosody = {
@@ -304,6 +319,10 @@ in
     serviceConfig.RemoveIPC = true;
     serviceConfig.RestrictAddressFamilies = "AF_UNIX AF_INET AF_INET6";
     serviceConfig.SystemCallArchitectures = "native";
-    serviceConfig.SystemCallFilter = [ "@system-service" "~@privileged" "~@resources" ];
+    serviceConfig.SystemCallFilter = [
+      "@system-service"
+      "~@privileged"
+      "~@resources"
+    ];
   };
 }

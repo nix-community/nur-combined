@@ -15,14 +15,14 @@ let
 in
 llama-cpp'.overrideAttrs (
   finalAttrs: prevAttrs: {
-    version = "12632";
+    version = "12843";
     src = prevAttrs.src.override {
       tag = "b${finalAttrs.version}";
-      hash = "sha256-8OxpJVMO3Kq4h7yrm8YjOcXk9QhaZPZdzDA0scqyVv0=";
+      hash = "sha256-hc4/BYzHJoWlbvrwUUKCQKZIP7dcDVtw0CPzEg/oloU=";
     };
     npmRoot = "ui/lib/ui";
     makeCacheWritable = true;
-    npmDepsHash = "sha256-ID0MtY51T6Hwr1h+4Z/aIJapqIY2rbYtuLZXiJ+QKjw=";
+    npmDepsHash = "sha256-lKvSNPTG1Mh0Z+zC4yKhS/spZH+oz4BnznwhCqhrREE=";
 
     passthru = (prevAttrs.passthru or { }) // {
       updateScript = nix-update-script { };

@@ -70,11 +70,17 @@
 #   - maxfeepercent defaults to 0.5
 #   - label is a human-friendly label for my records
 
-{ config, pkgs, ... }:
+{ config, ... }:
 {
   sane.persist.sys.byStore.private = [
     # clightning takes up only a few MB. but then several hundred MB of crash logs that i should probably GC.
-    { user = "clightning"; group = "clightning"; mode = "0710"; path = "/var/lib/clightning"; method = "bind"; }
+    {
+      user = "clightning";
+      group = "clightning";
+      mode = "0710";
+      path = "/var/lib/clightning";
+      method = "bind";
+    }
   ];
 
   # see bitcoin.nix for how to generate this
@@ -82,19 +88,21 @@
     "befcb82d9821049164db5217beb85439$2c31ac7db3124612e43893ae13b9527dbe464ab2d992e814602e7cb07dc28985";
 
   sane.services.clightning.enable = true;
-  sane.services.clightning.proxy = "127.0.0.1:9050";  # proxy outgoing traffic through tor
+  sane.services.clightning.proxy = "127.0.0.1:9050"; # proxy outgoing traffic through tor
   # sane.services.clightning.publicAddress = "statictor:127.0.0.1:9051";
   sane.services.clightning.getPublicAddressCmd = "cat /var/lib/tor/onion/clightning/hostname";
 
   services.tor.relay.onionServices.clightning = {
     version = 3;
-    map = [{
-      # by default tor will route public tor port P to 127.0.0.1:P.
-      # so if this port is the same as clightning would natively use, then no further config is needed here.
-      # see: <https://2019.www.torproject.org/docs/tor-manual.html.en#HiddenServicePort>
-      port = 9735;
-      # target.port; target.addr;  # set if tor port != clightning port
-    }];
+    map = [
+      {
+        # by default tor will route public tor port P to 127.0.0.1:P.
+        # so if this port is the same as clightning would natively use, then no further config is needed here.
+        # see: <https://2019.www.torproject.org/docs/tor-manual.html.en#HiddenServicePort>
+        port = 9735;
+        # target.port; target.addr;  # set if tor port != clightning port
+      }
+    ];
     # allow "tor" group (i.e. clightning) to read /var/lib/tor/onion/clightning/hostname
     settings.HiddenServiceDirGroupReadable = true;
   };
@@ -143,5 +151,5 @@
     group = "clightning";
   };
 
-  sane.programs.lightning-cli.enableFor.user.colin = true;  # for debugging/admin:
+  sane.programs.lightning-cli.enableFor.user.colin = true; # for debugging/admin:
 }

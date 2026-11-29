@@ -14,7 +14,12 @@
 # ENABLING CALLS:
 # - <https://matrix-org.github.io/synapse/v1.48/turn-howto.html>
 #
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   ntfy = config.services.ntfy-sh.enable;
 in
@@ -26,10 +31,15 @@ in
   ];
 
   sane.persist.sys.byStore.private = [
-    { user = "matrix-synapse"; group = "matrix-synapse"; path = "/var/lib/matrix-synapse"; method = "bind"; }
+    {
+      user = "matrix-synapse";
+      group = "matrix-synapse";
+      path = "/var/lib/matrix-synapse";
+      method = "bind";
+    }
   ];
   services.matrix-synapse.enable = true;
-  services.matrix-synapse.log.root.level = "ERROR";  # accepts "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL" (?)
+  services.matrix-synapse.log.root.level = "ERROR"; # accepts "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL" (?)
   services.matrix-synapse.settings = {
     server_name = "uninsane.org";
 
@@ -49,7 +59,10 @@ in
         x_forwarded = true;
         resources = [
           {
-            names = [ "client" "federation" ];
+            names = [
+              "client"
+              "federation"
+            ];
             compress = false;
           }
         ];
@@ -62,8 +75,8 @@ in
       "10.78.79.51"
     ];
 
-    x_forwarded = true;  # because we proxy matrix behind nginx
-    max_upload_size = "100M";  # default is "50M"
+    x_forwarded = true; # because we proxy matrix behind nginx
+    max_upload_size = "100M"; # default is "50M"
 
     admin_contact = "admin.matrix@uninsane.org";
     registrations_require_3pid = [ "email" ];
@@ -75,7 +88,7 @@ in
     ];
 
     turn_shared_secret_path = "/run/secrets/coturn_shared_secret";
-    turn_user_lifetime = "86400000";  # 1 day; recommended default
+    turn_user_lifetime = "86400000"; # 1 day; recommended default
     turn_allow_guests = false;
   };
 
@@ -89,7 +102,7 @@ in
   systemd.services.matrix-synapse.serviceConfig.StartLimitBurst = 120;
   systemd.services.matrix-synapse.serviceConfig.RestartSteps = 3;
   # switch postgres from Requires -> Wants, so that postgres may restart without taking matrix down with it.
-  systemd.services.matrix-synapse.requires = lib.mkForce [];
+  systemd.services.matrix-synapse.requires = lib.mkForce [ ];
   systemd.services.matrix-synapse.wants = [ "postgresql.service" ];
 
   systemd.services.matrix-synapse.postStart = lib.optionalString ntfy ''
@@ -108,7 +121,6 @@ in
       localhost:8008/_matrix/client/v3/pushers \
       | ${lib.getExe pkgs.jq} .
   '';
-
 
   # new users may be registered on the CLI:
   #   register_new_matrix_user -c /nix/store/8n6kcka37jhmi4qpd2r03aj71pkyh21s-homeserver.yaml http://localhost:8008
@@ -176,7 +188,6 @@ in
     CNAME."web.matrix" = "native";
   };
 
-
   sops.secrets."matrix_synapse_secrets.yaml" = {
     owner = config.users.users.matrix-synapse.name;
   };
@@ -184,8 +195,9 @@ in
     owner = config.users.users.matrix-synapse.name;
   };
   users.users.matrix-synapse.extraGroups = [
-    "turnserver"  # to access the coturn shared secret
-  ] ++ lib.optionals ntfy [
-    "ntfy-sh"  # provide access to ntfy-sh-topic secret
+    "turnserver" # to access the coturn shared secret
+  ]
+  ++ lib.optionals ntfy [
+    "ntfy-sh" # provide access to ntfy-sh-topic secret
   ];
 }

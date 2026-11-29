@@ -37,7 +37,6 @@
     ./postfix.nix
   ];
 
-
   #### SPAM FILTERING
   # services.rspamd.enable = true;
   # services.rspamd.postfix.enable = true;

@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.sane.hal.rpi-400;
 in
@@ -20,10 +25,10 @@ in
       # TODO: remove as many of these entries as possible, without breaking boot
       # see: <repo:NixOS/nixos-hardware:raspberry-pi/4/default.nix>
       # they ship `usbhid`, `usb_storage`, `vc4`, `pcie_brcmstb`, `reset-raspberrypi`
-      "pcie_brcmstb"  # nixos-hardware says "required for the pcie bus to work"
+      "pcie_brcmstb" # nixos-hardware says "required for the pcie bus to work"
       # from <https://github.com/reckenrode/nixos-configs/blob/f711febde4bfc54778fe0ab69dc68d2930d50e79/hosts/aarch64-linux/khloe/hardware-configuration.nix#L14>
       # context: <https://discourse.nixos.org/t/how-to-install-a-flake-onto-a-raspberry-pi/18200/7>
-      "reset_raspberrypi"  # nixos-hardware says "required for vl805 firmware to load"
+      "reset_raspberrypi" # nixos-hardware says "required for vl805 firmware to load"
       # "usbhid"  # nixos default
       "usb_storage"
       "vc4"
@@ -56,7 +61,7 @@ in
     # ];
 
     boot.kernelParams = [
-      "cma=512M"  # speculative
+      "cma=512M" # speculative
     ];
 
     # XXX(2025-10-16): stock kernel boots to initrd, but appears (?) to fail to mount root:

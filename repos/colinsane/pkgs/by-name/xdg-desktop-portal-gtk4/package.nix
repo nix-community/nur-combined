@@ -5,12 +5,12 @@
   lib,
 }:
 let
-  version = "1.6.6";
+  version = "1.7.0";
   src = fetchFromGitHub {
     owner = "JohnRTitor";
     repo = "xdg-desktop-portal-gtk4";
     rev = "v${version}";
-    hash = "sha256-F15UsZx/mqcHAxVbDkpYpDOqTxKvrUNGXY/D8FzyWcQ=";
+    hash = "sha256-Wl9ZHxN8QzYkmPjn99/A3dGTQWv8YtcF48Y9pamnKUI=";
   };
   pkg = callPackage "${src}/packaging/nix/package.nix" { };
 in

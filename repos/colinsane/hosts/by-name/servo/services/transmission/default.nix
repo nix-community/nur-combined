@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   # 2023/09/06: nixpkgs `transmission` defaults to old 3.00
@@ -23,7 +28,7 @@ let
         --replace-fail 'set(TR_USER_AGENT_PREFIX "''${TR_SEMVER}")' 'set(TR_USER_AGENT_PREFIX "3.00")'
     '';
   });
-  download-dir = "/var/media/torrents";  # keep in sync with consts embedded in `torrent-done`
+  download-dir = "/var/media/torrents"; # keep in sync with consts embedded in `torrent-done`
   torrent-done = pkgs.static-nix-shell.mkBash {
     pname = "torrent-done";
     srcRoot = ./.;
@@ -33,7 +38,7 @@ let
         coreutils
         findutils
         rsync
-      ;
+        ;
     };
     merge = "prepend";
   };
@@ -41,8 +46,18 @@ in
 {
   sane.persist.sys.byStore.private = [
     # TODO: mode? we need this specifically for the stats tracking in .config/
-    { user = "transmission"; group = config.users.users.transmission.group; path = "/var/lib/transmission"; method = "bind"; }
-    { user = "transmission"; group = config.users.users.transmission.group; path = "/var/backup/torrents"; method = "bind"; }
+    {
+      user = "transmission";
+      group = config.users.users.transmission.group;
+      path = "/var/lib/transmission";
+      method = "bind";
+    }
+    {
+      user = "transmission";
+      group = config.users.users.transmission.group;
+      path = "/var/backup/torrents";
+      method = "bind";
+    }
   ];
   users.users.transmission.extraGroups = [ "media" ];
 
@@ -122,8 +137,8 @@ in
 
     serviceConfig.Restart = "on-failure";
     serviceConfig.RestartSec = "30s";
-    serviceConfig.BindPaths = [ "/var/media" ];  # so it can move completed torrents into the media library
-    unitConfig.RequiresMountsFor = [ "/var/media" ];  # ensure the media is available *before* binding /var/media into the mount ns else the actual media will never appear in the daemon's namespace.
+    serviceConfig.BindPaths = [ "/var/media" ]; # so it can move completed torrents into the media library
+    unitConfig.RequiresMountsFor = [ "/var/media" ]; # ensure the media is available *before* binding /var/media into the mount ns else the actual media will never appear in the daemon's namespace.
     serviceConfig.SystemCallFilter = lib.mkForce [
       # the torrent-done script does stuff which fails the nixos default syscall filter.
       # allow a bunch of stuff, speculatively, to hopefully fix that:
@@ -170,7 +185,10 @@ in
 
   sane.dns.zones."uninsane.org".inet.CNAME."bt" = "native";
   sane.ports.ports."51413" = {
-    protocol = [ "tcp" "udp" ];
+    protocol = [
+      "tcp"
+      "udp"
+    ];
     # visibleTo.ovpns = true;  # not needed: it runs in the ovpns namespace
     description = "colin-bittorrent";
   };
@@ -209,9 +227,10 @@ in
       include <abstractions/base>
       include <abstractions/consoles>
       include "${
-        pkgs.apparmorRulesFromClosure
-          { name = "torrent-done"; additionalRules = [ "$path/bin/** pixr" ]; }
-          [ torrent-done ]
+        pkgs.apparmorRulesFromClosure {
+          name = "torrent-done";
+          additionalRules = [ "$path/bin/** pixr" ];
+        } [ torrent-done ]
       }"
       mr ${lib.getExe torrent-done},
       /var/media/** rw,
@@ -219,4 +238,3 @@ in
     }
   '';
 }
-

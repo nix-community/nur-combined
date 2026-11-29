@@ -4,12 +4,12 @@
   pkgs,
 }:
 let
-  version = "0-unstable-2026-11-21";
+  version = "0-unstable-2026-11-28";
   src = fetchFromGitHub {
     owner = "nix-community";
     repo = "nixpkgs-wayland";
-    rev = "9a785961f01e60267e15c7f22585057ed7f2c1b7";
-    hash = "sha256-U6sVvWFWCocZr92DHYFUE71Z+pdp0EdaVFkyHtMPsio=";
+    rev = "8a78f2d7c4bdc5877f4f65105f892db0f2566630";
+    hash = "sha256-Kblfx74x+JWlyh1O3bE14EHHNVIHU3V2z/nMuvfvvsM=";
   };
   overlay = import "${src}/overlay.nix";
 

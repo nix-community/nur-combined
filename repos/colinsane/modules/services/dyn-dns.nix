@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 with lib;
 let
@@ -45,12 +50,12 @@ in
 
       restartOnChange = mkOption {
         type = types.listOf types.str;
-        default = [];
+        default = [ ];
         description = "list of systemd units to restart when the IP changes";
       };
       requireForStart = mkOption {
         type = types.listOf types.str;
-        default = [];
+        default = [ ];
         description = "list of systemd units that should not be started until after we know an IP";
       };
     };
@@ -58,12 +63,18 @@ in
 
   config = mkIf cfg.enable {
     sane.persist.sys.byStore.plaintext = [
-      { user = "root"; group = "root"; mode = "0755"; path = "/var/lib/dyn-dns"; method = "bind"; }
+      {
+        user = "root";
+        group = "root";
+        mode = "0755";
+        path = "/var/lib/dyn-dns";
+        method = "bind";
+      }
     ];
     systemd.services.dyn-dns = {
       description = "update this host's record of its WAN IP";
       serviceConfig.Type = "oneshot";
-      restartTriggers = [(builtins.toJSON cfg)];
+      restartTriggers = [ (builtins.toJSON cfg) ];
 
       after = [ "network.target" ];
 
@@ -72,32 +83,34 @@ in
       # XXX(2024-11-11): OPNsense *used* to broadcast its UPnP endpoint every 30s; now it's every 5-10m!
       serviceConfig.TimeoutStartSec = "600s";
 
-      script = let
-        jq = lib.getExe pkgs.jq;
-      in ''
-        set -e
-        mkdir -p "$(dirname '${cfg.ipPath}')"
-        mkdir -p "$(dirname '${cfg.upnpPath}')"
-        newIpDetails=$(${cfg.ipCmd})
-        newIp=$(echo "$newIpDetails" | ${jq} -r ".wan")
-        newUpnp=$(echo "$newIpDetails" | ${jq} -r ".upnp")
-        oldIp=$(cat '${cfg.ipPath}' || echo)
-        oldUpnp=$(cat '${cfg.upnpPath}' || echo)
+      script =
+        let
+          jq = lib.getExe pkgs.jq;
+        in
+        ''
+          set -e
+          mkdir -p "$(dirname '${cfg.ipPath}')"
+          mkdir -p "$(dirname '${cfg.upnpPath}')"
+          newIpDetails=$(${cfg.ipCmd})
+          newIp=$(echo "$newIpDetails" | ${jq} -r ".wan")
+          newUpnp=$(echo "$newIpDetails" | ${jq} -r ".upnp")
+          oldIp=$(cat '${cfg.ipPath}' || echo)
+          oldUpnp=$(cat '${cfg.upnpPath}' || echo)
 
-        # systemd path units are triggered on any file write action,
-        # regardless of content change. so only update the file if our IP *actually* changed
-        if [[ -n "$newIp" && "$newIp" != "$oldIp" ]]; then
-          echo "$newIp" > '${cfg.ipPath}'
-          echo "WAN ip changed $oldIp -> $newIp"
-        fi
+          # systemd path units are triggered on any file write action,
+          # regardless of content change. so only update the file if our IP *actually* changed
+          if [[ -n "$newIp" && "$newIp" != "$oldIp" ]]; then
+            echo "$newIp" > '${cfg.ipPath}'
+            echo "WAN ip changed $oldIp -> $newIp"
+          fi
 
-        if [[ -n "$newUpnp" && "$newUpnp" != "$oldUpnp" ]]; then
-          echo "$newUpnp" > '${cfg.upnpPath}'
-          echo "UPNP changed $oldUpnp -> $newUpnp"
-        fi
+          if [[ -n "$newUpnp" && "$newUpnp" != "$oldUpnp" ]]; then
+            echo "$newUpnp" > '${cfg.upnpPath}'
+            echo "UPNP changed $oldUpnp -> $newUpnp"
+          fi
 
-        [[ -f '${cfg.ipPath}' && -f '${cfg.upnpPath}' ]]
-      '';
+          [[ -f '${cfg.ipPath}' && -f '${cfg.upnpPath}' ]]
+        '';
     };
 
     systemd.timers.dyn-dns = {
@@ -112,13 +125,13 @@ in
       wants = [ "dyn-dns.service" ];
       after = [ "dyn-dns.service" ];
       wantedBy = cfg.requireForStart;
-      before = cfg.requireForStart;  # prevent user service from starting until after we have dyn dns
+      before = cfg.requireForStart; # prevent user service from starting until after we have dyn dns
     };
 
     systemd.targets.dyn-dns-events = {
       # consumers depend on this to be restarted whenever DNS changes (after acquisition)
       description = "event system that notifies via restart whenever dynamic DNS mapping changes";
-      requiredBy = cfg.restartOnChange;  # this just propagates the restart events to the user service
+      requiredBy = cfg.restartOnChange; # this just propagates the restart events to the user service
     };
 
     systemd.paths.dyn-dns-changed = {

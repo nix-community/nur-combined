@@ -44,7 +44,7 @@ let
   # i believe TURN allocations expire after either 5 or 10 minutes of inactivity.
   turnPortLow = 49152; # 49152 = 0xc000
   turnPortHigh = turnPortLow + 256;
-  turnPortRange = lib.range turnPortLow turnPortHigh;
+  # turnPortRange = lib.range turnPortLow turnPortHigh;
 in
 {
   # the port definitions are only needed if running in the root net namespace
@@ -96,12 +96,12 @@ in
     A."turn" = "%AOVPNS%";
     # A."turn" = "%AWAN%";
 
-    SRV."_stun._udp" =                        "5 50 3478 turn";
-    SRV."_stun._tcp" =                        "5 50 3478 turn";
-    SRV."_stuns._tcp" =                       "5 50 5349 turn";
-    SRV."_turn._udp" =                        "5 50 3478 turn";
-    SRV."_turn._tcp" =                        "5 50 3478 turn";
-    SRV."_turns._tcp" =                       "5 50 5349 turn";
+    SRV."_stun._udp" = "5 50 3478 turn";
+    SRV."_stun._tcp" = "5 50 3478 turn";
+    SRV."_stuns._tcp" = "5 50 5349 turn";
+    SRV."_turn._udp" = "5 50 3478 turn";
+    SRV."_turn._tcp" = "5 50 3478 turn";
+    SRV."_turns._tcp" = "5 50 5349 turn";
   };
 
   # provide access to certs
@@ -128,9 +128,10 @@ in
   services.coturn.extraConfig = lib.concatStringsSep "\n" [
     "verbose"
     # "Verbose"  # even MORE verbosity than "verbose"  (it's TOO MUCH verbosity really)
-    "no-multicast-peers"  # disables sending to IPv4 broadcast addresses (e.g. 224.0.0.0/3)
+    "no-multicast-peers" # disables sending to IPv4 broadcast addresses (e.g. 224.0.0.0/3)
     # "listening-ip=${config.sane.netns.ovpns.veth.initns.ipv4}" "external-ip=${config.sane.netns.ovpns.wg.address.ipv4}"  # 2024/04/25: works, if running in root namespace
-    "listening-ip=${config.sane.netns.ovpns.wg.address.ipv4}" "external-ip=${config.sane.netns.ovpns.wg.address.ipv4}"
+    "listening-ip=${config.sane.netns.ovpns.wg.address.ipv4}"
+    "external-ip=${config.sane.netns.ovpns.wg.address.ipv4}"
 
     # old attempts:
     # "external-ip=${config.sane.netns.ovpns.wg.address.ipv4}/${config.sane.netns.ovpns.veth.initns.ipv4}"

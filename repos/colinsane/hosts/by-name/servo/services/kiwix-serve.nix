@@ -1,10 +1,15 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   config = lib.mkIf (config.sane.maxBuildCost >= 3) {
     services.kiwix-serve = {
       enable = true;
       port = 8013;
-      library = lib.mapAttrs (k: v: v.zimPath) {
+      library = lib.mapAttrs (_: v: v.zimPath) {
         inherit (pkgs.zimPackages)
           alpinelinux_en_all_maxi
           archlinux_en_all_maxi
@@ -22,7 +27,7 @@
           zimgit-medicine_en
           zimgit-post-disaster_en
           zimgit-water_en
-        ;
+          ;
       };
     };
 

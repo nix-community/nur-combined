@@ -14,7 +14,10 @@
   services.bitmagnet.enable = true;
   sane.netns.ovpns.services = [ "bitmagnet" ];
   sane.ports.ports."3334" = {
-    protocol = [ "tcp" "udp" ];
+    protocol = [
+      "tcp"
+      "udp"
+    ];
     # visibleTo.ovpns = true;  # not needed: it runs in the ovpns namespace
     description = "colin-bitmagnet";
   };
@@ -83,6 +86,10 @@
     serviceConfig.PrivateUsers = true;
     serviceConfig.ProtectProc = "invisible";
     serviceConfig.ProcSubset = "pid";
-    serviceConfig.SystemCallFilter = [ "@system-service" "~@privileged" "~@resources" ];
+    serviceConfig.SystemCallFilter = [
+      "@system-service"
+      "~@privileged"
+      "~@resources"
+    ];
   };
 }

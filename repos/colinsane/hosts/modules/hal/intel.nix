@@ -15,4 +15,3 @@ in
     powerManagement.cpuFreqGovernor = null;
   };
 }
-

@@ -8,7 +8,12 @@
 #   - doesn't pull in an entire nix secrets management implementation
 #     although that can be disabled with `nix-bitcoin.secretsSetupMethod = "manual"`
 #
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.sane.services.clightning;
@@ -129,7 +134,7 @@ in
       };
       extraConfigFiles = mkOption {
         type = types.listOf types.str;
-        default = [];
+        default = [ ];
         description = ''
           extra files to populate the config from at runtime.
           useful if you need to pass config you wish to keep outside the nix store, such as secrets.
@@ -143,9 +148,12 @@ in
   config = lib.mkIf cfg.enable {
     systemd.services.clightning = {
       # path = [ config.sane.programs.bitcoin-cli.package ];  # use sandboxed bitcoin-cli, but frail
-      path = [ pkgs.bitcoind ];  # use non-sandboxed bitcoin-cli (from pkgs.bitcoind); rely on this service's own sandboxing.
+      path = [ pkgs.bitcoind ]; # use non-sandboxed bitcoin-cli (from pkgs.bitcoind); rely on this service's own sandboxing.
       # note the wantedBy bitcoind: this should make it so that a bitcoind restart causes clightning to also restart (instead of to only stop)
-      wantedBy = [ "bitcoind-${cfg.bitcoindName}.service" "multi-user.target" ];
+      wantedBy = [
+        "bitcoind-${cfg.bitcoindName}.service"
+        "multi-user.target"
+      ];
       requires = [ "bitcoind-${cfg.bitcoindName}.service" ];
       after = [ "bitcoind-${cfg.bitcoindName}.service" ];
 
@@ -155,7 +163,7 @@ in
       serviceConfig.RestartSec = "30s";
 
       serviceConfig.ReadWritePaths = [ cfg.dataDir ];
-      serviceConfig.TimeoutStartSec = "600s";  # give some chance in case bitcoind needs to sync
+      serviceConfig.TimeoutStartSec = "600s"; # give some chance in case bitcoind needs to sync
       # hardening (systemd-analyze security clightning)
       serviceConfig.LockPersonality = true;
       serviceConfig.MemoryDenyWriteExecute = true;
@@ -181,7 +189,11 @@ in
       serviceConfig.ProtectHostname = false;
       serviceConfig.ProtectKernelLogs = false;
       serviceConfig.ProtectKernelTunables = false;
-      serviceConfig.SystemCallFilter = [ "@system-service" "@mount" "~@resources" ];
+      serviceConfig.SystemCallFilter = [
+        "@system-service"
+        "@mount"
+        "~@resources"
+      ];
 
       preStart = ''
         # Remove an existing socket so that `postStart` can detect when a new
@@ -228,7 +240,7 @@ in
       extraGroups = [ "bitcoind-${cfg.bitcoindName}" ];
       home = cfg.dataDir;
     };
-    users.groups.${cfg.group} = {};
+    users.groups.${cfg.group} = { };
 
     sane.fs."${cfg.dataDir}".dir.acl = {
       user = cfg.user;

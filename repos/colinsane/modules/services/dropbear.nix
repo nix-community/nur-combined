@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.sane.services.dropbear;
 in
@@ -6,7 +11,7 @@ in
   options = {
     sane.services.dropbear = with lib; {
       enable = mkEnableOption "dropbear SSH server";
-      package = mkPackageOption pkgs "dropbear" {};
+      package = mkPackageOption pkgs "dropbear" { };
 
       port = mkOption {
         type = types.port;

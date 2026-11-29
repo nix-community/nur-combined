@@ -46,8 +46,18 @@ in
 
   sane.persist.sys.byStore.private = [
     # TODO: mode? could be more granular
-    { user = "opendkim"; group = "opendkim"; path = "/var/lib/opendkim"; method = "bind"; }  # TODO: migrate to secrets
-    { user = "root"; group = "root"; path = "/var/spool/mail"; method = "bind"; }
+    {
+      user = "opendkim";
+      group = "opendkim";
+      path = "/var/lib/opendkim";
+      method = "bind";
+    } # TODO: migrate to secrets
+    {
+      user = "root";
+      group = "root";
+      path = "/var/spool/mail";
+      method = "bind";
+    }
     # *probably* don't need these dirs:
     # "/var/lib/dhparams"          # https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/security/dhparams.nix
     # "/var/lib/dovecot"
@@ -79,7 +89,6 @@ in
     enableACME = true;
   };
 
-
   sane.dns.zones."uninsane.org".inet = {
     MX."@" = "10 mx.uninsane.org.";
     A."mx" = "%AOVPNS%"; # XXX: RFC's specify that the MX record CANNOT BE A CNAME. TODO: use "%AOVPNS%?
@@ -93,8 +102,7 @@ in
 
     # DKIM public key:
     TXT."mx._domainkey" =
-      "v=DKIM1;k=rsa;p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCkSyMufc2KrRx3j17e/LyB+3eYSBRuEFT8PUka8EDX04QzCwDPdkwgnj3GNDvnB5Ktb05Cf2SJ/S1OLqNsINxJRWtkVfZd/C339KNh9wrukMKRKNELL9HLUw0bczOI4gKKFqyrRE9qm+4csCMAR79Te9FCjGV/jVnrkLdPT0GtFwIDAQAB"
-    ;
+      "v=DKIM1;k=rsa;p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCkSyMufc2KrRx3j17e/LyB+3eYSBRuEFT8PUka8EDX04QzCwDPdkwgnj3GNDvnB5Ktb05Cf2SJ/S1OLqNsINxJRWtkVfZd/C339KNh9wrukMKRKNELL9HLUw0bczOI4gKKFqyrRE9qm+4csCMAR79Te9FCjGV/jVnrkLdPT0GtFwIDAQAB";
 
     # DMARC fields <https://datatracker.ietf.org/doc/html/rfc7489>:
     #   p=none|quarantine|reject: what to do with failures
@@ -110,8 +118,7 @@ in
     #   rf = report format
     #   ri = report interval
     TXT."_dmarc" =
-      "v=DMARC1;p=quarantine;sp=reject;rua=mailto:admin+mail@uninsane.org;ruf=mailto:admin+mail@uninsane.org;fo=1:d:s"
-    ;
+      "v=DMARC1;p=quarantine;sp=reject;rua=mailto:admin+mail@uninsane.org;ruf=mailto:admin+mail@uninsane.org;fo=1:d:s";
   };
 
   services.postfix.enable = true;
@@ -142,7 +149,7 @@ in
 
   services.postfix.settings.main = {
     myhostname = "mx.uninsane.org";
-    myorigin = "uninsane.org";  # not nullable :(
+    myorigin = "uninsane.org"; # not nullable :(
     # mydestination = [ "localhost" "uninsane.org" ];
     mydestination = [ "uninsane.org" ];
     smtpd_tls_chain_files = [
@@ -169,7 +176,7 @@ in
     # <https://www.postfix.org/postconf.5.html#append_at_myorigin>
     append_at_myorigin = false;
     append_dot_mydomain = false;
-    local_header_rewrite_clients = [ ];  # don't implicitly add domain name to submitted mail
+    local_header_rewrite_clients = [ ]; # don't implicitly add domain name to submitted mail
 
     # authorized_submit_users = [];
     # dont_remove = true;  # move delivered mail to "saved" mail queue instead of deleting
@@ -184,7 +191,7 @@ in
     # mailbox_command = ''${config.services.dovecot2.package}/libexec/dovecot/dovecot-lda -f "$SENDER" -a "$RECIPIENT"'';
     # mailbox_transport = "lmtp:unix:/run/dovecot2/dovecot-lmtp";
     local_transport = "lmtp:unix:/run/dovecot2/dovecot-lmtp";
-    local_recipient_maps = [];  # prevent postfix from delivering based on /etc/passwd contents
+    local_recipient_maps = [ ]; # prevent postfix from delivering based on /etc/passwd contents
     # local_recipient_maps = [
     #   "hash:/etc/postfix/virtual"
     # ];
@@ -226,19 +233,21 @@ in
   #   "submissions".privileged = true;
   # };
 
-  services.postfix.enableSubmission = true;  # TODO: disable; only allow port 587
+  services.postfix.enableSubmission = true; # TODO: disable; only allow port 587
   services.postfix.submissionOptions = submissionOptions;
   services.postfix.enableSubmissions = true;
   services.postfix.submissionsOptions = submissionOptions;
 
   systemd.services.postfix.unitConfig.RequiresMountsFor = [
-    "/var/spool/mail"  # spooky errors when postfix is run w/o this: `warning: connect #1 to subsystem private/proxymap: Connection refused`
+    "/var/spool/mail" # spooky errors when postfix is run w/o this: `warning: connect #1 to subsystem private/proxymap: Connection refused`
     "/var/lib/opendkim"
   ];
 
   # run these behind the OVPN static VPN
-  sane.netns.ovpns.services = [ "opendkim" "postfix" ];
-
+  sane.netns.ovpns.services = [
+    "opendkim"
+    "postfix"
+  ];
 
   #### OPENDKIM
 
@@ -260,7 +269,6 @@ in
     # /run/opendkim/opendkim.sock needs to be rw by postfix
     UMask = lib.mkForce "0011";
   };
-
 
   #### OUTGOING MESSAGE REWRITING:
   # - `man 5 header_checks`

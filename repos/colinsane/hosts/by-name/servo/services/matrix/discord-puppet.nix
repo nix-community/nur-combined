@@ -3,10 +3,14 @@
 # XXX mx-discord-puppet uses nodejs_14 which is EOL
 # - mx-discord-puppet is abandoned upstream _and_ in nixpkgs
 # - recommended to use mautrix-discord: <https://github.com/NixOS/nixpkgs/pull/200462>
-lib.mkIf false
-{
+lib.mkIf false {
   sane.persist.sys.byStore.private = [
-    { user = "matrix-synapse"; group = "matrix-synapse"; path = "/var/lib/mx-puppet-discord"; method = "bind"; }
+    {
+      user = "matrix-synapse";
+      group = "matrix-synapse";
+      path = "/var/lib/mx-puppet-discord";
+      method = "bind";
+    }
   ];
 
   services.matrix-synapse.settings.app_service_config_files = [

@@ -1,8 +1,20 @@
 { lib, pkgs, ... }:
 {
   sane.persist.sys.byStore.private = [
-    { user = "postgres"; group = "postgres"; mode = "0750"; path = "/var/lib/postgresql"; method = "bind"; }
-    { user = "postgres"; group = "postgres"; mode = "0750"; path = "/var/backup/postgresql"; method = "bind"; }
+    {
+      user = "postgres";
+      group = "postgres";
+      mode = "0750";
+      path = "/var/lib/postgresql";
+      method = "bind";
+    }
+    {
+      user = "postgres";
+      group = "postgres";
+      mode = "0750";
+      path = "/var/backup/postgresql";
+      method = "bind";
+    }
   ];
   services.postgresql.enable = true;
 
@@ -27,7 +39,6 @@
   # - restart dependent services (maybe test one at a time)
 
   services.postgresql.package = pkgs.postgresql_16;
-
 
   # XXX colin: for a proper deploy, we'd want to include something for Pleroma here too.
   # services.postgresql.initialScript = pkgs.writeText "synapse-init.sql" ''

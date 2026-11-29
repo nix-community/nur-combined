@@ -1,12 +1,14 @@
 { config, lib, ... }:
 {
-  options.sane.roles.handheld = with lib; mkOption {
-    type = types.bool;
-    default = false;
-    description = ''
-      services/programs which you probably only want on a handheld device.
-    '';
-  };
+  options.sane.roles.handheld =
+    with lib;
+    mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        services/programs which you probably only want on a handheld device.
+      '';
+    };
 
   config = lib.mkIf config.sane.roles.handheld {
     # expose a ssh-capable network to the USB port.
@@ -17,11 +19,17 @@
     #   sudo ip link set <interface> up
     #   ssh 172.16.42.1
     # ```
-    boot.kernelModules = [ "libcomposite" "usb_f_ncm" ];
+    boot.kernelModules = [
+      "libcomposite"
+      "usb_f_ncm"
+    ];
     systemd.services.usb-gadget = {
       unitConfig.DefaultDependencies = false;
       requires = [ "sys-kernel-config.mount" ];
-      after = [ "systemd-modules-load.service" "sys-kernel-config.mount" ];
+      after = [
+        "systemd-modules-load.service"
+        "sys-kernel-config.mount"
+      ];
       wantedBy = [ "basic.target" ];
       serviceConfig = {
         Type = "oneshot";
@@ -53,7 +61,7 @@
     };
 
     sane.programs.guiApps.suggestedPrograms = [
-      "consoleMediaUtils"  # overbroad, but handy on very rare occasion
+      "consoleMediaUtils" # overbroad, but handy on very rare occasion
       "handheldGuiApps"
     ];
     sane.programs.geoclue2.suggestedPrograms = [
@@ -77,12 +85,12 @@
       # sidebery UX doesn't make sense on small screen
       addons.sidebery.enable = false;
     };
-    sane.programs.firefox.mime.priority = 300;  # prefer other browsers when possible
+    sane.programs.firefox.mime.priority = 300; # prefer other browsers when possible
 
     sane.programs.sway.config = {
       font = "pango:monospace 10";
       locker = "schlock";
-      mod = "Mod1";  # prefer Alt
+      mod = "Mod1"; # prefer Alt
       workspace_layout = "tabbed";
     };
 
@@ -91,13 +99,19 @@
       actions.screenoff.enable = true;
     };
     sane.programs.swaynotificationcenter.config = {
-      enableMpris = false;  # consumes too much screen real-estate
+      enableMpris = false; # consumes too much screen real-estate
     };
 
     sane.programs.waybar.config = {
       fontSize = 14;
       height = 26;
-      persistWorkspaces = [ "1" "2" "3" "4" "5" ];
+      persistWorkspaces = [
+        "1"
+        "2"
+        "3"
+        "4"
+        "5"
+      ];
       modules.media = false;
       modules.network = false;
       modules.perf = false;
@@ -112,11 +126,16 @@
       mediaPrevNext = false;
       mediaTitle = false;
       sysload = false;
-      workspaceNumbers = [ "1" "2" "3" "4" "5" ];
+      workspaceNumbers = [
+        "1"
+        "2"
+        "3"
+        "4"
+        "5"
+      ];
       workspaceHideEmpty = false;
     };
 
-    sane.programs.sane-deadlines.config.showOnLogin = false;  # unlikely to act on them when in shell
+    sane.programs.sane-deadlines.config.showOnLogin = false; # unlikely to act on them when in shell
   };
 }
-

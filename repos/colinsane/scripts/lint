@@ -6,7 +6,7 @@
 
 # TODO:
 # - [ ] investigate .editorconfig
-# - [ ] enable on full tree
+# - [x] enable on full tree
 # - [ ] apply treefmt to ALL tracked files, not just nix files
 #   - [ ] c, h
 #   - [ ] dtso
@@ -41,18 +41,16 @@ usage() {
   exit "$@"
 }
 
-# TODO: enable more in time...
 DEFAULT_PATHS=(
-  doc
-  # hosts/by-name
-  hosts/common
-  # hosts/modules
-  integrations
+  .
+  # doc
+  # hosts
+  # integrations
   # modules
-  overlays
-  pkgs
-  scripts
-  templates
+  # overlays
+  # pkgs
+  # scripts
+  # templates
 )
 
 doFix=

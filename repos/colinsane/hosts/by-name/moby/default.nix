@@ -21,7 +21,7 @@
   networking.networkmanager.wifi.macAddress = "02:f0:87:f0:87:02";
 
   # XXX(2026-10-11): ModemManager crash loops and drains battery. disable auto-launch until i fix
-  systemd.services.ModemManager.wantedBy = lib.mkForce [];
+  systemd.services.ModemManager.wantedBy = lib.mkForce [ ];
   # systemd.services.ModemManager.aliases = lib.mkForce [];
 
   # sane.hal.pine64-pinephone-pro.enable = true;
@@ -39,7 +39,7 @@
   sane.services.rsync-net.enable = true;
 
   sane.programs.sway.enableFor.user.colin = true;
-  sane.programs.sway.config.mod = "Mod1";  # alt key instead of Super
+  sane.programs.sway.config.mod = "Mod1"; # alt key instead of Super
 
   # enabled for easier debugging
   sane.programs.eg25-control.enableFor.user.colin = true;

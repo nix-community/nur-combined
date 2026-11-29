@@ -7,7 +7,10 @@ let
 in
 {
   sane.ports.ports."53" = {
-    protocol = [ "udp" "tcp" ];
+    protocol = [
+      "udp"
+      "tcp"
+    ];
     visibleTo.lan = true;
     # visibleTo.wan = true;
     visibleTo.ovpns = true;
@@ -37,7 +40,7 @@ in
     TXT."rev" = "2023092101";
 
     CNAME."native" = "%CNAMENATIVE%";
-    A."@" =      "%ANATIVE%";
+    A."@" = "%ANATIVE%";
     A."servo.wan" = "%AWAN%";
     A."servo.doof" = "%ADOOF%";
     A."servo.lan" = config.sane.hosts.by-name."servo".lan-ip;
@@ -46,9 +49,9 @@ in
     # XXX NS records must also not be CNAME
     # it's best that we keep this identical, or a superset of, what org. lists as our NS.
     # so, org. can specify ns2/ns3 as being to the VPN, with no mention of ns1. we provide ns1 here.
-    A."ns1" =    "%ANATIVE%";
-    A."ns2" =    "%ADOOF%";
-    A."ovpns" =  "%AOVPNS%";
+    A."ns1" = "%ANATIVE%";
+    A."ns2" = "%ADOOF%";
+    A."ovpns" = "%AOVPNS%";
     NS."@" = [
       "ns1.uninsane.org."
       "ns2.uninsane.org."
@@ -60,7 +63,7 @@ in
     axfr_policy = "AllowAll";
   }) config.sane.dns.zones;
 
-  networking.nat.enable = true;  # TODO: try removing this?
+  networking.nat.enable = true; # TODO: try removing this?
   # networking.nat.extraCommands = ''
   #   # redirect incoming DNS requests from LAN addresses
   #   #   to the LAN-specialized DNS service
@@ -84,69 +87,71 @@ in
   #   description = "colin-redirected-dns-for-lan-namespace";
   # };
 
-
   sane.services.hickory-dns.enable = true;
-  sane.services.hickory-dns.instances = let
-    mkSubstitutions = flavor: {
-      "%ADOOF%" = config.sane.netns.doof.wg.address.ipv4;
-      "%ANATIVE%" = nativeAddrs."servo.${flavor}";
-      "%AOVPNS%" = config.sane.netns.ovpns.wg.address.ipv4;
-      "%AWAN%" = "$(cat '${dyn-dns.ipPath}')";
-      "%CNAMENATIVE%" = "servo.${flavor}";
+  sane.services.hickory-dns.instances =
+    let
+      mkSubstitutions = flavor: {
+        "%ADOOF%" = config.sane.netns.doof.wg.address.ipv4;
+        "%ANATIVE%" = nativeAddrs."servo.${flavor}";
+        "%AOVPNS%" = config.sane.netns.ovpns.wg.address.ipv4;
+        "%AWAN%" = "$(cat '${dyn-dns.ipPath}')";
+        "%CNAMENATIVE%" = "servo.${flavor}";
+      };
+    in
+    {
+      doof = {
+        substitutions = mkSubstitutions "doof";
+        listenAddrsIpv4 = [
+          config.sane.netns.doof.veth.initns.ipv4
+          config.sane.netns.doof.wg.address.ipv4
+          nativeAddrs."servo.lan"
+          # config.sane.netns.ovpns.veth.initns.ipv4
+        ];
+      };
+      # hn = {
+      #   substitutions = mkSubstitutions "hn";
+      #   listenAddrsIpv4 = [ nativeAddrs."servo.hn" ];
+      #   enableRecursiveResolver = true;  # allow wireguard clients to use this as their DNS resolver
+      #   # extraConfig = {
+      #   #   zones = [
+      #   #     {
+      #   #       # forward the root zone to the local DNS resolver
+      #   #       # to allow wireguard clients to use this as their DNS resolver
+      #   #       zone = ".";
+      #   #       zone_type = "Forward";
+      #   #       stores = {
+      #   #         type = "forward";
+      #   #         name_servers = [
+      #   #           {
+      #   #             socket_addr = "127.0.0.53:53";
+      #   #             protocol = "udp";
+      #   #             trust_nx_responses = true;
+      #   #           }
+      #   #         ];
+      #   #       };
+      #   #     }
+      #   #   ];
+      #   # };
+      # };
+      # lan = {
+      #   substitutions = mkSubstitutions "lan";
+      #   listenAddrsIpv4 = [ nativeAddrs."servo.lan" ];
+      #   # port = 1053;
+      # };
+      # wan = {
+      #   substitutions = mkSubstitutions "wan";
+      #   listenAddrsIpv4 = [
+      #     nativeAddrs."servo.lan"
+      #   ];
+      # };
     };
-  in
-  {
-    doof = {
-      substitutions = mkSubstitutions "doof";
-      listenAddrsIpv4 = [
-        config.sane.netns.doof.veth.initns.ipv4
-        config.sane.netns.doof.wg.address.ipv4
-        nativeAddrs."servo.lan"
-        # config.sane.netns.ovpns.veth.initns.ipv4
-      ];
-    };
-    # hn = {
-    #   substitutions = mkSubstitutions "hn";
-    #   listenAddrsIpv4 = [ nativeAddrs."servo.hn" ];
-    #   enableRecursiveResolver = true;  # allow wireguard clients to use this as their DNS resolver
-    #   # extraConfig = {
-    #   #   zones = [
-    #   #     {
-    #   #       # forward the root zone to the local DNS resolver
-    #   #       # to allow wireguard clients to use this as their DNS resolver
-    #   #       zone = ".";
-    #   #       zone_type = "Forward";
-    #   #       stores = {
-    #   #         type = "forward";
-    #   #         name_servers = [
-    #   #           {
-    #   #             socket_addr = "127.0.0.53:53";
-    #   #             protocol = "udp";
-    #   #             trust_nx_responses = true;
-    #   #           }
-    #   #         ];
-    #   #       };
-    #   #     }
-    #   #   ];
-    #   # };
-    # };
-    # lan = {
-    #   substitutions = mkSubstitutions "lan";
-    #   listenAddrsIpv4 = [ nativeAddrs."servo.lan" ];
-    #   # port = 1053;
-    # };
-    # wan = {
-    #   substitutions = mkSubstitutions "wan";
-    #   listenAddrsIpv4 = [
-    #     nativeAddrs."servo.lan"
-    #   ];
-    # };
-  };
 
   systemd.services.hickory-dns-doof.after = [
     # service will fail to bind the veth, otherwise
     "netns-doof-veth.service"
   ];
 
-  sane.services.dyn-dns.restartOnChange = lib.map (c: "${c.service}.service") (builtins.attrValues config.sane.services.hickory-dns.instances);
+  sane.services.dyn-dns.restartOnChange = lib.map (c: "${c.service}.service") (
+    builtins.attrValues config.sane.services.hickory-dns.instances
+  );
 }

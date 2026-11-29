@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.services.jackett;
@@ -6,7 +11,12 @@ in
 {
   sane.persist.sys.byStore.private = [
     # TODO: mode? we only need this to save Indexer creds ==> migrate to config?
-    { user = "jackett"; group = "jackett"; path = "/var/lib/jackett"; method = "bind"; }
+    {
+      user = "jackett";
+      group = "jackett";
+      path = "/var/lib/jackett";
+      method = "bind";
+    }
   ];
   services.jackett.enable = true;
 
@@ -47,7 +57,10 @@ in
     serviceConfig.RestrictNamespaces = true;
     serviceConfig.RestrictSUIDSGID = true;
     serviceConfig.SystemCallArchitectures = "native";
-    serviceConfig.SystemCallFilter = [ "@system-service" "~@privileged" ];
+    serviceConfig.SystemCallFilter = [
+      "@system-service"
+      "~@privileged"
+    ];
   };
 
   # jackett torrent search
@@ -66,4 +79,3 @@ in
 
   sane.dns.zones."uninsane.org".inet.CNAME."jackett" = "native";
 }
-

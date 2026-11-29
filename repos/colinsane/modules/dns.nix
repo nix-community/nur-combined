@@ -15,29 +15,20 @@ let
   };
   # proto: "INET", etc
   # rrtype: "TXT", "A", "CNAME", etc
-  fmtRecord = proto: rrtype: name: value:
+  fmtRecord =
+    proto: rrtype: name: value:
     let
       formatter = recordFormatters."${rrtype}" or lib.id;
     in
-      "${name}\t${proto}\t${rrtype}\t${formatter value}";
-  fmtRecordList = proto: rrtype: name: values: concatStringsSep
-    "\n"
-    (map (fmtRecord proto rrtype name) values)
-  ;
-  fmtRecordAttrs = proto: rrtype: rrAttrs:
-    concatStringsSep
-      "\n"
-      (
-        attrValues (
-          mapAttrs
-            (name: fmtRecordList proto rrtype name)
-            rrAttrs
-        )
-      );
+    "${name}\t${proto}\t${rrtype}\t${formatter value}";
+  fmtRecordList =
+    proto: rrtype: name: values:
+    concatStringsSep "\n" (map (fmtRecord proto rrtype name) values);
+  fmtRecordAttrs =
+    proto: rrtype: rrAttrs:
+    concatStringsSep "\n" (attrValues (mapAttrs (name: fmtRecordList proto rrtype name) rrAttrs));
   # format other .zone files to include into this one
-  fmtIncludes = paths: concatStringsSep
-    "\n"
-    (map (path: "$INCLUDE ${path}") paths);
+  fmtIncludes = paths: concatStringsSep "\n" (map (path: "$INCLUDE ${path}") paths);
 
   genZone = zcfg: ''
     $TTL ${toString zcfg.TTL}
@@ -69,80 +60,84 @@ in
           this doesn't feed into anything, rather, one should read `config.sane.dns.zones."foo".rendered`
           and do something with it.
         '';
-        default = {};
-        type = types.attrsOf (types.submodule ({ name, config, ... }: {
-          options = {
-            name = mkOption {
-              type = types.nullOr types.str;
-              description = "zone name. defaults to the attribute name in zones";
-              default = name;
-            };
-            rendered = mkOption {
-              type = types.str;
-              description = "rendered .zone text for this zone (read-only)";
-            };
-            TTL = mkOption {
-              type = types.int;
-              description = "default TTL";
-              default = 3600;
-            };
-            include = mkOption {
-              type = types.listOf types.str;
-              description = "paths of other zone files to $INCLUDE into this one";
-              default = [];
-            };
-            extraConfig = mkOption {
-              type = types.lines;
-              description = "extra lines to append to the zone file";
-              default = "";
-            };
-            inet = {
-              SOA = mkOption {
-                type = types.attrsOf (listOrUnit types.str);
-                description = "Start of Authority record(s)";
-                default = {};
+        default = { };
+        type = types.attrsOf (
+          types.submodule (
+            { name, config, ... }: {
+              options = {
+                name = mkOption {
+                  type = types.nullOr types.str;
+                  description = "zone name. defaults to the attribute name in zones";
+                  default = name;
+                };
+                rendered = mkOption {
+                  type = types.str;
+                  description = "rendered .zone text for this zone (read-only)";
+                };
+                TTL = mkOption {
+                  type = types.int;
+                  description = "default TTL";
+                  default = 3600;
+                };
+                include = mkOption {
+                  type = types.listOf types.str;
+                  description = "paths of other zone files to $INCLUDE into this one";
+                  default = [ ];
+                };
+                extraConfig = mkOption {
+                  type = types.lines;
+                  description = "extra lines to append to the zone file";
+                  default = "";
+                };
+                inet = {
+                  SOA = mkOption {
+                    type = types.attrsOf (listOrUnit types.str);
+                    description = "Start of Authority record(s)";
+                    default = { };
+                  };
+                  A = mkOption {
+                    type = types.attrsOf (listOrUnit types.str);
+                    description = "IPv4 address record(s)";
+                    default = { };
+                  };
+                  AAAA = mkOption {
+                    type = types.attrsOf (listOrUnit types.str);
+                    description = "IPv6 address record(s)";
+                    default = { };
+                  };
+                  CNAME = mkOption {
+                    type = types.attrsOf (listOrUnit types.str);
+                    description = "canonical name record(s)";
+                    default = { };
+                  };
+                  MX = mkOption {
+                    type = types.attrsOf (listOrUnit types.str);
+                    description = "mail exchanger record(s)";
+                    default = { };
+                  };
+                  NS = mkOption {
+                    type = types.attrsOf (listOrUnit types.str);
+                    description = "name server record(s)";
+                    default = { };
+                  };
+                  SRV = mkOption {
+                    type = types.attrsOf (listOrUnit types.str);
+                    description = "service record(s)";
+                    default = { };
+                  };
+                  TXT = mkOption {
+                    type = types.attrsOf (listOrUnit types.str);
+                    description = "text record(s)";
+                    default = { };
+                  };
+                };
               };
-              A = mkOption {
-                type = types.attrsOf (listOrUnit types.str);
-                description = "IPv4 address record(s)";
-                default = {};
+              config = {
+                rendered = genZone config;
               };
-              AAAA = mkOption {
-                type = types.attrsOf (listOrUnit types.str);
-                description = "IPv6 address record(s)";
-                default = {};
-              };
-              CNAME = mkOption {
-                type = types.attrsOf (listOrUnit types.str);
-                description = "canonical name record(s)";
-                default = {};
-              };
-              MX = mkOption {
-                type = types.attrsOf (listOrUnit types.str);
-                description = "mail exchanger record(s)";
-                default = {};
-              };
-              NS = mkOption {
-                type = types.attrsOf (listOrUnit types.str);
-                description = "name server record(s)";
-                default = {};
-              };
-              SRV = mkOption {
-                type = types.attrsOf (listOrUnit types.str);
-                description = "service record(s)";
-                default = {};
-              };
-              TXT = mkOption {
-                type = types.attrsOf (listOrUnit types.str);
-                description = "text record(s)";
-                default = {};
-              };
-            };
-          };
-          config = {
-            rendered = genZone config;
-          };
-        }));
+            }
+          )
+        );
       };
     };
   };

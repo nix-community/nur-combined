@@ -69,13 +69,20 @@ in
       netdevConfig.Name = "wg-home";
       wireguardConfig.PrivateKeyFile = "/run/secrets/wg-home.priv";
       wireguardConfig.ListenPort = 51820;
-      wireguardPeers = let
-        all-peers = lib.mapAttrsToList (_: hostcfg: hostcfg.wg-home) config.sane.hosts.by-name;
-        peer-list = builtins.filter (p: p.ip != null && p.ip != cfg.ip && p.pubkey != null) all-peers;
-        # make separate peers to route each given host
-      in
-        builtins.map
-          ({ ip, pubkey, endpoint }: assert endpoint == null; {
+      wireguardPeers =
+        let
+          all-peers = lib.mapAttrsToList (_: hostcfg: hostcfg.wg-home) config.sane.hosts.by-name;
+          peer-list = builtins.filter (p: p.ip != null && p.ip != cfg.ip && p.pubkey != null) all-peers;
+          # make separate peers to route each given host
+        in
+        builtins.map (
+          {
+            ip,
+            pubkey,
+            endpoint,
+          }:
+          assert endpoint == null;
+          {
             PublicKey = pubkey;
             AllowedIPs = [
               # TODO: what client here is making use of its own subnet??
@@ -85,11 +92,9 @@ in
             # send keepalives every 25 seconds to keep NAT routes live.
             # only need to do this from client -> server though, i think.
             # PersistentKeepalive = 25;
-          })
-          peer-list
-      ;
+          }
+        ) peer-list;
     };
-
 
     # plug into my VPN abstractions so that one may:
     # - `sane-vpn up wg-home` to route all traffic through servo

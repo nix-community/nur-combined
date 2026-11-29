@@ -1,4 +1,5 @@
 ## to add a new network
+
 - connect to it
   - iwd: `iwctl`
   - networkmanager:

@@ -17,7 +17,12 @@
 #   - try `actions`, with `execute_on = "update"` to fire a `chmod` script.
 #     <https://docs.sftpgo.com/enterprise/custom-actions/>
 
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   external_auth_hook = pkgs.static-nix-shell.mkPython3 {
     pname = "external_auth_hook";
@@ -32,7 +37,7 @@ let
   # - 50000-50100 is a common port range for this.
   #   50000 is used by soulseek.
   passiveStart = 50050;
-  passiveEnd   = 50070;
+  passiveEnd = 50070;
 in
 {
   sane.ports.ports = {
@@ -47,18 +52,16 @@ in
       visibleTo.lan = true;
       description = "colin-FTPS server";
     };
-  } // (pkgs.sane-lib.mapToAttrs
-    (port: {
-      name = toString port;
-      value = {
-        protocol = [ "tcp" ];
-        visibleTo.doof = true;
-        visibleTo.lan = true;
-        description = "colin-FTP server data port range";
-      };
-    })
-    (lib.range passiveStart passiveEnd)
-  );
+  }
+  // (pkgs.sane-lib.mapToAttrs (port: {
+    name = toString port;
+    value = {
+      protocol = [ "tcp" ];
+      visibleTo.doof = true;
+      visibleTo.lan = true;
+      description = "colin-FTP server data port range";
+    };
+  }) (lib.range passiveStart passiveEnd));
 
   # use nginx/acme to produce a cert for FTPS
   services.nginx.virtualHosts."ftp.uninsane.org" = {
@@ -72,28 +75,28 @@ in
     # group = "export";
     group = "media";
 
-    package = pkgs.sftpgo.overrideAttrs (upstream: {
-      patches = (upstream.patches or []) ++ [
-        # fix for compatibility with kodi:
-        # ftp LIST operation returns entries over-the-wire like:
-        # - dgrwxrwxr-x 1 ftp ftp            9 Apr  9 15:05 Videos
-        # however not all clients understand all mode bits (like that `g`, indicating SGID / group sticky bit).
-        # - e.g. Kodi will sliently not display entries with `g`.
-        # instead, only send mode bits which are well-understood.
-        # the full set of bits, from which i filter, is found here: <https://pkg.go.dev/io/fs#FileMode>
-        #
-        # PATCH NOTES:
-        # - i *think* os.FileInfo contains the bad mode bits, and anything that goes through `vfs.NewFileInfo` gets those bits stripped (good).
-        # - for readdir, `patternDirLister` is just an easily accessible interface which causes the os.FileInfo's to be converted through `vfs.NewFileInfo`.
-        # - if patched incorrectly, sftpgo may return absolute paths for operations like `ls foo/bar/` (breaks rclone)
-        # XXX(2025-11-13): newer sftpgo implements this specific area differently.
-        # Kodi still doesn't understand the `s` bit, so this causes only partial file listings, but i'm hoping to support Kodi by not using the s bit (group sticky bit), instead.
-        # ./safe_fileinfo_readdir.patch
-        # XXX(2025-09-20): this patch no longer *cleanly* applies (easy to rebase), but nothing seems to break in Kodi anymore when i leave `Stat` unpatched.
-        # not sure if Kodi fixed it, or if sftpgo fixed it (and that's why the patch no longer applies).
-        # ./safe_fileinfo_stat.patch
-      ];
-    });
+    # package = pkgs.sftpgo.overrideAttrs (upstream: {
+    #   patches = (upstream.patches or [ ]) ++ [
+    #     # fix for compatibility with kodi:
+    #     # ftp LIST operation returns entries over-the-wire like:
+    #     # - dgrwxrwxr-x 1 ftp ftp            9 Apr  9 15:05 Videos
+    #     # however not all clients understand all mode bits (like that `g`, indicating SGID / group sticky bit).
+    #     # - e.g. Kodi will sliently not display entries with `g`.
+    #     # instead, only send mode bits which are well-understood.
+    #     # the full set of bits, from which i filter, is found here: <https://pkg.go.dev/io/fs#FileMode>
+    #     #
+    #     # PATCH NOTES:
+    #     # - i *think* os.FileInfo contains the bad mode bits, and anything that goes through `vfs.NewFileInfo` gets those bits stripped (good).
+    #     # - for readdir, `patternDirLister` is just an easily accessible interface which causes the os.FileInfo's to be converted through `vfs.NewFileInfo`.
+    #     # - if patched incorrectly, sftpgo may return absolute paths for operations like `ls foo/bar/` (breaks rclone)
+    #     # XXX(2025-11-13): newer sftpgo implements this specific area differently.
+    #     # Kodi still doesn't understand the `s` bit, so this causes only partial file listings, but i'm hoping to support Kodi by not using the s bit (group sticky bit), instead.
+    #     # ./safe_fileinfo_readdir.patch
+    #     # XXX(2025-09-20): this patch no longer *cleanly* applies (easy to rebase), but nothing seems to break in Kodi anymore when i leave `Stat` unpatched.
+    #     # not sure if Kodi fixed it, or if sftpgo fixed it (and that's why the patch no longer applies).
+    #     # ./safe_fileinfo_stat.patch
+    #   ];
+    # });
 
     settings = {
       common = {
@@ -128,7 +131,7 @@ in
             address = "10.0.10.5";
             port = 990;
             debug = true;
-            tls_mode = 2;  # 2 = "implicit FTPS": client negotiates TLS before any FTP command.
+            tls_mode = 2; # 2 = "implicit FTPS": client negotiates TLS before any FTP command.
           }
           {
             # binding this means any LAN client can connect (also WAN traffic forwarded from the gateway)
@@ -141,21 +144,21 @@ in
             address = "10.78.79.51";
             port = 990;
             debug = true;
-            tls_mode = 2;  # 2 = "implicit FTPS": client negotiates TLS before any FTP command.
+            tls_mode = 2; # 2 = "implicit FTPS": client negotiates TLS before any FTP command.
           }
           {
             # binding this means any doof client can connect (TLS only)
             address = config.sane.netns.doof.veth.initns.ipv4;
             port = 990;
             debug = true;
-            tls_mode = 2;  # 2 = "implicit FTPS": client negotiates TLS before any FTP command.
+            tls_mode = 2; # 2 = "implicit FTPS": client negotiates TLS before any FTP command.
           }
           {
             # binding this means any LAN client can connect via `ftp.uninsane.org` (TLS only)
             address = config.sane.netns.doof.wg.address.ipv4;
             port = 990;
             debug = true;
-            tls_mode = 2;  # 2 = "implicit FTPS": client negotiates TLS before any FTP command.
+            tls_mode = 2; # 2 = "implicit FTPS": client negotiates TLS before any FTP command.
           }
         ];
 
@@ -188,11 +191,11 @@ in
   users.users.sftpgo.extraGroups = [
     "export"
     "media"
-    "nginx"  # to access certs
+    "nginx" # to access certs
   ];
 
   systemd.services.sftpgo = {
-    after = [ "network-online.target" ];  # so that it reliably binds to all interfaces/netns's?
+    after = [ "network-online.target" ]; # so that it reliably binds to all interfaces/netns's?
     wants = [ "network-online.target" ];
     unitConfig.RequiresMountsFor = [
       "/var/export/media"

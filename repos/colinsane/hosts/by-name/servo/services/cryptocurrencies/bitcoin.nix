@@ -18,7 +18,7 @@
 { lib, pkgs, ... }:
 let
   # bitcoind = config.sane.programs.bitcoind.packageUnwrapped;
-  bitcoind = pkgs.bitcoind;
+  inherit (pkgs) bitcoind;
   # wrapper to run bitcoind with the tor onion address as externalip (computed at runtime)
   _bitcoindWithExternalIp = pkgs.writeShellScriptBin "bitcoind" ''
     set -xeu
@@ -29,12 +29,20 @@ let
   # therefore, even though services.bitcoind only needs `bitcoind` binary, provide all the other bitcoin-related binaries (notably `bitcoin-cli`) as well:
   bitcoindWithExternalIp = pkgs.symlinkJoin {
     name = "bitcoind-with-external-ip";
-    paths = [ _bitcoindWithExternalIp bitcoind ];
+    paths = [
+      _bitcoindWithExternalIp
+      bitcoind
+    ];
   };
 in
 {
   sane.persist.sys.byStore.ext = [
-    { user = "bitcoind-mainnet"; group = "bitcoind-mainnet"; path = "/var/lib/bitcoind-mainnet"; method = "bind"; }
+    {
+      user = "bitcoind-mainnet";
+      group = "bitcoind-mainnet";
+      path = "/var/lib/bitcoind-mainnet";
+      method = "bind";
+    }
   ];
 
   # sane.ports.ports."8333" = {
@@ -46,13 +54,15 @@ in
 
   services.tor.relay.onionServices.bitcoind = {
     version = 3;
-    map = [{
-      # by default tor will route public tor port P to 127.0.0.1:P.
-      # so if this port is the same as clightning would natively use, then no further config is needed here.
-      # see: <https://2019.www.torproject.org/docs/tor-manual.html.en#HiddenServicePort>
-      port = 8333;
-      # target.port; target.addr;  # set if tor port != clightning port
-    }];
+    map = [
+      {
+        # by default tor will route public tor port P to 127.0.0.1:P.
+        # so if this port is the same as clightning would natively use, then no further config is needed here.
+        # see: <https://2019.www.torproject.org/docs/tor-manual.html.en#HiddenServicePort>
+        port = 8333;
+        # target.port; target.addr;  # set if tor port != clightning port
+      }
+    ];
     # allow "tor" group (i.e. bitcoind-mainnet) to read /var/lib/tor/onion/bitcoind/hostname
     settings.HiddenServiceDirGroupReadable = true;
   };
@@ -93,7 +103,7 @@ in
   systemd.services.bitcoind-mainnet = {
     after = [ "tor.service" ];
     requires = [ "tor.service" ];
-    serviceConfig.RestartSec = "30s";  # default is 0
+    serviceConfig.RestartSec = "30s"; # default is 0
 
     # hardening (systemd-analyze security bitcoind-mainnet)
     serviceConfig.StateDirectory = "bitcoind-mainnet";
@@ -127,5 +137,5 @@ in
     group = "users";
   };
 
-  sane.programs.bitcoin-cli.enableFor.user.colin = true;  # for debugging/administration: `bitcoin-cli`
+  sane.programs.bitcoin-cli.enableFor.user.colin = true; # for debugging/administration: `bitcoin-cli`
 }

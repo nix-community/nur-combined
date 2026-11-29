@@ -1,10 +1,13 @@
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 {
   users.users.shelvacu = {
     isNormalUser = true;
     home = "/home/shelvacu";
     subUidRanges = [
-      { startUid=301000; count=1; }
+      {
+        startUid = 301000;
+        count = 1;
+      }
     ];
     group = "users";
     # initialPassword = lib.mkDefault "";
@@ -60,6 +63,11 @@
   '';
 
   sane.persist.sys.byStore.private = [
-    { path = "/home/shelvacu/persist"; user = "shelvacu"; group = "users"; mode = "0700"; }
+    {
+      path = "/home/shelvacu/persist";
+      user = "shelvacu";
+      group = "users";
+      mode = "0700";
+    }
   ];
 }

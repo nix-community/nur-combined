@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.sane.services.rsync-net;
   sane-backup-rsync-net = pkgs.static-nix-shell.mkBash {
@@ -9,7 +14,7 @@ let
         openssh
         rsync
         sane-vpn
-      ;
+        ;
     };
     srcRoot = ./.;
   };
@@ -24,7 +29,7 @@ in
         note that this module does NOT add any encryption to the files (layer that yourself).
       '';
       default = lib.optionals config.sane.persist.enable [
-        "/nix/persist/private"  # XXX: make sure to do the encrypted version, not /mnt/persist/private!
+        "/nix/persist/private" # XXX: make sure to do the encrypted version, not /mnt/persist/private!
       ];
     };
   };
@@ -45,7 +50,7 @@ in
         # strictly forbid sending traffic over any non ethernet/wifi interface,
         # because i don't want this e.g. consuming all my cellular data.
         # TODO: test this. i don't know that the moby kernel/systemd actually supports these options
-        "lo"  # for DNS
+        "lo" # for DNS
         "eth0"
         "wlan0"
       ];
@@ -85,7 +90,7 @@ in
         "~@setuid"
       ];
       # hardening exceptions:
-      serviceConfig.PrivateUsers = false;  # CAP_DAC_READ_SEARCH in the root namespace means we can't do any user namespacing
+      serviceConfig.PrivateUsers = false; # CAP_DAC_READ_SEARCH in the root namespace means we can't do any user namespacing
       # serviceConfig.NoNewPrivileges = false;  # bwrap'd dac_read_search
       # serviceConfig.PrivateDevices = false;  # passt/pasta
       # serviceConfig.RestrictNamespaces = false;  # bwrap

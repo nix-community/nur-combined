@@ -7,6 +7,7 @@ import os.path
 
 from dataclasses import dataclass
 
+
 @dataclass
 class Connection:
     autoconnect: bool
@@ -25,6 +26,7 @@ class Connection:
         if self.gsm_apn is not None or self.gsm_number is not None:
             return "gsm"
         return "wifi"
+
 
 def parse_manifest(manifest_path: str) -> list[Connection]:
     for entry in json.load(open(manifest_path)):
@@ -51,10 +53,12 @@ def parse_manifest(manifest_path: str) -> list[Connection]:
                 gsm_password=gsm_password,
             )
 
+
 def write_iwd(fh: "file", con: Connection) -> None:
     fh.write("[Security]\n")
     if con.passphrase is not None:
         fh.write(f"Passphrase={con.passphrase}\n")
+
 
 def write_nm(fh: "file", con: Connection) -> None:
     def strbool(b: bool) -> str:
@@ -109,6 +113,7 @@ def write_nm(fh: "file", con: Connection) -> None:
     # fh.write("\n")
     # fh.write("[proxy]\n")
 
+
 def install_all(manifest: list[Connection], destination: str, flavor: str) -> None:
     ext, writer = dict(
         iwd=("psk", write_iwd),
@@ -119,23 +124,36 @@ def install_all(manifest: list[Connection], destination: str, flavor: str) -> No
         with open(path, "w") as fh:
             writer(fh, con)
 
+
 def stamp(destination: str, stamp: str) -> None:
     if stamp:
         with open(os.path.join(destination, stamp), "w"):
             pass
 
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="create network connection descriptions from a static manifest")
+    parser = argparse.ArgumentParser(
+        description="create network connection descriptions from a static manifest"
+    )
     parser.add_argument("manifest", help="path to the manifest.json")
     parser.add_argument("destination", help="directory in which to install files")
-    parser.add_argument("--flavor", help="'nm' or 'iwd' based on which program will read the results", default="iwd")
-    parser.add_argument("--stamp", default="", help="relative path of empty file to touch after completion")
+    parser.add_argument(
+        "--flavor",
+        help="'nm' or 'iwd' based on which program will read the results",
+        default="iwd",
+    )
+    parser.add_argument(
+        "--stamp",
+        default="",
+        help="relative path of empty file to touch after completion",
+    )
 
     args = parser.parse_args()
     manifest = parse_manifest(args.manifest)
     install_all(manifest, args.destination, flavor=args.flavor)
     if args.stamp:
         stamp(args.destination, args.stamp)
+
 
 if __name__ == "__main__":
     main()

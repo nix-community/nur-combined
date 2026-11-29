@@ -25,7 +25,10 @@ in
         homeMode = "550";
         group = "nixremote";
         subUidRanges = [
-          { startUid=300000; count=1; }
+          {
+            startUid = 300000;
+            count = 1;
+          }
         ];
         # initialPassword = "";
         openssh.authorizedKeys.keys = [
@@ -33,7 +36,7 @@ in
         ];
       };
 
-      users.groups.nixremote = {};
+      users.groups.nixremote = { };
 
       sane.users.nixremote = {
         fs."/".dir.acl = {
@@ -49,7 +52,11 @@ in
       nix.nrBuildUsers = 256;
 
       # big-parallel allows building e.g. webkitgtk. kvm, nixos-test allows building `nixosTests` (in `nixpkgs` repo).
-      nix.settings.system-features = [ "big-parallel" "kvm" "nixos-test" ];
+      nix.settings.system-features = [
+        "big-parallel"
+        "kvm"
+        "nixos-test"
+      ];
 
       # XXX(2024-xx): ccache _works_, but the cache hit rate is so low that it's often a net negative!
       # ElvishJerricco linked his ccache config in #nix-offtopic 2024-11-09, claiming he got it to

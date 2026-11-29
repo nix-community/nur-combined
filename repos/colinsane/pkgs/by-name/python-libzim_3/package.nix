@@ -60,6 +60,7 @@ stdenv.mkDerivation (finalAttrs: {
     pythonModule = python3;
     updateScript = gitUpdater {
       rev-prefix = "v";
+      allowedVersions = "^3\\.";
     };
   };
 })

@@ -3,6 +3,19 @@ disabled = [
   # empty_pattern would turn `{}: ...` callArgs into `_: ...`
   # which would lose introspection
   "empty_pattern",
+  # manual_inherit_from hits too many "false positives", where a source like:
+  # ```
+  #   assertions = f.assertions;
+  #   networking.firewall.checkReversePath = f.networking.firewall.checkReversePath;
+  #   networking.localCommands = f.networking.localCommands;
+  # ```
+  # is corrected to to far less consistent:
+  # ```
+  #   inherit (f) assertions;
+  #   networking.firewall.checkReversePath = f.networking.firewall.checkReversePath;
+  #   networking.localCommands = f.networking.localCommands;
+  # ```
+  "manual_inherit_from",
   # this flags `{...}@args: ...` and suggests to use `args: ...` instead.
   # it's wrong for the same as empty_pattern.
   "redundant_pattern_bind",

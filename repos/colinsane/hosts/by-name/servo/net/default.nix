@@ -10,24 +10,26 @@
 #   - `wg show` should *always* show "latest handshake: N", with N < 2 minutes ago.
 { lib, ... }:
 let
-  portOpts = with lib; types.submodule {
-    options = {
-      visibleTo.ovpns = mkOption {
-        type = types.bool;
-        default = false;
-        description = ''
-          whether to forward inbound traffic on the OVPN vpn port to the corresponding localhost port.
-        '';
-      };
-      visibleTo.doof = mkOption {
-        type = types.bool;
-        default = false;
-        description = ''
-          whether to forward inbound traffic on the doofnet vpn port to the corresponding localhost port.
-        '';
+  portOpts =
+    with lib;
+    types.submodule {
+      options = {
+        visibleTo.ovpns = mkOption {
+          type = types.bool;
+          default = false;
+          description = ''
+            whether to forward inbound traffic on the OVPN vpn port to the corresponding localhost port.
+          '';
+        };
+        visibleTo.doof = mkOption {
+          type = types.bool;
+          default = false;
+          description = ''
+            whether to forward inbound traffic on the doofnet vpn port to the corresponding localhost port.
+          '';
+        };
       };
     };
-  };
 in
 {
   options = with lib; {

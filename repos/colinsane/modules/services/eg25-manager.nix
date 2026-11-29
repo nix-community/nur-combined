@@ -1,6 +1,11 @@
 # eg25-manager: <https://gitlab.com/mobian1/eg25-manager>
 # - requires modemmanager (ModemManager.service)
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.sane.services.eg25-manager;
   eg25-config-toml = pkgs.writeText "eg25-manager-config.toml" ''
@@ -13,7 +18,7 @@ in
 {
   options.sane.services.eg25-manager = with lib; {
     enable = mkEnableOption "Quectel EG25 modem manager service";
-    package = mkPackageOption pkgs "eg25-manager" {};
+    package = mkPackageOption pkgs "eg25-manager" { };
   };
   config = lib.mkIf cfg.enable {
     # eg25-manager package ships udev rules *and* a systemd service.
@@ -31,7 +36,7 @@ in
         '';
 
         Restart = "on-failure";
-        RestartSec = "60s";  # can make this more frequent once stable?
+        RestartSec = "60s"; # can make this more frequent once stable?
 
         # sandboxing (taken from the service file shipped by eg25-manager):
         # TODO: this is too strict and breaks access to e.g. /dev/ttyUSB2!

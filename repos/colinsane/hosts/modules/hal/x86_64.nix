@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.sane.hal.x86_64;
 in
@@ -27,8 +32,8 @@ in
     #   "rtc_cmos"
     # ];
 
-    hardware.cpu.amd.updateMicrocode = true;    # desko
-    hardware.cpu.intel.updateMicrocode = true;  # flowy, lappy
+    hardware.cpu.amd.updateMicrocode = true; # desko
+    hardware.cpu.intel.updateMicrocode = true; # flowy, lappy
 
     boot.extraModprobeConfig = ''
       # allow nested virtualization. XXX(2025-06-24): required for my work (?)

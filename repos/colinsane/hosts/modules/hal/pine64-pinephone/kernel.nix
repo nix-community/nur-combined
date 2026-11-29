@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.sane.hal.pine64-pinephone;
 in
@@ -64,7 +69,7 @@ in
       # see <repo:postmarketOS/pmaports:device/main/device-pine64-pinephone/modules-initfs>
       # - they include sun6i_mipi_dsi sun4i_drm pwm_sun4i sun8i_mixer anx7688 gpio_vibra pinephone_keyboard
       # "anx7688" # historically required for display initialization and functional cameras (pre-2024-09-18)
-      "axp20x_adc"  # required for display initialization (if not compiled in)
+      "axp20x_adc" # required for display initialization (if not compiled in)
 
       # full list of modules active post-boot with EITHER of:
       # - the linux-megous kernel + autoModules=true:

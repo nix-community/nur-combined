@@ -81,29 +81,33 @@ in
     );
 
     nixpkgs =
-    let
-      # inherit (lib.systems.parse) abis;
-      # abi = {
-      #   glibc = abis.gnu;
-      #   musl = abis.musl;
-      # }."${cfg.libc}";
-      abiForLibc = libc: {
-        glibc = "gnu";
-        musl = "musl";
-      }."${libc}";
-    in {
-      # XXX(2026-01-29): nixpkgs doesn't properly merge `buildPlatform` or `hostPlatform` definitions,
-      # so we must assign to it only once, to be predictable.
-      #
-      # it NEEDS a `system` attribute, but if provided `system` overrides `abi` (i.e. this example breaks):
-      # - `hostPlatform = { system = "x86_64-linux"; abi = "musl"; }`
-      buildPlatform = {
-        # we _could_ use different libc's on build v.s. host, but it largely doesn't make sense.
-        system = "${config.nixpkgs.system}-${abiForLibc cfg.buildLibc}";
+      let
+        # inherit (lib.systems.parse) abis;
+        # abi = {
+        #   glibc = abis.gnu;
+        #   musl = abis.musl;
+        # }."${cfg.libc}";
+        abiForLibc =
+          libc:
+          {
+            glibc = "gnu";
+            musl = "musl";
+          }
+          ."${libc}";
+      in
+      {
+        # XXX(2026-01-29): nixpkgs doesn't properly merge `buildPlatform` or `hostPlatform` definitions,
+        # so we must assign to it only once, to be predictable.
+        #
+        # it NEEDS a `system` attribute, but if provided `system` overrides `abi` (i.e. this example breaks):
+        # - `hostPlatform = { system = "x86_64-linux"; abi = "musl"; }`
+        buildPlatform = {
+          # we _could_ use different libc's on build v.s. host, but it largely doesn't make sense.
+          system = "${config.nixpkgs.system}-${abiForLibc cfg.buildLibc}";
+        };
+        hostPlatform = {
+          system = "${cfg.cpu}-linux-${abiForLibc cfg.libc}";
+        };
       };
-      hostPlatform = {
-        system = "${cfg.cpu}-linux-${abiForLibc cfg.libc}";
-      };
-    };
   };
 }

@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 DNS_DIR = "/var/lib/hickory-dns"
 DHCP_CONFIGS = "dhcp-configs"
 
+
 class Ops:
     def __init__(self, base_dir: str) -> None:
         self.base_dir = base_dir
@@ -43,6 +44,7 @@ class Ops:
     def exec_(self, cli: list[str]) -> None:
         subprocess.check_output(cli)
 
+
 class DryRunOps(Ops):
     def write_file(self, path: str, contents: str) -> None:
         logger.info(f"dry-run: not writing '{path}'")
@@ -53,6 +55,7 @@ class DryRunOps(Ops):
 
     def exec_(self, cli: list[str]) -> None:
         logger.info(f"dry-run: not `exec`ing: {' '.join(cli)}")
+
 
 class NmConfig:
     def __init__(self) -> None:
@@ -68,16 +71,22 @@ class NmConfig:
 
 
 def sanitize_name(name: str) -> str:
-    return "".join(c for c in name if c.lower() in "abcdefghijklmnopqrstuvwxyz0123456789_-")
+    return "".join(
+        c for c in name if c.lower() in "abcdefghijklmnopqrstuvwxyz0123456789_-"
+    )
+
 
 def is_valid_search_domain(domain: str) -> bool:
     comps = [c for c in domain.split(".") if c]
     if len(comps) >= 2:
         # allow any search domain that's not a TLD.
         return True
-    logger.warning(f"invalid search domain {domain}")  # if you trigger this, then whitelist the search domain here
+    logger.warning(
+        f"invalid search domain {domain}"
+    )  # if you trigger this, then whitelist the search domain here
     # it's ok to have a search domain of any length -- i'm just hesitant to allow hijacking of very large domain spaces.
     return False
+
 
 def format_zone(domain: str, nameservers: list[str]) -> str:
     """
@@ -87,20 +96,21 @@ def format_zone(domain: str, nameservers: list[str]) -> str:
     assert nameservers, f"no nameservers for zone {domain}"
     if domain[-1] != ".":
         domain += "."
-    lines=(
-f'''\
+    lines = f'''\
 [[zones]]
 zone = "{domain}"
 zone_type = "Forward"
 stores = {{ type = "forward", name_servers = [
-''')
+'''
     for i, ns in enumerate(nameservers):
         assert ns, "empty nameserver"
-        if i != 0: lines += ",\n"
-        lines += f"    {{ socket_addr = \"{ns}:53\", protocol = \"udp\", trust_nx_responses = false }}"
-    lines += '\n]}'
+        if i != 0:
+            lines += ",\n"
+        lines += f'    {{ socket_addr = "{ns}:53", protocol = "udp", trust_nx_responses = false }}'
+    lines += "\n]}"
 
     return lines
+
 
 def apply_zone(nm_config: NmConfig, ops: Ops) -> None:
     # if we want to write /var/lib/hickory-dns here, then we have to make sure the service is started, so systemd can create the directory.
@@ -112,34 +122,41 @@ def apply_zone(nm_config: NmConfig, ops: Ops) -> None:
     specialized_config = ""
     for domain in nm_config.search_domains:
         if is_valid_search_domain(domain) and nm_config.nameservers:
-            specialized_config += format_zone(domain, nm_config.nameservers) + '\n'
+            specialized_config += format_zone(domain, nm_config.nameservers) + "\n"
     if specialized_config:
         # formatting preference: when these configs are `cat`d together, empty-line separators help distinguish
-        specialized_config = '\n' + specialized_config
+        specialized_config = "\n" + specialized_config
 
     conn_config_path = f"{DHCP_CONFIGS}/{nm_config.conn_id}.toml"
     ops.makedirs(DHCP_CONFIGS)
     ops.write_file(conn_config_path, specialized_config)
     # TODO: don't restart if the merged config is expected to be the same;
     # restarts are costly, especially since they dump the cache!
-    ops.exec_([
-        "systemctl",
-        "restart",
-        "hickory-dns-localhost",
-    ])
+    ops.exec_(
+        [
+            "systemctl",
+            "restart",
+            "hickory-dns-localhost",
+        ]
+    )
+
 
 def main():
     logging.basicConfig()
     logging.getLogger().setLevel(logging.INFO)
 
-    logger.info('invoked')
+    logger.info("invoked")
 
-    parser = argparse.ArgumentParser(description='update hickory-dns config in response to NetworkManager event')
-    parser.add_argument('--dns-dir', default=DNS_DIR)
-    parser.add_argument('--verbose', action='store_true')
-    parser.add_argument('--dry-run', action='store_true')
-    parser.add_argument('interface')
-    parser.add_argument('action', help='name of the NetworkManager action this script is responding to')
+    parser = argparse.ArgumentParser(
+        description="update hickory-dns config in response to NetworkManager event"
+    )
+    parser.add_argument("--dns-dir", default=DNS_DIR)
+    parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("interface")
+    parser.add_argument(
+        "action", help="name of the NetworkManager action this script is responding to"
+    )
 
     args = parser.parse_args()
 
@@ -165,10 +182,10 @@ def main():
         logger.info(f"action: {args.action}: applying DHCP settings")
         return apply_zone(nm_config, ops)
     else:
-      logger.info(f"action: {args.action}: no handler")
+        logger.info(f"action: {args.action}: no handler")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     try:
         main()
     except Exception as e:

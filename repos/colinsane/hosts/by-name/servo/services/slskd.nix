@@ -7,13 +7,23 @@
 # debugging:
 # - soulseek is just *flaky*. if you see e.g. DNS errors, even though you can't replicate them via `dig` or `getent ahostsv4`, just give it 10 minutes to work out:
 #   - "Soulseek.AddressException: Failed to resolve address 'vps.slsknet.org': Resource temporarily unavailable"
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
   sane.persist.sys.byStore.ephemeral = [
     # {data,downloads,incomplete,logs}: contains logs, search history, and downloads
     # so, move the downloaded data to persistent storage regularly, or configure the downloads/incomplete dirs to point to persisted storage (in nixpkgs slskd config)
-    { user = "slskd"; group = "media"; path = "/var/lib/slskd"; method = "bind"; }
+    {
+      user = "slskd";
+      group = "media";
+      path = "/var/lib/slskd";
+      method = "bind";
+    }
   ];
   sops.secrets."slskd_env" = {
     owner = config.users.users.slskd.name;
@@ -41,12 +51,12 @@
   };
 
   services.slskd.enable = true;
-  services.slskd.domain = null;  # i'll manage nginx for it
+  services.slskd.domain = null; # i'll manage nginx for it
   services.slskd.group = "media";
   # env file, for auth (SLSKD_SLSK_PASSWORD, SLSKD_SLSK_USERNAME)
   services.slskd.environmentFile = config.sops.secrets.slskd_env.path;
   services.slskd.settings = {
-    soulseek.diagnostic_level = "Debug";  # one of "None"|"Warning"|"Info"|"Debug"
+    soulseek.diagnostic_level = "Debug"; # one of "None"|"Warning"|"Info"|"Debug"
     shares.directories = [
       # folders to share
       # syntax: <https://github.com/slskd/slskd/blob/master/docs/config.md#directories>
@@ -67,7 +77,7 @@
     global.upload.speed_limit = 32000;
     web.logging = true;
     # debug = true;
-    flags.no_logo = true;  # don't show logo at start
+    flags.no_logo = true; # don't show logo at start
     # flags.volatile = true;  # store searches and active transfers in RAM (completed transfers still go to disk). rec for btrfs/zfs
   };
 
@@ -79,7 +89,7 @@
       "${lib.getExe pkgs.sane-ip-check} --no-upnp --expect ${config.sane.netns.ovpns.wg.address.ipv4}"
     ];
 
-    serviceConfig.Restart = lib.mkForce "always";  # exits "success" when it fails to connect to soulseek server
+    serviceConfig.Restart = lib.mkForce "always"; # exits "success" when it fails to connect to soulseek server
     serviceConfig.RestartSec = "60s";
 
     # hardening (systemd-analyze security slskd)

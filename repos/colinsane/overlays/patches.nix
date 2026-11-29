@@ -511,6 +511,16 @@ super.lib.composeManyExtensions [
           '';
         });
 
+        onnxscript = pysuper.onnxscript.overridePythonAttrs (finalAttrs: {
+          # XXX(2026-11-28): Microsoft took the repo private?? PyPi release still exists, for now.
+          src = final.fetchPypi {
+            inherit (finalAttrs) pname version;
+            hash = "sha256-LGZPY4PRDzMqTUeyh23KsW26hJCf5wNlaxmrwoH9oWU=";
+          };
+          # i guess pypi's sdist doesn't ship tests.
+          dontUsePytestCheck = true;
+        });
+
         # sphinx = pysuper.sphinx.overridePythonAttrs (prevAttrs: {
         #   # Parallel tests copy shared fixtures while imports create/rename .pyc
         #   # files inside them, racing with shutil.copytree.

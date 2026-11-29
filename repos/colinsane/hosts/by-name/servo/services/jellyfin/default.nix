@@ -14,7 +14,12 @@
 #
 # N.B.: default install DOES NOT SUPPORT DLNA out of the box.
 #       one must install it as a "plugin", which can be done through the UI.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 # lib.mkIf false  # XXX(2024-11-17): disabled because it hasn't been working for months; web UI hangs on load, TVs see no files
 {
@@ -44,16 +49,58 @@
     };
 
     sane.persist.sys.byStore.plaintext = [
-      { user = "jellyfin"; group = "jellyfin"; mode = "0700"; path = "/var/lib/jellyfin/data"; method = "bind"; }
-      { user = "jellyfin"; group = "jellyfin"; mode = "0700"; path = "/var/lib/jellyfin/metadata"; method = "bind"; }
+      {
+        user = "jellyfin";
+        group = "jellyfin";
+        mode = "0700";
+        path = "/var/lib/jellyfin/data";
+        method = "bind";
+      }
+      {
+        user = "jellyfin";
+        group = "jellyfin";
+        mode = "0700";
+        path = "/var/lib/jellyfin/metadata";
+        method = "bind";
+      }
       # TODO: ship plugins statically, via nix. that'll be less fragile
-      { user = "jellyfin"; group = "jellyfin"; mode = "0700"; path = "/var/lib/jellyfin/plugins/DLNA_5.0.0.0"; method = "bind"; }
-      { user = "jellyfin"; group = "jellyfin"; mode = "0700"; path = "/var/lib/jellyfin/root"; method = "bind"; }
+      {
+        user = "jellyfin";
+        group = "jellyfin";
+        mode = "0700";
+        path = "/var/lib/jellyfin/plugins/DLNA_5.0.0.0";
+        method = "bind";
+      }
+      {
+        user = "jellyfin";
+        group = "jellyfin";
+        mode = "0700";
+        path = "/var/lib/jellyfin/root";
+        method = "bind";
+      }
     ];
     sane.persist.sys.byStore.ephemeral = [
-      { user = "jellyfin"; group = "jellyfin"; mode = "0700"; path = "/var/cache/jellyfin/transcodes"; method = "bind"; }
-      { user = "jellyfin"; group = "jellyfin"; mode = "0700"; path = "/var/lib/jellyfin/log"; method = "bind"; }
-      { user = "jellyfin"; group = "jellyfin"; mode = "0700"; path = "/var/lib/jellyfin/transcodes"; method = "bind"; }  # XXX(2025-12-28): is this an old directory (moved to /var/cache)?
+      {
+        user = "jellyfin";
+        group = "jellyfin";
+        mode = "0700";
+        path = "/var/cache/jellyfin/transcodes";
+        method = "bind";
+      }
+      {
+        user = "jellyfin";
+        group = "jellyfin";
+        mode = "0700";
+        path = "/var/lib/jellyfin/log";
+        method = "bind";
+      }
+      {
+        user = "jellyfin";
+        group = "jellyfin";
+        mode = "0700";
+        path = "/var/lib/jellyfin/transcodes";
+        method = "bind";
+      } # XXX(2025-12-28): is this an old directory (moved to /var/cache)?
     ];
 
     services.jellyfin.enable = true;
@@ -158,7 +205,8 @@
     # but A Place Further Than the Universe still fails as before.
     #
     # profile is based on upstream: <https://github.com/jellyfin/jellyfin-plugin-dlna>
-    sane.fs."/var/lib/jellyfin/plugins/DLNA_5.0.0.0/profiles/LG Smart TV.xml".symlink.target = ./dlna/user/LG_Smart_TV.xml;
+    sane.fs."/var/lib/jellyfin/plugins/DLNA_5.0.0.0/profiles/LG Smart TV.xml".symlink.target =
+      ./dlna/user/LG_Smart_TV.xml;
     # XXX(2024-11-17): old method, but the file referenced seems not to be used and setting just it causes failures:
     # > [DBG] Jellyfin.Plugin.Dlna.ContentDirectory.ContentDirectoryService: Not eligible for DirectPlay due to unsupported subtitles
     # sane.fs."/var/lib/jellyfin/plugins/configurations/dlna/user/LG Smart TV.xml".symlink.target = ./dlna/user/LG_Smart_TV.xml;

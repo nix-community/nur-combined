@@ -8,7 +8,7 @@
 
 buildNpmPackage {
   pname = "fetch-mcp";
-  version = "1.1.2-unstable-2026-06-29";
+  version = "1.2.0";
 
   src = fetchFromGitHub {
     owner = "zcaceres";
@@ -17,7 +17,7 @@ buildNpmPackage {
     hash = "sha256-1sds6oVjqSiZhgRGvY5/oS1PEGkJwHgBsV0u81O+2rQ=";
   };
 
-  npmDepsHash = "sha256-heUVTTnvUIqUBcRoIpb5cj5s32GsUKHvefTfST6JorU=";
+  npmDepsHash = "sha256-mTRHUL86HBXcdHieEwq8DB4GFFkTLv1dGpBE/A841xI=";
 
   # lockfile generated using `npm install --package-lock-only`
   postPatch = ''

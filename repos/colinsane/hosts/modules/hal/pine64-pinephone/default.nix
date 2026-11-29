@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.sane.hal.pine64-pinephone;
 in
@@ -20,7 +25,7 @@ in
       # XXX: gc2145_mipi must be blacklisted for the camera (front *or* rear) to function.
       # the others are related (they did not appear when running megi's kernel, but now do),
       # but apparently OK
-      "gc2145_mipi"  # only present in megi's patches. gc2145_mipi is actually the *mainline* gc2145 driver
+      "gc2145_mipi" # only present in megi's patches. gc2145_mipi is actually the *mainline* gc2145 driver
       # "gc2145"  # this could be the mainline, or megi's, driver, based on compilation flags. disable both for now.
       # "leds_group_multicolor"
       # "pinctrl_axp209"
@@ -111,66 +116,69 @@ in
     '';
 
     sane.programs.alsa-ucm-conf.suggestedPrograms = [
-      "pine64-alsa-ucm"  # upstreaming: <https://github.com/alsa-project/alsa-ucm-conf/issues/399>
+      "pine64-alsa-ucm" # upstreaming: <https://github.com/alsa-project/alsa-ucm-conf/issues/399>
     ];
 
     sane.programs.nwg-panel.config.torch = "white:flash";
     sane.programs.waybar.config.torch = "white:flash";
     sane.programs.swaynotificationcenter.config = {
-      backlight = "backlight";  # /sys/class/backlight/*backlight*/brightness
+      backlight = "backlight"; # /sys/class/backlight/*backlight*/brightness
     };
 
-    services.udev.extraRules = let
-      chmod = lib.getExe' pkgs.coreutils "chmod";
-      chown = lib.getExe' pkgs.coreutils "chown";
-    in ''
-      # make Pinephone flashlight writable by user.
-      # taken from postmarketOS: <repo:postmarketOS/pmaports:device/main/device-pine64-pinephone/60-flashlight.rules>
-      SUBSYSTEM=="leds", DEVPATH=="*/*:flash", RUN+="${chmod} g+w /sys%p/brightness /sys%p/flash_strobe", RUN+="${chown} :video /sys%p/brightness /sys%p/flash_strobe"
+    services.udev.extraRules =
+      let
+        chmod = lib.getExe' pkgs.coreutils "chmod";
+        chown = lib.getExe' pkgs.coreutils "chown";
+      in
+      ''
+        # make Pinephone flashlight writable by user.
+        # taken from postmarketOS: <repo:postmarketOS/pmaports:device/main/device-pine64-pinephone/60-flashlight.rules>
+        SUBSYSTEM=="leds", DEVPATH=="*/*:flash", RUN+="${chmod} g+w /sys%p/brightness /sys%p/flash_strobe", RUN+="${chown} :video /sys%p/brightness /sys%p/flash_strobe"
 
-      # make Pinephone front LEDs writable by user.
-      SUBSYSTEM=="leds", DEVPATH=="*/*:indicator", RUN+="${chmod} g+w /sys%p/brightness", RUN+="${chown} :video /sys%p/brightness"
-    '';
+        # make Pinephone front LEDs writable by user.
+        SUBSYSTEM=="leds", DEVPATH=="*/*:indicator", RUN+="${chmod} g+w /sys%p/brightness", RUN+="${chown} :video /sys%p/brightness"
+      '';
 
-    systemd.services.unl0kr.preStart = let
-      dmesg = lib.getExe' pkgs.util-linux "dmesg";
-      grep = lib.getExe pkgs.gnugrep;
-      modprobe = lib.getExe' pkgs.kmod "modprobe";
-    in ''
-      # common boot failure:
-      # blank screen (no backlight even), with the following log:
-      # ```syslog
-      # sun8i-dw-hdmi 1ee0000.hdmi: Couldn't get the HDMI PHY
-      # ...
-      # sun4i-drm display-engine: Couldn't bind all pipelines components
-      # ...
-      # sun8i-dw-hdmi: probe of 1ee0000.hdmi failed with error -17
-      # ```
-      #
-      # in particular, that `probe ... failed` occurs *only* on failed boots
-      # (the other messages might sometimes occur even on successful runs?)
-      #
-      # reloading the sun8i hdmi driver usually gets the screen on, showing boot text.
-      # then restarting display-manager.service gets us to the login.
-      #
-      # NB: the above log is default level. though less specific, there's a `err` level message that also signals this:
-      # sun4i-drm display-engine: failed to bind 1ee0000.hdmi (ops sun8i_dw_hdmi_ops [sun8i_drm_hdmi]): -17
-      # NB: this is the most common, but not the only, failure mode for `display-manager`.
-      # another error seems characterized by these dmesg logs, in which reprobing sun8i_drm_hdmi does not fix:
-      # ```syslog
-      # sun6i-mipi-dsi 1ca0000.dsi: Couldn't get the MIPI D-PHY
-      # sun4i-drm display-engine: Couldn't bind all pipelines components
-      # sun6i-mipi-dsi 1ca0000.dsi: Couldn't register our component
-      # ```
+    systemd.services.unl0kr.preStart =
+      let
+        dmesg = lib.getExe' pkgs.util-linux "dmesg";
+        grep = lib.getExe pkgs.gnugrep;
+        modprobe = lib.getExe' pkgs.kmod "modprobe";
+      in
+      ''
+        # common boot failure:
+        # blank screen (no backlight even), with the following log:
+        # ```syslog
+        # sun8i-dw-hdmi 1ee0000.hdmi: Couldn't get the HDMI PHY
+        # ...
+        # sun4i-drm display-engine: Couldn't bind all pipelines components
+        # ...
+        # sun8i-dw-hdmi: probe of 1ee0000.hdmi failed with error -17
+        # ```
+        #
+        # in particular, that `probe ... failed` occurs *only* on failed boots
+        # (the other messages might sometimes occur even on successful runs?)
+        #
+        # reloading the sun8i hdmi driver usually gets the screen on, showing boot text.
+        # then restarting display-manager.service gets us to the login.
+        #
+        # NB: the above log is default level. though less specific, there's a `err` level message that also signals this:
+        # sun4i-drm display-engine: failed to bind 1ee0000.hdmi (ops sun8i_dw_hdmi_ops [sun8i_drm_hdmi]): -17
+        # NB: this is the most common, but not the only, failure mode for `display-manager`.
+        # another error seems characterized by these dmesg logs, in which reprobing sun8i_drm_hdmi does not fix:
+        # ```syslog
+        # sun6i-mipi-dsi 1ca0000.dsi: Couldn't get the MIPI D-PHY
+        # sun4i-drm display-engine: Couldn't bind all pipelines components
+        # sun6i-mipi-dsi 1ca0000.dsi: Couldn't register our component
+        # ```
 
-      if (${dmesg} --kernel --level err --color=never --notime | ${grep} -q 'sun4i-drm display-engine: failed to bind 1ee0000.hdmi')
-      then
-        echo "reprobing sun8i_drm_hdmi"
-        # if a command here fails it errors the whole service, so prefer to log instead
-        ${modprobe} -r sun8i_drm_hdmi || echo "failed to unload sun8i_drm_hdmi"
-        ${modprobe} sun8i_drm_hdmi || echo "failed to load sub8i_drm_hdmi"
-      fi
-    '';
+        if (${dmesg} --kernel --level err --color=never --notime | ${grep} -q 'sun4i-drm display-engine: failed to bind 1ee0000.hdmi')
+        then
+          echo "reprobing sun8i_drm_hdmi"
+          # if a command here fails it errors the whole service, so prefer to log instead
+          ${modprobe} -r sun8i_drm_hdmi || echo "failed to unload sun8i_drm_hdmi"
+          ${modprobe} sun8i_drm_hdmi || echo "failed to load sub8i_drm_hdmi"
+        fi
+      '';
   };
 }
-
