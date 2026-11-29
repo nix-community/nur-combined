@@ -71,6 +71,21 @@
         "type": "github"
       }
     },
+    "common": {
+      "locked": {
+        "lastModified": 1795908002,
+        "narHash": "sha256-saQjm7c/7VxCmjPnCdGf1H/B1NOYMEUH5zJaMjPTihw=",
+        "owner": "nagy",
+        "repo": "common",
+        "rev": "c3531cd90f7ce3bcb60cf473dde94baf6de58f50",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nagy",
+        "repo": "common",
+        "type": "github"
+      }
+    },
     "crane": {
       "locked": {
         "lastModified": 1793836618,
@@ -457,6 +472,35 @@
       "original": {
         "owner": "nix-community",
         "repo": "emacs-overlay",
+        "type": "github"
+      }
+    },
+    "emacs-pictl": {
+      "inputs": {
+        "common": [
+          "common"
+        ],
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "treefmt-nix": [
+          "treefmt-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795966662,
+        "narHash": "sha256-1p/ZhIU2C1578q+uQ58xCPMppOu0LZUP9xlEwiCIKvI=",
+        "owner": "nagy",
+        "repo": "emacs-pictl",
+        "rev": "79710849ae412b002f45586ee59517686ab3556d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nagy",
+        "repo": "emacs-pictl",
         "type": "github"
       }
     },
@@ -907,6 +951,7 @@
     "root": {
       "inputs": {
         "bruvtab": "bruvtab",
+        "common": "common",
         "crate": "crate",
         "crates-io-index": "crates-io-index",
         "derivation": "derivation",
@@ -922,6 +967,7 @@
         "emacs-network-modes": "emacs-network-modes",
         "emacs-openstack-modes": "emacs-openstack-modes",
         "emacs-overlay": "emacs-overlay",
+        "emacs-pictl": "emacs-pictl",
         "emacs-ron-ts-mode": "emacs-ron-ts-mode",
         "flake-parts": "flake-parts",
         "gguf": "gguf",

@@ -37,6 +37,10 @@
     inputs.flake-parts.follows = "flake-parts";
   };
 
+  # House build/test harness.  It declares no inputs of its own, so a
+  # `follows` here would name nothing.
+  inputs.common.url = "github:nagy/common";
+
   # Private dotfiles tree.  my-build-env needs it, and the tree is not a
   # flake, so it arrives as a plain source path.
   inputs.dot = {
@@ -185,6 +189,14 @@
   inputs.emacs-list-mode = {
     url = "github:nagy/emacs-list-mode";
     inputs.nixpkgs.follows = "nixpkgs";
+    inputs.treefmt-nix.follows = "treefmt-nix";
+    inputs.flake-parts.follows = "flake-parts";
+  };
+
+  inputs.emacs-pictl = {
+    url = "github:nagy/emacs-pictl";
+    inputs.nixpkgs.follows = "nixpkgs";
+    inputs.common.follows = "common";
     inputs.treefmt-nix.follows = "treefmt-nix";
     inputs.flake-parts.follows = "flake-parts";
   };

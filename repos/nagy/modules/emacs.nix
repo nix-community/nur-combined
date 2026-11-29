@@ -174,6 +174,13 @@ let
               packageRequires = [ self.magit-section ];
             };
 
+        pictl =
+          (flakes.emacs-pictl or (builtins.getFlake "github:nagy/emacs-pictl"))
+          .packages.${pkgs.stdenv.hostPlatform.system}.pictl.override
+            {
+              emacs = self.emacs;
+            };
+
         memoize = super.memoize.overrideAttrs {
           src = pkgs.fetchFromGitHub {
             owner = "nagy";
