@@ -134,11 +134,56 @@ Two more traps found while rebuilding:
    gives *File Not Found* although `zfs list` shows it mounted at `/win`);
    `zfs umount tank8/win` then `zfs mount tank8/win` re-points it
    (`zunmount(tank8/win,F:/win) returns 0`) and the files reappear.
-6. Still to do: copy the `OpenZFS`/`zfs` drivers into the offline tree, import
-   the service key into the offline `SYSTEM` hive with `Start=0`, `Type=1`,
-   `Group=Boot Bus Extender` and `zfs_boot_import`, set
-   `zpool set bootfs=tank8/win tank8`, export, put Quibble plus `zfs.efi` in
-   the ESP at 1 MiB, and boot the pool alone.
+6. Copy `OpenZFS.sys` into the offline tree (`C:\Windows\System32\drivers`
+   holds only `OpenZFS.sys` and `OpenZFS.man`; there is no separate `zfs.sys`),
+   then load the image's hive and import the service key:
+   `reg load HKLM\OFF F:\win\Windows\System32\config\SYSTEM`,
+   `reg copy HKLM\SYSTEM\CurrentControlSet\Services\OpenZFS
+   HKLM\OFF\ControlSet001\Services\OpenZFS /s /f`, then `Start=0`,
+   `Type=1`, `Group="Boot Bus Extender"` and `Parameters\zfs_boot_import`
+   (`REG_QWORD`, 2), `reg unload HKLM\OFF`. All four values were read back
+   from the offline hive and are correct.
+7. `zpool set bootfs=tank8/win tank8`, then `zfs umount tank8/win` and
+   `zpool export -f tank8` (both report `returns 0`), put Quibble plus
+   `zfs.efi` in the ESP at 1 MiB for partition 2, and boot the pool alone.
+
+### Latest boot: kernel loaded, hive not found
+
+Booting the exported pool alone in OVMF gives, on the firmware console:
+
+```
+ZFS: invalid zap_type=0
+ZFS: invalid zap_type=0
+Loaded ntoskrnl.exe at fff8f8000000000
+Booting NT version 10.0.19041.1288
+driver registry returned EFI_NOT_FOUND
+load_registry returned EFI_NOT_FOUND
+boot returned EFI_NOT_FOUND
+```
+
+So the whole EFI half now works end to end — Quibble starts `zfs.efi`, the
+reader opens the bootfs dataset, reads
+`\Windows\System32\ntoskrnl.exe` (10.8 MB) and starts it — and the failure has
+moved to opening the SYSTEM hive. Two things are worth noting:
+
+- The `invalid zap_type=0` warnings come from `zap_lookup()` in
+  `src/engine/zfsimpl.c`, which prints them when a directory ZAP's first word
+  is neither `ZBT_MICRO` nor `ZBT_HEADER`. The reader does implement microzap
+  (`mzap_lookup`/`mzap_list`), so this is a real read, not a missing format.
+  `\Windows\System32\config` is a small directory — exactly the case that is
+  stored as a microzap — while `System32` (which yielded `ntoskrnl.exe`) is
+  far too big for one.
+- `driver registry`/`load_registry` are Quibble's messages, not `zfs.efi`'s,
+  so `EFI_NOT_FOUND` is the file open failing, and the failure is specific to
+  the hive path rather than to the dataset or the pool.
+
+Next experiment: force `\Windows\System32\config` out of microzap by adding
+enough entries to it that ZFS converts the ZAP to the fat format, then export
+and boot again. If the warnings disappear and the hive opens, the microzap
+read path (or its interaction with a pool written by OpenZFS on Windows 2.4.4)
+is the bug to fix; the other candidate is that this tree is from an aborted
+`xcopy` (many `Access denied` files, including some under `config`) rather than
+a complete `DISM` apply.
 
 ### Working notes on the boot path itself
 
