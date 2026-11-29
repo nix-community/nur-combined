@@ -15,6 +15,12 @@ include = [
   "checks.*.*",
 ]
 
+# GitHub-hosted ubuntu-24.04-arm runners lack /dev/kvm, so KVM-based NixOS VM
+# tests cannot run on aarch64-linux in CI (packages.aarch64-linux.* still build).
+exclude = [
+  "checks.aarch64-linux.mdatp",
+]
+
 # No binary cache configured yet: every run rebuilds and pushes nothing. List
 # your own cache endpoint(s) here once wired up to skip already-cached attrs.
 substituters = []
