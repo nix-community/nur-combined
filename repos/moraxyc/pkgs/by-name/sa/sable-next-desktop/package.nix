@@ -8,7 +8,8 @@
   nodejs,
   pkg-config,
   aws-lc,
-  sqlite,
+  sqlcipher,
+  openssl,
   pipewire,
   libpulseaudio,
   autoPatchelfHook,
@@ -50,7 +51,8 @@ stdenv.mkDerivation (finalAttrs: {
 
   buildInputs = [
     aws-lc
-    sqlite
+    sqlcipher
+    openssl
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux [
     pipewire
