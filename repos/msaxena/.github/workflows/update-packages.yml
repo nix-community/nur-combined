@@ -70,7 +70,13 @@ jobs:
           # unattended merge.
           old_version=$(nix eval --raw ".#packages.x86_64-linux.${{ matrix.package }}.version" || echo "")
 
-          nix run nixpkgs#nix-update -- --flake --version=stable ${{ matrix.releaseFlag }} ${{ matrix.package }}
+          # nix-update comes from nixpkgs-unstable, not the runner's
+          # `nixpkgs` registry entry (Determinate's nixpkgs-weekly). That one
+          # paired Nix 2.35 with nix-update 1.16.0, whose --flake mode reads a
+          # store path Nix 2.35 no longer writes for a dirty tree, so every
+          # real version bump died with "opening file /nix/store/...-source".
+          # Fixed in nix-update 1.17.0 (Mic92/nix-update#693).
+          nix run github:NixOS/nixpkgs/nixpkgs-unstable#nix-update -- --flake --version=stable ${{ matrix.releaseFlag }} ${{ matrix.package }}
 
           if git diff --quiet -- "pkgs/${{ matrix.package }}"; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
