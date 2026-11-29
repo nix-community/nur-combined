@@ -7,16 +7,16 @@
 }:
 buildGo127Module (finalAttrs: {
   pname = "safebucket";
-  version = "0.8.1";
+  version = "0.9.0";
 
   src = fetchFromGitHub {
     owner = "safebucket";
     repo = "safebucket";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-4Qm1cj8xe4he0+X3NMfOL4mIZSksjM8E4BCWJ7CB5kg=";
+    hash = "sha256-uaSKYmarDIDNmligw+UIn5KvklS2cAK4nP1njsx5jMA=";
   };
 
-  vendorHash = "sha256-+fJq6b+ByFfaXXYGYcqA8FyUvGtP2TweU4nBGjTyKZc=";
+  vendorHash = "sha256-or09DTc06NL1K0c63t6LfkJ7YNQplUHNyHe86P2a7PI=";
 
   strictDeps = true;
   __structuredAttrs = true;
@@ -51,7 +51,7 @@ buildGo127Module (finalAttrs: {
 
       sourceRoot = "${finalAttrs.src.name}/web";
 
-      npmDepsHash = "sha256-F0pu3mQpGARBnx/OJm7R8FgOLg/w2fel+xjTrXwn8z4=";
+      npmDepsHash = "sha256-tJF3N7ao4dwyg7fL6HSAUomW3u1TpnVcqPuxPzNrL1M=";
 
       installPhase = ''
         runHook preInstall

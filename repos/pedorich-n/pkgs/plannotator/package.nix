@@ -15,7 +15,7 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "plannotator";
-  version = "0.29.7";
+  version = "0.29.8";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -24,7 +24,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "backnotprop";
     repo = "plannotator";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-lztk1q/9Y7fA+rVpMMYkg/PsM4tXun9w1PcNzyTp+FU=";
+    hash = "sha256-G+3RDkaRGp0zAjM29zCOLVYgU+7UlEv5hTiBHy20xx8=";
   };
 
   nodeModules = stdenv.mkDerivation {

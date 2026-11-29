@@ -15,9 +15,9 @@
 ### Packages (and overlays)
 
 - **[error-pages](https://tarampampam.github.io/error-pages)** `4.2.8` — Static error pages generator for HTTP servers
-- **[plannotator](https://plannotator.ai)** `0.29.7` — Interactive plan and code review surface for AI coding agents
+- **[plannotator](https://plannotator.ai)** `0.29.8` — Interactive plan and code review surface for AI coding agents
 - **[rustic-exporter](https://github.com/timtorChen/rustic-exporter)** `0.1.0-rc.13` — Prometheus exporter for rustic/restic backup
-- **[safebucket](https://github.com/safebucket/safebucket)** `0.8.1` — On-prem file sharing made simple, fast and safe.
+- **[safebucket](https://github.com/safebucket/safebucket)** `0.9.0` — On-prem file sharing made simple, fast and safe.
 
 ### NixOS Modules
 
