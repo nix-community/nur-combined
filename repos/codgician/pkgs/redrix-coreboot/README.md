@@ -6,10 +6,11 @@ Build the pinned `my` branch of `codgician/coreboot`:
 nix build .#redrix-coreboot
 ```
 
-The package uses upstream's `configs/adl/config.redrix.uefi`, its MrChromebox
-EDK2 UEFI payload, and the pinned coreboot toolchain from Nixpkgs. It embeds
-`redrix-ec`'s `ec.RW.flat` instead of the EC image in MrChromebox's blob
-repository. Firmware version strings
+The package uses the fork's `configs/adl/config.redrix.uefi`, which carries the
+measured boot and ACPI reclaim settings below, the MrChromebox EDK2 UEFI payload
+from `codgician/edk2:my-mrchromebox`, and the pinned coreboot toolchain from
+Nixpkgs. It embeds `redrix-ec`'s `ec.RW.flat` instead of the EC image in
+MrChromebox's blob repository. Firmware version strings
 follow the Nix package version exactly through upstream's
 `KERNELVERSION` build option. Package versions use
 `<coreboot release>-unstable.<distance>-g<commit12>`, omitting
@@ -57,12 +58,12 @@ nix develop -c .github/scripts/run_updater.sh redrix-coreboot
 
 The shell updater uses `nix-update` to follow `codgician/coreboot:my`, including
 all submodules through `fetchFromGitHub`. It resolves the package version from
-that exact commit and upstream release tags, then reads the EDK2 tag or branch
-selected by that source. Tags are pinned by tag; branch references are resolved
-to an immutable commit before `nix-update` refreshes the payload hash and
-submodules. If any step fails, it restores the original pins and version. The
-build also checks that the pinned EDK2 release matches the resolved coreboot
-configuration.
+that exact commit and upstream release tags, then reads the MrChromebox EDK2
+branch selected by that source. It pins the current `codgician/edk2:my-mrchromebox`
+commit only if forkit composed it from that branch, then `nix-update` refreshes
+the payload hash and submodules. If any step fails, it restores the original pins
+and version. The build also checks that the pinned EDK2 branch matches the
+resolved coreboot configuration.
 
 All build inputs are pinned; the firmware build does not fetch moving branches
 or access the network. Compiler and other Nixpkgs dependencies advance through

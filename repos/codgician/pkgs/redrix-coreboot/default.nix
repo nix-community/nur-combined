@@ -23,27 +23,28 @@ let
   toolchain = coreboot-toolchain.i386;
   # EDK2's LVGL renderer needs the hosted compiler's standard C headers.
   payloadCC = pkgsCross.gnu64.gcc14Stdenv.cc;
-  # Match EDK2_TAG_OR_REV in coreboot's payloads/external/edk2/Kconfig.
+  # Forkit composes my-mrchromebox from the MrChromebox branch selected by
+  # EDK2_TAG_OR_REV in coreboot's payloads/external/edk2/Kconfig.
   edk2 = fetchFromGitHub {
-    owner = "MrChromebox";
+    owner = "codgician";
     repo = "edk2";
-    rev = "f7cbaab0d5a224d15a144c049fc83f8d730b45fb";
+    rev = "7b08bcafb3e46df1a8164780efc3c687512eff88";
     fetchSubmodules = true;
-    hash = "sha256-bTyQ4X0UIDcrHYaa7eZiXY9xVFki4r0S+LYcvvzTnSg=";
+    hash = "sha256-pV5j0SWVgacnDKRjHAIqsUtlFQrEzwyPFJWLOs0dYzE=";
   };
   edk2Selector = "origin/uefipayload_2608";
-  edk2Pin = edk2.rev or edk2.tag;
+  edk2Pin = edk2.rev;
 in
 gcc14Stdenv.mkDerivation (finalAttrs: {
   pname = "redrix-coreboot";
-  version = "26.09-unstable.374-g5565dece6634";
+  version = "26.09-unstable.375-gb121bdc2119e";
 
   src = fetchFromGitHub {
     owner = "codgician";
     repo = "coreboot";
-    rev = "5565dece66349f17fe774d9eb81c53b3a2316e43";
+    rev = "b121bdc2119e52931fc475949c9aaa3461b0becf";
     fetchSubmodules = true;
-    hash = "sha256-LEXp39BlRNLvyqiktebxS7cBw5BDOtqmQQNThYHWBv4=";
+    hash = "sha256-qz8pUm5/04WrK5qaxnJfc4CROITXBsTaeo5inz6bolw=";
   };
 
   nativeBuildInputs = [
@@ -101,23 +102,13 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
     runHook preConfigure
     cp configs/adl/config.redrix.uefi .config
     cp ${redrix-ec}/share/firmware/redrix-ec/ec.RW.flat redrix-ec.RW.flat
-    # coreboot's ACPI tables fill the default 25-page ACPI reclaim bin, so any
-    # extra ACPI reclaim allocation lands at a boot-dependent address. That
-    # changes the e820 map and makes Linux reject hibernation images.
-    util/scripts/config \
-      --set-str EC_GOOGLE_CHROMEEC_FIRMWARE_FILE redrix-ec.RW.flat \
-      --set-str EDK2_CUSTOM_BUILD_PARAMS \
-        "--pcd gUefiPayloadPkgTokenSpaceGuid.PcdMemoryTypeEfiACPIReclaimMemory=0x40"
-    # Neither upstream's configuration nor its EDK2 payload measures anything on
-    # this Cr50 board, leaving every PCR zero and PCR-bound TPM sealing unbound.
-    # coreboot measures its stages, the CBFS files it loads and the payload into
-    # PCR 2 and records them in a TPM 2.0 event log.
-    util/scripts/config --enable TPM_MEASURED_BOOT
+    util/scripts/config --set-str EC_GOOGLE_CHROMEEC_FIRMWARE_FILE redrix-ec.RW.flat
     make "''${makeFlagsArray[@]}" olddefconfig
     # A source update selecting a new payload release requires updating its pin.
     grep -qx 'CONFIG_EDK2_TAG_OR_REV="${edk2Selector}"' .config
+    # The board configuration sizes the ACPI reclaim bin for stable hibernation
+    # memory maps. Sealing policies depend on this PCR, bank and event log format.
     grep -qx 'CONFIG_EDK2_CUSTOM_BUILD_PARAMS=".*PcdMemoryTypeEfiACPIReclaimMemory=0x40"' .config
-    # Sealing policies depend on this PCR, bank and event log format.
     for option in TPM_MEASURED_BOOT=y TPM_LOG_TPM2=y TPM_HASH_SHA256=y PCR_SRTM=2; do
       grep -qx "CONFIG_$option" .config
     done
