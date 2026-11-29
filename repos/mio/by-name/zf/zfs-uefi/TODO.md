@@ -196,6 +196,41 @@ That will say whether the fault is the reported file size or the block reads;
 reading the same file from a pool created by Linux `zfs` (which
 `native-reader.nix` already produces) is the control for it.
 
+### Root cause of the boot failure: the image hive has no `HardwareConfig`
+
+Instrumenting both halves — the reader with open/size/FNV prints, and Quibble's
+`find_key()` with the path it failed on — gives a clean answer:
+
+- `zfs.efi` is correct. Every open reports the right object and size, and the
+  hive read is `big read obj 98304 off 0 len 9699328 fnv 8ae22de3`, which is
+  exactly the FNV-1a of the file `DISM` produced on the host. Data, size and
+  EOF handling are all right.
+- The two `ZFS: invalid zap_type=0` warnings are harmless: they come from the
+  key-store patch probing for `com.datto:crypto_key_obj`
+  (`name=com.datto:crypto_key_obj w0=0 w1=0`).
+- Quibble fails on `hive->FindKey(..., L"HardwareConfig")`. The reason is in
+  the hive: `install.wim`'s root has 14 subkeys (`ActivationBroker`,
+  `ControlSet001`, `DriverDatabase`, `Input`, `Keyboard Layout`, `Maps`,
+  `ResourceManager`, `ResourcePolicyStore`, `RNG`, `Select`, `Setup`,
+  `Software`, `State`, `WPA`) and no `HardwareConfig`. The live install's hive
+  has 17, including `HardwareConfig`, `MountedDevices` and `WaaS`.
+  `HardwareConfig` is created when Setup specializes the image, so a hive
+  applied straight from `install.wim` cannot boot.
+
+Fix: take the hive from the installed system (`reg save HKLM\SYSTEM`) rather
+than from `install.wim`, then add the `OpenZFS` service to it offline.
+
+Two traps found on the way:
+
+- The ESP carries driver directories in **both** `\EFI\BOOT\drivers` and
+  `\EFI\Microsoft\Boot\drivers`, and Quibble is booted from
+  `\EFI\BOOT\BOOTX64.EFI`, so it loads `\EFI\BOOT\drivers\zfs.efi`.
+  Replacing only the Microsoft copy leaves the old driver in use, which looks
+  like a build that changed nothing.
+- `strings -el` is fine for spotting a key name in a hive, but it says nothing
+  about which key holds it; walk the `nk` records instead.
+
+
 ### Working notes on the boot path itself
 
 - `zfs.efi` is read-only and independent of the Windows driver: it opens the
