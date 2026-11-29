@@ -1,12 +1,12 @@
 {
   "owner": "lxl66566",
-  "version": "v1.4.3",
+  "version": "v1.4.4",
   "hashes": {
     "x86_64-linux": {
       "gnu": {
         "targetSystem": "x86_64-unknown-linux-gnu",
         "template": "https://github.com/__owner__/GalgameManager/releases/download/__version__/GalgameManager___bare_version___amd64.deb",
-        "sha256": "2d6ed15dfdd57d7ceb7e6024140663b79e9d6f8e48fd8b783c5907dace4cdf18"
+        "sha256": "77f2e0f1ccf93bcb3edde52dcac1c660ebd50c5191a6a769bbbe8171f71cf522"
       }
     }
   }
