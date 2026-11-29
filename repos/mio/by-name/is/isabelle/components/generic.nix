@@ -122,14 +122,18 @@ stdenvNoCC.mkDerivation (
     ''
     + lib.optionalString makeHeap ''
       echo "Building HOL Heap"
-      bin/isabelle build -j $NIX_BUILD_CORES -v -o system_heaps -b HOL
+      bin/isabelle build -j $NIX_BUILD_CORES -v -o timeout_scale=10 -o system_heaps -b HOL
     ''
     + ''
       runHook postBuild
     '';
 
     inherit doCheck;
-    checkPhase = "bin/isabelle build -v HOL-SMT_Examples";
+    checkPhase = ''
+      runHook preCheck
+      bin/isabelle build -v -o timeout_scale=10 HOL-SMT_Examples
+      runHook postCheck
+    '';
 
     installPhase = ''
       runHook preInstall

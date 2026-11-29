@@ -9,7 +9,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   version = "1.21.2";
 
   src = fetchurl {
-    url = "https://isabelle.in.tum.de/components/jsoup-${finalAttrs.version}.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/jsoup-${finalAttrs.version}.tar.gz"
+      "https://isabelle.in.tum.de/components/jsoup-${finalAttrs.version}.tar.gz"
+    ];
     hash = "sha256-53uE8jy0lWHtYKgK4hcmYiU8AMUwxyZf1kxuoi09Zqg=";
   };
 

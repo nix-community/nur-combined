@@ -19,7 +19,10 @@ let
     shortName = "vscodium";
 
     src = fetchurl {
-      url = "https://isabelle.in.tum.de/components/vscodium-${version}.tar.gz";
+      urls = [
+        "https://isabelle.sketis.net/components/vscodium-${version}.tar.gz"
+        "https://isabelle.in.tum.de/components/vscodium-${version}.tar.gz"
+      ];
       hash = "sha256-sKMUOZP8C0kHcKtH5J4+JaBDAM1kL7DXn+sak6kE8fk=";
     };
     sourceRoot =

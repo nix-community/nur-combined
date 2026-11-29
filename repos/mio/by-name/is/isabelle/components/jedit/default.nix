@@ -65,7 +65,10 @@ let
   };
 
   idea-icons = fetchurl {
-    url = "https://isabelle.in.tum.de/components/idea-icons-20250415.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/idea-icons-20250415.tar.gz"
+      "https://isabelle.in.tum.de/components/idea-icons-20250415.tar.gz"
+    ];
     hash = "sha256-biJp/kt5D7pFkMbr0QDU/NvLz+OK5WcApKbLXh0KA5k=";
   };
 
@@ -121,7 +124,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   version = "20251128";
 
   src = fetchurl {
-    url = "https://isabelle.in.tum.de/components/jedit-${finalAttrs.version}.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/jedit-${finalAttrs.version}.tar.gz"
+      "https://isabelle.in.tum.de/components/jedit-${finalAttrs.version}.tar.gz"
+    ];
     hash = "sha256-3Hv6rvD+XP1e25TCSJKIcC92+ZUeA+N2BS8eb1DVny4=";
   };
   sourceRoot = "jedit-${finalAttrs.version}/jedit5.7.0-patched";

@@ -13,7 +13,10 @@ stdenv.mkDerivation (finalAttrs: {
   version = "1.5.7";
 
   src = fetchurl {
-    url = "https://isabelle.in.tum.de/components/kodkodi-${finalAttrs.version}.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/kodkodi-${finalAttrs.version}.tar.gz"
+      "https://isabelle.in.tum.de/components/kodkodi-${finalAttrs.version}.tar.gz"
+    ];
     hash = "sha256-BY5I2vLexZwTJnhSIIPciv08Cby4E8OhGpKNPO+RDqE=";
   };
 

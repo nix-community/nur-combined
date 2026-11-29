@@ -16,7 +16,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   version = "3.51.0.0";
 
   src = fetchurl {
-    url = "https://isabelle.in.tum.de/components/sqlite-${finalAttrs.version}.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/sqlite-${finalAttrs.version}.tar.gz"
+      "https://isabelle.in.tum.de/components/sqlite-${finalAttrs.version}.tar.gz"
+    ];
     hash = "sha256-gVhpKcOHS6Z/Y1q/Q4ntXHdvxhf0kAdMQLABtaFISPg=";
   };
 

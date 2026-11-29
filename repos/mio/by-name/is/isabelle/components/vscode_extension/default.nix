@@ -11,7 +11,10 @@ let
     version = "2.0.0";
 
     src = fetchurl {
-      url = "https://isabelle.in.tum.de/components/vscode_extension-20251205.tar.gz";
+      urls = [
+        "https://isabelle.sketis.net/components/vscode_extension-20251205.tar.gz"
+        "https://isabelle.in.tum.de/components/vscode_extension-20251205.tar.gz"
+      ];
       hash = "sha256-Rlekz2askYJWiWe5zEDVrnTp7yfUDxqmAIut1whFR0U=";
     };
 

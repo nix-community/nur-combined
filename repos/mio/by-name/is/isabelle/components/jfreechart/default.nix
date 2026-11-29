@@ -11,7 +11,10 @@ let
   version = "1.5.3";
 
   runtimeArchive = fetchurl {
-    url = "https://isabelle.in.tum.de/components/jfreechart-${version}.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/jfreechart-${version}.tar.gz"
+      "https://isabelle.in.tum.de/components/jfreechart-${version}.tar.gz"
+    ];
     hash = "sha256-39Un5RC9xi6252ZsPaUm2SDr3GaFc1KLvEJ+cphwEbs=";
   };
 

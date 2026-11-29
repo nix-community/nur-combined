@@ -9,7 +9,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   version = "1.10";
 
   src = fetchurl {
-    url = "https://isabelle.in.tum.de/components/xz-java-${finalAttrs.version}.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/xz-java-${finalAttrs.version}.tar.gz"
+      "https://isabelle.in.tum.de/components/xz-java-${finalAttrs.version}.tar.gz"
+    ];
     hash = "sha256-4jXZVRB31g0uA9L6wP9hGqVzBPPSQ/tS+M9obxIVF0Q=";
   };
 

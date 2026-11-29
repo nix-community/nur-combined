@@ -13,7 +13,10 @@ stdenv.mkDerivation (finalAttrs: {
   strictDeps = true;
 
   src = fetchurl {
-    url = "https://isabelle.in.tum.de/components/z3-${finalAttrs.version}.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/z3-${finalAttrs.version}.tar.gz"
+      "https://isabelle.in.tum.de/components/z3-${finalAttrs.version}.tar.gz"
+    ];
     hash = "sha256-s3qNWegj3KvVrkOCFSKmpyDRDLDRKROch21zC/KohR0=";
   };
 

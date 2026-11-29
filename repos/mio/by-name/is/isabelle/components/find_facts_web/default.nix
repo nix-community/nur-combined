@@ -14,7 +14,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   ];
 
   src = fetchurl {
-    url = "https://isabelle.in.tum.de/components/find_facts_web-${finalAttrs.version}.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/find_facts_web-${finalAttrs.version}.tar.gz"
+      "https://isabelle.in.tum.de/components/find_facts_web-${finalAttrs.version}.tar.gz"
+    ];
     hash = "sha256-BUJ13297nR2qO13ZKjyhGE+5vHU5i3WvNRt7nPqAipw=";
   };
 

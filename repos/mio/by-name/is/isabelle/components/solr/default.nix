@@ -9,7 +9,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   ];
 
   src = fetchurl {
-    url = "https://isabelle.in.tum.de/components/solr-${finalAttrs.version}.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/solr-${finalAttrs.version}.tar.gz"
+      "https://isabelle.in.tum.de/components/solr-${finalAttrs.version}.tar.gz"
+    ];
     hash = "sha256-/njaMplSwjuEr7LOsHsMeM8np7EMoS2BKRJp6qg0QQg=";
   };
 

@@ -13,7 +13,10 @@ scala_3.bare.overrideAttrs (
     ];
 
     src = fetchurl {
-      url = "https://isabelle.in.tum.de/components/scala-${finalAttrs.version}-1.tar.gz";
+      urls = [
+        "https://isabelle.sketis.net/components/scala-${finalAttrs.version}-1.tar.gz"
+        "https://isabelle.in.tum.de/components/scala-${finalAttrs.version}-1.tar.gz"
+      ];
       hash = "sha256-UXpG3L6+P0FXhmBi1iNj78UEBYdqUvcdOfr3yVLG/T4=";
     };
 

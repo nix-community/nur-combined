@@ -16,7 +16,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   version = "1.5.7-6";
 
   src = fetchurl {
-    url = "https://isabelle.in.tum.de/components/zstd-jni-${finalAttrs.version}.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/zstd-jni-${finalAttrs.version}.tar.gz"
+      "https://isabelle.in.tum.de/components/zstd-jni-${finalAttrs.version}.tar.gz"
+    ];
     hash = "sha256-dYqd//VkrvHYNScz4MNINhx7q/0RM8joYDC/NL+DBmc=";
   };
 

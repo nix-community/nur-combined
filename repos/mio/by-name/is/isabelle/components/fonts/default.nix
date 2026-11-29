@@ -12,7 +12,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   version = "20241227";
 
   src = fetchurl {
-    url = "https://isabelle.in.tum.de/components/isabelle_fonts-${finalAttrs.version}.tar.gz";
+    urls = [
+      "https://isabelle.sketis.net/components/isabelle_fonts-${finalAttrs.version}.tar.gz"
+      "https://isabelle.in.tum.de/components/isabelle_fonts-${finalAttrs.version}.tar.gz"
+    ];
     hash = "sha256-76q3MhOhpvN54yO6XUpV4t4Q/TPhJK8rtGneg+puIXc=";
   };
 
