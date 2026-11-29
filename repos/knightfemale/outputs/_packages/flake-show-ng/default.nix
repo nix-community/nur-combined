@@ -1,5 +1,6 @@
 {
   lib,
+  pkgs,
   fetchFromGitHub,
   git,
   nixVersions,
@@ -9,16 +10,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "flake-show-ng";
-  version = "0.1.2";
+  version = "0.2.1";
 
   src = fetchFromGitHub {
     owner = "nix-config";
     repo = "flake-show-ng";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-+6FZJrhbwNWkp1fV+7VBNe9gwaYtJhBQyxb75wcqwr4=";
+    hash = "sha256-PfHUpSQm4Fzo5q2UoSS7X0GenrdDtjFZknHZEmklzpY=";
   };
 
-  cargoHash = "sha256-1unXKkwQjFdZkMs62jxLyzVplbS1DB2RZurEe+iXH84=";
+  cargoHash = "sha256-e/0/yZUxf28p97xz/mwTK1cd4aBc68t5drRcxMsXsnU=";
 
   doCheck = true;
 
@@ -30,6 +31,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   preCheck = ''
     export NIX_CONFIG="extra-experimental-features = nix-command flakes"
+    export NIX_PATH="nixpkgs=${pkgs.path}"
   '';
 
   meta = {
