@@ -7,9 +7,9 @@ nix build .#redrix-coreboot
 ```
 
 The package uses the fork's `configs/adl/config.redrix.uefi`, which carries the
-measured boot and ACPI reclaim settings below, the MrChromebox EDK2 UEFI payload
-from `codgician/edk2:my-mrchromebox`, and the pinned coreboot toolchain from
-Nixpkgs. It embeds `redrix-ec`'s `ec.RW.flat` instead of the EC image in
+measured boot, Cr50 TPM and memory bin settings below, the MrChromebox EDK2 UEFI
+payload from `codgician/edk2:my-mrchromebox`, and the pinned coreboot toolchain
+from Nixpkgs. It embeds `redrix-ec`'s `ec.RW.flat` instead of the EC image in
 MrChromebox's blob repository. Firmware version strings
 follow the Nix package version exactly through upstream's
 `KERNELVERSION` build option. Package versions use
@@ -23,7 +23,9 @@ The payload's EFI ACPI reclaim memory bin is raised from 25 to 64 pages.
 coreboot's ACPI tables already fill the default bin, so EDK2 otherwise places
 any further ACPI reclaim allocation at a boot-dependent address. That changes
 the firmware e820 map between boots, and Linux then rejects hibernation images
-as `Hibernate inconsistent memory map detected!`.
+as `Hibernate inconsistent memory map detected!`. For the same reason the ACPI
+NVS bin is raised from 4 to 32 pages to hold EDK2's TCG2 event log and final
+events table.
 
 coreboot measured boot is enabled. coreboot extends PCR 2 (SHA-256 bank only)
 with the FMAP, its bootblock and stages, each CBFS file it loads and the EDK2
@@ -32,10 +34,14 @@ holding UEFI variables, VPD and memory training data are not measured. CBFS
 device data that `redrix-flash` preserves, such as the HWID, is measured, so
 PCR 2 depends on the device as well as this ROM. Any firmware change changes it.
 
-Nothing after the payload is measured. Upstream disables EDK2's TPM support on
-Cr50 boards, and that support only drives memory-mapped TPMs, not Redrix's I2C
-Cr50. PCR 2 identifies the firmware, not the boot path: binding to it alone
-does not prevent another operating system from unsealing.
+EDK2 continues the measurements through the Cr50 on I2C bus 1, in the same
+SHA-256 bank. It imports coreboot's event log, so the operating system receives
+one TPM 2.0 event log covering coreboot and the payload. Its TCG2 driver
+measures the UEFI images it loads (PCR 4, option ROMs PCR 2), the boot disk's
+GPT (PCR 5) and the Secure Boot configuration (PCR 7). If the TPM cannot be
+reached at startup, EDK2 provides no TCG2 protocol and measures nothing. PCR 2
+identifies the firmware, not the boot path: binding to it alone does not
+prevent another operating system from unsealing.
 
 `result/share/firmware/redrix-coreboot/` contains `coreboot.rom`,
 `UEFIPAYLOAD.fd`, the resolved `coreboot.config`, the CBFS listing, exact source

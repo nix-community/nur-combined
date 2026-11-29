@@ -28,23 +28,23 @@ let
   edk2 = fetchFromGitHub {
     owner = "codgician";
     repo = "edk2";
-    rev = "7b08bcafb3e46df1a8164780efc3c687512eff88";
+    rev = "cd78f4628572e251e91ed68e5084d7b82bb65a8b";
     fetchSubmodules = true;
-    hash = "sha256-pV5j0SWVgacnDKRjHAIqsUtlFQrEzwyPFJWLOs0dYzE=";
+    hash = "sha256-+b04Ra8hqxdTA+OSCtDOwtmQhPQ8ygD9CxazCynXOSo=";
   };
   edk2Selector = "origin/uefipayload_2608";
   edk2Pin = edk2.rev;
 in
 gcc14Stdenv.mkDerivation (finalAttrs: {
   pname = "redrix-coreboot";
-  version = "26.09-unstable.375-gb121bdc2119e";
+  version = "26.09-unstable.376-gc1e24163cbad";
 
   src = fetchFromGitHub {
     owner = "codgician";
     repo = "coreboot";
-    rev = "b121bdc2119e52931fc475949c9aaa3461b0becf";
+    rev = "c1e24163cbadafe94f503809af60c2c5d1ed1e35";
     fetchSubmodules = true;
-    hash = "sha256-qz8pUm5/04WrK5qaxnJfc4CROITXBsTaeo5inz6bolw=";
+    hash = "sha256-AGUMjtLLuqbUok2ea2vuwtniyt0HxPWZOhvkN3e/DrE=";
   };
 
   nativeBuildInputs = [
@@ -106,10 +106,13 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
     make "''${makeFlagsArray[@]}" olddefconfig
     # A source update selecting a new payload release requires updating its pin.
     grep -qx 'CONFIG_EDK2_TAG_OR_REV="${edk2Selector}"' .config
-    # The board configuration sizes the ACPI reclaim bin for stable hibernation
-    # memory maps. Sealing policies depend on this PCR, bank and event log format.
-    grep -qx 'CONFIG_EDK2_CUSTOM_BUILD_PARAMS=".*PcdMemoryTypeEfiACPIReclaimMemory=0x40"' .config
-    for option in TPM_MEASURED_BOOT=y TPM_LOG_TPM2=y TPM_HASH_SHA256=y PCR_SRTM=2; do
+    # The board configuration sizes the ACPI reclaim and NVS bins for stable
+    # hibernation memory maps and builds EDK2's Cr50 I2C TPM support. Sealing
+    # policies depend on these PCRs, bank and event log format.
+    grep -qx 'CONFIG_EDK2_CUSTOM_BUILD_PARAMS=".*PcdMemoryTypeEfiACPIReclaimMemory=0x40.*"' .config
+    grep -qx 'CONFIG_EDK2_CUSTOM_BUILD_PARAMS=".*PcdMemoryTypeEfiACPIMemoryNVS=0x20.*"' .config
+    if grep -qx 'CONFIG_EDK2_DISABLE_TPM=y' .config; then exit 1; fi
+    for option in TPM_MEASURED_BOOT=y TPM_LOG_TPM2=y TPM_HASH_SHA256=y PCR_SRTM=2 EDK2_CR50_I2C_TPM=y; do
       grep -qx "CONFIG_$option" .config
     done
     runHook postConfigure
