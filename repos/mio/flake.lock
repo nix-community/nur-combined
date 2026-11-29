@@ -639,11 +639,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795440876,
-        "narHash": "sha256-FjoW85+KRMxB9KKR+QUI0yqHstzugV8jd6oA0t/eK/I=",
-        "rev": "332be32d7d0c4a8958a51915e145e99171b16107",
+        "lastModified": 1795897506,
+        "narHash": "sha256-1uN1gTtgKX8yFU7r9oRTc9s+zfah6gVDmqkAItURGeg=",
+        "rev": "9de57ddbd4f8f6001f08020a2db0187e2e499888",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-26.11pre1128667.332be32d7d0c/nixexprs.tar.zst"
+        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1132187.9de57ddbd4f8/nixexprs.tar.zst"
       },
       "original": {
         "type": "tarball",
@@ -685,11 +685,11 @@
     "nova-nix-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1795908340,
-        "narHash": "sha256-zYYG0e/pnB2X5HfhigHPQ7gbCynRT7DmsP6HUDkg1cY=",
+        "lastModified": 1795938503,
+        "narHash": "sha256-/ur+B0FcJRbNBeNUqtgBO9ASeUJzE2b2ek3LiS7Jk68=",
         "owner": "Novavero-AI",
         "repo": "nova-nix",
-        "rev": "b590ef662138ba2a7740b9db058209201b1b0e8b",
+        "rev": "20405f66da666b4eea25a1d2a24b5efc243ae32a",
         "type": "github"
       },
       "original": {
