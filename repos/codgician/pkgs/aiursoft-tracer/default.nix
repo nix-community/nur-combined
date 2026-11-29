@@ -15,17 +15,17 @@ let
   src = fetchFromGitHub {
     owner = "AiursoftWeb";
     repo = "Tracer";
-    rev = "ca0ea87287ccd94de44cb861095ebf6458b2e931";
-    hash = "sha256-6aTd/t5W3dd1Al0AIDkoMtKh+pV6vx9oxw/uANTWaUM=";
+    rev = "db356469f617e8e84974dd37a2df09cc92cd5fdf";
+    hash = "sha256-iYZ2dBMCnTYXRbVdvVg8QJwFYrZoptMeJhJFXefCOac=";
   };
 
-  version = "0-unstable-2026-11-27";
+  version = "0-unstable-2026-11-28";
 
   wwwroot = buildNpmPackage {
     pname = "${pname}-wwwroot";
     src = "${src}/src/Aiursoft.Tracer/wwwroot";
     inherit version;
-    npmDepsHash = "sha256-nWyCUqqsDjxcJ3M+GDMKqrEjzS8AKlTPicIcle08uV4=";
+    npmDepsHash = "sha256-wCXD3wCVo4WdvN+bU0N7Geml0AQwjuhOrz2Ove8uns0=";
 
     # Upstream .npmrc (and sometimes package-lock.json) may point at Aiursoft's
     # private registry, which is unreliable (Cloudflare 525 errors). Prefer the
