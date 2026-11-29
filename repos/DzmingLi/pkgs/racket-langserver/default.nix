@@ -60,7 +60,7 @@ let
     '';
 
     outputHashMode = "recursive";
-    outputHash = "sha256-zBlfY0KdyBIYEPi/qsMZq6exJmO7qH320ysjxgtrHRg=";
+    outputHash = "sha256-SbbiQsOKkUO22+v7q9pdSvhMPLceA+v7+k2QIsgRdlY=";
   };
 in
 runCommand "racket-langserver"
