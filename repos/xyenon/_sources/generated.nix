@@ -102,21 +102,21 @@
   };
   nh = {
     pname = "nh";
-    version = "8aea407a9def5356b6a2a5c2ba197cd9ea9e3932";
+    version = "01878ae677835b8f72ebb6fa76f8d37a1cfbd9c7";
     src = fetchFromGitHub {
       owner = "XYenon";
       repo = "nh";
-      rev = "8aea407a9def5356b6a2a5c2ba197cd9ea9e3932";
+      rev = "01878ae677835b8f72ebb6fa76f8d37a1cfbd9c7";
       fetchSubmodules = false;
-      sha256 = "sha256-CTjV04/FnBtnDwQPWUUNPnGVeTYE5f6K//u+tMzT29U=";
+      sha256 = "sha256-tBE/4atlDS6kw42I38E08xUcCe6Zh0WQl+a4AWNlEkY=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-CTjV04_FnBtnDwQPWUUNPnGVeTYE5f6K__u+tMzT29U=/Cargo.lock";
+      lockFile = ./. + "/sha256-tBE_4atlDS6kw42I38E08xUcCe6Zh0WQl+a4AWNlEkY=/Cargo.lock";
       outputHashes = {
         
       };
     };
-    date = "2026-11-12";
+    date = "2026-11-29";
   };
   nix-package-versions = {
     pname = "nix-package-versions";
