@@ -1,7 +1,7 @@
 { ... }:
 {
-  sane.programs.sane-shutdown.sandbox = {
-    method = "bunpen";
-    whitelistSystemctl = true;
+  sane.programs.sane-shutdown = {
+    sandbox.method = "bunpen";
+    sandbox.whitelistSystemctl = true;
   };
 }

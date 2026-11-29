@@ -8,7 +8,7 @@ let
   cfg = config.sane.programs.sane-private-unlock-remote;
 in
 {
-  sane.programs."sane-private-unlock-remote" = {
+  sane.programs.sane-private-unlock-remote = {
     packageUnwrapped = pkgs.sane-private-unlock-remote;
     sandbox.net = "all";
     sandbox.extraHomePaths = [

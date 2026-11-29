@@ -1,12 +1,12 @@
 { ... }:
 {
-  sane.programs.sane-date-set.sandbox = {
-    method = "bunpen";
-    whitelistSystemctl = true;
+  sane.programs.sane-date-set = {
+    sandbox.method = "bunpen";
+    sandbox.whitelistSystemctl = true;
     # TODO: with the right polkit integration, wouldn't need superuser privs
-    capabilities = [
+    sandbox.capabilities = [
       "sys_admin"
     ];
-    tryKeepUsers = true;
+    sandbox.tryKeepUsers = true;
   };
 }

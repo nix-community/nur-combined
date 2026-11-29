@@ -1,7 +1,7 @@
 { ... }:
 {
-  sane.programs.sane-ip-check.sandbox = {
-    method = "bunpen";
-    net = "all";
+  sane.programs.sane-ip-check = {
+    sandbox.method = "bunpen";
+    sandbox.net = "all";
   };
 }

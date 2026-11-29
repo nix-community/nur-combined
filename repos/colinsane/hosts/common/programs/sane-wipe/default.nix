@@ -1,11 +1,11 @@
 { ... }:
 {
-  sane.programs.sane-wipe.sandbox = {
-    method = "bunpen";
-    whitelistDbus.user.call."org.freedesktop.secrets" = "*"; # for `secret-tool` (TODO: reduce)
-    whitelistSystemctl = true;
-    keepPidsAndProc = true; # so that it can `kill` the programs being wiped
-    extraHomePaths = [
+  sane.programs.sane-wipe = {
+    sandbox.method = "bunpen";
+    sandbox.whitelistDbus.user.call."org.freedesktop.secrets" = "*"; # for `secret-tool` (TODO: reduce)
+    sandbox.whitelistSystemctl = true;
+    sandbox.keepPidsAndProc = true; # so that it can `kill` the programs being wiped
+    sandbox.extraHomePaths = [
       # could be more specific, but at a maintenance cost.
       # TODO: needs updating, now that persisted data lives behind symlinks!
       #       both this list AND the script need patching for that.
@@ -30,6 +30,6 @@
       ".persist/private/.librewolf"
       ".persist/private/.mozilla"
     ];
+    suggestedPrograms = [ "pkill" ];
   };
-  sane.programs.sane-wipe.suggestedPrograms = [ "pkill" ];
 }

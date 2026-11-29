@@ -1,9 +1,9 @@
 { ... }:
 {
-  sane.programs.sane-profile.sandbox = {
+  sane.programs.sane-profile = {
     # should maybe be unconfined instead, since it runs a user program?
-    autodetectCliPaths = "existing";
-    extraPaths = [
+    sandbox.autodetectCliPaths = "existing";
+    sandbox.extraPaths = [
       "/tmp"
     ];
   };

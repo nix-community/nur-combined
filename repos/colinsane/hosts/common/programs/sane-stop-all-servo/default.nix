@@ -1,6 +1,6 @@
 { ... }:
 {
-  sane.programs.sane-stop-all-servo.sandbox = {
-    whitelistSystemctl = true;
+  sane.programs.sane-stop-all-servo = {
+    sandbox.whitelistSystemctl = true;
   };
 }

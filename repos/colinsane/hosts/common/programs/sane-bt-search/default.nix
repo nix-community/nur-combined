@@ -1,9 +1,9 @@
 { ... }:
 {
-  sane.programs.sane-bt-search.sandbox = {
-    method = "bunpen";
-    net = "clearnet";
+  sane.programs.sane-bt-search = {
+    sandbox.method = "bunpen";
+    sandbox.net = "clearnet";
     # TODO: migrate `jackett_apikey` to `secrets` api
-    extraPaths = [ "/run/secrets/jackett_apikey" ];
+    sandbox.extraPaths = [ "/run/secrets/jackett_apikey" ];
   };
 }
