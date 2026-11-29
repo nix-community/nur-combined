@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.9.16",
+  "version": "1.9.17",
   "asset": {
     "file": "FX-Steam-Launcher-{version}.dmg",
-    "hash": "sha256-gbWbD2TlAY6zgIxKXKkfS6InSj7audFoGhRqLJsT5Wo=",
+    "hash": "sha256-NGSIEvBgTpQ6lbSEj7bdjaH3gZHLdSw/H9Y3PBgkRsU=",
     "unpack": false
   }
 }

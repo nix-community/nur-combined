@@ -6,9 +6,9 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "2.5.0",
+  "version": "2.6.0",
   "asset": {
     "file": "Muxy-{version}-arm64.dmg",
-    "hash": "sha256-32PxhAeNaSdK7/je+3WazlR5tkn1MYuryFvL0FtbHJY="
+    "hash": "sha256-usVnmIB54HuPRQ1CjD3RJABSleCt7Q/0hwb7OIsQ9QA="
   }
 }

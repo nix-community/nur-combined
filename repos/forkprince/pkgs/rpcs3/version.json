@@ -1,6 +1,6 @@
 {
   "name": "RPCS3",
-  "version": "0.0.43-20664",
+  "version": "0.0.43-20671",
   "source": {
     "type": "github-release",
     "skip_prerelease": true,
@@ -9,10 +9,10 @@
   "platforms": {
     "aarch64-darwin": {
       "repo": "RPCS3/rpcs3-binaries-mac-arm64",
-      "file": "rpcs3-v0.0.43-20664-6ecaa560_macos_aarch64.7z",
+      "file": "rpcs3-v0.0.43-20671-37ef9308_macos_aarch64.7z",
       "query": "[0].assets[0].name",
-      "hash": "sha256-T9tb+SIgD/cuXVYKJ+Ph6O/R6pswJLGIHM7voj7qcAQ=",
-      "version": "build-6ecaa5607ad51159291a82ba78d54fae2fcb8f35"
+      "hash": "sha256-g/jrElvFXbxc8B7Q2dLAWpLN1Kup42FdQ4sFgRgzrJc=",
+      "version": "build-37ef930888784724fbf59a77efe4139c2ef523af"
     }
   }
 }
