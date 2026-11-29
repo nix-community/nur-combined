@@ -34,20 +34,3 @@ index 9235959..68813f1 100644
              unified_prefix = unified_prefix.replace("/", "_")
  
              suffix = self.canonical_suffix[1:]
-diff --git a/python/mozbuild/mozbuild/jar.py b/python/mozbuild/mozbuild/jar.py
-index 17dbf40..516f14d 100644
---- a/python/mozbuild/mozbuild/jar.py
-+++ b/python/mozbuild/mozbuild/jar.py
-@@ -531,6 +531,12 @@ class JarMaker:
-             except OSError as e:
-                 if e.errno != errno.ENOENT:
-                     raise
-+            # Stealthfox fix: webcompat builtin-addons CSS files have
-+            # very long names that overflow Windows MAX_PATH=260 unless
-+            # we use \\?\<absolute> long-path syntax. abspath collapses
-+            # the .. so the resolved absolute is much shorter.
-+            if os.name == "nt":
-+                out = "\\\\?\\" + os.path.abspath(out).replace("/", "\\")
-             if "b" in mode:
-                 return open(out, mode)
-             else:

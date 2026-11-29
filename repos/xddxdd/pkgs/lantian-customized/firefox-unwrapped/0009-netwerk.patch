@@ -260,7 +260,7 @@ index 869dc97..d598319 100644
  #include "mozilla/StaticPrefs_network.h"
  #include "mozilla/SyncRunnable.h"
  #include "mozilla/glean/NetwerkProtocolHttpMetrics.h"
- #include "mozilla/net/NeckoChannelParams.h"  // For HttpActivityArgs.
+ #include "mozilla/net/HttpActivityArgs.h"
  #include "nsDNSService2.h"
 +#include "nsIProxyInfo.h"
  #include "nsHttpConnection.h"
@@ -340,28 +340,25 @@ index 5d248ea..2931fb7 100644
  #include "mozilla/RemoteLazyInputStreamChild.h"
  #include "mozilla/StaticPrefs_browser.h"
  #include "mozilla/StaticPrefs_fission.h"
-@@ -6765,10 +6766,18 @@ void HttpBaseChannel::MaybeFlushConsoleReports() {
- void HttpBaseChannel::DoDiagnosticAssertWhenOnStopNotCalledOnDestroy() {}
- 
- bool HttpBaseChannel::Http3Allowed() const {
-+  // Stealthfox: also allow SOCKS proxy when our SOCKS5-UDP-ASSOCIATE
-+  // layer is enabled (network.proxy.socks_remote_udp). Otherwise Firefox
-+  // unconditionally disables h3 whenever any non-direct proxy is set.
+@@ -6797,11 +6797,17 @@
+   // Direct or MASQUE proxy is always h3-eligible. An HTTPS CONNECT proxy is too
+   // when the outer-proxy Happy Eyeballs feature is on (h3 discovered via the
+   // proxy host's HTTPS RR).
++  // Stealthfox: also allow a SOCKS proxy when our SOCKS5-UDP-ASSOCIATE layer
++  // is enabled (network.proxy.socks_remote_udp); otherwise h3 stays disabled
++  // for every non-direct proxy.
 +  bool socksUdpEnabled = mozilla::Preferences::GetBool(
 +      "network.proxy.socks_remote_udp", false);
+   nsProxyInfo* proxyInfo = static_cast<nsProxyInfo*>(mProxyInfo.get());
    bool allowedProxyInfo =
--      mProxyInfo ? (static_cast<nsProxyInfo*>(mProxyInfo.get())->IsDirect() ||
--                    static_cast<nsProxyInfo*>(mProxyInfo.get())->IsHttp3Proxy())
--                 : true;
-+      mProxyInfo
-+          ? (static_cast<nsProxyInfo*>(mProxyInfo.get())->IsDirect() ||
-+             static_cast<nsProxyInfo*>(mProxyInfo.get())->IsHttp3Proxy() ||
-+             (socksUdpEnabled &&
-+              static_cast<nsProxyInfo*>(mProxyInfo.get())->IsSOCKS()))
-+          : true;
-   // TODO: When mUpgradeProtocolCallback is not null, we should allow HTTP/3 for
-   // connect-udp.
-   return !mUpgradeProtocolCallback && allowedProxyInfo &&
+       mProxyInfo ? (proxyInfo->IsDirect() || proxyInfo->IsHttp3Proxy() ||
+                     (proxyInfo->IsHTTPS() &&
+-                     StaticPrefs::network_http_happy_eyeballs_proxy_enabled()))
++                     StaticPrefs::network_http_happy_eyeballs_proxy_enabled()) ||
++                    (socksUdpEnabled && proxyInfo->IsSOCKS()))
+                  : true;
+   // An upgrade (WebSocket / WebTransport) normally forbids HTTP/3, because
+   // extended CONNECT can't be issued before the peer's SETTINGS are known. A
 diff --git a/netwerk/protocol/http/InterceptedHttpChannel.cpp b/netwerk/protocol/http/InterceptedHttpChannel.cpp
 index ca6b906..aa7f5ea 100644
 --- a/netwerk/protocol/http/InterceptedHttpChannel.cpp
