@@ -220,6 +220,34 @@ Instrumenting both halves — the reader with open/size/FNV prints, and Quibble'
 Fix: take the hive from the installed system (`reg save HKLM\SYSTEM`) rather
 than from `install.wim`, then add the `OpenZFS` service to it offline.
 
+### The kernel now boots off ZFS
+
+With the live install's hive on the dataset (its `Select` points at
+`ControlSet001`, `Default=1`) and the `OpenZFS` service imported into that set,
+the pool boots into the Windows kernel: Quibble loads `ntoskrnl.exe`, opens the
+hive, and then loads the whole driver stack from the dataset itself —
+`storvsc.sys`, `ndis.sys`, `ksecpkg.sys`, `tcpip.sys`, `wfplwfs.sys`,
+`vmstorfl.sys`, `ACPI.sys`, `bttflt.sys`, `cng.sys`, `disk.sys`, `fvevol.sys`
+and more, each read through `zfs.efi`. That is the goal of this task reached as
+far as the loader is concerned: a real Windows installation whose `\Windows`
+lives on a ZFS dataset and whose kernel is started from it.
+
+It now stops at
+
+```
+ext-ms-win-ntos-ksr-l1-1-1.dll not found in API set array.
+```
+
+which is Quibble's own API-set mapping (`src/apiset.cpp`) getting a schema that
+does not carry that name. Next, in order:
+
+1. Finish the tree. The dataset still holds the tree written by the aborted
+   `xcopy`, so files can be missing, and the schema and the driver set must come
+   from one complete apply.
+2. If it survives that, compare the schema Quibble builds against the hive it
+   was given: the hive here is a `reg save` of a *running* install, while the
+   tree is from `install.wim`, and those two revisions can disagree.
+
 Two traps found on the way:
 
 - The ESP carries driver directories in **both** `\EFI\BOOT\drivers` and
