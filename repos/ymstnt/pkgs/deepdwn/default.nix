@@ -17,16 +17,13 @@ let
     url = "https://www.deepdwn.com/";
   };
 
-  appimageContents = appimageTools.extractType2 {
-    inherit pname version src;
-  };
 in
-appimageTools.wrapType2 {
+appimageTools.wrapType2 (finalAttrs: {
   inherit pname version src;
 
   extraInstallCommands = ''
-    install -m 444 -D ${appimageContents}/deepdwn.desktop $out/share/applications/deepdwn.desktop
-    install -m 444 -D ${appimageContents}/deepdwn.png $out/share/icons/hicolor/512x512/apps/deepdwn.png
+    install -m 444 -D ${finalAttrs.contents}/deepdwn.desktop $out/share/applications/deepdwn.desktop
+    install -m 444 -D ${finalAttrs.contents}/deepdwn.png $out/share/icons/hicolor/512x512/apps/deepdwn.png
     substituteInPlace $out/share/applications/deepdwn.desktop \
       --replace-fail 'Exec=AppRun' 'Exec=deepdwn'
   '';
@@ -42,4 +39,4 @@ appimageTools.wrapType2 {
     mainProgram = "deepdwn";
     platforms = [ "x86_64-linux" ];
   };
-}
+})
