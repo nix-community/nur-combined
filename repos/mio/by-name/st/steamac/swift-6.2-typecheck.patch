@@ -3,8 +3,8 @@ Swift 6.2's type checker aborts these two expressions with
 String and [UInt8] concatenation chains into statements; the values are
 unchanged.
 
---- a/host/launcher/Sources/steamac-vm/GameStats.swift	2026-11-24 15:49:45
-+++ b/host/launcher/Sources/steamac-vm/GameStats.swift	2026-11-24 15:49:51
+--- a/host/launcher/Sources/steamac-vm/GameStats.swift
++++ b/host/launcher/Sources/steamac-vm/GameStats.swift
 @@ -408,10 +408,15 @@
          updateActivity()
          guard let s = live.removeValue(forKey: id) else { return }
@@ -25,12 +25,12 @@ unchanged.
          store.record(report)
          // Offer sharing once, after a game the player saw (never while the VM shuts down).
          if how != .shutdown && report.launched { store.offerSharingIfNeeded(beside: vmWindow()) }
---- a/host/launcher/Sources/steamac-vm/Stream/StreamInput.swift	2026-11-24 15:49:45
-+++ b/host/launcher/Sources/steamac-vm/Stream/StreamInput.swift	2026-11-24 15:49:51
-@@ -296,8 +296,11 @@
-         check(has(.keyboard, EV.KEY, KEY.Z, 1) && has(.keyboard, EV.KEY, KEY.SLASH, 1), "ASCII text")
-         input.handle(packet(0x55000004, [2, 2] + le(3) + [0xff, 0xff, 0xff, 0xff]))
-         check(remote[2]?.kind == .dualShock4 && remote[2]?.capabilities == 3, "controller arrival")
+--- a/host/launcher/Sources/steamac-vm/Stream/StreamInput.swift
++++ b/host/launcher/Sources/steamac-vm/Stream/StreamInput.swift
+@@ -301,8 +301,11 @@
+               && remote[2]?.supportedButtons == 0x10ffff, "PlayStation controller arrival without MISC")
+         input.handle(packet(0x55000004, [2, 2] + le(3) + [0xff, 0xff, 0x30, 0]))
+         check(remote[2]?.kind == .dualSense, "PlayStation controller arrival with MISC")
 -        let stateBody = le(0x1a) + le(2) + le(4) + le(0x14) + le(0x5405) + [128, 255]
 -            + le(32767) + le(32767) + le(0x8000) + le(0x8000) + le(0x9c) + le(0) + le(0x55)
 +        var stateBody = le(0x1a) + le(2) + le(4) + le(0x14) + le(0x5405)

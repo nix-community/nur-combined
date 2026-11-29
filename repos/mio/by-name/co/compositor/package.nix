@@ -13,13 +13,13 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "compositor";
-  version = "1.7.5";
+  version = "1.8.1";
 
   src = fetchFromGitHub {
     owner = "robbietilton";
     repo = "Compositor";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-0/8Ms9mwUT1u5HFNAKbP0XKp5EsnxzMlqTD1nFY4h7I=";
+    hash = "sha256-YufFBEg1GN9dSxOuqAgK1Ik9NsoUxO201MwEghUkhLc=";
   };
 
   # Two expressions upstream's Xcode accepts are rejected by Xcode 26's

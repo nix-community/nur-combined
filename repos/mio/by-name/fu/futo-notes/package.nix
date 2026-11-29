@@ -30,7 +30,7 @@ rustPlatform.buildRustPackage (
   finalAttrs:
   {
     pname = "futo-notes";
-    version = "2.0.2";
+    version = "2.0.3";
 
     strictDeps = true;
 
@@ -39,7 +39,7 @@ rustPlatform.buildRustPackage (
       owner = "futo-notes";
       repo = "futo-notes";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-AwY9RwjIK4KEa7E2USNk7TCWwWza49HiE1fcKT616e8=";
+      hash = "sha256-yAcHVauGcarDrDQu1eVrumnimZoZILADbFTRYy2eskg=";
     };
 
     # Nix's rustc already ships the wasm32 standard library; skip upstream's
