@@ -154,17 +154,20 @@ Booting the exported pool alone in OVMF gives, on the firmware console:
 ```
 ZFS: invalid zap_type=0
 ZFS: invalid zap_type=0
-Loaded ntoskrnl.exe at fff8f8000000000
-Booting NT version 10.0.19041.1288
-driver registry returned EFI_NOT_FOUND
+Loaded ntoskrnl.exe at ffff808000000000.
+Booting NT version 10.0.19041.1288.
+hive->FindKey returned EFI_NOT_FOUND
 load_registry returned EFI_NOT_FOUND
 boot returned EFI_NOT_FOUND
 ```
 
 So the whole EFI half now works end to end — Quibble starts `zfs.efi`, the
 reader opens the bootfs dataset, reads
-`\Windows\System32\ntoskrnl.exe` (10.8 MB) and starts it — and the failure has
-moved to opening the SYSTEM hive. Two things are worth noting:
+`\Windows\System32\ntoskrnl.exe` (10.8 MB) and starts it. `load_registry` in
+Quibble (`src/boot.cpp`) then opens `system32\config\SYSTEM`, calls
+`OpenHive`, `hive->FindRoot` and only then looks up `Select`; the first three
+print their own error and none did, so the hive opens and parses and the key
+that is missing is `\Select`. Two things are worth noting:
 
 - The `invalid zap_type=0` warnings come from `zap_lookup()` in
   `src/engine/zfsimpl.c`, which prints them when a directory ZAP's first word
@@ -173,17 +176,25 @@ moved to opening the SYSTEM hive. Two things are worth noting:
   `\Windows\System32\config` is a small directory — exactly the case that is
   stored as a microzap — while `System32` (which yielded `ntoskrnl.exe`) is
   far too big for one.
-- `driver registry`/`load_registry` are Quibble's messages, not `zfs.efi`'s,
-  so `EFI_NOT_FOUND` is the file open failing, and the failure is specific to
-  the hive path rather than to the dataset or the pool.
+- The hive on the dataset is byte-identical to the image's (9,699,328 bytes;
+  an earlier value of 8,650,752 was a file left truncated by an interrupted
+  `xcopy` and has been replaced), and that file really does contain the key:
+  `strings -el` finds 20 occurrences of `Select` in it. So the hive is not
+  missing anything — what Quibble receives from the reader is wrong.
+- A format gap does not explain it either: the reader implements microzap
+  (`mzap_lookup`/`mzap_list`) and accepts `com.delphix:embedded_data`, with
+  `BP_IS_EMBEDDED` handled in `dnode_read()`. The two `invalid zap_type=0`
+  warnings are therefore failed reads, not unsupported formats.
 
-Next experiment: force `\Windows\System32\config` out of microzap by adding
-enough entries to it that ZFS converts the ZAP to the fat format, then export
-and boot again. If the warnings disappear and the hive opens, the microzap
-read path (or its interaction with a pool written by OpenZFS on Windows 2.4.4)
-is the bug to fix; the other candidate is that this tree is from an aborted
-`xcopy` (many `Access denied` files, including some under `config`) rather than
-a complete `DISM` apply.
+Next: instrument the read path rather than the boot path — log the object
+number and offset when `zap_lookup()` prints `invalid zap_type`, and log short
+reads and the size reported in `GetInfo`. Quibble sizes the hive buffer from
+that file info and then reads the file in one go, so a wrong size or a short
+read truncates the hive exactly this way: the base block and the root cell at
+the start of the file still parse, while key cells further in read as zeros.
+That will say whether the fault is the reported file size or the block reads;
+reading the same file from a pool created by Linux `zfs` (which
+`native-reader.nix` already produces) is the control for it.
 
 ### Working notes on the boot path itself
 
