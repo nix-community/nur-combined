@@ -234,21 +234,22 @@ each application's build also checks its bundled CLI's `--help` command.
 
 ## Honk
 
-`honk-bin` packages the official static musl release; `honk` builds `honk-core`
-and its embedded eBPF object from source. Both target `x86_64-linux` and
-`aarch64-linux`. The default `full` build includes Clash API, Native API and
+`honk-bin` packages the official static musl release for `x86_64-linux` and
+`aarch64-linux`. The source recipe remains in `pkgs/tools/honk/default.nix` but is
+temporarily not exported through NUR or the flake.
+
+The default `full` build includes Clash API, Native API and
 both editions of Doona. Setting `withDoona = false` via `package.override`
 selects the upstream `native-api` feature set: no embedded UI **and no Clash API**.
 
 ```nix
-{ inputs, pkgs, ... }:
+{ inputs, ... }:
 {
   imports = [ inputs.nur-packages-silicalet.nixosModules.honk ];
   services.honk-proxy = {
     enable = true;
     configDir = "/etc/honk"; # entry: /etc/honk/config.dae
     # Alternatively, set only configFile = "/run/secrets/honk.dae";
-    # package = inputs.nur-packages-silicalet.packages.${pkgs.stdenv.hostPlatform.system}.honk;
     doona = true;
   };
 }
@@ -283,15 +284,6 @@ first start. Hot-reloadable config changes use `systemctl reload honk-core`;
 native API or interface changes require a restart.
 
 `honk-bin` full and native-api release hashes update together per architecture.
-For `honk`, update the release tag/hash and Cargo Git dependency hashes in
-`pkgs/tools/honk/default.nix`. `ebpf.nix` builds the kernel object with the
-linker from nixpkgs and checks its BTF before `honk-core` embeds it. Both Rust
-builds use the same latest nightly with `rust-src` available in the locked
-`rust-overlay`; advance it with `nix flake update rust-overlay`.
-
-`doona.nix` does not compile a frontend: it fetches the standard and lite UI
-archives using the version and checksums in the Honk tag's `.github/ci/pins.env`.
-There is no separate Doona version to update.
 
 ## Update packages
 

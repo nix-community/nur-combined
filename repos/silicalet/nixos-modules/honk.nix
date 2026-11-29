@@ -43,7 +43,7 @@ in
       type = types.package;
       default = pkgs.callPackage ../pkgs/tools/honk/binary.nix { withDoona = cfg.doona; };
       defaultText = lib.literalExpression "honk-bin";
-      description = "Honk package providing bin/honk-core. Both repository packages support the doona switch.";
+      description = "Package providing bin/honk-core. The default honk-bin follows the doona switch.";
     };
     configFile = mkOption {
       type = types.nullOr types.str;

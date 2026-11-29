@@ -449,13 +449,6 @@ def update_rea():
 
 
 def update_package(package, system):
-    if package == "honk":
-        raise UpdateError(
-            "honk is manually pinned. Update the release tag/hash and Cargo git dependency hashes "
-            "in pkgs/tools/honk/default.nix. Doona follows the Honk tag; both Rust builds use "
-            "the nightly selected from the locked rust-overlay. "
-            "Build with and without Doona before committing. Use honk-bin for binary updates."
-        )
     if package == "honk-bin":
         update_honk_bin(system)
         return
@@ -479,7 +472,6 @@ def usage():
     print("Available packages:")
     for package in DEFAULT_PACKAGES:
         print(f"  {package}")
-    print("  honk (source pins require a coordinated manual update; excluded from --all)")
 
 
 def parse_args(argv):
