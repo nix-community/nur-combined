@@ -13,5 +13,5 @@ in
 pkgs.caddy.withPlugins {
   inherit plugins;
   # vendor output hash；插件/版本变更后跑 scripts/update-caddy-hash.sh 更新。
-  hash = "sha256-7fXnzo4LX38hNO2yGr7nm0L8cqHnuLueQfVcapmBTRo=";
+  hash = "sha256-lcYnY01KVbv/3NBMb5Lm0TrslimsQ4bzQ014LxTKR4U=";
 }
