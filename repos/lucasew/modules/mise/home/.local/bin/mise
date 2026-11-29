@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if ! command -v modot >/dev/null 2>&1; then
-	printf 'mise: modot not found on PATH\n' >&2
+# Never resolve modot through PATH: a mise shim can shadow it (shims are
+# symlinks back to this wrapper) and turn the call into an endless
+# `open lazy ... mise -- open lazy ...` loop.
+_modot="$HOME/.local/bin/modot"
+if [[ ! -x "$_modot" ]]; then
+	_modot="$(command -v modot || true)"
+fi
+if [[ -z "$_modot" ]]; then
+	printf 'mise: modot not found\n' >&2
 	exit 127
 fi
 
 # Home lazy tool "mise" (registry:mise). Pins live in the home lockfile.
-exec modot open lazy --home --bin mise mise -- "$@"
+exec "$_modot" open lazy --home --bin mise mise -- "$@"
