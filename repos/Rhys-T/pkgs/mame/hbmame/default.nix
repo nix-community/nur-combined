@@ -90,6 +90,8 @@
             "{artwork,bgfx,plugins,language,ctrlr,hash}" # no keymaps included with HBMAME
             "" # no man pages
         ] installPhase'';
+        # Make <https://github.com/NixOS/nixpkgs/pull/594312> target the right executable name
+        ${if old?preFixup then "preFixup" else null} = builtins.replaceStrings ["$out/bin/mame"] ["$out/bin/hbmame"] old.preFixup;
         postFixup = let
             postFixup = builtins.replaceStrings ["moveToOutput share/man/man1 $tools"] [""] (old.postFixup or "");
         in if postFixup == "\n" then null else postFixup;
