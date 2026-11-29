@@ -118,8 +118,18 @@ Two more traps found while rebuilding:
    `Error: 5 Access is denied` because it only writes to NTFS. Mount the image
    read-only on `C:` and copy the tree instead:
    `dism /Mount-Wim /WimFile:D:\sources\install.wim /Index:1
-   /MountDir:C:\wimmount /ReadOnly`, then
-   `robocopy C:\wimmount F:\win /E /COPY:DAT /DCOPY:DAT /R:0 /W:0`.
+   /MountDir:C:\wimmount /ReadOnly`, then copy its contents.
+   `robocopy` does not work: it dies immediately with
+   `ERROR 5 (0x00000005) Accessing Destination Directory F:\win\`. `xcopy`
+   gets much further but stops at
+   `F:\win\Program Files\Windows Defender Advanced Threat Protection\
+   Classification\Configuration` (*Access denied / Unable to create
+   directory*), which no amount of retrying clears, so run it with `/C` to push
+   past that one directory:
+   `xcopy C:\wimmount\* F:\win\ /E /I /H /K /Y /Q /C`. The copy must target the
+   contents wildcard — `xcopy C:\wimmount F:\win` itself fails with
+   *Unable to create directory - F:\win*. Expect it to take tens of minutes
+   for a full `install.wim` tree.
 5. After every reboot the child dataset's junction is stale (`dir F:\win`
    gives *File Not Found* although `zfs list` shows it mounted at `/win`);
    `zfs umount tank8/win` then `zfs mount tank8/win` re-points it
