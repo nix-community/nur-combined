@@ -1,0 +1,23 @@
+{
+  "name": "Freesm Launcher",
+  "source": {
+    "type": "github-release",
+    "repo": "FreesmTeam/FreesmLauncher",
+    "skip_prerelease": true
+  },
+  "version": "2.3.2",
+  "platforms": {
+    "aarch64-darwin": {
+      "file": "FreesmLauncher-macOS-{version}.dmg",
+      "hash": "sha256-8/zcw3jJYR/M+gdv6tgXUREYSRLdCvVMFTumfxvPTX8="
+    },
+    "aarch64-linux": {
+      "file": "FreesmLauncher-Linux-aarch64.AppImage",
+      "hash": "sha256-cO/63vzyWXXTPH4lZuWdknWOkacmN1hci62aTK1N0zc="
+    },
+    "x86_64-linux": {
+      "file": "FreesmLauncher-Linux-x86_64.AppImage",
+      "hash": "sha256-ZIa6SOpjwTqefAMZ4fmjnpDwq7U1Em+vV1MRFidZw0s="
+    }
+  }
+}

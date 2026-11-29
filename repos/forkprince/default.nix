@@ -34,6 +34,7 @@
     quiver-launcher = lib.callPackage ./pkgs/quiver-launcher {};
     noisetorch-next = lib.callPackage ./pkgs/noisetorch-next {};
     pokemon-fulldex = lib.callPackage ./pkgs/pokemon-fulldex {};
+    freesmlauncher = lib.callPackage ./pkgs/freesmlauncher {};
     nintoolbox-gui = lib.callPackage ./pkgs/nintoolbox-gui {};
     beeper-nightly = lib.callPackage ./pkgs/beeper-nightly {};
     app-librescore = lib.callPackage ./pkgs/app-librescore {};
