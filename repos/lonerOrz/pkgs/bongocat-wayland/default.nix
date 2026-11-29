@@ -9,13 +9,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "wayland-bongocat";
-  version = "2.1.1";
+  version = "2.2.0";
 
   src = fetchFromGitHub {
     owner = "saatvik333";
     repo = "wayland-bongocat";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-qCLD/HoQB1fef5tjsYxZMZStfOvCRfV5jtfS02RIYf4=";
+    hash = "sha256-GScV/zP2D4CcCZw6uZWGclaAlZ5S5rPntmKjaYnonmE=";
   };
 
   # Build toolchain and dependencies
