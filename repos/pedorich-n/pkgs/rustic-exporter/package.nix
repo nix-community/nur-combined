@@ -4,24 +4,28 @@
   nix-update-script,
   pkg-config,
   zstd,
+  aws-lc,
   lib,
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "rustic-exporter";
-  version = "0.1.0-rc.12";
+  version = "0.1.0-rc.13";
 
   src = fetchFromGitHub {
     owner = "timtorChen";
     repo = "rustic-exporter";
     rev = "v${finalAttrs.version}";
-    sha256 = "sha256-q2ZMBgOwf0pUXZpB/Jcj1nwdKH6JNKPYlayB/qwgstQ=";
+    sha256 = "sha256-Aon6KQUMNsHlTz/yEMqxAkcDi1g34zX/NQr4cF70buY=";
   };
 
-  cargoHash = "sha256-V8uBRDIQqB8CyOq+xUU+vrnSzVCUQgHjmyX1LMGjvOs=";
+  cargoHash = "sha256-RmRbO54su4xu9vx4PMnBY7OQm1jhYrENNrzzgeKbLUs=";
 
   nativeBuildInputs = [ pkg-config ];
 
-  buildInputs = [ zstd ];
+  buildInputs = [
+    zstd
+    aws-lc
+  ];
 
   passthru = {
     updateScript = nix-update-script {

@@ -11,13 +11,13 @@ let
 in
 buildGoModuleAtLeast127 (finalAttrs: {
   pname = "error-pages";
-  version = "4.2.7";
+  version = "4.2.8";
 
   src = fetchFromGitHub {
     owner = "tarampampam";
     repo = "error-pages";
     rev = "v${finalAttrs.version}";
-    sha256 = "sha256-CEVel4t7S0Gau5438BXf5aPja/qOsJNwhS1ODFNXtX4=";
+    sha256 = "sha256-Udntm4ld63g/pxzslC5GIAqxLchRqJhMD889T34B3l0=";
   };
 
   vendorHash = null;
