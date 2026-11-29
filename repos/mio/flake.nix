@@ -25,6 +25,9 @@
   inputs.kytyps5-nixpkgs = {
     url = "https://nixos.org/channels/nixpkgs-26.05-darwin/nixexprs.tar.zst";
   };
+  inputs.wawona = {
+    url = "github:Wawona/Wawona/master";
+  };
   outputs =
     inputs@{
       self,
@@ -33,6 +36,7 @@
       zen-browser-flake,
       claude-desktop-src,
       kytyps5-nixpkgs,
+      wawona,
     }:
     let
       forAllSystems = nixpkgs.lib.genAttrs nixpkgs.lib.systems.flakeExposed;
