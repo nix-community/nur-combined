@@ -34,12 +34,12 @@ in
   # The Realtek quirk matches subsystem 1028:09c5 in the ALC882-family driver.
   # Test the C fixup without a firmware override masking its pin configuration.
   # https://bugs.launchpad.net/bugs/1971232
-  boot.kernelPatches = [
-    {
-      name = "dell-xps8940-headset-mic";
-      patch = ./patches/0001-ALSA-hda-realtek-XPS-8940-headset-mic.patch;
-    }
-  ];
+  # boot.kernelPatches = [
+  #   {
+  #     name = "dell-xps8940-headset-mic";
+  #     patch = ./patches/0001-ALSA-hda-realtek-XPS-8940-headset-mic.patch;
+  #   }
+  # ];
 
   environment.systemPackages = [ braveAudioReset ];
 

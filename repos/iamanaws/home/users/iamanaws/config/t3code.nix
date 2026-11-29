@@ -75,7 +75,7 @@ in
         }
         {
           provider = "cursor";
-          model = "gemini-4-argon";
+          model = "gemini-4-neon";
         }
       ];
       providerModelPreferences = {
