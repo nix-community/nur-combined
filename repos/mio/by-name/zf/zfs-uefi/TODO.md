@@ -45,7 +45,29 @@ serial output, not just from a successful build.
    fail because they unmount first. A reboot does not clear it, and a fresh
    pool (`tank2`) on a virgin disk reproduced it, so it is not leftovers from
    the first pool.
-3. **No escape hatch in this port.** `mountpoint` only accepts `/`, `none` or
+
+   The mount layout is not the cause. Upstream's own recipe (wiki
+   "Driveletters") was tried in three shapes, each created in one `zpool
+   create`/`zfs create` with no later `zfs set` (a `zfs set` on a mounted
+   dataset unmounts it, and the failed unmount leaves the volume dead):
+   child at `/` with `driveletter=Z`, child at `/` letting the port pick a
+   letter, and the documented pool-root-gets-the-letter layout with the child
+   at `/win` (`tank6` -> `F:`, child `F:\win`). All three end up with the
+   same volume object: `Win32_Volume` reports it with `cap=0` and no
+   filesystem, and every access returns `ERROR_INVALID_PARAMETER`. The EFI
+   reader (which does not use this driver at all) reads the same pools fine,
+   so the pools and their data are not at fault.
+
+3. **The driver keeps stale pool state in one Windows install.** Swapping the
+   raw pool disk under the guest leaves the kernel holding the previous pool:
+   after a virgin `zfs8.img` was attached, `zpool create -f tank7
+   Harddisk1Partition2` answered `Volume is already in use (locked by another
+   process or OS)`, `Slice \\?\Harddisk1Partition2 appears in use` and
+   `is part of active pool 'tank6'`, and `dir` on the new letter still failed.
+   Any bring-up must therefore create the pool on a disk that stays attached
+   for the life of that Windows install, or `zpool export` before replacing
+   it; rebuilding on a series of swapped images poisons the driver state.
+4. **No escape hatch in this port.** `mountpoint` only accepts `/`, `none` or
    `legacy` (no `C:\zfs`), file-backed vdevs are rejected, and adding an extra
    partition to the boot disk for a second pool is not possible once the pool
    occupies it. The host has no root/zpool, so the dataset cannot be repaired
@@ -53,21 +75,38 @@ serial output, not just from a successful build.
 
 ### Next steps, in order
 
-1. Create the pool **without** `casesensitivity=insensitive` /
-   `normalization=formD`, write a test file to the letter the dataset gets at
-   creation (before any `zfs set`), and see whether the mount stays usable.
-   The earlier 12 GiB `robocopy` into a dataset did work, so a working mount is
-   possible; the property churn is the prime suspect for wedging it.
-2. If that mount holds, apply `sources/install.wim` with DISM straight onto it
-   (no WinSxS hardlink inflation), copy the `OpenZFS`/`zfs` drivers, import the
-   driver service into the offline `SYSTEM` hive, set `zfs_boot_import`, set
-   `bootfs`, export, and boot the pool.
-3. If mounts still wedge, the remaining route is to write the dataset from
-   Linux OpenZFS (a ZFS-capable live image with the pool imported read/write),
-   which also lets the hive be fixed with `chntpw`/`reged` outside Windows.
+1. **Start from a clean Windows install** (the current qcow2 has been through
+   several pools, `zpool destroy`s and disk swaps, and its driver now reports
+   volumes that cannot be opened at all). Install Windows 10/11 once, install
+   OpenZFS 2.4.4rc9, attach one ZFS disk and leave it attached.
+2. On that install, create the pool in a single command with the documented
+   layout — pool root gets the drive letter, `zfs create -o mountpoint=/win`
+   for the Windows tree — then immediately `dism /Apply-Image` the install.wim
+   into `<letter>:\win` and check the mount before anything else. Do not run
+   `zfs set` on a mounted dataset, and do not swap the pool disk afterwards.
+3. If the mount is still unusable on a fresh install, that is a reproducible
+   OpenZFS-on-Windows bug worth filing upstream (volume opens with
+   `ERROR_INVALID_PARAMETER`, `zunmount` EBUSY), and the remaining route is to
+   write the dataset with Linux OpenZFS — import the pool in a ZFS-capable
+   live image, apply the image there, fix the hive with `chntpw`/`reged`, then
+   `zpool export` and boot it with Quibble.
 4. Once Windows boots, record the working steps here and turn them into a VM
-   test next to the existing reader tests, then relax the `longDescription`
-   notes in `package.nix` that say Windows boot is untested.
+   test next to the existing reader tests.
+
+### Working notes on the boot path itself
+
+- `zfs.efi` is read-only and independent of the Windows driver: it opens the
+  bootfs dataset, reads `ntoskrnl.exe` and hands control to Quibble. So the
+  other half of this task (pool readable, kernel loaded) is already proven and
+  does not depend on Windows being able to mount anything.
+- The hive it fails on is `\Windows\System32\config\SYSTEM` of the bootfs
+  dataset. That hive must come from an offline image (`DISM /Apply-Image`,
+  which also avoids WinSxS hardlink inflation) rather than a `robocopy` of a
+  running install.
+- The offline hive needs `Services\OpenZFS` copied in from the live driver's
+  key with `Start=0` (boot-start) and `zfs_boot_import` (`REG_QWORD`) set, and
+  the `OpenZFS`/`zfs` `.sys` files copied beside it, or the kernel cannot open
+  its own boot volume once it starts.
 
 ## Task: make zstd-compressed datasets readable
 
