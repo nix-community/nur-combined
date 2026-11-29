@@ -11,7 +11,10 @@ let
 
   defaultImagePackage =
     if pkgs.stdenv.hostPlatform.isx86_64 then
-      pkgs.callPackage ../by-name/mi/miodroid/robotnix-image.nix { }
+      if cfg.nvidia.enable then
+        (pkgs.callPackage ../by-name/mi/miodroid-images/package.nix { }).a13
+      else
+        pkgs.callPackage ../by-name/mi/miodroid/robotnix-image.nix { }
     else
       null;
 
@@ -56,6 +59,15 @@ let
 
   rootlessNvidiaSetupScript = pkgs.writeShellScriptBin "miodroid-nvidia-setup" ''
     ${commonEnvExports}
+    ${lib.optionalString (cfg.nvidia.mode != null)
+      ''export MIODROID_NVIDIA_DEFAULT_MODE="''${MIODROID_NVIDIA_DEFAULT_MODE:-${lib.escapeShellArg cfg.nvidia.mode}}"''
+    }
+    ${lib.optionalString (cfg.nvidia.nativeGl != null)
+      ''export MIODROID_NVIDIA_DEFAULT_NATIVE_GL="''${MIODROID_NVIDIA_DEFAULT_NATIVE_GL:-${lib.escapeShellArg cfg.nvidia.nativeGl}}"''
+    }
+    ${lib.optionalString (cfg.nvidia.refreshRate != null)
+      ''export MIODROID_NVIDIA_DEFAULT_REFRESH="''${MIODROID_NVIDIA_DEFAULT_REFRESH:-${toString cfg.nvidia.refreshRate}}"''
+    }
     exec ${cfg.package}/bin/miodroid-nvidia-setup --rootless "$@"
   '';
 
@@ -132,12 +144,13 @@ in
     imagePackage = lib.mkOption {
       type = lib.types.nullOr lib.types.package;
       default = defaultImagePackage;
-      defaultText = lib.literalExpression "if pkgs.stdenv.hostPlatform.isx86_64 then pkgs.callPackage ../by-name/mi/miodroid/robotnix-image.nix { } else null";
+      defaultText = lib.literalExpression "if pkgs.stdenv.hostPlatform.isx86_64 then (if config.programs.miodroid-rootless.nvidia.enable then pkgs.miodroid-images.a13 else pkgs.callPackage ../by-name/mi/miodroid/robotnix-image.nix { }) else null";
       example = lib.literalExpression "pkgs.miodroid-images.a16";
       description = ''
         Declarative system.img and vendor.img bundle to initialize the rootless
-        Miodroid instance against. Defaults to our custom Robotnix LineageOS 20
-        build on x86_64-linux, and null (OTA workflow) on other platforms.
+        Miodroid instance against. Defaults to `pkgs.miodroid-images.a13` when
+        NVIDIA acceleration is enabled, our custom Robotnix LineageOS 20 build
+        otherwise on x86_64-linux, and null (OTA workflow) on other platforms.
       '';
     };
     workDirectory = lib.mkOption {
@@ -245,6 +258,10 @@ in
         assertion = !cfg.nvidia.enable || (cfg.package.passthru.withNvidia or false);
         message = "Miodroid NVIDIA acceleration requires a package built with `withNvidia = true` (e.g. `pkgs.miodroid-nvidia`).";
       }
+      {
+        assertion = !(cfg.nvidia.enable && cfg.nvidia.mode == "venus" && cfg.nvidia.nativeGl == "on");
+        message = "Miodroid NVIDIA `venus` mode uses ANGLE on Venus and has no native GLES driver; set `nvidia.nativeGl = \"off\"` or `null`.";
+      }
     ];
 
     home.packages = [ rootlessCli ];
@@ -261,7 +278,7 @@ in
         ExecStart = "${cfg.package}/lib/miodroid-nvidia/virgl_test_server --venus --multi-clients --socket-path %t/miodroid-venus/venus.sock";
         Environment = [
           "RENDER_SERVER_EXEC_PATH=${cfg.package}/lib/miodroid-nvidia/virgl_render_server"
-          "LD_LIBRARY_PATH=${cfg.package}/lib/miodroid-nvidia:${pkgs.vulkan-loader}/lib"
+          "LD_LIBRARY_PATH=${cfg.package}/lib/miodroid-nvidia:${pkgs.vulkan-loader}/lib:/run/opengl-driver/lib"
         ];
         Restart = "on-failure";
         RestartSec = 1;

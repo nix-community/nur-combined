@@ -106,7 +106,12 @@ NVIDIA acceleration supports **LineageOS 20 (Android 13, `x86_64-linux`)** in
 ```nix
 virtualisation.miodroid = {
   enable = true;
-  nvidia.enable = true; # selects pkgs.miodroid-nvidia automatically
+  nvidia = {
+    enable = true; # selects pkgs.miodroid-nvidia and pkgs.miodroid-images.a13 automatically
+    # mode = "nvidia-prolapse"; # or "glibc-shim" or "venus"
+    # nativeGl = "off";         # or "on" (for nvidia-prolapse / glibc-shim)
+    # refreshRate = 144;        # optional Hz override
+  };
 };
 ```
 After `nixos-rebuild switch` (and after every NVIDIA driver update), run:
@@ -134,10 +139,14 @@ Then as your normal desktop user (no `sudo`):
 miodroid-nvidia-setup
 systemctl --user restart miodroid-container miodroid-session
 ```
-When `images_path` points to a read-only `/nix/store` bundle,
-`miodroid-nvidia-setup` automatically creates a writable `$MIODROID_WORK/images`
-directory symlinking `system.img` to the store and installing the gated
-`nvidia-prolapse` `vendor.img` alongside it.
+Enabling `nvidia.enable = true` defaults `imagePackage` to `pkgs.miodroid-images.a13`
+(official LineageOS 20 `system.img` + `vendor.img`), which allows switching freely
+between `nvidia-prolapse`, `glibc-shim`, `venus`, and `--restore-official-vendor`.
+(`pkgs.miodroid-images.l20-nvidia` is also provided as a standalone bundle with
+the `nvidia-prolapse` `vendor.img` pre-packed.) When `images_path` points to a
+read-only `/nix/store` bundle, `miodroid-nvidia-setup` automatically creates a
+writable `$MIODROID_WORK/images` directory symlinking `system.img` to the store
+and installing the gated `nvidia-prolapse` `vendor.img` alongside it.
 
 ## Automated checks
 

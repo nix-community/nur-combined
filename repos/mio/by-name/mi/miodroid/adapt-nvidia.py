@@ -286,6 +286,11 @@ RENDER_DEVICE_UNIT = "sys-subsystem-miodroid_nvidia-render.device\"""",
     # 6. N4: Dynamic state/bundle/cfg section in vendor-image & load_cfg
     replace_exact(
         path,
+        'SOURCE_RM_BACKUPS = "/var/lib/waydroid/before-source-native-*"',
+        'SOURCE_RM_BACKUPS = os.path.join(_miodroid_work(), "before-source-native-*")',
+    )
+    replace_exact(
+        path,
         'VENDOR_IMAGE_STATE = "/var/lib/waydroid-nvidia/vendor-image"',
         'VENDOR_IMAGE_STATE = os.path.join(_miodroid_nv_state(), "vendor-image")',
     )
@@ -368,6 +373,13 @@ LOG_ROOT = Path(_load_native()._miodroid_nv_state())""",
                 'but Shiro836/waydroid-nvidia v0.2.0 supports LineageOS 20 (Android 13, SDK 33, x86_64) only. '
                 'Use the LineageOS 20 image bundle (robotnix-image or miodroid-images.a13 / l20-nvidia).'
             )""",
+    )
+    replace_exact(
+        path,
+        "def run(sn, native, bundle=BUNDLE, images=Path('/var/lib/waydroid/images'), log_root=LOG_ROOT, vendor_image=None):",
+        """def run(sn, native, bundle=BUNDLE, images=None, log_root=LOG_ROOT, vendor_image=None):
+    if images is None:
+        images = Path(native.IMAGES_PATH)""",
     )
 
 
@@ -853,7 +865,15 @@ def waydroid_argv():
     sn_text = sn_text.replace("cp.has_section('waydroid')", "cp.has_section('miodroid')")
     sn_text = sn_text.replace("cp['waydroid']", "cp['miodroid']")
     sn_text = sn_text.replace("Path('/var/lib/waydroid/lxc/waydroid/config_session')", "(_WORK_DIR / 'lxc/miodroid/config_session')")
+    sn_text = sn_text.replace("Path('/var/lib/waydroid/nv/guest')", "Path(native.guest_root())")
     sn_text = sn_text.replace("Path('/var/lib/waydroid')", "_WORK_DIR")
+    sn_text = sn_text.replace(
+        "def stage_release(bundle, dest):\n    \"\"\"The packaged stage: gate the CI-built release bundle on this machine (packaging/native/release_gate.py)\n    and write it to the new root `dest` with a format-3 manifest, like stage() does for build/.\"\"\"\n    if os.geteuid() != 0:",
+        "def stage_release(bundle, dest):\n    \"\"\"The packaged stage: gate the CI-built release bundle on this machine (packaging/native/release_gate.py)\n    and write it to the new root `dest` with a format-3 manifest, like stage() does for build/.\"\"\"\n    if not os.environ.get('MIODROID_ROOTLESS') and os.geteuid() != 0:",
+    )
+    sn_text = sn_text.replace("backup / 'waydroid.cfg'", "backup / 'miodroid.cfg'")
+    sn_text = sn_text.replace("Path(backup) / 'waydroid.cfg'", "Path(backup) / 'miodroid.cfg'")
+    sn_text = sn_text.replace("No saved waydroid.cfg in ", "No saved miodroid.cfg in ")
     sn_path.write_text(sn_text)
 
     # Adapt dev/driver-mode
@@ -967,6 +987,11 @@ VENUS_GUEST = Path(native.guest_root())""",
         dm_path,
         "    w = cp['waydroid']",
         "    w = cp['miodroid']",
+    )
+    replace_exact(
+        dm_path,
+        "        path = Path(tmp) / 'waydroid.cfg'",
+        "        path = Path(tmp) / 'miodroid.cfg'",
     )
 
 
@@ -1159,9 +1184,29 @@ sys.exit(0 if "\\nro.vendor.nvidia_prolapse.version=" in "\\n"+out else 1)' "$CF
 }""",
     )
     s_text = setup.read_text()
+    s_text = s_text.replace(
+        '[ "$RESTORE" = 0 ] || [ -z "$MODE_ARG$GL_ARG$REFRESH$SYSTEM_TYPE" ] || die "--restore-official-vendor takes no other option"',
+        """[ "$RESTORE" = 0 ] || [ -z "$MODE_ARG$GL_ARG$REFRESH$SYSTEM_TYPE" ] || die "--restore-official-vendor takes no other option"
+if [ "$RESTORE" = 0 ]; then
+    if [ -r /etc/miodroid-nvidia/defaults.env ]; then
+        . /etc/miodroid-nvidia/defaults.env
+    fi
+    [ -n "$MODE_ARG" ] || MODE_ARG="${MIODROID_NVIDIA_DEFAULT_MODE:-}"
+    [ -n "$GL_ARG" ] || GL_ARG="${MIODROID_NVIDIA_DEFAULT_NATIVE_GL:-}"
+    [ -n "$REFRESH" ] || REFRESH="${MIODROID_NVIDIA_DEFAULT_REFRESH:-}"
+fi""",
+    )
     s_text = s_text.replace('cp["waydroid"]', 'cp["miodroid"]')
     s_text = s_text.replace('for section in ("waydroid", "properties"):', 'for section in ("miodroid", "properties"):')
     s_text = s_text.replace('c.get("waydroid",', 'c.get("miodroid",')
+    s_text = s_text.replace(
+        'print(c.get("miodroid","images_path",fallback="/var/lib/waydroid/images")))\' "$CFG")',
+        'print(c.get("miodroid","images_path",fallback=sys.argv[2])))\' "$CFG" "$WORK/images")',
+    )
+    s_text = s_text.replace(
+        'if [ -f "$dropin" ] && grep -q "$NATIVE" "$dropin"; then rm -f "$dropin"; systemctl daemon-reload; fi',
+        'if [ -f "$dropin" ] && grep -q "$NATIVE" "$dropin"; then rm -f "$dropin"; if [ -n "${MIODROID_ROOTLESS:-}" ]; then systemctl --user daemon-reload 2>/dev/null || true; else systemctl daemon-reload; fi; fi',
+    )
     s_text = s_text.replace('python3 -I ', '"$PY" -I ')
     s_text = s_text.replace('python3 "$NATIVE/dev/driver-mode"', '"$PY" "$NATIVE/dev/driver-mode"')
     s_text = s_text.replace("waydroid init", "miodroid init")

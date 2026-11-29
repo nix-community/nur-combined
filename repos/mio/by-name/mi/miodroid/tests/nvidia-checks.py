@@ -1,4 +1,5 @@
 """Verify Miodroid's Shiro836/waydroid-nvidia NixOS + rootless + multi-instance adaptations."""
+import ast
 import importlib.util
 import os
 from pathlib import Path
@@ -41,6 +42,56 @@ help_out = subprocess.run([str(pkg / "bin/miodroid-nvidia-setup"), "--help"], ca
 assert "miodroid-nvidia-setup" in help_out.stdout
 dm_help = subprocess.run([str(nv_lib / "native/dev/driver-mode"), "--help"], capture_output=True, text=True, check=True)
 assert "verify-active" in dm_help.stdout
+
+# Verify wd-native and miodroid-venus.service NixOS paths
+wd_native_text = (nv_lib / "wd-native").read_text()
+assert "WD=/var/lib/miodroid" in wd_native_text
+assert "CONF=/etc/miodroid-nvidia/wd-native.conf" in wd_native_text
+assert '"$WD/miodroid.cfg"' in wd_native_text
+assert "/var/lib/waydroid" not in wd_native_text.splitlines()[18:]
+
+venus_unit = (pkg / "lib/systemd/user/miodroid-venus.service").read_text()
+assert "/run/opengl-driver/lib" in venus_unit
+
+# Verify AST of adapted Python modules has no functional Path('/var/lib/waydroid...') calls
+for py_path in (
+    nv_lib / "native/waydroid/nvidia_native.py",
+    nv_lib / "native/dev/source-native",
+    nv_lib / "native/dev/driver-mode",
+    nv_lib / "native/packaging/native/vendor_image.py",
+    nv_lib / "native/packaging/native/glibc_shim.py",
+    nv_lib / "native/packaging/native/release_gate.py",
+):
+    tree = ast.parse(py_path.read_text(), filename=str(py_path))
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "Path"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+        ):
+            assert not node.args[0].value.startswith("/var/lib/waydroid"), (
+                f"unadapted Path literal in {py_path.name}:{node.lineno}: {node.args[0].value!r}"
+            )
+
+# Verify MIODROID_NVIDIA_DEFAULT_* does not conflict with --restore-official-vendor
+with tempfile.TemporaryDirectory() as restore_tmp:
+    proc = subprocess.run(
+        [str(pkg / "bin/miodroid-nvidia-setup"), "--rootless", "--restore-official-vendor"],
+        env={
+            **os.environ,
+            "MIODROID_WORK": restore_tmp,
+            "MIODROID_NVIDIA_DEFAULT_MODE": "venus",
+            "MIODROID_NVIDIA_DEFAULT_NATIVE_GL": "off",
+            "MIODROID_NVIDIA_DEFAULT_REFRESH": "144",
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert "takes no other option" not in proc.stderr, proc.stderr
+    assert "nothing to restore" in proc.stderr, proc.stderr
 
 # 2. Rootful, Rootless, and Named-Instance path isolation (N4, N6, N8)
 rf = load_native({})

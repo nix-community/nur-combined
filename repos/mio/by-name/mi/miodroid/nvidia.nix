@@ -393,7 +393,7 @@ in
 
     [Service]
     Environment=RENDER_SERVER_EXEC_PATH=$out/lib/miodroid-nvidia/virgl_render_server
-    Environment=LD_LIBRARY_PATH=$out/lib/miodroid-nvidia:${vulkan-loader}/lib
+    Environment=LD_LIBRARY_PATH=$out/lib/miodroid-nvidia:${vulkan-loader}/lib:/run/opengl-driver/lib
     ExecStart=$out/lib/miodroid-nvidia/virgl_test_server --venus --multi-clients --socket-path /run/miodroid-venus/venus.sock
     Restart=on-failure
     RestartSec=1
@@ -415,10 +415,13 @@ in
     # Adapt Python/shell tools for Miodroid, NixOS, rootless mode, and multi-instance
     ${wdPython}/bin/python3 ${./adapt-nvidia.py} "$out" "${wdPython}/bin/python3" "${setupPath}" "${tag}"
 
-    # Rewrite remaining /usr/lib/waydroid-nvidia and /usr/bin/python3 references in wd-native / helpers
+    # Rewrite remaining /usr/lib/waydroid-nvidia, /var/lib/waydroid, and /usr/bin/python3 references in wd-native
     substituteInPlace $out/lib/miodroid-nvidia/wd-native \
       --replace-fail '/usr/lib/waydroid-nvidia' "$out/lib/miodroid-nvidia" \
-      --replace-fail '/usr/bin/python3' "${wdPython}/bin/python3"
+      --replace-fail '/usr/bin/python3' "${wdPython}/bin/python3" \
+      --replace-fail 'WD=/var/lib/waydroid' 'WD=/var/lib/miodroid' \
+      --replace-fail 'CONF=/etc/waydroid-nvidia/wd-native.conf' 'CONF=/etc/miodroid-nvidia/wd-native.conf' \
+      --replace-fail '"$WD/waydroid.cfg"' '"$WD/miodroid.cfg"'
 
     # Build-time assertions:
     # 1. Both copies of nvidia_native.py must be byte-identical (verified by dev/source-native at runtime)
