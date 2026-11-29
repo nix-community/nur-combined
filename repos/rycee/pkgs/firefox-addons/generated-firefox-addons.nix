@@ -1165,10 +1165,10 @@
     };
     "betterttv" = buildMozillaXpiAddon {
       pname = "betterttv";
-      version = "7.7.34";
+      version = "7.7.35";
       addonId = "firefox@betterttv.net";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5300937/betterttv-7.7.34.xpi";
-      sha256 = "7dcf7ae7ec06d9f2932049a537f9fdedc91dd3ff3d39e82c12fb03a61edcccda";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5322022/betterttv-7.7.35.xpi";
+      sha256 = "ffb929264ec23f1d22998b211f7d43888e39eaacec1adb89420bac7f3474352c";
       meta = with lib;
       {
         homepage = "https://betterttv.com";
@@ -1321,10 +1321,10 @@
     };
     "bilisponsorblock" = buildMozillaXpiAddon {
       pname = "bilisponsorblock";
-      version = "0.17.1";
+      version = "0.18.0";
       addonId = "{f10c197e-c2a4-43b6-a982-7e186f7c63d9}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5157710/bilisponsorblock-0.17.1.xpi";
-      sha256 = "769975e8e160dd59766053e05fd33a424905414a99e111cecfb2f33be4151dd7";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5320668/bilisponsorblock-0.18.0.xpi";
+      sha256 = "3398387fbe221d923b47c82eb25cfbc314f9db988f8aac18a8e5f942e7c547d3";
       meta = with lib;
       {
         homepage = "https://www.bsbsb.top";
@@ -1547,10 +1547,10 @@
     };
     "bramble" = buildMozillaXpiAddon {
       pname = "bramble";
-      version = "1.40.0";
+      version = "1.41.0";
       addonId = "firefox@bramble.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5298174/bramble-1.40.0.xpi";
-      sha256 = "830fe5824c267fbdb326636d20b40b17df3d149fa71e2df85b093e98033c4084";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5319394/bramble-1.41.0.xpi";
+      sha256 = "2c90b32c6c5c22e3a84b5af0d693e94d93fe035bb0382bd50e2bd7da7e96840f";
       meta = with lib;
       {
         homepage = "https://bramble.sh";
@@ -7439,10 +7439,10 @@
     };
     "lichess-tools-by-siderite" = buildMozillaXpiAddon {
       pname = "lichess-tools-by-siderite";
-      version = "2.5.14";
+      version = "2.5.15";
       addonId = "{052ad9f9-a99a-483b-bd8b-67e1a7065548}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5304701/lichess_tools_by_siderite-2.5.14.xpi";
-      sha256 = "49435ad6e38f520bdc51fb479a749205802d7a2c46f6b06a605808dfb12855a2";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5322602/lichess_tools_by_siderite-2.5.15.xpi";
+      sha256 = "644efd3e043ee6792de8d3f35b54b4183f7dff3517ac647ccc2a7e79c10afc73";
       meta = with lib;
       {
         homepage = "https://siderite.dev/LiChessTools/";
@@ -10565,10 +10565,10 @@
     };
     "print-friendly-pdf" = buildMozillaXpiAddon {
       pname = "print-friendly-pdf";
-      version = "7.9.0";
+      version = "7.10.0";
       addonId = "jid0-YQz0l1jthOIz179ehuitYAOdBEs@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5300229/print_friendly_pdf-7.9.0.xpi";
-      sha256 = "e21554c204e37f7a426119527a41a2ef33470193065cc4d2a068a4f5dbb70251";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5321592/print_friendly_pdf-7.10.0.xpi";
+      sha256 = "b179986bb39b8025bfebd2b7944cb32305d11f264d885f266c3773a8831a7aee";
       meta = with lib;
       {
         homepage = "https://www.printfriendly.com/";
@@ -13610,10 +13610,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.42.0";
+      version = "1.43.0";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5317286/single_file-1.42.0.xpi";
-      sha256 = "67b91a2d3e211a40c76e92d47e61e3ed67ba0fab81d6ab5e3a622fb4a1bdc14f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5322314/single_file-1.43.0.xpi";
+      sha256 = "fdc7dce6ff685261f1ab2c1279d1f5549da9996b74fbecae2fe712f8daa5fd62";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -14964,10 +14964,10 @@
     };
     "torrent-control" = buildMozillaXpiAddon {
       pname = "torrent-control";
-      version = "0.2.52";
+      version = "0.2.53";
       addonId = "{e6e36c9a-8323-446c-b720-a176017e38ff}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5267726/torrent_control-0.2.52.xpi";
-      sha256 = "84c7a1e6ed519dd0268f2c1858c104d0d874adfe53fd79058fa23196e5ca487b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5321682/torrent_control-0.2.53.xpi";
+      sha256 = "8794b8d37c6e9964f58e5a104feb587ce447f19601d36b2f807fa2c5a096e8b6";
       meta = with lib;
       {
         homepage = "https://github.com/mika-si/torrent-control";
@@ -17697,10 +17697,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.11.15";
+      version = "18.11.18";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5301216/youtube_subscription_groups-18.11.15.xpi";
-      sha256 = "2c5300612e2b8eaec1040fb427172d64795de7015aea1b17ff79f8e7258197dd";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5321800/youtube_subscription_groups-18.11.18.xpi";
+      sha256 = "b13bd26e52476f2ba88a98fcd1960d679facef1a08709c8398887067412bb6df";
       meta = with lib;
       {
         homepage = "https://pockettube.io";

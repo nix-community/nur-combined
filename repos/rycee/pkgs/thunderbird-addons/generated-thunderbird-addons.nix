@@ -2,10 +2,10 @@
   {
     "cardbook" = buildMozillaXpiAddon {
       pname = "cardbook";
-      version = "120.4";
+      version = "120.8";
       addonId = "cardbook@vigneau.philippe";
-      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1055606/cardbook-120.4-tb.xpi?src=";
-      sha256 = "e91ec975526a24115dc943d2d0170dde69c0832c80c1c935b04ab65dada71293";
+      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1056383/cardbook-120.8-tb.xpi?src=";
+      sha256 = "3ec0feff0fc2a1c46f4f29686e74b975aa712333c360b8994966ade8e28f0e93";
       meta = with lib;
       {
         homepage = "https://gitlab.com/CardBook/CardBook";
