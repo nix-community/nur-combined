@@ -37,6 +37,7 @@ in
 
   nixosModules = {
     openlist = ./outputs/_nixosModules/openlist;
+    rustdesk = ./outputs/_nixosModules/rustdesk;
   };
 
   homeModules = {
