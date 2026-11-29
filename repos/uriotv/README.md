@@ -35,7 +35,7 @@ redistribution.
 | `deckcraft` | `0.19.1` | Presentation editor (official binary release) | No: redistribution review pending |
 | `pdfcraft` | `0.22.0` | PDF viewer and editor (official binary release) | No: redistribution review pending |
 | `photocraft` | `0.23.1` | Image editor (official binary release) | No: redistribution review pending |
-| `filmcraft` | `0.20.1` | Video editor (official binary release) | No: redistribution review pending |
+| `filmcraft` | `0.21.0` | Video editor (official binary release) | No: redistribution review pending |
 | `soundcraft` | `0.21.0` | Digital audio workstation (official binary release) | No: redistribution review pending |
 | `meitou-launcher` | `1.23.0` | Upstream launcher AppImage that downloads Meitou versions (requires Kenshi) | Yes |
 | `engram` | `3.7.2` | Persistent memory for AI coding agents (built from source) | Yes |
