@@ -24,6 +24,12 @@ buildGoModule (finalAttrs: {
 
   nativeBuildInputs = [ writableTmpDirAsHomeHook ];
 
+  # touchid-go builds with -fmodules; clang's default module cache lives in the
+  # Darwin user cache dir under /var/folders, which the sandbox cannot write.
+  preBuild = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    export CGO_CFLAGS="''${CGO_CFLAGS:--O2 -g} -fmodules-cache-path=$TMPDIR/clang-module-cache -Wno-unused-command-line-argument"
+  '';
+
   postInstall = ''
     install -Dm444 com.moraxyc.bw-ssh-agent-filter.policy -t $out/share/polkit-1/actions
   '';
