@@ -16,20 +16,16 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "dsp56300";
-  version = "2.2.27";
+  version = "2.2.28";
   src = fetchFromGitHub {
     owner = "dsp56300";
     repo = "gearmulator";
     rev = finalAttrs.version;
-    hash = "sha256-X5Y0w8vf0HReymSxUk435Srbzqvirr5oKdPq5ceQLHk=";
+    hash = "sha256-RWymArTmwfgO7mSXN5tvTTau8MRrUB5UFI84idr7HjI=";
     fetchSubmodules = true;
   };
 
   patches = [
-    (fetchpatch {
-      url = "https://github.com/dsp56300/gearmulator/commit/b341b55d9f8f803bb1f616378c57ec3c4b334f9a.patch";
-      hash = "sha256-6A86uHFIaRN1Sy4V6jLSJwlIyNZhXXsPJ1E6sY7mYmo=";
-    })
   ];
 
   nativeBuildInputs = [
