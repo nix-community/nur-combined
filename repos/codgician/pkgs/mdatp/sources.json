@@ -1,0 +1,8 @@
+{
+  "version": "101.26101.0000",
+  "ubuntuVersion": "26.04",
+  "hashes": {
+    "x86_64-linux": "sha256-yh75kbygNeclWvHzMlibUYb9dXQdQ+qVNM3AM+Is7zg=",
+    "aarch64-linux": "sha256-RSE5QXa415RP0M9xI8MEOPPbs5v8w10Kmh5zcNEQ4EE="
+  }
+}

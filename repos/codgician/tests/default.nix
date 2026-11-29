@@ -41,3 +41,8 @@ pkgs.lib.optionalAttrs (nurPkgs ? edk2-cix-codgician) {
     inherit (nurPkgs) edk2-cix-codgician;
   };
 }
+// pkgs.lib.optionalAttrs (nurPkgs ? mdatp) {
+  mdatp = pkgs.callPackage ./mdatp.nix {
+    inherit (nurPkgs) mdatp;
+  };
+}
