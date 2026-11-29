@@ -1,5 +1,5 @@
 diff --git a/patches/playwright-core@1.58.2.patch b/patches/playwright-core@1.58.2.patch
-index dc7ee14..646ce5c 100644
+index d6255d5..d131c79 100644
 --- a/patches/playwright-core@1.58.2.patch
 +++ b/patches/playwright-core@1.58.2.patch
 @@ -193,7 +193,8 @@ diff --git a/lib/server/chromium/crBrowser.js b/lib/server/chromium/crBrowser.js

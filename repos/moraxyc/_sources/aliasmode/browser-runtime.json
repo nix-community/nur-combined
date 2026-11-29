@@ -1,17 +1,17 @@
 {
   "chromium": {
-    "archiveRoot": "aliasmode-chromium-155.0.8059.85-linux-x64",
-    "archiveSha256": "86e6c4304161ece6628ceb79eb6c9e5f57a148f5bec211753b8b4399319220d0",
+    "archiveRoot": "aliasmode-chromium-159.0.8154.34-linux-x64",
+    "archiveSha256": "bbc9a86fe2a0632fa79ba898e8834ec75769222c6bb31cee49191e2c3b864982",
     "executable": "chrome",
-    "sha256": "a49eb6c62fe794d9cf32d14ddfd59731a96074af02e5563da7b7fc800ffce2f1",
-    "url": "https://github.com/aliasmode/aliasmode-chromium/releases/download/v155.0.8059.85-aliasmode.5/aliasmode-chromium-155.0.8059.85-linux-x64.tar.zst",
-    "version": "155.0.8059.85-aliasmode.5"
+    "sha256": "fa06640b9efc2b537a2de3775fb70e59f284c15ecf2dcda539ea1026f7c883d5",
+    "url": "https://github.com/aliasmode/aliasmode-chromium/releases/download/v159.0.8154.34-aliasmode.1/aliasmode-chromium-159.0.8154.34-linux-x64.tar.zst",
+    "version": "159.0.8154.34-aliasmode.1"
   },
   "firefox": {
-    "archiveSha256": "33c976a7015a468f647e4cdd71c064e5a6e58c75d960ad74d48de755b4212f4b",
+    "archiveSha256": "c2ef1c69892f5bafef32078ade905a13973ebd72e4f92d28894d6a912feae748",
     "executable": "aliasmode",
-    "sha256": "fba911c6baa1e73d19187bf5242faf42d33c22d5204ec761cb913f8818816bb7",
-    "url": "https://github.com/aliasmode/aliasmode-firefox/releases/download/aliasmode-runtime-156.0.1-beta.36-r14/aliasmode-156.0.1-beta.36-lin.x86_64.zip",
-    "version": "156.0.1-beta.36"
+    "sha256": "76017e5c29bea3c4d9fa5cc67678c96fc60f457b6816d467907dc9aa59d3cfba",
+    "url": "https://github.com/aliasmode/aliasmode-firefox/releases/download/aliasmode-runtime-159.0-beta.43-r1/aliasmode-159.0-beta.43-lin.x86_64.zip",
+    "version": "159.0-beta.43"
   }
 }

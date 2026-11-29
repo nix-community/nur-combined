@@ -60,8 +60,14 @@ variables["OWN_RELEASE_URL"] = expand(match(r'const OWN_RELEASE_URL = `([^`]+)`;
 if not variables["OWN_RELEASE_URL"].startswith("https://github.com/aliasmode/aliasmode-chromium/releases/download/"):
     raise ValueError("Unsupported Chromium release origin")
 linux = match(r'const LINUX_BUILD = \{(.*?)\n\};')
-fields = dict(re.findall(r'(root|url|dir|executable|archiveSha256|executableSha256): ["`]([^"`]+)["`]', linux))
-if set(fields) != {"root", "url", "dir", "executable", "archiveSha256", "executableSha256"}:
+fields = dict(re.findall(r'(root|url|executable|archiveSha256|executableSha256): ["`]([^"`]+)["`]', linux))
+if "...PINS.linux" in linux:
+    pins = match(r'const PINS = \{(.*?)\n\};')
+    linux_pins = re.findall(r'\blinux:\s*\{(.*?)\}', pins, re.DOTALL)
+    if len(linux_pins) != 1:
+        raise ValueError("Expected exactly one Chromium Linux pin block")
+    fields.update(re.findall(r'(archiveSha256|executableSha256): ["`]([^"`]+)["`]', linux_pins[0]))
+if set(fields) != {"root", "url", "executable", "archiveSha256", "executableSha256"}:
     raise ValueError("Incomplete Chromium Linux runtime pin")
 for field in ("archiveSha256", "executableSha256"):
     if not re.fullmatch(r"[a-f0-9]{64}", fields[field]):
