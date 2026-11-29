@@ -3,7 +3,7 @@
   buildGoModule,
   lib,
   makeBinaryWrapper,
-  python311,
+  python314,
   server,
   src,
   stdenv,
@@ -54,7 +54,7 @@ in
     nativeBuildInputs = [
       # keep-sorted start
       makeBinaryWrapper
-      python311
+      python314
       # keep-sorted end
     ];
 

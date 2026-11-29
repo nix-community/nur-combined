@@ -11,7 +11,7 @@
   lib,
   makeWrapper,
   openssh,
-  python311,
+  python314,
   render,
   rustPlatform,
   src,
@@ -85,7 +85,7 @@
     chrome-headless-shell
     coreutils
     erlang
-    python311
+    python314
     render
     # keep-sorted end
   ];
@@ -146,7 +146,7 @@ in
       runHook preBuild
 
       # Updating src also requires refreshing the vendored dependency manifest.
-      ${python311}/bin/python3 - <<'PY'
+      ${python314}/bin/python3 - <<'PY'
       import tomllib
       from pathlib import Path
 
@@ -206,7 +206,7 @@ in
       # Kernels import this python from the read-only store, where Python
       # cannot cache bytecode, so each would compile it again (megabytes per
       # kernel). Hash-checked, because the store resets every mtime.
-      ${python311}/bin/python3 -m compileall -q --invalidation-mode checked-hash $out/lib/albedo/albedo/priv/python
+      ${python314}/bin/python3 -m compileall -q --invalidation-mode checked-hash $out/lib/albedo/albedo/priv/python
 
       mkdir -p $out/lib/albedo/albedo/priv/bin
       ln -s ${render}/bin/albedo-render $out/lib/albedo/albedo/priv/bin/albedo-render
