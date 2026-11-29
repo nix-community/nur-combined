@@ -67,6 +67,7 @@
     hyprism = lib.callPackage ./pkgs/hyprism {};
     transit = lib.callPackage ./pkgs/transit {};
     zapfast = lib.callPackage ./pkgs/zapfast {};
+    shelter = lib.callPackage ./pkgs/shelter {};
     sonora = lib.callPackage ./pkgs/sonora {};
     sonixd = lib.callPackage ./pkgs/sonixd {};
     motrix = lib.callPackage ./pkgs/motrix {};
@@ -205,6 +206,22 @@
     proton-cachyos-arm-bin = lib.callPackage ./pkgs/proton-cachyos-arm-bin {};
     proton-cachyos-v1-bin = lib.callPackage ./pkgs/proton-cachyos-v1-bin {};
     proton-cachyos-v3-bin = lib.callPackage ./pkgs/proton-cachyos-v3-bin {};
+
+    discord = lib.callPackage ./pkgs/discord {
+      inherit equicord shelter;
+    };
+    discord-ptb = lib.callPackage ./pkgs/discord {
+      pname = "discord-ptb";
+      inherit equicord shelter;
+    };
+    discord-canary = lib.callPackage ./pkgs/discord {
+      pname = "discord-canary";
+      inherit equicord shelter;
+    };
+    discord-development = lib.callPackage ./pkgs/discord {
+      pname = "discord-development";
+      inherit equicord shelter;
+    };
 
     openemu-meta = lib.callPackage ./pkgs/openemu-meta {
       inherit openemu openemu-silicon;

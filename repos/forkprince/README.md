@@ -47,6 +47,10 @@ This repository contains three types of packages:
 | [`deckcraft`](pkgs/deckcraft/default.nix) | [deckcraft](https://getartcraft.com/apps/deckcraft), deprecated, use deckcraft from nixpkgs 26.11 or unstable instead |
 | [`designcraft`](pkgs/designcraft/default.nix) | [designcraft](https://getartcraft.com/apps/designcraft), page layout and publishing application |
 | [`diffusionbee`](pkgs/diffusionbee/default.nix) | [diffusionbee](https://diffusionbee.com/), run Stable Diffusion locally |
+| [`discord`](pkgs/discord/default.nix) | discord |
+| [`discord-canary`](pkgs/discord/default.nix) | discord-canary |
+| [`discord-development`](pkgs/discord/default.nix) | discord-development |
+| [`discord-ptb`](pkgs/discord/default.nix) | discord-ptb |
 | [`dockdoor`](pkgs/dockdoor/default.nix) | [dockdoor](https://dockdoor.net/), window peeking utility app |
 | [`dropshare`](pkgs/dropshare/default.nix) | [dropshare](https://dropshare.app/), file sharing solution |
 | [`effectcraft`](pkgs/effectcraft/default.nix) | [effectcraft](https://getartcraft.com/apps/effectcraft), motion graphics and visual effects compositor |
@@ -159,6 +163,7 @@ This repository contains three types of packages:
 | [`screendrop`](pkgs/screendrop/default.nix) | [screendrop](https://github.com/fayazara/screendrop), deprecated, use screendrop from nixpkgs 26.11 or unstable instead |
 | [`serein`](pkgs/serein/default.nix) | [serein](https://github.com/ViceVerse-cz/Serein), tiny, performant & 100% native client for Discord made in Rust |
 | [`sfw`](pkgs/sfw/default.nix) | [sfw](https://github.com/SocketDev/sfw-free), wraps your package manager, preventing installation of malicious packages. |
+| [`shelter`](pkgs/shelter/default.nix) | [shelter](https://shelter.uwu.network/), new generation Discord client mod built to be essentially bulletproof |
 | [`skykeep`](pkgs/skykeep/default.nix) | [skykeep](https://github.com/YashwanthKamireddi/Skykeep), native iCloud client for Notes, Reminders, Calendar, Contacts, Drive and Photos |
 | [`sm64plus`](pkgs/sm64plus/default.nix) | [sm64plus](https://github.com/MorsGames/sm64plus), a standalone fork of the Super Mario 64 PC port with quality of life improvements |
 | [`sms-launcher`](pkgs/sms-launcher/default.nix) | [sms-launcher](https://github.com/chasem-dev/sms-launcher), setup, build, update, and play launcher for the Super Mario Sunshine PC port |
