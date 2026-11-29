@@ -8,19 +8,6 @@ let
     # example = prev.example.overrideAttrs (oldAttrs: rec {
     # ...
     # });
-
-    # Qt 6.12's uic rejects the templated `AddressableItemList<>` class name in
-    # the .ui files; drop once https://github.com/rizinorg/cutter/pull/3670 lands
-    # in a nixpkgs cutter release (https://github.com/NixOS/nixpkgs/issues/576576).
-    cutter = prev.cutter.overrideAttrs (oldAttrs: {
-      patches = (oldAttrs.patches or [ ]) ++ [
-        (final.fetchpatch2 {
-          url = "https://github.com/rizinorg/cutter/commit/bfb65782c0b3e4df4e2f0e4f5284c51848bb8358.patch?full_index=1";
-          hash = "sha256-JiJdsleg+tJrRMMQA6EEGM354HCb+dQDeImfr/MYUpc=";
-        })
-      ];
-    });
-
     t3code = final.callPackage "${
       final.applyPatches {
         name = "t3code-0.1.13-source";
