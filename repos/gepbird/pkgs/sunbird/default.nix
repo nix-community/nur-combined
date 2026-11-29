@@ -9,9 +9,10 @@ let
   pname = "sunbird";
   version = "2233";
   loader = fetchurl {
-    name = "libphoenix-2026.11.26.2140-47990f4.so";
-    url = "https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
-    hash = "sha256-Pm34CKy8EP/Ap0o7C/j7wLLteZGWfQIErt+I3HUYFn8=";
+    name = "libphoenix-2026.11.28.2235-23fa1ac.so";
+    url = "https://web.archive.org/web/20261129203356id_/https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
+    hash = "sha256-2K/UIekDL8/KCDc8wVCFPF5o8+QTLg72dkWfzpRpFt0=";
+    curlOpts = "--compressed";
   };
   desktopItem = makeDesktopItem {
     name = pname;
@@ -33,13 +34,18 @@ appimageTools.wrapType2 (finalAttrs: {
   };
 
   profile = ''
-    export LD_PRELOAD="${loader}''${LD_PRELOAD:+:$LD_PRELOAD}"
+    export LD_PRELOAD="${finalAttrs.passthru.loader}''${LD_PRELOAD:+:$LD_PRELOAD}"
   '';
 
   extraInstallCommands = ''
     install -Dm644 ${desktopItem}/share/applications/sunbird.desktop $out/share/applications/sunbird.desktop
     install -Dm644 ${finalAttrs.contents}/com.discord.libdiscord.png $out/share/icons/hicolor/256x256/apps/sunbird.png
   '';
+
+  passthru = {
+    inherit loader;
+    updateScript = ./update.py;
+  };
 
   meta = {
     description = "Discord Desktop Phoenix with the Sunbird plugin runtime";
