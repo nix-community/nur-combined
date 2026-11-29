@@ -4,7 +4,7 @@
   fetchFromGitHub,
   cmake,
   pkg-config,
-  fuse,
+  fuse3,
   gtest,
   minizip,
   openssl,
@@ -81,19 +81,37 @@ stdenv.mkDerivation (finalAttrs: {
     repo = "concat-fuse";
     # no. git tags are outdated by 10 years
     # tag = "v${finalAttrs.version}";
-    rev = "2a4a5437d95ba5410750500ac5b06f2ad5407f03";
-    hash = "sha256-iQP5HhnfhmqcfiVLs8hSMvWDMscB+vI322Gr1vFjqCw=";
+    # https://github.com/concat-fuse/concat-fuse/pull/3
+    # fix build with fuse3
+    rev = "4e6be1e4850b90e05089433f57cd1e4bafc1bf41";
+    hash = "sha256-1qNkgFy4jbGSSolHvQMSVALHDBihYkHyVDja0h+9uZ4=";
     # no. the gitmodule version of tinycmmc is outdated
     # CMake Error: Compatibility with CMake < 3.5 has been removed from CMake.
     # tinycmmc - Tiny CMake Module Collection
     # fetchSubmodules = true;
   };
 
+  # TODO better: add tinycmmc to cmake path
+  # fix CMakeLists.txt:
+  # include(MaximumWarnings)
+  # include(ClangTidy)
+  postUnpack = ''
+    pushd $sourceRoot
+    if [ -e external/tinycmmc ]; then
+      rm -rf external/tinycmmc
+    fi
+    cp -r --no-preserve=owner,mode ${finalAttrs.tinycmmc.src} external/tinycmmc
+    popd
+  '';
+
   postPatch = ''
     substituteInPlace cfconcat.py \
       --replace-fail \
         'self.concat_fuse_exe = "concat-fuse"' \
-        'self.concat_fuse_exe = "'$out'/bin/concat-fuse"'
+        'self.concat_fuse_exe = "'$out'/bin/concat-fuse"' \
+      --replace-fail \
+        'subprocess.check_call(["fusermount3"' \
+        'subprocess.check_call(["${fuse3}/bin/fusermount3"'
   '';
 
   inherit tinycmmc;
@@ -105,7 +123,7 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   buildInputs = [
-    fuse
+    fuse3
     gtest
     minizip
     openssl
