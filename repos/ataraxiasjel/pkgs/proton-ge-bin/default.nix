@@ -16,7 +16,12 @@ let
     else
       import ../proton-bin/mk-proton-bin-derivation.nix { inherit lib stdenvNoCC; };
 in
-mkProtonBin (finalAttrs: {
+# nix-update locates the file to edit from the position of the `src`
+# attribute. The helper defines `src` in nixpkgs (or in the vendored
+# helper), outside this file, so `nix-update --flake` aborts with
+# "not in <flake>". Re-declaring `src` here keeps the position in this
+# file so nix-update finds and commits the change.
+(mkProtonBin (finalAttrs: {
   steamDisplayName = "GE-Proton";
 
   pname = "proton-ge-bin";
@@ -65,4 +70,7 @@ mkProtonBin (finalAttrs: {
     license = lib.licenses.bsd3;
     maintainers = with lib.maintainers; [ ataraxiasjel ];
   };
-})
+})).overrideAttrs
+  (oa: {
+    src = oa.src;
+  })

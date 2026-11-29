@@ -20,7 +20,12 @@ let
     else
       import ../proton-bin/mk-proton-bin-derivation.nix { inherit lib stdenvNoCC; };
 in
-mkProtonBin (finalAttrs: {
+# nix-update locates the file to edit from the position of the `src`
+# attribute. The helper defines `src` in nixpkgs (or in the vendored
+# helper), outside this file, so `nix-update --flake` aborts with
+# "not in <flake>". Re-declaring `src` here keeps the position in this
+# file so nix-update finds and commits the change.
+(mkProtonBin (finalAttrs: {
   pname = "proton-cachyos-bin" + lib.optionalString (variant == "x86_64_v3") "-v3";
   version = "11.0-20261015";
 
@@ -102,4 +107,7 @@ mkProtonBin (finalAttrs: {
     license = lib.licenses.bsd3;
     maintainers = with lib.maintainers; [ ataraxiasjel ];
   };
-})
+})).overrideAttrs
+  (oa: {
+    src = oa.src;
+  })
