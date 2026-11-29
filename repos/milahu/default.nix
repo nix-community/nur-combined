@@ -1238,8 +1238,6 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
 
   cert-chain-resolver-bash = callPackage ./pkgs/tools/networking/cert-chain-resolver/bash.nix { };
 
-  yt-dlp = python3.pkgs.callPackage ./pkgs/tools/misc/yt-dlp { };
-
   swissfileknife = callPackage ./pkgs/tools/misc/swissfileknife { };
 
   # https://github.com/milahu/nixpkgs/issues/57
@@ -1687,6 +1685,33 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
   camoufox-unwrapped = callPackage ./pkgs/by-name/ca/camoufox-unwrapped/package.nix { };
 
   concat-fuse = callPackage ./pkgs/by-name/co/concat-fuse/package.nix { };
+
+  # quickfix: gtk2 will be removed because because its final release 2.24.33 happened in December 2020.
+  # Packages using it should be migrated to gtk3 or gtk4 before NixOS 27.05.
+  # https://github.com/NixOS/nixpkgs/issues/410814
+  # Tracking: GTK 2 removal
+  gtk2-broken = pkgs.gtk2.overrideAttrs (oldAttrs: {
+    # remove meta.problems.broken
+    meta.problems = { };
+  });
+
+  sane-frontends = pkgs.sane-frontends.override {
+    gtk2 = gtk2-broken;
+  };
+
+  # dont require manual call of "nix-prefetch-url --name displaylink-630.zip https://www.synaptics.com/..."
+  # "In order to install the DisplayLink drivers, you must first comply with DisplayLink's EULA and download the binaries and sources"
+  displaylink-agree-eula = pkgs.displaylink.overrideAttrs (oldAttrs: {
+    src = pkgs.fetchurl {
+      inherit (oldAttrs.src) name;
+      url = builtins.elemAt (
+        builtins.match ".*(https://www\\.synaptics.com/sites/default/files/exe_files/.*/DisplayLink.*-EXE\\.zip).*" (
+          builtins.readFile (builtins.elemAt pkgs.displaylink.src.args 2).outPath
+        )
+      ) 0;
+      hash = oldAttrs.src.outputHash;
+    };
+  });
 
 }
 
