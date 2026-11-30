@@ -32,13 +32,6 @@ buildGo127Module (finalAttrs: {
 
   patches = [ ./redis-unix-socket.patch ];
 
-  postPatch = ''
-    substituteInPlace go.mod \
-      --replace-fail \
-        "go 1.27.4" \
-        "go 1.27.3"
-  '';
-
   preBuild = ''
     cp -r ${finalAttrs.passthru.ui} internal/web/dist
   '';

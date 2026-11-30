@@ -33,6 +33,8 @@ stdenv.mkDerivation (finalAttrs: {
 
   sourceRoot = "ngbe-${finalAttrs.version}/src";
 
+  patches = [ ./strncpy.patch ];
+
   postPatch = ''
     substituteInPlace common.mk --replace-fail /sbin/depmod true
   '';

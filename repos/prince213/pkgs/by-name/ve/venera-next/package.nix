@@ -17,13 +17,13 @@
 
 flutter341.buildFlutterApplication (finalAttrs: {
   pname = "venera-next";
-  version = "1.18.5";
+  version = "1.18.6";
 
   src = fetchFromGitHub {
     owner = "CyrilPeng";
     repo = "Venera-Next";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-3RK1oAunDnUGEHGZwYO5PoSryKqR7d8zoTrLg2KRzPU=";
+    hash = "sha256-sgOWk9XqicwhrMxkSjXRdXovWE4Qiq/vuV6FhkJXgbY=";
   };
 
   pubspecLock = lib.importJSON ./pubspec.lock.json;

@@ -18,8 +18,6 @@ buildPythonPackage (finalAttrs: {
   version = "2.8.1";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "simplistix";
     repo = "mush";

@@ -16,8 +16,6 @@ buildPythonPackage (finalAttrs: {
   version = "0.2.3";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "cjw296";
     repo = "shoehorn";

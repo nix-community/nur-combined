@@ -18,8 +18,6 @@ buildPythonPackage (finalAttrs: {
   version = "1.2";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "wimglenn";
     repo = "pytest-structlog";

@@ -27,8 +27,6 @@ buildPythonPackage (finalAttrs: {
   version = "3.4.2";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "DMTF";
     repo = "python-redfish-library";

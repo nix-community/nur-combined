@@ -1,0 +1,35 @@
+--- a/ngbe_main.c
++++ b/ngbe_main.c
+@@ -10311,7 +10311,7 @@
+ 	/* assign netdev ops and ethtool ops */
+ 	ngbe_assign_netdev_ops(netdev);
+ 
+-	strncpy(netdev->name, pci_name(pdev), sizeof(netdev->name) - 1);
++	strscpy(netdev->name, pci_name(pdev), sizeof(netdev->name));
+ 
+ 	adapter->bd_number = cards_found;
+ 
+--- a/ngbe_ethtool.c
++++ b/ngbe_ethtool.c
+@@ -1518,14 +1518,14 @@
+ {
+ 	struct ngbe_adapter *adapter = netdev_priv(netdev);
+ 
+-	strncpy(drvinfo->driver, ngbe_driver_name,
+-		sizeof(drvinfo->driver) - 1);
+-	strncpy(drvinfo->version, ngbe_driver_version,
+-		sizeof(drvinfo->version) - 1);
+-	strncpy(drvinfo->fw_version, adapter->eeprom_id,
++	strscpy(drvinfo->driver, ngbe_driver_name,
++		sizeof(drvinfo->driver));
++	strscpy(drvinfo->version, ngbe_driver_version,
++		sizeof(drvinfo->version));
++	strscpy(drvinfo->fw_version, adapter->eeprom_id,
+ 		sizeof(drvinfo->fw_version));
+-	strncpy(drvinfo->bus_info, pci_name(adapter->pdev),
+-		sizeof(drvinfo->bus_info) - 1);
++	strscpy(drvinfo->bus_info, pci_name(adapter->pdev),
++		sizeof(drvinfo->bus_info));
+ 	if (adapter->num_tx_queues <= NGBE_NUM_RX_QUEUES) {
+ 		drvinfo->n_stats = NGBE_STATS_LEN -
+ 				   (NGBE_NUM_RX_QUEUES - adapter->num_tx_queues)*
