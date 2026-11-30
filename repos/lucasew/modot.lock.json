@@ -109,6 +109,13 @@
     },
     {
       "kind": "tool",
+      "ref": "github:dwisiswant0/git-coworktree",
+      "depName": "dwisiswant0/git-coworktree",
+      "currentValue": "v0.1.0",
+      "datasource": "github-releases"
+    },
+    {
+      "kind": "tool",
       "ref": "github:ffbinaries/ffbinaries-prebuilt",
       "depName": "ffbinaries/ffbinaries-prebuilt",
       "currentValue": "v6.1",

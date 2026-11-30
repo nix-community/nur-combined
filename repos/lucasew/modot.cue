@@ -160,6 +160,11 @@ lazy_tools: {
 		global: true
 		bins: ["lazygit"]
 	}
+	git_coworktree: {
+		ref: "github:dwisiswant0/git-coworktree"
+		global: true
+		bins: ["git-coworktree"]
+	}
 	herdr: {
 		ref: "github:ogulcancelik/herdr"
 		global: true
