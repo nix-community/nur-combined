@@ -1,5 +1,5 @@
---- a/codecs/codec_opus.c
-+++ b/codecs/codec_opus.c
+--- codec_opus.c
++++ codec_opus.c
 @@ -37,20 +37,34 @@
  
  #include "asterisk.h"

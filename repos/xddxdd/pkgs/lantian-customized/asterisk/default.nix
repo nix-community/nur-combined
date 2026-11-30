@@ -4,6 +4,7 @@
   callPackage,
   asterisk,
   opencore-amr,
+  opus,
   spandsp3,
   codec2,
   libvorbis,
@@ -29,6 +30,18 @@ let
     repo = "asterisk-gsm-efr";
     rev = "e91ef643a7ff341e1fdaa1c6ff63b3cdc52ac8b4";
     hash = "sha256-EzQA+j2QBilNWgoPzcNEkf/3XO6XNl8ygDD6Q65tdFk=";
+  };
+
+  # The Digium codec_opus only has a mono encoder: it turns every call into one
+  # sampling_rate/50 sample frame, so a stereo stream gets encoded twice as fast
+  # as it is played.  traud's open source module is used instead, with the
+  # patch below sizing the frame and the bitrate by the channel count the
+  # translator is handed.
+  asteriskOpusSrc = fetchFromGitHub {
+    owner = "traud";
+    repo = "asterisk-opus";
+    rev = "058319d6ad464c79bbea71cf589883af62a18548";
+    hash = "sha256-7qdma5ZABxkOpsw8etaxX9W062Dy5c5X3D7JtAL8/NM=";
   };
 
   _3gpp-evs = callPackage ./3gpp-evs.nix { };
@@ -84,6 +97,7 @@ in
   + (old.preConfigure or "");
 
   buildInputs = (old.buildInputs or [ ]) ++ [
+    opus
     _3gpp-evs
     opencore-amr
     codec2
@@ -95,6 +109,20 @@ in
   preBuild = (old.preBuild or "") + ''
     sed -i "s/MENUSELECT_ADDONS=.*/MENUSELECT_ADDONS=chan_mobile res_config_mysql/" menuselect.makeopts
     export MAKEFLAGS=-j$(nproc)
+  '';
+
+  # Asterisk can only build the modules that ship with the tarball, so compile
+  # codec_opus on its own against the tree's headers.
+  postInstall = (old.postInstall or "") + ''
+    mkdir opus-build && cp ${asteriskOpusSrc}/codecs/* opus-build/
+    patch -p0 -d opus-build < ${./codec_opus_channel_aware.patch}
+    $CC -fPIC -shared -O2 -Wall \
+      -DAST_MODULE='"codec_opus"' \
+      -DAST_MODULE_SELF_SYM=__internal_codec_opus_self \
+      -I. -Iinclude -I${lib.getDev opus}/include \
+      -o codec_opus.so opus-build/codec_opus.c \
+      -L${lib.getLib opus}/lib -Wl,-rpath,${lib.getLib opus}/lib -lopus
+    install -Dm755 codec_opus.so $out/lib/asterisk/modules/codec_opus.so
   '';
 
   passthru.updateScript = [ (toString ./update.sh) ];
