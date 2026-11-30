@@ -79,6 +79,7 @@
     mcman = lib.callPackage ./pkgs/mcman {};
     nuvio = lib.callPackage ./pkgs/nuvio {};
     brisk = lib.callPackage ./pkgs/brisk {};
+    irori = lib.callPackage ./pkgs/irori {};
     xuan = lib.callPackage ./pkgs/xuan {};
     sfw = lib.callPackage ./pkgs/sfw {};
     orb = lib.callPackage ./pkgs/orb {};

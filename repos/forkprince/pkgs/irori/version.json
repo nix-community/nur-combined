@@ -1,0 +1,24 @@
+{
+  "name": "Irori",
+  "source": {
+    "type": "github-release",
+    "repo": "irori-app/irori",
+    "skip_prerelease": true,
+    "tag_prefix": "v"
+  },
+  "version": "1.3.1",
+  "platforms": {
+    "x86_64-linux": {
+      "file": "Irori-{version}-linux.tar.gz",
+      "hash": "sha256-MQTPaGe/RIznzcEs+gtiGSeSiIjqPQQvvs5IaMUzK44="
+    },
+    "aarch64-linux": {
+      "file": "Irori-{version}-linux-arm64.tar.gz",
+      "hash": "sha256-Sz9bz62EnqZ6B3VoCK6sdl1INaAZFN5Cv051+BWKDsw="
+    },
+    "aarch64-darwin": {
+      "file": "Irori-{version}-macos-arm64.dmg",
+      "hash": "sha256-nmQ8vXi7OTvrblQtFvXrTe+eBGdVdSfPpwMJXjut1DI="
+    }
+  }
+}

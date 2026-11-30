@@ -87,6 +87,7 @@ This repository contains three types of packages:
 | [`hyprism`](pkgs/hyprism/default.nix) | [hyprism](https://github.com/hyprismteam/Hyprism), unofficial, cross-platform Hytale launcher with isolated instances, mod discovery, and profile management |
 | [`hyprpanel`](pkgs/hyprpanel/default.nix) | [hyprpanel](https://github.com/pdf/hyprpanel), an opinionated panel/shell for the Hyprland compositor. |
 | [`hytale`](pkgs/hytale/default.nix) | [hytale-launcher](https://hytale.com), official launcher for Hytale |
+| [`irori`](pkgs/irori/default.nix) | [irori](https://irori.app), native game launcher that gathers your game libraries around one fire |
 | [`keka-external-helper`](pkgs/keka-external-helper/default.nix) | [keka-external-helper](https://github.com/aonez/Keka/wiki/Default-application), helper application for the Keka file archiver |
 | [`kryoto-desktop`](pkgs/kryoto-desktop/default.nix) | [kryoto-desktop](https://github.com/kyrotooooo/kryoto-desktop), find a game, download it and play it |
 | [`kryoto-minecraft-launcher`](pkgs/kryoto-minecraft-launcher/default.nix) | [kryoto-minecraft-launcher](https://github.com/Kryoto-Dev/kryoto-minecraft-launcher), minecraft: Java Edition launcher with Fabric, Quilt, Forge, NeoForge and Modrinth/CurseForge mods |
