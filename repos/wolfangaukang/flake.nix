@@ -4,8 +4,7 @@
   inputs = {
     # Nixpkgs
     nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-unstable";
-    nixpkgs-master.url = "github:nixos/nixpkgs";
-    nixpkgs-release.url = "github:nixos/nixpkgs/release-25.11";
+    nixpkgs-release.url = "github:nixos/nixpkgs/release-26.05";
     nixos-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
 
     # Nix utilities
@@ -24,24 +23,13 @@
     nixos-hardware.url = "github:NixOS/nixos-hardware";
     impermanence.url = "github:nix-community/impermanence";
     lanzaboote = {
-      url = "github:nix-community/lanzaboote/v1.0.0";
+      url = "github:nix-community/lanzaboote/v1.2.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nur.url = "github:nix-community/NUR";
     sops = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
-    };
-    lix = {
-      url = "https://git.lix.systems/lix-project/lix/archive/main.tar.gz";
-      flake = false;
-    };
-    lix-module = {
-      url = "https://git.lix.systems/lix-project/nixos-module/archive/main.tar.gz";
-      inputs = {
-        lix.follows = "lix";
-        nixpkgs.follows = "nixpkgs";
-      };
     };
 
     # Personal projects
@@ -64,6 +52,12 @@
     multifirefox = {
       url = "git+https://codeberg.org/wolfangaukang/multifirefox";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # SimpleRisk
+    sr-marketplace = {
+      url = "git+ssh://git@github.com/simplerisk/claude-components";
+      flake = false;
     };
 
     # Other projects

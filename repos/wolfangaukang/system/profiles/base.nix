@@ -11,7 +11,6 @@ in
 {
   imports = [
     "${inputs.self}/system/modules/personal"
-    inputs.lix-module.nixosModules.default
   ];
   console.keyMap = "colemak";
 

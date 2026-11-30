@@ -27,16 +27,6 @@ let
       defaultSopsFile = ../secrets.yaml;
       #gnupg.home = "${config.home.homeDirectory}/.gnupg";
       age.keyFile = "${config.home.homeDirectory}/.config/sops/age/keys.txt";
-      secrets = {
-        "github_pat/nixpkgs-review" = {
-          mode = "0700";
-          path = "${config.home.homeDirectory}/.nixpkgs-review";
-        };
-        "pypi_tokens/python_trovo" = {
-          mode = "0700";
-          path = "${config.home.homeDirectory}/.pypi_python_trovo";
-        };
-      };
     };
   };
 
@@ -47,7 +37,10 @@ in
     ./firefox.nix
     ./kitty.nix
   ]
-  ++ (lib.optionals hostPlatform.isLinux [ ./persistence.nix ]);
+  ++ (lib.optionals hostPlatform.isLinux [
+    ./gpodder.nix
+    ./persistence.nix
+  ]);
 
   config = lib.mkMerge [
     {
@@ -62,15 +55,12 @@ in
       programs = {
         joplin-desktop = {
           enable = true;
-          general.editor = "hx";
-          sync = {
-            target = "file-system";
-            interval = "5m";
-          };
-          extraConfig = {
-            "sync.target" = 2;
-            "sync.2.path" = "${config.home.homeDirectory}/Dokumentujo/Privata/Joplin";
+          settings = {
+            editor = "hx";
             "editor.spellcheckBeta" = true;
+            "sync.target" = "file-system";
+            "sync.interval" = "300";
+            "sync.2.path" = "${config.home.homeDirectory}/Dokumentujo/Privata/Joplin";
             "spellChecker.languages" = [
               "pt-BR"
               "en-US"
@@ -80,7 +70,7 @@ in
         };
         ssh = {
           enable = true;
-          matchBlocks = {
+          settings = {
             surtsey = {
               user = "marx";
               hostname = obtainIPV4Address "surtsey" "brume";

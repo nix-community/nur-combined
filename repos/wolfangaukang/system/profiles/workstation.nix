@@ -31,14 +31,10 @@ in
   environment.systemPackages = with pkgs; [
     # Android
     android-tools
-    jmtpfs
 
     # iOS
     ifuse
     libimobiledevice
-
-    # Display management
-    ddcutil
   ];
 
   hardware = {
@@ -69,12 +65,13 @@ in
   };
 
   nix = {
+    package = pkgs.lixPackageSets.stable.lix;
     settings = {
       auto-optimise-store = true;
       sandbox = true;
     };
     extraOptions = ''
-      experimental-features = nix-command flakes
+      experimental-features = nix-command flakes # NOTE: Seems to be default now
       keep-outputs = true
       keep-derivations = true
     '';

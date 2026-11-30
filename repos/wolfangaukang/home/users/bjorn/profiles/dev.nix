@@ -1,5 +1,6 @@
 {
   inputs,
+  osConfig,
   config,
   pkgs,
   lib,
@@ -18,7 +19,7 @@ let
 
 in
 {
-  imports = [ "${inputs.self}/home/modules/dprint.nix" ];
+  # imports = [ "${inputs.self}/home/modules/dprint.nix" ];
 
   home.packages = [
     apep
@@ -36,7 +37,7 @@ in
         excludes = [
           "**/*-lock.json"
         ];
-        plugins = [ "https://plugins.dprint.dev/markdown-0.20.0.wasm" ];
+        plugins = [ "${pkgs.dprint-plugins.dprint-plugin-markdown}/plugin.wasm" ];
       };
     };
     git = {
@@ -75,7 +76,7 @@ in
     };
     ssh = {
       enable = true;
-      matchBlocks =
+      settings =
         let
           idkey = user: {
             inherit user;
@@ -96,7 +97,18 @@ in
       enable = true;
       enableScDaemon = false;
       pinentry.package =
-        if pkgs.stdenv.hostPlatform.isDarwin then pkgs.pinentry_mac else pkgs.pinentry-curses;
+        let
+          waylandEnable =
+            config.wayland.windowManager.sway.enable || config.wayland.windowManager.hyprland.enable;
+        in
+        if pkgs.stdenv.hostPlatform.isDarwin then
+          pkgs.pinentry_mac
+        else if osConfig.profile.specialisations.work.simplerisk.indicator then
+          pkgs.pinentry-gnome3
+        else if waylandEnable then
+          pkgs.pinentry-rofi
+        else
+          pkgs.pinentry-curses;
     };
   };
 }

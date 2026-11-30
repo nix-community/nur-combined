@@ -53,6 +53,8 @@ in
         # CLI
         awscli2
         aws-mfa
+        github-cli
+        simplerisk-assume-role
         ssm-session-manager-plugin
       ]
       ++ (lib.optionals hostPlatform.isLinux [
@@ -60,13 +62,31 @@ in
         slack
       ]);
     programs = {
+      claude-code =
+        let
+          settings = import "${self}/home/users/bjorn/settings/ai.nix" { inherit inputs config lib; };
+        in
+        {
+          inherit (settings)
+            hooksDir
+            rulesDir
+            plugins
+            settings
+            ;
+          enable = true;
+        };
       firefox.profiles = lib.mkForce (
         firefoxSettings.defaultProfiles // { work = firefoxSettings.profiles.simplerisk; }
       );
       ssh = {
         enable = true;
-        matchBlocks = ssmSettings;
+        settings = ssmSettings;
       };
+    };
+    sops.secrets."tokens/jenkins" = {
+      sopsFile = "${self}/home/users/bjorn/secrets.yaml";
+      mode = "0600";
+      path = "${config.home.homeDirectory}/.jenkins";
     };
   };
 }

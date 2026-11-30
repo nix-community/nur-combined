@@ -10,6 +10,7 @@ let
   inherit (inputs) self;
   profiles = localLib.getNixFiles "${self}/home/users/bjorn/profiles/" [
     "workstation"
+    "music"
     "starship"
     "zsh"
   ];

@@ -19,7 +19,6 @@ in
 
     ./profiles/dev.nix
     ./profiles/fish.nix
-    ./profiles/gpodder.nix
     ./profiles/helix.nix
   ];
 

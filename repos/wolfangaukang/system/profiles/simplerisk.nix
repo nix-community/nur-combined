@@ -12,6 +12,7 @@ in
   imports = [ ./cinnamon.nix ];
   profile = {
     predicates.unfreePackages = [
+      "claude-code"
       "Oracle_VirtualBox_Extension_Pack"
       "slack"
       "virtualbox-extpack"
@@ -31,7 +32,7 @@ in
         enableExtensionPack = true;
         vboxusersGroupMembers = [ "bjorn" ];
       };
-      # vmware.enable = true;
+      #vmware.enable = true;
     };
   };
   services.qbittorrent.enable = mkForce false;

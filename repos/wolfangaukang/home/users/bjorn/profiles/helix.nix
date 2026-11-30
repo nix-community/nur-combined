@@ -10,7 +10,7 @@ let
     bash-language-server
     dprint
     marksman
-    nil
+    nixd
     nixfmt
     rumdl
     taplo
@@ -27,9 +27,8 @@ in
       language-server = {
         bash-language-server.command = getExe bash-language-server;
         marksman.command = getExe marksman;
-        nil = {
-          command = getExe nil;
-          config.nil.nix.flake.autoArchive = true;
+        nixd = {
+          command = getExe nixd;
         };
         rumdl = {
           command = getExe rumdl;

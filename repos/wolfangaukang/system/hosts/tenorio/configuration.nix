@@ -28,6 +28,7 @@
     ];
   };
   networking.localHostName = hostname;
+  profile.predicates.unfreePackages = [ "reaper" ];
   programs = {
     fish.enable = lib.mkForce false;
     zsh.enable = true;

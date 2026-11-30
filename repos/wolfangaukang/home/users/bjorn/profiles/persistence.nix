@@ -7,31 +7,21 @@
 
 let
   generatePaths = prefix: pathsList: map (dir: "${prefix}/${dir}") pathsList;
-  common_config_dirs = generatePaths ".config/" (
-    lib.importJSON "${inputs.self}/home/users/bjorn/misc/persistence/common_config_dirs.json"
-  );
-  work_config_dirs = generatePaths ".config/" (
-    lib.importJSON "${inputs.self}/home/users/bjorn/misc/persistence/work_config_dirs.json"
-  );
-  common_dirs = lib.importJSON "${inputs.self}/home/users/bjorn/misc/persistence/common_dirs.json";
+  persistence_file = lib.importJSON "${inputs.self}/home/users/bjorn/misc/persistence.json";
+  directories = persistence_file.directories;
+  files = persistence_file.files;
 in
 {
   home.persistence."/mnt/persist" = {
     directories =
-      common_config_dirs
-      ++ common_dirs
-      ++ (lib.optionals config.personaj.work.simplerisk.enable (work_config_dirs ++ [ ".aws" ]));
+      directories."base"."common"
+      ++ (generatePaths ".config/" directories."config"."common")
+      ++ (lib.optionals config.personaj.work.simplerisk.enable (
+        directories."base"."work" ++ (generatePaths ".config/" directories."config"."work")
+      ));
     files =
-      let
-        configFiles = generatePaths ".config" [
-          "mimeapps.list"
-          "QtProject.conf"
-        ];
-      in
-      configFiles
-      ++ [
-        ".wallpaper.jpg"
-        ".lock.jpg"
-      ];
+      files."base"."common"
+      ++ (generatePaths ".config/" files."config"."common")
+      ++ (lib.optionals config.personaj.work.simplerisk.enable files."base"."work");
   };
 }

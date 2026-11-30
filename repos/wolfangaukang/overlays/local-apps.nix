@@ -15,4 +15,6 @@ final: prev: {
   #upwork-require = prev.callPackage ../pkgs/applications/misc/upwork {};
   burpsuite = prev.callPackage ../pkgs/burpsuite/ce.nix { };
   mudita-center = prev.callPackage ../pkgs/mudita-center { };
+  simplerisk-assume-role = prev.python3Packages.callPackage ../pkgs/simplerisk-assume-role { };
+  tal-chorus-lx = prev.callPackage ../pkgs/tal-chorus-lx { };
 }

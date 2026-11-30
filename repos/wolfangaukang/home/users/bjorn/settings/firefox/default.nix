@@ -116,7 +116,7 @@ let
       search = settings.search;
       id = 2;
       name = "SimpleRisk";
-      extensions.packages = base.extensions ++ (with firefox-addons; [ keybase ]);
+      extensions.packages = base.extensions;
       settings = base.settings;
     };
   };

@@ -1,0 +1,71 @@
+{
+  "directories": {
+    "base": {
+      "common": [
+        ".cache/nix-index",
+        ".gnupg",
+        ".local",
+        ".ssh",
+        ".thunderbird",
+        "Aparatoj",
+        "Biblioteko",
+        "Bildujo",
+        "Dokumentujo",
+        "Elsxutujo",
+        "Projektujo",
+        "Screenshots",
+        "Utilecoj"
+      ],
+      "work": [
+        ".claude",
+        ".aws"
+      ]
+    },
+    "config": {
+      "common": [
+        "ardour9",
+        "BraveSoftware",
+        "calibre",
+        "dconf",
+        "fish",
+        "jj",
+        "Joplin",
+        "joplin-desktop",
+        "keepassxc",
+        "mozilla",
+        "news-flash",
+        "pulse",
+        "pulumi",
+        "sops",
+        "syncthing"
+      ],
+      "work": [
+        "keybase",
+        "Keybase",
+        "remmina",
+        "Slack",
+        "cinnamon",
+        "menus",
+        "gh",
+        "nemo"
+      ]
+    }
+  },
+  "files": {
+    "base": {
+      "common": [
+        ".wallpaper.jpg",
+        ".lock.jpg"
+      ],
+      "work": [
+        ".claude.json"
+      ]
+    },
+    "config": {
+      "common": [
+        "mimeapps.list",
+        "QtProject.conf"
+      ]
+    }
+  }
+}

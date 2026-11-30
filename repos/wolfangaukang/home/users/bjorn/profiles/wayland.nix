@@ -116,8 +116,6 @@ in
   };
   services = {
     fnott.enable = isWaylandWMEnabled; # TODO: Customize Fnott
-    # TODO: Kanshi https://sourcegraph.com/github.com/nix-community/home-manager@a561ad6ab38578c812cc9af3b04f2cc60ebf48c9/-/blob/tests/modules/services/kanshi/basic-configuration.nix?L3:14-3:20
-    kanshi.enable = isWaylandWMEnabled;
     swayidle = {
       enable = isWaylandWMEnabled;
       events = {

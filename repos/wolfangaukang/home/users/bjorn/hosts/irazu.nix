@@ -12,6 +12,7 @@ let
   inherit (inputs) self;
   displays = lib.importJSON "${self}/misc/displays.json";
   profiles = localLib.getNixFiles "${self}/home/users/bjorn/profiles/" [
+    "music"
     "sway"
     "workstation"
   ];
@@ -24,7 +25,6 @@ in
 
   home = {
     packages = with pkgs; [
-      gimp
       musescore
     ];
     persistence."/mnt/performance".directories = [

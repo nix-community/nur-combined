@@ -16,6 +16,8 @@ in
   npm-groovy-lint = callPackage ./npm-groovy-lint {
     java = pkgs.jdk17; # default version installed
   };
+  simplerisk-assume-role = callPythonPackage ./simplerisk-assume-role { };
+  tal-chorus-lx = callPackage ./tal-chorus-lx { };
   upwork-wayland = callPythonPackage ./upwork-wayland { };
   xmouseless = callPackage ./xmouseless { };
 }

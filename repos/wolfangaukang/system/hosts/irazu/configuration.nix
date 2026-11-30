@@ -10,6 +10,7 @@
 
 let
   profiles = localLib.getNixFiles "${inputs.self}/system/profiles/" [
+    "ardour"
     "workstation"
     "sway"
   ];
@@ -23,13 +24,17 @@ in
     ./hardware-configuration.nix
   ];
 
-  boot.kernelPackages = pkgs.linuxKernel.packages.linux_6_18;
+  boot.kernelPackages = pkgs.linuxKernel.packages.linux_7_3;
   networking.hostName = hostname;
   nixpkgs = {
     inherit overlays;
     hostPlatform = lib.mkDefault "x86_64-linux";
   };
   profile = {
+    predicates.unfreePackages = [
+      "reaper"
+      "tal-chorus-lx"
+    ];
     moonlander = {
       enable = true;
       ignoreLayoutSettings = true;

@@ -50,36 +50,40 @@ in
   };
 
   services = {
-    kanshi.settings =
-      let
-        kanshiDisplays = localLib.getKanshiDisplays;
-      in
-      [
-        {
-          profile = {
-            name = "basico";
-            outputs = [ kanshiDisplays.arenal ];
-          };
-        }
-        {
-          profile = {
-            name = "sala";
-            outputs = [
-              (kanshiDisplays.arenal // { position = "0,${displays.sala.y}"; })
-              (kanshiDisplays.sala // { position = "0,0"; })
-            ];
-          };
-        }
-        {
-          profile = {
-            name = "ofi";
-            outputs = [
-              (kanshiDisplays.arenal // { position = "${displays.ofi.x},0"; })
-              (kanshiDisplays.ofi // { position = "0,0"; })
-            ];
-          };
-        }
-      ];
+    # TODO: Kanshi https://sourcegraph.com/github.com/nix-community/home-manager@a561ad6ab38578c812cc9af3b04f2cc60ebf48c9/-/blob/tests/modules/services/kanshi/basic-configuration.nix?L3:14-3:20
+    kanshi = {
+      enable = config.wayland.windowManager.sway.enable || config.wayland.windowManager.hyprland.enable;
+      settings =
+        let
+          kanshiDisplays = localLib.getKanshiDisplays;
+        in
+        [
+          {
+            profile = {
+              name = "basico";
+              outputs = [ kanshiDisplays.arenal ];
+            };
+          }
+          {
+            profile = {
+              name = "sala";
+              outputs = [
+                (kanshiDisplays.arenal // { position = "0,${displays.sala.y}"; })
+                (kanshiDisplays.sala // { position = "0,0"; })
+              ];
+            };
+          }
+          {
+            profile = {
+              name = "ofi";
+              outputs = [
+                (kanshiDisplays.arenal // { position = "${displays.ofi.x},0"; })
+                (kanshiDisplays.ofi // { position = "0,0"; })
+              ];
+            };
+          }
+        ];
+    };
     swayidle.timeouts = [
       {
         timeout = 600;

@@ -6,7 +6,7 @@
 {
   programs.chromium = {
     enable = true;
-    package = pkgs.brave;
+    package = pkgs.chromium;
     extensions = [
       "cjpalhdlnbpafiamejdnhcphjbkeiagm" # uBlock Origin
       "pkehgijcmpdhfbdbbnkijodmdjhbjlgp" # Privacy Badger
