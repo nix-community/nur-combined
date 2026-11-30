@@ -305,10 +305,12 @@ stdenv.mkDerivation (finalAttrs: {
   postFixup = ''
     echo "Checking for references to $NIX_STORE in Darling root..."
 
-    # Upstream now installs the host (Linux ELF) ld64 as the CLT linker, so,
-    # like mldr, it legitimately links against the Nix store.
+    # The Linux binfmt helper and the host CLT linker legitimately link
+    # against the Nix store, as does mldr.
     storeRefs=$(grep -rl --exclude=mldr --exclude=darpath "$NIX_STORE" $out/libexec/darling \
-      | grep -vxF "$out/libexec/darling/Library/Developer/DarlingCLT/usr/bin/ld" || true)
+      | grep -vxF \
+        -e "$out/libexec/darling/bin/darling-binfmt" \
+        -e "$out/libexec/darling/Library/Developer/DarlingCLT/usr/bin/ld" || true)
 
     if [[ -n $storeRefs ]]; then
       echo "$storeRefs"

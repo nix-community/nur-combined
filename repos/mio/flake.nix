@@ -18,7 +18,7 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
   inputs.claude-desktop-src = {
-    url = "github:aaddrick/claude-desktop-debian/v3.3.20+claude6.28899.6";
+    url = "github:aaddrick/claude-desktop-debian/v3.3.21+claude6.28899.6";
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
   };
