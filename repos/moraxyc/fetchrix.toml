@@ -404,6 +404,11 @@ fetch = { type = "url", url = "https://github.com/AimesSoft/NipaPlay-Reload/rele
 version = { source = "npm", name = "node-addon-api" }
 fetch = { type = "url", url = "https://registry.npmjs.org/node-addon-api/-/node-addon-api-{version}.tgz" }
 
+[packages.nvdriver]
+version = { source = "git", url = "https://github.com/QuixiAI/nvdriver.git", unstable = { stable = { source = "github-tag", repo = "QuixiAI/nvdriver", strip_prefix = "v" } } }
+transform = ["strip-v"]
+fetch = { type = "github", repo = "QuixiAI/nvdriver", rev = "{version}" }
+
 [packages.nyanpasu-service]
 version = { source = "github-release", repo = "libnyanpasu/nyanpasu-service" }
 transform = ["strip-v"]

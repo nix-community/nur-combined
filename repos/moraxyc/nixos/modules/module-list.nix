@@ -1,5 +1,6 @@
 [
   # keep-sorted start case=no numeric=yes
+  ./hardware/nvdriver.nix
   ./programs/clash-nyanpasu.nix
   ./programs/deepseek-harness.nix
   ./security/ensure-pcr.nix

@@ -787,6 +787,19 @@
       },
       "fingerprint": "sha256-LsWfb8z+5z1SAqXqQMnBx1geI/uFqBeNcU1pRnqrEa8="
     },
+    "nvdriver": {
+      "version": "0.1.0-unstable-2026-11-29",
+      "rawVersion": "c69af41f1ba6f8b6cf149858327d582ce6dfe28b",
+      "date": "2026-11-29",
+      "src": {
+        "fetcher": "github",
+        "owner": "QuixiAI",
+        "repo": "nvdriver",
+        "rev": "c69af41f1ba6f8b6cf149858327d582ce6dfe28b",
+        "hash": "sha256-pshh435+I3L0Z281jYUAaK6PpTOW0v1ZY2fJQsyaFp4="
+      },
+      "fingerprint": "sha256-4TtwzEIjpEFc/ZXTzBIiH+kTKM1ltiC3zD+TqqQFsq8="
+    },
     "nyanpasu-service": {
       "version": "2.0.4",
       "rawVersion": "v2.0.4",

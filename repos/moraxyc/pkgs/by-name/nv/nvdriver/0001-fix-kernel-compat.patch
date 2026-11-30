@@ -1,0 +1,216 @@
+diff --git a/kernel-open/nvidia/diagnostic.c b/kernel-open/nvidia/diagnostic.c
+index 21bde45..53bd16b 100644
+--- a/kernel-open/nvidia/diagnostic.c
++++ b/kernel-open/nvidia/diagnostic.c
+@@ -183,7 +183,7 @@ static const struct file_operations nv_rs_operations = {
+ #ifdef CONFIG_COMPAT
+     .compat_ioctl = nv_rs_compat_ioctl,
+ #endif
+-    .llseek = no_llseek,
++    .llseek = noop_llseek,
+ };
+ static struct miscdevice nv_rs_control = {
+     .minor = MISC_DYNAMIC_MINOR, .name = "nvidia-rsctl",
+diff --git a/kernel-open/nvidia/dmabuf_p2p.c b/kernel-open/nvidia/dmabuf_p2p.c
+index 44da0e4..d53d820 100644
+--- a/kernel-open/nvidia/dmabuf_p2p.c
++++ b/kernel-open/nvidia/dmabuf_p2p.c
+@@ -16,7 +16,9 @@
+ #include <linux/version.h>
+ #include "dmabuf_p2p.h"
+ 
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 16, 0)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
++MODULE_IMPORT_NS("DMA_BUF");
++#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 16, 0)
+ MODULE_IMPORT_NS(DMA_BUF);
+ #endif
+ 
+diff --git a/kernel-open/nvidia/gpu_owner.c b/kernel-open/nvidia/gpu_owner.c
+index 6fd242e..b0b962d 100644
+--- a/kernel-open/nvidia/gpu_owner.c
++++ b/kernel-open/nvidia/gpu_owner.c
+@@ -557,7 +557,7 @@ static int open_gpu(struct inode *inode, struct file *file)
+ static const struct file_operations gpu_open_operations = {
+     .owner = THIS_MODULE,
+     .open = open_gpu,
+-    .llseek = no_llseek,
++    .llseek = noop_llseek,
+ };
+ 
+ int nv_rs_gpu_owner_register_open(struct nv_rs_gpu_owner *owner)
+diff --git a/kernel-open/nvidia/irq_adapter.c b/kernel-open/nvidia/irq_adapter.c
+index 597f4fb..ea1fdc0 100644
+--- a/kernel-open/nvidia/irq_adapter.c
++++ b/kernel-open/nvidia/irq_adapter.c
+@@ -4,6 +4,9 @@
+ #include "irq_mock.h"
+ #else
+ #include <linux/pci.h>
++#ifndef PCI_IRQ_LEGACY
++#define PCI_IRQ_LEGACY PCI_IRQ_INTX
++#endif
+ #include <linux/interrupt.h>
+ #include <linux/slab.h>
+ #include <linux/mutex.h>
+diff --git a/kernel-open/nvidia/nano_timer_adapter.c b/kernel-open/nvidia/nano_timer_adapter.c
+index dfccfbd..866bb96 100644
+--- a/kernel-open/nvidia/nano_timer_adapter.c
++++ b/kernel-open/nvidia/nano_timer_adapter.c
+@@ -5,6 +5,7 @@
+ #include <linux/hrtimer.h>
+ #include <linux/ktime.h>
+ #include <linux/timer.h>
++#include <linux/version.h>
+ #include <linux/jiffies.h>
+ #include <linux/mutex.h>
+ #include <linux/spinlock.h>
+@@ -38,7 +39,11 @@ static enum hrtimer_restart fire(struct hrtimer *timer)
+ }
+ static void fire_jiffy(struct timer_list *timer)
+ {
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0)
++    struct nv_rs_nano_timer *owner=timer_container_of(owner,timer,jiffy_timer);
++#else
+     struct nv_rs_nano_timer *owner=from_timer(owner,timer,jiffy_timer);
++#endif
+     owner->callback(owner->payload);
+ }
+ static int create(nv_rs_nano_callback callback,void *payload,
+@@ -56,7 +61,11 @@ static int create(nv_rs_nano_callback callback,void *payload,
+     owner->callback=callback;owner->payload=payload;
+     owner->jiffy=jiffy;
+     if(jiffy)timer_setup(&owner->jiffy_timer,fire_jiffy,0);
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 15, 0)
++    else {hrtimer_setup(&owner->timer,fire,CLOCK_MONOTONIC,HRTIMER_MODE_REL);}
++#else
+     else {hrtimer_init(&owner->timer,CLOCK_MONOTONIC,HRTIMER_MODE_REL);owner->timer.function=fire;}
++#endif
+     *out=owner;return 0;
+ }
+ int nv_rs_nano_create(nv_rs_nano_callback callback,void *payload,struct nv_rs_nano_timer **out)
+diff --git a/kernel-open/nvidia/pci_adapter.c b/kernel-open/nvidia/pci_adapter.c
+index 99eb36a..4db6726 100644
+--- a/kernel-open/nvidia/pci_adapter.c
++++ b/kernel-open/nvidia/pci_adapter.c
+@@ -169,7 +169,7 @@ int nv_rs_pci_open(struct pci_dev *pdev, struct nv_rs_pci **out)
+                 pci_release_resource(pdev, bar1);
+                 pci_release_resource(pdev, bar3);
+                 for (;;) {
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0) || defined(UTS_UBUNTU_RELEASE_ABI)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0) || defined(UTS_UBUNTU_RELEASE_ABI)
+                     r = pci_resize_resource(pdev, bar1, requested, 0);
+ #else
+                     r = pci_resize_resource(pdev, bar1, requested);
+@@ -189,7 +189,7 @@ int nv_rs_pci_open(struct pci_dev *pdev, struct nv_rs_pci **out)
+                 if ((pci_resource_flags(pdev, bar1) & IORESOURCE_UNSET) ||
+                     (pci_resource_flags(pdev, bar3) & IORESOURCE_UNSET)) {
+                     if (requested != old_size) {
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0) || defined(UTS_UBUNTU_RELEASE_ABI)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0) || defined(UTS_UBUNTU_RELEASE_ABI)
+                         (void)pci_resize_resource(pdev, bar1, old_size, 0);
+ #else
+                         (void)pci_resize_resource(pdev, bar1, old_size);
+diff --git a/kernel-open/nvidia/rmapi_node.c b/kernel-open/nvidia/rmapi_node.c
+index f0cc82a..749eb60 100644
+--- a/kernel-open/nvidia/rmapi_node.c
++++ b/kernel-open/nvidia/rmapi_node.c
+@@ -1077,24 +1077,24 @@ static int nv_rs_rmapi_mmap(struct file *file, struct vm_area_struct *vma)
+         if (!size || size > mapping->io_bytes)
+             return -ERANGE;
+         if (!(mapping->protection & 2)) {
+-            vma->vm_flags &= ~(VM_WRITE | VM_MAYWRITE);
++            vm_flags_clear(vma, VM_WRITE | VM_MAYWRITE);
+             vma->vm_page_prot = vm_get_page_prot(vma->vm_flags);
+         }
+         if (mapping->caching == 2)
+             vma->vm_page_prot = pgprot_writecombine(vma->vm_page_prot);
+         else
+             vma->vm_page_prot = pgprot_noncached(vma->vm_page_prot);
+-        vma->vm_flags |= VM_IO | VM_PFNMAP | VM_DONTEXPAND | VM_DONTDUMP;
++        vm_flags_set(vma, VM_IO | VM_PFNMAP | VM_DONTEXPAND | VM_DONTDUMP);
+         return remap_pfn_range(vma, vma->vm_start, mapping->io_phys >> PAGE_SHIFT,
+                                size, vma->vm_page_prot);
+     }
+     if (mapping->page_index + pages > mapping->alloc->count)
+         return -ERANGE;
+     if (!(mapping->protection & 2)) {
+-        vma->vm_flags &= ~(VM_WRITE | VM_MAYWRITE);
++        vm_flags_clear(vma, VM_WRITE | VM_MAYWRITE);
+         vma->vm_page_prot = vm_get_page_prot(vma->vm_flags);
+     }
+-    vma->vm_flags |= VM_DONTEXPAND | VM_DONTDUMP;
++    vm_flags_set(vma, VM_DONTEXPAND | VM_DONTDUMP);
+     vma->vm_ops = &nv_rs_rmapi_vm_operations;
+     for (index = mapping->page_index; index < mapping->page_index + pages; index++) {
+         /* On failure the caller removes the area and with it the pages inserted so far. */
+@@ -1123,7 +1123,7 @@ static const struct file_operations nv_rs_rmapi_operations = {
+     .compat_ioctl = nv_rs_rmapi_compat_ioctl,
+ #endif
+     .mmap = nv_rs_rmapi_mmap, .poll = nv_rs_rmapi_poll,
+-    .llseek = no_llseek,
++    .llseek = noop_llseek,
+ };
+ static const struct file_operations nv_rs_rmapi_gpu_operations = {
+     .owner = THIS_MODULE, .open = nv_rs_rmapi_gpu_open_file, .release = nv_rs_rmapi_release,
+@@ -1132,7 +1132,7 @@ static const struct file_operations nv_rs_rmapi_gpu_operations = {
+     .compat_ioctl = nv_rs_rmapi_compat_ioctl,
+ #endif
+     .mmap = nv_rs_rmapi_mmap, .poll = nv_rs_rmapi_poll,
+-    .llseek = no_llseek,
++    .llseek = noop_llseek,
+ };
+ static struct miscdevice nv_rs_rmapi_device = {
+     .minor = MISC_DYNAMIC_MINOR, .name = "nvidia-rs-rmapi-ctl",
+diff --git a/kernel-open/nvidia/rom_fw_adapter.c b/kernel-open/nvidia/rom_fw_adapter.c
+index 33f5f58..2647702 100644
+--- a/kernel-open/nvidia/rom_fw_adapter.c
++++ b/kernel-open/nvidia/rom_fw_adapter.c
+@@ -181,7 +181,11 @@ int nv_rs_rom_fw_allocate(struct nv_rs_rom_fw *c, u64 token)
+     if (!d || d->page) { mutex_unlock(&c->lock); return -EINVAL; }
+     if (nv_rs_pci_is_removed(c->pci)) { mutex_unlock(&c->lock); return -ENODEV; }
+     d->order = get_order(max_t(u64, d->spec.bytes, c->alignment));
++#ifdef MAX_PAGE_ORDER
++    if (d->order > MAX_PAGE_ORDER) { mutex_unlock(&c->lock); return -ENOMEM; }
++#else
+     if (d->order >= MAX_ORDER) { mutex_unlock(&c->lock); return -ENOMEM; }
++#endif
+     d->allocated = PAGE_SIZE << d->order;
+     d->page = alloc_pages(GFP_KERNEL | __GFP_ZERO, d->order);
+     if (!d->page) { mutex_unlock(&c->lock); return -ENOMEM; }
+diff --git a/kernel-open/nvidia/uvm_node.c b/kernel-open/nvidia/uvm_node.c
+index 13bddab..3024a6a 100644
+--- a/kernel-open/nvidia/uvm_node.c
++++ b/kernel-open/nvidia/uvm_node.c
+@@ -324,7 +324,7 @@ static int nv_rs_uvm_mmap(struct file *file, struct vm_area_struct *vma)
+         return -EBADFD;
+     shared_rw = (vma->vm_flags & (VM_SHARED | VM_READ | VM_WRITE)) ==
+                 (VM_SHARED | VM_READ | VM_WRITE);
+-    vma->vm_flags |= VM_MIXEDMAP | VM_DONTEXPAND | VM_DONTCOPY;
++    vm_flags_set(vma, VM_MIXEDMAP | VM_DONTEXPAND | VM_DONTCOPY);
+     vma->vm_ops = &nv_rs_uvm_vm_ops;
+ 
+     if (mutex_lock_interruptible(&nv_rs_uvm_lock))
+@@ -349,7 +349,7 @@ static const struct file_operations nv_rs_uvm_fops = {
+ #ifdef CONFIG_COMPAT
+     .compat_ioctl = nv_rs_uvm_compat_ioctl,
+ #endif
+-    .llseek = no_llseek,
++    .llseek = noop_llseek,
+ };
+ 
+ static struct miscdevice nv_rs_uvm_device = {
+diff --git a/kernel-open/uvm_bridge/nv_uvm_abi.h b/kernel-open/uvm_bridge/nv_uvm_abi.h
+index f2f9b1d..f72ff37 100644
+--- a/kernel-open/uvm_bridge/nv_uvm_abi.h
++++ b/kernel-open/uvm_bridge/nv_uvm_abi.h
+@@ -64,7 +64,9 @@
+ #include <linux/mutex.h>
+ #include <linux/reset.h>
+ #include <linux/gpio.h>
++#if defined(__has_include) && __has_include(<linux/of_gpio.h>)
+ #include <linux/of_gpio.h>
++#endif
+ #include <linux/of_device.h>
+ #include <linux/of_platform.h>
+ #include <linux/interconnect.h>
