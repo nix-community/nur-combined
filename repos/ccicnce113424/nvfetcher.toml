@@ -137,10 +137,6 @@ src.github = "nekotrix/SVT-AV1-Essential"
 fetch.github = "juliobbv-p/svt-av1-hdr"
 src.github_tag = "juliobbv-p/svt-av1-hdr"
 
-[uosc-danmaku]
-fetch.github = "Tony15246/uosc_danmaku"
-src.github = "Tony15246/uosc_danmaku"
-
 [uosc-danmaku-git]
 fetch.github = "Tony15246/uosc_danmaku"
 src.git = "https://github.com/Tony15246/uosc_danmaku"

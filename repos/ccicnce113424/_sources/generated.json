@@ -669,27 +669,6 @@
         },
         "version": "v4.3.1"
     },
-    "uosc-danmaku": {
-        "cargoLock": null,
-        "date": null,
-        "extract": null,
-        "name": "uosc-danmaku",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "deepClone": false,
-            "fetchSubmodules": false,
-            "leaveDotGit": false,
-            "name": null,
-            "owner": "Tony15246",
-            "repo": "uosc_danmaku",
-            "rev": "v2.1.0",
-            "sha256": "sha256-07J+kNj8wkoLn0bWbER1/xoiT1+60sAziKGivy1/X04=",
-            "sparseCheckout": [],
-            "type": "github"
-        },
-        "version": "v2.1.0"
-    },
     "uosc-danmaku-git": {
         "cargoLock": null,
         "date": "2026-11-25",

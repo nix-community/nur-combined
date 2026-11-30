@@ -418,17 +418,6 @@
       sha256 = "sha256-GmTXVO6otyhUtpvlwwWn4eWWwcvS7ba86vn+AN0qovk=";
     };
   };
-  uosc-danmaku = {
-    pname = "uosc-danmaku";
-    version = "v2.1.0";
-    src = fetchFromGitHub {
-      owner = "Tony15246";
-      repo = "uosc_danmaku";
-      rev = "v2.1.0";
-      fetchSubmodules = false;
-      sha256 = "sha256-07J+kNj8wkoLn0bWbER1/xoiT1+60sAziKGivy1/X04=";
-    };
-  };
   uosc-danmaku-git = {
     pname = "uosc-danmaku-git";
     version = "74ade6cbed91bd58aee219010ded9d96598262cf";

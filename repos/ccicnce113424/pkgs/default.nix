@@ -237,18 +237,10 @@ lib.makeScope pkgs.newScope (
 
     udfclient = self.callPackage ./udfclient/package.nix { };
 
-    uosc-danmaku-git =
-      let
-        sources = fetchedSrc.uosc-danmaku-git;
-      in
-      pkgs.mpvScripts.uosc-danmaku.overrideAttrs (prev: {
-        inherit (sources) src;
-        version = unstableVersion sources prev.version;
-        passthru = (prev.passthru or { }) // {
-          # Versions are tracked by nvfetcher (`just nvf`); the inherited updater does not apply.
-          updateScript = null;
-        };
-      });
+    uosc-danmaku-git = pkgs.mpvScripts.callPackage ./uosc-danmaku-git/default.nix rec {
+      sources = fetchedSrc.uosc-danmaku-git;
+      version = unstableVersion sources pkgs.mpvScripts.uosc-danmaku.version;
+    };
 
     waywallen-bin = self.callPackage ./waywallen-bin rec {
       sources = fetchedSrc.waywallen-bin;
