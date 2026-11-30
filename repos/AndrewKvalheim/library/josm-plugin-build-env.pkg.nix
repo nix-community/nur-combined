@@ -25,7 +25,7 @@ let
 in
 {
   pname = "josm-plugin-build-env";
-  versionLegacy = "36531"; # TODO: Can this be derived from `pkgs.josm`?
+  versionLegacy = "36538"; # TODO: Can this be derived from `pkgs.josm`?
   versionTools = josm.version;
   version = "${josm-plugin-build-env.versionTools}-${josm-plugin-build-env.versionLegacy}";
   meta = {
@@ -51,15 +51,15 @@ in
   '';
 
   srcLegacyCommon = mkSrcLegacy "plugins/build-common.xml" "sha256-K3mCNh2GmZi9y7P7JzBUZsy2tf7rixzoL1/nyoY/ffU=";
-  srcLegacyDist = mkSrcLegacy "dist" "sha256-SuZSzrPjlorijR7lxgD4sMYdddJgzrcv9REXD/dWIBU=";
+  srcLegacyDist = mkSrcLegacy "dist" "sha256-jti6K3L4qO5oNw9pcZkWPNYQdRbRx4W8CV9XaKfFw3g=";
   srcLegacyTools = mkSrcLegacy "plugins/00_tools" "sha256-2HoDySGB1PXL4n/HsVO9H1BGAXhbaHCiUxA2tFXDlJE=";
   srcTools = fetchsvn {
     url = "https://josm.openstreetmap.de/svn/trunk/tools/";
     rev = josm-plugin-build-env.versionTools;
     ignoreExternals = true;
     hash = {
-      "19613" = "sha256-QVyVwS4hckTSI8/iFvawLqB83fcafTzKUlRd2FIo220=";
       "19678" = "sha256-6gqPdqpzvm0ZxFge+z9IcoT+dy+GOALlTwiNI82Ws2w=";
+      "19700" = "sha256-6gqPdqpzvm0ZxFge+z9IcoT+dy+GOALlTwiNI82Ws2w=";
     }."${josm-plugin-build-env.versionTools}" or fakeHash;
   };
 

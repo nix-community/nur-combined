@@ -108,6 +108,7 @@ in
         eval "$(${getExe gopass-await} "$@")"
       }
 
+      # require_allowed pending direnv 2.28 via NixOS 26.11
       eval "_original_$(declare -f use_nix)"
       use_nix() {
         if (( $# == 0 )); then

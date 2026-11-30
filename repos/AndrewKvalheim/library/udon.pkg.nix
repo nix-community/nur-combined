@@ -4,6 +4,7 @@
 , lib
 , python3Packages
 , testers
+, versionCheckHook
 , writeScriptBin
 
   # Dependencies
@@ -13,11 +14,10 @@
 let
   inherit (builtins) toFile;
   inherit (lib) getExe licenses;
-  inherit (python3Packages.python) sitePackages;
 in
 python3Packages.buildPythonApplication (udon: {
   pname = "udon";
-  version = "0.064";
+  version = "0.066";
   meta = {
     description = "Network messaging library and tools";
     homepage = "https://github.com/treedavies/udon";
@@ -31,20 +31,40 @@ python3Packages.buildPythonApplication (udon: {
     owner = "treedavies";
     repo = "udon";
     rev = "refs/tags/udon-v${udon.version}";
-    hash = "sha256-bdSLe3TwRh8lrrwXauAENmdIY3nacdktBoJRpN9Ufco=";
+    hash = "sha256-1QRyDmRzmKcQxFwAtej+RXKRku9ESozV2GzO50mLJJg=";
   };
 
   patches = [
     (toFile "process-name.patch" ''
       Stabilize identity of process for detection by self test
 
-      --- a/src/udon
-      +++ b/src/udon
-      @@ -421,2 +421,4 @@
+      --- a/src/udon/udon.py
+      +++ b/src/udon/udon.py
+      @@ -517,2 +517,4 @@
        if __name__ == '__main__':
       +	import setproctitle
       +	setproctitle.setproctitle("udon") # Referenced by `is_udon_server_running`
        
+    '')
+    (toFile "configure-setuptools.patch" ''
+      --- a/pyproject.toml
+      +++ b/pyproject.toml
+      @@ -3,4 +3,8 @@
+       build-backend = "setuptools.build_meta"
+      
+      +[tool.setuptools]
+      +package-dir = { "" = "src/udon" }
+      +script-files = ["src/udon/udon.py"] # Pending `project.scripts`
+      +
+       [project]
+       name = "udon"
+    '')
+    (toFile "fix-typo.patch" ''
+      --- a/src/udon/udon.py
+      +++ b/src/udon/udon.py
+      @@ -454 +454 @@
+      -def do_show_channel(channel: self):
+      +def do_show_channel(channel):
     '')
   ];
 
@@ -56,37 +76,28 @@ python3Packages.buildPythonApplication (udon: {
     setproctitle
   ];
 
-  format = "other";
+  format = "pyproject";
   nativeBuildInputs = with python3Packages; [
     grpcio-tools
   ];
   propagatedBuildInputs = [
     openssl
   ];
-  buildPhase = ''
-    runHook preBuild
-
+  preBuild = ''
     python-grpc-tools-protoc \
-      --proto_path='src' \
-      --python_out='src' \
-      --grpc_python_out='src' \
-      'src/udon.proto'
-
-    runHook postBuild
+      --proto_path='src/udon' \
+      --python_out='src/udon' \
+      --grpc_python_out='src/udon' \
+      'src/udon/udon.proto'
   '';
 
-  installPhase = ''
-    runHook preInstall
-
-    install -D --target-directory "$out/bin" \
-      'src/udon'
-    install -D --target-directory "$out/${sitePackages}" --mode '644' \
-      'src/'*'.py'
-
-    runHook postInstall
+  postInstall = ''
+    mv "$out/bin/udon"{.py,}
   '';
 
   pythonImportsCheck = [ "libudon" "udon_init" "test_libudon" ];
+  nativeCheckInputs = [ versionCheckHook ]; # Pending nixos/nixpkgs#420531
+  versionCheckProgram = "${placeholder "out"}/bin/${udon.meta.mainProgram}";
 
   passthru.tests = {
     libudon = testers.nixosTest {

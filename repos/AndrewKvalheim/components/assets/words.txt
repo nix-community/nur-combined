@@ -240,6 +240,7 @@ cjs
 clades
 cladogram
 Clallam
+ClamAV
 cleartext
 Clenshaw
 CLI
