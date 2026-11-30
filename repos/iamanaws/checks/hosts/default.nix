@@ -20,9 +20,13 @@ let
   checkHost =
     host:
     let
-      systemConfig = inputs.self.${host.backend + "Configurations"}.${host.name};
+      systemConfig =
+        if host.hostConfig.isDarwin then
+          inputs.self.darwinConfigurations.${host.name}
+        else
+          inputs.self.nixosConfigurations.${host.name};
       systemDerivation =
-        if host.backend == "darwin" then systemConfig.system else systemConfig.config.system.build.toplevel;
+        if host.hostConfig.isDarwin then systemConfig.system else systemConfig.config.system.build.toplevel;
       enabledUsers = lib.filter (user: user.homeManager.enable) host.users;
       homeDerivations = map (
         user: inputs.self.homeConfigurations."${user.name}@${host.name}".activationPackage.drvPath

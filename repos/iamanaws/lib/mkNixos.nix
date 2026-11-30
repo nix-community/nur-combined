@@ -20,14 +20,14 @@ let
     hostConfig
     ;
   homeUsersRoot = inputs.self + "/home/users";
-  nixosModules = hostUtils.mkNixosModules (inputs.self + /nixos);
+  nixosModules = hostUtils.mkNixosModules (inputs.self + /os/nixos);
 
   hasHardware = builtins.pathExists (path + "/hardware.nix");
   hasDisko = builtins.pathExists (path + "/disko.nix");
 
   profileModulePath = import ./profileModule.nix {
     inherit lib name;
-    profilesDir = ../nixos/profiles;
+    profilesDir = ../os/nixos/profiles;
     inherit (device) profile;
   };
 
@@ -44,8 +44,8 @@ let
     {
       imports = [
         ./nixpkgs.nix
-        ../nixos/modules/device-options.nix
-        ../nixos/common
+        ./device-options.nix
+        ../os/nixos/common
       ];
 
       inherit device;
@@ -94,7 +94,7 @@ inputs.nixpkgs.lib.nixosSystem {
   specialArgs = {
     inherit inputs outputs userKeys;
     flakeRoot = inputs.self;
-    nixosRoot = inputs.self + /nixos;
+    nixosRoot = inputs.self + /os/nixos;
     homeRoot = inputs.self + /home;
     inherit homeUsersRoot;
     inherit hostConfig;

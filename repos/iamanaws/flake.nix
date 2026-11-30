@@ -31,6 +31,10 @@
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
     nix-flatpak.url = "github:gmodena/nix-flatpak";
 
+    #### OPENBSD ####
+
+    nix-openbsd.url = "github:iamanaws/nix-openbsd";
+
     #### DARWIN ####
 
     nix-darwin = {
@@ -72,13 +76,14 @@
 
       inherit (nixpkgs) lib;
       hostUtils = import ./lib/hostUtils.nix { inherit lib; };
-      hostRegistry = hostUtils.discoverHostRegistry inputs.self;
+      hostRegistry = hostUtils.discoverHostRegistry ./os;
+      userKeys = hostUtils.collectSshKeys hostRegistry;
 
-      mkNixos = import ./lib/mkNixos.nix {
-        inherit inputs outputs;
-        userKeys = hostUtils.collectSshKeys hostRegistry;
+      builders = {
+        linux = import ./lib/mkNixos.nix { inherit inputs outputs userKeys; };
+        openbsd = import ./lib/mkOpenbsd.nix { inherit inputs userKeys; };
+        darwin = import ./lib/mkDarwin.nix { inherit inputs outputs; };
       };
-      mkDarwin = import ./lib/mkDarwin.nix { inherit inputs outputs; };
       mkHome = import ./lib/mkHome.nix {
         inherit
           hostRegistry
@@ -89,7 +94,17 @@
           ;
       };
 
-      hostsFor = backend: hostRegistry.byBackend.${backend} or { };
+      configurationsFor =
+        hosts:
+        lib.foldl' (
+          configurations: host:
+          let
+            kernel = (lib.systems.elaborate host.device.system).parsed.kernel.name;
+            build = builders.${kernel} or (throw "No system builder for ${host.name} (${host.device.system})");
+          in
+          lib.attrsets.unionOfDisjoint configurations { ${host.name} = build { inherit host; }; }
+        ) { } hosts;
+      hosts = lib.groupBy (host: if host.hostConfig.isDarwin then "darwin" else "nixos") hostRegistry.all;
 
       pkgsFor = lib.genAttrs lib.systems.flakeExposed (
         system:
@@ -120,11 +135,8 @@
         tests = import ./tests { inherit pkgs; };
       });
 
-      ### NixOS Configurations ###
-      nixosConfigurations = lib.mapAttrs (_: host: mkNixos { inherit host; }) (hostsFor "nixos");
-
-      ### Darwin Configurations ###
-      darwinConfigurations = lib.mapAttrs (_: host: mkDarwin { inherit host; }) (hostsFor "darwin");
+      nixosConfigurations = configurationsFor (hosts.nixos or [ ]);
+      darwinConfigurations = configurationsFor (hosts.darwin or [ ]);
 
       ### Home-Manager standalone configurations ###
       homeConfigurations = mkHome;

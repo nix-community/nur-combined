@@ -117,6 +117,20 @@
         "url": "https://flakehub.com/f/edolstra/flake-compat/1.tar.gz"
       }
     },
+    "flake-compat_3": {
+      "locked": {
+        "lastModified": 1733328505,
+        "narHash": "sha256-NeCCThCEP3eCl2l/+27kNNK7QrwZB1IJCrXfrbv5oqU=",
+        "rev": "ff81ac966bb2cae68946d5ed5fc4994f96d0ffec",
+        "revCount": 69,
+        "type": "tarball",
+        "url": "https://api.flakehub.com/f/pinned/edolstra/flake-compat/1.1.0/01948eb7-9cba-704f-bbf3-3fa956735b52/source.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://flakehub.com/f/edolstra/flake-compat/1.tar.gz"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": [
@@ -350,9 +364,47 @@
         "type": "github"
       }
     },
+    "nix-openbsd": {
+      "inputs": {
+        "nixbsd": "nixbsd"
+      },
+      "locked": {
+        "lastModified": 1796009448,
+        "narHash": "sha256-41B0DqzDhZdQIEAMc5lmuGn7QGK3jen9yYAMS3aZ4b0=",
+        "owner": "iamanaws",
+        "repo": "nix-openbsd",
+        "rev": "790e69fb755a8ee7a24d7918a687958617fde605",
+        "type": "github"
+      },
+      "original": {
+        "owner": "iamanaws",
+        "repo": "nix-openbsd",
+        "type": "github"
+      }
+    },
+    "nixbsd": {
+      "inputs": {
+        "flake-compat": "flake-compat_3",
+        "nixpkgs": "nixpkgs_3"
+      },
+      "locked": {
+        "lastModified": 1792447966,
+        "narHash": "sha256-95jzH9qptpPaulK6QMJkELOrLsJvP89Ko4exlulVheo=",
+        "owner": "iamanaws",
+        "repo": "nixbsd",
+        "rev": "3592e9068059ea3d2472a19a02c759a13994dfb5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "iamanaws",
+        "ref": "openbsd",
+        "repo": "nixbsd",
+        "type": "github"
+      }
+    },
     "nixos-hardware": {
       "inputs": {
-        "nixpkgs": "nixpkgs_3"
+        "nixpkgs": "nixpkgs_4"
       },
       "locked": {
         "lastModified": 1795549782,
@@ -418,6 +470,22 @@
     },
     "nixpkgs_3": {
       "locked": {
+        "lastModified": 1790881786,
+        "narHash": "sha256-VPo+T9PpjF+UBTjYxp9vkqsDn93MJrMdikxYA6O7f5k=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "8e56e26b262bdca13c4bff7002c7c88b23b2a5ce",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "8e56e26b262bdca13c4bff7002c7c88b23b2a5ce",
+        "type": "github"
+      }
+    },
+    "nixpkgs_4": {
+      "locked": {
         "lastModified": 1789546076,
         "narHash": "sha256-vWkSk5bbfTqdtMoSgD9FshACO8JCvXTFi+3cqEp0mH0=",
         "rev": "b1b875982b17dabde9b4a37f3e229e74913e6db3",
@@ -429,7 +497,7 @@
         "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
       }
     },
-    "nixpkgs_4": {
+    "nixpkgs_5": {
       "locked": {
         "lastModified": 1795234589,
         "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
@@ -445,7 +513,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_5": {
+    "nixpkgs_6": {
       "locked": {
         "lastModified": 1792116957,
         "narHash": "sha256-EjZqHKObBfIOeHZnMRVV87HB3pPq/WBkmRJWyFxmZu8=",
@@ -516,8 +584,9 @@
         "nix-flatpak": "nix-flatpak",
         "nix-homebrew": "nix-homebrew",
         "nix-mineral": "nix-mineral",
+        "nix-openbsd": "nix-openbsd",
         "nixos-hardware": "nixos-hardware",
-        "nixpkgs": "nixpkgs_4",
+        "nixpkgs": "nixpkgs_5",
         "nur": "nur",
         "sops-nix": "sops-nix"
       }
@@ -545,7 +614,7 @@
     },
     "sops-nix": {
       "inputs": {
-        "nixpkgs": "nixpkgs_5"
+        "nixpkgs": "nixpkgs_6"
       },
       "locked": {
         "lastModified": 1795471345,

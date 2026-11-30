@@ -3,29 +3,29 @@ let
   # List only directories under a given path (stable + matches how flake.nix enumerates hosts).
   dirNames = dir: lib.attrNames (lib.filterAttrs (_: t: t == "directory") (builtins.readDir dir));
 
-  # Discover `<backend>/hosts/<hostname>` trees and normalize their host data.
+  # Discover `os/<backend>/hosts/<hostname>` trees and normalize their host data.
   # The directory layout and each host's options.nix remain the source of truth;
   # adding a backend-specific system builder is handled separately in flake.nix.
   discoverHostRegistry =
-    flakeRoot:
+    osRoot:
     let
-      rootEntries = builtins.readDir flakeRoot;
+      rootEntries = builtins.readDir osRoot;
       backends = lib.attrNames (
         lib.filterAttrs (
-          name: kind: kind == "directory" && builtins.pathExists (flakeRoot + "/${name}/hosts")
+          name: kind: kind == "directory" && builtins.pathExists (osRoot + "/${name}/hosts")
         ) rootEntries
       );
 
       mkHost =
         backend: name:
         let
-          path = flakeRoot + "/${backend}/hosts/${name}";
+          path = osRoot + "/${backend}/hosts/${name}";
           # Evaluate the same schema used by system modules before selecting
           # imports, so standalone homes and system builders share its defaults.
           device =
             (lib.evalModules {
               modules = [
-                ../nixos/modules/device-options.nix
+                ./device-options.nix
                 (path + "/options.nix")
                 { device.hostname = lib.mkDefault name; }
               ];
@@ -45,7 +45,7 @@ let
       byBackend = lib.genAttrs backends (
         backend:
         lib.filterAttrs (_: host: host.device.enable) (
-          lib.genAttrs (dirNames (flakeRoot + "/${backend}/hosts")) (mkHost backend)
+          lib.genAttrs (dirNames (osRoot + "/${backend}/hosts")) (mkHost backend)
         )
       );
     in

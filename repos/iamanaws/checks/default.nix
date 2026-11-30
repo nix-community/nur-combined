@@ -17,7 +17,7 @@ let
       ;
     # A path, so a check copies only the files it names
     flakeRoot = ../.;
-    nixosModules = mkNixosModules ../nixos;
+    nixosModules = mkNixosModules ../os/nixos;
   };
   join = lib.concatStringsSep "-";
 

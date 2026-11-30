@@ -1,7 +1,6 @@
 {
   lib,
   hostRegistry,
-  nixosModules,
   ...
 }:
 let
@@ -9,7 +8,7 @@ let
     device:
     (lib.evalModules {
       modules = [
-        nixosModules.device-options
+        ../../lib/device-options.nix
         { inherit device; }
       ];
     }).config.device;

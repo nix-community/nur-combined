@@ -6,8 +6,8 @@
 
 {
   imports = [
-    ../../lib/nix-caches.nix
-    ../../lib/nix-store-policy.nix
+    ../../../lib/nix-caches.nix
+    ../../../lib/nix-store-policy.nix
   ];
 
   nix = {

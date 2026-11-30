@@ -1,7 +1,7 @@
 { lib, flakeRoot, ... }:
 let
   profileModule = import (flakeRoot + "/lib/profileModule.nix");
-  profiles = flakeRoot + "/nixos/profiles";
+  profiles = flakeRoot + "/os/nixos/profiles";
   resolve =
     profile:
     profileModule {

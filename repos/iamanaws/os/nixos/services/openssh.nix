@@ -1,5 +1,5 @@
 let
-  sshPolicy = import ../../lib/ssh-policy.nix;
+  sshPolicy = import ../../../lib/ssh-policy.nix;
 in
 {
   services.openssh = {

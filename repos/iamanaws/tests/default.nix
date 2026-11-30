@@ -8,7 +8,7 @@ let
     test:
     pkgs.testers.runNixOSTest {
       imports = [ test ];
-      _module.args.nixosModules = hostUtils.mkNixosModules ../nixos;
+      _module.args.nixosModules = hostUtils.mkNixosModules ../os/nixos;
     };
 in
 # Every file below a backend directory is a test, named after its path

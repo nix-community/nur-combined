@@ -20,7 +20,7 @@ let
       device =
         (lib.evalModules {
           modules = [
-            nixosModules.device-options
+            ../../lib/device-options.nix
             {
               device = {
                 inherit system;

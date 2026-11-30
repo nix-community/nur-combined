@@ -14,8 +14,8 @@ let
     users
     hostConfig
     ;
-  darwinModules = hostUtils.mkModuleTree (inputs.self + /darwin);
-  nixosModules = hostUtils.mkNixosModules (inputs.self + /nixos);
+  darwinModules = hostUtils.mkModuleTree (inputs.self + /os/darwin);
+  nixosModules = hostUtils.mkNixosModules (inputs.self + /os/nixos);
   homeUsersRoot = inputs.self + "/home/users";
 
   hmModuleFor =
@@ -55,7 +55,7 @@ let
     {
       imports = [
         ./nixpkgs.nix
-        (inputs.self + /nixos/modules/device-options.nix)
+        ./device-options.nix
         darwinModules.common.default
       ];
 
@@ -107,7 +107,7 @@ inputs.nix-darwin.lib.darwinSystem {
       homeUsersRoot
       ;
     flakeRoot = inputs.self;
-    darwinRoot = inputs.self + /darwin;
+    darwinRoot = inputs.self + /os/darwin;
     homeRoot = inputs.self + /home;
     inherit hostConfig;
     inherit nixosModules;
