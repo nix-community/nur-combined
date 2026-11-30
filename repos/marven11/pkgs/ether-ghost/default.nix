@@ -3,7 +3,7 @@
 with pkgs.python3Packages;
 buildPythonPackage rec {
   pname = "ether-ghost";
-  version = "0.2.0";
+  version = "0.2.6";
   pyproject = true;
 
   propagatedBuildInputs = [ build packaging poetry-core ];
@@ -24,7 +24,7 @@ buildPythonPackage rec {
   src = pkgs.fetchFromGitHub {
     owner = "Marven11";
     repo = "EtherGhost";
-    rev = "42f1f660035bfab48b6e5dc16dd7b5daaed8e2d0";
-    sha256 = "sha256-0K84SrlCHNXphzKmttlO1p0kpHAbWyZZDmoIq8wJX4I=";
+    rev = "37a7ae6b7684b31d572dfb2f5d7462e8d0dcb02b";
+    sha256 = "sha256-li+PfvgAUY+RgWq6UeDzpT5DOnIeyNxMdJMFmNyHt+s=";
   };
 }
