@@ -257,17 +257,26 @@ and `\Windows\INF`, then prints `Calling KiSystemStartup...`.
 
 ### Next blocker: no ZFS driver once the kernel has the machine
 
-The console freezes there, and the log above it says why: every driver Quibble
-loaded came from `\Windows\System32\drivers`, and `OpenZFS.sys` is not in the
-list. The reader has done its job and is gone after the handoff, so the kernel
-starts with no driver that can read the dataset -- no boot volume, nothing to
-page in, nothing to display.
+The console freezes there. After the handoff the EFI reader is gone, so the
+kernel needs `OpenZFS.sys` among its boot-start drivers to have a boot volume
+at all; `load_drivers()` in `src/boot.cpp` walks
+`CurrentControlSet\Services`, keeps `Type` 1/2 with `Start == 0` and loads each
+one, so a correctly imported service should appear as `Loaded OpenZFS.sys`.
 
-The service is already in the hive taken from the installed system (`Start=0`,
-`Type=1`, `Group="Boot Bus Extender"`), so the open question is which list
-Quibble walks when it loads drivers before the handoff, and why `OpenZFS.sys` is
-not on it. That is the next thing to instrument. The tree is also still the one
-written by the aborted `xcopy`, so a complete apply is still owed.
+What is *not* yet established is whether it does. The screenshots taken so far
+show only the last screenful of a ~300-line list, and `OpenZFS` sorts before
+`tcpip`, which is where the captured screen begins -- so their silence about it
+is not evidence. Two other facts point at the hive instead: the loader reads
+`\Windows\System32\config\SYSTEM` at **10,633,216 bytes**, while the prepared
+`reg save` copy is 10,747,904 bytes (the `install.wim` one is 9,699,328), and
+the dataset tree is still that of the interrupted `xcopy`. A complete apply is
+still owed.
+
+Next: instrument `load_drivers()` to print `Type`, `Start` and `ImagePath` for
+`OpenZFS` (and the boot-start driver count) in a throwaway build, so one
+screenshot says whether the hive the loader really reads carries the service.
+If it does, the freeze is in OpenZFS's `DriverEntry` and the driver side needs
+the same treatment. `NOTES.md` next to this file is the full session capture.
 
 ## Task: make zstd-compressed datasets readable
 
