@@ -137,12 +137,12 @@ prev.lib.composeManyExtensions [
       # };
 
       # 2026-11-17: still required
-      aws-lc = prev.aws-lc.override {
-        # Go only builds native generators, including the separate symbol-extraction derivation.
-        inherit (pkgsBuildBuild) go;
-      };
+      # aws-lc = prev.aws-lc.override {
+      #   # Go only builds native generators, including the separate symbol-extraction derivation.
+      #   inherit (pkgsBuildBuild) go;
+      # };
 
-      # 2026-11-17: still required
+      # 2026-11-29: still required
       clapper-enhancers = prev.clapper-enhancers.overrideAttrs (prevAttrs: {
         nativeBuildInputs = prevAttrs.nativeBuildInputs ++ [
           buildPackages.mesonEmulatorHook
@@ -324,7 +324,7 @@ prev.lib.composeManyExtensions [
         ];
       });
 
-      # 2026-11-17: still required
+      # 2026-11-29: still required
       git-lfs = prev.git-lfs.overrideAttrs (prevAttrs: {
         # The native manpage generator needs no C interop; cross Go defaults to external linking.
         preBuild =
@@ -380,7 +380,7 @@ prev.lib.composeManyExtensions [
       #   # sed -z $'s/python3.install_sources\(\n  pygobject_override_files\n  pure: true,\n  subdir: pygobject_override_dir\)/install_data('"'"'gi\/overrides\/Gom.py'"'"', install_dir: pygobject_override_dir)/g' -i bindings/python/meson.build
       # });
 
-      # 2026-11-17: hyprland is blocked on uwsm
+      # 2026-11-29: hyprland is blocked on uwsm
       # hyprland = prev.hyprland.override {
       #   # 2025/07/18: NOT FOR UPSTREAM.
       #   # hyprland uses gcc15Stdenv, with mold patch -> doesn't apply when cross compiling.
@@ -636,7 +636,7 @@ prev.lib.composeManyExtensions [
         ];
       });
 
-      # 2026-11-17: still required
+      # 2026-11-29: still required
       onnxruntime = prev.onnxruntime.override {
         # openvino does not cross compile
         openvinoSupport = false;
@@ -670,7 +670,7 @@ prev.lib.composeManyExtensions [
 
       pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
         (pyself: pysuper: {
-          # 2026-11-17: still required
+          # 2026-11-29: still required
           shapely = pysuper.shapely.overridePythonAttrs (prevAttrs: {
             # Meson cannot import target NumPy with the build Python; use its known version
             # and let dependency('numpy') find the target headers through pkg-config.
@@ -680,6 +680,17 @@ prev.lib.composeManyExtensions [
                   'print("${pyself.numpy.version}")'
             '';
           });
+          # XXX(2026-11-29): the package author for `torch` was a bit confused about cross compilation; just ship the prebuilt torch.
+          # it turns out LOTS is left to do for torch cross-compilation
+          # torch = pysuper.torch.override {
+          #   # pkgsCross.aarch64-multiplatform.python3Packages.triton has numerous cross-compilation errors;
+          #   # disabling triton loses `torch.compile`.
+          #   tritonSupport = false;
+          #   targetPackages = final.targetPackages // {
+          #     # nixpkgs torch takes `targetPackages.ninja` when it really wants the ordinary host `ninja`.
+          #     inherit (final) ninja;
+          #   };
+          # };
         })
       ];
 
@@ -806,7 +817,7 @@ prev.lib.composeManyExtensions [
       # 2026/01/27: upstreaming is blocked on gnustep-base cross compilation
       # unar = addNativeInputs [ bintools ] prev.unar;
 
-      # 2026-11-19: still required
+      # 2026-11-29: still required
       vips = prev.vips.overrideAttrs (prevAttrs: {
         # patchShebangs needs build Python for doc/fixup-gir-for-doc.py.
         nativeBuildInputs = prevAttrs.nativeBuildInputs ++ [
