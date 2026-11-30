@@ -173,7 +173,7 @@ dogma infra auth dev
 
 ### `dogma infra apply <env> <unit>`
 
-Runs: normalize → validate → `tofu init` → `tofu apply`. Credentials injected as env vars.
+Runs: normalize → validate → dirty-tree commit → `tofu init` → `tofu apply` → output cache → push of the current branch and force-push of the moving tag `infra-applied/<env>/<unit>` to every remote. Credentials injected as env vars. Uncommitted changes, untracked files included, are committed before tofu runs (`-m <msg>` sets the message, otherwise a prompt): an apply aborted at the approval prompt keeps that commit. A branch that cannot be pushed (detached HEAD, rejected push) only produces a warning; the tag is still pushed. With `git.push: false` in `dogma.yml` the tag is moved locally and nothing is pushed.
 
 ```bash
 dogma infra apply dev hetzner
@@ -193,7 +193,7 @@ Same as `apply` but runs `tofu destroy` (extra tofu args after `--` too).
 
 Runs: normalize → validate → `tofu init` → `tofu <args…>` in the unit directory, with the credentials injected (including `TF_ENCRYPTION`, see [State encryption](#state-encryption)). The env's tfvars file reaches the command through `TF_CLI_ARGS=-var-file=…`, which tofu inserts right after the subcommand. Commands that reject variables (`fmt`, `version`, `login`, `logout`, `metadata`) get no tfvars. Exit status of tofu is reported as the error.
 
-`apply`, `destroy` and `init` are refused: their dogma wrappers also commit the dirty tree, move the `infra-applied` tag, cache outputs and configure the backend.
+`apply`, `destroy` and `init` are refused: their dogma wrappers also commit the dirty tree, push the branch and move the `infra-applied` tag, cache outputs and configure the backend.
 
 ```bash
 dogma infra run dev hetzner plan
@@ -243,7 +243,7 @@ dogma deploy publish-prod --new                # pipeline with env attribute set
 | 5 | Generate `.sops.yaml` from SSH host keys |
 | 6 | Encrypt secrets with sops, commit |
 | 7 | `nixos-rebuild switch` per host, in dependency order |
-| 8 | Git tags + push |
+| 8 | Git tags + push of the branch and tags (skipped with `git.push: false`) |
 | 9 | Post-deploy hooks |
 
 **Flags:**
@@ -256,6 +256,8 @@ dogma deploy publish-prod --new                # pipeline with env attribute set
 | `--skip-infra` | Use existing infra cache |
 | `--refetch` | Clear all caches and re-fetch |
 | `-m <msg>` | Commit message for dirty tree (only with `--new`) |
+
+**Git:** every push goes to every remote. `--new` pushes the current branch, the version tag and the `deployed-<env>-…` tag; a promotion commits nothing and pushes only the `deployed-<env>-…` tag. With `git.push: false` in `dogma.yml` the commits and tags are created locally and nothing is pushed; promotions then find only the tags present in the local repository.
 
 ---
 
@@ -332,6 +334,10 @@ nix:
 
 deploy:
   strategy: nixos-rebuild   # default; only option currently, more in the future
+
+git:
+  push: true                # default; false = commits and tags stay local, nothing
+                            # is pushed by deploy or infra apply
 
 hooks:                      # for the implicit default pipeline — only valid
   post-deploy:              # when no pipeline: block is declared below

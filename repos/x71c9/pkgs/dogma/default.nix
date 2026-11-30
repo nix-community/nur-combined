@@ -2,13 +2,13 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "dogma";
-  version = "3.4.2"; # without "v"
+  version = "3.5.0"; # without "v"
 
   src = fetchFromGitHub {
     owner = "x71c9";
     repo = "dogma";
     rev = "v${version}";
-    hash = "sha256-auRgNDE/YQdP2oKWSyG+cu7xsmkp49B6QZafrpUgz+U=";
+    hash = "sha256-X5LQIt+zROsAYTuHjAADKHwoI+Kg741q/1g5rm56gKQ=";
   };
 
   cargoLock.lockFile = ./Cargo.lock;
