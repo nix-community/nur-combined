@@ -19,6 +19,7 @@
   openide = pkgs.callPackage ./pkgs/apps/openide {};
   materialgram = pkgs.callPackage ./pkgs/apps/materialgram {};
   paintdotjs = pkgs.callPackage ./pkgs/apps/paintdotjs {};
+  gmpublisher = pkgs.callPackage ./pkgs/apps/gmpublisher {};
   # Minecraft
   bol = pkgs.callPackage ./pkgs/apps/minecraft/bol {};
   olauncher = pkgs.callPackage ./pkgs/apps/minecraft/olauncher {};
