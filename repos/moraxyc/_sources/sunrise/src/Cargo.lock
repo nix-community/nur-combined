@@ -5164,6 +5164,13 @@ name = "sunrise-internals"
 version = "0.1.0"
 
 [[package]]
+name = "sunrise-inventory"
+version = "0.1.0"
+dependencies = [
+ "sunrise-mod-api",
+]
+
+[[package]]
 name = "sunrise-items"
 version = "0.1.0"
 dependencies = [
@@ -5497,16 +5504,23 @@ dependencies = [
  "jei",
  "log",
  "sunrise-addresses",
+ "sunrise-client-gameplay",
  "sunrise-controllers",
+ "sunrise-core",
  "sunrise-discord",
  "sunrise-friends",
  "sunrise-game",
+ "sunrise-gameplay-common",
  "sunrise-heartbeat",
+ "sunrise-inventory",
+ "sunrise-items",
+ "sunrise-level",
  "sunrise-mod-api",
  "sunrise-perf-overlay",
  "sunrise-perf-share",
  "sunrise-platform",
  "sunrise-reconnect",
+ "sunrise-sim",
  "sunrise-video-plus",
  "winresource",
 ]
