@@ -6,22 +6,22 @@
   getopt,
   llvmPackages,
   nix-update-script,
+  testers,
+  validatePkgConfig,
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "libpathrs";
-  version = "0.2.6";
+  version = "0.2.7";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "cyphar";
     repo = "libpathrs";
-    # upstream tagged the wrong commit
-    # tag = "v${finalAttrs.version}";
-    rev = "941f5488a93811bc6c00f6aa4f8c29095252f33b";
-    hash = "sha256-ZCCsrWZ1tgjxf9CNFxzbHGEkecgSuQjn2GeK7baTfqo=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-cbSi3Od7wESQxnZRDSvtloBUCTOeAA7YR8pt6qJRJn8=";
   };
 
-  cargoHash = "sha256-Bizqdc0FliqmEl5dW2JwWNPyaNwP8ZCy3i4um6Zc4QM=";
+  cargoHash = "sha256-BWNNmFSEwHYBz1qfSXKzp8OvtXgcLDz1W+yvw9PYrgU=";
 
   nativeBuildInputs = [
     getopt
@@ -60,7 +60,17 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   doCheck = false;
 
-  passthru.updateScript = nix-update-script { };
+  nativeInstallCheckInputs = [
+    validatePkgConfig
+  ];
+  doInstallCheck = true;
+
+  passthru = {
+    updateScript = nix-update-script { };
+    tests.pkg-config = testers.hasPkgConfigModules {
+      package = finalAttrs.finalPackage;
+    };
+  };
 
   meta = {
     description = "Safe path resolution within untrusted directories";
@@ -71,5 +81,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     homepage = "https://github.com/cyphar/libpathrs";
     maintainers = [ lib.maintainers.skyesoss ];
     platforms = lib.platforms.linux;
+    pkgConfigModules = [ "pathrs" ];
   };
 })
