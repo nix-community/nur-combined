@@ -598,7 +598,7 @@ dependencies = [
 
 [[package]]
 name = "tempesta"
-version = "0.4.6"
+version = "0.5.0"
 dependencies = [
  "assert_cmd",
  "dirs",

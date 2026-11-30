@@ -46,7 +46,7 @@ Shortcut
 
 Install
 
-- [NixOS/Nix (NUR)](#nixosnix-aur)
+- [NixOS/Nix (NUR)](#nixosnix-nur)
 - [Arch Linux (AUR)](#arch-linux-aur)
 - [MacOS (Homebrew)](#macos-homebrew)
 - [Download binaries](#download-binaries)
@@ -61,6 +61,7 @@ Combine
 
 - [fzf](#fzf)
 - [wofi](#wofi)
+- [rofi](#rofi)
 
 ## How to use it
 
@@ -94,7 +95,7 @@ Available configuration options are documented in the table below:
 | ---------------- | -------| -------------- |
 | git              | bool   | Set to `true` to enable git backend for storing bookmarks |
 | pull_before_push | bool   | Requires the `git` backend enabled, used to pull remote before any push to update |
-| rebase_on_pull   | bool   | Requires `git` & `rebase_on_pull` enabled, use rebase instead of fast-forward strategy for git pull  |
+| rebase_on_pull   | bool   | Requires `git` & `pull_before_push` enabled, use rebase instead of fast-forward strategy for git pull  |
 | remote           | string | Git https/git url for repository to store bookmarks. |
 | dir              | string | Directory path in local filesystem for bookmark-store |
 
@@ -198,6 +199,13 @@ The [tempesta-browser-extension](https://github.com/x71c9/tempesta-browser-exten
 for Firefox and Chromium-based browsers reads and writes the bookmark store
 through `tempesta`, which acts as a
 [native messaging host](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Native_messaging).
+It requires `tempesta` 0.3.0 or later; setting tags while adding a page
+requires 0.5.0 or later.
+
+| Browser | Store |
+| ------- | ----- |
+| Firefox | [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/tempesta-browser-extension/) |
+| Chromium, Chrome, Brave | [Chrome Web Store](https://chromewebstore.google.com/detail/mmghkkaaciolnpicbbmdhieeginfpkmf) |
 
 Register the host for every installed browser:
 
@@ -219,6 +227,9 @@ for declarative setups such as Nix/home-manager:
 ```bash
 tempesta native-host install --browser chromium --print
 ```
+
+A home-manager example is in the
+[extension README](https://github.com/x71c9/tempesta-browser-extension#declarative-setup-nix).
 
 The browser starts `tempesta` with its default configuration, or with the one
 in `TEMPESTA_CONFIG` when that variable is set in the browser environment.
