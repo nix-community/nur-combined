@@ -281,17 +281,17 @@
   };
   pipewire-bluez5-lhdc-git = {
     pname = "pipewire-bluez5-lhdc-git";
-    version = "1ea436cf496562e2205eaa8f18e3149bb0006cc6";
+    version = "d94cbca20d3a7bff3fdaef92203051b24986af33";
     src = fetchgit {
       url = "https://gitlab.freedesktop.org/pipewire/pipewire.git";
-      rev = "1ea436cf496562e2205eaa8f18e3149bb0006cc6";
+      rev = "d94cbca20d3a7bff3fdaef92203051b24986af33";
       fetchSubmodules = false;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-UZKXY1c4lSUo8KFriTtcYdQ9xadLgj1As6wqur76vi8=";
+      sha256 = "sha256-2eODWOLdiV0fbUdXQoI9O/Xj4K9bbtgDZorNblr7siY=";
     };
-    date = "2026-11-27";
+    date = "2026-11-30";
   };
   pipewire-bluez5-lhdc-jd-git = {
     pname = "pipewire-bluez5-lhdc-jd-git";
@@ -349,16 +349,16 @@
   };
   rayburst-beta = {
     pname = "rayburst-beta";
-    version = "v4.1.3";
+    version = "v4.1.4-beta.1";
     src = fetchFromGitHub {
       owner = "AnInsomniacy";
       repo = "rayburst";
-      rev = "v4.1.3";
+      rev = "v4.1.4-beta.1";
       fetchSubmodules = false;
-      sha256 = "sha256-Md0NOlT0cNcY0pToEaXVpHa/DdhcjbTwhYJB432Geyw=";
+      sha256 = "sha256-qHycDe5Y+vC1493vvN7eOHZBkBCObSm3D7jtgmyavg4=";
     };
     cargoLock."src-tauri/Cargo.lock" = {
-      lockFile = ./. + "/sha256-Md0NOlT0cNcY0pToEaXVpHa_DdhcjbTwhYJB432Geyw=/src-tauri/Cargo.lock";
+      lockFile = ./. + "/sha256-qHycDe5Y+vC1493vvN7eOHZBkBCObSm3D7jtgmyavg4=/src-tauri/Cargo.lock";
       outputHashes = {
         
       };
