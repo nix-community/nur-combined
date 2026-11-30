@@ -10,16 +10,16 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "trek";
-  version = "5.1.4";
+  version = "5.2.2";
 
   src = fetchFromGitHub {
     owner = "liketrek";
     repo = "TREK";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-wJKg+Msnl75lUxk6V6MqcKZKh2XZ3aH6+V9LM1F8ZN8=";
+    hash = "sha256-/ysj/fNyZHtNaw7usBgu6xGNmWKb+/bqbnAE1fvzqkA=";
   };
 
-  npmDepsHash = "sha256-4gt/HA+npZ9jYYDFf9PrS+EYmpOPCrY5Z5qqGuIkvWM=";
+  npmDepsHash = "sha256-kfnnB1o3miI4VFaQXJA4if18cH56wIA62m7et+A9FyM=";
 
   nativeBuildInputs = [ makeWrapper ];
 
