@@ -23,7 +23,7 @@
     "baibot": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-ezPYQ4EAwe9Lz5icQf3W68N7wuZQcW6566Chq05AV3Q=/Cargo.lock",
+                "sha256-XI6hWkXi4c5qQkUJYMKHcz_KVYDOJAZSIggvk4cd690=/Cargo.lock",
                 {}
             ]
         },
@@ -39,12 +39,12 @@
             "name": null,
             "owner": "etkecc",
             "repo": "baibot",
-            "rev": "v2026.11.28.0",
-            "sha256": "sha256-ezPYQ4EAwe9Lz5icQf3W68N7wuZQcW6566Chq05AV3Q=",
+            "rev": "v2026.11.30.0",
+            "sha256": "sha256-XI6hWkXi4c5qQkUJYMKHcz/KVYDOJAZSIggvk4cd690=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v2026.11.28.0"
+        "version": "v2026.11.30.0"
     },
     "codestable": {
         "cargoLock": null,
@@ -80,12 +80,12 @@
             "name": null,
             "owner": "cowrie",
             "repo": "cowrie",
-            "rev": "v3.1.8",
-            "sha256": "sha256-GP4g1lTRKoU3ieo9H8yFVWv8Qh9jYy2Zs/vWYJB/atI=",
+            "rev": "v3.1.9",
+            "sha256": "sha256-ADwAL+Sg5fUhV3FGGkJnLXJSaypi2Ef+zJxKVfb92cE=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v3.1.8"
+        "version": "v3.1.9"
     },
     "dot-tar": {
         "cargoLock": {
