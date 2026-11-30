@@ -16,7 +16,8 @@ in
           options = {
             terminal = mkOption {
               type = types.str;
-              default = "wezterm";
+              default = "alacritty";
+              # default = "wezterm";
             };
           };
         };

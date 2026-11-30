@@ -50,6 +50,21 @@ in
               # there's about 10px padding total around this (above + below)
               default = lib.min 24 (cfg.config.height - 11);
             };
+            clockFormat = mkOption {
+              type = types.str;
+              default = ''<span foreground="#d8d8d8" weight="light">%m/%d</span> %H:%M'';
+              description = ''
+                strftime format for the clock in the top bar.
+                rendered as Pango markup, so parts can be de-emphasized,
+
+                examples:
+                - `%H:%M` (good for narrow displays)
+                - `<span weight="light">%m/%d</span> %H:%M`
+                - `<span foreground="#d8d8d8">%m/%d</span> %H:%M` (#d8d8d8 = fg0 from style.css)
+                - `<span alpha="55512">%m/%d</span> %H:%M` (alpha is 0-65535)
+              '';
+              example = "%H:%M";
+            };
             fontSize = mkOption {
               type = types.int;
               default = 16;
@@ -151,6 +166,12 @@ in
         substituteInPlace nwg_panel/modules/controls.py --replace-fail \
           'box.pack_start(self.vol_image, False, False, 4)' \
           'box.pack_start(self.vol_image, False, False, 0)'
+
+        # render the clock as Pango markup so `clockFormat` can style
+        # parts of it differently (e.g. dim the date).
+        substituteInPlace nwg_panel/modules/clock.py --replace-fail \
+          'self.label.set_text(output)' \
+          'self.label.set_markup(output)'
       '';
 
       # XXX(2024/06/13) the bluetooth stuff doesn't cross compile, so disable it
@@ -176,6 +197,7 @@ in
     fs.".config/nwg-panel/config".symlink.target = pkgs.writers.writeJSON "config" (
       import ./config.nix {
         inherit (cfg.config)
+          clockFormat
           locker
           height
           mediaPrevNext

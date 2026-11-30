@@ -6,6 +6,7 @@
 # - add CPU/meminfo executor
 #   - use sane-sysload
 {
+  clockFormat,
   controlsSettingsComponents,
   controlsSettingsCustomItems,
   height,
@@ -66,7 +67,7 @@
       calendar-path = "";
       calendar-placement = "top";
       css-name = "clock";
-      format = "%H:%M";
+      format = clockFormat;
       interval = 30;
       on-left-click = "";
       on-middle-click = "";

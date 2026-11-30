@@ -121,6 +121,7 @@
     sane.programs.nwg-panel.config = {
       fontSize = 14;
       height = 26;
+      clockFormat = "%H:%M";
       windowIcon = false;
       windowTitle = false;
       mediaPrevNext = false;
