@@ -28,6 +28,7 @@ let
       libfuse2 = final.callPackage ./libfuse2 { };
       lanotifica = final.callPackage ./lanotifica { };
       mcp-server-searxng = final.callPackage ./mcp-server-searxng { };
+      memos = final.callPackage ./memos { };
       mpris-ctl = final.callPackage ./mpris-ctl { };
       nix-update = final.callPackage ./nix-update { };
       nix-update-docker-image = final.python3Packages.callPackage ./nix-update-docker-image { };

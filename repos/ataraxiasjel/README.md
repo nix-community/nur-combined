@@ -23,6 +23,14 @@ Disables NixOS's homepage-dashboard service.
 
 * [mcp-gateway](https://github.com/MikkoParkkola/mcp-gateway), Universal MCP Gateway - single-port multiplexing with Meta-MCP for ~95% context token savings. Available as [services.mcp-gateway](modules/nixos/mcp-gateway.nix).
 
+* [memos](https://usememos.com), a privacy-first, lightweight note-taking solution. Available as [services.memos](modules/nixos/memos.nix).
+
+  This module requires Memos >= v26.10 from the NUR overlay and replaces the nixpkgs `services.memos` module. Disable the built-in module with:
+
+  ```nix
+  disabledModules = [ "services/misc/memos.nix" ];
+  ```
+
 * [prometheus-podman-exporter](https://github.com/containers/prometheus-podman-exporter), Prometheus exporter for podman environments. Available as [services.prometheus.exporters.podman](modules/nixos/prometheus-exporters/podman.nix).
 
 * [rinetd](https://github.com/samhocevar/rinetd), TCP/UDP port redirector. Available as [services.rinetd](modules/nixos/rinetd.nix).
