@@ -17,10 +17,10 @@
     };
     "flagfox" = buildMozillaXpiAddon {
       pname = "flagfox";
-      version = "7.0.2";
+      version = "7.0.3";
       addonId = "{1018e4d6-728f-4b20-ad56-37578a4de76b}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5258874/flagfox-7.0.2.xpi";
-      sha256 = "cecf54e590df1e3a378bde19ce831ff6ff436773baa85787db6e482289250c11";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5327740/flagfox-7.0.3.xpi";
+      sha256 = "ed27d9829402db5b0c664669b2522eac0143ff0dfd560e55d26d23854fffe76f";
       meta = with lib;
       {
         homepage = "https://flagfox.wordpress.com/";
