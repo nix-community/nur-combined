@@ -10,6 +10,14 @@ let
   versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
   inherit (versionData) version hashes;
 
+  # The Rex plugin is compiled into the binary with include_str!, but the
+  # release tarball only holds the binary. Fetch the same file from the tag
+  # so home-manager can install a plugin that matches this leaf.
+  rexPlugin = fetchurl {
+    url = "https://raw.githubusercontent.com/DeepanshuMishraa/leaf/v${version}/lua/leaf/init.lua";
+    hash = versionData.rexPlugin;
+  };
+
   targets = {
     "x86_64-linux" = "x86_64-unknown-linux-gnu";
     "aarch64-linux" = "aarch64-unknown-linux-gnu";
@@ -49,6 +57,7 @@ stdenv.mkDerivation {
     runHook preInstall
 
     install -D -m755 leaf $out/bin/leaf
+    install -D -m644 ${rexPlugin} $out/share/leaf/rex/init.lua
 
     runHook postInstall
   '';

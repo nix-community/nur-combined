@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Update leaf package."""
 
+import base64
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -47,6 +49,15 @@ def fetch_checksums(version: str) -> dict[str, str]:
     return {system: hashes[system] for system in sorted(hashes)}
 
 
+def fetch_plugin_hash(version: str) -> str:
+    """SRI hash of the Rex plugin at the tag, which the tarball does not ship."""
+    text = fetch_text(
+        f"https://raw.githubusercontent.com/DeepanshuMishraa/leaf/v{version}/lua/leaf/init.lua"
+    )
+    digest = hashlib.sha256(text.encode("utf-8")).digest()
+    return "sha256-" + base64.b64encode(digest).decode("ascii")
+
+
 def main() -> None:
     data = load_hashes(HASHES_FILE)
     current = data["version"]
@@ -55,8 +66,10 @@ def main() -> None:
 
     version = latest if should_update(current, latest) else current
     hashes = fetch_checksums(version)
+    rex_plugin = fetch_plugin_hash(version)
 
-    if not save_if_changed(HASHES_FILE, {"version": version, "hashes": hashes}):
+    updated = {"version": version, "hashes": hashes, "rexPlugin": rex_plugin}
+    if not save_if_changed(HASHES_FILE, updated):
         print("Already up to date")
         return
 
