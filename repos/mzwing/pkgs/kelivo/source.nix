@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  version = "1.3.7";
-  rev = "v1.3.7";
+  version = "1.3.8";
+  rev = "v1.3.8";
   src = fetchzip {
-    url = "https://codeload.github.com/Chevey339/kelivo/tar.gz/v1.3.7";
-    hash = "sha256-un9/Tb5GpPTLgZSKZeenxAqQCrXqIVwxj0rpMyHPO/o=";
+    url = "https://codeload.github.com/Chevey339/kelivo/tar.gz/v1.3.8";
+    hash = "sha256-1eXQ+3P5H5LfAmh/4Yh0R38bih0m7WfupconpB5zsLk=";
     extension = "tar.gz";
   };
 in

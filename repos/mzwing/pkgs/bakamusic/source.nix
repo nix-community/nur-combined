@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  version = "1.9.6";
-  rev = "v1.9.6";
+  version = "1.9.7";
+  rev = "v1.9.7";
   src = fetchzip {
-    url = "https://codeload.github.com/Zencok/BakaMusic/tar.gz/v1.9.6";
-    hash = "sha256-Bqqvo6TrHrfoVsfQeJ6662YEwImA+S4OsETpRVKhRHY=";
+    url = "https://codeload.github.com/Zencok/BakaMusic/tar.gz/v1.9.7";
+    hash = "sha256-dgedj3D5Q/uKqhxS1lDEY/RMZ5DaBQpv7rSHIFex4b4=";
     extension = "tar.gz";
   };
 in
