@@ -38,6 +38,7 @@ See [`pkgs/go-bin/README.md`](./pkgs/go-bin/README.md) for the resolution rules 
 
 - [`hunk`](https://github.com/modem-dev/hunk) - Review-first terminal diff viewer for agent-authored changesets (pre-built binary)
 - `inbox` - A fast, beautiful, and distraction-free Gmail client for your terminal (pre-built binary)
+- [`leaf`](https://github.com/DeepanshuMishraa/leaf) - Terminal reader for PDFs, EPUBs, markdown and web articles, with a diff and pull request reviewer (pre-built binary)
 - [`prismacat`](https://github.com/mattrobenolt/prismacat) - Themeable truecolor `cat` with Prism syntax highlighting (pre-built binary)
 - [`qmd`](https://github.com/tobi/qmd) - On-device search engine for Markdown and knowledge bases
 - [`skills-ref`](https://github.com/agentskills/agentskills/tree/main/skills-ref) - Reference CLI for validating and reading Agent Skills

@@ -56,6 +56,11 @@ update-hunk:
 update-inbox:
     @just update inbox
 
+[doc("Update leaf package")]
+[group("updates")]
+update-leaf:
+    @just update leaf
+
 [doc("Update prismacat package")]
 [group("updates")]
 update-prismacat:
@@ -88,4 +93,4 @@ update-ziglint:
 
 [doc("Update all packages")]
 [group("updates")]
-update-all: update-benchstat update-go update-hunk update-inbox update-prismacat update-qmd update-skills-ref update-txtar update-zigdoc update-ziglint
+update-all: update-benchstat update-go update-hunk update-inbox update-leaf update-prismacat update-qmd update-skills-ref update-txtar update-zigdoc update-ziglint

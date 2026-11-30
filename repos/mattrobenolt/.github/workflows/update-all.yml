@@ -68,6 +68,10 @@ jobs:
           nix build .#inbox --no-link
           echo "✓ inbox builds"
 
+          # Build leaf package
+          nix build .#leaf --no-link
+          echo "✓ leaf builds"
+
           # Build prismacat package
           nix build .#prismacat --no-link
           echo "✓ prismacat builds"
@@ -99,6 +103,7 @@ jobs:
           nix run .#benchstat -- -h
           nix run .#go-bin -- version
           nix run .#inbox -- --help
+          nix run .#leaf -- version
           nix run .#prismacat -- --help
           nix run .#qmd -- --version
           nix run .#skills-ref -- --help

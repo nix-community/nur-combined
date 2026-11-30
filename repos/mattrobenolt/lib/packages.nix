@@ -62,6 +62,7 @@ let
       uvShellHook = prev.callPackage ../pkgs/uv/venv-shell-hook.nix { };
       hunk = prev.callPackage ../pkgs/hunk/package.nix { };
       inbox = prev.callPackage ../pkgs/inbox/package.nix { };
+      leaf = prev.callPackage ../pkgs/leaf/package.nix { };
       prismacat = prev.callPackage ../pkgs/prismacat/package.nix { };
       qmd = prev.callPackage ../pkgs/qmd/package.nix { };
       skills-ref = prev.callPackage ../pkgs/skills-ref/package.nix { };
@@ -90,6 +91,7 @@ in
         uvShellHook
         hunk
         inbox
+        leaf
         prismacat
         qmd
         skills-ref
