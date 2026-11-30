@@ -6,9 +6,9 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "3.12.8",
+  "version": "3.12.9",
   "asset": {
     "file": "Passepartout.arm64.dmg",
-    "hash": "sha256-nhXtHZH8s1ALdvgVEg/+C4HAwBKpN/WI3WKaQQmqGzg="
+    "hash": "sha256-debCFmzk+ZPKOaESfJNgqXSi7df+ZaKIP0a62V2wcrM="
   }
 }

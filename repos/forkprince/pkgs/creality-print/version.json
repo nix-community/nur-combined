@@ -6,9 +6,9 @@
     "version_path": ".version",
     "url_path": ".url"
   },
-  "version": "7.3.2.6412",
+  "version": "7.3.3.6461",
   "asset": {
-    "url": "https://github.com/CrealityOfficial/CrealityPrint/releases/download/v7.3.2/CrealityPrint-7.3.2.6412-macx-arm64-Release.dmg",
-    "hash": "sha256-+D1kAh4sABpsUT1BilQBlR66fljPJENjfjgpxGkAYG8="
+    "url": "https://github.com/CrealityOfficial/CrealityPrint/releases/download/v7.3.3/CrealityPrint-7.3.3.6461-macx-arm64-Release.dmg",
+    "hash": "sha256-/c+bPr8hHX9Z+54wBImU8mlqVrZK+xkBXD5F3p4zfcM="
   }
 }
