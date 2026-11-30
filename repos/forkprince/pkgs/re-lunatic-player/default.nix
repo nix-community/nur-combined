@@ -89,8 +89,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_11;
-    fetcherVersion = 4;
-    hash = "sha256-jP1sXb0n0PIofi/6kJfBxPxeYzPKrken4shGiXvgZoM=";
+    fetcherVersion = 5;
+    hash = "sha256-Jpe0w9QXyTh34ITHo7TzMHmiaCOhFxlFsIrffccvsjc=";
   };
 
   buildPhase = ''

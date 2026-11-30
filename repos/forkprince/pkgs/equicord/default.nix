@@ -3,7 +3,6 @@
   fetchPnpmDeps,
   equicord,
   pnpm_11,
-  lib,
   ...
 }: let
   version = "2026-11-29";
@@ -19,8 +18,8 @@
     inherit (equicord) pname;
     inherit version src;
     pnpm = pnpm_11;
-    fetcherVersion = 4;
-    hash = "sha256-rFxPEG/BvWUnI+nu1IAZAJxye6MRkoOGS9Afj2ksRK0=";
+    fetcherVersion = 5;
+    hash = "sha256-jxkWfcF9gWXD8PzLXq2O5bmHQUi99AB0f99IP3WktYU=";
   };
 in
   equicord.overrideAttrs (old: {
