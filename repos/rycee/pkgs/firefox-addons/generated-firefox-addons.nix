@@ -1547,10 +1547,10 @@
     };
     "bramble" = buildMozillaXpiAddon {
       pname = "bramble";
-      version = "1.41.0";
+      version = "1.42.0";
       addonId = "firefox@bramble.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5319394/bramble-1.41.0.xpi";
-      sha256 = "2c90b32c6c5c22e3a84b5af0d693e94d93fe035bb0382bd50e2bd7da7e96840f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5327064/bramble-1.42.0.xpi";
+      sha256 = "caae6f8aec5e3415cdf5b5a57d5ea8096282b81b80ed9c8949f25a61d332b965";
       meta = with lib;
       {
         homepage = "https://bramble.sh";
@@ -1811,10 +1811,10 @@
     };
     "cardpointers-x" = buildMozillaXpiAddon {
       pname = "cardpointers-x";
-      version = "8.0.8";
+      version = "8.1.6";
       addonId = "firefox@cardpointers.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5096700/cardpointers_x-8.0.8.xpi";
-      sha256 = "691c287f0c640e5c0cefd77fed49c3e9e6a4630ee0c8461a3e2fdf6022327af3";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5326585/cardpointers_x-8.1.6.xpi";
+      sha256 = "a421f707b54ebef45be00671c3f1a0db40becc121ac9be60776bc707b60867b6";
       meta = with lib;
       {
         homepage = "https://cardpointers.com/";
@@ -2958,10 +2958,10 @@
     };
     "csgofloat" = buildMozillaXpiAddon {
       pname = "csgofloat";
-      version = "5.19.3";
+      version = "5.19.4";
       addonId = "{194d0dc6-7ada-41c6-88b8-95d7636fe43c}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5308930/csgofloat-5.19.3.xpi";
-      sha256 = "949467fc59526cec1dc9717bfdd651ce8bed0253915b3ec8680ec2067750fc48";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5323766/csgofloat-5.19.4.xpi";
+      sha256 = "0f83565b10b694e4e136362e99637811193a6350417fa227c08599b260be71e7";
       meta = with lib;
       {
         homepage = "https://csgofloat.com";
@@ -2972,6 +2972,7 @@
           "scripting"
           "alarms"
           "declarativeNetRequestWithHostAccess"
+          "cookies"
           "*://*.steamcommunity.com/market/listings/730/*"
           "*://*.steamcommunity.com/id/*/tradehistory*"
           "*://*.steamcommunity.com/profiles/*/tradehistory*"
@@ -3360,10 +3361,10 @@
     };
     "dictionaries" = buildMozillaXpiAddon {
       pname = "dictionaries";
-      version = "9.4.0";
+      version = "10.0.0";
       addonId = "revir.qing@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5285406/dictionaries-9.4.0.xpi";
-      sha256 = "179c0dcbd5faf800777f8069e3680289222bc6720c56e6b1a2aa1e08cfa536ac";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5325572/dictionaries-10.0.0.xpi";
+      sha256 = "f8e9923cf985a649a89fc877c810c7add798e90788f60dc5f82e0a87ca765f67";
       meta = with lib;
       {
         homepage = "https://dictionariez.pnl.dev";
@@ -3985,10 +3986,10 @@
     };
     "elasticvue" = buildMozillaXpiAddon {
       pname = "elasticvue";
-      version = "1.17.0";
+      version = "2.0.0";
       addonId = "{2879bc11-6e9e-4d73-82c9-1ed8b78df296}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5177833/elasticvue-1.17.0.xpi";
-      sha256 = "20992f38637670b220e391bbee29d2cc5513a7098d959f3da294b5ebf173217d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5325050/elasticvue-2.0.0.xpi";
+      sha256 = "70f7a545a7d71e9f3e8848284231e705487484c3234ceda363611953ac81ea28";
       meta = with lib;
       {
         homepage = "https://elasticvue.com/";
@@ -4502,10 +4503,10 @@
     };
     "flagfox" = buildMozillaXpiAddon {
       pname = "flagfox";
-      version = "7.0.2";
+      version = "7.0.3";
       addonId = "{1018e4d6-728f-4b20-ad56-37578a4de76b}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5258874/flagfox-7.0.2.xpi";
-      sha256 = "cecf54e590df1e3a378bde19ce831ff6ff436773baa85787db6e482289250c11";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5327740/flagfox-7.0.3.xpi";
+      sha256 = "ed27d9829402db5b0c664669b2522eac0143ff0dfd560e55d26d23854fffe76f";
       meta = with lib;
       {
         homepage = "https://flagfox.wordpress.com/";
@@ -6256,10 +6257,10 @@
     };
     "javascript-restrictor" = buildMozillaXpiAddon {
       pname = "javascript-restrictor";
-      version = "0.24.8";
+      version = "0.25";
       addonId = "jsr@javascriptrestrictor";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5157610/javascript_restrictor-0.24.8.xpi";
-      sha256 = "e54106c5496574ed52a90f1fa17fde4c3f1e9f279ba449179458948c32221246";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5324313/javascript_restrictor-0.25.xpi";
+      sha256 = "b24162533481fbcfb0b9846d1336b44e626fd00ce365521ee4665cb0419f7614";
       meta = with lib;
       {
         homepage = "https://jshelter.org";
@@ -7439,10 +7440,10 @@
     };
     "lichess-tools-by-siderite" = buildMozillaXpiAddon {
       pname = "lichess-tools-by-siderite";
-      version = "2.5.15";
+      version = "2.5.16";
       addonId = "{052ad9f9-a99a-483b-bd8b-67e1a7065548}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5322602/lichess_tools_by_siderite-2.5.15.xpi";
-      sha256 = "644efd3e043ee6792de8d3f35b54b4183f7dff3517ac647ccc2a7e79c10afc73";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5324691/lichess_tools_by_siderite-2.5.16.xpi";
+      sha256 = "dd94781e1ac411c52f20c4ee9e8d5537074325788b919f1704b35d866e634390";
       meta = with lib;
       {
         homepage = "https://siderite.dev/LiChessTools/";
@@ -10182,10 +10183,10 @@
     };
     "page-assist" = buildMozillaXpiAddon {
       pname = "page-assist";
-      version = "1.5.93";
+      version = "1.5.94";
       addonId = "page-assist@nazeem";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5290616/page_assist-1.5.93.xpi";
-      sha256 = "b30e3a76df4e01c68f18f91623b2ccf145a3ce66db67d00dcd30454ff7ed9f09";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5325928/page_assist-1.5.94.xpi";
+      sha256 = "cec6757b70f027847f6eb625cafa8a53a3a615a5ed74f44cc0911d218d9a344c";
       meta = with lib;
       {
         homepage = "https://github.com/n4ze3m/page-assist";
@@ -13449,10 +13450,10 @@
     };
     "sidebery" = buildMozillaXpiAddon {
       pname = "sidebery";
-      version = "5.6.1";
+      version = "5.7.0";
       addonId = "{3c078156-979c-498b-8990-85f7987dd929}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4903712/sidebery-5.6.1.xpi";
-      sha256 = "e8a0a4b556ab7dd536897c1816af9d0918030223068ea6683a04376103a6caf2";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5326602/sidebery-5.7.0.xpi";
+      sha256 = "a06f234d80eb7fde584b148ae084f8aea84f1655d46cbba34271c13f10f44fa5";
       meta = with lib;
       {
         homepage = "https://github.com/mbnuqw/sidebery";
@@ -13461,6 +13462,7 @@
         mozPermissions = [
           "activeTab"
           "tabs"
+          "publicSuffix"
           "contextualIdentities"
           "cookies"
           "storage"
@@ -15286,10 +15288,10 @@
     };
     "ttv-lol-pro" = buildMozillaXpiAddon {
       pname = "ttv-lol-pro";
-      version = "2.6.2";
+      version = "2.6.3";
       addonId = "{76ef94a4-e3d0-4c6f-961a-d38a429a332b}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4797584/ttv_lol_pro-2.6.2.xpi";
-      sha256 = "d5e32dfb51ce050fc422172d7b3aeee4aa4b18e60f68783b556e5bf34e7710fe";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5324497/ttv_lol_pro-2.6.3.xpi";
+      sha256 = "acfd2fa476c71a805e7b81f22b2703218f5024e2338e48ad87c64a3f937f5a3d";
       meta = with lib;
       {
         homepage = "https://github.com/younesaassila/ttv-lol-pro";
@@ -17496,10 +17498,10 @@
     };
     "youtube-auto-hd-fps" = buildMozillaXpiAddon {
       pname = "youtube-auto-hd-fps";
-      version = "1.20.0";
+      version = "1.20.1";
       addonId = "avi6106@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5278074/youtube_auto_hd_fps-1.20.0.xpi";
-      sha256 = "41b7c9135fe8184a5d29929c471a3646be6c637e459e67125dc74f94cae1ad77";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5326820/youtube_auto_hd_fps-1.20.1.xpi";
+      sha256 = "1ea3bc70307036b655dc9637e071c96af284e463d737e487e8dd13a21b960b66";
       meta = with lib;
       {
         homepage = "https://avi12.com/youtube-auto-hd";
@@ -17510,6 +17512,7 @@
           "storage"
           "https://www.youtube-nocookie.com/*"
           "https://www.youtube.com/*"
+          "https://m.youtube.com/*"
           "https://music.youtube.com/*"
           "https://youtube.googleapis.com/*"
           "https://*.youtube.com/*"
@@ -17697,10 +17700,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.11.18";
+      version = "18.11.19";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5321800/youtube_subscription_groups-18.11.18.xpi";
-      sha256 = "b13bd26e52476f2ba88a98fcd1960d679facef1a08709c8398887067412bb6df";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5325601/youtube_subscription_groups-18.11.19.xpi";
+      sha256 = "a88faa974019a09420bf3b6bc786e89823382e4c390bdbc32a3588edb5880214";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
