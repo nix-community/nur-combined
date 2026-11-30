@@ -239,7 +239,7 @@ in
         LockPersonality = true;
         RemoveIPC = true;
         StateDirectory = lib.mkIf useStateDirectory "memos";
-        StateDirectoryMode = lib.mkIf useStateDirectory "0750";
+        StateDirectoryMode = lib.mkIf useStateDirectory "0700";
         ReadWritePaths = lib.mkIf (!useStateDirectory) [ cfg.dataDir ];
         ReadOnlyPaths = lib.optional (cfg.configDir != null) (toString configDir);
         ProtectSystem = "strict";
