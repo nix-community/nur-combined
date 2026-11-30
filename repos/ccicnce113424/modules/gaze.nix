@@ -435,6 +435,12 @@ in
           };
           serviceConfig = {
             ExecStart = "${lib.getBin cfg.package}/bin/gazed";
+            # The daemon loads its models before it takes the bus name, so
+            # systemd waits for that instead of for the process start. The long
+            # start timeout leaves room for the first model download.
+            Type = "dbus";
+            BusName = "com.gundulabs.Gaze";
+            TimeoutStartSec = "30min";
             Restart = "on-failure";
             RestartSec = 5;
             # 78 is gaze_core::cpu::EXIT_UNSUPPORTED_CPU (the CPU has no AVX2)

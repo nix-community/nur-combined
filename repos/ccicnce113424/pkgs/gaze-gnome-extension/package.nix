@@ -2,6 +2,7 @@
   gaze,
   lib,
   stdenvNoCC,
+  gettext,
   glib,
 }:
 
@@ -17,7 +18,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   strictDeps = true;
   __structuredAttrs = true;
 
-  nativeBuildInputs = [ glib ];
+  nativeBuildInputs = [
+    gettext
+    glib
+  ];
 
   # The GDM dconf defaults and the `gdm-face` PAM service the extension relies on
   # are written by the NixOS module, not by this package.
@@ -33,6 +37,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     # GNOME Shell looks the settings schema up inside the extension directory.
     install -Dm644 packaging/config/org.gnome.shell.extensions.gaze.gschema.xml -t "$extension/schemas"
     glib-compile-schemas --strict "$extension/schemas"
+
+    # Shell translations come from the extension's own catalogs.
+    bash scripts/build-locales.sh integrations/gnome-shell/po "$extension/locale"
 
     # The GNOME session puts $out/share/gsettings-schemas/$name on
     # XDG_DATA_DIRS, which is what makes `gsettings` and the preferences window

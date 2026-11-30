@@ -2,6 +2,7 @@
   gaze,
   lib,
   stdenvNoCC,
+  gettext,
 }:
 
 let
@@ -16,6 +17,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   strictDeps = true;
   __structuredAttrs = true;
 
+  nativeBuildInputs = [ gettext ];
+
   dontBuild = true;
 
   installPhase = ''
@@ -25,6 +28,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     install -Dm644 integrations/cinnamon/metadata.json -t "$extension"
     install -Dm644 integrations/cinnamon/extension.js -t "$extension"
     install -Dm644 integrations/cinnamon/settings-schema.json -t "$extension"
+    bash scripts/build-locales.sh integrations/cinnamon/po "$out/share/locale"
 
     runHook postInstall
   '';

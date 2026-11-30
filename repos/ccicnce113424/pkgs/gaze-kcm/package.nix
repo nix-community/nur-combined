@@ -4,6 +4,7 @@
   lib,
   stdenv,
   cmake,
+  gettext,
   ninja,
   kdePackages,
 }:
@@ -17,6 +18,8 @@ stdenv.mkDerivation (finalAttrs: {
   nativeBuildInputs = [
     cmake
     ninja
+    # ki18n_install(po) compiles the catalogs with msgfmt.
+    gettext
   ];
 
   buildInputs = [
