@@ -10,13 +10,13 @@ rustPlatform.buildRustPackage (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "yaasm";
-  version = "0-unstable-2026-11-21";
+  version = "0-unstable-2026-11-30";
 
   src = fetchFromGitHub {
     owner = "merrkry";
     repo = "yaasm";
-    rev = "bbba889982f2fff5d35ece41f3aed15b945dfcc5";
-    hash = "sha256-lrC1Ith5lYQtdRlTjxIRrfteW+HPOSbJy9P9A834I60=";
+    rev = "596230ab0fdf8fa79ad13e8f6f2b820fec7fe741";
+    hash = "sha256-/HB6GZj9mdvBMm/MSpjzI5bNTC/CDfgHq1JwL0WbgKU=";
   };
 
   cargoHash = "sha256-v9wqVVxdGGIueS5yzdsQPH0HrFkC+iUdFQKGiuh1iII=";
