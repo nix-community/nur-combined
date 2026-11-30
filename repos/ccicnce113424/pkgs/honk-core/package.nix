@@ -15,6 +15,7 @@
   versionCheckHook,
   aws-lc,
   pkg-config,
+  removeReferencesTo,
   sqlite,
   rust-jemalloc-sys,
   withTool ? true,
@@ -75,6 +76,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
       bpf-linker-using-llvm
       rustcWithLibSrc
       rustPrebuilt.cargo
+      removeReferencesTo
     ];
 
     env.RUSTC_BOOTSTRAP = "1";
@@ -108,6 +110,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
       runHook preInstall
 
       install -Dm444 crates/honk-ebpf/target/bpfel-unknown-none/release/honk-ebpf $out/honk-ebpf
+
+      remove-references-to -t ${sysroot} -t ${rustPlatform.rustLibSrc} $out/honk-ebpf
 
       runHook postInstall
     '';
