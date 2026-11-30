@@ -10,13 +10,13 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "spin-my-screen";
-  version = "0-unstable-2026-11-30";
+  version = "0-unstable-2026-12-01";
 
   src = fetchFromGitHub {
     owner = "codgician";
     repo = "spin-my-screen";
-    rev = "8ae6509c14b968196d02b0a7bb342cde8c2ad0a0";
-    hash = "sha256-1xgG4hLbq8Uf15Dcawbym4O7yDFI4Psfk/xy6l2jl5w=";
+    rev = "c86cf2c1ae5447b9b223cfee3ac0a4c8273bc25b";
+    hash = "sha256-8OYBNUJSEEu5x2g/HNQCw8kzxnwciU4Ktuppz/y4f7U=";
   };
 
   strictDeps = true;
@@ -69,6 +69,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       test -f "$ext/schemas/gschemas.compiled"
       test ! -e "$ext/preview"
       test ! -e "$ext/tests"
+      test ! -e "$ext/AGENTS.md"
       grep -Fq '"${finalAttrs.passthru.extensionUuid}"' "$ext/metadata.json"
       grep -Fq '"unlock-dialog"' "$ext/metadata.json"
       touch "$out"
