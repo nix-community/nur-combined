@@ -19,12 +19,12 @@
     ;
 
   pname = "albedo-git";
-  version = "0-unstable-2026-11-27";
+  version = "0-unstable-2026-11-29";
 
   src = fetchFromTangled {
     did = "did:plc:l7hhzcbqqvpcquau5waryzdu";
-    rev = "bad7623dffc8c09809f1be87fce7d91c0352af23";
-    hash = "sha256-Aj/bRz35cgmrffsygRDEa2ixVvzNIbkEVcgsMItVi34=";
+    rev = "10dd156bca0412fdddb10e6dcdedda8fa9d7021e";
+    hash = "sha256-rzofYNxAkeOb4hOzu1TpTYHUEMuDJPFyELQ9RmRsNkE=";
   };
 
   chrome-headless-shell = callPackage ./chrome-headless-shell.nix {};

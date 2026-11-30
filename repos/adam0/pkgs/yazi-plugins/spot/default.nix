@@ -7,13 +7,13 @@
 }:
 mkYaziPlugin rec {
   pname = "spot.yazi";
-  version = "0-unstable-2026-11-10";
+  version = "0-unstable-2026-11-29";
 
   src = fetchFromGitHub {
     owner = "AminurAlam";
     repo = "yazi-plugins";
-    rev = "aebeaa7eec76f7a22e1218b5c4841ab87acd56da";
-    hash = "sha256-iPe0BlQSY9/qnklwL2WyaDh2jCCIDEUREXI9l3h6IAQ=";
+    rev = "d46e17fb73eb5bc0646d3cafb25710630a80333a";
+    hash = "sha256-O+GLWL5aWV2ZqRCAHuI2tw/PSKKELKCPqN5eE/oYnMI=";
   };
 
   installPhase = ''

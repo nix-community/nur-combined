@@ -12,7 +12,7 @@ buildNpmPackage {
 
   src = "${src}/web";
 
-  npmDepsHash = "sha256-5Itp6k2TUvIcXBzZELdivWbPq/te8srjmJMy40s4YXo=";
+  npmDepsHash = "sha256-BaZoTbPaDe7pfToBnOnm0ouAehyYQ+dJuXv7G+Nl+7Y=";
 
   installPhase = ''
     runHook preInstall

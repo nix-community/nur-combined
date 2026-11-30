@@ -44,7 +44,7 @@ in
       # keep-sorted end
     ];
     # Must match the vendored modules of the pinned Albedo revision.
-    vendorHash = "sha256-RCjbIsDc/7rcLqIdSyueko7Gx6R51kZFygInOd9SZcE=";
+    vendorHash = "sha256-x7BOBnatMJBOuwENBWEj+hwXzJwX7MG8xoL2fe8d28A=";
 
     # keep-sorted start
     ALBEDO_NO_BROWSER = "1";
