@@ -349,6 +349,12 @@
   }: let
     contents = extractor {inherit pname version src;};
 
+    # TODO: Drop once 26.11 is more widely available.
+    wrapSrc =
+      if builtins.hasAttr "contents" (lib.functionArgs pkgs.appimageTools.wrapAppImage)
+      then src
+      else contents;
+
     desktopItem = pkgs.makeDesktopItem ({
         name = desktopId;
         inherit desktopName exec terminal categories icon;
@@ -358,7 +364,9 @@
       // extraDesktopItem);
   in
     pkgs.appimageTools.wrapAppImage {
-      inherit pname version src meta extraBwrapArgs profile contents;
+      inherit pname version meta extraBwrapArgs profile contents;
+
+      src = wrapSrc;
 
       passthru = {inherit src;} // passthru;
 
