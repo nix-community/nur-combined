@@ -5,6 +5,7 @@
   hoyolab = ./hoyolab.nix;
   lanotifica = ./lanotifica.nix;
   mcp-gateway = ./mcp-gateway.nix;
+  memogram = ./memogram.nix;
   memos = ./memos.nix;
   opencodex = ./opencodex.nix;
   prometheus-exporters = import ./prometheus-exporters;
