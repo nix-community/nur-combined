@@ -1,0 +1,370 @@
+--- a/codecs/codec_opus.c
++++ b/codecs/codec_opus.c
+@@ -37,20 +37,34 @@
+ 
+ #include "asterisk.h"
+ 
+-ASTERISK_FILE_VERSION(__FILE__, "$Revision: $")
+-
+ #include <opus/opus.h>
+ 
+ #include "asterisk/translate.h"
+ #include "asterisk/module.h"
+ #include "asterisk/cli.h"
+ #include "asterisk/config.h"
++#include "asterisk/format.h"
++#include "asterisk/format_cache.h"
+ #include "asterisk/utils.h"
+ 
+ #define	BUFFER_SAMPLES	8000
+ #define	OPUS_SAMPLES	160
+ 
+-#define USE_FEC		0
++/*
++ * Encoder settings come from the [opus] section of codecs.conf, using the same
++ * option names as the Digium module so existing configuration keeps working.
++ * The defaults below are what a music-on-hold server wants: VBR audio mode at
++ * a fixed rate, no speech-only features (FEC/DTX would drag libopus into SILK).
++ */
++static int opus_bitrate = 256000;	/* per channel */
++static int opus_application = OPUS_APPLICATION_AUDIO;
++static int opus_signal = OPUS_SIGNAL_MUSIC;
++static int opus_complexity = 10;
++static int opus_max_bandwidth = OPUS_BANDWIDTH_FULLBAND;
++static int opus_cbr;
++static int opus_fec;
++static int opus_dtx;
++static int opus_packet_loss;
+ 
+ /* Sample frame data */
+ #include "asterisk/slin.h"
+@@ -70,6 +84,7 @@
+ 	int multiplier;
+ 	int fec;
+ 	int id;
++	int channels;
+ 	int16_t buf[BUFFER_SAMPLES];	/* FIXME */
+ 	int framesize;
+ };
+@@ -83,8 +98,134 @@
+ 		|| rate == 48000;
+ }
+ 
++static int max_bandwidth_for_rate(int rate)
++{
++	if (rate <= 8000) {
++		return OPUS_BANDWIDTH_NARROWBAND;
++	} else if (rate <= 12000) {
++		return OPUS_BANDWIDTH_MEDIUMBAND;
++	} else if (rate <= 16000) {
++		return OPUS_BANDWIDTH_WIDEBAND;
++	} else if (rate <= 24000) {
++		return OPUS_BANDWIDTH_SUPERWIDEBAND;
++	}
++	return OPUS_BANDWIDTH_FULLBAND;
++}
++
++static int parse_option(const char *var, const char *value, int *out, int lo, int hi)
++{
++	int32_t parsed;
++	const char *names[] = { "auto", "voice", "music" };
++	int i;
++
++	if (out == &opus_signal) {
++		for (i = 0; i < ARRAY_LEN(names); i++) {
++			if (!strcasecmp(value, names[i])) {
++				*out = i == 0 ? OPUS_AUTO : (i == 1 ? OPUS_SIGNAL_VOICE : OPUS_SIGNAL_MUSIC);
++				return 0;
++			}
++		}
++	} else if (out == &opus_application) {
++		if (!strcasecmp(value, "voip")) {
++			*out = OPUS_APPLICATION_VOIP;
++			return 0;
++		} else if (!strcasecmp(value, "audio")) {
++			*out = OPUS_APPLICATION_AUDIO;
++			return 0;
++		} else if (!strcasecmp(value, "restricted_lowdelay")) {
++			*out = OPUS_APPLICATION_RESTRICTED_LOWDELAY;
++			return 0;
++		}
++	} else if (out == &opus_max_bandwidth) {
++		if (!strcasecmp(value, "narrowband")) {
++			*out = OPUS_BANDWIDTH_NARROWBAND;
++			return 0;
++		} else if (!strcasecmp(value, "mediumband")) {
++			*out = OPUS_BANDWIDTH_MEDIUMBAND;
++			return 0;
++		} else if (!strcasecmp(value, "wideband")) {
++			*out = OPUS_BANDWIDTH_WIDEBAND;
++			return 0;
++		} else if (!strcasecmp(value, "superwideband")) {
++			*out = OPUS_BANDWIDTH_SUPERWIDEBAND;
++			return 0;
++		} else if (!strcasecmp(value, "full")) {
++			*out = OPUS_BANDWIDTH_FULLBAND;
++			return 0;
++		}
++	}
++
++	if (ast_parse_arg(value, PARSE_INT32 | PARSE_IN_RANGE, &parsed, lo, hi)) {
++		ast_log(LOG_WARNING, "Ignoring invalid opus option %s=%s\n", var, value);
++		return -1;
++	}
++	*out = parsed;
++	return 0;
++}
++
++static void load_opus_config(void)
++{
++	struct ast_flags config_flags = { CONFIG_FLAG_NOCACHE };
++	struct ast_config *cfg;
++	struct ast_variable *var;
++
++	cfg = ast_config_load2("codecs.conf", AST_MODULE, config_flags);
++	if (!cfg || cfg == CONFIG_STATUS_FILEMISSING || cfg == CONFIG_STATUS_FILEINVALID) {
++		return;
++	}
++
++	for (var = ast_variable_browse(cfg, "opus"); var; var = var->next) {
++		if (!strcasecmp(var->name, "bitrate")) {
++			parse_option(var->name, var->value, &opus_bitrate, 500, 512000);
++		} else if (!strcasecmp(var->name, "complexity")) {
++			parse_option(var->name, var->value, &opus_complexity, 0, 10);
++		} else if (!strcasecmp(var->name, "packet_loss")) {
++			parse_option(var->name, var->value, &opus_packet_loss, 0, 100);
++		} else if (!strcasecmp(var->name, "max_bandwidth")) {
++			parse_option(var->name, var->value, &opus_max_bandwidth, 0, 0);
++		} else if (!strcasecmp(var->name, "signal")) {
++			parse_option(var->name, var->value, &opus_signal, 0, 0);
++		} else if (!strcasecmp(var->name, "application")) {
++			parse_option(var->name, var->value, &opus_application, 0, 0);
++		} else if (!strcasecmp(var->name, "cbr") || !strcasecmp(var->name, "fec")
++			|| !strcasecmp(var->name, "dtx")) {
++			int enabled = ast_true(var->value);
++
++			if (enabled < 0) {
++				ast_log(LOG_WARNING, "Ignoring invalid opus option %s=%s\n", var->name, var->value);
++				continue;
++			}
++			if (!strcasecmp(var->name, "cbr")) {
++				opus_cbr = enabled;
++			} else if (!strcasecmp(var->name, "fec")) {
++				opus_fec = enabled;
++			} else {
++				opus_dtx = enabled;
++			}
++		} else {
++			ast_log(LOG_WARNING, "Ignoring unknown opus option %s\n", var->name);
++		}
++	}
++
++	ast_config_destroy(cfg);
++}
++
++/*
++ * The negotiated channel count lives in the destination format of the final
++ * translation step (newpvt() gets it as explicit_dst); the translator must
++ * encode and decode that many channels or a stereo stream gets interpreted as
++ * consecutive mono frames.
++ */
++static int translator_channels(struct ast_trans_pvt *pvt)
++{
++	if (!pvt->explicit_dst) {
++		return 1;
++	}
++	return ast_format_get_channel_count(pvt->explicit_dst);
++}
++
+ /* Helper methods */
+-static int opus_encoder_construct(struct ast_trans_pvt *pvt, int sampling_rate)
++static int opus_encoder_construct(struct ast_trans_pvt *pvt, int sampling_rate, int channels)
+ {
+ 	struct opus_coder_pvt *opvt = pvt->pvt;
+ 	int error = 0;
+@@ -95,39 +236,40 @@
+ 
+ 	opvt->sampling_rate = sampling_rate;
+ 	opvt->multiplier = 48000/sampling_rate;
+-	opvt->fec = USE_FEC;
++	opvt->channels = channels;
++	opvt->fec = opus_fec;
+ 
+-	opvt->opus = opus_encoder_create(sampling_rate, 1, OPUS_APPLICATION_VOIP, &error);
++	opvt->opus = opus_encoder_create(sampling_rate, channels, opus_application, &error);
+ 
+ 	if (error != OPUS_OK) {
+ 		ast_log(LOG_ERROR, "Error creating the Opus encoder: %s\n", opus_strerror(error));
+ 		return -1;
+ 	}
+ 
+-	if (sampling_rate == 8000) {
+-		opus_encoder_ctl(opvt->opus, OPUS_SET_MAX_BANDWIDTH(OPUS_BANDWIDTH_NARROWBAND));
+-	} else if (sampling_rate == 12000) {
+-		opus_encoder_ctl(opvt->opus, OPUS_SET_MAX_BANDWIDTH(OPUS_BANDWIDTH_MEDIUMBAND));
+-	} else if (sampling_rate == 16000) {
+-		opus_encoder_ctl(opvt->opus, OPUS_SET_MAX_BANDWIDTH(OPUS_BANDWIDTH_WIDEBAND));
+-	} else if (sampling_rate == 24000) {
+-		opus_encoder_ctl(opvt->opus, OPUS_SET_MAX_BANDWIDTH(OPUS_BANDWIDTH_SUPERWIDEBAND));
+-	} else if (sampling_rate == 48000) {
+-		opus_encoder_ctl(opvt->opus, OPUS_SET_MAX_BANDWIDTH(OPUS_BANDWIDTH_FULLBAND));
++	opus_encoder_ctl(opvt->opus, OPUS_SET_MAX_BANDWIDTH(MIN(opus_max_bandwidth,
++		max_bandwidth_for_rate(sampling_rate))));
++	opus_encoder_ctl(opvt->opus, OPUS_SET_BITRATE(opus_bitrate * channels));
++	opus_encoder_ctl(opvt->opus, OPUS_SET_VBR(!opus_cbr));
++	opus_encoder_ctl(opvt->opus, OPUS_SET_COMPLEXITY(opus_complexity));
++	opus_encoder_ctl(opvt->opus, OPUS_SET_SIGNAL(opus_signal));
++	opus_encoder_ctl(opvt->opus, OPUS_SET_DTX(opus_dtx));
++	opus_encoder_ctl(opvt->opus, OPUS_SET_INBAND_FEC(opvt->fec));
++	if (opvt->fec) {
++		opus_encoder_ctl(opvt->opus, OPUS_SET_PACKET_LOSS_PERC(opus_packet_loss));
+ 	}
+ 
+-	opus_encoder_ctl(opvt->opus, OPUS_SET_INBAND_FEC(opvt->fec));
+ 	opvt->framesize = sampling_rate/50;
+ 	opvt->id = ast_atomic_fetchadd_int(&usage.encoder_id, 1) + 1;
+ 
+ 	ast_atomic_fetchadd_int(&usage.encoders, +1);
+ 
+-	ast_debug(3, "Created encoder #%d (%d -> opus)\n", opvt->id, sampling_rate);
++	ast_debug(3, "Created encoder #%d (%d -> opus, %d channels)\n",
++		opvt->id, sampling_rate, channels);
+ 
+ 	return 0;
+ }
+ 
+-static int opus_decoder_construct(struct ast_trans_pvt *pvt, int sampling_rate)
++static int opus_decoder_construct(struct ast_trans_pvt *pvt, int sampling_rate, int channels)
+ {
+ 	struct opus_coder_pvt *opvt = pvt->pvt;
+ 	int error = 0;
+@@ -138,9 +280,10 @@
+ 
+ 	opvt->sampling_rate = sampling_rate;
+ 	opvt->multiplier = 48000/sampling_rate;
+-	opvt->fec = USE_FEC;	/* FIXME: should be triggered by chan_sip */
++	opvt->channels = channels;
++	opvt->fec = opus_fec;
+ 
+-	opvt->opus = opus_decoder_create(sampling_rate, 1, &error);
++	opvt->opus = opus_decoder_create(sampling_rate, channels, &error);
+ 
+ 	if (error != OPUS_OK) {
+ 		ast_log(LOG_ERROR, "Error creating the Opus decoder: %s\n", opus_strerror(error));
+@@ -151,7 +294,8 @@
+ 
+ 	ast_atomic_fetchadd_int(&usage.decoders, +1);
+ 
+-	ast_debug(3, "Created decoder #%d (opus -> %d)\n", opvt->id, sampling_rate);
++	ast_debug(3, "Created decoder #%d (opus -> %d, %d channels)\n",
++		opvt->id, sampling_rate, channels);
+ 
+ 	return 0;
+ }
+@@ -159,22 +303,32 @@
+ /* Translator callbacks */
+ static int lintoopus_new(struct ast_trans_pvt *pvt)
+ {
+-	return opus_encoder_construct(pvt, pvt->t->src_codec.sample_rate);
++	return opus_encoder_construct(pvt, pvt->t->src_codec.sample_rate, translator_channels(pvt));
+ }
+ 
+ static int opustolin_new(struct ast_trans_pvt *pvt)
+ {
+-	return opus_decoder_construct(pvt, pvt->t->dst_codec.sample_rate);
++	return opus_decoder_construct(pvt, pvt->t->dst_codec.sample_rate, translator_channels(pvt));
+ }
+ 
+ static int lintoopus_framein(struct ast_trans_pvt *pvt, struct ast_frame *f)
+ {
+ 	struct opus_coder_pvt *opvt = pvt->pvt;
++	int capacity = pvt->t->buffer_samples / opvt->channels;
++
++	if (!f->datalen) {
++		return 0;
++	}
++	if (pvt->samples + f->samples > capacity) {
++		ast_log(LOG_WARNING, "Encoder #%d buffer overrun, dropping %d samples\n",
++			opvt->id, f->samples);
++		return -1;
++	}
+ 
+ 	/* XXX We should look at how old the rest of our stream is, and if it
+ 	   is too old, then we should overwrite it entirely, otherwise we can
+ 	   get artifacts of earlier talk that do not belong */
+-	memcpy(opvt->buf + pvt->samples, f->data.ptr, f->datalen);
++	memcpy(opvt->buf + pvt->samples * opvt->channels, f->data.ptr, f->datalen);
+ 	pvt->samples += f->samples;
+ 
+ 	return 0;
+@@ -191,14 +345,15 @@
+ 		return NULL;
+ 	}
+ 
+-	/* Encode 160 samples (or more if it's not narrowband) */
+-	ast_debug(3, "[Encoder #%d (%d)] %d samples, %d bytes\n",
++	/* Encode framesize samples per channel (20 ms) */
++	ast_debug(3, "[Encoder #%d (%d)] %d samples, %d channels, %d bytes\n",
+ 		opvt->id,
+ 		opvt->sampling_rate,
+ 		opvt->framesize,
+-		opvt->framesize * 2);
++		opvt->channels,
++		opvt->framesize * opvt->channels * 2);
+ 
+-	if ((datalen = opus_encode(opvt->opus, opvt->buf, opvt->framesize, pvt->outbuf.uc, BUFFER_SAMPLES)) < 0) {
++	if ((datalen = opus_encode(opvt->opus, opvt->buf, opvt->framesize, pvt->outbuf.uc, pvt->t->buf_size)) < 0) {
+ 		ast_log(LOG_ERROR, "Error encoding the Opus frame: %s\n", opus_strerror(datalen));
+ 		return NULL;
+ 	}
+@@ -208,7 +363,8 @@
+ 
+ 	/* Move the data at the end of the buffer to the front */
+ 	if (pvt->samples) {
+-		memmove(opvt->buf, opvt->buf + samples, pvt->samples * 2);
++		memmove(opvt->buf, opvt->buf + samples * opvt->channels,
++			(size_t) pvt->samples * opvt->channels * sizeof(*opvt->buf));
+ 	}
+ 
+ 	ast_debug(3, "[Encoder #%d (%d)]   >> Got %d samples, %d bytes\n",
+@@ -223,6 +379,9 @@
+ static int opustolin_framein(struct ast_trans_pvt *pvt, struct ast_frame *f)
+ {
+ 	struct opus_coder_pvt *opvt = pvt->pvt;
++	int channels = opvt->channels;
++	int capacity = pvt->t->buffer_samples / channels;
++	int offset = pvt->datalen / (sizeof(*pvt->outbuf.i16) * channels);
+ 	int samples = 0;
+ 
+ 	/* Decode */
+@@ -232,13 +391,19 @@
+ 		f->samples,
+ 		f->datalen);
+ 
+-	if ((samples = opus_decode(opvt->opus, f->data.ptr, f->datalen, pvt->outbuf.i16, BUFFER_SAMPLES, opvt->fec)) < 0) {
++	if (capacity - offset <= 0) {
++		ast_log(LOG_WARNING, "Decoder #%d buffer overrun\n", opvt->id);
++		return -1;
++	}
++
++	if ((samples = opus_decode(opvt->opus, f->data.ptr, f->datalen,
++			pvt->outbuf.i16 + offset * channels, capacity - offset, opvt->fec)) < 0) {
+ 		ast_log(LOG_ERROR, "Error decoding the Opus frame: %s\n", opus_strerror(samples));
+ 		return -1;
+ 	}
+ 
+ 	pvt->samples += samples;
+-	pvt->datalen += samples * 2;
++	pvt->datalen += samples * channels * sizeof(*pvt->outbuf.i16);
+ 
+ 	ast_debug(3, "[Decoder #%d (%d)]   >> Got %d samples, %d bytes\n",
+ 		opvt->id,
+@@ -564,6 +729,8 @@
+ {
+ 	int res;
+ 
++	load_opus_config();
++
+ 	res = ast_register_translator(&opustolin);
+ 	res |= ast_register_translator(&lintoopus);
+ 	res |= ast_register_translator(&opustolin12);
