@@ -8,17 +8,17 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "quarry";
-  version = "0-unstable-2026-11-23";
+  version = "0-unstable-2026-11-30";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "amutable-systems";
     repo = "quarry";
-    rev = "5306f27256ae819d9e43adbb2ffb774a8ef69728";
-    hash = "sha256-6qWBjinlLT21s713RJIL2YTFjt5Z/AOhMWG9brknj9g=";
+    rev = "2d42d5e38ad09328ded956f8f1e498c7b177ac7b";
+    hash = "sha256-cl/ya2RQNqEnDfgmv21WgaGFzxSD4Huhd65zpj2nl0A=";
   };
 
-  vendorHash = "sha256-/IcrtYF84Y55HSe/Slm1f0/aBbzPQ9TjzgCT6CxOihk=";
+  vendorHash = "sha256-LnTMFKfk3FdaEcZ98vX2s7HxACo2+7EmNrwLLDGmor4=";
 
   nativeBuildInputs = [
     pkg-config

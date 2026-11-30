@@ -14,13 +14,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "rune";
-  version = "0.2-unstable-2026-11-22";
+  version = "0.2-unstable-2026-11-27";
 
   src = fetchFromGitHub {
     owner = "ruudkoot";
     repo = "rune";
-    rev = "9c0999f9c713736d3ca1c7bd300a10383e54deee";
-    hash = "sha256-xzgy0clSjlyAbYIKC5ByiW5HQKOnjfWIRPyYfQdAxOA=";
+    rev = "50dc48a4361a9b00100d1a0c4d4ba90b1e88ebb3";
+    hash = "sha256-faa4MwN1LqGzzfK+B3raIz3IT7zp+Y6tDLSdq2BybSo=";
   };
 
   preBuild = ''

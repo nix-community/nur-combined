@@ -11,7 +11,7 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "run0edit";
-  version = "0.7.1";
+  version = "0.7.2";
   strictDeps = true;
   __structuredAttrs = true;
 
@@ -19,7 +19,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     owner = "HastD";
     repo = "run0edit";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-RZdueYT1c3rNQyNCP7RyldOwDQdnd+8I8LCQOq41nik=";
+    hash = "sha256-ZhAqRmB76a2OwJGZ0T5kYTb52hSTQN1vP6gPZCb1Z78=";
   };
 
   postPatch = ''

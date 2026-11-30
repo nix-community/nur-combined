@@ -11,17 +11,17 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "landstrip";
-  version = "0.22.0";
+  version = "0.22.8";
   __structuredAttrs = true;
   src = fetchFromGitHub {
     owner = "landstrip";
     repo = "landstrip";
     tag = finalAttrs.version;
-    hash = "sha256-d8b6NETL+jwcyh4w+jkkTLMGPZzENl8ZPNrfxN8n5Bg=";
+    hash = "sha256-MTYTRzhZbmedsPrL3azCyKeIckQHmX8potvJ+NWtrzM=";
   };
   sourceRoot = "${finalAttrs.src.name}/packages/landstrip";
 
-  cargoHash = "sha256-0aZsCj3G5bY6b9RkP/e2JARKMFpJyTFm+WW1XwApaWM=";
+  cargoHash = "sha256-JZK8ySJCoN6cTEA0cSzYxxED6ijZjMdXQLTqWINaO0g=";
 
   nativeBuildInputs = [
     pkg-config
