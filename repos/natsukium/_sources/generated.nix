@@ -28,15 +28,15 @@
   };
   emacs-plus = {
     pname = "emacs-plus";
-    version = "f5ffec406bc77eb5c0dd626aa355b2ee408e10da";
+    version = "ade76f4104f3135a8a086033fa94610ac4273cc9";
     src = fetchFromGitHub {
       owner = "d12frosted";
       repo = "homebrew-emacs-plus";
-      rev = "f5ffec406bc77eb5c0dd626aa355b2ee408e10da";
+      rev = "ade76f4104f3135a8a086033fa94610ac4273cc9";
       fetchSubmodules = false;
-      sha256 = "sha256-6AgTqoGUFLJcSa9H29ehKZHvqPJiY1PaEJMyD9UwOtU=";
+      sha256 = "sha256-JIoRPofDj35LfMuy7uyqBsOLmgrP0eJNhLjqGoL5SAM=";
     };
-    date = "2026-11-28";
+    date = "2026-11-29";
   };
   hammerspoon = {
     pname = "hammerspoon";
@@ -119,10 +119,10 @@
   };
   zen-browser = {
     pname = "zen-browser";
-    version = "1.24.3b";
+    version = "1.25b";
     src = fetchurl {
-      url = "https://github.com/zen-browser/desktop/releases/download/1.24.3b/zen.macos-universal.dmg";
-      sha256 = "sha256-hvagHnhglddmHGg1c5agDNPhadauXhdiRQd7twGvi2U=";
+      url = "https://github.com/zen-browser/desktop/releases/download/1.25b/zen.macos-universal.dmg";
+      sha256 = "sha256-Y1xI1c5j27FEGDRkQhEAo4DmyEdn5aw383Bbbx8QeoQ=";
     };
   };
 }
