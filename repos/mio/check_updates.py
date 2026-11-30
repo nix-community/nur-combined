@@ -416,13 +416,18 @@ def main():
                     url_val = url_m.group(1) or url_m.group(2)
                     
                     # Try to extract github info
-                    gh_m = re.search(r'github\.com/([^/]+)/([^/]+)/releases/download/(?:[^/]+)/', url_val)
+                    gh_m = re.search(r'github\.com/([^/]+)/([^/]+)/releases/download/([^/]+)/', url_val)
                     if gh_m:
                         owner = gh_m.group(1)
                         repo = gh_m.group(2)
                         domain = "github.com"
                         
+                        release_tag = gh_m.group(3)
                         current_rev = lookup_nix_string_assign('version', content, src_pos)
+                        if re.search(r'\$\{(?:[\w.]+\.)?version\}', release_tag):
+                            resolved_tag = resolve_version(release_tag, content, src_pos)
+                            if '${' not in resolved_tag:
+                                current_rev = resolved_tag
                         if current_rev:
                             url = f"https://github.com/{owner}/{repo}.git"
                             name_display = f"{pkg} (fetchurl github {owner}/{repo})"

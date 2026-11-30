@@ -1,84 +1,28 @@
 {
-  lib,
-  fetchFromGitHub,
-  rustPlatform,
-  fetchNpmDeps,
-  cargo-tauri,
-  npmHooks,
-  nodejs,
-  pkg-config,
-  sqlite,
-  zstd,
-  cmake,
-  git,
-  jq,
-  nix-update-script,
+  callPackage,
+  fetchurl,
+  stdenv,
 }:
 
-rustPlatform.buildRustPackage (finalAttrs: {
-  pname = "antigravity-tools";
-  version = "am-v0.0.6";
-
-  src = fetchFromGitHub {
-    owner = "lbjlaq";
-    repo = "Antigravity-Manager";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-QHmurqcoFhX1pgbCjMs29niIGDegz5OIzaeXGbVkNMg=";
+let
+  pname = "antigravity-manager";
+  version = "0.0.6";
+  hashes = {
+    "aarch64-darwin" = "sha256-l6zKk3107zoNxQep1NyQ+k1KBv9QeRch5Ad6seRZWb8=";
+    "x86_64-darwin" = "sha256-RLJ2w0xmMK3sMvs5X9cODj43lDb2DJZW7+O/A4NVZ8U=";
+    "aarch64-linux" = "sha256-AHBu5qSV9AThbg0be+FoIQFDTX0txc8iddAwyjehEW4=";
+    "x86_64-linux" = "sha256-h2jssclXNG4Q00dxlkgYjXkflnpSqwWGcT6Kzq8Rfoc=";
   };
-
-  cargoRoot = "src-tauri";
-  buildAndTestSubdir = finalAttrs.cargoRoot;
-
-  cargoHash = "sha256-qLgZTq9PF9OrQrm5/ehl3aBaQ9Uh2Btw8bZyn+LMwU0=";
-  npmDeps = fetchNpmDeps {
-    inherit (finalAttrs) src;
-    hash = "sha256-DbhVeZsHkR6juuhREvd6PzC9Cq7GS2CBpFk/bEE0y+A=";
+  system = stdenv.hostPlatform.system;
+  package = callPackage ./release.nix {
+    inherit pname version;
+    edition = "Manager";
+    executable = "am-gui";
+    description = "Antigravity account switcher and quota monitor";
   };
-
-  nativeBuildInputs = [
-    cargo-tauri.hook
-    npmHooks.npmConfigHook
-    nodejs
-    pkg-config
-    cmake
-    git
-    jq
-    # boring-sys2 generates BoringSSL bindings with bindgen.
-    rustPlatform.bindgenHook
-  ];
-
-  buildInputs = [
-    sqlite
-    zstd
-  ];
-
-  postPatch = ''
-    # No release signing key exists in the sandbox, and Nix users get updates
-    # from the flake rather than the upstream updater endpoints.
-    jq '
-      .bundle.createUpdaterArtifacts = false |
-      .plugins.updater = { active: false, pubkey: "", endpoints: [] }
-    ' src-tauri/tauri.conf.json > tauri.conf.json.tmp
-    mv tauri.conf.json.tmp src-tauri/tauri.conf.json
-  '';
-
-  # Upstream's tests hit the network and the user's Antigravity installation.
-  doCheck = false;
-
-  postInstall = ''
-    mkdir -p $out/bin
-    ln -s "$out/Applications/Antigravity Tools.app/Contents/MacOS/antigravity-tools" \
-      $out/bin/antigravity-tools
-  '';
-
-  passthru.updateScript = nix-update-script { };
-
-  meta = {
-    description = "Antigravity account manager and switcher";
-    homepage = "https://github.com/lbjlaq/Antigravity-Manager";
-    downloadPage = "https://github.com/lbjlaq/Antigravity-Manager/releases";
-    license = lib.licenses.cc-by-nc-sa-40;
-    mainProgram = "antigravity-tools";
-    platforms = lib.platforms.darwin;
+  src = fetchurl {
+    url = "https://github.com/lbjlaq/Antigravity-Manager/releases/download/am-v${version}/Antigravity.Manager_${version}_${package.assetSuffix}";
+    hash = hashes.${system};
   };
-})
+in
+package.wrap src
