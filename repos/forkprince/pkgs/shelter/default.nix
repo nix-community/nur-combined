@@ -4,7 +4,7 @@
   pnpmConfigHook,
   fetchPnpmDeps,
   stdenvNoCC,
-  pnpm_10,
+  pnpm_12,
   nodejs,
   lib,
 }:
@@ -20,7 +20,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [
     pnpmConfigHook
-    pnpm_10
+    pnpm_12
     nodejs
   ];
 
@@ -29,8 +29,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
-    hash = "sha256-d8GGz/2aCv2YV6CIxs1vkUfjYrhzsc8LyJX2sXgelig=";
-    pnpm = pnpm_10;
+    hash = "sha256-gexsFVr5vxe91SS3PXkGaGigZjS5PQHU+aPqsUM4y0o=";
+    pnpm = pnpm_12;
     fetcherVersion = 4;
   };
 

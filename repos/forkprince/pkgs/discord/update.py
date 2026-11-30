@@ -1,13 +1,13 @@
 #!/usr/bin/env nix-shell
 #!nix-shell -i python3 -p python3
 
+import base64
+import json
+import os.path
+import urllib.request
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from typing import List
-import base64
-import json
-import urllib.request
-import os.path
 
 
 class Platform(StrEnum):
@@ -123,12 +123,15 @@ def main():
     for v in variants:
         sources[serialize_variant(v)] = asdict(fetch_distro_source(v))
 
-    sources_path = os.path.join(os.path.dirname(__file__), "sources.json")
+    sources_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sources.json")
+    if not os.path.exists(sources_path):
+        sources_path = os.path.join(os.getcwd(), "pkgs", "discord", "sources.json")
+    sources_path = os.path.abspath(sources_path)
 
-    with open(sources_path , 'r') as file:
+    with open(sources_path, "r") as file:
         old_versions = json.load(file)
 
-    with open(sources_path , "w") as f:
+    with open(sources_path, "w") as f:
         json.dump(sources, f, indent=2, sort_keys=True)
         f.write("\n")
 
