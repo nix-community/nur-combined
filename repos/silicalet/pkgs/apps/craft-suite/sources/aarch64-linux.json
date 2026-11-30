@@ -1,8 +1,8 @@
 {
   "artcraft-launcher": {
-    "hash": "sha256-tCGfIxB0JGEiL/wEKgKq2AqoRQzju55WcSOK4ZZk+qw=",
-    "url": "https://github.com/storytold/craft-launcher/releases/download/v0.20.4/artcraft-launcher-0.20.4-linux-aarch64.tar.gz",
-    "version": "0.20.4"
+    "hash": "sha256-dFk/WXg3aN7PHhg+6YaDzB0mjpiz+mxfowyqr4O6SKs=",
+    "url": "https://github.com/storytold/craft-launcher/releases/download/v0.20.6/artcraft-launcher-0.20.6-linux-aarch64.tar.gz",
+    "version": "0.20.6"
   },
   "cadcraft": {
     "hash": "sha256-ML70FXUAQEg4OqoMQQCarcJBPcNK6BbSiCYtX7OlFfc=",
@@ -25,9 +25,9 @@
     "version": "0.26.0"
   },
   "figcraft": {
-    "hash": "sha256-sn3uEL5dtQ3vA97jvkcLwvnOUIvhaQ51tHZTVNK4nIg=",
-    "url": "https://github.com/storytold/figcraft/releases/download/v0.18.1/figcraft-0.18.1-linux-aarch64.tar.gz",
-    "version": "0.18.1"
+    "hash": "sha256-crwzPGK/1TmX6CpObOAbvDCVSbJMPaI0X0jmlg6qwug=",
+    "url": "https://github.com/storytold/figcraft/releases/download/v0.19.0/figcraft-0.19.0-linux-aarch64.tar.gz",
+    "version": "0.19.0"
   },
   "filmcraft": {
     "hash": "sha256-TsrJXPaRYrzx1uG0dC/5cXVCVaK06td1TqwiKN8g2n4=",
@@ -45,9 +45,9 @@
     "version": "0.22.0"
   },
   "pdfcraft": {
-    "hash": "sha256-zhN3JlUBWOIsiHy49xAB47KdF0Gup0kuDw/0kFTi/gM=",
-    "url": "https://github.com/storytold/pdfcraft/releases/download/v0.22.0/pdfcraft-0.22.0-linux-aarch64.tar.gz",
-    "version": "0.22.0"
+    "hash": "sha256-6LbEj+nSZR21qjF9cykgZ7TwXuxOImF3PoFOLKWTq+Y=",
+    "url": "https://github.com/storytold/pdfcraft/releases/download/v0.23.0/pdfcraft-0.23.0-linux-aarch64.tar.gz",
+    "version": "0.23.0"
   },
   "photocraft": {
     "hash": "sha256-/MgcOK5ixy+p9P0ew9GDlkk7omFmJ5LWmVzDWQXOcdI=",
@@ -60,9 +60,9 @@
     "version": "0.21.0"
   },
   "vectorcraft": {
-    "hash": "sha256-S5c1SJeJ0zbBykNEaJ60odSj8Lbo23+MBlnCTRBlNFU=",
-    "url": "https://github.com/storytold/vectorcraft/releases/download/v0.24.1/vectorcraft-0.24.1-linux-aarch64.tar.gz",
-    "version": "0.24.1"
+    "hash": "sha256-//N9Nkj00oonit6npTbYWo2fqD47Ny1lEnnF9DpUrGk=",
+    "url": "https://github.com/storytold/vectorcraft/releases/download/v0.25.0/vectorcraft-0.25.0-linux-aarch64.tar.gz",
+    "version": "0.25.0"
   },
   "wordcraft": {
     "hash": "sha256-Y9iy4CDSQQALVls4bNBbuiLQuXxIS18RwJzGMeUXSco=",

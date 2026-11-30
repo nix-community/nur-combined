@@ -9,11 +9,11 @@
 
 appimageTools.wrapType2 rec {
   pname = "ghost-downloader-3";
-  version = "4.6.1";
+  version = "4.6.2";
 
   src = fetchurl {
     url = "https://github.com/XiaoYouChR/Ghost-Downloader-3/releases/download/v${version}/Ghost-Downloader-v${version}-Linux-x86_64.AppImage";
-    hash = "sha256-aOZhX2bRDybBJ+lNbbaSYGSDFIj7b12T8Rie1NIVGes=";
+    hash = "sha256-0PMEF7sf+LayvvitGCF+03asRW7ZotZ8T+DIcEO7PkE=";
   };
 
   extraPkgs = _: [
