@@ -33,7 +33,7 @@
 }:
 
 let
-  version = "0.1.31.2-unstable-2026-11-26";
+  version = "0.1.32-unstable-2026-11-29";
 
   # LYNX applies a large compatibility patch set to JUCE 8.0.4's sources.
   juceVersion = "8.0.4";
@@ -82,8 +82,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "Ka1-S";
     repo = "LYNX-SHARE";
-    rev = "211e6e78bc950fcc08509d18983d411e08ff91b0";
-    hash = "sha256-VS4zP/u8YMYmkTb+hC5UbtfmQLwcCjgQz27675ErYTY=";
+    rev = "96716c17516c26d66c66b569c5b203d49ec0b7e5";
+    hash = "sha256-JwUTCJAwOgMgetU+x4DK3NtVL86HLH69coWdRNMYM68=";
   };
 
   nativeBuildInputs = [

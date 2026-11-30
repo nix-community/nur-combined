@@ -24,15 +24,15 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   uAssetsMain = fetchFromGitHub {
     owner = "uBlockOrigin";
     repo = "uAssets";
-    rev = "c07bee3e5787edf40c687bcbc018f3adcb10f742";
-    hash = "sha256-NhCc8B7NwTGYQFW89xjxKhA7uHkkq6m0BZLtcHQc5/M=";
+    rev = "93b0e56afa92abf4918cc26242b3761936fcb84a";
+    hash = "sha256-7V62U8BCal0FfHC74uqtdj/2e3A1IzNOGrRMXKYA3uE=";
   };
 
   uAssetsProd = fetchFromGitHub {
     owner = "uBlockOrigin";
     repo = "uAssets";
-    rev = "c8125a94b7cbb6a9a56097d826e422cb1865703e";
-    hash = "sha256-ZwD94jaw/sJ7b5rtTdgOA2ZL8EMT/bVlTCm/v7cX4Ow=";
+    rev = "483bd1d016dfa58966c8b22487dd1c6240aeeb09";
+    hash = "sha256-Foby9xEgpBpEBZGmt2LCFtYzA9MN0gvZ6TQoOGzJHag=";
   };
 
   nativeBuildInputs = [

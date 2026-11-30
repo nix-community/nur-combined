@@ -19,7 +19,7 @@
 # cannot download LFS payloads.
 darling.overrideAttrs (old: {
   pname = "vibedarling";
-  version = "0.1.20260921-unstable-2026-11-06";
+  version = "ibedarling-unstable-2026-11-06";
 
   src = fetchgit {
     url = "https://github.com/VibeDarling/darling";

@@ -17,7 +17,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "antigravity-tools";
-  version = "5.0.4";
+  version = "am-v0.0.6";
 
   src = fetchFromGitHub {
     owner = "lbjlaq";

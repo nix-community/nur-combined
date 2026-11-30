@@ -8,63 +8,63 @@
 {
   cutefish-toolkit = {
     repo = "cutefish-toolkit";
-    rev = "99bbba3763f9ea76dceecdacebfa909d8fdab2d2";
-    hash = "sha256-TNWaUWkYojwU+Qa8G/rRSBgzKhaHQ/68LpyZUU432T4=";
-    date = "2026-11-27";
+    rev = "1bd897e171eb70ea50d81efe43f53f7ebe35b2a8";
+    hash = "sha256-1r6tMGfe/hcn/LRVDs+1fvE4fblzIAerr0UCay2NpnQ=";
+    date = "2026-11-30";
   };
   cutefish-framework = {
     repo = "cutefish-framework";
-    rev = "14c7d5788a48930bf980d84164bdf9721f379e33";
-    hash = "sha256-x9/9aHVrIdWbkVzPC+ECgnY+w3gVNChny3ZlKUYp3sc=";
-    date = "2026-11-24";
+    rev = "c738f9b2bc5d6e58b0ff0d79b7269daa32602aeb";
+    hash = "sha256-GVqz1JfgKuYUzdB8isWTNxSiEZ3fIpNeNBkkrdws5zM=";
+    date = "2026-11-29";
   };
   cutefish-core = {
     repo = "cutefish-core";
-    rev = "a4c62455ff628dda79d6650bae7be2eddce05099";
-    hash = "sha256-BtKnYcnAvUp5yNFuAhRj4A7KgvLoESHg0dEtZ0ueoNM=";
-    date = "2026-11-23";
+    rev = "77e849021064a511b96d846bfedd5c57e2c4bddb";
+    hash = "sha256-sh1pdz6q9pm5aHcKsvqdKW2DlBRENufbyjFFkxXFtmY=";
+    date = "2026-11-30";
   };
   cutefish-compositor = {
     repo = "cutefish-compositor";
-    rev = "6c463b3e5fe7c71c127f887380864956ec8465e9";
-    hash = "sha256-jzZkilUK29abXFSaHZHjhO1b7AqC8g2M0pK1FyDO3C8=";
-    date = "2026-11-28";
+    rev = "1b8dffbba99669b08a507f288bc3f22085df1a31";
+    hash = "sha256-4aWcdh1V3qS3+cNESnq6IOeZhnL9HICHFMtpoVGp9UE=";
+    date = "2026-11-30";
   };
   cutefish-settings = {
     repo = "settings";
-    rev = "8cac192145b2e10c7b532707ecb85d85f66e4e2c";
-    hash = "sha256-/A+XtS+Mgy0oXmrOAXe9Yv36NmVrRt/8aECXocjYVkw=";
-    date = "2026-11-27";
+    rev = "e0ce505035b0f88676ea6c92812e417317f80202";
+    hash = "sha256-W8vQ0GPeluo8dyWiZuKN1TiKqVA/vEXqi8M8a7eWNK0=";
+    date = "2026-11-29";
   };
   cutefish-filemanager = {
     repo = "filemanager";
-    rev = "3887a8548995affa96281631ead5eb9915e0c98b";
-    hash = "sha256-QxAg8TctnNFhb8EgBpG32s9tBakOIa1GWUCteZtPGk8=";
-    date = "2026-11-23";
+    rev = "36a6b30be32f70dcd80f187231af46cb29bf3dfc";
+    hash = "sha256-5WdOYZ/0W+6Iw+LLrKZp5BamiWYdQBCABMAESF7oY0w=";
+    date = "2026-11-29";
   };
   cutefish-terminal = {
     repo = "terminal";
-    rev = "d7ba4b534240e7f79ff27609a9a1ec98312221c4";
-    hash = "sha256-zaqg8yT3jEuVj08VQuyVUJiYRAUiYYnEZO7SMSWq19k=";
-    date = "2026-11-22";
+    rev = "58a2ab6c6b2a3e24f3fdc05b6310903b45b59113";
+    hash = "sha256-aTrlGGE7IQkQswu3bHPkp3ThxB+L0mcYBSHXMRHyrr4=";
+    date = "2026-11-30";
   };
   cutefish-text-editor = {
     repo = "text-editor";
-    rev = "60a1ed611b8cbcecdb657b27e7ff77221af2c3ea";
-    hash = "sha256-5k6zmal+ryfChm4fmvrdYB4OT51bl0C2eDpVOL9mz1I=";
-    date = "2026-11-18";
+    rev = "82f8b81b1bd22fccd59b78ffc0f299b8e5200378";
+    hash = "sha256-bR8noZpPcANWznvTSlbNSdSzhIeT0SrUgnMoykdG/34=";
+    date = "2026-11-29";
   };
   cutefish-video-player = {
     repo = "video-player";
-    rev = "c773dc6cecd7bd8c76681a7c40ac58dda5d7ac92";
-    hash = "sha256-OJbL+/QIHMKQAG/8vi/bPG1plSlNUdwEX4rHwoUBitY=";
-    date = "2026-11-21";
+    rev = "b31015e3083f56a001e932ecda0aa68f51ec0478";
+    hash = "sha256-QiDTNm7SQ7iCFwgC+tnPyyjiY6mBVG4jF0sVDDRRnh0=";
+    date = "2026-11-29";
   };
   cutefish-preview = {
     repo = "preview";
-    rev = "9b51e945760f3c7b1dcdf4879f94e2598dd50e81";
-    hash = "sha256-x27EbtRrtgmjVQ3Jvx55/rPZF58N3OOd0fyiDyv16FA=";
-    date = "2026-11-21";
+    rev = "49734177b4d1a48f4beec2bfc8093670596224ce";
+    hash = "sha256-G8t93f3W93VEcJsm1MxOKI/N/60cnOXp7rmWds+PiPs=";
+    date = "2026-11-29";
   };
   cutefish-plymouth-theme = {
     repo = "plymouth-theme";
@@ -74,21 +74,21 @@
   };
   cutefish-calendar = {
     repo = "calendar";
-    rev = "3b04d05111bab3780defeb7a93c9ac887297c5d9";
-    hash = "sha256-5b2fm46rf388b+PL6MlVa6GjFUx7CGonJHjoASLjWAE=";
-    date = "2026-11-24";
+    rev = "06ea29d7ba11701e0092c9ae272f3b4a3424881f";
+    hash = "sha256-hI+U2AO5aWks4/u2EmIoEvuueeo/0ULGuh/6uQ1Zcjw=";
+    date = "2026-11-29";
   };
   cutefish-system-monitor = {
     repo = "system-monitor";
-    rev = "e309f89d0f019c4ebb723da01f2b8e2c1a898b1a";
-    hash = "sha256-Qxg+WCxZ0/zB+lZidkXtzLZtuD3dmJmOP0rQhBDA+lQ=";
-    date = "2026-11-23";
+    rev = "c7a537fee1c9919cbc7e58bddde178e628aad6b2";
+    hash = "sha256-+17tiTa2VlCYVztfIxfgrXkfuzlLlnJ+5UoYnv8yFHI=";
+    date = "2026-11-29";
   };
   cutefish-calculator = {
     repo = "calculator";
-    rev = "c99dbc2c401d530c2a18e5b5d03084a1ebde5ebe";
-    hash = "sha256-s2Ur62zm3ePGXehI/A7CCXaxH1yIJALfhaCGjtu3LkM=";
-    date = "2026-11-19";
+    rev = "a9e2b182a56f2eaa7a18460a19f24b46304fa451";
+    hash = "sha256-WzYcDY/7U1CoGx2jgDia+5Hypnr4w7xUtv5emktvPiA=";
+    date = "2026-11-29";
   };
   cutefish-icons = {
     repo = "icons";
@@ -110,14 +110,14 @@
   };
   cutefish-dm = {
     repo = "cutefish-dm";
-    rev = "0c0240e5cdcee3c6214711b9cc1a026a2a0fd03b";
-    hash = "sha256-1CBmParaC5mnpI//3v5/OVETsTIKR9y8FmQ6HrNfIFw=";
-    date = "2026-11-23";
+    rev = "36abaf4a7e44430b0c3306330d7f80baa55bc052";
+    hash = "sha256-4cl3TmX4O+rKXrFwErpESbnaCO4IPvXNdA4XtHQmy8E=";
+    date = "2026-11-29";
   };
   xdg-desktop-portal-cutefish = {
     repo = "xdg-desktop-portal-cutefish";
-    rev = "19765bcce46880e36a8cfb6b7bdcc6bd09076b59";
-    hash = "sha256-y6I2vEuWIeZ5onV+LknRBheVdgKGje/ODMSyFeR/J14=";
-    date = "2026-11-04";
+    rev = "ae7c5f93b1acc627926f0a5bf4dcbf4e8badfbc7";
+    hash = "sha256-CUAiDQJDIAkCbZXTIUzRO5VC2/xwrUifxuzWacWuJhU=";
+    date = "2026-11-30";
   };
 }

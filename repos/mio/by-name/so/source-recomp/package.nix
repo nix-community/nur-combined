@@ -82,7 +82,7 @@ clangStdenv.mkDerivation (
   finalAttrs:
   {
     pname = "source-recomp";
-    version = "0.4.0";
+    version = "host-deps-1";
 
     src = fetchFromGitHub {
       owner = "kanapitsas";

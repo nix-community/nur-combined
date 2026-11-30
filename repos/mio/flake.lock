@@ -106,16 +106,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1795514048,
-        "narHash": "sha256-sKjMpQG8w73wdtzCPigyhGg9FoKVyx61WpZSJr5fZIc=",
+        "lastModified": 1795750747,
+        "narHash": "sha256-0/i074feWVAlHHuP82evKvwoCjr6jSRqe4++303D0Lo=",
         "owner": "aaddrick",
         "repo": "claude-desktop-debian",
-        "rev": "d036c9f092af5c2f7fff673f9602f53a5f83043f",
+        "rev": "f043c9bf406bfcb0133367eaa555a0ec6c54ad14",
         "type": "github"
       },
       "original": {
         "owner": "aaddrick",
-        "ref": "v3.3.20+claude6.28899.6",
+        "ref": "v3.3.21+claude6.28899.6",
         "repo": "claude-desktop-debian",
         "type": "github"
       }
@@ -685,11 +685,11 @@
     "nova-nix-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1795994032,
-        "narHash": "sha256-8A8LnydgDkCRmTrI/lM1Ty7WifB4ZG5+dU/B1MrUQF8=",
+        "lastModified": 1796012176,
+        "narHash": "sha256-gs6I1PR4DWiBJLq7gaA10iXZjWn5cS6FL7lP231HYHA=",
         "owner": "Novavero-AI",
         "repo": "nova-nix",
-        "rev": "92065fbbe801dd20a818cbcb9d30c3241b23efe3",
+        "rev": "2b63bcb21733840593c99124eb5c808fe4066088",
         "type": "github"
       },
       "original": {

@@ -17,13 +17,13 @@
 
 (stdenv.mkDerivation (finalAttrs: {
   pname = "terminal-browser";
-  version = "0.16.3";
+  version = "0.16.4";
 
   src = fetchFromGitHub {
     owner = "zenbu-labs";
     repo = "terminal-browser";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-Rqr8JfWv+/631eBDIazrsQlmdPjGgYlA0YK/ju1t+q8=";
+    hash = "sha256-dwN69LCu++t+5AL3HAdzZpa52Cty9GWLtKOouvvuLeo=";
   };
 
   pnpmDeps = fetchPnpmDeps {

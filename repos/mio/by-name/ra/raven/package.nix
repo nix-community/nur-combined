@@ -40,8 +40,8 @@ let
   ravenSrc = fetchFromGitHub {
     owner = "mirkobrombin";
     repo = "raven";
-    rev = "82b2c9f9afcbd9b50591b57215f4c1d0d785a730";
-    hash = "sha256-Kb2s3z64q1MZSLEag7k06hxRkzJFUP7IT64ZGjMDVLE=";
+    rev = "d854368acc71e92962771fe37a936bb8bd2342fb";
+    hash = "sha256-WbrIJTIDzA/S2JnYbYd/KZ41XZgtxWIStrADV9Gxjkc=";
   };
 
   # native/waits depends on `loom` (only under cfg(loom), which the build never
@@ -153,7 +153,7 @@ let
 in
 stdenv.mkDerivation {
   pname = "raven";
-  version = "0-unstable-2026-11-28";
+  version = "0-unstable-2026-11-30";
 
   src = ravenSrc;
 

@@ -9,13 +9,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "edge0";
-  version = "0.3.1";
+  version = "0.3.2";
 
   src = fetchFromGitHub {
     owner = "Edge0-AI";
     repo = "Edge0";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Mypz/T26L9Cs+KTM0P+yC9gOfNTh+3yp3OOziEtlo6s=";
+    hash = "sha256-+V1HccLvAcKbnM2h0VBgOLvMjTy1GXlBzXVfis3LDfw=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/edge0-infer";

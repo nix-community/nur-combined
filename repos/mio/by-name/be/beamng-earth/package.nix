@@ -12,7 +12,7 @@
 }:
 
 let
-  version = "1.10.1-beta.dev.635";
+  version = "1.10.1-beta.dev.660";
 
   python = python312.withPackages (
     ps: with ps; [
@@ -29,7 +29,7 @@ let
     owner = "TecnaGamer";
     repo = "BeamNG.Earth";
     tag = "v${version}";
-    hash = "sha256-TvpPJpIK7ctlCsXHCvCg6xPm9Ru2VckTBbmX1iNPu1c=";
+    hash = "sha256-dfSOMdw2E/1Eh9ilAOFz/WMbYQHD0Ra43C/MMDjxq0E=";
   };
 
   # The world server's geometry kernels (native/earthfast): a pyo3 abi3
@@ -40,7 +40,7 @@ let
 
     cargoRoot = "native/earthfast";
     buildAndTestSubdir = "native/earthfast";
-    cargoHash = "sha256-vtUKyB8wn3Ixqq5mTHwaEjp9qBVEbYcTyhbNrwechDE=";
+    cargoHash = "sha256-ZL/005cP5WkwJd46i8uGkz57WTmZWbIxd6MB8Yfr0vc=";
 
     # turbojpeg-sys builds its bundled libjpeg-turbo with CMake.
     nativeBuildInputs = [

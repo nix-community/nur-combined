@@ -497,12 +497,12 @@ let
       stdenv;
 
   pname = "local-ai";
-  version = "5.0.1";
+  version = "5.1.0";
   src = fetchFromGitHub {
     owner = "mudler";
     repo = "LocalAI";
     tag = "v${version}";
-    hash = "sha256-f5qtSFEWXgzP7nNzXZnKMmuBrzrsumLRdcRT6khk+CY=";
+    hash = "sha256-GJhC1gXX8KtVnvjfTCmeGz3hBAp50tS9oBeqX6ppiaI=";
   };
 
   prepare-sources =
@@ -552,7 +552,7 @@ let
   self = buildGoModule.override { stdenv = effectiveStdenv; } {
     inherit pname version src;
 
-    vendorHash = "sha256-A8CS8SrrB3gvOEsiOyHRAnAadEGAakEpVfAQzd/0u8Q=";
+    vendorHash = "sha256-aNOMzimpzveQAfgigO9ozQduhBo5YU6d7USCLTUQJFY=";
 
     env.NIX_CFLAGS_COMPILE = " -isystem ${opencv}/include/opencv4";
 

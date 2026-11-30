@@ -31,13 +31,13 @@
 # platform: GTK 3 + WebKitGTK 4.1 through PyGObject on Linux, AppKit/WKWebView
 # through PyObjC on macOS. There is no Node/Electron build step.
 let
-  version = "1.1.19";
+  version = "1.1.21";
 
   src = fetchFromGitHub {
     owner = "Immortal-Protocols";
     repo = "lastbook";
     rev = "v${version}";
-    hash = "sha256-fPzdWDhIOVcO60IRTIOONZ0AiPDVHKgO+gv8eRBFkPM=";
+    hash = "sha256-YjJ9gUEwwroEeYYn34UbNBV324jZ62m4S5qUgSw76Is=";
   };
 
   isLinux = stdenv.hostPlatform.isLinux;

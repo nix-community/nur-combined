@@ -15,8 +15,8 @@
 }:
 
 let
-  version = "6.0.0-unstable-2026-11-22";
-  commit = "172fc6479048e7448ed3756efb59a1e7c7a88a4a";
+  version = "6.0.0-unstable-2026-11-29";
+  commit = "c408b0dba26ec681d537a4005c189922040a3265";
   lspSrc = fetchurl {
     url = "https://github.com/ocaml/ocaml-lsp/releases/download/1.28.1/lsp-1.28.1.tbz";
     hash = "sha256-ErUjebk01plnO9gmuhbiBodVWu3O/FWjnGivu2IPuhk=";
@@ -50,7 +50,7 @@ ocamlPkgs.buildDunePackage {
   src = fetchgit {
     url = "https://knot.cl.cam.ac.uk/jonmsterling.com/ocaml-forester";
     rev = commit;
-    hash = "sha256-H2Hja60KoItn7SbAJm1H9pyXvHEQuE7Yq3RtpnXcLzs=";
+    hash = "sha256-1hlUTrehvr34b4ibTgbdIfizQfsOEXvUaTsw4itIUN4=";
   };
 
   strictDeps = true;

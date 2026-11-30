@@ -23,7 +23,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "open-bamboo-networking";
-  version = "2.4.0";
+  version = "untagged-5ecbfb0d101739728072";
 
   strictDeps = true;
   __structuredAttrs = true;

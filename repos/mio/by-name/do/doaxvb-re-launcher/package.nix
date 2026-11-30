@@ -11,7 +11,7 @@
 }:
 
 let
-  version = "0.8.0";
+  version = "0.8.1";
 
   # tools/launcher/CMakeLists.txt downloads this header at configure time,
   # with the hash pinned beside the download. The sandbox has no network, so
@@ -31,7 +31,7 @@ stdenv.mkDerivation {
     owner = "NoRain211";
     repo = "doaxvb-re";
     tag = "v${version}";
-    hash = "sha256-VmwvN739deuIsmcUwXqiSSJJ7WCSY0fOLuAfpuvMXLk=";
+    hash = "sha256-1RuqoviKy+ss0usJSQxUAP4RpO37IyFLD19EG6F2BvA=";
   };
 
   nativeBuildInputs = [

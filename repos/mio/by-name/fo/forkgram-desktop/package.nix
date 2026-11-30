@@ -40,14 +40,14 @@ let
   unwrapped = telegram-desktop.unwrapped.overrideAttrs (
     finalAttrs: previousAttrs: {
       pname = "forkgram-desktop-unwrapped";
-      version = "7.4.6";
+      version = "7.4.7";
 
       src = fetchFromGitHub {
         owner = "forkgram";
         repo = "tdesktop";
         tag = "v${finalAttrs.version}";
         fetchSubmodules = true;
-        hash = "sha256-K55ARXQOhJ9gCGQedGDIXWoA0KwaTo6doR+/g8kKFhc=";
+        hash = "sha256-uhp/oB6SWy7KbrxrACr96VVRaw3Olh7VGMkkEdbTjFU=";
       };
 
       # nixpkgs' telegram-desktop already pulls its own tlottie and
