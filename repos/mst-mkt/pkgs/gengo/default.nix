@@ -6,16 +6,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "gengo";
-  version = "0.15.0";
+  version = "0.15.1";
 
   src = fetchFromGitHub {
     owner = "spenserblack";
     repo = "gengo";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-BqlXLwDTTP3o28MzKOLv0OWoJpZqEK+dIzD1bn2M57g=";
+    hash = "sha256-YVMO+Xk3Rf+LkoDNZ4UXcMT0eB5RKoHVzxNP1bIt1FE=";
   };
 
-  cargoHash = "sha256-SI5uEIBiYURPIUA0NG3P3hHSnRczoC+jsWTlBzMrzt4=";
+  cargoHash = "sha256-yT7N4VC0JySs0ziEyD7BSLhNYgUpq6nWVGfT38cFJoA=";
 
   buildAndTestSubdir = "gengo-bin";
 
