@@ -5,7 +5,6 @@
   rust,
   fetchFromGitHub,
   bpf-linker,
-  llvmPackages_23,
   cmake,
   gitMinimal,
   iproute2,
@@ -21,9 +20,9 @@
   withTool ? true,
 }:
 let
-  rustPrebuilt = rust.packages.prebuilt;
+  rustPrebuilt = rust.packages.stable;
   sysroot = symlinkJoin {
-    name = "rustc-bootstrap-with-libsrc";
+    name = "rustc-sysroot-with-libsrc";
     paths = [ rustPrebuilt.rustc-unwrapped ];
     postBuild = ''
       mkdir -p $out/lib/rustlib/src/rust
@@ -31,9 +30,11 @@ let
     '';
   };
   rustcWithLibSrc = rustPrebuilt.rustc.override { inherit sysroot; };
-  bpf-linker-using-llvm = bpf-linker.override {
-    llvmPackagesForLinker = llvmPackages_23;
-  };
+  bpf-linker-using-llvm = bpf-linker
+  # .override {
+  #   llvmPackagesForLinker = llvmPackages_23;
+  # }
+  ;
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "honk-core";
