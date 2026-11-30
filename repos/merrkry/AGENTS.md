@@ -16,7 +16,7 @@ Aim for low maintenance: prefer packaging that keeps working across automatic up
 
 Follow nixpkgs' packaging conventions, including its manual for the relevant package manager (e.g. pnpm, cargo) or ecosystem (e.g. Electron).
 
-- Reuse the upstream build process as much as possible. Don't disable the entire upstream test suite.
+- Reuse the upstream build process as much as possible.
 - Set `meta.description` from the upstream GitHub "About" text. If there is none, summarize the introduction in the README. Follow nixpkgs' conventions: a short noun phrase, e.g. `CLI for XXX`, without a leading article, the package name, or trailing punctuation.
 - Keep packages compatible with the updater. In order of preference: the repository's default handling, `passthru.updateScript` with `nix-update` and extra arguments, a custom update script.
 - When supported by the build system, enable `strictDeps` and `__structuredAttrs`, and define the derivation with `finalAttrs`.
@@ -24,7 +24,7 @@ Follow nixpkgs' packaging conventions, including its manual for the relevant pac
 
 ## Verification
 
-- Upstream's test suite. Disable tests as little as possible, and only when necessary.
-- Nixpkgs's automatic check hooks.
-- Manual tests, e.g. build the package, run it and verify its basic functionalities.
+- Keep the upstream test suite enabled by default to verify that the packaged build works. When tests need to be skipped, prefer fine-grained exclusions over disabling the whole suite. Disabling tests broadly or entirely is acceptable when they cannot run reliably in the Nix sandbox (e.g. needing network access or failing under high load), have disproportionate build or runtime cost for large programs, or would require maintaining an unwieldy skip list. When doing so, consider adding fallback coverage such as smoke tests or NixOS VM tests in `passthru.tests`.
+- Use nixpkgs' automatic check hooks where applicable.
+- Run manual checks when packaging or updating, e.g. build the package, run it, and verify its basic functionality.
 - For complex software, consider adding tests or checks that catch packaging broken by an automatic update. They should catch cases where upstream changes make the packaging stop fitting, e.g. an existing workaround no longer applies or a new feature isn't handled, not restate the current expression. E.g. after adding a dependency, don't add a test that only checks the dependency is present.
