@@ -455,13 +455,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "d94cbca20d3a7bff3fdaef92203051b24986af33",
-            "sha256": "sha256-2eODWOLdiV0fbUdXQoI9O/Xj4K9bbtgDZorNblr7siY=",
+            "rev": "52ea49b349f86473bc906776570e29f5f2735cc1",
+            "sha256": "sha256-r9yFDamfRn37V1qn+g0iAz8SIvZW1CsoeT2JOCi6ISE=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://gitlab.freedesktop.org/pipewire/pipewire.git"
         },
-        "version": "d94cbca20d3a7bff3fdaef92203051b24986af33"
+        "version": "52ea49b349f86473bc906776570e29f5f2735cc1"
     },
     "pipewire-bluez5-lhdc-jd-git": {
         "cargoLock": null,
