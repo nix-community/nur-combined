@@ -33,6 +33,8 @@
         npmDeps = old.npmDeps.overrideAttrs {
             inherit (finalAttrs) prePatch toshllmSrc;
         };
+        # Newer llama.cpp (1.1.0+) has changed this to ui/lib/ui, which doesn't exist here yet, so:
+        npmRoot = "tools/ui";
         inherit toshllmSrc;
         # package-lock.patch is currently needed to prevent:
         # npm error `npm ci` can only install packages when your package.json and package-lock.json or npm-shrinkwrap.json are in sync. Please update your lock file with `npm install` before continuing.
