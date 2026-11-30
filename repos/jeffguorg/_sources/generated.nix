@@ -261,34 +261,34 @@
   };
   oh-my-pi-bin-amd64-darwin = {
     pname = "oh-my-pi-bin-amd64-darwin";
-    version = "v19.3.0";
+    version = "v19.4.0";
     src = fetchurl {
-      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.3.0/omp-darwin-x64";
-      sha256 = "sha256-X/lfK9o3mMHC40HysgHKnVqHqae0CFrf2tHJo7lZMB0=";
+      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.0/omp-darwin-x64";
+      sha256 = "sha256-kK58eSQpmG+hU+yqd1SfiVhYYtJ88zwv6z9jsNWKC+Y=";
     };
   };
   oh-my-pi-bin-amd64-linux = {
     pname = "oh-my-pi-bin-amd64-linux";
-    version = "v19.3.0";
+    version = "v19.4.0";
     src = fetchurl {
-      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.3.0/omp-linux-x64";
-      sha256 = "sha256-QmwIEhI30wCRKuhjWbw9XFb+tS4LiyFZ1+x4JGj67ZY=";
+      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.0/omp-linux-x64";
+      sha256 = "sha256-LxxFX1wp00lgiXH7sPKxiOlIaJJP1EfvUQesQyCUY/U=";
     };
   };
   oh-my-pi-bin-arm64-darwin = {
     pname = "oh-my-pi-bin-arm64-darwin";
-    version = "v19.3.0";
+    version = "v19.4.0";
     src = fetchurl {
-      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.3.0/omp-darwin-arm64";
-      sha256 = "sha256-QnLr+1AZiZnF3ON4n0MdaA175Tyngqvj0I2o4YY2bYM=";
+      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.0/omp-darwin-arm64";
+      sha256 = "sha256-Z7LM53S9NTxNQCpuoXEMowUGA/7uxgwqxUrUU1FL6mI=";
     };
   };
   oh-my-pi-bin-arm64-linux = {
     pname = "oh-my-pi-bin-arm64-linux";
-    version = "v19.3.0";
+    version = "v19.4.0";
     src = fetchurl {
-      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.3.0/omp-linux-arm64";
-      sha256 = "sha256-TNSKAlpVZz6pPZ0EFpfu1S2IBYIqhWtQuOfQJh7Yp6U=";
+      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.4.0/omp-linux-arm64";
+      sha256 = "sha256-Okqb5yL87EgxYnxTr6H8aasYy+jzqYsfOotRIkJd3sQ=";
     };
   };
   pi-agent = {
