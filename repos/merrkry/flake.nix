@@ -87,6 +87,8 @@
         github-release-updater = pkgs.callPackage ./lib/github-release-updater.nix { };
       });
 
+      nixosModules = import ./modules;
+
       # Upstream Nix requires the conventional argument names.
       overlays.default = final: prev: import ./overlay.nix final prev;
 
