@@ -7,9 +7,9 @@
 
 buildDotnetGlobalTool {
   pname = "glider";
-  version = "17.0.1";
+  version = "20.1.0";
 
-  nugetHash = "sha256-Qeqb0MVVpQCRxALZKbtW1kUwsFWfxV6S7sipgmIhzr4=";
+  nugetHash = "sha256-D+qYRRTue2us8AE/l193i0c+lUKRBAx2kTM2HeOpqIc=";
 
   dotnet-sdk = dotnetCorePackages.dotnet_10.sdk;
   dotnet-runtime = dotnetCorePackages.dotnet_10.runtime;
