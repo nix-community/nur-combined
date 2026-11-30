@@ -212,6 +212,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
       extraArgs = [
         "--use-github-releases"
         "--version=unstable"
+        "--version-regex"
+        "^v(.+)$"
         "--subpackage"
         "honk-ebpf"
       ];
