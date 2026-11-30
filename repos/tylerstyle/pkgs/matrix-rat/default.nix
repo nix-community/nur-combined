@@ -12,7 +12,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "matrix-rat";
-  version = "1.1.0";
+  version = "1.2.0";
 
   __structuredAttrs = true;
 
@@ -20,10 +20,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "tylerstyle";
     repo = "matrix-rat";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-HPkRgHYhlxqoHxFLXZtosxq/KqpAPEaAZHkgsv+cmB4=";
+    hash = "sha256-lRRMV8yTwDc9n39Ql3hZlH6AiPiWVfzsJNp3cZrScO0=";
   };
 
-  cargoHash = "sha256-OeGEnay4z1rNNVRDLguEAoeic2fpQJMSvvWG2ljvgDA=";
+  cargoHash = "sha256-F3L/rzlDUqbc9VjWOBNeshvw55chK9kSCHMvy+V/ucE=";
 
   nativeBuildInputs = [
     pkg-config
@@ -63,7 +63,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     maintainers = with lib.maintainers; [ ] ++ lib.optionals (lib.maintainers ? tylerstyle) [ lib.maintainers.tylerstyle ];
     mainProgram = "matrix-rat";
     platforms = lib.platforms.linux;
-    # matrix-sdk 0.19 needs Rust 1.96 (rust-version in Cargo.toml); nixos-26.05 ships 1.95
-    broken = lib.versionOlder rustPlatform.rust.rustc.version "1.96";
+    # matrix-rat needs Rust 1.99 (rust-version in Cargo.toml, since 1.1.0); nixos-26.05 ships 1.95
+    broken = lib.versionOlder rustPlatform.rust.rustc.version "1.99";
   };
 })
