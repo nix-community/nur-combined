@@ -26,7 +26,7 @@
 
     # bestie inherits this initial value. Existing bestie passwords survive activation.
     root.initialHashedPassword = lib.mkForce "*";
-    root.hashedPasswordFile = "${pkgs.writeText "locked-password" "*\n"}";
+    root.hashedPasswordFile = builtins.toFile "locked-password" "*\n";
   };
 
   security.doas.extraRules = [
