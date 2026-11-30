@@ -8,13 +8,13 @@
 
 buildDotnetModule (finalAttrs: {
   pname = "altinn-repoctl";
-  version = "2.2.1";
+  version = "2.3.0";
 
   src = fetchFromGitHub {
     owner = "Altinn";
     repo = "altinn-authorization-utils";
     tag = "tool/RepoCtl-v${finalAttrs.version}";
-    hash = "sha256-MyRkEj4dMVlwkpmLejeK8hpxy3vGQzymxOMU4cAp+ao=";
+    hash = "sha256-YmEkJysq4aSMUr5mBzF/EronjS0MKu8wqBNAhhDedts=";
   };
 
   dotnet-sdk = dotnetCorePackages.sdk_10_0;

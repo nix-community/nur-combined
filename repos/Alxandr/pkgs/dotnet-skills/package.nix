@@ -6,13 +6,13 @@
 }:
 nurLib.mkAgentPlugins (finalAttrs: {
   pname = finalAttrs.finalPackage.marketplace.name or "dotnet-skills";
-  version = "unstable-2026-11-20";
+  version = "unstable-2026-11-25";
 
   src = fetchFromGitHub {
     owner = "dotnet";
     repo = "skills";
-    rev = "c227688ed14de4467e3e45f95dc69a94e905e219";
-    sha256 = "sha256-hhQZB15i73RlkC7XnjZyhYBZgHZDYy/QCjeFxNobVJc=";
+    rev = "a273ceb823340c260b796ef49113b399430472a9";
+    sha256 = "sha256-0AUA2USsSLDlpC8siZ9y19PvNzsrxfG3oKmzYPO79NY=";
   };
 
   marketplace = ./marketplace.json;
