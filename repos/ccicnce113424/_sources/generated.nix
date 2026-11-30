@@ -364,6 +364,24 @@
       };
     };
   };
+  reboot-to-windows = {
+    pname = "reboot-to-windows";
+    version = "718a928cbbd5a97616d79ab48696a43eb09f8b99";
+    src = fetchFromGitHub {
+      owner = "ccicnce113424";
+      repo = "reboot-to-windows";
+      rev = "718a928cbbd5a97616d79ab48696a43eb09f8b99";
+      fetchSubmodules = false;
+      sha256 = "sha256-o1l76W02uEjw2mUrx4m73vQvdxwXrRzLaXtTXgNOyHs=";
+    };
+    cargoLock."Cargo.lock" = {
+      lockFile = ./. + "/sha256-o1l76W02uEjw2mUrx4m73vQvdxwXrRzLaXtTXgNOyHs=/Cargo.lock";
+      outputHashes = {
+        
+      };
+    };
+    date = "2026-11-30";
+  };
   splayer-kde-bar-lyc = {
     pname = "splayer-kde-bar-lyc";
     version = "d89404376a2b27dbb58046ce6da894c1e83c9169";

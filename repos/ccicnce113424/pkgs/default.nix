@@ -212,6 +212,11 @@ lib.makeScope pkgs.newScope (
       version = stableVersion sources;
     };
 
+    reboot-to-windows = self.callPackage ./reboot-to-windows rec {
+      sources = fetchedSrc.reboot-to-windows;
+      version = unstableVersion sources 0;
+    };
+
     shijima-qt = self.callPackage ./shijima-qt { };
 
     splayer-kde-bar-lyc = self.callPackage ./splayer-kde-bar-lyc {

@@ -119,6 +119,11 @@ cargo_lock = ["src-tauri/Cargo.lock"]
 fetch.github = "AnInsomniacy/rayburst"
 src.github_tag = "AnInsomniacy/rayburst"
 
+[reboot-to-windows]
+cargo_lock = ["Cargo.lock"]
+fetch.github = "ccicnce113424/reboot-to-windows"
+src.git = "https://github.com/ccicnce113424/reboot-to-windows"
+
 [splayer-kde-bar-lyc]
 extract = ["metadata.json"]
 fetch.github = "lrst6963/Splayer-kde-bar-lyc"
