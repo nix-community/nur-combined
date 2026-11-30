@@ -1,0 +1,129 @@
+{ lib
+, python3
+, fetchFromGitHub
+, buildEnv
+, makeBinaryWrapper
+, git
+, gcc
+, stdenv
+}:
+
+let
+  py = python3;
+  sp = py.sitePackages;
+
+  # Load plugins
+  plugins = import ./plugins.nix {
+    inherit lib stdenv python3 fetchFromGitHub git;
+  };
+
+  finalPackage = py.pkgs.buildPythonApplication (finalAttrs: {
+    pname = "kalico";
+    version = "0.12.1";
+
+    src = fetchFromGitHub {
+      owner = "KalicoCrew";
+      repo = "kalico";
+      rev = "488b45d5511ef76826d0b0ba64da3793d2f2dc45"; # v2026.11.00
+      hash = "sha256-idDVNr6fHMRbRtJIQYcFNiiSpTrMk7ccFMYmSnPQ0TQ=";
+    };
+
+    format = "pyproject";
+
+    nativeBuildInputs = [
+      py.pkgs.setuptools
+      gcc
+    ];
+
+    postPatch = ''
+      # Remove version pinning from pyproject.toml to use nixpkgs versions
+      sed -i 's/"cffi==\([^"]*\)"/"cffi"/' pyproject.toml
+      sed -i 's/"greenlet==\([^"]*\)"/"greenlet"/' pyproject.toml
+      sed -i 's/"markupsafe==\([^"]*\)"/"markupsafe"/' pyproject.toml
+      sed -i 's/"numpy~=\([^"]*\)"/"numpy"/' pyproject.toml
+      sed -i 's/"pyserial==\([^"]*\)"/"pyserial"/' pyproject.toml
+      sed -i 's/"python-can~=\([^"]*\)"/"python-can"/' pyproject.toml
+
+      # Kalico keeps klippy/ at the repository root, which setuptools'
+      # autodiscovery does not find, resulting in an (almost) empty wheel.
+      cat >> pyproject.toml <<'TOML'
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["klippy*"]
+
+[tool.setuptools.package-data]
+"klippy.chelper" = ["*.c", "*.h"]
+TOML
+
+      # Keep the prebuilt c_helper.so portable and reproducible instead of
+      # tuning it to the machine that happens to build the package.
+      sed -i 's/^NATIVE_FLAGS = .*/NATIVE_FLAGS = ""/' klippy/chelper/__init__.py
+    '';
+
+    # Core dependencies from pyproject.toml
+    propagatedBuildInputs = with py.pkgs; [
+      cffi
+      greenlet
+      jinja2
+      markupsafe
+      numpy
+      pyserial
+      python-can
+      setuptools
+    ];
+
+    # Disable version checks - Kalico pins specific versions but Nix provides different ones
+    disabledCheckPhases = [ "pythonRuntimeDepsCheckPhase" ];
+
+    doCheck = false;
+
+    postInstall = ''
+      # Kalico compiles its C helper lazily into its own package directory,
+      # which is read-only in the Nix store. Prebuild it here.
+      pushd $out/${sp}
+      ${py.interpreter} -c "import klippy.chelper as c; c.get_ffi()"
+      popd
+
+      # Kalico declares no console script, but services.klipper runs
+      # $package/bin/klippy. Ship a plain script; the wrapPythonPrograms hook
+      # in postFixup adds the dependency search paths to its interpreter.
+      mkdir -p $out/bin
+      cat > $out/bin/klippy <<'PYEOF'
+      #!${py.interpreter}
+      import sys
+
+      from klippy.printer import main
+
+      sys.exit(main())
+      PYEOF
+      chmod +x $out/bin/klippy
+    '';
+
+    passthru = {
+      withPlugins = f: (import ./wrapper.nix {
+        inherit lib buildEnv makeBinaryWrapper python3;
+        kalico = finalAttrs.finalPackage;
+        inherit plugins;
+      }) f;
+
+      inherit plugins;
+    };
+
+    meta = with lib; {
+      description = "Kalico: Klipper, but Limitless - Community-maintained fork of Klipper 3D printer firmware";
+      longDescription = ''
+        Kalico is a community-maintained fork of the Klipper firmware with support for
+        experimental features and dangerous options. It includes a flexible plugin system
+        for extending functionality with custom modules.
+      '';
+      homepage = "https://kalico.gg/";
+      documentation = "https://docs.kalico.gg/";
+      license = licenses.gpl3Only;
+      maintainers = [ ];
+      platforms = platforms.linux;
+      mainProgram = "klippy";
+    };
+  });
+in
+finalPackage
