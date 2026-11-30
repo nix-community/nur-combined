@@ -86,24 +86,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     })
   ];
 
-  # TODO: Once 26.11 drops remove the fixup.
-  pnpmDeps =
-    (fetchPnpmDeps {
-      inherit (finalAttrs) pname version src;
-      pnpm = pnpm_11;
-      fetcherVersion = 4;
-      hash = "sha256-jP1sXb0n0PIofi/6kJfBxPxeYzPKrken4shGiXvgZoM=";
-    }).overrideAttrs (old: {
-      fixupPhase =
-        lib.replaceStrings [
-          ''rm "$storePath/v11/index.db"''
-        ] [
-          ''
-            rm "$storePath/v11/index.db"
-            sed -i "s/,x'/,X'/g" "$storePath/v11/index.db.sql"
-          ''
-        ] (old.fixupPhase or "");
-    });
+  pnpmDeps = fetchPnpmDeps {
+    inherit (finalAttrs) pname version src;
+    pnpm = pnpm_11;
+    fetcherVersion = 4;
+    hash = "sha256-jP1sXb0n0PIofi/6kJfBxPxeYzPKrken4shGiXvgZoM=";
+  };
 
   buildPhase = ''
     export npm_config_nodedir=${electron.headers}

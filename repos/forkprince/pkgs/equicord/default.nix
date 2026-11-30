@@ -15,25 +15,13 @@
     hash = "sha256-ts0DuyuNRvWKQ30Jbr7f+ZrFVrnTmrW3iG89j3GzKJs=";
   };
 
-  # TODO: Once 26.11 drops remove the fixup.
-  pnpmDeps =
-    (fetchPnpmDeps {
-      inherit (equicord) pname;
-      inherit version src;
-      pnpm = pnpm_11;
-      fetcherVersion = 4;
-      hash = "sha256-rFxPEG/BvWUnI+nu1IAZAJxye6MRkoOGS9Afj2ksRK0=";
-    }).overrideAttrs (old: {
-      fixupPhase =
-        lib.replaceStrings [
-          ''rm "$storePath/v11/index.db"''
-        ] [
-          ''
-            rm "$storePath/v11/index.db"
-            sed -i "s/,x'/,X'/g" "$storePath/v11/index.db.sql"
-          ''
-        ] (old.fixupPhase or "");
-    });
+  pnpmDeps = fetchPnpmDeps {
+    inherit (equicord) pname;
+    inherit version src;
+    pnpm = pnpm_11;
+    fetcherVersion = 4;
+    hash = "sha256-rFxPEG/BvWUnI+nu1IAZAJxye6MRkoOGS9Afj2ksRK0=";
+  };
 in
   equicord.overrideAttrs (old: {
     inherit version src pnpmDeps;
