@@ -25,6 +25,7 @@
       treefmt = treefmt-nix.lib.evalModule pkgs ./nix/treefmt.nix;
       pre-commit-check = git-hooks.lib.${system}.run {
         src = ./.;
+        package = pkgs.prek;
         hooks = import ./nix/git-hooks.nix { inherit treefmt; };
       };
     in
@@ -34,7 +35,6 @@
       devShells.${system}.default = pkgs.mkShellNoCC {
         inherit (pre-commit-check) shellHook;
         packages = pre-commit-check.enabledPackages ++ [
-          pkgs.pre-commit
           treefmt.config.build.wrapper
           pkgs.statix
           pkgs.deadnix
