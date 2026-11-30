@@ -51,12 +51,12 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "open-orpheus";
-  version = "0.20.0";
+  version = "0.21.0";
   src = fetchFromGitHub {
     owner = "YUCLing";
     repo = "open-orpheus";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-ddgamtPhsE0pkPSG2AfHdBUwYwffkMfMaPdbFogW5iQ=";
+    hash = "sha256-zC9HrTHsWGQxQigI5Z0U8+LJicX5NLguVlnV9Nj17yE=";
     fetchSubmodules = true;
   };
 
@@ -68,7 +68,7 @@ stdenv.mkDerivation (finalAttrs: {
       ;
     inherit pnpm;
     fetcherVersion = 4;
-    hash = "sha256-2tDPryzatqiKM47iuOXB1n5R1Xg7Yg0VmuoK/qeReEY=";
+    hash = "sha256-E6awo9jT8NHl7icp4dfzWnxGjRaHOHUC+XOvCer5dhA=";
   };
 
   cargoDeps = rustPlatform.fetchCargoVendor {
@@ -77,7 +77,7 @@ stdenv.mkDerivation (finalAttrs: {
       version
       src
       ;
-    hash = "sha256-hCbIf3Ewv44sgF1KYtHNtNeG1easkvFv+VUmPkPzHjY=";
+    hash = "sha256-KU7r1e6FjFlcv1QAbT69JfWllZUczzQAU7Dot8f9fB8=";
   };
 
   nativeBuildInputs = [
