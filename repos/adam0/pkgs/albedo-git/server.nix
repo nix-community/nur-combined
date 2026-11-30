@@ -147,6 +147,7 @@ in
 
       # Updating src also requires refreshing the vendored dependency manifest.
       ${python314}/bin/python3 - <<'PY'
+      import re
       import tomllib
       from pathlib import Path
 
@@ -154,6 +155,25 @@ in
       vendored = tomllib.loads(Path("${./apps/albedo/manifest.toml}").read_text())
       if upstream != vendored:
           raise SystemExit("Refresh pkgs/albedo-git/apps/albedo/manifest.toml from the pinned source")
+
+      # Gleam leaves the requirements of path dependencies stale in the root
+      # manifest when their gleam.toml changes, and compiles them in that
+      # order, so take each local package's requirements from its gleam.toml.
+      local = {
+          p["name"]: sorted(tomllib.loads((Path(p["path"]) / "gleam.toml").read_text()).get("dependencies", {}))
+          for p in upstream["packages"]
+          if p["source"] == "local"
+      }
+
+      def requirements(match):
+          line = match.group(0)
+          name = re.search(r'name = "([^"]+)"', line).group(1)
+          listed = ", ".join(f'"{r}"' for r in local[name])
+          return re.sub(r"requirements = \[[^\]]*\]", f"requirements = [{listed}]", line)
+
+      text = Path("manifest.toml").read_text()
+      text = re.sub(r'^ *\{ name = .*source = "local".*$', requirements, text, flags=re.M)
+      Path("manifest.toml").write_text(text)
       PY
 
       export HOME="$TMPDIR/home"
