@@ -81,6 +81,15 @@ Python and standard runner utilities available. It must:
 - return nonzero if it cannot reliably check or update the package;
 - never commit, push, install, activate a system or write secrets.
 
+A package may also delegate to a build recipe that upstream maintains in its own
+repository, keeping only the version and source hash here. `pig` does this: it
+evaluates `nix/package.nix` from the fetched source with our nixpkgs, so upstream's
+runtime wrappers, license files and install checks arrive without a copy that
+drifts. `nix-update` cannot move such a pin (the version lives in the fetched
+source), so the package owns a small updater that rewrites the version and the
+unpacked source hash; use `nix store prefetch-file --unpack --json` for a
+`fetchFromGitHub` hash.
+
 Use a custom script for unusual upstreams (NMSSaveEditor, RimSort release assets,
 non-sortable bbport versions, StoryForge's coupled Cargo/Bun artifacts). A strict
 wrapper may use `exec python3 -B "$script_dir/update.py" "$@"` with a real sibling

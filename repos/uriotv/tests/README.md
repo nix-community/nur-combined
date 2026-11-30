@@ -56,6 +56,10 @@ strict-Bash updater, then runs:
 - `engram-update.py`: stable Engram release selection (ignores upstream's
   `pi-v*` tags and prereleases) and the source-built package shape.
 
+- `pig-update.py`: stable PiG release selection (ignores the `nightly`
+  prerelease), the pin-only updater that rewrites version and unpacked source
+  hash, downgrade refusal, and that the package delegates to upstream's recipe.
+
 - `meitou-update.py`: stable launcher release selection, game and nightly
   exclusion, downgrade prevention, authenticated GitHub API calls, and the
   AppImage wrapping (no .NET build, never run as a mounted AppImage).
