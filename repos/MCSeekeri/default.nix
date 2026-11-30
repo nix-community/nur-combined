@@ -50,7 +50,5 @@ in
   rime-frost = pkgs.callPackage ./pkgs/rime-frost { };
   vortex = pkgs.callPackage ./pkgs/vortex { };
   inherit pg0;
-  inherit geph;
-  gephgui-wry = pkgs.callPackage ./pkgs/gephgui-wry { inherit geph; };
   pg0-embedded = pkgs.python3Packages.callPackage ./pkgs/pg0-embedded { inherit pg0; };
 }
