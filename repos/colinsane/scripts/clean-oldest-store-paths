@@ -28,9 +28,11 @@ sort "$workdir/recent-paths" | sponge "$workdir/recent-paths"
 
 ## render some diagnostics about the paths we want to keep
 
-wc -l "$workdir/recent-paths"
+n_paths_to_keep=$(wc -l "$workdir/recent-paths")
+echo "keeping $n_paths_to_keep recent paths"
 
 # render the NAR size of *just the roots*
+echo -n "that sums to at least ... "
 sudo sqlite3 -readonly -separator "$(printf '\t')" \
   /nix/var/nix/db/db.sqlite \
   'SELECT path, narSize FROM ValidPaths' |
@@ -49,7 +51,6 @@ xargs -r -d '\n' ln -sft "$workdir/keep-recent" -- \
 sudo mv /nix/var/nix/gcroots/keep-recent /nix/var/nix/gcroots/keep-recent-old || true
 sudo cp -R "$workdir/keep-recent" /nix/var/nix/gcroots/keep-recent
 sudo rm -rf /nix/var/nix/gcroots/keep-recent-old || true
-
 
 # 3. remove unrooted paths
 sudo nix-env --profile /nix/var/nix/profiles/system --delete-generations "7d"
