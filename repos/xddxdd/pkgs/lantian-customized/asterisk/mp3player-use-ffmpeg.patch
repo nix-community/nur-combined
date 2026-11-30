@@ -1,10 +1,36 @@
 diff --git a/apps/app_mp3.c b/apps/app_mp3.c
-index ef342b30cc..4a63c07318 100644
 --- a/apps/app_mp3.c
 +++ b/apps/app_mp3.c
-@@ -98,43 +98,8 @@ static int mp3play(const char *filename, unsigned int sampling_rate, int fd)
+@@ -47,6 +47,8 @@
+ #include "asterisk/translate.h"
+ #include "asterisk/app.h"
+ #include "asterisk/format_cache.h"
++#include "asterisk/format.h"
++#include "asterisk/astobj2.h"
+ 
+ #define LOCAL_MPG_123 "/usr/local/bin/mpg123"
+ #define MPG_123 "/usr/bin/mpg123"
+@@ -82,10 +84,11 @@
+  ***/
+ static char *app = "MP3Player";
+ 
+-static int mp3play(const char *filename, unsigned int sampling_rate, int fd)
++static int mp3play(const char *filename, unsigned int sampling_rate, unsigned int channels, int fd)
+ {
+ 	int res;
+ 	char sampling_rate_str[8];
++	char channels_str[8];
+ 
+ 	res = ast_safe_fork(0);
+ 	if (res < 0)
+@@ -100,44 +103,11 @@
+ 	ast_close_fds_above_n(STDERR_FILENO);
  
  	snprintf(sampling_rate_str, 8, "%u", sampling_rate);
++	snprintf(channels_str, 8, "%u", channels);
++
++	execlp("ffmpeg", "ffmpeg", "-i", filename, "-f", "s16le", "-acodec", "pcm_s16le",
++	       "-ac", channels_str, "-ar", sampling_rate_str, "-", (char *) NULL);
  
 -	/* Execute mpg123, but buffer if it's a net connection */
 -	if (!strncasecmp(filename, "http://", 7) && strstr(filename, ".m3u")) {
@@ -43,8 +69,71 @@ index ef342b30cc..4a63c07318 100644
 -		/* As a last-ditch effort, try to use PATH */
 -	    execlp("mpg123", "mpg123", "-e", "s16", "-q", "-s", "-f", "8192", "--mono", "-r", sampling_rate_str, filename, (char *)NULL);
 -	}
-+	execlp("ffmpeg", "ffmpeg", "-i", filename, "-f", "s16le", "-acodec", "pcm_s16le", "-ac", "1", "-ar", sampling_rate_str, "-", (char*)NULL);
-+
  	/* Can't use ast_log since FD's are closed */
  	fprintf(stderr, "Execute of mpg123 failed\n");
  	_exit(0);
+@@ -189,13 +159,15 @@
+ 	struct myframe {
+ 		struct ast_frame f;
+ 		char offset[AST_FRIENDLY_OFFSET];
+-		short frdata[160];
++		short frdata[160 * 2];
+ 	} myf = {
+ 		.f = { 0, },
+ 	};
+ 	struct ast_format * native_format;
+ 	unsigned int sampling_rate;
++	unsigned int channels;
+ 	struct ast_format * write_format;
++	struct ast_format * multichannel_format = NULL;
+ 
+ 	if (ast_strlen_zero(data)) {
+ 		ast_log(LOG_WARNING, "MP3 Playback requires an argument (filename)\n");
+@@ -211,10 +183,25 @@
+ 
+ 	native_format = ast_format_cap_get_format(ast_channel_nativeformats(chan), 0);
+ 	sampling_rate = ast_format_get_sample_rate(native_format);
++	channels = ast_format_get_channel_count(native_format);
+ 	write_format = ast_format_cache_get_slin_by_rate(sampling_rate);
++	/* The slin formats in the cache are mono; a multichannel negotiated format
++	 * needs a slin format of its own so that the frame and the translator agree. */
++	if (channels > 1) {
++		multichannel_format = ast_format_clone(write_format);
++		if (multichannel_format) {
++			ast_format_set_channel_count(multichannel_format, channels);
++			write_format = multichannel_format;
++		} else {
++			channels = 1;
++		}
++	} else {
++		channels = 1;
++	}
+ 
+ 	owriteformat = ao2_bump(ast_channel_writeformat(chan));
+ 	res = ast_set_write_format(chan, write_format);
++	ao2_ref(multichannel_format, -1);
+ 	if (res < 0) {
+ 		ast_log(LOG_WARNING, "Unable to set write format to signed linear\n");
+ 		return -1;
+@@ -229,7 +216,7 @@
+ 	myf.f.delivery.tv_usec = 0;
+ 	myf.f.data.ptr = myf.frdata;
+ 
+-	res = mp3play(data, sampling_rate, fds[1]);
++	res = mp3play(data, sampling_rate, channels, fds[1]);
+ 	if (!strncasecmp(data, "http://", 7)) {
+ 		timeout = 10;
+ 	}
+@@ -243,10 +230,10 @@
+ 		for (;;) {
+ 			ms = ast_tvdiff_ms(next, ast_tvnow());
+ 			if (ms <= 0) {
+-				res = timed_read(fds[0], myf.frdata, sizeof(myf.frdata), timeout, pid);
++				res = timed_read(fds[0], myf.frdata, 160 * channels * sizeof(short), timeout, pid);
+ 				if (res > 0) {
+ 					myf.f.datalen = res;
+-					myf.f.samples = res / 2;
++					myf.f.samples = res / (2 * channels);
+ 					startedmp3 = 1;
+ 					if (ast_write(chan, &myf.f) < 0) {
+ 						res = -1;
