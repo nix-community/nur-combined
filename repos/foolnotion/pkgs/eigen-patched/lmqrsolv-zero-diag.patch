@@ -1,0 +1,65 @@
+--- a/unsupported/Eigen/src/LevenbergMarquardt/LMqrsolv.h
++++ b/unsupported/Eigen/src/LevenbergMarquardt/LMqrsolv.h
+@@ -48,7 +48,7 @@
+     /*        prepare the row of d to be eliminated, locating the */
+     /*        diagonal element using p from the qr factorization. */
+     const PermIndex l = iPerm.indices()(j);
+-    if (diag[l] == 0.) break;
++    if (diag[l] == 0.) continue;
+     sdiag.tail(n - j).setZero();
+     sdiag[j] = diag[l];
+ 
+@@ -80,7 +80,7 @@
+   /*     solve the triangular system for z. if the system is */
+   /*     singular, then obtain a least squares solution. */
+   Index nsing;
+-  for (nsing = 0; nsing < n && sdiag[nsing] != 0; nsing++) {
++  for (nsing = 0; nsing < n && s(nsing, nsing) != 0; nsing++) {
+   }
+ 
+   wa.tail(n - nsing).setZero();
+@@ -118,7 +118,7 @@
+     // Prepare the row of d to be eliminated, locating the
+     // diagonal element using p from the qr factorization
+     l = iPerm.indices()(j);
+-    if (diag(l) == Scalar(0)) break;
++    if (diag(l) == Scalar(0)) continue;
+     sdiag.tail(n - j).setZero();
+     sdiag[j] = diag[l];
+     // the transformations to eliminate the row of d
+@@ -159,6 +159,7 @@
+ 
+   // Solve the triangular system for z. If the system is
+   // singular, then obtain a least squares solution
++  sdiag = R.diagonal();
+   Index nsing;
+   for (nsing = 0; nsing < n && sdiag(nsing) != 0; nsing++) {
+   }
+@@ -167,7 +168,6 @@
+   //     x = wa;
+   wa.head(nsing) = R.topLeftCorner(nsing, nsing).template triangularView<Upper>().solve /*InPlace*/ (wa.head(nsing));
+ 
+-  sdiag = R.diagonal();
+   // Permute the components of z back to components of x
+   x = iPerm * wa;
+ }
+--- a/unsupported/Eigen/src/NonLinearOptimization/qrsolv.h
++++ b/unsupported/Eigen/src/NonLinearOptimization/qrsolv.h
+@@ -38,7 +38,7 @@
+     /*        prepare the row of d to be eliminated, locating the */
+     /*        diagonal element using p from the qr factorization. */
+     l = ipvt[j];
+-    if (diag[l] == 0.) break;
++    if (diag[l] == 0.) continue;
+     sdiag.tail(n - j).setZero();
+     sdiag[j] = diag[l];
+ 
+@@ -70,7 +70,7 @@
+   /*     solve the triangular system for z. if the system is */
+   /*     singular, then obtain a least squares solution. */
+   Index nsing;
+-  for (nsing = 0; nsing < n && sdiag[nsing] != 0; nsing++) {
++  for (nsing = 0; nsing < n && s(nsing, nsing) != 0; nsing++) {
+   }
+ 
+   wa.tail(n - nsing).setZero();

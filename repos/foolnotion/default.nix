@@ -28,6 +28,8 @@ rec {
 
   autodiff = pkgs.callPackage ./pkgs/autodiff { };
 
+  eigen-patched = pkgs.callPackage ./pkgs/eigen-patched { };
+
   berserk = pkgs.callPackage ./pkgs/berserk {
     stdenv = pkgs.llvmPackages_latest.stdenv;
   };
