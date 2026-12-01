@@ -281,17 +281,17 @@
   };
   pipewire-bluez5-lhdc-git = {
     pname = "pipewire-bluez5-lhdc-git";
-    version = "19177dbcfad13a5b1b484f83069bf3c5c9ccd56f";
+    version = "b7779e872204118dc33f960c87959e542e5e52fb";
     src = fetchgit {
       url = "https://gitlab.freedesktop.org/pipewire/pipewire.git";
-      rev = "19177dbcfad13a5b1b484f83069bf3c5c9ccd56f";
+      rev = "b7779e872204118dc33f960c87959e542e5e52fb";
       fetchSubmodules = false;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-dJ6bKR0rYHZ/sy4V+iH2/lGykKRdexQg33SD93ERLnI=";
+      sha256 = "sha256-0RS2FP3OGJOdfxC87ursoASKyApbkcPqC79w7NbRKZg=";
     };
-    date = "2026-11-30";
+    date = "2026-12-01";
   };
   pipewire-bluez5-lhdc-jd-git = {
     pname = "pipewire-bluez5-lhdc-jd-git";
@@ -458,10 +458,10 @@
   };
   waywallen-display-bin = {
     pname = "waywallen-display-bin";
-    version = "0.4.8";
+    version = "0.4.9";
     src = fetchurl {
-      url = "https://github.com/waywallen/waywallen-display/releases/download/v0.4.8/waywallen-kde-0.4.8-x86_64.zip";
-      sha256 = "sha256-7QQ4tHidOYf8p8yEQ4eztpkW8H4G7PeU2TOjd/KqZZ8=";
+      url = "https://github.com/waywallen/waywallen-display/releases/download/v0.4.9/waywallen-kde-0.4.9-x86_64.zip";
+      sha256 = "sha256-Epy6SMrod03zB8Uh2lhi4UMPTDxxDgoACRIsu8/OYEk=";
     };
   };
 }
