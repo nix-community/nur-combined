@@ -2474,11 +2474,6 @@
             "sha256": "1ryyc11hj9szq9zwl913vd3waiyfass792c0s6c0shpxdmp45rk2",
             "url": "https://github.com/SCOTT-HAMILTON/nur-packages"
         },
-        "shelvacu": {
-            "rev": "7dbf6652aff1614b9a7bc4f474e6886b654a9b64",
-            "sha256": "15x2817c3w6cbiqqgzz6j5766k3frmddnn4if52xmxxvc666qyi5",
-            "url": "https://git.uninsane.org/shelvacu/nix-stuff"
-        },
         "shirok1": {
             "rev": "0eaa764bd3bc0d6212130d89c0f9a9a3ffd81515",
             "sha256": "0qbr41wwlfl8rl9hrha83lclvw5hh4dl7kfbfv4dqg2x7hrp2fk2",
