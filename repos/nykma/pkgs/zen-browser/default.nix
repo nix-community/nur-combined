@@ -40,12 +40,12 @@
 }:
 let
   pname = "zen-browser";
-  version = "1.23.4b";
+  version = "1.25b";
   _pname = "zen-browser";
 
   src = fetchurl {
     url = "https://github.com/zen-browser/desktop/releases/download/${version}/zen.linux-x86_64.tar.xz";
-    hash = "sha256-uoHdcK9w1kXy8KaS9/pFEPgZKQq/2NjmAnPT1aYNBTY=";
+    hash = "sha256-IhkLkjpT71ZNI3LrA4VfMnxzYSuCffqfCi+VhhHvrv0=";
   };
 
   libs = [
