@@ -24,13 +24,13 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "feishin";
-  version = "1.17.0-unstable-2026-11-21";
+  version = "1.17.0-unstable-2026-11-30";
 
   src = fetchFromGitHub {
     "owner" = "jeffvli";
     "repo" = "feishin";
-    "rev" = "760b7829e3c2d9c3811ac46abc36e72f30f6d42d";
-    "hash" = "sha256-EcefJfMJXShPJeNbTMQK3BZAYwBL5kiIzE9sAhU8WGg=";
+    "rev" = "1ebd61b3f72944feacb3b45892d4c66d874bc87a";
+    "hash" = "sha256-oMVeMAfibeK+42qSHRhTXyJF32s6m27jYqS1Wu0c+Mk=";
   };
 
   __structuredAttrs = true;
