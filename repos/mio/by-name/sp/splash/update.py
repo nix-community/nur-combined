@@ -106,7 +106,27 @@ def set_fetchzip_hash(text: str, name: str, value: str) -> str:
     return text[: start.start()] + updated + text[end:]
 
 
+def supported_xcode() -> bool:
+    result = subprocess.run(
+        ["xcodebuild", "-version"], text=True, capture_output=True, check=False
+    )
+    match = re.search(r"Xcode (\d+)\.(\d+)", result.stdout)
+    if result.returncode != 0 or match is None:
+        print("splash update skipped: could not determine the host Xcode version")
+        return False
+    version = tuple(map(int, match.groups()))
+    if version < (26, 4):
+        print(
+            f"splash update skipped: this release requires Xcode 26.4 or newer; "
+            f"host has Xcode {version[0]}.{version[1]}"
+        )
+        return False
+    return True
+
+
 def main() -> int:
+    if not supported_xcode():
+        return 0
     root = repo_root()
     package = root / PKG_REL
     original = package.read_text(encoding="utf-8")

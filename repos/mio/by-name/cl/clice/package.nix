@@ -35,8 +35,8 @@ stdenv.mkDerivation (
     # its own tree and hash. This cannot live in the derivation attributes,
     # which are coerced to strings.
     depsHashes = {
-      x86_64-linux = "sha256-iTH/vS4aK/oyXJV8Louy97p18KP8FgTOAqma0rqvRe8=";
-      aarch64-darwin = "sha256-Ub6jKXOyvlE30c9uaG6x+FZcnnPAbH7uA39HPyOrxlk=";
+      x86_64-linux = "sha256-S5jtgk6UOoAP2Xl9+HBdGhOPeMpurG+49mSvjbLOoN0=";
+      aarch64-darwin = "sha256-QP4ID0QOf6f2odTdDMm3CiWkHC299skDJMbedkZG3zI=";
     };
 
     # Commit of the gh-pages branch of clice-io/bazel that `deps` is vendored
@@ -92,13 +92,13 @@ stdenv.mkDerivation (
   in
   {
     pname = "clice";
-    version = "1.1.2026112910";
+    version = "1.1.2026113007";
 
     src = fetchFromGitHub {
       owner = "clice-io";
       repo = "clice";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-5bNKi5isHqa9mCbmQc4DjizepsiawszFkezVBGT/U/Y=";
+      hash = "sha256-lshwGHsz+Le/B29Ew/jiyiFqWyg6E1LpBdeeLOOS9KI=";
     };
 
     deps = stdenvNoCC.mkDerivation {

@@ -6,12 +6,11 @@ reachable as flake attributes, so their commits are read from the tagged tree on
 GitHub and written back here.
 """
 
-import json
+import tempfile
 import os
 import re
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 
 # The script is copied into the Nix store, so resolve package.nix from the work tree.
@@ -31,9 +30,20 @@ def sri_hash(url):
 
 
 def commit_for(tag, path):
-    url = f"https://api.github.com/repos/rukamori/ArchiveTune/contents/{path}?ref={tag}"
-    with urllib.request.urlopen(url) as response:
-        return json.load(response)["sha"]
+    # Read the gitlink directly from the tagged tree. The GitHub contents API
+    # is rate limited and can fail even when ordinary Git access works.
+    repo = "https://github.com/rukamori/ArchiveTune.git"
+    with tempfile.TemporaryDirectory(prefix="archivetune-update-") as directory:
+        subprocess.run(["git", "init", "-q", directory], check=True)
+        subprocess.run(["git", "-C", directory, "remote", "add", "origin", repo], check=True)
+        subprocess.run(
+            ["git", "-C", directory, "fetch", "-q", "--depth=1", "origin", f"refs/tags/{tag}"],
+            check=True,
+        )
+        entry = run("git", "-C", directory, "ls-tree", "FETCH_HEAD", "--", path).split()
+        if len(entry) < 3 or entry[0] != "160000":
+            raise RuntimeError(f"{path} is not a submodule in ArchiveTune tag {tag}")
+        return entry[2]
 
 
 def main():

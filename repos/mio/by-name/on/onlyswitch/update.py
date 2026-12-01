@@ -8,6 +8,7 @@ upstream manifest and refresh the source-built Sparkle tarball hash too.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -109,6 +110,23 @@ def main() -> int:
     root = repo_root()
     package = root / PKG_REL
     original = package.read_text(encoding="utf-8")
+    current_match = VERSION_RE.search(original)
+    if current_match is None:
+        raise SystemExit("error: could not find the onlyswitch version")
+    releases = json.loads(
+        http_text("https://api.github.com/repos/jacklandrin/OnlySwitch/releases?per_page=100&page=1")
+    )
+    stable_versions = [
+        match.group(1)
+        for release in releases
+        if (match := re.fullmatch(r"release_(.+)", release.get("tag_name", "")))
+    ]
+    if not stable_versions:
+        raise SystemExit("error: no stable release tag found for OnlySwitch")
+    latest = max(stable_versions, key=lambda value: tuple(map(int, re.findall(r"\d+", value))))
+    if latest == current_match.group(1):
+        print(f"onlyswitch is already at the latest stable release ({latest}); skipping SwiftPM resolution")
+        return 0
 
     status = subprocess.run(
         [

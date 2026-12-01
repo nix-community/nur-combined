@@ -166,7 +166,7 @@ let
     '';
 
     outputHashMode = "recursive";
-    outputHash = "sha256-jOVIBPQgY6H8tHFWkE2e8Y9S0qMEKYHO5i25O6VpoW4=";
+    outputHash = "sha256-D0JKwcwjWU+T7ww560rtJqea3us3GZWfGuXUNovUUok=";
 
     meta = {
       description = "SwiftPM dependency cache for vphone-cli";

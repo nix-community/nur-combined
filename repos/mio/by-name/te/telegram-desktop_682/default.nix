@@ -18,7 +18,11 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   inherit pname;
-  inherit (finalAttrs.unwrapped) version meta passthru;
+  inherit (finalAttrs.unwrapped) version meta;
+  passthru = (finalAttrs.unwrapped.passthru or { }) // {
+    # The inherited updater cannot resolve this wrapped package source.
+    updateScript = null;
+  };
 
   inherit unwrapped;
 

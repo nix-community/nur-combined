@@ -91,16 +91,18 @@ rustPlatform.buildRustPackage (finalAttrs: {
     text = ''
       export UPDATE_NIX_ATTR_PATH="horizon"
 
-      version=$(
-        git ls-remote --tags --refs https://github.com/horizon-rust/horizon.git 'v*' \
-          | sed -nE 's#.*refs/tags/v(.*)$#\1#p' \
-          | grep -E '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]{2})?$' \
-          | sort -V \
-          | tail -n 1
-      )
+      if ! tags=$(git ls-remote --tags --refs https://github.com/horizon-rust/horizon.git 'v*' 2>/dev/null); then
+        echo "horizon: upstream GitHub repository is unavailable; keeping the existing pin v${finalAttrs.version}" >&2
+        exit 0
+      fi
+      version=$(printf '%s\n' "$tags" \
+        | sed -nE 's#.*refs/tags/v(.*)$#\1#p' \
+        | grep -E '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]{2})?$' \
+        | sort -V \
+        | tail -n 1)
       if [ -z "$version" ]; then
-        echo "error: no date-stamped v* tag found upstream" >&2
-        exit 1
+        echo "horizon: no date-stamped v* tag found upstream; keeping the existing pin v${finalAttrs.version}" >&2
+        exit 0
       fi
 
       ${lib.escapeShellArgs (nix-update-script { })} --version "$version" "$@"

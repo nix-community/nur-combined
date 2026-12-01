@@ -104,7 +104,7 @@ stdenv.mkDerivation (finalAttrs: {
   # The engine is compiled here with the upstream Makefile, which drives
   # Xcode's clang++, metal and metallib through `xcrun -sdk macosx`. The
   # kernels use Metal 4 (`-std=metal4.0`) and every binary records upstream's
-  # tested floor, macOS 26.4, so the build needs Xcode 26 or newer.
+  # tested floor, macOS 26.4, so updates beyond 1.7.1 need Xcode 26.4 or newer.
   src = fetchFromGitHub {
     owner = "incoai";
     repo = "splash";

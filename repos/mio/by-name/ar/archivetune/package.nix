@@ -36,6 +36,7 @@
   nix-update,
   nix,
   curl,
+  git,
   zlib,
 }:
 
@@ -393,6 +394,7 @@ let
         nix
         curl
         python3
+        git
       ];
       text = ''
         export UPDATE_NIX_ATTR_PATH="archivetune.unwrapped"

@@ -13,6 +13,9 @@
   cargo,
   rustc,
   writeShellScript,
+  writeShellScriptBin,
+  coreutils,
+  findutils,
   nix-update-script,
 }:
 
@@ -27,6 +30,9 @@ let
     hash = "sha256-NAjFvRuwebJ3sWVNhnEfyzBa3i8MTFG3lHJ7f3Keqb4=";
   };
 
+  hostCodesign = writeShellScriptBin "codesign" ''
+    exec /usr/bin/codesign "$@"
+  '';
   widgetHelperCargo = writeShellScript "forkgram-widget-helper-cargo" ''
     cargo_home="''${TMPDIR:-/tmp}/forkgram-widget-helper-cargo"
     mkdir -p "$cargo_home"
@@ -76,7 +82,17 @@ let
         ++ [ (lib.cmakeFeature "TDESKTOP_CARGO" "${widgetHelperCargo}") ]
         ++ lib.optionals stdenv.hostPlatform.isDarwin [
           (lib.cmakeBool "DESKTOP_APP_DISABLE_SWIFT6" true)
+          (lib.cmakeFeature "CMAKE_OSX_ARCHITECTURES" stdenv.hostPlatform.darwinArch)
         ];
+      # The widget helper invokes Apple's host codesign tool during the build.
+      # The Darwin sandbox hides /usr/bin/codesign, so allow host tools here.
+      __noChroot = stdenv.hostPlatform.isDarwin;
+      preBuild =
+        (previousAttrs.preBuild or "")
+        + lib.optionalString stdenv.hostPlatform.isDarwin ''
+          export PATH="${findutils}/bin:${coreutils}/bin:$PATH"
+        '';
+
       nativeBuildInputs =
         (
           if stdenv.hostPlatform.isDarwin then
@@ -87,7 +103,8 @@ let
         ++ [
           cargo
           rustc
-        ];
+        ]
+        ++ lib.optionals stdenv.hostPlatform.isDarwin [ hostCodesign ];
 
       postPatch = (previousAttrs.postPatch or "") + ''
         (

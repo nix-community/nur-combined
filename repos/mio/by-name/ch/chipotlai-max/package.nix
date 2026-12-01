@@ -8,7 +8,10 @@
   makeBinaryWrapper,
   models-dev,
   nodejs,
-  nix-update-script,
+  git,
+  nix,
+  nix-update,
+  python3,
   ripgrep,
   sysctl,
   installShellFiles,
@@ -74,14 +77,14 @@ let
       # NOTE: Required else we get errors that our fixed-output derivation references store paths
       dontFixup = true;
 
-      outputHash = "sha256-c76xMGTCS0YOV+vGdfMeRkBl8Zb97zHOjpmJMxym1tM=";
+      outputHash = "sha256-nLCPTkwKKZ67cW5euKxACS0D0bDDjZUBfAEyO8Rzc70=";
       outputHashAlgo = "sha256";
       outputHashMode = "recursive";
     };
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "chipotlai-max";
-  version = "unstable-2026-08-17";
+  version = "0-unstable-2026-08-17";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -199,16 +202,15 @@ stdenv.mkDerivation (finalAttrs: {
     node_modules = node_modules finalAttrs;
     updateScript = writeShellApplication {
       name = "update-chipotlai-max";
+      runtimeInputs = [
+        git
+        nix
+        nix-update
+        python3
+      ];
       text = ''
         export UPDATE_NIX_ATTR_PATH="chipotlai-max"
-        exec ${
-          lib.escapeShellArgs (nix-update-script {
-            extraArgs = [
-              "--subpackage"
-              "node_modules"
-            ];
-          })
-        } "$@"
+        exec python3 ${./update.py}
       '';
     };
   };

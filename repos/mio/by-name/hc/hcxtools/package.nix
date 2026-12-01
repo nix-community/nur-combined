@@ -15,14 +15,16 @@
 # exists.
 stdenv.mkDerivation (finalAttrs: {
   pname = "hcxtools";
-  version = "8.0.0";
+  version = "8.1.0";
 
   src = fetchFromGitHub {
     owner = "ZerBea";
     repo = "hcxtools";
     tag = finalAttrs.version;
-    hash = "sha256-LvX1RPkNoo/neRsHFHYts9S8pZlaobxxjb8x/zSf3PA=";
+    hash = "sha256-oFbUaf07/6re4aoJy+feuBRq6WBkZdhfPzv2WD/SWdw=";
   };
+
+  patches = [ ./patches/darwin-ether-alen.patch ];
 
   nativeBuildInputs = [ pkg-config ];
 

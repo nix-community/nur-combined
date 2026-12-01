@@ -27,8 +27,9 @@
   ninja,
   pkg-config,
   xcodegen,
-  nix-update-script,
+  nix-update,
   writeText,
+  writeShellApplication,
 }:
 
 let
@@ -172,7 +173,23 @@ clangStdenv.mkDerivation (
       runHook postInstallCheck
     '';
 
-    passthru.updateScript = nix-update-script { };
+    passthru.updateScript = writeShellApplication {
+      name = "update-source-recomp";
+      runtimeInputs = [
+        git
+        nix-update
+      ];
+      text = ''
+        version=$(git ls-remote --tags --refs https://github.com/kanapitsas/source-recomp.git \
+          'refs/tags/v[0-9]*' | awk -F/ '{print $3}' | \
+          grep -E '^v[0-9]+(\.[0-9]+){2}(-[0-9A-Za-z.-]+)?$' | sort -V | tail -n1)
+        if [[ -z "$version" ]]; then
+          echo "No matching source-recomp release tag found" >&2
+          exit 1
+        fi
+        nix-update --version "''${version#v}" source-recomp
+      '';
+    };
 
     meta = {
       description = "Portal 2, Half-Life 2 and Portal static recompiler for Apple silicon";

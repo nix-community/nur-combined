@@ -96,8 +96,14 @@ def main() -> int:
         date = git("show", "-s", "--format=%cs", revision)
     else:
         revision, date = latest_revision()
-    version = f"0-unstable-{date}"
+    current_revision = re.search(r'(?m)^\s*rev = "([^"]+)";', original)
+    if current_revision is None:
+        raise SystemExit("error: could not find the pinned vphone-cli revision")
+    if revision == current_revision.group(1):
+        print(f"vphone-cli is already up to date ({revision}); skipping SwiftPM resolution")
+        return 0
 
+    version = f"0-unstable-{date}"
     print(f"vphone-cli: {version} ({revision})")
     try:
         source_hash = sri_hash(

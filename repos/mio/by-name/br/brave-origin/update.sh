@@ -1,20 +1,37 @@
 #!/usr/bin/env nix-shell
-#!nix-shell -i bash -p bash curl jq nix gclient2nix prefetch-npm-deps nodejs
+#!nix-shell -i bash -p bash curl git jq nix gclient2nix prefetch-npm-deps nodejs
 set -euo pipefail
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+script_dir="$root/by-name/br/brave-origin"
 lock_path="$script_dir/source-lock.json"
 deps_path="$script_dir/gclient-deps.json"
 wdp_lock_path="$script_dir/web-discovery-project.package-lock.json"
 
 version="${1:-}"
 if [[ -z "$version" ]]; then
-  echo "usage: $0 <brave-origin-version-without-v-prefix>" >&2
-  exit 1
+  tag=$(git ls-remote --tags --refs --sort=-version:refname \
+    https://github.com/brave/brave-core.git 'refs/tags/v[0-9]*' |
+    awk -F/ '{print $3}' |
+    grep -E '^v[0-9]+(\.[0-9]+)+$' |
+    sort -V |
+    tail -n 1)
+  if [[ -z "$tag" ]]; then
+    echo "update.sh: could not find the latest Brave Core release tag" >&2
+    exit 1
+  fi
+  version="${tag#v}"
 fi
 
 brave_rev="v${version}"
 brave_tarball_url="https://github.com/brave/brave-core/archive/refs/tags/${brave_rev}.tar.gz"
+
+if ! curl -fsI "https://raw.githubusercontent.com/brave/brave-core/${brave_rev}/package-lock.json" >/dev/null; then
+  echo "brave-core ${brave_rev} no longer ships package-lock.json; its pnpm workspace needs a package build and updater port before this update can be applied" >&2
+  exit 1
+fi
+
 
 echo "==> Prefetching brave-core ${brave_rev}" >&2
 raw_hash="$(nix-prefetch-url --type sha256 --unpack "$brave_tarball_url")"
@@ -22,9 +39,7 @@ brave_hash="$(nix hash convert --hash-algo sha256 --to sri "$raw_hash")"
 
 echo "==> Prefetching brave-core npm deps (forceGitDeps)" >&2
 brave_src="$(nix-build --no-out-link -E "with import <nixpkgs> {}; fetchFromGitHub { owner = \"brave\"; repo = \"brave-core\"; rev = \"${brave_rev}\"; hash = \"${brave_hash}\"; }")"
-brave_npm_hash="$(
-  FORCE_GIT_DEPS=1 prefetch-npm-deps "$brave_src/package-lock.json"
-)"
+brave_npm_hash="$(FORCE_GIT_DEPS=1 prefetch-npm-deps "$brave_src/package-lock.json")"
 
 echo "==> Regenerating gclient graph (this may take a while)" >&2
 tmp_deps="$(mktemp)"

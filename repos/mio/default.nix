@@ -120,6 +120,11 @@ let
     ghidra_hidpi = v3override (
       pkgs.ghidra.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [ ./patches/ghidra-ui-scale.patch ];
+        # The inherited nixpkgs updater targets nixpkgs' `ghidra` attribute,
+        # so it cannot update this repo's patched alias.
+        passthru = (old.passthru or { }) // {
+          updateScript = null;
+        };
       })
     );
 

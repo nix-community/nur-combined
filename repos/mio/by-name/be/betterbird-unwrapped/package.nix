@@ -10,6 +10,7 @@
   writers,
   nix-prefetch-hg,
   nix,
+  writeShellApplication,
 }:
 
 let
@@ -46,16 +47,24 @@ let
       ])
     ];
   } ./update.py;
+  updateScript = writeShellApplication {
+    name = "update-betterbird";
+    runtimeInputs = [
+      updatePackage
+      git
+    ];
+    text = ''
+      repo_root=$(git rev-parse --show-toplevel)
+      exec update-betterbird "$repo_root/by-name/be/betterbird-unwrapped"
+    '';
+  };
 in
 (
   (buildMozillaMach {
     pname = "betterbird";
     version = betterbirdVersion;
 
-    updateScript = [
-      updatePackage
-      ./.
-    ];
+    updateScript = updateScript;
 
     # Keep binaryName as "thunderbird" so --with-app-name=thunderbird is passed
     # The betterbird patches change the BINARY variable to "betterbird" while keeping MOZ_APP_NAME=thunderbird

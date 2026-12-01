@@ -39,8 +39,17 @@ SRC=$(nix eval --raw ".#legacyPackages.$system.skate3recomp-plus.src") \
 SDK_NIX="$dir/sdk.nix" python3 - <<'PY' || echo "update.sh: could not refresh the SDK version date; left as is" >&2
 import json, os, pathlib, re, sys, urllib.request
 
-script = pathlib.Path(os.environ["SRC"], "tools/apply_sdk_patches.py").read_text()
-rev = re.search(r"SDK_REVISION = '([0-9a-f]+)'", script).group(1)
+source = pathlib.Path(os.environ["SRC"])
+helper = source / "tools/apply_sdk_patches.py"
+if not helper.is_file():
+    print("update.sh: release source has no SDK revision helper; retaining the pinned SDK revision/date")
+    raise SystemExit(0)
+
+script = helper.read_text()
+match = re.search(r"SDK_REVISION = '([0-9a-f]+)'", script)
+if match is None:
+    raise SystemExit("update.sh: SDK revision helper has no SDK_REVISION")
+rev = match.group(1)
 url = f"https://api.github.com/repos/mchughalex/rexglue-skate3/commits/{rev}"
 with urllib.request.urlopen(url, timeout=60) as response:
     date = json.load(response)["commit"]["committer"]["date"][:10]

@@ -1,7 +1,11 @@
 {
   lib,
+  git,
   python3Packages,
   fetchFromGitHub,
+  nix,
+  python3,
+  writeShellApplication,
 }:
 
 python3Packages.buildPythonApplication rec {
@@ -17,6 +21,18 @@ python3Packages.buildPythonApplication rec {
   };
 
   dontBuild = true;
+
+  passthru.updateScript = writeShellApplication {
+    name = "update-nm2nix";
+    runtimeInputs = [
+      git
+      nix
+      python3
+    ];
+    text = ''
+      exec python3 ${./update.py}
+    '';
+  };
 
   installPhase = ''
     runHook preInstall

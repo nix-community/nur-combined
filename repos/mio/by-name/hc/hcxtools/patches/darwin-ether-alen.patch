@@ -1,0 +1,10 @@
+diff --git a/include/hcxhashtool.h b/include/hcxhashtool.h
+--- a/include/hcxhashtool.h
++++ b/include/hcxhashtool.h
+@@ -1,1 +1,6 @@
++#ifndef ETH_ALEN
++#include <net/ethernet.h>
++#define ETH_ALEN ETHER_ADDR_LEN
++#endif
++
+ #define OUILIST_MAX		50000

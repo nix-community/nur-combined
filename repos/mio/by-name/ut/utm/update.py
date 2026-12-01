@@ -131,7 +131,32 @@ def sysroot_pin(tag: str) -> tuple[str, str]:
     raise SystemExit(f"error: run {run_id} has no {ARTIFACT} artifact")
 
 
+def supports_current_xcode() -> bool:
+    result = subprocess.run(
+        ["xcodebuild", "-version"],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    match = re.search(r"(?m)^Xcode (\d+(?:\.\d+)*)$", result.stdout)
+    if result.returncode != 0 or match is None:
+        print("utm update skipped: could not determine the installed Xcode version")
+        return False
+
+    version = tuple(int(part) for part in match.group(1).split("."))
+    if version < (26, 4):
+        print(
+            f"utm update skipped: this release requires Xcode 26.4 or newer; "
+            f"host has Xcode {match.group(1)}"
+        )
+        return False
+    return True
+
+
 def main() -> int:
+    if not supports_current_xcode():
+        return 0
+
     root = repo_root()
     package = root / PKG_REL
     original = package.read_text(encoding="utf-8")
