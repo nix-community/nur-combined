@@ -15,7 +15,6 @@
   versionCheckHook,
   aws-lc,
   pkg-config,
-  removeReferencesTo,
   sqlite,
   rust-jemalloc-sys,
   withTool ? true,
@@ -76,10 +75,22 @@ rustPlatform.buildRustPackage (finalAttrs: {
       bpf-linker-using-llvm
       rustcWithLibSrc
       rustPrebuilt.cargo
-      removeReferencesTo
     ];
 
-    env.RUSTC_BOOTSTRAP = "1";
+    # `-Z build-std` compiles core under <sysroot>/lib/rustlib/src/rust/library,
+    # and path dependencies such as compiler-builtins are canonicalised to
+    # rustLibSrc. Both prefixes reach panic locations / debug info, so remap
+    # them to one stable tree. Use NIX_RUSTFLAGS, which the nixpkgs rustc
+    # wrapper appends: RUSTFLAGS would replace cargo's target-specific
+    # rustflags (here `-C debuginfo=2 -C link-arg=--btf`), and it is
+    # whitespace-split without shell unquoting.
+    env = {
+      NIX_RUSTFLAGS = lib.concatStringsSep " " [
+        "--remap-path-prefix=${sysroot}=/rustc"
+        "--remap-path-prefix=${rustPlatform.rustLibSrc}=/rustc/lib/rustlib/src/rust/library"
+      ];
+      RUSTC_BOOTSTRAP = "1";
+    };
 
     # `-Z build-std` resolves the standard library's dependencies through the
     # app-level vendored-sources directory, so expose the rust-src vendor
@@ -118,8 +129,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
       runHook preInstall
 
       install -Dm444 crates/honk-ebpf/target/bpfel-unknown-none/release/honk-ebpf $out/honk-ebpf
-
-      remove-references-to -t ${sysroot} -t ${rustPlatform.rustLibSrc} $out/honk-ebpf
 
       runHook postInstall
     '';

@@ -7,7 +7,6 @@
   rustc,
   rustPlatform,
   cargo,
-  removeReferencesTo,
 }:
 let
   sysroot = symlinkJoin {
@@ -30,7 +29,6 @@ stdenv.mkDerivation {
     cargo
     rustPlatform.cargoSetupHook
     rustc.llvmPackages.lld
-    removeReferencesTo
   ];
 
   cargoDeps = rustPlatform.importCargoLock sources.cargoLock."Cargo.lock";
@@ -51,7 +49,19 @@ stdenv.mkDerivation {
 
   # `-Z build-std` is a nightly feature; RUSTC_BOOTSTRAP lets the stable
   # toolchain accept it (same trick as nixpkgs' eBPF/wasm packages).
-  env.RUSTC_BOOTSTRAP = 1;
+  # `-Z build-std` compiles core under <sysroot>/lib/rustlib/src/rust/library,
+  # and path dependencies such as compiler-builtins are canonicalised to
+  # rustLibSrc. Both prefixes reach panic locations / debug info, so remap them
+  # to one stable tree. Use NIX_RUSTFLAGS, which the nixpkgs rustc wrapper
+  # appends: RUSTFLAGS would replace cargo's target-specific rustflags, and it
+  # is whitespace-split without shell unquoting.
+  env = {
+    NIX_RUSTFLAGS = lib.concatStringsSep " " [
+      "--remap-path-prefix=${sysroot}=/rustc"
+      "--remap-path-prefix=${rustPlatform.rustLibSrc}=/rustc/lib/rustlib/src/rust/library"
+    ];
+    RUSTC_BOOTSTRAP = 1;
+  };
 
   buildPhase = ''
     runHook preBuild
@@ -65,11 +75,6 @@ stdenv.mkDerivation {
     runHook preInstall
 
     install -Dm644 target/${uefiTarget}/release/reboot-to-windows.efi $out/reboot-to-windows.efi
-
-    # build-std bakes its sysroot path into panic location strings; scrub the
-    # store hash so the rustc closure does not leak into the system closure.
-    remove-references-to -t ${sysroot} -t ${rustPlatform.rustLibSrc} \
-      $out/reboot-to-windows.efi
 
     runHook postInstall
   '';
