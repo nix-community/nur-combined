@@ -52,6 +52,15 @@ fetch = { type = "github", repo = "badrisnarayanan/antigravity-claude-proxy", re
 kind = "npm-deps"
 strategy = "lockfile"
 
+[packages.arcmd]
+version = { source = "github-release", repo = "Ciao1019/ArcMD" }
+transform = ["strip-v"]
+fetch = { type = "github", repo = "Ciao1019/ArcMD", rev = "{version}" }
+
+[packages.arcmd.derive.vendorHash]
+strategy = "fod"
+attr = ".#arcmd.goModules"
+
 [packages.artex]
 version = { source = "git", url = "https://github.com/RuoJi6/ARTEX.git", unstable = { } }
 transform = ["strip-v"]

@@ -93,6 +93,24 @@
       },
       "fingerprint": "sha256-u0VFI0su0LMZbAm1oXbugUs9wzhi3q6e3r1WUY7SWd0="
     },
+    "arcmd": {
+      "version": "0.5.5",
+      "rawVersion": "v0.5.5",
+      "date": "2026-11-30",
+      "src": {
+        "fetcher": "github",
+        "owner": "Ciao1019",
+        "repo": "ArcMD",
+        "rev": "v0.5.5",
+        "hash": "sha256-0eqhSEeqx2MG2S2W3eZ72ITH6XWFTp0fpnSOirmTICI="
+      },
+      "derived": {
+        "vendorHash": {
+          "hash": "sha256-7vctaD5iJOkqBFavum+pWXPLnysRMDVtnQQh63oS0xQ="
+        }
+      },
+      "fingerprint": "sha256-gV7IaWQjGQ/IrUWA9oUmyi1sBVR49iGA7bR8KYsnLqg="
+    },
     "artex": {
       "version": "0-unstable-2026-11-27",
       "rawVersion": "6bbeac588d04e4640ca1655b81666e3c411ac0d6",
