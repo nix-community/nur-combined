@@ -3,6 +3,7 @@
   rustPlatform,
   fetchFromGitHub,
   stdenv,
+  oniguruma,
   openssl,
   pkg-config,
 }:
@@ -18,6 +19,7 @@ rustPlatform.buildRustPackage rec {
   };
 
   buildInputs = [
+    oniguruma
     openssl
   ];
 

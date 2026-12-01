@@ -73,11 +73,11 @@
     },
     "nixpkgs_3": {
       "locked": {
-        "lastModified": 1793977579,
-        "narHash": "sha256-WrSODdZFVIs/Hh2NzC0bY+ROByi0bATg8WfePX8dPj8=",
+        "lastModified": 1795371335,
+        "narHash": "sha256-oa2P5WZer1A4wuhatl92JyHHEjrrOdIyuvTuI5LUi9Q=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "4fe25e12eb9f4c744966dd3de5a05246cf098601",
+        "rev": "619c39f6eac5d1ed6b8f073a9414baf7034b2356",
         "type": "github"
       },
       "original": {
@@ -92,11 +92,11 @@
         "nixpkgs": "nixpkgs_3"
       },
       "locked": {
-        "lastModified": 1794379388,
-        "narHash": "sha256-MnkxtmfjdDT9VtGM44BWNrnXQDhEtm977oArpF3nAVk=",
+        "lastModified": 1796108997,
+        "narHash": "sha256-CX9ALKPAiT1h8+CLz3BftnCR283S5sMCB+XPJGmmoac=",
         "owner": "Cryolitia",
         "repo": "pgp-sig2dot",
-        "rev": "b0d272d9ac8706cbb85fe7886d1b4bf0b86fa7bb",
+        "rev": "f5407284ef6a50d28a0905c9475f449cd5c72724",
         "type": "github"
       },
       "original": {
@@ -112,11 +112,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794379388,
-        "narHash": "sha256-MnkxtmfjdDT9VtGM44BWNrnXQDhEtm977oArpF3nAVk=",
+        "lastModified": 1796108997,
+        "narHash": "sha256-CX9ALKPAiT1h8+CLz3BftnCR283S5sMCB+XPJGmmoac=",
         "owner": "Cryolitia",
         "repo": "pgp-sig2dot",
-        "rev": "b0d272d9ac8706cbb85fe7886d1b4bf0b86fa7bb",
+        "rev": "f5407284ef6a50d28a0905c9475f449cd5c72724",
         "type": "github"
       },
       "original": {
