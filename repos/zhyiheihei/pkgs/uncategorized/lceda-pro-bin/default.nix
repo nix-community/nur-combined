@@ -44,7 +44,7 @@ let
   source = sources."lceda-pro-linux-x64";
 in
 stdenv.mkDerivation (finalAttrs: {
-  pname = "lceda-pro-bin";
+  pname = "zhyiheihei";
   inherit (source) version src;
 
   nativeBuildInputs = [
@@ -159,8 +159,8 @@ stdenv.mkDerivation (finalAttrs: {
     platforms = [ "x86_64-linux" ];
     maintainers = [
       {
-        github = "__SECRET_NEXTTODO_ADMIN_PASSWORD__heihei";
-        name = "__SECRET_NEXTTODO_ADMIN_PASSWORD__heihei";
+        github = "zhyiheihei";
+        name = "zhyiheihei";
       }
     ];
     mainProgram = "lceda-pro";
