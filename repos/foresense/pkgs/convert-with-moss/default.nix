@@ -21,18 +21,18 @@ in
 
 maven.buildMavenPackage rec {
   pname = "convertwithmoss";
-  version = "20.3.0";
+  version = "21.0.0";
 
   src = fetchFromGitHub {
     owner = "git-moss";
     repo = "ConvertWithMoss";
     rev = version;
-    hash = "sha256-aPHFxpmCA7SuJhaMKHzx3KotgfCOUd9VJii12wuN8ew=";
+    hash = "sha256-HfZSE5scIdzF0rIUaNpo+o2zTQCgEHisLv95pz/kLsU=";
   };
 
   inherit jdk;
 
-  mvnHash = "sha256-oXvTOd5/OmCEICglPkY4NLX/TI18L9PC9SXoEr08ueM=";
+  mvnHash = "sha256-Qo6bww4ZzqmntMQDo2jJGnGZ9pfvjq48Yv7phi3TCCs=";
   mvnJdk = jdk;
 
   nativeBuildInputs = [ makeWrapper ];
