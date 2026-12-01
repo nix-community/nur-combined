@@ -1,0 +1,89 @@
+# DO-NOT-EDIT. This file was auto-generated. Use `just generate` to regenerate it.
+name: Build
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly probe of the moving nixos-unstable tree used by the NUR evaluation.
+    - cron: "37 4 * * 1"
+  workflow_dispatch:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+        with:
+          nix_path: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
+          extra_nix_config: |
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+      # The same evaluation NUR runs (ci/nur/eval.py), against nixos-unstable.
+      - name: NUR evaluation check
+        run: |
+          nix-env -f . -qa \* --meta --xml \
+            --allowed-uris https://static.rust-lang.org \
+            --option restrict-eval true \
+            --option allow-import-from-derivation true \
+            --drv-path --show-trace \
+            -I "nixpkgs=$(nix-instantiate --find-file nixpkgs)" \
+            -I "$PWD" > /dev/null
+
+  # The checks that are not per-package builds: formatting, the generated-file freshness
+  # checks, and the flake-files consistency check.
+  static:
+    needs: eval
+    # Locked flake.nix: scheduled runs only probe moving NUR nixpkgs.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+      - name: Formatting and generated files
+        run: |
+          nix build --print-build-logs '.#checks.x86_64-linux."files/.envrc"' \
+            '.#checks.x86_64-linux."files/README.md"' \
+            '.#checks.x86_64-linux."files/.github/workflows/build.yml"' \
+            '.#checks.x86_64-linux."treefmt"' \
+            '.#checks.x86_64-linux."check-flake-file"'
+
+  build:
+    needs: eval
+    # Locked flake.nix: scheduled runs only probe moving NUR nixpkgs.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - ai-memory
+          - atuin-desktop
+          - feluda
+          - jjfx
+          - pinepods
+          - pinepods-firewood
+          - rimstack
+          - rmrfrs
+          - telescope
+          - workshop-walker
+          - zonetimeline-tui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+      - name: Build
+        run: nix build --print-build-logs --no-link '.#checks.x86_64-linux.${{ matrix.package }}'
+
+  nur-update:
+    needs: [static, build]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger NUR update
+        run: curl --fail --request POST "https://nur-update.nix-community.org/update?repo=adda"
