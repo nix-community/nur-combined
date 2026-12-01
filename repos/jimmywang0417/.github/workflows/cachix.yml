@@ -1,0 +1,99 @@
+name: Cachix
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Pushes from the update workflow's GITHUB_TOKEN don't trigger push workflows.
+  workflow_run:
+    workflows: [update]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cachix-main
+
+jobs:
+  packages:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      vars.CACHIX_CACHE_NAME != '' &&
+      (github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    outputs:
+      names: ${{ steps.select.outputs.names }}
+    steps:
+      - name: Check Cachix configuration
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          if [[ -z "$CACHIX_AUTH_TOKEN" ]]; then
+            echo "::error::Set the CACHIX_AUTH_TOKEN repository secret."
+            exit 1
+          fi
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Select redistributable packages
+        id: select
+        run: |
+          names=$(nix --extra-experimental-features 'nix-command flakes' eval --json \
+            .#packages.x86_64-linux --apply '
+              packages:
+              let
+                redistributable = license:
+                  builtins.isAttrs license
+                  && (license.spdxId or null) != null
+                  && (license.redistributable or (license.free or false));
+                eligible = name:
+                  let
+                    package = packages.${name};
+                    license = package.meta.license or [];
+                    licenses = if builtins.isList license then license else [ license ];
+                  in
+                  !(package.meta.broken or false)
+                  && licenses != []
+                  && builtins.all redistributable licenses;
+              in
+              builtins.filter eligible (builtins.attrNames packages)
+            ')
+          printf 'names=%s\n' "$names" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: packages
+    if: needs.packages.outputs.names != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.packages.outputs.names) }}
+    env:
+      CACHIX_CACHE_NAME: ${{ vars.CACHIX_CACHE_NAME }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: ${{ env.CACHIX_CACHE_NAME }}
+          skipPush: true
+      - name: Build package
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          nix --extra-experimental-features 'nix-command flakes' build --no-link \
+            --print-build-logs --print-out-paths ".#$PACKAGE" > "$RUNNER_TEMP/cachix-paths"
+      - name: Upload package
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: cachix push "$CACHIX_CACHE_NAME" < "$RUNNER_TEMP/cachix-paths"

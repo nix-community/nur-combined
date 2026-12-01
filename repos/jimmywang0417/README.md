@@ -34,3 +34,11 @@ JimmyWang0417 的 NUR 仓库。nixpkgs 固定在 `github:NixOS/nixpkgs/nixos-26.
 nix --extra-experimental-features 'nix-command flakes' build --no-link .#animeko
 nix --extra-experimental-features 'nix-command flakes' build --no-link .#typora
 ```
+
+## Cachix 二进制缓存
+
+[Cachix 工作流](.github/workflows/cachix.yml) 为 `x86_64-linux` 构建并上传许可证明确允许再分发的软件包。工作流会在推送到 `main` 或自动更新成功后运行。
+
+维护者在 Cachix 创建公开缓存后，在 GitHub Actions 中添加仓库变量 `CACHIX_CACHE_NAME` 和仓库密钥 `CACHIX_AUTH_TOKEN`，然后可手动运行 Cachix 工作流上传首批构建。
+
+使用方可运行 `cachix use <缓存名>` 启用公开缓存。Nix 会下载与当前构建对应的 store 路径，直接使用本仓库的 flake 会使用同一份 `flake.lock`。
