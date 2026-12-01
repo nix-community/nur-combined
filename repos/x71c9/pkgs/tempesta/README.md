@@ -11,193 +11,187 @@
 
 # Tempesta
 
-The fastest and lightest bookmark manager CLI written in Rust.\
-[Heavily inspired by [`pass`](https://www.passwordstore.org/)]
+Bookmark manager CLI written in Rust, inspired by [`pass`](https://www.passwordstore.org/).
+Each bookmark is a TOML file in a directory tree (`~/.bookmark-store` by default),
+optionally tracked with git and synced to a remote. A
+[browser extension](https://github.com/x71c9/tempesta-browser-extension) for Firefox
+and Chromium-based browsers reads and writes the same store.
 
-Bookmark management should be simple and follow [Unix philosophy](https://en.wikipedia.org/wiki/Unix_philosophy).
+https://github.com/user-attachments/assets/a68f5fe7-4438-4ec0-bf54-b11a2361c012
 
-With Tempesta all bookmarks live in `~/.bookmark-store`, and `tempesta` provides
-some intuitive commands for adding, updating, editing and open URLs.
+## Contents
 
-It can also track all the changes using `git`.
-
-## Table of content
-
-How to use it:
-
-- [Init](#init)
-- [Add a bookmark](#add-a-bookmark)
-- [Edit a bookmark](#edit-a-bookmark)
-- [Get a bookmark](#get-a-bookmark)
-- [Show configuration](#show-configuration)
-- [List bookmarks](#list-bookmarks)
-- [Move a bookmark](#move-a-bookmark)
-- [Open the URL in the browser](#open-the-url-in-the-browser)
-- [Remove a bookmark](#remove-a-bookmark)
-- [Update a bookmark](#update-a-bookmark)
-
-Browser extension
-
-- [Browser extension](#browser-extension-native-messaging-host)
-
-Shortcut
-
-- [Shortcut](#shortcut)
-
-Install
-
-- [NixOS/Nix (NUR)](#nixosnix-nur)
-- [Arch Linux (AUR)](#arch-linux-aur)
-- [MacOS (Homebrew)](#macos-homebrew)
-- [Download binaries](#download-binaries)
-- [Build from source](#build-from-source)
+- [Bookmark store](#bookmark-store)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Browser extension](#browser-extension)
+- [Install](#install)
 - [Shell completion](#shell-completion)
+- [Aliases](#aliases)
+- [fzf, wofi and rofi](#fzf-wofi-and-rofi)
+- [License](#license)
 
-Alias
+## Bookmark store
 
-- [Alias](#alias)
+The path of a bookmark is its name: `tempesta add search-engines/google ...`
+writes `~/.bookmark-store/search-engines/google.toml`:
 
-Combine
+```toml
+url = "https://google.com/"
+tags = ["search"]
+```
 
-- [fzf](#fzf)
-- [wofi](#wofi)
-- [rofi](#rofi)
+Bookmarks are plain files, so they can be read, edited, copied and versioned with
+any other tool. With the git backend enabled, every change is a commit.
 
-## How to use it
+## Usage
 
 ### Init
-
-Before start using it, run:
 
 ```bash
 tempesta init
 ```
 
-This will prompt with questions about the set up.
-
-## Configuration
-
-Tempesta's configuration file (`tempesta.toml`) is typically located at `~/.config/tempesta/tempesta.toml`.
-
-You can specify a custom configuration file path using the `--config` or `-c` global flag. This flag can be placed anywhere in the command line:
-
-```bash
-tempesta --config /path/to/your/custom/tempesta.toml init
-tempesta -c /path/to/another/config.toml list
-```
-
-If the `--config` flag is not provided, Tempesta will check for the `TEMPESTA_CONFIG` environment variable. If set, its value will be used as the configuration file path.
-
-The `--config` flag takes precedence over the `TEMPESTA_CONFIG` environment variable. If neither is provided, Tempesta defaults to `~/.config/tempesta/tempesta.toml`.
-
-Available configuration options are documented in the table below:
-| Option           | Type   | Explanation    |
-| ---------------- | -------| -------------- |
-| git              | bool   | Set to `true` to enable git backend for storing bookmarks |
-| pull_before_push | bool   | Requires the `git` backend enabled, used to pull remote before any push to update |
-| rebase_on_pull   | bool   | Requires `git` & `pull_before_push` enabled, use rebase instead of fast-forward strategy for git pull  |
-| remote           | string | Git https/git url for repository to store bookmarks. |
-| dir              | string | Directory path in local filesystem for bookmark-store |
+Asks for the store directory, whether to track it with git and, with git, an optional
+remote and its branch, then writes the [configuration](#configuration).
 
 ### Add a bookmark
 
 ```bash
-tempesta add <local-path> <url>
+tempesta add <path> <url> [tags...]
 
-tempesta add search-engines/google "http://google.com/"
+tempesta add search-engines/google "https://google.com/" search
 ```
 
-#### Edit a bookmark in your editor (it check $EDITOR variable)
+### Get a bookmark
+
+Prints the URL of the bookmark.
 
 ```bash
-tempesta edit <local-path>
-
-tempesta edit search-engines/google
-```
-
-#### Get a bookmark
-
-It prints the URL of the bookmark
-
-```bash
-tempesta get <local-path>
+tempesta get <path>
 
 tempesta get search-engines/google
 ```
 
-#### Show configuration
+### Open a bookmark
 
-It prints the current configuration
+Opens the URL in the default browser.
 
 ```bash
-tempesta config
+tempesta open <path>
+
+tempesta open search-engines/google
 ```
 
-#### List bookmarks
+### List bookmarks
 
 ```bash
-tempesta list <local-path>
+tempesta list [path]
 
 tempesta list search-engines/
 ```
 
-Without arguments it lists all the bookmarks
-
-```bash
-tempesta list
-```
-
-List has a parameter that can be passed with the flag `--divisor` that divides
-the path name to the actual url:
+Without arguments it lists every bookmark. `--divisor` sets the separator between
+the path and the URL (` :: ` by default):
 
 ```bash
 tempesta list search-engines/ --divisor=" --- "
 ```
 
-This prints:
-
-```bash
+```text
 search-engines/google --- https://google.com/
 search-engines/duck --- https://duckduckgo.com/
 ```
 
-#### Move a bookmark
+### Update a bookmark
+
+Replaces the URL and the tags.
 
 ```bash
-tempesta move <local-path>
+tempesta update <path> <url> [tags...]
+
+tempesta update search-engines/google "https://www.google.com/" search
+```
+
+### Edit a bookmark
+
+Opens the bookmark file in `$EDITOR` (`nano` when it is not set).
+
+```bash
+tempesta edit <path>
+
+tempesta edit search-engines/google
+```
+
+### Move a bookmark
+
+```bash
+tempesta move <from-path> <to-path>
 
 tempesta move search-engines/google query-engines/google
 ```
 
-#### Open the URL in the browser
+### Remove a bookmark
 
 ```bash
-tempesta open <local-path>
-
-tempesta open search-engines/google
-```
-
-#### Remove a bookmark
-
-```bash
-tempesta remove <local-path>
+tempesta remove <path>
 
 tempesta remove search-engines/google
 ```
 
-#### Update a bookmark
+### Show the configuration
 
 ```bash
-tempesta update <local-path> <url>
-
-tempesta update search-engines/google "https://google.com"
+tempesta config
 ```
 
-## Browser extension (native messaging host)
+### Short commands
+
+Every command also accepts its initial:
+
+```text
+[a]dd     -- Add a new bookmark
+[c]onfig  -- Show the current configuration
+[e]dit    -- Edit an existing bookmark
+[g]et     -- Get an existing bookmark
+[i]nit    -- Init the bookmark store
+[l]ist    -- List bookmarks
+[m]ove    -- Move a bookmark
+[o]pen    -- Open a bookmark
+[r]emove  -- Remove a bookmark
+[u]pdate  -- Update an existing bookmark
+```
+
+```bash
+tempesta o search-engines/google
+tempesta r search-engines/google
+```
+
+## Configuration
+
+The configuration file is `~/.config/tempesta/tempesta.toml`. A different file is
+selected with the `--config` (or `-c`) global flag, accepted anywhere in the command
+line, or with the `TEMPESTA_CONFIG` environment variable. The flag takes precedence
+over the variable.
+
+```bash
+tempesta --config /path/to/tempesta.toml init
+tempesta -c /path/to/tempesta.toml list
+```
+
+| Option           | Type   | Description |
+| ---------------- | ------ | ----------- |
+| dir              | string | Directory of the bookmark store |
+| git              | bool   | Track the store with git: every change is a commit |
+| remote           | string | Git remote (HTTPS or SSH URL); every change is pushed to it |
+| pull_before_push | bool   | Requires `git` and `remote`: pull from the remote before every push |
+| rebase_on_pull   | bool   | Requires `pull_before_push`: pull with rebase instead of fast-forward |
+
+## Browser extension
 
 The [tempesta-browser-extension](https://github.com/x71c9/tempesta-browser-extension)
-for Firefox and Chromium-based browsers reads and writes the bookmark store
-through `tempesta`, which acts as a
+for Firefox and Chromium-based browsers finds, opens and adds bookmarks in the same
+store. It reads and writes it through `tempesta`, which acts as a
 [native messaging host](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Native_messaging).
 It requires `tempesta` 0.3.0 or later; setting tags while adding a page
 requires 0.5.0 or later.
@@ -234,31 +228,6 @@ A home-manager example is in the
 The browser starts `tempesta` with its default configuration, or with the one
 in `TEMPESTA_CONFIG` when that variable is set in the browser environment.
 
-## Shortcut
-
-You can use the initial of the methods instead of their full identifier:
-
-```bash
-[a]dd     -- Add a new bookmark
-[c]onfig  -- Show the current configuration
-[e]dit    -- Edit an existing bookmark
-[g]et     -- Get an existing bookmark
-[i]nit    -- Init the bookmark store
-[l]ist    -- List bookmarks
-[m]ove    -- Move a bookmark
-[o]pen    -- Open a bookmark
-[r]emove  -- Remove a bookmark
-[u]pdate  -- Update an existing bookmark
-```
-
-For example
-
-```bash
-tempesta o search-engines/google
-
-tempesta r search-engines/google
-```
-
 ## Install
 
 ### NixOS/Nix (NUR)
@@ -274,91 +243,77 @@ environment.systemPackages = [ nur.repos.x71c9.tempesta ];
 home.packages = [ pkgs.nur.repos.x71c9.tempesta ];
 ```
 
-The NUR, AUR and Homebrew packages install shell completions for bash, zsh and
-fish, plus the `t` and `tmps` commands as aliases of `tempesta`. Completion
-works for all three names.
-
 ### Arch Linux (AUR)
 
 ```bash
 yay -S tempesta
 ```
 
----
-
-### MacOS (Homebrew)
+### macOS (Homebrew)
 
 ```bash
 brew install x71c9/x71c9/tempesta
 ```
 
----
+The NUR, AUR and Homebrew packages install shell completions for bash, zsh and
+fish, plus the `t` and `tmps` commands as aliases of `tempesta`. Completion
+works for all three names.
 
-### Download binaries
+### Cargo
 
-Download the latest compatible binaries for your system and architecture:
-[https://github.com/x71c9/tempesta/releases/latest](https://github.com/x71c9/tempesta/releases/latest)
+```bash
+cargo install tempesta
+```
 
----
+### Binaries
+
+Prebuilt binaries for Linux and macOS (x86_64 and aarch64) are attached to every
+[release](https://github.com/x71c9/tempesta/releases/latest).
 
 ### Build from source
 
-#### Install Rust
-
-```bash
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-```
-
-After installation, ensure your environment is updated (or restart your
-terminal) so that the cargo and rustc commands are in your PATH.
+Requires a Rust toolchain ([rustup](https://rustup.rs/)).
 
 ```bash
 git clone https://github.com/x71c9/tempesta
 cd tempesta
 cargo build --release
-
 ./target/release/tempesta
-```
 
-If you want to install the CLI tool so that it’s available in your PATH,
-you can use in the repo directory:
-
-```bash
+# or install it in ~/.cargo/bin
 cargo install --path .
 ```
 
-### Shell completion
+## Shell completion
 
-#### BASH
+Bash (requires the `bash-completion` package):
 
 ```bash
+# current shell
 source <(tempesta completion bash)
-# set up autocomplete in bash into the current shell,
-# bash-completion package should be installed first.
+# every new shell
 echo "source <(tempesta completion bash)" >> ~/.bashrc
-# add autocomplete permanently to your bash shell.
 ```
 
-#### ZSH
+Zsh:
 
 ```bash
+# current shell
 source <(tempesta completion zsh)
-# set up autocomplete in zsh into the current shell
+# every new shell
 echo '[[ $commands[tempesta] ]] && source <(tempesta completion zsh)' >> ~/.zshrc
-# add autocomplete permanently to your zsh shell
 ```
 
-#### FISH
+Fish:
 
 ```bash
-echo 'tempesta completion fish | source' > ~/.config/fish/completions/tempesta.fish && source ~/.config/fish/completions/tempesta.fish
+echo 'tempesta completion fish | source' > ~/.config/fish/completions/tempesta.fish
 ```
 
-### Alias
+## Aliases
 
 Packages installed from NUR, AUR or Homebrew already provide `t` and `tmps`
-as symlinks to `tempesta`, with completion for each name. Nothing else is
-needed there.
+as symlinks to `tempesta`, with completion for each name.
 
 When building from source, the same names can be added as shell aliases. The
 completion scripts printed by `tempesta completion <shell>` register
@@ -370,7 +325,7 @@ alias t='tempesta'
 alias tmps='tempesta'
 ```
 
-For a different alias name, register it after sourcing the completion script:
+A different alias name is registered after sourcing the completion script:
 
 ```bash
 # bash
@@ -386,48 +341,39 @@ alias bm='tempesta'
 complete -c bm --wraps tempesta
 ```
 
-## fzf
+## fzf, wofi and rofi
 
-If you are using `fzf` you can pipe the result of `tempesta list` to it:
+`tempesta list` prints one bookmark per line, so it can be piped into a picker and
+back into `tempesta open`.
 
-```bash
-tempesta list | fzf
-```
-
-And you can use it in combination with `tempesta open` in order to fuzzy find a
-bookmark and open it in the browser
+fzf:
 
 ```bash
-# with AWK
-tempesta list | fzf | awk -F ' *:: *' '{print $1}' | xargs tempesta open
-# with SED
 tempesta list | fzf | sed 's/ *::.*//' | xargs tempesta open
 ```
 
-An alias like this might be useful to open bookmarks:
+As an alias:
 
 ```bash
 alias tempo="tempesta list | fzf | sed 's/ *::.*//' | xargs tempesta open"
 ```
 
-## wofi
-
-If you are using `wofi` you can pipe the result of `tempesta list` to it:
+wofi:
 
 ```bash
-tempesta list | wofi --dmenu --insensitive | xargs tempesta open
+tempesta list | wofi --dmenu --insensitive | sed 's/ *::.*//' | xargs tempesta open
 ```
 
-## rofi
-
-If you are using `rofi` you can pipe the result of `tempesta list` to it:
+rofi:
 
 ```bash
-tempesta list | rofi -dmenu -i -p "tempesta" | xargs tempesta open
+tempesta list | rofi -dmenu -i -p "tempesta" | sed 's/ *::.*//' | xargs tempesta open
 ```
 
----
+## License
+
+[MIT](LICENSE)
 
 ### Credits
 
-Logo credits [https://www.jacopotripodi.com/](https://www.jacopotripodi.com/)
+Logo: [jacopotripodi.com](https://www.jacopotripodi.com/)
