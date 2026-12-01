@@ -422,6 +422,7 @@ in
         { [[ ! -v DIRENV_USING_BWRAP ]] && ${getExe on-mains-power}; } || return 0
         local flag="$XDG_RUNTIME_DIR/maintenance-notice-ran"; [[ ! -e "$flag" ]] || return 0; touch "$flag"
         ${getExe audit-nix-roots}
+        [[ ! -e '/run/motd.d/85-fwupd' ]] || cat '/run/motd.d/85-fwupd'
       '';
       mkcd = "mkdir --parents \"$@\" && cd \"\${@:$#}\"";
       nest = "mv --no-target-directory --update=none-fail --verbose \"$1\" \"$1.original\" && mkdir \"$1\" && mv --no-target-directory --update=none-fail --verbose \"$1.original\" \"$1/\${1##*/}\"";
