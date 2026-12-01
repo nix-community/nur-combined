@@ -9,34 +9,34 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    i686-linux = "1pqxvzspwapqjlbz28a7vx0rk85hyhnw78phsr4iw9zhkka4lc4w";
-    x86_64-linux = "0y1zqcxqw3kqz861lqqv6bn7gc15cgzax4a2wjpd466c595mxq0k";
-    armv7l-linux = "0gf3k6yrk5lzqivi0la69m7369m862p3jlwcwdb9c7kcmqssqanb";
-    aarch64-linux = "0ncpm53pxff9kyfczncrfm73b4d0kx5zbxd5fpk7bsqzd7s3j341";
-    x86_64-darwin = "0q7n4z6dp32xhcsvfxij6pc1wq2ab2c2h4bjq15x91p6483bj4dr";
-    aarch64-darwin = "1ls5nd3qsy0nzscqsq13sjvbxibgf1qm3rirqbj2a19c84r9m2jb";
+    i686-linux = "179h9hh5nn8y2nk2gbk426flafwdkykf7mzkz582kxapqhbyh2gh";
+    x86_64-linux = "1mwn609zhgici3pxn7ak5msv8kzq724648ivaj5na7m3vnljazfd";
+    armv7l-linux = "17d0r2mff0fddjslvjl40igxjf9kbi924701bp8piqzcfzh394qs";
+    aarch64-linux = "14b9q55i9jxgmfys12j37i9ybrqfxnnlj9cvw6009mmgdqvh56wh";
+    x86_64-darwin = "0y6yrp6a34zw3g5fm7wp7p0kbdfcwq44kixnlnfqsm8pn31pvr54";
+    aarch64-darwin = "104hbha9acw1hkbf0j00ibk7mvhx5hl1fksl3gqmngj9d1hl7fc3";
   };
 
   urlMap = {
-    i686-linux = "https://github.com/charmbracelet/glow/releases/download/v3.0.0/glow_3.0.0_Linux_i386.tar.gz";
-    x86_64-linux = "https://github.com/charmbracelet/glow/releases/download/v3.0.0/glow_3.0.0_Linux_x86_64.tar.gz";
-    armv7l-linux = "https://github.com/charmbracelet/glow/releases/download/v3.0.0/glow_3.0.0_Linux_arm.tar.gz";
-    aarch64-linux = "https://github.com/charmbracelet/glow/releases/download/v3.0.0/glow_3.0.0_Linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/charmbracelet/glow/releases/download/v3.0.0/glow_3.0.0_Darwin_x86_64.tar.gz";
-    aarch64-darwin = "https://github.com/charmbracelet/glow/releases/download/v3.0.0/glow_3.0.0_Darwin_arm64.tar.gz";
+    i686-linux = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Linux_i386.tar.gz";
+    x86_64-linux = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Linux_x86_64.tar.gz";
+    armv7l-linux = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Linux_arm.tar.gz";
+    aarch64-linux = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Darwin_x86_64.tar.gz";
+    aarch64-darwin = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Darwin_arm64.tar.gz";
   };
   sourceRootMap = {
-    i686-linux = "glow_3.0.0_Linux_i386";
-    x86_64-linux = "glow_3.0.0_Linux_x86_64";
-    armv7l-linux = "glow_3.0.0_Linux_arm";
-    aarch64-linux = "glow_3.0.0_Linux_arm64";
-    x86_64-darwin = "glow_3.0.0_Darwin_x86_64";
-    aarch64-darwin = "glow_3.0.0_Darwin_arm64";
+    i686-linux = "glow_3.1.0_Linux_i386";
+    x86_64-linux = "glow_3.1.0_Linux_x86_64";
+    armv7l-linux = "glow_3.1.0_Linux_arm";
+    aarch64-linux = "glow_3.1.0_Linux_arm64";
+    x86_64-darwin = "glow_3.1.0_Darwin_x86_64";
+    aarch64-darwin = "glow_3.1.0_Darwin_arm64";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "glow";
-  version = "3.0.0";
+  version = "3.1.0";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
@@ -47,10 +47,12 @@ stdenvNoCC.mkDerivation {
   nativeBuildInputs = [ installShellFiles ];
 
   installPhase = ''
+    runHook preInstall
     mkdir -p $out/bin
     cp -vr ./glow $out/bin/glow
     installManPage ./manpages/glow.1.gz
     installShellCompletion ./completions/*
+    runHook postInstall
   '';
 
   meta = {
