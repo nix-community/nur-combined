@@ -1,10 +1,46 @@
 # nur-packages
 
+[![Cachix 发布状态](https://github.com/JimmyWang0417/nur-packages/actions/workflows/cachix.yml/badge.svg?branch=main)](https://github.com/JimmyWang0417/nur-packages/actions/workflows/cachix.yml)
+
 JimmyWang0417 的 NUR 仓库。nixpkgs 固定在 `github:NixOS/nixpkgs/nixos-26.05`。完整调用约定在 [docs/接口.md](docs/接口.md)。
 
 主题包和每日更新都在本仓库。调用方只引用输出。
 
 `nixpkgs.config.allowUnfree` 必须为真，否则 `typora` 在求值时会被 nixpkgs 拒绝。
+
+## 使用 Cachix 二进制缓存
+
+公开缓存 `jimmywang0417-nur` 提供可再分发的 `x86_64-linux` 构建。 [打开 Cachix 缓存](https://app.cachix.org/cache/jimmywang0417-nur)
+
+安装 Cachix CLI 后，可以启用缓存并试构建 `breath-wallpapers`。 [Cachix 使用文档](https://docs.cachix.org/using-a-cache)
+
+```bash
+cachix use jimmywang0417-nur
+nix --extra-experimental-features 'nix-command flakes' build --no-link \
+  'github:JimmyWang0417/nur-packages#breath-wallpapers'
+```
+
+Nix 在 store 路径一致时直接下载构建产物。直接使用本仓库的 flake 会采用仓库锁定的 nixpkgs。通过 NUR 使用时，调用方的 nixpkgs 版本和软件包参数也会影响缓存命中。
+
+<details>
+<summary>NixOS 声明式配置</summary>
+
+把以下设置加入 NixOS 配置，再重建系统。
+
+```nix
+{
+  nix.settings = {
+    extra-substituters = [ "https://jimmywang0417-nur.cachix.org" ];
+    extra-trusted-public-keys = [
+      "jimmywang0417-nur.cachix.org-1:UmJMipmIcJixTilmupezIAoU9BcPIrpIlVLPKXB1WWM="
+    ];
+  };
+}
+```
+
+</details>
+
+推送到 `main` 或自动更新成功后，GitHub Actions 会发布构建。维护者可通过仓库变量 `CACHIX_CACHE_NAME` 指定缓存，上传凭据保存在仓库密钥 `CACHIX_AUTH_TOKEN`。 [查看发布工作流](.github/workflows/cachix.yml)
 
 ## 已打包
 
@@ -34,11 +70,3 @@ JimmyWang0417 的 NUR 仓库。nixpkgs 固定在 `github:NixOS/nixpkgs/nixos-26.
 nix --extra-experimental-features 'nix-command flakes' build --no-link .#animeko
 nix --extra-experimental-features 'nix-command flakes' build --no-link .#typora
 ```
-
-## Cachix 二进制缓存
-
-[Cachix 工作流](.github/workflows/cachix.yml) 为 `x86_64-linux` 构建并上传许可证明确允许再分发的软件包。工作流会在推送到 `main` 或自动更新成功后运行。
-
-维护者在 Cachix 创建公开缓存后，在 GitHub Actions 中添加仓库变量 `CACHIX_CACHE_NAME` 和仓库密钥 `CACHIX_AUTH_TOKEN`，然后可手动运行 Cachix 工作流上传首批构建。
-
-使用方可运行 `cachix use <缓存名>` 启用公开缓存。Nix 会下载与当前构建对应的 store 路径，直接使用本仓库的 flake 会使用同一份 `flake.lock`。
