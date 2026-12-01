@@ -22,8 +22,8 @@ in
     src = fetchFromGitHub {
       owner = "SylEleuth";
       repo = "gruvbox-plus-icon-pack";
-      rev = "75046ba5b7d445589c73029797cec6161128d2db";
-      hash = "sha256-10utwYCQt76rDfzD8sgjxrqtIj9PonSs0Q6/7NSpiyQ=";
+      rev = "871ecabdf36818b99fb958f1dd0414ab5a6d1dae";
+      hash = "sha256-598YWIngIFaUbkzUmjDe42YiUksotADZSjfZ1AMnlV0=";
     };
 
     patches = [./folder-color.patch];

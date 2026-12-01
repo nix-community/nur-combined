@@ -7,8 +7,8 @@ name: "Build and populate cache"
       - main
       - master
   schedule:
-    # rebuild everyday at 1:25
-    - cron: "25 1 * * *"
+    - cron: "25 7 * * *"
+      timezone: "Europe/Amsterdam"
   workflow_dispatch:
 jobs:
   tests:

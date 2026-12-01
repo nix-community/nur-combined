@@ -3,7 +3,8 @@ name: update-packages
 "on":
   workflow_dispatch:
   schedule:
-    - cron: "0 2 * * *"
+    - cron: "55 7 * * *"
+      timezone: "Europe/Amsterdam"
 permissions:
   contents: write
   pull-requests: write
