@@ -1,32 +1,16 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
-  "enabledManagers": ["mise", "pep621", "pyenv", "github-actions"],
+  "extends": ["config:recommended", "group:all"],
+  "enabledManagers": ["mise", "pep621", "pyenv", "github-actions", "nix"],
   "schedule": ["* * * * 5"],
   "minimumReleaseAge": "7 days",
   "lockFileMaintenance": {
+    "description": "uv enforces the 7-day release age natively and nix updates the channel lock directly; Renovate's check stays pending without release timestamps.",
     "enabled": true,
-    "schedule": ["* * * * 5"]
+    "schedule": ["* * * * 5"],
+    "minimumReleaseAge": null
   },
-  "packageRules": [
-    {
-      "matchManagers": ["mise"],
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
-      "groupName": "toolchain"
-    },
-    {
-      "matchManagers": ["pep621", "pyenv"],
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
-      "groupName": "Python dependencies"
-    },
-    {
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
-      "groupName": "GitHub Actions"
-    },
-    {
-      "matchUpdateTypes": ["major"],
-      "groupName": null
-    }
-  ]
+  "nix": {
+    "enabled": true
+  }
 }
