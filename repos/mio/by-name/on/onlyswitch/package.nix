@@ -99,6 +99,8 @@ let
   };
 
   prepareSource = ''
+    patch -p1 < ${./persistence-local-fallback.patch}
+
     mkdir -p Modules/Vendor/Sparkle
     cp ${sparklePackageSwift} Modules/Vendor/Sparkle/Package.swift
     cp -a ${sparkle}/Sparkle.xcframework Modules/Vendor/Sparkle/
@@ -318,7 +320,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
     mkdir -p "$out/Applications" "$out/bin"
     cp -a build/Build/Products/Release/OnlySwitch.app "$out/Applications/"
-    ln -s "$out/Applications/OnlySwitch.app/Contents/MacOS/OnlySwitch" "$out/bin/onlyswitch"
+    app="$out/Applications/OnlySwitch.app"
+    /usr/libexec/PlistBuddy -c 'Add :NixUseLocalPersistence bool true' "$app/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c 'Add :NixUseLocalPersistence bool true' \
+      "$app/Contents/PlugIns/OnlyWidgetExtension.appex/Contents/Info.plist"
+    ln -s "$app/Contents/MacOS/OnlySwitch" "$out/bin/onlyswitch"
 
     runHook postInstall
   '';

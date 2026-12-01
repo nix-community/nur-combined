@@ -1,0 +1,30 @@
+--- a/Modules/Sources/OnlySwitchPersistence/Persistence.swift
++++ b/Modules/Sources/OnlySwitchPersistence/Persistence.swift
+@@ -46,9 +46,24 @@
+             description.type = NSInMemoryStoreType
+         } else {
+             let appGroup = "\(Bundle.appIdentifier)OnlySwitch.shared"
+-            guard let sharedURL = storeURL ?? FileManager.default
+-                .containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
+-                .appendingPathComponent("onlyswitch.sqlite") else {
++            let useLocalStore = Bundle.main.object(forInfoDictionaryKey: "NixUseLocalPersistence") as? Bool == true
++            let sharedURL: URL?
++            if let storeURL {
++                sharedURL = storeURL
++            } else if useLocalStore {
++                let supportDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
++                    .appendingPathComponent("OnlySwitch", isDirectory: true)
++                try? FileManager.default.createDirectory(
++                    at: supportDirectory,
++                    withIntermediateDirectories: true
++                )
++                sharedURL = supportDirectory.appendingPathComponent("onlyswitch.sqlite")
++            } else {
++                sharedURL = FileManager.default
++                    .containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
++                    .appendingPathComponent("onlyswitch.sqlite")
++            }
++            guard let sharedURL else {
+                 container.persistentStoreDescriptions = []
+                 let error = NSError(
+                     domain: NSCocoaErrorDomain,
