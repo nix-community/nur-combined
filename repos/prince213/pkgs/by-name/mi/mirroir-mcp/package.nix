@@ -10,7 +10,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "mirroir-mcp";
-  version = "0.52.0";
+  version = "0.53.0";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -19,7 +19,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "jfarcand";
     repo = "mirroir-mcp";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-1+TSsqFqT3MOSvNtr7AUzvYtErgSfpkS5NNFhnMB4CQ=";
+    hash = "sha256-wYm3UVajc20scZms1A+q9ayrz77S6nAc7NKLBfaN0uI=";
   };
 
   nativeBuildInputs = [
