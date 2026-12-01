@@ -74,6 +74,7 @@ in
   truenas-mcp = pkgs.callPackage ./pkgs/truenas-mcp.nix { };
   banguminet = pkgs.callPackage ./pkgs/banguminet { };
   pctx = pkgs.callPackage ./pkgs/pctx { };
+  hindsight-coding-agents = pkgs.callPackage ./pkgs/hindsight-coding-agents.nix { };
   inherit wakaru jadx-headless-mcp;
   rea-agents = pkgs.callPackage ./pkgs/rea-agents {
     inherit wakaru jadx-headless-mcp;
