@@ -10,13 +10,9 @@
 
   services.resolvd.enable = true;
   services.openssh.settings = {
-    # Keep the USB's login until iamanaws has been tested on hardware.
-    AllowUsers = [
-      "iamanaws"
-      "bestie"
-    ];
+    AllowUsers = [ "iamanaws" ];
     PermitRootLogin = "no";
-    # PasswordAuthentication = false;
+    PasswordAuthentication = false;
     KbdInteractiveAuthentication = false;
   };
 
@@ -32,7 +28,6 @@
   security.doas.extraRules = [
     {
       users = [ "iamanaws" ];
-      noPass = true;
       setEnv = [ "-SSH_AUTH_SOCK" ];
     }
   ];
