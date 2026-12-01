@@ -28,18 +28,18 @@ rustPlatform.buildRustPackage (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "tauritavern";
-  version = "2.5.0";
+  version = "2.5.1";
 
   src = fetchFromGitHub {
     owner = "Darkatse";
     repo = "TauriTavern";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-DgByeb4JrLr+LOnBjU8HdZFOee2tPt/97LFG3MhIsrE=";
+    hash = "sha256-AS3sxb2N18O74BrO9eAF08WDIv5ZtCY1EO63577s0Kk=";
   };
 
   cargoRoot = "src-tauri";
   buildAndTestSubdir = "src-tauri/crates/tauritavern";
-  cargoHash = "sha256-PZgf6Bp/tD1w+pJki5OrvExvErJyUxMeCOq55rqeUPo=";
+  cargoHash = "sha256-Q4hIz8stz7uGlPhc/bcV8wwhO5dkuFiDRMTH6fn1GZE=";
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
