@@ -1,0 +1,7 @@
+/result
+/result-*
+__pycache__/
+*.pyc
+# Archive names and flat hashes from `nix run .#fetch-deveco`. No URLs.
+pkgs/deveco-studio/sources.local.nix
+pkgs/deveco-studio/sources.local.nix.tmp

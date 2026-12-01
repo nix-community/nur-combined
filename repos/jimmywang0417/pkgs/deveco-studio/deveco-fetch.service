@@ -1,0 +1,19 @@
+# User service. nixos-config does not install or enable this.
+# Copy this unit and deveco-fetch.timer to ~/.config/systemd/user/, then:
+#   systemctl --user enable --now deveco-fetch.timer
+#
+# hdx reads ~/.config/hdx/credentials.json itself. `nix run .#fetch-deveco`
+# brings the hdx package, so this unit does not need hdx installed on PATH.
+# This unit never prints a download URL.
+
+[Unit]
+Description=Refresh DevEco Studio archives and rebuild the package
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Git Repositories/nur-packages
+Environment=DEVECO_SOURCES=%h/Git Repositories/nur-packages/pkgs/deveco-studio/sources.local.nix
+Environment=PATH=%h/.local/bin:%h/.cargo/bin:%h/.nix-profile/bin:/run/current-system/sw/bin:/usr/bin:/bin
+TimeoutStartSec=infinity
+ExecStart=%h/.local/bin/nix --extra-experimental-features "nix-command flakes" run .#fetch-deveco
+ExecStart=%h/.local/bin/nix --extra-experimental-features "nix-command flakes" build --impure --no-link .#deveco-studio
