@@ -26,5 +26,5 @@
 
   kalico = pkgs.callPackage ./pkgs/kalico { };
 
-  kalico-plugins = pkgs.callPackage ./pkgs/kalico/plugins.nix { };
+  kalico-plugins = pkgs.callPackage ./pkgs/kalico/plugins { };
 }

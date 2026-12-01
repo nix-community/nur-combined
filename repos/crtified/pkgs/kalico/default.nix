@@ -13,7 +13,7 @@ let
   sp = py.sitePackages;
 
   # Load plugins
-  plugins = import ./plugins.nix {
+  plugins = import ./plugins {
     inherit lib stdenv python3 fetchFromGitHub git;
   };
 
