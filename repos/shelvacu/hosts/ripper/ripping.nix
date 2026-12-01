@@ -6,6 +6,7 @@
     extraGroups = [
       "vboxusers"
       "dialout"
+      "wheel"
     ];
 
     openssh.authorizedKeys.keys = config.users.users.shelvacu.openssh.authorizedKeys.keys;

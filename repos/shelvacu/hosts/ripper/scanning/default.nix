@@ -5,7 +5,11 @@ let
     pkgs.writers.writePython3Bin "scan-raw-8400f"
       {
         libraries = [ pkgs.python3Packages.numpy ];
-        flakeIgnore = [ "E501" ];
+        flakeIgnore = [
+          "E203"
+          "E501"
+          "W503"
+        ];
       }
       (
         builtins.replaceStrings
