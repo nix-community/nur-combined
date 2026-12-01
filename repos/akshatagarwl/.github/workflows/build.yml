@@ -1,0 +1,52 @@
+name: "Build and populate cache"
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: '37 4 * * *'
+  workflow_dispatch:
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # ubuntu-latest builds x86_64-linux, macos-latest builds aarch64-darwin.
+        os: [ubuntu-latest, macos-latest]
+        nixPath:
+          - nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz
+    runs-on: ${{ matrix.os }}
+    env:
+      # Caching turns on once the akshatagarwl Cachix cache's token is a repository secret.
+      CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+        with:
+          nix_path: "${{ matrix.nixPath }}"
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+      - name: Show nixpkgs version
+        run: nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+      - uses: cachix/cachix-action@v17
+        if: env.CACHIX_AUTH_TOKEN != ''
+        with:
+          name: akshatagarwl
+          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+      - name: Check evaluation the way NUR does
+        run: |
+          nix-env -f . -qa \* --meta --xml \
+            --allowed-uris https://static.rust-lang.org \
+            --option restrict-eval true \
+            --option allow-import-from-derivation true \
+            --drv-path --show-trace \
+            -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
+            -I $PWD > /dev/null
+      # The flake's locked nixpkgs, so the cache serves exactly what flake users build.
+      - name: Build packages
+        run: nix build --print-build-logs --no-link ".#checks.$(nix eval --impure --raw --expr builtins.currentSystem).all"
+      - name: Trigger NUR update
+        if: github.event_name != 'pull_request' && matrix.os == 'ubuntu-latest'
+        run: curl -XPOST "https://nur-update.nix-community.org/update?repo=akshatagarwl"

@@ -1,0 +1,34 @@
+# nur-packages
+
+[![Build and populate cache](https://github.com/akshatagarwl/nur-packages/actions/workflows/build.yml/badge.svg)](https://github.com/akshatagarwl/nur-packages/actions/workflows/build.yml)
+
+My [NUR](https://github.com/nix-community/NUR) repository: developer tools that nixpkgs does not ship. Built on x86_64-linux and aarch64-darwin.
+
+| Package | What it does |
+| --- | --- |
+| `benchstat` | Statistical summaries and A/B comparisons of Go benchmarks |
+| `cargo-dylint` | Run Rust lints from dynamic libraries |
+| `cargo-hawk` | Workspace-aware public API lints (upstream release binaries) |
+| `cargo-unused-allow` | Find unused `#[allow(...)]` attributes |
+| `cargo-workspace-unused-pub` | Find unused `pub` items in a Rust workspace |
+| `pmat` | Code quality and AI context toolkit |
+| `telemetrygen` | Generate OpenTelemetry traces, metrics and logs |
+| `warnalyzer` | Find unused code across a multi-crate Rust project |
+
+## Use
+
+Through NUR:
+
+```nix
+nur.repos.akshatagarwl.cargo-dylint
+```
+
+As a flake:
+
+```nix
+inputs.akshatagarwl-nur.url = "github:akshatagarwl/nur-packages";
+# then: akshatagarwl-nur.packages.${system}.pmat
+# or the overlay: akshatagarwl-nur.overlays.default
+```
+
+`cargo-dylint` and `cargo-hawk` load lints into a rustup toolchain at run time, so they need rustup on `PATH`.
