@@ -84,7 +84,7 @@ in
         type = lib.types.listOf lib.types.package;
         default = [ ];
         example = lib.literalExpression "[ pkgs.ffmpeg-headless ]";
-        description = "Additional packages to add to the service's PATH environment variable. For video thumbnail support, add pkgs.ffmpeg-headless.";
+        description = "Additional packages to add to the service's `PATH` environment variable. For video thumbnail support, add `pkgs.ffmpeg-headless`.";
       };
 
       settings = lib.mkOption {
@@ -149,7 +149,9 @@ in
               dsn = lib.mkOption {
                 type = lib.types.nullOr (lib.types.either lib.types.str secretType);
                 default = null;
-                example = "";
+                example = {
+                  _secret = "/run/secrets/openlist-db-dsn";
+                };
                 description = ''
                   Custom DSN connection string. If set, overrides all other database
                   connection options (`host`, `port`, `user`, `password`, `name`,
@@ -187,7 +189,7 @@ in
                 description = "The https port to listen on, default `null`, set it to non `null` to enable https.";
               };
               cert_file = lib.mkOption {
-                type = lib.types.nullOr lib.types.externalPath;
+                type = lib.types.nullOr lib.types.path;
                 default = null;
                 example = "/var/lib/acme/example.org/fullchain.pem";
                 description = "Path to the TLS certificate file, loaded into the service via systemd `LoadCredential`.";
@@ -267,9 +269,10 @@ in
 
       serviceConfig =
         let
+          isDefaultStateDir = cfg.stateDir == "/var/lib/openlist";
           needPerm =
-            (cfg.settings.scheme.http_port != -1 && cfg.settings.scheme.http_port < 1024)
-            || (cfg.settings.scheme.https_port != -1 && cfg.settings.scheme.https_port < 1024);
+            (cfg.settings.scheme.http_port > 0 && cfg.settings.scheme.http_port < 1024)
+            || (cfg.settings.scheme.https_port > 0 && cfg.settings.scheme.https_port < 1024);
         in
         {
           User = cfg.user;
@@ -290,8 +293,8 @@ in
           Restart = "on-failure";
           RestartSec = "10s";
 
-          StateDirectory = lib.optional (cfg.stateDir == "/var/lib/openlist") "openlist";
-          StateDirectoryMode = "0700";
+          StateDirectory = lib.optional isDefaultStateDir "openlist";
+          StateDirectoryMode = lib.mkIf isDefaultStateDir "0700";
           RuntimeDirectory = [ "openlist" ];
           RuntimeDirectoryMode = "0700";
           WorkingDirectory = cfg.stateDir;
@@ -306,7 +309,7 @@ in
           PrivateTmp = true;
           PrivateUsers = !needPerm;
           NoNewPrivileges = true;
-          ReadWritePaths = [ cfg.stateDir ];
+          ReadWritePaths = lib.mkIf (!isDefaultStateDir) [ cfg.stateDir ];
           RestrictSUIDSGID = true;
           RemoveIPC = true;
           PrivateDevices = true;
