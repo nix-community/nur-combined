@@ -10,8 +10,30 @@ let
   cfg = config.services.openlist;
   settingsFormat = pkgs.formats.json { };
 
-  certFile = cfg.settings.scheme.cert_file;
-  keyFile = cfg.settings.scheme.key_file;
+  certFile = cfg.settings.scheme.cert_file or null;
+  keyFile = cfg.settings.scheme.key_file or null;
+
+  secretType = lib.types.submodule {
+    options = {
+      _secret = lib.mkOption {
+        type = lib.types.externalPath;
+        description = "Path to a file containing the secret value.";
+      };
+
+      quote = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Whether the secret file contains a JSON string (`true`, the default)
+          or a JSON value to be parsed (`false`).
+        '';
+      };
+    };
+  };
+
+  secretsReplacement = utils.genJqSecretsReplacement {
+    loadCredential = true;
+  } cfg.settings "/run/openlist/new";
 in
 {
   options = {
@@ -19,21 +41,25 @@ in
       enable = lib.mkEnableOption "OpenList, a file list program";
 
       stateDir = lib.mkOption {
-        type = lib.types.str;
+        type = lib.types.externalPath;
         default = "/var/lib/openlist";
-        description = "OpenList stores data and config file in this directory. Corresponds to the `--data` CLI argument.";
+        description = ''
+          OpenList stores data and config file in this directory. Corresponds to
+          the `--data` CLI argument. The path must be absolute and outside the
+          Nix store.
+        '';
       };
 
       user = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        description = "OpenList user name. If not set, a user named `openlist` will be created.";
+        type = lib.types.str;
+        default = "openlist";
+        description = "OpenList user name. The default `openlist` user is created if it does not exist.";
       };
 
       group = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        description = "OpenList group name. If not set, a group named `openlist` will be created.";
+        type = lib.types.str;
+        default = "openlist";
+        description = "OpenList group name. The default `openlist` group is created if it does not exist.";
       };
 
       mutableConfig = lib.mkOption {
@@ -46,11 +72,10 @@ in
         type = lib.types.listOf lib.types.str;
         default = [ ];
         example = [
-          "--log-std"
           "--dev"
           "--no-prefix"
         ];
-        description = "Extra flags passed to the openlist server command. Use this to pass CLI arguments such as `--debug`, `--dev`, `--no-prefix`, or `--force-bin-dir`.";
+        description = "Extra flags passed to the `OpenList server` command. Use this to pass CLI arguments such as `--debug`, `--dev`, `--no-prefix`, or `--force-bin-dir`.";
       };
 
       package = lib.mkPackageOption pkgs "openlist" { };
@@ -69,49 +94,23 @@ in
             force = lib.mkOption {
               type = lib.types.bool;
               default = true;
-              description = "By default OpenList reads the configuration from environment variables, set this field to true to force OpenList to read config from the configuration file.";
-            };
-
-            site_url = lib.mkOption {
-              type = lib.types.str;
-              default = "";
               description = ''
-                The address of your OpenList server. This address is essential for some features, and thus thry may not work properly if unset:
-                - thumbnailing LocalStorage
-                - previewing site after setting web proxy
-                - displaying download address after setting web proxy
-                - reverse-proxying to site sub directories
-                - ...
-                Do not include the slash (/) at the end of the address.
-              '';
-            };
-
-            cdn = lib.mkOption {
-              type = lib.types.str;
-              default = "";
-              description = ''
-                The address of the CDN. Included `$version` values will be dynamically replaced by the version of OpenList. Existing dist resources are hosted on both npm and GitHub, which can be found at:
-
-                - https://www.npmjs.com/package/@openlist-frontend/openlist-frontend
-                - https://github.com/OpenListTeam/OpenList-Frontend
-                Thus it is possible to use any npm or GitHub CDN path for this field. For example:
-
-                - https://registry.npmmirror.com/@openlist-frontend/openlist-frontend/$version/files/dist/
-                - https://cdn.jsdelivr.net/npm/@openlist-frontend/openlist-frontend@$version/dist/
-                - https://unpkg.com/@openlist-frontend/openlist-frontend@$version/dist/
-
-                Keep empty to use local dist resources.
+                OpenList reads configuration from environment variables unless
+                this is true. The module defaults to true so that the generated
+                configuration file is authoritative.
               '';
             };
 
             jwt_secret = lib.mkOption {
-              type = lib.types.nullOr (lib.types.attrsOf lib.types.path);
+              type = lib.types.nullOr secretType;
               default = null;
               example = {
                 _secret = "/run/secrets/openlist-jwt";
               };
               description = ''
-                The secret used to sign the JWT token, should be a random string.
+                The secret used to sign the JWT token. Use a random string.
+                Set this to an attribute set containing `_secret` to read the
+                value from a file.
 
                 This setting is optional. However, if `mutableConfig` is set to false and
                 this option is not configured, OpenList will generate a different
@@ -120,46 +119,19 @@ in
               '';
             };
 
-            token_expires_in = lib.mkOption {
-              type = lib.types.int;
-              default = 48;
-              description = "User login expiration time, in hours.";
+            temp_dir = lib.mkOption {
+              type = lib.types.str;
+              default = "/tmp";
+              description = ''
+                Directory for temporary files. The default `/tmp` is private to
+                the service because the module enables `PrivateTmp`. If you
+                change it, make sure the service can write to the directory.
+              '';
             };
 
             database = {
-              type = lib.mkOption {
-                type = lib.types.enum [
-                  "sqlite3"
-                  "mysql"
-                  "postgres"
-                ];
-                default = "sqlite3";
-                description = "Database type to use.";
-              };
-
-              host = lib.mkOption {
-                type = lib.types.str;
-                default = "";
-                example = "127.0.0.1";
-                description = "Database host. Only used when `database.type` is `mysql` or `postgres`.";
-              };
-
-              port = lib.mkOption {
-                type = lib.types.port;
-                default = 0;
-                example = 3306;
-                description = "Database port. Only used when `database.type` is `mysql` or `postgres`.";
-              };
-
-              user = lib.mkOption {
-                type = lib.types.str;
-                default = "";
-                example = "root";
-                description = "Database account. Only used when `database.type` is `mysql` or `postgres`.";
-              };
-
               password = lib.mkOption {
-                type = lib.types.nullOr (lib.types.attrsOf lib.types.path);
+                type = lib.types.nullOr secretType;
                 default = null;
                 example = {
                   _secret = "/run/secrets/openlist-db-password";
@@ -167,40 +139,23 @@ in
                 description = "Database password. Only used when `database.type` is `mysql` or `postgres`. Set to an attribute set containing `_secret` to reference a secret file.";
               };
 
-              name = lib.mkOption {
-                type = lib.types.str;
-                default = "";
-                example = "openlist";
-                description = "Database name. Only used when `database.type` is `mysql` or `postgres`.";
-              };
-
               db_file = lib.mkOption {
                 type = lib.types.str;
-                default = "/var/lib/openlist/data.db";
+                default = "${cfg.stateDir}/data.db";
+                defaultText = lib.literalExpression ''"''${config.services.openlist.stateDir}/data.db"'';
                 description = "Database location. Only used when `database.type` is `sqlite3`.";
               };
 
-              table_prefix = lib.mkOption {
-                type = lib.types.str;
-                default = "openlist_";
-                description = "Database table name prefix.";
-              };
-
-              ssl_mode = lib.mkOption {
-                type = lib.types.str;
-                default = "";
-                description = "To control the encryption options during the SSL handshake. Only used when `database.type` is `mysql` or `postgres`.";
-              };
-
               dsn = lib.mkOption {
-                type = lib.types.nullOr lib.types.str;
+                type = lib.types.nullOr (lib.types.either lib.types.str secretType);
                 default = null;
                 example = "";
                 description = ''
                   Custom DSN connection string. If set, overrides all other database
                   connection options (`host`, `port`, `user`, `password`, `name`,
                   `ssl_mode`). Useful for advanced connection parameters not exposed
-                  as individual options.
+                  as individual options. Set this to an attribute set containing
+                  `_secret` to read the DSN from a file.
 
                   Example (MySQL):
                     `root:password@unix(/run/mysqld/mysqld.sock)/testdb?charset=utf8mb4&parseTime=True&loc=Local`
@@ -231,69 +186,54 @@ in
                 apply = v: if v != null then v else -1;
                 description = "The https port to listen on, default `null`, set it to non `null` to enable https.";
               };
-              force_https = lib.mkOption {
-                type = lib.types.bool;
-                default = false;
-                description = "Whether the HTTPS protocol is forcibly, if it is set to True, the user can only access the website through HTTPS.";
-              };
               cert_file = lib.mkOption {
-                type = lib.types.nullOr lib.types.path;
+                type = lib.types.nullOr lib.types.externalPath;
                 default = null;
-                description = "Path of cert file.";
+                example = "/var/lib/acme/example.org/fullchain.pem";
+                description = "Path to the TLS certificate file, loaded into the service via systemd `LoadCredential`.";
               };
               key_file = lib.mkOption {
-                type = lib.types.nullOr lib.types.path;
+                type = lib.types.nullOr lib.types.externalPath;
                 default = null;
-                description = "Path of key file.";
-              };
-              unix_file = lib.mkOption {
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-                description = "Unix socket file path to listen on. Set to non-null to enable unix socket.";
-              };
-              unix_file_perm = lib.mkOption {
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-                description = "Unix socket file permission, set to the appropriate permissions, like `0644`.";
+                example = "/var/lib/acme/example.org/key.pem";
+                description = "Path to the TLS private key file, loaded into the service via systemd `LoadCredential`.";
               };
             };
           };
         };
         default = { };
-        apply = s: if s.jwt_secret == null then lib.removeAttrs s [ "jwt_secret" ] else s;
+        apply = lib.filterAttrsRecursive (_: v: v != null);
         description = ''
           The OpenList configuration, see <https://doc.oplist.org/configuration/configuration>
           for possible options.
 
-          Options containing secret data should be set to an attribute set
-          containing the attribute `_secret`. This attribute should be a string
-          or structured JSON with `quote = false;`, pointing to a file that
-          contains the value the option should be set to.
+          Options containing secret data can be set to an attribute set with
+          `_secret` pointing to a file that contains the value. Set
+          `quote = false` when the file contains a JSON value instead of a JSON
+          string.
         '';
       };
     };
   };
 
   config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = lib.hasPrefix "/var/lib/" cfg.stateDir && cfg.stateDir != "/var/lib/";
-        message = "services.openlist.stateDir must be a path under /var/lib/ (systemd StateDirectory only supports relative names below /var/lib).";
-      }
-    ];
-
-    services.openlist.settings = {
-      force = lib.mkDefault false;
-      temp_dir = lib.mkDefault "/tmp";
-    };
-
     users = {
-      users.openlist = lib.mkIf (cfg.user == null) {
+      users.openlist = lib.mkIf (cfg.user == "openlist") {
         description = "OpenList user";
         isSystemUser = true;
-        group = if cfg.group == null then "openlist" else cfg.group;
+        group = cfg.group;
       };
-      groups.openlist = lib.mkIf (cfg.group == null) { };
+      groups.openlist = lib.mkIf (cfg.group == "openlist") { };
+    };
+
+    systemd.tmpfiles.settings."10-openlist" = lib.mkIf (cfg.stateDir != "/var/lib/openlist") {
+      "${cfg.stateDir}" = {
+        d = {
+          mode = "0700";
+          user = cfg.user;
+          group = cfg.group;
+        };
+      };
     };
 
     systemd.services.openlist = {
@@ -301,33 +241,28 @@ in
       wantedBy = [ "multi-user.target" ];
 
       preStart = ''
-        umask 0077
-        mkdir -p ${cfg.stateDir}
-        ${utils.genJqSecretsReplacementSnippet cfg.settings "/run/openlist/new"}
+        ${secretsReplacement.script}
       ''
-      + (
-        if cfg.mutableConfig then
-          ''
-            if [ -e "${cfg.stateDir}/config.json" ]; then
-              cp "${cfg.stateDir}/config.json" /run/openlist/old
-              ${lib.getExe pkgs.jq} -s '.[0] * .[1]' /run/openlist/old /run/openlist/new > /run/openlist/result
-              mv /run/openlist/result /run/openlist/new
-              rm -f /run/openlist/old
-            fi
-            mv /run/openlist/new "${cfg.stateDir}/config.json"
-          ''
-        else
-          ''
-            mv /run/openlist/new "${cfg.stateDir}/config.json"
-          ''
-      )
+      + lib.optionalString cfg.mutableConfig ''
+        if [ -e "${cfg.stateDir}/config.json" ]; then
+          cp "${cfg.stateDir}/config.json" /run/openlist/old
+          ${lib.getExe pkgs.jq} -s '.[0] * .[1]' /run/openlist/old /run/openlist/new > /run/openlist/result
+          mv /run/openlist/result /run/openlist/new
+          rm -f /run/openlist/old
+        fi
+      ''
       + lib.optionalString (certFile != null) ''
-        export OPENLIST_CERT_FILE="''${CREDENTIALS_DIRECTORY}/tls-cert"
-        export CERT_FILE="''${CREDENTIALS_DIRECTORY}/tls-cert"
+        ${lib.getExe pkgs.jq} --arg cert "''${CREDENTIALS_DIRECTORY}/tls-cert" \
+          '.scheme.cert_file = $cert' /run/openlist/new > /run/openlist/tls-cert.json
+        mv /run/openlist/tls-cert.json /run/openlist/new
       ''
       + lib.optionalString (keyFile != null) ''
-        export OPENLIST_KEY_FILE="''${CREDENTIALS_DIRECTORY}/tls-key"
-        export KEY_FILE="''${CREDENTIALS_DIRECTORY}/tls-key"
+        ${lib.getExe pkgs.jq} --arg key "''${CREDENTIALS_DIRECTORY}/tls-key" \
+          '.scheme.key_file = $key' /run/openlist/new > /run/openlist/tls-key.json
+        mv /run/openlist/tls-key.json /run/openlist/new
+      ''
+      + ''
+        mv /run/openlist/new "${cfg.stateDir}/config.json"
       '';
 
       serviceConfig =
@@ -337,30 +272,34 @@ in
             || (cfg.settings.scheme.https_port != -1 && cfg.settings.scheme.https_port < 1024);
         in
         {
-          User = if cfg.user == null then "openlist" else cfg.user;
-          Group = if cfg.group == null then "openlist" else cfg.group;
+          User = cfg.user;
+          Group = cfg.group;
           Type = "simple";
 
-          ExecStart =
-            "${lib.getExe cfg.package} server --log-std "
-            + lib.escapeShellArgs (
-              [
-                "--data"
-                cfg.stateDir
-              ]
-              ++ cfg.extraFlags
-            );
+          ExecStart = utils.escapeSystemdExecArgs (
+            [
+              (lib.getExe cfg.package)
+              "server"
+              "--log-std"
+              "--data"
+              cfg.stateDir
+            ]
+            ++ cfg.extraFlags
+          );
 
           Restart = "on-failure";
           RestartSec = "10s";
 
-          StateDirectory = [ (lib.removePrefix "/var/lib/" cfg.stateDir) ];
+          StateDirectory = lib.optional (cfg.stateDir == "/var/lib/openlist") "openlist";
+          StateDirectoryMode = "0700";
           RuntimeDirectory = [ "openlist" ];
+          RuntimeDirectoryMode = "0700";
           WorkingDirectory = cfg.stateDir;
 
           LoadCredential =
             lib.optional (certFile != null) "tls-cert:${certFile}"
-            ++ lib.optional (keyFile != null) "tls-key:${keyFile}";
+            ++ lib.optional (keyFile != null) "tls-key:${keyFile}"
+            ++ secretsReplacement.credentials;
 
           ProtectSystem = "strict";
           ProtectHome = true;
@@ -375,16 +314,22 @@ in
           ProtectControlGroups = true;
           ProtectKernelLogs = true;
           ProtectKernelModules = true;
+          ProtectKernelTunables = true;
           ProtectHostname = true;
           ProtectProc = "invisible";
+          LockPersonality = true;
+          RestrictNamespaces = true;
+          RestrictRealtime = true;
+          SystemCallArchitectures = "native";
           MemoryDenyWriteExecute = true;
           UMask = "0077";
           SystemCallFilter = [
             "@system-service"
             "~@privileged"
+            "~@resources"
           ];
           AmbientCapabilities = lib.optional needPerm "CAP_NET_BIND_SERVICE";
-          CapabilityBoundingSet = lib.optional needPerm "CAP_NET_BIND_SERVICE";
+          CapabilityBoundingSet = if needPerm then [ "CAP_NET_BIND_SERVICE" ] else [ "" ];
         };
 
       path = cfg.extraPackages;
