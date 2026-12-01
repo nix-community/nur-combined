@@ -1713,6 +1713,8 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
     };
   });
 
+  tagspaces = callPackage ./pkgs/by-name/ta/tagspaces/package.nix { };
+
 }
 
 # based on https://github.com/dtzWill/nur-packages
