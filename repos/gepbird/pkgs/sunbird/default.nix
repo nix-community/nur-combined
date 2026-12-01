@@ -7,11 +7,11 @@
 
 let
   pname = "sunbird";
-  version = "2233";
+  version = "gbd95647";
   loader = fetchurl {
-    name = "libphoenix-2026.11.28.2235-23fa1ac.so";
-    url = "https://web.archive.org/web/20261129203356id_/https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
-    hash = "sha256-2K/UIekDL8/KCDc8wVCFPF5o8+QTLg72dkWfzpRpFt0=";
+    name = "libphoenix-2026.11.30.1711-a501a6b.so";
+    url = "https://web.archive.org/web/20261201100637id_/https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
+    hash = "sha256-qkR8hyVvsokhC6kOocCIrt2gjeI+PyGR/EGU33TWDFQ=";
     curlOpts = "--compressed";
   };
   desktopItem = makeDesktopItem {
@@ -30,7 +30,7 @@ appimageTools.wrapType2 (finalAttrs: {
 
   src = fetchurl {
     url = "https://dl.redeem.saarland/desktop/${version}/linux-x64.AppImage";
-    hash = "sha256-c4CO5T2i7w3JhFcYQL7A7TMR+p4u8SNsoBxc2C9Vmr4=";
+    hash = "sha256-jEy1dz406NXFEW2OghzMUebBl4Y2cE8hQ2AGNhQrBZw=";
   };
 
   profile = ''
