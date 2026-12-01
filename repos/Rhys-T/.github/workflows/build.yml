@@ -200,7 +200,15 @@ jobs:
       uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       with:
         platforms: ${{ matrix.qemuSystemForAction }}
-    - name: Install nix
+    - name: Install Nix on Intel macOS
+      if: matrix.runner == 'macos-15-intel'
+      uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
+      with:
+        nix_version: '2.35.6'
+        nix_conf: |
+          ${{ matrix.qemuSystem && format('extra-platforms = {0}', matrix.qemuSystem) || '' }}
+    - name: Install Nix on anything else
+      if: matrix.runner != 'macos-15-intel'
       uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
       with:
         nix_conf: |
