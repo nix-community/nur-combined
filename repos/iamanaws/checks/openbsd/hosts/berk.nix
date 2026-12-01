@@ -6,8 +6,9 @@ let
 in
 assert berk.device == hostRegistry.byBackend.openbsd.berk.device;
 assert berk.networking.hostName == "berk";
-assert builtins.elem "iamanaws" ssh.AllowUsers && builtins.elem "bestie" ssh.AllowUsers;
-assert ssh.PasswordAuthentication && ssh.PermitRootLogin == "no";
+assert ssh.AllowUsers == [ "iamanaws" ];
+assert !ssh.PasswordAuthentication && !ssh.KbdInteractiveAuthentication;
+assert ssh.PermitRootLogin == "no";
 assert users.iamanaws.openssh.authorizedKeys.keys != [ ];
 assert builtins.elem "iamanaws" groups.wheel.members && builtins.elem "bestie" groups.wheel.members;
 assert !(builtins.elem "fish" ssh.AllowUsers || builtins.elem "fish" groups.wheel.members);
