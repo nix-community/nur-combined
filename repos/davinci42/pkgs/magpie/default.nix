@@ -14,22 +14,22 @@ stdenvNoCC.mkDerivation (
       assets = {
         x86_64-linux = {
           asset = "magpie-cli-linux-amd64";
-          hash = "sha256-JqKyQ4HK60tN0i3xSPhSFjcKPoQsD7x5yBCYgZ7T53E=";
+          hash = "sha256-oNEB41+o7SP5ntfHz9yMBhwlDHD8D0fOXmwXzRs0eGQ=";
         };
         aarch64-linux = {
           asset = "magpie-cli-linux-arm64";
-          hash = "sha256-tlv8v80MeCCw1yYULO5ZQskV3zPIJt4TVm00OAx2rwA=";
+          hash = "sha256-5g9N8ctndKv/t1xzzWAoxnsb84zdk7GxcGfjIwwWSRs=";
         };
         aarch64-darwin = {
           asset = "magpie-cli-darwin-arm64";
-          hash = "sha256-J/eh1X3RU64JTx2CrpKhnJgc+kodYYtEI5WD++Hr0Vg=";
+          hash = "sha256-yx39GyN8Tw3RZrpbX9F80duuORnjzXGYzm+RsXfmO10=";
         };
       };
     };
   in
   {
     pname = "magpie";
-    version = "0.1.5243";
+    version = "0.1.5263";
 
     inherit (release) src passthru;
 
