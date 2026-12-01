@@ -1,0 +1,15 @@
+diff --git a/src/build.gradle b/src/build.gradle
+index 3f0969c..9522df1 100644
+--- a/src/build.gradle
++++ b/src/build.gradle
+@@ -31,6 +31,10 @@ apply from: 'gradle/export-tasks.gradle'
+ // ================ BUILDING MULTI-MODULE PARENT =======
+ apply from: 'gradle/build-multi-module-parent-tasks.gradle'
+
++repositories {
++    mavenCentral()
++}
++
+ subprojects {
+     apply plugin: 'java'
+     apply plugin: 'java-library'
