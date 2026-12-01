@@ -20,16 +20,16 @@
   withTool ? true,
 }:
 let
-  rustPrebuilt = rust.packages.stable;
+  rustPackages = rust.packages.stable;
   sysroot = symlinkJoin {
     name = "rustc-sysroot-with-libsrc";
-    paths = [ rustPrebuilt.rustc-unwrapped ];
+    paths = [ rustPackages.rustc-unwrapped ];
     postBuild = ''
       mkdir -p $out/lib/rustlib/src/rust
       ln -s ${rustPlatform.rustLibSrc} $out/lib/rustlib/src/rust/library
     '';
   };
-  rustcWithLibSrc = rustPrebuilt.rustc.override { inherit sysroot; };
+  rustcWithLibSrc = rustPackages.rustc.override { inherit sysroot; };
   bpf-linker-using-llvm = bpf-linker
   # .override {
   #   llvmPackagesForLinker = llvmPackages_23;
@@ -74,7 +74,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
       rustPlatform.cargoSetupHook
       bpf-linker-using-llvm
       rustcWithLibSrc
-      rustPrebuilt.cargo
+      rustPackages.cargo
     ];
 
     # `-Z build-std` compiles core under <sysroot>/lib/rustlib/src/rust/library,
