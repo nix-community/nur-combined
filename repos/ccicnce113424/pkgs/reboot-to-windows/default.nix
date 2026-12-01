@@ -38,11 +38,15 @@ stdenv.mkDerivation {
   strictDeps = true;
   __structuredAttrs = true;
 
-  # `-Z build-std` also resolves the standard library's own dependencies, so
-  # merge rustc's vendored crates into the (flat) Cargo vendor directory after
-  # the cargo setup hook has materialised it.
+  # `-Z build-std` resolves the standard library's dependencies through the
+  # app-level vendored-sources directory, so expose the rust-src vendor subset
+  # there. Symlink instead of copying; library/vendor already contains exactly
+  # the crates the std workspace locks, unlike the 2.4G compiler vendor tree.
   postPatch = ''
-    cp -a ${rustPlatform.rustVendorSrc}/. "$cargoDepsCopy/"
+    for crate in ${rustPlatform.rustLibSrc}/vendor/*; do
+      name=$(basename "$crate")
+      [ -e "$cargoDepsCopy/$name" ] || ln -s "$crate" "$cargoDepsCopy/$name"
+    done
   '';
 
   # `-Z build-std` is a nightly feature; RUSTC_BOOTSTRAP lets the stable

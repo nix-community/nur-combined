@@ -81,8 +81,16 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
     env.RUSTC_BOOTSTRAP = "1";
 
+    # `-Z build-std` resolves the standard library's dependencies through the
+    # app-level vendored-sources directory, so expose the rust-src vendor
+    # subset there. Symlink instead of copying the 2.4G compiler vendor tree;
+    # library/vendor already contains exactly the crates std locks.
     postPatch = ''
-      cp -a ${rustPlatform.rustVendorSrc}/. "$cargoDepsCopy/source-registry-0/"
+      for crate in ${rustPlatform.rustLibSrc}/vendor/*; do
+        name=$(basename "$crate")
+        [ -e "$cargoDepsCopy/source-registry-0/$name" ] ||
+          ln -s "$crate" "$cargoDepsCopy/source-registry-0/$name"
+      done
     '';
 
     buildPhase = ''
