@@ -10,4 +10,12 @@
       };
     in llvmPackages;
   };
+
+  pythonPackagesOverlay = final: prev: {
+    pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+      (pyfinal: pyprev: {
+        neopyter = pyfinal.callPackage ../pkgs/neopyter { };
+      })
+    ];
+  };
 }

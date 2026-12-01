@@ -180,6 +180,7 @@ let
     mcl = self.callPackage ./pkgs/bioinf/mcl { };
     prank = self.callPackage ./pkgs/bioinf/prank { };
     FastTree = self.callPackage ./pkgs/bioinf/fasttree { };
+    neopyter = pkgs.python3Packages.callPackage ./pkgs/neopyter { };
 
     openenclave = 
       let ocamlPackages = pkgs.ocamlPackages_latest;
