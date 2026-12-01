@@ -1,0 +1,9 @@
+--- a/Scripts/bundle-app.sh
++++ b/Scripts/bundle-app.sh
+@@ -213,0 +214,6 @@
++# Build and embed the Quick Look extensions using the upstream SwiftPM path.
++mkdir -p "$TMPDIR/quicklook-home"
++APP="$APP" CONFIGURATION="$CONFIGURATION" SCRATCH="$SCRATCH" \
++    HOME="$TMPDIR/quicklook-home" CFFIXED_USER_HOME="$TMPDIR/quicklook-home" \
++    "$ROOT/Scripts/bundle-quicklook.sh"
++

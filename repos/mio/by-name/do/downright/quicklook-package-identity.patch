@@ -1,0 +1,23 @@
+--- a/Scripts/bundle-quicklook.sh
++++ b/Scripts/bundle-quicklook.sh
+@@ -47,16 +47,16 @@
+         .executableTarget(
+             name: "DownrightQL",
+             dependencies: [
+-                .product(name: "MarkdownCore", package: "Downright"),
+-                .product(name: "MarkdownRender", package: "Downright"),
++                .product(name: "MarkdownCore", package: "source"),
++                .product(name: "MarkdownRender", package: "source"),
+             ],
+             swiftSettings: [.swiftLanguageMode(.v5), .define("DOWNRIGHT_QL_BUNDLE_MAIN_ONLY")]
+         ),
+         .executableTarget(
+             name: "DownrightThumb",
+             dependencies: [
+-                .product(name: "MarkdownCore", package: "Downright"),
+-                .product(name: "MarkdownRender", package: "Downright"),
++                .product(name: "MarkdownCore", package: "source"),
++                .product(name: "MarkdownRender", package: "source"),
+             ],
+             swiftSettings: [.swiftLanguageMode(.v5)]
+         ),
