@@ -33,7 +33,7 @@ nix-build -A baidunetdisk --arg pkgs 'import <nixpkgs> { config.allowUnfree = tr
    `strip` / `patchELF` / `fixup`——厂商的 ELF 和 asar 都不能被改写；
 2. 用 `buildFHSEnv` 提供 glibc、gtk3、gtk2、nss、X11 等运行库，客户端在沙箱里以
    未 patchelf 的状态运行；
-3. 提供 `$out/bin/baidunetdisk` 包装脚本、`.desktop` 文件和 SVG 图标。
+3. 提供 `$out/bin/baidunetdisk` 包装脚本、`.desktop` 文件，以及 SVG + 多尺寸 PNG 图标。
 
 ### 为什么需要 GTK2 的 C++ 绑定
 
@@ -81,11 +81,34 @@ nix-build -A baidunetdisk --arg pkgs 'import <nixpkgs> { config.allowUnfree = tr
   `baidunetdisk: no missing shared libraries`）；`baidunetdisk --check-vaapi` 直接跑
   `vainfo`，打印 libva 实际加载的驱动和解码 profile。
 
+### 图标：为什么要另外生成 PNG
+
+厂商的 `.deb` 只提供 `share/icons/hicolor/scalable/apps/baidunetdisk.svg`（38×38 的
+SVG，里面还嵌了一张位图）。Plasma 的启动菜单（Kickoff/Kicker）按 hicolor 的**固定尺寸
+目录**查找应用图标，只给 `scalable/` 一个入口时，在很多会话里会退化成通用占位图标
+（菜单项文字正常，就是没有百度网盘的标志）。
+
+所以构建时用 `rsvg-convert`（`librsvg`）把厂商 SVG 渲染进 hicolor 的标准尺寸目录：
+
+```
+share/icons/hicolor/{16x16,22x22,24x24,32x32,48x48,64x64,128x128,256x256}/apps/baidunetdisk.png
+```
+
+`scalable/apps/baidunetdisk.svg` 保留着——`KIconLoader`、GTK 的 `GtkIconTheme` 和
+`.desktop` 规范都能用上它，其它桌面环境仍可以按矢量渲染。PNG 只是补上 Plasma 菜单
+实际会去查的那些尺寸。
+
+图标是 Plasma 每个会话缓存在 `~/.cache/icon-cache.kcache` 里的，换上带 PNG 的版本后
+如果旧图标还在，重启 `plasmashell`（或注销重登）让缓存重建即可。
+
 ## 验证情况
 
 在本仓库的开发机上做过：
 
 - `nix build .#baidunetdisk` 通过（`.deb` 约 255 MB，安装后约 665 MB）；
+- 图标：`$out/share/icons/hicolor/` 下 16/22/24/32/48/64/128/256 八个尺寸的
+  `baidunetdisk.png` 都是对应像素的 sRGBA PNG（38×38 的源 SVG 渲染而来），
+  图形（蓝色三环 + 白色圆角底）正常，没有空白或裁切；
 - `baidunetdisk --check-libs`：没有缺库；
 - 在 `Xvfb` + `dbus-run-session` 里启动，主窗口（950×575，标题「百度网盘」）正常出现，
   扫码登录页、二维码、中文文案都正常渲染；

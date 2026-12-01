@@ -6,16 +6,20 @@
 # `nix flake check` rejects the overlay.
 {
   # The whole package set of this repository, applied as an overlay.  Only the
-  # non-reserved attributes (`lib`, `modules`, `overlays` are reserved by NUR)
-  # are copied into the package set.
+  # attributes listed in ../specialAttrs.nix are left out: they are metadata
+  # (`lib`, `modules`, `nixosModules`, ...), not packages, and copying them into
+  # `pkgs` would put modules into the package set.
   default = final: prev:
     let
-      isReserved = n: n == "lib" || n == "overlays" || n == "modules";
-      nameValuePair = n: v: { name = n; value = v; };
+      specialAttrs = import ../specialAttrs.nix;
+      isSpecial = name: builtins.elem name specialAttrs;
+
       nurAttrs = import ../default.nix { pkgs = prev; };
     in
-    builtins.listToAttrs
-      (map (n: nameValuePair n nurAttrs.${n})
-        (builtins.filter (n: !isReserved n)
-          (builtins.attrNames nurAttrs)));
+    builtins.listToAttrs (map
+      (name: {
+        inherit name;
+        value = nurAttrs.${name};
+      })
+      (builtins.filter (name: !isSpecial name) (builtins.attrNames nurAttrs)));
 }

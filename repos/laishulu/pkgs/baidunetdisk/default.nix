@@ -18,7 +18,7 @@ let
   # older releases), and individual attribute names move between releases -- a
   # plain `{ gtk3, ... }:` argument list simply fails to evaluate on a channel
   # where one of them is missing.
-  inherit (pkgs) stdenv fetchurl dpkg buildFHSEnv bash runCommand;
+  inherit (pkgs) stdenv fetchurl dpkg buildFHSEnv bash runCommand librsvg;
 
   # The download endpoint is maintained by the vendor; the hash pins the exact
   # build.  If Baidu publishes a new version the hash mismatch fails the build
@@ -284,6 +284,9 @@ SCRIPT_EOF
     dontBuild = true;
     dontStrip = true;
 
+    # rsvg-convert renders the vendor SVG into the fixed-size hicolor dirs.
+    nativeBuildInputs = [ librsvg ];
+
     installPhase = ''
       runHook preInstall
       mkdir -p "$out/bin" "$out/share/applications" \
@@ -299,6 +302,19 @@ EOF
 
       cp ${app}/share/icons/hicolor/scalable/apps/baidunetdisk.svg \
          "$out/share/icons/hicolor/scalable/apps/baidunetdisk.svg"
+
+      # Plasma's launcher (Kickoff/Kicker) and several other menus resolve
+      # application icons by matching an exact hicolor size directory; a lone
+      # `scalable/apps/` entry leaves them showing a generic placeholder when
+      # the desktop's SVG loader is not asked to scale it.  Ship the standard
+      # raster sizes as well, rendered from the same vendor artwork.
+      for size in 16 22 24 32 48 64 128 256; do
+        dir="$out/share/icons/hicolor/''${size}x''${size}/apps"
+        mkdir -p "$dir"
+        rsvg-convert --width "$size" --height "$size" \
+          --output "$dir/baidunetdisk.png" \
+          ${app}/share/icons/hicolor/scalable/apps/baidunetdisk.svg
+      done
 
       cat > "$out/share/applications/baidunetdisk.desktop" <<EOF
 [Desktop Entry]

@@ -13,7 +13,10 @@
 
 with builtins;
 let
-  isReserved = n: n == "lib" || n == "overlays" || n == "modules";
+  # Metadata attributes are not packages.  The list lives in specialAttrs.nix so
+  # that this file, the overlay and default.nix cannot drift apart.
+  specialAttrs = import ./specialAttrs.nix;
+  isReserved = n: elem n specialAttrs;
   isDerivation = p: isAttrs p && p ? type && p.type == "derivation";
   isBuildable = p: let
     licenseFromMeta = p.meta.license or [];
@@ -39,10 +42,20 @@ let
 
   nurAttrs = import ./default.nix { inherit pkgs; };
 
+  # A single attribute that fails to evaluate -- a package for another platform,
+  # an unfree client under a strict `pkgs`, a channel that moved an attribute
+  # name -- must not take the whole CI job down.  It is reported as absent and
+  # the rest is still built and cached.
+  packageOf = n:
+    let
+      evaluated = tryEval nurAttrs.${n};
+    in
+    if evaluated.success then evaluated.value else null;
+
   nurPkgs =
     flattenPkgs
       (listToAttrs
-        (map (n: nameValuePair n nurAttrs.${n})
+        (map (n: nameValuePair n (packageOf n))
           (filter (n: !isReserved n)
             (attrNames nurAttrs))));
 

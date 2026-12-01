@@ -31,9 +31,22 @@
         default = self.nixosModules.cmcc-jtydn-usb;
         cmcc-jtydn-usb = { pkgs, lib, ... }: {
           imports = [ ./modules/cmcc-jtydn-usb.nix ];
-          services.cmcc-jtydn-usb.package = lib.mkDefault
-            (import ./default.nix { inherit pkgs; }).cmcc-jtydn;
+          # Only pin the package when this package set can provide it: with a
+          # strict `pkgs` (`allowUnfree = false`) the attribute is absent, and
+          # the module's own "not found" message is more useful than
+          # "attribute 'cmcc-jtydn' missing".
+          config = lib.mkIf (pkgs.config.allowUnfree or false) {
+            services.cmcc-jtydn-usb.package = lib.mkDefault
+              (import ./default.nix { inherit pkgs; }).cmcc-jtydn;
+          };
         };
       };
+
+      # This repository ships no Home Manager / nix-darwin modules.  Declared
+      # empty so that `inputs.laishulu.homeModules` is a valid (empty) set
+      # instead of an evaluation error for consumers that iterate it
+      # unconditionally.
+      homeModules = { };
+      darwinModules = { };
     };
 }
