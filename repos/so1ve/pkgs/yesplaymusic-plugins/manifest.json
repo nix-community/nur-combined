@@ -15,10 +15,10 @@
   },
   "netease": {
     "id": "netease",
-    "version": "1.2.2",
-    "rev": "93c9171e50a1c086732d0654b46670035b88acd8",
-    "url": "https://codeload.github.com/lymzzyh/ypm-plugin-netease/tar.gz/93c9171e50a1c086732d0654b46670035b88acd8",
-    "hash": "sha256-75yT4wA3wdAVZjVqRd1OOHvhIHOoxcXW3QrV7vufcSw="
+    "version": "1.2.3",
+    "rev": "4e5cc5f1fec6e42310f057b7a7f297f5130fe7c8",
+    "url": "https://codeload.github.com/lymzzyh/ypm-plugin-netease/tar.gz/4e5cc5f1fec6e42310f057b7a7f297f5130fe7c8",
+    "hash": "sha256-tP/i1iQp/VEbDtO7RfVoTB2cpO/XLFeZbjN0lZAbn/E="
   },
   "plex": {
     "id": "plex",
