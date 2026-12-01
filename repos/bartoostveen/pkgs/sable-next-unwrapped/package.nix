@@ -17,7 +17,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "sable-next-unwrapped";
-  version = "26.11.5";
+  version = "26.11.6";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -27,12 +27,12 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "SableClient";
     repo = "sable-next";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-e6V3BXjIxynQwloagAL+HRZttEq9NcLU+M9z0ogBmYs=";
+    hash = "sha256-p3mutCRhWa218g5F20y0QtBTfpnMbM+IIccfhbJkES8=";
   };
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) src;
-    hash = "sha256-IgynZ1xPVJdGRZAWRXDnXR+MNugMeHglWpBlMG7sCvs=";
+    hash = "sha256-HsoVMRdR+zKKwg3UJCCYV/AiF+GLZaQQYeZuje1lwIk=";
   };
 
   nativeBuildInputs = [
@@ -45,7 +45,7 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
     inherit pnpm;
     fetcherVersion = 5;
-    hash = "sha256-RAtbZTCD/tKetfaLgbNfn/kbF60ETiufRuXGB7c8aQM=";
+    hash = "sha256-Ee6gF8hH/5Lu7ePUaU4fkagSEZ9nOi5hPcJGkNIkVZk=";
   };
 
   env = {
