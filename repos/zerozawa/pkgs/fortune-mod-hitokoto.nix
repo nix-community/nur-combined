@@ -7,13 +7,13 @@
   ...
 }:
 stdenv.mkDerivation rec {
-  version = "1.0.1387";
+  version = "1.0.1390";
   pname = "fortune-mod-hitokoto";
   src = fetchFromGitHub {
     owner = "hitokoto-osc";
     repo = "sentences-bundle";
     rev = "v${version}";
-    hash = "sha256-NWZO6eXa9Q/2A20fRWuMVVO3gyihwbB3AUJVOt3/iSU=";
+    hash = "sha256-2yErurQacdPPlvRtlZHhJgS++z1u5v4xHFpTyIarYYQ=";
   };
   nativeBuildInputs = [
     fortune

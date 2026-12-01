@@ -95,14 +95,14 @@ let
 in
 buildNpmPackage rec {
   pname = "rea-agents";
-  version = "6.10.1";
+  version = "7.0.0";
 
   # Build the pinned upstream source tag; leave its package manifest and lockfile pristine.
   src = fetchFromGitHub {
     owner = "morluto";
     repo = "rea";
     rev = "refs/tags/rea-agents-${version}";
-    hash = "sha256-2ulhZ2GXe1xOHKLNuJo9mTivy4OTiWP9VLHEXnpn5YI=";
+    hash = "sha256-+DA+CxBJEP01art536xBq9KLHjry7EulyO2Y1nPtB1k=";
   };
 
   # REPO PATCH: re-pin REA's audited jadx-headless-mcp release to the version
@@ -118,20 +118,20 @@ buildNpmPackage rec {
     # at the digest of the JAR that REA_JADX_MCP_JAR actually launches. REA then
     # keeps its strict check and records the real source revision in Evidence.
     substituteInPlace src/android/JadxRelease.ts \
-      --replace-fail 'version: "0.7.1"' 'version: "${jadx-headless-mcp.version}"' \
-      --replace-fail 'revision: "5844800a486d2248fa949b74c9896285f5b54de2"' 'revision: "${jadxRevision}"' \
-      --replace-fail 'sha256: "6e5eacf500b64292bfb73c49797c1958f6ee44646e43e868039ae7feb573ff75"' "sha256: \"$jadxSha\"" \
-      --replace-fail 'releases/download/v0.7.1/jadx-headless-mcp-0.7.1-all.jar' 'releases/download/v${jadx-headless-mcp.version}/jadx-headless-mcp-${jadx-headless-mcp.version}-all.jar'
+      --replace-fail 'version: "0.8.0"' 'version: "${jadx-headless-mcp.version}"' \
+      --replace-fail 'revision: "2b2a560e8035169f75e3c4f1695e773f9c0eebd0"' 'revision: "${jadxRevision}"' \
+      --replace-fail 'sha256: "4b9a01c23845c123c217840182d2b5f2c26a7ca20dec3d08810b310fc80a2372"' "sha256: \"$jadxSha\"" \
+      --replace-fail 'releases/download/v0.8.0/jadx-headless-mcp-0.8.0-all.jar' 'releases/download/v${jadx-headless-mcp.version}/jadx-headless-mcp-${jadx-headless-mcp.version}-all.jar'
 
     # bridge/mitmproxy/capture.py rejects any mitmproxy whose version differs
-    # from PROFILE = "12.2.3". The gate guards the native tnetstring record
-    # schema; a capture written by 12.2.3 and one written by 12.3.0 project to
+    # from PROFILE = "12.3.1". The gate guards the native tnetstring record
+    # schema; a capture written by 12.2.3 and one written by 12.3.1 project to
     # byte-identical records under either version's mitmdump (headers, cookies,
     # redactions included), so follow the packaged mitmproxy instead of pinning
     # an older nixpkgs for the whole package. The installCheck decodes a fixture
     # through the packaged binary, which is what turns a schema break red.
     substituteInPlace bridge/mitmproxy/capture.py \
-      --replace-fail 'PROFILE = "12.2.3"' 'PROFILE = "${mitmproxy.version}"'
+      --replace-fail 'PROFILE = "12.3.1"' 'PROFILE = "${mitmproxy.version}"'
 
     # Same treatment for the pwntools bridges' unicorn sibling pin: neither
     # bridge imports unicorn, so follow the packaged distribution.
@@ -143,7 +143,7 @@ buildNpmPackage rec {
   # Skip dependency lifecycle scripts: frida's installer attempts a toolchain
   # network download, and no locked Linux x86_64 dependency needs these scripts.
   npmFlags = [ "--ignore-scripts" ];
-  npmDepsHash = "sha256-cXQSwTmmu0sDcnFjpmdmaj01PU6gB0UZ+kp0T8EHKH4=";
+  npmDepsHash = "sha256-byW3BYgr6QA34y3ohF+fACw9cmPDImS1JrebCbfT2oA=";
 
   env = {
     HUSKY = "0";

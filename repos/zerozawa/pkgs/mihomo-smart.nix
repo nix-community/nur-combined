@@ -4,7 +4,7 @@
   buildGoModule,
 }:
 let
-  rev = "6a80483318c964efe400c92565038335c0c80e41";
+  rev = "d7c67333617e162f698a1339bb0b7fc9aa7547d6";
 in
 buildGoModule rec {
   pname = "mihomo-smart";
@@ -14,9 +14,9 @@ buildGoModule rec {
     owner = "vernesong";
     repo = "mihomo";
     inherit rev;
-    hash = "sha256-sXCi17b3GqAP1IhdJnso2c77lgdqPESv2XfjBkvADQ0=";
+    hash = "sha256-MdGTZ+uQ5Y8e/DBEQ/I9MoC4/hT5Qy6hjgeMoDcc7DE=";
   };
-  vendorHash = "sha256-JLK4X3Uzepg+9n7QxiooTkqFOUkxgHVuwv3T1Xq+28I=";
+  vendorHash = "sha256-zvHuyl4NWeZNZhkRxRKTNNCFkVQit02i5B44H66caN8=";
   excludedPackages = [ "./test" ];
 
   ldflags = [

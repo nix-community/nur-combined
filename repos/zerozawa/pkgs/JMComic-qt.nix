@@ -15,11 +15,11 @@
 let
   jmcomic = python313Packages.buildPythonPackage rec {
     pname = "jmcomic";
-    version = "2.7.11";
+    version = "2.7.12";
     pyproject = true;
     src = fetchPypi {
       inherit pname version;
-      hash = "sha256-+W8sVxbSKhugKY7G8S9/nfJltkO+527c22LffC+9mvI=";
+      hash = "sha256-0absXwk17NSS5HwTiwq/qIFfYkVMQrbSREreXQDYW7E=";
     };
     build-system = with python313Packages; [ setuptools ];
     dependencies = with python313Packages; [
@@ -34,13 +34,13 @@ let
 in
 python313Packages.buildPythonApplication rec {
   pname = "JMComic-qt";
-  version = "1.3.7";
+  version = "1.3.8";
 
   src = fetchFromGitHub {
     owner = "tonquer";
     repo = "JMComic-qt";
     rev = "v${version}";
-    hash = "sha256-9uEikVgy18/z9DwiIWLNwXS3FsrxVoGtWEGy/YwSOeA=";
+    hash = "sha256-L3rQLXhzQRZY/vFCixiMrAxS2v9JGVLoj4RZMOcnzgs=";
   };
 
   format = "other";
@@ -60,6 +60,8 @@ python313Packages.buildPythonApplication rec {
   propagatedBuildInputs = with python313Packages; [
     pyside6
     pillow
+    pillow-jxl-plugin
+    cachetools
     lxml
     pycryptodomex
     pysocks
@@ -75,7 +77,16 @@ python313Packages.buildPythonApplication rec {
     sr-vulkan # This now includes models
   ];
 
-  dontBuild = true;
+  # Since 1.3.8 upstream no longer commits src/images_rc.py; generate it from
+  # res/images.qrc with Qt's rcc (same as picacg-qt).
+  buildPhase = ''
+    runHook preBuild
+
+    ${qt6.qtbase}/libexec/rcc -g python res/images.qrc -o src/images_rc.py
+
+    runHook postBuild
+  '';
+
   dontConfigure = true;
   dontWrapQtApps = true;
 
@@ -145,7 +156,19 @@ python313Packages.buildPythonApplication rec {
     })
   ];
 
-  doCheck = false;
+  doCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+
+    PYTHONPATH="$out/share/jmcomic-qt:$PYTHONPATH" ${python313Packages.python.interpreter} - <<'PY'
+    import images_rc
+    from PySide6.QtGui import QImage
+
+    assert not QImage(":/png/icon/logo_round.png").isNull(), "Generated qrc resources are unavailable"
+    PY
+
+    runHook postInstallCheck
+  '';
 
   meta = with lib; {
     description = "禁漫天堂PC客户端（支持window、Linux和macOS），界面使用QT";

@@ -146,13 +146,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "wechat-web-devtools-linux";
-  version = "0-unstable-019524a";
+  version = "0-unstable-e53797b";
 
   src = fetchFromGitHub {
     owner = "msojocs";
     repo = "wechat-web-devtools-linux";
-    rev = "019524acdb2e6fef7e1df2d98bf05e5bb97a93ef";
-    hash = "sha256-6j+wqc0DnWK6emEQglXSoV4AEJJC87RUc6vLt0phSf0=";
+    rev = "e53797ba2ebec5a6e7c087dc7c638759177f8a25";
+    hash = "sha256-JqXKzC5QBTIz9LQ0UzjNThEj+RwvY6GPUfNKunnBzso=";
   };
 
   nativeBuildInputs = [
