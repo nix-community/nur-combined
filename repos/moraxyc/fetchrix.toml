@@ -693,6 +693,16 @@ strategy = "lockfile"
 strategy = "fod"
 attr = ".#sable-next-unwrapped.pnpmDeps"
 
+[packages.self-cliproxy-antigravity]
+version = { source = "git", url = "https://github.com/Moraxyc/cliproxy-antigravity.git", unstable = { stable = { source = "github-release", repo = "adeebahmad01/cliproxy-antigravity" } } }
+transform = ["strip-v"]
+fetch = { type = "github", repo = "Moraxyc/cliproxy-antigravity", rev = "{version}" }
+
+[packages.self-cliproxy-antigravity.derive.vendorHash]
+strategy = "fod"
+attr = ".#self-cliproxy-antigravity.goModules"
+
+
 [packages.shard]
 version = { source = "git", url = "https://github.com/Th0rgal/shard.git", unstable = { stable = { source = "github-release", repo = "Th0rgal/shard" } } }
 transform = ["strip-v"]
