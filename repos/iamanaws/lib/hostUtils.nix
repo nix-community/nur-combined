@@ -204,6 +204,7 @@ let
 
 in
 {
+  modules = mkModuleTree ../os/modules;
   inherit
     dirNames
     discoverHostRegistry

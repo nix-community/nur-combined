@@ -8,6 +8,7 @@ let
     test:
     pkgs.testers.runNixOSTest {
       imports = [ test ];
+      node.specialArgs = { inherit (hostUtils) modules; };
       _module.args.nixosModules = hostUtils.mkNixosModules ../os/nixos;
     };
 in

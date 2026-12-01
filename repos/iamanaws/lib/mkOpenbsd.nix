@@ -1,7 +1,13 @@
 { inputs, userKeys }:
 { host }:
+let
+  hostUtils = import ./hostUtils.nix { inherit (inputs.nixpkgs) lib; };
+in
 inputs.nix-openbsd.lib.mkNativeSystem {
-  specialArgs = { inherit userKeys; };
+  specialArgs = {
+    inherit userKeys;
+    inherit (hostUtils) modules;
+  };
   modules = [
     ./device-options.nix
     host.path

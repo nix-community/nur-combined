@@ -99,6 +99,7 @@ inputs.nixpkgs.lib.nixosSystem {
     inherit homeUsersRoot;
     inherit hostConfig;
     inherit nixosModules;
+    inherit (hostUtils) modules;
   }
   // specialArgs;
 }

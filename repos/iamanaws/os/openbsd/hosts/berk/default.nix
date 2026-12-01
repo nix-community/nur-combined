@@ -1,26 +1,25 @@
 {
   lib,
   pkgs,
+  modules,
   userKeys,
   ...
 }:
 {
-  imports = [ ./hardware.nix ];
+  imports = [
+    ./hardware.nix
+    modules.ssh.client
+    modules.ssh.server
+  ];
   console.keyMap = "la";
 
   services.resolvd.enable = true;
-  services.openssh.settings = {
-    AllowUsers = [ "iamanaws" ];
-    PermitRootLogin = "no";
-    PasswordAuthentication = false;
-    KbdInteractiveAuthentication = false;
-  };
+  services.openssh.settings.AllowUsers = [ "iamanaws" ];
 
   users.users = {
     iamanaws.openssh.authorizedKeys.keys = [ userKeys.archimedes.iamanaws ];
     fish.description = "Resident package tester";
 
-    # bestie inherits this initial value. Existing bestie passwords survive activation.
     root.initialHashedPassword = lib.mkForce "*";
     root.hashedPasswordFile = builtins.toFile "locked-password" "*\n";
   };

@@ -1,17 +1,16 @@
 {
   pkgs,
   inputs,
-  flakeRoot,
+  sshAlgorithms,
   ...
 }:
 let
-  policy = import (flakeRoot + "/lib/ssh-policy.nix");
   client = inputs.self.nixosConfigurations.goliath.config;
   server = inputs.self.nixosConfigurations.daedalus.config;
   clientConfig = pkgs.writeText "ssh-client-config" client.environment.etc."ssh/ssh_config".text;
   proxyConfig = "${client.systemd.package}/lib/systemd/ssh_config.d/20-systemd-ssh-proxy.conf";
   serverConfig = server.environment.etc."ssh/sshd_config".source;
-  expected = pkgs.writeText "ssh-policy.json" (builtins.toJSON policy);
+  expected = pkgs.writeText "ssh-policy.json" (builtins.toJSON sshAlgorithms);
 in
 pkgs.runCommand "nixos-services-openssh"
   {

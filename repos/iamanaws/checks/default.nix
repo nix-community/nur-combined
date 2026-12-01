@@ -6,7 +6,7 @@
 let
   inherit (pkgs) lib;
   inherit (pkgs.stdenv) hostPlatform;
-  inherit (import ../lib/hostUtils.nix { inherit lib; }) mkModuleTree mkNixosModules;
+  inherit (import ../lib/hostUtils.nix { inherit lib; }) mkModuleTree mkNixosModules modules;
 
   args = {
     inherit
@@ -18,6 +18,7 @@ let
     # A path, so a check copies only the files it names
     flakeRoot = ../.;
     nixosModules = mkNixosModules ../os/nixos;
+    sshAlgorithms = import modules.ssh.algorithms;
   };
   join = lib.concatStringsSep "-";
 
