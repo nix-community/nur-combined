@@ -89,6 +89,8 @@ lib.makeScope pkgs.newScope (
 
     gaze-kcm = self.callPackage ./gaze-kcm/package.nix { };
 
+    gxvk-w32 = pkgs.pkgsCross.mingw-msvcrt-i686.callPackage ./gxvk/package.nix { };
+
     honk-core = self.callPackage ./honk-core/package.nix { };
 
     jj-lsp = self.callPackage ./jj-lsp rec {
