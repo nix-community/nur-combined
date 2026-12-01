@@ -370,7 +370,7 @@
     "open-orpheus-dev": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-jsM0YZxONnkz3nxDKNxV2l0SbZnryd8tqXU2krFRrko=/Cargo.lock",
+                "sha256-ZSVuPwdcoH_uPAXtrO1c1m2UB4zv2qtMCzw20NLCx+0=/Cargo.lock",
                 {
                     "avs3a-0.1.0": "sha256-OcI39YMDhcBpP6Tij11rATcKtp+mVrXHsjy8gRSm3eI=",
                     "font-kit-0.14.3": "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=",
@@ -390,12 +390,12 @@
             "name": null,
             "owner": "YUCLing",
             "repo": "open-orpheus",
-            "rev": "7af75f9c13c1564b2443bac206a2da49109d7141",
-            "sha256": "sha256-jsM0YZxONnkz3nxDKNxV2l0SbZnryd8tqXU2krFRrko=",
+            "rev": "6b56af959500645d9ad0516e60f5aad5653bc0d6",
+            "sha256": "sha256-ZSVuPwdcoH/uPAXtrO1c1m2UB4zv2qtMCzw20NLCx+0=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "7af75f9c13c1564b2443bac206a2da49109d7141"
+        "version": "6b56af959500645d9ad0516e60f5aad5653bc0d6"
     },
     "pilinara": {
         "cargoLock": null,
@@ -579,7 +579,7 @@
     "reboot-to-windows": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-o1l76W02uEjw2mUrx4m73vQvdxwXrRzLaXtTXgNOyHs=/Cargo.lock",
+                "sha256-vtWrkPPYWMMri2mcTXtAhA94HaI00b8QMwteDjMkdKg=/Cargo.lock",
                 {}
             ]
         },
@@ -595,12 +595,12 @@
             "name": null,
             "owner": "ccicnce113424",
             "repo": "reboot-to-windows",
-            "rev": "718a928cbbd5a97616d79ab48696a43eb09f8b99",
-            "sha256": "sha256-o1l76W02uEjw2mUrx4m73vQvdxwXrRzLaXtTXgNOyHs=",
+            "rev": "eb3e55b9db93beeaf3cf4f04228eec53ae29e028",
+            "sha256": "sha256-vtWrkPPYWMMri2mcTXtAhA94HaI00b8QMwteDjMkdKg=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "718a928cbbd5a97616d79ab48696a43eb09f8b99"
+        "version": "eb3e55b9db93beeaf3cf4f04228eec53ae29e028"
     },
     "splayer-kde-bar-lyc": {
         "cargoLock": null,
