@@ -1,14 +1,14 @@
 { lib, fetchurl, appimageTools, buildFHSEnv }:
 let
   pname = "meitou-launcher";
-  version = "1.23.0";
+  version = "1.24.0";
   # Upstream's prebuilt launcher: a NativeAOT executable, so no .NET SDK, NuGet
   # lock or source build is involved. The AppImage is only unpacked; it is never
   # run as a mounted AppImage, so the bundled Velopack updater does not consider
   # the launcher installed and leaves updates to Nix.
   src = fetchurl {
     url = "https://github.com/VlcekM/MeitouClient/releases/download/launcher-v${version}/MeitouLauncher-linux-x64.AppImage";
-    hash = "sha256-Q/e26Ro6nojnMPAORAwBbKWqEfQzHAaRzOk9uadn9yM=";
+    hash = "sha256-pmx6Be/oBwd4uwaEm5n7wkJH3/BR8Rxk/I6tn3KzDok=";
   };
   contents = appimageTools.extractType2 { inherit pname version src; };
 in
