@@ -1,0 +1,21 @@
+name: Build
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Build
+        run: nix build .#hoard-artifact
+      - name: Smoke test
+        run: |
+          ./result/bin/hoard --version
+          ./result/bin/hoard-gguf --version
