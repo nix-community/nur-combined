@@ -106,6 +106,14 @@
       hash = "sha256-9xZjuK4oD/5A1ElXNtTbDmpoGNz/poWnGjTdzSX+AzE=";
     };
   };
+  lceda-pro-linux-x64 = {
+    pname = "lceda-pro-linux-x64";
+    version = "4.1.117";
+    src = fetchurl {
+      url = "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.117.zip";
+      hash = "sha256-EzioIbcfT5Ika4fl9HCj/1PZYKcU4dg/uGAN9tVUi9s=";
+    };
+  };
   navdash = {
     pname = "navdash";
     version = "v0.7.1";

@@ -201,6 +201,21 @@
         },
         "version": "v1.0.0rc1"
     },
+    "lceda-pro-linux-x64": {
+        "cargoLock": null,
+        "date": null,
+        "extract": null,
+        "name": "lceda-pro-linux-x64",
+        "passthru": null,
+        "pinned": false,
+        "src": {
+            "name": null,
+            "sha256": "sha256-EzioIbcfT5Ika4fl9HCj/1PZYKcU4dg/uGAN9tVUi9s=",
+            "type": "url",
+            "url": "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.117.zip"
+        },
+        "version": "4.1.117"
+    },
     "navdash": {
         "cargoLock": null,
         "date": null,

@@ -39,6 +39,13 @@ src.github = "sky22333/hubproxy"
 fetch.github = "mxcoras/jieba-next"
 src.github_tag = "mxcoras/jieba-next"
 
+# 嘉立创EDA 专业版（LCEDA Pro）官方只发带版本号的 zip，版本号从下载页链接里取；
+# 下载页有 CloudWAF，需要带正常浏览器 UA，否则 418。
+[lceda-pro-linux-x64]
+fetch.url = "https://image.lceda.cn/files/lceda-pro-linux-x64-$ver.zip"
+src.webpage = "https://lceda.cn/page/download?src=index"
+src.regex = 'lceda-pro-linux-x64-([0-9.]+)\.zip'
+
 [navdash]
 fetch.github = "zhyiheihei/navdash"
 src.github_tag = "zhyiheihei/navdash"
