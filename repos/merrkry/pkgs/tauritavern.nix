@@ -28,24 +28,24 @@ rustPlatform.buildRustPackage (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "tauritavern";
-  version = "2.4.0";
+  version = "2.5.0";
 
   src = fetchFromGitHub {
     owner = "Darkatse";
     repo = "TauriTavern";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-uMeWo8bSkWKSTBdfh+L8q3q8cOQbLkSlz6OZlrxv0h4=";
+    hash = "sha256-DgByeb4JrLr+LOnBjU8HdZFOee2tPt/97LFG3MhIsrE=";
   };
 
   cargoRoot = "src-tauri";
   buildAndTestSubdir = "src-tauri/crates/tauritavern";
-  cargoHash = "sha256-S64BAl4sRMfQE+SHLiCZV8muuR6PUzPa2pRvmuL57zc=";
+  cargoHash = "sha256-PZgf6Bp/tD1w+pJki5OrvExvErJyUxMeCOq55rqeUPo=";
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_11;
     fetcherVersion = 4;
-    hash = "sha256-OW+VubqLTHYrvrO/t604avoiv18qFWWHgIxCIY3/zjA=";
+    hash = "sha256-6Hl+PWy5RGqxgy/Rb/I4C7LjP4MO1Q+8TecrwV0akyM=";
   };
 
   strictDeps = true;
@@ -87,10 +87,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "--workspace"
     "--tests"
   ];
+  # Upstream's `test:dom` needs Playwright browser binaries and `test:perf` needs
+  # `rustup`, `valgrind`, and Chromium, none of which work in the Nix sandbox.
   preCheck = ''
-    pnpm run test:browser
     pnpm run test:contracts
-    pnpm run test:ui
   '';
 
   meta = {
