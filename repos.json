@@ -164,6 +164,9 @@
         "adam0": {
             "url": "https://github.com/adam01110/nur"
         },
+        "adda": {
+            "url": "https://github.com/Adda0/nur-packages"
+        },
         "af-nur": {
             "submodules": true,
             "url": "https://github.com/DeepslateQAQ/nur-packages"
@@ -183,6 +186,9 @@
         },
         "akinokaede": {
             "url": "https://github.com/AkinoKaede/nur-packages"
+        },
+        "akshatagarwl": {
+            "url": "https://github.com/akshatagarwl/nur-packages"
         },
         "alarsyo": {
             "file": "pkgs/default.nix",
@@ -292,6 +298,9 @@
         "bartoostveen": {
             "url": "https://github.com/bartoostveen/nix-packages"
         },
+        "basalbit": {
+            "url": "https://github.com/BasalBit/nix-rerune"
+        },
         "bb010g": {
             "url": "https://github.com/bb010g/nur-packages"
         },
@@ -312,6 +321,9 @@
         },
         "bendlas": {
             "url": "https://github.com/bendlas/nur-packages"
+        },
+        "benjmhart": {
+            "url": "https://github.com/Benjmhart/nur-packages"
         },
         "berbiche": {
             "url": "https://github.com/berbiche/nur-packages"
@@ -568,6 +580,9 @@
         "dzoidberg": {
             "url": "https://github.com/dzoidbrg/dzoidberg-nur-packages"
         },
+        "eddocu": {
+            "url": "https://github.com/yeargun/nur-packages"
+        },
         "edejong": {
             "url": "https://github.com/edejong/nur-packages"
         },
@@ -598,6 +613,9 @@
         },
         "epicrazzmatazz": {
             "url": "https://codeberg.org/epicrazzmatazz/nurpkgs"
+        },
+        "esmegayt": {
+            "url": "https://github.com/Esmegayt/nur-packages"
         },
         "ethancedwards8": {
             "url": "https://github.com/ethancedwards8/ethancedwards8-nur"
@@ -872,6 +890,9 @@
         "jetcookies": {
             "url": "https://github.com/jetcookies/nur-packages"
         },
+        "jimmywang0417": {
+            "url": "https://github.com/JimmyWang0417/nur-packages"
+        },
         "jitterbug": {
             "url": "https://github.com/JuniorIsAJitterbug/nur-packages"
         },
@@ -900,6 +921,9 @@
         },
         "jonhermansen": {
             "url": "https://github.com/jonhermansen/nur-packages"
+        },
+        "jonnydeates": {
+            "url": "https://github.com/JonnyDeates/nur-packages"
         },
         "jorsn": {
             "url": "https://github.com/jorsn/nur-packages"
@@ -972,6 +996,9 @@
         "kugland": {
             "submodules": true,
             "url": "https://github.com/kugland/nur-packages"
+        },
+        "laishulu": {
+            "url": "https://github.com/laishulu/nur-packages"
         },
         "lambdadog": {
             "file": "nur.nix",
@@ -1076,8 +1103,14 @@
             "file": "nur.nix",
             "url": "https://github.com/mattrobenolt/nixpkgs"
         },
+        "mavolin": {
+            "url": "https://github.com/mavolin/nur-packages"
+        },
         "meain": {
             "url": "https://github.com/meain/nur-packages"
+        },
+        "meillaya": {
+            "url": "https://github.com/meillaya/nur-packages"
         },
         "merrkry": {
             "url": "https://github.com/merrkry/nur-packages"
@@ -1440,7 +1473,7 @@
             "url": "https://github.com/ressu/nur-packages"
         },
         "revue": {
-            "url": "https://forgejo.cleangame.dev/thatrichan/nix-revue"
+            "url": "https://forgejo.cleangame.dev/cleangamedev/nix-revue"
         },
         "reward": {
             "url": "https://github.com/rewardenv/nur"
@@ -1595,6 +1628,9 @@
         },
         "splintah": {
             "url": "https://github.com/splintah/nurpkgs"
+        },
+        "spot-go": {
+            "url": "https://github.com/spot-go/nur-packages"
         },
         "srcres258": {
             "url": "https://github.com/srcres258/nur-packages"
