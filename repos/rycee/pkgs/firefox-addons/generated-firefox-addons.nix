@@ -27,10 +27,10 @@
     };
     "2fas-two-factor-authentication" = buildMozillaXpiAddon {
       pname = "2fas-two-factor-authentication";
-      version = "1.9.3";
+      version = "1.9.4";
       addonId = "admin@2fas.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5155897/2fas_two_factor_authentication-1.9.3.xpi";
-      sha256 = "024c8ca86e6d2883257bf0d379c9d796018b55ab7838f5e2a44133bd85e7552f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5330567/2fas_two_factor_authentication-1.9.4.xpi";
+      sha256 = "d6978d6a4a936b3c802c9f513fb7ee3e6c5f1118aad7c241a570f345b6135681";
       meta = with lib;
       {
         homepage = "https://2fas.com/";
@@ -53,10 +53,10 @@
     };
     "7tv-new" = buildMozillaXpiAddon {
       pname = "7tv-new";
-      version = "1.10.10";
+      version = "1.11.0";
       addonId = "seventv-next@7tv.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5311286/7tv_new-1.10.10.xpi";
-      sha256 = "5dc648cb74c4dade1afcfeccf248ef4a7cbf91b1b0b8b26eb84d2fef67475f69";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5329281/7tv_new-1.11.0.xpi";
+      sha256 = "c3eaa4b11ac577e126b642a1bff022aae60806c8f8d81088c62477a826aeb93b";
       meta = with lib;
       {
         description = "Improve your viewing experience with 7TV on Twitch and YouTube with new features, emotes, vanity and performance.";
@@ -66,7 +66,12 @@
           url = "https://en.wikipedia.org/w/index.php?title=All_rights_reserved&oldid=1101263186";
           free = false;
         };
-        mozPermissions = [ "storage" "*://*.twitch.tv/*" "*://*.kick.com/*" ];
+        mozPermissions = [
+          "storage"
+          "scripting"
+          "*://*.twitch.tv/*"
+          "*://*.kick.com/*"
+        ];
         platforms = platforms.all;
       };
     };
@@ -478,10 +483,10 @@
     };
     "archivebox-exporter" = buildMozillaXpiAddon {
       pname = "archivebox-exporter";
-      version = "3.3.22";
+      version = "3.3.27";
       addonId = "archivebox@tjhorner.dev";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5165963/archivebox_exporter-3.3.22.xpi";
-      sha256 = "6dd25a3a9a8a729fb931daaf1cfa521a7e9a9ba0ded42c4474a226e77089dac0";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5329244/archivebox_exporter-3.3.27.xpi";
+      sha256 = "eae1e04e2b54f68331144c2e6fbd75bb5edbe7f9e6b14d1e9dd99f80a67416ad";
       meta = with lib;
       {
         homepage = "https://extension.archivebox.io/";
@@ -2052,14 +2057,14 @@
     };
     "clearcache" = buildMozillaXpiAddon {
       pname = "clearcache";
-      version = "4.10";
+      version = "4.11";
       addonId = "clearcache@michel.de.almeida";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4968579/clearcache-4.10.xpi";
-      sha256 = "3049ffffdf6ded1f02ea164de8a0f171da20267a5b0010cbc443ec423f016697";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5332491/clearcache-4.11.xpi";
+      sha256 = "98b8168d4e851bb2d57103fc2028beb355ab83e3d78c0f88469a7663d348c25f";
       meta = with lib;
       {
         homepage = "https://github.com/TenSoja/clear-cache";
-        description = "Clear Firefox cache and selected browsing data from the toolbar, context menu, or F9 shortcut. Choose what to clear, pick a time range, and optionally reload the active tab.";
+        description = "Clear Firefox cache and selected browsing data with one click, the F9 key or the context menu. A green ✓ confirms each successful clear.";
         license = licenses.mpl20;
         mozPermissions = [
           "browsingData"
@@ -3109,10 +3114,10 @@
     };
     "danish-language-pack" = buildMozillaXpiAddon {
       pname = "danish-language-pack";
-      version = "162.0.20261127.90320";
+      version = "162.0.20261130.90434";
       addonId = "langpack-da@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5316006/dansk_da_language_pack-162.0.20261127.90320.xpi";
-      sha256 = "590624a85222085d80bf96957ee71bf9a4717e4249bd3d1e1c202e4f466b47a7";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5330233/dansk_da_language_pack-162.0.20261130.90434.xpi";
+      sha256 = "990cdfc3c146f51f6f7044f783ab9e05c8f6285d69ed741ad7d6b9cf600b7904";
       meta = with lib;
       {
         description = "Firefox Language Pack for Dansk (da) – Danish";
@@ -3325,10 +3330,10 @@
     };
     "deutsch-de-language-pack" = buildMozillaXpiAddon {
       pname = "deutsch-de-language-pack";
-      version = "162.0.20261127.90320";
+      version = "162.0.20261130.90434";
       addonId = "langpack-de@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5316005/deutsch_de_language_pack-162.0.20261127.90320.xpi";
-      sha256 = "929bed8deedb5dc68cbdbb9712c71676527a3e97f5321a3d2a43911848dde7c4";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5330239/deutsch_de_language_pack-162.0.20261130.90434.xpi";
+      sha256 = "6c7022a102e8a6fc99010f7341197e83f02c8f9882269bdb95058546ecd3062b";
       meta = with lib;
       {
         description = "Firefox Language Pack for Deutsch (de) – German";
@@ -4822,10 +4827,10 @@
     };
     "french-language-pack" = buildMozillaXpiAddon {
       pname = "french-language-pack";
-      version = "162.0.20261127.90320";
+      version = "162.0.20261130.90434";
       addonId = "langpack-fr@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5316072/francais_language_pack-162.0.20261127.90320.xpi";
-      sha256 = "f1868a37021b5ddc01485fbfca8e80f6bd080d3864d289a3ca708bbb47d9f0fc";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5330136/francais_language_pack-162.0.20261130.90434.xpi";
+      sha256 = "c316782a0f9fcb0202954e8078da03b00271864d873adab4ba9d00843ddacf19";
       meta = with lib;
       {
         description = "Firefox Language Pack for Français (fr) – French";
@@ -4859,10 +4864,10 @@
     };
     "gaidhlig-language-pack" = buildMozillaXpiAddon {
       pname = "gaidhlig-language-pack";
-      version = "162.0.20261127.90320";
+      version = "162.0.20261130.90434";
       addonId = "langpack-gd@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5316043/gaidhlig_language_pack-162.0.20261127.90320.xpi";
-      sha256 = "67fdd539326c07b277d0c7c47cd066c71fcd5b7876bced557a96cb8e91897eea";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5330199/gaidhlig_language_pack-162.0.20261130.90434.xpi";
+      sha256 = "3b41903a6dbaeba53a770fb6bcbb52380bf9d5a1b321cf02341f8710a69de232";
       meta = with lib;
       {
         description = "Firefox Language Pack for Gàidhlig (gd) – Scottish Gaelic";
@@ -4965,10 +4970,10 @@
     };
     "ghostery" = buildMozillaXpiAddon {
       pname = "ghostery";
-      version = "10.6.14";
+      version = "10.6.15";
       addonId = "firefox@ghostery.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5309623/ghostery-10.6.14.xpi";
-      sha256 = "5b1d567df1d2aa989e2d99423187de11b86c2873464afa109f03961d0f02ccf6";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5329716/ghostery-10.6.15.xpi";
+      sha256 = "44272a851518f6e6996d9e69fcc9ac63f1812f859387067a6f432c79af3aff87";
       meta = with lib;
       {
         homepage = "http://www.ghostery.com/";
@@ -6526,10 +6531,10 @@
     };
     "keeper-password-manager" = buildMozillaXpiAddon {
       pname = "keeper-password-manager";
-      version = "18.3.0";
+      version = "18.3.1";
       addonId = "KeeperFFStoreExtension@KeeperSecurityInc";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5263689/keeper_password_manager-18.3.0.xpi";
-      sha256 = "61bb2715a0ffd6b835f49dcf7d1fbc02358b86062ccecd2c11f8d6c18bda9e2a";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5332972/keeper_password_manager-18.3.1.xpi";
+      sha256 = "7a3356d14f4fa05f75badae51d784deb0d38eb46b3bfa7758f077a4a4d0958b4";
       meta = with lib;
       {
         homepage = "http://keepersecurity.com/";
@@ -13081,10 +13086,10 @@
     };
     "scots-language-pack" = buildMozillaXpiAddon {
       pname = "scots-language-pack";
-      version = "162.0.20261127.90320";
+      version = "162.0.20261130.90434";
       addonId = "langpack-sco@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5316030/scots_language_pack-162.0.20261127.90320.xpi";
-      sha256 = "23fdbb4dde1facc5953139584a5cc72c7c170ac466551dfbf9f3b985f797f164";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5330203/scots_language_pack-162.0.20261130.90434.xpi";
+      sha256 = "9ea157bfb4d935e0648946d45988e9a91a75ab5c0c1094d8c72ec80a9bf7b913";
       meta = with lib;
       {
         description = "Firefox Language Pack for Scots (sco)";
@@ -16100,10 +16105,10 @@
     };
     "varia-integrator" = buildMozillaXpiAddon {
       pname = "varia-integrator";
-      version = "1.5.6";
+      version = "1.5.7";
       addonId = "giantpinkrobots@protonmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4973113/varia_integrator-1.5.6.xpi";
-      sha256 = "0a530f7e8acf8cb11125e3e99d89c2813b61ee6130b38be9e504b68e08004bf5";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5332400/varia_integrator-1.5.7.xpi";
+      sha256 = "aacb4e000cdce9c56ab76cbdf1b4af4c183f1d73337956f12af78484771538c5";
       meta = with lib;
       {
         homepage = "https://giantpinkrobots.github.io/varia/";
@@ -17439,10 +17444,10 @@
     };
     "yomitan" = buildMozillaXpiAddon {
       pname = "yomitan";
-      version = "26.11.10.0";
+      version = "26.11.25.0";
       addonId = "{6b733b82-9261-47ee-a595-2dda294a4d08}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5262864/yomitan-26.11.10.0.xpi";
-      sha256 = "2498a3d694f54e18ef4395586b8cffd751b2cd716fe95322ba544de028f58233";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5332239/yomitan-26.11.25.0.xpi";
+      sha256 = "a04b0d24ae1392ba1d0a9d15f3e3ebbac19388d33ca4add605d49c3b445a6886";
       meta = with lib;
       {
         homepage = "https://github.com/themoeway/yomitan";

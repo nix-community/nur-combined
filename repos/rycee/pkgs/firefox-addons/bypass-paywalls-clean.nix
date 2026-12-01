@@ -6,10 +6,10 @@
 
 buildFirefoxXpiAddon {
   pname = "bypass-paywalls-clean";
-  version = "4.5.0.3";
+  version = "4.5.0.6";
   addonId = "magnolia@12.34";
-  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.0.3.xpi";
-  sha256 = "54424312693f691a6b728706b5d731920bfaa0a96c3cc4e6debbec85c8e23d14";
+  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.0.6.xpi";
+  sha256 = "bed4860d6fd3ae5b28ffd2c959e4e036b02cd648f4a9e5d759c71466040b651e";
   meta = with lib; {
     homepage = "https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean";
     description = "Bypass Paywalls of (custom) news sites";
@@ -31,6 +31,7 @@ buildFirefoxXpiAddon {
       "*://*.actu.fr/*"
       "*://*.ad.nl/*"
       "*://*.adage.com/*"
+      "*://*.adelaidenow.com.au/*"
       "*://*.adn.com/*"
       "*://*.adweek.com/*"
       "*://*.aerokurier.de/*"
@@ -111,6 +112,7 @@ buildFirefoxXpiAddon {
       "*://*.businessdesk.co.nz/*"
       "*://*.businessinsider.com.pl/*"
       "*://*.businessinsider.com/*"
+      "*://*.businessinsider.de/*"
       "*://*.businessinsider.jp/*"
       "*://*.businessinsider.nl/*"
       "*://*.businessoffashion.com/*"
@@ -164,6 +166,7 @@ buildFirefoxXpiAddon {
       "*://*.countryliving.com/*"
       "*://*.courant.com/*"
       "*://*.courier-journal.com/*"
+      "*://*.couriermail.com.au/*"
       "*://*.courrier-picard.fr/*"
       "*://*.courrierinternational.com/*"
       "*://*.crainscleveland.com/*"
@@ -187,10 +190,10 @@ buildFirefoxXpiAddon {
       "*://*.dailymail.com/*"
       "*://*.dailypress.com/*"
       "*://*.dailyrecord.co.uk/*"
+      "*://*.dailytelegraph.com.au/*"
       "*://*.dallasnews.com/*"
       "*://*.daytondailynews.com/*"
       "*://*.decanter.com/*"
-      "*://*.deccanherald.com/*"
       "*://*.defector.com/*"
       "*://*.delish.com/*"
       "*://*.democratandchronicle.com/*"
@@ -311,6 +314,7 @@ buildFirefoxXpiAddon {
       "*://*.globes.co.il/*"
       "*://*.globo.com/*"
       "*://*.glossy.co/*"
+      "*://*.goldcoastbulletin.com.au/*"
       "*://*.goodhousekeeping.com/*"
       "*://*.gq.com/*"
       "*://*.granta.com/*"
@@ -329,6 +333,7 @@ buildFirefoxXpiAddon {
       "*://*.hbvl.be/*"
       "*://*.hd.se/*"
       "*://*.heise.de/*"
+      "*://*.heraldsun.com.au/*"
       "*://*.hindustantimes.com/*"
       "*://*.historia.fr/*"
       "*://*.historyextra.com/*"
@@ -564,6 +569,7 @@ buildFirefoxXpiAddon {
       "*://*.nrpyrenees.fr/*"
       "*://*.nrz.de/*"
       "*://*.nsctotal.com.br/*"
+      "*://*.ntnews.com.au/*"
       "*://*.nv.ua/*"
       "*://*.nw.de/*"
       "*://*.nwitimes.com/*"
@@ -628,6 +634,7 @@ buildFirefoxXpiAddon {
       "*://*.popsci.com/*"
       "*://*.popularmechanics.com/*"
       "*://*.post-gazette.com/*"
+      "*://*.postandcourier.com/*"
       "*://*.pourlascience.fr/*"
       "*://*.pourleco.com/*"
       "*://*.precisionmedicineonline.com/*"
@@ -757,11 +764,13 @@ buildFirefoxXpiAddon {
       "*://*.theamericanscholar.org/*"
       "*://*.theartnewspaper.com/*"
       "*://*.theatlantic.com/*"
+      "*://*.theaustralian.com.au/*"
       "*://*.thebaffler.com/*"
       "*://*.thebanner.com/*"
       "*://*.theblaze.com/*"
       "*://*.thebookseller.com/*"
       "*://*.thebulletin.org/*"
+      "*://*.thechronicle.com.au/*"
       "*://*.thecourier.com.au/*"
       "*://*.thecritic.co.uk/*"
       "*://*.thecut.com/*"
@@ -782,6 +791,7 @@ buildFirefoxXpiAddon {
       "*://*.themandarin.com.au/*"
       "*://*.themarker.com/*"
       "*://*.themarket.ch/*"
+      "*://*.themercury.com.au/*"
       "*://*.thenation.com/*"
       "*://*.thenewatlantis.com/*"
       "*://*.thenewslens.com/*"
@@ -859,6 +869,7 @@ buildFirefoxXpiAddon {
       "*://*.watoday.com.au/*"
       "*://*.waz.de/*"
       "*://*.weekendavisen.dk/*"
+      "*://*.weeklytimesnow.com.au/*"
       "*://*.wellandtribune.ca/*"
       "*://*.welt.de/*"
       "*://*.weltkunst.de/*"
