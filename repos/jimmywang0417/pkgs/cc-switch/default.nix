@@ -1,96 +1,103 @@
 {
   lib,
-  stdenv,
-  fetchurl,
-  dpkg,
-  autoPatchelfHook,
+  rustPlatform,
+  fetchFromGitHub,
+  fetchPnpmDeps,
+  cargo-tauri,
+  jq,
+  moreutils,
+  nodejs,
+  pkg-config,
+  pnpm_12,
+  pnpmConfigHook,
   wrapGAppsHook3,
-  cairo,
-  gdk-pixbuf,
-  glib,
   glib-networking,
-  gtk3,
   libayatana-appindicator,
   libsoup_3,
   openssl,
-  pango,
+  sqlite,
   webkitgtk_4_1,
-  xz,
+  zstd,
 }:
-stdenv.mkDerivation (finalAttrs: {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cc-switch";
   version = "4.0.40";
 
-  src = fetchurl {
-    url = "https://github.com/farion1231/cc-switch/releases/download/v${finalAttrs.version}/CC-Switch-v${finalAttrs.version}-Linux-x86_64.deb";
-    hash = "sha256-5epZXUKi9lq0dcAO9w3gpCZ9iljf1sm6j/UTx2NTpsk=";
+  __structuredAttrs = true;
+
+  src = fetchFromGitHub {
+    owner = "farion1231";
+    repo = "cc-switch";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-s+w42UrPBvBL+Tcsm7twp1NR6dVy0RIJUfX8bZmgFLY=";
+  };
+  patches = [ ./linux-quick-panel-toggle.patch ];
+
+  cargoRoot = "src-tauri";
+  buildAndTestSubdir = finalAttrs.cargoRoot;
+  cargoHash = "sha256-HzW2PEQDvZdTDWUj2uL7YH+TacOefc1vkXjKutM8pE8=";
+  pnpmDeps = fetchPnpmDeps {
+    inherit (finalAttrs)
+      pname
+      version
+      src
+      ;
+    pnpm = pnpm_12;
+    fetcherVersion = 5;
+    # This recipe only builds for x86_64 Linux. Skip other platforms' binaries.
+    prePnpmInstall = "export pnpm_config_force_ignores_platform=false";
+    hash = "sha256-05/MMdCjV6icTk36ZcFhuNj05331ygnR+Icz97AbOS8=";
   };
 
   nativeBuildInputs = [
-    autoPatchelfHook
-    dpkg
+    cargo-tauri.hook
+    jq
+    moreutils
+    nodejs
+    pkg-config
+    pnpmConfigHook
+    pnpm_12
     wrapGAppsHook3
   ];
-
   buildInputs = [
-    cairo
-    gdk-pixbuf
-    glib
     glib-networking
-    gtk3
     libayatana-appindicator
     libsoup_3
     openssl
-    pango
-    stdenv.cc.cc.lib
+    sqlite
     webkitgtk_4_1
-    xz
+    zstd
   ];
 
-  dontConfigure = true;
-  dontBuild = true;
-  dontStrip = true;
-  dontWrapGApps = true;
+  postPatch = ''
+    jq '
+      del(.build.beforeBuildCommand) |
+      .bundle.createUpdaterArtifacts = false |
+      .plugins.updater.endpoints = []
+    ' src-tauri/tauri.conf.json | sponge src-tauri/tauri.conf.json
 
-  unpackPhase = ''
-    runHook preUnpack
-    dpkg-deb -x "$src" .
-    runHook postUnpack
+    substituteInPlace "$cargoDepsCopy"/*/libappindicator-sys-*/src/lib.rs \
+      --replace-fail 'libayatana-appindicator3.so.1' '${libayatana-appindicator}/lib/libayatana-appindicator3.so.1'
   '';
-
-  installPhase = ''
-    runHook preInstall
-
-    mkdir -p "$out/lib/cc-switch" "$out/share"
-    install -Dm755 usr/bin/cc-switch "$out/lib/cc-switch/cc-switch"
-    cp -a usr/share/applications "$out/share/applications"
-    cp -a usr/share/icons "$out/share/icons"
-
-    runHook postInstall
+  preBuild = ''
+    pnpm run build:renderer
   '';
+  tauriBuildFlags = [ "--ignore-version-mismatches" ];
 
-  # libappindicator-sys dlopens libayatana-appindicator3.so.1. autoPatchelf
-  # cannot see that name, so the wrapper puts the library on LD_LIBRARY_PATH.
-  preFixup = ''
-    gappsWrapperArgs+=(
-      --prefix LD_LIBRARY_PATH : ${
-        lib.escapeShellArg (lib.makeLibraryPath [ libayatana-appindicator ])
-      }
-    )
-  '';
-
-  postFixup = ''
-    wrapGApp "$out/lib/cc-switch/cc-switch"
-    mkdir -p "$out/bin"
-    ln -s "$out/lib/cc-switch/cc-switch" "$out/bin/cc-switch"
-  '';
+  # Avoid LTO memory spikes on the shared CI runner. Upstream integration
+  # tests include network and interactive desktop flows.
+  env = {
+    CARGO_PROFILE_RELEASE_LTO = "false";
+    LIBSQLITE3_SYS_USE_PKG_CONFIG = true;
+    ZSTD_SYS_USE_PKG_CONFIG = true;
+  };
+  doCheck = false;
 
   meta = {
-    description = "All-in-One Assistant for Claude Code, Codex & Gemini CLI";
+    description = "CC Switch with a configurable Linux tray Quick Panel";
     homepage = "https://github.com/farion1231/cc-switch";
     license = lib.licenses.mit;
     mainProgram = "cc-switch";
     platforms = [ "x86_64-linux" ];
-    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
 })

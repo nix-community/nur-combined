@@ -1,0 +1,260 @@
+diff --git a/src-tauri/src/commands/settings.rs b/src-tauri/src/commands/settings.rs
+index b85b4cd..c206dca 100644
+--- a/src-tauri/src/commands/settings.rs
++++ b/src-tauri/src/commands/settings.rs
+@@ -90,7 +90,9 @@ pub async fn save_settings(
+         || merged.codex_stack_subagent_reasoning_effort
+             != existing.codex_stack_subagent_reasoning_effort
+         || merged.codex_stack_auto_review_model != existing.codex_stack_auto_review_model;
+-    let tray_style_changed = merged.native_tray_menu != existing.native_tray_menu;
++    let tray_style_changed = merged.native_tray_menu != existing.native_tray_menu
++        || (cfg!(target_os = "linux")
++            && merged.linux_quick_panel_enabled != existing.linux_quick_panel_enabled);
+     let auto_update_disabled = existing.auto_update_enabled && !merged.auto_update_enabled;
+     let without_login_changed =
+         merged.codex_proxy_without_official_login != existing.codex_proxy_without_official_login;
+diff --git a/src-tauri/src/settings.rs b/src-tauri/src/settings.rs
+index 2a0e8f8..c48d636 100644
+--- a/src-tauri/src/settings.rs
++++ b/src-tauri/src/settings.rs
+@@ -552,6 +552,9 @@ pub struct AppSettings {
+     /// 默认关：用托盘面板，想要原生菜单在设置里换回。
+     #[serde(default)]
+     pub native_tray_menu: bool,
++    /// Show the Quick Panel entry in the Linux tray menu.
++    #[serde(default = "default_true")]
++    pub linux_quick_panel_enabled: bool,
+     /// Keep Codex ChatGPT login material in auth.json when switching to third-party providers.
+     /// Opt-in: defaults to false so third-party switches cleanly overwrite auth.json.
+     #[serde(default)]
+@@ -772,6 +775,7 @@ impl Default for AppSettings {
+             check_tool_updates_on_startup: false,
+             auto_update_enabled: false,
+             native_tray_menu: false,
++            linux_quick_panel_enabled: true,
+             preserve_codex_official_auth_on_switch: false,
+             codex_quota_protection: CodexQuotaProtection::default(),
+             codex_proxy_without_official_login: false,
+@@ -1899,6 +1903,19 @@ mod tests {
+         assert!(menu.native_tray_menu);
+     }
+
++    #[test]
++    fn linux_quick_panel_defaults_on_and_keeps_a_saved_choice() {
++        assert!(AppSettings::default().linux_quick_panel_enabled);
++        let old_settings: AppSettings = serde_json::from_str("{}").unwrap();
++        assert!(old_settings.linux_quick_panel_enabled);
++        let disabled: AppSettings =
++            serde_json::from_str(r#"{"linuxQuickPanelEnabled":false}"#).unwrap();
++        assert!(!disabled.linux_quick_panel_enabled);
++        let saved = serde_json::to_string(&disabled).unwrap();
++        let reloaded: AppSettings = serde_json::from_str(&saved).unwrap();
++        assert!(!reloaded.linux_quick_panel_enabled);
++    }
++
+     #[test]
+     fn lenient_parse_keeps_valid_fields_when_one_is_invalid() {
+         let content = serde_json::json!({
+diff --git a/src-tauri/src/tray.rs b/src-tauri/src/tray.rs
+index 69bb156..c087912 100644
+--- a/src-tauri/src/tray.rs
++++ b/src-tauri/src/tray.rs
+@@ -2786,9 +2786,9 @@ pub fn create_tray_menu(
+
+     let mut handles = HashMap::new();
+     let mut builder = MenuBuilder::new(app);
+-    // Linux 点图标只能出原生菜单，最上面放一项打开托盘面板。
++    // Linux 在原生菜单里提供可选的快捷面板入口。
+     #[cfg(target_os = "linux")]
+-    {
++    if crate::settings::get_settings().linux_quick_panel_enabled {
+         let texts = crate::tray_panel::PanelTexts::current();
+         let item = MenuItem::with_id(
+             app,
+diff --git a/src-tauri/src/tray_panel.rs b/src-tauri/src/tray_panel.rs
+index fcb674b..f7daaf0 100644
+--- a/src-tauri/src/tray_panel.rs
++++ b/src-tauri/src/tray_panel.rs
+@@ -592,6 +592,10 @@ pub fn toggle(app: &AppHandle, rect: &tauri::Rect) {
+ /// Linux 原生菜单里的「打开快捷面板」：没有图标位置，弹在鼠标旁边
+ /// （Wayland 下窗口位置由合成器决定）。
+ pub fn show_at_cursor(app: &AppHandle) {
++    #[cfg(target_os = "linux")]
++    if !crate::settings::get_settings().linux_quick_panel_enabled {
++        return;
++    }
+     let Some(window) = ensure_window(app) else {
+         return;
+     };
+diff --git a/src/components/settings/sections/GeneralSection.tsx b/src/components/settings/sections/GeneralSection.tsx
+index a2a3053..ce77a66 100644
+--- a/src/components/settings/sections/GeneralSection.tsx
++++ b/src/components/settings/sections/GeneralSection.tsx
+@@ -262,8 +262,19 @@ export function GeneralSection({
+               void onAutoSave({ minimizeToTrayOnClose: value })
+             }
+           />
+-          {/* Linux（AppIndicator）只能出原生菜单，没得选 */}
+-          {!isLinux() && (
++          {isLinux() ? (
++            <SettingsSwitchRow
++              label={t("settings.general.linuxQuickPanel")}
++              help={{
++                title: t("settings.general.linuxQuickPanel"),
++                body: t("settings.general.linuxQuickPanelHelp"),
++              }}
++              checked={settings.linuxQuickPanelEnabled ?? true}
++              onCheckedChange={(value) =>
++                void onAutoSave({ linuxQuickPanelEnabled: value })
++              }
++            />
++          ) : (
+             <SettingsRow
+               label={t("settings.general.trayStyle")}
+               help={{
+diff --git a/src/i18n/locales/de.json b/src/i18n/locales/de.json
+index 839abef..3525500 100644
+--- a/src/i18n/locales/de.json
++++ b/src/i18n/locales/de.json
+@@ -465,6 +465,8 @@
+       "checkToolUpdatesHelp": "Wenn aktiviert, prüft CC Switch bei jedem Start Ihre installierten Kommandozeilen-Apps auf neue Versionen und zeigt bei einem Fund einen Punkt bei „Apps“ in der Seitenleiste an. Es wird nichts automatisch aktualisiert.",
+       "windowAndTerminal": "Fenster und Terminal",
+       "trayStyle": "Tray-Stil",
++      "linuxQuickPanel": "Schnellpanel im Infobereich",
++      "linuxQuickPanelHelp": "Zeigt im Menü des Infobereichs den Eintrag zum Öffnen des Schnellpanels. Beim Ausschalten wird das Panel sofort geschlossen.",
+       "trayStylePanel": "Panel",
+       "trayStyleMenu": "Menü",
+       "trayStyleHelp": "Was sich beim Klick auf das Tray-Symbol öffnet (unter Windows öffnet ein Linksklick immer das Hauptfenster und ein Rechtsklick den gewählten Stil). Panel: der aktive Anbieter, das Kontingent und die Nutzung jeder App, mit Suche und Wechsel. Menü: das native Systemmenü. Wirkt sofort.",
+diff --git a/src/i18n/locales/en.json b/src/i18n/locales/en.json
+index a71b195..3491310 100644
+--- a/src/i18n/locales/en.json
++++ b/src/i18n/locales/en.json
+@@ -465,6 +465,8 @@
+       "checkToolUpdatesHelp": "When on, CC Switch checks your installed command-line apps for new versions each time it starts, and shows a dot on Apps in the sidebar if it finds one. Nothing is upgraded automatically.",
+       "windowAndTerminal": "Window and terminal",
+       "trayStyle": "Tray style",
++      "linuxQuickPanel": "Tray Quick Panel",
++      "linuxQuickPanelHelp": "Show Open Quick Panel in the tray menu. Turning this off closes the panel immediately.",
+       "trayStylePanel": "Panel",
+       "trayStyleMenu": "Menu",
+       "trayStyleHelp": "What opens when you click the tray icon (on Windows, left-click always opens the main window and right-click opens the selected style). Panel: each app's in-use provider, quota and usage, with search and switching. Menu: the system's native menu. Takes effect right away.",
+diff --git a/src/i18n/locales/ja.json b/src/i18n/locales/ja.json
+index e212b2e..9dc6e7b 100644
+--- a/src/i18n/locales/ja.json
++++ b/src/i18n/locales/ja.json
+@@ -465,6 +465,8 @@
+       "checkToolUpdatesHelp": "オンにすると、CC Switch の起動時にインストール済みのコマンドラインアプリの新しいバージョンを確認し、見つかればサイドバーの「アプリ」に点を表示します。自動でアップグレードはしません。",
+       "windowAndTerminal": "ウィンドウとターミナル",
+       "trayStyle": "トレイの表示",
++      "linuxQuickPanel": "トレイのクイックパネル",
++      "linuxQuickPanelHelp": "トレイメニューにクイックパネルを開く項目を表示します。オフにすると、パネルはすぐに閉じます。",
+       "trayStylePanel": "パネル",
+       "trayStyleMenu": "メニュー",
+       "trayStyleHelp": "トレイアイコンをクリックしたときに開くものです（Windows では左クリックで常にメイン画面を開き、右クリックで選択した表示を開きます）。パネル：各アプリの使用中のプロバイダー、クォータ、使用量を表示し、検索して切り替えられます。メニュー：システム標準のメニュー。すぐに反映されます。",
+diff --git a/src/i18n/locales/ko.json b/src/i18n/locales/ko.json
+index 9bf5b5c..342768e 100644
+--- a/src/i18n/locales/ko.json
++++ b/src/i18n/locales/ko.json
+@@ -465,6 +465,8 @@
+       "checkToolUpdatesHelp": "켜면 CC Switch가 시작할 때마다 설치된 명령줄 앱의 새 버전을 확인하며, 새 버전이 있으면 사이드바의 ‘앱’에 점을 표시합니다. 자동으로 업그레이드하지는 않습니다.",
+       "windowAndTerminal": "창 및 터미널",
+       "trayStyle": "트레이 스타일",
++      "linuxQuickPanel": "트레이 빠른 패널",
++      "linuxQuickPanelHelp": "트레이 메뉴에 빠른 패널 열기를 표시합니다. 끄면 패널이 즉시 닫힙니다.",
+       "trayStylePanel": "패널",
+       "trayStyleMenu": "메뉴",
+       "trayStyleHelp": "트레이 아이콘을 클릭할 때 열리는 화면입니다. Windows에서는 왼쪽 클릭으로 항상 메인 창을 열고, 오른쪽 클릭으로 선택한 스타일을 엽니다. 패널에서는 각 앱의 사용 중인 공급자, 할당량 및 사용량을 확인하고 검색과 전환을 할 수 있습니다. 메뉴는 시스템 기본 메뉴를 사용합니다. 즉시 적용됩니다.",
+diff --git a/src/i18n/locales/ru.json b/src/i18n/locales/ru.json
+index 79d9f9a..fcdf16b 100644
+--- a/src/i18n/locales/ru.json
++++ b/src/i18n/locales/ru.json
+@@ -465,6 +465,8 @@
+       "checkToolUpdatesHelp": "Если включено, при каждом запуске CC Switch проверяет установленные приложения командной строки на наличие новых версий и, если находит, показывает точку у «Приложения» на боковой панели. Ничего не обновляется автоматически.",
+       "windowAndTerminal": "Окно и терминал",
+       "trayStyle": "Стиль трея",
++      "linuxQuickPanel": "Быстрая панель в трее",
++      "linuxQuickPanelHelp": "Показывает в меню трея пункт открытия быстрой панели. При отключении панель сразу закроется.",
+       "trayStylePanel": "Панель",
+       "trayStyleMenu": "Меню",
+       "trayStyleHelp": "Что открывается при нажатии на значок в трее (в Windows левый клик всегда открывает главное окно, а правый — выбранный стиль). Панель: используемый провайдер каждого приложения, квота и использование, с поиском и переключением. Меню: стандартное системное меню. Применяется сразу.",
+diff --git a/src/i18n/locales/tr.json b/src/i18n/locales/tr.json
+index 9714fdc..93275e0 100644
+--- a/src/i18n/locales/tr.json
++++ b/src/i18n/locales/tr.json
+@@ -465,6 +465,8 @@
+       "checkToolUpdatesHelp": "CC Switch açıkken, her başlatıldığında yüklü komut satırı uygulamalarınızı yeni sürümler için kontrol eder ve bulursa kenar çubuğunda Uygulamalar üzerinde bir nokta gösterir. Hiçbir şey otomatik olarak yükseltilmez.",
+       "windowAndTerminal": "Pencere ve terminal",
+       "trayStyle": "Tepsi simgesi tıklama davranışı",
++      "linuxQuickPanel": "Tepsi hızlı paneli",
++      "linuxQuickPanelHelp": "Tepsi menüsünde hızlı paneli açma seçeneğini gösterir. Kapatıldığında panel hemen kapanır.",
+       "trayStylePanel": "Panel",
+       "trayStyleMenu": "Menü",
+       "trayStyleHelp": "Tepsi simgesine tıkladığınızda ne açılacağını belirler (Windows'ta sol tıklama her zaman ana pencereyi, sağ tıklama ise seçilen görünümü açar). Panel: her uygulamanın etkin sağlayıcısını, kotasını ve kullanımını arama ve geçiş seçenekleriyle gösterir. Menü: sistemin yerel menüsünü açar. Değişiklik hemen uygulanır.",
+diff --git a/src/i18n/locales/zh-TW.json b/src/i18n/locales/zh-TW.json
+index 7a9d65a..2b6dda0 100644
+--- a/src/i18n/locales/zh-TW.json
++++ b/src/i18n/locales/zh-TW.json
+@@ -465,6 +465,8 @@
+       "checkToolUpdatesHelp": "開啟後，每次啟動 CC Switch 會查一次已安裝的命令列應用有沒有新版本，查到了就在側欄「應用」上顯示一個圓點。不會自動升級。",
+       "windowAndTerminal": "視窗與終端機",
+       "trayStyle": "系統匣樣式",
++      "linuxQuickPanel": "系統匣快捷面板",
++      "linuxQuickPanelHelp": "在系統匣選單顯示「開啟快捷面板」。關閉時會立即收起面板。",
+       "trayStylePanel": "面板",
+       "trayStyleMenu": "選單",
+       "trayStyleHelp": "點系統匣圖示時彈出什麼（Windows 上左鍵一律開啟主視窗，右鍵彈出所選樣式）。面板：各應用使用中的供應商、額度與用量，可以搜尋、切換。選單：系統原生選單。切換後立即生效。",
+diff --git a/src/i18n/locales/zh.json b/src/i18n/locales/zh.json
+index be23ac8..22b58fe 100644
+--- a/src/i18n/locales/zh.json
++++ b/src/i18n/locales/zh.json
+@@ -465,6 +465,8 @@
+       "checkToolUpdatesHelp": "打开后，每次启动 CC Switch 会查一次已安装的命令行应用有没有新版本，查到了就在侧栏「应用」上显示一个圆点。不会自动升级。",
+       "windowAndTerminal": "窗口与终端",
+       "trayStyle": "托盘样式",
++      "linuxQuickPanel": "托盘快捷面板",
++      "linuxQuickPanelHelp": "在托盘菜单显示「打开快捷面板」。关闭时会立即收起面板。",
+       "trayStylePanel": "面板",
+       "trayStyleMenu": "菜单",
+       "trayStyleHelp": "点托盘图标时弹出什么（Windows 上左键始终打开主界面，右键弹出所选样式）。面板：各应用在用的供应商、额度和用量，可以搜索、切换。菜单：系统原生菜单。切换后立即生效。",
+diff --git a/src/types.ts b/src/types.ts
+index 02b2829..7e65022 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -447,6 +447,8 @@ export interface Settings {
+   autoUpdateEnabled?: boolean;
+   // 点托盘图标出原生菜单，不出托盘面板（macOS / Windows；Linux 一律原生菜单；默认关，没写过视为关，即用托盘面板）
+   nativeTrayMenu?: boolean;
++  // Show the Quick Panel entry in the Linux tray menu (on by default).
++  linuxQuickPanelEnabled?: boolean;
+   // Preserve Codex ChatGPT login in auth.json when switching third-party providers
+   preserveCodexOfficialAuthOnSwitch?: boolean;
+   codexQuotaProtection?: {
+diff --git a/tests/components/GeneralSection.trayStyle.test.tsx b/tests/components/GeneralSection.trayStyle.test.tsx
+index d09dac6..f6cd133 100644
+--- a/tests/components/GeneralSection.trayStyle.test.tsx
++++ b/tests/components/GeneralSection.trayStyle.test.tsx
+@@ -76,4 +76,24 @@ describe("GeneralSection tray style", () => {
+       screen.queryByRole("group", { name: "settings.general.trayStyle" }),
+     ).not.toBeInTheDocument();
+   });
++
++  it.each([
++    { saved: undefined, checked: true },
++    { saved: false, checked: false },
++  ])(
++    "toggles the Linux Quick Panel with saved setting $saved",
++    ({ saved, checked }) => {
++      platform.linux = true;
++      const onAutoSave = renderSection({ linuxQuickPanelEnabled: saved });
++      const quickPanel = screen.getByRole("switch", {
++        name: "settings.general.linuxQuickPanel",
++      });
++      expect(quickPanel).toHaveAttribute("aria-checked", String(checked));
++
++      fireEvent.click(quickPanel);
++      expect(onAutoSave).toHaveBeenCalledWith({
++        linuxQuickPanelEnabled: !checked,
++      });
++    },
++  );
+ });
