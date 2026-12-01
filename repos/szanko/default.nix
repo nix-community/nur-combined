@@ -72,5 +72,7 @@ pkgs ? import <nixpkgs> { }
   stardrop = pkgs.callPackage ./pkgs/stardrop { };
   redlib = pkgs.callPackage ./pkgs/redlib { };
 
+  knime = pkgs.callPackage ./pkgs/knime { };
+
   #phantom = pkgs.callPackage ./pkgs/phantom { templ = pkgs2511.templ; };
 }
