@@ -403,11 +403,11 @@
         "nixbsd": "nixbsd_2"
       },
       "locked": {
-        "lastModified": 1796146841,
-        "narHash": "sha256-HrqtNSTIsvCneZJ3iLuqNSOZVQj8iadhCCLUnEFS0v8=",
+        "lastModified": 1796163162,
+        "narHash": "sha256-qIKYIgwB5B6tvYtqVe3W4PhbTiBMAX7zaHOt/4K6gmc=",
         "owner": "iamanaws",
         "repo": "nix-openbsd",
-        "rev": "52a9be165abf88f20443172afadc9ed1ea8aff37",
+        "rev": "5f553604b49a3de4b173acd39fc249597d181c50",
         "type": "github"
       },
       "original": {

@@ -27,17 +27,20 @@
   security.doas.extraRules = [
     {
       users = [ "iamanaws" ];
+      persist = true;
       setEnv = [ "-SSH_AUTH_SOCK" ];
     }
   ];
 
-  environment.systemPackages = [
-    pkgs.hello
-    pkgs.jq
-  ]
-  ++ (with pkgs.openbsd; [
-    hexdump
-    kbd
-    whereis
-  ]);
+  environment.systemPackages =
+    with pkgs;
+    [
+      hello
+      jq
+    ]
+    ++ (with openbsd; [
+      hexdump
+      kbd
+      whereis
+    ]);
 }
