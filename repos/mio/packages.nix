@@ -12,7 +12,7 @@ with (import ./private.nix { inherit pkgs; });
 let
   nonurbot = x: if on-nur-search then null else x;
   lib = pkgs.lib // import ./lib { inherit pkgs; };
-  newScope = scope: pkgs.newScope ({ inherit inputs; } // scope);
+  newScope = scope: pkgs.newScope ({ inherit inputs v3override; } // scope);
   byName = lib.makeScope newScope (
     self:
     let

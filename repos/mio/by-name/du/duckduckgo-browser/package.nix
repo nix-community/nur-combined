@@ -8,6 +8,10 @@
 }:
 
 let
+  # Host Xcode, like the other macOS app packages; see
+  # shared/xcode-sandbox.nix.
+  xcodeSandbox = import ../../../shared/xcode-sandbox.nix;
+
   llamaCppArchive = fetchurl {
     url = "https://github.com/ggml-org/llama.cpp/releases/download/b12262/llama-b12262-xcframework.zip";
     hash = "sha256-cEqe3oLPoWHfy0lxOU/89h5MTQ88p60XNVqToPnXcYs=";
@@ -42,7 +46,8 @@ stdenvNoCC.mkDerivation {
     export SWIFTPM_SANDBOX=0
     export XBS_DISABLE_SANDBOXED_BUILDS=1
     export LLAMA_CPP_ARCHIVE=${llamaCppArchive}
-    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild \
+    ${xcodeSandbox.developerDir}
+    "$DEVELOPER_DIR/usr/bin/xcodebuild" \
       -project DuckDuckGo-macOS.xcodeproj \
       -scheme "macOS Browser" \
       -configuration Release \
@@ -54,7 +59,7 @@ stdenvNoCC.mkDerivation {
       -IDEPackageSupportDisableManifestSandbox=YES \
       -IDEPackageSupportDisablePluginExecutionSandbox=YES \
       'OTHER_SWIFT_FLAGS=$(inherited) -Xfrontend -disable-sandbox' \
-      ARCHS="$(/usr/bin/uname -m)" \
+      ARCHS=${stdenvNoCC.hostPlatform.darwinArch} \
       ONLY_ACTIVE_ARCH=YES \
       CODE_SIGNING_ALLOWED=NO \
       build
@@ -77,6 +82,12 @@ stdenvNoCC.mkDerivation {
     license = lib.licenses.asl20;
     mainProgram = "duckduckgo-browser";
     platforms = lib.platforms.darwin;
+    sourceProvenance = with lib.sourceTypes; [
+      fromSource
+      binaryNativeCode # llama.cpp xcframework
+    ];
+    # Needs the host Xcode, which no Nix builder provides.
+    hydraPlatforms = [ ];
   };
-  __noChroot = true;
+  __noChroot = stdenvNoCC.hostPlatform.isDarwin;
 }
