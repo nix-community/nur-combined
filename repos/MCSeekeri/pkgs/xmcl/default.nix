@@ -30,14 +30,14 @@ let
     ;
 
   src = fetchFromGitHub (
-    srcArgs // { hash = "sha256-q3uzd25ON4jeLrp6rtui90rhQZZZcwsYIj4BA59rskY="; }
+    srcArgs // { hash = "sha256-+QxhRmkwc4lB2zhCQMVKp6LiKkvKehGExwll27T1z8o="; }
   );
 
   pnpmDeps = fetchPnpmDeps {
     inherit pname version src;
     pnpm = pnpm_12;
     fetcherVersion = 4;
-    hash = "sha256-SwKdxlDDMWXLI1DnFTGFzwoPdMnYDtADC3/zNOQ2x3g=";
+    hash = "sha256-gXmlHS8L4wRYLUolC0YilTSOwiryn6JhS4Ys39KEFLE=";
   };
 
   patches = [

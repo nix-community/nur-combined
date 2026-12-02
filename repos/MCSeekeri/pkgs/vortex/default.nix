@@ -28,7 +28,7 @@
 let
   pname = "vortex";
   version = "2.11.0";
-  vortexLinuxVersion = "2.11.0-1";
+  vortexLinuxVersion = "2.11.0-2";
 
   src = fetchFromGitHub {
     owner = "Nexus-Mods";
@@ -41,7 +41,7 @@ let
     owner = "Arkazzae";
     repo = "VortexLinux";
     tag = "v${vortexLinuxVersion}";
-    hash = "sha256-JnWz7ABJNU7Ocgi+kcBHT5SrbV0oiBx6+WOny6MSkY8=";
+    hash = "sha256-qEHDgYIJWZ91NPnTIkFmvESBuimP7nfPQHPxHdE7Xo0=";
   };
 
   patchWorkspace = ''

@@ -66,7 +66,7 @@
 }:
 
 let
-  version = "1.4.280";
+  version = "1.4.285";
 
   dlopenLibraries = [
     libGL
@@ -101,9 +101,9 @@ stdenv.mkDerivation {
     }.deb";
     hash =
       if stdenv.hostPlatform.isAarch64 then
-        "sha256-OEnT3tzSg1cJSC6K0QJeb0T6whnlHiatZ8TwB4ADujw="
+        "sha256-tosokja4hsWonyuKgohh7lcfCL9OO3nLGaFMbMKgZGE="
       else
-        "sha256-HetvUMtZpAuzKODHUC/H82yTa+auo5NMl2urF11Wxuo=";
+        "sha256-J1UuOihSx2Y7exdHE+NqimDSnSJeWyslO0w6rTlNzEs=";
   };
 
   nativeBuildInputs = [
