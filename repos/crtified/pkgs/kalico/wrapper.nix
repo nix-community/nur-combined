@@ -52,6 +52,7 @@ buildEnv {
     description = kalico.meta.description;
     longDescription = kalico.meta.longDescription or "";
     homepage = kalico.meta.homepage or "";
+    license = kalico.meta.license;
     maintainers = kalico.meta.maintainers or [];
     platforms = kalico.meta.platforms or [];
     mainProgram = "klippy";
