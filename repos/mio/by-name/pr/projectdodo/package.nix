@@ -1,7 +1,9 @@
 {
   lib,
+  pkgs,
   stdenv,
   fetchFromGitHub,
+  fetchurl,
   fetchzip,
   cmake,
   ninja,
@@ -10,6 +12,9 @@
   zlib,
   makeWrapper,
   python3,
+  python3Packages,
+  capstone,
+  clang,
   curl,
   git,
   gnutar,
@@ -21,10 +26,20 @@
   hactool,
   writeShellApplication,
   requireFile,
+  buildDotnetModule,
+  dotnetCorePackages,
+  patch,
+  withPlayer ? true,
   gameFolder ? null,
   baseNsp ? requireFile {
     name = "AnimalCrossingv0.nsp";
     hash = "sha256-eQN/g5G7+/fKlyX5KHx5Kirk5vNDZOTgdiWG+f10v5Q=";
+    message = ''
+      Project Dodo builds from your own legally obtained copy of Animal
+      Crossing: New Horizons. Add its base NSP to the Nix store first:
+
+        nix-store --add-fixed sha256 /path/to/AnimalCrossingv0.nsp
+    '';
   },
   updateNsp ? null,
   keys ? fetchFromGitHub {
@@ -39,6 +54,107 @@ assert updateNsp == null || baseNsp != null;
 assert baseNsp == null || gameFolder == null;
 
 let
+  version = "0.12.1-unstable-2026-12-01";
+
+  src = fetchFromGitHub {
+    owner = "Nycolazs";
+    repo = "ProjectDodo";
+    rev = "d614b8d9f9c6a7d6b1ad5a6b074f4a84f285d679";
+    hash = "sha256-knPrJjdQmYws6ATbd59aSB2duirfY+9ckcOu+gXx/oI=";
+  };
+
+  # tools/setup_acnh.py's tools stage pip-installs capstone 5.0.7 exactly (the
+  # version whose generated code the bundled recompiler matches); nixpkgs has
+  # 5.0.9, so pin the C library and bindings to the version upstream wants.
+  capstoneLib = capstone.overrideAttrs (old: {
+    version = "5.0.7";
+    src = fetchFromGitHub {
+      owner = "capstone-engine";
+      repo = "capstone";
+      tag = "5.0.7";
+      hash = "sha256-+6QReHZK+iIXspizy6Kvk7cj016HOKgiaKSaP4h7mao=";
+    };
+  });
+
+  python = python3.withPackages (ps: [
+    (ps.capstone.override { capstone = capstoneLib; })
+    ps.lz4
+    ps.zstandard
+    ps.fonttools
+    ps.pillow
+    ps.unicorn
+    ps.pip
+    ps.cmake
+    ps.ninja
+  ]);
+
+  # tools/fetch_zig.py's archives and checksums (ZIG VERSION there).
+  zigArchives = {
+    x86_64-linux = {
+      url = "https://ziglang.org/download/0.17.0/zig-x86_64-linux-0.17.0.tar.xz";
+      hash = "sha256-HL6d+fJ+a3jRTMvKQ7ZwOkBO957xxGPekB1/CI1OICY=";
+    };
+    aarch64-linux = {
+      url = "https://ziglang.org/download/0.17.0/zig-aarch64-linux-0.17.0.tar.xz";
+      hash = "sha256-no0RZh1K471XcCo4MngeI60VHd5XmOFqXM1QP2UjT/g=";
+    };
+    x86_64-windows = {
+      url = "https://ziglang.org/download/0.17.0/zig-x86_64-windows-0.17.0.zip";
+      hash = "sha256-tWY/aVgdzzkSk/vxbAbLgNgdgGVFzmGLTQurfw64xCg=";
+    };
+    aarch64-darwin = {
+      url = "https://ziglang.org/download/0.17.0/zig-aarch64-macos-0.17.0.tar.xz";
+      hash = "sha256-tgfpuSNHkKAIEWrlvbccYkO4S5+0KlOp5w/eQcBsU2o=";
+    };
+  };
+
+  # The player is configured against these (find_path's Homebrew hints are not
+  # reachable in the sandbox).
+  vulkanHeaders = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "Vulkan-Headers";
+    tag = "v1.4.357";
+    hash = "sha256-tAYvYx/Mqvf/I177xmx7oLZVc7S7GK3MArY3i+FCYuw=";
+  };
+
+  # The shader translator (Maxwell -> SPIR-V), built instead of at first run.
+  shaders = import ./shaders.nix {
+    inherit
+      lib
+      buildDotnetModule
+      dotnetCorePackages
+      fetchzip
+      patch
+      src
+      version
+      ;
+  };
+
+  # Everything that stage would otherwise download or pip-install.
+  tools = import ./tools.nix {
+    inherit
+      lib
+      stdenv
+      src
+      version
+      imgui
+      shaders
+      ;
+    python = python;
+    inherit cmake ninja;
+    dotnet = dotnetCorePackages.runtime_10_0;
+    ryubing = fetchzip {
+      url = "https://git.ryujinx.app/projects/Ryubing/archive/a82350bb774f70fcbd41c9987bf67a3775409963.tar.gz";
+      hash = "sha256-PrfT+5BKYIe4+3xRkQtIBloF4r20jXdepBJlyNqJS9I=";
+    };
+    inherit vulkanHeaders;
+    zigArchive =
+      if zigArchives ? ${stdenv.hostPlatform.system} then
+        fetchurl zigArchives.${stdenv.hostPlatform.system}
+      else
+        null;
+  };
+
   # CMake FetchContent dependencies are staged here so configuration stays offline.
   imgui = fetchFromGitHub {
     owner = "ocornut";
@@ -68,14 +184,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "projectdodo";
-  version = "0.12.1-unstable-2026-12-01";
-
-  src = fetchFromGitHub {
-    owner = "Nycolazs";
-    repo = "ProjectDodo";
-    rev = "d614b8d9f9c6a7d6b1ad5a6b074f4a84f285d679";
-    hash = "sha256-knPrJjdQmYws6ATbd59aSB2duirfY+9ckcOu+gXx/oI=";
-  };
+  inherit version src;
 
   nativeBuildInputs = [
     cmake
@@ -125,19 +234,49 @@ stdenv.mkDerivation (finalAttrs: {
     "-DNX_GAME=acnh"
     "-DNX_IMGUI_DIR=${imgui}"
     "-DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls}"
-    "-DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd}/build/cmake"
+    # FetchContent looks for build/cmake (SOURCE_SUBDIR) inside this.
+    "-DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd}"
     "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross}"
     "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
     "-DCMAKE_BUILD_TYPE=Release"
+  ]
+  ++ lib.optionals withPlayer [
+    "-DNX_GAME_FROM_FOLDER=ON"
+    "-DNX_VULKAN_INCLUDE=${vulkanHeaders}/include"
   ];
 
-  # Only the launcher is built: the game's executable needs the user's own
-  # recompiled game code, so it cannot be built in a Nix build.
+  # The player built here is the release's: the game's own code (the recompiled
+  # modules) is not part of it, it loads the prepared game folder's library
+  # (game/<platform>/libacnh_game.*) instead. So no game data is needed to
+  # build, and `projectdodo-launcher` can leave it out and build the game at the
+  # player's machine from their own dump.
   buildPhase = ''
     runHook preBuild
-    cmake --build . --target acnhrecomp_launcher
+    cmake --build . --target acnhrecomp_launcher acnh_prepare ${lib.optionalString withPlayer "acnh"}
     runHook postBuild
   '';
+
+  # The game renders through Vulkan: MoltenVK on macOS (there is no system
+  # libvulkan to dlopen), the host's own driver on Linux.
+  wrapperFlags =
+    lib.optionals stdenv.hostPlatform.isDarwin [
+      "--prefix"
+      "DYLD_LIBRARY_PATH"
+      ":"
+      (lib.makeLibraryPath [
+        pkgs.vulkan-loader
+        pkgs.moltenvk
+      ])
+      "--set-default"
+      "VK_DRIVER_FILES"
+      "${pkgs.moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json"
+    ]
+    ++ lib.optionals stdenv.hostPlatform.isLinux [
+      "--prefix"
+      "LD_LIBRARY_PATH"
+      ":"
+      (lib.makeLibraryPath [ pkgs.vulkan-loader ])
+    ];
 
   installPhase = ''
     runHook preInstall
@@ -146,15 +285,49 @@ stdenv.mkDerivation (finalAttrs: {
     # repository tree with it (no game files exist in it).
     mkdir -p "$out/share/acnhrecomp" "$out/libexec"
     cp -R ${finalAttrs.src}/. "$out/share/acnhrecomp/"
+    chmod -R u+w "$out/share/acnhrecomp"
+
+    # The setup's tools stage, pre-staged: its venv and Python packages, the
+    # third-party archives it fetches, the built shader translator and zig. The
+    # setup skips a stage whose output is already there, so the first run needs
+    # no network for these.
+    cp -R ${tools}/private "$out/share/acnhrecomp/"
+    ${lib.optionalString (zigArchives ? ${stdenv.hostPlatform.system}) ''
+      cp -R ${tools}/tools/zig "$out/share/acnhrecomp/tools/zig"
+    ''}
 
     install -Dm755 acnhrecomp_launcher "$out/libexec/acnhrecomp_launcher"
+    # The command line preparation looks for its tools beside itself (the
+    # launcher's copy is in libexec/tools); point it at the same ones.
+    install -Dm755 acnh_prepare "$out/libexec/acnh_prepare"
+    makeWrapper "$out/libexec/acnh_prepare" "$out/bin/acnh_prepare" \
+      --add-flags "--shader-tool ${tools}/tools/shaders/spirv_harness ${
+        lib.optionalString (zigArchives ? ${stdenv.hostPlatform.system}) "--zig ${tools}/tools/zig/zig"
+      }"
+
+    # The preparation looks for its tools beside the launcher executable
+    # (launcher/prepare_job.cpp: prepare_tools), which is libexec here.
+    mkdir -p "$out/libexec/tools"
+    ${lib.optionalString (zigArchives ? ${stdenv.hostPlatform.system}) ''
+      ln -s ${tools}/tools/zig "$out/libexec/tools/zig"
+    ''}
+    ln -s ${tools}/tools/shaders "$out/libexec/tools/shaders"
+    ${lib.optionalString withPlayer ''
+      # The player beside the launcher (launcher/files.cpp: player_beside): with
+      # one there, a prepared game folder is played as it is, and the setup's
+      # 5 CPU-hour compile never runs.
+      install -Dm755 acnh "$out/libexec/acnh"
+    ''}
     makeWrapper "$out/libexec/acnhrecomp_launcher" "$out/bin/acnhrecomp" \
+      ${lib.escapeShellArgs finalAttrs.wrapperFlags} \
       --run '
         state="''${ACNH_RECOMP_STATE:-''${XDG_DATA_HOME:-$HOME/.local/share}/acnhrecomp/src}"
         mkdir -p "$state"
         cp -Rf "${placeholder "out"}/share/acnhrecomp/." "$state"/
         chmod -R u+w "$state"
         export ACNH_RECOMP_SOURCE_DIR="$state"
+        export NX_LAUNCHER_ZIG="''${NX_LAUNCHER_ZIG:-$state/tools/zig/zig}"
+        export NX_LAUNCHER_SHADER_TOOL="''${NX_LAUNCHER_SHADER_TOOL:-$state/tools/shaders/spirv_harness}"
         if [[ -n "''${PROJECTDODO_BASE_NSP:-}" ]]; then
           : "''${PROJECTDODO_KEYS:?Set PROJECTDODO_KEYS to prod.keys or its containing directory}"
           game="$state/nsp-extracted"
@@ -192,7 +365,9 @@ stdenv.mkDerivation (finalAttrs: {
       } \
       --prefix PATH : ${
         lib.makeBinPath [
-          python3
+          python
+          clang
+          dotnetCorePackages.sdk_10_0
           curl
           git
           gnutar
@@ -229,9 +404,11 @@ stdenv.mkDerivation (finalAttrs: {
     description = "Native Animal Crossing: New Horizons recompilation launcher";
     longDescription = ''
       Project Dodo is a native recompilation of Animal Crossing: New Horizons.
-      This package builds its launcher from source. The launcher can prepare a
-      playable build from the user's own extracted game files; game-derived
-      code is generated locally by the launcher and is not included here.
+      This package builds its launcher, its player and its game-folder
+      preparation from source. The game's own recompiled code and data come
+      from the user's own dump: the launcher prepares them locally into a game
+      folder, which the player built here runs; nothing derived from the game
+      is included in this package or built by Nix.
     '';
     homepage = "https://github.com/Nycolazs/ProjectDodo";
     changelog = "https://github.com/Nycolazs/ProjectDodo/commits/main";
