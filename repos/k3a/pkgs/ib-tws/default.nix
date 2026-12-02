@@ -29,12 +29,12 @@ in
 
 stdenv.mkDerivation rec {
   pname = "ib-tws";
-  version = "10.53.1a";
-  etagHash = "6e7dc40193d9f967cc736b5775eb1098";
+  version = "10.53.1b";
+  etagHash = "e618566bf8b0ad23d311566f80ee4fe5";
 
   src = fetchurl {
     url = "https://download2.interactivebrokers.com/installers/tws/latest-standalone/tws-latest-standalone-linux-x64.sh";
-    hash = "sha256-Hd0NWMWbmXBJ8c1uthFcBFwBVp+O1pp2Tdacy4pj340=";
+    hash = "sha256-jyD8oQN9FeDTGATUFzNneJcxAfmVCvdzkiqhbKy59pM=";
   };
 
   phases = [ "unpackPhase" "installPhase" "fixupPhase" ];
