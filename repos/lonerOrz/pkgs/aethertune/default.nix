@@ -11,17 +11,17 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "aethertune";
-  version = "0.12.0";
+  version = "0.12.1";
 
   # https://github.com/nevermore23274/AetherTune
   src = fetchFromGitHub {
     owner = "nevermore23274";
     repo = "AetherTune";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-oojRAsVe0wOQCHV19g9ZV2+QK7ibhy3ThroelF5PhxY=";
+    hash = "sha256-OD0M8lL2n4Adh0a/MseDJRpVy7RGkdGACjZGqKNaO0o=";
   };
 
-  cargoHash = "sha256-L8vnzYqc5cfd8Vv2n1zA59LJmCci/5BxEocxJxQjpTI=";
+  cargoHash = "sha256-FjCgI2GYlfw5soJA3ndyUZQswp3h+Q3/sfFONKihQf8=";
 
   # Skip tests on Darwin: reqwest's system-configuration feature panics in the sandbox, though they pass on Linux.
   doCheck = !stdenv.hostPlatform.isDarwin;
