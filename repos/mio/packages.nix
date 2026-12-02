@@ -200,9 +200,6 @@ exportedByName
     })
   );
 
-  #aria2-wrapped = pkgs.writeShellScriptBin "aria2" ''
-  #  ${pkgs.aria2}/bin/aria2c -s65536 -j65536 -x16 -k1M "$@"
-  #'';
   cider = pkgs.callPackage ./pkgs/cider {
     electron = electron_castlabs_38;
   };

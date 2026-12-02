@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  fetchzip,
   cmake,
   ninja,
   pkg-config,
@@ -16,17 +17,28 @@
   zstd,
   unzip,
   which,
-  nix-update-script,
+  nix,
+  nixfmt,
+  writeShellApplication,
 }:
 
 let
-  # The launcher downloads Dear ImGui at configure time when NX_IMGUI_DIR is
-  # unset; point it at a pinned copy instead so the build stays offline.
+  # CMake FetchContent dependencies are staged here so configuration stays offline.
   imgui = fetchFromGitHub {
     owner = "ocornut";
     repo = "imgui";
     tag = "v1.91.9";
     hash = "sha256-a9qmk7sN/ZZul5VvDoa11frblYDaZLcvfs/WQLZ2KJY=";
+  };
+
+  mbedtls = fetchzip {
+    url = "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.7/mbedtls-3.6.7.tar.bz2";
+    hash = "sha256-t1ZPeFA3ftKaEIaXQ7RXZEsiOAYK4KSSm55SFr9g17A=";
+  };
+
+  zstd = fetchzip {
+    url = "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz";
+    hash = "sha256-tNFWIT9ydfozB8dWcmTMuZLCQmQudTFJIkSr0aG7S44=";
   };
 
   # macOS configures the native Metal backend, whose SPIRV-Cross is fetched at
@@ -39,13 +51,13 @@ let
   };
 in
 stdenv.mkDerivation (finalAttrs: {
-  pname = "acnhrecomp";
-  version = "0.12.1";
+  pname = "projectdodo";
+  version = "0.12.1-unstable-2026-12-01";
 
   src = fetchFromGitHub {
     owner = "Nycolazs";
-    repo = "ACNHRecomp";
-    tag = "v${finalAttrs.version}";
+    repo = "ProjectDodo";
+    rev = "d614b8d9f9c6a7d6b1ad5a6b074f4a84f285d679";
     hash = "sha256-knPrJjdQmYws6ATbd59aSB2duirfY+9ckcOu+gXx/oI=";
   };
 
@@ -84,6 +96,8 @@ stdenv.mkDerivation (finalAttrs: {
   cmakeFlags = [
     "-DNX_GAME=acnh"
     "-DNX_IMGUI_DIR=${imgui}"
+    "-DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls}"
+    "-DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd}/build/cmake"
     "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross}"
     "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
     "-DCMAKE_BUILD_TYPE=Release"
@@ -133,18 +147,29 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  passthru.updateScript = nix-update-script { };
+  passthru.updateScript = writeShellApplication {
+    name = "update-projectdodo";
+    runtimeInputs = [
+      git
+      nix
+      nixfmt
+      python3
+    ];
+    text = ''
+      python3 ${./update.py}
+    '';
+  };
 
   meta = {
-    description = "Native PC port of Animal Crossing: New Horizons (launcher)";
+    description = "Native Animal Crossing: New Horizons recompilation launcher";
     longDescription = ''
-      ACNHRecomp is a native recompilation of Animal Crossing: New Horizons.
-      This package builds the from-source launcher, which prepares the game
-      from the user's own extracted game files; the game's recompiled code is
-      not included and cannot be built without those files.
+      Project Dodo is a native recompilation of Animal Crossing: New Horizons.
+      This package builds its launcher from source. The launcher can prepare a
+      playable build from the user's own extracted game files; game-derived
+      code is generated locally by the launcher and is not included here.
     '';
-    homepage = "https://github.com/Nycolazs/ACNHRecomp";
-    changelog = "https://github.com/Nycolazs/ACNHRecomp/releases/tag/v${finalAttrs.version}";
+    homepage = "https://github.com/Nycolazs/ProjectDodo";
+    changelog = "https://github.com/Nycolazs/ProjectDodo/commits/main";
     license = lib.licenses.gpl3Plus;
     mainProgram = "acnhrecomp";
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
