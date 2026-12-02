@@ -19,7 +19,7 @@ jobs:
       packages: ${{ steps.list.outputs.packages }}
     steps:
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
@@ -51,7 +51,7 @@ jobs:
         if: ${{ !inputs.package || inputs.package == matrix.package }}
         with:
           ssh-key: ${{ secrets.NUR_DEPLOY_KEY }}
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
         if: ${{ !inputs.package || inputs.package == matrix.package }}
         with:
           extra_nix_config: |
@@ -134,7 +134,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ssh-key: ${{ secrets.NUR_DEPLOY_KEY }}
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
