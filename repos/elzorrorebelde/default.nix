@@ -57,6 +57,9 @@ in
   bof-text-editor = pkgs.python3Packages.callPackage ./packages/bof-text-editor { };
   emi-extractor = pkgs.callPackage ./packages/emi-extractor { };
 
+  # Discord Rich Presence client for media servers
+  media-rpc = pkgs.callPackage ./packages/media-rpc { };
+
   # Costa Rica Firma Digital
   firma-digital-cr = pkgs.callPackage ./packages/firma-digital-cr {
     inherit (pkgs) buildFHSEnv;
