@@ -2,10 +2,10 @@
   {
     "adguard-adblocker" = buildMozillaXpiAddon {
       pname = "adguard-adblocker";
-      version = "5.5.4.55";
+      version = "5.6.2.9";
       addonId = "adguardadblocker@adguard.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5229923/adguard_adblocker-5.5.4.55.xpi";
-      sha256 = "937dd8130b119dd8fcaa1bf486452880e63a69b57047ba448d13fa1d75064cee";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5340686/adguard_adblocker-5.6.2.9.xpi";
+      sha256 = "a6c8b3af10ea295a57cd0c39c4f3b4a465ef89af34e7e5c7f2539e0b67ede6b4";
       meta = with lib;
       {
         homepage = "https://adguard.com/";
