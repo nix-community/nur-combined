@@ -23,14 +23,14 @@
 
 buildPythonPackage rec {
   pname = "modal";
-  version = "1.6.4";
+  version = "1.7.0";
 
   pyproject = true;
   pythonRelaxDeps = true;
 
   src = fetchPypi {
     inherit pname version;
-    sha256 = "sha256-PJS74nRE27HONjH3vlsW724hp7EmpIWm/rP81iNDq+Y=";
+    sha256 = "sha256-Mvnrs7Vf8Q/KaU3BDF6+u8g8LKyFJI9gQvOYeZd2LmY=";
   };
 
   build-system = [

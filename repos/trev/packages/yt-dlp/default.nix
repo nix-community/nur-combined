@@ -32,14 +32,14 @@
 
 buildPythonApplication rec {
   pname = "yt-dlp";
-  version = "2026.11.23-unstable-2026-11-24";
+  version = "2026.11.23-unstable-2026-12-02";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "yt-dlp";
     repo = "yt-dlp";
-    rev = "da452a569fb3d04091468d920f9b9e68512e0373";
-    hash = "sha256-nQdQm48lsICquIz+L1wkmWFn8fPLhW08coJIozQvgxM=";
+    rev = "971d8790d0001091ff10f65c575074073d837fa7";
+    hash = "sha256-G4nC/tdzASWl7CrQa2odBXtW3N9VqwsiCYqafJMBpQo=";
   };
 
   postPatch = ''
