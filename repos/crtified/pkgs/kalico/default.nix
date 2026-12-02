@@ -52,8 +52,12 @@ let
 where = ["."]
 include = ["klippy*"]
 
+# klippy loads these data files from its package directory at runtime
+# (e.g. temperature_sensors.cfg), so they must be part of the wheel.
 [tool.setuptools.package-data]
 "klippy.chelper" = ["*.c", "*.h"]
+"klippy.extras" = ["*.cfg"]
+"klippy.extras.display" = ["*.cfg"]
 TOML
 
       # Keep the prebuilt c_helper.so portable and reproducible instead of
