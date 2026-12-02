@@ -1,0 +1,46 @@
+diff --git a/apps/desktop/src/platform/linux/clipboard_file_offer.cpp b/apps/desktop/src/platform/linux/clipboard_file_offer.cpp
+index 2b2dbf9..66554a4 100644
+--- a/apps/desktop/src/platform/linux/clipboard_file_offer.cpp
++++ b/apps/desktop/src/platform/linux/clipboard_file_offer.cpp
+@@ -29,13 +29,12 @@ class FileMount : public clipboard_detail::FileSystem {
+     std::string path = (std::filesystem::temp_directory_path() / "crossdesk-paste-XXXXXX").string();
+     if (!mkdtemp(path.data())) return false;
+     directory_ = path;
+-    bool fuse3_available = false, fuse2_available = false;
++    bool fuse3_available = false;
+     mount_ = clipboard_detail::MountFuse3(*this, directory_, fuse3_available);
+-    if (!mount_) mount_ = clipboard_detail::MountFuse2(*this, directory_, fuse2_available);
+     if (!mount_) {
+-      error = fuse3_available || fuse2_available ? Clipboard::FileOfferError::MountFailed
+-                                               : Clipboard::FileOfferError::UnavailableRuntime;
+-      LOG_WARN("Clipboard file paste requires a working FUSE 2 or 3 runtime and mount permissions");
++      error = fuse3_available ? Clipboard::FileOfferError::MountFailed
++                              : Clipboard::FileOfferError::UnavailableRuntime;
++      LOG_WARN("Clipboard file paste requires a working FUSE 3 runtime and mount permissions");
+       return false;
+     }
+     for (size_t i = 0; i < offer_->entries().size(); ++i)
+diff --git a/apps/desktop/src/platform/linux/clipboard_fuse_mount.h b/apps/desktop/src/platform/linux/clipboard_fuse_mount.h
+index acb4bfc..bbc57e0 100644
+--- a/apps/desktop/src/platform/linux/clipboard_fuse_mount.h
++++ b/apps/desktop/src/platform/linux/clipboard_fuse_mount.h
+@@ -38,7 +38,6 @@ class FuseMount {
+ 
+ // UI thread only, with at most one active clipboard mount. A failed attempt
+ // does not cancel the shared promise, so the other backend may still be tried.
+-std::unique_ptr<FuseMount> MountFuse2(FileSystem& files, const std::string& path, bool& available);
+ std::unique_ptr<FuseMount> MountFuse3(FileSystem& files, const std::string& path, bool& available);
+ 
+ }  // namespace crossdesk::clipboard_detail
+diff --git a/apps/desktop/xmake/targets.lua b/apps/desktop/xmake/targets.lua
+index 5580c94..fdab873 100644
+--- a/apps/desktop/xmake/targets.lua
++++ b/apps/desktop/xmake/targets.lua
+@@ -685,7 +685,6 @@ function setup_targets()
+         elseif is_os("linux") then
+             add_files("apps/desktop/src/platform/linux/clipboard.cpp",
+                 "apps/desktop/src/platform/linux/clipboard_file_offer.cpp",
+-                "apps/desktop/src/platform/linux/clipboard_fuse2_mount.cpp",
+                 "apps/desktop/src/platform/linux/clipboard_fuse3_mount.cpp")
+             -- Only the FUSE headers are needed at build time. Load the runtime
+             -- dynamically so either installed major version can be used.

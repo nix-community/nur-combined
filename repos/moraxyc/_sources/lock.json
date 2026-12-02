@@ -261,6 +261,41 @@
       },
       "fingerprint": "sha256-klw1I8Gyyya7pGDq2zSPFRJN6KsZkHFPtsiYx0SS/YE="
     },
+    "crossdesk": {
+      "version": "1.7.8-1-20261201",
+      "rawVersion": "v1.7.8-1-20261201",
+      "date": "2026-12-01",
+      "src": {
+        "fetcher": "github",
+        "owner": "kunkundi",
+        "repo": "crossdesk",
+        "tag": "v1.7.8-1-20261201",
+        "hash": "sha256-P0QaF21q/T73mcxqUKs4C3VaNoZ+FXvn2osFFMAMlZA=",
+        "fetchSubmodules": true
+      },
+      "derived": {
+        "slintCargoHash": {
+          "hash": "sha256-kVLTb5uCxmBkF+ZgBeFPazT1hOOehqWWX5Sr/hUeWOY="
+        }
+      },
+      "artifacts": {
+        "deps.json": "crossdesk/deps.json"
+      },
+      "fingerprint": "sha256-bU4Cas00NdZ/68xMSh48hQffXiMpIqeZ/DZLt5oWC1M="
+    },
+    "crossdesk-server": {
+      "version": "1.1.43",
+      "rawVersion": "v1.1.43",
+      "date": "2026-12-02",
+      "src": {
+        "fetcher": "github",
+        "owner": "kunkundi",
+        "repo": "crossdesk-server",
+        "tag": "v1.1.43",
+        "hash": "sha256-ZX5UCXawN7SQ+pkFuE5GgZ2km5/hEbllMQQ0cEcNsAg="
+      },
+      "fingerprint": "sha256-lo9xzmauJSaOEBAj2trwtF0S7bdGbVwJXb4qrNjHESo="
+    },
     "dae": {
       "version": "2.1.3-unstable-2026-11-21",
       "rawVersion": "0d85246c7aec30ca02bf82fcae213587f162de5c",
@@ -1474,6 +1509,24 @@
         "composer.lock": "shlink/composer.lock"
       },
       "fingerprint": "sha256-Pg3VRKhseIRxIgWWFDz4ndppR+L18WmEmgxbb9bnzTg="
+    },
+    "slint-cpp": {
+      "version": "1.19.1",
+      "rawVersion": "v1.19.1",
+      "date": "2026-11-24",
+      "src": {
+        "fetcher": "github",
+        "owner": "slint-ui",
+        "repo": "slint",
+        "tag": "v1.19.1",
+        "hash": "sha256-HmJDDkG3PN2/vr4ws0751jDyC3gIuzSXE7AD7+l0s9M="
+      },
+      "derived": {
+        "cargoHash": {
+          "hash": "sha256-OIrdheq78tFsQkmGKIL19BXzcaXR+c5+Ht+NtaweA0Y="
+        }
+      },
+      "fingerprint": "sha256-iMudf0/D0gDdXZ2afqEvZz4FtbT33zklQRIKEljF8No="
     },
     "subconverter": {
       "version": "0-unstable-2026-07-08",

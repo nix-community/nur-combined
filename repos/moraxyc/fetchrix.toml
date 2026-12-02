@@ -142,6 +142,25 @@ kind = "npm-deps"
 strategy = "lockfile"
 sub_dir = "web"
 
+[packages.crossdesk]
+version = { source = "github-release", repo = "kunkundi/crossdesk" }
+transform = ["strip-v"]
+fetch = { type = "github", repo = "kunkundi/crossdesk", tag = "{version}", submodules = true }
+
+[packages.crossdesk.prepare]
+steps = [{ type = "hook", run = ["./pkgs/by-name/cr/crossdesk/prepare.py"] }]
+artifacts."deps.json" = { type = "json", path = "deps.json" }
+
+[packages.crossdesk.derive.slintCargoHash]
+strategy = "fod"
+attr = ".#crossdesk.fetchrix.withPins"
+select = "slint-cpp.cargoDeps.vendorStaging"
+
+[packages.crossdesk-server]
+version = { source = "github-release", repo = "kunkundi/crossdesk-server" }
+transform = ["strip-v"]
+fetch = { type = "github", repo = "kunkundi/crossdesk-server", tag = "{version}" }
+
 [packages.dae]
 version = { source = "git", url = "https://github.com/daeuniverse/dae.git", unstable = { stable = { source = "github-release", repo = "daeuniverse/dae" } } }
 transform = ["strip-v"]
@@ -739,6 +758,16 @@ artifacts."composer.lock" = { type = "file", path = "composer.lock" }
 strategy = "fod"
 attr = ".#shlink.fetchrix"
 select = "composerVendor"
+
+[packages.slint-cpp]
+version = { source = "github-release", repo = "slint-ui/slint" }
+transform = ["strip-v"]
+fetch = { type = "github", repo = "slint-ui/slint", tag = "{version}" }
+
+[packages.slint-cpp.derive.cargoHash]
+strategy = "fod"
+attr = ".#slint-cpp.fetchrix.withSource"
+select = "cargoDeps.vendorStaging"
 
 [packages.subconverter]
 version = { source = "git", url = "https://github.com/tindy2013/subconverter", unstable = { } }

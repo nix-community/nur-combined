@@ -1,0 +1,23 @@
+{
+  "concurrentqueue": {
+    "hash": "sha256-MkhlDme6ZwKPuRINhfpv7cxliI2GU3RmTfC6O0ke/IQ=",
+    "version": "1.0.4"
+  },
+  "httplib": {
+    "hash": "sha256-+VPebnFMGNyChM20q4Z+kVOyI/qDLQjRsaGS0vo8kDM=",
+    "version": "0.26.0"
+  },
+  "slint": {
+    "hash": "sha256-eK4endEQ6jlpfpe9gn96Rvl08SLhwoRCr64SRQcxS8A=",
+    "version": "1.17.1"
+  },
+  "svt-av1": {
+    "hash": "sha256-WS9awjnJV0ok6ePlLcpHPAr2gsZjbZcdFSDEmyx7vwk=",
+    "version": "3.0.2"
+  },
+  "tinyfiledialogs": {
+    "hash": "sha256-47DIsNa2h7w8iEqMRsW/JhohXCSqMNhqA54fs9LqENA=",
+    "rev": "776ad52d7b7057f330caa74f00e5e9d9eae85631",
+    "version": "3.15.1"
+  }
+}

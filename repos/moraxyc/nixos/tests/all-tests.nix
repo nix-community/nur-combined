@@ -8,6 +8,8 @@
   airtrail = callPackage ./airtrail.nix { };
   antigravity-claude-proxy = callPackage ./antigravity-claude-proxy.nix { };
   artex = callPackage ./artex.nix { };
+  crossdesk = callPackage ./crossdesk.nix { };
+  crossdesk-server = callPackage ./crossdesk-server.nix { };
   dell-idrac-fan-controller = callPackage ./dell-idrac-fan-controller.nix { };
   nvdriver = callPackage ./nvdriver.nix { };
   peerbanhelper = callPackage ./peerbanhelper.nix { };

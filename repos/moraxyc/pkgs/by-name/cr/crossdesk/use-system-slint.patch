@@ -1,0 +1,29 @@
+diff --git a/apps/desktop/xmake/rules/slint.lua b/apps/desktop/xmake/rules/slint.lua
+index 1e589cc..e1b9191 100644
+--- a/apps/desktop/xmake/rules/slint.lua
++++ b/apps/desktop/xmake/rules/slint.lua
+@@ -41,9 +41,7 @@ rule("slint")
+         import("core.tools.gcc.parse_deps", {alias = "parse_deps"})
+         import("utils.progress")
+ 
+-        local package = assert(target:pkg("slint"), "the slint package is required by this target")
+-        local compiler = path.join(package:installdir(), "bin",
+-            is_host("windows") and "slint-compiler.exe" or "slint-compiler")
++        local compiler = assert(os.getenv("SLINT_COMPILER"), "SLINT_COMPILER is not set")
+         local outputs = target:data("slint.outputs")[sourcefile]
+         local depfile = outputs.header .. ".d"
+         -- Slint writes the -o path literally into each generated #include.
+diff --git a/apps/desktop/xmake/targets.lua b/apps/desktop/xmake/targets.lua
+index 5580c94..9539e0a 100644
+--- a/apps/desktop/xmake/targets.lua
++++ b/apps/desktop/xmake/targets.lua
+@@ -20,6 +20,9 @@ function setup_targets()
+         "CROSSDESK_VERSION_NUMERIC=" .. table.concat(version_parts, ","))
+ 
+     local function copy_slint_runtime(target)
++        if os.getenv("SLINT_COMPILER") then
++            return
++        end
+         if not target:is_plat("windows", "linux") and
+             not (target:is_plat("macosx") and target:name() == "crossdesk") then
+             return
