@@ -19,14 +19,14 @@
 }:
 buildPythonApplication rec {
   pname = "wopiserver";
-  version = "11.6.0";
+  version = "11.7.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "cs3org";
     repo = pname;
     rev = "v${version}";
-    hash = "sha256-sYDoh0/PPxd8XTA9pc8mqks4JOBCt57CbGqjf0qxxSE=";
+    hash = "sha256-d53q4ROx9D/+xiLq+PgOEEPhJ6bzpfs6qwNEugiBfuo=";
   };
 
   postPatch =
