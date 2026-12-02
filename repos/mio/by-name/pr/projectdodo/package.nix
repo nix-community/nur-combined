@@ -20,6 +20,7 @@
   nix,
   nixfmt,
   writeShellApplication,
+  gameFolder ? null,
 }:
 
 let
@@ -89,6 +90,18 @@ stdenv.mkDerivation (finalAttrs: {
       --replace-fail \
         'starts.push_back(NX_LAUNCHER_SOURCE_DIR);' \
         'if (const char* override = std::getenv("ACNH_RECOMP_SOURCE_DIR")) starts.push_back(override); starts.push_back(NX_LAUNCHER_SOURCE_DIR);'
+    substituteInPlace launcher/pages.cpp \
+      --replace-fail \
+        'bool g_express = false;' \
+        'bool g_express = false; bool g_game_argument = false;'
+    substituteInPlace launcher/pages.cpp \
+      --replace-fail \
+        'if (std::string g = s.get("files.game"); is_dir(g)) set_item(g_game, Kind::Game, g);' \
+        'if (const char* game = std::getenv("PROJECTDODO_GAME_FOLDER"); game && is_dir(game)) set_item(g_game, Kind::Game, game), g_game_argument = true; else if (std::string g = s.get("files.game"); is_dir(g)) set_item(g_game, Kind::Game, g);'
+    substituteInPlace launcher/pages.cpp \
+      --replace-fail \
+        'if (g_express) pick(kPickGame);' \
+        'if (g_express) { if (g_game_argument) express_continue(); else pick(kPickGame); }'
   '';
 
   env.NX_RELEASE_VERSION = "v${finalAttrs.version}";
@@ -128,6 +141,11 @@ stdenv.mkDerivation (finalAttrs: {
         chmod -R u+w "$state"
         export ACNH_RECOMP_SOURCE_DIR="$state"
       ' \
+      ${
+        lib.optionalString (gameFolder != null) ''
+          --set PROJECTDODO_GAME_FOLDER ${lib.escapeShellArg (toString gameFolder)} \
+        ''
+      } \
       --prefix PATH : ${
         lib.makeBinPath [
           python3
@@ -147,6 +165,8 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
+  # A supplied dump selects Project Dodo's first-run express setup path; leaving
+  # this unset keeps the upstream file-selection flow.
   passthru.updateScript = writeShellApplication {
     name = "update-projectdodo";
     runtimeInputs = [
