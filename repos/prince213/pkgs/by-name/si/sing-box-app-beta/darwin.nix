@@ -15,14 +15,14 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   inherit pname;
-  version = "1.15.0-alpha.15";
+  version = "1.15.0-alpha.16";
 
   __structuredAttrs = true;
   strictDeps = true;
 
   src = fetchurl {
     url = "https://github.com/SagerNet/sing-box/releases/download/v${finalAttrs.version}/SFM-${finalAttrs.version}-Universal.pkg";
-    hash = "sha256-W2mUkAMhYEeN5uSgO9fI2Qnqr0v0EGo/WQ4TI3Hfxms=";
+    hash = "sha256-zUCjqX9AOC3/C7baL7yu+ZOptPozT/cCPL2VxLFT6Fs=";
   };
 
   nativeBuildInputs = [
