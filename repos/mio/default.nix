@@ -42,6 +42,9 @@ else
       fetchurlAria2 = pkgs.callPackage ./by-name/fe/fetchurlAria2/package.nix {
         aria2 = aria2-wrapped;
       };
+      fetchtorrent-aria2 = pkgs.callPackage ./by-name/fe/fetchtorrent-aria2/package.nix {
+        aria2 = aria2-wrapped;
+      };
       caddy =
         let
           # Table mapping NixOS version + Caddy version + Go version to plugins hash

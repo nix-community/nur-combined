@@ -7,5 +7,7 @@ nurl.overrideAttrs (prevAttrs: {
     ./0003-store-safe-name-for-fetchurl.patch
     ./0004-file-name-from-content-disposition-or-redirect.patch
     ./0005-probe-as-a-browser.patch
+    ./0006-github-raw-urls-use-fetchurl.patch
+    ./0007-bound-fetchurl-name-length.patch
   ];
 })

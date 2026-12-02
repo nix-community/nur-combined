@@ -1,0 +1,27 @@
+diff --git a/src/fetcher/url.rs b/src/fetcher/url.rs
+--- a/src/fetcher/url.rs
++++ b/src/fetcher/url.rs
+@@ -28,4 +28,9 @@
+-        Ok(match path_name(url.as_str()) {
+-            Some(base) => store_safe(base),
+-            None => response_name(url).or_else(|| Some("download".to_owned())),
+-        })
++        let base = path_name(url.as_str());
++        let name = match base {
++            Some(base) if base.len() > MAX_STORE_NAME_LENGTH => {
++                response_name(url).or_else(|| Some("download".to_owned()))
++            }
++            Some(base) => return Ok(store_safe(base)),
++            None => response_name(url).or_else(|| Some("download".to_owned())),
++        };
++        Ok(name.map(bounded_store_name))
+@@ -42,1 +47,8 @@
+ // The last segment of the URL's path, or nothing when the path is empty.
++// Nix store names are limited to 211 bytes.
++const MAX_STORE_NAME_LENGTH: usize = 211;
++
++fn bounded_store_name(name: String) -> String {
++    sanitise(name).chars().take(MAX_STORE_NAME_LENGTH).collect()
++}
++
++

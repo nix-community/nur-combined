@@ -1,0 +1,12 @@
+diff --git a/src/main.rs b/src/main.rs
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -117,6 +117,9 @@ fn main() -> Result<()> {
+
+         (None, ..) if is_archive(path) => Fetchzip.into(),
+
++        // GitHub raw URLs point to individual files, not repository snapshots.
++        (None, Some("github.com"), _) if path.split('/').any(|segment| segment == "raw") => Fetchurl.into(),
++
+         // low priority
+         (Some(FetcherFunction::BuiltinsFetchGit), ..) => BuiltinsFetchGit.into(),
