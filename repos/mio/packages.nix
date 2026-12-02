@@ -34,6 +34,12 @@ let
     in
     (lib.mapAttrs (_: packagePath: self.callPackage packagePath { }) packageFiles)
     // {
+      aria2-wrapped = self.callPackage ./by-name/ar/aria2-wrapped/package.nix {
+        aria2 = self.aria2_patched;
+      };
+      fetchurlAria2 = self.callPackage ./by-name/fe/fetchurlAria2/package.nix {
+        aria2 = self.aria2-wrapped;
+      };
       nixpkgs_pkgs = pkgs;
       mkCutefishDerivation = self.callPackage ./pkgs/desktops/cutefish/mk.nix { };
       ocamlPackages =
