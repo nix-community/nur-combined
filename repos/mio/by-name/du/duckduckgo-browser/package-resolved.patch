@@ -1,0 +1,41 @@
+--- a/macOS/DuckDuckGo-macOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
++++ b/macOS/DuckDuckGo-macOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+@@ -1,5 +1,5 @@
+ {
+-  "originHash" : "55ca03b64d9d009159497c5b32a3677c36b213abaaad94e2a0085a7c2ca14017",
++  "originHash" : "afa53c99a98b377fb8492619106d6331f76c2a7b6306a16350d8ed64864dbb99",
+   "pins" : [
+     {
+       "identity" : "apple-toolbox",
+@@ -179,15 +179,6 @@
+       "state" : {
+         "revision" : "4fb9e7cbb4b8f5a7354005db39447f570d6b3e19",
+         "version" : "1.7.3"
+-      }
+-    },
+-    {
+-      "identity" : "swift-issue-reporting",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/pointfreeco/swift-issue-reporting",
+-      "state" : {
+-        "revision" : "75b000cea2ca6d7527a57e1b9cc0bdf21a9abe9f",
+-        "version" : "2.1.1"
+       }
+     },
+     {
+@@ -254,6 +245,15 @@
+       }
+     },
+     {
++      "identity" : "xctest-dynamic-overlay",
++      "kind" : "remoteSourceControl",
++      "location" : "https://github.com/pointfreeco/xctest-dynamic-overlay",
++      "state" : {
++        "revision" : "d9308ad679143c26a30dec52daefe82f54af2b82",
++        "version" : "1.13.1"
++      }
++    },
++    {
+       "identity" : "zipfoundation",
+       "kind" : "remoteSourceControl",
+       "location" : "https://github.com/weichsel/ZIPFoundation.git",

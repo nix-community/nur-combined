@@ -32,19 +32,27 @@ stdenvNoCC.mkDerivation {
     makeBinaryWrapper
     unzip
   ];
-  patches = [ ./offline-llama.patch ];
-  sourceRoot = "source/macOS";
+  patches = [
+    ./offline-llama.patch
+    ./package-resolved.patch
+    ./xcode-sdk-compat.patch
+  ];
+  sourceRoot = "source";
   dontConfigure = true;
   dontFixup = true;
 
   buildPhase = ''
     runHook preBuild
+    cd macOS
     export HOME="$TMPDIR/home"
     mkdir -p "$HOME" "$TMPDIR/swiftpm-cache"
     export CFFIXED_USER_HOME="$HOME"
     export CLANG_MODULE_CACHE_PATH="$TMPDIR/clang-module-cache"
     export SWIFTPM_SANDBOX=0
     export XBS_DISABLE_SANDBOXED_BUILDS=1
+    # Upstream's assertion supports this CI override for older Xcode toolchains.
+    export GITHUB_ACTIONS=true
+    export CI_XCODE_VERSION="$(/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -version | /usr/bin/awk '/^Xcode / { print $2 }')"
     export LLAMA_CPP_ARCHIVE=${llamaCppArchive}
     ${xcodeSandbox.developerDir}
     "$DEVELOPER_DIR/usr/bin/xcodebuild" \

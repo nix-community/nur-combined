@@ -18,10 +18,12 @@
   pkg-config,
   git,
   coreutils,
+  libarchive,
   makeWrapper,
   llvmPackages_23,
   simde,
   gameExecutable ? null,
+  gameISO ? null,
   gtk3,
   webkitgtk_4_1,
   wrapGAppsHook3,
@@ -149,6 +151,7 @@ let
     pkg-config
     git
     coreutils
+    libarchive
     makeWrapper
     nodejs
     npmHooks.npmConfigHook
@@ -187,25 +190,38 @@ stdenv.mkDerivation {
   dontConfigure = true;
 
   preBuild = ''
-    if [ -z ${
+    game_executable=${
       lib.escapeShellArg (if gameExecutable == null then "" else toString gameExecutable)
-    } ]; then
-      echo "Downhill Revived needs the extracted USA game executable SCUS_971.77." >&2
-      echo "Build with: nix build .#downhill-revived --impure --arg gameExecutable /path/to/SCUS_971.77" >&2
+    }
+    game_iso=${lib.escapeShellArg (if gameISO == null then "" else toString gameISO)}
+    if [ -n "$game_executable" ] && [ -n "$game_iso" ]; then
+      echo "Set only one of gameExecutable or gameISO." >&2
       exit 1
     fi
-    test -f ${
-      lib.escapeShellArg (if gameExecutable == null then "/dev/null" else toString gameExecutable)
-    }
-    test "$(sha1sum ${
-      lib.escapeShellArg (if gameExecutable == null then "/dev/null" else toString gameExecutable)
-    } | cut -d \" \" -f 1)" = "4e25a222ad8a475b5d26c2e928e90b5f2b7075eb" || { echo "SCUS_971.77 is not the expected USA executable" >&2; exit 1; }
+    if [ -z "$game_executable" ] && [ -z "$game_iso" ]; then
+      echo "Downhill Revived needs the extracted USA game executable or its disc ISO." >&2
+      echo "Use --arg gameExecutable /path/to/SCUS_971.77 or --arg gameISO /path/to/game.iso." >&2
+      exit 1
+    fi
+    mkdir -p iso
+    game_hash=4e25a222ad8a475b5d26c2e928e90b5f2b7075eb
+    if [ -n "$game_executable" ]; then
+      test -f "$game_executable" || { echo "Game executable does not exist: $game_executable" >&2; exit 1; }
+      test "$(sha1sum "$game_executable" | cut -d " " -f 1)" = "$game_hash" || { echo "SCUS_971.77 is not the expected USA executable" >&2; exit 1; }
+      cp "$game_executable" iso/SCUS_971.77
+    else
+      test -f "$game_iso" || { echo "Game ISO does not exist: $game_iso" >&2; exit 1; }
+      disc_file=$(bsdtar -tf "$game_iso" 2>/dev/null | awk '{ n = split($0, parts, "/"); if (tolower(parts[n]) == "scus_971.77") { print; exit } }') || true
+      if [ -z "$disc_file" ]; then
+        echo "Game ISO does not contain SCUS_971.77." >&2
+        exit 1
+      fi
+      bsdtar -xOf "$game_iso" "$disc_file" > iso/SCUS_971.77
+      test "$(sha1sum iso/SCUS_971.77 | cut -d " " -f 1)" = "$game_hash" || { echo "SCUS_971.77 in the ISO is not the expected USA executable" >&2; exit 1; }
+    fi
     export DHD_DEVCACHES="$TMPDIR/devcaches"
-    mkdir -p iso "$DHD_DEVCACHES/downloads"
+    mkdir -p "$DHD_DEVCACHES/downloads"
     cp ${sdlSource} "$DHD_DEVCACHES/downloads/SDL3-3.4.18.tar.gz"
-    cp ${
-      lib.escapeShellArg (if gameExecutable == null then "/dev/null" else toString gameExecutable)
-    } iso/SCUS_971.77
     export WASI_SYSROOT="${wasiSysroot}"
     export WABT_DIR="${wabt}"
     export SIMDE_DIR="${simde}/include"

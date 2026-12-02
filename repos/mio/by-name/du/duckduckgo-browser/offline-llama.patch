@@ -1,6 +1,6 @@
-diff --git a/scripts/embed_llama_framework.sh b/scripts/embed_llama_framework.sh
---- a/scripts/embed_llama_framework.sh
-+++ b/scripts/embed_llama_framework.sh
+diff --git a/macOS/scripts/embed_llama_framework.sh b/macOS/scripts/embed_llama_framework.sh
+--- a/macOS/scripts/embed_llama_framework.sh
++++ b/macOS/scripts/embed_llama_framework.sh
 @@ -35,2 +35,2 @@
 -	echo "Downloading llama.cpp ${LLAMA_TAG}"
 -	curl --fail --location --silent --show-error --retry 3 --output "${zip_path}" "${LLAMA_ZIP_URL}"
