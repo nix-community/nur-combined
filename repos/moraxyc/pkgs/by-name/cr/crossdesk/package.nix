@@ -1,9 +1,12 @@
 {
   lib,
+  config,
   stdenv,
   callPackages,
   sources,
   source ? sources.crossdesk,
+  cudaSupport ? config.cudaSupport,
+  cudaPackages,
 
   xmake,
   pkg-config,
@@ -50,6 +53,10 @@
   wayland,
   zlib,
 }:
+
+assert lib.assertMsg (
+  cudaSupport -> stdenv.hostPlatform.isx86_64
+) "crossdesk: CUDA support is only available on x86_64-linux";
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "crossdesk";
@@ -113,6 +120,9 @@ stdenv.mkDerivation (finalAttrs: {
     spdlog
     zlib
   ]
+  ++ lib.optionals cudaSupport [
+    cudaPackages.cuda_cudart
+  ]
   ++ map (name: finalAttrs.passthru.${name}) [
     "libdatachannel'"
     "libnice'"
@@ -138,14 +148,16 @@ stdenv.mkDerivation (finalAttrs: {
     export NIX_CFLAGS_COMPILE
 
     xmake global --network=private
-    xmake config \
-      --mode=release \
-      --yes \
-      --verbose \
-      --CROSSDESK_VERSION=${finalAttrs.version} \
-      --USE_CUDA=false \
-      --USE_DRM=true \
-      --USE_WAYLAND=true
+    xmake config --yes --verbose ${
+      lib.cli.toCommandLineShellGNU { explicitBool = true; } {
+        mode = "release";
+        CROSSDESK_VERSION = finalAttrs.version;
+        USE_CUDA = cudaSupport;
+        USE_DRM = true;
+        USE_WAYLAND = true;
+        CUDA_DIR = if cudaSupport then lib.getInclude cudaPackages.cuda_cudart else null;
+      }
+    }
 
     runHook postConfigure
   '';
