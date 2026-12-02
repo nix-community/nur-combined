@@ -1,5 +1,17 @@
 [
   {
+    "pname": "Azure.Core",
+    "version": "1.63.0",
+    "hash": "sha256-5nvFDrN8t3AHXz8CLHvVLxLtL2Kt8Gnd984Yu6Oknmk=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/azure.core/1.63.0/azure.core.1.63.0.nupkg"
+  },
+  {
+    "pname": "Azure.Monitor.OpenTelemetry.Exporter",
+    "version": "1.9.0",
+    "hash": "sha256-0Hvekx0v+O7urXakDl7n69jY5Ys939Oo8JpClYYOLEs=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/azure.monitor.opentelemetry.exporter/1.9.0/azure.monitor.opentelemetry.exporter.1.9.0.nupkg"
+  },
+  {
     "pname": "Dapper",
     "version": "2.1.86",
     "hash": "sha256-YKmosU8PHZPq0brGsX7iMFskpD0G+lz0jQtWNxdeRhY=",
@@ -73,15 +85,15 @@
   },
   {
     "pname": "Hex1b",
-    "version": "0.168.0",
-    "hash": "sha256-Deb0W6nZqfK7TCQTvQR5JKajYnoeWskPMWeLtAu0jbA=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/hex1b/0.168.0/hex1b.0.168.0.nupkg"
+    "version": "0.173.0",
+    "hash": "sha256-xN25rxWCHEfGq6t/DVhh249U+vGd4N9Cy3QoVq68OsU=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/hex1b/0.173.0/hex1b.0.173.0.nupkg"
   },
   {
     "pname": "Hex1b.Tool",
-    "version": "0.165.0",
-    "hash": "sha256-uD5TNIMeD4ySbAJQ59ogMiDAUfdTwFgp2B4F4xfdtw0=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/hex1b.tool/0.165.0/hex1b.tool.0.165.0.nupkg"
+    "version": "0.173.0",
+    "hash": "sha256-oi4QjSW9y+P3a3moQFmto0GwccSO6y2PJJArG+vcnHA=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/hex1b.tool/0.173.0/hex1b.tool.0.173.0.nupkg"
   },
   {
     "pname": "Humanizer.Core",
@@ -97,33 +109,39 @@
   },
   {
     "pname": "Microsoft.AspNetCore.Authentication.Certificate",
-    "version": "11.0.0-rc.3.26522.148",
-    "hash": "sha256-85Uv6br9pnx7zH12WRth9guWp56FuzXMxh/xnstYTEQ=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.aspnetcore.authentication.certificate/11.0.0-rc.3.26522.148/microsoft.aspnetcore.authentication.certificate.11.0.0-rc.3.26522.148.nupkg"
+    "version": "11.0.0",
+    "hash": "sha256-HCYwyb6CyA6JJz3jhQvoSNk3ar0HDRNcKG0k4b/rBKw=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.aspnetcore.authentication.certificate/11.0.0/microsoft.aspnetcore.authentication.certificate.11.0.0.nupkg"
   },
   {
     "pname": "Microsoft.AspNetCore.Authentication.OpenIdConnect",
-    "version": "11.0.0-rc.3.26522.148",
-    "hash": "sha256-aSx8JtyR4Uw3GGF6oHmcgaXt8fy9nGuiVD1FCNeUj/c=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.aspnetcore.authentication.openidconnect/11.0.0-rc.3.26522.148/microsoft.aspnetcore.authentication.openidconnect.11.0.0-rc.3.26522.148.nupkg"
+    "version": "11.0.0",
+    "hash": "sha256-J8J2/Vu4iLpedGJ/yPNew1Ch0ni1KYfLaVpvaGgza1I=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.aspnetcore.authentication.openidconnect/11.0.0/microsoft.aspnetcore.authentication.openidconnect.11.0.0.nupkg"
+  },
+  {
+    "pname": "Microsoft.Bcl.AsyncInterfaces",
+    "version": "10.0.10",
+    "hash": "sha256-5r0eu7pUUm+BaxoDeJ3FnL/J/z3WzoNKRbSATY8QOUI=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.bcl.asyncinterfaces/10.0.10/microsoft.bcl.asyncinterfaces.10.0.10.nupkg"
   },
   {
     "pname": "Microsoft.Bcl.Cryptography",
-    "version": "10.0.14",
-    "hash": "sha256-vHktb3/ZYpDI1zACE7ZD5PFIzMM1zj09imAcAy24u6Y=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.bcl.cryptography/10.0.14/microsoft.bcl.cryptography.10.0.14.nupkg"
+    "version": "11.0.0",
+    "hash": "sha256-i2JS9acXDvHB4wqvulGLSxMaXJGGu1dGU8ZBFkabhjE=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.bcl.cryptography/11.0.0/microsoft.bcl.cryptography.11.0.0.nupkg"
   },
   {
     "pname": "Microsoft.Data.Sqlite.Core",
-    "version": "10.0.14",
-    "hash": "sha256-3wgo44YaHgJAyaPsGJHNwZQs3Ee2HI0vs2ziVC8CsJI=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.data.sqlite.core/10.0.14/microsoft.data.sqlite.core.10.0.14.nupkg"
+    "version": "11.0.0",
+    "hash": "sha256-TOckD8u12+rCwnhKo5vx3uM0+J1oTsXTfeeu81RLPb4=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.data.sqlite.core/11.0.0/microsoft.data.sqlite.core.11.0.0.nupkg"
   },
   {
     "pname": "Microsoft.DotNet.Arcade.Sdk",
-    "version": "10.0.0-beta.26423.1",
-    "hash": "sha256-dtoGMoENvM1QeS22HFLpMhVtkPQq46Pg3xQs93qot4Y=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/1a5f89f6-d8da-4080-b15f-242650c914a8/nuget/v3/flat2/microsoft.dotnet.arcade.sdk/10.0.0-beta.26423.1/microsoft.dotnet.arcade.sdk.10.0.0-beta.26423.1.nupkg"
+    "version": "10.0.0-beta.26528.9",
+    "hash": "sha256-ionXpAl8WkYZliMh/ahJBmtBg6cjnHVwEBJ6yNsZlkI=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/1a5f89f6-d8da-4080-b15f-242650c914a8/nuget/v3/flat2/microsoft.dotnet.arcade.sdk/10.0.0-beta.26528.9/microsoft.dotnet.arcade.sdk.10.0.0-beta.26528.9.nupkg"
   },
   {
     "pname": "Microsoft.DotNet.GenAPI.Task",
@@ -133,21 +151,39 @@
   },
   {
     "pname": "Microsoft.DotNet.XliffTasks",
-    "version": "10.0.0-beta.26423.1",
-    "hash": "sha256-E2LJsmDCsW2fqnz0jd2bt9jYfIaqUMYCAEhtzjIRMXc=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/1a5f89f6-d8da-4080-b15f-242650c914a8/nuget/v3/flat2/microsoft.dotnet.xlifftasks/10.0.0-beta.26423.1/microsoft.dotnet.xlifftasks.10.0.0-beta.26423.1.nupkg"
+    "version": "10.0.0-beta.26528.9",
+    "hash": "sha256-MzmHAqVGeZPEW4LgfQypJ7o+mCk05aCsTJpYAKqxd2s=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/1a5f89f6-d8da-4080-b15f-242650c914a8/nuget/v3/flat2/microsoft.dotnet.xlifftasks/10.0.0-beta.26528.9/microsoft.dotnet.xlifftasks.10.0.0-beta.26528.9.nupkg"
   },
   {
     "pname": "Microsoft.FluentUI.AspNetCore.Components",
-    "version": "5.0.0",
-    "hash": "sha256-mYhwvSYZuHCVEktzUIzGkHyi++35AY91b9qrKvZslrM=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.fluentui.aspnetcore.components/5.0.0/microsoft.fluentui.aspnetcore.components.5.0.0.nupkg"
+    "version": "5.0.1",
+    "hash": "sha256-OHaUko7vcxwI2Q+LxoNQNkd1oW1+N4p5dvD6E7LqxvA=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.fluentui.aspnetcore.components/5.0.1/microsoft.fluentui.aspnetcore.components.5.0.1.nupkg"
   },
   {
     "pname": "Microsoft.FluentUI.AspNetCore.Components.Icons",
-    "version": "5.0.0",
-    "hash": "sha256-N5gKV6UeBZKtT8z9oKxOP+HsonvP60PvTUIOE9XghZA=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.fluentui.aspnetcore.components.icons/5.0.0/microsoft.fluentui.aspnetcore.components.icons.5.0.0.nupkg"
+    "version": "5.0.1",
+    "hash": "sha256-A3zOZJz6HodL91ZQ1mzVGkoq5rgWEApnXNSI+67sbro=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.fluentui.aspnetcore.components.icons/5.0.1/microsoft.fluentui.aspnetcore.components.icons.5.0.1.nupkg"
+  },
+  {
+    "pname": "Microsoft.Identity.Client",
+    "version": "4.90.0",
+    "hash": "sha256-8XdE+SDp+JDwkiypBpJWsTwcNa9PwfyoyyCsFAuzyM8=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.identity.client/4.90.0/microsoft.identity.client.4.90.0.nupkg"
+  },
+  {
+    "pname": "Microsoft.Identity.Client.Extensions.Msal",
+    "version": "4.90.0",
+    "hash": "sha256-Sqndia87sMlFcHV74M07dwKSNzeWfmhBdPbHk33B/AI=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.identity.client.extensions.msal/4.90.0/microsoft.identity.client.extensions.msal.4.90.0.nupkg"
+  },
+  {
+    "pname": "Microsoft.IdentityModel.Abstractions",
+    "version": "8.14.0",
+    "hash": "sha256-bkCuz1Wj56N+LHWLvHKLcCtIRqBK+3k5vD2qfB7xXKk=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/microsoft.identitymodel.abstractions/8.14.0/microsoft.identitymodel.abstractions.8.14.0.nupkg"
   },
   {
     "pname": "Microsoft.IdentityModel.Abstractions",
@@ -193,39 +229,51 @@
   },
   {
     "pname": "OpenTelemetry",
-    "version": "1.17.0",
-    "hash": "sha256-z68MFp4PEANJeJ3O0nTfJcWosZ4eZl7Y5T93wVYKdKA=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry/1.17.0/opentelemetry.1.17.0.nupkg"
+    "version": "1.18.0",
+    "hash": "sha256-r1jytFUP2GnoeiYru8qZDDpvWIA7eVU5j2GM+/wOASs=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry/1.18.0/opentelemetry.1.18.0.nupkg"
   },
   {
     "pname": "OpenTelemetry.Api",
-    "version": "1.17.0",
-    "hash": "sha256-r/Op/9OQhmL3H+XnkumD8BSdb6WwazolraVXCWDvfdA=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.api/1.17.0/opentelemetry.api.1.17.0.nupkg"
+    "version": "1.18.0",
+    "hash": "sha256-k0duyYLYxWzHWzxzjXQ95Kr3eW+kpu5AQOmHNBTgusY=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.api/1.18.0/opentelemetry.api.1.18.0.nupkg"
   },
   {
     "pname": "OpenTelemetry.Api.ProviderBuilderExtensions",
-    "version": "1.17.0",
-    "hash": "sha256-dAzEFnvUGs0BjQ0Dpxl6ird18yk9ur3djAFVZXJktGM=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.api.providerbuilderextensions/1.17.0/opentelemetry.api.providerbuilderextensions.1.17.0.nupkg"
+    "version": "1.18.0",
+    "hash": "sha256-0nrZ5F/t/EBuFoIF4G31CMoLjjjtJ0XwiVp2a++Ptu0=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.api.providerbuilderextensions/1.18.0/opentelemetry.api.providerbuilderextensions.1.18.0.nupkg"
   },
   {
     "pname": "OpenTelemetry.Exporter.OpenTelemetryProtocol",
-    "version": "1.17.0",
-    "hash": "sha256-VkJp58nhgmxB0Mbc2mMmOtyEQU6AE90tDpL+9AHtQ9Y=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.exporter.opentelemetryprotocol/1.17.0/opentelemetry.exporter.opentelemetryprotocol.1.17.0.nupkg"
+    "version": "1.18.0",
+    "hash": "sha256-4lywP0r7XDc9CC7DNAfXZ3ez7LVWvH/eS0wNWsOwtOU=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.exporter.opentelemetryprotocol/1.18.0/opentelemetry.exporter.opentelemetryprotocol.1.18.0.nupkg"
   },
   {
     "pname": "OpenTelemetry.Extensions.Hosting",
-    "version": "1.17.0",
-    "hash": "sha256-wesl30ehEO8aIf4kDRRE2iHkMKnv6Ox/4LyQdmtLBnc=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.extensions.hosting/1.17.0/opentelemetry.extensions.hosting.1.17.0.nupkg"
+    "version": "1.18.0",
+    "hash": "sha256-uIhH1HtU3Ycgt6ruH4ObgRkyPzDFaU4PO1CH2GiNUrk=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.extensions.hosting/1.18.0/opentelemetry.extensions.hosting.1.18.0.nupkg"
   },
   {
     "pname": "OpenTelemetry.Instrumentation.AspNetCore",
-    "version": "1.17.0",
-    "hash": "sha256-ydRp8bo5vnHkNzUUHl631WAwbl2d78jQRWXLVvL/QEs=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.instrumentation.aspnetcore/1.17.0/opentelemetry.instrumentation.aspnetcore.1.17.0.nupkg"
+    "version": "1.18.0",
+    "hash": "sha256-OjvhLGwJHWCCnjLdONuL6QIcpvAzDlb7/34G56QS3hk=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.instrumentation.aspnetcore/1.18.0/opentelemetry.instrumentation.aspnetcore.1.18.0.nupkg"
+  },
+  {
+    "pname": "OpenTelemetry.PersistentStorage.Abstractions",
+    "version": "1.1.1",
+    "hash": "sha256-yNtrbUCICxX2XHTHJ2L+pIHTvhSse2PPj5T+zieDAK8=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.persistentstorage.abstractions/1.1.1/opentelemetry.persistentstorage.abstractions.1.1.1.nupkg"
+  },
+  {
+    "pname": "OpenTelemetry.PersistentStorage.FileSystem",
+    "version": "1.1.1",
+    "hash": "sha256-3jBOvVyqHIuV078s7tCHFcbOi8XNJdcZcF3qPHoLzXY=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/opentelemetry.persistentstorage.filesystem/1.1.1/opentelemetry.persistentstorage.filesystem.1.1.1.nupkg"
   },
   {
     "pname": "PowerShell",
@@ -235,9 +283,9 @@
   },
   {
     "pname": "QRCoder",
-    "version": "1.7.0",
-    "hash": "sha256-sssSQBTHf1cUWNQYFEEJ8PRLs486ciDsXtrwL+ozZIU=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/qrcoder/1.7.0/qrcoder.1.7.0.nupkg"
+    "version": "1.8.0",
+    "hash": "sha256-UvOeFFxUZ/bddmDs6IamiYGDIfgxybE/CSpPyy5DMxI=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/qrcoder/1.8.0/qrcoder.1.8.0.nupkg"
   },
   {
     "pname": "Semver",
@@ -265,12 +313,6 @@
   },
   {
     "pname": "SQLitePCLRaw.core",
-    "version": "2.1.13",
-    "hash": "sha256-2T1ferP4ZMR3IqLZAEjDGhqsdD4VPYe59KB1ie4vna8=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/sqlitepclraw.core/2.1.13/sqlitepclraw.core.2.1.13.nupkg"
-  },
-  {
-    "pname": "SQLitePCLRaw.core",
     "version": "3.0.5",
     "hash": "sha256-dHa0uOBn2IxMtZijGJO1EQN7iOBcKNUk9LRDP+n2kEg=",
     "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/sqlitepclraw.core/3.0.5/sqlitepclraw.core.3.0.5.nupkg"
@@ -280,6 +322,12 @@
     "version": "3.0.5",
     "hash": "sha256-EMbT2qxDK7OC3aBsNeX3/8zjYYeSFBvZFlZSfwbvWyU=",
     "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/sqlitepclraw.provider.e_sqlite3/3.0.5/sqlitepclraw.provider.e_sqlite3.3.0.5.nupkg"
+  },
+  {
+    "pname": "System.ClientModel",
+    "version": "1.16.0",
+    "hash": "sha256-Qx5SEGy61i9NGIl/fqCT/dGWm9rGlGWBpBZ/fkJYd0Q=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/system.clientmodel/1.16.0/system.clientmodel.1.16.0.nupkg"
   },
   {
     "pname": "System.Drawing.Common",
@@ -295,8 +343,20 @@
   },
   {
     "pname": "System.IO.Hashing",
-    "version": "10.0.14",
-    "hash": "sha256-hpF7r7Y0xNBt1/B8X3RRQf6iIPZOE+dldoDoHaxo+UE=",
-    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/system.io.hashing/10.0.14/system.io.hashing.10.0.14.nupkg"
+    "version": "11.0.0",
+    "hash": "sha256-Af3vFimAmfT/MwFhFW616SRvjUdq/ZuwOUv8NKk3+qg=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/system.io.hashing/11.0.0/system.io.hashing.11.0.0.nupkg"
+  },
+  {
+    "pname": "System.Memory.Data",
+    "version": "10.0.10",
+    "hash": "sha256-KJo7jTjhlqNZrNoeqUs8CqEhD0+6FLBvdlWl+00S55o=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/system.memory.data/10.0.10/system.memory.data.10.0.10.nupkg"
+  },
+  {
+    "pname": "System.Security.Cryptography.ProtectedData",
+    "version": "4.5.0",
+    "hash": "sha256-Z+X1Z2lErLL7Ynt2jFszku6/IgrngO3V1bSfZTBiFIc=",
+    "url": "https://pkgs.dev.azure.com/dnceng/9ee6d478-d288-47f7-aacc-f6e6d082ae6d/_packaging/45bacae2-5efb-47c8-91e5-8ec20c22b4f8/nuget/v3/flat2/system.security.cryptography.protecteddata/4.5.0/system.security.cryptography.protecteddata.4.5.0.nupkg"
   }
 ]
