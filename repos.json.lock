@@ -702,11 +702,6 @@
             "sha256": "1gzin9i0q7c92mzbf84pjgacpkcjsyczlj7yps2ca91if26xb031",
             "url": "https://github.com/codgician/nur-packages"
         },
-        "colinsane": {
-            "rev": "e6b1e6bc39a0e905cb3ca92f11b7a24d19fee55e",
-            "sha256": "0r2gx9lnjym1xg92nw93capwn4w2na2vvxc360s63bhh2p80hpmy",
-            "url": "https://git.uninsane.org/colin/nix-files"
-        },
         "colorman": {
             "rev": "26215976a192e9f0e1366f414e801963951bfad1",
             "sha256": "0ppw5swkg0awp2vh439fp0msa4sf2p49fq9zrc47h93y90s2vihg",
@@ -1984,8 +1979,8 @@
             "url": "https://github.com/mzntori/nur-packages"
         },
         "mzwing": {
-            "rev": "bcb85e1168d1bcbae59b37cb4943ec1281ba4939",
-            "sha256": "0qmf9ps4nrcl72vgqqya5yfry900jgx8i1v61q3pyginrby5c77c",
+            "rev": "21df70bd50feaaedc003396eb89bf218e1d66be0",
+            "sha256": "0amp9sj8mmwn81n1330wi3y8vn5hl7yich8br192swwsh72ap5g3",
             "url": "https://github.com/mzwing/nur-packages"
         },
         "n1kolasM": {
