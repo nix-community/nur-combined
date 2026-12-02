@@ -9,15 +9,15 @@
 }:
 let
   pname = "gemini-cli-bin";
-  version = "0.71.1";
-  srcHash = "sha256-M4HOvYpYtDqxYf2TAtWx8JerLrAQJ4F26K/TUz0cmLw=";
-  npmDepsHash = "sha256-OUHMGAaZFKHKcexQ5A2i1+y9FQxhy12ULIPwNb7Uvkw=";
+  version = "0.72.0";
+  srcHash = "sha256-q5kUxZR90BOvqNjZF30pUPMUmgunohHcsup57pfzojY=";
+  npmDepsHash = "sha256-V69awsSTldaPnC86E29TPEjFrPg5hozGrzYDzE7jo5c=";
 
   src = runCommand "gemini-cli-src-with-lock" { } ''
     mkdir -p $out
     tar -xzf ${
       fetchurl {
-        url = "https://registry.npmjs.org/@google/gemini-cli/-/gemini-cli-0.71.1.tgz";
+        url = "https://registry.npmjs.org/@google/gemini-cli/-/gemini-cli-0.72.0.tgz";
         hash = "${srcHash}";
       }
     } -C $out --strip-components=1
