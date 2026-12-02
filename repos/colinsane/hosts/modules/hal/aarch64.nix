@@ -41,11 +41,11 @@ in
       user.colin = false;
     };
     sane.programs.firefox.config.addons.browserpass-extension.enable = false; # does not cross compile
-    sane.programs.git-cinnabar.enableFor = {
-      # does not cross compile (2026-06-10 - 2026-11-11)
-      system = false;
-      user.colin = false;
-    };
+    # sane.programs.git-cinnabar.enableFor = {
+    #   # does not cross compile (2026-06-10 - 2026-11-11)
+    #   system = false;
+    #   user.colin = false;
+    # };
     # sane.programs.git-lfs.enableFor = { system = false; user.colin = false; };  # does not cross compile (2026-06-26)
     sane.programs.lua-language-server.enableFor = {
       # lua neovim LSP: doesn't cross compile (2025-01-06 - 2026-09-02)
@@ -57,7 +57,7 @@ in
       system = false;
       user.colin = false;
     };
-    sane.programs.mercurial.enableFor.user.colin = false; # does not cross compile (2025-11-01 - 2026-11-11; unblocked)
+    # sane.programs.mercurial.enableFor.user.colin = false; # does not cross compile (2025-11-01 - 2026-11-11; unblocked)
     sane.programs.mesonlsp.enableFor = {
       # does not cross compile (2026-02-26 - 2026-11-11; unblocked)
       system = false;

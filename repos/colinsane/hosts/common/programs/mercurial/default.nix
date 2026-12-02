@@ -1,7 +1,10 @@
 { pkgs, ... }:
 {
   sane.programs.mercurial = {
-    packageUnwrapped = pkgs.mercurialFull;
+    packageUnwrapped = pkgs.mercurialFull.override {
+      # XXX(2026-12-01): guiSupport drags in `tk` -> doesn't cross compile
+      guiSupport = false;
+    };
     sandbox.wrapperType = "inplace"; # etc/mercurial/hgrc refers to hg python-path (to define an extension)
     suggestedPrograms = [
       "colordiff" # optional, for my hgrc aliases

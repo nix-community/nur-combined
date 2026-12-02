@@ -7,15 +7,15 @@
 }:
 buildNpmPackage (finalAttrs: {
   pname = "sidebery";
-  version = "5.6.1";
+  version = "5.7.0";
   src = fetchFromGitHub {
     owner = "mbnuqw";
     repo = "sidebery";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-s1ynCWDofd4vlTT4mfOXnQX4hoTgS2BgWzzy9MCg5Fg=";
+    hash = "sha256-FuHsqE8pFFe9rRF49Yih1IKsFXb8rlnjEhIJ9bQJ2JU=";
   };
 
-  npmDepsHash = "sha256-HkTuLkyvtzM6mPRedEeDhZqiVSuqWn2pSQlgz7ssYok=";
+  npmDepsHash = "sha256-od97cuHfhF0wFn9Zi+gBUWeZD1cacx2KnoAdQPh3gBU=";
 
   nativeBuildInputs = [
     wrapFirefoxAddonsHook
@@ -32,11 +32,7 @@ buildNpmPackage (finalAttrs: {
 
   extid = "{3c078156-979c-498b-8990-85f7987dd929}";
 
-  passthru.updateScript = nix-update-script {
-    extraArgs = [
-      "--generate-lockfile"
-    ];
-  };
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     homepage = "https://github.com/mbnuqw/sidebery";

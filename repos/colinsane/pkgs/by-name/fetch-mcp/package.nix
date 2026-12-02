@@ -1,49 +1,105 @@
 {
-  buildNpmPackage,
-  esbuild,
-  fetchFromGitHub,
   lib,
+  stdenv,
+  stdenvNoCC,
+  bun,
+  fetchFromGitHub,
+  makeWrapper,
+  nodejs,
   nix-update-script,
+  writableTmpDirAsHomeHook,
 }:
 
-buildNpmPackage {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "fetch-mcp";
-  version = "1.2.0";
+  version = "2.0.1";
 
   src = fetchFromGitHub {
     owner = "zcaceres";
     repo = "fetch-mcp";
-    rev = "1ddb1a59cb09a2d38e759f2d7a97829680cbe514";
-    hash = "sha256-1sds6oVjqSiZhgRGvY5/oS1PEGkJwHgBsV0u81O+2rQ=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-WzhYMiuHBEKfzS2WWeIc+N5aSHCIfjqrfSG/rdbsits=";
   };
 
-  npmDepsHash = "sha256-mTRHUL86HBXcdHieEwq8DB4GFFkTLv1dGpBE/A841xI=";
+  # Upstream is a bun project and ships only `bun.lock`; nixpkgs has no
+  # bun lockfile fetcher, so resolve the lockfile into a node_modules FOD.
+  node_modules = stdenvNoCC.mkDerivation {
+    pname = "${finalAttrs.pname}-node_modules";
+    inherit (finalAttrs) version src;
 
-  # lockfile generated using `npm install --package-lock-only`
+    nativeBuildInputs = [
+      bun
+      writableTmpDirAsHomeHook
+    ];
+
+    dontConfigure = true;
+
+    buildPhase = ''
+      runHook preBuild
+      export BUN_INSTALL_CACHE_DIR=$(mktemp -d)
+      bun install \
+        --cpu="*" \
+        --os="*" \
+        --libc="*" \
+        --frozen-lockfile \
+        --ignore-scripts \
+        --no-progress \
+        --production
+      runHook postBuild
+    '';
+
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out
+      cp -R node_modules $out/
+      runHook postInstall
+    '';
+
+    strictDeps = true;
+
+    outputHash = "sha256-+f8SD8Fll/cUm8OYvWiSC4TMj7ZBOP37875+sYr7Adc=";
+    outputHashAlgo = "sha256";
+    outputHashMode = "recursive";
+  };
+
+  nativeBuildInputs = [
+    bun
+    makeWrapper
+  ];
+
+  buildInputs = [
+    nodejs
+  ];
+
   postPatch = ''
-    cp ${./package-lock.json} package-lock.json
+    cp -R ${finalAttrs.node_modules}/node_modules .
   '';
 
-  nativeBuildInputs = [ esbuild ];
+  dontConfigure = true;
 
-  # Override the build to use esbuild instead of bun build
-  preBuild = ''
-    esbuild src/index.ts src/cli.ts \
-      --outdir=dist \
-      --platform=node \
-      --target=node18 \
-      --external:jsdom \
-      --external:@mozilla/readability \
-      --external:turndown \
-      --format=esm \
-      --bundle
+  buildPhase = ''
+    runHook preBuild
+    bun run build
+    runHook postBuild
   '';
 
-  # Skip the default npm build
-  dontNpmBuild = true;
+  installPhase = ''
+    runHook preInstall
+    mkdir -p $out/lib/node_modules/mcp-fetch-server $out/bin
+    cp -r dist package.json node_modules \
+      $out/lib/node_modules/mcp-fetch-server/
+    ln -s $out/lib/node_modules/mcp-fetch-server/dist/cli.js $out/bin/mcp-fetch
+    ln -s $out/lib/node_modules/mcp-fetch-server/dist/index.js $out/bin/mcp-fetch-server
+    runHook postInstall
+  '';
+
+  strictDeps = true;
 
   passthru.updateScript = nix-update-script {
-    extraArgs = [ "--generate-lockfile" ];
+    extraArgs = [
+      "--subpackage"
+      "node_modules"
+    ];
   };
 
   meta = {
@@ -51,5 +107,9 @@ buildNpmPackage {
     homepage = "https://github.com/zcaceres/fetch-mcp";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ colinsane ];
+    platforms = lib.platforms.linux;
+    # bun is not available on musl in nixpkgs.
+    # official upstream support arrives with bun 1.4.5.
+    broken = stdenv.hostPlatform.isMusl;
   };
-}
+})

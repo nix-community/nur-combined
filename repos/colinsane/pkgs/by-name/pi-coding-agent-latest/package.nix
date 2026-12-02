@@ -14,12 +14,12 @@
   writeShellApplication,
 }:
 let
-  version = "1.7.0-unstable-2026-11-29";
+  version = "1.7.0-unstable-2026-11-30";
   src = fetchFromGitHub {
     owner = "earendil-works";
     repo = "pi";
-    rev = "b9aae35961ad04dac4eba04fd64e66678efe9d12";
-    hash = "sha256-7RrMourHpa08LhmecyofI0thIZwCzPzG5cwc8Ij5E1M=";
+    rev = "adabe9580e50b45889d453c6a4c54d43673c3e17";
+    hash = "sha256-3OENDmbq1vD6He3aJuzdDl8S8KQMhVWxevSOjay5YAw=";
   };
   # Pin the latest published catalog separately: upstream's pin can lag behind main.
   modelCatalogHash = "dd93eb2741d05a80f41ffb94b5a1c1ccf33d2866d73292940251fd72584eb4bc";

@@ -324,6 +324,21 @@ prev.lib.composeManyExtensions [
         ];
       });
 
+      # 2026-11-30: still required; upstreaming is unblocked
+      git-cinnabar = prev.git-cinnabar.overrideAttrs (prevAttrs: {
+        # the Makefile invokes `cargo build` itself (bypassing cargoBuildHook), so it needs
+        # `CARGO_TARGET` to place outputs under `target/$triple/release` rather than `target/release`.
+        # without this, cc-rs applies the *build* platform's `-m64` to the host compiler.
+        makeFlags = (prevAttrs.makeFlags or [ ]) ++ [
+          "CARGO_TARGET=${stdenv.hostPlatform.rust.cargoShortTarget}"
+        ];
+        installPhase =
+          lib.replaceStrings
+            [ "target/release" ]
+            [ "target/${stdenv.hostPlatform.rust.cargoShortTarget}/release" ]
+            prevAttrs.installPhase;
+      });
+
       # 2026-11-29: still required
       git-lfs = prev.git-lfs.overrideAttrs (prevAttrs: {
         # The native manpage generator needs no C interop; cross Go defaults to external linking.
@@ -465,6 +480,23 @@ prev.lib.composeManyExtensions [
           );
         }
       );
+
+      # 2026-11-30: still required; upstreaming is unblocked
+      mercurial = prev.mercurial.overrideAttrs (prevAttrs: {
+        # setup.py invokes `cargo rustc` itself (bypassing cargoBuildHook), and hardcodes
+        # `rust/target/release` as the output dir. without `CARGO_BUILD_TARGET`,
+        # cc-rs applies the *build* platform's `-m64` to the host compiler.
+        env = (prevAttrs.env or { }) // {
+          CARGO_BUILD_TARGET = stdenv.hostPlatform.rust.rustcTargetSpec;
+          # pyo3 refuses to cross compile without an explicit target python.
+          PYO3_CROSS_LIB_DIR = "${python3}/lib/${python3.libPrefix}";
+        };
+        postPatch = (prevAttrs.postPatch or "") + ''
+          substituteInPlace setup.py --replace-fail \
+            "rusttargetdir = os.path.join('rust', 'target', 'release')" \
+            "rusttargetdir = os.path.join('rust', 'target', '${stdenv.hostPlatform.rust.cargoShortTarget}', 'release')"
+        '';
+      });
 
       # 2026/01/27: upstreaming is unblocked
       mepo =

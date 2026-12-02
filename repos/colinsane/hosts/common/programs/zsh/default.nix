@@ -22,36 +22,29 @@ let
   cfg = config.sane.programs.zsh;
 in
 {
-  imports = [
-    ./starship.nix
-  ];
-
   sane.programs.zsh = {
-    configOption =
-      with lib;
-      mkOption {
-        default = { };
-        type = types.submodule {
-          options.starship = mkOption {
-            type = types.bool;
-            default = true;
-            description = "enable starship prompt";
-          };
-          options.guiIntegrations = mkOption {
-            type = types.bool;
-            default = config.sane.programs.guiApps.enabled;
-            description = ''
-              integrate with things like VTE, so that windowing systems can show the PWD in the title.
-              drags in gtk+3.
-            '';
-          };
+    configOption = lib.mkOption {
+      default = { };
+      type = lib.types.submodule {
+        options.guiIntegrations = lib.mkOption {
+          type = lib.types.bool;
+          default = config.sane.programs.guiApps.enabled;
+          description = ''
+            integrate with things like VTE, so that windowing systems can show the PWD in the title.
+            drags in gtk+3.
+          '';
         };
       };
+    };
 
     # XXX(2025-12-08): statically compiled zsh loads faster than glibc
     # packageUnwrapped = pkgs.pkgsStatic.zsh;
 
-    sandbox.enable = false; # TODO: i could at least sandbox the prompt (starship)!
+    suggestedPrograms = [
+      "starship"
+    ];
+
+    sandbox.enable = false;
     persist.byStore.private = [
       # we don't need to full zsh dir -- just the history file --
       # but zsh will sometimes backup the history file and symlinking just the file messes things up

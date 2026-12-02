@@ -44,10 +44,12 @@ let
 
       bun install \
         --cpu="*" \
+        --os="*" \
+        --libc="*" \
         --frozen-lockfile \
         --ignore-scripts \
         --no-progress \
-        --os="*"
+        --production
 
       runHook postBuild
     '';
@@ -63,7 +65,7 @@ let
 
     dontFixup = true;
 
-    outputHash = "sha256-XXBze+4kf6h1qjKLek8gWUqpYVEFVr90N3OiBiyJwa0=";
+    outputHash = "sha256-9uOHWwUcerV0noveFSaUvfpaQhwnfCsX6wph5HMph9c=";
     outputHashAlgo = "sha256";
     outputHashMode = "recursive";
   };

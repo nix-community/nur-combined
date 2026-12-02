@@ -1,15 +1,8 @@
 # starship prompt: <https://starship.rs/config/#prompt>
 # my own config heavily based off:
 # - <https://starship.rs/presets/pastel-powerline.html>
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
-
+{ lib, pkgs, ... }:
 let
-  enabled = config.sane.programs.zsh.config.starship;
   toml = pkgs.formats.toml { };
   colors = {
     # colors sorted by the order they appear in the status bar
@@ -22,11 +15,28 @@ let
   };
 in
 {
-  sane.programs.zsh.fs = lib.mkIf enabled {
-    ".config/zsh/rc.d/10-starship".symlink.text = ''
-      eval "$(${lib.getExe pkgs.starship} init zsh)"
-    '';
-    ".config/starship.toml".symlink.target =
+  sane.programs.starship = {
+    packageUnwrapped = pkgs.starship.overrideAttrs (
+      prevAttrs:
+      lib.warnIf (lib.versionOlder "1.27.0-unstable-2026-11-30" prevAttrs.version)
+        "new starship release: drop override?"
+        {
+          # update to a version which includes the in-process gix ahead/behind computation
+          # (i.e. the `master ⇡59` status in git checkouts).
+          # this saves 3 subshells per prompt when inside a git repo.
+          version = "1.27.0-unstable-2026-11-30";
+          src = prevAttrs.src.overrideAttrs {
+            rev = "64e9fea1d5423ba3fb4e3c043411a1a03b17cb28";
+            hash = "sha256-DF0xz5u1oYLenWLW2BayM+Xsju6gnzpFTtpbGZWroMs=";
+          };
+          cargoHash = "sha256-3SmbKVUkFEp/nHKuXTqli60sK8nmZ6x+8yjEJEirWDw=";
+        }
+    );
+
+    sandbox.method = null; # TODO: sandbox
+
+    fs.".config/zsh/rc.d/10-starship".symlink.target = ./rc.zsh;
+    fs.".config/starship.toml".symlink.target =
       # let
       #   x1b = builtins.fromJSON ''"\u001b"'';  # i.e `^[`
       #   set = opt: "${x1b}\\[?${opt}h";
@@ -69,7 +79,8 @@ in
 
           # prompt
           "[](${colors._01_purple})"
-          "$os"
+          # "$os"  # NOPE: this runs `getconf`/`lsb_release` on every prompt; inline the OS icon (snowflake) instead:
+          "[❄️ ](bg:${colors._01_purple})"
           "$username"
           "$hostname"
           "[](bg:${colors._02_pink} fg:${colors._01_purple})"
@@ -86,10 +97,9 @@ in
         ];
         add_newline = false; # no blank line before prompt
 
-        os.style = "bg:${colors._01_purple}";
-        os.format = "[$symbol]($style)";
-        os.disabled = false;
-        # os.symbols.NixOS = "❄️";  # removes the space after logo
+        # os.style = "bg:${colors._01_purple}";
+        # os.format = "[$symbol]($style)";
+        # os.disabled = false;
 
         # TODO: tune foreground color of username
         username.style_user = "bg:${colors._01_purple}";

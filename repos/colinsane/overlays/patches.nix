@@ -446,6 +446,16 @@ super.lib.composeManyExtensions [
     #   checkFlags = (prevAttrs.checkFlags or [ ]) ++ [ "TESTS=-test_afalg" ];
     # });
 
+    openssl_4_1 = prev.openssl_4_1.overrideAttrs (prevAttrs: {
+      # On high-core-count builders, test_dtls13ack can miss ACKs under
+      # load. Limit test parallelism without limiting compilation.
+      preCheck = (prevAttrs.preCheck or "") + ''
+        if (( HARNESS_JOBS > 16 )); then
+          export HARNESS_JOBS=16
+        fi
+      '';
+    });
+
     pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
       (_pyself: pysuper: {
         # astropy = pysuper.astropy.overridePythonAttrs (prevAttrs: {
@@ -534,6 +544,24 @@ super.lib.composeManyExtensions [
           # XXX(2026-07-25): hangs around test/torchaudio_unittest/functional/torchscript_consistency_cuda_test.py
           doCheck = false;
         };
+
+        xarray = pysuper.xarray.overridePythonAttrs (
+          prevAttrs:
+          lib.warnIf (lib.versionOlder "2026.09.0" prevAttrs.version)
+            "python3.pkgs.xarray is outdated; remove patch?"
+            {
+              # XXX(2026-11-30): prior to <https://github.com/pydata/xarray/pull/11648>, the tests
+              # have an implicit ordering between them, such that xarray flakes on a parallel builder.
+              # the commit which fixed it doesn't apply cleanly to 2026.09.0, so update the whole src rev.
+              version = "2026.11.30";
+              src = final.fetchFromGitHub {
+                owner = "pydata";
+                repo = "xarray";
+                rev = "44814839645bc895b7898a7655583fd2ce89ef1f"; # master HEAD
+                hash = "sha256-efm+JCaXxSqDAlak/rH/ypiGco2EOeCXVlez/+MSQxU=";
+              };
+            }
+        );
       })
     ];
 
