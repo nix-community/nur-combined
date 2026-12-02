@@ -35,7 +35,8 @@ jobs:
           UNITS: ${{ inputs.units }}
         run: |
           # shellcheck disable=SC2086
-          echo "units=$(_scripts/run-update-scripts.sh --list $UNITS)" >> "$GITHUB_OUTPUT"
+          units=$(_scripts/run-update-scripts.sh --list $UNITS)
+          echo "units=$units" >> "$GITHUB_OUTPUT"
 
   update:
     needs: plan
