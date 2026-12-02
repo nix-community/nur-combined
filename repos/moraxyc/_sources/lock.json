@@ -1366,14 +1366,14 @@
       "fingerprint": "sha256-0jBQDZwHN42A/9uLQDOE0djRGrQUuI3xdQ5+9NlzAn0="
     },
     "sable-next": {
-      "version": "26.12.0",
-      "rawVersion": "26.12.0",
+      "version": "26.12.1",
+      "rawVersion": "26.12.1",
       "date": "2026-12-01",
       "src": {
         "fetcher": "git",
         "url": "https://git.sable.moe/SableClient/sable-next.git",
-        "tag": "v26.12.0",
-        "hash": "sha256-8xFoOaoDCzZ6ReyzN9sIObqquKRefGYkp7nrofHjKH4="
+        "tag": "v26.12.1",
+        "hash": "sha256-NatniSE8ezE7+3J2jzqLysh3OxhcnLYhsQAq/Z7xSDQ="
       },
       "derived": {
         "cargoLock": {
