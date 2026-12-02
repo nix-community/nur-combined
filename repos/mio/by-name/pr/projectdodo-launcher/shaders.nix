@@ -2,10 +2,12 @@
   lib,
   buildDotnetModule,
   dotnetCorePackages,
-  fetchzip,
   patch,
   src,
   version,
+  # The Ryubing revision the translator is built from, pinned in package.nix
+  # beside the copy the setup stages at run time.
+  ryubing,
 }:
 # The shader translator (tools/setup_acnh.py's tools stage builds it on the
 # player's machine with `dotnet build`): built here instead, with Ryujinx's
@@ -18,9 +20,9 @@ buildDotnetModule {
   projectFile = "tools/maxwell/spirv_harness/SpirvHarness.csproj";
   dotnet-sdk = dotnetCorePackages.sdk_10_0;
   dotnet-runtime = dotnetCorePackages.runtime_10_0;
-  # The Ryubing revision the translator is built from (tools/setup_acnh.py's
-  # RYUBING); the same revision recompia's shader tool uses, and so the same
-  # NuGet dependency set.
+  # The revision's NuGet dependencies (the same ones recompia's shader tool
+  # uses). After a Ryubing bump, regenerate them with `fetch-deps` if the
+  # translator gains or loses a package.
   nugetDeps = ../../re/recompia/nuget-deps.json;
 
   nativeBuildInputs = [ patch ];
@@ -28,12 +30,7 @@ buildDotnetModule {
   postPatch = ''
     mkdir -p private/third_party
     # Copied, not linked: NuGet restores into each referenced project's obj/.
-    cp -r ${
-      fetchzip {
-        url = "https://git.ryujinx.app/projects/Ryubing/archive/a82350bb774f70fcbd41c9987bf67a3775409963.tar.gz";
-        hash = "sha256-PrfT+5BKYIe4+3xRkQtIBloF4r20jXdepBJlyNqJS9I=";
-      }
-    } private/third_party/ryubing
+    cp -r ${ryubing} private/third_party/ryubing
     chmod -R u+w private/third_party/ryubing
   '';
 
