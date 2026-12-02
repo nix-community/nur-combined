@@ -3,21 +3,12 @@
   version,
   lib,
   stdenv,
-  symlinkJoin,
   rustc,
   rustPlatform,
   cargo,
+  rustLibVendorSrc,
 }:
 let
-  sysroot = symlinkJoin {
-    name = "rustc-with-lib-src";
-    paths = [ rustc.unwrapped ];
-    postBuild = ''
-      mkdir -p $out/lib/rustlib/src/rust
-      ln -s ${rustPlatform.rustLibSrc} $out/lib/rustlib/src/rust/library
-    '';
-  };
-  rustcWithLibSrc = rustc.override { inherit sysroot; };
   uefiTarget = "${stdenv.hostPlatform.rust.platform.arch}-unknown-uefi";
 in
 stdenv.mkDerivation {
@@ -25,7 +16,7 @@ stdenv.mkDerivation {
   inherit version;
 
   nativeBuildInputs = [
-    rustcWithLibSrc
+    rustc
     cargo
     rustPlatform.cargoSetupHook
     rustc.llvmPackages.lld
@@ -41,7 +32,7 @@ stdenv.mkDerivation {
   # there. Symlink instead of copying; library/vendor already contains exactly
   # the crates the std workspace locks, unlike the 2.4G compiler vendor tree.
   postPatch = ''
-    for crate in ${rustPlatform.rustLibSrc}/vendor/*; do
+    for crate in ${rustLibVendorSrc}/*; do
       name=$(basename "$crate")
       [ -e "$cargoDepsCopy/$name" ] || ln -s "$crate" "$cargoDepsCopy/$name"
     done
@@ -56,10 +47,8 @@ stdenv.mkDerivation {
   # appends: RUSTFLAGS would replace cargo's target-specific rustflags, and it
   # is whitespace-split without shell unquoting.
   env = {
-    NIX_RUSTFLAGS = lib.concatStringsSep " " [
-      "--remap-path-prefix=${sysroot}=/rustc"
-      "--remap-path-prefix=${rustPlatform.rustLibSrc}=/rustc/lib/rustlib/src/rust/library"
-    ];
+    __CARGO_TESTS_ONLY_SRC_ROOT = rustPlatform.rustLibSrc;
+    NIX_RUSTFLAGS = "--remap-path-prefix=${rustPlatform.rustLibSrc}=/";
     RUSTC_BOOTSTRAP = 1;
   };
 

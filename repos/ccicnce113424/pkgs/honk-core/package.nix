@@ -2,7 +2,9 @@
   lib,
   stdenv,
   rustPlatform,
-  rust,
+  cargo,
+  rustc,
+  rustLibVendorSrc,
   fetchFromGitHub,
   bpf-linker,
   cmake,
@@ -10,7 +12,6 @@
   iproute2,
   makeWrapper,
   ninja,
-  symlinkJoin,
   nix-update-script,
   versionCheckHook,
   aws-lc,
@@ -19,23 +20,6 @@
   rust-jemalloc-sys,
   withTool ? true,
 }:
-let
-  rustPackages = rust.packages.stable;
-  sysroot = symlinkJoin {
-    name = "rustc-sysroot-with-libsrc";
-    paths = [ rustPackages.rustc-unwrapped ];
-    postBuild = ''
-      mkdir -p $out/lib/rustlib/src/rust
-      ln -s ${rustPlatform.rustLibSrc} $out/lib/rustlib/src/rust/library
-    '';
-  };
-  rustcWithLibSrc = rustPackages.rustc.override { inherit sysroot; };
-  bpf-linker-using-llvm = bpf-linker
-  # .override {
-  #   llvmPackagesForLinker = llvmPackages_23;
-  # }
-  ;
-in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "honk-core";
   version = "0.1.0-beta.7";
@@ -72,9 +56,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
     nativeBuildInputs = [
       rustPlatform.cargoSetupHook
-      bpf-linker-using-llvm
-      rustcWithLibSrc
-      rustPackages.cargo
+      cargo
+      rustc
+      bpf-linker
     ];
 
     # `-Z build-std` compiles core under <sysroot>/lib/rustlib/src/rust/library,
@@ -85,10 +69,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # rustflags (here `-C debuginfo=2 -C link-arg=--btf`), and it is
     # whitespace-split without shell unquoting.
     env = {
-      NIX_RUSTFLAGS = lib.concatStringsSep " " [
-        "--remap-path-prefix=${sysroot}=/rustc"
-        "--remap-path-prefix=${rustPlatform.rustLibSrc}=/rustc/lib/rustlib/src/rust/library"
-      ];
+      __CARGO_TESTS_ONLY_SRC_ROOT = rustPlatform.rustLibSrc;
+      NIX_RUSTFLAGS = "--remap-path-prefix=${rustPlatform.rustLibSrc}=/";
       RUSTC_BOOTSTRAP = "1";
     };
 
@@ -97,7 +79,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # subset there. Symlink instead of copying the 2.4G compiler vendor tree;
     # library/vendor already contains exactly the crates std locks.
     postPatch = ''
-      for crate in ${rustPlatform.rustLibSrc}/vendor/*; do
+      for crate in ${rustLibVendorSrc}/*; do
         name=$(basename "$crate")
         [ -e "$cargoDepsCopy/source-registry-0/$name" ] ||
           ln -s "$crate" "$cargoDepsCopy/source-registry-0/$name"

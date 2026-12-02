@@ -223,6 +223,10 @@ lib.makeScope pkgs.newScope (
       version = unstableVersion sources 0;
     };
 
+    rustLibVendorSrc = self.callPackage ./rust-lib-vendor-src/rust-lib-vendor-src.nix {
+      inherit (pkgs.rustPlatform) rustLibSrc;
+    };
+
     shijima-qt = self.callPackage ./shijima-qt { };
 
     splayer-kde-bar-lyc = self.callPackage ./splayer-kde-bar-lyc {
