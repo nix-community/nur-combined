@@ -30,6 +30,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook preBuild
 
     ${xcodeSandbox.envWithPath}
+
+    # The project targets 10.11/10.15, below the oldest deployment target
+    # Xcode 26's macOS SDK accepts (12.0).
     xcodebuild \
       -project KnockKnock.xcodeproj \
       -scheme KnockKnock \
@@ -40,6 +43,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       CODE_SIGNING_ALLOWED=NO \
       DEVELOPMENT_TEAM="" \
       ENABLE_USER_SCRIPT_SANDBOXING=NO \
+      MACOSX_DEPLOYMENT_TARGET=12.0 \
       build
 
     runHook postBuild

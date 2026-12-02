@@ -40,7 +40,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       sandboxProfile = xcodeSandbox.base;
 
       buildCommand = ''
-        export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+        ${xcodeSandbox.developerDir}
         export CFFIXED_USER_HOME=$HOME
         export GIT_CONFIG_COUNT=1
         export GIT_CONFIG_KEY_0=core.autocrlf

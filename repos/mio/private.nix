@@ -5,14 +5,6 @@
 }:
 rec {
   inherit (pkgs) lib stdenv;
-  # TODO: -Wl,--threads -Wl,--thread-count,xxx
-  fixcmake =
-    x:
-    x.overrideAttrs (old: {
-      cmakeFlags = (old.cmakeFlags or [ ]) ++ [
-        "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
-      ];
-    });
   v3Optimizations =
     if pkgs.stdenv.hostPlatform.isx86_64 then
       pkgs.stdenvAdapters.withCFlags [
@@ -61,14 +53,18 @@ rec {
     x:
     x.overrideAttrs (old: {
       meta = old.meta // {
-        broken = pkgs.stdenv.hostPlatform.isDarwin;
+        # Preserve an upstream `broken` rather than clearing it on Linux.
+        broken = (old.meta.broken or false) || pkgs.stdenv.hostPlatform.isDarwin;
       };
     });
   x8664linux =
     x:
     x.overrideAttrs (old: {
       meta = old.meta // {
-        broken = !pkgs.stdenv.hostPlatform.isLinux || !pkgs.stdenv.hostPlatform.isx86_64;
+        broken =
+          (old.meta.broken or false)
+          || !pkgs.stdenv.hostPlatform.isLinux
+          || !pkgs.stdenv.hostPlatform.isx86_64;
       };
     });
   wip =

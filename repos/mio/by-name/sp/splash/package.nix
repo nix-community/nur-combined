@@ -294,5 +294,8 @@ stdenv.mkDerivation (finalAttrs: {
     ];
     platforms = [ "aarch64-darwin" ];
     mainProgram = "splash";
+    # The build drives the host Xcode and its Metal toolchain, which no Nix
+    # builder provides.
+    hydraPlatforms = [ ];
   };
 })

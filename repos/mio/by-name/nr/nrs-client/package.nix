@@ -15,6 +15,7 @@
 
 let
   buildFlutterApp = callPackage ./build-support/build-flutter-application.nix { };
+  xcodeSandbox = import ../../../shared/xcode-sandbox.nix;
   hub = rustPlatform.buildRustPackage {
     pname = "nrs-client-hub";
     version = "1.0.0";
@@ -127,10 +128,7 @@ lib.overrideDerivation
         runHook postInstall
       '';
 
-      sandboxProfile = ''
-        (allow file-read* file-write* process-exec mach-lookup)
-        (deny file-read* file-write* process-exec mach-lookup (subpath "/usr/local") (with no-log))
-      '';
+      sandboxProfile = xcodeSandbox.base;
     }
   ))
   (

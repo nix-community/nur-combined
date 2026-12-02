@@ -20,15 +20,31 @@
 #   fakeXcodeSetup
 #
 # It exports DEVELOPER_DIR, PATH and CFFIXED_USER_HOME into the calling shell.
-# REAL_DEV_DIR is honoured when already set (e.g. to a non-default Xcode).
+# REAL_DEV_DIR is honoured when it points at a full Xcode (e.g. a non-default
+# install); a bare SDK path is ignored in favour of xcode-select. The resolved
+# path is exported as REAL_XCODE_DIR.
 
 fakeXcodeSetup() {
-    REAL_DEV_DIR="${REAL_DEV_DIR:-/Applications/Xcode.app/Contents/Developer}"
-    export REAL_DEV_DIR
+    # Prefer an explicit REAL_DEV_DIR that is a full Xcode, otherwise ask
+    # xcode-select (which also finds Xcode-beta and non-default installs). The
+    # Flutter builders export REAL_DEV_DIR and DEVELOPER_DIR read-only, pointing
+    # at the nixpkgs Apple SDK, which has no xcodebuild, so resolve into a local
+    # instead of assigning to them.
+    local dev_dir="${REAL_DEV_DIR:-}"
+    if [ -z "$dev_dir" ] || [ ! -x "$dev_dir/usr/bin/xcodebuild" ]; then
+        # xcode-select reports $DEVELOPER_DIR when it is set, so clear it.
+        dev_dir=$(DEVELOPER_DIR= /usr/bin/xcode-select -p 2>/dev/null || true)
+    fi
+    if [ -z "$dev_dir" ] || [ ! -x "$dev_dir/usr/bin/xcodebuild" ]; then
+        echo "error: no Xcode at '${dev_dir:-}'; install Xcode, point xcode-select at it, or set REAL_DEV_DIR" >&2
+        exit 1
+    fi
+    # Read by the generated xcodebuild wrapper below.
+    export REAL_XCODE_DIR="$dev_dir"
     export FAKE_XCODE="$PWD/FakeXcode.app"
     export FAKE_DEV_DIR="$FAKE_XCODE/Contents/Developer"
 
-    real_xcode=$(dirname "$REAL_DEV_DIR")
+    real_xcode=$(dirname "$dev_dir")
 
     # xcrun only treats the bundle as an Xcode install when the plists are there.
     mkdir -p "$FAKE_DEV_DIR/usr/bin"
@@ -37,18 +53,18 @@ fakeXcodeSetup() {
 
     # Mirror the developer directory (Platforms, Toolchains, Library, ...), but
     # not usr: its bin/ is rebuilt so xcodebuild can be wrapped.
-    for entry in "$REAL_DEV_DIR"/*; do
+    for entry in "$dev_dir"/*; do
         if [ "$(basename "$entry")" != usr ]; then
             ln -sf "$entry" "$FAKE_DEV_DIR/"
         fi
     done
     mkdir -p "$FAKE_DEV_DIR/usr"
-    for entry in "$REAL_DEV_DIR"/usr/*; do
+    for entry in "$dev_dir"/usr/*; do
         if [ "$(basename "$entry")" != bin ]; then
             ln -sf "$entry" "$FAKE_DEV_DIR/usr/"
         fi
     done
-    for entry in "$REAL_DEV_DIR"/usr/bin/*; do
+    for entry in "$dev_dir"/usr/bin/*; do
         ln -sf "$entry" "$FAKE_DEV_DIR/usr/bin/"
     done
 
@@ -57,7 +73,7 @@ fakeXcodeSetup() {
     rm -f "$FAKE_DEV_DIR/usr/bin/xcodebuild"
     cat > "$FAKE_DEV_DIR/usr/bin/xcodebuild" <<'EOF'
 #!/bin/sh
-exec "$REAL_DEV_DIR/usr/bin/xcodebuild" \
+exec "$REAL_XCODE_DIR/usr/bin/xcodebuild" \
     ARCHS="$(uname -m)" \
     ONLY_ACTIVE_ARCH=YES \
     -IDEPackageSupportDisableManifestSandbox=YES \

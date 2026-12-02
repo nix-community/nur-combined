@@ -23,6 +23,7 @@
 
 let
   buildFlutterApp = callPackage ./build-support/build-flutter-application.nix { };
+  xcodeSandbox = import ../../../shared/xcode-sandbox.nix;
 in
 lib.overrideDerivation
   (buildFlutterApp (
@@ -174,10 +175,7 @@ lib.overrideDerivation
         runHook postInstall
       '';
 
-      sandboxProfile = ''
-        (allow file-read* file-write* process-exec mach-lookup)
-        (deny file-read* file-write* process-exec mach-lookup (subpath "/usr/local") (with no-log))
-      '';
+      sandboxProfile = xcodeSandbox.base;
     }
   ))
   (

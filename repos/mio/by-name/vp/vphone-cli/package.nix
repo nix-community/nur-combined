@@ -191,9 +191,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   __noChroot = stdenvNoCC.hostPlatform.isDarwin;
 
   dontConfigure = true;
+  # Also skips strip and patchShebangs.
   dontFixup = true;
-  dontStrip = true;
-  dontPatchShebangs = true;
 
   buildPhase = ''
     runHook preBuild
@@ -305,5 +304,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     mainProgram = "vphone-cli";
     platforms = [ "aarch64-darwin" ];
     sourceProvenance = [ lib.sourceTypes.fromSource ];
+    # Needs the host Xcode, which no Nix builder provides.
+    hydraPlatforms = [ ];
   };
 })

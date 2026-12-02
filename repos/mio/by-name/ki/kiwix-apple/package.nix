@@ -188,6 +188,8 @@ stdenvNoCC.mkDerivation (
         fromSource
         binaryNativeCode # CoreKiwix xcframework
       ];
+      # Needs the host Xcode, which no Nix builder provides.
+      hydraPlatforms = [ ];
     };
   }
   // lib.optionalAttrs stdenvNoCC.hostPlatform.isDarwin {

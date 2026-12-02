@@ -191,7 +191,6 @@ stdenv.mkDerivation {
     # aarch64 Linux would need an x86_64 emulator, so it is not listed.
     platforms = [
       "x86_64-linux"
-      "x86_64-darwin"
       "aarch64-darwin"
     ];
   };
