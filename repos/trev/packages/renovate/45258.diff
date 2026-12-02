@@ -1,9 +1,9 @@
 diff --git a/docs/development/adding-a-package-manager.md b/docs/development/adding-a-package-manager.md
-index 1dd9eb27591..479fa704dc1 100644
+index bf42467dae8..2dec0068215 100644
 --- a/docs/development/adding-a-package-manager.md
 +++ b/docs/development/adding-a-package-manager.md
 @@ -155,7 +155,7 @@ Use `updateDependency` if _both_ conditions apply:
- - the manager can't be updated to use the standard replacing mechanism
+ - the manager cannot be updated to use the standard replacing mechanism
  - a custom replacement has to be provided
  
 -It returns the new package file content, or `null` on failure.
@@ -12,10 +12,26 @@ index 1dd9eb27591..479fa704dc1 100644
  Renovate then treats the package file as updated even if `content` is unchanged, so that `updateArtifacts` still runs for it.
  The `git-submodules` manager uses this.
 diff --git a/lib/modules/manager/nix/artifacts.spec.ts b/lib/modules/manager/nix/artifacts.spec.ts
-index 84b470da398..c73fed3a843 100644
+index c3deea3feea..d8b0fba1fc5 100644
 --- a/lib/modules/manager/nix/artifacts.spec.ts
 +++ b/lib/modules/manager/nix/artifacts.spec.ts
-@@ -50,6 +50,9 @@ flake update nixpkgs`;
+@@ -16,13 +16,13 @@ import { updateArtifacts } from './index.ts';
+ vi.mock('../../../util/exec/env.ts');
+ vi.mock('../../../util/fs/index.ts');
+ 
+-const adminConfig: RepoGlobalConfig & InternalGlobalConfigOptions = {
++const adminConfig = {
+   // `join` fixes Windows CI
+   localDir: upath.join('/tmp/github/some/repo'),
+   cacheDir: upath.join('/tmp/renovate/cache'),
+   containerbaseDir: upath.join('/tmp/renovate/cache/containerbase'),
+   binarySource: 'global',
+-};
++} satisfies RepoGlobalConfig & InternalGlobalConfigOptions;
+ const dockerAdminConfig = {
+   ...adminConfig,
+   binarySource: 'docker',
+@@ -49,6 +49,9 @@ flake update nixpkgs`;
  
  describe('modules/manager/nix/artifacts', () => {
    beforeEach(() => {
@@ -25,7 +41,7 @@ index 84b470da398..c73fed3a843 100644
      env.getChildProcessEnv.mockReturnValue({
        ...envMock.basic,
        LANG: 'en_US.UTF-8',
-@@ -72,6 +75,22 @@ describe('modules/manager/nix/artifacts', () => {
+@@ -71,6 +74,22 @@ describe('modules/manager/nix/artifacts', () => {
      expect(execSnapshots).toEqual([]);
    });
  
@@ -48,7 +64,37 @@ index 84b470da398..c73fed3a843 100644
    it('returns null if unchanged', async () => {
      fs.readLocalFile.mockResolvedValueOnce('content');
      const execSnapshots = mockExecAll();
-@@ -210,6 +229,7 @@ describe('modules/manager/nix/artifacts', () => {
+@@ -322,8 +341,10 @@ describe('modules/manager/nix/artifacts', () => {
+     );
+   });
+ 
+-  it('forwards the token to the docker sidecar by name, not in argv', async () => {
++  it('forwards NIX_CONFIG and the Nix cache to the Docker sidecar', async () => {
+     GlobalConfig.set(dockerAdminConfig);
++    const nixCacheHome = upath.join(dockerAdminConfig.cacheDir, 'nix');
++    fs.ensureCacheDir.mockResolvedValueOnce(nixCacheHome);
+     fs.readLocalFile.mockResolvedValueOnce('current flake.lock');
+     const execSnapshots = mockExecAll();
+     git.getRepoStatus.mockResolvedValue(
+@@ -339,14 +360,21 @@ describe('modules/manager/nix/artifacts', () => {
+       config: { ...config, constraints: { nix: '2.10.0' } },
+     });
+ 
+-    const cmds = execSnapshots.map(({ cmd }) => cmd);
+-    expect(cmds.some((cmd) => cmd.includes('-e NIX_CONFIG'))).toBe(true);
+-    // the docker run line is argv on the host, the worst of the old exposure
+-    expect(cmds.every((cmd) => !cmd.includes('tok-secret'))).toBe(true);
++    const flakeExec = execSnapshots.at(-1)!;
++    expect(flakeExec.cmd).toContain('-e NIX_CONFIG');
++    expect(flakeExec.cmd).toContain('-e NIX_CACHE_HOME');
++    expect(flakeExec.options?.env).toMatchObject({
++      NIX_CONFIG: 'extra-access-tokens = github.com=tok-secret',
++      NIX_CACHE_HOME: nixCacheHome,
++    });
++    for (const { cmd } of execSnapshots) {
++      expect(cmd).not.toContain('tok-secret');
++    }
+   });
  
    it('supports docker mode', async () => {
      GlobalConfig.set(dockerAdminConfig);
@@ -56,7 +102,7 @@ index 84b470da398..c73fed3a843 100644
      const execSnapshots = mockExecAll();
      git.getRepoStatus.mockResolvedValue(
        partial<StatusResult>({
-@@ -228,6 +248,7 @@ describe('modules/manager/nix/artifacts', () => {
+@@ -365,6 +393,7 @@ describe('modules/manager/nix/artifacts', () => {
      expect(res).toEqual([
        {
          file: {
@@ -64,7 +110,7 @@ index 84b470da398..c73fed3a843 100644
            path: 'flake.lock',
            type: 'addition',
          },
-@@ -242,8 +263,90 @@ describe('modules/manager/nix/artifacts', () => {
+@@ -379,8 +408,90 @@ describe('modules/manager/nix/artifacts', () => {
      ]);
    });
  
@@ -155,7 +201,7 @@ index 84b470da398..c73fed3a843 100644
      const execSnapshots = mockExecAll();
      git.getRepoStatus.mockResolvedValue(
        partial<StatusResult>({
-@@ -262,6 +365,7 @@ describe('modules/manager/nix/artifacts', () => {
+@@ -399,6 +510,7 @@ describe('modules/manager/nix/artifacts', () => {
      expect(res).toEqual([
        {
          file: {
@@ -163,7 +209,7 @@ index 84b470da398..c73fed3a843 100644
            path: 'flake.lock',
            type: 'addition',
          },
-@@ -349,6 +453,7 @@ describe('modules/manager/nix/artifacts', () => {
+@@ -486,6 +598,7 @@ describe('modules/manager/nix/artifacts', () => {
  
    it('uses nix from config', async () => {
      GlobalConfig.set(dockerAdminConfig);
@@ -171,7 +217,7 @@ index 84b470da398..c73fed3a843 100644
      const execSnapshots = mockExecAll();
      git.getRepoStatus.mockResolvedValue(
        partial<StatusResult>({
-@@ -370,6 +475,7 @@ describe('modules/manager/nix/artifacts', () => {
+@@ -507,6 +620,7 @@ describe('modules/manager/nix/artifacts', () => {
      expect(res).toEqual([
        {
          file: {
@@ -179,6 +225,128 @@ index 84b470da398..c73fed3a843 100644
            path: 'flake.lock',
            type: 'addition',
          },
+diff --git a/lib/modules/manager/nix/artifacts.ts b/lib/modules/manager/nix/artifacts.ts
+index de4600e7244..03ccecca306 100644
+--- a/lib/modules/manager/nix/artifacts.ts
++++ b/lib/modules/manager/nix/artifacts.ts
+@@ -3,27 +3,56 @@ import { quote } from 'shlex';
+ import { logger } from '../../../logger/index.ts';
+ import { findGithubToken } from '../../../util/check-token.ts';
+ import { getEnv } from '../../../util/env.ts';
+-import { exec } from '../../../util/exec/index.ts';
+ import type { ExecOptions, ExtraEnv } from '../../../util/exec/types.ts';
+-import { readLocalFile } from '../../../util/fs/index.ts';
++import {
++  ensureCacheDir,
++  getSiblingFileName,
++  readLocalFile,
++  writeLocalFile,
++} from '../../../util/fs/index.ts';
++import { withGitEnvironment } from '../../../util/git/exec.ts';
+ import { getRepoStatus } from '../../../util/git/index.ts';
+ import * as hostRules from '../../../util/host-rules.ts';
+ import { regEx } from '../../../util/regex.ts';
+ import type { UpdateArtifact, UpdateArtifactsResult } from '../types.ts';
+ import { resolveToolConstraint } from '../util.ts';
+ 
++const gitExec = withGitEnvironment();
++
+ export async function updateArtifacts({
+   packageFileName,
+   config,
+   updatedDeps,
++  newPackageFileContent,
+ }: UpdateArtifact): Promise<UpdateArtifactsResult[] | null> {
+-  const lockFileName = packageFileName.replace(regEx(/\.nix$/), '.lock');
+-  const existingLockFileContent = await readLocalFile(lockFileName, 'utf8');
++  const lockFileName = getSiblingFileName(packageFileName, 'flake.lock');
++  const existingLockFileContent = await readLocalFile(lockFileName);
++
++  logger.trace({ packageFileName, updatedDeps }, 'nix.updateArtifacts');
++
+   if (!existingLockFileContent) {
+     logger.debug('No flake.lock found');
+     return null;
+   }
+ 
++  let updateCommand = 'flake update';
++  if (!config.isLockFileMaintenance) {
++    const inputs = updatedDeps
++      .map(({ depName }) => depName)
++      .filter(isNonEmptyStringAndNotWhitespace)
++      .map((depName) => quote(depName))
++      .join(' ');
++    if (!inputs) {
++      logger.debug('No flake inputs to update');
++      return null;
++    }
++    updateCommand += ` ${inputs}`;
++  }
++
++  // Nix reads flake.nix from the working tree, while Renovate keeps package
++  // file updates in memory until artifact generation has finished.
++  await writeLocalFile(packageFileName, newPackageFileContent);
++
+   let cmd = `nix --extra-experimental-features 'nix-command flakes' `;
+ 
+   const token = findGithubToken(
+@@ -35,7 +64,7 @@ export async function updateArtifacts({
+ 
+   // Not argv: /proc/<pid>/cmdline is world-readable. In nix config whitespace
+   // truncates a value and `#` opens a comment, so refuse rather than mangle.
+-  const extraEnv: ExtraEnv = {};
++  const env: ExtraEnv = {};
+   if (token) {
+     if (regEx(/[\s#]/).test(token)) {
+       logger.warn(
+@@ -43,7 +72,7 @@ export async function updateArtifacts({
+       );
+     } else {
+       // Ours last: for a repeated host nix keeps the first value, so theirs wins.
+-      extraEnv.NIX_CONFIG = [
++      env.NIX_CONFIG = [
+         getEnv().NIX_CONFIG,
+         `extra-access-tokens = github.com=${token}`,
+       ]
+@@ -52,22 +81,15 @@ export async function updateArtifacts({
+     }
+   }
+ 
+-  if (config.isLockFileMaintenance) {
+-    cmd += 'flake update';
+-  } else {
+-    const inputs = updatedDeps
+-      .map(({ depName }) => depName)
+-      .filter(isNonEmptyStringAndNotWhitespace)
+-      .map((depName) => quote(depName))
+-      .join(' ');
+-    cmd += `flake update ${inputs}`;
+-  }
++  cmd += updateCommand;
+   const execOptions: ExecOptions = {
+     cwdFile: packageFileName,
+-    // extraEnv forwards it into the Docker sidecar but is only the lowest
+-    // precedence layer; env forces it past an ambient NIX_CONFIG.
+-    extraEnv,
+-    env: extraEnv,
++    // Forward NIX_CONFIG into the sidecar and override any ambient value.
++    extraEnv: {
++      ...env,
++      NIX_CACHE_HOME: await ensureCacheDir('nix'),
++    },
++    env,
+     toolConstraints: [
+       {
+         toolName: 'nix',
+@@ -78,7 +100,7 @@ export async function updateArtifacts({
+   };
+ 
+   try {
+-    await exec(cmd, execOptions);
++    await gitExec(cmd, execOptions);
+ 
+     const status = await getRepoStatus();
+     if (!status.modified.includes(lockFileName)) {
 diff --git a/lib/modules/manager/nix/extract.spec.ts b/lib/modules/manager/nix/extract.spec.ts
 index 96f9df54109..6fdf9b5c97f 100644
 --- a/lib/modules/manager/nix/extract.spec.ts
@@ -2636,20 +2804,18 @@ index d59d79b4c81..57adde4b4d2 100644
    }
  
 diff --git a/lib/modules/manager/nix/index.ts b/lib/modules/manager/nix/index.ts
-index 7b934aa347a..0ba1c8d4221 100644
+index fef1d6a1147..7cae67c4de1 100644
 --- a/lib/modules/manager/nix/index.ts
 +++ b/lib/modules/manager/nix/index.ts
-@@ -3,7 +3,9 @@ import { GitRefsDatasource } from '../../datasource/git-refs/index.ts';
+@@ -4,6 +4,7 @@
  export { updateArtifacts } from './artifacts.ts';
  export { extractPackageFile } from './extract.ts';
  export { getRangeStrategy } from './range.ts';
 +export { updateDependency } from './update.ts';
  
-+export const supportedDatasources = [GitRefsDatasource.id];
- export const supportsLockFileMaintenance = true;
- export const lockFileNames = ['flake.lock'];
- export const lockFileMaintenanceIsDelegatedToPackageManager = true;
-@@ -12,9 +14,7 @@ export const url = 'https://nix.dev';
+ export const lockFileMaintenanceSupport: LockFileMaintenanceSupport = {
+   fileNames: ['flake.lock'],
+@@ -14,7 +15,7 @@
  
  export const defaultConfig = {
    managerFilePatterns: ['/(^|/)flake\\.nix$/'],
@@ -2658,8 +2824,6 @@ index 7b934aa347a..0ba1c8d4221 100644
    commitMessageExtra: 'to {{newValue}}',
    enabled: false,
  };
--
--export const supportedDatasources = [GitRefsDatasource.id];
 diff --git a/lib/modules/manager/nix/integration.spec.ts b/lib/modules/manager/nix/integration.spec.ts
 new file mode 100644
 index 00000000000..686e044152d
@@ -4184,7 +4348,7 @@ index 7e84d6e0177..b64e34ea639 100644
        config.packageName = 'some-path';
        config.versioning = gitVersioningId;
 diff --git a/lib/workers/repository/updates/generate.spec.ts b/lib/workers/repository/updates/generate.spec.ts
-index 7f0313b7dd2..9da750ecc91 100644
+index 0bea3522b2e..83e2d8966d0 100644
 --- a/lib/workers/repository/updates/generate.spec.ts
 +++ b/lib/workers/repository/updates/generate.spec.ts
 @@ -3,6 +3,7 @@ import { logger } from '~test/util.ts';
@@ -4253,104 +4417,3 @@ index 7f0313b7dd2..9da750ecc91 100644
      it('does not group single upgrade by default', () => {
        const { groupSingleUpdates } = getConfig();
        const branch = [
-diff --git a/lib/modules/manager/nix/artifacts.ts b/lib/modules/manager/nix/artifacts.ts
-index de4600e7244..7face2a07f7 100644
---- a/lib/modules/manager/nix/artifacts.ts
-+++ b/lib/modules/manager/nix/artifacts.ts
-@@ -3,27 +3,56 @@
- import { logger } from '../../../logger/index.ts';
- import { findGithubToken } from '../../../util/check-token.ts';
- import { getEnv } from '../../../util/env.ts';
--import { exec } from '../../../util/exec/index.ts';
- import type { ExecOptions, ExtraEnv } from '../../../util/exec/types.ts';
--import { readLocalFile } from '../../../util/fs/index.ts';
-+import {
-+  ensureCacheDir,
-+  getSiblingFileName,
-+  readLocalFile,
-+  writeLocalFile,
-+} from '../../../util/fs/index.ts';
-+import { withGitEnvironment } from '../../../util/git/exec.ts';
- import { getRepoStatus } from '../../../util/git/index.ts';
- import * as hostRules from '../../../util/host-rules.ts';
- import { regEx } from '../../../util/regex.ts';
- import type { UpdateArtifact, UpdateArtifactsResult } from '../types.ts';
- import { resolveToolConstraint } from '../util.ts';
- 
-+const gitExec = withGitEnvironment();
-+
- export async function updateArtifacts({
-   packageFileName,
-   config,
-   updatedDeps,
-+  newPackageFileContent,
- }: UpdateArtifact): Promise<UpdateArtifactsResult[] | null> {
--  const lockFileName = packageFileName.replace(regEx(/\.nix$/), '.lock');
--  const existingLockFileContent = await readLocalFile(lockFileName, 'utf8');
-+  const lockFileName = getSiblingFileName(packageFileName, 'flake.lock');
-+  const existingLockFileContent = await readLocalFile(lockFileName);
-+
-+  logger.trace({ packageFileName, updatedDeps }, 'nix.updateArtifacts');
-+
-   if (!existingLockFileContent) {
-     logger.debug('No flake.lock found');
-     return null;
-   }
- 
-+  let updateCommand = 'flake update';
-+  if (!config.isLockFileMaintenance) {
-+    const inputs = updatedDeps
-+      .map(({ depName }) => depName)
-+      .filter(isNonEmptyStringAndNotWhitespace)
-+      .map((depName) => quote(depName))
-+      .join(' ');
-+    if (!inputs) {
-+      logger.debug('No flake inputs to update');
-+      return null;
-+    }
-+    updateCommand += ` ${inputs}`;
-+  }
-+
-+  // Nix reads flake.nix from the working tree, while Renovate keeps package
-+  // file updates in memory until artifact generation has finished.
-+  await writeLocalFile(packageFileName, newPackageFileContent);
-+
-   let cmd = `nix --extra-experimental-features 'nix-command flakes' `;
- 
-   const token = findGithubToken(
-@@ -52,21 +81,15 @@
-     }
-   }
- 
--  if (config.isLockFileMaintenance) {
--    cmd += 'flake update';
--  } else {
--    const inputs = updatedDeps
--      .map(({ depName }) => depName)
--      .filter(isNonEmptyStringAndNotWhitespace)
--      .map((depName) => quote(depName))
--      .join(' ');
--    cmd += `flake update ${inputs}`;
--  }
-+  cmd += updateCommand;
-   const execOptions: ExecOptions = {
-     cwdFile: packageFileName,
-     // extraEnv forwards it into the Docker sidecar but is only the lowest
-     // precedence layer; env forces it past an ambient NIX_CONFIG.
--    extraEnv,
-+    extraEnv: {
-+      ...extraEnv,
-+      NIX_CACHE_HOME: await ensureCacheDir('nix'),
-+    },
-     env: extraEnv,
-     toolConstraints: [
-       {
-@@ -78,7 +101,7 @@
-   };
- 
-   try {
--    await exec(cmd, execOptions);
-+    await gitExec(cmd, execOptions);
- 
-     const status = await getRepoStatus();
-     if (!status.modified.includes(lockFileName)) {

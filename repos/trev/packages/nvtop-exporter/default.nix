@@ -2,7 +2,7 @@
   fetchFromGitHub,
   lib,
   nix-update-script,
-  nvtopPackages,
+  nvtop,
 
   # python packages
   buildPythonPackage,
@@ -40,14 +40,14 @@ buildPythonPackage (final: {
   ];
 
   buildInputs = [
-    nvtopPackages.full
+    nvtop
   ];
 
   makeWrapperArgs = [
     "--prefix"
     "PATH"
     ":"
-    "${nvtopPackages.full}/bin"
+    "${nvtop}/bin"
   ];
 
   passthru.updateScript = nix-update-script {

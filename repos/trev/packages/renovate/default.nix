@@ -18,21 +18,17 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "renovate";
-  version = "46.0.0-next.1";
+  version = "45.11.2";
 
   src = fetchFromGitHub {
     owner = "renovatebot";
     repo = "renovate";
     tag = finalAttrs.version;
-    hash = "sha256-xG5ZotFYbbCwNuM7sxlGPWOf0K3MqlMLkcym66howgI=";
+    hash = "sha256-2SdIo9zYH3dhTyq3ptg7bxhlM3QHSR9Q5+y6xSSVoB4=";
   };
 
   patches = [
     ./45258.diff
-    # gleam.toml dependencies may be tables, such as `{ path = "../a" }`, which the gleam
-    # manager's schema rejects, skipping the whole file: extract `version` tables and skip path
-    # and git dependencies instead
-    ./gleam-table-dependencies.diff
   ];
 
   postPatch = ''
@@ -58,7 +54,7 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_11;
     fetcherVersion = 4;
-    hash = "sha256-w+psJxalLXfAEzhyC+vrtVpJM7PBdfkBgFtUz1jdvb4=";
+    hash = "sha256-2N5GPDfqBVSOnW9HTfdh2amsYxkkYj0ldJPGLY2lrPo=";
   };
 
   env.COREPACK_ENABLE_STRICT = 0;

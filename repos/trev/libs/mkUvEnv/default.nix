@@ -6,7 +6,7 @@
 # With `editableRoot`, the project is installed editable: a `.pth` file adds the
 # root to sys.path, with environment variables expanded when Python starts
 # (e.g. "$REPO_ROOT/src"), and the entry points in pyproject.toml are installed.
-# The wheel is built by python.pkgs.mkPythonEditablePackage.
+# The wheel is built by ./editable.nix, a copy of mkPythonEditablePackage.
 #
 # Only uv.lock and pyproject.toml are inputs, so with a path as `src` the
 # environment doesn't change with the other files. They can be passed as `lock`
@@ -89,14 +89,17 @@ lib.extendMkDerivation {
         let
           metadata = (lib.importTOML pyproject).project or { };
         in
-        python.pkgs.mkPythonEditablePackage {
-          pname = projectName;
-          version = project.version or metadata.version or "0";
-          root = editableRoot;
-          scripts = metadata.scripts or { };
-          gui-scripts = metadata.gui-scripts or { };
-          entry-points = metadata.entry-points or { };
-        };
+        (callPackage ./editable.nix {
+          inherit (python.pkgs) buildPythonPackage hatchling tomli-w;
+        })
+          {
+            pname = projectName;
+            version = project.version or metadata.version or "0";
+            root = editableRoot;
+            scripts = metadata.scripts or { };
+            gui-scripts = metadata.gui-scripts or { };
+            entry-points = metadata.entry-points or { };
+          };
     in
     uv.attrs
     // {
