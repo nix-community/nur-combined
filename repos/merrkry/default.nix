@@ -6,6 +6,7 @@ let
     codex-bin = pkgs.callPackage ./pkgs/codex-bin { };
     determinate-nix = pkgs.callPackage ./pkgs/determinate-nix { };
     fcitx5-vinput-lite = pkgs.callPackage ./pkgs/fcitx5-vinput-lite { };
+    huacnlee-cargo-bin = pkgs.callPackage ./pkgs/huacnlee-cargo-bin { };
     kvlibadwaita-kvantum = pkgs.callPackage ./pkgs/kvlibadwaita-kvantum.nix { };
     lore = pkgs.callPackage ./pkgs/lore { };
     nix-hash = pkgs.callPackage ./pkgs/nix-hash { };
