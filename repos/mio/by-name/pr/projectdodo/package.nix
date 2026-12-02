@@ -19,9 +19,16 @@
   which,
   nix,
   nixfmt,
+  hactool,
   writeShellApplication,
   gameFolder ? null,
+  baseNsp ? null,
+  updateNsp ? null,
+  keys ? null,
 }:
+
+assert updateNsp == null || baseNsp != null;
+assert baseNsp == null || gameFolder == null;
 
 let
   # CMake FetchContent dependencies are staged here so configuration stays offline.
@@ -140,7 +147,36 @@ stdenv.mkDerivation (finalAttrs: {
         cp -Rf "${placeholder "out"}/share/acnhrecomp/." "$state"/
         chmod -R u+w "$state"
         export ACNH_RECOMP_SOURCE_DIR="$state"
+        if [[ -n "''${PROJECTDODO_BASE_NSP:-}" ]]; then
+          : "''${PROJECTDODO_KEYS:?Set PROJECTDODO_KEYS to prod.keys or its containing directory}"
+          game="$state/nsp-extracted"
+          args=(--base "$PROJECTDODO_BASE_NSP" --keys "$PROJECTDODO_KEYS" --out "$game")
+          if [[ -n "''${PROJECTDODO_UPDATE_NSP:-}" ]]; then
+            args+=(--update "$PROJECTDODO_UPDATE_NSP")
+          fi
+          python3 ${./extract_nsp.py} "''${args[@]}"
+          export NX_LAUNCHER_PAGE=prepare
+          export NX_LAUNCHER_PREPARE_IN="$game"
+        elif [[ -n "''${PROJECTDODO_UPDATE_NSP:-}" ]]; then
+          echo "PROJECTDODO_UPDATE_NSP requires PROJECTDODO_BASE_NSP" >&2
+          exit 2
+        fi
       ' \
+      ${
+        lib.optionalString (baseNsp != null) ''
+          --set-default PROJECTDODO_BASE_NSP ${lib.escapeShellArg (builtins.unsafeDiscardStringContext (toString baseNsp))} \
+        ''
+      } \
+      ${
+        lib.optionalString (updateNsp != null) ''
+          --set-default PROJECTDODO_UPDATE_NSP ${lib.escapeShellArg (builtins.unsafeDiscardStringContext (toString updateNsp))} \
+        ''
+      } \
+      ${
+        lib.optionalString (keys != null) ''
+          --set-default PROJECTDODO_KEYS ${lib.escapeShellArg (builtins.unsafeDiscardStringContext (toString keys))} \
+        ''
+      } \
       ${
         lib.optionalString (gameFolder != null) ''
           --set PROJECTDODO_GAME_FOLDER ${lib.escapeShellArg (toString gameFolder)} \
@@ -159,6 +195,7 @@ stdenv.mkDerivation (finalAttrs: {
           cmake
           ninja
           pkg-config
+          hactool
         ]
       }
 

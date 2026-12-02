@@ -5,6 +5,7 @@ opensave.overrideAttrs (old: {
 
   patches = (old.patches or [ ]) ++ [
     ./recomp-saves.patch
+    ./downhill-revived.patch
     ./webkit-gpu-policy.patch
   ];
 
@@ -24,7 +25,7 @@ opensave.overrideAttrs (old: {
       OpenSave with save autodetection for the static-recompilation games
       packaged in this repository: ACNHRecomp, DOAXVB Recomp, Grand Theft Auto
       2 Recompiled, Pinyon Shift, Recompia, Skate3Recomp/Skate3Recomp+, the
-      SpeedBreaker Carbon port, and Takedawn. It also asks WebKitGTK for its
+      SpeedBreaker Carbon port, Takedawn, and Downhill Revived. It also asks WebKitGTK for its
       non-deprecated hardware-acceleration policy instead of the ON_DEMAND
       value that logs a warning on every launch.
     '';
