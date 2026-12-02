@@ -3,9 +3,9 @@
   makeWrapper,
   symlinkJoin,
   gt3-revisited-unwrapped,
-  fetchurl,
+  fetchurlAria2,
   image ? (
-    fetchurl {
+    fetchurlAria2 {
       name = "Gran_Turismo_3_A-Spec__Japan_.iso";
       url = "https://dn721608.ca.archive.org/0/items/gran-turismo-3-a-spec-japan/Gran%20Turismo%203%20A-Spec%20%28Japan%29.iso";
       hash = "sha256-OfF+VV4OtLW08hHLUT98/F4PLPEawuyaPsUVnep2wzA=";
