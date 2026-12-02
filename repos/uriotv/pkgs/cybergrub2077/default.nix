@@ -7,13 +7,13 @@
 
 stdenv.mkDerivation {
   pname = "cyber-grub-2077";
-  version = "2.0.1-unstable-2026-02-28";
+  version = "2.0.1-unstable-2026-12-02";
 
   src = fetchFromGitHub {
     owner = "adnksharp";
     repo = "CyberGRUB-2077";
-    rev = "d445dc3111b363480908af9cd784cb0b0670cacf";
-    sha256 = "sha256-yWeYzZ76pJ2RMGxZSU+AbJF+fjwljLdwWb0T1NrK6ok=";
+    rev = "e5f4fc27e188efee2ac08ff340f59c7bf79adf82";
+    sha256 = "sha256-rchoGegQF3RiH5dXigL4ziavgDBrr78v2v7DdjzjPyo=";
   };
 
   # Faza instalacji odwzorowująca logikę skryptu install.sh
