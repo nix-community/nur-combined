@@ -398,16 +398,16 @@
   };
   splayer-next-dev = {
     pname = "splayer-next-dev";
-    version = "366e6758495730185f43ea2e2cbf76cbe1c5ee62";
+    version = "4f6dab8e760eed52d4f449e492d5aea8b85c2995";
     src = fetchFromGitHub {
       owner = "SPlayer-Dev";
       repo = "SPlayer-Next";
-      rev = "366e6758495730185f43ea2e2cbf76cbe1c5ee62";
+      rev = "4f6dab8e760eed52d4f449e492d5aea8b85c2995";
       fetchSubmodules = false;
-      sha256 = "sha256-RK/SapU4CtfIpzmfz7zHp9xVGMs+Xaz/zGeht5FmtNE=";
+      sha256 = "sha256-RTUY9pGNOqGKTVAGQ/Vptyz6gVuo3KyAWjYSb33Qryw=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-RK_SapU4CtfIpzmfz7zHp9xVGMs+Xaz_zGeht5FmtNE=/Cargo.lock";
+      lockFile = ./. + "/sha256-RTUY9pGNOqGKTVAGQ_Vptyz6gVuo3KyAWjYSb33Qryw=/Cargo.lock";
       outputHashes = {
         "ffmpeg_audio-0.4.0" = "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc=";
       };
