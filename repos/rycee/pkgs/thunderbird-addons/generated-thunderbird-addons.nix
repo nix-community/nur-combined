@@ -368,10 +368,10 @@
     };
     "tb-langpack-de" = buildMozillaXpiAddon {
       pname = "tb-langpack-de";
-      version = "162.0.20261124.205120";
+      version = "162.0.20261201.23859";
       addonId = "langpack-de@thunderbird.mozilla.org";
-      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1056286/deutsch_de_language_pack-162.0.20261124.205120-tb.xpi?src=";
-      sha256 = "d4ce273746f7a2b0a4b084f3156dbad9eaf88d19d328664f48fd36ea97f61bd9";
+      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1056485/deutsch_de_language_pack-162.0.20261201.23859-tb.xpi?src=";
+      sha256 = "86308bb5a7723e17021c999dfa8e8546d2e42dc7c629eb0a2223607f5c076c1c";
       meta = with lib;
       {
         description = "Deutsch (de) Language Pack";
