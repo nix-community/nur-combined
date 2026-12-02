@@ -8,12 +8,12 @@
 {
   ai-usagebar = {
     pname = "ai-usagebar";
-    version = "v1.55.2";
+    version = "v1.56.0";
     src = fetchFromGitHub {
       owner = "akitaonrails";
       repo = "ai-usagebar";
-      tag = "v1.55.2";
-      hash = "sha256-OgYFDW/yW+tCEe8grcphNr34R/O9IoV03Bd+7RXDVgc=";
+      tag = "v1.56.0";
+      hash = "sha256-8YLHtr2oyIBtCGhvtwKfq+W2BQWqm0CrTSEK3QoP4QA=";
     };
   };
   aioshutil = {
@@ -178,20 +178,20 @@
   };
   pyromark = {
     pname = "pyromark";
-    version = "v0.10.6";
+    version = "v0.10.8";
     src = fetchFromGitHub {
       owner = "monosans";
       repo = "pyromark";
-      tag = "v0.10.6";
-      hash = "sha256-kQ2uMUFZkyDJwkhcaMX3Dp1CQCnFc8pxQTwEmGfsH48=";
+      tag = "v0.10.8";
+      hash = "sha256-FokHcarEP2IlxGBLGCG0GTCE+wfBnWtKON0wLafJnGI=";
     };
   };
   qingjian = {
     pname = "qingjian";
-    version = "0.3.4";
+    version = "0.4.0";
     src = fetchurl {
-      url = "https://github.com/qingjian-team/qingjian/releases/download/v0.3.4/qingjian-0.3.4-linux-x86_64.tar.gz";
-      hash = "sha256-NjNx9I6Yg1ay+ri8OM08BBiKJcxHX9fnhAHn3MycsGk=";
+      url = "https://github.com/qingjian-team/qingjian/releases/download/v0.4.0/qingjian-0.4.0-linux-x86_64.tar.gz";
+      hash = "sha256-j0RfVxtwUk3G0d7O3OkKrafRcgb6hMNUlOTpjTOqD8M=";
     };
   };
   sublinkpro-linux-amd64 = {

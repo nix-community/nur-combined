@@ -13,12 +13,12 @@
             "name": null,
             "owner": "akitaonrails",
             "repo": "ai-usagebar",
-            "rev": "v1.55.2",
-            "sha256": "sha256-OgYFDW/yW+tCEe8grcphNr34R/O9IoV03Bd+7RXDVgc=",
+            "rev": "v1.56.0",
+            "sha256": "sha256-8YLHtr2oyIBtCGhvtwKfq+W2BQWqm0CrTSEK3QoP4QA=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v1.55.2"
+        "version": "v1.56.0"
     },
     "aioshutil": {
         "cargoLock": null,
@@ -353,12 +353,12 @@
             "name": null,
             "owner": "monosans",
             "repo": "pyromark",
-            "rev": "v0.10.6",
-            "sha256": "sha256-kQ2uMUFZkyDJwkhcaMX3Dp1CQCnFc8pxQTwEmGfsH48=",
+            "rev": "v0.10.8",
+            "sha256": "sha256-FokHcarEP2IlxGBLGCG0GTCE+wfBnWtKON0wLafJnGI=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v0.10.6"
+        "version": "v0.10.8"
     },
     "qingjian": {
         "cargoLock": null,
@@ -369,11 +369,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-NjNx9I6Yg1ay+ri8OM08BBiKJcxHX9fnhAHn3MycsGk=",
+            "sha256": "sha256-j0RfVxtwUk3G0d7O3OkKrafRcgb6hMNUlOTpjTOqD8M=",
             "type": "url",
-            "url": "https://github.com/qingjian-team/qingjian/releases/download/v0.3.4/qingjian-0.3.4-linux-x86_64.tar.gz"
+            "url": "https://github.com/qingjian-team/qingjian/releases/download/v0.4.0/qingjian-0.4.0-linux-x86_64.tar.gz"
         },
-        "version": "0.3.4"
+        "version": "0.4.0"
     },
     "sublinkpro-linux-amd64": {
         "cargoLock": null,
