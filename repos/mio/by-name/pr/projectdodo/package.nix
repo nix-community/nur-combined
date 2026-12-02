@@ -21,27 +21,10 @@
   nixfmt,
   hactool,
   writeShellApplication,
-  fetchurl,
-  runCommand,
-  p7zip,
   gameFolder ? null,
-  baseNsp ?
-    let
-      file7z = fetchurl {
-        url = "https://share.248916b01b1deb581bfed0113d9b482d.r2.cloudflarestorage.com/public/o_d6693c982cb947d363?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=f047ff13c41da71530260bde98443914%2F20261202%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261202T112820Z&X-Amz-Expires=3600&X-Amz-Signature=5c980af9a7fc4e321da0531e5da8bb2abce01ebd170dc460e584f2678f0c01c8&X-Amz-SignedHeaders=host&response-content-disposition=attachment%3B%20filename%3D%22Animal%20Crossing%20New%20Horizons%20%28NSP%29%28Base%20Game%29.7z%22%3B%20filename%2A%3DUTF-8%27%27Animal%2520Crossing%2520New%2520Horizons%2520%28NSP%29%28Base%2520Game%29.7z&response-content-type=application%2Fx-7z-compressed&x-amz-checksum-mode=ENABLED&x-id=GetObject";
-        hash = "sha256-+u/1R+yWzuyxA2ws6WLSzb24qTB7EZktIVEd/j3uKcQ=";
-      };
-    in
-    runCommand "base-nsp" { } ''
-
-    '',
+  baseNsp ? null,
   updateNsp ? null,
-  keys ? fetchFromGitHub {
-    owner = "AfterHrs";
-    repo = "prodkeys";
-    rev = "2992bc31895df705cccd57d820d76527b33a4b8a";
-    hash = "sha256-z84ckiBKTNSofs9FbUfRVKNWeEnvFg/yhboeTpVgs+4=";
-  },
+  keys ? null,
 }:
 
 assert updateNsp == null || baseNsp != null;
@@ -181,17 +164,17 @@ stdenv.mkDerivation (finalAttrs: {
       ' \
       ${
         lib.optionalString (baseNsp != null) ''
-          --set-default PROJECTDODO_BASE_NSP ${lib.escapeShellArg ((toString baseNsp))} \
+          --set-default PROJECTDODO_BASE_NSP ${lib.escapeShellArg (builtins.unsafeDiscardStringContext (toString baseNsp))} \
         ''
       } \
       ${
         lib.optionalString (updateNsp != null) ''
-          --set-default PROJECTDODO_UPDATE_NSP ${lib.escapeShellArg ((toString updateNsp))} \
+          --set-default PROJECTDODO_UPDATE_NSP ${lib.escapeShellArg (builtins.unsafeDiscardStringContext (toString updateNsp))} \
         ''
       } \
       ${
         lib.optionalString (keys != null) ''
-          --set-default PROJECTDODO_KEYS ${lib.escapeShellArg ((toString keys))} \
+          --set-default PROJECTDODO_KEYS ${lib.escapeShellArg (builtins.unsafeDiscardStringContext (toString keys))} \
         ''
       } \
       ${
