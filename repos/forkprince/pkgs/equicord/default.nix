@@ -5,7 +5,7 @@
   pnpm_11,
   ...
 }: let
-  version = "2026-11-30";
+  version = "2026-12-01";
 
   src = fetchFromGitHub {
     owner = "Equicord";

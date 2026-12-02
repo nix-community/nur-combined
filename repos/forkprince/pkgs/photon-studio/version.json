@@ -4,22 +4,22 @@
     "type": "redirect",
     "version_regex": "([0-9]+\\.[0-9]+\\.[0-9]+)"
   },
-  "version": "0.1.87",
+  "version": "0.1.88",
   "platforms": {
     "aarch64-darwin": {
       "redirect_url": "https://tenzen.studio/api/v1/photon/download?platform=darwin&arch=arm64&kind=dmg",
-      "url": "https://downloads.tenzen.studio/photon/stable/darwin/0.1.87/Photon-Studio-0.1.87-mac-arm64.dmg",
-      "hash": "sha256-CUv2ng8R11iVKUPbisvgmOADgQg8AjRXRMWBtcdMUmM="
+      "url": "https://downloads.tenzen.studio/photon/stable/darwin/0.1.88/Photon-Studio-0.1.88-mac-arm64.dmg",
+      "hash": "sha256-cOvTT6jP58hUVdbX6FBSTyMPJpbRxpbHF3OLi7sA8O4="
     },
     "aarch64-linux": {
       "redirect_url": "https://tenzen.studio/api/v1/photon/download?platform=linux&arch=arm64&kind=appimage",
-      "url": "https://downloads.tenzen.studio/photon/stable/linux/0.1.87/Photon-Studio-0.1.87-linux-arm64.AppImage",
-      "hash": "sha256-R1e7GZiGP7t6uXemBWgrURxHNtSsMtBCh41I9Bs13Ms="
+      "url": "https://downloads.tenzen.studio/photon/stable/linux/0.1.88/Photon-Studio-0.1.88-linux-arm64.AppImage",
+      "hash": "sha256-gQr2881c8zMllFmX1Bg/MNF7hZDTrLMGdY5vL3Qd/Gk="
     },
     "x86_64-linux": {
       "redirect_url": "https://tenzen.studio/api/v1/photon/download?platform=linux&arch=x64&kind=appimage",
-      "url": "https://downloads.tenzen.studio/photon/stable/linux/0.1.87/Photon-Studio-0.1.87-linux-x64.AppImage",
-      "hash": "sha256-0XCAAw4T5rIE1OGvOq/oQ+g6C6NQV8/mkCGBESZq95U="
+      "url": "https://downloads.tenzen.studio/photon/stable/linux/0.1.88/Photon-Studio-0.1.88-linux-x64.AppImage",
+      "hash": "sha256-ebgZUbZXgkRyOexdwWmTyc2FY9K+vl7FX/W8KOq4ZZo="
     }
   }
 }

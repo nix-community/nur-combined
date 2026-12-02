@@ -5,15 +5,15 @@
     "repo": "NuvioMedia/NuvioDesktop",
     "skip_prerelease": true
   },
-  "version": "0.1.40-alpha",
+  "version": "0.1.41-alpha",
   "platforms": {
     "aarch64-darwin": {
       "file": "Nuvio-macOS-arm64-{version}.dmg",
-      "hash": "sha256-0JCIE76o/RhghldgQo28i3yIrLHkY2pzIvCPSP43ZOA="
+      "hash": "sha256-31AM/vHiIxGsLkVQwc7T1G2Fw7LodE897tXnn+x82xE="
     },
     "x86_64-linux": {
       "file": "Nuvio-Linux-x86_64-{version}.AppImage",
-      "hash": "sha256-u2tIQutO3UT6XB7VohSzkBhlujgNqlF4bqP9eWKgoZY="
+      "hash": "sha256-JxfokAloRi63nsZjNp3BXwA6EjI/fByQJAxhGqEVwp0="
     }
   }
 }

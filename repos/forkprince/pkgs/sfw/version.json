@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.16.0",
+  "version": "1.16.1",
   "platforms": {
     "aarch64-linux": {
       "file": "sfw-free-linux-arm64",
-      "hash": "sha256-R0zbaE5C0z1LaX3t19kMFZ1xOAvg5TxJbw5wl8Nhemw="
+      "hash": "sha256-Lkn8syRgk5g7s0aKvzktdPaIPebEBliELYT0/8jUKk4="
     },
     "x86_64-linux": {
       "file": "sfw-free-linux-x86_64",
-      "hash": "sha256-HyTSYorrOZXx8mUVCeN2QcfEHQd0msaFlOy1uy3UTYo="
+      "hash": "sha256-MCNTrwiEde8KqFr6/+Z+9CvVZMQ3IIySxqdTvDxMkB0="
     },
     "aarch64-darwin": {
       "file": "sfw-free-macos-arm64",
-      "hash": "sha256-Kd8EnfLvcFqM5ybGxB/nOmA09rHNDYfz8Vp4DQdLbYM="
+      "hash": "sha256-E99gaj61yid/S9ft1Z9o8DDEAdMFw15+v0pJ35xGvVc="
     }
   }
 }

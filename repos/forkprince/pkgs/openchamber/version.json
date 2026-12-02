@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "2.8.1",
+  "version": "2.8.2",
   "platforms": {
     "aarch64-darwin": {
       "file": "OpenChamber-{version}-mac-arm64.dmg",
-      "hash": "sha256-nPpa6/uKXmQ+fEhW+WhbeEzUMNLSDjdqrMt5thMKMhc="
+      "hash": "sha256-Q5Dkgr2QM9nD3TDVtsTRt9S47C3YwhiwT1U5Lc8XJs0="
     },
     "aarch64-linux": {
       "file": "OpenChamber-{version}-linux-arm64.AppImage",
-      "hash": "sha256-hooqIrUu4r8N80ZXysfhwk5aE+7mQ33xx7ivn9ZoULg="
+      "hash": "sha256-XU3m8dQ3pTl0xcf4NuRQSSrkyiC47Gu2qCM1qCxHfTc="
     },
     "x86_64-linux": {
       "file": "OpenChamber-{version}-linux-x86_64.AppImage",
-      "hash": "sha256-TW3mNqlhHmc85u6mzJz14tzi8uIPAwTj60bei09ilV4="
+      "hash": "sha256-VlGcTHMB+GxY5LF5JWkCcfksfZsbfnmxzgWqOL3gGyM="
     }
   }
 }

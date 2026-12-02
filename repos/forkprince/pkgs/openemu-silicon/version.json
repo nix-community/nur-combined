@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.4.0",
+  "version": "1.5.0",
   "asset": {
     "file": "OpenEmu-Silicon.dmg",
-    "hash": "sha256-nj0pOO3ZJVLwRjlXa22r3i22l4lxwk12VaGgNsiPkLc=",
+    "hash": "sha256-/W39+riaHyUZoXCF5ON7vfVGyDQ53a9xf556FcKi+Lg=",
     "unpack": false
   }
 }
