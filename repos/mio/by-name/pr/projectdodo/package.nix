@@ -14,17 +14,25 @@
   git,
   gnutar,
   gzip,
-  zstd,
   unzip,
   which,
   nix,
   nixfmt,
   hactool,
   writeShellApplication,
+  requireFile,
   gameFolder ? null,
-  baseNsp ? null,
+  baseNsp ? requireFile {
+    name = "AnimalCrossingv0.nsp";
+    hash = "sha256-eQN/g5G7+/fKlyX5KHx5Kirk5vNDZOTgdiWG+f10v5Q=";
+  },
   updateNsp ? null,
-  keys ? null,
+  keys ? fetchFromGitHub {
+    owner = "AfterHrs";
+    repo = "prodkeys";
+    rev = "2992bc31895df705cccd57d820d76527b33a4b8a";
+    hash = "sha256-z84ckiBKTNSofs9FbUfRVKNWeEnvFg/yhboeTpVgs+4=";
+  },
 }:
 
 assert updateNsp == null || baseNsp != null;
