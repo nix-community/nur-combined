@@ -221,19 +221,19 @@
       "fingerprint": "sha256-0ZOszgPQKtup+CvOCK4zA28HzJnx0SDYVVtsN6lPoR8="
     },
     "cpa-reductant": {
-      "version": "0.1.6",
-      "rawVersion": "v0.1.6",
-      "date": "2026-11-30",
+      "version": "0.1.7",
+      "rawVersion": "v0.1.7",
+      "date": "2026-12-02",
       "src": {
         "fetcher": "github",
         "owner": "Moraxyc",
         "repo": "cpa-reductant",
-        "rev": "v0.1.6",
-        "hash": "sha256-vCJVBFVK4uPfm6b1dHkSSCjPz7uZH4DlgNme8SSSTVU="
+        "rev": "v0.1.7",
+        "hash": "sha256-zdCnPc1/tbj5sFCyecoglCG+ZfmH4L481Ai9IX9LE4U="
       },
       "derived": {
         "vendorHash": {
-          "hash": "sha256-LJyMVHUhPjdvNe84aXMaEEP9IMX6VUEMtjUrtfwSA/8="
+          "hash": "sha256-y7ufXqACWnlwsg4D5rPNal2xO+rizQtkcrgGz+5vBnk="
         }
       },
       "artifacts": {
