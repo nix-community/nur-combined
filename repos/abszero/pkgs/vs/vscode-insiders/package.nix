@@ -24,17 +24,17 @@ let
 
   sha256 =
     {
-      x86_64-linux = "0mnz9gjj4ysj8q249y6dgbyfznw47nwswbzzvmqjcaqj1fdjjilb";
-      x86_64-darwin = "1janggcq63flwx0dzkdpviwhnjx42yb6pj1hhnjpg5y93w525y4f";
-      aarch64-linux = "0snhfldx18i24h63dqdvq019mwgc91wv46g8ldk2ck231agdnlfs";
-      aarch64-darwin = "1pnwz9v4j1l1ksy97a7fzyxbxq1ynnw8hqq9nfzpv06q68qrzpz1";
-      armv7l-linux = "0xwg2k9n9cpfn5mmjj5fpygwbwcslbfs01dhpjyninqcq3c84rck";
+      x86_64-linux = "0s58d03zsh9dj8mq2xfm798198nmdwfdkn2daym8gcpxvbdpy2mv";
+      x86_64-darwin = "002qqj1v52aw4s7wnlj9z8viia47713yz5wjhlwik5qdfxrzsq4f";
+      aarch64-linux = "10736xvz61nyk0jk6b4i2ma1w1slmvmm569yl9w9b9qwz5mx6sjb";
+      aarch64-darwin = "0f9py1n7qpbsncllzybnds7ic5qbb03k77b2njla2wid5qm8wkxc";
+      armv7l-linux = "11qjcwr6bczsg2bism4i3d1z3a4l5s6rqranp0ydivgg5f4khl53";
     }
     .${system} or throwSystem;
 in
 
 buildVscode rec {
-  version = "1.149.0-insider";
+  version = "1.150.0-insider";
   pname = "vscode-insiders";
   updateScript = ./update.sh;
 
