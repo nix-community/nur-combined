@@ -1,0 +1,78 @@
+--- a/tools/build_game.py
++++ b/tools/build_game.py
+@@ -137,10 +137,15 @@
+     tools/build_launcher.py configures the launcher with the same compiler and SDL3.
+     """
+     generator = "Ninja" if shutil.which("ninja") else "Unix Makefiles"
++    args = ["-DRECOMP_FETCH_SDL3=ON",
++            f"-DFETCHCONTENT_SOURCE_DIR_SDL3={os.environ['DOAXVB_SDL3_SOURCE']}",
++            f"-DFETCHCONTENT_SOURCE_DIR_IMGUI={os.environ['DOAXVB_IMGUI_SOURCE']}",
++            f"-DRECOMP_MINIAUDIO_HEADER={os.environ['DOAXVB_MINIAUDIO_HEADER']}",
++            f"-DFETCHCONTENT_SOURCE_DIR_MINIUPNPC={os.environ['DOAXVB_MINIUPNPC_SOURCE']}",
++            f"-DRECOMP_NETPLAY_VERSION={os.environ['DOAXVB_NETPLAY_VERSION']}"]
+     if sys.platform.startswith("linux"):
+-        # RECOMP_FETCH_SDL3 builds SDL3 only when the system has none.
+-        return generator, ["-DRECOMP_FETCH_SDL3=ON", *linux_compiler_args()], {}
+-    return generator, [], {}
++        args.extend(linux_compiler_args())
++    return generator, args, {}
+ 
+ 
+ def folder_path(path):
+--- a/recomp-runtime/cmake/RecompSDL3.cmake
++++ b/recomp-runtime/cmake/RecompSDL3.cmake
+@@ -6,9 +6,6 @@
+ # without it.
+ option(RECOMP_FETCH_SDL3 "Build SDL3 when the system has none" OFF)
+ find_package(SDL3 QUIET)
+-if(APPLE AND NOT SDL3_FOUND)
+-    message(FATAL_ERROR "SDL3 is required: brew install sdl3")
+-endif()
+ set(_recomp_sdl3_beside FALSE)
+ if(NOT SDL3_FOUND AND RECOMP_FETCH_SDL3)
+     if(POLICY CMP0135)
+@@ -26,6 +23,9 @@
+     set(SDL3_FOUND TRUE)
+     set(_recomp_sdl3_beside TRUE)
+ endif()
++if(APPLE AND NOT SDL3_FOUND)
++    message(FATAL_ERROR "SDL3 is required")
++endif()
+ 
+ function(recomp_use_sdl3 target)
+     if(NOT SDL3_FOUND)
+@@ -35,7 +35,11 @@
+     if(_recomp_sdl3_beside)
+         # A private SDL3 travels with the program, so the game folder can move:
+         # copy it beside the target and look there first.
+-        set_property(TARGET ${target} APPEND PROPERTY BUILD_RPATH "$ORIGIN")
++        if(APPLE)
++            set_property(TARGET ${target} APPEND PROPERTY BUILD_RPATH "@loader_path")
++        else()
++            set_property(TARGET ${target} APPEND PROPERTY BUILD_RPATH "$ORIGIN")
++        endif()
+         add_custom_command(TARGET ${target} POST_BUILD COMMAND "${CMAKE_COMMAND}" -E
+             copy_if_different "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:${target}>/libSDL3.so.0")
+     endif()
+--- a/recomp-runtime/CMakeLists.txt
++++ b/recomp-runtime/CMakeLists.txt
+@@ -133,10 +133,15 @@
+ # miniaudio 0.11.22 decodes UserMusic songs where Media Foundation is absent.
+ if(NOT WIN32)
+     set(_miniaudio_dir "${CMAKE_BINARY_DIR}/_deps/miniaudio")
+-    file(DOWNLOAD
+-        https://raw.githubusercontent.com/mackron/miniaudio/0.11.22/miniaudio.h
+-        "${_miniaudio_dir}/miniaudio.h"
+-        EXPECTED_HASH SHA256=9019743287e443c55e5737a7297f38e5e358561701d6db2d905afb114390c410)
++    file(MAKE_DIRECTORY "${_miniaudio_dir}")
++    if(DEFINED RECOMP_MINIAUDIO_HEADER)
++        configure_file("${RECOMP_MINIAUDIO_HEADER}" "${_miniaudio_dir}/miniaudio.h" COPYONLY)
++    else()
++        file(DOWNLOAD
++            https://raw.githubusercontent.com/mackron/miniaudio/0.11.22/miniaudio.h
++            "${_miniaudio_dir}/miniaudio.h"
++            EXPECTED_HASH SHA256=9019743287e443c55e5737a7297f38e5e358561701d6db2d905afb114390c410)
++    endif()
+     set_source_files_properties(custom_music.cpp PROPERTIES INCLUDE_DIRECTORIES "${_miniaudio_dir}")
+ endif()
+ 
