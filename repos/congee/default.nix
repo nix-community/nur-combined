@@ -28,6 +28,7 @@ in
   llmster = pkgs.callPackage ./pkgs/llmster { };
   whatcable = pkgs.callPackage ./pkgs/whatcable { };
   qingjian = pkgs.callPackage ./pkgs/qingjian { };
+  ccometixline = pkgs.callPackage ./pkgs/ccometixline { };
   inherit astrometry-net;
   siril = pkgs.callPackage ./pkgs/siril { inherit astrometry-net; };
 }
