@@ -26,4 +26,5 @@
       crateDirs;
   };
 in
-  cargoNix.rootCrate.build
+  # crate2nix emits no rootCrate for a workspace with several members
+  cargoNix.workspaceMembers.baka-plugin-runtime.build
