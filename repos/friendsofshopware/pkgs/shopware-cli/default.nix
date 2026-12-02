@@ -9,22 +9,22 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "0f4kvx153dljl6kpy5kfry4gr182bdz7xn94n52drinsdrn9fndw";
-    aarch64-linux = "1x4hngrlc7y5adk7sfd4gbc6lcvl6gc8b3rz04qxnxdpchh0pg66";
-    x86_64-darwin = "0zkxj6zg1654y3phk73j9ig1cd6psif7gsj6ky4rzxgan17y3z7z";
-    aarch64-darwin = "1kfh657adw3svhy2m2k5yzgbcimcg1yam6i4q3s7rw64bc4sq7wd";
+    x86_64-linux = "1m1wci7iy5bila703jqwkfw07h2j9zvhyswkriif0bsd40niz6h8";
+    aarch64-linux = "0pwi0ccdh84d296fwh0wqqggqkw35q4mx24qndrsgbavxwy6bjb3";
+    x86_64-darwin = "19zl4aa0zrhhbvb6j9cvzkw75vz7g14q1a1r7xsy65psi5naav49";
+    aarch64-darwin = "017zqxjq0ss5vy2fbfkpfrxnhrq5ldrqbgbpv7xra6m204gpdvc1";
   };
 
   urlMap = {
-    x86_64-linux = "https://github.com/shopware/shopware-cli/releases/download/0.22.0/shopware-cli_Linux_x86_64.tar.gz";
-    aarch64-linux = "https://github.com/shopware/shopware-cli/releases/download/0.22.0/shopware-cli_Linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/shopware/shopware-cli/releases/download/0.22.0/shopware-cli_Darwin_x86_64.tar.gz";
-    aarch64-darwin = "https://github.com/shopware/shopware-cli/releases/download/0.22.0/shopware-cli_Darwin_arm64.tar.gz";
+    x86_64-linux = "https://github.com/shopware/shopware-cli/releases/download/0.22.1/shopware-cli_Linux_x86_64.tar.gz";
+    aarch64-linux = "https://github.com/shopware/shopware-cli/releases/download/0.22.1/shopware-cli_Linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/shopware/shopware-cli/releases/download/0.22.1/shopware-cli_Darwin_x86_64.tar.gz";
+    aarch64-darwin = "https://github.com/shopware/shopware-cli/releases/download/0.22.1/shopware-cli_Darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "shopware-cli";
-  version = "0.22.0";
+  version = "0.22.1";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
