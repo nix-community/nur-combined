@@ -16,13 +16,13 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "purge";
-  version = "1.18.1";
+  version = "1.19.0";
 
   src = fetchFromGitHub {
     owner = "jithin-sabu";
     repo = "purge-app";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-6POZ0Hkdgriu1cOnfGIlmIkFquw5hseu1UkcsbbCZ7w=";
+    hash = "sha256-nynDAjVTPya5HQUMSdhvH3Za9uQRvy9/07ywGDKvbOo=";
   };
 
   # Xcode 26.3's type checker times out on one long row-count sum; the patch

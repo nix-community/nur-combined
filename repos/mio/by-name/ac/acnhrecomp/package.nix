@@ -40,13 +40,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "acnhrecomp";
-  version = "0.11.0";
+  version = "0.12.1";
 
   src = fetchFromGitHub {
     owner = "Nycolazs";
     repo = "ACNHRecomp";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-OWPSjp0rDe3wjQTQwWZp/ZyRssXCofhTZdnT8abxrU0=";
+    hash = "sha256-knPrJjdQmYws6ATbd59aSB2duirfY+9ckcOu+gXx/oI=";
   };
 
   nativeBuildInputs = [
