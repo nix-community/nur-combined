@@ -1,4 +1,5 @@
 import { codeberg, defineSource, github, nix } from "nix-repin";
+import { crate2nix } from "../../internal/sources.ts";
 
 export default defineSource(
   github.tag({
@@ -60,4 +61,5 @@ export default defineSource(
 
     return { "pins.json": `${JSON.stringify(pins, null, 2)}\n` };
   },
+  crate2nix({ manifest: "plugin-runtime/Cargo.toml" }),
 );

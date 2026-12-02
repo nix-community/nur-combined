@@ -1,4 +1,4 @@
-# Electron app using nixpkgs runtimes, source-built LibreMPEG, koffi and sharp, plus declared private service modules.
+# Electron app using nixpkgs runtimes, source-built LibreMPEG, koffi, sharp and plugin runtime, plus declared private service modules.
 {
   lib,
   stdenv,
@@ -39,6 +39,8 @@
   libmpv = mpv-unwrapped.override {ffmpeg = librempeg;};
 
   koffi = callPackage ./koffi.nix {};
+
+  pluginRuntime = callPackage ./plugin-runtime.nix {inherit source;};
 
   # Runtime architecture names with non-building evaluation fallbacks.
   electronArch =
@@ -204,6 +206,12 @@ in
 
       # Install checksum-verified service modules whose sources are private.
       npm run native:install
+
+      # Let the upstream script stage and smoke-test the crate2nix-built runtime, with a no-op cargo
+      plugin_target=$(mktemp -d)
+      mkdir -p "$plugin_target/release"
+      ln -s ${pluginRuntime}/bin/baka-plugin-runtime "$plugin_target/release/"
+      CARGO=true CARGO_TARGET_DIR=$plugin_target npm run build:plugin-runtime
 
       # Remove installer inputs for the other architecture.
       case ${electronArch} in
