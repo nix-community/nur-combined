@@ -9,12 +9,12 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "tetraop";
-  version = "1.0.3-unstable-2026-07-28";
+  version = "1.0.4-unstable-2026-12-01";
   src = fetchFromGitHub {
     owner = "tiagolr";
     repo = "tetraop";
-    rev = "ac91f0a802d90d0573cbbd471b5b429b72435ffb";
-    hash = "sha256-lLN6qpwT8Wa7pJyi9v0r4b+7CCYD2CYeiXwbN//AlYg=";
+    rev = "29bbf01ab163e2a48bfecaefc1f61c9694bb87c2";
+    hash = "sha256-pKiUTkrQ4vcg2B6xCF9ONXHQhX0wC5q1J01SvNm2j4A=";
     fetchSubmodules = true;
   };
 

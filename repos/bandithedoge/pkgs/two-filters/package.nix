@@ -18,8 +18,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "baconpaul";
     repo = "two-filters";
-    rev = "6ed7b03a076f75cf3145f527111eae50bb3ab35d";
-    hash = "sha256-YG9H/lUxK+68vrjcb6+n36uHkNfT86eICHufLJx2PY8=";
+    rev = "358faac69cf3042e477abb19c70020cd73d50ebd";
+    hash = "sha256-4+7Aa3CnqDgthLhULqpzz66ET2sjOqWPVTc+hqu6VD0=";
     fetchSubmodules = true;
   };
 
