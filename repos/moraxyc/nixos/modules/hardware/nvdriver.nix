@@ -7,6 +7,7 @@
 
 let
   cfg = config.hardware.nvdriver;
+  package = cfg.package.override { kernel = config.boot.kernelPackages.kernel; };
 
   formatParamValue =
     value:
@@ -51,6 +52,26 @@ in
       '';
     };
 
+    firmware.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Whether to add the unfree NVIDIA firmware `nvidia_rs` loads: GSP-RM
+        images for Turing and newer, and pre-GSP packs for Maxwell, Pascal and
+        Volta. Requires `nixpkgs.config.nvidia.acceptLicense = true`.
+      '';
+    };
+
+    userspace.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Whether to install the unfree NVIDIA userspace (CUDA, NVML,
+        `nvidia-smi`) of the release `nvidia_rs` reports itself as.
+        Requires `nixpkgs.config.nvidia.acceptLicense = true`.
+      '';
+    };
+
     blacklistNouveau = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -75,19 +96,21 @@ in
         options = {
           pci_target = lib.mkOption {
             type = with lib.types; nullOr str;
-            default = "*";
+            default = null;
             example = "0000:b3:00.0";
             description = ''
               Explicit PCI BDF, comma-separated BDF list, or `"*"` for GPU
               ownership and bring-up (`""` disables device binding).
+              `null` keeps the module default `"*"`.
             '';
           };
 
           runtime_engines = lib.mkOption {
             type = with lib.types; nullOr bool;
-            default = true;
+            default = null;
             description = ''
               Keep GPU engines live across RM API and UVM sessions.
+              `null` keeps the module default `true`.
             '';
           };
         };
@@ -101,9 +124,14 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    boot.extraModulePackages = [
-      (cfg.package.override { kernel = config.boot.kernelPackages.kernel; })
+    assertions = [
+      {
+        assertion = !config.hardware.nvidia.enabled;
+        message = "hardware.nvdriver replaces the NVIDIA kernel driver; disable hardware.nvidia.";
+      }
     ];
+
+    boot.extraModulePackages = [ package ];
 
     boot.kernelModules = [
       "nvidia_rs"
@@ -114,5 +142,26 @@ in
     boot.blacklistedKernelModules = lib.mkIf cfg.blacklistNouveau [ "nouveau" ];
 
     boot.extraModprobeConfig = formatOptions "nvidia_rs" cfg.settings;
+
+    # Expose the nvidia_rs nodes under the names NVIDIA userspace opens.
+    services.udev.extraRules = ''
+      KERNEL=="nvidia-rs-rmapi-ctl", MODE="0666", SYMLINK+="nvidiactl"
+      KERNEL=="nvidia-rs-uvm", MODE="0666", SYMLINK+="nvidia-uvm"
+      KERNEL=="nvidia-rs-modeset", MODE="0666", SYMLINK+="nvidia-modeset"
+      KERNEL=="nvidia-rs-rmapi-gpu[0-9]*", MODE="0666", SYMLINK+="nvidia%n"
+    '';
+
+    hardware.firmware = lib.mkIf cfg.firmware.enable [
+      package.driver.firmware
+      package.firmware
+    ];
+
+    hardware.graphics = lib.mkIf cfg.userspace.enable {
+      enable = lib.mkDefault true;
+      extraPackages = [ package.driver.out ];
+      extraPackages32 = [ package.driver.lib32 ];
+    };
+
+    environment.systemPackages = lib.mkIf cfg.userspace.enable [ package.driver.bin ];
   };
 }

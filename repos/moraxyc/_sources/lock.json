@@ -841,17 +841,17 @@
       "fingerprint": "sha256-LsWfb8z+5z1SAqXqQMnBx1geI/uFqBeNcU1pRnqrEa8="
     },
     "nvdriver": {
-      "version": "0.1.0-unstable-2026-12-01",
-      "rawVersion": "50b81542e2e845d4d496893d21b7836402d1f1d2",
+      "version": "0.2.0",
+      "rawVersion": "0.2.0",
       "date": "2026-12-01",
       "src": {
         "fetcher": "github",
         "owner": "QuixiAI",
         "repo": "nvdriver",
-        "rev": "50b81542e2e845d4d496893d21b7836402d1f1d2",
-        "hash": "sha256-+gM8aUmsaKGBg7KYFa5muDeORee6QkRhBXv52jOICkM="
+        "rev": "v0.2.0",
+        "hash": "sha256-u10SPPlk+Qe8WtzVtwsh1e4eM+vq/rvOFfp0iD/Cc4o="
       },
-      "fingerprint": "sha256-4TtwzEIjpEFc/ZXTzBIiH+kTKM1ltiC3zD+TqqQFsq8="
+      "fingerprint": "sha256-yfjbKW0CI7CFa1UozEgB/OZWzUWJ/rRxGXTlpGqUiso="
     },
     "nyanpasu-service": {
       "version": "2.0.5",
