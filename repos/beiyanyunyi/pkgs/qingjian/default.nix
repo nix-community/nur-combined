@@ -2,7 +2,7 @@
 {
   lib,
   stdenv,
-  rustPlatform,
+  rustPackages_1_100,
   pkg-config,
   openssl,
   oniguruma,
@@ -12,6 +12,7 @@
   fetchurl,
   fetchgit,
   makeWrapper,
+  python3,
   wayland,
   libxkbcommon,
   libX11,
@@ -31,19 +32,20 @@ let
     inherit (source) rev;
     hash = source.narHash;
   };
-  version = "0.3.4";
+  version = "0.4.0";
   readDataLock =
     file:
     map
       (
         line:
         let
-          fields = builtins.match "([^ ]+) = ([0-9a-f]{64}) ([^ ]+)" line;
+          fields = lib.splitString " " line;
         in
         {
           tag = builtins.elemAt fields 0;
-          sha256 = builtins.elemAt fields 1;
-          path = builtins.elemAt fields 2;
+          sha256 = builtins.elemAt fields 2;
+          path = builtins.elemAt fields 3;
+          platforms = lib.drop 4 fields;
         }
       )
       (
@@ -52,7 +54,9 @@ let
         )
       );
   dicts = readDataLock ./dicts.lock;
-  models = readDataLock ./models.lock;
+  models = builtins.filter (model: model.platforms == [ ] || builtins.elem "linux" model.platforms) (
+    readDataLock ./models.lock
+  );
   releaseAsset =
     repo:
     { tag, sha256, ... }:
@@ -61,7 +65,7 @@ let
       url = "https://github.com/qingjian-team/${repo}/releases/download/${tag}/${name}";
       inherit sha256;
     };
-  server = rustPlatform.buildRustPackage {
+  server = rustPackages_1_100.rustPlatform.buildRustPackage {
     pname = "qingjian-linux-server";
     inherit version src;
     cargoLock = {
@@ -82,9 +86,6 @@ let
         --replace-fail /usr/share/fonts/truetype/noto/NotoSans-Bold.ttf ${noto-fonts}/share/fonts/noto/NotoSans.ttf \
         --replace-fail /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc ${noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk/NotoSansCJK-VF.otf.ttc \
         --replace-fail /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf ${noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf
-    ''
-    + lib.optionalString stdenv.hostPlatform.isx86_64 ''
-      patch -d "$cargoDepsCopy/candle-core-0.11.1" -p1 < ${./candle-vnni-llvm21.patch}
     '';
     cargoBuildFlags = [
       "-p"
@@ -118,6 +119,19 @@ stdenv.mkDerivation {
     "-DQINGJIAN_SERVER_EXECUTABLE=${server}/bin/qingjian-linux-server"
   ];
   doCheck = true;
+  preConfigure = ''
+    mkdir -p target/release-data/models
+    ${lib.concatMapStringsSep "\n" (
+      model:
+      let
+        # Each pinned Linux model is published as one archive part.
+        archive = releaseAsset "qingjian-models" model "${model.tag}.tar.gz.part1";
+      in
+      ''ln -s ${archive} "target/release-data/models/${model.tag}.tar.gz"''
+    ) models}
+    ${python3.interpreter} tools/release/models-fetch.py --platform linux
+    modelRoot="$PWD"
+  '';
   preCheck = ''
     unset DBUS_SESSION_BUS_ADDRESS
   '';
@@ -160,16 +174,7 @@ stdenv.mkDerivation {
       ''
     ) dicts}
     ${lib.concatMapStringsSep "\n" (
-      model:
-      let
-        # Both pinned model releases publish their complete archive as a single part.
-        archive = releaseAsset "qingjian-models" model "${model.tag}.tar.gz.part1";
-      in
-      ''
-        mkdir -p "$resources/${builtins.dirOf model.path}"
-        tar -xOzf ${archive} --wildcards --no-anchored "${builtins.baseNameOf model.path}" > "$resources/${model.path}"
-        test -s "$resources/${model.path}"
-      ''
+      model: ''install -Dm644 "$modelRoot/${model.path}" "$resources/${model.path}"''
     ) models}
     mkdir -p "$out/share/icons"
     cp -r "$src/assets/icon/linux/hicolor" "$out/share/icons/"
