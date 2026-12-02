@@ -1,11 +1,11 @@
 {stdenv, lib, fetchFromGitHub, xcbuildHook, unstableGitUpdater, maintainers}: stdenv.mkDerivation {
     pname = "impluse";
-    version = "0-unstable-2025-12-24";
+    version = "0-unstable-2026-11-30";
     src = fetchFromGitHub {
         owner = "boredzo";
         repo = "impluse-hfs";
-        rev = "39c5943e6e2fc7884f87cda8ad51e0d5394f5a87";
-        hash = "sha256-VdZa/k4qPrk9V20TPjC1tNIwciW6hm5ZpkTDPpzpdPU=";
+        rev = "4b5a287fcf8f0a90ab176e1f34dd74c187f5d230";
+        hash = "sha256-QbDCsey53nK+uKRBhXZocC8SbvZ+FEB4QUecxoXWXTs=";
     };
     nativeBuildInputs = [xcbuildHook];
     xcbuildFlags = ["CLANG_ENABLE_MODULES=NO"];
