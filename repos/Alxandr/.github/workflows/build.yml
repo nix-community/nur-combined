@@ -47,7 +47,7 @@ jobs:
           - nixpkgs: nixos-unstable
             nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
           - nixpkgs: nixos-stable
-            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.05.tar.gz
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz
           - nixpkgs: detnix-weekly
             nixPath: nixpkgs=https://flakehub.com/f/DeterminateSystems/nixpkgs-weekly/%2A.tar.gz
 
