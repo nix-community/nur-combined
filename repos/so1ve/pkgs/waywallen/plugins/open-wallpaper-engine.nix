@@ -3,15 +3,15 @@
 { fetchurl, stdenv }:
 
 let
-  version = "0.4.1";
+  version = "0.4.2";
   sources = {
     "aarch64-linux" = {
-      url = "https://github.com/waywallen/open-wallpaper-engine/releases/download/v0.4.1/open-wallpaper-engine-0.4.1-linux-aarch64.zip";
-      hash = "sha256-sjL3eglHsAmHiExKXHtjls5RVUnj/TIs1Pj04DybbaI=";
+      url = "https://github.com/waywallen/open-wallpaper-engine/releases/download/v0.4.2/open-wallpaper-engine-0.4.2-linux-aarch64.zip";
+      hash = "sha256-0YmnIzO71BOJMjZoxLn+QMYKD6w4Zbh1dT5ppRO/A5w=";
     };
     "x86_64-linux" = {
-      url = "https://github.com/waywallen/open-wallpaper-engine/releases/download/v0.4.1/open-wallpaper-engine-0.4.1-linux-x86_64.zip";
-      hash = "sha256-dK3+Ij+c8hqmXX4bCPRlY1/aDV9dAJbYKUQYil06vOM=";
+      url = "https://github.com/waywallen/open-wallpaper-engine/releases/download/v0.4.2/open-wallpaper-engine-0.4.2-linux-x86_64.zip";
+      hash = "sha256-nDkkaeACkS1i282WprBkAfHOYCgEHEdnNx7tlOiY4ic=";
     };
   };
   source =
