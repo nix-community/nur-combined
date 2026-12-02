@@ -9,12 +9,12 @@
 (azahar.override { ffmpeg_6-headless = ffmpeg_7-headless; }).overrideAttrs (
   final: prev: {
     pname = "azahar";
-    version = "2127.1-rc1-unstable-2026-11-27";
+    version = "2127.1-unstable-2026-11-29";
     src = fetchFromGitHub {
       owner = "azahar-emu";
       repo = "azahar";
-      rev = "c5177f309d4f4efac669623dddeb08e2e5262da1";
-      hash = "sha256-hCEuAPZ2V1msL9/rMTJ3H6RGriSNGFu0FhzZtO7cuz4=";
+      rev = "3625aa0046807c877a232e9d61a62941009f1a63";
+      hash = "sha256-Aej86CeOFT/wxa3H0gSVQChALqmA4lx4Ms/hjVdyQAs=";
       fetchSubmodules = true;
     };
 

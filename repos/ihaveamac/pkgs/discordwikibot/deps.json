@@ -16,8 +16,8 @@
   },
   {
     "pname": "LaunchDarkly.EventSource",
-    "version": "5.3.2",
-    "hash": "sha256-xQdN0d9etIGyH+qiOQzQahPBEQ/SbYASQhPkDr48jVU="
+    "version": "6.0.0",
+    "hash": "sha256-wItTei36ohEZ2oKupP/ccDO4SehrczdFS/ySSBDPOtA="
   },
   {
     "pname": "LaunchDarkly.Logging",
@@ -351,33 +351,33 @@
   },
   {
     "pname": "SmartFormat",
-    "version": "3.6.1",
-    "hash": "sha256-WfTnBMtyiR9vZRoIG/FT6dX57SKv6YQZh0ZiLtrdenk="
+    "version": "3.6.2",
+    "hash": "sha256-l8GZFOtTEkz7nIQfHElvzfy0/uTPsd7QbqPS/fEFIQk="
   },
   {
     "pname": "SmartFormat.Extensions.Newtonsoft.Json",
-    "version": "3.6.1",
-    "hash": "sha256-eZDd8byVQ9nxCmhFugk6Bn5OESoq9m/W7hI5FIx+Q7E="
+    "version": "3.6.2",
+    "hash": "sha256-2NOwUy4IcKuFgWnsUHCD5p/tYI/+mlb9l+kIGR/2uiQ="
   },
   {
     "pname": "SmartFormat.Extensions.System.Text.Json",
-    "version": "3.6.1",
-    "hash": "sha256-Y/hdQSwueY+J+ggflBFMN+Oa3+jNK1EYW2e89v24l8I="
+    "version": "3.6.2",
+    "hash": "sha256-niGZpXtA7A3+MmdgA6yeF/Soe+3EMNNhxS5x6nQWUMY="
   },
   {
     "pname": "SmartFormat.Extensions.Time",
-    "version": "3.6.1",
-    "hash": "sha256-avH+d8PIEZQBFtc7knurCARATV8ZYkc+7o5swoeirP0="
+    "version": "3.6.2",
+    "hash": "sha256-354zc9Yb5GFDdD52aeH8MEKGEORwZTxQIzH7wS2n15A="
   },
   {
     "pname": "SmartFormat.Extensions.Xml",
-    "version": "3.6.1",
-    "hash": "sha256-1Wdl5M+eUfmA7bAykwVtvnYEloHKU2zh/Oxmv/TQkas="
+    "version": "3.6.2",
+    "hash": "sha256-oBj9FvPJT0yhULP2iW0KMDXpIIxpDpO/dd62R9JQfPI="
   },
   {
     "pname": "SmartFormat.NET",
-    "version": "3.6.1",
-    "hash": "sha256-7gTaI5ztAFpon+ERtVg+IPGLFLp+PFp+Fxxdk90bYFE="
+    "version": "3.6.2",
+    "hash": "sha256-MIsON5bHKXxuyrZxLuGYUBXxV4lEaBfbLwCIfF9KDyo="
   },
   {
     "pname": "System.Buffers",

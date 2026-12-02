@@ -41,13 +41,13 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "vanilla";
-  version = "continuous-unstable-2026-11-28";
+  version = "continuous-unstable-2026-11-30";
 
   src = fetchFromGitHub {
     owner = "vanilla-wiiu";
     repo = pname;
-    rev = "e060db7054bedf2473c0adbc8d1f6d1733454a22";
-    hash = "sha256-5LYVfAsOMj3o8MfA8leQoDV+St6NnmoK8aSkpwqbiSk=";
+    rev = "dd448ec4b85a97e055b8ede3c5df799dd5ce9f0f";
+    hash = "sha256-vyARuyUPwxWXisQYqEXWlyLtpPLJgdKQFBGTCdyxM5c=";
   };
 
   passthru = { inherit hostap; };
@@ -75,7 +75,7 @@ stdenv.mkDerivation rec {
     libdrm
   ];
 
-  patches = [ ./fix-sdl2-include.patch ];
+  #patches = [ ./fix-sdl2-include.patch ];
 
   env.NIX_CFLAGS_COMPILE = "-Wno-format-security";
 

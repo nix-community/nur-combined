@@ -71,7 +71,7 @@ rec {
   tex3ds = callPackage ./pkgs/tex3ds/package.nix { };
   vanilla = callPackage ./pkgs/vanilla/package.nix { };
   caesar = callPackage ./pkgs/caesar/package.nix { };
-  azahar-master = callPackage ./pkgs/azahar-master/package.nix { };
+  #azahar-master = callPackage ./pkgs/azahar-master/package.nix { };
   vacuumtube = callPackage ./pkgs/vacuumtube/package.nix { };
   rofs-extract = callPackage ./pkgs/rofs-extract/package.nix { };
   linux-devmgmt = qt6.callPackage ./pkgs/linux-devmgmt/package.nix { };
@@ -98,30 +98,39 @@ rec {
   kwin-move-window = callPackage ./pkgs/kwin-move-window/package.nix { };
 
   mediawiki_1_43 = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.43.12";
-    hash = "sha256-/ytDYUJaBjToviHG+mUxuWu5a3tMKRl5kI2YsdpZ3ZA=";
+    version = "1.43.13";
+    hash = "sha256-UQ637/WO2194WBjSz/mUvY4OpqHfjATlhI1sEBIyPjg=";
   };
   mediawiki_1_43_core = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.43.12";
-    hash = "sha256-BLWaOjNQX1wk6nIsezQwZdIMBe2E3xXf+nUshnwy+Yg=";
+    version = "1.43.13";
+    hash = "sha256-GQX6NJhSOKt/0f/jHVD81aSaOSo5Hs3r7zmE7c2IPnI=";
     core = true;
   };
   mediawiki_1_45 = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.45.7";
-    hash = "sha256-YiRCbF50nrpBKOcM+MnC0lRhO08OJcC7Yws6MaA+bZM=";
+    version = "1.45.8";
+    hash = "sha256-fVy/oml75Ipb+izabGKTqWVAbdD76Tq8uFDF4eFWgWQ=";
   };
   mediawiki_1_45_core = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.45.7";
-    hash = "sha256-Z0MNOXQ6uQA4sAD4bCZJii/Ce0/mkiQIcZz/bBhEir0=";
+    version = "1.45.8";
+    hash = "sha256-s3L7ghlagxFKh0E7TRhCytCZiXOZwHHsOagA5ilLVvM=";
     core = true;
   };
   mediawiki_1_46 = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.46.3";
-    hash = "sha256-x0mHzC2nyIw2RMEGomTMVYwwJvL5rWMqNGWSWvs6E5U=";
+    version = "1.46.4";
+    hash = "sha256-1qFwGyNgHCL3WsFHjMZTp/MsZ8POE+oiPUF2d2V0J4w=";
   };
   mediawiki_1_46_core = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.46.3";
-    hash = "sha256-p0W+33f65mPCbhiWEkLEfHVMjYpb3kdSWkrQ5NwwDwI=";
+    version = "1.46.4";
+    hash = "sha256-oB3v190EfbNBQ0HeGVpcuez4Eta7vqxGVR0f/mWxMFw=";
+    core = true;
+  };
+  mediawiki_1_47 = callPackage ./pkgs/mediawiki/package.nix {
+    version = "1.47.0";
+    hash = "sha256-KLSyIyTjEEvwZt681ZyoHH1IZkTJqojnRpNqdQlyKHk=";
+  };
+  mediawiki_1_47_core = callPackage ./pkgs/mediawiki/package.nix {
+    version = "1.47.0";
+    hash = "sha256-pKRxsS4pCQYL1xzc4A6YDIBnQ2gMMZ5r0zHQ9gNJkSo=";
     core = true;
   };
 
