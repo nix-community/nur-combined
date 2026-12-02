@@ -96,8 +96,8 @@
             "url": "https://github.com/Educorreia932/nur-packages"
         },
         "Emin017": {
-            "rev": "9f3112f0e58605ac3d993a5c10395d4376b45cd5",
-            "sha256": "1c1657yn3yxs8h1lc2qwvhywpcpb00d930jni65vwp23vaxqcgf4",
+            "rev": "a71dd43a61d3ec527f5498aaf7aad64417406343",
+            "sha256": "0kdrhaigwajwjmr7x7ljk8m3q25k4404c54fcxh6fhvcavalp9gg",
             "url": "https://github.com/Emin017/nur-packages"
         },
         "Ev357": {
@@ -613,8 +613,8 @@
             "url": "https://github.com/cawilliamson/nur-packages"
         },
         "ccicnce113424": {
-            "rev": "71e9dd9b4c733d2bca63ff5f3f46209aa061aa57",
-            "sha256": "0rz1rd4lc1s9qll6iwac4r7l7i7lm8m5v03nq3dc6gf5xm760pkx",
+            "rev": "f13e31a5cb41f358568878d4b11187e0fdd79e6b",
+            "sha256": "0bzvam3zk28k6jgiwqbzjddhrsyzz7f10crvpy2ivqvk9y8zpfs5",
             "url": "https://github.com/ccicnce113424/nix-packages"
         },
         "chagra": {
@@ -713,8 +713,8 @@
             "url": "https://github.com/TheColorman/nurpkgs"
         },
         "congee": {
-            "rev": "bc136e385513dfd0fcd4bde7a41def99c9f454b2",
-            "sha256": "18zrfksx4x9dfl3kjh14v5bzaqyv0ng1j41qca5v8zx8kk6nzg62",
+            "rev": "72c1aac25422bf80e873e37acce583c461ef9381",
+            "sha256": "0ji06wziis7gci850065ffjpfk76dswsmf1wykqxk2mw7735fl3l",
             "url": "https://github.com/congee/nur"
         },
         "connoromalley": {
@@ -1918,8 +1918,8 @@
             "url": "https://github.com/moosingin3space/nur-packages"
         },
         "moraxyc": {
-            "rev": "cb24ad058b92f58e561c959bb7d12ab7427eeb51",
-            "sha256": "09r3yk4ld3d50n2xmlbp9d39086ifr2f9h26nc2d0jvm10bqvdz5",
+            "rev": "d8312ae6cc6da9d01afd3249561912a4235aeb46",
+            "sha256": "0fas1k04jpnfyksy2qk3yb0ks2cc2qi01jjga691rxksc85khpmd",
             "url": "https://github.com/moraxyc/nur-packages"
         },
         "moredhel": {
