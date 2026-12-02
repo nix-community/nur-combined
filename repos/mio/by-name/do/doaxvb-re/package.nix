@@ -9,7 +9,11 @@
   python3Packages,
   git,
   extract-xiso,
-  isoFile ? null,
+  fetchurlAria2,
+  isoFile ? fetchurlAria2 {
+    url = "https://ia903104.us.archive.org/view_archive.php?archive=/19/items/dead-or-alive-xtreme-beach-volleyball-europe-en-ja-fr-de-es-it/Dead%20or%20Alive%20Xtreme%20Beach%20Volleyball%20%28Europe%29%20%28EnJaFrDeEsIt%29.zip&file=Dead%20or%20Alive%20Xtreme%20Beach%20Volleyball%20%28Europe%29%20%28En%2CJa%2CFr%2CDe%2CEs%2CIt%29.iso";
+    hash = "sha256-Mb/yhUSTmbzmj8a8O1/5vD9twyfWcqr//62952YqDv8=";
+  },
 }:
 
 let

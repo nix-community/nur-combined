@@ -51,7 +51,6 @@ lib.extendMkDerivation {
       pubGetScript ? null,
       flutterBuildFlags ? [ ],
       targetFlutterPlatform ? "linux",
-      extraWrapProgramArgs ? "",
       flutterMode ? null,
       ...
     }:
@@ -233,11 +232,6 @@ lib.extendMkDerivation {
             runHook postInstall
           '';
 
-        dontWrapGApps = true;
-        extraWrapProgramArgs = ''
-          ''${gappsWrapperArgs[@]} \
-          ${extraWrapProgramArgs}
-        '';
       };
 
       web = universal // {
