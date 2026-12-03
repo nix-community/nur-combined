@@ -1,46 +1,3 @@
---- a/SharedPackages/AIChat/Sources/AIChat/Shared/LocalModel/AppleFoundationModelEngine.swift
-+++ b/SharedPackages/AIChat/Sources/AIChat/Shared/LocalModel/AppleFoundationModelEngine.swift
-@@ -166,6 +166,7 @@
-             return estimatedBudgetFit(content)
-         }
- 
-+        #if compiler(>=6.3)
-         do {
-             let fixedTokens = try await model.tokenCount(for: taskPrompt.instructions)
-                 + model.tokenCount(for: AIChatLocalModelPrompt.prompt(instruction: request.instruction, content: "", tag: taskPrompt.contentTag))
-@@ -186,16 +187,24 @@
-             Logger.aiChat.error("[LocalModel] Token counting failed: \(error.localizedDescription, privacy: .public)")
-             return estimatedBudgetFit(content)
-         }
-+        #else
-+        return estimatedBudgetFit(content)
-+        #endif
-     }
- 
-     @available(macOS 26.0, iOS 26.0, *)
-     private static func tokenCount(of text: String, model: SystemLanguageModel) async -> Int? {
-+        #if compiler(>=6.3)
-         guard #available(macOS 26.4, iOS 26.4, *), !text.isEmpty else { return nil }
-         return try? await model.tokenCount(for: text)
-+        #else
-+        return nil
-+        #endif
-     }
- 
-     @available(macOS 26.0, iOS 26.0, *)
-     static func errorCode(for error: Error) -> AIChatLocalRunChunk.ErrorCode {
-+        #if compiler(>=6.4)
-         if #available(macOS 27.0, iOS 27.0, *), let error = error as? LanguageModelError {
-             switch error {
-             case .contextSizeExceeded: return .contextExceeded
-@@ -205,6 +214,7 @@
-             default: return .unknown
-             }
-         }
-+        #endif
-         if let error = error as? LanguageModelSession.GenerationError {
-             switch error {
-             case .exceededContextWindowSize: return .contextExceeded
 --- a/SharedPackages/AIChat/Sources/AIChat/Shared/LocalModel/AIChatLlamaEngine.swift
 +++ b/SharedPackages/AIChat/Sources/AIChat/Shared/LocalModel/AIChatLlamaEngine.swift
 @@ -232,7 +232,7 @@
@@ -52,20 +9,6 @@
      }
  
      static func errorCode(for error: LlamaRuntimeError) -> AIChatLocalRunChunk.ErrorCode {
---- a/SharedPackages/BrowserServicesKit/Sources/BrowserServicesKit/DeclaredAge/DeclaredAgeServicing.swift
-+++ b/SharedPackages/BrowserServicesKit/Sources/BrowserServicesKit/DeclaredAge/DeclaredAgeServicing.swift
-@@ -36,9 +36,11 @@
- public extension DeclaredAgeServicing {
- 
-     func isRequestRequired() async throws -> Bool {
-+        #if compiler(>=6.3)
-         if #available(iOS 26.4, macOS 26.4, *) {
-             return try await !AgeRangeService.shared.requiredRegulatoryFeatures.isEmpty
-         }
-+        #endif
-         if #available(iOS 26.2, macOS 26.2, *) {
-             return try await AgeRangeService.shared.isEligibleForAgeFeatures
-         }
 --- a/macOS/DuckDuckGo-macOS.xcodeproj/project.pbxproj
 +++ b/macOS/DuckDuckGo-macOS.xcodeproj/project.pbxproj
 @@ -3041,7 +3041,7 @@
@@ -86,22 +29,6 @@
  		};
  		7BB34F502AD98394005691AE /* Copy Swift Package resources */ = {
  			isa = PBXShellScriptBuildPhase;
---- a/macOS/scripts/embed_llama_framework.sh
-+++ b/macOS/scripts/embed_llama_framework.sh
-@@ -49,7 +49,7 @@
- 
- rm -rf "${destination}"
- mkdir -p "${frameworks_dir}"
--ditto "${source_framework}" "${destination}"
-+/usr/bin/ditto "${source_framework}" "${destination}"
- 
- # Only Apple silicon ever loads it, so the Intel half would be dead weight in every download.
- binary="${destination}/Versions/A/llama"
---- a/macOS/scripts/embed_llama_framework.sh
-+++ b/macOS/scripts/embed_llama_framework.sh
-@@ -37 +37 @@
--	if ! echo "${LLAMA_ZIP_SHA256}  ${zip_path}" | shasum -a 256 --check --status; then
-+	if ! echo "${LLAMA_ZIP_SHA256}  ${zip_path}" | /usr/bin/shasum -a 256 --check --status; then
 --- a/macOS/LocalPackages/NewTabPage/Sources/NewTabPage/Omnibar/NewTabPageOmnibarClient.swift
 +++ b/macOS/LocalPackages/NewTabPage/Sources/NewTabPage/Omnibar/NewTabPageOmnibarClient.swift
 @@ -86,7 +86,7 @@
@@ -123,31 +50,17 @@
          .sink { [weak self] _ in
              Task { @MainActor in
                  self?.notifyConfigUpdated()
-
---- a/macOS/DuckDuckGo/TabBar/View/TabBarTouchDragHandler.swift
-+++ b/macOS/DuckDuckGo/TabBar/View/TabBarTouchDragHandler.swift
-@@ -26,6 +26,7 @@
-     init(collectionView: NSCollectionView) {
-         super.init()
+--- a/macOS/scripts/embed_llama_framework.sh
++++ b/macOS/scripts/embed_llama_framework.sh
+@@ -37 +37 @@
+-	if ! echo "${LLAMA_ZIP_SHA256}  ${zip_path}" | shasum -a 256 --check --status; then
++	if ! echo "${LLAMA_ZIP_SHA256}  ${zip_path}" | /usr/bin/shasum -a 256 --check --status; then
+@@ -49,7 +49,7 @@
  
-+#if compiler(>=6.3)
-         // Touch screens need macOS 27.
-         guard #available(macOS 27.0, *) else { return }
+ rm -rf "${destination}"
+ mkdir -p "${frameworks_dir}"
+-ditto "${source_framework}" "${destination}"
++/usr/bin/ditto "${source_framework}" "${destination}"
  
-@@ -34,8 +35,10 @@
-         recognizer.buttonMask = 0x0
-         recognizer.allowedTouchTypes = .direct
-         collectionView.addGestureRecognizer(recognizer)
-+#endif
-     }
- 
-+#if compiler(>=6.3)
-     @available(macOS 27.0, *)
-     @objc private func touchPressRecognized(_ recognizer: NSPressGestureRecognizer) {
-         guard recognizer.state == .began,
-@@ -58,4 +61,5 @@
-         // NSCollectionView only reports the start of drags it began itself.
-         delegate.collectionView?(collectionView, draggingSession: session, willBeginAt: NSEvent.mouseLocation, forItemsAt: [indexPath])
-     }
-+#endif
- }
+ # Only Apple silicon ever loads it, so the Intel half would be dead weight in every download.
+ binary="${destination}/Versions/A/llama"

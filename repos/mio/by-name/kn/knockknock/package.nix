@@ -31,8 +31,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
     ${xcodeSandbox.envWithPath}
 
-    # The project targets 10.11/10.15, below the oldest deployment target
-    # Xcode 26's macOS SDK accepts (12.0).
+    # The project targets 10.11/10.15, below the current macOS SDK minimum
+    # (12.0).
     xcodebuild \
       -project KnockKnock.xcodeproj \
       -scheme KnockKnock \

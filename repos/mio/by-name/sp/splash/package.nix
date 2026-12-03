@@ -15,6 +15,7 @@
 
 let
   sparkleVersion = "2.10.1";
+  xcodeSandbox = import ../../../shared/xcode-sandbox.nix;
   swiftTermVersion = "1.20.0";
 
   # The app's Package.swift pins these dependencies. Vendoring them keeps the
@@ -104,7 +105,7 @@ stdenv.mkDerivation (finalAttrs: {
   # The engine is compiled here with the upstream Makefile, which drives
   # Xcode's clang++, metal and metallib through `xcrun -sdk macosx`. The
   # kernels use Metal 4 (`-std=metal4.0`) and every binary records upstream's
-  # tested floor, macOS 26.4, so updates beyond 1.7.1 need Xcode 26.4 or newer.
+  # tested minimum OS, macOS 26.4.
   src = fetchFromGitHub {
     owner = "incoai";
     repo = "splash";
@@ -118,6 +119,9 @@ stdenv.mkDerivation (finalAttrs: {
     # The Makefile digests build inputs with shasum.
     perl
   ];
+
+  # The Metal compiler is mounted through the host Xcode cryptex.
+  sandboxProfile = xcodeSandbox.withMetalToolchain;
 
   # The sandbox hides the developer directory, so xcrun cannot find Xcode's
   # Metal toolchain. Only darwin loses its sandbox.
@@ -141,9 +145,9 @@ stdenv.mkDerivation (finalAttrs: {
     chmod -R u+w app/Vendor
     cp ${sparklePackageSwift} app/Vendor/Sparkle/Package.swift
 
-    # SwiftTerm's manifest adds a demo executable and a DocC plugin that this
-    # app never builds. Remove them so SwiftPM does not resolve their remote
-    # dependencies.
+    # SwiftTerm's manifest adds demo dependencies that this app never builds.
+    # Its Metal renderer can compile the packaged shader source at runtime, so
+    # copy that source instead of asking Xcode's default toolchain to compile it.
     patch -p1 < ${./swiftterm-package.patch}
 
     substituteInPlace app/Package.swift \
@@ -168,14 +172,13 @@ stdenv.mkDerivation (finalAttrs: {
     unset SDKROOT DEVELOPER_DIR
     xcrun=/usr/bin/xcrun
 
-    # Xcode 27 ships Metal as a separately downloaded toolchain; select it
-    # when the default `xcrun metal` cannot run. SwiftPM asks xcrun for the
-    # same tool, so point its lookup at that toolchain too.
-    swift_toolchain=
-    metal="$xcrun -sdk macosx metal"
-    if ! $metal --version >/dev/null 2>&1; then
-      metal="$xcrun --toolchain com.apple.dt.toolchain.Metal -sdk macosx metal"
-      swift_toolchain=com.apple.dt.toolchain.Metal
+    # Resolve the separately downloaded Metal compiler once, then invoke its
+    # mounted executable directly. xcrun can find the cryptex toolchain here,
+    # but its metal launcher cannot start it from the Nix build environment.
+    metal="$(find /var/run/com.apple.security.cryptexd/mnt -path '*/Metal.xctoolchain/usr/bin/metal' -type f -print -quit)"
+    if [ -z "$metal" ] || [ ! -x "$metal" ]; then
+      echo "error: Xcode Metal compiler is unavailable: $metal" >&2
+      exit 1
     fi
 
     # Xcode 27's clang warns about the designated initializers upstream
@@ -188,16 +191,10 @@ stdenv.mkDerivation (finalAttrs: {
       METAL="$metal" \
       -j$NIX_BUILD_CORES all
 
-    # The SwiftUI app, built with the host Swift toolchain against the
-    # vendored Sparkle and SwiftTerm checkouts from postPatch. TOOLCHAINS
-    # only affects xcrun's tool lookup, not clang, and the app packaging below
-    # needs the default Xcode toolchain (actool).
+    # The SwiftUI app uses the host Swift toolchain and vendored dependencies.
+    # App packaging below uses Xcode's default toolchain (actool).
     run_swift() {
-      if [ -n "$swift_toolchain" ]; then
-        TOOLCHAINS="$swift_toolchain" PATH=/usr/bin:$PATH /usr/bin/swift "$@"
-      else
-        PATH=/usr/bin:$PATH /usr/bin/swift "$@"
-      fi
+      PATH=/usr/bin:$PATH /usr/bin/swift "$@"
     }
     export HOME="$PWD/build/home"
     mkdir -p "$HOME"

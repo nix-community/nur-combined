@@ -25,10 +25,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     hash = "sha256-nynDAjVTPya5HQUMSdhvH3Za9uQRvy9/07ywGDKvbOo=";
   };
 
-  # Xcode 26.3's type checker times out on one long row-count sum; the patch
-  # binds each term to an Int. See the patch header.
-  patches = [ ./xcode-26.3-type-check-fixes.patch ];
-
   # Nix owns updates. Sparkle's automatic background checks would otherwise
   # replace the store copy of the app with the upstream release.
   postPatch = ''

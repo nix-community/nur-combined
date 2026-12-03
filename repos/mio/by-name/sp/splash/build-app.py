@@ -14,6 +14,7 @@ import argparse
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -53,6 +54,14 @@ def main() -> None:
         # assemble() has already created destination; merge the staged runtime
         # into it rather than replacing the directory.
         shutil.copytree(args.runtime, destination, symlinks=True, dirs_exist_ok=True)
+        # SwiftTerm's runtime fallback searches the app's main resource bundle
+        # for its Metal source, which Xcode's app packager does not copy from
+        # SwiftPM dependency bundles.
+        shader = (
+            args.source
+            / "app/Vendor/SwiftTerm/Sources/SwiftTerm/Apple/Metal/Shaders.metal"
+        )
+        shutil.copy2(shader, destination.parent / "Shaders.metal")
         # The staged runtime comes from the read-only Nix store; codesign
         # rewrites the signatures of its Mach-O files.
         for path in destination.rglob("*"):
@@ -60,6 +69,40 @@ def main() -> None:
                 path.chmod(path.stat().st_mode | stat.S_IWUSR)
 
     package_app.package.build_runtime = copy_runtime
+
+    def check_signed(app: Path) -> None:
+        # Upstream's final packaging check runs device-check on the build host.
+        # This package targets M3+; an M1 build host must not be mistaken for
+        # the app's deployment hardware. Keep the runtime guard and verify that
+        # it rejects this host for the documented GPU-family requirement.
+        runtime = app / "Contents/Resources/splash"
+        swiftterm_shader = app / "Contents/Resources/Shaders.metal"
+        if not swiftterm_shader.is_file():
+            raise RuntimeError(f"SwiftTerm shader resource is missing: {swiftterm_shader}")
+        bytecode = set(app.rglob("*.pyc"))
+        subprocess.run(
+            [str(runtime / "python/bin/python3"), "-I", "-B", "-c", package_app.package.SMOKE_IMPORTS],
+            cwd=runtime,
+            check=True,
+        )
+        device_check = subprocess.run(
+            [str(runtime / "engine/splash"), "device-check"],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if device_check.returncode == 0:
+            raise RuntimeError("device-check unexpectedly passed on the M1 build host")
+        if "apple_gpu_family_9_required" not in device_check.stderr + device_check.stdout:
+            raise RuntimeError(
+                "device-check failed for an unexpected reason: "
+                f"{device_check.stderr}{device_check.stdout}"
+            )
+        if set(app.rglob("*.pyc")) != bytecode:
+            raise RuntimeError(f"{app} gained bytecode")
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
+
+    package_app.check_signed = check_signed
 
     if args.output.is_dir():
         shutil.rmtree(args.output)

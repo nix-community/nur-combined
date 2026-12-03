@@ -29,7 +29,7 @@ let
     name = "libkrun-cargo-deps";
     src = libkrunSrc;
     inherit patches;
-    hash = "sha256-jcXGbOdlV+3yTQQDOGQD2V6ALJDTqKjp2Ocs6EdTXiY=";
+    hash = "sha256-FrHkBeTO1RL/hRT0H6okuGdbGiGNljwUOepBsQvrEug=";
   };
 in
 

@@ -32,8 +32,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     ${xcodeSandbox.envWithPath}
     mkdir -p "Application/Uninstaller/BlockBlock Installer.app"
 
-    # The projects target 10.15, below the oldest deployment target Xcode 26's
-    # macOS SDK accepts (12.0).
+    # The projects target 10.15, below the current macOS SDK minimum (12.0).
     xcodebuild \
       -workspace BlockBlock.xcworkspace \
       -scheme Installer \

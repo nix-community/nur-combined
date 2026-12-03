@@ -22,17 +22,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     hash = "sha256-YufFBEg1GN9dSxOuqAgK1Ik9NsoUxO201MwEghUkhLc=";
   };
 
-  # Two expressions upstream's Xcode accepts are rejected by Xcode 26's
-  # type checker; see the patch header for the explicit-type fixes.
-  patches = [ ./xcode-26-type-check-fixes.patch ];
-
-  postPatch = ''
-    substituteInPlace Compositor/Document/CameraRawShadows.swift \
-      --replace-fail \
-        'return (0..<count).map { i in (lower?[i] ?? 0) * (1 - t) + (upper?[i] ?? 0) * t }' \
-        'return (0..<count).map { i -> Float in let l: Float = lower?[i] ?? 0; let u: Float = upper?[i] ?? 0; return l * (1 - t) + u * t }'
-  '';
-
   passthru = {
     spmDeps = stdenvNoCC.mkDerivation {
       pname = "${finalAttrs.pname}-spm-deps";

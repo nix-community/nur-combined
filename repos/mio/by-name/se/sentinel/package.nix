@@ -63,13 +63,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         find "$out" -name .git -print0 | xargs -0 rm -rf
         find "$out" -type d -name xcuserdata -print0 | xargs -0 rm -rf
 
-        # Xcode 26.3 can leave an empty marker at the cache root while writing
-        # the real workspace state under DerivedData in the Nix build sandbox.
-        if ! test -s "$out/workspace-state.json"; then
-          state=$(find "$TMPDIR/derived" -name workspace-state.json -size +0c -print -quit)
-          test -n "$state"
-          cp "$state" "$out/workspace-state.json"
-        fi
       '';
     };
 

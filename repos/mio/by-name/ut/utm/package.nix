@@ -21,49 +21,34 @@
 # expires 90 days after the run, so re-run the update script to move to a newer
 # run before then.
 #
-# 5.0.6 and later import the macOS 27 SDK frameworks AccessoryAccess and
-# DiskImageKit, so they need Xcode 26.4 or newer. 5.0.5 is the newest release
-# that builds with the macOS 26 SDK that current Xcode ships.
+# UTM 5.0.6 and later import AccessoryAccess and DiskImageKit from the macOS 27 SDK.
 let
   # Host Xcode; see shared/xcode-sandbox.nix. The bundled CocoaSpice renderer
   # compiles a Metal shader, which needs the separately downloaded Metal
   # toolchain.
   xcodeSandbox = import ../../../shared/xcode-sandbox.nix;
 
-  # Build run of the v5.0.5 tag, also used by update.py to move the sysroot.
-  sysrootRun = "33593908499";
+  # Build run of the v5.0.9-2 tag, also used by update.py to move the sysroot.
+  sysrootRun = "44272292460";
 
   sysroot = fetchurl {
     name = "utm-sysroot-macOS.zip";
     url = "https://nightly.link/utmapp/UTM/actions/runs/${sysrootRun}/Sysroot-macos-universal.zip";
-    hash = "sha256-He2YomlHHtN+myt9GvqUrBUJSV3oFVReDRf/XmOvsho=";
+    hash = "sha256-hyNlmz5QfBkwAnGyRkPYGbzwvAmF/SgidT99SYijkcg=";
   };
 
   arch = stdenvNoCC.hostPlatform.darwinArch;
 
-  # Describes the toolchain that mirrors XcodeDefault below.
-  toolchainInfo = builtins.toFile "ToolchainInfo.plist" ''
-    <?xml version="1.0" encoding="UTF-8"?>
-    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-    <plist version="1.0">
-    <dict>
-      <key>Identifier</key>
-      <string>com.utm.utmshim</string>
-      <key>DisplayName</key>
-      <string>UTM Metal Toolchain Shim</string>
-    </dict>
-    </plist>
-  '';
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "utm";
-  version = "5.0.5";
+  version = "5.0.9-2";
 
   src = fetchFromGitHub {
     owner = "utmapp";
     repo = "UTM";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-Rmu2/cN8ZEc620O4ualkR0J6e3dN4nwTo/2cEI1WUts=";
+    hash = "sha256-XIvcrH0zGnArp6uZvbBWfCY7Nvr2ptQ6L1yH1GB4rsw=";
   };
 
   passthru = {
@@ -75,7 +60,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       inherit (finalAttrs) version src;
 
       outputHashMode = "recursive";
-      outputHash = "sha256-i2SzchLWBH2u5xlYHzlpz6SoVWQeeflu/mq8Jl0W04A=";
+      outputHash = "sha256-zF0tPQCYaFz4sGT/8FHuQFMRQvVOqx7xFQ1JOkO80+8=";
 
       nativeBuildInputs = [ writableTmpDirAsHomeHook ];
 
@@ -155,52 +140,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
     ${xcodeSandbox.envWithPath}
 
-    # Xcode 26's metal driver cannot find the downloaded Metal Toolchain when
-    # xcodebuild runs it (Apple bug); the compiler in the mounted toolchain
-    # works when called directly. Mirror XcodeDefault's toolchain in the
-    # writable HOME, link the Metal compiler over the stub, and select it.
-    toolchain="$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain"
-    shim="$HOME/Library/Developer/Toolchains/UTMShim.xctoolchain"
-    mkdir -p "$shim/usr/bin"
-    for entry in "$toolchain"/*; do
-      [ "$(basename "$entry")" = usr ] || ln -s "$entry" "$shim/"
-    done
-    for entry in "$toolchain"/usr/*; do
-      [ "$(basename "$entry")" = bin ] || ln -s "$entry" "$shim/usr/"
-    done
-    for entry in "$toolchain"/usr/bin/*; do
-      ln -s "$entry" "$shim/usr/bin/"
-    done
-    metal_mount="$PWD/metal-toolchain"
-    metal_dmg="$(/bin/ls /System/Library/AssetsV2/com_apple_MobileAsset_MetalToolchain/*.asset/AssetData/Restore/*.dmg 2>/dev/null | head -1)"
-    if [ -n "$metal_dmg" ]; then
-      mkdir -p "$metal_mount"
-      /usr/bin/hdiutil attach -nobrowse -readonly -mountpoint "$metal_mount" "$metal_dmg" >/dev/null
-      metal_real="$metal_mount/Metal.xctoolchain/usr/bin/metal"
-    else
-      metal_real="$(/usr/bin/xcrun --find metal 2>/dev/null || true)"
-    fi
-    case "$metal_real" in
-      */Metal.xctoolchain/usr/bin/metal)
-        # The Metal toolchain ships its own driver and metallib; use both.
-        for entry in "$(dirname "$metal_real")"/*; do
-          name="$(basename "$entry")"
-          rm -f "$shim/usr/bin/$name"
-          ln -s "$entry" "$shim/usr/bin/$name"
-        done
-        ;;
-      *)
-        rm -f "$shim/usr/bin/metal"
-        ln -s "$metal_real" "$shim/usr/bin/metal"
-        ;;
-    esac
-    rm -f "$shim/ToolchainInfo.plist"
-    cp ${toolchainInfo} "$shim/ToolchainInfo.plist"
-    chmod u+w "$shim/ToolchainInfo.plist"
-    export TOOLCHAINS=com.utm.utmshim
-    export TOOLCHAIN_DIR="$shim"
-    export DT_TOOLCHAIN_DIR="$shim"
-
     unzip -q ${sysroot}
     tar xzf sysroot.tgz
     rm sysroot.tgz
@@ -216,7 +155,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     # The Metal toolchain is attached as a disk image and would otherwise keep
     # the build directory from being deleted.
     ${xcodeSandbox.detachMetalToolchain}
-    trap 'detach_metal_toolchain "$metal_mount"' EXIT
+    trap 'detach_metal_toolchain' EXIT
 
     ./Scripts/build_utm.sh -k macosx -s macOS -a "${arch}" -o "$PWD/UTM-out"
 
@@ -241,7 +180,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     app="$out/Applications/UTM.app"
     test -x "$app/Contents/MacOS/UTM"
     test -x "$app/Contents/MacOS/utmctl"
-    test "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${finalAttrs.version}"
+    test "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${builtins.head (lib.splitString "-" finalAttrs.version)}"
     /usr/bin/plutil -lint "$app/Contents/Info.plist"
     /usr/bin/codesign --verify --deep --strict "$app"
 

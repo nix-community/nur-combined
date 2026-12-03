@@ -28,10 +28,6 @@ stdenv.mkDerivation (finalAttrs: {
 
   dontConfigure = true;
 
-  # Swift 6.2 (Xcode 26) times out type-checking two long concatenation
-  # expressions in the launcher sources; the patch splits them up.
-  patches = [ ./swift-6.2-typecheck.patch ];
-
   nativeBuildInputs = [ python3 ];
 
   # Xcode (swift, actool, vtool, codesign, Metal) and hdiutil live outside the

@@ -8,7 +8,14 @@
      .library(
          name: "SwiftTerm",
          targets: ["SwiftTerm"]
-@@ -121,14 +120,6 @@
+@@ -107,5 +107,5 @@
+         path: "Sources/SwiftTerm",
+         exclude: platformExcludes + ["Mac/README.md"],
+         resources: [
+-            .process("Apple/Metal/Shaders.metal")
++            .copy("Apple/Metal/Shaders.metal")
+         ],
+@@ -121,14 +121,6 @@
          dependencies: ["SwiftTerm"],
          path: "Sources/SwiftTermFuzz"
      ),
