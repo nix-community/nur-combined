@@ -29,6 +29,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   sandboxProfile = xcodeSandbox.base;
 
+  postPatch = ''
+    patch -l -p1 < ${./disable-self-updater.patch}
+  '';
+
   # Preserve the app-bundle layout (including the bundled SwiftUpdater) and its
   # ad-hoc signature from the toolchain.
   dontFixup = true;

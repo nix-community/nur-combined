@@ -1,0 +1,33 @@
+diff --git a/LaunchNext/AppStore.swift b/LaunchNext/AppStore.swift
+index 9475a02..3af45fc 100644
+--- a/LaunchNext/AppStore.swift
++++ b/LaunchNext/AppStore.swift
+@@ -1836,4 +1836,2 @@ final class AppStore: ObservableObject {
+-    @Published var autoCheckForUpdates: Bool = {
+-        if UserDefaults.standard.object(forKey: "autoCheckForUpdates") == nil { return true }
+-        return UserDefaults.standard.bool(forKey: "autoCheckForUpdates")
+-    }() {
++    // Nix owns application updates; background release checks are off by default.
++    @Published var autoCheckForUpdates: Bool = false {
+@@ -7460,2 +7458,2 @@ final class AppStore: ObservableObject {
+-        alert.messageText = localized(.updaterConfirmTitle)
+-        alert.informativeText = localized(.updaterConfirmMessage)
++        alert.messageText = "Updates are managed by Nix"
++        alert.informativeText = "Update LaunchNext with your Nix configuration."
+@@ -7463,14 +7461,2 @@ final class AppStore: ObservableObject {
+-        alert.addButton(withTitle: localized(.downloadUpdate))
+-        alert.addButton(withTitle: localized(.cancel))
+-
+-
+-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+-
+-        do {
+-            try startUpdaterProcess(tag: release.version)
+-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+-                AppDelegate.shared?.quitWithFade()
+-            }
+-        } catch {
+-            presentUpdaterLaunchFailure(error)
+-        }
++        alert.addButton(withTitle: localized(.okButton))
++        alert.runModal()
