@@ -686,11 +686,13 @@ in
 
     home.file = {
       ".emacs.d/early-init.el".text = ''
+        ;;; -*- lexical-binding: t; -*-
         (require 'hm-early-init)
         (provide 'early-init)
       '';
 
       ".emacs.d/init.el".text = ''
+        ;;; -*- lexical-binding: t; -*-
         (require 'hm-init)
         (provide 'init)
       '';
