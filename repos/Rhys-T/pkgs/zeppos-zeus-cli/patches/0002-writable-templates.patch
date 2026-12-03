@@ -1,0 +1,24 @@
+--- a/private-modules/zeppos-app-utils/dist/modules/create/local-app.js
++++ b/private-modules/zeppos-app-utils/dist/modules/create/local-app.js
+@@ -65,7 +65,20 @@
+             case 0:
+                 workDir = args.workDir, templateInfo = args.templateInfo, withAppSide = args.withAppSide, withSettings = args.withSettings, buildTargets = args.buildTargets, appType = args.appType, shapeOfPlatform = args.shapeOfPlatform;
+                 deviceTargets = getDeviceConf().deviceTargets;
+-                fs_extra_1.default.copySync(templateInfo.path, workDir);
++                const copied = [];
++                fs_extra_1.default.copySync(templateInfo.path, workDir, {
++                    filter(source, destination) {
++                        const stat = fs_1.default.lstatSync(source);
++                        if (stat.isFile() ||
++                            (stat.isDirectory() && !fs_1.default.existsSync(destination))) {
++                            copied.push({ destination, mode: stat.mode });
++                        }
++                        return true;
++                    },
++                });
++                for (const { destination, mode } of copied) {
++                    fs_1.default.chmodSync(destination, (mode & 0o777) | 0o200);
++                }
+                 if (fs_extra_1.default.existsSync((0, path_1.resolve)(workDir, "./_package.json"))) {
+                     fs_1.default.renameSync((0, path_1.resolve)(workDir, "./_package.json"), (0, path_1.resolve)(workDir, "./package.json"));
+                 }

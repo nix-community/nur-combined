@@ -1,0 +1,10 @@
+--- a/bin/main.js
++++ b/bin/main.js
+@@ -128,6 +128,7 @@
+ }); };
+ (0, zeppos_app_utils_1.HM_Analytics)('ZEPP_CLI_V');
+ yargs_1.default
++    .scriptName(process.env.CMD_NAME)
+     .usage("Usage: ".concat(process.env.CMD_NAME, " <command> [args?]"))
+     .demandCommand(1, 'A command is required. Pass --help to see all available commands and options.')
+     .recommendCommands()
