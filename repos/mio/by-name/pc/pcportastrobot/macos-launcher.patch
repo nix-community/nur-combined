@@ -1,0 +1,14 @@
+diff --git a/AstroHybrid.App.Avalonia/Services/Backend.cs b/AstroHybrid.App.Avalonia/Services/Backend.cs
+--- a/AstroHybrid.App.Avalonia/Services/Backend.cs
++++ b/AstroHybrid.App.Avalonia/Services/Backend.cs
+@@ -1129,3 +1129,10 @@
+     private static string FindRoot()
+     {
++        var packagedRoot = Environment.GetEnvironmentVariable("ASTROHYBRID_PACKAGE_ROOT");
++        if (!string.IsNullOrWhiteSpace(packagedRoot) &&
++            File.Exists(Path.Combine(packagedRoot, "Tools", "linux", "astrohybrid.py")))
++        {
++            return packagedRoot;
++        }
++
+         var directory = new DirectoryInfo(AppContext.BaseDirectory);
