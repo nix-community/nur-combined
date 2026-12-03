@@ -1,6 +1,14 @@
 {
   system ? builtins.currentSystem,
-  pkgs ? import <nixpkgs> { inherit system; },
+  pkgs ? import <nixpkgs> {
+    inherit system;
+    overlays = [
+      # nix-update-script embeds nix-update's store path, so it must match the update shell's
+      (_final: prev: {
+        nix-update = prev.callPackage ./nix-update.nix { inherit (prev) nix-update; };
+      })
+    ];
+  },
 }:
 let
   packages =
