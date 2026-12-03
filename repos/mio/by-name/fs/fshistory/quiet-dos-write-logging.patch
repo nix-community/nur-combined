@@ -1,0 +1,8 @@
+--- a/src/dos/dos.c
++++ b/src/dos/dos.c
+@@ -138 +137,0 @@
+-    printf("DOS: ah: 0x%02x, al: 0x%02x\n", ah, al);
+@@ -367 +365,0 @@
+-            printf("DOS: write file handle: 0x%04x, %s, size:0x%04x\n", h, handle[h].filename, size);
+@@ -381 +378,0 @@
+-                printf("DOS: Write to file\n");

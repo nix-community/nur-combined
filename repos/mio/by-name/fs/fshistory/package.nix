@@ -40,6 +40,7 @@ stdenv.mkDerivation {
   patches = [
     ./support-360k-floppies.patch
     ./native-version-selection.patch
+    ./quiet-dos-write-logging.patch
   ];
 
   nativeBuildInputs = [
