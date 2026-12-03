@@ -5,7 +5,7 @@ index 9fd8771..188584c 100644
 @@ -465,6 +465,28 @@ if(WIN32)
      target_link_libraries(skate3_content_tool PRIVATE rex::runtime comdlg32 winhttp)
  endif()
-
+ 
 +if(UNIX AND SKATE3_STAGE_INSTALLER)
 +    add_executable(skate3_prepare_cities EXCLUDE_FROM_ALL
 +        tools/prepare_cities.cpp src/skate3_iso_installer.cpp src/skate3_nsv_installer.cpp
@@ -32,42 +32,69 @@ index 9fd8771..188584c 100644
  file(GLOB NSV_RECAST_SOURCES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/recast/Recast/Source/*.cpp")
 diff --git a/src/skate3_app_common.cpp b/src/skate3_app_common.cpp
-index 4d6aedd..d719a31 100644
 --- a/src/skate3_app_common.cpp
 +++ b/src/skate3_app_common.cpp
-@@ -9,6 +9,7 @@
- #include "skate3_updater.h"
- #include "skate3_nsv_installer.h"
- #include "skate3_install_paths.h"
-+#include "skate3_setup_process.h"
- #include "skate3_jumbotron.h"
- #include "skate3_native_render.h"
- #include "skate3_native_scene.h"
-@@ -715,6 +716,24 @@ std::optional<rex::PathConfig> Skate3BaseApp::OnFinalizePaths(
+@@ -715,8 +715,17 @@
    auto runtime_paths = defaults;
    runtime_paths.game_data_root = ResolveRuntimeGameDataRoot(runtime_paths);
    runtime_paths.config_path.clear();
-+  // Publish the Nix build's prepared data before deciding whether setup is needed.
-+  const auto resources = skate3::SetupResourceRoot();
-+  const auto prepared = resources / "prepared-cities";
-+  if (std::filesystem::is_directory(prepared) &&
-+      runtime_paths.game_data_root == runtime_paths.user_data_root / "game" &&
-+      !std::filesystem::is_regular_file(runtime_paths.user_data_root /
-+                                        "install-state/nix-cities-ready")) {
-+    const auto installer = resources / "installer";
-+    const auto state = runtime_paths.user_data_root / "install-state";
-+    std::filesystem::create_directories(state);
-+    std::string error;
-+    if (!skate3::RunSetupProcess(installer / "python/bin/python3",
-+                                {"-B", (installer / "tools/seed_nix_cities.py").string(),
-+                                 prepared.string(), runtime_paths.user_data_root.string()},
-+                                state / "nix-cities.log", error)) {
-+      REXLOG_WARN("Unable to copy the prepared cities: {}", error);
+-  const auto nsv = skate3::GetNewSanVanStatus(
+-      skate3::ContentInstallRoot(runtime_paths.user_data_root), runtime_paths.user_data_root);
++  // Run directly from the immutable, build-prepared game tree. User saves,
++  // settings, logs, and caches remain under user_data_root.
++  const auto prepared = skate3::SetupResourceRoot() / "prepared-cities";
++  const bool have_prepared_cities = std::filesystem::is_directory(prepared / "game") &&
++                                    std::filesystem::is_directory(prepared / "mods/skate2");
++  if (have_prepared_cities) runtime_paths.game_data_root = prepared / "game";
++  const auto app_root = have_prepared_cities
++                            ? prepared
++                            : skate3::ContentInstallRoot(runtime_paths.user_data_root);
++  const auto content_root = have_prepared_cities ? prepared : runtime_paths.user_data_root;
++  const auto nsv = skate3::GetNewSanVanStatus(app_root, content_root);
+   if (!skate3::IsGameInstalled(runtime_paths.game_data_root) ||
+       !skate3::IsTitleUpdateInstalled(runtime_paths.game_data_root) ||
+       nsv.state == skate3::NsvInstallState::kMissing) {
+@@ -904,6 +913,19 @@
+   if (std::getenv("SKATE3_DISABLE_BIG_ALIASES") == nullptr) {
+     InstallBigDeviceAliases();
+   }
++  // Read New San Van's bundled content directly from the immutable app data.
++  // User saves and installed content continue to use the writable user profile.
++  const auto prepared_cities = skate3::SetupResourceRoot() / "prepared-cities";
++  const auto city_content_root = std::filesystem::is_directory(prepared_cities / "mods/skate2")
++                                     ? prepared_cities
++                                     : skate3::ContentInstallRoot(runtime()->user_data_root());
++  if (std::filesystem::is_directory(prepared_cities / "0000000000000000" / "454108E6")) {
++    auto* content_manager = runtime()->kernel_state()->content_manager();
++    if (content_manager) {
++      content_manager->SetContentTypeReadOnlyRoot(
++          rex::system::XContentType::kMarketplaceContent, prepared_cities);
 +    }
 +  }
-   const auto nsv = skate3::GetNewSanVanStatus(
-       skate3::ContentInstallRoot(runtime_paths.user_data_root), runtime_paths.user_data_root);
-   if (!skate3::IsGameInstalled(runtime_paths.game_data_root) ||
+   // Portable saves: a "saves" folder next to the executable takes over
+   // saved-game content when it exists (launcher-managed installs). Layout is
+   // flattened to saves/<xuid>/<save>; nothing is migrated from the user
+@@ -921,7 +943,7 @@
+   InstallDlcPackages();
+   InstallRecipeOverlay();
+   skate3::world_loading::Install(runtime()->file_system(), skate3::ContentInstallRoot(runtime()->user_data_root()));
+-  skate3::world_loading::PrepareSky(runtime()->game_data_root(), runtime()->user_data_root());
++  skate3::world_loading::PrepareSky(runtime()->game_data_root(), city_content_root);
+   skate3::nsv_menu::Install(skate3::ContentInstallRoot(runtime()->user_data_root()));
+   skate3::jumbotron::Install(skate3::ContentInstallRoot(runtime()->user_data_root()));
+ 
+@@ -1473,7 +1495,9 @@
+         continue;
+       }
+ 
+-      if (IsInstalledMarketplaceContent(runtime()->user_data_root(), title_id, package_path)) {
++      const auto bundled_content_root = skate3::SetupResourceRoot() / "prepared-cities";
++      if (IsInstalledMarketplaceContent(runtime()->user_data_root(), title_id, package_path) ||
++          IsInstalledMarketplaceContent(bundled_content_root, title_id, package_path)) {
+         REXLOG_INFO("DLC package already installed: {}", package_path.filename().string());
+         ++skipped_count;
+         continue;
+
 diff --git a/src/skate3_nsv_installer.cpp b/src/skate3_nsv_installer.cpp
 index f222df2..5903957 100644
 --- a/src/skate3_nsv_installer.cpp
@@ -86,7 +113,7 @@ index f222df2..5903957 100644
      #if defined(_WIN32)
      const auto python = resources / "installer/python/python.exe";
 @@ -248,7 +248,7 @@ bool UpdateNewSanVan(const SetupInputs& input, const rex::PathConfig& paths,
-
+ 
  bool InstallSetupInputs(const SetupInputs& input, const rex::PathConfig& paths,
                           std::atomic<uint64_t>& copied, std::atomic<uint64_t>& total,
 -                         std::string& error) {
@@ -117,58 +144,293 @@ index d04a56b..13d8bfe 100644
  // Updates only the given New San Van components (skate3_nsv_components.h) of an
  // existing installation, from the Skate 2 sources they need.
  bool UpdateNewSanVan(const SetupInputs& input, const rex::PathConfig& paths,
+
 diff --git a/tools/prepare_cities.cpp b/tools/prepare_cities.cpp
 new file mode 100644
-index 0000000..dc20e23
+index 0000000..c35fc6b
 --- /dev/null
 +++ b/tools/prepare_cities.cpp
-@@ -0,0 +1,49 @@
-+#include "skate3_nsv_components.h"
+@@ -0,0 +1,62 @@
++#include <atomic>
++#include <filesystem>
++#include <iostream>
++#include <string>
++
 +#include "skate3_setup_sources.h"
 +#include "skate3_title_update_installer.h"
 +
-+#include <iostream>
-+#include <rex/logging.h>
++namespace fs = std::filesystem;
 +
 +int main(int argc, char** argv) {
 +  if (argc != 3) {
-+    std::cerr << "Usage: skate3_prepare_cities RESOURCE_DIRECTORY DESTINATION\n";
++    std::cerr << "usage: skate3_prepare_cities <resources> <output>\n";
 +    return 2;
 +  }
 +
-+  rex::InitLogging();
-+
-+  namespace fs = std::filesystem;
-+  const auto resources = fs::absolute(argv[1]);
-+  const auto root = fs::absolute(argv[2]);
-+  const auto skate2 = resources / "Skate_2";
++  const fs::path resources = fs::absolute(argv[1]);
++  const fs::path output = fs::absolute(argv[2]);
++  const fs::path tu_stage = output / "install-state/verified-tu-build";
++  std::error_code ec;
++  fs::create_directories(tu_stage);
 +
 +  skate3::SetupInputs input;
 +  input.s3 = {resources / "Skate_3.iso", false};
-+  input.s2 = {skate2, fs::is_directory(skate2)};
-+  input.verified_tu = root / "install-state" / "tu-input";
-+  fs::create_directories(input.verified_tu);
-+
-+  rex::PathConfig paths{};
-+  paths.user_data_root = root;
-+  paths.game_data_root = root / "game";
-+
-+  std::atomic<uint64_t> copied{0}, total{0};
++  input.s2 = {resources / "Skate_2", true};
 +  std::string error;
++  if (!skate3::StageTitleUpdateFromFile(resources / "TU3", tu_stage, error) ||
++      !skate3::IsTitleUpdateInstalled(tu_stage)) {
++    std::cerr << "Unable to stage bundled Skate 3 Title Update 3: " << error << '\n';
++    fs::remove_all(tu_stage, ec);
++    return 1;
++  }
++  input.verified_tu = tu_stage;
++
++  std::string message;
++  if (!skate3::DiscoverSetupDlc(resources / "Skate_2_DLC", 0x4541087F,
++                                input.dlc2, message)) {
++    std::cerr << "Unable to discover bundled Skate 2 DLC: " << message << '\n';
++    fs::remove_all(tu_stage, ec);
++    return 1;
++  }
 +  const auto skate3_dlc = resources / "Skate_3_DLC";
 +  if (fs::is_directory(skate3_dlc) &&
-+      !skate3::DiscoverSetupDlc(skate3_dlc, 0x454108E6, input.dlc3, error)) {
-+    std::cerr << error << '\n';
++      !skate3::DiscoverSetupDlc(skate3_dlc, 0x454108E6, input.dlc3, message)) {
++    std::cerr << "Unable to discover bundled Skate 3 DLC: " << message << '\n';
++    fs::remove_all(tu_stage, ec);
 +    return 1;
 +  }
-+  if (!skate3::StageTitleUpdateFromFile(resources / "TU3", input.verified_tu, error) ||
-+      !skate3::DiscoverSetupDlc(resources / "Skate_2_DLC", 0x4541087F, input.dlc2, error) ||
-+      !skate3::InstallSetupInputs(input, paths, copied, total, error, resources)) {
-+    std::cerr << error << '\n';
++
++  rex::PathConfig paths;
++  paths.game_data_root = output / "game";
++  paths.user_data_root = output;
++  std::atomic<uint64_t> copied{0};
++  std::atomic<uint64_t> total{0};
++  const bool ok = skate3::InstallSetupInputs(input, paths, copied, total, error, resources);
++  fs::remove_all(tu_stage, ec);
++  if (!ok) {
++    std::cerr << "Unable to prepare bundled cities: " << error << '\n';
 +    return 1;
 +  }
-+  if (skate3::GetNewSanVanStatus(root, root).state != skate3::NsvInstallState::kComplete) {
-+    std::cerr << "New San Van preparation did not produce all required components\n";
-+    return 1;
-+  }
++  return 0;
 +}
+
+
+
+diff --git a/third_party/rexglue-sdk/include/rex/system/xam/content_manager.h b/third_party/rexglue-sdk/include/rex/system/xam/content_manager.h
+--- a/third_party/rexglue-sdk/include/rex/system/xam/content_manager.h
++++ b/third_party/rexglue-sdk/include/rex/system/xam/content_manager.h
+@@ -191,13 +191,22 @@
+   // the title enumerates or opens content of this type; no data is migrated.
+   void SetContentTypeRoot(XContentType content_type, std::filesystem::path root);
+ 
++  // Adds a read-only content tree used only when the writable profile has no
++  // package. Writes and installs continue to use root_path_.
++  void SetContentTypeReadOnlyRoot(XContentType content_type, std::filesystem::path root);
++
+  private:
+   std::filesystem::path ResolvePackageRoot(uint64_t xuid, XContentType content_type,
+                                            uint32_t title_id = -1);
+   std::filesystem::path ResolvePackagePath(uint64_t xuid, const XCONTENT_AGGREGATE_DATA& data);
++  std::filesystem::path ResolveReadablePackagePath(uint64_t xuid,
++                                                  const XCONTENT_AGGREGATE_DATA& data);
+   std::filesystem::path ResolvePackageHeaderPath(const std::string_view file_name, uint64_t xuid,
+                                                  uint32_t title_id,
+                                                  XContentType content_type) const;
++  std::filesystem::path ResolveReadablePackageHeaderPath(const std::string_view file_name,
++                                                         uint64_t xuid, uint32_t title_id,
++                                                         XContentType content_type) const;
+ 
+   std::unordered_map<string::string_key_case, ContentPackage*,
+                      string::string_key_case::Hash>::iterator
+@@ -210,6 +219,8 @@
+   // Per-content-type root overrides (SetContentTypeRoot), keyed by the raw
+   // XContentType value.
+   std::unordered_map<uint32_t, std::filesystem::path> content_type_roots_;
++  // Read-only overlays are searched after writable roots and never receive writes.
++  std::unordered_map<uint32_t, std::filesystem::path> content_type_readonly_roots_;
+ 
+   // TODO(benvanik): remove use of global lock, it's bad here!
+   rex::thread::global_critical_region global_critical_region_;
+diff --git a/third_party/rexglue-sdk/src/system/xam/content_manager.cpp b/third_party/rexglue-sdk/src/system/xam/content_manager.cpp
+--- a/third_party/rexglue-sdk/src/system/xam/content_manager.cpp
++++ b/third_party/rexglue-sdk/src/system/xam/content_manager.cpp
+@@ -13,6 +13,7 @@
+ #include <cstring>
+ #include <queue>
+ #include <string>
++#include <unordered_set>
+ 
+ #include <fmt/format.h>
+ 
+@@ -89,6 +90,11 @@
+   content_type_roots_[uint32_t(content_type)] = std::move(root);
+ }
+ 
++void ContentManager::SetContentTypeReadOnlyRoot(XContentType content_type,
++                                                std::filesystem::path root) {
++  content_type_readonly_roots_[uint32_t(content_type)] = std::move(root);
++}
++
+ std::filesystem::path ContentManager::ResolvePackageRoot(uint64_t xuid, XContentType content_type,
+                                                          uint32_t title_id) {
+   if (title_id == kCurrentlyRunningTitleId) {
+@@ -123,6 +129,24 @@
+   // content_root/xuid/title_id/content_type/data_file_name/
+   auto package_root = ResolvePackageRoot(used_xuid, data.content_type, data.title_id);
+   return package_root / rex::to_path(data.file_name());
++}
++
++std::filesystem::path ContentManager::ResolveReadablePackagePath(
++    uint64_t xuid, const XCONTENT_AGGREGATE_DATA& data) {
++  auto writable_path = ResolvePackagePath(xuid, data);
++  if (std::filesystem::exists(writable_path)) return writable_path;
++
++  const auto content_type = static_cast<XContentType>(data.content_type);
++  auto overlay = content_type_readonly_roots_.find(uint32_t(content_type));
++  if (overlay == content_type_readonly_roots_.end()) return writable_path;
++
++  uint64_t used_xuid = (data.xuid != uint64_t(-1) && data.xuid != 0) ? uint64_t(data.xuid) : xuid;
++  if (content_type == XContentType::kMarketplaceContent) used_xuid = 0;
++  uint32_t title_id = data.title_id;
++  if (title_id == kCurrentlyRunningTitleId) title_id = kernel_state_->title_id();
++  return overlay->second / fmt::format("{:016X}/{:08X}/{:08X}", used_xuid, title_id,
++                                       uint32_t(content_type)) /
++         rex::to_path(data.file_name());
+ }
+ 
+ std::filesystem::path ContentManager::ResolvePackageHeaderPath(const std::string_view file_name,
+@@ -154,6 +178,20 @@
+          final_name;
+ }
+ 
++std::filesystem::path ContentManager::ResolveReadablePackageHeaderPath(
++    const std::string_view file_name, uint64_t xuid, uint32_t title_id,
++    XContentType content_type) const {
++  auto writable_path = ResolvePackageHeaderPath(file_name, xuid, title_id, content_type);
++  if (std::filesystem::exists(writable_path)) return writable_path;
++  auto overlay = content_type_readonly_roots_.find(uint32_t(content_type));
++  if (overlay == content_type_readonly_roots_.end()) return writable_path;
++  if (title_id == kCurrentlyRunningTitleId) title_id = kernel_state_->title_id();
++  if (content_type == XContentType::kMarketplaceContent) xuid = 0;
++  return overlay->second / fmt::format("{:016X}/{:08X}/{}/{:08X}", xuid, title_id,
++                                       kGameContentHeaderDirName, uint32_t(content_type)) /
++         (std::string(file_name) + ".header");
++}
++
+ std::vector<XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(uint32_t device_id, uint64_t xuid,
+                                                                  XContentType content_type,
+                                                                  uint32_t title_id) {
+@@ -163,28 +201,37 @@
+     title_id = kernel_state_->title_id();
+   }
+ 
+-  // Search path:
+-  // content_root/xuid/title_id/type_name/*
+-  auto package_root = ResolvePackageRoot(xuid, content_type, title_id);
+-  auto file_infos = rex::filesystem::ListFiles(package_root);
+-  for (const auto& file_info : file_infos) {
+-    if (file_info.type != rex::filesystem::FileInfo::Type::kDirectory) {
+-      // Directories only.
+-      continue;
+-    }
+-
+-    XCONTENT_AGGREGATE_DATA content_data;
+-    if (XSUCCEEDED(ReadContentHeaderFile(rex::path_to_utf8(file_info.name), xuid, title_id,
+-                                         content_type, content_data))) {
+-      result.emplace_back(std::move(content_data));
+-    } else {
+-      content_data.device_id = device_id;
+-      content_data.content_type = content_type;
+-      content_data.set_display_name(rex::path_to_utf16(file_info.name));
+-      content_data.set_file_name(rex::path_to_utf8(file_info.name));
+-      content_data.title_id = title_id;
+-      content_data.xuid = xuid;
+-      result.emplace_back(std::move(content_data));
++  // Search writable content first, then read-only bundled content. A profile
++  // package with the same filename shadows the bundled package.
++  std::vector<std::filesystem::path> package_roots = {
++      ResolvePackageRoot(xuid, content_type, title_id)};
++  auto overlay = content_type_readonly_roots_.find(uint32_t(content_type));
++  if (overlay != content_type_readonly_roots_.end()) {
++    const uint64_t overlay_xuid = content_type == XContentType::kMarketplaceContent ? 0 : xuid;
++    package_roots.push_back(overlay->second /
++                            fmt::format("{:016X}/{:08X}/{:08X}", overlay_xuid, title_id,
++                                        uint32_t(content_type)));
++  }
++  std::unordered_set<std::string> seen;
++  for (const auto& package_root : package_roots) {
++    for (const auto& file_info : rex::filesystem::ListFiles(package_root)) {
++      if (file_info.type != rex::filesystem::FileInfo::Type::kDirectory) continue;
++      const auto file_name = rex::path_to_utf8(file_info.name);
++      if (!seen.insert(file_name).second) continue;
++
++      XCONTENT_AGGREGATE_DATA content_data;
++      if (XSUCCEEDED(ReadContentHeaderFile(file_name, xuid, title_id, content_type,
++                                           content_data))) {
++        result.emplace_back(std::move(content_data));
++      } else {
++        content_data.device_id = device_id;
++        content_data.content_type = content_type;
++        content_data.set_display_name(rex::path_to_utf16(file_info.name));
++        content_data.set_file_name(file_name);
++        content_data.title_id = title_id;
++        content_data.xuid = xuid;
++        result.emplace_back(std::move(content_data));
++      }
+     }
+   }
+ 
+@@ -193,7 +240,7 @@
+ 
+ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
+     const std::string_view root_name, uint64_t xuid, const XCONTENT_AGGREGATE_DATA& data) {
+-  auto package_path = ResolvePackagePath(xuid, data);
++  auto package_path = ResolveReadablePackagePath(xuid, data);
+   if (!std::filesystem::exists(package_path)) {
+     return nullptr;
+   }
+@@ -202,7 +249,7 @@
+ }
+ 
+ bool ContentManager::ContentExists(uint64_t xuid, const XCONTENT_AGGREGATE_DATA& data) {
+-  auto path = ResolvePackagePath(xuid, data);
++  auto path = ResolveReadablePackagePath(xuid, data);
+   return std::filesystem::exists(path);
+ }
+ 
+@@ -243,7 +290,7 @@
+ X_RESULT ContentManager::ReadContentHeaderFile(const std::string_view file_name, uint64_t xuid,
+                                                uint32_t title_id, XContentType content_type,
+                                                XCONTENT_AGGREGATE_DATA& data) const {
+-  auto header_file_path = ResolvePackageHeaderPath(file_name, xuid, title_id, content_type);
++  auto header_file_path = ResolveReadablePackageHeaderPath(file_name, xuid, title_id, content_type);
+   constexpr uint32_t header_size = sizeof(XCONTENT_AGGREGATE_DATA);
+ 
+   if (!std::filesystem::exists(header_file_path)) {
+@@ -312,14 +359,14 @@
+     }
+   }
+ 
+-  auto package_path = ResolvePackagePath(xuid, data);
++  auto package_path = ResolveReadablePackagePath(xuid, data);
+   if (!std::filesystem::exists(package_path)) {
+     return X_ERROR_FILE_NOT_FOUND;
+   }
+   auto package = ResolvePackage(root_name, xuid, data);
+   assert_not_null(package);
+-  package->LoadPackageLicenseMask(ResolvePackageHeaderPath(
+-      data.file_name(), xuid, kernel_state_->title_id(), data.content_type));
++  package->LoadPackageLicenseMask(ResolveReadablePackageHeaderPath(
++      data.file_name(), xuid, data.title_id, data.content_type));
+   content_license = package->GetPackageLicense();
+ 
+   {
+@@ -350,7 +397,7 @@
+ X_RESULT ContentManager::GetContentThumbnail(uint64_t xuid, const XCONTENT_AGGREGATE_DATA& data,
+                                              std::vector<uint8_t>* buffer) {
+   auto global_lock = global_critical_region_.Acquire();
+-  auto package_path = ResolvePackagePath(xuid, data);
++  auto package_path = ResolveReadablePackagePath(xuid, data);
+   auto thumb_path = package_path / kThumbnailFileName;
+   if (std::filesystem::exists(thumb_path)) {
+     auto file = rex::filesystem::OpenFile(thumb_path, "rb");

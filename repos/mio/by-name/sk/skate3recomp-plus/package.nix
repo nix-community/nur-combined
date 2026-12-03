@@ -80,12 +80,14 @@ in
   },
   # The codegen patches are written against the Title Update 3 payloads (Skate 3
   # title 454108E6, 3.0.0.0 -> 3.0.3.0) and do not apply to the base disc image
-  # alone. The default archive carries both TU3 and TU4; only the TU3 STFS
-  # container is unpacked from it. Override either input to use your own.
+  # alone. This Archive.org item contains both TU3 and TU4; extract the TU3
+  # STFS container. Override either input to use your own.
   titleUpdateZip ? fetchurlAria2 {
-    name = "Skate3TU4_TU3.zip";
-    url = "https://web.archive.org/web/20261125184301if_/https://download.digiex.net/Consoles/Xbox360/TitleUpdates/Skate3TU4_TU3.zip";
-    hash = "sha256-9SoKCNnaIzkpHvbBcRKWRgAzrwG4o9eocBhOc1dOSVw=";
+    name = "Skate3_title_updates.zip";
+    downloadToTemp = true;
+    postFetch = ''mv "$downloadedFile" "$out"'';
+    url = "https://archive.org/download/xbox_360_title_updates/Skate%203_454108E6.zip";
+    hash = "sha256-lWtOtLCETSBYSqu5gymbvb5Ky8oZPvAVRwl3dlp5k/E=";
   },
   titleUpdatePackage ?
     runCommandLocal "TU_12K2276_000000C000000.00000000000O3"
@@ -93,7 +95,7 @@ in
         nativeBuildInputs = [ unzip ];
       }
       ''
-        unzip -p ${titleUpdateZip} TU_12K2276_000000C000000.00000000000O3 > $out
+        unzip -p ${titleUpdateZip} 5C087C2C/TU3_v0.0.0.3/604C26EB802141AD13043DD0FBA21848F7F93E24 > $out
         chmod 444 $out
       '',
   # Skate 2 is required for New San Van. The pinned archive contains an
@@ -101,6 +103,8 @@ in
   # directly. Override it with an ISO, extracted folder, or another archive.
   skate2DiscArchive ? fetchurlAria2 {
     name = "Skate_2.rar";
+    downloadToTemp = true;
+    postFetch = ''mv "$downloadedFile" "$out"'';
     url = "https://archive.org/download/skate-2_202508/Skate%202.rar";
     hash = "sha256-sy+gpfd5kKP4v5rnfVhgrPn1Z86DKuLaXJz1RWVjZzU=";
   },
@@ -444,9 +448,6 @@ clangStdenv.mkDerivation {
         exit 1
       fi
       rm -rf "$prepared/install-state"
-      substitute ${./seed-nix-cities.py} "$out/bin/installer/tools/seed_nix_cities.py" \
-        --replace-fail '@cp@' '${coreutils}/bin/cp' \
-        --replace-fail '@chmod@' '${coreutils}/bin/chmod'
     ''}
     runHook postInstall
   '';
