@@ -8,12 +8,12 @@
 {
   ai-usagebar = {
     pname = "ai-usagebar";
-    version = "v1.56.0";
+    version = "v1.57.0";
     src = fetchFromGitHub {
       owner = "akitaonrails";
       repo = "ai-usagebar";
-      tag = "v1.56.0";
-      hash = "sha256-8YLHtr2oyIBtCGhvtwKfq+W2BQWqm0CrTSEK3QoP4QA=";
+      tag = "v1.57.0";
+      hash = "sha256-ueB4ttBQP6qNjjsHEmc85+l34CNACmcrJOWhNDlkXzA=";
     };
   };
   aioshutil = {
@@ -108,10 +108,10 @@
   };
   lceda-pro-linux-x64 = {
     pname = "lceda-pro-linux-x64";
-    version = "4.1.117";
+    version = "4.1.123";
     src = fetchurl {
-      url = "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.117.zip";
-      hash = "sha256-EzioIbcfT5Ika4fl9HCj/1PZYKcU4dg/uGAN9tVUi9s=";
+      url = "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.123.zip";
+      hash = "sha256-hSjlbOwK0kYsHQmBEjelci3nTUezqW8aXwQQNn9X6r4=";
     };
   };
   navdash = {
@@ -178,12 +178,12 @@
   };
   pyromark = {
     pname = "pyromark";
-    version = "v0.10.8";
+    version = "v0.10.9";
     src = fetchFromGitHub {
       owner = "monosans";
       repo = "pyromark";
-      tag = "v0.10.8";
-      hash = "sha256-FokHcarEP2IlxGBLGCG0GTCE+wfBnWtKON0wLafJnGI=";
+      tag = "v0.10.9";
+      hash = "sha256-MHjyK4+nNKl2jhtr83zhaDAdyD6cH0omQ33WjR+koz4=";
     };
   };
   qingjian = {
