@@ -55,7 +55,7 @@ stdenv.mkDerivation {
   buildPhase = ''
     runHook preBuild
 
-    cargo build --release --target ${uefiTarget} -Z build-std=core
+    cargo build --release --locked --target ${uefiTarget}
 
     runHook postBuild
   '';
