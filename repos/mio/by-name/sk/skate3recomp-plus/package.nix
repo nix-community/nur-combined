@@ -1,3 +1,36 @@
+let
+  fetchDlc =
+    {
+      fetchurl,
+      runCommandLocal,
+      lib,
+    }:
+    outputName: archiveUrl: entries:
+    let
+      packages = map (
+        {
+          name,
+          range,
+          hash,
+        }:
+        (fetchurl {
+          inherit name hash;
+          url = archiveUrl;
+          derivationArgs.env = {
+            inherit range;
+            rangeUrl = archiveUrl;
+          };
+        }).overrideAttrs
+          (_: {
+            builder = ./fetchurl-range-builder.sh;
+          })
+      ) entries;
+    in
+    runCommandLocal outputName { } ''
+      mkdir -p "$out"
+      ${lib.concatMapStringsSep "\n" (package: "cp ${package} \"$out/${package.name}\"") packages}
+    '';
+in
 {
   lib,
   stdenv,
@@ -78,47 +111,78 @@
   # extracted .big files or another archive to replace this default; set null
   # to omit the bundled DLC.
   skate2Dlc ?
-    let
-      archiveUrl = "https://archive.org/download/xbox_360_dlc_part_2/Skate%202_4541087F.zip";
-      fetchDlcPackage =
+    fetchDlc { inherit fetchurl runCommandLocal lib; } "Skate_2_DLC"
+      "https://archive.org/download/xbox_360_dlc_part_2/Skate%202_4541087F.zip"
+      [
         {
-          name,
-          range,
-          hash,
-        }:
-        (fetchurl {
-          inherit name hash;
-          url = archiveUrl;
-          derivationArgs.env = {
-            inherit range;
-            rangeUrl = archiveUrl;
-          };
-        }).overrideAttrs
-          (_: {
-            builder = ./fetchurl-range-builder.sh;
-          });
-      packages = [
-        (fetchDlcPackage {
           name = "Skate_2_Dyrdeks_Fantasy_Park.live";
           range = "247509226-495112425";
           hash = "sha256-ldyFahv2zWRh6BBriyd/4OZX47qwDSexCIi46SaHWR0=";
-        })
-        (fetchDlcPackage {
+        }
+        {
           name = "Skate_2_Maloof_Money_Cup.live";
           range = "495112538-548647257";
           hash = "sha256-7vrNAQjOENvhBv0GVZGOdNHInO41JnpBViSim85XUj8=";
-        })
-        (fetchDlcPackage {
+        }
+        {
           name = "Skate_2_San_Van_Classic.live";
           range = "548647369-738931144";
           hash = "sha256-Lm2P2T8KMTclSqCZTQr1lOnHtCRJ1ZQ0x3tdzeTmavU=";
-        })
-      ];
-    in
-    runCommandLocal "Skate_2_DLC" { } ''
-      mkdir -p "$out"
-      ${lib.concatMapStringsSep "\n" (package: "cp ${package} \"$out/${package.name}\"") packages}
-    '',
+        }
+      ],
+  # Optional Skate 3 DLC. The archive contains two editions of After Dark;
+  # use the edition whose player1p archive supplies the Sanitarium night sky.
+  # Set null to omit DLC.
+  skate3Dlc ?
+    fetchDlc { inherit fetchurl runCommandLocal lib; } "Skate_3_DLC"
+      "https://ia801902.us.archive.org/9/items/xbox_360_dlc_part_2/Skate%203_454108E6.zip"
+      [
+        {
+          name = "Skate_3_After_Dark.live";
+          range = "226435274-452870345";
+          hash = "sha256-jnZi1ejb2iIY6GGztmetBYAlg+0BXYexKkKz1wLlhTA=";
+        }
+        {
+          name = "Skate_3_Black_Box_Distribution_Skate_Park.live";
+          range = "452870470-452989253";
+          hash = "sha256-zuhvakFSsZKgEpjRIigAsUJAE8/ZhUdq2Wqx6ybYQVI=";
+        }
+        {
+          name = "Skate_3_Danny_Way_s_Hawaiian_Dream.live";
+          range = "452989371-575816122";
+          hash = "sha256-ZAGQtc8kKy1Vo1E/WkyvHypUxtg+jb+9hg/WHs4ePvA=";
+        }
+        {
+          name = "Skate_3_Filmer_Pack.live";
+          range = "575816225-575935008";
+          hash = "sha256-loerdbT1D44Rdqh9+pOqX3IGPPtKiN4DaAbwkW7vggQ=";
+        }
+        {
+          name = "Skate_3_Maloof_Money_Cup_2010_NYC.live";
+          range = "575935125-644047508";
+          hash = "sha256-MVyZ+rHFKtYKOLvOFk7s5M2dOpqoSd1zC6dlOumFHdA=";
+        }
+        {
+          name = "Skate_3_San_Van_Party_Pack.live";
+          range = "644047618-1136730881";
+          hash = "sha256-x2j7sDCHcLY14ms+4LJv4SJysrF/d2oK2ONoGQ7uW1w=";
+        }
+        {
+          name = "Skate_3_Skate_Share_Pack.live";
+          range = "1136730989-1136849772";
+          hash = "sha256-Hg5YDN4fsa/aDgMaMTopZr9HeA5Epvrs0wiP4UFjlT4=";
+        }
+        {
+          name = "Skate_3_Skate_Create_Upgrade_Pack.live";
+          range = "1136849889-1233462240";
+          hash = "sha256-0OejtQj8C1mQnzOwW9eW71LV9/PKR6tvK4HjLPDApjE=";
+        }
+        {
+          name = "Skate_3_Time_is_Money.live";
+          range = "1233462345-1233585224";
+          hash = "sha256-xzPeN3P0FZ8ihr9qAXhgwTKXrg28+7DSYlkiTFrGQ0w=";
+        }
+      ],
 }:
 
 let
@@ -187,6 +251,8 @@ let
         test -e "$out/disc"
       '';
 
+  prepareCities =
+    discImage != null && titleUpdatePackage != null && skate2Disc != null && skate2Dlc != null;
   python = python3.withPackages (ps: [ ps.numpy ]);
 in
 # The rexglue SDK refuses to configure with anything but Clang 18 or newer, so
@@ -244,6 +310,9 @@ clangStdenv.mkDerivation {
     patch -p1 -d third_party/rexglue-sdk --input ${./rexglue-cli-skip-static-dtors.patch}
     patch -p1 --input ${./installer-nix-python.patch}
     patch -p1 --input ${./default-bundled-disc.patch}
+    ${lib.optionalString prepareCities ''
+      patch -p1 --input ${./prepared-cities.patch}
+    ''}
   '';
 
   dontConfigure = true;
@@ -276,8 +345,7 @@ clangStdenv.mkDerivation {
     ''}
 
     # Only these two files are read during code generation. The complete disc
-    # image is kept for the runtime installer so it can be used without asking
-    # the player to select the same ISO again.
+    # image is also used by the city installer.
     mkdir -p game/data/webkit
     ${lib.optionalString (discImage != null) ''
       # extract-xiso has no single-file mode, so unpack the disc and keep only
@@ -323,6 +391,10 @@ clangStdenv.mkDerivation {
     cmake -S . -B build "''${cmake_args[@]}"
     cmake --build build --target skate3 -j''${NIX_BUILD_CORES:-1}
 
+    ${lib.optionalString prepareCities ''
+      cmake --build build --target skate3_prepare_cities -j''${NIX_BUILD_CORES:-1}
+    ''}
+
     runHook postBuild
   '';
 
@@ -353,6 +425,28 @@ clangStdenv.mkDerivation {
         mkdir -p "$out/bin/Skate_2_DLC"
         unar -q -f -o "$out/bin/Skate_2_DLC" ${lib.escapeShellArg (toString skate2Dlc)}
       fi
+    ''}
+    ${lib.optionalString (skate3Dlc != null) ''
+      if [ -d ${lib.escapeShellArg (toString skate3Dlc)} ]; then
+        ln -s ${lib.escapeShellArg (toString skate3Dlc)} "$out/bin/Skate_3_DLC"
+      else
+        mkdir -p "$out/bin/Skate_3_DLC"
+        unar -q -f -o "$out/bin/Skate_3_DLC" ${lib.escapeShellArg (toString skate3Dlc)}
+      fi
+    ''}
+    ${lib.optionalString prepareCities ''
+      tool=$(find build -type f -name skate3_prepare_cities -perm -u+x -print -quit)
+      prepared="$out/bin/prepared-cities"
+      if ! "$tool" "$out/bin" "$prepared"; then
+        if [ -f "$prepared/install-state/new-san-van.log" ]; then
+          cat "$prepared/install-state/new-san-van.log" >&2
+        fi
+        exit 1
+      fi
+      rm -rf "$prepared/install-state"
+      substitute ${./seed-nix-cities.py} "$out/bin/installer/tools/seed_nix_cities.py" \
+        --replace-fail '@cp@' '${coreutils}/bin/cp' \
+        --replace-fail '@chmod@' '${coreutils}/bin/chmod'
     ''}
     runHook postInstall
   '';
@@ -399,9 +493,10 @@ clangStdenv.mkDerivation {
       Skate 3 Recompiled+ adds Skate 2's New San Vanelona, a native Vulkan
       renderer and fixes to a recompilation of Skate 3. Its source ships no
       game data: the pinned Skate 3 and Skate 2 discs are used for code
-      generation and first-run setup, the pinned TU3 package is staged for the
-      game, and both can be replaced with your own retail files. New San Van
+      generation and build-time city preparation, together with the pinned TU3
+      package. These inputs can be replaced with your own retail files. New San Van
       also needs the three Skate 2 map packs, supplied through skate2Dlc.
+      Optional Skate 3 packs are supplied through skate3Dlc.
     '';
     homepage = "https://github.com/dougieprishpreed/skate3recomp-plus";
     # No license file in the repository; it is built on the rexglue SDK and

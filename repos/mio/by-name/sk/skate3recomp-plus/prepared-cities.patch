@@ -1,0 +1,174 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9fd8771..188584c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -465,6 +465,28 @@ if(WIN32)
+     target_link_libraries(skate3_content_tool PRIVATE rex::runtime comdlg32 winhttp)
+ endif()
+
++if(UNIX AND SKATE3_STAGE_INSTALLER)
++    add_executable(skate3_prepare_cities EXCLUDE_FROM_ALL
++        tools/prepare_cities.cpp src/skate3_iso_installer.cpp src/skate3_nsv_installer.cpp
++        src/skate3_nsv_components.cpp src/skate3_setup_process.cpp
++        src/skate3_setup_sources.cpp src/skate3_title_update_installer.cpp
++        third_party/rexglue-sdk/thirdparty/crypto/sha256.cpp)
++    target_include_directories(skate3_prepare_cities PRIVATE src "${CMAKE_CURRENT_SOURCE_DIR}")
++    target_link_libraries(skate3_prepare_cities PRIVATE rex::runtime)
++    rexglue_apply_target_settings(skate3_prepare_cities)
++    target_include_directories(skate3_prepare_cities PRIVATE
++        ${CMAKE_CURRENT_BINARY_DIR}/rexglue-sdk/include
++        $<TARGET_PROPERTY:imgui::imgui,INTERFACE_INCLUDE_DIRECTORIES>)
++    if(APPLE)
++        target_sources(skate3_prepare_cities PRIVATE src/skate3_iso_installer_macos.mm)
++        target_link_libraries(skate3_prepare_cities PRIVATE "-framework Cocoa"
++            "-framework UniformTypeIdentifiers" SDL3::SDL3)
++    else()
++        target_link_libraries(skate3_prepare_cities PRIVATE PkgConfig::SKATE3_GTK3)
++    endif()
++    add_dependencies(skate3_prepare_cities skate3_stage_nsv_installer)
++endif()
++
+ # Offline collision rasterization only; runtime navigation stays in the guest.
+ file(GLOB NSV_RECAST_SOURCES CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/third_party/recast/Recast/Source/*.cpp")
+diff --git a/src/skate3_app_common.cpp b/src/skate3_app_common.cpp
+index 4d6aedd..d719a31 100644
+--- a/src/skate3_app_common.cpp
++++ b/src/skate3_app_common.cpp
+@@ -9,6 +9,7 @@
+ #include "skate3_updater.h"
+ #include "skate3_nsv_installer.h"
+ #include "skate3_install_paths.h"
++#include "skate3_setup_process.h"
+ #include "skate3_jumbotron.h"
+ #include "skate3_native_render.h"
+ #include "skate3_native_scene.h"
+@@ -715,6 +716,24 @@ std::optional<rex::PathConfig> Skate3BaseApp::OnFinalizePaths(
+   auto runtime_paths = defaults;
+   runtime_paths.game_data_root = ResolveRuntimeGameDataRoot(runtime_paths);
+   runtime_paths.config_path.clear();
++  // Publish the Nix build's prepared data before deciding whether setup is needed.
++  const auto resources = skate3::SetupResourceRoot();
++  const auto prepared = resources / "prepared-cities";
++  if (std::filesystem::is_directory(prepared) &&
++      runtime_paths.game_data_root == runtime_paths.user_data_root / "game" &&
++      !std::filesystem::is_regular_file(runtime_paths.user_data_root /
++                                        "install-state/nix-cities-ready")) {
++    const auto installer = resources / "installer";
++    const auto state = runtime_paths.user_data_root / "install-state";
++    std::filesystem::create_directories(state);
++    std::string error;
++    if (!skate3::RunSetupProcess(installer / "python/bin/python3",
++                                {"-B", (installer / "tools/seed_nix_cities.py").string(),
++                                 prepared.string(), runtime_paths.user_data_root.string()},
++                                state / "nix-cities.log", error)) {
++      REXLOG_WARN("Unable to copy the prepared cities: {}", error);
++    }
++  }
+   const auto nsv = skate3::GetNewSanVanStatus(
+       skate3::ContentInstallRoot(runtime_paths.user_data_root), runtime_paths.user_data_root);
+   if (!skate3::IsGameInstalled(runtime_paths.game_data_root) ||
+diff --git a/src/skate3_nsv_installer.cpp b/src/skate3_nsv_installer.cpp
+index f222df2..5903957 100644
+--- a/src/skate3_nsv_installer.cpp
++++ b/src/skate3_nsv_installer.cpp
+@@ -144,10 +144,10 @@ namespace {
+ // (an update of an existing installation): only the sources they need are read.
+ bool Prepare(const SetupInputs& input, const rex::PathConfig& paths,
+              std::atomic<uint64_t>& copied, std::atomic<uint64_t>& total, std::string& error,
+-             const std::vector<std::string>& components = {}) {
++             const std::vector<std::string>& components = {},
++             const fs::path& resources = SetupResourceRoot()) {
+   fs::path scratch;
+   const auto app = ContentInstallRoot(paths.user_data_root);
+-  const auto resources = SetupResourceRoot();
+   try {
+     #if defined(_WIN32)
+     const auto python = resources / "installer/python/python.exe";
+@@ -248,7 +248,7 @@ bool UpdateNewSanVan(const SetupInputs& input, const rex::PathConfig& paths,
+
+ bool InstallSetupInputs(const SetupInputs& input, const rex::PathConfig& paths,
+                          std::atomic<uint64_t>& copied, std::atomic<uint64_t>& total,
+-                         std::string& error) {
++                         std::string& error, const fs::path& resources) {
+   fs::path staged;
+   try {
+     const auto game = fs::absolute(paths.game_data_root);
+@@ -313,7 +313,8 @@ bool InstallSetupInputs(const SetupInputs& input, const rex::PathConfig& paths,
+       }
+     }
+     if (!IsTitleUpdateInstalled(game)) { error = "Title Update 3 verification failed."; return false; }
+-    return Prepare(input, paths, copied, total, error);
++    return Prepare(input, paths, copied, total, error, {},
++                   resources.empty() ? SetupResourceRoot() : resources);
+   } catch (const std::exception& e) {
+     error = e.what();
+     if (!staged.empty()) { std::error_code ec; fs::remove_all(staged, ec); }
+diff --git a/src/skate3_setup_sources.h b/src/skate3_setup_sources.h
+index d04a56b..13d8bfe 100644
+--- a/src/skate3_setup_sources.h
++++ b/src/skate3_setup_sources.h
+@@ -27,7 +27,7 @@ bool StageSetupDlc(const SetupDlcSource& source, const std::filesystem::path& st
+                    uint32_t title, std::atomic<uint64_t>& copied, std::string& error);
+ bool InstallSetupInputs(const SetupInputs& input, const rex::PathConfig& paths,
+                          std::atomic<uint64_t>& copied, std::atomic<uint64_t>& total,
+-                         std::string& error);
++                         std::string& error, const std::filesystem::path& resources = {});
+ // Updates only the given New San Van components (skate3_nsv_components.h) of an
+ // existing installation, from the Skate 2 sources they need.
+ bool UpdateNewSanVan(const SetupInputs& input, const rex::PathConfig& paths,
+diff --git a/tools/prepare_cities.cpp b/tools/prepare_cities.cpp
+new file mode 100644
+index 0000000..dc20e23
+--- /dev/null
++++ b/tools/prepare_cities.cpp
+@@ -0,0 +1,49 @@
++#include "skate3_nsv_components.h"
++#include "skate3_setup_sources.h"
++#include "skate3_title_update_installer.h"
++
++#include <iostream>
++#include <rex/logging.h>
++
++int main(int argc, char** argv) {
++  if (argc != 3) {
++    std::cerr << "Usage: skate3_prepare_cities RESOURCE_DIRECTORY DESTINATION\n";
++    return 2;
++  }
++
++  rex::InitLogging();
++
++  namespace fs = std::filesystem;
++  const auto resources = fs::absolute(argv[1]);
++  const auto root = fs::absolute(argv[2]);
++  const auto skate2 = resources / "Skate_2";
++
++  skate3::SetupInputs input;
++  input.s3 = {resources / "Skate_3.iso", false};
++  input.s2 = {skate2, fs::is_directory(skate2)};
++  input.verified_tu = root / "install-state" / "tu-input";
++  fs::create_directories(input.verified_tu);
++
++  rex::PathConfig paths{};
++  paths.user_data_root = root;
++  paths.game_data_root = root / "game";
++
++  std::atomic<uint64_t> copied{0}, total{0};
++  std::string error;
++  const auto skate3_dlc = resources / "Skate_3_DLC";
++  if (fs::is_directory(skate3_dlc) &&
++      !skate3::DiscoverSetupDlc(skate3_dlc, 0x454108E6, input.dlc3, error)) {
++    std::cerr << error << '\n';
++    return 1;
++  }
++  if (!skate3::StageTitleUpdateFromFile(resources / "TU3", input.verified_tu, error) ||
++      !skate3::DiscoverSetupDlc(resources / "Skate_2_DLC", 0x4541087F, input.dlc2, error) ||
++      !skate3::InstallSetupInputs(input, paths, copied, total, error, resources)) {
++    std::cerr << error << '\n';
++    return 1;
++  }
++  if (skate3::GetNewSanVanStatus(root, root).state != skate3::NsvInstallState::kComplete) {
++    std::cerr << "New San Van preparation did not produce all required components\n";
++    return 1;
++  }
++}

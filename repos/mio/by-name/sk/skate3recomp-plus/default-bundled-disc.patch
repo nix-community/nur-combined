@@ -11,7 +11,7 @@ When the Nix package bundles all required inputs, preselect them and install aut
  #include <functional>
  #include <fstream>
  #include <iterator>
-@@ -191,8 +192,70 @@
+@@ -191,8 +192,77 @@
      rows_[0].ready = ValidateSetupGame(inputs_.s3, 0x454108E6, rows_[0].error);
      rows_[0].error.clear();
      if (rows_[0].ready) rows_[0].detail = "Already installed";
@@ -54,6 +54,13 @@ When the Nix package bundles all required inputs, preselect them and install aut
 +        rows_[2] = {false, {}, e.what()};
 +      }
 +    }
++    const auto bundled_dlc3 = resources / "Skate_3_DLC";
++    if (fs::is_directory(bundled_dlc3)) {
++      std::string message;
++      rows_[3].ready = DiscoverSetupDlc(bundled_dlc3, 0x454108E6, inputs_.dlc3, message);
++      if (rows_[3].ready) rows_[3].detail = "Compile-time DLC  /  " + message;
++      else rows_[3].error = message;
++    }
 +    const auto bundled_dlc2 = resources / "Skate_2_DLC";
 +    if (fs::is_directory(bundled_dlc2)) {
 +      std::string message;
@@ -82,7 +89,8 @@ When the Nix package bundles all required inputs, preselect them and install aut
    }
    void Join() { if (worker_.joinable()) worker_.join(); }
    void Shutdown() {
-@@ -327,5 +327,7 @@
+@@ -326,7 +396,9 @@
+     // A city update shows only the sources the changed parts need.
      std::vector<int> visible;
      for (int i=0;i<5;++i)
 -      if (!Updating() || (i==1 && update_.needs_skate2) || (i==4 && update_.needs_skate2_dlc))
@@ -91,7 +99,8 @@ When the Nix package bundles all required inputs, preselect them and install aut
 +      else if (Updating() && ((i==1 && update_.needs_skate2) || (i==4 && update_.needs_skate2_dlc)))
          visible.push_back(i);
      if (Updating()) {
-@@ -412,6 +470,7 @@
+       ImGui::SetCursorScreenPos(point(90,300.f+visible.size()*57.f+8.f));
+@@ -412,6 +484,7 @@
      }
      ImGui::End(); ImGui::PopFont(); ImGui::PopStyleVar(); ImGui::PopStyleColor(5);
      ImGui::GetStyle().FontScaleDpi=saved_dpi;
@@ -99,7 +108,7 @@ When the Nix package bundles all required inputs, preselect them and install aut
    }
   private:
    using Completion=std::function<void()>;
-@@ -508,6 +567,7 @@
+@@ -508,6 +581,7 @@
    SetupInputs inputs_;
    std::array<Row,5> rows_{};
    bool busy_=false,installed_=false,background_attempted_=false;
