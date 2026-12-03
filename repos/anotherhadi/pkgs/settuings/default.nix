@@ -6,13 +6,13 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "settuings";
-  version = "0.2.2";
+  version = "0.2.3";
 
   src = fetchFromGitHub {
     owner = "anotherhadi";
     repo = "settuings";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-cOqVkqQWfT3pO28EzZNAq9P/Q1dCIOQKTC+Bjoy2iq0=";
+    hash = "sha256-fWkcRbYHHKyjvublvzbrm6a7dD699ZhuDophDe4BFic=";
   };
 
   vendorHash = "sha256-BndE5rJ33aARDmoJPu/POxSsnezXg2D1GC23VGz0IWQ=";
