@@ -1,7 +1,7 @@
 let
   src = builtins.fetchTarball {
-    url = "https://github.com/Moraxyc/nur-packages/archive/d55b97d15647049aab82d5c66903fe0e3acf3e9a.tar.gz";
-    sha256 = "sha256-9bOqQUGyKSH9RakgcATtT+LsW1CA+IyyNKs5C+W+jwk=";
+    url = "https://github.com/Moraxyc/nur-packages/archive/2256281c5fd9dc3e794fb04a6a3804fec20d980d.tar.gz";
+    sha256 = "sha256-30NtX010oIy+CidFDPUYQXGvAApSPvEICq4Jrqh7UE0=";
   };
 in
 {
