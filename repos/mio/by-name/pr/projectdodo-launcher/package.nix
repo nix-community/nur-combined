@@ -286,6 +286,8 @@ stdenv.mkDerivation (finalAttrs: {
       --replace-fail \
         'starts.push_back(NX_LAUNCHER_SOURCE_DIR);' \
         'if (const char* override = std::getenv("ACNH_RECOMP_SOURCE_DIR")) starts.push_back(override); starts.push_back(NX_LAUNCHER_SOURCE_DIR);'
+
+    ${lib.optionalString (game != null) "python3 ${./patch_launcher.py}"}
   '';
 
   env.NX_RELEASE_VERSION = "v${finalAttrs.version}";
@@ -403,26 +405,17 @@ stdenv.mkDerivation (finalAttrs: {
           fi
         ''}
         ${lib.optionalString (game != null) ''
-          # projectdodo: the build prepared the game folder from its dump, so the
-          # launcher starts on it. The game keeps its saves in user/ inside that
-          # folder (runtime/src/save_storage.cpp: user_dir), which the store
-          # cannot hold, so what is played is this state folder: its entries link
-          # to the prepared ones, while user/ (and config.ini, mods) live here.
+          # Read immutable game files directly from the prepared derivation.
+          # Saves, config, mods, and runtime data use this writable root.
           prepared="${preparedGame}"
-          game="$state/game"
-          mkdir -p "$game/user"
-          # .import/complete is what tells a folder is prepared (files.cpp:
-          # prepared_folder), so the hidden entries are linked too.
-          for entry in "$prepared"/* "$prepared"/.[!.]*; do
-            [[ -e "$entry" ]] || continue
-            ln -sfn "$entry" "$game/''${entry##*/}"
-          done
-          # launcher/pages.cpp: pages_init plays launcher.build and shows
-          # files.game on the files page. Each is seeded only while absent, so a
-          # folder chosen in the app is kept.
+          game_data="$state/game"
+          mkdir -p "$game_data/user"
+          export PROJECTDODO_PREPARED_GAME="$prepared"
+          export PROJECTDODO_STATE_ROOT="$game_data"
+          # The launcher keeps its configured game path fixed to the derivation.
           for setting in launcher.build files.game; do
             grep -q "^$setting=" "$state/launcher.ini" 2>/dev/null \
-              || printf "%s=%s\n" "$setting" "$game" >> "$state/launcher.ini"
+              || printf "%s=%s\n" "$setting" "$prepared" >> "$state/launcher.ini"
           done
           export NX_LAUNCHER_INI="$state/launcher.ini"
         ''}
