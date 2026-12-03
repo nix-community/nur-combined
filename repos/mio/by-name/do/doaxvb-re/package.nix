@@ -170,6 +170,8 @@ stdenv.mkDerivation {
         ln -sfn "$file" "$data/$relative"
       done
     fi
+    : "''${RECOMP_AUDIO_GAIN:=1}"
+    export RECOMP_AUDIO_GAIN
     cd "$data"
     exec "$app/recomp_program_runner" --xbe "$data/default.xbe" --vsync "$@"
     LAUNCHER
