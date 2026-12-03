@@ -209,15 +209,15 @@
   };
   nix-auth = {
     pname = "nix-auth";
-    version = "0d889acc18be7298c1b04eb0cda357dd292143cf";
+    version = "772b69f25b422194dd6477af5fcb2b1935d526da";
     src = fetchFromGitHub {
       owner = "numtide";
       repo = "nix-auth";
-      rev = "0d889acc18be7298c1b04eb0cda357dd292143cf";
+      rev = "772b69f25b422194dd6477af5fcb2b1935d526da";
       fetchSubmodules = false;
-      sha256 = "sha256-4Zq9AcyxVx44/ACzZ5gxw6L+qikcoe+qnW2sFf6Dzbw=";
+      sha256 = "sha256-xTqt7wFvfwb372tKCktTvAljuyF7pf99IanX5dRmP5s=";
     };
-    date = "2026-11-30";
+    date = "2026-12-03";
   };
   ntfsprogs-plus = {
     pname = "ntfsprogs-plus";
@@ -233,23 +233,23 @@
   };
   open-orpheus-dev = {
     pname = "open-orpheus-dev";
-    version = "82fa9d985743e5b1fb2ef5120db46e324fb9fe5e";
+    version = "75cf479783171e32fd9d70e55adaa5c0a45f7711";
     src = fetchFromGitHub {
       owner = "YUCLing";
       repo = "open-orpheus";
-      rev = "82fa9d985743e5b1fb2ef5120db46e324fb9fe5e";
+      rev = "75cf479783171e32fd9d70e55adaa5c0a45f7711";
       fetchSubmodules = true;
-      sha256 = "sha256-1H9Jhf4wrPq+t7PUN2KmHWfDqUflYjGJCzX5yTTdkEQ=";
+      sha256 = "sha256-tKtzS6jrAW2cIS2gAmLs8iuE1QlwCO7d4edhMmy5sWM=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-1H9Jhf4wrPq+t7PUN2KmHWfDqUflYjGJCzX5yTTdkEQ=/Cargo.lock";
+      lockFile = ./. + "/sha256-tKtzS6jrAW2cIS2gAmLs8iuE1QlwCO7d4edhMmy5sWM=/Cargo.lock";
       outputHashes = {
         "font-kit-0.14.3" = "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=";
         "freetype-sys-0.23.0" = "sha256-erVVW/EX4ijAR5vIXLAAO4CE+PU9t3qGPj1Mp7/EV9I=";
         "avs3a-0.1.0" = "sha256-OcI39YMDhcBpP6Tij11rATcKtp+mVrXHsjy8gRSm3eI=";
       };
     };
-    date = "2026-12-02";
+    date = "2026-12-03";
   };
   pilinara = {
     pname = "pilinara";
