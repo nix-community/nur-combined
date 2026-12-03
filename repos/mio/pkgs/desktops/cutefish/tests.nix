@@ -176,6 +176,12 @@ in
 
             check_session()
 
+            with subtest("Clock, Disk Utility, and Reef are installed by default"):
+                machine.succeed("cutefish-clock --version")
+                machine.succeed("cutefish-disk-utility --version")
+                machine.wait_until_succeeds("pgrep -f '[c]utefish-clock-alarms'", timeout=30)
+                machine.succeed(user("reef 2>&1 | grep -F 'Usage: reef'"))
+
             machine.sleep(5)
             machine.screenshot("cutefish")
         except Exception:

@@ -19,7 +19,12 @@ let
   # Components come from the NUR overlay. Importing only this module still
   # builds them from the same expressions.
   cu =
-    if pkgs ? cutefish-core && pkgs ? cutefish-compositor && pkgs ? xdg-desktop-portal-cutefish then
+    if
+      pkgs ? cutefish-core
+      && pkgs ? cutefish-compositor
+      && pkgs ? cutefish-reef
+      && pkgs ? xdg-desktop-portal-cutefish
+    then
       pkgs
     else
       pkgs.callPackage ../pkgs/desktops/cutefish/scope.nix { };
@@ -44,7 +49,10 @@ let
     cu.cutefish-calendar
     cu.cutefish-system-monitor
     cu.cutefish-calculator
-  ];
+    cu.cutefish-clock
+    cu.cutefish-disk-utility
+  ]
+  ++ lib.optional (lib.meta.availableOn pkgs.stdenv.hostPlatform cu.cutefish-reef) cu.cutefish-reef;
 in
 {
   imports = [
@@ -97,7 +105,9 @@ in
       # xdg.icons links /share/icons, and /lib already covers Qt plugins.
       # Wallpapers and session files are looked up under /run/current-system/sw.
       environment.pathsToLink = [
+        "/etc/xdg/autostart"
         "/share/backgrounds"
+        "/share/thumbnailers"
         "/share/cutefish"
         "/share/wayland-sessions"
         "/share/X11/xkb"
@@ -111,6 +121,11 @@ in
 
       services.udev.packages = [ cu.cutefish-core ];
       services.dbus.packages = [ cu.cutefish-core ];
+      services.fprintd = {
+        enable = lib.mkDefault true;
+        # The lock screen starts a separate PAM stack for the reader.
+        enablePam = lib.mkDefault false;
+      };
       # Privacy, locales and the session. The portal unit comes in with extraPortals.
       systemd.packages = [ cu.cutefish-core ];
 
@@ -140,6 +155,28 @@ in
       security.pam.services.cutefish-auth = {
         startSession = false;
         setEnvironment = false;
+      };
+
+      security.pam.services.cutefish-auth-fingerprint = lib.mkIf config.services.fprintd.enable {
+        startSession = false;
+        setEnvironment = false;
+        useDefaultRules = false;
+        rules = {
+          auth.fprintd = {
+            order = 100;
+            control = "required";
+            modulePath = "${config.services.fprintd.package}/lib/security/pam_fprintd.so";
+            settings = {
+              max-tries = 1;
+              timeout = 20;
+            };
+          };
+          account.unix = {
+            order = 100;
+            control = "required";
+            modulePath = config.security.pam.pam_unixModulePath;
+          };
+        };
       };
 
       services.accounts-daemon.enable = lib.mkDefault true;

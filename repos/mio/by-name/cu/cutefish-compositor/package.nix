@@ -43,6 +43,8 @@ mkCutefishDerivation {
     substituteInPlace src/shell/wallpaper/wallpaper.cpp src/session/secure_container.cpp \
       --replace-fail '/usr/share/backgrounds/cutefishos/default.jpg' \
         '/run/current-system/sw/share/backgrounds/cutefishos/default.jpg'
+    substituteInPlace src/auth/pam_backend.cpp \
+      --replace-fail '"/usr/lib/*/security/pam_fprintd.so"' '"/etc/pam.d/cutefish-auth-fingerprint"'
     substituteInPlace src/auth/login_sessions.cpp \
       --replace-fail '{"/usr/local/share/wayland-sessions", "/usr/share/wayland-sessions"}' \
         '{"/run/current-system/sw/share/wayland-sessions", "/usr/local/share/wayland-sessions", "/usr/share/wayland-sessions"}'

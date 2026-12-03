@@ -23,6 +23,9 @@ lib.makeScope newScope (self: {
   cutefish-system-monitor =
     self.callPackage ../../../by-name/cu/cutefish-system-monitor/package.nix
       { };
+  cutefish-clock = self.callPackage ../../../by-name/cu/cutefish-clock/package.nix { };
+  cutefish-disk-utility = self.callPackage ../../../by-name/cu/cutefish-disk-utility/package.nix { };
+  cutefish-reef = self.callPackage ../../../by-name/cu/cutefish-reef/package.nix { };
   cutefish-calculator = self.callPackage ../../../by-name/cu/cutefish-calculator/package.nix { };
   cutefish-preview = self.callPackage ../../../by-name/cu/cutefish-preview/package.nix { };
   cutefish-plymouth-theme =

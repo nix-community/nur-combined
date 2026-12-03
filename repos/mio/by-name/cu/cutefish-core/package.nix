@@ -22,6 +22,9 @@ mkCutefishDerivation {
   pname = "cutefish-core";
 
   postPatch = ''
+    # Reef is managed declaratively by the NixOS module.
+    substituteInPlace cutefish-services/bundlerunner/bundlerunner.h \
+      --replace-fail 'm_installable = true' 'm_installable = false'
     substituteInPlace session/cutefish-wayland-session \
       --replace-fail 'exec /usr/bin/cutefish-session "$@"' \
         'exec "$(dirname "$(readlink -f "$0")")/cutefish-session" "$@"'

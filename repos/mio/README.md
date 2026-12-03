@@ -193,9 +193,12 @@ services.displayManager.autoLogin.enable = true;
 services.displayManager.autoLogin.user = "alice";
 
 # Optional applications (preview, terminal, text editor, video player, calendar,
-# system monitor, calculator) can be dropped individually:
+# system monitor, calculator, Clock, Disk Utility, Reef) can be dropped individually:
 environment.cutefish.excludePackages = [ pkgs.cutefish-video-player ];
 ```
+
+Reef is installed by default on x86_64 and aarch64 from Cutefish's Debian binaries.
+Add `pkgs.cutefish-reef` to `environment.cutefish.excludePackages` to omit it.
 
 The desktop has four VM tests, all on a virtio GPU in QEMU with a screenshot:
 
