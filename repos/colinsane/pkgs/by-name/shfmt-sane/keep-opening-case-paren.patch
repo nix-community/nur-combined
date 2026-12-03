@@ -1,19 +1,50 @@
-diff --git a/syntax/printer.go b/syntax/printer.go
---- a/syntax/printer.go
-+++ b/syntax/printer.go
-@@ -1347,6 +1347,7 @@
- 			}
- 			p.newlines(ci.Pos())
- 			p.spacePad(ci.Pos())
-+			p.w.WriteByte('(')
- 			p.casePatternJoin(ci.Patterns)
- 			p.w.WriteByte(')')
- 			if !p.minify {
+diff --git a/cmd/shfmt/testdata/script/editorconfig_fallback.txtar b/cmd/shfmt/testdata/script/editorconfig_fallback.txtar
+--- a/cmd/shfmt/testdata/script/editorconfig_fallback.txtar
++++ b/cmd/shfmt/testdata/script/editorconfig_fallback.txtar
+@@ -49,7 +49,7 @@
+ -- noproject/f.sh --
+ {
+   case "$1" in
+-    A) echo foo ;;
++    (A) echo foo ;;
+   esac
+ }
+ -- noproject/ignored_bad.sh --
+@@ -73,6 +73,6 @@
+ -- project/f.sh --
+ {
+ 	case "$1" in
+-		A) echo foo ;;
++		(A) echo foo ;;
+ 	esac
+ }
+diff --git a/cmd/shfmt/testdata/script/editorconfig.txtar b/cmd/shfmt/testdata/script/editorconfig.txtar
+--- a/cmd/shfmt/testdata/script/editorconfig.txtar
++++ b/cmd/shfmt/testdata/script/editorconfig.txtar
+@@ -210,15 +210,15 @@
+ 	| bar
+ -- otherknobs/case_indent.sh --
+ case "$1" in
+-	A) echo foo ;;
++	(A) echo foo ;;
+ esac
+ -- otherknobs/switch_case_indent.sh --
+ case "$1" in
+-	A) echo foo ;;
++	(A) echo foo ;;
+ esac
+ -- otherknobs/case_indent_both.sh --
+ case "$1" in
+-A) echo foo ;;
++(A) echo foo ;;
+ esac
+ -- otherknobs/space_redirects.sh --
+ echo foo > bar
 diff --git a/cmd/shfmt/testdata/script/flags.txtar b/cmd/shfmt/testdata/script/flags.txtar
 --- a/cmd/shfmt/testdata/script/flags.txtar
 +++ b/cmd/shfmt/testdata/script/flags.txtar
-@@ -201,7 +201,7 @@
-   baz
+@@ -215,7 +215,7 @@
+     baz
  
    case $i in
 -  j)
@@ -21,8 +52,8 @@ diff --git a/cmd/shfmt/testdata/script/flags.txtar b/cmd/shfmt/testdata/script/f
      z
      ;;
    esac
-@@ -216,7 +216,7 @@
- 	&& baz
+@@ -230,7 +230,7 @@
+ 		&& baz
  
  	case $i in
 -	j)
@@ -30,7 +61,7 @@ diff --git a/cmd/shfmt/testdata/script/flags.txtar b/cmd/shfmt/testdata/script/f
  		z
  		;;
  	esac
-@@ -231,7 +231,7 @@
+@@ -245,7 +245,7 @@
  		baz
  
  	case $i in
@@ -39,7 +70,7 @@ diff --git a/cmd/shfmt/testdata/script/flags.txtar b/cmd/shfmt/testdata/script/f
  			z
  			;;
  	esac
-@@ -246,7 +246,7 @@
+@@ -260,7 +260,7 @@
  		baz
  
  	case $i in
@@ -48,7 +79,7 @@ diff --git a/cmd/shfmt/testdata/script/flags.txtar b/cmd/shfmt/testdata/script/f
  		z
  		;;
  	esac
-@@ -261,7 +261,7 @@
+@@ -275,7 +275,7 @@
  		baz
  
  	case $i in
@@ -57,7 +88,7 @@ diff --git a/cmd/shfmt/testdata/script/flags.txtar b/cmd/shfmt/testdata/script/f
  		z
  		;;
  	esac
-@@ -276,7 +276,7 @@
+@@ -291,7 +291,7 @@
  		baz
  
  	case $i in
@@ -66,12 +97,29 @@ diff --git a/cmd/shfmt/testdata/script/flags.txtar b/cmd/shfmt/testdata/script/f
  		z
  		;;
  	esac
-diff --git a/cmd/shfmt/testdata/script/editorconfig.txtar b/cmd/shfmt/testdata/script/editorconfig.txtar
---- a/cmd/shfmt/testdata/script/editorconfig.txtar
-+++ b/cmd/shfmt/testdata/script/editorconfig.txtar
-@@ -194,4 +194,4 @@
- -- otherknobs/switch_case_indent.sh --
- case "$1" in
--	A) echo foo ;;
-+	(A) echo foo ;;
- esac
+diff --git a/syntax/printer.go b/syntax/printer.go
+--- a/syntax/printer.go
++++ b/syntax/printer.go
+@@ -8,7 +8,6 @@
+ 	"bytes"
+ 	"fmt"
+ 	"io"
+-	"slices"
+ 	"strings"
+ 	"text/tabwriter"
+ 	"unicode"
+@@ -1754,11 +1753,9 @@
+ 			// Apparently "case x in; esac" is invalid shell.
+ 			p.mustNewline = true
+ 		}
+-		// Keep the optional opening parens only if all items use them,
+-		// and drop them when minifying.
+-		keepLparens := !p.minify && !slices.ContainsFunc(cmd.Items, func(ci *CaseItem) bool {
+-			return !ci.Lparen.IsValid()
+-		})
++		// Always keep the optional opening parens, and drop them when
++		// minifying.
++		keepLparens := !p.minify
+ 		for i, ci := range cmd.Items {
+ 			before, last := splitComments(ci.Comments, ci.Pos())
+ 			p.comments(before...)
