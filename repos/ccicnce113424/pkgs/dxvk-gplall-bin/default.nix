@@ -3,32 +3,25 @@
   version,
   sourceRoot,
   lib,
-  stdenvNoCC,
+  runCommand,
   unzip,
 }:
-stdenvNoCC.mkDerivation (_final: {
-  inherit (sources) pname src;
-  inherit version sourceRoot;
+runCommand "${sources.pname}-${version}-${sourceRoot}"
+  {
+    inherit (sources) src;
+    inherit sourceRoot;
 
-  nativeBuildInputs = [ unzip ];
+    nativeBuildInputs = [ unzip ];
 
-  strictDeps = true;
-  __structuredAttrs = true;
-
-  installPhase = ''
-    runHook preInstall
-
-    mkdir -p $out/bin
-    cp *.dll $out/bin
-
-    runHook postInstall
-  '';
-
-  meta = {
-    homepage = "https://github.com/Digger1955/dxvk-gplasync-lowlatency";
-    description = ''Vulkan 1.3-based implementation of D3D8, D3D9, D3D10, D3D11 with "Async" and "Low Latency" features for real-world usage '';
-    license = lib.licenses.zlib;
-    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
-    maintainers = with lib.maintainers; [ ccicnce113424 ];
-  };
-})
+    meta = {
+      homepage = "https://github.com/Digger1955/dxvk-gplasync-lowlatency";
+      description = ''Vulkan 1.3-based implementation of D3D8, D3D9, D3D10, D3D11 with "Async" and "Low Latency" features for real-world usage '';
+      license = lib.licenses.zlib;
+      sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
+      maintainers = with lib.maintainers; [ ccicnce113424 ];
+    };
+  }
+  ''
+    unzip -q "$src" "$sourceRoot/*.dll"
+    install -Dm644 "$sourceRoot"/*.dll -t $out/bin
+  ''

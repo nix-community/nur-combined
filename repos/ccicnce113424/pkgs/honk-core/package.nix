@@ -39,9 +39,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
     __structuredAttrs = true;
     strictDeps = true;
-    dontStrip = true;
-    dontPatchELF = true;
-    noAuditTmpdir = true;
+    # The output is an eBPF object: strip/patchelf/audit-tmpdir must not touch
+    # it. Skip the whole fixup phase rather than each individual step.
+    dontFixup = true;
 
     cargoRoot = "crates/honk-ebpf";
     cargoDeps = rustPlatform.fetchCargoVendor {
