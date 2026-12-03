@@ -45,6 +45,10 @@ in
       cp -r Gruvbox-Plus-Light $out/share/icons/
       patchShebangs scripts/folders-color-chooser
       ./scripts/folders-color-chooser -c ${folder-color}
+      # Upstream sometimes ships symlinks to icons it has not added yet, which
+      # fails noBrokenSymlinks. Delete only dangling ones, so this is a no-op
+      # once upstream fixes them.
+      find $out/share/icons -xtype l -print -delete
       gtk-update-icon-cache $out/share/icons/Gruvbox-Plus-Dark
       gtk-update-icon-cache $out/share/icons/Gruvbox-Plus-Light
 
