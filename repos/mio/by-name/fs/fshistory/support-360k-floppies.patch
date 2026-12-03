@@ -1,0 +1,37 @@
+--- a/src/devices/disk.c
++++ b/src/devices/disk.c
+@@ -41,18 +41,26 @@
+                 printf("unknown drive number %i\n", dl);
+                 exit_or_restart(1);
+             }
+-            if (head != 0) {
+-                printf("unknown head number %i\n", head);
+-                exit_or_restart(1);
+-            }
+-
+             int32_t lba = 0;
++            uint16_t heads;
++            uint16_t sectors_per_track;
+             if (file->size == 163840) {
+-                // for 160kB disks, 1 side 40, tracks per side, 8 sectors
+-                lba = track * 8 + (sector - 1);
++                // 160 kB: 40 tracks, 1 head, 8 sectors per track.
++                heads = 1;
++                sectors_per_track = 8;
++            } else if (file->size == 368640) {
++                // 360 kB: 40 tracks, 2 heads, 9 sectors per track.
++                heads = 2;
++                sectors_per_track = 9;
+             } else { // 1.44 MB
+-                lba = (track*2 + head) * 18 + (sector - 1);
++                heads = 2;
++                sectors_per_track = 18;
+             }
++            if (head >= heads) {
++                printf("unknown head number %i\n", head);
++                exit_or_restart(1);
++            }
++            lba = (track * heads + head) * sectors_per_track + (sector - 1);
+             for(int i=0; i < nsectors*512; i++) {
+                 Write8((es<<4) + bx + i, file->data[lba*512+i]);
+             }

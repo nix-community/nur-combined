@@ -1,0 +1,55 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -46,2 +46,2 @@
+-include(cmake/pybind11.cmake)
+-include(cmake/yaml.cmake)
++find_package(pybind11 CONFIG REQUIRED)
++find_package(yaml-cpp CONFIG REQUIRED)
+@@ -102,10 +102,2 @@
+-# Architectural flags
+-if("${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "armv7l")
+-  message(STATUS "Using ARMv7 optimized flags!")
+-  set(CMAKE_CXX_ARCH_FLAGS " -Wno-psabi -march=armv7-a -mfpu=neon -mfloat-abi=hard -funsafe-math-optimizations")
+-elseif("${CMAKE_HOST_SYSTEM_PROCESSOR}" STREQUAL "aarch64")
+-  message(STATUS "Using ARM aarch64 optimized flags!")
+-  set(CMAKE_CXX_ARCH_FLAGS " -Wno-psabi -march=armv8-a+crypto -mcpu=cortex-a57+crypto")
+-else()
+-  set(CMAKE_CXX_ARCH_FLAGS " -march=native")
+-endif()
++# Architecture flags are provided by the target compiler through Nix.
++set(CMAKE_CXX_ARCH_FLAGS "")
+@@ -205,0 +198 @@
++    OpenMP::OpenMP_CXX
+@@ -208,2 +201 @@
+-    zmqpp
+-    stdc++fs)
++    zmqpp)
+@@ -217,0 +210 @@
++  target_link_libraries(flightgym PRIVATE OpenMP::OpenMP_CXX)
+--- a/include/flightlib/bridges/unity_bridge.hpp
++++ b/include/flightlib/bridges/unity_bridge.hpp
+@@ -9 +9 @@
+-#include <experimental/filesystem>
++#include <filesystem>
+--- a/src/bridges/unity_bridge.cpp
++++ b/src/bridges/unity_bridge.cpp
+@@ -293 +293 @@
+-  while (!std::experimental::filesystem::exists(
++  while (!std::filesystem::exists(
+--- a/src/common/logger.cpp
++++ b/src/common/logger.cpp
+@@ -24 +24 @@
+-      warn("Could not open file %s. Logging to console!", filename);
++      warn("Could not open file %s. Logging to console!", filename.c_str());
+--- a/include/flightlib/bridges/unity_message_types.hpp
++++ b/include/flightlib/bridges/unity_message_types.hpp
+@@ -136,0 +137,6 @@
++  // Avoid serializing std::vector<bool>'s proxy references; libc++ does not
++  // expose those proxies to the vendored JSON library as bool values.
++  json enabled_layers = json::array();
++  for (const bool enabled : o.enabled_layers) {
++    enabled_layers.push_back(enabled);
++  }
+@@ -146 +152 @@
+-           {"enabledLayers", o.enabled_layers},
++           {"enabledLayers", enabled_layers},
