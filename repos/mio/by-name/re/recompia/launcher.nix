@@ -1,12 +1,15 @@
 {
   lib,
+  stdenv,
   rustPlatform,
   buildNpmPackage,
   pkg-config,
   wrapGAppsHook3,
   webkitgtk_4_1,
   openssl,
+  zstd,
   glib-networking,
+  apple-sdk,
   src,
   version,
 }:
@@ -25,15 +28,19 @@ rustPlatform.buildRustPackage {
   cargoRoot = "launcher/src-tauri";
   buildAndTestSubdir = "launcher/src-tauri";
   cargoHash = "sha256-r5oRLhPg2JUcjTBX+lXZ6C8Km25+Pm68Q7wBAYGZiwE=";
-  nativeBuildInputs = [
-    pkg-config
-    wrapGAppsHook3
-  ];
-  buildInputs = [
-    webkitgtk_4_1
-    openssl
-    glib-networking
-  ];
+  nativeBuildInputs = [ pkg-config ] ++ lib.optionals stdenv.hostPlatform.isLinux [ wrapGAppsHook3 ];
+  buildInputs =
+    lib.optionals stdenv.hostPlatform.isLinux [
+      webkitgtk_4_1
+      glib-networking
+    ]
+    ++ [
+      openssl
+      zstd
+    ]
+    ++ lib.optionals stdenv.hostPlatform.isDarwin [
+      apple-sdk
+    ];
   postPatch = ''
     substituteInPlace launcher/src-tauri/src/update.rs \
       --replace-fail 'pub fn install(t: &Target, p: &Paths, st: &UpdateState, report: &mut dyn FnMut(Progress), steps: &Steps) -> Result<Session, String> {' \

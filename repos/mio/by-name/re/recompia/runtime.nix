@@ -2,6 +2,8 @@
   lib,
   stdenv,
   stdenvNoCC,
+  apple-sdk,
+  moltenvk,
   fetchurl,
   unzip,
   fetchFromGitHub,
@@ -61,32 +63,39 @@ stdenv.mkDerivation {
     cmake
     ninja
     pkg-config
-    wayland-scanner
     python3
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    wayland-scanner
   ];
-  buildInputs = [
-    libXtst
-    libXfixes
-    libgbm
-    dbus
-    udev
-    fribidi
-    libthai
-    libX11
-    libXext
-    libXrandr
-    libXcursor
-    libXi
-    libXScrnSaver
-    libxcb
-    wayland
-    wayland-protocols
-    libxkbcommon
-    alsa-lib
-    libpulseaudio
-    libdrm
-    libGL
-  ];
+  buildInputs =
+    lib.optionals stdenv.hostPlatform.isLinux [
+      libXtst
+      libXfixes
+      libgbm
+      dbus
+      udev
+      fribidi
+      libthai
+      libX11
+      libXext
+      libXrandr
+      libXcursor
+      libXi
+      libXScrnSaver
+      libxcb
+      wayland
+      wayland-protocols
+      libxkbcommon
+      alsa-lib
+      libpulseaudio
+      libdrm
+      libGL
+    ]
+    ++ lib.optionals stdenv.hostPlatform.isDarwin [
+      moltenvk
+      apple-sdk
+    ];
   postPatch = ''
     mkdir -p tools/textures/third_party
     cp -r ${astc} tools/textures/third_party/astc-encoder
@@ -96,13 +105,17 @@ stdenv.mkDerivation {
     "-DPKP_RT_DLL=ON"
     "-DPKP_RELEASE=ON"
     "-DPKP_VERSION=${version}"
-    "-DSDL_WAYLAND=ON"
     "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
   ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [ "-DSDL_WAYLAND=ON" ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ "-DNXRT_MOLTENVK_DIR=${moltenvk}/lib" ]
   ++ lib.mapAttrsToList (name: path: "-DFETCHCONTENT_SOURCE_DIR_${lib.toUpper name}=${path}") deps;
   ninjaFlags = [ "pkp_rt" ];
   installPhase = ''
-    install -Dm755 libpkp_rt.so $out/lib/libpkp_rt.so
-    patchelf --add-rpath ${lib.makeLibraryPath [ vulkan-loader ]} $out/lib/libpkp_rt.so
+    install -Dm755 libpkp_rt.${if stdenv.hostPlatform.isDarwin then "dylib" else "so"} \
+      $out/lib/libpkp_rt.${if stdenv.hostPlatform.isDarwin then "dylib" else "so"}
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      patchelf --add-rpath ${lib.makeLibraryPath [ vulkan-loader ]} $out/lib/libpkp_rt.so
+    ''}
   '';
 }

@@ -1,6 +1,9 @@
 # Recompia
 
 Build with `nix build .#recompia`, then run `./result/bin/recompia`.
+The package supports x86_64 Linux and Apple Silicon macOS (aarch64-darwin).
+On macOS, the native runtime uses MoltenVK and game data defaults to
+`~/Library/Application Support/recompia`.
 The launcher, native runtime, and shader translator are built from pinned sources.
 No game data is included. Setup requires your own extracted game matching the
 version in upstream's `dump_hashes.json`.

@@ -81,7 +81,16 @@ stdenv.mkDerivation {
       1|2|3|4) ;;
       *) echo "Usage: fshistory [1|2|3|4]" >&2; exit 2 ;;
     esac
-    data_dir="''${FSHISTORY_DATA_DIR:-${placeholder "out"}/share/fshistory}"
+    if [ -n "''${FSHISTORY_DATA_DIR:-}" ]; then
+      data_dir="$FSHISTORY_DATA_DIR"
+    else
+      data_home="''${XDG_DATA_HOME:-''${HOME:?HOME must be set or FSHISTORY_DATA_DIR provided}/.local/share}"
+      data_dir="$data_home/fshistory"
+      mkdir -p "$data_dir/data"
+      if [ ! -e "$data_dir/data/fs$version.fs" ]; then
+        cp "${placeholder "out"}/share/fshistory/data/fs$version.fs" "$data_dir/data/fs$version.fs"
+      fi
+    fi
     if [ ! -f "$data_dir/data/fs$version.fs" ]; then
       echo "FSHistory version $version needs $data_dir/data/fs$version.fs." >&2
       exit 1
