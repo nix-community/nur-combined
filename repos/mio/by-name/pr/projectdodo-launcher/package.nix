@@ -28,10 +28,11 @@
   buildDotnetModule,
   dotnetCorePackages,
   patch,
-  # The dump to prepare the game folder from, during the build:
+  # The dump to prepare the game folder from, built as its own derivation
+  # (preparedGame below) so the launcher reuses it instead of recompiling:
   #   game = { baseNsp; keys; updateNsp; }
   # projectdodo sets it (there is no variant without one, so its game folder is
-  # ready when installed); null updateNsp refuses the build, because the
+  # ready when installed); null updateNsp refuses to evaluate, because the
   # preparation recompiles the code as update 3.0.3 has it. A launcher on its own
   # leaves game null: it extracts nothing by default and prepares the folder from
   # files the player picks.
@@ -168,6 +169,90 @@ let
     tag = "vulkan-sdk-1.4.309.0";
     hash = "sha256-ctSMpvw9Wx/IiF0jOGkLmNUAQk855Hf9RwTWYz7mk+k=";
   };
+
+  # The game folder, prepared from the pinned dump once. It is a derivation of
+  # its own so that changing the launcher (a page, the wrapper) does not
+  # recompile the game, and so the folder is not stored inside the launcher's
+  # output as well.
+  preparedGame =
+    if game == null then
+      null
+    else if (game.updateNsp or null) == null then
+      throw ''
+        projectdodo: the game folder is prepared from the base game plus update 3.0.3,
+        which is not set. Pass updateNsp = <the update NSP>, added with:
+        nix-store --add-fixed sha256 /path/to/AnimalCrossing-update.nsp
+      ''
+    else if !zigStaged then
+      throw "projectdodo: the recompiler needs zig, and no zig ${stdenv.hostPlatform.system} archive is staged for it"
+    else
+      stdenv.mkDerivation {
+        pname = "projectdodo-game";
+        inherit version src;
+
+        nativeBuildInputs = [
+          cmake
+          ninja
+          pkg-config
+          python3
+          nstool
+        ];
+        buildInputs = [
+          sdl3
+          zlib
+        ];
+
+        env.NX_RELEASE_VERSION = "v${version}";
+
+        cmakeFlags = [
+          "-DNX_GAME=acnh"
+          "-DNX_IMGUI_DIR=${imgui}"
+          "-DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls}"
+          "-DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd}"
+          "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross}"
+          "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
+          "-DCMAKE_BUILD_TYPE=Release"
+        ];
+
+        buildPhase = ''
+          runHook preBuild
+
+          # The preparation the launcher runs (acnh_prepare), run once here: the
+          # recompiler and zig compile the game's code as update 3.0.3 has it.
+          # This is the long part of building projectdodo, and why the dump is an
+          # input. The dump itself is read with nstool (see extract_nsp.py).
+          cmake --build . --target acnh_prepare
+
+          mkdir -p dumps
+          python3 ${./extract_nsp.py} \
+            --base ${toString game.baseNsp} \
+            --update ${toString game.updateNsp} \
+            --keys ${toString game.keys} \
+            --out dumps
+
+          # Written into $out: the preparation refuses game data anywhere in the
+          # repository tree except private/ (tools/maxwell/containers.py:
+          # output_allowed), and an install folder is a legitimate destination.
+          ./acnh_prepare dumps \
+            --out "$out" \
+            --platforms this \
+            --zig ${tools}/tools/zig/zig \
+            --shader-tool ${tools}/tools/shaders/spirv_harness
+          rm -rf dumps
+
+          runHook postBuild
+        '';
+
+        # Game data and the library zig built: nothing here is a Nix-built binary
+        # that needs its interpreter or rpath rewritten.
+        dontInstall = true;
+        dontFixup = true;
+
+        meta = {
+          description = "Animal Crossing: New Horizons prepared for Project Dodo, from your own dump";
+          platforms = lib.platforms.darwin ++ lib.platforms.linux;
+        };
+      };
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "projectdodo";
@@ -186,9 +271,7 @@ stdenv.mkDerivation (finalAttrs: {
     zstd
     unzip
     which
-  ]
-  # Reading the dump the package pins, when it prepares the game folder here.
-  ++ lib.optionals (game != null) [ nstool ];
+  ];
 
   buildInputs = [
     sdl3
@@ -226,41 +309,11 @@ stdenv.mkDerivation (finalAttrs: {
   # modules) is not part of it, it loads the prepared game folder's library
   # (game/<platform>/libacnh_game.*) instead. So no game data is needed to
   # build, and the launcher on its own leaves the player out and builds the game
-  # on the player's machine from their own dump.
+  # on the player's machine from their own dump. The dump projectdodo pins is
+  # prepared by preparedGame above, so nothing here compiles the game.
   buildPhase = ''
     runHook preBuild
     cmake --build . --target acnhrecomp_launcher acnh_prepare ${lib.optionalString withPlayer "acnh"}
-        ${lib.optionalString (game != null) (
-          if game.updateNsp == null then
-            ''
-              echo "projectdodo: the game folder is prepared from the base game plus update 3.0.3, which is not set. Pass updateNsp = <the update NSP>, added with: nix-store --add-fixed sha256 /path/to/AnimalCrossing-update.nsp" >&2
-              exit 1
-            ''
-          else
-            ''
-              # The dump is read and its game folder prepared here, by the same
-              # preparation the launcher runs (acnh_prepare): the package then carries
-              # a folder the bundled player starts from, and nothing is compiled at
-              # first run. This is the long part of the build (the recompiler and zig),
-              # and it is why the dump is an input.
-              mkdir -p dumps
-              python3 ${./extract_nsp.py} \
-                --base ${toString game.baseNsp} \
-                --update ${toString game.updateNsp} \
-                --keys ${toString game.keys} \
-                --out dumps
-              # The prepared folder is written into $out: the preparation
-              # refuses game data anywhere in the repository tree except
-              # private/ (tools/maxwell/containers.py: output_allowed), and
-              # an install folder is a legitimate destination.
-              ./acnh_prepare dumps \
-                --out "$out/share/projectdodo/game" \
-                --platforms this \
-                --zig ${tools}/tools/zig/zig \
-                --shader-tool ${tools}/tools/shaders/spirv_harness
-              rm -rf dumps
-            ''
-        )}
     runHook postBuild
   '';
 
@@ -324,12 +377,6 @@ stdenv.mkDerivation (finalAttrs: {
       # 5 CPU-hour compile never runs.
       install -Dm755 acnh "$out/libexec/acnh"
     ''}
-    ${lib.optionalString (game != null) ''
-      # The game folder the build prepared (romfs.pak, the shaders, the game
-      # library) was written straight into $out/share/projectdodo/game above:
-      # what the player starts from.
-      test -f "$out/share/projectdodo/game/romfs.pak"
-    ''}
     makeWrapper "$out/libexec/acnhrecomp_launcher" "$out/bin/acnhrecomp" \
       ${lib.escapeShellArgs finalAttrs.wrapperFlags} \
       --run '
@@ -357,11 +404,26 @@ stdenv.mkDerivation (finalAttrs: {
         ''}
         ${lib.optionalString (game != null) ''
           # projectdodo: the build prepared the game folder from its dump, so the
-          # launcher starts with that one chosen (launcher.ini lives in the state
-          # copy, so the choice can still be changed in the app).
-          if [[ ! -f "$state/launcher.ini" ]]; then
-            printf 'files.game=%s\n' "${placeholder "out"}/share/projectdodo/game" > "$state/launcher.ini"
-          fi
+          # launcher starts on it. The game keeps its saves in user/ inside that
+          # folder (runtime/src/save_storage.cpp: user_dir), which the store
+          # cannot hold, so what is played is this state folder: its entries link
+          # to the prepared ones, while user/ (and config.ini, mods) live here.
+          prepared="${preparedGame}"
+          game="$state/game"
+          mkdir -p "$game/user"
+          # .import/complete is what tells a folder is prepared (files.cpp:
+          # prepared_folder), so the hidden entries are linked too.
+          for entry in "$prepared"/* "$prepared"/.[!.]*; do
+            [[ -e "$entry" ]] || continue
+            ln -sfn "$entry" "$game/''${entry##*/}"
+          done
+          # launcher/pages.cpp: pages_init plays launcher.build and shows
+          # files.game on the files page. Each is seeded only while absent, so a
+          # folder chosen in the app is kept.
+          for setting in launcher.build files.game; do
+            grep -q "^$setting=" "$state/launcher.ini" 2>/dev/null \
+              || printf "%s=%s\n" "$setting" "$game" >> "$state/launcher.ini"
+          done
           export NX_LAUNCHER_INI="$state/launcher.ini"
         ''}
       ' \
@@ -386,6 +448,10 @@ stdenv.mkDerivation (finalAttrs: {
 
     runHook postInstall
   '';
+
+  # The prepared folder on its own: `nix build .#projectdodo.preparedGame`
+  # recompiles the game without rebuilding the launcher.
+  passthru.preparedGame = preparedGame;
 
   passthru.updateScript = writeShellApplication {
     name = "update-projectdodo";

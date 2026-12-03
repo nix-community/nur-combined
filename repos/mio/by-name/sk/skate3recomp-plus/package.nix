@@ -4,7 +4,7 @@
   clangStdenv,
   stdenvNoCC,
   fetchFromGitHub,
-  fetchurl,
+  fetchurlAria2,
   git,
   cacert,
   python3,
@@ -39,7 +39,7 @@
   #   }
   defaultXex ? null,
   eaWebkitXex ? null,
-  discImage ? fetchurl {
+  discImage ? fetchurlAria2 {
     name = "Skate_3.iso";
     url = "https://ia800405.us.archive.org/8/items/skate-3_202405/Skate%203.iso";
     hash = "sha256-0hsrtoSG2No9Txw1y0jIS7jiKp9s1FVTIwA8JJAqDD8=";
@@ -48,7 +48,7 @@
   # title 454108E6, 3.0.0.0 -> 3.0.3.0) and do not apply to the base disc image
   # alone. The default archive carries both TU3 and TU4; only the TU3 STFS
   # container is unpacked from it. Override either input to use your own.
-  titleUpdateZip ? fetchurl {
+  titleUpdateZip ? fetchurlAria2 {
     name = "Skate3TU4_TU3.zip";
     url = "https://web.archive.org/web/20261125184301if_/https://download.digiex.net/Consoles/Xbox360/TitleUpdates/Skate3TU4_TU3.zip";
     hash = "sha256-9SoKCNnaIzkpHvbBcRKWRgAzrwG4o9eocBhOc1dOSVw=";
@@ -65,9 +65,9 @@
   # Skate 2 is required for New San Van. The pinned archive contains an
   # extracted disc folder (default.xex and data/), so setup can install it
   # directly. Override it with an ISO, extracted folder, or another archive.
-  skate2DiscArchive ? fetchurl {
+  skate2DiscArchive ? fetchurlAria2 {
     name = "Skate_2.rar";
-    url = "https://dn721607.ca.archive.org/0/items/skate-2_202508/Skate%202.rar";
+    url = "https://archive.org/download/skate-2_202508/Skate%202.rar";
     hash = "sha256-sy+gpfd5kKP4v5rnfVhgrPn1Z86DKuLaXJz1RWVjZzU=";
   },
   # The three Skate 2 map packs are mandatory for New San Van. Pass a folder
