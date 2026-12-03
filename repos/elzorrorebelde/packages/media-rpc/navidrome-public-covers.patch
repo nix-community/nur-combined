@@ -1,0 +1,182 @@
+diff --git a/media_server_connection/navidrome_interface.py b/media_server_connection/navidrome_interface.py
+index 889bd71..3007f1f 100644
+--- a/media_server_connection/navidrome_interface.py
++++ b/media_server_connection/navidrome_interface.py
+@@ -6,6 +6,7 @@ import requests
+
+ from cache_handler import get_poster_cache_key, set_poster_cache_key
+ from .media_links import media_link, media_links
++from .public_cover import _is_public_url, public_cover_url
+
+
+ NAVIDROME_ICON = (
+@@ -76,7 +77,9 @@ class NavidromeServer:
+                         if DEFAULT_NAVIDROME_SERVER_NAME
+                         else ""
+                     )
+-                    url = self.get_cover_url(entry.get("albumId"))
++                    url = self.get_cover_url(
++                        entry.get("albumId"), artist, entry.get("album")
++                    )
+                     print(f"Now playing on Navidrome: {title} by {artist}")
+                     return {
+                         "type": 2,
+@@ -104,7 +107,7 @@ class NavidromeServer:
+
+
+
+-    def get_cover_url(self, album_id):
++    def get_cover_url(self, album_id, artist=None, album=None):
+         """
+         Get a public cover url for the album. getCoverArt urls need the subsonic credentials,
+         which would be visible to everyone who sees the presence, while getAlbumInfo2 returns
+@@ -114,7 +117,7 @@ class NavidromeServer:
+             return NAVIDROME_ICON
+         cache_key = f"navidrome_{album_id}"
+         cached_url = get_poster_cache_key(cache_key)
+-        if cached_url:
++        if cached_url and _is_public_url(cached_url):
+             return cached_url
+         if time.time() < _cover_retry_at.get(album_id, 0):
+             return NAVIDROME_ICON
+@@ -134,10 +137,18 @@ class NavidromeServer:
+             )
+             album_info = response.json()["subsonic-response"].get("albumInfo", {})
+             url = album_info.get("smallImageUrl")
+-            if url and url.startswith("http"):
++            if url and url.startswith("http") and _is_public_url(url):
+                 set_poster_cache_key(cache_key, url)
+                 _cover_retry_at.pop(album_id, None)
+                 return url
++            # Navidrome only serves /share/img/<jwt> from the host it was
++            # queried with; when that host is the LAN address, Discord cannot
++            # download the artwork, so look it up in a public source instead.
++            fallback = public_cover_url(artist, album)
++            if fallback:
++                set_poster_cache_key(cache_key, fallback)
++                _cover_retry_at.pop(album_id, None)
++                return fallback
+             print(f"[Navidrome Cover] No public cover found for album {album_id}")
+
+         except Exception as e:
+diff --git a/media_server_connection/public_cover.py b/media_server_connection/public_cover.py
+new file mode 100644
+index 0000000..7fa0575
+--- /dev/null
++++ b/media_server_connection/public_cover.py
+@@ -0,0 +1,115 @@
++import ipaddress
++import json
++import re
++import urllib.parse
++import urllib.request
++
++from cache_handler import get_poster_cache_key, set_poster_cache_key
++
++# Navidrome returns its own /share/img/<jwt> links, signed with the host the
++# request came from. When the server is only reachable on the LAN that URL is
++# useless for Discord, which downloads the artwork itself from the public
++# internet. Fall back to a public cover source in that case.
++DEEZER_SEARCH = "https://api.deezer.com/search/album?q="
++USER_AGENT = "media-rpc (NUR package)"
++TIMEOUT = 4
++
++
++def _normalize(text):
++    return re.sub(r"[^a-z0-9]", "", (text or "").lower())
++
++
++def _is_public_url(url):
++    """False for loopback/private hosts, which Discord cannot fetch."""
++    try:
++        host = urllib.parse.urlsplit(url).hostname
++    except ValueError:
++        return False
++    if not host:
++        return False
++    if host == "localhost" or host.endswith((".local", ".internal", ".lan")):
++        return False
++    try:
++        return ipaddress.ip_address(host).is_global
++    except ValueError:
++        # not an IP: assume a publicly resolvable hostname
++        return True
++
++
++def _clean(text):
++    """Normalize a title, dropping edition/format suffixes in brackets."""
++    without_brackets = re.sub(r"[\(\[]([^\)\]]*)[\)\]]", " ", text or "")
++    return _normalize(without_brackets)
++
++
++def _search_deezer(artist, album):
++    """Look the album up on Deezer, album title first and artist as tie-break.
++
++    Compilations and doujin releases often have a per-track artist, so the
++    album title is the reliable signal and the artist only breaks ties.
++    """
++    wanted_album = _clean(album)
++    if not wanted_album:
++        return None
++    wanted_artist = _clean(artist)
++
++    for query in (f"{artist} {album}", album):
++        request = urllib.request.Request(
++            DEEZER_SEARCH + urllib.parse.quote_plus(query),
++            headers={"User-Agent": USER_AGENT},
++        )
++        try:
++            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
++                payload = json.load(response)
++        except Exception:
++            continue
++
++        best = None
++        best_score = 0
++        for hit in payload.get("data", []):
++            cover = hit.get("cover_xl") or hit.get("cover_big")
++            if not cover or not _is_public_url(cover):
++                continue
++            title = _clean(hit.get("title"))
++            hit_artist = _clean((hit.get("artist") or {}).get("name"))
++            if not title:
++                continue
++            if title == wanted_album:
++                # exact title beats any partial match
++                score = 2
++            elif wanted_album in title or title in wanted_album:
++                score = 1
++            else:
++                continue
++            if wanted_artist and hit_artist and (
++                wanted_artist in hit_artist or hit_artist in wanted_artist
++            ):
++                score += 1
++            if score > best_score:
++                best, best_score = cover, score
++        if best:
++            return best
++    return None
++
++
++def public_cover_url(artist, album):
++    """Cover URL reachable by Discord, or None when nothing matches."""
++    if not artist or not album:
++        return None
++
++    cache_key = "deezer_" + _normalize(artist) + "_" + _normalize(album)
++    cached = get_poster_cache_key(cache_key)
++    if cached:
++        return cached
++
++    try:
++        cover = _search_deezer(artist, album)
++    except Exception as e:
++        # the request URL is not a secret here, but keep the log terse
++        print(f"[Public Cover] Failed to search {artist} - {album}: {type(e).__name__}")
++        return None
++
++    if cover:
++        set_poster_cache_key(cache_key, cover)
++        print(f"[Public Cover] Using public cover for {artist} - {album}")
++    return cover

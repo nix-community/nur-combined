@@ -49,6 +49,13 @@ python3.pkgs.buildPythonApplication {
   # Upstream has no packaging metadata: no setup.py, no pyproject.toml.
   inherit dependencies;
 
+  # Navidrome hands out /share/img/<jwt> links signed with the host it was
+  # queried with; when that host is only reachable on the LAN, Discord (which
+  # downloads the artwork itself) shows a placeholder. The patch falls back to
+  # Deezer's public cover URLs in that case and keeps using Navidrome's own
+  # links when they are publicly reachable.
+  patches = [ ./navidrome-public-covers.patch ];
+
   nativeBuildInputs = [ makeWrapper ];
 
   dontBuild = true;
