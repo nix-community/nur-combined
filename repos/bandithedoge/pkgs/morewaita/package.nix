@@ -13,12 +13,12 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "morewaita";
-  version = "50.1-unstable-2026-11-17";
+  version = "50.1-unstable-2026-12-02";
   src = fetchFromGitHub {
     owner = "somepaulo";
     repo = "MoreWaita";
-    rev = "fb37f62eceaa9b07d0ad6dfa719ebf38ed6d7921";
-    hash = "sha256-xkjRJxkg1HfjBiNMLyn3vNlApQhA5Hpn537HSS8xvx0=";
+    rev = "4cc08e84c77a3ebc5c20026282df93f67b5b44df";
+    hash = "sha256-CN3yf5rH5bzk7m7wwMyR9X6P6MIrbsAxYecsp7lq+To=";
   };
 
   nativeBuildInputs = [
