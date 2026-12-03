@@ -8,13 +8,13 @@
 }:
 
 let
-  version = "10.53.1a";
+  version = "10.53.1b";
   pname = "ibkr-gateway";
 
   src = fetchurl {
     # Always serves the latest version; no versioned URL available
     url = "https://download2.interactivebrokers.com/installers/ibgateway/latest-standalone/ibgateway-latest-standalone-linux-x64.sh";
-    hash = "sha256-66aw+P6RZFhjQ7djcGWpWnSApL5yeS5gjqAlLPWUIps=";
+    hash = "sha256-dXsrgClh6bd6eiJ9t83LlR380iWhjgPmbPndpCYZ6+w=";
     name = "${pname}-${version}-installer.sh";
   };
 
@@ -200,7 +200,7 @@ stdenv.mkDerivation {
     runHook postInstall
   '';
 
-  passthru.etagHash = "47981d46e163af0a221e2008a2984092";
+  passthru.etagHash = "54c4a2bec3b08dc488bf136b1df07ea3";
 
   meta = {
     description = "Interactive Brokers Gateway for automated trading";
