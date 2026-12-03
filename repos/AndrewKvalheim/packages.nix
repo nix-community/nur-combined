@@ -26,7 +26,7 @@ specify {
   blocky-ui = any;
   buildJosmPlugin = any;
   busyserve = any;
-  caddy-with-cache-route53 = any;
+  caddy-with-cache-geoip-route53 = any;
   cc-icons-unicode = any;
   ch57x-keyboard-tool = any;
   chromium.commandLineArgs = "--enable-features=WaylandTextInputV3"; # Pending https://crbug.com/40272818, NixOS/nixpkgs#394395
