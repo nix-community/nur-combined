@@ -8,6 +8,8 @@
   pkg-config,
   python3,
   python3Packages,
+  sdl3,
+  shaderc,
   git,
   fetchurlAria2,
   extract-xiso,
@@ -24,11 +26,6 @@ let
     name = "doaxvb-us.7z";
     url = "https://archive.org/download/dead-or-alive-xtreme-beach-volley-ball/Dead%20or%20Alive%20XtremeBeachVolleyBall.7z";
     hash = "sha256-eG+lT0Ez8ewnUKOA6M94XrpaQhOuYkQGY4i9lO6Oe1E=";
-  };
-  sdl3Archive = fetchurlAria2 {
-    name = "SDL3-3.4.12.tar.gz";
-    url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.12/SDL3-3.4.12.tar.gz";
-    hash = "sha256-8HuViprFAg+3pEytuVf2WLIUnDyKu09jFF+skwMknbc=";
   };
   imguiArchive = fetchurlAria2 {
     name = "imgui-1.91.9.tar.gz";
@@ -94,10 +91,13 @@ stdenv.mkDerivation {
   ]
   ++ lib.optional (isoFile != null) extract-xiso;
 
-  buildInputs = [ capstone ];
+  buildInputs = [
+    capstone
+    sdl3
+  ];
 
   dontConfigure = true;
-  dontFixup = true;
+  stripExclude = [ "libexec/doaxvb-re/disc/*" ];
 
   buildPhase = ''
     runHook preBuild
@@ -113,11 +113,14 @@ stdenv.mkDerivation {
     cd source
     patch -p1 < ${./build-deps.patch}
 
-    mkdir -p "$TMPDIR/sdl3" "$TMPDIR/imgui" "$TMPDIR/miniupnp"
-    tar -xzf ${sdl3Archive} --strip-components=1 -C "$TMPDIR/sdl3"
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      substituteInPlace recomp-runtime/d3d_presenter_sdl_gpu.cpp \
+        --replace-fail '"libshaderc_shared.so.1"' '"${lib.getLib shaderc}/lib/libshaderc_shared.so.1"'
+    ''}
+
+    mkdir -p "$TMPDIR/imgui" "$TMPDIR/miniupnp"
     tar -xzf ${imguiArchive} --strip-components=1 -C "$TMPDIR/imgui"
     tar -xzf ${miniupnpcArchive} --strip-components=1 -C "$TMPDIR/miniupnp"
-    export DOAXVB_SDL3_SOURCE="$TMPDIR/sdl3"
     export DOAXVB_IMGUI_SOURCE="$TMPDIR/imgui"
     export DOAXVB_MINIAUDIO_HEADER=${miniaudioHeader}
     export DOAXVB_MINIUPNPC_SOURCE="$TMPDIR/miniupnp"
@@ -137,14 +140,6 @@ stdenv.mkDerivation {
     test -d "$game_disc"
     cp -R "$game_disc" "$out/libexec/doaxvb-re/disc"
     chmod -R a-w "$out/libexec/doaxvb-re/disc"
-    sdl3_library=$(find private/setup-*/build -type f \
-      \( -name 'libSDL3.so.0' -o -name 'libSDL3.0.dylib' \) -print -quit)
-    test -n "$sdl3_library"
-    if [ "$(uname)" = Darwin ]; then
-      install -Dm755 "$sdl3_library" "$out/libexec/doaxvb-re/libSDL3.0.dylib"
-    else
-      install -Dm755 "$sdl3_library" "$out/libexec/doaxvb-re/libSDL3.so.0"
-    fi
 
     mkdir -p "$out/bin"
     cat > "$out/bin/doaxvb-re" <<EOF
@@ -205,7 +200,7 @@ stdenv.mkDerivation {
       Recompiles Dead or Alive Xtreme Beach Volleyball during the Nix build.
       By default it uses the verified USA game files from a pinned Internet
       Archive 7z; supply another ISO with the `isoFile` package argument if desired.
-      SDL3 and Dear ImGui sources are also pinned for offline sandboxed builds.
+      The build uses nixpkgs SDL3 and pinned sources for the remaining dependencies.
       The resulting derivation contains the compiled game runner and game files.
       The launcher stores writable game data in the user's data directory and
       links the packaged files there without copying their contents.

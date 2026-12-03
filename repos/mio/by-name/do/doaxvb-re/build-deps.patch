@@ -1,12 +1,10 @@
 --- a/tools/build_game.py
 +++ b/tools/build_game.py
-@@ -137,10 +137,15 @@
+@@ -137,10 +137,13 @@
      tools/build_launcher.py configures the launcher with the same compiler and SDL3.
      """
      generator = "Ninja" if shutil.which("ninja") else "Unix Makefiles"
-+    args = ["-DRECOMP_FETCH_SDL3=ON",
-+            f"-DFETCHCONTENT_SOURCE_DIR_SDL3={os.environ['DOAXVB_SDL3_SOURCE']}",
-+            f"-DFETCHCONTENT_SOURCE_DIR_IMGUI={os.environ['DOAXVB_IMGUI_SOURCE']}",
++    args = [f"-DFETCHCONTENT_SOURCE_DIR_IMGUI={os.environ['DOAXVB_IMGUI_SOURCE']}",
 +            f"-DRECOMP_MINIAUDIO_HEADER={os.environ['DOAXVB_MINIAUDIO_HEADER']}",
 +            f"-DFETCHCONTENT_SOURCE_DIR_MINIUPNPC={os.environ['DOAXVB_MINIUPNPC_SOURCE']}",
 +            f"-DRECOMP_NETPLAY_VERSION={os.environ['DOAXVB_NETPLAY_VERSION']}"]
@@ -19,41 +17,6 @@
  
  
  def folder_path(path):
---- a/recomp-runtime/cmake/RecompSDL3.cmake
-+++ b/recomp-runtime/cmake/RecompSDL3.cmake
-@@ -6,9 +6,6 @@
- # without it.
- option(RECOMP_FETCH_SDL3 "Build SDL3 when the system has none" OFF)
- find_package(SDL3 QUIET)
--if(APPLE AND NOT SDL3_FOUND)
--    message(FATAL_ERROR "SDL3 is required: brew install sdl3")
--endif()
- set(_recomp_sdl3_beside FALSE)
- if(NOT SDL3_FOUND AND RECOMP_FETCH_SDL3)
-     if(POLICY CMP0135)
-@@ -26,6 +23,9 @@
-     set(SDL3_FOUND TRUE)
-     set(_recomp_sdl3_beside TRUE)
- endif()
-+if(APPLE AND NOT SDL3_FOUND)
-+    message(FATAL_ERROR "SDL3 is required")
-+endif()
- 
- function(recomp_use_sdl3 target)
-     if(NOT SDL3_FOUND)
-@@ -35,7 +35,11 @@
-     if(_recomp_sdl3_beside)
-         # A private SDL3 travels with the program, so the game folder can move:
-         # copy it beside the target and look there first.
--        set_property(TARGET ${target} APPEND PROPERTY BUILD_RPATH "$ORIGIN")
-+        if(APPLE)
-+            set_property(TARGET ${target} APPEND PROPERTY BUILD_RPATH "@loader_path")
-+        else()
-+            set_property(TARGET ${target} APPEND PROPERTY BUILD_RPATH "$ORIGIN")
-+        endif()
-         add_custom_command(TARGET ${target} POST_BUILD COMMAND "${CMAKE_COMMAND}" -E
-             copy_if_different "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:${target}>/libSDL3.so.0")
-     endif()
 --- a/recomp-runtime/CMakeLists.txt
 +++ b/recomp-runtime/CMakeLists.txt
 @@ -133,10 +133,15 @@
