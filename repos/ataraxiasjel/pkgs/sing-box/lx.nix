@@ -10,7 +10,7 @@
   withCGO ? false,
 }:
 let
-  version = "1.14.6-lx.43";
+  version = "1.14.7-lx.45";
 in
 import ./common.nix {
   inherit
@@ -32,13 +32,13 @@ import ./common.nix {
     owner = "Leadaxe";
     repo = "sing-box-lx";
     tag = "v${version}";
-    hash = "sha256-3Kw6P3hUZ9Eyw+sDQviDogRKo3sja1WSrcWlvRV4E54=";
+    hash = "sha256-UNK7+qz8VNQQqMdJOxeivWnm9LZtu+nmGfpYS4KwtoU=";
     # go.mod replaces 4 modules with local fork submodules
     # (wireguard-go/sing-tun/gvisor/utls), so the source must
     # include submodules, like the fork's own CI clone does.
     fetchSubmodules = true;
   };
-  vendorHash = "sha256-+fvBIpWmpy87bbbiMJC/SfNIgVKKthTWbgmsb3WNsSo=";
+  vendorHash = "sha256-pm6xXLd1dqVLx22w7hbI+oeM1TIaXWe8CbniYePNGQw=";
   # canonical desktop tag set from Makefile.lx (LX_TAGS).
   baseTags = [
     "with_gvisor"

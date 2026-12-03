@@ -14,16 +14,16 @@ let
 in
 buildGoModule rec {
   pname = "syncyomi";
-  version = "1.7.4";
+  version = "1.8.0";
 
   src = fetchFromGitHub {
     owner = "SyncYomi";
     repo = "SyncYomi";
     tag = "v${version}";
-    hash = "sha256-/Ku1PQW99YGQ8gre5cPLvbLCl49bPq1/yEVQm035bZA=";
+    hash = "sha256-f8t5AFaH9nq5tyRqEffPBABq2BW8UxaS4WfWERqEFQI=";
   };
 
-  vendorHash = "sha256-s81XjEGGFPt9A5RJOZFN0qbt57XJA0ZADfqUWpgvrWw=";
+  vendorHash = "sha256-PWfn1DEIG7eYnjT9uWFGROBHvMZPV6hBmQ1FA5ffQw0=";
 
   web = stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "${pname}-web";
