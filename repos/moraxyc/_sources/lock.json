@@ -203,15 +203,15 @@
       "fingerprint": "sha256-K/ydfckMqAkWgBYRA3GmlYgjn9xFu5HwlWPJImUnu9Q="
     },
     "cliproxyapi": {
-      "version": "8.1.12",
-      "rawVersion": "v8.1.12",
-      "date": "2026-12-02",
+      "version": "8.1.13",
+      "rawVersion": "v8.1.13",
+      "date": "2026-12-03",
       "src": {
         "fetcher": "github",
         "owner": "router-for-me",
         "repo": "cliproxyapi",
-        "rev": "v8.1.12",
-        "hash": "sha256-636vusxtFtxwPewAw9TLl3LMW1CZDY/eFCxhNeWsYTI="
+        "rev": "v8.1.13",
+        "hash": "sha256-nGuZ2ybXkjnHSkdiXh1Bsy7JvX3OHPGf2dql4q4Q4ac="
       },
       "derived": {
         "vendorHash": {
