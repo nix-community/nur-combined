@@ -1,7 +1,7 @@
 {
     "claudecode-nvim": {
         "cargoLock": null,
-        "date": "2026-11-23",
+        "date": "2026-12-03",
         "extract": null,
         "name": "claudecode-nvim",
         "passthru": null,
@@ -13,12 +13,12 @@
             "name": null,
             "owner": "coder",
             "repo": "claudecode.nvim",
-            "rev": "8bcc7bb816750405b624b4a4e05f9ef367715d1e",
-            "sha256": "sha256-hYIloEXlQzH0SDbxJgsQqk9P5ZQWOHGQ8i3JsPC1RuY=",
+            "rev": "b9a7edf6056c0e8995c75634f588413b3b83ac01",
+            "sha256": "sha256-rfcXMSueS6w+Y9nl0KMyqt2Lvqt0A3CN9Vg4N1iGAtE=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "8bcc7bb816750405b624b4a4e05f9ef367715d1e"
+        "version": "b9a7edf6056c0e8995c75634f588413b3b83ac01"
     },
     "copyq-darwin": {
         "cargoLock": null,
@@ -37,7 +37,7 @@
     },
     "emacs-plus": {
         "cargoLock": null,
-        "date": "2026-12-02",
+        "date": "2026-12-03",
         "extract": null,
         "name": "emacs-plus",
         "passthru": null,
@@ -49,12 +49,12 @@
             "name": null,
             "owner": "d12frosted",
             "repo": "homebrew-emacs-plus",
-            "rev": "e185521c1a00927f2e4a36eda33b1fb1cdf8e629",
-            "sha256": "sha256-LXO39PIoMkKKUHdiIIajwegJ8wcSDPuzQUjnBd90oJ4=",
+            "rev": "3743f88f2d1b861415ef82067400205e23b0629f",
+            "sha256": "sha256-NlwNMV1761uF/r589z2KIUvcrCYBfxGUiv93+zSKDhU=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "e185521c1a00927f2e4a36eda33b1fb1cdf8e629"
+        "version": "3743f88f2d1b861415ef82067400205e23b0629f"
     },
     "hammerspoon": {
         "cargoLock": null,
