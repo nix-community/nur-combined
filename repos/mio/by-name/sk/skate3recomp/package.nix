@@ -32,10 +32,7 @@
   spirv-cross,
   makeWrapper,
   wrapGAppsHook3,
-  # The source contains no game code. Code generation recompiles the guest's
-  # default.xex and EAWebkit.xex, and runtime setup extracts the full game from
-  # the same disc image. discImage defaults to the archive.org copy; override
-  # it with your own image, e.g.
+  fetchurlAria2,
   #   skate3recomp.override { discImage = /path/to/Skate\ 3.iso; }
   # or pass the two executables from an extracted disc instead:
   #   skate3recomp.override {
@@ -45,15 +42,13 @@
   #   }
   defaultXex ? null,
   eaWebkitXex ? null,
-  discImage ? fetchurl {
+  discImage ? fetchurlAria2 {
     name = "Skate_3.iso";
     url = "https://ia800405.us.archive.org/8/items/skate-3_202405/Skate%203.iso";
     hash = "sha256-0hsrtoSG2No9Txw1y0jIS7jiKp9s1FVTIwA8JJAqDD8=";
   },
-  # Code generation is built against the Title Update 3 payloads (Skate 3
-  # title 454108E6, 3.0.0.0 -> 3.0.3.0). The default archive also carries TU4;
-  # only the TU3 STFS container is unpacked from it.
-  titleUpdateZip ? fetchurl {
+  # Code generation is built against the Title Update 3 payloads
+  titleUpdateZip ? fetchurlAria2 {
     name = "Skate3TU4_TU3.zip";
     url = "https://web.archive.org/web/20261125184301if_/https://download.digiex.net/Consoles/Xbox360/TitleUpdates/Skate3TU4_TU3.zip";
     hash = "sha256-9SoKCNnaIzkpHvbBcRKWRgAzrwG4o9eocBhOc1dOSVw=";
