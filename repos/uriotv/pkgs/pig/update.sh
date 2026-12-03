@@ -2,14 +2,15 @@
 set -euo pipefail
 
 # PiG builds through the recipe upstream keeps in its own repository
-# (nix/package.nix), so the version lives in the fetched source and nix-update
-# cannot move the pin: it reads version/hash out of this package's expression.
-# This updater rewrites the two lines it owns.
+# (nix/package.nix) and is tracked from its default branch, so the pin is the
+# commit, its date and the source hash. `nix-update` cannot move it: the version
+# lives in the fetched source, not in this repository. This updater rewrites the
+# three lines it owns.
 pkg_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 nix_file="$pkg_dir/default.nix"
 upstream="MichaelKinsy/PiG"
 
-for command in curl python3 nix perl; do
+for command in curl python3 nix; do
   command -v "$command" >/dev/null || { echo "Required command not found: $command" >&2; exit 1; }
 done
 
@@ -19,36 +20,61 @@ if [[ -n "${GITHUB_TOKEN:-}" ]]; then
   curl_args+=(--header "Authorization: Bearer ${GITHUB_TOKEN}")
 fi
 
-# Upstream also publishes a rolling `nightly` prerelease; select the newest
-# stable vX.Y.Z explicitly instead of taking the first tag we see.
-version="$(curl "${curl_args[@]}" \
-  "https://api.github.com/repos/${upstream}/releases?per_page=100" \
-  | python3 -B "$pkg_dir/latest-release.py")"
+# The default branch head and the date it carries: the date is the only thing
+# that distinguishes one unreleased commit from another in the version.
+head="$(curl "${curl_args[@]}" "https://api.github.com/repos/${upstream}/commits/main" \
+  | python3 -c 'import json,sys; c=json.load(sys.stdin); print(c["sha"], c["commit"]["committer"]["date"][:10])')"
+read -r revision date <<<"$head"
+[[ "$revision" =~ ^[0-9a-f]{40}$ && "$date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || {
+  echo "pig: unexpected upstream commit data: $head" >&2
+  exit 1
+}
 
-current="$(sed -n 's/^  version = "\(.*\)";$/\1/p' "$nix_file")"
-[[ -n "$current" ]] || { echo "Cannot read the pinned pig version from $nix_file" >&2; exit 1; }
+current="$(sed -n 's/^  rev = "\(.*\)";$/\1/p' "$nix_file")"
+current_date="$(sed -n 's/^  date = "\(.*\)";$/\1/p' "$nix_file")"
+[[ -n "$current" && -n "$current_date" ]] || {
+  echo "Cannot read the pinned pig commit from $nix_file" >&2
+  exit 1
+}
 
-if [[ "$version" == "$current" ]]; then
-  echo "pig is up to date ($current)"
+if [[ "$revision" == "$current" ]]; then
+  echo "pig is up to date ($current_date, ${current:0:7})"
   exit 0
 fi
-if ! python3 -c 'import sys; sys.exit(0 if tuple(map(int, sys.argv[1].split("."))) > tuple(map(int, sys.argv[2].split("."))) else 1)' \
-  "$version" "$current"; then
-  echo "pig: upstream release $version is not newer than $current; not downgrading" >&2
+if [[ "$date" < "$current_date" ]]; then
+  echo "pig: upstream main head ($date) is older than the pinned $current_date; not going backwards" >&2
   exit 1
 fi
 
 # fetchFromGitHub wants the hash of the unpacked tree, which is what --unpack
 # reports; a plain file hash would not match.
-url="https://github.com/${upstream}/archive/v${version}.tar.gz"
-hash="$(nix store prefetch-file --unpack --json "$url" \
+hash="$(nix store prefetch-file --unpack --json \
+  "https://github.com/${upstream}/archive/${revision}.tar.gz" \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["hash"])')"
 if [[ ! "$hash" =~ ^sha256-[A-Za-z0-9+/]{43}=$ ]]; then
   echo "pig: unexpected source hash: $hash" >&2
   exit 1
 fi
 
-perl -0pi -e 's/(\n  version = ")[^"]+(";)/${1}'"$version"'${2}/' "$nix_file"
-perl -0pi -e 's/(\n    hash = ")[^"]+(";)/${1}'"$hash"'${2}/' "$nix_file"
+REVISION="$revision" DATE="$date" HASH="$hash" TARGET="$nix_file" python3 - <<'PYEOF'
+import os
+import re
+from pathlib import Path
 
-echo "Updated pig to $version"
+target = Path(os.environ["TARGET"])
+text = target.read_text()
+
+replacements = (
+    (r"(?m)^  rev = \"[^\"]+\";$", f'  rev = "{os.environ["REVISION"]}";'),
+    (r"(?m)^  date = \"[^\"]+\";$", f'  date = "{os.environ["DATE"]}";'),
+    (r"(?m)^    hash = \"[^\"]+\";$", f'    hash = "{os.environ["HASH"]}";'),
+)
+for pattern, replacement in replacements:
+    text, count = re.subn(pattern, replacement, text)
+    if count != 1:
+        raise SystemExit(f"Unexpected rewrite count for {pattern!r}: {count}")
+
+target.write_text(text)
+PYEOF
+
+echo "Updated pig to ${revision:0:7} ($date)"

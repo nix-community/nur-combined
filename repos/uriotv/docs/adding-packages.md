@@ -82,13 +82,19 @@ Python and standard runner utilities available. It must:
 - never commit, push, install, activate a system or write secrets.
 
 A package may also delegate to a build recipe that upstream maintains in its own
-repository, keeping only the version and source hash here. `pig` does this: it
-evaluates `nix/package.nix` from the fetched source with our nixpkgs, so upstream's
-runtime wrappers, license files and install checks arrive without a copy that
-drifts. `nix-update` cannot move such a pin (the version lives in the fetched
-source), so the package owns a small updater that rewrites the version and the
-unpacked source hash; use `nix store prefetch-file --unpack --json` for a
-`fetchFromGitHub` hash.
+repository, keeping only the pin here. `pig` does this: it evaluates
+`nix/package.nix` from the fetched source with our nixpkgs, so upstream's runtime
+wrappers, license files and install checks arrive without a copy that drifts.
+`nix-update` cannot move such a pin (the version lives in the fetched source), so
+the package owns a small updater; use `nix store prefetch-file --unpack --json`
+for a `fetchFromGitHub` hash.
+
+That package follows upstream's default branch rather than its releases: the pin
+is a commit, the date that commit carries and the source hash, and the version is
+`<release line from the source>-unstable-<commit date>` (the release line comes
+from upstream's own version constant, so a release bump needs no change here).
+The updater is a no-op while the branch head is the pinned commit and refuses to
+move to an older commit date.
 
 Use a custom script for unusual upstreams (NMSSaveEditor, RimSort release assets,
 non-sortable bbport versions, StoryForge's coupled Cargo/Bun artifacts). A strict

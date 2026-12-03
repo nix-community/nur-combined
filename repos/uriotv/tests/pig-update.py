@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Offline tests for PiG release selection and its pin-only updater."""
+"""Offline tests for the PiG package that tracks upstream's default branch."""
 import json
 import os
-import re
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -11,39 +11,12 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "pkgs/pig"
-SELECTOR = PACKAGE / "latest-release.py"
 UPDATER = PACKAGE / "update.sh"
 EXPRESSION = PACKAGE / "default.nix"
 
-RELEASES = [
-    {"tag_name": "nightly", "draft": False, "prerelease": True},
-    {"tag_name": "v0.8.0", "draft": False, "prerelease": False},
-    {"tag_name": "v0.9.0", "draft": False, "prerelease": False},
-    {"tag_name": "v0.10.0-rc.1", "draft": False, "prerelease": False},
-    {"tag_name": "v1.0.0", "draft": True, "prerelease": False},
-]
+SHA = "a" * 40
+NEWER = "b" * 40
 HASH = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-
-
-class PigReleaseSelectionTests(unittest.TestCase):
-    def select(self, releases):
-        return subprocess.run(["python3", str(SELECTOR)], input=json.dumps(releases),
-                              text=True, capture_output=True, check=False)
-
-    def test_ignores_the_nightly_prerelease_and_drafts(self):
-        result = self.select(RELEASES)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "0.9.0")
-
-    def test_compares_versions_numerically(self):
-        self.assertEqual(self.select([
-            {"tag_name": "v0.9.0"}, {"tag_name": "v0.10.0"}, {"tag_name": "v0.9.12"},
-        ]).stdout.strip(), "0.10.0")
-
-    def test_fails_when_only_prereleases_exist(self):
-        result = self.select([{"tag_name": "nightly", "prerelease": True}])
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("No stable PiG release", result.stderr)
 
 
 class PigUpdaterTests(unittest.TestCase):
@@ -53,7 +26,7 @@ class PigUpdaterTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.package = self.root / "pkgs/pig"
         self.package.mkdir(parents=True)
-        for name in ("default.nix", "update.sh", "latest-release.py"):
+        for name in ("default.nix", "update.sh"):
             shutil.copy(PACKAGE / name, self.package / name)
         self.calls = self.root / "calls"
         self.bin = self.root / "bin"
@@ -68,65 +41,91 @@ class PigUpdaterTests(unittest.TestCase):
         path.write_text("#!/usr/bin/env bash\nset -euo pipefail\n" + body + "\n")
         path.chmod(0o755)
 
-    def pin(self, version):
+    def pin(self, rev, date):
         path = self.package / "default.nix"
-        text, count = re.subn(r'(?m)^  version = "[^"]+";$', f'  version = "{version}";',
-                              path.read_text())
-        self.assertEqual(count, 1)
+        text = path.read_text()
+        text, n_rev = re.subn(r'(?m)^  rev = "[^"]+";$', f'  rev = "{rev}";', text)
+        text, n_date = re.subn(r'(?m)^  date = "[^"]+";$', f'  date = "{date}";', text)
+        self.assertEqual((n_rev, n_date), (1, 1))
         path.write_text(text)
 
-    def run_updater(self, releases=RELEASES):
-        fixture = self.root / "releases.json"
-        fixture.write_text(json.dumps(releases))
+    def run_updater(self, rev=SHA, date="2026-12-03"):
+        fixture = self.root / "commit.json"
+        fixture.write_text(json.dumps({"sha": rev, "commit": {"committer": {"date": f"{date}T02:56:23Z"}}}))
         return subprocess.run(["bash", str(self.package / "update.sh")], text=True,
                               capture_output=True, env={
                                   **os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}",
                                   "FIXTURE": str(fixture), "HASH": HASH,
                                   "CALLS": str(self.calls)})
 
-    def test_current_pin_is_a_no_op(self):
-        self.pin("0.9.0")
+    def test_current_commit_is_a_no_op(self):
+        self.pin(SHA, "2026-12-03")
         before = (self.package / "default.nix").read_text()
-        result = self.run_updater()
+        result = self.run_updater(rev=SHA, date="2026-12-03")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("up to date (0.9.0)", result.stdout)
+        self.assertIn("up to date (2026-12-03", result.stdout)
         self.assertEqual((self.package / "default.nix").read_text(), before)
         self.assertNotIn("--unpack", self.calls.read_text())
 
-    def test_newer_release_rewrites_version_and_unpacked_hash(self):
-        self.pin("0.8.0")
-        result = self.run_updater()
+    def test_new_commit_rewrites_rev_date_and_unpacked_hash(self):
+        self.pin(SHA, "2026-12-03")
+        result = self.run_updater(rev=NEWER, date="2026-12-04")
         self.assertEqual(result.returncode, 0, result.stderr)
         text = (self.package / "default.nix").read_text()
-        self.assertIn('version = "0.9.0";', text)
+        self.assertIn(f'rev = "{NEWER}";', text)
+        self.assertIn('date = "2026-12-04";', text)
         self.assertIn(f'hash = "{HASH}";', text)
-        # fetchFromGitHub wants the unpacked tree hash, not the tarball's.
         self.assertIn("store prefetch-file --unpack", self.calls.read_text())
-        self.assertIn("archive/v0.9.0.tar.gz", self.calls.read_text())
+        self.assertIn(f"archive/{NEWER}.tar.gz", self.calls.read_text())
 
-    def test_older_release_is_refused(self):
-        self.pin("0.9.0")
-        result = self.run_updater([{"tag_name": "v0.8.0", "prerelease": False}])
+    def test_older_commit_date_is_refused(self):
+        self.pin(NEWER, "2026-12-04")
+        result = self.run_updater(rev=SHA, date="2026-12-03")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("not downgrading", result.stderr)
-        self.assertIn('version = "0.9.0";', (self.package / "default.nix").read_text())
+        self.assertIn("not going backwards", result.stderr)
+        self.assertIn(f'rev = "{NEWER}";', (self.package / "default.nix").read_text())
+
+    def test_malformed_commit_data_is_an_error(self):
+        self.pin(SHA, "2026-12-03")
+        fixture = self.root / "commit.json"
+        fixture.write_text(json.dumps({"sha": "not-a-sha", "commit": {"committer": {"date": "x"}}}))
+        result = subprocess.run(["bash", str(self.package / "update.sh")], text=True,
+                                capture_output=True, env={
+                                    **os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}",
+                                    "FIXTURE": str(fixture), "HASH": HASH,
+                                    "CALLS": str(self.calls)})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unexpected upstream commit data", result.stderr)
 
 
 class PigPackageTests(unittest.TestCase):
+    def setUp(self):
+        self.text = EXPRESSION.read_text()
+
+    def test_tracks_a_commit_and_its_date(self):
+        self.assertRegex(self.text, r'(?m)^  rev = "[0-9a-f]{40}";$')
+        self.assertRegex(self.text, r'(?m)^  date = "\d{4}-\d{2}-\d{2}";$')
+        self.assertNotIn("rev = \"v${", self.text)
+
+    def test_version_prefix_comes_from_the_source(self):
+        # A release bump upstream must not require editing this file.
+        self.assertIn("const PigVersion", self.text)
+        self.assertIn('version = "${releaseVersion}-unstable-${date}"', self.text)
+
     def test_builds_with_upstream_recipe_instead_of_a_local_copy(self):
-        text = EXPRESSION.read_text()
-        self.assertIn('pkgs.callPackage "${src}/nix/package.nix"', text)
-        self.assertIn('rev = "v${version}"', text)
-        self.assertIn("buildGo127Module = pkgs.buildGo127Module or pkgs.buildGoModule", text)
-        # A local recipe would drift from upstream's: no vendored vendorHash or ldflags.
-        self.assertNotIn("vendorHash", text)
-        self.assertNotRegex(text, r"(?m)^\s*ldflags\s*=")
-        self.assertNotIn("lib.fakeHash", text)
+        self.assertIn('pkgs.callPackage "${src}/nix/package.nix"', self.text)
+        self.assertIn("buildGo127Module = pkgs.buildGo127Module or pkgs.buildGoModule", self.text)
+        self.assertNotRegex(self.text, r"(?m)^\s*vendorHash\s*=")
+        self.assertNotRegex(self.text, r"(?m)^\s*ldflags\s*=")
+
+    def test_output_is_named_after_the_dated_version(self):
+        self.assertIn('name = "pig-${version}";', self.text)
+        self.assertIn("inherit version;", self.text)
 
     def test_updater_is_executable_and_self_contained(self):
         self.assertTrue(UPDATER.stat().st_mode & 0o111)
         self.assertIn("set -euo pipefail", UPDATER.read_text())
-        self.assertTrue((PACKAGE / "latest-release.py").exists())
+        self.assertFalse((PACKAGE / "latest-release.py").exists())
 
 
 if __name__ == "__main__":
