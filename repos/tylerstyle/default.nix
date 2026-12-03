@@ -22,4 +22,5 @@
   dfcore = pkgs.callPackage ./pkgs/dfcore { };
   dfdisk = pkgs.callPackage ./pkgs/dfdisk { };
   matrix-rat = pkgs.callPackage ./pkgs/matrix-rat { };
+  matrix-rat-web = pkgs.callPackage ./pkgs/matrix-rat-web { };
 }
