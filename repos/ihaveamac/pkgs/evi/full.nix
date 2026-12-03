@@ -101,7 +101,7 @@ stdenv.mkDerivation {
     default = common.src; # latest release
   };
 
-  patches = [ ./cflags-prune.diff ];
+  #patches = [ ./cflags-prune.diff ];
 
   configureFlags = [
     "--with-features=${features}"
