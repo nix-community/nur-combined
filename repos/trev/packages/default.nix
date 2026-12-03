@@ -29,6 +29,7 @@ in
   libvmaf-latest = pkgs.callPackage ./libvmaf { };
   libwtf = pkgs.callPackage ./libwtf { };
   nix-scan = pkgs.callPackage ./nix-scan { };
+  opengrep = pkgs.callPackage ./opengrep { };
   paper-mono = pkgs.callPackage ./paper-mono { };
   protoc-gen-connect-openapi = pkgs.callPackage ./protoc-gen-connect-openapi { };
   pysentry = pkgs.callPackage ./pysentry { };

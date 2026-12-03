@@ -1,148 +1,64 @@
 {
-  autoPatchelfHook,
-  fetchFromGitHub,
   fetchurl,
   lib,
   nix-update-script,
-  stdenv,
-
-  # python packages
-  attrs,
-  boltons,
-  buildPythonApplication,
-  click-option-group,
-  click,
-  colorama,
-  defusedxml,
-  exceptiongroup,
-  glom,
-  jaraco-text,
-  jsonschema,
-  packaging,
-  peewee,
-  protobuf,
-  requests,
-  rich,
-  ruamel-yaml,
-  setuptools,
-  tomli,
-  tqdm,
-  typing-extensions,
-  urllib3,
-  wcmatch,
+  stdenvNoCC,
+  versionCheckHook,
 }:
-let
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "opengrep";
-  version = "1.33.1";
+  version = "2.1.0";
 
-  binaries = {
-    aarch64-linux = fetchurl {
-      url = "https://github.com/opengrep/opengrep/releases/download/v${version}/opengrep-core_linux_aarch64.tar.gz";
-      hash = "sha256-3fddRl2fFXH6Q7m0MpGCbWDFl4m7JAm0XgqYoj34R5o=";
-    };
-    x86_64-linux = fetchurl {
-      url = "https://github.com/opengrep/opengrep/releases/download/v${version}/opengrep-core_linux_x86.tar.gz";
-      hash = "sha256-GnhZPDac1YqFRaHfss5UgTnwKKGvTqfQi8XOg4XN4kM=";
-    };
-    aarch64-darwin = fetchurl {
-      url = "https://github.com/opengrep/opengrep/releases/download/v${version}/opengrep-core_osx_aarch64.tar.gz";
-      hash = "sha256-zOAZq6NboMefdLIvyeL4ViymUddtWgTX3MRA+WfkWTA=";
-    };
-  };
+  # since 2.0.0 opengrep is a single binary, statically linked on linux
+  src =
+    let
+      sources = {
+        x86_64-linux = fetchurl {
+          url = "https://github.com/opengrep/opengrep/releases/download/v${finalAttrs.version}/opengrep_linux_x86";
+          hash = "sha256-1qaKhMAaPY7pM/YIR97PG00P13kaJoM7MrlZIrryiXQ=";
+        };
+        aarch64-linux = fetchurl {
+          url = "https://github.com/opengrep/opengrep/releases/download/v${finalAttrs.version}/opengrep_linux_aarch64";
+          hash = "sha256-Or/IfWbyCO/RQ6G0CNSJr5NM6n2ZaKsfN9ygAfmIYJI=";
+        };
+        aarch64-darwin = fetchurl {
+          url = "https://github.com/opengrep/opengrep/releases/download/v${finalAttrs.version}/opengrep_osx_arm64";
+          hash = "sha256-C+tgEhw/FwLAruNMCnygJZmQLxZnb1TkqV8xeDjxm90=";
+        };
+      };
+    in
+    sources.${stdenvNoCC.hostPlatform.system}
+      or (throw "unsupported system: ${stdenvNoCC.hostPlatform.system}");
 
-  core = stdenv.mkDerivation {
-    pname = "${pname}-core";
-    inherit version;
+  dontUnpack = true;
 
-    src =
-      binaries."${stdenv.hostPlatform.system}"
-        or (throw "unsupported system: ${stdenv.hostPlatform.system}");
-
-    nativeBuildInputs = lib.optionals (!stdenv.hostPlatform.isDarwin) [ autoPatchelfHook ];
-
-    sourceRoot = ".";
-
-    installPhase = ''
-      runHook preInstall
-      install -m755 -D opengrep-core $out/bin/opengrep-core
-      runHook postInstall
-    '';
-  };
-in
-buildPythonApplication {
-  inherit core pname version;
-  pyproject = true;
-
-  src = fetchFromGitHub {
-    owner = "opengrep";
-    repo = "opengrep";
-    tag = "v${version}";
-    hash = "sha256-kd+yxlEmS+JScVq1HVNq9zuWa2YIRoK3KhLly0/1L5A=";
-    fetchSubmodules = true;
-  };
-
-  build-system = [
-    setuptools
-  ];
-
-  pythonRelaxDeps = [
-    "boltons"
-    "click"
-    "defusedxml"
-    "exceptiongroup"
-    "glom"
-    "peewee"
-    "rich"
-    "tomli"
-    "wcmatch"
-  ];
-
-  dependencies = [
-    attrs
-    boltons
-    click
-    click-option-group
-    colorama
-    defusedxml
-    exceptiongroup
-    glom
-    jaraco-text
-    jsonschema
-    packaging
-    peewee
-    protobuf
-    requests
-    rich
-    ruamel-yaml
-    tomli
-    tqdm
-    typing-extensions
-    urllib3
-    wcmatch
-  ];
-
-  postPatch = ''
-    cd cli
+  installPhase = ''
+    runHook preInstall
+    install -m755 -D $src $out/bin/opengrep
+    runHook postInstall
   '';
 
-  preFixup = ''
-    makeWrapperArgs+=(--prefix PATH : ${core}/bin)
-  '';
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [ versionCheckHook ];
 
   passthru.updateScript = nix-update-script {
     extraArgs = [
       "--commit"
-      "--subpackage core"
-      pname
+      finalAttrs.pname
     ];
   };
 
   meta = {
     homepage = "https://github.com/opengrep/opengrep";
     mainProgram = "opengrep";
-    changelog = "https://github.com/opengrep/opengrep/releases/tag/v${version}";
+    changelog = "https://github.com/opengrep/opengrep/releases/tag/v${finalAttrs.version}";
     description = "Static code analysis engine to find security issues in code";
     license = lib.licenses.lgpl21Plus;
-    platforms = lib.attrNames binaries;
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+      "aarch64-darwin"
+    ];
+    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
   };
-}
+})
