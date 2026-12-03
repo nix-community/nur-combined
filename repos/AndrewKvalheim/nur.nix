@@ -38,16 +38,16 @@ rec {
   busyserve = (callPackage ./library/busyserve.pkg.nix { }).overrideAttrs (o: recursiveUpdate o {
     meta.broken = versionOlder pkgs.python3Packages.busylight-for-humans.version "1.0.1" && versionAtLeast pkgs.python3Packages.fastapi.version "0.137"; # NixOS/nixpkgs#548189
   });
-  caddy-with-cache-route53 = pkgs.caddy.withPlugins {
+  caddy-with-cache-geoip-route53 = pkgs.caddy.withPlugins {
     plugins = [
       "github.com/caddy-dns/route53@v1.6.3"
       "github.com/caddyserver/cache-handler@v0.16.0"
       "github.com/darkweak/storages/badger/caddy@v0.0.19"
+      "github.com/davidscarth/caddy-geoip@v1.2.0"
     ];
     hash = {
-      "2.11.7@1.26.10" = "sha256-W5VY90PfMZTtl4rd51mGheYY4BZHigkrV8H4U2WrvOw=";
-      "2.11.9@1.27.3" = "sha256-nZXETR4b86asSOEW4naofE6pWwnXDN0+WyAEDJTr6f0=";
-      "2.11.9@1.27.4" = "sha256-eHX4Jb+qEH26Lr290ye/GPSZJPLliN2HC6o9cZZ5Gjc=";
+      "2.11.7@1.26.10" = "sha256-9u7fxeSmFKz4lymKXFOe5yGbYEv6/QIut3Dy1WDPgp0=";
+      "2.11.9@1.27.4" = "sha256-Yji0/WCUHw8ShBKRmSt1QGqaV1ERm0sHcoKvvuMlFq8=";
     }."${pkgs.caddy.version}@${pkgs.caddy.go.version}";
   };
   cc-icons-unicode = callPackage ./library/cc-icons-unicode.pkg.nix { };

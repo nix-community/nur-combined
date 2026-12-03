@@ -413,6 +413,7 @@ downsample
 downthread
 downvote
 downvoted
+downweigh
 DPMS
 draggable
 drey
@@ -867,6 +868,7 @@ Matangi
 Matomo
 Matplotlib
 maubot
+MaxMind
 MDN
 meatspace
 mebibyte
