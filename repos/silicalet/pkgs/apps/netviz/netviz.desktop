@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NetViz
+Comment=LAN scanner and network visualizer
+Exec=netviz
+Icon=netviz
+Terminal=false
+Categories=Network;
+Keywords=network;scanner;lan;topology;
+StartupWMClass=netviz

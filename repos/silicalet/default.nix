@@ -36,6 +36,7 @@
   meatshell-bin = pkgs.callPackage ./pkgs/apps/meatshell/binary.nix { };
   neomacs-bin = pkgs.callPackage ./pkgs/apps/neomacs/binary.nix { };
   neu-cli = pkgs.callPackage ./pkgs/tools/neu-cli { };
+  netviz-bin = pkgs.callPackage ./pkgs/apps/netviz/binary.nix { };
   nodecode-bin = pkgs.callPackage ./pkgs/tools/nodecode/binary.nix { };
   # nyaterm source builds are too heavy; use nyaterm-bin.
   # nyaterm = pkgs.callPackage ./pkgs/apps/nyaterm { };
@@ -49,6 +50,7 @@
     rea = pkgs.callPackage ./pkgs/ctf/rea { };
     reaDependencies = (import ./lib { inherit pkgs; }).reaDependencies;
   };
+  seccart2 = pkgs.callPackage ./pkgs/apps/seccart2 { };
   seekey = pkgs.callPackage ./pkgs/apps/seekey { };
   uipro-cli = pkgs.callPackage ./pkgs/tools/uipro-cli { };
   winpodx-bin = pkgs.callPackage ./pkgs/apps/winpodx/binary.nix { };

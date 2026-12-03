@@ -62,6 +62,12 @@ BINARY_PACKAGES = {
             f"{'aarch64' if system == 'aarch64-linux' else 'x86_64'}-unknown-linux-gnu.tar.gz"
         ),
     },
+    "netviz-bin": {
+        "repo": "Spillers-Technology/netviz",
+        "source": "pkgs/apps/netviz/sources/{system}.nix",
+        "systems": ("x86_64-linux",),
+        "asset": lambda version, system: f"netviz-v{version}-linux-amd64.tar.gz",
+    },
     "nodecode-bin": {
         "repo": "nodecode-ai/nodecode",
         "source": "pkgs/tools/nodecode/sources/{system}.nix",
@@ -114,6 +120,7 @@ DEFAULT_PACKAGES = [
     "meatshell-bin",
     "neomacs-bin",
     "neu-cli",
+    "netviz-bin",
     "nodecode-bin",
     "nyaterm-bin",
     "oh-dsh-bin",
@@ -121,6 +128,7 @@ DEFAULT_PACKAGES = [
     "quarkpan",
     "quien",
     "rea",
+    "seccart2",
     "seekey",
     "uipro-cli",
     "winpodx-bin",
