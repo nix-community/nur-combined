@@ -6,10 +6,10 @@
     "npmDepsHash": "sha256-JHXdK689OQs7u4bF+9fFgvSnmbB37O1NAPeJR9FnsDo="
   },
   "npm:dsh-context": {
-    "version": "0.90.0",
-    "url": "https://registry.npmjs.org/dsh-context/-/dsh-context-0.90.0.tgz",
-    "integrity": "sha512-AWSsnDk9ol10HLrplLqcqcblocvd3EHbV9EtEb0gsw/PobYtu4Gf8vhp5MUhbtiiAuLDxefEBvOTHlbvAyZJKQ==",
-    "npmDepsHash": "sha256-/h7zYcT1VFpNerrqEFbDw89UWANzmK2pqmRRI0NUEAU="
+    "version": "0.90.1",
+    "url": "https://registry.npmjs.org/dsh-context/-/dsh-context-0.90.1.tgz",
+    "integrity": "sha512-70eKTFiLJpZz64SoQQ/T1lsjTFNtHv3MLQ93+k7Z6KAFuZBMpkt/o3euyYfx2LXJTcAi9UGs3Ami/F606ZFkXA==",
+    "npmDepsHash": "sha256-1pJErPrS4KgpBDHUrj8avc7qoqBBfmRlWF9jtg3cJB4="
   },
   "github:kingcharleslzy-ai/dsh-purge": {
     "version": "1.7.26",
@@ -25,9 +25,9 @@
     "npmDepsHash": "sha256-GUkCFKHoyhgLI2OVkXtDjLy1or0REmRCiTE3bYNP3ho="
   },
   "npm:@ychris12138/dsh-usage-stats": {
-    "version": "0.3.8",
-    "url": "https://registry.npmjs.org/@ychris12138/dsh-usage-stats/-/dsh-usage-stats-0.3.8.tgz",
-    "integrity": "sha512-2btqXqEKvElhPKW5du5Z+f5LIWGBSYZeq15Pq1gEyhTCbfohqFAfJIp4XMQ+xQQ8IqTNjZdoXb8RWTsz0m9S3w==",
-    "npmDepsHash": "sha256-XooLvEf5NNhrCMtx5793xlv6Ldyr1M3d6MurxXZfTMg="
+    "version": "0.3.9",
+    "url": "https://registry.npmjs.org/@ychris12138/dsh-usage-stats/-/dsh-usage-stats-0.3.9.tgz",
+    "integrity": "sha512-F8IuMVOjWRPgulZL3cjLHpHkhXbgpGAH73SVlkcYw3GrFx/QZn62J1nc2525z4ce9SIoOB/j1aRF6HhemRmZ4g==",
+    "npmDepsHash": "sha256-vZwvFiJ2VQsMc/k4QzrGOquco8HpdRFenRofyvsrE94="
   }
 }
