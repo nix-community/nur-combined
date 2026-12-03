@@ -14,9 +14,13 @@
 
   // repository
   "extends": ["config:recommended"],
+  // a self-hosted config's extends are resolved as repository config and
+  // merged over this file, so :ignoreModulesAndTests would replace the
+  // ignorePaths below; skip it and carry its defaults here instead
+  "ignorePresets": [":ignoreModulesAndTests"],
   // fixtures pin deps on purpose; updating them breaks the lib checks
   "ignorePaths": [
-    // keep config:recommended's defaults (setting ignorePaths replaces them)
+    // :ignoreModulesAndTests's defaults
     "**/node_modules/**",
     "**/bower_components/**",
     "**/vendor/**",
