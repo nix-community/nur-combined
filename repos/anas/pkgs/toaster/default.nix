@@ -7,7 +7,7 @@
 
 let
   pname = "toaster";
-  version = "0.5.1";
+  version = "0.5.12";
 in
 buildNpmPackage rec {
   inherit pname version;
@@ -16,7 +16,7 @@ buildNpmPackage rec {
     owner = "StopBanning";
     repo = "toaster";
     rev = "v${version}";
-    hash = "sha256-wAp7Ugf1oFlbB04hBTBEqr2m3smCJ2vIWe54ELHOhCo=";
+    hash = "sha256-DSwOP3tktDwV6IC0fFH5Pg5qiK+MvT1XmH6fcKhxeb0=";
   };
 
   patches = [
@@ -24,7 +24,7 @@ buildNpmPackage rec {
     ./0002-chore-npm-update-the-packages.patch
   ];
 
-  npmDepsHash = "sha256-G6oo0ieMBCX7pi8kV6R+S/N4DNbAFMXu2UKsQPZrf8o=";
+  npmDepsHash = "sha256-2KLn/4xHra/U3/HP2kuDkBWV3lfIm8kEbaVlGGeoPOQ=";
 
   # Electron is only needed for development (via `npm start`), not at runtime:
   # the app runs on the nixpkgs Electron below.
