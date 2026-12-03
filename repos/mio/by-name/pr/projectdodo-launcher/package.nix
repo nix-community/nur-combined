@@ -296,8 +296,10 @@ stdenv.mkDerivation (finalAttrs: {
         cp -Rf "${placeholder "out"}/share/acnhrecomp/." "$state"/
         chmod -R u+w "$state"
         export ACNH_RECOMP_SOURCE_DIR="$state"
-        export NX_LAUNCHER_ZIG="''${NX_LAUNCHER_ZIG:-$state/tools/zig/zig}"
-        export NX_LAUNCHER_SHADER_TOOL="''${NX_LAUNCHER_SHADER_TOOL:-$state/tools/shaders/spirv_harness}"
+        # The preparation finds its tools beside the launcher executable
+        # (libexec/tools, installed above): no NX_LAUNCHER_ZIG or
+        # NX_LAUNCHER_SHADER_TOOL needed, and setting them here would point
+        # them away from it.
         if [[ -n "''${PROJECTDODO_BASE_NSP:-}" ]]; then
           : "''${PROJECTDODO_KEYS:?Set PROJECTDODO_KEYS to prod.keys or its containing directory}"
           game="$state/nsp-extracted"
