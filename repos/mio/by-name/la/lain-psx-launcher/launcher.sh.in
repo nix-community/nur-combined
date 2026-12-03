@@ -1,0 +1,18 @@
+#!@SHELL@
+set -eu
+app="@APP@"
+if [ -z "${LAIN_DATA_DIR:-}" ]; then
+  case "$(uname -s)" in
+    Darwin) LAIN_DATA_DIR="$HOME/Library/Application Support/LainNative/lain-native" ;;
+    *) LAIN_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/LainNative/lain-native" ;;
+  esac
+  export LAIN_DATA_DIR
+fi
+mkdir -p "$LAIN_DATA_DIR"
+for disc in 1 2; do
+  target="$LAIN_DATA_DIR/disc$disc.bin"
+  if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+    ln -s "$app/share/lain-psx/disc$disc.bin" "$target"
+  fi
+done
+exec "$app/libexec/lain" "$@"
