@@ -11,7 +11,7 @@ let
   srcHash = "sha256-p940di/vKRVAD8DHUgUBUlZ0XWDCuVh4fZBLuoIvOik=";
   npmDepsHash = "sha256-qTx211SyjsDteGLnUR7t4iqXYkmwASKJEUWshRbHXUA=";
 
-  src = runCommand "gemini-cli-src-with-lock" { } ''
+  src = runCommand "qwen-code-src-with-lock" { } ''
     mkdir -p $out
     tar -xzf ${
       fetchurl {

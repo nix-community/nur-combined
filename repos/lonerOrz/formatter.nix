@@ -95,8 +95,29 @@ writeShellApplication {
     tools_seen=()
     skipped=0
 
+    # 由各包 update/patch 脚本生成或复制的产物，格式归生成器所有
+    EXCLUDES=(
+      "pkgs/vidbee/pnpm-lock.yaml"
+      "pkgs/vidbee/package.json"
+      "pkgs/gemini-cli-bin/package-lock.json"
+      "pkgs/qwen-code-bin/package-lock.json"
+      "pkgs/qq/sources.nix"
+      "pkgs/piliplus/version.json"
+    )
+
     add_file() {
       [ -f "$1" ] || return 0
+
+      local pat
+      for pat in "''${EXCLUDES[@]}"; do
+        # $pat 故意按 glob 展开，保留通配符语义
+        # shellcheck disable=SC2053
+        if [[ "$1" == $pat ]]; then
+          skipped=$((skipped + 1))
+          return 0
+        fi
+      done
+
       local tool
       tool=$(classify "$1")
       if [ -z "$tool" ]; then

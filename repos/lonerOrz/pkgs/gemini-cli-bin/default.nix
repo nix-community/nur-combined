@@ -17,14 +17,14 @@ let
     mkdir -p $out
     tar -xzf ${
       fetchurl {
-        url = "https://registry.npmjs.org/@google/gemini-cli/-/gemini-cli-0.72.0.tgz";
+        url = "https://registry.npmjs.org/@google/gemini-cli/-/gemini-cli-${version}.tgz";
         hash = "${srcHash}";
       }
     } -C $out --strip-components=1
     cp ${./package-lock.json} $out/package-lock.json
   '';
 in
-buildNpmPackage (finallAttrs: {
+buildNpmPackage (finalAttrs: {
   inherit pname version src;
 
   npmDeps = fetchNpmDeps {

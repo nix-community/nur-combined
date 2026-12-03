@@ -1,34 +1,37 @@
 {
-  alsa-lib,
-  libuuid,
-  cups,
-  dpkg,
-  fetchurl,
-  curl,
-  cacert,
-  jq,
-  glib,
-  libssh2,
-  gtk3,
   lib,
-  libayatana-appindicator,
-  libdrm,
-  libgcrypt,
-  libkrb5,
-  libnotify,
-  libgbm,
-  libpulseaudio,
-  libGL,
-  nss,
-  libXdamage,
-  systemd,
   stdenv,
   undmg,
-  at-spi2-core,
+  dpkg,
   autoPatchelfHook,
   makeShellWrapper,
   wrapGAppsHook3,
+  writeShellScript,
+  curl,
+  cacert,
+  jq,
+
+  alsa-lib,
+  at-spi2-core,
+  cups,
+  glib,
+  gtk3,
+  libdrm,
+  libgbm,
+  libgcrypt,
+  libGL,
+  libkrb5,
+  libnotify,
+  libpulseaudio,
+  libssh2,
+  libuuid,
+  libxdamage,
+  libayatana-appindicator,
+  nss,
+  systemdLibs,
+
   commandLineArgs ? "",
+  disableAutoUpdate ? true,
 }:
 
 let
@@ -36,12 +39,12 @@ let
   source =
     sources.${stdenv.hostPlatform.system}
       or (throw "Unsupported system: ${stdenv.hostPlatform.system}");
+
   pname = "qq";
   inherit (source) version;
 
-  # The qq CDN sign-gates downloads: fetch time we mint a short-lived signed
-  # URL via ./sign-url.sh, then download. The file hash is of the bytes, so it
-  # is stable regardless of the signature.
+  # The CDN sign-gates downloads; sign-url.sh mints a short-lived URL. The hash
+  # is of the content bytes, so it stays stable across signatures.
   src = stdenv.mkDerivation {
     name = baseNameOf source.src.url;
     nativeBuildInputs = [
@@ -60,10 +63,55 @@ let
     buildCommand = ''
       set -euo pipefail
       SIGNED="$(bash ${./sign-url.sh} "$URL")"
-      if [ -z "$SIGNED" ]; then SIGNED="$URL"; fi
+      if [ -z "$SIGNED" ]; then
+        SIGNED="$URL"
+      fi
       curl -fSL --retry 3 "$SIGNED" -o "$out"
     '';
   };
+
+  # Pin the in-app version so QQ's updater cannot replace the patched binary.
+  versionConfigScript = writeShellScript "qq-version-config.sh" ''
+    set -euo pipefail
+
+    if [[ -z "''${INTERNAL_VERSION:-}" ]]; then
+      echo "INTERNAL_VERSION is not set, skipping version config management"
+      exit 0
+    fi
+
+    CONFIG_PATH="''${XDG_CONFIG_HOME:-$HOME/.config}/QQ/versions/config.json"
+    CONFIG_DIR="$(dirname "$CONFIG_PATH")"
+
+    if [[ ! -f "$CONFIG_PATH" ]]; then
+      mkdir -p "$CONFIG_DIR"
+    else
+      baseVersion=$(sed -n 's/.*"baseVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$CONFIG_PATH")
+      currentVersion=$(sed -n 's/.*"curVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$CONFIG_PATH")
+
+      if [[ "$baseVersion" == "$INTERNAL_VERSION" && "$currentVersion" == "$INTERNAL_VERSION" ]]; then
+        echo "Version config file already up to date"
+        if [[ -w "$CONFIG_PATH" ]]; then
+          chmod u-w "$CONFIG_PATH"
+        fi
+        exit 0
+      fi
+
+      if [[ ! -w "$CONFIG_PATH" ]]; then
+        chmod u+w "$CONFIG_PATH"
+      fi
+    fi
+
+    cat > "$CONFIG_PATH" <<EOF
+    {
+      "_comment": "Managed by the Nix package to disable in-app auto updates; do not edit. Set disableAutoUpdate = false to opt out.",
+      "baseVersion": "$INTERNAL_VERSION",
+      "curVersion": "$INTERNAL_VERSION",
+      "buildId": "''${INTERNAL_VERSION##*-}"
+    }
+    EOF
+
+    chmod u-w "$CONFIG_PATH"
+  '';
 
   passthru = {
     updateScript = ./update.sh;
@@ -81,6 +129,7 @@ let
     license = lib.licenses.unfree;
     sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
     maintainers = with lib.maintainers; [ lonerOrz ];
+    mainProgram = "qq";
   };
 in
 
@@ -98,7 +147,6 @@ if stdenv.hostPlatform.isDarwin then
     sourceRoot = ".";
 
     installPhase = ''
-
       runHook preInstall
       mkdir -p $out/Applications
       cp -a QQ.app $out/Applications
@@ -130,29 +178,30 @@ else
       glib
       gtk3
       libdrm
-      libpulseaudio
+      libgbm
       libgcrypt
       libkrb5
-      libgbm
+      libpulseaudio
       nss
-      libXdamage
+      libxdamage
       libssh2
     ];
 
     dontWrapGApps = true;
 
     runtimeDependencies = map lib.getLib [
-      systemd
+      systemdLibs
       libkrb5
     ];
 
     installPhase = ''
-
       runHook preInstall
+
       mkdir -p $out/bin
       cp -r opt $out/opt
       cp -r usr/share $out/share
 
+      # Remove bundled libssh2 copies that conflict with the system one.
       rm -f $out/opt/QQ/resources/app/libssh2.so.1
       rm -f $out/opt/QQ/resources/app/avsdk/bugly/libssh2.so.1
 
@@ -161,13 +210,6 @@ else
         --replace-fail "/usr/share" "$out/share"
 
       makeShellWrapper $out/opt/QQ/qq $out/bin/qq \
-        --run 'REAL_HOME=$HOME' \
-        --run 'TMP_HOME=$(mktemp -d -t qq-home.XXXXXX)' \
-        --run 'export HOME=$TMP_HOME' \
-        --run 'export XDG_CONFIG_HOME=$REAL_HOME/.config' \
-        --run 'export XDG_CACHE_HOME=$REAL_HOME/.cache' \
-        --run 'export XDG_DATA_HOME=$REAL_HOME/.local/share' \
-        --run 'trap "rm -rf $TMP_HOME" EXIT' \
         --prefix XDG_DATA_DIRS : "$GSETTINGS_SCHEMAS_PATH" \
         --prefix LD_LIBRARY_PATH : "$out/opt/QQ/resources/app/sharp-lib" \
         --prefix LD_PRELOAD : "${lib.makeLibraryPath [ libssh2 ]}/libssh2.so.1" \
@@ -177,11 +219,15 @@ else
             libuuid
           ]
         }" \
-        --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
+        --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true --wayland-text-input-version=3}}" \
         ${
           lib.optionalString (commandLineArgs != "") "--add-flags ${lib.escapeShellArg commandLineArgs}"
         } \
-        "''${gappsWrapperArgs[@]}"
+        "''${gappsWrapperArgs[@]}" \
+        ${lib.optionalString disableAutoUpdate ''
+          --set INTERNAL_VERSION "$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' $out/opt/QQ/resources/app/package.json)" \
+          --run '${versionConfigScript} || true'
+        ''}
 
       ln -s ${lib.getLib libayatana-appindicator}/lib/libayatana-appindicator3.so.1 \
         $out/opt/QQ/libappindicator3.so

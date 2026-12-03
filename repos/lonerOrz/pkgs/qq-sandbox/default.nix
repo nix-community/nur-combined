@@ -89,7 +89,7 @@ let
             ln -s "$entry" "$fontOut/$name"
           done
 
-          ${lib.optionalString (replaceBundledFonts && file != null) ''
+          ${lib.optionalString replaceBundledFonts ''
             replace_fonts() {
               local source="$1"
               local name
@@ -104,15 +104,17 @@ let
 
             replace_fonts \
               "${nixpakApp.fonts.emojiNoAscii}/share/fonts/noto/NotoColorEmoji.ttf" \
-              AppleColorEmoji.ttf \
-              AppleColorEmoji-fix.ttf
+              ColorEmoji.ttf \
+              ColorEmoji-fix.ttf
 
-            replace_fonts \
-              "${file}" \
-              DIN-Medium.ttf \
-              DIN-Regular.ttf \
-              DINNextLTPro-QQ.ttf \
-              DINNextLTPro.ttf
+            ${lib.optionalString (file != null) ''
+              replace_fonts \
+                "${file}" \
+                DIN-Medium.ttf \
+                DIN-Regular.ttf \
+                DINNextLTPro-QQ.ttf \
+                DINNextLTPro.ttf
+            ''}
           ''}
 
           # Keep the upstream launcher outside bin so NixPak does not rewrite it.

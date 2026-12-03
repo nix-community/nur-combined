@@ -52,7 +52,7 @@ echo "Downloading npm package and generating package-lock.json..."
 tmp_dir=$(mktemp -d)
 cd "$tmp_dir"
 npm pack "@google/gemini-cli@$latest_version" >/dev/null 2>&1
-tarball_name="google-gemini-cli-${latest_version}.tgz"
+tarball_name=$(ls *.tgz) # 自动获取生成的 tarball 名称
 tar -xzf "$tarball_name"
 
 cd package
@@ -75,9 +75,8 @@ echo "npmDeps hash: $npmdeps_hash"
 # Updating default.nix
 echo "Updating default.nix..."
 sed -i "s|version = \".*\";|version = \"$latest_version\";|" "$package_file"
-sed -i -E "s|url = \".*\";|url = \"$tarball_url\";|" "$package_file"
 sed -i -E "s|srcHash = \"[^\"]+\";|srcHash = \"$tarball_hash\";|" "$package_file"
-sed -i -E "s|npmDepsHash = \"sha256-[^\"]+\";|npmDepsHash = \"$npmdeps_hash\";|" "$package_file"
+sed -i -E "s|npmDepsHash = \"[^\"]+\";|npmDepsHash = \"$npmdeps_hash\";|" "$package_file"
 
 echo "✅ Update completed successfully!"
 if [ "$latest_version" = "$current_version" ]; then
