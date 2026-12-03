@@ -4,7 +4,7 @@
     "feed": "https://releases.1password.com/developers/cli/index.xml",
     "title": "1Password CLI (?P<version>[0-9]+[.][0-9]+[.][0-9]+)"
   },
-  "version": "2.42.0",
+  "version": "2.43.0",
   "url": "https://cache.agilebits.com/dist/1P/op2/pkg/v{version}/op_{arch}_v{version}.zip",
   "arch": {
     "aarch64-darwin": "darwin_arm64",
@@ -13,9 +13,9 @@
     "aarch64-linux": "linux_arm64"
   },
   "hash": {
-    "aarch64-darwin": "sha256-IW6GxttJHHUsy3gZs7GFHMhFbqAVoffIpY3RA+8KR04=",
-    "x86_64-darwin": "sha256-kXsNK0HePZQ7tlYjMSdcQ8S1Ja9rAD6t4GJIkF3dYrA=",
-    "x86_64-linux": "sha256-Jh/jhEpD5+g6PYXoqfNkEXKUNqHTrdHcfdRsu87r6eU=",
-    "aarch64-linux": "sha256-5Ww3n6uvs5POaZJY5IRpSr5GSHD7QfNc4bXD8XhoumE="
+    "aarch64-darwin": "sha256-2qPVj9IIUqQGB8Hw97ThzJgsJm4IlFaNesP9yOcLmj4=",
+    "x86_64-darwin": "sha256-bKgzlW/Bp/h+lX+UKFVXIF+X4M10G8C9jjzJ5g8k6n4=",
+    "x86_64-linux": "sha256-v4YYvENdRPAkRZ8xx+bFX3SX3MTwXK8BaMWe3R+sx1E=",
+    "aarch64-linux": "sha256-HDRrh2edqOlFegoolVAcWjuSifAPO/39/f/Uhe3fmFc="
   }
 }
