@@ -14,42 +14,61 @@ index b85b4cd..c206dca 100644
      let without_login_changed =
          merged.codex_proxy_without_official_login != existing.codex_proxy_without_official_login;
 diff --git a/src-tauri/src/settings.rs b/src-tauri/src/settings.rs
-index 2a0e8f8..c48d636 100644
+index 2a0e8f8..990b361 100644
 --- a/src-tauri/src/settings.rs
 +++ b/src-tauri/src/settings.rs
-@@ -552,6 +552,9 @@ pub struct AppSettings {
+@@ -24,6 +24,10 @@ fn default_true() -> bool {
+     true
+ }
+
++fn default_linux_quick_panel_enabled() -> bool {
++    @linuxQuickPanelDefault@
++}
++
+ /// 主页面显示的应用配置
+ #[derive(Debug, Clone, Serialize, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+@@ -552,6 +556,9 @@ pub struct AppSettings {
      /// 默认关：用托盘面板，想要原生菜单在设置里换回。
      #[serde(default)]
      pub native_tray_menu: bool,
 +    /// Show the Quick Panel entry in the Linux tray menu.
-+    #[serde(default = "default_true")]
++    #[serde(default = "default_linux_quick_panel_enabled")]
 +    pub linux_quick_panel_enabled: bool,
      /// Keep Codex ChatGPT login material in auth.json when switching to third-party providers.
      /// Opt-in: defaults to false so third-party switches cleanly overwrite auth.json.
      #[serde(default)]
-@@ -772,6 +775,7 @@ impl Default for AppSettings {
+@@ -772,6 +779,7 @@ impl Default for AppSettings {
              check_tool_updates_on_startup: false,
              auto_update_enabled: false,
              native_tray_menu: false,
-+            linux_quick_panel_enabled: true,
++            linux_quick_panel_enabled: default_linux_quick_panel_enabled(),
              preserve_codex_official_auth_on_switch: false,
              codex_quota_protection: CodexQuotaProtection::default(),
              codex_proxy_without_official_login: false,
-@@ -1899,6 +1903,19 @@ mod tests {
+@@ -1899,6 +1907,27 @@ mod tests {
          assert!(menu.native_tray_menu);
      }
 
 +    #[test]
-+    fn linux_quick_panel_defaults_on_and_keeps_a_saved_choice() {
-+        assert!(AppSettings::default().linux_quick_panel_enabled);
++    fn linux_quick_panel_uses_the_package_default_and_keeps_a_saved_choice() {
++        let expected_default = @linuxQuickPanelDefault@;
++        assert_eq!(
++            AppSettings::default().linux_quick_panel_enabled,
++            expected_default
++        );
 +        let old_settings: AppSettings = serde_json::from_str("{}").unwrap();
-+        assert!(old_settings.linux_quick_panel_enabled);
-+        let disabled: AppSettings =
-+            serde_json::from_str(r#"{"linuxQuickPanelEnabled":false}"#).unwrap();
-+        assert!(!disabled.linux_quick_panel_enabled);
-+        let saved = serde_json::to_string(&disabled).unwrap();
-+        let reloaded: AppSettings = serde_json::from_str(&saved).unwrap();
-+        assert!(!reloaded.linux_quick_panel_enabled);
++        assert_eq!(old_settings.linux_quick_panel_enabled, expected_default);
++
++        for enabled in [true, false] {
++            let settings: AppSettings =
++                serde_json::from_value(serde_json::json!({ "linuxQuickPanelEnabled": enabled }))
++                    .unwrap();
++            assert_eq!(settings.linux_quick_panel_enabled, enabled);
++            let saved = serde_json::to_string(&settings).unwrap();
++            let reloaded: AppSettings = serde_json::from_str(&saved).unwrap();
++            assert_eq!(reloaded.linux_quick_panel_enabled, enabled);
++        }
 +    }
 +
      #[test]
@@ -87,7 +106,7 @@ index fcb674b..f7daaf0 100644
          return;
      };
 diff --git a/src/components/settings/sections/GeneralSection.tsx b/src/components/settings/sections/GeneralSection.tsx
-index a2a3053..ce77a66 100644
+index a2a3053..af9d2e4 100644
 --- a/src/components/settings/sections/GeneralSection.tsx
 +++ b/src/components/settings/sections/GeneralSection.tsx
 @@ -262,8 +262,19 @@ export function GeneralSection({
@@ -103,7 +122,7 @@ index a2a3053..ce77a66 100644
 +                title: t("settings.general.linuxQuickPanel"),
 +                body: t("settings.general.linuxQuickPanelHelp"),
 +              }}
-+              checked={settings.linuxQuickPanelEnabled ?? true}
++              checked={settings.linuxQuickPanelEnabled ?? @linuxQuickPanelDefault@}
 +              onCheckedChange={(value) =>
 +                void onAutoSave({ linuxQuickPanelEnabled: value })
 +              }
@@ -217,29 +236,30 @@ index be23ac8..22b58fe 100644
        "trayStyleMenu": "菜单",
        "trayStyleHelp": "点托盘图标时弹出什么（Windows 上左键始终打开主界面，右键弹出所选样式）。面板：各应用在用的供应商、额度和用量，可以搜索、切换。菜单：系统原生菜单。切换后立即生效。",
 diff --git a/src/types.ts b/src/types.ts
-index 02b2829..7e65022 100644
+index 02b2829..3e431ab 100644
 --- a/src/types.ts
 +++ b/src/types.ts
 @@ -447,6 +447,8 @@ export interface Settings {
    autoUpdateEnabled?: boolean;
    // 点托盘图标出原生菜单，不出托盘面板（macOS / Windows；Linux 一律原生菜单；默认关，没写过视为关，即用托盘面板）
    nativeTrayMenu?: boolean;
-+  // Show the Quick Panel entry in the Linux tray menu (on by default).
++  // Show the Quick Panel entry in the Linux tray menu.
 +  linuxQuickPanelEnabled?: boolean;
    // Preserve Codex ChatGPT login in auth.json when switching third-party providers
    preserveCodexOfficialAuthOnSwitch?: boolean;
    codexQuotaProtection?: {
 diff --git a/tests/components/GeneralSection.trayStyle.test.tsx b/tests/components/GeneralSection.trayStyle.test.tsx
-index d09dac6..f6cd133 100644
+index d09dac6..bb6e197 100644
 --- a/tests/components/GeneralSection.trayStyle.test.tsx
 +++ b/tests/components/GeneralSection.trayStyle.test.tsx
-@@ -76,4 +76,24 @@ describe("GeneralSection tray style", () => {
+@@ -76,4 +76,25 @@ describe("GeneralSection tray style", () => {
        screen.queryByRole("group", { name: "settings.general.trayStyle" }),
      ).not.toBeInTheDocument();
    });
 +
 +  it.each([
-+    { saved: undefined, checked: true },
++    { saved: undefined, checked: @linuxQuickPanelDefault@ },
++    { saved: true, checked: true },
 +    { saved: false, checked: false },
 +  ])(
 +    "toggles the Linux Quick Panel with saved setting $saved",

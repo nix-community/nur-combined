@@ -3,6 +3,7 @@
   rustPlatform,
   fetchFromGitHub,
   fetchPnpmDeps,
+  replaceVars,
   cargo-tauri,
   jq,
   moreutils,
@@ -18,6 +19,7 @@
   sqlite,
   webkitgtk_4_1,
   zstd,
+  enableLinuxQuickPanelByDefault ? true,
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cc-switch";
@@ -31,7 +33,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     tag = "v${finalAttrs.version}";
     hash = "sha256-s+w42UrPBvBL+Tcsm7twp1NR6dVy0RIJUfX8bZmgFLY=";
   };
-  patches = [ ./linux-quick-panel-toggle.patch ];
+  patches = [
+    (replaceVars ./linux-quick-panel-toggle.patch {
+      linuxQuickPanelDefault = lib.boolToString enableLinuxQuickPanelByDefault;
+    })
+  ];
 
   cargoRoot = "src-tauri";
   buildAndTestSubdir = finalAttrs.cargoRoot;
