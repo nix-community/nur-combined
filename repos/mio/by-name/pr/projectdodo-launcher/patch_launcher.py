@@ -89,17 +89,23 @@ replace(
 
 hle = Path("runtime/src/hle_fs.cpp")
 s = hle.read_text()
-old = 'fs::path r = data_root() / "romfs";'
+old = """        fs::path r = data_root() / "romfs";
+        return fs::is_directory(r, ec) ? r : data_root() / "extract" / "romfs";"""
 if old not in s:
     raise SystemExit("RomFS root patch target missing")
 s = s.replace(
     old,
-    'const char* game_root = std::getenv("NX_GAME_ROOT");\n        fs::path root = game_root ? fs::u8path(game_root) : data_root();\n        fs::path r = root / "romfs";',
+    """        const char* game_root = std::getenv("NX_GAME_ROOT");
+        if (game_root) {
+            fs::path prepared = fs::u8path(game_root);
+            if (fs::is_regular_file(prepared / "romfs.pak", ec)) return data_root() / "romfs";
+            fs::path r = prepared / "romfs";
+            return fs::is_directory(r, ec) ? r : prepared / "extract" / "romfs";
+        }
+        fs::path r = data_root() / "romfs";
+        return fs::is_directory(r, ec) ? r : data_root() / "extract" / "romfs";""",
     1,
-).replace('return fs::is_directory(r, ec) ? r : data_root() / "extract" / "romfs";',
-          'return fs::is_directory(r, ec) ? r : root / "extract" / "romfs";', 1)
-if 'fs::path r = data_root() / "romfs";' in s:
-    raise SystemExit("RomFS root patch failed")
+)
 old = 'plat::fopen_utf8(plat::data_root() + "/romfs.pak", "rb")'
 if old not in s:
     raise SystemExit("RomFS archive path patch target missing")
