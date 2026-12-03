@@ -17,17 +17,21 @@
   # Update 3.0.3: the preparation recompiles the game's code as that update has
   # it and refuses the base game's 1.0.0 ExeFS, so both parts of the dump are
   # required. The base game alone is not enough to build.
-  updateNsp ? requireFile {
-    name = "v-animal_crossing_new_horizons_v2228224.nsp";
-    hash = "sha256-T6ll/GngJnxuRzl6fdLIHHhkf6igit37uu4tdFgU4RQ=";
-    message = ''
-      projectdodo also needs update 3.0.3 of Animal Crossing: New Horizons: the
-      preparation refuses the base game's 1.0.0 code. Add the update NSP to the
-      Nix store first:
+  updateNsp ?
+    (requireFile {
+      name = "v-animal_crossing_new_horizons_v2228224.nsp";
+      hash = "sha256-T6ll/GngJnxuRzl6fdLIHHhkf6igit37uu4tdFgU4RQ=";
+      message = ''
+        projectdodo also needs update 3.0.3 of Animal Crossing: New Horizons: the
+        preparation refuses the base game's 1.0.0 code. Add the update NSP to the
+        Nix store first:
 
-        nix-store --add-fixed sha256 /path/to/v-animal_crossing_new_horizons_v2228224.nsp
-    '';
-  },
+          nix-store --add-fixed sha256 /path/to/v-animal_crossing_new_horizons_v2228224.nsp
+      '';
+    }).overrideAttrs
+      (old: {
+        meta = { };
+      }),
 }:
 # The launcher plus the player Nix builds, pinned to the dump above: the launcher
 # extracts it, prepares the game folder and plays it with the bundled player, so
