@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
-"""Best-effort local NSP extraction glue for Project Dodo; all game data stays in user state."""
+"""Best-effort local NSP extraction glue for Project Dodo; all game data stays in user state.
+
+NSPs of games and their updates are read with nstool (LibHac), not hactool: the
+Program NCA of an update is usually a delta (BKTR) over the base game's, and the
+key its ticket holds has to be decrypted to read it. nstool does both with the
+console keys alone (no title.keys and no console to dump them from).
+"""
 
 import argparse
-import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+ACNH_BASE_TITLE_ID = 0x01006F8002326000
+# ACNH's application and patch title IDs differ by the Switch update offset 0x800.
+TITLE_ID_UPDATE_OFFSET = 0x800
 
 
 def run(command):
@@ -19,56 +28,74 @@ def run(command):
     return result.stdout
 
 
-def title_key_map(path):
-    keys = {}
-    if not path.is_file():
-        return keys
-    for line in path.read_text(errors="replace").splitlines():
-        match = re.match(r"\s*([0-9a-fA-F]{32})\s*=\s*([0-9a-fA-F]{32})\s*$", line)
-        if match:
-            keys[match.group(1).lower()] = match.group(2).lower()
-    return keys
+def probe(nstool, keyset, nca, ticket=None, base=None):
+    """The NCA's program id, content type and rights id; nstool prints these from its header."""
+    command = [nstool, "-k", keyset]
+    if ticket:
+        command += ["--tik", ticket]
+    if base:
+        command += ["--basenca", base]
+    result = subprocess.run([*command, nca], text=True, capture_output=True)
+    text = result.stdout + result.stderr
+    program = re.search(r"ProgID:\s+(0x[0-9a-fA-F]+)", text)
+    kind = re.search(r"Content Type:\s+(\w+)", text)
+    rights = re.search(r"RightsId:\s+([0-9A-Fa-f]{32})", text)
+    return (
+        int(program.group(1), 16) if program else None,
+        kind.group(1).lower() if kind else "",
+        rights.group(1).lower() if rights else "",
+    )
 
 
-def nca_info(hactool, keys_file, title_keys, nca):
-    output = run([hactool, "-i", "-k", str(keys_file), "--suppresskeys", str(nca)])
-    title = re.search(r"Title ID:\s*([0-9a-fA-F]{16})", output)
-    kind = re.search(r"Content Type:\s*([A-Za-z]+)", output)
-    rights = re.search(r"Rights ID:\s*([0-9a-fA-F]{32})", output)
-    extra = []
-    if rights and rights.group(1).lower() in title_keys:
-        extra.append(f"--titlekey={title_keys[rights.group(1).lower()]}")
-    return (title.group(1).lower() if title else "", kind.group(1).lower() if kind else "", extra)
-
-
-def extract_container(hactool, keys_file, title_keys, nsp, destination):
+def unpack(nstool, keyset, nsp, destination):
     destination.mkdir(parents=True, exist_ok=True)
-    run([hactool, "-t", "pfs0", "-k", str(keys_file), "--suppresskeys", f"--outdir={destination}", str(nsp)])
-    candidates = []
-    for nca in destination.rglob("*.nca"):
-        try:
-            title, kind, extra = nca_info(hactool, keys_file, title_keys, nca)
-        except RuntimeError:
+    run([nstool, "-k", keyset, "-t", "pfs0", "-x", str(destination), str(nsp)])
+    return sorted(destination.glob("*.nca")), sorted(destination.glob("*.tik"))
+
+
+def program_nca(nstool, keyset, ncas, tickets):
+    """ACNH's Program NCA, read with the ticket that matches it when it has one.
+
+    An update's Program NCA keeps the application's program id; only its rights
+    id names the update (application | 0x800), so both are compared with the
+    update offset masked out.
+    """
+    for nca in ncas:
+        ids, kind, rights = None, "", ""
+        for ticket in [None, *tickets]:
+            ids, kind, rights = probe(nstool, keyset, nca, ticket)
+            if kind == "program":
+                break
+        if kind != "program":
             continue
-        if title and kind == "program":
-            candidates.append((title, nca, extra))
-    if not candidates:
-        raise RuntimeError(f"No readable Program NCA found in {nsp}; check that the supplied keys match this dump.")
-    return candidates
+        named = [value for value in (ids, int(rights[:16], 16) if rights else None) if value is not None]
+        if any(value & ~TITLE_ID_UPDATE_OFFSET == ACNH_BASE_TITLE_ID for value in named):
+            ticket = next((t for t in tickets if t.name.lower().startswith(rights)), None) if rights else None
+            return nca, (str(ticket) if ticket else None)
+    return None, None
+
+
+def extract(nstool, keyset, nca, ticket, base, out):
+    command = [nstool, "-k", keyset]
+    if ticket:
+        command += ["--tik", ticket]
+    if base:
+        command += ["--basenca", base]
+    run([*command, "-x", "/0", str(out / "exefs"), str(nca)])
+    run([*command, "-x", "/1", str(out / "romfs"), str(nca)])
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", required=True, type=Path)
     parser.add_argument("--update", type=Path)
-    parser.add_argument("--keys", required=True, type=Path, help="prod.keys file or a directory containing prod.keys and title.keys")
+    parser.add_argument("--keys", required=True, type=Path, help="prod.keys file or a directory containing it")
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--hactool", default="hactool")
+    parser.add_argument("--nstool", default="nstool")
     args = parser.parse_args()
 
-    keys_file = args.keys / "prod.keys" if args.keys.is_dir() else args.keys
-    title_file = (args.keys / "title.keys") if args.keys.is_dir() else args.keys.with_name("title.keys")
-    if not args.base.is_file() or not keys_file.is_file():
+    keyset = args.keys / "prod.keys" if args.keys.is_dir() else args.keys
+    if not args.base.is_file() or not keyset.is_file():
         raise RuntimeError("The base NSP and prod.keys must both be readable files.")
     if args.update and not args.update.is_file():
         raise RuntimeError("The update NSP must be a readable file.")
@@ -76,7 +103,7 @@ def main():
     stamp = args.out / ".projectdodo-inputs"
     signature = "\n".join(
         f"{p.resolve()}:{p.stat().st_size}:{p.stat().st_mtime_ns}"
-        for p in (args.base, args.update, keys_file, title_file)
+        for p in (args.base, args.update, keyset)
         if p is not None and p.exists()
     )
     if (args.out / "exefs" / "main").is_file() and (args.out / "romfs").is_dir() and stamp.is_file() and stamp.read_text() == signature:
@@ -84,44 +111,38 @@ def main():
         return
 
     shutil.rmtree(args.out, ignore_errors=True)
-    args.out.mkdir(parents=True)
-    title_keys = title_key_map(title_file)
+    (args.out / "exefs").mkdir(parents=True)
+    (args.out / "romfs").mkdir(parents=True)
+
     with tempfile.TemporaryDirectory(prefix="projectdodo-nsp-") as temporary:
         work = Path(temporary)
-        base = extract_container(args.hactool, keys_file, title_keys, args.base, work / "base")
-        # ACNH's application and patch title IDs differ by the Switch update offset 0x800.
-        base_id = 0x01006F8002326000
-        base_program = next((item for item in base if int(item[0], 16) & ~0x800 == base_id), None)
-        if base_program is None:
-            raise RuntimeError("The base NSP does not contain Animal Crossing: New Horizons (title ID 01006F8002326000).")
-        selected = base_program[1]
-        options = list(base_program[2])
+        base_ncas, base_tickets = unpack(args.nstool, keyset, args.base, work / "base")
+        base_nca, base_ticket = program_nca(args.nstool, keyset, base_ncas, base_tickets)
+        if base_nca is None:
+            raise RuntimeError(
+                f"The base NSP does not contain Animal Crossing: New Horizons (title ID {ACNH_BASE_TITLE_ID:016x});"
+                " check that prod.keys matches this dump."
+            )
+
         if args.update:
-            updates = extract_container(args.hactool, keys_file, title_keys, args.update, work / "update")
-            update = next((item for item in updates if int(item[0], 16) & ~0x800 == base_id), None)
-            if update is None:
-                raise RuntimeError("No update Program NCA matching the base NSP was found.")
-            selected = update[1]
-            options = update[2]
-            options.extend([f"--basenca={base_program[1]}"])
-        run([
-            args.hactool,
-            "-k", str(keys_file),
-            "--suppresskeys",
-            *options,
-            f"--exefsdir={args.out / 'exefs'}",
-            f"--romfsdir={args.out / 'romfs'}",
-            str(selected),
-        ])
-    if not (args.out / "exefs" / "main").is_file() or not (args.out / "romfs").is_dir():
-        raise RuntimeError("hactool finished, but did not produce the exefs/main and romfs layout Project Dodo expects.")
+            update_ncas, update_tickets = unpack(args.nstool, keyset, args.update, work / "update")
+            update_nca, update_ticket = program_nca(args.nstool, keyset, update_ncas, update_tickets)
+            if update_nca is None:
+                raise RuntimeError(
+                    "The update NSP has no Program NCA for Animal Crossing: New Horizons"
+                    f" (title ID {ACNH_BASE_TITLE_ID + TITLE_ID_UPDATE_OFFSET:016x}); check that prod.keys matches this dump."
+                )
+            # The update's NCA is a delta over the base game's: nstool applies it
+            # to that one, so the folders extracted are the whole game as updated.
+            extract(args.nstool, keyset, update_nca, update_ticket, base_nca, args.out)
+        else:
+            extract(args.nstool, keyset, base_nca, base_ticket, None, args.out)
+
+    if not (args.out / "exefs" / "main").is_file() or not any((args.out / "romfs").iterdir()):
+        raise RuntimeError("nstool finished, but did not produce the exefs/main and romfs layout Project Dodo expects.")
     stamp.write_text(signature)
     print(args.out)
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (OSError, RuntimeError) as error:
-        print(f"Project Dodo NSP extraction: {error}", file=sys.stderr)
-        sys.exit(1)
+    sys.exit(main())

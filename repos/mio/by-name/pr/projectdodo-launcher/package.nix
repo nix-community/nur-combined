@@ -23,15 +23,18 @@
   which,
   nix,
   nixfmt,
-  hactool,
+  nstool,
   writeShellApplication,
   buildDotnetModule,
   dotnetCorePackages,
   patch,
-  # Set by projectdodo, which is always built against the dump it pins:
-  #   game = { baseNsp; keys; updateNsp ? null; }
-  # A launcher on its own has no dump; it extracts nothing by default and
-  # prepares the game folder from files the player picks.
+  # The dump to prepare the game folder from, during the build:
+  #   game = { baseNsp; keys; updateNsp; }
+  # projectdodo sets it (there is no variant without one, so its game folder is
+  # ready when installed); null updateNsp refuses the build, because the
+  # preparation recompiles the code as update 3.0.3 has it. A launcher on its own
+  # leaves game null: it extracts nothing by default and prepares the folder from
+  # files the player picks.
   game ? null,
   # The player built by Nix (upstream's release player, which runs the game
   # folder's library) instead of one compiled on the player's machine.
@@ -183,7 +186,9 @@ stdenv.mkDerivation (finalAttrs: {
     zstd
     unzip
     which
-  ];
+  ]
+  # Reading the dump the package pins, when it prepares the game folder here.
+  ++ lib.optionals (game != null) [ nstool ];
 
   buildInputs = [
     sdl3
@@ -225,6 +230,37 @@ stdenv.mkDerivation (finalAttrs: {
   buildPhase = ''
     runHook preBuild
     cmake --build . --target acnhrecomp_launcher acnh_prepare ${lib.optionalString withPlayer "acnh"}
+        ${lib.optionalString (game != null) (
+          if game.updateNsp == null then
+            ''
+              echo "projectdodo: the game folder is prepared from the base game plus update 3.0.3, which is not set. Pass updateNsp = <the update NSP>, added with: nix-store --add-fixed sha256 /path/to/AnimalCrossing-update.nsp" >&2
+              exit 1
+            ''
+          else
+            ''
+              # The dump is read and its game folder prepared here, by the same
+              # preparation the launcher runs (acnh_prepare): the package then carries
+              # a folder the bundled player starts from, and nothing is compiled at
+              # first run. This is the long part of the build (the recompiler and zig),
+              # and it is why the dump is an input.
+              mkdir -p dumps
+              python3 ${./extract_nsp.py} \
+                --base ${toString game.baseNsp} \
+                --update ${toString game.updateNsp} \
+                --keys ${toString game.keys} \
+                --out dumps
+              # The prepared folder is written into $out: the preparation
+              # refuses game data anywhere in the repository tree except
+              # private/ (tools/maxwell/containers.py: output_allowed), and
+              # an install folder is a legitimate destination.
+              ./acnh_prepare dumps \
+                --out "$out/share/projectdodo/game" \
+                --platforms this \
+                --zig ${tools}/tools/zig/zig \
+                --shader-tool ${tools}/tools/shaders/spirv_harness
+              rm -rf dumps
+            ''
+        )}
     runHook postBuild
   '';
 
@@ -288,6 +324,12 @@ stdenv.mkDerivation (finalAttrs: {
       # 5 CPU-hour compile never runs.
       install -Dm755 acnh "$out/libexec/acnh"
     ''}
+    ${lib.optionalString (game != null) ''
+      # The game folder the build prepared (romfs.pak, the shaders, the game
+      # library) was written straight into $out/share/projectdodo/game above:
+      # what the player starts from.
+      test -f "$out/share/projectdodo/game/romfs.pak"
+    ''}
     makeWrapper "$out/libexec/acnhrecomp_launcher" "$out/bin/acnhrecomp" \
       ${lib.escapeShellArgs finalAttrs.wrapperFlags} \
       --run '
@@ -300,29 +342,29 @@ stdenv.mkDerivation (finalAttrs: {
         # (libexec/tools, installed above): no NX_LAUNCHER_ZIG or
         # NX_LAUNCHER_SHADER_TOOL needed, and setting them here would point
         # them away from it.
-        if [[ -n "''${PROJECTDODO_BASE_NSP:-}" ]]; then
-          : "''${PROJECTDODO_KEYS:?Set PROJECTDODO_KEYS to prod.keys or its containing directory}"
-          game="$state/nsp-extracted"
-          args=(--base "$PROJECTDODO_BASE_NSP" --keys "$PROJECTDODO_KEYS" --out "$game")
-          if [[ -n "''${PROJECTDODO_UPDATE_NSP:-}" ]]; then
-            args+=(--update "$PROJECTDODO_UPDATE_NSP")
+        ${lib.optionalString (game == null) ''
+          if [[ -n "''${PROJECTDODO_BASE_NSP:-}" ]]; then
+            : "''${PROJECTDODO_KEYS:?Set PROJECTDODO_KEYS to prod.keys or its containing directory}"
+            extracted="$state/nsp-extracted"
+            args=(--base "$PROJECTDODO_BASE_NSP" --keys "$PROJECTDODO_KEYS" --out "$extracted")
+            if [[ -n "''${PROJECTDODO_UPDATE_NSP:-}" ]]; then
+              args+=(--update "$PROJECTDODO_UPDATE_NSP")
+            fi
+            python3 ${./extract_nsp.py} "''${args[@]}"
+            export NX_LAUNCHER_PAGE=prepare
+            export NX_LAUNCHER_PREPARE_IN="$extracted"
           fi
-          python3 ${./extract_nsp.py} "''${args[@]}"
-          export NX_LAUNCHER_PAGE=prepare
-          export NX_LAUNCHER_PREPARE_IN="$game"
-        fi
+        ''}
+        ${lib.optionalString (game != null) ''
+          # projectdodo: the build prepared the game folder from its dump, so the
+          # launcher starts with that one chosen (launcher.ini lives in the state
+          # copy, so the choice can still be changed in the app).
+          if [[ ! -f "$state/launcher.ini" ]]; then
+            printf 'files.game=%s\n' "${placeholder "out"}/share/projectdodo/game" > "$state/launcher.ini"
+          fi
+          export NX_LAUNCHER_INI="$state/launcher.ini"
+        ''}
       ' \
-      ${
-        lib.optionalString (game != null) ''
-          --set-default PROJECTDODO_BASE_NSP ${lib.escapeShellArg (toString game.baseNsp)} \
-          --set-default PROJECTDODO_KEYS ${lib.escapeShellArg (toString game.keys)} \
-        ''
-      } \
-      ${
-        lib.optionalString (game != null && game.updateNsp != null) ''
-          --set-default PROJECTDODO_UPDATE_NSP ${lib.escapeShellArg (toString game.updateNsp)} \
-        ''
-      } \
       --prefix PATH : ${
         lib.makeBinPath [
           python
@@ -338,7 +380,7 @@ stdenv.mkDerivation (finalAttrs: {
           cmake
           ninja
           pkg-config
-          hactool
+          nstool
         ]
       }
 
@@ -363,9 +405,10 @@ stdenv.mkDerivation (finalAttrs: {
     longDescription = ''
       Project Dodo is a native recompilation of Animal Crossing: New Horizons.
       This package builds its launcher and the tools that recompile the game
-      from the user's own dump, staged so the first run needs no network: the
-      game's code and data are produced locally from what the player provides,
-      never included here.
+      from the user's own dump, staged so the first run needs no network.
+      projectdodo goes further and prepares the game folder in the build itself;
+      either way the game's code and data come from what the player provides and
+      are never included here.
     '';
     homepage = "https://github.com/Nycolazs/ProjectDodo";
     changelog = "https://github.com/Nycolazs/ProjectDodo/commits/main";
