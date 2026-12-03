@@ -1868,8 +1868,8 @@
             "url": "https://github.com/minion3665/nurpkgs"
         },
         "mio": {
-            "rev": "7c93e0ec1f642590484133d27b13cf2a7a2451e8",
-            "sha256": "1cahzm4dfbaaymnvy7y2cwaprfp4ag91b47ak1n3x1ms2d2kzfdw",
+            "rev": "7fca4df3707aa04ce0a8d057d8186e4e58f4a1eb",
+            "sha256": "1gni3drs207f9ss2wxgwi40q00l6hs4fmlmwsx5qxdw60f2rwdvc",
             "url": "https://github.com/mio-aotearoa/nurpkgs"
         },
         "mirdukkkkk": {
@@ -2533,11 +2533,6 @@
             "rev": "a744f648fc4ed8a8b461f0847e9f800077919881",
             "sha256": "1ryyc11hj9szq9zwl913vd3waiyfass792c0s6c0shpxdmp45rk2",
             "url": "https://github.com/SCOTT-HAMILTON/nur-packages"
-        },
-        "shelvacu": {
-            "rev": "0e1bee8b1e502ce8e81dc9b68949472cd4d876f9",
-            "sha256": "1zasbimhi9xfixilh6w5bjxz5q9nrg5lppb2mf30mai6idyskh7m",
-            "url": "https://git.uninsane.org/shelvacu/nix-stuff"
         },
         "shirok1": {
             "rev": "0eaa764bd3bc0d6212130d89c0f9a9a3ffd81515",
