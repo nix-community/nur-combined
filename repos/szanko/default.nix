@@ -13,6 +13,7 @@ pkgs ? import <nixpkgs> { }
 , pkgs2505 ? pkgs
 , pkgs2511 ? pkgs
 , pkgs2605 ? pkgs
+, pkgs2611 ? pkgs
 , pkgsUnstable ? pkgs
 , cljNix ? null
 }:

@@ -6,26 +6,35 @@
 , nix-update-script
 , pkg-config
 , openssl
+, zstd
+, git
+, cmake
+, libunwind
 }:
 
-rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "redlib";
-  version = "0-unstable-2025-12-04";
+  version = "2026.1123.1";
   src = fetchFromGitHub {
-    owner = "chowder";
+    owner = "Nachtalb";
     repo = "redlib";
-    rev = "42fe41bc4c64690aa91cd1cfecec3bad3438354f";
-    hash = "sha256-iYH5WeQLitDA6unTJoR0+DYQWmTSQd0WRFfwRYvkVHI=";
+    tag = finalAttrs.version;
+    hash = "sha256-3EPuaUAu1TdBoDMqv8gFx9dJKOBHqGzFmpJq3vtCVwU=";
   };
 
-  cargoHash = "sha256-/oSZR/VMYyDTA9b48EXll/FC7UwN0xhA9BtQVwrBoMk=";
+  cargoHash = "sha256-Zkgk7kPWQNPHPaV9NkxLRR0cKbeDJ8eJRcuCH2dsIh0=";
 
   nativeBuildInputs = [
     pkg-config
+    git
+    cmake
+    rustPlatform.bindgenHook
   ];
 
   buildInputs = [
     openssl
+    zstd
+    libunwind
   ];
 
   postInstall = ''
@@ -64,8 +73,12 @@ rustPlatform.buildRustPackage {
     "--skip=test_oauth_client_refresh"
     "--skip=test_oauth_token_exists"
     "--skip=test_oauth_headers_len"
-    "--skip=oauth::test_generic_web_backend"
-    "--skip=oauth::test_mobile_spoof_backend"
+    "--skip=oauth::tests::test_generic_web_backend"
+    "--skip=oauth::tests::test_mobile_spoof_backend"
+
+    # backends/live_tests.rs: every test calls Reddit directly
+    # (no network in the Nix sandbox).
+    "--skip=backends::live_tests::"
   ];
 
   env = {
@@ -87,4 +100,4 @@ rustPlatform.buildRustPackage {
       szanko
     ];
   };
-}
+})

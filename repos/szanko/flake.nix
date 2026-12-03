@@ -6,8 +6,9 @@
     nixpkgs-2505.url = "github:nixos/nixpkgs/nixos-25.05"; 
     nixpkgs-2511.url = "github:nixos/nixpkgs/nixos-25.11"; 
     nixpkgs-2605.url = "github:nixos/nixpkgs/nixos-26.05"; 
+    nixpkgs-2611.url = "github:nixos/nixpkgs/nixos-26.11"; 
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05"; 
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11"; 
     pnpm2nix-nzbr = {
       url = "github:nzbr/pnpm2nix-nzbr";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -15,7 +16,7 @@
 
     clj-nix.url = "github:jlesquembre/clj-nix";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-2311, nixpkgs-2411, nixpkgs-2505, nixpkgs-2511, nixpkgs-2605, pnpm2nix-nzbr, clj-nix, ... }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-2311, nixpkgs-2411, nixpkgs-2505, nixpkgs-2511, nixpkgs-2605, nixpkgs-2611, pnpm2nix-nzbr, clj-nix, ... }:
     let
       forAllSystems = nixpkgs.lib.genAttrs nixpkgs.lib.systems.flakeExposed;
     in
@@ -35,9 +36,10 @@
           pkgs2505 = import nixpkgs-2505 { inherit system; };
           pkgs2511 = import nixpkgs-2511 { inherit system; };
           pkgs2605 = import nixpkgs-2605 { inherit system; };
+          pkgs2611 = import nixpkgs-2611 { inherit system; };
         in
           import ./default.nix {
-            inherit pkgs pkgs2311 pkgs2411 pkgs2505 pkgs2511 pkgs2605 pkgsUnstable;
+            inherit pkgs pkgs2311 pkgs2411 pkgs2505 pkgs2511 pkgs2605 pkgs2611 pkgsUnstable;
             cljNix = clj-nix;
       });
       packages = forAllSystems (system: nixpkgs.lib.filterAttrs (_: v: nixpkgs.lib.isDerivation v) self.legacyPackages.${system});
