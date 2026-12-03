@@ -1,0 +1,58 @@
+--- a/native/guest/raven-crt/ucrtbase_msvcrt.c
++++ b/native/guest/raven-crt/ucrtbase_msvcrt.c
+@@ -20,6 +20,10 @@
+ /* The command line, which the startup code of older programs reads straight from these variables. */
+ CRT char *_acmdln;
+ CRT wchar_t *_wcmdln;
++CRT wchar_t **__p__wcmdln(void) { return &_wcmdln; }
++
++#undef __isascii
++CRT int __isascii(int character) { return (unsigned)character < 0x80; }
+ 
+ static void msvcrt_attach(void)
+ {
+--- a/native/guest/raven-crt/ucrtbase_more.c
++++ b/native/guest/raven-crt/ucrtbase_more.c
+@@ -678,6 +678,42 @@
+ 	}
+ 	fill_found(out, &data);
+ 	return 0;
++}
++
++/* The 64i32 variants use 64-bit timestamps and a 32-bit file size. */
++typedef struct {
++	unsigned attributes;
++	long long created, accessed, written;
++	unsigned size;
++	wchar_t name[260];
++} RavenFindWide64i32;
++
++static void copy_found64i32(RavenFindWide64i32 *out, const RavenFindWide *found)
++{
++	out->attributes = found->attributes;
++	out->created = found->created;
++	out->accessed = found->accessed;
++	out->written = found->written;
++	out->size = (unsigned)found->size;
++	memcpy(out->name, found->name, sizeof out->name);
++}
++
++CRT intptr_t _wfindfirst64i32(const wchar_t *pattern, RavenFindWide64i32 *out)
++{
++	RavenFindWide found;
++	intptr_t search = _wfindfirst64(pattern, &found);
++	if (search != -1)
++		copy_found64i32(out, &found);
++	return search;
++}
++
++CRT int _wfindnext64i32(intptr_t search, RavenFindWide64i32 *out)
++{
++	RavenFindWide found;
++	int result = _wfindnext64(search, &found);
++	if (!result)
++		copy_found64i32(out, &found);
++	return result;
+ }
+ 
+ CRT int _findclose(intptr_t search) { return FindClose((HANDLE)search) ? 0 : (set_errno(9), -1); }

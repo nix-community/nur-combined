@@ -3,50 +3,23 @@
   stdenv,
   pkgs,
   raven,
-  fetchurl,
+  pkgsCross,
+  wineWow64Packages,
   copyDesktopItems,
   makeDesktopItem,
-  unzip,
   writeShellScriptBin,
   testers,
 }:
 
-# Raven is tested against the official MSVC Notepad++ builds (installer/portable).
-# Our MinGW PE currently fails under Raven (msvcrt.dll!__wargv), so this variant
-# ships the upstream portable x64 zip and launches it with raven.
 let
   pname = "notepad-plus-plus-raven";
-  version = "8.9.9.1";
-
-  notepadppPortable = stdenv.mkDerivation {
-    pname = "notepadpp-portable";
-    inherit version;
-
-    src = fetchurl {
-      url = "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v${version}/npp.${version}.portable.x64.zip";
-      hash = "sha256-y876NGd+EP5t0ZgC99azuYYM1t5ir+qudoDgnFG0d3k=";
-    };
-
-    nativeBuildInputs = [ unzip ];
-
-    dontConfigure = true;
-    dontBuild = true;
-
-    unpackPhase = ''
-      runHook preUnpack
-      unzip -q "$src" -d source
-      runHook postUnpack
-    '';
-
-    installPhase = ''
-      runHook preInstall
-      mkdir -p "$out"
-      cp -a source/. "$out/"
-      # Prefer AppData inside the Raven prefix over portable local conf.
-      rm -f "$out/doLocalConf.xml"
-      runHook postInstall
-    '';
+  notepadppWindows = pkgs.callPackage ../notepad-plus-plus/windows.nix {
+    inherit pkgsCross;
+    # Raven's UCRT supports wide-argument startup via __p___wargv.
+    mingwStdenv = pkgsCross.mingw-ucrt-x86_64.stdenv;
+    wine = wineWow64Packages.full;
   };
+  inherit (notepadppWindows) version;
 
   launcher = writeShellScriptBin pname ''
     set -euo pipefail
@@ -55,11 +28,13 @@ let
     marker="$RAVEN_PREFIX/.notepadpp-installed"
     app="$appdir/notepad++.exe"
 
-    if [ ! -e "$marker" ]; then
+    if [ "$(cat "$marker" 2>/dev/null || true)" != ${notepadppWindows} ] || [ ! -f "$app" ]; then
       mkdir -p "$appdir"
       echo "Staging Notepad++ into $RAVEN_PREFIX..."
-      cp -a ${notepadppPortable}/. "$appdir/"
-      touch "$marker"
+      chmod -R u+rwX "$appdir"
+      cp -a ${notepadppWindows}/. "$appdir/"
+      chmod -R u+rwX "$appdir"
+      printf '%s\n' ${notepadppWindows} > "$marker"
     fi
 
     desktop_flag=--desktop=x11
@@ -107,6 +82,7 @@ stdenv.mkDerivation (finalAttrs: {
   passthru.tests.nixos = testers.runNixOSTest (
     import ./test.nix {
       notepad-plus-plus-raven = finalAttrs.finalPackage;
+      inherit notepadppWindows;
       nixpkgsPath = pkgs.path;
     }
   );
@@ -114,12 +90,11 @@ stdenv.mkDerivation (finalAttrs: {
   meta = with lib; {
     mainProgram = pname;
     homepage = "https://notepad-plus-plus.org/";
-    description = "Notepad++ (official Windows build, run with Raven)";
+    description = "Notepad++ (MinGW UCRT source build, run with Raven)";
     longDescription = ''
-      Stages the official Notepad++ portable x64 build into a Raven prefix and
-      launches it with raven --run-process. Raven currently targets the MSVC
-      Windows builds (MinGW PEs need msvcrt exports Raven does not provide yet).
-      Override the prefix with RAVEN_PREFIX.
+      Cross-compiles Notepad++ from source with MinGW-w64 and UCRT, stages it into
+      a Raven prefix, and launches it with Raven. Override the prefix with
+      RAVEN_PREFIX.
     '';
     license = licenses.gpl3Plus;
     maintainers = [ "maydayv7" ];

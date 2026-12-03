@@ -3,11 +3,10 @@
   fetchFromGitHub,
   pkgsCross,
   wine,
+  mingwStdenv ? pkgsCross.mingwW64.stdenv,
 }:
 
 let
-  mingwStdenv = pkgsCross.mingwW64.stdenv;
-
   # Wine's server checks a Mach port in with the bootstrap namespace, which the
   # darwin Nix sandbox denies ("Can't check in server_mach_port"), so no Wine
   # process can start inside it — not even with __darwinAllowLocalNetworking.

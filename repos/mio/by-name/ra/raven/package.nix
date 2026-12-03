@@ -146,6 +146,14 @@ let
       url = "http://www.microsoft.com/pkiops/certs/Microsoft%20Identity%20Verification%20Root%20Certificate%20Authority%202020.crt";
       hash = "sha256-U2fyDHreDivKeQkVBW0Ia3IMM8H6KiZhrPeH4ykuEnA=";
     };
+    VeriSignClass3PublicPrimaryCA-G5 = fetchurl {
+      url = "http://ctldl.windowsupdate.com/msdownload/update/v3/static/trustedr/en/4eb6d578499b1ccf5f581ead56be3d9b6744a5e5.crt";
+      hash = "sha256-ms+rfkPI2IDQayYqlN7u5LRlmYnD0Mrxm69kBeQat98=";
+    };
+    VeriSignUniversalRootCA = fetchurl {
+      url = "http://ctldl.windowsupdate.com/msdownload/update/v3/static/trustedr/en/3679ca35668772304d30a5fb873b0fa77bb70d54.crt";
+      hash = "sha256-I5lWESelcSXejO/qYQ3fL6B4tcgGf06CgpC/uGDoSzw=";
+    };
   };
 
   mingw64 = pkgsCross.mingwW64.buildPackages;
@@ -160,6 +168,7 @@ stdenv.mkDerivation {
   patches = [
     ./skip-fixture-downloads.patch
     ./find-vulkan-registry.patch
+    ./mingw-ucrt-exports.patch
   ];
 
   env.CARGO_NET_OFFLINE = "true";
@@ -220,12 +229,11 @@ stdenv.mkDerivation {
     EOF
 
     # Microsoft code-signing roots (offline; provision-roots.py would download them).
-    cp -v ${rootCerts.MicrosoftRootAuthority} "$components/roots/MicrosoftRootAuthority.crt"
-    cp -v ${rootCerts.MicrosoftRootCert} "$components/roots/MicrosoftRootCert.crt"
-    cp -v ${rootCerts."MicRooCerAut_2010-06-23"} "$components/roots/MicRooCerAut_2010-06-23.crt"
-    cp -v ${rootCerts."MicRooCerAut2011_2011_03_22"} "$components/roots/MicRooCerAut2011_2011_03_22.crt"
-    cp -v ${rootCerts.MicrosoftIdentityVerificationRootCA2020} \
-      "$components/roots/MicrosoftIdentityVerificationRootCA2020.crt"
+    ${lib.concatStringsSep "\n" (
+      lib.mapAttrsToList (name: cert: ''
+        cp -v ${cert} "$components/roots/${name}.crt"
+      '') rootCerts
+    )}
     python3 scripts/provision-roots.py --output "$components/roots"
 
     # DXVK / vkd3d-proton Windows DLLs, plus the source archives backends.json
@@ -303,6 +311,7 @@ stdenv.mkDerivation {
     mkdir -p "$runtime"/{x86,roots,WinMetadata} "$out/bin" "$out/share/raven/graphics"
 
     install -Dm755 native/raven "$runtime/raven"
+    install -Dm755 native/raven-runtime "$runtime/raven-runtime"
     install -Dm755 native/raven-bootstrap "$runtime/raven-bootstrap"
 
     shopt -s nullglob
