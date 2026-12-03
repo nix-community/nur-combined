@@ -1,0 +1,21 @@
+--- a/externals/mesa-kosmickrisp/CMakeLists.txt
++++ b/externals/mesa-kosmickrisp/CMakeLists.txt
+@@ -61,7 +61,9 @@
+     "${MESA_CLC_DIR_TOOLS}/kk_clc"
+     "${MESA_VTN_BINDGEN2_DIR_TOOLS}/mesa_clc"
+     "${MESA_KK_CLC_DIR_TOOLS}/vtn_bindgen2")
++get_filename_component(KK_LLVM_CONFIG_DIR "${KK_LLVM_CONFIG}" DIRECTORY)
+ set(MESA_ENVIRONMENT_TOOLS
++    PATH=${KK_LLVM_CONFIG_DIR}:$ENV{PATH}
+     LLVM_CONFIG=${KK_LLVM_CONFIG})
+ 
+ # Target build configuration
+@@ -83,7 +85,7 @@
+     ${MESA_ICD_FILE_TARGET})
+ set(MESA_ENVIRONMENT_TARGET
+     MACOSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}
+-    PATH=${MESA_CLC_DIR_TOOLS}:${MESA_VTN_BINDGEN2_DIR_TOOLS}:${MESA_KK_CLC_DIR_TOOLS}:$ENV{PATH})
++    PATH=${MESA_CLC_DIR_TOOLS}:${MESA_VTN_BINDGEN2_DIR_TOOLS}:${MESA_KK_CLC_DIR_TOOLS}:${KK_LLVM_CONFIG_DIR}:$ENV{PATH})
+ 
+ # Build native tools for use when compiling.
+ ExternalProject_Add(${MESA_PROJECT_NAME_TOOLS}

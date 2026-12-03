@@ -1,0 +1,11 @@
+--- a/externals/mesa-kosmickrisp/CMakeLists.txt
++++ b/externals/mesa-kosmickrisp/CMakeLists.txt
+@@ -33,4 +33,6 @@
+-find_program(KK_LLVM_CONFIG REQUIRED
+-    NAMES llvm-config
+-    PATHS /opt/homebrew/opt/llvm/bin)
++if (NOT KK_LLVM_CONFIG)
++    find_program(KK_LLVM_CONFIG REQUIRED
++        NAMES llvm-config
++        PATHS /opt/homebrew/opt/llvm/bin)
++endif()

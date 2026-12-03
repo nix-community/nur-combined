@@ -1,0 +1,18 @@
+--- a/externals/ffmpeg-core/CMakeLists.txt
++++ b/externals/ffmpeg-core/CMakeLists.txt
+@@ -35,7 +35,10 @@
+-# Compute current short git commit SHA
+-execute_process(
+-	COMMAND git rev-parse --short HEAD
+-	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+-	OUTPUT_VARIABLE FFMPEG_GIT_SHA
+-	OUTPUT_STRIP_TRAILING_WHITESPACE)
++# The source archive used by Nix has no Git metadata. Let the package provide
++# the submodule revision, while preserving the Git lookup for regular builds.
++if (NOT FFMPEG_GIT_SHA)
++	execute_process(
++		COMMAND git rev-parse --short HEAD
++		WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
++		OUTPUT_VARIABLE FFMPEG_GIT_SHA
++		OUTPUT_STRIP_TRAILING_WHITESPACE)
++endif()

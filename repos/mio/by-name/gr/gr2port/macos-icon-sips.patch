@@ -1,0 +1,21 @@
+diff --git a/.github/workflows/scripts/macos-app-sdl.sh b/.github/workflows/scripts/macos-app-sdl.sh
+--- a/.github/workflows/scripts/macos-app-sdl.sh
++++ b/.github/workflows/scripts/macos-app-sdl.sh
+@@ -18,15 +18,8 @@
+ cp "$build/src/dist/Info.plist" "$app/Contents/Info.plist"
+ cp "$build/gr2port" "$app/Contents/MacOS/"
+ 
+-# The icon, from the 256-pixel picture the other systems use.
+-iconset="$(mktemp -d)/gr2port.iconset"
+-mkdir -p "$iconset"
+-for size in 16 32 128 256; do
+-	sips -z $size $size "$source/src/dist/gr2port.png" --out "$iconset/icon_${size}x${size}.png" >/dev/null
+-	sips -z $((size * 2)) $((size * 2)) "$source/src/dist/gr2port.png" \
+-		--out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+-done
+-iconutil -c icns "$iconset" -o "$app/Contents/Resources/gr2port.icns"
++# Create the bundle icon directly from the PNG; iconutil fails on the Nix Darwin builder.
++sips -s format icns "$source/src/dist/gr2port.png" --out "$app/Contents/Resources/gr2port.icns" >/dev/null
+ /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string gr2port" "$app/Contents/Info.plist"
+ 
+ # Qt's frameworks and plugins go into the bundle, and the executable finds them there. The Vulkan
