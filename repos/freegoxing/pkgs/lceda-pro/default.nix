@@ -46,11 +46,11 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "lceda-pro";
-  version = "4.1.105";
+  version = "4.1.117";
 
   src = fetchurl {
     url = "https://image.lceda.cn/files/lceda-pro-linux-x64-${finalAttrs.version}.zip";
-    hash = "sha256-6/0sRaMWpOVa/GySyE0cDQ3f6PTpjAfWu4OA4W+UbsM=";
+    hash = "sha256-EzioIbcfT5Ika4fl9HCj/1PZYKcU4dg/uGAN9tVUi9s=";
   };
 
   nativeBuildInputs = [
