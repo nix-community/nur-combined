@@ -5,8 +5,12 @@ let
 
   # Assemble the udpxy command line from the typed options plus any escape-hatch
   # extra arguments. -T keeps udpxy in the foreground so systemd can supervise it.
-  # null-valued flags are dropped by toGNUCommandLine.
-  argv = lib.cli.toGNUCommandLine { } {
+  # Short flags with the value as a separate argument (`-p 4022`); null-valued flags are dropped.
+  argv = lib.cli.toCommandLine (name: {
+    option = "-${name}";
+    sep = null;
+    explicitBool = false;
+  }) {
     T = true;
     v = cfg.verbose;
     S = cfg.statistics;
