@@ -16,16 +16,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "postman-gpui";
-  version = "0.1.4-unstable-2026-12-02";
+  version = "0.1.4-unstable-2026-12-03";
 
   src = fetchFromGitHub {
     owner = "847850277";
     repo = "postman-gpui";
-    rev = "71f884bd3e0ed84f8c73c3931674be4aec47eb3d";
-    hash = "sha256-kt4kM9/DadMkSHXziudjELZEyAp5iVNM7Ofn+XZj3/8=";
+    rev = "e8a2ce5cd4f1714afc871efb2bb6625c899258f5";
+    hash = "sha256-cmqAJyfXNcsNnXjJi9JvaSl6m2Hixx+A23Tsn5vM0ig=";
   };
 
-  cargoHash = "sha256-RHlDXlNThpHDdgQ6IYQSpN2PBaybnjrlBN5zMInN1CY=";
+  cargoHash = "sha256-h8TMMoVrLGjAmotX+L0jpg/FYGKMx3yXSaLNMFOm+VI=";
 
   nativeBuildInputs = [
     pkg-config
