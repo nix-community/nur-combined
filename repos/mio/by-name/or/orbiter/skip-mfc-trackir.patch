@@ -1,0 +1,12 @@
+--- a/Src/Plugin/CMakeLists.txt
++++ b/Src/Plugin/CMakeLists.txt
+@@ -12,7 +12,9 @@ add_subdirectory(Meshdebug)
+ add_subdirectory(Rcontrol)
+ add_subdirectory(ScnEditor)
+ add_subdirectory(ScriptMFD)
+-add_subdirectory(TrackIR)
++if(MSVC)
++	add_subdirectory(TrackIR)
++endif()
+ add_subdirectory(TransX)
+ add_subdirectory(Notes)

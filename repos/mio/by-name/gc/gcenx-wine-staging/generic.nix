@@ -19,7 +19,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   inherit version;
 
   src = fetchurl {
-    url = "https://github.com/Gcenx/macOS_Wine_builds/releases/download/${finalAttrs.version}/wine-${channel}-${finalAttrs.version}-osx64.tar.xz";
+    url = "https://github.com/Gcenx/macOS_Wine_builds/releases/download/${finalAttrs.version}/wine-${channel}-${finalAttrs.version}-macos-x64.tar.xz";
     inherit hash;
   };
 

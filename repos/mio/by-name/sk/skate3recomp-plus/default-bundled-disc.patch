@@ -82,6 +82,15 @@ When the Nix package bundles all required inputs, preselect them and install aut
    }
    void Join() { if (worker_.joinable()) worker_.join(); }
    void Shutdown() {
+@@ -327,5 +327,7 @@
+     std::vector<int> visible;
+     for (int i=0;i<5;++i)
+-      if (!Updating() || (i==1 && update_.needs_skate2) || (i==4 && update_.needs_skate2_dlc))
++      if (!Updating() && !rows_[i].ready)
++        visible.push_back(i);
++      else if (Updating() && ((i==1 && update_.needs_skate2) || (i==4 && update_.needs_skate2_dlc)))
+         visible.push_back(i);
+     if (Updating()) {
 @@ -412,6 +470,7 @@
      }
      ImGui::End(); ImGui::PopFont(); ImGui::PopStyleVar(); ImGui::PopStyleColor(5);

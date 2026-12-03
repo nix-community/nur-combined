@@ -3,7 +3,7 @@
 { callPackage }:
 callPackage ./generic.nix {
   channel = "staging";
-  version = "11.14";
-  hash = "sha256-zI/w8vleJuWR0EkJLBaJjxBxi3x0rd+/ZJitBso7q0I=";
+  version = "11.21";
+  hash = "sha256-17zVq/TfJ6rjl6eJiu8HT+pKLgtR4KVaqWWVF7v51FI=";
   appName = "Wine Staging.app";
 }

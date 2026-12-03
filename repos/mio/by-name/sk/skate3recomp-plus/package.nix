@@ -5,6 +5,7 @@
   stdenvNoCC,
   fetchFromGitHub,
   fetchurlAria2,
+  fetchurl,
   git,
   cacert,
   python3,
@@ -70,10 +71,54 @@
     url = "https://archive.org/download/skate-2_202508/Skate%202.rar";
     hash = "sha256-sy+gpfd5kKP4v5rnfVhgrPn1Z86DKuLaXJz1RWVjZzU=";
   },
-  # The three Skate 2 map packs are mandatory for New San Van. Pass a folder
-  # containing the extracted .big files, or a RAR that holds them. There is no
-  # public default; override this with your own legally obtained DLC.
-  skate2Dlc ? null,
+  # The Skate 2 map packs are stored as individual LIVE packages inside the
+  # public Archive.org Skate 2 content archive. Fetch only their byte ranges
+  # instead of downloading the 1.1 GB ZIP; these ranges are pinned to its
+  # immutable file and checked by each fixed-output hash. Pass a folder of
+  # extracted .big files or another archive to replace this default; set null
+  # to omit the bundled DLC.
+  skate2Dlc ?
+    let
+      archiveUrl = "https://archive.org/download/xbox_360_dlc_part_2/Skate%202_4541087F.zip";
+      fetchDlcPackage =
+        {
+          name,
+          range,
+          hash,
+        }:
+        (fetchurl {
+          inherit name hash;
+          url = archiveUrl;
+          derivationArgs.env = {
+            inherit range;
+            rangeUrl = archiveUrl;
+          };
+        }).overrideAttrs
+          (_: {
+            builder = ./fetchurl-range-builder.sh;
+          });
+      packages = [
+        (fetchDlcPackage {
+          name = "Skate_2_Dyrdeks_Fantasy_Park.live";
+          range = "247509226-495112425";
+          hash = "sha256-ldyFahv2zWRh6BBriyd/4OZX47qwDSexCIi46SaHWR0=";
+        })
+        (fetchDlcPackage {
+          name = "Skate_2_Maloof_Money_Cup.live";
+          range = "495112538-548647257";
+          hash = "sha256-7vrNAQjOENvhBv0GVZGOdNHInO41JnpBViSim85XUj8=";
+        })
+        (fetchDlcPackage {
+          name = "Skate_2_San_Van_Classic.live";
+          range = "548647369-738931144";
+          hash = "sha256-Lm2P2T8KMTclSqCZTQr1lOnHtCRJ1ZQ0x3tdzeTmavU=";
+        })
+      ];
+    in
+    runCommandLocal "Skate_2_DLC" { } ''
+      mkdir -p "$out"
+      ${lib.concatMapStringsSep "\n" (package: "cp ${package} \"$out/${package.name}\"") packages}
+    '',
 }:
 
 let
