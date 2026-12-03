@@ -1,5 +1,5 @@
 diff --git c/legacy/core/src/main/java/com/fsck/k9/helper/IdentityHelper.kt w/legacy/core/src/main/java/com/fsck/k9/helper/IdentityHelper.kt
-index 3ad02044de..24bfdd440f 100644
+index 111b1fc..485a1df 100644
 --- c/legacy/core/src/main/java/com/fsck/k9/helper/IdentityHelper.kt
 +++ w/legacy/core/src/main/java/com/fsck/k9/helper/IdentityHelper.kt
 @@ -35,9 +35,38 @@ object IdentityHelper {
@@ -21,7 +21,7 @@ index 3ad02044de..24bfdd440f 100644
 +     * Identities with an email of the form `*@example.com` are catch-all identities. If the message was sent to an
 +     * address in that domain, return the identity with its email replaced by that address.
 +     */
-+    private fun getCatchAllIdentity(account: LegacyAccountDto, message: Message): Identity? {
++    private fun getCatchAllIdentity(account: LegacyAccount, message: Message): Identity? {
 +        val catchAllIdentities = account.identities.filter { isCatchAll(it) }
 +        if (catchAllIdentities.isEmpty()) return null
 +
@@ -43,10 +43,10 @@ index 3ad02044de..24bfdd440f 100644
       * Find the identity a message was sent from.
       *
 diff --git c/legacy/core/src/test/java/com/fsck/k9/helper/IdentityHelperTest.kt w/legacy/core/src/test/java/com/fsck/k9/helper/IdentityHelperTest.kt
-index 49b6d754c5..6268053c10 100644
+index 1f0c48f..6f7e95d 100644
 --- c/legacy/core/src/test/java/com/fsck/k9/helper/IdentityHelperTest.kt
 +++ w/legacy/core/src/test/java/com/fsck/k9/helper/IdentityHelperTest.kt
-@@ -118,6 +118,49 @@ class IdentityHelperTest : RobolectricTest() {
+@@ -119,6 +119,49 @@ class IdentityHelperTest : RobolectricTest() {
          assertThat(identity.email).isEqualTo(DEFAULT_ADDRESS)
      }
  
@@ -97,7 +97,7 @@ index 49b6d754c5..6268053c10 100644
      fun getSenderIdentityFromMessage_withKnownSender_returnsMatchingIdentity() {
          val message = messageWithSender(IDENTITY_1_ADDRESS)
 diff --git c/legacy/ui/legacy/src/main/java/com/fsck/k9/activity/MessageCompose.java w/legacy/ui/legacy/src/main/java/com/fsck/k9/activity/MessageCompose.java
-index 8051d42c46..0a3e420bfc 100644
+index 89b9f34..ff4818c 100644
 --- c/legacy/ui/legacy/src/main/java/com/fsck/k9/activity/MessageCompose.java
 +++ w/legacy/ui/legacy/src/main/java/com/fsck/k9/activity/MessageCompose.java
 @@ -30,6 +30,7 @@ import android.os.Build;
@@ -108,7 +108,7 @@ index 8051d42c46..0a3e420bfc 100644
  import android.text.TextUtils;
  import android.text.TextWatcher;
  import android.view.ContextThemeWrapper;
-@@ -110,6 +111,7 @@ import com.fsck.k9.helper.SimpleTextWatcher;
+@@ -113,6 +114,7 @@ import com.fsck.k9.helper.SimpleTextWatcher;
  import com.fsck.k9.helper.Utility;
  import net.thunderbird.core.android.network.ConnectivityManager;
  import net.thunderbird.core.common.mail.Flag;
@@ -116,7 +116,7 @@ index 8051d42c46..0a3e420bfc 100644
  import com.fsck.k9.mail.Message;
  import com.fsck.k9.mail.Message.RecipientType;
  import net.thunderbird.core.common.exception.MessagingException;
-@@ -366,6 +368,10 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
+@@ -375,6 +377,10 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
  
          chooseIdentityView = findViewById(R.id.identity);
          chooseIdentityView.setOnClickListener(this);
@@ -127,11 +127,11 @@ index 8051d42c46..0a3e420bfc 100644
  
          ReplyToView replyToView = new ReplyToView(this);
          replyToPresenter = new ReplyToPresenter(replyToView);
-@@ -1125,6 +1131,34 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
+@@ -1140,6 +1146,34 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
          switchToIdentity(identity);
      }
  
-+    private void showCustomFromDialog(LegacyAccountDto account, Identity baseIdentity, String prefill) {
++    private void showCustomFromDialog(LegacyAccount account, Identity baseIdentity, String prefill) {
 +        EditText input = new EditText(this);
 +        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
 +        input.setSingleLine(true);
@@ -162,7 +162,7 @@ index 8051d42c46..0a3e420bfc 100644
      private void showPopupMenu(View view) {
          PopupMenu popup = new PopupMenu(this, view);
          MenuInflater inflater = popup.getMenuInflater();
-@@ -1449,7 +1483,12 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
+@@ -1464,7 +1498,12 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
                      @Override
                      public void onClick(DialogInterface dialog, int which) {
                          IdentityContainer container = (IdentityContainer) adapter.getItem(which);
@@ -177,10 +177,10 @@ index 8051d42c46..0a3e420bfc 100644
                  });
  
 diff --git c/legacy/ui/legacy/src/main/res/values/strings.xml w/legacy/ui/legacy/src/main/res/values/strings.xml
-index 3148331964..c3be5997ba 100644
+index 7e8f9d6..e72f627 100644
 --- c/legacy/ui/legacy/src/main/res/values/strings.xml
 +++ w/legacy/ui/legacy/src/main/res/values/strings.xml
-@@ -636,6 +636,7 @@
+@@ -641,6 +641,7 @@
      <string name="default_identity_description">Initial identity</string>
      <string name="choose_identity_title">Choose identity</string>
      <string name="send_as">Send as</string>

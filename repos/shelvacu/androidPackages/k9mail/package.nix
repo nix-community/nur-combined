@@ -14,14 +14,14 @@ let
 in
 buildGradleAndroidPackage rec {
   pname = "k9mail";
-  version = "25.0";
+  version = "26.0";
   applicationId = "com.fsck.k9.vacu";
 
   src = fetchFromGitHub {
     owner = "thunderbird";
     repo = "thunderbird-android";
     tag = "K9MAIL_${builtins.replaceStrings [ "." ] [ "_" ] version}";
-    hash = "sha256-r6apw3cQkGdj6FQTATHE/7uNRFz5XXqex2l/tXpQvIY=";
+    hash = "sha256-3UkWZBYbZDM30DUrjcbio8wAlFTdFXYNnf6/neZmE7c=";
   };
 
   patches = [ ./catch-all.patch ];
