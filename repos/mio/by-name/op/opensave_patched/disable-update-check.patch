@@ -1,0 +1,17 @@
+--- a/cmd/opensave-app/frontend/src/App.svelte
++++ b/cmd/opensave-app/frontend/src/App.svelte
+@@ -147,13 +147 @@
+-    // Non-blocking: never let an update check affect startup. Re-check
+-    // every 6h too — the app lives in the tray for weeks at a time.
+-    const check = async () => {
+-      try {
+-        const res = await native.checkUpdate();
+-        if (res?.available) {
+-          update = res;
+-          availableUpdate.set(res);
+-        }
+-      } catch {}
+-    };
+-    await check();
+-    setInterval(check, 6 * 3600 * 1000);
++    // Updates are managed by the package manager for this build.

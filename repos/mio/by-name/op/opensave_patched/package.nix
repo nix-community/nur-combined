@@ -7,6 +7,7 @@ opensave.overrideAttrs (old: {
     ./recomp-saves.patch
     ./downhill-revived.patch
     ./webkit-gpu-policy.patch
+    ./disable-update-check.patch
   ];
 
   # The upstream suite is the long-running daemon/e2e suite the base package
