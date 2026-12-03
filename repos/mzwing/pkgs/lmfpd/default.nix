@@ -42,7 +42,9 @@ buildNpmPackage {
     runHook preInstallCheck
 
     # Help renders through ink, so this also proves the three external packages resolve.
-    $out/bin/fpd --help | grep -qF -- '--baseurl'
+    # Drain stdout before grep -q closes the pipe, or ink's unmount flush hits EPIPE
+    helpOutput="$($out/bin/fpd --help)"
+    grep -qF -- '--baseurl' <<<"$helpOutput"
 
     runHook postInstallCheck
   '';
