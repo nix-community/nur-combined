@@ -54,7 +54,7 @@ NUR link: https://nur.nix-community.org/repos/ihaveamac/
 | [mediawiki-core-1.47.0](https://www.mediawiki.org/) | mediawiki\_1\_47\_core | The collaborative editing software that runs Wikipedia (without bundled extensions) |
 | [mrpack-install-0.21.0-beta-unstable-2026-03-11](https://github.com/nothub/mrpack-install) | mrpack-install | Modrinth Modpack server deployment |
 | [noods-release-unstable-2026-08-09](https://github.com/Hydr8gon/NooDS) | noods | A (hopefully!) speedy DS emulator |
-| [notepad++-8.9.8](https://notepad-plus-plus.org) | notepad-plus-plus | Source code editor for Windows (Wine wrapper) |
+| [notepad++-8.9.9.1](https://notepad-plus-plus.org) | notepad-plus-plus | Source code editor for Windows (Wine wrapper) |
 | [opentmux-0.2](https://codeberg.org/opentmux/opentmux) | opentmux | Terminal multiplexer (fork of tmux before AI was introduced) |
 | [otptool-1.0](https://github.com/SciresM/otptool) | otptool | view and extract data from a 3DS OTP |
 | [qcma-0.4.1-unstable-2025-07-14](https://codestation.github.io/qcma/) | qcma | Cross-platform content manager assistant for the PS Vita |
@@ -83,7 +83,7 @@ NUR link: https://nur.nix-community.org/repos/ihaveamac/
 | [wfs-tools-1.2.3-unstable-2025-03-19](https://github.com/koolkdev/wfs-tools) | wfs-tools | WFS (WiiU File System) Tools |
 | [wheelwizard-2.6.4](https://github.com/TeamWheelWizard/WheelWizard) | wheelwizard | Retro Rewind Launcher |
 | [wifiboot-host-unstable-2023-07-02](https://github.com/danny8376/wifiboot-host) | wifiboot-host | command line version uploader for https://problemkaputt.de/wifiboot.htm |
-| [winscp-6.5.7](https://winscp.net) | winscp | SFTP, FTP, WebDAV, S3 and SCP client for Windows (Wine wrapper) |
+| [winscp-6.7.1](https://winscp.net) | winscp | SFTP, FTP, WebDAV, S3 and SCP client for Windows (Wine wrapper) |
 | [xenonrecomp-0-unstable-2025-08-04](https://github.com/hedge-dev/XenonRecomp) | xenonrecomp | A tool for recompiling Xbox 360 games to native executables. |
 | [yt-dlp-2026.11.23-unstable-2026-12-02](https://github.com/yt-dlp/yt-dlp/) | yt-dlp-master | Feature-rich command-line audio/video downloader (master branch) |
 | [ytdl-nfo-0.3.0-unstable-2026-01-31](https://github.com/owdevel/ytdl-nfo) | ytdl-nfo | youtube-dl JSON metadata to Kodi-style NFO converter (fork with setuptools fix) |
