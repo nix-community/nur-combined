@@ -3114,10 +3114,10 @@
     };
     "danish-language-pack" = buildMozillaXpiAddon {
       pname = "danish-language-pack";
-      version = "161.0.20261130.185826";
+      version = "162.0.20261202.184225";
       addonId = "langpack-da@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5334516/dansk_da_language_pack-161.0.20261130.185826.xpi";
-      sha256 = "38dd117d3f9538a0014510e87505b17833735b71ead7ecd57a511a8993a2f294";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5344012/dansk_da_language_pack-162.0.20261202.184225.xpi";
+      sha256 = "1bc304f7752000484a1016632043f6ecbb90a1e98a6654c2b59d8430a451b301";
       meta = with lib;
       {
         description = "Firefox Language Pack for Dansk (da) – Danish";
@@ -3332,10 +3332,10 @@
     };
     "deutsch-de-language-pack" = buildMozillaXpiAddon {
       pname = "deutsch-de-language-pack";
-      version = "161.0.20261130.185826";
+      version = "162.0.20261202.184225";
       addonId = "langpack-de@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5334510/deutsch_de_language_pack-161.0.20261130.185826.xpi";
-      sha256 = "36e05efa0ff25415504a9919ff64e9c612bfc75c407329b513dc025619a2574f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5344010/deutsch_de_language_pack-162.0.20261202.184225.xpi";
+      sha256 = "381a1279eaa41e3a022280b128b24377502fd1e14e3556c7cea751dff83e82e5";
       meta = with lib;
       {
         description = "Firefox Language Pack for Deutsch (de) – German";
@@ -3993,10 +3993,10 @@
     };
     "elasticvue" = buildMozillaXpiAddon {
       pname = "elasticvue";
-      version = "2.0.0";
+      version = "2.0.1";
       addonId = "{2879bc11-6e9e-4d73-82c9-1ed8b78df296}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5325050/elasticvue-2.0.0.xpi";
-      sha256 = "70f7a545a7d71e9f3e8848284231e705487484c3234ceda363611953ac81ea28";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5340682/elasticvue-2.0.1.xpi";
+      sha256 = "caa09908a7cba978a04c3ff9dff7a445fb3d9f06b8a55b8dc5bf3e708f775b0a";
       meta = with lib;
       {
         homepage = "https://elasticvue.com/";
@@ -4829,10 +4829,10 @@
     };
     "french-language-pack" = buildMozillaXpiAddon {
       pname = "french-language-pack";
-      version = "161.0.20261130.185826";
+      version = "162.0.20261202.184225";
       addonId = "langpack-fr@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5334551/francais_language_pack-161.0.20261130.185826.xpi";
-      sha256 = "7b5541820fcc4dc2f15b077bde9ba9a2d9cb64e06b4afdc7a3694468e1b7bdd7";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5343927/francais_language_pack-162.0.20261202.184225.xpi";
+      sha256 = "6c8bf67f362adcf0ac6fab41a81669578685f72caf3a4a06408573796c21e0fe";
       meta = with lib;
       {
         description = "Firefox Language Pack for Français (fr) – French";
@@ -4866,10 +4866,10 @@
     };
     "gaidhlig-language-pack" = buildMozillaXpiAddon {
       pname = "gaidhlig-language-pack";
-      version = "161.0.20261130.185826";
+      version = "162.0.20261202.184225";
       addonId = "langpack-gd@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5334540/gaidhlig_language_pack-161.0.20261130.185826.xpi";
-      sha256 = "422e93e230f71d1fa0ab8c9eb3d6fb4f2ffd54a7f8ca18153f6eff7498f9eed4";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5343929/gaidhlig_language_pack-162.0.20261202.184225.xpi";
+      sha256 = "4f7814bc33420a6d58da6382719b2cc762373ebdf08aa7e77653b5178bb45430";
       meta = with lib;
       {
         description = "Firefox Language Pack for Gàidhlig (gd) – Scottish Gaelic";
@@ -4972,10 +4972,10 @@
     };
     "ghostery" = buildMozillaXpiAddon {
       pname = "ghostery";
-      version = "10.6.15";
+      version = "10.6.16";
       addonId = "firefox@ghostery.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5329716/ghostery-10.6.15.xpi";
-      sha256 = "44272a851518f6e6996d9e69fcc9ac63f1812f859387067a6f432c79af3aff87";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5342316/ghostery-10.6.16.xpi";
+      sha256 = "209815e49bb125f67d79c36e5a541a9a272140024b2aeb97d440cfe33915654d";
       meta = with lib;
       {
         homepage = "http://www.ghostery.com/";
@@ -11274,10 +11274,10 @@
     };
     "proton-vpn" = buildMozillaXpiAddon {
       pname = "proton-vpn";
-      version = "1.3.11";
+      version = "1.3.12";
       addonId = "vpn@proton.ch";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5290303/proton_vpn_firefox_extension-1.3.11.xpi";
-      sha256 = "62184cf190aa51db6351928944f3fc1a5b8c22f5fd74a5e3a543664a40843266";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5342148/proton_vpn_firefox_extension-1.3.12.xpi";
+      sha256 = "a976e0073161e1e7f22cc39a32195443e00ac500fba94429e2ca039bb6eab69f";
       meta = with lib;
       {
         homepage = "https://protonvpn.com/";
@@ -11342,10 +11342,10 @@
     };
     "purpleadblock" = buildMozillaXpiAddon {
       pname = "purpleadblock";
-      version = "2.8.0";
+      version = "2.8.1";
       addonId = "{a7399979-5203-4489-9861-b168187b52e1}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5287733/purpleadblock-2.8.0.xpi";
-      sha256 = "9dfb2675eea4db745f276ec1f1d0f601e8dbb4eb41826dad16e45ecfb6c55740";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5343549/purpleadblock-2.8.1.xpi";
+      sha256 = "3e95df0f4cb290f4b54ff31dfd010cd1fad6530ce8677f2f64120cc6aa2db330";
       meta = with lib;
       {
         description = "Blocks the ads Twitch puts in live streams by editing the stream playlists inside the Twitch player. No proxy, no data collected.";
@@ -12229,10 +12229,10 @@
     };
     "read-aloud" = buildMozillaXpiAddon {
       pname = "read-aloud";
-      version = "1.84.1";
+      version = "1.85.0";
       addonId = "{ddc62400-f22d-4dd3-8b4a-05837de53c2e}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5174819/read_aloud-1.84.1.xpi";
-      sha256 = "168935751a82ae7433b099c0c73c5c90d910e250dd1cf5e700f6020973e76051";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5342853/read_aloud-1.85.0.xpi";
+      sha256 = "2b7a402b8c6c02a6a2e17a687aff258818d84e6f6fac1a148ea68b4bf52830d7";
       meta = with lib;
       {
         description = "Read out loud the current web-page article with one click. Supports 40+ languages.";
@@ -12812,10 +12812,10 @@
     };
     "remove-youtube-s-suggestions" = buildMozillaXpiAddon {
       pname = "remove-youtube-s-suggestions";
-      version = "4.7.2";
+      version = "4.7.3";
       addonId = "{21f1ba12-47e1-4a9b-ad4e-3a0260bbeb26}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5319039/remove_youtube_s_suggestions-4.7.2.xpi";
-      sha256 = "e331777e8d49f291f74d288c2f8d13f013a9877ab71530fa326fe7827d769c54";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5339919/remove_youtube_s_suggestions-4.7.3.xpi";
+      sha256 = "8a36d5fccc246961bb83107f80eea39706ffb16653e1c5aab4e5f1c16775ae8d";
       meta = with lib;
       {
         homepage = "https://lawrencehook.com/rys/";
@@ -13088,10 +13088,10 @@
     };
     "scots-language-pack" = buildMozillaXpiAddon {
       pname = "scots-language-pack";
-      version = "161.0.20261130.185826";
+      version = "162.0.20261202.184225";
       addonId = "langpack-sco@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5334517/scots_language_pack-161.0.20261130.185826.xpi";
-      sha256 = "3f6990b3edc74c8a30c3b26e4cbee6de8ca111b8afebeec2e5a2c704dca9054b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5343896/scots_language_pack-162.0.20261202.184225.xpi";
+      sha256 = "127d5fc6b269b8dd9a8abc5ffbd7bff1b3bee1b158ba8592b4953bbdd36bdfa3";
       meta = with lib;
       {
         description = "Firefox Language Pack for Scots (sco)";
@@ -13619,10 +13619,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.43.0";
+      version = "1.44.0";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5322314/single_file-1.43.0.xpi";
-      sha256 = "fdc7dce6ff685261f1ab2c1279d1f5549da9996b74fbecae2fe712f8daa5fd62";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5344313/single_file-1.44.0.xpi";
+      sha256 = "5ae66f20f6bc735e14af734a7a7038f2e1279ed811dc37ad657456bbb8059ee9";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -14910,10 +14910,10 @@
     };
     "toolkit-for-ynab" = buildMozillaXpiAddon {
       pname = "toolkit-for-ynab";
-      version = "3.23.0";
+      version = "3.24.0";
       addonId = "{4F1FB113-D7D8-40AE-A5BA-9300EAEA0F51}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5018640/toolkit_for_ynab-3.23.0.xpi";
-      sha256 = "87db5bbd5d21f92172521ee69c1cb5ad6f7e1b28fb90f315a76add0959e2203f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5344453/toolkit_for_ynab-3.24.0.xpi";
+      sha256 = "588df7e23a4404b5fc797856166676feec49babfdd7be185081373554e7eef0f";
       meta = with lib;
       {
         homepage = "https://github.com/toolkit-for-ynab/toolkit-for-ynab";

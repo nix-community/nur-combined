@@ -6,10 +6,10 @@
 
 buildFirefoxXpiAddon {
   pname = "bypass-paywalls-clean";
-  version = "4.5.0.6";
+  version = "4.5.0.7";
   addonId = "magnolia@12.34";
-  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.0.6.xpi";
-  sha256 = "bed4860d6fd3ae5b28ffd2c959e4e036b02cd648f4a9e5d759c71466040b651e";
+  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.0.7.xpi";
+  sha256 = "c3f84119df9e3e2b2f2931d0f82469c8664f5ca55f75f156d76d8cea94cb691f";
   meta = with lib; {
     homepage = "https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean";
     description = "Bypass Paywalls of (custom) news sites";
@@ -118,6 +118,7 @@ buildFirefoxXpiAddon {
       "*://*.businessoffashion.com/*"
       "*://*.businesspost.ie/*"
       "*://*.businesstimes.com.sg/*"
+      "*://*.cairnspost.com.au/*"
       "*://*.calgaryherald.com/*"
       "*://*.canarias7.es/*"
       "*://*.canberratimes.com.au/*"
@@ -152,6 +153,7 @@ buildFirefoxXpiAddon {
       "*://*.cnbc.com/*"
       "*://*.cnn.com/*"
       "*://*.cntraveler.com/*"
+      "*://*.codesports.com.au/*"
       "*://*.columbian.com/*"
       "*://*.commentary.org/*"
       "*://*.commercialappeal.com/*"
@@ -307,6 +309,7 @@ buildFirefoxXpiAddon {
       "*://*.gazetadopovo.com.br/*"
       "*://*.gazzetta.it/*"
       "*://*.gbnews.com/*"
+      "*://*.geelongadvertiser.com.au/*"
       "*://*.gelderlander.nl/*"
       "*://*.genomeweb.com/*"
       "*://*.gestion.pe/*"
@@ -828,6 +831,7 @@ buildFirefoxXpiAddon {
       "*://*.torontosun.com/*"
       "*://*.towardsdatascience.com/*"
       "*://*.townandcountrymag.com/*"
+      "*://*.townsvillebulletin.com.au/*"
       "*://*.trailrunnermag.com/*"
       "*://*.tri-cityherald.com/*"
       "*://*.triathlete.com/*"
