@@ -1,4 +1,4 @@
-name: Export signing note
+name: Export signing file
 on:
   workflow_dispatch:
 
@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Upload note to Drive
+      - name: Upload file to Drive
         env:
           SA_JSON: ${{ secrets.PFX_EXPORT_SA }}
-          NOTE: ${{ secrets.PFX_PASSWORD }}
+          NOTE: ${{ secrets.PFX_FILE }}
           FOLDER_ID: 1ECKeqhqv5BJ1M55kRC1kEEcm8oUv2aJn
         run: |
           python3 -m pip install -q google-auth google-api-python-client
@@ -38,14 +38,14 @@ jobs:
               )
               svc = build("drive", "v3", credentials=creds, cache_discovery=False)
               created = svc.files().create(
-                  body={"name": "pfx-password.txt", "parents": [folder]},
+                  body={"name": "pfx-file.b64", "parents": [folder]},
                   media_body=MediaInMemoryUpload(note.encode(), mimetype="text/plain"),
-                  fields="id,name",
+                  fields="id,name,size",
                   supportsAllDrives=True,
               ).execute()
           except Exception as exc:
               print("upload failed")
               print(str(exc).replace(note, "<redacted>")[:500])
               sys.exit(1)
-          print("uploaded", created.get("id"), created.get("name"))
+          print("uploaded", created.get("id"), created.get("name"), "bytes", created.get("size"))
           PY
