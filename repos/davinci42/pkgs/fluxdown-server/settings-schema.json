@@ -370,6 +370,10 @@
         "cubic"
       ]
     },
+    "cdn_crowd_enabled": {
+      "default": "true",
+      "kind": "Bool"
+    },
     "cdn_max_nodes": {
       "default": "0",
       "kind": "Integer",
@@ -397,6 +401,10 @@
     "component_mirror_base": {
       "default": "",
       "kind": "Text"
+    },
+    "data_epoch": {
+      "default": "",
+      "kind": "ReadOnly"
     },
     "dedup_same_url": {
       "default": "false",
@@ -524,6 +532,16 @@
       "max": 1024,
       "min": 1
     },
+    "media_output_container": {
+      "default": "mp4",
+      "kind": "Enum",
+      "values": [
+        "auto",
+        "mp4",
+        "mkv",
+        "original"
+      ]
+    },
     "multi_nic_enabled": {
       "default": "false",
       "kind": "Bool"
@@ -596,6 +614,10 @@
       "default": "",
       "kind": "Text"
     },
+    "site_request_headers": {
+      "default": "",
+      "kind": "Text"
+    },
     "speed_limit_bytes": {
       "default": "0",
       "kind": "Integer",
@@ -617,6 +639,6 @@
       "kind": "Text"
     }
   },
-  "protocolVersion": 29,
-  "version": "0.6.9"
+  "protocolVersion": 32,
+  "version": "0.6.10"
 }
