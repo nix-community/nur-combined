@@ -6,38 +6,19 @@
 }:
 
 let
-  version = "0.42.1";
-
-  sources = {
-    x86_64-linux = {
-      name = "linux-amd64";
-      hash = "sha256-vZMf2sFubXffgftH0OzGMIwUlr6DGjKdw1J+0NezbyM=";
-    };
-    aarch64-linux = {
-      name = "linux-arm64";
-      hash = "sha256-V1rF+Oximu93szS4Eb/ALmUExTONDz6vIV6l1fUjPAk=";
-    };
-    x86_64-darwin = {
-      name = "darwin-amd64";
-      hash = "sha256-4ToP4FNE2ajN9a9Q+VPI0E/MEzApgocSc7oOIBu5Qkw=";
-    };
-    aarch64-darwin = {
-      name = "darwin-arm64";
-      hash = "sha256-Honfk2GKWt71vVt9ihah8Jw2Ocg73vI0uSqsDedCtkA=";
-    };
-  };
-
-  source =
-    sources.${stdenvNoCC.hostPlatform.system}
-      or (throw "solidping: unsupported system ${stdenvNoCC.hostPlatform.system}");
+  # Shared with solidping-client; bump both with ./update.sh.
+  sources = lib.importJSON ./sources.json;
+  inherit (sources) version;
+  system = stdenvNoCC.hostPlatform.system;
+  platform = sources.platforms.${system} or (throw "solidping: unsupported system ${system}");
 in
 stdenvNoCC.mkDerivation {
   pname = "solidping";
   inherit version;
 
   src = fetchurl {
-    url = "https://github.com/fclairamb/solidping/releases/download/v${version}/solidping-${source.name}.gz";
-    inherit (source) hash;
+    url = "https://github.com/fclairamb/solidping/releases/download/v${version}/solidping-${platform}.gz";
+    hash = sources.hashes.solidping.${system};
   };
 
   nativeBuildInputs = [ gzip ];
@@ -72,7 +53,7 @@ stdenvNoCC.mkDerivation {
     changelog = "https://github.com/fclairamb/solidping/releases/tag/v${version}";
     license = lib.licenses.agpl3Only;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
-    platforms = builtins.attrNames sources;
+    platforms = builtins.attrNames sources.hashes.solidping;
     mainProgram = "solidping";
   };
 }

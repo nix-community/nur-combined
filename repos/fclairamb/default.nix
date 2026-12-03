@@ -20,6 +20,7 @@
   overlays = import ./overlays; # nixpkgs overlays
 
   solidping = pkgs.callPackage ./pkgs/solidping { };
+  solidping-client = pkgs.callPackage ./pkgs/solidping-client { };
   # some-qt5-package = pkgs.libsForQt5.callPackage ./pkgs/some-qt5-package { };
   # ...
 }
