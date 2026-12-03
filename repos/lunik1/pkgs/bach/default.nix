@@ -6,7 +6,7 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "bach";
-  version = "0.3";
+  version = "0.3.0";
 
   src = fetchFromGitLab {
     owner = "lunik1";
