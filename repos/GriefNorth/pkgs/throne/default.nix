@@ -20,7 +20,7 @@
   # override if you want to have more up-to-date rulesets
   throne-srslist ? fetchurl {
     url = "https://raw.githubusercontent.com/throneproj/routeprofiles/rule-set/srslist.h";
-    hash = "sha256-LWU7qPVEVzi1Xi8DUNHkINsxN9GmzZmWsT6PHfft7ws=";
+    hash = "sha256-fNIQh/Ryh++e5Tit8oq+3lMBLtEjhsF3VHMgsKhKuLE=";
   },
 }:
 
