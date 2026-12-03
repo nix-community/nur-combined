@@ -6,15 +6,15 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.13.886",
+  "version": "0.14.96",
   "platforms": {
     "x86_64-linux": {
       "file": "GenOffice-{version}.AppImage",
-      "hash": "sha256-4qFbOIE3k1OJh96UtaRQ8BfG8IshpGuOOOsv/c7QxeM="
+      "hash": "sha256-OAa4hHX/jBpiLNyhoH495AR0RIj0GQembTBqNARr5Cw="
     },
     "aarch64-darwin": {
       "file": "GenOffice-{version}-arm64.dmg",
-      "hash": "sha256-6bPKhDkVR8OcQoO9gsjkXzz9KE9ixd1R3wTSfqt5HHI="
+      "hash": "sha256-BVv9iSTJsHFbhgWwE4b7AfVP5Ks6xZ/HVuKm213hvkk="
     }
   }
 }

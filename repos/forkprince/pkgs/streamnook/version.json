@@ -6,11 +6,11 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "8.9.4",
+  "version": "8.9.5",
   "platforms": {
     "aarch64-darwin": {
       "file": "StreamNook.app.tar.gz",
-      "hash": "sha256-yPyNd4EjM6VhfbO3WINrF+P3ZzAc+r7RKc3/O/7YkrY=",
+      "hash": "sha256-YhGsMyCW+r+1hpd9T9xKipE3Q7Z1ppiCziJ0LpFdcFA=",
       "unpack": true
     },
     "x86_64-linux": {
