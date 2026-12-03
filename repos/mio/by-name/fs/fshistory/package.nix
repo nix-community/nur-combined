@@ -2,9 +2,30 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  fetchurl,
   SDL2,
+  python3,
+  p7zip,
 }:
 
+let
+  fs1Archive = fetchurl {
+    url = "https://archive.org/download/msdos_Microsoft_Flight_Simulator_v1.0_1982/Microsoft_Flight_Simulator_v1.0_1982.zip";
+    hash = "sha256-2krmLcWfLW7T0hFjmbpz4O0z+gAED96F5IhCYKWpkAU=";
+  };
+  fs2Archive = fetchurl {
+    url = "https://archive.org/download/000307-MicrosoftFlightSimulator20/000307_ms_flight_simulator_2.7z";
+    hash = "sha256-YvP9eBijWphPtf41MAV07Ftess5n6QnsgAiNUIfGj2s=";
+  };
+  fs3Archive = fetchurl {
+    url = "https://archive.org/download/msdos_Microsoft_Flight_Simulator_v3.0_1988/Microsoft_Flight_Simulator_v3.0_1988.zip";
+    hash = "sha256-8uzzDuLc8Uyg726Q/wC+HT2jVpW6Db/CkLPorMSz6y8=";
+  };
+  fs4Archive = fetchurl {
+    url = "https://archive.org/download/microsoft-flight-simulator-v-4.0b-1989-microsoft/Microsoft%20Flight%20Simulator%20v4.0b%20%281989%29%28Microsoft%29%20%5BIMA%5D%5B360k%5D%5B%21%5D.zip";
+    hash = "sha256-9RgoDD9cV9TnC/5hEulDE3BDC74JyTKUCMck/x4nlHo=";
+  };
+in
 stdenv.mkDerivation {
   pname = "fshistory";
   version = "0-unstable-2025-06-28";
@@ -16,18 +37,30 @@ stdenv.mkDerivation {
     hash = "sha256-ltd03nVzScp+XRoUFL2EsAiW62BmyUV8tPIthtbt25A=";
   };
 
-  patches = [ ./support-360k-floppies.patch ];
+  patches = [
+    ./support-360k-floppies.patch
+    ./native-version-selection.patch
+  ];
 
+  nativeBuildInputs = [
+    python3
+    p7zip
+  ];
   buildInputs = [ SDL2 ];
 
-  # The default `all` target also decompresses Microsoft Flight Simulator disk
-  # images. Build only the MIT licensed emulator source; the game data is
-  # explicitly outside the upstream software license.
+  # The upstream all target also decompresses unlicensed game data. Build only
+  # the MIT licensed emulator, then repack each archived game version below.
   dontConfigure = true;
   makeFlags = [ "CC=${stdenv.cc.targetPrefix}cc" ];
   buildPhase = ''
     runHook preBuild
     make fshistory $makeFlags
+    ${python3}/bin/python ${./prepare-game-data.py} \
+      --fs1 ${fs1Archive} \
+      --fs2 ${fs2Archive} \
+      --fs3 ${fs3Archive} \
+      --fs4 ${fs4Archive} \
+      --out "$PWD/nix-game-data"
     runHook postBuild
   '';
 
@@ -35,17 +68,25 @@ stdenv.mkDerivation {
     runHook preInstall
 
     install -Dm755 fshistory "$out/libexec/fshistory"
-    mkdir -p "$out/bin"
+    mkdir -p "$out/bin" "$out/share/fshistory/data"
+    install -m644 nix-game-data/*.fs "$out/share/fshistory/data/"
     cat > "$out/bin/fshistory" <<'EOF_SCRIPT'
     #!${stdenv.shell}
-    data_dir="''${FSHISTORY_DATA_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/fshistory}"
-    if [ ! -f "$data_dir/data/fs4.fs" ]; then
-      echo "FSHistory needs $data_dir/data/fs4.fs (the native upstream entry point boots version 4)." >&2
-      echo "Provide the Flight Simulator data files separately and set FSHISTORY_DATA_DIR if needed." >&2
+    version="''${1:-''${FSHISTORY_VERSION:-4}}"
+    if [ "$#" -gt 0 ]; then
+      shift
+    fi
+    case "$version" in
+      1|2|3|4) ;;
+      *) echo "Usage: fshistory [1|2|3|4]" >&2; exit 2 ;;
+    esac
+    data_dir="''${FSHISTORY_DATA_DIR:-${placeholder "out"}/share/fshistory}"
+    if [ ! -f "$data_dir/data/fs$version.fs" ]; then
+      echo "FSHistory version $version needs $data_dir/data/fs$version.fs." >&2
       exit 1
     fi
     cd "$data_dir"
-    exec "${placeholder "out"}/libexec/fshistory" "$@"
+    exec "${placeholder "out"}/libexec/fshistory" "$version" "$@"
     EOF_SCRIPT
     chmod +x "$out/bin/fshistory"
 
@@ -53,9 +94,10 @@ stdenv.mkDerivation {
   '';
 
   meta = {
-    description = "Native SDL2 FSHistory build, currently configured to boot Microsoft Flight Simulator 4";
+    description = "Native FSHistory build for Microsoft Flight Simulator versions 1 through 4";
     homepage = "https://github.com/s-macke/FSHistory";
-    license = lib.licenses.mit;
+    # The emulator is MIT licensed; the included historical game data is not.
+    license = lib.licenses.unfree;
     mainProgram = "fshistory";
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
