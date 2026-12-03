@@ -40,11 +40,11 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "qoder";
-  version = "0.6.1";
+  version = "0.6.2";
 
   src = fetchurl {
     url = "https://download.qoder.com/qoder-app/releases/${finalAttrs.version}/Qoder-linux-amd64.deb";
-    hash = "sha256-xql0dzhoEMps9fzLC8HoB8OysxeVibi5F1FDxjheeAc=";
+    hash = "sha256-Kftr66/ZoGiO+IZ+SRhKjNURiETgLb0QIIJDEOYdaBI=";
   };
 
   nativeBuildInputs = [
