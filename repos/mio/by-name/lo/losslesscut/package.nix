@@ -4,7 +4,7 @@
   stdenv,
   yarn-berry_4,
   nodejs_24,
-  electron_42,
+  electron_43,
   makeWrapper,
   ffmpeg-headless,
   writeShellApplication,
@@ -13,7 +13,7 @@
 let
   yarn-berry = yarn-berry_4;
   nodejs = nodejs_24;
-  electron = electron_42;
+  electron = electron_43;
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "losslesscut";
@@ -83,7 +83,7 @@ stdenv.mkDerivation (finalAttrs: {
 
     mkdir -p $out/bin $out/share/losslesscut
 
-    cp -a dist/*-unpacked/resources $out/share/losslesscut
+    cp -a dist/*-unpacked/resources/. $out/share/losslesscut/
 
     ln -s -t $out/share/losslesscut/ ${lib.getExe' ffmpeg-headless "ffmpeg"} ${lib.getExe' ffmpeg-headless "ffprobe"}
 
