@@ -115,7 +115,7 @@
     },
     "mholt/caddy-l4": {
         "cargoLock": null,
-        "date": "20261201200614",
+        "date": "20261203100202",
         "extract": null,
         "name": "mholt/caddy-l4",
         "passthru": {
@@ -130,12 +130,12 @@
             "name": null,
             "owner": "mholt",
             "repo": "caddy-l4",
-            "rev": "43be9fd9ad2d5f617b88b37cd2d3c0b58f9e7900",
-            "sha256": "sha256-fsLVq/z9ZxAi6Eeb7Xa4jUVSabHbj/SMnCMBhTtnEKc=",
+            "rev": "83261eddca6a4a20bcdb8790f6393d9e6f140abf",
+            "sha256": "sha256-+HDU7zxD/bnmgEITgvQ/Egmwp616dXq3HNyb5YEiO3c=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "43be9fd9ad2d5f617b88b37cd2d3c0b58f9e7900"
+        "version": "83261eddca6a4a20bcdb8790f6393d9e6f140abf"
     },
     "mholt/caddy-webdav": {
         "cargoLock": null,
@@ -267,7 +267,7 @@
     },
     "yazi-rs-plugins": {
         "cargoLock": null,
-        "date": "2026-12-02",
+        "date": "2026-12-03",
         "extract": null,
         "name": "yazi-rs-plugins",
         "passthru": null,
@@ -279,11 +279,11 @@
             "name": null,
             "owner": "yazi-rs",
             "repo": "plugins",
-            "rev": "190f2dba5c6a37a1d924f39faaf38609fc9873c9",
-            "sha256": "sha256-97sAFKHJSe5SWuS5O3Ht52Ei8HMQmIPPSE6xpltkXCY=",
+            "rev": "97fc4fe162280bbb9bc0d9d77c3c46a1f2518036",
+            "sha256": "sha256-yOdK1DM7SQEhtF4sjVZUxrsftvcNS5dD23dC90zb5y4=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "190f2dba5c6a37a1d924f39faaf38609fc9873c9"
+        "version": "97fc4fe162280bbb9bc0d9d77c3c46a1f2518036"
     }
 }

@@ -15,5 +15,5 @@ let
 in
 (caddy.withPlugins.override { inherit go; }) {
   inherit plugins;
-  hash = "sha256-V1+Ati+JGuS+qwr6mG2OHfe89o04IyILWns8tZNZsr8=";
+  hash = "sha256-zqU1qW2/esRYIvWB2Jk+iKLwjLf3ffkH5lrVa4Fhu24=";
 }

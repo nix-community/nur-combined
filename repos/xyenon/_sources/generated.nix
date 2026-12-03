@@ -74,17 +74,17 @@
   };
   "mholt/caddy-l4" = {
     pname = "mholt/caddy-l4";
-    version = "43be9fd9ad2d5f617b88b37cd2d3c0b58f9e7900";
+    version = "83261eddca6a4a20bcdb8790f6393d9e6f140abf";
     src = fetchFromGitHub {
       owner = "mholt";
       repo = "caddy-l4";
-      rev = "43be9fd9ad2d5f617b88b37cd2d3c0b58f9e7900";
+      rev = "83261eddca6a4a20bcdb8790f6393d9e6f140abf";
       fetchSubmodules = false;
-      sha256 = "sha256-fsLVq/z9ZxAi6Eeb7Xa4jUVSabHbj/SMnCMBhTtnEKc=";
+      sha256 = "sha256-+HDU7zxD/bnmgEITgvQ/Egmwp616dXq3HNyb5YEiO3c=";
     };
     isCaddyPlugin = "true";
     moduleName = "github.com/mholt/caddy-l4";
-    date = "20261201200614";
+    date = "20261203100202";
   };
   "mholt/caddy-webdav" = {
     pname = "mholt/caddy-webdav";
@@ -163,14 +163,14 @@
   };
   yazi-rs-plugins = {
     pname = "yazi-rs-plugins";
-    version = "190f2dba5c6a37a1d924f39faaf38609fc9873c9";
+    version = "97fc4fe162280bbb9bc0d9d77c3c46a1f2518036";
     src = fetchFromGitHub {
       owner = "yazi-rs";
       repo = "plugins";
-      rev = "190f2dba5c6a37a1d924f39faaf38609fc9873c9";
+      rev = "97fc4fe162280bbb9bc0d9d77c3c46a1f2518036";
       fetchSubmodules = false;
-      sha256 = "sha256-97sAFKHJSe5SWuS5O3Ht52Ei8HMQmIPPSE6xpltkXCY=";
+      sha256 = "sha256-yOdK1DM7SQEhtF4sjVZUxrsftvcNS5dD23dC90zb5y4=";
     };
-    date = "2026-12-02";
+    date = "2026-12-03";
   };
 }
