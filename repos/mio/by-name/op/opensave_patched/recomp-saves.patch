@@ -1,6 +1,6 @@
 --- a/internal/presets/recomp_games.go
 +++ b/internal/presets/recomp_games.go
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,107 @@
 +package presets
 +
 +// Presets for the static-recompilation games packaged by nurpkgs.
@@ -110,7 +110,7 @@
 +}
 --- a/internal/presets/recomp_games_test.go
 +++ b/internal/presets/recomp_games_test.go
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,133 @@
 +package presets
 +
 +import (
@@ -211,3 +211,36 @@
 +		})
 +	}
 +}
++
++func TestScanFindsACNHRecompProfileSave(t *testing.T) {
++	home := t.TempDir()
++	saveDir := filepath.Join(home, ".local", "share", "acnhrecomp", "src", "game", "user", "profiles", "island-2")
++	deviceSave := filepath.Join(saveDir, "device_save")
++	if err := os.MkdirAll(deviceSave, 0o755); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(filepath.Join(deviceSave, "main.dat"), []byte("save"), 0o644); err != nil {
++		t.Fatal(err)
++	}
++
++	t.Setenv("XDG_DATA_HOME", "")
++	t.Setenv("XDG_CONFIG_HOME", "")
++	sc := &Scanner{
++		GOOS:               "darwin",
++		HomeDir:            home,
++		SteamRoots:         []string{},
++		SteamUserdataPaths: []string{},
++	}
++	found := sc.Scan(nil)
++	for i := range found {
++		if found[i].ID == "recomp-acnh" && found[i].SavePath == saveDir {
++			Measure(found[i : i+1])
++			if found[i].FileCount != 1 {
++				t.Fatalf("ACNH save measured %d files, want 1", found[i].FileCount)
++			}
++			return
++		}
++	}
++	t.Fatalf("Scan did not find ACNHRecomp profile %q; got %+v", saveDir, found)
++}
++
