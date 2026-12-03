@@ -138,7 +138,18 @@
 
           update = pkgs.mkShell {
             packages = with pkgs; [
-              nix-update
+              # nix-update 1.17.0 fails to update multi-output packages with patches (duckdb),
+              # because its check for patches merged upstream only creates the out output
+              (nix-update.overrideAttrs (previousAttrs: {
+                patches = previousAttrs.patches or [ ] ++ [
+                  # https://github.com/Mic92/nix-update/issues/706
+                  (fetchpatch {
+                    name = "revert-dropping-merged-patches.patch";
+                    url = "https://github.com/Mic92/nix-update/commit/5f8a839bcfd44abd265c2e06e7b9d2f5bec7722e.patch";
+                    hash = "sha256-6FHQFRU7VKB71IEdUNNh8Ev6+vsY/hB3hkn3nFGxsc8=";
+                  })
+                ];
+              }))
               python3
               unzip
               (pkgs.callPackage ./packages/fix-hash { })
