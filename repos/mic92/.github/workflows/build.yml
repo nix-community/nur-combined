@@ -18,16 +18,13 @@ jobs:
           - nixpkgs=https://github.com/NixOS/nixpkgs/archive/nixpkgs-unstable.tar.gz
           - nixpkgs=https://github.com/Mic92/nixpkgs/archive/main.tar.gz
     runs-on: ubuntu-latest
+    env:
+      NIX_PATH: "${{ matrix.nixPath }}"
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
     - name: Install nix
-      uses: cachix/install-nix-action@v32
-      with:
-        nix_path: "${{ matrix.nixPath }}"
-        extra_nix_config: |
-          experimental-features = nix-command flakes
-          access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+      uses: NixOS/nix-installer-action@main
     - name: Show nixpkgs version
       run: nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
     - name: Setup cachix
