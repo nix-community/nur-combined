@@ -40,6 +40,7 @@
   toaster = pkgs.callPackage ./pkgs/toaster { };
   grimoire = pkgs.callPackage ./pkgs/grimoire { };
   therapist = pkgs.callPackage ./pkgs/therapist { };
+  multi-scrobbler = pkgs.callPackage ./pkgs/multi-scrobbler { };
   # some-qt5-package = pkgs.libsForQt5.callPackage ./pkgs/some-qt5-package { };
   # ...
 }
