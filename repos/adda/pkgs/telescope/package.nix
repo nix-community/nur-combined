@@ -39,13 +39,13 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "telescope";
-  version = "5.2.0";
+  version = "5.2.1";
 
   src = fetchFromGitHub {
     owner = "LunarKittyy";
     repo = "Telescope";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-s5VHnfY3PYUm2QEJYBDAjLAsF4hOORld7EdL81J95S8=";
+    hash = "sha256-TBwCXse3qr1DM3i7T3pkajSTbpXDMeqSYxRCf+ClkG4=";
   };
 
   cargoRoot = "rust";

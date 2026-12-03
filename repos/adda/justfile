@@ -82,10 +82,9 @@ update PACKAGE="" *ARGS:
     error make { msg: $"Failed to update: ($failed | str join ', ')" }
   }
 
-alias fu := flake-update
-# Update flake inputs (all, or the ones named).
-flake-update *ARGS:
-  nix flake update {{ARGS}}
+mod flake 'just/flake.just'
+
+alias fu := flake::update
 
 alias n := notify
 # Ask the NUR index to re-fetch this repository now instead of waiting for its periodic poll.

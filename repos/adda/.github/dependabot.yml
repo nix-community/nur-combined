@@ -1,9 +1,14 @@
 version: 2
 updates:
   - package-ecosystem: "github-actions"
-    directory: "/"
+    # .github/actions/pins holds the pins of the generated build.yml.
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: "weekly"
+    # One PR per action across all directories, so the pins and the generated build.yml move together.
+    groups:
+      actions:
+        group-by: dependency-name
   - package-ecosystem: "nix"
     directory: "/"
     schedule:

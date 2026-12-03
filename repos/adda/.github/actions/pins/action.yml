@@ -1,0 +1,9 @@
+# Never run: the action pins for the generated build.yml, read by modules/files/build.yml.nix.
+# Dependabot cannot edit the Nix generator, but it bumps this file in the same PR as the workflows.
+name: Action pins
+description: Pins of the actions used by the generated Build workflow.
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+    - uses: cachix/install-nix-action@v32

@@ -27,6 +27,16 @@
       staticCheckArgs = lib.concatMapStringsSep " \\\n            " (
         c: "'.#checks.x86_64-linux.\"${c}\"'"
       ) staticChecks;
+      # Dependabot cannot edit this generator, so the `uses:` pins come from a file it bumps.
+      pins = lib.listToAttrs (
+        map (m: lib.nameValuePair (lib.head m) "${lib.head m}@${lib.last m}") (
+          lib.filter (m: m != null) (
+            map (builtins.match " *- uses: ([^@ ]+)@([^ ]+) *") (
+              lib.splitString "\n" (builtins.readFile ../../.github/actions/pins/action.yml)
+            )
+          )
+        )
+      );
     in
     {
       files.file.".github/workflows/build.yml".text = ''
@@ -35,7 +45,7 @@
         on:
           pull_request:
           push:
-            branches: [main]
+            branches: [master]
           schedule:
             # Weekly probe of the moving nixos-unstable tree used by the NUR evaluation.
             - cron: "37 4 * * 1"
@@ -45,8 +55,8 @@
           eval:
             runs-on: ubuntu-latest
             steps:
-              - uses: actions/checkout@v7
-              - uses: cachix/install-nix-action@v32
+              - uses: ${pins."actions/checkout"}
+              - uses: ${pins."cachix/install-nix-action"}
                 with:
                   nix_path: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
                   extra_nix_config: |
@@ -70,8 +80,8 @@
             if: github.event_name != 'schedule'
             runs-on: ubuntu-latest
             steps:
-              - uses: actions/checkout@v7
-              - uses: cachix/install-nix-action@v32
+              - uses: ${pins."actions/checkout"}
+              - uses: ${pins."cachix/install-nix-action"}
                 with:
                   extra_nix_config: |
                     access-tokens = github.com=''${{ secrets.GITHUB_TOKEN }}
@@ -89,8 +99,8 @@
               matrix:
                 package:${matrixItems}
             steps:
-              - uses: actions/checkout@v7
-              - uses: cachix/install-nix-action@v32
+              - uses: ${pins."actions/checkout"}
+              - uses: ${pins."cachix/install-nix-action"}
                 with:
                   extra_nix_config: |
                     access-tokens = github.com=''${{ secrets.GITHUB_TOKEN }}
