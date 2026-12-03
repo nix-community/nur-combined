@@ -277,7 +277,7 @@
               rustic
               systemctl-tui
               uv
-
+              elan # Selects Lean and Lake from lean-toolchain.
             ];
             info = [
               parallel-disk-usage # disk space info

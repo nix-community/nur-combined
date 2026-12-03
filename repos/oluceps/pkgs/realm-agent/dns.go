@@ -15,6 +15,8 @@ import (
 	"github.com/miekg/dns"
 )
 
+const dnsSlots = 8 // Matches DNS_SLOTS in the BPF programs.
+
 type resolver struct {
 	ctx    context.Context
 	w      workload
@@ -212,7 +214,7 @@ func (s *udpDNS) work(answer func(*dns.Msg) *dns.Msg) {
 
 func startDNS(r *resolver, base uint16) (*udpDNS, error) {
 	s := &udpDNS{queue: make(chan udpQuery, 128), stop: make(chan struct{})}
-	for i := 0; i < 8; i++ {
+	for i := 0; i < dnsSlots; i++ {
 		for _, network := range []string{"udp4", "udp6"} {
 			host := "127.0.0.1"
 			if network == "udp6" {

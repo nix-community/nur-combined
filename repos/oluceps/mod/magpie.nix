@@ -7,7 +7,7 @@
       ...
     }:
     let
-      version = "0.1.4291";
+      version = "0.1.4996";
       upstream = "ghcr.io/yetone/magpie:${version}";
       # Upstream ships a bookworm image with no Vulkan userspace, so the
       # privacy-filter model (pf-serve) falls back to CPU and the masking pass
@@ -50,6 +50,27 @@
       '';
     in
     {
+      # Publish the API gateway (3425) to the mesh for abhoth's Caddy, which
+      # serves it as magpie.nyaw.xyz. The web console (3430) stays local.
+      # The container is wired by oci-containers, so realm only adds the
+      # ingress; host-tcp backends must be IPv4 loopback, hence the extra
+      # 127.0.0.1 publish below.
+      realm.workloads.magpie = {
+        unit = "podman-magpie.service";
+        runtime = "external";
+        isolation.privateNetwork = false;
+        ingress.api = {
+          port = 13425;
+          backend = {
+            kind = "host-tcp";
+            address = "127.0.0.1";
+            port = 3425;
+          };
+          service = "magpie";
+          allow.groups = [ "caddy-abhoth" ];
+        };
+      };
+
       vaultix.secrets.magpie = {
         owner = "magpie";
         mode = "400";
@@ -100,6 +121,7 @@
           ];
           ports = [
             "[::]:3425:3425"
+            "127.0.0.1:3425:3425"
             "[::]:3430:3430"
           ];
           volumes = [ "magpie-config:/config" ];

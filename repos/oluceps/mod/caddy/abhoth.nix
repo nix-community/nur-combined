@@ -13,6 +13,8 @@
         # Only abhoth, nodens and eihort are admitted by these receivers.
         atuin.service = "atuin";
         rustypaste.service = "rustypaste";
+        # Admits only abhoth's Caddy; see mod/magpie.nix on hastur.
+        magpie.service = "magpie";
       };
 
       vaultix.secrets."nyaw.key" = {
@@ -93,6 +95,18 @@
                             }
                           ];
                           match = [ { host = [ "pb.nyaw.xyz" ]; } ];
+                          terminal = true;
+                        }
+                        {
+                          handle = [
+                            {
+                              handler = "reverse_proxy";
+                              # Stream model output as it arrives.
+                              flush_interval = -1;
+                              upstreams = [ { dial = "unix//run/realm/caddy/egress/magpie.sock"; } ];
+                            }
+                          ];
+                          match = [ { host = [ "magpie.nyaw.xyz" ]; } ];
                           terminal = true;
                         }
                         {

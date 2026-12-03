@@ -155,6 +155,106 @@ func TestDNSBoundedQueue(t *testing.T) {
 	s.wg.Wait()
 }
 
+func TestWorkerReadinessKeepsListenersReserved(t *testing.T) {
+	parent, child, err := workerReadySocket()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer parent.Close()
+	defer child.Close()
+	if err := parent.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+
+	var tcp []*net.TCPListener
+	var udp []*net.UDPConn
+	for _, family := range []struct{ ip, suffix string }{{"127.0.0.1", "4"}, {"::1", "6"}} {
+		ip := net.ParseIP(family.ip)
+		listener, err := net.ListenTCP("tcp"+family.suffix, &net.TCPAddr{IP: ip})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { listener.Close() })
+		tcp = append(tcp, listener)
+		for range dnsSlots {
+			listener, err := net.ListenUDP("udp"+family.suffix, &net.UDPAddr{IP: ip})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { listener.Close() })
+			udp = append(udp, listener)
+		}
+	}
+	if err := sendWorkerReady(child, tcp, udp); err != nil {
+		t.Fatal(err)
+	}
+	fds, err := receiveWorkerReady(parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &capture{listenerFDs: fds}
+	t.Cleanup(c.Close)
+	for _, fd := range fds {
+		flags, err := unix.FcntlInt(uintptr(fd), unix.F_GETFD, 0)
+		if err != nil || flags&unix.FD_CLOEXEC == 0 {
+			t.Fatalf("received listener %d lacks CLOEXEC: %v", fd, err)
+		}
+	}
+
+	// The worker closes its sockets, but the controller still holds every port.
+	for _, listener := range tcp {
+		addr := listener.Addr().(*net.TCPAddr)
+		listener.Close()
+		if other, err := net.ListenTCP("tcp", addr); !errors.Is(err, unix.EADDRINUSE) {
+			if other != nil {
+				other.Close()
+			}
+			t.Fatalf("TCP %s was not held by the controller: %v", addr, err)
+		}
+	}
+	for _, listener := range udp {
+		addr := listener.LocalAddr().(*net.UDPAddr)
+		listener.Close()
+		if other, err := net.ListenUDP("udp", addr); !errors.Is(err, unix.EADDRINUSE) {
+			if other != nil {
+				other.Close()
+			}
+			t.Fatalf("UDP %s was not held by the controller: %v", addr, err)
+		}
+	}
+}
+
+func TestWorkerReadinessRejectsIncompleteListeners(t *testing.T) {
+	parent, child, err := workerReadySocket()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer parent.Close()
+	defer child.Close()
+	if err := parent.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP("127.0.0.1")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	if err := sendWorkerReady(child, nil, []*net.UDPConn{listener}); err != nil {
+		t.Fatal(err)
+	}
+	if fds, err := receiveWorkerReady(parent); err == nil {
+		closeFDs(fds)
+		t.Fatal("accepted readiness with missing listeners")
+	}
+	addr := listener.LocalAddr().(*net.UDPAddr)
+	listener.Close()
+	other, err := net.ListenUDP("udp4", addr)
+	if err != nil {
+		t.Fatalf("rejecting readiness leaked a socket: %v", err)
+	}
+	other.Close()
+}
+
 func TestDNSOccupiedListenerAndRecovery(t *testing.T) {
 	occupied, e := net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP("127.0.0.1")})
 	if e != nil {

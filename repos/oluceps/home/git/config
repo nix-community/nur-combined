@@ -23,6 +23,9 @@
 [http]
 	postBuffer = 524288000
 
+[init]
+	defaultObjectFormat = "sha256"
+
 [merge]
 	conflictStyle = "diff3"
 	tool = "vimdiff"

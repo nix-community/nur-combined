@@ -101,11 +101,14 @@ func run(ctx context.Context, args []string) error {
 		if !strings.Contains(string(raw), "populated 0\n") {
 			return fmt.Errorf("refusing to probe a populated cgroup")
 		}
-		c, e := attachCapture(f, 15001, 15053)
+		c, e := loadCapture(15001, 15053)
 		if e != nil {
 			return e
 		}
 		defer c.Close()
+		if e = c.attach(f); e != nil {
+			return e
+		}
 		fmt.Println("all Realm BPF programs loaded and attached")
 		return nil
 	default:

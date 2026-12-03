@@ -140,6 +140,8 @@ let
   clusterModule =
     (import ../mod/realm.nix {
       self = {
+        fn.${pkgs.stdenv.hostPlatform.system}.pki.realm-spire_file =
+          builtins.toFile "cluster-bundle.pem" publicBundle;
         modules.nixos = {
           alloy-realm = { };
           ncps-client = { };
@@ -618,6 +620,29 @@ lib.runTests {
         spiffeID = "spiffe://nyaw.xyz/agent/optout";
         selectors = [ "spiffe_id:spiffe://nyaw.xyz/spire/agent/http_fqdn/optout" ];
       };
+    };
+  };
+  testReconcilerRetriesFailures = {
+    expr =
+      let
+        reconciler = cluster.systemd.services.realm-spire-register;
+      in
+      {
+        inherit (reconciler.serviceConfig)
+          Type
+          RemainAfterExit
+          Restart
+          RestartSec
+          ;
+        inherit (reconciler) startLimitBurst startLimitIntervalSec;
+      };
+    expected = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      Restart = "on-failure";
+      RestartSec = "5s";
+      startLimitBurst = 5;
+      startLimitIntervalSec = 300;
     };
   };
   testDisabledServerCreatesNoAlias = {

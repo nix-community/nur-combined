@@ -34,7 +34,7 @@ type instance struct {
 }
 
 func (i *instance) close() {
-	// Leave capture in place until the forwarding worker has stopped.
+	i.capture.Close()
 	i.lease.Close()
 	i.cancel()
 	select {
@@ -43,7 +43,6 @@ func (i *instance) close() {
 		_ = i.command.Process.Kill()
 		<-i.done
 	}
-	i.capture.Close()
 	i.cgroup.Close()
 	i.netns.Close()
 	i.resources.Close()
@@ -300,34 +299,35 @@ func (c *controller) start(ctx context.Context, cg, ns *os.File, key string) (*i
 	if e := c.setupNetwork(ctx, ns); e != nil {
 		return nil, e
 	}
-	cap, e := attachCapture(cg, w.TCPPort, w.DNSBase)
+	cap, e := loadCapture(w.TCPPort, w.DNSBase)
 	if e != nil {
 		return nil, e
 	}
+	workerCtx, cancel := context.WithCancel(ctx)
+	var i *instance
 	ok := false
 	defer func() {
 		if !ok {
 			cap.Close()
+			cancel()
+			if i != nil {
+				<-i.done
+			}
 		}
 	}()
-	// The app is blocked on its gate while programs attach and listeners start.
-	workerCtx, cancel := context.WithCancel(ctx)
-	readyR, readyW, e := os.Pipe()
+	readyR, readyW, e := workerReadySocket()
 	if e != nil {
-		cancel()
 		return nil, e
 	}
 	defer readyR.Close()
 	defer readyW.Close()
 	configR, e := sealedWorkerConfig(w, c.config.CABundle)
 	if e != nil {
-		cancel()
 		return nil, e
 	}
 	defer configR.Close()
 	leaseR, leaseW, e := os.Pipe()
 	if e != nil {
-		cancel()
 		return nil, e
 	}
 	defer leaseR.Close()
@@ -338,20 +338,16 @@ func (c *controller) start(ctx context.Context, cg, ns *os.File, key string) (*i
 	}()
 	exe, e := os.Executable()
 	if e != nil {
-		cancel()
 		return nil, e
 	}
-	mapFD, e := unix.Dup(cap.collection.Maps["connections"].FD())
+	mapFD, e := unix.FcntlInt(uintptr(cap.collection.Maps["connections"].FD()), unix.F_DUPFD_CLOEXEC, 0)
 	if e != nil {
-		cancel()
 		return nil, e
 	}
-	unix.CloseOnExec(mapFD)
 	mapFile := os.NewFile(uintptr(mapFD), "connections")
 	defer mapFile.Close()
 	resources, e := workerCgroup(c.workerGroups, w)
 	if e != nil {
-		cancel()
 		return nil, e
 	}
 	defer func() {
@@ -368,32 +364,33 @@ func (c *controller) start(ctx context.Context, cg, ns *os.File, key string) (*i
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if e = cmd.Start(); e != nil {
-		cancel()
 		return nil, e
 	}
-	i := &instance{capture: cap, cgroup: cg, netns: ns, command: cmd, done: make(chan struct{}), cancel: cancel, key: key, lease: leaseW, resources: resources}
+	i = &instance{capture: cap, cgroup: cg, netns: ns, command: cmd, done: make(chan struct{}), cancel: cancel, key: key, lease: leaseW, resources: resources}
 	go func() { i.waitErr = cmd.Wait(); close(i.done) }()
 	readyW.Close()
 	configR.Close()
 	leaseR.Close()
-	result := make(chan error, 1)
-	go func() {
-		line, e := bufio.NewReader(io.LimitReader(readyR, 256)).ReadString('\n')
-		if e == nil && line != "READY\n" {
-			e = errors.New("invalid worker readiness response")
-		}
-		result <- e
-	}()
-	select {
-	case e = <-result:
-	case <-time.After(15 * time.Second):
-		e = errors.New("worker readiness timeout")
-	case <-ctx.Done():
-		e = ctx.Err()
+	if e = readyR.SetReadDeadline(time.Now().Add(15 * time.Second)); e != nil {
+		return nil, e
+	}
+	stop := context.AfterFunc(workerCtx, func() { _ = readyR.SetReadDeadline(time.Now()) })
+	defer stop()
+	cap.listenerFDs, e = receiveWorkerReady(readyR)
+	if workerCtx.Err() != nil {
+		return nil, workerCtx.Err()
 	}
 	if e != nil {
-		cancel()
-		<-i.done
+		return nil, fmt.Errorf("wait for worker listeners: %w", e)
+	}
+	select {
+	case <-i.done:
+		return nil, fmt.Errorf("worker exited during startup: %v", i.waitErr)
+	default:
+	}
+	// During recovery the application is already running. Attach only after
+	// the worker has bound every port and handed us a reference to each one.
+	if e = cap.attach(cg); e != nil {
 		return nil, e
 	}
 	ok = true

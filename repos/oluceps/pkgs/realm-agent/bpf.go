@@ -10,6 +10,7 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
+	"golang.org/x/sys/unix"
 )
 
 //go:embed bpf/realm_bpf.o
@@ -44,8 +45,9 @@ func (d destination) addr() (netip.AddrPort, error) {
 }
 
 type capture struct {
-	collection *ebpf.Collection
-	links      []link.Link
+	collection  *ebpf.Collection
+	links       []*link.RawLink
+	listenerFDs []int
 }
 
 func (c *capture) Close() {
@@ -55,9 +57,12 @@ func (c *capture) Close() {
 	if c.collection != nil {
 		c.collection.Close()
 	}
+	// Keep the ports reserved until all redirects have been detached, even
+	// if the worker has already exited.
+	closeFDs(c.listenerFDs)
 }
 
-func attachCapture(cgroup *os.File, tcpPort, dnsBase uint16) (*capture, error) {
+func loadCapture(tcpPort, dnsBase uint16) (*capture, error) {
 	spec, err := ebpf.LoadCollectionSpecFromReader(bytes.NewReader(bpfObject))
 	if err != nil {
 		return nil, err
@@ -69,13 +74,10 @@ func attachCapture(cgroup *os.File, tcpPort, dnsBase uint16) (*capture, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load BPF: %w", err)
 	}
-	c := &capture{collection: coll}
-	ok := false
-	defer func() {
-		if !ok {
-			c.Close()
-		}
-	}()
+	return &capture{collection: coll}, nil
+}
+
+func (c *capture) attach(cgroup *os.File) error {
 	hooks := []struct {
 		name string
 		kind ebpf.AttachType
@@ -87,12 +89,23 @@ func attachCapture(cgroup *os.File, tcpPort, dnsBase uint16) (*capture, error) {
 		{"connect4", ebpf.AttachCGroupInet4Connect}, {"connect6", ebpf.AttachCGroupInet6Connect},
 	}
 	for _, h := range hooks {
-		l, e := link.AttachCgroup(link.CgroupOptions{Path: fmt.Sprintf("/proc/self/fd/%d", cgroup.Fd()), Attach: h.kind, Program: coll.Programs[h.name]})
+		// A kernel-owned link detaches when its last FD closes. The legacy
+		// cgroup attachment would survive an unexpected controller exit.
+		l, e := link.AttachRawLink(link.RawLinkOptions{
+			Target:  int(cgroup.Fd()),
+			Attach:  h.kind,
+			Program: c.collection.Programs[h.name],
+		})
 		if e != nil {
-			return nil, fmt.Errorf("attach %s: %w", h.name, e)
+			return fmt.Errorf("attach %s: %w", h.name, e)
 		}
 		c.links = append(c.links, l)
 	}
-	ok = true
-	return c, nil
+	return nil
+}
+
+func closeFDs(fds []int) {
+	for _, fd := range fds {
+		_ = unix.Close(fd)
+	}
 }

@@ -19,8 +19,8 @@
         }
       ];
       networking = {
-        # wireless.iwd.enable = true;
-        # wireless.enable = false;
+        wireless.iwd.enable = true;
+        wireless.enable = false;
         useNetworkd = true;
         networkmanager.enable = lib.mkForce false;
         useDHCP = true;
@@ -31,7 +31,7 @@
       # Match the installed storage stack rather than using the testing kernel,
       # which may not have a compatible ZFS module.
       boot = {
-        kernelPackages = lib.mkForce pkgs.linuxPackages_6_18;
+        kernelPackages = lib.mkForce pkgs.linuxPackages_latest;
         supportedFilesystems = [
           "zfs"
           "btrfs"

@@ -37,9 +37,9 @@
             garage
             vxlan-mesh
             yggdrasil
-            scrutiny
+            # scrutiny
             earlyoom
-            dae
+            # dae
             secureboot
             home
             chrony

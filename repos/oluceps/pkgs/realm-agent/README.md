@@ -182,7 +182,11 @@ Each workload has its own reconciliation goroutine. Occupied listeners, bad
 saved state or slow recovery affect that workload only; controller readiness
 means all control sockets exist, while each application gate still requires its
 own forwarding worker to be ready. Recovery is retried every two seconds,
-including after an independently enforced worker OOM.
+including after an independently enforced worker OOM. The controller attaches
+BPF only after the worker has bound all IPv4 and IPv6 TCP and DNS listeners.
+It keeps a reference to each listener through BPF detachment, including if the
+worker exits first. The cgroup attachments use kernel BPF links so they are
+released when the controller exits.
 
 Workers inherit a read-only connection-map descriptor, sealed read-only config and a parent-liveness
 pipe. EOF on the pipe stops the worker even if the controller is killed. The

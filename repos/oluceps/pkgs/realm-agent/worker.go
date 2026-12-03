@@ -16,6 +16,72 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+const workerListenerCount = 2 + 2*dnsSlots // TCP and UDP DNS, on both address families.
+
+func workerReadySocket() (*net.UnixConn, *os.File, error) {
+	pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_SEQPACKET|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	parent := os.NewFile(uintptr(pair[0]), "worker-ready-parent")
+	defer parent.Close()
+	child := os.NewFile(uintptr(pair[1]), "worker-ready-child")
+	conn, err := net.FileConn(parent)
+	if err != nil {
+		child.Close()
+		return nil, nil, err
+	}
+	return conn.(*net.UnixConn), child, nil
+}
+
+// Transfer a reference to every listener so an exited worker cannot release
+// its ports while the controller's BPF links still point at them.
+func sendWorkerReady(ready *os.File, tcp []*net.TCPListener, udp []*net.UDPConn) error {
+	var listeners []interface{ File() (*os.File, error) }
+	for _, l := range tcp {
+		listeners = append(listeners, l)
+	}
+	for _, l := range udp {
+		listeners = append(listeners, l)
+	}
+	fds := make([]int, 0, len(listeners))
+	for _, l := range listeners {
+		f, err := l.File()
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		fds = append(fds, int(f.Fd()))
+	}
+	return unix.Sendmsg(int(ready.Fd()), []byte("READY\n"), unix.UnixRights(fds...), nil, unix.MSG_NOSIGNAL)
+}
+
+func receiveWorkerReady(conn *net.UnixConn) ([]int, error) {
+	var message [6]byte
+	oob := make([]byte, unix.CmsgSpace(4*workerListenerCount))
+	n, oobn, flags, _, err := conn.ReadMsgUnix(message[:], oob)
+	if err != nil {
+		return nil, err
+	}
+	messages, err := unix.ParseSocketControlMessage(oob[:oobn])
+	if err != nil {
+		return nil, err
+	}
+	var fds []int
+	for _, control := range messages {
+		rights, err := unix.ParseUnixRights(&control)
+		if err != nil {
+			continue
+		}
+		fds = append(fds, rights...)
+	}
+	if flags&(unix.MSG_TRUNC|unix.MSG_CTRUNC) != 0 || string(message[:n]) != "READY\n" || len(fds) != workerListenerCount {
+		closeFDs(fds)
+		return nil, errors.New("invalid worker readiness response")
+	}
+	return fds, nil
+}
+
 func connectionIdentity(c *net.TCPConn) (connectionKey, error) {
 	var k connectionKey
 	var inner error
@@ -122,6 +188,14 @@ func runWorker(ctx context.Context) error {
 	}
 	defer servers.Close()
 	var listeners []*net.TCPListener
+	var active sync.Map
+	defer func() {
+		cancel()
+		for _, l := range listeners {
+			l.Close()
+		}
+		active.Range(func(k, v interface{}) bool { k.(net.Conn).Close(); return true })
+	}()
 	for _, network := range []string{"tcp4", "tcp6"} {
 		host := "127.0.0.1"
 		if network == "tcp6" {
@@ -129,21 +203,10 @@ func runWorker(ctx context.Context) error {
 		}
 		l, e := net.ListenTCP(network, &net.TCPAddr{IP: net.ParseIP(host), Port: int(w.TCPPort)})
 		if e != nil {
-			for _, l := range listeners {
-				l.Close()
-			}
 			return e
 		}
 		listeners = append(listeners, l)
 	}
-	var active sync.Map
-	go func() {
-		<-ctx.Done()
-		for _, l := range listeners {
-			l.Close()
-		}
-		active.Range(func(k, v interface{}) bool { k.(net.Conn).Close(); return true })
-	}()
 	limit := make(chan struct{}, w.MaxConnections)
 	for _, l := range listeners {
 		go func(l *net.TCPListener) {
@@ -198,8 +261,8 @@ func runWorker(ctx context.Context) error {
 			}
 		}(l)
 	}
-	if _, e = ready.WriteString("READY\n"); e != nil {
-		return e
+	if e = sendWorkerReady(ready, listeners, servers.conns); e != nil {
+		return fmt.Errorf("publish worker listeners: %w", e)
 	}
 	ready.Close()
 	<-ctx.Done()

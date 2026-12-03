@@ -8,13 +8,15 @@
       disk = {
         nvme = {
           type = "disk";
-          device = "/dev/disk/by-id/nvme-HP_SSD_FX900_Plus_2TB_HBSE53360805325";
+          device = "/dev/disk/by-id/nvme-WDS100T3X0C-00SJG0_21191G463913";
           content = {
             type = "gpt";
             partitions = {
               esp = {
                 label = "ESP";
-                size = "2G";
+                priority = 1;
+                start = "2048s";
+                end = "4196351s";
                 type = "EF00";
                 content = {
                   type = "filesystem";
@@ -24,7 +26,9 @@
               };
               cryptroot = {
                 label = "CRYPTROOT";
-                size = "1024G";
+                priority = 2;
+                start = "4196352s";
+                end = "1334030335s";
                 content = {
                   type = "luks";
                   name = "cryptroot";
@@ -100,7 +104,9 @@
               #   };
               # };
               plainSwap = {
-                size = "16G";
+                priority = 3;
+                start = "1334030336s";
+                end = "1367584767s";
                 content = {
                   type = "swap";
                   discardPolicy = "both";

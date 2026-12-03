@@ -2,6 +2,10 @@
 let
 
   pw-volume = "${pkgs.pw-volume}/bin/pw-volume";
+  startKitty = pkgs.writeShellScript "start-kitty-after-rbw" ''
+    # Kitty launches Herdr, which can reconnect to SSH hosts during startup.
+    ${lib.getExe' pkgs.systemd "systemctl"} --user start rbw.service && exec ${lib.getExe pkgs.kitty}
+  '';
   execApp = lib.concatMapStringsSep " " (i: ''"${i}"'');
   execDesktop =
     app:
@@ -269,11 +273,7 @@ in
   // Add lines like this to spawn processes at startup.
   // Note that running niri as a session supports xdg-desktop-autostart,
   // which may be more convenient to use.
-  spawn-at-startup ${
-    execApp [
-      (lib.getExe pkgs.kitty)
-    ]
-  }
+  spawn-at-startup "${startKitty}"
   spawn-at-startup ${execDesktop "chromium-browser"}
   spawn-at-startup ${execDesktop "Telegram"}
   spawn-at-startup ${execDesktop "thunderbird"}

@@ -78,10 +78,7 @@
           rbw = {
             description = "Bitwarden CLI (rbw) unlock and start Agent";
 
-            wantedBy = [
-              "graphical-session.target"
-              "default.target"
-            ];
+            wantedBy = [ "graphical-session.target" ];
             after = [ "niri.service" ];
             partOf = [ "graphical-session.target" ];
             path = [ pkgs.rbw ];

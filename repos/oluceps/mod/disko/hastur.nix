@@ -9,7 +9,7 @@
       disk = {
         nvme = {
           type = "disk";
-          device = "/dev/disk/by-id/nvme-WDS100T3X0C-00SJG0_21191G463913";
+          device = "/dev/disk/by-id/nvme-HP_SSD_FX900_Plus_2TB_HBSE53360805325";
           content = {
             type = "gpt";
             partitions = {

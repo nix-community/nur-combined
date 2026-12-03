@@ -222,18 +222,22 @@ in
             after = [ "network-online.target" ];
             serviceConfig.RestartSec = "5s";
           };
-          # Applies the declarative registration set. Entry IDs are derived from
-          # the manifest key, so re-running updates instead of duplicating, and
-          # only entries this service created before are ever deleted.
+          # Replays the declarative registrations by their manifest-derived IDs.
+          # The state directory records the IDs eligible for pruning.
           systemd.services.realm-spire-register = {
             description = "Reconcile declarative SPIRE workload registrations";
             wantedBy = [ "multi-user.target" ];
             requires = [ "spire-server.service" ];
             after = [ "spire-server.service" ];
             restartTriggers = [ manifest ];
+            startLimitIntervalSec = 300;
+            startLimitBurst = 5;
             serviceConfig = {
               Type = "oneshot";
               RemainAfterExit = true;
+              # Retry pending revocations after transient SPIRE failures.
+              Restart = "on-failure";
+              RestartSec = "5s";
               StateDirectory = "realm-spire-registrations";
               StateDirectoryMode = "0700";
               # The reconciler only runs the server CLI over the admin socket and

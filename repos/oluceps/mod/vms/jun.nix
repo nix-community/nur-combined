@@ -33,9 +33,12 @@
           }
         ];
       };
+      # The TAP interface is created after basic.target.
+      services.udev.extraRules = ''
+        SUBSYSTEM=="net", ACTION=="add", KERNEL=="vm2", TAG+="systemd", ENV{SYSTEMD_WANTS}+="forward-9222.socket"
+      '';
       systemd.sockets.forward-9222 = {
         description = "Port 9222 forwarding socket";
-        wantedBy = [ "sockets.target" ];
         listenStreams = [ "10.255.0.0:9222" ];
         socketConfig = {
           BindToDevice = "vm2";

@@ -31,18 +31,16 @@ fewer binary in the closure.
 
 ## spire-register
 
-Runs on the SPIRE server host as a oneshot with `restartTriggers`, so a deployed
-configuration re-applies the declaration once instead of polling:
+Runs on the SPIRE server host as a oneshot. A new manifest triggers
+reconciliation and systemd retries failures subject to the unit's start limit.
+The reconciler validates its inputs, removes tracked entries omitted from the
+manifest, then applies the desired registrations. A deletion is complete when
+SPIRE reports that the entry was deleted or already absent.
 
-```text
-manifest (node -> entry) --create/update--> spire-server
-state file (IDs created last time) --prune--> entries removed from the manifest
-```
-
-Entry IDs are UUIDv5 of `nyaw-realm:<node>:<name>`, deliberately identical to
-the Python implementation this replaced: existing registrations keep their IDs,
-so a deployment updates in place instead of creating a second set. Entries that
-were never created by this command are never deleted.
+Entry IDs are UUIDv5 of `nyaw-realm:<node>:<name>`, matching the previous Python
+implementation. The reconciler records newly managed IDs before applying them,
+so a restarted run can finish managing any entries SPIRE committed. Only IDs
+tracked in `entries.json` are eligible for pruning.
 
 ## wait-spire-agent
 

@@ -11,6 +11,25 @@
       lib,
       ...
     }:
+    let
+      openrgbSettings =
+        pkgs.runCommand "hastur-openrgb-settings.json"
+          {
+            nativeBuildInputs = [
+              pkgs.jq
+              pkgs.openrgb
+            ];
+          }
+          ''
+            export HOME="$TMPDIR"
+            mkdir settings
+            openrgb --config "$PWD/settings" --noautoconnect --list-devices >/dev/null
+            jq -e --arg detector 'Gigabyte RGB Fusion 2 USB' '
+              select(.Detectors.detectors | has($detector))
+              | .Detectors.detectors |= with_entries(.value = (.key == $detector))
+            ' settings/OpenRGB.json > "$out"
+          '';
+    in
     {
       imports =
         with self.modules;
@@ -160,10 +179,13 @@
           ];
         };
         kernelModules = [
+          # The firmware owns the RAM's SMBus and exposes GSA1 methods for it.
+          "acpi_call"
           "kvm-amd"
           "wacom"
         ];
         extraModulePackages = with config.boot.kernelPackages; [
+          acpi_call
           v4l2loopback
         ];
         extraModprobeConfig = ''
@@ -196,7 +218,38 @@
         ];
 
       };
+      powerManagement.resumeCommands = ''
+        ${config.systemd.package}/bin/systemctl start --no-block hastur-rgb-off.service
+      '';
       systemd = {
+        services.hastur-rgb-off = {
+          description = "Turn off motherboard and DDR5 RGB lighting";
+          wantedBy = [ "multi-user.target" ];
+          after = [
+            "systemd-modules-load.service"
+            "systemd-udev-trigger.service"
+          ];
+          serviceConfig = {
+            Type = "oneshot";
+            RuntimeDirectory = "hastur-rgb-off";
+            RuntimeDirectoryMode = "0700";
+            TimeoutStartSec = "20s";
+          };
+          script = ''
+            install -m 0600 ${openrgbSettings} "$RUNTIME_DIRECTORY/OpenRGB.json"
+            status=0
+            if ${config.systemd.package}/bin/udevadm wait --timeout=5 \
+              /dev/input/by-id/usb-ITE_Tech._Inc._GIGABYTE_Device-hidraw &&
+              ${lib.getExe pkgs.openrgb} --config "$RUNTIME_DIRECTORY" --noautoconnect \
+                --device 'B850M AORUS ELITE WIFI6E ICE' --mode static --color 000000 --brightness 0; then
+              echo 'Motherboard RGB set to black at zero brightness'
+            else
+              status=1
+            fi
+            ${lib.getExe pkgs.python3} ${../../script/hastur-ram-rgb-off.py} || status=1
+            exit "$status"
+          '';
+        };
         enableEmergencyMode = false;
         # random encrypted swap
         sleep.settings.Sleep.AllowHibernation = "no";
