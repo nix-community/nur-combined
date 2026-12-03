@@ -6,21 +6,21 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "pi-claude-code-ui";
-  version = "1.0.114";
+  version = "1.0.115";
 
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "FammasMaz";
     repo = "pi-cc-tools";
-    rev = "c3062946d10a36a090be4c9afbd574dd8090a285";
-    hash = "sha256-fghlFtQsjWySYKyuLtH04xC31jvFXlHuPMWizfrZICQ=";
+    rev = "ed3edc5fdf56802603f1c5fdf05343732fc7708b";
+    hash = "sha256-QZzydACxUHugxKwWbp/speEi1MAAg7i+FHwWeXffkng=";
   };
 
   patches = [ ./package-lock.patch ];
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-Nk5zcPOV63MjfAGBxxPxQyr8BIctr5YQK41jWPAwUm0=";
+  npmDepsHash = "sha256-ROf6ROdpeD9GQ51RkbdMeHyeVDw9Dy3FbshYvBLPVa0=";
 
   npmInstallFlags = [ "--omit=dev" ];
 

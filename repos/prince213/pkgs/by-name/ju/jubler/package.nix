@@ -21,7 +21,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "jubler";
-  version = "11.0.0-alpha";
+  version = "11.0.0-alpha2";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -30,13 +30,8 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "teras";
     repo = "Jubler";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-grYyGXA8s6TMcaYhNuKqw6RBbqrxAimn+iBJ+5MsCJ4=";
+    hash = "sha256-jsIvKOS6u/reisYmJfEvunPdknyghecU9NDOVmSwMkI=";
   };
-
-  postPatch = ''
-    substituteInPlace CMakeLists.txt \
-      --replace-fail "0.0.0-SNAPSHOT" "${finalAttrs.version}"
-  '';
 
   nativeBuildInputs = [
     cmake
@@ -46,6 +41,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   cmakeFlags = [
     (lib.cmakeBool "JUBLER_PACKAGED" true)
+    (lib.cmakeFeature "JUBLER_VERSION_STRING" finalAttrs.version)
   ];
 
   buildInputs = [

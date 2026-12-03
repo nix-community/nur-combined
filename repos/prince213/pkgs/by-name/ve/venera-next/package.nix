@@ -17,14 +17,21 @@
 
 flutter341.buildFlutterApplication (finalAttrs: {
   pname = "venera-next";
-  version = "1.18.6";
+  version = "1.19.0";
 
   src = fetchFromGitHub {
     owner = "CyrilPeng";
     repo = "Venera-Next";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-sgOWk9XqicwhrMxkSjXRdXovWE4Qiq/vuV6FhkJXgbY=";
+    hash = "sha256-Q4ETtsARec9x3hkpTysXw7iY+C3DsgK0rxZHg2t/q5o=";
   };
+
+  postPatch = ''
+    substituteInPlace lib/app_runtime/application_updates.dart \
+      --replace-fail \
+        "applicationCheckEnabled: () => true" \
+        "applicationCheckEnabled: () => false"
+  '';
 
   pubspecLock = lib.importJSON ./pubspec.lock.json;
   gitHashes = {
