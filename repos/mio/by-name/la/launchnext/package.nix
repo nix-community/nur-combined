@@ -101,6 +101,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     test -x "$app/Contents/Resources/Updater/SwiftUpdater"
     test "$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${finalAttrs.version}"
     /usr/bin/plutil -lint "$app/Contents/Info.plist"
+    /usr/bin/codesign --verify --deep --strict "$app"
     /usr/bin/codesign --verify "$app/Contents/Resources/Updater/SwiftUpdater"
 
     runHook postInstallCheck
