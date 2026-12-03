@@ -2,18 +2,11 @@
   fetchFromGitHub,
   projectdodo-launcher,
   requireFile,
-  # Always built against your own copy of the game: there is no variant without
-  # a dump. The base NSP defaults to a fixed-output derivation, which only
-  # builds once the file is in the store.
-  baseNsp ? requireFile {
-    name = "AnimalCrossingv0.nsp";
+  fetchurlAria2,
+  baseNsp ? fetchurlAria2 {
+    name = "Animal_Crossing_New_Horizons__01006F8002326000__v0_.nsp";
+    url = "https://ia600904.us.archive.org/12/items/animal-crossing-new-horizons-01006-f-8002326000v-0/Animal%20Crossing%20New%20Horizons%20%5B01006F8002326000%5D%5Bv0%5D.nsp";
     hash = "sha256-eQN/g5G7+/fKlyX5KHx5Kirk5vNDZOTgdiWG+f10v5Q=";
-    message = ''
-      projectdodo is built against your own Animal Crossing: New Horizons base
-      NSP. Add it to the Nix store first:
-
-        nix-store --add-fixed sha256 /path/to/AnimalCrossingv0.nsp
-    '';
   },
   keys ? fetchFromGitHub {
     owner = "AfterHrs";
