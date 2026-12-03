@@ -39,7 +39,7 @@ buildGoModule rec {
         ;
       inherit pnpm;
       fetcherVersion = 4;
-      hash = "sha256-fUp3lJ3E0kGmSB4bsZleRo7p6f5ucLBaKm+irprkNmE=";
+      hash = "sha256-7SJ+WDJXjQHuFVCJR1vQCoAfsdcyP3N/knM9ziP4SSE=";
     };
 
     nativeBuildInputs = [
