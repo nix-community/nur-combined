@@ -114,6 +114,7 @@
           cutefish-dm = cutefishTests.dm;
           cutefish-dm-greeter = cutefishTests.greeter;
           cutefish-dm-splash = cutefishTests.splash;
+          cutefish-reef-coteditor = cutefishTests.reef-coteditor;
           # lastbook_patched: boot the app under Xvfb and screenshot setup.
           lastbook-patched-setup =
             nixpkgs.legacyPackages.x86_64-linux.callPackage ./by-name/la/lastbook_patched/vm-test.nix

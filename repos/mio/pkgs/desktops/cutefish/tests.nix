@@ -21,6 +21,26 @@ let
   uid = 1000;
   sessionEnv = "XDG_RUNTIME_DIR=/run/user/${toString uid} DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${toString uid}/bus";
 
+  # Reef's upstream compatibility list specifically tests CotEditor 7.1.2.
+  # Keep the app fixed so this VM check can catch regressions in that claim.
+  cotEditor = pkgs.stdenvNoCC.mkDerivation {
+    pname = "coteditor";
+    version = "7.1.2";
+    src = pkgs.fetchurl {
+      url = "https://github.com/coteditor/CotEditor/releases/download/7.1.2/CotEditor_7.1.2.dmg";
+      hash = "sha256-7pvUigySPwRlCXmM+HQiIH5H0wB37LbN8nN6jy2IpiY=";
+    };
+    nativeBuildInputs = [ pkgs._7zz ];
+    unpackCmd = ''
+      ${pkgs._7zz}/bin/7zz x -y -o"$PWD" "$curSrc" "CotEditor.app"
+    '';
+    sourceRoot = "CotEditor.app";
+    installPhase = ''
+      mkdir -p "$out/Applications/CotEditor.app"
+      cp -a . "$out/Applications/CotEditor.app/"
+    '';
+  };
+
   # Shared by every test.
   nodeBase = {
     imports = [ cutefishModule ];
@@ -306,6 +326,62 @@ in
 
             machine.sleep(5)
             machine.screenshot("cutefish-dm-splash")
+        except Exception:
+            diagnostics()
+            raise
+      '';
+  };
+
+  reef-coteditor = testers.runNixOSTest {
+    name = "cutefish-reef-coteditor";
+
+    nodes.machine = pkgs.lib.recursiveUpdate nodeBase {
+      environment.systemPackages = [
+        pkgs.glib
+        cotEditor
+      ];
+      services.displayManager = {
+        sddm.enable = true;
+        sddm.wayland.enable = true;
+        defaultSession = "cutefish-wayland";
+        autoLogin.enable = true;
+        autoLogin.user = user;
+      };
+    };
+
+    testScript =
+      _:
+      prelude
+      + ''
+
+        try:
+            start_all()
+            machine.wait_for_unit("display-manager.service")
+            machine.wait_for_file("/run/user/${toString uid}/cutefish-0", timeout=60)
+            machine.wait_until_succeeds("pgrep -f '[c]utefish-compositor --socket'", timeout=120)
+            machine.wait_until_succeeds("pgrep -f '[b]in/cutefish-session'", timeout=120)
+
+            with subtest("Reef launches the upstream-supported CotEditor 7.1.2 app"):
+                app = "${cotEditor}/Applications/CotEditor.app"
+                executable = app + "/Contents/MacOS/CotEditor"
+                command = (
+                    "WAYLAND_DISPLAY=cutefish-0 reef "
+                    + shlex.quote(executable)
+                    + " --launch-items "
+                    + shlex.quote(executable)
+                    + " >/tmp/reef-coteditor.log 2>&1 </dev/null &"
+                )
+                machine.succeed(user(command))
+                machine.wait_until_succeeds(
+                    "pgrep -f '[C]otEditor --launch-items'", timeout=20
+                )
+                machine.sleep(10)
+                machine.succeed("pgrep -f '[C]otEditor --launch-items'")
+                machine.fail("coredumpctl --json=short | grep -Ei 'reef|CotEditor'")
+                machine.execute("pkill -TERM -f '[C]otEditor --launch-items' || true")
+
+            machine.sleep(5)
+            machine.screenshot("cutefish-reef-coteditor")
         except Exception:
             diagnostics()
             raise
