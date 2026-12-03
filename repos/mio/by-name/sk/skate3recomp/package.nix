@@ -4,7 +4,6 @@
   stdenv,
   stdenvNoCC,
   fetchFromGitHub,
-  fetchurl,
   git,
   cacert,
   python3,
@@ -65,13 +64,13 @@
 }:
 
 let
-  version = "2.0.2";
+  version = "2.1.0";
 
   src = fetchFromGitHub {
     owner = "mchughalex";
     repo = "skate3recomp";
     tag = "v${version}";
-    hash = "sha256-XELBJVIo89X70dMIHTdDly1caPO/dwoDEJZWSKpHxSc=";
+    hash = "sha256-Bw6Rr601ZkjSDpWDQdxZHSe9/45InQ5oJkbZa2WmtWA=";
   };
 
   sdk = import ./sdk.nix {
@@ -103,13 +102,6 @@ let
       moltenvk.version == "1.4.2"
     ) "skate3recomp pins SPIRV-Cross to MoltenVK 1.4.2's ExternalRevisions; update both pins together";
     moltenvk.override { spirv-cross = spirvCross; };
-
-  threadSuspendRaceRev = "07d87dda55080ad983bf04a18958712bac1e3cc7";
-  threadSuspendRacePatch = fetchurl {
-    name = "rexglue-posix-thread-suspend-race.patch";
-    url = "https://github.com/mchughalex/rexglue-skate3/commit/${threadSuspendRaceRev}.patch";
-    hash = "sha256-dSa/PwO47oblw+wYxLKzCdK7oRt7RvJXWq4dJ4lG2Sc=";
-  };
 
   # The SDK pulls freetype in with FetchContent at configure time. The sandbox
   # has no network, so it gets the same tag as a pinned source directory.
@@ -170,28 +162,10 @@ clangStdenv.mkDerivation {
     rm -rf third_party/rexglue-sdk
     cp -a ${sdk} third_party/rexglue-sdk
     chmod -R u+w third_party/rexglue-sdk
-    # The recompiler segfaults while exiting (its cvar registrars unregister
-    # after the registry is destroyed), which fails every codegen target even
-    # though the code was written. See the patch for the fix.
-    patch -p1 -d third_party/rexglue-sdk --input ${./rexglue-cli-skip-static-dtors.patch}
-    # The SDK's pinned ImGui commit is gone from upstream. The served revision
-    # used in its place has no RasterizerGamma field, so drop the assignments
-    # that reference it.
-    patch -p1 -d third_party/rexglue-sdk --input ${./rexglue-imgui-rasterizer-gamma.patch}
-    # A Resume can race between publishing the suspended state and setting its
-    # suspend count, leaving the host's GPU command thread parked forever.
-    # Backport the exact upstream fix until the SDK pin includes it.
-    patch -p1 -d third_party/rexglue-sdk --input ${threadSuspendRacePatch}
-    # GTK widget invalidation must happen on the UI thread; the presenter can
-    # request paints from the GPU command thread.
-    patch -p1 -d third_party/rexglue-sdk --input ${./rexglue-gtk-paint-thread.patch}
     # GTK reports sizes and pointer positions in scaled GDK units, but the
     # swapchain and the UI work in device pixels; on HiDPI desktops the Esc
     # settings menu was laid out too large and ran off screen.
     patch -p1 -d third_party/rexglue-sdk --input ${./rexglue-gtk-device-pixels.patch}
-    # The executable lives in the read-only store, so the SDK's default log
-    # directory next to it cannot be created at startup.
-    patch -p1 -d third_party/rexglue-sdk --input ${./rexglue-log-dir-fallback.patch}
     # Likewise, game files must be installed under user data rather than next
     # to the store executable.
     patch -p1 --input ${./game-data-user-root.patch}

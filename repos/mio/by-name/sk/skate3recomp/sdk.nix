@@ -19,7 +19,7 @@
 }:
 let
   # The SDK submodule pin in the upstream release.
-  rev = "7eb0faf7787f5e01333c228b8e3f03c32f7295ea";
+  rev = "81d3d22bae19673e8af0248713c0a5e99432538c";
   # A revision of ocornut/imgui that is still served by GitHub, used in place
   # of the SDK's unavailable cdda62349d6068e906c2e0ee340d6ec31eedbb9c.
   imguiRev = "e0a2f6dea98f76a793a6e62a2bdb7ee9b29f5add";
@@ -29,7 +29,7 @@ stdenvNoCC.mkDerivation {
   # The pinned commit's date. This derivation has no release of its own, so
   # the version follows the repository's 0-unstable-<date> form; update.sh
   # refreshes it when the release names a different SDK commit.
-  version = "0-unstable-2026-07-24";
+  version = "0-unstable-2026-12-02";
 
   dontUnpack = true;
   # A fixed-output derivation must not embed Nix store paths, and the
@@ -74,7 +74,7 @@ stdenvNoCC.mkDerivation {
 
   outputHashMode = "recursive";
   outputHashAlgo = "sha256";
-  outputHash = "sha256-4eYd2Bxg3kRBbeXOEwJwSBqkxltNtzV6qE3Wd3O+bxk=";
+  outputHash = "sha256-G0K5oSthHMP5ZI4x/UBWsK/5ekdo4guo//tvDoNiudA=";
 
   meta = {
     description = "rexglue SDK used by Skate 3 Recomp";
