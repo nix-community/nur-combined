@@ -1,0 +1,62 @@
+Report GTK window sizes and mouse positions in device pixels.
+GTK allocations and pointer events use GDK (scaled) units, but the Vulkan
+swapchain, the presenter's guest output paint rectangle and the ImGui
+coordinate space all work in device pixels. With a GDK scale factor >= 2
+(GDK_SCALE, or GNOME/Xwayland 200% scaling) the settings menu opened with Esc
+was laid out against the device-pixel game rectangle inside the smaller
+logical ImGui space and then stretched, so it rendered too large and ran off
+screen. Multiply by the widget scale factor, as the SDL backend already does.
+
+--- a/src/ui/window_gtk.cpp
++++ b/src/ui/window_gtk.cpp
+@@ -495,8 +495,11 @@
+ 
+     GtkAllocation drawing_area_allocation;
+     gtk_widget_get_allocation(drawing_area_, &drawing_area_allocation);
+-    OnActualSizeUpdate(uint32_t(drawing_area_allocation.width),
+-                       uint32_t(drawing_area_allocation.height), destruction_receiver);
++    // GTK allocations are in GDK (scaled) units; the Vulkan surface and the UI
++    // coordinate space are in device pixels.
++    const int scale = std::max(1, gtk_widget_get_scale_factor(drawing_area_));
++    OnActualSizeUpdate(uint32_t(drawing_area_allocation.width * scale),
++                       uint32_t(drawing_area_allocation.height * scale), destruction_receiver);
+     if (destruction_receiver.IsWindowDestroyedOrClosed()) {
+       return true;
+     }
+@@ -709,12 +712,19 @@
+ 
+   GtkAllocation drawing_area_allocation;
+   gtk_widget_get_allocation(drawing_area_, &drawing_area_allocation);
++  // GTK allocations are in GDK (scaled) units, while the X11 window - and so
++  // the Vulkan swapchain and the guest output paint rectangle - is in device
++  // pixels. Report the device-pixel size so the ImGui coordinate space matches
++  // the render target (otherwise the settings menu is laid out against the
++  // device-pixel game rectangle inside a smaller logical space and overflows
++  // the screen with GDK_SCALE / desktop scaling >= 2).
++  const int scale = std::max(1, gtk_widget_get_scale_factor(drawing_area_));
++  const uint32_t physical_width = uint32_t(drawing_area_allocation.width * scale);
++  const uint32_t physical_height = uint32_t(drawing_area_allocation.height * scale);
+   if (!IsFullscreen()) {
+-    OnDesiredLogicalSizeUpdate(SizeToLogical(uint32_t(drawing_area_allocation.width)),
+-                               SizeToLogical(uint32_t(drawing_area_allocation.height)));
++    OnDesiredLogicalSizeUpdate(SizeToLogical(physical_width), SizeToLogical(physical_height));
+   }
+-  OnActualSizeUpdate(uint32_t(drawing_area_allocation.width),
+-                     uint32_t(drawing_area_allocation.height), destruction_receiver);
++  OnActualSizeUpdate(physical_width, physical_height, destruction_receiver);
+   if (destruction_receiver.IsWindowDestroyedOrClosed()) {
+     return;
+   }
+@@ -799,6 +809,12 @@
+       return false;
+   }
+ 
++  // Event coordinates are in GDK units; the UI works in device pixels.
++  if (drawing_area_) {
++    const int scale = std::max(1, gtk_widget_get_scale_factor(drawing_area_));
++    x *= scale;
++    y *= scale;
++  }
+   MouseEvent e(this, button, x, y, scroll_x, scroll_y);
+   switch (event->type) {
+     case GDK_MOTION_NOTIFY:

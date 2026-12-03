@@ -185,6 +185,10 @@ clangStdenv.mkDerivation {
     # GTK widget invalidation must happen on the UI thread; the presenter can
     # request paints from the GPU command thread.
     patch -p1 -d third_party/rexglue-sdk --input ${./rexglue-gtk-paint-thread.patch}
+    # GTK reports sizes and pointer positions in scaled GDK units, but the
+    # swapchain and the UI work in device pixels; on HiDPI desktops the Esc
+    # settings menu was laid out too large and ran off screen.
+    patch -p1 -d third_party/rexglue-sdk --input ${./rexglue-gtk-device-pixels.patch}
     # The executable lives in the read-only store, so the SDK's default log
     # directory next to it cannot be created at startup.
     patch -p1 -d third_party/rexglue-sdk --input ${./rexglue-log-dir-fallback.patch}
