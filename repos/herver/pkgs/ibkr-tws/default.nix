@@ -8,7 +8,7 @@
 }:
 
 let
-  version = "10.53.1a";
+  version = "10.53.1b";
   pname = "ibkr-tws";
 
   src = fetchurl {
@@ -16,7 +16,7 @@ let
     # It embeds the exact Zulu JRE (with JavaFX) that TWS requires, so no
     # separate JRE download is needed (IBKR does not host it under /jres).
     url = "https://download2.interactivebrokers.com/installers/tws/latest-standalone/tws-latest-standalone-linux-x64.sh";
-    hash = "sha256-Hd0NWMWbmXBJ8c1uthFcBFwBVp+O1pp2Tdacy4pj340=";
+    hash = "sha256-jyD8oQN9FeDTGATUFzNneJcxAfmVCvdzkiqhbKy59pM=";
     name = "${pname}-${version}-installer.sh";
   };
 
@@ -200,7 +200,7 @@ stdenv.mkDerivation {
     runHook postInstall
   '';
 
-  passthru.etagHash = "6e7dc40193d9f967cc736b5775eb1098";
+  passthru.etagHash = "e618566bf8b0ad23d311566f80ee4fe5";
 
   meta = {
     description = "Interactive Brokers Trader Workstation (TWS) trading platform";
