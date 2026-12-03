@@ -11,6 +11,9 @@
   sdl3,
   zlib,
   makeWrapper,
+  makeDesktopItem,
+  copyDesktopItems,
+  desktopToDarwinBundle,
   python3,
   python3Packages,
   capstone,
@@ -263,6 +266,7 @@ stdenv.mkDerivation (finalAttrs: {
     ninja
     pkg-config
     makeWrapper
+    copyDesktopItems
     python3
     curl
     git
@@ -271,6 +275,18 @@ stdenv.mkDerivation (finalAttrs: {
     zstd
     unzip
     which
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ desktopToDarwinBundle ];
+
+  desktopItems = [
+    (makeDesktopItem {
+      name = "projectdodo";
+      exec = "acnhrecomp";
+      desktopName = "Project Dodo";
+      genericName = "Animal Crossing: New Horizons Recompiled";
+      comment = "Play Animal Crossing: New Horizons with Project Dodo";
+      categories = [ "Game" ];
+    })
   ];
 
   buildInputs = [

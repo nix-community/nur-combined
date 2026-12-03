@@ -23,7 +23,7 @@
 +		Name: "Animal Crossing: New Horizons (ACNHRecomp)",
 +		Type: "game",
 +		LinuxPath: []string{
-+			"~/.local/share/ACNHRecomp/Game/user",
++			"~/.local/share/acnhrecomp/src/game/user/profiles/*",
 +		},
 +	},
 +	{
