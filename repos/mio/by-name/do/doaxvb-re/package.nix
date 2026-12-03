@@ -131,15 +131,67 @@ stdenv.mkDerivation {
 
     ${gameBuildPhase}
 
-    install -Dm755 private/setup-*/build/recomp_program_runner "$out/bin/doaxvb-re"
+    install -Dm755 private/setup-*/build/recomp_program_runner "$out/libexec/doaxvb-re/recomp_program_runner"
+    receipt=$(find private/setup-* -name build-receipt.json -print -quit)
+    game_disc=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["disc"])' "$receipt")
+    test -d "$game_disc"
+    cp -R "$game_disc" "$out/libexec/doaxvb-re/disc"
+    chmod -R a-w "$out/libexec/doaxvb-re/disc"
     sdl3_library=$(find private/setup-*/build -type f \
       \( -name 'libSDL3.so.0' -o -name 'libSDL3.0.dylib' \) -print -quit)
     test -n "$sdl3_library"
     if [ "$(uname)" = Darwin ]; then
-      install -Dm755 "$sdl3_library" "$out/bin/libSDL3.0.dylib"
+      install -Dm755 "$sdl3_library" "$out/libexec/doaxvb-re/libSDL3.0.dylib"
     else
-      install -Dm755 "$sdl3_library" "$out/bin/libSDL3.so.0"
+      install -Dm755 "$sdl3_library" "$out/libexec/doaxvb-re/libSDL3.so.0"
     fi
+
+    mkdir -p "$out/bin"
+    cat > "$out/bin/doaxvb-re" <<EOF
+    #!/bin/sh
+    set -eu
+    app="$out/libexec/doaxvb-re"
+    EOF
+    cat >> "$out/bin/doaxvb-re" <<'LAUNCHER'
+    if [ "$(uname -s)" = Darwin ]; then
+      data="''${XDG_DATA_HOME:-$HOME/Library/Application Support}/doaxvb-re"
+    else
+      data="''${XDG_DATA_HOME:-$HOME/.local/share}/doaxvb-re"
+    fi
+    mkdir -p "$data"
+    if [ "$(readlink "$data/default.xbe" 2>/dev/null || true)" != "$app/disc/default.xbe" ]; then
+      find "$app/disc" -type d -print | while IFS= read -r dir; do
+        [ "$dir" = "$app/disc" ] && continue
+        relative=$(printf "%s" "$dir" | sed "s#^$app/disc/##")
+        mkdir -p "$data/$relative"
+      done
+      find "$app/disc" -type f -print | while IFS= read -r file; do
+        relative=$(printf "%s" "$file" | sed "s#^$app/disc/##")
+        ln -sfn "$file" "$data/$relative"
+      done
+    fi
+    cd "$data"
+    exec "$app/recomp_program_runner" --xbe "$data/default.xbe" --vsync "$@"
+    LAUNCHER
+    chmod +x "$out/bin/doaxvb-re"
+
+    ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+        app="$out/Applications/DOAXVB.app"
+        mkdir -p "$app/Contents/MacOS"
+        cp "$out/bin/doaxvb-re" "$app/Contents/MacOS/DOAXVB"
+        cat > "$app/Contents/Info.plist" <<EOF
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+      <plist version="1.0"><dict>
+        <key>CFBundleExecutable</key><string>DOAXVB</string>
+        <key>CFBundleIdentifier</key><string>org.nurpkgs.doaxvb-re</string>
+        <key>CFBundleName</key><string>DOAXVB</string>
+        <key>CFBundlePackageType</key><string>APPL</string>
+        <key>CFBundleVersion</key><string>${version}</string>
+        <key>CFBundleShortVersionString</key><string>${version}</string>
+      </dict></plist>
+      EOF
+    ''}
     runHook postBuild
   '';
 
@@ -152,7 +204,9 @@ stdenv.mkDerivation {
       By default it uses the verified USA game files from a pinned Internet
       Archive 7z; supply another ISO with the `isoFile` package argument if desired.
       SDL3 and Dear ImGui sources are also pinned for offline sandboxed builds.
-      The resulting derivation contains the compiled game runner.
+      The resulting derivation contains the compiled game runner and game files.
+      The launcher stores writable game data in the user's data directory and
+      links the packaged files there without copying their contents.
     '';
     homepage = "https://github.com/NoRain211/doaxvb-re";
     changelog = "https://github.com/NoRain211/doaxvb-re/releases/tag/v${version}";
