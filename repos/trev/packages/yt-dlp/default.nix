@@ -38,8 +38,8 @@ buildPythonApplication rec {
   src = fetchFromGitHub {
     owner = "yt-dlp";
     repo = "yt-dlp";
-    rev = "971d8790d0001091ff10f65c575074073d837fa7";
-    hash = "sha256-G4nC/tdzASWl7CrQa2odBXtW3N9VqwsiCYqafJMBpQo=";
+    rev = "74783ff0fa868813bbecce7f9ba6e1c964e4ca8d";
+    hash = "sha256-VS7aPz4Q7ZRQDDxHb3lmEwPsmHdHpzq/NwvMSdDSmHA=";
   };
 
   postPatch = ''
