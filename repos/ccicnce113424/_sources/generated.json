@@ -667,12 +667,12 @@
             "name": null,
             "owner": "nekotrix",
             "repo": "SVT-AV1-Essential",
-            "rev": "v4.3.1-Essential",
-            "sha256": "sha256-fg341eZde95kyrWb7NkCaLSkHNF7so7Tc/d/+kk+Vo8=",
+            "rev": "v4.3.1-fgs_hotfix-Essential",
+            "sha256": "sha256-INiyAFBtPIcrE8uIIlYNkgc51WEUw7RrB2otlBWNhME=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v4.3.1-Essential"
+        "version": "v4.3.1-fgs_hotfix-Essential"
     },
     "svt-av1-hdr": {
         "cargoLock": null,

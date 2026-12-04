@@ -416,13 +416,13 @@
   };
   svt-av1-essential = {
     pname = "svt-av1-essential";
-    version = "v4.3.1-Essential";
+    version = "v4.3.1-fgs_hotfix-Essential";
     src = fetchFromGitHub {
       owner = "nekotrix";
       repo = "SVT-AV1-Essential";
-      rev = "v4.3.1-Essential";
+      rev = "v4.3.1-fgs_hotfix-Essential";
       fetchSubmodules = false;
-      sha256 = "sha256-fg341eZde95kyrWb7NkCaLSkHNF7so7Tc/d/+kk+Vo8=";
+      sha256 = "sha256-INiyAFBtPIcrE8uIIlYNkgc51WEUw7RrB2otlBWNhME=";
     };
   };
   svt-av1-hdr = {
