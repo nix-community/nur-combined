@@ -9,12 +9,12 @@
 }:
 stdenv.mkDerivation rec {
   pname = "waifufetch";
-  version = "6eebbfd";
+  version = "7a5b9f1";
   src = fetchFromGitHub {
     owner = "JGH0";
     repo = "waifufetch";
     rev = "${version}";
-    sha256 = "sha256-o+UuqgBTzukV4Bd75C1BqqdxZiNQ2VJ/ubvdw+ir2z4=";
+    sha256 = "sha256-pAymWAafYbSz2qIDbjEtfzWyaDCuKJIJmpCI6oI1O1g=";
   };
   nativeBuildInputs = [ makeWrapper ];
   dontBuild = true;
