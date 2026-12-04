@@ -4,6 +4,136 @@
 lib.mkOption {
   type = lib.types.submodule {
     options = {
+      custom_tools = lib.mkOption {
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            options = {
+              actions = lib.mkOption {
+                type = lib.types.attrsOf (
+                  lib.types.submodule {
+                    options = {
+                      command = lib.mkOption {
+                        type = lib.types.nullOr lib.types.str;
+                        default = null;
+                        description = "Shell command for this action; defaults to the tool's command";
+                      };
+
+                      description = lib.mkOption {
+                        type = lib.types.nullOr lib.types.str;
+                        default = null;
+                        description = "What the action does";
+                      };
+
+                      params = lib.mkOption {
+                        type = lib.types.nullOr (lib.types.attrsOf lib.types.str);
+                        default = null;
+                        description = "String parameters of this action";
+                      };
+
+                      required = lib.mkOption {
+                        type = lib.types.nullOr (lib.types.listOf lib.types.str);
+                        default = null;
+                        description = "Parameters this action requires";
+                      };
+
+                      skip_permission = lib.mkOption {
+                        type = lib.types.nullOr lib.types.bool;
+                        default = null;
+                        description = "Run this action without a permission prompt";
+                      };
+
+                      summary = lib.mkOption {
+                        type = lib.types.nullOr lib.types.str;
+                        default = null;
+                        description = "Template for the one-line description a call is shown with";
+                      };
+
+                      title = lib.mkOption {
+                        type = lib.types.nullOr lib.types.str;
+                        default = null;
+                        description = "Template for the name a call is shown with";
+                      };
+
+                    };
+                  }
+                );
+                default = { };
+                description = "Named operations of the tool";
+              };
+
+              command = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = "Shell command run when the agent calls the tool; declared parameters arrive as shell variables and the JSON input on stdin";
+              };
+
+              description = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = "What the tool does";
+              };
+
+              disabled = lib.mkOption {
+                type = lib.types.nullOr lib.types.bool;
+                default = null;
+                description = "Hide the tool from agents";
+              };
+
+              env = lib.mkOption {
+                type = lib.types.nullOr (lib.types.attrsOf lib.types.str);
+                default = null;
+                description = "Extra environment variables for the command";
+              };
+
+              params = lib.mkOption {
+                type = lib.types.nullOr (lib.types.attrsOf lib.types.str);
+                default = null;
+                description = "String parameters by name";
+              };
+
+              required = lib.mkOption {
+                type = lib.types.nullOr (lib.types.listOf lib.types.str);
+                default = null;
+                description = "Names of required parameters";
+              };
+
+              schema = lib.mkOption {
+                type = lib.types.nullOr (lib.types.attrsOf lib.types.anything);
+                default = null;
+                description = "JSON Schema object describing the tool input";
+              };
+
+              skip_permission = lib.mkOption {
+                type = lib.types.nullOr lib.types.bool;
+                default = null;
+                description = "Run calls without a permission prompt";
+              };
+
+              summary = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = "Template for the one-line description a call is shown with";
+              };
+
+              timeout = lib.mkOption {
+                type = lib.types.nullOr lib.types.int;
+                default = 60;
+                description = "Timeout in seconds for one call";
+              };
+
+              title = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = "Template for the name a call is shown with";
+              };
+
+            };
+          }
+        );
+        default = { };
+        description = "Agent tools backed by shell commands";
+      };
+
       env = lib.mkOption {
         type = lib.types.nullOr (lib.types.attrsOf lib.types.str);
         default = null;
@@ -425,6 +555,18 @@ lib.mkOption {
               description = "Automatically setup LSPs based on root markers";
             };
 
+            cache_warming = lib.mkOption {
+              type = lib.types.nullOr lib.types.bool;
+              default = false;
+              description = "Keep the provider prompt cache warm while a tool runs for a long time by sending small background requests";
+            };
+
+            cache_warming_interval = lib.mkOption {
+              type = lib.types.nullOr lib.types.int;
+              default = 240;
+              description = "Seconds a tool must run before each cache warming request. Keep it below the provider's cache lifetime.";
+            };
+
             context_paths = lib.mkOption {
               type = lib.types.nullOr (lib.types.listOf lib.types.str);
               default = null;
@@ -462,6 +604,19 @@ lib.mkOption {
               description = "Enable debug logging for LSP servers";
             };
 
+            default_mode = lib.mkOption {
+              type = lib.types.nullOr (
+                lib.types.enum [
+                  "normal"
+                  "yolo"
+                  "sysadmin"
+                  "plan"
+                ]
+              );
+              default = "normal";
+              description = "Mode Crush starts in. yolo and sysadmin skip permission prompts (sysadmin also allows dangerous commands), plan starts the planning agent. The -y and -yy flags and --normal take precedence over yolo and sysadmin. crush run ignores this setting.";
+            };
+
             disable_auto_summarize = lib.mkOption {
               type = lib.types.nullOr lib.types.bool;
               default = false;
@@ -484,6 +639,12 @@ lib.mkOption {
               type = lib.types.nullOr lib.types.bool;
               default = false;
               description = "Disable providers auto-update";
+            };
+
+            disable_subagents = lib.mkOption {
+              type = lib.types.nullOr lib.types.bool;
+              default = false;
+              description = "Prevent agents from starting subagents. Removes the agent, agent_dispatch, agent_send, agent_status, agent_stop, and agentic_fetch tools";
             };
 
             disabled_skills = lib.mkOption {
@@ -537,6 +698,12 @@ lib.mkOption {
               description = "Paths to files containing global context information for the AI";
             };
 
+            global_skills_paths = lib.mkOption {
+              type = lib.types.nullOr (lib.types.listOf lib.types.str);
+              default = null;
+              description = "Global Agent Skills directories. When set, these replace the default global directories (~/.config/crush/skills, ~/.config/agents/skills, ~/.agents/skills, ~/.claude/skills)";
+            };
+
             initialize_as = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
               default = "AGENTS.md";
@@ -546,7 +713,7 @@ lib.mkOption {
             max_background_jobs = lib.mkOption {
               type = lib.types.nullOr lib.types.int;
               default = 50;
-              description = "How many background shell jobs may run at once. Jobs that have finished never count against it. 0 or negative restores the default.";
+              description = "How many background shell jobs may run at once in each session. Jobs that have finished never count against it. Across all sessions at most 500 run at once, or this many if it is higher. 0 or negative restores the default.";
             };
 
             notifications = lib.mkOption {
@@ -670,6 +837,12 @@ lib.mkOption {
                     description = "Override Nerd Font glyph detection for the TUI: true forces glyphs on, false forces them off, and unset keeps automatic detection";
                   };
 
+                  scroll_speed = lib.mkOption {
+                    type = lib.types.nullOr lib.types.number;
+                    default = 1;
+                    description = "Multiplier applied to mouse wheel scroll distance in the chat (1 is the default speed, lower values scroll slower, higher values scroll faster)";
+                  };
+
                   scrollbar = lib.mkOption {
                     type = lib.types.nullOr (
                       lib.types.enum [
@@ -743,6 +916,117 @@ lib.mkOption {
                 description = "API key for authentication with the provider";
               };
 
+              auth = lib.mkOption {
+                type = lib.types.submodule {
+                  options = {
+                    authorize_url = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "Authorization endpoint URL";
+                    };
+
+                    callback_port = lib.mkOption {
+                      type = lib.types.nullOr lib.types.int;
+                      default = null;
+                      description = "Loopback callback port for the browser flow";
+                    };
+
+                    client_id = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "OAuth client ID";
+                    };
+
+                    client_secret = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "OAuth client secret";
+                    };
+
+                    client_secret_basic = lib.mkOption {
+                      type = lib.types.nullOr lib.types.bool;
+                      default = null;
+                      description = "Send client credentials using HTTP Basic auth instead of in the request body";
+                    };
+
+                    device_auth_url = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "Device authorization endpoint URL (RFC 8628)";
+                    };
+
+                    extra_params = lib.mkOption {
+                      type = lib.types.nullOr (lib.types.attrsOf lib.types.str);
+                      default = null;
+                      description = "Extra parameters added to the authorization request";
+                    };
+
+                    flow = lib.mkOption {
+                      type = lib.types.nullOr (
+                        lib.types.enum [
+                          "auto"
+                          "browser"
+                          "device"
+                        ]
+                      );
+                      default = "auto";
+                      description = "OAuth flow to run";
+                    };
+
+                    issuer = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "Authorization server issuer URL";
+                    };
+
+                    kind = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = "oauth";
+                      description = "Authentication mode";
+                    };
+
+                    redirect_uri = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "Loopback redirect URI for the browser flow";
+                    };
+
+                    refresh_scopes = lib.mkOption {
+                      type = lib.types.nullOr (lib.types.listOf lib.types.str);
+                      default = null;
+                      description = "OAuth scopes sent when refreshing a token instead of scopes";
+                    };
+
+                    scopes = lib.mkOption {
+                      type = lib.types.nullOr (lib.types.listOf lib.types.str);
+                      default = null;
+                      description = "OAuth scopes to request";
+                    };
+
+                    token_encoding = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = "form";
+                      description = "How token requests are encoded";
+                    };
+
+                    token_headers = lib.mkOption {
+                      type = lib.types.nullOr (lib.types.attrsOf lib.types.str);
+                      default = null;
+                      description = "HTTP headers sent to the token endpoint";
+                    };
+
+                    token_url = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "Token endpoint URL";
+                    };
+
+                  };
+                };
+                default = { };
+                description = "OAuth configuration that lets crush login authenticate this provider";
+              };
+
               aws_auth_refresh = lib.mkOption {
                 type = lib.types.nullOr lib.types.str;
                 default = null;
@@ -753,6 +1037,45 @@ lib.mkOption {
                 type = lib.types.nullOr lib.types.str;
                 default = null;
                 description = "Base URL for the provider's API";
+              };
+
+              catalog = lib.mkOption {
+                type = lib.types.submodule {
+                  options = {
+                    body = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "Request body for the catalog call";
+                    };
+
+                    headers = lib.mkOption {
+                      type = lib.types.nullOr (lib.types.attrsOf lib.types.str);
+                      default = null;
+                      description = "Headers sent only with the catalog request";
+                    };
+
+                    method = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = "GET";
+                      description = "HTTP method for the catalog request";
+                    };
+
+                    program = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "jq program reading the listing into model objects";
+                    };
+
+                    url = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "Endpoint listing the provider's models";
+                    };
+
+                  };
+                };
+                default = { };
+                description = "Endpoint and jq program that read the provider's model catalog";
               };
 
               disable = lib.mkOption {
@@ -783,6 +1106,33 @@ lib.mkOption {
                 type = lib.types.nullOr lib.types.bool;
                 default = null;
                 description = "Flat-rate mode for this provider";
+              };
+
+              gateway = lib.mkOption {
+                type = lib.types.submodule {
+                  options = {
+                    http1 = lib.mkOption {
+                      type = lib.types.nullOr lib.types.bool;
+                      default = null;
+                      description = "Force HTTP/1.1 instead of negotiating HTTP/2";
+                    };
+
+                    request = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "jq program rewriting each request";
+                    };
+
+                    response = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "jq program rewriting each response or stream event";
+                    };
+
+                  };
+                };
+                default = { };
+                description = "jq programs rewriting requests and responses to the provider's wire format";
               };
 
               id = lib.mkOption {
@@ -1059,6 +1409,12 @@ lib.mkOption {
                       description = "Id token";
                     };
 
+                    no_expiry = lib.mkOption {
+                      type = lib.types.nullOr lib.types.bool;
+                      default = null;
+                      description = "No expiry";
+                    };
+
                     refresh_token = lib.mkOption {
                       type = lib.types.nullOr lib.types.str;
                       default = null;
@@ -1099,6 +1455,93 @@ lib.mkOption {
                 );
                 default = "openai";
                 description = "Provider type that determines the API format";
+              };
+
+              usage = lib.mkOption {
+                type = lib.types.submodule {
+                  options = {
+                    body = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "Request body for the quota call";
+                    };
+
+                    group_label = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = "displayName";
+                      description = "Field naming each group";
+                    };
+
+                    groups = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "gjson path to the groups holding the meters";
+                    };
+
+                    label = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = "displayName";
+                      description = "Field naming each meter";
+                    };
+
+                    meters = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = "buckets";
+                      description = "gjson path to the meters";
+                    };
+
+                    method = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = "GET";
+                      description = "HTTP method for the quota request";
+                    };
+
+                    model_groups = lib.mkOption {
+                      type = lib.types.nullOr (lib.types.attrsOf lib.types.str);
+                      default = null;
+                      description = "Model id prefix to group label mapping";
+                    };
+
+                    remaining = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = "remainingFraction";
+                      description = "Field carrying the fraction or amount left";
+                    };
+
+                    reset = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "Field carrying the RFC 3339 reset time";
+                    };
+
+                    spent_percent = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "Field carrying the percentage of the allowance already used";
+                    };
+
+                    title = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = "Remaining";
+                      description = "Label for meters that carry no label";
+                    };
+
+                    url = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = null;
+                      description = "URL of the endpoint that reports remaining quota";
+                    };
+
+                    window = lib.mkOption {
+                      type = lib.types.nullOr lib.types.str;
+                      default = "window";
+                      description = "Field carrying a short tag for the meter";
+                    };
+
+                  };
+                };
+                default = { };
+                description = "Endpoint that reports the quota remaining on this provider's plan";
               };
 
             };
