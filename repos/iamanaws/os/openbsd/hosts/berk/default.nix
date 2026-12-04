@@ -12,6 +12,21 @@
     modules.ssh.server
   ];
   console.keyMap = "la";
+  programs.ksh.interactiveShellInit = ''
+    set -A complete_doas_1
+    _path="$PATH:" _seen=/ _i=0
+    while [[ -n $_path ]]; do
+      _dir=''${_path%%:*}
+      _path=''${_path#*:}
+      for _file in "''${_dir:-.}"/*; do
+        _name=''${_file##*/}
+        [[ -f $_file && -x $_file && $_seen != *"/$_name/"* ]] || continue
+        complete_doas_1[_i++]=$_name
+        _seen=$_seen$_name/
+      done
+    done
+    unset _path _seen _i _dir _file _name
+  '';
 
   services.resolvd.enable = true;
   services.openssh.settings.AllowUsers = [ "iamanaws" ];
