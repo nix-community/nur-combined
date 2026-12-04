@@ -31,7 +31,7 @@ sdk=".#legacyPackages.$system.skate3recomp.passthru.sdk"
 
 # The SDK commit is the release's third_party/rexglue-sdk gitlink. Its date
 # comes from that commit, matching the repository's 0-unstable-<date> form.
-TAG="v$version" SDK_NIX="$dir/sdk.nix" python3 - <<'PY'
+TAG="v$version" PACKAGE_NIX="$dir/package.nix" python3 - <<'PY'
 import json, os, pathlib, re, urllib.request
 
 tag = os.environ["TAG"]
@@ -51,14 +51,18 @@ rev = contents["sha"]
 commit = get(f"https://api.github.com/repos/mchughalex/rexglue-skate3/commits/{rev}")
 date = commit["commit"]["committer"]["date"][:10]
 
-path = pathlib.Path(os.environ["SDK_NIX"])
+path = pathlib.Path(os.environ["PACKAGE_NIX"])
 text = path.read_text()
-text = re.sub(r'rev = "[0-9a-f]+";', f'rev = "{rev}";', text)
-text = re.sub(r'version = "0-unstable-[0-9-]+";', f'version = "0-unstable-{date}";', text)
-path.write_text(text)
+match = re.search(r"sdk = rexglue-sdk\.override \{.*?\n  \};", text, re.S)
+if match is None:
+    raise SystemExit("update.sh: cannot find rexglue-sdk override")
+block = match.group()
+block = re.sub(r'rev = "[0-9a-f]+";', f'rev = "{rev}";', block)
+block = re.sub(r'version = "0-unstable-[0-9-]+";', f'version = "0-unstable-{date}";', block)
+path.write_text(text[:match.start()] + block + text[match.end():])
 print(f"update.sh: SDK -> {rev} ({date})")
 PY
-nixfmt "$dir/sdk.nix"
+nixfmt "$dir/package.nix"
 
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
@@ -75,13 +79,17 @@ if [ -z "$got" ]; then
     exit 1
 fi
 
-HASH=$got python3 - "$dir/sdk.nix" <<'PY'
+HASH=$got python3 - "$dir/package.nix" <<'PY'
 import os, pathlib, re, sys
 
 path = pathlib.Path(sys.argv[1])
-path.write_text(
-    re.sub(r'outputHash = "[^"]*";', f'outputHash = "{os.environ["HASH"]}";', path.read_text())
-)
+text = path.read_text()
+match = re.search(r"sdk = rexglue-sdk\.override \{.*?\n  \};", text, re.S)
+if match is None:
+    raise SystemExit("update.sh: cannot find rexglue-sdk override")
+hash_value = os.environ["HASH"]
+block = re.sub(r'outputHash = "[^"]*";', f'outputHash = "{hash_value}";', match.group())
+path.write_text(text[:match.start()] + block + text[match.end():])
 PY
-nixfmt "$dir/sdk.nix"
+nixfmt "$dir/package.nix"
 echo "update.sh: SDK hash -> $got"

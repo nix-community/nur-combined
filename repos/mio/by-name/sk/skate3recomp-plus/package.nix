@@ -35,15 +35,11 @@ in
   lib,
   stdenv,
   clangStdenv,
-  stdenvNoCC,
   fetchFromGitHub,
+  rexglue-sdk,
   fetchurlAria2,
   fetchurl,
-  git,
-  cacert,
   python3,
-  coreutils,
-  findutils,
   runCommandLocal,
   cmake,
   ninja,
@@ -200,19 +196,25 @@ let
   };
 
   # The fork of rexglue the project builds against, with its patch and ImGui
-  # pin; see sdk.nix for why this has to be a fixed-output derivation.
-  sdk = import ./sdk.nix {
-    inherit
-      lib
-      stdenvNoCC
-      git
-      cacert
-      python3
-      coreutils
-      findutils
-      ;
-    gameSrc = src;
-  };
+  # pin; see the shared rexglue-sdk package for the fixed-output checkout.
+  sdkPatchScript = builtins.readFile "${src}/tools/apply_sdk_patches.py";
+  sdkRevision = lib.removeSuffix "'" (
+    lib.removePrefix "SDK_REVISION = '" (
+      lib.findFirst (line: lib.hasPrefix "SDK_REVISION = '" line) "" (lib.splitString "\n" sdkPatchScript)
+    )
+  );
+  sdk =
+    if sdkRevision == "" then
+      throw "skate3recomp-plus: no SDK_REVISION in tools/apply_sdk_patches.py"
+    else
+      rexglue-sdk.override {
+        owner = "mchughalex";
+        repo = "rexglue-skate3";
+        rev = sdkRevision;
+        version = "0-unstable-2026-07-24";
+        patchScript = "${src}/tools/apply_sdk_patches.py";
+        outputHash = "sha256-R4ibeHk/YgXbgaGDCNHDlQNiNSc0dKOWI2ve+9NnK38=";
+      };
 
   # The SDK pulls freetype in with FetchContent at configure time. The sandbox
   # has no network, so it gets the same tag as a pinned source directory.
@@ -295,8 +297,8 @@ clangStdenv.mkDerivation {
       vulkan-loader
     ];
 
-  # sdk.nix applies the fork's SDK patch and stores the tree without git
-  # metadata, so the configure-time "is the patch applied" check cannot run.
+  # The shared rexglue-sdk package applies the fork's patch and stores the tree
+  # without Git metadata, so the configure-time patch check cannot run.
   # The SDK is also a git submodule the release tarball leaves empty, and some
   # of its sources are listed by their submodule path rather than through
   # REXSDK_DIR, so put our patched tree in the submodule's place. It is copied

@@ -2,13 +2,9 @@
   lib,
   clangStdenv,
   stdenv,
-  stdenvNoCC,
   fetchFromGitHub,
-  git,
-  cacert,
+  rexglue-sdk,
   python3,
-  coreutils,
-  findutils,
   runCommandLocal,
   cmake,
   ninja,
@@ -73,15 +69,13 @@ let
     hash = "sha256-Bw6Rr601ZkjSDpWDQdxZHSe9/45InQ5oJkbZa2WmtWA=";
   };
 
-  sdk = import ./sdk.nix {
-    inherit
-      lib
-      stdenvNoCC
-      git
-      cacert
-      coreutils
-      findutils
-      ;
+  sdk = rexglue-sdk.override {
+    owner = "mchughalex";
+    repo = "rexglue-skate3";
+    rev = "81d3d22bae19673e8af0248713c0a5e99432538c";
+    version = "0-unstable-2026-12-02";
+    imguiRev = "e0a2f6dea98f76a793a6e62a2bdb7ee9b29f5add";
+    outputHash = "sha256-G0K5oSthHMP5ZI4x/UBWsK/5ekdo4guo//tvDoNiudA=";
   };
 
   # MoltenVK 1.4.2 serializes its pipeline cache using the exact SPIRV-Cross

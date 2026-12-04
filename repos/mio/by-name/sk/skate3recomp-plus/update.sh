@@ -4,7 +4,7 @@
 
 # Bumps Skate 3 Recompiled+.
 #
-# The SDK commit needs no editing: sdk.nix reads it from
+# The SDK commit needs no editing: package.nix derives it from
 # tools/apply_sdk_patches.py in the released source. Its fixed-output hash
 # still has to be recomputed after a bump, because the tree it covers (the
 # fork at that commit, with the release's patch applied) changes with it.
@@ -32,11 +32,11 @@ nix-update skate3recomp-plus --version="$version"
 system=$(nix eval --raw --impure --expr builtins.currentSystem)
 sdk=".#legacyPackages.$system.skate3recomp-plus.passthru.sdk"
 
-# sdk.nix dates its version by the commit the release names, so refresh that
+# package.nix dates its version by the commit the release names, so refresh that
 # date along with the pin. The lookup needs GitHub, which the release check
 # above already relies on; if it fails, keep the old date and say so.
 SRC=$(nix eval --raw ".#legacyPackages.$system.skate3recomp-plus.src") \
-SDK_NIX="$dir/sdk.nix" python3 - <<'PY' || echo "update.sh: could not refresh the SDK version date; left as is" >&2
+PACKAGE_NIX="$dir/package.nix" python3 - <<'PY' || echo "update.sh: could not refresh the SDK version date; left as is" >&2
 import json, os, pathlib, re, sys, urllib.request
 
 source = pathlib.Path(os.environ["SRC"])
@@ -54,13 +54,16 @@ url = f"https://api.github.com/repos/mchughalex/rexglue-skate3/commits/{rev}"
 with urllib.request.urlopen(url, timeout=60) as response:
     date = json.load(response)["commit"]["committer"]["date"][:10]
 
-path = pathlib.Path(os.environ["SDK_NIX"])
-path.write_text(
-    re.sub(r'version = "0-unstable-[0-9-]+";', f'version = "0-unstable-{date}";', path.read_text())
-)
+path = pathlib.Path(os.environ["PACKAGE_NIX"])
+text = path.read_text()
+match = re.search(r"sdk =\s+if sdkRevision.*?rexglue-sdk\.override \{.*?\n      \};", text, re.S)
+if match is None:
+    raise SystemExit("update.sh: cannot find rexglue-sdk override")
+block = re.sub(r'version = "0-unstable-[0-9-]+";', f'version = "0-unstable-{date}";', match.group())
+path.write_text(text[:match.start()] + block + text[match.end():])
 print(f"update.sh: SDK version -> 0-unstable-{date} ({rev})")
 PY
-nixfmt "$dir/sdk.nix"
+nixfmt "$dir/package.nix"
 
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
@@ -77,13 +80,17 @@ if [ -z "$got" ]; then
     exit 1
 fi
 
-HASH=$got python3 - "$dir/sdk.nix" <<'PY'
+HASH=$got python3 - "$dir/package.nix" <<'PY'
 import os, pathlib, re, sys
 
 path = pathlib.Path(sys.argv[1])
-path.write_text(
-    re.sub(r'outputHash = "[^"]*";', f'outputHash = "{os.environ["HASH"]}";', path.read_text())
-)
+text = path.read_text()
+match = re.search(r"sdk =\s+if sdkRevision.*?rexglue-sdk\.override \{.*?\n      \};", text, re.S)
+if match is None:
+    raise SystemExit("update.sh: cannot find rexglue-sdk override")
+hash_value = os.environ["HASH"]
+block = re.sub(r'outputHash = "[^"]*";', f'outputHash = "{hash_value}";', match.group())
+path.write_text(text[:match.start()] + block + text[match.end():])
 PY
-nixfmt "$dir/sdk.nix"
+nixfmt "$dir/package.nix"
 echo "update.sh: SDK hash -> $got"
