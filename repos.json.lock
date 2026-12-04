@@ -613,8 +613,8 @@
             "url": "https://github.com/cawilliamson/nur-packages"
         },
         "ccicnce113424": {
-            "rev": "3be16f64cc0a31bda48d3b7df79a605e9235e49a",
-            "sha256": "0ydb84rbsba03g4gy30vhskr4b7qf6ip73pmp0c43fsjml1yrwcb",
+            "rev": "495092489b88db5e400956ab04ad0f64eadfa7ae",
+            "sha256": "0s1zab7wig5maq4j9kpxngfddqb2vswg5z5chl742bincq8c0bdd",
             "url": "https://github.com/ccicnce113424/nix-packages"
         },
         "chagra": {
@@ -2533,6 +2533,11 @@
             "rev": "a744f648fc4ed8a8b461f0847e9f800077919881",
             "sha256": "1ryyc11hj9szq9zwl913vd3waiyfass792c0s6c0shpxdmp45rk2",
             "url": "https://github.com/SCOTT-HAMILTON/nur-packages"
+        },
+        "shelvacu": {
+            "rev": "73e5fa01c2185e534053f9e4eea43fc22be8ed63",
+            "sha256": "1m38l2kgyajsr19h9cc5q9mzmvmlrxj829c2kykmkjdpq5grb0nx",
+            "url": "https://git.uninsane.org/shelvacu/nix-stuff"
         },
         "shirok1": {
             "rev": "0eaa764bd3bc0d6212130d89c0f9a9a3ffd81515",
