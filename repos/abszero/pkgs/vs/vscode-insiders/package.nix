@@ -24,11 +24,11 @@ let
 
   sha256 =
     {
-      x86_64-linux = "17wkpqjdrsw77v6b1yl4igha7nvbjmza2cmd50v3cw22af5mb7g8";
-      x86_64-darwin = "0v72siyblk25cn00169nd6na6n4k7q3nb6zww25jln4qic4k0736";
-      aarch64-linux = "0ckprc7j06wkywsgja9wgy9apv9n5raqcis84miyggvn5jhcn3m1";
-      aarch64-darwin = "1c3f79201qypk4lj54iq94y09lxm8nqcllg5516zb8l767f76av9";
-      armv7l-linux = "0g1s6489i24l3hi6ikclx3z7w25hlk3pa35109l5rgbxmy68mjmn";
+      x86_64-linux = "1vfglg1d8rszjhi55m584bvidn7zxl0i5wq0smg7qvvycix7vyhq";
+      x86_64-darwin = "0amvba3bbw89f7ypy7ngkn2qpcf6x2cjjzc699kiry08glms0l0i";
+      aarch64-linux = "173vr1c22pfk8vp41bzwbiz57df8cavvbjcl3h75yxq2jdz5jxxs";
+      aarch64-darwin = "0rj3ikkxx67gqas56ydbgnc7agj2nl8biadghckrzd75q6spdax9";
+      armv7l-linux = "0hfibhsjm74rxrv90x7l402dbpcfbhznw2x6wnwdqk5xajs3j4hy";
     }
     .${system} or throwSystem;
 in
