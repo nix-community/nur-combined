@@ -140,11 +140,18 @@ in
       self.snixembed
       self.sshfs
       self.vlc
-      (self.whisper-cpp.override { cudaSupport = true; }) # ~/bin/ptt
       self.xclip
       self.xdotool
       self.xsel
       self.zlib
+    ];
+  };
+
+  # Only for brh-dale (the desktop with the NVIDIA GPU)
+  daleEnv = super.buildEnv {
+    name = "daleEnv";
+    paths = [
+      (self.whisper-cpp.override { cudaSupport = true; }) # ~/bin/ptt
     ];
   };
 }
