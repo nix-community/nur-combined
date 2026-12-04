@@ -366,16 +366,16 @@
   };
   reboot-to-windows = {
     pname = "reboot-to-windows";
-    version = "699965f0be88da65638da9a5c96e95ab35d6c95d";
+    version = "be5ae565957a011e0beb23ef50ebe510f42f5ac6";
     src = fetchFromGitHub {
       owner = "ccicnce113424";
       repo = "reboot-to-windows";
-      rev = "699965f0be88da65638da9a5c96e95ab35d6c95d";
+      rev = "be5ae565957a011e0beb23ef50ebe510f42f5ac6";
       fetchSubmodules = false;
-      sha256 = "sha256-IMWpcEMFys3Vu5rBVbXvnZuHVwnggelHUvj3Nj8HhEI=";
+      sha256 = "sha256-KTXxdf/2vnis9GThw2MAv4RMQPf2hpoDshqV1ISMKy8=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-IMWpcEMFys3Vu5rBVbXvnZuHVwnggelHUvj3Nj8HhEI=/Cargo.lock";
+      lockFile = ./. + "/sha256-KTXxdf_2vnis9GThw2MAv4RMQPf2hpoDshqV1ISMKy8=/Cargo.lock";
       outputHashes = {
         
       };
