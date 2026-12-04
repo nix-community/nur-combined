@@ -4,6 +4,7 @@
   fetchFromGitHub,
   pkg-config,
   openssl,
+  libgit2,
   stdenv,
   apple-sdk,
 }:
@@ -38,6 +39,7 @@ rustPlatform.buildRustPackage rec {
   buildInputs =
     [
       openssl
+      libgit2
     ]
     ++ lib.optionals stdenv.isDarwin [
       apple-sdk
