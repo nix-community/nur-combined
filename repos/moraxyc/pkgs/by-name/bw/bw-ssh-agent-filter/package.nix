@@ -1,6 +1,7 @@
 {
   lib,
   buildGoModule,
+  openssh,
   polkit,
   stdenv,
   writableTmpDirAsHomeHook,
@@ -17,6 +18,7 @@ buildGoModule (finalAttrs: {
   ldflags = [
     "-s"
     "-X main.version=${finalAttrs.version}"
+    "-X main.sshAgentPath=${lib.getExe' openssh "ssh-agent"}"
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux [
     "-X main.pkcheckPath=${lib.getExe' polkit "pkcheck"}"
@@ -35,7 +37,10 @@ buildGoModule (finalAttrs: {
   '';
 
   doInstallCheck = true;
-  nativeCheckInputs = [ versionCheckHook ];
+  nativeCheckInputs = [
+    openssh
+    versionCheckHook
+  ];
   versionCheckProgramArg = "-version";
 
   passthru.updateScript = ./update.sh;

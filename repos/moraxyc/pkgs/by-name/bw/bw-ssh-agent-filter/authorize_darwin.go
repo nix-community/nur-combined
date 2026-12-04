@@ -10,8 +10,6 @@ import (
 	"time"
 
 	touchid "github.com/noamcohen97/touchid-go"
-	"golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/agent"
 )
 
 type touchIDAuthorizer struct {
@@ -26,15 +24,15 @@ func newPlatformAuthorizer() authorizer {
 	}
 }
 
-func (a *touchIDAuthorizer) Authorize(key ssh.PublicKey, comment string, flags agent.SignatureFlags) error {
+func (a *touchIDAuthorizer) Authorize(fingerprint, comment string, flags uint32) error {
 	ctx, cancel := context.WithTimeout(context.Background(), a.timeout)
 	defer cancel()
 
-	reason := fmt.Sprintf("Allow SSH signature using %s\n%s", comment, ssh.FingerprintSHA256(key))
+	reason := fmt.Sprintf("Allow SSH signature using %s\n%s", comment, fingerprint)
 
 	started := time.Now()
 	if err := touchid.Authenticate(ctx, a.policy, reason); err != nil {
-		log.Printf("auth failed after %s: %s", time.Since(started).Round(time.Millisecond), ssh.FingerprintSHA256(key))
+		log.Printf("auth failed after %s: %s", time.Since(started).Round(time.Millisecond), fingerprint)
 		if errors.Is(err, context.DeadlineExceeded) {
 			return errors.New("local authentication timed out")
 		}
@@ -46,7 +44,7 @@ func (a *touchIDAuthorizer) Authorize(key ssh.PublicKey, comment string, flags a
 		}
 		return fmt.Errorf("local authentication denied: %w", err)
 	}
-	log.Printf("auth ok after %s: %s", time.Since(started).Round(time.Millisecond), ssh.FingerprintSHA256(key))
+	log.Printf("auth ok after %s: %s", time.Since(started).Round(time.Millisecond), fingerprint)
 
 	return nil
 }

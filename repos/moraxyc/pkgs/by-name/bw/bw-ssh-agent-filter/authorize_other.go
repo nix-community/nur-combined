@@ -2,12 +2,7 @@
 
 package main
 
-import (
-	"errors"
-
-	"golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/agent"
-)
+import "errors"
 
 func newPlatformAuthorizer() authorizer {
 	return unsupportedAuthorizer{}
@@ -15,6 +10,6 @@ func newPlatformAuthorizer() authorizer {
 
 type unsupportedAuthorizer struct{}
 
-func (unsupportedAuthorizer) Authorize(key ssh.PublicKey, comment string, flags agent.SignatureFlags) error {
+func (unsupportedAuthorizer) Authorize(fingerprint, comment string, flags uint32) error {
 	return errors.New("platform authentication is unsupported on this system")
 }

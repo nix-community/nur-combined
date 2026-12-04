@@ -15,9 +15,9 @@ let
 
   args = [
     "-listen=${cfg.listen}"
-    "-upstream=${cfg.upstream}"
     "-keys=${keysFile}"
   ]
+  ++ lib.optional (cfg.upstream != "") "-upstream=${cfg.upstream}"
   ++ lib.optional cfg.auth "-auth"
   ++ cfg.extraArgs;
   keysFile =
@@ -46,6 +46,7 @@ in
 
     upstream = lib.mkOption {
       type = lib.types.str;
+      default = "";
       description = "The upstream SSH agent socket to connect to.";
     };
 
@@ -85,15 +86,16 @@ in
           MemoryDenyWriteExecute = true;
           CapabilityBoundingSet = "";
           SystemCallArchitectures = "native";
+          # OpenSSH ssh-agent calls prlimit64/setrlimit, which @resources blocks.
           SystemCallFilter = [
             "@system-service"
             "~@privileged"
-            "~@resources"
           ];
           ReadWritePaths = [
             (dirOf cfg.listen)
-            cfg.upstream
-          ];
+          ]
+          # Prefix with '-' so systemd does not fail if the upstream socket does not exist yet.
+          ++ lib.optional (cfg.upstream != "") "-${cfg.upstream}";
         };
 
         Install.WantedBy = [ "default.target" ];

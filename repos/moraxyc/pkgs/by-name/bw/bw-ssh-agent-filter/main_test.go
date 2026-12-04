@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/base64"
 	"errors"
+	"fmt"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -18,7 +22,7 @@ import (
 type authCall struct {
 	fp      string
 	comment string
-	flags   agent.SignatureFlags
+	flags   uint32
 }
 
 type recordingAuthorizer struct {
@@ -27,11 +31,11 @@ type recordingAuthorizer struct {
 	err   error
 }
 
-func (r *recordingAuthorizer) Authorize(key ssh.PublicKey, comment string, flags agent.SignatureFlags) error {
+func (r *recordingAuthorizer) Authorize(fingerprint, comment string, flags uint32) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, authCall{
-		fp:      ssh.FingerprintSHA256(key),
+		fp:      fingerprint,
 		comment: comment,
 		flags:   flags,
 	})
@@ -75,7 +79,7 @@ func (s *spyAgent) Extension(extensionType string, contents []byte) ([]byte, err
 	s.mu.Lock()
 	s.lastExt = extensionType
 	s.mu.Unlock()
-	return []byte{sshAgentSuccess}, nil
+	return []byte{agentSuccess}, nil
 }
 
 func (s *spyAgent) signs() int {
@@ -134,14 +138,14 @@ func startUnixAgent(t *testing.T, ag agent.Agent) string {
 	return sockPath
 }
 
-func connectPipeAgent(t *testing.T, ag agent.Agent) agent.ExtendedAgent {
+func connectPipeProxy(t *testing.T, fa *filterAgent) agent.ExtendedAgent {
 	t.Helper()
 	serverConn, clientConn := net.Pipe()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		defer serverConn.Close()
-		_ = agent.ServeAgent(ag, serverConn)
+		_ = fa.serve(serverConn)
 	}()
 	t.Cleanup(func() {
 		_ = clientConn.Close()
@@ -179,6 +183,36 @@ func TestLoadAllowedKeysAllowsEmpty(t *testing.T) {
 	}
 }
 
+func TestLoadAllowedKeysRawAlgorithmFallback(t *testing.T) {
+	blob := appendSSHString(nil, []byte("ssh-mldsa44-ed25519"))
+	blob = appendSSHString(blob, []byte("synthetic-pubkey-bytes"))
+	b64 := base64.StdEncoding.EncodeToString(blob)
+
+	path := filepath.Join(t.TempDir(), "keys")
+	if err := os.WriteFile(path, []byte("ssh-mldsa44-ed25519 "+b64+" pq-key\n"), 0600); err != nil {
+		t.Fatalf("write keys file: %v", err)
+	}
+
+	ordered, allowed, err := loadAllowedKeys(path)
+	if err != nil {
+		t.Fatalf("loadAllowedKeys failed on raw algorithm: %v", err)
+	}
+	if len(ordered) != 1 || ordered[0].blob != string(blob) || ordered[0].comment != "pq-key" {
+		t.Fatalf("unexpected ordered keys: %+v", ordered)
+	}
+	if _, ok := allowed[string(blob)]; !ok {
+		t.Fatal("expected raw key blob in allowed map")
+	}
+
+	badPath := filepath.Join(t.TempDir(), "bad-keys")
+	if err := os.WriteFile(badPath, []byte("wrong-algo "+b64+" bad\n"), 0600); err != nil {
+		t.Fatalf("write bad keys file: %v", err)
+	}
+	if _, _, err := loadAllowedKeys(badPath); err == nil {
+		t.Fatal("expected error for mismatched algorithm prefix")
+	}
+}
+
 func TestFilterAgentLocalAddOrderConflictAndAuth(t *testing.T) {
 	upPriv1, upPub1 := generateTestEd25519(t)
 	upPriv2, upPub2 := generateTestEd25519(t)
@@ -201,13 +235,19 @@ func TestFilterAgentLocalAddOrderConflictAndAuth(t *testing.T) {
 		{pub: upPub1, comment: "cfg-up-1"},
 	})
 
-	local := agent.NewKeyring().(agent.ExtendedAgent)
+	localSock := startUnixAgent(t, agent.NewKeyring())
 	auth := &recordingAuthorizer{}
 
 	newAgent := func() *filterAgent {
+		local := &agentConn{path: localSock}
+		up := &agentConn{path: upSock}
+		t.Cleanup(func() {
+			_ = local.Close()
+			_ = up.Close()
+		})
 		return &filterAgent{
 			local:    local,
-			upstream: &upstreamClient{path: upSock},
+			upstream: up,
 			ordered:  ordered,
 			allowed:  allowed,
 			auth:     auth,
@@ -215,7 +255,7 @@ func TestFilterAgentLocalAddOrderConflictAndAuth(t *testing.T) {
 	}
 
 	// Client 1 adds a distinct local key and a key colliding with upPub1.
-	c1 := connectPipeAgent(t, newAgent())
+	c1 := connectPipeProxy(t, newAgent())
 	if err := c1.Add(agent.AddedKey{PrivateKey: localPriv, Comment: "local-only"}); err != nil {
 		t.Fatalf("ssh-add local key: %v", err)
 	}
@@ -224,7 +264,7 @@ func TestFilterAgentLocalAddOrderConflictAndAuth(t *testing.T) {
 	}
 
 	// Client 2 (separate connection) sees shared local keys first and deduplicated upstream keys.
-	c2 := connectPipeAgent(t, newAgent())
+	c2 := connectPipeProxy(t, newAgent())
 	listed, err := c2.List()
 	if err != nil {
 		t.Fatalf("list: %v", err)
@@ -250,7 +290,7 @@ func TestFilterAgentLocalAddOrderConflictAndAuth(t *testing.T) {
 	if upSpy.signs() != 0 {
 		t.Fatalf("expected upstream not to be called for local-overridden key, got %d", upSpy.signs())
 	}
-	if auth.count() != 1 || auth.last().comment != "local-override" {
+	if auth.count() != 1 || auth.last().comment != "local-override" || auth.last().fp != ssh.FingerprintSHA256(upPub1) {
 		t.Fatalf("unexpected auth calls: %+v", auth.calls)
 	}
 
@@ -319,6 +359,7 @@ func TestFilterAgentLocalManagementIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	upSock := startUnixAgent(t, upRing)
+	localSock := startUnixAgent(t, agent.NewKeyring())
 
 	ordered, allowed := newAllowConfig([]struct {
 		pub     ssh.PublicKey
@@ -328,15 +369,18 @@ func TestFilterAgentLocalManagementIsolation(t *testing.T) {
 	})
 
 	fa := &filterAgent{
-		local:    agent.NewKeyring().(agent.ExtendedAgent),
-		upstream: &upstreamClient{path: upSock},
+		local:    &agentConn{path: localSock},
+		upstream: &agentConn{path: upSock},
 		ordered:  ordered,
 		allowed:  allowed,
 		auth:     noopAuthorizer{},
 	}
-	t.Cleanup(func() { _ = fa.upstream.Close() })
+	t.Cleanup(func() {
+		_ = fa.local.Close()
+		_ = fa.upstream.Close()
+	})
 
-	c := connectPipeAgent(t, fa)
+	c := connectPipeProxy(t, fa)
 	if err := c.Add(agent.AddedKey{PrivateKey: localPriv1, Comment: "l1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -391,17 +435,19 @@ func TestFilterAgentLocalManagementIsolation(t *testing.T) {
 
 func TestFilterAgentWithoutUpstreamOrKeys(t *testing.T) {
 	localPriv, localPub := generateTestEd25519(t)
+	localSock := startUnixAgent(t, agent.NewKeyring())
 
 	fa := &filterAgent{
-		local:           agent.NewKeyring().(agent.ExtendedAgent),
-		upstream:        &upstreamClient{path: ""},
+		local:           &agentConn{path: localSock},
+		upstream:        &agentConn{path: ""},
 		ordered:         nil,
 		allowed:         map[string]struct{}{},
 		auth:            noopAuthorizer{},
 		hideSessionBind: true,
 	}
+	t.Cleanup(func() { _ = fa.local.Close() })
 
-	c := connectPipeAgent(t, fa)
+	c := connectPipeProxy(t, fa)
 	listed, err := c.List()
 	if err != nil {
 		t.Fatalf("empty list without upstream: %v", err)
@@ -433,7 +479,7 @@ func TestFilterAgentWithoutUpstreamOrKeys(t *testing.T) {
 	if _, err := c.Extension(opensshSessionBindExt, []byte("data")); err != nil {
 		t.Fatalf("expected dropped session-bind extension to succeed, got %v", err)
 	}
-	// Other extensions return unsupported when upstream is absent.
+	// Other extensions return unsupported when upstream is absent and local rejects them.
 	if _, err := c.Extension("unknown@example.com", nil); err == nil {
 		t.Fatal("expected error for unsupported extension without upstream")
 	}
@@ -442,6 +488,7 @@ func TestFilterAgentWithoutUpstreamOrKeys(t *testing.T) {
 func TestFilterAgentLocalWorksWhenUpstreamDown(t *testing.T) {
 	_, upPub := generateTestEd25519(t)
 	localPriv, localPub := generateTestEd25519(t)
+	localSock := startUnixAgent(t, agent.NewKeyring())
 
 	ordered, allowed := newAllowConfig([]struct {
 		pub     ssh.PublicKey
@@ -451,14 +498,18 @@ func TestFilterAgentLocalWorksWhenUpstreamDown(t *testing.T) {
 	})
 
 	fa := &filterAgent{
-		local:    agent.NewKeyring().(agent.ExtendedAgent),
-		upstream: &upstreamClient{path: tempSocketPath(t, "missing.sock")},
+		local:    &agentConn{path: localSock},
+		upstream: &agentConn{path: tempSocketPath(t, "missing.sock")},
 		ordered:  ordered,
 		allowed:  allowed,
 		auth:     noopAuthorizer{},
 	}
+	t.Cleanup(func() {
+		_ = fa.local.Close()
+		_ = fa.upstream.Close()
+	})
 
-	c := connectPipeAgent(t, fa)
+	c := connectPipeProxy(t, fa)
 	if err := c.Add(agent.AddedKey{PrivateKey: localPriv, Comment: "local-resilient"}); err != nil {
 		t.Fatalf("add local key when upstream down: %v", err)
 	}
@@ -477,5 +528,153 @@ func TestFilterAgentLocalWorksWhenUpstreamDown(t *testing.T) {
 	}
 	if err := localPub.Verify([]byte("still-works"), sig); err != nil {
 		t.Fatalf("verify signature: %v", err)
+	}
+}
+
+func TestFilterAgentOpenSSHAndMLDSA44(t *testing.T) {
+	sshAgentBin := sshAgentPath
+	if _, err := exec.LookPath(sshAgentBin); err != nil {
+		var lookErr error
+		sshAgentBin, lookErr = exec.LookPath("ssh-agent")
+		if lookErr != nil {
+			t.Skip("ssh-agent binary not available")
+		}
+	}
+	for _, bin := range []string{"ssh", "ssh-add", "ssh-keygen"} {
+		if _, err := exec.LookPath(bin); err != nil {
+			t.Skipf("%s binary not available", bin)
+		}
+	}
+
+	keyTypesOut, err := exec.Command("ssh", "-Q", "key").Output()
+	if err != nil {
+		t.Fatalf("ssh -Q key: %v", err)
+	}
+	keyType := "ed25519"
+	for _, line := range strings.Split(string(keyTypesOut), "\n") {
+		if strings.TrimSpace(line) == "ssh-mldsa44-ed25519" {
+			keyType = "ssh-mldsa44-ed25519"
+			break
+		}
+	}
+
+	listenSock := tempSocketPath(t, "proxy.sock")
+	localProc, err := startLocalAgent(sshAgentBin, listenSock)
+	if err != nil {
+		t.Fatalf("startLocalAgent: %v", err)
+	}
+	t.Cleanup(func() { _ = localProc.Close() })
+
+	upPriv, upPub := generateTestEd25519(t)
+	upRing := agent.NewKeyring().(agent.ExtendedAgent)
+	if err := upRing.Add(agent.AddedKey{PrivateKey: upPriv, Comment: "up"}); err != nil {
+		t.Fatal(err)
+	}
+	upSock := startUnixAgent(t, upRing)
+	ordered, allowed := newAllowConfig([]struct {
+		pub     ssh.PublicKey
+		comment string
+	}{
+		{pub: upPub, comment: "upstream-allowed"},
+	})
+
+	auth := &recordingAuthorizer{}
+	ln, err := net.Listen("unix", listenSock)
+	if err != nil {
+		t.Fatalf("listen proxy: %v", err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(conn net.Conn) {
+				defer conn.Close()
+				local := &agentConn{path: localProc.sockPath}
+				defer local.Close()
+				up := &agentConn{path: upSock}
+				defer up.Close()
+				fa := &filterAgent{
+					local:           local,
+					upstream:        up,
+					ordered:         ordered,
+					allowed:         allowed,
+					auth:            auth,
+					hideSessionBind: true,
+				}
+				_ = fa.serve(conn)
+			}(c)
+		}
+	}()
+
+	tmp := t.TempDir()
+	keyPath := filepath.Join(tmp, "test_key")
+	comment := "mldsa-e2e-comment"
+	if out, err := exec.Command("ssh-keygen", "-t", keyType, "-N", "", "-C", comment, "-f", keyPath).CombinedOutput(); err != nil {
+		t.Fatalf("ssh-keygen (%s): %v\n%s", keyType, err, out)
+	}
+	pubBytes, err := os.ReadFile(keyPath + ".pub")
+	if err != nil {
+		t.Fatalf("read pub: %v", err)
+	}
+	pubLine := strings.TrimSpace(string(pubBytes))
+
+	runWithSock := func(name string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command(name, args...)
+		cmd.Env = append(os.Environ(), "SSH_AUTH_SOCK="+listenSock)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s %v failed: %v\n%s", name, args, err, out)
+		}
+		return string(out)
+	}
+
+	runWithSock("ssh-add", keyPath)
+
+	listOut := runWithSock("ssh-add", "-L")
+	listedLines := strings.Split(strings.TrimSpace(listOut), "\n")
+	if len(listedLines) != 2 {
+		t.Fatalf("expected 2 keys from ssh-add -L, got %d:\n%s", len(listedLines), listOut)
+	}
+	if !strings.HasPrefix(listedLines[0], strings.Fields(pubLine)[0]+" "+strings.Fields(pubLine)[1]) {
+		t.Fatalf("expected added %s key first, got: %s", keyType, listedLines[0])
+	}
+	if !strings.HasSuffix(listedLines[1], "upstream-allowed") {
+		t.Fatalf("expected upstream key second, got: %s", listedLines[1])
+	}
+
+	// Sign and verify a payload using ssh-keygen -Y via the proxy socket.
+	payloadPath := filepath.Join(tmp, "payload.txt")
+	if err := os.WriteFile(payloadPath, []byte("hello post-quantum ssh-agent"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runWithSock("ssh-keygen", "-Y", "sign", "-f", keyPath+".pub", "-n", "file", payloadPath)
+
+	allowedSignersPath := filepath.Join(tmp, "allowed_signers")
+	if err := os.WriteFile(allowedSignersPath, []byte(fmt.Sprintf("tester %s\n", pubLine)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	verifyCmd := exec.Command("ssh-keygen", "-Y", "verify", "-f", allowedSignersPath, "-I", "tester", "-n", "file", "-s", payloadPath+".sig")
+	verifyCmd.Stdin = bytes.NewReader([]byte("hello post-quantum ssh-agent"))
+	if out, err := verifyCmd.CombinedOutput(); err != nil {
+		t.Fatalf("ssh-keygen -Y verify failed: %v\n%s", err, out)
+	}
+
+	if auth.count() != 1 || auth.last().comment != comment || !strings.HasPrefix(auth.last().fp, "SHA256:") {
+		t.Fatalf("unexpected auth call after ssh-keygen sign: %+v", auth.calls)
+	}
+
+	// Remove local key via ssh-add -d and confirm upstream key remains.
+	runWithSock("ssh-add", "-d", keyPath+".pub")
+	listAfter := runWithSock("ssh-add", "-L")
+	if strings.Contains(listAfter, strings.Fields(pubLine)[1]) {
+		t.Fatalf("expected local key to be removed, still got:\n%s", listAfter)
+	}
+	if !strings.Contains(listAfter, "upstream-allowed") {
+		t.Fatalf("expected upstream key to remain after ssh-add -d, got:\n%s", listAfter)
 	}
 }

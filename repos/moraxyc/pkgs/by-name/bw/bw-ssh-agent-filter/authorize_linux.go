@@ -9,9 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"time"
-
-	"golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/agent"
 )
 
 var pkcheckPath = "pkcheck"
@@ -28,7 +25,7 @@ func newPlatformAuthorizer() authorizer {
 	}
 }
 
-func (a *polkitAuthorizer) Authorize(key ssh.PublicKey, comment string, flags agent.SignatureFlags) error {
+func (a *polkitAuthorizer) Authorize(fingerprint, comment string, flags uint32) error {
 	ctx, cancel := context.WithTimeout(context.Background(), a.timeout)
 	defer cancel()
 

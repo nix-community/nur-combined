@@ -3,6 +3,9 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
 	"errors"
 	"flag"
 	"fmt"
@@ -10,64 +13,206 @@ import (
 	"log"
 	"net"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/agent"
 )
 
-var version = "dev"
+var (
+	version      = "dev"
+	sshAgentPath = "ssh-agent"
+)
+
+const (
+	agentFailure                    byte = 5
+	agentSuccess                    byte = 6
+	agentRequestV1Identities        byte = 1
+	agentRemoveAllV1Identities      byte = 9
+	agentRequestIdentities          byte = 11
+	agentIdentitiesAnswer           byte = 12
+	agentSignRequest                byte = 13
+	agentAddIdentity                byte = 17
+	agentRemoveIdentity             byte = 18
+	agentRemoveAllIdentities        byte = 19
+	agentAddSmartcardKey            byte = 20
+	agentRemoveSmartcardKey         byte = 21
+	agentLock                       byte = 22
+	agentUnlock                     byte = 23
+	agentAddIDConstrained           byte = 25
+	agentAddSmartcardKeyConstrained byte = 26
+	agentExtension                  byte = 27
+
+	maxAgentMessageBytes  = 16 << 20
+	opensshSessionBindExt = "session-bind@openssh.com"
+)
 
 type allowKey struct {
 	blob    string
 	comment string
 }
 
-type upstreamClient struct {
-	path   string
-	mu     sync.Mutex
-	conn   net.Conn
-	client agent.ExtendedAgent
+type agentIdentity struct {
+	blob    []byte
+	comment string
 }
 
-func (u *upstreamClient) get() (agent.ExtendedAgent, error) {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.client != nil {
-		return u.client, nil
+type agentConn struct {
+	path string
+	mu   sync.Mutex
+	conn net.Conn
+}
+
+func (c *agentConn) exchange(req []byte) ([]byte, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	reused := c.conn != nil
+	if c.conn == nil {
+		if c.path == "" {
+			return nil, errors.New("ssh-agent socket path not configured")
+		}
+		conn, err := net.Dial("unix", c.path)
+		if err != nil {
+			return nil, err
+		}
+		c.conn = conn
 	}
-	if u.path == "" {
-		return nil, errors.New("upstream ssh-agent not configured")
+
+	resp, err := exchangeAgentFrame(c.conn, req)
+	if err != nil && reused {
+		_ = c.conn.Close()
+		c.conn = nil
+		if conn, dialErr := net.Dial("unix", c.path); dialErr == nil {
+			c.conn = conn
+			resp, err = exchangeAgentFrame(c.conn, req)
+		}
 	}
-	conn, err := net.Dial("unix", u.path)
+	if err != nil {
+		if c.conn != nil {
+			_ = c.conn.Close()
+			c.conn = nil
+		}
+		return nil, err
+	}
+	return resp, nil
+}
+
+func (c *agentConn) Close() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.conn == nil {
+		return nil
+	}
+	err := c.conn.Close()
+	c.conn = nil
+	return err
+}
+
+type localAgentProcess struct {
+	cmd      *exec.Cmd
+	sockPath string
+	tempDir  string
+	waitCh   chan error
+	once     sync.Once
+}
+
+func chooseLocalSocketPath(listenPath string) (sockPath string, tempDir string, err error) {
+	// Keep the local agent socket beside -listen when it fits inside the
+	// 104-byte Darwin sun_path limit (also keeps it under systemd ReadWritePaths).
+	candidate := filepath.Join(filepath.Dir(listenPath), fmt.Sprintf(".bw-ssh-agent-local-%d.sock", os.Getpid()))
+	if len(candidate) < 100 {
+		return candidate, "", nil
+	}
+	dir, err := os.MkdirTemp("", "bw-ssh-*")
+	if err != nil {
+		return "", "", err
+	}
+	return filepath.Join(dir, "l.sock"), dir, nil
+}
+
+func startLocalAgent(sshAgentBin, listenPath string) (*localAgentProcess, error) {
+	sockPath, tempDir, err := chooseLocalSocketPath(listenPath)
 	if err != nil {
 		return nil, err
 	}
-	u.conn = conn
-	u.client = agent.NewClient(conn)
-	return u.client, nil
+	_ = os.Remove(sockPath)
+
+	cmd := exec.Command(sshAgentBin, "-D", "-a", sockPath)
+	cmd.Stdout = io.Discard
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		if tempDir != "" {
+			_ = os.RemoveAll(tempDir)
+		}
+		return nil, fmt.Errorf("start %s: %w", sshAgentBin, err)
+	}
+
+	proc := &localAgentProcess{
+		cmd:      cmd,
+		sockPath: sockPath,
+		tempDir:  tempDir,
+		waitCh:   make(chan error, 1),
+	}
+	go func() {
+		proc.waitCh <- cmd.Wait()
+	}()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		conn, err := net.DialTimeout("unix", sockPath, 100*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			return proc, nil
+		}
+
+		select {
+		case waitErr := <-proc.waitCh:
+			proc.cleanupFiles()
+			return nil, fmt.Errorf("ssh-agent exited prematurely: %w", waitErr)
+		case <-time.After(10 * time.Millisecond):
+		}
+
+		if time.Now().After(deadline) {
+			_ = proc.Close()
+			return nil, fmt.Errorf("timed out waiting for ssh-agent socket %s", sockPath)
+		}
+	}
 }
 
-func (u *upstreamClient) Close() error {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.conn == nil {
-		return nil
+func (p *localAgentProcess) cleanupFiles() {
+	_ = os.Remove(p.sockPath)
+	if p.tempDir != "" {
+		_ = os.RemoveAll(p.tempDir)
 	}
-	err := u.conn.Close()
-	u.conn = nil
-	u.client = nil
+}
+
+func (p *localAgentProcess) Close() error {
+	var err error
+	p.once.Do(func() {
+		if p.cmd.Process != nil {
+			_ = p.cmd.Process.Signal(syscall.SIGTERM)
+			select {
+			case err = <-p.waitCh:
+			case <-time.After(2 * time.Second):
+				_ = p.cmd.Process.Kill()
+				err = <-p.waitCh
+			}
+		}
+		p.cleanupFiles()
+	})
 	return err
 }
 
 type filterAgent struct {
-	local           agent.ExtendedAgent
-	upstream        *upstreamClient
+	local           *agentConn
+	upstream        *agentConn
 	ordered         []allowKey
 	allowed         map[string]struct{}
 	auth            authorizer
@@ -79,6 +224,7 @@ func main() {
 		listenPath      = flag.String("listen", "", "proxy ssh-agent socket path")
 		upstreamPath    = flag.String("upstream", os.Getenv("BITWARDEN_SSH_AUTH_SOCK"), "upstream ssh-agent socket path")
 		keysPath        = flag.String("keys", "", "allowed public keys file, same format as ssh-add -L")
+		sshAgentBin     = flag.String("ssh-agent", sshAgentPath, "path to OpenSSH ssh-agent binary for local keys")
 		authEnabled     = flag.Bool("auth", false, "require platform authentication before signing")
 		hideSessionBind = flag.Bool(
 			"hide-session-bind",
@@ -119,42 +265,58 @@ func main() {
 		log.Fatal(err)
 	}
 
+	localProc, err := startLocalAgent(*sshAgentBin, *listenPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer localProc.Close()
+
 	_ = os.Remove(*listenPath)
 
 	ln, err := net.Listen("unix", *listenPath)
 	if err != nil {
+		_ = localProc.Close()
 		log.Fatal(err)
 	}
 	defer ln.Close()
 
 	if err := os.Chmod(*listenPath, 0600); err != nil {
+		_ = localProc.Close()
 		log.Fatal(err)
 	}
 
 	log.Printf("listening:       %s", *listenPath)
+	log.Printf("local agent:     %s (%s)", localProc.sockPath, *sshAgentBin)
 	log.Printf("upstream:        %s", *upstreamPath)
 	log.Printf("keys:            %s", *keysPath)
 	log.Printf("auth:            %t", *authEnabled)
 	log.Printf("hideSessionBind: %t", *hideSessionBind)
-
-	local, ok := agent.NewKeyring().(agent.ExtendedAgent)
-	if !ok {
-		log.Fatal("in-memory keyring does not implement agent.ExtendedAgent")
-	}
 
 	auth := authorizer(noopAuthorizer{})
 	if *authEnabled {
 		auth = newPlatformAuthorizer()
 	}
 
+	var shuttingDown atomic.Bool
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 
 	go func() {
-		<-stop
-		_ = ln.Close()
-		_ = os.Remove(*listenPath)
-		os.Exit(0)
+		select {
+		case <-stop:
+			shuttingDown.Store(true)
+			_ = ln.Close()
+			_ = os.Remove(*listenPath)
+			_ = localProc.Close()
+			os.Exit(0)
+		case waitErr := <-localProc.waitCh:
+			if !shuttingDown.Load() {
+				_ = ln.Close()
+				_ = os.Remove(*listenPath)
+				localProc.cleanupFiles()
+				log.Fatalf("local ssh-agent exited unexpectedly: %v", waitErr)
+			}
+		}
 	}()
 
 	for {
@@ -170,7 +332,10 @@ func main() {
 		go func(client net.Conn) {
 			defer client.Close()
 
-			up := &upstreamClient{path: *upstreamPath}
+			local := &agentConn{path: localProc.sockPath}
+			defer local.Close()
+
+			up := &agentConn{path: *upstreamPath}
 			defer up.Close()
 
 			fa := &filterAgent{
@@ -182,7 +347,7 @@ func main() {
 				hideSessionBind: *hideSessionBind,
 			}
 
-			if err := agent.ServeAgent(fa, client); err != nil && !errors.Is(err, io.EOF) {
+			if err := fa.serve(client); err != nil && !errors.Is(err, io.EOF) {
 				log.Printf("serve: %v", err)
 			}
 		}(c)
@@ -210,12 +375,10 @@ func loadAllowedKeys(path string) ([]allowKey, map[string]struct{}, error) {
 			continue
 		}
 
-		pub, comment, _, _, err := ssh.ParseAuthorizedKey([]byte(line))
+		blob, comment, err := parseAllowedKeyLine(line)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s:%d: %w", path, lineNo, err)
 		}
-
-		blob := string(pub.Marshal())
 
 		ordered = append(ordered, allowKey{
 			blob:    blob,
@@ -231,44 +394,153 @@ func loadAllowedKeys(path string) ([]allowKey, map[string]struct{}, error) {
 	return ordered, allowed, nil
 }
 
-func (a *filterAgent) List() ([]*agent.Key, error) {
-	localKeys, err := a.local.List()
+func parseAllowedKeyLine(line string) (string, string, error) {
+	if pub, comment, _, _, err := ssh.ParseAuthorizedKey([]byte(line)); err == nil {
+		return string(pub.Marshal()), comment, nil
+	} else if blob, rawComment, ok := parseRawAuthorizedKey(line); ok {
+		return blob, rawComment, nil
+	} else {
+		return "", "", err
+	}
+}
+
+func parseRawAuthorizedKey(line string) (string, string, bool) {
+	sep := strings.IndexAny(line, " 	")
+	if sep <= 0 {
+		return "", "", false
+	}
+	algo := line[:sep]
+	rest := strings.TrimSpace(line[sep:])
+	if rest == "" {
+		return "", "", false
+	}
+
+	b64 := rest
+	comment := ""
+	if cSep := strings.IndexAny(rest, " 	"); cSep != -1 {
+		b64 = rest[:cSep]
+		comment = strings.TrimSpace(rest[cSep:])
+	}
+
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return "", "", false
+	}
+	wireAlgo, _, ok := readSSHString(raw)
+	if !ok || string(wireAlgo) != algo {
+		return "", "", false
+	}
+	return string(raw), comment, true
+}
+
+func (a *filterAgent) serve(rw io.ReadWriter) error {
+	for {
+		req, err := readAgentFrame(rw)
+		if err != nil {
+			return err
+		}
+		resp := a.handleRequest(req)
+		if err := writeAgentFrame(rw, resp); err != nil {
+			return err
+		}
+	}
+}
+
+func (a *filterAgent) handleRequest(req []byte) []byte {
+	if len(req) == 0 {
+		return []byte{agentFailure}
+	}
+
+	switch req[0] {
+	case agentRequestIdentities:
+		resp, err := a.handleRequestIdentities()
+		if err != nil {
+			log.Printf("list identities: %v", err)
+			return []byte{agentFailure}
+		}
+		return resp
+
+	case agentSignRequest:
+		resp, err := a.handleSignRequest(req)
+		if err != nil {
+			log.Printf("sign request: %v", err)
+			return []byte{agentFailure}
+		}
+		return resp
+
+	case agentAddIdentity,
+		agentAddIDConstrained,
+		agentRemoveIdentity,
+		agentRemoveAllIdentities,
+		agentAddSmartcardKey,
+		agentRemoveSmartcardKey,
+		agentAddSmartcardKeyConstrained,
+		agentLock,
+		agentUnlock,
+		agentRequestV1Identities,
+		agentRemoveAllV1Identities:
+		resp, err := a.local.exchange(req)
+		if err != nil {
+			log.Printf("local agent opcode %d: %v", req[0], err)
+			return []byte{agentFailure}
+		}
+		return resp
+
+	case agentExtension:
+		return a.handleExtension(req)
+
+	default:
+		log.Printf("unsupported opcode: %d", req[0])
+		return []byte{agentFailure}
+	}
+}
+
+func (a *filterAgent) localIdentities() ([]agentIdentity, error) {
+	resp, err := a.local.exchange([]byte{agentRequestIdentities})
+	if err != nil {
+		return nil, err
+	}
+	return parseIdentitiesAnswer(resp)
+}
+
+func (a *filterAgent) handleRequestIdentities() ([]byte, error) {
+	localKeys, err := a.localIdentities()
 	if err != nil {
 		return nil, err
 	}
 
-	out := make([]*agent.Key, 0, len(localKeys)+len(a.ordered))
+	out := make([]agentIdentity, 0, len(localKeys)+len(a.ordered))
 	seen := make(map[string]struct{}, len(localKeys))
 	for _, k := range localKeys {
 		out = append(out, k)
-		seen[string(k.Marshal())] = struct{}{}
+		seen[string(k.blob)] = struct{}{}
 	}
 
 	if len(a.ordered) == 0 {
-		return out, nil
+		return marshalIdentitiesAnswer(out), nil
 	}
 
-	up, err := a.upstream.get()
-	if err != nil {
-		if len(out) > 0 {
-			log.Printf("connect upstream: %v", err)
-			return out, nil
-		}
-		return nil, err
-	}
-
-	keys, err := up.List()
+	upResp, err := a.upstream.exchange([]byte{agentRequestIdentities})
 	if err != nil {
 		if len(out) > 0 {
 			log.Printf("upstream list: %v", err)
-			return out, nil
+			return marshalIdentitiesAnswer(out), nil
 		}
 		return nil, err
 	}
 
-	byBlob := make(map[string]*agent.Key, len(keys))
-	for _, k := range keys {
-		byBlob[string(k.Marshal())] = k
+	upKeys, err := parseIdentitiesAnswer(upResp)
+	if err != nil {
+		if len(out) > 0 {
+			log.Printf("upstream list parse: %v", err)
+			return marshalIdentitiesAnswer(out), nil
+		}
+		return nil, err
+	}
+
+	byBlob := make(map[string]agentIdentity, len(upKeys))
+	for _, k := range upKeys {
+		byBlob[string(k.blob)] = k
 	}
 
 	for _, wanted := range a.ordered {
@@ -282,188 +554,224 @@ func (a *filterAgent) List() ([]*agent.Key, error) {
 
 		comment := wanted.comment
 		if comment == "" {
-			comment = k.Comment
+			comment = k.comment
 		}
 
-		out = append(out, &agent.Key{
-			Format:  k.Format,
-			Blob:    k.Blob,
-			Comment: comment,
+		out = append(out, agentIdentity{
+			blob:    k.blob,
+			comment: comment,
 		})
 	}
 
-	return out, nil
+	return marshalIdentitiesAnswer(out), nil
 }
 
-func (a *filterAgent) Sign(key ssh.PublicKey, data []byte) (*ssh.Signature, error) {
-	return a.sign(key, data, 0, false)
-}
+func (a *filterAgent) handleSignRequest(req []byte) ([]byte, error) {
+	keyBlob, rest, ok := readSSHString(req[1:])
+	if !ok {
+		return nil, errors.New("invalid sign request key blob")
+	}
+	_, rest, ok = readSSHString(rest)
+	if !ok || len(rest) != 4 {
+		return nil, errors.New("invalid sign request payload")
+	}
+	flags := binary.BigEndian.Uint32(rest)
 
-func (a *filterAgent) SignWithFlags(key ssh.PublicKey, data []byte, flags agent.SignatureFlags) (*ssh.Signature, error) {
-	return a.sign(key, data, flags, true)
-}
-
-func (a *filterAgent) sign(key ssh.PublicKey, data []byte, flags agent.SignatureFlags, hasFlags bool) (*ssh.Signature, error) {
-	if comment, ok := a.localKeyComment(key); ok {
-		if err := a.authorize(key, comment, flags); err != nil {
-			return nil, err
+	localKeys, err := a.localIdentities()
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range localKeys {
+		if bytes.Equal(k.blob, keyBlob) {
+			comment := k.comment
+			if comment == "" {
+				comment = fingerprintSHA256(keyBlob)
+			}
+			if err := a.authorize(keyBlob, comment, flags); err != nil {
+				return nil, err
+			}
+			return a.signWithTarget("local", a.local, req, keyBlob, flags)
 		}
-		return a.signWithTarget("local", a.local, key, data, flags, hasFlags)
 	}
 
-	if !a.isAllowed(key) {
+	if !a.isAllowedBlob(keyBlob) {
 		return nil, errors.New("key not allowed")
 	}
 
-	if err := a.authorize(key, a.commentFor(key), flags); err != nil {
+	if err := a.authorize(keyBlob, a.commentForBlob(keyBlob), flags); err != nil {
 		return nil, err
 	}
-
-	up, err := a.upstream.get()
-	if err != nil {
-		return nil, err
-	}
-	return a.signWithTarget("upstream", up, key, data, flags, hasFlags)
+	return a.signWithTarget("upstream", a.upstream, req, keyBlob, flags)
 }
 
-func (a *filterAgent) authorize(key ssh.PublicKey, comment string, flags agent.SignatureFlags) error {
+func (a *filterAgent) authorize(keyBlob []byte, comment string, flags uint32) error {
+	fp := fingerprintSHA256(keyBlob)
 	started := time.Now()
-	if err := a.auth.Authorize(key, comment, flags); err != nil {
+	if err := a.auth.Authorize(fp, comment, flags); err != nil {
 		return err
 	}
-	log.Printf("authorize finished after %s flags=%d: %s", time.Since(started).Round(time.Millisecond), flags, ssh.FingerprintSHA256(key))
+	log.Printf("authorize finished after %s flags=%d: %s", time.Since(started).Round(time.Millisecond), flags, fp)
 	return nil
 }
 
-func (a *filterAgent) signWithTarget(target string, ag agent.ExtendedAgent, key ssh.PublicKey, data []byte, flags agent.SignatureFlags, hasFlags bool) (*ssh.Signature, error) {
+func (a *filterAgent) signWithTarget(target string, conn *agentConn, req, keyBlob []byte, flags uint32) ([]byte, error) {
 	started := time.Now()
-	var (
-		sig *ssh.Signature
-		err error
-	)
-	if hasFlags {
-		sig, err = ag.SignWithFlags(key, data, flags)
-	} else {
-		sig, err = ag.Sign(key, data)
-	}
-	log.Printf("%s sign finished after %s flags=%d: %s", target, time.Since(started).Round(time.Millisecond), flags, ssh.FingerprintSHA256(key))
-	return sig, err
+	resp, err := conn.exchange(req)
+	log.Printf("%s sign finished after %s flags=%d: %s", target, time.Since(started).Round(time.Millisecond), flags, fingerprintSHA256(keyBlob))
+	return resp, err
 }
 
-func (a *filterAgent) localKeyComment(key ssh.PublicKey) (string, bool) {
-	keys, err := a.local.List()
-	if err != nil {
-		return "", false
+func (a *filterAgent) handleExtension(req []byte) []byte {
+	extTypeBytes, _, ok := readSSHString(req[1:])
+	if !ok {
+		return []byte{agentFailure}
 	}
-	wanted := key.Marshal()
-	for _, k := range keys {
-		if bytes.Equal(k.Marshal(), wanted) {
-			if k.Comment != "" {
-				return k.Comment, true
-			}
-			return ssh.FingerprintSHA256(key), true
+	extType := string(extTypeBytes)
+
+	if a.hideSessionBind && extType == opensshSessionBindExt {
+		log.Printf("dropped extension: %s", extType)
+		return []byte{agentSuccess}
+	}
+
+	if a.upstream.path != "" {
+		resp, err := a.upstream.exchange(req)
+		if err == nil {
+			return resp
 		}
+		log.Printf("upstream extension %s: %v", extType, err)
 	}
-	return "", false
+
+	resp, err := a.local.exchange(req)
+	if err != nil {
+		return []byte{agentFailure}
+	}
+	return resp
 }
 
-func (a *filterAgent) isAllowed(key ssh.PublicKey) bool {
-	_, ok := a.allowed[string(key.Marshal())]
+func (a *filterAgent) isAllowedBlob(blob []byte) bool {
+	_, ok := a.allowed[string(blob)]
 	return ok
 }
 
-func (a *filterAgent) commentFor(key ssh.PublicKey) string {
-	blob := string(key.Marshal())
+func (a *filterAgent) commentForBlob(blob []byte) string {
+	s := string(blob)
 	for _, k := range a.ordered {
-		if k.blob == blob {
-			return k.comment
+		if k.blob == s {
+			if k.comment != "" {
+				return k.comment
+			}
+			break
 		}
 	}
-	return ssh.FingerprintSHA256(key)
+	return fingerprintSHA256(blob)
 }
 
-func (a *filterAgent) Add(key agent.AddedKey) error {
-	return a.local.Add(key)
+func fingerprintSHA256(blob []byte) string {
+	sum := sha256.Sum256(blob)
+	return "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])
 }
 
-func (a *filterAgent) Remove(key ssh.PublicKey) error {
-	return a.local.Remove(key)
-}
-
-func (a *filterAgent) RemoveAll() error {
-	return a.local.RemoveAll()
-}
-
-func (a *filterAgent) Lock(passphrase []byte) error {
-	return a.local.Lock(passphrase)
-}
-
-func (a *filterAgent) Unlock(passphrase []byte) error {
-	return a.local.Unlock(passphrase)
-}
-
-func (a *filterAgent) Signers() ([]ssh.Signer, error) {
-	localSigners, err := a.local.Signers()
-	if err != nil {
+func exchangeAgentFrame(rw io.ReadWriter, req []byte) ([]byte, error) {
+	if err := writeAgentFrame(rw, req); err != nil {
 		return nil, err
 	}
+	return readAgentFrame(rw)
+}
 
-	out := make([]ssh.Signer, 0, len(localSigners)+len(a.ordered))
-	seen := make(map[string]struct{}, len(localSigners))
-	for _, s := range localSigners {
-		out = append(out, s)
-		seen[string(s.PublicKey().Marshal())] = struct{}{}
-	}
-
-	if len(a.ordered) == 0 {
-		return out, nil
-	}
-
-	up, err := a.upstream.get()
-	if err != nil {
-		if len(out) > 0 {
-			return out, nil
-		}
+func readAgentFrame(r io.Reader) ([]byte, error) {
+	var lenBuf [4]byte
+	if _, err := io.ReadFull(r, lenBuf[:]); err != nil {
 		return nil, err
 	}
-
-	upSigners, err := up.Signers()
-	if err != nil {
-		if len(out) > 0 {
-			return out, nil
-		}
+	n := binary.BigEndian.Uint32(lenBuf[:])
+	if n == 0 {
+		return nil, errors.New("agent: request size is 0")
+	}
+	if n > maxAgentMessageBytes {
+		return nil, fmt.Errorf("agent: message too large: %d", n)
+	}
+	buf := make([]byte, n)
+	if _, err := io.ReadFull(r, buf); err != nil {
 		return nil, err
 	}
+	return buf, nil
+}
 
-	byBlob := make(map[string]ssh.Signer, len(upSigners))
-	for _, s := range upSigners {
-		byBlob[string(s.PublicKey().Marshal())] = s
+func writeAgentFrame(w io.Writer, payload []byte) error {
+	if len(payload) > maxAgentMessageBytes {
+		return fmt.Errorf("agent: reply too large: %d", len(payload))
 	}
-	for _, wanted := range a.ordered {
-		if _, dup := seen[wanted.blob]; dup {
-			continue
+	frame := make([]byte, 4+len(payload))
+	binary.BigEndian.PutUint32(frame[:4], uint32(len(payload)))
+	copy(frame[4:], payload)
+	_, err := w.Write(frame)
+	return err
+}
+
+func readSSHString(b []byte) ([]byte, []byte, bool) {
+	if len(b) < 4 {
+		return nil, nil, false
+	}
+	n := binary.BigEndian.Uint32(b[:4])
+	if uint64(n) > uint64(len(b)-4) {
+		return nil, nil, false
+	}
+	return b[4 : 4+n], b[4+n:], true
+}
+
+func appendSSHString(dst, s []byte) []byte {
+	var lenBuf [4]byte
+	binary.BigEndian.PutUint32(lenBuf[:], uint32(len(s)))
+	dst = append(dst, lenBuf[:]...)
+	return append(dst, s...)
+}
+
+func parseIdentitiesAnswer(resp []byte) ([]agentIdentity, error) {
+	if len(resp) == 0 {
+		return nil, errors.New("empty agent response")
+	}
+	if resp[0] == agentFailure {
+		return nil, errors.New("agent returned failure")
+	}
+	if len(resp) < 5 || resp[0] != agentIdentitiesAnswer {
+		return nil, fmt.Errorf("unexpected agent opcode %d", resp[0])
+	}
+	count := binary.BigEndian.Uint32(resp[1:5])
+	rest := resp[5:]
+	if uint64(count) > uint64(len(rest)/8) {
+		return nil, fmt.Errorf("invalid identity count: %d", count)
+	}
+
+	out := make([]agentIdentity, 0, count)
+	for i := uint32(0); i < count; i++ {
+		var (
+			blob    []byte
+			comment []byte
+			ok      bool
+		)
+		blob, rest, ok = readSSHString(rest)
+		if !ok {
+			return nil, errors.New("truncated identity blob")
 		}
-		if s, ok := byBlob[wanted.blob]; ok {
-			out = append(out, s)
+		comment, rest, ok = readSSHString(rest)
+		if !ok {
+			return nil, errors.New("truncated identity comment")
 		}
+		out = append(out, agentIdentity{
+			blob:    blob,
+			comment: string(comment),
+		})
 	}
 	return out, nil
 }
 
-const (
-	sshAgentSuccess       = 6
-	opensshSessionBindExt = "session-bind@openssh.com"
-)
-
-func (a *filterAgent) Extension(extensionType string, contents []byte) ([]byte, error) {
-	if a.hideSessionBind && extensionType == opensshSessionBindExt {
-		log.Printf("dropped extension: %s", extensionType)
-		return []byte{sshAgentSuccess}, nil
+func marshalIdentitiesAnswer(ids []agentIdentity) []byte {
+	out := make([]byte, 5, 5+len(ids)*64)
+	out[0] = agentIdentitiesAnswer
+	binary.BigEndian.PutUint32(out[1:5], uint32(len(ids)))
+	for _, id := range ids {
+		out = appendSSHString(out, id.blob)
+		out = appendSSHString(out, []byte(id.comment))
 	}
-
-	up, err := a.upstream.get()
-	if err != nil {
-		return nil, agent.ErrExtensionUnsupported
-	}
-	return up.Extension(extensionType, contents)
+	return out
 }

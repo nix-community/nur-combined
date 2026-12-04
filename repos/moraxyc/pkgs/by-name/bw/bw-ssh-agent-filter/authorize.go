@@ -1,16 +1,11 @@
 package main
 
-import (
-	"golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/agent"
-)
-
 type authorizer interface {
-	Authorize(key ssh.PublicKey, comment string, flags agent.SignatureFlags) error
+	Authorize(fingerprint, comment string, flags uint32) error
 }
 
 type noopAuthorizer struct{}
 
-func (noopAuthorizer) Authorize(key ssh.PublicKey, comment string, flags agent.SignatureFlags) error {
+func (noopAuthorizer) Authorize(fingerprint, comment string, flags uint32) error {
 	return nil
 }
