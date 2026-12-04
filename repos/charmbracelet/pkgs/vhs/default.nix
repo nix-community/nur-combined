@@ -5,42 +5,40 @@
   fetchurl,
   installShellFiles,
   stdenvNoCC,
-  chromium,
   ffmpeg,
   makeWrapper,
-  ttyd,
 }:
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    i686-linux = "1fmz18kn7sy4v1ly1m7cakdh99b0wwzpm0mlxljfc0vw7pbfizpq";
-    x86_64-linux = "047x3r0sp9n1vafxkasbzz0kc7fpw8qx52xiw0gzksqwbdx7hczb";
-    armv7l-linux = "03x5qlm4zc1rrrri4ap0dyr6m2g5ayiwzf6bkndlq9qwy2bjmp9q";
-    aarch64-linux = "1rykzwv2qbrspkln7f99yah7jd70rdabikhw70ncmhpw16c049qb";
-    x86_64-darwin = "0z9nwsgnn7r5r8p1zv64s7rn9n51s159ikgm6xp4jl9jcwa6sn94";
-    aarch64-darwin = "1i97rmik65afkdl7jwkzr5ivhphkxf7a31dnvy0fnjf9c3nj9ddm";
+    i686-linux = "1s81ppxmvj8aadad340cmacjsnlmb32wcbfhg537lbdvsk5242lr";
+    x86_64-linux = "0fr94i4nzjy8iv9jh06nq10q9p4jqq5z8hn0ji0k4kjgh9kskjfn";
+    armv7l-linux = "0rf4h42r1fr1g27hqzjrrdkjzj84n7gkf1gagi12brlznzgb810f";
+    aarch64-linux = "013wixy1nafqmsrq1l1jss28mn52l2wgm046sbc5lwky59k5q4gz";
+    x86_64-darwin = "06kyi67v9wxsj0ajn1d0chcw77dma1kmc5l21y1wd06ynrzn3a1g";
+    aarch64-darwin = "19sagjpr7kn7kmvd37nq4gd1hb2m784zb2zv97y8l783cmfvaqx9";
   };
 
   urlMap = {
-    i686-linux = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Linux_i386.tar.gz";
-    x86_64-linux = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Linux_x86_64.tar.gz";
-    armv7l-linux = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Linux_arm.tar.gz";
-    aarch64-linux = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Darwin_x86_64.tar.gz";
-    aarch64-darwin = "https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Darwin_arm64.tar.gz";
+    i686-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Linux_i386.tar.gz";
+    x86_64-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Linux_x86_64.tar.gz";
+    armv7l-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Linux_arm.tar.gz";
+    aarch64-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Darwin_x86_64.tar.gz";
+    aarch64-darwin = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Darwin_arm64.tar.gz";
   };
   sourceRootMap = {
-    i686-linux = "vhs_0.12.1_Linux_i386";
-    x86_64-linux = "vhs_0.12.1_Linux_x86_64";
-    armv7l-linux = "vhs_0.12.1_Linux_arm";
-    aarch64-linux = "vhs_0.12.1_Linux_arm64";
-    x86_64-darwin = "vhs_0.12.1_Darwin_x86_64";
-    aarch64-darwin = "vhs_0.12.1_Darwin_arm64";
+    i686-linux = "vhs_2.0.0_Linux_i386";
+    x86_64-linux = "vhs_2.0.0_Linux_x86_64";
+    armv7l-linux = "vhs_2.0.0_Linux_arm";
+    aarch64-linux = "vhs_2.0.0_Linux_arm64";
+    x86_64-darwin = "vhs_2.0.0_Darwin_x86_64";
+    aarch64-darwin = "vhs_2.0.0_Darwin_arm64";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "vhs";
-  version = "0.12.1";
+  version = "2.0.0";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
@@ -54,7 +52,7 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
     mkdir -p $out/bin
     cp -vr ./vhs $out/bin/vhs
-    wrapProgram $out/bin/vhs --prefix PATH : ${lib.makeBinPath (lib.optionals stdenvNoCC.isLinux [ chromium ] ++ [ ffmpeg ttyd ])}
+    wrapProgram $out/bin/vhs --prefix PATH : ${lib.makeBinPath ([ ffmpeg ])}
     installManPage ./manpages/vhs.1.gz
     installShellCompletion ./completions/*
     runHook postInstall
