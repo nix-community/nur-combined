@@ -3,11 +3,11 @@
 { fetchurl, stdenv }:
 
 let
-  version = "9.0.0.261125002";
+  version = "9.0.0.261201001";
   sources = {
     "x86_64-linux" = {
-      url = "https://dtapp-pub.dingtalk.com/dingtalk-desktop/xc_dingtalk_update/linux_deb/Release/com.alibabainc.dingtalk_9.0.0.261125002_amd64.deb";
-      hash = "sha256-yqyxaKYzDUlIrmTMobgPhknTNhbzyjdagOELmsccQYY=";
+      url = "https://dtapp-pub.dingtalk.com/dingtalk-desktop/xc_dingtalk_update/linux_deb/Release/com.alibabainc.dingtalk_9.0.0.261201001_amd64.deb";
+      hash = "sha256-tjuLR9EzbYPTAJXi3dn95RCL2cYDUTqEdFYByoMqr50=";
     };
   };
   source =
