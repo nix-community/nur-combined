@@ -4,9 +4,8 @@
 let
   pin =
     (import ../pkgs/vpn-tui {
-      lib = null;
-      callPackage = null;
-      symlinkJoin = args: args;
+      # stubs: only the fetch args are needed, never the package
+      callPackage = _: _: {overrideAttrs = f: f {passthru = {};};};
       fetchFromGitHub = args: args;
     }).passthru.src;
   vpnTuiSrc = builtins.fetchTarball {

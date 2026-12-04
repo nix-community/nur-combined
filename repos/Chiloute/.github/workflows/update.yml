@@ -24,18 +24,10 @@ jobs:
 
       - name: Update packages
         run: |
-          python_pkgs=()
-          go_pkgs=(jwt-tui vpn-tui)
+          nix run nixpkgs#nix-update -- --build --override-filename pkgs/vpn-tui/default.nix vpn-tui
 
-          for pkg in "${python_pkgs[@]}"; do
-            echo "==> $pkg"
-            nix run nixpkgs#nix-update -- "$pkg" || true
-          done
-
-          for pkg in "${go_pkgs[@]}"; do
-            echo "==> $pkg"
-            nix run nixpkgs#nix-update -- --build "$pkg" || true
-          done
+          # jwt-tui keeps its best-effort behaviour
+          nix run nixpkgs#nix-update -- --build jwt-tui || true
 
       - uses: peter-evans/create-pull-request@v8
         with:
