@@ -96,6 +96,7 @@ in
     mumble.A = propA;
     nitter.A = propA;
     nixcache.A = propA;
+    ns-savm = host "205.201.63.132" "2602:fce8:106:10::4";
     ns1 = host cloudns.pns51.ipv4 cloudns.pns51.ipv6;
     ns2 = host cloudns.pns52.ipv4 cloudns.pns52.ipv6;
     ns3 = host cloudns.pns53.ipv4 cloudns.pns53.ipv6;
@@ -107,7 +108,7 @@ in
     prophecy.subdomains."*".A = propA;
     radicale.A = propA;
     "s3.garage.prophecy".A = propA;
-    savm = host "205.201.63.132" "2602:fce8:106:10::4";
+    savm.NS = s "ns-savm.shelvacu.com.";
     servacu.A = s "167.99.161.174";
     smtp.A = doA;
     sol.CNAME = s "solis";
