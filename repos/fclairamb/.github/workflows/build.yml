@@ -35,7 +35,7 @@ jobs:
     - name: Show nixpkgs version
       run: nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
     - name: Setup cachix
-      uses: cachix/cachix-action@v17
+      uses: cachix/cachix-action@v18
       # Enabled by setting the CACHIX_NAME repository variable (plus the
       # CACHIX_SIGNING_KEY or CACHIX_AUTH_TOKEN secret).
       if: ${{ vars.CACHIX_NAME != '' }}
