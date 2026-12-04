@@ -20,6 +20,7 @@ rec {
   overlays = import ./overlays; # nixpkgs overlays
 
   copyq = pkgs.copyq;
+  emacs-client-app = pkgs.callPackage ./pkgs/emacs-client-app { emacs = emacs-plus; };
   emacs-plus = pkgs.callPackage ./pkgs/emacs-plus { source = sources.emacs-plus; };
   emacs31-plus = pkgs.callPackage ./pkgs/emacs-plus {
     source = sources.emacs-plus;
