@@ -7,6 +7,7 @@
   autoreconfHook,
   bison,
   lowdown,
+  lowdown-unsandboxed,
   libevent,
   ncurses,
   pkg-config,
@@ -47,7 +48,7 @@ stdenv.mkDerivation (finalAttrs: {
     pkg-config
     autoreconfHook
     bison
-    lowdown
+    (if stdenv.hostPlatform.isDarwin then lowdown-unsandboxed else lowdown)
   ];
 
   buildInputs = [
