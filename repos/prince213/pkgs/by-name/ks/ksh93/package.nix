@@ -11,7 +11,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "ksh93";
-  version = "1.0.10-unstable-2026-12-01";
+  version = "1.0.10-unstable-2026-12-03";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -19,8 +19,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "ksh93";
     repo = "ksh";
-    rev = "cb7a034ff263399914bc9ae1910a53bd67f8f731";
-    hash = "sha256-BB2Ro7RgMpkWrcz6fboZUdfgnfaMeSC3sERP7xxHNXM=";
+    rev = "c10125545ea341a98dbd7eeeeb512109f2cd4f1c";
+    hash = "sha256-m6Bxg7rl1bWc5RHGi6Mz+9f6SvDUPD024wZG1185pxQ=";
   };
 
   patches = [
