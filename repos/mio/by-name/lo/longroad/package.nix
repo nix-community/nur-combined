@@ -222,7 +222,8 @@ let
       fi
 
       # The vkd3d-proton Direct3D 12 and DXGI DLLs, not any the title ships
-      # (SlaktarnVI, run-victory.sh). AMD, NVIDIA and Intel all go through them.      export WINEDLLOVERRIDES="d3d12,d3d12core,dxgi,d3d11,d3d10core=n,b;''${WINEDLLOVERRIDES:-}"
+      # (SlaktarnVI, run-victory.sh). AMD, NVIDIA and Intel all go through them.
+      export WINEDLLOVERRIDES="d3d12,d3d12core,dxgi,d3d11,d3d10core=n,b;''${WINEDLLOVERRIDES:-}"
       export WINEDEBUG="''${WINEDEBUG:--all}"
       export WINEFSYNC="''${WINEFSYNC:-1}"
       # glibc's rseq was seen to upset the runtime's threads under Wine; both
