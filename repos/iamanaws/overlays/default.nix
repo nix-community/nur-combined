@@ -15,7 +15,7 @@ let
         patches = [
           (final.fetchpatch2 {
             url = "https://github.com/NixOS/nixpkgs/pull/589125.patch?full_index=1";
-            hash = "sha256-VXEmZcLnU+8czv85fchZma+KqrIamWaTkHHfqbiwXQk=";
+            hash = "sha256-y25r/tYyxU7eWI5sooDVznbcr1uNPBElhcBl/NWoDOg=";
           })
         ];
         patchFlags = [ "-p5" ];

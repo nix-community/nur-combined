@@ -41,6 +41,12 @@ in
       confirmThreadDelete = true;
       diffWordWrap = false;
       followUpBehavior = "queue";
+      sidebarWorkingShelfEnabled = false;
+      threadDetailsItems = {
+        changes = false;
+        gitActions = false;
+        usage = true;
+      };
     };
 
     userSettings = {
