@@ -370,7 +370,7 @@
     "open-orpheus-dev": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-tKtzS6jrAW2cIS2gAmLs8iuE1QlwCO7d4edhMmy5sWM=/Cargo.lock",
+                "sha256-1nUiY_SQbFdi5z6V4pXdzTtk2qGTYXfcjRfk8XApNjo=/Cargo.lock",
                 {
                     "avs3a-0.1.0": "sha256-OcI39YMDhcBpP6Tij11rATcKtp+mVrXHsjy8gRSm3eI=",
                     "font-kit-0.14.3": "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=",
@@ -378,7 +378,7 @@
                 }
             ]
         },
-        "date": "2026-12-03",
+        "date": "2026-12-04",
         "extract": null,
         "name": "open-orpheus-dev",
         "passthru": null,
@@ -390,12 +390,12 @@
             "name": null,
             "owner": "YUCLing",
             "repo": "open-orpheus",
-            "rev": "75cf479783171e32fd9d70e55adaa5c0a45f7711",
-            "sha256": "sha256-tKtzS6jrAW2cIS2gAmLs8iuE1QlwCO7d4edhMmy5sWM=",
+            "rev": "28cd48204923f048eb9b710ac47bbc4bc022975c",
+            "sha256": "sha256-1nUiY/SQbFdi5z6V4pXdzTtk2qGTYXfcjRfk8XApNjo=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "75cf479783171e32fd9d70e55adaa5c0a45f7711"
+        "version": "28cd48204923f048eb9b710ac47bbc4bc022975c"
     },
     "pilinara": {
         "cargoLock": null,
