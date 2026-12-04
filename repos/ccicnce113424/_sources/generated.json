@@ -327,7 +327,7 @@
     },
     "nix-auth": {
         "cargoLock": null,
-        "date": "2026-12-03",
+        "date": "2026-12-04",
         "extract": null,
         "name": "nix-auth",
         "passthru": null,
@@ -339,12 +339,12 @@
             "name": null,
             "owner": "numtide",
             "repo": "nix-auth",
-            "rev": "772b69f25b422194dd6477af5fcb2b1935d526da",
-            "sha256": "sha256-xTqt7wFvfwb372tKCktTvAljuyF7pf99IanX5dRmP5s=",
+            "rev": "842071980b322fb6b438c20078d78d0e12b66b5c",
+            "sha256": "sha256-RMFsYOwEF29f/mj/zfm3ESdSe0aMkObLDamAw2e5dMw=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "772b69f25b422194dd6477af5fcb2b1935d526da"
+        "version": "842071980b322fb6b438c20078d78d0e12b66b5c"
     },
     "ntfsprogs-plus": {
         "cargoLock": null,
@@ -445,7 +445,7 @@
     },
     "pipewire-bluez5-lhdc-git": {
         "cargoLock": null,
-        "date": "2026-12-03",
+        "date": "2026-12-04",
         "extract": null,
         "name": "pipewire-bluez5-lhdc-git",
         "passthru": null,
@@ -455,13 +455,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "4dfae311fd0aac7159e5e42be2ec6bb2309e3833",
-            "sha256": "sha256-TTQLFcl3oogC6bvFhKt3VN6DJ6l/7uK37LoEJ+Sc49k=",
+            "rev": "e193583e88c68889e9d4658688aa20e360c0ebf0",
+            "sha256": "sha256-3XyRU0wfg0R/qFk6uPAWC0bO71lf/qaGEecwK1yE7w0=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://gitlab.freedesktop.org/pipewire/pipewire.git"
         },
-        "version": "4dfae311fd0aac7159e5e42be2ec6bb2309e3833"
+        "version": "e193583e88c68889e9d4658688aa20e360c0ebf0"
     },
     "pipewire-bluez5-lhdc-jd-git": {
         "cargoLock": null,

@@ -209,15 +209,15 @@
   };
   nix-auth = {
     pname = "nix-auth";
-    version = "772b69f25b422194dd6477af5fcb2b1935d526da";
+    version = "842071980b322fb6b438c20078d78d0e12b66b5c";
     src = fetchFromGitHub {
       owner = "numtide";
       repo = "nix-auth";
-      rev = "772b69f25b422194dd6477af5fcb2b1935d526da";
+      rev = "842071980b322fb6b438c20078d78d0e12b66b5c";
       fetchSubmodules = false;
-      sha256 = "sha256-xTqt7wFvfwb372tKCktTvAljuyF7pf99IanX5dRmP5s=";
+      sha256 = "sha256-RMFsYOwEF29f/mj/zfm3ESdSe0aMkObLDamAw2e5dMw=";
     };
-    date = "2026-12-03";
+    date = "2026-12-04";
   };
   ntfsprogs-plus = {
     pname = "ntfsprogs-plus";
@@ -281,17 +281,17 @@
   };
   pipewire-bluez5-lhdc-git = {
     pname = "pipewire-bluez5-lhdc-git";
-    version = "4dfae311fd0aac7159e5e42be2ec6bb2309e3833";
+    version = "e193583e88c68889e9d4658688aa20e360c0ebf0";
     src = fetchgit {
       url = "https://gitlab.freedesktop.org/pipewire/pipewire.git";
-      rev = "4dfae311fd0aac7159e5e42be2ec6bb2309e3833";
+      rev = "e193583e88c68889e9d4658688aa20e360c0ebf0";
       fetchSubmodules = false;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-TTQLFcl3oogC6bvFhKt3VN6DJ6l/7uK37LoEJ+Sc49k=";
+      sha256 = "sha256-3XyRU0wfg0R/qFk6uPAWC0bO71lf/qaGEecwK1yE7w0=";
     };
-    date = "2026-12-03";
+    date = "2026-12-04";
   };
   pipewire-bluez5-lhdc-jd-git = {
     pname = "pipewire-bluez5-lhdc-jd-git";
