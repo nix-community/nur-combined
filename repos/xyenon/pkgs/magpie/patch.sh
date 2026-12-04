@@ -77,6 +77,12 @@ rule:
 fix: appdir.LaunchProgram(os.Executable)
 ' --update-all . "${globs[@]}" --globs '!internal/appdir/**'
 
+# Self-alias checks need the running binary and its wrapper, even after a profile switch.
+ast-grep run --lang go \
+	--pattern 'if self, err := appdir.LaunchProgram(os.Executable); err == nil && sameProgram(self, $BIN) { $$$BODY }' \
+	--rewrite 'if self, err := os.Executable(); err == nil && sameProgram(self, $BIN) || sameProgram(os.Getenv("MAGPIE_EXECUTABLE"), $BIN) { $$$BODY }' \
+	--update-all internal/cli
+
 # Shared executable lookups also serve update and cleanup code. Only change
 # their use in functions that launch, hand over to, or follow a successor.
 ast-grep scan --inline-rules '
@@ -108,9 +114,21 @@ constraints:
 fix: appdir.LaunchProgram($RESOLVE)
 ' --update-all . "${globs[@]}"
 
+# Persistent commands and restarts should both follow the original profile.
+ast-grep run --lang go --pattern 'func Launcher() string { $$$BODY }' \
+	--rewrite 'func Launcher() string { if _, err := exec.LookPath(invokedLauncher); err == nil { return invokedLauncher }; $$$BODY }' \
+	--update-all internal/appdir/launcher.go
+
 # A profile switch can replace the launcher with one of the same size and mtime.
 rewrite 'now.Size() != $STARTED.Size() || !now.ModTime().Equal($STARTED.ModTime())' \
 	'!os.SameFile(now, $STARTED) || now.Size() != $STARTED.Size() || !now.ModTime().Equal($STARTED.ModTime())'
+
+# Keep the package manager's install target empty. Only follow the profile
+# for external-update detection and for launching the desktop successor.
+rewrite 'func ($U *updater) replaced() bool { $$$BODY }' \
+	'func ($U *updater) replaced() bool { if $U.packaged != nil && appdir.ChangedProfile() != "" { return true }; $$$BODY }'
+rewrite 'bundle, exe := updates.bundle, updates.exe' \
+	'bundle, exe := updates.bundle, updates.exe; if updates.packaged != nil { exe = appdir.ChangedProfile() }'
 
 # Refresh old Nix paths without enabling disabled entries or changing custom commands.
 replace_function 'refresh() error' '
@@ -163,38 +181,34 @@ import (
 // Nix wrappers preserve argv[0]. Check it while it still names this build,
 // but keep the unresolved path so restarts follow the same profile after an upgrade.
 var invokedLauncher = func() string {
-	wrapper, err := os.Stat(os.Getenv("MAGPIE_EXECUTABLE"))
-	if err != nil {
+	wrapper := os.Getenv("MAGPIE_EXECUTABLE")
+	if wrapper == "" {
 		return ""
 	}
-	path, err := exec.LookPath(os.Args[0])
-	if err != nil {
-		return ""
-	}
-	path, err = filepath.Abs(path)
-	if err != nil {
-		return ""
-	}
-	for _, store := range stores {
-		if strings.HasPrefix(path, store) {
-			return ""
+	candidates := launcherCandidates()
+	if path, err := exec.LookPath(os.Args[0]); err == nil {
+		if path, err = filepath.Abs(path); err == nil {
+			candidates = append([]string{path}, candidates...)
 		}
 	}
-	if info, err := os.Stat(path); err == nil && os.SameFile(info, wrapper) {
+	if path := launcher(wrapper, wrapper, candidates, stores); path != wrapper {
 		return path
 	}
 	return ""
 }()
 
+func ChangedProfile() string {
+	target, err := filepath.EvalSymlinks(invokedLauncher)
+	if invokedLauncher != "" && err == nil && target != os.Getenv("MAGPIE_EXECUTABLE") && isRegular(target) {
+		return invokedLauncher
+	}
+	return ""
+}
+
 // LaunchProgram selects a launcher for code that is about to name or start magpie.
 func LaunchProgram(executable func() (string, error)) (string, error) {
 	if a := os.Getenv("APPIMAGE"); a != "" {
 		return a, nil
-	}
-	if invokedLauncher != "" {
-		if _, err := exec.LookPath(invokedLauncher); err == nil {
-			return invokedLauncher, nil
-		}
 	}
 	if p := Launcher(); p != "" {
 		return p, nil
@@ -265,17 +279,23 @@ func RetireNixDesktopEntry(data, wrapper string) error {
 		return err
 	}
 	lines := strings.Split(string(body), "\n")
-	if NixDesktopExec(lines, "%u") < 0 && NixDesktopExec(lines, "%U") < 0 {
+	i := NixDesktopExec(lines, "%u")
+	if i < 0 { i = NixDesktopExec(lines, "%U") }
+	if i < 0 { return nil }
+	// Match what registerScheme wrote, except for the store-specific Exec line.
+	lines[i] = "Exec="
+	if strings.Join(lines, "\n") != `[Desktop Entry]
+Type=Application
+Name=magpie
+Comment=Every agent's model. One place.
+Exec=
+Icon=magpie
+StartupWMClass=magpie
+Categories=Development;Utility;
+MimeType=x-scheme-handler/magpie;
+Terminal=false
+` {
 		return nil
-	}
-	i := desktopKey(lines, "MimeType")
-	if i < 0 || !strings.Contains(";" + desktopValue(lines[i]) + ";", ";x-scheme-handler/magpie;") {
-		return nil
-	}
-	for _, key := range []string{"Hidden", "NoDisplay"} {
-		if i := desktopKey(lines, key); i >= 0 && (desktopValue(lines[i]) == "true" || desktopValue(lines[i]) == "1") {
-			return nil
-		}
 	}
 	share := filepath.Join(filepath.Dir(wrapper), "..", "share")
 	packaged, err := os.Stat(filepath.Join(share, "applications", desktop))
@@ -308,7 +328,7 @@ func RetireNixDesktopEntry(data, wrapper string) error {
 EOF
 
 # Give newly patched call sites their import wherever they are in the tree.
-files=$(go_files 'appdir\.\(LaunchProgram\|NixDesktopExec\|RetireNixDesktopEntry\)')
+files=$(go_files 'appdir\.\(LaunchProgram\|ChangedProfile\|NixDesktopExec\|RetireNixDesktopEntry\)')
 if [[ -n $files ]]; then
 	while IFS= read -r file; do
 		grep -Fq "$appdir" "$file" && continue
