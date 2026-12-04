@@ -82,9 +82,15 @@ symlinkJoin {
 
   nativeBuildInputs = [ makeBinaryWrapper ];
 
-  postBuild = lib.optionalString (wrapperArgs != [ ]) ''
+  postBuild = ''
     for program in "$out/bin"/*; do
-      wrapProgram "$program" ${lib.escapeShellArgs wrapperArgs}
+      args=(${lib.escapeShellArgs wrapperArgs})
+      # The desktop app writes this launcher into the desktop entry it registers
+      # on Linux, so point it at this wrapper rather than the unwrapped one.
+      if [[ "''${program##*/}" == t3code-desktop ]]; then
+        args+=(--set-default T3CODE_DESKTOP_LAUNCHER_PATH "$program")
+      fi
+      wrapProgram "$program" "''${args[@]}"
     done
   '';
 

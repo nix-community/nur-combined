@@ -4,6 +4,7 @@
   copyDesktopItems,
   electron_44,
   fetchFromGitHub,
+  imagemagick,
   installShellFiles,
   jq,
   lib,
@@ -60,12 +61,22 @@ stdenv.mkDerivation (
         --replace-fail 'const host = explicitHost || "localhost";' \
                        'const host = explicitHost || "127.0.0.1";'
 
+      # On Linux the app registers its Wayland app id through a desktop entry it
+      # writes itself, which docks match windows against. That entry only gets an
+      # icon when Electron reports a packaged app, which a shared Electron never
+      # does, so point it at the icon theme name installed below.
+      substituteInPlace apps/desktop/src/app/DesktopLinuxUrlHandler.ts \
+        --replace-fail \
+          '...(input.iconPath === undefined ? [] : [`Icon=''${escapeDesktopEntryString(input.iconPath)}`]),' \
+          '`Icon=''${escapeDesktopEntryString(input.iconPath ?? "t3code")}`,'
+
       mkdir -p .generated/third-party-licenses/spdx/v3.28.0
       cp ${spdx-license-list-data.json}/json/details/*.json \
         .generated/third-party-licenses/spdx/v3.28.0
     '';
 
     nativeBuildInputs = [
+      imagemagick
       installShellFiles
       jq
       makeBinaryWrapper
@@ -177,7 +188,8 @@ stdenv.mkDerivation (
 
       makeWrapper ${lib.getExe electron} "$out"/bin/t3code-desktop \
         --add-flags "$out"/libexec/t3code/apps/desktop \
-        --inherit-argv0
+        --inherit-argv0 \
+        --set-default T3CODE_DESKTOP_LAUNCHER_PATH "$out"/bin/t3code-desktop
     ''
     + lib.optionalString stdenv.hostPlatform.isDarwin ''
       # node-pty tries to chmod this helper at runtime, but the Nix store is
@@ -197,12 +209,12 @@ stdenv.mkDerivation (
         "$out" "${appName}" t3code-desktop t3code
     ''
     + ''
-      mkdir --parents \
-        "$out"/share/icons/hicolor/{1024x1024,scalable}/apps
-      install --mode=444 ${desktopIcon} \
-        "$out"/share/icons/hicolor/1024x1024/apps/t3code.png
-      install --mode=444 assets/prod/logo.svg \
-        "$out"/share/icons/hicolor/scalable/apps/t3code.svg
+      # hicolor only indexes sizes up to 512x512, so icon lookups skip anything larger.
+      for size in 16 24 32 48 64 128 256 512; do
+        mkdir --parents "$out/share/icons/hicolor/''${size}x''${size}/apps"
+        magick ${desktopIcon} -resize "''${size}x''${size}" -strip \
+          "$out/share/icons/hicolor/''${size}x''${size}/apps/t3code.png"
+      done
 
       runHook postInstall
     '';
