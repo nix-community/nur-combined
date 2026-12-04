@@ -72,7 +72,8 @@ the NixOS module above.
 >   updated regularly.
 > - **Flake without `follows`**: packages use the nixpkgs pinned in this
 >   repository's `flake.lock`, so hits are likely for every commit CI has built
->   on `main`.
+>   on `main`. CI updates `flake.lock` daily at 03:00 UTC if all packages build
+>   against the new revision.
 
 ## License
 

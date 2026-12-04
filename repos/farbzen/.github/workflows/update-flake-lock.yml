@@ -1,0 +1,54 @@
+name: "Update flake inputs"
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency: update-flake-lock
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+      - name: Setup cachix
+        uses: cachix/cachix-action@v16
+        with:
+          name: farbzen
+          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+      - name: Update flake.lock
+        id: update
+        run: |
+          nix flake update
+          if git diff --quiet -- flake.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build nix packages against updated flake.lock
+        if: steps.update.outputs.changed == 'true'
+        run: nix-build ci.nix -A buildOutputs -I nixpkgs="$(nix flake archive --json | jq -r .inputs.nixpkgs.path)"
+      - name: Commit and push flake.lock
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -- flake.lock
+          git commit -m "chore(deps): updated inputs"
+          git push origin HEAD:main
+      - name: Trigger build workflow
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run build.yml --ref main
