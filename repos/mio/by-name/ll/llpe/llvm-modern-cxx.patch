@@ -923,14 +923,18 @@ index a94840e..595afa3 100644
  
  	  if(inst_is<InvokeInst>(I)) {
  	    // Invoke that becomes a call because it cannot throw
-@@ -1799,21 +1799,21 @@ void IntegrationAttempt::emitCall(ShadowBB* BB, ShadowInstruction* I, SmallVecto
+@@ -1799,21 +1799,25 @@ void IntegrationAttempt::emitCall(ShadowBB* BB, ShadowInstruction* I, SmallVecto
  
  	  Module *M = getGlobalModule();
  
 -	  Function *StackSave = Intrinsic::getDeclaration(M, Intrinsic::stacksave);
 -	  Function *StackRestore=Intrinsic::getDeclaration(M, Intrinsic::stackrestore);
-+	  Function *StackSave = Intrinsic::getOrInsertDeclaration(M, Intrinsic::stacksave);
-+	  Function *StackRestore=Intrinsic::getOrInsertDeclaration(M, Intrinsic::stackrestore);
++	  Type *StackPtrTy = PointerType::get(M->getContext(), 0);
++	  Type *StackPtrTys[] = { StackPtrTy };
++	  Function *StackSave = Intrinsic::getOrInsertDeclaration(
++	      M, Intrinsic::stacksave, ArrayRef<Type *>(StackPtrTys, 1));
++	  Function *StackRestore = Intrinsic::getOrInsertDeclaration(
++	      M, Intrinsic::stackrestore, ArrayRef<Type *>(StackPtrTys, 1));
  
  	  // Save on entry
  	  BasicBlock* FunctionEntry = IA->getCommittedEntryBlock();

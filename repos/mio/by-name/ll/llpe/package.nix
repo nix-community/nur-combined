@@ -75,6 +75,71 @@ stdenv.mkDerivation (finalAttrs: {
       mkdir -p "$out"
       touch "$out/passed"
     '';
+
+    tests.semantics =
+      runCommand "llpe-semantics"
+        {
+          nativeBuildInputs = [ llvmPackages.clang ];
+        }
+        ''
+          clang=${llvmPackages.clang}/bin/clang
+          opt=${llvmPackages.llvm}/bin/opt
+          lli=${llvmPackages.llvm}/bin/lli
+          plugin=${finalAttrs.finalPackage}/lib/llpe/libLLVMLLPEDriver.so
+
+          check_case() {
+            name="$1"
+            expected="$2"
+            "$clang" -O0 -Xclang -disable-O0-optnone -S -emit-llvm \
+              "$name.c" -o "$name.ll"
+            "$opt" --load-pass-plugin="$plugin" --integrator-accept-all \
+              -passes=llpe -S "$name.ll" -o "$name.optimized.ll"
+            set +e
+            "$lli" "$name.ll"
+            before=$?
+            "$lli" "$name.optimized.ll"
+            after=$?
+            set -e
+            if [ "$before" -ne "$expected" ] || [ "$after" -ne "$expected" ]; then
+              echo "$name: expected exit status $expected, got $before before LLPE and $after after LLPE" >&2
+              exit 1
+            fi
+          }
+
+          cat > control-flow.c <<'EOF'
+          int main(void) {
+            int condition = 6 == 6;
+            if (condition)
+              return 20 + 17;
+            return 3;
+          }
+          EOF
+          check_case control-flow 37
+
+          cat > memory-and-call.c <<'EOF'
+          static int adjust(int value) {
+            return value * 3;
+          }
+          int main(void) {
+            int value = 7;
+            return adjust(value);
+          }
+          EOF
+          check_case memory-and-call 21
+
+          cat > loop.c <<'EOF'
+          int main(void) {
+            int sum = 0;
+            for (int i = 0; i <= 10; ++i)
+              sum += i;
+            return sum;
+          }
+          EOF
+          check_case loop 55
+
+          mkdir -p "$out"
+          touch "$out/passed"
+        '';
   };
 
   meta = {
