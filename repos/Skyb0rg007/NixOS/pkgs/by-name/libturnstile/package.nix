@@ -6,7 +6,8 @@
   libseccomp,
   python3,
   nix-update-script,
-  withQtPrompter ? true,
+  yq,
+  stdenv,
 }:
 let
   prompterPython = python3.withPackages (ps: [
@@ -29,11 +30,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
   cargoHash = "sha256-WZrkv2Idga6LEUsyLoO+jrXX96oy3Hckcl3EY3BTG5s=";
 
   postPatch = ''
-    substituteInPlace src/bin/sandbox-config-default.yaml \
-      --replace-fail "  /lib: rx" "  /nix/store: rx" \
-      --replace-fail "  /lib64: rx" "  /run/current-system: rx"
-  ''
-  + lib.optionalString withQtPrompter ''
+    yq --yaml-output --in-place \
+      '. * {rules: {"/nix/store": "rx", "/run/current-system": "rx"}}' \
+      src/bin/sandbox-config-default.yaml
     substituteInPlace prompter/main.py \
       --replace-fail "#!/usr/bin/env python3" "#!${lib.getExe prompterPython}"
   '';
@@ -42,11 +41,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   nativeBuildInputs = [
     pkg-config
+    yq
   ];
 
   buildInputs = [
     libseccomp
-    # For patchShebangs on allow_all.py
     python3
   ];
 
@@ -55,15 +54,17 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ];
 
   postInstall = ''
-    install -Dm755 prompter/allow_all.py $out/libexec/turnstile/allow_all.py
+    install -Dm755 -t $out/libexec/turnstile prompter/allow_all.py
     install -Dm644 -t $out/share/turnstile/example-configs example-configs/*.yaml
   '';
 
   doInstallCheck = true;
   installCheckPhase = ''
     runHook preInstallCheck
-    $out/bin/fstrace --help > /dev/null
-    $out/bin/turnstile-sandbox --help > /dev/null
+    ${lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
+      $out/bin/fstrace --help > /dev/null
+      $out/bin/turnstile-sandbox --help > /dev/null
+    ''}
     runHook postInstallCheck
   '';
 
