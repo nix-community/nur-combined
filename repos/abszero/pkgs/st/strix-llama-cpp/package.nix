@@ -14,13 +14,13 @@
   (
     final: prev: {
       pname = "strix-llama-cpp";
-      version = "1.1.0";
+      version = "1.2.0";
 
       src = fetchFromGitHub {
         owner = "halo-box";
         repo = "strix-llama.cpp";
         tag = "v${final.version}";
-        hash = "sha256-rQ/mQxi4VlvHkklQgFoJBlUmnDJXcUR8Uv7UHsUiY2I=";
+        hash = "sha256-aLU1M3+rAS5QgNYD3c2MzwlYgljmA10b0PebCPMdU28=";
       };
 
       npmDepsHash = "sha256-hqYzdp1FwPhYkBP278fQXgY9NCKB6Q3P6Gko7BfP0m0=";
