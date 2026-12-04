@@ -1,6 +1,6 @@
 {
   "name": "pi-copy-message",
-  "version": "4.0.17",
+  "version": "4.0.19",
   "description": "Pi extension with a searchable TUI picker for copying raw session messages",
   "keywords": [
     "clipboard",
@@ -50,8 +50,8 @@
     "prepublishOnly": "npm run check"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.7.0",
-    "@earendil-works/pi-tui": "1.7.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-tui": "1.8.0",
     "@types/node": "24.19.2",
     "@types/semver": "7.8.0",
     "jsonc-parser": "3.3.1",

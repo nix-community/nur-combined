@@ -1,6 +1,6 @@
 {
 	"name": "@router-for-me/pi-cliproxyapi-provider",
-	"version": "1.4.23",
+	"version": "1.5.1",
 	"description": "Pi provider extension that auto-registers CLIProxyAPI models, plus TUI elapsed/TPS status",
 	"type": "module",
 	"keywords": [

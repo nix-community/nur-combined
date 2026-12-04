@@ -369,7 +369,7 @@ checksum = "fb5dfbc6d8d2675589ccbe4d0fd61df2419075625f8c1a62325e718e2b0049f9"
 
 [[package]]
 name = "app"
-version = "26.12.1"
+version = "26.12.2"
 dependencies = [
  "android_system_properties",
  "base64 0.23.1",
@@ -7997,6 +7997,7 @@ dependencies = [
  "html-escape",
  "html5ever 0.39.0",
  "http 1.5.0",
+ "hyper-util",
  "icu_normalizer",
  "js-sys",
  "keyring-core",
@@ -8042,6 +8043,7 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tokio-util",
+ "tower-service",
  "tracing",
  "tracing-error",
  "tracing-subscriber",
@@ -9869,7 +9871,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-livekit-mobile"
 version = "0.2.0"
-source = "git+https://github.com/SableClient/tauri-plugin-livekit-mobile.git?rev=e68ad5971cbe550606dd39239c7b340720f98b91#e68ad5971cbe550606dd39239c7b340720f98b91"
+source = "git+https://github.com/SableClient/tauri-plugin-livekit-mobile.git?rev=cd99ce81c409764cc6215e05cc0c267cc1fedca0#cd99ce81c409764cc6215e05cc0c267cc1fedca0"
 dependencies = [
  "base64 0.22.1",
  "serde",
