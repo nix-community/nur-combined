@@ -546,9 +546,12 @@ func TestFilterAgentOpenSSHAndMLDSA44(t *testing.T) {
 		}
 	}
 
-	keyTypesOut, err := exec.Command("ssh", "-Q", "key").Output()
+	keyTypesOut, err := exec.Command("ssh", "-Q", "key").CombinedOutput()
 	if err != nil {
-		t.Fatalf("ssh -Q key: %v", err)
+		if strings.Contains(string(keyTypesOut), "No user exists for uid") {
+			t.Skipf("skipping OpenSSH subprocess test in sandbox without passwd entry: %s", strings.TrimSpace(string(keyTypesOut)))
+		}
+		t.Fatalf("ssh -Q key: %v\n%s", err, keyTypesOut)
 	}
 	keyType := "ed25519"
 	for _, line := range strings.Split(string(keyTypesOut), "\n") {
