@@ -32,6 +32,15 @@ emacs.overrideAttrs (
         ++ lib.optional (emacsAtLeast "30" && emacsOlder "31") "fix-macos-tahoe-scrolling.patch"
       );
 
+    # Byte-compiling url.el loads smime, whose defcustom default walks
+    # gnutls-trustfiles; Emacs 31 lists /etc/ssl/certs to expand each entry,
+    # which the darwin sandbox refuses with a file-error that aborts the build.
+    postPatch = (prevAttrs.postPatch or "") + ''
+      substituteInPlace lisp/net/gnutls.el \
+        --replace-fail '(file-expand-wildcards f t)' \
+                       '(ignore-error file-error (file-expand-wildcards f t))'
+    '';
+
     configureFlags = (prevAttrs.configureFlags or [ ]) ++ [
       (lib.withFeatureAs true "xml2" "yes")
       (lib.withFeatureAs true "gnutls" "yes")
