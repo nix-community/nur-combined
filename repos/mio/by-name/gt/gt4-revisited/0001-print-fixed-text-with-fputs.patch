@@ -1,0 +1,28 @@
+Print the fixed-text messages without a format string
+
+Nix builds with the format hardening flags, which make a non-literal
+format with no arguments an error (-Werror=format-security). The
+messages here that pass only `fmt` are fixed text, newlines included,
+so print them as text; the formatted calls keep using printf.
+
+--- a/tools/gt4diff/prologue_convert.cpp
++++ b/tools/gt4diff/prologue_convert.cpp
+@@ -43,11 +43,17 @@
+     if (!setup_race(ee, disc, sdb, course, {car}, 1, r, err, aids_from_env())) {
+         out.err = err;
+         return out;
+     }
+     ee.clear_probes();
+     auto P = [print](const char* fmt, auto... a) {
+-        if (print) std::printf(fmt, a...);
++        if (!print) return;
++        // Nix builds with the format hardening flags, which make a non-literal
++        // format with no arguments an error; those messages are fixed text.
++        if constexpr (sizeof...(a) == 0)
++            std::fputs(fmt, stdout);
++        else
++            std::printf(fmt, a...);
+     };
+     P("prologue convert: the converter's a2 %08X a3 %08X t0 %08X t1 %08X; the spec builder's a2 %08X a3 %08X\n", conv.a2, conv.a3, conv.t0,
+                 conv.t1, spec_args.a2, spec_args.a3);
+     const sim::Program program = sim::Program::load(disc);
