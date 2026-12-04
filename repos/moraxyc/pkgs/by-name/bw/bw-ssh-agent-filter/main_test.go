@@ -97,9 +97,21 @@ func generateTestEd25519(t *testing.T) (ed25519.PrivateKey, ssh.PublicKey) {
 	return priv, sshPub
 }
 
+// tempSocketPath keeps Unix socket paths short enough for Darwin's 104-byte
+// sun_path limit under deep TMPDIRs (e.g. Nix sandbox).
+func tempSocketPath(t *testing.T, name string) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "bw-*")
+	if err != nil {
+		t.Fatalf("mkdirtemp: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return filepath.Join(dir, name)
+}
+
 func startUnixAgent(t *testing.T, ag agent.Agent) string {
 	t.Helper()
-	sockPath := filepath.Join(t.TempDir(), "u.sock")
+	sockPath := tempSocketPath(t, "u.sock")
 	ln, err := net.Listen("unix", sockPath)
 	if err != nil {
 		t.Fatalf("listen unix %s: %v", sockPath, err)
@@ -440,7 +452,7 @@ func TestFilterAgentLocalWorksWhenUpstreamDown(t *testing.T) {
 
 	fa := &filterAgent{
 		local:    agent.NewKeyring().(agent.ExtendedAgent),
-		upstream: &upstreamClient{path: filepath.Join(t.TempDir(), "missing.sock")},
+		upstream: &upstreamClient{path: tempSocketPath(t, "missing.sock")},
 		ordered:  ordered,
 		allowed:  allowed,
 		auth:     noopAuthorizer{},
