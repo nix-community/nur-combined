@@ -8,17 +8,17 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "brush";
-  version = "0.5.0-unstable-2026-11-29";
+  version = "0.5.0-unstable-2026-12-04";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "reubeno";
     repo = "brush";
-    rev = "057d93596699971dafe7b137046dc15a3cb53deb";
-    hash = "sha256-HP0yeaAh1L9AXHXbRlRBdZ23PyoT4QVCTyGaEevlGM0=";
+    rev = "f660329822a7c567a2e6c6c213a855b8d63ab35b";
+    hash = "sha256-DSS+YlbBWVPiEZ8DnkdpI4sF/ZTNZJKW28SNZawLOkg=";
   };
 
-  cargoHash = "sha256-U3bfQJ/Cb2s2vTzOIXWQyFPgYGGbWJPFWDnMYu7qSzQ=";
+  cargoHash = "sha256-fdF1Ys/FwJCE+Uvczpm+Wl/K8quF/vVCBtQhBqMEkw4=";
 
   postPatch = ''
     rm brush-shell/tests/compat_tests.rs

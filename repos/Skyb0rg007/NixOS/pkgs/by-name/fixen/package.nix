@@ -77,7 +77,13 @@ haskellPackages.mkDerivation rec {
     transformers
   ];
 
-  passthru.updateScript = nix-update-script { };
+  # haskellPackages.mkDerivation points meta.position at nixpkgs' generic-builder.nix
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--override-filename"
+      "pkgs/by-name/fixen/package.nix"
+    ];
+  };
 
   description = "Domain-specific language for work-queue algorithms";
   homepage = "https://fixen-lang.org/";

@@ -257,6 +257,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
     updateScript = nix-update-script {
       extraArgs = [
+        # The releases.atom feed only lists the newest 10 releases, which can all be betas
+        "--use-github-releases"
         "--subpackage"
         "node-modules"
         "--subpackage"
