@@ -12,8 +12,8 @@ stdenv.mkDerivation {
   src = fetchFromGitHub {
     owner = "adnksharp";
     repo = "CyberGRUB-2077";
-    rev = "969b744bf94b8abed928ccea9bea4554b15e035d";
-    sha256 = "sha256-pWdlANnkKhnvkmpwCY+9/q+BTGucfosKR5wC2oyAqIs=";
+    rev = "b07dd6a2dbdf93173901be424927434b79b96e2f";
+    sha256 = "sha256-yp6Fflv1kcRcWZ8OrN4gM72f2Tsm569qmLyJs5UPHMk=";
   };
 
   # Faza instalacji odwzorowująca logikę skryptu install.sh
