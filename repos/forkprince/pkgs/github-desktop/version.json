@@ -5,9 +5,9 @@
     "version_regex": "releases\\/([^\\/]+)\\/",
     "redirect_url": "https://central.github.com/deployments/desktop/desktop/latest/darwin-arm64"
   },
-  "version": "3.7.1-534cde99",
+  "version": "3.7.2-c8f8c5f2",
   "asset": {
-    "url": "https://desktop.githubusercontent.com/releases/3.7.1-534cde99/GitHubDesktop-arm64.zip",
-    "hash": "sha256-NwblCLsW2W9MI8HnYNCGft4n016tAFRdmp4gbugwSfU="
+    "url": "https://desktop.githubusercontent.com/releases/3.7.2-c8f8c5f2/GitHubDesktop-arm64.zip",
+    "hash": "sha256-cBUcgz5kWa/gHL3dkmeaGwRS2/dCGdoKHl2OLT3WxjI="
   }
 }
