@@ -14,7 +14,7 @@
 }:
 buildPythonPackage (finalAttrs: {
   pname = "cache-dit";
-  version = "1.5.7";
+  version = "1.5.8";
   __structuredAttrs = true;
   pyproject = true;
 
@@ -22,7 +22,7 @@ buildPythonPackage (finalAttrs: {
     owner = "vipshop";
     repo = "cache-dit";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-d8Gdw9Ylbs9LQZHqRrD3ot1ltonx/fTALxBze4rPV7E=";
+    hash = "sha256-i5F8NmCtKhOZXjDE9x0ydR+bIMxPrHJ+TvKcSLAJ5uQ=";
   };
 
   build-system = [

@@ -19,15 +19,15 @@ rustPlatform.buildRustPackage (
   in
   {
     pname = "landlock-policy";
-    version = "0-unstable-2026-11-23";
+    version = "0-unstable-2026-12-03";
     __structuredAttrs = true;
     strictDeps = true;
 
     src = fetchFromGitHub {
       owner = "landlock-lsm";
       repo = "landlock-policy";
-      rev = "51a402af5451d9272e20df2293dc29d053763687";
-      hash = "sha256-ND1pw3o09lM8VZlkpxwmmDF9L0QwjprdUXwGoI9h3VA=";
+      rev = "23a137b52eb2236372cf73e50e14089eae5dad00";
+      hash = "sha256-mGcFLFixbkIoSe+QUwLhfYYZF075sRyTsBLpKKqbaDs=";
     };
 
     cargoHash = "sha256-CyPAJDtc27QF/eBXITLFgVhq3iDotiEiEKesPZusBrs=";
