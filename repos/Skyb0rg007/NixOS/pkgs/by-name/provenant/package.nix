@@ -3,6 +3,7 @@
   aws-lc,
   pkg-config,
   sqlite,
+  xz,
   zstd,
   fetchFromGitHub,
   rustPlatform,
@@ -16,6 +17,7 @@
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "provenant";
   version = "1.0.18";
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "getprovenant";
@@ -30,6 +32,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   buildInputs = [
     aws-lc
     sqlite
+    xz
     zstd
   ];
 
