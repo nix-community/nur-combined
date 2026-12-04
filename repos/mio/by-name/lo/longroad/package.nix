@@ -18,8 +18,8 @@ mingw.rustPlatform.buildRustPackage {
   src = fetchFromGitHub {
     owner = "Lesloo";
     repo = "longroad";
-    rev = "0f0f770062b3f553c4fcb929d8d7f46f87aa86fa";
-    hash = "sha256-thuYyEiRmuwz/hza4Ayv/Ot3PZ1GjlTgdrhp3B4eSw4=";
+    rev = "b2928482dc736ea0405263b606e14a9f107d7630";
+    hash = "sha256-kFWXDHAhwVazYChL67Yre04KeKsFasjrPuV9Y3lbyAg=";
   };
 
   cargoHash = "sha256-n/GdUjzjmg2EzljrlkZdPes/z3WlY5IvfTZ7jXjQNJk=";

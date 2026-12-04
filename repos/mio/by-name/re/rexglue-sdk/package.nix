@@ -74,7 +74,7 @@ stdenvNoCC.mkDerivation {
   meta = {
     description = "Upstream rexglue SDK";
     homepage = "https://github.com/rexglue/rexglue-sdk";
-    license = lib.licenses.unfree;
+    license = lib.licenses.mit;
     platforms = lib.platforms.unix;
   };
 }
