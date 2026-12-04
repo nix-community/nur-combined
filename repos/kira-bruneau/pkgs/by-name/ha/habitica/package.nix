@@ -31,7 +31,7 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "habitica";
-  version = "5.53.1";
+  version = "5.53.3";
 
   outputs = [
     "out"
@@ -42,10 +42,10 @@ buildNpmPackage (finalAttrs: {
     owner = "HabitRPG";
     repo = "habitica";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-MSElsk7SMpBmz2npi38Ordi3oUzh0KplFdPSo/evQP8=";
+    hash = "sha256-d+IBkJSWLzfQSeNFZux7BjL9kb69RS+XCVX4wEo34Tg=";
   };
 
-  npmDepsHash = "sha256-nWjgyGzUPB1lftnkOU1pHdmQHkgd4Awu6s1H/7CLV8I=";
+  npmDepsHash = "sha256-XT8JLaAav5qTJFgm8sfVslEXYFFWE/j65hbzXesvSiE=";
 
   postPatch = ''
     sed -i /postinstall/d package.json

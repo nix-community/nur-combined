@@ -46,5 +46,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     maintainers = with lib.maintainers; [ kira-bruneau ];
     platforms = lib.platforms.linux;
     mainProgram = "cec-sync";
+    broken = true; # Requires newer version of libcec
   };
 })
