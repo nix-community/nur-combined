@@ -6,16 +6,16 @@
 
 buildNpmPackage rec {
   pname = "defuddle";
-  version = "0.19.1";
+  version = "0.19.13";
 
   src = fetchFromGitHub {
     owner = "kepano";
     repo = "defuddle";
     rev = version;
-    hash = "sha256-Fn203XKjZ2qbM1o0zs6mgxCdjWLOwz9Na+s1WSQG9XM=";
+    hash = "sha256-8Y2EJdttRZQBsalUjmpWPxkq9JmRbShhsauD3j8x7/g=";
   };
 
-  npmDepsHash = "sha256-quqWhbcaSNj4Bk++4N4LYq3Y8U5nQqnwc+MqU0LLgso=";
+  npmDepsHash = "sha256-yHBpI9+RIjv5wB20JznNlrKFxLa5d8Bm8CqTuSTfv0Y=";
 
   # jsdom is a peerDependency needed at runtime for the CLI
   dontNpmPrune = true;

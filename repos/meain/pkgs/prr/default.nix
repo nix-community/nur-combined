@@ -4,6 +4,7 @@
   fetchFromGitHub,
   stdenv,
   openssl,
+  libgit2,
   pkg-config,
   apple-sdk,
 }:
@@ -22,7 +23,10 @@ rustPlatform.buildRustPackage rec {
   cargoHash = "sha256-R3gycEs9k0VSNd0tD8Fzgbu2ibhGvXgw8H1mnSlQMug=";
 
   buildInputs =
-    [ openssl ]
+    [
+      openssl
+      libgit2
+    ]
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
       apple-sdk
     ];

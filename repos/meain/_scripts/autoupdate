@@ -39,12 +39,12 @@ if [ "$skipupdate" -ne 1 ]; then
 fi
 
 # update computed sha values
-sed -i 's|"sha256[:-][^"]*"|lib.fakeSha256|' "$file"
+sed -i 's|"sha256[:-][^"]*"|lib.fakeHash|' "$file"
 while ! nix-build -A "$package" 2>/tmp/nix-build-log; do
 	newsha="$(grep "            got:    sha256-" /tmp/nix-build-log | awk -F' ' '{print $NF}')"
 	echo "- using: $newsha"
 	[ -z $newsha ] && exit 1
-	sed -i "0,/lib.fakeSha256/s|lib.fakeSha256|\"$newsha\"|1" "$file"
+	sed -i "0,/lib.fakeHash/s|lib.fakeHash|\"$newsha\"|1" "$file"
 done
 
 if [ -z "$(git config --global user.email)" ]; then

@@ -5,13 +5,13 @@
 
 buildGoModule rec {
   pname = "chainlink";
-  version = "1.4.2";
+  version = "1.5.0";
 
   src = fetchFromGitHub {
     owner = "meain";
     repo = "chainlink";
     rev = "v${version}";
-    hash = "sha256-qDro0wv6hBja7WUZTwiPcppATsLllph/J/WGeSdeqPE=";
+    hash = "sha256-IfDIpi8hZfcyKBBqREUu44ynNF2vgNMtduuTRmWPYbs=";
   };
 
   vendorHash = "sha256-w5kWxb0nzDzpM//eSiCozyWHgB9epYVxwmid4ZV6tSc=";

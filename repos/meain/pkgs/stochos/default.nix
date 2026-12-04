@@ -5,11 +5,11 @@
 
 stdenv.mkDerivation rec {
   pname = "stochos";
-  version = "1.0.0";
+  version = "1.0.1";
 
   src = fetchurl {
     url = "https://github.com/museslabs/stochos/releases/download/v${version}/stochos-darwin-aarch64.tar.gz";
-    hash = "sha256-iy330fBOmct7/skM8UEKw8KxIttkfI576OcZvMT/Jyk=";
+    hash = "sha256-et8WOo/rouu05jiMraVwq2IYURKr/+wNjGVC+UUIPAk=";
   };
 
   sourceRoot = ".";

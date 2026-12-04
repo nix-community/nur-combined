@@ -6,16 +6,16 @@
 
 buildNpmPackage rec {
   pname = "confluence-cli";
-  version = "2.16.1";
+  version = "2.31.4";
 
   src = fetchFromGitHub {
     owner = "pchuri";
     repo = "confluence-cli";
     rev = "v${version}";
-    hash = "sha256-dvfbjf/c9nKovBCt82mTZxU2haUuJvF2snr8ykMvNQY=";
+    hash = "sha256-nJWbPDOiIyEQ8krdsEmHvCiPtPikwFWDP5Kr+Z9JBek=";
   };
 
-  npmDepsHash = "sha256-aMqFdXWiPW4olMx93eQZqIMzhyiWpBnGFv44Rg00fUg=";
+  npmDepsHash = "sha256-tMnORKLGtXf/EDMUEQLEJbSompbnv+QI/E3iaXEnoMw=";
 
   dontNpmBuild = true;
 
