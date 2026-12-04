@@ -6,6 +6,7 @@
   fetchurl,
   fetchzip,
   cmake,
+  ctestCheckHook,
   ninja,
   pkg-config,
   sdl3,
@@ -270,305 +271,341 @@ let
         };
       };
 in
-stdenv.mkDerivation (finalAttrs: {
-  pname = "projectdodo";
-  inherit version src;
+stdenv.mkDerivation (
+  finalAttrs:
+  {
+    pname = "projectdodo";
+    inherit version src;
 
-  nativeBuildInputs = [
-    cmake
-    ninja
-    pkg-config
-    makeWrapper
-    copyDesktopItems
-    python3
-    curl
-    git
-    gnutar
-    gzip
-    zstd
-    unzip
-    which
-  ]
-  ++ lib.optionals stdenv.hostPlatform.isDarwin [ desktopToDarwinBundle ];
-
-  desktopItems = [
-    (makeDesktopItem {
-      name = "projectdodo";
-      exec = "acnhrecomp";
-      desktopName = "Project Dodo";
-      genericName = "Animal Crossing: New Horizons Recompiled";
-      comment = "Play Animal Crossing: New Horizons with Project Dodo";
-      categories = [ "Game" ];
-      icon = "projectdodo";
-    })
-  ];
-
-  buildInputs = [
-    sdl3
-    zlib
-  ];
-
-  # The setup script below the launcher writes its venv and third-party tools
-  # into <repo>/private, so point the launcher at a writable copy of the
-  # checkout instead of the read-only store path baked in by CMake.
-  patches = [ ./llpe.patch ];
-
-  postPatch = ''
-    substituteInPlace launcher/files.cpp \
-      --replace-fail \
-        'starts.push_back(NX_LAUNCHER_SOURCE_DIR);' \
-        'if (const char* override = std::getenv("ACNH_RECOMP_SOURCE_DIR")) starts.push_back(override); starts.push_back(NX_LAUNCHER_SOURCE_DIR);'
-
-    ${lib.optionalString (game != null) "python3 ${./patch_launcher.py}"}
-  '';
-
-  env.NX_RELEASE_VERSION = "v${finalAttrs.version}";
-
-  cmakeFlags = [
-    "-DNX_GAME=acnh"
-    "-DNX_IMGUI_DIR=${imgui}"
-    "-DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls}"
-    # FetchContent looks for build/cmake (SOURCE_SUBDIR) inside this.
-    "-DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd}"
-    "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross}"
-    "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
-    "-DCMAKE_BUILD_TYPE=Release"
-  ]
-  ++ lib.optionals withPlayer [
-    "-DNX_GAME_FROM_FOLDER=ON"
-    "-DNX_VULKAN_INCLUDE=${vulkanHeaders}/include"
-  ];
-
-  # The player built here is the release's: the game's own code (the recompiled
-  # modules) is not part of it, it loads the prepared game folder's library
-  # (game/<platform>/libacnh_game.*) instead. So no game data is needed to
-  # build, and the launcher on its own leaves the player out and builds the game
-  # on the player's machine from their own dump. The dump projectdodo pins is
-  # prepared by preparedGame above, so nothing here compiles the game.
-  buildPhase = ''
-    runHook preBuild
-    cmake --build . --target acnhrecomp_launcher acnh_prepare ${lib.optionalString withPlayer "acnh"}
-    runHook postBuild
-  '';
-
-  # The game renders through Vulkan: MoltenVK on macOS (there is no system
-  # libvulkan to dlopen), the host's own driver on Linux.
-  wrapperFlags =
-    lib.optionals stdenv.hostPlatform.isDarwin [
-      "--prefix"
-      "DYLD_LIBRARY_PATH"
-      ":"
-      (lib.makeLibraryPath [
-        pkgs.vulkan-loader
-        pkgs.moltenvk
-      ])
-      "--set-default"
-      "VK_DRIVER_FILES"
-      "${pkgs.moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json"
+    nativeBuildInputs = [
+      cmake
+      ninja
+      pkg-config
+      makeWrapper
+      copyDesktopItems
+      python3
+      curl
+      git
+      gnutar
+      gzip
+      zstd
+      unzip
+      which
     ]
-    ++ lib.optionals withLlpe [
-      "--set"
-      "NX_LLPE_OPT"
-      "${pkgs.llvmPackages_22.llvm}/bin/opt"
-      "--set"
-      "NX_LLPE_PLUGIN"
-      "${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so"
-      "--set"
-      "LLPE_ACCEPT_ALL"
-      "1"
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [
-      "--prefix"
-      "LD_LIBRARY_PATH"
-      ":"
-      (lib.makeLibraryPath [ pkgs.vulkan-loader ])
+    ++ lib.optionals stdenv.hostPlatform.isDarwin [ desktopToDarwinBundle ];
+
+    desktopItems = [
+      (makeDesktopItem {
+        name = "projectdodo";
+        exec = "acnhrecomp";
+        desktopName = "Project Dodo";
+        genericName = "Animal Crossing: New Horizons Recompiled";
+        comment = "Play Animal Crossing: New Horizons with Project Dodo";
+        categories = [ "Game" ];
+        icon = "projectdodo";
+      })
     ];
 
-  installPhase = ''
-    runHook preInstall
+    buildInputs = [
+      sdl3
+      zlib
+    ];
 
-    # The launcher runs tools/setup_acnh.py from its checkout, so ship the
-    # repository tree with it (no game files exist in it).
-    mkdir -p "$out/share/acnhrecomp" "$out/libexec"
-    cp -R ${finalAttrs.src}/. "$out/share/acnhrecomp/"
-    chmod -R u+w "$out/share/acnhrecomp"
+    # The setup script below the launcher writes its venv and third-party tools
+    # into <repo>/private, so point the launcher at a writable copy of the
+    # checkout instead of the read-only store path baked in by CMake.
+    patches = [ ./llpe.patch ];
 
-    # desktopToDarwinBundle uses the hicolor icon named by the desktop entry
-    # when it builds the macOS app bundle. Keep the upstream artwork available
-    # to the desktop integration (and Linux launchers).
-    install -Dm644 ${finalAttrs.src}/assets/acnhrecomp.png \
-      "$out/share/icons/hicolor/512x512/apps/projectdodo.png"
+    postPatch = ''
+      substituteInPlace launcher/files.cpp \
+        --replace-fail \
+          'starts.push_back(NX_LAUNCHER_SOURCE_DIR);' \
+          'if (const char* override = std::getenv("ACNH_RECOMP_SOURCE_DIR")) starts.push_back(override); starts.push_back(NX_LAUNCHER_SOURCE_DIR);'
 
-    # The setup's tools stage, pre-staged: its venv and Python packages, the
-    # third-party archives it fetches, the built shader translator and zig. The
-    # setup skips a stage whose output is already there, so the first run needs
-    # no network for these.
-    cp -R ${tools}/private "$out/share/acnhrecomp/"
-    ${lib.optionalString zigStaged ''
-      cp -R ${tools}/tools/zig "$out/share/acnhrecomp/tools/zig"
-    ''}
+      ${lib.optionalString (game != null) "python3 ${./patch_launcher.py}"}
+    '';
 
-    install -Dm755 acnhrecomp_launcher "$out/libexec/acnhrecomp_launcher"
-    # The command line preparation looks for its tools beside itself (the
-    # launcher's copy is in libexec/tools); point it at the same ones.
-    install -Dm755 acnh_prepare "$out/libexec/acnh_prepare"
-    makeWrapper "$out/libexec/acnh_prepare" "$out/bin/acnh_prepare" \
-      --add-flags "--shader-tool ${tools}/tools/shaders/spirv_harness ${lib.optionalString zigStaged "--zig ${tools}/tools/zig/zig"}"
+    env.NX_RELEASE_VERSION = "v${finalAttrs.version}";
 
-    # The preparation looks for its tools beside the launcher executable
-    # (launcher/prepare_job.cpp: prepare_tools), which is libexec here.
-    mkdir -p "$out/libexec/tools"
-    ${lib.optionalString zigStaged ''
-      ln -s ${tools}/tools/zig "$out/libexec/tools/zig"
-    ''}
-    ln -s ${tools}/tools/shaders "$out/libexec/tools/shaders"
-    ${lib.optionalString withPlayer ''
-      # The player beside the launcher (launcher/files.cpp: player_beside): with
-      # one there, a prepared game folder is played as it is, and the setup's
-      # 5 CPU-hour compile never runs.
-      install -Dm755 acnh "$out/libexec/acnh"
-    ''}
-    makeWrapper "$out/libexec/acnhrecomp_launcher" "$out/bin/acnhrecomp" \
-      ${lib.escapeShellArgs finalAttrs.wrapperFlags} \
-      --run '
-        state="''${ACNH_RECOMP_STATE:-''${XDG_DATA_HOME:-$HOME/.local/share}/acnhrecomp/src}"
-        mkdir -p "$state"
-        cp -Rf "${placeholder "out"}/share/acnhrecomp/." "$state"/
-        chmod -R u+w "$state"
-        export ACNH_RECOMP_SOURCE_DIR="$state"
-        # The preparation finds its tools beside the launcher executable
-        # (libexec/tools, installed above): no NX_LAUNCHER_ZIG or
-        # NX_LAUNCHER_SHADER_TOOL needed, and setting them here would point
-        # them away from it.
-        ${lib.optionalString (game == null) ''
-          if [[ -n "''${PROJECTDODO_BASE_NSP:-}" ]]; then
-            : "''${PROJECTDODO_KEYS:?Set PROJECTDODO_KEYS to prod.keys or its containing directory}"
-            extracted="$state/nsp-extracted"
-            args=(--base "$PROJECTDODO_BASE_NSP" --keys "$PROJECTDODO_KEYS" --out "$extracted")
-            if [[ -n "''${PROJECTDODO_UPDATE_NSP:-}" ]]; then
-              args+=(--update "$PROJECTDODO_UPDATE_NSP")
+    cmakeFlags = [
+      "-DNX_GAME=acnh"
+      "-DNX_TESTS=ON"
+      "-DNX_IMGUI_DIR=${imgui}"
+      "-DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls}"
+      # FetchContent looks for build/cmake (SOURCE_SUBDIR) inside this.
+      "-DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd}"
+      "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross}"
+      "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
+      "-DCMAKE_BUILD_TYPE=Release"
+    ]
+    ++ lib.optional zigStaged "-DNX_PREPARE_ZIG_DIR=${tools}/tools/zig"
+    ++ lib.optionals withPlayer [
+      "-DNX_GAME_FROM_FOLDER=ON"
+      "-DNX_VULKAN_INCLUDE=${vulkanHeaders}/include"
+    ];
+
+    # The player built here is the release's: the game's own code (the recompiled
+    # modules) is not part of it, it loads the prepared game folder's library
+    # (game/<platform>/libacnh_game.*) instead. So no game data is needed to
+    # build, and the launcher on its own leaves the player out and builds the game
+    # on the player's machine from their own dump. The dump projectdodo pins is
+    # prepared by preparedGame above, so nothing here compiles the game.
+    buildPhase = ''
+      runHook preBuild
+      cmake --build . --target \
+        acnhrecomp_launcher acnh_prepare ${lib.optionalString withPlayer "acnh"} \
+        gpu_pick_test pacing_test pad_keys_test pad_choice_test nextendo_test \
+        driver_trial_test config_test launcher_ini_test save_profiles_test guest_path_test \
+        hostnet_test mod_import_test update_url_test shortcut_test tiling_test \
+        amiibo_import_test astc_test shader_cache_test ldn_net_test touch_layout_test finger_queue_test \
+        prepare_io_test recomp_test recomp_source_test prepare_e2e_test prepare_launcher_test fake_shader_tool \
+        ${lib.optionalString stdenv.hostPlatform.isLinux "save_kill_test"} \
+        ${lib.optionalString (
+          stdenv.hostPlatform.isLinux && stdenv.hostPlatform.isx86_64
+        ) "soft_fma_test"}
+      runHook postBuild
+    '';
+
+    doCheck = true;
+    nativeCheckInputs = [ ctestCheckHook ];
+    enableParallelChecking = false;
+    # These upstream tests assume case-sensitive paths and Linux-like SO_REUSEPORT bind behavior.
+    disabledTests = lib.optionals stdenv.hostPlatform.isDarwin [
+      "prepare_io_test"
+      "hostnet"
+    ];
+    checkPhase = ''
+      ${lib.optionalString withLlpe ''
+        export NX_LLPE_OPT=${pkgs.llvmPackages_22.llvm}/bin/opt
+        export NX_LLPE_PLUGIN=${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so
+        export LLPE_ACCEPT_ALL=1
+      ''}
+      ctestCheckHook
+    '';
+
+    # The game renders through Vulkan: MoltenVK on macOS (there is no system
+    # libvulkan to dlopen), the host's own driver on Linux.
+    wrapperFlags =
+      lib.optionals stdenv.hostPlatform.isDarwin [
+        "--prefix"
+        "DYLD_LIBRARY_PATH"
+        ":"
+        (lib.makeLibraryPath [
+          pkgs.vulkan-loader
+          pkgs.moltenvk
+        ])
+        "--set-default"
+        "VK_DRIVER_FILES"
+        "${pkgs.moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json"
+      ]
+      ++ lib.optionals withLlpe [
+        "--set"
+        "NX_LLPE_OPT"
+        "${pkgs.llvmPackages_22.llvm}/bin/opt"
+        "--set"
+        "NX_LLPE_PLUGIN"
+        "${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so"
+        "--set"
+        "LLPE_ACCEPT_ALL"
+        "1"
+      ]
+      ++ lib.optionals stdenv.hostPlatform.isLinux [
+        "--prefix"
+        "LD_LIBRARY_PATH"
+        ":"
+        (lib.makeLibraryPath [ pkgs.vulkan-loader ])
+      ];
+
+    installPhase = ''
+      runHook preInstall
+
+      # The launcher runs tools/setup_acnh.py from its checkout, so ship the
+      # repository tree with it (no game files exist in it).
+      mkdir -p "$out/share/acnhrecomp" "$out/libexec"
+      cp -R ${finalAttrs.src}/. "$out/share/acnhrecomp/"
+      chmod -R u+w "$out/share/acnhrecomp"
+
+      # desktopToDarwinBundle uses the hicolor icon named by the desktop entry
+      # when it builds the macOS app bundle. Keep the upstream artwork available
+      # to the desktop integration (and Linux launchers).
+      install -Dm644 ${finalAttrs.src}/assets/acnhrecomp.png \
+        "$out/share/icons/hicolor/512x512/apps/projectdodo.png"
+
+      # The setup's tools stage, pre-staged: its venv and Python packages, the
+      # third-party archives it fetches, the built shader translator and zig. The
+      # setup skips a stage whose output is already there, so the first run needs
+      # no network for these.
+      cp -R ${tools}/private "$out/share/acnhrecomp/"
+      ${lib.optionalString zigStaged ''
+        cp -R ${tools}/tools/zig "$out/share/acnhrecomp/tools/zig"
+      ''}
+
+      install -Dm755 acnhrecomp_launcher "$out/libexec/acnhrecomp_launcher"
+      # The command line preparation looks for its tools beside itself (the
+      # launcher's copy is in libexec/tools); point it at the same ones.
+      install -Dm755 acnh_prepare "$out/libexec/acnh_prepare"
+      makeWrapper "$out/libexec/acnh_prepare" "$out/bin/acnh_prepare" \
+        --add-flags "--shader-tool ${tools}/tools/shaders/spirv_harness ${lib.optionalString zigStaged "--zig ${tools}/tools/zig/zig"}"
+
+      # The preparation looks for its tools beside the launcher executable
+      # (launcher/prepare_job.cpp: prepare_tools), which is libexec here.
+      mkdir -p "$out/libexec/tools"
+      ${lib.optionalString zigStaged ''
+        ln -s ${tools}/tools/zig "$out/libexec/tools/zig"
+      ''}
+      ln -s ${tools}/tools/shaders "$out/libexec/tools/shaders"
+      ${lib.optionalString withPlayer ''
+        # The player beside the launcher (launcher/files.cpp: player_beside): with
+        # one there, a prepared game folder is played as it is, and the setup's
+        # 5 CPU-hour compile never runs.
+        install -Dm755 acnh "$out/libexec/acnh"
+      ''}
+      makeWrapper "$out/libexec/acnhrecomp_launcher" "$out/bin/acnhrecomp" \
+        ${lib.escapeShellArgs finalAttrs.wrapperFlags} \
+        --run '
+          state="''${ACNH_RECOMP_STATE:-''${XDG_DATA_HOME:-$HOME/.local/share}/acnhrecomp/src}"
+          mkdir -p "$state"
+          cp -Rf "${placeholder "out"}/share/acnhrecomp/." "$state"/
+          chmod -R u+w "$state"
+          export ACNH_RECOMP_SOURCE_DIR="$state"
+          # The preparation finds its tools beside the launcher executable
+          # (libexec/tools, installed above): no NX_LAUNCHER_ZIG or
+          # NX_LAUNCHER_SHADER_TOOL needed, and setting them here would point
+          # them away from it.
+          ${lib.optionalString (game == null) ''
+            if [[ -n "''${PROJECTDODO_BASE_NSP:-}" ]]; then
+              : "''${PROJECTDODO_KEYS:?Set PROJECTDODO_KEYS to prod.keys or its containing directory}"
+              extracted="$state/nsp-extracted"
+              args=(--base "$PROJECTDODO_BASE_NSP" --keys "$PROJECTDODO_KEYS" --out "$extracted")
+              if [[ -n "''${PROJECTDODO_UPDATE_NSP:-}" ]]; then
+                args+=(--update "$PROJECTDODO_UPDATE_NSP")
+              fi
+              python3 ${./extract_nsp.py} "''${args[@]}"
+              export NX_LAUNCHER_PAGE=prepare
+              export NX_LAUNCHER_PREPARE_IN="$extracted"
             fi
-            python3 ${./extract_nsp.py} "''${args[@]}"
-            export NX_LAUNCHER_PAGE=prepare
-            export NX_LAUNCHER_PREPARE_IN="$extracted"
-          fi
-        ''}
-        ${lib.optionalString (game != null) ''
-          # Read immutable game files directly from the prepared derivation.
-          # Saves, config, mods, and runtime data use this writable root.
-          prepared="${preparedGame}"
-          game_data="$state/game"
-          mkdir -p "$game_data/user"
-          export PROJECTDODO_PREPARED_GAME="$prepared"
-          export PROJECTDODO_STATE_ROOT="$game_data"
-          # The launcher keeps its configured game path fixed to the derivation.
-          for setting in launcher.build files.game; do
-            grep -q "^$setting=" "$state/launcher.ini" 2>/dev/null \
-              || printf "%s=%s\n" "$setting" "$prepared" >> "$state/launcher.ini"
-          done
-          export NX_LAUNCHER_INI="$state/launcher.ini"
-        ''}
-      ' \
-      --prefix PATH : ${
-        lib.makeBinPath [
-          python
-          clang
-          dotnetCorePackages.sdk_10_0
-          curl
-          git
-          gnutar
-          gzip
-          zstd
-          unzip
-          which
-          cmake
-          ninja
-          pkg-config
-          nstool
-        ]
-      }
-
-    runHook postInstall
-  '';
-
-  # The prepared folder on its own: `nix build .#projectdodo.preparedGame`
-  # recompiles the game without rebuilding the launcher.
-  passthru.preparedGame = preparedGame;
-  passthru.tests = lib.optionalAttrs withLlpe {
-    llpe =
-      runCommand "projectdodo-llpe-e2e"
-        {
-          nativeBuildInputs = [
-            stdenv.cc
+          ''}
+          ${lib.optionalString (game != null) ''
+            # Read immutable game files directly from the prepared derivation.
+            # Saves, config, mods, and runtime data use this writable root.
+            prepared="${preparedGame}"
+            game_data="$state/game"
+            mkdir -p "$game_data/user"
+            export PROJECTDODO_PREPARED_GAME="$prepared"
+            export PROJECTDODO_STATE_ROOT="$game_data"
+            # The launcher keeps its configured game path fixed to the derivation.
+            for setting in launcher.build files.game; do
+              grep -q "^$setting=" "$state/launcher.ini" 2>/dev/null \
+                || printf "%s=%s\n" "$setting" "$prepared" >> "$state/launcher.ini"
+            done
+            export NX_LAUNCHER_INI="$state/launcher.ini"
+          ''}
+        ' \
+        --prefix PATH : ${
+          lib.makeBinPath [
+            python
+            clang
+            dotnetCorePackages.sdk_10_0
+            curl
+            git
+            gnutar
+            gzip
+            zstd
+            unzip
+            which
             cmake
             ninja
             pkg-config
-            python3
-            patch
-          ];
-          buildInputs = [
-            sdl3
-            zlib
-          ];
+            nstool
+          ]
         }
-        ''
-          cp -R ${src} source
-          chmod -R u+w source
-          patch -d source -p1 < ${./llpe.patch}
-          mkdir build
-          cd build
-          cmake ../source \
-            -DNX_GAME=acnh \
-            -DNX_TESTS=ON \
-            -DNX_PREPARE_ZIG_DIR=${finalAttrs.finalPackage}/share/acnhrecomp/tools/zig \
-            -DNX_IMGUI_DIR=${imgui} \
-            -DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls} \
-            -DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd} \
-            -DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross} \
-            -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
-            -DCMAKE_BUILD_TYPE=Release
-          cmake --build . --target prepare_e2e_test fake_shader_tool
-          export ZIG_GLOBAL_CACHE_DIR="$TMPDIR/zig-global"
-          export ZIG_LOCAL_CACHE_DIR="$TMPDIR/zig-local"
-          export NX_LLPE_OPT=${pkgs.llvmPackages_22.llvm}/bin/opt
-          export NX_LLPE_PLUGIN=${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so
-          export LLPE_ACCEPT_ALL=1
-          mkdir -p "$ZIG_GLOBAL_CACHE_DIR" "$ZIG_LOCAL_CACHE_DIR"
-          ctest --output-on-failure -R '^prepare_e2e_zig$'
-          mkdir -p "$out"
-          touch "$out/passed"
-        '';
-  };
 
-  passthru.updateScript = writeShellApplication {
-    name = "update-projectdodo";
-    runtimeInputs = [
-      git
-      nix
-      nixfmt
-      python3
-    ];
-    text = ''
-      python3 ${./update.py}
+      runHook postInstall
     '';
-  };
 
-  meta = {
-    description = "Project Dodo's launcher and recompilation tools";
-    longDescription = ''
-      Project Dodo is a native recompilation of Animal Crossing: New Horizons.
-      This package builds its launcher and the tools that recompile the game
-      from the user's own dump, staged so the first run needs no network.
-      projectdodo goes further and prepares the game folder in the build itself;
-      either way the game's code and data come from what the player provides and
-      are never included here.
-    '';
-    homepage = "https://github.com/Nycolazs/ProjectDodo";
-    changelog = "https://github.com/Nycolazs/ProjectDodo/commits/main";
-    license = lib.licenses.gpl3Plus;
-    mainProgram = "acnhrecomp";
-    platforms = lib.platforms.linux ++ lib.platforms.darwin;
-    sourceProvenance = [ lib.sourceTypes.fromSource ];
-    hydraPlatforms = [ ];
-  };
-})
+    # The prepared folder on its own: `nix build .#projectdodo.preparedGame`
+    # recompiles the game without rebuilding the launcher.
+    passthru.preparedGame = preparedGame;
+    passthru.tests = lib.optionalAttrs withLlpe {
+      llpe =
+        runCommand "projectdodo-llpe-e2e"
+          {
+            nativeBuildInputs = [
+              stdenv.cc
+              cmake
+              ninja
+              pkg-config
+              python3
+              patch
+            ];
+            buildInputs = [
+              sdl3
+              zlib
+            ];
+          }
+          ''
+            cp -R ${src} source
+            chmod -R u+w source
+            patch -d source -p1 < ${./llpe.patch}
+            mkdir build
+            cd build
+            cmake ../source \
+              -DNX_GAME=acnh \
+              -DNX_TESTS=ON \
+              -DNX_PREPARE_ZIG_DIR=${finalAttrs.finalPackage}/share/acnhrecomp/tools/zig \
+              -DNX_IMGUI_DIR=${imgui} \
+              -DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls} \
+              -DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd} \
+              -DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross} \
+              -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+              -DCMAKE_BUILD_TYPE=Release
+            cmake --build . --target prepare_e2e_test fake_shader_tool
+            export ZIG_GLOBAL_CACHE_DIR="$TMPDIR/zig-global"
+            export ZIG_LOCAL_CACHE_DIR="$TMPDIR/zig-local"
+            export NX_LLPE_OPT=${pkgs.llvmPackages_22.llvm}/bin/opt
+            export NX_LLPE_PLUGIN=${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so
+            export LLPE_ACCEPT_ALL=1
+            mkdir -p "$ZIG_GLOBAL_CACHE_DIR" "$ZIG_LOCAL_CACHE_DIR"
+            ctest --output-on-failure -R '^prepare_e2e_zig$'
+            mkdir -p "$out"
+            touch "$out/passed"
+          '';
+    };
+
+    passthru.updateScript = writeShellApplication {
+      name = "update-projectdodo";
+      runtimeInputs = [
+        git
+        nix
+        nixfmt
+        python3
+      ];
+      text = ''
+        python3 ${./update.py}
+      '';
+    };
+
+    meta = {
+      description = "Project Dodo's launcher and recompilation tools";
+      longDescription = ''
+        Project Dodo is a native recompilation of Animal Crossing: New Horizons.
+        This package builds its launcher and the tools that recompile the game
+        from the user's own dump, staged so the first run needs no network.
+        projectdodo goes further and prepares the game folder in the build itself;
+        either way the game's code and data come from what the player provides and
+        are never included here.
+      '';
+      homepage = "https://github.com/Nycolazs/ProjectDodo";
+      changelog = "https://github.com/Nycolazs/ProjectDodo/commits/main";
+      license = lib.licenses.gpl3Plus;
+      mainProgram = "acnhrecomp";
+      platforms = lib.platforms.linux ++ lib.platforms.darwin;
+      sourceProvenance = [ lib.sourceTypes.fromSource ];
+      hydraPlatforms = [ ];
+    };
+  }
+  // lib.optionalAttrs stdenv.hostPlatform.isDarwin {
+    # The upstream loopback tests need local sockets, which Darwin's Nix sandbox blocks.
+    __noChroot = true;
+  }
+)

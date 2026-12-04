@@ -94,6 +94,25 @@ stdenv.mkDerivation (finalAttrs: {
               "$name.c" -o "$name.ll"
             "$opt" --load-pass-plugin="$plugin" --integrator-accept-all \
               -passes=llpe -S "$name.ll" -o "$name.optimized.ll"
+            for version in before after; do
+              if [ "$version" = before ]; then
+                input="$name.ll"
+              else
+                input="$name.optimized.ll"
+              fi
+              awk '/^define .*@main\(/ { in_main=1 } in_main { print } in_main && /^}/ { exit }' \
+                "$input" > "$name.$version.main.ll"
+            done
+            if ! grep -Eq "^[[:space:]]+ret i32 $expected$" "$name.after.main.ll"; then
+              echo "$name: LLPE did not reduce main to the expected constant return $expected" >&2
+              exit 1
+            fi
+            before_instructions=$(awk '/^  / { count++ } END { print count+0 }' "$name.before.main.ll")
+            after_instructions=$(awk '/^  / { count++ } END { print count+0 }' "$name.after.main.ll")
+            if [ "$after_instructions" -ge "$before_instructions" ]; then
+              echo "$name: LLPE did not reduce main instructions ($before_instructions to $after_instructions)" >&2
+              exit 1
+            fi
             set +e
             "$lli" "$name.ll"
             before=$?
