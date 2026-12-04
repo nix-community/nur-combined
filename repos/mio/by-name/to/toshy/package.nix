@@ -44,13 +44,13 @@
 }:
 
 let
-  version = "26.11.0";
+  version = "26.12.0";
 
   src = fetchFromGitHub {
     owner = "RedBearAK";
     repo = "toshy";
     rev = "Toshy_v${version}";
-    hash = "sha256-gyUpQ18qSppxthXY4fWet0bN7yFv8APjd5IBgFBONoA=";
+    hash = "sha256-o6FxgSFcUVY2JXpWqyUv/+w077sl+59Ra46A6Be6Vbs=";
   };
 
   # Version pins applied as an overlay so every package in the set resolves
@@ -215,7 +215,7 @@ in
 runCommand "toshy-${keymapperBranch}-${version}"
   {
     nativeBuildInputs = [ makeWrapper ];
-    inherit src;
+    inherit src version;
     passthru = {
       inherit src pythonEnv xwaykeyz;
       updateScript = writeShellApplication {

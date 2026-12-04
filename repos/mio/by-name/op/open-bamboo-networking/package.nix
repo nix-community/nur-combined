@@ -23,7 +23,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "open-bamboo-networking";
-  version = "untagged-5ecbfb0d101739728072";
+  version = "2.4.1";
 
   strictDeps = true;
   __structuredAttrs = true;
@@ -32,7 +32,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "ClusterM";
     repo = "open-bamboo-networking";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-buvDKysX6sb/cxnQ2V4G1W+iEbyZNEXGO7tFRSSz+fs=";
+    hash = "sha256-f7xwbuqFEzZsYstTqdQaUMvZniMeBuTrW6vU8Ibns2k=";
   };
 
   nativeBuildInputs = [
@@ -74,7 +74,14 @@ stdenv.mkDerivation (finalAttrs: {
     name = "update-open-bamboo-networking";
     text = ''
       export UPDATE_NIX_ATTR_PATH="open-bamboo-networking"
-      exec ${lib.escapeShellArgs (nix-update-script { })} "$@"
+      exec ${
+        lib.escapeShellArgs (nix-update-script {
+          extraArgs = [
+            "--version-regex"
+            "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"
+          ];
+        })
+      } "$@"
     '';
   };
 

@@ -1,8 +1,6 @@
-diff --git a/runtime/droidloom-supervisor/src/host_gpu.rs b/runtime/droidloom-supervisor/src/host_gpu.rs
-index d0e283e..04edb9b 100644
 --- a/runtime/droidloom-supervisor/src/host_gpu.rs
 +++ b/runtime/droidloom-supervisor/src/host_gpu.rs
-@@ -67,12 +67,13 @@ impl HostGpu {
+@@ -75,12 +75,13 @@
              "nvidia" => Some(Vendor::Nvidia),
              "msm" | "msm_dpu" | "msm_mdp5" => Some(Vendor::Qualcomm),
              "panthor" | "panfrost" => Some(Vendor::Mali),
@@ -17,7 +15,7 @@ index d0e283e..04edb9b 100644
      }
  }
  
-@@ -96,6 +97,10 @@ pub enum Vendor {
+@@ -104,6 +105,10 @@
      Qualcomm,
      /// `panthor` or `panfrost`, an Arm Mali on the SoC, rendering natively.
      Mali,
@@ -28,7 +26,7 @@ index d0e283e..04edb9b 100644
  }
  
  impl Vendor {
-@@ -106,6 +111,7 @@ impl Vendor {
+@@ -114,6 +119,7 @@
              Self::Nvidia => "NVIDIA",
              Self::Qualcomm => "Qualcomm",
              Self::Mali => "Mali",
@@ -36,7 +34,7 @@ index d0e283e..04edb9b 100644
          }
      }
  }
-@@ -142,10 +148,11 @@ impl FromStr for GpuChoice {
+@@ -150,10 +156,11 @@
              "nvidia" => Self::Vendor(Vendor::Nvidia),
              "qualcomm" => Self::Vendor(Vendor::Qualcomm),
              "mali" => Self::Vendor(Vendor::Mali),
@@ -49,12 +47,12 @@ index d0e283e..04edb9b 100644
          })
      }
  }
-@@ -214,7 +221,7 @@ impl Graphics {
+@@ -222,7 +229,7 @@
          };
          let renderer = renderer.ok_or_else(|| format!("no GPU matches {choice}; found: {}", found()))?;
          if renderer.vendor().is_none() {
--            return Err(format!("{renderer} has no Droidloom driver; AMD (amdgpu), Intel (i915, xe), NVIDIA (nvidia), Qualcomm Adreno (msm) and Arm Mali (panthor, panfrost) are supported"));
-+            return Err(format!("{renderer} has no Droidloom driver; AMD (amdgpu), Intel (i915, xe), NVIDIA (nvidia), Qualcomm Adreno (msm), Arm Mali (panthor, panfrost) and virtio-gpu (virtio_gpu, virtio-pci) are supported"));
+-            return Err(format!("{renderer} has no Droidloom driver; AMD (amdgpu), Intel (i915, xe), NVIDIA (nvidia {NVIDIA} or newer), Qualcomm Adreno (msm) and Arm Mali (panthor, panfrost) are supported"));
++            return Err(format!("{renderer} has no Droidloom driver; AMD (amdgpu), Intel (i915, xe), NVIDIA (nvidia {NVIDIA} or newer), Qualcomm Adreno (msm), Arm Mali (panthor, panfrost) and virtio-gpu (virtio_gpu, virtio-pci) are supported"));
          }
          Ok(if renderer.native() {
-             Self { renderer: renderer.clone(), render_node: renderer.render_node.clone(), backend: GraphicsBackend::Drm }
+             // minigbm has no allocator for panfrost or panthor: a Mali takes

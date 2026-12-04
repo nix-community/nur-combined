@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-# Update droidloom's host source and the prebuilt Android image package.
+# Update droidloom's host source and the prebuilt Android packages.
 #
 # Upstream publishes both from the same rolling release cycle: the host source
 # is the tip of `main`, and the image is an asset on the rolling `packages`
 # release. Keep the two in sync.
+import json
 import os
 import re
 import subprocess
@@ -13,6 +14,7 @@ from pathlib import Path
 
 REPO = "https://github.com/denialwm/droidloom.git"
 ASSETS = "https://github.com/denialwm/droidloom/releases/expanded_assets/packages"
+DOWNLOADS = "https://github.com/denialwm/droidloom/releases/download/packages"
 IMAGE_NAME = "droidloom-image-{base}-{build}-x86_64.pkg.tar.zst"
 
 
@@ -80,7 +82,19 @@ def main():
     base, build = latest_image()
     version = f"{base}-unstable-{date}"
     image = IMAGE_NAME.format(base=base, build=build)
-    image_url = f"https://github.com/denialwm/droidloom/releases/download/packages/{image}"
+    image_url = f"{DOWNLOADS}/{image}"
+    image_prefetch = ["nix", "store", "prefetch-file", "--json"]
+    pinned_image = re.search(
+        rf'url = "{re.escape(image_url)}";\s*hash = "(sha256-[^"]+)";', content
+    )
+    if pinned_image:
+        image_prefetch.extend(["--expected-hash", pinned_image.group(1)])
+    image_fetch = json.loads(run(image_prefetch + [image_url]))
+    image_info = run(["tar", "--zstd", "--occurrence", "-xOf", image_fetch["storePath"], ".PKGINFO"])
+    base_dependency = re.search(r"(?m)^depend = droidloom-base=([\d.]+-\d+)$", image_info)
+    if not base_dependency:
+        raise SystemExit(f"error: {image} does not declare its droidloom-base version")
+    base_asset = f"droidloom-base-{base_dependency.group(1)}-x86_64.pkg.tar.zst"
 
     old = re.search(r'(?m)^\s*rev = "([^"]+)";', content)
     old_rev = old.group(1) if old else None
@@ -90,39 +104,45 @@ def main():
     print(f"Source: {old_rev} -> {rev} ({date})")
     print(f"Image:  {old_image} -> {image}")
 
+    content, n = re.subn(
+        r'(?m)^(\s*version = )"[^"]+"',
+        rf'\g<1>"{version}"',
+        content,
+        count=1,
+    )
+    if n != 1:
+        raise SystemExit("error: could not update version in package.nix")
     if old_rev != rev:
-        content, n = re.subn(
-            r'(?m)^(\s*version = )"[^"]+"',
-            rf'\g<1>"{version}"',
-            content,
-            count=1,
-        )
-        if n != 1:
-            raise SystemExit("error: could not update version in package.nix")
         src_hash = prefetch(f"https://github.com/denialwm/droidloom/archive/{rev}.tar.gz", True)
         content = replace_block(
             content,
             r"src = fetchFromGitHub \{.*?\n  \};",
             {"rev": rev, "hash": src_hash},
         )
-        # Keep the "same release cycle" comment in the header accurate.
-        content = re.sub(
-            r"(host source rev of )\d{4}-\d{2}-\d{2}(, image )[\d.]+-\d+",
-            rf"\g<1>{date}\g<2>{base}-{build}",
-            content,
-            count=1,
-        )
+    content = re.sub(
+        r"(host source rev of )\d{4}-\d{2}-\d{2}(, image )[\d.]+-\d+",
+        rf"\g<1>{date}\g<2>{base}-{build}",
+        content,
+        count=1,
+    )
 
     if old_image != image:
-        image_hash = prefetch(image_url, False)
         content = replace_block(
             content,
             r"imagePackage = fetchurl \{.*?\n  \};",
-            {"url": image_url, "hash": image_hash},
+            {"url": image_url, "hash": image_fetch["hash"]},
+        )
+
+    if base_asset not in content:
+        base_url = f"{DOWNLOADS}/{base_asset}"
+        content = replace_block(
+            content,
+            r"basePackage = fetchurl \{.*?\n  \};",
+            {"url": base_url, "hash": prefetch(base_url, False)},
         )
 
     pkg_nix.write_text(content, encoding="utf-8")
-    print(f"Successfully updated droidloom to {version} (image {base}-{build})")
+    print(f"Successfully updated droidloom to {version} (image {base}-{build}, base {base_dependency.group(1)})")
     return 0
 
 

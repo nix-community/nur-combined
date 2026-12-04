@@ -1,5 +1,5 @@
 #!/usr/bin/env nix-shell
-#! nix-shell -i bash -p curl jq nix nix-update nixfmt-rfc-style
+#! nix-shell -i bash -p git nix nixfmt
 # shellcheck shell=bash
 
 # Bumps BeamNG.Earth to the newest tag and refreshes both coupled pins: the
@@ -17,13 +17,14 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 dir=by-name/be/beamng-earth
+repo=https://github.com/TecnaGamer/BeamNG.Earth
 
 if [ $# -ge 1 ]; then
     tag=v${1#v}
 else
     tag=$(
-        curl -fsSL --retry 3 "https://api.github.com/repos/TecnaGamer/BeamNG.Earth/tags?per_page=100" |
-            jq -r '.[].name' |
+        git ls-remote --tags --refs "$repo.git" |
+            sed 's|.*refs/tags/||' |
             grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-beta(\.dev\.[0-9]+)?$' |
             sort -V |
             tail -n 1
@@ -33,10 +34,24 @@ else
         exit 1
     fi
 fi
-version=${tag#v}
-echo "update.sh: $version"
-
-nix-update --version "$version" beamng-earth
+base=${tag#v}
+base=${base%%-beta*}
+tmp=$(mktemp -d)
+cp "$dir/package.nix" "$tmp/package.nix"
+updated=false
+trap 'if ! $updated; then cp "$tmp/package.nix" "$dir/package.nix"; fi; rm -rf "$tmp"' EXIT
+git -C "$tmp" init -q
+git -C "$tmp" fetch -q --depth=1 "$repo.git" "refs/tags/$tag"
+read -r rev date < <(git -C "$tmp" log -1 --format='%H %cs' FETCH_HEAD)
+version="$base-unstable-$date"
+echo "update.sh: $tag ($version)"
+source_hash=$(nix-prefetch-url --unpack "$repo/archive/$rev.tar.gz")
+source_hash=$(nix hash convert --hash-algo sha256 --to sri "$source_hash")
+sed -i -E \
+    -e "s|^  version = \".*\";$|  version = \"$version\";|" \
+    -e "s|^  sourceTag = \".*\";$|  sourceTag = \"$tag\";|" \
+    -e "s|^    hash = \".*\";$|    hash = \"$source_hash\";|" \
+    "$dir/package.nix"
 
 # Re-resolve the vendored crates hash against the new Cargo.lock. nix-update
 # only knows the top-level src hash, so ask the earthfast derivation itself:
@@ -47,7 +62,8 @@ if [ -z "$old_hash" ]; then
     exit 1
 fi
 sed -i 's/^    cargoHash = ".*";$/    cargoHash = lib.fakeHash;/' "$dir/package.nix"
-if ! out=$(nix build --no-link .#beamng-earth.earthfast 2>&1); then
+system=$(nix eval --impure --raw --expr builtins.currentSystem)
+if ! out=$(nix build --no-link ".#legacyPackages.$system.beamng-earth.earthfast.cargoDeps.vendorStaging" 2>&1); then
     new_hash=$(sed -n 's/.*got: *\(sha256-[A-Za-z0-9+/=]*\).*/\1/p' <<<"$out" | tail -n 1)
     if [ -z "$new_hash" ]; then
         sed -i "s|^    cargoHash = lib.fakeHash;$|    cargoHash = \"$old_hash\";|" "$dir/package.nix"
@@ -59,3 +75,4 @@ if ! out=$(nix build --no-link .#beamng-earth.earthfast 2>&1); then
 fi
 
 nixfmt "$dir/package.nix"
+updated=true

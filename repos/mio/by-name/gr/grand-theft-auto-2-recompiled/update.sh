@@ -1,5 +1,5 @@
 #!/usr/bin/env nix-shell
-#! nix-shell -i bash -p curl jq nix nix-update nixfmt-rfc-style python3
+#! nix-shell -i bash -p git nix nix-update nixfmt python3
 # shellcheck shell=bash
 
 # Bumps the port and the winrecomp toolkit pin it is built with.  winrecomp
@@ -14,8 +14,8 @@ if [ $# -ge 1 ]; then
     tag=v${1#v}
 else
     tag=$(
-        curl -fsSL --retry 3 "https://api.github.com/repos/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled/tags?per_page=100" |
-            jq -r '.[].name' |
+        git ls-remote --tags --refs https://github.com/almost-drowned-rat/Grand-Theft-Auto-2-Recompiled.git |
+            sed 's|.*refs/tags/||' |
             grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' |
             sort -V |
             tail -n 1
@@ -28,7 +28,7 @@ fi
 version=${tag#v}
 echo "update.sh: $version"
 
-nix-update --version "$version" grand-theft-auto-2-recompiled
+nix-update --flake --version "$version" grand-theft-auto-2-recompiled
 
 rev=$(git ls-remote https://github.com/almost-drowned-rat/winrecomp.git refs/heads/main | cut -f1)
 if [ -z "$rev" ]; then

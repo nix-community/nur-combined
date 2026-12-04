@@ -3,6 +3,6 @@
 fetchFromGitHub {
   owner = "almost-drowned-rat";
   repo = "winrecomp";
-  rev = "abe13266da1a652921d9247da39cb6e3a62c1231";
-  hash = "sha256-mc/VDjSb/FCgKWj6GdyTuuYHHt8wZt6onztALVla2IY=";
+  rev = "ca5ea9c504b018dbe7f9d8e882d3b3eb486ffe68";
+  hash = "sha256-WhSN+Mg266FkbcWK2MCMnyU5L+vSwxpgFCc/TXJuVcw=";
 }

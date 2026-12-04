@@ -3,6 +3,7 @@
   rustPlatform,
   fetchFromGitHub,
   makeWrapper,
+  git,
   nix,
   nix-update-script,
   python3,
@@ -12,16 +13,16 @@
 
 rustPlatform.buildRustPackage {
   pname = "zfs-dedup";
-  version = "0.1.0-unstable-2026-11-22";
+  version = "0.1.0-unstable-2026-12-01";
 
   src = fetchFromGitHub {
     owner = "Mic92";
     repo = "zfs-dedup";
-    rev = "346158305149f6fb1f8d6204c80c490529079b0e";
-    hash = "sha256-4Gm7qFq11VTMetlxfPnsBEClviq1YmsjuQvheTYoJh0=";
+    rev = "5bd801b12d90efe750442ea476e702c1e511f8d5";
+    hash = "sha256-HzGSIiEqDAr5Lt7/0dEFGzpVijJrBGOcea9BQWI0FGc=";
   };
 
-  cargoHash = "sha256-NJMpi1a7eYZw810INf9pcitnZXJdQ7zxaAAGhLyNyOg=";
+  cargoHash = "sha256-W47czR1201q263CFPLl9A8PcyjwCbxvpv0qwfNoNRlI=";
 
   nativeBuildInputs = [ makeWrapper ];
 
@@ -33,11 +34,25 @@ rustPlatform.buildRustPackage {
   passthru.updateScript = writeShellApplication {
     name = "update-zfs-dedup";
     runtimeInputs = [
+      git
       nix
       python3
     ];
     text = ''
       export UPDATE_NIX_ATTR_PATH="zfs-dedup"
+      if [[ $# -eq 0 ]]; then
+        system=$(nix eval --impure --raw --expr builtins.currentSystem)
+        pinned=$(nix eval --raw ".#legacyPackages.$system.zfs-dedup.src.rev")
+        upstream=$(git ls-remote https://github.com/Mic92/zfs-dedup.git HEAD | cut -f1)
+        if [[ "$pinned" = "$upstream" ]]; then
+          echo "zfs-dedup is already at $pinned"
+          exit 0
+        fi
+      fi
+      package=by-name/zf/zfs-dedup/package.nix
+      backup=$(mktemp)
+      cp "$package" "$backup"
+      trap 'mv "$backup" "$package"' EXIT
       ${
         lib.escapeShellArgs (nix-update-script {
           extraArgs = [ "--version=branch" ];
@@ -59,6 +74,8 @@ rustPlatform.buildRustPackage {
       text = re.sub(r'(?m)^  version = "0-unstable-', lambda _: f'  version = "{base}-unstable-', text)
       package.write_text(text)
       PY
+      trap - EXIT
+      rm "$backup"
     '';
   };
 

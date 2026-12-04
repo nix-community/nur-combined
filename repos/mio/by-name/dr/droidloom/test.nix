@@ -67,7 +67,7 @@
         machine.succeed("droidloomctl --version | grep -q '^droidloomctl '")
 
     with subtest("setup accepts the virtio-gpu render node"):
-        machine.succeed("droidloom-package-helper setup --uid 1000")
+        machine.succeed("droidloom-package-helper setup --uid 1000 --gpu virtio")
         machine.succeed("grep -qx 'DROIDLOOM_RENDER_NODE=/dev/dri/renderD128' /etc/droidloom/runtime.env")
         machine.succeed("jq -e '.render_node == \"/dev/dri/renderD128\" and .graphics_backend == \"drm\"' /etc/droidloom/cell.json")
         machine.succeed("su - alice -c 'droidloomctl gpu' | grep -q 'Virtio GPU'")

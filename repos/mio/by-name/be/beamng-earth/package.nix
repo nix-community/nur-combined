@@ -1,6 +1,7 @@
 {
   lib,
   stdenv,
+  runCommand,
   fetchFromGitHub,
   python312,
   rustPlatform,
@@ -12,7 +13,8 @@
 }:
 
 let
-  version = "1.10.1-beta.dev.660";
+  version = "1.10.1-unstable-2026-12-04";
+  sourceTag = "v1.10.1-beta.dev.675";
 
   python = python312.withPackages (
     ps: with ps; [
@@ -28,8 +30,8 @@ let
   src = fetchFromGitHub {
     owner = "TecnaGamer";
     repo = "BeamNG.Earth";
-    tag = "v${version}";
-    hash = "sha256-dfSOMdw2E/1Eh9ilAOFz/WMbYQHD0Ra43C/MMDjxq0E=";
+    tag = sourceTag;
+    hash = "sha256-arCHxwE52emmnzH57rHJpSL7VyHteFHNXp7Mq11NF8A=";
   };
 
   # The world server's geometry kernels (native/earthfast): a pyo3 abi3
@@ -40,7 +42,7 @@ let
 
     cargoRoot = "native/earthfast";
     buildAndTestSubdir = "native/earthfast";
-    cargoHash = "sha256-ZL/005cP5WkwJd46i8uGkz57WTmZWbIxd6MB8Yfr0vc=";
+    cargoHash = "sha256-yG8r0ksg3OI0QCkSkHu1kTj8rK9IL4ALyeH3nQiUoe4=";
 
     # turbojpeg-sys builds its bundled libjpeg-turbo with CMake.
     nativeBuildInputs = [
@@ -63,7 +65,7 @@ let
     '';
   };
 in
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "beamng-earth";
   inherit version src;
 
@@ -156,6 +158,16 @@ stdenv.mkDerivation {
   passthru = {
     inherit earthfast;
     updateScript = ./update.sh;
+    tests.installer = runCommand "beamng-earth-installer-test" { } ''
+      export XDG_STATE_HOME="$TMPDIR/state"
+      bin=${finalAttrs.finalPackage}/bin/beamng-earth-install
+      "$bin" --yes --user-dir "$TMPDIR/game"
+      state="$XDG_STATE_HOME/beamng-earth"
+      grep -Fq "\"user_dir\": \"$TMPDIR/game\"" "$state/config.json"
+      test ! -e "$state/venv"
+      test -w "$TMPDIR/game/mods/unpacked/beamng_earth"
+      touch "$out"
+    '';
   };
 
   meta = {
@@ -166,4 +178,4 @@ stdenv.mkDerivation {
     platforms = lib.platforms.linux;
     sourceProvenance = [ lib.sourceTypes.fromSource ];
   };
-}
+})

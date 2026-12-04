@@ -18,10 +18,11 @@
   guile-hoot,
   nlvm,
   llvmPackages,
-  patchelf,
   nim,
   koka,
   pkgsCross,
+  nix-update,
+  writeShellApplication,
 }:
 
 let
@@ -34,12 +35,12 @@ let
 
   witBindgenKotlin = rustPlatform.buildRustPackage {
     pname = "wit-bindgen-kotlin";
-    version = "0-unstable-2026-11-04";
+    version = "0-unstable-2026-12-02";
     src = fetchFromGitHub {
       owner = "Kotlin";
       repo = "wit-bindgen";
-      rev = "932f7d5734485450e371a4afcab17e354ef3cbea";
-      hash = "sha256-aJ24Ut5i/FV6M5bo786Opw/WzEgcDkC+6OJsrN+Js/M=";
+      rev = "ec7639b7133e637565cf64e5cbf98d1288c5024d";
+      hash = "sha256-050dwNGYO2L5Qzve3uFyXl9vppxyghM2D7IMnoJqA4E=";
     };
     cargoHash = "sha256-UrwzUcAJWGNo68d8toYgJbvOB5p5iABARwNpubh7n40=";
     doCheck = false;
@@ -101,7 +102,6 @@ stdenv.mkDerivation {
     nlvm
     llvmPackages.clang
     llvmPackages.lld
-    patchelf
   ];
 
   env.JAVA_HOME = jdk;
@@ -135,9 +135,10 @@ stdenv.mkDerivation {
 
         mkdir -p wit bindings klib out
         cp -a ${../hanga/wit}/. wit/
-        ${witBindgenKotlin}/bin/wit-bindgen kotlin --kotlin-imports 'impl.*' wit --out-dir bindings
+        ${witBindgenKotlin}/bin/wit-bindgen kotlin \
+          --kotlin-imports 'impl.*' --generate-cabi-realloc-export true wit --out-dir bindings
 
-        kotlinc-wasm -Xwasm-target=wasm-wasi \
+        kotlinc-wasm -Xwasm-target=wasm-wasi -XXLanguage:+UnnamedLocalVariables \
           -ir-output-dir klib -ir-output-name lab_tile \
           -libraries ${kotlinStdlibWasmWasi} \
           -kotlin-home ${kotlin} \
@@ -199,11 +200,8 @@ stdenv.mkDerivation {
 
         ${lib.optionalString (stdenv.buildPlatform.system == "x86_64-linux") ''
           nlvm c --path:lib/nim/hangamod --outdir:"$TMPDIR/nlvm-test" \
-            --passl:-L${stdenv.cc.libc.out}/lib \
-            --passl:-L${stdenv.cc.cc.lib}/lib \
+            --nlvm.linker:external --clang.linkerexe:"$CC" \
             lib/nim/hangamod/test.nim
-          patchelf --set-interpreter "$(cat $NIX_CC/nix-support/dynamic-linker)" \
-            "$TMPDIR/nlvm-test/test"
           "$TMPDIR/nlvm-test/test"
         ''}
 
@@ -273,6 +271,17 @@ stdenv.mkDerivation {
     cp README.md $out/share/hanga-contrib/
     runHook postInstall
   '';
+
+  passthru = {
+    inherit witBindgenKotlin;
+    updateScript = writeShellApplication {
+      name = "update-hanga-contrib";
+      runtimeInputs = [ nix-update ];
+      text = ''
+        exec nix-update --flake --version=branch hanga-contrib.witBindgenKotlin "$@"
+      '';
+    };
+  };
 
   meta = {
     description = "Hanga contrib mods: Kotlin, TinyGo, Zig, nlvm/Nim, Koka, and Hoot examples";

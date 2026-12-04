@@ -12,16 +12,21 @@
   zlib,
   zstd,
   autoPatchelfHook,
+  writeShellApplication,
+  nix-update,
 }:
 
+let
+  rev = "edac89d616f00cd4819fa9fd7ee7a32d631de8ca";
+in
 stdenv.mkDerivation rec {
   pname = "nlvm";
-  version = "40d7339";
+  version = "0.1.0-unstable-2026-12-02";
 
   src = fetchgit {
     url = "https://github.com/arnetheduck/nlvm.git";
-    rev = version;
-    hash = "sha256-EISCF9sSkX0nF3axdMGetZ5g4h6y7ggnKqk8YvQ0ugM=";
+    inherit rev;
+    hash = "sha256-QH+Dj3K2gUanPzVcIBihFtNW6+JZ9F0oRI/sREAD+CU=";
     fetchSubmodules = true;
   };
 
@@ -99,6 +104,14 @@ stdenv.mkDerivation rec {
     cp -ar lib/clang $out/lib/
     runHook postInstall
   '';
+
+  passthru.updateScript = writeShellApplication {
+    name = "update-nlvm";
+    runtimeInputs = [ nix-update ];
+    text = ''
+      exec nix-update --flake --version=branch --version-regex '^v([0-9]+\.[0-9]+\.[0-9]+-unstable-[0-9-]+)$' nlvm "$@"
+    '';
+  };
 
   meta = {
     description = "LLVM-based Nim compiler with wasm32 support";

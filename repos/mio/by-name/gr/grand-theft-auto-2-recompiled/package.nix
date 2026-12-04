@@ -43,7 +43,7 @@
 }:
 
 let
-  version = "0.9.2";
+  version = "1.1.0";
 
   # The recompiler and runtime live in a checkout beside the port
   # (WINRECOMP_DIR); winrecomp has no release tags, so this follows the
@@ -73,7 +73,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "almost-drowned-rat";
     repo = "Grand-Theft-Auto-2-Recompiled";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-eeq4ueiUo36tSeRILuMRfRis5VWf3GiYrXSRr74BmUg=";
+    hash = "sha256-FIp8OSepVFUW7+c0i4hxBAZpsMne2hcnYksb7iOQvTs=";
   };
 
   nativeBuildInputs = [

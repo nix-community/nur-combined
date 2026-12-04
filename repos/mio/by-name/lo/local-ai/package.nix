@@ -27,7 +27,11 @@
   fetchNpmDeps,
   npmHooks,
   nodejs,
-  nix-update-script,
+  nix,
+  nix-prefetch-git,
+  nix-update,
+  jq,
+  writeShellApplication,
 
   enable_upx ? true,
   upx,
@@ -89,6 +93,12 @@ let
     libcufft
     ;
 
+  # Upstream prepares its gRPC backend against this exact llama.cpp revision.
+  llamaRev = "f6d944f6d5d3fd08e21414811d592a68d1f2c558";
+  llamaHash = "sha256-KsvLO26w6hzEEdscIPrizEwny5BhvSyzNgwxsscDNF8=";
+  stableDiffusionRev = "b3319c02f7a7cd724fb17aa4463f03ce981aa886";
+  stableDiffusionHash = "sha256-wLbti1o5orKbBDFppiGJq84PoMwMr+ZB3rfqA0PsReU=";
+
   llama-cpp-rpc =
     (llama-cpp-grpc.overrideAttrs (prev: {
       name = "llama-cpp-rpc";
@@ -116,9 +126,8 @@ let
         src = fetchFromGitHub {
           owner = "ggerganov";
           repo = "llama.cpp";
-          # Pin from LocalAI backend/cpp/llama-cpp/Makefile (LLAMA_VERSION).
-          rev = "78e05298f0d68abff41d08d79fa7469264b2aff0";
-          hash = "sha256-iM3qp7ScTzWD82uXpVyCzLPYOQqCk056slDiy8vdUmo=";
+          rev = llamaRev;
+          hash = llamaHash;
           fetchSubmodules = true;
         };
         # Nixpkgs' llama-cpp patches target a different revision than this pin.
@@ -127,82 +136,16 @@ let
         npmConfigHook = null;
         preConfigure = "";
         postConfigure = "";
-        # Mirror LocalAI backend/cpp/llama-cpp/prepare.sh against this llama.cpp pin.
         postPatch = ''
-          llamaCppBackend=${src}/backend/cpp/llama-cpp
-          if [ -d "$llamaCppBackend/patches" ]; then
-            for patch in "$llamaCppBackend"/patches/*; do
-              echo "Applying LocalAI llama.cpp patch $patch"
-              patch -p1 < "$patch"
-              sed -i -e "/add_subdirectory(tts)/d" tools/CMakeLists.txt || true
-            done
-          fi
-
+          backend=$(mktemp -d)
+          cp -r --no-preserve=mode ${src}/backend/cpp/llama-cpp/. "$backend/"
+          ln -s "$PWD" "$backend/llama.cpp"
+          substituteInPlace "$backend/prepare.sh" \
+            --replace-fail 'git -C llama.cpp rev-parse HEAD 2>/dev/null || echo unknown' 'echo ${llamaRev}'
           mkdir -p tools/grpc-server
-          for f in tools/server/*; do
-            cp -r --no-preserve=mode "$f" tools/grpc-server/
-          done
-          cp --no-preserve=mode \
-            "$llamaCppBackend"/CMakeLists.txt \
-            "$llamaCppBackend"/*.h \
-            "$llamaCppBackend"/*.cpp \
-            tools/grpc-server/
-          cp --no-preserve=mode vendor/nlohmann/json.hpp tools/grpc-server/
-          cp --no-preserve=mode vendor/cpp-httplib/httplib.h tools/grpc-server/
+          (cd "$backend" && bash prepare.sh)
           cp --no-preserve=mode ${src}/backend/backend.proto tools/grpc-server/
-
-          if grep -q "LLAMA_LOAD_MODE_MMAP" include/llama.h; then
-            legacyLoadMode=0
-          else
-            legacyLoadMode=1
-          fi
-          if grep -q "server_metrics metrics;" tools/server/server-task.h; then
-            hasServerMetrics=1
-          else
-            hasServerMetrics=0
-          fi
-          if grep -q "mtmd_helper_init_opt" tools/mtmd/mtmd-helper.h; then
-            hasMtmdInitOpt=1
-          else
-            hasMtmdInitOpt=0
-          fi
-          if grep -q "llm_add_n_cpu_ffn_overrides" common/common.h; then
-            hasNCpuFfnHelper=1
-          else
-            hasNCpuFfnHelper=0
-          fi
-          if grep -q "moe_cache_size" common/common.h; then
-            hasMoeCache=1
-          else
-            hasMoeCache=0
-          fi
-          if grep -q "llama_lazy_mode lazy_mode" common/common.h; then
-            hasLazyMode=1
-          else
-            hasLazyMode=0
-          fi
-          if grep -q "common_chat_session & out_session" tools/server/server-common.h; then
-            hasChatSession=1
-          else
-            hasChatSession=0
-          fi
-          if grep -q "const std::vector<raw_buffer> & query_files" tools/server/server-common.h; then
-            hasRerankFiles=1
-          else
-            hasRerankFiles=0
-          fi
-          printf '%s\n' \
-            '// Generated for LocalAI nix packaging. Do not edit.' \
-            '#pragma once' \
-            "#define LOCALAI_LEGACY_LOAD_MODE $legacyLoadMode" \
-            "#define LOCALAI_HAS_CHAT_SESSION $hasChatSession" \
-            "#define LOCALAI_HAS_SERVER_METRICS $hasServerMetrics" \
-            "#define LOCALAI_HAS_MTMD_INIT_OPT $hasMtmdInitOpt" \
-            "#define LOCALAI_HAS_N_CPU_FFN_HELPER $hasNCpuFfnHelper" \
-            "#define LOCALAI_HAS_MOE_CACHE $hasMoeCache" \
-            "#define LOCALAI_HAS_LAZY_MODE $hasLazyMode" \
-            "#define LOCALAI_HAS_RERANK_FILES $hasRerankFiles" \
-            > tools/grpc-server/llama_compat.h
+          sed -i '/add_subdirectory(tts)/d' tools/CMakeLists.txt
 
           sed -i tools/grpc-server/CMakeLists.txt \
             -e '/get_filename_component/ s;[.\/]*backend/;;' \
@@ -210,10 +153,6 @@ let
             -e '$a\install(TARGETS ''${TARGET} RUNTIME)' \
             -e 's/set(CMAKE_CXX_STANDARD 17)/set(CMAKE_CXX_STANDARD 20)/' \
             -e 's/target_compile_features(''${TARGET} PRIVATE cxx_std_11)/target_compile_features(''${TARGET} PRIVATE cxx_std_20)/'
-
-          if ! grep -q "grpc-server" tools/CMakeLists.txt; then
-            echo "add_subdirectory(grpc-server)" >> tools/CMakeLists.txt
-          fi
         '';
         # GGML_BACKEND_DIR requires GGML_BACKEND_DL, which this static build disables.
         cmakeFlags = (lib.filter (f: !(lib.hasInfix "GGML_BACKEND_DIR" f)) prev.cmakeFlags) ++ [
@@ -463,8 +402,8 @@ let
     src = fetchFromGitHub {
       owner = "leejet";
       repo = "stable-diffusion.cpp";
-      rev = "ea7f0c87cfe4c673263b4c201c596c7f1cbe2528";
-      hash = "sha256-wFH3EZT+kntNFcr/JntfBsYKCeL0Iz1pAoFJ5ZX9/08=";
+      rev = stableDiffusionRev;
+      hash = stableDiffusionHash;
       fetchSubmodules = true;
     };
     installPhase = ''
@@ -497,12 +436,12 @@ let
       stdenv;
 
   pname = "local-ai";
-  version = "5.1.0";
+  version = "5.1.1";
   src = fetchFromGitHub {
     owner = "mudler";
     repo = "LocalAI";
     tag = "v${version}";
-    hash = "sha256-GJhC1gXX8KtVnvjfTCmeGz3hBAp50tS9oBeqX6ppiaI=";
+    hash = "sha256-PQI5sy01u/Gwjk1fNOT6x74OCjLQkW6rowPuA0q5j2U=";
   };
 
   prepare-sources =
@@ -528,7 +467,7 @@ let
 
     npmDeps = fetchNpmDeps {
       src = "${src}/core/http/react-ui";
-      hash = "sha256-/rkR3n4qpA4qUVS12RJxz82UP6wAGsmLYIgCtr7AQVU=";
+      hash = "sha256-JWIB3/ESAaVOqk7ryUPlNgMtz+g4Uj6K6lAhLihGwvM=";
     };
 
     nativeBuildInputs = [
@@ -760,7 +699,43 @@ let
         ;
     };
 
-    passthru.updateScript = nix-update-script { };
+    passthru.frontend = frontend;
+    passthru.updateScript = writeShellApplication {
+      name = "update-local-ai";
+      runtimeInputs = [
+        jq
+        nix
+        nix-prefetch-git
+        nix-update
+      ];
+      text = ''
+        nix-update --flake --subpackage frontend local-ai "$@"
+        system=$(nix eval --impure --raw --expr builtins.currentSystem)
+        source=$(nix build --no-link --print-out-paths ".#legacyPackages.$system.local-ai.src")
+        update_cpp_pin() {
+          local pin=$1 current=$2 variable=$3 makefile=$4 repo=$5 rev hash
+          rev=$(sed -nE "s/^$variable\\?=([a-f0-9]{40})\$/\\1/p" "$source/$makefile")
+          if [[ ! "$rev" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "Could not read $variable from $makefile" >&2
+            exit 1
+          fi
+          if [[ "$rev" = "$current" ]]; then
+            return
+          fi
+          hash=$(nix-prefetch-git --quiet --fetch-submodules \
+            --url "$repo" --rev "$rev" | jq -er .sha256)
+          hash=$(nix hash convert --hash-algo sha256 --to sri "$hash")
+          sed -i -E \
+            -e "s|^  ''${pin}Rev = \".*\";$|  ''${pin}Rev = \"$rev\";|" \
+            -e "s|^  ''${pin}Hash = \".*\";$|  ''${pin}Hash = \"$hash\";|" \
+            by-name/lo/local-ai/package.nix
+        }
+        update_cpp_pin llama "${llamaRev}" LLAMA_VERSION backend/cpp/llama-cpp/Makefile \
+          https://github.com/ggerganov/llama.cpp
+        update_cpp_pin stableDiffusion "${stableDiffusionRev}" STABLEDIFFUSION_GGML_VERSION \
+          backend/go/stablediffusion-ggml/Makefile https://github.com/leejet/stable-diffusion.cpp
+      '';
+    };
     passthru.tests = callPackages ./tests.nix { inherit self; };
     passthru.lib = callPackages ./lib.nix { };
 
