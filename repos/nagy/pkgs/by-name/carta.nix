@@ -8,14 +8,14 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "carta";
-  version = "0.0.15";
+  version = "0.0.16";
 
   src = fetchCrate {
     inherit (finalAttrs) pname version;
-    hash = "sha256-hE4dgeQoG/I44eJ0yxXs0FRUrjXaze04f/nVF9CLLuI=";
+    hash = "sha256-HAvUi7mM20Ur9s5OnW0wb/X+u+2HKUeTACizAdEsy3M=";
   };
 
-  cargoHash = "sha256-3AxmqUxq+JMBcHH/N104kEXojfm6NouSTC0HQID58WM=";
+  cargoHash = "sha256-vNOCChUb01mA/AlZo61pA/FNYGQTq6++8cmh9YSINII=";
 
   nativeInstallCheckInputs = [ versionCheckHook ];
   doInstallCheck = true;
