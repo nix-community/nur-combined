@@ -121,10 +121,11 @@ lib.extendMkDerivation {
     let
       srcName = stripHash (baseNameOf (builtins.unsafeDiscardStringContext "${src}"));
 
-      # path of the workspace relative to `src`
+      # paths of the source root and the workspace relative to `src`
+      sourceDir = lib.concatStringsSep "/" (lib.drop 1 (lib.splitString "/" (toString sourceRoot)));
       cargoDir = lib.concatStringsSep "/" (
         lib.filter (s: s != "") [
-          (lib.concatStringsSep "/" (lib.drop 1 (lib.splitString "/" (toString sourceRoot))))
+          sourceDir
           (toString cargoRoot)
         ]
       );
@@ -157,6 +158,45 @@ lib.extendMkDerivation {
 
       # must be identical in both derivations, cargo fingerprints the flags
       RUSTFLAGS = [ "--remap-path-prefix=${vendor}=/cargo-vendor" ] ++ lib.toList (args.RUSTFLAGS or [ ]);
+
+      # crate directories relative to the source root, where the build starts
+      fromSourceDir =
+        rels:
+        lib.filter (rel: rel != null && rel != "") (
+          map (
+            rel:
+            if sourceDir == "" then
+              rel
+            else if lib.hasPrefix "${sourceDir}/" rel then
+              lib.removePrefix "${sourceDir}/" rel
+            else
+              null
+          ) rels
+        );
+      keptCrates = fromSourceDir dummySrc.keptCrates;
+      stubbedCrates = fromSourceDir (lib.subtractLists dummySrc.keptCrates dummySrc.crates);
+
+      # crates are built from stubs in the dependency derivation, their real
+      # sources are made newer so cargo rebuilds them. Kept crates were built from
+      # their real sources and stay fresh, along with the registry crates built
+      # against them. Each crate's files are touched without the crates nested in it
+      touchSources =
+        let
+          touchDir =
+            dir:
+            let
+              nested = lib.filter (crate: lib.hasPrefix (if dir == "" then "" else "${dir}/") crate) (
+                keptCrates ++ stubbedCrates
+              );
+            in
+            "find ${lib.escapeShellArg "./${dir}"} \\( -path ./target"
+            + lib.concatMapStrings (crate: " -o -path ${lib.escapeShellArg "./${crate}"}") nested
+            + " \\) -prune -o -type f -exec touch {} +";
+        in
+        if keptCrates == [ ] || args ? cargoArtifacts then
+          "find . -path ./target -prune -o -type f -exec touch {} +"
+        else
+          lib.concatMapStringsSep "\n" touchDir ([ "" ] ++ stubbedCrates);
 
       cargoArtifacts = rustPlatform.buildRustPackage (
         removeAttrs args depsExcludedArgs
@@ -200,8 +240,7 @@ lib.extendMkDerivation {
         if [ -n "''${cargoArtifacts-}" ]; then
           echo "Restoring cargo artifacts from $cargoArtifacts"
           zstd -d "$cargoArtifacts/target.tar.zst" --stdout | tar --extract
-          # workspace crates were built from stubs, make the real sources newer
-          find . -path ./target -prune -o -type f -exec touch {} +
+          ${touchSources}
         fi
       ''
       + args.preBuild or "";

@@ -9,6 +9,11 @@
 #
 # Lint configuration is removed from the manifests and the stubs allow every
 # lint, so check commands like `cargo clippy -- -D warnings` pass on them.
+#
+# Crates that a `[patch]` or `[replace]` entry points at by path are kept whole,
+# with their versions and lints, along with the local crates they depend on:
+# registry crates that depend on them are compiled against their real sources.
+# They are listed in `keptCrates`, and all local crates in `crates`.
 {
   lib,
   runCommandLocal,
@@ -190,13 +195,25 @@ let
     }
   );
 
-  patched = lib.concatMap (rel: patchedCrates rel (manifest rel)) crates;
+  # patched crates and the local crates they depend on, which are kept whole
+  kept = map (item: item.key) (
+    builtins.genericClosure {
+      startSet = map (key: { inherit key; }) (
+        lib.filter isCrate (lib.concatMap (rel: patchedCrates rel (manifest rel)) crates)
+      );
+      operator = item: map (key: { inherit key; }) (referencedCrates item.key (manifest item.key));
+    }
+  );
+  isKept = rel: lib.elem rel kept;
+
+  # kept crates that inherit the workspace's lints, which have to stay then
+  inheritsLints = lib.any (rel: (manifest rel).lints.workspace or false) kept;
 
   # names and versions of the crates whose version is set to 0.0.0
   normalizedPackages =
     let
       names = lib.concatMap (
-        rel: lib.optional (!lib.elem rel patched && manifest rel ? package.name) (manifest rel).package.name
+        rel: lib.optional (!isKept rel && manifest rel ? package.name) (manifest rel).package.name
       ) crates;
     in
     lib.filter (pkg: !(pkg ? source) && lib.elem pkg.name names) ((fromTOML lockFile).package or [ ]);
@@ -236,15 +253,16 @@ let
       normalizeVersion =
         table: table // lib.optionalAttrs (lib.isString (table.version or null)) { version = "0.0.0"; };
     in
-    # lints only apply to local crates, so removing them doesn't affect the dependencies
-    removeAttrs (normalizeDeps toml) [ "lints" ]
+    # lints only apply to local crates, so removing them doesn't affect the
+    # dependencies. Kept crates keep them, as cargo rebuilds a crate when they change
+    removeAttrs (normalizeDeps toml) (lib.optional (!isKept rel) "lints")
     // lib.optionalAttrs (toml ? target) { target = lib.mapAttrs (_: normalizeDeps) toml.target; }
-    // lib.optionalAttrs (toml ? package && !lib.elem rel patched) {
+    // lib.optionalAttrs (toml ? package && !isKept rel) {
       package = normalizeVersion toml.package;
     }
     // lib.optionalAttrs (toml ? workspace) {
       workspace =
-        removeAttrs toml.workspace [ "lints" ]
+        removeAttrs toml.workspace (lib.optional (!inheritsLints) "lints")
         // lib.optionalAttrs (toml.workspace ? package) {
           package = normalizeVersion toml.workspace.package;
         }
@@ -331,8 +349,25 @@ let
     {
       ${joinPath rel "Cargo.toml"} = toTOML (normalizeManifest rel toml);
     }
-    // stubs "${allowLints}fn main() {}\n" mains
-    // stubs allowLints libs;
+    // lib.optionalAttrs (!isKept rel) (
+      stubs "${allowLints}fn main() {}\n" mains // stubs allowLints libs
+    );
+
+  # store path of just a kept crate's directory, without the crates nested in
+  # it, which are added separately
+  crateSource =
+    rel:
+    let
+      nested = map (crate: toString (srcPath crate)) (
+        lib.filter (crate: crate != rel && lib.hasPrefix (if rel == "" then "" else "${rel}/") crate) crates
+      );
+    in
+    builtins.path {
+      name = lib.strings.sanitizeDerivationName (baseNameOf "${name}/${rel}");
+      path = srcPath rel;
+      filter =
+        path: type: (source.filter == null || source.filter path type) && !lib.elem (toString path) nested;
+    };
 
   # cargo config and lockfile, which affect how dependencies are built
   extraFiles =
@@ -361,13 +396,26 @@ assert lib.assertMsg (isCrate (normalize cargoDir))
 
 runCommandLocal name
   {
-    passthru.lockFileContents = normalizedLock;
+    passthru = {
+      lockFileContents = normalizedLock;
+      inherit crates;
+      keptCrates = kept;
+    };
   }
   ''
     mkdir -p "$out"
-    ${lib.concatStrings (
-      lib.mapAttrsToList (path: content: ''
-        install -Dm644 ${builtins.toFile "dummy" content} "$out/${path}"
-      '') files
-    )}
+    ${
+      # kept crates are copied first, their manifests are replaced by the normalized ones
+      lib.concatMapStrings (rel: ''
+        mkdir -p "$out/${rel}"
+        cp -rT ${crateSource rel} "$out/${rel}"
+        chmod -R u+w "$out/${rel}"
+      '') kept
+    }${
+      lib.concatStrings (
+        lib.mapAttrsToList (path: content: ''
+          install -Dm644 ${builtins.toFile "dummy" content} "$out/${path}"
+        '') files
+      )
+    }
   ''

@@ -16,6 +16,11 @@ let
     path = ./fixture-bumped;
   };
 
+  patchedSrc = builtins.path {
+    name = "source";
+    path = ./fixture-patched;
+  };
+
   mkFixture =
     args:
     pkgs.mkRustPackage (
@@ -94,6 +99,17 @@ let
     };
   };
 
+  # crates that replace registry crates keep their sources, as registry crates
+  # (crc32fast) are built against them. They aren't rebuilt in the package
+  patched = mkFixture { src = patchedSrc; };
+  withoutPatchedMacros = mkFixture {
+    src = lib.cleanSourceWith {
+      name = "source";
+      src = ./fixture-patched;
+      filter = path: _: baseNameOf path != "macros.rs";
+    };
+  };
+
   # the dependencies are built with the same check phase, against the stubs
   withClippy = mkFixture {
     nativeCheckInputs = [ pkgs.clippy ];
@@ -112,11 +128,13 @@ assert withPath.cargoArtifacts.outPath == withStorePath.cargoArtifacts.outPath;
 assert withFileset.cargoArtifacts.outPath == fixture.cargoArtifacts.outPath;
 assert withFilter.cargoArtifacts.outPath == withFilteredStorePath.cargoArtifacts.outPath;
 assert withFilter.cargoArtifacts.outPath != fixture.cargoArtifacts.outPath;
+assert patched.cargoArtifacts.outPath != withoutPatchedMacros.cargoArtifacts.outPath;
 {
   build = pkgs.runCommand "mkRustPackage-build" { } ''
     test "$(${fixture}/bin/fixture)" = "hello from unix"
     test "$(${bumped}/bin/fixture)" = "hello from bumped unix"
     test "$(${withClippy}/bin/fixture)" = "hello from unix"
+    test "$(${patched}/bin/fixture)" = "hello from unix 5a6ab6ee"
 
     # the vendor directory is remapped in the dependencies' panic locations
     panic=$(${fixture}/bin/fixture panic 2>&1 || true)
