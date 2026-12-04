@@ -17,14 +17,17 @@
 (util-linux.override { translateManpages = false; }).overrideAttrs (
   finalAttrs: prevAttrs: {
     pname = "util-linux-HEAD";
-    version = "2.43-devel-unstable-2026-11-19";
+    version = "2.43-devel-unstable-2026-12-03";
 
     src = fetchFromGitHub {
       owner = "util-linux";
       repo = "util-linux";
-      rev = "52c7e9662624ea0e9274d6451975fefba92b1408";
-      hash = "sha256-8wLtxIQO6RT85Pp4tPn39wkLCKOtl8+WmJysppYkXZQ=";
+      rev = "e840a17ee4d9a9232d64d35d8d4c66baabae615a";
+      hash = "sha256-5GLwYGXOTV0gupv9g20HksBn/BW3O99FPdjerujFxSc=";
     };
+
+    # nixpkgs' copy of this patch no longer applies to master
+    patches = [ ./rtcwake-search-PATH-for-shutdown.patch ];
 
     # Replaces nixpkgs' postPatch, since its sys-utils/eject.c substitution no
     # longer applies: eject now unmounts via libmount instead of /bin/umount.

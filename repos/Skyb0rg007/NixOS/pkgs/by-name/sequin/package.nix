@@ -22,14 +22,14 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "sequin";
-  version = "0-unstable-2026-11-26";
+  version = "0-unstable-2026-11-30";
   __structuredAttrs = true;
 
   src = fetchFromGitLab {
     owner = "sequoia-pgp";
     repo = "Sequin";
-    rev = "ad97583ef1721254c6dda63ab09a66ab620f3f2d";
-    hash = "sha256-ncIS7Bz6U6BIsIRCXxmD3Puk3TxdPIEqWkVsgm/gDr4=";
+    rev = "402fc6f2e75e6d26a295235eafd2f0981a9566be";
+    hash = "sha256-PcopGD1j0l2ZTy0Oq0QqL7Are22Sdox7q5f/Jm0Gd44=";
   };
 
   cargoHash = "sha256-y93OzBMVDZaHAWP2haZUv/nQGkFuCB0Hi1ZdlfRm9kI=";
