@@ -13,7 +13,6 @@
 
 let
   pg0 = pkgs.callPackage ./pkgs/pg0 { };
-  geph = pkgs.callPackage ./pkgs/geph { };
 in
 {
   # The `lib`, `overlays`, `nixosModules`, `homeModules`,
