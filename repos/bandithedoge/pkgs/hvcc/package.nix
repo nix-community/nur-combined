@@ -24,15 +24,26 @@ let
       jinja2
     ];
   };
+
+  pillow' = python3Packages.pillow.overrideAttrs (_: rec {
+    version = "12.3.0";
+    src = fetchFromGitHub {
+      owner = "python-pillow";
+      repo = "pillow";
+      tag = version;
+      hash = "sha256-kmUlgR+f75Y8DAKKPdEbchLLgg0m95oyVP53WTQni88=";
+    };
+    disabledTestPaths = [ "Tests/test_file_avif.py" ];
+  });
 in
 python3Packages.buildPythonPackage (finalAttrs: {
   pname = "hvcc";
-  version = "0.17.3";
+  version = "0.18.0";
   src = fetchFromGitHub {
     owner = "Wasted-Audio";
     repo = "hvcc";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-pYGmc9ucEQLR4ufpe9yfnaQQo6AoCqCyhKeKUwcpUS0=";
+    hash = "sha256-ON5jTogyxc5yBloqxi36DCGzX1KEwOCVFuWZoqnpH6U=";
   };
 
   pyproject = true;
@@ -40,6 +51,7 @@ python3Packages.buildPythonPackage (finalAttrs: {
   dependencies = with python3Packages; [
     arpeggio
     importlib-resources
+    pillow'
     poetry-core
     pydantic
     pydantic-extra-types
