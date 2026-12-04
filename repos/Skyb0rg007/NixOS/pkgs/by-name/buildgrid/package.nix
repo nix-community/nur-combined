@@ -8,7 +8,6 @@
 python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "buildgrid";
   version = "0.9.7";
-  __structuredAttrs = true;
   pyproject = true;
 
   src = fetchFromGitLab {

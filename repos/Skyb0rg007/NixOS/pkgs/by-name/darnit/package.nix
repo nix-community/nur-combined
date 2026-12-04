@@ -36,7 +36,6 @@ python3Packages.buildPythonApplication {
   pname = "darnit";
   inherit (darnit-core) version src;
   pyproject = true;
-  __structuredAttrs = true;
 
   # Expose the CLI from the meta-package so that the wrapper can see the
   # bundled plugins

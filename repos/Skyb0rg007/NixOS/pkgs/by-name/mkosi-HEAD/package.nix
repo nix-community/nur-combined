@@ -65,7 +65,6 @@ in
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "mkosi-HEAD";
   version = "27.1-unstable-2026-11-23";
-  __structuredAttrs = true;
   pyproject = true;
 
   outputs = [

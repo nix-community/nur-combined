@@ -45,12 +45,18 @@ failed=()
 for attr in "${attrs[@]}"; do
   err=$(mktemp)
   info=$(
+    # shellcheck disable=SC2016 # this is a Nix expression, not a shell one
     nix eval --json ".#legacyPackages.${system}.${attr}" --apply '
       p:
       if (p.updateScript or null) != null then
         {
           hasScript = true;
-          command = if builtins.isList p.updateScript then p.updateScript else p.updateScript.command;
+          # Interpolating a path copies it into the store. Since Nix 2.35 the
+          # flake source is not copied eagerly, so a raw path would serialise
+          # to a /nix/store/...-source/... file that does not exist on disk.
+          command = map (x: if builtins.isPath x then "${x}" else x) (
+            if builtins.isList p.updateScript then p.updateScript else p.updateScript.command
+          );
           name = p.name or "";
           pname = p.pname or "";
           version = p.version or "";
@@ -86,7 +92,8 @@ for attr in "${attrs[@]}"; do
       script = drv.updateScript;
       command = if builtins.isList script then script else script.command;
     in
-    nixpkgs.writeText "update-script-deps" (toString command)
+    # `toString` would drop the context of path entries; interpolation keeps it.
+    nixpkgs.writeText "update-script-deps" (lib.concatMapStringsSep " " (x: "${x}") command)
   '; then
     echo "!! failed to build update script: $attr" >&2
     failed+=("$attr")

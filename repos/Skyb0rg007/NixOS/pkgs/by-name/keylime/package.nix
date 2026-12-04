@@ -12,7 +12,6 @@
 python3.pkgs.buildPythonApplication rec {
   pname = "keylime";
   version = "7.14.3";
-  __structuredAttrs = true;
   pyproject = true;
 
   src = fetchFromGitHub {

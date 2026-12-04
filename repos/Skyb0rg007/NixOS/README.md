@@ -533,7 +533,7 @@ Generated from 94 packages.
 ## `raven`
 
 - **Package name:** raven
-- **Version:** 0-unstable-2026-11-16
+- **Version:** 0-unstable-2026-11-30
 - **Description:** Runs Windows applications on Linux without a virtual machine
 - **Homepage:** [https://useraven.org/](https://useraven.org/)
 - **License:** GPL-3.0-or-later AND MIT AND Unicode-3.0 AND Zlib AND IJG AND libtiff AND X11 AND blessing AND ISC-Veillard

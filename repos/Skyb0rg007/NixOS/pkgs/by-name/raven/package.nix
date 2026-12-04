@@ -64,6 +64,11 @@ let
       name = "libxslt-1.1.42-source.tar.xz";
       hash = "sha256-hcpiysDUH8d9P2Az2p32/XPSDqL8GLCjYJ/7QRDhuus=";
     })
+    (fetchurl {
+      url = "https://github.com/google/wuffs/archive/refs/tags/v0.4.0-alpha.12.tar.gz";
+      name = "wuffs-0.4.0-alpha.12-source.tar.gz";
+      hash = "sha256-DByEqpP8rtpSPtUXhIsVVecuZ5w3eAqqLbjX5bj/ePE=";
+    })
   ];
 
   # Pinned SQLite amalgamation winsqlite3.dll is built from (scripts/provision-sqlite.py)
@@ -92,13 +97,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "raven";
-  version = "0-unstable-2026-11-16";
+  version = "0-unstable-2026-11-30";
 
   src = fetchFromGitHub {
     owner = "mirkobrombin";
     repo = "raven";
-    rev = "aac0ae51e890d62fb97da20927058a845e4309b8";
-    hash = "sha256-j79VYOneV9GjeV6TUvXAHeEMSEKSKQ7BQjCTdM3XWSQ=";
+    rev = "d854368acc71e92962771fe37a936bb8bd2342fb";
+    hash = "sha256-WbrIJTIDzA/S2JnYbYd/KZ41XZgtxWIStrADV9Gxjkc=";
   };
 
   # The waits on kernel objects are a Rust static library, built by cargo from CMake
@@ -189,15 +194,28 @@ stdenv.mkDerivation (finalAttrs: {
     "installer_components_32"
     "sqlite_component"
     "icu_component"
+    "windows_winmd"
   ];
 
-  # The runtime loads its components from beside its own executable
+  # Every guest component CMake configured, as scripts/package-native.py ships them. Some are copied in by the
+  # custom targets `raven` depends on rather than being outputs ninja knows of
+  preBuild = ''
+    mapfile -t runtimeComponents < <(grep -v '^\.\.' native/runtime-components.txt)
+    mapfile -t componentTargets < <(ninja -t targets all | cut -d: -f1 \
+      | grep -Fx -f <(printf 'native/%s\n' "''${runtimeComponents[@]}"))
+    ninjaFlagsArray+=("''${componentTargets[@]}")
+  '';
+
+  # The `raven` launcher runs `raven-runtime`, and the runtime loads its components, from beside its own executable
   installPhase = ''
     runHook preInstall
 
     mkdir -p $out/libexec/raven $out/bin
     pushd native
-    cp -r raven raven-bootstrap *.dll *.exe *.nls x86 roots $out/libexec/raven/
+    cp -r raven raven-runtime raven-bootstrap *.dll *.exe *.nls x86 roots WinMetadata $out/libexec/raven/
+    for component in "''${runtimeComponents[@]}"; do
+      install -Dm644 "$component" "$out/libexec/raven/$component"
+    done
     popd
     cp ${dxvk.bin}/x64/*.dll $out/libexec/raven/
     ln -s ../libexec/raven/raven $out/bin/raven
@@ -245,7 +263,13 @@ stdenv.mkDerivation (finalAttrs: {
     };
 
     # The pinned library releases, SQLite release and certificates in scripts/provision-*.py must be bumped by hand
-    updateScript = nix-update-script { extraArgs = [ "--version=branch" ]; };
+    updateScript = nix-update-script {
+      extraArgs = [
+        "--version=branch"
+        # Upstream moves a `nightly` tag along main, which would otherwise become the version prefix
+        "--version-regex=(0-unstable-.*)"
+      ];
+    };
   };
 
   meta = {
@@ -255,7 +279,7 @@ stdenv.mkDerivation (finalAttrs: {
       with lib.licenses;
       AND [
         gpl3Plus # Raven host (raven, raven-bootstrap)
-        mit # Raven guest components, libxml2 (msxml3.dll)
+        mit # Raven guest components, libxml2 (msxml3.dll), Wuffs (windowscodecs.dll; MIT OR Apache-2.0)
         unicode-30 # Unicode decomposition data, code page tables
         zlib # zlib (cabinet.dll, libtiff.dll, msxml3.dll), DXVK
         ijg # libjpeg.dll, libtiff.dll

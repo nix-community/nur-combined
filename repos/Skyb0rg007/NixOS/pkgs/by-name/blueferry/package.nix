@@ -15,7 +15,6 @@
 python3Packages.buildPythonPackage (finalAttrs: {
   pname = "blueferry";
   version = "0.9.1";
-  __structuredAttrs = true;
   pyproject = true;
 
   src = fetchFromGitHub {
@@ -134,7 +133,11 @@ python3Packages.buildPythonPackage (finalAttrs: {
     wrapQtApp $out/bin/blueferry-qt
   '';
 
-  passthru.updateScript = nix-update-script { };
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--version-regex=^v([0-9.]+)$"
+    ];
+  };
 
   meta = {
     description = "iPhone iMessage/SMS and notifications bridge to Linux over Bluetooth";
