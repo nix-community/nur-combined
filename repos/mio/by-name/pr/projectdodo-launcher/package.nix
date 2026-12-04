@@ -286,6 +286,7 @@ stdenv.mkDerivation (finalAttrs: {
       genericName = "Animal Crossing: New Horizons Recompiled";
       comment = "Play Animal Crossing: New Horizons with Project Dodo";
       categories = [ "Game" ];
+      icon = "projectdodo";
     })
   ];
 
@@ -365,6 +366,12 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p "$out/share/acnhrecomp" "$out/libexec"
     cp -R ${finalAttrs.src}/. "$out/share/acnhrecomp/"
     chmod -R u+w "$out/share/acnhrecomp"
+
+    # desktopToDarwinBundle uses the hicolor icon named by the desktop entry
+    # when it builds the macOS app bundle. Keep the upstream artwork available
+    # to the desktop integration (and Linux launchers).
+    install -Dm644 ${finalAttrs.src}/assets/acnhrecomp.png \
+      "$out/share/icons/hicolor/512x512/apps/projectdodo.png"
 
     # The setup's tools stage, pre-staged: its venv and Python packages, the
     # third-party archives it fetches, the built shader translator and zig. The
