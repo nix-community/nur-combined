@@ -15,11 +15,11 @@ let
   src = fetchFromGitHub {
     owner = "AiursoftWeb";
     repo = "Tracer";
-    rev = "3457ac9c649f3baf7339975463a03ba459384f4a";
-    hash = "sha256-lwKDDLBY7FyC7Rk8iqKTXud7CChN4cw04zgMjmSwZpM=";
+    rev = "288f261c9ce90064363e1d61e13ccf040e4c0b7e";
+    hash = "sha256-zMt0vD8w+NymIb2OFlHI+sDSQW8G6gFm2gSY/ldA3B8=";
   };
 
-  version = "0-unstable-2026-12-01";
+  version = "0-unstable-2026-12-03";
 
   wwwroot = buildNpmPackage {
     pname = "${pname}-wwwroot";

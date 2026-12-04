@@ -101,13 +101,13 @@
   },
   {
     "pname": "Aiursoft.UiStack",
-    "version": "10.1.1",
-    "hash": "sha256-EdbEhSZohfFi2TL0w/R46rJV89T45wnHgNnFMfG5y74="
+    "version": "10.1.2",
+    "hash": "sha256-/aGRC9QNxysgTewO2tcWns89z+ibGADOLh3PZ+yMZRs="
   },
   {
     "pname": "Aiursoft.WebTools",
-    "version": "10.0.24",
-    "hash": "sha256-vjhwldJ+N6R3lqPaSD0t/myD1I0Ym403HMd9UsgtrCU="
+    "version": "10.0.25",
+    "hash": "sha256-ad62WRhMetVlxYBzdFDVCkbxhfhvO9SVPkRoEc8kIrM="
   },
   {
     "pname": "Aiursoft.WebTools.Abstractions",
@@ -616,23 +616,23 @@
   },
   {
     "pname": "SkiaSharp",
-    "version": "4.158.0",
-    "hash": "sha256-7WJLCQ/AcuAZshq5a4Fg8g+Hv5xMDIc/8kp6H+7HsrQ="
+    "version": "4.159.0",
+    "hash": "sha256-vtC9Dc9Wc0GboLeHd7GogqBno6eurQ7ZxjlLZj+edwo="
   },
   {
     "pname": "SkiaSharp.NativeAssets.Linux.NoDependencies",
-    "version": "4.158.0",
-    "hash": "sha256-8qd3omCwqXBE8YAOhe8DXM/Zqc0+hmnkFDNEIs3h1TI="
+    "version": "4.159.0",
+    "hash": "sha256-rdlfR2Hnj3Wm8dVt5IJBgYQpcN0aetrowGDXyJqmo8U="
   },
   {
     "pname": "SkiaSharp.NativeAssets.macOS",
-    "version": "4.158.0",
-    "hash": "sha256-gsXWJgOqsqubk2RTvBOFAip4VHGR7i9s/2PSZd7piVw="
+    "version": "4.159.0",
+    "hash": "sha256-LXJs07d0Xw1TrHq9XJATusQyktf94ms2gxArCMIAbo8="
   },
   {
     "pname": "SkiaSharp.NativeAssets.Win32",
-    "version": "4.158.0",
-    "hash": "sha256-sBtc29xYEMLpjQBB921j8sBWyr9ydmG45lfypiCQi5M="
+    "version": "4.159.0",
+    "hash": "sha256-oM3zIwr8ysUgDrSpgsnfsgO1mWBuB6MH9VVPmMyHa3Q="
   },
   {
     "pname": "SQLite",
