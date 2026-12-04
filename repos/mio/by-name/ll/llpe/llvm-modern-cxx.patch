@@ -1,0 +1,1226 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a5ecec4..f23e003 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -4,7 +4,7 @@ find_package(LLVM REQUIRED CONFIG)
+ message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION}")
+ message(STATUS "Using LLVMConfig.cmake in: ${LLVM_DIR}")
+ 
+-add_definitions("-std=c++11")
++set(CMAKE_CXX_STANDARD 17)
+ 
+ # RTTI-ness must match the LLVM we're building against.
+ if(NOT ${LLVM_ENABLE_RTTI})
+diff --git a/driver/CMakeLists.txt b/driver/CMakeLists.txt
+index 91241f7..6ccde26 100644
+--- a/driver/CMakeLists.txt
++++ b/driver/CMakeLists.txt
+@@ -4,4 +4,9 @@ find_package(wxWidgets REQUIRED core base adv)
+ include(${wxWidgets_USE_FILE})
+ 
+ add_library(LLVMLLPEDriver MODULE Integrator.cpp)
+-target_link_libraries(LLVMLLPEDriver ${wxWidgets_LIBRARIES})
++target_link_libraries(LLVMLLPEDriver ${wxWidgets_LIBRARIES} LLVM LLVMLLPEMain)
++set_target_properties(LLVMLLPEDriver PROPERTIES
++  INSTALL_RPATH "@loader_path"
++  BUILD_WITH_INSTALL_RPATH ON)
++
++install(TARGETS LLVMLLPEDriver LIBRARY DESTINATION lib/llpe)
+diff --git a/driver/Integrator.cpp b/driver/Integrator.cpp
+index 9cb073d..9dee38b 100644
+--- a/driver/Integrator.cpp
++++ b/driver/Integrator.cpp
+@@ -7,6 +7,10 @@
+ 
+ #include "llvm/Pass.h"
+ #include "llvm/IR/Module.h"
++#include "llvm/IR/LegacyPassManager.h"
++#include "llvm/IR/PassManager.h"
++#include "llvm/Passes/PassBuilder.h"
++#include "llvm/Passes/PassPlugin.h"
+ #include "llvm/Analysis/LLPE.h"
+ #include "llvm/Support/FileSystem.h"
+ #include "llvm/Support/raw_ostream.h"
+@@ -517,7 +521,7 @@ void IntegratorFrame::redrawImage() {
+ 
+   std::error_code error;
+   std::string otherpath;
+-  raw_fd_ostream RFO(dotpath.c_str(), error, sys::fs::F_None);
++  raw_fd_ostream RFO(dotpath.c_str(), error, sys::fs::OF_None);
+   currentIA->describeAsDOT(RFO, otherpath, brief);
+   RFO.close();
+ 
+@@ -636,3 +640,29 @@ void LLPEPass::getAnalysisUsage(AnalysisUsage& AU) const {
+ }
+ 
+ 
++
++// Bridge the legacy LLPE implementation into LLVM's default pass manager.
++class LLPEPipelinePass : public PassInfoMixin<LLPEPipelinePass> {
++public:
++  PreservedAnalyses run(Module &M, ModuleAnalysisManager &) {
++    legacy::PassManager PM;
++    PM.add(new LLPEAnalysisPass());
++    PM.add(new LLPEPass());
++    PM.run(M);
++    return PreservedAnalyses::none();
++  }
++};
++
++extern "C" LLVM_ATTRIBUTE_WEAK PassPluginLibraryInfo llvmGetPassPluginInfo() {
++  return {LLVM_PLUGIN_API_VERSION, "LLPE", LLVM_VERSION_STRING,
++          [](PassBuilder &PB) {
++            PB.registerPipelineParsingCallback(
++                [](StringRef Name, ModulePassManager &MPM,
++                   ArrayRef<PassBuilder::PipelineElement>) {
++                  if (Name != "llpe")
++                    return false;
++                  MPM.addPass(LLPEPipelinePass());
++                  return true;
++                });
++          }};
++}
+diff --git a/include/llvm/Analysis/LLPE.h b/include/llvm/Analysis/LLPE.h
+index 3bbdcb3..05ea358 100644
+--- a/include/llvm/Analysis/LLPE.h
++++ b/include/llvm/Analysis/LLPE.h
+@@ -1,3 +1,4 @@
++#include "llvm/IR/CallSite.h"
+ //===-- HypotheticalConstantFolder.h --------------------------------------===//
+ //
+ //                                  LLPE
+diff --git a/include/llvm/IR/CallSite.h b/include/llvm/IR/CallSite.h
+new file mode 100644
+index 0000000..85d50e3
+--- /dev/null
++++ b/include/llvm/IR/CallSite.h
+@@ -0,0 +1,22 @@
++#pragma once
++#include <llvm/IR/InstrTypes.h>
++namespace llvm {
++class CallSite {
++protected:
++  CallBase *CB;
++public:
++  explicit CallSite(Instruction *I) : CB(cast<CallBase>(I)) {}
++  Value *getArgument(unsigned I) const { return CB->getArgOperand(I); }
++  Value *getBareVal() const { return CB->getCalledOperand(); }
++  bool paramHasAttr(unsigned I, Attribute::AttrKind A) const { return CB->paramHasAttr(I, A); }
++  unsigned arg_size() const { return CB->arg_size(); }
++  AttributeList getAttributes() const { return CB->getAttributes(); }
++  CallingConv::ID getCallingConv() const { return CB->getCallingConv(); }
++  void setCallingConv(CallingConv::ID C) { CB->setCallingConv(C); }
++  void setAttributes(AttributeList A) { CB->setAttributes(A); }
++};
++class ImmutableCallSite : public CallSite {
++public:
++  explicit ImmutableCallSite(Instruction *I) : CallSite(I) {}
++};
++}
+diff --git a/main/ArgSpec.cpp b/main/ArgSpec.cpp
+index 8693c2e..0ac58eb 100644
+--- a/main/ArgSpec.cpp
++++ b/main/ArgSpec.cpp
+@@ -62,7 +62,7 @@ static Constant* getStringPtrArray(std::string& bytes, std::vector<size_t>& line
+   // Build an array of GEPs into that string:
+   std::vector<Constant*> lineStartConsts;
+   Type* Int64 = Type::getInt64Ty(M.getContext());
+-  Type* I8P = Type::getInt8PtrTy(M.getContext());
++  Type* I8P = PointerType::get(M.getContext(), 0);
+   Constant* Zero = ConstantInt::get(Int64, 0);
+ 
+   for(unsigned i = 0; i < lineStarts.size(); ++i) {
+@@ -147,7 +147,7 @@ void LLPEAnalysisPass::loadArgv(Function* F, std::string& path, unsigned argvIdx
+     ++Arg;
+ 
+   Type* Int64 = Type::getInt64Ty(F->getContext());
+-  Type* BytePtr = Type::getInt8PtrTy(F->getContext());
++  Type* BytePtr = PointerType::get(F->getContext(), 0);
+   for(unsigned i = 0; i < argc; ++i) {
+ 
+     if(lineStarts[i] != -1) {
+diff --git a/main/CMakeLists.txt b/main/CMakeLists.txt
+index 4de2d9c..b85fccd 100644
+--- a/main/CMakeLists.txt
++++ b/main/CMakeLists.txt
+@@ -2,7 +2,12 @@
+ find_package(OpenSSL REQUIRED)
+ include_directories(${OPENSSL_INCLUDE_DIR})
+ 
+-add_library(LLVMLLPEMain MODULE ArgSpec.cpp FunctionSharing.cpp MainLoop.cpp Shadows.cpp CFGEval.cpp Eval.cpp NewStats.cpp TentativeLoads.cpp ConditionalSpec.cpp IAWalkers.cpp PartialLoadForward.cpp TLDump.cpp CopyPaste.cpp IntBenefit.cpp PostCommit.cpp VFSCallModRef.cpp DIE.cpp IntConstFold.cpp Print.cpp VFSOps.cpp DOT.cpp IntegratorShared.cpp Save.cpp DSE.cpp LoadForward.cpp SaveSplit.cpp Misc.cpp Selective.cpp BytewiseReinterpret.cpp CommandLine.cpp CreateSpecialisationContext.cpp DriverInterface.cpp LLIO.cpp TopLevel.cpp)
++add_library(LLVMLLPEMain SHARED ArgSpec.cpp FunctionSharing.cpp MainLoop.cpp Shadows.cpp CFGEval.cpp Eval.cpp NewStats.cpp TentativeLoads.cpp ConditionalSpec.cpp IAWalkers.cpp PartialLoadForward.cpp TLDump.cpp CopyPaste.cpp IntBenefit.cpp PostCommit.cpp VFSCallModRef.cpp DIE.cpp IntConstFold.cpp Print.cpp VFSOps.cpp DOT.cpp IntegratorShared.cpp Save.cpp DSE.cpp LoadForward.cpp SaveSplit.cpp Misc.cpp Selective.cpp BytewiseReinterpret.cpp CommandLine.cpp CreateSpecialisationContext.cpp DriverInterface.cpp LLIO.cpp TopLevel.cpp)
+ 
+-target_link_libraries(LLVMLLPEMain ${OPENSSL_LIBRARIES})
++target_link_libraries(LLVMLLPEMain ${OPENSSL_LIBRARIES} LLVM)
++set_target_properties(LLVMLLPEMain PROPERTIES
++  INSTALL_NAME_DIR "@rpath"
++  MACOSX_RPATH ON)
+ 
++
++install(TARGETS LLVMLLPEMain LIBRARY DESTINATION lib/llpe)
+diff --git a/main/CommandLine.cpp b/main/CommandLine.cpp
+index 398e30b..7c1da3b 100644
+--- a/main/CommandLine.cpp
++++ b/main/CommandLine.cpp
+@@ -333,7 +333,7 @@ static Type* getIntTypeAtOffset(Type* Ty, uint64_t Offset) {
+   if(!Ptr)
+     return 0;
+ 
+-  Type* ElTy = Ptr->getElementType();
++  Type* ElTy = Type::getInt8Ty(Ty->getContext()); // opaque pointers carry no pointee type
+ 
+   if(StructType* ST = dyn_cast<StructType>(ElTy)) {
+ 
+@@ -683,8 +683,8 @@ void LLPEAnalysisPass::parseArgs(Function& F, std::vector<Constant*>& argConstan
+     }
+     else if(PointerType* ArgTyP = dyn_cast<PointerType>(ArgTy)) {
+ 
+-      Type* StrTy = Type::getInt8PtrTy(F.getContext());
+-      Type* ElemTy = ArgTyP->getElementType();
++      Type* StrTy = PointerType::get(F.getContext(), 0);
++      Constant* Found = F.getParent()->getFunction(Param);
+       
+       if(ArgTyP == StrTy) {
+ 
+@@ -692,14 +692,12 @@ void LLPEAnalysisPass::parseArgs(Function& F, std::vector<Constant*>& argConstan
+ 	Constant* GStr = new GlobalVariable(*(F.getParent()), Str->getType(), true, GlobalValue::InternalLinkage, Str, "specstr");
+ 	Constant* Zero = ConstantInt::get(Type::getInt64Ty(F.getContext()), 0);
+ 	Constant* GEPArgs[] = { Zero, Zero };
+-	Constant* StrPtr = ConstantExpr::getGetElementPtr(0, GStr, GEPArgs, 2);
++	Constant* StrPtr = ConstantExpr::getGetElementPtr(cast<GlobalVariable>(GStr)->getValueType(), GStr, GEPArgs, GEPNoWrapFlags::none());
+ 	CHECK_ARG(idx, argConstants);
+ 	argConstants[idx] = StrPtr;
+ 
+       }
+-      else if(ElemTy->isFunctionTy()) {
+-
+-	Constant* Found = F.getParent()->getFunction(Param);
++      else if(Found) {
+ 
+ 	if(!Found) {
+ 
+diff --git a/main/ConditionalSpec.cpp b/main/ConditionalSpec.cpp
+index 26d5ca5..d2dcc39 100644
+--- a/main/ConditionalSpec.cpp
++++ b/main/ConditionalSpec.cpp
+@@ -51,6 +51,11 @@ void IntegrationAttempt::checkTargetStack(ShadowInstruction* SI, InlineAttempt*
+ 
+ }
+ 
++void InlineAttempt::addIgnoredBlock(std::string& name) {
++  uint32_t idx = findBlock(pass->getFunctionInvarInfo(F), name);
++  markBlockAndSuccsReachableUnspecialised(idx, 0);
++}
++
+ // Mark block with index 'idx' reachable on unspecialised paths, starting from instruction
+ // index 'instIdx'. This might be because the user explicitly nominated "do not specialise
+ // this path" or because a runtime check needs to branch here on failure.
+@@ -672,7 +677,7 @@ void IntegrationAttempt::emitPathConditionCheck(PathCondition& Cond, PathConditi
+   Value* testRoot = getCommittedValue(getPathConditionSV(Cond));
+ 
+   LLVMContext& LLC = BB->invar->BB->getContext();
+-  Type* Int8Ptr = Type::getInt8PtrTy(LLC);
++  Type* Int8Ptr = PointerType::get(LLC, 0);
+ 
+   switch(Ty) {
+ 
+@@ -682,7 +687,7 @@ void IntegrationAttempt::emitPathConditionCheck(PathCondition& Cond, PathConditi
+     if(Cond.offset) {
+ 
+       if(testRoot->getType() != Int8Ptr) {
+-	release_assert(CastInst::isCastable(testRoot->getType(), Int8Ptr));
++	release_assert(CastInst::castIsValid(CastInst::getCastOpcode(testRoot, false, Int8Ptr, false), testRoot->getType(), Int8Ptr));
+ 	Instruction::CastOps Op = CastInst::getCastOpcode(testRoot, false, Int8Ptr, false);
+ 	testRoot = CastInst::Create(Op, testRoot, Int8Ptr, VerboseNames ? "testcast" : "", emitBlock);
+       }
+@@ -706,7 +711,7 @@ void IntegrationAttempt::emitPathConditionCheck(PathCondition& Cond, PathConditi
+       Type* PtrTy = PointerType::getUnqual(Cond.u.val->getType());
+       if(PtrTy != testRoot->getType())
+ 	testRoot = new BitCastInst(testRoot, PtrTy, "", emitBlock);
+-      testRoot = new LoadInst(testRoot, "", false, emitBlock);
++      testRoot = new LoadInst(Cond.u.val->getType(), testRoot, "", emitBlock);
+     }
+     
+     // FALL THROUGH TO:
+@@ -741,7 +746,7 @@ void IntegrationAttempt::emitPathConditionCheck(PathCondition& Cond, PathConditi
+       Value* StrcmpArgs[2] = { CondCast, testRoot };
+       CallInst* CmpCall = CallInst::Create(StrcmpFun, ArrayRef<Value*>(StrcmpArgs, 2), VerboseNames ? "assume_test" : "", emitBlock);
+       CmpCall->setCallingConv(StrcmpFun->getCallingConv());
+-      resultInst = new ICmpInst(*emitBlock, CmpInst::ICMP_EQ, CmpCall, Constant::getNullValue(CmpCall->getType()), "");
++      resultInst = new ICmpInst(emitBlock->end(), CmpInst::ICMP_EQ, CmpCall, Constant::getNullValue(CmpCall->getType()), "");
+ 
+       break;
+ 
+@@ -844,7 +849,7 @@ void IntegrationAttempt::emitPathConditionChecks2(ShadowBB* BB, PathConditions&
+     Value* VCall = CallInst::Create(it->VerifyF, ArrayRef<Value*>(verifyArgs, it->args.size()), VerboseNames ? "verifycall" : "", emitBlock);
+ 
+     // The verify function returns zero if we're okay to continue into specialised code.
+-    Value* VCond = new ICmpInst(*emitBlock, CmpInst::ICMP_EQ, VCall, Constant::getNullValue(VCall->getType()), VerboseNames ? "verifycheck" : "");
++    Value* VCond = new ICmpInst(emitBlock->end(), CmpInst::ICMP_EQ, VCall, Constant::getNullValue(VCall->getType()), VerboseNames ? "verifycheck" : "");
+ 
+     BasicBlock* failTarget = getFunctionRoot()->failedBlocks[BB->invar->idx].front().first;
+ 
+@@ -2216,7 +2221,7 @@ BasicBlock* IntegrationAttempt::CloneBasicBlockFrom(const BasicBlock* BB,
+     Instruction *NewInst = II->clone();
+     if (II->hasName())
+       NewInst->setName(II->getName()+NameSuffix);
+-    NewBB->getInstList().push_back(NewInst);
++    NewInst->insertInto(NewBB, NewBB->end());
+     VMap[&*II] = NewInst;
+     
+   }
+@@ -2658,9 +2663,9 @@ Instruction* IntegrationAttempt::emitCompositeCheck(Value* realInst, Value* CV,
+   Type* VTy = CV->getType();
+ 
+   if(VTy->isFloatingPointTy())
+-    return new FCmpInst(*emitBB, CmpInst::FCMP_OEQ, realInst, CV, VerboseNames ? "check" : "");
++    return new FCmpInst(emitBB->end(), CmpInst::FCMP_OEQ, realInst, CV, VerboseNames ? "check" : "");
+   else if(VTy->isIntegerTy() || VTy->isPointerTy() || VTy->isVectorTy())
+-    return new ICmpInst(*emitBB, CmpInst::ICMP_EQ, realInst, CV, VerboseNames ? "check" : "");
++    return new ICmpInst(emitBB->end(), CmpInst::ICMP_EQ, realInst, CV, VerboseNames ? "check" : "");
+   else if(VTy->isArrayTy() || VTy->isStructTy()) {
+     // Fall through
+   }
+@@ -2678,7 +2683,7 @@ Instruction* IntegrationAttempt::emitCompositeCheck(Value* realInst, Value* CV,
+   release_assert(isa<Constant>(CV));
+   release_assert(realInst->getType() == CV->getType());
+ 
+-  CompositeType* CT = cast<CompositeType>(CV->getType());
++  Type* CT = CV->getType();
+   unsigned numElements;
+   if(StructType* ST = dyn_cast<StructType>(CT))
+     numElements = ST->getNumElements();
+@@ -2737,9 +2742,9 @@ Value* IntegrationAttempt::emitCompareCheck(Value* realInst, const ImprovedValSe
+       Value* Limit = trySynthVal(0, realInst->getType(), IVS->SetType, LimitVal, emitBB);
+       release_assert(Base && "Couldn't synth limit");
+      
+-      Value* BaseCheck = new ICmpInst(*emitBB, CmpInst::ICMP_UGE, 
++      Value* BaseCheck = new ICmpInst(emitBB->end(), CmpInst::ICMP_UGE, 
+ 				      realInst, Base, VerboseNames ? "checkbase" : "");
+-      Value* LimitCheck = new ICmpInst(*emitBB, CmpInst::ICMP_ULT, 
++      Value* LimitCheck = new ICmpInst(emitBB->end(), CmpInst::ICMP_ULT, 
+ 				       realInst, Limit, VerboseNames ? "checklimit" : "");
+       newCheck = BinaryOperator::CreateAnd(BaseCheck, LimitCheck, VerboseNames ? "qptrcheck" : "", emitBB);
+       
+@@ -2889,7 +2894,7 @@ Value* IntegrationAttempt::emitMemcpyCheck(ShadowInstruction* SI, BasicBlock* em
+   Value* prevCheck = 0;
+   Value* writtenPtr = getCommittedValue(SI->getOperand(0));
+ 
+-  Type* CharPtr = Type::getInt8PtrTy(SI->invar->I->getContext());
++  Type* CharPtr = PointerType::get(SI->invar->I->getContext(), 0);
+   Type* I64 = Type::getInt64Ty(SI->invar->I->getContext());
+ 
+   if(writtenPtr->getType() != CharPtr)
+@@ -2914,7 +2919,7 @@ Value* IntegrationAttempt::emitMemcpyCheck(ShadowInstruction* SI, BasicBlock* em
+     if(ElPtr->getType() != TargetType)
+       ElPtr = new BitCastInst(ElPtr, TargetType, "", emitBB);
+ 
+-    Value* Loaded = new LoadInst(ElPtr, "", emitBB);
++    Value* Loaded = new LoadInst(getValueType(it->second.Values[0].V), ElPtr, "", emitBB);
+ 
+     Value* thisCheck = emitCompareCheck(Loaded, &it->second, emitBB);
+     if(!prevCheck)
+@@ -3013,7 +3018,7 @@ void llvm::escapePercent(std::string& msg) {
+ // Emit a 'printf' call for debugging when specialisations are entered and exited.
+ void llvm::emitRuntimePrint(BasicBlock* emitBB, std::string& message, Value* param, Instruction* insertBefore) {
+ 
+-  Type* CharPtr = Type::getInt8PtrTy(emitBB->getContext());
++  Type* CharPtr = PointerType::get(emitBB->getContext(), 0);
+   Module* M = getGlobalModule();
+ 
+   static Constant* Printf = 0;
+@@ -3047,8 +3052,8 @@ void llvm::emitRuntimePrint(BasicBlock* emitBB, std::string& message, Value* par
+     args[1] = param;
+ 
+   if(insertBefore)
+-    CallInst::Create(Printf, ArrayRef<Value*>(args, nParams), "", insertBefore);
++    CallInst::Create(cast<Function>(Printf)->getFunctionType(), Printf, ArrayRef<Value*>(args, nParams), "", insertBefore);
+   else
+-    CallInst::Create(Printf, ArrayRef<Value*>(args, nParams), "", emitBB);
++    CallInst::Create(cast<Function>(Printf)->getFunctionType(), Printf, ArrayRef<Value*>(args, nParams), "", emitBB);
+   
+ }
+diff --git a/main/CopyPaste.cpp b/main/CopyPaste.cpp
+index 3f36f05..f9aaada 100644
+--- a/main/CopyPaste.cpp
++++ b/main/CopyPaste.cpp
+@@ -28,9 +28,9 @@ using namespace llvm;
+ static Constant *FoldBitCast(Constant *C, Type *DestTy,
+                              const DataLayout &TD) {
+   // Catch the obvious splat cases.
+-  if (C->isNullValue() && !DestTy->isX86_MMXTy())
++  if (C->isNullValue() && true)
+     return Constant::getNullValue(DestTy);
+-  if (C->isAllOnesValue() && !DestTy->isX86_MMXTy())
++  if (C->isAllOnesValue() && true)
+     return Constant::getAllOnesValue(DestTy);
+ 
+   // Handle a vector->integer cast.
+@@ -39,7 +39,7 @@ static Constant *FoldBitCast(Constant *C, Type *DestTy,
+     if (CDV == 0)
+       return ConstantExpr::getBitCast(C, DestTy);
+ 
+-    unsigned NumSrcElts = CDV->getType()->getNumElements();
++    unsigned NumSrcElts = CDV->getType()->getElementCount().getKnownMinValue();
+ 
+     Type *SrcEltTy = CDV->getType()->getElementType();
+ 
+@@ -48,7 +48,7 @@ static Constant *FoldBitCast(Constant *C, Type *DestTy,
+     if (SrcEltTy->isFloatingPointTy()) {
+       unsigned FPWidth = SrcEltTy->getPrimitiveSizeInBits();
+       Type *SrcIVTy =
+-        VectorType::get(IntegerType::get(C->getContext(), FPWidth), NumSrcElts);
++        VectorType::get(IntegerType::get(C->getContext(), FPWidth), NumSrcElts, false);
+       // Ask VMCore to do the conversion now that #elts line up.
+       C = ConstantExpr::getBitCast(C, SrcIVTy);
+       CDV = cast<ConstantDataVector>(C);
+@@ -86,12 +86,12 @@ static Constant *FoldBitCast(Constant *C, Type *DestTy,
+     return ConstantExpr::getBitCast(C, DestTy);
+ 
+   // If the element types match, VMCore can fold it.
+-  unsigned NumDstElt = DestVTy->getNumElements();
+-  unsigned NumSrcElt = C->getType()->getVectorNumElements();
++  unsigned NumDstElt = DestVTy->getElementCount().getKnownMinValue();
++  unsigned NumSrcElt = cast<VectorType>(C->getType())->getElementCount().getKnownMinValue();
+   if (NumDstElt == NumSrcElt)
+     return ConstantExpr::getBitCast(C, DestTy);
+ 
+-  Type *SrcEltTy = C->getType()->getVectorElementType();
++  Type *SrcEltTy = cast<VectorType>(C->getType())->getElementType();
+   Type *DstEltTy = DestVTy->getElementType();
+ 
+   // Otherwise, we're changing the number of elements in a vector, which
+@@ -108,7 +108,7 @@ static Constant *FoldBitCast(Constant *C, Type *DestTy,
+     // Fold to an vector of integers with same size as our FP type.
+     unsigned FPWidth = DstEltTy->getPrimitiveSizeInBits();
+     Type *DestIVTy =
+-      VectorType::get(IntegerType::get(C->getContext(), FPWidth), NumDstElt);
++      VectorType::get(IntegerType::get(C->getContext(), FPWidth), NumDstElt, false);
+     // Recursively handle this integer conversion, if possible.
+     C = FoldBitCast(C, DestIVTy, TD);
+ 
+@@ -121,7 +121,7 @@ static Constant *FoldBitCast(Constant *C, Type *DestTy,
+   if (SrcEltTy->isFloatingPointTy()) {
+     unsigned FPWidth = SrcEltTy->getPrimitiveSizeInBits();
+     Type *SrcIVTy =
+-      VectorType::get(IntegerType::get(C->getContext(), FPWidth), NumSrcElt);
++      VectorType::get(IntegerType::get(C->getContext(), FPWidth), ElementCount::getFixed(NumSrcElt));
+     // Ask VMCore to do the conversion now that #elts line up.
+     C = ConstantExpr::getBitCast(C, SrcIVTy);
+     // If VMCore wasn't able to fold it, bail out.
+@@ -153,15 +153,15 @@ static Constant *FoldBitCast(Constant *C, Type *DestTy,
+           return ConstantExpr::getBitCast(C, DestTy);
+ 
+         // Zero extend the element to the right size.
+-        Src = ConstantExpr::getZExt(Src, Elt->getType());
++        Src = ConstantExpr::getCast(Instruction::ZExt, Src, Elt->getType());
+ 
+         // Shift it to the right place, depending on endianness.
+-        Src = ConstantExpr::getShl(Src,
++        Src = ConstantExpr::get(Instruction::Shl, Src,
+                                    ConstantInt::get(Src->getType(), ShiftAmt));
+         ShiftAmt += isLittleEndian ? SrcBitSize : -SrcBitSize;
+ 
+         // Mix it in.
+-        Elt = ConstantExpr::getOr(Elt, Src);
++        Elt = ConstantExpr::get(Instruction::Or, Elt, Src);
+       }
+       Result.push_back(Elt);
+     }
+@@ -182,7 +182,7 @@ static Constant *FoldBitCast(Constant *C, Type *DestTy,
+     for (unsigned j = 0; j != Ratio; ++j) {
+       // Shift the piece of the value into the right place, depending on
+       // endianness.
+-      Constant *Elt = ConstantExpr::getLShr(Src,
++      Constant *Elt = ConstantExpr::get(Instruction::LShr, Src,
+                                   ConstantInt::get(Src->getType(), ShiftAmt));
+       ShiftAmt += isLittleEndian ? DstBitSize : -DstBitSize;
+ 
+@@ -279,7 +279,7 @@ bool llvm::XXXReadDataFromGlobal(Constant *C, uint64_t ByteOffset,
+ 
+   if (isa<ConstantArray>(C) || isa<ConstantVector>(C) ||
+       isa<ConstantDataSequential>(C)) {
+-    Type *EltTy = cast<SequentialType>(C->getType())->getElementType();
++    Type *EltTy = C->getType()->getArrayElementType();
+     uint64_t EltSize = TD.getTypeAllocSize(EltTy);
+     uint64_t Index = ByteOffset / EltSize;
+     uint64_t Offset = ByteOffset - Index * EltSize;
+@@ -287,7 +287,7 @@ bool llvm::XXXReadDataFromGlobal(Constant *C, uint64_t ByteOffset,
+     if (ArrayType *AT = dyn_cast<ArrayType>(C->getType()))
+       NumElts = AT->getNumElements();
+     else
+-      NumElts = cast<VectorType>(C->getType())->getNumElements();
++      NumElts = cast<VectorType>(C->getType())->getElementCount().getKnownMinValue();
+ 
+     for (; Index != NumElts; ++Index) {
+       if (!XXXReadDataFromGlobal(C->getAggregateElement(Index), Offset, CurPtr,
+diff --git a/main/DOT.cpp b/main/DOT.cpp
+index 163e1c1..9ffbd4d 100644
+--- a/main/DOT.cpp
++++ b/main/DOT.cpp
+@@ -27,6 +27,17 @@
+ 
+ using namespace llvm;
+ 
++static std::string escapeDOT(std::string Str) {
++  std::string Result;
++  for (char C : Str) {
++    if (C == '\\' || C == '"') Result += '\\';
++    if (C == '\n') { Result += "\\n"; continue; }
++    Result += C;
++  }
++  return Result;
++}
++
++
+ std::string IntegrationAttempt::getValueColour(ShadowValue SV, std::string& textColour, bool plain) {
+ 
+   // How should the instruction be coloured:
+@@ -230,7 +241,7 @@ bool PeelIteration::getSpecialEdgeDescription(ShadowBBInvar* FromBB, ShadowBBInv
+   }
+   else if(!L->contains(ToBB->naturalScope)) {
+ 
+-    Out << "\"Exit block " << escapeHTML(ToBB->BB->getName()) << "\"";
++    Out << "\"Exit block " << escapeHTML(ToBB->BB->getName().str()) << "\"";
+     return true;
+ 
+   }
+@@ -473,7 +484,7 @@ void IntegrationAttempt::describeBlockAsDOT(ShadowBBInvar* BBI, ShadowBB* BB, co
+   Out << "><font point-size=\"14\">";
+   if(BBI->BB == getEntryBlock())
+     Out << "Entry block: ";
+-  Out << escapeHTML(BBI->BB->getName()) << " </font></td></tr>\n";
++  Out << escapeHTML(BBI->BB->getName().str()) << " </font></td></tr>\n";
+ 
+   bool isFunctionHeader = (!L) && (BBI->BB == &(F.getEntryBlock()));
+ 
+@@ -529,7 +540,7 @@ void IntegrationAttempt::describeBlockAsDOT(ShadowBBInvar* BBI, ShadowBB* BB, co
+ 
+     Out << "<tr>\n";
+     unsigned i = 0;
+-    for(succ_const_iterator SI = succ_begin(const_cast<const BasicBlock*>(BBI->BB)), SE = succ_end(const_cast<const BasicBlock*>(BBI->BB)); SI != SE; ++SI, ++i) {
++    for(const_succ_iterator SI = succ_begin(const_cast<const BasicBlock*>(BBI->BB)), SE = succ_end(const_cast<const BasicBlock*>(BBI->BB)); SI != SE; ++SI, ++i) {
+       Out << "<td port=\"s" << i << "\" border=\"1\">" << DOTGraphTraits<const Function*>::getEdgeSourceLabel(BBI->BB, SI) << "</td>\n";
+     }
+     Out << "</tr>\n";
+@@ -612,7 +623,7 @@ void IntegrationAttempt::describeLoopAsDOT(const ShadowLoopInvar* DescribeL, uin
+ 
+   ShadowBBInvar* HeaderBBI = getBBInvar(headerIdx);
+ 
+-  Out << "subgraph \"cluster_" << DOT::EscapeString(HeaderBBI->BB->getName()) << "\" {";
++  Out << "subgraph \"cluster_" << escapeDOT(HeaderBBI->BB->getName().str()) << "\" {";
+   
+   bool loopIsIgnored = pass->shouldIgnoreLoop(&F, getBBInvar(DescribeL->headerIdx)->BB);
+   bool loopExplored = false;
+@@ -691,7 +702,7 @@ void IntegrationAttempt::describeLoopAsDOT(const ShadowLoopInvar* DescribeL, uin
+ 
+   }
+ 						     
+-  Out << "label = \"Loop " << DOT::EscapeString(HeaderBBI->BB->getName()) << " (";
++  Out << "label = \"Loop " << escapeDOT(HeaderBBI->BB->getName().str()) << " (";
+ 
+   if(loopIsIgnored) {
+ 
+@@ -775,7 +786,7 @@ void IntegrationAttempt::saveDOT2(bool brief) {
+   std::string filename;
+   getSavedDotName(brief, filename);
+   std::error_code error;
+-  raw_fd_ostream RFO(filename.c_str(), error, sys::fs::F_None);
++  raw_fd_ostream RFO(filename.c_str(), error, sys::fs::OF_None);
+ 
+   if(error) {
+ 
+@@ -831,7 +842,7 @@ void IntegrationAttempt::describeAsDOT(raw_ostream& Out, std::string& othername,
+   std::string escapedName;
+   raw_string_ostream RSO(escapedName);
+   printHeader(RSO);
+-  Out << "digraph \"Toplevel\" {\n\tlabel = \"" << DOT::EscapeString(RSO.str()) << "\"\n";
++  Out << "digraph \"Toplevel\" {\n\tlabel = \"" << escapeDOT(RSO.str()) << "\"\n";
+ 
+   describeScopeAsDOT(L, 0, Out, brief, 0);
+ 
+@@ -869,7 +880,7 @@ void IntegrationAttempt::describeTreeAsDOT(std::string path) {
+   std::string graphPath = getGraphPath(path);
+ 
+   std::error_code error;
+-  raw_fd_ostream os(graphPath.c_str(), error, sys::fs::F_None);
++  raw_fd_ostream os(graphPath.c_str(), error, sys::fs::OF_None);
+ 
+   if(error) {
+ 
+diff --git a/main/DSE.cpp b/main/DSE.cpp
+index 70560a8..325fa26 100644
+--- a/main/DSE.cpp
++++ b/main/DSE.cpp
+@@ -131,7 +131,7 @@ void llvm::DeleteDeadInstruction(Instruction *I) {
+       }
+       else if(Constant* C = dyn_cast<Constant>(Op)) {
+ 
+-	if(GlobalVariable* GV = dyn_cast_or_null<GlobalVariable>(GetUnderlyingObject(C, *GlobalTD))) {
++	if(GlobalVariable* GV = dyn_cast_or_null<GlobalVariable>(getUnderlyingObject(C))) {
+ 	  
+ 	  GV->removeDeadConstantUsers();
+ 	  if(GV->use_empty() && GV->isDiscardableIfUnused())
+diff --git a/main/Eval.cpp b/main/Eval.cpp
+index cee66c6..bf7cb5e 100644
+--- a/main/Eval.cpp
++++ b/main/Eval.cpp
+@@ -900,7 +900,7 @@ unsigned IntegrationAttempt::getAlignment(ShadowValue V) {
+ 	Align = pass->getMallocAlignment();
+       else if(AD->allocValue.isGV()) {
+ 	GlobalValue* GV = cast<GlobalValue>(AD->allocValue.getGV()->G);
+-	Align = GV->getAlignment();
++	Align = cast<GlobalVariable>(GV)->getAlign().valueOrOne().value();
+       }
+ 
+     }
+@@ -908,7 +908,7 @@ unsigned IntegrationAttempt::getAlignment(ShadowValue V) {
+ 	  
+       // Alloca instructions are never committed when in scope.
+       AllocaInst* AI = cast_inst<AllocaInst>(AD->allocValue.getInst());
+-      Align = AI->getAlignment();
++      Align = AI->getAlign().value();
+ 	  
+     }
+ 
+@@ -1308,7 +1308,7 @@ bool IntegrationAttempt::tryFoldBitwiseOp(ShadowInstruction* SI, std::pair<ValSe
+ 
+ static Constant* tryCastTo(Constant* C, Type* Ty) {
+ 
+-  if(!CastInst::isCastable(C->getType(), Ty))
++  if(!CastInst::castIsValid(CastInst::getCastOpcode(C, false, Ty, false), C->getType(), Ty))
+     return 0;
+ 
+   Instruction::CastOps Op = CastInst::getCastOpcode(C, false, Ty, false);
+@@ -2186,7 +2186,7 @@ bool IntegrationAttempt::tryEvaluateMultiInst(ShadowInstruction* SI, ImprovedVal
+ 	NewIV = NewIVS;
+ 	Constant* PVConst = PVToConst(PV, resSize, SI->invar->I->getContext());
+ 
+-	Constant* MaskedConst = ConstantExpr::getAnd(PVConst, MaskC);
++	Constant* MaskedConst = ConstantExpr::get(Instruction::And, PVConst, MaskC);
+ 	if(ConstantExpr* MaskedCE = dyn_cast<ConstantExpr>(MaskedConst))
+ 	    MaskedConst = ConstantFoldConstant(MaskedCE, *GlobalTD);
+ 
+diff --git a/main/IntConstFold.cpp b/main/IntConstFold.cpp
+index 301311a..3c7e343 100644
+--- a/main/IntConstFold.cpp
++++ b/main/IntConstFold.cpp
+@@ -67,7 +67,7 @@ bool llvm::IHPFoldIntOp(ShadowInstruction* SI, std::pair<ValSetType, ImprovedVal
+       break;
+     case Instruction::SDiv:
+       assert(C2V != 0 && "Div by zero not handled yet");
+-      if (C2V.isAllOnesValue() && C1V.isMinSignedValue())
++      if (C2V.isAllOnes() && C1V.isMinSignedValue())
+ 	Improved = ImprovedVal(ShadowValue(UndefValue::get(SI->getType())));   // MIN_INT / -1 -> undef
+       else
+ 	Improved = ImprovedVal(ShadowValue::getInt(SI->getType(), C1V.sdiv(C2V).getLimitedValue()));
+@@ -78,7 +78,7 @@ bool llvm::IHPFoldIntOp(ShadowInstruction* SI, std::pair<ValSetType, ImprovedVal
+       break;
+     case Instruction::SRem:
+       assert(C2V != 0 && "Div by zero not handled yet");
+-      if (C2V.isAllOnesValue() && C1V.isMinSignedValue())
++      if (C2V.isAllOnes() && C1V.isMinSignedValue())
+ 	Improved = ImprovedVal(ShadowValue(UndefValue::get(SI->getType())));   // MIN_INT % -1 -> undef
+       else
+ 	Improved = ImprovedVal(ShadowValue::getInt(SI->getType(), C1V.srem(C2V).getLimitedValue()));
+diff --git a/main/IntegratorShared.cpp b/main/IntegratorShared.cpp
+index 55e9753..a59bdab 100644
+--- a/main/IntegratorShared.cpp
++++ b/main/IntegratorShared.cpp
+@@ -195,7 +195,7 @@ std::pair<ValSetType, ImprovedVal> llvm::getValPB(Value* V) {
+ 	if(!Op1.second.V.isGV())
+ 	  break;
+ 
+-	uint64_t GlobalAlign = Op1.second.V.u.GV->G->getAlignment();
++	uint64_t GlobalAlign = cast<GlobalVariable>(Op1.second.V.u.GV->G)->getAlign().valueOrOne().value();
+ 	if(GlobalAlign == 0 || GlobalAlign == 1)
+ 	  break;
+ 
+diff --git a/main/LLIO.cpp b/main/LLIO.cpp
+index 1a9bc3e..4ecb8dc 100644
+--- a/main/LLIO.cpp
++++ b/main/LLIO.cpp
+@@ -110,7 +110,7 @@ void LLPEAnalysisPass::writeLliowdConfig() {
+   else {
+ 
+     std::error_code openerror;
+-    Fdp.reset(new raw_fd_ostream(llioConfigFile.c_str(), openerror, sys::fs::F_None));
++    Fdp.reset(new raw_fd_ostream(llioConfigFile.c_str(), openerror, sys::fs::OF_None));
+     if(openerror) {
+ 
+       errs() << "Failed to open " << llioConfigFile << ", using stdout: " << openerror.message() << "\n";
+diff --git a/main/LoadForward.cpp b/main/LoadForward.cpp
+index 6c04e71..48c38b1 100644
+--- a/main/LoadForward.cpp
++++ b/main/LoadForward.cpp
+@@ -3209,7 +3209,7 @@ void llvm::executeUnexpandedCall(ShadowInstruction* SI) {
+ 
+   InlineAsm* ASM;
+   if(inst_is<CallInst>(SI) && 
+-     (ASM = dyn_cast_or_null<InlineAsm>(cast<CallInst>(SI->invar->I)->getCalledValue())) && 
++     (ASM = dyn_cast_or_null<InlineAsm>(cast<CallInst>(SI->invar->I)->getCalledOperand())) && 
+      ((!ASM->hasSideEffects()) || ASM->getAsmString().size() == 0)) {
+ 
+     clobbersMemory = false;
+diff --git a/main/Misc.cpp b/main/Misc.cpp
+index e2cd76e..0b8a617 100644
+--- a/main/Misc.cpp
++++ b/main/Misc.cpp
+@@ -171,7 +171,7 @@ void PeelAttempt::printHeader(raw_ostream& OS) const {
+ 
+ std::string IntegrationAttempt::getFunctionName() {
+ 
+-  return F.getName();
++  return F.getName().str();
+ 
+ }
+ 
+@@ -393,7 +393,7 @@ std::string PeelAttempt::getLName() const {
+ }
+ 
+ std::string PeelIteration::getLName() const {
+-  return getBBInvar(L->headerIdx)->BB->getName();
++  return getBBInvar(L->headerIdx)->BB->getName().str();
+ }
+ 
+ bool llvm::IHPSaveDOTFiles = true;
+diff --git a/main/PostCommit.cpp b/main/PostCommit.cpp
+index e015cd5..f7dc789 100644
+--- a/main/PostCommit.cpp
++++ b/main/PostCommit.cpp
+@@ -267,7 +267,7 @@ void InlineAttempt::postCommitOptimise() {
+       createTopOrderingFrom(firstBlock, Ordered, Visited, 0, 0);
+       std::reverse(Ordered.begin(), Ordered.end());
+ 
+-      Function::BasicBlockListType& BBL = CommitF->getBasicBlockList();
++      
+ 
+       Function::iterator fit = CommitF->begin();
+       for(std::vector<BasicBlock*>::iterator it = Ordered.begin(), itend = Ordered.end(); it != itend; ++it) {
+@@ -276,7 +276,7 @@ void InlineAttempt::postCommitOptimise() {
+ 	// or else fit is already in the right place, leave it and insert before its successor.
+ 
+ 	if(fit == CommitF->end() || (&*fit) != (*it))
+-	  BBL.splice(fit, BBL, *it);
++	  CommitF->splice(fit, CommitF, (*it)->getIterator());
+ 	else
+ 	  ++fit;
+ 
+diff --git a/main/Save.cpp b/main/Save.cpp
+index a94840e..76e661f 100644
+--- a/main/Save.cpp
++++ b/main/Save.cpp
+@@ -198,10 +198,10 @@ Function* llvm::cloneEmptyFunction(Function* F, GlobalValue::LinkageTypes LT, co
+ 
+     auto attrs = NewF->getAttributes();
+ 
+-    attrs = attrs.removeAttribute(F->getContext(), AttributeList::ReturnIndex, Attribute::ZExt);
+-    attrs = attrs.removeAttribute(F->getContext(), AttributeList::ReturnIndex, Attribute::SExt);
++    attrs = attrs.removeAttribute(F->getContext(), AttributeList::ReturnIndex, Attribute::getNameFromAttrKind(Attribute::ZExt));
++    attrs = attrs.removeAttribute(F->getContext(), AttributeList::ReturnIndex, Attribute::getNameFromAttrKind(Attribute::SExt));
+     if(NewFType->getNumParams() != 0)
+-      attrs = attrs.removeAttribute(F->getContext(), 1, Attribute::StructRet);
++      attrs = attrs.removeAttribute(F->getContext(), 1, Attribute::getNameFromAttrKind(Attribute::StructRet));
+ 
+     NewF->setAttributes(attrs);
+ 
+@@ -260,7 +260,7 @@ BasicBlock* IntegrationAttempt::createBasicBlock(LLVMContext& Ctx, const Twine&
+   }
+   else if(isEntryBlock) {
+     
+-    AddF->getBasicBlockList().push_front(newBlock);
++    AddF->insert(AddF->begin(), newBlock);
+ 
+   }
+ 
+@@ -784,7 +784,7 @@ ShadowBB* IntegrationAttempt::getBBFalling(ShadowBBInvar* BBI) {
+ // Synthesise an appropriate constexpr-cast.
+ Constant* llvm::getConstAsType(Constant* C, Type* Ty) {
+ 
+-  release_assert(CastInst::isCastable(C->getType(), Ty) && "Bad cast in commit stage");
++  release_assert(CastInst::castIsValid(CastInst::getCastOpcode(C, false, Ty, false), C->getType(), Ty) && "Bad cast in commit stage");
+   Instruction::CastOps Op = CastInst::getCastOpcode(C, false, Ty, false);
+   return ConstantExpr::getCast(Op, C, Ty);
+ 
+@@ -799,7 +799,7 @@ Value* llvm::getValAsType(Value* V, Type* Ty, Instruction* insertBefore) {
+   if(isa<Constant>(V))
+     return getConstAsType(cast<Constant>(V), Ty);
+ 
+-  release_assert(CastInst::isCastable(V->getType(), Ty) && "Bad cast in commit stage");
++  release_assert(CastInst::castIsValid(CastInst::getCastOpcode(V, false, Ty, false), V->getType(), Ty) && "Bad cast in commit stage");
+   Instruction::CastOps Op = CastInst::getCastOpcode(V, false, Ty, false);
+   return CastInst::Create(Op, V, Ty, "speccast", insertBefore);
+ 
+@@ -813,7 +813,7 @@ Value* llvm::getValAsType(Value* V, Type* Ty, BasicBlock* insertAtEnd) {
+   if(isa<Constant>(V))
+     return getConstAsType(cast<Constant>(V), Ty);
+ 
+-  release_assert(CastInst::isCastable(V->getType(), Ty) && "Bad cast in commit stage");
++  release_assert(CastInst::castIsValid(CastInst::getCastOpcode(V, false, Ty, false), V->getType(), Ty) && "Bad cast in commit stage");
+   Instruction::CastOps Op = CastInst::getCastOpcode(V, false, Ty, false);
+   return CastInst::Create(Op, V, Ty, VerboseNames ? "speccast" : "", insertAtEnd);
+ 
+@@ -986,7 +986,7 @@ Value* IntegrationAttempt::getCommittedValueOrBlock(ShadowInstruction* I, uint32
+ 
+ 	Instruction* NewLPI = LPI->clone();
+ 	// No remapping necessary, as LP arg is just a constant pointer to a personality function
+-	UBB->getInstList().push_back(NewLPI);
++	NewLPI->insertInto(UBB, UBB->end());
+ 
+       }
+ 	
+@@ -1183,7 +1183,7 @@ void IntegrationAttempt::emitTerminator(ShadowBB* BB, ShadowInstruction* I, Basi
+     SmallVector<std::pair<ConstantInt*, BasicBlock*>, 1> breakSuccessors;
+ 
+     Instruction* newTerm = I->invar->I->clone();
+-    emitBB->getInstList().push_back(newTerm);
++    newTerm->insertInto(emitBB, emitBB->end());
+ 
+     BasicBlock* defaultSwitchTarget = 0;
+     
+@@ -1306,7 +1306,7 @@ static void emitSeekTo(Value* FD, uint64_t Offset, BasicBlock* emitBB) {
+ 
+   Value* CallArgs[] = { FD, NewOffset, SeekSet };
+ 
+-  CallInst* SeekC = CallInst::Create(SeekFn, ArrayRef<Value*>(CallArgs, 3), "", emitBB);
++  CallInst* SeekC = CallInst::Create(FunctionCallee(cast<Function>(SeekFn)->getFunctionType(), SeekFn), ArrayRef<Value*>(CallArgs, 3), "", emitBB);
+   if(Function* SeekF = dyn_cast<Function>(SeekFn))
+     SeekC->setCallingConv(SeekF->getCallingConv());
+ 
+@@ -1362,11 +1362,11 @@ bool IntegrationAttempt::emitVFSCall(ShadowBB* BB, ShadowInstruction* I, SmallVe
+ 	  Value *MemCmpFn = cast<Constant>(F.getParent()->getOrInsertFunction("memcmp", GInt32, GInt8Ptr, GInt8Ptr, GInt64, (Type*)0).getCallee());
+ 	  
+ 	  Value *CallArgs[] = { readBuffer, checkBuffer, MemcmpSize };
+-	  Instruction* ReadMemcmp = CallInst::Create(MemCmpFn, ArrayRef<Value*>(CallArgs, 3), "", emitBB);
++	  Instruction* ReadMemcmp = CallInst::Create(FunctionCallee(cast<Function>(MemCmpFn)->getFunctionType(), MemCmpFn), ArrayRef<Value*>(CallArgs, 3), "", emitBB);
+ 	  // CheckTest must be true on failure, so we test memcmp(...) != 0
+ 	  
+ 	  Constant* Zero32 = Constant::getNullValue(GInt32);
+-	  CheckTest = new ICmpInst(*emitBB, CmpInst::ICMP_NE, ReadMemcmp, Zero32);
++	  CheckTest = new ICmpInst(emitBB->end(), CmpInst::ICMP_NE, ReadMemcmp, Zero32);
+ 
+ 	  DenseMap<ShadowInstruction*, TrackedStore*>::iterator findit = pass->trackedStores.find(I);
+ 	  if(findit != pass->trackedStores.end()) {
+@@ -1382,10 +1382,10 @@ bool IntegrationAttempt::emitVFSCall(ShadowBB* BB, ShadowInstruction* I, SmallVe
+ 	  // Emit a check that file specialisations are still admissible:
+ 	  Type* Int32Ty = IntegerType::get(Context, 32);
+ 	  Constant* CheckFn = cast<Constant>(F.getParent()->getOrInsertFunction("lliowd_ok", Int32Ty).getCallee());
+-	  Value* CheckResult = CallInst::Create(CheckFn, ArrayRef<Value*>(), "readcheck", emitBB);
++	  Value* CheckResult = CallInst::Create(FunctionCallee(cast<Function>(CheckFn)->getFunctionType(), CheckFn), ArrayRef<Value*>(), "readcheck", emitBB);
+       
+ 	  Constant* Zero32 = Constant::getNullValue(Int32Ty);
+-	  CheckTest = new ICmpInst(*emitBB, CmpInst::ICMP_EQ, CheckResult, Zero32);
++	  CheckTest = new ICmpInst(emitBB->end(), CmpInst::ICMP_EQ, CheckResult, Zero32);
+ 
+ 	  // Seek to the right position in the break block, so that unspecialised
+ 	  // code finds the file pointer where it expects to.
+@@ -1455,11 +1455,11 @@ bool IntegrationAttempt::emitVFSCall(ShadowBB* BB, ShadowInstruction* I, SmallVe
+ 	GlobalVariable *ArrayGlobal = getFileBytesGlobal(it->second);
+ 
+ 	Type* Int64Ty = IntegerType::get(Context, 64);
+-	Type* VoidPtrTy = Type::getInt8PtrTy(Context);
++	Type* VoidPtrTy = PointerType::get(Context, 0);
+ 
+ 	Constant* ZeroIdx = ConstantInt::get(Int64Ty, 0);
+ 	Constant* Idxs[2] = {ZeroIdx, ZeroIdx};
+-	Constant* CopySource = ConstantExpr::getGetElementPtr(0, ArrayGlobal, Idxs, 2);
++	Constant* CopySource = ConstantExpr::getGetElementPtr(ArrayGlobal->getValueType(), ArrayGlobal, Idxs, GEPNoWrapFlags::none());
+       
+ 	Constant* MemcpySize = ConstantInt::get(Int64Ty, it->second.readSize);
+ 
+@@ -1477,7 +1477,7 @@ bool IntegrationAttempt::emitVFSCall(ShadowBB* BB, ShadowInstruction* I, SmallVe
+ 	  ConstantInt::get(Type::getInt1Ty(Context), 0)
+ 	};
+ 	
+-	Instruction* ReadMemcpy = CallInst::Create(MemCpyFn, ArrayRef<Value*>(CallArgs, 5), "", emitBB);
++	Instruction* ReadMemcpy = CallInst::Create(FunctionCallee(MemCpyFn->getFunctionType(), MemCpyFn), ArrayRef<Value*>(CallArgs, 5), "", emitBB);
+ 
+ 	DenseMap<ShadowInstruction*, TrackedStore*>::iterator findit = pass->trackedStores.find(I);
+ 	if(findit != pass->trackedStores.end()) {
+@@ -1527,10 +1527,10 @@ bool IntegrationAttempt::emitVFSCall(ShadowBB* BB, ShadowInstruction* I, SmallVe
+     // Emit an lliowd_ok check, and if it fails branch to the real stat instruction.
+     Type* Int32Ty = IntegerType::get(Context, 32);
+     Constant* CheckFn = cast<Constant>(F.getParent()->getOrInsertFunction("lliowd_ok", Int32Ty).getCallee());
+-    Value* CheckResult = CallInst::Create(CheckFn, ArrayRef<Value*>(), VerboseNames ? "readcheck" : "", emitBB);
++    Value* CheckResult = CallInst::Create(FunctionCallee(cast<Function>(CheckFn)->getFunctionType(), CheckFn), ArrayRef<Value*>(), VerboseNames ? "readcheck" : "", emitBB);
+ 	
+     Constant* Zero32 = Constant::getNullValue(Int32Ty);
+-    Value* CheckTest = new ICmpInst(*emitBB, CmpInst::ICMP_EQ, CheckResult, Zero32);
++    Value* CheckTest = new ICmpInst(emitBB->end(), CmpInst::ICMP_EQ, CheckResult, Zero32);
+ 
+     BasicBlock* failTarget = getFunctionRoot()->getSubBlockForInst(BB->invar->idx, I->invar->idx);
+ 
+@@ -1701,7 +1701,7 @@ void IntegrationAttempt::emitCall(ShadowBB* BB, ShadowInstruction* I, SmallVecto
+ 
+ 	  // A normal call or an invoke that cannot throw.
+ 	  
+-	  NewI = CallInst::Create(IA->CommitF, Args, "", emitBB);
++	  NewI = CallInst::Create(FunctionCallee(IA->CommitF->getFunctionType(), IA->CommitF), Args, "", emitBB);
+ 
+ 	  if(inst_is<InvokeInst>(I)) {
+ 	    // Invoke that becomes a call because it cannot throw
+@@ -1806,14 +1806,14 @@ void IntegrationAttempt::emitCall(ShadowBB* BB, ShadowInstruction* I, SmallVecto
+ 	  BasicBlock* FunctionEntry = IA->getCommittedEntryBlock();
+ 	  BasicBlock* FunctionPred = FunctionEntry->getSinglePredecessor();
+ 	  release_assert(FunctionPred && "No unique entry to inlined function?");
+-	  CallInst* SavedPtr = CallInst::Create(StackSave, VerboseNames ? "savedstack" : "", FunctionPred->getTerminator());
++	  CallInst* SavedPtr = CallInst::Create(FunctionCallee(cast<Function>(StackSave)->getFunctionType(), StackSave), VerboseNames ? "savedstack" : "", FunctionPred->getTerminator());
+ 
+ 	  // Restore on successful return
+-	  CallInst::Create(StackRestore, SavedPtr, "", IA->returnBlock);
++	  CallInst::Create(FunctionCallee(cast<Function>(StackRestore)->getFunctionType(), StackRestore), { SavedPtr }, "", IA->returnBlock);
+ 
+ 	  // Restore on failed 
+ 	  if(IA->failedReturnBlock) {
+-	    CallInst::Create(StackRestore, SavedPtr, "", IA->failedReturnBlock->getFirstNonPHI());
++	    CallInst::Create(FunctionCallee(cast<Function>(StackRestore)->getFunctionType(), StackRestore), { SavedPtr }, "", IA->failedReturnBlock->getFirstNonPHIIt());
+ 	    (*getFunctionRoot()->failedBlockMap)[SavedPtr] = SavedPtr;
+ 	  }
+ 
+@@ -1931,7 +1931,7 @@ Instruction* IntegrationAttempt::emitInst(ShadowBB* BB, ShadowInstruction* I, Ba
+   // Clone all attributes:
+   Instruction* newI = I->invar->I->clone();
+   I->committedVal = newI;
+-  emitBB->getInstList().push_back(cast<Instruction>(newI));
++  cast<Instruction>(newI)->insertInto(emitBB, emitBB->end());
+ 
+   if(isa<AllocaInst>(newI))
+     getFunctionRoot()->emittedAlloca = true;
+@@ -2027,7 +2027,7 @@ Instruction* IntegrationAttempt::emitInst(ShadowBB* BB, ShadowInstruction* I, Ba
+ // Build a constexpr for (targetType)(((char*)GV) + Offset)
+ Constant* llvm::getGVOffset(Constant* GV, int64_t Offset, Type* targetType) {
+ 
+-  Type* Int8Ptr = Type::getInt8PtrTy(GV->getContext());
++  Type* Int8Ptr = PointerType::get(GV->getContext(), 0);
+   Constant* CastGV;
+   
+   if(Offset != 0 && GV->getType() != Int8Ptr)
+@@ -2126,7 +2126,7 @@ bool IntegrationAttempt::synthCommittedPointer(ShadowValue* I, Type* targetType,
+   ShadowValue Base = IV.V;
+   int64_t Offset = IV.Offset;
+   
+-  Type* Int8Ptr = Type::getInt8PtrTy(emitBB->getContext());
++  Type* Int8Ptr = PointerType::get(emitBB->getContext(), 0);
+ 
+   if(Base.isGV()) {
+ 
+@@ -2167,11 +2167,11 @@ bool IntegrationAttempt::synthCommittedPointer(ShadowValue* I, Type* targetType,
+     SmallVector<Value*, 4> GEPIdxs;
+     Type* InTy = BaseI->getType();
+     release_assert(isa<PointerType>(InTy));
+-    InTy = cast<PointerType>(InTy)->getElementType();
++    InTy = Type::getInt8Ty(emitBB->getContext());
+     if(Type* ElTy = XXXFindElementAtOffset(InTy, Offset, GEPIdxs, GlobalTD)) {
+ 
+       Result = GetElementPtrInst::Create(ElTy, BaseI, GEPIdxs, VerboseNames ? "synthgep" : "", emitBB);
+-      if((!isa<PointerType>(targetType)) || ElTy != cast<PointerType>(targetType)->getElementType())
++      if((!isa<PointerType>(targetType)) || false)
+ 	Result = CastInst::CreatePointerCast(Result, targetType, VerboseNames ? "synthcastback" : "", emitBB);
+       return true;
+ 
+@@ -2279,7 +2279,7 @@ Value* IntegrationAttempt::trySynthVal(ShadowValue* I, Type* targetType, ValSetT
+ // Write a residual memcpy to emitBB.
+ static Instruction* emitMemcpyInst(Value* To, Value* From, uint64_t Size, BasicBlock* emitBB) {
+ 
+-  Type* BytePtr = Type::getInt8PtrTy(emitBB->getContext());
++  Type* BytePtr = PointerType::get(emitBB->getContext(), 0);
+   Type* Int64Ty = Type::getInt64Ty(emitBB->getContext());
+   Constant* MemcpySize = ConstantInt::get(Int64Ty, Size);
+ 
+@@ -2294,7 +2294,7 @@ static Instruction* emitMemcpyInst(Value* To, Value* From, uint64_t Size, BasicB
+     ConstantInt::get(Type::getInt1Ty(emitBB->getContext()), 0)
+   };
+ 	
+-  return CallInst::Create(MemCpyFn, ArrayRef<Value*>(CallArgs, 5), "", emitBB);
++  return CallInst::Create(FunctionCallee(MemCpyFn->getFunctionType(), MemCpyFn), ArrayRef<Value*>(CallArgs, 5), "", emitBB);
+ 
+ }
+ 
+@@ -2310,7 +2310,7 @@ void IntegrationAttempt::emitChunk(ShadowInstruction* I, BasicBlock* emitBB, Sma
+   if(chunkSize == 0)
+     return;
+ 
+-  Type* BytePtr = Type::getInt8PtrTy(emitBB->getContext());
++  Type* BytePtr = PointerType::get(emitBB->getContext(), 0);
+ 
+   // Create pointer that should be written through:
+   Type* targetType;
+@@ -2349,7 +2349,7 @@ void IntegrationAttempt::emitChunk(ShadowInstruction* I, BasicBlock* emitBB, Sma
+     else {
+ 
+       // Emit as simple store.
+-      release_assert(newVal->getType() == cast<PointerType>(targetPtrSynth->getType())->getElementType());
++      release_assert(newVal->getType()->isFirstClassType());
+       newInstructions.push_back(new StoreInst(newVal, targetPtrSynth, emitBB));
+ 
+     }
+@@ -2831,7 +2831,7 @@ void InlineAttempt::commitArgsAndInstructions() {
+ 
+       Type* Void = Type::getVoidTy(emitBB->specBlock->getContext());
+       Constant* WDInit = cast<Constant>(getGlobalModule()->getOrInsertFunction("lliowd_init", Void).getCallee());
+-      CallInst::Create(WDInit, ArrayRef<Value*>(), "", emitBB->specBlock);
++      CallInst::Create(FunctionCallee(cast<Function>(WDInit)->getFunctionType(), WDInit), ArrayRef<Value*>(), "", emitBB->specBlock);
+ 
+     }
+ 
+@@ -2866,7 +2866,7 @@ void InlineAttempt::commitArgsAndInstructions() {
+ 							DINode::FlagZero, DISubprogram::SPFlagDefinition);
+ 	DILexicalBlock* fakeBlock = DIB.createLexicalBlock(fakeFunction, fakeFile, 1, 0);
+ 	MDNode *Scope = fakeBlock->getScope();
+-	DebugLoc newFakeLoc = DebugLoc::get(fakeBlock->getLine(), fakeBlock->getColumn(), Scope, NULL);
++	DebugLoc newFakeLoc = DILocation::get(F.getContext(), fakeBlock->getLine(), fakeBlock->getColumn(), Scope);
+ 	  
+ 	pFakeLoc = &(pass->fakeDebugLocs[&F] = newFakeLoc);
+ 
+@@ -3366,7 +3366,7 @@ void LLPEAnalysisPass::commit() {
+ 
+       Type* Void = Type::getVoidTy(preludeBlock->getContext());
+       Constant* WDInit = cast<Constant>(getGlobalModule()->getOrInsertFunction("lliowd_init", Void).getCallee());
+-      CallInst::Create(WDInit, ArrayRef<Value*>(), "", &*it);
++      CallInst::Create(FunctionCallee(cast<Function>(WDInit)->getFunctionType(), WDInit), ArrayRef<Value*>(), "", &*it);
+ 
+     }
+ 
+@@ -3378,7 +3378,7 @@ void LLPEAnalysisPass::commit() {
+     postCommitStats();
+     
+     std::error_code error;
+-    raw_fd_ostream RFO(statsFile.c_str(), error, sys::fs::F_None);
++    raw_fd_ostream RFO(statsFile.c_str(), error, sys::fs::OF_None);
+     if(error)
+       errs() << "Failed to open " << statsFile << ": " << error.message() << "\n";
+     else
+diff --git a/main/SaveSplit.cpp b/main/SaveSplit.cpp
+index 45e3b72..2befd34 100644
+--- a/main/SaveSplit.cpp
++++ b/main/SaveSplit.cpp
+@@ -39,7 +39,7 @@ void llvm::patchReferences(std::vector<std::pair<WeakVH, uint32_t> >& Refs, Valu
+     I->setOperand(it->second, V);
+     // Note this would be unsafe if any of the patch recipients were listed more than
+     // once in patch lists.
+-    if(Value* V = SimplifyInstruction(I, *GlobalTD)) {
++    if(Value* V = simplifyInstruction(I, SimplifyQuery(*GlobalTD))) {
+       I->replaceAllUsesWith(V);
+       I->eraseFromParent();
+     }
+@@ -155,7 +155,7 @@ void llvm::forwardReferences(Value* Fwd, Module* M) {
+ 
+ 	}
+ 
+-	Instruction* Fwd = new LoadInst(NewGV, "", InsertBefore);
++	Instruction* Fwd = new LoadInst(NewGV->getValueType(), NewGV, "", InsertBefore);
+ 	replaceUses.push_back(std::make_pair(U, Fwd));
+ 
+       }
+@@ -425,23 +425,23 @@ void InlineAttempt::splitCommitHere() {
+   CommitF = cloneEmptyFunction(&F, LT, Name, hasFailedReturnPath() && !isRootMainCall());
+   firstFailedBlock = CommitF->end();
+ 
+-  Function::BasicBlockListType& BBL = CommitF->getBasicBlockList();
++  
+ 
+   // Add any already-committed blocks to the new function.
+   for(std::vector<BasicBlock*>::iterator it = CommitBlocks.begin(), 
+ 	itend = CommitBlocks.end(); it != itend; ++it) {
+ 
+-    BBL.push_back(*it);
++    CommitF->insert(CommitF->end(), *it);
+ 
+   }
+ 
+   for(std::vector<BasicBlock*>::iterator it = CommitFailedBlocks.begin(),
+ 	itend = CommitFailedBlocks.end(); it != itend; ++it) {
+ 
+-    BBL.push_back(*it);
++    Function::iterator Inserted = CommitF->insert(CommitF->end(), *it);
+ 
+     if(it == CommitFailedBlocks.begin())
+-      firstFailedBlock = Function::iterator(BBL.back());
++      firstFailedBlock = Inserted;
+ 
+   }
+ 
+diff --git a/main/Shadows.cpp b/main/Shadows.cpp
+index eb63be4..56dc4ca 100644
+--- a/main/Shadows.cpp
++++ b/main/Shadows.cpp
+@@ -213,7 +213,7 @@ void LLPEAnalysisPass::initShadowGlobals(Module& M, uint32_t extraSlots) {
+     heap.push_back(AllocData());
+     AllocData& AD = heap.back();
+     AD.allocIdx = heap.size() - 1;
+-    AD.storeSize = GlobalTD->getTypeStoreSize(it->getType()->getElementType());
++    AD.storeSize = GlobalTD->getTypeStoreSize(it->getValueType());
+     AD.isCommitted = true;
+     // This usually points to a malloc instruction -- here the global itself.
+     AD.allocValue = ShadowValue(&(shadowGlobals[i]));
+diff --git a/main/TopLevel.cpp b/main/TopLevel.cpp
+index 015a774..eabaf43 100644
+--- a/main/TopLevel.cpp
++++ b/main/TopLevel.cpp
+@@ -1,3 +1,6 @@
++#define _DARWIN_C_SOURCE
++#include <stdlib.h>
++extern "C" char *mkdtemp(char *);
+ //===-- TopLevel.cpp ------------------------------------------------------===//
+ //
+ //                                  LLPE
+@@ -464,9 +467,9 @@ bool LLPEAnalysisPass::runOnModule(Module& M) {
+ 
+   TD = &M.getDataLayout();
+   GlobalTD = TD;
+-  GlobalTLI = &getAnalysisIfAvailable<TargetLibraryInfoWrapperPass>()->getTLI();
++  GlobalTLI = M.empty() ? nullptr : &getAnalysisIfAvailable<TargetLibraryInfoWrapperPass>()->getTLI(*M.begin());
+   GlobalIHP = this;
+-  GInt8Ptr = Type::getInt8PtrTy(M.getContext());
++  GInt8Ptr = PointerType::get(M.getContext(), 0);
+   GInt8 = Type::getInt8Ty(M.getContext());
+   GInt16 = Type::getInt16Ty(M.getContext());
+   GInt32 = Type::getInt32Ty(M.getContext());
+@@ -582,13 +585,7 @@ bool LLPEAnalysisPass::runOnModule(Module& M) {
+ void LLPEAnalysisPass::getAnalysisUsage(AnalysisUsage &AU) const {
+   
+   AU.addRequired<LoopInfoWrapperPass>();
+-  const PassInfo* BAAInfo = lookupPassInfo(StringRef("basicaa"));
+-  if(!BAAInfo) {
+-    errs() << "Couldn't load Basic AA!";
+-  }
+-  else {
+-    AU.addRequiredID(BAAInfo->getTypeInfo());
+-  }
++  AU.addRequired<TargetLibraryInfoWrapperPass>();
+   //AU.setPreservesAll();
+   
+ }
+diff --git a/main/VFSCallModRef.cpp b/main/VFSCallModRef.cpp
+index f553d5e..4b89ad4 100644
+--- a/main/VFSCallModRef.cpp
++++ b/main/VFSCallModRef.cpp
+@@ -266,8 +266,7 @@ static const IHPLocationMRInfo* getIoctlLocDetails(ShadowValue CS) {
+     return 0;
+   
+   switch(ioctlCode) {
+-  case TCGETS:
+-    return TCGETSMR;
++
+   case FIONBIO:
+     return JustErrno;
+   default:
+diff --git a/main/VFSOps.cpp b/main/VFSOps.cpp
+index 142edde..3f73c57 100644
+--- a/main/VFSOps.cpp
++++ b/main/VFSOps.cpp
+@@ -66,7 +66,7 @@ bool IntegrationAttempt::getConstantString(ShadowValue Ptr, ShadowInstruction* S
+     GlobalVariable* GV = G->G;
+     if(GV->isConstant()) {
+ 
+-      Type* Int8Ptr = Type::getInt8PtrTy(GV->getContext());
++      Type* Int8Ptr = PointerType::get(GV->getContext(), 0);
+       Constant* QueryCE = getGVOffset(GV, StrOffset, Int8Ptr);
+ 
+       if(getConstantStringInfo(QueryCE, RResult)) {
+@@ -420,27 +420,27 @@ static uint32_t getFD(ShadowValue V) {
+ static AliasResult aliasesFD(ShadowValue V, ShadowInstruction* FD) {
+ 
+   if(V.isVal())
+-    return NoAlias;
++    return AliasResult::NoAlias;
+ 
+   ImprovedValSetSingle VPB;
+   if(!getImprovedValSetSingle(V, VPB))
+-    return MayAlias;
++    return AliasResult::MayAlias;
+ 
+   if(VPB.Overdef || VPB.Values.size() == 0)
+-    return MayAlias;
++    return AliasResult::MayAlias;
+ 
+   if(VPB.SetType != ValSetTypeFD)
+-    return NoAlias;
++    return AliasResult::NoAlias;
+ 
+   if(VPB.Values.size() == 1 && VPB.Values[0].V.getInst() == FD)
+-    return MustAlias;
++    return AliasResult::MustAlias;
+ 
+   for(uint32_t i = 0; i < VPB.Values.size(); ++i) {
+     if(VPB.Values[i].V.getInst() == FD)
+-      return MayAlias;
++      return AliasResult::MayAlias;
+   }
+ 
+-  return NoAlias;
++  return AliasResult::NoAlias;
+ 
+ }
+ 
+@@ -741,15 +741,15 @@ WalkInstructionResult IntegrationAttempt::isVfsCallUsingFD(ShadowInstruction* VF
+     ShadowValue readFD = VFSCall->getCallArgOperand(0);
+     
+     switch(aliasesFD(readFD, FD)) {
+-    case MayAlias:
++    case AliasResult::MayAlias:
+       LPDEBUG("Can't resolve VFS call because FD argument of " << itcache(VFSCall) << " is unresolved\n");
+       return WIRStopWholeWalk;
+-    case NoAlias:
++    case AliasResult::NoAlias:
+       LPDEBUG("Ignoring " << itcache(VFSCall) << " which references a different file\n");
+       return WIRContinue;
+-    case MustAlias:
++    case AliasResult::MustAlias:
+       return WIRStopThisPath;
+-    case PartialAlias:
++    case AliasResult::PartialAlias:
+       return WIRStopWholeWalk;
+     }
+     
+@@ -768,13 +768,13 @@ WalkInstructionResult IntegrationAttempt::isVfsCallUsingFD(ShadowInstruction* VF
+     ShadowValue seekFD = VFSCall->getCallArgOperand(0);
+     
+     switch(aliasesFD(seekFD, FD)) {
+-    case MayAlias:
++    case AliasResult::MayAlias:
+       return WIRStopWholeWalk;
+-    case NoAlias:
++    case AliasResult::NoAlias:
+       return WIRContinue;
+-    case MustAlias:
++    case AliasResult::MustAlias:
+       return WIRStopThisPath;
+-    case PartialAlias:
++    case AliasResult::PartialAlias:
+       return WIRStopWholeWalk;
+     }
+     
+diff --git a/utils/CMakeLists.txt b/utils/CMakeLists.txt
+index 5780983..c24b3b8 100644
+--- a/utils/CMakeLists.txt
++++ b/utils/CMakeLists.txt
+@@ -1,3 +1,6 @@
+ 
+ add_library(LLVMLLPEUtils MODULE NameBlocks.cpp DumpType.cpp)
++target_link_libraries(LLVMLLPEUtils LLVM)
+ 
++
++install(TARGETS LLVMLLPEUtils LIBRARY DESTINATION lib/llpe)
+diff --git a/utils/DumpType.cpp b/utils/DumpType.cpp
+index 0b1707a..58c43c3 100644
+--- a/utils/DumpType.cpp
++++ b/utils/DumpType.cpp
+@@ -67,7 +67,7 @@ bool DumpTypePass::runOnModule(Module &M) {
+   }
+ 
+   if(PrintName != "")
+-    Print = M.getTypeByName(PrintName);
++    Print = StructType::getTypeByName(M.getContext(), PrintName);
+   else {
+     GlobalValue* GV = M.getNamedValue(PrintGlobal);
+     if(!GV) {
+@@ -81,7 +81,7 @@ bool DumpTypePass::runOnModule(Module &M) {
+       exit(1);
+     }
+ 
+-    Print = dyn_cast<StructType>(PT->getElementType());
++    Print = dyn_cast<StructType>(cast<GlobalVariable>(GV)->getValueType());
+     if(!Print) {
+       errs() << "Global " << PrintGlobal << " doesn't point to a struct\n";
+       exit(1);
