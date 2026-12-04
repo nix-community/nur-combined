@@ -1,0 +1,36 @@
+--- a/scripts/launcher.ps1
++++ b/scripts/launcher.ps1
+@@ -2086,31 +2086,8 @@
+ (Find 'GitHubLink').Add_MouseLeftButtonUp({ Open-Url $Data.repo })
+ 
+ # ---------------------------------------------------------------- update check -------------------
+-# The newest release on GitHub, asked once in the background (nothing about this PC is sent).
+-
+-$script:Update = $null
+-$ps = [PowerShell]::Create()
+-$null = $ps.AddScript({
+-    try {
+-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+-        $r = Invoke-RestMethod -Uri 'https://api.github.com/repos/srmooon/sixmoon/releases/latest' -TimeoutSec 8 -Headers @{ 'User-Agent' = 'sixmoon-launcher' }
+-        return [string]$r.tag_name
+-    } catch { return '' }
+-})
+-$async = $ps.BeginInvoke()
+-$check = New-Object Windows.Threading.DispatcherTimer
+-$check.Interval = [TimeSpan]::FromMilliseconds(500)
+-$check.Add_Tick({
+-    if (-not $async.IsCompleted) { return }
+-    $this.Stop()
+-    try {
+-        $tag = [string](@($ps.EndInvoke($async)) | Select-Object -First 1)
+-        $have = [Version](([string]$Data.version) -replace '[^0-9.].*$', '')
+-        $new = [Version](($tag.TrimStart('v')) -replace '[^0-9.].*$', '')
+-        if ($tag -and $new -gt $have) { $script:Update = $tag; if ($script:Current -eq 'home') { Show-Page 'home' } }
+-    } catch {}
+-})
+-$check.Start()
++# The packaged build does not check GitHub for a newer release.
++$script:Update = $null
+ 
+ Show-Page 'home'
+ if ($Snapshot) {
