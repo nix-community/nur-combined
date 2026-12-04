@@ -1,0 +1,219 @@
+--- a/switchrecomp.py
++++ b/switchrecomp.py
+@@ -266,7 +266,8 @@
+ 
+ 
+ def runtime_path(target_win, backend):
+-    return os.path.join(HERE, 'bin', 'runtime_%s_%s%s' % ('win64' if target_win else 'linux', backend,
++    target = 'win64' if target_win else ('macos' if sys.platform == 'darwin' else 'linux')
++    return os.path.join(HERE, 'bin', 'runtime_%s_%s%s' % (target, backend,
+                                                            '.exe' if target_win else ''))
+ 
+ 
+@@ -299,7 +300,7 @@
+         h264_libs = [os.path.join(oh, 'libopenh264.a')]
+     h264 = all(os.path.isfile(lib) for lib in h264_libs) and backend in ('win32', 'x11', 'headless')
+     srcs += [os.path.join(RT, 'host1x.c')]
+-    if not target_win: srcs += [os.path.join(RT, 'glibc_compat.c')]   # runs on glibc 2.34+ (Ubuntu 22.04, Debian 12)
++    if not target_win and sys.platform != 'darwin': srcs += [os.path.join(RT, 'glibc_compat.c')]   # runs on glibc 2.34+ (Ubuntu 22.04, Debian 12)
+     # hwopus: libopus (BSD), same rule as OpenH264
+     op = os.path.join(RT, 'opus', 'win' if target_win else 'lin')
+     opus = os.path.isfile(os.path.join(op, 'libopus.a')) and backend in ('win32', 'x11', 'headless')
+@@ -323,12 +324,13 @@
+     if edenvk: cmd += evk_libs + (['-luuid', '-lole32', '-lshell32', '-lntdll'] if target_win else [])
+     if spvc or h264 or edenvk:
+         # static on Linux too, so the runtime doesn't depend on the libstdc++ version of the distro
+-        cmd += ['-lstdc++'] if target_win else ['-Wl,-Bstatic', '-lstdc++', '-Wl,-Bdynamic', '-static-libgcc']
++        cmd += ['-lstdc++'] if target_win or sys.platform == 'darwin' else ['-Wl,-Bstatic', '-lstdc++', '-Wl,-Bdynamic', '-static-libgcc']
+     if target_win:
+         cmd += ['-static', '-lgdi32', '-lwinmm', '-luser32', '-lopengl32', '-lcomdlg32', '-lshell32', '-mwindows' if backend == 'win32' else '-mconsole']
+         if backend == 'win32': cmd += ['-lmfplat', '-lmfreadwrite', '-lmfuuid', '-lole32']
+     else:
+-        cmd += ['-lpthread', '-ldl', '-lm', '-rdynamic']
++        cmd += ['-lpthread', '-lm']
++        if sys.platform != 'darwin': cmd += ['-ldl', '-rdynamic']
+         if backend == 'x11': cmd += ['-lX11', '-lGL']
+     err = run_cc(cmd, cc)
+     if err: raise SystemExit('Runtime build failed:\n' + err[-4000:])
+@@ -432,7 +434,7 @@
+     ap.add_argument('-O', default='2', help='optimization level (0-3)')
+     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
+     ap.add_argument('--chunk', type=int, default=30000, help='instructions per C file')
+-    ap.add_argument('--target', choices=['auto', 'win64', 'linux'], default='auto')
++    ap.add_argument('--target', choices=['auto', 'win64', 'linux', 'macos'], default='auto')
+     ap.add_argument('--backend', choices=['auto', 'win32', 'x11', 'headless'], default='auto')
+     ap.add_argument('--native', action='store_true', help='optimize for THIS processor (-march=native)')
+     ap.add_argument('--no-build', action='store_true', help='only generate the C code and copy the game data')
+@@ -444,7 +446,8 @@
+     a = ap.parse_args()
+     say = (lambda m: None) if a.quiet else (lambda m: print(m, flush=True))
+     target_win = a.target == 'win64' or (a.target == 'auto' and sys.platform.startswith('win'))
+-    backend = a.backend if a.backend != 'auto' else ('win32' if target_win else 'x11')
++    target_macos = a.target == 'macos' or (a.target == 'auto' and sys.platform == 'darwin')
++    backend = a.backend if a.backend != 'auto' else ('win32' if target_win else ('headless' if target_macos else 'x11'))
+     if a.build_runtime:
+         cc = find_cc(a.cc, target_win)
+         if not cc: raise SystemExit('C compiler not found: %s' % (a.cc or 'gcc'))
+@@ -478,7 +481,7 @@
+     os.makedirs(outdir, exist_ok=True)
+     base = os.path.join(outdir, title)
+     exe = base + ('.exe' if target_win else '')
+-    modout = base + ('_code.dll' if target_win else '_code.so')
++    modout = base + ('_code.dll' if target_win else ('_code.dylib' if sys.platform == 'darwin' else '_code.so'))
+ 
+     if not a.no_build: check_writable(exe, modout)
+     hints = []
+--- a/runtime/plat.c
++++ b/runtime/plat.c
+@@ -147,11 +147,16 @@
+    directly. An exe with high-entropy ASLR has nothing below 128 GB but two fixed Windows pages at 7ffe0000 and, now and
+    then, its main stack; when that's in the way this copy starts a new one and passes on its exit code. SWR_IDMEM=0/1 */
+ int plat_identity_early(void){
++#ifdef __APPLE__
++  return 0; /* The Vulkan identity mapping is Linux-specific; use the normal allocated address space. */
++#else
+   extern int g_identity_mem; const char* gb=getenv("SWR_GPU"); const char* id=getenv("SWR_IDMEM");
+   if(id? !atoi(id) : !(gb && !strcmp(gb,"nvn"))) return 0;
+   void* a=VirtualAlloc((void*)AS_BASE,0x7FFE0000ull-AS_BASE,MEM_RESERVE,PAGE_NOACCESS);
+   void* b=a? VirtualAlloc((void*)0x7FFF0000ull,AS_SIZE-0x7FFF0000ull,MEM_RESERVE,PAGE_NOACCESS) : NULL;
+-  if(a==(void*)AS_BASE && b==(void*)0x7FFF0000ull){ g_identity_mem=1; return 1; }
++  if(a==(void*)AS_BASE && b==(void*)0x7FFF0000ull){ g_identity_mem=1; return 1;
++#endif
++}
+   char tries[16]; DWORD n=GetEnvironmentVariableA("SWR_IDMEM_TRY",tries,sizeof tries); int t= n? atoi(tries) : 0;
+   if(t>=16) fatal("Could not reserve the game's addresses (below %llu GB) after %d tries.",(unsigned long long)(AS_SIZE>>30),t);
+   snprintf(tries,sizeof tries,"%d",t+1); SetEnvironmentVariableA("SWR_IDMEM_TRY",tries);
+@@ -454,7 +459,13 @@
+ 
+ void pm_unlock(PMutex* m){ pthread_mutex_unlock(&m->l); }
+ 
+-void pc_init(PCond* c){ pthread_condattr_t a; pthread_condattr_init(&a); pthread_condattr_setclock(&a,CLOCK_MONOTONIC); pthread_cond_init(&c->c,&a); }
++void pc_init(PCond* c){
++#ifdef __APPLE__
++  pthread_cond_init(&c->c,NULL);
++#else
++  pthread_condattr_t a; pthread_condattr_init(&a); pthread_condattr_setclock(&a,CLOCK_MONOTONIC); pthread_cond_init(&c->c,&a); pthread_condattr_destroy(&a);
++#endif
++}
+ 
+ void pc_signal(PCond* c){ pthread_cond_signal(&c->c); }
+ 
+@@ -462,7 +473,13 @@
+ 
+ int pc_wait(PCond* c, PMutex* m, i64 ns){
+   if(ns<0){ pthread_cond_wait(&c->c,&m->l); return 0; }
+-  struct timespec ts; clock_gettime(CLOCK_MONOTONIC,&ts); u64 t=(u64)ts.tv_sec*1000000000ull+ts.tv_nsec+(u64)ns;
++  struct timespec ts; clock_gettime(
++#ifdef __APPLE__
++    CLOCK_REALTIME
++#else
++    CLOCK_MONOTONIC
++#endif
++    ,&ts); u64 t=(u64)ts.tv_sec*1000000000ull+ts.tv_nsec+(u64)ns;
+   ts.tv_sec=t/1000000000ull; ts.tv_nsec=t%1000000000ull;
+   return pthread_cond_timedwait(&c->c,&m->l,&ts)==ETIMEDOUT; }
+ 
+@@ -505,6 +522,9 @@
+ /* renderer=vulkan (the NVN layer): the game's addresses become the host's. Linux keeps the exe and libraries far above
+    128 GB, so the range is normally free; MAP_FIXED_NOREPLACE never takes over a mapping that is there */
+ int plat_identity_early(void){
++#ifdef __APPLE__
++  return 0; /* The Vulkan identity mapping is Linux-specific; use the normal allocated address space. */
++#else
+   extern int g_identity_mem; const char* gb=getenv("SWR_GPU"); const char* id=getenv("SWR_IDMEM");
+   if(id? !atoi(id) : !(gb && !strcmp(gb,"nvn"))) return 0;
+   void* a=mmap((void*)AS_BASE,AS_SIZE-AS_BASE,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE|MAP_FIXED_NOREPLACE,-1,0);
+@@ -514,7 +534,9 @@
+   { void* z=mmap((void*)0,0x10000,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0);
+     if(z!=(void*)0){ if(z!=MAP_FAILED) munmap(z,0x10000); WARN("memory: page 0 can't be mapped (vm.mmap_min_addr is not 0): a game that reads through a NULL pointer will crash; run  sudo sysctl vm.mmap_min_addr=0  to allow it\n"); }
+     else LOG("memory: page 0 mapped (NULL reads give 0)\n"); }
+-  g_identity_mem=1; return 1; }
++  g_identity_mem=1; return 1;
++#endif
++}
+ 
+ void plat_vm_decommit(u8* p, u64 size){ madvise(p,size,MADV_DONTNEED); mprotect(p,size,PROT_NONE); }
+ 
+@@ -566,7 +588,9 @@
+     siglongjmp(*b,1); }
+   extern void crash_report(void* host_pc, void* fault_addr, int sig);
+   void* pc=NULL;
+-#if defined(__x86_64__)
++#if defined(__APPLE__)
++  (void)uc_;
++#elif defined(__x86_64__)
+   #include <ucontext.h>
+   ucontext_t* uc=(ucontext_t*)uc_; pc=(void*)uc->uc_mcontext.gregs[REG_RIP];
+ #elif defined(__aarch64__)
+@@ -607,8 +631,9 @@
+ /* thread sampling on Linux (the stall report shows where a busy thread runs): the thread gets SIGPROF and its
+    handler copies the interrupted pc out of the signal context */
+ #include <pthread.h>
+-#include <ucontext.h>
+ #include <dlfcn.h>
++#ifndef __APPLE__
++#include <ucontext.h>
+ #include <semaphore.h>
+ typedef struct { pthread_t t; } HostThread;
+ static volatile u64 g_samp_pc; static sem_t g_samp_sem; static int g_samp_init; static pthread_mutex_t g_samp_lk=PTHREAD_MUTEX_INITIALIZER;
+@@ -633,6 +658,11 @@
+     if(!sem_timedwait(&g_samp_sem,&ts)){ *pc=g_samp_pc; ok= g_samp_pc!=0; } }
+   pthread_mutex_unlock(&g_samp_lk); return ok; }
+ 
++#else
++void* plat_thread_self(void){ return NULL; }
++void plat_thread_forget(void* h){ (void)h; }
++int plat_thread_pc(void* h, u64* pc){ (void)h; (void)pc; return 0; }
++#endif
+ int plat_addr_module(u64 a, char* name, int n, u64* off){ Dl_info di; if(!dladdr((void*)(uintptr_t)a,&di) || !di.dli_fname) return 0;
+   const char* b=strrchr(di.dli_fname,'/'); snprintf(name,n,"%s%s%s",b? b+1 : di.dli_fname,di.dli_sname? ":" : "",di.dli_sname? di.dli_sname : "");
+   *off= di.dli_saddr? a-(u64)(uintptr_t)di.dli_saddr : a-(u64)(uintptr_t)di.dli_fbase; return 1; }
+--- a/runtime/nvn_glue.c
++++ b/runtime/nvn_glue.c
+@@ -59,5 +59,11 @@
+     *q=c; } }
+ #ifndef _WIN32
+ #include <pthread.h>
+-void plat_thread_name(const char* n){ char b[16]; snprintf(b,sizeof b,"%s",n? n : ""); pthread_setname_np(pthread_self(),b); }
++void plat_thread_name(const char* n){ char b[16]; snprintf(b,sizeof b,"%s",n? n : "");
++#ifdef __APPLE__
++  pthread_setname_np(b);
++#else
++  pthread_setname_np(pthread_self(),b);
+ #endif
++}
++#endif
+--- a/runtime/main.c
++++ b/runtime/main.c
+@@ -366,7 +366,7 @@
+ 
+ /* ============================================================ code module */
+ typedef const SwrModule* (*ModFn)(void);
+-#if !defined(_WIN32)
++#if !defined(_WIN32) && !defined(__APPLE__)
+ __attribute__((weak)) const SwrModule* swr_module_static(void);
+ #else
+ const SwrModule* swr_module_static(void) __attribute__((weak));
+@@ -374,13 +374,21 @@
+ int g_code_tcc;
+ 
+ static int load_code(void){
++#if !defined(__APPLE__)
+   if(swr_module_static){ g_mod=swr_module_static(); return g_mod? 0 : -1; }
++#endif
+   char p[1200];
+ #if defined(_WIN32)
+   snprintf(p,sizeof p,"%s%s_code.dll",g_exedir,g_exename);
+ #else
+-  snprintf(p,sizeof p,"%s%s_code.so",g_exedir,g_exename);
++  snprintf(p,sizeof p,"%s%s_code%s",g_exedir,g_exename,
++#ifdef __APPLE__
++    ".dylib"
++#else
++    ".so"
+ #endif
++  );
++#endif
+   void* h=plat_dl_open(p);
+   if(!h){
+ #if !defined(_WIN32)
