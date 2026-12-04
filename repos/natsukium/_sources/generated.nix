@@ -58,17 +58,6 @@
     };
     date = "2026-10-30";
   };
-  playwright-cli = {
-    pname = "playwright-cli";
-    version = "v0.1.25";
-    src = fetchFromGitHub {
-      owner = "microsoft";
-      repo = "playwright-cli";
-      rev = "v0.1.25";
-      fetchSubmodules = false;
-      sha256 = "sha256-WCtATa/1WKl7XJxvgrbgslKdH0vh4Bf/p6VX3nGC9rQ=";
-    };
-  };
   qmk-toolbox = {
     pname = "qmk-toolbox";
     version = "0.3.4";

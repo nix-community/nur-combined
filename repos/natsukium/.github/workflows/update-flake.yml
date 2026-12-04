@@ -25,6 +25,9 @@ jobs:
           experimental-features = nix-command flakes
     - name: Update flake inputs
       run: nix flake update
+    - name: Update playwright-cli
+      run: nix run .#playwright-cli.updateScript
+      continue-on-error: true
     - name: Update readme
       run: nix develop -c update-readme
     - name: Create Pull Request

@@ -92,27 +92,6 @@
         },
         "version": "630411e7f1401fa124cc5fe7cad3ee562e328624"
     },
-    "playwright-cli": {
-        "cargoLock": null,
-        "date": null,
-        "extract": null,
-        "name": "playwright-cli",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "deepClone": false,
-            "fetchSubmodules": false,
-            "leaveDotGit": false,
-            "name": null,
-            "owner": "microsoft",
-            "repo": "playwright-cli",
-            "rev": "v0.1.25",
-            "sha256": "sha256-WCtATa/1WKl7XJxvgrbgslKdH0vh4Bf/p6VX3nGC9rQ=",
-            "sparseCheckout": [],
-            "type": "github"
-        },
-        "version": "v0.1.25"
-    },
     "qmk-toolbox": {
         "cargoLock": null,
         "date": null,
