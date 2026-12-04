@@ -58,27 +58,6 @@ lib.makeScope pkgs.newScope (
       version = unstableVersion sources 0;
     };
 
-    fxz =
-      let
-        sources = fetchedSrc.fxz;
-      in
-      pkgs.xz.overrideAttrs (
-        _final: prev: {
-          pname = "fxz";
-          version = unstableVersion sources 0;
-          inherit (sources) src;
-          postPatch = null;
-          nativeBuildInputs = [ pkgs.autoreconfHook ];
-          passthru = (prev.passthru or { }) // {
-            # Versions are tracked by nvfetcher (`just nvf`); the inherited xz updater does not apply.
-            updateScript = null;
-          };
-          meta = prev.meta // {
-            pkgConfigModules = [ "libflzma" ];
-          };
-        }
-      );
-
     gaze = self.callPackage ./gaze/package.nix { };
 
     gaze-cinnamon-extension = self.callPackage ./gaze-cinnamon-extension/package.nix { };
@@ -178,11 +157,6 @@ lib.makeScope pkgs.newScope (
 
     pipewire-bluez5-lhdc-git = self.callPackage ./pipewire-bluez5-lhdc-git rec {
       sources = fetchedSrc.pipewire-bluez5-lhdc-git;
-      version = unstableVersion sources "1.7";
-    };
-
-    pipewire-bluez5-lhdc-jd-git = self.callPackage ./pipewire-bluez5-lhdc-jd-git rec {
-      sources = fetchedSrc.pipewire-bluez5-lhdc-jd-git;
       version = unstableVersion sources "1.7";
     };
 

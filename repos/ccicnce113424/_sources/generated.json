@@ -126,27 +126,6 @@
         },
         "version": "453ac8cef41094a4e26cd78b32638969b55561c8"
     },
-    "fxz": {
-        "cargoLock": null,
-        "date": "2022-01-09",
-        "extract": null,
-        "name": "fxz",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "deepClone": false,
-            "fetchSubmodules": false,
-            "leaveDotGit": false,
-            "name": null,
-            "owner": "conor42",
-            "repo": "fxz",
-            "rev": "f12d7eb3ecebcfa5e2d3dc8a016772b3cd101f39",
-            "sha256": "sha256-3NL/3XXmZRv/fYviA2KL/LEx0xVnPk8t4WQt5yxZmA8=",
-            "sparseCheckout": [],
-            "type": "github"
-        },
-        "version": "f12d7eb3ecebcfa5e2d3dc8a016772b3cd101f39"
-    },
     "jj-lsp": {
         "cargoLock": {
             "Cargo.lock": [
@@ -462,26 +441,6 @@
             "url": "https://gitlab.freedesktop.org/pipewire/pipewire.git"
         },
         "version": "e193583e88c68889e9d4658688aa20e360c0ebf0"
-    },
-    "pipewire-bluez5-lhdc-jd-git": {
-        "cargoLock": null,
-        "date": "2026-06-18",
-        "extract": null,
-        "name": "pipewire-bluez5-lhdc-jd-git",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "deepClone": false,
-            "fetchSubmodules": false,
-            "leaveDotGit": false,
-            "name": null,
-            "rev": "cdc325a86d9df0202b1d43f7ecc51f29a42ba22e",
-            "sha256": "sha256-Cun/BCq0W1Wxs9FcC17tt7zmYKis3mIsZn/E6+aZVyQ=",
-            "sparseCheckout": [],
-            "type": "git",
-            "url": "https://github.com/josephdove/pipewire-lhdc.git"
-        },
-        "version": "cdc325a86d9df0202b1d43f7ecc51f29a42ba22e"
     },
     "pixes": {
         "cargoLock": null,

@@ -83,18 +83,6 @@
     };
     date = "2026-07-05";
   };
-  fxz = {
-    pname = "fxz";
-    version = "f12d7eb3ecebcfa5e2d3dc8a016772b3cd101f39";
-    src = fetchFromGitHub {
-      owner = "conor42";
-      repo = "fxz";
-      rev = "f12d7eb3ecebcfa5e2d3dc8a016772b3cd101f39";
-      fetchSubmodules = false;
-      sha256 = "sha256-3NL/3XXmZRv/fYviA2KL/LEx0xVnPk8t4WQt5yxZmA8=";
-    };
-    date = "2022-01-09";
-  };
   jj-lsp = {
     pname = "jj-lsp";
     version = "0.1.0";
@@ -292,20 +280,6 @@
       sha256 = "sha256-3XyRU0wfg0R/qFk6uPAWC0bO71lf/qaGEecwK1yE7w0=";
     };
     date = "2026-12-04";
-  };
-  pipewire-bluez5-lhdc-jd-git = {
-    pname = "pipewire-bluez5-lhdc-jd-git";
-    version = "cdc325a86d9df0202b1d43f7ecc51f29a42ba22e";
-    src = fetchgit {
-      url = "https://github.com/josephdove/pipewire-lhdc.git";
-      rev = "cdc325a86d9df0202b1d43f7ecc51f29a42ba22e";
-      fetchSubmodules = false;
-      deepClone = false;
-      leaveDotGit = false;
-      sparseCheckout = [ ];
-      sha256 = "sha256-Cun/BCq0W1Wxs9FcC17tt7zmYKis3mIsZn/E6+aZVyQ=";
-    };
-    date = "2026-06-18";
   };
   pixes = {
     pname = "pixes";
