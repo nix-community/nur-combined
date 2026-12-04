@@ -6,7 +6,7 @@
   jdk25,
 }:
 let
-  version = "5.6.0-beta4";
+  version = "5.6.1";
 
   # The InfinityLoop1308/PipePipe superproject is just a shell of git
   # submodules. The actual Android app lives in the PipePipeClient submodule,
@@ -20,14 +20,14 @@ let
   client = fetchFromGitHub {
     owner = "InfinityLoop1308";
     repo = "PipePipeClient";
-    rev = "83e5fd896e891e9a4f1ca36301499284bcbd964d";
-    hash = "sha256-FBZ0Szm+feEYyRzQD4HTsfEWvegzt9om/IjI3uTf4cc=";
+    rev = "988ee2e71163e20f35284611ccc1c18e38063b1d";
+    hash = "sha256-/3YY9thDOsF4uFPKUGDXXB6YVKkYf9nHVmQY3DSm0nI=";
   };
   extractor = fetchFromGitHub {
     owner = "InfinityLoop1308";
     repo = "PipePipeExtractor";
-    rev = "5ebe2d928fbd2c6ca459e699381570da21403388";
-    hash = "sha256-MdaT6SPHe6dcc9N2KVVGzrs+VqozgXU0CJSobfsa5Fg=";
+    rev = "76d72b501cde0de2a7684346c46bc62962303fea";
+    hash = "sha256-WXFSTmkj/pK1bo7y4IRtMnh3AtA3x5FnmqSS5TtX5Vo=";
   };
 in
 buildGradleAndroidPackage rec {

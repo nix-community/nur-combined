@@ -109,7 +109,7 @@ let
     functrace = null;
     hashall = false; # always check $PATH
     histexpand = false; # rarely useful; when i want history i just press up
-    history = true;
+    history = null; # I do want history, but this option has to be enabled at just the right time. Otherwise commands from bash_profile/bashrc/etc get put into command history
     ignoreeof = false; # nah my ctrl-D is intentional
     keyword = false; # nah env vars only go before the command
     monitor = true; # yeah i do want `cmd &` to work
