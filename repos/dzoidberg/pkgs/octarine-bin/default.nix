@@ -2,11 +2,11 @@ pkgs@{ stdenv, lib, wrapGAppsHook3, zstd, autoPatchelfHook, makeWrapper, desktop
 
 stdenv.mkDerivation rec {
   pname = "octarine";
-  version = "0.59.0";
+  version = "0.60.1";
 
   src = fetchurl {
     url = "https://downloads.octarine.app/${version}/linux/Octarine-bin-${version}-1-x86_64.pkg.tar.zst";
-    hash = "sha256-Hgdt0W2HHIh0/IE8t/iU95F7zhR6VDinUGDaIMUxJbI=";
+    hash = "sha256-PLJ4t8cQOIZJFzJMALf9Ujgwqqo/tSsFo/bZl/zCpH0=";
   };
 
   nativeBuildInputs = [ zstd autoPatchelfHook wrapGAppsHook3 makeWrapper ];
