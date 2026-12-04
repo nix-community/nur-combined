@@ -13,13 +13,12 @@
           owner = lib.mkDefault (userIfExists owner);
         };
         convertSecrets = n: v: lib.nameValuePair (toName n) (toSecret n v);
-        secrets = import ./secrets.nix;
+        secrets = import ./agenix-rules.nix;
       in
       lib.mapAttrs' convertSecrets secrets;
 
     identityPaths = [
-      # Due to being a laptop, this host does not itself have any SSH keys
-      "/home/ambroisie/.ssh/agenix"
+      "/etc/age/agenix"
     ];
   };
 }

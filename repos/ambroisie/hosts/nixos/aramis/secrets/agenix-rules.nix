@@ -3,7 +3,8 @@ let
   keys = import ../../../../keys;
 
   all = [
-    # This host is a laptop, it does not have a host key
+    # Host key
+    keys.hosts.aramis
     # Allow me to modify the secrets anywhere
     keys.users.ambroisie
   ];

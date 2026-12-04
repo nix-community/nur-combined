@@ -58,8 +58,19 @@ get_ssh() {
 
     get_doc "SysAdmin/SSH" "shared-key-public" "$HOME/.ssh/shared_rsa.pub" 644
     get_doc "SysAdmin/SSH" "shared-key-private" "$HOME/.ssh/shared_rsa" 600
+    # Deprecated, only installed for historical commits
     get_doc "SysAdmin/SSH" "agenix-public" "$HOME/.ssh/agenix.pub" 644
     get_doc "SysAdmin/SSH" "agenix-private" "$HOME/.ssh/agenix" 600
+}
+
+get_age() {
+    local AGE_DIR
+    AGE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/age"
+    mkdir -p "$AGE_DIR" && info "-> Creating age folder."
+    chmod 700 "$AGE_DIR" && info "--> Modifying permissions of age folder."
+
+    get_doc "SysAdmin/Age" "agenix-pq-public" "$AGE_DIR/agenix.pub" 644
+    get_doc "SysAdmin/Age" "agenix-pq-private" "$AGE_DIR/agenix" 600
 }
 
 get_pgp() {
@@ -84,6 +95,7 @@ get_creds() {
     export BW_SESSION
 
     get_ssh
+    get_age
     get_pgp
 }
 

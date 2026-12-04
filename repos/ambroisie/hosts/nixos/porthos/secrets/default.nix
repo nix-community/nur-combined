@@ -13,8 +13,12 @@
           owner = lib.mkDefault (userIfExists owner);
         };
         convertSecrets = n: v: lib.nameValuePair (toName n) (toSecret n v);
-        secrets = import ./secrets.nix;
+        secrets = import ./agenix-rules.nix;
       in
       lib.mapAttrs' convertSecrets secrets;
+
+    identityPaths = [
+      "/etc/age/agenix"
+    ];
   };
 }

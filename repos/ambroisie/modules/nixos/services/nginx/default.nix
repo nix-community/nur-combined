@@ -438,7 +438,6 @@ in
           "${domain}" = {
             extraDomainNames = [ "*.${domain}" ];
             dnsProvider = "ovh";
-            dnsPropagationCheck = false; # OVH is slow
             environmentFile = cfg.acme.credentialsFile;
           };
         };

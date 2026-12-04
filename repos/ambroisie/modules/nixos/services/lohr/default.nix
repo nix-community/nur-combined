@@ -98,7 +98,7 @@ in
           mode = "0700";
         };
       };
-      "${lohrHome}/.ssh/id_ed25519" = {
+      "${lohrHome}/.ssh/id_rsa" = {
         "L+" = {
           user = "lohr";
           group = "lohr";

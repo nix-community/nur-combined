@@ -97,6 +97,8 @@ in
       "/var/lib/nixos"
       # SSH host keys (and public keys for convenience)
       (map (key: [ key.path "${key.path}.pub" ]) config.services.openssh.hostKeys)
+      # Agenix identity keys
+      config.age.identityPaths
     ];
 
     services.restic.backups.backblaze = {
