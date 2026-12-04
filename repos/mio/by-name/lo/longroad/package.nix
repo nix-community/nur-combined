@@ -6,6 +6,7 @@
   nix,
   nix-update,
   pkgsCross,
+  proton-ge-bin,
   python3,
   wineWow64Packages,
   writeShellApplication,
@@ -17,6 +18,19 @@ let
   myLib = import ../../../lib { inherit pkgs; };
   inherit (myLib) mkWindowsAppNoCC;
   wine = wineWow64Packages.full;
+
+  # Proton's Direct3D translation DLLs (vkd3d-proton for D3D12, DXVK for DXGI and
+  # D3D11), from one release of it so the pair is the one Proton ships together.
+  # Staged here because copying straight from the Proton tarball would make ~400 MB
+  # of it a runtime dependency for ~12 MB of DLLs. They are PE DLLs, which a prefix
+  # loads; nixpkgs' vkd3d-proton is an ELF build for Wine's modular loader and
+  # cannot be used this way.
+  protonD3d = pkgs.runCommand "proton-d3d-dlls-${proton-ge-bin.version}" { } ''
+    mkdir -p $out/lib/wine
+    cp -r ${proton-ge-bin.src}/files/lib/wine/vkd3d-proton $out/lib/wine/
+    cp -r ${proton-ge-bin.src}/files/lib/wine/dxvk $out/lib/wine/
+    chmod -R u+w $out
+  '';
 
   longroadWindows = mingw.rustPlatform.buildRustPackage {
     pname = "longroad";
@@ -111,6 +125,13 @@ let
   #     with its amdgpu.gttsize/ttm.pages_limit kernel command line, and the idle
   #     lock held while the title runs.
   #
+  # The Direct3D stack both of them rely on is wired in for real rather than just
+  # assumed: vkd3d-proton's d3d12.dll/d3d12core.dll and DXVK's dxgi/d3d11/d3d10core
+  # are taken from one Proton release (proton-ge-bin) and installed into the
+  # prefix, with the DLL overrides that make Wine use them. Only Proton's DLLs are
+  # used, not its launcher or Wine build, because this prefix belongs to nixpkgs'
+  # Wine.
+  #
   # Both projects in turn credit VIctory by Marvisak.
   #
   # Two things here are deliberately NOT taken from them, so that this launcher
@@ -120,9 +141,9 @@ let
   #     needs the runtime to call RADV's private xmem API, so it is a change
   #     inside longroad, not in a wrapper, and it is AMD-only anyway.
   #   - anything that assumes an AMD card. Everything kept below goes through
-  #     Wine's builtin vkd3d/DXVK and the system's Vulkan driver, so AMD (RADV),
-  #     NVIDIA and Intel work alike; the Mesa cache variable is simply ignored by
-  #     non-Mesa drivers, and the GTT warning only fires where amdgpu exposes it.
+  #     Wine with vkd3d-proton and DXVK, so AMD (RADV), NVIDIA and Intel work
+  #     alike; the Mesa cache variable is simply ignored by non-Mesa drivers, and
+  #     the GTT warning only fires where amdgpu exposes it.
   linux = mkWindowsAppNoCC {
     pname = "longroad";
     inherit wine;
@@ -156,6 +177,19 @@ let
     winAppInstall = ''
       mkdir -p "$WINEPREFIX/drive_c/Program Files/Longroad"
       cp ${longroadWindows}/bin/longroad.exe "$WINEPREFIX/drive_c/Program Files/Longroad/longroad.exe"
+
+      # Proton's Direct3D stack into system32, where the DLL override in
+      # winAppRun makes the prefix use it: vkd3d-proton's d3d12/d3d12core
+      # (installed the way upstream's setup_vkd3d_proton.sh does it) and DXVK's
+      # dxgi/d3d11/d3d10core. Only Proton's DLLs are used; its launcher and Wine
+      # build are not, because this prefix belongs to nixpkgs' Wine.
+      sys32="$WINEPREFIX/drive_c/windows/system32"
+      for dll in d3d12 d3d12core; do
+        install -m644 "${protonD3d}/lib/wine/vkd3d-proton/x86_64-windows/$dll.dll" "$sys32/$dll.dll"
+      done
+      for dll in dxgi d3d11 d3d10core; do
+        install -m644 "${protonD3d}/lib/wine/dxvk/x86_64-windows/$dll.dll" "$sys32/$dll.dll"
+      done
     '';
     winAppRun = ''
       # Everything below is taken from two upstream projects, not written here:
@@ -188,8 +222,7 @@ let
       fi
 
       # The vkd3d-proton Direct3D 12 and DXGI DLLs, not any the title ships
-      # (SlaktarnVI, run-victory.sh). AMD, NVIDIA and Intel all go through them.
-      export WINEDLLOVERRIDES="d3d12,d3d12core,dxgi,d3d11,d3d10core=n,b;''${WINEDLLOVERRIDES:-}"
+      # (SlaktarnVI, run-victory.sh). AMD, NVIDIA and Intel all go through them.      export WINEDLLOVERRIDES="d3d12,d3d12core,dxgi,d3d11,d3d10core=n,b;''${WINEDLLOVERRIDES:-}"
       export WINEDEBUG="''${WINEDEBUG:--all}"
       export WINEFSYNC="''${WINEFSYNC:-1}"
       # glibc's rseq was seen to upset the runtime's threads under Wine; both
@@ -200,13 +233,25 @@ let
       # Intel's drivers; vkd3d's applies to all of them.
       export MESA_SHADER_CACHE_DIR="''${MESA_SHADER_CACHE_DIR:-$HOME/.cache/longroad/mesa-cache}"
       export VKD3D_SHADER_CACHE_PATH="''${VKD3D_SHADER_CACHE_PATH:-$HOME/.cache/longroad/vkd3d-cache}"
-      mkdir -p "$MESA_SHADER_CACHE_DIR" "$VKD3D_SHADER_CACHE_PATH"
+      export DXVK_STATE_CACHE_PATH="''${DXVK_STATE_CACHE_PATH:-$HOME/.cache/longroad/dxvk-cache}"
+      mkdir -p "$MESA_SHADER_CACHE_DIR" "$VKD3D_SHADER_CACHE_PATH" "$DXVK_STATE_CACHE_PATH"
+
+      # Without these the override above falls back to Wine's builtin d3d12, which
+      # lacks what the title asks of it: say so instead of drawing nothing.
+      for dll in d3d12.dll d3d12core.dll dxgi.dll d3d11.dll; do
+        if [ ! -e "$WINEPREFIX/drive_c/windows/system32/$dll" ]; then
+          echo "longroad: $dll is missing from the prefix, so no vkd3d-proton/DXVK. Rebuild it with WA_CLEAN_APP=1 longroad." >&2
+          exit 1
+        fi
+      done
 
       cd "$WINEPREFIX/drive_c/Program Files/Longroad"
       run=( "$WINE" "$WINEPREFIX/drive_c/Program Files/Longroad/longroad.exe" "''${ARGS[@]}" )
-      # An idle/sleep lock while the title runs, as VIctory-xmem holds one. Without
-      # systemd-logind, run it as it was.
-      if command -v systemd-inhibit >/dev/null 2>&1; then
+      # An idle/sleep lock while the title runs, as VIctory-xmem holds one. Probe it
+      # first: where logind refuses the lock systemd-inhibit runs nothing at all,
+      # and then the title would never start.
+      if command -v systemd-inhibit >/dev/null 2>&1 \
+        && systemd-inhibit --no-ask-password --what=sleep:idle --who=longroad --why=probe --mode=block true >/dev/null 2>&1; then
         exec systemd-inhibit --no-ask-password --what=sleep:idle --who=longroad --why="The title is running" --mode=block "''${run[@]}"
       fi
       exec "''${run[@]}"
