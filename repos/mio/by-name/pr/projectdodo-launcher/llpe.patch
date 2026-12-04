@@ -1,0 +1,60 @@
+diff --git a/prepare/gamelib/gamelib.cpp b/prepare/gamelib/gamelib.cpp
+index 3f00034..816a313 100644
+--- a/prepare/gamelib/gamelib.cpp
++++ b/prepare/gamelib/gamelib.cpp
+@@ -836,12 +836,50 @@ int build(const Options& o, std::string& error) {
+             a.push_back("-I" + u8s(gen / s.module));
+             if (s.file.filename() == "table.cpp") a.push_back("-fvisibility=default");  // nx_module_<name>, looked up by the player
+             else a.insert(a.end(), {"-include-pch", pch_of(s.module, s.opt)});
+-            a.insert(a.end(), {"-c", u8s(s.file), "-o", u8s(obj)});
+             std::string lg = u8s(obj) + ".log";
+-            if (step(a, lg) != 0) {
+-                std::lock_guard<std::mutex> l(mx);
+-                if (first_error.empty()) first_error = s.module + "/" + u8s(s.file.filename()) + ":\n" + slurp_tail(lg, 2000);
+-                return;
++            const char* llpe_opt = std::getenv("NX_LLPE_OPT");
++            if (llpe_opt && *llpe_opt) {
++                const char* llpe_plugin = std::getenv("NX_LLPE_PLUGIN");
++                if (!llpe_plugin || !*llpe_plugin) {
++                    std::lock_guard<std::mutex> l(mx);
++                    if (first_error.empty()) first_error = "NX_LLPE_OPT is set but NX_LLPE_PLUGIN is missing";
++                    return;
++                }
++                const std::string ir = u8s(obj) + ".ll";
++                const std::string optimized = u8s(obj) + ".llpe.ll";
++                std::vector<std::string> emit = a;
++                emit.insert(emit.end(), {"-S", "-emit-llvm", u8s(s.file), "-o", ir});
++                if (step(emit, lg) != 0) {
++                    std::lock_guard<std::mutex> l(mx);
++                    if (first_error.empty()) first_error = s.module + "/" + u8s(s.file.filename()) + " (LLVM IR):\n" + slurp_tail(lg, 2000);
++                    return;
++                }
++                std::vector<std::string> run_llpe = {llpe_opt, "--load-pass-plugin=" + std::string(llpe_plugin),
++                                                     "-passes=llpe", "-S", ir, "-o", optimized};
++                if (step(run_llpe, u8s(obj) + ".llpe.log") != 0) {
++                    std::lock_guard<std::mutex> l(mx);
++                    if (first_error.empty()) first_error = s.module + "/" + u8s(s.file.filename()) + " (LLPE):\n" +
++                                                           slurp_tail(u8s(obj) + ".llpe.log", 2000);
++                    return;
++                }
++                std::vector<std::string> compile = {o.zig, "c++", "-target", t->triple};
++                compile.insert(compile.end(), t->cflags.begin(), t->cflags.end());
++                compile.insert(compile.end(), lv.begin(), lv.end());
++                compile.insert(compile.end(), {"-c", optimized, "-o", u8s(obj)});
++                if (step(compile, lg) != 0) {
++                    std::lock_guard<std::mutex> l(mx);
++                    if (first_error.empty()) first_error = s.module + "/" + u8s(s.file.filename()) + " (codegen):\n" + slurp_tail(lg, 2000);
++                    return;
++                }
++                fs::remove(u8p(ir), ec);
++                fs::remove(u8p(optimized), ec);
++            } else {
++                a.insert(a.end(), {"-c", u8s(s.file), "-o", u8s(obj)});
++                if (step(a, lg) != 0) {
++                    std::lock_guard<std::mutex> l(mx);
++                    if (first_error.empty()) first_error = s.module + "/" + u8s(s.file.filename()) + ":\n" + slurp_tail(lg, 2000);
++                    return;
++                }
+             }
+             fs::remove(u8p(lg), ec);
+             size_t d = ++done;

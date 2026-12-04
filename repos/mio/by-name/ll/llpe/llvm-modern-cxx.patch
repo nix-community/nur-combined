@@ -27,21 +27,44 @@ index 91241f7..6ccde26 100644
 +
 +install(TARGETS LLVMLLPEDriver LIBRARY DESTINATION lib/llpe)
 diff --git a/driver/Integrator.cpp b/driver/Integrator.cpp
-index 9cb073d..9dee38b 100644
+index 9cb073d..e84500d 100644
 --- a/driver/Integrator.cpp
 +++ b/driver/Integrator.cpp
-@@ -7,6 +7,10 @@
+@@ -7,10 +7,21 @@
  
  #include "llvm/Pass.h"
  #include "llvm/IR/Module.h"
 +#include "llvm/IR/LegacyPassManager.h"
 +#include "llvm/IR/PassManager.h"
 +#include "llvm/Passes/PassBuilder.h"
++#if __has_include("llvm/Passes/PassPlugin.h")
 +#include "llvm/Passes/PassPlugin.h"
++#else
++#include "llvm/Plugins/PassPlugin.h"
++#endif
  #include "llvm/Analysis/LLPE.h"
  #include "llvm/Support/FileSystem.h"
  #include "llvm/Support/raw_ostream.h"
-@@ -517,7 +521,7 @@ void IntegratorFrame::redrawImage() {
+ #include "llvm/Support/CommandLine.h"
++#include "llvm/Transforms/Scalar/SimplifyCFG.h"
++#include "llvm/Transforms/Utils/LCSSA.h"
++#include "llvm/Transforms/Utils/LoopSimplify.h"
+ 
+ #include <wx/wx.h>
+ #include <wx/splitter.h>
+@@ -27,8 +38,10 @@ using namespace llvm;
+ // of passing a parameter to WxApp's constructor.
+ static LLPEAnalysisPass* IHP;
+ static bool IntegratorCancelled = false;
++extern cl::opt<std::string> RootFunctionName;
+ 
+-static cl::opt<bool> AcceptAllInt("integrator-accept-all", cl::init(false));
++static cl::opt<bool> AcceptAllInt("integrator-accept-all",
++                                cl::init(std::getenv("LLPE_ACCEPT_ALL") != nullptr));
+ 
+ namespace {
+ 
+@@ -517,7 +530,7 @@ void IntegratorFrame::redrawImage() {
  
    std::error_code error;
    std::string otherpath;
@@ -50,7 +73,17 @@ index 9cb073d..9dee38b 100644
    currentIA->describeAsDOT(RFO, otherpath, brief);
    RFO.close();
  
-@@ -636,3 +640,29 @@ void LLPEPass::getAnalysisUsage(AnalysisUsage& AU) const {
+@@ -622,6 +635,9 @@ bool LLPEPass::runOnModule(Module& M) {
+ 
+   }
+ 
++  if(!IHP->getRoot())
++    return false;
++
+   IHP->commit();
+ 
+   return false;
+@@ -636,3 +652,54 @@ void LLPEPass::getAnalysisUsage(AnalysisUsage& AU) const {
  }
  
  
@@ -58,11 +91,32 @@ index 9cb073d..9dee38b 100644
 +// Bridge the legacy LLPE implementation into LLVM's default pass manager.
 +class LLPEPipelinePass : public PassInfoMixin<LLPEPipelinePass> {
 +public:
-+  PreservedAnalyses run(Module &M, ModuleAnalysisManager &) {
-+    legacy::PassManager PM;
-+    PM.add(new LLPEAnalysisPass());
-+    PM.add(new LLPEPass());
-+    PM.run(M);
++  PreservedAnalyses run(Module &M, ModuleAnalysisManager &MAM) {
++    std::vector<std::string> roots;
++    if(Function *Main = M.getFunction("main"); Main && !Main->isDeclaration()) {
++      roots.push_back("main");
++    } else {
++      for(Function &F : M)
++        if(!F.isDeclaration())
++          roots.push_back(F.getName().str());
++    }
++
++    for(const std::string &Root : roots) {
++      RootFunctionName = Root;
++
++      FunctionPassManager FPM;
++      FPM.addPass(SimplifyCFGPass());
++      FPM.addPass(LoopSimplifyPass());
++      FPM.addPass(LCSSAPass());
++      ModulePassManager PrepPM;
++      PrepPM.addPass(createModuleToFunctionPassAdaptor(std::move(FPM)));
++      PrepPM.run(M, MAM);
++
++      legacy::PassManager PM;
++      PM.add(new LLPEAnalysisPass());
++      PM.add(new LLPEPass());
++      PM.run(M);
++    }
 +    return PreservedAnalyses::none();
 +  }
 +};
@@ -77,6 +131,10 @@ index 9cb073d..9dee38b 100644
 +                    return false;
 +                  MPM.addPass(LLPEPipelinePass());
 +                  return true;
++                });
++            PB.registerOptimizerLastEPCallback(
++                [](ModulePassManager &MPM, OptimizationLevel, ThinOrFullLTOPhase) {
++                  MPM.addPass(LLPEPipelinePass());
 +                });
 +          }};
 +}
@@ -707,7 +765,7 @@ index e015cd5..f7dc789 100644
  	  ++fit;
  
 diff --git a/main/Save.cpp b/main/Save.cpp
-index a94840e..76e661f 100644
+index a94840e..595afa3 100644
 --- a/main/Save.cpp
 +++ b/main/Save.cpp
 @@ -198,10 +198,10 @@ Function* llvm::cloneEmptyFunction(Function* F, GlobalValue::LinkageTypes LT, co
@@ -814,7 +872,7 @@ index a94840e..76e661f 100644
  
  	  // Seek to the right position in the break block, so that unspecialised
  	  // code finds the file pointer where it expects to.
-@@ -1455,11 +1455,11 @@ bool IntegrationAttempt::emitVFSCall(ShadowBB* BB, ShadowInstruction* I, SmallVe
+@@ -1455,16 +1455,16 @@ bool IntegrationAttempt::emitVFSCall(ShadowBB* BB, ShadowInstruction* I, SmallVe
  	GlobalVariable *ArrayGlobal = getFileBytesGlobal(it->second);
  
  	Type* Int64Ty = IntegerType::get(Context, 64);
@@ -828,6 +886,12 @@ index a94840e..76e661f 100644
        
  	Constant* MemcpySize = ConstantInt::get(Int64Ty, it->second.readSize);
  
+ 	Type *Tys[3] = {VoidPtrTy, VoidPtrTy, Int64Ty};
+-	Function *MemCpyFn = Intrinsic::getDeclaration(F.getParent(),
++	Function *MemCpyFn = Intrinsic::getOrInsertDeclaration(F.getParent(),
+ 						       Intrinsic::memcpy, 
+ 						       ArrayRef<Type*>(Tys, 3));
+ 	Value *ReadBuffer = getCommittedValue(I->getCallArgOperand(1));
 @@ -1477,7 +1477,7 @@ bool IntegrationAttempt::emitVFSCall(ShadowBB* BB, ShadowInstruction* I, SmallVe
  	  ConstantInt::get(Type::getInt1Ty(Context), 0)
  	};
@@ -859,7 +923,16 @@ index a94840e..76e661f 100644
  
  	  if(inst_is<InvokeInst>(I)) {
  	    // Invoke that becomes a call because it cannot throw
-@@ -1806,14 +1806,14 @@ void IntegrationAttempt::emitCall(ShadowBB* BB, ShadowInstruction* I, SmallVecto
+@@ -1799,21 +1799,21 @@ void IntegrationAttempt::emitCall(ShadowBB* BB, ShadowInstruction* I, SmallVecto
+ 
+ 	  Module *M = getGlobalModule();
+ 
+-	  Function *StackSave = Intrinsic::getDeclaration(M, Intrinsic::stacksave);
+-	  Function *StackRestore=Intrinsic::getDeclaration(M, Intrinsic::stackrestore);
++	  Function *StackSave = Intrinsic::getOrInsertDeclaration(M, Intrinsic::stacksave);
++	  Function *StackRestore=Intrinsic::getOrInsertDeclaration(M, Intrinsic::stackrestore);
+ 
+ 	  // Save on entry
  	  BasicBlock* FunctionEntry = IA->getCommittedEntryBlock();
  	  BasicBlock* FunctionPred = FunctionEntry->getSinglePredecessor();
  	  release_assert(FunctionPred && "No unique entry to inlined function?");
@@ -918,7 +991,7 @@ index a94840e..76e661f 100644
  	Result = CastInst::CreatePointerCast(Result, targetType, VerboseNames ? "synthcastback" : "", emitBB);
        return true;
  
-@@ -2279,7 +2279,7 @@ Value* IntegrationAttempt::trySynthVal(ShadowValue* I, Type* targetType, ValSetT
+@@ -2279,12 +2279,12 @@ Value* IntegrationAttempt::trySynthVal(ShadowValue* I, Type* targetType, ValSetT
  // Write a residual memcpy to emitBB.
  static Instruction* emitMemcpyInst(Value* To, Value* From, uint64_t Size, BasicBlock* emitBB) {
  
@@ -926,6 +999,12 @@ index a94840e..76e661f 100644
 +  Type* BytePtr = PointerType::get(emitBB->getContext(), 0);
    Type* Int64Ty = Type::getInt64Ty(emitBB->getContext());
    Constant* MemcpySize = ConstantInt::get(Int64Ty, Size);
+ 
+   Type *Tys[3] = {BytePtr, BytePtr, Int64Ty};
+-  Function *MemCpyFn = Intrinsic::getDeclaration(getGlobalModule(),
++  Function *MemCpyFn = Intrinsic::getOrInsertDeclaration(getGlobalModule(),
+ 						 Intrinsic::memcpy, 
+ 						 ArrayRef<Type*>(Tys, 3));
  
 @@ -2294,7 +2294,7 @@ static Instruction* emitMemcpyInst(Value* To, Value* From, uint64_t Size, BasicB
      ConstantInt::get(Type::getInt1Ty(emitBB->getContext()), 0)
@@ -1054,7 +1133,7 @@ index eb63be4..56dc4ca 100644
      // This usually points to a malloc instruction -- here the global itself.
      AD.allocValue = ShadowValue(&(shadowGlobals[i]));
 diff --git a/main/TopLevel.cpp b/main/TopLevel.cpp
-index 015a774..eabaf43 100644
+index 015a774..87fb811 100644
 --- a/main/TopLevel.cpp
 +++ b/main/TopLevel.cpp
 @@ -1,3 +1,6 @@
@@ -1064,7 +1143,24 @@ index 015a774..eabaf43 100644
  //===-- TopLevel.cpp ------------------------------------------------------===//
  //
  //                                  LLPE
-@@ -464,9 +467,9 @@ bool LLPEAnalysisPass::runOnModule(Module& M) {
+@@ -30,7 +33,7 @@ using namespace llvm;
+ 
+ char LLPEAnalysisPass::ID = 0;
+ 
+-static cl::opt<std::string> RootFunctionName("llpe-root", cl::init("main"));
++cl::opt<std::string> RootFunctionName("llpe-root", cl::init("main"));
+ 
+ static RegisterPass<LLPEAnalysisPass> X("llpe-analysis", "LLPE Analysis",
+ 						 false /* Only looks at CFG */,
+@@ -457,6 +460,7 @@ namespace llvm {
+ 
+ bool LLPEAnalysisPass::runOnModule(Module& M) {
+ 
++  RootIA = 0;
+   if(!mkdtemp(ihp_workdir)) {
+     errs() << "Failed to create " << ihp_workdir << "\n";
+     exit(1);
+@@ -464,9 +468,9 @@ bool LLPEAnalysisPass::runOnModule(Module& M) {
  
    TD = &M.getDataLayout();
    GlobalTD = TD;
@@ -1076,7 +1172,7 @@ index 015a774..eabaf43 100644
    GInt8 = Type::getInt8Ty(M.getContext());
    GInt16 = Type::getInt16Ty(M.getContext());
    GInt32 = Type::getInt32Ty(M.getContext());
-@@ -582,13 +585,7 @@ bool LLPEAnalysisPass::runOnModule(Module& M) {
+@@ -582,13 +586,7 @@ bool LLPEAnalysisPass::runOnModule(Module& M) {
  void LLPEAnalysisPass::getAnalysisUsage(AnalysisUsage &AU) const {
    
    AU.addRequired<LoopInfoWrapperPass>();

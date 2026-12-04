@@ -43,9 +43,19 @@
   # The player built by Nix (upstream's release player, which runs the game
   # folder's library) instead of one compiled on the player's machine.
   withPlayer ? false,
+  withLlpe ? true,
+  runCommand,
 }:
 let
   version = "0.12.1-unstable-2026-12-01";
+  llpeForZig = pkgs.callPackage ../../ll/llpe-llvm22/package.nix { };
+  zigTarget =
+    if stdenv.hostPlatform.isDarwin then
+      "aarch64-macos"
+    else if stdenv.hostPlatform.isAarch64 then
+      "aarch64-linux-musl"
+    else
+      "x86_64-linux-musl";
 
   src = fetchFromGitHub {
     owner = "Nycolazs";
@@ -206,6 +216,9 @@ let
         ];
 
         env.NX_RELEASE_VERSION = "v${version}";
+        env.NX_LLPE_OPT = lib.optionalString withLlpe "${pkgs.llvmPackages_22.llvm}/bin/opt";
+        env.NX_LLPE_PLUGIN = lib.optionalString withLlpe "${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so";
+        env.LLPE_ACCEPT_ALL = lib.optionalString withLlpe "1";
 
         cmakeFlags = [
           "-DNX_GAME=acnh"
@@ -298,6 +311,8 @@ stdenv.mkDerivation (finalAttrs: {
   # The setup script below the launcher writes its venv and third-party tools
   # into <repo>/private, so point the launcher at a writable copy of the
   # checkout instead of the read-only store path baked in by CMake.
+  patches = [ ./llpe.patch ];
+
   postPatch = ''
     substituteInPlace launcher/files.cpp \
       --replace-fail \
@@ -350,6 +365,17 @@ stdenv.mkDerivation (finalAttrs: {
       "--set-default"
       "VK_DRIVER_FILES"
       "${pkgs.moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json"
+    ]
+    ++ lib.optionals withLlpe [
+      "--set"
+      "NX_LLPE_OPT"
+      "${pkgs.llvmPackages_22.llvm}/bin/opt"
+      "--set"
+      "NX_LLPE_PLUGIN"
+      "${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so"
+      "--set"
+      "LLPE_ACCEPT_ALL"
+      "1"
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       "--prefix"
@@ -468,6 +494,51 @@ stdenv.mkDerivation (finalAttrs: {
   # The prepared folder on its own: `nix build .#projectdodo.preparedGame`
   # recompiles the game without rebuilding the launcher.
   passthru.preparedGame = preparedGame;
+  passthru.tests = lib.optionalAttrs withLlpe {
+    llpe =
+      runCommand "projectdodo-llpe-e2e"
+        {
+          nativeBuildInputs = [
+            stdenv.cc
+            cmake
+            ninja
+            pkg-config
+            python3
+            patch
+          ];
+          buildInputs = [
+            sdl3
+            zlib
+          ];
+        }
+        ''
+          cp -R ${src} source
+          chmod -R u+w source
+          patch -d source -p1 < ${./llpe.patch}
+          mkdir build
+          cd build
+          cmake ../source \
+            -DNX_GAME=acnh \
+            -DNX_TESTS=ON \
+            -DNX_PREPARE_ZIG_DIR=${finalAttrs.finalPackage}/share/acnhrecomp/tools/zig \
+            -DNX_IMGUI_DIR=${imgui} \
+            -DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls} \
+            -DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd} \
+            -DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross} \
+            -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build . --target prepare_e2e_test fake_shader_tool
+          export ZIG_GLOBAL_CACHE_DIR="$TMPDIR/zig-global"
+          export ZIG_LOCAL_CACHE_DIR="$TMPDIR/zig-local"
+          export NX_LLPE_OPT=${pkgs.llvmPackages_22.llvm}/bin/opt
+          export NX_LLPE_PLUGIN=${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so
+          export LLPE_ACCEPT_ALL=1
+          mkdir -p "$ZIG_GLOBAL_CACHE_DIR" "$ZIG_LOCAL_CACHE_DIR"
+          ctest --output-on-failure -R '^prepare_e2e_zig$'
+          mkdir -p "$out"
+          touch "$out/passed"
+        '';
+  };
 
   passthru.updateScript = writeShellApplication {
     name = "update-projectdodo";

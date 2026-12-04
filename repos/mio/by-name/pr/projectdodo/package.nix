@@ -1,6 +1,7 @@
 {
   fetchFromGitHub,
   projectdodo-launcher,
+  withLlpe ? true,
   fetchurlAria2,
   baseNsp ? fetchurlAria2 {
     name = "Animal_Crossing_New_Horizons__01006F8002326000__v0_.nsp";
@@ -20,6 +21,7 @@
 }:
 projectdodo-launcher.override {
   withPlayer = true;
+  inherit withLlpe;
   game = {
     inherit
       baseNsp

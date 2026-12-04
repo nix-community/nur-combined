@@ -55,6 +55,23 @@ stdenv.mkDerivation (finalAttrs: {
         --integrator-accept-all \
         -passes=llpe -S input.ll -o output.ll
       grep -q 'define i32 @main.old()' output.ll
+
+      cat > no-main.ll <<'EOF'
+      define i32 @first() {
+      entry:
+        ret i32 1
+      }
+      define i32 @second() {
+      entry:
+        ret i32 2
+      }
+      EOF
+      ${llvmPackages.llvm}/bin/opt \
+        --load-pass-plugin=${finalAttrs.finalPackage}/lib/llpe/libLLVMLLPEDriver.so \
+        --integrator-accept-all \
+        -passes=llpe -S no-main.ll -o no-main-output.ll
+      grep -q 'define i32 @first.old()' no-main-output.ll
+      grep -q 'define i32 @second.old()' no-main-output.ll
       mkdir -p "$out"
       touch "$out/passed"
     '';
