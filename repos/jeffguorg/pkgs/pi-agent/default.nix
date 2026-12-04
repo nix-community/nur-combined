@@ -32,7 +32,7 @@ buildNpmPackage rec {
     '';
   };
 
-  npmDepsHash = "sha256-u1HRuFtl4YCh6cfmgeuuoY14lZvXa+JgcxIwLOyYM14=";
+  npmDepsHash = "sha256-nNhJLIG7WUZWpNtnxwbC6wKGSXpR4n1AhIoR9FuibJU=";
 
   nativeBuildInputs = [
     jq
