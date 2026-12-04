@@ -1,5 +1,4 @@
-{ buildNpmPackage, nodejs, lib, fetchurl, nix-update-script, maintainers }: let
-in buildNpmPackage (finalAttrs: {
+{ buildNpmPackage, nodejs, lib, fetchurl, nix-update-script, maintainers }: buildNpmPackage (finalAttrs: {
     pname = "zeppos-zeus-cli";
     version = "1.10.3";
     src = fetchurl {
