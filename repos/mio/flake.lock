@@ -549,11 +549,11 @@
     },
     "kytyps5-nixpkgs": {
       "locked": {
-        "lastModified": 1796249975,
-        "narHash": "sha256-3eEAk/gciAZM8Y2ghWQHF0XaZtdGi9BRhaB6T22ywFc=",
-        "rev": "52927b39db331142f35bfa0f4d6c96900d5a3e12",
+        "lastModified": 1796327253,
+        "narHash": "sha256-SfPmO8c5aZHeKIyt1Tb/02yxoooekgjYFqxl3NHhN68=",
+        "rev": "fc11a332bbf07e63dae2b3c12b70c03dd2bf3cec",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixpkgs/26.05-darwin/nixpkgs-darwin-26.05pre1019875.52927b39db33/nixexprs.tar.zst"
+        "url": "https://releases.nixos.org/nixpkgs/26.05-darwin/nixpkgs-darwin-26.05pre1019915.fc11a332bbf0/nixexprs.tar.zst"
       },
       "original": {
         "type": "tarball",
@@ -685,11 +685,11 @@
     "nova-nix-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1796361629,
-        "narHash": "sha256-/bVrVdapfQkeHHDQELUGZ5H1HTDhJNe5VQHccAIOzKA=",
+        "lastModified": 1796422568,
+        "narHash": "sha256-MdJpwxfgOvS9tGSDM+qZUZxQFzLfdSieMaUs0SVvAOA=",
         "owner": "Novavero-AI",
         "repo": "nova-nix",
-        "rev": "915b9cc7d938f8648150fa36d9a0957f46d3927a",
+        "rev": "8f1d2a4804af39db6422984de6ccf7a130e671d7",
         "type": "github"
       },
       "original": {
