@@ -1,6 +1,6 @@
 { lib, stdenvNoCC, fetchFromGitHub, gitUpdater, maintainers }: stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "agent-safehouse";
-    version = "0.13.1";
+    version = "0.14.0";
     src = fetchFromGitHub {
         owner = "eugene1g";
         repo = "agent-safehouse";
@@ -14,7 +14,7 @@
             popd
             shopt -u globstar
         '';
-        hash = "sha256-2fuO9p8pWBvoX+J4wmu34Rbh8/nsikMV3mAcri3WItg=";
+        hash = "sha256-a69JiRMmpAN6FoVLOjkGjlzWn2AxPnwAL3ayszUTNxs=";
     };
     postPatch = ''
         substituteInPlace scripts/generate-dist.sh --replace-fail \
