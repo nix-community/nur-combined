@@ -12,3 +12,6 @@ in
 	nixbox = mkPackage "nixbox";
 	nixbox-gui = mkPackage "nixbox";
 }
+// pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+	noxi = pkgs.callPackage ./pkgs/noxi/package.nix { };
+}

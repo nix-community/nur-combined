@@ -22,7 +22,7 @@
 let
 	release = builtins.fromJSON (builtins.readFile ./source.json);
 	gui = package == "nixbox";
-	binary = if gui then "nixbox-gui" else package;
+	binary = if gui then "nixbox-gui" else if package == "nixbox-tui" then "nixbox" else "nb";
 	limitBuildJobs = ''
 		if (( NIX_BUILD_CORES > ${toString buildJobs} )); then
 			export NIX_BUILD_CORES=${toString buildJobs}
@@ -65,7 +65,7 @@ rustPlatform.buildRustPackage {
 	buildInputs = lib.optionals gui (guiLibraries ++ [ fontconfig freetype ]);
 
 	postInstall = ''
-		for executable in ${binary}${lib.optionalString (package == "nixbox-cli") " nixbox nb"}; do
+		for executable in ${binary}; do
 			wrapProgram "$out/bin/$executable" \
 				--prefix PATH : ${lib.makeBinPath [ gh git jujutsu nix ]}${
 					lib.optionalString gui " --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath guiLibraries}"
