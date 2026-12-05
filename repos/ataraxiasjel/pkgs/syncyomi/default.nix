@@ -39,7 +39,7 @@ buildGoModule rec {
         ;
       inherit pnpm;
       fetcherVersion = 4;
-      hash = "sha256-7SJ+WDJXjQHuFVCJR1vQCoAfsdcyP3N/knM9ziP4SSE=";
+      hash = "sha256-svxEam3Zvrl6GgVvWZ4mCtKvjZ0DTSsSY1B0yR2aVL0=";
     };
 
     nativeBuildInputs = [
@@ -75,7 +75,12 @@ buildGoModule rec {
     mv $out/bin/SyncYomi $out/bin/syncyomi
   '';
 
-  passthru.updateScript = nix-update-script { };
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--subpackage"
+      "web"
+    ];
+  };
 
   meta = {
     description = "Open-source project to synchronize Tachiyomi manga reading progress and library across multiple devices";

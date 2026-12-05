@@ -1,31 +1,22 @@
 {
   lib,
-  stdenvNoCC,
   fetchzip,
   writeShellApplication,
   curl,
   jq,
   common-updater-scripts,
-  mkProtonBinDerivation ? null,
+  mkProtonBinDerivation,
   # null installs the native build (x86_64 on x86_64, arm64 on aarch64);
   # "x86_64_v3" installs the x86-64-v3 build on x86_64.
   variant ? null,
 }:
 
-let
-  # nixos-26.05 does not have mkProtonBinDerivation yet.
-  mkProtonBin =
-    if mkProtonBinDerivation != null then
-      mkProtonBinDerivation
-    else
-      import ../proton-bin/mk-proton-bin-derivation.nix { inherit lib stdenvNoCC; };
-in
 # nix-update locates the file to edit from the position of the `src`
-# attribute. The helper defines `src` in nixpkgs (or in the vendored
-# helper), outside this file, so `nix-update --flake` aborts with
-# "not in <flake>". Re-declaring `src` here keeps the position in this
-# file so nix-update finds and commits the change.
-(mkProtonBin (finalAttrs: {
+# attribute. The helper defines `src` in nixpkgs, outside this file, so
+# `nix-update --flake` aborts with "not in <flake>". Re-declaring `src`
+# here keeps the position in this file so nix-update finds and commits
+# the change.
+(mkProtonBinDerivation (finalAttrs: {
   pname = "proton-cachyos-bin" + lib.optionalString (variant == "x86_64_v3") "-v3";
   version = "11.0-20261015";
 

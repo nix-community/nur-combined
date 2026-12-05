@@ -24,7 +24,7 @@ jobs:
           - ataraxiadev-foss
         nixpkgs:
           - nixos-unstable # Unstable from flake.lock, updated weekly
-          - nixos-26.05
+          - nixos-26.11
     runs-on: ubuntu-latest
     permissions:
       contents: write
