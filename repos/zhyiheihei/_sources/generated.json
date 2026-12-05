@@ -13,12 +13,12 @@
             "name": null,
             "owner": "akitaonrails",
             "repo": "ai-usagebar",
-            "rev": "v1.57.0",
-            "sha256": "sha256-ueB4ttBQP6qNjjsHEmc85+l34CNACmcrJOWhNDlkXzA=",
+            "rev": "v1.57.2",
+            "sha256": "sha256-JI7jcX/Z9bLCnx5Udvi/FspGSNoOVvsN71KhdUuRSJ0=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v1.57.0"
+        "version": "v1.57.2"
     },
     "aioshutil": {
         "cargoLock": null,
@@ -210,11 +210,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-hSjlbOwK0kYsHQmBEjelci3nTUezqW8aXwQQNn9X6r4=",
+            "sha256": "sha256-DM/huk8jtN2DWatRUGyxtRlTZgB1zbXsjV8uv1gkErU=",
             "type": "url",
-            "url": "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.123.zip"
+            "url": "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.126.zip"
         },
-        "version": "4.1.123"
+        "version": "4.1.126"
     },
     "navdash": {
         "cargoLock": null,
@@ -281,12 +281,12 @@
             "name": null,
             "owner": "linyuan0213",
             "repo": "nexus-media",
-            "rev": "v5.14.3",
-            "sha256": "sha256-bJlP0JS4j+6vx4zMG684KiHVaJbIHEroVgIHxqs836o=",
+            "rev": "v5.15.0",
+            "sha256": "sha256-kBWad8lb+o/cDFHZ8nE8r6LvauDzP/xTVH5qKwhgneA=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v5.14.3"
+        "version": "v5.15.0"
     },
     "nexus-media-web": {
         "cargoLock": null,
@@ -302,12 +302,12 @@
             "name": null,
             "owner": "linyuan0213",
             "repo": "nexus-media-web",
-            "rev": "v5.14.3",
-            "sha256": "sha256-CCOSfxB9yMoO6C5No362ckWNpiso/eGdEWAHWR166bQ=",
+            "rev": "v5.15.0",
+            "sha256": "sha256-xbOa53D0/2ckWkUP38D11zuZ5vLpk5EUpDnAOp1eeQU=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v5.14.3"
+        "version": "v5.15.0"
     },
     "pinyin2hanzi": {
         "cargoLock": null,
@@ -384,11 +384,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-f8garb/qIN6epFEIQyYRf37+pXDsqzcAv5Z3reosxnk=",
+            "sha256": "sha256-Yl2dZIUN1dpCJLtgOywEdtxa8jM+RxgqKZpC3nsG38o=",
             "type": "url",
-            "url": "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.1/sublinkPro-linux-amd64"
+            "url": "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.2/sublinkPro-linux-amd64"
         },
-        "version": "1.3.1"
+        "version": "1.3.2"
     },
     "sublinkpro-linux-arm64": {
         "cargoLock": null,
@@ -399,11 +399,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-VB3c7ME5iHxaq3Iowjwd/l/af1S6D5cDIHNrMPWbUHE=",
+            "sha256": "sha256-nEOaNaBVb9JaiM9sAfyfg3WlgbCiBQh1/5Y2nA22Z6A=",
             "type": "url",
-            "url": "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.1/sublinkPro-linux-arm64"
+            "url": "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.2/sublinkPro-linux-arm64"
         },
-        "version": "1.3.1"
+        "version": "1.3.2"
     },
     "sun-panel": {
         "cargoLock": null,

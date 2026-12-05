@@ -8,12 +8,12 @@
 {
   ai-usagebar = {
     pname = "ai-usagebar";
-    version = "v1.57.0";
+    version = "v1.57.2";
     src = fetchFromGitHub {
       owner = "akitaonrails";
       repo = "ai-usagebar";
-      tag = "v1.57.0";
-      hash = "sha256-ueB4ttBQP6qNjjsHEmc85+l34CNACmcrJOWhNDlkXzA=";
+      tag = "v1.57.2";
+      hash = "sha256-JI7jcX/Z9bLCnx5Udvi/FspGSNoOVvsN71KhdUuRSJ0=";
     };
   };
   aioshutil = {
@@ -108,10 +108,10 @@
   };
   lceda-pro-linux-x64 = {
     pname = "lceda-pro-linux-x64";
-    version = "4.1.123";
+    version = "4.1.126";
     src = fetchurl {
-      url = "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.123.zip";
-      hash = "sha256-hSjlbOwK0kYsHQmBEjelci3nTUezqW8aXwQQNn9X6r4=";
+      url = "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.126.zip";
+      hash = "sha256-DM/huk8jtN2DWatRUGyxtRlTZgB1zbXsjV8uv1gkErU=";
     };
   };
   navdash = {
@@ -142,22 +142,22 @@
   };
   nexus-media = {
     pname = "nexus-media";
-    version = "v5.14.3";
+    version = "v5.15.0";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media";
-      tag = "v5.14.3";
-      hash = "sha256-bJlP0JS4j+6vx4zMG684KiHVaJbIHEroVgIHxqs836o=";
+      tag = "v5.15.0";
+      hash = "sha256-kBWad8lb+o/cDFHZ8nE8r6LvauDzP/xTVH5qKwhgneA=";
     };
   };
   nexus-media-web = {
     pname = "nexus-media-web";
-    version = "v5.14.3";
+    version = "v5.15.0";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media-web";
-      tag = "v5.14.3";
-      hash = "sha256-CCOSfxB9yMoO6C5No362ckWNpiso/eGdEWAHWR166bQ=";
+      tag = "v5.15.0";
+      hash = "sha256-xbOa53D0/2ckWkUP38D11zuZ5vLpk5EUpDnAOp1eeQU=";
     };
   };
   pinyin2hanzi = {
@@ -196,18 +196,18 @@
   };
   sublinkpro-linux-amd64 = {
     pname = "sublinkpro-linux-amd64";
-    version = "1.3.1";
+    version = "1.3.2";
     src = fetchurl {
-      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.1/sublinkPro-linux-amd64";
-      hash = "sha256-f8garb/qIN6epFEIQyYRf37+pXDsqzcAv5Z3reosxnk=";
+      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.2/sublinkPro-linux-amd64";
+      hash = "sha256-Yl2dZIUN1dpCJLtgOywEdtxa8jM+RxgqKZpC3nsG38o=";
     };
   };
   sublinkpro-linux-arm64 = {
     pname = "sublinkpro-linux-arm64";
-    version = "1.3.1";
+    version = "1.3.2";
     src = fetchurl {
-      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.1/sublinkPro-linux-arm64";
-      hash = "sha256-VB3c7ME5iHxaq3Iowjwd/l/af1S6D5cDIHNrMPWbUHE=";
+      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.2/sublinkPro-linux-arm64";
+      hash = "sha256-nEOaNaBVb9JaiM9sAfyfg3WlgbCiBQh1/5Y2nA22Z6A=";
     };
   };
   sun-panel = {

@@ -20,7 +20,7 @@ rustPlatform.buildRustPackage {
   pname = "ai-usagebar";
   inherit src version;
 
-  cargoHash = "sha256-nF/2A8wRP4a8/5xxAGWEGiiEsssL2pXP1noRpMeE/XM=";
+  cargoHash = "sha256-u7G7g4WI9ZbCAJi7IxwV4GXoU1FSVRtjGndQhDXUzhw=";
 
   # Upstream's suite shells out to a system `tar` and snapshot files that the
   # sandbox does not provide; package builds only need the two binaries.
