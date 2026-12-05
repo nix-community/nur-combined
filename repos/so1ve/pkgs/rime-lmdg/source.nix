@@ -3,11 +3,11 @@
 { fetchurl }:
 
 let
-  version = "20261118220543";
+  version = "20261204151814";
   src = fetchurl {
     curlOptsList = [ "--compressed" ];
-    url = "https://github.com/OrdChaos/RIME-LMDG.snapshot/releases/download/20261118220543/wanxiang-lts-zh-hans.gram";
-    hash = "sha256-6d3VAbfVNrxeoTRvj5AK5JpxmgW+NJ4KF8sn5xcUPKU=";
+    url = "https://github.com/OrdChaos/RIME-LMDG.snapshot/releases/download/20261204151814/wanxiang-lts-zh-hans.gram";
+    hash = "sha256-8Bq5xjQ4QNXgpl8Tl+EVDm2CpMRSEHClJk39fVn+aqc=";
   };
 in
 {
