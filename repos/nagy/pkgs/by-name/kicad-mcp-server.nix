@@ -42,16 +42,16 @@ in
 
 buildNpmPackage (finalAttrs: {
   pname = "kicad-mcp-server";
-  version = "2.9.0";
+  version = "2.10.0";
 
   src = fetchFromGitHub {
     owner = "mixelpixx";
     repo = "KiCAD-MCP-Server";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Y8mDi6i0lav9QK0/4fuPb0fEYHfZ+0bx933+j4HTa8E=";
+    hash = "sha256-d8g/8MCHeLFMtqzls7ir3zyRxrah0/bxHoXDOv1NjnI=";
   };
 
-  npmDepsHash = "sha256-+ZMX2+29kUiyFkAYXQOZ15JY6ADghlmrbojwxHY5reE=";
+  npmDepsHash = "sha256-8b8gPCN+t7Jt1Or4hGm7uTpoj1yTeDFfNrfL4aSCa/0=";
 
   nativeBuildInputs = [ makeWrapper ];
 
