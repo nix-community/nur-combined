@@ -116,6 +116,15 @@ TOML
       ${py.interpreter} -c "import klippy.chelper as c; c.get_ffi()"
       popd
 
+      # Moonraker derives `klipper_path` from the parent directory of klippy
+      # (see klippy/webhooks.py) and then expects `config` (example configs)
+      # and `docs` to live directly below it, just like in a regular Klipper
+      # checkout. Since klippy is installed into site-packages, these have to
+      # be placed next to it there; otherwise Moonraker warns that the paths
+      # supplied for (config_examples) and (docs) are invalid.
+      cp -r ${src}/config $out/${sp}/config
+      cp -r ${src}/docs $out/${sp}/docs
+
       # Kalico declares no console script, but services.klipper runs
       # $package/bin/klippy. Ship a plain script; the wrapPythonPrograms hook
       # in postFixup adds the dependency search paths to its interpreter.
