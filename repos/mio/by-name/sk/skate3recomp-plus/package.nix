@@ -52,6 +52,9 @@ in
   gsettings-desktop-schemas,
   libx11,
   libxcb,
+  alsa-lib,
+  libpulseaudio,
+  pipewire,
   moltenvk,
   vulkan-loader,
   makeWrapper,
@@ -285,6 +288,9 @@ clangStdenv.mkDerivation {
       gsettings-desktop-schemas
       libx11
       libxcb
+      alsa-lib
+      libpulseaudio
+      pipewire
       # volk dlopens the Vulkan loader by name, so nothing links it.
       vulkan-loader
     ]
@@ -310,6 +316,9 @@ clangStdenv.mkDerivation {
     rm -rf third_party/rexglue-sdk
     cp -a ${sdk} third_party/rexglue-sdk
     chmod -R u+w third_party/rexglue-sdk
+    # Keep GTK dimensions and pointer coordinates in the same device-pixel
+    # space as the Vulkan surface and ImGui on HiDPI desktops.
+    patch -p1 -d third_party/rexglue-sdk --input ${../skate3recomp/rexglue-gtk-device-pixels.patch}
     # The recompiler segfaults while exiting (its cvar registrars unregister
     # after the registry is destroyed), which fails every codegen target even
     # though the code was written. See the patch for the fix.
@@ -454,13 +463,18 @@ clangStdenv.mkDerivation {
     runHook postInstall
   '';
 
-  # volk reaches the Vulkan loader through dlopen rather than a DT_NEEDED
-  # entry. Upstream's macOS package also copies MoltenVK and its ICD manifest
-  # next to the executable; the store paths are used instead, so the launcher
-  # gets both through its environment.
+  # volk and the audio backends reach their libraries through dlopen, so the
+  # Linux launcher needs their store paths in its library search path.
   preFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
     gappsWrapperArgs+=(
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ vulkan-loader ]}
+      --prefix LD_LIBRARY_PATH : ${
+        lib.makeLibraryPath [
+          vulkan-loader
+          alsa-lib
+          libpulseaudio
+          pipewire
+        ]
+      }
     )
   '';
 
