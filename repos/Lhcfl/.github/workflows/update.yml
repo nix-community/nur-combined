@@ -1,0 +1,77 @@
+name: Update sources
+
+on:
+  schedule:
+    # 每天 20:17 UTC，与 build.yml 错开。
+    - cron: "17 20 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - nvfetcher.toml
+      - .github/workflows/update.yml
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-sources
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          # GITHUB_TOKEN 创建的 PR 不会触发 CI；把 PAT 放到 UPDATE_TOKEN 里就会。
+          token: ${{ secrets.UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - uses: cachix/install-nix-action@v31
+
+      - name: Prepare update branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B update
+
+      - name: Write nvchecker keyfile
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '[keys]\ngithub = "%s"\n' "$GITHUB_TOKEN" > /tmp/nvchecker.toml
+
+      # 用 flake 里钉住的 nvfetcher 版本，而不是 nixpkgs 的浮动版本。
+      - name: Run nvfetcher
+        run: nix develop -c nvfetcher build -k /tmp/nvchecker.toml -l /tmp/changelog.md
+
+      - name: Check for changes
+        id: changes
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push update branch
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git add -A
+          git commit -m "nvfetcher: update sources" -m "$(cat /tmp/changelog.md)"
+          git push --force --set-upstream origin update
+
+      - name: Create or update pull request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          pr_number=$(gh pr list --base main --head update --state open --json number --jq '.[0].number // empty')
+          if [ -z "$pr_number" ]; then
+            gh pr create --base main --head update --title "nvfetcher: update sources" --body "$(cat /tmp/changelog.md)"
+          else
+            gh pr edit "$pr_number" --body "$(cat /tmp/changelog.md)"
+          fi

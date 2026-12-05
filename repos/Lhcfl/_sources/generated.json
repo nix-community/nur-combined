@@ -1,0 +1,32 @@
+{
+    "ximosongDesktop": {
+        "cargoLock": null,
+        "date": null,
+        "extract": null,
+        "name": "ximosongDesktop",
+        "passthru": null,
+        "pinned": false,
+        "src": {
+            "name": null,
+            "sha256": "sha256-wmuIXcfxUBHBLZM4Gv9JiXX+J/1jEZ+0hx+quozE2pw=",
+            "type": "url",
+            "url": "https://github.com/okko10086/ximosong/releases/download/v1.0/XimoSongSC-Desktop-4Weights-OTF.zip"
+        },
+        "version": "1.0"
+    },
+    "ximosongInk": {
+        "cargoLock": null,
+        "date": null,
+        "extract": null,
+        "name": "ximosongInk",
+        "passthru": null,
+        "pinned": false,
+        "src": {
+            "name": null,
+            "sha256": "sha256-GuKULdW28C77N0OIdwmlRzXJqndLMsOjH+xLUw5uNVY=",
+            "type": "url",
+            "url": "https://github.com/okko10086/ximosong/releases/download/v1.0/XimoSongInkSC-Display-2Weights-OTF.zip"
+        },
+        "version": "1.0"
+    }
+}

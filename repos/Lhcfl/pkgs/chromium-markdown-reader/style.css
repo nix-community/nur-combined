@@ -1,0 +1,145 @@
+/* 由 chromium-markdown-reader 注入的样式。占位符在 Nix 侧替换。 */
+
+:root {
+  --cmr-serif: "@SERIF_FONT@", Georgia, "@CJK_SERIF_FONT@", serif;
+  --cmr-code: "@CODE_FONT@", ui-monospace, "Noto Sans Mono", monospace;
+  --cmr-math: "Cambria Math", "@MATH_FONT@", "DejaVu Math TeX Gyre", math;
+  --cmr-font-size: @FONT_SIZE@;
+
+  --cmr-fg: #2b2b2b;
+  --cmr-fg-muted: #666;
+  --cmr-bg: #fcfcfc;
+  --cmr-link: #2a6fb0;
+  --cmr-rule: #dcdcdc;
+  --cmr-code-bg: #f2f2f2;
+  --cmr-quote-bg: #f6f6f6;
+}
+
+html {
+  font-size: var(--cmr-font-size);
+}
+
+body {
+  /* 不限制最大宽度，交给用户自己调窗口 */
+  margin: 0;
+  padding: 2rem 3rem;
+  background: var(--cmr-bg);
+  color: var(--cmr-fg);
+  font-family: var(--cmr-serif);
+  font-size: 1rem;
+  line-height: 1.7;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  line-height: 1.3;
+  margin: 1.6em 0 0.6em;
+  font-weight: 600;
+}
+
+h1 { font-size: 2em; }
+h2 { font-size: 1.6em; }
+h3 { font-size: 1.3em; }
+h4 { font-size: 1.1em; }
+
+p, ul, ol, dl, table, blockquote, pre, figure {
+  margin: 0.9em 0;
+}
+
+a {
+  color: var(--cmr-link);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--cmr-rule);
+  margin: 2em 0;
+}
+
+blockquote {
+  margin-left: 0;
+  padding: 0.2em 1em;
+  border-left: 4px solid var(--cmr-rule);
+  background: var(--cmr-quote-bg);
+  color: var(--cmr-fg-muted);
+}
+
+img, svg, video {
+  max-width: 100%;
+  height: auto;
+}
+
+table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+}
+
+th, td {
+  border: 1px solid var(--cmr-rule);
+  padding: 0.35em 0.8em;
+}
+
+th {
+  background: var(--cmr-code-bg);
+  font-weight: 600;
+}
+
+/* ---------- 代码 ---------- */
+
+code, pre, kbd, samp {
+  font-family: var(--cmr-code);
+  font-variant-ligatures: contextual;
+}
+
+:not(pre) > code {
+  background: var(--cmr-code-bg);
+  border-radius: 4px;
+  padding: 0.15em 0.35em;
+  font-size: 0.9em;
+}
+
+pre {
+  background: var(--cmr-code-bg);
+  border-radius: 6px;
+  padding: 0.9em 1.1em;
+  overflow-x: auto;
+  line-height: 1.45;
+  font-size: 0.9em;
+  tab-size: 4;
+}
+
+pre > code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* pandoc 代码高亮块的背景交给上面的 pre 处理 */
+div.sourceCode {
+  background: none;
+}
+
+/* ---------- 数学 ---------- */
+
+math {
+  font-family: var(--cmr-math);
+  font-size: 1.05em;
+}
+
+math[display="block"] {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 1.2em 0;
+  padding: 0.2em 0;
+  text-align: center;
+}
+
+/* @@EXTRA_CSS@@ */

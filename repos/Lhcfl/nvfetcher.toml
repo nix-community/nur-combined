@@ -1,0 +1,11 @@
+# 戏墨宋 SC 的桌面 OTF 和水墨标题体分别放在两个 release asset 里，
+# 所以拆成两条，共用同一个上游版本。
+[ximosongDesktop]
+src.github = "okko10086/ximosong"
+src.prefix = "v"
+fetch.url = "https://github.com/okko10086/ximosong/releases/download/v$ver/XimoSongSC-Desktop-4Weights-OTF.zip"
+
+[ximosongInk]
+src.github = "okko10086/ximosong"
+src.prefix = "v"
+fetch.url = "https://github.com/okko10086/ximosong/releases/download/v$ver/XimoSongInkSC-Display-2Weights-OTF.zip"
