@@ -8,6 +8,7 @@
 
 {
   pkgs ? import <nixpkgs> { },
+  lib  ? pkgs.lib,
 }:
 let
   myLib = import ./lib { inherit pkgs; };
@@ -20,12 +21,14 @@ in
   cockpit-podman = pkgs.callPackage ./pkgs/cockpit-podman { inherit sources; };
   inotify-consumers = pkgs.callPackage ./pkgs/inotify-consumers { };
   libva-v4l2-request = pkgs.callPackage ./pkgs/libva-v4l2-request { };
-  linux-armbian-brcmfmac-bcm43342-patched = pkgs.callPackage
-    ./pkgs/linux-armbian-brcmfmac-bcm43342-patched { };
   llama-cpp-vulkan-prism = pkgs.callPackage ./pkgs/llama-cpp-vulkan-prism { };
   netsed-quiet = pkgs.callPackage ./pkgs/netsed { };
   overlayfs-tools = pkgs.callPackage ./pkgs/overlayfs-tools { };
   plank-themes = pkgs.callPackage ./pkgs/plank-themes { };
   pw_wp_bluetooth_rpi_speaker = pkgs.callPackage ./pkgs/pw_wp_bluetooth_rpi_speaker { };
   qemu-3dfx = pkgs.callPackage ./pkgs/qemu-3dfx { };
+} // lib.optionalAttrs (pkgs.system == "aarch64-linux") {
+  linux-armbian-brcmfmac-bcm43342-patched = pkgs.callPackage
+    ./pkgs/linux-armbian-brcmfmac-bcm43342-patched { };
 }
+
