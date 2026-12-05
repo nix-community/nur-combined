@@ -6,7 +6,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "narumitw-pi-usage";
-  version = "0.70.5";
+  version = "0.70.6";
 
   __structuredAttrs = true;
 
@@ -14,11 +14,11 @@ buildNpmPackage (finalAttrs: {
     owner = "narumiruna";
     repo = "pi-extensions";
     tag = "@narumitw/pi-usage@${finalAttrs.version}";
-    hash = "sha256-NQHsUU2cPU1cShzQLhWP0kkpm8hjIBRuWLNgtnonW+o=";
+    hash = "sha256-AJoGsagkZ0D+YL512QHwJARzhTh7/li/VoXtk3i9h7A=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-WdaLuz7FzDbtpj+yYEsb/OpVpKwy4DFKlR++zjoXNN8=";
+  npmDepsHash = "sha256-HnV5i2oaEDpwVx3E5VctBxhMlPERnK7k4t2kmzW6M88=";
 
   npmWorkspace = "packages/pi-usage";
 

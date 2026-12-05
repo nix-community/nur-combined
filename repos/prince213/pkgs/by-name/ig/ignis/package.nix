@@ -16,7 +16,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "ignis";
-  version = "0.9.0";
+  version = "0.9.1";
 
   __structuredAttrs = true;
 
@@ -24,10 +24,10 @@ buildNpmPackage (finalAttrs: {
     owner = "Nystik-gh";
     repo = "ignis";
     tag = "v${finalAttrs.version}+obsidian.${finalAttrs.passthru.obsidianAssets.version}";
-    hash = "sha256-/De69tawBuw0Nz++PexOqb+WlIMQ4MQs7vRfAGLhn6s=";
+    hash = "sha256-O8Ywhb+Em8VNxCDv3K68ZT4Q7G7B9yxq2eXtx2KC4aY=";
   };
 
-  npmDepsHash = "sha256-bn22GenOWuyZt3889U2ZDwmib5B+N3cLV94xGN8RYYQ=";
+  npmDepsHash = "sha256-CD6JRaCHmaq6kC9HBrzRja733DvMVXAnqmw3Ste8kbQ=";
 
   nativeBuildInputs = [ makeBinaryWrapper ];
 
@@ -55,11 +55,11 @@ buildNpmPackage (finalAttrs: {
   passthru = {
     obsidianAssets = stdenvNoCC.mkDerivation (finalAttrs: {
       pname = "obsidian-assets";
-      version = "1.14.4";
+      version = "1.15.1";
 
       src = fetchurl {
         url = "https://github.com/obsidianmd/obsidian-releases/releases/download/v${finalAttrs.version}/obsidian-${finalAttrs.version}.asar.gz";
-        hash = "sha256-0e1CjDY5aHdPDzkG5n2KU6BY7OC2zdkksHhll3sq2iE=";
+        hash = "sha256-P2gIwUIEBjNJ1aelm58vY3lYBj+oXu6+dn4T4G0xTA8=";
       };
 
       nativeBuildInputs = [
