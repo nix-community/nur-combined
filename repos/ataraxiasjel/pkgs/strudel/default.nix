@@ -28,8 +28,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     domain = "codeberg.org";
     owner = "uzu";
     repo = "strudel";
-    rev = "5c4064c3ad02b60f56c7ea79b9b17c19fdc787e4";
-    hash = "sha256-fFeGthHZ9bCHRN1HKXMujMtSoRw2dclrRV0gTvkLgVo=";
+    rev = "24c3ca0489348b8cc9c56837b648b2477e556cd2";
+    hash = "sha256-dT13qtZhqXeUFFubdzasQdaUOBo4b0e4HPWGgXLjcGE=";
   };
 
   pnpmDeps = fetchPnpmDeps {
