@@ -330,8 +330,6 @@ examples:
 Connection options go before the command. SIEVE_HOST, SIEVE_PORT,
 SIEVE_USER, SIEVE_PASSWORD_FILE, SIEVE_PASSWORD and SIEVE_TIMEOUT
 provide defaults. A password file wins over SIEVE_PASSWORD.
-
-  op run --env-file .env -- sievectl ... list
 """,
     )
     parser.add_argument("--version", action="version", version=f"sievectl {VERSION}")
