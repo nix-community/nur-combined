@@ -1,13 +1,13 @@
 {
     	"standardnotes-x64": {
-    		"version": "desktop@3.202.11",
-    		"url": "https://github.com/standardnotes/app/releases/download/%40standardnotes/desktop%403.202.11/standard-notes-3.202.11-mac-x64.dmg",
-    		"sha256": "014f91087ed09e0673a11885c9a92b0abaf22980e2ff496932ced2de2191b2a3"
+    		"version": "desktop@3.203.4",
+    		"url": "https://github.com/standardnotes/app/releases/download/%40standardnotes/desktop%403.203.4/standard-notes-3.203.4-mac-x64.dmg",
+    		"sha256": "786c7a6a96e81047515976c74ef74315507c68de988353d79925a1cc9fde490a"
     	},
     	"standardnotes-arm64": {
-    		"version": "desktop@3.202.11",
-    		"url": "https://github.com/standardnotes/app/releases/download/%40standardnotes/desktop%403.202.11/standard-notes-3.202.11-mac-arm64.dmg",
-    		"sha256": "4de1a8010eb1500dd42bbf28242c04771775d6b9bb303da0439bea3254480e86"
+    		"version": "desktop@3.203.4",
+    		"url": "https://github.com/standardnotes/app/releases/download/%40standardnotes/desktop%403.203.4/standard-notes-3.203.4-mac-arm64.dmg",
+    		"sha256": "396bef5b51d2fd36c2207f6b5f973c6c4ab28ec61418fb83fd9eda16a99aaf13"
     	},
     	"whisky": {
     		"version": "v2.3.5",
@@ -25,9 +25,9 @@
     		"sha256": "7f55e1c41634e02190d79653b9b07345645ca651d64855f96c7420668be3a23b"
     	},
     	"floorp": {
-    		"version": "v12.20.2",
-    		"url": "https://github.com/Floorp-Projects/Floorp/releases/download/v12.20.2/floorp-macOS-universal.dmg",
-    		"sha256": "f45684a19cd787cc78e151fc6d60fbc9605b3526a7f272fa1d2c896905824674"
+    		"version": "v12.21.3",
+    		"url": "https://github.com/Floorp-Projects/Floorp/releases/download/v12.21.3/floorp-macOS-universal.dmg",
+    		"sha256": "455a419cb4d560335fa07ade6ddc6af7a34fa17bd887a73d8916aa54436a565a"
     	},
     	"lunarfyi": {
     		"version": "v6.11.3",
@@ -35,29 +35,29 @@
     		"sha256": "2fd0961e4d58ad95ee5529f2c6e05d6999cd3fb2d511b77d3cbcbfbdbb74d686"
     	},
     	"sol": {
-    		"version": "2.1.364",
-    		"url": "https://github.com/ospfranco/sol/releases/download/2.1.364/2.1.364.zip",
-    		"sha256": "015f2bae94968ad7b5ce837ee4645505f72dabec83655918d58ee8722c051fff"
+    		"version": "2.1.365",
+    		"url": "https://github.com/ospfranco/sol/releases/download/2.1.365/2.1.365.zip",
+    		"sha256": "403225bf49228ba17bba78f7369b542fd91b60ec338be0a4bf9e0759e03dff5a"
     	},
     	"telegram-desktop": {
-    		"version": "v7.3.3",
-    		"url": "https://github.com/telegramdesktop/tdesktop/releases/download/v7.3.3/td-setup-mac-7.3.3.dmg",
-    		"sha256": "2f61ac7b8ab5d1190a9ab0aa23198468bcbde9eb26c63af4708161ed6a5f7cd3"
+    		"version": "v7.4.7",
+    		"url": "https://github.com/telegramdesktop/tdesktop/releases/download/v7.4.7/td-setup-mac-7.4.7.dmg",
+    		"sha256": "7191d6edf41637f890ccf4f7170d3b9584e19c36eb5f413894be446af6c3c90b"
     	},
 			"ungoogled-chromium-x64": {
-    		"version": "155.0.8059.84-1.1",
-    		"url": "https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/download/155.0.8059.84-1.1/ungoogled-chromium_155.0.8059.84-1.1_x86_64-macos.dmg",
-    		"sha256": "1123f91bb16e67558ab961974527d3c8b24d5d1f05e7a249430f2caae3530130"
+    		"version": "157.0.8103.78-1.1",
+    		"url": "https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/download/157.0.8103.78-1.1/ungoogled-chromium_157.0.8103.78-1.1_x86_64-macos.dmg",
+    		"sha256": "8a7306ac6218f8b0f3c38b570922115b9545749ae4c0b2c29bbd1ebb5c00459f"
     	},
 			"ungoogled-chromium-arm64": {
-    		"version": "155.0.8059.84-1.1",
-    		"url": "https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/download/155.0.8059.84-1.1/ungoogled-chromium_155.0.8059.84-1.1_arm64-macos.dmg",
-    		"sha256": "a91ffff0da8587ec253c01c246beb4ae59a8fd4e221b76374ec0a5ed5f987b6c"
+    		"version": "157.0.8103.78-1.1",
+    		"url": "https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/download/157.0.8103.78-1.1/ungoogled-chromium_157.0.8103.78-1.1_arm64-macos.dmg",
+    		"sha256": "bdfe0ee51e47b7ff49c94778c6d9adb08a626dfbd6089570bbbb455410f1a41a"
     	},
 			"bambu-studio": {
-    		"version": "v02.08.04.57",
-    		"url": "https://github.com/bambulab/BambuStudio/releases/download/v02.08.04.57/Bambu_Studio_mac_v02.08.04.57-20260922164607.dmg",
-    		"sha256": "6d0099f60bb4449ee9066160cb65a8a1f639650a3f48cddf13566fe0c520ac66"
+    		"version": "v02.09.02.62",
+    		"url": "https://github.com/bambulab/BambuStudio/releases/download/v02.09.02.62/Bambu_Studio_mac-v02.09.02.62-20261124164959.dmg",
+    		"sha256": "bcd8bbec4b95e673badb156de56fe6a9d86987425a7cf7d89807771373a20213"
     	},
 			"kap-x64": {
     		"version": "v3.6.0",
