@@ -10,14 +10,14 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "tzdb_to_nx";
-  version = "0-unstable-2026-03-23";
+  version = "0-unstable-2026-12-05";
 
   src = fetchFromGitea {
     domain = "git.eden-emu.dev";
     owner = "eden-emu";
     repo = "tzdb_to_nx";
-    rev = "d548b3bca566a5224468e77f275437b990bd147d";
-    hash = "sha256-koz7C63oHVfrhrf9lfdUqw6idJWi21XRKQnb5PdoEb4=";
+    rev = "c97ec7f4e6164b21d752939f33f337acb74db0fa";
+    hash = "sha256-HcFVuMofmMCUVvSV5gQ1n1R/4udKNWimxFhXSFov9lU=";
   };
 
   nativeBuildInputs = [

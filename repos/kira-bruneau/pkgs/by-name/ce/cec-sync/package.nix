@@ -12,16 +12,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cec-sync";
-  version = "0-unstable-2025-07-16";
+  version = "0-unstable-2026-12-05";
 
   src = fetchFromGitLab {
     owner = "kira-bruneau";
     repo = "cec-sync";
-    rev = "79c31098fcddf6dee0a0143ba6093f7729206038";
-    hash = "sha256-Z3mM5ayB0c9Rr6zcInWTNgnR97P7TFaiXm+/QtazPeg=";
+    rev = "4dfd8cb072323cced9cdf99a3c077ac6d506d895";
+    hash = "sha256-f3JTjnEFzKjYPnFXTYI3hGZ889uWz8H7bry8vh9/Alo=";
   };
 
-  cargoHash = "sha256-itOHCUdQNPE6T84LXo0yBIxdN86FbrIibyvfm17Ebzw=";
+  cargoHash = "sha256-eazfIiQN68sWN0F6xxurJKhVpbo8iJlGNs0dfxHl5+c=";
 
   nativeBuildInputs = [ pkg-config ];
 
@@ -46,6 +46,5 @@ rustPlatform.buildRustPackage (finalAttrs: {
     maintainers = with lib.maintainers; [ kira-bruneau ];
     platforms = lib.platforms.linux;
     mainProgram = "cec-sync";
-    broken = true; # Requires newer version of libcec
   };
 })
