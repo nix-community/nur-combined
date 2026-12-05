@@ -6,6 +6,24 @@ Goal: a Windows 10/11 installation whose `C:\` lives in a ZFS dataset, booted
 by Quibble with `zfs.efi`, with the boot verified from the guest screen and
 serial output, not just from a successful build.
 
+### 2026-12-05 Windows 11 VM checkpoint
+
+- Installed Windows 11 Enterprise Evaluation from the pinned 25H2 ISO onto
+  the VM's NTFS system disk and reached the desktop.
+- Installed OpenZFS on Windows 2.4.4 after first installing Microsoft's
+  VC++ x64 runtime. The guest sees a separate 32 GiB raw pool disk as disk 1.
+- Created a GPT pool disk and successfully created `tank8` on
+  `Harddisk1Partition2`; `zpool status` reported the pool online and the
+  `tank8/win` dataset mounted at `D:\win`.
+- This pool only reported 288 MiB total, despite the 32 GiB disk. The Windows
+  tree copy from `C:\` therefore failed immediately with insufficient space;
+  a later `diskpart extend` attempt reported no available space. This needs
+  diagnosis before retrying the copy. A `reg save HKLM\SYSTEM` did succeed on
+  the NTFS disk, but the saved hive was not prepared in the ZFS tree.
+- No Windows boot from ZFS was attempted. Neither the unencrypted nor
+  encrypted Windows boot case is verified. The VM is powered off; its scratch
+  images remain under `/tmp/quibble-zfs-debug`.
+
 ### What already works
 
 - Windows 10 21H2 Enterprise Eval installs and autologons in QEMU/OVMF with

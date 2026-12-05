@@ -1,0 +1,48 @@
+From: nurpkgs
+Subject: [PATCH] Wire the Linux host to the Vulkan RSX backend
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -297 +297,4 @@ set(GT6_MENU_SOURCES
+-    third_party/imgui/backends/imgui_impl_dx12.cpp)
++)
++if(WIN32)
++    list(APPEND GT6_MENU_SOURCES third_party/imgui/backends/imgui_impl_dx12.cpp)
++endif()
+--- a/main.cpp
++++ b/main.cpp
+@@ -87,0 +88 @@ extern unsigned (*g_ps3_samp_frame_fn)(void); /* runtime/ppu/ppu_loader.cpp: the
++#ifdef _WIN32
+@@ -90,0 +92,5 @@ extern "C" int  rsx_d3d12_backend_pump_messages(void);
++#else
++extern "C" int  rsx_vulkan_backend_init(uint32_t w, uint32_t h, const char* title);
++extern "C" void rsx_vulkan_backend_present(void);
++extern "C" int  rsx_vulkan_backend_pump_messages(void);
++#endif
+@@ -429,0 +436 @@ static void present_guest_frame(void)
++#ifdef _WIN32
+@@ -430,0 +438,3 @@ static void present_guest_frame(void)
++#else
++        rsx_vulkan_backend_present();
++#endif
+@@ -682,0 +693 @@ static DWORD WINAPI frame_clock(LPVOID)
++#ifdef _WIN32
+@@ -696,0 +708,3 @@ static DWORD WINAPI frame_clock(LPVOID)
++#else
++    rsx_ok = (rsx_vulkan_backend_init(win_w, win_h, title) == 0);
++#endif
+@@ -927,0 +942 @@ static DWORD WINAPI frame_clock(LPVOID)
++#ifdef _WIN32
+@@ -928,0 +944,3 @@ static DWORD WINAPI frame_clock(LPVOID)
++#else
++                  pump_rc = rsx_vulkan_backend_pump_messages();
++#endif
+@@ -973 +991,7 @@ static DWORD WINAPI frame_clock(LPVOID)
+-                if (!s_rsx_live) rsx_d3d12_backend_present();
++                if (!s_rsx_live) {
++#ifdef _WIN32
++                    rsx_d3d12_backend_present();
++#else
++                    rsx_vulkan_backend_present();
++#endif
++                }
