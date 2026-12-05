@@ -9,13 +9,13 @@ in
 
 pkgs.rustPlatform.buildRustPackage {
   pname = "ie-r";
-  version = "0.1.1";
+  version = "0.1.3";
 
   src = pkgs.fetchFromGitHub {
     owner = "miaupaw";
     repo  = "ie-r";
-    rev   = "v0.1.1";
-    hash  = "sha256-N7usgQvHwbeodQM2vBI2NxSTIBqCnF6iXiG7gaXeDLI=";
+    rev   = "v0.1.3";
+    hash  = "sha256-WbvIJFfKjCyy+IFgC6YSMEE6x0/BwmLr6tHPjDl6Wto=";
   };
 
   cargoLock.lockFile = ./Cargo.lock;
