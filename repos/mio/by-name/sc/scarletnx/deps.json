@@ -1,0 +1,134 @@
+{
+  "azahar-bad-word-list": {
+    "url": "https://raw.githubusercontent.com/azahar-emu/azahar/8a2c44be5688db1cea22ba7c485e8befc892e673/externals/open_source_archives/include/bad_word_list.app.romfs.h",
+    "hash": "sha512-hwwRWFg+aagnJXu2Sywfs9JmH2urXOqWpEjH8SIzMKI/Djc5s2GuxCaapTb2bikW7WHMZMfZlTlkYh+I+apJgA=="
+  },
+  "azahar-country-list": {
+    "url": "https://raw.githubusercontent.com/azahar-emu/azahar/a1517612d37f17e673849e04673a0f3c146d6208/externals/open_source_archives/include/country_list.app.romfs.h",
+    "hash": "sha512-bB3ogy7NRHv9CTcnmami5U+tK/3w4mkTf2hmo5jcmTkpkDdRUe7dHYpu1+1g/456q1Z1VGwOneHbTYyEl4YoEw=="
+  },
+  "azahar-shared-font": {
+    "url": "https://raw.githubusercontent.com/azahar-emu/azahar/7f1303a8344724598015a3e48a4bc5aef77090fc/externals/open_source_archives/include/shared_font.app.romfs.h",
+    "hash": "sha512-jLvum5U++iZbOilvs8hJeM8o1gMHoKR79PYQR4MDfEDV+OsVsu7VUy5/qldplyGoIJg4TuaMMpRm5DMzItRW7Q=="
+  },
+  "cacert": {
+    "url": "https://curl.se/ca/cacert-2026-10-20.pem",
+    "hash": "sha512-HXm0nJYDcVblVmW0jO+qEL0OsWKwYmu6sfbG57/BWfHH1gs37Swta3FbhqOtRqtSYQWO4QFBkF9ypsyGIkKTFg=="
+  },
+  "cgltf": {
+    "url": "https://codeload.github.com/jkuhlmann/cgltf/tar.gz/v1.15",
+    "hash": "sha512-lHSyrnmsNAFbIeSiCBO/wUrQN2NjBKKM6RARmJICoRVot/cgG8p0VwEWPiwQd0JQZXgqKqJl1T/m7esufQ4LCg=="
+  },
+  "curl": {
+    "url": "https://curl.se/download/curl-8.23.0.tar.xz",
+    "hash": "sha512-ac8P6v3Hn7rQB88vyXe3d85sywXQGv0XtaQvi+2/zDQvw6SBk/qn8+r+aADNfQeUiRbocz2xud5gKH7QYhm4QA=="
+  },
+  "dav1d": {
+    "url": "https://downloads.videolan.org/pub/videolan/dav1d/1.5.4/dav1d-1.5.4.tar.xz",
+    "hash": "sha512-dat8kivJZH1zU0yfbJWlFHSFV62/ek3r+V7uUu8dtoEBLLqtFlpGFB2QTN0BweYxnN6jPSVK+1xrPZaGeeVbmA=="
+  },
+  "enet": {
+    "url": "https://codeload.github.com/lsalzman/enet/tar.gz/v1.3.18",
+    "hash": "sha512-oNL6jJV3BN1J4ApyYoSsXKA0tQsA0rIKlPobv7uAhBRng0v9yEqg7Q1qq4lGCP1shsO5Tu5GND8ObZwi45Hb+Q=="
+  },
+  "ffmpeg": {
+    "url": "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz",
+    "hash": "sha512-d1b4Q0NxubwdAc9Xi/SQFOBYsIacPB3wUDD19ANfHe9ksufbo880DaTcjdkjndX4lFMMnkV5OsJ4doBweapUag=="
+  },
+  "fidelityfx-fsr2": {
+    "url": "https://codeload.github.com/GPUOpen-Effects/FidelityFX-FSR2/tar.gz/v2.2.1",
+    "hash": "sha512-CnQBQxwsXE+MlACJxCB35Je2LQmxC9IhEOaNScDS0nGDZgpRXqSxxYlCSDQgweapPum6xfDA/vVYT1kPojjDEA=="
+  },
+  "jemalloc": {
+    "url": "https://github.com/jemalloc/jemalloc/releases/download/5.4.0/jemalloc-5.4.0.tar.bz2",
+    "hash": "sha512-pncb3D8Gb8RY1HI87jAYtEW5ZqlgEwdLaqXuaF6ZkcqKIEc+4GnJ9LWRKx7XSnBbBZ9cGbTlfDA11CjwVbTX/Q=="
+  },
+  "libdeflate": {
+    "url": "https://codeload.github.com/ebiggers/libdeflate/tar.gz/v1.26",
+    "hash": "sha512-BmBeq86GNbguA4Y8h7UVaW0IuKH8NrdGtEtmCYlhPS69bKG7E90PiCRIRolNv1oVFp3UQ8NNzaZOlg/b0IqNOw=="
+  },
+  "lunasvg": {
+    "url": "https://codeload.github.com/sammycage/lunasvg/tar.gz/v3.5.0",
+    "hash": "sha512-Ys8UM/TRWACKsHybaoPcojIuGt+Xp/MKICG+VhCveyji7VTHUpL7OCo9zGIF8Oe42BW4pZqhGEOgWYgyA9GRwQ=="
+  },
+  "lz4": {
+    "url": "https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz",
+    "hash": "sha512-jEzrIX5tyOfgvrqZrcc2rKiWOGe8+flw1iGXi6Ec6ShVkS+LZhOAN6HSrhcejhe+t76ZKB/qhAEGqmA3PEVbKA=="
+  },
+  "miniz": {
+    "url": "https://github.com/richgel999/miniz/releases/download/3.1.2/miniz-3.1.2.zip",
+    "hash": "sha512-FSYfTfpphR3y2H6lRCSLL4c3pQEjhSBxZ3I4AEs3sN2ERjLkIhYkdCx9aKP0aZ1+1R6ETm2gwMrEI85NjXBziw=="
+  },
+  "noto-sans-jp-subset": {
+    "url": "https://raw.githubusercontent.com/scarletnx/ScarletNX/777f377013806bc4cdbbc0306eca6e7e9c835df2/dist/fonts/NotoSansJP-Subset.ttf",
+    "hash": "sha512-t+KkL8vx/+8kTQHOd1+xqGEF8n1IrVrWKhXWVeRsi8FQVaj6dxE4GS3xuZYduUFs0+vATHQNexoz/+yAB4ovpw=="
+  },
+  "noto-sans-kr-subset": {
+    "url": "https://raw.githubusercontent.com/scarletnx/ScarletNX/777f377013806bc4cdbbc0306eca6e7e9c835df2/dist/fonts/NotoSansKR-Subset.ttf",
+    "hash": "sha512-wmYk5I4wTsoCfjtQTJSroJkM5v/x+S5D9Vcww+wd7qAVjClHIZ3JxH1kRp26BaisdCWEoHKLctTeLzImHcFebw=="
+  },
+  "noto-sans-sc-subset": {
+    "url": "https://raw.githubusercontent.com/scarletnx/ScarletNX/777f377013806bc4cdbbc0306eca6e7e9c835df2/dist/fonts/NotoSansSC-Subset.ttf",
+    "hash": "sha512-7FyGiwLc+e6DDwHHE/HmjlCs7kqgETHvl8zKQdqBI8DEgTIEiOdJelH88swfCcN2FFjuoMDv9uiOCSo276WCtA=="
+  },
+  "noto-sans-tc-subset": {
+    "url": "https://raw.githubusercontent.com/scarletnx/ScarletNX/777f377013806bc4cdbbc0306eca6e7e9c835df2/dist/fonts/NotoSansTC-Subset.ttf",
+    "hash": "sha512-mhSA14jU75AoxSTk6CaCVIaYGyE4wkKFX4m4zIqfHFsiKV7x1A+EWFSBwW+wNq/S+5WWG27b0LjDlDmwbiOG3Q=="
+  },
+  "openssl": {
+    "url": "https://github.com/openssl/openssl/releases/download/openssl-4.0.3/openssl-4.0.3.tar.gz",
+    "hash": "sha512-zEJOX4RwpH4sc0XpVRamoOKl7uD+T+7z3j05t1BxsfQvSiOI0ciSZlK7pAghCLcFDdwwsnRUO2KTfEa9ytOzwA=="
+  },
+  "plutovg": {
+    "url": "https://codeload.github.com/sammycage/plutovg/tar.gz/v1.3.3",
+    "hash": "sha512-VzSXUb/JAg5jBC9HLYKN3FCfck0Mgs2vNOIEf2Mz3hksWkzGrtN26YoAC9aLOwXxwAyoS/cWOhbGwoYLwz+40A=="
+  },
+  "renderdoc_app": {
+    "url": "https://raw.githubusercontent.com/baldurk/renderdoc/v1.46/renderdoc/api/app/renderdoc_app.h",
+    "hash": "sha512-YenvVQh1ydj9ut/YIg64bJHqTSwAYP1M64ngRbNyTo12UT6nPGoso7zKKwRxwaOy0QLnK+PKW5BtjknHm1ParA=="
+  },
+  "rnnoise": {
+    "url": "https://codeload.github.com/xiph/rnnoise/tar.gz/v0.1.1",
+    "hash": "sha512-WigqdtHJuBi7TtsNHeho6NhvUM8UnjxjfuLTg6M9Ntspi9rZhEpfSSM3OtIn44V0KSitEh5mPjaL3AuFugS1ag=="
+  },
+  "smaa-area-tex": {
+    "url": "https://raw.githubusercontent.com/iryoku/smaa/71c806a838bdd7d517df19192a20f0c61b3ca29d/Textures/AreaTex.h",
+    "hash": "sha512-eMozmxKXbKT86HJs0vknqH91NQKG12p3AQTvLsGObxl4GXOI67Mz/BY7I6CirQQ2x37iTmD/2kXPvEq37FQ3pQ=="
+  },
+  "smaa-search-tex": {
+    "url": "https://raw.githubusercontent.com/iryoku/smaa/71c806a838bdd7d517df19192a20f0c61b3ca29d/Textures/SearchTex.h",
+    "hash": "sha512-zyayUFNr46jhuqf+wc/Dsx9fWYztEFttvt1maT087wGXbzSZQ33w/4l9hH9YDOp8aTw3HlMbbXI4nE86Q++VzQ=="
+  },
+  "smaa-shader": {
+    "url": "https://raw.githubusercontent.com/iryoku/smaa/71c806a838bdd7d517df19192a20f0c61b3ca29d/SMAA.hlsl",
+    "hash": "sha512-OhDv4lsPfjPZVCFZ44FFbr11WT3F4lQ7kbC1LJR5WIMgp5L2m24s93Q7MgPavmrMhZLJEwxd6m8CsM3mBy2z8g=="
+  },
+  "unifont": {
+    "url": "https://ftp.gnu.org/gnu/unifont/unifont-18.0.01/unifont_all-18.0.01.hex.gz",
+    "hash": "sha512-100PIsVCruWovutGCzXa9zqADMX+loNtRjj9X1Fbhnav6UBMzizf8PM6LVm+N29qUjhgqH1j4+AqGWH4HLTkbA=="
+  },
+  "volk": {
+    "url": "https://codeload.github.com/zeux/volk/tar.gz/vulkan-sdk-1.4.363.0",
+    "hash": "sha512-wdl/tEGe/+COhNyD4iAinhoHA1m01xh8/VQULfDdDO5SXXkdieDerbOZ0nB3KAW6H0j49sbz3TggpEqUfKKX2w=="
+  },
+  "vulkan-headers": {
+    "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/v1.4.367",
+    "hash": "sha512-gpgAb4ySa/b2Ysbq3dFNX8ul8ZLmo/3RVDRJqXG1DHTAXKcU/1CxIEe9J0UnxHfwBBFCOd6doGHClkr6l3YWrg=="
+  },
+  "xxhash": {
+    "url": "https://codeload.github.com/Cyan4973/xxHash/tar.gz/v0.8.4",
+    "hash": "sha512-FYWuPz/t7SSS5D9N1d1DGDMpxX/+kq+pB/cesm3q80vqtENEWKLYfoeVpCJjOcWwtJO9ipGGu28MdS+h/e8Q4w=="
+  },
+  "yuzu-oss-extension": {
+    "url": "https://raw.githubusercontent.com/eden-emulator/mirror/2b87305d319f0bd04da36fb96314934f37b12637/src/core/file_sys/system_archive/data/font_nintendo_extended.cpp",
+    "hash": "sha512-y8eizPfXvYatq7ZCp12dDihqkiZU8vVwqfwbr1YyQEnmVYox0J10Jv+qFbrv6li/DOECj8E8Lf+7OkTfB2TIVw=="
+  },
+  "yyjson": {
+    "url": "https://codeload.github.com/ibireme/yyjson/tar.gz/0.13.0",
+    "hash": "sha512-ZEe7tQ0YpODVesMjK9I+7X+UoWz/eB1HedKMgYM7jedWbnMPgn8efm1goG/LvcQf1YGh+HKQE5H3oJKIu5P9QA=="
+  },
+  "zstd": {
+    "url": "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
+    "hash": "sha512-tN4gjxebaNTGRUE5ymDWbtPvOJOlYNYVmgVmQPg9PuZ832/7iJcc26NUSduktZfqqLSukIEn73/VjIn0C/mnBQ=="
+  }
+}

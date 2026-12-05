@@ -74,7 +74,8 @@ buildGoModule {
     longDescription = ''
       ARTEX runs an autonomous penetration test with a planner and worker agents
       over PostgreSQL, serving its Next.js UI from a single Go binary. It needs
-      PostgreSQL 16+ (config.json, ARTEX_PG_DSN or the ARTEX_PG_* variables)       and an LLM endpoint. Its data directory defaults to `data/` next to the
+      PostgreSQL 16+ (config.json, ARTEX_PG_DSN or the ARTEX_PG_* variables) and
+      an LLM endpoint. Its data directory defaults to `data/` next to the
       executable, so pass `-data DIR` with a writable path. The skills directory,
       a start wrapper and a sample config are in $out/share/artex.
 

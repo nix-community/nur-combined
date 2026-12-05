@@ -37,8 +37,14 @@ buildGoModule rec {
   doCheck = false;
 
   postInstall = ''
+    # Both ARTEX editions ship a binary called `artex`; keep this one distinct so
+    # the two packages can sit in one profile.
+    mv $out/bin/artex $out/bin/artex-global
+
+    # Upstream's start.sh execs ./artex, which does not match the renamed
+    # binary, so only the runtime data is shipped.
     mkdir -p $out/share/artex
-    cp -r skills config.example.json start.sh $out/share/artex/
+    cp -r skills config.example.json $out/share/artex/
   '';
 
   # Upstream tags several localized editions (`-global.N`, `-ko.N`, ...) from the
@@ -85,15 +91,17 @@ buildGoModule rec {
       (https://github.com/swc-project/swc/issues/12542). Build web/out from the
       same source with `npm ci && npm run build:static` and point STATIC_DIR at
       it to get the UI. The data directory defaults to `data/` next to the
-      executable, so pass `-data DIR` with a writable path. A start wrapper, a
-      sample config and the skills directory are in $out/share/artex.
+      executable, so pass `-data DIR` with a writable path. The binary is
+      installed as `artex-global` so it can coexist with the BaaRai ARTEX
+      package. A sample config and the skills directory are in
+      $out/share/artex.
 
       Only use it against systems you are authorized to test.
     '';
     homepage = "https://github.com/jiwoochris/artex-global";
     changelog = "https://github.com/jiwoochris/artex-global/blob/main/CHANGELOG.en.md";
     license = lib.licenses.agpl3Plus;
-    mainProgram = "artex";
+    mainProgram = "artex-global";
     sourceProvenance = [ lib.sourceTypes.fromSource ];
     platforms = lib.platforms.unix;
   };

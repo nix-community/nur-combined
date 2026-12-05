@@ -51,6 +51,7 @@ buildGoModule rec {
     changelog = "https://github.com/goreleaser/goreleaser/releases/tag/v${version}";
     license = lib.licenses.mit;
     mainProgram = "goreleaser";
+    sourceProvenance = [ lib.sourceTypes.fromSource ];
     platforms = lib.platforms.unix;
   };
 }
