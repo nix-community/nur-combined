@@ -109,7 +109,8 @@
 
           nur-update:
             needs: [static, build]
-            if: github.event_name == 'push'
+            # Manual runs only; never pushed to NUR automatically.
+            if: github.event_name == 'workflow_dispatch'
             runs-on: ubuntu-latest
             steps:
               - name: Trigger NUR update
