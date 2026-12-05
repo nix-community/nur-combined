@@ -53,7 +53,11 @@ jobs:
       - name: Enable upstream build workflow
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: gh workflow enable build-pr.yml --repo lonerOrz/nixpkgs-review-gha
+        run: |
+          gh workflow enable build-pr.yml --repo lonerOrz/nixpkgs-review-gha
+          state=$(gh api repos/lonerOrz/nixpkgs-review-gha/actions/workflows/build-pr.yml --jq .state)
+          echo "build-pr.yml state: $state"
+          test "$state" = active
 
       # 4. Dispatch builds
       - name: Dispatch Builds
