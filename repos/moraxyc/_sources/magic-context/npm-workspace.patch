@@ -1,6 +1,6 @@
 diff --git a/package-lock.json b/package-lock.json
 new file mode 100644
-index 0000000..791b1d9
+index 0000000..501e6d5
 --- /dev/null
 +++ b/package-lock.json
 @@ -0,0 +1,1769 @@
@@ -1610,9 +1610,9 @@ index 0000000..791b1d9
 +      }
 +    },
 +    "node_modules/typebox": {
-+      "version": "1.4.7",
-+      "resolved": "https://registry.npmjs.org/typebox/-/typebox-1.4.7.tgz",
-+      "integrity": "sha512-KonYdBj3gOgG/rH96TlUs/f+eaEDqiKRW7KU4/LE/tEjEnRCcfpYLofBfHfNMBAiBosmY55e4YeCPuE+NXmJtg==",
++      "version": "1.4.8",
++      "resolved": "https://registry.npmjs.org/typebox/-/typebox-1.4.8.tgz",
++      "integrity": "sha512-f+JRzrqPeTFAPWt7V8GA5T42MZHOIpjLVAqZYo/wQ4Wze/hjd3xz4Vul2ps53Bky1Ko+fees1Pe7CWH121Rhaw==",
 +      "dev": true,
 +      "license": "MIT"
 +    },
@@ -1676,7 +1676,7 @@ index 0000000..791b1d9
 +    },
 +    "packages/cli": {
 +      "name": "@cortexkit/magic-context",
-+      "version": "0.49.104",
++      "version": "0.49.114",
 +      "license": "MIT",
 +      "dependencies": {
 +        "@clack/prompts": "^1.6.0",
@@ -1694,7 +1694,7 @@ index 0000000..791b1d9
 +    },
 +    "packages/pi-plugin": {
 +      "name": "@cortexkit/pi-magic-context",
-+      "version": "0.49.104",
++      "version": "0.49.114",
 +      "license": "MIT",
 +      "dependencies": {
 +        "@cortexkit/subc-client": "0.11.1",
@@ -1732,7 +1732,7 @@ index 0000000..791b1d9
 +    },
 +    "packages/plugin": {
 +      "name": "@cortexkit/opencode-magic-context",
-+      "version": "0.49.104",
++      "version": "0.49.114",
 +      "license": "MIT",
 +      "dependencies": {
 +        "@cortexkit/subc-client": "0.11.1",
@@ -1789,13 +1789,13 @@ index 206b28f..91fc5b3 100644
    "scripts": {
      "build": "bun scripts/check-bun.mjs && bun run --cwd packages/plugin build && bun run --cwd packages/pi-plugin build && bun run --cwd packages/cli build",
 diff --git a/packages/cli/package.json b/packages/cli/package.json
-index 327852e..56701c1 100644
+index 86fbc81..caac6fb 100644
 --- a/packages/cli/package.json
 +++ b/packages/cli/package.json
 @@ -1,59 +1,54 @@
  {
 -    "name": "@cortexkit/magic-context",
--    "version": "0.49.104",
+-    "version": "0.49.114",
 -    "description": "Unified CLI for Magic Context — setup, doctor, and migration across OpenCode, Pi, and OMP",
 -    "keywords": [
 -        "opencode",
@@ -1852,7 +1852,7 @@ index 327852e..56701c1 100644
 -        "node": "^22.16.0 || >=24.0.0"
 -    }
 +  "name": "@cortexkit/magic-context",
-+  "version": "0.49.104",
++  "version": "0.49.114",
 +  "description": "Unified CLI for Magic Context \u2014 setup, doctor, and migration across OpenCode, Pi, and OMP",
 +  "keywords": [
 +    "opencode",
@@ -1905,13 +1905,13 @@ index 327852e..56701c1 100644
 +  }
  }
 diff --git a/packages/pi-plugin/package.json b/packages/pi-plugin/package.json
-index 5649525..ba24b8d 100644
+index cc8f295..cd39fd7 100644
 --- a/packages/pi-plugin/package.json
 +++ b/packages/pi-plugin/package.json
-@@ -1,127 +1,93 @@
+@@ -1,128 +1,93 @@
  {
 -	"name": "@cortexkit/pi-magic-context",
--	"version": "0.49.104",
+-	"version": "0.49.114",
 -	"type": "module",
 -	"description": "Pi and OMP coding agent extension for Magic Context — cross-session memory and context management",
 -	"main": "dist/index.js",
@@ -2001,6 +2001,7 @@ index 5649525..ba24b8d 100644
 -		"pi-coding-agent-086": "npm:@earendil-works/pi-coding-agent@0.86.0",
 -		"pi-coding-agent-087": "npm:@earendil-works/pi-coding-agent@0.87.1",
 -		"pi-coding-agent-130": "npm:@earendil-works/pi-coding-agent@1.3.0",
+-		"pi-coding-agent-180": "npm:@earendil-works/pi-coding-agent@1.8.0",
 -		"typebox": "^1.3.1",
 -		"typescript": "^5.8.0"
 -	},
@@ -2036,7 +2037,7 @@ index 5649525..ba24b8d 100644
 -		]
 -	}
 +  "name": "@cortexkit/pi-magic-context",
-+  "version": "0.49.104",
++  "version": "0.49.114",
 +  "type": "module",
 +  "description": "Pi and OMP coding agent extension for Magic Context \u2014 cross-session memory and context management",
 +  "main": "dist/index.js",
@@ -2128,12 +2129,12 @@ index 5649525..ba24b8d 100644
 +  }
  }
 diff --git a/packages/plugin/package.json b/packages/plugin/package.json
-index 51d7e85..ed01d5e 100644
+index 04ea48c..831974c 100644
 --- a/packages/plugin/package.json
 +++ b/packages/plugin/package.json
 @@ -2,7 +2,7 @@
    "name": "@cortexkit/opencode-magic-context",
-   "version": "0.49.104",
+   "version": "0.49.114",
    "type": "module",
 -  "description": "OpenCode plugin for Magic Context — cross-session memory and context management",
 +  "description": "OpenCode plugin for Magic Context \u2014 cross-session memory and context management",

@@ -1,5 +1,5 @@
 diff --git a/package.json b/package.json
-index 39c78c6..593eb0c 100644
+index ea476fd..af63a3d 100644
 --- a/package.json
 +++ b/package.json
 @@ -4,13 +4,6 @@
@@ -16,12 +16,12 @@ index 39c78c6..593eb0c 100644
    "scripts": {
      "dev": "bun run sync-data && bun run --cwd web dev",
      "dev:docs": "bun run --cwd docs dev",
-@@ -39,13 +32,12 @@
-     "enroll": "bun cli/fpd.ts enroll",
-     "retrain": "bun cli/fpd.ts retrain"
+@@ -41,13 +34,12 @@
+     "holdout:collect": "bun holdout/collect.ts",
+     "holdout:evaluate": "bun holdout/evaluate.ts"
    },
 -  "devDependencies": {
--    "@fingerpoint/cli": "workspace:*",
+-    "@lmfpd/cli": "workspace:*",
 -    "@types/node": "^22.20.2",
 -    "typescript": "^7.0.2",
 -    "wrangler": "^4.136.2"
