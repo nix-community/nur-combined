@@ -7,14 +7,14 @@
 
 python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "freecad-mcp";
-  version = "0.1.32";
+  version = "0.1.33";
 
   pyproject = true;
 
   src = fetchPypi {
     pname = "freecad_mcp";
     inherit (finalAttrs) version;
-    hash = "sha256-40Y+R1XQDWnFHn+z8VKUSWTKhITv/3fkDdCHd69o3zU=";
+    hash = "sha256-oar1xh/BsOWLqkI1WSzveax2AMml5zuE9YXOiPOj5nw=";
   };
 
   build-system = [
@@ -24,6 +24,7 @@ python3.pkgs.buildPythonApplication (finalAttrs: {
   # `mcp[cli]` pulls in the CLI extra (typer + python-dotenv); `validators` is
   # used for `--host` validation at startup (see _validate_host).
   dependencies = [
+    python3.pkgs.anyio
     python3.pkgs.mcp
     python3.pkgs.python-dotenv
     python3.pkgs.typer
