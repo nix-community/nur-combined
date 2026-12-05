@@ -10,8 +10,6 @@ python3Packages.buildPythonPackage (finalAttrs: {
   version = "0.5.0";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "qubvel-org";
     repo = "segmentation_models.pytorch";

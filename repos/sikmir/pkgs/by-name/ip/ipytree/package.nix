@@ -12,8 +12,6 @@ python3Packages.buildPythonPackage (finalAttrs: {
   version = "0.2.2-unstable-2022-11-23";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "martinRenou";
     repo = "ipytree";

@@ -12,8 +12,6 @@ python3Packages.buildPythonPackage (finalAttrs: {
   version = "0.10.1";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "torchgeo";
     repo = "torchgeo";

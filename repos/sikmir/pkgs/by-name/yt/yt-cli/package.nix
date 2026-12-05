@@ -12,8 +12,6 @@ python3Packages.buildPythonApplication (finalAttrs: {
   version = "0.27.0";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "ryancheley";
     repo = "yt-cli";

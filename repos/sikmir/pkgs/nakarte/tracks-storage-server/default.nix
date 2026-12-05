@@ -13,8 +13,6 @@ buildPythonPackage {
   version = "0-unstable-2026-07-19";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "sikmir";
     repo = "tracks_storage_server";

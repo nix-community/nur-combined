@@ -22,8 +22,6 @@ let
     inherit version src;
     pyproject = true;
 
-    __structuredAttrs = true;
-
     patches = [ ./yarn.lock.patch ];
     sourceRoot = "${src.name}/python/jupyter_leaflet";
 
@@ -63,8 +61,6 @@ python3Packages.buildPythonPackage {
   pname = "ipyleaflet";
   inherit version src;
   pyproject = true;
-
-  __structuredAttrs = true;
 
   sourceRoot = "${src.name}/python/ipyleaflet";
 

@@ -9,8 +9,6 @@ python3Packages.buildPythonPackage (finalAttrs: {
   version = "0.6.0";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "crahan";
     repo = "ipyfilechooser";

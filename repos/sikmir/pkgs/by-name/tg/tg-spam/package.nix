@@ -6,7 +6,7 @@
 
 buildGoModule (finalAttrs: {
   pname = "tg-spam";
-  version = "1.28.0";
+  version = "1.29.1";
 
   __structuredAttrs = true;
 
@@ -14,7 +14,7 @@ buildGoModule (finalAttrs: {
     owner = "umputun";
     repo = "tg-spam";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-NBR0sYklOxF6KJVHCuY/pbN0yCoQEPa1/Xl6Y3eTuR0=";
+    hash = "sha256-gAKKBQAccQ0dQ9hZc4YFeNUx9YfKu6476H1k1ZshYBo=";
   };
 
   vendorHash = null;

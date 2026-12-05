@@ -9,8 +9,6 @@ python3Packages.buildPythonPackage (finalAttrs: {
   version = "0.3.3";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "DPIRD-DMA";
     repo = "Smoothify";

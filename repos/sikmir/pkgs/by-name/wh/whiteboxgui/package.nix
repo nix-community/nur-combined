@@ -12,8 +12,6 @@ python3Packages.buildPythonPackage (finalAttrs: {
   version = "2.3.0";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "opengeos";
     repo = "whiteboxgui";

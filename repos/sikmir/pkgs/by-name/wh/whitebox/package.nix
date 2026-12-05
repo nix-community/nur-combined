@@ -10,8 +10,6 @@ python3Packages.buildPythonPackage (finalAttrs: {
   version = "2.3.6";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "opengeos";
     repo = "whitebox-python";

@@ -9,8 +9,6 @@ python3Packages.buildPythonPackage (finalAttrs: {
   version = "1.5.26-unstable-2026-08-14";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "lightly-ai";
     repo = "lightly";

@@ -12,8 +12,6 @@ python3Packages.buildPythonPackage (finalAttrs: {
   version = "2.0.4";
   pyproject = true;
 
-  __structuredAttrs = true;
-
   src = fetchFromGitHub {
     owner = "mwcraig";
     repo = "ipyevents";
