@@ -65,10 +65,10 @@
     };
     "plasma-integration" = buildMozillaXpiAddon {
       pname = "plasma-integration";
-      version = "2.1";
+      version = "2.2.1";
       addonId = "plasma-browser-integration@kde.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4614817/plasma_integration-2.1.xpi";
-      sha256 = "35bfa3766e097160e74f525bde54d97bbba90d725daa425b9de6fef6ec5e9d44";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5353001/plasma_integration-2.2.1.xpi";
+      sha256 = "8c2ccf51f4fb4f2db970093f6d6a6b1d99369645d01ee96f13b422eb08bb6a71";
       meta = with lib;
       {
         homepage = "http://kde.org";
