@@ -19,7 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 use super::UserEvent;
 use super::event_sender::EventSender;
-use crate::core::config::{Config, TrayIcon, TEMPLATE_LABELS};
+use crate::core::config::{Config, TrayIcon};
 use crate::core::terminal::{log_step, log_error};
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -39,7 +39,7 @@ const IDM_ABOUT: u32 = 13;
 const IDM_HOMEPAGE: u32 = 14;
 const IDM_AUTOSTART: u32 = 15;
 const IDM_HISTORY_BASE: u32 = 100; // 100..109 for color history
-const IDM_TEMPLATE_BASE: u32 = 200; // 200..209 for format templates
+const IDM_TEMPLATE_BASE: u32 = 200; // 200.. for format templates, one per `templates.keys` entry
 
 const AUTOSTART_REG_PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const AUTOSTART_REG_VALUE: &str = "ie-r";
@@ -356,10 +356,10 @@ unsafe fn show_context_menu(hwnd: HWND, _sender: &EventSender) {
         }
 
         // ── Template selector (radio-style checkmarks) ──────────────
-        for (i, &(key, label)) in TEMPLATE_LABELS.iter().enumerate() {
+        for (i, (key, label)) in config.templates.menu_entries().iter().enumerate() {
             let id = IDM_TEMPLATE_BASE + i as u32;
             let wide: Vec<u16> = label.encode_utf16().chain(std::iter::once(0)).collect();
-            let flags = if config.templates.selected == key {
+            let flags = if config.templates.selected == *key {
                 MF_STRING | MF_CHECKED
             } else {
                 MF_STRING
@@ -512,12 +512,14 @@ fn handle_menu_command(sender: &EventSender, id: u32) {
         IDM_AUTOSTART => set_autostart(!is_autostart_enabled()),
         IDM_ABOUT => sender.send(UserEvent::ShowAbout),
         IDM_HOMEPAGE => sender.send(UserEvent::OpenHomepage),
-        _ if id >= IDM_TEMPLATE_BASE
-            && id < IDM_TEMPLATE_BASE + TEMPLATE_LABELS.len() as u32 =>
-        {
+        _ if id >= IDM_TEMPLATE_BASE => {
+            // Format entries follow `templates.keys`; the list length lives in the
+            // config, so there is no upper bound in constants any more (was 200..209).
+            let config = Config::load_quiet();
             let idx = (id - IDM_TEMPLATE_BASE) as usize;
-            let key = TEMPLATE_LABELS[idx].0;
-            sender.send(UserEvent::SelectTemplate(key.to_string()));
+            if let Some((key, _)) = config.templates.menu_entries().get(idx) {
+                sender.send(UserEvent::SelectTemplate(key.clone()));
+            }
         }
         _ if (IDM_HISTORY_BASE..IDM_HISTORY_BASE + 100).contains(&id) =>
         {

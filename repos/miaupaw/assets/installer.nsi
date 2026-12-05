@@ -4,7 +4,7 @@
 !define APP_NAME    "Instant Eyedropper Reborn"
 !define APP_EXE     "ie-r.exe"
 !define TRAY_EXE    "ie-r-tray.exe"
-!define APP_VERSION "0.1.2"
+!define APP_VERSION "0.1.3"
 !define PUBLISHER   "Konstantin Yagola"
 !define URL         "https://instant-eyedropper.com"
 !define REG_UNINST  "Software\Microsoft\Windows\CurrentVersion\Uninstall\ie-r"

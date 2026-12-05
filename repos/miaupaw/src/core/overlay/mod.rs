@@ -8,7 +8,9 @@
 /// - `magnifier.rs` — zoomed pixel rendering, grid, crosshair, HEX text
 /// - `glass.rs` — glassmorphism effect (box blur + frosted tint)
 /// - `primitives.rs` — draw_rect, draw_filled_rect, set_pixel, copy_region
+/// - `glow.rs` — firefly sprite (white core, coloured halo) for the blink effect
 mod glass;
+mod glow;
 pub mod hud;
 mod magnifier;
 pub mod primitives;
@@ -164,8 +166,73 @@ pub struct BlinkSquare {
     pub delay: f32,             // stagger offset from train start (seconds)
 }
 
-/// A train of colored squares converging from magnifier to cursor.
+/// Visual style of the blink. Flight mechanics (origin → cursor, stagger, arc,
+/// easing) are shared; the style only decides HOW each particle is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BlinkStyle {
+    /// Coloured squares with a white frame, shrinking towards the cursor. The classic.
+    Converge,
+    /// Fireflies: white core, coloured halo, a short trail. See `glow.rs`.
+    Fireflies,
+}
+
+impl BlinkStyle {
+    /// `physics.blink_effect` key → style. `None` = effect off (including an
+    /// unknown value: better silently no animation than a panic on a typo).
+    pub fn from_config(key: &str) -> Option<Self> {
+        match key {
+            "converge" => Some(Self::Converge),
+            "fireflies" => Some(Self::Fireflies),
+            _ => None,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Flight constants. Tuned by the author on the blink bench (an HTML stand mirroring this math)
+// (2026-11-29); its "as in code" preset must match these numbers. Shared ones
+// apply to every style, private ones sit under each painter. Constants for
+// now; they become `[blink]` / `[blink.fireflies]` keys once a second home for
+// them exists (the operator's config), not before.
+// ---------------------------------------------------------------------------
+
+/// Seconds per particle; distance does not change it.
+const BLINK_FLY_TIME: f32 = 0.5;
+/// Launch stagger between the first and the last particle, seconds.
+const BLINK_SPREAD: f32 = 0.21;
+/// Horizontal ease-out power: 1 = even speed, higher = burst then braking.
+const BLINK_H_POW: f32 = 1.65;
+/// Arc height = ARC_K·|dx| + ARC_MIN (buffer pixels).
+const BLINK_ARC_K: f32 = 0.19;
+const BLINK_ARC_MIN: f32 = 13.0;
+/// Fraction of the flight at which the apex is reached.
+const BLINK_APEX_AT: f32 = 0.4;
+/// Rise and fall powers: higher = lingers longer at the apex (hang time).
+const BLINK_RISE_POW: f32 = 4.0;
+const BLINK_FALL_POW: f32 = 3.0;
+/// Anticipation: share of the flight before launch, during which the particle
+/// backs off by ANTIC_PULL pixels. With PULL = 0 it is a plain pause before the jump.
+const BLINK_ANTIC: f32 = 0.15;
+const BLINK_ANTIC_PULL: f32 = 0.0;
+/// Shrink window: size holds the start value until `.0`, reaches the end by `.1` (flight share).
+const BLINK_SHRINK: (f32, f32) = (0.0, 0.75);
+
+/// Converge: final square size, pixels.
+const CONVERGE_END_SIZE: f32 = 4.0;
+
+/// Fireflies: end radius; flicker (depth, Hz); trail (ghosts, lag ms,
+/// brightness of each relative to the previous, radius relative to the particle).
+const FIREFLY_END_RADIUS: f32 = 5.0;
+const FIREFLY_FLICKER_AMP: f32 = 0.15;
+const FIREFLY_FLICKER_HZ: f32 = 16.5;
+const FIREFLY_TRAIL_GHOSTS: usize = 0;
+const FIREFLY_TRAIL_LAG: f32 = 0.035;
+const FIREFLY_TRAIL_DIM: f32 = 0.45;
+const FIREFLY_TRAIL_RADIUS: f32 = 0.8;
+
+/// A train of coloured particles converging from magnifier to cursor.
 pub struct BlinkState {
+    pub style: BlinkStyle,
     pub origin: (f32, f32),     // center of the magnifier grid area (animation start)
     pub squares: Vec<BlinkSquare>,
     pub start_size: f32,        // initial square size (magnifier grid size)
@@ -535,13 +602,10 @@ impl OverlayApp {
             }
             UserAction::SelectFormatDigit(digit) => {
                 self.repeat_tracker = None;
-                // Select format [1..9, 0] -> indices [0..8, 9].
-                let actual_idx = if digit == 0 { 9 } else { digit - 1 };
-                if actual_idx < crate::core::config::TEMPLATE_LABELS.len() {
-                    self.config.templates.selected = crate::core::config::TEMPLATE_LABELS
-                        [actual_idx]
-                        .0
-                        .to_string();
+                // Digit → format via the `templates.keys` list (1..9, 0 → the first ten).
+                // Outside the list — nothing: spare digits leave the selection alone.
+                if let Some(key) = self.config.templates.digit_key(digit).map(str::to_string) {
+                    self.config.templates.selected = key;
                     self.needs_redraw = true;
                     // Clear dirty rects to force a full magnifier redraw in case text length changed.
                     self.invalidate_render();
@@ -580,7 +644,7 @@ impl OverlayApp {
                         // `ColorService::copy_color` (gray prefix before swatch,
                         // aligned per-deck) — color and coordinate travel as one Pick.
                         // Launch blink effect or exit immediately.
-                        if self.config.physics.blink_effect == "converge" {
+                        if let Some(style) = BlinkStyle::from_config(&self.config.physics.blink_effect) {
                             let target_size = self.config.magnifier.size as f64;
                             let grid_size = magnifier::ensure_odd(target_size.round() as i32) as f32;
 
@@ -590,12 +654,12 @@ impl OverlayApp {
                                 .unwrap_or((x as f32, y as f32));
 
                             // Build the train: all colors from the deck (including the final pick).
-                            // Stagger between launches is fixed (~20ms), capped at 100ms total spread.
-                            // Each square flies the full 300ms — same speed regardless of count.
+                            // Stagger between launches is BLINK_SPREAD in total, evenly divided.
+                            // Each particle flies the full BLINK_FLY_TIME — same speed regardless of count.
                             let count = self.deck.len();
-                            // Fixed 100ms spread, evenly divided between squares.
-                            // 2 colors: 100ms gap. 5: 25ms. 10: 11ms — dense tail.
-                            let spread = if count <= 1 { 0.0 } else { 0.1 };
+                            // Fixed spread, evenly divided between particles:
+                            // 2 colors — the whole gap, 10 — a dense tail.
+                            let spread = if count <= 1 { 0.0 } else { BLINK_SPREAD };
                             let stagger_step = if count > 1 { spread / (count - 1) as f32 } else { 0.0 };
 
                             let squares: Vec<BlinkSquare> = self.deck.iter().enumerate().map(|(i, p)| {
@@ -606,17 +670,18 @@ impl OverlayApp {
                                 BlinkSquare { color: rgb, delay: i as f32 * stagger_step }
                             }).collect();
 
-                            let fly_time = 0.3_f32; // same speed as single square
+                            let fly_time = BLINK_FLY_TIME; // same speed as a single particle
 
                             // IMPORTANT: reset background caches and dirty regions.
                             self.invalidate_render();
 
                             self.blink = Some(BlinkState {
+                                style,
                                 origin: (center_x, center_y),
                                 squares,
                                 start_size: grid_size,
                                 started: Instant::now(),
-                                duration: fly_time + spread, // 1 color: 0.3s, many: up to 0.4s
+                                duration: fly_time + spread, // 1 color: FLY_TIME, many: + SPREAD
                                 fly_time,
                             });
                             self.needs_redraw = true;
@@ -854,41 +919,96 @@ impl OverlayApp {
                 .map(|p| (p.0 as f32, p.1 as f32))
                 .unwrap_or(blink.origin);
 
-            // Draw each train square (earlier ones underneath later ones).
-            for sq in &blink.squares {
+            // Particle position at t ∈ [0, 1) — one formula for both styles, the same
+            // as `flight()` on the author's blink bench:
+            //   anticipation: t < ANTIC → back off along the flight line, tt = the rest;
+            //   horizontal:   xe = 1 − (1 − tt)^H_POW;
+            //   arc:          rise 1 − (1 − u)^RISE_POW until APEX_AT, fall 1 − u^FALL_POW;
+            //   size:         shrink ∈ [1 → 0] via smoothstep(SHRINK.0, SHRINK.1, tt).
+            // Returns (x, y, shrink): 1 = start size, 0 = end size.
+            let origin = blink.origin;
+            let place = move |t: f32| -> (f32, f32, f32) {
+                let dx = target.0 - origin.0;
+                let dy = target.1 - origin.1;
+                let dist = (dx * dx + dy * dy).sqrt().max(1.0);
+
+                let (tt, back) = if BLINK_ANTIC > 0.0 && t < BLINK_ANTIC {
+                    (0.0, BLINK_ANTIC_PULL * (t / BLINK_ANTIC * std::f32::consts::PI).sin())
+                } else if BLINK_ANTIC > 0.0 {
+                    ((t - BLINK_ANTIC) / (1.0 - BLINK_ANTIC), 0.0)
+                } else {
+                    (t, 0.0)
+                };
+
+                let xe = 1.0 - (1.0 - tt).powf(BLINK_H_POW);
+                let height = dx.abs() * BLINK_ARC_K + BLINK_ARC_MIN;
+                let lift = if tt < BLINK_APEX_AT {
+                    1.0 - (1.0 - tt / BLINK_APEX_AT).powf(BLINK_RISE_POW)
+                } else {
+                    1.0 - ((tt - BLINK_APEX_AT) / (1.0 - BLINK_APEX_AT)).powf(BLINK_FALL_POW)
+                };
+                let shrink = 1.0 - glow::smoothstep(BLINK_SHRINK.0, BLINK_SHRINK.1, tt);
+
+                let x = origin.0 + dx * xe - dx / dist * back;
+                let y = origin.1 + dy * xe - dy / dist * back - height * lift;
+                (x, y, shrink)
+            };
+
+            // Draw each train particle (earlier ones underneath later ones).
+            for (i, sq) in blink.squares.iter().enumerate() {
                 let local_t = global_t - sq.delay;
                 if local_t < 0.0 { continue; } // hasn't launched yet
                 let t = (local_t / blink.fly_time).min(1.0);
                 if t >= 1.0 { continue; } // already landed
 
-                // EaseOutQuad: fast start, smooth deceleration.
-                let ease = 1.0 - (1.0 - t) * (1.0 - t);
+                match blink.style {
+                    BlinkStyle::Converge => {
+                        let (px, py, shrink) = place(t);
 
-                let base_x = blink.origin.0 + (target.0 - blink.origin.0) * ease;
-                let base_y = blink.origin.1 + (target.1 - blink.origin.1) * ease;
+                        // Size: from start_size down to CONVERGE_END_SIZE via the shared shrink window.
+                        let size = (CONVERGE_END_SIZE + (blink.start_size - CONVERGE_END_SIZE) * shrink).round() as i32;
+                        let border = shrink.round() as i32;
+                        let border = border.clamp(1, (size - 2).max(2) / 2);
 
-                // Parabolic arc for the "hop" feel.
-                let dx = target.0 - blink.origin.0;
-                let hop_height = dx.abs() * 0.1 + 15.0;
-                let arc_offset = t * (1.0 - t) * 4.0 * hop_height;
+                        let half = size / 2;
+                        let bx = px as i32 - half;
+                        let by = py as i32 - half;
 
-                let px = base_x;
-                let py = base_y - arc_offset;
+                        // Border + fill as two filled rects (SIMD fill in primitives)
+                        // instead of a per-pixel loop with a branch per pixel.
+                        primitives::draw_filled_rect(canvas, w, h, bx, by, size as usize, size as usize, 0x00FFFFFF);
+                        let inner = (size - 2 * border).max(0) as usize;
+                        primitives::draw_filled_rect(canvas, w, h, bx + border, by + border, inner, inner, sq.color);
+                    }
+                    BlinkStyle::Fireflies => {
+                        // Radius: from half the magnifier grid down to FIREFLY_END_RADIUS via the
+                        // shared shrink window. The firefly is born magnifier-sized — it is the
+                        // loupe collapsing into a spark.
+                        let radius_at = |shrink: f32| {
+                            FIREFLY_END_RADIUS + (blink.start_size * 0.5 - FIREFLY_END_RADIUS) * shrink
+                        };
 
-                // Size: from start_size down to 4px.
-                let size = (blink.start_size * (1.0 - ease) + 4.0).round() as i32;
-                let border = (1.0 * (1.0 - ease)).round() as i32;
-                let border = border.clamp(1, (size - 2).max(2) / 2);
+                        // Flicker: a brightness tremor, each with its own phase —
+                        // the train does not pulse in unison.
+                        let flicker = 1.0 - FIREFLY_FLICKER_AMP
+                            + FIREFLY_FLICKER_AMP
+                                * (local_t * FIREFLY_FLICKER_HZ * std::f32::consts::TAU + i as f32 * 2.3).sin();
 
-                let half = size / 2;
-                let bx = px as i32 - half;
-                let by = py as i32 - half;
+                        // Trail: ghosts from the recent past, dimmer and smaller. Motion blur
+                        // without a second buffer — past positions are a pure function of t.
+                        // Ghost k sits k·LAG seconds behind at brightness DIM^k. GHOSTS = 0 = no trail.
+                        for k in (0..FIREFLY_TRAIL_GHOSTS).rev().map(|k| k + 1) {
+                            let tt = t - k as f32 * FIREFLY_TRAIL_LAG / blink.fly_time;
+                            if tt <= 0.0 { continue; }
+                            let (gx, gy, gshrink) = place(tt);
+                            let dim = FIREFLY_TRAIL_DIM.powi(k as i32);
+                            glow::draw_firefly(canvas, w, h, gx, gy, radius_at(gshrink) * FIREFLY_TRAIL_RADIUS, sq.color, dim * flicker);
+                        }
 
-                // Border + fill as two filled rects (SIMD fill in primitives)
-                // instead of a per-pixel loop with a branch per pixel.
-                primitives::draw_filled_rect(canvas, w, h, bx, by, size as usize, size as usize, 0x00FFFFFF);
-                let inner = (size - 2 * border).max(0) as usize;
-                primitives::draw_filled_rect(canvas, w, h, bx + border, by + border, inner, inner, sq.color);
+                        let (px, py, shrink) = place(t);
+                        glow::draw_firefly(canvas, w, h, px, py, radius_at(shrink), sq.color, flicker);
+                    }
+                }
             }
 
             // Dirty rect for the full train (origin → target, max size).
@@ -897,10 +1017,15 @@ impl OverlayApp {
             let oy = blink.origin.1 as i32;
             let tx = target.0 as i32;
             let ty = target.1 as i32;
-            let drx = (ox.min(tx) - full_size / 2 - 2).max(0);
-            let dry = (oy.min(ty) - full_size - 2).max(0); // extra height for arc
-            let drx2 = (ox.max(tx) + full_size / 2 + 2).min(w as i32);
-            let dry2 = (oy.max(ty) + full_size / 2 + 2).min(h as i32);
+            // 6px slack: a firefly starts with radius start_size/2 + END_RADIUS, and
+            // its edge must not poke outside the rectangle that gets restored. On top —
+            // the arc height by the same formula as place(): on a long flight it exceeds
+            // the magnifier, and "full_size" alone would not cover it.
+            let arc_height = ((tx - ox).abs() as f32 * BLINK_ARC_K + BLINK_ARC_MIN).ceil() as i32;
+            let drx = (ox.min(tx) - full_size / 2 - 6).max(0);
+            let dry = (oy.min(ty) - full_size / 2 - arc_height - 6).max(0);
+            let drx2 = (ox.max(tx) + full_size / 2 + 6).min(w as i32);
+            let dry2 = (oy.max(ty) + full_size / 2 + 6).min(h as i32);
             // The HUD is not drawn in the blink branch and cannot fend for
             // itself: its last position enters the deque as a one-shot goodbye
             // rect — otherwise, with the static damage narrowed, the HUD
@@ -967,12 +1092,15 @@ impl OverlayApp {
                         let (mag_start_x, mag_start_y, mag_total_w, mag_h) = bounds;
                         let mag_w = mag_h; // Since magnifier is always square, its outer width = outer height
 
+                        // The deck lives below the magnifier; pinned to the bottom edge it
+                        // temporarily hops above (decided in shapes::deck_origin_y).
+                        let deck_y = shapes::deck_origin_y(mag_start_y, mag_h, h);
                         let deck_bounds = shapes::draw_color_deck(
                             canvas,
                             w,
                             h,
                             mag_start_x,
-                            mag_start_y + mag_h as i32 + 2,
+                            deck_y,
                             mag_w,
                             &self.deck,
                             self.border_color,

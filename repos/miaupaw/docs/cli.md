@@ -20,9 +20,10 @@ ie-r --history                # Probe: dump saved color history → stdout
 ie-r --monitors               # Probe: list canvas layout as TSV
 ```
 
-Compose with `-c` (clipboard), `-s` (swatch in stderr), `-q` (mute stdout),
-`--write-history` (append to saved history), `-f NAME` (format),
-`--config PATH` (alternate config file), `-v` (verbose stderr logs).
+Compose with `-c` (clipboard), `-s` (swatch in stderr), `-q` (quiet: no
+stdout, no INFO logs), `--no-stdout` (stdout only), `--write-history` (append
+to saved history), `-f NAME` (format), `-p N` (float decimals), `--config PATH`
+(alternate config file), `-v` (verbose stderr logs).
 
 ---
 
@@ -176,17 +177,25 @@ Selected via `-f / --format <NAME>` from these templates:
 | `hsv` | `hsv(207, 17%, 76%)` | |
 | `cmyk` | `cmyk(17%, 9%, 0%, 24%)` | |
 | `float` | `0.63137255, 0.69803922, 0.76470588` | See `--float-precision` |
-| `delphi` | `$00C3B2A1` | BGR byte order |
+| `oklch` | `oklch(74.6% 0.041 237.3)` | CSS syntax; greys print `none` for the hue |
+| `oklab` | `oklab(74.6% -0.019 -0.036)` | |
+| `delphi` | `$00C3B2A1` | BGR byte order (defined, not on a digit key by default) |
 | `vb` | `&H00C3B2A1&` | Visual Basic |
 | `long` | `12694721` | Decimal integer |
 
 The exact token-replacement strings live in `[templates.copy]` of your
 config — feel free to customise them (e.g. swap `rgb` for `rgba(...)`).
+`[templates.copy]` is a registry: add your own `name = "template"` line and
+`-f name` accepts it. Which formats appear in the menus and on the overlay
+digits `1..9, 0` is a separate, ordered list — `keys` in `[templates]`; a
+format you leave out of `keys` stays defined and stays usable from the CLI.
+Per-format extras (menu label, decimal places) go in `[templates.meta]`.
 
 **Float precision** (default 20 decimals, from `[templates]
-float_precision`): override per-invocation with `--float-precision N`,
-e.g. `--pixel 100,100 -f float --float-precision 5` →
-`0.40000, 0.40000, 0.40000`. Silently ignored for non-float formats.
+float_precision`, or per format via `[templates.meta]`): override
+per-invocation with `-p N` / `--float-precision N`, e.g.
+`--pixel 100,100 -f float -p 5` → `0.40000, 0.40000, 0.40000`. Applies to
+the `{rf}`-style float tokens; silently ignored for formats without them.
 
 ### Box-filter sampling — `--average / --avg N`
 
@@ -230,7 +239,9 @@ on any acquisition mode. Default = stdout only; everything else opt-in.
 |---|---|
 | `-c` / `--clipboard` | Copy the picked colour to the system clipboard |
 | `-s` / `--swatch` | Print an ANSI true-colour swatch (`██ #...`) to stderr |
-| `-q` / `--no-stdout` | Suppress stdout (use with `-c` for clipboard-only) |
+| `--no-stdout` | Suppress stdout (use with `-c` for clipboard-only); stderr logs untouched — they are a feature |
+| `-q` / `--quiet` | `--no-stdout` plus silence INFO-tier stderr logs, in any mode (daemon too). `-v` wins if both given |
+| `-p` / `--float-precision N` | Decimals for float tokens; overrides config for this invocation |
 | `--write-history` | Append picked colour(s) to the saved history file |
 | `--ph` / `--physical` | Coord-space default for both input and output. **Output:** emit coords as `N:X,Y` (physical) instead of `X,Y` (logical) — applies to swatch lines and `--with-coords` stdout. **Input:** when `N:` syntax is absent, treat `X,Y` as physical — silently resolves to monitor 0 on single-mon, fails with a helpful error on multi-mon. Explicit `N:X,Y` syntax always wins. |
 
@@ -241,7 +252,7 @@ ie-r --pick -c                    # pick → stdout + clipboard
 ie-r --pick -q -c                 # pick → clipboard only (silent)
 ie-r --pick -c --write-history    # pick → stdout + clipboard + history
 ie-r --pixels "10,10;50,50" -q -s -f rgb --write-history
-    # batch sample, mute stdout, show swatch in stderr, RGB format, append both to history
+    # batch sample as RGB, quiet (no stdout, no INFO logs) but swatches in stderr, append both to history
 ```
 
 ---
@@ -359,7 +370,7 @@ saves runtime tweaks back into the override file, not the default.
 - `[templates] selected` — interactive format preference (daemon + `--pick`).
   Probe modes ignore this (see "Probe baseline = `html`" above).
 - `[templates] float_precision` — decimal places for the `float` format;
-  override per-invocation with `--float-precision N`.
+  override per-invocation with `-p N` / `--float-precision N`.
 - `[history] size` / `[history] show` — disk cap vs tray-menu display slice.
   `--history -n N` overrides the display slice per-invocation.
 - `[pick] enabled` / `clipboard` / `write_history` — overlay click policy

@@ -98,7 +98,7 @@ fn test_render_coord_converts_both_ways() {
 fn test_render_coord_stays_absolute_on_offset_origin() {
     // Monitor anchored at (-100, 0): CLI logical coords are absolute
     // compositor space — the layout origin does NOT shift the conversion
-    // (2026-08-09 contract, artifacts/2026.08.09/coords-investigation.md).
+    // (absolute-coordinates contract, 2026-08-09).
     let canvas = canvas_scale2_at((-100, 0));
     assert!(matches!(
         render_coord(&canvas, PixelCoord::Logical(-90, 10), true),

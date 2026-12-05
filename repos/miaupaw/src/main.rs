@@ -55,12 +55,21 @@ struct DaemonApp {
 impl DaemonApp {
     fn new(tray: DBusTray) -> Result<Self> {
         let svc = ColorService::new();
-        let scout = Scout::new(&svc.config.system.hotkey)?;
+        // The hotkey is a convenience, not a condition for the daemon to live:
+        // without an X display (pure Wayland) there is none, signals and the tray
+        // keep working as before.
+        let scout = match Scout::new(&svc.config.system.hotkey) {
+            Ok(s) => Some(s),
+            Err(e) => {
+                core::terminal::log_warn(&format!("Global hotkey disabled: {e}"));
+                None
+            }
+        };
 
         Ok(Self {
             svc,
             _tray: Some(tray),
-            _scout: Some(scout),
+            _scout: scout,
         })
     }
 
@@ -153,9 +162,12 @@ fn run_wayland_daemon(pick: Option<PickReq>) -> Result<()> {
         log_info("To trigger IE-R, bind system shortcuts to UNIX signals:");
         log_info("SIGUSR1 (Pick Color): killall -SIGUSR1 ie-r");
         log_info("SIGUSR2 (Open Menu):  killall -SIGUSR2 ie-r");
-        log_info("... or pkill -SIGUSR1 ie-r");
+        // `-x` is mandatory: without it pkill matches a substring and, under an AppImage,
+        // hits the runtime's FUSE server (`ie-r-v0.1.2-x86…`) → the mount dies → SIGBUS on
+        // the first not-yet-loaded code path (Portal on GNOME). Issue #19.
+        log_info("... or pkill -SIGUSR1 -x ie-r   (-x: exact name, never without it)");
         log_info("Hyprland example (add to hyprland.conf):");
-        log_info("bind = SUPER SHIFT, P, exec, pkill -SIGUSR1 ie-r");
+        log_info("bind = SUPER SHIFT, P, exec, pkill -SIGUSR1 -x ie-r");
     }
 
     // Grab the Wayland socket and initialise the object registry.
@@ -702,19 +714,20 @@ fn main() -> Result<()> {
     }
 
     // Verbosity (Variant A): daemon → all logs (long service, ops want them);
-    // non-daemon CLI → silence INFO-tier by default; `-v`/`--verbose` overrides
-    // either way. ERROR+WARN always reach stderr. See cli-roadmap-waves.md W1.
+    // non-daemon CLI → silence INFO-tier by default; `-v`/`--verbose` raises and
+    // `-q`/`--quiet` lowers either way (issue #13: quiet means quiet, the daemon
+    // included). ERROR+WARN always reach stderr. See cli-roadmap-waves.md W1.
     {
         use core::terminal::{set_verbosity, Verbosity};
-        let v = if verbose {
-            Verbosity::Verbose
-        } else {
-            match mode {
+        let v = match verbose {
+            cli::LogLevel::Verbose => Verbosity::Verbose,
+            cli::LogLevel::Quiet => Verbosity::Normal,
+            cli::LogLevel::ByMode => match mode {
                 Mode::Daemon => Verbosity::Verbose,
                 #[cfg(windows)]
                 Mode::CaptureTest => Verbosity::Verbose,
                 _ => Verbosity::Normal,
-            }
+            },
         };
         set_verbosity(v);
     }

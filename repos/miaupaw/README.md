@@ -36,7 +36,7 @@ That's the basic loop. But there's more:
 5. **Hyper Jump:** `Shift + Arrows` jumps the cursor to the next significant color change (threshold is configurable).
 6. **Dynamic Aperture:** `Mouse Wheel` changes the magnifier's zoom level.
 7. **Area Sampling:** `Alt + Scroll` changes the capture area to calculate the average color of a region.
-8. **10 color formats:** HTML, HEX, RGB, HSL, HSV, CMYK, Float, Delphi, VB Hex, Long, + **customizable templates**
+8. **12 color formats:** HTML, HEX, RGB, HSL, HSV, CMYK, Float, OKLCH, OKLab, Delphi, VB Hex, Long, + **customizable templates** (define your own, pick which sit on the digit keys)
 9. **Hotkey:** Configurable global hotkey (default Alt+Shift+X for X11) + SIGUSR1 for Wayland compositors
 10. **Config:** Single TOML file. Preserves your comments on save. Controls everything: colors, sizes, fonts, physics, effects
 11. **Tray:** SNI system tray with color history, format selection, config access
@@ -142,23 +142,28 @@ gtk-update-icon-cache /usr/share/icons/hicolor/ 2>/dev/null || true
 Wayland compositors block global input capture by design. IE-R listens for UNIX signals as a workaround — bind these commands to your compositor's hotkey settings:
 
 ```bash
-pkill -SIGUSR1 ie-r   # activate color picker
-pkill -SIGUSR2 ie-r   # open color history menu
+pkill -SIGUSR1 -x ie-r   # activate color picker
+pkill -SIGUSR2 -x ie-r   # open color history menu
 ```
+
+Keep the `-x` (exact process name). Without it `pkill` matches a substring
+and, when running the AppImage, also signals the runtime's FUSE helper —
+which doesn't handle the signal and dies, taking the mounted image with it
+(`Bus error`, see #19). `killall -SIGUSR1 ie-r` is equally safe.
 
 **Hyprland** (`~/.config/hypr/hyprland.conf`):
 ```
-bind = ALT SHIFT, C, exec, pkill -SIGUSR1 ie-r
-bind = ALT SHIFT, H, exec, pkill -SIGUSR2 ie-r
+bind = ALT SHIFT, C, exec, pkill -SIGUSR1 -x ie-r
+bind = ALT SHIFT, H, exec, pkill -SIGUSR2 -x ie-r
 ```
 
 **Sway** (`~/.config/sway/config`):
 ```
-bindsym Alt+Shift+x exec pkill -SIGUSR1 ie-r
-bindsym Alt+Shift+h exec pkill -SIGUSR2 ie-r
+bindsym Alt+Shift+x exec pkill -SIGUSR1 -x ie-r
+bindsym Alt+Shift+h exec pkill -SIGUSR2 -x ie-r
 ```
 
-**KDE Plasma:** System Settings → Shortcuts → Custom Shortcuts → Add new → Command/URL. Set the command to `pkill -SIGUSR1 ie-r` and assign your preferred key combo.
+**KDE Plasma:** System Settings → Shortcuts → Custom Shortcuts → Add new → Command/URL. Set the command to `pkill -SIGUSR1 -x ie-r` and assign your preferred key combo.
 
 > On X11 sessions, IE-R also supports a built-in hotkey (default `Alt+Shift+X`), configurable in `~/.config/ie-r/config.toml`.
 

@@ -58,7 +58,7 @@
     fi
 
     if pgrep -x ie-r >/dev/null 2>&1; then
-        printf "  $live %-14s ${dim}tray up — pkill -SIGUSR1 ie-r to pick${off}\n" "daemon"
+        printf "  $live %-14s ${dim}tray up — pkill -SIGUSR1 -x ie-r to pick${off}\n" "daemon"
     else
         printf "  $no %-14s ${dim}not running — just run${off}\n" "daemon"
     fi

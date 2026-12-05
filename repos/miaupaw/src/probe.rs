@@ -148,24 +148,19 @@ impl Capturer {
 /// (history) afterwards without a lingering borrow.
 pub struct Fmt {
     pub tmpl: String,
-    pub prec: usize,
+    pub prec: core::formats::Precision,
 }
 
 pub fn resolve_format(config: &core::config::Config, key: &str) -> Result<Fmt> {
-    let t = match key {
-        "html" => &config.templates.copy.html,
-        "hex" => &config.templates.copy.hex,
-        "rgb" => &config.templates.copy.rgb,
-        "float" => &config.templates.copy.float,
-        "hsl" => &config.templates.copy.hsl,
-        "hsv" => &config.templates.copy.hsv,
-        "cmyk" => &config.templates.copy.cmyk,
-        "delphi" => &config.templates.copy.delphi,
-        "vb" => &config.templates.copy.vb,
-        "long" => &config.templates.copy.long,
-        _ => anyhow::bail!("unknown format '{key}'. Available: html, hex, rgb, float, hsl, hsv, cmyk, delphi, vb, long"),
-    };
-    Ok(Fmt { tmpl: t.clone(), prec: config.templates.float_precision })
+    // Any registry key, custom ones from [templates.copy] included; the list in
+    // the error is live, from that same registry.
+    match config.templates.template(key) {
+        Some(t) => Ok(Fmt { tmpl: t.to_string(), prec: config.templates.precision(key) }),
+        None => anyhow::bail!(
+            "unknown format '{key}'. Available: {}",
+            config.templates.registry_keys().collect::<Vec<_>>().join(", ")
+        ),
+    }
 }
 
 pub fn flush_std() {
@@ -191,7 +186,7 @@ pub fn emit_pixel(
     let r = ((px >> 16) & 0xFF) as u8;
     let g = ((px >> 8) & 0xFF) as u8;
     let b = (px & 0xFF) as u8;
-    let value = formats::format_color(&fmt.tmpl, r, g, b, fmt.prec);
+    let value = formats::format_color_with(&fmt.tmpl, r, g, b, fmt.prec);
     let hex = formats::rgb_to_hex(r, g, b);
     let coord_str = coord.as_input_string();
 
@@ -245,14 +240,14 @@ pub fn finish_pick(
             std::process::exit(2);
         }
     };
-    if let Some(p) = req.float_precision { fmt.prec = p; }
+    if let Some(p) = req.float_precision { fmt.prec.float = p; }
 
     let relays = &req.relays;
     let mut relay_failed = false;
     let mut values = Vec::with_capacity(deck.len());
     for (i, c) in deck.iter().enumerate() {
         let (r, g, b) = (c.0[0], c.0[1], c.0[2]);
-        let value = formats::format_color(&fmt.tmpl, r, g, b, fmt.prec);
+        let value = formats::format_color_with(&fmt.tmpl, r, g, b, fmt.prec);
         let hex = formats::rgb_to_hex(r, g, b);
         // Emit-side dual-mode: `--phys` opt-in formats the coord as
         // `N:X,Y` (per-tile physical, lossless). Default → `X,Y` logical.
@@ -413,7 +408,7 @@ pub fn run_history(format_key: Option<String>, float_precision: Option<usize>, r
     let config = Config::load_quiet();
     let key = format_key.unwrap_or_else(|| default_format_for_probe().to_string());
     let mut fmt = resolve_format(&config, &key)?;
-    if let Some(p) = float_precision { fmt.prec = p; }
+    if let Some(p) = float_precision { fmt.prec.float = p; }
 
     // Source: on-disk history slice, in saved (insertion) order. push_history
     // inserts newest at index 0, so we reverse here to get chronological
@@ -448,7 +443,7 @@ pub fn run_history(format_key: Option<String>, float_precision: Option<usize>, r
         let r = ((val >> 16) & 0xFF) as u8;
         let g = ((val >> 8) & 0xFF) as u8;
         let b = (val & 0xFF) as u8;
-        let value = formats::format_color(&fmt.tmpl, r, g, b, fmt.prec);
+        let value = formats::format_color_with(&fmt.tmpl, r, g, b, fmt.prec);
 
         if relays.swatch {
             let swatch = "██".rgb(r, g, b);
@@ -554,7 +549,7 @@ pub fn run_pixels(coords: Vec<PixelCoord>, format_key: Option<String>, float_pre
     let mut config = Config::load_quiet();
     let key = format_key.unwrap_or_else(|| default_format_for_probe().to_string());
     let mut fmt = resolve_format(&config, &key)?;
-    if let Some(p) = float_precision { fmt.prec = p; }
+    if let Some(p) = float_precision { fmt.prec.float = p; }
 
     let mut capturer = Capturer::new()?;
     let canvas = capturer.capture()?;
@@ -662,7 +657,7 @@ pub fn run_stdin(format_key: Option<String>, float_precision: Option<usize>, rel
     let mut config = Config::load_quiet();
     let key = format_key.unwrap_or_else(|| default_format_for_probe().to_string());
     let mut fmt = resolve_format(&config, &key)?;
-    if let Some(p) = float_precision { fmt.prec = p; }
+    if let Some(p) = float_precision { fmt.prec.float = p; }
 
     let mut capturer = Capturer::new()?; // warm bring-up — paid once
 

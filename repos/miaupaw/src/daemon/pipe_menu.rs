@@ -112,7 +112,6 @@ fn resolve_launchers(menu_command: Option<&[String]>) -> Result<Vec<LauncherSpec
 }
 
 fn build_menu_entries(snap: &crate::daemon::dbus_menu::MenuSnapshot) -> Vec<MenuEntry> {
-    use crate::core::config::TEMPLATE_LABELS;
     let mut entries = Vec::new();
 
     let color_icon_dir = std::path::PathBuf::from("/tmp/ie-r-colors");
@@ -132,12 +131,12 @@ fn build_menu_entries(snap: &crate::daemon::dbus_menu::MenuSnapshot) -> Vec<Menu
         });
     }
 
-    for &(key, label) in TEMPLATE_LABELS {
-        let dot = if snap.selected_template == key { "●" } else { "○" };
+    for (key, label) in &snap.formats {
+        let dot = if snap.selected_template == *key { "●" } else { "○" };
         entries.push(MenuEntry {
             label: format!("{} {}", dot, label),
             rofi_line: None,
-            action: Action::Template(key.to_string()),
+            action: Action::Template(key.clone()),
         });
     }
 
@@ -204,8 +203,14 @@ pub async fn show_menu(proxy: EventSender) {
     for launcher in launchers {
         let input = build_menu_input(&entries, launcher.input_mode);
 
+        // The launcher is someone else's system binary: our LD_LIBRARY_PATH (devshell,
+        // any wrapped launch) is none of its business. The variable beats RPATH: rofi
+        // under `nix develop` loaded fontconfig 2.17 from our lock against the system's
+        // 2.18 config and spilled "invalid attribute 'xsi:nil'" on every menu
+        // (2026-12-05). Build environment does not leak into children.
         let mut child = match tokio::process::Command::new(&launcher.cmd)
             .args(&launcher.args)
+            .env_remove("LD_LIBRARY_PATH")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .spawn()

@@ -184,7 +184,18 @@ pub enum Mode {
 
 /// Parses command-line arguments via lexopt.
 /// Returns a Mode for dispatch in main().
-pub fn parse_args() -> Result<(Mode, bool, Option<std::path::PathBuf>)> {
+/// Log level from the flags. `-v` raises to INFO in any mode, `-q` lowers to
+/// ERROR+WARN in any mode (the daemon included — "quiet for the concerned"),
+/// with no flag the mode decides (daemon talks, CLI stays silent). `-v` beats `-q`.
+/// `--no-stdout` is about stdout and nothing else: stderr is a feature (issue #13).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogLevel {
+    ByMode,
+    Verbose,
+    Quiet,
+}
+
+pub fn parse_args() -> Result<(Mode, LogLevel, Option<std::path::PathBuf>)> {
     let mut parser = lexopt::Parser::from_env();
     // Raw coord strings — parsed after the loop, once `phys` is final.
     // Flag order is unconstrained: `--pixel X,Y --phys` and `--phys --pixel X,Y`
@@ -202,14 +213,14 @@ pub fn parse_args() -> Result<(Mode, bool, Option<std::path::PathBuf>)> {
     let mut float_precision: Option<usize> = None;
     let mut average: Option<u32> = None;
     let mut relays = RelaySet::default();
-    let mut verbose = false;
+    let mut verbose = LogLevel::ByMode;
     let mut config_override: Option<std::path::PathBuf> = None;
 
     while let Some(arg) = parser.next()? {
         match arg {
             Short('h') | Long("help") => return Ok((Mode::Help, verbose, config_override)),
             Short('V') | Long("version") => return Ok((Mode::Version, verbose, config_override)),
-            Short('v') | Long("verbose") => verbose = true,
+            Short('v') | Long("verbose") => verbose = LogLevel::Verbose,
             Long("config") => {
                 let val: String = parser.value()?.parse()?;
                 config_override = Some(std::path::PathBuf::from(val));
@@ -253,7 +264,7 @@ pub fn parse_args() -> Result<(Mode, bool, Option<std::path::PathBuf>)> {
             Short('f') | Long("format") => {
                 format = Some(parser.value()?.parse()?);
             }
-            Long("float-precision") => {
+            Short('p') | Long("float-precision") => {
                 let val: String = parser.value()?.parse()?;
                 let n: usize = val.parse().map_err(|_| {
                     anyhow::anyhow!("--float-precision expects a non-negative integer (got '{}')", val)
@@ -277,7 +288,12 @@ pub fn parse_args() -> Result<(Mode, bool, Option<std::path::PathBuf>)> {
             }
             // Relay axis — additive on top of the stdout default.
             Long("stdout") => relays.stdout = true,
-            Short('q') | Long("quiet") | Long("no-stdout") => relays.stdout = false,
+            // `-q` mutes both stdout and INFO logs; `--no-stdout` — stdout only.
+            Short('q') | Long("quiet") => {
+                relays.stdout = false;
+                if verbose != LogLevel::Verbose { verbose = LogLevel::Quiet; }
+            }
+            Long("no-stdout") => relays.stdout = false,
             Short('c') | Long("clipboard") => relays.clipboard = true,
             Long("write-history") => relays.history = true,
             Short('s') | Long("swatch") => relays.swatch = true,
@@ -413,13 +429,14 @@ pub fn print_help() {
     //    Default = stdout only; everything else is additive.
     println!("{}", "OPTIONS:".bold().to_string() + &"  (compose across modes; default = stdout only)".gray());
     let opts: &[(&str, &str)] = &[
-        ("-f, --format <NAME>", "hex rgb hsl hsv cmyk html float delphi vb long"),
-        ("    --float-precision <N>", "(`-f float` only) decimals per channel; overrides config"),
+        ("-f, --format <NAME>", "any name from [templates.copy] of your config\nbuilt-in: html hex rgb float hsl hsv cmyk delphi vb long"),
+        ("-p, --float-precision <N>", "(`-f float` only) decimals per channel; overrides config"),
         ("    --avg / --average <N>", "(probe/pick) N×N box-filter sampling; 1=single px (default)"),
         ("-c, --clipboard",     "Also copy to the system clipboard"),
         ("    --write-history", "Also append picked color(s) to saved history"),
         ("-s, --swatch",        "Also print an ANSI swatch to stderr"),
-        ("-q, --no-stdout",     "Suppress stdout (e.g. clipboard-only)"),
+        ("    --no-stdout",     "Suppress stdout (e.g. clipboard-only); stderr logs untouched"),
+        ("-q, --quiet",         "--no-stdout plus silence INFO-tier stderr logs (any mode, daemon too)"),
         ("-n <N>",              "(--history) emit N items (0 = all up to history.size)"),
         ("    --rt / --realtime", "(--stdin) fresh capture per line, live screen"),
         ("    --with-coords",    "(--pick / --stdin) emit X,Y<tab>VALUE instead of bare VALUE"),
@@ -429,7 +446,13 @@ pub fn print_help() {
     ];
     let opt_w = opts.iter().map(|(k, _)| k.chars().count()).max().unwrap_or(0);
     for (key, desc) in opts {
-        println!("  {}  {}", format!("{:<width$}", key, width = opt_w).bright_yellow(), desc);
+        // A description may span lines: continuations align under the first
+        // line, the flag column stays empty.
+        let mut lines = desc.lines();
+        println!("  {}  {}", format!("{:<width$}", key, width = opt_w).bright_yellow(), lines.next().unwrap_or(""));
+        for cont in lines {
+            println!("  {:<width$}  {}", "", cont, width = opt_w);
+        }
     }
     println!();
     println!("  {}  Exit codes:  0 ok · 1 fail · 2 bad args/oob · 130 pick cancelled", "•".bright_red());
@@ -451,8 +474,8 @@ pub fn print_help() {
     println!("    if the script should survive cancellation.");
     println!();
     println!("  {}", "ie-r --pixels \"100,100;350,20\" -q -s -f rgb --write-history".cyan().bold());
-    println!("    Batch sample two coords, format as RGB, mute stdout, show ANSI");
-    println!("    swatches in stderr, append both colors to saved history.");
+    println!("    Batch sample two coords as RGB, quiet (no stdout, no INFO logs) but");
+    println!("    with ANSI swatches in stderr (-s is explicit), append both to history.");
     println!();
     println!("  {}", "cat coords.txt | ie-r --stdin -f hex > sampled.txt".cyan().bold());
     println!("    Pipe a list of `X,Y` lines from a file, sample each against a");
@@ -471,14 +494,14 @@ pub fn print_help() {
     {
         println!("  {}  Click the tray icon", "•".cyan());
         println!("  {}  Press the global hotkey (X11/Windows, default: {})", "•".cyan(), default_hotkey.yellow());
-        println!("  {}  Send SIGUSR1: {}", "•".cyan(), "pkill -SIGUSR1 ie-r".green());
-        println!("  {}  Send SIGUSR2 to open the menu: {}", "•".cyan(), "pkill -SIGUSR2 ie-r".green());
+        println!("  {}  Send SIGUSR1: {}", "•".cyan(), "pkill -SIGUSR1 -x ie-r".green());
+        println!("  {}  Send SIGUSR2 to open the menu: {}", "•".cyan(), "pkill -SIGUSR2 -x ie-r".green());
         println!();
         println!("  {}", "Wayland compositors block X11 global hotkeys.".gray());
         println!("  {}", "Bind SIGUSR1 to your compositor's shortcut instead:".gray());
         println!();
-        println!("  {}  bind = SUPER SHIFT, P, exec, pkill -SIGUSR1 ie-r", "Hyprland:".yellow());
-        println!("  {}      bindsym $mod+Shift+p exec pkill -SIGUSR1 ie-r", "Sway:".yellow());
+        println!("  {}  bind = SUPER SHIFT, P, exec, pkill -SIGUSR1 -x ie-r", "Hyprland:".yellow());
+        println!("  {}      bindsym $mod+Shift+p exec pkill -SIGUSR1 -x ie-r", "Sway:".yellow());
     }
     #[cfg(windows)]
     {

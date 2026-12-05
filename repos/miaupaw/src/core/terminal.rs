@@ -86,6 +86,7 @@ impl<T: std::fmt::Display> Styled for T {
 
 /// Helper to print a luxury divider
 pub fn print_divider() {
+    if !info_visible() { return; }
     eprintln!("{}", "─".repeat(50).gray());
 }
 
@@ -177,6 +178,9 @@ pub fn log_plain(name: &str, msg: &str) {
 }
 
 pub fn print_logo() {
+    // The logo is INFO-tier decoration: under `-q` the daemon must be silent as a
+    // whole, not just after the banner.
+    if !info_visible() { return; }
     let instant = r#"
   __             __               __  
  |  |-----.-----|  |_.-----.-----|  |_

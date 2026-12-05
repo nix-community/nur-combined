@@ -85,3 +85,42 @@ fn test_step_clamps_to_monitor_rect() {
     assert!(layout.start_x >= 100, "clamped to monitor x0: {}", layout.start_x);
     assert!(layout.start_y >= 100, "clamped to monitor y0: {}", layout.start_y);
 }
+
+// ─── density_scale_chars(): font scale from line length ─────────────────────
+
+/// Test helper: scale from the visible characters of the longest text line —
+/// what the magnifier computes statically from the template.
+fn density_scale(text: &str) -> f32 {
+    let longest = text.lines().map(|l| l.chars().filter(|c| !c.is_control()).count()).max().unwrap_or(0);
+    density_scale_chars(longest)
+}
+
+#[test]
+fn test_density_scale_reproduces_former_constants() {
+    // Default show templates with two-space paddings, as in the magnifier.
+    let close = |text: &str, expected: f32| {
+        let s = density_scale(text);
+        assert!((s - expected).abs() <= 0.03, "{text:?}: {s} vs {expected}");
+    };
+    close("  #A1B2C3  ", 1.0);                       // html, was 1.0
+    close("  0xA1B2C3  ", 1.0);                      // hex, was 1.0
+    close("  255, 255, 255  ", 0.85);                // rgb, was 0.85
+    close("  360, 100%, 100%  ", 0.75);              // hsl/hsv, was 0.75
+    // cmyk pads to three digits per channel → 26 chars, the same as float with
+    // 20 decimals; both get 0.59 (were 0.65 and 0.60 — the one spot where the
+    // curve is noticeably smaller than the old constant).
+    close("  100%, 100%, 100%, 100%  ", 0.59);
+    close("  0.34901960784313724567  \n  0.1  \n  0.1  ", 0.59); // float column, 20 decimals
+}
+
+#[test]
+fn test_density_scale_counts_the_longest_line_and_ignores_control_bytes() {
+    assert_eq!(density_scale(""), 1.0);
+    assert_eq!(density_scale("short\nalso"), 1.0);
+    // Padding control bytes (\x01 dim on, \x02 dim off) do not lengthen the line.
+    assert_eq!(density_scale("\x0100\x025, \x0100\x025, \x0100\x025"), density_scale("005, 005, 005"));
+    // Longer — smaller, monotonically.
+    let a = density_scale(&"x".repeat(16));
+    let b = density_scale(&"x".repeat(24));
+    assert!(a > b && b > 0.0);
+}

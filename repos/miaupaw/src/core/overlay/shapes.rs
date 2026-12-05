@@ -86,6 +86,22 @@ pub fn draw_aa_triangle(
     }
 }
 
+/// Swatch side in the deck and the gap between swatches / to the magnifier, buffer px.
+pub const DECK_BOX: usize = 14;
+pub const DECK_GAP: i32 = 2;
+
+/// Y of the deck's top edge. Below the magnifier by default. When a whole
+/// swatch no longer fits below (magnifier pinned to the bottom edge), the deck
+/// temporarily hops above the magnifier. When there is no room above either
+/// (buffer shorter than the magnifier), it stays below: clipping is more honest
+/// than a negative coordinate.
+pub fn deck_origin_y(mag_top: i32, mag_h: usize, buf_h: usize) -> i32 {
+    let below = mag_top + mag_h as i32 + DECK_GAP;
+    let above = mag_top - DECK_GAP - DECK_BOX as i32;
+    let fits_below = below + DECK_BOX as i32 <= buf_h as i32;
+    if fits_below || above < 0 { below } else { above }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn draw_color_deck(
     buffer: &mut [u32],
@@ -102,8 +118,8 @@ pub fn draw_color_deck(
     }
 
     let n = deck.len();
-    let box_size = 14;
-    let gap = 2;
+    let box_size = DECK_BOX;
+    let gap = DECK_GAP as usize;
     let ideal_width = n * box_size + n.saturating_sub(1) * gap;
 
     // The total drawing width will not exceed mag_width
@@ -186,3 +202,7 @@ pub fn draw_satellite_cursor(
 
     (bound_start_x, bound_start_y, bound_size, bound_size)
 }
+
+#[cfg(test)]
+#[path = "shapes_tests.rs"]
+mod tests;

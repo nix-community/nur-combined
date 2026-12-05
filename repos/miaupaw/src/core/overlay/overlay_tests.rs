@@ -92,15 +92,22 @@ fn test_aim_size_capped_by_aperture_and_odd() {
 
 #[test]
 fn test_select_format_digit_convention() {
-    // keymap convention: the digit as typed. '1' → first template, '0' → tenth.
-    use crate::core::config::TEMPLATE_LABELS;
+    // keymap convention: the digit as typed. '1' → first of `templates.keys`,
+    // '0' → tenth; beyond the list the selection is left alone.
     let mut app = app();
+    let keys = app.config.templates.keys.clone();
     app.handle_action(UserAction::SelectFormatDigit(1));
-    assert_eq!(app.config.templates.selected, TEMPLATE_LABELS[0].0);
+    assert_eq!(app.config.templates.selected, keys[0]);
     app.handle_action(UserAction::SelectFormatDigit(9));
-    assert_eq!(app.config.templates.selected, TEMPLATE_LABELS[8].0);
+    assert_eq!(app.config.templates.selected, keys[8]);
     app.handle_action(UserAction::SelectFormatDigit(0));
-    assert_eq!(app.config.templates.selected, TEMPLATE_LABELS[9].0);
+    assert_eq!(app.config.templates.selected, keys[9]);
+
+    app.config.templates.keys = vec!["hsl".into(), "cmyk".into()];
+    app.handle_action(UserAction::SelectFormatDigit(2));
+    assert_eq!(app.config.templates.selected, "cmyk");
+    app.handle_action(UserAction::SelectFormatDigit(3));
+    assert_eq!(app.config.templates.selected, "cmyk", "digit beyond the list is a no-op");
 }
 
 #[test]
@@ -236,10 +243,42 @@ fn test_update_repeat_waits_initial_delay() {
 }
 
 #[test]
+fn test_blink_style_from_config() {
+    // Known keys → style; "none" and typos → effect off, no panic.
+    assert_eq!(BlinkStyle::from_config("converge"), Some(BlinkStyle::Converge));
+    assert_eq!(BlinkStyle::from_config("fireflies"), Some(BlinkStyle::Fireflies));
+    assert_eq!(BlinkStyle::from_config("none"), None);
+    assert_eq!(BlinkStyle::from_config("supernova"), None);
+}
+
+#[test]
+fn test_fireflies_blink_paints_light_near_the_train() {
+    // Fireflies render on a dark background: the frame gains pixels brighter than
+    // the background, and far from the trajectory the background is untouched.
+    let mut app = app_with_fill(0x101010);
+    app.update_cursor(80.0, 80.0);
+    app.blink = Some(BlinkState {
+        style: BlinkStyle::Fireflies,
+        origin: (20.0, 20.0),
+        squares: vec![BlinkSquare { color: 0x00FF00, delay: 0.0 }],
+        start_size: 30.0,
+        started: Instant::now(),
+        duration: 10.0,
+        fly_time: 10.0, // practically frozen at t≈0 → firefly sits at the origin
+    });
+    app.update(0.016);
+    let mut buf = vec![0x101010u32; 100 * 100];
+    app.paint(&mut buf, 100, 100);
+    assert!(buf[20 * 100 + 20] > 0x101010, "origin pixel got light");
+    assert_eq!(buf[95 * 100 + 5], 0x101010, "far corner stays background");
+}
+
+#[test]
 fn test_update_blink_lifecycle() {
     let mut app = app();
     app.update_cursor(50.0, 50.0);
     app.blink = Some(BlinkState {
+        style: BlinkStyle::Converge,
         origin: (50.0, 50.0),
         squares: vec![BlinkSquare { color: 0xFF0000, delay: 0.0 }],
         start_size: 100.0,

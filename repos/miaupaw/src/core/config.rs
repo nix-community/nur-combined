@@ -112,33 +112,9 @@ pub const ELITE_FONTS: &[&str] = &[
     "Courier New",
 ];
 
-// Font scale modifiers per format (visual density alignment).
-pub const SCALE_MOD_HTML: f32 = 1.0;
-pub const SCALE_MOD_HEX: f32 = 1.0;
-pub const SCALE_MOD_RGB: f32 = 0.85;
-pub const SCALE_MOD_RGBFLOAT: f32 = 0.60;
-pub const SCALE_MOD_HSL: f32 = 0.75;
-pub const SCALE_MOD_HSV: f32 = 0.75;
-pub const SCALE_MOD_CMYK: f32 = 0.65;
-pub const SCALE_MOD_DELPHI: f32 = 1.0;
-pub const SCALE_MOD_VB: f32 = 1.0;
-pub const SCALE_MOD_LONG: f32 = 1.0;
-
-pub fn get_template_scale_modifier(template_key: &str) -> f32 {
-    match template_key {
-        "html" => SCALE_MOD_HTML,
-        "hex" => SCALE_MOD_HEX,
-        "rgb" => SCALE_MOD_RGB,
-        "float" => SCALE_MOD_RGBFLOAT,
-        "hsl" => SCALE_MOD_HSL,
-        "hsv" => SCALE_MOD_HSV,
-        "cmyk" => SCALE_MOD_CMYK,
-        "delphi" => SCALE_MOD_DELPHI,
-        "vb" => SCALE_MOD_VB,
-        "long" => SCALE_MOD_LONG,
-        _ => 1.0,
-    }
-}
+// The per-format font scale used to live here as a table of ten constants
+// (SCALE_MOD_*). With the format registry it is derived from the show
+// template's widest possible line — see `overlay::magnifier::density_scale_chars`.
 
 /// Transforms a template for visual display in the Overlay.
 /// Primary purpose: add zero-padding before passing to format_color.
@@ -156,7 +132,14 @@ pub fn transform_template_for_display(template: &str) -> String {
         .replace("{m}", "{m_pad}")
         .replace("{y}", "{y_pad}")
         .replace("{k}", "{k_pad}")
-        .replace("{long}", "{long_pad}");
+        .replace("{long}", "{long_pad}")
+        // OKLCH / OKLab: constant width via phantom zeros, a slot for "none",
+        // a dimmed "+". {ol} and {oc} are always "0.ddd" — untouched.
+        .replace("{olp}", "{olp_pad}")
+        .replace("{oh}", "{oh_pad}")
+        .replace("{ohn}", "{ohn_pad}")
+        .replace("{oa}", "{oa_pad}")
+        .replace("{ob}", "{ob_pad}");
     t
 }
 
@@ -171,19 +154,9 @@ pub const DEFAULT_HISTORY_COLORS: &[&str] = &[
     "#00FF88",
 ];
 
-/// Display labels for the tray menu and HUD.
-pub const TEMPLATE_LABELS: &[(&str, &str)] = &[
-    ("html", "HTML"),
-    ("hex", "Hex"),
-    ("rgb", "RGB"),
-    ("float", "RGB Float"),
-    ("hsl", "HSL"),
-    ("hsv", "HSV"),
-    ("cmyk", "CMYK"),
-    ("delphi", "Delphi"),
-    ("vb", "VB Hex"),
-    ("long", "Long"),
-];
+// Format labels for the tray and HUD used to live here as the TEMPLATE_LABELS
+// constant of ten names. They are `[templates.meta]` in default_config.toml now:
+// the registry is the source, code reads it through `TemplatesConfig::label`.
 
 // ==============================================================================
 // --- DATA STRUCTURES (THE SKELETON) ---
@@ -255,6 +228,11 @@ pub struct HudConfig {
     pub chromatic_chance: u32,
     #[serde(default = "default_hud_scanlines")]
     pub scanlines_intensity: f32,
+    /// HUD glass opacity: 0.0 — pure background blur, 1.0 — solid
+    /// `colors.background`. Its own key, not the magnifier's
+    /// `physics.glass_opacity`: the help panel and the loupe are tuned apart (issue #11).
+    #[serde(default = "default_hud_opacity")]
+    pub opacity: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -302,34 +280,42 @@ pub struct TemplatesConfig {
     pub float_precision: usize,
     #[serde(default = "default_deck_separator")]
     pub deck_separator: String,
+    /// Visibility, order and bindings — one list. The first ten hang on digits
+    /// `1…9, 0`; the whole list is the format entries in every menu backend
+    /// (SNI, Windows tray, rofi/wofi/fuzzel). An empty list is allowed: formats
+    /// show nowhere, digits do nothing, `selected` is frozen. Format definitions
+    /// (`copy`) do not depend on the list and are never lost.
+    /// Definitions (`copy`) and visibility (`keys`) are two separate intents on purpose.
+    #[serde(default = "default_keys")]
+    pub keys: Vec<String>,
     #[serde(default)]
     pub copy: CopyTemplatesConfig,
     #[serde(default)]
     pub show: ShowTemplatesConfig,
+    /// Format metadata: menu/HUD label and precision of fractional tokens.
+    /// Optional: without an entry the label is the capitalised key, the
+    /// precision is `float_precision`. Merged with defaults on load, like `copy`.
+    #[serde(default)]
+    pub meta: indexmap::IndexMap<String, FormatMeta>,
 }
 
+/// Format registry: name → clipboard template. A map, not a ten-field struct:
+/// any number of formats, file order is the order. Merged with the defaults on
+/// load (`merge_defaults`): override one `hex` and the rest stay. Deleting a
+/// format from the file is pointless (save writes it back); hide it via `keys`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CopyTemplatesConfig {
-    #[serde(default = "default_tpl_html")]
-    pub html: String,
-    #[serde(default = "default_tpl_hex")]
-    pub hex: String,
-    #[serde(default = "default_tpl_rgb")]
-    pub rgb: String,
-    #[serde(default = "default_tpl_float")]
-    pub float: String,
-    #[serde(default = "default_tpl_hsl")]
-    pub hsl: String,
-    #[serde(default = "default_tpl_hsv")]
-    pub hsv: String,
-    #[serde(default = "default_tpl_cmyk")]
-    pub cmyk: String,
-    #[serde(default = "default_tpl_delphi")]
-    pub delphi: String,
-    #[serde(default = "default_tpl_vb")]
-    pub vb: String,
-    #[serde(default = "default_tpl_long")]
-    pub long: String,
+    #[serde(flatten)]
+    pub formats: indexmap::IndexMap<String, String>,
+}
+
+/// Optional per-format properties from `[templates.meta]`.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+pub struct FormatMeta {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub precision: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -475,6 +461,7 @@ fn default_hud_heavy_chance() -> u32 { DEFAULT_INSTANCE.hud.heavy_glitch_chance 
 fn default_hud_light_chance() -> u32 { DEFAULT_INSTANCE.hud.light_glitch_chance }
 fn default_hud_chromatic_chance() -> u32 { DEFAULT_INSTANCE.hud.chromatic_chance }
 fn default_hud_scanlines() -> f32 { DEFAULT_INSTANCE.hud.scanlines_intensity }
+fn default_hud_opacity() -> f32 { DEFAULT_INSTANCE.hud.opacity }
 fn default_font_family() -> String { DEFAULT_INSTANCE.font.family.clone() }
 fn default_font_size() -> f32 { DEFAULT_INSTANCE.font.size }
 fn default_dim_zeros() -> f32 { DEFAULT_INSTANCE.font.dim_zeros }
@@ -489,16 +476,7 @@ fn default_blink_effect() -> String { DEFAULT_INSTANCE.physics.blink_effect.clon
 fn default_selected_template() -> String { DEFAULT_INSTANCE.templates.selected.clone() }
 fn default_float_precision() -> usize { DEFAULT_INSTANCE.templates.float_precision }
 fn default_deck_separator() -> String { DEFAULT_INSTANCE.templates.deck_separator.clone() }
-fn default_tpl_html() -> String { DEFAULT_INSTANCE.templates.copy.html.clone() }
-fn default_tpl_hex() -> String { DEFAULT_INSTANCE.templates.copy.hex.clone() }
-fn default_tpl_rgb() -> String { DEFAULT_INSTANCE.templates.copy.rgb.clone() }
-fn default_tpl_float() -> String { DEFAULT_INSTANCE.templates.copy.float.clone() }
-fn default_tpl_hsl() -> String { DEFAULT_INSTANCE.templates.copy.hsl.clone() }
-fn default_tpl_hsv() -> String { DEFAULT_INSTANCE.templates.copy.hsv.clone() }
-fn default_tpl_cmyk() -> String { DEFAULT_INSTANCE.templates.copy.cmyk.clone() }
-fn default_tpl_delphi() -> String { DEFAULT_INSTANCE.templates.copy.delphi.clone() }
-fn default_tpl_vb() -> String { DEFAULT_INSTANCE.templates.copy.vb.clone() }
-fn default_tpl_long() -> String { DEFAULT_INSTANCE.templates.copy.long.clone() }
+fn default_keys() -> Vec<String> { DEFAULT_INSTANCE.templates.keys.clone() }
 fn default_line_spacing() -> f32 { DEFAULT_INSTANCE.templates.show.line_spacing }
 fn default_history_size() -> usize { DEFAULT_INSTANCE.history.size }
 fn default_history_show() -> usize { DEFAULT_INSTANCE.history.show }
@@ -647,7 +625,9 @@ impl Config {
         }
     }
 
-    fn save_history(&self) -> Result<(), String> {
+    /// Writes the history only. `save()` calls it itself; public for paths where
+    /// no setting changed and `config.toml` need not be touched (issue #12).
+    pub fn save_history(&self) -> Result<(), String> {
         let path = Self::get_history_path();
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)
@@ -683,6 +663,8 @@ impl Config {
                 Ok(mut config) => {
                     loaded_from_config = true;
                     if !silent { log_step("Config", &format!("Target confirmed: \"{}\"", path.display())); }
+                    config.templates.merge_defaults();
+                    if !silent { config.templates.warn_if_selected_unknown(); }
                     let legacy_colors = config.history.colors.clone();
                     config.history.colors = Self::load_history_colors(&Self::get_history_path(), legacy_colors);
                     config
@@ -788,34 +770,114 @@ impl Config {
 }
 
 impl TemplatesConfig {
-    /// Returns the template for the current `selected` key. Fallback → html.
+    /// Merges the registry and meta with the defaults: default order, the user's
+    /// overrides in place, the user's new formats appended. Called once on load.
+    /// `show` is deliberately not merged: a missing show variant means "display
+    /// the copy template", which is a valid state.
+    pub fn merge_defaults(&mut self) {
+        let defaults = &DEFAULT_INSTANCE.templates;
+        let mut copy = defaults.copy.formats.clone();
+        for (k, v) in std::mem::take(&mut self.copy.formats) {
+            copy.insert(k, v);
+        }
+        self.copy.formats = copy;
+
+        let mut meta = defaults.meta.clone();
+        for (k, v) in std::mem::take(&mut self.meta) {
+            meta.insert(k, v);
+        }
+        self.meta = meta;
+    }
+
+    /// The format key actually in use. `selected` outside the registry — the
+    /// first of `keys`, with an empty `keys` the first of the registry. An empty
+    /// registry is impossible after `merge_defaults`. Loud — `warn_if_selected_unknown`.
+    pub fn selected_key(&self) -> &str {
+        if self.copy.formats.contains_key(&self.selected) {
+            return &self.selected;
+        }
+        self.keys
+            .iter()
+            .find(|k| self.copy.formats.contains_key(*k))
+            .map(String::as_str)
+            .or_else(|| self.copy.formats.keys().next().map(String::as_str))
+            .unwrap_or("html")
+    }
+
+    /// One warning on load when `selected` points nowhere. A silent switch is a
+    /// hard-to-spot bug, hence loud.
+    pub fn warn_if_selected_unknown(&self) {
+        if !self.copy.formats.contains_key(&self.selected) {
+            log_warn(&format!(
+                "templates.selected = \"{}\" is not in [templates.copy]; using \"{}\"",
+                self.selected, self.selected_key()
+            ));
+        }
+    }
+
+    /// Clipboard template for `selected` (with the `selected_key` fallback).
     pub fn get_selected_template(&self) -> &str {
-        match self.selected.as_str() {
-            "html" => &self.copy.html,
-            "hex" => &self.copy.hex,
-            "rgb" => &self.copy.rgb,
-            "float" => &self.copy.float,
-            "hsl" => &self.copy.hsl,
-            "hsv" => &self.copy.hsv,
-            "cmyk" => &self.copy.cmyk,
-            "delphi" => &self.copy.delphi,
-            "vb" => &self.copy.vb,
-            "long" => &self.copy.long,
-            _ => &self.copy.html,
+        self.template(self.selected_key()).unwrap_or("#{R}{G}{B}")
+    }
+
+    /// Clipboard template of format `key`, if it is in the registry.
+    pub fn template(&self, key: &str) -> Option<&str> {
+        self.copy.formats.get(key).map(String::as_str)
+    }
+
+    /// Visual template for the overlay: the show variant, else the copy template.
+    pub fn get_visual_template(&self) -> &str {
+        let key = self.selected_key();
+        match self.show.formats.get(key) {
+            Some(vt) => vt.as_str(),
+            None => self.get_selected_template(),
         }
     }
 
-    pub fn get_current_scale_modifier(&self) -> f32 {
-        get_template_scale_modifier(&self.selected)
+    /// Format label for menus and the HUD: from meta, else the capitalised key.
+    pub fn label(&self, key: &str) -> String {
+        if let Some(l) = self.meta.get(key).and_then(|m| m.label.as_deref()) {
+            return l.to_string();
+        }
+        let mut chars = key.chars();
+        match chars.next() {
+            Some(first) => first.to_uppercase().chain(chars).collect(),
+            None => String::new(),
+        }
     }
 
-    /// Returns the visual display template for the overlay.
-    pub fn get_visual_template(&self) -> String {
-        if let Some(vt) = self.show.formats.get(&self.selected) {
-            vt.clone()
-        } else {
-            self.get_selected_template().to_string()
+    /// Fractional-token precision of a format. Float tokens: meta, else the
+    /// global `float_precision`. OKLab/OKLCH tokens: meta, else the token's own
+    /// default (`None` — the engine decides, see `formats::Precision`).
+    pub fn precision(&self, key: &str) -> crate::core::formats::Precision {
+        let meta = self.meta.get(key).and_then(|m| m.precision);
+        crate::core::formats::Precision {
+            float: meta.unwrap_or(self.float_precision),
+            oklab: meta,
         }
+    }
+
+    /// Menu entries: `(key, label)` per `keys`, only those present in the registry.
+    pub fn menu_entries(&self) -> Vec<(String, String)> {
+        self.keys
+            .iter()
+            .filter(|k| self.copy.formats.contains_key(*k))
+            .map(|k| (k.clone(), self.label(k)))
+            .collect()
+    }
+
+    /// Format on digit `1…9, 0` → indices `0…9` of `keys`; outside the list — `None`.
+    pub fn digit_key(&self, digit: usize) -> Option<&str> {
+        let idx = if digit == 0 { 9 } else { digit.checked_sub(1)? };
+        self.keys
+            .get(idx)
+            .filter(|k| self.copy.formats.contains_key(*k))
+            .map(String::as_str)
+    }
+
+    /// Registry names in order — for `-f` in the help text and the error.
+    pub fn registry_keys(&self) -> impl Iterator<Item = &str> {
+        self.copy.formats.keys().map(String::as_str)
     }
 }
 
@@ -905,3 +967,9 @@ fn is_dir_writable(dir: &std::path::Path) -> bool {
         dir.parent().is_some_and(is_dir_writable)
     }
 }
+
+// Format registry tests live in a sibling file (the "test mechanics out of
+// logic files" protocol). The child module sees private items via `use super::*`.
+#[cfg(test)]
+#[path = "config_tests.rs"]
+mod tests;

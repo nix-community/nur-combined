@@ -12,6 +12,15 @@ use crate::core::terminal::{log_step, log_warn, log_error};
 
 impl Scout {
     pub fn new(hotkey_str: &str) -> Result<Self> {
+        // Without an X display the manager must not even be constructed: global-hotkey
+        // 0.6 calls XDefaultRootWindow(NULL) on its thread when XOpenDisplay failed and
+        // crashes the daemon with SIGSEGV seconds after start (caught on GNOME without
+        // Xwayland and without XAUTHORITY; found while investigating issue #19).
+        // The hotkey does not work on pure Wayland anyway — refuse honestly.
+        #[cfg(unix)]
+        if std::env::var_os("DISPLAY").is_none_or(|d| d.is_empty()) {
+            anyhow::bail!("no X display (DISPLAY unset) — global hotkey unavailable; use the signal / shortcut binding");
+        }
         let manager = GlobalHotKeyManager::new()?;
 
         let hotkey = match HotKey::from_str(hotkey_str) {

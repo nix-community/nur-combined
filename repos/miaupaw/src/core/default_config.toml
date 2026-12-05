@@ -46,6 +46,7 @@ background  = "#070021" # frosted glass tint behind the text box
 # Glitch effects are purely cosmetic — a cyberpunk aesthetic touch.
 [hud]
 show = true
+opacity = 0.7             # panel glass: 0.0 = blurred background only, 1.0 = solid (opaque) panel
 heavy_glitch_chance = 12  # full-line displacement glitch (0-100%)
 light_glitch_chance = 35  # subtle character jitter (0-100%)
 chromatic_chance    = 80  # RGB channel split effect (0-100%)
@@ -66,24 +67,33 @@ padding_right = "  "  # decorative padding after text
 # so even huge dt spikes (compositor lag, wake from idle) won't cause jitter.
 # Glass opacity controls the frosted background behind color code text.
 [physics]
-blur_radius = 14          # box blur radius for the frosted glass effect
-glass_opacity = 0.55      # 0.0 = fully transparent, 1.0 = solid background color
-stiffness = 1000.0        # spring stiffness (higher = snappier response)
-damping = 45.0            # spring damping (higher = less overshoot)
-pop_effect = 2.0          # spawn animation: 0.0 = instant, <1.0 = slower, 1.0 = standard, >1.0 = snappier
-blink_effect = "converge" # final pick animation: "none" | "converge"
+blur_radius = 14           # box blur radius for the frosted glass effect
+glass_opacity = 0.55       # 0.0 = fully transparent, 1.0 = solid background color
+stiffness = 300.0          # spring stiffness (higher = snappier response)
+damping = 25.0             # spring damping (higher = less overshoot)
+pop_effect = 2.0           # spawn animation: 0.0 = instant, <1.0 = slower, 1.0 = standard, >1.0 = snappier
+blink_effect = "fireflies" # final pick animation: "none" | "converge" | "fireflies"
 
 # Color format templates control what gets copied to clipboard and how
 # it's displayed in the overlay. The "selected" field picks the active format.
 # In Deck Mode (Shift+Click for serial picks), colors are joined with deck_separator.
 [templates]
 selected = "html"
-float_precision = 20    # decimal places for float format (e.g. 0.34901960784313724)
+float_precision = 20    # decimal places for float tokens unless [templates.meta] overrides per format
 deck_separator = "{nl}" # separator between serial picks: "{nl}" for newline, or any string
 
-# Clipboard templates — what actually lands in your clipboard.
+# Which formats you see and in what order — one list for the tray menu, the
+# launcher menu and the overlay digits: the first ten entries sit on keys
+# 1..9, 0. Formats you drop from here stay defined in [templates.copy] and come
+# back when you list them again. An empty list hides every format entry.
+keys = ["html", "hex", "rgb", "float", "hsl", "hsv", "cmyk", "oklch", "oklab", "long"]
+
+# Clipboard templates — what actually lands in your clipboard. Add your own
+# name = "template" line to define a new format, then list it in `keys`.
 # Tokens: {R},{G},{B} (hex), {rd},{gd},{bd} (decimal), {rf},{gf},{bf} (float),
-#         {h},{s},{l} (HSL), {h},{s},{v} (HSV), {c},{m},{y},{k} (CMYK), {long} (integer)
+#         {h},{s},{l} (HSL), {h},{sv},{v} (HSV), {c},{m},{y},{k} (CMYK), {long} (integer)
+#         {olp}/{ol} (OK lightness 0-100 / 0-1), {oc} {oh} {ohn} (OKLCH chroma, hue, hue or "none"),
+#         {oa} {ob} (OKLab). Units and punctuation are yours: "{olp}%" prints 62.8%.
 [templates.copy]
 html    = "#{R}{G}{B}"
 hex     = "0x{R}{G}{B}"
@@ -92,6 +102,8 @@ float   = "{rf}, {gf}, {bf}"
 hsl     = "hsl({h}, {s}%, {l}%)"
 hsv     = "hsv({h}, {s}%, {v}%)"
 cmyk    = "cmyk({c}%, {m}%, {y}%, {k}%)"
+oklch   = "oklch({olp}% {oc} {ohn})"
+oklab   = "oklab({olp}% {oa} {ob})"
 delphi  = "$00{B}{G}{R}"
 vb      = "&H00{B}{G}{R}&"
 long    = "{long}"
@@ -108,6 +120,34 @@ float   = "{rf}{nl}{gf}{nl}{bf}"
 hsl     = "{h}, {s}%, {l}%"
 hsv     = "{h}, {s}%, {v}%"
 cmyk    = "{c}%, {m}%, {y}%, {k}%"
+oklch   = "{olp}% {oc} {ohn}"
+oklab   = "{olp}% {oa} {ob}"
+
+# Per-format extras, all optional. One inline table per format, same key as
+# in [templates.copy]:
+#   label     — name shown in the tray menu, launcher menu and HUD
+#               (default: the key, capitalised: "css" → "Css")
+#   precision — decimals for that format's fractional tokens, overriding
+#               float_precision for {rf}-style and the built-in defaults for
+#               OKLab/OKLCH (lightness% 1, chroma/a/b 3, hue 1)
+#
+# Examples (define the format in [templates.copy], list it in `keys`):
+#   css   = { label = "CSS rgb()",   precision = 0 }   # rgb({rd} {gd} {bd})
+#   float = { label = "GLSL vec3",   precision = 4 }   # 0.6314, 0.6980, 0.7647
+#   oklch = { label = "OKLCH (CSS)", precision = 2 }   # oklch(62.80% 0.26 29.23)
+[templates.meta]
+html   = { label = "HTML" }
+hex    = { label = "Hex" }
+rgb    = { label = "RGB" }
+float  = { label = "RGB Float" }
+hsl    = { label = "HSL" }
+hsv    = { label = "HSV" }
+cmyk   = { label = "CMYK" }
+oklch  = { label = "OKLCH" }
+oklab  = { label = "OKLab" }
+delphi = { label = "Delphi" }
+vb     = { label = "VB Hex" }
+long   = { label = "Long" }
 
 # Color history.
 # Storage: ~/.local/state/ie-r/history.toml (or $XDG_STATE_HOME/ie-r/history.toml).
@@ -199,8 +239,9 @@ poll_interval_ms = 50  # X11 only: hotkey event queue poll interval (ms).
 #   SIGUSR2 (Open Menu):  killall -SIGUSR2 ie-r
 #
 # Hyprland example (add to hyprland.conf):
-#   bind = SUPER SHIFT, C, exec, pkill -SIGUSR1 ie-r
+#   bind = SUPER SHIFT, C, exec, pkill -SIGUSR1 -x ie-r
 #
 # General Linux / KDE / GNOME:
 #   Search for "Custom Shortcuts" in System Settings and assign
-#   commands: `pkill -SIGUSR1 ie-r` or `killall -SIGUSR1 ie-r`.
+#   commands: `pkill -SIGUSR1 -x ie-r` or `killall -SIGUSR1 ie-r`. Keep the `-x`
+#   (exact name): without it pkill also hits the AppImage runtime's FUSE helper.

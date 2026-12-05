@@ -272,39 +272,82 @@ impl IEWaylandState {
                     app.sync_active_tile();
                     std::mem::swap(&mut app.dirty_rects, &mut self.overlays[overlay_idx].dirty_rects);
 
-                    app.render(canvas_u32, buf_w, buf_h);
+                    // render() → true: partial, only dirty regions were repainted;
+                    // false: the buffer was cold, the background was copied whole and
+                    // the entire canvas rewritten. X11 and Windows always honour this
+                    // flag; here it was dropped: damage came from the dirty-rect bbox,
+                    // which on a cold buffer (first frame after a jump to another
+                    // monitor, a fresh SHM from the pool) did not cover the HUD. A static
+                    // HUD pushes only its '///' strip, the bbox stretched from there to
+                    // the magnifier, and the HUD edges outside it got no damage — the
+                    // "clipped top and right", side by jump direction (found 2026-09-30
+                    // on a two-screen VM). Before HUD-damage narrowing it never fired:
+                    // the full HUD rect every frame hid the gap.
+                    let partial = app.render(canvas_u32, buf_w, buf_h);
 
-                    // --- Super Bounding Box for damage_buffer ---
-                    // One bbox instead of a mosaic of rects: with fractional scaling the compositor
-                    // loses 1px at seams due to f64→i32 rounding. One rectangle guarantees
-                    // no visible seams. Clamp to buffer size is mandatory.
-                    // (empirically observed under KWin with fractional scaling.)
+                    // --- Damage: per-rect or Super Bounding Box, by scale ---
+                    // Under GENUINE fractional scaling (1.25, 1.75 — scale×2 not an integer)
+                    // the compositor loses 1px at the seams of a damage-rect mosaic due to
+                    // f64→i32 rounding; a single bbox guarantees no seams (observed on
+                    // KWin with fractional scaling, 2026-02). At multiples of 0.5
+                    // (1.0, 1.5, 2.0) there are no seams — author's measurement at ×1.5 and
+                    // ×2 — and the bbox only hurts: it glues the "magnifier↔HUD" diagonal
+                    // into nearly half a screen and eats the narrowed HUD-damage win
+                    // (gated 2026-11-29). Clamping to the buffer is mandatory in both
+                    // modes. The bbox is a Wayland-only crutch; never port it to x11/windows.
                     {
-                        let wl_surface = self.overlays[overlay_idx].surface.wl_surface();
-                        if !app.dirty_rects.is_empty() {
-                            let mut min_x = i32::MAX;
-                            let mut min_y = i32::MAX;
-                            let mut max_x = i32::MIN;
-                            let mut max_y = i32::MIN;
-                            for &(dx, dy, dw, dh) in &app.dirty_rects {
-                                min_x = min_x.min(dx);
-                                min_y = min_y.min(dy);
-                                max_x = max_x.max(dx + dw as i32);
-                                max_y = max_y.max(dy + dh as i32);
-                            }
-                            min_x = min_x.max(0);
-                            min_y = min_y.max(0);
-                            max_x = max_x.min(buf_w as i32);
-                            max_y = max_y.min(buf_h as i32);
-                            let dw = max_x - min_x;
-                            let dh = max_y - min_y;
-                            if dw > 0 && dh > 0 {
-                                wl_surface.damage_buffer(min_x, min_y, dw, dh);
+                        let full = (0, 0, buf_w as i32, buf_h as i32);
+                        let clamp = |(dx, dy, dw, dh): (i32, i32, usize, usize)| -> Option<(i32, i32, i32, i32)> {
+                            let x0 = dx.max(0);
+                            let y0 = dy.max(0);
+                            let x1 = (dx + dw as i32).min(buf_w as i32);
+                            let y1 = (dy + dh as i32).min(buf_h as i32);
+                            (x1 > x0 && y1 > y0).then_some((x0, y0, x1 - x0, y1 - y0))
+                        };
+                        let super_bbox = needs_super_bbox(app.canvas.tiles[tile_idx].scale);
+                        let mut damage: Vec<(i32, i32, i32, i32)> = Vec::with_capacity(app.dirty_rects.len());
+                        if partial && !app.dirty_rects.is_empty() {
+                            if super_bbox {
+                                let mut min_x = i32::MAX;
+                                let mut min_y = i32::MAX;
+                                let mut max_x = i32::MIN;
+                                let mut max_y = i32::MIN;
+                                for &(dx, dy, dw, dh) in &app.dirty_rects {
+                                    min_x = min_x.min(dx);
+                                    min_y = min_y.min(dy);
+                                    max_x = max_x.max(dx + dw as i32);
+                                    max_y = max_y.max(dy + dh as i32);
+                                }
+                                damage.extend(clamp((min_x, min_y, (max_x - min_x).max(0) as usize, (max_y - min_y).max(0) as usize)));
                             } else {
-                                wl_surface.damage_buffer(0, 0, buf_w as i32, buf_h as i32);
+                                damage.extend(app.dirty_rects.iter().filter_map(|&r| clamp(r)));
                             }
-                        } else {
-                            wl_surface.damage_buffer(0, 0, buf_w as i32, buf_h as i32);
+                        }
+                        if damage.is_empty() {
+                            damage.push(full);
+                        }
+                        let wl_surface = self.overlays[overlay_idx].surface.wl_surface();
+                        for &(x, y, w, h) in &damage {
+                            wl_surface.damage_buffer(x, y, w, h);
+                        }
+
+                        // Damage trace under IER_DAMAGE_TRACE=1: cold frames and the first
+                        // frames after a tile switch — what went into the deque, what went
+                        // to the compositor. Not under -v: the daemon is verbose by default
+                        // and every pick would spill half a dozen lines. Born during the
+                        // HUD-clipping investigation on the VM (2026-11-29), kept as a tool.
+                        if self.damage_trace_tile != Some(tile_idx) {
+                            self.damage_trace_tile = Some(tile_idx);
+                            self.damage_trace_frames = 4;
+                        }
+                        if self.damage_trace && (!partial || self.damage_trace_frames > 0) {
+                            self.damage_trace_frames = self.damage_trace_frames.saturating_sub(1);
+                            let tag = format!("[{: >10}]", "Damage");
+                            eprintln!("{} tile={} buf={}x{} {} {} rects={:?} → damage={:?}",
+                                tag.magenta().bold(), tile_idx, buf_w, buf_h,
+                                if partial { "warm/partial" } else { "COLD/full" },
+                                if super_bbox { "bbox" } else { "per-rect" },
+                                app.dirty_rects, damage);
                         }
                     }
 
@@ -489,3 +532,19 @@ impl IEWaylandState {
         about.buffers.push_back(buffer);
     }
 }
+
+/// Whether damage needs the super bbox at this scale. Seams between mosaic
+/// rects appear only under genuine fractional scaling, where `scale × 2` is not
+/// an integer (1.25, 1.75): the compositor maps the buffer to logical pixels
+/// with f64→i32 rounding and neighbouring rects lose a pixel. Multiples of 0.5
+/// (1.0, 1.5, 2.0) map without remainder — author's measurement at ×1.5 and ×2.
+/// The 1e-3 tolerance absorbs `wp_fractional_scale` noise (N/120 is not always
+/// an exact float).
+pub(crate) fn needs_super_bbox(scale: f64) -> bool {
+    let doubled = scale * 2.0;
+    (doubled - doubled.round()).abs() > 1e-3
+}
+
+#[cfg(test)]
+#[path = "render_tests.rs"]
+mod tests;

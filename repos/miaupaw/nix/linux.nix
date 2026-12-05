@@ -122,7 +122,7 @@ let
         echo "※ WAYLAND HOTKEYS TIP:"
         echo "Global hotkeys can be tricky on Wayland (GNOME/KDE)."
         echo "For perfect reliability, set a 'Custom Shortcut' in your OS settings:"
-        echo "   Command: /usr/bin/pkill -SIGUSR1 -f ie-r"
+        echo "   Command: /usr/bin/pkill -SIGUSR1 -x ie-r"
         echo "--------------------------------------------------"
         echo "→ Points to: $HERE/bin/ie-r"
     '';

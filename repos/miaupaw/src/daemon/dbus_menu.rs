@@ -1,5 +1,4 @@
 use super::UserEvent;
-use crate::core::config::TEMPLATE_LABELS;
 use crate::daemon::event_sender::EventSender;
 use std::collections::HashMap;
 use std::sync::{LazyLock, RwLock};
@@ -46,6 +45,8 @@ struct MenuState {
     menu_command: Option<Vec<String>>,
     /// Selected format template key (e.g. "hex", "rgb", "hsl").
     selected_template: String,
+    /// Format entries `(key, label)` per `templates.keys` — one list for every menu.
+    formats: Vec<(String, String)>,
     /// HUD visibility state (the "Show HUD" checkbox in the menu).
     show_hud: bool,
     /// PNG icon cache for history items: hex → Vec<u8>. Generated on first access,
@@ -61,6 +62,7 @@ impl MenuState {
             reverse_order: false,
             menu_command: None,
             selected_template: String::new(),
+            formats: Vec::new(),
             show_hud: true,
             png_cache: HashMap::new(),
         }
@@ -93,6 +95,7 @@ pub struct MenuSnapshot {
     pub history: Vec<String>,
     pub menu_command: Option<Vec<String>>,
     pub selected_template: String,
+    pub formats: Vec<(String, String)>,
     pub show_hud: bool,
 }
 
@@ -105,6 +108,7 @@ impl MenuSnapshot {
             history,
             menu_command: state.menu_command.clone(),
             selected_template: state.selected_template.clone(),
+            formats: state.formats.clone(),
             show_hud: state.show_hud,
         }
     }
@@ -197,15 +201,15 @@ impl DBusMenu {
         sep_tpl_props.insert("type".to_string(), Value::from("separator"));
         children.push(Value::from((23i32, sep_tpl_props, Vec::<Value>::new())));
 
-        for (tpl_id, &(key, label)) in (200i32..).zip(TEMPLATE_LABELS.iter()) {
+        for (tpl_id, (key, label)) in (200i32..).zip(snap.formats.iter()) {
             let mut props: HashMap<String, Value> = HashMap::new();
-            props.insert("label".to_string(), Value::from(label));
+            props.insert("label".to_string(), Value::from(label.clone()));
             props.insert("enabled".to_string(), Value::from(true));
             props.insert("visible".to_string(), Value::from(true));
             // toggle-type = "radio" → checkmark/dot on the selected item
             props.insert("toggle-type".to_string(), Value::from("radio"));
             // toggle-state: 1 = checked, 0 = unchecked
-            let is_selected: i32 = if snap.selected_template == key { 1 } else { 0 };
+            let is_selected: i32 = if snap.selected_template == *key { 1 } else { 0 };
             props.insert("toggle-state".to_string(), Value::from(is_selected));
 
             children.push(Value::from((tpl_id, props, Vec::<Value>::new())));
@@ -369,6 +373,7 @@ impl DBusMenu {
             state.show = config.history.show;
             state.reverse_order = config.history.reverse_order;
             state.selected_template = config.templates.selected.clone();
+            state.formats = config.templates.menu_entries();
             state.show_hud = config.hud.show;
         }
 
@@ -389,6 +394,7 @@ impl DBusMenu {
         state.reverse_order = config.history.reverse_order;
         state.menu_command = config.system.menu_command.clone();
         state.selected_template = config.templates.selected.clone();
+        state.formats = config.templates.menu_entries();
         state.show_hud = config.hud.show;
     }
 

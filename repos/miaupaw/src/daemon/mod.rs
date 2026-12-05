@@ -33,5 +33,25 @@ pub fn open_homepage() {
     #[cfg(windows)]
     let url = "https://instant-eyedropper.com/?ie-r";
 
-    let _ = open::that(url);
+    open_external(url);
+}
+
+/// Opens a path or URL with the system handler (`xdg-open` and friends) —
+/// like `open::that`, but without our `LD_LIBRARY_PATH` in the child's
+/// environment: the browser and the editor are someone else's binaries, the
+/// build environment is none of their business (see pipe_menu.rs). Candidates
+/// from `open::commands` are tried in order, the first success wins — the same
+/// semantics as `open::that`.
+pub fn open_external(target: impl AsRef<std::ffi::OsStr>) {
+    for mut cmd in open::commands(target) {
+        let ok = cmd
+            .env_remove("LD_LIBRARY_PATH")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+        if ok {
+            return;
+        }
+    }
 }

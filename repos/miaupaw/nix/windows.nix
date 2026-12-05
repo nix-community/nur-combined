@@ -14,8 +14,10 @@
 
 let
   # ── Cross-compilation toolchain ──────────────────────────────────────
-  mingwCC       = pkgs.pkgsCross.mingwW64.stdenv.cc;
-  mingwPthreads = pkgs.pkgsCross.mingwW64.windows.pthreads;
+  # nixos-26.11 renamed pkgsCross.mingwW64 → mingw-msvcrt-x86_64 (the old
+  # name still evaluates, with a deprecation warning on every build).
+  mingwCC       = pkgs.pkgsCross.mingw-msvcrt-x86_64.stdenv.cc;
+  mingwPthreads = pkgs.pkgsCross.mingw-msvcrt-x86_64.windows.pthreads;
   libclangPath  = "${pkgs.llvmPackages.libclang.lib}/lib";
 
   # Cargo + linker env for Windows cross-builds. Used by both win-apps below.

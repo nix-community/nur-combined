@@ -829,10 +829,10 @@ pub fn run_x11_daemon(svc: ColorService, pick: Option<crate::cli::PickReq>) -> R
     if !oneshot {
         log_info("...");
         log_info("To trigger IE-R, bind system shortcuts to UNIX signals:");
-        log_info("SIGUSR1 (Pick Color): pkill -SIGUSR1 ie-r");
-        log_info("SIGUSR2 (Open Menu):  pkill -SIGUSR2 ie-r");
+        log_info("SIGUSR1 (Pick Color): pkill -SIGUSR1 -x ie-r");
+        log_info("SIGUSR2 (Open Menu):  pkill -SIGUSR2 -x ie-r");
         log_info("i3/bspwm/sxhkd example:");
-        log_info("bindsym $mod+Shift+p exec pkill -SIGUSR1 ie-r");
+        log_info("bindsym $mod+Shift+p exec pkill -SIGUSR1 -x ie-r");
     }
 
     // Skip the global-hotkey grab on one-shot — it would clash with a

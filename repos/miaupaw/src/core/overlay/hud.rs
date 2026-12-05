@@ -9,7 +9,7 @@
 use std::time::Instant;
 
 use super::primitives::{draw_filled_rect, draw_rect};
-use crate::core::config::{ColorsConfig, Config, TEMPLATE_LABELS};
+use crate::core::config::{ColorsConfig, Config};
 use crate::core::overlay::glass::draw_frosted_rect;
 use crate::core::text::TextRenderer;
 
@@ -299,11 +299,8 @@ impl Hud {
         }
 
         // --- Active Format Label ---
-        let active_label = TEMPLATE_LABELS
-            .iter()
-            .find(|(k, _)| *k == config.templates.selected)
-            .map(|(_, v)| *v)
-            .unwrap_or("Unknown");
+        let active_label = config.templates.label(config.templates.selected_key());
+        let active_label = active_label.as_str();
 
         let hud_w = (HUD_WIDTH * scale).round() as usize;
         let hud_h = (HUD_HEIGHT * scale).round() as usize;
@@ -556,7 +553,7 @@ fn draw_base(
     draw_frosted_rect(
         buffer, width, height, x, y, hud_w, hud_h,
         bg_buffer, blur_buf_1, blur_buf_2,
-        config.physics.blur_radius, theme.background, 0.5,
+        config.physics.blur_radius, theme.background, config.hud.opacity.clamp(0.0, 1.0),
     );
 
     // 2. Borders + top accent
@@ -693,7 +690,7 @@ fn draw_base(
         1, 0x0AFFFFFF,
     );
 
-    let footer_text = "IE-R v0.1.2 // DIGITAL SENSOR";
+    let footer_text = "IE-R v0.1.3 // DIGITAL SENSOR";
     let footer_scale = 0.28;
     let footer_width = text_renderer.measure_text_width(footer_text) * footer_scale;
     text_renderer.draw_text_scaled(

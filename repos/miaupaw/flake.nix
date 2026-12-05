@@ -2,7 +2,7 @@
     description = "Instant Eyedropper Reborn — pixel-perfect color picker for Wayland, X11 & Windows";
 
     inputs = {
-        nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+        nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
         rust-overlay.url = "github:oxalica/rust-overlay";
     };
 
@@ -17,7 +17,7 @@
         };
 
         # ── Project metadata ─────────────────────────────────────────────────
-        version = "0.1.2";  # single source of truth — also referenced in assets/installer.nsi
+        version = "0.1.3";  # single source of truth — also referenced in assets/installer.nsi
 
         # ── Toolchain ────────────────────────────────────────────────────────
         rustToolchain = pkgs.rust-bin.stable.latest.default.override {

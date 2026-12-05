@@ -109,7 +109,7 @@ impl ColorService {
         let mut clipboard_texts = Vec::new();
         // Clone the template to drop the immutable borrow of config on `self`
         let selected_fmt = self.config.templates.get_selected_template().to_string();
-        let precision = self.config.templates.float_precision;
+        let precision = self.config.templates.precision(self.config.templates.selected_key());
 
         // Per-deck coord formatting: right-align numbers inside parens so every
         // (X, Y) string has identical length → swatches line up in their column.
@@ -129,7 +129,7 @@ impl ColorService {
         for (idx, color) in colors.iter().enumerate() {
             let r = color.0[0]; let g = color.0[1]; let b = color.0[2];
             let hex = formats::rgb_to_hex(r, g, b);
-            let text = formats::format_color(&selected_fmt, r, g, b, precision);
+            let text = formats::format_color_with(&selected_fmt, r, g, b, precision);
 
             // Truecolor ANSI swatch of the picked pixel color
             let swatch = "██".rgb(r, g, b);
@@ -180,7 +180,15 @@ impl ColorService {
     ///   3. Save   — single disk write: config + history together
     ///   4. Notify — update tray menu from the already-current self.config
     pub fn finalize_overlay(&mut self, overlay_config: &crate::core::config::Config, color_deck: Vec<image::Rgba<u8>>, coord_deck: Vec<(i32, i32)>) {
-        //    Sync: optics/HUD/format settings from overlay → daemon config
+        //    Sync: optics/HUD/format settings from overlay → daemon config.
+        //    Remember whether anything changed: step 3 touches config.toml only
+        //    then (issue #12 — a write on every pick was wasteful).
+        let settings_changed = self.config.magnifier.aperture != overlay_config.magnifier.aperture
+            || self.config.magnifier.aim_size != overlay_config.magnifier.aim_size
+            || self.config.magnifier.size != overlay_config.magnifier.size
+            || self.config.font.size != overlay_config.font.size
+            || self.config.hud.show != overlay_config.hud.show
+            || self.config.templates.selected != overlay_config.templates.selected;
         self.config.magnifier.aperture = overlay_config.magnifier.aperture;
         self.config.magnifier.aim_size = overlay_config.magnifier.aim_size;
         self.config.magnifier.size = overlay_config.magnifier.size;
@@ -195,9 +203,18 @@ impl ColorService {
             log_info("Selection cancelled.");
         }
 
-        //    Save: single disk write (settings + history)
-        self.config.save();
-        log_success("Saved", "Configuration and history updated");
+        //    Save: history always (the pick changed it), config.toml only when the
+        //    overlay changed something (format digit, zoom, HUD). Same on-disk result,
+        //    minus the idle rewrites.
+        if settings_changed {
+            self.config.save();
+            log_success("Saved", "Configuration and history updated");
+        } else {
+            match self.config.save_history() {
+                Ok(()) => log_success("Saved", "History updated"),
+                Err(e) => log_error(&e),
+            }
+        }
 
         //    Notify: update tray menu — data is already current in self.config
         #[cfg(unix)]
@@ -219,7 +236,7 @@ impl ColorService {
             UserEvent::EditConfig => {
                 let config_path = Config::get_config_path();
                 log_info(&format!("Opening config in editor: {:?}", config_path));
-                let _ = open::that(config_path);
+                crate::daemon::open_external(config_path);
                 None
             }
             UserEvent::CopyFromHistory(hex) => {

@@ -174,6 +174,11 @@ pub struct IEWaylandState {
     pub overlay_app: Option<OverlayApp>,                       // render core
     pub about_surface: Option<AboutSurface>,                   // About window
     pub active_output: Option<wl_output::WlOutput>,            // monitor under cursor
+    /// Damage trace (see redraw): enabled (IER_DAMAGE_TRACE), last traced tile and
+    /// how many more frames to print.
+    pub damage_trace: bool,
+    pub damage_trace_tile: Option<usize>,
+    pub damage_trace_frames: u8,
     pool: Option<SlotPool>,                                    // SHM buffer pool
     pub scale_factor: f64,                                     // current compositor scale
 
@@ -290,6 +295,9 @@ impl IEWaylandState {
             overlay_app: None,
             about_surface: None,
             active_output: None,
+            damage_trace: std::env::var_os("IER_DAMAGE_TRACE").is_some_and(|v| v == "1"),
+            damage_trace_tile: None,
+            damage_trace_frames: 0,
             pool: None,
             scale_factor: 1.0,
 

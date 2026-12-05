@@ -75,6 +75,47 @@ pub struct Magnifier {
 
     text_renderer: TextRenderer,
     total_time: f64,
+
+    /// The compiled display template and the config string it was built from.
+    /// Recompiled only when the config string changes (another format, hot-reload);
+    /// a tick does a string compare, no allocation. RefCell for the same reason as
+    /// glyph_cache in text.rs: `prepare_text` is called from `&self` estimates.
+    display_template: std::cell::RefCell<Option<DisplayTemplate>>,
+}
+
+/// The magnifier's display-template cache: source string and precision (the
+/// key), the compiled template and the font scale derived ONCE from the widest
+/// possible line. The scale is deliberately not recomputed per tick: for
+/// variable-width formats (`{oh}`, `{olp}`, `none`) it would dance with the
+/// text, for constant-width ones (`html`) the recompute would be pointless work.
+struct DisplayTemplate {
+    source: String,
+    precision: crate::core::formats::Precision,
+    template: crate::core::formats::Template,
+    scale: f32,
+}
+
+/// Line length at which the font starts to shrink (characters, padding included).
+const DENSITY_REF_CHARS: f32 = 13.5;
+/// Shrink exponent: < 1 — softer than linear, long lines do not collapse to a dot.
+const DENSITY_EXPONENT: f32 = 0.8;
+
+/// Font scale for text density — from the character count of the widest line
+/// the display template CAN render (`Template::max_line_chars`, statically,
+/// paddings included). Replaces the SCALE_MOD_* table of ten names: a custom
+/// format sizes itself. Computed once per template, not per tick: otherwise
+/// variable-width formats would have the scale dancing with the text. The
+/// curve (13.5 chars, power 0.8) is fitted to the default two-character paddings so
+/// the former constants come back: rgb 0.83 (was 0.85), hsl 0.76 (0.75),
+/// float 0.59 (0.60); cmyk with its percentages padded to three digits gives
+/// 0.59 (was 0.65), vb 0.92 and delphi 0.97 a touch smaller than their former 1.0.
+pub fn density_scale_chars(longest: usize) -> f32 {
+    let longest = longest as f32;
+    if longest <= DENSITY_REF_CHARS {
+        1.0
+    } else {
+        (DENSITY_REF_CHARS / longest).powf(DENSITY_EXPONENT)
+    }
 }
 
 impl Magnifier {
@@ -88,6 +129,7 @@ impl Magnifier {
             anim_text_w_vel: 0.0,
             text_renderer: TextRenderer::new(font_data, font_size),
             total_time: 0.0,
+            display_template: std::cell::RefCell::new(None),
         }
     }
 
@@ -120,14 +162,30 @@ impl Magnifier {
         }
     }
 
+    /// Font scale of the current display template from the cache; before the
+    /// first `prepare_text` — 1.0 (no text yet, nothing to scale).
+    fn display_scale(&self) -> f32 {
+        self.display_template.borrow().as_ref().map_or(1.0, |c| c.scale)
+    }
+
     /// Prepares color text for display (with padding).
     /// Single source of truth for string construction, used in both render() and estimate.
     fn prepare_text(&self, config: &Config, r: u8, g: u8, b: u8) -> String {
         let visual_template = config.templates.get_visual_template();
-        let display_template = crate::core::config::transform_template_for_display(&visual_template);
-        let display_color = crate::core::formats::format_color(
-            &display_template, r, g, b, config.templates.float_precision,
-        );
+        let precision = config.templates.precision(config.templates.selected_key());
+
+        // Template compilation and scale choice — when the config string or the
+        // precision changes, not every tick. Width includes the line paddings.
+        let mut cached = self.display_template.borrow_mut();
+        if cached.as_ref().is_none_or(|c| c.source != visual_template || c.precision != precision) {
+            let display = crate::core::config::transform_template_for_display(visual_template);
+            let template = crate::core::formats::Template::compile(&display);
+            let pad = config.font.padding_left.chars().count() + config.font.padding_right.chars().count();
+            let scale = density_scale_chars(template.max_line_chars(precision) + pad);
+            *cached = Some(DisplayTemplate { source: visual_template.to_string(), precision, template, scale });
+        }
+        let template = &cached.as_ref().expect("just filled").template;
+        let display_color = template.render_with(&crate::core::formats::Color::new(r, g, b), precision);
 
         let display_lines: Vec<String> = display_color
             .split('\n')
@@ -152,7 +210,7 @@ impl Magnifier {
         // Use dummy black color for measurement (monospace text height is independent of values)
         let full_text = self.prepare_text(config, 0, 0, 0);
 
-        let scale_mod = config.templates.get_current_scale_modifier();
+        let scale_mod = self.display_scale();
         let line_spacing = config.templates.show.line_spacing;
 
         if let Some(fs) = override_font_size {
@@ -219,7 +277,6 @@ impl Magnifier {
         let aim_radius = config.magnifier.aim_size.max(1) as i32 / 2;
         let (r, g, b) = ctx.canvas.sample_average(ctx.local_mx, ctx.local_my, aim_radius);
 
-        let scale_mod = config.templates.get_current_scale_modifier();
         let line_spacing = config.templates.show.line_spacing;
 
         // Text: one prepare_text per tick. font.size=0 → collapsed (no text).
@@ -228,6 +285,7 @@ impl Magnifier {
         } else {
             None
         };
+        let scale_mod = self.display_scale();
 
         let (target_text_w, target_text_h) = match &full_text {
             Some(text) => {
@@ -365,7 +423,7 @@ impl Magnifier {
         );
 
         if layout.text_box_width > 0 && layout.grid_size >= layout.target_text_h {
-            let scale_mod = config.templates.get_current_scale_modifier();
+            let scale_mod = self.display_scale();
             let line_spacing = config.templates.show.line_spacing;
             let text_box_start_x = start_x + layout.outer_w as i32 - MARGIN as i32;
             draw_rect(

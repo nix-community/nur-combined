@@ -38,20 +38,24 @@ Press your hotkey (or click the tray icon). A magnifier appears over your screen
 Wayland compositors block global input capture by design. Bind these commands in your compositor settings:
 
 ```bash
-pkill -SIGUSR1 ie-r   # activate color picker
-pkill -SIGUSR2 ie-r   # open color history menu
+pkill -SIGUSR1 -x ie-r   # activate color picker
+pkill -SIGUSR2 -x ie-r   # open color history menu
 ```
+
+Keep the `-x` (exact process name): without it `pkill` also signals the
+AppImage runtime's FUSE helper, which dies and takes the mount with it
+(`Bus error`, see #19). `killall -SIGUSR1 ie-r` is equally safe.
 
 **Hyprland** (`~/.config/hypr/hyprland.conf`):
 ```
-bind = ALT SHIFT, C, exec, pkill -SIGUSR1 ie-r
-bind = ALT SHIFT, H, exec, pkill -SIGUSR2 ie-r
+bind = ALT SHIFT, C, exec, pkill -SIGUSR1 -x ie-r
+bind = ALT SHIFT, H, exec, pkill -SIGUSR2 -x ie-r
 ```
 
 **Sway** (`~/.config/sway/config`):
 ```
-bindsym Alt+Shift+x exec pkill -SIGUSR1 ie-r
-bindsym Alt+Shift+h exec pkill -SIGUSR2 ie-r
+bindsym Alt+Shift+x exec pkill -SIGUSR1 -x ie-r
+bindsym Alt+Shift+h exec pkill -SIGUSR2 -x ie-r
 ```
 
 **KDE Plasma:** System Settings → Shortcuts → Custom Shortcuts → Add new → Command/URL.

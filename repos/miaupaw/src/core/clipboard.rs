@@ -73,7 +73,9 @@ fn wl_copy(text: &str) -> Result<(), String> {
     use std::io::Write;
     use std::process::{Command, Stdio};
 
+    // A system binary: our LD_LIBRARY_PATH is none of its business (see pipe_menu.rs).
     let mut child = Command::new("wl-copy")
+        .env_remove("LD_LIBRARY_PATH")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
