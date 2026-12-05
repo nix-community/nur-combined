@@ -2,31 +2,32 @@
   lib,
   stdenv,
   fetchurl,
-  autoPatchelfHook,
+  git,
+  makeBinaryWrapper,
 }:
 
 let
-  version = "1.0.0";
+  version = "1.1.0";
   sources = {
     x86_64-linux = {
-      url = "https://github.com/signalridge/mare/releases/download/v1.0.0/mare-v1.0.0-x86_64-unknown-linux-gnu.tar.gz";
-      sha256 = "94ef6a1fb3319ad435262c01002e0e14483f24181b014c6e2729e2580f2bfe9a";
-      dir = "mare-v1.0.0-x86_64-unknown-linux-gnu";
+      url = "https://github.com/signalridge/mare/releases/download/v1.1.0/mare-v1.1.0-x86_64-unknown-linux-musl.tar.gz";
+      sha256 = "7d2b84c5d5aaa0349b957e1d3a3fec92b79ed8217500bf8af0c23c5876743ce8";
+      dir = "mare-v1.1.0-x86_64-unknown-linux-musl";
     };
     aarch64-linux = {
-      url = "https://github.com/signalridge/mare/releases/download/v1.0.0/mare-v1.0.0-aarch64-unknown-linux-gnu.tar.gz";
-      sha256 = "3f046f68f3ea0c03cca7c4f45948b272e63785d9e37881abb6f2ca22fdf45443";
-      dir = "mare-v1.0.0-aarch64-unknown-linux-gnu";
+      url = "https://github.com/signalridge/mare/releases/download/v1.1.0/mare-v1.1.0-aarch64-unknown-linux-musl.tar.gz";
+      sha256 = "3809b6b05d62f4bb56d00c6a558f7b8894d3950226c632a5da5b9f412eb9ee96";
+      dir = "mare-v1.1.0-aarch64-unknown-linux-musl";
     };
     x86_64-darwin = {
-      url = "https://github.com/signalridge/mare/releases/download/v1.0.0/mare-v1.0.0-x86_64-apple-darwin.tar.gz";
-      sha256 = "8dc3365949ce6519e64c15f7e0191478d42f673eba66cdf07922560100f72a19";
-      dir = "mare-v1.0.0-x86_64-apple-darwin";
+      url = "https://github.com/signalridge/mare/releases/download/v1.1.0/mare-v1.1.0-x86_64-apple-darwin.tar.gz";
+      sha256 = "462f10b6112a8a979308e3e76e8d00deb1459a9b5da54094de8e2d6848774984";
+      dir = "mare-v1.1.0-x86_64-apple-darwin";
     };
     aarch64-darwin = {
-      url = "https://github.com/signalridge/mare/releases/download/v1.0.0/mare-v1.0.0-aarch64-apple-darwin.tar.gz";
-      sha256 = "51e62946237511ab63aa387be5c821b727a7549a3b13517244b320b6bd8907a7";
-      dir = "mare-v1.0.0-aarch64-apple-darwin";
+      url = "https://github.com/signalridge/mare/releases/download/v1.1.0/mare-v1.1.0-aarch64-apple-darwin.tar.gz";
+      sha256 = "d5fee88f595c7b376942d54a11ee868916f1f06e9aa9ce7dbf11d608237b956e";
+      dir = "mare-v1.1.0-aarch64-apple-darwin";
     };
   };
   srcInfo = sources.${stdenv.hostPlatform.system} or (throw "Unsupported system: ${stdenv.hostPlatform.system}");
@@ -39,16 +40,17 @@ stdenv.mkDerivation {
     inherit (srcInfo) url sha256;
   };
 
-  nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [ autoPatchelfHook ];
-  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [ stdenv.cc.cc.lib ];
-
   sourceRoot = srcInfo.dir;
   dontBuild = true;
   dontConfigure = true;
 
+  nativeBuildInputs = [ makeBinaryWrapper ];
+
   installPhase = ''
     runHook preInstall
     install -Dm755 mare "$out/bin/mare"
+    wrapProgram "$out/bin/mare" \
+      --suffix PATH : ${lib.makeBinPath [ git ]}
     install -Dm644 LICENSE "$out/share/licenses/mare/LICENSE"
     install -Dm644 THIRD_PARTY_NOTICES.md "$out/share/licenses/mare/THIRD_PARTY_NOTICES.md"
     install -Dm644 licenses/cordis-LICENSE "$out/share/licenses/mare/cordis-LICENSE"
