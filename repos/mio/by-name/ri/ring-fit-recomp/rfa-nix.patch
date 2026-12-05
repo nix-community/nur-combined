@@ -1,0 +1,124 @@
+diff -ruN a/runtime/cfg.c b/runtime/cfg.c
+--- a/runtime/cfg.c	2026-12-05 22:14:56.797089416 +1100
++++ b/runtime/cfg.c	2026-12-05 22:14:56.798089414 +1100
+@@ -824,6 +824,11 @@
+ 
+ static int find_ini(void) {
+     if (ini_path[0]) return 1;
++    const char *env_ini = getenv("RFA_INI");
++    if (env_ini && *env_ini && strlen(env_ini) < sizeof ini_path) {
++        snprintf(ini_path, sizeof ini_path, "%s", env_ini);
++        return 1;
++    }
+     char path[1024];
+     if (!plat_exe_path(path, sizeof path)) return 0;
+     char *cut = plat_last_sep(path);
+diff -ruN a/tools/build_hactool.py b/tools/build_hactool.py
+--- a/tools/build_hactool.py	2026-12-05 22:14:56.796089419 +1100
++++ b/tools/build_hactool.py	2026-12-05 22:14:56.798089414 +1100
+@@ -53,6 +53,7 @@
+     ap.add_argument('--out', type=Path, default=ROOT / 'toolchain' / 'hactool', help='where hactool(.exe) goes')
+     ap.add_argument('--cc', help='Linux: the C compiler command for hactool and its bundled mbedtls, for example '
+                                  '"clang --sysroot=DIR" (tools/make_release_linux.py); default cc')
++    ap.add_argument('--no-fetch', action='store_true', help='use an already unpacked source directory without git fetch')
+     args = ap.parse_args()
+     if WIN and not MSYS_BASH.is_file():
+         sys.exit(f'{MSYS_BASH} not found: install MSYS2 with the UCRT64 gcc and make (docs/building.md)')
+@@ -60,9 +61,13 @@
+         sys.exit('make and cc not found: install a C compiler and make (docs/building.md)')
+     src, out = args.src.resolve(), args.out.resolve()
+ 
+-    fetch(src)
++    if not args.no_fetch:
++        fetch(src)
+     for p in PATCHES:
+-        git(src, 'apply', '--whitespace=nowarn', str(p))
++        if args.no_fetch:
++            subprocess.run(['git', 'apply', '--whitespace=nowarn', str(p)], cwd=src, check=True)
++        else:
++            git(src, 'apply', '--whitespace=nowarn', str(p))
+     config = CONFIG_MK.replace('CC = cc\n', f'CC = {args.cc}\n') if args.cc else CONFIG_MK
+     (src / 'config.mk').write_text(config, encoding='utf-8', newline='\n')
+ 
+diff -ruN a/tools/data/expected-v1.2.0.json b/tools/data/expected-v1.2.0.json
+--- a/tools/data/expected-v1.2.0.json	2026-12-05 22:14:56.796089419 +1100
++++ b/tools/data/expected-v1.2.0.json	2026-12-05 22:14:56.798089414 +1100
+@@ -11,7 +11,7 @@
+   "subsdk0": "1bf9b44c52f3f2347cddbb09fb7eb3aaa661d9317629823b15940d6b3c6fe173"
+  },
+  "romfs": {
+-  "size": 3490535384,
+-  "sha256": "4461edaafd923a63a8963d146e63be64826cf2f0409979593f7c70da5b7ba8ab"
++  "size": 3490927584,
++  "sha256": "baa26db6ea6a6469740bf975f23b949c1475e717db6d470d93d62645d093c745"
+  }
+ }
+\ No newline at end of file
+diff -ruN a/tools/extract.py b/tools/extract.py
+--- a/tools/extract.py	2026-12-05 22:14:56.796089419 +1100
++++ b/tools/extract.py	2026-12-05 22:14:56.798089414 +1100
+@@ -297,21 +297,22 @@
+     extracted, logs = work / 'extracted', work / 'logs'
+     logs.mkdir(parents=True, exist_ok=True)
+     versions = load_expected()
+-    v0 = versions['1.0.0']
++    if '1.0.0' in versions:
++        v0 = versions['1.0.0']
+ 
+-    say('Base game')
+-    base_out = extracted / 'v0'
+-    if exefs_problems(base_out / 'exefs', v0):
+-        say('  extracting ExeFS')
+-        extract_exefs(base, keys, base_out, logs, update=False)
+-    problems = exefs_problems(base_out / 'exefs', v0)
+-    require(not problems, f'Base game is not TotK 1.0.0: {", ".join(problems)} differ')
+-    say('  ExeFS 1.0.0: main, sdk, subsdk0, rtld match')
+-    report_npdm(base_out / 'exefs', v0)
+-    if not romfs_verified(base_out / 'romfs', v0):
+-        say('  extracting RomFS (17 GB)')
+-        extract_base_romfs(base_out, keys, logs, base)
+-    check_romfs(base_out / 'romfs', v0)
++        say('Base game')
++        base_out = extracted / 'v0'
++        if exefs_problems(base_out / 'exefs', v0):
++            say('  extracting ExeFS')
++            extract_exefs(base, keys, base_out, logs, update=False)
++        problems = exefs_problems(base_out / 'exefs', v0)
++        require(not problems, f'Base game is not TotK 1.0.0: {", ".join(problems)} differ')
++        say('  ExeFS 1.0.0: main, sdk, subsdk0, rtld match')
++        report_npdm(base_out / 'exefs', v0)
++        if not romfs_verified(base_out / 'romfs', v0):
++            say('  extracting RomFS (17 GB)')
++            extract_base_romfs(base_out, keys, logs, base)
++        check_romfs(base_out / 'romfs', v0)
+ 
+     for update in updates:
+         extract_update(base, Path(update), keys, args.hactool, extracted, logs, versions)
+diff -ruN a/tools/vendor/macnativegames/extract_exefs.py b/tools/vendor/macnativegames/extract_exefs.py
+--- a/tools/vendor/macnativegames/extract_exefs.py	2026-12-05 22:14:56.797089416 +1100
++++ b/tools/vendor/macnativegames/extract_exefs.py	2026-12-05 22:14:56.798089414 +1100
+@@ -162,19 +162,19 @@
+         programs = [(r, h) for r, h in records if r["content_type"] == 0]
+         require(len(programs) == 1, "Expected one update Program NCA; combined packages are unsupported")
+         record, hdr = programs[0]
+-        require(record["title_id"] == "0100F2C0115B6000", "Update belongs to another game")
++        require(record["title_id"] == "01002FF008C24000", "Update belongs to another game")
+         require(any(hdr[0x400 + i*512 + 4] == 4 for i in range(4)), "Expected a BKTR update, not a base game")
+-        require(all(r["title_id"] in ("0100F2C0115B6000", "0100F2C0115B6800") for r, _ in records), "Mixed-title update package")
++        require(all(r["title_id"] in ("01002FF008C24000", "01002FF008C24800") for r, _ in records), "Mixed-title update package")
+         return record, hdr
+     # Update Program NCAs can retain the base title ID; their Meta NCA carries the update ID.
+     metadata = [r for r, _ in records if r['content_type'] == 1]
+-    require(len(metadata) <= 1 and all(r['title_id'] == '0100F2C0115B6000' for r in metadata),
++    require(len(metadata) <= 1 and all(r['title_id'] == '01002FF008C24000' for r in metadata),
+             'Expected base game metadata; updates, DLC and combined packages are unsupported')
+     programs = [(r, h) for r, h in records if r['content_type'] == 0]
+     require(len(programs) == 1, 'Expected one base Program NCA; updates, DLC and combined packages are unsupported')
+     record, hdr = programs[0]
+-    require(record['title_id'] == '0100F2C0115B6000',
+-            'Expected Tears of the Kingdom base game 1.0.0; updates, DLC and other games are unsupported')
++    require(record['title_id'] == '01002FF008C24000',
++            'Expected Ring Fit Adventure base game 1.0.0; updates, DLC and other games are unsupported')
+     return record, hdr
+ 
+ 
