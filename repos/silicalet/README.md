@@ -193,32 +193,6 @@ Both architectures are included in CI and automatic updates. Update with
 `nix run .#update -- qrypt-bin` (or add `--arch aarch64-linux`). Manage installed
 versions through Nix rather than the upstream `upgrade`/`uninstall` commands.
 
-## Secure Cartography
-
-`seccart2` packages [Secure Cartography 2](https://github.com/scottpeterman/securecartography2),
-a PyQt6 desktop application that discovers network topology over SNMP and SSH
-and exports it to Draw.io, yEd GraphML, PNG, CSV, or JSON:
-
-```console
-nix run .#seccart2
-nix shell .#seccart2 -c seccart2-discover --help
-nix shell .#seccart2 -c seccart2-creds --help
-nix shell .#seccart2 -c seccart2-audit --help
-```
-
-The package installs the GUI and the `seccart2-discover`, `seccart2-creds`, and
-`seccart2-audit` command-line tools. Credentials are kept in a local encrypted
-vault; discovery needs network access to the devices you crawl and credentials
-you configure yourself.
-
-Upstream requires `paramiko>=3.4,<4` because Paramiko 4 removed the SHA-1 key
-exchange and `ssh-dss` support its legacy-device path depends on. The package
-therefore builds a package-local Paramiko 3.5.1 instead of using nixpkgs'
-5.x. PDF audit reports work out of the box because `reportlab` is included.
-Upstream's tests require live devices and are not run; the build verifies the
-Python modules and command entry points. Update with
-`nix run .#update -- seccart2`.
-
 ## ArtCraft creative suite
 
 `craft-suite-bin` installs all thirteen Craft applications and ArtCraft Launcher

@@ -1,5 +1,5 @@
 {
-  version = "0.1.21";
-  url = "https://github.com/nodecode-ai/nodecode/releases/download/v0.1.21/nodecode-7f31fef2b-x86_64-linux.tar.gz";
-  hash = "sha256-6q5Z8EBJYMMF3VZhAyWYsRRXYl9UdqujulihCiPH7Ek=";
+  version = "0.1.22";
+  url = "https://github.com/nodecode-ai/nodecode/releases/download/v0.1.22/nodecode-e25449a46-x86_64-linux.tar.gz";
+  hash = "sha256-fvTw9Y34WdTCLoQndRGj0GtopjE1K0YfIuNsbfSucdE=";
 }

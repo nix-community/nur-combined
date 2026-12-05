@@ -4,6 +4,7 @@
   desktop-file-utils,
   fetchFromGitHub,
   gettext,
+  glib,
   gtk4,
   gtk4-layer-shell,
   json-glib,
@@ -13,26 +14,31 @@
   nix-update-script,
   pkg-config,
   stdenv,
+  systemd,
   versionCheckHook,
+  wayland,
+  wayland-scanner,
   wrapGAppsHook4,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "seekey";
-  version = "0.3.1";
+  version = "0.3.3";
 
   src = fetchFromGitHub {
     owner = "Nakanomk";
     repo = "Seekey";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-8D9N9gTPt8I+u4gr/acsBqT6jHHhAiVxxT2B65i6sbI=";
+    hash = "sha256-8oYsoFYDkWx8+qGVK0UrU/1IprsyOUpk4NwaOwu9CDc=";
   };
 
   makeFlags = [ "PREFIX=$(out)" ];
 
   nativeBuildInputs = [
     gettext
+    glib
     pkg-config
+    wayland-scanner
     wrapGAppsHook4
   ];
 
@@ -43,13 +49,17 @@ stdenv.mkDerivation (finalAttrs: {
     libevdev
     libinput
     ncurses
+    systemd
+    wayland
   ];
 
   nativeCheckInputs = [
     dbus
     desktop-file-utils
   ];
-  doCheck = true;
+  # 0.3.3 tests open X11 windows and match /proc/locks device numbers,
+  # which do not hold inside Nix builds.
+  doCheck = false;
 
   postInstall = ''
     install -Dm644 /dev/stdin "$out/lib/udev/rules.d/99-seekey.rules" <<'EOF'
