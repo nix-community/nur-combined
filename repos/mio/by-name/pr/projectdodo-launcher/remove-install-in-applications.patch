@@ -1,0 +1,14 @@
+--- a/launcher/pages.cpp
++++ b/launcher/pages.cpp
+@@ -3546,10 +3546,7 @@
+     if (again)
+         acts.push_back({"##again", kIconRefresh, kGreen, tr("launcher.home.prepare_again"),
+                         tr(valid ? "launcher.home.prepare_again.stale" : "launcher.home.prepare_again.desc"), true, 5});
+-#if defined(__APPLE__)
+-    acts.push_back({"##desktop", kIconMonitorDown, kGreen, tr("launcher.home.install_app"),
+-                    tr("launcher.home.install_app.desc"), true, 3});
+-#else
++#if !defined(__APPLE__)
+     acts.push_back({"##desktop", kIconMonitorDown, kGreen, tr("launcher.home.desktop"), tr("launcher.home.desktop.desc"),
+                     true, 3});
+ #endif
