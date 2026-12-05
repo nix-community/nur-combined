@@ -1,0 +1,40 @@
+--- a/nix_update/options.py
++++ b/nix_update/options.py
+@@ -89,10 +89,10 @@
+     return parts
+ 
+ 
+-def _metadata_flake_dir(metadata: dict[str, Any]) -> str | None:
+-    """Extract the flake subdirectory (``?dir=``) from flake metadata."""
+-    for key in ("locked", "resolved", "original"):
+-        value = metadata.get(key)
++def _flake_dir(prefetched: dict[str, Any]) -> str | None:
++    """Extract the flake subdirectory (``?dir=``) from a prefetched flake."""
++    for key in ("locked", "original"):
++        value = prefetched.get(key)
+         if isinstance(value, dict) and isinstance(value.get("dir"), str):
+             return value["dir"]
+     return None
+@@ -109,18 +109,18 @@
+     """
+     try:
+         result = subprocess.run(
+-            ["nix", "flake", "metadata", "--json"],
++            ["nix", "flake", "prefetch", "--json", "."],
+             cwd=import_path,
+             capture_output=True,
+             text=True,
+             check=True,
+         )
+-        metadata = json.loads(result.stdout)
+-        path = metadata.get("path")
++        prefetched = json.loads(result.stdout)
++        path = prefetched.get("storePath")
+         if not isinstance(path, str):
+             return None
+ 
+-        flake_dir = _metadata_flake_dir(metadata)
++        flake_dir = _flake_dir(prefetched)
+         if flake_dir:
+             return str(Path(path) / flake_dir)
+     except (subprocess.CalledProcessError, json.JSONDecodeError):

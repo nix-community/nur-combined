@@ -1,0 +1,12 @@
+*
+!paks/
+!paks/**/*
+!pkgs/
+!pkgs/**/*
+!default.nix
+!LICENSE
+!flake.nix
+!flake.lock
+!.gitignore
+result
+result-*
