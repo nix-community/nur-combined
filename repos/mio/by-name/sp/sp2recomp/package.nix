@@ -16,13 +16,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "sp2recomp";
-  version = "1.0.4";
+  version = "1.0.5";
 
   src = fetchFromGitHub {
     owner = "bangmcpe3321";
     repo = "sp2recomp";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-cFbSlqVfK2ikCbK3pU0zBZPQap/346pNZSrXv7KisZY=";
+    hash = "sha256-/xyCZ1CpIdE9NhSb2kq596W90JHZnk5YN97hPwuErw4=";
   };
 
   buildInputs = [
