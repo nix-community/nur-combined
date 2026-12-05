@@ -404,11 +404,10 @@ let
 
     configureFlags = with pkgs; [
       "--with-zlib-dir=${zlib.dev}"
-      "--with-libmemcached-dir=${libmemcached}"
     ];
 
     nativeBuildInputs = with pkgs; [ pkg-config ];
-    buildInputs = with pkgs; [ cyrus_sasl zlib ];
+    buildInputs = with pkgs; [ cyrus_sasl libmemcached zlib ];
 
     meta.broken = !isPhp56;
   };
@@ -425,11 +424,10 @@ let
 
     configureFlags = with pkgs; [
       "--with-zlib-dir=${zlib.dev}"
-      "--with-libmemcached-dir=${libmemcached}"
     ];
 
     nativeBuildInputs = with pkgs; [ pkg-config ];
-    buildInputs = with pkgs; [ cyrus_sasl zlib ];
+    buildInputs = with pkgs; [ cyrus_sasl libmemcached zlib ];
 
     meta.broken = isPhp56;
   };

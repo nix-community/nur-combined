@@ -517,7 +517,7 @@ in {
   };
 
   php82 = generic {
-    version = "8.2.35";
-    sha256 = "sha256-oGunJOwyVuLm6nK6ZTlPRzov+P78CVWsNh/WE6lCwRQ=";
+    version = "8.2.36";
+    sha256 = "sha256-SCnkphB8NxEUOLUwlRGath8qpisO14yaqjoK0hythiU=";
   };
 }
