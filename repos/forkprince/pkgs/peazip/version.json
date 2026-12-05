@@ -5,9 +5,9 @@
     "repo": "peazip/PeaZip",
     "skip_prerelease": true
   },
-  "version": "11.4.0",
+  "version": "11.5.0",
   "asset": {
     "file": "peazip-{version}.DARWIN.aarch64.dmg",
-    "hash": "sha256-sx7IHhPb4hphiWN4VeVbgnssfeBGupcGC2iazj9iSPk="
+    "hash": "sha256-HBuzPfA/R1e7fxWvGjJW6HGDr14UFlfluBW79UurvAc="
   }
 }

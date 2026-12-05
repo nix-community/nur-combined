@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "3.3.5",
+  "version": "3.3.6",
   "asset": {
     "file": "Equibop-{version}-universal-mac.zip",
-    "hash": "sha256-KdbEKKV//Y0XEYYahxMq2PeGu1Y1SEZRpEIIesDvDHI=",
+    "hash": "sha256-8FM07WzPcQLzPQZ2qgalA6ZPpo5sPYKSV+FqBPhxUqI=",
     "unpack": false
   }
 }

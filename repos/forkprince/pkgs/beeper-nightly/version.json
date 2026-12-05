@@ -6,31 +6,31 @@
     "version_path": ".version",
     "url_path": ".url"
   },
-  "version": "4.3.396",
+  "version": "4.3.400",
   "platforms": {
     "x86_64-linux": {
-      "url": "https://beeper-desktop.download.beeper.com/builds/Beeper-Nightly-4.3.396-x86_64.AppImage",
+      "url": "https://beeper-desktop.download.beeper.com/builds/Beeper-Nightly-4.3.400-x86_64.AppImage",
       "substitutions": [
         "linux",
         "x64"
       ],
-      "hash": "sha256-el3Apu2+RKEGVmjCIZnDRv55arjTiYy+rqXcsIFSXxc="
+      "hash": "sha256-qzswosx5BRNtrAWXP6XCYlNR8USGY9J7arIK0Vkxc/0="
     },
     "aarch64-linux": {
-      "url": "https://beeper-desktop.download.beeper.com/builds/Beeper-Nightly-4.3.396-arm64.AppImage",
+      "url": "https://beeper-desktop.download.beeper.com/builds/Beeper-Nightly-4.3.400-arm64.AppImage",
       "substitutions": [
         "linux",
         "arm64"
       ],
-      "hash": "sha256-bF9zIAiX/yFrWKvc7VUQe1dB4Tdq2ZhBv52431q1Mv4="
+      "hash": "sha256-aYqBKgLXTLZ1UQrlu4Bob151bQFNmRnZC7jDHZlYdos="
     },
     "aarch64-darwin": {
-      "url": "https://beeper-desktop.download.beeper.com/builds/Beeper%20Nightly-4.3.396-arm64-mac.zip",
+      "url": "https://beeper-desktop.download.beeper.com/builds/Beeper%20Nightly-4.3.400-arm64-mac.zip",
       "substitutions": [
         "macos",
         "arm64"
       ],
-      "hash": "sha256-gDL56AY/QSzasayPq2Nut+46MgTe3Ckc8b+zUMrZybI="
+      "hash": "sha256-MURE5qhsrIGXOzOoDNhC21Ky8e82IIGbPJq9NHPpjjE="
     }
   }
 }

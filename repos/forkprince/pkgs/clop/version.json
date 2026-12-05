@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "3.8.3",
+  "version": "3.8.5",
   "asset": {
     "file": "Clop-{version}.dmg",
-    "hash": "sha256-sPDVSg62JVD9K/+yC0u0s9aF0qYYMJjfmv2232umctE=",
+    "hash": "sha256-xG1Ha1nba6G99cLbNkZJdPzVC5qJh3urCxZzLBzeYKI=",
     "unpack": false
   }
 }
