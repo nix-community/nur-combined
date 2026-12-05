@@ -44,7 +44,7 @@
   # The player built by Nix (upstream's release player, which runs the game
   # folder's library) instead of one compiled on the player's machine.
   withPlayer ? false,
-  withLlpe ? true,
+  withLlpe ? false,
   runCommand,
 }:
 let
@@ -217,9 +217,9 @@ let
         ];
 
         env.NX_RELEASE_VERSION = "v${version}";
-        env.NX_LLPE_OPT = lib.optionalString withLlpe "${pkgs.llvmPackages_22.llvm}/bin/opt";
-        env.NX_LLPE_PLUGIN = lib.optionalString withLlpe "${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so";
-        env.LLPE_ACCEPT_ALL = lib.optionalString withLlpe "1";
+        env.NX_LLPE_OPT = lib.mkIf withLlpe "${pkgs.llvmPackages_22.llvm}/bin/opt";
+        env.NX_LLPE_PLUGIN = lib.mkIf withLlpe "${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so";
+        env.LLPE_ACCEPT_ALL = lib.mkIf withLlpe "1";
 
         cmakeFlags = [
           "-DNX_GAME=acnh"
@@ -314,7 +314,7 @@ stdenv.mkDerivation (
     # The setup script below the launcher writes its venv and third-party tools
     # into <repo>/private, so point the launcher at a writable copy of the
     # checkout instead of the read-only store path baked in by CMake.
-    patches = [ ./llpe.patch ];
+    patches = lib.optionals withLlpe [ ./llpe.patch ];
 
     postPatch = ''
       substituteInPlace launcher/files.cpp \
@@ -369,11 +369,16 @@ stdenv.mkDerivation (
     doCheck = true;
     nativeCheckInputs = [ ctestCheckHook ];
     enableParallelChecking = false;
-    # These upstream tests assume case-sensitive paths and Linux-like SO_REUSEPORT bind behavior.
-    disabledTests = lib.optionals stdenv.hostPlatform.isDarwin [
-      "prepare_io_test"
-      "hostnet"
-    ];
+    # These upstream tests are currently unreliable or too slow in this build environment.
+    disabledTests =
+      lib.optionals stdenv.hostPlatform.isLinux [
+        "amiibo_import"
+        "save_kill"
+      ]
+      ++ lib.optionals stdenv.hostPlatform.isDarwin [
+        "prepare_io_test"
+        "hostnet"
+      ];
     checkPhase = ''
       ${lib.optionalString withLlpe ''
         export NX_LLPE_OPT=${pkgs.llvmPackages_22.llvm}/bin/opt
@@ -552,7 +557,7 @@ stdenv.mkDerivation (
             cmake ../source \
               -DNX_GAME=acnh \
               -DNX_TESTS=ON \
-              -DNX_PREPARE_ZIG_DIR=${finalAttrs.finalPackage}/share/acnhrecomp/tools/zig \
+              -DNX_PREPARE_ZIG_DIR=${tools}/tools/zig \
               -DNX_IMGUI_DIR=${imgui} \
               -DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls} \
               -DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd} \

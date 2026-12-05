@@ -1,7 +1,7 @@
 {
   fetchFromGitHub,
   projectdodo-launcher,
-  withLlpe ? true,
+  withLlpe ? false,
   fetchurlAria2,
   baseNsp ? fetchurlAria2 {
     name = "Animal_Crossing_New_Horizons__01006F8002326000__v0_.nsp";

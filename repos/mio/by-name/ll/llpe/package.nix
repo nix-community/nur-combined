@@ -165,7 +165,7 @@ stdenv.mkDerivation (finalAttrs: {
     description = "Highly accurate partial evaluator for LLVM IR";
     homepage = "https://github.com/smowton/llpe";
     license = lib.licenses.gpl3Plus;
-    platforms = lib.platforms.darwin;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
     maintainers = [ ];
   };
 })
