@@ -2,11 +2,11 @@
   "nodes": {
     "magpie": {
       "locked": {
-        "lastModified": 1796177002,
-        "narHash": "sha256-V3/zq1lLVaw2mWgG3XygEKpt/JB9E+j4017IVaNC/QI=",
+        "lastModified": 1796490250,
+        "narHash": "sha256-C37rhptwEe8Qp24ujYVxzT0szX1T/bD1ToQHDqppDtc=",
         "owner": "yetone",
         "repo": "magpie",
-        "rev": "2156d8f1c364f259095b6b38e97a39df0b518076",
+        "rev": "c460ec880314171ec0d990e73c73fcb662b3315d",
         "type": "github"
       }
     }
