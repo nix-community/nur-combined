@@ -9,6 +9,16 @@ def replace(path, old, new, count=1):
     p.write_text(text.replace(old, new, count))
 
 
+def swap(text, old, new, label):
+    if old not in text:
+        raise SystemExit(f"{label} patch target missing: {old[:80]!r}")
+    return text.replace(old, new, 1)
+
+
+def drop(text, old, label):
+    return swap(text, old, "", label)
+
+
 def add_cstdlib(path, anchor):
     p = Path(path)
     text = p.read_text()
@@ -62,6 +72,66 @@ old = """    single("##game", kSlotGame, nx::ui::kIconLeaf, tr("launcher.item.ga
 if old not in source:
     raise SystemExit("game picker patch target missing")
 source = source.replace(old, "    // The Nix package supplies the prepared game folder; its path is fixed by the wrapper.", 1)
+
+# The fixed-game package has no folder selection or local preparation flow: the
+# wrapper pins the prepared folder (PROJECTDODO_PREPARED_GAME), so Home keeps
+# only the actions that still apply. The standalone launcher keeps its setup,
+# recovery and folder-picking UI untouched.
+source = swap(
+    source,
+    '    // Settings, Online, Rebuild (or Prepare again), Desktop, Change build folder, Credits.\n',
+    '    // Settings, Online, Desktop, Credits.\n',
+    "home actions comment",
+)
+source = swap(
+    source,
+    '//   home      later starts, with a valid build remembered: Play, Settings, Rebuild, Change build folder\n',
+    '//   home      later starts, with a valid build remembered: Play, Settings, Desktop, Credits\n',
+    "home page map comment",
+)
+# Rebuild, Prepare again and Change build folder, with what only fed them: no
+# player/folder/again flags are left behind unused.
+source = drop(
+    source,
+    """    const bool player = !player_beside().empty();  // a release: the folder is played as it is, nothing to rebuild
+    if (setup_supported() && !player)
+        acts.push_back({"##rebuild", kIconHammer, kOrange, tr("launcher.home.rebuild"),
+                        tr(can_rebuild ? "launcher.home.rebuild.desc" : "launcher.home.rebuild.unavailable"), can_rebuild, 1});
+    // The game folder's code built for another ACNHRecomp, or not for this computer: prepared again here, keeping the
+    // rest (prepare/README.md: run again on the same folder).
+    const std::string folder = settings().get("launcher.build");
+    const bool again = player && prepare_built() && is_prepared_folder(folder) &&
+                       ((valid && g_build_stale) || std::strcmp(g_build_problem, "launcher.reason.no_game_lib") == 0 ||
+                        std::strcmp(g_build_problem, "launcher.reason.cpu_game_lib") == 0);
+    if (again)
+        acts.push_back({"##again", kIconRefresh, kGreen, tr("launcher.home.prepare_again"),
+                        tr(valid ? "launcher.home.prepare_again.stale" : "launcher.home.prepare_again.desc"), true, 5});
+""",
+    "home rebuild and prepare-again actions",
+)
+source = drop(
+    source,
+    """    acts.push_back({"##change", nx::ui::kIconFolder, kBlue, tr(player ? "launcher.home.change_game" : "launcher.home.change"),
+                    tr(player ? "launcher.home.change_game.desc" : "launcher.home.change.desc"), true, 2});
+""",
+    "home change-folder action",
+)
+source = drop(source, '    const bool can_rebuild = valid && setup_supported() &&\n'
+                      '                             g_build.exe.rfind(g_build.data, 0) == 0 && g_build.exe.find("build") != std::string::npos;\n',
+              "home can_rebuild flag")
+source = drop(source, "            if (a.action == 1) start_setup(true);\n", "home rebuild dispatch")
+source = drop(source, "            if (a.action == 2) pick(kPickBuild);\n", "home change-folder dispatch")
+source = drop(source, "            if (a.action == 5) g_prep_back = Page::Home, prep_open({folder}, folder, false);\n",
+              "home prepare-again dispatch")
+source = swap(
+    source,
+    """void footer_home() {
+    if (!player_beside().empty()) return;  // a release has no setup to start over
+    if (button(tr("launcher.home.start_over"), kWhite)) g_banner.clear(), g_page = Page::Welcome;
+}""",
+    "void footer_home() {}",
+    "home start-over footer",
+)
 pages.write_text(source)
 
 # Pass the distinct roots to the player. Keep normal non-Nix launcher behavior
