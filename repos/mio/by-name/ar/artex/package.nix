@@ -3,76 +3,88 @@
   buildGoModule,
   buildNpmPackage,
   fetchFromGitHub,
-  nodejs,
   nix-update-script,
-  rsync,
-  writeShellApplication,
 }:
 
 let
-  version = "0.7.0-unstable-2026-12-02";
+  version = "0.7.1";
+
   src = fetchFromGitHub {
     owner = "BaaRai";
     repo = "ARTEX";
-    rev = "8f91643b786eadbdd160a6298e13215b8943b9c8";
-    hash = "sha256-aqDuZT3MFLMpAzj0MYKGpCe9DA2irPdTlxSrf+l104A=";
+    tag = "v${version}";
+    hash = "sha256-2qi4n8GZ9hiO8NarAEaaCCLCQWsipxl6NsdVflGNekA=";
   };
+
+  # Next.js static export, embedded into the Go binary through `go:embed`
+  # (server/webui_embed.go, built with the `embedui` tag).
   web = buildNpmPackage {
     pname = "artex-web";
     inherit version src;
-    sourceRoot = "source/web";
+    sourceRoot = "${src.name}/web";
     npmDepsHash = "sha256-AqYmi2pEVcbhAk/ICWdHxCOikHgsxdwhy5XTzFWNR0c=";
-    postPatch = ''
-      substituteInPlace package.json --replace-fail \
-        '"build:static": "NEXT_EXPORT=1 next build"' \
-        '"build:static": "NEXT_EXPORT=1 next build --webpack"'
-    '';
-    nativeBuildInputs = [ nodejs ];
     npmBuildScript = "build:static";
+    env.NEXT_TELEMETRY_DISABLED = "1";
+
     installPhase = ''
+      runHook preInstall
       mkdir -p $out
-      cp -r out $out/
+      cp -r out/. $out/
+      runHook postInstall
     '';
-    meta = {
-      platforms = lib.platforms.unix;
-    };
   };
 in
 buildGoModule {
   pname = "artex";
   inherit version src;
+
   vendorHash = "sha256-CZjFa/aYH4xQyJJD5Xy0+reY87z3lUEwS+TzXvm2akQ=";
-  nativeBuildInputs = [
-    nodejs
-    rsync
+
+  # The UI is only compiled in with this tag; the rest of the server is unchanged.
+  tags = [ "embedui" ];
+  subPackages = [ "cmd/artex" ];
+
+  ldflags = [
+    "-s"
+    "-w"
+    "-X main.version=${version}"
   ];
+
+  env.CGO_ENABLED = "0";
+
   preBuild = ''
+    rm -rf server/webui/dist
     mkdir -p server/webui/dist
-    cp -r ${web}/out/. server/webui/dist/
+    cp -r ${web}/. server/webui/dist/
+    chmod -R u+w server/webui/dist
   '';
-  buildPhase = ''
-    runHook preBuild
-    ARTEX_SKIP_FRONTEND=1 ARTEX_SKIP_NPM_CI=1 ARTEX_COMPRESS=off \
-      ARTEX_OUTPUT=$TMPDIR/artex ARTEX_BUILD_VERSION=${version} \
-      ARTEX_REVISION=8f91643b786eadbdd160a6298e13215b8943b9c8 \
-      bash ./build.sh --target "$(go env GOOS)/$(go env GOARCH)"
-    runHook postBuild
+
+  # The test suite wants a live PostgreSQL instance and network access.
+  doCheck = false;
+
+  postInstall = ''
+    mkdir -p $out/share/artex
+    cp -r skills config.example.json start.sh $out/share/artex/
   '';
-  installPhase = ''
-    install -Dm755 $TMPDIR/artex $out/bin/artex
-  '';
-  passthru.updateScript = writeShellApplication {
-    name = "update-artex";
-    text = ''
-      export UPDATE_NIX_ATTR_PATH="artex"
-      exec ${lib.escapeShellArgs (nix-update-script { })} "$@"
-    '';
-  };
+
+  passthru.updateScript = nix-update-script { };
+
   meta = {
-    description = "Self-hosted multi-agent penetration testing platform";
+    description = "LLM multi-agent autonomous penetration testing system";
+    longDescription = ''
+      ARTEX runs an autonomous penetration test with a planner and worker agents
+      over PostgreSQL, serving its Next.js UI from a single Go binary. It needs
+      PostgreSQL 16+ (config.json, ARTEX_PG_DSN or the ARTEX_PG_* variables)       and an LLM endpoint. Its data directory defaults to `data/` next to the
+      executable, so pass `-data DIR` with a writable path. The skills directory,
+      a start wrapper and a sample config are in $out/share/artex.
+
+      Only use it against systems you are authorized to test.
+    '';
     homepage = "https://github.com/BaaRai/ARTEX";
+    changelog = "https://github.com/BaaRai/ARTEX/releases/tag/v${version}";
     license = lib.licenses.agpl3Plus;
     mainProgram = "artex";
+    sourceProvenance = [ lib.sourceTypes.fromSource ];
     platforms = lib.platforms.unix;
   };
 }
