@@ -1,0 +1,72 @@
+--- a/VPhoneExecutable/VPhoneVirtualization/VPhoneVirtualization.xcodeproj/project.pbxproj
++++ b/VPhoneExecutable/VPhoneVirtualization/VPhoneVirtualization.xcodeproj/project.pbxproj
+@@ -264,7 +264,7 @@
+ 			runOnlyForDeploymentPostprocessing = 0;
+ 			shellPath = /bin/zsh;
+ 			showEnvVarsInLog = 0;
+-			shellScript = "set -euo pipefail\nroot=\"$(cd \"$SRCROOT/../..\" && pwd)\"\n/usr/bin/xcodebuild -hideShellScriptEnvironment -project \"$root/VPhoneKit/VPhoneKit.xcodeproj\" -scheme VPhoneArchiveKit -configuration \"$CONFIGURATION\" -destination 'platform=macOS,arch=arm64' -derivedDataPath \"$root/.build/XcodeKit\" CODE_SIGNING_ALLOWED=NO build\n";
++			shellScript = "set -euo pipefail\nroot=\"$(cd \"$SRCROOT/../..\" && pwd)\"\n/usr/bin/xcodebuild -hideShellScriptEnvironment -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipMacroValidation -skipPackagePluginValidation -IDEPackageSupportDisableManifestSandbox=YES -IDEPackageSupportDisablePluginExecutionSandbox=YES OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-sandbox' -project \"$root/VPhoneKit/VPhoneKit.xcodeproj\" -scheme VPhoneArchiveKit -configuration \"$CONFIGURATION\" -destination 'platform=macOS,arch=arm64' -derivedDataPath \"$root/.build/XcodeKit\" CODE_SIGNING_ALLOWED=NO build\n";
+ 		};
+ /* End PBXShellScriptBuildPhase section */
+ 
+--- a/VPhoneExecutable/VPhoneVirtualization/Build/StageBundle.sh
++++ b/VPhoneExecutable/VPhoneVirtualization/Build/StageBundle.sh
+@@ -18,12 +18,14 @@
+ # Xcode exports the bundle target's SDK and package paths to build phases. Nested
+ # xcodebuild must resolve each project's own graph, especially the iOS daemon.
+ build_project() {
+-    /usr/bin/env -i HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
++    local xcode_home="$root/.build/xcode-home"
++    /bin/mkdir -p "$xcode_home"
++    /usr/bin/env -i HOME="$xcode_home" CFFIXED_USER_HOME="$xcode_home" TMPDIR="${TMPDIR:-/tmp}" \
+         PATH="/usr/bin:/bin:/usr/sbin:/sbin" \
+         ${DEVELOPER_DIR:+"DEVELOPER_DIR=$DEVELOPER_DIR"} \
+         ${SWIFTPM_NETRC_DATA:+"SWIFTPM_NETRC_DATA=$SWIFTPM_NETRC_DATA"} \
+         ${SWIFTPM_MIRROR_CONFIG:+"SWIFTPM_MIRROR_CONFIG=$SWIFTPM_MIRROR_CONFIG"} \
+-        /usr/bin/xcodebuild -hideShellScriptEnvironment "$@"
++        /usr/bin/xcodebuild -hideShellScriptEnvironment -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipMacroValidation -skipPackagePluginValidation -IDEPackageSupportDisableManifestSandbox=YES -IDEPackageSupportDisablePluginExecutionSandbox=YES OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-sandbox' "$@"
+ }
+ 
+ build_project -project "$root/VPhoneExecutable/VPhoneCommand/VPhoneRestore/VPhoneRestore.xcodeproj" \
+@@ -50,9 +52,11 @@
+ # links against the iPhoneOS SDK's IOKit headers and stub, targeted at tvOS.
+ tvos_frameworks="$root/.build/XcodeDaemon/tvos-frameworks"
+ iphoneos_iokit="$(/usr/bin/xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/IOKit.framework/Versions/A"
+-/bin/rm -rf "$tvos_frameworks"
+-/bin/mkdir -p "$tvos_frameworks/IOKit.framework"
++iphoneos_include="$(/usr/bin/xcrun --sdk iphoneos --show-sdk-path)/usr/include"
++/bin/rm -rf "$tvos_frameworks"
++/bin/mkdir -p "$tvos_frameworks/IOKit.framework" "$tvos_frameworks/include"
+ /bin/cp -R "$iphoneos_iokit/Headers" "$tvos_frameworks/IOKit.framework/Headers"
++/bin/cp -R "$iphoneos_include/xpc" "$tvos_frameworks/include/xpc"
+ # Xcode 27's iPhoneOS SDK adds arm64e.x1; tvOS has arm64 and arm64e alone.
+ /usr/bin/sed -E -e 's/, *arm64e?\.[a-z0-9]+-ios//g' -e 's/arm64e?-ios/arm64-tvos, arm64e-tvos/' \
+     "$iphoneos_iokit/IOKit.tbd" > "$tvos_frameworks/IOKit.framework/IOKit.tbd"
+@@ -66,14 +70,14 @@
+     -sdk appletvos \
+     -derivedDataPath "$root/.build/XcodeDaemon" CODE_SIGNING_ALLOWED=NO \
+     SUPPORTS_MACCATALYST=NO EFFECTIVE_PLATFORM_NAME=-appletvos \
+-    FRAMEWORK_SEARCH_PATHS="$tvos_frameworks" build
++    FRAMEWORK_SEARCH_PATHS='$(inherited) '"$tvos_frameworks" HEADER_SEARCH_PATHS='$(inherited) '"$tvos_frameworks/include" build
+ 
+ build_project -project "$root/VPhoneExecutable/VPhoneEscalator/VPhoneEscalator.xcodeproj" \
+     -scheme VPhoneEscalator -configuration "$configuration" \
+     -derivedDataPath "$root/.build/XcodeAMFIAllow" \
+     ARCHS="arm64e arm64e.x1" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+ 
+-/usr/bin/make -C "$root/VPhoneGuestComponents" OUT="$root/.build/guest-components" all
++CPATH="$iphoneos_include" /usr/bin/make -C "$root/VPhoneGuestComponents" OUT="$root/.build/guest-components" all
+ 
+ command_products="$root/.build/XcodeCommand/Build/Products/$configuration"
+ daemon_products="$root/.build/XcodeDaemon/Build/Products/$configuration-iphoneos"
+--- a/VPhoneDaemon/VPhoneDaemon.xcodeproj/project.pbxproj
++++ b/VPhoneDaemon/VPhoneDaemon.xcodeproj/project.pbxproj
+@@ -178,7 +178,7 @@
+ 			runOnlyForDeploymentPostprocessing = 0;
+ 			shellPath = /bin/zsh;
+ 			showEnvVarsInLog = 0;
+-			shellScript = "set -euo pipefail\nroot=\"$(cd \"$SRCROOT/..\" && pwd)\"\n# Use this build's device SDK and product suffix without requiring a simulator runtime.\n# Preserve an explicit SwiftPM mirror configuration in the nested resolver.\n/usr/bin/env -i HOME=\"$HOME\" TMPDIR=\"${TMPDIR:-/tmp}\" PATH=\"/usr/bin:/bin:/usr/sbin:/sbin\" ${DEVELOPER_DIR:+\"DEVELOPER_DIR=$DEVELOPER_DIR\"} ${SWIFTPM_NETRC_DATA:+\"SWIFTPM_NETRC_DATA=$SWIFTPM_NETRC_DATA\"} ${SWIFTPM_MIRROR_CONFIG:+\"SWIFTPM_MIRROR_CONFIG=$SWIFTPM_MIRROR_CONFIG\"} /usr/bin/xcodebuild -hideShellScriptEnvironment -project \"$root/VPhoneExecutable/VPhoneCommand/VPhoneCommand.xcodeproj\" -scheme VPhoneSign -configuration \"$CONFIGURATION\" -sdk \"$PLATFORM_NAME\" -derivedDataPath \"$root/.build/XcodeSignGuest-$CONFIGURATION\" CODE_SIGNING_ALLOWED=NO SUPPORTS_MACCATALYST=NO EFFECTIVE_PLATFORM_NAME=\"$EFFECTIVE_PLATFORM_NAME\" build\n";
++			shellScript = "set -euo pipefail\nroot=\"$(cd \"$SRCROOT/..\" && pwd)\"\n# Use this build's device SDK and product suffix without requiring a simulator runtime.\n# Preserve an explicit SwiftPM mirror configuration in the nested resolver.\n/bin/mkdir -p \"$root/.build/xcode-signer-home\"\n/usr/bin/env -i HOME=\"$root/.build/xcode-signer-home\" CFFIXED_USER_HOME=\"$root/.build/xcode-signer-home\" TMPDIR=\"${TMPDIR:-/tmp}\" PATH=\"/usr/bin:/bin:/usr/sbin:/sbin\" ${DEVELOPER_DIR:+\"DEVELOPER_DIR=$DEVELOPER_DIR\"} ${SWIFTPM_NETRC_DATA:+\"SWIFTPM_NETRC_DATA=$SWIFTPM_NETRC_DATA\"} ${SWIFTPM_MIRROR_CONFIG:+\"SWIFTPM_MIRROR_CONFIG=$SWIFTPM_MIRROR_CONFIG\"} /usr/bin/xcodebuild -hideShellScriptEnvironment -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipMacroValidation -skipPackagePluginValidation -IDEPackageSupportDisableManifestSandbox=YES -IDEPackageSupportDisablePluginExecutionSandbox=YES OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-sandbox' -project \"$root/VPhoneExecutable/VPhoneCommand/VPhoneCommand.xcodeproj\" -scheme VPhoneSign -configuration \"$CONFIGURATION\" -sdk \"$PLATFORM_NAME\" -derivedDataPath \"$root/.build/XcodeSignGuest-$CONFIGURATION\" CODE_SIGNING_ALLOWED=NO SUPPORTS_MACCATALYST=NO EFFECTIVE_PLATFORM_NAME=\"$EFFECTIVE_PLATFORM_NAME\" build\n";
+ 		};
+ /* End PBXShellScriptBuildPhase section */
+ 
