@@ -12,8 +12,8 @@
 
 let
   wineCommit = "11a9c08f0acdd7d3cac863d90f6670840c778c34";
-  mingw32 = pkgsCross.mingw32.buildPackages.gcc;
-  mingw64 = pkgsCross.mingwW64.buildPackages.gcc;
+  mingw32 = pkgsCross.mingw-msvcrt-i686.buildPackages.gcc;
+  mingw64 = pkgsCross.mingw-msvcrt-x86_64.buildPackages.gcc;
 in
 stdenv.mkDerivation {
   pname = "adobe-acrobat-mspatcha";

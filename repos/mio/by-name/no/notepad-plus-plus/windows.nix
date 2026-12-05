@@ -3,7 +3,7 @@
   fetchFromGitHub,
   pkgsCross,
   wine,
-  mingwStdenv ? pkgsCross.mingwW64.stdenv,
+  mingwStdenv ? pkgsCross.mingw-msvcrt-x86_64.stdenv,
 }:
 
 let
@@ -17,7 +17,7 @@ let
   # Wine's builtin findstr lacks [character class] regex support, which breaks
   # PowerEditor/src/NppLibsVersionH-generator.bat. Prefer this native PE via
   # WINEDLLOVERRIDES when running that bat under Wine during the build.
-  findstrShim = pkgsCross.mingwW64.stdenv.mkDerivation {
+  findstrShim = pkgsCross.mingw-msvcrt-x86_64.stdenv.mkDerivation {
     name = "notepadpp-findstr-shim";
     dontUnpack = true;
     buildPhase = ''

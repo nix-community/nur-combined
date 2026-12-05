@@ -5,7 +5,7 @@
 }:
 
 let
-  mingwStdenv = pkgsCross.mingwW64.stdenv;
+  mingwStdenv = pkgsCross.mingw-msvcrt-x86_64.stdenv;
 in
 mingwStdenv.mkDerivation (finalAttrs: {
   pname = "openmpt123-windows";
