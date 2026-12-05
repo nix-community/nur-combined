@@ -217,9 +217,9 @@ let
         ];
 
         env.NX_RELEASE_VERSION = "v${version}";
-        env.NX_LLPE_OPT = lib.mkIf withLlpe "${pkgs.llvmPackages_22.llvm}/bin/opt";
-        env.NX_LLPE_PLUGIN = lib.mkIf withLlpe "${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so";
-        env.LLPE_ACCEPT_ALL = lib.mkIf withLlpe "1";
+        env.NX_LLPE_OPT = lib.optionalString withLlpe "${pkgs.llvmPackages_22.llvm}/bin/opt";
+        env.NX_LLPE_PLUGIN = lib.optionalString withLlpe "${llpeForZig}/lib/llpe/libLLVMLLPEDriver.so";
+        env.LLPE_ACCEPT_ALL = lib.optionalString withLlpe "1";
 
         cmakeFlags = [
           "-DNX_GAME=acnh"
