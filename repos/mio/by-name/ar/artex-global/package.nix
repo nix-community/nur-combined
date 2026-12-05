@@ -1,6 +1,7 @@
 {
   lib,
   buildGoModule,
+  buildNpmPackage,
   fetchFromGitHub,
   nix-update-script,
   writeShellApplication,
@@ -10,8 +11,7 @@
   nix,
 }:
 
-buildGoModule rec {
-  pname = "artex-global";
+let
   version = "0.3.15-global.1";
 
   src = fetchFromGitHub {
@@ -21,8 +21,37 @@ buildGoModule rec {
     hash = "sha256-5W70NVmyOok1zsTsdhZogGjs2dEZVvNNNX5monlfgts=";
   };
 
+  # Next.js static export, embedded into the Go binary through `go:embed`
+  # (server/webui_embed.go, built with the `embedui` tag).
+  web = buildNpmPackage {
+    pname = "artex-global-web";
+    inherit version src;
+    sourceRoot = "${src.name}/web";
+    npmDepsHash = "sha256-ZvzmX3kLe8BOLQ64xbpK4IfCrlFGwtHygzfmptFSOME=";
+    npmBuildScript = "build:static";
+    env.NEXT_TELEMETRY_DISABLED = "1";
+
+    # next-intl depends on @swc/core ~1.16.0, and 1.16.13's native loader
+    # rejects every cache root inside a user namespace, which is how Nix builds
+    # run (swc-project/swc#12542). 1.16.22 has the fix, so the patch bumps the
+    # lockfile to it.
+    patches = [ ./pin-swc-core.patch ];
+
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out
+      cp -r out/. $out/
+      runHook postInstall
+    '';
+  };
+in
+buildGoModule {
+  pname = "artex-global";
+  inherit version src;
+
   vendorHash = "sha256-dHoBIcOS3rwhVM+QBBleUtp84nYCtYoZ2EcDTqVAtH0=";
 
+  tags = [ "embedui" ];
   subPackages = [ "cmd/artex" ];
 
   ldflags = [
@@ -32,6 +61,13 @@ buildGoModule rec {
   ];
 
   env.CGO_ENABLED = "0";
+
+  preBuild = ''
+    rm -rf server/webui/dist
+    mkdir -p server/webui/dist
+    cp -r ${web}/. server/webui/dist/
+    chmod -R u+w server/webui/dist
+  '';
 
   # The test suite wants a live PostgreSQL instance and network access.
   doCheck = false;
@@ -75,6 +111,24 @@ buildGoModule rec {
       fi
 
       ${lib.escapeShellArgs (nix-update-script { })} --version "$version" "$@"
+
+      # nix-update refreshes the Go pins but knows nothing about the embedded
+      # UI's npm dependency hash, so recompute that here instead of leaving it
+      # stale (and report a pin-swc-core.patch that no longer applies).
+      repo=$(git rev-parse --show-toplevel)
+      pkg="$repo/by-name/ar/artex-global/package.nix"
+
+      # Both patterns are anchored to the attribute's own indentation so they
+      # cannot rewrite these lines inside this script.
+      sed -i -E 's|^    npmDepsHash = .*|    npmDepsHash = lib.fakeHash;|' "$pkg"
+      cd "$repo"
+      build_log=$(nix build .#artex-global 2>&1 || true)
+      npm_hash=$(printf '%s\n' "$build_log" | sed -nE 's/^ *got: *(sha256-[^ ]+)$/\1/p' | head -n 1)
+      if [ -z "$npm_hash" ]; then
+        echo "artex-global: could not determine the npm dependency hash (does pin-swc-core.patch still apply?); set npmDepsHash by hand" >&2
+        exit 1
+      fi
+      sed -i -E "s|^    npmDepsHash = lib.fakeHash;|    npmDepsHash = \"$npm_hash\";|" "$pkg"
     '';
   };
 
@@ -83,17 +137,10 @@ buildGoModule rec {
     longDescription = ''
       ARTEX Global is the upstream ARTEX multi-agent penetration testing system
       with the user-facing output localized (English by default; Korean,
-      Chinese, Spanish and Japanese selectable). It runs against PostgreSQL.
-
-      This package installs the server without the browser UI embedded: the
-      Next.js frontend pulls in next-intl, which needs @swc/core 1.16, whose
-      native loader refuses every cache root inside the Nix build sandbox
-      (https://github.com/swc-project/swc/issues/12542). Build web/out from the
-      same source with `npm ci && npm run build:static` and point STATIC_DIR at
-      it to get the UI. The data directory defaults to `data/` next to the
-      executable, so pass `-data DIR` with a writable path. The binary is
-      installed as `artex-global` so it can coexist with the BaaRai ARTEX
-      package. A sample config and the skills directory are in
+      Chinese, Spanish and Japanese selectable), served from a single Go binary
+      with the Next.js UI embedded. It needs PostgreSQL 16+ and an LLM endpoint.
+      The binary is installed as `artex-global` so it can coexist with the
+      BaaRai ARTEX package. A sample config and the skills directory are in
       $out/share/artex.
 
       Only use it against systems you are authorized to test.

@@ -4,6 +4,11 @@
   buildNpmPackage,
   fetchFromGitHub,
   nix-update-script,
+  writeShellApplication,
+  coreutils,
+  git,
+  gnused,
+  nix,
 }:
 
 let
@@ -67,7 +72,36 @@ buildGoModule {
     cp -r skills config.example.json start.sh $out/share/artex/
   '';
 
-  passthru.updateScript = nix-update-script { };
+  # nix-update refreshes the Go pins but knows nothing about the embedded UI's
+  # npm dependency hash, so recompute that here instead of leaving it stale.
+  passthru.updateScript = writeShellApplication {
+    name = "update-artex";
+    runtimeInputs = [
+      coreutils
+      git
+      gnused
+      nix
+    ];
+    text = ''
+      export UPDATE_NIX_ATTR_PATH="artex"
+      ${lib.escapeShellArgs (nix-update-script { })} "$@"
+
+      repo=$(git rev-parse --show-toplevel)
+      pkg="$repo/by-name/ar/artex/package.nix"
+
+      # Both patterns are anchored to the attribute's own indentation so they
+      # cannot rewrite these lines inside this script.
+      sed -i -E 's|^    npmDepsHash = .*|    npmDepsHash = lib.fakeHash;|' "$pkg"
+      cd "$repo"
+      build_log=$(nix build .#artex 2>&1 || true)
+      npm_hash=$(printf '%s\n' "$build_log" | sed -nE 's/^ *got: *(sha256-[^ ]+)$/\1/p' | head -n 1)
+      if [ -z "$npm_hash" ]; then
+        echo "artex: could not determine the npm dependency hash; set npmDepsHash by hand" >&2
+        exit 1
+      fi
+      sed -i -E "s|^    npmDepsHash = lib.fakeHash;|    npmDepsHash = \"$npm_hash\";|" "$pkg"
+    '';
+  };
 
   meta = {
     description = "LLM multi-agent autonomous penetration testing system";
