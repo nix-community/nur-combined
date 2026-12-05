@@ -28,16 +28,16 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "rustconn";
-  version = "0.26.5";
+  version = "0.26.7";
 
   src = fetchFromGitHub {
     owner = "totoshko88";
     repo = "RustConn";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-PyLLhURBOtBWi4kigIOUKDZRODCweZfoZBNPDk1AyzU=";
+    hash = "sha256-JpHCSWt+uRJJlCqJF4wjTSREF0mUQ92vH0TtoJzLCRA=";
   };
 
-  cargoHash = "sha256-hFnNJg2lTBhvM8rXck2jMnlQCRaW22VLpcc+8yCEATU=";
+  cargoHash = "sha256-MAcP97PJeJVZMd4UQtTfu9NebgWgMrNcFUW4wKGQtmg=";
 
   # Translations are looked up in a few places that don't exist here (the build
   # directory from build.rs among them) before falling back to
