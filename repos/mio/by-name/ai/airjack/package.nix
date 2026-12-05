@@ -153,13 +153,13 @@ let
 in
 stdenv.mkDerivation {
   pname = "airjack";
-  version = "0-unstable-2026-11-21";
+  version = "0-unstable-2026-12-03";
 
   src = fetchFromGitHub {
     owner = "rtulke";
     repo = "AirJack";
-    rev = "d2039ac2cfa67fe0d2744d29e088e37a3205e104";
-    hash = "sha256-/KWiwriQJqL/9cWouCXbsm5MCpt4E/atVTHAwoK1+Ds=";
+    rev = "3f4a2ba2a829af7d1787f4f4902155310b8086d2";
+    hash = "sha256-pYIVouJZX19IYm4zZprlUy1EkKqhMlb17NPEIhCGu10=";
   };
 
   dontBuild = true;

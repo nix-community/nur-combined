@@ -36,7 +36,6 @@ install_metal_libraries() {
   cp build/metal/Telegram.metallib "$products/Telegram.app/Contents/Resources/default.metallib"
   for name in MetalEngine_MetalEngine DustLayer_DustLayer CallVideoLayer_CallVideoLayer; do
     bundle="$products/Telegram.app/Contents/Resources/$name.bundle"
-    test -d "$bundle"
     mkdir -p "$bundle/Contents/Resources"
     cp "build/metal/$name.metallib" "$bundle/Contents/Resources/default.metallib"
   done

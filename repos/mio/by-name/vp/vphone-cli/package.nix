@@ -12,14 +12,14 @@
 }:
 
 let
-  version = "0-unstable-2026-11-26";
-  rev = "5dfd335a3a39ad7e5d1a24da80fbaa1a6c251aaa";
+  version = "0-unstable-2026-12-03";
+  rev = "36bb0e562c0468aca98451c118eef86b2b7084ea";
 
   src = fetchFromGitHub {
     owner = "Lakr233";
     repo = "vphone-cli";
     inherit rev;
-    hash = "sha256-apO35XBXvd4Wlo6NPjghfXfi2gmGzTLo+3oObNJLl68=";
+    hash = "sha256-x503d2z//MkaOdOy/2gTJQRUD1ke9Grxmtu4ZJ326IA=";
   };
 
   # Upstream's workspace and the projects it invokes from build phases resolve
@@ -166,7 +166,7 @@ let
     '';
 
     outputHashMode = "recursive";
-    outputHash = "sha256-D0JKwcwjWU+T7ww560rtJqea3us3GZWfGuXUNovUUok=";
+    outputHash = "sha256-lzCTgMfFdjDHgvelWFT5UKbNwk2HRezUCPd5VNeiDXc=";
 
     meta = {
       description = "SwiftPM dependency cache for vphone-cli";
@@ -178,8 +178,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "vphone-cli";
   inherit version src;
 
-  patches = [ ./xcode-26-compat.patch ];
-
   nativeBuildInputs = [
     makeWrapper
     python3
@@ -189,6 +187,74 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # Xcode and its SDKs are host tools, so the package follows the existing
   # Xcode-backed Darwin derivations and disables the sandbox only on Darwin.
   __noChroot = stdenvNoCC.hostPlatform.isDarwin;
+
+  # Upstream launches nested Xcode builds which need the resolved SwiftPM
+  # graph, a writable HOME, and Xcode's package sandbox disabled in this Nix
+  # build. Xcode 27 also needs the iPhoneOS IOKit stub retargeted to tvOS.
+  postPatch = ''
+    python3 - <<'PY'
+    from pathlib import Path
+
+    def replace_once(path, old, new):
+        file = Path(path)
+        text = file.read_text()
+        count = text.count(old)
+        if count != 1:
+            raise SystemExit(f"expected one match in {path}, found {count}: {old!r}")
+        file.write_text(text.replace(old, new))
+
+    project = "VPhoneExecutable/VPhoneVirtualization/VPhoneVirtualization.xcodeproj/project.pbxproj"
+    replace_once(
+        project,
+        "/usr/bin/xcodebuild -hideShellScriptEnvironment -project ",
+        "/usr/bin/xcodebuild -hideShellScriptEnvironment -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipMacroValidation -skipPackagePluginValidation -IDEPackageSupportDisableManifestSandbox=YES -IDEPackageSupportDisablePluginExecutionSandbox=YES OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-sandbox' -project ",
+    )
+
+    stage = "VPhoneExecutable/VPhoneVirtualization/Build/StageBundle.sh"
+    replace_once(
+        stage,
+        'build_project() {\n    /usr/bin/env -i HOME="$HOME" TMPDIR=',
+        'build_project() {\n    local xcode_home="$root/.build/xcode-home"\n    /bin/mkdir -p "$xcode_home"\n    /usr/bin/env -i HOME="$xcode_home" CFFIXED_USER_HOME="$xcode_home" TMPDIR=',
+    )
+    replace_once(
+        stage,
+        '        /usr/bin/xcodebuild -hideShellScriptEnvironment "$@"',
+        "        /usr/bin/xcodebuild -hideShellScriptEnvironment -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipMacroValidation -skipPackagePluginValidation -IDEPackageSupportDisableManifestSandbox=YES -IDEPackageSupportDisablePluginExecutionSandbox=YES OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-sandbox' \"$@\"",
+    )
+    replace_once(
+        stage,
+        'iphoneos_iokit="$(/usr/bin/xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/IOKit.framework/Versions/A"',
+        'iphoneos_iokit="$(/usr/bin/xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/IOKit.framework/Versions/A"\niphoneos_include="$(/usr/bin/xcrun --sdk iphoneos --show-sdk-path)/usr/include"',
+    )
+    replace_once(
+        stage,
+        '/bin/mkdir -p "$tvos_frameworks/IOKit.framework"\n/bin/cp -R "$iphoneos_iokit/Headers" "$tvos_frameworks/IOKit.framework/Headers"',
+        '/bin/mkdir -p "$tvos_frameworks/IOKit.framework" "$tvos_frameworks/include"\n/bin/cp -R "$iphoneos_iokit/Headers" "$tvos_frameworks/IOKit.framework/Headers"\n/bin/cp -R "$iphoneos_include/xpc" "$tvos_frameworks/include/xpc"',
+    )
+    replace_once(
+        stage,
+        'FRAMEWORK_SEARCH_PATHS="$tvos_frameworks" build',
+        "FRAMEWORK_SEARCH_PATHS='$(inherited) '\"$tvos_frameworks\" HEADER_SEARCH_PATHS='$(inherited) '\"$tvos_frameworks/include\" build",
+    )
+    replace_once(
+        stage,
+        '/usr/bin/make -C "$root/VPhoneGuestComponents" OUT=',
+        'CPATH="$iphoneos_include" /usr/bin/make -C "$root/VPhoneGuestComponents" OUT=',
+    )
+
+    daemon_project = "VPhoneDaemon/VPhoneDaemon.xcodeproj/project.pbxproj"
+    replace_once(
+        daemon_project,
+        '/usr/bin/env -i HOME=\\"$HOME\\" TMPDIR=',
+        '/bin/mkdir -p \\"$root/.build/xcode-signer-home\\"\\n/usr/bin/env -i HOME=\\"$root/.build/xcode-signer-home\\" CFFIXED_USER_HOME=\\"$root/.build/xcode-signer-home\\" TMPDIR=',
+    )
+    replace_once(
+        daemon_project,
+        '/usr/bin/xcodebuild -hideShellScriptEnvironment -project ',
+        "/usr/bin/xcodebuild -hideShellScriptEnvironment -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipMacroValidation -skipPackagePluginValidation -IDEPackageSupportDisableManifestSandbox=YES -IDEPackageSupportDisablePluginExecutionSandbox=YES OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-sandbox' -project ",
+    )
+    PY
+  '';
 
   dontConfigure = true;
   # Also skips strip and patchShebangs.

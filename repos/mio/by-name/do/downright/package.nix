@@ -2,19 +2,20 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  nix-update-script,
+  nix-update,
+  writeShellApplication,
 }:
 
 stdenv.mkDerivation (
   {
     pname = "downright";
-    version = "1.0.29-unstable-2026-11-30";
+    version = "1.0.29-unstable-2026-12-02";
 
     src = fetchFromGitHub {
       owner = "ezzy1630";
       repo = "Downright";
-      rev = "3152145a5920dfbc5ddbff421b97b09c190a230b";
-      hash = "sha256-B1f71AcksDrie4cqWEsH8PN3WIR9whV2zVbuMHd3dKg=";
+      rev = "0ffaef8cd57de220685ef27c4dc5d878f270b05a";
+      hash = "sha256-vQ1nDMHMFbdywya0etwEVoUMgW7+8zpQhPt6LuBYrJ8=";
     };
 
     patches = [
@@ -22,13 +23,43 @@ stdenv.mkDerivation (
       ./quicklook-package-identity.patch
     ];
     postPatch = ''
+      substituteInPlace Scripts/select-toolchain.sh \
+        --replace-fail 'swift package dump-package' 'swift package --disable-sandbox dump-package'
+      for script in Scripts/bundle-app.sh Scripts/bundle-quicklook.sh Scripts/check.sh Scripts/build-universal-product.sh; do
+        substituteInPlace "$script" \
+          --replace-fail 'swift build ' 'swift build --disable-sandbox '
+      done
+
       substituteInPlace Scripts/bundle-app.sh \
-        --replace-fail 'BUILD="$("$ROOT/Scripts/build-number.sh")"' 'BUILD=10' \
-        --replace-fail 'swift build -c' 'swift build --disable-sandbox -c'
-      substituteInPlace Scripts/build-universal-product.sh \
-        --replace-fail 'swift build --arch' 'swift build --disable-sandbox --arch'
+        --replace-fail 'for bundle in "$BIN_DIR"/*.bundle; do' 'for bundle in $(find "$ROOT/$SCRATCH/out/Products/Release" -mindepth 1 -maxdepth 1 -type d -name "*.bundle"); do'
+      substituteInPlace Scripts/bundle-app.sh \
+        --replace-fail '    cp -R "$bundle" "$RESOURCES/"' \
+        '    destination="$RESOURCES/$(basename "$bundle")"
+      case "$(basename "$bundle")" in
+        *_MarkdownRender.bundle) destination="$RESOURCES/Downright_MarkdownRender.bundle" ;;
+        *_SwiftMath.bundle) destination="$RESOURCES/SwiftMath_SwiftMath.bundle" ;;
+        *_PlantUMLRuntime.bundle) destination="$RESOURCES/Downright_PlantUMLRuntime.bundle" ;;
+      esac
+      cp -R "$bundle" "$destination"
+      if [ -d "$bundle/Contents/Resources" ]; then
+        cp -R "$bundle/Contents/Resources/." "$destination/"
+      fi'
+
       substituteInPlace Scripts/bundle-quicklook.sh \
-        --replace-fail 'swift build --package-path' 'swift build --disable-sandbox --package-path'
+        --replace-fail '    for bundle in "$HELPER_BIN"/*.bundle; do' 'for bundle in $(find "$HELPER/.build/out/Products/Release" -mindepth 1 -maxdepth 1 -type d -name "*.bundle"); do'
+      substituteInPlace Scripts/bundle-quicklook.sh \
+        --replace-fail '        cp -R "$bundle" "$appex/"' \
+        '        destination="$appex/$(basename "$bundle")"
+      case "$(basename "$bundle")" in
+        *_MarkdownRender.bundle) destination="$appex/Downright_MarkdownRender.bundle" ;;
+        *_SwiftMath.bundle) destination="$appex/SwiftMath_SwiftMath.bundle" ;;
+        *_PlantUMLRuntime.bundle) destination="$appex/Downright_PlantUMLRuntime.bundle" ;;
+      esac
+      cp -R "$bundle" "$destination"
+      if [ -d "$bundle/Contents/Resources" ]; then
+        cp -R "$bundle/Contents/Resources/." "$destination/"
+      fi'
+
     '';
     dontStrip = true;
     dontFixup = true;
@@ -60,11 +91,25 @@ stdenv.mkDerivation (
       runHook postInstall
     '';
 
-    passthru.updateScript = nix-update-script {
-      extraArgs = [
-        "--version-regex"
-        "([0-9.]+)"
-      ];
+    passthru.updateScript = writeShellApplication {
+      name = "update-downright";
+      runtimeInputs = [ nix-update ];
+      text = ''
+        package=by-name/do/downright/package.nix
+        backup=$(mktemp)
+        cp "$package" "$backup"
+
+        if ! nix-update --version=branch downright "$@"; then
+          cp "$backup" "$package"
+          rm -f "$backup"
+          exit 1
+        fi
+
+        sed -i "" -E \
+          's/(version = ")(0|auto-[0-9a-f]+)-unstable-([0-9]{4}-[0-9]{2}-[0-9]{2})";/\11.0.29-unstable-\3";/' \
+          "$package"
+        rm -f "$backup"
+      '';
     };
 
     meta = {

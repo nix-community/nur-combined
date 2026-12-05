@@ -30,7 +30,8 @@ def repo_root() -> Path:
 
 def main() -> int:
     package = repo_root() / "by-name/te/telegram-mac/package.nix"
-    base = BASE.search(package.read_text(encoding="utf-8"))
+    original = package.read_text(encoding="utf-8")
+    base = BASE.search(original)
 
     # nix-update resolves the package from the working directory, so run it
     # from the repo root regardless of where the update script was invoked.
@@ -39,6 +40,13 @@ def main() -> int:
         cwd=repo_root(),
         check=False,
     ).returncode
+
+    if status != 0:
+        # nix-update can change version/rev before discovering that a source
+        # hash cannot be fetched (for example, when a new private submodule
+        # appears upstream). Keep the package pin atomic on failure.
+        package.write_text(original, encoding="utf-8")
+        return status
 
     if base:
         content, replaced = DROPPED_BASE.subn(
