@@ -123,6 +123,17 @@ in
         );
       }
 
+      # systemd starts the autostart entry as app-crossdesk@autostart.service,
+      # whose environment comes from the user manager. Session variables reach
+      # it only when a login session imports them, not in a lingering session.
+      (lib.mkIf cfg.autoStart {
+        systemd.user.services."app-crossdesk@autostart" = {
+          overrideStrategy = "asDropin";
+          enableDefaultPath = false;
+          environment.MINIRTC_DIRECT_UDP_PORT_RANGE = udpPortRange;
+        };
+      })
+
       (lib.mkIf cfg.openFirewall {
         networking.firewall = {
           allowedTCPPorts = [ cfg.directPort ];

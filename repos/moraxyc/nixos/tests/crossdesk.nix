@@ -41,6 +41,9 @@ pkgs.testers.runNixOSTest {
         machine.succeed(
             "grep -qE '^Exec=crossdesk +--autostart$' /run/current-system/sw/etc/xdg/autostart/crossdesk.desktop"
         )
+        machine.succeed(
+            "grep -qx 'Environment=\"MINIRTC_DIRECT_UDP_PORT_RANGE=47570-47601\"' /etc/systemd/user/app-crossdesk@autostart.service.d/overrides.conf"
+        )
 
     with subtest("firewall opens direct connection ports"):
         machine.succeed("iptables -S nixos-fw | grep -q -- '--dport 52888'")
