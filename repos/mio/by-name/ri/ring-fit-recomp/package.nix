@@ -24,6 +24,7 @@
   libvpx,
   zstd,
   dotnet-sdk_10,
+  ring-fit,
 }:
 
 let
@@ -83,7 +84,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     cd "$data/source"
     if [ ! -f config.local.toml ]; then
       cp config.example.toml config.local.toml
-      echo "Edit $data/source/config.local.toml for your own Ring Fit Adventure 1.0.0 base dump, 1.2.0 update, and console keys (about 60 GB of working space), then run this command again." >&2
+      sed -i "s|^base = .*|base = '${ring-fit}/Ring Fit Adventure [01002FF008C24000][v0].nsp'|" config.local.toml
+      sed -i "s|^updates = .*|updates = ['${ring-fit}/Ring Fit Adventure [01002FF008C24800][v327680].nsp']|" config.local.toml
+      echo "Edit $data/source/config.local.toml to set your console keys (about 60 GB of working space); the base and 1.2.0 update dumps default to the ring-fit package. Then run this command again." >&2
       exit 2
     fi
     if [ ! -x .venv/bin/python ]; then
