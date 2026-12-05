@@ -18,6 +18,7 @@
 - **[plannotator](https://plannotator.ai)** `0.29.8` — Interactive plan and code review surface for AI coding agents
 - **[rustic-exporter](https://github.com/timtorChen/rustic-exporter)** `0.1.0-rc.13` — Prometheus exporter for rustic/restic backup
 - **[safebucket](https://github.com/safebucket/safebucket)** `0.9.0` — On-prem file sharing made simple, fast and safe.
+- **`sievectl`** — Machine-first ManageSieve CLI based on managesieve python library
 
 ### NixOS Modules
 
