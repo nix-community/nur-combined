@@ -78,10 +78,10 @@
   };
   termux-language-server = {
     pname = "termux-language-server";
-    version = "0.1.17";
+    version = "0.1.18";
     src = fetchurl {
-      url = "https://pypi.org/packages/source/t/termux_language_server/termux_language_server-0.1.17.tar.gz";
-      sha256 = "sha256-B4O/o/KlE5BfgflyBe9sHCnC+gvvMtYFTK55qbhIV2w=";
+      url = "https://pypi.org/packages/source/t/termux_language_server/termux_language_server-0.1.18.tar.gz";
+      sha256 = "sha256-Hq7FfZ1gPYMdDlO+RxgFRmcIWWaieDiB0bDXU786c8c=";
     };
   };
   tmux-language-server = {
