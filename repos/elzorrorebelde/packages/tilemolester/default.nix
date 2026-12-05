@@ -27,7 +27,7 @@ maven.buildMavenPackage rec {
     hash = "sha256-1YSpN2m5DA5VLrCQ/xRP1XIVV7oGaUsrDOCYAzvh2BE=";
   };
 
-  mvnHash = "sha256-5Gv9s5WeGoGe2z9cxK3I8N00SdEAfgrLOUPDNAX5ka4=";
+  mvnHash = "sha256-WWz6BhOAlu7HyFZEWe/pcZmxxizRfsF05Wf5o17oBJQ=";
 
   patches = [
     ./patches/0001-XMLParser-add-InputStream-parse.patch
