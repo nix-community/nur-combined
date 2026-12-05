@@ -11,21 +11,23 @@
     {
       pkgs,
       config,
-      lib,
       ...
     }:
     let
       packageSet = import ./. { inherit pkgs; };
     in
     {
-      packages = lib.removeAttrs packageSet [
+      overlayAttrs = removeAttrs packageSet [
         "callPackage"
         "newScope"
         "overrideScope"
         "packages"
         "nixosModules"
       ];
-      overlayAttrs = config.packages;
+      # `stdenvAdapters` is not a package: expose it through the overlay only.
+      packages = removeAttrs config.overlayAttrs [
+        "stdenvAdapters"
+      ];
     };
 
   flake = {

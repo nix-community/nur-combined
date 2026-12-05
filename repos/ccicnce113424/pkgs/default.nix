@@ -4,6 +4,15 @@
 }:
 let
   fetchedSrc = pkgs.callPackage ../_sources/generated.nix { };
+  mkBaldUnwrapped = pkgs: pkgs.callPackage ./bald-unwrapped/package.nix { };
+  mkBald =
+    pkgs:
+    pkgs.callPackage ./bald/package.nix {
+      bald-unwrapped = mkBaldUnwrapped pkgs;
+      buildPackages = pkgs.buildPackages // {
+        bald-unwrapped = mkBaldUnwrapped pkgs.buildPackages;
+      };
+    };
   stableVersion = src: lib.removePrefix "v" src.version;
   unstableVersion = src: ver: "${toString ver}-unstable-${src.date}";
   modules = import ../modules/module-list.nix;
@@ -15,6 +24,10 @@ lib.makeScope pkgs.newScope (
     algermusicplayer = self.callPackage ./algermusicplayer { inherit fetchedSrc; };
 
     avm = self.callPackage ./avm { };
+
+    bald = mkBald pkgs;
+
+    bald-unwrapped = mkBaldUnwrapped pkgs;
 
     daed = self.callPackage ./daed/package.nix { };
 
@@ -244,6 +257,13 @@ lib.makeScope pkgs.newScope (
     zhuque = self.callPackage ./zhuque/package.nix { };
 
     # keep-sorted end
+
+    stdenvAdapters = pkgs.stdenvAdapters // {
+      useBaldLinker = import ./bald/use-bald-linker.nix {
+        inherit lib pkgs;
+        bald = mkBald pkgs.buildPackages;
+      };
+    };
   }
   // modules
 )
