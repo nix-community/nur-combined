@@ -15,8 +15,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "codgician";
     repo = "spin-my-screen";
-    rev = "b53a5984c7afb8a0c942088d73a4ecdefbf147f2";
-    hash = "sha256-2qSI7EbxSL7S9rtkygITM924yAauxgpFcFyBtLQwqgI=";
+    rev = "63e6cd709139d0f1bf6f3419091db0fa980aae03";
+    hash = "sha256-l2V4wVM1SQiT3Zc3MWGxbqpMF0f6y7QclF6n/9dGCyI=";
   };
 
   strictDeps = true;
