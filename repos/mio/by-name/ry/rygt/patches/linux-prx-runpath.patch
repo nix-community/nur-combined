@@ -1,0 +1,43 @@
+--- a/core/libs/nid/include/nid/ElfPatcher.hpp
++++ b/core/libs/nid/include/nid/ElfPatcher.hpp
+@@ -83,6 +83,8 @@
+ 
+ constexpr std::int64_t kDtNeeded = 1;
+ constexpr std::int64_t kDtSoname = 14;
++constexpr std::int64_t kDtRpath = 15;
++constexpr std::int64_t kDtRunpath = 29;
+ constexpr std::int64_t kDtNull = 0;
+ constexpr std::uint32_t kShtDynamic = 6u;
+ constexpr std::uint32_t kShtGnuVerneed = 0x6ffffffeu;
+--- a/core/libs/nid/src/ElfNidPatcher.cpp
++++ b/core/libs/nid/src/ElfNidPatcher.cpp
+@@ -14,6 +14,11 @@
+ namespace {
+ 
+ 
++bool IsDynamicStringTag(std::int64_t tag) {
++    using namespace Internal;
++    return tag == kDtNeeded || tag == kDtSoname || tag == kDtRpath || tag == kDtRunpath;
++}
++
+ std::uint32_t GnuHash(const std::string& name) {
+     std::uint32_t h = 5381u;
+     for (const unsigned char c : name)
+@@ -189,7 +194,7 @@
+         for (std::size_t d = 0u; d < dynCount; ++d) {
+             const std::size_t entryOffset = dynOffset + d * sizeof(Elf64_Dyn);
+             const auto dyn = Read<Elf64_Dyn>(elf, entryOffset);
+-            if (dyn.d_tag != kDtNeeded && dyn.d_tag != kDtSoname) continue;
++            if (!IsDynamicStringTag(dyn.d_tag)) continue;
+ 
+             const auto oldNameOffset = static_cast<std::uint32_t>(dyn.d_val);
+             const auto mapped = std::find_if(
+@@ -265,7 +270,7 @@
+         for (std::size_t d = 0u; d < dynCount; ++d) {
+             const auto dyn = Read<Elf64_Dyn>(elf, dynOffset + d * sizeof(Elf64_Dyn));
+             if (dyn.d_tag == kDtNull) break;
+-            if (dyn.d_tag != kDtNeeded && dyn.d_tag != kDtSoname) continue;
++            if (!IsDynamicStringTag(dyn.d_tag)) continue;
+             offsets.push_back(static_cast<std::uint32_t>(dyn.d_val));
+         }
+     }

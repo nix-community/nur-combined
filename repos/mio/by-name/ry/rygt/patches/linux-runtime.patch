@@ -1,0 +1,349 @@
+--- a/core/libs/prx/libScePad/src/WheelBridge.cpp
++++ b/core/libs/prx/libScePad/src/WheelBridge.cpp
+@@ -4,6 +4,9 @@
+ #include <atomic>
+ #include <cctype>
+ #include <chrono>
++#include <cinttypes>
++#include <cstdio>
++#include <limits>
+ #include <cstdlib>
+ #include <cstring>
+ #include <mutex>
+@@ -14,6 +17,7 @@
+ #include <string_view>
+ #include <thread>
+ 
++#ifdef _WIN32
+ #ifndef WIN32_LEAN_AND_MEAN
+ #define WIN32_LEAN_AND_MEAN
+ #endif
+@@ -21,6 +25,7 @@
+ #define NOMINMAX
+ #endif
+ #include <windows.h>
++#endif
+ 
+ #include "SDL.h"
+ #include "GameSerial.hpp"
+@@ -504,6 +509,7 @@
+ 
+ bool Readable(const void* address, std::size_t size) {
+     if (address == nullptr || size == 0) return false;
++#ifdef _WIN32
+     MEMORY_BASIC_INFORMATION info;
+     auto cursor = static_cast<const char*>(address);
+     const auto end = cursor + size;
+@@ -514,6 +520,22 @@
+         cursor = static_cast<const char*>(info.BaseAddress) + info.RegionSize;
+     }
+     return true;
+-}
+-
+-}
++#else
++    auto cursor = reinterpret_cast<std::uintptr_t>(address);
++    if (size > std::numeric_limits<std::uintptr_t>::max() - cursor) return false;
++    const auto end = cursor + size;
++    std::ifstream maps("/proc/self/maps");
++    for (std::string line; std::getline(maps, line);) {
++        std::uintptr_t first, last;
++        char readable;
++        if (std::sscanf(line.c_str(), "%" SCNxPTR "-%" SCNxPTR " %c",
++                        &first, &last, &readable) != 3 || last <= cursor) continue;
++        if (first > cursor || readable != 'r') return false;
++        if (last >= end) return true;
++        cursor = last;
++    }
++    return false;
++#endif
++}
++
++}
+--- a/core/libs/prx/libScePad/CMakeLists.txt
++++ b/core/libs/prx/libScePad/CMakeLists.txt
+@@ -3,10 +3,11 @@
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/PadState.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/WheelBridge.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/WheelInput.cpp
+-    ${CMAKE_CURRENT_SOURCE_DIR}/src/WideCamera.cpp
+-    ${CMAKE_CURRENT_SOURCE_DIR}/src/CoreBoost.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/../libSceVideoOut/src/InputMapping.cpp
+ )
++if(WIN32)
++    target_sources(libScePad PRIVATE src/WideCamera.cpp src/CoreBoost.cpp)
++endif()
+ target_include_directories(libScePad PRIVATE ${LIBS_INCLUDE_DIR} ${CMAKE_SOURCE_DIR}/3rdparty/SDL2/include)
+ target_link_libraries(libScePad PRIVATE SDL2-static)
+ if(MINGW)
+--- a/core/libs/prx/libScePad/Export.cpp
++++ b/core/libs/prx/libScePad/Export.cpp
+@@ -254,8 +254,10 @@
+ 
+ int APS5_VABI scePadInit_nid_postfix(void) {
+  Pad::Initialize();
++#ifdef _WIN32
+  Pad::InstallWideCamera();
+  Pad::InstallCoreBoost();
++#endif
+  return PAD_OK;
+ }
+ 
+--- a/core/libs/prx/libSceSsl/Export.cpp
++++ b/core/libs/prx/libSceSsl/Export.cpp
+@@ -2,7 +2,11 @@
+ #include <cstddef>
+ #include "SceTypes.hpp"
+ #include "prx/libc/include/General.hpp"
++#ifdef _WIN32
+ #include <windows.h>
++#else
++#include <dlfcn.h>
++#endif
+ #include <atomic>
+ #include <cstdio>
+ #include <map>
+@@ -112,23 +116,32 @@
+ // libSceNet's exports carry their NIDs as names.
+ template<typename Function>
+ Function netFunction(const char* nid) {
+-    static const HMODULE net = GetModuleHandleA("libSceNet.prx");
+-    return reinterpret_cast<Function>(reinterpret_cast<void*>(GetProcAddress(net, nid)));
++#ifdef _WIN32
++    const HMODULE net = GetModuleHandleA("libSceNet.prx");
++    return net ? reinterpret_cast<Function>(GetProcAddress(net, nid)) : nullptr;
++#else
++    void* net = dlopen("libSceNet.prx", RTLD_LAZY | RTLD_NOLOAD);
++    if (!net) return nullptr;
++    const auto function = reinterpret_cast<Function>(dlsym(net, nid));
++    dlclose(net);
++    return function;
++#endif
+ }
+ 
+ int64_t sceNetRecv(int s, void* buf, size_t len, int flags) {
+-    static const auto recv = netFunction<int64_t (APS5_VABI*)(int, void*, size_t, int)>("9wO9XrMsNhc");
+-    return recv(s, buf, len, flags);
++    const auto recv = netFunction<int64_t (APS5_VABI*)(int, void*, size_t, int)>("9wO9XrMsNhc");
++    return recv ? recv(s, buf, len, flags) : -1;
+ }
+ 
+ int64_t sceNetSend(int s, const void* buf, size_t len, int flags) {
+-    static const auto send = netFunction<int64_t (APS5_VABI*)(int, const void*, size_t, int)>("beRjXBn-z+o");
+-    return send(s, buf, len, flags);
++    const auto send = netFunction<int64_t (APS5_VABI*)(int, const void*, size_t, int)>("beRjXBn-z+o");
++    return send ? send(s, buf, len, flags) : -1;
+ }
+ 
+ int* sceNetErrnoLoc() {
+-    static const auto errnoLoc = netFunction<int* (APS5_VABI*)()>("HQOwnfMGipQ");
+-    return errnoLoc();
++    const auto errnoLoc = netFunction<int* (APS5_VABI*)()>("HQOwnfMGipQ");
++    static thread_local int fallback = 0;
++    return errnoLoc ? errnoLoc() : &fallback;
+ }
+ 
+ constexpr int NET_MSG_PEEK = 0x2;
+--- a/core/libs/prx/libSceNpSessionSignaling/Export.cpp
++++ b/core/libs/prx/libSceNpSessionSignaling/Export.cpp
+@@ -22,9 +22,19 @@
+ //   GetLocalNetInfo(ctx, &{u32 local address, u32 mapped address, u32 NAT type})
+ // Callbacks run on a guest thread of this library, as the real library's do.
+ 
++#ifdef _WIN32
+ #include <winsock2.h>
+ #include <ws2tcpip.h>
+-#include <windows.h>
++#else
++#include <arpa/inet.h>
++#include <netdb.h>
++#include <sys/socket.h>
++#include <sys/time.h>
++#include <unistd.h>
++#endif
++#include <chrono>
++#include <cstdarg>
++#include <thread>
+ #include <atomic>
+ #include <cstdint>
+ #include <cstdio>
+@@ -42,6 +52,20 @@
+ #include "SettingsIni.hpp"
+ 
+ namespace {
++
++#ifdef _WIN32
++using Socket = SOCKET;
++using SocketLength = int;
++constexpr Socket InvalidSocket = INVALID_SOCKET;
++constexpr int SendFlags = 0;
++void CloseSocket(Socket socket) { closesocket(socket); }
++#else
++using Socket = int;
++using SocketLength = socklen_t;
++constexpr Socket InvalidSocket = -1;
++constexpr int SendFlags = MSG_NOSIGNAL;
++void CloseSocket(Socket socket) { close(socket); }
++#endif
+ 
+ constexpr int SIGNALING_ERROR_INVALID_ARGUMENT = static_cast<int>(0x80552D02);
+ constexpr int SIGNALING_ERROR_NOT_FOUND = static_cast<int>(0x80552D0B);
+@@ -147,30 +171,36 @@
+ // A plain HTTP GET to RyGTServer; the body, or false.
+ bool HttpGet(const std::string& path, std::string* body) {
+     static const std::string server = IniValue("online_server");
++#ifdef _WIN32
+     static std::once_flag wsa;
+     std::call_once(wsa, [] { WSADATA data; WSAStartup(MAKEWORD(2, 2), &data); });
++#endif
+     const auto colon = server.rfind(':');
+     if (server.empty() || colon == std::string::npos) return false;
+     addrinfo hints{}, *found = nullptr;
+     hints.ai_family = AF_INET;
+     hints.ai_socktype = SOCK_STREAM;
+     if (getaddrinfo(server.substr(0, colon).c_str(), server.substr(colon + 1).c_str(), &hints, &found) != 0) return false;
+-    SOCKET s = socket(found->ai_family, found->ai_socktype, found->ai_protocol);
+-    DWORD timeout = 3000;
++    Socket s = socket(found->ai_family, found->ai_socktype, found->ai_protocol);
++#ifdef _WIN32
++    const DWORD timeout = 3000;
++#else
++    const timeval timeout{3, 0};
++#endif
+     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
+     setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
+-    const bool connected = s != INVALID_SOCKET && connect(s, found->ai_addr, static_cast<int>(found->ai_addrlen)) == 0;
++    const bool connected = s != InvalidSocket && connect(s, found->ai_addr, static_cast<int>(found->ai_addrlen)) == 0;
+     freeaddrinfo(found);
+     if (!connected) {
+-        if (s != INVALID_SOCKET) closesocket(s);
++        if (s != InvalidSocket) CloseSocket(s);
+         return false;
+     }
+     const std::string request = "GET " + path + " HTTP/1.1\r\nHost: " + server + "\r\nConnection: close\r\n\r\n";
+-    send(s, request.data(), static_cast<int>(request.size()), 0);
++    send(s, request.data(), static_cast<int>(request.size()), SendFlags);
+     std::string reply;
+     char buffer[4096];
+     for (int n; (n = recv(s, buffer, sizeof(buffer), 0)) > 0;) reply.append(buffer, n);
+-    closesocket(s);
++    CloseSocket(s);
+     const auto split = reply.find("\r\n\r\n");
+     if (reply.compare(0, 12, "HTTP/1.1 200") != 0 || split == std::string::npos) return false;
+     if (body) *body = reply.substr(split + 4);
+@@ -262,7 +292,7 @@
+                 FireConnection(p.param, p.context, p.connection, p.event);
+             }
+         }
+-        Sleep(1000);
++        std::this_thread::sleep_for(std::chrono::seconds(1));
+     }
+     return nullptr;
+ }
+@@ -287,7 +317,7 @@
+ 
+ void* APS5_VABI RequestDoneRunner(void* arg) {
+     auto* done = static_cast<RequestDone*>(arg);
+-    Sleep(10);
++    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+     if (done->param.request_callback)
+         done->param.request_callback(done->context, done->id, EVENT_REQUEST_DONE, nullptr, 0, done->param.request_arg);
+     delete done;
+@@ -320,15 +350,15 @@
+     hints.ai_socktype = SOCK_DGRAM;
+     if (getaddrinfo(server.substr(0, colon).c_str(), server.substr(colon + 1).c_str(), &hints, &found) != 0) return 0;
+     uint32_t address = 0;
+-    SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+-    if (s != INVALID_SOCKET) {
++    Socket s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
++    if (s != InvalidSocket) {
+         sockaddr_in local{};
+-        int length = sizeof(local);
++        SocketLength length = sizeof(local);
+         // A UDP connect sends nothing; it only picks the route.
+         if (connect(s, found->ai_addr, static_cast<int>(found->ai_addrlen)) == 0 &&
+             getsockname(s, reinterpret_cast<sockaddr*>(&local), &length) == 0)
+             address = local.sin_addr.s_addr;
+-        closesocket(s);
++        CloseSocket(s);
+     }
+     freeaddrinfo(found);
+     return address;
+--- a/core/libs/prx/libSceNpEntitlementAccess/Export.cpp
++++ b/core/libs/prx/libSceNpEntitlementAccess/Export.cpp
+@@ -12,6 +12,7 @@
+ #include <vector>
+ #ifdef _WIN32
+ #include <windows.h>
++#endif
+ 
+ namespace {
+ const char* compatEnv(const char* newName, const char* legacyName) {
+@@ -19,7 +20,6 @@
+     return std::getenv(legacyName);
+ }
+ }
+-#endif
+ 
+ static constexpr int SCE_NP_ENTITLEMENT_ACCESS_ERROR_PARAMETER = static_cast<int>(0x80558003);
+ static constexpr int SCE_NP_ENTITLEMENT_ACCESS_ERROR_NOT_FOUND = static_cast<int>(0x80558007);
+--- a/core/libs/prx/libSceAvPlayer.native/Export.cpp
++++ b/core/libs/prx/libSceAvPlayer.native/Export.cpp
+@@ -29,6 +29,9 @@
+ #define NOMINMAX
+ #endif
+ #include <windows.h>
++#else
++#include <dlfcn.h>
++#include <sched.h>
+ #endif
+ #include "GameSerial.hpp"
+ 
+@@ -402,8 +405,16 @@
+ 
+ template <typename F>
+ F RendererExport(const char* name) {
++#ifdef _WIN32
+     HMODULE renderer = GetModuleHandleA("libSceVideoOut.prx");
+-    return renderer != nullptr ? reinterpret_cast<F>(reinterpret_cast<void*>(GetProcAddress(renderer, name))) : nullptr;
++    return renderer != nullptr ? reinterpret_cast<F>(GetProcAddress(renderer, name)) : nullptr;
++#else
++    void* renderer = dlopen("libSceVideoOut.prx", RTLD_LAZY | RTLD_NOLOAD);
++    if (!renderer) return nullptr;
++    const auto function = reinterpret_cast<F>(dlsym(renderer, name));
++    dlclose(renderer);
++    return function;
++#endif
+ }
+ void GpuInvalidate(void* buffer, std::size_t bytes) {
+     using Fn = void (*)(std::uint64_t, std::uint64_t);
+@@ -423,8 +434,12 @@
+     return true;
+ }
+ std::uint64_t CoreBit() {
+-    const DWORD n = GetCurrentProcessorNumber();
+-    return n < 64 ? (1ull << n) : 0;
++#ifdef _WIN32
++    const auto cpu = GetCurrentProcessorNumber();
++#else
++    const auto cpu = static_cast<unsigned>(sched_getcpu());
++#endif
++    return cpu < 64 ? (1ull << cpu) : 0;
+ }
+ 
+ std::uint64_t QueuedAudioMs(const Decoder& d) {
+--- a/core/shader/recompiler/ShaderDiskCache.cpp
++++ b/core/shader/recompiler/ShaderDiskCache.cpp
+@@ -29,10 +29,12 @@
+ #include <type_traits>
+ 
+ namespace {
++#ifdef _WIN32
+ const wchar_t* compatEnvWide(const wchar_t* newName, const wchar_t* legacyName) {
+     if (const wchar_t* value = _wgetenv(newName)) return value;
+     return _wgetenv(legacyName);
+ }
++#endif
+ const char* compatEnv(const char* newName, const char* legacyName) {
+     if (const char* value = std::getenv(newName)) return value;
+     return std::getenv(legacyName);

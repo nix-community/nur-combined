@@ -8,9 +8,13 @@
   pkg-config,
   git,
   python3,
+  patchelf,
   qt6,
   vulkan-loader,
-  SDL2,
+  alsa-lib,
+  libx11,
+  libxext,
+  libxrandr,
 }:
 
 let
@@ -32,7 +36,17 @@ stdenv.mkDerivation {
     fetchSubmodules = true;
   };
 
-  patches = [ ./patches/linux-dynamic-linking.patch ];
+  patches = [
+    ./patches/linux-dynamic-linking.patch
+    ./patches/linux-socket.patch
+    ./patches/linux-runtime.patch
+    ./patches/linux-prx-runpath.patch
+  ];
+
+  postPatch = ''
+    substituteInPlace core/relinker/cli/include/Cli.hpp \
+      --replace-fail /lib64/ld-linux-x86-64.so.2 '${stdenv.cc.bintools.dynamicLinker}'
+  '';
 
   nativeBuildInputs = [
     cmake
@@ -40,34 +54,64 @@ stdenv.mkDerivation {
     pkg-config
     git
     python3
+    patchelf
     qt6.wrapQtAppsHook
   ];
 
   buildInputs = [
     qt6.qtbase
     vulkan-loader
-    SDL2
+    alsa-lib
+    libx11
+    libxext
+    libxrandr
   ];
 
   cmakeFlags = [
+    "-DCMAKE_BUILD_RPATH_USE_ORIGIN=ON"
+    "-DSDL_ALSA_SHARED=OFF"
+    "-DSDL_X11_SHARED=OFF"
     "-DRTY_BUILD_GUI=ON"
     "-DBUILD_TESTING=OFF"
     "-DRTY_ENABLE_LTO=OFF"
     "-DFFMPEG_PREBUILT_DIR=${ffmpegPrebuilt}"
   ];
 
+  ninjaFlags = [
+    "ryty"
+    "ryty-gui"
+    "libs"
+  ];
+
   installPhase = ''
     runHook preInstall
     install -Dm755 core/relinker/ryty $out/bin/ryty
     install -Dm755 app/gui/ryty-gui $out/bin/ryty-gui
+    install -Dm755 -t "$out/lib/rygt" core/libs/libs/*.prx
     runHook postInstall
   '';
 
+  postFixup = ''
+    # SDL loads Vulkan by soname at runtime.
+    patchelf --add-rpath "${lib.getLib vulkan-loader}/lib" "$out/lib/rygt/libSceAgcDriver.prx"
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    export PYTHONPATH="$PWD/../core/relinker/tests"
+    python -c 'from pathlib import Path; from ElfFixture import make_elf; Path("fixture.elf").write_bytes(make_elf("test_nid"))'
+    "$out/bin/ryty" --target linux --ps5 --skip-syscall-check --skip-sce-module --verify fixture.elf ported.elf
+    readelf -lW ported.elf | grep -F '${stdenv.cc.bintools.dynamicLinker}'
+    python ${./test-linux-runtime.py} "$out/lib/rygt"
+    runHook postInstallCheck
+  '';
+
   meta = {
-    description = "PlayStation 4 and PlayStation 5 emulator focused on Gran Turismo";
+    description = "Native relinker and runtime libraries for PlayStation 4 and PlayStation 5 executables";
     homepage = "https://github.com/RyGT-Team/RyGT";
     license = lib.licenses.gpl2Only;
     mainProgram = "ryty-gui";
-    platforms = lib.platforms.linux;
+    platforms = [ "x86_64-linux" ];
   };
 }

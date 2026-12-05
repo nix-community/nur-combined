@@ -1,0 +1,53 @@
+--- a/core/libs/prx/libkernel/Socket/src/Socket.cpp
++++ b/core/libs/prx/libkernel/Socket/src/Socket.cpp
+@@ -1,5 +1,12 @@
++#ifdef _WIN32
+ #define WIN32_LEAN_AND_MEAN
+ #include <windows.h>
++#else
++#include <dlfcn.h>
++#include <memory>
++#endif
++#include <chrono>
++#include <thread>
+ #include <cstdint>
+ #include <cstddef>
+ #include <cstring>
+@@ -30,11 +37,23 @@
+     using EpollControl = int(APS5_VABI*)(int, int, int, const NetEpollEvent*);
+     using EpollWait = int(APS5_VABI*)(int, NetEpollEvent*, int, int);
+     using EpollDestroy = int(APS5_VABI*)(int);
+-    static HMODULE net = GetModuleHandleA("libSceNet.prx");
+-    static const auto create = reinterpret_cast<EpollCreate>(reinterpret_cast<void*>(GetProcAddress(net, "SF47kB2MNTo")));
+-    static const auto control = reinterpret_cast<EpollControl>(reinterpret_cast<void*>(GetProcAddress(net, "ZVw46bsasAk")));
+-    static const auto wait = reinterpret_cast<EpollWait>(reinterpret_cast<void*>(GetProcAddress(net, "drjIbDbA7UQ")));
+-    static const auto destroy = reinterpret_cast<EpollDestroy>(reinterpret_cast<void*>(GetProcAddress(net, "Inp1lfL+Jdw")));
++#ifdef _WIN32
++    const auto net = GetModuleHandleA("libSceNet.prx");
++    const auto lookup = [net](const char* name) {
++        return net ? reinterpret_cast<void*>(GetProcAddress(net, name)) : nullptr;
++    };
++#else
++    const auto close = [](void* handle) { dlclose(handle); };
++    const std::unique_ptr<void, decltype(close)> net(
++        dlopen("libSceNet.prx", RTLD_LAZY | RTLD_NOLOAD), close);
++    const auto lookup = [&net](const char* name) {
++        return net ? dlsym(net.get(), name) : nullptr;
++    };
++#endif
++    const auto create = reinterpret_cast<EpollCreate>(lookup("SF47kB2MNTo"));
++    const auto control = reinterpret_cast<EpollControl>(lookup("ZVw46bsasAk"));
++    const auto wait = reinterpret_cast<EpollWait>(lookup("drjIbDbA7UQ"));
++    const auto destroy = reinterpret_cast<EpollDestroy>(lookup("Inp1lfL+Jdw"));
+     if (!create || !control || !wait || !destroy || nfds < 0) {
+         NotImplemented_nid_no_patch(__func__);
+         return 0;
+@@ -67,7 +86,7 @@
+         got = wait(epoll, ready.data(), static_cast<int>(ready.size()), timeout_us);
+     } else if (timeout_us != 0) {
+         // Nothing here select() can watch: wait out the timeout (a short while for "forever").
+-        Sleep(static_cast<DWORD>(timeout_us < 0 ? 100 : (timeout_us + 999) / 1000));
++        std::this_thread::sleep_for(std::chrono::microseconds(timeout_us < 0 ? 100000 : timeout_us));
+     }
+     destroy(epoll);
+     if (got < 0) got = 0;
