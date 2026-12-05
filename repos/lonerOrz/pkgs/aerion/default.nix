@@ -53,7 +53,10 @@ let
   # Fetch the latest upstream GitHub Release version.
   templateCommands = {
     VERSION = ''
-      curl -fsSL \
+      AUTH_HEADER=()
+      [ -n "''${GITHUB_TOKEN:-}" ] && AUTH_HEADER=(-H "Authorization: Bearer $GITHUB_TOKEN")
+
+      curl -fsSL "''${AUTH_HEADER[@]}" \
         "https://api.github.com/repos/hkdb/aerion/releases/latest" |
         jq -er '.tag_name | ltrimstr("v")'
     '';

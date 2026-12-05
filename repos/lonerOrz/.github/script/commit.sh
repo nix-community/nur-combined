@@ -82,7 +82,7 @@ changed_pkgs=$(
 )
 
 if [ -z "$changed_pkgs" ]; then
-  echo "没有检测到 pkgs 下的改动"
+  echo "No changes detected under pkgs/"
   exit 0
 fi
 
@@ -104,7 +104,7 @@ trap cleanup EXIT
 for pkg in $changed_pkgs; do
   dir="pkgs/$pkg"
   [ -d "$dir" ] || continue
-  echo "处理包: $pkg"
+  echo "Processing package: $pkg"
 
   PKG_SYS_FILE="$(mktemp)"
   eval_pkg_platforms "$pkg" >"$PKG_SYS_FILE" || true

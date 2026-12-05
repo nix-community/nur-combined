@@ -3,15 +3,15 @@ set -euo pipefail
 
 # 工具检测
 command -v nix-prefetch-url >/dev/null || {
-  echo >&2 "请先安装 nix-prefetch-url"
+  echo >&2 "Please install nix-prefetch-url"
   exit 1
 }
 command -v prefetch-npm-deps >/dev/null || {
-  echo >&2 "请先安装 prefetch-npm-deps"
+  echo >&2 "Please install prefetch-npm-deps"
   exit 1
 }
 command -v jq >/dev/null || {
-  echo >&2 "请先安装 jq"
+  echo >&2 "Please install jq"
   exit 1
 }
 

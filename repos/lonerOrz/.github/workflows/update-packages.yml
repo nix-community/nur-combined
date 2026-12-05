@@ -43,11 +43,15 @@ jobs:
 
       - name: Run update script
         id: update
+        env:
+          # fetcher.nix / updater scripts use this for authenticated GitHub API
+          # calls; without it anonymous requests hit the 60 req/h rate limit.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [[ -n "${{ github.event.inputs.package }}" ]]; then
-            SUMMARY=$(python3 .github/script/update-nix.py --package ${{ github.event.inputs.package }} 2>/dev/null | tail -1)
+            SUMMARY=$(python3 .github/script/update-nix.py --package ${{ github.event.inputs.package }} | tail -1)
           else
-            SUMMARY=$(python3 .github/script/update-nix.py 2>/dev/null | tail -1)
+            SUMMARY=$(python3 .github/script/update-nix.py | tail -1)
           fi
           echo "summary=$SUMMARY" >> "$GITHUB_OUTPUT"
 
@@ -57,11 +61,11 @@ jobs:
           SUMMARY: ${{ steps.update.outputs.summary }}
         run: |
           {
-            echo "## 自动更新结果"
+            echo "## Automatic update results"
             echo
-            echo "**$(echo "$SUMMARY" | jq -r '"\(.updated) 更新 / \(.skipped) 跳过 / \(.failed) 失败"')**"
+            echo "**$(echo "$SUMMARY" | jq -r '"\(.updated) updated / \(.skipped) skipped / \(.failed) failed"')**"
             echo
-            echo "### 更新失败的应用"
+            echo "### Failed packages"
             echo
             echo "$SUMMARY" | jq -r '.packages[] | select(.status=="failed") | "- **\(.pkg)**：\(.detail)"'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -101,7 +105,7 @@ jobs:
             --add-label github_actions
 
           FAIL_BODY=$(echo "$SUMMARY" | jq -r '
-            "## 更新失败的应用\n\n**" + (.updated | tostring) + " 更新 / " + (.skipped | tostring) + " 跳过 / " + (.failed | tostring) + " 失败**\n\n以下应用本次更新失败，请检查上游或更新脚本：\n\n" + (
+            "## Failed packages\n\n**" + (.updated | tostring) + " updated / " + (.skipped | tostring) + " skipped / " + (.failed | tostring) + " failed**\n\nThe following packages failed to update. Check upstream or the update script:\n\n" + (
               [.packages[] | select(.status=="failed") | "- **" + .pkg + "**：" + (.detail // "")] | join("\n")
             )')
           if echo "$SUMMARY" | jq -e '.failed > 0' >/dev/null; then
