@@ -50,7 +50,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
       ${gemmSimdDispatchPatch} | patch -d "$cargoDepsCopy" -p1
   '';
 
-  cargoBuildFeatures = [ "management-ui" ];
+  # `buildFeatures`, not `cargoBuildFeatures`: buildRustPackage sets the latter from the former, overwriting it.
+  buildFeatures = [ "management-ui" ];
 
   # Use the vendored CSS instead of downloading the Tailwind CLI in the sandbox.
   TAILWIND_SKIP = "1";
