@@ -28,15 +28,15 @@
   };
   emacs-plus = {
     pname = "emacs-plus";
-    version = "3743f88f2d1b861415ef82067400205e23b0629f";
+    version = "bfbe50f5fc74066e3fba8c1d42fd728afaeda324";
     src = fetchFromGitHub {
       owner = "d12frosted";
       repo = "homebrew-emacs-plus";
-      rev = "3743f88f2d1b861415ef82067400205e23b0629f";
+      rev = "bfbe50f5fc74066e3fba8c1d42fd728afaeda324";
       fetchSubmodules = false;
-      sha256 = "sha256-NlwNMV1761uF/r589z2KIUvcrCYBfxGUiv93+zSKDhU=";
+      sha256 = "sha256-0nqVuXLV8ozweh22BR72DjkyIhbU1SupoAD8G1Jg3iA=";
     };
-    date = "2026-12-03";
+    date = "2026-12-04";
   };
   hammerspoon = {
     pname = "hammerspoon";
