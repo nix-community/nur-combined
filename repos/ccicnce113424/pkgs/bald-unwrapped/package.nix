@@ -19,8 +19,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   nativeBuildInputs = [ llvmPackages.llvm.dev ];
 
-  buildInputs = [ llvmPackages.llvm.lib ];
-
   cargoBuildFlags = [
     "-p"
     "bald"
@@ -28,6 +26,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   __structuredAttrs = true;
   doCheck = false;
+
+  postInstall = ''
+    ln -s $out/bin/bald $out/bin/ld.bfd
+  '';
 
   passthru.updateScript = nix-update-script { extraArgs = [ "--use-github-releases" ]; };
 

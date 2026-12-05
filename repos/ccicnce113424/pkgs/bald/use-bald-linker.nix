@@ -18,14 +18,17 @@ let
     in
     stdenv: (makeDerivationFile stdenv).mkDerivation;
 
+  # The bald wrapper exposes `ld.bfd`, the documented GNU-ld-mode entry
+  # point.  Unlike the default ELF LLD flavor, GNU mode honours the driver's
+  # `-plugin` for LLVMgold/liblto_plugin LTO links.
   flags =
     if stdenv.cc.isClang then
       if stdenv.targetPlatform.isWasm then
         "-fuse-ld=${lib.getExe bald}"
       else
-        "--ld-path=${lib.getExe bald}"
+        "--ld-path=${lib.getExe' bald "ld.bfd"}"
     else if stdenv.cc.isGNU then
-      "-B${lib.getBin bald}/bin"
+      "-B${lib.getBin bald}/bin -fuse-ld=bfd"
     else
       throw "useBaldLinker: unsupported compiler ${stdenv.cc.name}";
 in

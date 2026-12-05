@@ -14,7 +14,9 @@ wrapBintoolsWith {
   extraBuildCommands = ''
     wrap bald ${ldWrapper} ${lib.getExe buildPackages.bald-unwrapped}
     wrap ld.bald ${ldWrapper} ${lib.getExe buildPackages.bald-unwrapped}
-    wrap ${stdenv.cc.bintools.targetPrefix}ld.bald ${ldWrapper} ${lib.getExe buildPackages.bald-unwrapped}
+    wrap ld.bfd ${ldWrapper} ${lib.getExe' buildPackages.bald-unwrapped "ld.bfd"}
     wrap ${stdenv.cc.bintools.targetPrefix}ld ${ldWrapper} ${lib.getExe buildPackages.bald-unwrapped}
+    wrap ${stdenv.cc.bintools.targetPrefix}ld.bald ${ldWrapper} ${lib.getExe buildPackages.bald-unwrapped}
+    wrap ${stdenv.cc.bintools.targetPrefix}ld.bfd ${ldWrapper} ${lib.getExe' buildPackages.bald-unwrapped "ld.bfd"}
   '';
 }

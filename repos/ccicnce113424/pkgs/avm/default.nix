@@ -1,13 +1,12 @@
 {
   lib,
-  stdenv,
   stdenvAdapters,
   clangStdenv,
   callPackage,
 }:
 let
-  adapters = lib.optionals (!stdenv.targetPlatform.isDarwin) [
-    stdenvAdapters.useMoldLinker
+  adapters = [
+    stdenvAdapters.useBaldLinker
   ];
   customStdenv = lib.pipe clangStdenv adapters;
 in
