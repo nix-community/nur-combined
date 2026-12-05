@@ -13,7 +13,7 @@
 
 buildPythonPackage rec {
   pname = "yt-dlp-ejs";
-  version = "0.8.0-unstable-2026-12-01";
+  version = "0.8.0-unstable-2026-12-05";
   pyproject = true;
 
   # needed because setuptools-scm doesn't like the 0-unstable format
@@ -22,8 +22,8 @@ buildPythonPackage rec {
   src = fetchFromGitHub {
     owner = "yt-dlp";
     repo = "ejs";
-    rev = "6ff3d801128fa7494140d7ec833d5f36f614916b";
-    hash = "sha256-w2Yp/HHByLftesXP3X+XCbs6JgaSaiVUm8TvxkaXXd4=";
+    rev = "5af8de3bb853104ef77f0718d3f08cd75e7735f6";
+    hash = "sha256-FcPmzfDM+mkxAxY4+MsMjgelQdb33z81351pNeBFKaM=";
   };
 
   pnpmDeps = fetchPnpmDeps {

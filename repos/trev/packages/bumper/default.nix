@@ -14,17 +14,17 @@
 
 buildRustPackage (final: {
   pname = "bumper";
-  version = "1.1.0";
+  version = "1.2.0";
 
   src = fetchFromGitea {
     domain = "trev.zip";
     owner = "llc";
     repo = "bumper";
     rev = "v${final.version}";
-    hash = "sha256-6TrHa8U5/a19/Yh/LIyF631WZlCJojBXmIUCQpuL1Yo=";
+    hash = "sha256-x9QmzwZjoBwspFzeYI3n+HVre0CHqSa6i8oMpZHB/j4=";
   };
 
-  cargoHash = "sha256-wXM/SpbUhPiKnOlhpelX04dDPqXnsgZN/9hlxKxh8Kc=";
+  cargoHash = "sha256-phFTsIFvvPiflNZBkJnCMLRugR0doDZtWQ0oQilc4CY=";
 
   nativeBuildInputs = [
     pkg-config
