@@ -2,14 +2,19 @@
 # shellcheck shell=bash
 set -euo pipefail
 
+source_a="/nix/store/$(printf '%031d' 0)a-source"
+source_b="/nix/store/$(printf '%031d' 0)b-source"
+
 assert_state() {
   local old_version=$1
   local new_version=$2
   local expected=$3
+  local old_source=${4-}
+  local new_source=${5-}
   local actual
-  actual=$(.github/scripts/classify_version.sh "$old_version" "$new_version")
+  actual=$(.github/scripts/classify_version.sh "$old_version" "$new_version" "$old_source" "$new_source")
   if [[ "$actual" != "$expected" ]]; then
-    echo "Expected $old_version -> $new_version to be $expected, got $actual" >&2
+    echo "Expected $old_version -> $new_version ($old_source -> $new_source) to be $expected, got $actual" >&2
     exit 1
   fi
 }
@@ -36,11 +41,19 @@ assert_state '0-unstable-2026-07-15' '0-unstable-2026-07-16' advanced
 assert_state '0-unstable-2026-07-15' '0-unstable-2026-07-15' unchanged
 assert_state '0-unstable-2026-07-15' '0-unstable-2026-07-14' regressed
 assert_state '1.2.3' '1.2.4' advanced
+# Same-day revisions of date-only unstable versions are told apart by their source.
+assert_state '0-unstable-2026-07-15' '0-unstable-2026-07-15' revised "$source_a" "$source_b"
+assert_state '0-unstable-2026-07-15' '0-unstable-2026-07-15' unchanged "$source_a" "$source_a"
+assert_state '0-unstable-2026-07-15' '0-unstable-2026-07-15' unchanged '' "$source_b"
+assert_state '0-unstable-2026-07-15' '0-unstable-2026-07-16' advanced "$source_a" "$source_b"
+assert_state '1.02.3' '1.2.3' unchanged "$source_a" "$source_b"
 
 assert_route 0 true unchanged '' up-to-date
 assert_route 0 false '' '' up-to-date
 assert_route 0 true advanced 0 deterministic
 assert_route 0 true advanced 1 ai
+assert_route 0 true revised 0 deterministic
+assert_route 0 true revised 1 ai
 assert_route 1 true '' '' ai
 assert_route 0 true invalid '' ai
 
@@ -48,6 +61,10 @@ if .github/scripts/classify_version.sh \
   '0-unstable-2026-07-15' \
   '0-unstable-2026-07-15-180007' >/dev/null 2>&1; then
   echo 'Timestamped version unexpectedly passed the date-only format guard' >&2
+  exit 1
+fi
+if .github/scripts/classify_version.sh '1.2.3' '1.2.3' /tmp/source "$source_b" >/dev/null 2>&1; then
+  echo 'Non-store package source unexpectedly passed the source guard' >&2
   exit 1
 fi
 
@@ -72,7 +89,7 @@ fi
 real_nix=$(command -v nix)
 version_repo="$tmpdir/version-repo"
 mkdir -p "$version_repo/.github/scripts" "$version_repo/pkgs/fixture" "$tmpdir/version-bin"
-cp .github/scripts/{validate_candidate_structure,validate_package_source,classify_version}.sh "$version_repo/.github/scripts/"
+cp .github/scripts/{validate_candidate_structure,validate_package_source,classify_version,package_source}.sh "$version_repo/.github/scripts/"
 cat > "$version_repo/.github/scripts/run_updater.sh" <<'EOF'
 #!/usr/bin/env bash
 exit 0
@@ -94,7 +111,7 @@ cat > "$version_repo/flake.nix" <<'EOF'
   };
 }
 EOF
-printf '{ version = "1.2.3"; repaired = false; }\n' > "$version_repo/pkgs/fixture/default.nix"
+printf '{ version = "1.2.3"; src.outPath = "%s"; repaired = false; }\n' "$source_a" > "$version_repo/pkgs/fixture/default.nix"
 git -C "$version_repo" init --quiet
 git -C "$version_repo" add .
 git -C "$version_repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit --quiet -m fixture
@@ -103,14 +120,19 @@ assert_candidate_version() {
   local version=$1
   local policy=$2
   local expected=$3
+  local candidate_source=${4:-$source_a}
+  local old_source=${5-}
   local actual=0
   local output_file="$tmpdir/candidate-version"
   local -a policy_args=()
-  if [[ -n "$policy" ]]; then
-    policy_args=("$policy")
+  if [[ -n "$policy" || -n "$old_source" ]]; then
+    policy_args=("${policy:-advanced}")
+  fi
+  if [[ -n "$old_source" ]]; then
+    policy_args+=("$old_source")
   fi
   rm -f "$output_file"
-  printf '{ version = "%s"; repaired = true; }\n' "$version" > "$version_repo/pkgs/fixture/default.nix"
+  printf '{ version = "%s"; src.outPath = "%s"; repaired = true; }\n' "$version" "$candidate_source" > "$version_repo/pkgs/fixture/default.nix"
   (
     cd "$version_repo"
     PATH="$tmpdir/version-bin:$PATH" REAL_NIX_BIN="$real_nix" \
@@ -118,7 +140,7 @@ assert_candidate_version() {
   ) > "$tmpdir/version-validation.log" 2>&1 || actual=$?
   if [[ "$actual" != "$expected" ]]; then
     cat "$tmpdir/version-validation.log" >&2
-    echo "Expected candidate 1.2.3 -> $version under ${policy:-default} to exit $expected, got $actual" >&2
+    echo "Expected candidate 1.2.3 -> $version ($candidate_source) under ${policy:-default} with baseline source '${old_source}' to exit $expected, got $actual" >&2
     exit 1
   fi
   if [[ "$actual" == 0 ]]; then
@@ -140,6 +162,11 @@ assert_candidate_version 1.2.4 unchanged 1
 assert_candidate_version 1.2.2 unchanged 1
 assert_candidate_version 1.02.3 unchanged 1
 assert_candidate_version 1.2.3 unsupported 2
+assert_candidate_version 1.2.3 advanced 0 "$source_b" "$source_a"
+assert_candidate_version 1.2.3 advanced 1 "$source_a" "$source_a"
+assert_candidate_version 1.2.4 advanced 0 "$source_b" "$source_a"
+assert_candidate_version 1.2.3 unchanged 0 "$source_a" "$source_a"
+assert_candidate_version 1.2.3 unchanged 1 "$source_b" "$source_a"
 
 mkdir -p "$tmpdir/bin"
 cat > "$tmpdir/bin/nix" <<'EOF'

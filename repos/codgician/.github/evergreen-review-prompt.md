@@ -8,7 +8,7 @@ For an update, if the updater succeeded, review its existing bump and repair onl
 
 ## Success criteria
 
-- For `update`, the version is the latest stable, non-draft, non-prerelease upstream release. For `build-fix`, the version stays exactly equal to the recorded baseline version; do not chase the latest release.
+- For `update`, the version is the latest stable, non-draft, non-prerelease upstream release; a package whose updater tracks a branch (`0-unstable-<date>` versions) follows that branch's head, so a newer commit from the same day keeps the version and changes only the source revision and hash. For `build-fix`, the version stays exactly equal to the recorded baseline version; do not chase the latest release.
 - Source revisions, real hashes, dependencies, lockfiles, patches, build flags, metadata, provenance, platforms, and `mainProgram` agree with authoritative upstream evidence.
 - The package builds reproducibly without build-time network access and every declared `passthru.tests` check passes. When no package tests are declared, its focused offline fallback check must pass. A long-running service should declare a test that starts it on loopback, probes readiness, and stops it cleanly instead of relying on `--help`.
 - Ensure `passthru.updateScript` updates every related version and hash and is idempotent for the candidate release. For `build-fix`, running it must preserve the baseline version and the reviewed candidate.

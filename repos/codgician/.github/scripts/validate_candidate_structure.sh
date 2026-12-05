@@ -5,7 +5,11 @@ set -euo pipefail
 package=${1:?package is required}
 old_version=${2:?old version is required}
 new_version_file=${3:?new version output file is required}
+# advanced: a higher version, or the same version built from a new source (`revised`).
+# unchanged: exactly the baseline version.
 version_policy=${4:-advanced}
+# Baseline `package_source.sh` output; empty disables source-revision detection.
+old_source=${5-}
 
 if [[ "$version_policy" != "advanced" && "$version_policy" != "unchanged" ]]; then
   echo "Invalid package version policy: $version_policy" >&2
@@ -48,10 +52,23 @@ fi
 
 nix fmt -- --ci "$package_path"
 new_version=$(nix eval --raw ".#$package.version")
-version_state=$(.github/scripts/classify_version.sh "$old_version" "$new_version")
-if [[ "$version_state" != "$version_policy" || ( "$version_policy" == "unchanged" && "$new_version" != "$old_version" ) ]]; then
-  echo "Package version must be $version_policy: $old_version -> $new_version" >&2
-  exit 1
+new_source=
+if [[ -n "$old_source" ]]; then
+  new_source=$(.github/scripts/package_source.sh . "$package")
 fi
+version_state=$(.github/scripts/classify_version.sh "$old_version" "$new_version" "$old_source" "$new_source")
+case "$version_policy:$version_state" in
+  advanced:advanced | advanced:revised) ;;
+  unchanged:unchanged)
+    if [[ "$new_version" != "$old_version" ]]; then
+      echo "Package version must be $version_policy: $old_version -> $new_version" >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "Package version must be $version_policy: $old_version -> $new_version ($version_state)" >&2
+    exit 1
+    ;;
+esac
 
 printf '%s' "$new_version" > "$new_version_file"

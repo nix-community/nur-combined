@@ -137,6 +137,7 @@ jobs:
       - name: Record baseline
         run: |
           nix eval --raw ".#$PACKAGE.version" > "$RUNNER_TEMP/old-version"
+          .github/scripts/package_source.sh . "$PACKAGE" > "$RUNNER_TEMP/old-source"
           if ! nix eval --raw ".#$PACKAGE.meta.mainProgram" > "$RUNNER_TEMP/main-program" 2>/dev/null; then
             printf 'none' > "$RUNNER_TEMP/main-program"
           fi
@@ -182,9 +183,12 @@ jobs:
           new_version=$(nix eval --raw ".#$PACKAGE.version" 2> .ai-state/version-validation.log)
           exit_code=$?
           if [[ "$exit_code" == "0" ]]; then
+            new_source=$(.github/scripts/package_source.sh . "$PACKAGE" 2>> .ai-state/version-validation.log)
             state=$(.github/scripts/classify_version.sh \
               "$(cat "$RUNNER_TEMP/old-version")" \
               "$new_version" \
+              "$(cat "$RUNNER_TEMP/old-source")" \
+              "$new_source" \
               2>> .ai-state/version-validation.log)
             exit_code=$?
           fi
@@ -195,13 +199,15 @@ jobs:
           echo "state=$state" >> "$GITHUB_OUTPUT"
       - name: Validate deterministic structure
         id: deterministic
-        if: steps.version.outputs.state == 'advanced'
+        if: steps.version.outputs.state == 'advanced' || steps.version.outputs.state == 'revised'
         run: |
           set +e
           nix develop .# -c bash .github/scripts/validate_candidate_structure.sh \
             "$PACKAGE" \
             "$(cat "$RUNNER_TEMP/old-version")" \
             "$RUNNER_TEMP/new-version" \
+            advanced \
+            "$(cat "$RUNNER_TEMP/old-source")" \
             > .ai-state/deterministic-validation.log 2>&1
           exit_code=$?
           set -e
@@ -258,7 +264,9 @@ jobs:
             "$PACKAGE" \
             "$(cat "$RUNNER_TEMP/main-program")" \
             "$(cat "$RUNNER_TEMP/old-version")" \
-            "$RUNNER_TEMP/new-version"
+            "$RUNNER_TEMP/new-version" \
+            advanced \
+            "$(cat "$RUNNER_TEMP/old-source")"
       - name: Export candidate
         env:
           ROUTE: ${{ steps.route.outputs.route }}
@@ -294,6 +302,14 @@ jobs:
           git diff --cached --binary --full-index > "$RUNNER_TEMP/candidate/changes.patch"
           cp "$RUNNER_TEMP/old-version" "$RUNNER_TEMP/candidate/old-version"
           cp "$RUNNER_TEMP/new-version" "$RUNNER_TEMP/candidate/new-version"
+          # A validated candidate that keeps its version is a same-version source revision;
+          # record its short revision so the pull request title tells the two apart.
+          : > "$RUNNER_TEMP/candidate/new-revision"
+          if [[ "$(cat "$RUNNER_TEMP/old-version")" == "$(cat "$RUNNER_TEMP/new-version")" ]] \
+            && revision=$(nix eval --raw ".#$PACKAGE.src.rev" 2>/dev/null) \
+            && [[ "$revision" =~ ^[0-9a-f]{7,40}$ ]]; then
+            printf '%s' "${revision:0:7}" > "$RUNNER_TEMP/candidate/new-revision"
+          fi
           if ! nix eval --raw ".#$PACKAGE.meta.changelog" > "$RUNNER_TEMP/candidate/changelog" 2>/dev/null; then
             : > "$RUNNER_TEMP/candidate/changelog"
           fi
@@ -362,6 +378,15 @@ jobs:
             echo "Invalid candidate version metadata" >&2
             exit 1
           fi
+          new_revision=$(cat "$RUNNER_TEMP/candidate/new-revision")
+          if [[ -n "$new_revision" && ! "$new_revision" =~ ^[0-9a-f]{7}$ ]]; then
+            echo "Invalid candidate revision metadata" >&2
+            exit 1
+          fi
+          new_label=$new_version
+          if [[ -n "$new_revision" ]]; then
+            new_label="$new_version ($new_revision)"
+          fi
           origin=$(cat "$RUNNER_TEMP/candidate/origin")
           case "$origin" in
             deterministic)
@@ -394,7 +419,7 @@ jobs:
             exit 1
           fi
           {
-            printf "Automated update of \`%s\` from \`%s\` to \`%s\`.\n\n" "$PACKAGE" "$old_version" "$new_version"
+            printf "Automated update of \`%s\` from \`%s\` to \`%s\`.\n\n" "$PACKAGE" "$old_version" "$new_label"
             printf -- "- Origin: \`%s\`\n" "$origin_name"
             printf -- '- Validation: full required pull-request CI before merge or review\n'
             if [[ -n "$changelog" ]]; then
@@ -404,7 +429,7 @@ jobs:
           {
             echo "publish=true"
             echo "old_version=$old_version"
-            echo "new_version=$new_version"
+            echo "new_label=$new_label"
             echo "origin_label=$origin_label"
           } >> "$GITHUB_OUTPUT"
       - name: Generate publisher token
@@ -426,11 +451,11 @@ jobs:
           branch: bot/${{ matrix.package }}
           delete-branch: true
           add-paths: pkgs/${{ matrix.package }}
-          commit-message: "${{ matrix.package }}: ${{ steps.result.outputs.old_version }} -> ${{ steps.result.outputs.new_version }}"
+          commit-message: "${{ matrix.package }}: ${{ steps.result.outputs.old_version }} -> ${{ steps.result.outputs.new_label }}"
           committer: galactic-batter[bot] <304539431+galactic-batter[bot]@users.noreply.github.com>
           author: galactic-batter[bot] <304539431+galactic-batter[bot]@users.noreply.github.com>
           sign-commits: true
-          title: "${{ matrix.package }}: ${{ steps.result.outputs.old_version }} -> ${{ steps.result.outputs.new_version }}"
+          title: "${{ matrix.package }}: ${{ steps.result.outputs.old_version }} -> ${{ steps.result.outputs.new_label }}"
           body-path: ${{ runner.temp }}/pull-request-body.md
       - name: Synchronize automation labels
         if: steps.pull_request.outputs.pull-request-number != ''

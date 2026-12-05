@@ -20,7 +20,7 @@ if [[ "$updater_exit" != "0" ]]; then
   printf 'ai'
 elif [[ "$package_changes" == "false" || "$version_state" == "unchanged" ]]; then
   printf 'up-to-date'
-elif [[ "$version_state" == "advanced" && "$deterministic_exit" == "0" ]]; then
+elif [[ ( "$version_state" == "advanced" || "$version_state" == "revised" ) && "$deterministic_exit" == "0" ]]; then
   printf 'deterministic'
 else
   printf 'ai'

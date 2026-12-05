@@ -77,6 +77,7 @@ jobs:
         run: |
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
           nix eval --raw "$RUNNER_TEMP/base#$PACKAGE.version" > "$RUNNER_TEMP/old-version"
+          .github/scripts/package_source.sh "$RUNNER_TEMP/base" "$PACKAGE" > "$RUNNER_TEMP/old-source"
           if ! nix eval --raw "$RUNNER_TEMP/base#$PACKAGE.meta.mainProgram" > "$RUNNER_TEMP/main-program" 2>/dev/null; then
             printf 'none' > "$RUNNER_TEMP/main-program"
           fi
@@ -117,15 +118,19 @@ jobs:
             nix develop .# -c .github/scripts/validate_new_package.sh "$PACKAGE"
           else
             version_policy=advanced
+            old_source=$(cat "$RUNNER_TEMP/old-source")
             if [[ "$REPAIR_KIND" == "build-fix" ]]; then
               version_policy=unchanged
+              # A build fix may legitimately re-pin a source hash without upgrading.
+              old_source=
             fi
             nix develop .# -c .github/scripts/validate_candidate.sh \
               "$PACKAGE" \
               "$(cat "$RUNNER_TEMP/main-program")" \
               "$(cat "$RUNNER_TEMP/old-version")" \
               "$RUNNER_TEMP/new-version" \
-              "$version_policy"
+              "$version_policy" \
+              "$old_source"
           fi
           git add -A -- "pkgs/$PACKAGE"
           git diff --cached --check
