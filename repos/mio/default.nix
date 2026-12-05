@@ -168,6 +168,7 @@ else
               pkgs.symlinkJoin {
                 name = "pkgscache";
                 paths = with self; [
+                  notepad-plus-plus-raven
                   #newpipe
                   cb
                   beammp-launcher
