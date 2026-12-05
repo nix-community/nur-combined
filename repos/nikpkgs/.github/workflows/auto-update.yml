@@ -40,7 +40,7 @@ jobs:
             experimental-features = nix-command flakes ca-derivations
             extra-experimental-features = nix-command flakes ca-derivations
             access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-            extra-platforms = i686-linux aarch64-linux arm-linux
+            extra-platforms = i686-linux arm-linux
             log-lines = 25
 
       - name: Set nix daemon tmpdir path

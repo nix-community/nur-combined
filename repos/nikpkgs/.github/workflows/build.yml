@@ -13,34 +13,53 @@ on:
 jobs:
   tests:
     strategy:
+      fail-fast: false
       matrix:
-        # Set this to notify the global nur package registry that changes are
-        # available.
+        # Nix builds for the host platform by default, so `runner` MUST match
+        # `system`: an aarch64-linux build only happens on an arm64 runner.
+        # `ubuntu-24.04-arm` is GitHub's native arm64 runner (free for public
+        # repos), so no QEMU emulation is needed.
         #
-        # The repo name as used in
-        # https://github.com/nix-community/NUR/blob/master/repos.json
-        nurRepo:
-          - "https://github.com/nikp123/nur-packages"
-        # Set this to cache your build results in cachix for faster builds
-        # in CI and for everyone who uses your cache.
-        #
-        # Format: Your cachix cache host name without the ".cachix.org" suffix.
-        # Example: mycache (for mycache.cachix.org)
-        #
-        # For this to work, you also need to set the CACHIX_SIGNING_KEY or
-        # CACHIX_AUTH_TOKEN secret in your repository secrets settings in
-        # Github found at
-        # https://github.com/<your_githubname>/nur-packages/settings/secrets
-        system:
-          - x86_64-linux
-          - aarch64-linux
-        cachixName:
-          - nikpkgs
-        nixPath:
-          - nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz
-          - nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
-          - nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz
-    runs-on: ubuntu-latest
+        # `nixPath` selects the channel that `<nixpkgs>` points at for the
+        # evaluation check below.
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-latest
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz
+          - system: x86_64-linux
+            runner: ubuntu-latest
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
+          - system: x86_64-linux
+            runner: ubuntu-latest
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+            nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz
+    runs-on: ${{ matrix.runner }}
+    env:
+      # Set this to notify the global nur package registry that changes are
+      # available.
+      #
+      # The repo name as used in
+      # https://github.com/nix-community/NUR/blob/master/repos.json
+      NUR_REPO: "https://github.com/nikp123/nur-packages"
+      # Set this to cache your build results in cachix for faster builds
+      # in CI and for everyone who uses your cache.
+      #
+      # Format: Your cachix cache host name without the ".cachix.org" suffix.
+      # Example: mycache (for mycache.cachix.org)
+      #
+      # For this to work, you also need to set the CACHIX_SIGNING_KEY or
+      # CACHIX_AUTH_TOKEN secret in your repository secrets settings in
+      # Github found at
+      # https://github.com/<your_githubname>/nur-packages/settings/secrets
+      CACHIX_NAME: nikpkgs
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
@@ -51,15 +70,14 @@ jobs:
         extra_nix_config: |
           experimental-features = nix-command flakes
           access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-          extra-platforms = i686-linux aarch64-linux arm-linux
     - name: Show nixpkgs version
       run: nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
     - name: Setup cachix
       uses: cachix/cachix-action@v17
       # Don't replace <YOUR_CACHIX_NAME> here!
-      if: ${{ matrix.cachixName != '<YOUR_CACHIX_NAME>' }}
+      if: ${{ env.CACHIX_NAME != '<YOUR_CACHIX_NAME>' }}
       with:
-        name: ${{ matrix.cachixName }}
+        name: ${{ env.CACHIX_NAME }}
         authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
     - name: Check evaluation
       run: |
@@ -71,11 +89,11 @@ jobs:
           -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
           -I $PWD
     - name: Build nix packages
-      run: nix shell -f '<nixpkgs>' nix-build-uncached -c nix-build-uncached ci.nix -A cacheOutputs
+      run: nix build ".#checks.${{ matrix.system }}.packages"
     - name: Trigger NUR update
       # Don't replace <YOUR_REPO_NAME> here!
-      if: ${{ matrix.nurRepo != '<YOUR_REPO_NAME>' }}
-      run: curl -XPOST "https://nur-update.nix-community.org/update?repo=${{ matrix.nurRepo }}"
+      if: ${{ env.NUR_REPO != '<YOUR_REPO_NAME>' }}
+      run: curl -XPOST "https://nur-update.nix-community.org/update?repo=${{ env.NUR_REPO }}"
 
   notify:
     name: Notify failed build
