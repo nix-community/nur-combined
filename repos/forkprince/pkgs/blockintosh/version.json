@@ -1,0 +1,14 @@
+{
+  "name": "Blockintosh",
+  "source": {
+    "type": "api",
+    "url": "https://api.github.com/repos/multision/blockintosh-releases/releases",
+    "version_path": "[0].tag_name",
+    "url_path": "[0].assets.find(a => a.name.endsWith('.zip')).browser_download_url"
+  },
+  "version": "0.7.0-beta.84",
+  "asset": {
+    "url": "https://github.com/multision/blockintosh-releases/releases/download/v0.7.0-beta.84/Blockintosh-0.7.0-build84.zip",
+    "hash": "sha256-a56oAc5iVFdVggEU5tgpjzdL7ij4fOTc0tK7IrrHPXU="
+  }
+}

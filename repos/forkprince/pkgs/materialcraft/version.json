@@ -1,0 +1,24 @@
+{
+  "name": "MaterialCraft",
+  "source": {
+    "type": "github-release",
+    "repo": "storytold/materialcraft",
+    "skip_prerelease": true,
+    "tag_prefix": "v"
+  },
+  "version": "0.4.1",
+  "platforms": {
+    "aarch64-darwin": {
+      "file": "materialcraft-{version}-macos-universal.dmg",
+      "hash": "sha256-Ts4Zd6wh8DSxCsPnUclzSb8rhehDJGTXcUouC9A1Q+w="
+    },
+    "x86_64-linux": {
+      "file": "materialcraft-{version}-linux-x86_64.AppImage",
+      "hash": "sha256-1R++QDSoIgR0UHIi9k2AHiZknIEzs+e0WPPpdYwItqE="
+    },
+    "aarch64-linux": {
+      "file": "materialcraft-{version}-linux-aarch64.AppImage",
+      "hash": "sha256-qBdguCuhGGZaWQE/tJVJxLmFFHgzdSDA7m7++EKS+ZQ="
+    }
+  }
+}

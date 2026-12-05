@@ -1,0 +1,24 @@
+{
+  "name": "AniCraft",
+  "source": {
+    "type": "github-release",
+    "repo": "storytold/anicraft",
+    "skip_prerelease": true,
+    "tag_prefix": "v"
+  },
+  "version": "0.3.0",
+  "platforms": {
+    "aarch64-darwin": {
+      "file": "anicraft-{version}-macos-universal.dmg",
+      "hash": "sha256-T0n5oqGdfvhwxtGPMEP+6QgBMiIH4ZkJTeuR10glgk4="
+    },
+    "x86_64-linux": {
+      "file": "anicraft-{version}-linux-x86_64.AppImage",
+      "hash": "sha256-L27QHg5P+hfF13EieDYRPgMjqAbuCn2L41MKAAMiyRE="
+    },
+    "aarch64-linux": {
+      "file": "anicraft-{version}-linux-aarch64.AppImage",
+      "hash": "sha256-1oLvXrRmUcLZqmw0FuS294ojCQ1nMsXiahocOObeRsM="
+    }
+  }
+}

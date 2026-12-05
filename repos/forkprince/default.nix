@@ -39,8 +39,10 @@
     beeper-nightly = lib.callPackage ./pkgs/beeper-nightly {};
     app-librescore = lib.callPackage ./pkgs/app-librescore {};
     wiiudownloader = lib.callPackage ./pkgs/wiiudownloader {};
+    materialcraft = lib.callPackage ./pkgs/materialcraft {};
     elixiroffice = lib.callPackage ./pkgs/elixiroffice {};
     sms-launcher = lib.callPackage ./pkgs/sms-launcher {};
+    texturecraft = lib.callPackage ./pkgs/texturecraft {};
     ab-download-manager = lib.callPackage ./pkgs/abdm {};
     osu-tachyon = lib.callPackage ./pkgs/osu-tachyon {};
     openchamber = lib.callPackage ./pkgs/openchamber {};
@@ -56,6 +58,7 @@
     genoffice = lib.callPackage ./pkgs/genoffice {};
     opentubex = lib.callPackage ./pkgs/opentubex {};
     spotifast = lib.callPackage ./pkgs/spotifast {};
+    anicraft = lib.callPackage ./pkgs/anicraft {};
     ladybird = lib.callPackage ./pkgs/ladybird {};
     gitcraft = lib.callPackage ./pkgs/gitcraft {};
     equicord = lib.callPackage ./pkgs/equicord {};
@@ -102,6 +105,7 @@
     pearcleaner = lib.callPackage ./pkgs/pearcleaner {};
     supercharge = lib.callPackage ./pkgs/supercharge {};
     removemacai = lib.callPackage ./pkgs/removemacai {};
+    blockintosh = lib.callPackage ./pkgs/blockintosh {};
     compositor = lib.callPackage ./pkgs/compositor {};
     cot-editor = lib.callPackage ./pkgs/cot-editor {};
     screendrop = lib.callPackage ./pkgs/screendrop {};

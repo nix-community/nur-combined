@@ -23,6 +23,7 @@ This repository contains three types of packages:
 | [`ab-download-manager`](pkgs/abdm/default.nix) | [ab-download-manager](https://abdownloadmanager.com/), a Download Manager that speeds up your downloads |
 | [`achico`](pkgs/achico/default.nix) | [achico](https://github.com/nuance-dev/achico/), minimal free macOS local file compressor app |
 | [`altersend`](pkgs/altersend/default.nix) | [altersend](https://altersend.com), send files directly between devices over the internet - no cloud storage, no size limits |
+| [`anicraft`](pkgs/anicraft/default.nix) | [anicraft](https://getartcraft.com/apps/anicraft), 2D animation editor |
 | [`app-librescore`](pkgs/app-librescore/default.nix) | [app-librescore](https://github.com/LibreScore/app-librescore), app to download sheet music |
 | [`armsx2`](pkgs/armsx2/default.nix) | [armsx2](https://armsx2.net), playstation 2 Emulator for ARM64 Platforms |
 | [`astris`](pkgs/astris/default.nix) | [astris](https://codeberg.org/V380-Ori/Astris.Binaries), nintendo Switch emulator for Apple silicon Macs |
@@ -30,6 +31,7 @@ This repository contains three types of packages:
 | [`beswitched`](pkgs/beswitched/default.nix) | [beswitched](https://gitlab.com/dubiusfafa/beswitched-releases), native macOS Switch emulation app with cross-core saves and cloud backup |
 | [`betteraudio`](pkgs/betteraudio/default.nix) | [betteraudio](https://betteraudio.pro/), one menu bar app. Every audio control macOS forgot to ship. |
 | [`blip`](pkgs/blip/default.nix) | [blip](https://blip.net/), send any size file between devices |
+| [`blockintosh`](pkgs/blockintosh/default.nix) | [blockintosh](https://blockintosh.multision.dev/), native macOS launcher for Minecraft Bedrock Edition |
 | [`bluebubbles-server`](pkgs/bluebubbles-server/default.nix) | [bluebubbles-server](https://github.com/BlueBubblesApp/bluebubbles-server), server for forwarding iMessages to clients within the BlueBubbles App ecosystem |
 | [`boxtron-bin`](pkgs/boxtron-bin/default.nix) | [boxtron-bin](https://github.com/dreamer/boxtron), steam Play compatibility tool to run DOS games using native Linux DOSBox (This is intended for use in the `programs.steam.extraCompatPackages` option only.) |
 | [`brisk`](pkgs/brisk/default.nix) | [brisk](https://github.com/BrisklyDev/brisk), ultra-fast, modern download manager for desktop |
@@ -100,6 +102,7 @@ This repository contains three types of packages:
 | [`macpacker`](pkgs/macpacker/default.nix) | [macpacker](https://github.com/sarensw/MacPacker), archive creator and extractor for macOS |
 | [`macsai`](pkgs/macsai/default.nix) | [MacSai](https://github.com/iliyami/MacSai), open-source Mac cleaner, optimizer, and malware scanner |
 | [`macusb`](pkgs/macusb/default.nix) | [macusb](https://macusb.app/), the all-in-one bootable USB creator for Mac |
+| [`materialcraft`](pkgs/materialcraft/default.nix) | [materialcraft](https://getartcraft.com/apps/materialcraft), node-based material designer |
 | [`mcman`](pkgs/mcman/default.nix) | [mcman](https://github.com/deniz-blue/mcman), powerful Minecraft Server Manager CLI |
 | [`mcpelauncher-swift`](pkgs/mcpelauncher-swift/default.nix) | [mcpelauncher-swift](https://github.com/hugonote/mcpelauncher-swift), native SwiftUI launcher for Minecraft Bedrock on macOS |
 | [`micro`](pkgs/micro/default.nix) | micro |
@@ -181,6 +184,7 @@ This repository contains three types of packages:
 | [`sysbar`](pkgs/sysbar/default.nix) | [sysbar](https://github.com/System64fumo/sysbar), modular status bar for Wayland written in gtkmm4 |
 | [`syslock`](pkgs/syslock/default.nix) | [syslock](https://github.com/System64fumo/syslock), simple screen locker for Wayland written in gtkmm4 |
 | [`tenacity`](pkgs/tenacity/default.nix) | [tenacity](https://tenacityaudio.org/), deprecated, use tenacity from nixpkgs 26.11 or unstable instead |
+| [`texturecraft`](pkgs/texturecraft/default.nix) | [texturecraft](https://getartcraft.com/apps/texturecraft), 3D texture painting workflow |
 | [`tiny-rdm`](pkgs/tiny-rdm/default.nix) | [tiny-rdm](https://github.com/tiny-craft/tiny-rdm), modern, colorful, super lightweight Redis GUI client |
 | [`tinywiibackupmanager`](pkgs/tinywiibackupmanager/default.nix) | [tinywiibackupmanager](https://github.com/mq1/TinyWiiBackupManager), a tiny game backup and homebrew app manager for the Wii |
 | [`transit`](pkgs/transit/default.nix) | [transit](https://github.com/transit-audio/transit), a free, open-source digital audio workstation (DAW) written in Rust |

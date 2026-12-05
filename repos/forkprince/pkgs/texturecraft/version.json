@@ -1,0 +1,24 @@
+{
+  "name": "TextureCraft",
+  "source": {
+    "type": "github-release",
+    "repo": "storytold/texturecraft",
+    "skip_prerelease": true,
+    "tag_prefix": "v"
+  },
+  "version": "0.6.1",
+  "platforms": {
+    "aarch64-darwin": {
+      "file": "texturecraft-{version}-macos-universal.dmg",
+      "hash": "sha256-WBtRlkuBK1F/gvrcGHbL+irrmjmRNzZvp0Abkr1r3S0="
+    },
+    "x86_64-linux": {
+      "file": "texturecraft-{version}-linux-x86_64.AppImage",
+      "hash": "sha256-kEdgAW/TdL8J/RtKPIQBy8fmvDy8DUQn43S5v4ExbKY="
+    },
+    "aarch64-linux": {
+      "file": "texturecraft-{version}-linux-aarch64.AppImage",
+      "hash": "sha256-MDzMTMR9uMT3KhwVeNnC99VziiskM+fUbkelgn+VHX8="
+    }
+  }
+}
