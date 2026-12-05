@@ -1,14 +1,21 @@
 {
   lib,
+  config,
+  stdenv,
   buildNpmPackage,
   importNpmLock,
   nodejs,
   onnxruntime-node,
   piBundleHook,
+  cudaSupport ? config.cudaSupport,
 
   sources,
   source ? sources.magic-context,
 }:
+
+assert lib.assertMsg (
+  cudaSupport -> stdenv.hostPlatform.isLinux
+) "pi-magic-context: CUDA support is only available on Linux";
 
 let
   # Bun gives bundled CommonJS modules a `require`; esbuild needs it injected.
@@ -23,6 +30,8 @@ buildNpmPackage (finalAttrs: {
 
   patches = [
     source.artifacts."npm-workspace.patch"
+  ]
+  ++ lib.optionals cudaSupport [
     # Uses CUDA for native embeddings when the linked onnxruntime has it.
     ./native-cuda-device.patch
   ];
@@ -75,7 +84,7 @@ buildNpmPackage (finalAttrs: {
     cp -r packages/pi-plugin/{package.json,dist} $out/lib/${finalAttrs.pname}/
     # Both runtimes are resolved next to the bundle: native from the Nixpkgs
     # onnxruntime, and WASM as the fallback and for `local_runtime: "wasm"`.
-    ln -s ${onnxruntime-node}/lib/node_modules/onnxruntime-node $out/lib/${finalAttrs.pname}/node_modules/
+    ln -s ${finalAttrs.passthru.onnxruntime-node}/lib/node_modules/onnxruntime-node $out/lib/${finalAttrs.pname}/node_modules/
     cp -r node_modules/onnxruntime-web $out/lib/${finalAttrs.pname}/node_modules/
     # Node uses the CPU WASM backend only; drop source maps, sources, and the
     # browser and GPU/JSPI variants (about 120M of the 125M dist).
@@ -134,6 +143,15 @@ buildNpmPackage (finalAttrs: {
   '';
 
   disallowedReferences = [ nodejs ];
+
+  passthru = {
+    inherit cudaSupport;
+    onnxruntime-node =
+      if cudaSupport == onnxruntime-node.cudaSupport then
+        onnxruntime-node
+      else
+        onnxruntime-node.override { inherit cudaSupport; };
+  };
 
   meta = {
     description = "Magic Context extension for the Pi coding agent: cross-session memory and context management";

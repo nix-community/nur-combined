@@ -5,25 +5,26 @@
   esbuild,
   nodejs,
   onnxruntime,
+  cudaSupport ? onnxruntime.cudaSupport,
 
   sources,
 }:
 
-let
-  inherit (stdenv.hostPlatform) node;
-  bindingDir = "bin/napi-v6/${node.platform}/${node.arch}";
-in
+assert lib.assertMsg (
+  cudaSupport -> stdenv.hostPlatform.isLinux
+) "onnxruntime-node: CUDA support is only available on Linux";
+
 stdenv.mkDerivation (finalAttrs: {
   pname = "onnxruntime-node";
-  inherit (onnxruntime) version;
+  inherit (finalAttrs.passthru.onnxruntime) version;
   __structuredAttrs = true;
   strictDeps = true;
 
   srcs = [
-    onnxruntime.src
+    finalAttrs.passthru.onnxruntime.src
     sources.node-addon-api.src
   ];
-  sourceRoot = onnxruntime.src.name;
+  sourceRoot = finalAttrs.passthru.onnxruntime.src.name;
 
   # The binding's CMakeLists includes node-addon-api from js/node/node_modules.
   postUnpack = ''
@@ -36,16 +37,16 @@ stdenv.mkDerivation (finalAttrs: {
     esbuild
     nodejs
   ];
-  buildInputs = [ onnxruntime ];
+  buildInputs = [ finalAttrs.passthru.onnxruntime ];
 
   # Built without cmake-js, which would download Node headers.
   cmakeDir = "../js/node";
   cmakeFlags = [
     (lib.cmakeFeature "CMAKE_JS_INC" "${nodejs}/include/node")
-    (lib.cmakeFeature "NODE_ARCH" node.arch)
+    (lib.cmakeFeature "NODE_ARCH" stdenv.hostPlatform.node.arch)
     (lib.cmakeFeature "napi_build_version" "6")
-    (lib.cmakeFeature "ONNXRUNTIME_BUILD_DIR" "${lib.getLib onnxruntime}/lib")
-    (lib.cmakeBool "USE_CUDA" onnxruntime.cudaSupport)
+    (lib.cmakeFeature "ONNXRUNTIME_BUILD_DIR" "${lib.getLib finalAttrs.passthru.onnxruntime}/lib")
+    (lib.cmakeBool "USE_CUDA" cudaSupport)
   ]
   ++ lib.optionals stdenv.hostPlatform.isDarwin [
     (lib.cmakeFeature "CMAKE_SHARED_LINKER_FLAGS" "-undefined dynamic_lookup")
@@ -62,13 +63,14 @@ stdenv.mkDerivation (finalAttrs: {
 
     pkg=$out/lib/node_modules/onnxruntime-node
     common=$pkg/node_modules/onnxruntime-common
+    bindingDir=bin/napi-v6/${stdenv.hostPlatform.node.platform}/${stdenv.hostPlatform.node.arch}
     mkdir -p $pkg $common
     cp -r dist/node $pkg/dist
     cp -r dist/common $common/dist
-    install -Dm755 -t $pkg/${bindingDir} ../js/node/${bindingDir}/onnxruntime_binding.node
+    install -Dm755 -t $pkg/$bindingDir ../js/node/$bindingDir/onnxruntime_binding.node
     # The binding finds the runtime and provider plugins next to itself ($ORIGIN / @loader_path).
-    for lib in ${lib.getLib onnxruntime}/lib/libonnxruntime*${stdenv.hostPlatform.extensions.sharedLibrary}*; do
-      ln -s "$lib" $pkg/${bindingDir}/
+    for lib in ${lib.getLib finalAttrs.passthru.onnxruntime}/lib/libonnxruntime*${stdenv.hostPlatform.extensions.sharedLibrary}*; do
+      ln -s "$lib" $pkg/$bindingDir/
     done
     echo '{"name": "onnxruntime-node", "version": "${finalAttrs.version}", "main": "dist/index.js"}' > $pkg/package.json
     echo '{"name": "onnxruntime-common", "version": "${finalAttrs.version}", "main": "dist/index.js"}' > $common/package.json
@@ -88,6 +90,15 @@ stdenv.mkDerivation (finalAttrs: {
   '';
 
   disallowedReferences = [ nodejs ];
+
+  passthru = {
+    inherit cudaSupport;
+    onnxruntime =
+      if cudaSupport == onnxruntime.cudaSupport then
+        onnxruntime
+      else
+        onnxruntime.override { inherit cudaSupport; };
+  };
 
   meta = {
     description = "ONNX Runtime Node.js binding linked against the Nixpkgs onnxruntime";
