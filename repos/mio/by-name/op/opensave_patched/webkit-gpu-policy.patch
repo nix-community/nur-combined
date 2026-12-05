@@ -8,7 +8,7 @@
 +			// ON_DEMAND is deprecated in current WebKitGTK and is documented
 +			// there as equivalent to ALWAYS. Asking for it logs a warning on
 +			// every launch, so request the non-deprecated policy instead.
-+			WebviewGpuPolicy:    linux.WebviewGpuPolicyAlways,
++			WebviewGpuPolicy: linux.WebviewGpuPolicyAlways,
  		},
  	})
  	if err != nil {
