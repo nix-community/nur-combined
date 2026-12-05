@@ -16,12 +16,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "dsp56300";
-  version = "2.2.29";
+  version = "2.2.30";
   src = fetchFromGitHub {
     owner = "dsp56300";
     repo = "gearmulator";
     rev = finalAttrs.version;
-    hash = "sha256-KlVLkOdXwZk6tmiLpOU3Go2KsKrFxY9MrZm2DNHCvLw=";
+    hash = "sha256-DOOotwOmcxNuEj7R/wUyI8BosWuYO8jyDNaSzXmi+3I=";
     fetchSubmodules = true;
   };
 

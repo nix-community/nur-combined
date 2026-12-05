@@ -3,11 +3,11 @@
     "cache-nix-action": {
       "flake": false,
       "locked": {
-        "lastModified": 1795592097,
-        "narHash": "sha256-iricnkPwHmO4de5DOq/BvO0uR35iVGB2I/N9XNvF2iU=",
+        "lastModified": 1796479158,
+        "narHash": "sha256-Bj5IxEg+3javfv3/7vKypAjwtf4UgfaBJEA4XQO650Q=",
         "owner": "nix-community",
         "repo": "cache-nix-action",
-        "rev": "38809bb8d0300b1815b1738134eb7398ff2c8657",
+        "rev": "f1af45f2742349c0407cf9ee3c10bb4a199e5613",
         "type": "github"
       },
       "original": {
