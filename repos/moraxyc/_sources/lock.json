@@ -93,6 +93,19 @@
       },
       "fingerprint": "sha256-u0VFI0su0LMZbAm1oXbugUs9wzhi3q6e3r1WUY7SWd0="
     },
+    "antigravity-cli": {
+      "version": "1.5.26",
+      "rawVersion": "1.5.26",
+      "src": {
+        "fetcher": "url",
+        "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.26/manifest.json",
+        "hash": "sha256-DC3QMWcgohkJfAoQuMsG5hAPO0mrY1+VMkmVNBEX5D0="
+      },
+      "artifacts": {
+        "manifest.json": "antigravity-cli/manifest.json"
+      },
+      "fingerprint": "sha256-qWFUgISmjkFrlqhtzY5Qe/mu4uGcgzPYGAjhhpuC5W0="
+    },
     "arcmd": {
       "version": "0.6.1",
       "rawVersion": "v0.6.1",
@@ -1453,15 +1466,15 @@
       "fingerprint": "sha256-2YVZK9SaKstbB8g+Fzhd3oIQeuoEzz5l9AUGzESdLWE="
     },
     "self-cliproxy-antigravity": {
-      "version": "0.7.1-unstable-2026-12-03",
-      "rawVersion": "15a98e813a2fd59f8da796f5176262849900576a",
-      "date": "2026-12-03",
+      "version": "0.8.0-unstable-2026-12-05",
+      "rawVersion": "93a04542e68aa3db9cbc4447c93efcc618889ac1",
+      "date": "2026-12-05",
       "src": {
         "fetcher": "github",
         "owner": "Moraxyc",
         "repo": "cliproxy-antigravity",
-        "rev": "15a98e813a2fd59f8da796f5176262849900576a",
-        "hash": "sha256-qsJXCA9jvphBqPip80izRsqqKgyVZ7bpS3fJgqHWY3k="
+        "rev": "93a04542e68aa3db9cbc4447c93efcc618889ac1",
+        "hash": "sha256-egJ/CPozU497EXLsTlQhTwG69aYVoe3ihuLTrrQ1w20="
       },
       "derived": {
         "vendorHash": {

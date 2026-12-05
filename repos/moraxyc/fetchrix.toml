@@ -52,6 +52,13 @@ fetch = { type = "github", repo = "badrisnarayanan/antigravity-claude-proxy", re
 kind = "npm-deps"
 strategy = "lockfile"
 
+[packages.antigravity-cli]
+version = { source = "regex", url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/latest", regex = "([0-9]+(?:\\.[0-9]+)+)" }
+fetch = { type = "url", url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/{version}/manifest.json" }
+
+[packages.antigravity-cli.prepare]
+artifacts."manifest.json" = { type = "json" }
+
 [packages.arcmd]
 version = { source = "github-release", repo = "Ciao1019/ArcMD" }
 transform = ["strip-v"]
