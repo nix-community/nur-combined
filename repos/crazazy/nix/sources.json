@@ -29,10 +29,10 @@
         "homepage": "",
         "owner": "unknownshadow200",
         "repo": "classicube",
-        "rev": "788de4fd2c6872960c9ec0320510e83ef1b5bb91",
-        "sha256": "0r36v2lxq0gwvaigmmx8916hqnyjc7sij2m7n1x0kflwqsd5js21",
+        "rev": "ed047e7f1bb79f7fed197028dc0ebe8b72cd7a64",
+        "sha256": "08s2k5a4014m9nzbj1nwymkbkxmgyx1c65v4vl18sj1xag2qbz99",
         "type": "tarball",
-        "url": "https://github.com/unknownshadow200/classicube/archive/788de4fd2c6872960c9ec0320510e83ef1b5bb91.tar.gz",
+        "url": "https://github.com/unknownshadow200/classicube/archive/ed047e7f1bb79f7fed197028dc0ebe8b72cd7a64.tar.gz",
         "url_template": "https://github.com/<owner>/<repo>/archive/<rev>.tar.gz"
     },
     "dream2nix": {
@@ -54,10 +54,10 @@
         "homepage": "",
         "owner": "mattn",
         "repo": "efm-langserver",
-        "rev": "4461266715453ee6f4d3e22a7a51ab4ea0f85a30",
-        "sha256": "1v6z7zl80qm9jcv3w793j7g55x7mmp6bph8ag3ixiq1v8xab0rcc",
+        "rev": "b27c201a4a94c79529f9a5be35876f733f6d5b72",
+        "sha256": "0wy68pqkhlakf60i4rqgd6ps3rswqq1wczqn61zjw5339n5pdis2",
         "type": "tarball",
-        "url": "https://github.com/mattn/efm-langserver/archive/4461266715453ee6f4d3e22a7a51ab4ea0f85a30.tar.gz",
+        "url": "https://github.com/mattn/efm-langserver/archive/b27c201a4a94c79529f9a5be35876f733f6d5b72.tar.gz",
         "url_template": "https://github.com/<owner>/<repo>/archive/<rev>.tar.gz"
     },
     "emacs": {
@@ -116,10 +116,10 @@
         "homepage": "https://rycee.gitlab.io/home-manager/",
         "owner": "rycee",
         "repo": "home-manager",
-        "rev": "5f5abf5eb8de62d954232f3797b5bf4505656b91",
-        "sha256": "0r3fngivc915bll5w8j16f1r2xf12091vjk5m2zg54h47pdfrn2i",
+        "rev": "40c962e04f1b4b9cc9d3c2cbffd353671569e064",
+        "sha256": "0q4lwcf0imixzg6n3wjc3gwl7bbg94ks2hl1krxlmhrs1n5n0dan",
         "type": "tarball",
-        "url": "https://github.com/rycee/home-manager/archive/5f5abf5eb8de62d954232f3797b5bf4505656b91.tar.gz",
+        "url": "https://github.com/rycee/home-manager/archive/40c962e04f1b4b9cc9d3c2cbffd353671569e064.tar.gz",
         "url_template": "https://github.com/<owner>/<repo>/archive/<rev>.tar.gz"
     },
     "impermanence": {
@@ -192,10 +192,10 @@
         "homepage": "",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
-        "sha256": "0fm3lxj743j3ksdhs31lb2sn9bkix3kvam2qb4hc8ipr2yzmbxbz",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "sha256": "0ansxaygwmb5mbqp52ljnzpb82sg54jl8z5vvjfa9ba62l50yqrz",
         "type": "tarball",
-        "url": "https://github.com/nixos/nixpkgs/archive/2786a2a72088ecf32aea5b3ec52099e6a7cff78f.tar.gz",
+        "url": "https://github.com/nixos/nixpkgs/archive/c555305170f8bdcc9d420912c04cdf3d6d61d08c.tar.gz",
         "url_template": "https://github.com/<owner>/<repo>/archive/<rev>.tar.gz"
     },
     "nixvim": {
@@ -205,10 +205,10 @@
         "homepage": "https://pta2002.github.io/nixvim",
         "owner": "pta2002",
         "repo": "nixvim",
-        "rev": "b67578f451bd779e79ec42f8153a403421a4b266",
-        "sha256": "0qp7ip2lydq7aipca4s746pgrwyk8sx6w3cpyrblrzamdp5ggpfm",
+        "rev": "070b345db450ac19f7da2c2782c4af59740d5872",
+        "sha256": "1zd7ycg7yjz1snbf3nawrm9bwwvp5zs2mvrh6v8rxxkbk1b1i8af",
         "type": "tarball",
-        "url": "https://github.com/pta2002/nixvim/archive/b67578f451bd779e79ec42f8153a403421a4b266.tar.gz",
+        "url": "https://github.com/pta2002/nixvim/archive/070b345db450ac19f7da2c2782c4af59740d5872.tar.gz",
         "url_template": "https://github.com/<owner>/<repo>/archive/<rev>.tar.gz"
     }
 }
