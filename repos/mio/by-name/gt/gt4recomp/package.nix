@@ -7,6 +7,7 @@
   clang,
   coreutils,
   ninja,
+  bashInteractive,
   SDL2,
   libx11,
   vulkan-loader,
@@ -61,6 +62,7 @@ stdenv.mkDerivation {
   src = source;
 
   nativeBuildInputs = [
+    bashInteractive
     clang
     cmake
     coreutils
@@ -77,6 +79,10 @@ stdenv.mkDerivation {
 
   dontConfigure = true;
 
+  prePatch = ''
+    export PATH="${bashInteractive}/bin:$PATH"
+  '';
+
   postPatch = ''
     patchShebangs scripts
   '';
@@ -92,7 +98,7 @@ stdenv.mkDerivation {
     cd "$NIX_BUILD_TOP/$sourceRoot"
     test -x scripts/port.sh
     export CXX=${clang}/bin/clang++
-    ./scripts/port.sh gt4 ${lib.escapeShellArg (toString image)} --native-only --no-explore
+    ./scripts/port.sh gt4 ${lib.escapeShellArg (toString image)} --native-only
     runHook postBuild
   '';
 
