@@ -1324,29 +1324,6 @@
         platforms = platforms.all;
       };
     };
-    "bilisponsorblock" = buildMozillaXpiAddon {
-      pname = "bilisponsorblock";
-      version = "0.18.0";
-      addonId = "{f10c197e-c2a4-43b6-a982-7e186f7c63d9}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5320668/bilisponsorblock-0.18.0.xpi";
-      sha256 = "3398387fbe221d923b47c82eb25cfbc314f9db988f8aac18a8e5f942e7c547d3";
-      meta = with lib;
-      {
-        homepage = "https://www.bsbsb.top";
-        description = "恰饭？桌子都给你掀了(/= _ =)/~┴┴   带你精准空降到恰饭结束或者高能时刻，自动跳过视频中的赞助广告、订阅提醒等片段。你也可以亲自标记视频中的广告并上传，所有人都会从您的贡献中受益。";
-        license = licenses.gpl3;
-        mozPermissions = [
-          "storage"
-          "scripting"
-          "https://*.bilibili.com/*"
-          "http://*.bsbsb.top/*"
-          "https://*.bsbsb.top/*"
-          "https://www.bsbsb.xyz/*"
-          "http://103.236.70.57/*"
-        ];
-        platforms = platforms.all;
-      };
-    };
     "binnen-i-be-gone" = buildMozillaXpiAddon {
       pname = "binnen-i-be-gone";
       version = "3.1.1";
@@ -1552,10 +1529,10 @@
     };
     "bramble" = buildMozillaXpiAddon {
       pname = "bramble";
-      version = "1.44.0";
+      version = "1.44.1";
       addonId = "firefox@bramble.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5350720/bramble-1.44.0.xpi";
-      sha256 = "daded636f3b7de464ce74ae30df2aaae576b95247843dce558a396842b4fa8c7";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5350975/bramble-1.44.1.xpi";
+      sha256 = "30c784c18f1d55b48497c541adfeb156ef71e4743abe5307fbef0816a67abbb5";
       meta = with lib;
       {
         homepage = "https://bramble.sh";
@@ -1816,10 +1793,10 @@
     };
     "cardpointers-x" = buildMozillaXpiAddon {
       pname = "cardpointers-x";
-      version = "8.1.6";
+      version = "8.1.7";
       addonId = "firefox@cardpointers.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5326585/cardpointers_x-8.1.6.xpi";
-      sha256 = "a421f707b54ebef45be00671c3f1a0db40becc121ac9be60776bc707b60867b6";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5354578/cardpointers_x-8.1.7.xpi";
+      sha256 = "c9c0f3e4d1f081ea3dd820de4c795c88dc7e6f936d43a647e9ca3e5e02f9f9ce";
       meta = with lib;
       {
         homepage = "https://cardpointers.com/";
@@ -3368,14 +3345,14 @@
     };
     "dictionaries" = buildMozillaXpiAddon {
       pname = "dictionaries";
-      version = "10.0.0";
+      version = "10.1.0";
       addonId = "revir.qing@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5325572/dictionaries-10.0.0.xpi";
-      sha256 = "f8e9923cf985a649a89fc877c810c7add798e90788f60dc5f82e0a87ca765f67";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5354517/dictionaries-10.1.0.xpi";
+      sha256 = "dbd5800107b4396d690bf419406f4097b2b3c1ffe178e713f1736fee32556310";
       meta = with lib;
       {
         homepage = "https://dictionariez.pnl.dev";
-        description = "A customizable dictionary extension that supports double-click lookups in 20+ languages, hundreds of dictionaries, select any text to speech and anki integration.";
+        description = "A customizable dictionary extension that supports double-click lookups in 20+ languages, 1000+ dictionaries, select any text to speech and Flashcards/Anki integration.";
         license = licenses.gpl2;
         mozPermissions = [
           "activeTab"
@@ -3849,10 +3826,10 @@
     };
     "duckduckgo-privacy-essentials" = buildMozillaXpiAddon {
       pname = "duckduckgo-privacy-essentials";
-      version = "2026.11.12";
+      version = "2026.12.4";
       addonId = "jid1-ZAdIEUB7XOzOJw@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5248878/duckduckgo_for_firefox-2026.11.12.xpi";
-      sha256 = "23953cdbe0ed2dd8e49f03b130465b4b383ad383cbd52cddbefa6f5935f1d841";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5352129/duckduckgo_for_firefox-2026.12.4.xpi";
+      sha256 = "74fb5d8cde45467d2b84211725ecbe864f69f868f131131d14868f34fe9e0a2a";
       meta = with lib;
       {
         homepage = "https://duckduckgo.com/app";
@@ -10416,10 +10393,10 @@
     };
     "plasma-integration" = buildMozillaXpiAddon {
       pname = "plasma-integration";
-      version = "2.1";
+      version = "2.2.1";
       addonId = "plasma-browser-integration@kde.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4614817/plasma_integration-2.1.xpi";
-      sha256 = "35bfa3766e097160e74f525bde54d97bbba90d725daa425b9de6fef6ec5e9d44";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5353001/plasma_integration-2.2.1.xpi";
+      sha256 = "8c2ccf51f4fb4f2db970093f6d6a6b1d99369645d01ee96f13b422eb08bb6a71";
       meta = with lib;
       {
         homepage = "http://kde.org";
@@ -10572,10 +10549,10 @@
     };
     "print-friendly-pdf" = buildMozillaXpiAddon {
       pname = "print-friendly-pdf";
-      version = "7.11.0";
+      version = "7.11.1";
       addonId = "jid0-YQz0l1jthOIz179ehuitYAOdBEs@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5339069/print_friendly_pdf-7.11.0.xpi";
-      sha256 = "f10b4246e223058d99ad3738e6089d77edc39c49392e4c0cd2c5788a3e4d705f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5351032/print_friendly_pdf-7.11.1.xpi";
+      sha256 = "53d82fee9b4e150789afe4b8edeabfe2f0b6a04017f3ae3257597e92c87a71c5";
       meta = with lib;
       {
         homepage = "https://www.printfriendly.com/";
@@ -13996,10 +13973,10 @@
     };
     "steam-database" = buildMozillaXpiAddon {
       pname = "steam-database";
-      version = "4.37";
+      version = "4.38";
       addonId = "firefox-extension@steamdb.info";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4967437/steam_database-4.37.xpi";
-      sha256 = "d280d9a8be7fe8bcdffd60697daf5903cb4da67912569510fb7a8bd68562d6cc";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5354932/steam_database-4.38.xpi";
+      sha256 = "6e55e01ce71a96d9abf8f787efff5c4edf64f82a5408ce909b532abca783bc6f";
       meta = with lib;
       {
         homepage = "https://steamdb.info/";
@@ -14031,9 +14008,12 @@
           "https://steamcommunity.com/profiles/*/inventory*"
           "https://steamcommunity.com/id/*/stats*"
           "https://steamcommunity.com/profiles/*/stats*"
-          "https://steamcommunity.com/id/*/stats/CSGO*"
-          "https://steamcommunity.com/profiles/*/stats/CSGO*"
+          "https://steamcommunity.com/id/*/achievements/*"
+          "https://steamcommunity.com/profiles/*/achievements/*"
+          "https://steamcommunity.com/id/*/achievements/730*"
+          "https://steamcommunity.com/profiles/*/achievements/730*"
           "https://steamcommunity.com/stats/*/achievements*"
+          "https://steamcommunity.com/achievements/*"
           "https://steamcommunity.com/tradeoffer/*"
           "https://steamcommunity.com/id/*/recommended/*"
           "https://steamcommunity.com/profiles/*/recommended/*"
