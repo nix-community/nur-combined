@@ -16,7 +16,7 @@
 #
 # This check only boots the installer image.  The unattended install that
 # produces a disk quibble can boot needs a writable image and a long KVM run,
-# which stays out of the checks (see quibble_patched/TODO.md).
+# which stays out of the checks (see TODO.md).
 let
   windowsIso = fetchurl {
     url = "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_zh-cn.iso";

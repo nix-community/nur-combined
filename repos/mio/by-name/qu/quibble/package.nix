@@ -2,18 +2,25 @@
   lib,
   pkgsCross,
   fetchFromGitHub,
+  fetchurl,
   cmake,
   ninja,
   gnu-efi,
   nix,
   nix-update-script,
+  curl,
+  git,
   python3,
   writeShellApplication,
+  zfs-uefi,
 }:
 
 let
   version = "20230328-unstable-2024-06-23";
   rev = "7402412537678e46f40613a7a4a73644a2d0f68c";
+  # PR #143 enables Hyper-V hypercalls; PR #144 adds Windows 11 24H2 support.
+  pr143Rev = "a82384ecab12cfa095ad3a2c2afda4a66cf2bca2";
+  pr144Rev = "c830ce7c5cea88c174f95a9d9758d68cbd570873";
   mingw = pkgsCross.mingw-msvcrt-x86_64;
   src = fetchFromGitHub {
     owner = "maharmstone";
@@ -23,10 +30,19 @@ let
     hash = "sha256-4xT7adK0v52coMvDPJ8nhXOyBWgMJ0o21R1QGRG4zZ4=";
   };
 
-  # Upstream's own print.cpp already dummies the libc entry points FreeType and
-  # HarfBuzz reference, so the image is built against those dummies.  Only the
-  # three names that block does not cover need definitions, and they abort the
-  # same way; they go in an archive so upstream's sources stay untouched.
+  hypercallPatch = fetchurl {
+    url = "https://github.com/maharmstone/quibble/compare/${rev}...${pr143Rev}.patch";
+    hash = "sha256-w8HZcS2QmsXeo2eOKF8bGGEonTbR2mHpUmI/PqHRBOE=";
+  };
+
+  windows11Patch = fetchurl {
+    url = "https://github.com/maharmstone/quibble/compare/${pr143Rev}...${pr144Rev}.patch";
+    hash = "sha256-p2nrZv7I5GDs7vSPeAcqk0pFkAVEybYBUnnvf2ZRyrw=";
+  };
+
+  # Quibble's upstream dummy runtime disables FreeType recovery and several
+  # string/printf functions. Replace those dummies with the local freestanding
+  # runtime so font parsing and error paths work normally.
   runtime = mingw.stdenv.mkDerivation {
     pname = "quibble-runtime";
     inherit version;
@@ -34,8 +50,9 @@ let
 
     buildPhase = ''
       runHook preBuild
-      $CXX -D_CRTIMP= -c ${./stubs.cpp} -o stubs.o -ffreestanding -fno-stack-protector -fno-exceptions
-      $AR rcs libquibble-rt.a stubs.o
+      $CXX -c ${./compat.cpp} -o compat.o -ffreestanding -fno-stack-protector -fno-exceptions
+      $CC -c ${./setjmp.S} -o setjmp.o
+      $AR rcs libquibble-rt.a compat.o setjmp.o
       runHook postBuild
     '';
 
@@ -64,8 +81,16 @@ mingw.stdenv.mkDerivation {
 
   patches = [
     ./nix.patch
+    hypercallPatch
+    windows11Patch
     ./apisets.patch
+    ./print-dummies.patch
   ];
+
+  postInstall = ''
+    install -Dm644 ${zfs-uefi}/share/zfs-uefi/zfs.efi $out/share/quibble/drivers/zfs.efi
+    install -Dm644 ${zfs-uefi}/share/zfs-uefi/LICENCE $out/share/quibble/drivers/zfs-efi-LICENCE
+  '';
 
   # Upstream's own preset; the freestanding link flags and the runtime archive
   # hook are part of nix.patch, so the toolchain file stays upstream's.
@@ -91,8 +116,11 @@ mingw.stdenv.mkDerivation {
   passthru.updateScript = writeShellApplication {
     name = "update-quibble";
     runtimeInputs = [
+      curl
+      git
       nix
       python3
+      zfs-uefi.passthru.updateScript
     ];
     text = ''
       export UPDATE_NIX_ATTR_PATH="quibble"
@@ -123,13 +151,55 @@ mingw.stdenv.mkDerivation {
       )
       package.write_text(text)
       PY
+
+      package=by-name/qu/quibble/package.nix
+      repo=https://github.com/maharmstone/quibble
+      base_rev=$(sed -n 's/^  rev = "\([0-9a-f]*\)";/\1/p' "$package")
+      pr143_rev=$(git ls-remote "$repo" refs/pull/143/head | cut -f1)
+      pr144_rev=$(git ls-remote "$repo" refs/pull/144/head | cut -f1)
+      if [ -z "$base_rev" ] || [ -z "$pr143_rev" ] || [ -z "$pr144_rev" ]; then
+        echo "could not resolve Quibble source and PR revisions" >&2
+        exit 1
+      fi
+
+      tmp=$(mktemp -d)
+      trap 'rm -rf "$tmp"' EXIT
+      curl -fsSL "$repo/compare/$base_rev...$pr143_rev.patch" -o "$tmp/pr143.patch"
+      curl -fsSL "$repo/compare/$pr143_rev...$pr144_rev.patch" -o "$tmp/pr144.patch"
+      pr143_hash=$(nix hash file --type sha256 --sri "$tmp/pr143.patch")
+      pr144_hash=$(nix hash file --type sha256 --sri "$tmp/pr144.patch")
+
+      python3 - "$package" "$pr143_rev" "$pr143_hash" "$pr144_rev" "$pr144_hash" <<'PY'
+      import pathlib
+      import re
+      import sys
+
+      package = pathlib.Path(sys.argv[1])
+      pr143_rev, pr143_hash, pr144_rev, pr144_hash = sys.argv[2:]
+      text = package.read_text()
+      replacements = [
+          (r'(?m)^  pr143Rev = "[0-9a-f]+";', f'  pr143Rev = "{pr143_rev}";'),
+          (r'(?m)^  pr144Rev = "[0-9a-f]+";', f'  pr144Rev = "{pr144_rev}";'),
+          (r'(?s)(hypercallPatch = fetchurl \{.*?hash = ")[^"]+(";)', rf'\g<1>{pr143_hash}\2'),
+          (r'(?s)(windows11Patch = fetchurl \{.*?hash = ")[^"]+(";)', rf'\g<1>{pr144_hash}\2'),
+      ]
+      for pattern, replacement in replacements:
+          text, count = re.subn(pattern, replacement, text, count=1)
+          if count != 1:
+              raise SystemExit(f"could not update package pin: {pattern}")
+      package.write_text(text)
+      PY
+
+      update-zfs-uefi "$@"
     '';
   };
 
   meta = {
-    description = "Open-source UEFI bootloader for Windows XP through Windows 10";
+    description = "Open-source UEFI bootloader for Windows XP through Windows 11 24H2, with ZFS support";
     longDescription = ''
-      Quibble boots Windows XP through Windows 10 from UEFI.
+      Quibble boots Windows from UEFI, including Windows 11 24H2. This package
+      combines the Windows 11 loader fixes, the freestanding runtime, and the
+      `zfs.efi` driver from `zfs-uefi`.
 
       Installing it: the loader reads `freeldr.ini` and `font.ttf` from the
       directory the EFI image itself was loaded from, so `quibble.efi`,
@@ -138,7 +208,10 @@ mingw.stdenv.mkDerivation {
       `drivers/` directory next to them. Upstream's source tree ships no
       `freeldr.ini`; write one with a `[FREELOADER]` section and one
       `SystemPath=multi(0)disk(0)rdisk(0)partition(N)\Windows` entry per
-      operating system.
+      operating system. ZFS pools must stay within the driver's supported
+      read-only feature set; encrypted AES-256-GCM datasets are supported,
+      while gzip and zstd compression are not yet supported. `OpenZFS.sys`
+      must be configured as a boot-start driver in the Windows SYSTEM hive.
     '';
     homepage = "https://github.com/maharmstone/quibble";
     license = lib.licenses.lgpl3Only;
