@@ -14,7 +14,7 @@
   version = "0-unstable-${source.date}";
 
   # Cross-platform pnpm store hash refreshed by update-hashes.
-  pnpmDepsHash = "sha256-BCX92A2jt6Kt4NcMxbk1I5TdICx4zabjkARggRQ99AU=";
+  pnpmDepsHash = "sha256-Er6Zi3MC/jCeGMYQoXgQrt4+9QZ0YWXqNhPZ+5HhI5E=";
 in
   stdenv.mkDerivation {
     inherit pname version;

@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  date = "2026-10-27";
-  rev = "104a7b60c49f8325e05573b208b29962fa3aaa81";
+  date = "2026-12-05";
+  rev = "114d254bfabfb7cd638408add82575a2dd914aab";
   src = fetchzip {
-    url = "https://codeload.github.com/MZWNET/clash2sing-box/tar.gz/104a7b60c49f8325e05573b208b29962fa3aaa81";
-    hash = "sha256-ADsPSwrHHyF/wAMKM7z0pxJU6nZwv4ztAFUs2KWwPEw=";
+    url = "https://codeload.github.com/MZWNET/clash2sing-box/tar.gz/114d254bfabfb7cd638408add82575a2dd914aab";
+    hash = "sha256-mKK7J+ce2q9DKtEvGh2a/Zc3cgFAWkGasDQ/nOniqgo=";
     extension = "tar.gz";
   };
 in

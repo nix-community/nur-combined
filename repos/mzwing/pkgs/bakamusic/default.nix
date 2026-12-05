@@ -58,7 +58,7 @@
       stdenv.hostPlatform.system
     } or "linux_x64";
 
-  npmDepsHash = "sha256-QO1daODGSJ2OO30nBVRX1xcsxaNWskTwAsiYOQXa5tM=";
+  npmDepsHash = "sha256-6VyfcaPSM+y22jhdngZsE7fja8Q7S3B2FTuFE1fSSIM=";
   npmDeps = fetchNpmDeps {
     inherit pname version src;
     hash = npmDepsHash;
