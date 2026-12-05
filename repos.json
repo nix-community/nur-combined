@@ -80,6 +80,9 @@
         "HeyImKyu": {
             "url": "https://github.com/HeyImKyu/nur-packages"
         },
+        "Lhcfl": {
+            "url": "https://github.com/Lhcfl/nur-packages"
+        },
         "LuisChDev": {
             "url": "https://github.com/LuisChDev/nur-packages"
         },
@@ -1036,6 +1039,9 @@
         },
         "linyinfeng": {
             "url": "https://github.com/linyinfeng/nur-packages"
+        },
+        "lithon0lne": {
+            "url": "https://codeberg.org/lithon0lne/nix-packages"
         },
         "liyangau": {
             "url": "https://github.com/liyangau/nur-packages"
