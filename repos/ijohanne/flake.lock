@@ -20,11 +20,11 @@
     "discord-ai-bot": {
       "flake": false,
       "locked": {
-        "lastModified": 1796576606,
-        "narHash": "sha256-c9HuaJnm3owksQTSTBQCFRUwD9/+etb96xwzJmPKwB4=",
+        "lastModified": 1796578090,
+        "narHash": "sha256-uW1OqAegMP/ymgFN+S0bBTTsAv/lPYG5xCRWst2xIpg=",
         "owner": "ijohanne",
         "repo": "discord_openai_bot",
-        "rev": "9253fd806db5515fdb9840651495ceb5d6f0d7c2",
+        "rev": "af5c78224c41ed802d3a97616dbd05d0cc6d30ab",
         "type": "github"
       },
       "original": {
