@@ -34,7 +34,7 @@ redistribution.
 | `gridcraft` | `0.20.0` | Spreadsheet editor (official binary release) | No: redistribution review pending |
 | `deckcraft` | `0.20.0` | Presentation editor (official binary release) | No: redistribution review pending |
 | `pdfcraft` | `0.23.2` | PDF viewer and editor (official binary release) | No: redistribution review pending |
-| `photocraft` | `0.23.1` | Image editor (official binary release) | No: redistribution review pending |
+| `photocraft` | `0.24.1` | Image editor (official binary release) | No: redistribution review pending |
 | `filmcraft` | `0.21.0` | Video editor (official binary release) | No: redistribution review pending |
 | `soundcraft` | `0.21.0` | Digital audio workstation (official binary release) | No: redistribution review pending |
 | `meitou-launcher` | `1.24.0` | Upstream launcher AppImage that downloads Meitou versions (requires Kenshi) | Yes |
