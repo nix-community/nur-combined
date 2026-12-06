@@ -234,25 +234,25 @@
       "fingerprint": "sha256-0ZOszgPQKtup+CvOCK4zA28HzJnx0SDYVVtsN6lPoR8="
     },
     "cpa-reductant": {
-      "version": "0.1.9",
-      "rawVersion": "v0.1.9",
-      "date": "2026-12-05",
+      "version": "0.1.10",
+      "rawVersion": "v0.1.10",
+      "date": "2026-12-06",
       "src": {
         "fetcher": "github",
         "owner": "Moraxyc",
         "repo": "cpa-reductant",
-        "rev": "v0.1.9",
-        "hash": "sha256-dnJn+e84HdnB0r/RcWBfdyteW5qk5pZU7hmH1UDxbI4="
+        "rev": "v0.1.10",
+        "hash": "sha256-gDhq2BQcbYiY1xavEIexcqBRVDORsNpXaOhmHlVZXDU="
       },
       "derived": {
         "vendorHash": {
-          "hash": "sha256-UKUmkVJu/1fC2DdxX5Zi+Y+awNx3IiEROkMwGhVFzBc="
+          "hash": "sha256-3GLy9Ve5wML7TGJySXT5AeV33EYX2RWK3L4/jQ90VvU="
         }
       },
       "artifacts": {
         "magpie.json": "cpa-reductant/magpie.json"
       },
-      "fingerprint": "sha256-FMvaZtjzuoVOt+mhktmw7VgKmKtLbLl8UX/zDvJ+MwY="
+      "fingerprint": "sha256-xSLLK/ha2+ceWlF5vsfalIpNRJ5YDpp+J67e6QK4AhI="
     },
     "cpa-usage-keeper": {
       "version": "2.2.1-unstable-2026-12-06",

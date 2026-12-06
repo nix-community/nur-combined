@@ -129,11 +129,12 @@ transform = ["strip-v"]
 fetch = { type = "github", repo = "Moraxyc/cpa-reductant", rev = "{version}" }
 
 [packages.cpa-reductant.prepare]
-artifacts."magpie.json" = { type = "json", path = "flake.lock", fields = ["/nodes/magpie/locked"] }
+artifacts."magpie.json" = { type = "json", path = "sources.json", fields = ["/magpie"] }
 
 [packages.cpa-reductant.derive.vendorHash]
 strategy = "fod"
-attr = ".#cpa-reductant.goModules"
+attr = ".#cpa-reductant.fetchrix.withPins"
+select = "goModules"
 
 [packages.cpa-usage-keeper]
 version = { source = "git", url = "https://github.com/Willxup/cpa-usage-keeper.git", unstable = { stable = { source = "github-release", repo = "Willxup/cpa-usage-keeper" } } }

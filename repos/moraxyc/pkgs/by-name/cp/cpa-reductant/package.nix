@@ -61,11 +61,30 @@ buildGoModule (finalAttrs: {
   '';
 
   passthru = {
-    magpieLock = (lib.importJSON source.artifacts."magpie.json").nodes.magpie.locked;
+    magpieSource = (lib.importJSON source.artifacts."magpie.json").magpie;
     magpieSrc = fetchFromGitHub {
-      inherit (finalAttrs.passthru.magpieLock) owner repo rev;
-      hash = finalAttrs.passthru.magpieLock.narHash;
+      inherit (finalAttrs.passthru.magpieSource)
+        owner
+        repo
+        rev
+        hash
+        ;
     };
+    # fetchrix computes vendorHash from the prepared magpie pin of a new release
+    fetchrix.withPins =
+      {
+        src,
+        version,
+        artifacts,
+        ...
+      }:
+      finalAttrs.finalPackage.overrideAttrs (prevAttrs: {
+        inherit src version;
+        vendorHash = lib.fakeHash;
+        passthru = prevAttrs.passthru // {
+          magpieSource = (lib.importJSON artifacts."magpie.json").magpie;
+        };
+      });
   };
 
   meta = {
