@@ -1,0 +1,45 @@
+diff --git a/runtime/wsr/include/nand_path.h b/runtime/wsr/include/nand_path.h
+index eb0fda8..beb63f2 100644
+--- a/runtime/wsr/include/nand_path.h
++++ b/runtime/wsr/include/nand_path.h
+@@ -95,6 +95,11 @@ inline bool CopyBootstrapFile(const std::filesystem::path& sourceRoot,
+         return false;
+     }
+     std::filesystem::copy_file(source, destination, std::filesystem::copy_options::none, ec);
++    if (ec) {
++        return false;
++    }
++    std::filesystem::permissions(destination, std::filesystem::perms::owner_write,
++                                 std::filesystem::perm_options::add, ec);
+     return !ec;
+ }
+ 
+diff --git a/runtime/wsr/include/runtime_config.h b/runtime/wsr/include/runtime_config.h
+index 601cf81..28158dc 100644
+--- a/runtime/wsr/include/runtime_config.h
++++ b/runtime/wsr/include/runtime_config.h
+@@ -254,6 +254,9 @@ inline const std::optional<std::filesystem::path>& PortableRootDirectory() {
+ }
+ 
+ inline std::filesystem::path ApplicationDataDirectory() {
++    if (const char* userData = std::getenv("RESORTCOMPILED_USER_DATA"); userData && *userData) {
++        return PathFromUtf8(userData);
++    }
+     if (const auto& portableRoot = PortableRootDirectory()) {
+         return *portableRoot / kPortableUserDataDirectoryName;
+     }
+@@ -978,7 +981,13 @@ inline std::filesystem::path ResolveRelativeToConfig(const std::string& value) {
+ // The extracted DATA directory. Empty when nothing is configured.
+ inline std::filesystem::path ResolvedDvdRoot() {
+     const std::string configured = DvdRoot();
+-    return configured.empty() ? std::filesystem::path{} : ResolveRelativeToConfig(configured);
++    if (!configured.empty()) {
++        return ResolveRelativeToConfig(configured);
++    }
++    if (const char* dvdRoot = std::getenv("RESORTCOMPILED_DVD_ROOT"); dvdRoot && *dvdRoot) {
++        return PathFromUtf8(dvdRoot);
++    }
++    return {};
+ }
+ 
+ /// The canonical Retro Rewind installation the frontend owns, or "" when none is recorded.

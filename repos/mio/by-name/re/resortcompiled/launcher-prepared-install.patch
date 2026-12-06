@@ -1,0 +1,282 @@
+diff --git a/launcher/app.py b/launcher/app.py
+index ac5b310..05dd147 100644
+--- a/launcher/app.py
++++ b/launcher/app.py
+@@ -13,8 +13,10 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame,
+     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit,
+     QProgressBar, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
+ 
+-from backend import (Installer, MiiResourceInstaller, RuntimeInstaller, ensure_runtime, atomic_text, child_environment, configure_game,
+-                     game_executable, import_mii, installation, missing_mii, native_library_path, read_json)
++from backend import (Installer, MiiResourceInstaller, RuntimeInstaller, ensure_prepared_installation,
++                     ensure_runtime, atomic_text, child_environment, configure_game,
++                     game_executable, import_mii, installation, missing_mii, native_library_path,
++                     prepared_game_root, read_json, runtime_root)
+ 
+ from mii_data import database_path, ensure_database
+ from mii_editor import MiiManager
+@@ -138,15 +140,25 @@ class Launcher(QMainWindow):
+             self.edition = state.get("edition", "original")
+             if self.edition not in ("original", "riisorted"):
+                 self.edition = "original"
+-            candidate = Path(state.get("installation", ""))
+-            if state.get("installation"):
+-                installation(candidate, require_runtime=False)
+-                self.path = candidate
++            if prepared_game_root() is None:
++                candidate = Path(state.get("installation", ""))
++                if state.get("installation"):
++                    installation(candidate, require_runtime=False)
++                    self.path = candidate
+         except (OSError, ValueError):
+             pass
++        prepared_error = None
++        if prepared_game_root() is not None:
++            try:
++                self.path = ensure_prepared_installation(self.data)
++            except (OSError, ValueError) as exc:
++                prepared_error = str(exc)
+         self.build_ui()
++        if prepared_error is not None:
++            self.message.setText(f"Prepared installation failed: {prepared_error}")
+         self.refresh()
+-        QTimer.singleShot(0, self.prepare_runtime)
++        if prepared_game_root() is None:
++            QTimer.singleShot(0, self.prepare_runtime)
+ 
+     def build_ui(self):
+         root = QWidget(); root.setObjectName("surface")
+@@ -440,7 +452,10 @@ class Launcher(QMainWindow):
+             configure_game(self.path, self.edition)
+             process = QProcess(self)
+             environment = QProcessEnvironment()
+-            for key, value in child_environment().items():
++            env = child_environment()
++            if prepared_game_root() is not None:
++                env["RESORTCOMPILED_USER_DATA"] = str(self.path / "Runtime/UserData")
++            for key, value in env.items():
+                 environment.insert(key, value)
+             process.setProcessEnvironment(environment)
+             process.setWorkingDirectory(str(self.path / "Runtime"))
+@@ -448,7 +463,7 @@ class Launcher(QMainWindow):
+             self.last_log = log_dir / f"launcher-{time.time_ns()}.log"
+             process.setStandardOutputFile(str(self.last_log))
+             process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+-            process.setProgram(str(self.path / "Runtime" / game_executable()))
++            process.setProgram(str(runtime_root(self.path) / game_executable()))
+             process.errorOccurred.connect(self.process_error)
+             process.finished.connect(self.process_finished)
+             self.game_lock = lock; self.game = process
+diff --git a/launcher/backend.py b/launcher/backend.py
+index bd93773..37337a8 100644
+--- a/launcher/backend.py
++++ b/launcher/backend.py
+@@ -86,6 +86,58 @@ def game_executable() -> str:
+     return "Resortcompiled.exe" if sys.platform == "win32" else "Resortcompiled"
+ 
+ 
++def prepared_game_root() -> Path | None:
++    value = os.environ.get("RESORTCOMPILED_PREPARED_GAME", "").strip()
++    return Path(value) if value else None
++
++
++def runtime_root(path: Path) -> Path:
++    if prepared_game_root() is not None:
++        return payload_root() / "runtime"
++    return path / "Runtime"
++
++
++def ensure_prepared_installation(data: Path) -> Path:
++    """Bind user state to the Nix-prepared game and runtime without copying."""
++    prepared = prepared_game_root()
++    if prepared is None:
++        raise ValueError("No prepared game directory is configured.")
++    verify_game(prepared)
++    _, release, _ = bundled_runtime()
++    root = data / "Library/Resort"
++    (root / "Runtime/UserData").mkdir(parents=True, exist_ok=True)
++    (root / "Editions/Riisorted/files").mkdir(parents=True, exist_ok=True)
++    game = root / "Game"
++    if game.is_symlink():
++        if game.resolve() != prepared.resolve():
++            game.unlink()
++            game.symlink_to(prepared)
++    elif not game.exists():
++        game.symlink_to(prepared)
++    meta_path = root / "installation.json"
++    installed_at = int(time.time())
++    if meta_path.is_file():
++        try:
++            existing = read_json(meta_path)
++            if isinstance(existing.get("installed_at"), int):
++                installed_at = existing["installed_at"]
++        except (OSError, ValueError):
++            pass
++    atomic_text(meta_path, json.dumps({
++        "schema": 1, "application": APP_ID, "game_id": GAME_ID,
++        "dol_sha256": DOL_SHA256, "release": release["version"],
++        "installed_at": installed_at,
++    }, indent=2))
++    ensure_database(root)
++    prepared_resource = prepared / "RFL_Res.dat"
++    target_resource = root / "Runtime/UserData/NAND/shared2/menu/FaceLib/RFL_Res.dat"
++    if prepared_resource.is_file() and not target_resource.exists():
++        resource_data = prepared_resource.read_bytes()
++        validate_resource(resource_data)
++        atomic_bytes(target_resource, resource_data)
++    return root
++
++
+ def installation(path: Path, require_runtime=True) -> dict:
+     meta = read_json(path / "installation.json")
+     if meta.get("application") != APP_ID or meta.get("schema") != 1:
+@@ -94,7 +146,10 @@ def installation(path: Path, require_runtime=True) -> dict:
+         raise ValueError("This installation uses a different game revision.")
+     required = [path / "Game/sys/main.dol", path / "Game/sys/boot.bin"]
+     if require_runtime:
+-        required += [path / "Runtime" / game_executable(), path / "Runtime/portable.txt"]
++        if prepared_game_root() is not None:
++            required += [runtime_root(path) / game_executable()]
++        else:
++            required += [path / "Runtime" / game_executable(), path / "Runtime/portable.txt"]
+     for item in required:
+         if not item.is_file():
+             raise ValueError(f"Installation is incomplete: {item.name} is missing.")
+@@ -151,6 +206,13 @@ def ensure_runtime(root: Path, checkpoint=lambda: None, report=lambda text: None
+     Caller holds the installation game lock. No compilation or downloads.
+     """
+     installation(root, require_runtime=False)
++    if prepared_game_root() is not None:
++        source, release, _ = bundled_runtime()
++        if not (source / game_executable()).is_file():
++            raise ValueError('The bundled runtime executable is missing.')
++        (root / 'Runtime/UserData').mkdir(parents=True, exist_ok=True)
++        report(f"Runtime ready · {release['version']}")
++        return False
+     journal = root / '.runtime-update.json'
+     if journal.exists():
+         interrupted = read_json(journal)
+@@ -193,6 +255,7 @@ def ensure_runtime(root: Path, checkpoint=lambda: None, report=lambda text: None
+             target = stage / name
+             target.parent.mkdir(parents=True, exist_ok=True)
+             shutil.copy2(item, target)
++            os.chmod(target, target.stat().st_mode | 0o200)
+         stamp_runtime(stage, release, files)
+         checkpoint()
+         atomic_text(journal, json.dumps({'stage': stage.name, 'backup': backup.name}))
+@@ -276,8 +339,10 @@ def configure_game(path: Path, edition: str):
+     if "paths" not in document:
+         document["paths"] = tomlkit.table()
+     paths = document["paths"]
+-    # Paths are relative to UserData, making the complete installation movable.
+-    paths["dvd_root"] = "../../Game"
++    # Paths are relative to UserData, making a portable installation movable;
++    # a symlinked Nix-prepared Game folder resolves directly to its store path.
++    game_dir = path / "Game"
++    paths["dvd_root"] = str(game_dir.resolve()) if game_dir.is_symlink() else "../../Game"
+     paths["nand_root"] = "NAND"
+     paths["overlay_roots"] = (["../../Editions/Riisorted/files"] if edition == "riisorted" else [])
+     # A legacy MKW mod root must not bleed into the Original edition.
+@@ -370,6 +435,7 @@ class Installer(QThread):
+                 destination.mkdir(exist_ok=True)
+             elif item.is_file():
+                 shutil.copy2(item, destination)
++                os.chmod(destination, destination.stat().st_mode | 0o200)
+ 
+     def run(self):
+         stage = None
+diff --git a/launcher/netplay.py b/launcher/netplay.py
+index 50dbd39..f536965 100644
+--- a/launcher/netplay.py
++++ b/launcher/netplay.py
+@@ -118,6 +118,8 @@ class OnlineSession:
+         self.child = None
+         self.role = None
+         self.environment = os.environ.copy()
++        self.assets_source = None
++        self.use_prepared_runtime = False
+ 
+     def track(self, sock):
+         self.sockets.append(sock)
+@@ -138,11 +140,16 @@ class OnlineSession:
+     def prepare(self):
+         if platform.system() != 'Linux' or platform.machine() not in ('x86_64', 'AMD64'):
+             raise ValueError('The first online build supports Linux x86-64 only.')
+-        if not (self.source / 'portable.txt').is_file():
+-            raise ValueError('Choose a portable runtime installation.')
++        self.use_prepared_runtime = bool(os.environ.get('RESORTCOMPILED_PREPARED_GAME', '').strip())
++        if self.use_prepared_runtime:
++            self.assets_source = (Path(__file__).resolve().parent / 'payload/runtime').resolve()
++        else:
++            self.assets_source = self.source
++            if not (self.source / 'portable.txt').is_file():
++                raise ValueError('Choose a portable runtime installation.')
+         supported = False
+         tail = b''
+-        with (self.source / 'Resortcompiled').open('rb') as executable:
++        with (self.assets_source / 'Resortcompiled').open('rb') as executable:
+             for block in iter(lambda: executable.read(1024 * 1024), b''):
+                 if b'RIISORTED_NETPLAY_V1' in tail + block:
+                     supported = True
+@@ -169,27 +176,31 @@ class OnlineSession:
+         self.folder.mkdir(parents=True, exist_ok=False)
+         self.run = self.folder / 'game'
+         self.run.mkdir()
+-        for name in ASSETS:
+-            item = self.source / name
+-            if item.is_dir():
+-                shutil.copytree(item, self.run / name)
+-            elif item.is_file():
+-                shutil.copy2(item, self.run / name)
+-        # Release runtimes resolve adjacent shared libraries via $ORIGIN.
+         libraries = sorted({p.name for pattern in ('*.so', '*.so.*')
+-                            for p in self.source.glob(pattern) if p.is_file()})
+-        for name in libraries:
+-            shutil.copy2(self.source / name, self.run / name)
+-        (self.run / 'portable.txt').touch()
++                            for p in self.assets_source.glob(pattern) if p.is_file()})
++        if self.use_prepared_runtime:
++            asset_root = self.assets_source
++        else:
++            asset_root = self.run
++            for name in ASSETS:
++                item = self.source / name
++                if item.is_dir():
++                    shutil.copytree(item, self.run / name)
++                elif item.is_file():
++                    shutil.copy2(item, self.run / name)
++            # Release runtimes resolve adjacent shared libraries via $ORIGIN.
++            for name in libraries:
++                shutil.copy2(self.source / name, self.run / name)
++            (self.run / 'portable.txt').touch()
+         (self.run / 'UserData/NAND').mkdir(parents=True)
+         self.log('Checking runtime, artwork and game content…')
+         self.compat = {
+-            'version': VERSION, 'runtime': sha(self.run / 'Resortcompiled'),
++            'version': VERSION, 'runtime': sha(asset_root / 'Resortcompiled'),
+             'game': tree_hash(dvd), 'overlays': [tree_hash(p) for p in overlays],
+             'artwork': sha(self.nand / ART),
+-            'assets': {name: tree_hash(self.run / name) if (self.run / name).is_dir() else sha(self.run / name)
+-                       for name in ASSETS if (self.run / name).exists()},
+-            'libraries': {name: sha(self.run / name) for name in libraries},
++            'assets': {name: tree_hash(asset_root / name) if (asset_root / name).is_dir() else sha(asset_root / name)
++                       for name in ASSETS if (asset_root / name).exists()},
++            'libraries': {name: sha(asset_root / name) for name in libraries},
+             'motion_conventions': [self.environment.get('RESORT_MPLS_SIGNS', '1,1,1'),
+                                    self.environment.get('RESORT_MPLS_DIRSIGN', '1')],
+         }
+@@ -394,8 +405,13 @@ class OnlineSession:
+         env.update(RESORT_NETPLAY_BRIDGE_PORT=str(listener.getsockname()[1]),
+                    RESORT_NETPLAY_PLAYER='0' if self.role == 'host' else '1',
+                    RESORT_NETPLAY_BRIDGE_SECRET=secret)
++        if self.use_prepared_runtime:
++            env['RESORTCOMPILED_USER_DATA'] = str(self.run / 'UserData')
++            executable = self.assets_source / 'Resortcompiled'
++        else:
++            executable = self.run / 'Resortcompiled'
+         with (self.folder / 'native.log').open('wb') as output:
+-            self.child = subprocess.Popen([str(self.run / 'Resortcompiled')], cwd=self.run,
++            self.child = subprocess.Popen([str(executable)], cwd=self.run,
+                                           env=env, stdout=output, stderr=subprocess.STDOUT)
+             local, _ = listener.accept()
+             self.track(local)
