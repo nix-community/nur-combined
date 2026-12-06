@@ -1529,10 +1529,10 @@
     };
     "bramble" = buildMozillaXpiAddon {
       pname = "bramble";
-      version = "1.44.1";
+      version = "1.44.2";
       addonId = "firefox@bramble.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5350975/bramble-1.44.1.xpi";
-      sha256 = "30c784c18f1d55b48497c541adfeb156ef71e4743abe5307fbef0816a67abbb5";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5355882/bramble-1.44.2.xpi";
+      sha256 = "678d4542b1b98483035642971f35d05360155b885f94736f54c366f34a35379c";
       meta = with lib;
       {
         homepage = "https://bramble.sh";
@@ -17546,10 +17546,10 @@
     };
     "youtube-enhancer-vc" = buildMozillaXpiAddon {
       pname = "youtube-enhancer-vc";
-      version = "1.37.0";
+      version = "1.37.1";
       addonId = "{c49b13b1-5dee-4345-925e-0c793377e3fa}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5348667/youtube_enhancer_vc-1.37.0.xpi";
-      sha256 = "734390e7d4b0a50652fd3b786e54196e148c8d9e825d21b1b2cb44ae628bd95d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5356243/youtube_enhancer_vc-1.37.1.xpi";
+      sha256 = "f5b329138c256d41c6aca7836ab7658fd19dcf7edc320b6ef4404a3a98219833";
       meta = with lib;
       {
         homepage = "https://github.com/YouTube-Enhancer/extension";
