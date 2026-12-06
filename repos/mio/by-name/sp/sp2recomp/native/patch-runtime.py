@@ -48,7 +48,7 @@ void validate_spv(const fs::path& spv, const fs::path& log, std::stop_token stop
 fs::path env_path(const char* name) {
     const char* value = std::getenv(name);
     if (!value || !*value) throw std::runtime_error(std::string(name) + " is not set");
-    const auto path = fs::u8path(value);
+    const auto path = fs::canonical(fs::u8path(value));
     plain(path);
     if (!fs::is_regular_file(path)) throw std::runtime_error(std::string(name) + " is not a file");
     return path;
@@ -219,6 +219,69 @@ text = replace_once(
 #endif
 """,
     "native single-shader compile",
+)
+
+text = replace_once(
+    text,
+    """        } catch (const std::exception& e) { for (auto i : indices) if (!succeeded[i]) errors[i] = e.what(); }
+#endif
+    }
+""",
+    """        } catch (const std::exception& e) { for (auto i : indices) if (!succeeded[i]) errors[i] = e.what(); }
+#else
+        try {
+            const auto parent = root() / "shader-compile", tools = plat::shader_tools_root();
+            plain(parent);
+            fs::path run;
+            const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+            for (unsigned n = 0; n < 100; ++n) {
+                auto next = parent / ("batch-" + std::to_string(stamp) + "-" + std::to_string(n));
+                if (fs::create_directory(next)) { run = next; break; }
+            }
+            if (run.empty()) throw std::runtime_error("cannot create exclusive shader batch");
+            fs::create_directory(run / "input");
+            fs::create_directory(run / "publish");
+            std::vector<size_t> staged;
+            std::vector<ShaderInput> staged_inputs;
+            for (auto i : indices) {
+                try {
+                    auto input = load_input(jobs[i]);
+                    const auto source = fs::u8path(jobs[i].directory) / "input";
+                    stage_input(source / ("code_" + jobs[i].hash + ".bin"), run / "input" / ("code_" + jobs[i].hash + ".bin"));
+                    stage_input(source / ("ctrl_" + jobs[i].hash + ".bin"), run / "input" / ("ctrl_" + jobs[i].hash + ".bin"));
+                    staged.push_back(i);
+                    staged_inputs.push_back(std::move(input));
+                } catch (const std::exception& e) { errors[i] = e.what(); }
+            }
+            if (staged.empty()) continue;
+            try {
+                plain(tools / "spirv_harness.dll");
+                process_native(dotnet_path(), {utf8(tools / "spirv_harness.dll"), "--batch", utf8(run / "input"),
+                                 "--out", utf8(run / "output"), "--jobs", "1", "--no-val"},
+                               run / "translator.log", stop);
+            } catch (const std::exception& e) { for (auto i : staged) errors[i] = e.what(); }
+            if (stop.stop_requested()) break;
+            const auto metadata = read(run / "output" / "results.tsv", 32u << 20);
+            for (size_t at = 0; at < staged.size(); ++at) {
+                const auto i = staged[at];
+                try {
+                    if (stop.stop_requested()) break;
+                    const auto& input = staged_inputs[at];
+                    const auto output = run / "publish" / jobs[i].hash;
+                    fs::create_directory(output);
+                    const auto row = batch_record(metadata, jobs[i].hash);
+                    write(output / "results.tsv", row.data(), row.size(), false);
+                    fs::rename(run / "output" / (jobs[i].hash + ".spv"), output / (jobs[i].hash + ".spv"));
+                    succeeded[i] = bool(finish_shader(jobs[i], input, output,
+                        fs::u8path(jobs[i].directory) / "batch-validator.log", stop, errors[i]));
+                    if (succeeded[i]) errors[i].clear();
+                } catch (const std::exception& e) { errors[i] = e.what(); }
+            }
+        } catch (const std::exception& e) { for (auto i : indices) if (!succeeded[i]) errors[i] = e.what(); }
+#endif
+    }
+""",
+    "native shader batch compile",
 )
 
 source.write_text(text)

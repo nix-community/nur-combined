@@ -22,10 +22,13 @@ let
           map (
             dir:
             if builtins.stringLength dir == 2 && readDir.${dir} == "directory" then
+              let
+                entries = builtins.readDir (./by-name + "/${dir}");
+              in
               map (name: {
                 inherit name;
                 value = ./by-name + "/${dir}/${name}/package.nix";
-              }) (builtins.attrNames (builtins.readDir (./by-name + "/${dir}")))
+              }) (builtins.filter (name: entries.${name} == "directory") (builtins.attrNames entries))
             else
               [ ]
           ) (builtins.attrNames readDir)

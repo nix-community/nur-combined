@@ -2,6 +2,7 @@
   lib,
   stdenv,
   cmake,
+  coreutils,
   curl,
   fetchFromGitHub,
   fetchurl,
@@ -259,6 +260,7 @@ let
       cp -a "${generated}/gen" "$PWD/source/gen"
       ${pythonEnv}/bin/python ${./native/patch-runtime.py} \
         "$PWD/source/runtime/src/nvn/nvn_shader_compile.cpp"
+      ${pythonEnv}/bin/python ${./native/patch-warmup.py} "$PWD/source"
       mkdir -p "$PWD/private"
       cp -a "${generated}/analysis" "$PWD/private/analysis"
       substituteInPlace "$PWD/source/patch_resolution.py" \
@@ -299,6 +301,39 @@ let
     '';
   };
 
+  nativeShaderCache = stdenv.mkDerivation {
+    pname = "sp2recomp-native-shaders";
+    inherit version;
+
+    nativeBuildInputs = [ unzip ];
+
+    dontConfigure = true;
+    dontUnpack = true;
+
+    buildPhase = ''
+      runHook preBuild
+
+      unzip -q ${releaseArchive} -d "$TMPDIR/shader-release"
+      shader_tools="$TMPDIR/shader-release/sp2recomp-v${version}-Windows-x64/tools/shader-compiler"
+      mkdir -p "$PWD/shader-cache/cache"
+      NX_DATA_ROOT="${gameData}" \
+      RECOMPLAUNCHER_DATA="$PWD/shader-cache" \
+      NX_SHADER_COMPILER_ROOT="$shader_tools" \
+      SP2_DOTNET="${dotnetCorePackages.sdk_10_0}/bin/dotnet" \
+      SP2_SPIRV_VAL="${spirv-tools}/bin/spirv-val" \
+        "${nativeCompiled}/bin/sp2recomp" --compile-shaders-only
+
+      runHook postBuild
+    '';
+
+    installPhase = ''
+      runHook preInstall
+      mkdir -p "$out"
+      cp -a "$PWD/shader-cache/cache/spirv" "$out/spirv"
+      runHook postInstall
+    '';
+  };
+
   compiled = if stdenv.buildPlatform.isDarwin then nativeCompiled else windowsCompiled;
 in
 stdenv.mkDerivation (finalAttrs: {
@@ -335,6 +370,8 @@ stdenv.mkDerivation (finalAttrs: {
     ${lib.optionalString stdenv.buildPlatform.isDarwin ''
       mkdir -p "$app/native"
       install -Dm755 "${compiled}/bin/sp2recomp" "$app/native/sp2recomp"
+      mkdir -p "$app/game/shader-cache"
+      ${coreutils}/bin/cp --reflink=always -a "${nativeShaderCache}/." "$app/game/shader-cache/"
     ''}
     ${lib.optionalString (!stdenv.buildPlatform.isDarwin) ''
       install -Dm644 "$release/SDL3.dll" "$app/SDL3.dll"
@@ -354,7 +391,19 @@ stdenv.mkDerivation (finalAttrs: {
           ln -s "$app/game/$item" "$state/$item"
         fi
       done
-      export NX_DATA_ROOT="$state"
+      if [ ! -d "$state/cache/spirv" ]; then
+        staging="$state/cache/.spirv-staging"
+        ${coreutils}/bin/rm -rf -- "$staging"
+        ${coreutils}/bin/mkdir -p "$staging"
+        ${coreutils}/bin/cp -a "$app/game/shader-cache/spirv/." "$staging/"
+        ${coreutils}/bin/chmod -R u+w "$staging"
+        ${coreutils}/bin/mv "$staging" "$state/cache/spirv"
+      fi
+      if [ "$#" -eq 1 ] && [ "$1" = "--compile-shaders-only" ]; then
+        export NX_DATA_ROOT="$app/game"
+      else
+        export NX_DATA_ROOT="$state"
+      fi
       export RECOMPLAUNCHER_DATA="$state"
       export NX_SHADER_COMPILER_ROOT="$app/tools/shader-compiler"
       export SP2_DOTNET='${dotnetCorePackages.sdk_10_0}/bin/dotnet'
@@ -434,6 +483,7 @@ stdenv.mkDerivation (finalAttrs: {
       generated
       compiled
       nativeCompiled
+      nativeShaderCache
       windowsCompiled
       llvmMingw
       releaseArchive
