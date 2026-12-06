@@ -50,9 +50,9 @@
     "version": "0.23.2"
   },
   "photocraft": {
-    "hash": "sha256-/MgcOK5ixy+p9P0ew9GDlkk7omFmJ5LWmVzDWQXOcdI=",
-    "url": "https://github.com/storytold/photocraft/releases/download/v0.23.1/photocraft-0.23.1-linux-aarch64.tar.gz",
-    "version": "0.23.1"
+    "hash": "sha256-/j8LenDEQCle37cM4HPJKMuUfpIgPjYFijAJ2FQgMLw=",
+    "url": "https://github.com/storytold/photocraft/releases/download/v0.24.1/photocraft-0.24.1-linux-aarch64.tar.gz",
+    "version": "0.24.1"
   },
   "soundcraft": {
     "hash": "sha256-gpWczIEt63joQdNiBH8YzWcxilSzmEx662ZQjlK2qeU=",
