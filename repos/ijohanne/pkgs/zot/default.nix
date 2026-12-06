@@ -24,6 +24,8 @@ pkgs.buildGoModule {
     substituteInPlace vendor/github.com/aquasecurity/trivy/pkg/x/json/json.go \
       --replace-fail '"encoding/json/v2"' $'"encoding/json/v2"\n\t"errors"' \
       --replace-fail 'return json.SkipFunc' 'return errors.ErrUnsupported'
+    substituteInPlace vendor/github.com/aquasecurity/trivy/pkg/iac/scanners/cloudformation/parser/parameter.go \
+      --replace-fail 'return json.SkipFunc' 'return errors.ErrUnsupported'
   '';
 
   tags = [
