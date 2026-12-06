@@ -28,13 +28,13 @@ buildGoModule (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "magpie";
-  version = "0.1.5838";
+  version = "0.1.5860";
 
   src = fetchFromGitHub {
     owner = "yetone";
     repo = "magpie";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-CCFJXIz+I6zAgtT0diVLa6X62EMZNrvYJAcGMnh/zPo=";
+    hash = "sha256-armSFsmYP+L5llrGJL12eEGevwdR9NnFiuenTkcHBlQ=";
   };
 
   vendorHash = "sha256-RFTnIdshJAUbLBIgrjD2f6JPpz7V9MGLyNFlXnLH8D0=";
