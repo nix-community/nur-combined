@@ -1,0 +1,8 @@
+<Project>
+  <!--
+    Uno.Resizetizer stages native Skia/HarfBuzz into its own read-only NuGet
+    package directory. Nix reuses that package for the app runtime items and
+    does not need the icon generator's second copy.
+  -->
+  <Target Name="_ResizetizerInitialize" />
+</Project>

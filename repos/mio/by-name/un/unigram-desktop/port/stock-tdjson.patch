@@ -1,0 +1,147 @@
+--- a/Telegram/Td/ClientJson.cs
++++ b/Telegram/Td/ClientJson.cs
+@@ -92,6 +92,11 @@
+ 
+         public static ReadOnlySpan<byte> ToJson(ArrayPoolBufferWriter buffer, Function obj)
+         {
++            return ToJson(buffer, obj, 0);
++        }
++
++        public static ReadOnlySpan<byte> ToJson(ArrayPoolBufferWriter buffer, Function obj, long extra)
++        {
+             var scratch = _scratch;
+             if (scratch == null)
+             {
+@@ -105,6 +110,10 @@
+             var writer = scratch.Writer;
+             writer.WriteStartObject();
+             obj.ToJson(writer);
++            if (extra != 0)
++            {
++                writer.WriteNumber("@extra", extra);
++            }
+             writer.WriteEndObject();
+             writer.Flush();
+             writer.Reset(scratch.Buffer);
+--- a/Telegram/Td/Client.cs
++++ b/Telegram/Td/Client.cs
+@@ -58,7 +58,7 @@
+ 
+         [LibraryImport("tdjson.dll")]
+         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+-        private static unsafe partial void td_send(int client_id, long request_id, byte* request);
++        private static unsafe partial void td_send(int client_id, byte* request);
+ 
+         [LibraryImport("tdjson.dll")]
+         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+@@ -66,7 +66,7 @@
+ 
+         [LibraryImport("tdjson.dll")]
+         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+-        private static unsafe partial byte* td_receive(double timeout, out int client_id, out long request_id);
++        private static unsafe partial byte* td_receive(double timeout);
+ #else
+         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+         public delegate void TdLogMessageCallback(int verbosity_level, IntPtr message);
+@@ -81,7 +81,7 @@
+ 
+         [SuppressUnmanagedCodeSecurity]
+         [DllImport("tdjson.dll", CallingConvention = CallingConvention.Cdecl)]
+-        private static extern unsafe void td_send(int client_id, long request_id, byte* request);
++        private static extern unsafe void td_send(int client_id, byte* request);
+ 
+         [SuppressUnmanagedCodeSecurity]
+         [DllImport("tdjson.dll", CallingConvention = CallingConvention.Cdecl)]
+@@ -89,7 +89,7 @@
+ 
+         [SuppressUnmanagedCodeSecurity]
+         [DllImport("tdjson.dll", CallingConvention = CallingConvention.Cdecl)]
+-        private static extern unsafe byte* td_receive(double timeout, out int client_id, out long request_id);
++        private static extern unsafe byte* td_receive(double timeout);
+ #endif
+ 
+         private static long _currentRequestId = 0;
+@@ -127,10 +127,10 @@
+                 _writer.Rent();
+             }
+ 
+-            var request = ClientJson.ToJson(_writer, function);
++            var request = ClientJson.ToJson(_writer, function, requestId);
+             fixed (byte* bytes = request)
+             {
+-                td_send(_clientId, requestId, bytes);
++                td_send(_clientId, bytes);
+             }
+ 
+             _writer.Reset();
+@@ -254,12 +254,21 @@
+             clientId = 0;
+             requestId = 0;
+ 
+-            var ptr = td_receive(timeout, out clientId, out requestId);
++            var ptr = td_receive(timeout);
+             if (ptr == null || *ptr == 0)
+             {
+                 return new Error(400, "Can't deserialize");
+             }
+ 
++            byte* end = ptr;
++            while (*end != 0)
++            {
++                end++;
++            }
++
++            int length = (int)(end - ptr);
++            ParseEnvelope(ptr, length, out clientId, out requestId);
++
+             _updateHandlers.TryGetValue(clientId, out ClientResultHandler handler);
+ 
+ #if TD_POINTER_PARSER
+@@ -271,14 +280,6 @@
+             TdThroughput.Record(started, ptr);
+             return update;
+ #else
+-            byte* end = ptr;
+-            while (*end != 0)
+-            {
+-                end++;
+-            }
+-
+-            int length = (int)(end - ptr);
+-
+             if (_buffer.Length < length)
+             {
+                 Array.Resize(ref _buffer, length);
+@@ -299,6 +300,32 @@
+ #endif
+         }
+ 
++        private static unsafe void ParseEnvelope(byte* ptr, int length, out int clientId, out long requestId)
++        {
++            clientId = 0;
++            requestId = 0;
++
++            var reader = new Utf8JsonReader(new ReadOnlySpan<byte>(ptr, length));
++            while (reader.Read())
++            {
++                if (reader.TokenType != JsonTokenType.PropertyName)
++                {
++                    continue;
++                }
++
++                if (reader.ValueTextEquals("@client_id"u8))
++                {
++                    reader.Read();
++                    clientId = reader.GetInt32();
++                }
++                else if (reader.ValueTextEquals("@extra"u8))
++                {
++                    reader.Read();
++                    requestId = reader.GetInt64();
++                }
++            }
++        }
++
+         private static readonly object _logMutex = new();
+         private static LogMessageCallback? _logMessageCallback;
+ 
