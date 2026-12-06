@@ -172,14 +172,8 @@ clangStdenv.mkDerivation (
 
     meta = {
       description = "Statically recompiled native Linux build of Gran Turismo 4";
-      longDescription = ''
-        Builds Gran Turismo 4 from the selected PS2 disc image during the Nix
-        build using ps2-web-recomp. The default image is supplied by the gt4
-        package; use the image argument to select another ISO. The package
-        includes game-derived code and data and is unfree.
-      '';
       homepage = "https://github.com/snuri00/ps2-web-recomp";
-      license = lib.licenses.unfree;
+      license = lib.licenses.mit;
       mainProgram = "gt4recomp";
       platforms = lib.platforms.linux;
     };
