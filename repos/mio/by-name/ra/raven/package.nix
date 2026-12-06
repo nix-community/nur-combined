@@ -29,7 +29,6 @@
   nix-update-script,
   writeShellApplication,
   git,
-  gnused,
   cargo,
   rustc,
   stdenvNoCC,
@@ -40,8 +39,8 @@ let
   ravenSrc = fetchFromGitHub {
     owner = "mirkobrombin";
     repo = "raven";
-    rev = "d854368acc71e92962771fe37a936bb8bd2342fb";
-    hash = "sha256-WbrIJTIDzA/S2JnYbYd/KZ41XZgtxWIStrADV9Gxjkc=";
+    rev = "94e2adfc9df3152531da14575eb6a513a587abe1";
+    hash = "sha256-izh7QHnLht1feqHF4yAnrEsfX7fcAxH3ACXjs1ncoGk=";
   };
 
   # native/waits depends on `loom` (only under cfg(loom), which the build never
@@ -161,7 +160,7 @@ let
 in
 stdenv.mkDerivation {
   pname = "raven";
-  version = "0-unstable-2026-11-30";
+  version = "0-unstable-2026-12-05";
 
   src = ravenSrc;
 
@@ -314,26 +313,10 @@ stdenv.mkDerivation {
     install -Dm755 native/raven-runtime "$runtime/raven-runtime"
     install -Dm755 native/raven-bootstrap "$runtime/raven-bootstrap"
 
-    shopt -s nullglob
-    for f in native/*.{dll,exe,ocx,com,nls}; do
-      cp -a "$f" "$runtime/"
-    done
-    if [ -d native/x86 ]; then
-      for f in native/x86/*.{dll,exe,ocx,com,nls}; do
-        cp -a "$f" "$runtime/x86/"
-      done
-    fi
-    if [ -d native/roots ]; then
-      cp -a native/roots/. "$runtime/roots/"
-    fi
-    # Fallback: stage roots directly from the provisioned tree if CMake skipped them.
-    if [ -z "$(ls -A "$runtime/roots" 2>/dev/null)" ]; then
-      cp -a "$NIX_BUILD_TOP/raven-components/roots/." "$runtime/roots/"
-    fi
-    if [ -d native/WinMetadata ]; then
-      cp -a native/WinMetadata/. "$runtime/WinMetadata/"
-    fi
-    shopt -u nullglob
+    cp -a native/*.{dll,exe,ocx,com,nls} "$runtime/"
+    cp -a native/x86/*.{dll,exe,ocx,com,nls} "$runtime/x86/"
+    cp -a native/roots/*.crt "$runtime/roots/"
+    cp -a native/WinMetadata/Windows.winmd "$runtime/WinMetadata/"
 
     cp -a "$NIX_BUILD_TOP/raven-components/graphics/dxvk" "$out/share/raven/graphics/"
     cp -a "$NIX_BUILD_TOP/raven-components/graphics/vkd3d-proton" "$out/share/raven/graphics/"
@@ -349,27 +332,49 @@ stdenv.mkDerivation {
 
   doCheck = false;
 
-  passthru.updateScript = writeShellApplication {
-    name = "update-raven";
-    runtimeInputs = [
-      git
-      gnused
-    ];
-    text = ''
-      export UPDATE_NIX_ATTR_PATH="raven"
-      ${
-        lib.escapeShellArgs (nix-update-script {
-          extraArgs = [ "--version=branch" ];
-        })
-      } "$@"
+  passthru = {
+    inherit waitsCargoDeps;
+    updateScript = writeShellApplication {
+      name = "update-raven";
+      runtimeInputs = [ git ];
+      text = ''
+        repo_root="$(git rev-parse --show-toplevel)"
+        wrapper="$(mktemp --suffix=.nix)"
+        trap 'rm -f "$wrapper"' EXIT
 
-      # Upstream's only tag is the rolling `nightly` tag, which nix-update turns
-      # into `nightly-unstable-<date>`. There are no releases, so keep this
-      # repo's `0-unstable-<date>` convention instead.
-      repo_root="$(git rev-parse --show-toplevel)"
-      sed -i -E 's/^(\s*version = )"nightly-unstable-/\1"0-unstable-/' \
-        "$repo_root/by-name/ra/raven/package.nix"
-    '';
+        # Strip build-only inputs and preConfigure (which references
+        # waitsCargoDeps) so nix-update's merged-patches check runs before
+        # --custom-dep updates waitsCargoDeps without tripping on a stale hash.
+        cat > "$wrapper" <<EOF
+        args:
+        let
+          pkgs = import "$repo_root" args;
+        in
+        pkgs // {
+          raven = pkgs.raven.overrideAttrs {
+            nativeBuildInputs = [ ];
+            buildInputs = [ ];
+            preConfigure = "";
+          };
+        }
+        EOF
+
+        export UPDATE_NIX_ATTR_PATH="raven"
+        # Upstream's only tag is the rolling `nightly` tag; match only numeric
+        # base versions so nix-update tracks `0-unstable-<date>` natively.
+        ${
+          lib.escapeShellArgs (nix-update-script {
+            extraArgs = [
+              "--version=branch"
+              "--version-regex"
+              "^([0-9].*)$"
+              "--custom-dep"
+              "waitsCargoDeps"
+            ];
+          })
+        } --file "$wrapper" "$@"
+      '';
+    };
   };
 
   meta = {
