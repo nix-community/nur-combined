@@ -12,6 +12,14 @@
   nixfmt,
   python3,
   writeShellApplication,
+  makeWrapper,
+  gt4,
+  pname ? "gt4-revisited",
+  # The disc image opened by default when the package embeds a game at build
+  # time. gt4-revisited-launcher calls this expression with withGame = false,
+  # where the disc is instead chosen at run time.
+  game ? gt4,
+  withGame ? true,
 }:
 
 let
@@ -41,7 +49,7 @@ let
   };
 in
 stdenv.mkDerivation {
-  pname = "gt4-revisited";
+  inherit pname;
   inherit version;
 
   src = fetchFromGitHub {
@@ -65,7 +73,8 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     cmake
     ninja
-  ];
+  ]
+  ++ lib.optional withGame makeWrapper;
 
   buildInputs = [
     sdl3
@@ -94,6 +103,19 @@ stdenv.mkDerivation {
     runHook postInstall
   '';
 
+  # gt4-revisited wraps gt4r with the disc from the game argument: it is
+  # passed first, and gt4r keeps the last positional disc, so an image named
+  # on the command line still overrides it. gt4-revisited-launcher does not
+  # embed a disc; it is an alias for gt4r, which reads the disc named at run
+  # time.
+  postFixup =
+    lib.optionalString withGame ''
+      wrapProgram $out/bin/gt4r --add-flags ${lib.escapeShellArg (toString game)}
+    ''
+    + lib.optionalString (!withGame) ''
+      ln -s gt4r $out/bin/gt4-revisited-launcher
+    '';
+
   passthru = {
     updateScript = writeShellApplication {
       name = "update-gt4-revisited";
@@ -113,19 +135,37 @@ stdenv.mkDerivation {
   };
 
   meta = {
-    description = "Gran Turismo 4 engine reimplementation on GT3 Revisited's engine (needs your own disc)";
-    longDescription = ''
-      GT4 Revisited reimplements Gran Turismo 4 for modern platforms on GT3
-      Revisited's shared engine. It contains no game code, data or assets:
-      everything is read at run time from a disc image made from your own copy
-      (`gt4r /path/to/Gran-Turismo-4.iso`). The release also ships `gt4tool`,
-      a command-line tool for inspecting the disc's files.
-    '';
+    description =
+      if withGame then
+        "Gran Turismo 4 engine reimplementation on GT3 Revisited's engine (embeds a disc image)"
+      else
+        "Launcher for GT4 Revisited with the disc image chosen at run time";
+    longDescription =
+      if withGame then
+        ''
+          GT4 Revisited reimplements Gran Turismo 4 for modern platforms on GT3
+          Revisited's shared engine. It contains no game code, data or assets:
+          everything is read at run time from a disc image made from your own
+          copy. This package embeds the image given by the `game` argument
+          (the `gt4` ISO by default) as `gt4r`'s default disc; another image
+          named on the command line overrides it. The release also ships
+          `gt4tool`, a command-line tool for inspecting the disc's files.
+        ''
+      else
+        ''
+          GT4 Revisited reimplements Gran Turismo 4 for modern platforms on GT3
+          Revisited's shared engine. It contains no game code, data or assets:
+          everything is read at run time from a disc image made from your own
+          copy. This package embeds no disc: name yours when you run it
+          (`gt4-revisited-launcher /path/to/Gran-Turismo-4.iso`). The release
+          also ships `gt4tool`, a command-line tool for inspecting the disc's
+          files.
+        '';
     homepage = "https://github.com/matt-pulsipher/GT4-revisited";
     changelog = "https://github.com/matt-pulsipher/GT4-revisited/releases/tag/v${version}";
     license = lib.licenses.mit;
     sourceProvenance = [ lib.sourceTypes.fromSource ];
-    mainProgram = "gt4r";
+    mainProgram = if withGame then "gt4r" else "gt4-revisited-launcher";
     # Upstream's desktop package is the macOS app bundle and its Linux package
     # is x86_64; macOS needs its bundle step (sips, iconutil, codesign) and is
     # not enabled here.
