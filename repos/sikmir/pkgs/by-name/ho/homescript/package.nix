@@ -6,18 +6,20 @@
 
 buildGoModule {
   pname = "homescript";
-  version = "0-unstable-2026-03-05";
+  version = "0-unstable-2026-12-07";
 
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "homescript-dev";
     repo = "server";
-    rev = "687a29f266e2e233bcf437adaeacea52cd46a532";
-    hash = "sha256-XeGc17OlEPuYyZWr4u1KYVFH+UIODh1fVhbKmAONxAs=";
+    rev = "9559aade51b98c7f78e67e1e71f89ec9206950d8";
+    hash = "sha256-dkjaRDz7RJsTSvKgnZWXOYvfC1xLLceuENvblCx4dhU=";
   };
 
-  vendorHash = "sha256-6LsHT66cYqirOfl8bf2hmEZVypnYBHQuazjNO3lhfJg=";
+  vendorHash = "sha256-g15Sx/nLm8trGr3JDD0/xJEzJ/abmhb1HyawjyWoV6M=";
+
+  subPackages = [ "cmd/server" ];
 
   postInstall = ''
     mv $out/bin/{,homescript-}server
