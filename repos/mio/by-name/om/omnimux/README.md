@@ -48,6 +48,10 @@ Localhost / empty host runs a shell script that prefers `tmux` and falls back to
 - **OSC 0/2 tab titles**: programs cannot rename tabs by default; opt in with "Allow programs to change tab titles" in Settings.
 - Font size sync / remember, auto-reconnect, remember sessions, window maximized (resizing by dragging edges disabled while maximized), etc.
 
+On macOS, the app bundle opts out of Security Code AutoFill from Messages and
+Mail. AppKit only offers those codes to fields that explicitly declare the
+`one-time-code` content type; terminal text-input views do not.
+
 ## Keyboard & Mouse Shortcuts
 
 - **Ctrl/Cmd + T**: New Tab

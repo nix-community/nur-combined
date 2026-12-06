@@ -171,7 +171,19 @@ rustPlatform.buildRustPackage {
         cp -L $out/share/omnimux/fonts/*.ttf \
           "$out/Applications/Omnimux.app/Contents/Resources/fonts/"
       fi
+      /usr/bin/plutil -insert \
+        NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac \
+        -bool true \
+        "$out/Applications/Omnimux.app/Contents/Info.plist"
     '';
+
+  doInstallCheck = stdenv.hostPlatform.isDarwin;
+  postInstallCheck = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    app_info="$out/Applications/Omnimux.app/Contents/Info.plist"
+    /usr/bin/plutil -lint "$app_info"
+    test "$(/usr/bin/plutil -extract \
+      NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac raw "$app_info")" = true
+  '';
 
   meta = with lib; {
     description = "Omnimux - GPUI terminal multiplexer";
