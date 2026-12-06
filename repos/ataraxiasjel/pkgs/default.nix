@@ -23,6 +23,7 @@ let
       ceserver = final.callPackage ./ceserver { };
       dwproton-bin = final.callPackage ./dwproton-bin { };
       endfield-daily = final.callPackage ./endfield-daily { };
+      engram = final.callPackage ./engram { };
       hoyolab-claim-bot = final.callPackage ./hoyolab-claim-bot { };
       json-liquid-rs = final.callPackage ./json-liquid-rs { };
       libfuse2 = final.callPackage ./libfuse2 { };
