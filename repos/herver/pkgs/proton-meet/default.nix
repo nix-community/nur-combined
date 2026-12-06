@@ -9,12 +9,12 @@
 }:
 
 let
-  version = "1.0.14";
+  version = "1.0.15";
   pname = "proton-meet";
 
   src = fetchurl {
     url = "https://proton.me/download/meet/linux/${version}/ProtonMeet-desktop.deb";
-    hash = "sha256-7j90Yk7zddMVjEnZHuHPUwMsy3Cak3uuZU7EgBlh6QM=";
+    hash = "sha256-zHKaHdpDJiF5RfNlrcC+EQPVwMrkPwvOUdv8boU4tJQ=";
   };
 in
 stdenv.mkDerivation {
