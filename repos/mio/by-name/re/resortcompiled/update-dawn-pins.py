@@ -9,6 +9,8 @@ from pathlib import Path
 
 
 BINDINGS = {
+    "dawnEglRegistrySrc": "third_party/EGL-Registry/src",
+    "dawnOpenGLRegistrySrc": "third_party/OpenGL-Registry/src",
     "dawnSpirvHeadersSrc": "third_party/spirv-headers/src",
     "dawnSpirvToolsSrc": "third_party/spirv-tools/src",
     "dawnVulkanHeadersSrc": "third_party/vulkan-headers/src",

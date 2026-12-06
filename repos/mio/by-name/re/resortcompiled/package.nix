@@ -26,6 +26,7 @@
   liburing,
   libusb1,
   libx11,
+  libxcb,
   libxcursor,
   libxext,
   libxfixes,
@@ -122,6 +123,18 @@ let
     repo = "dawn";
     rev = dawnRev;
     hash = "sha256-Ek7KsPJI4i27rghHABcsBgGOAOCMJAtnpuRnE+JJlj0=";
+  };
+  dawnEglRegistrySrc = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "EGL-Registry";
+    rev = "3d7796b3721d93976b6bfe536aa97bbc4bce8667";
+    hash = "sha256-csSV8Yp0p0UIrodbX5793uO5iZMjQfy+0D2wPif2+Fw=";
+  };
+  dawnOpenGLRegistrySrc = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "OpenGL-Registry";
+    rev = "a30033d3e812c9bf10094f1010374a6b15e192eb";
+    hash = "sha256-xLacUOSy783bCtv+wUnjVnNLwTQ3eLwUJtYXmELqekY=";
   };
   dawnSpirvHeadersSrc = fetchFromGitHub {
     owner = "KhronosGroup";
@@ -238,6 +251,7 @@ let
 
     buildInputs = lib.optionals buildIsLinux [
       libx11
+      libxcb
       wayland
       wayland-protocols
     ];
@@ -258,6 +272,8 @@ let
       (lib.cmakeBool "TINT_BUILD_IR_BINARY" false)
       (lib.cmakeBool "TINT_BUILD_TESTS" false)
       (lib.cmakeFeature "DAWN_ABSEIL_DIR" "${abseil-cpp.src}")
+      (lib.cmakeFeature "DAWN_EGL_REGISTRY_DIR" "${dawnEglRegistrySrc}")
+      (lib.cmakeFeature "DAWN_OPENGL_REGISTRY_DIR" "${dawnOpenGLRegistrySrc}")
       (lib.cmakeFeature "DAWN_SPIRV_HEADERS_DIR" "${dawnSpirvHeadersSrc}")
       (lib.cmakeFeature "DAWN_SPIRV_TOOLS_DIR" "${dawnSpirvToolsSrc}")
       (lib.cmakeFeature "DAWN_VULKAN_HEADERS_DIR" "${dawnVulkanHeadersSrc}")
@@ -842,7 +858,8 @@ let
         app="$out/share/${finalAttrs.pname}"
         mkdir -p "$app" "$out/bin"
         cp -a launcher "$app/launcher"
-        cp -a ${runtimePayload}/share/resortcompiled-runtime/launcher/payload "$app/launcher/payload"
+        # The separate runtime derivation hashes the payload after ELF fixup.
+        ln -s ${runtimePayload}/share/resortcompiled-runtime/launcher/payload "$app/launcher/payload"
         ${launcherPython}/bin/python3 -m compileall -q "$app/launcher"
         ${lib.optionalString prepareGame ''
           ln -s ${runtimePayload.passthru.extractedGame} "$app/game"
@@ -944,13 +961,12 @@ let
             config_text = (window.path / "Runtime/UserData/Config.toml").read_text(encoding="utf-8")
             assert str(game_dir.resolve()) in config_text
 
-              ${lib.optionalString buildIsLinux ''
+            if sys.platform == "linux":
                 session = OnlineSession(window.path / "Runtime", data_dir / "Netplay/check", log=lambda _: None)
                 session.prepare()
                 assert session.use_prepared_runtime is True
                 assert not (session.run / "Resortcompiled").exists()
                 assert session.compat["runtime"] == files["Resortcompiled"]
-              ''}
 
             window.close()
             qt_app.quit()
