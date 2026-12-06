@@ -3,12 +3,12 @@
     needsFmt = fuzziqersoftwareFmtPatchHook.isNeeded;
 in stdenv.mkDerivation rec {
     pname = "phosg";
-    version = "0-unstable-2026-11-13";
+    version = "0-unstable-2026-12-05";
     src = fetchFromGitHub {
         owner = "fuzziqersoftware";
         repo = "phosg";
-        rev = "07189b0438c2b096ab5b923255044ae62c0dc7af";
-        hash = "sha256-Cjm3IgWvlqeFXxaBglO4iYVUf2sLsl6KgL2lCWcEC8M=";
+        rev = "283cbf56edc4cf1f4a679688ce33c5c843732e7a";
+        hash = "sha256-lGcI8g7lvaLJHRk+Jb9G1PRuTEMQxEJpMpZh85qQGvM=";
     };
     postPatch = ''
         substituteInPlace CMakeLists.txt \
