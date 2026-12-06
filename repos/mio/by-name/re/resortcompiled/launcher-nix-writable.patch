@@ -1,0 +1,19 @@
+diff --git a/launcher/backend.py b/launcher/backend.py
+--- a/launcher/backend.py
++++ b/launcher/backend.py
+@@ -193,6 +193,7 @@
+             target = stage / name
+             target.parent.mkdir(parents=True, exist_ok=True)
+             shutil.copy2(item, target)
++            os.chmod(target, target.stat().st_mode | 0o200)
+         stamp_runtime(stage, release, files)
+         checkpoint()
+         atomic_text(journal, json.dumps({'stage': stage.name, 'backup': backup.name}))
+@@ -370,6 +371,7 @@
+                 destination.mkdir(exist_ok=True)
+             elif item.is_file():
+                 shutil.copy2(item, destination)
++                os.chmod(destination, destination.stat().st_mode | 0o200)
+ 
+     def run(self):
+         stage = None

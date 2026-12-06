@@ -53,7 +53,9 @@ if [[ -n "${NIX_ARIA2_FLAGS:-}" ]]; then
 fi
 
 downloadedFile="$out"
-if [ -n "$downloadToTemp" ]; then downloadedFile="$TMPDIR/file"; fi
+if [ -n "$downloadToTemp" ] || [[ "$(uname -s)" == Darwin ]]; then
+  downloadedFile="$TMPDIR/file"
+fi
 
 tryDownload() {
   local url="$1"
@@ -78,6 +80,10 @@ finish() {
 
   if [[ "$executable" == "1" ]]; then
     chmod +x "$downloadedFile"
+  fi
+
+  if [[ "$downloadedFile" != "$out" ]]; then
+    mv "$downloadedFile" "$out"
   fi
 
   if [ -z "$skipPostFetch" ]; then
@@ -151,7 +157,7 @@ fi
 
 for mirror in "${hashedMirrors[@]}"; do
   url="$mirror/$outputHashAlgo/$outputHash"
-  tryDownload "$url" "$out" && success=1 && finish skipPostFetch
+  tryDownload "$url" "$downloadedFile" && success=1 && finish skipPostFetch
 done
 
 echo "error: cannot download $name from any mirror" >&2

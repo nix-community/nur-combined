@@ -1,0 +1,187 @@
+diff --git a/launcher/app.py b/launcher/app.py
+--- a/launcher/app.py
++++ b/launcher/app.py
+@@ -170,8 +170,6 @@
+         nav.addWidget(label("THE RESORT LAUNCHER", "sideNote")); nav.addSpacing(34)
+         home = button("Your island", self.refresh); home.setCheckable(True); home.setChecked(True)
+         nav.addWidget(home)
+-        self.locate = button("Locate installation", self.locate_install)
+-        nav.addWidget(self.locate)
+         self.folder_button = button("Open game folder", self.open_folder)
+         nav.addWidget(self.folder_button)
+         self.logs_button = button("Open logs", self.open_logs)
+@@ -192,25 +190,6 @@
+         self.body.addLayout(header)
+         self.body.addWidget(ResortBanner())
+ 
+-        self.setup, layout = card()
+-        layout.addWidget(label("Bring your copy. We’ll do the rest.", "cardTitle"))
+-        layout.addWidget(label("Choose your own Wii Sports Resort disc image. The launcher extracts it "
+-                               "and sets up the native game for you.", "muted", True))
+-        layout.addWidget(label("01   YOUR DISC IMAGE", "eyebrow"))
+-        self.image_path = QLineEdit(); self.image_path.setPlaceholderText("ISO, RVZ, WBFS, WIA, CISO or GCZ")
+-        self.image_path.setReadOnly(True)
+-        image_row = QHBoxLayout(); image_row.addWidget(self.image_path, 1)
+-        image_row.addWidget(button("Choose disc…", self.choose_image)); layout.addLayout(image_row)
+-        layout.addWidget(label("02   INSTALLATION FOLDER", "eyebrow"))
+-        self.library_path = QLineEdit(str(self.data / "Library")); self.library_path.setReadOnly(True)
+-        directory_row = QHBoxLayout(); directory_row.addWidget(self.library_path, 1)
+-        directory_row.addWidget(button("Browse…", self.choose_library)); layout.addLayout(directory_row)
+-        layout.addWidget(label("Uses about 6 GB of free space. This build supports PAL RZTP01 only. "
+-                               "Your disc image is never changed.", "muted", True))
+-        self.install_button = button("Install Wii Sports Resort", self.start_install, "primary")
+-        layout.addWidget(self.install_button)
+-        self.body.addWidget(self.setup)
+-
+         self.progress_card, layout = card()
+         self.phase_label = label("Preparing…", "cardTitle"); layout.addWidget(self.phase_label)
+         self.phase_copy = label("", "muted", True); layout.addWidget(self.phase_copy)
+@@ -241,13 +220,10 @@
+         mii.addWidget(label("Make Mii at home!", "cardTitle"))
+         self.mii_copy = label("Create your Mii's here! or import a preexisting Mii Save Data file! choice is yours.", "muted", True)
+         mii.addWidget(self.mii_copy)
+-        self.artwork_notice = label("The face artwork still needs setup. Choose a complete disc dump containing its update partition.", "muted", True)
+-        mii.addWidget(self.artwork_notice)
+         mii_actions = QHBoxLayout()
+         self.manage_mii_button = button("Create / manage Miis…", self.manage_miis)
+         self.import_mii_button = button("Import existing collection…", self.choose_mii)
+-        self.artwork_button = button("Set up face artwork…", self.setup_artwork)
+-        for control in (self.manage_mii_button, self.import_mii_button, self.artwork_button):
++        for control in (self.manage_mii_button, self.import_mii_button):
+             mii_actions.addWidget(control)
+         mii.addLayout(mii_actions)
+         library.addWidget(self.mii_card)
+@@ -272,21 +248,16 @@
+         busy = self.worker is not None
+         playing = self.game is not None
+         installed = self.path is not None
+-        self.setup.setVisible(not installed and not busy)
+         self.progress_card.setVisible(busy)
+         self.library_widget.setVisible(installed and not busy)
+-        self.locate.setEnabled(not busy and not playing)
+         self.folder_button.setEnabled(installed)
+-        self.install_button.setEnabled(bool(self.image_path.text()))
+         self.status.setText("Installing…" if busy else "Game running" if playing else
+                             "Installed · PAL" if installed else "Not installed")
+         if installed:
+             try:
+-                missing = missing_mii(self.path)
++                missing = [name for name in missing_mii(self.path) if name != "RFL_Res.dat"]
+                 self.mii_card.setVisible(True)
+                 self.mii_card.setEnabled(not busy and not playing)
+-                self.artwork_button.setVisible("RFL_Res.dat" in missing)
+-                self.artwork_notice.setVisible("RFL_Res.dat" in missing)
+                 self.play_button.setEnabled(not busy and not playing and not missing)
+                 self.ready_copy.setText("Finish Mii setup using the options above." if missing else
+                                        "Enjoy your stay. Close the game to return here." if playing else
+diff --git a/launcher/app.py b/launcher/app.py
+--- a/launcher/app.py
++++ b/launcher/app.py
+@@ -13,7 +13,7 @@
+     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit,
+     QProgressBar, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
+ 
+-from backend import (Installer, MiiResourceInstaller, RuntimeInstaller, ensure_prepared_installation,
++from backend import (RuntimeInstaller, ensure_prepared_installation,
+                      ensure_runtime, atomic_text, child_environment, configure_game,
+                      game_executable, import_mii, installation, missing_mii, native_library_path,
+                      prepared_game_root, read_json, runtime_root)
+@@ -277,38 +277,7 @@
+ 
+     def select_edition(self, edition):
+         self.edition = edition; self.save_state(); self.refresh()
+-
+-    def choose_image(self):
+-        path, _ = QFileDialog.getOpenFileName(self, "Choose Wii Sports Resort", "",
+-                     "Wii disc images (*.iso *.rvz *.wbfs *.wia *.ciso *.gcz);;All files (*)")
+-        if path:
+-            self.image_path.setText(path); self.refresh()
+-
+-    def choose_library(self):
+-        path = QFileDialog.getExistingDirectory(self, "Choose installation folder", self.library_path.text())
+-        if path:
+-            self.library_path.setText(path)
+-
+-    def locate_install(self):
+-        value = QFileDialog.getExistingDirectory(self, "Locate your Resort installation")
+-        if not value:
+-            return
+-        path = Path(value)
+-        if not (path / "installation.json").exists():
+-            path = path / "Resort"
+-        try:
+-            installation(path, require_runtime=False)
+-            self.path = path; self.save_state(); self.message.setText(""); self.refresh()
+-            self.prepare_runtime()
+-        except (OSError, ValueError) as exc:
+-            self.error(str(exc))
+ 
+-    def start_install(self):
+-        self.message.setText(""); self.details.clear(); self.details.hide()
+-        self.last_log = self.data / "Logs" / f"install-{time.time_ns()}.log"
+-        self.worker = Installer(Path(self.image_path.text()), Path(self.library_path.text()), self.last_log)
+-        self.start_worker()
+-
+     def prepare_runtime(self):
+         lock = self.data_lock()
+         if lock is None:
+@@ -335,16 +304,10 @@
+ 
+     def installed(self, value):
+         self.path = Path(value); self.save_state()
+-        self.message.setText("This release’s runtime is ready. Your saves and Miis are preserved."
+-                             if isinstance(self.worker, RuntimeInstaller) else
+-                             "Mii artwork is ready. Create your own Miis or optionally import a collection."
+-                             if isinstance(self.worker, MiiResourceInstaller) else
+-                             "Your game is installed. Create your own Miis or optionally import a collection.")
++        self.message.setText("This release’s runtime is ready. Your saves and Miis are preserved.")
+ 
+     def install_failed(self, text):
+-        operation = ('Runtime setup' if isinstance(self.worker, RuntimeInstaller) else
+-                     "Mii artwork setup" if isinstance(self.worker, MiiResourceInstaller) else "Installation")
+-        self.message.setText(f"{operation} didn’t finish: {text}\nUse Open logs for the full details.")
++        self.message.setText(f"Runtime setup didn’t finish: {text}\nUse Open logs for the full details.")
+ 
+     def install_finished(self):
+         self.worker.deleteLater(); self.worker = None
+@@ -398,20 +361,6 @@
+         finally:
+             lock.unlock(); self.refresh()
+ 
+-    def setup_artwork(self):
+-        lock = self.data_lock()
+-        if lock is None:
+-            return
+-        value, _ = QFileDialog.getOpenFileName(self, "Choose a complete Wii Sports Resort disc dump", "",
+-            "Wii disc images (*.iso *.rvz *.wbfs *.wia *.ciso *.gcz)")
+-        if not value:
+-            lock.unlock(); return
+-        self.setup_lock = lock
+-        self.message.setText(""); self.details.clear(); self.details.hide()
+-        self.last_log = self.data / "Logs" / f"mii-setup-{time.time_ns()}.log"
+-        self.worker = MiiResourceInstaller(Path(value), self.path, self.last_log)
+-        self.start_worker()
+-
+     def play(self):
+         if self.game or self.worker or not self.path:
+             return
+diff --git a/launcher/backend.py b/launcher/backend.py
+--- a/launcher/backend.py
++++ b/launcher/backend.py
+@@ -327,10 +327,14 @@
+     if edition not in ("original", "riisorted"):
+         raise ValueError("Unknown edition.")
+     installation(path)
+-    if missing_mii(path):
++    missing = missing_mii(path)
++    if prepared_game_root() is not None:
++        missing = [name for name in missing if name != 'RFL_Res.dat']
++    if missing:
+         raise ValueError("Finish Mii setup before playing: create a database and set up the face artwork.")
+     Database(database_path(path))  # Validate the collection without changing it.
+-    validate_resource((path / "Runtime/UserData/NAND/shared2/menu/FaceLib/RFL_Res.dat").read_bytes())
++    if prepared_game_root() is None:
++        validate_resource((path / "Runtime/UserData/NAND/shared2/menu/FaceLib/RFL_Res.dat").read_bytes())
+     # Check identity at launch as well: a manually replaced DOL cannot silently
+     # run against this fixed revision's translated code.
+     verify_game(path / "Game")

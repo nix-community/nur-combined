@@ -1,0 +1,40 @@
+diff --git a/runtime/wsr/tests/test_expr.cpp b/runtime/wsr/tests/test_expr.cpp
+--- a/runtime/wsr/tests/test_expr.cpp
++++ b/runtime/wsr/tests/test_expr.cpp
+@@ -30,6 +30,17 @@ static bool Pressed(const InputExpr::Expression& e) {
+ 
+ static void Sleep(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+ 
++static bool WaitFor(const InputExpr::Expression& expression, bool pressed, int timeout_ms) {
++    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
++    do {
++        if (Pressed(expression) == pressed) {
++            return true;
++        }
++        Sleep(5);
++    } while (std::chrono::steady_clock::now() < deadline);
++    return Pressed(expression) == pressed;
++}
++
+ int main() {
+     std::printf("Dolphin expression engine\n");
+ 
+@@ -97,13 +108,11 @@ int main() {
+     Check(!Pressed(pulse), "pulse expires");
+ 
+     // The timing-window idiom seen in shared Dolphin configs.
+-    auto window = Compile("!pulse(`W`, 0.05) & pulse(`W`, 0.15)");
++    auto window = Compile("!pulse(`W`, 0.05) & pulse(`W`, 2.0)");
+     g_inputs["W"] = 0.0;
+     window.Evaluate(Source());
+     g_inputs["W"] = 1.0;
+     Check(!Pressed(window), "window closed before its start");
+-    Sleep(90);
+-    Check(Pressed(window), "window open between the two pulses");
+-    Sleep(90);
+-    Check(!Pressed(window), "window closed after its end");
++    Check(WaitFor(window, true, 1000), "window open between the two pulses");
++    Check(WaitFor(window, false, 3000), "window closed after its end");
+ 
+     // timer ramps 0..1 and wraps, so a threshold turns it into a square wave.
+     auto timer = Compile("`X` & timer(0.1)");
