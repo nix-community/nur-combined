@@ -1,0 +1,19 @@
+--- a/scripts/ee_producer.py
++++ b/scripts/ee_producer.py
+@@ -192,12 +192,10 @@
+
+ def verify_donor(assets_root, reference):
+     donor = assets_root / 'private/references/ps2-web-recomp'
+-    commit = subprocess.check_output(['git', '-C', str(donor), 'rev-parse', 'HEAD'],
+-                                     text=True).strip()
+-    status = subprocess.check_output(['git', '-C', str(donor), 'status', '--porcelain'],
+-                                     text=True).strip()
+-    if commit != DONOR_COMMIT or status:
+-        raise ValueError('Donor revision/worktree differs from the frozen source')
++    # The Nix derivation verifies the complete archive with a fixed-output
++    # hash and stages the same CRLF checkout before checking these file pins.
++    if (donor / '.nix-donor-revision').read_text().strip() != DONOR_COMMIT:
++        raise ValueError('Donor archive revision differs from the frozen source')
+     for pin in reference['source_pins']:
+         verify_identity(assets_root / pin['path'],
+                         {key: pin[key] for key in ('size_bytes', 'sha256')})

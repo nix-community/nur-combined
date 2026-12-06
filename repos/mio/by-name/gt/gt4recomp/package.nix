@@ -2,192 +2,196 @@
   lib,
   clangStdenv,
   fetchFromGitHub,
-  bashInteractive,
   cmake,
-  coreutils,
+  git,
+  glslang,
   ninja,
+  pkg-config,
   python3,
-  runtimeShell,
-  SDL2,
-  libGL,
+  rustPlatform,
+  sdl3,
+  fontconfig,
+  freetype,
   libx11,
+  wayland,
+  vulkan-headers,
   vulkan-loader,
-  wgpu-native,
-  writeShellApplication,
-  nix-update-script,
+  mesa,
+  makeWrapper,
   gt4,
-  gt4recomp-host,
+  gt4recomp-launcher,
   image ? gt4,
 }:
 
-clangStdenv.mkDerivation (
-  finalAttrs:
-  let
-    wgpuLib = "${lib.getLib wgpu-native}/lib/libwgpu_native${clangStdenv.hostPlatform.extensions.sharedLibrary}";
+let
+  inherit (gt4recomp-launcher)
+    src
+    version
+    donorPin
+    wgslCargoLock
+    ;
 
-    runtimeLibs = [
-      vulkan-loader
-      libGL
+  donor = fetchFromGitHub {
+    owner = "snuri00";
+    repo = "ps2-web-recomp";
+    inherit (donorPin) rev hash;
+  };
+
+  wgslSpirv = rustPlatform.buildRustPackage {
+    pname = "gt4-wgsl-spirv";
+    inherit version src;
+    postUnpack = ''
+      sourceRoot="$sourceRoot/tools/wgsl_spirv"
+    '';
+    cargoLock.lockFile = wgslCargoLock;
+  };
+
+  python = python3.withPackages (ps: [ ps.pycdlib ]);
+in
+clangStdenv.mkDerivation {
+  pname = "gt4recomp";
+  inherit version src;
+
+  patches = [
+    ./0001-verify-pinned-donor-archive.patch
+    ./0002-default-to-packaged-disc.patch
+  ];
+
+  strictDeps = true;
+  nativeBuildInputs = [
+    cmake
+    git
+    glslang
+    makeWrapper
+    ninja
+    pkg-config
+    python
+    wgslSpirv
+  ];
+  buildInputs = [
+    fontconfig
+    freetype
+    libx11
+    sdl3
+    vulkan-headers
+    vulkan-loader
+    wayland
+  ];
+
+  dontUseCmakeConfigure = true;
+  enableParallelBuilding = true;
+
+  postPatch = ''
+    patchShebangs --build scripts tools/ee_producer
+  '';
+
+  buildPhase = ''
+    runHook preBuild
+
+    export CMAKE_BUILD_PARALLEL_LEVEL="$NIX_BUILD_CORES"
+    root="$(pwd -P)"
+    private="$root/private"
+    prefix="$private/linux074"
+    donor="$private/references/ps2-web-recomp"
+    game="$out/libexec/gt4recomp"
+    shaders="$out/share/gt4recomp/shaders"
+    mkdir -p "$donor" "$private/tooling-venv/bin" "$private/fingerprint-check" "$game"
+    ln -s ${lib.getExe python} "$private/tooling-venv/bin/python"
+
+    # Upstream's source and capsule hashes were derived from a CRLF checkout.
+    donorIndex="$TMPDIR/donor-index"
+    cp -R --no-preserve=mode ${donor} "$donorIndex"
+    git -C "$donorIndex" init -q
+    git -C "$donorIndex" add --force --all
+    git -C "$donorIndex" -c core.autocrlf=true checkout-index --all --prefix="$donor/"
+    printf '%s\n' '${donorPin.rev}' > "$donor/.nix-donor-revision"
+
+    # The default ISO has the expected CORE.GT4. Upstream verifies the
+    # extracted file's size and digest when preparing the producer.
+    python - ${lib.escapeShellArg (toString image)} "$private/fingerprint-check/CORE.GT4" <<'PY'
+    import sys
+    import pycdlib
+
+    disc = pycdlib.PyCdlib()
+    disc.open(sys.argv[1])
+    try:
+        disc.get_file_from_iso(sys.argv[2], iso_path="/CORE.GT4;1")
+    finally:
+        disc.close()
+    PY
+
+    tools/ee_producer/build_linux.sh "$root" "$prefix-ee-producer" "$(command -v "$CXX")"
+    cmake -S . -B vu-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGT4_DONOR="$donor"
+    cmake --build vu-build --target gt4_vu_recomp
+    GT4_LINUX_VU_RECOMP="$root/vu-build/gt4_vu_recomp" scripts/linux/v200-inputs.sh linux074
+    gt4-wgsl-spirv "$donor/runtime/src/gs/gpu/gs.wgsl" "$shaders"
+
+    cmake -S . -B game-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DGT4_DONOR="$donor" \
+      -DGT4_LINUX_PRODUCER="$prefix-ee-producer" \
+      -DGT4_LINUX_PORT_DIR="$prefix-port-hw" \
+      -DGT4_LINUX_SHADER_DIR="$shaders" \
+      -DGT4_LINUX_RUNTIME_CAPSULE="$prefix-frame-cost-runtime" \
+      -DGT4_LINUX_VU1_GENERATED_DIR="$prefix-vu1-gen" \
+      -DGT4_LINUX_VU0_GENERATED_DIR="$prefix-vu0-gen" \
+      -DGT4_LINUX_LICENSE_GUARD="$prefix-frameskip-guard-runtime" \
+      -DGT4_LINUX_GAME_UNITS="$prefix-release-units" \
+      -DGT4_LINUX_USB_RUNTIME="$prefix-usb-runtime" \
+      -DGT4_LINUX_MEMCARD_RUNTIME="$prefix-memcard-runtime" \
+      -DGT4_LINUX_IPU_RUNTIME="$prefix-ipu-fast-runtime" \
+      -DGT4_LINUX_SPU2_RUNTIME="$prefix-spu2-runtime" \
+      -DGT4_LINUX_HW_GS=ON
+    cmake --build game-build --target gt4_linux_window
+
+    runHook postBuild
+  '';
+
+  installPhase = ''
+    runHook preInstall
+
+    game="$out/libexec/gt4recomp"
+    install -m755 game-build/gt4_linux_window "$game/"
+    install -m644 private/linux074-ee-producer/SCUS_973.28.elf "$game/"
+    ln -s ${lib.escapeShellArg (toString image)} "$game/disc.iso"
+    makeWrapper "$game/gt4_linux_window" "$out/bin/gt4recomp" \
+      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ vulkan-loader ]}
+
+    runHook postInstall
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+
+    unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
+    export HOME="$(mktemp -d)"
+    export VK_DRIVER_FILES="${mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json"
+    timeout 60 "$out/bin/gt4recomp" --no-window --frames 1
+    test -f "$HOME/.config/gt4recomp/game.ini"
+
+    runHook postInstallCheck
+  '';
+
+  passthru = {
+    inherit image;
+    hostTests = gt4recomp-launcher;
+    inherit (gt4recomp-launcher) updateScript;
+  };
+
+  meta = {
+    description = "Statically recompiled native Linux build of Gran Turismo 4";
+    longDescription = ''
+      Recompiles Gran Turismo 4 from the selected PS2 disc image during the
+      Nix build. The default image comes from the gt4 package. Override the
+      image argument to use another ISO with the same pinned CORE.GT4.
+    '';
+    homepage = "https://github.com/escarneiro/gt4-staticrecomp/tree/task/074-linux-host-build";
+    license = with lib.licenses; [
+      mit
+      unfree
     ];
-
-    tools = clangStdenv.mkDerivation {
-      pname = "ps2-web-recomp-tools";
-      inherit (finalAttrs) version src;
-
-      strictDeps = true;
-
-      nativeBuildInputs = [
-        cmake
-        ninja
-      ];
-
-      ninjaFlags = [
-        "eerecomp"
-        "vurecomp"
-      ];
-
-      installPhase = ''
-        runHook preInstall
-
-        install -Dm755 eerecomp vurecomp -t "$out/bin"
-
-        runHook postInstall
-      '';
-    };
-  in
-  {
-    pname = "gt4recomp";
-    version = "0-unstable-2026-11-12";
-
-    src = fetchFromGitHub {
-      owner = "snuri00";
-      repo = "ps2-web-recomp";
-      rev = "d8a0a452274447b8e1da984bba1a82f7716e3e8f";
-      hash = "sha256-chIi5zDpRGNBoEFR7RAGB/hNd4VXDKql+7urH0do/38=";
-    };
-
-    strictDeps = true;
-
-    nativeBuildInputs = [
-      cmake
-      ninja
-      python3
-    ];
-
-    buildInputs = [
-      SDL2
-      libx11
-      wgpu-native
-    ];
-
-    dontConfigure = true;
-
-    postPatch = ''
-      patchShebangs --build scripts
-      substituteInPlace CMakeLists.txt \
-        --replace-fail 'EXISTS "''${PS2_WGPU_DIR}/lib/libwgpu_native.a"' 'EXISTS "${wgpuLib}"' \
-        --replace-fail '"''${PS2_WGPU_DIR}/include"' '"${lib.getDev wgpu-native}/include"' \
-        --replace-fail '"''${PS2_WGPU_DIR}/lib/libwgpu_native.a"' '"${wgpuLib}"'
-    '';
-
-    preBuild = ''
-      mkdir -p build/tools
-      ln -s ${lib.getExe' tools "eerecomp"} ${lib.getExe' tools "vurecomp"} build/tools/
-    '';
-
-    buildPhase = ''
-      runHook preBuild
-
-      # scripts/port.sh and scripts/cxx.sh use `compgen`, which requires bashInteractive.
-      ${lib.getExe bashInteractive} ./scripts/port.sh gt4 ${lib.escapeShellArg (toString image)} --native-only
-
-      runHook postBuild
-    '';
-
-    installPhase = ''
-      runHook preInstall
-
-      install -Dm755 build/native-gt4/ps2run "$out/libexec/gt4recomp/ps2run"
-      install -Dm644 games/gt4/core.elf "$out/share/gt4recomp/core.elf"
-      ln -s ${lib.escapeShellArg (toString image)} "$out/share/gt4recomp/disc.iso"
-
-      mkdir -p "$out/bin"
-      cat > "$out/bin/gt4recomp" <<'EOF'
-      #!@shell@
-      set -eu
-
-      export LD_LIBRARY_PATH="@runtimeLibs@''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-      data_home="''${XDG_DATA_HOME:-''${HOME:?HOME or XDG_DATA_HOME must be set}/.local/share}/gt4recomp"
-      @mkdir@ -p "$data_home"
-
-      exec "@out@/libexec/gt4recomp/ps2run" "@out@/share/gt4recomp/core.elf" \
-        --disc "@out@/share/gt4recomp/disc.iso" \
-        --memcard "$data_home/gt4.ps2" \
-        --window \
-        "$@"
-      EOF
-      substituteInPlace "$out/bin/gt4recomp" \
-        --replace-fail "@shell@" "${runtimeShell}" \
-        --replace-fail "@runtimeLibs@" "${lib.makeLibraryPath runtimeLibs}" \
-        --replace-fail "@mkdir@" "${lib.getExe' coreutils "mkdir"}" \
-        --replace-fail "@out@" "$out"
-      chmod 755 "$out/bin/gt4recomp"
-
-      runHook postInstall
-    '';
-
-    doInstallCheck = true;
-    installCheckPhase = ''
-      runHook preInstallCheck
-
-      ${runtimeShell} -n "$out/bin/gt4recomp"
-
-      test_home="$(mktemp -d)"
-      (
-        unset XDG_DATA_HOME
-        HOME="$test_home" \
-          SDL_VIDEODRIVER=dummy \
-          SDL_AUDIODRIVER=dummy \
-          PS2_SDL_RENDERER=1 \
-          "$out/bin/gt4recomp" --frames 1
-      )
-      test -d "$test_home/.local/share/gt4recomp"
-
-      runHook postInstallCheck
-    '';
-
-    passthru = {
-      inherit image tools;
-      hostTests = gt4recomp-host;
-      updateScript = writeShellApplication {
-        name = "update-gt4recomp";
-        text = ''
-          export UPDATE_NIX_ATTR_PATH="gt4recomp"
-          exec ${
-            lib.escapeShellArgs (nix-update-script {
-              extraArgs = [ "--version=branch" ];
-            })
-          } "$@"
-        '';
-      };
-    };
-
-    meta = {
-      description = "Statically recompiled native Linux build of Gran Turismo 4";
-      longDescription = ''
-        Builds Gran Turismo 4 from the selected PS2 disc image during the Nix
-        build using ps2-web-recomp's native Linux runner. The default image is
-        supplied by the gt4 package; use the image argument to select another
-        ISO. The package contains game-derived code and data and is unfree.
-      '';
-      homepage = "https://github.com/snuri00/ps2-web-recomp";
-      license = with lib.licenses; [
-        mit
-        unfree
-      ];
-      sourceProvenance = [ lib.sourceTypes.fromSource ];
-      mainProgram = "gt4recomp";
-      platforms = lib.platforms.linux;
-    };
-  }
-)
+    sourceProvenance = [ lib.sourceTypes.fromSource ];
+    mainProgram = "gt4recomp";
+    platforms = [ "x86_64-linux" ];
+  };
+}

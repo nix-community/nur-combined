@@ -1,0 +1,33 @@
+--- a/native/linux/linux_standalone.cpp
++++ b/native/linux/linux_standalone.cpp
+@@ -139,6 +139,8 @@
+   // The command line play.sh passes, with the user's options replacing their default.
+   std::optional<std::filesystem::path> elf = config && config->elf ? config->elf : find_elf(folders, access, game);
+   std::optional<std::filesystem::path> disc = config ? config->disc : std::nullopt;
++  const auto packaged_disc = folders.executable_dir / "disc.iso";
++  if (!disc && access.is_file && access.is_file(packaged_disc)) disc = packaged_disc;
+   std::string card = (config && config->memcard ? *config->memcard : folders.data_dir / game.default_card).string();
+   std::string region = "--ntsc", window = "--window";
+   std::optional<std::string> disc_argument;
+--- a/native/linux/linux_standalone.hpp
++++ b/native/linux/linux_standalone.hpp
+@@ -43,7 +43,7 @@
+   const char *default_card;    // in the data folder
+   const char *display_name;
+ };
+-inline constexpr Game kV200Game{"game.ini", "SCUS_973.28.elf", "linux074-ee-producer", "card.ps2", "Gran Turismo 4"};
++inline constexpr Game kV200Game{"game.ini", "SCUS_973.28.elf", "linux074-ee-producer", "gt4.ps2", "Gran Turismo 4"};
+ inline constexpr Game kSpec2Game{"game-spec2.ini", "SCUS_974.36", "linux074-spec2-elf", "card-spec2.ps2",
+                                  "Gran Turismo 4 Spec II"};
+ #ifdef GT4_TARGET_SPEC2
+--- a/native/linux/linux_standalone_fixture.cpp
++++ b/native/linux/linux_standalone_fixture.cpp
+@@ -103,7 +103,7 @@
+     check(r.problem.empty(), "template with a disc: starts");
+     check(r.arguments.size() >= 6 && r.arguments[0] == producer_elf.string(), "ELF first");
+     check(after(r.arguments, "--disc") == "/discs/GT4.iso", "disc from game.ini");
+-    check(after(r.arguments, "--memcard") == "/home/player/.local/share/gt4recomp/card.ps2", "default card in the data folder");
++    check(after(r.arguments, "--memcard") == "/home/player/.local/share/gt4recomp/gt4.ps2", "default card in the data folder");
+     check(has_argument(r.arguments, "--ntsc") && has_argument(r.arguments, "--window"), "--ntsc --window");
+     check(value(r.set, "GT4_RENDERER") == "hw" && value(r.set, "GT4_HW_CORE") == "2", "CoreGS 2.0");
+     check(value(r.set, "GT4_HW_SCALE") == "3", "hw_scale=3");
