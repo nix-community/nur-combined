@@ -39,6 +39,15 @@
   zlib,
   # keep-sorted end
 }: let
+  inherit
+    (lib)
+    # keep-sorted start
+    makeBinPath
+    makeLibraryPath
+    sourceTypes
+    # keep-sorted end
+    ;
+
   pname = "optiscaler-client";
   version = "1.0.8";
 
@@ -112,11 +121,11 @@ in
       "--prefix"
       "LD_LIBRARY_PATH"
       ":"
-      (lib.makeLibraryPath runtimeLibs)
+      (makeLibraryPath runtimeLibs)
       "--prefix"
       "PATH"
       ":"
-      (lib.makeBinPath [
+      (makeBinPath [
         # keep-sorted start
         findutils
         gnugrep
@@ -156,7 +165,7 @@ in
       license = lib.licenses.gpl3Plus;
       mainProgram = "optiscaler-client";
       platforms = ["aarch64-linux" "x86_64-linux"];
-      sourceProvenance = [lib.sourceTypes.fromSource lib.sourceTypes.binaryBytecode lib.sourceTypes.binaryNativeCode];
+      sourceProvenance = [sourceTypes.fromSource sourceTypes.binaryBytecode sourceTypes.binaryNativeCode];
       # keep-sorted end
     };
   }

@@ -1,7 +1,9 @@
 _: {
-  perSystem = {pkgs, ...}: {
+  perSystem = {pkgs, ...}: let
+    inherit (pkgs) runCommand;
+  in {
     checks.updater-tests =
-      pkgs.runCommand "updater-tests" {
+      runCommand "updater-tests" {
         nativeBuildInputs = [pkgs.python3];
       } ''
         cp -r --no-preserve=mode ${../.} source

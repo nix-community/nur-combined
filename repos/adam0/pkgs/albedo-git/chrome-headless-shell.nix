@@ -12,6 +12,7 @@
     x86_64-linux = "chrome-headless-shell-linux64";
     # keep-sorted end
   };
+
   browser = playwright-driver.components.chromium-headless-shell;
   browserVersion = playwright-driver.browsersJSON.chromium-headless-shell.browserVersion;
 in

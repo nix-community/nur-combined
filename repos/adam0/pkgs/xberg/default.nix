@@ -11,6 +11,8 @@
   zstd,
   # keep-sorted end
 }: let
+  inherit (lib) versionOlder;
+
   # Match the test_documents submodule revision pinned by the release.
   testDocuments = fetchFromGitHub {
     owner = "xberg-io";
@@ -103,15 +105,15 @@ in
       runHook postInstallCheck
     '';
 
-    meta = {
+    meta = with lib; {
       # The 1.4 workspace declares rust-version 1.99.
-      broken = lib.versionOlder rustPlatform.rust.rustc.version "1.99";
+      broken = versionOlder rustPlatform.rust.rustc.version "1.99";
       # keep-sorted start
       description = "Document text extractor without OCR or ML runtimes";
       homepage = "https://xberg.io";
-      license = lib.licenses.mit;
+      license = licenses.mit;
       mainProgram = "xberg";
-      platforms = lib.platforms.unix;
+      platforms = platforms.unix;
       # keep-sorted end
     };
   })

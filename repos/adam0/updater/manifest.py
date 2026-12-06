@@ -11,9 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from .models import UpdateResult
-from .process import ROOT, run_json
+from .process import ROOT, run, run_json
 from .versions import should_block_downgrade, version_is_older
 
+RELEASE_TAG_RE = re.compile(r"v?\d+(?:\.\d+)*")
 DEFAULT_URL_TEMPLATE = "https://github.com/{{owner}}/{{repo}}/releases/download/{{tag}}/{{asset}}"
 SUPPORTED_UPDATERS = {"github-release-assets", "tangled-tag-artifacts"}
 logger = logging.getLogger(__name__)
@@ -65,7 +66,35 @@ def latest_github_release_tag(owner: str, repo: str) -> str | None:
     return data.get("tag_name") or None
 
 
+def latest_git_release_tag(repository_url: str) -> str | None:
+    """Highest numbered release tag (1.2.3 or v1.2.3) of a Git repository."""
+    result = run(
+        [
+            "git",
+            "ls-remote",
+            "--sort=-version:refname",
+            "--tags",
+            "--refs",
+            repository_url,
+        ],
+        check=False,
+        timeout="1m",
+    )
+    if result.returncode != 0:
+        logger.warning("failed to list tags for %s: %s", repository_url, result.stderr.strip())
+        return None
+    for line in result.stdout.splitlines():
+        _, _, ref = line.partition("\t")
+        tag = ref.removeprefix("refs/tags/")
+        if RELEASE_TAG_RE.fullmatch(tag):
+            return tag
+    return None
+
+
 def latest_release_prefix_for_url(src_url: str | None) -> str | None:
+    if src_url and src_url.startswith("https://tangled.org/"):
+        tag = latest_git_release_tag(src_url.split("/archive/", 1)[0])
+        return strip_tag_prefix(tag, "v") if tag else None
     if not src_url or not src_url.startswith("https://github.com/"):
         return None
     parts = src_url.removesuffix(".git").split("/")

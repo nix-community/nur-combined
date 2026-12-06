@@ -29,12 +29,12 @@ stdenvNoCC.mkDerivation {
   dontConfigure = true;
   # keep-sorted end
 
-  meta = {
+  meta = with lib; {
     # keep-sorted start
     description = "Hyprland Lua library for separate workspace sets on each monitor";
     homepage = "https://github.com/shezdy/hyprsplit";
-    license = lib.licenses.bsd3;
-    platforms = lib.platforms.linux;
+    license = licenses.bsd3;
+    platforms = platforms.linux;
     # keep-sorted end
   };
 }

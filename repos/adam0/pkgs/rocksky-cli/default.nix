@@ -11,7 +11,16 @@
   stdenv,
   # keep-sorted end
 }: let
-  linuxDeps = lib.optionals stdenv.isLinux [
+  inherit
+    (lib)
+    # keep-sorted start
+    makeLibraryPath
+    optionalString
+    optionals
+    # keep-sorted end
+    ;
+
+  linuxDeps = optionals stdenv.isLinux [
     alsa-lib
     dbus
   ];
@@ -49,11 +58,11 @@ in
     buildInputs = linuxDeps;
     nativeBuildInputs =
       [bun]
-      ++ lib.optionals stdenv.isLinux [makeWrapper];
+      ++ optionals stdenv.isLinux [makeWrapper];
 
-    postInstall = lib.optionalString stdenv.isLinux ''
+    postInstall = optionalString stdenv.isLinux ''
       wrapProgram $out/bin/rocksky \
-        --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath linuxDeps}
+        --prefix LD_LIBRARY_PATH : ${makeLibraryPath linuxDeps}
     '';
 
     doInstallCheck = true;
@@ -65,13 +74,13 @@ in
 
     passthru.updateScript = null;
 
-    meta = {
+    meta = with lib; {
       # keep-sorted start
       description = "CLI for the decentralized Rocksky music tracking platform";
       homepage = "https://github.com/tsirysndr/rocksky/tree/main/apps/cli";
-      license = lib.licenses.asl20;
+      license = licenses.asl20;
       mainProgram = "rocksky";
-      platforms = lib.platforms.unix;
+      platforms = platforms.unix;
       # keep-sorted end
     };
   }

@@ -8,6 +8,8 @@
   stdenvNoCC,
   # keep-sorted end
 }: let
+  inherit (lib) escapeShellArg;
+
   # NixOS 26.05 exposes the normal-width variant under the older name.
   termNerdFont = ioskeley-mono.term-nf or ioskeley-mono.normal-term-NF;
 in
@@ -23,7 +25,7 @@ in
 
     installPhase = ''
       runHook preInstall
-      python ${./remove-ligatures.py} "$src" "$out" --family-name ${lib.escapeShellArg familyName} --spaced-family-name ${lib.escapeShellArg spacedFamilyName}
+      python ${./remove-ligatures.py} "$src" "$out" --family-name ${escapeShellArg familyName} --spaced-family-name ${escapeShellArg spacedFamilyName}
       runHook postInstall
     '';
 

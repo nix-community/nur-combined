@@ -1,13 +1,12 @@
 {
   # keep-sorted start
   fetchurl,
+  guides ? null,
   lib,
   makeWrapper,
   nodejs,
   stdenvNoCC,
   # keep-sorted end
-  # Replacement guides/ directory, laid out as guides/<category>/<id>.md.
-  guides ? null,
 }: let
   inherit
     (lib)

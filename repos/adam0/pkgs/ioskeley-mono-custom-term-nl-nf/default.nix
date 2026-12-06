@@ -4,14 +4,22 @@
   fetchurl,
   go-toml,
   iosevka,
+  lib,
   nerd-font-patcher,
   python3,
   runCommand,
   stdenvNoCC,
   # keep-sorted end
 }: let
+  inherit (lib) escapeShellArg;
+
   # The Ioskeley Mono release whose build plan this font customises.
   version = "2.2.0";
+
+  set = "IoskeleyMonoCustomTerm";
+  family = "Ioskeley Mono Custom Term";
+  # nixpkgs' iosevka builds the plan named after its pname, "Iosevka${set}".
+  planName = "Iosevka${set}";
 
   # A github.com URL, so nix-update can find the release and bump it.
   upstreamPlan = fetchurl {
@@ -23,21 +31,28 @@
     runCommand "ioskeley-mono-custom-build-plan.toml" {
       nativeBuildInputs = [go-toml python3];
     } ''
-      python ${./build-plan.py} ${upstreamPlan} | jsontoml -use-json-number > "$out"
+      python ${./build-plan.py} ${upstreamPlan} \
+        --plan-name ${escapeShellArg planName} \
+        --family ${escapeShellArg family} \
+        | jsontoml -use-json-number > "$out"
     '';
 
   customFont = iosevka.override {
-    set = "IoskeleyMonoCustomTerm";
+    inherit set;
+    # A store path, which iosevka copies in as private-build-plans.toml.
     privateBuildPlan = "${buildPlan}";
   };
 
   nerdFont = stdenvNoCC.mkDerivation {
     pname = "ioskeley-mono-custom-term-nf";
-    inherit (customFont) version;
+    inherit (customFont) version meta;
+
     src = customFont;
     dontUnpack = true;
     dontBuild = true;
+
     nativeBuildInputs = [nerd-font-patcher];
+
     installPhase = ''
       runHook preInstall
       mkdir -p "$out/share/fonts/truetype"
@@ -46,34 +61,40 @@
       done
       runHook postInstall
     '';
-    inherit (customFont) meta;
   };
 
   noLigatures = callPackage ../ioskeley-mono-term-nl-nf {
     ioskeley-mono.term-nf = nerdFont;
-    familyName = "IoskeleyMonoCustomTerm";
-    spacedFamilyName = "Ioskeley Mono Custom Term";
+    familyName = set;
+    spacedFamilyName = family;
   };
 in
   stdenvNoCC.mkDerivation {
     pname = "ioskeley-mono-custom-term-nl-nf";
     inherit version;
+
+    # Only nix-update reads this; the font itself is built from noLigatures.
     src = upstreamPlan;
     dontUnpack = true;
     dontBuild = true;
+
     nativeBuildInputs = [(python3.withPackages (ps: [ps.fonttools]))];
+
     installPhase = ''
       runHook preInstall
       python ${./connect-meter.py} ${noLigatures} "$out"
       runHook postInstall
     '';
+
     doInstallCheck = true;
     installCheckPhase = ''
       runHook preInstallCheck
       python ${./connect-meter.py} --check ${noLigatures} "$out"
       runHook postInstallCheck
     '';
+
     passthru = {inherit buildPlan;};
+
     meta =
       noLigatures.meta
       // {

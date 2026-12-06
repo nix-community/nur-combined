@@ -249,8 +249,11 @@ def _update_tangled_revision(file_path: Path, before: PackageState, *, timeout: 
         )
     if revision == before.src_rev:
         return False
+    # The shallow clone has no tags, so the prefix comes from the remote's release tags.
     parts = branch_parts(before.version)
-    prefix = parts[0] if parts else before.version
+    prefix = latest_release_prefix_for_url(before.src_url) or (
+        parts[0] if parts else before.version
+    )
     text = file_path.read_text()
     text, revision_count = re.subn(
         r'rev = "' + re.escape(before.src_rev or "") + r'";',

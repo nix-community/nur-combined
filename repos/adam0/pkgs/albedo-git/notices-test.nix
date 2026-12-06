@@ -5,6 +5,14 @@
   runCommand,
   # keep-sorted end
 }: let
+  inherit
+    (lib)
+    # keep-sorted start
+    concatMapStringsSep
+    licenses
+    # keep-sorted end
+    ;
+
   components = [
     # keep-sorted start
     package
@@ -15,11 +23,11 @@
   ];
 in
   runCommand "albedo-license-notices" {} ''
-    ${lib.concatMapStringsSep "\n" (component: ''
+    ${concatMapStringsSep "\n" (component: ''
         doc=${component}/share/doc/${component.pname}
         test "${
-          if lib.licenses ? toSPDX
-          then lib.licenses.toSPDX component.meta.license
+          if licenses ? toSPDX
+          then licenses.toSPDX component.meta.license
           else component.meta.license.spdxId
         }" = "AGPL-3.0-only WITH Classpath-exception-2.0"
         grep -F 'GNU AFFERO GENERAL PUBLIC LICENSE' "$doc/LICENSE"
@@ -37,7 +45,7 @@ in
         grep -F "${package.src}" "$doc/SOURCE.md"
       '')
       components}
-    ${lib.concatMapStringsSep "\n" (component: ''
+    ${concatMapStringsSep "\n" (component: ''
       test -d ${component}/share/doc/${component.pname}/dependencies
       test -n "$(find ${component}/share/doc/${component.pname}/dependencies -type f -print -quit)"
     '') [package.client package.render package.server]}

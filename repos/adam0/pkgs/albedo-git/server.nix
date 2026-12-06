@@ -30,6 +30,7 @@
   inherit
     (builtins)
     # keep-sorted start
+    filter
     readFile
     toFile
     # keep-sorted end
@@ -114,14 +115,14 @@
           }
         else throw "Unsupported Gleam package source: ${p.source}";
     })
-    (builtins.filter (p: p.source != "local") manifest.packages);
+    (filter (p: p.source != "local") manifest.packages);
 
   packageIndex = toFile "packages.toml" (
     "[packages]\n"
     + concatMapStrings (p: "${p.name} = \"${p.version}\"\n") manifest.packages
     + "\n[git]\n"
     + concatMapStrings (p: "[git.${p.name}]\ncommit = \"${p.commit}\"\n")
-    (builtins.filter (p: p.source == "git") manifest.packages)
+    (filter (p: p.source == "git") manifest.packages)
   );
 in
   stdenv.mkDerivation {
@@ -201,7 +202,7 @@ in
       # Local dependencies remain in the source tree. A fresh fingerprint keeps
       # Gleam from resolving their versions over the network in the sandbox.
       ${concatMapStringsSep "\n" (p: "touch build/packages/${p.name}.config_fingerprint")
-        (builtins.filter (p: p.source == "local") manifest.packages)}
+        (filter (p: p.source == "local") manifest.packages)}
       chmod -R u+w build/packages
 
       gleam export erlang-shipment

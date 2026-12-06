@@ -18,13 +18,13 @@ buildGoModule rec {
 
   vendorHash = "sha256-KVqWgcC0NBGyTkDBl+whkk9c5gETrk71FR8NkUXo7OM=";
 
-  meta = {
+  meta = with lib; {
     # keep-sorted start
     description = "jq, but with many interoperable configuration format transcodings and interactive querying";
     homepage = "https://github.com/JFryy/qq";
-    license = lib.licenses.mit;
+    license = licenses.mit;
     mainProgram = "qq";
-    platforms = lib.platforms.unix;
+    platforms = platforms.unix;
     # keep-sorted end
   };
 }
