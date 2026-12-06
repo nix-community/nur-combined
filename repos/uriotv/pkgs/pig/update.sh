@@ -46,7 +46,7 @@ if [[ "$date" < "$current_date" ]]; then
   exit 1
 fi
 
-# fetchFromGitHub wants the hash of the unpacked tree, which is what --unpack
+# fetchTarball wants the hash of the unpacked tree, which is what --unpack
 # reports; a plain file hash would not match.
 hash="$(nix store prefetch-file --unpack --json \
   "https://github.com/${upstream}/archive/${revision}.tar.gz" \
@@ -67,7 +67,7 @@ text = target.read_text()
 replacements = (
     (r"(?m)^  rev = \"[^\"]+\";$", f'  rev = "{os.environ["REVISION"]}";'),
     (r"(?m)^  date = \"[^\"]+\";$", f'  date = "{os.environ["DATE"]}";'),
-    (r"(?m)^    hash = \"[^\"]+\";$", f'    hash = "{os.environ["HASH"]}";'),
+    (r"(?m)^    sha256 = \"[^\"]+\";$", f'    sha256 = "{os.environ["HASH"]}";'),
 )
 for pattern, replacement in replacements:
     text, count = re.subn(pattern, replacement, text)

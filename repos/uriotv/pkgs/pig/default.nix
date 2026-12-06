@@ -1,8 +1,4 @@
-{
-  lib,
-  pkgs,
-  fetchFromGitHub,
-}:
+{ pkgs }:
 
 let
   # This package tracks upstream's default branch instead of releases: PiG moves
@@ -12,11 +8,12 @@ let
   rev = "2629d9b42704f7740bb6091db3a8ba77a8e80b7e";
   date = "2026-12-06";
 
-  src = fetchFromGitHub {
-    owner = "MichaelKinsy";
-    repo = "PiG";
-    inherit rev;
-    hash = "sha256-O9XrQTsS+7HrEIhxI9vX/zokw0z6aRVFfyZc60ZKS3c=";
+  # The recipe is imported during evaluation, so fetching it must not require
+  # building a derivation. Otherwise even nix-update of another package can fail
+  # on a cold runner when evaluating the flake's package list.
+  src = builtins.fetchTarball {
+    url = "https://github.com/MichaelKinsy/PiG/archive/${rev}.tar.gz";
+    sha256 = "sha256-O9XrQTsS+7HrEIhxI9vX/zokw0z6aRVFfyZc60ZKS3c=";
   };
 
   # `make set-version` writes this constant on a release; on a development commit

@@ -4,6 +4,8 @@ name: Reject external pull requests
 # execute PR code in this privileged pull_request_target workflow. GitHub can
 # still accept a PR before this job closes it; fork workflow approval must also
 # be set to all external contributors in the repository settings.
+# GitHub blocks pull_request_target by default in public repos. The repository's
+# Actions event policy must allow it for this file only, not for all workflows.
 on:
   pull_request_target:
     types: [opened, reopened]

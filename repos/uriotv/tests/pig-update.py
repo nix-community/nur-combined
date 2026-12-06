@@ -74,7 +74,7 @@ class PigUpdaterTests(unittest.TestCase):
         text = (self.package / "default.nix").read_text()
         self.assertIn(f'rev = "{NEWER}";', text)
         self.assertIn('date = "2026-12-04";', text)
-        self.assertIn(f'hash = "{HASH}";', text)
+        self.assertIn(f'sha256 = "{HASH}";', text)
         self.assertIn("store prefetch-file --unpack", self.calls.read_text())
         self.assertIn(f"archive/{NEWER}.tar.gz", self.calls.read_text())
 
@@ -111,6 +111,11 @@ class PigPackageTests(unittest.TestCase):
         # A release bump upstream must not require editing this file.
         self.assertIn("const PigVersion", self.text)
         self.assertIn('version = "${releaseVersion}-unstable-${date}"', self.text)
+
+    def test_fetches_the_pinned_recipe_without_building_a_derivation(self):
+        self.assertIn("src = builtins.fetchTarball {", self.text)
+        self.assertIn('url = "https://github.com/MichaelKinsy/PiG/archive/${rev}.tar.gz";', self.text)
+        self.assertRegex(self.text, r'sha256 = "sha256-[A-Za-z0-9+/]{43}=";')
 
     def test_builds_with_upstream_recipe_instead_of_a_local_copy(self):
         self.assertIn('pkgs.callPackage "${src}/nix/package.nix"', self.text)

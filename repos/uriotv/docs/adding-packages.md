@@ -86,8 +86,10 @@ repository, keeping only the pin here. `pig` does this: it evaluates
 `nix/package.nix` from the fetched source with our nixpkgs, so upstream's runtime
 wrappers, license files and install checks arrive without a copy that drifts.
 `nix-update` cannot move such a pin (the version lives in the fetched source), so
-the package owns a small updater; use `nix store prefetch-file --unpack --json`
-for a `fetchFromGitHub` hash.
+the package owns a small updater. `builtins.fetchTarball` fetches the pinned
+recipe during evaluation without import-from-derivation, which can otherwise
+break unrelated updaters on a cold runner. Use
+`nix store prefetch-file --unpack --json` for the unpacked tree hash.
 
 That package follows upstream's default branch rather than its releases: the pin
 is a commit, the date that commit carries and the source hash, and the version is
