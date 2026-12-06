@@ -14,7 +14,6 @@
   python3,
   writeShellApplication,
   makeWrapper,
-  desktopToDarwinBundle,
   gt4,
   pname ? "gt4-revisited",
   # The disc image opened by default when the package embeds a game at build
@@ -55,16 +54,13 @@ stdenv.mkDerivation {
     ./0001-print-fixed-text-with-fputs.patch
     # Nix owns package updates; the app must not offer the upstream download.
     ./0002-disable-update-download.patch
-    # Install the desktop payload and let desktopToDarwinBundle make the .app.
-    ./0003-use-desktop-to-darwin-bundle.patch
   ];
 
   nativeBuildInputs = [
     cmake
     ninja
   ]
-  ++ lib.optional withGame makeWrapper
-  ++ lib.optional stdenv.hostPlatform.isDarwin desktopToDarwinBundle;
+  ++ lib.optional withGame makeWrapper;
 
   buildInputs = [
     sdl3
@@ -73,10 +69,28 @@ stdenv.mkDerivation {
 
   cmakeFlags = [
     "-DFETCHCONTENT_SOURCE_DIR_LIBCHDR=${libchdr}"
-    # desktopToDarwinBundle creates the .app from the installed desktop entry
-    # and icon, avoiding upstream's sips/iconutil/codesign bundle phase.
-    "-DGT4R_MAC_BUNDLE=OFF"
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    "-DGT4R_MAC_BUNDLE=ON"
+    "-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0"
   ];
+
+  # Upstream's bundle phase uses the host's sips, iconutil and codesign, which
+  # the Darwin sandbox and Nix PATH do not expose.
+  __noChroot = stdenv.hostPlatform.isDarwin;
+
+  preConfigure = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    hostTools="$TMPDIR/gt4r-host-tools"
+    mkdir -p "$hostTools"
+    for tool in sips iconutil codesign; do
+      if [ ! -x "/usr/bin/$tool" ]; then
+        echo "gt4-revisited: /usr/bin/$tool is required for GT4R_MAC_BUNDLE=ON" >&2
+        exit 1
+      fi
+      ln -s "/usr/bin/$tool" "$hostTools/$tool"
+    done
+    export PATH="$hostTools:$PATH"
+  '';
 
   # The suite runs without a disc image; the disc tests skip. Keep SDL off the
   # host's display and audio and give the app a scratch data folder.
@@ -90,84 +104,45 @@ stdenv.mkDerivation {
     runHook postCheck
   '';
 
-  # Upstream's Unix desktop payload: gt4r, gt4tool, the desktop entry, the
-  # icon, the docs and the font licenses. On macOS desktopToDarwinBundle turns
-  # this into the .app. No game data.
+  # Upstream's install rules: the Unix desktop payload on Linux, or gt4r.app on
+  # macOS, plus gt4tool, the docs and the font licenses. No game data.
   installPhase = ''
     runHook preInstall
     cmake --install . --prefix $out
     runHook postInstall
   '';
 
-  # gt4-revisited wraps gt4r with the disc from the game argument: it is
-  # passed first, and gt4r keeps the last positional disc, so an image named
-  # on the command line still overrides it. gt4-revisited-launcher does not
-  # embed a disc; it is an alias for gt4r, which reads the disc named at run
-  # time.
+  # gt4-revisited wraps gt4r with the disc from the game argument: it is passed
+  # first, and gt4r keeps the last positional disc, so an image named on the
+  # command line still overrides it. gt4-revisited-launcher does not embed a
+  # disc; it is an alias for gt4r, which reads the disc named at run time.
   postFixup =
-    lib.optionalString withGame ''
-      wrapProgram $out/bin/gt4r --add-flags ${lib.escapeShellArg (toString game)}
-    ''
-    + lib.optionalString (!withGame) ''
-      ln -s gt4r $out/bin/gt4-revisited-launcher
-    ''
-    + lib.optionalString stdenv.hostPlatform.isDarwin ''
-      plist="$out/Applications/GT4 Revisited.app/Contents/Info.plist"
-      cat > "$plist" <<EOF
-      <?xml version="1.0" encoding="UTF-8"?>
-      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-      <plist version="1.0">
-      <dict>
-        <key>CFBundleDevelopmentRegion</key>
-        <string>en</string>
-        <key>CFBundleExecutable</key>
-        <string>GT4 Revisited</string>
-        <key>CFBundleIconFile</key>
-        <string>gt4r.icns</string>
-        <key>CFBundleIdentifier</key>
-        <string>org.gt4revisited.gt4r</string>
-        <key>CFBundleInfoDictionaryVersion</key>
-        <string>6.0</string>
-        <key>CFBundleName</key>
-        <string>GT4 Revisited</string>
-        <key>CFBundleDisplayName</key>
-        <string>GT4 Revisited</string>
-        <key>CFBundlePackageType</key>
-        <string>APPL</string>
-        <key>CFBundleShortVersionString</key>
-        <string>${version}</string>
-        <key>CFBundleVersion</key>
-        <string>${version}</string>
-        <key>LSApplicationCategoryType</key>
-        <string>public.app-category.racing-games</string>
-        <key>LSMinimumSystemVersion</key>
-        <string>12.0</string>
-        <key>NSHighResolutionCapable</key>
-        <true/>
-        <key>GCSupportsControllerUserInteraction</key>
-        <true/>
-        <key>NSLocalNetworkUsageDescription</key>
-        <string>GT4 Revisited finds and joins Multi-LAN Races on your local network.</string>
-        <key>CFBundleDocumentTypes</key>
-        <array>
-          <dict>
-            <key>CFBundleTypeName</key>
-            <string>PS2 disc image</string>
-            <key>CFBundleTypeRole</key>
-            <string>Viewer</string>
-            <key>LSHandlerRank</key>
-            <string>Alternate</string>
-            <key>CFBundleTypeExtensions</key>
-            <array>
-              <string>iso</string>
-              <string>chd</string>
-            </array>
-          </dict>
-        </array>
-      </dict>
-      </plist>
-      EOF
-    '';
+    lib.optionalString withGame (
+      if stdenv.hostPlatform.isDarwin then
+        ''
+          app="$out/gt4r.app"
+          exe="$app/Contents/MacOS/gt4r"
+          wrapProgram "$exe" --add-flags ${lib.escapeShellArg (toString game)}
+          /usr/bin/codesign --force --deep --sign - "$app"
+          mkdir -p "$out/bin"
+          ln -s ../gt4r.app/Contents/MacOS/gt4r "$out/bin/gt4r"
+        ''
+      else
+        ''
+          wrapProgram $out/bin/gt4r --add-flags ${lib.escapeShellArg (toString game)}
+        ''
+    )
+    + lib.optionalString (!withGame) (
+      if stdenv.hostPlatform.isDarwin then
+        ''
+          mkdir -p "$out/bin"
+          ln -s ../gt4r.app/Contents/MacOS/gt4r "$out/bin/gt4-revisited-launcher"
+        ''
+      else
+        ''
+          ln -s gt4r $out/bin/gt4-revisited-launcher
+        ''
+    );
 
   passthru = {
     updateScript = writeShellApplication {
@@ -220,9 +195,8 @@ stdenv.mkDerivation {
     license = lib.licenses.mit;
     sourceProvenance = [ lib.sourceTypes.fromSource ];
     mainProgram = if withGame then "gt4r" else "gt4-revisited-launcher";
-    # Upstream's macOS release is Apple silicon. desktopToDarwinBundle builds
-    # the .app from the installed desktop entry and icon, instead of upstream's
-    # sips/iconutil/codesign bundle phase, which cannot run in the Nix sandbox.
+    # Upstream's macOS release is Apple silicon and uses its own .app bundle
+    # packaging step.
     platforms = [
       "aarch64-darwin"
       "x86_64-linux"
