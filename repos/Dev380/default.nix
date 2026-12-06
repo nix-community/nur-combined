@@ -16,6 +16,7 @@
 
   example-package = pkgs.callPackage ./pkgs/example-package {};
   ez = pkgs.callPackage ./pkgs/ez {};
+  cgx = pkgs.callPackage ./pkgs/cgx {};
   wisdom-tree = pkgs.callPackage ./pkgs/wisdom-tree {};
   nohang = pkgs.callPackage ./pkgs/nohang {};
   sshserve = pkgs.callPackage ./pkgs/sshserve {};

@@ -17,6 +17,7 @@ CI code from [cryolitia](https://github.com/nix-community/nur-combined/tree/dca4
 | `rbonsai` | `cbonsai` in Rust |
 | `wisdom-tree` | TUI concentration app: pomodoro, music, Lo-fi radio |
 | `ez` | CLI for the e-z.host API |
+| `cgx` | run Rust crates like `uvx` or `npx`, without installing them first |
 | `nohang` | low-memory handler for Linux |
 | `sshserve` | ephemeral chrooted SSH/SFTP server for sharing the current directory |
 | `noto-fonts-emoji-blob-bin` | Blobmoji emoji font |
