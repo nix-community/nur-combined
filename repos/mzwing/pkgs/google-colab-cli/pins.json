@@ -1,0 +1,12 @@
+{
+  "jupyterKernelClient": {
+    "version": "0.9.0",
+    "url": "https://files.pythonhosted.org/packages/7a/68/287315ba355aa93bda2e344de5febc45e6de1b47d8f4a5b69400b24cfdfd/jupyter_kernel_client-0.9.0-py3-none-any.whl",
+    "hash": "sha256-d6y48vc42XYl1r0B7ozyHE1ZeQt7pGQQhxLbOHBBbyA="
+  },
+  "jupyterMimetypes": {
+    "version": "0.2.0",
+    "url": "https://files.pythonhosted.org/packages/72/45/cb4671e13fed39f721066ad1a00714d4b607982b8d3e97a25f836198d1df/jupyter_mimetypes-0.2.0-py3-none-any.whl",
+    "hash": "sha256-5tzZiSWOP8lENltlbZFzGRUX4OOTvYeOl85QDls4hSc="
+  }
+}

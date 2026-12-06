@@ -12,8 +12,6 @@ mzwing's [NUR](https://github.com/nix-community/NUR) packages.
 | `ace-ctx` | [Usage](https://github.com/CodingOX/ace-ctx) |
 | `agy-hud` | [Usage](https://github.com/lllopic/agy-hud) |
 | `agy-tool-plugins` | [Usage](https://github.com/justhil/agy-tool) |
-| `antigravity-cli-modified` | [Usage](https://github.com/q1uuuu/agy-context) |
-| `antigravity-hub-modified` | [Usage](https://github.com/q1uuuu/agy-context) |
 | `antigravity-wakatime` | [Usage](https://github.com/wakatime/antigravity-wakatime) |
 | `autocli` | [Usage](https://github.com/nashsu/autocli) |
 | `bakamusic` | [Usage](https://github.com/Zencok/BakaMusic) |
@@ -27,8 +25,10 @@ mzwing's [NUR](https://github.com/nix-community/NUR) packages.
 | `cnb-cli` | [Usage](https://cnb.cool/cnb/skills/cnb-skill) |
 | `codegraph` | [Usage](https://github.com/colbymchenry/codegraph) |
 | `cpa-plugin-antigravity-coding-filter` | [Usage](https://github.com/jellyfish-p/cpa-plugin-antigravity-coding-filter) |
+| `devin-search-mcp` | [Usage](https://github.com/MZWNET/devin-search-mcp) |
 | `getopts-fish` | [Usage](https://github.com/jorgebucaran/getopts.fish) |
 | `git-cow` | [Usage](https://github.com/gabrielkoerich/git-cow) |
+| `google-colab-cli` | [Usage](https://github.com/googlecolab/google-colab-cli) |
 | `gryph` | [Usage](https://github.com/safedep/gryph) |
 | `haru` | [Usage](https://github.com/HyacinthHaru/haru) |
 | `hfd` | [Usage](https://gist.github.com/padeoe/697678ab8e528b85a2a7bddafea1fa4f) |
