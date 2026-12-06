@@ -34,76 +34,111 @@ in
   services.llama-cpp = {
     enable = true;
     package = llamaCpp;
-    # 0.0.0.0 so MagicDNS "whiterun" reaches this process on the tailnet.
-    # LAN stays closed; tailscale0 is already a trusted interface.
-    host = "0.0.0.0";
-    inherit (config.networking.ports.llama-cpp) port;
-    # Router: one model at a time. The 35B-A3B is ~23 GB plus KV; a 12 GB
-    # 3060 cannot keep it and qwen3.5-9b resident together.
-    extraFlags = [
-      "--models-max"
-      "1"
-    ];
-    # Qwen3.5-9B Q4_K_M + matching F16 projector from the same HF repo.
-    # llama-server pulls both into LLAMA_CACHE. -ngl 99, no CPU offload.
-    modelsPreset = {
-      "qwen3.5-9b" = {
-        hf-repo = "unsloth/Qwen3.5-9B-GGUF";
-        hf-file = "Qwen3.5-9B-Q4_K_M.gguf";
-        mmproj-url = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/mmproj-F16.gguf";
-        alias = "qwen3.5-9b";
-        ngl = "99";
-        ctx-size = "131072";
-        flash-attn = "on";
-        parallel = "1";
-        cache-type-k = "q4_0";
-        cache-type-v = "q4_0";
-        jinja = "on";
-      };
-      # Cyber-Tiel 35B-A3B MTP UD-Q4_K_XL (~22.7 GB). 12 GB 3060: ngl 99 +
-      # n-cpu-moe 27 (do not use 41 — that parks the MTP head on CPU).
-      # draft-mtp is required or the grafted head is unused. mmproj stays
-      # in RAM: at n-cpu-moe 25 the weights already fill the card, then
-      # CLIP's 861 MiB cudaMalloc aborts the child.
-      "cyber-tiel-coder-35b" = {
-        hf-repo = "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP";
-        hf-file = "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf";
-        mmproj-url = "https://huggingface.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP/resolve/main/mmproj-BF16.gguf";
-        no-mmproj-offload = "on";
-        alias = "cyber-tiel-coder-35b";
-        ngl = "99";
-        n-cpu-moe = "27";
-        ctx-size = "131072";
-        flash-attn = "on";
-        parallel = "1";
-        cache-type-k = "q4_0";
-        cache-type-v = "q4_0";
-        jinja = "on";
-        spec-type = "draft-mtp";
-        spec-draft-n-max = "2";
-        temp = "0.6";
-        top-p = "0.95";
-        top-k = "20";
-        min-p = "0";
-      };
-      # Bonsai 2 27B PTQ1_0 (~5.95 GB). --no-mmproj: hf-repo auto-pulls the
-      # 0.63 GB projector and 262k + ngl 99 then OOMs the 12 GB 3060.
-      "bonsai-2-27b" = {
-        hf-repo = "prism-ml/Ternary-Bonsai-2-27B-gguf";
-        hf-file = "Ternary-Bonsai-2-27B-PTQ1_0.gguf";
-        no-mmproj = "on";
-        alias = "bonsai-2-27b";
-        ngl = "99";
-        ctx-size = "262144";
-        flash-attn = "on";
-        parallel = "1";
-        cache-type-k = "q4_0";
-        cache-type-v = "q4_0";
-        jinja = "on";
-        temp = "1.0";
-        top-p = "0.95";
-        top-k = "20";
-      };
+    settings = {
+      # 0.0.0.0 so MagicDNS "whiterun" reaches this process on the tailnet.
+      # LAN stays closed; tailscale0 is already a trusted interface.
+      host = "0.0.0.0";
+      inherit (config.networking.ports.llama-cpp) port;
+      # Router: one model at a time. The 35B-A3B is ~23 GB plus KV; a 12 GB
+      # 3060 cannot keep it and qwen3.5-9b resident together.
+      models-max = 1;
+      # llama-server takes presets as an INI; 26.11 dropped the attrset option.
+      models-preset = pkgs.writeText "llama-models.ini" (
+        lib.generators.toINI { } {
+          # Qwen3.5-9B Q4_K_M + matching F16 projector from the same HF repo.
+          # llama-server pulls both into LLAMA_CACHE. -ngl 99, no CPU offload.
+          "qwen3.5-9b" = {
+            hf-repo = "unsloth/Qwen3.5-9B-GGUF";
+            hf-file = "Qwen3.5-9B-Q4_K_M.gguf";
+            mmproj-url = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/mmproj-F16.gguf";
+            alias = "qwen3.5-9b";
+            ngl = "99";
+            ctx-size = "131072";
+            flash-attn = "on";
+            parallel = "1";
+            cache-type-k = "q4_0";
+            cache-type-v = "q4_0";
+            jinja = "on";
+          };
+          # Cyber-Tiel 35B-A3B MTP UD-Q4_K_XL (~22.7 GB). 12 GB 3060: ngl 99 +
+          # n-cpu-moe 27 (do not use 41 — that parks the MTP head on CPU).
+          # draft-mtp is required or the grafted head is unused. mmproj stays
+          # in RAM: at n-cpu-moe 25 the weights already fill the card, then
+          # CLIP's 861 MiB cudaMalloc aborts the child.
+          "cyber-tiel-coder-35b" = {
+            hf-repo = "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP";
+            hf-file = "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf";
+            mmproj-url = "https://huggingface.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP/resolve/main/mmproj-BF16.gguf";
+            no-mmproj-offload = "on";
+            alias = "cyber-tiel-coder-35b";
+            ngl = "99";
+            n-cpu-moe = "27";
+            ctx-size = "131072";
+            flash-attn = "on";
+            parallel = "1";
+            cache-type-k = "q4_0";
+            cache-type-v = "q4_0";
+            jinja = "on";
+            spec-type = "draft-mtp";
+            spec-draft-n-max = "2";
+            temp = "0.6";
+            top-p = "0.95";
+            top-k = "20";
+            min-p = "0";
+          };
+          # Qwen4 35B-A3B UD-IQ4_XS (~19 GB across two shards, vision). Qwen4
+          # needs b12974+, the fork is pinned at b12997. 262k ctx on a 12 GB 3060:
+          # lazy mmap keeps the 20B n-gram table on the SSD, per_layer_token_embd
+          # and the blk.25 experts stay in CPU RAM, and the projector stays in RAM
+          # too (--no-mmproj-offload).
+          "qwen4-35b-a3b" = {
+            hf-repo = "unsloth/Qwen4-35B-A3B-GGUF";
+            hf-file = "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf";
+            mmproj-url = "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-F16.gguf";
+            no-mmproj-offload = "on";
+            alias = "qwen4-35b-a3b";
+            ngl = "99";
+            n-cpu-moe = "25";
+            ctx-size = "262144";
+            flash-attn = "on";
+            parallel = "1";
+            cache-type-k = "q4_0";
+            cache-type-v = "q4_0";
+            load-mode = "mmap";
+            lazy-mode = "on";
+            cache-ram = "2048";
+            ot = "per_layer_token_embd=CPU,blk\\.25\\.ffn_(up|down)_exps\\.weight=CPU";
+            batch-size = "2048";
+            ubatch-size = "1024";
+            jinja = "on";
+            reasoning = "on";
+            temp = "1.0";
+            top-p = "0.95";
+            top-k = "20";
+            min-p = "0";
+            presence-penalty = "0";
+            repeat-penalty = "1";
+          };
+          # Bonsai 2 27B PTQ1_0 (~5.95 GB). --no-mmproj: hf-repo auto-pulls the
+          # 0.63 GB projector and 262k + ngl 99 then OOMs the 12 GB 3060.
+          "bonsai-2-27b" = {
+            hf-repo = "prism-ml/Ternary-Bonsai-2-27B-gguf";
+            hf-file = "Ternary-Bonsai-2-27B-PTQ1_0.gguf";
+            no-mmproj = "on";
+            alias = "bonsai-2-27b";
+            ngl = "99";
+            ctx-size = "262144";
+            flash-attn = "on";
+            parallel = "1";
+            cache-type-k = "q4_0";
+            cache-type-v = "q4_0";
+            jinja = "on";
+            temp = "1.0";
+            top-p = "0.95";
+            top-k = "20";
+          };
+        }
+      );
     };
   };
 

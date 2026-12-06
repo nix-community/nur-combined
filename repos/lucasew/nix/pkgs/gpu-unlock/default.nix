@@ -121,20 +121,27 @@ stdenv.mkDerivation {
 
   makeFlags = kernelModuleMakeFlags ++ [
     "KDIR=${kernel.dev}/lib/modules/${kernel.modDirVersion}/build"
+    "INSTALL_MOD_PATH=${placeholder "out"}"
+    "INSTALL_MOD_DIR=extra"
+    "DEPMOD=true"
   ];
 
   preBuild = ''
     cd kernel/gpu_unlock
   '';
 
-  installPhase = ''
-    runHook preInstall
-    install -D gpu_unlock.ko $out/lib/modules/${kernel.modDirVersion}/extra/gpu_unlock.ko
-    runHook postInstall
-  '';
+  # Upstream's Makefile only has `all`, so call kbuild's modules_install
+  # directly. That signs the module and writes gpu_unlock.ko.cer, which 26.11
+  # needs to rebuild the aggregated modules.cer.
+  installTargets = [ "modules_install" ];
+  installFlags = [
+    "-C"
+    "${kernel.dev}/lib/modules/${kernel.modDirVersion}/build"
+    "M=$(PWD)"
+  ];
 
   postFixup = ''
-    ko=$out/lib/modules/${kernel.modDirVersion}/extra/gpu_unlock.ko
+    ko=$(find $out/lib/modules/${kernel.modDirVersion}/extra -name 'gpu_unlock.ko*' ! -name '*.cer')
     modinfo -F firmware "$ko" | grep -qx 'gpu-unlock/610.43.03/gsp_ga10x.bin'
   '';
 

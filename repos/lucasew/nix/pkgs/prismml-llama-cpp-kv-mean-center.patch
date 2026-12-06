@@ -1,11 +1,13 @@
+diff --git a/tests/test-kv-mean-center.cpp b/tests/test-kv-mean-center.cpp
+index 8bc71d67..b5fdb7e5 100644
 --- a/tests/test-kv-mean-center.cpp
 +++ b/tests/test-kv-mean-center.cpp
-@@ -332,6 +332,8 @@
+@@ -427,6 +427,8 @@ static void test_k_rot_detection_model() {
+ }
+ 
  int main() {
 +    common_init();
 +    llama_backend_init();
      test_regression_safety();
      test_q4_0_gate();
      test_softmax_invariance();
- 
-     return 0;

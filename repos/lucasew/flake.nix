@@ -15,7 +15,7 @@
   };
 
   inputs = {
-    nixpkgs.url = "nixpkgs/nixos-26.05";
+    nixpkgs.url = "nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "nixpkgs/nixos-unstable";
 
     nixpkgs-lib.url = "github:nix-community/nixpkgs.lib";

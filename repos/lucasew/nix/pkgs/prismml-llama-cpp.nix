@@ -8,20 +8,23 @@
 (llama-cpp.override { cudaSupport = true; }).overrideAttrs (
   final: prev: {
     pname = "prismml-llama-cpp";
-    version = "0.3.0-prism-b10685";
+    version = "0.9.0-prism-b12997";
 
     src = fetchFromGitHub {
       owner = "PrismML-Eng";
       repo = "llama.cpp";
-      rev = "7dffb158de30ebb8ef9d64f33c6b0b2d7c1e6313";
-      hash = "sha256-8/oJa/GpMnbfvKjAmBrmX0E+L2hoStlUJLz9AjXavnI=";
+      rev = "ba8becbe83fc7026ead9775f9f9696b576f64417";
+      hash = "sha256-2UIAgG4Rqf21Fa88CoEFg6PeQOiFdtKf2R1KRaa6cZ0=";
     };
 
     # Upstream llama-cpp patches target ggml-org v0.6.0 and do not apply here.
-    # With GGML_BACKEND_DL these tests must call llama_backend_init() first.
+    # With GGML_BACKEND_DL test-kv-mean-center must call llama_backend_init()
+    # itself; the archs test got that upstream, so no patch for it. The fork's
+    # test-dfly-fusion calls ggml_graph_plan, which lives in the dlopened CPU
+    # backend, so it also needs the NOT GGML_BACKEND_DL guard.
     patches = [
-      ./prismml-llama-cpp-test-backend-init.patch
       ./prismml-llama-cpp-kv-mean-center.patch
+      ./prismml-llama-cpp-test-dfly-dl.patch
     ];
 
     # Both tests require the download fixture, so excluding test-download-model
@@ -31,8 +34,8 @@
       "test-state-restore-fragmented"
     ];
 
-    # tools/ui lockfile matches ggml-org v0.3.0.
-    npmDepsHash = "sha256-2Q7XhaLAArmviOLdQsNbYTfdyDE5pW9lR26cRHEVl9k=";
+    # tools/ui lockfile follows upstream v0.9.0.
+    npmDepsHash = "sha256-XLtEZsSFdk+2SyfXzBp8HQ2e27PQPpDCn1YjePU1/9w=";
     npmDeps = fetchNpmDeps {
       name = "${final.pname}-${final.version}-npm-deps";
       inherit (final) src patches;
@@ -43,8 +46,8 @@
     };
 
     cmakeFlags = (prev.cmakeFlags or [ ]) ++ [
-      (lib.cmakeFeature "LLAMA_BUILD_NUMBER" "10685")
-      (lib.cmakeFeature "LLAMA_BUILD_COMMIT" "7dffb15")
+      (lib.cmakeFeature "LLAMA_BUILD_NUMBER" "12997")
+      (lib.cmakeFeature "LLAMA_BUILD_COMMIT" "ba8becb")
     ];
 
     meta = prev.meta // {
