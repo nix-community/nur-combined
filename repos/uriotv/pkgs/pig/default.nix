@@ -9,14 +9,14 @@ let
   # fast and the daily update run picks up every new commit. Only the pin lives
   # here; the build recipe comes from upstream's own nix/package.nix, evaluated
   # against our nixpkgs (see docs/adding-packages.md).
-  rev = "a055deee3db426a51148bbd8d655e0e3af44b5b1";
-  date = "2026-12-03";
+  rev = "2629d9b42704f7740bb6091db3a8ba77a8e80b7e";
+  date = "2026-12-06";
 
   src = fetchFromGitHub {
     owner = "MichaelKinsy";
     repo = "PiG";
     inherit rev;
-    hash = "sha256-6svK/cCqsViuVZsJD+ynUNcP9Q/kFx+jWyUIVL0muQs=";
+    hash = "sha256-O9XrQTsS+7HrEIhxI9vX/zokw0z6aRVFfyZc60ZKS3c=";
   };
 
   # `make set-version` writes this constant on a release; on a development commit
