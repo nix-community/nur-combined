@@ -6,6 +6,7 @@ opensave.overrideAttrs (old: {
   patches = (old.patches or [ ]) ++ [
     ./recomp-saves.patch
     ./downhill-revived.patch
+    ./nurpkgs-games.patch
     ./webkit-gpu-policy.patch
     ./disable-update-check.patch
   ];
@@ -21,14 +22,16 @@ opensave.overrideAttrs (old: {
   '';
 
   meta = (old.meta or { }) // {
-    description = "Peer-to-peer game save sync (patched for nurpkgs recompilation ports)";
+    description = "Peer-to-peer game save sync (patched for nurpkgs games)";
     longDescription = ''
-      OpenSave with save autodetection for the static-recompilation games
-      packaged in this repository: ACNHRecomp, DOAXVB Recomp, Grand Theft Auto
-      2 Recompiled, Pinyon Shift, Recompia, Skate3Recomp/Skate3Recomp+, the
-      SpeedBreaker Carbon port, Takedawn, and Downhill Revived. It also asks WebKitGTK for its
-      non-deprecated hardware-acceleration policy instead of the ON_DEMAND
-      value that logs a warning on every launch.
+      OpenSave with save autodetection for the games and native ports packaged
+      in this repository, including the static-recompilation titles and the
+      GT, Source-recomp, Splatoon, Celeste, Minetest, and open-source game
+      families. Presets cover deterministic per-user save roots; games whose
+      build or install directory is user-selected remain available through
+      OpenSave custom scan paths. It also asks WebKitGTK for its non-deprecated
+      hardware-acceleration policy instead of the ON_DEMAND value that logs a
+      warning on every launch.
     '';
   };
 })

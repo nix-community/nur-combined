@@ -1,0 +1,271 @@
+--- /dev/null
++++ b/internal/presets/nurpkgs_games.go
+@@ -0,0 +1,190 @@
++package presets
++
++// Presets for other games and native ports packaged by nurpkgs. The scanner
++// already understands many store and emulator conventions; these paths matter
++// because the packages above keep their user data somewhere those conventions
++// do not describe. Each path was taken from the launcher or game source pinned
++// by the package expression.
++var nurpkgsGamePresetDefs = []preset{
++	{
++		ID:   "nurpkgs-celeste64",
++		Name: "Celeste 64: Fragments of the Mountain",
++		Type: "game",
++		Path: "%APPDATA%/Celeste64",
++		LinuxPath: []string{
++			"~/.local/share/Celeste64",
++			"~/Library/Application Support/Celeste64",
++		},
++	},
++	{
++		ID:   "nurpkgs-degrees-of-lewdity",
++		Name: "Degrees of Lewdity",
++		Type: "game",
++		Path: "%APPDATA%/degrees-of-lewdity",
++		LinuxPath: []string{
++			"~/.config/degrees-of-lewdity",
++			"~/Library/Application Support/degrees-of-lewdity",
++		},
++	},
++	{
++		ID:   "nurpkgs-gr2port",
++		Name: "Gravity Rush 2 (GR2port)",
++		Type: "game",
++		Path: "%APPDATA%/GR2port/savedata",
++		LinuxPath: []string{
++			"~/.local/share/GR2port/savedata",
++			"~/Library/Application Support/GR2port/savedata",
++		},
++	},
++	{
++		ID:   "nurpkgs-reg2",
++		Name: "Grand Theft Auto 2 (reG2)",
++		Type: "game",
++		Path: "%APPDATA%/reG2/player",
++		LinuxPath: []string{
++			"~/.local/share/reG2/player",
++			"~/Library/Application Support/reG2/player",
++		},
++	},
++	{
++		ID:   "nurpkgs-gt3-revisited",
++		Name: "Gran Turismo 3: A-Spec (GT3 Revisited)",
++		Type: "game",
++		Path: "%APPDATA%/GT3Revisited/GT3Revisited/saves",
++		LinuxPath: []string{
++			"~/.local/share/GT3Revisited/GT3Revisited/saves",
++			"~/Library/Application Support/GT3Revisited/GT3Revisited/saves",
++		},
++	},
++	{
++		ID:   "nurpkgs-gt4-revisited",
++		Name: "Gran Turismo 4 (GT4 Revisited)",
++		Type: "game",
++		Path: "%APPDATA%/GT4Revisited/GT4Revisited",
++		LinuxPath: []string{
++			"~/.local/share/GT4Revisited/GT4Revisited",
++			"~/Library/Application Support/GT4Revisited/GT4Revisited",
++		},
++	},
++	{
++		ID:   "nurpkgs-gt4recomp",
++		Name: "Gran Turismo 4 (GT4-Recomp)",
++		Type: "game",
++		LinuxPath: []string{
++			"~/.local/share/gt4recomp",
++		},
++	},
++	{
++		ID:   "nurpkgs-gt6-launcher",
++		Name: "Gran Turismo 6 (GT6 Launcher)",
++		Type: "game",
++		LinuxPath: []string{
++			"~/.local/share/gt6-launcher/config/rpcs3/dev_hdd0/home/00000001/savedata",
++		},
++	},
++	{
++		ID:   "nurpkgs-lain-psx",
++		Name: "Serial Experiments Lain (Lain PSX)",
++		Type: "game",
++		Path: "%APPDATA%/LainNative/lain-native",
++		LinuxPath: []string{
++			"~/.local/share/LainNative/lain-native",
++			"~/Library/Application Support/LainNative/lain-native",
++		},
++	},
++	{
++		ID:   "nurpkgs-nookery",
++		Name: "Animal Crossing (Nookery)",
++		Type: "game",
++		LinuxPath: []string{
++			"~/.local/share/Nookery/save",
++			"~/Library/Application Support/Nookery/save",
++		},
++	},
++	{
++		ID:   "nurpkgs-ring-fit-recomp",
++		Name: "Ring Fit Adventure (Ring Fit Recomp)",
++		Type: "game",
++		LinuxPath: []string{
++			"~/.local/share/ring-fit-recomp/profile",
++		},
++	},
++	{
++		ID:   "nurpkgs-resortcompiled",
++		Name: "Wii Sports Resort (ResortCompiled)",
++		Type: "game",
++		LinuxPath: []string{
++			"~/.local/share/Riisorted/Resort Launcher/Library/Runtime/UserData",
++			"~/Library/Application Support/Riisorted/Resort Launcher/Library/Runtime/UserData",
++		},
++	},
++	{
++		ID:   "nurpkgs-source-recomp",
++		Name: "Portal 2 / Half-Life 2 / Portal (Source-recomp)",
++		Type: "game",
++		LinuxPath: []string{
++			"~/Library/Application Support/Portal 2 Natif/userdata",
++		},
++	},
++	{
++		ID:   "nurpkgs-sp2recomp",
++		Name: "Splatoon 2 (SP2recomp)",
++		Type: "game",
++		LinuxPath: []string{
++			"~/.local/share/sp2recomp/saves",
++		},
++	},
++	{
++		ID:   "nurpkgs-stuntrally2",
++		Name: "Stunt Rally 2",
++		Type: "game",
++		Path: "%APPDATA%/stuntrally",
++		LinuxPath: []string{
++			"~/.local/share/stuntrally",
++		},
++	},
++	{
++		ID:   "nurpkgs-supertuxkart",
++		Name: "SuperTuxKart (Evolution)",
++		Type: "game",
++		Path: "%APPDATA%/supertuxkart",
++		LinuxPath: []string{
++			"~/.config/supertuxkart",
++			"~/Library/Application Support/SuperTuxKart",
++		},
++	},
++	{
++		ID:   "nurpkgs-minetest",
++		Name: "Minetest",
++		Type: "game",
++		Path: "%APPDATA%/minetest/worlds",
++		LinuxPath: []string{
++			"~/.minetest/worlds",
++			"~/Library/Application Support/minetest/worlds",
++		},
++	},
++	{
++		ID:   "nurpkgs-zeroad",
++		Name: "0 A.D.",
++		Type: "game",
++		Path: "%USERPROFILE%/Documents/My Games/0ad/saves",
++		LinuxPath: []string{
++			"~/.local/share/0ad/saves",
++			"~/Library/Application Support/0ad/saves",
++		},
++	},
++	{
++		ID:   "nurpkgs-rigs-of-rods",
++		Name: "Rigs of Rods",
++		Type: "game",
++		Path: "%USERPROFILE%/My Games/Rigs of Rods/savegames",
++		LinuxPath: []string{
++			"~/.rigsofrods/savegames",
++			"~/RigsOfRods/savegames",
++		},
++	},
++}
++
++func init() {
++	presetDefs = append(presetDefs, nurpkgsGamePresetDefs...)
++}
+--- /dev/null
++++ b/internal/presets/nurpkgs_games_test.go
+@@ -0,0 +1,75 @@
++package presets
++
++import (
++	"os"
++	"strings"
++	"testing"
++)
++
++// The package paths above are user-visible behavior: each preset must be found
++// by the real scanner, not merely resolve as a string.
++func TestNurpkgsGamePresetsScanTheirSaveFolders(t *testing.T) {
++	for _, goos := range []string{"linux", "darwin"} {
++		t.Run(goos, func(t *testing.T) {
++			t.Setenv("XDG_DATA_HOME", "")
++			t.Setenv("XDG_CONFIG_HOME", "")
++			for _, p := range nurpkgsGamePresetDefs {
++				t.Run(p.ID, func(t *testing.T) {
++					if len(p.LinuxPath) == 0 {
++						t.Fatalf("%s has no Unix save location", p.ID)
++					}
++					home := t.TempDir()
++					sc := &Scanner{
++						GOOS:               goos,
++						HomeDir:            home,
++						SteamRoots:         []string{},
++						SteamUserdataPaths: []string{},
++					}
++					resolved := resolveLinuxPath(p.LinuxPath[0], home)
++					sample := strings.ReplaceAll(resolved, "*", "sample")
++					if err := os.MkdirAll(sample, 0o755); err != nil {
++						t.Fatal(err)
++					}
++					for _, got := range sc.Scan(nil) {
++						if got.ID == p.ID && got.SavePath == sample {
++							return
++						}
++					}
++					t.Fatalf("Scan did not find %s at %q", p.ID, sample)
++				})
++			}
++		})
++	}
++}
++
++func TestNurpkgsGamePresetIDs(t *testing.T) {
++	want := []string{
++		"nurpkgs-celeste64",
++		"nurpkgs-degrees-of-lewdity",
++		"nurpkgs-gr2port",
++		"nurpkgs-reg2",
++		"nurpkgs-gt3-revisited",
++		"nurpkgs-gt4-revisited",
++		"nurpkgs-gt4recomp",
++		"nurpkgs-gt6-launcher",
++		"nurpkgs-lain-psx",
++		"nurpkgs-nookery",
++		"nurpkgs-ring-fit-recomp",
++		"nurpkgs-resortcompiled",
++		"nurpkgs-source-recomp",
++		"nurpkgs-sp2recomp",
++		"nurpkgs-stuntrally2",
++		"nurpkgs-supertuxkart",
++		"nurpkgs-minetest",
++		"nurpkgs-zeroad",
++		"nurpkgs-rigs-of-rods",
++	}
++	if len(nurpkgsGamePresetDefs) != len(want) {
++		t.Fatalf("got %d nurpkgs game presets, want %d", len(nurpkgsGamePresetDefs), len(want))
++	}
++	for i, p := range nurpkgsGamePresetDefs {
++		if p.ID != want[i] {
++			t.Errorf("nurpkgs game preset %d = %q, want %q", i, p.ID, want[i])
++		}
++	}
++}
