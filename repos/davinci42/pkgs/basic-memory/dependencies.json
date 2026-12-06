@@ -10,14 +10,14 @@
     "hash": "c0ed749839ce621de89cc8f54bb330bf8a4918af24572c639480c5d2d4627c9e"
   },
   "fastmcp": {
-    "version": "4.1.3",
-    "url": "https://files.pythonhosted.org/packages/97/7f/27c501d98b5681ca4f6c21a7d741b3e732e962c5e4c3b4db6dd1ffdf4fd8/fastmcp-4.1.3-py3-none-any.whl",
-    "hash": "b983d8acc44ab1143e0c86fd6da843f25043ee0aeb64ab983b36c527bd1d33e9"
+    "version": "4.2.6",
+    "url": "https://files.pythonhosted.org/packages/dd/58/03a235d1c9f01f076d9f5093c31826946de357d85673d0fdec9879ecbadd/fastmcp-4.2.6-py3-none-any.whl",
+    "hash": "828b8b34f4b0b4656ee7e2cdfc49989e30d6a2b4b3d234fd3203fe1bb3632734"
   },
   "fastmcp-slim": {
-    "version": "4.1.3",
-    "url": "https://files.pythonhosted.org/packages/4e/ff/a7feaeb130a2003700789ce32e933b4c2ae00fc7c264642e57ab12e4684f/fastmcp_slim-4.1.3-py3-none-any.whl",
-    "hash": "81af8699331c33d438caf85b6947f36df6e2f04118e6f318ca00374fd9afea9a"
+    "version": "4.2.6",
+    "url": "https://files.pythonhosted.org/packages/fd/dc/6291c289871ffeddf7c4de32adb59cfa436b552d30c2c8fc0a1ee245971b/fastmcp_slim-4.2.6-py3-none-any.whl",
+    "hash": "20fa67fd970ef806aa8b387db6a4f2a8d6fc37007186169c90f050ccb3bcec04"
   },
   "mcp": {
     "version": "2.3.0",

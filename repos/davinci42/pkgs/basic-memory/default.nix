@@ -14,14 +14,14 @@ let
 in
 pythonPackages.buildPythonApplication (finalAttrs: {
   pname = "basic-memory";
-  version = "1.0.0";
+  version = "1.1.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "basicmachines-co";
     repo = "basic-memory";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-ClSY1QB11+KmohBZSrjA0IwuWmj813ayKY6zDOT4YNw=";
+    hash = "sha256-KBFZA2E5xlCkfU+eCP7/D+13/EtYdhh49mAxOMZjI9U=";
   };
 
   patches = lib.optionals (lib.versionAtLeast "1.0.0" finalAttrs.version) [
