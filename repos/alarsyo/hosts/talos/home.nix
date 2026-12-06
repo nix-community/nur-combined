@@ -55,7 +55,7 @@ in {
         nwg-displays
         shikane # output autoconfig
         swaybg
-        zotero
+        #zotero # FIXME: pulls uncached firefox-esr-140-unwrapped (2026-11-30)
         grim
         wl-clipboard
         slurp
