@@ -16,6 +16,7 @@
   fetchurlAria2,
   fetchzip,
   freetype,
+  git,
   libdecor,
   libdrm,
   libgbm,
@@ -35,6 +36,7 @@
   libxtst,
   makeDesktopItem,
   makeWrapper,
+  mbedtls,
   ninja,
   nix,
   nix-update,
@@ -45,6 +47,7 @@
   python3,
   qt6,
   rsync,
+  rustPlatform,
   systemd,
   vulkan-headers,
   vulkan-loader,
@@ -52,7 +55,9 @@
   wayland-protocols,
   wayland-scanner,
   writeShellApplication,
+  xxhash,
   zlib,
+  zstd,
   discImage ? fetchurlAria2 {
     url = "https://archive.org/download/wii-sports-resort-eur-en-fr-de-es-it/Wii%20Sports%20Resort%20%28EUR%29%20%28En%2CFr%2CDe%2CEs%2CIt%29.wbfs";
     hash = "sha256-lEpOiMaorqCw2W/n2RHnlVypLhW5navSWBbPlyS1tPU=";
@@ -80,38 +85,67 @@ let
         };
       };
 
-  dtk =
-    if buildIsAarch64Darwin then
-      fetchurl {
-        url = "https://github.com/encounter/decomp-toolkit/releases/download/v${dtkVersion}/dtk-macos-arm64";
-        hash = "sha256-CVqZuThD0xy+PD444xKATvGAe0NEuhorNYyd7YjisFk=";
-        executable = true;
-      }
-    else if buildIsX86_64Linux then
-      fetchurl {
-        url = "https://github.com/encounter/decomp-toolkit/releases/download/v${dtkVersion}/dtk-linux-x86_64";
-        hash = "sha256-cbxTdz4bu4WoKtm4cRGIlNk7OH0uWPF32PP+KRYRphQ=";
-        executable = true;
-      }
-    else
-      throw "resortcompiled supports x86_64-linux and aarch64-darwin";
+  dtk = rustPlatform.buildRustPackage {
+    pname = "decomp-toolkit";
+    version = dtkVersion;
+    src = fetchFromGitHub {
+      owner = "encounter";
+      repo = "decomp-toolkit";
+      tag = "v${dtkVersion}";
+      hash = "sha256-5ONYYxdZcGCfDbsFcygUEBbl49vRBSQmjkhc6fUrXPM=";
+    };
+    cargoHash = "sha256-ahSFv1Rb7LN1PnzwIbFISq9yIXmZoVyRZD1gXxWj3jA=";
+    doCheck = true;
 
-  dawnPrebuilt = fetchzip {
-    url =
-      if buildIsAarch64Darwin then
-        "https://github.com/theofficialgman/dawn-build/releases/download/v20260603.191052/dawn-darwin-arm64.tar.gz"
-      else if buildIsX86_64Linux then
-        "https://github.com/theofficialgman/dawn-build/releases/download/v20260603.191052/dawn-linux-x86_64.tar.gz"
-      else
-        throw "resortcompiled supports x86_64-linux and aarch64-darwin";
-    hash =
-      if buildIsAarch64Darwin then
-        "sha256-NhpP8RMnF3OAOyUBneMQhx5iQm9CLEpGe8U6bRn8GpU="
-      else if buildIsX86_64Linux then
-        "sha256-aMAe/uvxuP2YYios3uw/PE1pGgQanHoEvpOsEUa+MxI="
-      else
-        throw "resortcompiled supports x86_64-linux and aarch64-darwin";
-    stripRoot = false;
+    nativeBuildInputs = [
+      git
+      pkg-config
+    ];
+    buildInputs = [ zstd ];
+
+    meta = {
+      description = "GameCube and Wii decompilation toolkit";
+      homepage = "https://github.com/encounter/decomp-toolkit";
+      license = with lib.licenses; [
+        asl20
+        mit
+      ];
+      mainProgram = "dtk";
+    };
+  };
+
+  # Match the Dawn commit used by the upstream prebuilt package. Dawn's own
+  # CMake build expects these revision-pinned sources under third_party/.
+  dawnRev = "13abc3bc8ea2d3c2050f9e77a12d012108ceee24";
+  dawnSrc = fetchFromGitHub {
+    owner = "google";
+    repo = "dawn";
+    rev = dawnRev;
+    hash = "sha256-Ek7KsPJI4i27rghHABcsBgGOAOCMJAtnpuRnE+JJlj0=";
+  };
+  dawnSpirvHeadersSrc = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "SPIRV-Headers";
+    rev = "1e770e7de8373a8dd49f23416cf7ca4001d01040";
+    hash = "sha256-t8Shkoa90TJt1MbTOefnLaguW4eYKsRFO1Jd0AUc70Y=";
+  };
+  dawnSpirvToolsSrc = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "SPIRV-Tools";
+    rev = "b38c4f83024546d4000b2db8e2294cf81b7f26e0";
+    hash = "sha256-q5G4B75xBIXl1aG/vzbIDrc3Hs/MFoQ4nwh4ozb8hys=";
+  };
+  dawnVulkanHeadersSrc = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "Vulkan-Headers";
+    rev = "015e25c3c91b70eb1a754d36fb14c4ba6ad9b0b9";
+    hash = "sha256-pUxPwFGbOzP8ymTooeA1slFWEFsRoqUROSnndVtLiY8=";
+  };
+  dawnVulkanUtilityLibrariesSrc = fetchFromGitHub {
+    owner = "KhronosGroup";
+    repo = "Vulkan-Utility-Libraries";
+    rev = "8383c46b129c2b3a5f3833e602d946d2fcc57e39";
+    hash = "sha256-ZBie5uDTVEehxRQW1GZY5Ki/bnp82LoW3jfMUFL0O9A=";
   };
 
   version = "0.2.3-netplay-preview";
@@ -150,20 +184,14 @@ let
   # Pinned FetchContent sources required by runtime/wsr/CMakeLists.txt and
   # external/wiicompiled/aurora-main so CMake runs fully disconnected.
   # SDL3 is kept vendored because AuroraSDL3Patches.cmake patches SDL_hidapi_wii.c.
-  mbedtlsSrc = fetchzip {
-    url = "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.7/mbedtls-3.6.7.tar.bz2";
-    hash = "sha256-t1ZPeFA3ftKaEIaXQ7RXZEsiOAYK4KSSm55SFr9g17A=";
-  };
+  mbedtlsSrc = mbedtls.src;
 
   sdl3Src = fetchzip {
     url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.4/SDL3-3.4.4.tar.gz";
     hash = "sha256-jTeWYpFwYvtH7OMRlyR9KiKDFdf9plOOvMGl7Hzsi7I=";
   };
 
-  xxhashSrc = fetchzip {
-    url = "https://github.com/Cyan4973/xxHash/archive/refs/tags/v0.8.4.tar.gz";
-    hash = "sha256-YbWK23lU2/DiKQFPWioMHLgEt8vBtDpjBakT9ds3XpI=";
-  };
+  xxhashSrc = xxhash.src;
 
   fmtSrc = fetchzip {
     url = "https://github.com/fmtlib/fmt/archive/refs/tags/11.1.4.tar.gz";
@@ -180,10 +208,7 @@ let
     hash = "sha256-pNMR8zxaaqfAzQ0AQBOXMct4usdjey1Q0Gnitg06UhM=";
   };
 
-  zstdSrc = fetchzip {
-    url = "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz";
-    hash = "sha256-tNFWIT9ydfozB8dWcmTMuZLCQmQudTFJIkSr0aG7S44=";
-  };
+  zstdSrc = zstd.src;
 
   tracySrc = fetchzip {
     url = "https://github.com/wolfpld/tracy/archive/a64b9a20294d59421a2f57aeca3c6383d8c48169.tar.gz";
@@ -191,8 +216,77 @@ let
   };
 
   buildPython = python3.withPackages (ps: [
+    ps.jinja2
+    ps.markupsafe
     ps.pyyaml
   ]);
+
+  dawnWebgpu = clangLldStdenv.mkDerivation {
+    pname = "dawn";
+    version = "0.0.0-unstable-2026-06-03";
+    src = dawnSrc;
+
+    strictDeps = true;
+
+    nativeBuildInputs = [
+      buildPython
+      cmake
+      ninja
+      pkg-config
+    ]
+    ++ lib.optionals buildIsLinux [ wayland-scanner ];
+
+    buildInputs = lib.optionals buildIsLinux [
+      libx11
+      wayland
+      wayland-protocols
+    ];
+
+    cmakeFlags = [
+      (lib.cmakeBool "BUILD_SHARED_LIBS" false)
+      (lib.cmakeBool "DAWN_BUILD_BENCHMARKS" false)
+      (lib.cmakeFeature "DAWN_BUILD_MONOLITHIC_LIBRARY" "STATIC")
+      (lib.cmakeBool "DAWN_BUILD_SAMPLES" false)
+      (lib.cmakeBool "DAWN_BUILD_TESTS" false)
+      (lib.cmakeBool "DAWN_BUILD_PROTOBUF" false)
+      (lib.cmakeBool "DAWN_ENABLE_INSTALL" true)
+      (lib.cmakeBool "DAWN_FETCH_DEPENDENCIES" false)
+      (lib.cmakeBool "DAWN_SUPPORTS_GLFW_FOR_WINDOWING" false)
+      (lib.cmakeBool "DAWN_USE_GLFW" false)
+      (lib.cmakeBool "TINT_BUILD_BENCHMARKS" false)
+      (lib.cmakeBool "TINT_BUILD_CMD_TOOLS" false)
+      (lib.cmakeBool "TINT_BUILD_IR_BINARY" false)
+      (lib.cmakeBool "TINT_BUILD_TESTS" false)
+      (lib.cmakeFeature "DAWN_ABSEIL_DIR" "${abseil-cpp.src}")
+      (lib.cmakeFeature "DAWN_SPIRV_HEADERS_DIR" "${dawnSpirvHeadersSrc}")
+      (lib.cmakeFeature "DAWN_SPIRV_TOOLS_DIR" "${dawnSpirvToolsSrc}")
+      (lib.cmakeFeature "DAWN_VULKAN_HEADERS_DIR" "${dawnVulkanHeadersSrc}")
+      (lib.cmakeFeature "DAWN_VULKAN_UTILITY_LIBRARIES_DIR" "${dawnVulkanUtilityLibrariesSrc}")
+    ]
+    ++ lib.optionals buildIsLinux [ (lib.cmakeBool "DAWN_USE_WAYLAND" true) ];
+
+    # Dawn's upstream test suite builds a separate, very large test tree. The
+    # runtime's own C++ tests and install checks exercise the installed library.
+    doCheck = false;
+    doInstallCheck = true;
+
+    installCheckPhase = ''
+      runHook preInstallCheck
+      test -f "$out/lib/libwebgpu_dawn.a"
+      test -f "$out/lib/cmake/Dawn/DawnConfig.cmake"
+      runHook postInstallCheck
+    '';
+
+    meta = {
+      description = "Dawn WebGPU implementation for the ResortCompiled runtime";
+      homepage = "https://dawn.googlesource.com/dawn";
+      license = lib.licenses.bsd3;
+      platforms = [
+        "x86_64-linux"
+        "aarch64-darwin"
+      ];
+    };
+  };
 
   launcherPython = python3.withPackages (
     ps: with ps; [
@@ -250,6 +344,7 @@ let
           for p in "''${upstreamPatches[@]}"; do
             patch -p1 < "$p"
           done
+          patch -p1 < ${./wiicompiled-system-dawn-threads.patch}
         '';
 
         installPhase = ''
@@ -301,7 +396,7 @@ let
           runHook preBuild
 
           mkdir -p work/extracted
-          ${dtk} disc extract ${lib.escapeShellArg (toString discImage)} work/extracted
+          ${dtk}/bin/dtk disc extract ${lib.escapeShellArg (toString discImage)} work/extracted
 
           python3 - work/extracted ${finalAttrs.src}/projects/wsr/recomp.yml <<'PY'
           import hashlib
@@ -339,8 +434,8 @@ let
           PY
         ''
         + lib.optionalString (miiResource == null) ''
-          if ${dtk} disc info ${lib.escapeShellArg (toString discImage)} | grep -q 'Type: Update'; then
-            python3 - ${lib.escapeShellArg (toString discImage)} ${dtk} ${finalAttrs.src}/launcher work <<'PY'
+          if ${dtk}/bin/dtk disc info ${lib.escapeShellArg (toString discImage)} | grep -q 'Type: Update'; then
+            python3 - ${lib.escapeShellArg (toString discImage)} ${dtk}/bin/dtk ${finalAttrs.src}/launcher work <<'PY'
           from pathlib import Path
           import shutil
           import subprocess
@@ -422,6 +517,7 @@ let
 
       buildInputs = [
         abseil-cpp
+        dawnWebgpu
         freetype
         libpng
         qt6.qtbase
@@ -465,8 +561,8 @@ let
             '-DMKW_TRANSLATED_SHARD_MANIFEST="$TREE/generated/build_shards/shards.cmake" \
         -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
         -DFETCHCONTENT_SOURCE_DIR_MKW_MBEDTLS_UPSTREAM=${mbedtlsSrc} \
-        -DAURORA_DAWN_PROVIDER=package \
-        -DFETCHCONTENT_SOURCE_DIR_DAWN_PREBUILT=${dawnPrebuilt} \
+        -DAURORA_DAWN_PROVIDER=system \
+        -DDawn_DIR=${dawnWebgpu}/lib/cmake/Dawn \
         -DAURORA_SDL3_PROVIDER=vendor \
         -DFETCHCONTENT_SOURCE_DIR_SDL="$TMPDIR/sdl3-src" \
         -DFETCHCONTENT_SOURCE_DIR_XXHASH=${xxhashSrc} \
@@ -521,15 +617,14 @@ let
         export DOTNET_CLI_TELEMETRY_OPTOUT=1
         mkdir -p "$HOME" external tools/bin tools/fonts work
 
-        # Stage pinned WiiCompiled tree, prebuilt translator, dtk, fonts,
+        # Stage pinned WiiCompiled tree, built translator, source-built dtk, fonts,
         # extracted game tree, and writable SDL3 source for AuroraSDL3Patches.
         cp -r --no-preserve=mode ${wiicompiled} external/wiicompiled
         mkdir -p external/wiicompiled/translator/src/Translator.Cli/bin/Release
         ln -s ${translator}/lib/${translator.pname} \
           external/wiicompiled/translator/src/Translator.Cli/bin/Release/net8.0
 
-        cp ${dtk} tools/bin/dtk
-        chmod +x tools/bin/dtk
+        install -Dm755 ${dtk}/bin/dtk tools/bin/dtk
         cp ${fontWestern} tools/fonts/font_western.bin
         cp ${fontJapanese} tools/fonts/font_japanese.bin
 
@@ -640,6 +735,8 @@ let
           wiicompiled
           translator
           extractedGame
+          dtk
+          dawnWebgpu
           ;
       };
     }
@@ -701,6 +798,11 @@ let
       Path(pkg_path).write_text(updated, encoding="utf-8")
       PY
       fi
+
+      # Aurora's Dawn package version maps to a Google Dawn revision. Keep the
+      # Dawn source and its DEPS-pinned Khronos sources in sync with it.
+      wiicompiled_path="$(nix build --no-link --print-out-paths .#resortcompiled.runtimePayload.wiicompiled)"
+      python3 ${./update-dawn-pins.py} "$pkg_file" "$wiicompiled_path"
     '';
   };
 
@@ -943,7 +1045,7 @@ let
           if prepareGame then
             "Native PC port and launcher for Wii Sports Resort via static recompilation"
           else
-            "Upstream ResortCompiled release launcher with a prebuilt native runtime";
+            "Upstream ResortCompiled launcher built from source";
         longDescription =
           if prepareGame then
             ''
@@ -958,7 +1060,7 @@ let
             ''
               The upstream Qt release launcher for PAL Wii Sports Resort (RZTP01) on Linux
               and Apple Silicon macOS, packaged without a dump argument. It carries the
-              native runtime but asks for a matching user-provided disc on first run.
+              source-built native runtime but asks for a matching user-provided disc on first run.
               Because the runtime contains game-derived recompiled code, it is unfree.
             '';
         homepage = "https://github.com/redluigi323/ResortCompiled";
@@ -972,10 +1074,7 @@ let
           "x86_64-linux"
           "aarch64-darwin"
         ];
-        sourceProvenance = with lib.sourceTypes; [
-          fromSource
-          binaryNativeCode
-        ];
+        sourceProvenance = with lib.sourceTypes; [ fromSource ];
       };
     });
 

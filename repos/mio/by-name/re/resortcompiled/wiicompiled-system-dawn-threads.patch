@@ -1,0 +1,10 @@
+--- a/aurora-main/cmake/AuroraDawnProvider.cmake
++++ b/aurora-main/cmake/AuroraDawnProvider.cmake
+@@ -123,6 +123,7 @@
+   message(STATUS "aurora: Using system Dawn (provider=system)")
++  find_package(Threads REQUIRED)
+   if (NOT Dawn_FOUND)
+     set(CMAKE_FIND_PACKAGE_TARGETS_GLOBAL ON)
+     find_package(Dawn REQUIRED)
+     set(CMAKE_FIND_PACKAGE_TARGETS_GLOBAL OFF)
+   endif ()
