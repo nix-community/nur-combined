@@ -94,11 +94,16 @@ in
         Values declared here take precedence on activation,
         while values not declared here are preserved.
         Set to `{ }` (the default) to leave the configuration file entirely unmanaged.
+
+        On first run, Lada uses its built-in default models: `v4-fast` and `basicvsrpp-v1.2`.
+        However, those models may not be included in `programs.lada.models`.
+        If they are missing, change the default models in the configuration to avoid load errors.
+        Set `mosaic_detection_model` and `mosaic_restoration_model` to models that are actually installed.
       '';
       example = lib.literalExpression ''
         {
-          color_scheme = "dark";
-          device = "cpu";
+          mosaic_detection_model = "v4-fast";
+          mosaic_restoration_model = "basicvsrpp-v1.2";
         }
       '';
     };

@@ -8,9 +8,10 @@
 let
   cfg = config.programs.rustdesk;
 
-  # The root service starts the user `--server` via `current_exe`,
-  # bypassing the nixpkgs wrapper.
-  # Pass the GStreamer paths through PAM so sudo sessions inherit them.
+  # The root `--service` starts the user server through `run_as_user`, i.e.
+  # by executing the real binary again instead of going through the package
+  # wrapper, so the GStreamer plugin paths have to reach that process via the
+  # PAM session environment.
   gstreamerPluginPath = lib.makeSearchPath "lib/gstreamer-1.0" [
     pkgs.pipewire
     pkgs.gst_all_1.gst-plugins-base
@@ -19,9 +20,15 @@ let
 in
 {
   options.programs.rustdesk = {
-    enable = lib.mkEnableOption "RustDesk host service";
+    enable = lib.mkEnableOption "RustDesk, a remote desktop host";
 
-    package = lib.mkPackageOption pkgs "rustdesk-flutter" { };
+    package = lib.mkPackageOption pkgs "rustdesk-flutter" {
+      example = "pkgs.rustdesk";
+      extraDescription = ''
+        `pkgs.rustdesk-flutter` is the Flutter client and the recommended one.
+        `pkgs.rustdesk` is the older Sciter build.
+      '';
+    };
 
     uinput.enable = lib.mkOption {
       type = lib.types.bool;
@@ -35,7 +42,8 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Whether to add GStreamer plugin paths to the PAM environment for screen capture.
+        Whether to add the GStreamer plugin paths to the PAM session
+        environment, which is required for screen capture.
       '';
     };
   };
@@ -51,12 +59,12 @@ in
 
     systemd.services.rustdesk = {
       description = "RustDesk host service";
-      requires = [ "network.target" ];
-      after = [ "systemd-user-sessions.service" ];
-      wantedBy = [ "multi-user.target" ];
 
-      # `--service` calls loginctl, ps, pkill, getent, awk, sh and sudo.
-      # Use /run/wrappers for setuid sudo; makeBinPath appends /bin and /sbin.
+      wantedBy = [ "multi-user.target" ];
+      after = [ "network.target" ];
+
+      # `--service` shells out to loginctl, ps, pkill, getent, awk and sudo.
+      # `/run/wrappers` provides the setuid sudo binary.
       path = [
         "/run/wrappers"
       ]
@@ -75,6 +83,8 @@ in
       ]);
 
       environment = {
+        # Lower audio latency for remote sessions, matching the values the
+        # upstream .deb service ships with.
         PULSE_LATENCY_MSEC = "60";
         PIPEWIRE_LATENCY = "1024/48000";
       };
@@ -82,15 +92,19 @@ in
       serviceConfig = {
         Type = "simple";
         ExecStart = "${lib.getExe cfg.package} --service";
-        ExecStop = "${pkgs.procps}/bin/pkill -f 'rustdesk --'";
+        Restart = "on-failure";
+        RestartSec = 5;
         KillMode = "mixed";
         TimeoutStopSec = 30;
         User = "root";
         LimitNOFILE = 100000;
-        Restart = "on-failure";
-        RestartSec = 5;
-        # IPC sockets live in /tmp/rustdesk-service and /tmp/rustdesk-<uid>.
+
+        # The service and the per-user IPC sockets live in /tmp/rustdesk-*.
         PrivateTmp = false;
+
+        # Hardening is deliberately limited: the service has to spawn the user
+        # server via sudo, reach that user's X/Wayland session and use the IPC
+        # sockets in /tmp.
       };
     };
   };
