@@ -44,7 +44,7 @@ flutter338.buildFlutterApplication {
   ];
 
   # Wait for upstream to upgrade flutter_secure_storage to 10.0.0
-  CXXFLAGS = [ "-Wno-deprecated-literal-operator" ];
+  env.CXXFLAGS = "-Wno-deprecated-literal-operator";
 
   postInstall = ''
     # Generate and install icon files

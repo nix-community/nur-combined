@@ -25,13 +25,13 @@ in
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "loko";
-  version = "0.13.0";
+  version = "0.13.1";
 
   src = fetchFromGitLab {
     owner = "weinholt";
     repo = "loko";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-8qmWWqW6nspxX3x+C8f4Pzvqqe9lVgZ5mBx5EamussI=";
+    hash = "sha256-2GMcETcQO/guR9luqILTERszj7qnYMRum5k9rpcLlBU=";
   };
 
   postPatch = ''
