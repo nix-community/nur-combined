@@ -52,6 +52,9 @@
     };
   };
 
+  /**
+  type: normalize :: { ... } -> { ... }
+  */
   normalize = spec: let
     normalized = lib.recursiveUpdate specDefaults spec;
     account =

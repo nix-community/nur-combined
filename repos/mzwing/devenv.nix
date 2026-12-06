@@ -19,22 +19,19 @@ in {
 
   files."tsconfig.ts.json".json.extends = "${nix-repin}/share/nix-repin/tsconfig.consumer.json";
 
-  packages =
-    (with pkgs; [
-      act
-      actionlint
-      alejandra
-      just
-      nixd
-      prettier
-      ruff
-      shellcheck
-      shfmt
-      typescript
-    ])
-    ++ (with inputs.nur-packages.packages.${pkgs.stdenv.hostPlatform.system}; [
-      typenix
-    ]);
+  packages = with pkgs; [
+    act
+    actionlint
+    alejandra
+    just
+    nixd
+    prettier
+    ruff
+    shellcheck
+    shfmt
+    typescript
+    inputs.tix.packages.${pkgs.stdenv.hostPlatform.system}.default
+  ];
 
   enterTest = ''
     act --version
@@ -45,6 +42,6 @@ in {
     node --version
     prettier --version
     tsc --version
-    typenix --version
+    tix --version
   '';
 }

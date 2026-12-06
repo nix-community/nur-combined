@@ -22,7 +22,7 @@ lint-nix:
     {{ nix_sources }} | xargs alejandra --check
 
 lint-nix-types:
-    typenix --noEmit
+    tix check
 
 lint-ts:
     {{ ts_sources }} | xargs prettier --check

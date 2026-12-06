@@ -1,0 +1,36 @@
+type ServiceHelper = {
+  mkSpec: { ... } -> { ... },
+  mkNixos: { ... } -> { ... },
+  mkDarwin: { ... } -> { ... },
+};
+
+module darwin {
+  val config :: { ... };
+  val lib :: Lib;
+  val pkgs :: Pkgs;
+  val options :: { ... };
+}
+
+module nixosExtra {
+  val utils :: {
+    escapeSystemdExecArgs: [string] -> string,
+    ...
+  };
+}
+
+module sharedModule {
+  val config :: NixosConfig;
+  val lib :: Lib;
+  val pkgs :: Pkgs;
+  val options :: { ... };
+  val serviceLib :: ServiceHelper;
+}
+
+module systemServiceRenderer {
+  val lib :: Lib;
+  val commonConfig :: { ... } -> { ... };
+  val octalToDecimal :: string -> int;
+  val renderShellCommand :: { ... } -> string;
+  val renderSystemdCommand :: { ... } -> string;
+  val resolveAccount :: string -> ({ ... } | null) -> ({ ... } | null);
+}

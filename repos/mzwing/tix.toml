@@ -1,0 +1,51 @@
+[project]
+excludes = [
+  ".devenv/**",
+  "pkgs/*/Cargo.nix",
+]
+
+[diagnostics]
+unknown_type = "hint"
+
+[stubs]
+paths = ["./internal/_stubs/contexts.tix"]
+
+[stubs.generate]
+nixpkgs = { expr = "(builtins.getFlake (toString ./.)).inputs.nixpkgs" }
+nixos-modules = [
+  { expr = "{ imports = builtins.attrValues (import ./nixos-modules); }" },
+]
+
+[context.nixos]
+includes = ["nixos-modules/*/**/*.nix"]
+stubs = ["@nixos", "@nixosExtra"]
+
+[context.darwin]
+includes = ["darwin-modules/*/**/*.nix"]
+stubs = ["@darwin"]
+
+[context.home]
+includes = ["home-modules/*/**/*.nix"]
+stubs = ["@home-manager"]
+
+[context.shared-modules]
+includes = ["modules/**/*.nix"]
+stubs = ["@sharedModule"]
+
+[context.system-service-renderers]
+includes = [
+  "internal/system-service/darwin.nix",
+  "internal/system-service/nixos.nix",
+]
+stubs = ["@systemServiceRenderer"]
+
+[context.callpackage]
+includes = [
+  "pkgs/**/*.nix",
+  "internal/config-merge/default.nix",
+  "internal/discover.nix",
+  "internal/packages.nix",
+  "internal/system-service/default.nix",
+  "scripts/**/*.nix",
+]
+stubs = ["@callpackage"]

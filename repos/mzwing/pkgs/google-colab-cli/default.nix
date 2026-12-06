@@ -93,9 +93,9 @@ in
     postInstall = ''
       HOME=$(mktemp -d)
       installShellCompletion --cmd colab \
-        --bash <(_COLAB_COMPLETE=bash_source $out/bin/colab) \
-        --zsh <(_COLAB_COMPLETE=zsh_source $out/bin/colab) \
-        --fish <(_COLAB_COMPLETE=fish_source $out/bin/colab)
+        --bash <(_COLAB_COMPLETE=source_bash $out/bin/colab) \
+        --zsh <(_COLAB_COMPLETE=source_zsh $out/bin/colab) \
+        --fish <(_COLAB_COMPLETE=source_fish $out/bin/colab)
 
       install -Dm644 LICENSE README.md -t $out/share/doc/google-colab-cli
     '';

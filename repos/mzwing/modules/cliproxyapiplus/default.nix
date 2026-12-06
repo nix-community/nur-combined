@@ -6,6 +6,7 @@
   ...
 }: let
   cfg = config.services.cliproxyapiplus;
+  inherit (cfg) remoteSecretKeyPath;
   yamlFormat = pkgs.formats.yaml {};
   mergeConfig = (import ../../internal/config-merge {inherit pkgs;}).mkMergeConfig {
     name = "cliproxyapiplus-merge-config";
@@ -31,9 +32,9 @@
   # External secret files, injected at the config paths this module owns.
   secretArgs =
     lib.concatMap (path: ["--secret-lines-file" "api-keys=${path}"]) cfg.apiKeysPaths
-    ++ lib.optionals (cfg.remoteSecretKeyPath != null) [
+    ++ lib.optionals (remoteSecretKeyPath != null) [
       "--secret-file"
-      "remote-management.secret-key=${cfg.remoteSecretKeyPath}"
+      "remote-management.secret-key=${remoteSecretKeyPath}"
     ];
 
   startScript = pkgs.writeShellApplication {
@@ -188,16 +189,16 @@
       }
       {
         assertion =
-          cfg.remoteSecretKeyPath
+          remoteSecretKeyPath
           == null
           || !(cfg.settings ? "remote-management" && cfg.settings."remote-management" ? "secret-key");
         message = "services.cliproxyapiplus.remoteSecretKeyPath and services.cliproxyapiplus.settings.remote-management.secret-key are mutually exclusive";
       }
       {
         assertion =
-          cfg.remoteSecretKeyPath
+          remoteSecretKeyPath
           == null
-          || (lib.hasPrefix "/" cfg.remoteSecretKeyPath && !isInStore cfg.remoteSecretKeyPath);
+          || (lib.hasPrefix "/" remoteSecretKeyPath && !isInStore remoteSecretKeyPath);
         message = "services.cliproxyapiplus.remoteSecretKeyPath must be an absolute path outside the Nix store";
       }
     ];

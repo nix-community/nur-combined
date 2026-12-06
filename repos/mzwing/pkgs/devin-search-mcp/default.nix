@@ -45,13 +45,20 @@ buildNpmPackage {
   installCheckPhase = ''
     runHook preInstallCheck
 
-    $out/bin/devin-search-mcp --version | grep -Fx '${source.version}'
+    $out/bin/devin-search-mcp --version | grep -Fx 'devin-search-mcp v${source.version}'
 
-    printf '%s\n%s\n%s\n' \
-      '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"check","version":"0"}}}' \
-      '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-      '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
-      | $out/bin/devin-search-mcp mcp >tools.json
+    # StdioServerTransport aborts in-flight requests if stdin closes before tools/list replies
+    : >tools.json
+    {
+      printf '%s\n' \
+        '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"check","version":"0"}}}' \
+        '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+        '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
+      for _ in $(seq 1 100); do
+        grep -qF '"id":2' tools.json && break
+        sleep 0.05
+      done
+    } | $out/bin/devin-search-mcp mcp >tools.json
     grep -qF '"name":"devin_code_search"' tools.json
     grep -qF '"name":"devin_web_search"' tools.json
 

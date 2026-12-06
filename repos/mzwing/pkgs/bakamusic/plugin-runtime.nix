@@ -13,6 +13,10 @@
       # crate2nix points local crates at ./plugin-runtime, which exists only in the upstream source
       crate:
         buildRustCrate (crate
+          // {
+            # crate2nix 0.15 turns reqwest's `dep:rustls` into its `rustls` feature, enabling aws-lc-rs without the crate
+            features = lib.subtractLists ["aws-lc-rs" "aws_lc_rs" "__rustls-aws-lc-rs"] (crate.features or []);
+          }
           // lib.optionalAttrs (crate ? src.origSrc) {
             src = source.src + "/plugin-runtime";
             workspace_member = lib.path.removePrefix ./plugin-runtime crate.src.origSrc;
