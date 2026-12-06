@@ -16,13 +16,12 @@ callPackage ./generic.nix args rec {
   kernelMaxSupportedMajorMinor = "7.2";
 
   # this package should point to the latest release.
-  version = "2.4.3-pr-11082-2026-09-08";
+  version = "2.4.3-pr-11082-2026-10-06";
 
   # https://github.com/openzfs/zfs/pull/11082
-  # branch parent: 733f048fd6680f013691876e9f7ca23dc63ade52 2026-07-14
-  rev = "d9705e4ccd731cf391d3466663b0afc7402b828a";
+  rev = "0c5a16e0c3033a9f4308e332933e9ec54e80bbcb";
 
-  hash = "sha256-TRKQpBJrEr0c2Zuy0plMh0Ot0ftMgZfAX2IfOod9J9U=";
+  hash = "sha256-skTd4R3XXmfLEILWvPAjz7FAk97CuugvjhgF9rigHsk=";
 
   extraPatches = [
     # this has been merged into master on 2026-05-15
