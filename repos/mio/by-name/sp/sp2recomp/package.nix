@@ -1,20 +1,28 @@
 {
   lib,
   stdenv,
+  cmake,
   curl,
   fetchFromGitHub,
   fetchurl,
   fetchzip,
+  file,
   gnused,
   jq,
+  moltenvk,
   nix,
   nix-update,
+  ninja,
   nstool,
   python3,
   python3Packages,
   sp2,
+  spirv-tools,
+  sdl3,
   unzip,
   vulkan-headers,
+  vulkan-loader,
+  dotnetCorePackages,
   writeShellApplication,
   gameDump ? sp2,
   baseGame ? "${gameDump}/Splatoon 2 [0100F8F0000A2000][v0] (3.12 GB).nsz",
@@ -166,7 +174,7 @@ let
     '';
   };
 
-  compiled = stdenv.mkDerivation {
+  windowsCompiled = stdenv.mkDerivation {
     pname = "sp2recomp-executable";
     inherit version;
 
@@ -222,6 +230,76 @@ let
       runHook postInstall
     '';
   };
+
+  nativeCompiled = stdenv.mkDerivation {
+    pname = "sp2recomp-native";
+    inherit version;
+
+    nativeBuildInputs = [
+      cmake
+      file
+      ninja
+      pythonEnv
+    ];
+
+    buildInputs = [
+      sdl3
+      vulkan-headers
+    ];
+
+    dontConfigure = true;
+    dontUnpack = true;
+    enableParallelBuilding = true;
+
+    buildPhase = ''
+      runHook preBuild
+
+      cp -r ${src}/v552 "$PWD/source"
+      chmod -R u+w "$PWD/source"
+      cp -a "${generated}/gen" "$PWD/source/gen"
+      ${pythonEnv}/bin/python ${./native/patch-runtime.py} \
+        "$PWD/source/runtime/src/nvn/nvn_shader_compile.cpp"
+      mkdir -p "$PWD/private"
+      cp -a "${generated}/analysis" "$PWD/private/analysis"
+      substituteInPlace "$PWD/source/patch_resolution.py" \
+        --replace-fail \
+          "/mnt/d/nintendo/hactool-1.4.0-win/s2_update_v552/exefs/main" \
+          "${gameData}/extract/exefs/main" \
+        --replace-fail \
+          "/mnt/c/sp2stage/sp2-v552-dev/private/analysis/main.bin" \
+          "$PWD/private/analysis/main.bin"
+      program_id=$(${pythonEnv}/bin/python -c 'import json; print(hex(json.load(open("${gameData}/dump.json"))["base_title_id"]))')
+      substituteInPlace "$PWD/source/runtime/src/game_sp2.cpp" \
+        --replace-fail '0x01003BC0000A0000ull' "''${program_id}ull"
+
+      cmake -S ${./native} -B "$PWD/build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_PREFIX_PATH="${lib.getDev sdl3}" \
+        -DSP2_SOURCE_ROOT="$PWD/source" \
+        -DSP2_GEN_DIR="$PWD/source/gen" \
+        -DSP2_VULKAN_INCLUDE="${vulkan-headers}/include" \
+        -DSP2_DARWIN_COMPAT="${./native/darwin-compat.cpp}"
+      cmake --build "$PWD/build" --target sp2recomp --parallel "$NIX_BUILD_CORES"
+
+      runHook postBuild
+    '';
+
+    doCheck = true;
+    checkPhase = ''
+      runHook preCheck
+      ${file}/bin/file build/sp2recomp | grep -q 'Mach-O'
+      runHook postCheck
+    '';
+
+    installPhase = ''
+      runHook preInstall
+      mkdir -p "$out/bin"
+      install -Dm755 build/sp2recomp "$out/bin/sp2recomp"
+      runHook postInstall
+    '';
+  };
+
+  compiled = if stdenv.buildPlatform.isDarwin then nativeCompiled else windowsCompiled;
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "sp2recomp";
@@ -244,62 +322,103 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p "$app" "$out/bin"
     unzip -q ${releaseArchive} -d "$TMPDIR/release"
     release="$TMPDIR/release/sp2recomp-v${version}-Windows-x64"
-    install -Dm644 "$release/SDL3.dll" "$app/SDL3.dll"
-    install -Dm644 "$release/libzstd.dll" "$app/libzstd.dll"
     install -Dm644 "$release/runtime-LICENSE.txt" "$app/runtime-LICENSE.txt"
     cp -a "$release/licenses" "$app/licenses"
     mkdir -p "$app/tools"
     cp -a "$release/tools/shader-compiler" "$app/tools/shader-compiler"
-    install -Dm755 "${compiled}/sp2-v552.exe" "$app/sp2-v552.exe"
     install -Dm644 "${generated}/modules.json" "$app/modules.json"
 
     mkdir -p "$app/game"
     cp -a "${generated}/analysis" "$app/game/analysis"
     cp -a "${gameData}/extract" "$app/game/extract"
 
-    cat > "$out/bin/sp2recomp" <<'SCRIPT'
-    #!@SHELL@
-    set -eu
-    app='@APP@'
-    state="''${SP2_RECOMP_STATE_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/sp2recomp}"
-    mkdir -p "$state/cache" "$state/saves" "$state/logs"
-    for item in analysis extract; do
-      if [ ! -e "$state/$item" ] && [ ! -L "$state/$item" ]; then
-        ln -s "$app/game/$item" "$state/$item"
+    ${lib.optionalString stdenv.buildPlatform.isDarwin ''
+      mkdir -p "$app/native"
+      install -Dm755 "${compiled}/bin/sp2recomp" "$app/native/sp2recomp"
+    ''}
+    ${lib.optionalString (!stdenv.buildPlatform.isDarwin) ''
+      install -Dm644 "$release/SDL3.dll" "$app/SDL3.dll"
+      install -Dm644 "$release/libzstd.dll" "$app/libzstd.dll"
+      install -Dm755 "${compiled}/sp2-v552.exe" "$app/sp2-v552.exe"
+    ''}
+
+    ${lib.optionalString stdenv.buildPlatform.isDarwin ''
+      cat > "$out/bin/sp2recomp" <<'SCRIPT'
+      #!@SHELL@
+      set -eu
+      app='@APP@'
+      state="''${SP2_RECOMP_STATE_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/sp2recomp}"
+      mkdir -p "$state/cache" "$state/saves" "$state/logs"
+      for item in analysis extract; do
+        if [ ! -e "$state/$item" ] && [ ! -L "$state/$item" ]; then
+          ln -s "$app/game/$item" "$state/$item"
+        fi
+      done
+      export NX_DATA_ROOT="$state"
+      export RECOMPLAUNCHER_DATA="$state"
+      export NX_SHADER_COMPILER_ROOT="$app/tools/shader-compiler"
+      export SP2_DOTNET='${dotnetCorePackages.sdk_10_0}/bin/dotnet'
+      export SP2_SPIRV_VAL='${spirv-tools}/bin/spirv-val'
+      export DYLD_LIBRARY_PATH='${
+        lib.makeLibraryPath [
+          sdl3
+          vulkan-loader
+          moltenvk
+        ]
+      }'"''${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+      export VK_ICD_FILENAMES='${moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json'
+      export VK_DRIVER_FILES="$VK_ICD_FILENAMES"
+      exec "$app/native/sp2recomp" "$@"
+      SCRIPT
+      substituteInPlace "$out/bin/sp2recomp" --replace-fail '@SHELL@' '${stdenv.shell}' \
+        --replace-fail '@APP@' "$app"
+    ''}
+
+    ${lib.optionalString (!stdenv.buildPlatform.isDarwin) ''
+      cat > "$out/bin/sp2recomp" <<'SCRIPT'
+      #!@SHELL@
+      set -eu
+      app='@APP@'
+      state="''${SP2_RECOMP_STATE_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/sp2recomp}"
+      mkdir -p "$state/cache" "$state/saves" "$state/logs"
+      for item in analysis extract; do
+        if [ ! -e "$state/$item" ] && [ ! -L "$state/$item" ]; then
+          ln -s "$app/game/$item" "$state/$item"
+        fi
+      done
+
+      runner="''${SP2_RECOMP_WINE:-@WINE@}"
+      if [ -z "$runner" ]; then
+        runner=$(command -v wine 2>/dev/null || command -v wine64 2>/dev/null || true)
       fi
-    done
-
-    runner="''${SP2_RECOMP_WINE:-@WINE@}"
-    if [ -z "$runner" ]; then
-      runner=$(command -v wine 2>/dev/null || command -v wine64 2>/dev/null || true)
-    fi
-    if [ -z "$runner" ]; then
-      echo "sp2recomp: set SP2_RECOMP_WINE to a Wine executable" >&2
-      exit 1
-    fi
-
-    wine_path() {
-      local winpath='@WINEPATH@'
-      if [ -n "$winpath" ] && [ -x "$winpath" ]; then
-        "$winpath" -w "$1"
-      elif command -v winepath >/dev/null 2>&1; then
-        winepath -w "$1"
-      else
-        printf 'Z:%s\n' "''${1//\//\\}"
+      if [ -z "$runner" ]; then
+        echo "sp2recomp: set SP2_RECOMP_WINE to a Wine executable" >&2
+        exit 1
       fi
-    }
 
-    export NX_DATA_ROOT="$(wine_path "$state")"
-    export RECOMPLAUNCHER_DATA="$(wine_path "$state")"
-    export NX_SHADER_COMPILER_ROOT="$(wine_path "$app/tools/shader-compiler")"
-    cd "$app"
-    exec "$runner" "$app/sp2-v552.exe" "$@"
-    SCRIPT
-    substituteInPlace "$out/bin/sp2recomp" \
-      --replace-fail '@SHELL@' '${stdenv.shell}' \
-      --replace-fail '@APP@' "$app" \
-      --replace-fail '@WINE@' '${lib.optionalString (wineExe != null) "${wineExe}/bin/wine"}' \
-      --replace-fail '@WINEPATH@' '${lib.optionalString (wineExe != null) "${wineExe}/bin/winepath"}'
+      wine_path() {
+        local winpath='@WINEPATH@'
+        if [ -n "$winpath" ] && [ -x "$winpath" ]; then
+          "$winpath" -w "$1"
+        elif command -v winepath >/dev/null 2>&1; then
+          winepath -w "$1"
+        else
+          printf 'Z:%s\n' "''${1//\//\\}"
+        fi
+      }
+
+      export NX_DATA_ROOT="$(wine_path "$state")"
+      export RECOMPLAUNCHER_DATA="$(wine_path "$state")"
+      export NX_SHADER_COMPILER_ROOT="$(wine_path "$app/tools/shader-compiler")"
+      cd "$app"
+      exec "$runner" "$app/sp2-v552.exe" "$@"
+      SCRIPT
+      substituteInPlace "$out/bin/sp2recomp" \
+        --replace-fail '@SHELL@' '${stdenv.shell}' \
+        --replace-fail '@APP@' "$app" \
+        --replace-fail '@WINE@' '${lib.optionalString (wineExe != null) "${wineExe}/bin/wine"}' \
+        --replace-fail '@WINEPATH@' '${lib.optionalString (wineExe != null) "${wineExe}/bin/winepath"}'
+    ''}
     chmod +x "$out/bin/sp2recomp"
 
     runHook postInstall
@@ -314,6 +433,8 @@ stdenv.mkDerivation (finalAttrs: {
       gameData
       generated
       compiled
+      nativeCompiled
+      windowsCompiled
       llvmMingw
       releaseArchive
       ;
@@ -347,9 +468,10 @@ stdenv.mkDerivation (finalAttrs: {
     longDescription = ''
       Runs the upstream v5.5.2 generator and LLVM-MinGW build during `nix build`.
       The default game input is the `sp2` package; override `gameDump`,
-      `baseGame`, `updateGame`, or `keys` to use another matching dump. The
-      generated executable is a Windows x64 PE and is launched through Wine by
-      the `sp2recomp` wrapper.
+      `baseGame`, `updateGame`, or `keys` to use another matching dump. On
+      Darwin, the Wonder runtime is compiled as a native Mach-O executable with
+      SDL3, MoltenVK and the native shader translator. On Linux, the generated
+      Windows x64 PE is launched through Wine by the `sp2recomp` wrapper.
     '';
     homepage = "https://github.com/bangmcpe3321/sp2recomp";
     license = lib.licenses.mit;
