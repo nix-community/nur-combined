@@ -843,6 +843,21 @@
       },
       "fingerprint": "sha256-9uEqj0SD5VQ2MS+9WTPJ6Ak8K1ljl4wOHXvMEHZhhv8="
     },
+    "noctalia-plugin-w-engine": {
+      "version": "1.4.2-unstable-2026-12-06",
+      "rawVersion": "84c7acce6d8fab4bd426fbe1f673db054646b16d",
+      "date": "2026-12-06",
+      "src": {
+        "fetcher": "git",
+        "url": "https://github.com/noctalia-dev/community-plugins.git",
+        "rev": "84c7acce6d8fab4bd426fbe1f673db054646b16d",
+        "hash": "sha256-mL9Q02rQ155tYzKmOHUFFNlwElhGc8DhCqqbnz1Iyug=",
+        "sparseCheckout": [
+          "w-engine"
+        ]
+      },
+      "fingerprint": "sha256-aB+2Q0Nce9SxTY11YAz8VQO+gbEIhmOQ5CTaxuinlI4="
+    },
     "node-addon-api": {
       "version": "8.9.2",
       "rawVersion": "8.9.2",

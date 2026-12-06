@@ -439,6 +439,10 @@ fetch = { type = "url", url = "https://github.com/AimesSoft/NipaPlay-Reload/rele
 version = { source = "npm", name = "node-addon-api" }
 fetch = { type = "url", url = "https://registry.npmjs.org/node-addon-api/-/node-addon-api-{version}.tgz" }
 
+[packages.noctalia-plugin-w-engine]
+version = { source = "git", url = "https://github.com/noctalia-dev/community-plugins.git", unstable = { stable = { source = "regex", url = "https://raw.githubusercontent.com/noctalia-dev/community-plugins/main/w-engine/plugin.toml", regex = "(?m)^version\\s*=\\s*\"([^\"]+)\"" } } }
+fetch = { type = "git", url = "https://github.com/noctalia-dev/community-plugins.git", rev = "{version}", sparse_checkout = ["w-engine"] }
+
 [packages.nvdriver]
 version = { source = "github-tag", repo = "QuixiAI/nvdriver", strip_prefix = "v" }
 transform = ["strip-v"]
