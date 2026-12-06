@@ -5,9 +5,6 @@ let
   inherit (pkgs) callPackage;
 in
 rec {
-  auto = callPackage (
-    { writeShellScriptBin }: writeShellScriptBin "auto" "until $@;do sleep 1;done"
-  ) { };
   aim = callPackage ./aim { };
   baidunetdisk = callPackage ./baidunetdisk { };
   bilibili-tui = callPackage ./bilibili-tui { };
