@@ -7,11 +7,9 @@
   dotnetCorePackages,
   _7zz-rar,
   cacert,
-  curl-impersonate,
-  gnutar,
+  curl-impersonate-bin,
   icu,
   openssl,
-  unzip,
   zlib,
   makeDesktopItem,
   copyDesktopItems,
@@ -43,23 +41,20 @@ in
     dotnetInstallFlags = [ "-p:AssemblyVersion=1.0.0" ];
     executables = [ "stalker-gamma" ];
 
-    runtimeDeps = [ curl-impersonate ];
+    # nixpkgs' curl-impersonate is too old for the targets the CLI asks for.
+    runtimeDeps = [ curl-impersonate-bin ];
 
     nativeBuildInputs = [ copyDesktopItems ];
 
     makeWrapperArgs = [
-      "--prefix"
-      "PATH"
-      ":"
-      (lib.makeBinPath [
-        _7zz-rar
-        gnutar
-        unzip
-      ])
-      # LibCurlImpersonate.dll has the cacert path baked in as a UTF-16 string
-      # literal, which the Nix reference scanner cannot see; referencing it from
-      # the wrapper keeps it in the runtime closure. Also gives the .NET runtime
-      # a working system CA bundle.
+      # Upstream prefers the bundled resources/7z.so and otherwise looks in
+      # /usr/lib/7zip/7z.so and friends, which don't exist in a Nix closure.
+      # --set-default keeps the documented user override working.
+      "--set-default"
+      "STALKER_GAMMA_7Z_PATH"
+      "${_7zz-rar.lib}/lib/7z.so"
+      # LibCurlImpersonate resolves cacert.pem next to the executable and falls
+      # back to /etc/ssl/...; point the .NET runtime at the Nix bundle too.
       "--set-default"
       "SSL_CERT_FILE"
       "${cacert}/etc/ssl/certs/ca-bundle.crt"
@@ -69,20 +64,12 @@ in
       # Upstream sets PublishAot=true globally in Directory.Build.props; the
       # CLI is not AOT-compatible, so drop it.
       sed -i -e '/<PublishAot>true<\/PublishAot>/d' Directory.Build.props
-      substituteInPlace LibCurlImpersonate/CurlHttp.cs \
-        --replace-fail 'private static readonly string PathToCacert = Path.Join(CurDir, "cacert.pem");' \
-        'private static readonly string PathToCacert = "${cacert}/etc/ssl/certs/ca-bundle.crt";'
-      # NOTE: sed ranges, not multi-line substituteInPlace, on purpose: Nix strips
-      # the common indent of indented string blocks, so a multi-line literal
-      # pattern silently stops matching upstream. Ranges match
-      # content only and survive re-indentation.
-      # Anomaly.cs: drop the resources-based 7zz override (no resources/ dir in the nix build).
-      sed -i -e '/var resourcesPath = Path\.Join(Path\.GetDirectoryName(AppContext\.BaseDirectory), "resources");/,/);/c\            stalkerGammaSettings.PathTo7Z = "7zz";' stalker-gamma-cli/Commands/Anomaly.cs
-      # SetupUtilitiesService.cs: collapse the resources-based assignment to the bare command name.
-      sed -i -e '/settings\.PathTo7Z = Path\.Join(/,/);/c\            settings.PathTo7Z = "7zz";' stalker-gamma-cli/Services/SetupUtilitiesService.cs
     '';
 
     postInstall = ''
+      # CaBundle.Resolve() checks for cacert.pem next to the executable before
+      # falling back to the system's CA bundle paths.
+      ln -sf ${cacert}/etc/ssl/certs/ca-bundle.crt $out/lib/stalker-gamma-cli/cacert.pem
       mkdir -p $out/share/icons/hicolor/256x256/apps
       cp $src/build/linux/stalker-gamma.AppDir/stalker-gamma.png $out/share/icons/hicolor/256x256/apps/stalker-gamma.png
     '';

@@ -21,6 +21,7 @@ let
       bibata-cursors-tokyonight = final.callPackage ./bibata-cursors-tokyonight { };
       cargo-doc-mcp = final.callPackage ./cargo-doc-mcp { };
       ceserver = final.callPackage ./ceserver { };
+      curl-impersonate-bin = final.callPackage ./curl-impersonate-bin { };
       dwproton-bin = final.callPackage ./dwproton-bin { };
       endfield-daily = final.callPackage ./endfield-daily { };
       engram = final.callPackage ./engram { };
