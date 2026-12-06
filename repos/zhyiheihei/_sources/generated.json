@@ -246,11 +246,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-WyKhHb2LAMGjvNXnD3lRE4uxKGKtByOu5AJ/W7OJIqo=",
+            "sha256": "sha256-97UzkD/YbaWPZeXYNcnA+95sw6yLd5Yx7sV6yXAe+BA=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v0.1.473/nexttodo-linux-arm64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v0.1.625/nexttodo-linux-arm64"
         },
-        "version": "0.1.473"
+        "version": "0.1.625"
     },
     "nexttodo-linux-x64": {
         "cargoLock": null,
@@ -261,11 +261,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-L6N4EHCyv75OFx0s3TgNIcMV61OTPnJy/r95bb9mc1A=",
+            "sha256": "sha256-H8ch7ivJ36DqTwhoW75Y113CHWBcHJ3gjzuOVzDM5hA=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v0.1.473/nexttodo-linux-x64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v0.1.625/nexttodo-linux-x64"
         },
-        "version": "0.1.473"
+        "version": "0.1.625"
     },
     "nexus-media": {
         "cargoLock": null,
@@ -281,12 +281,12 @@
             "name": null,
             "owner": "linyuan0213",
             "repo": "nexus-media",
-            "rev": "v5.15.0",
-            "sha256": "sha256-kBWad8lb+o/cDFHZ8nE8r6LvauDzP/xTVH5qKwhgneA=",
+            "rev": "v5.15.1",
+            "sha256": "sha256-PhLr8CCaC/ShK4BzHCKBolILK2OgQJuE0mJwFmHUoo0=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v5.15.0"
+        "version": "v5.15.1"
     },
     "nexus-media-web": {
         "cargoLock": null,
@@ -302,12 +302,12 @@
             "name": null,
             "owner": "linyuan0213",
             "repo": "nexus-media-web",
-            "rev": "v5.15.0",
-            "sha256": "sha256-xbOa53D0/2ckWkUP38D11zuZ5vLpk5EUpDnAOp1eeQU=",
+            "rev": "v5.15.1",
+            "sha256": "sha256-N1uJFG7XD4BVeS13IWje1Vx2OzvaKP5oscdHuae/SH0=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v5.15.0"
+        "version": "v5.15.1"
     },
     "pinyin2hanzi": {
         "cargoLock": null,
@@ -492,11 +492,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-Rylhtv4gAM9803tnKuRN0DEvlO/sWBuTHTN1xGiULMA=",
+            "sha256": "sha256-HuSUFR/3/Npyb67Yz20Tu7G6PQuqaWUZI9xSgfjNuXI=",
             "type": "url",
-            "url": "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.16/vaults3-linux-amd64.tar.gz"
+            "url": "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.17/vaults3-linux-amd64.tar.gz"
         },
-        "version": "5.0.16"
+        "version": "5.0.17"
     },
     "vaults3-linux-arm64": {
         "cargoLock": null,
@@ -507,11 +507,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-IMuqX5EqXpDsbd/+dSL8OaJSsXGqcgMTMig6qvobAw0=",
+            "sha256": "sha256-WC0ctmAaH+eV6RolEloB0l61/oBDR3hQE/4JkVWzdLk=",
             "type": "url",
-            "url": "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.16/vaults3-linux-arm64.tar.gz"
+            "url": "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.17/vaults3-linux-arm64.tar.gz"
         },
-        "version": "5.0.16"
+        "version": "5.0.17"
     },
     "vertex": {
         "cargoLock": null,
