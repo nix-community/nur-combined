@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Update GT4 Revisited and the GT3 Revisited engine revision it vendors."""
+"""Update GT4 Revisited to its latest tagged release."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import urllib.request
 from pathlib import Path
 
 REPOSITORY = "matt-pulsipher/GT4-revisited"
-ENGINE_REPOSITORY = "matt-pulsipher/GT3-revisited"
 PACKAGE = Path("by-name/gt/gt4-revisited/package.nix")
 
 
@@ -31,11 +30,11 @@ def api(path: str) -> dict:
         return json.load(response)
 
 
-def prefetch_sri(url: str) -> str:
-    base32 = run(["nix-prefetch-url", "--unpack", url]).strip().splitlines()[-1]
-    return run(
-        ["nix", "hash", "convert", "--hash-algo", "sha256", "--to", "sri", base32]
-    ).strip()
+def prefetch_git_sri(url: str, rev: str) -> str:
+    result = run(
+        ["nix-prefetch-git", "--quiet", "--url", url, "--rev", rev, "--fetch-submodules"]
+    )
+    return json.loads(result)["hash"]
 
 
 def replace_once(text: str, pattern: str, replacement: str) -> str:
@@ -61,13 +60,7 @@ def main() -> None:
         raise SystemExit(f"not a vX.Y.Z release tag: {target}")
     version = target.removeprefix("v")
 
-    source_hash = prefetch_sri(
-        f"https://github.com/{REPOSITORY}/archive/refs/tags/{target}.tar.gz"
-    )
-    engine_rev = api(f"{REPOSITORY}/contents/engine/gt3r?ref={target}")["sha"]
-    engine_hash = prefetch_sri(
-        f"https://github.com/{ENGINE_REPOSITORY}/archive/{engine_rev}.tar.gz"
-    )
+    source_hash = prefetch_git_sri(f"https://github.com/{REPOSITORY}.git", target)
 
     text = package.read_text(encoding="utf-8")
     text = replace_once(text, r'(?m)^  version = "[^"]+";$', f'  version = "{version}";')
@@ -77,19 +70,10 @@ def main() -> None:
         r'    repo = "GT4-revisited";\n    tag = "v\$\{version\}";\n    hash = ")[^"]+(";)',
         rf"\g<1>{source_hash}\g<2>",
     )
-    text = replace_once(
-        text, r'(?m)^  engineRev = "[0-9a-f]+";$', f'  engineRev = "{engine_rev}";'
-    )
-    text = replace_once(
-        text,
-        r'(?m)^  engineHash = "sha256-[^"]+";$',
-        f'  engineHash = "{engine_hash}";',
-    )
     package.write_text(text, encoding="utf-8")
     run(["nixfmt", str(package)])
 
     print(f"updated {REPOSITORY} to {target}")
-    print(f"engine {ENGINE_REPOSITORY} at {engine_rev}")
 
 
 if __name__ == "__main__":

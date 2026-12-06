@@ -22,7 +22,8 @@ runCommandLocal "Gran-Turismo-4-NTSC.iso"
     meta = {
       description = "Gran Turismo 4 NTSC disc image extracted from its archive";
       license = lib.licenses.unfree;
-      platforms = lib.platforms.linux;
+      # gt4-revisited uses this as its default game on macOS too.
+      platforms = lib.platforms.linux ++ [ "aarch64-darwin" ];
     };
   }
   ''

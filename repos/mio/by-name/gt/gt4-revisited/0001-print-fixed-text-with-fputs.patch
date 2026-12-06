@@ -7,10 +7,7 @@ so print them as text; the formatted calls keep using printf.
 
 --- a/tools/gt4diff/prologue_convert.cpp
 +++ b/tools/gt4diff/prologue_convert.cpp
-@@ -43,11 +43,17 @@
-     if (!setup_race(ee, disc, sdb, course, {car}, 1, r, err, aids_from_env())) {
-         out.err = err;
-         return out;
+@@ -46,7 +46,13 @@
      }
      ee.clear_probes();
      auto P = [print](const char* fmt, auto... a) {
@@ -25,4 +22,3 @@ so print them as text; the formatted calls keep using printf.
      };
      P("prologue convert: the converter's a2 %08X a3 %08X t0 %08X t1 %08X; the spec builder's a2 %08X a3 %08X\n", conv.a2, conv.a3, conv.t0,
                  conv.t1, spec_args.a2, spec_args.a3);
-     const sim::Program program = sim::Program::load(disc);

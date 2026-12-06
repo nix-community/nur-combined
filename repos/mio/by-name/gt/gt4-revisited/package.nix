@@ -9,10 +9,12 @@
   cacert,
   git,
   nix,
+  nix-prefetch-git,
   nixfmt,
   python3,
   writeShellApplication,
   makeWrapper,
+  desktopToDarwinBundle,
   gt4,
   pname ? "gt4-revisited",
   # The disc image opened by default when the package embeds a game at build
@@ -23,20 +25,7 @@
 }:
 
 let
-  version = "0.1.4";
-
-  # The shared engine is the GT3-revisited submodule pinned by this release.
-  # It is fetched on its own so the pin is visible here and update.py moves it
-  # together with the game's source.
-  engineRev = "fb905fcc88fa0a174dff1a2201b74a4e58a8c2cd";
-  engineHash = "sha256-0WiUjia7z2yE5DoVl/nLM7tHlsTvRG8Ll9e91eab3l8=";
-
-  gt3r = fetchFromGitHub {
-    owner = "matt-pulsipher";
-    repo = "GT3-revisited";
-    rev = engineRev;
-    hash = engineHash;
-  };
+  version = "0.1.5";
 
   # cmake/Dependencies.cmake fetches libchdr at configure time; the sandbox has
   # no network, so it gets the same pinned source tree GT3 Revisited's package
@@ -56,32 +45,38 @@ stdenv.mkDerivation {
     owner = "matt-pulsipher";
     repo = "GT4-revisited";
     tag = "v${version}";
-    hash = "sha256-MlTkZy9jaVFHraBQ9TJNwc/WyNaeHpmX/yZ46mwjg+g=";
+    hash = "sha256-J84FHk+/5/A/Lf8vUZdKsloUqxVf1w83WLNlRfX6KDk=";
+    fetchSubmodules = true;
   };
 
   # gt4r_diff passes fixed-text messages to a printf wrapper with no
   # arguments; Nix's format hardening makes that an error.
-  patches = [ ./0001-print-fixed-text-with-fputs.patch ];
-
-  # The release's submodule is not part of the source archive. Put the pinned
-  # engine where the top-level CMakeLists.txt looks for it.
-  postPatch = ''
-    rm -rf engine/gt3r
-    cp -r ${gt3r} engine/gt3r
-  '';
+  patches = [
+    ./0001-print-fixed-text-with-fputs.patch
+    # Nix owns package updates; the app must not offer the upstream download.
+    ./0002-disable-update-download.patch
+    # Install the desktop payload and let desktopToDarwinBundle make the .app.
+    ./0003-use-desktop-to-darwin-bundle.patch
+  ];
 
   nativeBuildInputs = [
     cmake
     ninja
   ]
-  ++ lib.optional withGame makeWrapper;
+  ++ lib.optional withGame makeWrapper
+  ++ lib.optional stdenv.hostPlatform.isDarwin desktopToDarwinBundle;
 
   buildInputs = [
     sdl3
     zlib
   ];
 
-  cmakeFlags = [ "-DFETCHCONTENT_SOURCE_DIR_LIBCHDR=${libchdr}" ];
+  cmakeFlags = [
+    "-DFETCHCONTENT_SOURCE_DIR_LIBCHDR=${libchdr}"
+    # desktopToDarwinBundle creates the .app from the installed desktop entry
+    # and icon, avoiding upstream's sips/iconutil/codesign bundle phase.
+    "-DGT4R_MAC_BUNDLE=OFF"
+  ];
 
   # The suite runs without a disc image; the disc tests skip. Keep SDL off the
   # host's display and audio and give the app a scratch data folder.
@@ -95,8 +90,9 @@ stdenv.mkDerivation {
     runHook postCheck
   '';
 
-  # Upstream's install rules for Linux: gt4r, gt4tool, the desktop entry, the
-  # icon, the docs and the font licenses. No game data.
+  # Upstream's Unix desktop payload: gt4r, gt4tool, the desktop entry, the
+  # icon, the docs and the font licenses. On macOS desktopToDarwinBundle turns
+  # this into the .app. No game data.
   installPhase = ''
     runHook preInstall
     cmake --install . --prefix $out
@@ -114,6 +110,63 @@ stdenv.mkDerivation {
     ''
     + lib.optionalString (!withGame) ''
       ln -s gt4r $out/bin/gt4-revisited-launcher
+    ''
+    + lib.optionalString stdenv.hostPlatform.isDarwin ''
+      plist="$out/Applications/GT4 Revisited.app/Contents/Info.plist"
+      cat > "$plist" <<EOF
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+      <plist version="1.0">
+      <dict>
+        <key>CFBundleDevelopmentRegion</key>
+        <string>en</string>
+        <key>CFBundleExecutable</key>
+        <string>GT4 Revisited</string>
+        <key>CFBundleIconFile</key>
+        <string>gt4r.icns</string>
+        <key>CFBundleIdentifier</key>
+        <string>org.gt4revisited.gt4r</string>
+        <key>CFBundleInfoDictionaryVersion</key>
+        <string>6.0</string>
+        <key>CFBundleName</key>
+        <string>GT4 Revisited</string>
+        <key>CFBundleDisplayName</key>
+        <string>GT4 Revisited</string>
+        <key>CFBundlePackageType</key>
+        <string>APPL</string>
+        <key>CFBundleShortVersionString</key>
+        <string>${version}</string>
+        <key>CFBundleVersion</key>
+        <string>${version}</string>
+        <key>LSApplicationCategoryType</key>
+        <string>public.app-category.racing-games</string>
+        <key>LSMinimumSystemVersion</key>
+        <string>12.0</string>
+        <key>NSHighResolutionCapable</key>
+        <true/>
+        <key>GCSupportsControllerUserInteraction</key>
+        <true/>
+        <key>NSLocalNetworkUsageDescription</key>
+        <string>GT4 Revisited finds and joins Multi-LAN Races on your local network.</string>
+        <key>CFBundleDocumentTypes</key>
+        <array>
+          <dict>
+            <key>CFBundleTypeName</key>
+            <string>PS2 disc image</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>CFBundleTypeExtensions</key>
+            <array>
+              <string>iso</string>
+              <string>chd</string>
+            </array>
+          </dict>
+        </array>
+      </dict>
+      </plist>
+      EOF
     '';
 
   passthru = {
@@ -123,6 +176,7 @@ stdenv.mkDerivation {
         cacert
         git
         nix
+        nix-prefetch-git
         nixfmt
         python3
       ];
@@ -166,10 +220,11 @@ stdenv.mkDerivation {
     license = lib.licenses.mit;
     sourceProvenance = [ lib.sourceTypes.fromSource ];
     mainProgram = if withGame then "gt4r" else "gt4-revisited-launcher";
-    # Upstream's desktop package is the macOS app bundle and its Linux package
-    # is x86_64; macOS needs its bundle step (sips, iconutil, codesign) and is
-    # not enabled here.
+    # Upstream's macOS release is Apple silicon. desktopToDarwinBundle builds
+    # the .app from the installed desktop entry and icon, instead of upstream's
+    # sips/iconutil/codesign bundle phase, which cannot run in the Nix sandbox.
     platforms = [
+      "aarch64-darwin"
       "x86_64-linux"
       "aarch64-linux"
     ];

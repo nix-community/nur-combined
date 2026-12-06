@@ -1,0 +1,19 @@
+Disable the upstream update download
+
+Nix owns GT4 Revisited's package updates. Treat every packaged build as one
+started by a launcher that installs its releases, so the app reports only the
+online-play minimum and never offers or downloads a newer release.
+
+--- a/src/gt4r/app/app.cpp
++++ b/src/gt4r/app/app.cpp
+@@ -120,7 +120,9 @@
+ 
+ double App::resident_mb() { return double(resident_bytes()) / (1024.0 * 1024.0); }
+ 
+-bool started_by_launcher() { return launcher_flag(SDL_getenv("RECOMPLAUNCHER")); }
++// Nix owns package updates: behave as launcher-managed so the app only reports
++// the online-play minimum and never offers the upstream download of a release.
++bool started_by_launcher() { return true; }
+ 
+ std::string user_data_dir() {
+     std::string dir = named_data_dir(SDL_getenv("GT4R_DATA_DIR"), SDL_getenv("RECOMPLAUNCHER_DATA"));
