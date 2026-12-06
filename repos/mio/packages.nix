@@ -76,8 +76,6 @@ in
 exportedByName
 // (with byName; rec {
 
-  gt4-staticrecomp-stable = gt4-staticrecomp.override { variant = "stable"; };
-
   wireguird = goV3OverrideAttrs (pkgs.callPackage ./pkgs/wireguird { });
   graphene-hardened-malloc = v3overrideAttrs pkgs.graphene-hardened-malloc;
 

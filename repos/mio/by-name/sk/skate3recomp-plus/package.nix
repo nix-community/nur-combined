@@ -40,11 +40,11 @@ in
   fetchurlAria2,
   fetchurl,
   python3,
+  ffmpeg-headless,
   runCommandLocal,
   cmake,
   ninja,
   pkg-config,
-  ffmpeg,
   extract-xiso,
   unzip,
   unar,
@@ -70,6 +70,19 @@ in
   #     defaultXex = /path/to/Skate3-disc/default.xex;
   #     eaWebkitXex = /path/to/Skate3-disc/data/webkit/EAWebkit.xex;
   #   }
+  # Bundle prepared game cities so the game is playable on first launch.
+  # bundleGameData = false keeps all game data out of the runtime closure and
+  # makes setup ask for your own retail files.
+  bundleGameData ? true,
+  # Also keep the source disc images, TU3 package and DLC archives next to the
+  # launcher for reinstall/update workflows. The prepared cities already contain
+  # the playable data, so this is off by default; enabling it add roughly
+  # 14 GB to the runtime closure.
+  bundleSetupSources ? false,
+  # SDL's ALSA and PulseAudio backends handle the usual Linux audio stacks,
+  # including PipeWire desktops through pipewire-pulse. The native PipeWire
+  # backend pulls in a large GStreamer/libcamera/FFmpeg tree, so it is opt-in.
+  enablePipewire ? false,
   defaultXex ? null,
   eaWebkitXex ? null,
   discImage ? fetchurlAria2 {
@@ -261,7 +274,11 @@ let
       '';
 
   prepareCities =
-    discImage != null && titleUpdatePackage != null && skate2Disc != null && skate2Dlc != null;
+    bundleGameData
+    && discImage != null
+    && titleUpdatePackage != null
+    && skate2Disc != null
+    && skate2Dlc != null;
   python = python3.withPackages (ps: [ ps.numpy ]);
 in
 # The rexglue SDK refuses to configure with anything but Clang 18 or newer, so
@@ -275,7 +292,6 @@ clangStdenv.mkDerivation {
     ninja
     pkg-config
     python
-    ffmpeg
     unar
   ]
   ++ lib.optional (discImage != null) extract-xiso
@@ -290,10 +306,10 @@ clangStdenv.mkDerivation {
       libxcb
       alsa-lib
       libpulseaudio
-      pipewire
       # volk dlopens the Vulkan loader by name, so nothing links it.
       vulkan-loader
     ]
+    ++ lib.optional enablePipewire pipewire
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
       # The runtime reaches Vulkan the way upstream's macOS package does: volk
       # dlopens the loader by name, and the loader picks the driver from the
@@ -389,7 +405,7 @@ clangStdenv.mkDerivation {
       -DFETCHCONTENT_SOURCE_DIR_FREETYPE=${freetypeSrc}
       -DPython3_EXECUTABLE=${python}/bin/python3
       -DSKATE3_INSTALLER_PYTHON_ROOT=${python}
-      -DSKATE3_INSTALLER_FFMPEG=${ffmpeg}/bin/ffmpeg
+      -DSKATE3_INSTALLER_FFMPEG=${ffmpeg-headless}/bin/ffmpeg
     )
     ${lib.optionalString stdenv.hostPlatform.isDarwin ''
       # Upstream's macOS runner sets this explicitly; both the game and the SDK
@@ -424,16 +440,16 @@ clangStdenv.mkDerivation {
       [ -e "$lib" ] && cp -a "$lib" "$out/bin/"
     done
     [ -f "$bin_dir/settings.toml" ] && install -Dm644 "$bin_dir/settings.toml" "$out/bin/settings.toml"
-    ${lib.optionalString (discImage != null) ''
+    ${lib.optionalString (bundleSetupSources && discImage != null) ''
       ln -s ${discImage} "$out/bin/Skate_3.iso"
     ''}
-    ${lib.optionalString (titleUpdatePackage != null) ''
+    ${lib.optionalString (bundleSetupSources && titleUpdatePackage != null) ''
       ln -s ${titleUpdatePackage} "$out/bin/TU3"
     ''}
-    ${lib.optionalString (skate2Disc != null) ''
+    ${lib.optionalString (bundleSetupSources && skate2Disc != null) ''
       ln -s ${skate2Disc}/disc "$out/bin/Skate_2"
     ''}
-    ${lib.optionalString (skate2Dlc != null) ''
+    ${lib.optionalString (bundleSetupSources && skate2Dlc != null) ''
       if [ -d ${lib.escapeShellArg (toString skate2Dlc)} ]; then
         ln -s ${lib.escapeShellArg (toString skate2Dlc)} "$out/bin/Skate_2_DLC"
       else
@@ -441,7 +457,7 @@ clangStdenv.mkDerivation {
         unar -q -f -o "$out/bin/Skate_2_DLC" ${lib.escapeShellArg (toString skate2Dlc)}
       fi
     ''}
-    ${lib.optionalString (skate3Dlc != null) ''
+    ${lib.optionalString (bundleSetupSources && skate3Dlc != null) ''
       if [ -d ${lib.escapeShellArg (toString skate3Dlc)} ]; then
         ln -s ${lib.escapeShellArg (toString skate3Dlc)} "$out/bin/Skate_3_DLC"
       else
@@ -468,12 +484,14 @@ clangStdenv.mkDerivation {
   preFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
     gappsWrapperArgs+=(
       --prefix LD_LIBRARY_PATH : ${
-        lib.makeLibraryPath [
-          vulkan-loader
-          alsa-lib
-          libpulseaudio
-          pipewire
-        ]
+        lib.makeLibraryPath (
+          [
+            vulkan-loader
+            alsa-lib
+            libpulseaudio
+          ]
+          ++ lib.optional enablePipewire pipewire
+        )
       }
     )
   '';
@@ -511,9 +529,11 @@ clangStdenv.mkDerivation {
       renderer and fixes to a recompilation of Skate 3. Its source ships no
       game data: the pinned Skate 3 and Skate 2 discs are used for code
       generation and build-time city preparation, together with the pinned TU3
-      package. These inputs can be replaced with your own retail files. New San Van
-      also needs the three Skate 2 map packs, supplied through skate2Dlc.
-      Optional Skate 3 packs are supplied through skate3Dlc.
+      package. The prepared cities are bundled by default; set bundleGameData
+      to false to keep them out of the runtime closure. bundleSetupSources
+      additionally keeps the raw discs, TU3 and DLC archives for reinstall/update
+      workflows. New San Van also needs the three Skate 2 map packs, supplied
+      through skate2Dlc. Optional Skate 3 packs are supplied through skate3Dlc.
     '';
     homepage = "https://github.com/dougieprishpreed/skate3recomp-plus";
     # No license file in the repository; it is built on the rexglue SDK and

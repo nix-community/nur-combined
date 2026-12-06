@@ -43,6 +43,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Telegram.Generators\Telegram.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <AdditionalFiles Include="..\Libraries\tdjson\td_api.tl" />
+    <AdditionalFiles Include="..\Telegram\Strings\en\Resources.xml" />
     <CompilerVisibleProperty Include="TdParsers" />
   </ItemGroup>
 
@@ -282,7 +283,6 @@
     <Page Include="..\Telegram\Controls\StartupSwitch.xaml" Link="Controls/StartupSwitch.xaml" />
     <Page Include="..\Telegram\Controls\StickerPanel.xaml" Link="Controls/StickerPanel.xaml" />
     <Page Include="..\Telegram\Controls\Stories\StoriesStrip.xaml" Link="Controls/Stories/StoriesStrip.xaml" />
-    <Page Include="..\Telegram\Controls\SuggestedActionSetBirthdateCard.xaml" Link="Controls/SuggestedActionSetBirthdateCard.xaml" />
     <Page Include="..\Telegram\Controls\UnconfirmedSessionCard.xaml" Link="Controls/UnconfirmedSessionCard.xaml" />
     <Page Include="..\Telegram\Controls\Views\ForumView.xaml" Link="Controls/Views/ForumView.xaml" />
     <Page Include="..\Telegram\Controls\Views\SearchChatsView.xaml" Link="Controls/Views/SearchChatsView.xaml" />
@@ -295,7 +295,6 @@
     <Page Include="..\Telegram\Themes\Messages.xaml" Link="Themes/Messages.xaml" />
     <Page Include="..\Telegram\Themes\RadioButton_themeresources.xaml" Link="Themes/RadioButton_themeresources.xaml" />
     <Page Include="..\Telegram\Themes\ScrollBar_themeresources.xaml" Link="Themes/ScrollBar_themeresources.xaml" />
-    <Page Include="..\Telegram\Themes\TeachingTip_themeresources.xaml" Link="Themes/TeachingTip_themeresources.xaml" />
     <Page Include="..\Telegram\Themes\TextBox_themeresources.xaml" Link="Themes/TextBox_themeresources.xaml" />
     <Page Include="..\Telegram\Views\Authorization\AuthorizationCodePage.xaml" Link="Views/Authorization/AuthorizationCodePage.xaml" />
     <Page Include="..\Telegram\Views\Authorization\AuthorizationEmailAddressPage.xaml" Link="Views/Authorization/AuthorizationEmailAddressPage.xaml" />
@@ -475,7 +474,6 @@
     <Compile Include="..\Telegram\Collections\IndexShiftTracker.cs" Link="Collections/IndexShiftTracker.cs" />
     <Compile Include="..\Telegram\Collections\KeyedList.cs" Link="Collections/KeyedList.cs" />
     <Compile Include="..\Telegram\Collections\ListWithTotalCount.cs" Link="Collections/ListWithTotalCount.cs" />
-    <Compile Include="..\Telegram\Collections\LockFreeArrayList.cs" Link="Collections/LockFreeArrayList.cs" />
     <Compile Include="..\Telegram\Collections\MediaCollection.cs" Link="Collections/MediaCollection.cs" />
     <Compile Include="..\Telegram\Collections\MultiValueDictionary.cs" Link="Collections/MultiValueDictionary.cs" />
     <Compile Include="..\Telegram\Collections\ReaderWriterDictionary.cs" Link="Collections/ReaderWriterDictionary.cs" />
@@ -521,7 +519,6 @@
     <Compile Include="..\Telegram\Shims\IncrementalLoading.cs" Link="Shims/IncrementalLoading.cs" />
     <Compile Include="..\Telegram\Common\AlbumLayout.cs" Link="Common/AlbumLayout.cs" />
     <Compile Include="..\Telegram\Common\AnimatedListHandler.cs" Link="Common/AnimatedListHandler.cs" />
-    <Compile Include="..\Telegram\Common\AnimationScheduler.cs" Link="Common/AnimationScheduler.cs" />
     <Compile Include="..\Telegram\Common\ApiInfo.cs" Link="Common/ApiInfo.cs" />
     <Compile Include="..\Telegram\Common\ArrayPoolBufferWriter.cs" Link="Common/ArrayPoolBufferWriter.cs" />
     <Compile Include="..\Telegram\Common\Automation.cs" Link="Common/Automation.cs" />
@@ -734,15 +731,14 @@
     <Compile Include="..\Telegram\Controls\Contacts\ContactsSortedByHeader.xaml.cs" Link="Controls/Contacts/ContactsSortedByHeader.xaml.cs">
       <DependentUpon>ContactsSortedByHeader.xaml</DependentUpon>
     </Compile>
-    <Compile Include="..\Telegram\Controls\ContentPopup.cs" Link="Controls/ContentPopup.cs" />
     <Compile Include="..\Telegram\Controls\ControlEx.cs" Link="Controls/ControlEx.cs" />
+    <Compile Include="..\Telegram\Controls\ModalPopup.cs" Link="Controls/ModalPopup.cs" />
     <Compile Include="..\Telegram\Controls\CorePage.cs" Link="Controls/CorePage.cs" />
     <Compile Include="..\Telegram\Controls\CountryBox.xaml.cs" Link="Controls/CountryBox.xaml.cs">
       <DependentUpon>CountryBox.xaml</DependentUpon>
     </Compile>
     <Compile Include="..\Telegram\Controls\CustomEmojiIcon.cs" Link="Controls/CustomEmojiIcon.cs" />
     <Compile Include="..\Telegram\Controls\DashPath.cs" Link="Controls/DashPath.cs" />
-    <Compile Include="..\Telegram\Controls\DiceView.cs" Link="Controls/DiceView.cs" />
     <Compile Include="..\Telegram\Controls\DownloadsFooter.xaml.cs" Link="Controls/DownloadsFooter.xaml.cs">
       <DependentUpon>DownloadsFooter.xaml</DependentUpon>
     </Compile>
@@ -1017,9 +1013,6 @@
       <DependentUpon>StoriesStrip.xaml</DependentUpon>
     </Compile>
     <Compile Include="..\Telegram\Controls\SuggestTextBox.cs" Link="Controls/SuggestTextBox.cs" />
-    <Compile Include="..\Telegram\Controls\SuggestedActionSetBirthdateCard.xaml.cs" Link="Controls/SuggestedActionSetBirthdateCard.xaml.cs">
-      <DependentUpon>SuggestedActionSetBirthdateCard.xaml</DependentUpon>
-    </Compile>
     <Compile Include="..\Telegram\Controls\TableListView.cs" Link="Controls/TableListView.cs" />
     <Compile Include="..\Telegram\Controls\TextListViewItem.cs" Link="Controls/TextListViewItem.cs" />
     <Compile Include="..\Telegram\Controls\ToastPopup.cs" Link="Controls/ToastPopup.cs" />
@@ -1058,12 +1051,10 @@
     <Compile Include="..\Telegram\Navigation\DispatcherContext.cs" Link="Navigation/DispatcherContext.cs" />
     <Compile Include="..\Telegram\Navigation\InputListener.Uwp.cs" Link="Navigation/InputListener.Uwp.cs" />
     <Compile Include="..\Telegram\Navigation\MultiViewModelBase.cs" Link="Navigation/MultiViewModelBase.cs" />
-    <Compile Include="..\Telegram\Navigation\Services\FrameFacade.cs" Link="Navigation/Services/FrameFacade.cs" />
     <Compile Include="..\Telegram\Navigation\Services\INavigable.cs" Link="Navigation/Services/INavigable.cs" />
     <Compile Include="..\Telegram\Navigation\Services\NavigatedEventArgs.cs" Link="Navigation/Services/NavigatedEventArgs.cs" />
     <Compile Include="..\Telegram\Navigation\Services\NavigatingEventArgs.cs" Link="Navigation/Services/NavigatingEventArgs.cs" />
     <Compile Include="..\Telegram\Navigation\Services\NavigationService.cs" Link="Navigation/Services/NavigationService.cs" />
-    <Compile Include="..\Telegram\Navigation\Services\NavigationServiceList.cs" Link="Navigation/Services/NavigationServiceList.cs" />
     <Compile Include="..\Telegram\Navigation\Services\NavigationState.cs" Link="Navigation/Services/NavigationState.cs" />
     <Compile Include="..\Telegram\Navigation\TypedEventHandler.cs" Link="Navigation/TypedEventHandler.cs" />
     <Compile Include="..\Telegram\Navigation\ViewModelBase.cs" Link="Navigation/ViewModelBase.cs" />
@@ -1149,7 +1140,6 @@
     <Compile Include="..\Telegram\Streams\ReactionFileSource.cs" Link="Streams/ReactionFileSource.cs" />
     <Compile Include="..\Telegram\Streams\RemoteFilePrefetch.cs" Link="Streams/RemoteFilePrefetch.cs" />
     <Compile Include="..\Telegram\Streams\RemoteFileSource.cs" Link="Streams/RemoteFileSource.cs" />
-    <Compile Include="..\Telegram\Strings\en\Resources.cs" Link="Strings/en/Resources.cs" />
     <Compile Include="..\Telegram\Td\Api\ErrorCode.cs" Link="Td/Api/ErrorCode.cs" />
     <Compile Include="..\Telegram\Td\Api\ErrorStarsNeeded.cs" Link="Td/Api/ErrorStarsNeeded.cs" />
     <Compile Include="..\Telegram\Td\Api\ErrorType.cs" Link="Td/Api/ErrorType.cs" />
@@ -1265,12 +1255,9 @@
     <Compile Include="..\Telegram\ViewModels\Folders\FoldersViewModel.cs" Link="ViewModels/Folders/FoldersViewModel.cs" />
     <Compile Include="..\Telegram\ViewModels\Folders\RemoveFolderViewModel.cs" Link="ViewModels/Folders/RemoveFolderViewModel.cs" />
     <Compile Include="..\Telegram\ViewModels\Folders\ShareFolderViewModel.cs" Link="ViewModels/Folders/ShareFolderViewModel.cs" />
-    <Compile Include="..\Telegram\ViewModels\Gallery\GalleryAnimation.cs" Link="ViewModels/Gallery/GalleryAnimation.cs" />
     <Compile Include="..\Telegram\ViewModels\Gallery\GalleryChatPhoto.cs" Link="ViewModels/Gallery/GalleryChatPhoto.cs" />
     <Compile Include="..\Telegram\ViewModels\Gallery\GalleryMedia.cs" Link="ViewModels/Gallery/GalleryMedia.cs" />
     <Compile Include="..\Telegram\ViewModels\Gallery\GalleryMessage.cs" Link="ViewModels/Gallery/GalleryMessage.cs" />
-    <Compile Include="..\Telegram\ViewModels\Gallery\GalleryPhoto.cs" Link="ViewModels/Gallery/GalleryPhoto.cs" />
-    <Compile Include="..\Telegram\ViewModels\Gallery\GalleryVideo.cs" Link="ViewModels/Gallery/GalleryVideo.cs" />
     <Compile Include="..\Telegram\ViewModels\Gallery\GalleryViewModelBase.cs" Link="ViewModels/Gallery/GalleryViewModelBase.cs" />
     <Compile Include="..\Telegram\ViewModels\LogOutViewModel.cs" Link="ViewModels/LogOutViewModel.cs" />
     <Compile Include="..\Telegram\ViewModels\MainViewModel.cs" Link="ViewModels/MainViewModel.cs" />

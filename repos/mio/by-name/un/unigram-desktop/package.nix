@@ -29,27 +29,27 @@
 }:
 
 let
-  # Unigram 12.10.2 is the source revision this Uno head was ported against.
+  # Unigram 13.3.1 is the source revision this Uno head is ported against.
   # Replacing the patch or bumping upstream requires rebasing the desktop head
   # and regenerating the TDLib schema pin together.
-  version = "12.10.2";
+  version = "13.3.1";
   src = fetchFromGitHub {
     owner = "TelegramMessenger";
     repo = "Unigram";
     tag = "v${version}";
-    hash = "sha256-kb2tQo6pee1LZRXvEcxs4r2cwi8Bs6Inaoq5TlKeBt4=";
+    hash = "sha256-aDw7XGJwfS9FvNBV/cMac4h3ZydOubwP0sCgoja1RyA=";
   };
 
-  tdlibRev = "bc9c263e2bfee06aaab41e82db51a103376030bc";
+  tdlibRev = "b29c8c09a51ca05c7e74b075be5a275c597a0e32";
   tdApi = fetchurl {
     url = "https://raw.githubusercontent.com/tdlib/td/${tdlibRev}/td/generate/scheme/td_api.tl";
-    hash = "sha256-mLIVQwZuASRiO3029klu84z4bp+YJa7c3Y4lJ2M/7kw=";
+    hash = "sha256-458TYFs9nEj1ZBqK5gFfFFulBv1YhNzk7lnqHiEwi6s=";
   };
 
-  libprismaRev = "5dd5b637809e4ddce6a41dd29c0c9ca5aadab3f2";
+  libprismaRev = "94640c63c20eacdf70e37e23198d9ab53c802ebd";
   grammars = fetchurl {
     url = "https://raw.githubusercontent.com/FrayxRulez/libprisma/${libprismaRev}/libprisma/grammars.dat";
-    hash = "sha256-Vv34BfSp/vj17ZcAbxgAXWsHOY2LKENMLTqjlWTmcVs=";
+    hash = "sha256-pJ2CgNqG9c1GIFKwpvX/Vf6PZwhUlekfFRrCGgY49YM=";
   };
 
   runtimeDeps = [

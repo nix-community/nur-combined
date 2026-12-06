@@ -13,7 +13,8 @@ The upstream port originally came from Lunigram and is maintained here as
 
 ## Working tree state
 
-The following package files are modified but intentionally uncommitted:
+The following package files are committed as a WIP change on this branch, but
+the package does not build yet and must not be pushed until it does:
 
 - `by-name/un/unigram-desktop/package.nix` - bumps upstream to 13.3.1 and
   refreshes the TDLib schema and libprisma grammar pins.
@@ -91,5 +92,4 @@ explicit `Telegram.Linux.csproj` source list, for example:
 4. Verify with `nix build .#unigram-desktop --no-link`, run the app as far as
    this host allows, then `nixfmt` the changed Nix files and commit.
 
-The pushed branch contains only this progress note. The failing package work
-remains in the working tree for the next session.
+The failing package work is kept in the local WIP commit for the next session.
