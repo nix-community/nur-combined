@@ -111,14 +111,20 @@ let
   };
 
   # the dependencies are built with the same check phase, against the stubs
-  withClippy = mkFixture {
+  clippyArgs = {
     nativeCheckInputs = [ pkgs.clippy ];
     checkPhase = ''
       runHook preCheck
-      cargo clippy --offline --all-targets -- -D warnings
+      cargo clippy --offline --workspace --all-targets -- -D warnings
       runHook postCheck
     '';
   };
+  withClippy = mkFixture clippyArgs;
+
+  # clippy records the workspace's Cargo.toml as an input of the kept crate it
+  # lints, which isn't checked again, nor are the registry crates built against
+  # it. Only on Linux, where the build directory doesn't change between builds
+  patchedWithClippy = mkFixture (clippyArgs // { src = patchedSrc; });
 in
 # the dependencies don't change with the version or the workspace's sources
 assert fixture.cargoArtifacts.outPath == bumped.cargoArtifacts.outPath;
@@ -135,6 +141,9 @@ assert patched.cargoArtifacts.outPath != withoutPatchedMacros.cargoArtifacts.out
     test "$(${bumped}/bin/fixture)" = "hello from bumped unix"
     test "$(${withClippy}/bin/fixture)" = "hello from unix"
     test "$(${patched}/bin/fixture)" = "hello from unix 5a6ab6ee"
+    ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+      test "$(${patchedWithClippy}/bin/fixture)" = "hello from unix 5a6ab6ee"
+    ''}
 
     # the vendor directory is remapped in the dependencies' panic locations
     panic=$(${fixture}/bin/fixture panic 2>&1 || true)

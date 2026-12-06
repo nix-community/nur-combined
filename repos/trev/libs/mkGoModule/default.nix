@@ -8,7 +8,11 @@
 # only reused when the compiler, flags and sources match.
 #
 # With `modules` (a gomod2nix.toml), `goModules` is built from its modules
-# instead, so `vendorHash` isn't needed and is ignored. See ./vendor.nix.
+# instead, so `vendorHash` isn't needed and is ignored. Modules replaced with a
+# local path are only stubs (their go.mod) in the dependency derivation's vendor
+# directory, so it doesn't change with their sources, and their packages are
+# built in the main derivation. Dependencies that import them are too, as they
+# can't be built against the stubs. See ./vendor.nix.
 #
 # With `vendorHash = null` (no dependencies, or a vendor directory in the
 # source) there's nothing to build separately, so `goCache` is null and this is
@@ -239,6 +243,8 @@ let
                     # package of the modules, which may import modules that aren't
                     # vendored, go doesn't build anything when one of them is passed.
                     # gomod2nix.toml generated with --with-deps lists the imported ones.
+                    # Packages of local replacements are stubbed, so they're skipped
+                    # along with the packages that import them.
                     mapfile -t packages < <(
                       go list -e "''${flags[@]}" -f '{{if not (or .Error .DepsErrors)}}{{.ImportPath}}{{end}}' \
                         ''${cachePackages:-$(grep -v '^#' vendor/modules.txt)}
@@ -290,8 +296,11 @@ let
               )).overrideAttrs
                 (
                   {
-                    # use the main derivation's vendor directory, so its source isn't needed
-                    inherit (finalAttrs) goModules vendorHash;
+                    # use the main derivation's vendor directory, so its source isn't needed.
+                    # With gomod2nix.toml, local replacements are stubs, so that changes to
+                    # their sources don't rebuild the dependencies
+                    goModules = finalAttrs.goModules.withLocalStubs or finalAttrs.goModules;
+                    inherit (finalAttrs) vendorHash;
 
                     # the build mode changes how packages are compiled
                     inherit (finalAttrs) pie;

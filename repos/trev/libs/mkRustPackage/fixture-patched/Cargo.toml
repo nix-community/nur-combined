@@ -10,3 +10,7 @@ crc32fast = "1"
 # crc32fast is built against the patched crate in the dependency derivation
 [patch.crates-io]
 cfg-if = { path = "cfg-if" }
+
+# clippy records the workspace's manifest as an input of the members it lints
+[workspace]
+members = ["cfg-if"]

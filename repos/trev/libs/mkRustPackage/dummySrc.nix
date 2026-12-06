@@ -13,7 +13,8 @@
 # Crates that a `[patch]` or `[replace]` entry points at by path are kept whole,
 # with their versions and lints, along with the local crates they depend on:
 # registry crates that depend on them are compiled against their real sources.
-# They are listed in `keptCrates`, and all local crates in `crates`.
+# They are listed in `keptCrates`, all local crates in `crates`, and the
+# workspace root in `workspace`.
 {
   lib,
   runCommandLocal,
@@ -398,6 +399,7 @@ runCommandLocal name
   {
     passthru = {
       lockFileContents = normalizedLock;
+      workspace = normalize cargoDir;
       inherit crates;
       keptCrates = kept;
     };

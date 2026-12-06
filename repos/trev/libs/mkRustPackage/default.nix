@@ -175,22 +175,28 @@ lib.extendMkDerivation {
         );
       keptCrates = fromSourceDir dummySrc.keptCrates;
       stubbedCrates = fromSourceDir (lib.subtractLists dummySrc.keptCrates dummySrc.crates);
+      workspaceDir = lib.findFirst (_: true) "" (fromSourceDir [ dummySrc.workspace ]);
 
       # crates are built from stubs in the dependency derivation, their real
       # sources are made newer so cargo rebuilds them. Kept crates were built from
       # their real sources and stay fresh, along with the registry crates built
-      # against them. Each crate's files are touched without the crates nested in it
+      # against them. Each crate's files are touched without the crates nested in
+      # it, and without the workspace's Cargo.toml, which clippy records as an
+      # input of every member it lints, kept crates included. Stubbed crates are
+      # still rebuilt, as their sources are touched. Cargo records that file by
+      # its absolute path, so on Darwin, where each build runs in a different
+      # directory, clippy checks kept crates again anyway
       touchSources =
         let
+          prefix = dir: if dir == "" then "" else "${dir}/";
           touchDir =
             dir:
             let
-              nested = lib.filter (crate: lib.hasPrefix (if dir == "" then "" else "${dir}/") crate) (
-                keptCrates ++ stubbedCrates
-              );
+              nested = lib.filter (crate: lib.hasPrefix (prefix dir) crate) (keptCrates ++ stubbedCrates);
+              excluded = nested ++ lib.optional (dir == workspaceDir) "${prefix dir}Cargo.toml";
             in
             "find ${lib.escapeShellArg "./${dir}"} \\( -path ./target"
-            + lib.concatMapStrings (crate: " -o -path ${lib.escapeShellArg "./${crate}"}") nested
+            + lib.concatMapStrings (path: " -o -path ${lib.escapeShellArg "./${path}"}") excluded
             + " \\) -prune -o -type f -exec touch {} +";
         in
         if keptCrates == [ ] || args ? cargoArtifacts then

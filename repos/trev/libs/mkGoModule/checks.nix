@@ -18,6 +18,51 @@ let
     substituteInPlace $out/main.go --replace-fail '"fmt"' '"fmt" // bumped'
   '';
 
+  # a comment in the locally replaced module, which keeps the binary's output
+  depBumpedSrc = testPkgs.runCommand "source" { } ''
+    cp -r ${src} $out
+    chmod -R u+w $out
+    echo '// bumped' >> $out/dep/dep.go
+  '';
+
+  depModBumpedSrc = testPkgs.runCommand "source" { } ''
+    cp -r ${src} $out
+    chmod -R u+w $out
+    echo '// bumped' >> $out/dep/go.mod
+  '';
+
+  # checks that the packages in `cached` are restored from the dependency
+  # derivation, and that the ones in `built` are compiled in the package
+  checkCompiled =
+    {
+      cached,
+      built ? [ ],
+    }:
+    let
+      pattern = packages: testPkgs.lib.concatMapStringsSep "|" testPkgs.lib.escapeRegex packages;
+    in
+    ''
+      for package in main ${testPkgs.lib.escapeShellArgs built}; do
+        if ! grep --quiet -F -- " -p $package " "$NIX_BUILD_TOP/build.log"; then
+          echo "$package wasn't compiled" >&2
+          exit 1
+        fi
+      done
+      if grep -E -- ${testPkgs.lib.escapeShellArg " -p (${pattern cached}) "} "$NIX_BUILD_TOP/build.log"; then
+        echo "the dependencies were rebuilt" >&2
+        exit 1
+      fi
+
+      grep --quiet -- ' -p main ' "$NIX_BUILD_TOP/check.log"
+      # cache entries for tests depend on the build directory
+      if [ "$(cat "$goCache/dir")" = "$PWD" ]; then
+        if grep -E -- ${testPkgs.lib.escapeShellArg " -p (${pattern (cached ++ [ "testing" ])}) "} "$NIX_BUILD_TOP/check.log"; then
+          echo "the dependencies of tests were rebuilt" >&2
+          exit 1
+        fi
+      fi
+    '';
+
   fixtureArgs = {
     pname = "fixture";
     version = "1.0.0";
@@ -42,22 +87,13 @@ let
       goLog="$NIX_BUILD_TOP/check.log"
     '';
 
-    preInstall = ''
-      grep --quiet -- ' -p main ' "$NIX_BUILD_TOP/build.log"
-      if grep -E -- ' -p (example\.com/dep|github\.com/google/uuid) ' "$NIX_BUILD_TOP/build.log"; then
-        echo "the dependencies were rebuilt" >&2
-        exit 1
-      fi
-
-      grep --quiet -- ' -p main ' "$NIX_BUILD_TOP/check.log"
-      # cache entries for tests depend on the build directory
-      if [ "$(cat "$goCache/dir")" = "$PWD" ]; then
-        if grep -E -- ' -p (example\.com/dep|github\.com/google/uuid|testing) ' "$NIX_BUILD_TOP/check.log"; then
-          echo "the dependencies of tests were rebuilt" >&2
-          exit 1
-        fi
-      fi
-    '';
+    # `go mod vendor` copies the packages of local replacements
+    preInstall = checkCompiled {
+      cached = [
+        "example.com/dep"
+        "github.com/google/uuid"
+      ];
+    };
   };
 
   mkFixture = args: testPkgs.mkGoModule (fixtureArgs // args);
@@ -69,6 +105,11 @@ let
       removeAttrs fixtureArgs [ "vendorHash" ]
       // {
         modules = ./fixture/gomod2nix.toml;
+        # local replacements are stubs in the dependency derivation
+        preInstall = checkCompiled {
+          cached = [ "github.com/google/uuid" ];
+          built = [ "example.com/dep" ];
+        };
       }
       // args
     );
@@ -142,6 +183,10 @@ let
     src = bumpedSrc;
   };
 
+  modulesDepBumped = mkModulesFixture { src = depBumpedSrc; };
+
+  modulesDepModBumped = mkModulesFixture { src = depModBumpedSrc; };
+
   withoutHash = testPkgs.mkGoModule {
     pname = "fixture";
     version = "1.0.0";
@@ -203,6 +248,12 @@ assert nodeps.passthru.goCache == null;
 assert modules.goModules.outPath == modulesBumped.goModules.outPath;
 assert modules.goCache.outPath == modulesBumped.goCache.outPath;
 assert modules.outPath != modulesBumped.outPath;
+# the dependencies only change with the go.mod of local replacements
+assert modules.goModules.outPath != modulesDepBumped.goModules.outPath;
+assert modules.goCache.outPath == modulesDepBumped.goCache.outPath;
+assert modules.goCache.outPath != modulesDepModBumped.goCache.outPath;
+# without local replacements the vendor directory is shared
+assert nodepsModules.goCache.goModules.outPath == nodepsModules.goModules.outPath;
 assert !(builtins.tryEval withoutHash.drvPath).success;
 assert fixture.pie == testPkgs.stdenv.hostPlatform.isLinux;
 assert fixture.goCache.pie == fixture.pie;
@@ -226,6 +277,16 @@ assert !(builtins.tryEval goFromFinalAttrs.drvPath).success;
     test "$(${nodepsModules}/bin/nodeps)" = "hello without deps"
     test "$(${modules}/bin/fixture)" = "hello from dep"
     test "$(${modulesBumped}/bin/fixture)" = "hello from dep"
+    test "$(${modulesDepBumped}/bin/fixture)" = "hello from dep"
+    # local replacements only keep their go.mod
+    test -f ${modules.goCache.goModules}/example.com/dep/go.mod
+    test ! -e ${modules.goCache.goModules}/example.com/dep/dep.go
+    # with the same modules, replacements and go versions, but not their packages
+    diff <(grep '^#' ${modules.goModules}/modules.txt) <(grep '^#' ${modules.goCache.goModules}/modules.txt)
+    if grep -Fx example.com/dep ${modules.goCache.goModules}/modules.txt; then
+      echo "the packages of local replacements were listed" >&2
+      exit 1
+    fi
     test "$(${withGo}/bin/fixture)" = "hello from dep"
     ${testPkgs.go}/bin/go version ${withGo}/bin/fixture | grep --quiet -F ': go${testPkgs.go.version}'
     # the same as `go mod vendor`
