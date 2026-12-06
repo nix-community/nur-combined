@@ -14,7 +14,7 @@ php.buildComposerProject2 (finalAttrs: {
     owner = "bart";
     repo = "oidc-wp-roles";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-8Ka/8se1Ga7a65tGKTuvq3IOcGOFlhWwc90a1VPPXmk=";
+    hash = "sha256-Elc/XXeTfPiIQGA8ihAZLFr+xSRiX0F9E+BlAxSEkHM=";
   };
 
   vendorHash = "sha256-OaMAStgzzHwxrSzPOhI5H7J0GXsBU6nIBNqbJCWTtUY=";
