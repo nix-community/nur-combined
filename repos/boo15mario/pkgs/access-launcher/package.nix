@@ -10,16 +10,16 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "access-launcher";
-  version = "0.4.3-unstable-2026-01-28";
+  version = "0.4.4";
 
   src = fetchFromGitHub {
     owner = "boo15mario";
     repo = "access-launcher";
-    rev = "8b0973e1b6f579b173789e8b40f376a9c85fa319";
-    hash = "sha256-a1POB7vKdNWerlRJeLlEPPXLhY8fODLUHclDOBNmtBQ=";
+    rev = "cd57905903040250fa3484e8ea9bf9e445a1dbf7";
+    hash = "sha256-k/ZGknFTTNFck2ADfH76I2XGXtzAyMDY7DEJfIkydas=";
   };
 
-  cargoHash = "sha256-9VU4AGBUOr5HZaSYfgNQIV7BJBmGoS9BW0osywAhuFc=";
+  cargoHash = "sha256-h0luOCPkuP4W6tO+tzDam/A+C8YpufehZvpU9AbW1+8=";
 
   nativeBuildInputs = [
     pkg-config
