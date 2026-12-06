@@ -25,29 +25,36 @@ latest=$(curl -fsSL ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} \
 if [[ -z "$latest" || "$latest" == "null" ]]; then
   echo "could not determine latest version" >&2; exit 1
 fi
-if [[ "$latest" == "$current" ]]; then
-  echo "eidos-lite already at $current"; exit 0
-fi
-echo "eidos-lite: $current -> $latest"
 
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
-# 1. Fetch the new source and make sure Cargo.lock exists BEFORE modifying anything
-curl -fsSL "https://github.com/mayneyao/eidos/archive/refs/tags/lite-v${latest}.tar.gz" |
-  tar -xz -C "$tmp" --strip-components=1
-
-if [[ ! -f "$tmp/$cargo_lock_path" ]]; then
-  echo "Cargo.lock not found at $cargo_lock_path in lite-v$latest (set CARGO_LOCK_PATH)" >&2
-  echo "(nothing was modified)" >&2
-  exit 1
+if [[ "${HASHES_ONLY:-}" == "1" ]]; then
+  skip_to_hashes=1
 fi
 
-# 2. Bump version + src hash only
-nix_update --version="$latest" --src-only
+if [[ -z "${skip_to_hashes:-}" ]]; then
+  if [[ "$latest" == "$current" ]]; then
+    echo "eidos-lite already at $current"; exit 0
+  fi
+  echo "eidos-lite: $current -> $latest"
 
-# 3. Sync Cargo.lock
-cp "$tmp/$cargo_lock_path" "$pkgdir/Cargo.lock"
+  tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
+  # 1. Fetch the new source and make sure Cargo.lock exists BEFORE modifying anything
+  curl -fsSL "https://github.com/mayneyao/eidos/archive/refs/tags/lite-v${latest}.tar.gz" |
+    tar -xz -C "$tmp" --strip-components=1
+
+  if [[ ! -f "$tmp/$cargo_lock_path" ]]; then
+    echo "Cargo.lock not found at $cargo_lock_path in lite-v$latest (set CARGO_LOCK_PATH)" >&2
+    echo "(nothing was modified)" >&2
+    exit 1
+  fi
+
+  # 2. Bump version + src hash only
+  nix_update --version="$latest" --src-only
+
+  # 3. Sync Cargo.lock
+  cp "$tmp/$cargo_lock_path" "$pkgdir/Cargo.lock"
+fi
 # 4. Regenerate cargo outputHashes for git dependencies
 python3 - "$pkgdir/Cargo.lock" "$nixfile" <<'EOF'
 import json, re, subprocess, sys, tomllib
