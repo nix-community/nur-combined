@@ -47,8 +47,6 @@ jobs:
       env:
         NPM_DEPS_TARGETS: ${{ steps.update_sources.outputs.npm_deps_targets }}
       run: ./scripts/update-dsh-deps.sh
-    - name: Update Caddy plugins
-      run: ./scripts/update-caddy-plugins.sh
     - name: Commit back to repository
       uses: stefanzweifel/git-auto-commit-action@v7
       with:

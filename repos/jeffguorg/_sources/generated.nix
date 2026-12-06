@@ -26,6 +26,14 @@
     };
     date = "2026-07-13";
   };
+  caddy-bin-amd64-linux = {
+    pname = "caddy-bin-amd64-linux";
+    version = "v2.11.9-572274e";
+    src = fetchurl {
+      url = "https://git.jeffthecoder.xyz/public/build-caddy/releases/download/v2.11.9-572274e/caddy_v2.11.9-572274e_linux_amd64.tar.gz";
+      sha256 = "sha256-GLF6hnVhOQ13DbORqumM5baaYOy6IqnGQXlJHIiIuSI=";
+    };
+  };
   claude-code-bin-amd64-darwin = {
     pname = "claude-code-bin-amd64-darwin";
     version = "2.1.337";

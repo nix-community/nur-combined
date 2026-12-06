@@ -24,6 +24,21 @@
         },
         "version": "cc3ff756b421e185a564ecdcfadb03dbb58edc53"
     },
+    "caddy-bin-amd64-linux": {
+        "cargoLock": null,
+        "date": null,
+        "extract": null,
+        "name": "caddy-bin-amd64-linux",
+        "passthru": null,
+        "pinned": false,
+        "src": {
+            "name": null,
+            "sha256": "sha256-GLF6hnVhOQ13DbORqumM5baaYOy6IqnGQXlJHIiIuSI=",
+            "type": "url",
+            "url": "https://git.jeffthecoder.xyz/public/build-caddy/releases/download/v2.11.9-572274e/caddy_v2.11.9-572274e_linux_amd64.tar.gz"
+        },
+        "version": "v2.11.9-572274e"
+    },
     "claude-code-bin-amd64-darwin": {
         "cargoLock": null,
         "date": null,

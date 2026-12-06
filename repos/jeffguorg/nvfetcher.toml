@@ -184,3 +184,11 @@ src.github = "burrowers/garble"
 src.use_max_tag = true
 src.include_regex = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
 fetch.github = "burrowers/garble"
+
+# build-caddy（xcaddy + modules.txt）发布的预编译 Caddy，只提供 linux/amd64 一个 asset。
+# nvfetcher 0.8 没有 gitea 源，这里直接读 Gitea API 的 releases/latest 取 tag_name；
+# asset 命名固定为 caddy_<tag>_linux_amd64.tar.gz。
+[caddy-bin-amd64-linux]
+src.webpage = "https://git.jeffthecoder.xyz/api/v1/repos/public/build-caddy/releases/latest"
+src.regex = '"tag_name":"([^"]+)"'
+fetch.url = "https://git.jeffthecoder.xyz/public/build-caddy/releases/download/$ver/caddy_$ver_linux_amd64.tar.gz"
