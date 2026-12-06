@@ -86,12 +86,6 @@ in
         echo "''${direnv_layout_dirs[$PWD]:=$(systemd-path --suffix "direnv-layouts/$id" "$store")}"
       }
 
-      # Pending direnv/direnv#1250
-      layout_uv() {
-        [[ -f '.venv/bin/activate' ]] || uv venv
-        source_env '.venv/bin/activate'
-      }
-
       use_bwrap() {
         if [[ ! -v DIRENV_USING_BWRAP ]]; then
           export DIRENV_USE_BWRAP="$PWD"
@@ -108,12 +102,11 @@ in
         eval "$(${getExe gopass-await} "$@")"
       }
 
-      # require_allowed pending direnv 2.28 via NixOS 26.11
       eval "_original_$(declare -f use_nix)"
       use_nix() {
         if (( $# == 0 )); then
           _original_use_nix '.❯.nix'
-          watch_file '.❯.nix'
+          require_allowed '.❯.nix'
         else
           _original_use_nix "$@"
         fi
@@ -128,8 +121,8 @@ in
     enableZshIntegration = true;
     defaultOptions = [ "--height 33%" "--no-separator" "--reverse" ];
     defaultCommand = "fd --no-ignore-parent --one-file-system --type file";
-    fileWidgetCommand = defaultCommand;
-    changeDirWidgetCommand = "fd --no-ignore-parent --one-file-system --type directory";
+    fileWidget.command = defaultCommand;
+    changeDirWidget.command = "fd --no-ignore-parent --one-file-system --type directory";
   };
 
   programs.starship = {
@@ -324,7 +317,17 @@ in
       WORDCHARS = "_.~;!#$%^";
     };
 
-    initContent = with pkgs; let completions = mkOrder 550; main = mkOrder 1000; display = mkOrder 1500; in mkMerge [
+    syntaxHighlighting = {
+      enable = true;
+      highlighters = [ "regexp" ];
+      styles = {
+        arg0 = "fg=white,bold";
+        precommand = "fg=white,italic";
+        reserved-word = "fg=cyan";
+      };
+    };
+
+    initContent = with pkgs; let completions = mkOrder 550; main = mkOrder 1000; highlight = mkOrder 1250; display = mkOrder 1500; in mkMerge [
       # Completions
       (completions "fpath+=(${zsh-completions}/src)")
       (completions "source ${zsh-complete-git-commit-message}")
@@ -349,7 +352,6 @@ in
 
       # Main
       (main "source ${zsh-abbr}/share/zsh/plugins/zsh-abbr/zsh-abbr.plugin.zsh") # TODO: Troubleshoot programs.zsh.zsh-abbr, contribute solution
-      (main "source ${zsh-syntax-highlighting}/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh") # TODO: Use programs.zsh.syntaxHighlighting
       (main "source ${zsh-starship-issue-4205} # Workaround for starship/starship#4205")
       (main "source ${zsh-prezto}/share/zsh-prezto/modules/terminal/init.zsh")
       (main "source ${zsh-click}/share/zsh/plugins/click/click.plugin.zsh")
@@ -365,6 +367,7 @@ in
         openpgp-key-path = escapeShellArg identity.openpgp.asc;
       })))
       (main (readFile ./assets/init.zsh))
+      (highlight "ZSH_HIGHLIGHT_REGEXP+=('^[[:blank:][:space:]]*('\${(j:|:)\${(k)ABBR_REGULAR_USER_ABBREVIATIONS}}')$' 'fg=cyan,bold')")
 
       # Key bindings
       (main (toKeybinds {

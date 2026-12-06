@@ -12,7 +12,6 @@ in
 mkMerge [
   {
     # Podman
-    virtualisation.containers.registries.search = [ "docker.io" ];
     virtualisation.podman = { enable = true; autoPrune.enable = true; };
     systemd.timers.podman-prune.unitConfig.ConditionACPower = true;
     users.extraGroups.podman.members = [ identity.username ];
@@ -65,6 +64,5 @@ mkMerge [
     # VirtualBox
     virtualisation.virtualbox.host.enable = true;
     users.extraGroups.vboxusers.members = [ identity.username ];
-    boot.kernelParams = [ "kvm.enable_virt_at_load=0" ]; # Workaround to NixOS/nixpkgs#363887
   })
 ]

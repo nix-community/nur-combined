@@ -24,10 +24,7 @@ rustPlatform.buildRustPackage (wireguard-vanity-address: {
     sha256 = "sha256-89Xj/hEzHqLQcv6ljALWwZaYOYTTVvXb9Jln1n/vXMM=";
   };
 
-  # Workaround for NixOS/nixpkgs#392872
-  cargoDeps = rustPlatform.importCargoLock {
-    lockFile = ./assets/wireguard-vanity-address-Cargo.lock; # Copied from src
-  };
+  cargoHash = "sha256-kJc2OttvKHfX1mjYSLBIESoj7pJ94N4iVqnQvtBcAvE=";
 
   # versionCheckHook pending warner/wireguard-vanity-address#32
 })

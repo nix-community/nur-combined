@@ -20,8 +20,9 @@ in
       };
     };
 
-    plymouth.enable = false; # Expose contact information
+    plymouth.enable = false;
 
+    # FIXME: Not visible with bootvine
     initrd.systemd.services.contact-information = {
       unitConfig.DefaultDependencies = false;
       wantedBy = [ "systemd-ask-password-console.service" ];
@@ -50,4 +51,6 @@ in
       (with palette.hex.ansi.bright; [ black red green yellow blue magenta cyan white ])
     );
   };
+
+  services.bootvine.enable = true;
 }

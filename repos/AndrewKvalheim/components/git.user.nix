@@ -14,7 +14,6 @@ in
     git-absorb
     git-filter-repo
     git-remote
-    jjui
     tig
   ];
 
@@ -154,6 +153,25 @@ in
     };
   };
 
+  programs.jjui = {
+    enable = true;
+
+    settings = with palette.hex; {
+      preview.show_at_start = true;
+
+      ui.colors = {
+        "revisions selected" = { fg = "white"; bg = white-dark; };
+      };
+
+      bindings = [
+        { scope = "ui.preview"; key = "pgdown"; action = "ui.preview_half_page_down"; }
+        { scope = "ui.preview"; key = "pgup"; action = "ui.preview_half_page_up"; }
+      ];
+
+      revisions.revset = "::(present(@) | ancestors(immutable_heads().., 2) | trunk() | tags() | bookmarks() | remote_bookmarks())";
+    };
+  };
+
   programs.jujutsu = {
     enable = true;
 
@@ -271,33 +289,5 @@ in
     enable = true;
     enableGitIntegration = true;
     enableJujutsuIntegration = true;
-  };
-
-  # Reference: https://github.com/idursun/jjui/blob/main/internal/config/default/config.toml
-  xdg.configFile."jjui/config.toml".source = writeTOML "jjui-config" {
-    preview.show_at_start = true;
-
-    # Reference: https://github.com/idursun/jjui/blob/main/internal/config/default/default_dark.toml
-    ui.colors = with palette.hex; {
-      "revisions selected" = { fg = "white"; bg = white-dark; };
-    };
-
-    actions = [
-      {
-        name = "tug";
-        lua = ''
-          jj_async("tug")
-          revisions.refresh()
-        '';
-      }
-    ];
-
-    bindings = [
-      { scope = "revisions"; key = "alt+t"; action = "tug"; }
-      { scope = "ui.preview"; key = "pgdown"; action = "ui.preview_half_page_down"; }
-      { scope = "ui.preview"; key = "pgup"; action = "ui.preview_half_page_up"; }
-    ];
-
-    revisions.revset = "::(present(@) | ancestors(immutable_heads().., 2) | trunk() | tags() | bookmarks() | remote_bookmarks())";
   };
 }

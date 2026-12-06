@@ -20,16 +20,6 @@ let
   '';
 in
 {
-  # Pending NixOS 26.11
-  disabledModules = [
-    "programs/wayland/dms-shell.nix"
-    "services/display-managers/dms-greeter.nix"
-  ];
-  imports = [
-    <unstable/nixos/modules/programs/wayland/dux-shell.nix>
-    <unstable/nixos/modules/services/display-managers/dux-greeter.nix>
-  ];
-
   config = {
     # Core services
     hardware.bluetooth.enable = true;

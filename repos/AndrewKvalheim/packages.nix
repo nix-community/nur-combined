@@ -3,9 +3,8 @@ resolved: stable:
 with import ./library/override-utils.lib.nix { inherit stable; nur = ./nur.nix; search = [ "unstable" "unstable-small" ]; };
 
 let
-  inherit (builtins) readFile;
-  inherit (lib) escapeShellArg makeBinPath throwIf;
-  inherit (stable) lib writeTextDir;
+  inherit (lib) escapeShellArg makeBinPath;
+  inherit (stable) lib;
 
   community-vscode-extensions = (import <community-vscode-extensions>).extensions.${stable.stdenv.hostPlatform.system}.forVSCodeVersion resolved.vscodium.vscodeVersion;
   open-vsx = { _name = "open-vsx"; vscode-extensions = community-vscode-extensions.open-vsx; };
@@ -18,7 +17,7 @@ specify {
   age-gopass = any;
   ai-robots-txt = any;
   album-art = any;
-  ansible = { version = "≥2.22"; search = pin "c7275636040a2091e8b96c9e535aa2777d10cee8" "sha256-FYR5dpkw1ZBeY1TA3VEQ+JWdJ/lKU23m9055RpkrOJk="; }; # Compatibility with Python 3.15
+  ansible.version = "≥2.22"; # Compatibility with Python 3.15
   ansible-vault-pass-client = any;
   apex = any;
   attachments.deps = { inherit (import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/303bd8071377433a2d8f76e684ec773d70c5b642.tar.gz") { config.allowUnfree = true; overlays = [ ]; }) yarn2nix-moretea; }; # TODO: Migrate
@@ -29,10 +28,9 @@ specify {
   caddy-with-cache-geoip-route53 = any;
   cc-icons-unicode = any;
   ch57x-keyboard-tool = any;
-  chromium.commandLineArgs = "--enable-features=WaylandTextInputV3"; # Pending https://crbug.com/40272818, NixOS/nixpkgs#394395
+  # chromium.version = "≥160"; # https://crbug.com/40272818 # ETA 2027-01-05
   chunker.dontEval = true /* FIXME: infinite recursion */;
   co2monitor = any;
-  darktable.version = "≥5.6"; # color harmonizer module
   dawarich.patch = [ ./library/assets/dawarich_issue-2951.patch ./library/assets/dawarich_viridis.patch ];
   decompiler-mc = any;
   direnv.overlay = d: {
@@ -46,10 +44,7 @@ specify {
   };
   dmarc-report-notifier = any;
   doh = any;
-  dux-greeter = any;
-  dux-shell = any;
   easy-timeline = any;
-  efficient-compression-tool.broken = e: e.version == "0.9.5" && ! e ? patches; # Pending NixOS/nixpkgs#517041
   email-hash = any;
   emote.overlay = e: { postInstall = e.postInstall or "" + "\nsubstituteInPlace $out/share/applications/com.tomjwatson.Emote.desktop --replace-fail 'Exec=emote' \"Exec=$out/bin/emote\""; }; # Allow desktop entry as entrypoint
   espressif-serial = any;
@@ -57,8 +52,6 @@ specify {
   fediblockhole = any;
   filter-imf = any;
   firefox.overlay = w: { makeWrapperArgs = w.makeWrapperArgs ++ [ "--unset" "LC_TIME" ]; }; # Workaround for bugzilla#1269895
-  freecad.env.GSETTINGS_SCHEMA_DIR = "${resolved.gtk3}/share/gsettings-schemas/${resolved.gtk3.name}/glib-2.0/schemas"; # Workaround for NixOS/nixpkgs#467783
-  gimp3-with-plugins.env.QT_QPA_PLATFORM = "wayland-egl"; # Work around “Plug-in crashed: gmic_gimp_qt” (TODO: Upstream)
   git-diff-image = any;
   git-diff-minecraft = any;
   git-remote = any;
@@ -72,46 +65,35 @@ specify {
   inkscape = { patch = ./library/assets/inkscape_png-no-comment.patch; big = true; ccache = true; dontEval = true /* FIXME: infinite recursion */; }; # inkscape/inkscape!7193
   iosevka-custom = any;
   iptables_exporter = any;
-  jitsi-meet-electron = { version = "≥2026.8.0"; search = pr 561096 "sha256-uFsFVord8XSOhS+5kbXJjCS5Gmb2GlwAcSa5RgaDyTY="; }; # Re NixOS/nixpkgs#563262
+  jitsi-meet-electron = { version = "≥2026.8.0"; search = pr 561096 "sha256-uFsFVord8XSOhS+5kbXJjCS5Gmb2GlwAcSa5RgaDyTY="; }; # Pending NixOS/nixpkgs#561096
   jj-dynamic-default-description = any;
-  josm.env.GSETTINGS_SCHEMA_DIR = "${resolved.gtk3}/share/gsettings-schemas/${resolved.gtk3.name}/glib-2.0/schemas"; # Workaround for NixOS/nixpkgs#557824
   josm-hidpi = any;
   josm-imagery-used = any;
   josm-plugin-build-env = any;
   josm-select-sequential = any;
   journal-brief = any;
-  jujutsu.version = "≥0.44"; # Tag tracking
   just-local = any;
-  kitty = { patch = ./library/assets/kitty_paperwm.patch; big = true; }; # Workaround for paperwm/PaperWM#943
   libgtop = { patch = ./library/assets/libgtop_ignores.patch; big = true; }; # Workaround for GNOME/gnome-system-monitor#342
   little-a-map = any;
   losslesscut-bin.args = [ "--disable-networking" ];
   mark-applier = any;
   may-upgrade = any;
   meshtastic-url = any;
-  miller.version = "≥6.19"; # johnkerl/miller#2057
   minemap = any;
-  moor.version = "≥2.16.3"; # walles/moor#453
   mozjpeg-simple = any;
-  nautilus.overlay = n: throwIf (builtins.any (p: p.pname == "glycin-loaders") n.buildInputs) "nautilus no longer requires an override" { buildInputs = n.buildInputs ++ [ stable.glycin-loaders ]; }; # Pending NixOS/nixpkgs#555938
-  nix-fast-build.version = "≥2";
   nix-preview = any;
-  nix-update.version = "≥1.16"; # Works around “nix_update.errors.VersionError: Please specify the version” on `fetchCrate`
   nom-wrappers = any;
   off = any;
   office-hours = any;
   on-mains-power = any;
   onlyBinMan = any;
-  oxvg = any;
-  pdfalyzer = any;
   picard.overlay = p: { preFixup = p.preFixup + "\nmakeWrapperArgs+=(--prefix PATH : ${makeBinPath [ resolved.rsgain ]})"; }; # NixOS/nixpkgs#255222
   pngquant-interactive = any;
   python39.search = import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/f62d6734af4581af614cab0f2aa16bcecfc33c11.tar.gz") { overlays = [ ]; };
   pythonPackages.busylight-core.patch = ./library/assets/busylight-core_led-mask.patch;
-  qgis = {
-    env.GSETTINGS_SCHEMA_DIR = "${resolved.gtk3}/share/gsettings-schemas/${resolved.gtk3.name}/glib-2.0/schemas"; # Workaround for NixOS/nixpkgs#528925
-    overlay = (w: { paths = w.paths ++ [ (writeTextDir "share/mime/packages/qgis.xml" (readFile (w.passthru.unwrapped.src + "/debian/qgis.xml"))) ]; }); # Workaround for NixOS/nixpkgs#356249
-  };
+  qgis.env.GSETTINGS_SCHEMA_DIR = "${resolved.gtk3}/share/gsettings-schemas/${resolved.gtk3.name}/glib-2.0/schemas"; # Workaround for NixOS/nixpkgs#528925
+  rssr = any;
+  ruby_3_3.search = import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/ab5c18fdedfc8f9bbc9d773f10a540790e2787a7.tar.gz") { overlays = [ ]; }; # Still required for parity with https://github.com/actions/jekyll-build-pages (EOL 2027-03-31)
   sort-domains = any;
   spf-check = any;
   spf-tree = any;
@@ -127,7 +109,7 @@ specify {
     earshinov.permute-lines.search = open-vsx;
     earshinov.simple-alignment.search = open-vsx;
     eseom.nunjucks-template.search = open-vsx;
-    exiasr.hadolint.search = [ open-vsx vscode-marketplace ];
+    exiasr.hadolint.search = open-vsx;
     fabiospampinato.vscode-highlight.search = open-vsx;
     flowtype.flow-for-vscode = { version = "≥2.2.1"; search = [ open-vsx vscode-marketplace ]; };
     jacobpfeifer.pfeifer-hurl.search = open-vsx;
@@ -138,7 +120,6 @@ specify {
     leighlondon.eml.search = [ open-vsx vscode-marketplace ];
     loriscro.super.search = open-vsx;
     mitchdenny.ecdc.search = open-vsx;
-    ms-python.isort.version = "≥2026.5"; # microsoft/vscode-isort#649
     ms-vscode.wasm-wasi-core.search = open-vsx;
     ronnidc.nunjucks.search = open-vsx;
     sissel.shopify-liquid.search = open-vsx;
@@ -148,7 +129,6 @@ specify {
     webfreak.advanced-local-formatters.search = open-vsx;
     ybaumes.highlight-trailing-white-spaces.search = open-vsx;
   };
-  wayback-machine-archiver.version = "≥3.1"; # SPN2 API
   whipper.patch = [ ./library/assets/whipper_flac-level.patch ./library/assets/whipper_speed.patch ./library/assets/whipper_detect-tty.patch ];
   wireguard-vanity-address = any;
   ydotool.patch = ./library/assets/ydotool-engramish.patch; # Pending ReimuNotMoe/ydotool#177

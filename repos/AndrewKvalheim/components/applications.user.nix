@@ -67,7 +67,7 @@ in
     };
     programs.joplin-desktop = {
       enable = true;
-      extraConfig = {
+      settings = {
         "locale" = "en_US";
         "dateFormat" = "YYYY-MM-DD";
         "timeFormat" = "HH:mm";
@@ -328,9 +328,9 @@ in
       ADD_WORDS_WORDLIST_PATH = ./assets/words.txt;
       ANSIBLE_NOCOWS = "🐄"; # Workaround for ansible/ansible#10530
       MOOR = "--tab-size 4 --wrap";
-      PAGER = getExe pkgs.moor;
+      PAGER = "${getExe pkgs.moor} --quit-if-one-screen";
       PYTHON_KEYRING_BACKEND = "keyring.backends.fail.Keyring"; # Workaround for python-poetry/poetry#8761
-      SYSTEMD_PAGER = getExe pkgs.moor;
+      SYSTEMD_PAGER = "${getExe pkgs.moor} --quit-if-one-screen";
       SYSTEMD_PAGERSECURE = "true"; # moor supports `LESSSECURE`
       UV_PYTHON_DOWNLOADS = "never";
     };

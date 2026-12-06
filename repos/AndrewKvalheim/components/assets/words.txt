@@ -151,6 +151,7 @@ Bonnevier
 bootable
 bootloader
 bootloaders
+bootvine
 borgmatic
 Boromir
 Bothell
@@ -547,12 +548,14 @@ geekery
 Gemenskap
 Gemfile
 gemset
+Geoclue
 geocoder
 geocoding
 geolocation
 georeferencer
 geoscience
 geospatial
+geotag
 GFI
 GFX
 GID
@@ -612,6 +615,7 @@ hadolint
 Halmak
 Haml
 HAR
+Harborview
 HarfBuzz
 hasher
 hashless
@@ -746,6 +750,7 @@ Juneteenth
 justfile
 JVM
 JWT
+JXL
 Kagi
 Kailh
 kākāriki
@@ -865,6 +870,7 @@ MapCSS
 markdownify
 masala
 Matangi
+matcher
 Matomo
 Matplotlib
 maubot
@@ -905,6 +911,7 @@ middlewares
 minecart
 Minecraft
 Minemap
+Miniflux
 Minisforum
 miscategorized
 misclassified

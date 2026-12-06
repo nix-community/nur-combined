@@ -1,8 +1,3 @@
-{ utils, ... }:
-
-let
-  inherit (utils) escapeSystemdPath;
-in
 {
   # zswap
   boot.zswap.enable = true;
@@ -32,10 +27,10 @@ in
     "x-systemd.device-timeout=infinity" # Await LUKS prompt
   ];
   services.btrfs.autoScrub.enable = true;
-  systemd.services."btrfs-scrub-${escapeSystemdPath "/"}".unitConfig.ConditionACPower = true;
+  systemd.services."btrfs-scrub@".unitConfig.ConditionACPower = true;
 
   # /boot
-  fileSystems."/boot".options = [ "umask=0077" ]; #  NixOS/nixpkgs#279362
+  fileSystems."/boot".options = [ "umask=0077" ]; # NixOS/nixpkgs#279362
 
   # /dev/shm
   boot.specialFileSystems."/dev/shm".options = [ "noexec" ];

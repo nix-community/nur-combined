@@ -1,7 +1,7 @@
 { config, lib, pkgs, ... }:
 
 let
-  inherit (builtins) ceil toFile;
+  inherit (builtins) ceil readFile toFile;
   inherit (config) system;
   inherit (config.programs) dux-shell kitty niri;
   inherit (lib) concatLines escapeShellArg genAttrs getExe mkOption trim;
@@ -28,6 +28,12 @@ let
 
       exec kitty --app-id='local.aside' --hold journalctl --follow
     '';
+  };
+
+  detach-indicator = writeShellApplication {
+    name = "detach-indicator";
+    runtimeInputs = with pkgs; [ swayidle uutils-coreutils-noprefix ];
+    text = readFile ./assets/detach-indicator.sh;
   };
 
   process-clipboard = writeShellApplication {
@@ -83,7 +89,6 @@ in
     };
   };
 
-  # TODO: Reintegrate or replace Stretch Break
   config = {
     # Packages
     home.packages = with pkgs; [
@@ -214,7 +219,7 @@ in
           ];
         }
         {
-          apply = { open-fullscreen = true; open-on-output = system.host.displays.aside.name; };
+          apply = { default-column-width.proportion = 1.0; open-on-output = system.host.displays.aside.name; };
           to = [{ app-id = "^local.aside$"; }];
         }
       ];
@@ -396,5 +401,13 @@ in
     # GDK
     dconf.settings."org/gnome/desktop/interface".accent-color = "orange";
     dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
+
+    # Detach indicator
+    systemd.user.services.detach-indicator = {
+      Install.WantedBy = [ "dms.service" ];
+      Unit.After = [ "dms.service" ];
+      Service.ExecStart = "${getExe detach-indicator} 20 1";
+    };
+    xdg.configFile."quickshell/detach-indicator/shell.qml".source = ./assets/detach-indicator.qml;
   };
 }

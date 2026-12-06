@@ -51,7 +51,7 @@ in
   programs.gopass.settings.mounts.path = "${homeDirectory}/akorg/resource/password-store";
 
   # Notes
-  programs.joplin-desktop.extraConfig = let filesystem = 2 /* enum */; in {
+  programs.joplin-desktop.settings = let filesystem = 2 /* enum */; in {
     "sync.target" = filesystem;
     "sync.${toString filesystem}.path" = "${homeDirectory}/akorg/resource/joplin-sync";
   };

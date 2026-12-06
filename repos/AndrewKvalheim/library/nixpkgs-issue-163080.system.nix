@@ -5,7 +5,7 @@ let
   inherit (pkgs) crudini;
 in
 {
-  # Pending https://github.com/NixOS/nixpkgs/issues/163080
+  # Pending NixOS/nixpkgs#163080
   system.activationScripts = mapAttrs'
     (name: user: nameValuePair "accounts-service-icon-${name}"
     {

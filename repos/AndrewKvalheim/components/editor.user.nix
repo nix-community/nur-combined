@@ -43,7 +43,6 @@ in
       extensions = with pkgs.vscode-extensions; [
         (andrewkvalheim.monokai-achromatic-gray.override { blackLevel = palette.rgb.black.g; })
         bierner.markdown-checkbox
-        bierner.markdown-mermaid
         bierner.markdown-preview-github-styles
         biomejs.biome
         bpruitt-goddard.mermaid-markdown-syntax-highlighting
@@ -57,7 +56,7 @@ in
         editorconfig.editorconfig
         esbenp.prettier-vscode
         eseom.nunjucks-template
-        # exiasr.hadolint # FIXME: Unavailable
+        exiasr.hadolint
         dbaeumer.vscode-eslint
         fabiospampinato.vscode-highlight
         flowtype.flow-for-vscode
@@ -97,7 +96,7 @@ in
         tamasfe.even-better-toml
         timonwong.shellcheck
         unifiedjs.vscode-mdx
-        # volkerdobler.insertnums # FIXME: Unavailable
+        volkerdobler.insertnums
         webfreak.advanced-local-formatters
         xaver.clang-format
       ];
@@ -139,7 +138,6 @@ in
         "python.formatting.blackPath" = getExe pkgs.black;
         "rubyLsp.customRubyCommand" = "PATH=$PATH:${makeBinPath (with pkgs; [ nodejs ruby ruby-lsp ])}";
         "ruff.path" = [ (getExe pkgs.ruff) ];
-        "ruff.nativeServer" = true;
         "rufo.exe" = getExe pkgs.rufo;
         "rust-analyzer.server.path" = getExe pkgs.rust-analyzer;
         "shellcheck.executablePath" = getExe pkgs.shellcheck;

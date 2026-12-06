@@ -106,7 +106,7 @@ in
       scrollback_lines = "16384";
       enabled_layouts = "splits";
 
-      # Workaround for https://github.com/kovidgoyal/kitty/issues/3180
+      # Workaround for kovidgoyal/kitty#3180
       touch_scroll_multiplier = "10";
 
       # Sounds

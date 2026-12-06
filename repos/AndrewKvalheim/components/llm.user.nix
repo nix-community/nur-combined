@@ -6,8 +6,6 @@ let
 in
 mkIf system.host.features.llm {
   home.packages = with pkgs; [
-    alpaca
-    jan
     llmfit
   ];
 }
