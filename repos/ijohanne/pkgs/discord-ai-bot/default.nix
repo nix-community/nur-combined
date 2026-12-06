@@ -4,7 +4,7 @@ rustPlatform.buildRustPackage {
   pname = "discord-ai-bot";
   version = "0.1.0";
   inherit src;
-  cargoHash = "sha256-fm1oZmx9+KYelRev3aShuL4SScAzfKd4kXLdsIVKVBg=";
+  cargoHash = "sha256-H9eZlzJ83WIaPas/yz0+sJhvTksO2901+mYQ49FvHa0=";
   nativeBuildInputs = [ pkg-config rustPlatform.bindgenHook ];
   buildInputs = [ sqlite ];
   strictDeps = true;
