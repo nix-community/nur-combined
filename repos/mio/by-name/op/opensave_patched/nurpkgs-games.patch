@@ -193,11 +193,12 @@
 +}
 --- /dev/null
 +++ b/internal/presets/nurpkgs_games_test.go
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,124 @@
 +package presets
 +
 +import (
 +	"os"
++	"path/filepath"
 +	"strings"
 +	"testing"
 +)
@@ -209,32 +210,80 @@
 +		t.Run(goos, func(t *testing.T) {
 +			t.Setenv("XDG_DATA_HOME", "")
 +			t.Setenv("XDG_CONFIG_HOME", "")
++			home := t.TempDir()
++			sc := &Scanner{
++				GOOS:               goos,
++				HomeDir:            home,
++				SteamRoots:         []string{},
++				SteamUserdataPaths: []string{},
++			}
++			want := map[string][]string{}
 +			for _, p := range nurpkgsGamePresetDefs {
-+				t.Run(p.ID, func(t *testing.T) {
-+					if len(p.LinuxPath) == 0 {
-+						t.Fatalf("%s has no Unix save location", p.ID)
-+					}
-+					home := t.TempDir()
-+					sc := &Scanner{
-+						GOOS:               goos,
-+						HomeDir:            home,
-+						SteamRoots:         []string{},
-+						SteamUserdataPaths: []string{},
-+					}
-+					resolved := resolveLinuxPath(p.LinuxPath[0], home)
++				if len(p.LinuxPath) == 0 {
++					t.Fatalf("%s has no Unix save location", p.ID)
++				}
++				for _, template := range p.LinuxPath {
++					resolved := resolveLinuxPath(template, home)
 +					sample := strings.ReplaceAll(resolved, "*", "sample")
 +					if err := os.MkdirAll(sample, 0o755); err != nil {
 +						t.Fatal(err)
 +					}
-+					for _, got := range sc.Scan(nil) {
-+						if got.ID == p.ID && got.SavePath == sample {
-+							return
-+						}
-+					}
-+					t.Fatalf("Scan did not find %s at %q", p.ID, sample)
-+				})
++					want[p.ID] = append(want[p.ID], sample)
++				}
 +			}
++			assertNurpkgsPathsFound(t, sc.Scan(nil), want)
 +		})
++	}
++}
++
++func TestNurpkgsGamePresetsScanWindowsPaths(t *testing.T) {
++	home := t.TempDir()
++	t.Setenv("HOME", home)
++	t.Setenv("USERPROFILE", home)
++	t.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
++	t.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
++	t.Setenv("PUBLIC", filepath.Join(home, "Public"))
++	t.Setenv("PROGRAMDATA", filepath.Join(home, "ProgramData"))
++
++	sc := &Scanner{
++		GOOS:               "windows",
++		HomeDir:            home,
++		LocalLowDir:        filepath.Join(home, "AppData", "LocalLow"),
++		SteamRoots:         []string{},
++		SteamUserdataPaths: []string{},
++		EpicManifestDirs:   []string{},
++		InstallParentDirs:  []string{},
++		MountRoots:         []string{},
++	}
++	want := map[string][]string{}
++	for _, p := range nurpkgsGamePresetDefs {
++		if p.Path == "" {
++			continue
++		}
++		sample := ResolvePath(p.Path)
++		if err := os.MkdirAll(sample, 0o755); err != nil {
++			t.Fatal(err)
++		}
++		want[p.ID] = append(want[p.ID], sample)
++	}
++	assertNurpkgsPathsFound(t, sc.Scan(nil), want)
++}
++
++func assertNurpkgsPathsFound(t *testing.T, found []DiscoveredSave, want map[string][]string) {
++	t.Helper()
++	got := map[string]map[string]bool{}
++	for _, save := range found {
++		if got[save.ID] == nil {
++			got[save.ID] = map[string]bool{}
++		}
++		got[save.ID][save.SavePath] = true
++	}
++	for id, paths := range want {
++		for _, path := range paths {
++			if !got[id][path] {
++				t.Fatalf("Scan did not find %s at %q", id, path)
++			}
++		}
 +	}
 +}
 +
