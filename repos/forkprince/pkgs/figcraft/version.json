@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.19.0",
+  "version": "0.20.0",
   "platforms": {
     "aarch64-darwin": {
       "file": "figcraft-{version}-macos-universal.dmg",
-      "hash": "sha256-QjEOZlPtQxJKFnpWbkOgg3iXV58AgnYyPtpiq0pRRI4="
+      "hash": "sha256-hiJJw8axqBS9kB5tVydQKTJLhKoQF15O2bBA511ziH4="
     },
     "x86_64-linux": {
       "file": "figcraft-{version}-linux-x86_64.AppImage",
-      "hash": "sha256-O/VnzbN2zKAq2BP+ewu3Vk4tFOuU/6n4f+1YjnkdW1E="
+      "hash": "sha256-7qjc0R92fsKsmjAnIcuIIo/TNB2FXJeOK4j/GX1ETAg="
     },
     "aarch64-linux": {
       "file": "figcraft-{version}-linux-aarch64.AppImage",
-      "hash": "sha256-6sAodPhcyLQyWUijqi2VS+mU2MjLWUpYU28J9X/45xY="
+      "hash": "sha256-UYgp0ZeQLlmk92rG2hsS54ovsoeTwcmVIUQSs86Lx9k="
     }
   }
 }

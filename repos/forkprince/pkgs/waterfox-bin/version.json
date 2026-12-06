@@ -5,19 +5,19 @@
     "repo": "BrowserWorks/Waterfox",
     "skip_prerelease": true
   },
-  "version": "6.7.9",
+  "version": "6.7.10",
   "platforms": {
     "x86_64-linux": {
       "url": "https://cdn1.waterfox.net/waterfox/releases/{version}/Linux_x86_64/waterfox-{version}.tar.bz2",
-      "hash": "sha256-tSjMpelqLZZ2sCEnfBy2MvnhDb+ifoRYZieHVODIxbY="
+      "hash": "sha256-4isA7CxStT2NgnkUcqDn02yC7o74j3qmwRJXdFOqrrc="
     },
     "aarch64-linux": {
       "url": "https://cdn1.waterfox.net/waterfox/releases/{version}/Linux_aarch64/waterfox-{version}.tar.bz2",
-      "hash": "sha256-ZYa3FbSskubkzt5TR+IKHTpFb4/mZRsZNBEyWmbi4mE="
+      "hash": "sha256-7hzW50YEIXRyyMVYge+9ORXWk5ftkHnlspVI3tCufTY="
     },
     "aarch64-darwin": {
       "url": "https://cdn.waterfox.com/waterfox/releases/{version}/Darwin_x86_64-aarch64/Waterfox {version}.dmg",
-      "hash": "sha256-xpTwWJI0SUe9kT7MZZyiFEKSr/X12wGdxuPr8K3XaVI="
+      "hash": "sha256-gsXO272JA+uFdVZ0aLw7lGpTg770K40jhNOeYJqbpkk="
     }
   }
 }

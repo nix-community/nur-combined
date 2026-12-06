@@ -5,9 +5,9 @@
     "url": "https://pkgs.fluxer.com/desktop/canary/darwin/x64/RELEASES.json",
     "version_path": ".currentRelease"
   },
-  "version": "2026.1203.195952",
+  "version": "2026.1205.230414",
   "asset": {
     "url": "https://pkgs.fluxer.com/desktop/canary/darwin/arm64/Fluxer-Canary-{version}-mac-universal.zip",
-    "hash": "sha256-NfTN4LOy9Vtufr/JVftjBREzgl2Rq+xavds9dW82zA8="
+    "hash": "sha256-PvzPSspRrhEk2Q+8E9srmBmNYX75T3/X/1kOwMAczlE="
   }
 }

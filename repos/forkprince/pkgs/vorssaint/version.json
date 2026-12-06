@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "3.4.5",
+  "version": "3.4.6",
   "asset": {
     "file": "Vorssaint-{version}.dmg",
-    "hash": "sha256-9PHrbMs9W046FvU1Df3Q1UHmEws+WkGPHwAXrYVA64k=",
+    "hash": "sha256-OK3N/XaFAs8UuSbv9zxb4bjEG1wAjvnwzghiBPhhad4=",
     "unpack": false
   }
 }
