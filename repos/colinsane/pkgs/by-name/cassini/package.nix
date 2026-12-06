@@ -1,4 +1,5 @@
 {
+  unstableGitUpdater,
   lib,
   fetchFromGitea,
   python3,
@@ -6,7 +7,7 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "cassini";
-  version = "0-unstable-2024-03-30";
+  version = "0-unstable-2025-03-11";
 
   # src = fetchFromGitHub {
   #   owner = "vvuk";
@@ -18,8 +19,8 @@ stdenvNoCC.mkDerivation {
     domain = "git.uninsane.org";
     owner = "colin";
     repo = "cassini";
-    rev = "4c8fae92cac1f15101cfb96f71aaf8e491a4f392";
-    hash = "sha256-fHhR4hiBowQzl2GW8z7ugYvYYyWYVc70pILwRzw+lPU=";
+    rev = "98c42c2b9dedf36f658b4b77d5c58e167cd59747";
+    hash = "sha256-8kK1PDrGCXwA/ukNWDsNU2d2Mi2Kzky2GnycmQ975cY=";
   };
 
   # patches = [
@@ -86,6 +87,8 @@ stdenvNoCC.mkDerivation {
 
   # TODO: this isn't a "proper" Python package, because even though i've been writing Python for 15 years i still don't have a fucking clue how to navigate its packaging system.
   doCheck = false;
+
+  passthru.updateScript = unstableGitUpdater { };
 
   meta = {
     homepage = "https://github.com/vvuk/cassini";

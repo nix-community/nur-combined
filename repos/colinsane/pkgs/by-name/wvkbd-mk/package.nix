@@ -1,4 +1,5 @@
 {
+  unstableGitUpdater,
   cairo,
   fetchFromGitHub,
   glib,
@@ -42,6 +43,8 @@ stdenv.mkDerivation {
     wayland
   ];
   installFlags = [ "PREFIX=$(out)" ];
+
+  passthru.updateScript = unstableGitUpdater { };
 
   meta = {
     homepage = "https://github.com/federvieh/wvkbd";

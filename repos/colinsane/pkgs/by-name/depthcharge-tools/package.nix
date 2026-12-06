@@ -1,4 +1,5 @@
 {
+  gitUpdater,
   lib,
   fetchFromGitHub,
   python3,
@@ -39,6 +40,10 @@ stdenv.mkDerivation (finalAttrs: {
 
   doCheck = true;
   strictDeps = true;
+
+  passthru.updateScript = gitUpdater {
+    rev-prefix = "v";
+  };
 
   meta = {
     homepage = "https://github.com/alpernebbi/depthcharge-tools";

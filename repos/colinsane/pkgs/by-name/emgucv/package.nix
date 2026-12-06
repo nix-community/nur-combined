@@ -10,6 +10,7 @@
 #   Failed to restore /build/source/Emgu.CV/NetStandard/Emgu.CV.csproj (in 5.78 sec).
 
 {
+  gitUpdater,
   buildDotnetModule,
   cmake,
   dotnetCorePackages,
@@ -112,6 +113,8 @@ buildDotnetModule (finalAttrs: {
   # dontStrip = false;
   # dontWrapGApps = false;
   # enableParallelBuilding = false;
+
+  passthru.updateScript = gitUpdater { };
 
   meta = {
     description = "A cross platform .Net wrapper to the OpenCV image processing library";

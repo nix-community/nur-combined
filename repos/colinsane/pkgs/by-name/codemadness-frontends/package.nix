@@ -1,4 +1,5 @@
 {
+  gitUpdater,
   lib,
   stdenv,
   fetchgit,
@@ -6,12 +7,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "codemadness-frontends";
-  version = "0.8";
+  version = "0.9.1";
 
   src = fetchgit {
     url = "git://git.codemadness.org/frontends";
     rev = finalAttrs.version;
-    hash = "sha256-KRQZKP3i7EKidUejk3iw/Jh6Dpcp0NJZmRXCStMAtCM=";
+    hash = "sha256-cvpd/2EXuOwHpIeZ3NXycCdnZDdI3sgHeIgKx+OR3V0=";
   };
 
   postPatch = ''
@@ -51,6 +52,8 @@ stdenv.mkDerivation (finalAttrs: {
       }
     );
   };
+
+  passthru.updateScript = gitUpdater { };
 
   meta = {
     platforms = lib.platforms.linux;

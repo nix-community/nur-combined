@@ -1,4 +1,5 @@
 {
+  unstableGitUpdater,
   copyDesktopItems,
   fetchFromGitHub,
   makeDesktopItem,
@@ -50,6 +51,10 @@ stdenv.mkDerivation {
   '';
 
   strictDeps = true;
+
+  passthru.updateScript = unstableGitUpdater {
+    hardcodeZeroVersion = true;
+  };
 
   meta = {
     description = "Easy-to-use DTMF generator";

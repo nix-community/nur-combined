@@ -1,4 +1,5 @@
 {
+  unstableGitUpdater,
   lib,
   fetchFromGitHub,
   python3,
@@ -32,7 +33,7 @@ let
 in
 stdenv.mkDerivation {
   pname = "nanochat";
-  version = "0.1.0-unstable-2026-07-03";
+  version = "0-unstable-2026-07-03";
 
   src = fetchFromGitHub {
     owner = "karpathy";
@@ -80,6 +81,8 @@ stdenv.mkDerivation {
     inherit rustbpe;
     pythonModule = python3;
   };
+
+  passthru.updateScript = unstableGitUpdater { };
 
   meta = {
     description = "The minimal full-stack ChatGPT clone and experimental harness for training LLMs";

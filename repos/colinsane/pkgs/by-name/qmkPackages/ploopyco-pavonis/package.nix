@@ -4,6 +4,7 @@
 #
 # TODO: flash with: `QMK_HOME=${qmk_firmware_src} ${pkgs.qmk}/bin/qmk flash ${firmware}/$KEYBOARD.uf2`
 {
+  unstableGitUpdater,
   fetchFromGitHub,
   mkQmkFirmware,
 }:
@@ -18,6 +19,11 @@ mkQmkFirmware {
     hash = "sha256-CmJYTdSXAZDqszktnLdh4FkSfUdwvyXfV1vEVHB4irw=";
     fetchSubmodules = true;
   };
+  passthru.updateScript = unstableGitUpdater {
+    branch = "multitouch_experiment";
+    hardcodeZeroVersion = true;
+  };
+
   meta = {
     homepage = "https://github.com/ploopyco/qmk_firmware/blob/multitouch_experiment/keyboards/ploopyco/pavonis/readme.md";
   };

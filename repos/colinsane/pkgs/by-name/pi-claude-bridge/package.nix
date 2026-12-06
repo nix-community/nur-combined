@@ -6,13 +6,13 @@
 }:
 mkPiExtension (finalAttrs: {
   pname = "pi-claude-bridge";
-  version = "0.13.1";
+  version = "0.13.2";
 
   src = fetchFromGitHub {
     owner = "elidickinson";
     repo = "pi-claude-bridge";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-9a2QELBNyFBof1NC7ZDf8YsGr15unSPo64vFy88FHU0=";
+    hash = "sha256-yL/A7+wm/l4smzi6HOXv3ocMLV6tqkw6Vyh/EOx/Iog=";
   };
 
   npmDepsFetcherVersion = 2;

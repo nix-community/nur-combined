@@ -5,12 +5,12 @@
   nix-update-script,
 }:
 let
-  version = "assets-unstable-2026-11-23";
+  version = "assets-unstable-2026-12-03";
   src = applyPatches {
     src = fetchFromGitHub {
       owner = "Mic92";
       repo = "sops-nix";
-      rev = "d5abe5e53200ad48254e8e6bd95e6cef94e66577";
+      rev = "d797e27c9d03344ffafabb8552549441517b04df";
       hash = "sha256-Y/JIHTnMlOabDfyaSBubWGLDIVGihLEUuoMhFvQKaDo=";
     };
   };

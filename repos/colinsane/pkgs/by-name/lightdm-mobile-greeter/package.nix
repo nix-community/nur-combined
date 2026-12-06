@@ -1,4 +1,5 @@
 {
+  unstableGitUpdater,
   fetchFromGitea,
   gtk3,
   lib,
@@ -12,7 +13,7 @@
 
 rustPlatform.buildRustPackage {
   pname = "lightdm-mobile-greeter";
-  version = "2022-10-30";
+  version = "0-unstable-2022-11-08";
 
   # upstream:
   # src = fetchFromGitea {
@@ -63,6 +64,10 @@ rustPlatform.buildRustPackage {
   passthru.xgreeters = writeSymlinkFile {
     contents = "${pkgs.lightdm-mobile-greeter}/share/applications/lightdm-mobile-greeter.desktop";
     path = "lightdm-mobile-greeter.desktop";
+  };
+
+  passthru.updateScript = unstableGitUpdater {
+    branch = "sane/dev";
   };
 
   meta = {

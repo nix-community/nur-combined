@@ -15,7 +15,7 @@
       "sane-weather"
     ];
 
-    fs.".config/conky/conky.conf".symlink.target = ./conky.conf;
+    fs.".config/conky/conky.conf".symlink.target = ./conky.conf.lua;
 
     services.conky = {
       description = "conky dynamic desktop background";

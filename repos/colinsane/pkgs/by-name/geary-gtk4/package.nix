@@ -9,6 +9,7 @@
 # see draft geary pr: <https://gitlab.gnome.org/GNOME/geary/-/merge_requests/892>
 # see Nettika's port/"audit": <https://gitlab.gnome.org/nettika-cat/geary/-/tree/gtk-migration-audit>
 {
+  unstableGitUpdater,
   appstream-glib,
   cmake,
   desktop-file-utils,
@@ -138,5 +139,9 @@ stdenv.mkDerivation {
     maintainers = with lib.maintainers; [ colinsane ];
     license = lib.licenses.lgpl21Plus;
     platforms = lib.platforms.linux;
+  };
+
+  passthru.updateScript = unstableGitUpdater {
+    branch = "gtk4-port";
   };
 }

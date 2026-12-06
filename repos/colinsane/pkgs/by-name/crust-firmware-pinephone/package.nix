@@ -1,5 +1,6 @@
 # based on package from Tow-Boot
 {
+  gitUpdater,
   bison,
   buildPackages,
   fetchFromGitHub,
@@ -55,6 +56,10 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir $out
     cp -v build/scp/scp.bin $out
   '';
+
+  passthru.updateScript = gitUpdater {
+    rev-prefix = "v";
+  };
 
   meta = {
     description = "Libre SCP firmware for Allwinner sunxi SoCs";

@@ -15,6 +15,7 @@
 {
   # cargo,
   fetchFromGitHub,
+  lib,
   nix-update-script,
   oniguruma,
   pkg-config,
@@ -25,18 +26,18 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "model2vec_rs";
-  version = "0.5.1";
+  version = "0.6.0";
 
   src = fetchFromGitHub {
     owner = "MinishLab";
     repo = "model2vec-rs";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-vtSPs3HYOg3kuI3IX2jD0eaogWwVqbcLcFB8gtuXUIo=";
+    hash = "sha256-a1EjkL0KtGt5cEDJoRbSzi0FrlEcvEWtf52euJpXRak=";
   };
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) cargoRoot src;
-    hash = "sha256-GYnJZewEm9bj7IUpoB/5jhWEsb2svKNmhkTQt5RRv9Y=";
+    hash = "sha256-xSM+EgmYwJBld7jjMzYrsHWN256D13C/250IW+Y0qQk=";
   };
 
   buildAndTestSubdir = "python"; # for pypaInstallHook
@@ -73,5 +74,9 @@ stdenv.mkDerivation (finalAttrs: {
   passthru = {
     pythonModule = python3;
     updateScript = nix-update-script { };
+  };
+
+  meta = {
+    platforms = lib.platforms.linux;
   };
 })

@@ -1,4 +1,5 @@
 {
+  unstableGitUpdater,
   fetchFromGitLab,
   gnused,
   lib,
@@ -7,7 +8,7 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "pine64-alsa-ucm";
-  version = "unstable-2021-12-10";
+  version = "0-unstable-2021-12-14";
 
   src = fetchFromGitLab {
     owner = "pine64-org";
@@ -70,4 +71,6 @@ stdenvNoCC.mkDerivation {
 
     runHook postFixup
   '';
+
+  passthru.updateScript = unstableGitUpdater { };
 }

@@ -6,7 +6,7 @@
 }:
 mkPiExtension {
   pname = "pi-cwd";
-  version = "1.0.0";
+  version = "0-unstable-2026-06-07";
 
   src = fetchFromGitHub {
     owner = "harms-haus";
@@ -20,7 +20,9 @@ mkPiExtension {
 
   dontNpmBuild = true; # package.json defines no build script
 
-  passthru.updateScript = nix-update-script { };
+  passthru.updateScript = nix-update-script {
+    extraArgs = [ "--version=branch" ];
+  };
 
   meta = {
     description = "Change working directory inside the agent tui";

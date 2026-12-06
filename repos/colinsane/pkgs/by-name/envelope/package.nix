@@ -74,7 +74,9 @@ stdenv.mkDerivation (finalAttrs: {
   env.RUSTC_BOOTSTRAP = 1; # fixes 'error[E0554]: `#![feature]` may not be used on the stable release channel'
   # env.LIBSQLITE3_SYS_USE_PKG_CONFIG = 1;  # TODO: use nixos libsqlite instead of pre-packaged one
 
-  passthru.updateScript = nix-update-script { };
+  passthru.updateScript = nix-update-script {
+    extraArgs = [ "--version=branch" ];
+  };
 
   meta = {
     description = "a mobile-first email client for the GNOME ecosystem";

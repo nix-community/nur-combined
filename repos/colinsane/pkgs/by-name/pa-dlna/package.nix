@@ -1,4 +1,5 @@
 {
+  gitUpdater,
   lib,
   fetchFromGitLab,
   libpulseaudio,
@@ -53,6 +54,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   doCheck = true;
   strictDeps = true;
+
+  passthru.updateScript = gitUpdater { };
 
   meta = {
     homepage = "https://pa-dlna.readthedocs.io/en/stable/";

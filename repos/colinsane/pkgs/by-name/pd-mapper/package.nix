@@ -1,4 +1,5 @@
 {
+  gitUpdater,
   fetchFromGitHub,
   lib,
   qrtr,
@@ -21,6 +22,10 @@ stdenv.mkDerivation (finalAttrs: {
     xz
   ];
   installFlags = [ "prefix=$(out)" ];
+
+  passthru.updateScript = gitUpdater {
+    rev-prefix = "v";
+  };
 
   meta = {
     description = "Qualcomm protection-domain mapper";

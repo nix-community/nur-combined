@@ -3,6 +3,7 @@
   buildGoModule,
   fetchFromGitHub,
   lib,
+  nix-update-script,
 }:
 
 buildGoModule (finalAttrs: {
@@ -43,6 +44,10 @@ buildGoModule (finalAttrs: {
     # but since we use buildGoModule, that doesn't go through the Makefile and we have to manually rename.
     mv $out/bin/peerswap-plugin $out/bin/peerswap
   '';
+
+  passthru = {
+    updateScript = nix-update-script { };
+  };
 
   meta = {
     description = "PeerSwap enables Lightning Network nodes to balance their channels by facilitating atomic swaps with direct peers.";

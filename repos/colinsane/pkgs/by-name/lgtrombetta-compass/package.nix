@@ -1,4 +1,5 @@
 {
+  gitUpdater,
   lib,
   desktop-file-utils,
   fetchFromGitLab,
@@ -82,6 +83,10 @@ stdenv.mkDerivation (finalAttrs: {
   doCheck = true;
   doInstallCheck = true;
   strictDeps = true;
+
+  passthru.updateScript = gitUpdater {
+    rev-prefix = "v";
+  };
 
   meta = {
     homepage = "https://gitlab.com/lgtrombetta/compass";

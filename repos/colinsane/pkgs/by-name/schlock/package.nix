@@ -1,4 +1,5 @@
 {
+  unstableGitUpdater,
   lib,
   stdenv,
   cairo,
@@ -24,7 +25,7 @@
 }:
 stdenv.mkDerivation {
   pname = "schlock";
-  version = "unstable-2022-02-02";
+  version = "0-unstable-2022-02-02";
 
   # src = fetchFromGitHub {
   #   owner = "telent";
@@ -169,6 +170,8 @@ stdenv.mkDerivation {
       desktopName = "Lock Screen";
     })
   ];
+
+  passthru.updateScript = unstableGitUpdater { };
 
   meta = {
     description = "Touchscreen locker for Wayland";

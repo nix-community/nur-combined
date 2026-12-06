@@ -10,16 +10,13 @@
 -- `pexec <cmd>` => executes the command, synchronously, parses its output
 
 conky.config = {
-  out_to_wayland = true,
-  out_to_x = false,
+  output_backend = "wayland",
   update_interval = 10,
 
-  alignment = 'middle_middle',
-  own_window_type = 'desktop',
-  -- own_window_argb_value: opacity of the background (0-255)
-  own_window_argb_value = 0,
+  alignment = "middle_middle",
+  own_window_type = "desktop",
   -- own_window_argb_value = 92,
-  -- own_window_colour = '#beebe5',  -- beebe5 matches nixos flake bg color
+  own_window_color = "#00beebe5", -- beebe5 matches nixos flake bg color
 
   -- "border" pads the entire conky window
   -- this can be used to control the extent of the own_window background
@@ -30,28 +27,28 @@ conky.config = {
   -- shades are drop-shadows, outline is the centered version. both apply to text only
   draw_shades = true,
   draw_outline = false,
-  default_shade_color = '#beebe5',
-  default_outline_color = '#beebe5',
+  default_shade_color = "#beebe5",
+  default_outline_color = "#beebe5",
 
-  font = 'sans-serif:size=8',
+  font = "sans-serif:size=8",
   use_xft = true,
 
-  default_color = '#ffffff',
-  color1 = '000000',
-  color2 = '404040',
+  default_color = "#ffffff",
+  color1 = "000000",
+  color2 = "404040",
 }
 
 vars = {
   -- kBps = 'K/s',
-  kBps = 'ᴷᐟˢ',
+  kBps = "ᴷᐟˢ",
   -- percent = '%',
   -- percent = '﹪',
-  percent = '٪',
+  percent = "٪",
   -- percent = '⁒',
   -- percent = '％',
   icon_suffix = nil,
   hour_suffix = nil,
-  minute_suffix = '${font sans-serif:size=14}${color2}⧗',
+  minute_suffix = "${font sans-serif:size=14}${color2}⧗",
 }
 
 bat_args = ""

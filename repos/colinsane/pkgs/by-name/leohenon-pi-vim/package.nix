@@ -6,7 +6,7 @@
 }:
 mkPiExtension {
   pname = "pi-vim";
-  version = "0.1.4-unstable-2026-07-08";
+  version = "0-unstable-2026-07-08";
 
   src = fetchFromGitHub {
     owner = "leohenon";
@@ -20,7 +20,9 @@ mkPiExtension {
 
   dontNpmBuild = true; # package.json defines no build script
 
-  passthru.updateScript = nix-update-script { };
+  passthru.updateScript = nix-update-script {
+    extraArgs = [ "--version=branch" ];
+  };
 
   meta = {
     description = "Vim mode for pi with motions, text objects, and visual mode.";

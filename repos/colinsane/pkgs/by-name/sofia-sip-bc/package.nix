@@ -3,6 +3,7 @@
   stdenv,
   fetchFromGitLab,
   testers,
+  unstableGitUpdater,
   autoreconfHook,
   glib,
   openssl,
@@ -43,8 +44,7 @@ stdenv.mkDerivation (finalAttrs: {
       package = finalAttrs.finalPackage;
       versionCheck = false; # pc version won't match for unstable versions
     };
-    # TODO: enable updateScript?
-    # updateScript = unstableGitUpdater { };
+    updateScript = unstableGitUpdater { };
   };
 
   meta = {

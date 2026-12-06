@@ -1,6 +1,7 @@
 {
   fetchFromGitHub,
   gitUpdater,
+  lib,
   model2vec_rs,
   python3,
   skeletoken,
@@ -8,13 +9,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "model2vec";
-  version = "0.11.0";
+  version = "0.12.1";
 
   src = fetchFromGitHub {
     owner = "MinishLab";
     repo = "model2vec";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-gOAdy0gKVQYVAhkMcHx657Bv/baIh6lqAcJxRF90J50=";
+    hash = "sha256-fhwvbql1EVc8BrdD3ZBXwPHt16/NyNLjfVVxMwdkwpU=";
   };
 
   nativeBuildInputs = [
@@ -87,5 +88,10 @@ stdenv.mkDerivation (finalAttrs: {
     updateScript = gitUpdater {
       rev-prefix = "v";
     };
+  };
+
+  meta = {
+    platforms = lib.platforms.linux;
+    broken = stdenv.hostPlatform.isMusl;
   };
 })

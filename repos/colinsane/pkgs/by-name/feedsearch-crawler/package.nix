@@ -60,7 +60,9 @@ stdenvNoCC.mkDerivation {
   doCheck = true;
   strictDeps = true;
 
-  passthru.updateScript = unstableGitUpdater { };
+  passthru.updateScript = unstableGitUpdater {
+    hardcodeZeroVersion = true;
+  };
 
   meta = {
     homepage = "https://feedsearch.dev";

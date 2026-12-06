@@ -16,6 +16,8 @@ in
   #   "/var/lib/systemd/coredump"  # persist if coredump.conf's `Storage` != `none`
   # ];
 
+  environment.variables.SYSTEMD_PAGERSECURE = "1"; # else journalctl ignores $PAGER
+
   # systemd.coredump.enable = false;  # disable because when system is unstable, coredumpctl can bring it to its knees (saturates I/O)
   systemd.coredump.settings.Coredump = {
     # man 5 coredump.conf

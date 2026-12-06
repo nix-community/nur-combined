@@ -293,7 +293,6 @@ in
             --set-default PI_SKIP_VERSION_CHECK 1
             --run 'export PI_CODING_AGENT_DIR=''${PI_CODING_AGENT_DIR:-$XDG_CONFIG_HOME/pi}'
             --run 'export LLAMA_BASE_URL=''${LLAMA_BASE_URL:-http://${deskoHostname}:11435}'
-            --run 'export NANOGPT_API_KEY=''${NANOGPT_API_KEY:-$(cat "$XDG_CONFIG_HOME/nanogpt/nanogpt_api_key")}'
           )
           makeWrapper() {
             makeShellWrapper "$@" "''${extraMakeWrapperArgs[@]}"

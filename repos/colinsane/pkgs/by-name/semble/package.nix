@@ -24,13 +24,13 @@ in
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "semble";
-  version = "0.8.0";
+  version = "0.9.0";
 
   src = fetchFromGitHub {
     owner = "MinishLab";
     repo = "semble";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-v+GxdALtU+Xi/AcXZ1OlsjsvyKJm55DXGYPZabbbc1g=";
+    hash = "sha256-LRRH3I+aCRIq5qqY1NEExxqgD+Jq3k6D27h5+5x3Y4g=";
   };
 
   nativeBuildInputs = [
@@ -86,5 +86,7 @@ stdenv.mkDerivation (finalAttrs: {
     homepage = "https://github.com/MinishLab/semble";
     maintainers = with lib.maintainers; [ colinsane ];
     mainProgram = "semble";
+    platforms = lib.platforms.linux;
+    broken = model2vec.meta.broken;
   };
 })

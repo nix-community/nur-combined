@@ -12,16 +12,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "kagi-cli";
-  version = "0.24.2";
+  version = "0.24.3";
 
   src = fetchFromGitHub {
     owner = "Microck";
     repo = "kagi-cli";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-urNUxY6E9w3Ms+PXPnaDOoAMuNgqqVbXB/bZm3R4fj4=";
+    hash = "sha256-wbpSLk0+Elno/6mwb5KulawWfDfdCFvrVOWeFjzTOVs=";
   };
 
-  cargoHash = "sha256-g038mwHl2ofptl+21sd2nzMgkzPHKe6kolA5HxvNZqU=";
+  cargoHash = "sha256-phYW0HQraBYkHwCfAA65bVMR347OCl+l16VVQAtECy8=";
 
   nativeBuildInputs = [
     pkg-config
