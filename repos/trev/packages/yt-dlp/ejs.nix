@@ -13,7 +13,7 @@
 
 buildPythonPackage rec {
   pname = "yt-dlp-ejs";
-  version = "0.8.0-unstable-2026-12-05";
+  version = "0.9.0-unstable-2026-12-05";
   pyproject = true;
 
   # needed because setuptools-scm doesn't like the 0-unstable format
