@@ -7,17 +7,20 @@ opensave.overrideAttrs (old: {
     ./recomp-saves.patch
     ./downhill-revived.patch
     ./nurpkgs-games.patch
+    ./offered-game-paths.patch
     ./webkit-gpu-policy.patch
     ./disable-update-check.patch
   ];
 
   # The upstream suite is the long-running daemon/e2e suite the base package
-  # excludes. Run only the scanner tests here: they cover the added presets
-  # and need neither a desktop nor network access.
+  # excludes. Run the scanner tests and the offered-game path regression here:
+  # they exercise the added presets and the patched HTTP entry point without a
+  # desktop or network access.
   doCheck = true;
   checkPhase = ''
     runHook preCheck
     go test ./internal/presets
+    go test ./internal/api -run 'TestOfferedGameSuggestionUsesCurrentHomeAndCreatesFolder|TestPathUnderHomeRecognisesPeerPlatforms'
     runHook postCheck
   '';
 

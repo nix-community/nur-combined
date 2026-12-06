@@ -1,26 +1,48 @@
-# Native RyGT on Linux
+# Native RyGT on Linux and macOS
 
-`nix build .#rygt` builds the relinker, Qt frontend and base Ryty runtime
-libraries for x86-64 Linux. The relinker uses the Nix toolchain's dynamic
-loader by default.
+`nix build .#rygt` builds the relinker and Qt frontend for Linux or macOS, plus
+the base Ryty runtime libraries on x86-64 Linux. Linux installs the GUI under
+`$out/bin`; Darwin installs a `ryty-gui.app` under `$out/Applications` and
+exposes its executable through `$out/bin/ryty-gui`. The relinker uses the Nix
+toolchain's Linux dynamic loader by default.
 
-The repo's `gt7` package contains PS5 PKGs for PPSA01317. For native conversion,
-start with the decrypted `eboot.bin` from your own PS5 dump. Keep
-`sce_module` beside the input so Ryty can process the game's modules.
+The guest runtime keeps the PlayStation x86-64 ABI, including 16-byte `long
+double`, so arm64 Darwin builds intentionally omit it. The x86-64 Darwin package
+builds the converter, GUI and GT7's Mach-O supplemental library; the full base
+guest runtime still needs its Windows memory and exception paths ported.
 
-Run these commands from a fresh writable directory:
+The repo's `gt7-ps4` package is the public magnet for the 116.3 GB CUSA24769
+1.71 PKG set, and `gt7-ps5` contains PS5 PKGs for PPSA01317. These packages
+materialize package files, not a directly runnable dump. For native conversion,
+start with the decrypted `eboot.bin` and `sce_module` folder from your own
+dump. Keep `app0/CUSA24769` beside the converted output when the game needs its
+data and modules.
+
+On x86-64 Linux, run these commands from a fresh writable directory:
 
 ```sh
 rygt=$(nix build .#rygt --no-link --print-out-paths)
 mkdir libs
 cp --no-preserve=mode "$rygt"/lib/rygt/*.prx libs/
-"$rygt/bin/ryty" --target linux --ps5 --verify /path/to/dump/eboot.bin ./gt7.elf
+"$rygt/bin/ryty" --target linux --ps4 --app0 app0/CUSA24769 \
+  --verify /path/to/dump/eboot.bin ./GT7
 ```
 
 Add `--dry-run` to check conversion without writing a port. On Intel hosts,
 add `--to-intel` to lower supported AMD-only instructions.
 
-The build checks the Linux ELF output and exercises the installed PRX socket
-bridge. GT7 boot with the base Ryty Vulkan renderer remains unverified. The
-GT-specific shadGT integration targets the PS4 title and still needs Linux
-implementations for its Win32 memory, exception and media paths.
+On macOS, switch to `--target macos`. The converter emits an x86-64 Mach-O image.
+On Intel Macs use `nix build .#legacyPackages.x86_64-darwin.rygt`; on Apple
+Silicon use the native arm64 tool build and run the converted x86-64 game under
+Rosetta once the guest runtime port is complete.
+
+x86-64 POSIX builds also install GT7's supplemental
+`libs/libSceTextToSpeech.prx`. It exports all 31 NIDs GT7 imports and forwards
+the SSL and video-recording calls to the loaded Ryty modules through `dlopen`
+and `dlsym`, without the Windows import table used by upstream's PE build.
+
+On x86-64, the build checks the GT7 supplemental library's real NID exports and
+forwarding behavior. x86-64 Linux also checks the installed PRX socket bridge.
+GT7 boot with the base Ryty Vulkan renderer remains unverified. The GT-specific
+shadGT renderer remains a Windows build; its Linux and macOS memory, exception,
+and media paths still need native implementations.

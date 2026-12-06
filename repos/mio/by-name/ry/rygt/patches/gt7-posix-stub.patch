@@ -1,0 +1,29 @@
+diff --git a/core/libs/CMakeLists.txt b/core/libs/CMakeLists.txt
+--- a/core/libs/CMakeLists.txt
++++ b/core/libs/CMakeLists.txt
+@@ -162,6 +162,25 @@
+ 
+ add_custom_target(libs DEPENDS ${PATCHED_OUTPUTS})
+ 
++# GT7 loads libSceTextToSpeech for a handful of exports that forward into libSceSsl and
++# libSceVideoRecordingP. These stubs use the POSIX loader directly instead of Windows import tables.
++if(RYGT_GT7_STUB_SOURCE_DIR)
++    if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
++        add_library(libSceTextToSpeech SHARED EXCLUDE_FROM_ALL
++                ${RYGT_GT7_STUB_SOURCE_DIR}/gt7-stubs-posix.c
++                ${RYGT_GT7_STUB_SOURCE_DIR}/gt7-stubs-posix-x86_64.S)
++        set_target_properties(libSceTextToSpeech PROPERTIES
++                C_STANDARD 11
++                PREFIX ""
++                SUFFIX .prx
++                LIBRARY_OUTPUT_DIRECTORY ${PATCHED_DIR})
++        target_link_libraries(libSceTextToSpeech PRIVATE ${CMAKE_DL_LIBS})
++        add_dependencies(libs libSceTextToSpeech)
++    else()
++        message(WARNING "GT7 POSIX stubs are x86-64 only; skipping libSceTextToSpeech")
++    endif()
++endif()
++
+ # FEAT-GTS-261: placeholders for PS4 libraries the game loads but RyGTS does not implement.
+ set(RYTY_PLACEHOLDER_OUTPUT ${PATCHED_DIR})
+ add_subdirectory(placeholders ${CMAKE_CURRENT_BINARY_DIR}/placeholders)

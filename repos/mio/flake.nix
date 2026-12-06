@@ -69,14 +69,28 @@
       windowsPackages = {
         notepad-plus-plus = import ./windows.nix { inherit nova-nix-src; };
       };
-      legacyPackages = forAllSystems (
-        system:
-        import ./default.nix {
-          pkgs = pkgsFor system;
-          inherit inputs;
-          on-nur-search = false;
-        }
-      );
+      legacyPackages =
+        forAllSystems (
+          system:
+          import ./default.nix {
+            pkgs = pkgsFor system;
+            inherit inputs;
+            on-nur-search = false;
+          }
+        )
+        // {
+          # nixpkgs 26.11 dropped x86_64-darwin, but RyGT's guest ABI is x86-64.
+          x86_64-darwin = import ./default.nix {
+            pkgs = import kytyps5-nixpkgs.outPath {
+              system = "x86_64-darwin";
+              config.allowUnfree = true;
+              config.android_sdk.accept_license = true;
+              config.permittedInsecurePackages = [ "python-2.7.18" ];
+            };
+            inherit inputs;
+            on-nur-search = false;
+          };
+        };
       packages = forAllSystems packagesFor;
       nixosModules = import ./modules;
       homeModules = import ./home-modules;

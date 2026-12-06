@@ -1,6 +1,6 @@
 --- a/internal/presets/recomp_games.go
 +++ b/internal/presets/recomp_games.go
-@@ -102,0 +103,8 @@
+@@ -103,0 +104,8 @@
 +	{
 +		ID:   "recomp-downhill-revived",
 +		Name: "Downhill Revived",

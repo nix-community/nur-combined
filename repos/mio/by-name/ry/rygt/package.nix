@@ -18,9 +18,30 @@
 }:
 
 let
+  system = stdenv.hostPlatform.system;
+  isDarwin = stdenv.hostPlatform.isDarwin;
+  isLinux = stdenv.hostPlatform.isLinux;
+  isX86_64 = system == "x86_64-darwin" || system == "x86_64-linux";
+  buildRuntimeLibs = system == "x86_64-linux";
+  ffmpegPackage =
+    {
+      aarch64-darwin = {
+        file = "ffmpeg-macos-arm64.zip";
+        hash = "sha256-jjjCteYjbNXicTK9oPL0YXj+Jnd58xjGTAqzLiBPC/E=";
+      };
+      x86_64-darwin = {
+        file = "ffmpeg-macos-x64.zip";
+        hash = "sha256-3LHWD3Df1TK8qGHhm/S1ZfSZBU1x5oLIdyhXngdifbs=";
+      };
+      x86_64-linux = {
+        file = "ffmpeg-linux-x64.zip";
+        hash = "sha256-MX8Rifr6CvFFkm0IAmJPNGzLb8FG5HJJUKO/l0zegko=";
+      };
+    }
+    .${system};
   ffmpegPrebuilt = fetchzip {
-    url = "https://github.com/KytyPS5/ext-ffmpeg-core/releases/download/9ac4cfd195f1/ffmpeg-linux-x64.zip";
-    hash = "sha256-MX8Rifr6CvFFkm0IAmJPNGzLb8FG5HJJUKO/l0zegko=";
+    url = "https://github.com/KytyPS5/ext-ffmpeg-core/releases/download/9ac4cfd195f1/${ffmpegPackage.file}";
+    inherit (ffmpegPackage) hash;
     stripRoot = false;
   };
 in
@@ -37,13 +58,17 @@ stdenv.mkDerivation {
   };
 
   patches = [
+    ./patches/cmake-languages.patch
+  ]
+  ++ lib.optionals buildRuntimeLibs [ ./patches/gt7-posix-stub.patch ]
+  ++ lib.optionals isLinux [
     ./patches/linux-dynamic-linking.patch
     ./patches/linux-socket.patch
     ./patches/linux-runtime.patch
     ./patches/linux-prx-runpath.patch
   ];
 
-  postPatch = ''
+  postPatch = lib.optionalString isLinux ''
     substituteInPlace core/relinker/cli/include/Cli.hpp \
       --replace-fail /lib64/ld-linux-x86-64.so.2 '${stdenv.cc.bintools.dynamicLinker}'
   '';
@@ -54,13 +79,15 @@ stdenv.mkDerivation {
     pkg-config
     git
     python3
-    patchelf
     qt6.wrapQtAppsHook
-  ];
+  ]
+  ++ lib.optionals isLinux [ patchelf ];
 
   buildInputs = [
     qt6.qtbase
     vulkan-loader
+  ]
+  ++ lib.optionals isLinux [
     alsa-lib
     libx11
     libxext
@@ -69,29 +96,53 @@ stdenv.mkDerivation {
 
   cmakeFlags = [
     "-DCMAKE_BUILD_RPATH_USE_ORIGIN=ON"
-    "-DSDL_ALSA_SHARED=OFF"
-    "-DSDL_X11_SHARED=OFF"
     "-DRTY_BUILD_GUI=ON"
     "-DBUILD_TESTING=OFF"
     "-DRTY_ENABLE_LTO=OFF"
     "-DFFMPEG_PREBUILT_DIR=${ffmpegPrebuilt}"
+  ]
+  ++ lib.optionals buildRuntimeLibs [ "-DRYGT_GT7_STUB_SOURCE_DIR=${./gt7}" ]
+  ++ lib.optionals isLinux [
+    "-DSDL_ALSA_SHARED=OFF"
+    "-DSDL_X11_SHARED=OFF"
   ];
+
+  # The upstream Darwin build uses macdeployqt for the app bundle. Wrapping the
+  # bundled frameworks again turns Qt dylibs into executables and breaks launch.
+  dontWrapQtApps = isDarwin;
 
   ninjaFlags = [
     "ryty"
     "ryty-gui"
-    "libs"
-  ];
+  ]
+  ++ lib.optionals buildRuntimeLibs [ "libs" ];
+
+  postBuild = lib.optionalString (isDarwin && isX86_64) ''
+    $CC -dynamiclib -fPIC -o libSceTextToSpeech.prx \
+      ${./gt7/gt7-stubs-posix.c} ${./gt7/gt7-stubs-posix-x86_64.S}
+  '';
 
   installPhase = ''
     runHook preInstall
     install -Dm755 core/relinker/ryty $out/bin/ryty
-    install -Dm755 app/gui/ryty-gui $out/bin/ryty-gui
-    install -Dm755 -t "$out/lib/rygt" core/libs/libs/*.prx
+    ${lib.optionalString buildRuntimeLibs ''
+      install -Dm755 -t "$out/lib/rygt" core/libs/libs/*.prx
+    ''}
+    ${lib.optionalString (isDarwin && isX86_64) ''
+      install -Dm755 -t "$out/lib/rygt" libSceTextToSpeech.prx
+    ''}
+    ${lib.optionalString isDarwin ''
+      mkdir -p "$out/Applications" "$out/bin"
+      cp -R app/gui/ryty-gui.app "$out/Applications/"
+      ln -s "$out/Applications/ryty-gui.app/Contents/MacOS/ryty-gui" "$out/bin/ryty-gui"
+    ''}
+    ${lib.optionalString isLinux ''
+      install -Dm755 app/gui/ryty-gui $out/bin/ryty-gui
+    ''}
     runHook postInstall
   '';
 
-  postFixup = ''
+  postFixup = lib.optionalString buildRuntimeLibs ''
     # SDL loads Vulkan by soname at runtime.
     patchelf --add-rpath "${lib.getLib vulkan-loader}/lib" "$out/lib/rygt/libSceAgcDriver.prx"
   '';
@@ -101,9 +152,25 @@ stdenv.mkDerivation {
     runHook preInstallCheck
     export PYTHONPATH="$PWD/../core/relinker/tests"
     python -c 'from pathlib import Path; from ElfFixture import make_elf; Path("fixture.elf").write_bytes(make_elf("test_nid"))'
-    "$out/bin/ryty" --target linux --ps5 --skip-syscall-check --skip-sce-module --verify fixture.elf ported.elf
-    readelf -lW ported.elf | grep -F '${stdenv.cc.bintools.dynamicLinker}'
-    python ${./test-linux-runtime.py} "$out/lib/rygt"
+    ${lib.optionalString isLinux ''
+      "$out/bin/ryty" --target linux --ps5 --skip-syscall-check --skip-sce-module --verify fixture.elf ported.elf
+      readelf -lW ported.elf | grep -F '${stdenv.cc.bintools.dynamicLinker}'
+    ''}
+    ${lib.optionalString isDarwin ''
+      "$out/bin/ryty" --target macos --ps5 --skip-syscall-check --skip-sce-module --verify fixture.elf ported
+      test -e ported
+    ''}
+    ${lib.optionalString isX86_64 ''
+      export LD_LIBRARY_PATH="$PWD''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export DYLD_LIBRARY_PATH="$PWD''${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+      $CC ${lib.optionalString isDarwin "-dynamiclib"} ${lib.optionalString isLinux "-shared"} -fPIC \
+        -o libSceSsl.prx ${./gt7/gt7-test-forward-target.c}
+      cp libSceSsl.prx libSceVideoRecordingP.prx
+      python ${./gt7/test-gt7-stubs.py} "$out/lib/rygt"
+    ''}
+    ${lib.optionalString buildRuntimeLibs ''
+      python ${./test-linux-runtime.py} "$out/lib/rygt"
+    ''}
     runHook postInstallCheck
   '';
 
@@ -112,6 +179,10 @@ stdenv.mkDerivation {
     homepage = "https://github.com/RyGT-Team/RyGT";
     license = lib.licenses.gpl2Only;
     mainProgram = "ryty-gui";
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "aarch64-darwin"
+      "x86_64-darwin"
+      "x86_64-linux"
+    ];
   };
 }

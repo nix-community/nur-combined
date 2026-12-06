@@ -1,0 +1,348 @@
+diff --git a/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte b/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte
+index a69986e..96207e5 100644
+--- a/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte
++++ b/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte
+@@ -9,11 +9,22 @@
+   import { gameList, toast } from '../../lib/stores.js';
+   import { withUndo, hiddenKeys } from '../../lib/undo.js';
+   import { api, native } from '../../lib/api.js';
++  import FolderOpen from 'lucide-svelte/icons/folder-open';
++  import Check from 'lucide-svelte/icons/check';
+ 
+   let offeredGames = [];
++  let pathDrafts = {};
+   async function load() {
+     try {
+-      offeredGames = (await api.get('/api/offered-games')) ?? [];
++      const loaded = (await api.get('/api/offered-games')) ?? [];
++      const drafts = {};
++      for (const offer of loaded) {
++        drafts[offer.gameId] = Object.prototype.hasOwnProperty.call(pathDrafts, offer.gameId)
++          ? pathDrafts[offer.gameId]
++          : offer.suggestedPath ?? '';
++      }
++      pathDrafts = drafts;
++      offeredGames = loaded;
+     } catch {
+       offeredGames = [];
+     }
+@@ -23,11 +34,20 @@
+   // statement is the initial load.
+   $: if ($gameList) load();
+ 
+-  async function place(offer) {
++  async function choosePath(offer) {
+     const dir = await native.selectDirectory(`Folder for "${offer.name}" on this device`);
+     if (!dir) return;
++    pathDrafts = { ...pathDrafts, [offer.gameId]: dir };
++  }
++
++  async function place(offer) {
++    const path = String(pathDrafts[offer.gameId] ?? '').trim();
++    if (!path) {
++      toast('Enter a path or choose a folder first', 'error');
++      return;
++    }
+     try {
+-      await api.post(`/api/offered-games/${offer.gameId}/place`, { path: dir });
++      await api.post(`/api/offered-games/${offer.gameId}/place`, { path });
+       toast(`${offer.name} is now tracked here`, 'success');
+       await load();
+     } catch (e) {
+@@ -65,9 +85,23 @@
+             Kept at <code>{offer.peerPath}</code> on the other device.
+           </span>
+         </div>
+-        <div class="actions">
+-          <button class="btn primary" on:click={() => place(offer)}>Choose folder…</button>
+-          <button class="btn" on:click={() => decline(offer)}>Decline</button>
++        <div class="place">
++          <div class="path-row">
++            <input
++              aria-label={`Path for ${offer.name} on this device`}
++              placeholder="Path on this device"
++              value={pathDrafts[offer.gameId] ?? ''}
++              on:input={(e) => (pathDrafts = { ...pathDrafts, [offer.gameId]: e.currentTarget.value })}
++              on:keydown={(e) => e.key === 'Enter' && place(offer)}
++            />
++            <button class="btn small" on:click={() => choosePath(offer)}>
++              <FolderOpen size={14} />Choose folder…
++            </button>
++          </div>
++          <div class="actions">
++            <button class="btn small primary" on:click={() => place(offer)}><Check size={14} />Use path</button>
++            <button class="btn small" on:click={() => decline(offer)}>Decline</button>
++          </div>
+         </div>
+       </div>
+     {/each}
+@@ -90,6 +124,7 @@
+     display: flex;
+     align-items: center;
+     justify-content: space-between;
++    flex-wrap: wrap;
+     gap: 12px;
+     padding: 10px 0;
+     border-top: 1px solid var(--border);
+@@ -105,7 +140,31 @@
+   }
+   .actions {
+     display: flex;
++    justify-content: flex-end;
+     gap: 8px;
+     flex-shrink: 0;
+   }
++  .place {
++    display: flex;
++    flex-direction: column;
++    gap: 8px;
++    flex: 1 1 360px;
++    min-width: 0;
++  }
++  .path-row {
++    width: 100%;
++  }
++  .path-row input {
++    padding: 7px 10px;
++    background: var(--bg);
++    border: 1px solid var(--border-strong);
++    border-radius: 8px;
++    color: var(--text);
++    font: inherit;
++    font-size: 0.82rem;
++    outline: none;
++  }
++  .path-row input:focus {
++    border-color: var(--accent);
++  }
+ </style>
+diff --git a/internal/api/offered_games_local_path_test.go b/internal/api/offered_games_local_path_test.go
+new file mode 100644
+index 0000000..301f763
+--- /dev/null
++++ b/internal/api/offered_games_local_path_test.go
+@@ -0,0 +1,88 @@
++package api
++
++import (
++	"encoding/json"
++	"net/http"
++	"os"
++	"path/filepath"
++	"runtime"
++	"testing"
++
++	"github.com/opensave/opensave/internal/store"
++)
++
++func TestOfferedGameSuggestionUsesCurrentHomeAndCreatesFolder(t *testing.T) {
++	home := t.TempDir()
++	setHome(t, home)
++	ts := startTestServer(t)
++
++	peerPath := `C:\Users\alice\Saved Games\Skate 3`
++	if runtime.GOOS != "windows" {
++		peerPath = "/Users/alice/Library/Application Support/Skate 3"
++	}
++	if err := ts.daemon.Store.RecordOfferedGame(store.OfferedGame{
++		GameID: "skate-3", PeerID: "peer-1", Name: "Skate 3", PeerPath: peerPath,
++	}); err != nil {
++		t.Fatal(err)
++	}
++
++	resp, err := http.Get(ts.base + "/api/offered-games")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer resp.Body.Close()
++	var offers []struct {
++		GameID        string `json:"gameId"`
++		SuggestedPath string `json:"suggestedPath"`
++	}
++	if err := json.NewDecoder(resp.Body).Decode(&offers); err != nil {
++		t.Fatal(err)
++	}
++	if resp.StatusCode != http.StatusOK || len(offers) != 1 {
++		t.Fatalf("offered games status = %d, offers = %+v", resp.StatusCode, offers)
++	}
++
++	wantPath := filepath.Join(home, "Saved Games", "Skate 3")
++	if runtime.GOOS != "windows" {
++		wantPath = filepath.Join(home, "Library", "Application Support", "Skate 3")
++	}
++	if offers[0].SuggestedPath != wantPath {
++		t.Fatalf("suggestedPath = %q, want %q", offers[0].SuggestedPath, wantPath)
++	}
++	if _, err := os.Stat(wantPath); !os.IsNotExist(err) {
++		t.Fatalf("suggested folder already exists before placing: %v", err)
++	}
++
++	placed, _ := ts.do(t, http.MethodPost, "/api/offered-games/skate-3/place", map[string]string{
++		"path": offers[0].SuggestedPath,
++	})
++	if placed.StatusCode != http.StatusOK {
++		t.Fatalf("place returned %d", placed.StatusCode)
++	}
++	if info, err := os.Stat(wantPath); err != nil || !info.IsDir() {
++		t.Fatalf("placed save folder %q was not created: %v", wantPath, err)
++	}
++}
++
++func TestPathUnderHomeRecognisesPeerPlatforms(t *testing.T) {
++	home := "/current/home"
++	for _, tc := range []struct {
++		name string
++		peer string
++		want string
++	}{
++		{"linux", "/home/alice/.local/share/game/saves", filepath.Join(home, ".local/share/game/saves")},
++		{"macos", "/Users/alice/Library/Application Support/game", filepath.Join(home, "Library/Application Support/game")},
++		{"windows", `C:\Users\alice\AppData\Roaming\game`, filepath.Join(home, "AppData/Roaming/game")},
++		{"fedora", "/var/home/alice/.local/share/game", filepath.Join(home, ".local/share/game")},
++		{"not a home", "/mnt/games/saves", ""},
++		{"home only", "/home/alice", ""},
++		{"escaping home", "/home/alice/../../etc", ""},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			if got := pathUnderHome(tc.peer, home); got != tc.want {
++				t.Fatalf("pathUnderHome(%q) = %q, want %q", tc.peer, got, tc.want)
++			}
++		})
++	}
++}
+diff --git a/internal/api/routes_offered_games.go b/internal/api/routes_offered_games.go
+index a950d48..1695f1c 100644
+--- a/internal/api/routes_offered_games.go
++++ b/internal/api/routes_offered_games.go
+@@ -1,7 +1,10 @@
+ package api
+ 
+ import (
++	"errors"
+ 	"net/http"
++	"os"
++	"path/filepath"
+ 	"strings"
+ 
+ 	"github.com/go-chi/chi/v5"
+@@ -22,11 +25,75 @@ func (s *Server) handleListOfferedGames(w http.ResponseWriter, r *http.Request)
+ 		return
+ 	}
+ 	// A slice rather than nil, so the UI gets [] and not null.
+-	out := make([]store.OfferedGame, 0, len(offers))
+-	out = append(out, offers...)
++	out := make([]offeredGameResponse, 0, len(offers))
++	for _, offer := range offers {
++		out = append(out, offeredGameResponse{
++			OfferedGame:   offer,
++			SuggestedPath: pathUnderCurrentHome(offer.PeerPath),
++		})
++	}
+ 	writeJSON(w, http.StatusOK, out)
+ }
+ 
++type offeredGameResponse struct {
++	store.OfferedGame
++	SuggestedPath string `json:"suggestedPath,omitempty"`
++}
++
++// pathUnderCurrentHome makes the peer's save location useful on this machine
++// while keeping its directory layout. The peer's home is identifiable from
++// its own platform conventions (/home/x, /Users/x, or C:\Users\x); replacing
++// only that prefix avoids inventing a location when the peer path is outside
++// a known home directory.
++func pathUnderCurrentHome(peerPath string) string {
++	home, err := os.UserHomeDir()
++	if err != nil || home == "" {
++		return ""
++	}
++	return pathUnderHome(peerPath, home)
++}
++
++func pathUnderHome(peerPath, home string) string {
++	parts, ok := pathAfterRemoteHome(peerPath)
++	if !ok || len(parts) == 0 {
++		return ""
++	}
++	for _, part := range parts {
++		if part == "" || part == "." || part == ".." {
++			return ""
++		}
++	}
++	return filepath.Clean(filepath.Join(append([]string{home}, parts...)...))
++}
++
++func pathAfterRemoteHome(peerPath string) ([]string, bool) {
++	p := strings.ReplaceAll(strings.TrimSpace(peerPath), `\`, "/")
++	p = strings.Trim(p, "/")
++	if p == "" {
++		return nil, false
++	}
++	parts := strings.Split(p, "/")
++	if len(parts) > 0 && parts[0] == "~" {
++		return parts[1:], len(parts) > 1
++	}
++
++	home := -1
++	switch {
++	case len(parts) >= 3 && strings.EqualFold(parts[0], "home"):
++		home = 2
++	case len(parts) >= 4 && strings.EqualFold(parts[0], "var") && strings.EqualFold(parts[1], "home"):
++		home = 3
++	case len(parts) >= 3 && strings.EqualFold(parts[0], "Users"):
++		home = 2
++	case len(parts) >= 4 && strings.HasSuffix(parts[0], ":") && strings.EqualFold(parts[1], "Users"):
++		home = 3
++	}
++	if home < 0 || home >= len(parts) {
++		return nil, false
++	}
++	return parts[home:], true
++}
++
+ // handlePlaceOfferedGame turns an offer into a tracked game at a folder the
+ // user chose.
+ //
+@@ -48,7 +115,8 @@ func (s *Server) handlePlaceOfferedGame(w http.ResponseWriter, r *http.Request)
+ 		writeError(w, http.StatusBadRequest, err.Error())
+ 		return
+ 	}
+-	if strings.TrimSpace(body.Path) == "" {
++	rawPath := strings.TrimSpace(body.Path)
++	if rawPath == "" {
+ 		writeError(w, http.StatusBadRequest, "choose a folder for this game")
+ 		return
+ 	}
+@@ -66,10 +134,31 @@ func (s *Server) handlePlaceOfferedGame(w http.ResponseWriter, r *http.Request)
+ 	}
+ 	offer := offers[0]
+ 
++	// An offer often arrives from a machine with the same game installed at a
++	// different home path. The UI supplies that path with this machine's home
++	// substituted; creating it here lets a peer's saves be restored into a
++	// fresh folder without making the person create it outside the app first.
++	// Shape validation happens before creation, so this never turns a profile
++	// root or OpenSave's data directory into a save target.
++	savePath, err := s.Daemon.CheckRestoreTarget(rawPath)
++	if err != nil {
++		writeError(w, http.StatusBadRequest, err.Error())
++		return
++	}
++	if _, err := os.Stat(savePath); errors.Is(err, os.ErrNotExist) {
++		if err := os.MkdirAll(savePath, 0o777); err != nil {
++			writeError(w, http.StatusBadRequest, err.Error())
++			return
++		}
++	} else if err != nil {
++		writeError(w, http.StatusBadRequest, err.Error())
++		return
++	}
++
+ 	game, err := s.Daemon.TrackGame(store.Game{
+ 		ID:       offer.GameID,
+ 		Name:     offer.Name,
+-		SavePath: body.Path,
++		SavePath: savePath,
+ 		AppID:    offer.AppID,
+ 		CoverURL: offer.CoverURL,
+ 	})
