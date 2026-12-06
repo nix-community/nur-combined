@@ -125,6 +125,11 @@ rec {
 
   ### Theme sets
   theme = rec {
+    ### Lets ci.nix/NUR descend into the set (otherwise only top-level
+    ### derivations are built/cached, see ci.nix flattenPkgs)
+    recurseForDerivations = true;
+
+    aosp-cursors = callPackage ./theme/aosp-cursors { };
     marble-shell-filled = callPackage ./theme/marble-shell-filled { };
 
   };
