@@ -20,13 +20,13 @@
 
 let
   pname = "vidbee";
-  version = "2.5.0";
+  version = "2.6.0";
 
   baseSrc = fetchFromGitHub {
     owner = "nexmoe";
     repo = "VidBee";
     tag = "v${version}";
-    hash = "sha256-4EyXrXr8yrDk3NmI+2K+kpLlppnqfV/x2ZaL6SwOgBU=";
+    hash = "sha256-SeC61fWdCSaqKc6ToAXkXJxfvfaQwnU6DMfM6pQo8zU=";
   };
 
   # Replace the upstream manifest and lockfile with the Nix-maintained versions.
@@ -37,6 +37,7 @@ let
 
     cp ${./package.json} "$out/package.json"
     cp ${./pnpm-lock.yaml} "$out/pnpm-lock.yaml"
+    cp ${./desktop-package.json} "$out/apps/desktop/package.json"
   '';
 
   # Provide the GCC runtime libraries required by patched native addons.
@@ -55,7 +56,7 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
 
     pnpm = pnpm_11;
-    hash = "sha256-Kub5A+vHDWCiGDjM+PQz/P3xZOiLRMiqWXwflCSzJe0=";
+    hash = "sha256-rK4hUScJdkukGsxhmTyR+wZvElqR/S0eD7Kric5ALK4=";
     fetcherVersion = 4;
   };
 
@@ -237,7 +238,7 @@ stdenv.mkDerivation (finalAttrs: {
       --set-rpath "${nativeRuntimePath}" \
       "$better_sqlite3_binding"
 
-    # Patch sherpa-onnx and its bundled shared libraries.
+    # Patch sherpa-onnx and its bundled shared libraries when present.
     sherpa_node="$(
       find "$out/lib/vidbee/app/node_modules" \
         -type f \
@@ -246,27 +247,34 @@ stdenv.mkDerivation (finalAttrs: {
     )"
 
     if test -z "$sherpa_node"; then
-      echo "error: sherpa-onnx native addon was not found"
-      exit 1
-    fi
-
-    sherpa_dir="$(dirname "$sherpa_node")"
-
-    patchelf \
-      --set-rpath "\$ORIGIN:${nativeRuntimePath}" \
-      "$sherpa_node"
-
-    for sherpa_library in \
-      "$sherpa_dir/libsherpa-onnx-c-api.so" \
-      "$sherpa_dir/libsherpa-onnx-cxx-api.so" \
-      "$sherpa_dir/libonnxruntime.so"
-    do
-      if test -f "$sherpa_library"; then
-        patchelf \
-          --set-rpath "\$ORIGIN:${nativeRuntimePath}" \
-          "$sherpa_library"
+      if test -d "$out/lib/vidbee/app/node_modules/sherpa-onnx-node"; then
+        echo "error: sherpa-onnx-node is installed but its native addon was not found"
+        find "$out/lib/vidbee/app/node_modules" \
+          -maxdepth 3 \
+          -name 'sherpa-onnx*' \
+          -print 2>/dev/null || true
+        exit 1
       fi
-    done
+      echo "sherpa-onnx-node is not installed; skipping native addon patching."
+    else
+      sherpa_dir="$(dirname "$sherpa_node")"
+
+      patchelf \
+        --set-rpath "\$ORIGIN:${nativeRuntimePath}" \
+        "$sherpa_node"
+
+      for sherpa_library in \
+        "$sherpa_dir/libsherpa-onnx-c-api.so" \
+        "$sherpa_dir/libsherpa-onnx-cxx-api.so" \
+        "$sherpa_dir/libonnxruntime.so"
+      do
+        if test -f "$sherpa_library"; then
+          patchelf \
+            --set-rpath "\$ORIGIN:${nativeRuntimePath}" \
+            "$sherpa_library"
+        fi
+      done
+    fi
   '';
 
   installCheckPhase = ''

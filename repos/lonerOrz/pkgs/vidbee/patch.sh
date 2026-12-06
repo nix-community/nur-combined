@@ -54,6 +54,44 @@ echo "Updating dependencies..."
 
 run_pnpm add -w @sentry/browser
 
+# Upstream v2.6.0 stopped declaring the sherpa-onnx platform packages as
+# optionalDependencies of apps/desktop, so pnpm no longer installs the
+# matching native addon and the Nix build's addon check fails. Restore the
+# declarations from what the lockfile already resolved, so version and
+# platform bumps upstream carry over without editing this script.
+sherpa_platforms="$(
+  grep -oP '^      sherpa-onnx-\K[a-z0-9-]+(?=: [0-9])' \
+    pnpm-lock.yaml \
+    | sort -u
+)"
+
+sherpa_version="$(
+  grep -oP '^      sherpa-onnx-[a-z0-9-]+: \K[0-9.]+' \
+    pnpm-lock.yaml \
+    | head -n1
+)"
+
+if [[ -n "$sherpa_version" && -n "$sherpa_platforms" ]]; then
+  echo "Restoring sherpa-onnx ${sherpa_version} platform optional dependencies..."
+
+  SHERPA_VERSION="$sherpa_version" \
+    SHERPA_PLATFORMS="$sherpa_platforms" \
+    node -e '
+    const fs = require("fs");
+    const file = "apps/desktop/package.json";
+    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+    pkg.optionalDependencies ??= {};
+    for (const platform of process.env.SHERPA_PLATFORMS.split("\n")) {
+      if (platform) {
+        pkg.optionalDependencies["sherpa-onnx-" + platform] = process.env.SHERPA_VERSION;
+      }
+    }
+    fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
+  '
+else
+  echo "sherpa-onnx not present in the lockfile; skipping optional dependency restore."
+fi
+
 echo "Regenerating lockfile..."
 
 run_pnpm install \
@@ -85,5 +123,6 @@ echo "better-sqlite3 resolved to $resolved_version"
 
 cp package.json "$script_dir/package.json"
 cp pnpm-lock.yaml "$script_dir/pnpm-lock.yaml"
+cp apps/desktop/package.json "$script_dir/desktop-package.json"
 
-echo "Updated package.json and pnpm-lock.yaml."
+echo "Updated package.json, pnpm-lock.yaml and desktop-package.json."

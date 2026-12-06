@@ -97,6 +97,7 @@ writeShellApplication {
 
     # 由各包 update/patch 脚本生成或复制的产物，格式归生成器所有
     EXCLUDES=(
+      "pkgs/vidbee/desktop-package.json"
       "pkgs/vidbee/pnpm-lock.yaml"
       "pkgs/vidbee/package.json"
       "pkgs/gemini-cli-bin/package-lock.json"
