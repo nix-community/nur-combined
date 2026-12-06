@@ -12,12 +12,12 @@
 }:
 
 let
-  version = "0.47.0";
+  version = "0.48.0";
   src = fetchFromGitHub {
     owner = "wrvsrx";
     repo = "plumb";
     tag = version;
-    hash = "sha256-mPSy//qGpAbsaI5e+N+9y3gYMS4Ja6Ly16FBoKebvUY=";
+    hash = "sha256-jbdzT7nru+eFZpcY3yGYdgdL0DkdZTbyCv+L/4h6yug=";
   };
 
   generatedSource = stdenvNoCC.mkDerivation {
@@ -67,7 +67,7 @@ rustPlatform.buildRustPackage {
   pname = "plumb";
   inherit version src;
 
-  cargoHash = "sha256-kVwggsIsFpCsLTQlQqI7JgpQYybl9yoOX3qPQdPrl00=";
+  cargoHash = "sha256-S3Up6rmbSo8yDNmBmZmEBC0aL7CPYDvyEYB6L9oI6b4=";
 
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [ sqlite ];
