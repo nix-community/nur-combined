@@ -453,11 +453,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-lxF/B4UHV7JmkObf5yanSonq6d/q54f+CF0SdkYJ0eM=",
+            "sha256": "sha256-pFFI9y4eLKX/g7b9b73WkwfrVxxGDlwct+gM5rKKi0k=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-darwin-x64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.6/omp-darwin-x64"
         },
-        "version": "v19.4.4"
+        "version": "v19.4.6"
     },
     "oh-my-pi-bin-amd64-linux": {
         "cargoLock": null,
@@ -468,11 +468,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-TdCplgbevbDMO/N0WD72hyFs+XeDfQbG08yZjOVQ+fY=",
+            "sha256": "sha256-s/qeC5ipRx2ljYLgiq2mGeij83fIQDtAyUmL8/aocEM=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-linux-x64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.6/omp-linux-x64"
         },
-        "version": "v19.4.4"
+        "version": "v19.4.6"
     },
     "oh-my-pi-bin-arm64-darwin": {
         "cargoLock": null,
@@ -483,11 +483,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-ah4Ax8/FUBnk3QZM404TdD80JdFtumctA1RB5oNXHls=",
+            "sha256": "sha256-YjzKpbHfgJO6WDijmTCsXfsbN5E7HmjrItUcgiNe32E=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-darwin-arm64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.6/omp-darwin-arm64"
         },
-        "version": "v19.4.4"
+        "version": "v19.4.6"
     },
     "oh-my-pi-bin-arm64-linux": {
         "cargoLock": null,
@@ -498,11 +498,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-sgODK3ojLVAUjE57Bw+4l6CRVvG8mhMRFSVJHJDFnvY=",
+            "sha256": "sha256-zvDXK1iDuHU3d8/HHq0AEN2UsSESgej/xzOXTPqjTPQ=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-linux-arm64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.6/omp-linux-arm64"
         },
-        "version": "v19.4.4"
+        "version": "v19.4.6"
     },
     "pi-agent": {
         "cargoLock": null,
