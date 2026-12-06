@@ -11,7 +11,7 @@
   # keep-sorted end
 }: let
   # The Ioskeley Mono release whose build plan this font customises.
-  version = "2.1.0";
+  version = "2.2.0";
 
   # A github.com URL, so nix-update can find the release and bump it.
   upstreamPlan = fetchurl {

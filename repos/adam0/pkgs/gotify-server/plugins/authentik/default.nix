@@ -16,8 +16,8 @@ mkGotifyPlugin rec {
     hash = "sha256-Y7x/PSLobsYecLVtSBcrbzhyxHCrTgekwKbvCi3/MTo=";
   };
 
-  dependencyHash = "sha256-K9k3yWidXotRi/Buo9bdDfA7QwdHLeFv2oEqqCAdqs8=";
-  vendorHash = "sha256-wvFr3/Aqvz2TmdfNb213lOhEeZ4RUN5vy5Dfda+f4ZM=";
+  dependencyHash = "sha256-Y7x/PSLobsYecLVtSBcrbzhyxHCrTgekwKbvCi3/MTo=";
+  vendorHash = "sha256-5WHVuElxpQpzPTugj+IWkghjJK7OOaWE9W4B6YsfrrA=";
 
   meta = {
     # keep-sorted start

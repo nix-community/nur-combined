@@ -62,7 +62,7 @@ in
     # keep-sorted start
     bibata = recurseCallPackage ./pkgs/bibata;
     ghosttyShaders = recurseCallPackage ./pkgs/ghostty-shaders;
-    gotifyPlugins = recurseIntoAttrs (callPackage ./pkgs/gotify-server/plugins {inherit (allPackages) gotify-server;});
+    gotifyPlugins = recurseCallPackage ./pkgs/gotify-server/plugins;
     hyprlandPlugins = recurseCallPackage ./pkgs/hyprland/plugins;
     spicetifyExtensions = recurseCallPackage ./pkgs/spicetify/extensions;
     yaziPlugins = recurseCallPackage ./pkgs/yazi-plugins;

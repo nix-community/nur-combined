@@ -31,13 +31,13 @@
 in
   rustPlatform.buildRustPackage (finalAttrs: {
     pname = "xberg";
-    version = "1.4.1";
+    version = "1.5.5";
 
     src = fetchFromGitHub {
       owner = "xberg-io";
       repo = "xberg";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-XaNbwESH8qYYugUbO4fDYDc6pS+MF8SjZ8Dls8TSKfo=";
+      hash = "sha256-+x8gzrZO/GpvpVh7fNjCivYy5eFU4e8cIA5gWbmRPh0=";
     };
 
     # Align upstream tests with the selected features and current config schema.
@@ -58,7 +58,7 @@ in
       cp ${pdfFixture} test_documents/pdf/pdfa_001.pdf
     '';
 
-    cargoHash = "sha256-am/kvs+AUc+vsPTCL3hC2ZzYD7kfMEhGhgwj+z4Pb4U=";
+    cargoHash = "sha256-IrMgh3uLDFqxj2TOv5nnhV38LDSBzs7i/DJIAxirUFQ=";
     cargoBuildFlags = ["--package" "xberg-cli"];
     # Report failures across all test targets in one remote build.
     cargoTestFlags = ["--no-fail-fast" "--package" "xberg-cli"];

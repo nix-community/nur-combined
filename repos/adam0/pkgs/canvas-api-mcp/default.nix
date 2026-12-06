@@ -22,7 +22,7 @@ in
     src = fetchFromGitHub {
       owner = "JohannsenLum";
       repo = "canvas-api-mcp";
-      rev = "0cb6664fd71827c15eba34ffc5059797879be430";
+      rev = "v1.1.0";
       hash = "sha256-UcaeUDgblallyAYf/x0SA/xS68R+WDALMei4iFU+h9k=";
     };
 

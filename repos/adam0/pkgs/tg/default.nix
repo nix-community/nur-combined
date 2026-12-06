@@ -14,15 +14,15 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "tg";
-  version = "0.6.0-unstable-2026-11-11";
+  version = "0.6.0-unstable-2026-12-06";
 
   src = fetchFromTangled {
     did = "did:plc:g5uweck3xar3m745g43giuhr";
-    rev = "3cc579083e9578cccef6d2bcf4c51e9ca15958b2";
-    hash = "sha256-09gSPdyrpmudgcOpknA+tT7A37GkrU4NUa5FlCW7pkU=";
+    rev = "7e2ad81ca69875533e8e56fa1d0e41aa35fd4fe2";
+    hash = "sha256-cVNejFL4OAkEzYms2JhegY3Se/z/hB3HXckjv8/v97M=";
   };
 
-  vendorHash = "sha256-CdtyEv4P2ZdWlVSh/RJyfNEXdrTDjhJivITya1w081A=";
+  vendorHash = "sha256-3kFxFMgsyLYpMZjM6NZvmmEh2CEqkOtFQz2eSDOj94g=";
   proxyVendor = true;
 
   subPackages = ["cmd/tg"];

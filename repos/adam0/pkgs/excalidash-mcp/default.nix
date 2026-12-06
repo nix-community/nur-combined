@@ -13,7 +13,7 @@ buildNpmPackage {
   src = fetchFromGitHub {
     owner = "davifernan";
     repo = "excalidash-mcp";
-    rev = "f6aa533df9effd00696286bc972d09136f496509";
+    rev = "v1.1.1";
     hash = "sha256-5Le5MgLTQgVDuNqN18Se/4tZi2THz5GY8S9YYlR8Tso=";
   };
 
