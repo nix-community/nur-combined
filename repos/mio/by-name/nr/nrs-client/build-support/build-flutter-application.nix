@@ -143,7 +143,8 @@ lib.extendMkDerivation {
                 exit 1
               fi
             '';
-        };
+        }
+        // (args.sdkSourceBuilders or { });
 
         # https://github.com/flutter/flutter/blob/edada7c56edf4a183c1735310e123c7f923584f1/packages/flutter_tools/lib/src/dart/pub.dart#L804
         extraPackageConfigSetup = lib.optionalString (lib.versionOlder flutter.version "3.34.0") ''

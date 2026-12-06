@@ -1,0 +1,275 @@
+diff --git a/cmake/LinuxHost.cmake b/cmake/LinuxHost.cmake
+index 88e29c4..f75ed4f 100644
+--- a/cmake/LinuxHost.cmake
++++ b/cmake/LinuxHost.cmake
+@@ -10,12 +10,11 @@
+ # The Windows build never reads this file: the root CMakeLists.txt includes it only when WIN32 is false and then
+ # returns, so the qualified Windows recipe is unchanged.
+ 
+-if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8
+-   OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+-    message(FATAL_ERROR "The host-only build outside Windows targets Linux x86-64")
++if(NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
++    message(FATAL_ERROR "The host-only build outside Windows targets 64-bit Linux or macOS")
+ endif()
+-if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|GNU)$")
+-    message(FATAL_ERROR "The Linux host build needs Clang or GCC (found ${CMAKE_CXX_COMPILER_ID})")
++if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(AppleClang|Clang|GNU)$")
++    message(FATAL_ERROR "The host build needs Clang or GCC (found ${CMAKE_CXX_COMPILER_ID})")
+ endif()
+ 
+ set(CMAKE_CXX_STANDARD 20)
+@@ -25,16 +24,21 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+ 
+ # Same code-generation switches as the Windows tree (root CMakeLists.txt): SSE4.1 is the CPU floor; AVX2 and FMA
+-# contraction stay A/B options.
++# contraction stay A/B options on x86-64. macOS ARM keeps the fixed FP contract
++# setting and has no x86 ISA switches to apply.
++set(GT4_HOST_IS_X86_64 OFF)
++if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
++    set(GT4_HOST_IS_X86_64 ON)
++endif()
+ option(GT4_FP_CONTRACT_OFF "Build with -ffp-contract=off (control: no fused multiply-add)" OFF)
+ option(GT4_X86_64_V3 "Build for x86-64-v3 (AVX2, FMA); implies GT4_FP_CONTRACT_OFF" OFF)
+ option(GT4_SSE41 "Build for SSE4.1 (the launcher's CPU floor)" ON)
+-if(GT4_FP_CONTRACT_OFF OR GT4_X86_64_V3)
++if(GT4_FP_CONTRACT_OFF OR GT4_X86_64_V3 OR NOT GT4_HOST_IS_X86_64)
+     add_compile_options(-ffp-contract=off)
+ endif()
+-if(GT4_X86_64_V3)
++if(GT4_HOST_IS_X86_64 AND GT4_X86_64_V3)
+     add_compile_options(-march=x86-64-v3)
+-elseif(GT4_SSE41)
++elseif(GT4_HOST_IS_X86_64 AND GT4_SSE41)
+     add_compile_options(-msse4.1)
+ endif()
+ 
+diff --git a/native/cursor_autohide_fixture.cpp b/native/cursor_autohide_fixture.cpp
+index 1fa3ec0..2da0813 100644
+--- a/native/cursor_autohide_fixture.cpp
++++ b/native/cursor_autohide_fixture.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include <cstdio>
+ #include <cstdlib>
++#include <initializer_list>
+ #include <stdexcept>
+ 
+ namespace {
+diff --git a/native/frame_clock.cpp b/native/frame_clock.cpp
+index e57d4e7..5824bdc 100644
+--- a/native/frame_clock.cpp
++++ b/native/frame_clock.cpp
+@@ -14,6 +14,12 @@
+ #else
+ #include <cerrno>
+ #include <time.h>
++#ifdef __APPLE__
++#include <mach/mach.h>
++#include <mach/mach_time.h>
++#include <pthread.h>
++#include <sys/resource.h>
++#endif
+ #endif
+ 
+ namespace {
+@@ -20,24 +26,49 @@
+ // The final stretch is spun rather than slept: a timer wake-up can be late.
+-constexpr double spin_seconds = 0.0005;
++#ifdef __APPLE__
++constexpr double spin_seconds = 0.005;
++#else
++constexpr double spin_seconds = 0.0005;
++#endif
+ }
+ 
+ #ifndef _WIN32
+-FrameClock::FrameClock() : frequency_(1000000000u) {}
++FrameClock::FrameClock() {
++#ifdef __APPLE__
++  mach_timebase_info_data_t timebase{};
++  if (mach_timebase_info(&timebase) != KERN_SUCCESS || timebase.numer == 0)
++    throw std::runtime_error("mach_timebase_info unavailable");
++  frequency_ = 1000000000ull * timebase.denom / timebase.numer;
++  pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
++  setpriority(PRIO_DARWIN_THREAD, 0, 0);
++#else
++  frequency_ = 1000000000u;
++#endif
++}
+ 
+ FrameClock::~FrameClock() = default;
+ 
+ std::int64_t FrameClock::now() const {
++#ifdef __APPLE__
++  return static_cast<std::int64_t>(mach_absolute_time());
++#else
+   timespec time{};
+   clock_gettime(CLOCK_MONOTONIC, &time);
+   return static_cast<std::int64_t>(time.tv_sec) * 1000000000 + time.tv_nsec;
++#endif
+ }
+ 
+ void FrameClock::sleep_ticks(std::int64_t ticks) {
++#ifdef __APPLE__
++  // mach_wait_until sleeps against the same absolute clock as now(). POSIX
++  // nanosleep on macOS rounds to milliseconds, which misses the pacing target.
++  mach_wait_until(static_cast<std::uint64_t>(now() + ticks));
++#else
+   // An absolute deadline, so a signal that interrupts the sleep resumes toward the same instant.
+   const std::int64_t target = now() + ticks;
+   const timespec due{static_cast<time_t>(target / 1000000000), static_cast<long>(target % 1000000000)};
+   while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &due, nullptr) == EINTR) {
+   }
++#endif
+ }
+ #else
+ FrameClock::FrameClock() {
+diff --git a/native/frame_clock.hpp b/native/frame_clock.hpp
+index b472511..021770b 100644
+--- a/native/frame_clock.hpp
++++ b/native/frame_clock.hpp
+@@ -15,8 +15,8 @@
+ // high-resolution waitable timer (Windows 10 1803 and later) with a short
+ // spin for the final stretch. Falls back to Sleep under timeBeginPeriod(1)
+ // when the timer cannot be created.
+-// TASK-074 L2, Linux: CLOCK_MONOTONIC nanoseconds (frequency 1e9), released by an absolute clock_nanosleep with the
+-// same short spin for the final stretch. The high-resolution timer always exists there.
++// TASK-074 L2, POSIX: CLOCK_MONOTONIC nanoseconds on Linux, released by an absolute clock_nanosleep; Mach absolute
++// time on macOS, released by mach_wait_until. Both keep the same short spin for the final stretch.
+ class FrameClock {
+ public:
+   FrameClock();
+diff --git a/native/linux/linux_pacing_fixture.cpp b/native/linux/linux_pacing_fixture.cpp
+index 893872f..28efcce 100644
+--- a/native/linux/linux_pacing_fixture.cpp
++++ b/native/linux/linux_pacing_fixture.cpp
+@@ -1,5 +1,5 @@
+-// CTest native_linux_pacing (TASK-074 L2): the Linux frame clock and the paced audio target setting.
+-//   - FrameClock: nanosecond monotonic ticks; wait_until never returns before its target, and over a 60-frame grid of
++// CTest native_linux_pacing (TASK-074 L2): the POSIX frame clock and the paced audio target setting.
++//   - FrameClock: monotonic ticks (nanoseconds on Linux, Mach ticks on macOS); wait_until never returns before its target, and over a 60-frame grid of
+ //     waits the median lateness is under 1 ms (the final stretch is spun). Run serially; a loaded machine can raise
+ //     the maximum, so only the median is a pass condition.
+ //   - paced_target_frames: GT4_AUDIO_LATENCY_MS accepts 20..500 ms, as on Windows; anything else keeps 60 ms.
+@@ -28,8 +28,12 @@ void expect(bool condition, const std::string &what) {
+ 
+ int main() {
+   FrameClock clock;
++#ifdef __APPLE__
++  expect(clock.frequency() > 0, "the macOS clock has a positive tick frequency");
++#else
+   expect(clock.frequency() == 1000000000u, "the Linux clock counts nanoseconds");
+-  expect(clock.high_resolution_timer(), "the Linux clock reports its high-resolution timer");
++#endif
++  expect(clock.high_resolution_timer(), "the POSIX clock reports its high-resolution timer");
+   const std::int64_t first = clock.now();
+   const std::int64_t second = clock.now();
+   expect(second >= first, "the clock is monotonic");
+@@ -54,5 +85,6 @@
+   std::sort(lateness.begin(), lateness.end());
+-  const double median_us = static_cast<double>(lateness[lateness.size() / 2]) / 1000.0;
+-  const double maximum_us = static_cast<double>(lateness.back()) / 1000.0;
++  const double tick_us = 1000000.0 / static_cast<double>(clock.frequency());
++  const double median_us = static_cast<double>(lateness[lateness.size() / 2]) * tick_us;
++  const double maximum_us = static_cast<double>(lateness.back()) * tick_us;
+   std::fprintf(stderr, "[linux-pacing] 60 grid waits: lateness median %.1f us, maximum %.1f us, late frames %llu\n",
+                median_us, maximum_us, static_cast<unsigned long long>(pacer.late_frames()));
+diff --git a/native/perf_clock.cpp b/native/perf_clock.cpp
+index 75d686b..459a816 100644
+--- a/native/perf_clock.cpp
++++ b/native/perf_clock.cpp
+@@ -7,7 +7,7 @@
+ #include <intrin.h>
+ #define NOMINMAX
+ #include <windows.h>
+-#else
++#elif defined(__x86_64__)
+ #include <cpuid.h>
+ #include <time.h>
+ #include <x86intrin.h>
+@@ -32,6 +32,7 @@ std::uint64_t tsc_scale_from(std::uint64_t ticks, std::uint64_t counter_ticks, s
+ 
+ namespace {
+ 
++#if defined(_WIN32) || defined(__x86_64__)
+ bool invariant_tsc() noexcept {
+ #ifdef _WIN32
+   int registers[4]{};
+@@ -39,17 +40,20 @@ bool invariant_tsc() noexcept {
+   if (static_cast<unsigned>(registers[0]) < 0x80000007u) return false;
+   __cpuid(registers, static_cast<int>(0x80000007u));
+   return (registers[3] & (1 << 8)) != 0;
+-#else
++#elif defined(__x86_64__)
+   unsigned eax = 0, ebx = 0, ecx = 0, edx = 0;
+   __cpuid(0x80000000u, eax, ebx, ecx, edx);
+   if (eax < 0x80000007u) return false;
+   __cpuid(0x80000007u, eax, ebx, ecx, edx);
+   return (edx & (1u << 8)) != 0;
++#else
++  return false;
+ #endif
+ }
++#endif
+ 
+-#ifndef _WIN32
+-// CLOCK_MONOTONIC in nanoseconds: the Linux counterpart of QueryPerformanceCounter, with a 1 GHz frequency.
++#if !defined(_WIN32) && defined(__x86_64__)
++// CLOCK_MONOTONIC in nanoseconds: the POSIX counterpart of QueryPerformanceCounter, with a 1 GHz frequency.
+ std::uint64_t monotonic_ns() noexcept {
+   timespec now{};
+   clock_gettime(CLOCK_MONOTONIC, &now);
+@@ -73,7 +77,7 @@ std::uint64_t calibrate() noexcept {
+   const std::uint64_t last = __builtin_ia32_rdtsc();
+   return tsc_scale_from(last - first, static_cast<std::uint64_t>(now.QuadPart - start.QuadPart),
+                         static_cast<std::uint64_t>(hz.QuadPart));
+-#else
++#elif defined(__x86_64__)
+   const char *value = std::getenv("GT4_PERF_CLOCK");
+   if (value != nullptr && std::strcmp(value, "steady") == 0) return 0;
+   if (!invariant_tsc()) return 0;
+@@ -86,6 +90,9 @@ std::uint64_t calibrate() noexcept {
+   } while (now - start < hz / 500);
+   const std::uint64_t last = __rdtsc();
+   return tsc_scale_from(last - first, now - start, hz);
++#else
++  // The scope clock uses steady_clock on hosts without an x86 invariant TSC.
++  return 0;
+ #endif
+ }
+ 
+diff --git a/native/perf_clock.hpp b/native/perf_clock.hpp
+index e4981c0..7abd664 100644
+--- a/native/perf_clock.hpp
++++ b/native/perf_clock.hpp
+@@ -7,6 +7,12 @@
+ 
+ #include <cstdint>
+ 
++#if defined(__x86_64__) || defined(_M_X64)
++#define GT4_PERF_CLOCK_HAS_TSC 1
++#else
++#define GT4_PERF_CLOCK_HAS_TSC 0
++#endif
++
+ namespace gt4::perf {
+ 
+ // Microseconds in 0.64 fixed point per TSC tick; 0 when the TSC is not used. Set once, by the calibration during static
+@@ -23,11 +29,15 @@ inline std::uint64_t wall_us_from_ticks(std::uint64_t ticks, std::uint64_t us_pe
+ }
+ 
+ inline std::uint64_t scope_wall_us() noexcept {
++#if GT4_PERF_CLOCK_HAS_TSC
+   if (g_tsc_us_per_tick == 0) return steady_wall_us();
+   const std::uint64_t now = wall_us_from_ticks(__builtin_ia32_rdtsc(), g_tsc_us_per_tick);
+   if (now < t_last_wall_us) return t_last_wall_us;
+   t_last_wall_us = now;
+   return now;
++#else
++  return steady_wall_us();
++#endif
+ }
+ 
+ // Fixed point scale from a measured pair of intervals; 0 when they cannot give one. Exposed for the fixture.

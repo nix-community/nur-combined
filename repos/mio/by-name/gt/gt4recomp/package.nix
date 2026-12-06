@@ -16,6 +16,7 @@
   writeShellApplication,
   nix-update-script,
   gt4,
+  gt4recomp-host,
   image ? gt4,
 }:
 
@@ -157,6 +158,7 @@ clangStdenv.mkDerivation (
 
     passthru = {
       inherit image tools;
+      hostTests = gt4recomp-host;
       updateScript = writeShellApplication {
         name = "update-gt4recomp";
         text = ''

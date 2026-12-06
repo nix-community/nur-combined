@@ -71,10 +71,16 @@ let
         };
     }
   );
-  exportedByName = builtins.removeAttrs byName [
-    "ocamlPackages"
-    "mkCutefishDerivation"
-  ];
+  exportedByName =
+    builtins.removeAttrs byName [
+      "ocamlPackages"
+      "mkCutefishDerivation"
+    ]
+    // {
+      # The upstream branch has no macOS game host yet; Darwin gets its
+      # packaged host validation suite under the same public attribute.
+      gt4recomp = if pkgs.stdenv.hostPlatform.isDarwin then byName.gt4recomp-host else byName.gt4recomp;
+    };
 in
 exportedByName
 // (with byName; rec {

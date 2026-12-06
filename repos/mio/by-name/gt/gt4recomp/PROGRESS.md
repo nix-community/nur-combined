@@ -1,13 +1,31 @@
-# GT4Recomp Linux packaging progress
+# GT4Recomp packaging progress
 
-Status: research and packaging plan only. The current `gt4recomp` expression still builds
-`snuri00/ps2-web-recomp`; the switch to the Linux port branch described below is not implemented yet.
+Status: the task/074 host layer is now packaged as `gt4recomp-host` and passes
+all 40 upstream CTest fixtures on Darwin aarch64. On Linux, the playable
+`gt4recomp` package still builds `snuri00/ps2-web-recomp`; the complete Linux
+game runtime from the fork is not yet wired into that expression.
 
 ## Decision
 
-Package `escarneiro/gt4-staticrecomp` from the `task/074-linux-host-build` branch, revision
-`4d150dce2fd793c2e2983031ce72934ec467a956`, as the single `gt4recomp` package. Remove the separate
-`gt4-staticrecomp` stable/latest packaging and its Wine wrapper.
+Package the host layer of `escarneiro/gt4-staticrecomp` from the
+`task/074-linux-host-build` branch, revision
+`4d150dce2fd793c2e2983031ce72934ec467a956`, as `gt4recomp-host`. On Darwin
+that derivation is also exposed as `gt4recomp`; the playable Linux
+`gt4recomp` expression remains separate until the complete fork runtime is
+reproducible in Nix.
+
+## Host build on Darwin
+
+- `gt4recomp-host` pins `escarneiro/gt4-staticrecomp` at
+  `4d150dce2fd793c2e2983031ce72934ec467a956`.
+- `0001-darwin-host-build.patch` allows Darwin in the host CMake gate, skips
+  x86-only ISA switches on Apple Silicon, uses a portable performance clock on
+  non-x86 hosts, and uses Mach absolute time for macOS frame pacing.
+- `nix build .#gt4recomp` on Darwin resolves to the host-validation package
+  and passed with SDL3 enabled and 40/40 CTest tests. The same derivation is
+  available directly as `gt4recomp-host` and `gt4recomp.hostTests`.
+- The package update script follows the fork branch itself, not its default
+  branch.
 
 ## Findings
 
@@ -46,10 +64,10 @@ Package `escarneiro/gt4-staticrecomp` from the `task/074-linux-host-build` branc
 Expected native dependencies include Clang, CMake/Ninja, SDL3, Vulkan headers/loader, `glslang`, FreeType,
 Fontconfig, Python/pycdlib, Rust/cargo and the branch's build tools.
 
-## Open packaging work
+## Remaining playable-package work
 
 - Make the donor source a reproducible Nix input that satisfies `verify_donor` (CRLF files plus git revision/status).
 - Package the `wgsl_spirv` Cargo dependencies.
 - Drive the producer and input scripts from Nix without relying on `private/` paths outside the build tree.
 - Add the launcher/wrapper and run a headless startup smoke check.
-- Full `nix build .#gt4recomp` against the fork branch has not been attempted yet.
+- Full Linux `nix build .#gt4recomp` against the fork branch has not been attempted yet.
