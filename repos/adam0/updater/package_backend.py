@@ -274,12 +274,13 @@ def _tag_version_regex(state: PackageState) -> str | None:
 
     Monorepos tag each member separately (cargo-bp-v0.6.1 beside battery-pack-v0.6.1),
     and nix-update otherwise takes the whole tag as the version. A bare `v` prefix
-    is one nix-update already strips.
+    is one nix-update already strips. A `tag =` pin evaluates to `refs/tags/<tag>`,
+    while nix-update matches the bare tag name, so that ref prefix is dropped.
     """
     rev, version = state.src_rev, state.version
     if state.version_mode != "stable" or not rev or not version or not rev.endswith(version):
         return None
-    prefix = rev[: -len(version)]
+    prefix = rev[: -len(version)].removeprefix("refs/tags/")
     if prefix in ("", "v"):
         return None
     return f"^{re.escape(prefix)}(.+)$"

@@ -124,6 +124,13 @@ class TagVersionRegexTests(unittest.TestCase):
             with self.subTest(rev=rev):
                 self.assertIsNone(_tag_version_regex(PackageState("0.6.1", "stable", src_rev=rev)))
 
+    def test_tag_refs_match_the_bare_tag_name(self):
+        for rev in ("refs/tags/0.6.1", "refs/tags/v0.6.1"):
+            with self.subTest(rev=rev):
+                self.assertIsNone(_tag_version_regex(PackageState("0.6.1", "stable", src_rev=rev)))
+        state = PackageState("0.6.1", "stable", src_rev="refs/tags/cargo-bp-v0.6.1")
+        self.assertEqual(_tag_version_regex(state), r"^cargo\-bp\-v(.+)$")
+
     def test_branch_packages_need_no_regex(self):
         state = PackageState("0-unstable-2026-01-01", "branch", src_rev="x0-unstable-2026-01-01")
         self.assertIsNone(_tag_version_regex(state))

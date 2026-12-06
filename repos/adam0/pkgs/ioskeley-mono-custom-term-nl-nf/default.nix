@@ -10,8 +10,12 @@
   stdenvNoCC,
   # keep-sorted end
 }: let
+  # The Ioskeley Mono release whose build plan this font customises.
+  version = "2.1.0";
+
+  # A github.com URL, so nix-update can find the release and bump it.
   upstreamPlan = fetchurl {
-    url = "https://raw.githubusercontent.com/ahatem/IoskeleyMono/v2.1.0/private-build-plans.toml";
+    url = "https://github.com/ahatem/IoskeleyMono/raw/refs/tags/v${version}/private-build-plans.toml";
     hash = "sha256-q1pLfZK28yR5wegt6YeivsXtf6SLVum23iEj94WAQfw=";
   };
 
@@ -53,20 +57,20 @@
 in
   stdenvNoCC.mkDerivation {
     pname = "ioskeley-mono-custom-term-nl-nf";
-    inherit (noLigatures) version;
-    src = noLigatures;
+    inherit version;
+    src = upstreamPlan;
     dontUnpack = true;
     dontBuild = true;
     nativeBuildInputs = [(python3.withPackages (ps: [ps.fonttools]))];
     installPhase = ''
       runHook preInstall
-      python ${./connect-meter.py} "$src" "$out"
+      python ${./connect-meter.py} ${noLigatures} "$out"
       runHook postInstall
     '';
     doInstallCheck = true;
     installCheckPhase = ''
       runHook preInstallCheck
-      python ${./connect-meter.py} --check "$src" "$out"
+      python ${./connect-meter.py} --check ${noLigatures} "$out"
       runHook postInstallCheck
     '';
     passthru = {inherit buildPlan;};

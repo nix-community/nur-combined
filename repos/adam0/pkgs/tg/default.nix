@@ -1,8 +1,9 @@
 {
   # keep-sorted start
-  buildGo126Module,
+  buildGoModule,
   fetchFromTangled,
   git,
+  go,
   installShellFiles,
   lib,
   makeWrapper,
@@ -11,7 +12,7 @@
   stdenv,
   # keep-sorted end
 }:
-buildGo126Module (finalAttrs: {
+buildGoModule (finalAttrs: {
   pname = "tg";
   version = "0.6.0-unstable-2026-11-11";
 
@@ -101,6 +102,8 @@ buildGo126Module (finalAttrs: {
     };
 
   meta = {
+    # go.mod requires Go 1.27.4; nixos-26.05 ships an older Go.
+    broken = lib.versionOlder go.version "1.27.4";
     # keep-sorted start
     description = "Command-line client and MCP server for Tangled";
     homepage = "https://tangled.org/aly.codes/tg";
