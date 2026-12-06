@@ -74,6 +74,15 @@
       "amdgpu"
     ];
   };
+  environment.systemPackages = [
+    # rust-bin (rust-toolchain.toml toolchain) lives in rust-overlay, which
+    # the system pkgs set doesn't include — extend just for this package.
+    ((import inputs.nixos-unstable {
+      inherit system;
+      overlays = [ inputs.rust-overlay.overlays.default ];
+      config.allowUnfree = true;
+    }).callPackage ../../pkgs/irori { })
+  ];
   nixcfg.users.toyvo.enable = true;
   nixcfg = {
     # NetBird cloud (replaces manual WireGuard).
@@ -107,14 +116,12 @@
   };
   services.llama-server = {
     enable = true;
-    # Backend: ROCm (allocates weights out of GTT/shared RAM; Vulkan is
-    # hard-capped at the 512MB BIOS VRAM carve-out and device-loses on a
-    # 17GB model). If ROCm misdetects gfx1151, set environment = {
-    # HSA_OVERRIDE_GFX_VERSION = "11.5.1"; } below.
-    # Backend verdict 2026-11-21: Vulkan tried (community-recommended) but
-    # lost on both axes vs ROCm here (prefill 88->39, decode 9.5->9.1) with
-    # FA falling back to CPU either way. ROCm stays.
-    package = unstablePkgs.llama-cpp-rocm;
+    # Backend: Vulkan (module default `pkgs.llama-cpp-vulkan`).
+    # Backend verdict 2026-12-03 (Inkling-2-Mini UD-IQ4_XS, pp512/tg128):
+    # Vulkan 555/39.6 vs ROCm 488/29.7 — Vulkan wins decode on this MoE
+    # (small active params change the bottleneck vs dense Qwen, where ROCm
+    # won). Caveling Q4_K_M: Vulkan 508/32.4 vs ROCm 556/24.2 (same story).
+    # If ROCm ever needs a retry: package = unstablePkgs.llama-cpp-rocm;.
     port = 9931;
     # 32768 for real pi sessions: KV ~2GB fits VRAM with headroom now
     # (24GB UMA: K_M 14.4 + KV 2 + rs 0.6 + compute ~0.5 = ~17.5GB).
@@ -143,15 +150,8 @@
       # NOTE: --load-mode none (resident) removed 2026-11-21: it pulls the
       # file's bundled-but-unused MTP tensors (~335MB) into the device
       # buffer, pushing 15.44GB -> 15.77GB and OOMing 16GB VRAM. mmap stays.
-      # MTP speculative decoding: draft-mtp on XL grew the target buffer
-      # 15.44GB -> 15.77GB (embedded nextn) and OOMed. Q4_K_M leaves ~1GB
-      # headroom, so re-testing with the head pinned to CPU.
-      "--model-draft"
-      "/var/lib/llama-models/MTP/mtp-Qwen3.8-27B-Q4_0.gguf"
-      "--spec-type"
-      "draft-mtp"
-      "--override-tensor-draft"
-      ".*=CPU"
+      # No --model-draft: neither Mini GGUF ships an MTP draft head
+      # (Qwen-only setup, removed with the Qwen models 2026-12-03).
     ];
     openFirewall = true;
   };
@@ -166,10 +166,13 @@
   # powersave starves the CPU-side attention (KV lives in system RAM).
   powerManagement.cpuFreqGovernor = "performance";
 
-  # Prefetch the GGUF once (skip if present). HF_TOKEN is read from the
+  # Prefetch the GGUFs once (skip if present). HF_TOKEN is read from the
   # runtime environment only for gated repos — never baked into the store.
+  # 2026-12-03: Qwen retired for Inkling-2-Mini UD-IQ4_XS + Caveling Q4_K_M
+  # (both fit 20GB VRAM one-at-a-time; router loads on demand). Old Qwen
+  # files are purged below so the router stops listing them.
   systemd.services.llama-model-fetch = {
-    description = "Prefetch Qwen3.8-27B GGUF for llama-server";
+    description = "Prefetch Inkling/Caveling GGUFs for llama-server";
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
     before = [ "llama-server.service" ];
@@ -177,36 +180,27 @@
     script = ''
       set -eu
       mkdir -p /var/lib/llama-models
-      f=/var/lib/llama-models/Qwen3.8-27B-UD-Q4_K_XL.gguf
+      # Retired 2026-12-03: purge Qwen files + MTP draft so the router
+      # stops listing them (frees ~45GB in /var/lib/llama-models).
+      rm -f /var/lib/llama-models/Qwen3.8-27B-UD-Q4_K_XL.gguf
+      rm -f /var/lib/llama-models/Qwen3.8-27B-UD-IQ4_XS.gguf
+      rm -f /var/lib/llama-models/Qwen3.8-27B-UD-Q4_K_M.gguf
+      rm -rf /var/lib/llama-models/MTP
+      # Inkling-2-Mini UD-IQ4_XS (14.65GB): quality sweet spot, 97.7% top-1.
+      f=/var/lib/llama-models/Inkling-2-Mini-UD-IQ4_XS.gguf
       if [ ! -f "$f" ]; then
-        args=(-L -o "$f.tmp" https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-UD-Q4_K_XL.gguf)
+        args=(-L -o "$f.tmp" https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/main/Inkling-2-Mini-UD-IQ4_XS.gguf)
         if [ -n "''${HF_TOKEN:-}" ]; then args=(-H "Authorization: Bearer $HF_TOKEN" "''${args[@]}"); fi
         ${pkgs.curl}/bin/curl "''${args[@]}"
         mv "$f.tmp" "$f"
       fi
-      # IQ4_XS (14.35GB file, ~12.5GB buf): leaves room for KV + MTP rs
-      # cache fully on GPU. Quality a notch under Q4_K_M; speed first.
-      q=/var/lib/llama-models/Qwen3.8-27B-UD-IQ4_XS.gguf
+      # Caveling-2-mini Q4_K_M (17.13GB): reasoning-efficiency finetune.
+      q=/var/lib/llama-models/Caveling-2-Mini-Q4_K_M.gguf
       if [ ! -f "$q" ]; then
-        args=(-L -o "$q.tmp" https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-UD-IQ4_XS.gguf)
+        args=(-L -o "$q.tmp" https://huggingface.co/caveman-so/caveling-2-mini-GGUF/resolve/main/Caveling-2-Mini-Q4_K_M.gguf)
         if [ -n "''${HF_TOKEN:-}" ]; then args=(-H "Authorization: Bearer $HF_TOKEN" "''${args[@]}"); fi
         ${pkgs.curl}/bin/curl "''${args[@]}"
         mv "$q.tmp" "$q"
-      fi
-      q=/var/lib/llama-models/Qwen3.8-27B-UD-Q4_K_M.gguf
-      if [ ! -f "$q" ]; then
-        args=(-L -o "$q.tmp" https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-UD-Q4_K_M.gguf)
-        if [ -n "''${HF_TOKEN:-}" ]; then args=(-H "Authorization: Bearer $HF_TOKEN" "''${args[@]}"); fi
-        ${pkgs.curl}/bin/curl "''${args[@]}"
-        mv "$q.tmp" "$q"
-      fi
-      mkdir -p /var/lib/llama-models/MTP
-      m=/var/lib/llama-models/MTP/mtp-Qwen3.8-27B-Q4_0.gguf
-      if [ ! -f "$m" ]; then
-        args=(-L -o "$m.tmp" https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/MTP/mtp-Qwen3.8-27B-Q4_0.gguf)
-        if [ -n "''${HF_TOKEN:-}" ]; then args=(-H "Authorization: Bearer $HF_TOKEN" "''${args[@]}"); fi
-        ${pkgs.curl}/bin/curl "''${args[@]}"
-        mv "$m.tmp" "$m"
       fi
       chown -R llama:llama /var/lib/llama-models
     '';

@@ -33,16 +33,17 @@ ekapkgs = { url = "github:ekala-project/ekapkgs" }
 flake-parts = { url = "github:hercules-ci/flake-parts" }
 hermes-agent = { url = "github:NousResearch/hermes-agent", exclude_follow = ["nixpkgs"] }
 home-manager = { url = "github:nix-community/home-manager" }
+irori = { url = "github:irori-app/irori" }
 jovian = { url = "github:Jovian-Experiments/Jovian-NixOS" }
 mac-app-util = { url = "github:hraban/mac-app-util" }
 nix-darwin = { url = "github:nix-darwin/nix-darwin" }
 nix-index-database = { url = "github:nix-community/nix-index-database" }
 nixos-avf = { url = "github:nix-community/nixos-avf?ref=pull/45/merge" }
 nixos-hardware = { url = "github:nixos/nixos-hardware" }
-nixos-wsl = { url = "github:nix-community/nixos-wsl" }
-nixpkgs-esp-dev = { url = "github:mirrexagon/nixpkgs-esp-dev" }
 nixos-stable = { url = "github:nixos/nixpkgs/nixos-26.11" }
 nixos-unstable = { url = "github:nixos/nixpkgs/nixos-unstable" }
+nixos-wsl = { url = "github:nix-community/nixos-wsl" }
+nixpkgs-esp-dev = { url = "github:mirrexagon/nixpkgs-esp-dev" }
 nixpkgs-unstable = { url = "github:nixos/nixpkgs/nixpkgs-unstable" }
 nur = { url = "github:nix-community/nur" }
 nvf = { url = "github:NotAShelf/nvf" }

@@ -522,61 +522,53 @@ in
 
   sops = {
     secrets = {
-      # The runner's secret from the pre-created runner in the Forgejo UI (Site
-      # Administration -> Actions -> Runners -> Create new runner). The template
-      # wraps it into the TOKEN= env file used when rendering .runner credentials.
-      forgejo-runner-token-nas = { };
-      k3s-token = { };
-      # Maintainer shares the existing opencode key (owner call) and needs a
-      # Forgejo PAT with repo scope: create it in the Forgejo UI, then add the
-      # value with `sops secrets.yaml` under `repo-maintainer-forgejo-token`.
-      # Until that key exists, do not deploy nas (activation will fail).
-      opencode_api_key = { };
-      repo-maintainer-forgejo-token = { };
-      signal_agent_account = { };
+      authentik-bootstrap-password.mode = "0444";
+      authentik-db-password = {
+        mode = "0444";
+        owner = "postgres";
+      };
+      authentik-ldap-token.mode = "0444";
+      authentik-secret-key.mode = "0444";
       "cache-priv-key.pem" = { };
-      # Bridge generates a random per-account SMTP password on first login; store it here after setup.
-      protonmail-bridge-smtp-password.mode = "0444";
+      forgejo-runner-token-nas = { };
       grafana-admin-password.mode = "0444";
       grafana-secret-key.mode = "0444";
-      authentik-secret-key.mode = "0444";
-      authentik-bootstrap-password.mode = "0444";
-      authentik-ldap-token.mode = "0444";
-      authentik-db-password = {
-        owner = "postgres";
-        mode = "0444";
-      };
-      # The ProtonVPN private key is decrypted here on the host by sops-nix so that
-      # it can be bind-mounted read-only into the starr container, where the WireGuard
-      # interface and network namespace are actually configured.
-      sops.secrets."protonvpn-US-IL-503.key" = { };
+      hermes_dashboard_oidc_client_secret = { };
+      homeassistant_api_key = { };
+      k3s-token = { };
+      opencode_api_key = { };
+      openrouter_api_key = { };
+      protonmail-bridge-smtp-password.mode = "0444";
+      repo-maintainer-forgejo-token = { };
+      signal_agent_account = { };
+      signal_toyvo_account = { };
     };
     templates = {
-      "repo-maintainer.env".content = ''
-        OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode_api_key}
-        FORGEJO_TOKEN=${config.sops.placeholder.repo-maintainer-forgejo-token}
-      '';
-      "signal-cli.env" = {
-        owner = "signal-cli";
-        content = ''
-          SIGNAL_ACCOUNT=+${config.sops.placeholder.signal_agent_account}
-        '';
-      };
       "agent.env" = {
-        owner = "agent";
         content = ''
-          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode_api_key}
-          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter_api_key}
-          HERMES_MAX_ITERATIONS=90
-          HASS_TOKEN=${config.sops.placeholder.homeassistant_api_key}
-          HASS_URL=https://home-assistant.diekvoss.net
-          SIGNAL_HTTP_URL=http://127.0.0.1:8181
-          SIGNAL_ACCOUNT=+${config.sops.placeholder.signal_agent_account}
-          SIGNAL_ALLOWED_USERS=+${config.sops.placeholder.signal_toyvo_account}
           API_SERVER_ENABLED=true
           API_SERVER_KEY=your-secret-key
+          HASS_TOKEN=${config.sops.placeholder.homeassistant_api_key}
+          HASS_URL=https://home-assistant.diekvoss.net
           HERMES_DASHBOARD_OIDC_CLIENT_SECRET=${config.sops.placeholder.hermes_dashboard_oidc_client_secret}
+          HERMES_MAX_ITERATIONS=90
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode_api_key}
+          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter_api_key}
+          SIGNAL_ACCOUNT=+${config.sops.placeholder.signal_agent_account}
+          SIGNAL_ALLOWED_USERS=+${config.sops.placeholder.signal_toyvo_account}
+          SIGNAL_HTTP_URL=http://127.0.0.1:8181
         '';
+        owner = "agent";
+      };
+      "repo-maintainer.env".content = ''
+        FORGEJO_TOKEN=${config.sops.placeholder.repo-maintainer-forgejo-token}
+        OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode_api_key}
+      '';
+      "signal-cli.env" = {
+        content = ''
+          SIGNAL_ACCOUNT=+${config.sops.placeholder.signal_agent_account}
+        '';
+        owner = "signal-cli";
       };
     };
   };

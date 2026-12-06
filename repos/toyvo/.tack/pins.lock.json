@@ -9,6 +9,7 @@
     "flake-parts": "github:hercules-ci/flake-parts",
     "hermes-agent": "github:NousResearch/hermes-agent",
     "home-manager": "github:nix-community/home-manager",
+    "irori": "github:irori-app/irori",
     "jovian": "github:Jovian-Experiments/Jovian-NixOS",
     "mac-app-util": "github:hraban/mac-app-util",
     "nix-darwin": "github:nix-darwin/nix-darwin",
@@ -97,9 +98,9 @@
     "type": "github",
     "owner": "NousResearch",
     "repo": "hermes-agent",
-    "rev": "5b95629a2683f832fdaf282eacc3d51cb0bcb325",
-    "narHash": "sha256-j/0BU8DkJl/YdCe5ika7G+1Iq0suGr82a3IQdQuqI1I=",
-    "lastModified": 1796563636,
+    "rev": "a6f73e16aceb27cfb318cae8f831469cd6fbee2f",
+    "narHash": "sha256-1PCv/5jjmZq2oKVaUWgagxzch+WbprlsuxYfV8MrzwE=",
+    "lastModified": 1796591076,
     "public": true
   },
   "home-manager": {
@@ -109,6 +110,15 @@
     "rev": "f06f91ad43ac40f9919a32d671feff3777260870",
     "narHash": "sha256-qbubcicmDsxsUVthUv5WFdfAdWdFfyQmlPjSkFQ4MZs=",
     "lastModified": 1796531898,
+    "public": true
+  },
+  "irori": {
+    "type": "github",
+    "owner": "irori-app",
+    "repo": "irori",
+    "rev": "f2f1207fda9d14d80a8062b169e1acae9592753f",
+    "narHash": "sha256-fK51Mlo8GS/VIKRvYk8PuoDgHRIiya4fTz0IWF/MBg8=",
+    "lastModified": 1796584856,
     "public": true
   },
   "jovian": {
@@ -132,9 +142,9 @@
     "type": "github",
     "owner": "nix-darwin",
     "repo": "nix-darwin",
-    "rev": "63721512e2c96f940a270931d83ed79cc5e57497",
-    "narHash": "sha256-us7bWsz1Qd5gEaOZJKHCq27pdTbzyeg4hspXWum5Jhs=",
-    "lastModified": 1796523853,
+    "rev": "b4296943726064c2a5ab2f9c389da45f9f04630e",
+    "narHash": "sha256-1WTZYa9IwR+8UmYrRPdceINzC1htaVdh11fGvZQXY1w=",
+    "lastModified": 1796588811,
     "public": true
   },
   "nix-index-database": {
@@ -158,9 +168,9 @@
     "type": "github",
     "owner": "nixos",
     "repo": "nixos-hardware",
-    "rev": "274a526859231d19c0de183ffb3b97857461b6c8",
-    "narHash": "sha256-StunNPOxevK93m78TUXd9/29ICxojoQiyM+wOK4g+wo=",
-    "lastModified": 1796139414,
+    "rev": "14eac95b1e36fede3d2c7e4f4c659b2ceb5307c1",
+    "narHash": "sha256-Dk0+iKrFuEIWe8OwbFun2M5pZ5+ddsqcqAa0bO6/alk=",
+    "lastModified": 1796585350,
     "public": true
   },
   "nixos-stable": {
@@ -185,9 +195,10 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "nixos-wsl",
-    "rev": "05721a428830972f025a8575b1a19c418d422d1b",
-    "narHash": "sha256-ncpk0eCCyhU7M7U/PGbtwb1PXqobksBBYbJJ13abV2g=",
-    "lastModified": 1794368463
+    "rev": "4c13ac49da1991abb97779d2697e8d40cc7df611",
+    "narHash": "sha256-ruAaciVyDj9vNmOzihKx6EviQsgc8uMjhiYnMixkDEo=",
+    "lastModified": 1796590199,
+    "public": true
   },
   "nixpkgs-esp-dev": {
     "type": "github",
@@ -210,9 +221,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "nur",
-    "rev": "0ffddc44b2f09b89bb127f27395d1a040915d42a",
-    "narHash": "sha256-aDVsjHKNCygZmIvmVTbp4ImtY/MCxzHGeCHCqB+t7AU=",
-    "lastModified": 1796562986,
+    "rev": "242b40defae108108957adf64d7a84be003b70c6",
+    "narHash": "sha256-o9Jf+f4yvw9IhW2LcrlVpV+CDjG5FZby7pY1e6UPnIY=",
+    "lastModified": 1796591233,
     "public": true
   },
   "nvf": {
@@ -241,9 +252,9 @@
     "type": "github",
     "owner": "earendil-works",
     "repo": "pi",
-    "rev": "58c8c7180899eefebbc35a016ee593e9a9fc447d",
-    "narHash": "sha256-jrS3anoK+9dvnzC4CSuu7wppTYVBYFiG2FxSwQtgEHA=",
-    "lastModified": 1796563067,
+    "rev": "105d49e20c246d5d04ffd3ab823a35e3fe00a9eb",
+    "narHash": "sha256-ZaPkVoWRnEc/ZzwYb99FTODPcgF4I8oQdC2y7BOWvZE=",
+    "lastModified": 1796580589,
     "public": true
   },
   "plasma-manager": {

@@ -70,6 +70,7 @@ let
     libpcpnatpmp = callPackage ./pkgs/libpcpnatpmp;
     network-inventory = callPackage ./pkgs/network-inventory;
     odysseus = callPackage ./pkgs/odysseus;
+    irori = callPackage ./pkgs/irori;
     pre-commit = callPackage ./pkgs/pre-commit;
     pre-push = callPackage ./pkgs/pre-push;
     repo-maintainer = callPackage ./pkgs/repo-maintainer;
