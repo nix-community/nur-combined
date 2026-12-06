@@ -139,9 +139,9 @@ makeScope newScope (
       };
       generic-oidc = {
         pname = "wp-generic-oidc";
-        version = "3.11.5";
+        version = "3.11.7";
         id = "daggerhart-openid-connect-generic";
-        hash = "sha256-4zYEtPKy+O/FKSi7az7uiywFSIeQkXUSa817rJ6kEAo=";
+        hash = "sha256-StPHd4yuGcnpCDRDyO4Mi5y2jsFjxot0McDOVNPLFMU=";
       };
       gutenberg-carousel = {
         pname = "wp-gutenberg-carousel";
@@ -169,9 +169,9 @@ makeScope newScope (
       };
       wp-user-avatars = {
         pname = "wp-user-avatars";
-        version = "2.2.0";
+        version = "2.2.1";
         id = "wp-user-avatars";
-        hash = "sha256-3zduwtfkFJIsbm/wR+R+rM+/hGOYbDSs4k1RwDXb6d0=";
+        hash = "sha256-Asr6V/eM7oX1oMXdUlaW5XayEMOpQvmYMlEGUq1JlYo=";
       };
     };
 

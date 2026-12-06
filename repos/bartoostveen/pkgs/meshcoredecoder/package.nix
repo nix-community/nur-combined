@@ -9,12 +9,12 @@ let
 in
 pythonPackages.buildPythonApplication (finalAttrs: {
   pname = "meshcoredecoder";
-  version = "0.3.2";
+  version = "0.4.0";
   pyproject = true;
 
   src = pythonPackages.fetchPypi {
     inherit (finalAttrs) pname version;
-    hash = "sha256-QF0FZzU5HZ62maUm1sQtT9QglNVUf94ivBLbXUVEqQQ=";
+    hash = "sha256-OElcM2sNkoFMh2yVnT59Y2y3Wkfjw8AGK4t9OuIj/Gs=";
   };
 
   build-system = with pythonPackages; [
