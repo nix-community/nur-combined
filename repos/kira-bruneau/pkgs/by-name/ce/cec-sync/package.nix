@@ -12,7 +12,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cec-sync";
-  version = "0-unstable-2026-12-05";
+  version = "0.3.0-unstable-2026-12-05";
 
   src = fetchFromGitLab {
     owner = "kira-bruneau";
