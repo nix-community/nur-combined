@@ -1,5 +1,24 @@
 # TODOs
 
+## rotate keys at some point
+* [ ] atlassian_api_token
+* [ ] authentik-bootstrap-password
+* [ ] authentik-db-password
+* [ ] authentik-ldap-token
+* [ ] authentik-secret-key
+* [ ] forgejo-runner-token-nas
+* [ ] forgejo-runner-uuid-nas
+* [ ] grafana-admin-password
+* [ ] grafana-secret-key
+* [ ] grafana_service_account_token
+* [ ] hermes_dashboard_oidc_client_secret
+* [ ] k3s-token
+* [ ] protonmail-bridge-smtp-password
+* [ ] rclone_nas_smb_password
+* [ ] repo-maintainer-forgejo-token
+* [ ] technitium_admin_password
+* [ ] technitium_api_key
+
 ## herdr + fish login shell (2026-12-03)
 
 - [x] framework added to herdr via workaround: `hc machine add --via 'ssh framework' --name framework` (connected, 0.1.20). Direct `hc machine add framework` fails with `hc_missing` even though `hc`/`herdr-core` exist and versions match.
