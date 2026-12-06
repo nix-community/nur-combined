@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import re
 import subprocess
@@ -270,18 +271,27 @@ def _update_tangled_revision(file_path: Path, before: PackageState, *, timeout: 
 
 
 def _tag_version_regex(state: PackageState) -> str | None:
-    """Match only the tags of a release pinned as `<prefix><version>`.
+    """Match only the release tags a stable package can move to.
 
     Monorepos tag each member separately (cargo-bp-v0.6.1 beside battery-pack-v0.6.1),
-    and nix-update otherwise takes the whole tag as the version. A bare `v` prefix
-    is one nix-update already strips. A `tag =` pin evaluates to `refs/tags/<tag>`,
-    while nix-update matches the bare tag name, so that ref prefix is dropped.
+    and nix-update otherwise takes the whole tag as the version, so a pin of
+    `<prefix><version>` keeps that prefix. A `tag =` pin evaluates to
+    `refs/tags/<tag>`, while nix-update matches the bare tag name, so that ref prefix
+    is dropped. A plain numbered version (2.1.0) only moves to another plain number:
+    nix-update would otherwise rank date tags (2026.03.19-7) or prereleases above it.
     """
     rev, version = state.src_rev, state.version
-    if state.version_mode != "stable" or not rev or not version or not rev.endswith(version):
+    if state.version_mode != "stable" or not version:
         return None
-    prefix = rev[: -len(version)].removeprefix("refs/tags/")
-    if prefix in ("", "v"):
+    prefix = None
+    if rev and rev.endswith(version):
+        prefix = rev[: -len(version)].removeprefix("refs/tags/")
+    if re.fullmatch(r"\d+(?:\.\d+)*", version):
+        number = r"(\d+(?:\.\d+)*)"
+        if prefix in (None, "", "v"):
+            return f"^v?{number}$"
+        return f"^{re.escape(prefix)}{number}$"
+    if prefix in (None, "", "v"):
         return None
     return f"^{re.escape(prefix)}(.+)$"
 
@@ -400,9 +410,11 @@ def _refresh_dependency_hashes(ref: PackageRef, *, timeout: str | None) -> bool:
     Returns whether any declaration changed. Nix reports a hash mismatch only while
     deriving, so every declared dependency hash is faked first to force a derivation
     instead of accepting a stale tree from the store. Nix reports one failing derivation
-    per build, so reported hashes are written back until the package builds from the
-    source under test. A declaration that no build derives, such as one for a package
-    member the current system does not build, keeps the hash it had.
+    per failing derivation, so reported hashes are written back until no derivation
+    carries a fake hash. Only those fixed-output derivations are built, never the package
+    itself, so a slow package build cannot run out the update timeout. A declaration that
+    no derivation carries, such as one for a package member the current system does not
+    build, keeps the hash it had.
     """
     paths = [
         path
@@ -417,7 +429,7 @@ def _refresh_dependency_hashes(ref: PackageRef, *, timeout: str | None) -> bool:
     try:
         _fake_declared_hashes(paths, fakes)
         for _attempt in range(len(fakes) + 1):
-            result = _build_with_fake_hash(ref, timeout=timeout)
+            result = _build_with_fake_hash(ref, fakes, timeout=timeout)
             if result.returncode == 0:
                 _restore_unresolved_hashes(paths, fakes)
                 return any(path.read_text() != originals[path] for path in paths)
@@ -429,18 +441,47 @@ def _refresh_dependency_hashes(ref: PackageRef, *, timeout: str | None) -> bool:
 
 
 def _build_with_fake_hash(
-    ref: PackageRef, *, timeout: str | None
+    ref: PackageRef, fakes: dict[str, str], *, timeout: str | None
 ) -> subprocess.CompletedProcess[str]:
+    """Build the fixed-output derivations of a package that still carry a fake hash.
+
+    Every one of them fails with a hash mismatch, and --keep-going reports them all in
+    one pass. With none left, nothing is built and the refresh is complete.
+    """
+    targets = _fake_hash_derivations(ref, fakes)
+    if not targets:
+        return subprocess.CompletedProcess([], 0, "", "")
+    return run(
+        ["nix", "build", "--no-link", "--keep-going", *(f"{drv}^*" for drv in targets)],
+        timeout=timeout,
+        check=False,
+    )
+
+
+def _fake_hash_derivations(ref: PackageRef, fakes: dict[str, str]) -> list[str]:
+    """Store paths of the derivations in a package's closure whose output hash is fake."""
+    if not fakes:
+        return []
     if ref.source_kind == "flake":
-        result = run(
-            ["nix", "build", f".#{ref.attr_path}", "--no-link"],
-            timeout=timeout,
-            check=False,
-        )
+        drv_path = run(["nix", "eval", "--raw", f".#{ref.attr_path}.drvPath"]).stdout.strip()
     else:
-        result = run(
-            ["nix-build", "-A", ref.attr_path, "--no-out-link"],
-            timeout=timeout,
-            check=False,
-        )
-    return result
+        drv_path = run(["nix-instantiate", "default.nix", "-A", ref.attr_path]).stdout.strip()
+    shown = json.loads(run(["nix", "derivation", "show", "--recursive", drv_path]).stdout)
+    # Newer Nix nests derivations under "derivations" and keys them by base name.
+    derivations = shown.get("derivations", shown)
+    # Newer Nix prints output hashes as SRI, older Nix as base16 beside hashAlgo.
+    spellings = set(fakes) | {_sri_to_base16(fake) for fake in fakes}
+    targets = []
+    for name, derivation in derivations.items():
+        hashes = {
+            output.get("hash")
+            for output in (derivation.get("outputs") or {}).values()
+            if isinstance(output, dict)
+        }
+        if hashes & spellings:
+            targets.append(name if name.startswith("/") else f"/nix/store/{name}")
+    return sorted(targets)
+
+
+def _sri_to_base16(sri: str) -> str:
+    return base64.b64decode(sri.split("-", 1)[1]).hex()

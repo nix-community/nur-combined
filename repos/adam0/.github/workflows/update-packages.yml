@@ -25,7 +25,11 @@ jobs:
             substituters = https://cache.nixos.org https://adam01110-nur.cachix.org/
             trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= adam01110-nur.cachix.org-1:43B8awTREG19aQ20luDD9BkxijKG/Q7hf8voMzS1X9I=
           # yamllint enable rule:line-length
+      # A failed package is rolled back by the updater, so the accepted updates
+      # still get a pull request; the job reports the failure at the end.
       - name: Update packages
+        id: update
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 -m updater --fail-on-invalid --verbose
@@ -44,3 +48,6 @@ jobs:
           body: "Automated package updates."
           delete-branch: true
           sign-commits: true
+      - name: Report failed package updates
+        if: steps.update.outcome == 'failure'
+        run: exit 1

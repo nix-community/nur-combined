@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from unittest.mock import patch
 from .models import PackageRef, PackageState
 from .package_backend import (
     _fake_hash,
+    _fake_hash_derivations,
     _refresh_dependency_hashes,
     _refresh_source_files,
     package_hash_files,
@@ -65,6 +67,15 @@ class PackageHashFilesTests(unittest.TestCase):
 
 
 class DependencyHashRefreshTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # One fixed-output derivation carries a fake hash until every fake is resolved.
+        finder = patch(
+            "updater.package_backend._fake_hash_derivations",
+            side_effect=lambda ref, fakes: ["/nix/store/fake.drv"] if fakes else [],
+        )
+        finder.start()
+        self.addCleanup(finder.stop)
+
     def test_vendored_hash_of_a_sibling_file_follows_the_source(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -82,9 +93,11 @@ class DependencyHashRefreshTests(unittest.TestCase):
             self.assertEqual(
                 client.read_text(), 'buildGoModule {\n  vendorHash = "sha256-vendored";\n}\n'
             )
-            self.assertEqual(run.call_count, 2)
+            # No fake is left once the mismatch is written, so nothing more is built.
+            self.assertEqual(run.call_count, 1)
             self.assertEqual(
-                run.call_args.args[0], ["nix-build", "-A", "albedo-git", "--no-out-link"]
+                run.call_args.args[0],
+                ["nix", "build", "--no-link", "--keep-going", "/nix/store/fake.drv^*"],
             )
 
     def test_unchanged_reported_hash_still_advances_the_refresh(self) -> None:
@@ -98,7 +111,7 @@ class DependencyHashRefreshTests(unittest.TestCase):
             ]
             with patch("updater.package_backend.run", side_effect=reports) as run:
                 self.assertFalse(_refresh_dependency_hashes(_package_ref(root), timeout="1m"))
-            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_count, 1)
             self.assertEqual(entry.read_text(), 'cargoHash = "sha256-current";\n')
 
     def test_unchanged_hash_does_not_block_other_dependency_hashes(self) -> None:
@@ -113,7 +126,7 @@ class DependencyHashRefreshTests(unittest.TestCase):
             ]
             with patch("updater.package_backend.run", side_effect=reports) as run:
                 self.assertTrue(_refresh_dependency_hashes(_package_ref(root), timeout="1m"))
-            self.assertEqual(run.call_count, 3)
+            self.assertEqual(run.call_count, 2)
             self.assertEqual(
                 entry.read_text(), 'vendorHash = "sha256-current";\ncargoHash = "sha256-new";\n'
             )
@@ -137,7 +150,7 @@ class DependencyHashRefreshTests(unittest.TestCase):
 
             self.assertEqual(client.read_text(), 'vendorHash = "sha256-vendor";\n')
             self.assertEqual(render.read_text(), 'cargoHash = "sha256-cargo";\n')
-            self.assertEqual(run.call_count, 3)
+            self.assertEqual(run.call_count, 2)
 
     def test_declared_hash_is_faked_before_the_build(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -156,8 +169,7 @@ class DependencyHashRefreshTests(unittest.TestCase):
             with patch("updater.package_backend.run", side_effect=fake_run):
                 _refresh_dependency_hashes(_package_ref(root), timeout="1m")
 
-            self.assertEqual(seen[0], f'vendorHash = "{_fake_hash(0)}";\n')
-            self.assertEqual(seen[1], 'vendorHash = "sha256-vendored";\n')
+            self.assertEqual(seen, [f'vendorHash = "{_fake_hash(0)}";\n'])
             self.assertEqual(client.read_text(), 'vendorHash = "sha256-vendored";\n')
 
     def test_hash_no_build_derives_keeps_its_declared_value(self) -> None:
@@ -201,6 +213,42 @@ class DependencyHashRefreshTests(unittest.TestCase):
                 _refresh_dependency_hashes(_package_ref(root), timeout="1m")
 
             self.assertEqual(client.read_text(), 'vendorHash = "sha256-old";\n')
+
+
+class FakeHashDerivationTests(unittest.TestCase):
+    def test_finds_fake_outputs_in_new_and_old_derivation_formats(self) -> None:
+        fake = _fake_hash(3)
+        fake_hex = bytes(31).hex() + "03"
+        new_format = {
+            "version": 4,
+            "derivations": {
+                "aaa-vendor.drv": {"outputs": {"out": {"hash": fake, "method": "nar"}}},
+                "bbb-source.drv": {"outputs": {"out": {"hash": "sha256-real", "method": "nar"}}},
+                "ccc-pkg.drv": {"outputs": {"out": {}}},
+            },
+        }
+        old_format = {
+            "/nix/store/ddd-vendor.drv": {
+                "outputs": {"out": {"hash": fake_hex, "hashAlgo": "r:sha256", "path": "x"}}
+            },
+            "/nix/store/eee-pkg.drv": {"outputs": {"out": {"path": "y"}}},
+        }
+        for shown, expected in (
+            (new_format, ["/nix/store/aaa-vendor.drv"]),
+            (old_format, ["/nix/store/ddd-vendor.drv"]),
+        ):
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as directory:
+                reports = [
+                    _completed(0, stdout="/nix/store/zzz-pkg.drv\n"),
+                    _completed(0, stdout=json.dumps(shown)),
+                ]
+                with patch("updater.package_backend.run", side_effect=reports) as run:
+                    found = _fake_hash_derivations(_package_ref(Path(directory)), {fake: "old"})
+                self.assertEqual(found, expected)
+                self.assertEqual(
+                    run.call_args.args[0],
+                    ["nix", "derivation", "show", "--recursive", "/nix/store/zzz-pkg.drv"],
+                )
 
 
 class SourceFileRefreshTests(unittest.TestCase):

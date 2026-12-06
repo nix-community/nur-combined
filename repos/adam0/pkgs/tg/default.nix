@@ -94,7 +94,9 @@ buildGoModule (finalAttrs: {
       pythonRemoveDeps = ["ruff" "ty"];
       pythonRelaxDeps = ["fastmcp" "pydantic"];
       postPatch = ''
-        substituteInPlace pyproject.toml --replace-fail 'uv_build>=0.12.17,<0.13.0' 'uv_build'
+        # Drop upstream's uv_build version bound, whatever it currently is.
+        sed -i -E 's/"uv_build[^"]*"/"uv_build"/' pyproject.toml
+        ! grep -q 'uv_build[<>=~!]' pyproject.toml
         substituteInPlace tests/test_tools.py --replace-fail '.input_schema' '.inputSchema' --replace-fail '.output_schema' '.outputSchema' --replace-fail '.read_only_hint' '.readOnlyHint' --replace-fail '.idempotent_hint' '.idempotentHint' --replace-fail '.destructive_hint' '.destructiveHint'
       '';
       nativeCheckInputs = with pythonPackages; [pytestCheckHook pytest-asyncio];

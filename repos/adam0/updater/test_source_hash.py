@@ -9,6 +9,9 @@ from .models import PackageRef, PackageState
 from .package_backend import _update_source_with_verification, _verify_source_hash
 from .process import CommandError
 
+# The numbered-release regex a stable 3.5.0 package is updated with.
+NUMBERED = r"^v?(\d+(?:\.\d+)*)$"
+
 FLAKE_REF = PackageRef(
     source_kind="flake",
     attrset="packages.x86_64-linux",
@@ -150,7 +153,9 @@ class UpdateSourceWithVerificationTests(unittest.TestCase):
                     FLAKE_REF, _state("sha256-old"), "stable", timeout="1m"
                 )
             )
-            update.assert_called_once_with(FLAKE_REF, "stable", timeout="1m", version_regex=None)
+            update.assert_called_once_with(
+                FLAKE_REF, "stable", timeout="1m", version_regex=NUMBERED
+            )
             self.assertEqual(verify.call_count, 2)
 
     def test_persistent_mismatch_is_rejected(self) -> None:
@@ -163,7 +168,9 @@ class UpdateSourceWithVerificationTests(unittest.TestCase):
                 FLAKE_REF, _state("sha256-old"), "stable", timeout="1m"
             )
             self.assertTrue(reason.startswith("source hash verification failed: "))
-            update.assert_called_once_with(FLAKE_REF, "stable", timeout="1m", version_regex=None)
+            update.assert_called_once_with(
+                FLAKE_REF, "stable", timeout="1m", version_regex=NUMBERED
+            )
             self.assertEqual(verify.call_count, 2)
 
     def test_failure_other_than_a_mismatch_is_not_retried(self) -> None:

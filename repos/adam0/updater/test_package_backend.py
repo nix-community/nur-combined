@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +12,8 @@ from unittest.mock import patch
 from .models import PackageRef, PackageState, ValidationResult
 from .package_backend import _run_nix_update, _tag_version_regex, update_package
 from .process import CommandError
+
+NUMBER = r"(\d+(?:\.\d+)*)"
 
 
 class PackageTransactionTests(unittest.TestCase):
@@ -116,20 +119,24 @@ class PackageTransactionTests(unittest.TestCase):
 
 class TagVersionRegexTests(unittest.TestCase):
     def test_monorepo_tag_prefix_becomes_a_version_regex(self):
-        state = PackageState("0.6.1", "stable", src_rev="cargo-bp-v0.6.1")
-        self.assertEqual(_tag_version_regex(state), r"^cargo\-bp\-v(.+)$")
-
-    def test_plain_and_v_tags_need_no_regex(self):
-        for rev in ("0.6.1", "v0.6.1", "0123abcd"):
+        for rev in ("cargo-bp-v0.6.1", "refs/tags/cargo-bp-v0.6.1"):
             with self.subTest(rev=rev):
-                self.assertIsNone(_tag_version_regex(PackageState("0.6.1", "stable", src_rev=rev)))
+                state = PackageState("0.6.1", "stable", src_rev=rev)
+                self.assertEqual(_tag_version_regex(state), rf"^cargo\-bp\-v{NUMBER}$")
 
-    def test_tag_refs_match_the_bare_tag_name(self):
-        for rev in ("refs/tags/0.6.1", "refs/tags/v0.6.1"):
+    def test_numbered_versions_only_move_to_numbered_tags(self):
+        for rev in (None, "0.6.1", "v0.6.1", "refs/tags/0.6.1", "refs/tags/v0.6.1", "0123abcd"):
             with self.subTest(rev=rev):
-                self.assertIsNone(_tag_version_regex(PackageState("0.6.1", "stable", src_rev=rev)))
-        state = PackageState("0.6.1", "stable", src_rev="refs/tags/cargo-bp-v0.6.1")
-        self.assertEqual(_tag_version_regex(state), r"^cargo\-bp\-v(.+)$")
+                regex = _tag_version_regex(PackageState("0.6.1", "stable", src_rev=rev))
+                self.assertEqual(regex, rf"^v?{NUMBER}$")
+                self.assertEqual(re.match(regex, "v2.2.0").group(1), "2.2.0")
+                for tag in ("2026.03.19-7", "v2.0.0-beta.1", "nightly"):
+                    self.assertIsNone(re.match(regex, tag))
+
+    def test_other_versions_keep_only_a_monorepo_prefix(self):
+        self.assertIsNone(_tag_version_regex(PackageState("1.0rc1", "stable", src_rev="v1.0rc1")))
+        state = PackageState("1.0rc1", "stable", src_rev="refs/tags/tool-1.0rc1")
+        self.assertEqual(_tag_version_regex(state), r"^tool\-(.+)$")
 
     def test_branch_packages_need_no_regex(self):
         state = PackageState("0-unstable-2026-01-01", "branch", src_rev="x0-unstable-2026-01-01")
