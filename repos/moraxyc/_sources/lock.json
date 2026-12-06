@@ -1220,15 +1220,15 @@
       "fingerprint": "sha256-bDHuPi4pDA+KHdBq0EWN+AFaEHyxWkqkaNUpvXDWM7M="
     },
     "pi-nix-build": {
-      "version": "0.2.4",
-      "rawVersion": "v0.2.4",
+      "version": "0.2.5",
+      "rawVersion": "v0.2.5",
       "date": "2026-12-06",
       "src": {
         "fetcher": "github",
         "owner": "Moraxyc",
         "repo": "pi-nix-build",
-        "rev": "v0.2.4",
-        "hash": "sha256-RvTaoINDO2E+cMF4FYvpNC7oOsTzIls9nPjL4wm529Y="
+        "rev": "v0.2.5",
+        "hash": "sha256-CYuae53SsN82aTQnix+5U95nOgpi6KtIRhhwKeNxnn0="
       },
       "fingerprint": "sha256-g7Y6fpT0ZLhV6iBUbu7lcAVwnYvEG1MkwqfiVxE3/Bw="
     },
