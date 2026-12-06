@@ -13,7 +13,7 @@ in
   config = lib.mkIf cfg.enable {
     home-manager = {
       backupFileExtension = "${
-        inputs.self.shortRev or inputs.self.dirtyShortRev or inputs.self.lastModifiedDate
+        inputs.self.shortRev or inputs.self.dirtyShortRev or inputs.self.lastModifiedDate or "dirty"
       }.old";
       useUserPackages = true;
       sharedModules = [

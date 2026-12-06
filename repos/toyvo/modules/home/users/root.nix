@@ -22,7 +22,7 @@ in
   config = lib.mkIf cfg.users.root.enable {
     home = {
       packages = [
-        inputs.nixcfg.packages.${system}.toyvo-neovim
+        (pkgs.callPackage ../../../pkgs/toyvo-neovim { })
       ];
       sessionVariables.EDITOR = "nvim";
     };

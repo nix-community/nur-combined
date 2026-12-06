@@ -2,8 +2,8 @@
   # Shared NixOS / nix-darwin modules, compatible with both.
   #
   # Import modules individually from system configurations, e.g.
-  # `inputs.nixcfg.modules.os.nix`. Modules declare their own
-  # dependent-module `imports`; configurations import only what they use.
+  # Modules declare their own dependent-module `imports`; configurations import
+  # only what they use.
   #
   # my-module = ./my-module;
   home-manager = ./home-manager.nix;

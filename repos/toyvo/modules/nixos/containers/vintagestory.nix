@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   inputs,
   system,
   ...
@@ -40,8 +41,7 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = inputs.nixcfg.packages.${system}.VintagestoryServer;
-      defaultText = lib.literalExpression "inputs.nixcfg.packages.\${system}.VintagestoryServer";
+      default = (pkgs.callPackage ../../../pkgs/VintagestoryServers { }).VintagestoryServer;
       description = "Vintage Story server package";
     };
 

@@ -1,18 +1,17 @@
 { pkgs, inputs, ... }:
 {
   imports = [
-    inputs.nixcfg.modules.home.chloe
+    ../../../modules/home/users/chloe.nix
     inputs.plasma-manager.homeModules.plasma-manager
     inputs.catppuccin.homeModules.catppuccin
     inputs.nix-index-database.homeModules.nix-index
     inputs.nur.modules.homeManager.default
-    inputs.nvf.homeManagerModules.nvf
+    inputs.nvf.homeModules.nvf
     inputs.sops-nix.homeManagerModules.sops
   ];
   nixpkgs = {
     overlays = [
       inputs.nixpkgs-esp-dev.overlays.default
-      inputs.self.overlays.default
       inputs.nur.overlays.default
       inputs.rust-overlay.overlays.default
     ];

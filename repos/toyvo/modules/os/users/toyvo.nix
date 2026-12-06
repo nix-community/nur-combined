@@ -109,7 +109,7 @@ let
       httpie
       hyperfine
       icu
-      inputs.nixcfg.packages.${system}.toyvo-neovim
+      (pkgs.callPackage ../../../pkgs/toyvo-neovim { })
       jq
       jujutsu
       just
@@ -185,7 +185,7 @@ let
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
       appcleaner
       ghostty-bin
-      inputs.nixcfg.packages.${system}.tinycast-beta
+      tinycast
       libreoffice-bin
       pinentry_mac
       utm
@@ -195,6 +195,7 @@ let
       ghostty
       gimp
       libreoffice
+      netbird-ui
       proton-vpn
       yubioath-flutter
     ]
@@ -206,8 +207,7 @@ in
 {
   # `nixcfg.gui` is read below; `config.ids.*` is read under `isLinux`
   # guards only. nix-darwin has no `ids` option, so this module must NOT
-  # import it — NixOS hosts importing this module must also import
-  # `inputs.nixcfg.modules.nixos.ids`.
+  # import it — NixOS hosts importing this module must also import ids.nix
   options.nixcfg = {
     users.toyvo = {
       enable = lib.mkEnableOption "toyvo user";
@@ -235,9 +235,7 @@ in
               shell = pkgs.fish;
               openssh.authorizedKeys.keys = [
                 homelab.publicKeys."herdr_mobile_pixel10a_ed25519.pub"
-                homelab.publicKeys."ssh_toyvo_auth_ed25519.pub"
-                homelab.publicKeys."yubikey_usba_ed25519_sk.pub"
-                homelab.publicKeys."yubikey_usbc_ed25519_sk.pub"
+                homelab.publicKeys."ssh_toyvo_auth_mldsa44_ed25519.pub"
               ];
             }
             (lib.mkIf pkgs.stdenv.hostPlatform.isLinux {

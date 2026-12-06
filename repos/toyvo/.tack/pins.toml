@@ -1,0 +1,56 @@
+# tack pins
+# edit by hand or with tack add / rm / alias
+# nix reads pins.lock.json
+# this file drives tack update
+
+# shorturl schemes
+# scheme rest expands rest into {path}
+[shorturls]
+# gh = "github:{path}"
+
+# all_follow maps input names to the top-level pin they follow
+# opt out per-input with exclude_follow
+[all_follow]
+nixpkgs = "nixos-unstable"
+# nixpkgs = ["nixpkgs-stable", "nixpkgs-unstable"]
+
+# inputs.<name> fields
+#   url             required, shorturl ok, ?rev=<sha> pins an exact commit
+#   type            flake (default), fetch, or fixed
+#   flake           legacy false means type = "fetch"
+#   follows         { child = "pin" } override map
+#   exclude_follow  all_follow names to skip
+#   dir             subdir holding flake.nix
+#   submodules      fetch git submodules
+#   unpack          fixed-only tarball or file
+[inputs]
+apple-silicon-support = { url = "github:tpwrules/nixos-apple-silicon" }
+catppuccin = { url = "github:catppuccin/nix" }
+deploy-rs = { url = "github:serokell/deploy-rs" }
+devshell = { url = "github:numtide/devshell" }
+disko = { url = "github:nix-community/disko" }
+ekapkgs = { url = "github:ekala-project/ekapkgs" }
+flake-parts = { url = "github:hercules-ci/flake-parts" }
+hermes-agent = { url = "github:NousResearch/hermes-agent", exclude_follow = ["nixpkgs"] }
+home-manager = { url = "github:nix-community/home-manager" }
+jovian = { url = "github:Jovian-Experiments/Jovian-NixOS" }
+mac-app-util = { url = "github:hraban/mac-app-util" }
+nix-darwin = { url = "github:nix-darwin/nix-darwin" }
+nix-index-database = { url = "github:nix-community/nix-index-database" }
+nixos-avf = { url = "github:nix-community/nixos-avf?ref=pull/45/merge" }
+nixos-hardware = { url = "github:nixos/nixos-hardware" }
+nixos-wsl = { url = "github:nix-community/nixos-wsl" }
+nixpkgs-esp-dev = { url = "github:mirrexagon/nixpkgs-esp-dev" }
+nixos-stable = { url = "github:nixos/nixpkgs/nixos-26.11" }
+nixos-unstable = { url = "github:nixos/nixpkgs/nixos-unstable" }
+nixpkgs-unstable = { url = "github:nixos/nixpkgs/nixpkgs-unstable" }
+nur = { url = "github:nix-community/nur" }
+nvf = { url = "github:NotAShelf/nvf" }
+odysseus = { url = "github:odysseus-dev/odysseus/dev", flake = false }
+pi = { url = "github:earendil-works/pi" }
+plasma-manager = { url = "github:pjones/plasma-manager" }
+preservation = { url = "github:nix-community/preservation" }
+rust-overlay = { url = "github:oxalica/rust-overlay" }
+sops-nix = { url = "github:Mic92/sops-nix" }
+treefmt-nix = { url = "github:numtide/treefmt-nix" }
+zed = { url = "github:zed-industries/zed" }

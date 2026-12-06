@@ -51,11 +51,16 @@ stdenv.mkDerivation {
     homepage = "https://purpurmc.org/";
     sourceProvenance = with sourceTypes; [ binaryBytecode ];
     license = licenses.mit;
-    platforms = lib.platformsOf [
-      jre
-      { meta.platform = platforms.unix; }
+    platforms = lib.lists.intersectLists (jre.meta.platforms or platforms.all) platforms.unix;
+    maintainers = [
+      (maintainers.toyvo or {
+        name = "Collin Diekvoss";
+        email = "Collin@Diekvoss.com";
+        github = "ToyVo";
+        githubId = 5168912;
+      }
+      )
     ];
-    maintainers = with lib.maintainers; [ toyvo ];
     mainProgram = "minecraft-server";
   };
 }

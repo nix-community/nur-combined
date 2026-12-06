@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.nixcfg.nix;
-  # cache.toyvo.dev is served by nix-serve out of the serving machine's own
+  # cache.toyvo.dev is served by harmonia out of the serving machine's own
   # local nix store, so substituting from it there can never yield anything --
   # and resolving it loops out to the WAN and back (hairpin).
   cacheSubstituters = [
@@ -20,11 +20,11 @@ in
     enable = lib.mkEnableOption "nix configuration";
     excludeOwnCache = lib.mkOption {
       type = lib.types.bool;
-      default = config.services.nix-serve.enable or false;
-      defaultText = lib.literalExpression "config.services.nix-serve.enable or false";
+      default = config.services.harmonia.cache.enable or false;
+      defaultText = lib.literalExpression "config.services.harmonia.cache.enable or false";
       description = ''
         Exclude cache.toyvo.dev from substituters. Defaults to true on machines
-        that serve the cache via nix-serve, since everything it publishes is
+        that serve the cache via harmonia, since everything it publishes is
         already in the local nix store.
       '';
     };

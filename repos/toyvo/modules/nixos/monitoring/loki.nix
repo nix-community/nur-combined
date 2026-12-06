@@ -74,7 +74,6 @@
           extraConfig = ''
             allow 127.0.0.1;
             allow 10.1.0.0/24;
-            allow 10.100.0.0/24;
             deny all;
 
             proxy_set_header X-Scope-OrgID $http_x_scope_orgid;

@@ -85,6 +85,11 @@ in
           mcpServers = cfg.mcpServers;
         };
       };
+      # Hard enforcement of the `rg`/`fd` rule in `context` above: some
+      # models ignore the soft instruction, so this extension blocks model
+      # `bash` calls invoking `grep`/`find` with a retry-with-`rg`/`fd`
+      # message. Deployed verbatim into pi's extension auto-discovery path.
+      "${cfg.configDir}/extensions/enforce-rg-fd.ts".text = builtins.readFile ./pi-enforce-rg-fd.ts;
     };
   };
 }

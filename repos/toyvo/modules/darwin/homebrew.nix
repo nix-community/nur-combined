@@ -17,6 +17,12 @@ in
         autoUpdate = true;
         upgrade = true;
       };
+      taps = [
+        {
+          name = "netbirdio/tap";
+          trusted = true;
+        }
+      ];
       casks = [
         {
           name = "firefox";
@@ -26,6 +32,10 @@ in
         }
         {
           name = "protonvpn";
+        }
+        {
+          name = "netbirdio/tap/netbird-ui";
+          trusted = true;
         }
       ];
     };

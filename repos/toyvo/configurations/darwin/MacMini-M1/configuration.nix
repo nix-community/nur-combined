@@ -9,20 +9,20 @@
 }:
 {
   imports = [
-    inputs.nixcfg.modules.os.nix
-    inputs.nixcfg.modules.os.security
-    inputs.nixcfg.modules.os.home-manager
-    inputs.nixcfg.modules.os.podman
-    inputs.nixcfg.modules.os.toyvo
-    inputs.nixcfg.modules.darwin.system
-    inputs.nixcfg.modules.darwin.bash
-    inputs.nixcfg.modules.darwin.homebrew
-    inputs.nixcfg.modules.darwin.keyboard
-    inputs.nixcfg.modules.darwin.terminfo
-    inputs.nixcfg.modules.darwin.touchid
-    inputs.nixcfg.modules.darwin.podman
-    inputs.nixcfg.modules.darwin.ollama
-    inputs.nixcfg.modules.darwin.odysseus
+    ../../../modules/os/nix.nix
+    ../../../modules/os/security.nix
+    ../../../modules/os/home-manager.nix
+    ../../../modules/os/podman.nix
+    ../../../modules/os/users/toyvo.nix
+    ../../../modules/darwin/system.nix
+    ../../../modules/darwin/bash.nix
+    ../../../modules/darwin/homebrew.nix
+    ../../../modules/darwin/keyboard.nix
+    ../../../modules/darwin/terminfo.nix
+    ../../../modules/darwin/touchid.nix
+    ../../../modules/darwin/podman.nix
+    ../../../modules/darwin/ollama.nix
+    ../../../modules/darwin/odysseus.nix
     inputs.home-manager.darwinModules.default
     inputs.mac-app-util.darwinModules.default
     inputs.nix-index-database.darwinModules.nix-index

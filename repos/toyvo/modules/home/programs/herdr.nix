@@ -31,7 +31,13 @@ let
   };
 
   herdrBin = if cfg.package == null then "hc" else lib.escapeShellArg (lib.getExe cfg.package);
-  reloadConfig = "${herdrBin} server restart || true";
+  # Home Manager activation runs without XDG_RUNTIME_DIR, but herdr-core
+  # derives its socket from HC_SOCKET/XDG_RUNTIME_DIR at (re)start time.
+  # Restarting bare orphans the core on the ~/.local/state fallback socket
+  # while clients (including over SSH) look in /run/user/<uid> — framework
+  # hit exactly this 2026-11-22. Default the runtime dir and scrub any
+  # stale HC_SOCKET export so a pinned fallback path can't leak through.
+  reloadConfig = "env -u HC_SOCKET XDG_RUNTIME_DIR=\${XDG_RUNTIME_DIR:-/run/user/$(id -u)} ${herdrBin} server restart || true";
 in
 {
   meta.maintainers = [ lib.maintainers.toyvo ];

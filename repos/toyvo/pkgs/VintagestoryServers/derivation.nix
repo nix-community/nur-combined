@@ -114,15 +114,18 @@ stdenv.mkDerivation {
     homepage = "https://vintagestory.at/";
     license = licenses.unfree;
     sourceProvenance = with sourceTypes; [ binaryBytecode ];
-    platforms = lib.platformsOf [
-      dotnet-runtime
-      {
-        meta.platform = (
-          [ "x86_64-linux" ] ++ lib.optionals (versionAtLeast version "1.18.0") [ "aarch64-linux" ]
-        );
+    platforms = lib.lists.intersectLists (dotnet-runtime.meta.platforms or platforms.all) (
+      [ "x86_64-linux" ] ++ lib.optionals (versionAtLeast version "1.18.0") [ "aarch64-linux" ]
+    );
+    maintainers = [
+      (maintainers.toyvo or {
+        name = "Collin Diekvoss";
+        email = "Collin@Diekvoss.com";
+        github = "ToyVo";
+        githubId = 5168912;
       }
+      )
     ];
-    maintainers = with lib.maintainers; [ toyvo ];
     mainProgram = "VintagestoryServer";
   };
 }

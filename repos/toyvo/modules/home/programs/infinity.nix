@@ -22,6 +22,7 @@
 }:
 let
   jsonFormat = pkgs.formats.json { };
+  infinityPkgs = pkgs.callPackage ../../../pkgs/infinity-agent-cli { };
   cfg = config.programs.infinity;
 in
 {
@@ -30,7 +31,7 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = inputs.nixcfg.packages.${system}.infinity-agent-cli;
+      default = infinityPkgs.infinity-agent-cli;
       description = "The infinity-agent-cli package to install.";
     };
 
@@ -38,10 +39,10 @@ in
       type = jsonFormat.type;
       default = {
         "models.dev" = {
-          command = [ (lib.getExe inputs.nixcfg.packages.${system}.infinity-provider-models-dev) ];
+          command = [ (lib.getExe infinityPkgs.infinity-provider-models-dev) ];
         };
         bedrock = {
-          command = [ (lib.getExe inputs.nixcfg.packages.${system}.infinity-provider-bedrock) ];
+          command = [ (lib.getExe infinityPkgs.infinity-provider-bedrock) ];
         };
       };
       description = ''
@@ -93,17 +94,17 @@ in
       default = [
         {
           type = "toolset_command";
-          command = lib.getExe inputs.nixcfg.packages.${system}.sandbox-local;
+          command = lib.getExe infinityPkgs.sandbox-local;
           id = "sandbox-local";
         }
         {
           type = "toolset_command";
-          command = lib.getExe inputs.nixcfg.packages.${system}.rap-steering-server;
+          command = lib.getExe infinityPkgs.rap-steering-server;
           id = "rap-steering-server";
         }
         {
           type = "toolset_command";
-          command = lib.getExe inputs.nixcfg.packages.${system}.rap-github-event-poller;
+          command = lib.getExe infinityPkgs.rap-github-event-poller;
           id = "rap-github-event-poller";
         }
       ];

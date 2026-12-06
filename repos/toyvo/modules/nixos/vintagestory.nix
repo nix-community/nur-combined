@@ -1,6 +1,7 @@
 {
   lib,
   config,
+  pkgs,
   system,
   inputs,
   ...
@@ -13,7 +14,7 @@ in
     enable = lib.mkEnableOption "Vintage Story dedicated server";
     package = lib.mkOption {
       type = lib.types.package;
-      default = inputs.nixcfg.packages.${system}.VintagestoryServer;
+      default = (pkgs.callPackage ../../pkgs/VintagestoryServers { }).VintagestoryServer;
       description = "The Vintage Story server package to use.";
     };
     dataDir = lib.mkOption {

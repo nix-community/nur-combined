@@ -51,18 +51,16 @@ stdenv.mkDerivation {
     homepage = "https://fabricmc.net/";
     sourceProvenance = with sourceTypes; [ binaryBytecode ];
     license = licenses.asl20;
-    platforms =
-      (
-        lists:
-        builtins.foldl' (
-          list1: list2: builtins.filter (x: builtins.elem x list2) list1
-        ) (builtins.head lists) (builtins.tail lists)
+    platforms = lib.lists.intersectLists (jre.meta.platforms or platforms.all) platforms.unix;
+    maintainers = [
+      (maintainers.toyvo or {
+        name = "Collin Diekvoss";
+        email = "Collin@Diekvoss.com";
+        github = "ToyVo";
+        githubId = 5168912;
+      }
       )
-        [
-          jre.meta.platforms
-          platforms.unix
-        ];
-    maintainers = with lib.maintainers; [ toyvo ];
+    ];
     mainProgram = "minecraft-server";
   };
 }

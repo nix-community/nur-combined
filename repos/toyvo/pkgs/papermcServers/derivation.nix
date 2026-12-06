@@ -49,11 +49,16 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     homepage = "https://papermc.io/";
     sourceProvenance = with lib.sourceTypes; [ binaryBytecode ];
     license = lib.licenses.gpl3Only;
-    platforms = lib.platformsOf [
-      jre
-      { meta.platform = lib.platforms.unix; }
+    platforms = lib.lists.intersectLists (jre.meta.platforms or lib.platforms.all) lib.platforms.unix;
+    maintainers = [
+      (lib.maintainers.toyvo or {
+        name = "Collin Diekvoss";
+        email = "Collin@Diekvoss.com";
+        github = "ToyVo";
+        githubId = 5168912;
+      }
+      )
     ];
-    maintainers = with lib.maintainers; [ toyvo ];
     mainProgram = "minecraft-server";
   };
 })

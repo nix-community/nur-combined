@@ -1,0 +1,142 @@
+{
+  ekaPkgs,
+  homelab,
+  inputs,
+  pkgs,
+  stablePkgs,
+  system,
+  unstablePkgs,
+  ...
+}:
+{
+  imports = [
+    ../../modules/os/nix.nix
+    ../../modules/os/security.nix
+    ../../modules/os/home-manager.nix
+    ../../modules/os/podman.nix
+    ../../modules/os/users/toyvo.nix
+    ../../modules/nixos/ids.nix
+    ../../modules/nixos/boot.nix
+    ../../modules/nixos/networking.nix
+    ../../modules/nixos/system.nix
+    ../../modules/nixos/nix-ld.nix
+    ../../modules/nixos/podman.nix
+    ../../modules/nixos/gaming.nix
+    ../../modules/nixos/services/desktopManager/cosmic.nix
+    inputs.catppuccin.nixosModules.catppuccin
+    inputs.disko.nixosModules.disko
+    inputs.home-manager.nixosModules.default
+    inputs.nix-index-database.nixosModules.nix-index
+    inputs.nixos-unstable.nixosModules.notDetected
+    inputs.nur.modules.nixos.default
+    inputs.sops-nix.nixosModules.sops
+  ];
+  catppuccin = {
+    enable = true;
+    autoEnable = true;
+  };
+  home-manager = {
+    extraSpecialArgs = {
+      inherit
+        ekaPkgs
+        inputs
+        system
+        homelab
+        stablePkgs
+        unstablePkgs
+        ;
+    };
+    sharedModules = [ ./home.nix ];
+  };
+  hardware.cpu.amd.updateMicrocode = true;
+  networking.hostName = "Thinkpad";
+  boot = {
+    loader.systemd-boot.enable = true;
+    loader.efi.canTouchEfiVariables = true;
+    initrd.availableKernelModules = [
+      "nvme"
+      "xhci_pci"
+      "usb_storage"
+      "sd_mod"
+      "rtsx_pci_sdmmc"
+    ];
+    kernelModules = [
+      "kvm-amd"
+      "amdgpu"
+    ];
+    kernelPackages = pkgs.linuxPackages_latest;
+  };
+  nixcfg = {
+    nix.enable = true;
+    security.enable = true;
+    home-manager.enable = true;
+    networking.enable = true;
+    system.enable = true;
+    boot.enable = true;
+    nix-ld.enable = true;
+    gui.enable = true;
+    dev.enable = true;
+    gaming.enable = true;
+  };
+  nixcfg.users.toyvo.enable = true;
+  services.desktopManager.cosmic.enable = true;
+  services.xserver.videoDrivers = [ "amdgpu" ];
+  hardware.graphics = {
+    enable = true;
+    enable32Bit = true;
+  };
+  disko.devices.disk.nvme0n1 = {
+    type = "disk";
+    device = "/dev/nvme0n1";
+    content = {
+      type = "gpt";
+      partitions = {
+        ESP = {
+          name = "ESP";
+          size = "500M";
+          type = "EF00";
+          content = {
+            type = "filesystem";
+            format = "vfat";
+            mountpoint = "/boot";
+            extraArgs = [
+              "-n"
+              "BOOT"
+            ];
+          };
+        };
+        root = {
+          size = "100%";
+          content = {
+            type = "btrfs";
+            extraArgs = [
+              "-f"
+              "-L"
+              "NIXOS"
+            ];
+            subvolumes = {
+              "@" = {
+                mountpoint = "/";
+              };
+              "@home" = {
+                mountOptions = [ "compress=zstd" ];
+                mountpoint = "/home";
+              };
+              "@var" = {
+                mountOptions = [ "compress=zstd" ];
+                mountpoint = "/var";
+              };
+              "@nix" = {
+                mountOptions = [
+                  "compress=zstd"
+                  "noatime"
+                ];
+                mountpoint = "/nix";
+              };
+            };
+          };
+        };
+      };
+    };
+  };
+}

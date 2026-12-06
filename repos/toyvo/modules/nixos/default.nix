@@ -1,7 +1,7 @@
 {
   # NixOS modules, importable individually from system configurations,
-  # e.g. `inputs.nixcfg.modules.nixos.boot`. Modules declare their own
-  # dependent-module `imports`; configurations import only what they use.
+  # Modules declare their own dependent-module `imports`; configurations import
+  # only what they use.
   #
   # my-module = ./my-module;
   minecraft_container = ./containers/minecraft.nix;
@@ -15,8 +15,8 @@
   system = ./system.nix;
   ids = ./ids.nix;
   k3s = ./k3s.nix;
+  netbird = ./netbird.nix;
   k3s-authentik = ./k3s-authentik.nix;
-  k3s-netbird = ./k3s-netbird.nix;
   k3s-edge = ./k3s-edge.nix;
   k3s-homepage = ./k3s-homepage.nix;
   k3s-homeassistant = ./k3s-homeassistant.nix;
@@ -28,7 +28,6 @@
   k3s-storage = ./k3s-storage.nix;
   k3s-starr = ./k3s-starr.nix;
   gaming = ./gaming.nix;
-  mcsmanager = ./mcsmanager.nix;
   monitoring = ./monitoring/default.nix;
   grafana = ./monitoring/grafana.nix;
   internet = ./monitoring/internet.nix;
@@ -42,6 +41,7 @@
   xfce = ./services/desktopManager/xfce.nix;
   minecraft = ./services/minecraft.nix;
   ollama = ./services/ollama.nix;
+  llama-server = ./llama-server.nix;
   protonmail-bridge = ./services/protonmail-bridge.nix;
   repo-maintainer = ./services/repo-maintainer.nix;
   signal-cli = ./services/signal-cli.nix;

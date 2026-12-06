@@ -13,8 +13,8 @@ in
 
     package = lib.mkOption {
       type = lib.types.nullOr lib.types.package;
-      default = null;
-      description = "The repo-maintainer package to run (e.g. inputs.nixcfg.packages.\${system}.repo-maintainer; system pkgs carry no custom overlay)";
+      default = pkgs.callPackage ../../../pkgs/repo-maintainer { };
+      description = "The repo-maintainer package to run";
     };
 
     stateDir = lib.mkOption {
@@ -74,7 +74,7 @@ in
       }
       {
         assertion = cfg.package != null;
-        message = "services.repo-maintainer.package must be set (e.g. inputs.nixcfg.packages.\${system}.repo-maintainer)";
+        message = "services.repo-maintainer.package must be set";
       }
     ];
 

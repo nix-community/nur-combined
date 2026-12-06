@@ -229,14 +229,14 @@ in
       # bubblewrap is Linux-only, so the inputs stay empty there.
       nativeBuildInputs =
         common.nativeBuildInputs
-        ++ lib.optionals stdenv.isLinux [
+        ++ lib.optionals stdenv.hostPlatform.isLinux [
           bubblewrap
           makeWrapper
         ];
       # The server shells out to `bwrap` at runtime (wired as an MCP
       # toolset command in modules/home/programs/infinity.nix), so keep it
       # on PATH next to the binary instead of relying on the host system.
-      postFixup = lib.optionalString stdenv.isLinux ''
+      postFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
         wrapProgram $out/bin/sandbox-local \
           --prefix PATH : "${lib.makeBinPath [ bubblewrap ]}"
       '';

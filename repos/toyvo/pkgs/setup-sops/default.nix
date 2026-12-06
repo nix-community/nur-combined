@@ -10,7 +10,7 @@ writeShellScriptBin "setup-sops" ''
     if stdenv.hostPlatform.isDarwin then "Library/Application Support" else ".config"
   }/sops/age"
   mkdir -p "$destination"
-  echo "$(${age}/bin/age-keygen)" > "$destination/keys.txt"
+  echo "$(${age}/bin/age-keygen -pq)" > "$destination/keys.txt"
   sudo mkdir -p /var/sops/age
   sudo cp "$destination/keys.txt" /var/sops/age/keys.txt
 ''

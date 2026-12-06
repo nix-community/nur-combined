@@ -1,27 +1,21 @@
-{
-  home-manager,
-  nixos-stable,
-  nixos-unstable,
-  self,
-  ...
-}@inputs:
 let
+  inputs = (import ../../../.tack) { };
   ekaPkgs = import inputs.ekapkgs {
     inherit system;
     config.allowUnfree = true;
   };
-  homelab = import "${self}/homelab.nix";
-  stablePkgs = import nixos-stable {
+  homelab = import ../../../homelab.nix;
+  stablePkgs = import inputs.nixos-stable {
     inherit system;
     config.allowUnfree = true;
   };
   system = "aarch64-linux";
-  unstablePkgs = import nixos-unstable {
+  unstablePkgs = import inputs.nixos-unstable {
     inherit system;
     config.allowUnfree = true;
   };
 in
-home-manager.lib.homeManagerConfiguration {
+inputs.home-manager.lib.homeManagerConfiguration {
   extraSpecialArgs = {
     inherit
       ekaPkgs

@@ -7,6 +7,8 @@
 }:
 
 let
+  inputs = (import ../../.tack) { };
+  ourLib = import ../../lib { inherit inputs lib; };
   configDir = writeTextDir ".config/helix/config.toml" ''
     theme = "default"
 
@@ -30,7 +32,7 @@ let
   '';
 in
 
-lib.mkWrappedProgram pkgs {
+ourLib.mkWrappedProgram pkgs {
   name = "toyvo-helix";
   package = helix;
   binaryName = "hx";

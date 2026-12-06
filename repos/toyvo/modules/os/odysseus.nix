@@ -2,14 +2,11 @@
 # (modules/nixos/odysseus.nix and modules/darwin/odysseus.nix, which import
 # this file). Options only — platform-specific config lives in those modules.
 {
-  config,
   lib,
   pkgs,
-  inputs ? { },
   ...
 }:
 let
-  cfg = config.services.odysseus;
   inherit (lib) mkEnableOption mkOption types;
 in
 {
@@ -34,10 +31,7 @@ in
       # Uses the flake's package output directly. Requires this module to be
       # used via the flake (or flake-compat). extraPythonPackages are handled
       # through the package override mechanism.
-      default = inputs.nixcfg.packages.${pkgs.stdenv.hostPlatform.system}.odysseus;
-      defaultText = lib.literalExpression ''
-        nixcfg.packages.odysseus
-      '';
+      default = pkgs.callPackage ../../pkgs/odysseus { };
       description = "The odysseus package to use.";
     };
 

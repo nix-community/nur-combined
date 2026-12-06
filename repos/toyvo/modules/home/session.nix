@@ -8,9 +8,9 @@
 }:
 let
   cfg = config.nixcfg.session;
-  # Machines serving cache.toyvo.dev via nix-serve should not substitute from
+  # Machines serving cache.toyvo.dev via harmonia should not substitute from
   # it; everything it publishes is already in the local store.
-  hostServesCache = osConfig != null && (osConfig.services.nix-serve.enable or false);
+  hostServesCache = osConfig != null && (osConfig.services.harmonia.cache.enable or false);
 in
 {
   imports = [ ./programs/volta.nix ];

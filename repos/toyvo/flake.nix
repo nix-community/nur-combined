@@ -1,87 +1,11 @@
 {
   description = "Collin Diekvoss Nix Configurations and NUR packages";
 
-  inputs = {
-    apple-silicon-support.url = "github:tpwrules/nixos-apple-silicon";
-    catppuccin.url = "github:catppuccin/nix";
-    deploy-rs = {
-      url = "github:serokell/deploy-rs";
-      inputs.nixpkgs.follows = "nixos-unstable";
-    };
-    devshell = {
-      url = "github:numtide/devshell";
-      inputs.nixpkgs.follows = "nixos-unstable";
-    };
-    disko = {
-      url = "github:nix-community/disko";
-      inputs.nixpkgs.follows = "nixos-unstable";
-    };
-    ekapkgs.url = "github:ekala-project/ekapkgs";
-    flake-parts.url = "github:hercules-ci/flake-parts";
-    hermes-agent.url = "github:NousResearch/hermes-agent";
-
-    home-manager = {
-      url = "github:nix-community/home-manager";
-      inputs.nixpkgs.follows = "nixos-unstable";
-    };
-    jovian.url = "github:Jovian-Experiments/Jovian-NixOS";
-    mac-app-util.url = "github:hraban/mac-app-util";
-    nix-darwin = {
-      url = "github:nix-darwin/nix-darwin";
-      inputs.nixpkgs.follows = "nixos-unstable";
-    };
-    nix-index-database = {
-      url = "github:nix-community/nix-index-database";
-      inputs.nixpkgs.follows = "nixos-unstable";
-    };
-    nixos-avf = {
-      url = "github:nix-community/nixos-avf?ref=pull/45/merge";
-      inputs.nixpkgs.follows = "nixos-unstable";
-    };
-    nixos-hardware.url = "github:nixos/nixos-hardware";
-    nixos-wsl.url = "github:nix-community/nixos-wsl";
-    nixpkgs-esp-dev.url = "github:mirrexagon/nixpkgs-esp-dev";
-    nixos-stable.url = "github:nixos/nixpkgs/nixos-26.05";
-    nixos-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixpkgs-unstable";
-    nur.url = "github:nix-community/nur";
-    nvf.url = "github:NotAShelf/nvf";
-    odysseus = {
-      url = "github:odysseus-dev/odysseus/dev";
-      flake = false;
-    };
-    pi = {
-      url = "github:earendil-works/pi";
-      inputs.nixpkgs.follows = "nixos-unstable";
-    };
-    plasma-manager.url = "github:pjones/plasma-manager";
-    preservation.url = "github:nix-community/preservation";
-    rust-overlay.url = "github:oxalica/rust-overlay";
-    sops-nix.url = "github:Mic92/sops-nix";
-    treefmt-nix.url = "github:numtide/treefmt-nix";
-    tuios.url = "github:Gaurav-Gosain/tuios";
-    zed.url = "github:zed-industries/zed";
-  };
-
   outputs =
-    flake_inputs@{
-      deploy-rs,
-      devshell,
-      flake-parts,
-      nixpkgs-esp-dev,
-      nixos-unstable,
-      nur,
-      rust-overlay,
-      self,
-      treefmt-nix,
-      zed,
-      ...
-    }:
+    { self, ... }@args:
     let
-      inputs = flake_inputs // {
-        nixcfg = self;
-      };
-      configurations = import ./configurations inputs;
+      inputs = (import ./.tack) { overrides = args.tackOverrides or { }; };
+      configurations = import ./configurations;
       # deployChecks is not platform-aware: it generates checks covering every
       # node in self.deploy, and those check derivations embed the outPaths of
       # every node's profile (via builtins.toJSON string context / script
@@ -100,15 +24,17 @@
         deployLib.deployChecks (
           self.deploy
           // {
-            nodes = nixos-unstable.lib.filterAttrs (
+            nodes = inputs.nixos-unstable.lib.filterAttrs (
               _: node:
-              nixos-unstable.lib.all (profile: profile.path.system == system) (builtins.attrValues node.profiles)
+              inputs.nixos-unstable.lib.all (profile: profile.path.system == system) (
+                builtins.attrValues node.profiles
+              )
             ) self.deploy.nodes;
           }
         )
-      ) deploy-rs.lib;
+      ) inputs.deploy-rs.lib;
     in
-    flake-parts.lib.mkFlake { inherit inputs; } (
+    inputs.flake-parts.lib.mkFlake { inputs = args // inputs; } (
       {
         config,
         moduleWithSystem,
@@ -118,7 +44,7 @@
       {
         flake = {
           lib = import ./lib {
-            lib = nixos-unstable.lib;
+            lib = inputs.nixos-unstable.lib;
             inherit inputs;
           };
           nixosModules = import ./modules/nixos;
@@ -174,7 +100,7 @@
                   inherit hostname;
                   profiles.system = {
                     inherit user;
-                    path = deploy-rs.lib.${system}.activate.${type} self.${configsAttr type}.${config};
+                    path = inputs.deploy-rs.lib.${system}.activate.${type} self.${configsAttr type}.${config};
                   };
                 };
               autoNodes =
@@ -217,11 +143,11 @@
             in
             autoNodes "nixos" // autoNodes "darwin" // deployOverrides;
         };
-        systems = nixos-unstable.lib.systems.flakeExposed;
+        systems = inputs.nixos-unstable.lib.systems.flakeExposed;
         imports = [
-          devshell.flakeModule
-          flake-parts.flakeModules.easyOverlay
-          treefmt-nix.flakeModule
+          inputs.devshell.flakeModule
+          inputs.flake-parts.flakeModules.easyOverlay
+          inputs.treefmt-nix.flakeModule
         ];
         perSystem =
           {
@@ -235,12 +161,12 @@
           }:
           {
             _module.args = {
-              pkgs = import nixos-unstable {
+              pkgs = import inputs.nixos-unstable {
                 inherit system;
                 overlays = [
-                  nixpkgs-esp-dev.overlays.default
-                  nur.overlays.default
-                  rust-overlay.overlays.default
+                  inputs.nixpkgs-esp-dev.overlays.default
+                  inputs.nur.overlays.default
+                  inputs.rust-overlay.overlays.default
                 ];
                 config = {
                   allowUnfree = true;
@@ -274,7 +200,7 @@
                   package = self'.packages.setup-sops;
                 }
               ];
-              imports = [ "${devshell}/extra/git/hooks.nix" ];
+              imports = [ "${inputs.devshell}/extra/git/hooks.nix" ];
               git.hooks = {
                 enable = true;
                 pre-commit.text = self'.legacyPackages.pre-commit.text;

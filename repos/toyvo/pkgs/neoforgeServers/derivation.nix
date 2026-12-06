@@ -52,11 +52,16 @@ stdenv.mkDerivation {
     homepage = "https://neoforged.net/";
     sourceProvenance = with sourceTypes; [ binaryBytecode ];
     license = licenses.lgpl21;
-    platforms = lib.platformsOf [
-      jre
-      { meta.platform = platforms.unix; }
+    platforms = lib.lists.intersectLists (jre.meta.platforms or platforms.all) platforms.unix;
+    maintainers = [
+      (maintainers.toyvo or {
+        name = "Collin Diekvoss";
+        email = "Collin@Diekvoss.com";
+        github = "ToyVo";
+        githubId = 5168912;
+      }
+      )
     ];
-    maintainers = with lib.maintainers; [ toyvo ];
     mainProgram = "minecraft-server";
   };
 }

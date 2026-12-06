@@ -3,7 +3,7 @@ name: "Build and populate cache"
 # Runs on the nas runner (host executor), so nix is already installed and
 # builds share the system store.
 #
-# update: on main, refresh flake.lock + formatting into the update-flake-lock
+# update: on main, refresh flake.lock + formatting into the update-lock
 #         branch and open/reuse its PR (Forgejo API + the job's GITHUB_TOKEN)
 # build:  validate that branch (or the triggering ref) and populate the cache
 # merge:  squash-merge the update PR once build is green
@@ -31,7 +31,7 @@ env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 jobs:
   update:
-    runs-on: native
+    runs-on: x86_64-linux
     # Backstop so a hung updater or flake input can't pin the runner
     # forever (updaters also carry their own fetch/download timeouts).
     timeout-minutes: 30
@@ -42,14 +42,28 @@ jobs:
       - name: Checkout repository
         if: forgejo.ref_name == 'main' && (forgejo.event_name == 'schedule' || forgejo.event_name == 'workflow_dispatch')
         uses: actions/checkout@v4
-      - name: Update flake.lock and format code
+      - name: Update lock and format code
         if: forgejo.ref_name == 'main' && (forgejo.event_name == 'schedule' || forgejo.event_name == 'workflow_dispatch')
         id: update
+        env:
+          # Real GitHub PAT (repo secret REAL_GH_TOKEN), NOT the Forgejo job
+          # token: the updaters call api.github.com (~6 requests/run) and the
+          # anonymous 60/hr quota is shared with everything else behind this
+          # network's egress IP, so scheduled runs 403 without it.
+          # scripts/update-lib.ts only sends tokens shaped like real GitHub
+          # tokens, so a misconfigured secret degrades to unauthenticated
+          # instead of causing 401s. Scoped to this step so checkout (which
+          # authenticates to git.toyvo.dev) is unaffected.
+          GITHUB_TOKEN: ${{ secrets.REAL_GH_TOKEN }}
         run: |
           set -euo pipefail
+          if [ -z "${GITHUB_TOKEN:-}" ]; then
+            echo "GITHUB_TOKEN is empty: add REAL_GH_TOKEN as a repo secret" >&2
+            exit 1
+          fi
           git config user.name "forgejo-actions[bot]"
           git config user.email "forgejo-actions[bot]@users.noreply.git.toyvo.dev"
-          BRANCH="update-flake-lock"
+          BRANCH="update-lock"
 
           # Always rebuild the branch from current main first, even when
           # there's nothing new to commit this run. Otherwise a branch/PR
@@ -63,13 +77,12 @@ jobs:
           # is cache-first (versions.json) and they run sequentially, so a
           # no-change run is a handful of small metadata requests and zero
           # artifact downloads. Fails the job (no PR) if any updater errors.
-          # NOTE: do NOT export GITHUB_TOKEN here. This workflow's token is
-          # a Forgejo job token, not valid for api.github.com, and sending
-          # it would turn anonymous-friendly calls into 401s. Two
-          # unauthenticated requests a day is far under GitHub's 60/hr.
+          # GITHUB_TOKEN (step env, from the REAL_GH_TOKEN repo secret)
+          # authenticates the api.github.com calls to dodge the shared-IP
+          # anonymous rate limit; see scripts/update-lib.ts githubHeaders.
           nix develop --command bun ./scripts/update-all.ts
 
-          nix flake update
+          nix run nixpkgs#tack update
           nix fmt
 
           if git diff --quiet; then
@@ -140,7 +153,7 @@ jobs:
           echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
   build:
     needs: update
-    runs-on: native
+    runs-on: x86_64-linux
     # Sharded build: each `nix build` below evaluates only what it builds
     # (one host toplevel or one package slice), so no single process ever
     # holds the whole flake in memory. The old `nix flake show` /
@@ -149,6 +162,11 @@ jobs:
     # Set an explicit 4h job timeout so the Forgejo default (which would
     # cancel the job with "ctx: context canceled") can't kill it early,
     # with ~1h padding over the expected runtime.
+    # The eval steps run under `--option restrict-eval true` (NUR-style).
+    # .tack resolves every flake input via `fetchTree` `github:` URIs, which
+    # restricted mode forbids unless allowlisted, so the eval steps permit
+    # `github:` plus the github.com/api/codeload hosts alongside
+    # static.rust-lang.org (needed for rust fetches during eval).
     timeout-minutes: 240
     steps:
       - name: Checkout repository
@@ -157,52 +175,108 @@ jobs:
           # Build the bot branch when the update job produced one,
           # otherwise the ref that triggered the workflow.
           ref: ${{ needs.update.outputs.branch }}
-      - name: Show nixpkgs version
-        run: nix-instantiate --eval -E '(builtins.getFlake (builtins.toString ./.)).inputs.nixos-unstable.lib.version'
-      - name: Build package shard 1
-        run: nix build -j 1 -L ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).all-shard-1"
-      - name: Build package shard 2
-        run: nix build -j 1 -L ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).all-shard-2"
-      - name: Build package shard 3
-        run: nix build -j 1 -L ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).all-shard-3"
-      - name: Build package shard 4
-        run: nix build -j 1 -L ".#checks.$(nix eval --raw --impure --expr builtins.currentSystem).all-shard-4"
-      - name: Build toplevels (x86 group 1)
+      - name: Check evaluation (NUR x86_64 nixpkgs-unstable)
+        timeout-minutes: 1
         run: |
-          nix build -j 1 -L .#nixosConfigurations.nas.config.system.build.toplevel --no-link
-          nix build -j 1 -L .#nixosConfigurations.router.config.system.build.toplevel --no-link
-          nix build -j 1 -L .#nixosConfigurations.MacMini-Intel-NixOS.config.system.build.toplevel --no-link
-      - name: Build toplevels (x86 group 2)
+          export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz"
+          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
+          nix-env -f ./.forgejo/workflows/nur-eval.nix -qa \* --meta --json \
+            --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
+            --option restrict-eval true \
+            --option allow-import-from-derivation true \
+            --show-trace \
+            -I nixpkgs="$(nix-instantiate --find-file nixpkgs)" \
+            -I . \
+            --arg pkgs 'import <nixpkgs> {}'
+      - name: Check evaluation (flake x86_64 nixpkgs-unstable)
         run: |
-          nix build -j 1 -L .#nixosConfigurations.Protectli.config.system.build.toplevel --no-link
-          nix build -j 1 -L .#nixosConfigurations.HP-Envy.config.system.build.toplevel --no-link
-          nix build -j 1 -L .#nixosConfigurations.HP-ZBook.config.system.build.toplevel --no-link
-      - name: Build toplevels (x86 group 3)
+          export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz"
+          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
+          nix-env -f . -qa \* --meta --xml \
+            --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
+            --option restrict-eval true \
+            --option allow-import-from-derivation true \
+            --drv-path --show-trace \
+            -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
+            -I $PWD
+      - name: Build nix packages (x86_64 nixpkgs-unstable)
         run: |
-          nix build -j 1 -L .#nixosConfigurations.Thinkpad.config.system.build.toplevel --no-link
-          nix build -j 1 -L .#nixosConfigurations.wsl.config.system.build.toplevel --no-link
-          nix build -j 1 -L .#nixosConfigurations.steamdeck-nixos.config.system.build.toplevel --no-link
-        # - name: Build toplevels (aarch64 group 1, via binfmt)
-        #   run: |
-        #     nix build -j 1 -L .#nixosConfigurations.MacBook-Pro-NixOS.config.system.build.toplevel --no-link
-        #     nix build -j 1 -L .#nixosConfigurations.PineBook-Pro.config.system.build.toplevel --no-link
-        #     nix build -j 1 -L .#nixosConfigurations.oracle-cloud-nixos.config.system.build.toplevel --no-link
-        # - name: Build toplevels (aarch64 group 2, via binfmt)
-        #   run: |
-        #     nix build -j 1 -L .#nixosConfigurations.pixel10a.config.system.build.toplevel --no-link
-        #     nix build -j 1 -L .#nixosConfigurations.rpi4b4a.config.system.build.toplevel --no-link
-        #     nix build -j 1 -L .#nixosConfigurations.rpi4b8a.config.system.build.toplevel --no-link
-        # - name: Build toplevels (aarch64 group 3, via binfmt)
-        #   run: |
-        #     nix build -j 1 -L .#nixosConfigurations.rpi4b8b.config.system.build.toplevel --no-link
-        #     nix build -j 1 -L .#nixosConfigurations.rpi4b8c.config.system.build.toplevel --no-link
-        #     nix build -j 1 -L .#nixosConfigurations.utm.config.system.build.toplevel --no-link
+          export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz"
+          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
+          nix shell -f '<nixpkgs>' nix-build-uncached -c nix-build-uncached ci.nix -A cacheOutputs
+      - name: Check evaluation (NUR x86_64 nixos-unstable)
+        timeout-minutes: 1
+        run: |
+          export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz"
+          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
+          nix-env -f ./.forgejo/workflows/nur-eval.nix -qa \* --meta --json \
+            --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
+            --option restrict-eval true \
+            --option allow-import-from-derivation true \
+            --show-trace \
+            -I nixpkgs="$(nix-instantiate --find-file nixpkgs)" \
+            -I . \
+            --arg pkgs 'import <nixpkgs> {}'
+      - name: Check evaluation (flake x86_64 nixos-unstable)
+        run: |
+          export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz"
+          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
+          nix-env -f . -qa \* --meta --xml \
+            --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
+            --option restrict-eval true \
+            --option allow-import-from-derivation true \
+            --drv-path --show-trace \
+            -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
+            -I $PWD
+      - name: Build nix packages (x86_64 nixos-unstable)
+        run: |
+          export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz"
+          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
+          nix shell -f '<nixpkgs>' nix-build-uncached -c nix-build-uncached ci.nix -A cacheOutputs
+      - name: Check evaluation (NUR x86_64 nixos-stable)
+        timeout-minutes: 1
+        run: |
+          export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz"
+          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
+          nix-env -f ./.forgejo/workflows/nur-eval.nix -qa \* --meta --json \
+            --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
+            --option restrict-eval true \
+            --option allow-import-from-derivation true \
+            --show-trace \
+            -I nixpkgs="$(nix-instantiate --find-file nixpkgs)" \
+            -I . \
+            --arg pkgs 'import <nixpkgs> {}'
+      - name: Check evaluation (flake x86_64 nixos-stable)
+        run: |
+          export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz"
+          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
+          nix-env -f . -qa \* --meta --xml \
+            --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
+            --option restrict-eval true \
+            --option allow-import-from-derivation true \
+            --drv-path --show-trace \
+            -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
+            -I $PWD
+      - name: Build nix packages (x86_64 nixos-stable)
+        run: |
+          export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz"
+          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
+          nix shell -f '<nixpkgs>' nix-build-uncached -c nix-build-uncached ci.nix -A cacheOutputs
   merge:
     needs:
       - update
       - build
     if: needs.update.outputs.pr_number != ''
-    runs-on: native
+    runs-on: x86_64-linux
     steps:
       - name: Merge update PR
         run: |
@@ -280,46 +354,47 @@ jobs:
             cat /tmp/delete_response.json 2>/dev/null || echo "No response body"
             echo "Continuing..."
           fi
-  nur:
-    needs: build
-    # Each matrix leg builds ci.nix cacheOutputs; allow the same 4h headroom as build.
-    timeout-minutes: 240
-    strategy:
-      matrix:
-        nixPath:
-          - nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz
-          - nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
-          - nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.05.tar.gz
-    runs-on: native
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Show nixpkgs version
-        run: NIX_PATH="${{ matrix.nixPath }}" nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-      - name: Check evaluation (NUR-style)
-        timeout-minutes: 1
-        run: |
-          nixpkgs_path=$(NIX_PATH="${{ matrix.nixPath }}" nix-instantiate --find-file nixpkgs)
-
-          nix-env -f ./.forgejo/workflows/nur-eval.nix -qa \* --meta --json \
-            --allowed-uris https://static.rust-lang.org \
-            --option restrict-eval true \
-            --option allow-import-from-derivation true \
-            --show-trace \
-            -I nixpkgs="$nixpkgs_path" \
-            -I . \
-            --arg pkgs 'import <nixpkgs> {}'
-      - name: Check evaluation (flake)
-        run: |
-          NIX_PATH="${{ matrix.nixPath }}" nix-env -f . -qa \* --meta --xml \
-            --allowed-uris https://static.rust-lang.org \
-            --option restrict-eval true \
-            --option allow-import-from-derivation true \
-            --drv-path --show-trace \
-            -I nixpkgs=$(NIX_PATH="${{ matrix.nixPath }}" nix-instantiate --find-file nixpkgs) \
-            -I $PWD
-      - name: Build nix packages
-        run: NIX_PATH="${{ matrix.nixPath }}" nix shell -f '<nixpkgs>' nix-build-uncached -c nix-build-uncached ci.nix -A cacheOutputs
       - name: Trigger NUR update
         if: ${{ forgejo.event_name == 'push' || forgejo.event_name == 'workflow_dispatch' }}
         run: curl -XPOST "https://nur-update.nix-community.org/update?repo=https://github.com/ToyVo/nixcfg"
+  x86_64-linux:
+    needs: build
+    timeout-minutes: 240
+    runs-on: x86_64-linux
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.update.outputs.branch }}
+      - name: Build x86_64-linux
+        run: |
+          nix run nixpkgs#nixos-rebuild -- build --file systems/framework/system.nix --no-link
+          nix run nixpkgs#nixos-rebuild -- build --file systems/HP-Envy/system.nix --no-link
+          nix run nixpkgs#nixos-rebuild -- build --file systems/HP-ZBook/system.nix --no-link
+          nix run nixpkgs#nixos-rebuild -- build --file systems/MacMini-Intel/system.nix --no-link
+          nix run nixpkgs#nixos-rebuild -- build --file systems/nas/system.nix --no-link
+          nix run nixpkgs#nixos-rebuild -- build --file systems/Protectli/system.nix --no-link
+          nix run nixpkgs#nixos-rebuild -- build --file systems/router/system.nix --no-link
+          nix run nixpkgs#nixos-rebuild -- build --file systems/steamdeck/system.nix --no-link
+          nix run nixpkgs#nixos-rebuild -- build --file systems/Thinkpad/system.nix --no-link
+          nix run nixpkgs#nixos-rebuild -- build --file systems/wsl/system.nix --no-link
+  # aarch64-linux:
+  #   needs: build
+  #   timeout-minutes: 240
+  #   runs-on: aarch64-linux
+  #   steps:
+  #     - name: Checkout repository
+  #       uses: actions/checkout@v4
+  #       with:
+  #         ref: ${{ needs.update.outputs.branch }}
+  #     - name: Build aarch64-linux
+  #       run: |
+  #         nix run nixpkgs#nixos-rebuild -- build --file systems/MacBook-Pro/system.nix --no-link
+  #         nix run nixpkgs#nixos-rebuild -- build --file systems/oracle-cloud/system.nix --no-link
+  #         nix run nixpkgs#nixos-rebuild -- build --file systems/PineBook-Pro/system.nix --no-link
+  #         nix run nixpkgs#nixos-rebuild -- build --file systems/pixel10a/system.nix --no-link
+  #         nix run nixpkgs#nixos-rebuild -- build --file systems/rpi4b4a/system.nix --no-link
+  #         nix run nixpkgs#nixos-rebuild -- build --file systems/rpi4b8a/system.nix --no-link
+  #         nix run nixpkgs#nixos-rebuild -- build --file systems/rpi4b8b/system.nix --no-link
+  #         nix run nixpkgs#nixos-rebuild -- build --file systems/rpi4b8c/system.nix --no-link
+  #         nix run nixpkgs#nixos-rebuild -- build --file systems/utm/system.nix --no-link

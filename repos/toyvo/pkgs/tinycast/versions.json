@@ -1,10 +1,10 @@
 {
   "stable": {
-    "version": "0.12.15",
-    "hash": "sha256-6ZFd23uDOUKGZOIsWuHRa1BrtLr39x1JbDfbBuf0RYk="
+    "version": "0.19.1",
+    "hash": "sha256-UPfCrr9pT4EoNcH102XHukv4NGYSFOa43KRpi+TmLcw="
   },
   "beta": {
-    "version": "0.12.15-beta.142",
-    "hash": "sha256-sQSRasjIr98tkFUel/Ep2CM+/9W6cONAYRuA8ad6U5U="
+    "version": "0.19.1-beta.153",
+    "hash": "sha256-j0jzwOKlMtkylZyoXtxcJgYk+GpSPkbAnnEuLnMQ4Zc="
   }
 }

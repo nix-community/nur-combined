@@ -148,7 +148,7 @@ in
       config =
         { config, inputs, ... }:
         {
-          imports = [ inputs.nixcfg.modules.nixos.minecraft ];
+          imports = [ ../services/minecraft.nix ];
 
           # Pin UID/GID to match stateDir ownership on the host
           users.users.minecraft.uid = lib.mkForce ids.uids.minecraft;

@@ -1,10 +1,9 @@
 {
   # Home Manager modules, importable individually from home configurations,
-  # e.g. `inputs.nixcfg.modules.home.toyvo`. Modules declare their own
-  # dependent-module `imports`; configurations import only what they use.
-  # User-profile modules (`users/*`) pull in the program and `nixcfg`
-  # modules they need, so a home configuration typically imports only
-  # its user profile(s).
+  # Modules declare their own dependent-module `imports`; configurations import
+  # only what they use. User-profile modules (`users/*`) pull in the program
+  # and `nixcfg` modules they need, so a home configuration typically imports
+  # only its user profile(s).
   #
   # my-module = ./my-module;
   agent = ./users/agent.nix;

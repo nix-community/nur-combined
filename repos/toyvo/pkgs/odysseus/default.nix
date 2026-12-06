@@ -13,7 +13,7 @@
 {
   callPackage,
   fetchFromGitHub,
-  inputs ? { },
+  inputs ? (import ../../.tack) { },
   extraPythonPackages ? _ps: [ ],
   extras ? [ ],
   lib,

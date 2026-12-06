@@ -1,7 +1,7 @@
 {
-  # nix-darwin modules, importable individually from system configurations,
-  # e.g. `inputs.nixcfg.modules.darwin.bash`. Modules declare their own
-  # dependent-module `imports`; configurations import only what they use.
+  # nix-darwin modules, importable individually from system configurations.
+  # Modules declare their own dependent-module `imports`; configurations import
+  # only what they use.
   #
   # my-module = ./my-module;
   android = ./android.nix;

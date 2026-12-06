@@ -9,7 +9,7 @@
 
 {
   pkgs ? import <nixpkgs> { },
-  inputs ? { },
+  inputs ? (import ./.tack) { },
 }:
 let
   inherit (pkgs) lib;
@@ -27,7 +27,7 @@ let
       inherit inputs;
     };
   # NUR evaluation (`nix-env -f .`, `ci.nix`) runs against several nixpkgs
-  # channels (nixpkgs-unstable, nixos-unstable, nixos-26.05, ...). A package
+  # channels (nixpkgs-unstable, nixos-unstable, nixos-26.11, ...). A package
   # that references a nixpkgs attribute missing from an older channel (e.g.
   # pkgs.tinycast) must not fail the whole evaluation — the affected packages
   # are simply omitted on that channel.
@@ -68,7 +68,6 @@ let
     kea-technitium-ddns = callPackage ./pkgs/kea-technitium-ddns;
     traefik-cert-sync = callPackage ./pkgs/traefik-cert-sync;
     libpcpnatpmp = callPackage ./pkgs/libpcpnatpmp;
-    mcsmanager = callPackage ./pkgs/mcsmanager;
     network-inventory = callPackage ./pkgs/network-inventory;
     odysseus = callPackage ./pkgs/odysseus;
     pre-commit = callPackage ./pkgs/pre-commit;
