@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  version = "0.7.0";
-  rev = "v0.7.0";
+  version = "0.7.1";
+  rev = "v0.7.1";
   src = fetchzip {
-    url = "https://codeload.github.com/gabrielkoerich/git-cow/tar.gz/v0.7.0";
-    hash = "sha256-gLt5nVklw5e26BG8zJiUxYrKRPUNE9XvygFN1lbmA9Y=";
+    url = "https://codeload.github.com/gabrielkoerich/git-cow/tar.gz/v0.7.1";
+    hash = "sha256-1ZR852UUHD+Z3HzUWN2AUCAmAhMN6fnHiXXkuQov1QA=";
     extension = "tar.gz";
   };
 in

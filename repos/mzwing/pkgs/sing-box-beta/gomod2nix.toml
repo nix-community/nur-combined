@@ -115,16 +115,16 @@ go = '1.26.0'
     hash = 'sha256-WdJuGgX7NKfocz6IhMcClfx30ZnxAPjfZTRAOr2eAqk='
 
   [mod.'github.com/ebitengine/purego']
-    version = 'v0.10.0'
-    hash = 'sha256-NPS88SNvsm4QEAx1zVmNGzMwtR1EBhdQYywQU1JdRqM='
+    version = 'v0.11.3'
+    hash = 'sha256-FDfG5LsmbWrrZ6FDu6HmAcmGsmSCYnWKId9JOWLD4ks='
 
   [mod.'github.com/florianl/go-nfqueue/v2']
     version = 'v2.1.0'
     hash = 'sha256-6YVjY7Sppu1AmG3yHIpz66NmwYfv23Ko3L48MHe8Mu4='
 
   [mod.'github.com/fsnotify/fsnotify']
-    version = 'v1.9.0'
-    hash = 'sha256-WtpE1N6dpHwEvIub7Xp/CrWm0fd6PX7MKA4PV44rp2g='
+    version = 'v1.10.1'
+    hash = 'sha256-6LBLgsh4nKkMpgRKVsYFEaGDSU1fncBcWVSjKBdfgjU='
 
   [mod.'github.com/fxamacker/cbor/v2']
     version = 'v2.9.0'
@@ -487,8 +487,8 @@ go = '1.26.0'
     hash = 'sha256-NyVVPqTsvmvJ5IZFI2fsjgXzZjJ36GSw9G2gqkCeRCc='
 
   [mod.'github.com/sagernet/fswatch']
-    version = 'v0.1.2'
-    hash = 'sha256-DgoXlpNtx7xBs3AMjRF/0+u8mK7eLXD6lwd4asaU8G4='
+    version = 'v0.1.3-0.20261206004412-0f3da2cc8c36'
+    hash = 'sha256-5HUdyrjquAJzN194b8NGo+uf6IIL5RwqMSqKYZ6uCrE='
 
   [mod.'github.com/sagernet/gliderssh']
     version = 'v0.3.4-0.20261023092853-e0cad6d28647'
@@ -515,8 +515,8 @@ go = '1.26.0'
     hash = 'sha256-SGrd4g7e1ADB/BsdXxchW+/pe7QhCpa+XH5OBal4IFo='
 
   [mod.'github.com/sagernet/sing']
-    version = 'v0.9.7-0.20261130041537-fdbcdfd4788f'
-    hash = 'sha256-WB/VtlRyjje3JwYzA067B+obIsmSkHyKS190LxQNy6k='
+    version = 'v0.9.7-0.20261206004712-46da6330808e'
+    hash = 'sha256-HUHHSXn5YgR9xXAns7a3BvSZN2CbJzbTDQ7tZT/wbSk='
 
   [mod.'github.com/sagernet/sing-cloudflared']
     version = 'v0.1.4-0.20261130041832-2a193a6e353e'
@@ -527,16 +527,16 @@ go = '1.26.0'
     hash = 'sha256-pJBxUrQXdyGZK+Zp0Wh4wiAINEcEEHmV0AljhtXtSY8='
 
   [mod.'github.com/sagernet/sing-openconnect']
-    version = 'v0.1.1-0.20261130041732-0b1d63c5595c'
-    hash = 'sha256-Lz/y04fq0EnhQnB0vaoYbNStMKsqN327qxEyn/GmK0A='
+    version = 'v0.1.1-0.20261203142749-a72ef1dd4ddf'
+    hash = 'sha256-IFiZB2fnCqHyavDSEDHmBacnZDs4Sq53wVFwogAdqFk='
 
   [mod.'github.com/sagernet/sing-openvpn']
     version = 'v0.1.1-0.20261125120933-494cce526aab'
     hash = 'sha256-1bUOq5ubMFSAeElr6XChLwX9qUQJY5OM9ZiKUcCY0GA='
 
   [mod.'github.com/sagernet/sing-quic']
-    version = 'v0.7.2-0.20261130061349-ffca1ff8aeb0'
-    hash = 'sha256-UcGlZfnC8sfno035P15XtlVv2Ww2v3QO/aTHRQ9d9ic='
+    version = 'v0.7.2-0.20261204043913-9b628e33ef1b'
+    hash = 'sha256-z1c/P/RvqYN8NGFL9jDwI8I2kc3DIAOdH653XzXJmQ8='
 
   [mod.'github.com/sagernet/sing-shadowsocks']
     version = 'v0.2.9-0.20260929204512-65740e0f0e3e'
@@ -555,8 +555,8 @@ go = '1.26.0'
     hash = 'sha256-aLARElcePHNvaYvzQkxWpKMKkcnsVThbreFyELVHlA4='
 
   [mod.'github.com/sagernet/sing-tun']
-    version = 'v0.9.7-0.20261130044644-dcdf1d3ba7de'
-    hash = 'sha256-QooTBFOxH8kQx/0QOQRTozyicKLvSHXYR3iaT90LShQ='
+    version = 'v0.9.7-0.20261206003813-5ecc80f39d21'
+    hash = 'sha256-ll/koR+LZIAQJWhgO4hVv7zxazfr94OJJPYFhODvaY4='
 
   [mod.'github.com/sagernet/sing-usbip']
     version = 'v0.0.0-20260817040617-28bd42667eca'
@@ -595,8 +595,8 @@ go = '1.26.0'
     hash = 'sha256-uDPnWjHpSrzXr17KEYEA1yAbizfcsfo5AyztY2tS6ZU='
 
   [mod.'github.com/stretchr/testify']
-    version = 'v1.12.0'
-    hash = 'sha256-4TTdUoXSGvvFIesZrd8naFcWn5nIwUIRsrt4McTSXl0='
+    version = 'v1.12.1'
+    hash = 'sha256-9MTDdVjZMh1MJ5EH3HmAFrm24YqZayeMBgKwtaURZCc='
 
   [mod.'github.com/tailscale/certstore']
     version = 'v0.1.1-0.20260409135935-3638fb84b77d'
@@ -674,6 +674,10 @@ go = '1.26.0'
     version = 'v0.3.0'
     hash = 'sha256-ZGCV0TCXUBxIqEOJL6LtQJJB36U4e6VMnZ2k0kY8r5g='
 
+  [mod.'go.yaml.in/yaml/v3']
+    version = 'v3.0.5'
+    hash = 'sha256-ygho+GU5kE7vPMx+dZYyNfCaeMjNxj66XmrcVf3afFE='
+
   [mod.'go4.org/mem']
     version = 'v0.0.0-20240501181205-ae6ca9944745'
     hash = 'sha256-GuSI6u7KRA6zHr/ZnWA2a24k2naETKBTpyB2A0NVS8A='
@@ -749,10 +753,6 @@ go = '1.26.0'
   [mod.'google.golang.org/protobuf']
     version = 'v1.36.11'
     hash = 'sha256-7W+6jntfI/awWL3JP6yQedxqP5S9o3XvPgJ2XxxsIeE='
-
-  [mod.'gopkg.in/yaml.v3']
-    version = 'v3.0.1'
-    hash = 'sha256-FqL9TKYJ0XkNwJFnq9j0VvJ5ZUU1RvH/52h/f5bkYAU='
 
   [mod.'howett.net/plist']
     version = 'v1.0.1'
@@ -1591,7 +1591,7 @@ go = '1.26.0'
       'github.com/stretchr/testify/require'
     ]
     deps = [
-      'gopkg.in/yaml.v3'
+      'go.yaml.in/yaml/v3'
     ]
 
   [cacheModules.'github.com/tidwall/gjson']
@@ -1678,6 +1678,11 @@ go = '1.26.0'
     ]
     deps = [
       'go.uber.org/zap'
+    ]
+
+  [cacheModules.'go.yaml.in/yaml/v3']
+    packages = [
+      'go.yaml.in/yaml/v3'
     ]
 
   [cacheModules.'go4.org/netipx']
@@ -1851,11 +1856,6 @@ go = '1.26.0'
       'google.golang.org/protobuf/types/known/durationpb',
       'google.golang.org/protobuf/types/known/emptypb',
       'google.golang.org/protobuf/types/known/timestamppb'
-    ]
-
-  [cacheModules.'gopkg.in/yaml.v3']
-    packages = [
-      'gopkg.in/yaml.v3'
     ]
 
   [cacheModules.'howett.net/plist']
