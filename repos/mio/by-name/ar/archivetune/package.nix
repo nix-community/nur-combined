@@ -162,6 +162,8 @@ let
       install -m644 ${./files/DesktopLoginScreen.kt} app/src/main/kotlin/moe/rukamori/archivetune/ui/screens/LoginScreen.kt
 
       install -m644 ${./files/DesktopMain.kt} app/src/main/kotlin/moe/rukamori/archivetune/DesktopMain.kt
+      # Compose's desktop isSystemInDarkTheme() ignores KDE/GTK settings on Linux.
+      install -m644 ${./files/SystemTheme.kt} app/src/main/kotlin/moe/rukamori/archivetune/utils/SystemTheme.kt
 
       # Fix shapes parameter in TextButton/SegmentedButton (avoid mangling MaterialTheme.shapes.xxx)
       find app/src/main/kotlin -type f -name "*.kt" -exec sed -i "s/@DrawableRes//g" {} +

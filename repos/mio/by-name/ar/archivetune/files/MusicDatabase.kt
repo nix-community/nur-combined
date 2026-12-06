@@ -5,8 +5,10 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.Transactor
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import moe.rukamori.archivetune.db.entities.*
 import java.io.File
@@ -119,9 +121,30 @@ class MusicDatabase(
     suspend fun <R> withTransaction(block: suspend MusicDatabase.() -> R): R =
         delegate.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                block(this@MusicDatabase)
+                // Upstream blocks call blocking DAO functions, which need the transaction's own
+                // writer connection; acquiring another one from the pool would deadlock.
+                val connection = transactor.rawConnection()
+                if (connection == null) {
+                    block(this@MusicDatabase)
+                } else {
+                    androidx.room.util.withTransactionConnection(delegate, connection) {
+                        block(this@MusicDatabase)
+                    }
+                }
             }
         }
+
+    /**
+     * The connection behind a pool [Transactor]. `RawConnectionAccessor` belongs to Room's
+     * internal package, so reach it reflectively rather than depending on its visibility.
+     */
+    private fun Transactor.rawConnection(): SQLiteConnection? =
+        runCatching {
+            javaClass.methods
+                .firstOrNull { method -> method.name == "getRawConnection" && method.parameterCount == 0 }
+                ?.apply { isAccessible = true }
+                ?.invoke(this) as? SQLiteConnection
+        }.getOrNull()
 
     class OpenHelperShim {
         val writableDatabase: WritableDatabaseShim = WritableDatabaseShim()

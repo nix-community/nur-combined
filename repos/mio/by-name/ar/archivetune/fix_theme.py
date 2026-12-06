@@ -318,6 +318,19 @@ for path in glob.glob('app/src/main/kotlin/moe/rukamori/archivetune/**/*.kt', re
             f.write(rewritten)
 
 
+# Compose's desktop isSystemInDarkTheme() returns the default (light) on Linux, even when KDE or
+# GTK switched to dark. Point every call site at the port's desktop-aware implementation.
+for path in glob.glob('app/src/main/kotlin/moe/rukamori/archivetune/**/*.kt', recursive=True):
+    with open(path, 'r') as f:
+        content = f.read()
+    rewritten = content.replace(
+        'import androidx.compose.foundation.isSystemInDarkTheme',
+        'import moe.rukamori.archivetune.utils.isSystemInDarkTheme',
+    )
+    if rewritten != content:
+        with open(path, 'w') as f:
+            f.write(rewritten)
+
 import pathlib
 stringext_path = pathlib.Path('app/src/main/kotlin/moe/rukamori/archivetune/extensions/StringExt.kt')
 stringext_content = stringext_path.read_text()

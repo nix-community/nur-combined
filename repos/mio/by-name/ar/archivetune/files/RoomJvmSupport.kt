@@ -24,16 +24,62 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.SQLiteConnection
 import kotlinx.coroutines.runBlocking
 
+/** The connection a generated `@Transaction` method is currently using on this thread. */
+private val transactionConnection = ThreadLocal<Pair<RoomDatabase, SQLiteConnection>?>()
+
 /** Blocking version of [performSuspending]. Mirrors the Android runtime implementation. */
 public fun <R> performBlocking(
     db: RoomDatabase,
     isReadOnly: Boolean,
     inTransaction: Boolean,
     block: (SQLiteConnection) -> R,
-): R =
-    runBlocking {
-        performSuspending(db, isReadOnly, inTransaction, block)
+): R {
+    // A generated @Transaction method already owns the single writer connection on this thread.
+    // Asking the pool for a second one deadlocks (it waits for the permit the transaction holds),
+    // so nested DAO statements must run on the connection the transaction is using.
+    val held = transactionConnection.get()
+    if (held != null && held.first === db) {
+        return block(held.second)
     }
+
+    return runBlocking {
+        performSuspending(db, isReadOnly, inTransaction) { connection ->
+            val previous = transactionConnection.get()
+            transactionConnection.set(db to connection)
+            try {
+                block(connection)
+            } finally {
+                if (previous == null) {
+                    transactionConnection.remove()
+                } else {
+                    transactionConnection.set(previous)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Binds [connection] to this thread for the duration of [block], so blocking DAO calls made from
+ * inside a transaction reuse it instead of waiting for the writer pool (see [performBlocking]).
+ */
+internal suspend fun <R> withTransactionConnection(
+    db: RoomDatabase,
+    connection: SQLiteConnection,
+    block: suspend () -> R,
+): R {
+    val previous = transactionConnection.get()
+    transactionConnection.set(db to connection)
+    try {
+        return block()
+    } finally {
+        if (previous == null) {
+            transactionConnection.remove()
+        } else {
+            transactionConnection.set(previous)
+        }
+    }
+}
 
 /**
  * Same as the runtime's `recursiveFetchHashMap` but for [ArrayMap]. `MAX_BIND_PARAMETER_CNT` is
