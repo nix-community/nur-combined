@@ -5,7 +5,6 @@
   imagemagick,
   stdenvNoCC,
   xdg-utils,
-  writeScript,
   alsa-lib,
   libdisplay-info,
   libepoxy,
@@ -34,14 +33,6 @@ flutter347.buildFlutterApplication (finalAttrs: {
       pname = "sqlite3";
       inherit version src;
       inherit (src) passthru;
-
-      setupHook = writeScript "sqlite3-setup-hook" ''
-        sqliteFixupHook() {
-          runtimeDependencies+=('${lib.getLib sqlite}')
-        }
-
-        preFixupHooks+=(sqliteFixupHook)
-      '';
 
       postPatch = ''
         substituteInPlace lib/src/hook/compile/description.dart \
@@ -89,8 +80,6 @@ flutter347.buildFlutterApplication (finalAttrs: {
   ];
   nativeBuildInputs = [ imagemagick ];
 
-  runtimeDependencies = [ mpv-unwrapped ];
-
   postPatch = ''
     substituteInPlace pubspec.yaml \
       --replace-fail 'version: 0.6.1+1' 'version: ${finalAttrs.version}+1' \
@@ -112,11 +101,18 @@ flutter347.buildFlutterApplication (finalAttrs: {
       $out/share/icons/hicolor/256x256/apps/i_iwara.png \
       -resize 256x256 \
       $out/share/icons/hicolor/256x256/apps/i_iwara.png
-  '';
 
-  extraWrapProgramArgs = ''
-    --prefix PATH : ${lib.makeBinPath [ xdg-utils ]} \
-    --prefix LD_LIBRARY_PATH : $out/app/loveiwara/lib
+    # The Flutter builder passes this array to its Dart wrapper.
+    gappsWrapperArgs+=(
+      --prefix PATH : "${lib.makeBinPath [ xdg-utils ]}"
+      --prefix LD_LIBRARY_PATH : "$out/app/$pname/lib"
+      --suffix LD_LIBRARY_PATH : "${
+        lib.makeLibraryPath [
+          sqlite
+          mpv-unwrapped
+        ]
+      }"
+    )
   '';
 
   meta = {

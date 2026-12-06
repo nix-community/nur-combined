@@ -1,0 +1,27 @@
+diff --git a/tools/scrub_test.go b/tools/scrub_test.go
+--- a/tools/scrub_test.go
++++ b/tools/scrub_test.go
+@@ -760,7 +760,11 @@ func TestQueryScrubSchedulesNextScrubEstimate(t *testing.T) {
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+-	lastEnd := time.Date(2026, 10, 31, 12, 0, 0, 0, ny)
++	// Keep the first eligible Sunday ahead of the real clock.
++	now := time.Now().In(ny)
++	sunday := now.AddDate(0, 0, 14-int(now.Weekday()))
++	want := time.Date(sunday.Year(), sunday.Month(), sunday.Day(), 0, 0, 0, 0, ny)
++	lastEnd := want.Add(-34*24*time.Hour - time.Hour)
+ 	sched := map[string]interface{}{
+ 		"id": 35.0, "pool": 1.0, "pool_name": "tank", "enabled": true,
+ 		"threshold": 35.0, "description": "",
+@@ -793,8 +797,8 @@ func TestQueryScrubSchedulesNextScrubEstimate(t *testing.T) {
+ 		t.Fatal(err)
+ 	}
+ 	entry := resp["scrub_schedules"].([]interface{})[0].(map[string]interface{})
+-	if entry["next_scrub_estimate"] != "2026-12-06T00:00:00-05:00" {
+-		t.Fatalf("next_scrub_estimate = %v; body=%s", entry["next_scrub_estimate"], out)
++	if got, expected := entry["next_scrub_estimate"], want.Format(time.RFC3339); got != expected {
++		t.Fatalf("next_scrub_estimate = %v, want %s; body=%s", got, expected, out)
+ 	}
+ 	if entry["next_scrub_estimate_note"] != nextScrubEstimateNoteWithEnd {
+ 		t.Fatalf("note = %v", entry["next_scrub_estimate_note"])

@@ -8,15 +8,17 @@
 # 1.27.4, so the 0.0.8-era pin on 1.27.3 no longer applies.
 buildGoModule rec {
   pname = "truenas-mcp";
-  version = "1.0.1";
+  version = "1.0.2";
 
   src = fetchFromGitHub {
     owner = "truenas";
     repo = "truenas-mcp";
     rev = "v${version}";
-    hash = "sha256-GgZ8I4kRxJNrctqSg/PxAaksgdekQPL3bD4+eK2wCIU=";
+    hash = "sha256-nHCjgoIcY2BanTnJUZ3jPF0dZmEJw79M9ihQDLvCcVQ=";
   };
-  vendorHash = "sha256-RCcyGLepRB1YMTb6hvAyskYTzHrKlwqjRdnRLfdydls=";
+  patches = [ ./truenas-mcp-scrub-test-clock.patch ];
+
+  vendorHash = "sha256-MT2ExeKXklD1A0OsPoH3e9we3A8OY7i9UzB0wDhCBIE=";
 
   ldflags = [
     "-s"
@@ -25,7 +27,7 @@ buildGoModule rec {
   ];
 
   meta = with lib; {
-    description = "Monitor and Manage your TrueNAS via LLM using an MCP plugin.";
+    description = "An MCP server for TrueNAS.";
     homepage = "https://github.com/truenas/truenas-mcp";
     license = licenses.gpl3Only;
     mainProgram = pname;
