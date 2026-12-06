@@ -1,30 +1,41 @@
 {
   lib,
   stdenv,
-  makeDesktopItem,
-  symlinkJoin,
-  zenity,
+  bash,
+  cabextract,
   coreutils,
+  curl,
   directx-shader-compiler,
-  umu-launcher,
-  pkgsCross,
   fetchFromGitHub,
+  gnused,
+  makeDesktopItem,
   nix,
   nix-update,
+  pkgsCross,
+  proton-ge-bin,
+  python3,
+  runCommand,
+  symlinkJoin,
+  umu-launcher,
+  winetricks,
   writeShellApplication,
+  zenity,
 }:
 
 let
   mingw = pkgsCross.mingw-msvcrt-x86_64;
   windows = mingw.rustPlatform.buildRustPackage (finalAttrs: {
     pname = "larp";
-    version = "1.1.6";
+    # Tracks upstream's linux-test branch (used to build the Linux/Proton
+    # releases, shipping upstream's linux/{common,setup,run}.sh scripts and
+    # Linux/RADV fixes on top of the latest v1.1.6 release).
+    version = "1.1.6-unstable-2026-12-05";
 
     src = fetchFromGitHub {
       owner = "gamingwithhomie";
       repo = "larp";
-      tag = "v${finalAttrs.version}";
-      hash = "sha256-tVQemIV87sYMKP72I3zH9HH+o+vUHhEPHTH1cjSZ7AA=";
+      rev = "04360294e112eff61a2282864eb5ee8b7a0b044a";
+      hash = "sha256-bPTzwl/5yAUOMqXoYfdLzEqNxHk4c0+SP+4/pEVTp6g=";
     };
 
     cargoHash = "sha256-NH+nF77MaR+ru1trBQvPRyuY5jjm222OpEIKi6p51dg=";
@@ -58,15 +69,20 @@ let
       cp -r target/shader-replace "$out/bin/shader-replace"
     '';
 
-    passthru.updateScript = writeShellApplication {
-      name = "update-larp";
-      runtimeInputs = [
-        nix
-        nix-update
-      ];
-      text = ''
-        nix-update --flake --version-regex '^v([0-9.]+)$' larp
-      '';
+    passthru = {
+      updateScript = writeShellApplication {
+        name = "update-larp";
+        runtimeInputs = [
+          nix
+          nix-update
+        ];
+        text = ''
+          nix-update --flake --version=branch=linux-test --version-regex '^v([0-9]+\.[0-9]+\.[0-9]+-unstable-[0-9-]+)$' larp.windowsBuild "$@"
+        '';
+      };
+    }
+    // lib.optionalAttrs (!stdenv.hostPlatform.isWindows) {
+      windowsBuild = finalAttrs.finalPackage;
     };
 
     meta = {
@@ -77,6 +93,68 @@ let
       platforms = [ "x86_64-windows" ];
     };
   });
+
+  # Stage upstream's Linux/Proton scripts beside a symlink to the built
+  # bin/{larp.exe,shader-replace} so upstream's release-layout lookup in
+  # linux/run.sh finds them without rewriting the scripts.
+  linuxRuntime =
+    runCommand "larp-linux-runtime-${windows.version}"
+      {
+        nativeBuildInputs = [ python3 ];
+      }
+      ''
+        mkdir -p "$out/share/larp/linux"
+        ln -s "${windows}/bin" "$out/share/larp/bin"
+        install -m644 "${windows.src}/linux/common.sh" "$out/share/larp/linux/common.sh"
+        install -m644 "${windows.src}/linux/config.example.env" "$out/share/larp/linux/config.example.env"
+        install -m755 "${windows.src}/linux/run.sh" "$out/share/larp/linux/run.sh"
+        install -m755 "${windows.src}/linux/setup.sh" "$out/share/larp/linux/setup.sh"
+
+        # Fall back to nixpkgs' GE-Proton when PROTONPATH is unset and no Steam
+        # Proton installation is found, and point winetricks at that Proton's
+        # wine/wineserver when no host wine is on PATH.
+        python3 - "$out/share/larp/linux/common.sh" "$out/share/larp/linux/setup.sh" "${proton-ge-bin.steamcompattool}" <<'PY'
+        import pathlib, sys
+
+        common = pathlib.Path(sys.argv[1])
+        setup = pathlib.Path(sys.argv[2])
+        proton = sys.argv[3]
+
+        common_text = common.read_text()
+        target = '    done < <(compgen -G "$root/compatibilitytools.d/GE-Proton*" 2>/dev/null | sort -r)\n  done\n\n  return 1'
+        replacement = (
+            '    done < <(compgen -G "$root/compatibilitytools.d/GE-Proton*" 2>/dev/null | sort -r)\n'
+            '  done\n\n'
+            f'  if [[ -f "{proton}/proton" ]]; then\n'
+            f'    printf \'%s\\n\' "{proton}"\n'
+            '    return 0\n'
+            '  fi\n\n'
+            '  return 1'
+        )
+        assert target in common_text, "expected larp_find_proton tail in common.sh"
+        common.write_text(common_text.replace(target, replacement, 1))
+
+        setup_text = setup.read_text()
+        wt_target = 'WINEPREFIX="$WINEPREFIX/pfx" winetricks -q d3dcompiler_47'
+        wt_replacement = (
+            'WINE="''${WINE:-$PROTON_DIR/files/bin/wine}" '
+            'WINESERVER="''${WINESERVER:-$PROTON_DIR/files/bin/wineserver}" '
+            'WINEPREFIX="$WINEPREFIX/pfx" winetricks -q d3dcompiler_47'
+        )
+        assert wt_target in setup_text, "expected winetricks invocation in setup.sh"
+        setup.write_text(setup_text.replace(wt_target, wt_replacement, 1))
+        PY
+      '';
+
+  linuxRuntimeInputs = [
+    bash
+    cabextract
+    coreutils
+    curl
+    gnused
+    umu-launcher
+    winetricks
+  ];
 
   desktopItem = makeDesktopItem {
     name = "larp";
@@ -91,44 +169,41 @@ let
 
   launcher = writeShellApplication {
     name = "larp";
-    runtimeInputs = [
-      coreutils
-      umu-launcher
-      zenity
-    ];
+    runtimeInputs = linuxRuntimeInputs ++ [ zenity ];
     text = ''
-      if [[ "''${1:-}" == --help || "''${1:-}" == -h ]]; then
-        echo "Usage: larp [path/to/game_scarlett_master.exe [larp run options]]"
-        exit 0
-      fi
-      if [[ $# -eq 0 ]]; then
-        game=$(zenity --file-selection --title="Larp — Select your game executable" \
-          --file-filter="Game executable | game_scarlett_master.exe") || exit 0
-        set -- "$game"
-      fi
-      if [[ ! -f "$1" ]]; then
-        printf 'Larp: no game executable at %s\n' "$1" >&2
-        exit 1
-      fi
-      game=$(realpath -- "$1")
-      shift
+      export LARP_NO_NIX_AUTO=1
 
-      data_home="''${XDG_DATA_HOME:-$HOME/.local/share}/larp"
-      cache_home="''${XDG_CACHE_HOME:-$HOME/.cache}/larp"
-      mkdir -p "$data_home/data" "$cache_home"
+      # When launched with no arguments (e.g. from the desktop entry) and no
+      # LARP_GAME_EXE configured in env or linux.env, prompt via zenity.
+      if [[ $# -eq 0 && -z "''${LARP_GAME_EXE:-}" ]]; then
+        cfg="''${LARP_LINUX_CONFIG:-''${XDG_CONFIG_HOME:-$HOME/.config}/larp/linux.env}"
+        has_cfg_game=0
+        if [[ -f "$cfg" && "$cfg" != "/dev/null" ]]; then
+          if (
+            # shellcheck source=/dev/null
+            source "$cfg"
+            [[ -n "''${LARP_GAME_EXE:-}" ]]
+          ); then
+            has_cfg_game=1
+          fi
+        fi
+        if [[ "$has_cfg_game" -eq 0 ]]; then
+          game=$(zenity --file-selection --title="Larp — Select your game executable" \
+            --file-filter="Game executable | game_scarlett_master.exe") || exit 0
+          set -- "$game"
+        fi
+      fi
 
-      # Avoid multi-gigabyte core dumps if the title crashes.
-      ulimit -c 0
+      exec bash "${linuxRuntime}/share/larp/linux/run.sh" "$@"
+    '';
+  };
 
-      export GAMEID="''${GAMEID:-umu-default}"
-      export PROTONPATH="''${PROTONPATH:-GE-Proton}"
-      export STEAM_COMPAT_INSTALL_PATH="''${STEAM_COMPAT_INSTALL_PATH:-$(dirname -- "$game")}"
-      export WINEPREFIX="''${WINEPREFIX:-$data_home/prefix}"
-      export VKD3D_CONFIG="''${VKD3D_CONFIG:-pipeline_library_app_cache}"
-      export LARP_DATA_DIR="''${LARP_DATA_DIR:-Z:$data_home/data}"
-      export LARP_CACHE_DIR="''${LARP_CACHE_DIR:-Z:$cache_home}"
-      export LARP_SHADER_REPLACE="''${LARP_SHADER_REPLACE:-Z:${windows}/bin/shader-replace}"
-      exec umu-run ${windows}/bin/larp.exe run "Z:$game" --execute "$@"
+  setupLauncher = writeShellApplication {
+    name = "larp-setup";
+    runtimeInputs = linuxRuntimeInputs;
+    text = ''
+      export LARP_NO_NIX_AUTO=1
+      exec bash "${linuxRuntime}/share/larp/linux/setup.sh" "$@"
     '';
   };
 in
@@ -140,12 +215,18 @@ else
     inherit (windows) version;
     paths = [
       windows
+      linuxRuntime
       launcher
+      setupLauncher
       desktopItem
     ];
     passthru = {
-      inherit (windows) src cargoDeps updateScript;
-      windowsBuild = windows;
+      inherit (windows)
+        src
+        cargoDeps
+        updateScript
+        windowsBuild
+        ;
     };
     meta = windows.meta // {
       mainProgram = "larp";

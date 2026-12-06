@@ -72,6 +72,12 @@ let
 
       test -f "$out/include/wallet_engine/wallet_engine.hpp"
       test -f "$out/include/wallet_engine/wallet_engine.cpp"
+
+      ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+        # The cargo-built dylib records its build-directory path as its install
+        # name, so dependents would link against a path that no longer exists.
+        install_name_tool -id "$out/lib/libwallet_engine.dylib" "$out/lib/libwallet_engine.dylib"
+      ''}
     '';
 
     meta = {

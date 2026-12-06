@@ -4,6 +4,7 @@
   nixpkgs_pkgs,
   telegram-desktop,
   fetchFromGitHub,
+  fetchgit,
   zbar,
   pango,
   tlottie,
@@ -14,13 +15,20 @@
   rustc,
   writeShellScript,
   writeShellScriptBin,
+  writeShellApplication,
   coreutils,
   findutils,
-  nix-update-script,
+  git,
+  python3,
+  nix,
+  nix-update,
+  nix-prefetch-git,
+  nixfmt-rfc-style,
+  cacert,
 }:
 
 let
-  # 7.4.6 builds the widget helper (Telegram/ThirdParty/twidget) with cargo. The
+  # Forkgram builds the widget helper (Telegram/ThirdParty/twidget) with Cargo. The
   # lock file is vendored from that submodule: cargo runs from the build tree with
   # a CARGO_HOME the cmake script controls, so wrap it to use the vendored crates
   # and stay offline.
@@ -28,6 +36,206 @@ let
     name = "forkgram-widget-helper-cargo-vendor";
     src = ./widget-cargo;
     hash = "sha256-NAjFvRuwebJ3sWVNhnEfyzBa3i8MTFG3lHJ7f3Keqb4=";
+  };
+
+  # Revisions Forkgram's Telegram/build/prepare/prepare.py checks out. ./update.py
+  # regenerates the block below whenever it bumps the app source.
+  # BEGIN pinned-deps
+  pins = {
+    tgOwt = {
+      version = "0-unstable-2026-12-01";
+      rev = "a9aea5d1b0bb02a9646941906d671186e9b8bace";
+      hash = "sha256-qbwgGaLuwSod72XH61xwUQGYfmP9jiqtjznGACQl71g=";
+    };
+    tinyasr = {
+      version = "0.1.0-unstable-2026-11-25";
+      rev = "e034289132667fa8e87dd8d474a4dc59d447b2dc";
+      hash = "sha256-7dLdnG+XDUqfY5zned139Jk80sMcl0VduXx1MCyRYwc=";
+    };
+    tinylid = {
+      version = "0.1.0-unstable-2026-11-23";
+      rev = "dc720ee2289ff0cbf5959a888294be1b928ac072";
+      hash = "sha256-TkcjSxOD2fCSXPLwhI7aHKNgEakmUAm6DGlMpLxSuRQ=";
+    };
+    tmath = {
+      version = "0.1.0-unstable-2026-12-04";
+      rev = "07d318749f99f6fb876d94191fb816595eb32eb3";
+      hash = "sha256-Ce1x3Xhawp0h5wSi3GDwrxDMD7jMCIXygvD5XwFSOKs=";
+    };
+    tmarkdown = {
+      version = "0.1.0-unstable-2026-12-04";
+      rev = "dd7cf4866be733acc1e22becc257143f4720c198";
+      hash = "sha256-CUKGiB0XCuGtEI50Ebmkr4aIX1GH+FdC8PpeunYGxU4=";
+    };
+  };
+  # END pinned-deps
+
+  mkSpeechCrate =
+    {
+      pname,
+      version,
+      rev,
+      hash,
+      lockFile,
+      buildCdylib ? false,
+    }:
+    stdenv.mkDerivation {
+      inherit pname version;
+      src = fetchgit {
+        url = "https://github.com/dkaraush/${pname}.git";
+        inherit rev hash;
+      };
+      nativeBuildInputs = [
+        cargo
+        rustc
+      ];
+      postPatch = ''
+        cp ${lockFile} Cargo.lock
+      '';
+      buildPhase = ''
+        runHook preBuild
+        export CARGO_HOME="$TMPDIR/cargo-home"
+        export CARGO_NET_OFFLINE=true
+        export CARGO_PROFILE_RELEASE_LTO=off
+        ${cargo}/bin/cargo rustc \
+          --offline --locked --release --features c-api --lib \
+          ${lib.optionalString buildCdylib "-- --crate-type cdylib"}
+        runHook postBuild
+      '';
+      installPhase = ''
+        runHook preInstall
+        mkdir -p "$out/lib" "$out/include/${pname}"
+        extension="${stdenv.hostPlatform.extensions.sharedLibrary}"
+        library=$(find target/release -type f -name "lib${pname}*''${extension}" -print -quit)
+        test -n "$library"
+        cp "$library" "$out/lib/lib${pname}''${extension}"
+        cp "include/${pname}.h" "$out/include/${pname}/"
+        ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+          # The cargo-built dylib records its build-directory path as its
+          # install name, so dependents would link against a path that no
+          # longer exists.
+          install_name_tool -id "$out/lib/lib${pname}''${extension}" "$out/lib/lib${pname}''${extension}"
+        ''}
+        runHook postInstall
+      '';
+      dontStrip = true;
+      meta = {
+        license = lib.licenses.gpl3Plus;
+        platforms = lib.platforms.unix;
+      };
+    };
+
+  tinyasr = mkSpeechCrate {
+    pname = "tinyasr";
+    inherit (pins.tinyasr) version rev hash;
+    lockFile = ./tinyasr/Cargo.lock;
+    buildCdylib = true;
+  };
+  tinylid = mkSpeechCrate {
+    pname = "tinylid";
+    inherit (pins.tinylid) version rev hash;
+    lockFile = ./tinylid/Cargo.lock;
+    buildCdylib = true;
+  };
+
+  tgOwt =
+    (builtins.head (lib.filter (p: lib.getName p == "tg_owt") telegram-desktop.unwrapped.buildInputs))
+    .overrideAttrs
+      (old: {
+        inherit (pins.tgOwt) version;
+        src = fetchFromGitHub {
+          owner = "desktop-app";
+          repo = "tg_owt";
+          inherit (pins.tgOwt) rev hash;
+          fetchSubmodules = true;
+        };
+      });
+
+  tmath = stdenv.mkDerivation {
+    pname = "tmath-c";
+    inherit (pins.tmath) version;
+    src = fetchgit {
+      url = "https://github.com/desktop-app/tmath.git";
+      inherit (pins.tmath) rev hash;
+    };
+    nativeBuildInputs = [
+      cargo
+      rustc
+    ];
+    buildPhase = ''
+      runHook preBuild
+      export CARGO_HOME="$TMPDIR/cargo-home"
+      export CARGO_NET_OFFLINE=true
+      export CARGO_PROFILE_RELEASE_LTO=off
+      ${cargo}/bin/cargo rustc --offline --locked --release \
+        --manifest-path ffi/Cargo.toml -- \
+        --crate-type cdylib
+      runHook postBuild
+    '';
+    installPhase = ''
+      runHook preInstall
+      extension="${stdenv.hostPlatform.extensions.sharedLibrary}"
+      library=$(find target/release -type f -name "libtmath_c*''${extension}" -print -quit)
+      test -n "$library"
+      mkdir -p "$out/lib" "$out/include/tmath"
+      cp "$library" "$out/lib/libtmath_c''${extension}"
+      cp include/tmath.h "$out/include/tmath/"
+      cp -R replay/. "$out/include/tmath/"
+      ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+        install_name_tool -id "$out/lib/libtmath_c''${extension}" "$out/lib/libtmath_c''${extension}"
+      ''}
+      runHook postInstall
+    '';
+    dontStrip = true;
+    meta = {
+      description = "Rust math layout C API and Qt replay resources for Forkgram";
+      homepage = "https://github.com/desktop-app/tmath";
+      license = lib.licenses.gpl3Plus;
+      platforms = lib.platforms.unix;
+    };
+  };
+
+  tmarkdown = stdenv.mkDerivation {
+    pname = "tmarkdown-c";
+    inherit (pins.tmarkdown) version;
+    src = fetchgit {
+      url = "https://github.com/desktop-app/tmarkdown.git";
+      inherit (pins.tmarkdown) rev hash;
+    };
+    nativeBuildInputs = [
+      cargo
+      rustc
+    ];
+    buildPhase = ''
+      runHook preBuild
+      export CARGO_HOME="$TMPDIR/cargo-home"
+      export CARGO_NET_OFFLINE=true
+      export CARGO_PROFILE_RELEASE_LTO=off
+      ${cargo}/bin/cargo rustc --offline --locked --release \
+        --manifest-path ffi/Cargo.toml -- \
+        --crate-type cdylib
+      runHook postBuild
+    '';
+    installPhase = ''
+      runHook preInstall
+      extension="${stdenv.hostPlatform.extensions.sharedLibrary}"
+      library=$(find target/release -type f -name "libtmarkdown_c*''${extension}" -print -quit)
+      test -n "$library"
+      mkdir -p "$out/lib" "$out/include/tmarkdown"
+      cp "$library" "$out/lib/libtmarkdown_c''${extension}"
+      cp include/tmarkdown.h "$out/include/tmarkdown/"
+      ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+        install_name_tool -id "$out/lib/libtmarkdown_c''${extension}" "$out/lib/libtmarkdown_c''${extension}"
+      ''}
+      runHook postInstall
+    '';
+    dontStrip = true;
+    meta = {
+      description = "Rust Markdown parser C API used by Forkgram";
+      homepage = "https://github.com/desktop-app/tmarkdown";
+      license = lib.licenses.mit;
+      platforms = lib.platforms.unix;
+    };
   };
 
   hostCodesign = writeShellScriptBin "codesign" ''
@@ -46,14 +254,14 @@ let
   unwrapped = telegram-desktop.unwrapped.overrideAttrs (
     finalAttrs: previousAttrs: {
       pname = "forkgram-desktop-unwrapped";
-      version = "7.4.7";
+      version = "7.5.1";
 
       src = fetchFromGitHub {
         owner = "forkgram";
         repo = "tdesktop";
         tag = "v${finalAttrs.version}";
         fetchSubmodules = true;
-        hash = "sha256-uhp/oB6SWy7KbrxrACr96VVRaw3Olh7VGMkkEdbTjFU=";
+        hash = "sha256-1ZqBrzE0X4V+OdLdi39O36ndmKGut8E/TODOiaZIUtw=";
       };
 
       # nixpkgs' telegram-desktop already pulls its own tlottie and
@@ -62,12 +270,17 @@ let
       # versions in the link path. pango is only in nixpkgs' Linux inputs.
       buildInputs =
         lib.filter (
-          p: p != nixpkgs_pkgs.tlottie && p != nixpkgs_pkgs.wallet-engine
+          p: p != nixpkgs_pkgs.tlottie && p != nixpkgs_pkgs.wallet-engine && lib.getName p != "tg_owt"
         ) previousAttrs.buildInputs
         ++ [
           zbar
           tlottie
           wallet-engine
+          tgOwt
+          tinyasr
+          tinylid
+          tmarkdown
+          tmath
         ]
         ++ lib.optionals (!stdenv.hostPlatform.isLinux) [ pango ];
 
@@ -111,19 +324,33 @@ let
           cd cmake
           patch -p1 < ../patches/cmake_zbar.patch
         )
-
-        # nixpkgs' cmark-gfm does not expose this newer parser hook.
-        substituteInPlace Telegram/SourceFiles/iv/markdown/iv_markdown_parse_convert.cpp \
-          --replace-fail 'cmark_parser_set_allocation_abort_flag' '//cmark_parser_set_allocation_abort_flag'
       '';
 
       passthru = (previousAttrs.passthru or { }) // {
-        updateScript = nix-update-script {
-          attrPath = "forkgram-desktop.unwrapped";
-          extraArgs = [
-            "--override-filename"
-            "by-name/fo/forkgram-desktop/package.nix"
+        updateScript = writeShellApplication {
+          name = "update-forkgram-desktop";
+          runtimeInputs = [
+            git
+            python3
+            nix
+            nix-update
+            nix-prefetch-git
+            cargo
+            rustc
+            nixfmt-rfc-style
           ];
+          text = ''
+            export UPDATE_NIX_ATTR_PATH="forkgram-desktop.unwrapped"
+            export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
+            exec python3 ${./update.py} "$@"
+          '';
+        };
+
+        # update.py reads fixed-output hashes from Nix itself, so it can
+        # refresh the pinned sources without building the whole desktop app.
+        fixedOutputs = {
+          tgOwtSrc = tgOwt.src;
+          inherit widgetHelperCargoDeps;
         };
       };
 

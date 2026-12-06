@@ -68,6 +68,12 @@ rustPlatform.buildRustPackage {
       find target -name 'libtlottie*' -print >&2 || true
       exit 1
     fi
+
+    ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+      # The cargo-built dylib records its build-directory path as its install
+      # name, so dependents would link against a path that no longer exists.
+      install_name_tool -id "$out/lib/libtlottie.dylib" "$out/lib/libtlottie.dylib"
+    ''}
   '';
 
   meta = {
