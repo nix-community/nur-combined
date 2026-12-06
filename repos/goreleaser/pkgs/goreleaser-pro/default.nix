@@ -9,26 +9,26 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    i686-linux = "18bhy87si5awv9a4vx102d9zhq93msk35jl68xcwb90api4jzqrj";
-    x86_64-linux = "1zblyg2sv9n43ms5m3lmnhn3p4liw8ab6brkz9s78i8kcp1k0yzb";
-    armv6l-linux = "0icif3vjsi999kkkzl7mzwp0dhvypv87vlxmd9axvpj00s1x9nrn";
-    aarch64-linux = "18dk3kwcva8sj9syki1ylmdvk7cmq3ah4z6r3m8x34jc7swz1048";
-    x86_64-darwin = "061w0n27zpdal4gi4lgfqsq7kjhf6zb9cjx049g6iclkm2wmnv7l";
-    aarch64-darwin = "08bjplkp8003pysq6kxzbj9m2lfjgd4175ljjndqxhy1r4ckq3yz";
+    i686-linux = "00kx9625ws0bf289vljgyjvf9pz3gcfafp08lxzpg0bsp36z0vx6";
+    x86_64-linux = "1dsrmpxb4dl57kb7pcdiq3dbzq68ilrrpaa87db4xf8m4lj6k9zz";
+    armv6l-linux = "1vwzqz9zrx3bixa6fiqhxjvh6a7c4cnzd6nxlqrjxas22nfwrbhr";
+    aarch64-linux = "0c6f16qflbsvwbmrmh4g403vdmsj6dzlics0yi2bzqb4h99xfq3j";
+    x86_64-darwin = "1gqw9hpnma0cm16vjz7bq21xfppx99rx0vrrnz9aah4917cxcrcq";
+    aarch64-darwin = "09rw41nqna99g8ws5i7zpbfxvg59iq609jgxfw2ria4gfr3zpcz2";
   };
 
   urlMap = {
-    i686-linux = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.4/goreleaser-pro_Linux_i386.tar.gz";
-    x86_64-linux = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.4/goreleaser-pro_Linux_x86_64.tar.gz";
-    armv6l-linux = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.4/goreleaser-pro_Linux_armv6.tar.gz";
-    aarch64-linux = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.4/goreleaser-pro_Linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.4/goreleaser-pro_Darwin_x86_64.tar.gz";
-    aarch64-darwin = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.4/goreleaser-pro_Darwin_arm64.tar.gz";
+    i686-linux = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.5/goreleaser-pro_Linux_i386.tar.gz";
+    x86_64-linux = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.5/goreleaser-pro_Linux_x86_64.tar.gz";
+    armv6l-linux = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.5/goreleaser-pro_Linux_armv6.tar.gz";
+    aarch64-linux = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.5/goreleaser-pro_Linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.5/goreleaser-pro_Darwin_x86_64.tar.gz";
+    aarch64-darwin = "https://github.com/goreleaser/goreleaser-pro/releases/download/v2.20.5/goreleaser-pro_Darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "goreleaser-pro";
-  version = "2.20.4";
+  version = "2.20.5";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
