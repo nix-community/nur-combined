@@ -9,9 +9,9 @@ let
   pname = "sunbird";
   version = "gef01fa9";
   loader = fetchurl {
-    name = "libphoenix-2026.12.04.2002-49ae9ed.so";
-    url = "https://web.archive.org/web/20261204212515id_/https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
-    hash = "sha256-QCCnnICezAJvqhYnePQAVzV3ejwpVBQAwBF2z6Up7Ls=";
+    name = "libphoenix-2026.12.06.0103-54433f4.so";
+    url = "https://web.archive.org/web/20261206124910id_/https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
+    hash = "sha256-o2vYiBwx5R5V5TgQutfphLuFJVwpjh18jSVA/bTcxIg=";
     curlOpts = "--compressed";
   };
   desktopItem = makeDesktopItem {
