@@ -581,9 +581,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "f762a8f8916253df62e5a62210b975cec4d4bfa3",
-      "url": "https://github.com/Aetf/ucw.nvim/archive/f762a8f8916253df62e5a62210b975cec4d4bfa3.tar.gz",
-      "hash": "sha256-Q4Y/bQ5CNbJX2JFTXNOUFRq1I2vdXBHBDkcnO6IMkqo="
+      "revision": "a864d1e260f9f53b6ed7d239ba0d37d2fe399a5e",
+      "url": "https://github.com/Aetf/ucw.nvim/archive/a864d1e260f9f53b6ed7d239ba0d37d2fe399a5e.tar.gz",
+      "hash": "sha256-l4j3fuFEqAXYXZqWDxrBUShl7fl37xQ+cVpEaHLvXek="
     },
     "vim-faust": {
       "type": "Git",
