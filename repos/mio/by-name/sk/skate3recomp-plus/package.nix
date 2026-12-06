@@ -45,7 +45,7 @@ in
   cmake,
   ninja,
   pkg-config,
-  extract-xiso,
+  xdvdfs-cli,
   unzip,
   unar,
   gtk3,
@@ -70,15 +70,6 @@ in
   #     defaultXex = /path/to/Skate3-disc/default.xex;
   #     eaWebkitXex = /path/to/Skate3-disc/data/webkit/EAWebkit.xex;
   #   }
-  # Bundle prepared game cities so the game is playable on first launch.
-  # bundleGameData = false keeps all game data out of the runtime closure and
-  # makes setup ask for your own retail files.
-  bundleGameData ? true,
-  # Also keep the source disc images, TU3 package and DLC archives next to the
-  # launcher for reinstall/update workflows. The prepared cities already contain
-  # the playable data, so this is off by default; enabling it add roughly
-  # 14 GB to the runtime closure.
-  bundleSetupSources ? false,
   # SDL's ALSA and PulseAudio backends handle the usual Linux audio stacks,
   # including PipeWire desktops through pipewire-pulse. The native PipeWire
   # backend pulls in a large GStreamer/libcamera/FFmpeg tree, so it is opt-in.
@@ -96,8 +87,6 @@ in
   # STFS container. Override either input to use your own.
   titleUpdateZip ? fetchurlAria2 {
     name = "Skate3_title_updates.zip";
-    downloadToTemp = true;
-    postFetch = ''mv "$downloadedFile" "$out"'';
     url = "https://archive.org/download/xbox_360_title_updates/Skate%203_454108E6.zip";
     hash = "sha256-lWtOtLCETSBYSqu5gymbvb5Ky8oZPvAVRwl3dlp5k/E=";
   },
@@ -115,8 +104,6 @@ in
   # directly. Override it with an ISO, extracted folder, or another archive.
   skate2DiscArchive ? fetchurlAria2 {
     name = "Skate_2.rar";
-    downloadToTemp = true;
-    postFetch = ''mv "$downloadedFile" "$out"'';
     url = "https://archive.org/download/skate-2_202508/Skate%202.rar";
     hash = "sha256-sy+gpfd5kKP4v5rnfVhgrPn1Z86DKuLaXJz1RWVjZzU=";
   },
@@ -274,11 +261,7 @@ let
       '';
 
   prepareCities =
-    bundleGameData
-    && discImage != null
-    && titleUpdatePackage != null
-    && skate2Disc != null
-    && skate2Dlc != null;
+    discImage != null && titleUpdatePackage != null && skate2Disc != null && skate2Dlc != null;
   python = python3.withPackages (ps: [ ps.numpy ]);
 in
 # The rexglue SDK refuses to configure with anything but Clang 18 or newer, so
@@ -294,7 +277,7 @@ clangStdenv.mkDerivation {
     python
     unar
   ]
-  ++ lib.optional (discImage != null) extract-xiso
+  ++ lib.optional (discImage != null) xdvdfs-cli
   ++ lib.optional stdenv.hostPlatform.isLinux wrapGAppsHook3
   ++ lib.optional stdenv.hostPlatform.isDarwin makeWrapper;
 
@@ -379,12 +362,9 @@ clangStdenv.mkDerivation {
     # image is also used by the city installer.
     mkdir -p game/data/webkit
     ${lib.optionalString (discImage != null) ''
-      # extract-xiso has no single-file mode, so unpack the disc and keep only
-      # the two executables the recompiler reads.
-      extract-xiso -q -x -d disc ${toString discImage}
-      install -m444 disc/default.xex game/default.xex
-      install -m444 disc/data/webkit/EAWebkit.xex game/data/webkit/EAWebkit.xex
-      rm -rf disc
+      xdvdfs copy-out ${lib.escapeShellArg (toString discImage)} default.xex game/default.xex
+      xdvdfs copy-out ${lib.escapeShellArg (toString discImage)} data/webkit/EAWebkit.xex game/data/webkit/EAWebkit.xex
+      chmod 444 game/default.xex game/data/webkit/EAWebkit.xex
     ''}
     ${lib.optionalString (discImage == null) ''
       install -m444 ${toString defaultXex} game/default.xex
@@ -440,16 +420,16 @@ clangStdenv.mkDerivation {
       [ -e "$lib" ] && cp -a "$lib" "$out/bin/"
     done
     [ -f "$bin_dir/settings.toml" ] && install -Dm644 "$bin_dir/settings.toml" "$out/bin/settings.toml"
-    ${lib.optionalString (bundleSetupSources && discImage != null) ''
+    ${lib.optionalString (discImage != null) ''
       ln -s ${discImage} "$out/bin/Skate_3.iso"
     ''}
-    ${lib.optionalString (bundleSetupSources && titleUpdatePackage != null) ''
+    ${lib.optionalString (discImage != null && titleUpdatePackage != null) ''
       ln -s ${titleUpdatePackage} "$out/bin/TU3"
     ''}
-    ${lib.optionalString (bundleSetupSources && skate2Disc != null) ''
+    ${lib.optionalString (discImage != null && skate2Disc != null) ''
       ln -s ${skate2Disc}/disc "$out/bin/Skate_2"
     ''}
-    ${lib.optionalString (bundleSetupSources && skate2Dlc != null) ''
+    ${lib.optionalString (discImage != null && skate2Dlc != null) ''
       if [ -d ${lib.escapeShellArg (toString skate2Dlc)} ]; then
         ln -s ${lib.escapeShellArg (toString skate2Dlc)} "$out/bin/Skate_2_DLC"
       else
@@ -457,7 +437,7 @@ clangStdenv.mkDerivation {
         unar -q -f -o "$out/bin/Skate_2_DLC" ${lib.escapeShellArg (toString skate2Dlc)}
       fi
     ''}
-    ${lib.optionalString (bundleSetupSources && skate3Dlc != null) ''
+    ${lib.optionalString (discImage != null && skate3Dlc != null) ''
       if [ -d ${lib.escapeShellArg (toString skate3Dlc)} ]; then
         ln -s ${lib.escapeShellArg (toString skate3Dlc)} "$out/bin/Skate_3_DLC"
       else
@@ -467,7 +447,7 @@ clangStdenv.mkDerivation {
     ''}
     ${lib.optionalString prepareCities ''
       tool=$(find build -type f -name skate3_prepare_cities -perm -u+x -print -quit)
-      prepared="$out/bin/prepared-cities"
+      prepared="$PWD/prepared-cities"
       if ! "$tool" "$out/bin" "$prepared"; then
         if [ -f "$prepared/install-state/new-san-van.log" ]; then
           cat "$prepared/install-state/new-san-van.log" >&2
@@ -475,6 +455,7 @@ clangStdenv.mkDerivation {
         exit 1
       fi
       rm -rf "$prepared/install-state"
+      mv "$prepared" "$out/bin/prepared-cities"
     ''}
     runHook postInstall
   '';
@@ -529,11 +510,11 @@ clangStdenv.mkDerivation {
       renderer and fixes to a recompilation of Skate 3. Its source ships no
       game data: the pinned Skate 3 and Skate 2 discs are used for code
       generation and build-time city preparation, together with the pinned TU3
-      package. The prepared cities are bundled by default; set bundleGameData
-      to false to keep them out of the runtime closure. bundleSetupSources
-      additionally keeps the raw discs, TU3 and DLC archives for reinstall/update
-      workflows. New San Van also needs the three Skate 2 map packs, supplied
-      through skate2Dlc. Optional Skate 3 packs are supplied through skate3Dlc.
+      package. When discImage is provided, all setup sources, DLC and prepared
+      cities are bundled for first-run setup. With discImage = null, no game
+      data is bundled and setup asks for your own retail files. New San Van
+      also needs the three Skate 2 map packs, supplied through skate2Dlc.
+      Optional Skate 3 packs are supplied through skate3Dlc.
     '';
     homepage = "https://github.com/dougieprishpreed/skate3recomp-plus";
     # No license file in the repository; it is built on the rexglue SDK and

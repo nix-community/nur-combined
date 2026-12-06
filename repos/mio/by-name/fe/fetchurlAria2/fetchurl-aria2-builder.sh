@@ -53,7 +53,11 @@ if [[ -n "${NIX_ARIA2_FLAGS:-}" ]]; then
 fi
 
 downloadedFile="$out"
-if [ -n "$downloadToTemp" ] || [[ "$(uname -s)" == Darwin ]]; then
+mirrorFile="$out"
+if [[ "$(uname -s)" == Darwin ]]; then
+  downloadedFile="$TMPDIR/file"
+  mirrorFile="$TMPDIR/mirror-file"
+elif [[ -n "$downloadToTemp" ]]; then
   downloadedFile="$TMPDIR/file"
 fi
 
@@ -79,11 +83,12 @@ finish() {
   set +o noglob
 
   if [[ "$executable" == "1" ]]; then
-    chmod +x "$downloadedFile"
+    chmod +x "$downloadedFile" || exit 1
   fi
 
-  if [[ "$downloadedFile" != "$out" ]]; then
-    mv "$downloadedFile" "$out"
+  # An explicit downloadToTemp leaves the temporary file for postFetch.
+  if [[ "$downloadedFile" != "$out" && ( -z "$downloadToTemp" || -n "$skipPostFetch" ) ]]; then
+    mv "$downloadedFile" "$out" || exit 1
   fi
 
   if [ -z "$skipPostFetch" ]; then
@@ -144,9 +149,10 @@ if test -n "$showURLs"; then
   exit 0
 fi
 
-success=
 for url in "${resolvedUrls[@]}"; do
-  tryDownload "$url" "$downloadedFile" && success=1 && finish
+  if tryDownload "$url" "$downloadedFile"; then
+    finish
+  fi
 done
 
 if test -n "$NIX_HASHED_MIRRORS"; then
@@ -155,9 +161,12 @@ else
   hashedMirrors=("${_mirror_hashedMirrors[@]}")
 fi
 
+downloadedFile="$mirrorFile"
 for mirror in "${hashedMirrors[@]}"; do
   url="$mirror/$outputHashAlgo/$outputHash"
-  tryDownload "$url" "$downloadedFile" && success=1 && finish skipPostFetch
+  if tryDownload "$url" "$downloadedFile"; then
+    finish skipPostFetch
+  fi
 done
 
 echo "error: cannot download $name from any mirror" >&2

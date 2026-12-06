@@ -35,10 +35,6 @@
   #     defaultXex = /path/to/Skate3-disc/default.xex;
   #     eaWebkitXex = /path/to/Skate3-disc/data/webkit/EAWebkit.xex;
   #   }
-  # Bundle the pinned disc image and TU3 for automatic first-run setup. Set
-  # bundleGameData = false to keep them out of the runtime closure (roughly 6
-  # GB); setup then asks for your own retail files.
-  bundleGameData ? true,
   # SDL's ALSA and PulseAudio backends handle the usual Linux audio stacks,
   # including PipeWire desktops through pipewire-pulse. The native PipeWire
   # backend pulls in a large GStreamer/libcamera/FFmpeg tree, so it is opt-in.
@@ -253,11 +249,9 @@ clangStdenv.mkDerivation {
     for lib in "$bin_dir"/*.so* "$bin_dir"/*.dylib; do
       [ -e "$lib" ] && cp -a "$lib" "$out/bin/"
     done
-    ${lib.optionalString bundleGameData ''
+    ${lib.optionalString (discImage != null) ''
       mkdir -p "$out/share/skate3recomp"
-      ${lib.optionalString (discImage != null) ''
-        ln -s ${discImage} "$out/share/skate3recomp/Skate_3.iso"
-      ''}
+      ln -s ${discImage} "$out/share/skate3recomp/Skate_3.iso"
       ${lib.optionalString (titleUpdatePackage != null) ''
         ln -s ${titleUpdatePackage} "$out/share/skate3recomp/TU3"
       ''}
@@ -289,11 +283,11 @@ clangStdenv.mkDerivation {
     lib.optionalString stdenv.hostPlatform.isLinux ''
       wrapProgram $out/bin/skate3 "''${gappsWrapperArgs[@]}" \
         ${
-          lib.optionalString (bundleGameData && discImage != null) ''
+          lib.optionalString (discImage != null) ''
             --set SKATE3_INSTALL_ISO "$out/share/skate3recomp/Skate_3.iso" \
           ''
         }${
-          lib.optionalString (bundleGameData && titleUpdatePackage != null) ''
+          lib.optionalString (discImage != null && titleUpdatePackage != null) ''
             --set SKATE3_INSTALL_TU "$out/share/skate3recomp/TU3" \
           ''
         }
@@ -308,11 +302,11 @@ clangStdenv.mkDerivation {
         } \
         --set VK_ICD_FILENAMES ${moltenvkPinned}/share/vulkan/icd.d/MoltenVK_icd.json \
         ${
-          lib.optionalString (bundleGameData && discImage != null) ''
+          lib.optionalString (discImage != null) ''
             --set SKATE3_INSTALL_ISO "$out/share/skate3recomp/Skate_3.iso" \
           ''
         }${
-          lib.optionalString (bundleGameData && titleUpdatePackage != null) ''
+          lib.optionalString (discImage != null && titleUpdatePackage != null) ''
             --set SKATE3_INSTALL_TU "$out/share/skate3recomp/TU3" \
           ''
         }
@@ -327,10 +321,9 @@ clangStdenv.mkDerivation {
     description = "Native Skate 3 recompilation";
     longDescription = ''
       A native recompilation of Skate 3 for Linux and Apple Silicon macOS. The
-      source ships no game data: the pinned disc image and TU3 package are used
-      for code generation and bundled for first-run setup by default. Set
-      bundleGameData = false to leave them out of the runtime closure and have
-      setup ask for your own retail files.
+      source ships no game data. When discImage is provided, the disc and TU3
+      package are bundled for automatic first-run setup; with discImage = null,
+      no game data is bundled and setup asks for your own retail files.
     '';
     homepage = "https://github.com/mchughalex/skate3recomp";
     # No license file in the repository; it is built on the rexglue SDK and
