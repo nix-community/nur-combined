@@ -11,6 +11,7 @@
   rustc,
   rust-jemalloc-sys,
   pkg-config,
+  fixDarwinDylibNames,
   fontconfig,
   freetype,
   libxkbcommon,
@@ -61,7 +62,9 @@ stdenv.mkDerivation (finalAttrs: {
     cargo
     rustc
     pkg-config
-  ];
+  ]
+  # Cargo sets the dylib install name to its build directory
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ fixDarwinDylibNames ];
 
   buildInputs = [
     rust-jemalloc-sys
@@ -71,7 +74,7 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   # winit and glutin open these with dlopen()
-  postFixup = ''
+  postFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
     patchelf --add-rpath ${
       lib.makeLibraryPath [
         libGL
@@ -104,6 +107,6 @@ stdenv.mkDerivation (finalAttrs: {
     changelog = "https://github.com/slint-ui/slint/blob/v${finalAttrs.version}/CHANGELOG.md";
     license = with lib.licenses; [ gpl3Only ];
     maintainers = with lib.maintainers; [ moraxyc ];
-    platforms = lib.platforms.linux;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
 })

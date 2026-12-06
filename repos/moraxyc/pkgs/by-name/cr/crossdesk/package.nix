@@ -14,6 +14,9 @@
   makeDesktopItem,
   addDriverRunpath,
   writableTmpDirAsHomeHook,
+  writeText,
+
+  apple-sdk_26,
 
   alsa-lib,
   asio_1_32_0,
@@ -55,7 +58,7 @@
 }:
 
 assert lib.assertMsg (
-  cudaSupport -> stdenv.hostPlatform.isx86_64
+  cudaSupport -> stdenv.hostPlatform.isx86_64 && stdenv.hostPlatform.isLinux
 ) "crossdesk: CUDA support is only available on x86_64-linux";
 
 stdenv.mkDerivation (finalAttrs: {
@@ -80,25 +83,37 @@ stdenv.mkDerivation (finalAttrs: {
   nativeBuildInputs = [
     xmake
     pkg-config
+    writableTmpDirAsHomeHook
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
     addDriverRunpath
     copyDesktopItems
-    writableTmpDirAsHomeHook
   ];
 
   buildInputs = [
-    alsa-lib
     asio_1_32_0
-    at-spi2-core
     dav1d
+    glib
+    kcp
+    libopus
+    libyuv
+    nlohmann_json
+    openfec
+    openh264
+    openssl
+    sdl3
+    spdlog
+    zlib
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    alsa-lib
+    at-spi2-core
     dbus
     freetype
     fribidi
     fuse3
-    glib
-    kcp
     libdrm
     libGL
-    libopus
     libpulseaudio
     libx11
     libxcb
@@ -110,16 +125,10 @@ stdenv.mkDerivation (finalAttrs: {
     libxrandr
     libxrender
     libxtst
-    libyuv
-    nlohmann_json
-    openfec
-    openh264
-    openssl
     pipewire
-    sdl3
-    spdlog
-    zlib
   ]
+  # Upstream release builds use the macOS 26.5 SDK
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ apple-sdk_26 ]
   ++ lib.optionals cudaSupport [
     cudaPackages.cuda_cudart
   ]
@@ -143,7 +152,23 @@ stdenv.mkDerivation (finalAttrs: {
     runHook preConfigure
 
     # platform.lua only looks for these headers below /usr/include
-    NIX_CFLAGS_COMPILE+=" $(pkg-config --cflags atspi-2 dbus-1 freetype2 gio-2.0 libdrm libpipewire-0.3 nice sdl3 spdlog)"
+    NIX_CFLAGS_COMPILE+=" $(pkg-config --cflags ${
+      toString (
+        [
+          "gio-2.0"
+          "nice"
+          "sdl3"
+          "spdlog"
+        ]
+        ++ lib.optionals stdenv.hostPlatform.isLinux [
+          "atspi-2"
+          "dbus-1"
+          "freetype2"
+          "libdrm"
+          "libpipewire-0.3"
+        ]
+      )
+    })"
     NIX_CFLAGS_COMPILE+=" -isystem ${finalAttrs.passthru.slint-cpp}/include/slint"
     export NIX_CFLAGS_COMPILE
 
@@ -153,9 +178,11 @@ stdenv.mkDerivation (finalAttrs: {
         mode = "release";
         CROSSDESK_VERSION = finalAttrs.version;
         USE_CUDA = cudaSupport;
-        USE_DRM = true;
-        USE_WAYLAND = true;
+        USE_DRM = stdenv.hostPlatform.isLinux;
+        USE_WAYLAND = stdenv.hostPlatform.isLinux;
         CUDA_DIR = if cudaSupport then lib.getInclude cudaPackages.cuda_cudart else null;
+        # xmake otherwise targets the SDK version as the minimum macOS release
+        target_minver = if stdenv.hostPlatform.isDarwin then stdenv.hostPlatform.darwinMinVersion else null;
       }
     }
 
@@ -172,13 +199,23 @@ stdenv.mkDerivation (finalAttrs: {
 
   installPhase = ''
     runHook preInstall
-
+  ''
+  + lib.optionalString stdenv.hostPlatform.isLinux ''
     install -Dm755 build/linux/*/release/crossdesk -t $out/bin
     for icon in apps/desktop/resources/linux/crossdesk_*x*.png; do
       size=''${icon##*_}
       install -Dm644 "$icon" "$out/share/icons/hicolor/''${size%.png}/apps/crossdesk.png"
     done
-
+  ''
+  + lib.optionalString stdenv.hostPlatform.isDarwin ''
+    contents=$out/Applications/CrossDesk.app/Contents
+    install -Dm755 build/macosx/*/release/crossdesk $contents/MacOS/CrossDesk
+    install -Dm644 apps/desktop/resources/macos/crossdesk.icns -t $contents/Resources
+    install -Dm644 ${finalAttrs.passthru.infoPlist} $contents/Info.plist
+    mkdir -p $out/bin
+    ln -s $contents/MacOS/CrossDesk $out/bin/crossdesk
+  ''
+  + ''
     runHook postInstall
   '';
 
@@ -205,7 +242,7 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   # Libraries loaded with dlopen at runtime
-  postFixup = ''
+  postFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
     patchelf $out/bin/crossdesk --add-rpath ${
       lib.makeLibraryPath [
         at-spi2-core
@@ -222,6 +259,23 @@ stdenv.mkDerivation (finalAttrs: {
   passthru = callPackages ./deps.nix { inherit finalAttrs slint-cpp; } // {
     pins = lib.importJSON source.artifacts."deps.json";
     inherit (source) slintCargoHash;
+    # Mirrors apps/desktop/scripts/macos/pkg_arm64.sh
+    infoPlist = writeText "Info.plist" (
+      lib.generators.toPlist { escape = true; } {
+        CFBundleName = "CrossDesk";
+        CFBundleDisplayName = "CrossDesk";
+        CFBundleIdentifier = "cn.crossdesk.app";
+        CFBundleVersion = finalAttrs.version;
+        CFBundleShortVersionString = finalAttrs.version;
+        CFBundleExecutable = "CrossDesk";
+        CFBundlePackageType = "APPL";
+        CFBundleIconFile = "crossdesk.icns";
+        LSMinimumSystemVersion = stdenv.hostPlatform.darwinMinVersion;
+        NSHighResolutionCapable = true;
+        NSAppleEventsUsageDescription = "应用需要发送 Apple 事件";
+        NSScreenCaptureUsageDescription = "应用需要录屏权限以捕获屏幕内容";
+      }
+    );
     # fetchrix computes slintCargoHash from the pins of a new release
     fetchrix.withPins =
       { src, artifacts, ... }:
@@ -241,6 +295,6 @@ stdenv.mkDerivation (finalAttrs: {
     license = lib.licenses.gpl3Only;
     maintainers = with lib.maintainers; [ moraxyc ];
     mainProgram = "crossdesk";
-    platforms = lib.platforms.linux;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
 })
