@@ -1,7 +1,8 @@
 name: "dependabot: auto-merge"
 
 on:
-  pull_request_target:
+  pull_request:
+    branches: [main]
     types:
       - opened
       - reopened
@@ -10,7 +11,11 @@ on:
 
 jobs:
   enable-auto-merge:
-    if: github.actor == 'dependabot[bot]' && !github.event.pull_request.draft
+    if: >-
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
     permissions:
       contents: write
       pull-requests: write
@@ -20,7 +25,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: "flake.lock: update"
         run: |
           gh pr edit "$PR_URL" --title "$PR_TITLE"
-          gh pr merge "$PR_URL" --squash --auto --subject "$PR_TITLE" --delete-branch
+          gh pr merge "$PR_URL" --squash --auto --match-head-commit "$HEAD_SHA" --subject "$PR_TITLE" --delete-branch

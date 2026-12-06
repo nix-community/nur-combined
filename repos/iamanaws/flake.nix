@@ -33,7 +33,11 @@
 
     #### OPENBSD ####
 
-    nix-openbsd.url = "github:iamanaws/nix-openbsd";
+    nix-openbsd.url = "github:iamanaws/nix-openbsd/openbsd-8.0-r2";
+    nixports = {
+      url = "github:iamanaws/nixports";
+      inputs.nix-openbsd.follows = "nix-openbsd";
+    };
 
     #### DARWIN ####
 

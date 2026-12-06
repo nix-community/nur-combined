@@ -1,6 +1,7 @@
 {
   lib,
   pkgs,
+  nixports,
   modules,
   userKeys,
   ...
@@ -48,14 +49,16 @@
   ];
 
   environment.systemPackages =
-    with pkgs;
-    [
+    (with pkgs; [
       hello
       jq
-    ]
-    ++ (with openbsd; [
+    ])
+    ++ (with pkgs.openbsd; [
       hexdump
       kbd
       whereis
+    ])
+    ++ (with nixports; [
+      neofetch
     ]);
 }

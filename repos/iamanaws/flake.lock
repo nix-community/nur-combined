@@ -412,6 +412,7 @@
       },
       "original": {
         "owner": "iamanaws",
+        "ref": "openbsd-8.0-r2",
         "repo": "nix-openbsd",
         "type": "github"
       }
@@ -585,6 +586,22 @@
     },
     "nixpkgs_7": {
       "locked": {
+        "lastModified": 1796090349,
+        "narHash": "sha256-5srci57zsJ5GoJXaLjCpxTUI/D8FJTt+uDCcC4gMcC0=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "478c8314389ef60a6286b825d8ab363ab62f73bd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_8": {
+      "locked": {
         "lastModified": 1792116957,
         "narHash": "sha256-EjZqHKObBfIOeHZnMRVV87HB3pPq/WBkmRJWyFxmZu8=",
         "owner": "NixOS",
@@ -596,6 +613,30 @@
         "owner": "NixOS",
         "ref": "nixpkgs-unstable",
         "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixports": {
+      "inputs": {
+        "nix-openbsd": [
+          "nix-openbsd"
+        ],
+        "nixpkgs": "nixpkgs_7",
+        "openbsd-ports": "openbsd-ports",
+        "openbsd-sqlports": "openbsd-sqlports",
+        "openbsd-updates": "openbsd-updates"
+      },
+      "locked": {
+        "lastModified": 1796535166,
+        "narHash": "sha256-N+XW08NAF5T0e5xZiAGZIzqmrDoqOh9W+2TCstjUtJ8=",
+        "owner": "iamanaws",
+        "repo": "nixports",
+        "rev": "bda1157c3c041ce3600c23c0f7b005d9e994029b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "iamanaws",
+        "repo": "nixports",
         "type": "github"
       }
     },
@@ -619,6 +660,48 @@
         "repo": "NUR",
         "type": "github"
       }
+    },
+    "openbsd-ports": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1791342572,
+        "narHash": "sha256-1D17CEg5o+cBXv7VBGO0OCXngYm+T9ubPM+2CRg99cw=",
+        "type": "tarball",
+        "url": "https://cdn.openbsd.org/pub/OpenBSD/8.0/ports.tar.gz"
+      },
+      "original": {
+        "narHash": "sha256-1D17CEg5o+cBXv7VBGO0OCXngYm+T9ubPM+2CRg99cw=",
+        "type": "tarball",
+        "url": "https://cdn.openbsd.org/pub/OpenBSD/8.0/ports.tar.gz"
+      }
+    },
+    "openbsd-sqlports": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1791236084,
+        "narHash": "sha256-uDJAJjBDb/zX7FPZ9RRePPnHDZeWSLWJZanDMnWJ1+I=",
+        "type": "tarball",
+        "url": "https://cdn.openbsd.org/pub/OpenBSD/8.0/packages/amd64/sqlports-7.55.tgz"
+      },
+      "original": {
+        "narHash": "sha256-uDJAJjBDb/zX7FPZ9RRePPnHDZeWSLWJZanDMnWJ1+I=",
+        "type": "tarball",
+        "url": "https://cdn.openbsd.org/pub/OpenBSD/8.0/packages/amd64/sqlports-7.55.tgz"
+      }
+    },
+    "openbsd-updates": {
+      "flake": false,
+      "locked": {
+        "path": "./openbsd/stable",
+        "type": "path"
+      },
+      "original": {
+        "path": "./openbsd/stable",
+        "type": "path"
+      },
+      "parent": [
+        "nixports"
+      ]
     },
     "pre-commit": {
       "inputs": {
@@ -657,6 +740,7 @@
         "nix-openbsd": "nix-openbsd",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_6",
+        "nixports": "nixports",
         "nur": "nur",
         "sops-nix": "sops-nix"
       }
@@ -684,7 +768,7 @@
     },
     "sops-nix": {
       "inputs": {
-        "nixpkgs": "nixpkgs_7"
+        "nixpkgs": "nixpkgs_8"
       },
       "locked": {
         "lastModified": 1795471345,

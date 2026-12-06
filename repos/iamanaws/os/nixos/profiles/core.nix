@@ -45,6 +45,7 @@
   # services.libinput.enable = true;
 
   services.fwupd.enable = lib.mkDefault true;
+  services.journald.settings.Journal.MaxRetentionSec = lib.mkDefault "1year";
   virtualisation.vmVariant.services.fwupd.enable = false;
 
   # List packages installed in system profile.
