@@ -55,13 +55,13 @@
   };
   spec-kit = {
     pname = "spec-kit";
-    version = "v1.4.7";
+    version = "v1.4.8";
     src = fetchFromGitHub {
       owner = "github";
       repo = "spec-kit";
-      rev = "v1.4.7";
+      rev = "v1.4.8";
       fetchSubmodules = false;
-      sha256 = "sha256-PmOm/Z39N0n7iq6yVlAbs4kZXWcxWKW18bS4d98aNfs=";
+      sha256 = "sha256-vPu9CoNGFe9cHzJK5ceROUYxb8JM4m5qOe1Dq+0BKwQ=";
     };
   };
   timew-sync-client = {
