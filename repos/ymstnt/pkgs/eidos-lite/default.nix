@@ -15,17 +15,16 @@
   pkg-config,
   dbus,
   makeWrapper,
-  nix-update-script,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "eidos-lite";
-  version = "0.34.0";
+  version = "0.42.0";
 
   src = fetchFromGitHub {
     owner = "mayneyao";
     repo = "eidos";
     tag = "lite-v${finalAttrs.version}";
-    hash = "sha256-KvS7rIqXfNPAMowuoM7iUvlctHD1Pr5VcGmCqry5OEg=";
+    hash = "sha256-KvS7rIqXfNPAMowuoM7iUvlctHD1Pr5VcGmCqry5OEg="; # keep your current value
   };
 
   pnpmDeps = fetchPnpmDeps {
@@ -33,19 +32,17 @@ stdenv.mkDerivation (finalAttrs: {
       pname
       version
       src
-      patches
       ;
     pnpm = pnpm_12;
     fetcherVersion = 5;
-    hash = "sha256-pRHqLHVF4QdcgulOoeqPb/4cG9NbVTyIzy2o12biVZY=";
+    hash = "sha256-+TyT0lCXrcMV+JW5rqnaCauzvX0wCMKdbQDBHdchiiA=";
   };
-
-  patches = [ ./fix-lockfile.patch ];
 
   cargoDeps = rustPlatform.importCargoLock {
     # Keep in sync with the source; NUR's restricted eval cannot read fetched files.
     lockFile = ./Cargo.lock;
     outputHashes = {
+      # keep your current block; update.sh regenerates it
       "graft-0.16.1" = "sha256-s2p/myqmqh5go6TGevxBTXUFCjqmo9eSfJZSWm3Le68=";
       "opendal-0.55.0" = "sha256-rMwbc1zv4vgpBeJL4dgpYJW3o4rSiCKxr7BWWd5P90U=";
     };
@@ -108,18 +105,17 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p $out/share/eidos-lite $out/bin
     cp -r apps/eidos-lite-desktop/dist-app/*-unpacked/resources/* $out/share/eidos-lite/
 
+    # koffi ships a musl build that can never load on glibc; drop it so
+    # autoPatchelfHook doesn't fail on libc.musl-*.so.1
+    find $out/share/eidos-lite -type d -name 'musl_*' -prune -exec rm -rf {} +
+
     makeWrapper ${electron}/bin/electron $out/bin/eidos-lite \
       --add-flags "$out/share/eidos-lite/app.asar"
 
     runHook postInstall
   '';
 
-  passthru.updateScript = nix-update-script {
-    extraArgs = [
-      "--version-regex"
-      "^lite-v(\\d+\\.\\d+\\.\\d+)$"
-    ];
-  };
+  passthru.updateScript = ./update.sh;
 
   meta = {
     description = "A single-file relational spreadsheet for you and your agent";
