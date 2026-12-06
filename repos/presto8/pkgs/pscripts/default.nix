@@ -5,13 +5,13 @@
 
 stdenv.mkDerivation(finalAttrs: rec {
   pname = "pscripts";
-  version = "2026-12-03";
+  version = "2026-12-05";
 
   src = fetchFromGitHub {
     owner = "presto8";
     repo = "pscripts";
     rev = "v${version}";
-    hash = "sha256-hWw60E0b6reuo8I8p9XBVQXyZ13UHatI7Ks8FvDbvLo=";
+    hash = "sha256-DqDZ3lSvuJjDEAr6PonquPkzaGURfTfjiau2JZqgNYM=";
   };
 
   dontConfigure = true;
