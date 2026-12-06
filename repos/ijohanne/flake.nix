@@ -33,6 +33,7 @@
     zot = { url = "github:project-zot/zot/v2.1.15"; flake = false; };
 
     # Other packages
+    discord-ai-bot = { url = "github:ijohanne/discord_openai_bot"; flake = false; };
     hrafnsyn = {
       url = "github:ijohanne/hrafnsyn";
     };
@@ -99,6 +100,10 @@
         });
 
       nixosModules = (import ./modules) // {
+        discord-ai-bot = { lib, pkgs, ... }: {
+          imports = [ (inputs.discord-ai-bot + "/nix/module.nix") ];
+          services.discord-ai-bot.package = lib.mkDefault self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.discord-ai-bot;
+        };
         hrafnsyn = inputs.hrafnsyn.nixosModules.default;
         multicast-relay = import ./modules/multicast-relay self;
         prometheus-gardena-exporter = inputs.prometheus-gardena-exporter.nixosModules.default;

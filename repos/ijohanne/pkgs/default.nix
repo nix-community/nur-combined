@@ -1,6 +1,7 @@
 { pkgs, sources, ... }:
 {
   ccd-tools = pkgs.callPackage ./ccd-tools { };
+  discord-ai-bot = pkgs.callPackage ./discord-ai-bot { src = sources.discord-ai-bot; };
   sddmThemes = pkgs.libsForQt5.callPackage ./sddm-themes { inherit sources; };
   fishPlugins = pkgs.lib.recurseIntoAttrs (pkgs.callPackage ./fish-plugins { inherit pkgs sources; });
   vimPlugins = pkgs.lib.recurseIntoAttrs (pkgs.callPackage ./vim-plugins { inherit pkgs sources; });

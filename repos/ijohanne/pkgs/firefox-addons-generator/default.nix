@@ -1,5 +1,5 @@
 { aeson
-, base-noprelude
+, base
 , directory
 , hnix
 , lib
@@ -19,9 +19,12 @@ mkDerivation rec {
   isLibrary = false;
   isExecutable = true;
   enableSeparateDataOutput = true;
+  postPatch = ''
+    substituteInPlace nixpkgs-firefox-addons.cabal --replace-fail base-noprelude base
+  '';
   executableHaskellDepends = [
     aeson
-    base-noprelude
+    base
     directory
     hnix
     microlens-aeson
