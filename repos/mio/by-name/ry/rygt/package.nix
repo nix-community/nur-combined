@@ -59,6 +59,7 @@ stdenv.mkDerivation {
 
   patches = [
     ./patches/cmake-languages.patch
+    ./patches/self-unwrap.patch
   ]
   ++ lib.optionals buildRuntimeLibs [ ./patches/gt7-posix-stub.patch ]
   ++ lib.optionals isLinux [
@@ -152,13 +153,30 @@ stdenv.mkDerivation {
     runHook preInstallCheck
     export PYTHONPATH="$PWD/../core/relinker/tests"
     python -c 'from pathlib import Path; from ElfFixture import make_elf; Path("fixture.elf").write_bytes(make_elf("test_nid"))'
+    python ${./gt7/test-self-unwrap.py} fixture.elf fixture.self encrypted.self versioned.self
     ${lib.optionalString isLinux ''
       "$out/bin/ryty" --target linux --ps5 --skip-syscall-check --skip-sce-module --verify fixture.elf ported.elf
       readelf -lW ported.elf | grep -F '${stdenv.cc.bintools.dynamicLinker}'
+      "$out/bin/ryty" --target linux --ps5 --skip-syscall-check --skip-sce-module --verify fixture.self ported-self.elf
+      readelf -lW ported-self.elf | grep -F '${stdenv.cc.bintools.dynamicLinker}'
+      if "$out/bin/ryty" --target linux --ps5 --skip-syscall-check --skip-sce-module encrypted.self encrypted.elf; then
+        echo "encrypted SELF was accepted" >&2
+        exit 1
+      fi
+      "$out/bin/ryty" --target linux --ps5 --skip-syscall-check --skip-sce-module --verify versioned.self ported-versioned.elf
+      python -c 'import sys; assert b"GT7-VERSION-TAIL0123456789abcdef" in open(sys.argv[1], "rb").read()' ported-versioned.elf
     ''}
     ${lib.optionalString isDarwin ''
       "$out/bin/ryty" --target macos --ps5 --skip-syscall-check --skip-sce-module --verify fixture.elf ported
       test -e ported
+      "$out/bin/ryty" --target macos --ps5 --skip-syscall-check --skip-sce-module --verify fixture.self ported-self
+      test -e ported-self
+      if "$out/bin/ryty" --target macos --ps5 --skip-syscall-check --skip-sce-module encrypted.self encrypted; then
+        echo "encrypted SELF was accepted" >&2
+        exit 1
+      fi
+      "$out/bin/ryty" --target macos --ps5 --skip-syscall-check --skip-sce-module --verify versioned.self ported-versioned
+      python -c 'import sys; assert b"GT7-VERSION-TAIL0123456789abcdef" in open(sys.argv[1], "rb").read()' ported-versioned
     ''}
     ${lib.optionalString isX86_64 ''
       export LD_LIBRARY_PATH="$PWD''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

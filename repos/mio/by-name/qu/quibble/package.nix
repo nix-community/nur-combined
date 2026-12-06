@@ -84,6 +84,7 @@ mingw.stdenv.mkDerivation {
     hypercallPatch
     windows11Patch
     ./apisets.patch
+    ./security-cookie.patch
     ./print-dummies.patch
   ];
 

@@ -2,72 +2,94 @@
     .text
     .globl "_4O7+bRkRUe8"
 "_4O7+bRkRUe8":
-    jmp *"_gt7_forward_ssl_get_alpn_selected"(%rip)
+    movq "_gt7_forward_ssl_get_alpn_selected"@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "_Fc8qxlKINYQ"
 "_Fc8qxlKINYQ":
-    jmp *"_gt7_forward_video_recording_set_info"(%rip)
+    movq "_gt7_forward_video_recording_set_info"@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "_HJ1n138CQ2g"
 "_HJ1n138CQ2g":
-    jmp *"_gt7_forward_ssl_delete_connection"(%rip)
+    movq "_gt7_forward_ssl_delete_connection"@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "_PwsHbErG+e8"
 "_PwsHbErG+e8":
-    jmp *"_gt7_forward_ssl_disable_verify_option"(%rip)
+    movq "_gt7_forward_ssl_disable_verify_option"@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "_QWSxBzf6lAg"
 "_QWSxBzf6lAg":
-    jmp *"_gt7_forward_ssl_set_min_ssl_version"(%rip)
+    movq "_gt7_forward_ssl_set_min_ssl_version"@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "_TL86glUrmUw"
 "_TL86glUrmUw":
-    jmp *"_gt7_forward_ssl_set_alpn"(%rip)
+    movq "_gt7_forward_ssl_set_alpn"@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "_iNjkt9Poblw"
 "_iNjkt9Poblw":
-    jmp *"_gt7_forward_ssl_write"(%rip)
+    movq "_gt7_forward_ssl_write"@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "_jltWpVKtetg"
 "_jltWpVKtetg":
-    jmp *"_gt7_forward_ssl_read"(%rip)
+    movq "_gt7_forward_ssl_read"@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "_po1X86mgHDU"
 "_po1X86mgHDU":
-    jmp *"_gt7_forward_ssl_enable_verify_option"(%rip)
+    movq "_gt7_forward_ssl_enable_verify_option"@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "_tuscfitnhEo"
 "_tuscfitnhEo":
-    jmp *"_gt7_forward_ssl_create_connection"(%rip)
+    movq "_gt7_forward_ssl_create_connection"@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "_zXvd6iNyfgc"
 "_zXvd6iNyfgc":
-    jmp *"_gt7_forward_ssl_connect"(%rip)
+    movq "_gt7_forward_ssl_connect"@GOTPCREL(%rip), %rax
+    jmp *(%rax)
 #else
     .text
     .globl "4O7+bRkRUe8"
 "4O7+bRkRUe8":
-    jmp *gt7_forward_ssl_get_alpn_selected(%rip)
+    movq gt7_forward_ssl_get_alpn_selected@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "Fc8qxlKINYQ"
 "Fc8qxlKINYQ":
-    jmp *gt7_forward_video_recording_set_info(%rip)
+    movq gt7_forward_video_recording_set_info@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "HJ1n138CQ2g"
 "HJ1n138CQ2g":
-    jmp *gt7_forward_ssl_delete_connection(%rip)
+    movq gt7_forward_ssl_delete_connection@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "PwsHbErG+e8"
 "PwsHbErG+e8":
-    jmp *gt7_forward_ssl_disable_verify_option(%rip)
+    movq gt7_forward_ssl_disable_verify_option@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "QWSxBzf6lAg"
 "QWSxBzf6lAg":
-    jmp *gt7_forward_ssl_set_min_ssl_version(%rip)
+    movq gt7_forward_ssl_set_min_ssl_version@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "TL86glUrmUw"
 "TL86glUrmUw":
-    jmp *gt7_forward_ssl_set_alpn(%rip)
+    movq gt7_forward_ssl_set_alpn@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "iNjkt9Poblw"
 "iNjkt9Poblw":
-    jmp *gt7_forward_ssl_write(%rip)
+    movq gt7_forward_ssl_write@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "jltWpVKtetg"
 "jltWpVKtetg":
-    jmp *gt7_forward_ssl_read(%rip)
+    movq gt7_forward_ssl_read@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "po1X86mgHDU"
 "po1X86mgHDU":
-    jmp *gt7_forward_ssl_enable_verify_option(%rip)
+    movq gt7_forward_ssl_enable_verify_option@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "tuscfitnhEo"
 "tuscfitnhEo":
-    jmp *gt7_forward_ssl_create_connection(%rip)
+    movq gt7_forward_ssl_create_connection@GOTPCREL(%rip), %rax
+    jmp *(%rax)
     .globl "zXvd6iNyfgc"
 "zXvd6iNyfgc":
-    jmp *gt7_forward_ssl_connect(%rip)
+    movq gt7_forward_ssl_connect@GOTPCREL(%rip), %rax
+    jmp *(%rax)
 
     .section .note.GNU-stack,"",@progbits
 #endif

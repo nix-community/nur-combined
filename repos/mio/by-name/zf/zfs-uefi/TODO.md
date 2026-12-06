@@ -24,6 +24,49 @@ serial output, not just from a successful build.
   encrypted Windows boot case is verified. The VM is powered off; its scratch
   images remain under `/tmp/quibble-zfs-debug`.
 
+### 2026-12-05 Windows 11 encrypted-pool retry
+
+- Rebuilt the clean Windows 11 25H2 guest, completed OOBE, and verified a full
+  restart to the desktop under OVMF. Installed the VC++ x64 runtime and OpenZFS
+  on Windows 2.4.4 in that guest.
+- Attached a fresh 64 GiB GPT disk with a 64 MiB FAT32 ESP and an OpenZFS
+  partition. `zpool create -f tank harddisk1partition2` succeeded. Then
+  `zfs create -o encryption=on -o keyformat=passphrase
+  -o keylocation=prompt tank/win` succeeded and mounted the dataset at
+  `E:\win`. The encrypted child uses a passphrase held only in the VM session;
+  do not save it in this repository.
+- `zfs get encryption tank` reports the pool root as unencrypted, as expected
+  for an encrypted child dataset. A separate query for `tank/win` was mistyped
+  by QEMU key injection and did not verify the child's property independently.
+- The first `robocopy` attempt failed before copying files: QEMU key injection
+  dropped uppercase drive letters and colons, so the paths resolved relative
+  to `C:\Windows\System32`. No Windows files are on the encrypted dataset yet,
+  and Quibble has not been tried against this guest. The VM remains in its
+  lock screen with the pool and tools disks attached.
+- To resume, use a host-created batch/script to avoid typing Windows paths
+  through QMP. Then copy a consistent SYSTEM hive, set the OpenZFS service to
+  boot-start with `zfs_boot_import=2`, populate the ESP with Quibble,
+  `zfs.efi`, font and `freeldr.ini`, and attempt a boot with the NTFS system
+  disk detached. Windows reaching its desktop from the encrypted dataset is
+  still unverified.
+
+### 2026-12-06 kernel-debugger checkpoint
+
+- Booted the prepared Windows 11 pool (`zfs-debug4.img`) again with kernel
+  debugging over COM1. Quibble still reaches `Calling KiSystemStartup`; no
+  desktop or Windows driver initialization was observed. QEMU showed CPU 0 in
+  `ntoskrnl`'s KD serial-receive path (`nt+0x3b713e7`) while CPUs 1-3 remained
+  halted in firmware, so the pause is in the kernel-debug transport, not a
+  normal Windows boot path.
+- The initial hand-written KD helper sent continues to a fixed debugger PID and
+  looped on the same breakpoint. Replying to the originating PID and sending a
+  break-in let the guest redeliver the exception (`0x80000003` at
+  `nt+0xc29103`, in the `INIT` section), but continuing again did not advance
+  past the debug transport. The matching `ntkrnlmp.pdb` was downloaded for
+  later symbol inspection.
+- The VM has been quit; its scratch image and logs remain under
+  `/tmp/quibble-zfs-debug`. The encrypted Windows boot is still unverified.
+
 ### What already works
 
 - Windows 10 21H2 Enterprise Eval installs and autologons in QEMU/OVMF with

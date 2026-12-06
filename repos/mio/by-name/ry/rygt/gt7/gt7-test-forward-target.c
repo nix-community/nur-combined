@@ -1,7 +1,7 @@
 #if defined(__APPLE__)
-#define GT7_ASM_NAME(name) "_" name
+#define GT7_ASM_NAME(name) "\"_" name "\""
 #else
-#define GT7_ASM_NAME(name) name
+#define GT7_ASM_NAME(name) "\"" name "\""
 #endif
 
 #define GT7_TARGET(c_name, nid, value)                                                \

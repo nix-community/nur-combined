@@ -1,0 +1,151 @@
+--- a/core/relinker/relinker/include/relinker/parsing/ElfReader.hpp
++++ b/core/relinker/relinker/include/relinker/parsing/ElfReader.hpp
+@@ -6,6 +6,11 @@
+ 
+ namespace Relinker {
+ 
++// Unwraps an unencrypted (fake-signed) PS4 SELF container into its embedded ELF.
++// Encrypted or compressed SELF images are rejected: the caller must supply a
++// decrypted dump. Plain ELF input is returned unchanged.
++std::vector<std::uint8_t> UnwrapSelf(std::vector<std::uint8_t> fileBuffer);
++
+ class ElfReader : public IElfReader {
+ public:
+     explicit ElfReader(std::vector<std::uint8_t> fileBuffer);
+--- a/core/relinker/relinker/src/parsing/ElfReader.cpp
++++ b/core/relinker/relinker/src/parsing/ElfReader.cpp
+@@ -1,7 +1,10 @@
+ #include <relinker/parsing/ElfReader.hpp>
+ #include <relinker/domain/Types.hpp>
++#include <algorithm>
+ #include <cstring>
+ #include <limits>
++#include <unordered_map>
++#include <utility>
+ 
+ namespace Relinker {
+ 
+@@ -13,6 +16,113 @@
+ 
+ }
+ 
++std::vector<std::uint8_t> UnwrapSelf(std::vector<std::uint8_t> fileBuffer) {
++    if (fileBuffer.size() < 32 || fileBuffer[0] != 0x4f || fileBuffer[1] != 0x15 ||
++        fileBuffer[2] != 0x3d || fileBuffer[3] != 0x1d)
++        return fileBuffer;
++
++    const std::size_t selfSize = fileBuffer.size();
++    const auto readU16 = [&](const std::size_t offset) {
++        if (!_rangeFits(offset, 2, selfSize)) throw RelinkerException("SELF header out of bounds", offset);
++        std::uint16_t value;
++        std::memcpy(&value, fileBuffer.data() + offset, sizeof(value));
++        return value;
++    };
++    const auto readU32 = [&](const std::size_t offset) {
++        if (!_rangeFits(offset, 4, selfSize)) throw RelinkerException("SELF header out of bounds", offset);
++        std::uint32_t value;
++        std::memcpy(&value, fileBuffer.data() + offset, sizeof(value));
++        return value;
++    };
++    const auto readU64 = [&](const std::size_t offset) {
++        if (!_rangeFits(offset, 8, selfSize)) throw RelinkerException("SELF header out of bounds", offset);
++        std::uint64_t value;
++        std::memcpy(&value, fileBuffer.data() + offset, sizeof(value));
++        return value;
++    };
++
++    const std::uint16_t count = readU16(24);
++    if (!_rangeFits(32, static_cast<std::uint64_t>(count) * 32, selfSize))
++        throw RelinkerException("SELF segment table out of bounds", 32);
++
++    struct SegmentEntry {
++        std::uint64_t offset;
++        std::uint64_t size;
++    };
++    std::unordered_map<std::uint16_t, SegmentEntry> segments;
++    std::uint64_t segmentDataEnd = 0;
++    for (std::uint16_t index = 0; index < count; ++index) {
++        const std::uint64_t properties = readU64(32 + index * 32);
++        const std::uint64_t offset = readU64(40 + index * 32);
++        const std::uint64_t size = readU64(48 + index * 32);
++        if ((properties & 0xAu) != 0)
++            throw RelinkerException("SELF segments are encrypted or compressed; decrypt the dump first", offset);
++        if (size > std::numeric_limits<std::uint64_t>::max() - offset)
++            throw RelinkerException("SELF segment size overflows", offset);
++        segmentDataEnd = std::max(segmentDataEnd, offset + size);
++        if ((properties & 0x800u) != 0)
++            segments[static_cast<std::uint16_t>((properties >> 20) & 0xFFFFu)] = { offset, size };
++    }
++
++    const std::size_t elfOffset = 32 + static_cast<std::size_t>(count) * 32;
++    if (!_rangeFits(elfOffset, 0x40, selfSize) || fileBuffer[elfOffset] != 0x7f ||
++        fileBuffer[elfOffset + 1] != 'E' || fileBuffer[elfOffset + 2] != 'L' ||
++        fileBuffer[elfOffset + 3] != 'F')
++        throw RelinkerException("SELF does not contain an ELF header", elfOffset);
++
++    const std::uint64_t programHeaderOffset = readU64(elfOffset + 0x20);
++    const std::uint16_t programHeaderEntrySize = readU16(elfOffset + 0x36);
++    const std::uint16_t programHeaderCount = readU16(elfOffset + 0x38);
++    if (programHeaderOffset != 0x40 || programHeaderEntrySize != 0x38)
++        throw RelinkerException("SELF ELF program header layout is unsupported", elfOffset + 0x20);
++    if (!_rangeFits(elfOffset + programHeaderOffset,
++                    static_cast<std::uint64_t>(programHeaderCount) * programHeaderEntrySize, selfSize))
++        throw RelinkerException("SELF ELF program header table out of bounds", programHeaderOffset);
++
++    struct ProgramHeaderEntry {
++        std::uint32_t type;
++        std::uint64_t offset;
++        std::uint64_t fileSize;
++    };
++    std::vector<ProgramHeaderEntry> headers;
++    std::size_t outputSize = 0x40 + static_cast<std::size_t>(programHeaderCount) * 0x38;
++    for (std::uint16_t index = 0; index < programHeaderCount; ++index) {
++        const std::size_t headerOffset = elfOffset + programHeaderOffset + index * programHeaderEntrySize;
++        ProgramHeaderEntry header{};
++        header.type = readU32(headerOffset);
++        header.offset = readU64(headerOffset + 0x08);
++        header.fileSize = readU64(headerOffset + 0x20);
++        if (header.fileSize > std::numeric_limits<std::uint64_t>::max() - header.offset)
++            throw RelinkerException("SELF ELF segment size overflows", headerOffset);
++        outputSize = std::max(outputSize, static_cast<std::size_t>(header.offset + header.fileSize));
++        headers.push_back(header);
++    }
++
++    std::vector<std::uint8_t> output(outputSize, 0);
++    std::memcpy(output.data(), fileBuffer.data() + elfOffset,
++                0x40 + static_cast<std::size_t>(programHeaderCount) * 0x38);
++
++    for (std::size_t index = 0; index < headers.size(); ++index) {
++        const auto& header = headers[index];
++        if (header.fileSize == 0) continue;
++        const auto segment = segments.find(static_cast<std::uint16_t>(index));
++        if (segment != segments.end()) {
++            const std::uint64_t copySize = std::min(segment->second.size, header.fileSize);
++            if (!_rangeFits(segment->second.offset, copySize, selfSize))
++                throw RelinkerException("SELF segment data out of bounds", segment->second.offset);
++            std::memcpy(output.data() + header.offset, fileBuffer.data() + segment->second.offset, copySize);
++        } else if (header.type == 0x6fffff01u) {
++            // The SCE_VERSION payload trails all mapped segment data in fake SELF files.
++            if (header.fileSize > selfSize || selfSize - header.fileSize < segmentDataEnd)
++                throw RelinkerException("SELF version data is not at the end of the file", selfSize);
++            const std::size_t versionOffset = selfSize - static_cast<std::size_t>(header.fileSize);
++            std::memcpy(output.data() + header.offset, fileBuffer.data() + versionOffset, header.fileSize);
++        }
++    }
++
++    return output;
++}
++
+ ElfReader::ElfReader(std::vector<std::uint8_t> fileBuffer)
+     : _fileBuffer(std::move(fileBuffer))
+ {
+--- a/core/relinker/cli/src/PortOne.cpp
++++ b/core/relinker/cli/src/PortOne.cpp
+@@ -345,6 +345,7 @@
+         // Digest of the untouched input image, before any relinker patch or
+         // instruction lowering mutates the buffer.
+         const std::string inputSha256 = Io::Sha256Hex(sourceBytes);
++        sourceBytes = Relinker::UnwrapSelf(std::move(sourceBytes));
+         const std::string absPath = std::filesystem::absolute(outputPath).string();
+ 
+         // 2.0.0 Apple bundle layout: with --bundle the executable lands inside

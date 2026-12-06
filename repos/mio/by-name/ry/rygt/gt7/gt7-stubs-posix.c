@@ -3,9 +3,9 @@
 #include <stdio.h>
 
 #if defined(__APPLE__)
-#define GT7_ASM_NAME(name) "_" name
+#define GT7_ASM_NAME(name) "\"_" name "\""
 #else
-#define GT7_ASM_NAME(name) name
+#define GT7_ASM_NAME(name) "\"" name "\""
 #endif
 
 #define GT7_STUB(c_name, nid)                                                         \

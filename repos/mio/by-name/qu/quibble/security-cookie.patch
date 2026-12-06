@@ -1,0 +1,60 @@
+--- a/src/peload.cpp
++++ b/src/peload.cpp
+@@ -643,7 +643,7 @@
+     uint32_t size;
+ 
+     if (nt_header->OptionalHeader32.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC) {
+-        uint64_t* cookie;
++        uint64_t rva, val;
+         IMAGE_LOAD_CONFIG_DIRECTORY64* config;
+ 
+         if (nt_header->OptionalHeader64.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_LOAD_CONFIG ||
+@@ -665,15 +665,21 @@
+         if (config->SecurityCookie == 0)
+             return;
+ 
+-        cookie = (uint64_t*)((uint8_t*)img->pub.Data + config->SecurityCookie - (uint8_t*)img->va);
++        rva = config->SecurityCookie - (uintptr_t)img->va;
++        if (rva > img->size || img->size - rva < sizeof(uint64_t))
++            return;
+ 
+-        *(uint32_t*)cookie = tinymt32_generate_uint32(&mt);
+-        *((uint32_t*)cookie + 1) = tinymt32_generate_uint32(&mt);
++        val = (uint64_t)tinymt32_generate_uint32(&mt) |
++              ((uint64_t)tinymt32_generate_uint32(&mt) << 32);
+ 
+         // Windows 8 wants the top 16 bits to be clear
+-        *cookie &= 0xffffffffffff;
++        val &= 0xffffffffffffULL;
++        if (val == 0 || val == 0x2b992ddfa232ULL)
++            val ^= 1;
++
++        memcpy((uint8_t*)img->pub.Data + rva, &val, sizeof(val));
+     } else {
+-        uint32_t* cookie;
++        uint32_t rva, val;
+         IMAGE_LOAD_CONFIG_DIRECTORY32* config;
+ 
+         if (nt_header->OptionalHeader32.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_LOAD_CONFIG ||
+@@ -695,11 +701,18 @@
+         if (config->SecurityCookie == 0)
+             return;
+ 
+-        cookie = (uint32_t*)((uint8_t*)img->pub.Data + config->SecurityCookie - (uint8_t*)img->va);
+-        *cookie = tinymt32_generate_uint32(&mt);
++        rva = config->SecurityCookie - (uint32_t)(uintptr_t)img->va;
++        if (rva > img->size || img->size - rva < sizeof(uint32_t))
++            return;
++
++        val = tinymt32_generate_uint32(&mt);
+ 
+         // XP wants the top 16 bits to be clear
+-        *cookie &= 0xffff;
++        val &= 0xffff;
++        if (val == 0 || val == 0xbb40e64eU)
++            val ^= 1;
++
++        memcpy((uint8_t*)img->pub.Data + rva, &val, sizeof(val));
+     }
+ }
+ 
