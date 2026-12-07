@@ -46,6 +46,7 @@
           };
         };
       };
+      compaction.buffer = "20%";
     };
   };
   xdg.configFile."opencode/plugins/rtk.ts".source = "${pkgs.rtk.src}/hooks/opencode/rtk.ts";
