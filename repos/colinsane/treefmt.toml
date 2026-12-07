@@ -19,7 +19,6 @@ includes = ["*.js", "*.json"]
 excludes = [
   # exclude generated code (until i can fix their generators?)
   "pkgs/by-name/nanogpt-data/models.json",
-  "pkgs/by-name/sane-feeds/sources/*",
 ]
 
 [formatter.ruff]

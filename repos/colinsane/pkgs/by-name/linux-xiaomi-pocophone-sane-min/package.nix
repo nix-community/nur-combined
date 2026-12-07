@@ -193,10 +193,10 @@ in
         # p."0162-arm64-dts-qcom-sdm845-shift-axolotl-Add-actuator-for"  # FAILS APPLY (7.2)
         # p."0163-HACK-arm64-dts-qcom-xiaomi-beryllium-enable-serial-d"
         # p."0164-arm64-dts-qcom-sdm845-xiaomi-beryllium-common-update"  # FAILS APPLY (7.1)
-        p."0165-drm-panel-nt36672a-move-dsi-commands-from-prepare-un"  # REQUIRED (7.3.7), else display blanks permanently partway through boot
+        p."0165-drm-panel-nt36672a-move-dsi-commands-from-prepare-un" # REQUIRED (7.3.7), else display blanks permanently partway through boot
         # p."0166-HACK-clk-qcom-dispcc-sdm845-set-GENPD_FLAG_NO_STAY_O"
         # p."0167-ASoC-codecs-tas2559-Add-initial-tas2559-audio-amplif"  # REQUIRED (7.3.7), even for headphone audio. vendored (pkgs/by-name/linuxPackages/tas2559)
-        p."0168-arm64-dts-qcom-sdm845-xiaomi-beryllium-common-add-su"  # vendored (hosts/modules/hal/xiaomi-pocophone/sdm845-xiaomi-beryllium-audio.dtso)
+        p."0168-arm64-dts-qcom-sdm845-xiaomi-beryllium-common-add-su" # vendored (hosts/modules/hal/xiaomi-pocophone/sdm845-xiaomi-beryllium-audio.dtso)
         # p."0169-ASoC-codecs-Add-support-for-TAS2557-codec"
         # p."0170-Revert-arm64-dts-qcom-sdm845-xiaomi-beryllium-tianma"
         # p."0171-MAINTAINERS-Add-entry-for-ROHM-BU64748-lens-voice-co"

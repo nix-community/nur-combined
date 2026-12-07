@@ -317,7 +317,7 @@ def main():
     # save the best feed to disk
     feed = locator.locate_best()
     with open(json_path, "w") as out:
-        out.write(feed.to_json())
+        out.write(feed.to_json() + "\n")
 
 
 if __name__ == "__main__":
