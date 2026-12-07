@@ -1074,11 +1074,6 @@
             "sha256": "1h44kpx9y62h7bdxr7ad7ra4pg9rl2wrcdm15rjx4s3mqymh805s",
             "url": "https://github.com/fooker/nur-packages"
         },
-        "foolnotion": {
-            "rev": "962c55444274d01042d4c56fd0d2d8c24e1c848a",
-            "sha256": "1zrmlcgih92yb43ifd9zkya4hrc3wldim2ac6l0vv6l7iwzbf8sj",
-            "url": "https://github.com/foolnotion/nur-pkg"
-        },
         "foresense": {
             "rev": "2748fde0c8430c59692f5ea9ad225816aee5540d",
             "sha256": "1lq71djzc25drar43r9l54ij6pwd3b8cvdlq0a44xka2zvh2269p",
