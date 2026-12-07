@@ -1,0 +1,13 @@
+{
+	# Global options shared by every site go here, for example:
+	#
+	#	email you@example.com
+	#	log {
+	#		format json
+	#	}
+	#
+	# `caddy docker-proxy` appends site blocks generated from Docker labels
+	# below this block.
+}
+
+# Site blocks go here when the Caddyfile is maintained by hand.

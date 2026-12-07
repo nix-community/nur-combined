@@ -1,0 +1,153 @@
+name: Build and publish image
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+  schedule:
+    # Retries anything the binary cache below is still missing.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild and republish images that are already cached"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/sn0wm1x/caddy-sn0wm1x
+  CACHE: https://sn0wm1x.cachix.org
+
+jobs:
+  # Nix decides whether an image is a duplicate: the image derivation output
+  # path is known before building, so the binary cache tells us whether this
+  # exact image was built before. Only missing architectures are scheduled.
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tags: ${{ steps.plan.outputs.tags }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      has-builds: ${{ steps.plan.outputs.has-builds }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
+      - name: Plan image builds
+        id: plan
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          version="$(nix eval --raw .#caddy-sn0wm1x.version)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unexpected version: $version"
+            exit 1
+          fi
+          # Publish the full version, major.minor and latest, like caddy-docker.
+          tags="$(jq -cn --arg version "$version" \
+            '[$version, ($version | split(".") | .[0:2] | join(".")), "latest"] | unique')"
+
+          include='[]'
+          for entry in "amd64 ubuntu-latest x86_64-linux" "arm64 ubuntu-24.04-arm aarch64-linux"; do
+            read -r arch runner system <<< "$entry"
+            out="$(nix eval --raw ".#packages.$system.caddy-sn0wm1x.image.outPath")"
+            if [[ "${FORCE:-false}" != "true" ]] \
+              && nix path-info --store "$CACHE" "$out" > /dev/null 2>&1; then
+              echo "$arch: $out is cached, skipping"
+              continue
+            fi
+            echo "$arch: $out needs building"
+            include="$(jq -c --arg arch "$arch" --arg runner "$runner" --arg system "$system" \
+              '. + [{arch: $arch, runner: $runner, system: $system}]' <<< "$include")"
+          done
+          matrix="$(jq -c '{include: .}' <<< "$include")"
+          {
+            printf 'version=%s\n' "$version"
+            printf 'tags=%s\n' "$tags"
+            printf 'matrix=%s\n' "$matrix"
+            printf 'has-builds=%s\n' "$(jq 'length > 0' <<< "$include")"
+          } >> "$GITHUB_OUTPUT"
+          printf 'Planned builds: %s\n' "$matrix"
+
+  build:
+    needs: discover
+    if: needs.discover.outputs.has-builds == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
+      # Publishing to the cache after a successful image push is what makes the
+      # discovery above skip this job on later runs.
+      - uses: cachix/cachix-action@v17
+        with:
+          name: sn0wm1x
+          signingKey: "${{ secrets.CACHIX_SIGNING_KEY }}"
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+          skipPush: ${{ github.event_name == 'pull_request' }}
+      - name: Build image
+        run: nix build .#caddy-sn0wm1x.image --out-link image --print-build-logs
+      - name: Push architecture image
+        if: github.event_name != 'pull_request'
+        env:
+          VERSION: ${{ needs.discover.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          # skopeo pushes the docker-archive tarball without a local daemon.
+          nix shell --inputs-from . nixpkgs#skopeo -c skopeo copy \
+            --retry-times 5 \
+            --dest-creds "${{ github.actor }}:${{ github.token }}" \
+            docker-archive:image "docker://$IMAGE:$VERSION-$ARCH"
+
+  manifest:
+    needs:
+      - discover
+      - build
+    if: needs.discover.outputs.has-builds == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Log in to GitHub Container Registry
+        run: |
+          echo "${{ github.token }}" \
+            | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+      - name: Create multi-architecture manifests
+        env:
+          VERSION: ${{ needs.discover.outputs.version }}
+          TAGS: ${{ needs.discover.outputs.tags }}
+        run: |
+          args=()
+          while read -r tag; do
+            args+=("--tag" "$IMAGE:$tag")
+          done < <(jq -r '.[]' <<< "$TAGS")
+          docker buildx imagetools create "${args[@]}" \
+            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"

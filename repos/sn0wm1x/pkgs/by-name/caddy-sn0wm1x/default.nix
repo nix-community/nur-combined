@@ -127,6 +127,10 @@ caddyWithPlugins.overrideAttrs (
       tests.integration = callPackage ./tests.nix {
         caddy-sn0wm1x = finalAttrs.finalPackage;
       };
+      # OCI image for CI and container deployments, see .github/workflows/image.yml.
+      image = callPackage ./image.nix {
+        caddy-sn0wm1x = finalAttrs.finalPackage;
+      };
     };
 
     meta = prevAttrs.meta // {

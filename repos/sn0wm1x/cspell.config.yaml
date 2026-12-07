@@ -7,12 +7,18 @@ words:
   - arpk
   - bbrv
   - buildenv
+  - buildx
+  - busybox
   - cachix
+  - caddyserver
+  - creds
   - dont
   - dpkg
+  - dynamicdns
   - fastfetch
   - fetchurl
   - fetchzip
+  - forwardproxy
   - gltf
   - GOCACHE
   - GOFLAGS
@@ -27,23 +33,30 @@ words:
   - libgcc
   - libsoup
   - libxkbcommon
+  - mailcap
   - mholt
   - moeru
   - naiveproxy
   - nixos
   - nixpkgs
+  - nslookup
   - omarchy
+  - opencontainers
   - passthru
   - patchelf
+  - pipefail
   - pkgs
   - pname
   - PROTOC
   - quic
+  - skopeo
   - stdenv
   - tesseract
+  - tzdata
   - webdav
   - webkitgtk
   - wmtheme
   - xcaddy
+  - zoneinfo
 ignoreWords: []
 import: []
