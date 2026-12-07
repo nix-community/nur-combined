@@ -8,6 +8,8 @@ Detect the message style from recent history and use the dominant local pattern,
 
 Never add a `Co-authored-by:` trailer, an AI attribution trailer, or any automatic generated footer. Preserve an existing trailer only when the user explicitly asks to keep it.
 
+A commit message, PR title, and PR body describe the change itself: what it does and why. Never mention the tooling, agents, or workflow that produced it, who requested or reviewed it, internal ticket or task ids, or any other trace of the process around the change.
+
 ## Atomic grouping
 
 1. Inspect the full diff, not only filenames; separate unrelated dirty work from the requested commit.
