@@ -2,7 +2,6 @@
   lib,
   buildPackages,
   fetchFromGitHub,
-  fetchpatch2,
   stdenv,
 
   # passthru
@@ -11,7 +10,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "ksh93";
-  version = "1.0.10-unstable-2026-12-03";
+  version = "1.0.10-unstable-2026-12-07";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -19,17 +18,9 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "ksh93";
     repo = "ksh";
-    rev = "c10125545ea341a98dbd7eeeeb512109f2cd4f1c";
-    hash = "sha256-m6Bxg7rl1bWc5RHGi6Mz+9f6SvDUPD024wZG1185pxQ=";
+    rev = "9beb0fa61cc6c425b133d4429e90ed7cc5610cf0";
+    hash = "sha256-IMj1Q7LFmZ4w/vcQniDI54U2tBneFaINSUAMj0Ie8UY=";
   };
-
-  patches = [
-    # https://github.com/ksh93/ksh/pull/1067
-    (fetchpatch2 {
-      url = "https://github.com/ooonea/ksh/commit/33ac25287d4a0690b51ebe30002dd40ccd0bbee9.patch?full_index=1";
-      hash = "sha256-q661ONgezpKx60f23maMoGhNUonKvj5PG19KToz3e2E=";
-    })
-  ];
 
   enableParallelBuilding = true;
 

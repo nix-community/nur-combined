@@ -13,14 +13,14 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   inherit (ltspice) pname;
-  version = "26.0.2";
+  version = "26.2.1";
 
   __structuredAttrs = true;
   strictDeps = true;
 
   src = fetchurl {
-    url = "https://web.archive.org/web/20260724145842if_/https://ltspice.analog.com/software/LTspice_26.pkg";
-    hash = "sha256-879Six3xsy0v7PjiC5K8F/5vFyP0K1J1Q8bDCclzn/I=";
+    url = "https://web.archive.org/web/20261207033515if_/https://ltspice.analog.com/software/LTspice_26.pkg";
+    hash = "sha256-WZzZ5QZhDJ9Ck9BqwqdXclfnEhl16n3C/Dym0FPkqA8=";
   };
 
   nativeBuildInputs = [
