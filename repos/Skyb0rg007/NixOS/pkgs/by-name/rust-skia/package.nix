@@ -28,16 +28,16 @@
 # The version must match the skia-bindings version in the consumer's Cargo.lock.
 rustPlatform.buildRustPackage.override { stdenv = clangStdenv; } (finalAttrs: {
   pname = "rust-skia";
-  version = "0.153.3";
+  version = "0.157.0";
   __structuredAttrs = true;
 
   src = fetchCrate {
     pname = "skia-bindings";
     inherit (finalAttrs) version;
-    hash = "sha256-UjFx8hTWbiPioNvhHnGTLpfFTQI3A16DImKIuqx05fM=";
+    hash = "sha256-KJr7Dldb9R7Oq3SvTdScWJcTNSgrt9X+6O2Qc4zG7bo=";
   };
 
-  cargoHash = "sha256-b0oS7Tl8WSEf+dUc7dzkREGIdFRkZO+021vkM3GoUf4=";
+  cargoHash = "sha256-drmr4hDgL4H665ywi6QFargU4kt8qIOZybOD1fqUSWk=";
 
   env = {
     SKIA_SOURCE_DIR =
@@ -46,8 +46,8 @@ rustPlatform.buildRustPackage.override { stdenv = clangStdenv; } (finalAttrs: {
         repo = fetchFromGitHub {
           owner = "rust-skia";
           repo = "skia";
-          tag = "m153-0.101.2";
-          hash = "sha256-xKCkvQoTAMlLvKdVzzSxTST6kER4kRUIDjvTRZ9z72o=";
+          tag = "m157.2";
+          hash = "sha256-L2kQNj+8A5S1ALHV/R0oD7H1QyHtb1APRTwymo7ndFQ=";
         };
         # Generated from skia/DEPS by ./update.sh
         externals = linkFarm "skia-externals" (

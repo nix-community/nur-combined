@@ -1,5 +1,5 @@
 # electron/bun.lock is stale; install from the root workspace lockfile. All
-# OS/CPU variants are fetched so the hash is platform-independent.
+# OS/CPU/libc variants are fetched so the hash is platform-independent.
 {
   lib,
   stdenvNoCC,
@@ -38,6 +38,7 @@ stdenvNoCC.mkDerivation {
       --frozen-lockfile \
       --cpu="*" \
       --os="*" \
+      --libc="*" \
       --ignore-scripts \
       --linker=hoisted \
       --no-progress
@@ -60,7 +61,7 @@ stdenvNoCC.mkDerivation {
     runHook postInstall
   '';
 
-  outputHash = "sha256-U+1F0MQHcrUtGmConaCAFEbapsBHIRL8zEl6LhNyKzg=";
+  outputHash = "sha256-ei8O0uAaD5KSNIWp1c/A4JNcXuJY4rMHbroolio071U=";
   outputHashAlgo = "sha256";
   outputHashMode = "recursive";
 }

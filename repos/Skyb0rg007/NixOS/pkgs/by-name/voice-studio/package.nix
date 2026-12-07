@@ -107,15 +107,15 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "voice-studio";
-  version = "0.5.8";
+  version = "0.5.9";
   __structuredAttrs = true;
   strictDeps = true;
 
   src = fetchFromGitHub {
-    owner = "debpalash";
+    owner = "VoiceStudio-Labs";
     repo = "VoiceStudio";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-i6/8SR9jisXKpEhQV1AXVQgj4tZy/uYD0VJ+XMCswqQ=";
+    hash = "sha256-6JRkfnngBv/eSwjaop4W6M+R4QcJxoU5xt62pY6bjjc=";
   };
 
   # finalPackage so that overriding src propagates.
@@ -196,7 +196,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     # Ship only the closure of what main/preload import.
     cp -r electron/out electron/package.json $share/app/
     node ${./copy-runtime-deps.mjs} "$PWD" $share/app $(
-      grep -ohE '(from |require\(|import\()"[^".][^"]*"' electron/out/main/*.js electron/out/preload/*.mjs \
+      grep -rohE --include='*.js' --include='*.mjs' '(from ?|require\(|import\()"[^".][^"]*"' \
+        electron/out/main electron/out/preload \
         | sed -E 's/^[^"]*"//; s/"$//' \
         | grep -v -e '^node:' -e '^electron$' \
         | sed -E 's#^((@[^/]+/)?[^/]+).*#\1#' \
@@ -268,8 +269,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   };
 
   meta = {
-    homepage = "https://github.com/debpalash/VoiceStudio";
-    changelog = "https://github.com/debpalash/VoiceStudio/blob/${finalAttrs.src.tag}/CHANGELOG.md";
+    homepage = "https://github.com/VoiceStudio-Labs/VoiceStudio";
+    changelog = "https://github.com/VoiceStudio-Labs/VoiceStudio/blob/${finalAttrs.src.tag}/CHANGELOG.md";
     description = "Open-source voice cloning, voice design, dubbing and transcription studio";
     license = lib.licenses.agpl3Only;
     maintainers = [ lib.maintainers.skyesoss ];

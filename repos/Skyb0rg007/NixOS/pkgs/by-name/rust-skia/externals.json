@@ -1,32 +1,32 @@
 {
   "expat": {
-    "hash": "sha256-ifMDdEWu9H8iJ/VSKuXlisJKx1s1F8ecT74bwXnBWcA=",
-    "rev": "6154446fccefbf3ca644894f598969113b0c7bcd",
+    "hash": "sha256-9nz+28dI734IOL7u63tlH3i/K2nuoVhlSeZSNSM8ACc=",
+    "rev": "a70841d9ffa64ddde29ab824ed6305035ebe4c47",
     "url": "https://chromium.googlesource.com/external/github.com/libexpat/libexpat.git"
   },
   "harfbuzz": {
-    "hash": "sha256-EYItQuWvB4q2Q2iJfMyEtX9MTm3rEFlcwZ+NQEAVy0M=",
-    "rev": "9cb1fee51069b206effb4736e443b038d230789d",
+    "hash": "sha256-TPWKUApcxKnbFZmx0XjZeXEqVYWKWruF/MPYydKjKDQ=",
+    "rev": "12ee77ee00514c442bcd28f9aa9d56b708c37382",
     "url": "https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git"
   },
   "icu": {
-    "hash": "sha256-DsktUjKFFbeSqlFZTBqbZgvuJLOKvssCym2M3tcOJtw=",
-    "rev": "d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738",
+    "hash": "sha256-jMH5pspG5VdIjZDBtE4cVgsta4vWKIdzS3O0iTnPTyU=",
+    "rev": "2a51536dfb3b448bdf3dae70c782ea2879c90904",
     "url": "https://chromium.googlesource.com/chromium/deps/icu.git"
   },
   "libjpeg-turbo": {
-    "hash": "sha256-Ig+tmprZDvlf/M72/DTar2pbxat9ZElgSqdXdoM0lPs=",
-    "rev": "e14cbfaa85529d47f9f55b0f104a579c1061f9ad",
+    "hash": "sha256-wor4RTF3/5BFL9EWcGEofY+M4HN2+/KJUaOY+u86K5Q=",
+    "rev": "640f254ad0fa03f6b1f29f89b7dd9366f2f6e533",
     "url": "https://chromium.googlesource.com/chromium/deps/libjpeg_turbo.git"
   },
   "libpng": {
-    "hash": "sha256-N507gFyjXXsJ3dyQN0SlVy80WXlbNlZs/cnqLaCmFTk=",
-    "rev": "d5515b5b8be3901aac04e5bd8bd5c89f287bcd33",
+    "hash": "sha256-JSdzPsfRBjnk8DB/fkOCkaiUJ9/neQ2myIK5xnQuSsM=",
+    "rev": "3061454d980de7d53608f594194cfac722721d2a",
     "url": "https://skia.googlesource.com/third_party/libpng.git"
   },
   "libwebp": {
-    "hash": "sha256-lH5wpzaCCPCfW2rHevJ7MQ6WpTYkh2LljLvD1nq36To=",
-    "rev": "845d5476a866141ba35ac133f856fa62f0b7445f",
+    "hash": "sha256-21V4uixwInU2PPseoo2KW0lBtSRYmzGLo9Smdjz9CJc=",
+    "rev": "68dd1c3040d500f56fe7ffb754b1813fb64b5887",
     "url": "https://chromium.googlesource.com/webm/libwebp.git"
   },
   "vulkanmemoryallocator": {
@@ -35,13 +35,13 @@
     "url": "https://chromium.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator"
   },
   "wuffs": {
-    "hash": "sha256-373d2F/STcgCHEq+PO+SCHrKVOo6uO1rqqwRN5eeBCw=",
-    "rev": "e3f919ccfe3ef542cfc983a82146070258fb57f8",
+    "hash": "sha256-AMuAaCbNJYnSeac1B1IRSUh4rlE2KphT04/Ak4Pig5M=",
+    "rev": "7411f488fe2e2c205c3d3b3d28638b7356522930",
     "url": "https://skia.googlesource.com/external/github.com/google/wuffs-mirror-release-c.git"
   },
   "zlib": {
-    "hash": "sha256-jNj6SuTZ5/a7crtYhxW3Q/TlfRMNMfYIVxDlr7bYdzQ=",
-    "rev": "646b7f569718921d7d4b5b8e22572ff6c76f2596",
+    "hash": "sha256-K07NY9DN6lsTNmKl7OK3xAZ1vdesSnQVVsN3ZdJG/WU=",
+    "rev": "456ae730017b9b4bd3371927abc82627fd51feef",
     "url": "https://chromium.googlesource.com/chromium/src/third_party/zlib"
   }
 }
