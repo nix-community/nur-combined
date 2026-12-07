@@ -4,13 +4,13 @@
 
 stdenv.mkDerivation rec {
   pname = "mdspan";
-  version = "0.6.0";
+  version = "5.3.0";
 
   src = fetchFromGitHub {
     owner = "kokkos";
     repo = "mdspan";
-    rev = "92a12979e929b5921809e69b27cbd9d3796fa087";
-    sha256 = "sha256-nuOkh636tyY0DfUcp1FGHstgKG66PnebTdaDBvAgdwo=";
+    rev = "${version}";
+    sha256 = "sha256-tBsoMlW2Y8W/uN62tD1lCYt0nNzfpJHt5I1jB+u+fMQ=";
   };
 
   nativeBuildInputs = [ cmake ];
