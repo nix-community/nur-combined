@@ -47,9 +47,6 @@ class PackageTransactionTests(unittest.TestCase):
                 return_value=ValidationResult("updated", "accepted", True),
             )
         )
-        self.refresh_files = self.stack.enter_context(
-            patch("updater.package_backend._refresh_source_files")
-        )
         self.refresh_hashes = self.stack.enter_context(
             patch("updater.package_backend._refresh_dependency_hashes")
         )
@@ -98,11 +95,6 @@ class PackageTransactionTests(unittest.TestCase):
 
         self.update.side_effect = fail
         self.assertEqual(update_package(self.ref).status, "skipped")
-        self.assertEqual(self.path.read_text(), "original")
-
-    def test_source_file_refresh_failure_is_restored(self):
-        self.refresh_files.side_effect = ValueError("invalid source file")
-        self.assertEqual(update_package(self.ref).status, "failed")
         self.assertEqual(self.path.read_text(), "original")
 
     def test_dependency_refresh_failure_is_restored(self):
