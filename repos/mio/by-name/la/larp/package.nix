@@ -24,8 +24,79 @@
 
 let
   mingw = pkgsCross.mingw-msvcrt-x86_64;
-  windows = mingw.rustPlatform.buildRustPackage (finalAttrs: {
-    pname = "larp";
+  buildLarp =
+    pins:
+    mingw.rustPlatform.buildRustPackage (
+      {
+        pname = "larp";
+        nativeBuildInputs = [
+          directx-shader-compiler
+        ];
+
+        cargoBuildFlags = [
+          "-p"
+          "larp"
+        ];
+
+        # D3D12MemAlloc.cpp uses C++17 std::mutex (backed by GCC's mcfgthread) and
+        # IID_IUnknown. Link libstdc++ and MinGW's threading runtime statically so
+        # larp.exe depends only on standard Windows system DLLs.
+        CXXSTDLIB_STATIC = "1";
+        RUSTFLAGS = lib.concatMapStringsSep " " (arg: "-C link-arg=${arg}") [
+          "${mingw.windows.mcfgthreads}/lib/libmcfgthread.a"
+          "-l:libssp.a"
+          "-luuid"
+          "-lntdll"
+          "-lkernel32"
+          "-ladvapi32"
+          "-lmsvcrt"
+        ];
+
+        doCheck = false; # The test binaries target Windows.
+
+        postInstall = ''
+          cp -r target/shader-replace "$out/bin/shader-replace"
+        '';
+
+        passthru = {
+          updateScript = writeShellApplication {
+            name = "update-larp";
+            runtimeInputs = [
+              nix
+              nix-update
+            ];
+            text = ''
+              nix-update --flake --use-github-releases --version-regex '^v([0-9]+\.[0-9]+\.[0-9]+)$' larp.windowsBuild "$@"
+            '';
+          };
+        };
+
+        meta = {
+          description = "Xbox Series to Windows D3D12 compatibility layer";
+          homepage = "https://github.com/larpcity/larp";
+          license = lib.licenses.gpl3Plus;
+          mainProgram = "larp.exe";
+          platforms = [ "x86_64-windows" ];
+        };
+      }
+      // pins
+    );
+
+  # Upstream ships this release for Windows NVIDIA.
+  windows = buildLarp {
+    version = "1.2.3";
+
+    src = fetchFromGitHub {
+      owner = "larpcity";
+      repo = "larp";
+      rev = "v1.2.3";
+      hash = "sha256-NFM1nxOwj8ZaRy8nfae7GbGJuZCk1FfZRi4dAk+ux+c=";
+    };
+
+    cargoHash = "sha256-xl6jmXz3wlUoAWMCD4N46ARImrOtrnrRDdz4No/WUgo=";
+  };
+
+  protonBuild = buildLarp {
     # Tracks upstream's linux-test branch (used to build the Linux/Proton
     # releases, shipping upstream's linux/{common,setup,run}.sh scripts and
     # Linux/RADV fixes on top of the latest v1.1.6 release).
@@ -39,76 +110,23 @@ let
     };
 
     cargoHash = "sha256-NH+nF77MaR+ru1trBQvPRyuY5jjm222OpEIKi6p51dg=";
-
-    nativeBuildInputs = [
-      directx-shader-compiler
-    ];
-
-    cargoBuildFlags = [
-      "-p"
-      "larp"
-    ];
-
-    # D3D12MemAlloc.cpp uses C++17 std::mutex (backed by GCC's mcfgthread) and
-    # IID_IUnknown. Link libstdc++ and MinGW's threading runtime statically so
-    # larp.exe depends only on standard Windows system DLLs.
-    CXXSTDLIB_STATIC = "1";
-    RUSTFLAGS = lib.concatMapStringsSep " " (arg: "-C link-arg=${arg}") [
-      "${mingw.windows.mcfgthreads}/lib/libmcfgthread.a"
-      "-l:libssp.a"
-      "-luuid"
-      "-lntdll"
-      "-lkernel32"
-      "-ladvapi32"
-      "-lmsvcrt"
-    ];
-
-    doCheck = false; # The test binaries target Windows.
-
-    postInstall = ''
-      cp -r target/shader-replace "$out/bin/shader-replace"
-    '';
-
-    passthru = {
-      updateScript = writeShellApplication {
-        name = "update-larp";
-        runtimeInputs = [
-          nix
-          nix-update
-        ];
-        text = ''
-          nix-update --flake --version=branch=linux-test --version-regex '^v([0-9]+\.[0-9]+\.[0-9]+-unstable-[0-9-]+)$' larp.windowsBuild "$@"
-        '';
-      };
-    }
-    // lib.optionalAttrs (!stdenv.hostPlatform.isWindows) {
-      windowsBuild = finalAttrs.finalPackage;
-    };
-
-    meta = {
-      description = "Xbox Series to Windows D3D12 compatibility layer";
-      homepage = "https://github.com/gamingwithhomie/larp";
-      license = lib.licenses.gpl3Plus;
-      mainProgram = "larp.exe";
-      platforms = [ "x86_64-windows" ];
-    };
-  });
+  };
 
   # Stage upstream's Linux/Proton scripts beside a symlink to the built
   # bin/{larp.exe,shader-replace} so upstream's release-layout lookup in
   # linux/run.sh finds them without rewriting the scripts.
   linuxRuntime =
-    runCommand "larp-linux-runtime-${windows.version}"
+    runCommand "larp-linux-runtime-${protonBuild.version}"
       {
         nativeBuildInputs = [ python3 ];
       }
       ''
         mkdir -p "$out/share/larp/linux"
-        ln -s "${windows}/bin" "$out/share/larp/bin"
-        install -m644 "${windows.src}/linux/common.sh" "$out/share/larp/linux/common.sh"
-        install -m644 "${windows.src}/linux/config.example.env" "$out/share/larp/linux/config.example.env"
-        install -m755 "${windows.src}/linux/run.sh" "$out/share/larp/linux/run.sh"
-        install -m755 "${windows.src}/linux/setup.sh" "$out/share/larp/linux/setup.sh"
+        ln -s "${protonBuild}/bin" "$out/share/larp/bin"
+        install -m644 "${protonBuild.src}/linux/common.sh" "$out/share/larp/linux/common.sh"
+        install -m644 "${protonBuild.src}/linux/config.example.env" "$out/share/larp/linux/config.example.env"
+        install -m755 "${protonBuild.src}/linux/run.sh" "$out/share/larp/linux/run.sh"
+        install -m755 "${protonBuild.src}/linux/setup.sh" "$out/share/larp/linux/setup.sh"
 
         # Fall back to nixpkgs' GE-Proton when PROTONPATH is unset and no Steam
         # Proton installation is found, and point winetricks at that Proton's
@@ -212,21 +230,17 @@ if stdenv.hostPlatform.system != "x86_64-linux" then
 else
   symlinkJoin {
     pname = "larp";
-    inherit (windows) version;
+    inherit (protonBuild) version;
     paths = [
-      windows
+      protonBuild
       linuxRuntime
       launcher
       setupLauncher
       desktopItem
     ];
     passthru = {
-      inherit (windows)
-        src
-        cargoDeps
-        updateScript
-        windowsBuild
-        ;
+      inherit (protonBuild) src cargoDeps updateScript;
+      windowsBuild = windows;
     };
     meta = windows.meta // {
       mainProgram = "larp";
