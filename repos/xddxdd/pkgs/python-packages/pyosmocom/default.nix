@@ -19,8 +19,6 @@ buildPythonPackage (finalAttrs: {
     fetchSubmodules = false;
     hash = "sha256-359TM4PP+gzgjoVPW6b9x0R4GIzQ/o92L8NGirh0wfg=";
   };
-  __structuredAttrs = true;
-  strictDeps = true;
   build-system = [ setuptools ];
   dependencies = [
     construct

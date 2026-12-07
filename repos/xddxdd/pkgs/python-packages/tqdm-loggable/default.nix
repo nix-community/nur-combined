@@ -18,8 +18,6 @@ buildPythonPackage (finalAttrs: {
     rev = "b08ebb79626898ac892a94002141a663fbbac976";
     hash = "sha256-79O2tAgwLyCVlaZx2oQbv9V3phSZJsQnnupp5yomyo8=";
   };
-  __structuredAttrs = true;
-  strictDeps = true;
   propagatedBuildInputs = [
     poetry-core
     tqdm

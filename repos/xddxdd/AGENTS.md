@@ -51,6 +51,7 @@
 - **nixpkgs 的 `fuse` 别名可能已指向 FUSE 3**：旧程序使用 FUSE 2 的头文件、`-lfuse` 与 API 26 时，不能只改 include 路径来修复 `fuse.h` 缺失。先确认锁定输入中 `fuse` 的实际指向；迁移到 `fuse3` 时用 `pkg-config` 获取编译/链接参数，同时适配高层回调签名与低层 session 生命周期（nullfs 实例）。完整构建与 `--help` 不证明挂载行为等价，挂载测试需在隔离环境中执行。
 - **生成式 lockfile 的更新闸门必须同时检查锁文件版本**：只比较 registry 最新版本与派生版本，会让已推进 version/src、但 lockfile 仍旧的部分更新永久被跳过。退出前同时核对 lockfile 顶层版本；重生成后实际构建依赖 FOD，再完整构建包，避免把离线安装的 `ENOTCACHED` 当作缓存权限问题（pi-web 0.13.0 的锁文件仍为 0.12.2 实例）。
 - **使用顶层 Xorg 包**：Xorg 相关的库和工具现在可以直接作为顶层包引用，不要使用 `xorg.` 前缀。例如使用 `libX11` 而不是 `xorg.libX11`，使用 `xcbutilimage` 而不是 `xorg.xcbutilimage`
+- **不要使用被重命名的 nixpkgs 别名**：别名（如 `wxGTK32` → `wxwidgets_3_2`、`mingw32` → `mingw-msvcrt-i686`）通过 `warnAlias`/`warnOnInstantiate` 在求值时打印 `evaluation warning`，即便能构建也应换成新名字。检查方式：对 `packages`/`packagesWithCuda`/`hydraPackages`/`checks`/`devShells` 逐个取 `drvPath` 并看 stderr——`attrNames` 不会触发推导求值，光列名字看不到警告
 - **不要使用已弃用的 `system` 属性**：在 NixOS 26.05+ 中，`pkgs.system` 已被弃用，访问时会触发 `evaluation warning: 'system' has been renamed to/replaced by 'stdenv.hostPlatform.system'`。获取当前系统平台时应使用 `stdenv.hostPlatform.system`（或 `final.stdenv.hostPlatform.system`、`prev.stdenv.hostPlatform.system`）。特别注意 `callPackage` 会从 pkgs 作用域自动注入参数，因此辅助函数若声明了 `{ system, ... }` 参数，实际会访问到已弃用的 `pkgs.system`，应改为声明 `{ stdenv, ... }` 并在函数内部用 `let system = stdenv.hostPlatform.system; in` 派生
 - **扁平打包的二进制压缩包**：当上游 tarball 不包含单一顶层目录（直接在 `./` 下展开文件）时，stdenv 默认 `unpackPhase` 会报 `unpacker produced multiple directories`。此时需设置 `sourceRoot = "."`，让构建在解压根目录进行。但要注意：设置 **`sourceRoot = "."` 后源码根目录就是 `$NIX_BUILD_TOP`，stdenv 每个 phase 开始时的 `dumpVars()` 调试文件 `env-vars`（内含 `NIX_CC`/完整 `PATH` 等）会落在源码根目录，被 `cp -r *` 一并拷进产物，把 `stdenv.cc` 拉进运行时闭包——对设置了 `disallowedRequisites = [ stdenv.cc ]` 的下游包装（如 nixpkgs `wrapFirefox`）会直接报 `output ... is not allowed to refer to gcc-wrapper`。修复：在包里设置 `noDumpEnvVars = true;`（官方 stdenv 开关），而不是在 installPhase 里删文件。实测于 `invisible-firefox-unwrapped-bin`（源码见上文 firefox_antidetect_patch 条目）
 - **上游源码归档不再包含可构建源码时**：若 release 仍提供按平台构建的二进制归档，不要继续对缺失源码的 GitHub source tarball 使用语言构建器（例如 `buildGoModule`）；改用 `fetchurl` 获取 release asset，按 `stdenv.hostPlatform.system` 选择对应文件和哈希，并在 `meta.platforms` 中明确列出支持的平台。若所有平台共用同一内容哈希，可通过标准 `nix-update-script` 更新；若每个平台的 release asset 内容和哈希不同，则需用自定义 `update.sh` 更新版本并逐个平台重算哈希，避免只更新 CI 当前平台的哈希。
@@ -160,9 +161,10 @@
 
 ### structuredAttrs 约定
 
-本仓库所有包统一设置 `__structuredAttrs = true;` 和 `strictDeps = true;`。新增包必须带上这两个属性，并遵守：
+本仓库所有包统一设置 `__structuredAttrs = true;` 和 `strictDeps = true;`（Python 包除外，见下条）。新增包必须带上这两个属性，并遵守：
 
 - **位置**：放在推导 `pname`/`version`/`src` 身份块之后（有 `src` 放 `src` 之后；`inherit` 形式同理；都没有时放在 override/包裹的属性集开头）。
+- **走 `buildPythonPackage` / `buildPythonApplication` 的包不要再写这两个属性**：nixpkgs 的 `mk-python-derivation`（`pkgs/development/interpreters/python/mk-python-derivation.nix`）已经默认开启，派生里显式设置会触发 `evaluation warning: Explicitly setting ... for Python package ... is redundant`。这类包删掉两行即可，其余规则照旧；用 `stdenv.mkDerivation` 包装 Python 运行时环境的包（如 cockpy）不属于此类，仍照常设置。
 - **自定义环境变量必须放 `env`**：`__structuredAttrs` 打开后，顶层的非特殊属性只进入 `__json`（仅 builder 能读），不再作为进程环境变量导出——setup.sh 只导出 `env = { ... }` 中的项。需要被构建工具/子进程以 `$VAR` 形式读到的东西（如内核模块的 `KSRC`、`INSTALL_MOD_PATH`、`CPPFLAGS`，Rust 的 `PROTOC`、Go 的 `GOWORK`）必须写成 `env.X = ...`。
 - **flags 变量在 structuredAttrs 下是 bash 数组**：`makeFlags` 等以 JSON 数组桥接为 bash 数组，`preBuild` 里不能再写 `makeFlags="$makeFlags ..."` 字符串拼接（拼接后整体变成单个变量赋值、`-C` 被吞进去），应写 `makeFlagsArray+=("-C" "${...}" "M=$(pwd)")`；数组桥接的 list 属性（makeFlags、makeWrapperArgs 等）可直接消费。
 - **writeShellApplication / writeTextFile 的属性放 `derivationArgs`**：这两个 builder 的参数签名是strict的，直接传 `__structuredAttrs` 会报 unexpected argument，须写 `derivationArgs.__structuredAttrs = true;`。

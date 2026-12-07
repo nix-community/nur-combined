@@ -44,8 +44,6 @@ buildPythonPackage (finalAttrs: {
     rev = "bf812654b054195b6b3b1054904284e535fc599a";
     hash = "sha256-eEjTUpgohgO4NN5VYBst2oIWq8DjqDKN6ZBxtsZUMO0=";
   };
-  __structuredAttrs = true;
-  strictDeps = true;
   build-system = [ setuptools ];
 
   propagatedBuildInputs = [

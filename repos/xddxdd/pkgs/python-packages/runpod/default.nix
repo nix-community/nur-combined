@@ -42,8 +42,6 @@ buildPythonPackage (finalAttrs: {
     tag = "v${finalAttrs.version}";
     hash = "sha256-Tr8UNg5q2lpO8EkztouAYkY2a+9Faah+K7aFkGGVTLc=";
   };
-  __structuredAttrs = true;
-  strictDeps = true;
   prePatch = ''
     cat requirements.txt | cut -d' ' -f1 > requirements2.txt
     mv requirements2.txt requirements.txt

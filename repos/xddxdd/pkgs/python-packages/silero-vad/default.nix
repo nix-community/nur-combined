@@ -21,8 +21,6 @@ buildPythonPackage (finalAttrs: {
     tag = "v${finalAttrs.version}";
     hash = "sha256-IoGWb40LoEwKRD6Ixcn/ecy/m8+9OsADkqELjP5xTzg=";
   };
-  __structuredAttrs = true;
-  strictDeps = true;
   pythonRelaxDeps = true;
 
   propagatedBuildInputs = [

@@ -5,7 +5,7 @@
   cmake,
   pkg-config,
   qsp-lib,
-  wxGTK32,
+  wxwidgets_3_2,
 }:
 let
   qspSrc = fetchFromGitHub {
@@ -15,7 +15,7 @@ let
     hash = "sha256-SuGHOpnDumojsWlrsF+RJxBt7mzgJ2j44cf1nqBrFaY=";
   };
 
-  qsp-wx = wxGTK32.overrideAttrs (old: {
+  qsp-wx = wxwidgets_3_2.overrideAttrs (old: {
     pname = "qsp-wx";
     version = "5d63efc902e8b29c05ee492ff0c732a929f7b096";
     src = fetchFromGitHub {

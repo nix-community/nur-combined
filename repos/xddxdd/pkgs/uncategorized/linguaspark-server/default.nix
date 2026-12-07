@@ -30,8 +30,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # enables avx512vnni at compile time, so disable that path in the vendored
   # rten-gemm crate and fall back to the avx2 path.
   preBuild = ''
-    d=$(find "$NIX_BUILD_TOP" -type d -name 'rten-gemm-0.24.0' 2>/dev/null | head -n1)
-    [ -n "$d" ] && patch -p1 -d "$d" < ${./rten-gemm-avx512vnni.patch}
+    d=$(find "$NIX_BUILD_TOP" -type d -name 'rten-gemm-*' 2>/dev/null | head -n1)
+    if [ -z "$d" ]; then
+      echo "rten-gemm crate not found in the vendored tree" >&2
+      exit 1
+    fi
+    patch -p1 -d "$d" < ${./rten-gemm-avx512vnni.patch}
   '';
 
   passthru.updateScript = nix-update-script {

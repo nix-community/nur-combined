@@ -34,8 +34,6 @@ buildPythonPackage (finalAttrs: {
     rev = "f591dcffa90684ea6e6973c373dd06a8a0a5c640";
     hash = "sha256-MP29qwbW4eesneSBSspMGk251UYroUeFRbg2k7pLXCQ=";
   };
-  __structuredAttrs = true;
-  strictDeps = true;
   buildInputs = [ keystone ];
   propagatedBuildInputs = [
     capstone
