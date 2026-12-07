@@ -33,11 +33,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-GLF6hnVhOQ13DbORqumM5baaYOy6IqnGQXlJHIiIuSI=",
+            "sha256": "sha256-7/efFGnFOy3YRpiIuYzmdTG5FuM/cdUukEOVMQUfNYE=",
             "type": "url",
-            "url": "https://git.jeffthecoder.xyz/public/build-caddy/releases/download/v2.11.9-572274e/caddy_v2.11.9-572274e_linux_amd64.tar.gz"
+            "url": "https://git.jeffthecoder.xyz/public/build-caddy/releases/download/v2.11.9-563c4a8/caddy_v2.11.9-563c4a8_linux_amd64.tar.gz"
         },
-        "version": "v2.11.9-572274e"
+        "version": "v2.11.9-563c4a8"
     },
     "claude-code-bin-amd64-darwin": {
         "cargoLock": null,
@@ -432,11 +432,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-Tq3wjAAjPe+tizayq8DMfyL+wabm/7c4ofkbmXmP8hM=",
+            "sha256": "sha256-VZh8gxwL+jQkAl74gT+xU3OLl3QX7d99ERXjG39WZRI=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@moonshot-ai/kimi-code/-/kimi-code-2.9.0.tgz"
+            "url": "https://registry.npmjs.org/@moonshot-ai/kimi-code/-/kimi-code-2.9.1.tgz"
         },
-        "version": "2.9.0"
+        "version": "2.9.1"
     },
     "kwok": {
         "cargoLock": null,
@@ -468,11 +468,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-pFFI9y4eLKX/g7b9b73WkwfrVxxGDlwct+gM5rKKi0k=",
+            "sha256": "sha256-WJyNpBrS+7KMlDUi5m721MDeWuV/uaP+PpH+ONhbo5E=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.6/omp-darwin-x64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.8/omp-darwin-x64"
         },
-        "version": "v19.4.6"
+        "version": "v19.4.8"
     },
     "oh-my-pi-bin-amd64-linux": {
         "cargoLock": null,
@@ -483,11 +483,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-s/qeC5ipRx2ljYLgiq2mGeij83fIQDtAyUmL8/aocEM=",
+            "sha256": "sha256-sef27xYP+Nsnleo0CGpPFHkJuqfcV3UoRe3TpSdrhjE=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.6/omp-linux-x64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.8/omp-linux-x64"
         },
-        "version": "v19.4.6"
+        "version": "v19.4.8"
     },
     "oh-my-pi-bin-arm64-darwin": {
         "cargoLock": null,
@@ -498,11 +498,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-YjzKpbHfgJO6WDijmTCsXfsbN5E7HmjrItUcgiNe32E=",
+            "sha256": "sha256-cG87dzAq2tMdrh6oZYGSeqXo6JquRb/2oDBrgk0Ulg8=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.6/omp-darwin-arm64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.8/omp-darwin-arm64"
         },
-        "version": "v19.4.6"
+        "version": "v19.4.8"
     },
     "oh-my-pi-bin-arm64-linux": {
         "cargoLock": null,
@@ -513,11 +513,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-zvDXK1iDuHU3d8/HHq0AEN2UsSESgej/xzOXTPqjTPQ=",
+            "sha256": "sha256-0SjEABWJd6ZalfneSPhS/9hePXWtlqOqQskaz0s8DH0=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.6/omp-linux-arm64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.8/omp-linux-arm64"
         },
-        "version": "v19.4.6"
+        "version": "v19.4.8"
     },
     "pi-agent": {
         "cargoLock": null,
