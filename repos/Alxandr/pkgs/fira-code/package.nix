@@ -10,8 +10,8 @@ let
   src = fetchFromGitHub {
     owner = "tonsky";
     repo = "FiraCode";
-    rev = "83c648bb84de0bca8ae1b4b23c84a4d2df2aba5c";
-    sha256 = "sha256-6Pq0HS25ORayBpFJZ3EVMiIrA+oLdHCLaXhOhj//p7U=";
+    rev = "5374c782344b36eaf1dda39247f9140bc653aa98";
+    sha256 = "sha256-woHpbcWGoaHyAZmAefwt6xTe337lBIDMO4PfQQfh+yA=";
   };
 
   updateScript = nix-update-script {

@@ -13,13 +13,13 @@
 
 buildDotnetModule (finalAttrs: {
   pname = "aspire-dashboard";
-  version = "17.0.0";
+  version = "17.0.1";
 
   src = fetchFromGitHub {
     owner = "microsoft";
     repo = "aspire";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-+/0vihQNa4X543yFPmi9AIiKWVAcxc3LvEw1QTx8ejo=";
+    hash = "sha256-2FM38TJOt2jb/Yjll5v6Y6mXld4zD5UkAmbTGmxAfs4=";
   };
 
   projectFile = "src/Aspire.Dashboard/Aspire.Dashboard.csproj";

@@ -15,8 +15,8 @@ let
   src = fetchFromGitHub {
     owner = "nix-community";
     repo = "crate2nix";
-    rev = "1cb60331b14f15dad145dbd4e207c1ec110e5675";
-    hash = "sha256-S2NrwKB7aQa6HZsg2UGCmzQPI5Dw+bqUPm8R23BAUh8=";
+    rev = "f61216b6f48dcc846bf56248ab67ca3f08efcdb7";
+    hash = "sha256-wngfgI1r2V5zIbmtLZWqxvGHBFxzH2KzaNwJ8FNMc5k=";
   };
 
   rawCrate2nix = nurLib.crate2nix {
