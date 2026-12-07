@@ -9,17 +9,17 @@
 
 let
   secrets = flakeRoot + /secrets/daedalus;
+  hasPasswordSecret = builtins.pathExists (secrets + "/passwd");
 in
 
 {
-  imports = [
-    secrets
-  ]
-  ++ (with nixosModules; [
-    hardened
-    programs.lanzaboote
-    services.auto-upgrade
-  ]);
+  imports =
+    lib.optional hasPasswordSecret secrets
+    ++ (with nixosModules; [
+      hardened
+      programs.lanzaboote
+      services.auto-upgrade
+    ]);
 
   # To do on the machine:
   # - Unattended LUKS unlock (TPM2 or initrd SSH), then allow reboots again.
@@ -33,7 +33,7 @@ in
   # Configure your system-wide user settings (groups, etc), add more users as needed.
   users.users = {
     iamanaws = {
-      hashedPasswordFile = config.sops.secrets.passwd.path;
+      hashedPasswordFile = lib.mkIf hasPasswordSecret config.sops.secrets.passwd.path;
       openssh.authorizedKeys.keys = [ userKeys.archimedes.iamanaws ];
     };
   };
