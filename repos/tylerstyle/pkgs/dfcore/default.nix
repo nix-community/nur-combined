@@ -8,7 +8,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "dfcore";
-  version = "0.2.0";
+  version = "0.2.1";
 
   __structuredAttrs = true;
 
@@ -16,10 +16,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "tylerstyle";
     repo = "dfcore";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-CUcFeUqfEKERS9RU9Y039uP/1MAeMXiKRkIWgfiClLU=";
+    hash = "sha256-/z5B1YFEWZoECWThasMnEvraIFZhoGr01+rGuuzLRPA=";
   };
 
-  cargoHash = "sha256-Fkh9CUtXSy2maHsV5QFwPaV7a9+EQNEihgX62Mgcf2o=";
+  cargoHash = "sha256-VJ4GnJ9EUxcC35nK0qn45fx7b2th7p8aeLDQUTKT/iA=";
 
   nativeBuildInputs = [ makeWrapper ];
 
