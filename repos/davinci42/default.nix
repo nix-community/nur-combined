@@ -18,4 +18,7 @@ in
   darwinModules = {
     magpie = ./modules/magpie-darwin.nix;
   };
+  homeManagerModules = {
+    magpie = ./modules/magpie-home.nix;
+  };
 }

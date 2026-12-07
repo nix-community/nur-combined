@@ -21,6 +21,7 @@
             removeAttrs (import ./default.nix { pkgs = final; }) [
               "nixosModules"
               "darwinModules"
+              "homeManagerModules"
             ]
             // prev.nur.davinci42 or { };
         };
@@ -39,6 +40,7 @@
           removeAttrs (import ./default.nix { pkgs = nixpkgs.legacyPackages.${system}; }) [
             "nixosModules"
             "darwinModules"
+            "homeManagerModules"
           ]
         )
       );
@@ -50,5 +52,6 @@
       overlays.default = overlay;
       nixosModules = wrapModules modules.nixosModules;
       darwinModules = wrapModules modules.darwinModules;
+      inherit (modules) homeManagerModules;
     };
 }

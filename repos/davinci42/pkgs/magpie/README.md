@@ -56,6 +56,47 @@ XDG paths (`~/.config/magpie`, `~/.cache`, `~/.local/share`, `~/.local/state`).
 }
 ```
 
+### Home Manager module (`homeManagerModules.magpie`)
+
+Manages user-level configuration under `~/.config/magpie` independently from the
+system service module (tracks managed state in `.nix-hm-managed.json` so it does
+not overwrite or prune `.nix-managed-keys.json`).
+
+```nix
+{
+  imports = [ ./modules/magpie-home.nix ];
+  programs.magpie = {
+    enable = true;
+    settings = {
+      redact = true;
+      redactPersonal = false;
+      maskAlert = false;
+      chinaMirror = true;
+    };
+    mcp = {
+      hub = true;
+      servers.superlogical = {
+        transport = "http";
+        url = "https://www.superlogical.com/rex/community-mcp";
+        agents = [ "crush" "zed" ];
+      };
+    };
+    rtk.agents = [ "claude" ];
+    plugins."@magpie-community/page-day-card@latest" = {
+      bg = "none";
+      pad = 76;
+    };
+  };
+}
+```
+
+Set `programs.magpie.package = null` on macOS if you only want to rely on
+`Magpie.app` instead of installing the CLI into `home.packages`. When
+`validateSettings` is enabled (default), declared `settings` keys, types and
+enum choices are verified against `magpie settings list --json` during
+activation. On NixOS, align `services.magpie.user` with the Home Manager user so
+the daemon reads the same `~/.config/magpie` directory.
+
 ## Settings synchronization
 
 `services.magpie.settings` accepts any upstream `settings.json` attribute set

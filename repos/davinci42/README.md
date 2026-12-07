@@ -4,7 +4,7 @@ Personal Nix packages and NixOS/nix-darwin modules. `default.nix` exports
 packages and module paths for NUR and caller-supplied `pkgs`; `flake.nix` locks
 `nixpkgs` (`nixos-unstable`, shallow Git) to expose
 `packages.{x86_64-linux,aarch64-linux,aarch64-darwin}`, `overlays.default`,
-`nixosModules`, and `darwinModules`, with Linux binary caches on
+`nixosModules`, `darwinModules`, and `homeManagerModules`, with Linux binary caches on
 `https://davinci42.cachix.org`.
 
 | Package           | Modules                                       | Documentation                                             |
@@ -13,7 +13,7 @@ packages and module paths for NUR and caller-supplied `pkgs`; `flake.nix` locks
 | `basic-memory`    | None                                          | [Markdown memory and MCP server](pkgs/basic-memory/README.md) |
 | `fluxdown-server` | `nixosModules.fluxdown`                       | [FluxDown Server](pkgs/fluxdown-server/README.md)         |
 | `ksud`            | None                                          | [KernelSU CLI](pkgs/ksud/README.md)                       |
-| `magpie`          | `nixosModules.magpie`, `darwinModules.magpie` | [Magpie gateway and agent manager](pkgs/magpie/README.md) |
+| `magpie`          | `nixosModules.magpie`, `darwinModules.magpie`, `homeManagerModules.magpie` | [Magpie gateway and agent manager](pkgs/magpie/README.md) |
 | `mnamer-rs`       | None                                          | [mnamer Rust rewrite](pkgs/mnamer-rs/README.md)           |
 
 ## Maintenance
