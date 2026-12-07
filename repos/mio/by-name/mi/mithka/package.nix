@@ -56,6 +56,7 @@ let
   buildFlutterApp = callPackage ../../nr/nrs-client/build-support/build-flutter-application.nix { };
 
   isDarwin = stdenv.hostPlatform.isDarwin;
+  isLinux = stdenv.hostPlatform.isLinux;
 
   tdjsonAssetName =
     if isDarwin then
@@ -276,18 +277,18 @@ lib.overrideDerivation
       nativeBuildInputs = [
         cacert
         python3
-        git
         jq
-        pkg-config
-        cmake
-        ninja
-        clang
       ]
       ++ lib.optionals isDarwin [
         cocoapods
         writableTmpDirAsHomeHook
       ]
-      ++ lib.optionals stdenv.hostPlatform.isLinux [
+      ++ lib.optionals isLinux [
+        git
+        pkg-config
+        cmake
+        ninja
+        clang
         unzip
         patchelf
         jdk
@@ -295,9 +296,9 @@ lib.overrideDerivation
         gobject-introspection
       ];
 
-      buildInputs = lib.optionals stdenv.hostPlatform.isLinux linuxLibs;
+      buildInputs = lib.optionals isLinux linuxLibs;
 
-      runtimeDependencies = lib.optionals stdenv.hostPlatform.isLinux linuxLibs;
+      runtimeDependencies = lib.optionals isLinux linuxLibs;
 
       postPatch = ''
         chmod -R u+w macos
@@ -308,68 +309,62 @@ lib.overrideDerivation
         # manifest-pinned bytes keeps that phase from downloading during builds.
         install -Dm755 ${tdjson} native-libs/libtdjson.dylib
       ''
-      + lib.optionalString stdenv.hostPlatform.isLinux ''
+      + lib.optionalString isLinux ''
         mkdir -p native-libs
         cp ${libtdjson}/libtdjson.so native-libs/libtdjson.so
         chmod +x native-libs/libtdjson.so
-
       '';
 
-      preBuild = ''
-        export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
-        export GIT_SSL_CAINFO="$SSL_CERT_FILE"
-        unset LD
+      preBuild =
+        lib.optionalString isDarwin ''
+          source ${../../../shared/darwin-xcode-shim.sh}
+          fakeXcodeSetup
+        ''
+        + ''
+          export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
+          export GIT_SSL_CAINFO="$SSL_CERT_FILE"
+          unset LD
+        ''
+        + lib.optionalString isDarwin ''
+          flutter config --enable-swift-package-manager >/dev/null
+        ''
+        + ''
+          # The git dependency is immutable in the Nix store, but upstream's MDK
+          # freshness policy writes a newly verified SDK into its package. Repoint
+          # package_config at a writable copy for that refresh and the build.
+          fvp_root="$(
+            jq --raw-output '
+              .packages[]
+              | select(.name == "fvp")
+              | .rootUri
+              | sub("file://"; "")
+              | sub("/$"; "")
+            ' .dart_tool/package_config.json
+          )"
+          cp -R "$fvp_root" fvp
+          chmod -R u+w fvp
+          jq --arg root "file://$PWD/fvp/." '
+            .packages |= map(if .name == "fvp" then .rootUri = $root else . end)
+          ' .dart_tool/package_config.json > .dart_tool/package_config.json.tmp
+          mv .dart_tool/package_config.json.tmp .dart_tool/package_config.json
+        ''
+        + lib.optionalString isDarwin ''
+          MDK_FVP_ROOT="$PWD/fvp" sh scripts/refresh-apple-mdk.sh refresh
+        ''
+        + lib.optionalString isLinux ''
+          export CC=clang
+          export CXX=clang++
 
-        # The git dependency is immutable in the Nix store, but upstream's MDK
-        # freshness policy writes a newly verified SDK into its package. Repoint
-        # package_config at a writable copy for that refresh and the build.
-        fvp_root="$(
-          jq --raw-output '
-            .packages[]
-            | select(.name == "fvp")
-            | .rootUri
-            | sub("file://"; "")
-            | sub("/$"; "")
-          ' .dart_tool/package_config.json
-        )"
-        cp -R "$fvp_root" fvp
-        chmod -R u+w fvp
-        jq --arg root "file://$PWD/fvp/." '
-          .packages |= map(if .name == "fvp" then .rootUri = $root else . end)
-        ' .dart_tool/package_config.json > .dart_tool/package_config.json.tmp
-        mv .dart_tool/package_config.json.tmp .dart_tool/package_config.json
-      ''
-      + lib.optionalString isDarwin ''
-        source ${../../../shared/darwin-xcode-shim.sh}
-        fakeXcodeSetup
+          # package:jni's CMake looks for the JNI headers and libjvm.
+          export JAVA_HOME="${jdk.home}"
 
-        flutter config --enable-swift-package-manager >/dev/null
+          # fvp's CMake fetches this archive from the network. Park the pinned
+          # copy where deps.cmake looks (linux/, the macro's caller) so the
+          # sandboxed build reuses it.
+          cp ${mdkArchive} "fvp/linux/${mdkArchiveName}"
+        '';
 
-        MDK_FVP_ROOT="$PWD/fvp" sh scripts/refresh-apple-mdk.sh refresh
-      ''
-      + lib.optionalString stdenv.hostPlatform.isLinux ''
-        export CC=clang
-        export CXX=clang++
-
-        # package:jni's CMake looks for the JNI headers and libjvm.
-        export JAVA_HOME="${jdk.home}"
-
-        # Keep Flutter's own pub resolution on the writable fvp copy (which
-        # already carries the pinned MDK SDK) when `flutter build` re-runs
-        # pub get.
-        cat > pubspec_overrides.yaml <<EOF
-        dependency_overrides:
-          fvp:
-            path: ./fvp
-        EOF
-
-        # fvp's CMake fetches this archive from the network. Park the pinned
-        # copy where deps.cmake looks (linux/, the macro's caller) so the
-        # sandboxed build reuses it.
-        cp ${mdkArchive} "fvp/linux/${mdkArchiveName}"
-      '';
-
-      postInstall = lib.optionalString stdenv.hostPlatform.isLinux ''
+      postInstall = lib.optionalString isLinux ''
         install -m 0755 native-libs/libtdjson.so \
           "$out/app/${finalAttrs.pname}/lib/libtdjson.so"
       '';
@@ -416,7 +411,7 @@ lib.overrideDerivation
           lib.sourceTypes.binaryNativeCode
         ];
         platforms = lib.platforms.darwin ++ lib.platforms.linux;
-        mainProgram = "Mithka";
+        mainProgram = if isDarwin then "Mithka" else "mithka";
       };
     }
     // lib.optionalAttrs isDarwin {
@@ -443,7 +438,7 @@ lib.overrideDerivation
   (
     _:
     lib.optionalAttrs isDarwin { __noChroot = true; }
-    // lib.optionalAttrs stdenv.hostPlatform.isLinux {
+    // lib.optionalAttrs isLinux {
       # The shared builder forwards the literal gappsWrapperArgs placeholder to
       # makeWrapper; drop it and let the GTK hook do its own wrapping instead.
       extraWrapProgramArgs = [ ];
