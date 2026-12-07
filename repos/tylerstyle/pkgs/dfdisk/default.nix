@@ -15,13 +15,13 @@
 }:
 
 let
-  version = "0.2.2";
+  version = "0.2.3";
 
   dfdiskSrc = fetchFromGitHub {
     owner = "tylerstyle";
     repo = "dfdisk";
     tag = "v${version}";
-    hash = "sha256-xKJ+N6zJLMnX7A637kGeme/xSb/9KgBHxbGv4eWMQTw=";
+    hash = "sha256-NiGzwo2pnRJqJmWPN2JPdZUMR8BLEcBnRAQqGV5CzE0=";
   };
 
   # dfdisk depends on dfcore via `path = "../dfcore"`; pin the revision
@@ -29,8 +29,8 @@ let
   dfcoreSrc = fetchFromGitHub {
     owner = "tylerstyle";
     repo = "dfcore";
-    rev = "d2d9fcecf150965cbce075366cf15b2813a77a14";
-    hash = "sha256-3YuDlCcEZkLknfkEpHKLDKEQ0KIzMLY3wE0gEB96IgY=";
+    rev = "a720f293842999590cb4a48574c9c03d8bfa985b";
+    hash = "sha256-/z5B1YFEWZoECWThasMnEvraIFZhoGr01+rGuuzLRPA=";
   };
 
   # The tools dfdisk runs (package.nix passthru.runtimeTools); none is linked
@@ -59,13 +59,13 @@ rustPlatform.buildRustPackage (finalAttrs: {
   '';
   sourceRoot = "${finalAttrs.src.name}/dfdisk";
 
-  cargoHash = "sha256-ERA6ACRqPpYaL/2f2s+5bNIQ2klOpeHUP8kNgiwUq6k=";
+  cargoHash = "sha256-XPB1AQ4Pxr2WTBuzYttLIpdaDLDPuBaZXWzmYjq021Q=";
 
   # build.rs cannot run git in the sandbox. dfdiskSrc is fetched by tag (its
   # rev is "refs/tags/v..."), so the release workflow writes the tag's commit
   # here; the dfcore revision is the pinned one
   env = {
-    DFDISK_GIT_REV = "a5483a0be95ce4dbfb92e79cd0db009672835689";
+    DFDISK_GIT_REV = "213baca8124b7fd3e84ddab3b52686cf345e9728";
     DFCORE_GIT_REV = dfcoreSrc.rev;
   };
 
