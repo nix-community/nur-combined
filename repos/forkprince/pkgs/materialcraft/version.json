@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.4.1",
+  "version": "0.5.0",
   "platforms": {
     "aarch64-darwin": {
       "file": "materialcraft-{version}-macos-universal.dmg",
-      "hash": "sha256-Ts4Zd6wh8DSxCsPnUclzSb8rhehDJGTXcUouC9A1Q+w="
+      "hash": "sha256-pHHuIxBafRj4oYBfm+tyx0eT+7HtTmorj51QaJPyUZE="
     },
     "x86_64-linux": {
       "file": "materialcraft-{version}-linux-x86_64.AppImage",
-      "hash": "sha256-1R++QDSoIgR0UHIi9k2AHiZknIEzs+e0WPPpdYwItqE="
+      "hash": "sha256-HMOTmWbZvL14CDjVOc6sp0DMdKZ/orRlhpy1D4mk0cA="
     },
     "aarch64-linux": {
       "file": "materialcraft-{version}-linux-aarch64.AppImage",
-      "hash": "sha256-qBdguCuhGGZaWQE/tJVJxLmFFHgzdSDA7m7++EKS+ZQ="
+      "hash": "sha256-TKPQjrnAmKw12234o0cb3R+n+pSZkLJROHhpCuvBtFo="
     }
   }
 }

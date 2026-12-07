@@ -6,15 +6,15 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.2",
+  "version": "2.0",
   "platforms": {
     "aarch64-darwin": {
       "file": "nintoolbox-gui-macos-universal.tar.gz",
-      "hash": "sha256-WX/ofephTQYrG8HvPJnMM5PMpy/izI6Rgsv1MdlICcU="
+      "hash": "sha256-cQhhyHPStIjM/2AGBIZ4zT7TMz/q06PJO3+e2rode18="
     },
     "x86_64-linux": {
       "file": "nintoolbox-gui-linux-x86_64.tar.gz",
-      "hash": "sha256-nfxJ3+6oawo9LayBXXCc3cCBmOLroSlIXOulHKh9Wig="
+      "hash": "sha256-d7jF+BJQ/m3T5tkL8wwdYNWr8E2voDDyPSBZKl4FnHM="
     }
   }
 }

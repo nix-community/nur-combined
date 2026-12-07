@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "12.0.0.0",
+  "version": "12.0.1.0",
   "asset": {
     "file": "PixelFlasher_MacOS.dmg",
-    "hash": "sha256-oDwOPS07mO8Ebjitx3OuzvnyEhbWaexxF7BgBjWl074=",
+    "hash": "sha256-vtRWYpnrVzvPIKH+NGT5hb1YwHAosG2ERbjZruHxuf4=",
     "unpack": false
   }
 }

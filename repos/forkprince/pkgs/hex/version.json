@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "3.6.1",
+  "version": "3.7.0",
   "platforms": {
     "x86_64-linux": {
       "file": "hex-{version}-linux-x64.deb",
-      "hash": "sha256-IGJAD9BJ62LUVx8fnDU5JYItdYktNpmwjdt3J4j7d/I="
+      "hash": "sha256-MFRA4RoukoL4b8qfNiIHKwXPjuT3Gy9C3QeBEgpD8qg="
     },
     "aarch64-linux": {
       "file": "hex-{version}-linux-arm64.deb",
-      "hash": "sha256-mrwWNptqjAMsrK5IQppQcaMYAY7xkzkMOEkrpI1dxrk="
+      "hash": "sha256-ud7BFcbwSfCwmL3rNn09Z7FjNeTop4O4l5NgqRhZNDw="
     },
     "aarch64-darwin": {
       "file": "hex-{version}-macos-arm64.dmg",
-      "hash": "sha256-Vp/D0H6WPb0wNaQiN3JdRmsS4DpnaboJVcMlkk20GZg="
+      "hash": "sha256-CbULuuGG2bKXj1HErgiS+yQz5d6q92XfQLBoUrDFtAs="
     }
   }
 }
