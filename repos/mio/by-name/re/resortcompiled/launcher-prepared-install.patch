@@ -1,5 +1,5 @@
 diff --git a/launcher/app.py b/launcher/app.py
-index ac5b310..05dd147 100644
+index ac5b310..fe40465 100644
 --- a/launcher/app.py
 +++ b/launcher/app.py
 @@ -13,8 +13,10 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame,
@@ -15,14 +15,26 @@ index ac5b310..05dd147 100644
  
  from mii_data import database_path, ensure_database
  from mii_editor import MiiManager
-@@ -138,15 +140,25 @@ class Launcher(QMainWindow):
-             self.edition = state.get("edition", "original")
+@@ -129,24 +131,34 @@ class Launcher(QMainWindow):
+         self.close_after_cancel = False
+         self.path = None
+         self.last_log = None
+-        self.edition = "original"
++        self.edition = "riisorted"
+         self.setWindowTitle("Riisorted · Resort Launcher")
+         self.resize(1120, 830)
+         self.setMinimumSize(960, 720)
+         try:
+             state = read_json(self.state_file)
+-            self.edition = state.get("edition", "original")
++            self.edition = state.get("edition", "riisorted")
              if self.edition not in ("original", "riisorted"):
-                 self.edition = "original"
+-                self.edition = "original"
 -            candidate = Path(state.get("installation", ""))
 -            if state.get("installation"):
 -                installation(candidate, require_runtime=False)
 -                self.path = candidate
++                self.edition = "riisorted"
 +            if prepared_game_root() is None:
 +                candidate = Path(state.get("installation", ""))
 +                if state.get("installation"):

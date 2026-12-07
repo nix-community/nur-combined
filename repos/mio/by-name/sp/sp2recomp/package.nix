@@ -1,9 +1,11 @@
 {
   lib,
   stdenv,
+  alsa-lib,
   cmake,
   coreutils,
   curl,
+  dejavu_fonts,
   fetchFromGitHub,
   fetchurl,
   fetchzip,
@@ -16,6 +18,7 @@
   ninja,
   nstool,
   python3,
+  libpulseaudio,
   python3Packages,
   sp2,
   spirv-tools,
@@ -34,11 +37,16 @@
     rev = "2992bc31895df705cccd57d820d76527b33a4b8a";
     hash = "sha256-z84ckiBKTNSofs9FbUfRVKNWeEnvFg/yhboeTpVgs+4=";
   },
-  wineExe ? null,
 }:
 
 let
   version = "1.0.5";
+  buildIsDarwin = stdenv.buildPlatform.isDarwin;
+  buildIsLinux = stdenv.buildPlatform.isLinux;
+  platformFile = if buildIsDarwin then "platform_mac.cpp" else "platform_linux.cpp";
+  vkIcdLine = lib.optionalString buildIsDarwin (
+    "export VK_ICD_FILENAMES='${moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json'; export VK_DRIVER_FILES=\"$VK_ICD_FILENAMES\""
+  );
   llvmMingwVersion = 20261202;
   llvmMingwDarwinHash = "sha256-2JdwyAmtJ05nohOCjPPXhg8dSCwjjmCIZSXYLhE0eA0=";
   releaseArchive = fetchurl {
@@ -258,9 +266,14 @@ let
       cp -r ${src}/v552 "$PWD/source"
       chmod -R u+w "$PWD/source"
       cp -a "${generated}/gen" "$PWD/source/gen"
+      ${lib.optionalString buildIsLinux ''
+        # Upstream's platform_linux.cpp is an unfinished headless experiment from an earlier port attempt; replace it
+        # with the real Linux host layer (SDL3 window, gamepad and audio, Vulkan surface, POSIX faults).
+        cp ${./native/platform_linux.cpp} "$PWD/source/runtime/src/platform_linux.cpp"
+      ''}
       ${pythonEnv}/bin/python ${./native/patch-runtime.py} \
         "$PWD/source/runtime/src/nvn/nvn_shader_compile.cpp"
-      ${pythonEnv}/bin/python ${./native/patch-warmup.py} "$PWD/source"
+      ${pythonEnv}/bin/python ${./native/patch-warmup.py} "$PWD/source" ${platformFile}
       mkdir -p "$PWD/private"
       cp -a "${generated}/analysis" "$PWD/private/analysis"
       substituteInPlace "$PWD/source/patch_resolution.py" \
@@ -289,7 +302,25 @@ let
     doCheck = true;
     checkPhase = ''
       runHook preCheck
-      ${file}/bin/file build/sp2recomp | grep -q 'Mach-O'
+      ${lib.optionalString buildIsDarwin ''
+        ${file}/bin/file build/sp2recomp | grep -q 'Mach-O'
+      ''}
+      ${lib.optionalString buildIsLinux ''
+        ${file}/bin/file build/sp2recomp | grep -q 'ELF 64-bit'
+        # The host layer's patched entry point must load and reject unknown options.
+        output="$(
+          LD_LIBRARY_PATH="${
+            lib.makeLibraryPath [
+              sdl3
+              vulkan-loader
+            ]
+          }" build/sp2recomp --install-check 2>&1
+        )" && {
+          echo "Expected sp2recomp to reject an unknown command-line option" >&2
+          exit 1
+        }
+        grep -q "usage: sp2recomp" <<<"$output"
+      ''}
       runHook postCheck
     '';
 
@@ -313,6 +344,10 @@ let
     buildPhase = ''
       runHook preBuild
 
+      export HOME="$TMPDIR/home"
+      export DOTNET_CLI_TELEMETRY_OPTOUT=1
+      mkdir -p "$HOME"
+
       unzip -q ${releaseArchive} -d "$TMPDIR/shader-release"
       shader_tools="$TMPDIR/shader-release/sp2recomp-v${version}-Windows-x64/tools/shader-compiler"
       mkdir -p "$PWD/shader-cache/cache"
@@ -334,7 +369,9 @@ let
     '';
   };
 
-  compiled = if stdenv.buildPlatform.isDarwin then nativeCompiled else windowsCompiled;
+  # The native Mach-O/ELF build is the packaged runtime on both hosts; windowsCompiled stays in passthru for the
+  # upstream Windows x64 release target.
+  compiled = nativeCompiled;
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "sp2recomp";
@@ -367,107 +404,68 @@ stdenv.mkDerivation (finalAttrs: {
     cp -a "${generated}/analysis" "$app/game/analysis"
     cp -a "${gameData}/extract" "$app/game/extract"
 
-    ${lib.optionalString stdenv.buildPlatform.isDarwin ''
-      mkdir -p "$app/native"
-      install -Dm755 "${compiled}/bin/sp2recomp" "$app/native/sp2recomp"
-      mkdir -p "$app/game/shader-cache"
-      ${coreutils}/bin/cp --reflink=always -a "${nativeShaderCache}/." "$app/game/shader-cache/"
-    ''}
-    ${lib.optionalString (!stdenv.buildPlatform.isDarwin) ''
-      install -Dm644 "$release/SDL3.dll" "$app/SDL3.dll"
-      install -Dm644 "$release/libzstd.dll" "$app/libzstd.dll"
-      install -Dm755 "${compiled}/sp2-v552.exe" "$app/sp2-v552.exe"
-    ''}
+    mkdir -p "$app/native" "$app/game/shader-cache"
+    install -Dm755 "${compiled}/bin/sp2recomp" "$app/native/sp2recomp"
+    # The runtime reads its shared UI font from data root; NX_SHARED_FONT points the wrapper here.
+    install -Dm644 ${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf "$app/game/fonts/shared.ttf"
+    cp -a "${nativeShaderCache}/." "$app/game/shader-cache/"
 
-    ${lib.optionalString stdenv.buildPlatform.isDarwin ''
-      cat > "$out/bin/sp2recomp" <<'SCRIPT'
-      #!@SHELL@
-      set -eu
-      app='@APP@'
-      state="''${SP2_RECOMP_STATE_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/sp2recomp}"
-      mkdir -p "$state/cache" "$state/saves" "$state/logs"
-      for item in analysis extract; do
-        if [ ! -e "$state/$item" ] && [ ! -L "$state/$item" ]; then
-          ln -s "$app/game/$item" "$state/$item"
-        fi
-      done
-      if [ ! -d "$state/cache/spirv" ]; then
-        staging="$state/cache/.spirv-staging"
-        ${coreutils}/bin/rm -rf -- "$staging"
-        ${coreutils}/bin/mkdir -p "$staging"
-        ${coreutils}/bin/cp -a "$app/game/shader-cache/spirv/." "$staging/"
-        ${coreutils}/bin/chmod -R u+w "$staging"
-        ${coreutils}/bin/mv "$staging" "$state/cache/spirv"
+    # One wrapper for both hosts: the runtime binary is native (Mach-O or ELF), so there is no Wine indirection.
+    cat > "$out/bin/sp2recomp" <<'SCRIPT'
+    #!@SHELL@
+    set -eu
+    app='@APP@'
+    state="''${SP2_RECOMP_STATE_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/sp2recomp}"
+    mkdir -p "$state/cache" "$state/saves" "$state/logs"
+    for item in analysis extract; do
+      if [ ! -e "$state/$item" ] && [ ! -L "$state/$item" ]; then
+        ln -s "$app/game/$item" "$state/$item"
       fi
-      if [ "$#" -eq 1 ] && [ "$1" = "--compile-shaders-only" ]; then
-        export NX_DATA_ROOT="$app/game"
-      else
-        export NX_DATA_ROOT="$state"
-      fi
-      export RECOMPLAUNCHER_DATA="$state"
-      export NX_SHADER_COMPILER_ROOT="$app/tools/shader-compiler"
-      export SP2_DOTNET='${dotnetCorePackages.sdk_10_0}/bin/dotnet'
-      export SP2_SPIRV_VAL='${spirv-tools}/bin/spirv-val'
-      export DYLD_LIBRARY_PATH='${
+    done
+    if [ -d "$app/game/shader-cache/spirv" ] && [ ! -d "$state/cache/spirv" ]; then
+      staging="$state/cache/.spirv-staging"
+      ${coreutils}/bin/rm -rf -- "$staging"
+      ${coreutils}/bin/mkdir -p "$staging"
+      ${coreutils}/bin/cp -a "$app/game/shader-cache/spirv/." "$staging/"
+      ${coreutils}/bin/chmod -R u+w "$staging"
+      ${coreutils}/bin/mv "$staging" "$state/cache/spirv"
+    fi
+    if [ "$#" -eq 1 ] && [ "$1" = "--compile-shaders-only" ]; then
+      default_data="$app/game"
+    else
+      default_data="$state"
+    fi
+    export NX_DATA_ROOT="''${NX_DATA_ROOT:-$default_data}"
+    export RECOMPLAUNCHER_DATA="''${RECOMPLAUNCHER_DATA:-$state}"
+    export NX_SHADER_COMPILER_ROOT="''${NX_SHADER_COMPILER_ROOT:-$app/tools/shader-compiler}"
+    export NX_SHARED_FONT="''${NX_SHARED_FONT:-$app/game/fonts/shared.ttf}"
+    export SP2_DOTNET='${dotnetCorePackages.sdk_10_0}/bin/dotnet'
+    export SP2_SPIRV_VAL='${spirv-tools}/bin/spirv-val'
+    export DYLD_LIBRARY_PATH='${
+      lib.optionalString buildIsDarwin (
         lib.makeLibraryPath [
           sdl3
           vulkan-loader
           moltenvk
         ]
-      }'"''${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
-      export VK_ICD_FILENAMES='${moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json'
-      export VK_DRIVER_FILES="$VK_ICD_FILENAMES"
-      exec "$app/native/sp2recomp" "$@"
-      SCRIPT
-      substituteInPlace "$out/bin/sp2recomp" --replace-fail '@SHELL@' '${stdenv.shell}' \
-        --replace-fail '@APP@' "$app"
-    ''}
-
-    ${lib.optionalString (!stdenv.buildPlatform.isDarwin) ''
-      cat > "$out/bin/sp2recomp" <<'SCRIPT'
-      #!@SHELL@
-      set -eu
-      app='@APP@'
-      state="''${SP2_RECOMP_STATE_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/sp2recomp}"
-      mkdir -p "$state/cache" "$state/saves" "$state/logs"
-      for item in analysis extract; do
-        if [ ! -e "$state/$item" ] && [ ! -L "$state/$item" ]; then
-          ln -s "$app/game/$item" "$state/$item"
-        fi
-      done
-
-      runner="''${SP2_RECOMP_WINE:-@WINE@}"
-      if [ -z "$runner" ]; then
-        runner=$(command -v wine 2>/dev/null || command -v wine64 2>/dev/null || true)
-      fi
-      if [ -z "$runner" ]; then
-        echo "sp2recomp: set SP2_RECOMP_WINE to a Wine executable" >&2
-        exit 1
-      fi
-
-      wine_path() {
-        local winpath='@WINEPATH@'
-        if [ -n "$winpath" ] && [ -x "$winpath" ]; then
-          "$winpath" -w "$1"
-        elif command -v winepath >/dev/null 2>&1; then
-          winepath -w "$1"
-        else
-          printf 'Z:%s\n' "''${1//\//\\}"
-        fi
-      }
-
-      export NX_DATA_ROOT="$(wine_path "$state")"
-      export RECOMPLAUNCHER_DATA="$(wine_path "$state")"
-      export NX_SHADER_COMPILER_ROOT="$(wine_path "$app/tools/shader-compiler")"
-      cd "$app"
-      exec "$runner" "$app/sp2-v552.exe" "$@"
-      SCRIPT
-      substituteInPlace "$out/bin/sp2recomp" \
-        --replace-fail '@SHELL@' '${stdenv.shell}' \
-        --replace-fail '@APP@' "$app" \
-        --replace-fail '@WINE@' '${lib.optionalString (wineExe != null) "${wineExe}/bin/wine"}' \
-        --replace-fail '@WINEPATH@' '${lib.optionalString (wineExe != null) "${wineExe}/bin/winepath"}'
-    ''}
+      )
+    }'"''${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH='${
+      lib.optionalString buildIsLinux (
+        lib.makeLibraryPath [
+          sdl3
+          vulkan-loader
+          alsa-lib
+          libpulseaudio
+        ]
+      )
+    }'"''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    ${vkIcdLine}
+    exec "$app/native/sp2recomp" "$@"
+    SCRIPT
+    substituteInPlace "$out/bin/sp2recomp" \
+      --replace-fail '@SHELL@' '${stdenv.shell}' \
+      --replace-fail '@APP@' "$app"
     chmod +x "$out/bin/sp2recomp"
 
     runHook postInstall
@@ -514,14 +512,14 @@ stdenv.mkDerivation (finalAttrs: {
   };
 
   meta = {
-    description = "Build-time recompilation and Windows runtime for Splatoon 2 v5.5.2";
+    description = "Build-time recompilation and native runtime for Splatoon 2 v5.5.2";
     longDescription = ''
-      Runs the upstream v5.5.2 generator and LLVM-MinGW build during `nix build`.
+      Runs the upstream v5.5.2 generator and native build during `nix build`.
       The default game input is the `sp2` package; override `gameDump`,
-      `baseGame`, `updateGame`, or `keys` to use another matching dump. On
-      Darwin, the Wonder runtime is compiled as a native Mach-O executable with
-      SDL3, MoltenVK and the native shader translator. On Linux, the generated
-      Windows x64 PE is launched through Wine by the `sp2recomp` wrapper.
+      `baseGame`, `updateGame`, or `keys` to use another matching dump. The
+      Wonder runtime is compiled as a native executable with SDL3 and the
+      native shader translator: Mach-O against MoltenVK on Darwin, ELF against
+      the system Vulkan loader on Linux.
     '';
     homepage = "https://github.com/bangmcpe3321/sp2recomp";
     license = lib.licenses.mit;

@@ -10,14 +10,20 @@ set(SP2_GEN_DIR "" CACHE PATH "Generated main/sdk sources")
 set(SP2_VULKAN_INCLUDE "" CACHE PATH "Vulkan headers")
 set(SP2_DARWIN_COMPAT "" CACHE FILEPATH "Darwin compatibility source")
 
-if(NOT EXISTS "${SP2_SOURCE_ROOT}/runtime/src/platform_mac.cpp")
-  message(FATAL_ERROR "SP2_SOURCE_ROOT does not contain the upstream runtime")
+if(APPLE)
+  set(SP2_PLATFORM_FILE "${SP2_SOURCE_ROOT}/runtime/src/platform_mac.cpp")
+else()
+  set(SP2_PLATFORM_FILE "${SP2_SOURCE_ROOT}/runtime/src/platform_linux.cpp")
+endif()
+if(NOT EXISTS "${SP2_PLATFORM_FILE}")
+  message(FATAL_ERROR "SP2_SOURCE_ROOT does not contain the upstream runtime host layer")
 endif()
 if(NOT EXISTS "${SP2_GEN_DIR}/main" OR NOT EXISTS "${SP2_GEN_DIR}/sdk")
   message(FATAL_ERROR "SP2_GEN_DIR does not contain generated main/sdk sources")
 endif()
 
 find_package(SDL3 CONFIG REQUIRED)
+find_package(Threads REQUIRED)
 
 foreach(module main sdk)
   file(GLOB module_sources CONFIGURE_DEPENDS "${SP2_GEN_DIR}/${module}/*.cpp")
@@ -30,10 +36,15 @@ foreach(module main sdk)
   target_compile_options(game_${module} PRIVATE -O1 -w -fvisibility=hidden)
 endforeach()
 
+set(SP2_COMPAT_SOURCES "")
+if(APPLE)
+  # macOS-only stubs for the Windows diagnostic hooks (darwin-compat.cpp); Linux defines them in its host layer.
+  set(SP2_COMPAT_SOURCES "${SP2_DARWIN_COMPAT}")
+endif()
+
 file(GLOB_RECURSE runtime_sources CONFIGURE_DEPENDS "${SP2_SOURCE_ROOT}/runtime/src/*.cpp")
 list(FILTER runtime_sources EXCLUDE REGEX "/platform_win\\.cpp$")
 list(FILTER runtime_sources EXCLUDE REGEX "/platform_win_crt\\.cpp$")
-list(FILTER runtime_sources EXCLUDE REGEX "/platform_linux\\.cpp$")
 list(FILTER runtime_sources EXCLUDE REGEX "/platform_android[^/]*\\.cpp$")
 list(FILTER runtime_sources EXCLUDE REGEX "/memguard_win\\.cpp$")
 list(FILTER runtime_sources EXCLUDE REGEX "/memguard_android\\.cpp$")
@@ -41,9 +52,18 @@ list(FILTER runtime_sources EXCLUDE REGEX "/profile_win\\.cpp$")
 list(FILTER runtime_sources EXCLUDE REGEX "/census_win\\.cpp$")
 list(FILTER runtime_sources EXCLUDE REGEX "/hle_os\\.cpp$")
 
+# Exactly one host layer: the macOS one carries Metal/Mach APIs, the Linux one a Vulkan surface and POSIX faults.
+if(APPLE)
+  list(FILTER runtime_sources EXCLUDE REGEX "/platform_linux\\.cpp$")
+else()
+  list(FILTER runtime_sources EXCLUDE REGEX "/platform_mac\\.cpp$")
+  # Linux implements start_memory_guard() itself (no Mach task_info here).
+  list(FILTER runtime_sources EXCLUDE REGEX "/memguard_mac\\.cpp$")
+endif()
+
 add_executable(sp2recomp
   ${runtime_sources}
-  "${SP2_DARWIN_COMPAT}"
+  ${SP2_COMPAT_SOURCES}
 )
 target_include_directories(sp2recomp PRIVATE
   "${SP2_SOURCE_ROOT}/runtime/include"
@@ -53,4 +73,4 @@ target_include_directories(sp2recomp PRIVATE
   "${SP2_VULKAN_INCLUDE}"
 )
 target_compile_options(sp2recomp PRIVATE -O1 -w -fvisibility=hidden)
-target_link_libraries(sp2recomp PRIVATE game_main game_sdk SDL3::SDL3)
+target_link_libraries(sp2recomp PRIVATE game_main game_sdk SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})

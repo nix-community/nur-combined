@@ -1,10 +1,11 @@
-"""Enable the upstream shader warmup and compile-only mode on native macOS."""
+"""Enable the upstream shader warmup and compile-only mode on the native (macOS/Linux) host layer."""
 
 from pathlib import Path
 import sys
 
 
 root = Path(sys.argv[1])
+platform_name = sys.argv[2] if len(sys.argv) > 2 else "platform_mac.cpp"
 
 warmup = root / "runtime/src/nvn/nvn_shader_warmup_ui.cpp"
 text = warmup.read_text()
@@ -47,7 +48,7 @@ if text.count(old) != 1:
     raise SystemExit(f"warmup UI anchor count: {text.count(old)}")
 warmup.write_text(text.replace(old, new))
 
-platform = root / "runtime/src/platform_mac.cpp"
+platform = root / "runtime/src" / platform_name
 text = platform.read_text()
 old = '#include "platform.h"\n'
 new = '#include "platform.h"\n#include "nvn/nvn_shader_warmup.h"\n'

@@ -926,6 +926,12 @@ let
             qt_app = QApplication([])
             window = launcher_app.Launcher(data_dir)
             assert window.path == data_dir / "Library/Resort"
+            # Riisorted (the enhanced edition) is the launcher's default edition.
+            assert window.edition == "riisorted"
+            assert window.editions["riisorted"].isChecked()
+            assert not window.editions["original"].isChecked()
+            assert window.play_button.text() == "Play Riisorted"
+            assert not window.online_button.isHidden()
             assert not hasattr(window, "setup")
             assert not hasattr(window, "artwork_notice")
             assert not hasattr(window, "artwork_button")
@@ -1068,7 +1074,8 @@ let
               Statically recompiled native Linux and Apple Silicon macOS PC port and
               Qt launcher for PAL Wii Sports Resort (RZTP01), built from source using
               ResortCompiled and WiiCompiled. The game data comes from the dump configured
-              by the package arguments; the launcher opens directly to the playable game.
+              by the package arguments; the launcher opens directly to the playable game
+              with the Riisorted (enhanced) edition selected by default.
               Because the output includes game-derived recompiled code and extracted
               assets, it is unfree.
             ''
