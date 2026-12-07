@@ -19,6 +19,22 @@
         extraGroups = [ "wheel" ];
       };
       users.groups.alice = { };
+      # Root-launched sandboxes map into a reserved range of root's, which must
+      # not overlap any other allocation (alice's is auto-assigned).
+      users.users.root = {
+        subUidRanges = [
+          {
+            startUid = 10000000;
+            count = 65536;
+          }
+        ];
+        subGidRanges = [
+          {
+            startGid = 10000000;
+            count = 65536;
+          }
+        ];
+      };
       security.sudo.wheelNeedsPassword = false;
 
       environment.systemPackages = with pkgs; [
@@ -44,18 +60,30 @@
             url = "https://github.com/Skyb0rg007/mxc/commit/8b0a582f955261b3270dc20e7c9ac993ff1ea14b.patch";
             hash = "sha256-z2mw1L0umXCeLtSRt+sjH+WNSca2GsyVGDu7w0I9XUg=";
           })
+          # The grant-alias test still expects grants spelled with ".." to
+          # work, which lxc-exec has rejected since microsoft/mxc#1675.
+          (pkgs.fetchpatch {
+            url = "https://github.com/Skyb0rg007/mxc/commit/d7dc39f159e80a30e9d6b126926d0f26453eb05a.patch";
+            hash = "sha256-IqZ96p6jVYBVRv8+E2wRpfj/y0/oPlmsxcOvomxynxw=";
+          })
         ];
         postPatch = ''
           # The baseline-alias test needs /bin and /lib to be merged-usr
           # symlinks into /usr, which NixOS does not have, so it always skips.
           substituteInPlace tests/scripts/run_bwrap_all_tests.sh \
-            --replace-fail '"Bubblewrap Inbound Deny") return 0 ;;' '"Bubblewrap Inbound Deny" | "Bubblewrap Baseline Aliases") return 0 ;;' \
+            --replace-fail '"Bubblewrap Root Lifetime") return 0 ;;' '"Bubblewrap Root Lifetime" | "Bubblewrap Baseline Aliases") return 0 ;;' \
             --replace-fail '["Bubblewrap Baseline Aliases"]="Bubblewrap baseline-alias test complete."' ""
 
           # The grant-alias test runs bwrap inside an outer bwrap that binds
           # only the FHS directories, where nothing on NixOS can execute.
           substituteInPlace tests/scripts/run_bwrap_grant_alias_test.sh \
             --replace-fail 'OUTER=(bwrap --unshare-pid' 'OUTER=(bwrap --ro-bind /nix/store /nix/store --unshare-pid'
+
+          # lxc-exec starts bwrap with an empty environment, where nixpkgs'
+          # bash finds no commands, so the orphan-reaping test's stub bwrap
+          # needs sleep by store path.
+          substituteInPlace tests/scripts/run_bwrap_network_proxy_test.sh \
+            --replace-fail 'exec sleep 300' 'exec ${pkgs.coreutils}/bin/sleep 300'
 
           # The resolver-isolation test mounts over /run, which holds the system
           # profile: forget the commands bash already found there, and give the
@@ -79,7 +107,8 @@
       environment.etc."mxc-default-path".text = mxc.defaultSandboxPath;
 
       # Several configs run /bin/bash and /bin/sleep by absolute path, and the
-      # firewall and DNS configs set an FHS-only PATH for their probes.
+      # firewall, DNS, root-lifetime and capability configs set an FHS-only PATH
+      # for their probes.
       systemd.tmpfiles.rules = [
         "L+ /bin/bash - - - - ${pkgs.bash}/bin/bash"
         "L+ /bin/sleep - - - - ${pkgs.coreutils}/bin/sleep"
@@ -87,9 +116,11 @@
       ++ map (exe: "L+ /usr/bin/${baseNameOf exe} - - - - ${exe}") [
         "${pkgs.coreutils}/bin/cat"
         "${pkgs.coreutils}/bin/cut"
+        "${pkgs.coreutils}/bin/id"
         "${pkgs.coreutils}/bin/readlink"
         "${pkgs.coreutils}/bin/timeout"
         "${pkgs.getent}/bin/getent"
+        "${pkgs.python3}/bin/python3"
         "${pkgs.gnugrep}/bin/grep"
         "${pkgs.iptables}/bin/iptables"
       ];
@@ -115,6 +146,12 @@
     with subtest("inbound default-deny (root)"):
       # 77 means a prerequisite was missing; that must not pass.
       machine.succeed("bash /home/alice/mxc/tests/scripts/run_bwrap_inbound_deny_test.sh >&2")
+
+    with subtest("identity rejection (root)"):
+      machine.succeed("bash /home/alice/mxc/tests/scripts/run_bwrap_identity_rejection_test.sh >&2")
+
+    with subtest("root lifetime (root)"):
+      machine.succeed("bash /home/alice/mxc/tests/scripts/run_bwrap_root_lifetime_test.sh >&2")
 
     with subtest("unprivileged suite"):
       # Strict mode fails on a skipped prerequisite instead of passing. The

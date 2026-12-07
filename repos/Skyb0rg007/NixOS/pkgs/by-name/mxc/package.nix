@@ -6,13 +6,15 @@
   bubblewrap,
   stdenv,
   fetchFromGitHub,
-  fetchpatch,
   makeWrapper,
   pkg-config,
   libgit2,
   openssl,
   zlib,
   coreutils,
+  gnugrep,
+  busybox,
+  dnsmasq,
   bash,
   wget,
   iproute2,
@@ -58,34 +60,26 @@ let
     "${coreutils}/bin"
   ];
 
+  # Searched before the FHS directories by host-side tooling: setuid wrappers,
+  # then the system profile.
+  nixosHostPath = "/run/wrappers/bin:/run/current-system/sw/bin";
+
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "mxc";
-  version = "1.1.0";
+  version = "1.2.0";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "microsoft";
     repo = "mxc";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-74e6KZTaErXycDIB5LxQduNvLhv1ULHlHmjmEW7sNmk=";
+    hash = "sha256-rTG3eiuVVaIzNFnWsS6rcjOERd5nILiHb63ffiOeNwA=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/src";
 
-  patches = [
-    # lxc-exec blocks SIGTERM, SIGINT and SIGHUP for its cleanup watchdog, and
-    # std::process::Command keeps the mask across exec. The LXC backend clears
-    # it for its children, but the bubblewrap backend does not, so sandboxed
-    # workloads cannot be stopped by timeout(1), kill or Ctrl-C.
-    (fetchpatch {
-      url = "https://github.com/Skyb0rg007/mxc/commit/c359d2212cb4bda53a3b96911e4278515dee4704.patch";
-      relative = "src";
-      hash = "sha256-cy9qj7fLqq8ISFAHBYFI7GCl41Z4XI0RxSoQMW9MxvU=";
-    })
-  ];
-
-  cargoHash = "sha256-yuF5Dn0JnB+gt8mU8lI1exURMImexGNoKgg2zD+tJJc=";
+  cargoHash = "sha256-wlPwR/dOVi9DOpR5dgA/LSt5wSMP4WhpyZFR1o451Kk=";
 
   env.RUST_BACKTRACE = "1";
 
@@ -122,8 +116,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # Timing-sensitive; flaky under a loaded builder.
     "--skip=bwrap_version::tests::subprocess_probe_times_out_and_terminates_the_child"
     "--skip=mxc_pty::tests::native_bridge_cancellation_does_not_inject_eof"
-    # Spawns /bin/sleep, which the build sandbox lacks.
-    "--skip=mxc_pty::tests::pty_fds_do_not_leak_into_child_across_exec"
     # Sets the setuid bit on a scratch file, which the build sandbox forbids.
     "--skip=bwrap_version::tests::setuid_mode_is_reported_from_the_selected_bwrap_file"
     # The process-with-wslc-section fixture expects the Windows error message;
@@ -175,6 +167,41 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # The build sandbox has no /bin/sleep; let the sandbox PATH find it.
     substituteInPlace mxc-sdk/tests/wxc_e2e_tests_e2e_bubblewrap_characterization.rs \
       --replace-fail '(/bin/sleep ' '(sleep '
+
+    # The LXC backend's host-side scripts (address reservation, network start
+    # hook) pin an FHS PATH, which holds none of their tools on NixOS.
+    substituteInPlace \
+      mxc-sdk/src/backends/lxc/common/reserve-address.sh \
+      mxc-sdk/src/backends/lxc/common/network_startup.rs \
+      --replace-fail 'PATH=/usr/sbin:/usr/bin:/sbin:/bin' 'PATH=${nixosHostPath}:/usr/sbin:/usr/bin:/sbin:/bin'
+    substituteInPlace mxc-sdk/src/backends/lxc/common/network_address.rs \
+      --replace-fail '.env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")' '.env("PATH", "${nixosHostPath}:/usr/sbin:/usr/bin:/sbin:/bin")'
+
+    # The address reservation reads, and extends, lxc-net's settings in
+    # Debian's /etc/default/lxc; nixpkgs' lxc-net sources /etc/lxc/lxc. It also
+    # leases the address with BusyBox udhcpc and checks dnsmasq configs, and
+    # NixOS keeps dnsmasq on lxc-net's service PATH only.
+    substituteInPlace mxc-sdk/src/backends/lxc/common/reserve-address.sh \
+      --replace-fail 'distrosysconfdir=/etc/default' 'distrosysconfdir=/etc/lxc' \
+      --replace-fail 'defaults=/etc/default/lxc' 'defaults=/etc/lxc/lxc' \
+      --replace-fail 'busybox --list' '${busybox}/bin/busybox --list' \
+      --replace-fail 'busybox udhcpc' '${busybox}/bin/busybox udhcpc' \
+      --replace-fail 'dnsmasq --test' '${dnsmasq}/bin/dnsmasq --test'
+
+    # Unit tests that spawn /bin/sleep directly or from a script.
+    substituteInPlace \
+      mxc-sdk/src/core/mxc_pty/mod.rs \
+      mxc-sdk/src/backends/bubblewrap/common/probe_exec.rs \
+      mxc-sdk/src/backends/lxc/common/signal_cleanup_timeout_spec.rs \
+      --replace-fail /bin/sleep ${lib.getExe' coreutils "sleep"}
+
+    # The DHCP hook tests run with PATH=<fixture>:/usr/bin:/bin and need rm.
+    substituteInPlace mxc-sdk/src/backends/lxc/common/network_address_spec.rs \
+      --replace-fail ':/usr/bin:/bin"' ':/usr/bin:/bin:${lib.getBin coreutils}/bin"'
+
+    # The workload runs on the default sandbox PATH, which has no grep here.
+    substituteInPlace mxc-sdk/tests/wxc_e2e_tests_e2e_bubblewrap_characterization.rs \
+      --replace-fail "| grep -c " "| ${lib.getExe gnugrep} -c "
   '';
 
   # The unwrapped executable stays in libexec, so that callers can control
@@ -217,7 +244,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
         # but the build sandbox only has loopback. Give it a private network
         # namespace with a dummy interface to listen on. Its probe also runs
         # `bash` from the sandbox's default PATH, so stand in a NixOS system
-        # profile at /run/current-system/sw.
+        # profile at /run/current-system/sw. Root in that user namespace is
+        # only for the setup: lxc-exec rejects root launches from a shifted
+        # user namespace, so the test runs as the build user again.
+        export BUILD_UID=$(id -u) BUILD_GID=$(id -g)
         unshare --user --map-root-user --net --mount bash -euo pipefail -c '
           mkdir -p /run
           mount -t tmpfs tmpfs /run
@@ -227,7 +257,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
           ip link add dummy0 type dummy
           ip addr add 192.0.2.1/24 dev dummy0
           ip link set dummy0 up
-          bash ./tests/scripts/run_bwrap_network_test.sh
+          unshare --user --map-user="$BUILD_UID" --map-group="$BUILD_GID" \
+            bash ./tests/scripts/run_bwrap_network_test.sh
         '
 
         touch $out
