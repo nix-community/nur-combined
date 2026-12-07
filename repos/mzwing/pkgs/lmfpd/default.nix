@@ -24,6 +24,7 @@ buildNpmPackage {
   nativeBuildInputs = [makeWrapper];
 
   dontNpmBuild = true;
+  preferLocalBuild = true;
 
   # Packing the private manifest would ship nothing, so install the resolved tree itself.
   installPhase = ''

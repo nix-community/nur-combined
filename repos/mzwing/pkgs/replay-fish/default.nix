@@ -8,6 +8,7 @@ fishPlugins.buildFishPlugin {
   inherit (source) src;
   # Version the tracked HEAD commit as unstable.
   version = "0-unstable-${source.date}";
+  preferLocalBuild = true;
 
   meta = {
     description = "Run Bash commands, replay changes in Fish";

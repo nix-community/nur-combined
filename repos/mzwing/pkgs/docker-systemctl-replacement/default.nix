@@ -11,6 +11,7 @@ stdenvNoCC.mkDerivation {
   buildInputs = [python3];
 
   dontBuild = true;
+  preferLocalBuild = true;
 
   installPhase = ''
     runHook preInstall

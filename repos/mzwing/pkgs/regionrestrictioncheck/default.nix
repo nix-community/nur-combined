@@ -24,6 +24,7 @@ stdenvNoCC.mkDerivation {
   buildInputs = [bash];
 
   dontBuild = true;
+  preferLocalBuild = true;
 
   installPhase = ''
     runHook preInstall

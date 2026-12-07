@@ -46,6 +46,7 @@ in
     pname = "google-colab-cli";
     inherit (source) version src;
     pyproject = true;
+    preferLocalBuild = true;
 
     # hatch-vcs cannot read tags from an unpacked archive
     env.SETUPTOOLS_SCM_PRETEND_VERSION = source.version;

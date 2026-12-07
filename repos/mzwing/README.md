@@ -42,6 +42,7 @@ mzwing's [NUR](https://github.com/nix-community/NUR) packages.
 | `manboster-canary` | [Usage](https://github.com/manboster/manboster) |
 | `manboster-rc` | [Usage](https://github.com/manboster/manboster) |
 | `obelisk` | [Usage](https://github.com/tommy0103/obelisk) |
+| `oh-my-webbridge` | [Usage](https://github.com/oh-my-webbridge/oh-my-webbridge) |
 | `regionrestrictioncheck` | [Usage](https://github.com/1-stream/RegionRestrictionCheck) |
 | `replay-fish` | [Usage](https://github.com/jorgebucaran/replay.fish) |
 | `sing-box-alpha` | [Usage](https://sing-box.sagernet.org/) |

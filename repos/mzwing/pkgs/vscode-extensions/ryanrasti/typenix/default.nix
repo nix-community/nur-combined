@@ -12,6 +12,7 @@ vscode-utils.buildVscodeExtension {
   vscodeExtPublisher = "ryanrasti";
   vscodeExtName = "typenix";
   vscodeExtUniqueId = "ryanrasti.typenix";
+  preferLocalBuild = true;
 
   # Disable marketplace updates for this unpublished extension.
   passthru.updateScript = null;

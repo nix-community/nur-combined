@@ -13,6 +13,7 @@ stdenvNoCC.mkDerivation {
   nativeBuildInputs = [makeWrapper];
 
   dontUnpack = true;
+  preferLocalBuild = true;
 
   installPhase = ''
     runHook preInstall

@@ -1,0 +1,35 @@
+schema = 4
+go = '1.27.3'
+
+[mod]
+  [mod.'github.com/coder/websocket']
+    version = 'v1.8.15'
+    hash = 'sha256-6QnIQMMUSzrDXaUfO+9cl4uDh0SHizFUf4GpHmJedtk='
+
+  [mod.'github.com/gofrs/flock']
+    version = 'v0.13.2'
+    hash = 'sha256-g+hsU7IRIavPUXe7EdoATSCIUZTGg1ZJRo/Wamzc2rk='
+
+  [mod.'golang.org/x/sys']
+    version = 'v0.49.0'
+    hash = 'sha256-/1S3yy3in72ygZT1CKymvOzJZqCMYiGSqZDfvSyB3LI='
+
+[cacheModules]
+  [cacheModules.'github.com/coder/websocket']
+    packages = [
+      'github.com/coder/websocket',
+      'github.com/coder/websocket/wsjson'
+    ]
+
+  [cacheModules.'github.com/gofrs/flock']
+    packages = [
+      'github.com/gofrs/flock'
+    ]
+    deps = [
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'golang.org/x/sys']
+    packages = [
+      'golang.org/x/sys/unix'
+    ]

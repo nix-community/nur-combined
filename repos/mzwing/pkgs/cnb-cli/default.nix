@@ -12,6 +12,7 @@ stdenvNoCC.mkDerivation {
   buildInputs = [nodejs_24];
 
   dontBuild = true;
+  preferLocalBuild = true;
 
   installPhase = ''
     runHook preInstall
