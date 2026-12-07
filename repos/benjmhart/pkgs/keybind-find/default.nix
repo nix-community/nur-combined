@@ -16,16 +16,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "keybind-find";
-  version = "1.4.1";
+  version = "1.5.0";
 
   src = fetchFromGitHub {
     owner = "Benjmhart";
     repo = "keybind-find";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-r0CNHsdbgyMCEScwbJ3pN9e6APYQ0Xgy5lKaMFQffp0=";
+    hash = "sha256-JP9E45/21aM/VdWSpVbaLHf2X2ZpWP7VcxM8s1RJ0yE=";
   };
 
-  cargoHash = "sha256-6GKcM76NqMM/JqmFM0Bt86EgT6CzLMtbw3Ed6E2bK40=";
+  cargoHash = "sha256-kq31t7Yao58Ln04cEA03UyIXiSn0t2TVmyPPox4Mnm8=";
 
   nativeBuildInputs = [
     installShellFiles
@@ -54,6 +54,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "providers::emacs::tests::batch_runs_emacs_safely"
     "providers::emacs::tests::the_answer_of_the_right_emacs"
     "providers::emacs::tests::the_live_read_falls_back_to_batch"
+    "providers::cinnamon::tests::failures"
+    "providers::cinnamon::tests::mate_custom_shortcuts"
+    "providers::cinnamon::tests::mixed_values"
+    "providers::cinnamon::tests::upstream_cinnamon_defaults"
+    "providers::cinnamon::tests::upstream_mate_defaults"
     "providers::gnome::tests::custom_shortcuts_and_the_overlay_key"
     "providers::gnome::tests::each_schema_has_its_category"
     "providers::gnome::tests::failures"
