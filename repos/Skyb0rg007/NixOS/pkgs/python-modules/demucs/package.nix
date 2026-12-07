@@ -18,7 +18,6 @@
 buildPythonPackage (finalAttrs: {
   pname = "demucs";
   version = "4.1.0";
-  __structuredAttrs = true;
   pyproject = true;
 
   # facebookresearch/demucs stopped at 4.0.1.

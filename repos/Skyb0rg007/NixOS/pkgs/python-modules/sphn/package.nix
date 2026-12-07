@@ -11,7 +11,6 @@
 buildPythonPackage (finalAttrs: {
   pname = "sphn";
   version = "0.2.1";
-  __structuredAttrs = true;
   pyproject = true;
 
   # The git repository has no Cargo.lock; the sdist does.

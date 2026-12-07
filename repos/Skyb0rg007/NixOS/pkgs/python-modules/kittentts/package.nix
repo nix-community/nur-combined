@@ -16,7 +16,6 @@
 buildPythonPackage (finalAttrs: {
   pname = "kittentts";
   version = "0.8.1";
-  __structuredAttrs = true;
   pyproject = true;
 
   src = fetchFromGitHub {

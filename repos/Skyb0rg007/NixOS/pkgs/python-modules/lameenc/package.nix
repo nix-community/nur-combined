@@ -10,7 +10,6 @@
 buildPythonPackage (finalAttrs: {
   pname = "lameenc";
   version = "1.9.0";
-  __structuredAttrs = true;
   pyproject = true;
 
   src = fetchFromGitHub {

@@ -12,7 +12,6 @@
 buildPythonPackage (finalAttrs: {
   pname = "audioseal";
   version = "0.2.1";
-  __structuredAttrs = true;
   pyproject = true;
 
   # Upstream does not tag releases on GitHub.
