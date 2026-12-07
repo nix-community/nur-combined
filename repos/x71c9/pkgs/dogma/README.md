@@ -13,6 +13,8 @@
 
 Dogma bridges secrets from vault backends and infrastructure outputs into sops-encrypted files, then deploys them to your machines. It also comes with a set of tools — pre-credentialed shells, environment variable exports, and more — to make the whole workflow seamless.
 
+https://github.com/user-attachments/assets/c59f7e2c-bf4f-46a0-bbe8-b866700b9c47
+
 > Crate: `dogma-rust` — Binary: `dogma`
 
 ## Quick start
