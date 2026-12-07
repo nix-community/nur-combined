@@ -10,17 +10,17 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "tpm2sh";
-  version = "1.2.5";
+  version = "1.2.6";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "jarkkojs";
     repo = "tpm2-library";
     tag = finalAttrs.version;
-    hash = "sha256-B+b0cWbkej3W+dW9v6/VKnw8Pfgbzi4H6rS8v6oyExk=";
+    hash = "sha256-rFsuX8NU69KGoiEwrnMQLWJmr9hjcOvdNkuMXpYfg0Y=";
   };
 
-  cargoHash = "sha256-V/GCL4OKAw5NvuXDcldMCs0AmvyLrJbofWx/ZINVhOc=";
+  cargoHash = "sha256-DxmFwu0dDzCc9ANXmV0v3d5zsePgln7uB77xobva7+Y=";
 
   nativeBuildInputs = [
     pkg-config
