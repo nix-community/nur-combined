@@ -10,12 +10,12 @@ let
     # });
     t3code = final.callPackage "${
       final.applyPatches {
-        name = "t3code-0.1.13-source";
+        name = "t3code-0.1.14-source";
         src = "${prev.path}/pkgs/by-name/t3/t3code";
         patches = [
           (final.fetchpatch2 {
             url = "https://github.com/NixOS/nixpkgs/pull/589125.patch?full_index=1";
-            hash = "sha256-y25r/tYyxU7eWI5sooDVznbcr1uNPBElhcBl/NWoDOg=";
+            hash = "sha256-S6DAYaH9RNAjxGNco2cJH+ZRZz/XF1R53V1leU3Zlsw=";
           })
         ];
         patchFlags = [ "-p5" ];
