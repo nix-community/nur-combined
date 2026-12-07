@@ -11,11 +11,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1796494539,
-        "narHash": "sha256-jXJ6m/wALD+A2nXthlFDlvc18w1xixm2Imqt8iEWsNw=",
+        "lastModified": 1796623137,
+        "narHash": "sha256-k/mZtvUVGmpXFN8soHzgcASiIXBvUznsuCIW3lDz6Fk=",
         "owner": "Moraxyc",
         "repo": "fetchrix",
-        "rev": "c51f17e0ec8559031827fabd925ce645a6928a63",
+        "rev": "617bd1e040784442e63574a251b42332ed971268",
         "type": "github"
       },
       "original": {
