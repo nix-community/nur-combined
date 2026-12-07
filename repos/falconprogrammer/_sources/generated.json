@@ -109,7 +109,7 @@
     },
     "timew-sync-client": {
         "cargoLock": null,
-        "date": "2026-11-28",
+        "date": "2026-12-06",
         "extract": null,
         "name": "timew-sync-client",
         "passthru": null,
@@ -121,12 +121,12 @@
             "name": null,
             "owner": "timewarrior-synchronize",
             "repo": "timew-sync-client",
-            "rev": "f709aa9733e9c1c296bdd534494d3128746d574c",
-            "sha256": "sha256-icvN4Qlt/BHqEaSF7db/SonHuYFmrNzj2niu31xxQ2w=",
+            "rev": "4cc0c48a5d6384884143fe3f548a952297634953",
+            "sha256": "sha256-oIQz/qW2T4CjbvWvAmfLjs+oLckEb2I4UMmHoh+EMxo=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "f709aa9733e9c1c296bdd534494d3128746d574c"
+        "version": "4cc0c48a5d6384884143fe3f548a952297634953"
     },
     "xgen": {
         "cargoLock": null,
