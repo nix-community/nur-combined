@@ -45,6 +45,26 @@ in
       # llama-server takes presets as an INI; 26.11 dropped the attrset option.
       models-preset = pkgs.writeText "llama-models.ini" (
         lib.generators.toINI { } {
+          # Shared by every preset; the router merges [*] into each child.
+          # All four models below are hybrid linear-attention (3 linear : 1
+          # full layer), so the recurrent state cannot be rewound by position:
+          # a prompt that diverges needs a context checkpoint, otherwise
+          # llama-server logs "forcing full prompt re-processing due to lack
+          # of cache data" and redoes the whole prefill. Checkpoints store only
+          # the recurrent part (~50 MiB; ~150 MiB on the 27B), the attention KV
+          # is trimmed by position as usual.
+          "*" = {
+            # checkpoint inside long messages (tool output, diffs, logs) every
+            # 4k prompt tokens; also lowers --checkpoint-min-step to 4096 so
+            # these are not culled as too close to an earlier one.
+            checkpoint-every-nt = "4096";
+            ctx-checkpoints = "32";
+            # host RAM for saved prompt states plus their checkpoints (MiB),
+            # -1 = no limit. A state that does not fit is skipped entirely
+            # ("prompt state size ... exceeds cache size limit").
+            cache-ram = "8192";
+            metrics = "on";
+          };
           # Qwen3.5-9B Q4_K_M + matching F16 projector from the same HF repo.
           # llama-server pulls both into LLAMA_CACHE. -ngl 99, no CPU offload.
           "qwen3.5-9b" = {
@@ -81,6 +101,9 @@ in
             jinja = "on";
             spec-type = "draft-mtp";
             spec-draft-n-max = "2";
+            # MTP draft keeps only the last 8k rows, so the draft pass costs
+            # the same at any depth instead of scaling with the conversation.
+            spec-draft-window = "8192";
             temp = "0.6";
             top-p = "0.95";
             top-k = "20";
@@ -106,7 +129,6 @@ in
             cache-type-v = "q4_0";
             load-mode = "mmap";
             lazy-mode = "on";
-            cache-ram = "2048";
             ot = "per_layer_token_embd=CPU,blk\\.25\\.ffn_(up|down)_exps\\.weight=CPU";
             batch-size = "2048";
             ubatch-size = "1024";
@@ -132,6 +154,10 @@ in
             parallel = "1";
             cache-type-k = "q4_0";
             cache-type-v = "q4_0";
+            # This one's recurrent state is ~150 MiB per checkpoint (48 linear
+            # layers), so cap it lower: 16 * 150 MiB plus a long state still
+            # fits the 8 GiB prompt cache.
+            ctx-checkpoints = "16";
             jinja = "on";
             temp = "1.0";
             top-p = "0.95";
