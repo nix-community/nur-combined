@@ -21,11 +21,11 @@
 # self-updater) linked against system libraries, which we take from nixpkgs.
 stdenv.mkDerivation (finalAttrs: {
   pname = "limusic";
-  version = "1.4.1";
+  version = "1.5.0";
 
   src = fetchurl {
     url = "https://github.com/SimoHypers/limusic/releases/download/v${finalAttrs.version}/limusic_${finalAttrs.version}_amd64.deb";
-    hash = "sha256-37GWCHMfCpr6KFn+ZeMJWNfwbZf52J7XItuh4TTcwcs=";
+    hash = "sha256-pGJ+Wz6vzc6ok0lZDSi8YaZfsyFfOngs+rTYmXsx1O0=";
   };
 
   nativeBuildInputs = [
