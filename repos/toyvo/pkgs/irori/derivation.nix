@@ -1,14 +1,17 @@
 # Irori nightly source build (Linux-only).
 #
-# Toolchain comes from the repo's own rust-toolchain.toml via rust-overlay,
-# so the build tracks whatever Rust upstream pins. System libs mirror
+# Toolchain comes from the rust-overlay flake input's package exports,
+# pinned to the channel in upstream's rust-toolchain.toml (1.95; bump
+# together). No overlay application needed. Plain nixpkgs (e.g. NUR
+# evaluation) path falls back to nixpkgs' stable toolchain. System libs mirror
 # upstream flake.nix plus the README's GPUI requirements; only
 # `irori-sign-in` needs GTK/WebKit.
 {
   lib,
   stdenv,
   makeRustPlatform,
-  rust-bin,
+  rustPlatform,
+  inputs ? (import ../../.tack) { },
   writeShellScriptBin,
   bubblewrap,
   umu-launcher,
@@ -37,11 +40,18 @@
   ...
 }:
 let
-  toolchain = rust-bin.fromRustupToolchainFile (src + "/rust-toolchain.toml");
-  rustPlatform' = makeRustPlatform {
-    cargo = toolchain;
-    rustc = toolchain;
-  };
+  # Grab the pinned toolchain straight from the overlay flake's per-system
+  # package exports -- no overlay application, no second nixpkgs import.
+  # Guarded lookups keep eval safe on systems the overlay doesn't cover.
+  toolchain = (inputs.rust-overlay.packages.${stdenv.hostPlatform.system} or { }).rust_1_95_0 or null;
+  rustPlatform' =
+    if toolchain != null then
+      makeRustPlatform {
+        cargo = toolchain;
+        rustc = toolchain;
+      }
+    else
+      rustPlatform;
   # Upstream flake.nix wraps bwrap to fix two game-runtime issues: stripped
   # `--setenv VAR` pairs (empty value) break launch env, and MangoHud config
   # under $HOME is invisible inside the container. Mirror that here.
