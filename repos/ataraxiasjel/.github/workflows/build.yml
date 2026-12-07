@@ -48,7 +48,7 @@ jobs:
       - name: Setup magic nix cache
         uses: DeterminateSystems/flakehub-cache-action@main
       - name: Setup Cachix
-        uses: cachix/cachix-action@v17
+        uses: cachix/cachix-action@v18
         with:
           name: "${{ matrix.cachixName }}"
           signingKey: "${{ secrets.CACHIX_SIGNING_KEY }}"
