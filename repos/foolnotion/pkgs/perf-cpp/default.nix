@@ -9,13 +9,13 @@
 
 stdenv.mkDerivation rec {
   pname = "perf-cpp";
-  version = "0.14.1";
+  version = "1.1.1";
 
   src = fetchFromGitHub {
     owner = "jmuehlig";
     repo = "perf-cpp";
     rev = "v${version}";
-    hash = "sha256-1nkSG5XzoXNuzY9Vm6oitFlVHa8n/dtGEf70v1n7hu8=";
+    hash = "sha256-29esmVR/vixQIwdUfVENovQA2LtK11wTNJM3b5/Dr34=";
   };
 
   nativeBuildInputs = [ cmake ];

@@ -4,7 +4,7 @@
 
 stdenv.mkDerivation rec {
   pname = "gtl";
-  version = "unstable-2026-10-24";
+  version = "1.3.1";
 
   src = fetchFromGitHub {
     owner = "greg7mdp";

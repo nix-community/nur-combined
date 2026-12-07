@@ -8,7 +8,7 @@
 
 stdenv.mkDerivation rec {
   pname = "nanobench";
-  version = "4.3.11";
+  version = "4.6.0";
 
   src = fetchFromGitHub {
     owner = "martinus";

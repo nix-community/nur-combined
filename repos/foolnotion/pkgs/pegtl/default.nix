@@ -4,13 +4,13 @@
 
 stdenv.mkDerivation rec {
   pname = "PEGTL";
-  version = "3.2.8";
+  version = "4.0.2";
 
   src = fetchFromGitHub {
     owner = "taocpp";
     repo = "PEGTL";
     rev = "${version}";
-    sha256 = "sha256-nPWSO2wPl/qenUQgvQDQu7Oy1dKa/PnNFSclmkaoM8A=";
+    sha256 = "sha256-eOwUwnyvQwMNHzISOwhxfh83ij36iGvoUK4g7ZmaRDI=";
   };
 
   nativeBuildInputs = [ cmake ];

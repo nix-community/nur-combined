@@ -8,13 +8,13 @@
 
 stdenv.mkDerivation rec {
   pname = "obsbot-camera-control";
-  version = "unstable-2026-09-11";
+  version = "1.4.0";
 
   src = fetchFromGitHub {
     owner = "aaronsb";
     repo = "obsbot-camera-control";
-    rev = "main";
-    hash = "sha256-V6zCrbfZqdCVQ//0+c/lJchMXuE40qk4psaiX0BA5y4=";
+    rev = "7218aa2ec336003fb1d328baa035de40cf26b2ca";
+    hash = "sha256-/J+kyqIe8yyBAtLrIxmTuC/ypls7cLKT3JDlrqh4htc=";
   };
 
   nativeBuildInputs = [

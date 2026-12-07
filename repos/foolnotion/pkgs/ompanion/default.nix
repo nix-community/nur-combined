@@ -12,11 +12,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "ompanion";
-  version = "2.2.0";
+  version = "2.3.1";
 
   src = fetchzip {
     url = "https://github.com/edde746/ompanion/releases/download/${finalAttrs.version}/ompanion-linux-x64.zip";
-    hash = "sha256-4scfSB1r6klleMc+G2E02tY8SiSNSXrbyhd19BR3Dis=";
+    hash = "sha256-r3EbWpiEuL2OaZZ1YEzmVU6SHounIApu69CrPy7F3hA=";
     stripRoot = false;
   };
 

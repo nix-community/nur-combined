@@ -12,13 +12,13 @@
 
 stdenv.mkDerivation rec {
   pname = "boost-parser";
-  version = "1.92.0.beta1";
+  version = "1.93.0.beta1";
 
   src = fetchFromGitHub {
     owner = "boostorg";
     repo = "parser";
     rev = "boost-${version}";
-    sha256 = "sha256-Q8wG2XwdhJBTu4lQf/a80T+/mXZ/840Ea+lcYMMd7Xw=";
+    sha256 = "sha256-0C4kwPede26DC9KahwTpkKae1WmvvmDa5nBWnKQ9XLQ=";
   };
 
   dontConfigure = true;

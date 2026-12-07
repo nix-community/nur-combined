@@ -20,18 +20,18 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "slint";
-  version = "1.18.1";
+  version = "1.19.1";
 
   src = fetchFromGitHub {
     owner = "slint-ui";
     repo = "slint";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-lopHTWO3LdX6j/YAZE1f6YsKdpaYhKveCBxNnTpasrs=";
+    hash = "sha256-HmJDDkG3PN2/vr4ws0751jDyC3gIuzSXE7AD7+l0s9M=";
   };
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) pname version src;
-    hash = "sha256-j0J+lLlmfQrC/Vku9xHXaTlAQZAzan9E3mkr8piWkMA=";
+    hash = "sha256-OIrdheq78tFsQkmGKIL19BXzcaXR+c5+Ht+NtaweA0Y=";
   };
 
   cmakeDir = "../api/cpp";
@@ -69,6 +69,12 @@ stdenv.mkDerivation (finalAttrs: {
     "-DSLINT_FEATURE_MCP=ON"
     "-DSLINT_FEATURE_SYSTEM_TESTING=ON"
   ];
+
+  # The generic Cargo setup hook intentionally points tikv-jemalloc-sys at a
+  # nonexistent sentinel. Slint builds it from its vendored source instead.
+  postConfigure = ''
+    unset JEMALLOC_OVERRIDE
+  '';
 
   # Corrosion forwards GNU Make's jobserver flags to Cargo. Slint's bundled
   # compiler builds jemalloc, whose generated Makefile rejects those flags.

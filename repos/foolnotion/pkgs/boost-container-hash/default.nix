@@ -4,13 +4,13 @@
 
 stdenv.mkDerivation rec {
   pname = "boost-container-hash";
-  version = "1.92.0.beta1";
+  version = "1.93.0.beta1";
 
   src = fetchFromGitHub {
     owner = "boostorg";
     repo = "container_hash";
     rev = "boost-${version}";
-    sha256 = "sha256-vQixawo5FBgRLu5WoVl1HWPSjUVb/vKdnJ+9srANCWs=";
+    sha256 = "sha256-9muKWQZKNbpSXd/qUM/i7bVszmDwTlhwFOQbXk07mkk=";
   };
 
   dontConfigure = true;

@@ -11,13 +11,13 @@
 
 stdenv.mkDerivation rec {
   pname = "boost-type-index";
-  version = "1.92.0.beta1";
+  version = "1.93.0.beta1";
 
   src = fetchFromGitHub {
     owner = "boostorg";
     repo = "type_index";
     rev = "boost-${version}";
-    sha256 = "sha256-6m4Dgvh5rrG0maKyki0FHikvHM7Pd9cIHZL8aDZk7ks=";
+    sha256 = "sha256-gC+OreSK0T1azQ/erDIiEgrRXP1XcWlone7qOujILS0=";
   };
 
   dontConfigure = true;

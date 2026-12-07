@@ -1,23 +1,29 @@
-{ lib, stdenv, fetchFromGitHub, cmake 
+{ lib, stdenv, fetchFromGitHub, cmake, fmt
 , nix-update-script
 }:
 
 stdenv.mkDerivation rec {
   pname = "cpp-lazy";
-  version = "8.0.1";
+  version = "9.0.1";
 
   src = fetchFromGitHub {
     owner = "MarcDirven";
     repo = "cpp-lazy";
     rev = "v${version}";
-    hash = "sha256-eJ7rcRYvOcUDolMVz1y2XPfc0OiAUbgGAf7dGmbwhnQ=";
+    hash = "sha256-MqYVlK1cHyBSNlusHvChm6eTaAEZzqpwwrzB9JUVD+g=";
   };
 
   nativeBuildInputs = [ cmake ];
+  buildInputs = [ fmt ];
 
   cmakeFlags = [
-    "-DCPP-LAZY_USE_STANDALONE=ON"
+    "-DCPP_LAZY_INSTALL=ON"
+    "-DCPP_LAZY_USE_INSTALLED_FMT=ON"
   ];
+
+  postInstall = ''
+    rm "$out/lib/pkgconfig/cpp-lazy.pc"
+  '';
 
   passthru.updateScript = nix-update-script { };
 

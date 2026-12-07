@@ -4,7 +4,7 @@
 
 stdenv.mkDerivation rec {
   pname = "Fastor";
-  version = "0.6.4";
+  version = "V0.6.4";
 
   src = fetchFromGitHub {
     owner = "romeric";

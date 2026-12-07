@@ -3,13 +3,13 @@
 }:
 stdenv.mkDerivation rec {
   pname = "libdwarf";
-  version = "2.3.1";
+  version = "2.3.4";
 
   src = fetchFromGitHub {
     owner = "davea42";
     repo = "libdwarf-code";
     rev = "v${version}";
-    hash = "sha256-azVCzQt9oA40YACa9PkdNt0D8vWRNHXXGoSFOYNJxgA=";
+    hash = "sha256-HtDzCcPKYdRSFdZY099PhehfDz/ZALZk9ekuO2UHRCg=";
   };
 
   nativeBuildInputs = [ cmake ];

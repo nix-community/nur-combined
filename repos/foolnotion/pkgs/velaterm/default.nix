@@ -1,5 +1,6 @@
 {
   cargo-tauri,
+  aws-lc,
   fetchFromGitHub,
   fetchPnpmDeps,
   glib-networking,
@@ -17,7 +18,7 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "velaterm";
-  version = "0.1.101";
+  version = "0.3.9";
 
   src = fetchFromGitHub {
     owner = "vlinx-io";
@@ -51,6 +52,7 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   buildInputs = [
+    aws-lc
     glib-networking
     libsoup_3
     openssl

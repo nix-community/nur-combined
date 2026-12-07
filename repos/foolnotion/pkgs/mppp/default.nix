@@ -4,13 +4,13 @@
 
 stdenv.mkDerivation rec {
   pname = "mppp";
-  version = "2.0.0";
+  version = "3.0.0";
 
   src = fetchFromGitHub {
     owner = "bluescarni";
     repo = "mppp";
     rev = "v${version}";
-    hash = "sha256-nKNW+z+ShItJYyJ34MkRp+vwHcCNpH6MKF1lEXPQlWc=";
+    hash = "sha256-1b+zlZycRZlx/XYqT2c6F2EX85VgrrI5G8OTIrxvN/c=";
   };
 
   nativeBuildInputs = [ cmake ];

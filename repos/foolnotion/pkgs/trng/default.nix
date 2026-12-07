@@ -9,13 +9,13 @@
 
 stdenv.mkDerivation rec {
   pname = "trng";
-  version = "4.28";
+  version = "4.29";
 
   src = fetchFromGitHub {
     owner = "rabauke";
     repo = "trng4";
     rev = "v${version}";
-    hash = "sha256-qYvFShQKUoSJ6rBHA5O+s6H/Ta+WQWTMRXg8WIrXQq8=";
+    hash = "sha256-2WoqvqOVIA1a1yD8qjmYxqT0F+McpBpnJ6iqYcffi40=";
     fetchSubmodules = true;
   };
 

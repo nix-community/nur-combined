@@ -23,7 +23,7 @@ pkgs.lc0.overrideAttrs (old: {
   # compiled with hipcc, no Intel DPC++/SYCL toolchain involved. Backends:
   # hip / hip-fp16 / hip-auto. Drop the src/postPatch overrides once nixpkgs'
   # lc0 moves past this commit.
-  version = "unstable-2026-09-05";
+  version = "0.33.0-rc0";
   src = pkgs.fetchFromGitHub {
     owner = "LeelaChessZero";
     repo = "lc0";

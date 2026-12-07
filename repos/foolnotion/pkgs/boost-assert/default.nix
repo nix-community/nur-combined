@@ -4,13 +4,13 @@
 
 stdenv.mkDerivation rec {
   pname = "boost-assert";
-  version = "1.92.0.beta1";
+  version = "1.93.0.beta1";
 
   src = fetchFromGitHub {
     owner = "boostorg";
     repo = "assert";
     rev = "boost-${version}";
-    sha256 = "sha256-uHV4FXgfaV2b0KRwx+WFAQESjsSdTuVjeISmQ9+iD14=";
+    sha256 = "sha256-k2Fv7+3Fpr1axcJM54zj9ZXi62V0NblbU1x76Uj0P7A=";
   };
 
   dontConfigure = true;

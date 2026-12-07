@@ -8,13 +8,13 @@
 
 stdenv.mkDerivation rec {
   pname = "unordered_dense";
-  version = "4.11.0";
+  version = "5.4.0";
 
   src = fetchFromGitHub {
     owner = "martinus";
     repo = "unordered_dense";
     rev = "v${version}";
-    hash = "sha256-lGAiocZ5fi5NmLESPtaQh7cGIaVKtxi6ABm5gl8CbCU=";
+    hash = "sha256-5RIEFmwR0U87/zavnR6LpGn8aUGMBfrk1BIl0IGC9rk=";
   };
 
   nativeBuildInputs = [ cmake ];

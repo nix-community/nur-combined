@@ -6,13 +6,13 @@
 }:
 buildNpmPackage (finalAttrs: {
   pname = "paseo";
-  version = "0.6.1";
+  version = "0.20.0";
 
   src = fetchFromGitHub {
     owner = "getpaseo";
     repo = "paseo";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-NrRSz1oYmN/8KNQjZdFJ/2GxMYB+/6RUPregqkjsCSI=";
+    hash = "sha256-RwDGdPoYWd21BT695tMetTdcFWNi1UURVsQzaNvMu2Q=";
   };
 
   # The monorepo lockfile includes Electron although the daemon/CLI does not.
@@ -20,7 +20,7 @@ buildNpmPackage (finalAttrs: {
   npm_config_ignore_scripts = true;
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-XcFInRQCGZp1KsaxAStcTBv9i6Xx74C1NrcbQQPxqPY=";
+  npmDepsHash = "sha256-hVNAZdg8CiACah7oMiP5OKad+7WF3jG5TWoy3gkmDSI=";
   npmBuildScript = "build:server";
 
   preBuild = ''
@@ -33,7 +33,7 @@ buildNpmPackage (finalAttrs: {
 
     npm prune --omit=dev
     install -d "$out/lib/paseo" "$out/bin"
-    cp -r node_modules packages "$out/lib/paseo/"
+    cp -r node_modules packages plugins "$out/lib/paseo/"
     makeWrapper "${nodejs}/bin/node" "$out/bin/paseo" \
       --add-flags "--disable-warning=DEP0040 $out/lib/paseo/packages/cli/bin/paseo"
 

@@ -4,13 +4,13 @@
 
 stdenv.mkDerivation rec {
   pname = "xad";
-  version = "2.1.0";
+  version = "2.3.0";
 
   src = fetchFromGitHub {
     owner = "auto-differentiation";
     repo = "xad";
     rev = "v${version}";
-    hash = "sha256-hisxhKxSQDzNqz/BRpoZtnTunRTk/W9iSWtmoZDZ8YM=";
+    hash = "sha256-dsDQsWB4leKG97QNTFXrYRTHnD5F33eADZWYXEW1qYk=";
   };
 
   nativeBuildInputs = [ cmake ];

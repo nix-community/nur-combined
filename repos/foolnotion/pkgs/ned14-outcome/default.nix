@@ -4,7 +4,7 @@
 
 stdenv.mkDerivation rec {
   pname = "ned14-outcome";
-  version = "2.2.15";
+  version = "all_tests_passed_3449c008e53393da9bf7ac58987aa1e6cfb21a57";
 
   src = fetchFromGitHub {
     owner = "ned14";

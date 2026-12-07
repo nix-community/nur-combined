@@ -3,13 +3,13 @@
 }:
 stdenv.mkDerivation rec {
   name = "copacabana";
-  version = "0.0~git20260406.da2a51f";
+  version = "9.0.0";
 
   src = fetchFromGitHub {
     owner = "jfalcou";
     repo = "copacabana";
-    rev = "da2a51f4ab30e76c2cc7d8601e85f7eaed8832b4";
-    hash = "sha256-EuMBkFOIFEJUwRVWnopIe95wCmHO3i3Qy8gMd1r8bWY=";
+    rev = "v${version}";
+    hash = "sha256-XHHFPFEahNdz1/qBJbFtRQbWK39pV6IDu2BDYBWzdXM=";
   };
 
   installPhase = ''

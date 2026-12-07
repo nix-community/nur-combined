@@ -4,13 +4,13 @@
 
 stdenv.mkDerivation rec {
   pname = "seq";
-  version = "2.0";
+  version = "2.3";
 
   src = fetchFromGitHub {
     owner = "Thermadiag";
     repo = "seq";
     rev = "v${version}";
-    sha256 = "sha256-42srgHQY7A74iw1Rsn88cxAxa5QlZWPGis+xJswp6RI=";
+    sha256 = "sha256-K7JSq6PgKoMwl8RtqGipKkh71Ubvh2lf6bYIdGP2tq8=";
   };
 
   nativeBuildInputs = [ cmake ];

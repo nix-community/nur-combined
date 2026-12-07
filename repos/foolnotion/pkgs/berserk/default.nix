@@ -1,15 +1,15 @@
-{ lib, stdenv, fetchurl, fetchFromGitHub 
+{ lib, stdenv, fetchurl, fetchFromGitHub, llvmPackages_latest
 , nix-update-script
 }:
 
 let
-  version = "13";
-  nnueFile = "berserk-d43206fe90e4.nn";
-  nnueVersion = "13";
+  version = "14";
+  nnueFile = "berserk-9b84c340af7e.nn";
+  nnueVersion = "14";
   nnue = fetchurl {
     name = nnueFile;
     url = "https://github.com/jhonnold/berserk/releases/download/${nnueVersion}/${nnueFile}";
-    hash = "sha256-1DIG/pDk1HFoFMfnnifwBgsN+DlTnshA7uWk74oxM90=";
+    hash = "sha256-m4TDQK9+RfbgfwBGI1zLMn9K4IQMjuLEuXuZEh5cUIQ=";
   };
 in stdenv.mkDerivation rec {
   pname = "berserk";
@@ -19,8 +19,10 @@ in stdenv.mkDerivation rec {
     owner = "jhonnold";
     repo = "berserk";
     rev = "refs/tags/${version}";
-    hash = "sha256-5X58u9RyBmm7l6nft3hTIajwNKVWrlPFO7IMtSdcbPM=";
+    hash = "sha256-UxgKCXNV8NqFlciPKhParq7OwufxeQEUvy0Vz7llI/U=";
   };
+
+  nativeBuildInputs = [ llvmPackages_latest.llvm ];
 
   preConfigure = ''
     cd src

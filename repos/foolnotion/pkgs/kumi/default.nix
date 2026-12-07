@@ -4,13 +4,13 @@
 
 stdenv.mkDerivation rec {
   pname = "kumi";
-  version = "4.0";
+  version = "5.0.0";
 
   src = fetchFromGitHub {
     owner = "jfalcou";
     repo = "kumi";
     rev = "v${version}";
-    hash = "sha256-AEXbeeSMmB96sEo7UgSAb9aDfUZhARj8E3eOSARO+Uc=";
+    hash = "sha256-t6gjOHdA5wskyzgNkGoDl7CSqvlFwmj4l0Zm3EKv2m4=";
   };
 
   nativeBuildInputs = [ cmake cpm-cmake ];

@@ -4,7 +4,7 @@
 
 stdenv.mkDerivation rec {
   pname = "eve";
-  version = "unstable-2026-10-13";
+  version = "2023.02.15";
 
   src = fetchFromGitHub {
     owner = "jfalcou";

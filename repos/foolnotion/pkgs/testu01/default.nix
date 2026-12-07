@@ -11,8 +11,15 @@ stdenv.mkDerivation rec {
   buildInputs = [ ];
   configureFlags = [ ];
 
+  postPatch = ''
+    substituteInPlace testu01/ucryptoIS.c \
+      --replace-fail 'static void randinit(/*_ randctx *r, word flag _*/);' 'static void randinit(randctx *ctx, word flag);' \
+      --replace-fail 'static void isaac(/*_ randctx *r _*/);' 'static void isaac(randctx *ctx);' \
+      --replace-fail $'static void     isaac(ctx)\nrandctx *ctx;' 'static void isaac(randctx *ctx)' \
+      --replace-fail $'static void randinit(ctx, flag)\nrandctx *ctx;\nword     flag;' 'static void randinit(randctx *ctx, word flag)'
+  '';
+
   meta = with lib; {
-    broken = true;
     description = "Empirical Statistical Testing of Uniform Random Number Generators";
     license = licenses.gpl3;
     homepage = "http://simul.iro.umontreal.ca/testu01/tu01.html";

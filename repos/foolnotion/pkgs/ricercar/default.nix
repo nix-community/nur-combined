@@ -11,6 +11,7 @@
   patchelf,
   pkg-config,
   rustPlatform,
+  sqlite,
   stdenv,
   wayland,
 }:
@@ -50,6 +51,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     libxcursor
     libxi
     libxkbcommon
+    sqlite
     wayland
   ];
 

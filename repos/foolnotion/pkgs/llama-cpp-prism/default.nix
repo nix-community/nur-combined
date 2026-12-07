@@ -32,7 +32,7 @@ stdenv.mkDerivation (finalAttrs: {
   # Tracks the `prism` branch HEAD, not a stable release - bump `rev` by hand
   # (`git ls-remote https://github.com/PrismML-Eng/llama.cpp.git prism`) and
   # update `hash` from the fetcher's mismatch error.
-  version = "unstable-2026-07-15";
+  version = "prism-b12303-ba8becb";
 
   outputs = [
     "out"
