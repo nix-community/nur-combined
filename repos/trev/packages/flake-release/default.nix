@@ -11,14 +11,14 @@
 
 buildGoModule (final: {
   pname = "flake-release";
-  version = "0.51.1";
+  version = "0.52.0";
 
   src = fetchFromGitea {
     domain = "trev.zip";
     owner = "llc";
     repo = "flake-release";
     rev = "v${final.version}";
-    hash = "sha256-WzncDN1EbxfTy3xRQ+OOQiG8iIRfA9fXbO5Zdp1yA08=";
+    hash = "sha256-DTSV712YxRarrK41QJse0OyJ/+nvI5Fkn+TmmdKnJt0=";
   };
 
   vendorHash = "sha256-uNdl9ABkX/4wBWEGEJBjqY+tqjrpOZc0EmzLuIfrLIs=";
