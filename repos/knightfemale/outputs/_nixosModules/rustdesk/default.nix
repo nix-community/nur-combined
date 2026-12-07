@@ -11,7 +11,8 @@ let
   # The root `--service` starts the user server through `run_as_user`, i.e.
   # by executing the real binary again instead of going through the package
   # wrapper, so the GStreamer plugin paths have to reach that process via the
-  # PAM session environment.
+  # PAM session environment. `GST_PLUGIN_PATH` is additive, so plugins that
+  # other packages install keep loading.
   gstreamerPluginPath = lib.makeSearchPath "lib/gstreamer-1.0" [
     pkgs.pipewire
     pkgs.gst_all_1.gst-plugins-base
@@ -20,7 +21,7 @@ let
 in
 {
   options.programs.rustdesk = {
-    enable = lib.mkEnableOption "RustDesk, a remote desktop host";
+    enable = lib.mkEnableOption "the RustDesk remote desktop host";
 
     package = lib.mkPackageOption pkgs "rustdesk-flutter" {
       example = "pkgs.rustdesk";
@@ -35,6 +36,9 @@ in
       default = true;
       description = ''
         Whether to enable uinput for remote keyboard and mouse input.
+
+        The root service creates the virtual input devices, so this only loads
+        the kernel module and creates the device node.
       '';
     };
 
@@ -54,7 +58,7 @@ in
     hardware.uinput.enable = lib.mkIf cfg.uinput.enable true;
 
     environment.sessionVariables = lib.mkIf cfg.gstreamer.enable {
-      GST_PLUGIN_SYSTEM_PATH_1_0 = lib.mkDefault gstreamerPluginPath;
+      GST_PLUGIN_PATH = lib.mkDefault gstreamerPluginPath;
     };
 
     systemd.services.rustdesk = {
