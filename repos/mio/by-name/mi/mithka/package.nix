@@ -156,7 +156,7 @@ let
       inherit version;
       src = "${src}/${packageRoot}";
 
-      nativeBuildInputs = [ xz ];
+      nativeBuildInputs = lib.optionals isLinux [ xz ];
 
       passthru = (src.passthru or { }) // {
         packageRoot = ".";
@@ -165,7 +165,8 @@ let
       installPhase = ''
         runHook preInstall
         cp -R . "$out"
-
+      ''
+      + lib.optionalString isLinux ''
         # fvp's CMake downloads this SDK at build time. Bake the verified
         # archive's contents and its expected digest into the source so the
         # sandboxed build takes the no-download path. The macro resolves
@@ -174,6 +175,8 @@ let
         tar -xf ${mdkArchive} -C "$out/linux"
         echo ${mdkSha256} > "$out/linux/mdk-sdk/.fvp-archive-sha256"
         cp ${mdkArchive} "$out/linux/${mdkArchiveName}"
+      ''
+      + ''
         runHook postInstall
       '';
     };
