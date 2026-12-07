@@ -627,11 +627,11 @@
         "openbsd-updates": "openbsd-updates"
       },
       "locked": {
-        "lastModified": 1796535166,
-        "narHash": "sha256-N+XW08NAF5T0e5xZiAGZIzqmrDoqOh9W+2TCstjUtJ8=",
+        "lastModified": 1796679840,
+        "narHash": "sha256-4MjULD9ys/Y5ZnnqMHFEL7mdySL1gzySNPoXHg6GPzQ=",
         "owner": "iamanaws",
         "repo": "nixports",
-        "rev": "bda1157c3c041ce3600c23c0f7b005d9e994029b",
+        "rev": "8fbc89f971fdc5214b5490d040dd1d196c303193",
         "type": "github"
       },
       "original": {

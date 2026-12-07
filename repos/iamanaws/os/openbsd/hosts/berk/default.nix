@@ -13,6 +13,12 @@
     modules.ssh.server
   ];
   console.keyMap = "la";
+
+  nix.settings = {
+    substituters = [ "https://nixports.cachix.org" ];
+    trusted-public-keys = [ "nixports.cachix.org-1:/2aZhBpQi9ciwElLQ0qAeyDNV/Y09qY2rL6LrNIQKm4=" ];
+  };
+
   programs.ksh.interactiveShellInit = ''
     set -A complete_doas_1
     _path="$PATH:" _seen=/ _i=0
