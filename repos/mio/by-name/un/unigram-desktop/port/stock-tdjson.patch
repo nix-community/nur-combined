@@ -1,31 +1,8 @@
---- a/Telegram/Td/ClientJson.cs
-+++ b/Telegram/Td/ClientJson.cs
-@@ -92,6 +92,11 @@
- 
-         public static ReadOnlySpan<byte> ToJson(ArrayPoolBufferWriter buffer, Function obj)
-         {
-+            return ToJson(buffer, obj, 0);
-+        }
-+
-+        public static ReadOnlySpan<byte> ToJson(ArrayPoolBufferWriter buffer, Function obj, long extra)
-+        {
-             var scratch = _scratch;
-             if (scratch == null)
-             {
-@@ -105,6 +110,10 @@
-             var writer = scratch.Writer;
-             writer.WriteStartObject();
-             obj.ToJson(writer);
-+            if (extra != 0)
-+            {
-+                writer.WriteNumber("@extra", extra);
-+            }
-             writer.WriteEndObject();
-             writer.Flush();
-             writer.Reset(scratch.Buffer);
+diff --git a/Telegram/Td/Client.cs b/Telegram/Td/Client.cs
+index eabd019..ae2e471 100644
 --- a/Telegram/Td/Client.cs
 +++ b/Telegram/Td/Client.cs
-@@ -58,7 +58,7 @@
+@@ -59,7 +59,7 @@ namespace Telegram.Td
  
          [LibraryImport("tdjson.dll")]
          [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -34,7 +11,7 @@
  
          [LibraryImport("tdjson.dll")]
          [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-@@ -66,7 +66,7 @@
+@@ -67,7 +67,7 @@ namespace Telegram.Td
  
          [LibraryImport("tdjson.dll")]
          [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -43,25 +20,25 @@
  #else
          [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
          public delegate void TdLogMessageCallback(int verbosity_level, IntPtr message);
-@@ -81,7 +81,7 @@
+@@ -82,7 +82,7 @@ namespace Telegram.Td
  
-         [SuppressUnmanagedCodeSecurity]
+         [System.Security.SuppressUnmanagedCodeSecurity]
          [DllImport("tdjson.dll", CallingConvention = CallingConvention.Cdecl)]
 -        private static extern unsafe void td_send(int client_id, long request_id, byte* request);
 +        private static extern unsafe void td_send(int client_id, byte* request);
  
-         [SuppressUnmanagedCodeSecurity]
+         [System.Security.SuppressUnmanagedCodeSecurity]
          [DllImport("tdjson.dll", CallingConvention = CallingConvention.Cdecl)]
-@@ -89,7 +89,7 @@
+@@ -90,7 +90,7 @@ namespace Telegram.Td
  
-         [SuppressUnmanagedCodeSecurity]
+         [System.Security.SuppressUnmanagedCodeSecurity]
          [DllImport("tdjson.dll", CallingConvention = CallingConvention.Cdecl)]
 -        private static extern unsafe byte* td_receive(double timeout, out int client_id, out long request_id);
 +        private static extern unsafe byte* td_receive(double timeout);
  #endif
  
          private static long _currentRequestId = 0;
-@@ -127,10 +127,10 @@
+@@ -160,10 +160,10 @@ namespace Telegram.Td
                  _writer.Rent();
              }
  
@@ -74,7 +51,7 @@
              }
  
              _writer.Reset();
-@@ -254,12 +254,21 @@
+@@ -309,12 +309,21 @@ namespace Telegram.Td
              clientId = 0;
              requestId = 0;
  
@@ -97,7 +74,7 @@
              _updateHandlers.TryGetValue(clientId, out ClientResultHandler handler);
  
  #if TD_POINTER_PARSER
-@@ -271,14 +280,6 @@
+@@ -326,14 +335,6 @@ namespace Telegram.Td
              TdThroughput.Record(started, ptr);
              return update;
  #else
@@ -112,7 +89,7 @@
              if (_buffer.Length < length)
              {
                  Array.Resize(ref _buffer, length);
-@@ -299,6 +300,32 @@
+@@ -354,6 +355,32 @@ namespace Telegram.Td
  #endif
          }
  
@@ -145,3 +122,30 @@
          private static readonly object _logMutex = new();
          private static LogMessageCallback? _logMessageCallback;
  
+diff --git a/Telegram/Td/ClientJson.cs b/Telegram/Td/ClientJson.cs
+index 9583f0d..a014c4f 100644
+--- a/Telegram/Td/ClientJson.cs
++++ b/Telegram/Td/ClientJson.cs
+@@ -91,6 +91,11 @@ namespace Telegram.Td.Api
+         private static JsonScratch? _scratch;
+ 
+         public static ReadOnlySpan<byte> ToJson(ArrayPoolBufferWriter buffer, Function obj)
++        {
++            return ToJson(buffer, obj, 0);
++        }
++
++        public static ReadOnlySpan<byte> ToJson(ArrayPoolBufferWriter buffer, Function obj, long extra)
+         {
+             var scratch = _scratch;
+             if (scratch == null)
+@@ -105,6 +110,10 @@ namespace Telegram.Td.Api
+             var writer = scratch.Writer;
+             writer.WriteStartObject();
+             obj.ToJson(writer);
++            if (extra != 0)
++            {
++                writer.WriteNumber("@extra", extra);
++            }
+             writer.WriteEndObject();
+             writer.Flush();
+             writer.Reset(scratch.Buffer);

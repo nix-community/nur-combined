@@ -1,0 +1,277 @@
+--- a/Modules/Sources/AppFeature/AppDelegate.swift
++++ b/Modules/Sources/AppFeature/AppDelegate.swift
+@@ -41,7 +41,6 @@
+             .preferences
+             .currentAppearance
+     }
+-    private lazy var updateCheckScheduler = UpdateCheckScheduler.live()
+     private var desktopPetController: DesktopPetController?
+     private var desktopPetSkinTask: Task<Void, Never>?
+     private var desktopPetPomodoroRefreshTask: Task<Void, Never>?
+@@ -138,8 +137,6 @@
+             }
+         }
+ 
+-        // Checks on launch and hourly; each check respects the "Check Updates on Launch" preference.
+-        updateCheckScheduler.start()
+         // Workaround for issue [#147](https://github.com/jacklandrin/OnlySwitch/issues/147)
+         NSApp.setActivationPolicy(.accessory)
+ 
+@@ -364,10 +361,6 @@
+         controller.setPomodoroState(state)
+     }
+ 
+-    func checkUpdate() {
+-        Updater.checkForUpdates()
+-    }
+-
+     @MainActor
+     private func registerShortcut() {
+         KeyboardShortcuts.onKeyDown(for: .invokePopoverShortcutsName) {
+--- a/Modules/Sources/AppFeature/Features/Settings/General/GeneralVM.swift
++++ b/Modules/Sources/AppFeature/Features/Settings/General/GeneralVM.swift
+@@ -179,28 +179,6 @@
+         formatter.countStyle = .file
+         guard let byteCount = formatter.string(for: wallpaperCacheSize + backNoisesCacheSize) else { return }
+         model.cacheSize = byteCount
+-    }
+-
+-    func checkUpdate() {
+-        guard !model.showProgress else { return }
+-        model.showProgress = true
+-        Task {
+-            let result = await Updater.shared.probeForUpdate()
+-            model.showProgress = false
+-            switch result {
+-            case let .available(update):
+-                model.newestVersion = update.displayText
+-                model.isTheNewestVersion = false
+-            case .upToDate:
+-                model.newestVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+-                model.isTheNewestVersion = true
+-            case .busy, .failed:
+-                break
+-            }
+-            // A user-initiated Sparkle check also offers builds the user skipped earlier
+-            // and reports errors, which the silent probe does not.
+-            Updater.shared.showUpdateWindow()
+-        }
+     }
+ }
+ 
+--- a/Modules/Sources/AppFeature/Features/Settings/General/GeneralView.swift
++++ b/Modules/Sources/AppFeature/Features/Settings/General/GeneralView.swift
+@@ -106,36 +106,6 @@
+                 Text("Menu".localized())
+             }
+             
+-            // MARK: - Updates Section
+-            Section {
+-                HStack {
+-                    Button("Check For Update...".localized()) {
+-                        generalVM.checkUpdate()
+-                    }
+-                    
+-                    Spacer()
+-                    
+-                    if !generalVM.newestVersion.isEmpty {
+-                        if generalVM.isTheNewestVersion {
+-                            Text("You’re up to date!".localized())
+-                                .foregroundColor(.green)
+-                        } else {
+-                            Text("The latest version is v%@".localizeWithFormat(arguments: generalVM.newestVersion))
+-                                .foregroundColor(.red)
+-                        }
+-                    }
+-                    
+-                    ProgressView()
+-                        .progressViewStyle(.circular)
+-                        .controlSize(.small)
+-                        .isHidden(!generalVM.showProgress, remove: true)
+-                }
+-                
+-                Toggle("Check Updates on Launch".localized(), isOn: $generalVM.checkIfUpdateOnlaunch)
+-            } header: {
+-                Text("Updates".localized())
+-            }
+-            
+             // MARK: - Cache Section
+             Section {
+                 VStack(alignment: .leading, spacing: 8) {
+--- a/Modules/Sources/AppFeature/Model/Preferences.swift
++++ b/Modules/Sources/AppFeature/Model/Preferences.swift
+@@ -331,6 +331,6 @@
+     @UserDefaultValue(key: UserDefaults.Key.keyLightBrightness, defaultValue: 1.0)
+     var keyLightBrightness: Float
+ 
+-    @UserDefaultValue(key: UserDefaults.Key.checkUpdateOnLaunch, defaultValue: true)
++    @UserDefaultValue(key: UserDefaults.Key.checkUpdateOnLaunch, defaultValue: false)
+     var checkUpdateOnLaunch: Bool
+ }
+--- a/Modules/Sources/AppFeature/OnlySwitchApp.swift
++++ b/Modules/Sources/AppFeature/OnlySwitchApp.swift
+@@ -113,13 +113,6 @@
+                 })
+             }
+             SidebarCommands()
+-            CommandGroup(after: .appSettings) {
+-                Button(action: {
+-                    appDelegate.checkUpdate()
+-                }, label: {
+-                    Text("Check For Update...")
+-                })
+-            }
+             CommandGroup(replacing: .newItem) {
+ 
+             }
+--- a/Modules/Sources/AppFeature/Utilities/Updater.swift
++++ b/Modules/Sources/AppFeature/Utilities/Updater.swift
+@@ -5,12 +5,7 @@
+ //  Created by Jacklandrin on 2023/10/12.
+ //
+ 
+-import AppKit
+-import Extensions
+-import OSLog
+-import Sparkle
+-
+-/// A newer build published in the Sparkle appcast.
++/// A newer build published in the appcast.
+ struct AvailableUpdate: Equatable, Sendable {
+     /// The appcast `sparkle:version`, which is the app's build number (`CFBundleVersion`).
+     let build: String
+@@ -25,114 +20,22 @@
+ enum UpdateProbeResult: Equatable, Sendable {
+     case available(AvailableUpdate)
+     case upToDate
+-    /// Another Sparkle session (for example the update window) is already running.
+     case busy
+     case failed
+ }
+ 
+-/// Wraps Sparkle. Sparkle compares the appcast `sparkle:version` with the bundle's
+-/// `CFBundleVersion`, so updates are detected by build number rather than marketing version.
++/// Updates are managed by Nix; in-app update checking is disabled.
+ @MainActor
+ final class Updater {
+     static let shared = Updater()
+ 
+-    private let delegate = UpdaterDelegate()
+-    private let updaterController: SPUStandardUpdaterController
+-    private var probeContinuations: [CheckedContinuation<UpdateProbeResult, Never>] = []
+-    private var probeTimeoutTask: Task<Void, Never>?
+-    private var showWindowAfterProbe = false
++    private init() {}
+ 
+-    /// Safety net in case Sparkle never reports the end of a probe.
+-    private static let probeTimeout: Duration = .seconds(60)
++    nonisolated static func checkForUpdates() {}
+ 
+-    private init() {
+-        updaterController = SPUStandardUpdaterController(
+-            startingUpdater: true,
+-            updaterDelegate: delegate,
+-            userDriverDelegate: nil
+-        )
+-        delegate.onProbeFinished = { [weak self] result in
+-            self?.finishProbe(with: result)
+-        }
+-    }
++    func showUpdateWindow() {}
+ 
+-    /// Shows Sparkle's update window in front of other apps.
+-    nonisolated static func checkForUpdates() {
+-        Task { @MainActor in
+-            shared.showUpdateWindow()
+-        }
+-    }
+-
+-    func showUpdateWindow() {
+-        // Sparkle ignores `checkForUpdates` while a probe session runs; show it once the probe ends.
+-        guard probeContinuations.isEmpty else {
+-            showWindowAfterProbe = true
+-            return
+-        }
+-        NSApp.activate(ignoringOtherApps: true)
+-        updaterController.checkForUpdates(nil)
+-    }
+-
+-    /// Silently checks the appcast without showing any UI. Skipped builds are not reported.
+     func probeForUpdate() async -> UpdateProbeResult {
+-        let updater = updaterController.updater
+-        if probeContinuations.isEmpty {
+-            // Sparkle silently ignores the request when the updater failed to start or is busy.
+-            guard updater.canCheckForUpdates else {
+-                return updater.sessionInProgress ? .busy : .failed
+-            }
+-        }
+-        return await withCheckedContinuation { continuation in
+-            probeContinuations.append(continuation)
+-            guard probeContinuations.count == 1 else { return }
+-            updater.checkForUpdateInformation()
+-            probeTimeoutTask = Task { [weak self] in
+-                try? await Task.sleep(for: Self.probeTimeout)
+-                guard !Task.isCancelled else { return }
+-                Logger.app.error("Update check timed out")
+-                self?.finishProbe(with: .failed)
+-            }
+-        }
++        .upToDate
+     }
+-
+-    private func finishProbe(with result: UpdateProbeResult) {
+-        probeTimeoutTask?.cancel()
+-        probeTimeoutTask = nil
+-        let continuations = probeContinuations
+-        probeContinuations.removeAll()
+-        continuations.forEach { $0.resume(returning: result) }
+-
+-        guard showWindowAfterProbe else { return }
+-        showWindowAfterProbe = false
+-        // Let Sparkle finish tearing down the probe session first.
+-        DispatchQueue.main.async { [weak self] in
+-            self?.showUpdateWindow()
+-        }
+-    }
+ }
+-
+-@MainActor
+-private final class UpdaterDelegate: NSObject, SPUUpdaterDelegate {
+-    var onProbeFinished: ((UpdateProbeResult) -> Void)?
+-    private var foundUpdate: AvailableUpdate?
+-
+-    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+-        foundUpdate = AvailableUpdate(build: item.versionString, displayVersion: item.displayVersionString)
+-    }
+-
+-    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+-        let found = foundUpdate
+-        foundUpdate = nil
+-        guard updateCheck == .updateInformation else { return }
+-
+-        if let found {
+-            onProbeFinished?(.available(found))
+-        } else if let error = error as NSError?,
+-                  !(error.domain == SUSparkleErrorDomain && error.code == Int(SUError.noUpdateError.rawValue)) {
+-            Logger.app.error("Update check failed: \(error.localizedDescription)")
+-            onProbeFinished?(.failed)
+-        } else {
+-            onProbeFinished?(.upToDate)
+-        }
+-    }
+-}
+--- a/OnlySwitch/Info.plist
++++ b/OnlySwitch/Info.plist
+@@ -40,12 +40,6 @@
+ 	</array>
+ 	<key>NSUserNotificationsUsageDescription</key>
+ 	<string>Only Switch requests Notifications usage to show radio status</string>
+-	<key>SUEnableAutomaticChecks</key>
+-	<false/>
+-	<key>SUFeedURL</key>
+-	<string>https://jacklandrin.github.io/appcast.xml</string>
+-	<key>SUPublicEDKey</key>
+-	<string>Ll+N1OnVoDSSIkTK9xTfwNyqFt2Z9J56zS/U1W7f2B4=</string>
+ 	<key>UTExportedTypeDeclarations</key>
+ 	<array>
+ 		<dict>

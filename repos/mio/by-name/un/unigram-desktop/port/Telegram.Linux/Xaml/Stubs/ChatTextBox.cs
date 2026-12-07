@@ -66,27 +66,6 @@ namespace Telegram.Controls.Chats
 
         public new event TypedEventHandler<RichEditBox, RichEditBoxTextChangingEventArgs> TextChanging;
 
-        public void SetText(string text, IList<TextEntity> entities = null)
-        {
-            var value = text ?? string.Empty;
-
-            // Same trap as DialogViewModel.SetText: Uno's Text coerce callback drops everything
-            // after the first line while AcceptsReturn is false. ChatTextBoxSend lowers it again
-            // once the box is empty.
-            if (value.Length > 0 && (value.IndexOf('\n') >= 0 || value.IndexOf('\r') >= 0))
-            {
-                AcceptsReturn = true;
-            }
-
-            Text = value;
-            SelectionStart = Text.Length;
-        }
-
-        public FormattedText GetFormattedText()
-        {
-            return new FormattedText(Text, Array.Empty<TextEntity>());
-        }
-
         // Send() and Schedule() are NOT here any more: sending is no longer out of scope, so it
         // lives in its own file, Telegram.Linux/Xaml/ChatTextBoxSend.cs, along with the Enter /
         // Shift+Enter handling and the TextChanging bridge that drives the blue button.

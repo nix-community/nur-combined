@@ -2,7 +2,6 @@
   lib,
   stdenvNoCC,
   fetchFromGitHub,
-  fetchzip,
   writableTmpDirAsHomeHook,
   writeShellApplication,
   python3,
@@ -18,92 +17,10 @@ let
   xcodeSandbox = import ../../../shared/xcode-sandbox.nix;
 
   arch = stdenvNoCC.hostPlatform.darwinArch;
-  sparkleVersion = "2.10.0";
-
-  sparkleSrc = fetchzip {
-    pname = "sparkle";
-    version = sparkleVersion;
-    url = "https://github.com/sparkle-project/Sparkle/archive/refs/tags/${sparkleVersion}.tar.gz";
-    hash = "sha256-8AWJAue55l+sie0hQ+isH/LYxd9fxBKbGAq15gxn6Dg=";
-  };
-
-  sparklePackageSwift = builtins.toFile "Package.swift" ''
-    // swift-tools-version:5.5
-    import PackageDescription
-
-    let package = Package(
-        name: "Sparkle",
-        platforms: [.macOS(.v12)],
-        products: [
-            .library(name: "Sparkle", targets: ["Sparkle"])
-        ],
-        targets: [
-            .binaryTarget(name: "Sparkle", path: "Sparkle.xcframework")
-        ]
-    )
-  '';
-
-  # OnlySwitch's manifest uses Sparkle as an SPM binary target. Build the
-  # framework from the tagged Sparkle source and expose it as a local package
-  # instead of accepting the prebuilt xcframework from the release archive.
-  sparkle = stdenvNoCC.mkDerivation {
-    pname = "sparkle";
-    version = sparkleVersion;
-
-    src = sparkleSrc;
-
-    patches = [ ./sparkle-remove-cli-package.patch ];
-
-    nativeBuildInputs = [ writableTmpDirAsHomeHook ];
-
-    sandboxProfile = xcodeSandbox.withMetalToolchain;
-
-    dontFixup = true;
-
-    buildPhase = ''
-      runHook preBuild
-
-      ${xcodeSandbox.envWithPath}
-
-      /usr/bin/xcodebuild -quiet \
-        -project Sparkle.xcodeproj \
-        -target Sparkle \
-        -configuration Release \
-        SYMROOT="$PWD/build" \
-        OBJROOT="$PWD/obj" \
-        ARCHS=${arch} \
-        ONLY_ACTIVE_ARCH=NO \
-        CODE_SIGNING_ALLOWED=NO \
-        CODE_SIGNING_REQUIRED=NO \
-        CODE_SIGN_IDENTITY="" \
-        ENABLE_USER_SCRIPT_SANDBOXING=NO \
-        -disableAutomaticPackageResolution \
-        build
-
-      rm -rf Sparkle.xcframework
-      /usr/bin/xcodebuild -create-xcframework \
-        -framework "$PWD/build/Release/Sparkle.framework" \
-        -output "$PWD/Sparkle.xcframework"
-
-      runHook postBuild
-    '';
-
-    installPhase = ''
-      runHook preInstall
-
-      mkdir -p "$out"
-      cp -a Sparkle.xcframework "$out/"
-
-      runHook postInstall
-    '';
-  };
 
   prepareSource = ''
     patch -p1 < ${./persistence-local-fallback.patch}
-
-    mkdir -p Modules/Vendor/Sparkle
-    cp ${sparklePackageSwift} Modules/Vendor/Sparkle/Package.swift
-    cp -a ${sparkle}/Sparkle.xcframework Modules/Vendor/Sparkle/
+    patch -p1 < ${./remove-update-checker.patch}
 
     ${python3}/bin/python3 - <<'PY'
     import re
@@ -114,13 +31,21 @@ let
     manifest = root / "Modules/Package.swift"
     text = manifest.read_text()
     text, count = re.subn(
-        r'\.package\(url: "https://github\.com/sparkle-project/Sparkle", (?:exact|from): "[^"]+"\)',
-        '.package(path: "Vendor/Sparkle")',
+        r'\n[ \t]*\.package\(url: "https://github\.com/sparkle-project/Sparkle", (?:exact|from): "[^"]+"\),?',
+        "",
         text,
         count=1,
     )
     if count != 1:
         raise SystemExit("error: Sparkle dependency not found in Modules/Package.swift")
+    text, count = re.subn(
+        r'\n[ \t]*\.product\(name: "Sparkle", package: "Sparkle"\),?',
+        "",
+        text,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit("error: Sparkle product not found in Modules/Package.swift")
     manifest.write_text(text)
 
     project = root / "OnlySwitch.xcodeproj/project.xcproj"
@@ -133,6 +58,14 @@ let
     )
     if count != 1:
         raise SystemExit("error: Sparkle package not found in project.xcproj")
+    text, count = re.subn(
+        r'\n        \}, \{\n          "kind": "script",\n          "name": "Sign Sparkle for Distribution",\n[\s\S]*?\n        \},',
+        '\n        },',
+        text,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit("error: Sign Sparkle build phase not found in project.xcproj")
     project.write_text(text)
 
     for name in [
@@ -171,14 +104,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   sandboxProfile = xcodeSandbox.withMetalToolchain;
 
-  # Preserve the app bundle, widget, helper, and Sparkle framework layout.
+  # Preserve the app bundle, widget, and helper layout.
   dontFixup = true;
 
   postPatch = prepareSource;
 
   passthru = {
-    inherit sparkleVersion;
-
     # Resolve OnlySwitch's SwiftPM graph once with network access, then reuse
     # the checkouts and binary artifacts in the sandboxed app build.
     spmDeps = stdenvNoCC.mkDerivation {
@@ -186,7 +117,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       inherit (finalAttrs) version src;
 
       outputHashMode = "recursive";
-      outputHash = "sha256-Sa98WlVGUXtQp3n/ilwfGQBrIpJdm0rN/8MTslvi7/g=";
+      outputHash = "sha256-KEZAfX/roJcYqatiYCTqcI/3MdIpcY4asuiHv73V344=";
 
       nativeBuildInputs = [
         writableTmpDirAsHomeHook
@@ -252,8 +183,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         PY
 
         substituteInPlace "$out/workspace-state.json" \
-          --replace-fail "$PWD" '@SRC@'
-        substituteInPlace "$out/workspace-state.json" \
           --replace-fail "$out" '@SPM@'
       '';
     };
@@ -284,7 +213,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     cp -a ${finalAttrs.passthru.spmDeps}/. build/swiftpm/
     chmod -R u+w build/swiftpm
     substituteInPlace build/swiftpm/workspace-state.json \
-      --replace-fail '@SRC@' "$PWD" \
       --replace-fail '@SPM@' "$PWD/build/swiftpm"
 
     env PATH="$DEVELOPER_DIR/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH" \
@@ -337,7 +265,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     test -x "$app/Contents/MacOS/OnlySwitch"
     test -x "$app/Contents/MacOS/OnlySwitchPrivilegedHelper"
     test -d "$app/Contents/PlugIns/OnlyWidgetExtension.appex"
-    test -d "$app/Contents/Frameworks/Sparkle.framework"
+    test ! -e "$app/Contents/Frameworks/Sparkle.framework"
+    ! /usr/bin/otool -L "$app/Contents/MacOS/OnlySwitch" | grep -q Sparkle
+    ! /usr/libexec/PlistBuddy -c 'Print :SUEnableAutomaticChecks' "$app/Contents/Info.plist" >/dev/null 2>&1
+    ! /usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$app/Contents/Info.plist" >/dev/null 2>&1
+    ! /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app/Contents/Info.plist" >/dev/null 2>&1
+    ! /usr/bin/strings "$app/Contents/MacOS/OnlySwitch" | grep -qE 'appcast\.xml|Check For Update\.\.\.|Check Updates on Launch'
     test -f "$app/Contents/Library/LaunchDaemons/com.jacklandrin.OnlySwitch.PrivilegedHelper.plist"
     /usr/bin/plutil -lint "$app/Contents/Info.plist"
 

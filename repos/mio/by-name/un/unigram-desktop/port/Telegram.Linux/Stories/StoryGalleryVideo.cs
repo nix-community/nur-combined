@@ -40,13 +40,11 @@ namespace Telegram.Controls.Stories
     public partial class StoryGalleryVideo : GalleryMedia
     {
         private readonly StoryVideo _video;
-        private readonly FormattedText _caption;
 
         public StoryGalleryVideo(IClientService clientService, StoryVideo video, FormattedText caption)
             : base(clientService)
         {
             _video = video;
-            _caption = caption;
 
             File = video.Video;
 
@@ -58,37 +56,21 @@ namespace Telegram.Controls.Stories
             }
 
             Minithumbnail = video.Minithumbnail;
+
+            // GalleryMedia switched from virtual properties to protected-init properties in 13.3.1;
+            // assign them on the base class so polymorphic GalleryMedia callers (such as
+            // LinuxVideoPlayer.Play) observe the real story metadata instead of defaults.
+            Constraint = video;
+            Caption = caption;
+            IsVideo = true;
+            HasStickers = video.HasStickers;
+            IsLoopingEnabled = video.IsAnimation;
+            Duration = (int)Math.Ceiling(video.Duration);
         }
-
-        /// <summary>
-        /// What the aspect-ratio helpers measure against. <see cref="StoryVideo"/> has Width and
-        /// Height, which is all Constraint is ever asked for.
-        /// </summary>
-        public object Constraint => _video;
-
-        public FormattedText Caption => _caption;
-
-        public bool IsVideo => true;
-
-        public bool HasStickers => _video.HasStickers;
 
         // IsStreamable is not overridden: GalleryMedia already defaults it to true, and a story is
         // streamed from the first byte -- TDLib hands out a preload prefix precisely so the viewer
         // can start before the file is complete.
-
-        /// <summary>
-        /// An "animation" story (is_animation, i.e. a muted GIF-like clip) loops the way a GIF does;
-        /// a real video plays once and the viewer moves on. This is the property LinuxVideoPlayer
-        /// reads in Restart() to decide between rewinding and raising IsPlayingChanged(false).
-        /// </summary>
-        public bool IsLoopingEnabled => _video.IsAnimation;
-
-        /// <summary>
-        /// Seconds. <c>GalleryMedia.Duration</c> is an int and storyVideo.duration is a double, so
-        /// this rounds up: it is used for the streaming heuristics of RemoteFileSource, where
-        /// under-reporting the length is the harmful direction.
-        /// </summary>
-        public int Duration => (int)Math.Ceiling(_video.Duration);
 
         /// <summary>
         /// The exact length, unrounded. The progress bar needs the real number: rounding a 4,2 s
