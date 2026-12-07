@@ -24,10 +24,10 @@
     "rev": "c54d6d4243b0dd0afcb49f2c9836d432da171a2b"
   },
   "3rdparty/fusion/fusion": {
-    "hash": "sha256-YoTko4G6DyO25pbFDA0+wcwKmRdzkmDSMslAD1x0Yv4=",
+    "hash": "sha256-MPwbxYPt2RxeB+VN6K+o/hSfo/i7l7gVKJRm6Z5splw=",
     "owner": "xioTechnologies",
     "repo": "Fusion",
-    "rev": "9325424011892abacc0ce42b8bb1a8ae20264b9b"
+    "rev": "1c688c3e924e22b3173c4475b334a9f2cf48f551"
   },
   "3rdparty/stblib/stb": {
     "hash": "sha256-cgoOF3MO88QIPSC0qEogOGbNsOEx4M33Z9Vtb/1n+2s=",
