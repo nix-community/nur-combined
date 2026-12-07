@@ -31,6 +31,8 @@ in {
       pkgs.yabridge
       pkgs.yabridgectl
       pkgs.wineWow64Packages.stable
+      # `pw-jack <app>` runs JACK apps against PipeWire's JACK libraries
+      config.services.pipewire.package.jack
     ];
 
     environment.variables = let

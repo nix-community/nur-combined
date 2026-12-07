@@ -5,7 +5,7 @@
       type = "github";
       owner = "NixOS";
       repo = "nixpkgs";
-      ref = "nixos-26.05";
+      ref = "nixos-26.11";
     };
 
     nixpkgs-unstable = {
@@ -13,14 +13,6 @@
       owner = "NixOS";
       repo = "nixpkgs";
       ref = "nixos-unstable";
-    };
-
-    noctalia-greeter = {
-      type = "github";
-      owner = "noctalia-dev";
-      repo = "noctalia-greeter";
-      ref = "main";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     agenix = {
@@ -33,7 +25,7 @@
       type = "github";
       owner = "nix-community";
       repo = "home-manager";
-      ref = "release-26.05";
+      ref = "release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -150,7 +142,6 @@
             [
               inputs.nixos-hardware.nixosModules.framework-13-7040-amd
               disko.nixosModules.default
-              inputs.noctalia-greeter.nixosModules.default
               ./talos.nix
             ]
             ++ sharedModules;

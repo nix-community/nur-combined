@@ -16,6 +16,7 @@ in {
 
   config = mkIf cfg.enable {
     home.pointerCursor = {
+      enable = true;
       #package = pkgs.capitaine-cursors;
       #name = "capitaine-cursors";
       #package = pkgs.catppuccin-cursors.frappeDark;
