@@ -1,6 +1,6 @@
 {callPackage}: callPackage ./generic.nix {
-    version = "0.5-rc2-unstable-2026-11-15";
-    rev = "4e63c45b436d372daae9f802bb5efa44232fe151";
-    hash = "sha256-6Nop1ZQ/Z07w/Ro0Ihq5+amgOKSEsbdSrykPJ4FMS7E=";
-    dataHash = "sha256-JpLC/7X8F4A+vHSSI2xgwBIyGazpMM32k2W7YhxdKOU=";
+    version = "0.5-rc2-unstable-2026-12-06";
+    rev = "30b0514c9d451343e23980ba5baef4fd4d7545e9";
+    hash = "sha256-3V+J+j3dkdzHddNWfqu1R8vW81nGOGlY0cRH2L7SZtI=";
+    dataHash = "sha256-vuzD9CVhvVWiJrgMegQ7MiYUKaP4cNGxc4qOk2LlDZ8=";
 }
