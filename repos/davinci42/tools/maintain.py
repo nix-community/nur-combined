@@ -84,23 +84,6 @@ def execute_update(
     if not command:
         raise ValueError("Empty updateScript")
     env = os.environ | info["env"]
-    upstream = info.get("upstream")
-    if not target and not info.get("snapshot") and isinstance(upstream, str):
-        target = run(
-            root,
-            [
-                "gh",
-                "release",
-                "view",
-                "--repo",
-                upstream,
-                "--json",
-                "tagName",
-                "--jq",
-                ".tagName",
-            ],
-            capture=True,
-        ).removeprefix("v")
     is_nix_update = Path(command[0]).name == "nix-update"
     if target:
         env["NUR_TARGET_VERSION"] = target
