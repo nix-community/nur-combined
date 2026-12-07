@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  version = "18.2.1";
-  rev = "v18.2.1";
+  version = "18.2.3";
+  rev = "v18.2.3";
   src = fetchzip {
-    url = "https://codeload.github.com/amzxyz/rime-wanxiang/tar.gz/v18.2.1";
-    hash = "sha256-oglafgPTzNeY8LD6x5iiVO8ii3ZlQtjycECx2MFzrpU=";
+    url = "https://codeload.github.com/amzxyz/rime-wanxiang/tar.gz/v18.2.3";
+    hash = "sha256-2Syu/IhSgz5+FdI6OBM2WqlBxKxamrVIowsfgEwmjqM=";
     extension = "tar.gz";
   };
 in
