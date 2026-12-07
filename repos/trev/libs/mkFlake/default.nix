@@ -21,6 +21,10 @@ let
 
   # Flake output attributes that are not per-system
   globalAttrs = [
+    "darwinConfigurations"
+    "darwinModules"
+    "homeConfigurations"
+    "homeModules"
     "hydraJobs"
     "libs"
     "nixosConfigurations"

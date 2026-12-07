@@ -89,6 +89,17 @@ let
     }
   );
   devShells = devShellsFixture.devShells.x86_64-linux;
+
+  globalAttrsFixture = self.libs.mkFlake (
+    _system: _fixturePkgs: {
+      darwinConfigurations.mac = { };
+      darwinModules.darwin = { };
+      homeConfigurations.home = { };
+      homeModules.module = { };
+      nixosConfigurations.laptop = { };
+    }
+  );
+
   nativeDarwinPackages = fixture.packages.aarch64-darwin;
   target = "arm64-apple-darwin";
 
@@ -184,6 +195,16 @@ pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
     assert !inventory.package_skipped.isFlakeCheck;
     assert !packageChecksDisabledFixture ? checks;
     pkgs.runCommand "mkFlake-package-checks" { } ''
+      touch $out
+    '';
+
+  global-attrs =
+    assert builtins.attrNames globalAttrsFixture.darwinConfigurations == [ "mac" ];
+    assert builtins.attrNames globalAttrsFixture.darwinModules == [ "darwin" ];
+    assert builtins.attrNames globalAttrsFixture.homeConfigurations == [ "home" ];
+    assert builtins.attrNames globalAttrsFixture.homeModules == [ "module" ];
+    assert builtins.attrNames globalAttrsFixture.nixosConfigurations == [ "laptop" ];
+    pkgs.runCommand "mkFlake-global-attrs" { } ''
       touch $out
     '';
 
