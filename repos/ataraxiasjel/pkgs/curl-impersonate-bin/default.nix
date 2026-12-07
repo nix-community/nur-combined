@@ -14,18 +14,18 @@
 # whole BoringSSL/curl superbuild. update.sh follows the latest release.
 stdenv.mkDerivation (finalAttrs: {
   pname = "curl-impersonate-bin";
-  version = "2.4.1";
+  version = "2.4.2";
 
   src = fetchurl (
     if stdenv.hostPlatform.isAarch64 then
       {
         url = "https://github.com/lexiforest/curl-impersonate/releases/download/v${finalAttrs.version}/libcurl-impersonate-v${finalAttrs.version}.aarch64-linux-gnu.tar.gz";
-        hash = "sha256-o01/VICFquaNJE6Gi+I6yJBUf0pRZd23Z85SlvyZ/Sw=";
+        hash = "sha256-AzH1rZFqEH8sovZZfJykvsEmCedEZWigQFHWHl6/PdE=";
       }
     else
       {
         url = "https://github.com/lexiforest/curl-impersonate/releases/download/v${finalAttrs.version}/libcurl-impersonate-v${finalAttrs.version}.x86_64-linux-gnu.tar.gz";
-        hash = "sha256-Acz8cUNikmAABfrm8AttjseiX6gmlGFA2uIeCp5F04Q=";
+        hash = "sha256-Qe8eq/lGJwulUFb14VBc4oco/HNjcabRyIEK1q0sjbo=";
       }
   );
 
