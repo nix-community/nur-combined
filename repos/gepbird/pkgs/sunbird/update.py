@@ -12,8 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-SUNBIRD = "https://sunbird.tools"
-PHOENIX = "https://dl.redeem.saarland/desktop"
+PHOENIX_MANIFEST = "https://update.sunbird.tools/discord.json"
 ASSETS = "https://assets.sunbird.tools"
 LOADER = "libphoenix-linux-x86_64.so"
 SOURCE = f"{ASSETS}/plugins/{LOADER}"
@@ -21,42 +20,45 @@ WAYBACK = "https://web.archive.org"
 CAPTURE = rf"{re.escape(WAYBACK)}/web/(\d{{14}})[a-z_]*/{re.escape(SOURCE)}"
 
 
+def open_sunbird(url, timeout):
+    # Sunbird's hosts reject urllib's default user agent.
+    return urlopen(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=timeout)
+
+
 def update_phoenix(original):
-    with urlopen(SUNBIRD, timeout=30) as response:
-        page = response.read().decode()
-    download = re.search(
-        rf'<a\b[^>]*\bhref=["\']({re.escape(PHOENIX)}/([a-zA-Z0-9]+)/linux-x64\.AppImage)["\'][^>]*>'
-        r'\s*Download Linux x64\s*</a>\s*<code\b[^>]*>\s*([0-9a-f]{64})\s*</code>',
-        page,
-    )
-    if download is None:
-        raise SystemExit("Could not find the Phoenix Linux x64 download and SHA-256 on sunbird.tools.")
-    url, version, checksum = download.groups()
-    appimage_hash = "sha256-" + base64.b64encode(bytes.fromhex(checksum)).decode()
+    with open_sunbird(PHOENIX_MANIFEST, timeout=30) as response:
+        build = json.load(response)["distros"]["linux-x86_64"]
+    url, version, checksum = (build[key] for key in ("url", "version", "sha256"))
+    if not (
+        re.fullmatch(r"https://[a-z]+\.dl2\.discordapp\.net/distro/phoenix/[a-z]+/linux/x64/[0-9.]+/full\.distro", url)
+        and re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version)
+        and re.fullmatch(r"[0-9a-f]{64}", checksum)
+    ):
+        raise SystemExit("Invalid Phoenix Linux x64 build in Sunbird's manifest.")
+    app_hash = "sha256-" + base64.b64encode(bytes.fromhex(checksum)).decode()
 
     version_field = re.search(r'^  version = "([^"]+)";$', original, re.MULTILINE)
-    src_hash = re.search(
+    source = re.search(
         r'  src = fetchurl \{\n'
-        rf'    url = "{re.escape(PHOENIX)}/\$\{{version\}}/linux-x64\.AppImage";\n'
+        r'    url = "([^"]+)";\n'
         r'    hash = "([^"]+)";\n'
         r'  \};',
         original,
     )
-    if version_field is None or src_hash is None:
-        raise SystemExit("Could not find the Phoenix version and source hash in default.nix.")
-    if version == version_field[1] and appimage_hash == src_hash[1]:
-        print("Phoenix AppImage is up to date.")
+    if version_field is None or source is None:
+        raise SystemExit("Could not find the Phoenix version and source in default.nix.")
+    if version == version_field[1] and (url, app_hash) == source.groups():
+        print("Phoenix is up to date.")
         return original
 
-    print(f"Verifying Phoenix AppImage {version}...", flush=True)
-    # The download mirror rejects urllib's default user agent.
-    request = Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urlopen(request, timeout=120) as response:
+    print(f"Verifying Phoenix {version}...", flush=True)
+    with urlopen(url, timeout=120) as response:
         digest = hashlib.file_digest(response, "sha256").hexdigest()
     if digest != checksum:
-        raise SystemExit("Phoenix AppImage SHA-256 differs from the checksum on sunbird.tools.")
+        raise SystemExit("Phoenix download SHA-256 differs from Sunbird's manifest.")
 
-    updated = original[:src_hash.start(1)] + appimage_hash + original[src_hash.end(1):]
+    updated = original[:source.start(2)] + app_hash + original[source.end(2):]
+    updated = updated[:source.start(1)] + url + updated[source.end(1):]
     return updated[:version_field.start(1)] + version + updated[version_field.end(1):]
 
 
@@ -73,7 +75,7 @@ def update_loader(original):
     if block is None:
         raise SystemExit("Could not find the loader fetchurl in default.nix.")
     current_url, current_hash = block.groups()
-    with urlopen(SOURCE, timeout=60) as response:
+    with open_sunbird(SOURCE, timeout=60) as response:
         loader = response.read()
     digest = base64.b64encode(hashlib.sha256(loader).digest()).decode()
     loader_hash = f"sha256-{digest}"
@@ -81,7 +83,7 @@ def update_loader(original):
         print("Sunbird loader is up to date.")
         return original
 
-    with urlopen(f"{ASSETS}/version.json", timeout=30) as response:
+    with open_sunbird(f"{ASSETS}/version.json", timeout=30) as response:
         manifest = json.load(response)
     version = manifest["loader"]
     if not re.fullmatch(r"[0-9.]+-[0-9a-f]+", version):
@@ -130,5 +132,7 @@ def update():
 if __name__ == "__main__":
     try:
         update()
-    except (HTTPError, URLError, TimeoutError) as error:
+    except HTTPError as error:
+        raise SystemExit(f"Sunbird update failed fetching {error.url}: {error}") from error
+    except (URLError, TimeoutError) as error:
         raise SystemExit(f"Sunbird update failed: {error}") from error
