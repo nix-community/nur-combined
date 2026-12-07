@@ -8,21 +8,29 @@
   openssl,
   apple-sdk,
   zstd,
+  nix-update-script,
+  writeShellApplication,
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "misterdownloadmanager";
-  version = "0.5.2-unstable-2026-12-03";
+  version = "0.5.2";
 
   src = fetchFromGitHub {
     owner = "anefzaoui";
     repo = "misterdownloadmanager";
-    rev = "7cc2ebed9481be2db68bc2264b4f992735b1c044";
-    hash = "sha256-UE1fkXm5PtNAPTh5A4iL22OncJXRyz+0/l5V78pCTzc=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-WRBG1npj6+//0YjWooMmw03ngVRkDx1WyhvwOL2+7sc=";
   };
 
   cargoLock = {
     lockFile = "${finalAttrs.src}/Cargo.lock";
+    outputHashes = {
+      "craft-atomic-0.1.0" = "sha256-6Q6qpUD73D9aUntjL9g9ovJHXwsWzQZpxsvlGsxEZmI=";
+      "ecolor-0.37.0" = "sha256-DJMKiXh4+gb9iWz7gzLzqvc2wphKlzGyftS/JeC/sW8=";
+      "librqbit-9.1.0" = "sha256-HG8QU12drTXWYCrTFhd/XbJLhpXR7Z7jf5wDzqzsH4k=";
+      "winit-0.30.13" = "sha256-+67bk7cqhM5VHqROL3PeghmhKJvlPIxhU73ay45vaxw=";
+    };
     allowBuiltinFetchGit = true;
   };
 
@@ -43,6 +51,19 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   preBuild = "unset AWS_LC_SYS_USE_SYSTEM";
   doCheck = false;
+
+  passthru.updateScript = writeShellApplication {
+    name = "update-misterdownloadmanager";
+    text = ''
+      export UPDATE_NIX_ATTR_PATH="misterdownloadmanager"
+      exec ${
+        lib.escapeShellArgs (nix-update-script {
+          extraArgs = [ "--use-github-releases" ];
+        })
+      } "$@"
+    '';
+  };
+
   buildInputs = [
     openssl
     apple-sdk

@@ -5,6 +5,12 @@
   fetchurl,
   makeBinaryWrapper,
   unzip,
+  cacert,
+  git,
+  gnugrep,
+  gnused,
+  nix-update,
+  writeShellApplication,
 }:
 
 let
@@ -19,13 +25,13 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "duckduckgo-browser";
-  version = "0-unstable-2026-11-27";
+  version = "0-unstable-2026-12-07";
 
   src = fetchFromGitHub {
     owner = "duckduckgo";
     repo = "apple-browsers";
-    rev = "1ba571870d886bcc7400a21039809dc93c46566f";
-    hash = "sha256-VHsRY10k7v0mf/um/EFI9uGq1PA8cpDsbWwbRBXKrjk=";
+    rev = "a9eb80e8dfc1a43ca0f692065b37bf64821f570a";
+    hash = "sha256-ThyqxTCgrfifRXPFR3h6rw16SSSPm1wXPaUMUqaxlRE=";
   };
 
   nativeBuildInputs = [
@@ -39,6 +45,34 @@ stdenvNoCC.mkDerivation {
   sourceRoot = "source";
   dontConfigure = true;
   dontFixup = true;
+
+  passthru.updateScript = writeShellApplication {
+    name = "update-duckduckgo-browser";
+    runtimeInputs = [
+      cacert
+      git
+      gnugrep
+      gnused
+      nix-update
+    ];
+    text = ''
+      export UPDATE_NIX_ATTR_PATH="duckduckgo-browser"
+      export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
+      cd "$(git rev-parse --show-toplevel)"
+      nix-update --version=branch duckduckgo-browser "$@"
+      # The package tracks an unreleased commit, but nix-update derives a
+      # project version from upstream. Keep the repo's 0-unstable-<date>
+      # convention instead of baking upstream's version string in.
+      sed -i -E \
+        's/^(  version = )"[^"]*-unstable-([0-9]{4}-[0-9]{2}-[0-9]{2})";/\1"0-unstable-\2";/' \
+        by-name/du/duckduckgo-browser/package.nix
+      grep -q '^  version = "0-unstable-[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}";' \
+        by-name/du/duckduckgo-browser/package.nix || {
+        echo "error: nix-update did not leave a 0-unstable-<date> version" >&2
+        exit 1
+      }
+    '';
+  };
 
   buildPhase = ''
     runHook preBuild
