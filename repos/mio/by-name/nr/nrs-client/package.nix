@@ -92,7 +92,12 @@ lib.overrideDerivation
       # signatures the app bundle's build already applied.
       dontFixup = stdenv.hostPlatform.isDarwin;
 
-      extraWrapProgramArgs = lib.optionalString stdenv.hostPlatform.isLinux "--prefix LD_LIBRARY_PATH : $out/app/nrs-client/lib";
+      extraWrapProgramArgs = lib.optionals stdenv.hostPlatform.isLinux [
+        "--prefix"
+        "LD_LIBRARY_PATH"
+        ":"
+        "${builtins.placeholder "out"}/app/nrs-client/lib"
+      ];
 
       meta = {
         description = "Unofficial client for the Australian National Relay Service (NRS) and New Zealand Relay (NZ Relay)";

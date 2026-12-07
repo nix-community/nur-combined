@@ -87,9 +87,12 @@ flutter.buildFlutterApplication rec {
   '';
 
   # Ensure Isar can dlopen libisar.so when the binary is invoked via a symlink.
-  extraWrapProgramArgs = ''
-    --prefix LD_LIBRARY_PATH : $out/app/${pname}/lib
-  '';
+  extraWrapProgramArgs = [
+    "--prefix"
+    "LD_LIBRARY_PATH"
+    ":"
+    "${builtins.placeholder "out"}/app/${pname}/lib"
+  ];
 
   passthru = {
     pubspecSource =
