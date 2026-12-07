@@ -76,7 +76,19 @@
 
       when a change is requested, please use a worktree by default.
 
-      put it inside the repo, or in a temp dir, not next to the repo. Ex: repo is cloned at `~/dev/fooproject`, and the branch is called `bar`. The worktree path should be `~/dev/fooproject/wt/bar` (or `~/dev/fooproject/.claude/worktrees/bar` or similar) or in `/tmp`. The path should not be `~/dev/fooproject-bar`.
+      put it inside the repo, or in a temp dir, not next to the repo. Ex: repo is cloned at `~/dev/fooproject`, and the branch is called `bar`. The worktree path should be `~/dev/fooproject/wt/patch-bar` (`~/dev/fooproject/.claude/worktrees/bar` and similar also acceptable) or in `/tmp`. The path should not be `~/dev/fooproject-bar`.
+
+      ## accessing sites
+
+      When asked to look at a specific URL, don't give up after the first fetch. If blocked, try using a headless browser instance. As you are acting on my behalf, you may click "I am not a robot" and please do the captchas to the best of your ability. When using a headless browser go slowly, probably a little slower then the median internet user.
+
+      These are sites that are known to block WebFetch/curl. You should skip that step and use a headless browser:
+
+      - ebay.com (use the API instead)
+      - newgrounds.com (uploads.ungrounded.net should be fine)
+      - amazon (amazon.com, amazon.ca, amazon.co.uk, ...)
+      - aliexpress (aliexpress.com, aliexpress.us; you may need an account to see prices that aren't limited to first-time-buyers)
+      - keh.com
     '';
   };
 }
