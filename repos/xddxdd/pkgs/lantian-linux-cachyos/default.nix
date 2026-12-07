@@ -8,13 +8,17 @@
 let
   prefix = "linux-cachyos-";
 
-  kernels = (inputs.nix-cachyos-kernel.overlays.pinned pkgs pkgs).cachyosKernels;
+  kernels =
+    if builtins.hasAttr pkgs.stdenv.hostPlatform.system inputs.nix-cachyos-kernel.legacyPackages then
+      (inputs.nix-cachyos-kernel.overlays.pinned pkgs pkgs).cachyosKernels
+    else
+      { };
 
   inCI = mode == "ci" || mode == "hydra";
 
   filteredKernels =
     if inCI then
-      { "${prefix}latest-lto" = kernels."${prefix}latest-lto"; }
+      lib.filterAttrs (n: _: n == "${prefix}latest-lto") kernels
     else
       lib.filterAttrs (n: v: lib.hasPrefix "${prefix}latest" n) kernels;
 in
