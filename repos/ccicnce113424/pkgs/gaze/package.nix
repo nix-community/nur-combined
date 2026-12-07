@@ -1,6 +1,7 @@
 {
   lib,
   rustPlatform,
+  aws-lc,
   fetchFromGitHub,
   nix-update-script,
   pkg-config,
@@ -28,16 +29,16 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "gaze";
-  version = "0.6.0";
+  version = "0.6.1";
 
   src = fetchFromGitHub {
     owner = "GunduLabs";
     repo = "gaze";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-1RPxLsNv0tRlEGjuwHBMny3Fv3AhLzKrfEUolGR8XJU=";
+    hash = "sha256-2uVcSXApG4o2XDseUMeXTAU9HiTvuwygV8gU10YiD2s=";
   };
 
-  cargoHash = "sha256-msQxcvfe5oGBdbHZvNh/aixSGlBJ8hShrmG71kv+a+0=";
+  cargoHash = "sha256-OyGZCPbe775vhtYTLDNhfVQ0pug+R19+wFMolAT+4NY=";
 
   strictDeps = true;
   __structuredAttrs = true;
@@ -51,6 +52,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ];
 
   buildInputs = [
+    aws-lc
     glib
     gst_all_1.gstreamer
     gst_all_1.gst-plugins-base

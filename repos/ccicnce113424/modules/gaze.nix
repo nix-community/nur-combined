@@ -229,6 +229,15 @@ in
         {option}`services.gaze.kde.unlockKwallet` is enabled
       '';
 
+      loginScreenHandsFree = lib.mkEnableOption ''
+        the `plasmalogin-fingerprint` PAM service, which a Plasma Login Manager
+        carrying plasma-login-manager!185 runs before you type. Requires
+        {option}`services.gaze.kde.loginScreen`. Only enable this once your
+        Plasma Login Manager starts that service: while it exists, Gaze stands
+        down in the submit-driven `plasmalogin` stack, so a greeter that never
+        runs it gets no face authentication at all
+      '';
+
       unlockKwallet = lib.mkEnableOption ''
         KWallet credential handoff after a KDE face login. Requires
         {option}`services.gaze.kde.loginScreen` and sequential PAM
@@ -393,6 +402,15 @@ in
 
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
+      (lib.mkIf cfg.kde.loginScreenHandsFree {
+        assertions = [
+          {
+            assertion = cfg.kde.loginScreen;
+            message = "services.gaze.kde.loginScreenHandsFree requires services.gaze.kde.loginScreen.";
+          }
+        ];
+      })
+
       (lib.mkIf cfg.kde.unlockKwallet {
         assertions = [
           {
@@ -667,13 +685,63 @@ in
         # The Plasma Login Manager and SDDM only `substack login`, so this one
         # rule covers both of them as well as console logins, on submission.
         security.pam.services.login.gaze.enable = lib.mkDefault true;
-
-        # The greeter's own up-front biometric slot (plasma-login-manager!185) is
-        # deliberately not declared: no Plasma Login Manager version starts it
-        # yet, and nixpkgs may define the service itself once one does, which
-        # would then merge with our rules. When such a greeter ships, it is
-        # `security.pam.services."plasmalogin-fingerprint" = biometricSlot { ... }`.
       })
+
+      (lib.mkIf cfg.kde.loginScreenHandsFree (
+        let
+          walletModule = "${config.security.pam.services.plasmalogin.kwallet.package}/lib/security/pam_kwallet5.so";
+        in
+        {
+          # The greeter's up-front biometric slot needs plasma-login-manager!185.
+          # Face-only and sequential, like the lock-screen slot: the gates run
+          # before Gaze because a match ends the authentication.
+          security.pam.services."plasmalogin-fingerprint" = mkPamService {
+            auth = [
+              (rule "nologin" "${pamPackage}/lib/security/pam_nologin.so" "requisite")
+              (
+                rule "faillock" "${pamPackage}/lib/security/pam_faillock.so" "requisite"
+                // {
+                  args = [ "preauth" ];
+                }
+              )
+              (
+                rule "gaze" pamModule (
+                  if cfg.kde.unlockKwallet then "[success=1 default=ignore]" else "[success=done default=ignore]"
+                )
+                // lib.optionalAttrs cfg.kde.unlockKwallet {
+                  args = [ "kde-login" ];
+                }
+              )
+              (rule "deny" "${pamPackage}/lib/security/pam_deny.so" "requisite")
+            ]
+            ++ lib.optional cfg.kde.unlockKwallet (rule "kwallet" walletModule "optional");
+            account = [
+              (rule "nologin" "${pamPackage}/lib/security/pam_nologin.so" "required")
+              (rule "unix" pam.pam_unixModulePath "required")
+            ];
+            password = [ (rule "deny" "${pamPackage}/lib/security/pam_deny.so" "required") ];
+            session = [
+              (
+                rule "env" "${pamPackage}/lib/security/pam_env.so" "required"
+                // {
+                  settings = {
+                    conffile = "/etc/pam/environment";
+                    readenv = 0;
+                  };
+                }
+              )
+              (rule "unix" pam.pam_unixModulePath "required")
+              (rule "systemd" "${config.systemd.package}/lib/security/pam_systemd.so" "required")
+            ]
+            ++ lib.optional cfg.kde.unlockKwallet (
+              rule "kwallet" walletModule "optional"
+              // {
+                args = [ "auto_start" ];
+              }
+            );
+          };
+        }
+      ))
     ]
   );
 }
