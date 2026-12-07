@@ -22,6 +22,8 @@ dockerTools.buildLayeredImage {
     busybox
     # ACME, dns.providers.cloudflare and dynamic_dns need system trust roots.
     dockerTools.caCertificates
+    # Provides /etc/passwd, /etc/group and /etc/nsswitch.conf for non-root runs.
+    dockerTools.fakeNss
     # Provides /etc/mime.types for webdav and file_server.
     mailcap
     # Provides /share/zoneinfo for log time zones (ZONEINFO below).
@@ -31,7 +33,7 @@ dockerTools.buildLayeredImage {
   extraCommands = ''
     mkdir -p config/caddy data/caddy etc/caddy srv tmp usr/share/caddy
     chmod 1777 tmp
-    cp ${./Caddyfile} etc/caddy/Caddyfile
+    install -m 644 ${./Caddyfile} etc/caddy/Caddyfile
   '';
 
   config = {

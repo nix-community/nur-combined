@@ -103,14 +103,12 @@ jobs:
         with:
           extra_nix_config: |
             access-tokens = github.com=${{ github.token }}
-      # Publishing to the cache after a successful image push is what makes the
-      # discovery above skip this job on later runs.
       - uses: cachix/cachix-action@v17
         with:
           name: sn0wm1x
-          signingKey: "${{ secrets.CACHIX_SIGNING_KEY }}"
-          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
-          skipPush: ${{ github.event_name == 'pull_request' }}
+          # Only pull here; push explicitly after GHCR succeeds so failed
+          # registry pushes are not marked as cached.
+          skipPush: true
       - name: Build image
         run: nix build .#caddy-sn0wm1x.image --out-link image --print-build-logs
       - name: Push architecture image
@@ -124,6 +122,14 @@ jobs:
             --retry-times 5 \
             --dest-creds "${{ github.actor }}:${{ github.token }}" \
             docker-archive:image "docker://$IMAGE:$VERSION-$ARCH"
+      # Publishing to the cache after a successful image push is what makes the
+      # discovery above skip this job on later runs.
+      - name: Push image to Cachix
+        if: github.event_name != 'pull_request'
+        env:
+          CACHIX_SIGNING_KEY: ${{ secrets.CACHIX_SIGNING_KEY }}
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: cachix push sn0wm1x image
 
   manifest:
     needs:
