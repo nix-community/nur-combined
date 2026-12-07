@@ -101,13 +101,13 @@
   },
   {
     "pname": "Aiursoft.UiStack",
-    "version": "10.1.2",
-    "hash": "sha256-/aGRC9QNxysgTewO2tcWns89z+ibGADOLh3PZ+yMZRs="
+    "version": "10.1.3",
+    "hash": "sha256-1D+bcJtGBHR/5FV15tZ45dPjKfZvZ7N81lirSzUeWmE="
   },
   {
     "pname": "Aiursoft.WebTools",
-    "version": "10.0.25",
-    "hash": "sha256-ad62WRhMetVlxYBzdFDVCkbxhfhvO9SVPkRoEc8kIrM="
+    "version": "10.0.26",
+    "hash": "sha256-Or6PfA2uYkeOgIydR98vlprktWT0K9ozkTS9TbYDaVc="
   },
   {
     "pname": "Aiursoft.WebTools.Abstractions",
