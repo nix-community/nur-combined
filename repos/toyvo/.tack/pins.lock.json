@@ -28,6 +28,7 @@
     "plasma-manager": "github:pjones/plasma-manager",
     "preservation": "github:nix-community/preservation",
     "rust-overlay": "github:oxalica/rust-overlay",
+    "secretspec": "github:cachix/secretspec?ref=pull/569/head",
     "sops-nix": "github:Mic92/sops-nix",
     "treefmt-nix": "github:numtide/treefmt-nix",
     "zed": "github:zed-industries/zed"
@@ -280,6 +281,15 @@
     "rev": "3634862b2b099c01fad1fad1be7896458f22a279",
     "narHash": "sha256-6bXEjVZ9ZLtXiCQEyTBYIllCpCq3DokJT1bHLCYoWbw=",
     "lastModified": 1796551691,
+    "public": true
+  },
+  "secretspec": {
+    "type": "github",
+    "owner": "cachix",
+    "repo": "secretspec",
+    "rev": "21c07382019c7a3336695b771caf81eceda8e75e",
+    "narHash": "sha256-ux7SB9pZFpryKKn2jgmZ40wvWlGlVW7Y0tuEgejYNEA=",
+    "lastModified": 1796648945,
     "public": true
   },
   "sops-nix": {

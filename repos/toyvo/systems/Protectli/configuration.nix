@@ -36,6 +36,7 @@ in
     inputs.nixos-unstable.nixosModules.notDetected
     inputs.nur.modules.nixos.default
     inputs.sops-nix.nixosModules.sops
+    inputs.secretspec.nixosModules.default
     inputs.preservation.nixosModules.preservation
   ];
 
@@ -188,7 +189,7 @@ in
       enable = true;
       role = "agent";
       serverAddr = "https://10.1.0.3:6443";
-      tokenFile = config.sops.secrets."k3s-token".path;
+      tokenFile = config.services.secretspec.secrets.K3S_TOKEN.path;
       # Node IP 10.1.0.6 lives on enp1s0 (DHCP from the router).
       firewallInterfaces = [ "enp1s0" ];
     };
@@ -200,6 +201,19 @@ in
   };
   sops.useSystemdActivation = true;
   sops.secrets."k3s-token" = { };
+  # Protectli pilot: provision k3s-token from Proton Pass at runtime.
+  # sops secret retained as instant rollback (repoint tokenFile above).
+  services.secretspec = {
+    enable = true;
+    manifest = ../../secretspec.toml;
+    profile = "default";
+    buildFeatures = [ "cli" ];
+    extraPackages = [ unstablePkgs.proton-pass-cli ];
+    useSystemdActivation = true;
+  };
+  # Order k3s after the secretspec refresh and restart it on token change:
+  # on tmpfs root /run/secretspec is empty until the first refresh publishes.
+  services.secretspec.secrets.K3S_TOKEN.units = [ "k3s.service" ];
   # DynamicUser tries to migrate the pre-existing (bind-mounted)
   # /var/lib/kea to /var/lib/private and fails with EBUSY (status 238).
   # Run as the kea system user against the persisted dir instead.
@@ -642,6 +656,10 @@ in
       # k3s agent state (node password, kubelet certs, containerd cache) —
       # without this the node gets a new identity every boot and cannot rejoin.
       "/var/lib/rancher"
+
+      # secretspec sealed provider credentials + encrypted offline cache —
+      # without this `secretspec nixos link` must be re-run after every boot.
+      "/var/lib/secretspec"
 
       # NetBird peer identity (WireGuard key + config.json) — without it
       # every boot enrolls a new peer with the setup key.

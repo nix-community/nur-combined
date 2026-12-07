@@ -77,11 +77,15 @@
   environment.systemPackages = [
     # rust-bin (rust-toolchain.toml toolchain) lives in rust-overlay, which
     # the system pkgs set doesn't include — extend just for this package.
-    ((import inputs.nixos-unstable {
-      inherit system;
-      overlays = [ inputs.rust-overlay.overlays.default ];
-      config.allowUnfree = true;
-    }).callPackage ../../pkgs/irori { })
+    (
+      (import inputs.nixos-unstable {
+        inherit system;
+        overlays = [ inputs.rust-overlay.overlays.default ];
+        config.allowUnfree = true;
+      }).callPackage
+        ../../pkgs/irori
+        { }
+    )
   ];
   nixcfg.users.toyvo.enable = true;
   nixcfg = {

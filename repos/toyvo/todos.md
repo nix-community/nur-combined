@@ -1,23 +1,24 @@
 # TODOs
 
 ## rotate keys at some point
-* [ ] atlassian_api_token
-* [ ] authentik-bootstrap-password
-* [ ] authentik-db-password
-* [ ] authentik-ldap-token
-* [ ] authentik-secret-key
-* [ ] forgejo-runner-token-nas
-* [ ] forgejo-runner-uuid-nas
-* [ ] grafana-admin-password
-* [ ] grafana-secret-key
-* [ ] grafana_service_account_token
-* [ ] hermes_dashboard_oidc_client_secret
-* [ ] k3s-token
-* [ ] protonmail-bridge-smtp-password
-* [ ] rclone_nas_smb_password
-* [ ] repo-maintainer-forgejo-token
-* [ ] technitium_admin_password
-* [ ] technitium_api_key
+
+- [ ] atlassian_api_token
+- [ ] authentik-bootstrap-password
+- [ ] authentik-db-password
+- [ ] authentik-ldap-token
+- [ ] authentik-secret-key
+- [ ] forgejo-runner-token-nas
+- [ ] forgejo-runner-uuid-nas
+- [ ] grafana-admin-password
+- [ ] grafana-secret-key
+- [ ] grafana_service_account_token
+- [ ] hermes_dashboard_oidc_client_secret
+- [ ] k3s-token
+- [ ] protonmail-bridge-smtp-password
+- [ ] rclone_nas_smb_password
+- [ ] repo-maintainer-forgejo-token
+- [ ] technitium_admin_password
+- [ ] technitium_api_key
 
 ## herdr + fish login shell (2026-12-03)
 
@@ -36,6 +37,7 @@
 - [x] Router joined as etcd-only third server (2026-10-26).
 - [x] Protectli rejoined and PROVEN stable across reboot (2026-11-13): auto-rejoined `Ready` with zero manual steps; machine-id (`7647ab6a…`) and herdr core id (`19f3391a…`) unchanged. Fixes that got here: sops `useSystemdActivation=true`; `/var/lib/rancher` + `/etc/rancher/node/password` persisted (seeded once + one final server-side clear); static machine-id; herdr XDG state dirs persisted. Remaining: user acceptance of the new core in the herdr app. Same-day follow-ups closed: kea-dhcp4/6 running (DynamicUser off — bind-mounted state dir can't migrate; explicit RuntimeDirectory; one-time `chown kea:kea`), kea-exporter scraping 62 kea\_\* metrics as static kea user (shared /run/kea conflict), `wait-online` no longer gating on unplugged LAN ports.
 - [ ] sops `useSystemdActivation=false` repo-wide (`ids.nix` disables `systemd.sysusers`, which flips sops-nix into activation-script mode): `/run/secrets` is NOT reinstalled at boot on ANY host — normal-root machines hide this until they reboot, tmpfs-root protectli hits it every boot. Fixed on protectli (`sops.useSystemdActivation = true`); audit whether to enable globally.
+- [ ] Protectli secretspec pilot manual rollout (code done: `docs/superpowers/plans/2026-12-07-protectli-secretspec.md` Task 3): create `secretspec` vault + `nixcfg/default/K3S_TOKEN` note from sops value, `pass-cli login` + `secretspec nixos link` on Protectli, switch, reboot, prove `k3s agent` join. Decides sops→Proton Pass rollout for remaining hosts.
 - [x] Traefik NodePorts 30080/30443 live (2026-11-13, superseded shape): edge cutover complete — Traefik now runs as hostNetwork DaemonSet on router (:80/:443 direct), NodePort service retained as fallback (verified svc + pod on router).
 - [x] Caddy ingress integration for cluster services (2026-11-13, superseded): Caddy retired and removed; Traefik DaemonSet is the sole edge (TLS via cert-sync, authentik forward-auth + LAN-only middlewares).
 - [x] homepage serves from cluster (2026-10-26): manifests live, Caddy `upstreams` flip for `diekvoss.net` verified 200 with auth gate, nas-native service retired (file deleted, 8082 closed). Failover verified 2026-10-26 in both directions (k3s stopped on nas → 200 via macmini, and vice versa).
@@ -157,7 +159,7 @@ Config complete 2026-11-21 (design `docs/superpowers/specs/2026-11-21-framework-
 
 - [ ] Deploy: `nixos-rebuild switch --flake .#framework` (or `deploy .#framework`) — note framework is a live k3s server; expect ~16.4 GiB model download on first boot via `llama-model-fetch.service`.
 - [ ] Validate: `vulkaninfo --summary` enumerates 8050S; `curl http://10.1.0.17:9931/health` + `/models`; pi `/llama` load + `/model` select + chat; record tok/s and decide Vulkan vs `llama-cpp-rocm` default.
-- [x] Inkling-2-Mini / Caveling-2-mini trial on framework (2026-12-03, ad-hoc, GGUFs in `~/models/`): installed llama-cpp 1.1.0 (commit 1715275, post-#32217 merge) already contains `llama_model_inkling2_loop` — both models load full-offload. Bench (`llama-bench`, pp512/tg128): Inkling UD-IQ4_XS 14.6GiB — ROCm 488/29.7, Vulkan 555/39.6; Caveling Q4_K_M 17.1GiB — ROCm 556/24.2, Vulkan 508/32.4. Text quality good on both (3-sentence constraint + 17*23=391 exact, reasoning trace sane); OpenAI server mode on :9932 works. Verdict so far: Vulkan now WINS decode on this MoE (reverses the Qwen-dense ROCm verdict — small active params ~5.4B change the bottleneck); IQ4_XS is the quant sweet spot (Unsloth KLD table: 97.7% top-1 vs 97.9% Q4_K_M, 1GB smaller, fits 20GB VRAM w/ KV headroom); skip NVFP4 (NVIDIA-only) and Q8 (22.9GB > VRAM); vLLM RDNA support still open upstream + box too small, Ollama adds nothing (same backend). Vision untested (needs mmproj + mtmd).
+- [x] Inkling-2-Mini / Caveling-2-mini trial on framework (2026-12-03, ad-hoc, GGUFs in `~/models/`): installed llama-cpp 1.1.0 (commit 1715275, post-#32217 merge) already contains `llama_model_inkling2_loop` — both models load full-offload. Bench (`llama-bench`, pp512/tg128): Inkling UD-IQ4_XS 14.6GiB — ROCm 488/29.7, Vulkan 555/39.6; Caveling Q4_K_M 17.1GiB — ROCm 556/24.2, Vulkan 508/32.4. Text quality good on both (3-sentence constraint + 17\*23=391 exact, reasoning trace sane); OpenAI server mode on :9932 works. Verdict so far: Vulkan now WINS decode on this MoE (reverses the Qwen-dense ROCm verdict — small active params ~5.4B change the bottleneck); IQ4_XS is the quant sweet spot (Unsloth KLD table: 97.7% top-1 vs 97.9% Q4_K_M, 1GB smaller, fits 20GB VRAM w/ KV headroom); skip NVFP4 (NVIDIA-only) and Q8 (22.9GB > VRAM); vLLM RDNA support still open upstream + box too small, Ollama adds nothing (same backend). Vision untested (needs mmproj + mtmd).
 - [x] Promote both Minis, drop Qwen (2026-12-03, config done, NOT yet deployed): `systems/framework/configuration.nix` now uses Vulkan backend (module default), fetch unit pulls Inkling UD-IQ4_XS + Caveling Q4_K_M and purges Qwen files + MTP dir; Qwen MTP extraArgs removed. Eval verified (`nix build ...framework... --dry-run` green, references the benchmarked Vulkan 1.1.0).
 - [x] Qwen4-35B-A3B day-1 eval on framework (2026-12-05, GGUF in `~/models/`, source-built llama.cpp v1.1.1 in `~/llama.cpp-v1.1.1/build/bin`): model is really 56B params MoE (256 experts, 8 active, ~3B active, 1M ctx, hybrid linear+sparse attn), so Q4_K_M is 37GB — only IQ2_XS (22GB file, 21.96GiB) fits full offload in 20GB VRAM (Vulkan UMA spill handles it). Stock nixpkgs 1.1.0 FAILS (`unknown pre-tokenizer type: 'qwen4'`); v1.1.1 (PR #33626) required — nixpkgs bump PR #597429 merged 2026-12-04, channel lag only. Bench (Vulkan, full offload): pp512 1131, tg128 72.6 — fastest on this box by far (2.4x the Minis). Server mode on :9932 works (391 correct, ~69 t/s). Quality: IQ2 price is real (bartowski PPL 8.46 vs 7.5, KLD 0.40) — fine for eval, not for keeps. Next: once nixos-unstable channel picks up 1.1.1, bump router package + add Qwen4 fetch (IQ2_XS now, MTP draft `mtp-Qwen4-35B-A3B-Q4_0.gguf` from ggml-org for speculative decoding later); Q4 needs partial offload or stays skipped.
 - [ ] Deploy: `nixos-rebuild switch --flake .#framework` (or `deploy .#framework`). Zero-download shortcut first: `sudo mv ~/models/Inkling-2-Mini-UD-IQ4_XS.gguf ~/models/Caveling-2-Mini-Q4_K_M.gguf /var/lib/llama-models/ && sudo chown llama:llama /var/lib/llama-models/*.gguf` (fetch unit skips present files), then `curl http://10.1.0.17:9931/models` should list both Minis and no Qwen. NOTE: `~/models/` holds 32GB (disk 96% full) — the mv also fixes that.

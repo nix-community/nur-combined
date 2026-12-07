@@ -52,6 +52,7 @@ pi = { url = "github:earendil-works/pi" }
 plasma-manager = { url = "github:pjones/plasma-manager" }
 preservation = { url = "github:nix-community/preservation" }
 rust-overlay = { url = "github:oxalica/rust-overlay" }
+secretspec = { url = "github:cachix/secretspec?ref=pull/569/head" }
 sops-nix = { url = "github:Mic92/sops-nix" }
 treefmt-nix = { url = "github:numtide/treefmt-nix" }
 zed = { url = "github:zed-industries/zed" }
