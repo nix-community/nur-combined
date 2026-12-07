@@ -75,7 +75,13 @@ _: {
             if "$S"; then
               continue
             fi
-            if is_allowed "$(basename "$(dirname "$S")")"; then
+            # Drop the partial edits a failed script left behind so the commit
+            # made after the run only carries clean updates.
+            PKG_DIR=$(dirname "$S")
+            if git checkout -- "$PKG_DIR" 2>/dev/null; then
+              echo "Reverted partial update in $PKG_DIR" >&2
+            fi
+            if is_allowed "$(basename "$PKG_DIR")"; then
               ALLOWED_FAILED="$ALLOWED_FAILED $S"
               echo ">>> $S: FAILED (allowed)" >&2
             else

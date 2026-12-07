@@ -10,14 +10,14 @@
 }:
 buildPythonPackage (finalAttrs: {
   pname = "pyosmocom";
-  version = "0.0.12-unstable-2026-08-23";
+  version = "0.0.12-unstable-2026-11-27";
   pyproject = true;
 
   src = fetchgit {
     url = "https://gitea.osmocom.org/osmocom/pyosmocom.git";
-    rev = "e1701b243335277b5214619e3edbbcb7099ccecf";
+    rev = "2db5ebbeb60ea81eb76291455ff268e8de901529";
     fetchSubmodules = false;
-    hash = "sha256-/QPEadNkCYvjXFW1DB5vKvxlxx6KTv2sYqJ09NhCY8Y=";
+    hash = "sha256-359TM4PP+gzgjoVPW6b9x0R4GIzQ/o92L8NGirh0wfg=";
   };
   __structuredAttrs = true;
   strictDeps = true;

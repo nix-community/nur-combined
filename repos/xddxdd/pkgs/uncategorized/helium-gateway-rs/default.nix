@@ -7,12 +7,12 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "helium-gateway-rs";
-  version = "1.3.0-unstable-2025-04-11";
+  version = "1.3.0-unstable-2026-11-30";
   src = fetchFromGitHub {
     owner = "helium";
     repo = "gateway-rs";
-    rev = "b736b006af618d67433e0d4c19d626260fad6dcb";
-    hash = "sha256-Q4wJJIIk59qI9NNnxUIBDBZFFFvjuUFCJAfCdtFMdGU=";
+    rev = "69269e31b2605768db92854b3de81e16ae779b82";
+    hash = "sha256-S9gqsoevfTpROaizAibOMCfecrjHaNQgkusnobyK61U=";
   };
   __structuredAttrs = true;
   strictDeps = true;

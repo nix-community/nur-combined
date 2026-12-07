@@ -6,16 +6,16 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "oidc-tester-app";
-  version = "0-unstable-2026-11-20";
+  version = "0-unstable-2026-12-04";
   src = fetchFromGitHub {
     owner = "authelia";
     repo = "oidc-tester-app";
-    rev = "b73d2f6011299be7eca727f477430146b4f664f9";
-    hash = "sha256-YCjTbCWWIkToDPjW0Rikf5u+gH1RGWsDKv4IeTrCMOI=";
+    rev = "7b27f4c465c85b7e9a9e4e7d1f9d594da8f806e6";
+    hash = "sha256-BSvV3FmgELdsj1Y3dDamfJiJnBTGp4mOmhiWOopAucA=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  vendorHash = "sha256-r5Ih7IjaSBaGMhFT6mEoXoe+mqWS7QH7HFCGLTAXLbo=";
+  vendorHash = "sha256-8M7BK0AJc8Mw+av7Q8ttwkYcsFnGNwZLsm/ikZSDvio=";
 
   passthru.updateScript = nix-update-script {
     extraArgs = [

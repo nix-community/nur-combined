@@ -6,17 +6,17 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "pi-web";
-  version = "0.18.0";
+  version = "0.21.0";
   src = fetchFromGitHub {
     owner = "agegr";
     repo = "pi-web";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Dl8cgjULhdc5dNeIxexOe7oMaxIZqF0Kv0JGa9AFt7A=";
+    hash = "sha256-PsSylxwoFcoo+kY7VH3sNNzCqLhCTvbpfnbMTsRIJfE=";
   };
   __structuredAttrs = true;
   strictDeps = true;
 
-  npmDepsHash = "sha256-HCOcvCkU8LIQsBFMJrLKGeYbVFImmOijkxsdmgDM/Xk=";
+  npmDepsHash = "sha256-FPxh44aE1bSG3Pdemx3OHD3KAAF48b96ZE+sMZep/Lg=";
 
   patches = [ ./no-google-font.patch ];
 

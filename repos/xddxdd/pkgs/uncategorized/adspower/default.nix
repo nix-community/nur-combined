@@ -54,11 +54,11 @@
   xcbutilwm,
 }:
 let
-  version = "8.9.23";
+  version = "8.11.17";
 
   adspowerSrc = fetchurl {
     url = "https://version.adspower.net/software/linux-x64-global/${version}/AdsPower-Global-${version}-x64.deb";
-    hash = "sha256-NNSUtZdOdaDu7FsumBNVEfHWy8zvCXjtkxfV2KBX2rk=";
+    hash = "sha256-VPc9o3REXr+hGaLdhRlfGtN8yAwqvEENkV2mvcCYFCQ=";
   };
 
   libraries = [

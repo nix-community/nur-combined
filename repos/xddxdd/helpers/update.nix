@@ -92,6 +92,20 @@ let
                     lineHasRef = l: builtins.match "(.*[^A-Za-z0-9_])?sources\\..+" l != null;
                   in
                   content.success && lib.any lineHasRef (lib.splitString "\n" content.value);
+              # Repo-relative package directory, used to discard the partial
+              # edits of a failed update so the nightly commit only carries
+              # packages that updated cleanly (see AGENTS.md).
+              packageDir =
+                if position == null then
+                  null
+                else
+                  let
+                    parts = lib.splitString "/pkgs/" (toString position);
+                  in
+                  if lib.length parts < 2 then
+                    null
+                  else
+                    "pkgs/" + lib.concatStringsSep "/" (lib.init (lib.splitString "/" (lib.last parts)));
             in
             lib.optional (script != null && !usesSources) {
               inherit name;
@@ -100,7 +114,7 @@ let
               pname = result.value.pname or (lib.getName result.value);
               pkgName = result.value.name;
               oldVersion = result.value.version or "";
-              inherit position;
+              inherit position packageDir;
             }
           else if lib.isAttrs result.value then
             collect (prefix ++ [ name ]) result.value
@@ -164,6 +178,7 @@ let
         inherit (p) attrPath oldVersion;
         inherit (p) pname;
         name = p.pkgName;
+        inherit (p) packageDir;
         updateScript = p.script;
       }) selected
     )
@@ -214,7 +229,7 @@ pkgs.stdenvNoCC.mkDerivation {
     cd "${toString ./.}/.."
 
     MAX_JOBS="''${UPDATE_PACKAGE_JOBS:-$(nproc)}"
-    declare -A JOB_ATTR=() JOB_LOG=()
+    declare -A JOB_ATTR=() JOB_LOG=() JOB_DIR=()
     RUNNING=0
 
     launch() {
@@ -239,6 +254,7 @@ pkgs.stdenvNoCC.mkDerivation {
       ) >"$LOG" 2>&1 &
       JOB_ATTR[$!]="$ATTR_PATH"
       JOB_LOG[$!]="$LOG"
+      JOB_DIR[$!]=$(jq -r '.packageDir // ""' <<<"$PKG")
       RUNNING=$((RUNNING + 1))
     }
 
@@ -254,13 +270,19 @@ pkgs.stdenvNoCC.mkDerivation {
       cat "$LOG"
       rm -f "$LOG"
       if [ "$STATUS" -ne 0 ]; then
+        # A failed nix-update leaves version/hash rewrites behind; drop them so
+        # the commit made after the run contains only clean updates.
+        if [ -n "''${JOB_DIR[$PID]}" ]; then
+          git checkout -- "''${JOB_DIR[$PID]}" 2>/dev/null &&
+            echo "Reverted partial update in ''${JOB_DIR[$PID]}" >&2 || true
+        fi
         if is_allowed "''${ATTR_PATH##*.}"; then
           ALLOWED_FAILED="$ALLOWED_FAILED $ATTR_PATH"
         else
           FAILED="$FAILED $ATTR_PATH"
         fi
       fi
-      unset "JOB_ATTR[$PID]" "JOB_LOG[$PID]"
+      unset "JOB_ATTR[$PID]" "JOB_LOG[$PID]" "JOB_DIR[$PID]"
       RUNNING=$((RUNNING - 1))
     }
 

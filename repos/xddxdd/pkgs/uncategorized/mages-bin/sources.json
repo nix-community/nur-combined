@@ -1,12 +1,12 @@
 {
   "aarch64-linux": {
-    "hash": "sha256-vIYfuyIMLlMfRsYCPkzz53bWMZGgK4sPOSPQmWeKCPk=",
-    "url": "https://github.com/mlm-games/Mages/releases/download/5.4.7/mages-5.4.7-aarch64.AppImage",
-    "version": "5.4.7"
+    "hash": "sha256-U7kL9CTpYb8Qdwrvi/0Kz9Jseu3lDE2p8sMbDNI0WLg=",
+    "url": "https://github.com/mlm-games/Mages/releases/download/5.5.5/mages-5.5.5-aarch64.AppImage",
+    "version": "5.5.5"
   },
   "x86_64-linux": {
-    "hash": "sha256-eVB25Jgt9crSRZResp7MXXELbM1IUT5lJnymHbEsFNc=",
-    "url": "https://github.com/mlm-games/Mages/releases/download/5.4.7/mages-5.4.7-x86_64.AppImage",
-    "version": "5.4.7"
+    "hash": "sha256-8AN+cFhcVoMLNe7DCxiiJsNOUfpC6udBcx7F6t4Cn2Q=",
+    "url": "https://github.com/mlm-games/Mages/releases/download/5.5.5/mages-5.5.5-x86_64.AppImage",
+    "version": "5.5.5"
   }
 }

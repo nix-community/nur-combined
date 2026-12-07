@@ -1,6 +1,6 @@
 ---
 name: fix-github-actions-failure
-description: Locate failed GitHub Actions runs for the nur-packages auto-update workflow (xddxdd/nur-packages), pull the full log, map each failure marker back to its package and update mechanism, and start triage before touching any file. Use when asked why auto-update failed, to find or inspect a GitHub Actions run log, to work out which packages a failed nightly round broke, or to start investigating an `auto: update packages` failure.
+description: "Locate failed GitHub Actions runs for the nur-packages auto-update workflow (xddxdd/nur-packages), pull the full log, map each failure marker back to its package and update mechanism, and start triage before touching any file. Use when asked why auto-update failed, to find or inspect a GitHub Actions run log, to work out which packages a failed nightly round broke, or to start investigating an `auto: update packages` failure."
 ---
 
 # 定位 GitHub Actions 失败日志并开始调查
@@ -25,7 +25,7 @@ gh run view <id> --repo xddxdd/nur-packages --json jobs      # 哪些步骤执�
 ```
 
 - `--log-failed` 只给失败步骤，auto-update 的失败步骤固定是 `Update packages`，够用；要看失败前的上下文才用 `--log`（几十万行，先落盘再反复 grep，别重复拉取）。
-- 日志每行是 `job<TAB>step<TAB>timestamp<TAB>content`，grep 时用 `cut -f4-` 去掉前缀。
+- 日志每行是 `job<TAB>step<TAB>timestamp content`（`gh run view` 的 step 字段常是 `UNKNOWN STEP`），grep 时用 `cut -f3-` 去掉前缀。
 - 日志落 `.scratch/run-<id>.log`，不写 `/tmp`。
 - 不用 `api.github.com`（匿名限流 60 req/h）；`gh` 走已认证 API。
 
@@ -57,9 +57,9 @@ attr 前缀到目录一一对应：`uncategorized.` → `pkgs/uncategorized/`，
 
 然后确认它靠什么更新，三者修法不同：`passthru.updateScript`（`nix-update-script` / `unstableGitUpdater`）、包内 `update-standalone.*`、生成式 lockfile 的自定义 `update.sh`。先读包文件，再判断失败落在哪一步。
 
-## 先确认没有半截提交
+## 先确认失败轮次的提交边界
 
-commit 步骤是 `if: success()`，run 失败就不提交，master 停在旧状态：失败的版本推进只存在于 CI 内存里，本地 `git log` 不会有，也不该手工把 CI 报出的版本/哈希抄进文件。用 `gh run view <id> --json headSha` 与 `git log --oneline -1` 对齐基线，再看该包目录的提交历史确认上次成功更新到哪。
+commit 步骤是 `if: always()`：即使本轮有包更新失败，更新成功的包仍会提交并推送，工作流整体仍以失败结束。失败的包不会被提交——`helpers/update.nix` 与 `update` 命令的 find 循环会在单个包失败后 `git checkout` 该包目录，丢掉 nix-update 已写入的 version/hash 半成品，日志里对应 `Reverted partial update in pkgs/...`。所以：本地 `git log` 里可能有失败 run 的 `auto: update packages` 提交，但它只包含成功的包；用 `gh run view <id> --json headSha` 对齐基线，再看 `Finished with failures:` 清单和该提交改了哪些目录，判断失败包的 pin 是否还停在旧版本。
 
 rerun 或 dispatch workflow 不是修复手段，只能用于修复后在 master 上确认。
 

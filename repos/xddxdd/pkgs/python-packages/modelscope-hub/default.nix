@@ -13,14 +13,14 @@
 }:
 buildPythonPackage (finalAttrs: {
   pname = "modelscope-hub";
-  version = "0.7.1";
+  version = "0.7.3";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "modelscope";
     repo = "modelscope_hub";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-zyq2bxqKEGHnXdH5P31EwzpeJlTtUlKALGE8uLDzZxM=";
+    hash = "sha256-RoBhafjj3ohpt2qtptYUBd+qxzKpH8RheBroE0/vhBo=";
   };
   __structuredAttrs = true;
   strictDeps = true;

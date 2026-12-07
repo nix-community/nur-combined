@@ -16,15 +16,15 @@
 }:
 
 let
-  version = "0.5.0";
-  hash = "sha256-/pjv8phWdfEi5b6PWfdI9alfRErN1/ANHLVmGjg8TpA=";
+  version = "0.5.1";
+  hash = "sha256-yozdbP+9w7Y5ZdsZzX2OAf2qOLh+sslpUJr4ubRY34M=";
 
   effectiveStdenv = if cudaSupport then cudaPackages.backendStdenv else stdenv;
 in
 effectiveStdenv.mkDerivation (finalAttrs: {
   pname = "beellama-cpp";
 
-  npmRoot = "tools/ui";
+  npmRoot = "ui/apps/chat";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -62,7 +62,7 @@ effectiveStdenv.mkDerivation (finalAttrs: {
     ]
   );
 
-  npmDepsHash = "sha256-XLtEZsSFdk+2SyfXzBp8HQ2e27PQPpDCn1YjePU1/9w=";
+  npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
   npmDeps = fetchNpmDeps {
     name = "${finalAttrs.pname}-${finalAttrs.version}-npm-deps";
     inherit (finalAttrs) src patches;

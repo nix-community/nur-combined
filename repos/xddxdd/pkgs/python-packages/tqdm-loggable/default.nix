@@ -9,14 +9,14 @@
 }:
 buildPythonPackage (finalAttrs: {
   pname = "tqdm-loggable";
-  version = "0-unstable-2026-03-16";
+  version = "0-unstable-2026-12-06";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "tradingstrategy-ai";
     repo = "tqdm-loggable";
-    rev = "5083a123a4df17b6cb3cf3a80c0206c39eb5ec0b";
-    hash = "sha256-NmokphM0trQmIm3Ke436gRMctAvV38hbo5MLjbcgLDs=";
+    rev = "b08ebb79626898ac892a94002141a663fbbac976";
+    hash = "sha256-79O2tAgwLyCVlaZx2oQbv9V3phSZJsQnnupp5yomyo8=";
   };
   __structuredAttrs = true;
   strictDeps = true;

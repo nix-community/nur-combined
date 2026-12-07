@@ -9,17 +9,17 @@
 
 buildGo127Module (finalAttrs: {
   pname = "picoclaw";
-  version = "0.5.6";
+  version = "0.5.8";
   src = fetchFromGitHub {
     owner = "afjcjsbx";
     repo = "picoclaw";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-rmAPzUOVX96OXu92LR815U9z67K1NDQ9k+DSlj74F1Y=";
+    hash = "sha256-B3r8gMDxt1Hbv6vZADdJn+FeAJXGyq1RtdxXCNz3Wlk=";
   };
   __structuredAttrs = true;
   strictDeps = true;
 
-  vendorHash = "sha256-1gpepF36xA33iYeyXVNR7O/5q4fdcjrX2yPSSTZ5yeo=";
+  vendorHash = "sha256-v+PZmuAKQUQEczaVRxk/SA07bNH5U4yX2H5clPY5Exs=";
 
   postPatch = ''
     substituteInPlace go.mod --replace-fail "go 1.27.4" "go 1.27.3"

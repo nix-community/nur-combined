@@ -7,19 +7,19 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "linguaspark-server";
-  version = "0-unstable-2026-11-04";
+  version = "0-unstable-2026-12-07";
   src = fetchFromGitHub {
     owner = "LinguaSpark";
     repo = "server";
-    rev = "edd16a674b1484490a4a29d588dab9c1a191e6c3";
+    rev = "696b06679e678d7135163d1f876a0d8bcd53c9e5";
     fetchSubmodules = true;
-    hash = "sha256-JSbTAV78QItzQLoebSMntr1JO3wa+VyWrhv5O6UX190=";
+    hash = "sha256-zwk8hRFPXGMxUvTGuxPWT7eARTUZJHm+UATJTiuVoYw=";
   };
   __structuredAttrs = true;
   strictDeps = true;
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) pname version src;
-    hash = "sha256-8sxNQsUsss1v8H+xN9qYy1uXJcllHUQ6z1yL85+Er1c=";
+    hash = "sha256-dgZ5UBI0cPMh/2VRw/zewTSz40EQlPzk9oXNoF369RQ=";
   };
 
   env.RUSTFLAGS = lib.optionalString (buildArch != null) "-C target-cpu=${buildArch}";

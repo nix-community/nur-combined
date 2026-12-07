@@ -20,12 +20,12 @@
 }:
 
 let
-  version = "0.3.119";
+  version = "0.3.134";
   src = fetchFromGitHub {
     owner = "router-for-me";
     repo = "EasyCLIProxyAPI";
     tag = "v${version}";
-    hash = "sha256-UgK/t4Nb6oTKtOgSwXyUik6dtprK2dBLzDc1bfAyPoE=";
+    hash = "sha256-P9p5qdeg76P/6n4+GrKG4AANxsykBnCl/DHwtfAhLyc=";
   };
 
   frontend = buildNpmPackage {
@@ -33,7 +33,7 @@ let
     inherit version src;
 
     nodejs = nodejs_24;
-    npmDepsHash = "sha256-c9cKz55i4MNz01ktJOXHtt5g3ChxVxXhbuf/xbLCo64=";
+    npmDepsHash = "sha256-N3TZJ97TMnXcPRxFjLdoA+i6/OVVi4Z8y9lIq7Y9Y1I=";
 
     postPatch = ''
       cp ${./package-lock.json} package-lock.json

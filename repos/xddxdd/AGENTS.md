@@ -243,6 +243,7 @@ appimageTools.wrapType2 {
 - **普通 GitHub release/tag**：直接 `nix-update-script { }`；v 前缀 tag（如 tag 为 `v1.2.0`、version 为 `1.2.0`）会被 nix-update 自动识别处理，无需额外参数
 - **release 全是 beta/prerelease 的仓库**（如 axonhub，tag 全为 `v1.0.0-betaN`）：nix-update 默认 STABLE 偏好会拒绝更新，需 `nix-update-script { extraArgs = [ "--version" "unstable" ]; }`
 - **GitHub releases 混入无关 tag 的仓库**（如 browseros，releases 里混着 `agent-server/v0.0.147`、`ext-*` 等扩展 tag）：加 `--version-regex` 过滤，如 `nix-update-script { extraArgs = [ "--version-regex" "^v([0-9.]+)$" ]; }`；nix-update 默认 regex 是 `(.*)`（整 tag 作为版本号）。**注意 atom feed 只列出最近约 10 个 release**：若无关 tag 频繁发布、把 feed 占满导致没有任何条目匹配 version-regex，nix-update 会直接抛 `VersionError: No version matched the regex` 使整个 CI 失败（而不是当作无更新跳过）——此时 regex 无法修复，必须改用自定义 `update.sh`：用 `git ls-remote --tags <url>` 获取完整 tag 列表，`sed -n 's#.*refs/tags/v\([0-9.]*\)$#\1#p'` 过滤（行尾锚定可自动排除 `^{}` peeled 引用），`sort -V | tail -1` 取最新，与 `$UPDATE_NIX_OLD_VERSION` 相等则 `exit 0`，否则 `nix-update "$UPDATE_NIX_ATTR_PATH" --version "$NEW_VERSION"`（参考 `pkgs/uncategorized/browseros/update.sh`）。注意验证时必须直接执行脚本（`bash -c /nix/store/...-update.sh`，与 CI 运行器一致）让 nix-shell shebang 生效，`bash script.sh` 会绕过 shebang 导致找不到 nix-update
+- **tag 带非 `v` 前缀的仓库必须显式给 `--version-regex`**（如 glauth 的 tag 全是 `GLAuth-v2.5.5`）：nix-update 1.17 起默认 regex `(.*)` 把整条 tag 当版本号写进 `version = "..."`，而包里的 `tag = "GLAuth-v${finalAttrs.version}"` 会再拼一次，得到 `GLAuth-vGLAuth-v2.5.5`、源码 404，`version` 已被改写而 hash 拉不到，整包每晚失败（nix-update 1.16 会把前缀剥掉，本地旧 nix-update 复现不出来，必须按 CI 的版本判断）。修法是 `--version-regex "^(?:GLAuth-)?v([0-9.]+)$"`，第 1 组为纯版本号。凡是 tag 模板里写了版本之外前缀的包都该检查这一项
 - **不稳定包（`<tag>-unstable-<日期>` / `0-unstable-<日期>` 版本格式，跟踪 git HEAD）**：一律使用 nixpkgs `unstableGitUpdater`，不再用 `nix-update-script --version branch`：
 
   ```nix
@@ -298,7 +299,9 @@ appimageTools.wrapType2 {
 
 #### 允许失败清单
 
-`tools/auto-update-allowed-failures.txt` 每行一个包名（`pkgs/` 下的目录名，standalone 脚本取脚本所在目录、passthru 包取 attrPath 最后一段）。命中的失败只打印 `Allowed failures:`，不再让整轮更新失败。因为提交步骤是 `if: success()`（更新步骤失败就不提交，避免把半成品推上 master），某一个长期无法更新的包不豁免就会让整轮永不提交。条目旁必须写清失效原因和恢复条件，修好后立刻删除——被豁免的失败平时看不见。当前条目：5 个 unigine 包（benchmark.unigine.com 改成 JS SPA，页面与 bundle 里都不再有 `.run` 下载链接）。
+`tools/auto-update-allowed-failures.txt` 每行一个包名（`pkgs/` 下的目录名，standalone 脚本取脚本所在目录、passthru 包取 attrPath 最后一段）。命中的失败只打印 `Allowed failures:`，不再让整轮更新变红。workflow 的提交步骤现在是 `if: always()`：单个包失败不再阻塞其它包的提交与推送，工作流本身仍在最后以失败退出；失败包的半成品由更新器就地 `git checkout` 掉（见下条），所以提交里只有干净的更新。允许清单的作用退化为「让整轮结果变绿、失败只在日志里留痕」，长期无法更新的包仍应登记，条目旁写清失效原因和恢复条件，修好后立刻删除——被豁免的失败平时看不见。当前条目：5 个 unigine 包（benchmark.unigine.com 改成 JS SPA，页面与 bundle 里都不再有 `.run` 下载链接）。
+
+失败包的部分写入必须丢弃：`nix-update` 与自定义 `update.sh` 先写 `version`/`src hash` 再拉哈希，失败时文件里留着半截 pin；若直接提交会把它推到 master。`helpers/update.nix` 为每个包算出仓库相对目录（`meta.position` 去掉 `/pkgs/` 之前的前缀与文件名），失败后 `git checkout -- <dir>` 并打印 `Reverted partial update in <dir>`；`update` 命令的 find 循环对失败的 `update-standalone.*` 同样 `git checkout -- $(dirname $S)`。两者都只动失败包自己的目录，不影响并发成功的更新。
 
 ### 脚本文件命名约定
 
@@ -341,6 +344,10 @@ appimageTools.wrapType2 {
 - **使用 `sourceRoot = "source/<子目录>"`**：当 `src` 来自 `fetchFromGitHub` 而项目在子目录中时，`sourceRoot` 需加 `source/` 前缀（如 `source/frontend`）
 - **锁定 pnpm 版本**：当上游 lockfile 与最新 pnpm 版本不兼容时，通过 `pnpm = pnpm_10` 指定兼容的 pnpm 版本
 - **`pnpmConfigHook` 自动安装依赖**：该钩子在 `postConfigure` 阶段自动运行 `pnpm install --offline --frozen-lockfile`，无需手动安装
+
+### fetchNpmDeps 与 npmRoot
+
+- `fetchNpmDeps` 在派生根目录执行 `prefetch-npm-deps`，`npmConfigHook` 也直接 `pushd "$npmRoot"`；子目录项目要自己 `npmRoot = "<dir>"` 并让 `fetchNpmDeps` 的 `preBuild` 同样 `pushd ${npmRoot}`。上游可能把前端搬家（beellama-cpp 0.5.1 把 `tools/ui` 改成 `ui/apps/chat`），失败签名是 `pushd: tools/ui: No such file or directory`；先解包新 release 确认新目录与 lockfile 位置，再改 `npmRoot`，用 `prefetch-npm-deps <新 lockfile>` 算出哈希并用 `nix build .#<pkg>.npmDeps` 核实
 
 ### 多组件 pname 命名
 

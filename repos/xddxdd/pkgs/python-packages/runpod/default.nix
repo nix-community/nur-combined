@@ -33,14 +33,14 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "runpod";
-  version = "2.4.0";
+  version = "2.4.1";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "runpod";
     repo = "runpod-python";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-lN+pxOorvKjUuqENIq+NEutwDVDQYIdjQksSZkNrDAk=";
+    hash = "sha256-Tr8UNg5q2lpO8EkztouAYkY2a+9Faah+K7aFkGGVTLc=";
   };
   __structuredAttrs = true;
   strictDeps = true;

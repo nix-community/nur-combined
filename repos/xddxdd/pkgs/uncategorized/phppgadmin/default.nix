@@ -9,12 +9,12 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "phppgadmin";
-  version = "7.14.8-mod";
+  version = "7.14.9-mod";
   src = fetchFromGitHub {
     owner = "ReimuHakurei";
     repo = "phppgadmin";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-rR4OVUa+K2qPjfgie+2+DSVySX+6gNZuRE0MVZV+Zgc=";
+    hash = "sha256-556bmt98AqnSSjpUQoG+iewHJoXVWT0Z58i5LaV/oMQ=";
   };
   __structuredAttrs = true;
   strictDeps = true;
