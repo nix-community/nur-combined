@@ -37,7 +37,7 @@ redistribution.
 | `photocraft` | `0.24.2` | Image editor (official binary release) | No: redistribution review pending |
 | `filmcraft` | `0.21.1` | Video editor (official binary release) | No: redistribution review pending |
 | `soundcraft` | `0.21.0` | Digital audio workstation (official binary release) | No: redistribution review pending |
-| `meitou-launcher` | `1.24.0` | Upstream launcher AppImage that downloads Meitou versions (requires Kenshi) | Yes |
+| `meitou-launcher` | `1.24.1` | Upstream launcher AppImage that downloads Meitou versions (requires Kenshi) | Yes |
 | `engram` | `3.7.2` | Persistent memory for AI coding agents (built from source) | Yes |
 | `cybergrub2077` | `3.0.0-unstable-2026-12-03` | Cyberpunk 2077 inspired GRUB theme | Yes |
 | `nmssaveeditor` | `1.21.0` | Save editor for No Man's Sky | No: unfree |
