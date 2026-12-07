@@ -22,6 +22,11 @@ namespace Telegram.Services
             return Task.CompletedTask;
         }
 
+        public Task<bool> LaunchAsync()
+        {
+            return Task.FromResult(false);
+        }
+
         /// <summary>
         /// Windows hands the pending update to the installer; here there is nothing to launch.
         /// </summary>

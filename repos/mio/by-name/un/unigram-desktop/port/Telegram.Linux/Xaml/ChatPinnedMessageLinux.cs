@@ -78,6 +78,9 @@ namespace Telegram.Controls.Chats
 {
     public partial class ChatPinnedMessage : Telegram.Controls.Messages.MessageReferenceBase
     {
+        public void UpdateButtonRadius(CornerRadius radius)
+        {
+        }
         private ChatView _chatView;
 
         private long _chatId;

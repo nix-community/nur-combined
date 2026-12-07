@@ -40,6 +40,26 @@ namespace Telegram.Native
 
         public CompositionGraphicsDevice Device => null;
 
+        public CompositionGraphicsDevice CreateGraphicsDevice() => null;
+
+        public void ReleaseGraphicsDevice(CompositionGraphicsDevice device)
+        {
+        }
+
+        public void Trim()
+        {
+        }
+
+        public void WaitForCompositorClock()
+        {
+        }
+
+        public CompositionPath GetTextOutline(string text, string fontFamily, ushort fontWeight, float fontSize, float maxWidth, out Vector2 size)
+        {
+            size = default;
+            return new CompositionPath(new CanvasGeometry(ClipGeometry.CreatePath()));
+        }
+
         public static void WriteBytes(IList<byte> hash, IRandomAccessStream randomAccessStream)
         {
             var bytes = hash as byte[] ?? hash.ToArray();
@@ -216,8 +236,47 @@ namespace Telegram.Native
             return new CompositionPath(new CanvasGeometry(path));
         }
 
+        public CompositionPath GetRoundedPolygon(IList<Rect> rects, IList<int> shapes)
+        {
+            if (rects == null || rects.Count == 0 || shapes == null || shapes.Count == 0)
+            {
+                return null;
+            }
+
+            var path = ClipGeometry.CreatePath();
+            var offset = 0;
+
+            for (int j = 0; j < shapes.Count; j++)
+            {
+                var count = shapes[j];
+                if (count <= 0 || offset >= rects.Count)
+                {
+                    continue;
+                }
+
+                var take = Math.Min(count, rects.Count - offset);
+                var lines = new SKRect[take];
+
+                for (int i = 0; i < take; i++)
+                {
+                    var rect = rects[offset + i];
+                    lines[i] = new SKRect((float)rect.X, (float)rect.Y, (float)(rect.X + rect.Width), (float)(rect.Y + rect.Height));
+                }
+
+                offset += take;
+                ClipGeometry.AppendRoundedPolygon(path, lines);
+            }
+
+            return new CompositionPath(new CanvasGeometry(path));
+        }
+
         public void Encode(IBuffer source, IRandomAccessStream destination, int width, int height, int rotation)
         {
+        }
+
+        public Task<ChatBackgroundPattern> DrawSvgAsync(string path, float intensity, bool negative, double dpi, float minimumHeight)
+        {
+            return Task.FromResult<ChatBackgroundPattern>(null);
         }
 
         public Task<ChatBackgroundPattern> DrawSvgAsync(Compositor compositor, string path, float intensity, bool negative, double dpi)
@@ -326,6 +385,12 @@ namespace Telegram.Native
         {
             ResolveFonts();
             return UnoTextLayout.MaxLines(text, offset, length, entities, fontSize, width, rtl, maxLines);
+        }
+
+        public TextFormat CreateTextFormat2(string text, IList<TextStylePart> entities, double fontSize, double width)
+        {
+            ResolveFonts();
+            return new TextFormat(text, entities);
         }
 
         private static bool _fontsResolved;

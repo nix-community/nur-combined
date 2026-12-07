@@ -259,7 +259,7 @@ namespace Telegram.Controls.Stories
             Result = result;
             if (result != null)
             {
-                Hide(ContentDialogResult.Primary);
+                Hide(Telegram.Controls.ModalPopupResult.Primary);
             }
         }
 
@@ -294,6 +294,7 @@ namespace Telegram.Controls.Stories
                 content,
                 null,
                 caption,
+                null,
                 privacy,
                 Array.Empty<int>(),
                 86400,

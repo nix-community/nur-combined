@@ -79,60 +79,12 @@ namespace Telegram.Views
         /// </summary>
         private void LinuxSnap(ScrollViewerViewChangedEventArgs e)
         {
-            // Same two guards as upstream: Saved Messages has no collapsing header at all, and a
-            // page the user has not scrolled is still being positioned by ScrollToContent.
-            if (ViewModel == null || ViewModel.IsSavedMessages || !_hasBeenScrolled)
+            if (ViewModel == null || ViewModel.IsSavedMessages || !_hasBeenScrolled || e.IsIntermediate)
             {
                 return;
             }
 
-            // Nothing to decide while the view is still moving: without a predicted final offset
-            // there is no better answer mid-gesture than the one taken when it stops.
-            if (e.IsIntermediate)
-            {
-                return;
-            }
-
-            var offset = ScrollingHost.VerticalOffset;
-            var previous = _linuxPreviousOffset;
-
-            _linuxPreviousOffset = offset;
-
-            var headerHeight = ProfileHeader.HeaderHeight;
-            var fullHeight = ProfileHeader.ActualSize.Y;
-
-            // 48 is the collapsed header, 48 + 10 its minimum resting height; both are upstream's.
-            var collapsed = headerHeight - 48;
-            var contentOffset = Math.Max(fullHeight - 24, 48 + 10);
-
-            if (offset <= collapsed)
-            {
-                // Inside the band where the header collapses. Upstream picks forward or backward
-                // from the direction of travel, with a 24px bias towards finishing the collapse.
-                var forward = offset > previous || Math.Abs(offset - collapsed) > 24;
-
-                var snap = fullHeight > headerHeight
-                    ? previous >= contentOffset
-                        ? contentOffset
-                        : collapsed
-                    : contentOffset;
-
-                RootGrid.Snap((float)(forward ? snap : 0), true);
-            }
-            else if (offset <= fullHeight)
-            {
-                // Between the collapsed header and the top of the content: the one place upstream
-                // still snaps, and only when the offset is already within 32px of the content edge.
-                var diff = offset - (fullHeight - 48);
-
-                RootGrid.Snap(diff >= -1 && diff <= 32 ? (float)Math.Max(fullHeight - 24, 48 + 10) : -1, false);
-            }
-            else
-            {
-                // Past the header, i.e. scrolling the tab itself. Publishing anything here would
-                // drag the user back up from wherever they are, so publish nothing.
-                RootGrid.Unsnap();
-            }
+            Settle();
         }
 
         #endregion

@@ -216,7 +216,7 @@ namespace Telegram.Services
                 }
 
                 var file = await StorageFile.GetFileFromPathAsync(path);
-                await themeService.InstallThemeAsync(file);
+                await themeService.InstallThemeAsync(file, WindowContext.Main?.XamlRoot ?? WindowContext.Active?.XamlRoot);
             }
             catch (Exception ex)
             {

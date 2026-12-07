@@ -24,12 +24,10 @@ namespace Telegram.Controls.Chats
     // Plain TextBox composer: the Windows one is a RichEditBox with custom emoji, autocomplete
     // and formatting, none of which Uno Skia can host (RichEditBox.Document is unimplemented).
     // Sending plain text is NOT part of that gap and is live -- see ChatTextBoxSend.cs.
-    public partial class ChatTextBox : TextBox
+    public partial class ChatTextBox : FormattedTextBox
     {
         public ChatTextBox()
         {
-            Document = new ChatTextDocument();
-
             // The 48px of left padding are the hole the attach button sits in. In ChatView.xaml
             // TextFieldPanel and btnAttach share a cell on purpose (Grid.Column="1" with
             // ColumnSpan="2"), and what keeps the caret, the text and the placeholder clear of
@@ -52,17 +50,11 @@ namespace Telegram.Controls.Chats
             InitializeMarkdown();
         }
 
-        public ChatTextDocument Document { get; }
-
         public ListViewBase ControlledList { get; set; }
 
         public FrameworkElement CreateLinkTarget { get; set; }
 
         public bool IsMenuExpanded { get; set; }
-
-        public bool IsReplaceEmojiEnabled { get; set; }
-
-        public bool IsEmpty => string.IsNullOrEmpty(Text);
 
         public MessageEffect Effect { get; set; }
 
@@ -73,17 +65,6 @@ namespace Telegram.Controls.Chats
         public event EventHandler Sending;
 
         public new event TypedEventHandler<RichEditBox, RichEditBoxTextChangingEventArgs> TextChanging;
-
-        public void InsertText(string text)
-        {
-            var start = SelectionStart;
-            Text = Text.Insert(start, text);
-            SelectionStart = start + text.Length;
-        }
-
-        public void InsertEmoji(Sticker sticker)
-        {
-        }
 
         public void SetText(string text, IList<TextEntity> entities = null)
         {
@@ -99,11 +80,6 @@ namespace Telegram.Controls.Chats
 
             Text = value;
             SelectionStart = Text.Length;
-        }
-
-        public void ClearText()
-        {
-            Text = string.Empty;
         }
 
         public FormattedText GetFormattedText()

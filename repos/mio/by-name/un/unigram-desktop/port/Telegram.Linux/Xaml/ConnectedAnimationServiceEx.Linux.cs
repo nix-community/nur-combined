@@ -17,7 +17,7 @@ namespace Telegram.Common
         // encryption-emoji morph - reaches that raw call. Measured via check-porting-traps.py: it
         // flagged the raw GetForCurrentView() call sites in ConnectedAnimationServiceEx.cs as
         // reachable, and this is the missing per-host guard that makes them dead code instead.
-        static partial void Unsupported(ref bool supported)
+        private static void Unsupported(ref bool supported)
         {
             supported = false;
         }

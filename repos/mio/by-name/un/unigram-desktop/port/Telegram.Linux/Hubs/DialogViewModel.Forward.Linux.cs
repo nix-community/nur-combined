@@ -108,7 +108,7 @@ namespace Telegram.ViewModels
             }
 
             await ShowPopupAsync(new ChooseChatsPopup(), new ChooseChatsConfigurationShareMessages(messagesToShare));
-            TextField?.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+            TextField?.FocusInput(Microsoft.UI.Xaml.FocusState.Programmatic);
         }
     }
 }

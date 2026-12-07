@@ -72,6 +72,10 @@ namespace Telegram.Controls
 
         public bool IsLiveBadgeVisible { get; set; } = true;
 
+        public void ShowFailed(int size, double thickness = 2)
+        {
+        }
+
         private ContentPresenter Presenter;
         private Border LiveBadge;
 

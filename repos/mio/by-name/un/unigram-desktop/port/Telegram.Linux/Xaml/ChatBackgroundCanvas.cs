@@ -352,11 +352,28 @@ namespace Telegram.Controls.Chats
         /// <summary>
         /// Walks the freeform gradient one phase along, the way the sending animation does.
         /// </summary>
+        public bool IsScrimEnabled { get; set; }
+
+        public Microsoft.UI.Composition.Visual ScrimVisual => null;
+
+        public void UpdateScrimOpacity()
+        {
+        }
+
         public void Next()
         {
             if (_options.FreeformColors is { Count: > 0 })
             {
                 _options.Phase++;
+                Redraw();
+            }
+        }
+
+        public void Previous()
+        {
+            if (_options.FreeformColors is { Count: > 0 })
+            {
+                _options.Phase--;
                 Redraw();
             }
         }

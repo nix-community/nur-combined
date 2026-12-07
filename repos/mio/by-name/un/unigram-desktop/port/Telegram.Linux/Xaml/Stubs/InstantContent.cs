@@ -35,6 +35,18 @@ namespace Telegram.Controls.Messages.Content
             Visibility = Visibility.Collapsed;
         }
 
+        public FrameworkElement LastBlock => null;
+
+        public void UpdateMessage(MessageViewModel message)
+        {
+        }
+
+        public IList<Rect> GetQuoteRectangles(TextQuote quote) => null;
+
+        public void UpdateChatDraft(ViewModels.Delegates.IMessageDelegate delegato, DraftMessageContentRichMessage draft)
+        {
+        }
+
         public void UpdateView(IClientService clientService, IReadOnlyList<PageBlock> blocks, bool animate)
         {
         }

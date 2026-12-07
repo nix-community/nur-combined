@@ -126,6 +126,13 @@ namespace Telegram.Native.Calls
             }
         }
 
+        public void SetConnectionMode(VoipGroupConnectionMode connectionMode, bool keepBroadcastIfWasEnabled)
+        {
+            SetConnectionMode(connectionMode, keepBroadcastIfWasEnabled, false);
+        }
+
+        public event TypedEventHandler<VoipGroupManager, object> RejoinRequested;
+
         /// <summary>
         /// Asks tgcalls for the join payload. The completion fires once, on a WebRTC thread.
         /// Only one request can be outstanding: a second call replaces the first handler, which
@@ -448,7 +455,7 @@ namespace Telegram.Native.Calls
         private BroadcastPartRequestedDeferral MakeDeferral(long token)
         {
             var handle = _handle;
-            return (time, response, data) =>
+            return (status, response, data) =>
             {
                 byte[] buffer;
                 if (data == null || data.Count == 0)
@@ -465,9 +472,9 @@ namespace Telegram.Native.Calls
                     data.CopyTo(buffer, 0);
                 }
 
-                // 0 = Success, 1 = NotReady (tgcalls::BroadcastPart::Status).
-                var status = buffer.Length > 0 ? 0 : 1;
-                UnigramCalls.unigram_voip_group_broadcast_part_respond(handle, token, time, status, buffer, buffer.Length);
+                // 0 = Success, 1 = NotReady, 2 = ResyncNeeded, 3 = RejoinNeeded (tgcalls::BroadcastPart::Status).
+                var nativeStatus = buffer.Length > 0 && status == BroadcastPartStatus.Success ? 0 : (int)status;
+                UnigramCalls.unigram_voip_group_broadcast_part_respond(handle, token, response, nativeStatus, buffer, buffer.Length);
             };
         }
 

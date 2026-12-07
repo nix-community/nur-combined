@@ -63,9 +63,25 @@ namespace Windows.Data.Json
     {
         internal STJ.JsonObject Node { get; }
 
+        public JsonObject()
+        {
+            Node = new STJ.JsonObject();
+        }
+
         internal JsonObject(STJ.JsonObject node)
         {
             Node = node;
+        }
+
+        public IJsonValue this[string key]
+        {
+            get => TryGetValue(key, out var value) ? value : null;
+            set => SetNamedValue(key, value);
+        }
+
+        public string Stringify()
+        {
+            return Node.ToJsonString();
         }
 
         public static JsonObject Parse(string input)
@@ -141,9 +157,19 @@ namespace Windows.Data.Json
     {
         internal STJ.JsonArray Node { get; }
 
+        public JsonArray()
+        {
+            Node = new STJ.JsonArray();
+        }
+
         internal JsonArray(STJ.JsonArray node)
         {
             Node = node;
+        }
+
+        public string Stringify()
+        {
+            return Node.ToJsonString();
         }
 
         // Deep-clones: `value` almost always still belongs to a DIFFERENT parsed document here

@@ -52,6 +52,7 @@ namespace Telegram.Services
     public interface IStorageService
     {
         Task SaveFileAsAsync(XamlRoot xamlRoot, File file);
+        Task SaveFileAsAsync(XamlRoot xamlRoot, File file, long chatId, long messageId);
 
         Task OpenFileAsync(File file);
 
@@ -60,6 +61,7 @@ namespace Telegram.Services
         Task CopyFilePathAsync(XamlRoot xamlRoot, File file);
 
         Task SaveFilesAsync(IEnumerable<File> files);
+        Task SaveFilesAsync(XamlRoot xamlRoot, IEnumerable<(File, long, long)> files);
 
         Task OpenFolderAsync(File file);
 
@@ -68,7 +70,11 @@ namespace Telegram.Services
         Task<DownloadFolder> GetDownloadFolderAsync();
 
         Task<DownloadFolder> SetDownloadFolderAsync(StorageFolder folder);
+
+        Task<DiskSpace> GetDiskSpaceAsync();
     }
+
+    public readonly record struct DiskSpace(ulong FreeSpace, ulong Capacity);
 
     /// <summary>
     /// The Linux StorageService. The Windows one mirrors every manual download into the user's
@@ -78,6 +84,18 @@ namespace Telegram.Services
     /// </summary>
     public partial class StorageService : IStorageService
     {
+        public Task<DiskSpace> GetDiskSpaceAsync()
+        {
+            try
+            {
+                var drive = new System.IO.DriveInfo(System.IO.Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) ?? "/");
+                return Task.FromResult(new DiskSpace((ulong)drive.AvailableFreeSpace, (ulong)drive.TotalSize));
+            }
+            catch
+            {
+                return Task.FromResult(default(DiskSpace));
+            }
+        }
         private readonly IClientService _clientService;
 
         public StorageService(IClientService clientService)
@@ -173,6 +191,16 @@ namespace Telegram.Services
             ClipboardEx.TrySetContent(dataPackage);
 
             ToastPopup.Show(xamlRoot, Strings.PathCopied, ToastPopupIcon.Copied);
+        }
+
+        public Task SaveFileAsAsync(XamlRoot xamlRoot, File file, long chatId, long messageId)
+        {
+            return SaveFileAsAsync(xamlRoot, file);
+        }
+
+        public Task SaveFilesAsync(XamlRoot xamlRoot, IEnumerable<(File, long, long)> files)
+        {
+            return SaveFilesAsync(files.Select(x => x.Item1));
         }
 
         public async Task SaveFilesAsync(IEnumerable<File> files)

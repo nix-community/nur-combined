@@ -78,7 +78,7 @@ namespace Telegram.Services
             {
                 if (window.Content is RootPage root)
                 {
-                    var nav = BootStrapper.Current.NavigationServiceFactory(session, window, BootStrapper.BackButton.Ignore, new Frame(), id, false);
+                    var nav = BootStrapper.Current.NavigationServiceFactory(session, window, BootStrapper.BackButton.Ignore, new NavigationFrame(), id, false);
                     nav.Navigate(page, parameter);
 
                     root.PresentContent(nav.Frame);

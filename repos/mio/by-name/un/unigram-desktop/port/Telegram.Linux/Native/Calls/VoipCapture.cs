@@ -33,6 +33,8 @@ namespace Telegram.Native.Calls
     /// </summary>
     public sealed unsafe partial class VoipVideoOutputSink : IDisposable
     {
+        public bool IsVisible { get; set; } = true;
+
         private IntPtr _handle;
         private GCHandle _self;
 

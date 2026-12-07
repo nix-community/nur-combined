@@ -147,6 +147,11 @@ namespace RLottie
             }
         }
 
+        public void RenderSync(IBuffer bitmap, int frame, bool clear)
+        {
+            RenderSync(bitmap, frame);
+        }
+
         public unsafe void RenderSync(IBuffer bitmap, int frame)
         {
             if (bitmap == null || _frameSize <= 0)

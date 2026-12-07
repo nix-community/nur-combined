@@ -196,10 +196,10 @@ namespace Telegram.ViewModels
                     var header = ComposerHeader;
                     var text = GetFormattedText(true, false);
 
-                    GetReply(true);
+                    ComposerHeader = null;
 
                     var confirm = await ShowPopupAsync(new ChooseChatsPopup(), new ChooseChatsConfigurationReplyToMessage(message));
-                    if (confirm != ContentDialogResult.Primary)
+                    if (confirm != Telegram.Controls.ModalPopupResult.Primary)
                     {
                         ComposerHeader = header;
                         SetFormattedText(text);
@@ -214,7 +214,7 @@ namespace Telegram.ViewModels
                 ReplyTo = new MessageComposerReplyTo(message, null, 0, string.Empty, false)
             };
 
-            TextField?.Focus(Microsoft.UI.Xaml.FocusState.Keyboard);
+            TextField?.FocusInput(Microsoft.UI.Xaml.FocusState.Keyboard);
         }
 
         #endregion
@@ -323,7 +323,7 @@ namespace Telegram.ViewModels
                 DeleteMessages(chat, new[] { message });
             }
 
-            TextField?.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+            TextField?.FocusInput(Microsoft.UI.Xaml.FocusState.Programmatic);
         }
 
         // El camino de la tecla Supr sobre una burbuja enfocada (ChatView.OnPreviewKeyDown). Hasta
@@ -409,7 +409,7 @@ namespace Telegram.ViewModels
             var popup = CreateDeleteMessagesPopup(chat, updated, properties);
 
             var confirm = await ShowPopupAsync(popup);
-            if (confirm != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+            if (confirm != Telegram.Controls.ModalPopupResult.Primary)
             {
                 return;
             }
@@ -557,7 +557,7 @@ namespace Telegram.ViewModels
             if (message.IsPinned)
             {
                 var confirm = await ShowPopupAsync(Strings.UnpinMessageAlert, Strings.AppName, Strings.OK, Strings.Cancel);
-                if (confirm == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+                if (confirm == Telegram.Controls.ModalPopupResult.Primary)
                 {
                     ClientService.Send(new UnpinChatMessage(chat.Id, message.Id));
                 }
@@ -606,7 +606,7 @@ namespace Telegram.ViewModels
             }
 
             var result = await ShowPopupAsync(popup);
-            if (result != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+            if (result != Telegram.Controls.ModalPopupResult.Primary)
             {
                 return;
             }
@@ -1173,7 +1173,7 @@ namespace Telegram.ViewModels
                     ? new InputMessageReplyToMessage(message.Id, null, 0, string.Empty)
                     : null;
 
-                await SendMessageAsync(keyboardButton.Text, null, null, null, reply);
+                await SendTextAsync(keyboardButton.Text, new SendPlan { ReplyTo = reply });
             }
             else if (keyboardButton.Type is KeyboardButtonTypeRequestPhoneNumber)
             {
@@ -1192,7 +1192,7 @@ namespace Telegram.ViewModels
                     }
 
                     var confirm = await ShowPopupAsync(content, Strings.ShareYouPhoneNumberTitle, Strings.OK, Strings.Cancel);
-                    if (confirm == ContentDialogResult.Primary)
+                    if (confirm == Telegram.Controls.ModalPopupResult.Primary)
                     {
                         await SendContactAsync(new Contact(cached.PhoneNumber, cached.FirstName, cached.LastName, string.Empty, cached.Id), null);
                     }
@@ -1239,7 +1239,7 @@ namespace Telegram.ViewModels
                     var popup = new LoginUrlInfoPopup(ClientService, requestConfirmation);
 
                     var confirm = await ShowPopupAsync(popup);
-                    if (confirm != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+                    if (confirm != Telegram.Controls.ModalPopupResult.Primary)
                     {
                         return;
                     }
@@ -1320,7 +1320,7 @@ namespace Telegram.ViewModels
                 dialog.MaxDate = DateTimeOffset.Now.Date;
 
                 var confirm = await ShowPopupAsync(dialog);
-                if (confirm == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary && dialog.SelectedDates.Count > 0)
+                if (confirm == Telegram.Controls.ModalPopupResult.Primary && dialog.SelectedDates.Count > 0)
                 {
                     var first = dialog.SelectedDates.FirstOrDefault();
                     var offset = first.Date.ToTimestamp();

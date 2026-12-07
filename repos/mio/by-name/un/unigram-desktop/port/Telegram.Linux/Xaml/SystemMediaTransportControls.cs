@@ -83,6 +83,16 @@ namespace Windows.Media
         public MediaPlaybackAutoRepeatMode RequestedAutoRepeatMode { get; }
     }
 
+    public sealed partial class ShuffleEnabledChangeRequestedEventArgs
+    {
+        public ShuffleEnabledChangeRequestedEventArgs(bool shuffle)
+        {
+            RequestedShuffleEnabled = shuffle;
+        }
+
+        public bool RequestedShuffleEnabled { get; }
+    }
+
     public sealed partial class MusicDisplayProperties
     {
         public string Title { get; set; } = string.Empty;
@@ -205,6 +215,10 @@ namespace Windows.Media
 
         public bool IsNextEnabled { get; set; }
 
+        public bool IsRewindEnabled { get; set; }
+
+        public bool IsFastForwardEnabled { get; set; }
+
         public bool ShuffleEnabled { get; set; }
 
         public double PlaybackRate { get; set; } = 1;
@@ -225,6 +239,8 @@ namespace Windows.Media
         public event TypedEventHandler<SystemMediaTransportControls, SystemMediaTransportControlsButtonPressedEventArgs> ButtonPressed;
 
         public event TypedEventHandler<SystemMediaTransportControls, AutoRepeatModeChangeRequestedEventArgs> AutoRepeatModeChangeRequested;
+
+        public event TypedEventHandler<SystemMediaTransportControls, ShuffleEnabledChangeRequestedEventArgs> ShuffleEnabledChangeRequested;
 
         /// <summary>Raised by the backend when the desktop presses a media key.</summary>
         public void RaiseButtonPressed(SystemMediaTransportControlsButton button)

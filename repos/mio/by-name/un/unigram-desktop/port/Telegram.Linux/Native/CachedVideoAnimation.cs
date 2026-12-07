@@ -128,6 +128,12 @@ namespace Telegram.Native
         /// set when the animation wrapped around or gave up, which is how the caller knows a
         /// non-looping sticker is done.
         /// </summary>
+        public bool RenderSync(IBuffer bitmap, double skipUntil, out double seconds, out bool completed)
+        {
+            RenderSync(bitmap, out seconds, out completed);
+            return true;
+        }
+
         public unsafe void RenderSync(IBuffer bitmap, out double seconds, out bool completed)
         {
             seconds = 0;

@@ -110,6 +110,19 @@ namespace Telegram.Native
             return unchecked((uint)Environment.TickCount64);
         }
 
+        public static void GetMemoryUsage(out ulong privateCommit, out ulong sharedCommit, out ulong dedicatedVideo, out ulong sharedVideo, out uint handles)
+        {
+            privateCommit = (ulong)GC.GetTotalMemory(false);
+            sharedCommit = 0;
+            dedicatedVideo = 0;
+            sharedVideo = 0;
+            handles = 0;
+        }
+
+        public static void ResetScaleForCurrentView()
+        {
+        }
+
         #region Directionality
 
         // DECLARED DIVERGENCE, unmeasured. GetDirectionality below is the same algorithm as the

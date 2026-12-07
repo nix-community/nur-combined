@@ -34,6 +34,10 @@ namespace Telegram.Controls.Views
 
         private DataTemplate ProfileTemplate => NamedResource<DataTemplate>(nameof(ProfileTemplate));
 
+        private DataTemplate UnreadBadgeTemplate => NamedResource<DataTemplate>(nameof(UnreadBadgeTemplate));
+
+        private DataTemplate MainWebAppTemplate => NamedResource<DataTemplate>(nameof(MainWebAppTemplate));
+
         private DataTemplate MessageTemplate => NamedResource<DataTemplate>(nameof(MessageTemplate));
     }
 }

@@ -84,6 +84,7 @@ buildDotnetModule rec {
   patches = [
     ./port/shared.patch
     ./port/stock-tdjson.patch
+    ./port/linux-source-compat.patch
   ];
 
   postPatch = ''
@@ -115,6 +116,7 @@ buildDotnetModule rec {
         s/Windows\.UI\.Text\.TextRangeUnit/Microsoft.UI.Text.TextRangeUnit/g;
         s/Windows\.UI\.Text\.TextSetOptions/Microsoft.UI.Text.TextSetOptions/g;
         s/Windows\.UI\.Text\.UnderlineType/Microsoft.UI.Text.UnderlineType/g;
+        s/ContentDialogResult/ModalPopupResult/g;
         s/using:Windows\.UI\.Xaml/using:Microsoft.UI.Xaml/g;
       '
   '';

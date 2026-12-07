@@ -260,6 +260,18 @@ namespace Telegram.Controls.Stories
 
         #region Entry point
 
+        public static void ShowStory(INavigationService navigationService, Story story, StoryOpenOrigin origin, Rect point, Func<ActiveStoriesViewModel, Rect> closing)
+        {
+            var session = navigationService.Session;
+
+            var activeStories = new ActiveStoriesViewModel(session.Resolve<IClientService>(), session.Resolve<ISettingsService>(), session.Resolve<IEventAggregator>(), story);
+            var viewModel = StoryListViewModel.Create(navigationService, activeStories);
+
+            var window = new StoriesWindow(navigationService.XamlRoot);
+            window.Update(viewModel, activeStories, origin, point, closing);
+            _ = window.ShowAsync();
+        }
+
         /// <summary>
         /// Same signature as upstream, so the six shared call sites need no change.
         /// </summary>
@@ -501,7 +513,7 @@ namespace Telegram.Controls.Stories
                 return;
             }
 
-            TryHide(ContentDialogResult.None);
+            TryHide(Telegram.Controls.ModalPopupResult.None);
         }
 
         private void OnPreviousRequested(object sender, EventArgs e)
@@ -513,7 +525,7 @@ namespace Telegram.Controls.Stories
         {
             if (!Move(Direction.Forward))
             {
-                TryHide(ContentDialogResult.None);
+                TryHide(Telegram.Controls.ModalPopupResult.None);
             }
         }
 
@@ -549,7 +561,7 @@ namespace Telegram.Controls.Stories
         {
             if (!Move(Direction.Forward))
             {
-                TryHide(ContentDialogResult.None);
+                TryHide(Telegram.Controls.ModalPopupResult.None);
             }
         }
 
@@ -568,7 +580,7 @@ namespace Telegram.Controls.Stories
             {
                 if (!Move(Direction.Forward, force: args.Key is VirtualKey.PageDown))
                 {
-                    TryHide(ContentDialogResult.None);
+                    TryHide(Telegram.Controls.ModalPopupResult.None);
                 }
 
                 args.Handled = true;
@@ -586,7 +598,7 @@ namespace Telegram.Controls.Stories
                 }
                 else
                 {
-                    TryHide(ContentDialogResult.None);
+                    TryHide(Telegram.Controls.ModalPopupResult.None);
                 }
 
                 args.Handled = true;
@@ -945,12 +957,12 @@ namespace Telegram.Controls.Stories
 
         private void Layer_Tapped(object sender, TappedRoutedEventArgs e)
         {
-            TryHide(ContentDialogResult.None);
+            TryHide(Telegram.Controls.ModalPopupResult.None);
         }
 
         private void BackButton_Click(object sender, RoutedEventArgs e)
         {
-            TryHide(ContentDialogResult.None);
+            TryHide(Telegram.Controls.ModalPopupResult.None);
         }
 
         private bool _done;

@@ -98,6 +98,12 @@ namespace Telegram.Controls
         private bool _mute;
         private double _volume = 1;
         private double _position;
+
+        public event EventHandler<VideoPlayerBase, EventArgs> Failed;
+        private void OnFailed()
+        {
+            Failed?.Invoke(this, EventArgs.Empty);
+        }
         private double _duration;
         private double _buffered;
 
@@ -459,7 +465,6 @@ namespace Telegram.Controls
                 + $"({animation.PixelWidth}x{animation.PixelHeight} rotated {animation.Rotation}), "
                 + $"{animation.FrameRate:F2} fps, {_duration:F2}s, audio {_hasAudio}, from {position:F2}s");
 
-            OnReady(true);
             OnIsPlayingChanged(true);
         }
 

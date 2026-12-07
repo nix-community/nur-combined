@@ -51,6 +51,30 @@ namespace Telegram.Common
             return value.ToString("C", _format);
         }
 
+        public string Format(string number)
+        {
+            var formatted = Format(0d);
+            var first = -1;
+            var last = -1;
+
+            for (int i = 0; i < formatted.Length; i++)
+            {
+                if (char.IsDigit(formatted[i]))
+                {
+                    if (first < 0)
+                    {
+                        first = i;
+                    }
+
+                    last = i;
+                }
+            }
+
+            return first < 0
+                ? number
+                : formatted.Substring(0, first) + number + formatted.Substring(last + 1);
+        }
+
         private static CultureInfo FirstCulture(IEnumerable<string> languages)
         {
             foreach (var language in languages)

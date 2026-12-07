@@ -64,13 +64,13 @@ namespace Telegram.Controls.Stories
         /// What the aspect-ratio helpers measure against. <see cref="StoryVideo"/> has Width and
         /// Height, which is all Constraint is ever asked for.
         /// </summary>
-        public override object Constraint => _video;
+        public object Constraint => _video;
 
-        public override FormattedText Caption => _caption;
+        public FormattedText Caption => _caption;
 
-        public override bool IsVideo => true;
+        public bool IsVideo => true;
 
-        public override bool HasStickers => _video.HasStickers;
+        public bool HasStickers => _video.HasStickers;
 
         // IsStreamable is not overridden: GalleryMedia already defaults it to true, and a story is
         // streamed from the first byte -- TDLib hands out a preload prefix precisely so the viewer
@@ -81,14 +81,14 @@ namespace Telegram.Controls.Stories
         /// a real video plays once and the viewer moves on. This is the property LinuxVideoPlayer
         /// reads in Restart() to decide between rewinding and raising IsPlayingChanged(false).
         /// </summary>
-        public override bool IsLoopingEnabled => _video.IsAnimation;
+        public bool IsLoopingEnabled => _video.IsAnimation;
 
         /// <summary>
         /// Seconds. <c>GalleryMedia.Duration</c> is an int and storyVideo.duration is a double, so
         /// this rounds up: it is used for the streaming heuristics of RemoteFileSource, where
         /// under-reporting the length is the harmful direction.
         /// </summary>
-        public override int Duration => (int)Math.Ceiling(_video.Duration);
+        public int Duration => (int)Math.Ceiling(_video.Duration);
 
         /// <summary>
         /// The exact length, unrounded. The progress bar needs the real number: rounding a 4,2 s

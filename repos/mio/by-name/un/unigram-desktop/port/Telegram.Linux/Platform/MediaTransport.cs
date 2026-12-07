@@ -174,7 +174,7 @@ namespace Telegram.Services
                 var playback = Playback;
                 if (playback != null)
                 {
-                    playback.IsShuffleEnabled = shuffle;
+                    playback.OrderMode = shuffle ? PlaybackOrderMode.Shuffle : PlaybackOrderMode.Normal;
                     Invalidate();
                 }
             });
@@ -450,7 +450,7 @@ namespace Telegram.Services
 
                 snapshot.Volume = Math.Clamp(playback.Volume, 0, 1);
                 snapshot.Rate = playback.PlaybackSpeed <= 0 ? 1 : playback.PlaybackSpeed;
-                snapshot.Shuffle = playback.IsShuffleEnabled;
+                snapshot.Shuffle = playback.OrderMode == PlaybackOrderMode.Shuffle;
                 snapshot.Loop = playback.IsRepeatEnabled switch
                 {
                     true => MprisLoopStatus.Playlist,

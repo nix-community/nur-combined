@@ -34,10 +34,12 @@
     <LangVersion>preview</LangVersion>
     <WarningLevel>1</WarningLevel>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <NoWarn>$(NoWarn);CS0105;CS0108;CS0114;CS0162;CS0168;CS0169;CS0219;CS0414;CS0649;CS0067;CS1998;CS4014;CS8632;Uno0001;UXAML0001</NoWarn>
+    <NoWarn>$(NoWarn);CS0105;CS0108;CS0114;CS0162;CS0168;CS0169;CS0219;CS0414;CS0649;CS0067;CS1998;CS4014;CS8632;Uno0001</NoWarn>
     <DefineConstants>$(DefineConstants);LINUX;TD_READER_PARSER</DefineConstants>
     <TdParsers>Reader</TdParsers>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)generated</CompilerGeneratedFilesOutputPath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -520,6 +522,8 @@
     <Compile Include="..\Telegram\Common\AlbumLayout.cs" Link="Common/AlbumLayout.cs" />
     <Compile Include="..\Telegram\Common\AnimatedListHandler.cs" Link="Common/AnimatedListHandler.cs" />
     <Compile Include="..\Telegram\Common\ApiInfo.cs" Link="Common/ApiInfo.cs" />
+    <Compile Include="..\Telegram\Common\ActiveTime.cs" Link="Common/ActiveTime.cs" />
+    <Compile Include="..\Telegram\Common\SystemAccentPalette.cs" Link="Common/SystemAccentPalette.cs" />
     <Compile Include="..\Telegram\Common\ArrayPoolBufferWriter.cs" Link="Common/ArrayPoolBufferWriter.cs" />
     <Compile Include="..\Telegram\Common\Automation.cs" Link="Common/Automation.cs" />
     <Compile Include="..\Telegram\Common\BezierPoint.cs" Link="Common/BezierPoint.cs" />
@@ -796,6 +800,11 @@
     <Compile Include="..\Telegram\Controls\MenuFlyoutLabel.cs" Link="Controls/MenuFlyoutLabel.cs" />
     <Compile Include="..\Telegram\Controls\MenuFlyoutProfile.cs" Link="Controls/MenuFlyoutProfile.cs" />
     <Compile Include="..\Telegram\Controls\MenuFlyoutSlider.cs" Link="Controls/MenuFlyoutSlider.cs" />
+    <Compile Include="..\Telegram\Controls\MenuFlyoutSubtitleItem.cs" Link="Controls/MenuFlyoutSubtitleItem.cs" />
+    <Compile Include="..\Telegram\Controls\DetailsBlock.cs" Link="Controls/DetailsBlock.cs" />
+    <Compile Include="..\Telegram\Controls\CropRotationWheel.cs" Link="Controls/CropRotationWheel.cs" />
+    <Compile Include="..\Telegram\Controls\PencilWeightSlider.cs" Link="Controls/PencilWeightSlider.cs" />
+    <Compile Include="..\Telegram\Controls\MenuFlyoutPremiumItem.cs" Link="Controls/MenuFlyoutPremiumItem.cs" />
     <Compile Include="..\Telegram\Controls\MessagePopup.xaml.cs" Link="Controls/MessagePopup.xaml.cs">
       <DependentUpon>MessagePopup.xaml</DependentUpon>
     </Compile>
@@ -994,6 +1003,7 @@
     <Compile Include="..\Telegram\Controls\SelectListView.cs" Link="Controls/SelectListView.cs" />
     <Compile Include="..\Telegram\Controls\SelfDestructTimer.cs" Link="Controls/SelfDestructTimer.cs" />
     <Compile Include="..\Telegram\Controls\SettingsButton.cs" Link="Controls/SettingsButton.cs" />
+    <Compile Include="..\Telegram\Controls\SettingsButtonSet.cs" Link="Controls/SettingsButtonSet.cs" />
     <Compile Include="..\Telegram\Controls\SettingsComboBox.cs" Link="Controls/SettingsComboBox.cs" />
     <Compile Include="..\Telegram\Controls\SettingsExpander.cs" Link="Controls/SettingsExpander.cs" />
     <Compile Include="..\Telegram\Controls\SettingsFooter.cs" Link="Controls/SettingsFooter.cs" />
@@ -1064,7 +1074,6 @@
     <Compile Include="..\Telegram\Selectors\StickerSetTemplateSelector.cs" Link="Selectors/StickerSetTemplateSelector.cs" />
     <Compile Include="..\Telegram\Services\AlertsService.cs" Link="Services/AlertsService.cs" />
     <Compile Include="..\Telegram\Services\Calls\VoipCall.cs" Link="Services/Calls/VoipCall.cs" />
-    <Compile Include="..\Telegram\Services\Calls\VoipCallBase.cs" Link="Services/Calls/VoipCallBase.cs" />
     <Compile Include="..\Telegram\Services\Calls\VoipCallEventArgs.cs" Link="Services/Calls/VoipCallEventArgs.cs" />
     <Compile Include="..\Telegram\Services\Calls\VoipConnectionState.cs" Link="Services/Calls/VoipConnectionState.cs" />
     <Compile Include="..\Telegram\Services\Calls\VoipCoordinator.cs" Link="Services/Calls/VoipCoordinator.cs" />
@@ -1261,6 +1270,7 @@
     <Compile Include="..\Telegram\ViewModels\Gallery\GalleryViewModelBase.cs" Link="ViewModels/Gallery/GalleryViewModelBase.cs" />
     <Compile Include="..\Telegram\ViewModels\LogOutViewModel.cs" Link="ViewModels/LogOutViewModel.cs" />
     <Compile Include="..\Telegram\ViewModels\MainViewModel.cs" Link="ViewModels/MainViewModel.cs" />
+    <Compile Include="..\Telegram\ViewModels\MainViewModel.ChatListHint.cs" Link="ViewModels/MainViewModel.ChatListHint.cs" />
     <Compile Include="..\Telegram\ViewModels\MessageDelegate.cs" Link="ViewModels/MessageDelegate.cs" />
     <Compile Include="..\Telegram\ViewModels\MessageViewModel.cs" Link="ViewModels/MessageViewModel.cs" />
     <Compile Include="..\Telegram\ViewModels\Profile\MediaTabsViewModelBase.cs" Link="ViewModels/Profile/MediaTabsViewModelBase.cs" />
@@ -1748,4 +1758,118 @@
       <DependentUpon>UserEditPage.xaml</DependentUpon>
     </Compile>
   </ItemGroup>
-</Project>
+
+  <!-- Unigram 13.3.1 added shared sources that the existing Linux subset now references.
+       Keep this list limited to those types; the rest of the explicit subset remains as it was. -->
+  <ItemGroup>
+    <Compile Include="..\Telegram\Charts\CubicBezierInterpolator.cs" Link="Charts/CubicBezierInterpolator.cs" />
+    <Compile Include="..\Telegram\Collections\GroupedItemsView.cs" Link="Collections/GroupedItemsView.cs" />
+    <Compile Include="..\Telegram\Collections\DispatcherDrain.cs" Link="Collections/DispatcherDrain.cs" />
+    <Compile Include="..\Telegram\Collections\WindowedCollection.cs" Link="Collections/WindowedCollection.cs" />
+    <Compile Include="..\Telegram\Common\AutomaticDragHelper.cs" Link="Common/AutomaticDragHelper.cs" />
+    <Compile Include="..\Telegram\Common\GlyphShadow.cs" Link="Common/GlyphShadow.cs" />
+    <Compile Include="..\Telegram\Common\ScrollViewerIncrementalLoader.cs" Link="Common/ScrollViewerIncrementalLoader.cs" />
+    <Compile Include="..\Telegram\Common\ThemeShadowEx.cs" Link="Common/ThemeShadowEx.cs" />
+    <Compile Include="..\Telegram\Common\VideoPreloader.cs" Link="Common/VideoPreloader.cs" />
+    <Compile Include="..\Telegram\Composition\CompositionLensVisual.cs" Link="Composition/CompositionLensVisual.cs" />
+    <Compile Include="..\Telegram\Composition\CompositionLevelVisual.cs" Link="Composition/CompositionLevelVisual.cs" />
+    <Compile Include="..\Telegram\Controls\Cells\CellSelection.cs" Link="Controls/Cells/CellSelection.cs" />
+    <Compile Include="..\Telegram\Controls\Cells\SelectableCell.cs" Link="Controls/Cells/SelectableCell.cs" />
+    <Compile Include="..\Telegram\Controls\Cells\SelectableFileButton.cs" Link="Controls/Cells/SelectableFileButton.cs" />
+    <Compile Include="..\Telegram\Controls\ChatListHintCard.xaml.cs" Link="Controls/ChatListHintCard.xaml.cs">
+      <DependentUpon>ChatListHintCard.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="..\Telegram\Controls\Chats\ComposerController.cs" Link="Controls/Chats/ComposerController.cs" />
+    <Compile Include="..\Telegram\Controls\Chats\ComposerRewriteTransition.cs" Link="Controls/Chats/ComposerRewriteTransition.cs" />
+    <Compile Include="..\Telegram\Controls\Calls\CallTitleBarIndicator.xaml.cs" Link="Controls/Calls/CallTitleBarIndicator.xaml.cs">
+      <DependentUpon>CallTitleBarIndicator.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="..\Telegram\Controls\Cells\BaseThemeCell.xaml.cs" Link="Controls/Cells/BaseThemeCell.xaml.cs">
+      <DependentUpon>BaseThemeCell.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="..\Telegram\Controls\CodeTextBox.cs" Link="Controls/CodeTextBox.cs" />
+    <Compile Include="..\Telegram\Controls\FormattedTextInputHost.cs" Link="Controls/FormattedTextInputHost.cs" />
+    <Compile Include="..\Telegram\Controls\Gallery\GalleryAlbumStrip.cs" Link="Controls/Gallery/GalleryAlbumStrip.cs" />
+    <Compile Include="..\Telegram\Controls\HeaderGrid.cs" Link="Controls/HeaderGrid.cs" />
+    <Compile Include="..\Telegram\Controls\IFormattedTextInput.cs" Link="Controls/IFormattedTextInput.cs" />
+    <Compile Include="..\Telegram\Controls\ITextPresenter.cs" Link="Controls/ITextPresenter.cs" />
+    <Compile Include="..\Telegram\Controls\ITrimmableText.cs" Link="Controls/ITrimmableText.cs" />
+    <Compile Include="..\Telegram\Controls\Messages\Content\PollAddContent.xaml.cs" Link="Controls/Messages/Content/PollAddContent.xaml.cs">
+      <DependentUpon>PollAddContent.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="..\Telegram\Controls\MenuFlyoutInfoItem.cs" Link="Controls/MenuFlyoutInfoItem.cs" />
+    <Compile Include="..\Telegram\Controls\MenuFlyoutReadDate.cs" Link="Controls/MenuFlyoutReadDate.cs" />
+    <Compile Include="..\Telegram\Controls\Messages\ReactionButtonBase.cs" Link="Controls/Messages/ReactionButtonBase.cs" />
+    <Compile Include="..\Telegram\Controls\ListRadioButton.cs" Link="Controls/ListRadioButton.cs" />
+    <Compile Include="..\Telegram\Controls\PlaybackPlayButton.cs" Link="Controls/PlaybackPlayButton.cs" />
+    <Compile Include="..\Telegram\Controls\PlaybackMasterHeader.xaml.cs" Link="Controls/PlaybackMasterHeader.xaml.cs">
+      <DependentUpon>PlaybackMasterHeader.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="..\Telegram\Controls\RelativeDateService.cs" Link="Controls/RelativeDateService.cs" />
+    <Compile Include="..\Telegram\Controls\SettingsSuggestionCard.xaml.cs" Link="Controls/SettingsSuggestionCard.xaml.cs">
+      <DependentUpon>SettingsSuggestionCard.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="..\Telegram\Controls\Ribbon.cs" Link="Controls/Ribbon.cs" />
+    <Compile Include="..\Telegram\Controls\StickyHeader.cs" Link="Controls/StickyHeader.cs" />
+    <Compile Include="..\Telegram\Controls\StickyHeaderChrome.cs" Link="Controls/StickyHeaderChrome.cs" />
+    <Compile Include="..\Telegram\Controls\StickyHeaderTabs.cs" Link="Controls/StickyHeaderTabs.cs" />
+    <Compile Include="..\Telegram\Controls\StorageChartParticles.cs" Link="Controls/StorageChartParticles.cs" />
+    <Compile Include="..\Telegram\Controls\StoryProgressBarRing.cs" Link="Controls/StoryProgressBarRing.cs" />
+    <Compile Include="..\Telegram\Controls\Stories\ActiveStoriesAvatar.xaml.cs" Link="Controls/Stories/ActiveStoriesAvatar.xaml.cs">
+      <DependentUpon>ActiveStoriesAvatar.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="..\Telegram\Controls\Stories\StoriesStack.cs" Link="Controls/Stories/StoriesStack.cs" />
+    <Compile Include="..\Telegram\Entities\StorageMedia.cs" Link="Entities/StorageMedia.cs" />
+    <Compile Include="..\Telegram\Entities\StorageDocument.cs" Link="Entities/StorageDocument.cs" />
+    <Compile Include="..\Telegram\Entities\StoragePhoto.cs" Link="Entities/StoragePhoto.cs" />
+    <Compile Include="..\Telegram\Entities\StorageVideo.cs" Link="Entities/StorageVideo.cs" />
+    <Compile Include="..\Telegram\Entities\StorageAudio.cs" Link="Entities/StorageAudio.cs" />
+    <Compile Include="..\Telegram\Entities\VideoGeneration.cs" Link="Entities/VideoGeneration.cs" />
+    <Compile Include="..\Telegram\Entities\ImageGeneration.cs" Link="Entities/ImageGeneration.cs" />
+    <Compile Include="..\Telegram\Navigation\NavigationFrame.cs" Link="Navigation/NavigationFrame.cs" />
+    <Compile Include="..\Telegram\Navigation\NavigationHost.cs" Link="Navigation/NavigationHost.cs" />
+    <Compile Include="..\Telegram\Navigation\NavigationPage.cs" Link="Navigation/NavigationPage.cs" />
+    <Compile Include="..\Telegram\Services\Calls\VoipCallBase.cs" Link="Services/Calls/VoipCallBase.cs" />
+    <Compile Include="..\Telegram\Services\ChatListService.cs" Link="Services/ChatListService.cs" />
+    <Compile Include="..\Telegram\Services\FileReadLease.cs" Link="Services/FileReadLease.cs" />
+    <Compile Include="..\Telegram\Services\OrderedSourceService.cs" Link="Services/OrderedSourceService.cs" />
+    <Compile Include="..\Telegram\Services\SavedMessagesTopicService.cs" Link="Services/SavedMessagesTopicService.cs" />
+    <Compile Include="..\Telegram\Services\Settings\PencilSettings.cs" Link="Services/Settings/PencilSettings.cs" />
+    <Compile Include="..\Telegram\Services\Settings\StorySettings.cs" Link="Services/Settings/StorySettings.cs" />
+    <Compile Include="..\Telegram\Services\StoryService.cs" Link="Services/StoryService.cs" />
+    <Compile Include="..\Telegram\Services\Updates\UpdateNavigationBar.cs" Link="Services/Updates/UpdateNavigationBar.cs" />
+    <Compile Include="..\Telegram\Services\Updates\UpdateWindowTitleDetails.cs" Link="Services/Updates/UpdateWindowTitleDetails.cs" />
+    <Compile Include="..\Telegram\Services\WebProxyCarrierService.cs" Link="Services/WebProxyCarrierService.cs" />
+    <Compile Include="..\Telegram\Collections\SearchStickersCollection.cs" Link="Collections/SearchStickersCollection.cs" />
+    <Compile Include="..\Telegram\Common\MessageFileActions.cs" Link="Common/MessageFileActions.cs" />
+    <Compile Include="..\Telegram\Selectors\StorageChartTemplateSelector.cs" Link="Selectors/StorageChartTemplateSelector.cs" />
+    <Compile Include="..\Telegram\Storage\StorageAliases.cs" Link="Storage/StorageAliases.cs" />
+    <Compile Include="..\Telegram\Streams\DiceFileSource.cs" Link="Streams/DiceFileSource.cs" />
+    <Compile Include="..\Telegram\Streams\RemoteRendition.cs" Link="Streams/RemoteRendition.cs" />
+    <Compile Include="..\Telegram\Td\Api\UpdateFailedStories.cs" Link="Td/Api/UpdateFailedStories.cs" />
+    <Compile Include="..\Telegram\Td\Api\UpdateFileGenerationProgress.cs" Link="Td/Api/UpdateFileGenerationProgress.cs" />
+    <Compile Include="..\Telegram\Td\Api\UpdateStoryChanged.cs" Link="Td/Api/UpdateStoryChanged.cs" />
+    <Compile Include="..\Telegram\ViewModels\Delegates\ISavedMessagesTopicDelegate.cs" Link="ViewModels/Delegates/ISavedMessagesTopicDelegate.cs" />
+    <Compile Include="..\Telegram\ViewModels\DialogViewModel.Footer.cs" Link="ViewModels/DialogViewModel.Footer.cs" />
+    <Compile Include="..\Telegram\ViewModels\Drawers\StickerDrawerGroups.cs" Link="ViewModels/Drawers/StickerDrawerGroups.cs" />
+    <Compile Include="..\Telegram\Common\PageBlockHelper.cs" Link="Common/PageBlockHelper.cs" />
+    <Compile Include="..\Telegram\Common\MarkdownToInstantView.cs" Link="Common/MarkdownToInstantView.cs" />
+    <Compile Include="..\Telegram\Common\RichHtml.cs" Link="Common/RichHtml.cs" />
+    <Compile Include="..\Telegram\Controls\Media\CheckBoxResources.cs" Link="Controls/Media/CheckBoxResources.cs" />
+    <Compile Include="..\Telegram\Controls\SyntaxPalette.cs" Link="Controls/SyntaxPalette.cs" />
+    <Compile Include="..\Telegram\Controls\UndoToastPopup.cs" Link="Controls/UndoToastPopup.cs" />
+    <Compile Include="..\Telegram\Services\ClientService.PendingDelete.cs" Link="Services/ClientService.PendingDelete.cs" />
+    <Compile Include="..\Telegram\Services\DeleteChatService.cs" Link="Services/DeleteChatService.cs" />
+    <Compile Include="..\Telegram\Services\GenerationGuard.cs" Link="Services/GenerationGuard.cs" />
+    <Compile Include="..\Telegram\Views\ChatView.ChecksHint.cs" Link="Views/ChatView.ChecksHint.cs" />
+    <Compile Include="..\Telegram\ViewModels\SettingsViewModel.Suggestion.cs" Link="ViewModels/SettingsViewModel.Suggestion.cs" />
+    <Page Include="..\Telegram\Controls\Messages\Content\PollAddContent.xaml" Link="Controls/Messages/Content/PollAddContent.xaml" />
+    <Page Include="..\Telegram\Controls\ChatListHintCard.xaml" Link="Controls/ChatListHintCard.xaml" />
+    <Page Include="..\Telegram\Controls\PlaybackMasterHeader.xaml" Link="Controls/PlaybackMasterHeader.xaml" />
+    <Page Include="Hubs/LinuxOverrides.xaml" />
+    <Page Include="..\Telegram\Controls\SettingsSuggestionCard.xaml" Link="Controls/SettingsSuggestionCard.xaml" />
+    <Page Include="..\Telegram\Controls\Calls\CallTitleBarIndicator.xaml" Link="Controls/Calls/CallTitleBarIndicator.xaml" />
+    <Page Include="..\Telegram\Controls\Cells\BaseThemeCell.xaml" Link="Controls/Cells/BaseThemeCell.xaml" />
+    <Page Include="..\Telegram\Controls\Stories\ActiveStoriesAvatar.xaml" Link="Controls/Stories/ActiveStoriesAvatar.xaml" />
+  </ItemGroup>
+ </Project>

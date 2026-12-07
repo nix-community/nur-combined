@@ -336,7 +336,7 @@ namespace Telegram.Views
             var selected = ViewModel.SelectedItems;
             if (selected.Count > 0)
             {
-                if (selected.ContainsKey(message.Id))
+                if (selected.ContainsKey(message.Key))
                 {
                     // CanDeleteSelectedMessages is already recomputed from getMessageProperties by
                     // DialogViewModel.Delegate.cs (the #if LINUX branch), which is the same source

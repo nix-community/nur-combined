@@ -109,7 +109,7 @@ namespace Telegram.Views.Popups
 
             PrimaryButtonText = Strings.Send;
             SecondaryButtonText = Strings.Cancel;
-            DefaultButton = ContentDialogButton.Primary;
+            DefaultButton = ModalPopupButton.Primary;
 
             var panel = new StackPanel
             {

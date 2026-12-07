@@ -118,6 +118,10 @@ namespace Telegram.Native.Calls
 
     public sealed partial class VoipGroupDescriptor
     {
+        public bool IsReferenceImpl { get; set; }
+
+        public bool IsStream { get; set; }
+
         public string AudioInputId { get; set; }
 
         public string AudioOutputId { get; set; }

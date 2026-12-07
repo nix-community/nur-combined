@@ -35,12 +35,14 @@ namespace Telegram.Services
 
         Task<Location> GetPositionAsync(INavigationService navigation);
 
-        Task<GetVenuesResult> GetVenuesAsync(long chatId, double latitude, double longitude, string query = null, string offset = null);
+        bool HasLocationAccess { get; }
+
+        Task<CurrentWeather> GetCurrentWeatherAsync(INavigationService navigation);
     }
 
     /// <summary>
-    /// The Linux LocationService: no geolocation (Uno has no provider on X11), so tracking and
-    /// the current position always come back empty. Venue search is a TDLib request and works.
+    /// The Linux LocationService: no geolocation (Uno has no provider on X11), so tracking,
+    /// current position and weather always come back empty.
     /// </summary>
     public partial class LocationService : ILocationService
     {
@@ -50,6 +52,8 @@ namespace Telegram.Services
         {
             _clientService = clientService;
         }
+
+        public bool HasLocationAccess => false;
 
         public Task<Geolocator> StartTrackingAsync()
         {
@@ -65,43 +69,9 @@ namespace Telegram.Services
             return Task.FromResult<Location>(null);
         }
 
-        public async Task<GetVenuesResult> GetVenuesAsync(long chatId, double latitude, double longitude, string query = null, string offset = null)
+        public Task<CurrentWeather> GetCurrentWeatherAsync(INavigationService navigation)
         {
-            var results = new List<Venue>();
-
-            var option = _clientService.Options.VenueSearchBotUsername;
-            if (string.IsNullOrEmpty(option))
-            {
-                return new GetVenuesResult(null, results);
-            }
-
-            var chat = await _clientService.SendAsync(new SearchPublicChat(option)) as Chat;
-            if (chat == null)
-            {
-                return new GetVenuesResult(null, results);
-            }
-
-            var user = _clientService.GetUser(chat);
-            if (user == null)
-            {
-                return new GetVenuesResult(null, results);
-            }
-
-            var response = await _clientService.SendAsync(new GetInlineQueryResults(user.Id, chatId, new Location(latitude, longitude, 0), query ?? string.Empty, offset ?? string.Empty));
-            if (response is InlineQueryResults inlineResults)
-            {
-                foreach (var item in inlineResults.Results)
-                {
-                    if (item is InlineQueryResultVenue venue)
-                    {
-                        results.Add(venue.Venue);
-                    }
-                }
-
-                return new GetVenuesResult(inlineResults.NextOffset, results);
-            }
-
-            return new GetVenuesResult(null, results);
+            return Task.FromResult<CurrentWeather>(null);
         }
     }
 }

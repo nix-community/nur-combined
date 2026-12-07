@@ -38,6 +38,14 @@ using Colors = Microsoft.UI.Colors;
 
 namespace Telegram.Navigation
 {
+    public sealed class NavigationServiceCollection : List<INavigationService>
+    {
+        public INavigationService GetByFrameId(string frameId)
+        {
+            return this.OfType<NavigationService>().FirstOrDefault(x => x.FrameId == frameId);
+        }
+    }
+
     /// <summary>
     /// The Linux/Uno-Skia half of <see cref="WindowContext"/>, the third host flavour beside
     /// WindowContext.Uwp.cs and WindowContext.Win32.cs. Upstream 12.10 split the per-host members
@@ -56,6 +64,8 @@ namespace Telegram.Navigation
     {
         private readonly Window _window;
 
+        public NavigationServiceCollection NavigationServices { get; } = new();
+
         private bool _consolidated;
 
         public static implicit operator Window(WindowContext window) => window._window;
@@ -63,6 +73,24 @@ namespace Telegram.Navigation
         public CoreWindow CoreWindow => _window.CoreWindow;
 
         private string _persistedId;
+
+        public string PersistedId
+        {
+            get => _persistedId;
+            set => _persistedId = value;
+        }
+
+        public bool IsVisible => _window.Visible;
+
+        public bool IsCompactOverlaySupported => false;
+
+        public bool IsCompactOverlay => false;
+
+        public Task<bool> TryExitCompactOverlayAsync() => Task.FromResult(false);
+
+        public static Windows.Media.SystemMediaTransportControls GetSystemMediaTransportControls() => null;
+
+        public static bool HasSystemTabNavigation => false;
 
         public Microsoft.UI.Composition.Compositor Compositor => _window.Compositor;
 
@@ -211,8 +239,8 @@ namespace Telegram.Navigation
                 try
                 {
                     service.Navigate(typeof(Views.BlankPage), Guid.NewGuid());
-                    service.Frame.BackStack.Clear();
-                    service.Frame.ForwardStack.Clear();
+                    service.ClearBackStack();
+                    service.ClearForwardStack();
 
                     Logger.Info($"Close to tray: cleared the open {type.Name} so it is not on screen when the window comes back");
                 }
@@ -702,7 +730,7 @@ namespace Telegram.Navigation
         /// <summary>
         /// One window, so there is never another view to switch to.
         /// </summary>
-        public IAsyncAction SwitchToAsync()
+        public IAsyncAction SwitchToAsync(WindowContext previous = null)
         {
             return Task.CompletedTask.AsAsyncAction();
         }

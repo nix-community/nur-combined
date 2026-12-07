@@ -184,4 +184,20 @@ namespace Telegram.Assets.Icons
     {
     }
 
+    public sealed partial class TabChats : InertAnimatedVisualSource
+    {
+    }
+
+    public sealed partial class TabSettings : InertAnimatedVisualSource
+    {
+    }
+
+    public sealed partial class PersonAdd : InertAnimatedVisualSource
+    {
+    }
+
+    public sealed partial class MyGrams : InertAnimatedVisualSource
+    {
+    }
+
 }

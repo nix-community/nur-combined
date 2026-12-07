@@ -17,7 +17,7 @@ namespace Telegram.Native.Calls
 
     public delegate byte[] DecryptGroupCallDataDelegate(long userId, byte[] data);
 
-    public delegate void BroadcastPartRequestedDeferral(long time, long response, IList<byte> data);
+    public delegate void BroadcastPartRequestedDeferral(BroadcastPartStatus status, long response, IList<byte> data);
 
     public delegate void BroadcastTimeRequestedDeferral(long time);
 

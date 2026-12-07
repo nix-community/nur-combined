@@ -594,7 +594,7 @@ namespace Telegram.Controls.Stories
                 // The string overload, not the FormattedText one - it is the one that normalises
                 // '\r' before ParseMarkdown (ComposeViewModel.cs:1133-1145). GetReply() supplies
                 // InputMessageReplyToStory on its own.
-                await author.SendMessageAsync(text);
+                await author.SendTextAsync(text);
             }
             catch (Exception ex)
             {

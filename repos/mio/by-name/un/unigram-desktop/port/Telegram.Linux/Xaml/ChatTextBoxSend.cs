@@ -290,36 +290,18 @@ namespace Telegram.Controls.Chats
                 return;
             }
 
-            var options = await viewModel.PickMessageSendOptionsAsync(1, SchedulingState.Auto, disableNotification, false);
-            if (options == null)
-            {
-                return;
-            }
-
-            options.EffectId = Effect?.Id ?? 0;
-
-            Sending?.Invoke(this, EventArgs.Empty);
-            Effect = null;
-
-            var linkPreview = viewModel.GetLinkPreviewOptions();
-
-            // clear: true empties the box in the same call that reads it, so a second Enter while
-            // the request is in flight cannot send the same text twice.
-            var text = viewModel.GetFormattedText(true);
-
+            var text = new PreparedText(viewModel.GetFormattedText(), false);
+            var effectId = Effect?.Id ?? 0;
             try
             {
-                await viewModel.SendMessageAsync(text, linkPreview, options);
+                if (await viewModel.SendComposerTextAsync(text, silent: disableNotification, effectId: effectId))
+                {
+                    Effect = null;
+                }
             }
             catch (Exception ex)
             {
-                // The box is already cleared above -- deliberately, to beat a second Enter racing
-                // the request -- so a throw here used to just lose whatever the user typed. This is
-                // an async void UI handler: nothing above catches a throw out of it, so restoring
-                // has to happen here or not at all. Put the text back rather than reordering the
-                // clear, which is what the anti-double-Enter behavior depends on.
-                Logger.Error("send failed, restoring composed text", ex);
-                viewModel.SetText(text);
+                Logger.Error("composer send failed", ex);
             }
         }
 

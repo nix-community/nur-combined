@@ -25,6 +25,8 @@ namespace Telegram.Controls.Chats
     /// </remarks>
     public partial class ChatBackgroundPresenter : ChatBackgroundCanvas
     {
+        public bool TryUpdateFill(Background background) => false;
+
         /// <summary>
         /// Accepted and ignored. The real presenter is a <c>Control</c> and the shared XAML turns
         /// it off so it does not eat the click meant for the service message; a

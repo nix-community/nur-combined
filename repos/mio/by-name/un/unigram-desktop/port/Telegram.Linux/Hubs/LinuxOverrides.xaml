@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:win="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:common="using:Telegram.Common"
                     xmlns:controls="using:Telegram.Controls"
                     xmlns:chats="using:Telegram.Controls.Chats"
@@ -2121,39 +2122,6 @@
                                    Grid.ColumnSpan="2"
                                    IsHitTestVisible="False"
                                    VerticalAlignment="Center" />
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!--
-        DiceView - u-diceview. Its only <Style TargetType="local:DiceView"> in Themes/Generic.xaml
-        (:2595) is win:-only, so on Skia it has no template at all: same failure shape as
-        LoopingPicker above (OnApplyTemplate throws instead of degrading), because
-        Controls/DiceView.cs:97-117 dereferences the LayoutRoot template part with NO null check
-        right after the Canvas part's own (checked) null-guard - a missing LayoutRoot here would
-        crash DiceContent/StakeDiceContent's whole OnApplyTemplate, not just the animation. Both
-        x:Name parts are required for that reason, not just to look like the win: original.
-
-        xaml:CanvasControl here is Telegram.Linux/Graphics/CanvasControl.cs, a WriteableBitmap +
-        Telegram.Native.PixelBuffer stand-in for Win2D's real CanvasControl (see that file for
-        why): PORTING.md section 6 lists Win2D among the APIs Uno Skia does not implement, and
-        nothing else in the subset stood in for the specific CanvasControl/CanvasBitmap slice
-        DiceView.cs uses.
-
-        Upstream's template verbatim (Themes/Generic.xaml:2595-2609), local: rewritten to controls:.
-    -->
-    <Style TargetType="controls:DiceView">
-        <Setter Property="IsTabStop"
-                Value="False" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="controls:DiceView">
-                    <Grid x:Name="LayoutRoot">
-                        <xaml:CanvasControl x:Name="Canvas"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

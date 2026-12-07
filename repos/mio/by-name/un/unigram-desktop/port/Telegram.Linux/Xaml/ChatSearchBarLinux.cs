@@ -76,6 +76,9 @@ namespace Telegram.Controls.Chats
 {
     public partial class ChatSearchBar : Grid
     {
+        public void UpdateIsland(double radius, bool docked, double margin, double maxWidth)
+        {
+        }
         private readonly TextBox _field;
         private readonly TextBlock _status;
         private readonly Button _previous;

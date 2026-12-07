@@ -49,8 +49,7 @@ namespace Telegram.Controls.Cells
             Photo.Source = ProfilePictureSource.Chat(clientService, chat);
             Identity.SetStatus(clientService, chat, BotVerified);
 
-            SelectionOutline.RadiusX = Photo.ComputedShape == ProfilePictureShape.Superellipse ? 9 : 18;
-            SelectionOutline.RadiusY = Photo.ComputedShape == ProfilePictureShape.Superellipse ? 9 : 18;
+            _selection.SetCornerRadius(Photo.ComputedShape == ProfilePictureShape.Superellipse ? 9 : 18);
         }
 
         // Used by ChatInviteFallbackPopup's user list (InviteToChat's failed-to-add fallback).
@@ -69,8 +68,7 @@ namespace Telegram.Controls.Cells
             Photo.Source = ProfilePictureSource.User(clientService, user);
             Identity.SetStatus(clientService, user, BotVerified);
 
-            SelectionOutline.RadiusX = 18;
-            SelectionOutline.RadiusY = 18;
+            _selection.SetCornerRadius(18);
         }
     }
 }

@@ -132,7 +132,7 @@ namespace Telegram.Services
                 else if (isPersonal)
                 {
                     var confirm = await navigation.ShowPopupAsync(string.Format(Strings.SetUserPhotoAlertMessage, user.FirstName, user.FirstName), Strings.AppName, Strings.SetPhoto, Strings.Cancel);
-                    if (confirm == ContentDialogResult.Primary)
+                    if (confirm == Telegram.Controls.ModalPopupResult.Primary)
                     {
                         _clientService.Send(new SetUserPersonalProfilePhoto(user.Id, inputPhoto));
                         return true;
@@ -141,7 +141,7 @@ namespace Telegram.Services
                 else
                 {
                     var confirm = await navigation.ShowPopupAsync(string.Format(Strings.SuggestPhotoAlertMessage, user.FirstName), Strings.AppName, Strings.SuggestPhotoShort, Strings.Cancel);
-                    if (confirm == ContentDialogResult.Primary)
+                    if (confirm == Telegram.Controls.ModalPopupResult.Primary)
                     {
                         _clientService.Send(new SuggestUserProfilePhoto(user.Id, inputPhoto));
                         return true;

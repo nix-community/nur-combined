@@ -126,6 +126,22 @@ namespace Telegram.ViewModels
 
         #region Attachment menu
 
+        protected override Task<SendPlan> PrepareSendAsync(ComposerSnapshot composer, int messageCount, SchedulingState schedule, bool? silent, bool reorder, long effectId)
+        {
+            var header = (composer as DialogComposerSnapshot)?.Header;
+
+            return Task.FromResult(new SendPlan
+            {
+                ReplyTo = composer?.ReplyTo,
+                LinkPreview = composer?.LinkPreview,
+                SuggestedPostInfo = header?.SuggestedPostInfo,
+                Forwarding = composer?.Forwarding,
+                DisableNotification = silent ?? false,
+                UpdateOrderOfInstalledStickerSets = reorder && AppSettings.Stickers.DynamicPackOrder,
+                EffectId = effectId
+            });
+        }
+
         /// <summary>
         /// The «Foto» entry of the attach menu. Rights are checked per item inside
         /// <see cref="SendFilesAsync"/>, exactly as upstream's SendMedia does.
@@ -319,10 +335,8 @@ namespace Telegram.ViewModels
                 return;
             }
 
-            var current = field.Text ?? string.Empty;
-            var at = Math.Clamp(field.SelectionStart, 0, current.Length);
-
-            SetText(current.Insert(at, text), null, true);
+            field.InsertText(text);
+            field.FocusInput(Microsoft.UI.Xaml.FocusState.Keyboard);
         }
 
         #endregion
@@ -393,7 +407,7 @@ namespace Telegram.ViewModels
             var popup = new SendFilesLinuxPopup(entries, caption);
 
             var confirm = await ShowPopupAsync(popup);
-            if (confirm != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+            if (confirm != Telegram.Controls.ModalPopupResult.Primary)
             {
                 SetFormattedText(formattedText);
                 return;
@@ -411,8 +425,8 @@ namespace Telegram.ViewModels
 
             caption = popup.Caption.Substring(0, ClientService.Options.MessageCaptionLengthMax);
 
-            var options = await PickMessageSendOptionsAsync(entries.Count);
-            if (options == null)
+            var plan = await PrepareSendAsync(entries.Count);
+            if (plan == null)
             {
                 // Cannot happen on this head (the Linux override never answers null), but the
                 // composer text is already in hand and dropping it would be a silent loss.
@@ -420,7 +434,8 @@ namespace Telegram.ViewModels
                 return;
             }
 
-            var reply = GetReply(true);
+            var options = plan.ToOptions(entries.Count);
+            var reply = plan.ReplyTo;
 
             for (int i = 0; i < entries.Count; i++)
             {
@@ -440,7 +455,7 @@ namespace Telegram.ViewModels
                 reply = null;
             }
 
-            TextField?.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+            TextField?.FocusInput(Microsoft.UI.Xaml.FocusState.Programmatic);
         }
 
         /// <summary>

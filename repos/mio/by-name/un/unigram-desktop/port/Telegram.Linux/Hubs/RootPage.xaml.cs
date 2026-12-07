@@ -67,7 +67,7 @@ namespace Telegram.Views.Host
 
             service.Frame.Navigating += OnNavigating;
             service.Frame.Navigated += OnNavigated;
-            service.FrameFacade.ShortcutInvoked += OnShortcutInvoked;
+            service.ShortcutInvoked += OnShortcutInvoked;
 
             _navigationService = service;
             InitializeNavigation(service.Frame);
@@ -161,10 +161,10 @@ namespace Telegram.Views.Host
             var service = _context.NavigationServices.GetByFrameId($"{session.Id}") as NavigationService;
             if (service == null)
             {
-                service = BootStrapper.Current.NavigationServiceFactory(session, _context, BootStrapper.BackButton.Attach, new Frame { CacheSize = 0 }, $"{session.Id}", true) as NavigationService;
+                service = BootStrapper.Current.NavigationServiceFactory(session, _context, BootStrapper.BackButton.Attach, new NavigationFrame { CacheSize = 0 }, $"{session.Id}", true) as NavigationService;
                 service.Frame.Navigating += OnNavigating;
                 service.Frame.Navigated += OnNavigated;
-                service.FrameFacade.ShortcutInvoked += OnShortcutInvoked;
+                service.ShortcutInvoked += OnShortcutInvoked;
 
                 switch (session.ClientService.AuthorizationState)
                 {
@@ -177,19 +177,19 @@ namespace Telegram.Views.Host
                         service.AddToBackStack(typeof(BlankPage));
                         break;
                     case AuthorizationStateWaitCode:
-                        service.Navigate(typeof(AuthorizationCodePage), navigationStackEnabled: false);
+                        service.Navigate(typeof(AuthorizationCodePage));
                         break;
                     case AuthorizationStateWaitEmailAddress:
-                        service.Navigate(typeof(AuthorizationEmailAddressPage), navigationStackEnabled: false);
+                        service.Navigate(typeof(AuthorizationEmailAddressPage));
                         break;
                     case AuthorizationStateWaitEmailCode:
-                        service.Navigate(typeof(AuthorizationEmailCodePage), navigationStackEnabled: false);
+                        service.Navigate(typeof(AuthorizationEmailCodePage));
                         break;
                     case AuthorizationStateWaitRegistration:
-                        service.Navigate(typeof(AuthorizationRegistrationPage), navigationStackEnabled: false);
+                        service.Navigate(typeof(AuthorizationRegistrationPage));
                         break;
                     case AuthorizationStateWaitPassword:
-                        service.Navigate(typeof(AuthorizationPasswordPage), navigationStackEnabled: false);
+                        service.Navigate(typeof(AuthorizationPasswordPage));
                         break;
                 }
 
@@ -215,7 +215,7 @@ namespace Telegram.Views.Host
                 content.Dispose();
             }
 
-            var detail = WindowContext.Current.NavigationServices.GetByFrameId($"Main{master.FrameFacade.FrameId}");
+            var detail = WindowContext.Current.NavigationServices.GetByFrameId($"Main{master.FrameId}");
             if (detail != null)
             {
                 detail.Suspend();
@@ -224,14 +224,22 @@ namespace Telegram.Views.Host
 
             master.Frame.Navigating -= OnNavigating;
             master.Frame.Navigated -= OnNavigated;
-            master.FrameFacade.ShortcutInvoked -= OnShortcutInvoked;
+            master.ShortcutInvoked -= OnShortcutInvoked;
             master.Suspend();
 
             WindowContext.Current.NavigationServices.Remove(master);
             WindowContext.Current.NavigationServices.Remove(detail);
         }
 
-        private void OnNavigating(object sender, NavigatingCancelEventArgs e)
+        public void TestDestroy()
+        {
+            if (_navigationService != null)
+            {
+                Destroy(_navigationService);
+            }
+        }
+
+        private void OnNavigating(object sender, NavigatingEventArgs e)
         {
             if (_navigationService?.Frame?.Content is IRootContentPage content)
             {
@@ -239,16 +247,16 @@ namespace Telegram.Views.Host
             }
         }
 
-        private void OnNavigated(object sender, NavigationEventArgs e)
+        private void OnNavigated(object sender, NavigatedEventArgs e)
         {
             if (e.Content is IRootContentPage content)
             {
                 content.Root = this;
-                InitializeNavigation(sender as Frame);
+                InitializeNavigation(sender as NavigationFrame);
             }
         }
 
-        private void InitializeNavigation(Frame frame)
+        private void InitializeNavigation(NavigationFrame frame)
         {
             if (frame?.Content is MainPage page && page.ViewModel != null)
             {

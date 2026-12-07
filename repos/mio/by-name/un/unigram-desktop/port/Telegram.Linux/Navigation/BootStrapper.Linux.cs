@@ -168,9 +168,9 @@ namespace Telegram.Navigation
         {
             var args = new ShortcutInvokedEventArgs(shortcut, modifiers);
 
-            foreach (var frame in WindowContext.Current.NavigationServices.Select(x => x.FrameFacade).Reverse())
+            foreach (var service in Enumerable.Reverse(WindowContext.Current.NavigationServices))
             {
-                frame.RaiseShortcutInvoked(args);
+                service.RaiseShortcutInvoked(args);
 
                 if (args.Handled)
                 {
@@ -247,9 +247,9 @@ namespace Telegram.Navigation
                 }
             }
 
-            foreach (var frame in WindowContext.Current.NavigationServices.Select(x => x.FrameFacade).Reverse())
+            foreach (var service in Enumerable.Reverse(WindowContext.Current.NavigationServices))
             {
-                frame.RaiseBackRequested(args);
+                service.RaiseBackRequested(args);
 
                 if (handled = args.Handled)
                 {
@@ -270,9 +270,9 @@ namespace Telegram.Navigation
 
             var args = new HandledEventArgs();
 
-            foreach (var frame in WindowContext.Current.NavigationServices.Select(x => x.FrameFacade))
+            foreach (var service in WindowContext.Current.NavigationServices)
             {
-                frame.RaiseForwardRequested(args);
+                service.RaiseForwardRequested(args);
                 if (args.Handled)
                 {
                     return true;
