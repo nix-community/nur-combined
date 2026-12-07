@@ -25,14 +25,14 @@
     "version": "0.26.0"
   },
   "figcraft": {
-    "hash": "sha256-crwzPGK/1TmX6CpObOAbvDCVSbJMPaI0X0jmlg6qwug=",
-    "url": "https://github.com/storytold/figcraft/releases/download/v0.19.0/figcraft-0.19.0-linux-aarch64.tar.gz",
-    "version": "0.19.0"
+    "hash": "sha256-wU2gKCK0mXdv5vfaI6LJCMpgN2IthvN+TiWj4xbWePo=",
+    "url": "https://github.com/storytold/figcraft/releases/download/v0.20.0/figcraft-0.20.0-linux-aarch64.tar.gz",
+    "version": "0.20.0"
   },
   "filmcraft": {
-    "hash": "sha256-TsrJXPaRYrzx1uG0dC/5cXVCVaK06td1TqwiKN8g2n4=",
-    "url": "https://github.com/storytold/filmcraft/releases/download/v0.21.0/filmcraft-0.21.0-linux-aarch64.tar.gz",
-    "version": "0.21.0"
+    "hash": "sha256-HUkEE2Jg3FZtxzNafX8sEBulL0Vayh5D9FwmUdwpZDI=",
+    "url": "https://github.com/storytold/filmcraft/releases/download/v0.21.1/filmcraft-0.21.1-linux-aarch64.tar.gz",
+    "version": "0.21.1"
   },
   "gridcraft": {
     "hash": "sha256-NK/ajRFSIYXRPFTiyp1tfSjVS+XB4YlKuQ/ZKMNrz1M=",
@@ -50,9 +50,9 @@
     "version": "0.23.2"
   },
   "photocraft": {
-    "hash": "sha256-/j8LenDEQCle37cM4HPJKMuUfpIgPjYFijAJ2FQgMLw=",
-    "url": "https://github.com/storytold/photocraft/releases/download/v0.24.1/photocraft-0.24.1-linux-aarch64.tar.gz",
-    "version": "0.24.1"
+    "hash": "sha256-7w22nHUq0khfOaz64YGo68cxV0KGd2TkzFS6w0/xG3c=",
+    "url": "https://github.com/storytold/photocraft/releases/download/v0.24.2/photocraft-0.24.2-linux-aarch64.tar.gz",
+    "version": "0.24.2"
   },
   "soundcraft": {
     "hash": "sha256-gpWczIEt63joQdNiBH8YzWcxilSzmEx662ZQjlK2qeU=",
@@ -65,8 +65,8 @@
     "version": "0.25.2"
   },
   "wordcraft": {
-    "hash": "sha256-iBQ6gf+xkM94ha0Uy0QeBtm8dJwg9nPMARleV4I5FoM=",
-    "url": "https://github.com/storytold/wordcraft/releases/download/v0.20.1/wordcraft-0.20.1-linux-aarch64.tar.gz",
-    "version": "0.20.1"
+    "hash": "sha256-zA4wRXbPxdp2q/aQc2QB8abYntzKAV/HBppKlaOCKBs=",
+    "url": "https://github.com/storytold/wordcraft/releases/download/v0.20.2/wordcraft-0.20.2-linux-aarch64.tar.gz",
+    "version": "0.20.2"
   }
 }

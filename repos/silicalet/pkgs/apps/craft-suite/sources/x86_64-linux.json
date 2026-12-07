@@ -25,14 +25,14 @@
     "version": "0.26.0"
   },
   "figcraft": {
-    "hash": "sha256-/WQOezr4GlqGYcgI81POTwkC0uBa8RH2Gvno1gNDO2A=",
-    "url": "https://github.com/storytold/figcraft/releases/download/v0.19.0/figcraft-0.19.0-linux-x86_64.tar.gz",
-    "version": "0.19.0"
+    "hash": "sha256-+UrJTUQV7VPYgHIH2cxFBhYv7H3VeAnEoZkERX8q+CY=",
+    "url": "https://github.com/storytold/figcraft/releases/download/v0.20.0/figcraft-0.20.0-linux-x86_64.tar.gz",
+    "version": "0.20.0"
   },
   "filmcraft": {
-    "hash": "sha256-QCP4yGTuK/m2YxnNW25xnmbF9JuJJyCueL9iJTr4050=",
-    "url": "https://github.com/storytold/filmcraft/releases/download/v0.21.0/filmcraft-0.21.0-linux-x86_64.tar.gz",
-    "version": "0.21.0"
+    "hash": "sha256-iZ6ILgsJ7Lt/OQOzurxh53T7nFFwdOPwxHr7G5G5oXI=",
+    "url": "https://github.com/storytold/filmcraft/releases/download/v0.21.1/filmcraft-0.21.1-linux-x86_64.tar.gz",
+    "version": "0.21.1"
   },
   "gridcraft": {
     "hash": "sha256-yZC7gRaNUDgqxRlLCcuT20zTeiHM1RfBkPVVf1cjMWU=",
@@ -50,9 +50,9 @@
     "version": "0.23.2"
   },
   "photocraft": {
-    "hash": "sha256-T7PFSMjBWQJS4XRzBlkljAO6MfEnKjP/FGaF03NyDU8=",
-    "url": "https://github.com/storytold/photocraft/releases/download/v0.24.1/photocraft-0.24.1-linux-x86_64.tar.gz",
-    "version": "0.24.1"
+    "hash": "sha256-7E3Q1Rq76Jkhzupa935tFPF5nsusCB3zDQ60NnChJ2s=",
+    "url": "https://github.com/storytold/photocraft/releases/download/v0.24.2/photocraft-0.24.2-linux-x86_64.tar.gz",
+    "version": "0.24.2"
   },
   "soundcraft": {
     "hash": "sha256-hlwAQwX4cE/FVouUoo229s5cKAmgo840oC9iwH/az5g=",
@@ -65,8 +65,8 @@
     "version": "0.25.2"
   },
   "wordcraft": {
-    "hash": "sha256-NG7zlE8jh4Ovuv9etPSM2hoBokKVBbO0EEpbQO64z7I=",
-    "url": "https://github.com/storytold/wordcraft/releases/download/v0.20.1/wordcraft-0.20.1-linux-x86_64.tar.gz",
-    "version": "0.20.1"
+    "hash": "sha256-kAUsM7GL7fu7HHZ7GiqWIb4hCu+hOATyyliVkbZZM5o=",
+    "url": "https://github.com/storytold/wordcraft/releases/download/v0.20.2/wordcraft-0.20.2-linux-x86_64.tar.gz",
+    "version": "0.20.2"
   }
 }
