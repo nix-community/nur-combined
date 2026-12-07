@@ -14,7 +14,7 @@ index 1e589cc..e1b9191 100644
          local depfile = outputs.header .. ".d"
          -- Slint writes the -o path literally into each generated #include.
 diff --git a/apps/desktop/xmake/targets.lua b/apps/desktop/xmake/targets.lua
-index 5580c94..9539e0a 100644
+index 1b7c3e4..e9f2f2b 100644
 --- a/apps/desktop/xmake/targets.lua
 +++ b/apps/desktop/xmake/targets.lua
 @@ -20,6 +20,9 @@ function setup_targets()
@@ -24,6 +24,6 @@ index 5580c94..9539e0a 100644
 +        if os.getenv("SLINT_COMPILER") then
 +            return
 +        end
-         if not target:is_plat("windows", "linux") and
-             not (target:is_plat("macosx") and target:name() == "crossdesk") then
-             return
+         local slint = target:pkg("slint")
+         if not slint and target:dep("gui") then
+             slint = target:dep("gui"):pkg("slint")

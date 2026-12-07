@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Export the dependency pins of this CrossDesk source release."""
 
+import base64
 import json
 import os
 from pathlib import Path
@@ -40,13 +41,27 @@ def tinyfiledialogs_rev(version):
 
 options = "apps/desktop/xmake/options.lua"
 minirtc = "deps/submodules/minirtc/xmake.lua"
+slint_xmake = "deps/thirdparty/slint/xmake.lua"
 
 slint = pin(options, r'add_requires\("slint ([0-9.]+)"')
-httplib = pin(options, r'add_requires\("cpp-httplib v([0-9.]+)"')
+httplib = pin(options, r'httplib_version\s*=.*\bor\s+"v([0-9.]+)"')
 tinyfiledialogs = pin(options, r'add_requires\("tinyfiledialogs ([0-9.]+)"')
 svt_av1 = pin(minirtc, r'"svt-av1 v([0-9.]+)"')
 concurrentqueue = pin(minirtc, r'"concurrentqueue ([0-9.]+)"')
 tinyfiledialogs_commit = tinyfiledialogs_rev(tinyfiledialogs)
+
+winit_matches = set(
+    re.findall(
+        rf'add_resources\("{re.escape(slint)}",\s*"winit",\s*"[^"]*winit-([0-9.]+)\.crate[^"]*",\s*"([0-9a-f]{{64}})"\)',
+        (root / slint_xmake).read_text(),
+    )
+)
+if len(winit_matches) != 1:
+    raise ValueError(
+        f"Expected exactly one winit resource for slint {slint} in {slint_xmake}, found {sorted(winit_matches)}"
+    )
+winit, winit_sha256 = winit_matches.pop()
+winit_hash = "sha256-" + base64.b64encode(bytes.fromhex(winit_sha256)).decode()
 
 pins = {
     "concurrentqueue": {
@@ -69,6 +84,10 @@ pins = {
         "version": tinyfiledialogs,
         "rev": tinyfiledialogs_commit,
         "hash": prefetch(f"git+https://git.code.sf.net/p/tinyfiledialogs/code?rev={tinyfiledialogs_commit}"),
+    },
+    "winit": {
+        "version": winit,
+        "hash": winit_hash,
     },
 }
 (root / "deps.json").write_text(json.dumps(pins, indent=2) + "\n")

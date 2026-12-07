@@ -151,9 +151,9 @@ strategy = "lockfile"
 sub_dir = "web"
 
 [packages.crossdesk]
-version = { source = "github-release", repo = "kunkundi/crossdesk" }
+version = { source = "git", url = "https://github.com/kunkundi/crossdesk.git", branch = "dev", unstable = { stable = { source = "github-release", repo = "kunkundi/crossdesk" } } }
 transform = ["strip-v"]
-fetch = { type = "github", repo = "kunkundi/crossdesk", tag = "{version}", submodules = true }
+fetch = { type = "git", url = "https://github.com/kunkundi/crossdesk.git", rev = "{version}", submodules = true }
 
 [packages.crossdesk.prepare]
 steps = [{ type = "hook", run = ["./pkgs/by-name/cr/crossdesk/prepare.py"] }]

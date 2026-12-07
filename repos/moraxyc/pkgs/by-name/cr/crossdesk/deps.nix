@@ -1,5 +1,7 @@
 {
   lib,
+  stdenv,
+  fetchCrate,
   fetchFromGitHub,
   fetchFromGitLab,
   fetchgit,
@@ -44,8 +46,14 @@
                 "direct_peer"
                 "relay_ready"
                 "relay_diagnostics"
+                "turn_udp_route"
+                "relay_protocol"
                 "desktop_wired_preference"
               ];
+        # relay_protocol_0.1.24.patch omits nice/libnice.sym, which static upstream builds do not hit
+        postPatch = prevAttrs.postPatch or "" + ''
+          echo nice_candidate_relay_type >> nice/libnice.sym
+        '';
       });
 
   srtp' = srtp.overrideAttrs (prevAttrs: {
@@ -68,14 +76,46 @@
       };
     }).overrideAttrs
       (prevAttrs: {
+        cargoPatches = [
+          "${finalAttrs.src}/deps/thirdparty/slint/patches/${prevAttrs.version}-local-winit.patch"
+        ];
         patches =
           prevAttrs.patches or [ ]
           ++
             map (name: "${finalAttrs.src}/deps/thirdparty/slint/patches/${prevAttrs.version}-${name}.patch")
-              [
-                "video-redraw"
-                "per-window-xdg-app-id"
-              ];
+              (
+                [
+                  "mouse-button-grab"
+                  "relative-mouse"
+                  "relative-mouse-handoff"
+                  "native-file-drop"
+                ]
+                ++ lib.optionals stdenv.hostPlatform.isDarwin [
+                  "macos-precise-scroll"
+                  "macos-first-frame-alpha"
+                ]
+                ++ lib.optionals stdenv.hostPlatform.isLinux [
+                  "video-redraw"
+                  "winit-caps-lock"
+                  "winit-right-alt"
+                  "per-window-xdg-app-id"
+                ]
+              );
+        postPatch =
+          prevAttrs.postPatch or ""
+          + ''
+            mkdir crossdesk-winit
+            tar -xf ${
+              fetchCrate {
+                pname = "winit";
+                inherit (finalAttrs.passthru.pins.winit) version hash;
+                unpack = false;
+              }
+            } --strip-components=1 -C crossdesk-winit
+          ''
+          + lib.optionalString stdenv.hostPlatform.isLinux ''
+            patch -d crossdesk-winit -p1 < ${finalAttrs.src}/deps/thirdparty/slint/patches/${finalAttrs.passthru.pins.winit.version}-wayland-keyboard-observer.patch
+          '';
       });
 
   # 0.24.7 already moves stream removal onto the libnice main loop

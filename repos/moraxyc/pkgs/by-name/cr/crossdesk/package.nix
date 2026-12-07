@@ -40,6 +40,7 @@
   libxfixes,
   libxft,
   libxi,
+  libxkbcommon,
   libxrandr,
   libxrender,
   libxtst,
@@ -70,6 +71,10 @@ stdenv.mkDerivation (finalAttrs: {
     ./use-system-slint.patch
     # nixpkgs no longer ships fuse2, so drop the FUSE 2 clipboard fallback
     ./disable-fuse2.patch
+    # Skip building CrossDeskMicrophone.pkg, which invokes xcrun/codesign/pkgbuild and is not installed
+    ./skip-macos-microphone-pkg.patch
+    # desktop_common builds as C++17, where std::string_view::starts_with is unavailable
+    ./fix-cpp17-starts-with.patch
   ];
 
   postPatch = ''
@@ -122,10 +127,13 @@ stdenv.mkDerivation (finalAttrs: {
     libxfixes
     libxft
     libxi
+    libxkbcommon
     libxrandr
     libxrender
     libxtst
     pipewire
+    systemd
+    wayland
   ]
   # Upstream release builds use the macOS 26.5 SDK
   ++ lib.optionals stdenv.hostPlatform.isDarwin [ apple-sdk_26 ]
@@ -291,7 +299,7 @@ stdenv.mkDerivation (finalAttrs: {
   meta = {
     description = "Lightweight cross-platform remote desktop software";
     homepage = "https://github.com/kunkundi/crossdesk";
-    changelog = "https://github.com/kunkundi/crossdesk/releases/tag/v${finalAttrs.version}";
+    changelog = "https://github.com/kunkundi/crossdesk/commits/${finalAttrs.src.rev}";
     license = lib.licenses.gpl3Only;
     maintainers = with lib.maintainers; [ moraxyc ];
     mainProgram = "crossdesk";

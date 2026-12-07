@@ -8,8 +8,8 @@
     "version": "0.26.0"
   },
   "slint": {
-    "hash": "sha256-eK4endEQ6jlpfpe9gn96Rvl08SLhwoRCr64SRQcxS8A=",
-    "version": "1.17.1"
+    "hash": "sha256-HmJDDkG3PN2/vr4ws0751jDyC3gIuzSXE7AD7+l0s9M=",
+    "version": "1.19.1"
   },
   "svt-av1": {
     "hash": "sha256-WS9awjnJV0ok6ePlLcpHPAr2gsZjbZcdFSDEmyx7vwk=",
@@ -19,5 +19,9 @@
     "hash": "sha256-47DIsNa2h7w8iEqMRsW/JhohXCSqMNhqA54fs9LqENA=",
     "rev": "776ad52d7b7057f330caa74f00e5e9d9eae85631",
     "version": "3.15.1"
+  },
+  "winit": {
+    "hash": "sha256-pnVfpYqfg1C9HkctTD/MJfgk7DWJM7ujMwbQtj31l40=",
+    "version": "0.30.13"
   }
 }

@@ -275,26 +275,25 @@
       "fingerprint": "sha256-klw1I8Gyyya7pGDq2zSPFRJN6KsZkHFPtsiYx0SS/YE="
     },
     "crossdesk": {
-      "version": "1.7.8-1-20261201",
-      "rawVersion": "v1.7.8-1-20261201",
-      "date": "2026-12-01",
+      "version": "1.7.8-1-20261201-unstable-2026-12-07",
+      "rawVersion": "c174561b24de7150de5e491b92e23a3d3f93db57",
+      "date": "2026-12-07",
       "src": {
-        "fetcher": "github",
-        "owner": "kunkundi",
-        "repo": "crossdesk",
-        "tag": "v1.7.8-1-20261201",
-        "hash": "sha256-P0QaF21q/T73mcxqUKs4C3VaNoZ+FXvn2osFFMAMlZA=",
+        "fetcher": "git",
+        "url": "https://github.com/kunkundi/crossdesk.git",
+        "rev": "c174561b24de7150de5e491b92e23a3d3f93db57",
+        "hash": "sha256-4b0ESE1NpNUTWz4dTyL5yy1RvV7Oh3fE9Qaf/beFih4=",
         "fetchSubmodules": true
       },
       "derived": {
         "slintCargoHash": {
-          "hash": "sha256-kVLTb5uCxmBkF+ZgBeFPazT1hOOehqWWX5Sr/hUeWOY="
+          "hash": "sha256-nePHu4yy8JEH3dlDf7tQhlV5D0TDw77haaaGNxW9xHI="
         }
       },
       "artifacts": {
         "deps.json": "crossdesk/deps.json"
       },
-      "fingerprint": "sha256-bU4Cas00NdZ/68xMSh48hQffXiMpIqeZ/DZLt5oWC1M="
+      "fingerprint": "sha256-4Vmjwrd6qMKwoa+uv9EE/eZfKPvv6rUBhWSn+sUHanY="
     },
     "crossdesk-server": {
       "version": "1.1.48",

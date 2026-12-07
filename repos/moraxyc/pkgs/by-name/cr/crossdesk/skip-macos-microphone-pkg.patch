@@ -1,0 +1,25 @@
+diff --git a/apps/desktop/xmake/targets.lua b/apps/desktop/xmake/targets.lua
+index 1b7c3e4..9f4c85e 100644
+--- a/apps/desktop/xmake/targets.lua
++++ b/apps/desktop/xmake/targets.lua
+@@ -915,19 +915,7 @@
+             add_files("apps/desktop/src/platform/linux/headless/headless_session.cpp")
+         end
+         add_rules("crossdesk.slint_runtime")
+-        if is_os("macosx") then
+-            after_build(function(target)
+-                import("core.project.depend")
+-                local desktop = path.join(os.projectdir(), "apps/desktop")
+-                local script = path.join(desktop, "scripts/macos/bundle_microphone.sh")
+-                local package = path.join(target:targetdir(), "CrossDeskMicrophone.pkg")
+-                depend.on_changed(function()
+-                    os.vrunv("bash", {script, package})
+-                end, {dependfile = target:dependfile(package), changed = not os.isfile(package),
+-                    files = {script, path.join(desktop, "resources/macos/CrossDeskMicrophone-Info.plist"),
+-                        path.join(desktop, "src/platform/macos/virtual_microphone/crossdesk_microphone.cpp")}})
+-            end)
+-        elseif is_os("windows") then
++        if is_os("windows") then
+             after_build(copy_usbmmidd_package)
+         end
+ end

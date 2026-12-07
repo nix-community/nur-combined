@@ -30,8 +30,12 @@ stdenv.mkDerivation (finalAttrs: {
   __structuredAttrs = true;
   strictDeps = true;
 
+  cargoPatches = [ ];
+  patches = finalAttrs.cargoPatches;
+
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) pname version src;
+    patches = finalAttrs.cargoPatches;
     hash = finalAttrs.passthru.cargoHash;
   };
 
