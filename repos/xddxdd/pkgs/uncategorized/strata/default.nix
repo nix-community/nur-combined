@@ -42,6 +42,7 @@ let
   runtimePython = python3.withPackages (ps: [
     ps.textual
     ps.truststore
+    ps.zstandard
   ]);
   hydrateScript = ''
     dest="''${XDG_DATA_HOME:-''$HOME/.local/share}/strata"
