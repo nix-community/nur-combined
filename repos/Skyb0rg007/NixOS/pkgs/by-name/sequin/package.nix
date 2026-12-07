@@ -18,6 +18,7 @@
   wayland,
   libxkbcommon,
   libglvnd,
+  vulkan-loader,
   rust-skia,
   nix-update-script,
 }:
@@ -53,9 +54,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     pcsclite
     sqlite
   ];
+  # dlopen()ed: Slint's Skia renderer tries a wgpu (Vulkan) surface first.
   runtimeDependencies = [
     libxkbcommon
     libglvnd
+    vulkan-loader
     wayland
   ];
 
