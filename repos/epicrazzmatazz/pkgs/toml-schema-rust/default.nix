@@ -1,4 +1,5 @@
 {
+  lib,
   rustPlatform,
   fetchFromGitHub,
 }:
@@ -13,4 +14,10 @@ rustPlatform.buildRustPackage rec {
   };
   sourceRoot = "${src.name}/reference-implementations/rust";
   cargoHash = "sha256-2+O1y+iSVJMyvLzVpPMvYBl3+HRAbDP0Bbv2wglnt7g=";
+
+  meta = {
+    description = "TOML-schema validator for TOML files (rust implementation)";
+    homepage = "https://tomlschema.org/";
+    license = lib.licenses.mit;
+  };
 }

@@ -1,4 +1,5 @@
 {
+	lib,
 	pkg-config,
 	perl, # openssl-sys build dep
 	openssl,
@@ -56,5 +57,11 @@ rustPlatform.buildRustPackage rec {
 
 	passthru.tests = {
 		end-to-end = nixosTests.ruroco;
+	};
+
+	meta = {
+		description = "Remote command execution with UDP packets";
+		homepage = "https://beac0n.github.io/ruroco/";
+		license = lib.licenses.mit;
 	};
 }
