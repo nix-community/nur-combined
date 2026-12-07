@@ -21,9 +21,7 @@
       "_orderHint": null,
       "_telemetryId": null,
       "_filePath": null,
-      "_definedAliases": [
-        "@kagi"
-      ],
+      "_definedAliases": ["@kagi"],
       "_extensionID": "search@kagi.com"
     }
   ],

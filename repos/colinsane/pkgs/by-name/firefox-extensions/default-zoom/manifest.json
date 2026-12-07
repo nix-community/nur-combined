@@ -14,11 +14,7 @@
   },
 
   "background": {
-    "scripts": [
-      "background.js"
-    ]
+    "scripts": ["background.js"]
   },
-  "permissions": [
-    "storage"
-  ]
+  "permissions": ["storage"]
 }

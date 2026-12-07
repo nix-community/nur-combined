@@ -48,11 +48,11 @@ in
         # p."0017-arm64-dts-qcom-sdm845-xiaomi-beryllium-Add-haptics-s"  # required for `0024-arm64-dts-qcom-sdm845-xiaomi-beryllium-Enable-fuel-g` to apply
         # p."0018-arm64-dts-qcom-sdm845-shift-axolotl-Enable-pmi8998-h"
         # p."0019-Qualcomm-3rd-gen-fuel-gauge-support"  # empty
-        p."0020-dt-bindings-power-supply-Add-schema-for-Qualcomm-pmi"
-        p."0021-power-supply-Add-driver-for-Qualcomm-PMI8998-fuel-ga"
-        p."0022-arm64-dts-qcom-pmi8998-Add-fuel-gauge"
+        # p."0020-dt-bindings-power-supply-Add-schema-for-Qualcomm-pmi"
+        # p."0021-power-supply-Add-driver-for-Qualcomm-PMI8998-fuel-ga"  # vendored (pkgs/by-name/linuxPackages/pmi8998-fg)
+        # p."0022-arm64-dts-qcom-pmi8998-Add-fuel-gauge"                 # vendored (hosts/modules/hal/xiaomi-pocophone/sdm845-xiaomi-beryllium-battery.dtso)
         # p."0023-arm64-dts-qcom-pm660-Add-fuel-gauge"
-        # p."0024-arm64-dts-qcom-sdm845-xiaomi-beryllium-Enable-fuel-g"  # TODO: vendor this
+        # p."0024-arm64-dts-qcom-sdm845-xiaomi-beryllium-Enable-fuel-g"  # vendored (hosts/modules/hal/xiaomi-pocophone/sdm845-xiaomi-beryllium-battery.dtso)
         # p."0025-arm64-dts-qcom-sdm845-shift-axolotl-Enable-fuel-gaug"
         # p."0026-arm64-dts-qcom-sdm660-xiaomi-lavender-Enable-support"
         # p."0027-arm64-dts-qcom-sdm670-google-sargo-Enable-fuel-gauge"  # FAILS APPLY (7.2)
@@ -193,10 +193,10 @@ in
         # p."0162-arm64-dts-qcom-sdm845-shift-axolotl-Add-actuator-for"  # FAILS APPLY (7.2)
         # p."0163-HACK-arm64-dts-qcom-xiaomi-beryllium-enable-serial-d"
         # p."0164-arm64-dts-qcom-sdm845-xiaomi-beryllium-common-update"  # FAILS APPLY (7.1)
-        p."0165-drm-panel-nt36672a-move-dsi-commands-from-prepare-un"
-        p."0166-HACK-clk-qcom-dispcc-sdm845-set-GENPD_FLAG_NO_STAY_O"
-        p."0167-ASoC-codecs-tas2559-Add-initial-tas2559-audio-amplif"
-        p."0168-arm64-dts-qcom-sdm845-xiaomi-beryllium-common-add-su"
+        p."0165-drm-panel-nt36672a-move-dsi-commands-from-prepare-un"  # REQUIRED (7.3.7), else display blanks permanently partway through boot
+        # p."0166-HACK-clk-qcom-dispcc-sdm845-set-GENPD_FLAG_NO_STAY_O"
+        # p."0167-ASoC-codecs-tas2559-Add-initial-tas2559-audio-amplif"  # REQUIRED (7.3.7), even for headphone audio. vendored (pkgs/by-name/linuxPackages/tas2559)
+        p."0168-arm64-dts-qcom-sdm845-xiaomi-beryllium-common-add-su"  # vendored (hosts/modules/hal/xiaomi-pocophone/sdm845-xiaomi-beryllium-audio.dtso)
         # p."0169-ASoC-codecs-Add-support-for-TAS2557-codec"
         # p."0170-Revert-arm64-dts-qcom-sdm845-xiaomi-beryllium-tianma"
         # p."0171-MAINTAINERS-Add-entry-for-ROHM-BU64748-lens-voice-co"

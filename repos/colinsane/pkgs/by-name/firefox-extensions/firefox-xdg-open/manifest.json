@@ -9,13 +9,7 @@
   "description": "Open URIs with the system handler.",
   "version": "0.1.0",
   "background": {
-    "scripts": [
-      "background.js"
-    ]
+    "scripts": ["background.js"]
   },
-  "permissions": [
-    "tabs",
-    "activeTab",
-    "contextMenus"
-  ]
+  "permissions": ["tabs", "activeTab", "contextMenus"]
 }

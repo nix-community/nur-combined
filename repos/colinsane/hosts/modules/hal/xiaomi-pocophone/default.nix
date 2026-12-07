@@ -49,9 +49,19 @@ in
     hardware.deviceTree.name = "qcom/sdm845-xiaomi-beryllium-tianma.dtb";
     hardware.deviceTree.overlays = [
       # {
+      #   # TODO(2026-12-06): re-enable and disable `0168-arm64-dts-qcom-sdm845-xiaomi-beryllium-common-add-su`
+      #   # but doing that today loses headphone out
+      #   name = "sdm845-xiaomi-beryllium-audio";
+      #   dtsFile = ./sdm845-xiaomi-beryllium-audio.dtso;
+      # }
+      # {
       #   name = "sdm845-xiaomi-beryllium-mbhc";
       #   dtsFile = ./sdm845-xiaomi-beryllium-mbhc.dtso;
       # }
+      {
+        name = "sdm845-xiaomi-beryllium-battery";
+        dtsFile = ./sdm845-xiaomi-beryllium-battery.dtso;
+      }
     ];
 
     # N.B.: much of this section was derived via GPT-5.6 with the goal of enabling WiFi.
@@ -100,7 +110,11 @@ in
     # boot.kernelPackages = pkgs.linuxPackagesFor pkgs.linux-postmarketos-qcom-sdm845;
     # boot.kernelPackages = pkgs.linuxPackagesFor pkgs.vanilla-mobile-nixos.pkgs.linuxKernels.linux_sdm845;
     boot.kernelPackages = pkgs.linuxPackagesFor pkgs.linux-xiaomi-pocophone-sane-min;
-    boot.extraModulePackages = [ config.boot.kernelPackages.pocophone-wcd934x ];
+    boot.extraModulePackages = [
+      config.boot.kernelPackages.pmi8998-fg
+      config.boot.kernelPackages.pocophone-wcd934x
+      config.boot.kernelPackages.tas2559
+    ];
 
     # options imported from vanilla-mobile-nixos
     # boot.initrd.includeDefaultModules = false;

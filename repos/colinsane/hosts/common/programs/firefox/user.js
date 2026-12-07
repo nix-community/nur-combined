@@ -108,22 +108,25 @@ defaultPref("sidebar.visibility", "always-show");
 // XXX(2024-12-01): the first "sidebar-button" placement is eaten. you MUST specify it at least twice for FF to respect it.
 // other nav-bar entities:
 // - "firefox-view-button"
-defaultPref("browser.uiCustomization.state", `{
+defaultPref(
+  "browser.uiCustomization.state",
+  `{
   "placements":{
     "unified-extensions-area": ["browserpass_maximbaz_com-browser-action","ublock0_raymondhill_net-browser-action","sponsorblocker_ajay_app-browser-action","magnolia_12_34-browser-action"],
     "nav-bar":["sidebar-button","sidebar-button","stop-reload-button","back-button","forward-button","urlbar-container","unified-extensions-button","downloads-button"]
   },
   "currentVersion":20
-}`);
+}`,
+);
 // defaultPref("browser.uiCustomization.horizontalTabstrip", `["firefox-view-button","tabbrowser-tabs"]`);
 // 0 to hide the window close button
 // 2 to show the window close button (default)
 defaultPref("browser.tabs.inTitlebar", 0);
 
-defaultPref("reader.font_size", 9);  // not the normal meaning of font size: these are discrete options with no gaps, like 1,2,3,...
+defaultPref("reader.font_size", 9); // not the normal meaning of font size: these are discrete options with no gaps, like 1,2,3,...
 defaultPref("reader.font_type", "serif");
 defaultPref("reader.color_scheme", "custom");
-defaultPref("reader.custom_colors.background", "#fff1e5");  //< mimic ft.com colors
+defaultPref("reader.custom_colors.background", "#fff1e5"); //< mimic ft.com colors
 defaultPref("reader.custom_colors.foreground", "#241f31");
 
 // never offer to save credit cards or passwords

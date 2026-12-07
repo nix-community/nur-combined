@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.deadnix ps.mdformat ps.nixfmt ps.ruff ps.shfmt-sane ps.statix ps.stylua ps.treefmt ps.treefmt-nix-shell ]'
+#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.deadnix ps.mdformat ps.nixfmt ps.prettier ps.ruff ps.shfmt-sane ps.statix ps.stylua ps.treefmt ps.treefmt-nix-shell ]'
 
 # docs:
 # statix: <https://github.com/molybdenumsoftware/statix>
@@ -10,8 +10,8 @@
 # - [ ] apply treefmt to ALL tracked files, not just nix files
 #   - [ ] c, h
 #   - [ ] dtso
-#   - [ ] js
-#   - [ ] json
+#   - [x] js
+#   - [x] json
 #   - [ ] ha (hare)
 #   - [x] lua
 #   - [ ] Makefile

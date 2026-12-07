@@ -1,0 +1,59 @@
+// vendored from sdm845-mainline
+//    "arm64: dts: qcom: sdm845-xiaomi-beryllium-common: add support for tas2559 speaker"
+//    <https://gitlab.com/sdm845-mainline/linux/-/commit/59d374566429465f2d9371b77b79bc110b882435>
+
+// for QCOM_GPI_I2C
+#include <dt-bindings/dma/qcom-gpi.h>
+// for QUATERNARY_MI2S_RX
+#include <dt-bindings/sound/qcom,q6dsp-lpass-ports.h>
+
+/dts-v1/;
+/plugin/;
+
+/ {
+        /* ensure this overlay applies only to the correct board */
+        compatible = "xiaomi,beryllium";
+};
+
+&gpi_dma0 {
+        status = "okay";
+};
+
+
+&i2c5 {
+        #dma-cells = <3>;
+        status="okay";
+
+        dmas = <&gpi_dma0 0 5 QCOM_GPI_I2C>,
+               <&gpi_dma0 1 5 QCOM_GPI_I2C>;
+        dma-names = "tx", "rx";
+
+        /*smart PA*/
+        tas2559_codec: tas2559@4c{
+                #sound-dai-cells = <1>;
+                compatible = "ti,tas2559";
+                reg = <0x4c>;
+                ti,tas2559-reset-gpio = <&tlmm 12 0>;
+                ti,tas2560-reset-gpio = <&tlmm 76 0>;
+                ti,tas2559-addr = <0x4c>;
+                ti,tas2560-addr = <0x4d>;
+        };
+};
+
+&sound {
+        tas2559-dai-link {
+                link-name = "Primary Spkr Playback";
+                cpu {
+                        sound-dai = <&q6afedai QUATERNARY_MI2S_RX>;
+                };
+
+                platform {
+                        sound-dai = <&q6routing>;
+                };
+
+                codec {
+                        sound-dai =  <&tas2559_codec 0>;
+                };
+        };
+};
+

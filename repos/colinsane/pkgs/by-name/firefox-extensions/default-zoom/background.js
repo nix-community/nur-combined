@@ -13,11 +13,11 @@ console.info("[default-zoom]", "background.js: initializing");
 // - desko: wikipedia.org is most comfortable 1.7 - 1.9
 // - lappy: amazon.com is most comfortable 1.0 - 1.2
 let formFactors = {
-  "desktop": 1.70,
-  "laptop": 1.20,
-  "other": 1.00
+  desktop: 1.7,
+  laptop: 1.2,
+  other: 1.0,
 };
-let defaultZoom = 1.00;
+let defaultZoom = 1.0;
 
 // retrieving settings:
 // - <https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage>
@@ -34,7 +34,11 @@ function applyConfig(storedConfig) {
     defaultZoom = storedConfig.zoom;
   }
   if (storedConfig.formFactor && formFactors[storedConfig.formFactor]) {
-    console.info("[default-zoom]", "applyConfig -> formFactor", storedConfig.formFactor);
+    console.info(
+      "[default-zoom]",
+      "applyConfig -> formFactor",
+      storedConfig.formFactor,
+    );
     defaultZoom = formFactors[storedConfig.formFactor];
   }
 }
@@ -51,7 +55,7 @@ function setZoom(tabId, changeInfo) {
     const gettingZoom = browser.tabs.getZoom(tabId);
     gettingZoom.then((currentZoom) => {
       console.info("[default-zoom]", "setZoom -> tabs.getZoom complete");
-      if (defaultZoom !== 1.00 && currentZoom === 1) {
+      if (defaultZoom !== 1.0 && currentZoom === 1) {
         console.info("[default-zoom]", "setZoom -> tabs.setZoom", defaultZoom);
         browser.tabs.setZoom(tabId, defaultZoom);
       }

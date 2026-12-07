@@ -16,9 +16,9 @@ function xdgOpen(tabId, url) {
     var link = document.createElement('a')
     link.href='xdg-open:${url}'
     document.body.appendChild(link)
-    link.click()`
-  console.log(code)
-  chrome.tabs.executeScript(tabId, { code })
+    link.click()`;
+  console.log(code);
+  chrome.tabs.executeScript(tabId, { code });
 }
 
 chrome.contextMenus.create({
