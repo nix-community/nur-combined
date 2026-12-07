@@ -21,6 +21,33 @@
   _experimental-update-script-combinators,
   gitUpdater,
   dart,
+  git,
+  jq,
+  pkg-config,
+  cmake,
+  ninja,
+  clang,
+  unzip,
+  patchelf,
+  gtk3,
+  glib,
+  libsecret,
+  keybinder3,
+  curl,
+  xz,
+  libpulseaudio,
+  gobject-introspection,
+  librsvg,
+  libepoxy,
+  alsa-lib,
+  lz4,
+  libglvnd,
+  libx11,
+  libgbm,
+  libdrm,
+  mesa,
+  jdk,
+  wrapGAppsHook3,
 }:
 
 let
@@ -28,7 +55,32 @@ let
   # machinery, which otherwise only implements Linux and web targets.
   buildFlutterApp = callPackage ../../nr/nrs-client/build-support/build-flutter-application.nix { };
 
-  tdjsonAssetName = "tdjson-macos-universal.zip";
+  isDarwin = stdenv.hostPlatform.isDarwin;
+
+  tdjsonAssetName =
+    if isDarwin then
+      "tdjson-macos-universal.zip"
+    else if stdenv.hostPlatform.isAarch64 then
+      "tdjson-linux-arm64.zip"
+    else
+      "tdjson-linux-x64.zip";
+
+  mdkArchiveName =
+    if stdenv.hostPlatform.isAarch64 then "mdk-sdk-linux.tar.xz" else "mdk-sdk-linux-x64.tar.xz";
+
+  mdkSha256 =
+    if stdenv.hostPlatform.isAarch64 then
+      "d89195411c42d213013f3e48f2ae707dffc6b750a73a56bdf7793dade582d6ae"
+    else
+      "0e0aee20b1c12cbc2e5b362ad028e556748a39ba9785a1065bed0dea1148a882";
+
+  mdkArchive = fetchurl {
+    url = "https://github.com/iebb/f-videoplayer/releases/download/mdk-nightly-2026-08-14/${mdkArchiveName}";
+    hash = builtins.convertHash {
+      hash = "sha256:${mdkSha256}";
+      toHashFormat = "sri";
+    };
+  };
 
   updateMithka = writeShellApplication {
     name = "update-mithka";
@@ -103,6 +155,8 @@ let
       inherit version;
       src = "${src}/${packageRoot}";
 
+      nativeBuildInputs = [ xz ];
+
       passthru = (src.passthru or { }) // {
         packageRoot = ".";
       };
@@ -110,6 +164,15 @@ let
       installPhase = ''
         runHook preInstall
         cp -R . "$out"
+
+        # fvp's CMake downloads this SDK at build time. Bake the verified
+        # archive's contents and its expected digest into the source so the
+        # sandboxed build takes the no-download path. The macro resolves
+        # MDK_SDK_ROOT from linux/CMakeLists.txt, hence linux/ here.
+        mkdir -p "$out/linux"
+        tar -xf ${mdkArchive} -C "$out/linux"
+        echo ${mdkSha256} > "$out/linux/mdk-sdk/.fvp-archive-sha256"
+        cp ${mdkArchive} "$out/linux/${mdkArchiveName}"
         runHook postInstall
       '';
     };
@@ -120,6 +183,25 @@ lib.overrideDerivation
     let
       tdjsonManifest = lib.importJSON (finalAttrs.src + "/scripts/tdjson-manifest.json");
       tdjsonAsset = tdjsonManifest.assets.${tdjsonAssetName};
+      linuxLibs = [
+        gtk3
+        glib
+        libsecret
+        keybinder3
+        curl
+        xz
+        libpulseaudio
+        librsvg
+        libepoxy
+        alsa-lib
+        lz4
+        libglvnd
+        libx11
+        libgbm
+        libdrm
+        mesa
+      ];
+
       tdjson = fetchurl {
         url = "https://github.com/iebb/mithka-tdjson/releases/download/${tdjsonManifest.release_tag}/${tdjsonAssetName}";
         hash = builtins.convertHash {
@@ -127,6 +209,11 @@ lib.overrideDerivation
           toHashFormat = "sri";
         };
       };
+      libtdjson = runCommand "mithka-libtdjson" { nativeBuildInputs = [ unzip ]; } ''
+        mkdir -p $out
+        unzip -o -j ${tdjson} libtdjson.so -d $out
+        chmod +x $out/libtdjson.so
+      '';
     in
     {
       pname = "mithka";
@@ -182,37 +269,60 @@ lib.overrideDerivation
             echo "The Flutter SDK does not contain the requested package: ${name}" >&2
             exit 1
           '';
-      targetFlutterPlatform = "macos";
+      targetFlutterPlatform = if isDarwin then "macos" else "linux";
+
+      dontUseCmakeConfigure = true;
 
       nativeBuildInputs = [
         cacert
-        cocoapods
         python3
+        git
+        jq
+        pkg-config
+        cmake
+        ninja
+        clang
+      ]
+      ++ lib.optionals isDarwin [
+        cocoapods
         writableTmpDirAsHomeHook
+      ]
+      ++ lib.optionals stdenv.hostPlatform.isLinux [
+        unzip
+        patchelf
+        jdk
+        wrapGAppsHook3
+        gobject-introspection
       ];
+
+      buildInputs = lib.optionals stdenv.hostPlatform.isLinux linuxLibs;
+
+      runtimeDependencies = lib.optionals stdenv.hostPlatform.isLinux linuxLibs;
 
       postPatch = ''
         chmod -R u+w macos
         cp lib/config/secrets_example.dart lib/config/secrets.dart
-
+      ''
+      + lib.optionalString isDarwin ''
         # Upstream's Xcode phase verifies and embeds this file. Pre-seeding the
         # manifest-pinned bytes keeps that phase from downloading during builds.
         install -Dm755 ${tdjson} native-libs/libtdjson.dylib
+      ''
+      + lib.optionalString stdenv.hostPlatform.isLinux ''
+        mkdir -p native-libs
+        cp ${libtdjson}/libtdjson.so native-libs/libtdjson.so
+        chmod +x native-libs/libtdjson.so
+
       '';
 
       preBuild = ''
-        source ${../../../shared/darwin-xcode-shim.sh}
-        fakeXcodeSetup
-
         export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
         export GIT_SSL_CAINFO="$SSL_CERT_FILE"
         unset LD
 
-        flutter config --enable-swift-package-manager >/dev/null
-
         # The git dependency is immutable in the Nix store, but upstream's MDK
         # freshness policy writes a newly verified SDK into its package. Repoint
-        # package_config at a writable copy for that refresh and the Xcode build.
+        # package_config at a writable copy for that refresh and the build.
         fvp_root="$(
           jq --raw-output '
             .packages[]
@@ -228,32 +338,45 @@ lib.overrideDerivation
           .packages |= map(if .name == "fvp" then .rootUri = $root else . end)
         ' .dart_tool/package_config.json > .dart_tool/package_config.json.tmp
         mv .dart_tool/package_config.json.tmp .dart_tool/package_config.json
+      ''
+      + lib.optionalString isDarwin ''
+        source ${../../../shared/darwin-xcode-shim.sh}
+        fakeXcodeSetup
+
+        flutter config --enable-swift-package-manager >/dev/null
 
         MDK_FVP_ROOT="$PWD/fvp" sh scripts/refresh-apple-mdk.sh refresh
+      ''
+      + lib.optionalString stdenv.hostPlatform.isLinux ''
+        export CC=clang
+        export CXX=clang++
+
+        # package:jni's CMake looks for the JNI headers and libjvm.
+        export JAVA_HOME="${jdk.home}"
+
+        # Keep Flutter's own pub resolution on the writable fvp copy (which
+        # already carries the pinned MDK SDK) when `flutter build` re-runs
+        # pub get.
+        cat > pubspec_overrides.yaml <<EOF
+        dependency_overrides:
+          fvp:
+            path: ./fvp
+        EOF
+
+        # fvp's CMake fetches this archive from the network. Park the pinned
+        # copy where deps.cmake looks (linux/, the macro's caller) so the
+        # sandboxed build reuses it.
+        cp ${mdkArchive} "fvp/linux/${mdkArchiveName}"
       '';
 
-      buildPhase = ''
-        runHook preBuild
-
-        flutter build macos --release \
-          --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false
-
-        runHook postBuild
-      '';
-
-      installPhase = ''
-        runHook preInstall
-
-        mkdir -p $out/Applications $out/bin
-        cp -a build/macos/Build/Products/Release/Mithka.app $out/Applications/
-        ln -s $out/Applications/Mithka.app/Contents/MacOS/Mithka $out/bin/Mithka
-
-        runHook postInstall
+      postInstall = lib.optionalString stdenv.hostPlatform.isLinux ''
+        install -m 0755 native-libs/libtdjson.so \
+          "$out/app/${finalAttrs.pname}/lib/libtdjson.so"
       '';
 
       # Flutter has already signed the app. Nix's fixup would strip Mach-O files
       # and invalidate those signatures.
-      dontFixup = true;
+      dontFixup = isDarwin;
 
       passthru = {
         pubspecSource =
@@ -296,7 +419,33 @@ lib.overrideDerivation
         mainProgram = "Mithka";
       };
     }
+    // lib.optionalAttrs isDarwin {
+      buildPhase = ''
+        runHook preBuild
+
+        flutter build macos --release \
+          --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false
+
+        runHook postBuild
+      '';
+
+      installPhase = ''
+        runHook preInstall
+
+        mkdir -p $out/Applications $out/bin
+        cp -a build/macos/Build/Products/Release/Mithka.app $out/Applications/
+        ln -s $out/Applications/Mithka.app/Contents/MacOS/Mithka $out/bin/Mithka
+
+        runHook postInstall
+      '';
+    }
   ))
-  (old: {
-    __noChroot = true;
-  })
+  (
+    _:
+    lib.optionalAttrs isDarwin { __noChroot = true; }
+    // lib.optionalAttrs stdenv.hostPlatform.isLinux {
+      # The shared builder forwards the literal gappsWrapperArgs placeholder to
+      # makeWrapper; drop it and let the GTK hook do its own wrapping instead.
+      extraWrapProgramArgs = [ ];
+    }
+  )
