@@ -5,6 +5,7 @@ let
   fetchGithubRelease = pkgs.callPackage ./pkgs/fetch-github-release.nix { };
 in
 {
+  ardia = pkgs.callPackage ./pkgs/ardia { inherit fetchGithubRelease; };
   ardia-cli = pkgs.callPackage ./pkgs/ardia-cli { inherit fetchGithubRelease; };
   basic-memory = pkgs.callPackage ./pkgs/basic-memory { };
   fluxdown-server = pkgs.callPackage ./pkgs/fluxdown-server { inherit fetchGithubRelease; };

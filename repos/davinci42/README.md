@@ -9,6 +9,7 @@ packages and module paths for NUR and caller-supplied `pkgs`; `flake.nix` locks
 
 | Package           | Modules                                       | Documentation                                             |
 | ----------------- | --------------------------------------------- | --------------------------------------------------------- |
+| `ardia`           | None                                          | [Ardia browser](pkgs/ardia/README.md)                     |
 | `ardia-cli`       | None                                          | [Ardia browser CLI](pkgs/ardia-cli/README.md)             |
 | `basic-memory`    | None                                          | [Markdown memory and MCP server](pkgs/basic-memory/README.md) |
 | `fluxdown-server` | `nixosModules.fluxdown`                       | [FluxDown Server](pkgs/fluxdown-server/README.md)         |
