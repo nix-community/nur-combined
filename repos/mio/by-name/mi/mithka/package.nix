@@ -292,7 +292,7 @@ lib.overrideDerivation
           lib.sourceTypes.fromSource
           lib.sourceTypes.binaryNativeCode
         ];
-        platforms = lib.platforms.darwin;
+        platforms = lib.platforms.darwin ++ lib.platforms.linux;
         mainProgram = "Mithka";
       };
     }
