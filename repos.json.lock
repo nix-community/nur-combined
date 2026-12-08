@@ -2857,8 +2857,8 @@
             "url": "https://github.com/unstable-code/nur-packages"
         },
         "uriotv": {
-            "rev": "9045e9e09c15ae4b481e6800404c2e927ee6a7c1",
-            "sha256": "08prj6mh5y3grzixnh1mwr73xkwps264yl2vd8sr9bxy7451ykzr",
+            "rev": "2c0979b6a9114f4b1114b703304abb49275a9624",
+            "sha256": "13manmkk59d9aklpsn9rs7p14lq0051kldnfi303x8fyh33n021a",
             "url": "https://github.com/urioTV/urio-nur"
         },
         "utybo": {
