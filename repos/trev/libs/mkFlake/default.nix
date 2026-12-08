@@ -290,33 +290,35 @@ eachSystemOp (
             name: package:
             package.overrideAttrs (
               _: prev: {
+                # Keep the platform names static and leave unavailable platforms as null.
+                # mkDerivation merges passthru into the package, so filtering out the nulls
+                # would make reading any attribute of the package evaluate nixpkgs for
+                # every cross platform
                 passthru =
                   (prev.passthru or { })
                   // builtins.listToAttrs (
-                    builtins.filter (pv: pv.value != null) (
-                      map (cross: {
-                        name = cross.platform.config;
-                        value =
-                          let
-                            crossPackage = builtins.tryEval cross.flake.${key}.${name};
-                            available =
-                              if crossPackage.success then
-                                builtins.tryEval (lib.meta.availableOn cross.platform crossPackage.value)
-                              else
-                                {
-                                  success = true;
-                                  value = false;
-                                };
-                          in
-                          if available.success then
-                            if available.value then
-                              tryEval (darwinCross.fixPackage cross.packages (fixWindows (fixStatic crossPackage.value)))
+                    map (cross: {
+                      name = cross.platform.config;
+                      value =
+                        let
+                          crossPackage = builtins.tryEval cross.flake.${key}.${name};
+                          available =
+                            if crossPackage.success then
+                              builtins.tryEval (lib.meta.availableOn cross.platform crossPackage.value)
                             else
-                              null
+                              {
+                                success = true;
+                                value = false;
+                              };
+                        in
+                        if available.success then
+                          if available.value then
+                            tryEval (darwinCross.fixPackage cross.packages (fixWindows (fixStatic crossPackage.value)))
                           else
-                            builtins.warn "Failed to evaluate availability of ${key}.${name} for ${cross.platform.config}" null;
-                      }) crosses
-                    )
+                            null
+                        else
+                          builtins.warn "Failed to evaluate availability of ${key}.${name} for ${cross.platform.config}" null;
+                    }) crosses
                   );
               }
             )

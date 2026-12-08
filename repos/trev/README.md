@@ -453,6 +453,8 @@ nix build .#default.arm64-apple-darwin
 
 Darwin cross-compilation is best-effort per package. Target binaries cannot run on the Linux builder, so builds and checks must inspect them without executing them. For target-specific package logic, use `pkgs.stdenv.hostPlatform`; the `system` callback argument remains the build system.
 
+Every package has an attribute for each target, and targets the package isn't available on are `null`. Cross packages are only evaluated when you read their attribute, so check for `null` rather than using `package ? <target>`.
+
 View all possible cross-compilation targets with:
 
 ```sh

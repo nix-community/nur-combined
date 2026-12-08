@@ -30,7 +30,8 @@
                 helpers.try (
                   if lib.isDerivation attrs then
                     let
-                      platforms = lib.filterAttrs (n: _: builtins.elem n helpers.platforms) attrs;
+                      # Unavailable platforms are null
+                      platforms = lib.filterAttrs (n: v: builtins.elem n helpers.platforms && v != null) attrs;
                     in
                     {
                       forSystems = [ attrs.system ];
