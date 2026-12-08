@@ -1,5 +1,6 @@
 {
   lib,
+  stdenv,
   rustPlatform,
   fetchFromGitHub,
   pkg-config,
@@ -27,6 +28,7 @@
   vulkan-loader,
   wayland,
   zstd,
+  noto-fonts-cjk-sans,
   nix-update-script,
 }:
 
@@ -61,17 +63,32 @@ let
   };
 
   runtimeLibraries = [
+    alsa-lib
     fuse3
     libgbm
     libglvnd
     libpulseaudio
     libva
     libX11
+    libXcursor
+    libXfixes
+    libXi
+    libXrandr
+    libxcb
     libxkbcommon
     pipewire
     sdl2-compat
     vulkan-loader
     wayland
+    zstd
+  ];
+
+  libraryPath = lib.concatStringsSep ":" [
+    "/run/opengl-driver/lib"
+    (lib.makeLibraryPath runtimeLibraries)
+    "${lib.getLib stdenv.cc.libc}/lib"
+    (lib.makeLibraryPath [ stdenv.cc.cc.lib ])
+    "/usr/lib"
   ];
 in
 rustPlatform.buildRustPackage (finalAttrs: {
@@ -89,18 +106,15 @@ rustPlatform.buildRustPackage (finalAttrs: {
     addDriverRunpath
   ];
 
-  buildInputs = [
-    alsa-lib
-    libXcursor
-    libXfixes
-    libXi
-    libXrandr
-    libxcb
-    zstd
-  ]
-  ++ runtimeLibraries;
+  buildInputs = runtimeLibraries;
 
   env.LIBCLANG_PATH = "${lib.getLib libclang}/lib";
+
+  postPatch = ''
+    substituteInPlace src/ui/fonts.rs \
+      --replace-fail '"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",' \
+        '"${noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk/NotoSansCJK-VF.otf.ttc",'
+  '';
 
   __structuredAttrs = true;
   doCheck = false;
@@ -130,7 +144,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   postFixup = ''
     addDriverRunpath $out/bin/OpenUUYC
     wrapProgram $out/bin/OpenUUYC \
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibraries}
+      --prefix LD_LIBRARY_PATH : ${libraryPath}
   '';
 
   passthru.updateScript = nix-update-script {
