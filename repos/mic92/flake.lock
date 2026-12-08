@@ -2,10 +2,10 @@
   "nodes": {
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795103247,
-        "narHash": "sha256-I9PkwXxFd1no9OE4Ej8Rzupp7hR11FO92ciUWGFYwIM=",
+        "lastModified": 1796307004,
+        "narHash": "sha256-sIqF3AGEo0BfrfsKxVQ5jdtEAwMInffjfJ5QCdL83lw=",
         "ref": "refs/heads/main",
-        "rev": "3af9d2ab3ff1687fe3110011c707d1dacf8b9b69",
+        "rev": "9166c1c574e359658c018c4a8a852ded7e553a18",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/Mic92/nixpkgs"
