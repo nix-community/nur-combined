@@ -10,7 +10,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "mirroir-mcp";
-  version = "0.54.0";
+  version = "0.55.0";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -19,20 +19,13 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "jfarcand";
     repo = "mirroir-mcp";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-iflt4ss1a/MTiLrRmyz3EoZPPRiUALH0HTf2hCK7Nas=";
+    hash = "sha256-39wVZHVshMQN3MiovoHfdZnMwd5gzYEnSBWFVYnEes4=";
   };
 
   nativeBuildInputs = [
     swift
     swiftpm
   ];
-
-  postPatch = ''
-    substituteInPlace Sources/mirroir-mcp/mirroir_mcp.swift \
-      --replace-fail \
-        'version: \(GitVersion.commitHash)' \
-        'version: \(MirroirVersion.current)'
-  '';
 
   installPhase = ''
     runHook preInstall
