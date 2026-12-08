@@ -6,11 +6,11 @@
 
 stdenv.mkDerivation rec {
   pname = "teldrive";
-  version = "2.0.16";
+  version = "2.0.17";
 
   src = fetchurl {
     url = "https://github.com/tgdrive/teldrive/releases/download/${version}/teldrive-${version}-linux-amd64.tar.gz";
-    hash = "sha256-VtVwhzfhlPK3muZdmUiTbKg5QpdS9GPgxKsW0j10YU8=";
+    hash = "sha256-FaokUL+VtLZrfzVO9RItFlwCPmdZBSBqZoDLV+lZXPc=";
   };
 
   # Biasanya rilis biner Go langsung diekstrak di root, bukan di dalam folder.
