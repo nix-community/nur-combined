@@ -18,6 +18,11 @@ let
     [ "" ]
   ) cudaCapabilities;
   experimentalSm60 = lib.any (capability: lib.versionOlder capability "7.5") cudaCapabilities;
+  # the shape engine manifest lists what the build holds code for, in the sm_XX
+  # spelling engine_component.py compares against nvidia-smi's compute capability
+  cudaArchNames = map (
+    capability: "sm_${lib.replaceStrings [ "." ] [ "" ] capability}"
+  ) cudaCapabilities;
   # setup.py keeps the experimental CUDA 12 engine in its own folder (engine_dir(12));
   # 0.2.16 moves engine sources to engine/ and the run-time tree to terminal/
   engineSubdir = if experimentalSm60 then "engine-cuda12" else "engine";
@@ -99,6 +104,22 @@ let
         ${lib.cmakeBool "STRATA_PORTABLE" false} \
         ${lib.escapeShellArg (lib.cmakeFeature "CMAKE_CUDA_ARCHITECTURES" cudaArchitectures)}
       cmake --build "$cmakeDir/../build-vision" --target strata-vision -j "$NIX_BUILD_CORES"
+
+      # A model whose geometry is not Flash-Next runs on the same engine compiled
+      # for its shape (cmake/strata_geometry.cmake): Qwen4-35B-A3B's Unsloth GGUF
+      # build is q4_lite. Upstream ships that one as a downloaded component;
+      # compiling it here keeps every engine on this machine free of an FHS
+      # loader and of the feed's Ubuntu-built package.
+      cmake -S "$cmakeDir" -B "$cmakeDir/../build-q4-lite" -G Ninja \
+        ${lib.cmakeFeature "CMAKE_BUILD_TYPE" "Release"} \
+        ${lib.cmakeBool "STRATA_ENABLE_CUDA" true} \
+        ${lib.cmakeBool "STRATA_BUILD_TESTS" false} \
+        ${lib.cmakeBool "STRATA_EXPERIMENTAL_SM60" experimentalSm60} \
+        ${lib.cmakeBool "STRATA_PORTABLE" false} \
+        ${lib.cmakeFeature "STRATA_GEOMETRY" "q4_lite"} \
+        ${lib.cmakeFeature "STRATA_GGML_DIR" "${llamaSrc}"} \
+        ${lib.escapeShellArg (lib.cmakeFeature "CMAKE_CUDA_ARCHITECTURES" cudaArchitectures)}
+      cmake --build "$cmakeDir/../build-q4-lite" --target strata -j "$NIX_BUILD_CORES"
     '';
 
     installPhase = ''
@@ -113,8 +134,16 @@ let
       cp -a . "$out/share/strata/"
       # file(COPY) carries the read-only permission bits of the nix store
       # source tree; make the copied build trees writable before removal
-      chmod -R u+w "$out/share/strata/build" "$out/share/strata/build-vision"
-      rm -rf "$out/share/strata/build" "$out/share/strata/build-vision"
+      chmod -R u+w "$out/share/strata/build" "$out/share/strata/build-vision" "$out/share/strata/build-q4-lite"
+      rm -rf "$out/share/strata/build" "$out/share/strata/build-vision" "$out/share/strata/build-q4-lite"
+
+      # The engine of a model shape is a component of its own
+      # (strata_control/shape_engine.py): <components>/shapes/<shape>/engine/. The
+      # hydrator copies share/strata into the data folder, so setup finds it
+      # installed and starts no download.
+      shapeEngine="$out/share/strata/components/shapes/q4_lite/engine/${version}-linux-x86_64-cuda"
+      install -Dm755 build-q4-lite/strata "$shapeEngine/strata"
+      install -Dm755 build-vision/bin/strata-vision "$shapeEngine/strata-vision"
 
       # the engine copy's BUILD.json must carry the same src hash setup.py
       # recomputes at run time, or it recompiles the engine instead of using it
@@ -152,9 +181,50 @@ let
       runHook postInstall
     '';
 
+    # The manifest hashes the package's files as they are in the store, so it is
+    # written in the check phase: fixupPhase patches the interpreter and runpath of
+    # both binaries after every postFixup hook has run, and a manifest hashed
+    # earlier names sizes the fixed-up files no longer have.
     doInstallCheck = true;
     installCheckPhase = ''
       runHook preInstallCheck
+      ${lib.getExe pythonEnv} - \
+        "$out/share/strata/components/shapes/q4_lite/engine/${version}-linux-x86_64-cuda" \
+        ${lib.escapeShellArg version} ${lib.escapeShellArg (lib.concatStringsSep " " cudaArchNames)} <<'PYEOF'
+      import hashlib
+      import json
+      import sys
+      from pathlib import Path
+
+      folder, version, archs = Path(sys.argv[1]), sys.argv[2], sys.argv[3].split()
+      files = [
+          {
+              "path": path.name,
+              "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+              "bytes": path.stat().st_size,
+          }
+          for path in sorted(folder.iterdir())
+          if path.is_file()
+      ]
+      manifest = {
+          "schema_version": 2,
+          "id": "strata-q4-lite",
+          "name": "strata-q4-lite",
+          "shape": "q4_lite",
+          "version": version,
+          "platform": "linux-x86_64",
+          "backend": "cuda",
+          "archs": archs,
+          "min_driver": {},
+          "build_id": f"nix-{version}",
+          "entrypoint": "strata",
+          "files": files,
+          "signature": None,
+      }
+      (folder / "engine-component.json").write_text(
+          json.dumps(manifest, indent=1) + "\n", encoding="utf-8"
+      )
+      PYEOF
       ${lib.getExe pythonEnv} ${./test-hydrate.py} "$out/libexec/strata/hydrate.py"
       runHook postInstallCheck
     '';
