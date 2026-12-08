@@ -1,13 +1,25 @@
 # SP2 Recomp
 
-`sp2recomp` consumes the torrent-backed `sp2` package by default and performs
-the full Splatoon 2 v5.5.2 recompilation during `nix build`:
+Two packages share one recompilation:
 
-- decompresses the NSZ base and update packages with `nsz`
-- applies the update delta and extracts ExeFS/RomFS with `nstool`
-- runs upstream `generate.py` to lift both NSO modules to C++
-- compiles the Wonder runtime natively against the generated game code
-- verifies the executable and stages the runtime, shader compiler, and game data
+- **`sp2recomp`** performs the whole recompilation during `nix build`. It
+  consumes the torrent-backed `sp2` package by default and:
+
+  - decompresses the NSZ base and update packages with `nsz`
+  - applies the update delta and extracts ExeFS/RomFS with `nstool`
+  - runs upstream `generate.py` to lift both NSO modules to C++
+  - compiles the Wonder runtime natively against the generated game code
+  - prebuilds the 27,530-shader cache with the upstream shader compiler
+
+  Its output is the recompiled runtime (`bin/sp2recomp`) plus the generated
+  analysis, `modules.json` and the prebuilt shader cache; `passthru.compiled`,
+  `passthru.nativeShaderCache`, `passthru.gameData` and `passthru.generated`
+  expose the same pieces to other expressions.
+
+- **`sp2recomp-launcher`** turns that output into the playable application: the
+  runtime, the game data, the shader cache, the upstream shader tools and
+  licenses, and a wrapper at `bin/sp2recomp` that seeds writable user state on
+  first launch. `nix run .#sp2recomp-launcher` starts the game.
 
 The runtime comes from BelmanteGu's Wonder project, whose reference platform is
 Apple Silicon macOS. The package builds it natively on both hosts:
@@ -20,13 +32,19 @@ Apple Silicon macOS. The package builds it natively on both hosts:
   POSIX fault handling). No Wine and no Windows PE are involved; the renderer is
   the runtime's own Vulkan backend against the system Vulkan loader.
 
-Both packages ship the complete 27,530-shader cache; first launch seeds it
-atomically into the user state directory. `sp2recomp --compile-shaders-only`
-verifies or fills that cache without starting the game.
+The launcher ships the complete shader cache; first launch seeds it atomically
+into the user state directory. `sp2recomp --compile-shaders-only` verifies or
+fills that cache without starting the game.
 
 User saves and caches live under `$XDG_DATA_HOME/sp2recomp` (or
 `SP2_RECOMP_STATE_DIR`). Linux runs need a Vulkan 1.3 driver; the wrapper puts
 SDL3 and the Vulkan loader on the library path.
 
-Override `gameDump`, `baseGame`, `updateGame`, or `keys` to build from another
-matching dump.
+Override `gameDump`, `baseGame`, `updateGame`, or `keys` on `sp2recomp` to build
+from another matching dump, and pass that derivation to the launcher:
+
+```nix
+sp2recomp-launcher.override {
+  sp2recomp = sp2recomp.override { gameDump = /path/to/another/dump; };
+}
+```

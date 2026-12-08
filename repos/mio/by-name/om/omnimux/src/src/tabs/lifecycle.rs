@@ -151,20 +151,34 @@ impl TerminalTabs {
         cx.notify();
     }
 
+    /// Index that should stay active after the tab at `closed` is removed from
+    /// a strip of `remaining` tabs (i.e. the post-removal length) whose active
+    /// tab was `active` before the removal. Closing a tab before the active one
+    /// shifts that tab left, so the active index must shift with it.
+    pub(crate) fn active_tab_after_close(active: usize, closed: usize, remaining: usize) -> usize {
+        if remaining == 0 {
+            return 0;
+        }
+        if closed < active {
+            active - 1
+        } else {
+            active.min(remaining - 1)
+        }
+    }
+
     pub(crate) fn close_tab_at(&mut self, index: usize, cx: &mut Context<Self>) {
         if index >= self.tabs.len() {
             return;
         }
         self.tabs[index].update(cx, |session, _| session.close());
         self.tabs.remove(index);
+        self.active_tab = Self::active_tab_after_close(self.active_tab, index, self.tabs.len());
         if self.tabs.is_empty() {
-            self.active_tab = 0;
             self.show_host_prompt = true;
             self.selected_host_index = 0;
             self.ssh_hosts = Self::get_available_hosts(&self.tabs, cx);
             self.focus_ui = true;
         } else {
-            self.active_tab = self.active_tab.min(self.tabs.len().saturating_sub(1));
             self.focus_active_terminal = true;
         }
         self.persist_sessions_if_enabled(cx);
@@ -312,5 +326,34 @@ mod tests {
     #[test]
     fn should_not_close_running_session() {
         assert!(!TerminalTabs::session_exit_should_close(false, None, false));
+    }
+
+    #[test]
+    fn closing_tab_before_active_keeps_the_same_tab_active() {
+        // Tabs [0, 1, 2], tab 2 active; closing tab 0 leaves [1, 2] and the
+        // formerly active tab 2 now lives at index 1.
+        assert_eq!(TerminalTabs::active_tab_after_close(2, 0, 2), 1);
+        assert_eq!(TerminalTabs::active_tab_after_close(1, 0, 2), 0);
+    }
+
+    #[test]
+    fn closing_active_tab_activates_the_next_one() {
+        assert_eq!(TerminalTabs::active_tab_after_close(1, 1, 2), 1);
+    }
+
+    #[test]
+    fn closing_last_active_tab_falls_back_to_previous() {
+        assert_eq!(TerminalTabs::active_tab_after_close(2, 2, 2), 1);
+    }
+
+    #[test]
+    fn closing_tab_after_active_leaves_active_unchanged() {
+        assert_eq!(TerminalTabs::active_tab_after_close(0, 1, 2), 0);
+        assert_eq!(TerminalTabs::active_tab_after_close(1, 2, 2), 1);
+    }
+
+    #[test]
+    fn closing_only_tab_resets_to_zero() {
+        assert_eq!(TerminalTabs::active_tab_after_close(0, 0, 0), 0);
     }
 }
