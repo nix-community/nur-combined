@@ -23,6 +23,8 @@ stdenv.mkDerivation (finalAttrs: {
   unpackPhase = "mkdir -p build-source; cp -r ${finalAttrs.src}/. build-source; chmod -R u+w build-source";
   sourceRoot = "build-source/radiopropa";
 
+  patches = [ ./swig-python3.patch ];
+
   nativeBuildInputs = [ cmake pkg-config python swig ];
   buildInputs = [ hdf5 python zlib ];
   propagatedBuildInputs = [ numpy ];

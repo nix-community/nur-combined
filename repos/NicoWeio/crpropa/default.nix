@@ -22,6 +22,8 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-gzdic5uW+HpckleLH2SP2X38AWnhEHUUHKSHc6qiDQ8=";
   };
 
+  patches = [ ./swig-python3.patch ];
+
   nativeBuildInputs = [ cmake gfortran pkg-config python swig ];
   buildInputs = [ hdf5 python zlib ];
   propagatedBuildInputs = [ numpy ];

@@ -1,0 +1,64 @@
+diff --git a/python/2_headers.i b/python/2_headers.i
+index aaf2c75..088f3ed 100644
+--- a/python/2_headers.i
++++ b/python/2_headers.i
+@@ -106,25 +106,25 @@
+         else if (value.getTypeInfo() == typeid(char))
+         {
+-          return PyInt_FromLong(value.toInt64());
++          return PyLong_FromLong(value.toInt64());
+         }
+         else if (value.getTypeInfo() == typeid(unsigned char))
+         {
+-          return PyInt_FromLong(value.toInt64());
++          return PyLong_FromLong(value.toInt64());
+         }
+         else if (value.getTypeInfo() == typeid(int16_t))
+         {
+-          return PyInt_FromLong(value.toInt64());
++          return PyLong_FromLong(value.toInt64());
+         }
+         else if (value.getTypeInfo() == typeid(uint16_t))
+         {
+-          return PyInt_FromLong(value.toInt64());
++          return PyLong_FromLong(value.toInt64());
+         }
+         else if (value.getTypeInfo() == typeid(int32_t))
+         {
+-          return PyInt_FromLong(value.toInt64());
++          return PyLong_FromLong(value.toInt64());
+         }
+         else if (value.getTypeInfo() == typeid(uint32_t))
+         {
+-          return PyInt_FromLong(value.toInt64());
++          return PyLong_FromLong(value.toInt64());
+         }
+         else if (value.getTypeInfo() == typeid(int64_t))
+@@ -200,12 +200,7 @@
+           Py_RETURN_TRUE;
+         }
+-        else if (PyInt_Check(value))
+-        {
+-          $self->setProperty(input, radiopropa::Variant::fromInt32(PyInt_AsLong(value)));
+-          Py_RETURN_TRUE;
+-        }
+         else if (PyLong_Check(value))
+         {
+-          $self->setProperty(input, radiopropa::Variant::fromUInt64(PyLong_AsLong(value)));
++          $self->setProperty(input, radiopropa::Variant::fromInt32(PyLong_AsLong(value)));
+           Py_RETURN_TRUE;
+         }
+@@ -318,12 +313,7 @@
+           Py_RETURN_TRUE;
+         }
+-        else if (PyInt_Check(defaultValue))
+-        {
+-          $self->enableProperty(name, radiopropa::Variant::fromInt32(PyInt_AsLong(defaultValue)), comment);
+-          Py_RETURN_TRUE;
+-        }
+         else if (PyLong_Check(defaultValue))
+         {
+-          $self->enableProperty(name, radiopropa::Variant::fromInt64(PyLong_AsLong(defaultValue)), comment);
++          $self->enableProperty(name, radiopropa::Variant::fromInt32(PyLong_AsLong(defaultValue)), comment);
+           Py_RETURN_TRUE;
+         }
