@@ -129,53 +129,62 @@ def main() -> int:
     tdlib_version = tdlib_version.group(1)
     tdlib_rev = tdlib_rev.group(1)
 
-    rust_url = (
-        "https://static.rust-lang.org/dist/"
-        f"rust-{rust_version}-aarch64-apple-darwin.tar.xz"
-    )
-    rust_hash = prefetch(rust_url)["hash"]
+    current_rust_version = re.search(r'(?m)^  rustVersion = "([^"]+)";', text)
+    current_rust_hash = re.search(r'(?m)^  rustToolchainHash = "([^"]+)";', text)
+    if (
+        current_rust_version
+        and current_rust_version.group(1) == rust_version
+        and current_rust_hash
+    ):
+        rust_hash = current_rust_hash.group(1)
+    else:
+        rust_url = (
+            "https://static.rust-lang.org/dist/"
+            f"rust-{rust_version}-aarch64-apple-darwin.tar.xz"
+        )
+        rust_hash = prefetch(rust_url)["hash"]
     tdlib_url = f"https://github.com/tdlib/td/archive/{tdlib_rev}.tar.gz"
     tdlib_hash = prefetch(tdlib_url, unpack=True)["hash"]
 
     text = replace_once(
         text,
-        r'^(  version = )"[^"]+";',
+        r'(?m)^(  version = )"[^"]+";',
         rf'\g<1>"{target}";',
         "version",
     )
     text = replace_once(
         text,
-        r'(src = fetchFromGitHub \{.*?rev = "v\$\{version\}";\s*hash = ")[^"]+(";)',
+        r'(?s)(src = fetchFromGitHub \{.*?rev = "v\$\{version\}";\s*hash = ")[^"]+(";)',
         rf"\g<1>{source['hash']}\g<2>",
         "Quill source hash",
     )
     text = replace_once(
         text,
-        r'^(  rustVersion = )"[^"]+";',
+        r'(?m)^(  rustVersion = )"[^"]+";',
         rf'\g<1>"{rust_version}";',
         "Rust version",
     )
     text = replace_once(
         text,
-        r'^(  rustToolchainHash = )"[^"]+";',
+        r'(?m)^(  rustToolchainHash = )"[^"]+";',
         rf'\g<1>"{rust_hash}";',
         "Rust toolchain hash",
     )
     text = replace_once(
         text,
-        r'^(  tdlibVersion = )"[^"]+";',
+        r'(?m)^(  tdlibVersion = )"[^"]+";',
         rf'\g<1>"{tdlib_version}";',
         "TDLib version",
     )
     text = replace_once(
         text,
-        r'^(  tdlibRev = )"[^"]+";',
+        r'(?m)^(  tdlibRev = )"[^"]+";',
         rf'\g<1>"{tdlib_rev}";',
         "TDLib revision",
     )
     text = replace_once(
         text,
-        r'^(  tdlibHash = )"[^"]+";',
+        r'(?m)^(  tdlibHash = )"[^"]+";',
         rf'\g<1>"{tdlib_hash}";',
         "TDLib hash",
     )

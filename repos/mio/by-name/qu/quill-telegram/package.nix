@@ -21,7 +21,7 @@
 }:
 
 let
-  version = "2026.1205.7171";
+  version = "2026.1208.7215";
 
   rustVersion = "1.100.1";
   rustToolchainHash = "sha256-0++GucJ1h0l0hYJNjUhRRsZ1kEHG80PoH5YiE7PqZ1I=";
@@ -30,7 +30,7 @@ let
     owner = "shinycake";
     repo = "quill";
     rev = "v${version}";
-    hash = "sha256-7DNMd7XC8tnm+UoddE5+DlpCvyqbCloUv5cHWbvJLjQ=";
+    hash = "sha256-X16NpgpXUY14K3GauROq3WVNPD8YcfunEWwtBmjJO3k=";
   };
 
   # Quill requires Rust 1.100, which is newer than nixpkgs-unstable's toolchain.
@@ -157,7 +157,7 @@ let
     pname = "quill-telegram-unwrapped";
     inherit version src;
 
-    cargoHash = "sha256-IOqjeCg7IV13Q3Lj9LRslmyBK06AsMbmJ/uo8tNLxFo=";
+    cargoHash = "sha256-3xGTgmFvMrXoc2siGGaI/tePdWLTysaMt4tj6i62Acg=";
 
     cargoBuildType = "release";
     buildFeatures = [ "ui" ];

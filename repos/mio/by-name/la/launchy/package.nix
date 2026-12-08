@@ -38,13 +38,13 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "launchy";
-  version = "2026.9.0";
+  version = "2026.10.0";
 
   src = fetchFromGitHub {
     owner = "Punshnut";
     repo = "macos-launchy";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-Vd9bfgP4EsMMOBPVI9jq6aXl3ixyWIFIC1JSNnteY40=";
+    hash = "sha256-IPKosOdML0rPDNLMv66wDR4I/FmIdM+F+GOWzp+RkeA=";
   };
 
   # Sparkle ships an SPM binary target, but its Xcode project can build the
@@ -86,7 +86,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         'swift build -c release --triple' \
         'swift build -c release --disable-sandbox --triple'
 
-    # Upstream tag v2026.9.0 still shipped Info.plist as 2026.8; align the
+    # Upstream tag v2026.10.0 still shipped Info.plist as 2026.8; align the
     # marketing version with the release. Nix owns updates, so disable Sparkle.
     /usr/bin/plutil -replace CFBundleShortVersionString -string ${lib.versions.majorMinor finalAttrs.version} Resources/Info.plist
     /usr/bin/plutil -replace SUEnableAutomaticChecks -bool false Resources/Info.plist

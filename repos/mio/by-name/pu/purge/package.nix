@@ -16,13 +16,13 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "purge";
-  version = "1.20.0";
+  version = "1.21.1";
 
   src = fetchFromGitHub {
     owner = "jithin-sabu";
     repo = "purge-app";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-UG1n0X83ZuRyIVKgdFmiimE0bOQ2Z99DQMJFLbzzUEw=";
+    hash = "sha256-wIimxcB6ztLB0kUZ5+Ch654FHJPu6MLLmaPoVyrWXmk=";
   };
 
   # Nix owns updates. Sparkle's automatic background checks would otherwise
