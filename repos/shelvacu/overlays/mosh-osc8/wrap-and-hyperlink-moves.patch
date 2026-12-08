@@ -1,0 +1,135 @@
+diff --git a/src/terminal/terminaldisplay.cc b/src/terminal/terminaldisplay.cc
+index 5c85ffc..c3bf45f 100644
+--- a/src/terminal/terminaldisplay.cc
++++ b/src/terminal/terminaldisplay.cc
+@@ -488,6 +488,7 @@ bool Display::put_row( bool initialized, FrameState &frame, const Framebuffer &f
+     return true;
+   }
+   /* Resort to CR/LF and update our cursor. */
++  frame.close_hyperlink();
+   frame.append( "\r\n" );
+   frame.cursor_x = 0;
+   frame.cursor_y++;
+@@ -521,6 +522,7 @@ void FrameState::append_silent_move( int y, int x )
+ 
+ void FrameState::append_move( int y, int x )
+ {
++  close_hyperlink();
+   const int last_x = cursor_x;
+   const int last_y = cursor_y;
+   cursor_x = x;
+@@ -555,6 +557,15 @@ void FrameState::update_rendition(const Renditions &r, bool force) {
+   }
+ }
+ 
++/* Some terminals record a link from where it opens to where it closes, so a cursor
++   move with a link open would stretch it over all the cells in between. */
++void FrameState::close_hyperlink()
++{
++  if ( !current_hyperlink.empty() ) {
++    update_hyperlink( Hyperlink() );
++  }
++}
++
+ void FrameState::update_hyperlink( const Hyperlink& h, bool force )
+ {
+   if ( force || current_hyperlink != h ) {
+diff --git a/src/terminal/terminaldisplay.h b/src/terminal/terminaldisplay.h
+index 9d3fbca..45fc3ec 100644
+--- a/src/terminal/terminaldisplay.h
++++ b/src/terminal/terminaldisplay.h
+@@ -61,6 +61,7 @@ namespace Terminal {
+     void append_move( int y, int x );
+     void update_rendition( const Renditions &r, bool force = false );
+     void update_hyperlink( const Hyperlink &h, bool force = false );
++    void close_hyperlink();
+   };
+ 
+   class Display {
+diff --git a/src/terminal/terminalfunctions.cc b/src/terminal/terminalfunctions.cc
+index 60754fe..3fe2ab4 100644
+--- a/src/terminal/terminalfunctions.cc
++++ b/src/terminal/terminalfunctions.cc
+@@ -405,7 +405,21 @@ static void Ctrl_BEL( Framebuffer *fb, Dispatcher *dispatch __attribute((unused)
+   fb->ring_bell();
+ }
+ 
+-static Function func_Ctrl_BEL( CONTROL, "\x07", Ctrl_BEL );
++static Function func_Ctrl_BEL( CONTROL, "\x07", Ctrl_BEL, false );
++
++/* ST (also ESC \\) ends OSC and DCS strings; on its own it does nothing. */
++static void Ctrl_ST( Framebuffer *fb __attribute((unused)), Dispatcher *dispatch __attribute((unused)) ) {}
++
++static Function func_Ctrl_ST( CONTROL, "\x9c", Ctrl_ST, false );
++
++/* Character set designations are not implemented, but they must not cancel a
++   pending wrap: sgr0 is "\033(B\033[m" for xterm. */
++static void Esc_SCS( Framebuffer *fb __attribute((unused)), Dispatcher *dispatch __attribute((unused)) ) {}
++
++static Function func_Esc_SCS_G0_ASCII( ESCAPE, "(B", Esc_SCS, false );
++static Function func_Esc_SCS_G0_DEC( ESCAPE, "(0", Esc_SCS, false );
++static Function func_Esc_SCS_G1_ASCII( ESCAPE, ")B", Esc_SCS, false );
++static Function func_Esc_SCS_G1_DEC( ESCAPE, ")0", Esc_SCS, false );
+ 
+ /* select graphics rendition -- e.g., bold, blinking, etc. */
+ static void CSI_SGR( Framebuffer *fb, Dispatcher *dispatch )
+diff --git a/src/tests/Makefile.am b/src/tests/Makefile.am
+index ce76be5..b7965cb 100644
+--- a/src/tests/Makefile.am
++++ b/src/tests/Makefile.am
+@@ -22,6 +22,7 @@ displaytests = \
+ 	emulation-attributes-truecolor.test \
+ 	emulation-attributes-bce.test \
+ 	emulation-attributes-osc8.test \
++	emulation-wrap-after-strings.test \
+ 	emulation-back-tab.test \
+ 	emulation-cursor-motion.test \
+ 	emulation-multiline-scroll.test \
+diff --git a/src/tests/emulation-wrap-after-strings.test b/src/tests/emulation-wrap-after-strings.test
+new file mode 100755
+index 0000000..1a6b9e6
+--- /dev/null
++++ b/src/tests/emulation-wrap-after-strings.test
+@@ -0,0 +1,42 @@
++#!/bin/sh
++
++#
++# Text filled to column 80, then a sequence that must not cancel the
++# pending wrap, then more text: the text has to continue on the next
++# line, not overwrite column 80.  ST used to be an unknown control and
++# ESC ( B an unknown escape, and both cancelled the wrap.  tmux sends
++# ESC ( B as part of sgr0.
++#
++
++# shellcheck source=e2e-test-subrs
++. "$(dirname "$0")/e2e-test-subrs"
++PATH=$PATH:.:$srcdir
++# Top-level wrapper.
++if [ $# -eq 0 ]; then
++    e2e-test "$0" baseline direct verify
++    exit
++fi
++
++# OK, we have arguments, we're one of the test hooks.
++if [ $# -ne 1 ]; then
++    fail "bad arguments %s\n" "$@"
++fi
++
++baseline()
++{
++    printf '\033[H\033[J'
++    for seq in '\033]8;;\033\\' '\033]8;;\007' \
++	       '\033(B\033[m' '\033)0' '\033]0;title\033\\' '\007'; do
++	printf 'EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEX'
++	# shellcheck disable=SC2059
++	printf "$seq"
++	printf 'Y\n'
++    done
++}
++
++case $1 in
++    baseline|direct)
++	baseline;;
++    *)
++	fail "unknown test argument %s\n" "$1";;
++esac

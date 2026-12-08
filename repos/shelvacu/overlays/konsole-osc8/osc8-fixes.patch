@@ -1,0 +1,968 @@
+From c1a11354f68869a8dd26b606f4c9f22129638da1 Mon Sep 17 00:00:00 2001
+From: Shelvacu <git@shelvacu.com>
+Date: Mon, 7 Dec 2026 16:40:55 -0800
+Subject: [PATCH 1/6] OSC 8: keep link segments to the cells they still cover
+
+- an erase over the open segment finishes it, so text drawn after the erase
+  does not join it across the erased cells
+- a link partly scrolled out of the screen or a scroll region keeps the part
+  still shown, and the filter clips links partly out of view instead of
+  dropping them
+- slices keep only the cells of the whole characters they hold; what is left
+  of a wide character cut in half is dropped
+---
+ src/EscapeSequenceUrlExtractor.cpp            | 116 ++++++++++++++----
+ .../EscapeSequenceUrlFilter.cpp               |  21 +++-
+ 2 files changed, 108 insertions(+), 29 deletions(-)
+
+diff --git a/src/EscapeSequenceUrlExtractor.cpp b/src/EscapeSequenceUrlExtractor.cpp
+index 8f4e5e6c8..a4a7aa3ad 100644
+--- a/src/EscapeSequenceUrlExtractor.cpp
++++ b/src/EscapeSequenceUrlExtractor.cpp
+@@ -191,14 +191,25 @@ ExtractedUrl EscapeSequenceUrlExtractor::slice(const ExtractedUrl &url, int from
+         return part;
+     }
+     int cell = begin;
++    int first = -1;
++    int last = -1;
+     const auto characters = url.text.toUcs4();
+     for (char32_t c : characters) {
+         const int width = qMax(1, Character::width(c, false));
+         if (cell >= from && cell + width <= to) {
+             part.text += QString::fromUcs4(&c, 1);
++            if (first < 0) {
++                first = cell;
++            }
++            last = cell + width;
+         }
+         cell += width;
+     }
++    // Only the cells of the characters kept, not half of a wide character cut off.
++    if (first >= 0) {
++        part.begin = Coordinate{first / columns, first % columns};
++        part.end = Coordinate{(last - 1) / columns, (last - 1) % columns + 1};
++    }
+     return part;
+ }
+ 
+@@ -253,6 +264,9 @@ void EscapeSequenceUrlExtractor::cellsShifted(int line, int column, int delta)
+     for (const ExtractedUrl &url : std::as_const(_history)) {
+         shifted(url, kept);
+     }
++    kept.removeIf([](const ExtractedUrl &part) {
++        return part.text.isEmpty();
++    });
+     // Parts of one link that ended up next to each other are one run again.
+     for (qsizetype i = 1; i < kept.size(); ++i) {
+         ExtractedUrl &previous = kept[i - 1];
+@@ -293,16 +307,25 @@ void EscapeSequenceUrlExtractor::removeCells(int first, int last)
+         qCDebug(KonsoleOsc8) << "removeCells:" << first / columns << first % columns << "->" << last / columns << last % columns << "cuts" << cut.begin.row
+                              << cut.begin.col << "->" << cut.end.row << cut.end.col << cut.url;
+         indexLink(cut, -1);
+-        const bool head = begin < first;
+-        const bool tail = end > last + 1;
+-        if (!head && !tail) {
++        QVector<ExtractedUrl> parts;
++        if (begin < first) {
++            parts << slice(cut, begin, first);
++        }
++        if (end > last + 1) {
++            parts << slice(cut, last + 1, end);
++        }
++        // What is left of a wide character cut in half is not part of the link.
++        parts.removeIf([](const ExtractedUrl &part) {
++            return part.text.isEmpty();
++        });
++        if (parts.isEmpty()) {
+             _history.remove(i--);
+             continue;
+         }
+-        _history[i] = head ? slice(cut, begin, first) : slice(cut, last + 1, end);
++        _history[i] = parts.first();
+         indexLink(_history[i], +1);
+-        if (head && tail) {
+-            _history.insert(++i, slice(cut, last + 1, end));
++        if (parts.size() == 2) {
++            _history.insert(++i, parts.last());
+             indexLink(_history[i], +1);
+         }
+     }
+@@ -327,8 +350,19 @@ void EscapeSequenceUrlExtractor::cellsWritten(int line, int column, int width)
+ void EscapeSequenceUrlExtractor::clearBetween(int loca, int loce)
+ {
+     // Links are kept in absolute lines (history and screen); the cleared range is screen-relative.
+-    const int offset = _screen->getHistLines() * _screen->getColumns();
+-    removeCells(loca + offset, loce + offset);
++    const int columns = _screen->getColumns();
++    const int offset = _screen->getHistLines() * columns;
++    const int first = loca + offset;
++    const int last = loce + offset;
++    if (!_currentUrl.text.isEmpty()) {
++        const int begin = _currentUrl.begin.row * columns + _currentUrl.begin.col;
++        const int end = _currentUrl.end.row * columns + _currentUrl.end.col; // exclusive
++        if (end > first && begin <= last) {
++            // Text drawn after the erase must not join the open segment across the erased cells.
++            finishSegment();
++        }
++    }
++    removeCells(first, last);
+ }
+ 
+ void EscapeSequenceUrlExtractor::linesScrolled(int top, int bottom, int delta, bool topLineIntoHistory)
+@@ -354,33 +388,65 @@ void EscapeSequenceUrlExtractor::linesScrolled(int top, int bottom, int delta, b
+         }
+         return histLines + after;
+     };
+-    const auto moveLink = [&](ExtractedUrl &url) {
+-        const std::optional<int> begin = move(url.begin.row);
+-        const std::optional<int> end = move(url.end.row);
+-        if (!begin || !end) {
+-            return false;
++    const int columns = _screen->getColumns();
++    // Moves a link line by line: a link wrapped over several lines may be partly scrolled out
++    // of the region, or partly outside of it and not moving at all.
++    const auto moveLink = [&](const ExtractedUrl &url, QVector<ExtractedUrl> &into) {
++        if (url.begin.row == url.end.row) {
++            if (const std::optional<int> row = move(url.begin.row)) {
++                ExtractedUrl moved = url;
++                moved.begin.row = moved.end.row = *row;
++                into.append(moved);
++            }
++            return;
++        }
++        bool joinable = false;
++        for (int row = url.begin.row; row <= url.end.row; ++row) {
++            const int from = row * columns + (row == url.begin.row ? url.begin.col : 0);
++            const int to = row == url.end.row ? row * columns + url.end.col : (row + 1) * columns;
++            const std::optional<int> target = move(row);
++            if (to <= from || !target) {
++                joinable = false;
++                continue;
++            }
++            ExtractedUrl part = slice(url, from, to);
++            part.begin.row = part.end.row = *target;
++            if (joinable) {
++                ExtractedUrl &previous = into.last();
++                if (previous.end.row + 1 == part.begin.row && previous.end.col >= columns && part.begin.col == 0) {
++                    previous.end = part.end;
++                    previous.text += part.text;
++                    continue;
++                }
++            }
++            into.append(part);
++            joinable = true;
+         }
+-        url.begin.row = *begin;
+-        url.end.row = *end;
+-        return true;
+     };
+ 
+     QVector<ExtractedUrl> kept;
+     kept.reserve(_history.size());
+-    for (ExtractedUrl &url : _history) {
+-        if (moveLink(url)) {
+-            kept.append(url);
+-        } else {
++    for (const ExtractedUrl &url : std::as_const(_history)) {
++        const qsizetype before = kept.size();
++        moveLink(url, kept);
++        if (kept.size() == before) {
+             qCDebug(KonsoleOsc8) << "linesScrolled: dropping link scrolled out of lines" << top << bottom << url.url;
+         }
+     }
+-    _history = kept;
+-    rebuildLineIndex();
+ 
+-    if (!_currentUrl.text.isEmpty() && !moveLink(_currentUrl)) {
+-        // The part drawn so far scrolled away; later text of the open link starts a new segment.
+-        _currentUrl = emptySegmentOf(_currentUrl);
++    if (!_currentUrl.text.isEmpty()) {
++        QVector<ExtractedUrl> parts;
++        moveLink(_currentUrl, parts);
++        if (parts.isEmpty()) {
++            // The part drawn so far scrolled away; later text of the open link starts a new segment.
++            _currentUrl = emptySegmentOf(_currentUrl);
++        } else {
++            _currentUrl = parts.takeLast();
++            kept.append(parts);
++        }
+     }
++    _history = kept;
++    rebuildLineIndex();
+ }
+ 
+ void EscapeSequenceUrlExtractor::setAllowedLinkSchema(const QStringList &schema)
+diff --git a/src/filterHotSpots/EscapeSequenceUrlFilter.cpp b/src/filterHotSpots/EscapeSequenceUrlFilter.cpp
+index 6fe4aa254..4ee2b1632 100644
+--- a/src/filterHotSpots/EscapeSequenceUrlFilter.cpp
++++ b/src/filterHotSpots/EscapeSequenceUrlFilter.cpp
+@@ -27,18 +27,31 @@ void EscapeSequenceUrlFilter::process()
+ 
+     const auto urls = sWindow->screen()->urlExtractor()->history();
+ 
++    const int firstLine = sWindow->currentLine();
++    const int lastLine = firstLine + sWindow->windowLines() - 1;
+     for (const auto &escapedUrl : urls) {
+-        if (escapedUrl.begin.row < sWindow->currentLine() || escapedUrl.end.row > sWindow->currentLine() + sWindow->windowLines()) {
++        // A link wrapped over several lines may be only partly in view; keep the part that is.
++        if (escapedUrl.end.row < firstLine || escapedUrl.begin.row > lastLine || (escapedUrl.end.row == firstLine && escapedUrl.end.col == 0)) {
+             continue;
+         }
++        int beginRow = escapedUrl.begin.row;
++        int beginCol = escapedUrl.begin.col;
++        int endRow = escapedUrl.end.row;
++        int endCol = escapedUrl.end.col;
++        if (beginRow < firstLine) {
++            beginRow = firstLine;
++            beginCol = 0;
++        }
++        if (endRow > lastLine) {
++            endRow = lastLine;
++            endCol = sWindow->windowColumns();
++        }
+ 
+-        const int beginRow = escapedUrl.begin.row - sWindow->currentLine();
+-        const int endRow = escapedUrl.end.row - sWindow->currentLine();
+         QSharedPointer<HotSpot> spot(
+             // TODO:
+             // This uses Column / Row while everything else uses Row/Column.
+             // Move everything else to QPoint begin / QPoint End.
+-            new EscapeSequenceUrlHotSpot(beginRow, escapedUrl.begin.col, endRow, escapedUrl.end.col, escapedUrl));
++            new EscapeSequenceUrlHotSpot(beginRow - firstLine, beginCol, endRow - firstLine, endCol, escapedUrl));
+ 
+         addHotSpot(spot);
+     }
+
+From c67aadd131ee6a094af2698789c9777dfaf5f2f0 Mon Sep 17 00:00:00 2001
+From: Shelvacu <git@shelvacu.com>
+Date: Mon, 7 Dec 2026 16:40:55 -0800
+Subject: [PATCH 2/6] Add Osc8ReplayTest
+
+Replays recorded byte streams (OSC8_REPLAY_DIR) and checks text, click target
+and hover underline of every cell at each checkpoint.
+---
+ src/autotests/CMakeLists.txt     |   5 +
+ src/autotests/Osc8ReplayTest.cpp | 386 +++++++++++++++++++++++++++++++
+ 2 files changed, 391 insertions(+)
+ create mode 100644 src/autotests/Osc8ReplayTest.cpp
+
+diff --git a/src/autotests/CMakeLists.txt b/src/autotests/CMakeLists.txt
+index aef9b7e00..4c8f1cd42 100644
+--- a/src/autotests/CMakeLists.txt
++++ b/src/autotests/CMakeLists.txt
+@@ -46,6 +46,11 @@ ecm_add_test(
+     LINK_LIBRARIES ${KONSOLE_TEST_LIBS}
+ )
+ 
++ecm_add_test(
++    Osc8ReplayTest.cpp
++    LINK_LIBRARIES ${KONSOLE_TEST_LIBS}
++)
++
+ if(NOT WIN32)
+     ecm_add_tests(
+         PtyTest.cpp
+diff --git a/src/autotests/Osc8ReplayTest.cpp b/src/autotests/Osc8ReplayTest.cpp
+new file mode 100644
+index 000000000..5a414637e
+--- /dev/null
++++ b/src/autotests/Osc8ReplayTest.cpp
+@@ -0,0 +1,386 @@
++/*
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++
++// Replays byte streams recorded from programs (tmux, mosh, ...) drawing OSC 8 links and checks,
++// at every recorded checkpoint and for every cell, the text, the link a click opens and the
++// cells hovering it underlines. OSC8_REPLAY_DIR names a directory searched for checks.json files
++// with a stream.bin next to them.
++
++#include <QDirIterator>
++#include <QFile>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QObject>
++#include <QTest>
++
++#include "EscapeSequenceUrlExtractor.h"
++#include "Screen.h"
++#include "ScreenWindow.h"
++#include "Vt102Emulation.h"
++#include "filterHotSpots/EscapeSequenceUrlFilter.h"
++#include "filterHotSpots/EscapeSequenceUrlFilterHotSpot.h"
++#include "filterHotSpots/TerminalImageFilterChain.h"
++#include "filterHotSpots/UrlFilter.h"
++#include "history/compact/CompactHistoryType.h"
++
++using namespace Konsole;
++
++namespace
++{
++class ReplayEmulation : public Vt102Emulation
++{
++public:
++    ReplayEmulation(int lines, int columns)
++    {
++        reset();
++        setCodec(Utf8Codec);
++        setImageSize(lines, columns);
++        setHistory(CompactHistoryType(1000));
++#ifndef OSC8_REPLAY_OLD_API
++        setEnableUrlExtractor(true, {QStringLiteral("http://"), QStringLiteral("https://"), QStringLiteral("file://")});
++#else
++        setUrlExtractorEnabled(true, {QStringLiteral("http://"), QStringLiteral("https://"), QStringLiteral("file://")});
++#endif
++    }
++
++    Screen *currentScreen() const
++    {
++        return _currentScreen;
++    }
++
++    void feed(QByteArray bytes)
++    {
++        // Pixel size queries need a TerminalDisplay; multiplexers send them at startup.
++        for (const char *query : {"\033[14t", "\033[16t", "\033[18t"}) {
++            bytes.replace(query, "");
++        }
++        receiveData(bytes.constData(), bytes.size());
++    }
++};
++
++// What a view of the emulation shows, with the filters SessionController sets up.
++#ifndef OSC8_REPLAY_OLD_API
++struct View {
++    explicit View(ReplayEmulation &em, int lines)
++        : chain(nullptr)
++    {
++        window = em.createWindow();
++        window->setWindowLines(lines);
++        window->setTrackOutput(true);
++        window->notifyOutputChanged();
++        chain.addFilter(new UrlFilter);
++        ScreenWindow *w = window;
++        chain.addFilter(new EscapeSequenceUrlFilter([w] {
++            return w;
++        }));
++        chain.setImage(window->getImage(), window->windowLines(), window->windowColumns(), window->getLineProperties());
++        chain.process();
++    }
++
++    QSharedPointer<HotSpot> hotSpotAt(int line, int column) const
++    {
++        return chain.hotSpotAt(line, column);
++    }
++
++    QList<QSharedPointer<HotSpot>> highlightedHotSpots(int line, int column) const
++    {
++        return chain.highlightedHotSpots(line, column);
++    }
++
++    ScreenWindow *window;
++    TerminalImageFilterChain chain;
++};
++#else
++// Konsole before the OSC 8 rework: EscapeSequenceUrlFilter needs a TerminalDisplay, so its
++// hotspots are built here the same way, and looked up as Filter::hotSpotAt and
++// FilterChain::paint did, with the end column counted in.
++struct View {
++    explicit View(ReplayEmulation &em, int lines)
++        : chain(nullptr)
++    {
++        window = em.createWindow();
++        window->setWindowLines(lines);
++        window->setTrackOutput(true);
++        window->notifyOutputChanged();
++        chain.addFilter(new UrlFilter);
++        chain.setImage(window->getImage(), window->windowLines(), window->windowColumns(), window->getLineProperties());
++        chain.process();
++        const auto urls = window->screen()->urlExtractor()->history();
++        for (const auto &u : urls) {
++            if (u.begin.row < window->currentLine() || u.end.row > window->currentLine() + window->windowLines()) {
++                continue;
++            }
++            // QMultiHash::values() lists the most recently added first.
++            links.prepend(QSharedPointer<HotSpot>(
++                new EscapeSequenceUrlHotSpot(u.begin.row - window->currentLine(), u.begin.col, u.end.row - window->currentLine(), u.end.col, u.text, u.url)));
++        }
++    }
++
++    static bool contains(const QSharedPointer<HotSpot> &spot, int line, int column)
++    {
++        if (line < spot->startLine() || line > spot->endLine()) {
++            return false;
++        }
++        if (line == spot->startLine() && column < spot->startColumn()) {
++            return false;
++        }
++        if (line == spot->endLine() && column > spot->endColumn()) {
++            return false;
++        }
++        return true;
++    }
++
++    QSharedPointer<HotSpot> hotSpotAt(int line, int column) const
++    {
++        if (auto spot = chain.hotSpotAt(line, column)) {
++            return spot;
++        }
++        for (const auto &spot : links) {
++            if (contains(spot, line, column)) {
++                return spot;
++            }
++        }
++        return {};
++    }
++
++    QList<QSharedPointer<HotSpot>> highlightedHotSpots(int line, int column) const
++    {
++        QList<QSharedPointer<HotSpot>> out;
++        for (const auto &spot : links) {
++            if (contains(spot, line, column)) {
++                out << spot;
++            }
++        }
++        return out;
++    }
++
++    ScreenWindow *window;
++    TerminalImageFilterChain chain;
++    QList<QSharedPointer<HotSpot>> links;
++};
++#endif
++
++const EscapeSequenceUrlHotSpot *asLink(const QSharedPointer<HotSpot> &spot)
++{
++    return dynamic_cast<const EscapeSequenceUrlHotSpot *>(spot.data());
++}
++
++QString cellName(int line, int column)
++{
++    return QStringLiteral("(%1,%2)").arg(line).arg(column);
++}
++}
++
++class Osc8ReplayTest : public QObject
++{
++    Q_OBJECT
++
++private Q_SLOTS:
++    void replay_data()
++    {
++        QTest::addColumn<QString>("dir");
++        const QString root = qEnvironmentVariable("OSC8_REPLAY_DIR");
++        if (root.isEmpty()) {
++            QSKIP("OSC8_REPLAY_DIR not set");
++        }
++        QStringList dirs;
++        QDirIterator it(root, {QStringLiteral("checks.json")}, QDir::Files, QDirIterator::Subdirectories);
++        while (it.hasNext()) {
++            dirs << QFileInfo(it.next()).absolutePath();
++        }
++        dirs.sort();
++        QVERIFY2(!dirs.isEmpty(), "no checks.json found");
++        for (const auto &dir : std::as_const(dirs)) {
++            QTest::newRow(qPrintable(QDir(root).relativeFilePath(dir))) << dir;
++        }
++    }
++
++    void replay()
++    {
++        QFETCH(QString, dir);
++
++        QFile streamFile(dir + QStringLiteral("/stream.bin"));
++        QVERIFY(streamFile.open(QIODevice::ReadOnly));
++        const QByteArray stream = streamFile.readAll();
++        QFile checksFile(dir + QStringLiteral("/checks.json"));
++        QVERIFY(checksFile.open(QIODevice::ReadOnly));
++        const QJsonObject checks = QJsonDocument::fromJson(checksFile.readAll()).object();
++
++        const int lines = checks[QStringLiteral("lines")].toInt();
++        const int columns = checks[QStringLiteral("columns")].toInt();
++        ReplayEmulation em(lines, columns);
++
++        QStringList failures;
++        int fed = 0;
++        const auto checkpoints = checks[QStringLiteral("checkpoints")].toArray();
++        for (const auto &cpValue : checkpoints) {
++            const QJsonObject cp = cpValue.toObject();
++            const int offset = cp[QStringLiteral("offset")].toInt();
++            em.feed(stream.mid(fed, offset - fed));
++            fed = offset;
++
++            const QStringList problems = check(em, lines, columns, cp);
++            if (!problems.isEmpty()) {
++                failures << QStringLiteral("checkpoint '%1' at byte %2:").arg(cp[QStringLiteral("name")].toString()).arg(offset);
++                failures << problems;
++                if (qEnvironmentVariableIsSet("OSC8_REPLAY_DUMP")) {
++                    const auto *extractor = em.currentScreen()->urlExtractor();
++                    const auto recorded = extractor ? extractor->history() : QVector<ExtractedUrl>{};
++                    for (const auto &u : recorded) {
++                        failures << QStringLiteral("    recorded %1:%2-%3:%4 '%5' %6").arg(u.begin.row).arg(u.begin.col).arg(u.end.row).arg(u.end.col).arg(u.text, u.url);
++                    }
++                }
++            }
++        }
++        QVERIFY2(failures.isEmpty(), qPrintable(QLatin1Char('\n') + failures.join(QLatin1Char('\n'))));
++    }
++
++private:
++    static QStringList check(ReplayEmulation &em, int lines, int columns, const QJsonObject &cp)
++    {
++        View view(em, lines);
++        const Character *image = view.window->getImage();
++        const auto urls = cp[QStringLiteral("urls")].toArray();
++        const auto textRows = cp[QStringLiteral("text")].toArray();
++        const auto linkRows = cp[QStringLiteral("link")].toArray();
++
++        auto expectedUrl = [&](int line, int column) -> QString {
++            const int index = linkRows[line].toArray()[column].toInt();
++            return index < 0 ? QString() : urls[index].toString();
++        };
++        auto expectedText = [&](int line, int column) -> QJsonValue {
++            return textRows[line].toArray()[column];
++        };
++        // A linked space may lose its link when a program redraws it as an erase.
++        auto optionalLink = [&](int line, int column) {
++            return expectedText(line, column).toString() == QLatin1String(" ");
++        };
++
++        QStringList problems;
++        auto report = [&](const QString &kind, const QString &what) {
++            if (problems.size() < 12) {
++                problems << QStringLiteral("  %1: %2").arg(kind, what);
++            } else if (problems.size() == 12) {
++                problems << QStringLiteral("  ...");
++            }
++        };
++
++        // The hovered cell that underlines the most cells outside its link.
++        int worstHoverCount = 0;
++        QString worstHover;
++        int textMismatches = 0;
++        for (int line = 0; line < lines; ++line) {
++            QString shown;
++            QString wanted;
++            bool differs = false;
++            for (int column = 0; column < columns; ++column) {
++                const Character &c = image[line * columns + column];
++                const QJsonValue want = expectedText(line, column);
++                QString have = c.character ? QString::fromUcs4(&c.character, 1) : QString();
++                if (c.isRightHalfOfDoubleWide() || (c.character == 0 && column > 0)) {
++                    have = QString();
++                }
++                if (want.isNull()) {
++                    shown += have.isEmpty() ? QStringLiteral("·") : have;
++                    wanted += have.isEmpty() ? QStringLiteral("·") : have;
++                    continue;
++                }
++                const QString w = want.toString();
++                if (have != w && !(have.isEmpty() && w == QLatin1String(" ")) && !(have == QLatin1String(" ") && w.isEmpty())) {
++                    differs = true;
++                }
++                shown += have.isEmpty() ? QStringLiteral("·") : have;
++                wanted += w.isEmpty() ? QStringLiteral("·") : w;
++            }
++            if (differs) {
++                ++textMismatches;
++                report(QStringLiteral("TEXT"), QStringLiteral("line %1\n      shown:    '%2'\n      expected: '%3'").arg(line).arg(shown, wanted));
++            }
++        }
++
++        for (int line = 0; line < lines; ++line) {
++            for (int column = 0; column < columns; ++column) {
++                const QString want = expectedUrl(line, column);
++                const auto spot = view.hotSpotAt(line, column);
++                const auto *link = asLink(spot);
++                const QString got = link ? link->url() : QString();
++
++                if (!want.isEmpty()) {
++                    if (got != want && !(got.isEmpty() && optionalLink(line, column))) {
++                        report(QStringLiteral("CLICK"),
++                               QStringLiteral("%1 should open %2, %3")
++                                   .arg(cellName(line, column), want, spot ? (link ? QStringLiteral("opens ") + got : QStringLiteral("a detected-text hotspot is on top")) : QStringLiteral("there is no hotspot")));
++                    }
++                } else if (link) {
++                    report(QStringLiteral("STRAY"), QStringLiteral("%1 is not a link but clicking opens %2").arg(cellName(line, column), got));
++                }
++
++                // Every cell hovering underlines must belong to the hovered link.
++                const auto highlighted = view.highlightedHotSpots(line, column);
++                int wrongCells = 0;
++                int wrongFirst = lines;
++                int wrongLast = -1;
++                for (const auto &h : highlighted) {
++                    const auto *hl = asLink(h);
++                    if (!hl) {
++                        continue;
++                    }
++                    if (want.isEmpty()) {
++                        // reported as STRAY above when it is also the click target
++                        if (!link) {
++                            report(QStringLiteral("HOVER"), QStringLiteral("hovering %1, not a link, underlines a link to %2").arg(cellName(line, column), hl->url()));
++                        }
++                        continue;
++                    }
++                    for (int l = h->startLine(); l <= h->endLine(); ++l) {
++                        const int from = l == h->startLine() ? h->startColumn() : 0;
++#ifndef OSC8_REPLAY_OLD_API
++                        const int to = l == h->endLine() ? h->endColumn() : columns;
++#else
++                        const int to = l == h->endLine() ? h->endColumn() + 1 : columns;
++#endif
++                        for (int c = from; c < to && c < columns; ++c) {
++                            if (l < 0 || l >= lines) {
++                                report(QStringLiteral("HOVER"), QStringLiteral("hovering %1 underlines off-screen line %2").arg(cellName(line, column)).arg(l));
++                                break;
++                            }
++                            const QString other = expectedUrl(l, c);
++                            if (other != hl->url()) {
++                                ++wrongCells;
++                                wrongFirst = qMin(wrongFirst, l);
++                                wrongLast = qMax(wrongLast, l);
++                            }
++                            if (other != hl->url() && wrongCells == 1) {
++                                report(QStringLiteral("HOVER"),
++                                       QStringLiteral("hovering %1 (%2) also underlines %3 which %4")
++                                           .arg(cellName(line, column), want.isEmpty() ? hl->url() : want, cellName(l, c),
++                                                other.isEmpty() ? QStringLiteral("is not a link") : QStringLiteral("links to ") + other));
++                            }
++                        }
++                    }
++                }
++                if (wrongCells > worstHoverCount) {
++                    worstHoverCount = wrongCells;
++                    worstHover = QStringLiteral("hovering %1 underlines %2 cells outside its link, on lines %3 to %4")
++                                     .arg(cellName(line, column))
++                                     .arg(wrongCells)
++                                     .arg(wrongFirst)
++                                     .arg(wrongLast);
++                }
++            }
++        }
++        if (worstHoverCount > 0) {
++            problems.prepend(QStringLiteral("  (worst hover: %1)").arg(worstHover));
++        }
++        if (textMismatches > 0) {
++            problems.prepend(QStringLiteral("  (%1 lines show different text, so link problems may follow from that)").arg(textMismatches));
++        }
++        return problems;
++    }
++};
++
++QTEST_GUILESS_MAIN(Osc8ReplayTest)
++
++#include "Osc8ReplayTest.moc"
+
+From e032f34ee85df5eac3e53fd480219640a99b5bb7 Mon Sep 17 00:00:00 2001
+From: Shelvacu <git@shelvacu.com>
+Date: Mon, 7 Dec 2026 16:42:22 -0800
+Subject: [PATCH 3/6] Test OSC 8 segments around erases, wide characters and
+ scrolling
+
+---
+ src/autotests/Osc8StreamTest.cpp | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/src/autotests/Osc8StreamTest.cpp b/src/autotests/Osc8StreamTest.cpp
+index 80d8ef635..1b49fbee3 100644
+--- a/src/autotests/Osc8StreamTest.cpp
++++ b/src/autotests/Osc8StreamTest.cpp
+@@ -439,6 +439,15 @@ private Q_SLOTS:
+         QTest::newRow("erased to the end of the line") << (link("abcd") + cursorTo(1, 3) + eraseToEndOfLine) << QStringList{rec("0:0-0:2", "ab")} << QString();
+         QTest::newRow("redrawn in place") << (link("ab") + carriageReturn + link("ab") + carriageReturn + link("ab")) << QStringList{rec("0:0-0:2", "ab")}
+                                           << QString();
++        QTest::newRow("erased while open, then drawn after the erase")
++            << (linkOpen(url) + "abcd" + cursorTo(1, 1) + eraseToEndOfLine + cursorTo(1, 5) + "ef" + linkClose) << QStringList{rec("0:4-0:6", "ef")}
++            << QString();
++        QTest::newRow("wide character cut in half")
++            << (link("\xe4\xb8\x96\xe7\x95\x8c") + carriageReturn + "x") << QStringList{rec("0:2-0:4", "\xe7\x95\x8c")} << QString();
++        QTest::newRow("wide character cut in half, then the next cell")
++            << (link("\xe4\xb8\x96\xe7\x95\x8c") + carriageReturn + "x ") << QStringList{rec("0:2-0:4", "\xe7\x95\x8c")} << QString();
++        QTest::newRow("wrapped link partly scrolled off")
++            << (cursorTo(5, 15) + link(QByteArray(10, 'x')) + "\r\n\r\n\r\n\r\n") << QStringList{rec("0:0-0:4", "xxxx")} << QString();
+     }
+ 
+     void pathologicalStreams()
+
+From dfbe1f2c589ee3f6b79bf7e6bed6c503ac330d78 Mon Sep 17 00:00:00 2001
+From: Shelvacu <git@shelvacu.com>
+Date: Mon, 7 Dec 2026 17:06:29 -0800
+Subject: [PATCH 4/6] OSC 8: keep wrapped links on insert/delete, take cells
+ drawn over at once
+
+- inserting or deleting characters on one line of a wrapped link moves only
+  that line's part instead of dropping the whole link
+- cells drawn while a link is open are taken from other links right away, not
+  when the open link is closed; programs may keep a link open for a long time
+---
+ src/EscapeSequenceUrlExtractor.cpp | 47 ++++++++++++++++++++++--------
+ src/autotests/Osc8StreamTest.cpp   |  5 ++++
+ 2 files changed, 40 insertions(+), 12 deletions(-)
+
+diff --git a/src/EscapeSequenceUrlExtractor.cpp b/src/EscapeSequenceUrlExtractor.cpp
+index a4a7aa3ad..ddb2925d1 100644
+--- a/src/EscapeSequenceUrlExtractor.cpp
++++ b/src/EscapeSequenceUrlExtractor.cpp
+@@ -225,14 +225,7 @@ void EscapeSequenceUrlExtractor::cellsShifted(int line, int column, int delta)
+         removeCells(row * columns + column, row * columns + column - delta - 1);
+     }
+ 
+-    const auto shifted = [&](const ExtractedUrl &url, QVector<ExtractedUrl> &into) {
+-        if (url.begin.row != row && url.end.row != row) {
+-            into.append(url); // not on this line
+-            return;
+-        }
+-        if (url.begin.row != row || url.end.row != row) {
+-            return; // wrapped onto another line, where the cells did not move: drop it
+-        }
++    const auto shiftedOnLine = [&](const ExtractedUrl &url, QVector<ExtractedUrl> &into) {
+         const int begin = row * columns + url.begin.col;
+         const int end = row * columns + url.end.col;
+         const int at = row * columns + column;
+@@ -258,6 +251,30 @@ void EscapeSequenceUrlExtractor::cellsShifted(int line, int column, int delta)
+         moved.end.col += delta;
+         into.append(moved);
+     };
++    const auto shifted = [&](const ExtractedUrl &url, QVector<ExtractedUrl> &into) {
++        if (row < url.begin.row || row > url.end.row) {
++            into.append(url); // not on this line
++            return;
++        }
++        if (url.begin.row == url.end.row) {
++            shiftedOnLine(url, into);
++            return;
++        }
++        // A link wrapped over several lines: only its part on this line moves.
++        const int lineStart = row * columns;
++        const int lineEnd = lineStart + columns;
++        const int begin = url.begin.row * columns + url.begin.col;
++        const int end = url.end.row * columns + url.end.col;
++        if (begin < lineStart) {
++            into.append(slice(url, begin, lineStart));
++        }
++        if (qMax(begin, lineStart) < qMin(end, lineEnd)) {
++            shiftedOnLine(slice(url, qMax(begin, lineStart), qMin(end, lineEnd)), into);
++        }
++        if (end > lineEnd) {
++            into.append(slice(url, lineEnd, end));
++        }
++    };
+ 
+     QVector<ExtractedUrl> kept;
+     kept.reserve(_history.size() + 1);
+@@ -283,7 +300,13 @@ void EscapeSequenceUrlExtractor::cellsShifted(int line, int column, int delta)
+     if (!_currentUrl.text.isEmpty()) {
+         QVector<ExtractedUrl> current;
+         shifted(_currentUrl, current);
+-        _currentUrl = current.isEmpty() ? emptySegmentOf(_currentUrl) : current.last();
++        current.removeIf([](const ExtractedUrl &part) {
++            return part.text.isEmpty();
++        });
++        _currentUrl = current.isEmpty() ? emptySegmentOf(_currentUrl) : current.takeLast();
++        for (const ExtractedUrl &part : std::as_const(current)) {
++            recordLink(part);
++        }
+     }
+ }
+ 
+@@ -333,9 +356,9 @@ void EscapeSequenceUrlExtractor::removeCells(int first, int last)
+ 
+ void EscapeSequenceUrlExtractor::cellsWritten(int line, int column, int width)
+ {
+-    // Text of the link being drawn was just added to its segment; the cells it covers are taken
+-    // from other links once the segment is finished, instead of one cell at a time.
+-    if (_linksPerLine.isEmpty() || _reading) {
++    // Also while a link is open: programs may leave one open for a long time (mosh re-opens the
++    // current one at the cursor after every frame), and the links drawn over stay hoverable.
++    if (_linksPerLine.isEmpty()) {
+         return;
+     }
+     const int absoluteLine = line + _screen->getHistLines();
+diff --git a/src/autotests/Osc8StreamTest.cpp b/src/autotests/Osc8StreamTest.cpp
+index 1b49fbee3..6e391fc13 100644
+--- a/src/autotests/Osc8StreamTest.cpp
++++ b/src/autotests/Osc8StreamTest.cpp
+@@ -446,6 +446,11 @@ private Q_SLOTS:
+             << (link("\xe4\xb8\x96\xe7\x95\x8c") + carriageReturn + "x") << QStringList{rec("0:2-0:4", "\xe7\x95\x8c")} << QString();
+         QTest::newRow("wide character cut in half, then the next cell")
+             << (link("\xe4\xb8\x96\xe7\x95\x8c") + carriageReturn + "x ") << QStringList{rec("0:2-0:4", "\xe7\x95\x8c")} << QString();
++        QTest::newRow("drawn over by a link still open")
++            << (cursorTo(1, 3) + link("old") + carriageReturn + linkOpen("https://example.com/new") + "brand new")
++            << QStringList{rec("0:0-0:9", "brand new", "https://example.com/new")} << QString();
++        QTest::newRow("characters inserted on the second line of a wrapped link")
++            << (cursorTo(1, 18) + link("abcde") + cursorTo(2, 1) + insertChars(2)) << QStringList{rec("0:17-0:20", "abc"), rec("1:2-1:4", "de")} << QString();
+         QTest::newRow("wrapped link partly scrolled off")
+             << (cursorTo(5, 15) + link(QByteArray(10, 'x')) + "\r\n\r\n\r\n\r\n") << QStringList{rec("0:0-0:4", "xxxx")} << QString();
+     }
+
+From b2e8d765140b30c69e87e17456eb94cc669e3958 Mon Sep 17 00:00:00 2001
+From: Shelvacu <git@shelvacu.com>
+Date: Mon, 7 Dec 2026 17:06:29 -0800
+Subject: [PATCH 5/6] Osc8ReplayTest: bisect mode, report the hovered link's
+ url
+
+---
+ src/autotests/Osc8ReplayTest.cpp | 73 ++++++++++++++++++++++++++++----
+ 1 file changed, 64 insertions(+), 9 deletions(-)
+
+diff --git a/src/autotests/Osc8ReplayTest.cpp b/src/autotests/Osc8ReplayTest.cpp
+index 5a414637e..42d16e18d 100644
+--- a/src/autotests/Osc8ReplayTest.cpp
++++ b/src/autotests/Osc8ReplayTest.cpp
+@@ -50,12 +50,8 @@ public:
+         return _currentScreen;
+     }
+ 
+-    void feed(QByteArray bytes)
++    void feed(const QByteArray &bytes)
+     {
+-        // Pixel size queries need a TerminalDisplay; multiplexers send them at startup.
+-        for (const char *query : {"\033[14t", "\033[16t", "\033[18t"}) {
+-            bytes.replace(query, "");
+-        }
+         receiveData(bytes.constData(), bytes.size());
+     }
+ };
+@@ -203,7 +199,12 @@ private Q_SLOTS:
+ 
+         QFile streamFile(dir + QStringLiteral("/stream.bin"));
+         QVERIFY(streamFile.open(QIODevice::ReadOnly));
+-        const QByteArray stream = streamFile.readAll();
++        QByteArray stream = streamFile.readAll();
++        // Pixel size queries need a TerminalDisplay; multiplexers send them at startup. NULs are
++        // ignored and keep the checkpoint offsets.
++        for (const char *query : {"\033[14t", "\033[16t", "\033[18t"}) {
++            stream.replace(query, QByteArray(qstrlen(query), '\0'));
++        }
+         QFile checksFile(dir + QStringLiteral("/checks.json"));
+         QVERIFY(checksFile.open(QIODevice::ReadOnly));
+         const QJsonObject checks = QJsonDocument::fromJson(checksFile.readAll()).object();
+@@ -218,6 +219,18 @@ private Q_SLOTS:
+         for (const auto &cpValue : checkpoints) {
+             const QJsonObject cp = cpValue.toObject();
+             const int offset = cp[QStringLiteral("offset")].toInt();
++            if (qEnvironmentVariableIsSet("OSC8_REPLAY_BISECT")) {
++                // Find the first byte after which a recorded link no longer matches the screen.
++                while (fed < offset) {
++                    em.feed(stream.mid(fed, 1));
++                    ++fed;
++                    const QString stale = staleLink(em);
++                    if (!stale.isEmpty()) {
++                        const QByteArray context = stream.mid(qMax(0, fed - 120), qMin(fed, 120));
++                        QFAIL(qPrintable(QStringLiteral("after byte %1: %2\n  last bytes: %3").arg(fed).arg(stale, QString::fromLatin1(context.toPercentEncoding(" ;[]/:?=.-_~")))));
++                    }
++                }
++            }
+             em.feed(stream.mid(fed, offset - fed));
+             fed = offset;
+ 
+@@ -228,8 +241,14 @@ private Q_SLOTS:
+                 if (qEnvironmentVariableIsSet("OSC8_REPLAY_DUMP")) {
+                     const auto *extractor = em.currentScreen()->urlExtractor();
+                     const auto recorded = extractor ? extractor->history() : QVector<ExtractedUrl>{};
++                    const int hist = em.currentScreen()->getHistLines();
+                     for (const auto &u : recorded) {
+-                        failures << QStringLiteral("    recorded %1:%2-%3:%4 '%5' %6").arg(u.begin.row).arg(u.begin.col).arg(u.end.row).arg(u.end.col).arg(u.text, u.url);
++                        failures << QStringLiteral("    recorded %1:%2-%3:%4 '%5' %6")
++                                        .arg(u.begin.row - hist)
++                                        .arg(u.begin.col)
++                                        .arg(u.end.row - hist)
++                                        .arg(u.end.col)
++                                        .arg(u.text, u.url);
+                     }
+                 }
+             }
+@@ -238,6 +257,42 @@ private Q_SLOTS:
+     }
+ 
+ private:
++    // A recorded link whose text is not what the screen shows under it.
++    static QString staleLink(ReplayEmulation &em)
++    {
++        Screen *screen = em.currentScreen();
++        const auto *extractor = screen->urlExtractor();
++        // Links drawn over by an open link are trimmed when it is finished.
++        if (!extractor || extractor->reading()) {
++            return {};
++        }
++        const int hist = screen->getHistLines();
++        const int columns = screen->getColumns();
++        const auto recorded = extractor->history();
++        for (const auto &u : recorded) {
++            if (u.begin.row < hist) {
++                continue;
++            }
++            // Screen::text() counts the history lines in.
++            const int from = u.begin.row * columns + u.begin.col;
++            const int to = u.end.row * columns + u.end.col - 1;
++            QString shown = screen->text(from, to, Screen::PlainText);
++            QString text = u.text;
++            // Line ends come out as a space or a newline depending on the wrap flag.
++            shown.remove(QLatin1Char('\n')).remove(QLatin1Char(' '));
++            text.remove(QLatin1Char(' '));
++            if (shown != text) {
++                return QStringLiteral("link %1:%2-%3:%4 '%5' %6 is over '%7'")
++                    .arg(u.begin.row - hist)
++                    .arg(u.begin.col)
++                    .arg(u.end.row - hist)
++                    .arg(u.end.col)
++                    .arg(text, u.url, shown);
++            }
++        }
++        return {};
++    }
++
+     static QStringList check(ReplayEmulation &em, int lines, int columns, const QJsonObject &cp)
+     {
+         View view(em, lines);
+@@ -354,8 +409,8 @@ private:
+                             }
+                             if (other != hl->url() && wrongCells == 1) {
+                                 report(QStringLiteral("HOVER"),
+-                                       QStringLiteral("hovering %1 (%2) also underlines %3 which %4")
+-                                           .arg(cellName(line, column), want.isEmpty() ? hl->url() : want, cellName(l, c),
++                                       QStringLiteral("hovering %1 (%2) underlines a link to %3 that covers %4, which %5")
++                                           .arg(cellName(line, column), want, hl->url(), cellName(l, c),
+                                                 other.isEmpty() ? QStringLiteral("is not a link") : QStringLiteral("links to ") + other));
+                             }
+                         }
+
+From dce5cc449986f979bd8619123536e8d461e9102e Mon Sep 17 00:00:00 2001
+From: Shelvacu <git@shelvacu.com>
+Date: Mon, 7 Dec 2026 18:21:47 -0800
+Subject: [PATCH 6/6] Osc8ReplayTest: compare blank and right-half cells
+ strictly
+
+---
+ src/autotests/Osc8ReplayTest.cpp | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/src/autotests/Osc8ReplayTest.cpp b/src/autotests/Osc8ReplayTest.cpp
+index 42d16e18d..bbef6fcdb 100644
+--- a/src/autotests/Osc8ReplayTest.cpp
++++ b/src/autotests/Osc8ReplayTest.cpp
+@@ -333,8 +333,11 @@ private:
+             for (int column = 0; column < columns; ++column) {
+                 const Character &c = image[line * columns + column];
+                 const QJsonValue want = expectedText(line, column);
+-                QString have = c.character ? QString::fromUcs4(&c.character, 1) : QString();
+-                if (c.isRightHalfOfDoubleWide() || (c.character == 0 && column > 0)) {
++                // A NUL left behind where a wide character was is drawn blank.
++                QString have = c.character ? QString::fromUcs4(&c.character, 1) : QStringLiteral(" ");
++                // Konsole keeps the flag when the left half is drawn over; that cell shows blank.
++                const bool afterWide = column > 0 && Character::width(image[line * columns + column - 1].character, false) == 2;
++                if (c.isRightHalfOfDoubleWide() && afterWide) {
+                     have = QString();
+                 }
+                 if (want.isNull()) {
+@@ -343,7 +346,7 @@ private:
+                     continue;
+                 }
+                 const QString w = want.toString();
+-                if (have != w && !(have.isEmpty() && w == QLatin1String(" ")) && !(have == QLatin1String(" ") && w.isEmpty())) {
++                if (have != w) {
+                     differs = true;
+                 }
+                 shown += have.isEmpty() ? QStringLiteral("·") : have;
