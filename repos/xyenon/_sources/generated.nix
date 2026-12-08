@@ -143,13 +143,13 @@
   };
   rime-ice-unstable = {
     pname = "rime-ice-unstable";
-    version = "ee7fdb2efe99638a420349c19c619013abe88ab3";
+    version = "fbcc4a40e88062ec5924df7b302dc4c0e9f45359";
     src = fetchFromGitHub {
       owner = "iDvel";
       repo = "rime-ice";
-      rev = "ee7fdb2efe99638a420349c19c619013abe88ab3";
+      rev = "fbcc4a40e88062ec5924df7b302dc4c0e9f45359";
       fetchSubmodules = false;
-      sha256 = "sha256-lpTIh4wKZoAFBGnVkKaEnoakLmFvPjS/p1MSoXQho0Q=";
+      sha256 = "sha256-SVcMe0ao8NyluV8fXNXg1uElTxRIpaKMQRzGfHwn3+I=";
     };
     date = "2026-12-07";
   };
@@ -163,14 +163,14 @@
   };
   yazi-rs-plugins = {
     pname = "yazi-rs-plugins";
-    version = "97fc4fe162280bbb9bc0d9d77c3c46a1f2518036";
+    version = "bebf71320366393150774da8d497b34471599870";
     src = fetchFromGitHub {
       owner = "yazi-rs";
       repo = "plugins";
-      rev = "97fc4fe162280bbb9bc0d9d77c3c46a1f2518036";
+      rev = "bebf71320366393150774da8d497b34471599870";
       fetchSubmodules = false;
-      sha256 = "sha256-yOdK1DM7SQEhtF4sjVZUxrsftvcNS5dD23dC90zb5y4=";
+      sha256 = "sha256-kbK+i5d97iKc3IavyLqWlTaO4ZiaVBZpmPBqgx0Q+Qk=";
     };
-    date = "2026-12-03";
+    date = "2026-12-07";
   };
 }
