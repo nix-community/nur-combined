@@ -17,6 +17,18 @@ let
       && (final.musl.allocatorModel or "malloc-ng") == "mimalloc"
       && final.lib.versionAtLeast upstream.version "3.13"
     ) [ "--without-mimalloc" ];
+
+  # luarocks only builds lpeg as a shared object: build a static archive for neovim to link.
+  staticLpeg = final.stdenv.mkDerivation {
+    pname = "lpeg-static";
+    inherit (prev.neovim-unwrapped.lua.pkgs.lpeg) version src;
+    buildInputs = [ prev.neovim-unwrapped.lua ];
+    buildPhase = ''
+      for f in lp*.c; do $CC -O2 -c $f; done
+      $AR rcs liblpeg.a lp*.o
+    '';
+    installPhase = "install -Dm644 liblpeg.a $out/lib/liblpeg.a";
+  };
 in
 {
   # p11-kit is `broken = true` for static (it unconditionally builds shared modules); apt builds fine without it.
@@ -37,6 +49,51 @@ in
         --replace-fail 'add_subdirectory(test)' ""
     '';
   });
+
+  neovim-unwrapped = prev.neovim-unwrapped.overrideAttrs (upstream: {
+    postPatch = (upstream.postPatch or "") + ''
+      # codegen loads nlua0 (vim.mpack + vim.lpeg) into the build platform's luajit:
+      # use that luajit's own mpack and lpeg instead, as in hosts/common/programs/neovim.
+      substituteInPlace src/gen/preload_nlua.lua --replace-fail \
+        "require 'nlua0'" "
+          vim.mpack = require 'mpack'
+          vim.mpack.encode = vim.mpack.pack
+          vim.mpack.decode = vim.mpack.unpack
+          vim.lpeg = require 'lpeg'
+        "
+      # nlua0 is still a dependency of codegen, but can't be linked as a shared object: build it as an (unused) archive.
+      substituteInPlace src/nvim/CMakeLists.txt \
+        --replace-fail "add_library(nlua0 MODULE)" "add_library(nlua0 STATIC)"
+    '';
+    # tree-sitter parsers are dlopen'd shared objects, which a static nvim can't load (nor can they be linked).
+    treesitter-parsers = { };
+    # drop the host lua env: its C modules are luarocks-built shared objects, which fail to link.
+    # nvim needs only lpeg from it, which is linked in statically below.
+    # (the static stdenv moves buildInputs into propagatedBuildInputs.)
+    propagatedBuildInputs = final.lib.filter (
+      p: !(final.lib.hasSuffix "-env" (p.name or ""))
+    ) upstream.propagatedBuildInputs;
+    cmakeFlags = upstream.cmakeFlags ++ [
+      (final.lib.cmakeFeature "LPEG_LIBRARY" "${staticLpeg}/lib/liblpeg.a")
+    ];
+    # checkPhase runs only the tree-sitter tests, which need the parsers dropped above.
+    doCheck = false;
+    # installCheck runs the host platform's busted, a luarocks-built package.
+    doInstallCheck = false;
+  });
+
+  # the wrapper exposes its python3 and ruby provider envs as attributes, which makes them build inputs
+  # even when those providers are disabled (the default). their native extensions don't link statically.
+  wrapNeovimUnstable = final.callPackage (
+    { ... }@args:
+    neovim: attrs:
+    (prev.wrapNeovimUnstable.override args neovim attrs).overrideAttrs (
+      finalAttrs: prevAttrs: {
+        python3Env = if finalAttrs.withPython3 then prevAttrs.python3Env else null;
+        rubyEnv = if finalAttrs.withRuby then prevAttrs.rubyEnv else null;
+      }
+    )
+  ) { };
 
   nodejs-slim_24 = prev.nodejs-slim_24.overrideAttrs (old: {
     dontAddStaticConfigureFlags = true;

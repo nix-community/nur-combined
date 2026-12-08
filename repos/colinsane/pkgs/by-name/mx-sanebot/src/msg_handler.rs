@@ -3,21 +3,13 @@ use std::fmt;
 use std::process;
 use std::str;
 
-use serde_json;
 use serde::Deserialize;
+use serde_json;
 
 use super::parsing::{self, Parser};
 
-
 mod tt {
-    pub(super) use super::parsing::{
-        Either,
-        Lit,
-        Maybe,
-        Nul,
-        OneOrMore,
-        Then,
-    };
+    pub(super) use super::parsing::{Either, Lit, Maybe, Nul, OneOrMore, Then};
     use crate::{ilit, lit};
 
     // grammar:
@@ -67,17 +59,24 @@ mod tt {
         ilit!('Z'),
     >>>>>>>>>>>>>>>>>>>>>>>>>;
     pub(super) type Dig = Either<
-        lit!('0'), Either<
-        lit!('1'), Either<
-        lit!('2'), Either<
-        lit!('3'), Either<
-        lit!('4'), Either<
-        lit!('5'), Either<
-        lit!('6'), Either<
-        lit!('7'), Either<
-        lit!('8'),
-        lit!('9'),
-    >>>>>>>>>;
+        lit!('0'),
+        Either<
+            lit!('1'),
+            Either<
+                lit!('2'),
+                Either<
+                    lit!('3'),
+                    Either<
+                        lit!('4'),
+                        Either<
+                            lit!('5'),
+                            Either<lit!('6'), Either<lit!('7'), Either<lit!('8'), lit!('9')>>>,
+                        >,
+                    >,
+                >,
+            >,
+        >,
+    >;
     pub(super) type Symbol = Either<
         Bang, Either<
         lit!('@'), Either<
@@ -115,37 +114,21 @@ mod tt {
     // pub(super) type Whitespace = Then<Space, Maybe<Box<Whitespace>>>;
     pub(super) type Whitespace = OneOrMore<Space>;
 
-    pub(super) type Help = Then<
-        ilit!('H'), Then<
-        ilit!('E'), Then<
-        ilit!('L'),
-        ilit!('P'),
-    >>>;
+    pub(super) type Help = Then<ilit!('H'), Then<ilit!('E'), Then<ilit!('L'), ilit!('P')>>>;
 
     pub(super) type BtReq = Then<Bt, Maybe<Then<Whitespace, BtSearch>>>;
 
-    pub(super) type Bt = Then<
-        ilit!('B'),
-        ilit!('T'),
-    >;
+    pub(super) type Bt = Then<ilit!('B'), ilit!('T')>;
 
     pub(super) type BtSearch = Then<Search, OneOrMore<SpacedArg>>;
 
     pub(super) type Search = Then<
-        ilit!('S'), Then<
-        ilit!('E'), Then<
-        ilit!('A'), Then<
-        ilit!('R'), Then<
-        ilit!('C'),
-        ilit!('H'),
-    >>>>>;
+        ilit!('S'),
+        Then<ilit!('E'), Then<ilit!('A'), Then<ilit!('R'), Then<ilit!('C'), ilit!('H')>>>>,
+    >;
 
     pub(super) type SpacedArg = Then<Whitespace, Arg>;
-    pub(super) type Arg = OneOrMore<Either<
-        Alpha, Either<
-        Dig,
-        Symbol
-    >>>;
+    pub(super) type Arg = OneOrMore<Either<Alpha, Either<Dig, Symbol>>>;
 }
 
 pub struct MessageHandler;
@@ -167,7 +150,6 @@ impl MessageHandler {
     }
 }
 
-
 enum Request {
     Help,
     Bt,
@@ -182,9 +164,9 @@ impl From<tt::Request> for Request {
                 tt::Then(_bt, tt::Either::A(tt::Then(_ws, bt_search))) => {
                     let tt::Then(_, spaced_args) = bt_search;
                     Self::BtSearch(spaced_args.to_string())
-                },
+                }
                 tt::Then(_bt, tt::Either::B(tt::Nul)) => Self::Bt,
-            }
+            },
         }
     }
 }
@@ -194,9 +176,7 @@ fn exec_stdout(program: &str, args: &[&str]) -> Option<String> {
         .args(args)
         .output()
         .ok()
-        .and_then(|output|
-            str::from_utf8(&output.stdout).ok().map(ToOwned::to_owned)
-        )
+        .and_then(|output| str::from_utf8(&output.stdout).ok().map(ToOwned::to_owned))
 }
 
 impl Request {
@@ -207,10 +187,13 @@ impl Request {
                 Some(m) => Response::Bt(m),
                 None => Response::Error("failed to execute sane-bt-show".to_owned()),
             },
-            Request::BtSearch(phrase) => match exec_stdout("sane-bt-search", &[&*phrase, "--json"]) {
+            Request::BtSearch(phrase) => match exec_stdout("sane-bt-search", &[&*phrase, "--json"])
+            {
                 Some(r) => match serde_json::from_str(&r) {
                     Ok(torrents) => Response::BtSearch(torrents),
-                    Err(e) => Response::Error(format!("failed to decode sane-bt-search response: {e}")),
+                    Err(e) => {
+                        Response::Error(format!("failed to decode sane-bt-search response: {e}"))
+                    }
                 },
                 None => Response::Error("failed to execute sane-bt-search".to_owned()),
             },
@@ -246,20 +229,24 @@ impl Response {
                     <li><code>!bt</code> => show torrent statuses</li>
                     <li><code>!bt search &lt;phrase&gt;</code> => search for torrents</li>
                 </ul>
-                "#.to_owned()
+                "#
+                .to_owned(),
             ),
             Response::BtSearch(torrents) => Some({
-                let fmt_torrents = torrents.into_iter().map(|t| {
-                    let Torrent {
-                        seeders,
-                        pub_date,
-                        size,
-                        tracker,
-                        title,
-                        magnet,
-                    } = t;
-                    let mib = size >> 20;
-                    format!(r#"
+                let fmt_torrents = torrents
+                    .into_iter()
+                    .map(|t| {
+                        let Torrent {
+                            seeders,
+                            pub_date,
+                            size,
+                            tracker,
+                            title,
+                            magnet,
+                        } = t;
+                        let mib = size >> 20;
+                        format!(
+                            r#"
                         <tr>
                             <th>{seeders}</th>
                             <th>{pub_date}</th>
@@ -268,9 +255,12 @@ impl Response {
                             <th>{title}</th>
                             <th>{magnet}</th>
                         </tr>
-                    "#)
-                }).collect::<String>();
-                format!(r#"
+                    "#
+                        )
+                    })
+                    .collect::<String>();
+                format!(
+                    r#"
                 <table>
                     <tr>
                         <th>Seeders</th>
@@ -282,7 +272,8 @@ impl Response {
                     </tr>
                     {fmt_torrents}
                 </table>
-                "#)
+                "#
+                )
             }),
             _ => None,
         }
@@ -298,11 +289,10 @@ impl fmt::Display for Response {
                 write!(f, "  !help => show this message\n")?;
                 write!(f, "  !bt => show torrent statuses\n")?;
                 write!(f, "  !bt search <phrase> => search for torrents\n")?;
-            },
+            }
             Response::Bt(stdout) => write!(f, "{}", stdout)?,
             Response::BtSearch(torrents) => write!(f, "{} torrents", torrents.len())?,
         }
         Ok(())
     }
 }
-

@@ -24,10 +24,7 @@ pub enum Either<A, B> {
 pub type Maybe<A> = Either<A, Nul>;
 
 /// exists because Rust doesn't allow recursive type *aliases*.
-pub struct OneOrMore<A>(Then<
-    A,
-    Maybe<Box<OneOrMore<A>>>
->);
+pub struct OneOrMore<A>(Then<A, Maybe<Box<OneOrMore<A>>>>);
 
 // case-sensitive u8 character.
 #[macro_export]
@@ -44,7 +41,6 @@ macro_rules! ilit {
         Either<Lit<{ ($BYTE as u8).to_ascii_lowercase() }>, Lit<{ ($BYTE as u8).to_ascii_uppercase() }>>
     }
 }
-
 
 pub type PResult<P, C> = std::result::Result<(C, P), P>;
 pub trait Parser: Sized {
@@ -69,9 +65,9 @@ impl<'a> Parser for &'a [u8] {
     fn expect_byte(self, b: Option<u8>) -> PResult<Self, ()> {
         match (b, self.split_first()) {
             // expected the correct character
-            (Some(exp), Some((first, rest))) if *first == exp => Ok( ((), rest) ),
+            (Some(exp), Some((first, rest))) if *first == exp => Ok(((), rest)),
             // expected EOF, got EOF
-            (None, None) => Ok( ((), self)),
+            (None, None) => Ok(((), self)),
             _ => Err(self),
         }
     }
@@ -137,11 +133,15 @@ impl<A: fmt::Display, B: fmt::Display> fmt::Display for Then<A, B> {
 impl<A: Parse, B: Parse> Parse for Either<A, B> {
     fn consume<P: Parser>(p: P) -> PResult<P, Self> {
         let p = match p.expect() {
-            Ok((a, p)) => { return Ok((Self::A(a), p)); },
+            Ok((a, p)) => {
+                return Ok((Self::A(a), p));
+            }
             Err(p) => p,
         };
         let p = match p.expect() {
-            Ok((b, p)) => { return Ok((Self::B(b), p)); },
+            Ok((b, p)) => {
+                return Ok((Self::B(b), p));
+            }
             Err(p) => p,
         };
         Err(p)
@@ -180,4 +180,3 @@ impl<T: fmt::Display> fmt::Display for OneOrMore<T> {
         write!(f, "{}", self.0)
     }
 }
-

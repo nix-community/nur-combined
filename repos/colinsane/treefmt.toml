@@ -26,6 +26,11 @@ command = "ruff"
 options = ["format"]
 includes = ["*.py"]
 
+[formatter.rustfmt]
+command = "rustfmt"
+options = ["--edition", "2024", "--config", "skip_children=true"]
+includes = ["*.rs"]
+
 [formatter.shfmt]
 command = "shfmt"
 options = ["-w", "-i", "2", "-ci"]

@@ -1,4 +1,5 @@
-#!/bin/sh
+#!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
+#!nix-shell -i bash ../../../.. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.coreutils ]'
 
 set -eu
 

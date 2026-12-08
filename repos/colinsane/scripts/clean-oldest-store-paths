@@ -1,4 +1,6 @@
-#!/bin/sh
+#!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
+#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.coreutils ps.findutils ps.moreutils ps.nix ps.sqlite ]'
+# TODO: moreutils -> just `sponge`
 
 set -eu -o pipefail
 
@@ -11,7 +13,7 @@ atime_cutoff=$(date -d '7 days ago' +%s)
 sudo sqlite3 -readonly /nix/var/nix/db/db.sqlite \
   "SELECT path FROM ValidPaths WHERE registrationTime >= $reg_cutoff" |
   sort \
-  > "$workdir/recent-paths"
+    >"$workdir/recent-paths"
 
 sudo sqlite3 -readonly /nix/var/nix/db/db.sqlite \
   "SELECT path FROM ValidPaths WHERE registrationTime < $reg_cutoff" |
@@ -22,7 +24,7 @@ sudo sqlite3 -readonly /nix/var/nix/db/db.sqlite \
       sub(/^[^ ]+ /, "")
       print
     }
-' >> "$workdir/recent-paths"
+' >>"$workdir/recent-paths"
 
 sort "$workdir/recent-paths" | sponge "$workdir/recent-paths"
 
@@ -46,7 +48,7 @@ sudo sqlite3 -readonly -separator "$(printf '\t')" \
 # 2. create temporary GC roots for the paths to keep
 mkdir -p "$workdir/keep-recent"
 xargs -r -d '\n' ln -sft "$workdir/keep-recent" -- \
-  < "$workdir/recent-paths"
+  <"$workdir/recent-paths"
 
 sudo mv /nix/var/nix/gcroots/keep-recent /nix/var/nix/gcroots/keep-recent-old || true
 sudo cp -R "$workdir/keep-recent" /nix/var/nix/gcroots/keep-recent

@@ -4,29 +4,16 @@ mod parsing;
 use std::env;
 
 use futures::StreamExt as _;
-use matrix_sdk::{
-    Client,
-    config::SyncSettings,
-    deserialized_responses::SyncResponse,
-};
+use matrix_sdk::{Client, config::SyncSettings, deserialized_responses::SyncResponse};
 use ruma::{
-    OwnedRoomId,
-    OwnedUserId,
+    OwnedRoomId, OwnedUserId,
     events::{
-        AnySyncMessageLikeEvent,
-        AnySyncTimelineEvent,
-        SyncMessageLikeEvent,
-        room::message::{
-            MessageType,
-            RoomMessageEventContent,
-        },
+        AnySyncMessageLikeEvent, AnySyncTimelineEvent, SyncMessageLikeEvent,
+        room::message::{MessageType, RoomMessageEventContent},
     },
 };
-use ruma_client_api::{
-    filter::FilterDefinition,
-    sync::sync_events::v3::Filter,
-};
-use tokio::time::{sleep, Duration};
+use ruma_client_api::{filter::FilterDefinition, sync::sync_events::v3::Filter};
+use tokio::time::{Duration, sleep};
 
 use msg_handler::MessageHandler;
 
@@ -49,15 +36,15 @@ enum Event {
 #[derive(Debug)]
 enum Action {
     AcceptInvite(OwnedRoomId),
-    SendMessage(OwnedRoomId, String /* text */, Option<String> /* html */),
+    SendMessage(
+        OwnedRoomId,
+        String,         /* text */
+        Option<String>, /* html */
+    ),
 }
 
 impl Runner {
-    async fn login(
-        homeserver: &str,
-        username: &str,
-        password: &str,
-    ) -> anyhow::Result<Self> {
+    async fn login(homeserver: &str, username: &str, password: &str) -> anyhow::Result<Self> {
         // TODO: look into caching the messages somewhere on disk (sled; indexeddb)
         let client = Client::builder()
             .homeserver_url(homeserver)
@@ -65,7 +52,9 @@ impl Runner {
             .build()
             .await?;
         println!("client built");
-        client.login_username(&username, &password).initial_device_display_name("sanebot")
+        client
+            .login_username(&username, &password)
+            .initial_device_display_name("sanebot")
             .initial_device_display_name("sanebot")
             .send()
             .await?;
@@ -82,11 +71,11 @@ impl Runner {
         ];
         // event types i care about during normal operation
         let types_for_all = [
-            "m.room.member".to_owned(), // StrippedRoomMemberEvent
+            "m.room.member".to_owned(),  // StrippedRoomMemberEvent
             "m.room.message".to_owned(), // RoomMessageEvent
         ];
         // always ignore messages from self
-        let not_senders = [ self.client.user_id().unwrap().to_owned() ];
+        let not_senders = [self.client.user_id().unwrap().to_owned()];
 
         let build_sync_settings = |token| {
             let mut filter = FilterDefinition::default();
@@ -95,9 +84,7 @@ impl Runner {
                 None => &types_for_invites,
                 Some(_) => &types_for_all,
             });
-            let mut settings = SyncSettings::default().filter(
-                Filter::FilterDefinition(filter)
-            );
+            let mut settings = SyncSettings::default().filter(Filter::FilterDefinition(filter));
             if let Some(t) = token {
                 settings = settings.token(t);
             }
@@ -114,10 +101,7 @@ impl Runner {
         println!("sync'd");
 
         let settings = build_sync_settings(Some(next_token));
-        let mut sync_stream = Box::pin(
-            self.client.sync_stream(settings)
-            .await
-        );
+        let mut sync_stream = Box::pin(self.client.sync_stream(settings).await);
         while let Some(Ok(response)) = sync_stream.next().await {
             // println!("handling sync responses");
             self.act_on_sync_response(response).await;
@@ -126,20 +110,28 @@ impl Runner {
         Ok(())
     }
 
-    fn parse_sync_response<'a>(&'a self, response: SyncResponse) -> impl Iterator<Item=Event> + 'a {
-        let events_from_invited_rooms = response.rooms.invite
+    fn parse_sync_response<'a>(
+        &'a self,
+        response: SyncResponse,
+    ) -> impl Iterator<Item = Event> + 'a {
+        let events_from_invited_rooms = response
+            .rooms
+            .invite
             .into_iter()
-            .map(|(room_id, _room)| {
-                self.parse_room_invite(room_id)
-            });
-        let events_from_joined_rooms = response.rooms.join
-            .into_iter()
-            .flat_map(move |(room_id, room)| {
-                room.timeline.events.into_iter().flat_map(move |e| match e.event.deserialize() {
-                    Ok(event) => self.parse_timeline_event(room_id.clone(), event),
-                    Err(_) => None,
-                })
-            });
+            .map(|(room_id, _room)| self.parse_room_invite(room_id));
+        let events_from_joined_rooms =
+            response
+                .rooms
+                .join
+                .into_iter()
+                .flat_map(move |(room_id, room)| {
+                    room.timeline.events.into_iter().flat_map(move |e| {
+                        match e.event.deserialize() {
+                            Ok(event) => self.parse_timeline_event(room_id.clone(), event),
+                            Err(_) => None,
+                        }
+                    })
+                });
         events_from_invited_rooms.chain(events_from_joined_rooms)
     }
 
@@ -154,7 +146,11 @@ impl Runner {
         Event::Invitation(room_id)
     }
 
-    fn parse_timeline_event(&self, room_id: OwnedRoomId, event: AnySyncTimelineEvent) -> Option<Event> {
+    fn parse_timeline_event(
+        &self,
+        room_id: OwnedRoomId,
+        event: AnySyncTimelineEvent,
+    ) -> Option<Event> {
         println!("Considering timeline event {:?}", event);
         let sender = event.sender();
         // protect against a bad sync filter that would cause me to see my own events
@@ -162,12 +158,16 @@ impl Runner {
 
         match event {
             AnySyncTimelineEvent::MessageLike(ref msg_like) => match msg_like {
-                AnySyncMessageLikeEvent::RoomMessage(SyncMessageLikeEvent::Original(room_msg)) => match room_msg.content.msgtype {
-                    MessageType::Text(ref text_msg) => Some(
-                        Event::Message(room_id, sender.to_owned(), text_msg.body.clone())
-                    ),
-                    _ => None,
-                },
+                AnySyncMessageLikeEvent::RoomMessage(SyncMessageLikeEvent::Original(room_msg)) => {
+                    match room_msg.content.msgtype {
+                        MessageType::Text(ref text_msg) => Some(Event::Message(
+                            room_id,
+                            sender.to_owned(),
+                            text_msg.body.clone(),
+                        )),
+                        _ => None,
+                    }
+                }
                 _ => None,
             },
             _ => None,
@@ -208,7 +208,10 @@ impl Runner {
                         // retry autojoin due to synapse sending invites, before the
                         // invited user can join for more information see
                         // https://github.com/matrix-org/synapse/issues/4345
-                        eprintln!("Failed to join room {} ({err:?}), retrying in {delay}s", room.room_id());
+                        eprintln!(
+                            "Failed to join room {} ({err:?}), retrying in {delay}s",
+                            room.room_id()
+                        );
 
                         sleep(Duration::from_secs(delay)).await;
                         delay *= 2;
@@ -222,7 +225,6 @@ impl Runner {
                 });
             }
             Action::SendMessage(room_id, text, html) => {
-
                 let room = self.client.get_joined_room(&room_id).unwrap();
                 let resp_content = match html {
                     None => RoomMessageEventContent::text_plain(&text),
@@ -233,7 +235,6 @@ impl Runner {
         }
     }
 }
-
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

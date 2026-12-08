@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.deadnix ps.mdformat ps.nixfmt ps.prettier ps.ruff ps.shfmt-sane ps.statix ps.stylua ps.treefmt ps.treefmt-nix-shell ]'
+#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.deadnix ps.mdformat ps.nixfmt ps.prettier ps.ruff ps.rustfmt ps.shfmt-sane ps.statix ps.stylua ps.treefmt ps.treefmt-nix-shell ]'
 
 # docs:
 # statix: <https://github.com/molybdenumsoftware/statix>
@@ -18,7 +18,7 @@
 #   - [x] md
 #   - [x] nix
 #   - [x] py
-#   - [ ] rs
+#   - [x] rs
 #   - [x] sh
 #   - [ ] toml
 # - [ ] ensure i have no shebang-based scripts which aren't linted
