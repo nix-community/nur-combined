@@ -39,6 +39,8 @@
   gobject-introspection,
   librsvg,
   libepoxy,
+  libva,
+  libvdpau,
   alsa-lib,
   lz4,
   libglvnd,
@@ -64,6 +66,28 @@ let
 
   isDarwin = stdenv.hostPlatform.isDarwin;
   isLinux = stdenv.hostPlatform.isLinux;
+
+  linuxLibs = [
+    gtk3
+    glib
+    libsecret
+    keybinder3
+    curl
+    xz
+    libpulseaudio
+    librsvg
+    libepoxy
+    libva
+    libvdpau
+    alsa-lib
+    lz4
+    libglvnd
+    libx11
+    libgbm
+    libdrm
+    mesa
+    sqlite
+  ];
 
   # Reuse the Telegram API credentials nixpkgs already passes to
   # telegram-desktop. Only plain strings are read from cmakeFlags, so
@@ -163,13 +187,15 @@ let
       inherit version src;
       inherit (src) passthru;
 
-      setupHook = writeScript "sqlite3-setup-hook" ''
-        sqliteFixupHook() {
-          runtimeDependencies+=('${lib.getLib sqlite}')
-        }
+      setupHook = lib.optionalString isDarwin (
+        writeScript "sqlite3-setup-hook" ''
+          sqliteFixupHook() {
+            runtimeDependencies+=('${lib.getLib sqlite}')
+          }
 
-        preFixupHooks+=(sqliteFixupHook)
-      '';
+          preFixupHooks+=(sqliteFixupHook)
+        ''
+      );
 
       postPatch = ''
         substituteInPlace lib/src/hook/compile/description.dart \
@@ -230,25 +256,6 @@ lib.overrideDerivation
     let
       tdjsonManifest = lib.importJSON (finalAttrs.src + "/scripts/tdjson-manifest.json");
       tdjsonAsset = tdjsonManifest.assets.${tdjsonAssetName};
-      linuxLibs = [
-        gtk3
-        glib
-        libsecret
-        keybinder3
-        curl
-        xz
-        libpulseaudio
-        librsvg
-        libepoxy
-        alsa-lib
-        lz4
-        libglvnd
-        libx11
-        libgbm
-        libdrm
-        mesa
-      ];
-
       tdjson = fetchurl {
         url = "https://github.com/iebb/mithka-tdjson/releases/download/${tdjsonManifest.release_tag}/${tdjsonAssetName}";
         hash = builtins.convertHash {
@@ -276,6 +283,7 @@ lib.overrideDerivation
       patches = [
         ./linux-notifications.patch
         ./linux-wayland-csd.patch
+        ./proxy-parameters.patch
       ];
 
       pubspecLock =
@@ -348,8 +356,6 @@ lib.overrideDerivation
       ];
 
       buildInputs = lib.optionals isLinux linuxLibs;
-
-      runtimeDependencies = lib.optionals isLinux linuxLibs;
 
       postPatch = ''
         chmod -R u+w macos
@@ -444,6 +450,19 @@ lib.overrideDerivation
       installCheckPhase = lib.optionalString isLinux ''
         set -euo pipefail
         runHook preInstallCheck
+
+        wrapper="$out/bin/${finalAttrs.pname}"
+        grep -Fq -- "${lib.getLib gtk3}/lib" "$wrapper"
+        grep -Fq -- "${lib.getLib sqlite}/lib" "$wrapper"
+        grep -Fq -- "${lib.getLib libva}/lib" "$wrapper"
+        grep -Fq -- "${lib.getLib libvdpau}/lib" "$wrapper"
+        if grep -Fq -- "'\"${lib.getLib gtk3}/lib" "$wrapper" \
+          || grep -Fq -- "${lib.getLib sqlite}/lib\"'" "$wrapper"; then
+          echo "mithka wrapper has malformed quoted library paths" >&2
+          exit 1
+        fi
+
+        flutter test --no-pub test/tdlib_bot_api/td_proxy_parameters_test.dart
 
         tmp_home="$(mktemp -d)"
         trap 'rm -rf "$tmp_home"' EXIT
@@ -633,8 +652,14 @@ lib.overrideDerivation
     _:
     lib.optionalAttrs isDarwin { __noChroot = true; }
     // lib.optionalAttrs isLinux {
-      # The shared builder forwards the literal gappsWrapperArgs placeholder to
-      # makeWrapper; drop it and let the GTK hook do its own wrapping instead.
-      extraWrapProgramArgs = [ ];
+      # nixpkgs' dartFixupHook quotes the whole runtimeDependencies value,
+      # which leaves literal quotes around the first and last library paths.
+      # Pass the combined library path as a normal makeWrapper argument.
+      extraWrapProgramArgs = [
+        "--suffix"
+        "LD_LIBRARY_PATH"
+        ":"
+        (lib.makeLibraryPath linuxLibs)
+      ];
     }
   )

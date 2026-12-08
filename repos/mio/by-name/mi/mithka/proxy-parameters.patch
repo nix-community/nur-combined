@@ -1,0 +1,45 @@
+diff --git a/lib/tdlib/td_client.dart b/lib/tdlib/td_client.dart
+index 357eac7..fa6fc55 100644
+--- a/lib/tdlib/td_client.dart
++++ b/lib/tdlib/td_client.dart
+@@ -2184,2 +2184,5 @@ class TdClient {
+   void _sendParameters(int clientId) {
++    // Detached windows proxy TDLib requests to the primary isolate and do not
++    // own preferences or native client initialization.
++    if (_proxyTransport != null) return;
+     if (_isShuttingDown || _shutdownComplete) return;
+     if (_botApiBackendForClient.containsKey(clientId)) return;
+     final slot = _slotForClient[clientId];
+diff --git a/test/tdlib_bot_api/td_proxy_parameters_test.dart b/test/tdlib_bot_api/td_proxy_parameters_test.dart
+new file mode 100644
+index 0000000..f1b1b75
+--- /dev/null
++++ b/test/tdlib_bot_api/td_proxy_parameters_test.dart
+@@ -0,0 +1,27 @@
++import 'package:flutter_test/flutter_test.dart';
++import 'package:mithka/tdlib/td_client.dart';
++
++void main() {
++  test(
++    'proxy entry point does not initialize native TDLib parameters',
++    () async {
++      final sent = <Map<String, dynamic>>[];
++      final client = TdClient.forTesting();
++      client.configureProxy(
++        TdClientProxyTransport(
++          accountSlot: 1,
++          query: (_) async => {'@type': 'ok'},
++          send: (request) async => sent.add(request),
++          updates: const Stream.empty(),
++        ),
++      );
++      addTearDown(client.closeProxy);
++
++      // This is the same public entry point the auth startup flow calls. A
++      // proxy has no local SharedPreferences or tdjson client, so reaching
++      // native parameter setup would throw on _prefs or send an invalid request.
++      expect(() => client.sendParametersForActiveClient(), returnsNormally);
++      expect(sent, isEmpty);
++    },
++  );
++}
