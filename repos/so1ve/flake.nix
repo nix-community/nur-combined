@@ -9,6 +9,8 @@
   };
 
   inputs = {
+    bootvine.url = "git+https://codeberg.org/wvhulle/bootvine";
+
     nix-repin = {
       url = "github:so1ve/nix-repin";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -24,6 +26,7 @@
 
   outputs =
     {
+      bootvine,
       nix-repin,
       nixpkgs,
       treefmt-nix,
@@ -59,7 +62,7 @@
         in
         lib.filterAttrs (
           _: package: lib.isDerivation package && lib.meta.availableOn pkgs.stdenv.hostPlatform package
-        ) (import ./cached.nix { inherit lib pkgs; });
+        ) (import ./cached.nix { inherit bootvine lib pkgs; });
       repositoryFor =
         system:
         import ./default.nix {
