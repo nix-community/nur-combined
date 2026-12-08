@@ -56,6 +56,7 @@ rec {
   easy-timeline = callPackage ./library/easy-timeline.pkg.nix { };
   fastnbt-tools = callPackage ./library/fastnbt-tools.pkg.nix { };
   fediblockhole = callPackage ./library/fediblockhole.pkg.nix { };
+  feedbin-tools = callPackage ./library/feedbin-tools.pkg.nix { };
   git-diff-image = callPackage ./library/git-diff-image.pkg.nix { };
   gpx-reduce = callPackage ./library/gpx-reduce.pkg.nix { };
   incremental-compress = callPackage ./library/incremental-compress.pkg.nix { };

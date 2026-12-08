@@ -67,6 +67,7 @@ in
     losslesscut-bin
     mark-applier
     mcaselector
+    newsflash
     nvtopPackages.amd
     meshtastic-url
     minemap

@@ -9,7 +9,7 @@ let
 in
 stdenvNoCC.mkDerivation (ai-robots-txt: {
   pname = "ai-robots-txt";
-  version = "2.2";
+  version = "2.3";
   meta = {
     description = "List of AI agents and robots to block";
     homepage = "https://github.com/ai-robots-txt/ai.robots.txt";
@@ -22,7 +22,7 @@ stdenvNoCC.mkDerivation (ai-robots-txt: {
     owner = "ai-robots-txt";
     repo = "ai.robots.txt";
     rev = "refs/tags/v${ai-robots-txt.version}";
-    hash = "sha256-5dt1rGwUJKFP2SHR7ENq8U71076J5TaAXtyeQOdHUWs=";
+    hash = "sha256-Yp8pIJtXpx48q9NPP4kodLnA+oIH5PeJrN+MycKsHzs=";
   };
 
   installPhase = ''
