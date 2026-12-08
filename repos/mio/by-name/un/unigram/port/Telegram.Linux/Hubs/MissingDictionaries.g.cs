@@ -17,6 +17,9 @@ namespace Telegram
             Register("ms-appx:///Controls/Messages/Content/PaidMediaContent.xaml");
             Register("ms-appx:///Controls/Messages/Content/PreviewContent.xaml");
             Register("ms-appx:///Controls/Messages/Content/StakeDiceContent.xaml");
+            Register("ms-appx:///Controls/Messages/Content/WidgetContent.xaml");
+            Register("ms-appx:///Controls/Messages/Service/MessageTonWalletTransferContent.xaml");
+            Register("ms-appx:///Controls/Messages/Service/MessageUpgradedGiftOnChainPurchaseOfferContent.xaml");
             Register("ms-appx:///Controls/Messages/MessageFactCheck.xaml");
             Register("ms-appx:///Controls/Messages/MessageSummary.xaml");
         }

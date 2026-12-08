@@ -1872,4 +1872,18 @@
     <Page Include="..\Telegram\Controls\Cells\BaseThemeCell.xaml" Link="Controls/Cells/BaseThemeCell.xaml" />
     <Page Include="..\Telegram\Controls\Stories\ActiveStoriesAvatar.xaml" Link="Controls/Stories/ActiveStoriesAvatar.xaml" />
   </ItemGroup>
+
+  <!-- buildDotnetModule installs with dotnet publish (no-build), which skips
+       the Build targets that Uno's Skia targets hook into (_UnoBeforeCopyLocal
+       and _UnoAddLibraryAssets via GetCopyToOutputDirectoryItems). Run those
+       before GetCopyToPublishDirectoryItems so Uno's packaged fonts and
+       Unigram's own Assets/* are copied into the published layout. -->
+  <Target Name="_EnsureUnoAssetsInPublish"
+          DependsOnTargets="ResolvePackageAssets;GetCopyToOutputDirectoryItems"
+          BeforeTargets="_UnoAssetsGetCopyToPublishDirectory;GetCopyToPublishDirectoryItems">
+    <ItemGroup>
+      <ContentWithTargetPath Update="@(ContentWithTargetPath)"
+                             CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
  </Project>

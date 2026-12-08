@@ -45,7 +45,7 @@ namespace Telegram.Views.Host
     /// which Uno never raises: here the pane items are their own containers. Same public surface,
     /// MainPage and the services talk to both the same way.
     /// </summary>
-    public sealed partial class RootPage : Page, IPopupHost
+    public sealed partial class RootPage : Page, IPopupHost, INavigationHost
     {
         private readonly ILifetimeService _lifetime;
         private readonly WindowContext _context;
@@ -87,6 +87,10 @@ namespace Telegram.Views.Host
                 return null;
             }
         }
+
+        // The root frame's own service, for the window to walk; NavigationService above is
+        // where navigation should go instead.
+        INavigationService INavigationHost.NavigationService => _navigationService;
 
         public void PopupOpened()
         {

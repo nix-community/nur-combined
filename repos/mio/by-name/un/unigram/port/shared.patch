@@ -27080,6 +27080,18 @@ index 126ea91..08995da 100644
  #endif
  
          public bool PrelaunchActivated { get; private set; }
+@@ -343,9 +353,9 @@ namespace Telegram.Navigation
+                 {
+                     InitializeFrame(window, e);
+                 }
+-                catch (Exception)
++                catch (Exception ex)
+                 {
+-                    // nothing
++                    Logger.Error(ex);
+                 }
+             }
+ 
 diff --git a/Telegram/Navigation/DispatcherContext.cs b/Telegram/Navigation/DispatcherContext.cs
 index 8a5d55c..56bf442 100644
 --- a/Telegram/Navigation/DispatcherContext.cs
@@ -27625,7 +27637,7 @@ index f2d438e..2d907d0 100644
 +        /// </summary>
 +        public void ActivateArguments(string arguments)
 +        {
-+            var service = NavigationServices.GetByFrameId($"{LifetimeService.Current.ActiveItem.Id}")
++            var service = RootNavigationService ?? NavigationServices.GetByFrameId($"{LifetimeService.Current.ActiveItem.Id}")
 +                ?? NavigationServices.FirstOrDefault();
 +
 +            if (service == null)

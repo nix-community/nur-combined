@@ -10,6 +10,9 @@
   copyDesktopItems,
   perl,
   tdlib,
+  telegram-desktop,
+  apiId ? null,
+  apiHash ? null,
   nix-update,
   writeShellApplication,
   nix,
@@ -32,6 +35,10 @@
   openssl,
   zlib,
   icu,
+  glib,
+  desktop-file-utils,
+  shared-mime-info,
+  xdg-utils,
   xvfb-run,
 }:
 
@@ -79,6 +86,44 @@ let
     zlib
     icu
   ];
+
+  runtimeTools = [
+    (lib.getBin glib)
+    desktop-file-utils
+    shared-mime-info
+    xdg-utils
+  ];
+
+  # Reuse the Telegram API credentials already supplied by nixpkgs's
+  # telegram-desktop (reading only plain strings from cmakeFlags, without
+  # adding telegram-desktop to the build or runtime closure).
+  extractCmakeFeature =
+    name:
+    let
+      values = lib.concatMap (
+        flag:
+        let
+          match = builtins.match "-D${name}(:[A-Z]+)?=(.+)" flag;
+        in
+        lib.optional (match != null) (builtins.elemAt match 1)
+      ) telegram-desktop.unwrapped.cmakeFlags;
+    in
+    assert lib.assertMsg (
+      values != [ ]
+    ) "unigram: could not find ${name} in telegram-desktop.unwrapped.cmakeFlags";
+    builtins.head values;
+
+  resolvedApiId =
+    assert lib.assertMsg (
+      (apiId == null) == (apiHash == null)
+    ) "unigram: apiId and apiHash must either both be set or both be null";
+    if apiId != null then toString apiId else extractCmakeFeature "TDESKTOP_API_ID";
+
+  resolvedApiHash =
+    assert lib.assertMsg (
+      (apiId == null) == (apiHash == null)
+    ) "unigram: apiId and apiHash must either both be set or both be null";
+    if apiHash != null then apiHash else extractCmakeFeature "TDESKTOP_API_HASH";
 in
 buildDotnetModule rec {
   pname = "unigram-desktop";
@@ -144,14 +189,20 @@ buildDotnetModule rec {
   # NuGet runtime items instead.
   desktopItems = [
     (makeDesktopItem {
-      name = pname;
-      exec = "unigram-desktop";
-      icon = pname;
+      name = "org.unigram.linux";
+      exec = "unigram-desktop %u";
+      icon = "org.unigram.linux";
       desktopName = "Unigram";
       genericName = "Telegram client";
       categories = [
         "Network"
+        "InstantMessaging"
         "Chat"
+      ];
+      mimeTypes = [
+        "x-scheme-handler/tg"
+        "x-scheme-handler/tonsite"
+        "application/x-unigram-theme"
       ];
       startupWMClass = "Unigram";
     })
@@ -160,7 +211,17 @@ buildDotnetModule rec {
   postInstall = ''
     mkdir -p $out/bin
     install -Dm644 Telegram/Assets/Logos/StoreLogo.scale-200.png \
-      $out/share/icons/hicolor/96x96/apps/${pname}.png
+      $out/share/icons/hicolor/96x96/apps/org.unigram.linux.png
+    install -Dm644 /dev/stdin $out/share/mime/packages/org.unigram.linux.xml <<'EOF'
+    <?xml version="1.0" encoding="UTF-8"?>
+    <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+      <mime-type type="application/x-unigram-theme">
+        <comment>Unigram theme</comment>
+        <glob pattern="*.unigram-theme"/>
+        <sub-class-of type="text/plain"/>
+      </mime-type>
+    </mime-info>
+    EOF
     ln -s Unigram $out/bin/${pname}
   '';
 
@@ -169,8 +230,12 @@ buildDotnetModule rec {
     install -Dm755 ${lib.getLib tdlib}/lib/libtdjson${lib.optionalString stdenv.hostPlatform.isDarwin ".dylib"}${lib.optionalString stdenv.hostPlatform.isLinux ".so"} "$tdjson"
     wrapProgram $out/bin/Unigram \
       --set TDJSON_PATH "$tdjson" \
+      --set-default UNIGRAM_API_ID ${lib.escapeShellArg resolvedApiId} \
+      --set-default UNIGRAM_API_HASH ${lib.escapeShellArg resolvedApiHash} \
       ${lib.optionalString stdenv.hostPlatform.isLinux ''
-        --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeDeps}
+        --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeDeps} \
+        --suffix PATH : ${lib.makeBinPath runtimeTools} \
+        --set-default UNIGRAM_NO_DESKTOP_ENTRY 1
       ''}
   '';
 
@@ -178,6 +243,10 @@ buildDotnetModule rec {
   nativeInstallCheckInputs = lib.optionals stdenv.hostPlatform.isLinux [ xvfb-run ];
   installCheckPhase = ''
     runHook preInstallCheck
+
+    test -f "$out/lib/${pname}/Uno.Fonts.Fluent/Fonts/uno-fluentui-assets.ttf"
+    test -f "$out/lib/${pname}/Uno.Fonts.OpenSans/Fonts/OpenSans.ttf"
+    test -f "$out/lib/${pname}/Assets/Fonts/Telegram.ttf"
 
     tmp_home="$(mktemp -d)"
     trap 'rm -rf "$tmp_home"' EXIT
@@ -190,6 +259,7 @@ buildDotnetModule rec {
       pid=$!
       for _ in $(seq 1 150); do
         if grep -q "CurrentState changed to Running" "$3" 2>/dev/null; then
+          sleep 1
           kill "$pid" 2>/dev/null || true
           wait "$pid" 2>/dev/null || true
           exit 0
@@ -206,8 +276,16 @@ buildDotnetModule rec {
       exit 1
     ' _ "$tmp_home" "$out/bin/${pname}" "$log"
 
-    grep -q "SingleInstance.cs" "$log"
-    ! grep -q "Unhandled exception" "$log"
+    if ! grep -q "SingleInstance.cs" "$log" \
+      || ! grep -q "Telegram.Views.Authorization.AuthorizationPage" "$log" \
+      || grep -q "setTdlibParameters failed" "$log" \
+      || grep -q "Unhandled exception" "$log" \
+      || grep -q "NullReferenceException" "$log" \
+      || grep -q "Failed to load FontEntry" "$log" \
+      || grep -q "No such file or directory" "$log"; then
+      cat "$log" >&2
+      exit 1
+    fi
 
     runHook postInstallCheck
   '';
