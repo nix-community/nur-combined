@@ -51,6 +51,16 @@ fn file_part(
     reqwest::multipart::Part::stream_with_length(body, len).file_name(filename.to_owned())
 }
 
+fn validate_url(provider: &str, body: String) -> Result<String, String> {
+    let url = body.trim();
+    let parsed =
+        reqwest::Url::parse(url).map_err(|_| format!("{provider} returned an invalid URL"))?;
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+        return Err(format!("{provider} returned an invalid URL"));
+    }
+    Ok(parsed.to_string())
+}
+
 fn http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .user_agent("curl/8.4.0")
@@ -68,7 +78,7 @@ pub async fn upload_text_paste_rs(
     let (body, _) = body_with_progress(text.as_bytes().to_vec(), on_progress);
     match client.post("https://paste.rs/").body(body).send().await {
         Ok(res) if res.status().is_success() => {
-            Ok(res.text().await.unwrap_or_default().trim().to_string())
+            validate_url("paste.rs", res.text().await.unwrap_or_default())
         }
         Err(e) => Err(e.to_string()),
         Ok(res) => Err(format!("paste.rs HTTP {}", res.status())),
@@ -84,7 +94,7 @@ pub async fn upload_text_0x0(
     let form = reqwest::multipart::Form::new().part("file", part);
     match client.post("https://0x0.st").multipart(form).send().await {
         Ok(res) if res.status().is_success() => {
-            Ok(res.text().await.unwrap_or_default().trim().to_string())
+            validate_url("0x0.st", res.text().await.unwrap_or_default())
         }
         Err(e) => Err(e.to_string()),
         Ok(res) => Err(format!("0x0.st HTTP {}", res.status())),
@@ -141,7 +151,7 @@ pub async fn upload_file_catbox(
         .await
     {
         Ok(res) if res.status().is_success() => {
-            Ok(res.text().await.unwrap_or_default().trim().to_string())
+            validate_url("catbox.moe", res.text().await.unwrap_or_default())
         }
         Err(e) => Err(e.to_string()),
         Ok(res) => Err(format!("catbox.moe HTTP {}", res.status())),
@@ -159,7 +169,7 @@ pub async fn upload_file_0x0(
 
     match client.post("https://0x0.st").multipart(form).send().await {
         Ok(res) if res.status().is_success() => {
-            Ok(res.text().await.unwrap_or_default().trim().to_string())
+            validate_url("0x0.st", res.text().await.unwrap_or_default())
         }
         Err(e) => Err(e.to_string()),
         Ok(res) => Err(format!("0x0.st HTTP {}", res.status())),
@@ -186,7 +196,7 @@ pub async fn upload_file_uguu(
                 if let Some(files) = json.get("files").and_then(|f| f.as_array()) {
                     if let Some(first_file) = files.first() {
                         if let Some(url) = first_file.get("url").and_then(|u| u.as_str()) {
-                            return Ok(url.to_string());
+                            return validate_url("uguu.se", url.to_string());
                         }
                     }
                 }
@@ -216,7 +226,9 @@ pub async fn upload_file_pasteboard(
         Ok(res) if res.status().is_success() => {
             if let Ok(json) = res.json::<serde_json::Value>().await {
                 if let Some(url) = json.get("url").and_then(|u| u.as_str()) {
-                    return Ok(format!("https://pasteboard.co{}", url));
+                    let base = reqwest::Url::parse("https://pasteboard.co/").unwrap();
+                    let resolved = base.join(url).map_err(|e| e.to_string())?;
+                    return validate_url("pasteboard.co", resolved.to_string());
                 }
             }
             Err("Failed to parse JSON response".to_string())
