@@ -39,10 +39,10 @@
   };
   opencode = {
     pname = "opencode";
-    version = "v2.4.5";
+    version = "v2.4.6";
     src = fetchurl {
-      url = "https://github.com/anomalyco/opencode/releases/download/v2.4.5/opencode-linux-x64.tar.gz";
-      sha256 = "sha256-UaQ55VItTdBcKsjpfPPP3e/9w9QRb2RKy5AXQdlA/f8=";
+      url = "https://github.com/anomalyco/opencode/releases/download/v2.4.6/opencode-linux-x64.tar.gz";
+      sha256 = "sha256-/qAyNv6CXJ/N6+h53CJ9iAMVgGVnafs4dCzN18zpD6k=";
     };
   };
   python-jwt = {
