@@ -39,6 +39,8 @@
   shared-mime-info,
   xdg-utils,
   xvfb-run,
+  icu,
+  python3,
 }:
 
 let
@@ -103,6 +105,7 @@ buildDotnetModule (finalAttrs: {
   patches = [
     ./port/shared.patch
     ./port/stock-tdjson.patch
+    ./port/qr-code-rendering.patch
   ];
 
   postPatch = ''
@@ -220,7 +223,13 @@ buildDotnetModule (finalAttrs: {
   '';
 
   doInstallCheck = isLinux;
-  nativeInstallCheckInputs = lib.optionals isLinux [ xvfb-run ];
+  nativeInstallCheckInputs = lib.optionals isLinux [
+    xvfb-run
+    (python3.withPackages (p: [
+      p.pillow
+      p.zxing-cpp
+    ]))
+  ];
   installCheckPhase = lib.optionalString isLinux ''
     runHook preInstallCheck
 
@@ -235,6 +244,98 @@ buildDotnetModule (finalAttrs: {
     tmp_home=$(mktemp -d)
     trap 'rm -rf "$tmp_home"' EXIT
     log="$tmp_home/startup.log"
+
+    # Exercise QrCode.CreateGeometry through the built assembly, render the
+    # resulting Skia paths onto a dark background with the 16px white quiet
+    # zone and 48px center logo, and verify finder geometry + zxing decoding.
+    cat > "$tmp_home/QrCheck.cs" <<'EOF'
+    using System;
+    using System.IO;
+    using SkiaSharp;
+    using Telegram.Controls;
+
+    var token = "tg://login?token=AQHgeRdrov3g3jwHe8T7vwKQCUCEmfKiw9FxPIInbRh22w";
+    var geo = QrCode.CreateGeometry(token);
+
+    using var bmp = new SKBitmap(400, 400);
+    using (var canvas = new SKCanvas(bmp))
+    {
+        canvas.Clear(new SKColor(0x19, 0x19, 0x19));
+        using var white = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        canvas.DrawRoundRect(new SKRoundRect(SKRect.Create(73, 73, 254, 254), 16, 16), white);
+
+        canvas.Save();
+        canvas.Translate(89, 89);
+        using var black = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+        canvas.DrawPath(geo.Position.Path, black);
+        canvas.DrawPath(geo.Data.Path, black);
+        canvas.Restore();
+
+        using var logo = new SKPaint { Color = new SKColor(0x2A, 0xAB, 0xEE), IsAntialias = true };
+        canvas.DrawCircle(200, 200, 24, logo);
+    }
+
+    int y = 89 + 21;
+    int[] expected = { 6, 6, 18, 6, 6, 6 };
+    int x = 89;
+    for (int i = 0; i < expected.Length; i++)
+    {
+        bool wantDark = (i % 2 == 0);
+        int run = 0;
+        while (x < 400 && (bmp.GetPixel(x, y).Red < 128) == wantDark)
+        {
+            run++;
+            x++;
+        }
+
+        if (run != expected[i])
+        {
+            throw new Exception($"Finder run {i} mismatch: got {run}, expected {expected[i]}");
+        }
+    }
+
+    using var img = SKImage.FromBitmap(bmp);
+    using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+    using var fs = File.OpenWrite(args[0]);
+    data.SaveTo(fs);
+    EOF
+
+    csc=$(find -L "${finalAttrs.dotnet-sdk}/share/dotnet/sdk" -name csc.dll | head -n1)
+    ref_dir=$(find -L "${finalAttrs.dotnet-sdk}/share/dotnet/packs/Microsoft.NETCore.App.Ref" -path '*/ref/net10.0' | head -n1)
+    test -f "$csc"
+    test -d "$ref_dir"
+
+    app_dir="$out/lib/${finalAttrs.pname}"
+    refs=()
+    for dll in "$ref_dir"/*.dll; do
+      refs+=("-r:$dll")
+    done
+    dotnet "$csc" -nologo -nowarn:CS1701 -target:exe -out:"$tmp_home/QrCheck.dll" \
+      "''${refs[@]}" \
+      -r:"$app_dir/Unigram.dll" \
+      -r:"$app_dir/SkiaSharp.dll" \
+      -r:"$app_dir/Uno.UI.dll" \
+      -r:"$app_dir/Uno.dll" \
+      -r:"$app_dir/Uno.UI.Composition.dll" \
+      "$tmp_home/QrCheck.cs"
+
+    LD_LIBRARY_PATH="$app_dir:${lib.getLib icu}/lib" \
+      dotnet exec \
+        --depsfile "$app_dir/Unigram.deps.json" \
+        --runtimeconfig "$app_dir/Unigram.runtimeconfig.json" \
+        --additionalprobingpath "$app_dir" \
+        "$tmp_home/QrCheck.dll" "$tmp_home/qr.png"
+
+    python3 - "$tmp_home/qr.png" <<'PYEOF'
+    import sys, zxingcpp
+    from PIL import Image
+
+    img = Image.open(sys.argv[1])
+    expected = "tg://login?token=AQHgeRdrov3g3jwHe8T7vwKQCUCEmfKiw9FxPIInbRh22w"
+    for binarizer in (zxingcpp.Binarizer.LocalAverage, zxingcpp.Binarizer.GlobalHistogram):
+        results = zxingcpp.read_barcodes(img, binarizer=binarizer, try_downscale=False)
+        assert len(results) == 1 and results[0].text == expected, f"QR decode failed for {binarizer}: {results}"
+    PYEOF
 
     xvfb-run -a bash -c '
       set -euo pipefail

@@ -1,0 +1,69 @@
+--- a/Telegram/Controls/QrCode.cs
++++ b/Telegram/Controls/QrCode.cs
+@@ -49,8 +49,8 @@
+ 
+             if (oldValue != null)
+             {
+-                if (string.Equals(newValue, oldValue, StringComparison.OrdinalIgnoreCase) ||
+-                    string.Equals(newValue, _text, StringComparison.OrdinalIgnoreCase))
++                if (string.Equals(newValue, oldValue, StringComparison.Ordinal) ||
++                    string.Equals(newValue, _text, StringComparison.Ordinal))
+                 {
+                     return;
+                 }
+@@ -182,9 +182,9 @@
+ 
+             void large(float x, float y)
+             {
+-                using var rect1 = CanvasGeometry.CreateRoundedRectangle(resourceCreator, x, y, pixel * 7 + 2, pixel * 7 + 2, 15 / 222f * size, 15 / 222f * size);
+-                using var rect2 = CanvasGeometry.CreateRoundedRectangle(resourceCreator, x + pixel, y + pixel, pixel * 5 + 2, pixel * 5 + 2, 9 / 222f * size, 9 / 222f * size);
+-                var rect3 = CanvasGeometry.CreateRoundedRectangle(resourceCreator, x + pixel * 2, y + pixel * 2, pixel * 3 + 2, pixel * 3 + 2, pixel, pixel);
++                using var rect1 = CanvasGeometry.CreateRoundedRectangle(resourceCreator, x, y, pixel * 7, pixel * 7, pixel * 2, pixel * 2);
++                using var rect2 = CanvasGeometry.CreateRoundedRectangle(resourceCreator, x + pixel, y + pixel, pixel * 5, pixel * 5, pixel * 1.5f, pixel * 1.5f);
++                var rect3 = CanvasGeometry.CreateRoundedRectangle(resourceCreator, x + pixel * 2, y + pixel * 2, pixel * 3, pixel * 3, pixel, pixel);
+ 
+                 if (combine)
+                 {
+@@ -334,8 +334,8 @@
+             }
+ 
+             large(0, 0);
+-            large((data.Size - 7) * pixel - 2, 0);
+-            large(0, (data.Size - 7) * pixel - 2);
++            large((data.Size - 7) * pixel, 0);
++            large(0, (data.Size - 7) * pixel);
+ 
+             if (combine)
+             {
+--- a/Telegram/Views/Authorization/AuthorizationPage.xaml
++++ b/Telegram/Views/Authorization/AuthorizationPage.xaml
+@@ -107,22 +107,25 @@
+                     MaxWidth="360"
+                     Grid.Row="1"
+                     Grid.RowSpan="2">
+-            <Grid Width="222"
+-                  Height="222">
++            <Grid Width="254"
++                  Height="254">
+                 <Grid x:Name="TokenRoot">
+                     <Border Background="#FFFFFF"
+-                            CornerRadius="16,16,4,16"
+-                            Margin="-4" />
++                            CornerRadius="16" />
+                     <controls:AnimatedImage x:Name="TokenPlaceholder"
+                                             AutoPlay="True"
+                                             IsCachingEnabled="False"
+                                             FrameSize="222,222"
+                                             DecodeFrameType="Logical"
++                                            HorizontalAlignment="Center"
++                                            VerticalAlignment="Center"
+                                             Width="222"
+                                             Height="222" />
+                     <controls:QrCode x:Name="Token"
+                                      Foreground="#000000"
+                                      Text="{x:Bind ViewModel.Token, Mode=OneWay}"
++                                     HorizontalAlignment="Center"
++                                     VerticalAlignment="Center"
+                                      Width="222"
+                                      Height="222" />
+                 </Grid>
