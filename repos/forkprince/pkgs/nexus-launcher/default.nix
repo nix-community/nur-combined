@@ -1,5 +1,6 @@
 {
   fetchurl,
+  python3,
   lib,
 }: let
   ver = lib.helper.read ./version.json;
@@ -16,6 +17,8 @@ in
     icon = "xodus-nexus";
     startupWMClass = "Nexus Launcher";
     categories = ["Game"];
+
+    extraPkgs = [python3];
 
     meta = {
       description = "Open-source Xbox-inspired launcher for Microsoft Store games on Linux";
