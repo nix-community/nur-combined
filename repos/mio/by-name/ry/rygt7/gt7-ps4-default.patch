@@ -1,0 +1,7 @@
+diff --git a/app/gui/MainWindow.cpp b/app/gui/MainWindow.cpp
+--- a/app/gui/MainWindow.cpp
++++ b/app/gui/MainWindow.cpp
+@@ -600,1 +600,2 @@
+-    _consolePlatform->setCurrentIndex(_settings.value("consolePlatform", 0).toInt());
++    _consolePlatform->setCurrentIndex(2);
++    _consolePlatform->setEnabled(false);

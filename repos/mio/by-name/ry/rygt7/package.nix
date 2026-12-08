@@ -5,6 +5,11 @@
 
 rygt.overrideAttrs (old: {
   pname = "rygt7";
+  patches = (old.patches or [ ]) ++ [ ./gt7-ps4-default.patch ];
+
+  meta = old.meta // {
+    description = "RyGT executable porter configured for Gran Turismo 7 on PS4";
+  };
 
   postInstall = (old.postInstall or "") + ''
     mkdir -p "$out/share/rygt7"
