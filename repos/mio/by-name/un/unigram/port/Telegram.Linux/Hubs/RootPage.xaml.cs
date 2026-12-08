@@ -26,12 +26,6 @@ using Microsoft.UI.Xaml.Shapes;
 
 namespace Telegram.Views.Host
 {
-    public interface IToastHost
-    {
-        void ToastOpened(TeachingTip toast);
-        void ToastClosed(TeachingTip toast);
-    }
-
     public interface IPopupHost
     {
         void PopupOpened();
@@ -741,14 +735,8 @@ namespace Telegram.Views.Host
             set => Navigation.IsPaneOpen = value;
         }
 
-        private bool _isSidebarEnabled;
-
         public void SetSidebarEnabled(bool value)
         {
-            if (_isSidebarEnabled != value)
-            {
-                _isSidebarEnabled = value;
-            }
         }
 
         private void Navigation_PaneOpening(SplitView sender, object args)

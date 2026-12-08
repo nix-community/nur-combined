@@ -901,7 +901,8 @@ namespace Telegram.Native
             // Background when _negative). Painting it here keeps the two halves together.
             if (options.IsNegative)
             {
-                canvas.DrawRect(bounds, new SKPaint { Color = SKColors.Black, IsAntialias = false });
+                using var black = new SKPaint { Color = SKColors.Black, IsAntialias = false };
+                canvas.DrawRect(bounds, black);
             }
 
             DrawFill(canvas, bounds, options, options.IsNegative ? intensity : 1f);
@@ -1117,7 +1118,7 @@ namespace Telegram.Native
 
                 if (_image == null || _revision != Revision || _width != pixelWidth || _height != pixelHeight || _scale != scale)
                 {
-                    // Dropped, not disposed: see GetPatternTile.
+                    _image?.Dispose();
                     _image = null;
 
                     using var bitmap = new SKBitmap(new SKImageInfo(pixelWidth, pixelHeight, SKColorType.Bgra8888, SKAlphaType.Premul));
@@ -1144,6 +1145,7 @@ namespace Telegram.Native
 
             public void Dispose()
             {
+                _image?.Dispose();
                 _image = null;
             }
         }

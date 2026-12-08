@@ -51,7 +51,6 @@ namespace Telegram.Navigation
                 }
             }
 
-            DataContextChanged -= OnDataContextChanged;
             DataContextChanged += OnDataContextChanged;
         }
     }

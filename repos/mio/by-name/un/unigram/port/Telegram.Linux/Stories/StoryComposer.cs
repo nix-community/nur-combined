@@ -162,17 +162,6 @@ namespace Telegram.Controls.Stories
             panel.Children.Add(_post);
 
             Content = panel;
-
-            // Diagnostic, same family as the UNIGRAM_* switches in PORTING.md: the picker is an
-            // out-of-process xdg-desktop-portal dialog that a test harness cannot drive, so this
-            // pre-selects a file by path. The picker button above stays the real, only user-facing
-            // way in - this just spares a human hand during a scripted run.
-            var preset = Environment.GetEnvironmentVariable("UNIGRAM_STORY_FILE");
-            if (!string.IsNullOrEmpty(preset) && System.IO.File.Exists(preset))
-            {
-                Select(preset);
-                Logger.Info(string.Format("stories: composer preset from UNIGRAM_STORY_FILE {0}", preset));
-            }
         }
 
         private readonly Button _post;

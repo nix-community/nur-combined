@@ -85,9 +85,8 @@ namespace Telegram.Native.Media
     /// </summary>
     internal static partial class Libc
     {
-        // glibc's <locale.h>: LC_NUMERIC is 1 on Linux (it is 4 on macOS and 2 on the BSDs, which
-        // is why this constant is worth naming rather than inlining).
-        internal const int LC_NUMERIC = 1;
+        // <locale.h>: LC_NUMERIC is 1 on Linux (glibc) and 4 on macOS.
+        internal static int LC_NUMERIC => OperatingSystem.IsMacOS() ? 4 : 1;
 
         [LibraryImport("libc", EntryPoint = "setlocale", StringMarshalling = StringMarshalling.Utf8)]
         internal static partial IntPtr SetLocale(int category, string locale);

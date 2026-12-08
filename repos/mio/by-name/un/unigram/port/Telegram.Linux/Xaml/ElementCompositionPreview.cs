@@ -131,20 +131,5 @@ namespace Telegram
             properties.InsertVector3("Translation", translation);
             GetScrollingCarrier(properties).Offset = translation;
         }
-
-        /// <summary>
-        /// Forces one re-evaluation of every expression built on the carrier, for the case where the
-        /// scroll position did not change but something the expressions read did — a size, or one of
-        /// the scalars in the property set. Writing the same Offset would be dropped by SetProperty's
-        /// equality check, so this steps away and back.
-        /// </summary>
-        public static void InvalidateScrollingPosition(ScrollViewer scrollViewer)
-        {
-            var carrier = GetScrollingCarrier(GetScrollViewerManipulationPropertySet(scrollViewer));
-            var offset = carrier.Offset;
-
-            carrier.Offset = offset + new Vector3(0, 1, 0);
-            carrier.Offset = offset;
-        }
     }
 }

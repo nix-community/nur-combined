@@ -110,12 +110,5 @@ namespace Telegram.Controls.Gallery
         public static void CreateOrUpdate(GalleryViewModelBase viewModel, GalleryMedia item, VideoPlayerBase player)
         {
         }
-
-        public static object DebugCurrent => null;
-
-        public static IEnumerable<object> DebugChildrenOf(object node)
-        {
-            yield break;
-        }
     }
 }

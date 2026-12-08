@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
+using Telegram.Td.Api;
 using Windows.Foundation;
 
 namespace Telegram.Controls
@@ -158,5 +159,20 @@ namespace Telegram.Controls
 
             inlines.Add(span);
         }
+
+        public void SetCode(string language)
+        {
+        }
+
+        public void Recycle()
+        {
+            Clear();
+        }
+
+        public readonly record struct CustomEmojiRange(int Offset, int Length, long CustomEmojiId);
+
+        public readonly record struct MathRange(int Offset, int Length, string Expression);
+
+        public readonly record struct InlineButtonRange(int Offset, int Length, InlineButton Button);
     }
 }

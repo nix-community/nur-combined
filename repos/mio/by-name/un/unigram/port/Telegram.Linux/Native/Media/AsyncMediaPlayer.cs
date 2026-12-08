@@ -135,7 +135,7 @@ namespace Telegram.Native.Media
                 new("audio-display", "no"),
                 new("vid", "no"),
                 new("vo", "null"),
-                new("ao", "pipewire,pulse,alsa"),
+                new("ao", OperatingSystem.IsMacOS() ? "coreaudio" : "pipewire,pulse,alsa"),
                 new("audio-pitch-correction", "yes"),
                 new("keep-open", "no"),
                 new("idle", "yes"),

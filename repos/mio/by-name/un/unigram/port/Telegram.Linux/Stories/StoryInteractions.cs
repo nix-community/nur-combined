@@ -526,8 +526,14 @@ namespace Telegram.Controls.Stories
 
         public void Update(ActiveStoriesViewModel author, StoryViewModel story)
         {
+            var storyChanged = !ReferenceEquals(_story, story);
             _author = author;
             _story = story;
+
+            if (storyChanged)
+            {
+                _field.Text = string.Empty;
+            }
 
             // CanBeReplied is TDLib's, and it is false for channels you cannot write to and for
             // stories whose author blocks replies (StoryViewModel.cs:142).
@@ -539,11 +545,11 @@ namespace Telegram.Controls.Stories
             UpdateReaction();
         }
 
-        private void UpdateReaction()
+        private void UpdateReaction(bool? chosenOverride = null)
         {
             // ChosenReactionType is what TDLib reports back after setStoryReaction, so the button
-            // reflects the server, not the click.
-            var chosen = _story?.ChosenReactionType is ReactionTypeEmoji;
+            // reflects the server once synced, with an optimistic override on click.
+            var chosen = chosenOverride ?? (_story?.ChosenReactionType is ReactionTypeEmoji);
 
             _reactButton.Glyph = chosen ? Icons.HeartFilled16 : Icons.Heart;
             _reactButton.Foreground = chosen
@@ -616,13 +622,10 @@ namespace Telegram.Controls.Stories
 
             var chosen = story.ChosenReactionType is ReactionTypeEmoji;
 
-            // Same heart and the same update_recent_reactions=false as upstream's channel bar
-            // (StoryChannelInteractionBar.xaml.cs:163-167): tapping again clears it.
-            // Escaped, not a literal heart: upstream writes it "\u2764\uFE0F" (StoryChannelInteractionBar
-            // selector is invisible in an editor, so a copied literal silently loses it and TDLib
-            // gets a different reaction than the one the icon shows.
-            story.ClientService.Send(new SetStoryReaction(story.PosterChatId, story.Id,
-                chosen ? null : new ReactionTypeEmoji("\u2764\uFE0F"), false));
+            var next = chosen ? null : new ReactionTypeEmoji("\u2764\uFE0F");
+            UpdateReaction(!chosen);
+
+            story.ClientService.Send(new SetStoryReaction(story.PosterChatId, story.Id, next, false));
         }
     }
 }

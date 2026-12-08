@@ -88,6 +88,11 @@ namespace Telegram.Services
         /// </summary>
         public static bool Enable(bool minimized)
         {
+            if (!OperatingSystem.IsLinux())
+            {
+                return false;
+            }
+
             try
             {
                 DesktopEntry.WriteIfChanged(Path, Build(minimized));
@@ -103,6 +108,11 @@ namespace Telegram.Services
         /// <summary>Removes the entry. A missing file is already disabled, so this is idempotent.</summary>
         public static bool Disable()
         {
+            if (!OperatingSystem.IsLinux())
+            {
+                return true;
+            }
+
             try
             {
                 if (File.Exists(Path))
@@ -122,6 +132,11 @@ namespace Telegram.Services
 
         private static string Read()
         {
+            if (!OperatingSystem.IsLinux())
+            {
+                return null;
+            }
+
             var path = Path;
             return File.Exists(path) ? File.ReadAllText(path) : null;
         }

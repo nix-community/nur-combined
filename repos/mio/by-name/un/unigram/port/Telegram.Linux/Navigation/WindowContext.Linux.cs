@@ -651,27 +651,7 @@ namespace Telegram.Navigation
 
         public static bool KeyModifiers(VirtualKeyModifiers compare)
         {
-            //return (InputKeyboardSource.GetKeyStateForCurrentThread(key) & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
-
-            var modifiers = VirtualKeyModifiers.None;
-            var coreWindow = KeyState.Current;
-
-            if ((coreWindow.GetAsyncKeyState(VirtualKey.Control) & CoreVirtualKeyStates.Down) != 0)
-            {
-                modifiers |= VirtualKeyModifiers.Control;
-            }
-
-            if ((coreWindow.GetAsyncKeyState(VirtualKey.Menu) & CoreVirtualKeyStates.Down) != 0)
-            {
-                modifiers |= VirtualKeyModifiers.Menu;
-            }
-
-            if ((coreWindow.GetAsyncKeyState(VirtualKey.Shift) & CoreVirtualKeyStates.Down) != 0)
-            {
-                modifiers |= VirtualKeyModifiers.Shift;
-            }
-
-            return modifiers == compare;
+            return KeyModifiers() == compare;
         }
         // ---- the rest of the host-flavour contract WindowContext.Uwp.cs declares ------------
 

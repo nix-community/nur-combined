@@ -130,6 +130,11 @@ namespace Telegram.Services
                 return;
             }
 
+            if (!OperatingSystem.IsLinux())
+            {
+                return;
+            }
+
             _ = InitializeAsync();
         }
 

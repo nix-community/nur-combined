@@ -173,29 +173,6 @@ namespace Telegram.Controls
                 ApplyTransformLinux(true);
             }
 
-            if (GestureProbe.Enabled)
-            {
-                // The content point that was under the fingers, before and after this step. The
-                // whole point of the anchoring is that the two are the same point: their distance
-                // is the error, in layout pixels of the content.
-                var anchorBeforeX = (previousCenter.X - beforeX) / previous;
-                var anchorBeforeY = (previousCenter.Y - beforeY) / previous;
-                var anchorAfterX = (center.X - _translateX) / _zoomFactor;
-                var anchorAfterY = (center.Y - _translateY) / _zoomFactor;
-
-                var driftX = anchorAfterX - anchorBeforeX;
-                var driftY = anchorAfterY - anchorBeforeY;
-
-                GestureProbe.Log($"zoom step {GestureProbe.F(scale)}: factor {GestureProbe.F(previous)} "
-                    + $"-> {GestureProbe.F(_zoomFactor)}, fingers at ({GestureProbe.F(center.X)}, "
-                    + $"{GestureProbe.F(center.Y)}), translate ({GestureProbe.F(beforeX)}, "
-                    + $"{GestureProbe.F(beforeY)}) -> ({GestureProbe.F(_translateX)}, "
-                    + $"{GestureProbe.F(_translateY)}), anchored content point "
-                    + $"({GestureProbe.F(anchorBeforeX)}, {GestureProbe.F(anchorBeforeY)}) -> "
-                    + $"({GestureProbe.F(anchorAfterX)}, {GestureProbe.F(anchorAfterY)}), drift "
-                    + $"({GestureProbe.F(driftX)}, {GestureProbe.F(driftY)})");
-            }
-
             return changed;
         }
 

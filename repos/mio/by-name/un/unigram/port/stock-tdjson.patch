@@ -1,5 +1,5 @@
 diff --git a/Telegram/Td/Client.cs b/Telegram/Td/Client.cs
-index eabd019..ae2e471 100644
+index eabd019..7cf6829 100644
 --- a/Telegram/Td/Client.cs
 +++ b/Telegram/Td/Client.cs
 @@ -59,7 +59,7 @@ namespace Telegram.Td
@@ -89,7 +89,7 @@ index eabd019..ae2e471 100644
              if (_buffer.Length < length)
              {
                  Array.Resize(ref _buffer, length);
-@@ -354,6 +355,32 @@ namespace Telegram.Td
+@@ -354,6 +355,43 @@ namespace Telegram.Td
  #endif
          }
  
@@ -98,23 +98,34 @@ index eabd019..ae2e471 100644
 +            clientId = 0;
 +            requestId = 0;
 +
++            bool hasClientId = false;
++            bool hasRequestId = false;
 +            var reader = new Utf8JsonReader(new ReadOnlySpan<byte>(ptr, length));
 +            while (reader.Read())
 +            {
-+                if (reader.TokenType != JsonTokenType.PropertyName)
++                if (reader.CurrentDepth == 1 && reader.TokenType == JsonTokenType.PropertyName)
 +                {
-+                    continue;
-+                }
++                    if (reader.ValueTextEquals("@client_id"u8))
++                    {
++                        reader.Read();
++                        clientId = reader.GetInt32();
++                        hasClientId = true;
++                    }
++                    else if (reader.ValueTextEquals("@extra"u8))
++                    {
++                        reader.Read();
++                        requestId = reader.GetInt64();
++                        hasRequestId = true;
++                    }
++                    else
++                    {
++                        reader.Skip();
++                    }
 +
-+                if (reader.ValueTextEquals("@client_id"u8))
-+                {
-+                    reader.Read();
-+                    clientId = reader.GetInt32();
-+                }
-+                else if (reader.ValueTextEquals("@extra"u8))
-+                {
-+                    reader.Read();
-+                    requestId = reader.GetInt64();
++                    if (hasClientId && hasRequestId)
++                    {
++                        break;
++                    }
 +                }
 +            }
 +        }

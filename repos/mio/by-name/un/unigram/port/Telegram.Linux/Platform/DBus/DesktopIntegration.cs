@@ -52,7 +52,7 @@ namespace Telegram.Services
         /// </summary>
         public static async Task InitializeAsync()
         {
-            if (_initialized)
+            if (!OperatingSystem.IsLinux() || _initialized)
             {
                 return;
             }
@@ -102,6 +102,11 @@ namespace Telegram.Services
         /// </summary>
         public static async Task SetTrayVisibleAsync(bool visible)
         {
+            if (!OperatingSystem.IsLinux())
+            {
+                return;
+            }
+
             try
             {
                 if (visible && !_trayStarted)

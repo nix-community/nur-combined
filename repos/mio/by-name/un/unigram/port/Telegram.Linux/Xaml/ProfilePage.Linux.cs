@@ -69,8 +69,6 @@ namespace Telegram.Views
 
         #region Header snapping
 
-        private double _linuxPreviousOffset;
-
         /// <summary>
         /// The decision half of <c>OnViewChanging</c>, taken from ViewChanged because ViewChanging
         /// never fires. Reads the settled offset rather than the predicted final one, and the

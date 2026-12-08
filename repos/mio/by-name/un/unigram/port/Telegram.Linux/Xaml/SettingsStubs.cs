@@ -5,23 +5,15 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
-// Controls that the settings pages of the Linux subset instantiate but that are out of it.
-// Same rule as the rest of Telegram.Linux/Xaml: keep the members the shared XAML and code-behind
-// touch, render nothing, never throw.
-
+using System;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Telegram.Services;
 using Telegram.Td.Api;
-using Microsoft.UI.Xaml.Controls;
 
 namespace Telegram.Controls
 {
-    /// <summary>
-    /// The two-swatch badge next to "Your name colour" in <c>SettingsAppearancePage</c>. The real
-    /// one (<c>Controls/ProfileColorBadge.xaml</c>) draws its corner wedges with Win2D
-    /// (<c>Microsoft.Graphics.Canvas.Geometry</c>) and its row navigates to
-    /// <c>SettingsProfileColorPage</c>, which is not in the subset either - so the row is collapsed
-    /// on Linux and this only has to exist for the XAML to resolve the type.
-    /// </summary>
+    // Inert badge referenced by SettingsAppearancePage (row is collapsed on this head).
     public partial class ProfileColorBadge : Control
     {
         public void SetUser(IClientService clientService, User user)
@@ -30,6 +22,50 @@ namespace Telegram.Controls
 
         public void SetChat(IClientService clientService, Chat chat)
         {
+        }
+    }
+}
+
+namespace Telegram.Views.Settings
+{
+    public partial class SettingsNetworkPage
+    {
+        private void UpdateTotalBytes(long totalBytes)
+        {
+        }
+    }
+
+    internal static class SettingsPrivacyPageEx
+    {
+        public static void HideExceptions(FrameworkElement page, Func<FrameworkElement> resolve)
+        {
+            if (page == null || resolve == null || TryHide(resolve))
+            {
+                return;
+            }
+
+            var attempts = 0;
+
+            void OnLayoutUpdated(object sender, object e)
+            {
+                if (++attempts > 12 || TryHide(resolve))
+                {
+                    page.LayoutUpdated -= OnLayoutUpdated;
+                }
+            }
+
+            page.LayoutUpdated += OnLayoutUpdated;
+        }
+
+        private static bool TryHide(Func<FrameworkElement> resolve)
+        {
+            if (resolve() is not { } element)
+            {
+                return false;
+            }
+
+            element.Visibility = Visibility.Collapsed;
+            return true;
         }
     }
 }

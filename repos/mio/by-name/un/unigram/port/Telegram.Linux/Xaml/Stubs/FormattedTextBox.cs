@@ -145,7 +145,7 @@ namespace Telegram.Controls
             SelectionLength = 0;
         }
 
-        public void SetInlinePlaceholder(string prefix, string hint)
+        public virtual void SetInlinePlaceholder(string prefix, string hint)
         {
         }
 
@@ -283,6 +283,32 @@ namespace Telegram.Controls
             {
                 Logger.Error(ex);
             }
+        }
+    }
+}
+
+namespace Telegram.Controls.Chats
+{
+    public partial class ChatTextDocument
+    {
+        public ChatTextRange Selection { get; } = new ChatTextRange();
+
+        public ChatTextRange GetRange(int startPosition, int endPosition)
+        {
+            return new ChatTextRange();
+        }
+    }
+
+    public partial class ChatTextRange
+    {
+        public int StartPosition { get; set; }
+
+        public int EndPosition { get; set; }
+
+        public void SetRange(int startPosition, int endPosition)
+        {
+            StartPosition = startPosition;
+            EndPosition = endPosition;
         }
     }
 }

@@ -13,10 +13,6 @@ using Windows.Storage;
 
 namespace Telegram.Storage
 {
-    internal static class StorageNamespace
-    {
-    }
-
     public static class StorageEdge
     {
         public static FileItem ToFileItem(this StorageFile file) => file;

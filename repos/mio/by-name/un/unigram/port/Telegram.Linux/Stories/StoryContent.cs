@@ -190,7 +190,8 @@ namespace Telegram.Controls.Stories
                 Width = 32,
                 Height = 32,
                 Margin = new Thickness(0, 0, 4, 0),
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Collapsed
             };
             _more.Click += More_Click;
 
@@ -458,10 +459,23 @@ namespace Telegram.Controls.Stories
             {
                 // A card that is not the open one still shows the right poster; nothing to play.
                 UpdateHeader(story);
+                UpdatePoster(story);
             }
 
             _open = open;
             _storyId = story.Id;
+        }
+
+        private void UpdatePoster(StoryViewModel story)
+        {
+            if (story.Content is StoryContentVideo videoContent)
+            {
+                _photo.SetSource(story.ClientService, videoContent.Video.Thumbnail?.File, videoContent.Video.Minithumbnail);
+            }
+            else if (story.Content is StoryContentPhoto photoContent)
+            {
+                _photo.SetSource(story.ClientService, photoContent.Photo.GetBig()?.Photo, photoContent.Photo.Minithumbnail);
+            }
         }
 
         private void UpdateHeader(StoryViewModel story)
@@ -551,7 +565,11 @@ namespace Telegram.Controls.Stories
                 if (big == null || big.Photo.Local.IsDownloadingCompleted)
                 {
                     OpenStory(story);
-                    _progress.Begin();
+
+                    if (_state == StoryPauseSource.None)
+                    {
+                        _progress.Begin();
+                    }
                 }
                 else
                 {

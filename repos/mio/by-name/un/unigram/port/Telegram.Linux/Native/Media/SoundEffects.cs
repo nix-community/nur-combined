@@ -211,7 +211,7 @@ namespace Telegram.Common
                 new("audio-display", "no"),
                 new("vid", "no"),
                 new("vo", "null"),
-                new("ao", "pipewire,pulse,alsa"),
+                new("ao", OperatingSystem.IsMacOS() ? "coreaudio" : "pipewire,pulse,alsa"),
 
                 // Stay up until the first file, then quit when the playlist runs out: the core
                 // destroys ITSELF when the sound ends, which is what makes this a throwaway handle
@@ -227,7 +227,8 @@ namespace Telegram.Common
             }
             else if (loops > 1)
             {
-                options.Add(new("loop-file", loops.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                // mpv's loop-file=<N> plays N additional loops (N + 1 total plays).
+                options.Add(new("loop-file", (loops - 1).ToString(System.Globalization.CultureInfo.InvariantCulture)));
             }
 
             var client = MpvClient.Create(options, out var error);

@@ -49,16 +49,19 @@ namespace Telegram.Services
 
         private static string ReadDeviceModel()
         {
-            // Firmware fills these with placeholders on boards that carry no product name, the
-            // same way Windows does with "System Product Name", so those count as empty.
-            var product = ReadDmi("product_name");
-            var vendor = ReadDmi("sys_vendor");
-
-            if (product != null)
+            if (OperatingSystem.IsLinux())
             {
-                return vendor != null && !product.StartsWith(vendor, StringComparison.OrdinalIgnoreCase)
-                    ? vendor + " " + product
-                    : product;
+                // Firmware fills these with placeholders on boards that carry no product name, the
+                // same way Windows does with "System Product Name", so those count as empty.
+                var product = ReadDmi("product_name");
+                var vendor = ReadDmi("sys_vendor");
+
+                if (product != null)
+                {
+                    return vendor != null && !product.StartsWith(vendor, StringComparison.OrdinalIgnoreCase)
+                        ? vendor + " " + product
+                        : product;
+                }
             }
 
             try
@@ -74,7 +77,7 @@ namespace Telegram.Services
                 // gethostname can fail in a sandbox; the fallback below is fine.
             }
 
-            return "Linux Desktop";
+            return OperatingSystem.IsMacOS() ? "Mac" : "Linux Desktop";
         }
 
         private static string ReadDmi(string name)
@@ -103,6 +106,12 @@ namespace Telegram.Services
 
         private static string ReadSystemVersion()
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                var v = Environment.OSVersion.Version;
+                return $"macOS {v.Major}.{v.Minor}";
+            }
+
             var pretty = ReadOsRelease("PRETTY_NAME");
             if (pretty != null)
             {

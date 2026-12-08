@@ -39,18 +39,12 @@ namespace Telegram
 
             // Before anything can measure text: Uno's FontDetailsCache caches the fallback service
             // in a static readonly field the first time it resolves a font.
-            if (!macOS)
-            {
-                Common.LinuxFontFallback.Register();
-            }
+            Common.LinuxFontFallback.Register();
 
             // Started here and answered while Uno boots, so the theme is already known when the
             // first window is created: the X11 host only learns the desktop colour scheme from
             // xdg-desktop-portal seconds later, and until then it reports Light.
-            if (!macOS)
-            {
-                Common.DesktopColorScheme.BeginRead();
-            }
+            Common.DesktopColorScheme.BeginRead();
 
             var builder = UnoPlatformHostBuilder.Create()
                 .App(() => new App());
@@ -59,24 +53,14 @@ namespace Telegram
 
             host.Run();
 
-            // The last word on the way out, and it has to be the last: TDLib's receive loop is a
-            // background thread parked inside td_receive() with a 300 s timeout, and nothing wakes
-            // it up when the app quits. Measured with UNIGRAM_SCREENSHOT=<s>:<png>:exit, which
-            // takes the same Application.Current.Exit() the tray's Quit does: the process ended
-            // 139 - SIGSEGV, not the SIGABRT the native audit fixed - and the kernel named it,
-            //
-            //     TdReceive[2547031]: segfault at bc ip ... in libtdjson.so[3c6c23,...]
-            //
-            // which is that thread still walking TDLib globals that exit()'s static destructors
-            // have already torn down. Subscribing HERE, after host.Run() has returned, makes this
-            // the last ProcessExit handler of the process: returning from Main runs the earlier
-            // ones first - the settings flush in LocalSettings, unigram_native_shutdown - and then
-            // this one ends the process before a single C++ destructor gets to run. _exit, never
-            // exit: exit() is exactly what runs them.
-            operating_system_ProcessExit(macOS);
+            // TDLib's receive loop stays parked inside td_receive() with a 300 s timeout when the
+            // app exits, so C++ static destructors run by exit() can race with it and segfault.
+            // Subscribing here (after host.Run returns) runs earlier ProcessExit handlers first
+            // (settings flush, native shutdown) and then exits via _exit(0) before static dtors.
+            HookProcessExit();
         }
 
-        private static void operating_system_ProcessExit(bool macOS)
+        private static void HookProcessExit()
         {
             AppDomain.CurrentDomain.ProcessExit += (_, _) =>
             {
@@ -90,10 +74,7 @@ namespace Telegram
                     // A closed stdout must not become the failure of the exit path.
                 }
 
-                if (!macOS)
-                {
-                    ExitImmediately(0);
-                }
+                ExitImmediately(0);
             };
         }
 

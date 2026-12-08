@@ -191,13 +191,24 @@ namespace Microsoft.Graphics.Canvas.Geometry
             if (mixed && sources.Count > 1)
             {
                 var combined = sources[0];
+                var ownsCombined = false;
 
                 for (int i = 1; i < sources.Count; i++)
                 {
-                    combined = combined.Op(sources[i], SKPathOp.Union) ?? combined;
+                    var next = combined.Op(sources[i], SKPathOp.Union);
+                    if (next != null)
+                    {
+                        if (ownsCombined)
+                        {
+                            combined.Dispose();
+                        }
+
+                        combined = next;
+                        ownsCombined = true;
+                    }
                 }
 
-                return new CanvasGeometry(combined);
+                return new CanvasGeometry(ownsCombined ? combined : new SKPath(combined));
             }
 
             var path = new SKPath

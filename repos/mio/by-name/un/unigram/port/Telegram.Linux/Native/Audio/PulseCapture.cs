@@ -102,18 +102,13 @@ namespace Telegram.Native.Audio
 
         private static bool Probe()
         {
-            foreach (var name in new[] { "libpulse-simple.so.0", "libpulse-simple.so" })
+            if (!OperatingSystem.IsLinux())
             {
-                // The handle is deliberately not freed: the runtime is going to keep the library
-                // loaded for the P/Invokes anyway, and unloading it here would only make the first
-                // real call load it again.
-                if (NativeLibrary.TryLoad(name, out _))
-                {
-                    return true;
-                }
+                return false;
             }
 
-            return false;
+            // Route through NativeLibraryResolver so PULSE_SIMPLE_PATH is respected.
+            return NativeLibrary.TryLoad(NativeLibraryResolver.PulseSimple, typeof(PulseCapture).Assembly, null, out _);
         }
 
         /// <summary>

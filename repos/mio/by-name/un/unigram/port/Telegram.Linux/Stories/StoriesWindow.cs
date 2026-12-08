@@ -571,6 +571,42 @@ namespace Telegram.Controls.Stories
 
         private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs args)
         {
+            if (_confirm != null)
+            {
+                if (args.Key is VirtualKey.Escape)
+                {
+                    _root?.Children.Remove(_confirm);
+                    _confirm = null;
+                    ActiveCard?.Resume(StoryPauseSource.Popup);
+                    args.Handled = true;
+                }
+
+                return;
+            }
+
+            if (_viewers != null)
+            {
+                if (args.Key is VirtualKey.Escape)
+                {
+                    HideViewers();
+                    args.Handled = true;
+                }
+
+                return;
+            }
+
+            // Do not hijack space or arrow keys while the user is typing a story reply.
+            if (args.OriginalSource is TextBox || FocusManager.GetFocusedElement(XamlRoot) is TextBox)
+            {
+                if (args.Key is VirtualKey.Escape)
+                {
+                    TryHide(Telegram.Controls.ModalPopupResult.None);
+                    args.Handled = true;
+                }
+
+                return;
+            }
+
             if (args.Key is VirtualKey.Left or VirtualKey.PageUp)
             {
                 Move(Direction.Backward, force: args.Key is VirtualKey.PageUp);
@@ -592,27 +628,20 @@ namespace Telegram.Controls.Stories
             }
             else if (args.Key is VirtualKey.Escape)
             {
-                if (_viewers != null)
-                {
-                    HideViewers();
-                }
-                else
-                {
-                    TryHide(Telegram.Controls.ModalPopupResult.None);
-                }
-
+                TryHide(Telegram.Controls.ModalPopupResult.None);
                 args.Handled = true;
             }
         }
 
         // AddHandler and not `protected override void OnPointerWheelChanged`: Uno's routed-event
-        // generator does not turn an event on because a subclass overrides its handler, it inherits
-        // the flags of the base type (PORTING.md 6, measured on ChatTextBox, where an OnKeyUp
-        // override was dead code). ContentControl does not implement OnPointerWheelChanged, so the
-        // override would never have been called. Registering the handler by hand is the shape that
-        // works, and handledEventsToo:true because the cards below may already have handled it.
+        // generator inherits flags from ContentControl, which doesn't handle wheel events.
         private void OnPointerWheelChanged(object sender, PointerRoutedEventArgs e)
         {
+            if (_confirm != null || _viewers != null)
+            {
+                return;
+            }
+
             var point = e.GetCurrentPoint(this);
 
             if (point.Properties.MouseWheelDelta > 0)
@@ -701,10 +730,6 @@ namespace Telegram.Controls.Stories
             var travel = _cardWidth * 0.78;
             var projected = e.Cumulative.Translation.X + e.Velocities.Linear.X * FlickProjectionMilliseconds;
             var progress = projected / travel;
-
-            GestureProbe.Log($"stories released: drag {GestureProbe.F(e.Cumulative.Translation.X)} px, "
-                + $"velocity {GestureProbe.F(e.Velocities.Linear.X)} px/ms, "
-                + $"projected {GestureProbe.F(progress)} against {GestureProbe.F(CommitThreshold)}");
 
             // Dragging to the RIGHT (positive X) brings the previous author in, i.e. moves backward.
             if (progress > CommitThreshold && _index > 0)
@@ -912,11 +937,12 @@ namespace Telegram.Controls.Stories
             var stories = ActiveCard?.ViewModel;
             if (stories != null && story != null)
             {
+                var deletedIndex = stories.Items.IndexOf(story);
                 stories.Items.Remove(story);
 
                 if (stories.Items.Count > 0)
                 {
-                    stories.SelectedItem = stories.Items[Math.Min(stories.Items.Count - 1, 0)];
+                    stories.SelectedItem = stories.Items[Math.Clamp(deletedIndex, 0, stories.Items.Count - 1)];
                     ActiveCard?.Update(stories, true, CenterSlot);
                     UpdateButtons();
                     return;

@@ -278,7 +278,7 @@ namespace Telegram.Common
 
         private static ulong Resolve()
         {
-            if (_failed)
+            if (!OperatingSystem.IsLinux() || _failed)
             {
                 return 0;
             }

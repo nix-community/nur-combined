@@ -113,11 +113,19 @@ namespace Telegram.Native
                 return false;
             }
 
+            System.Reflection.MethodInfo getSegment;
+            System.Reflection.FieldInfo data;
+            lock (_lock)
+            {
+                getSegment = _getSegment;
+                data = _data;
+            }
+
             try
             {
-                if (_getSegment != null)
+                if (getSegment != null)
                 {
-                    var segment = (ArraySegment<byte>)_getSegment.Invoke(inner, null);
+                    var segment = (ArraySegment<byte>)getSegment.Invoke(inner, null);
                     if (segment.Array == null)
                     {
                         return false;
@@ -129,9 +137,9 @@ namespace Telegram.Native
                     return true;
                 }
 
-                if (_data != null)
+                if (data != null)
                 {
-                    var memory = (Memory<byte>)_data.GetValue(inner);
+                    var memory = (Memory<byte>)data.GetValue(inner);
                     if (MemoryMarshal.TryGetArray<byte>(memory, out var fromMemory) && fromMemory.Array != null)
                     {
                         array = fromMemory.Array;

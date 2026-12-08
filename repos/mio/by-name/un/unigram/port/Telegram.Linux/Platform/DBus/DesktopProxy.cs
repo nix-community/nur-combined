@@ -101,6 +101,11 @@ namespace Telegram.Services
         /// </summary>
         public static string Read()
         {
+            if (!OperatingSystem.IsLinux())
+            {
+                return null;
+            }
+
             try
             {
                 var info = new ProcessStartInfo("gsettings")
@@ -300,7 +305,7 @@ namespace Telegram.Services
         /// </summary>
         public static async Task WatchAsync(Action changed)
         {
-            if (_watching || changed == null)
+            if (!OperatingSystem.IsLinux() || _watching || changed == null)
             {
                 return;
             }

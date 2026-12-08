@@ -132,8 +132,6 @@ namespace Telegram.Controls.Messages
 
             StopSettleLinux();
             _manipulatingLinux = true;
-
-            GestureProbe.Log($"swipe started, reply {_reply}, share {_share}");
         }
 
         private void OnManipulationDeltaLinux(object sender, ManipulationDeltaRoutedEventArgs e)
@@ -168,12 +166,10 @@ namespace Telegram.Controls.Messages
             {
                 if (_offsetLinux >= CommitPositionLinux && _reply)
                 {
-                    GestureProbe.Log("swipe committed: reply");
                     _owner.ViewModel.ReplyToMessage(Message);
                 }
                 else if (_offsetLinux <= -CommitPositionLinux && _share)
                 {
-                    GestureProbe.Log("swipe committed: share");
                     _owner.ViewModel.ForwardMessage(Message);
                 }
             }

@@ -7,12 +7,21 @@
 
 using System;
 using System.Globalization;
+using System.Threading.Tasks;
 using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Td.Api;
 
 namespace Telegram.Common
 {
+    public static class GiftOnChainHelper
+    {
+        public static Task DepositAsync(IClientService clientService, INavigationService navigationService, object gift, MessageSender sender)
+        {
+            return Task.CompletedTask;
+        }
+    }
+
     /// <summary>
     /// Display helpers used by the shared gift and wallet surfaces. The Linux head does not carry
     /// the premium wallet popups, so recipient selection and export remain inert here.

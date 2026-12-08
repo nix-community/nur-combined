@@ -93,7 +93,7 @@ namespace Telegram.Views
             var horizontal = point.Properties.IsHorizontalMouseWheel
                 || e.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift);
 
-            var scroll = FindScrollable(e.OriginalSource as DependencyObject, horizontal);
+            var scroll = FindScrollable(e.OriginalSource as DependencyObject, horizontal, delta);
 
             if (scroll == null)
             {
@@ -124,9 +124,6 @@ namespace Telegram.Views
 
         private static int _scrolled;
 
-        /// <summary>How many notches this has turned into a scroll. Read by the pointer harness.</summary>
-        public static int Scrolled => _scrolled;
-
         private static void ChangeView(ScrollViewer scroll, double? horizontal, double? vertical)
         {
             // disableAnimation: an animated ChangeView per notch queues one animation per detent
@@ -140,12 +137,14 @@ namespace Telegram.Views
         /// scrolling page behave: the inner one takes the wheel until it reaches its end, and then
         /// -- because it no longer has anywhere to go -- the page does.
         /// </summary>
-        private static ScrollViewer FindScrollable(DependencyObject source, bool horizontal)
+        private static ScrollViewer FindScrollable(DependencyObject source, bool horizontal, int delta)
         {
             if (source == null)
             {
                 return null;
             }
+
+            const double epsilon = 0.5;
 
             foreach (var ancestor in source.AncestorsAndSelf())
             {
@@ -166,12 +165,24 @@ namespace Telegram.Views
                 {
                     if (scroll.HorizontalScrollMode != ScrollMode.Disabled && scroll.ScrollableWidth > 0)
                     {
-                        return scroll;
+                        var canMove = delta > 0
+                            ? scroll.HorizontalOffset > epsilon
+                            : scroll.HorizontalOffset < scroll.ScrollableWidth - epsilon;
+                        if (canMove)
+                        {
+                            return scroll;
+                        }
                     }
                 }
                 else if (scroll.VerticalScrollMode != ScrollMode.Disabled && scroll.ScrollableHeight > 0)
                 {
-                    return scroll;
+                    var canMove = delta > 0
+                        ? scroll.VerticalOffset > epsilon
+                        : scroll.VerticalOffset < scroll.ScrollableHeight - epsilon;
+                    if (canMove)
+                    {
+                        return scroll;
+                    }
                 }
             }
 

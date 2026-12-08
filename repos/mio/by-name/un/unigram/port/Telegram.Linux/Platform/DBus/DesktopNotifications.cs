@@ -489,31 +489,6 @@ namespace Telegram.Services
             writer.WriteArray(image.Pixels);
         }
 
-        /// <summary>
-        /// The server id of the banner behind that key, if there is one. Diagnostics only
-        /// (UNIGRAM_NOTIFY_TEST): the id is what tells apart a banner that was updated from one
-        /// that was piled on top, and it is not observable anywhere else — GNOME lets nobody
-        /// screenshot it and the compositor draws it outside our window.
-        /// </summary>
-        internal bool TryGetId(string key, out uint id)
-        {
-            lock (_byKey)
-            {
-                return _byKey.TryGetValue(key, out id);
-            }
-        }
-
-        /// <summary>
-        /// Plays back an action as if the server had sent <c>ActionInvoked</c>. Diagnostics only
-        /// (UNIGRAM_NOTIFY_TEST): the match rule of that signal names the server as sender, so the
-        /// bus drops a faked one from any other connection and the only other way to walk this path
-        /// is a human clicking the banner.
-        /// </summary>
-        internal void ReplayAction(uint id, string action, string text)
-        {
-            OnActionInvoked(id, action, text);
-        }
-
         /// <summary>Closes the notification of that key, if it is still up.</summary>
         public async Task CloseAsync(string key)
         {

@@ -224,9 +224,6 @@ namespace Telegram.Controls
 
             ConfigureElements();
             ApplyProgressLinux(0);
-
-            GestureProbe.Log($"carousel started, viewport {GestureProbe.F(ActualSize.X)} wide, "
-                + $"prev {_canGoPrev}, next {_canGoNext}");
         }
 
         private void OnManipulationDeltaLinux(object sender, ManipulationDeltaRoutedEventArgs e)
@@ -248,14 +245,9 @@ namespace Telegram.Controls
                 return;
             }
 
-            // Cumulative, not the running sum of the deltas: PORTING.md §6 notes that PointerMoved
-            // arrives twice per move on X11, and a hand-accumulated delta would count double. The
-            // recognizer's Cumulative is computed from the pointer positions, so it is immune.
+            // Cumulative, not the running sum of the deltas: PointerMoved can arrive twice per
+            // move on X11, and a hand-accumulated delta would double-count.
             ApplyProgressLinux(ClampProgressLinux((float)(-e.Cumulative.Translation.X / width)));
-
-            GestureProbe.Log($"carousel delta cumulative {GestureProbe.F(e.Cumulative.Translation.X)} px "
-                + $"-> progress {GestureProbe.F(_progress)}, current image at x "
-                + $"{GestureProbe.F(GetTranslationLinux(1))}");
 
             // Deliberately not Handled: ZoomViewer is listening to this very event as it bubbles.
         }
@@ -277,18 +269,6 @@ namespace Telegram.Controls
             }
 
             var direction = DecideLinux(e.Cumulative.Translation.X, e.Velocities.Linear.X, width, _canGoPrev, _canGoNext);
-
-            if (GestureProbe.Enabled)
-            {
-                var cumulative = e.Cumulative.Translation.X;
-                var velocity = e.Velocities.Linear.X;
-                var projected = cumulative + velocity * FlickProjectionMilliseconds;
-
-                GestureProbe.Log($"carousel released: drag {GestureProbe.F(cumulative)} px, "
-                    + $"velocity {GestureProbe.F(velocity)} px/ms, "
-                    + $"projected progress {GestureProbe.F(-projected / width)} "
-                    + $"against threshold {GestureProbe.F(CommitThreshold)} => {direction}");
-            }
 
             CommitLinux(direction);
         }

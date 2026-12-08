@@ -78,17 +78,16 @@ namespace Telegram.Native
             // Td/Client.cs imports "tdjson.dll" verbatim, from the Windows sources.
             ["tdjson.dll"] = ("TDJSON_PATH", _macOS
                 ? new[] { "libtdjson.dylib" }
-                : new[] { "libtdjson.so", "libtdjson.so.1.8.67" }),
+                : new[] { "libtdjson.so" }),
             [UnigramNative] = ("UNIGRAM_NATIVE_PATH", _macOS
                 ? new[] { "libunigram-native.dylib" }
                 : new[] { "libunigram-native.so" }),
             [UnigramCalls] = ("UNIGRAM_CALLS_PATH", _macOS
                 ? new[] { "libunigram-calls.dylib" }
                 : new[] { "libunigram-calls.so" }),
-            // Only soname 2 is listed on purpose: libmpv.so.1 is a different, incompatible ABI and
-            // loading it would fail much later and much less clearly than not loading it at all.
+            // Only soname 2 is listed on purpose: libmpv 1 is an incompatible ABI.
             [Mpv] = ("MPV_PATH", _macOS
-                ? new[] { "libmpv.dylib" }
+                ? new[] { "libmpv.2.dylib", "libmpv.dylib" }
                 : new[] { "libmpv.so.2" }),
             // Both sonames are listed unlike libmpv's, because here they are the same ABI: the
             // .so.0 is what a runtime install ships and the bare .so only exists with the -dev

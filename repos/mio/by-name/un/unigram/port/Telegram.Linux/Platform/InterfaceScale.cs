@@ -101,6 +101,11 @@ namespace Telegram.Common
         /// </summary>
         public static void Bootstrap(int percent)
         {
+            if (!OperatingSystem.IsLinux())
+            {
+                return;
+            }
+
             // Read first: DisplayScale honours the same variable, and once it is set it would
             // answer with our own number instead of the desktop's.
             var system = SystemScale;

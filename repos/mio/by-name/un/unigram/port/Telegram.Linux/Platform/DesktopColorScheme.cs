@@ -191,6 +191,11 @@ namespace Telegram.Common
                     return FromWord(forced);
                 }
 
+                if (!OperatingSystem.IsLinux())
+                {
+                    return DesktopTheme.Unknown;
+                }
+
                 var portal = ReadPortal();
                 if (portal != DesktopTheme.Unknown)
                 {
