@@ -1,4 +1,3 @@
-# Gaze page for the KDE Plasma System Settings (`integrations/kde/kcm`).
 {
   gaze,
   lib,

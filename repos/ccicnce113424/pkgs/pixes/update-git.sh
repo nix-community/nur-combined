@@ -7,7 +7,7 @@ package_name="pixes-git"
 
 parse_args "$@"
 setup_paths
-# pixes-git 的 package_dir 是 git 子目录
+# pixes-git's package_dir is the git subdirectory
 package_dir=$SCRIPT_DIR/git
 src_info=$package_dir/src-info.json
 pubspec_lock_json=$package_dir/pubspec.lock.json

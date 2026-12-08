@@ -64,8 +64,8 @@ let
     terminal = false;
   };
 
-  # Upstream switched the Linux runtime from WebKitGTK to CEF, so the app now
-  # links `libcef` through `tauri-runtime-cef` instead of `wry`/WebKitGTK.
+  # Upstream's Linux runtime is CEF, so the app links `libcef` through
+  # `tauri-runtime-cef` instead of `wry`/WebKitGTK.
   #
   # CEF derives its resource directory (`*.pak`, `icudtl.dat`, `locales/`) from
   # the path the loader mapped `libcef.so` from, so the archive's
@@ -90,7 +90,7 @@ let
           mv Resources/*.pak Resources/icudtl.dat $out/lib/
           mv CMakeLists.txt cmake include libcef_dll CREDITS.html $out/lib/
           rm -rf Release Resources
-          # Upstream only ships the locale CEF actually loads.
+          # Keep only the locale CEF loads
           find $out/lib/locales -type f ! -name 'en-US.pak' -delete
           printf '%s\n' '{"type":"minimal","name":"${cefInfo.archiveName}","sha1":"${cefInfo.archiveSha1}"}' >$out/lib/archive.json
         '';
@@ -164,10 +164,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   desktopItems = [ desktopItem ];
 
   postPatch = ''
-    # remove updater
     rm -rf updater
 
-    # disable auto-updater
     yq -iPo=json '
       .bundle.resources = (.bundle.resources | map(select(. != "updater*")))
     ' src-tauri/tauri.conf.json
@@ -180,10 +178,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
       del(.bundle.linux.rpm.files)
     ' src-tauri/tauri.linux.conf.json
 
-    # link shelter injection
     ln -s ${shelter}/shelter.js src-tauri/injection/shelter.js
 
-    # link html/frontend data
     ln -s "$(pwd)/src" src-tauri/html
   '';
 
@@ -209,8 +205,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     rm -rf "$out/share/applications"
   '';
 
-  # error: failed to run custom build command for `Dorion v6.5.3 (/build/source/src-tauri)`
-  # Permission denied (os error 13)
+  # The custom build command fails with "Permission denied (os error 13)"
   doCheck = false;
 
   passthru.updateScript = [ ./update.sh ];

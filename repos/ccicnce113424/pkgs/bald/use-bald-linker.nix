@@ -6,7 +6,7 @@
 # A stdenv adapter that makes the cc wrapper use bald as the linker.
 #
 # Clang has no built-in knowledge of bald, but supports an arbitrary linker
-# path via --ld-path.  GCC has no path-valued -fuse-ld, so point -B at a
+# path via --ld-path. GCC has no path-valued -fuse-ld, so point -B at a
 # directory whose `ld` is bald instead.
 stdenv:
 let
@@ -19,7 +19,7 @@ let
     stdenv: (makeDerivationFile stdenv).mkDerivation;
 
   # The bald wrapper exposes `ld.bfd`, the documented GNU-ld-mode entry
-  # point.  Unlike the default ELF LLD flavor, GNU mode honours the driver's
+  # point. Unlike the default ELF LLD flavor, GNU mode honours the driver's
   # `-plugin` for LLVMgold/liblto_plugin LTO links.
   flags =
     if stdenv.cc.isClang then

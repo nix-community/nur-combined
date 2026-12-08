@@ -12,7 +12,6 @@ let
 in
 runCommand "${pname}-${gaze.version}"
   {
-    # The extension ships files from the daemon's source tree and follows its version.
     inherit (gaze) src;
 
     nativeBuildInputs = [
@@ -40,7 +39,6 @@ runCommand "${pname}-${gaze.version}"
     install -Dm644 "$src/packaging/config/org.gnome.shell.extensions.gaze.gschema.xml" -t "$extension/schemas"
     glib-compile-schemas --strict "$extension/schemas"
 
-    # Shell translations come from the extension's own catalogs.
     bash "$src/scripts/build-locales.sh" "$src/integrations/gnome-shell/po" "$extension/locale"
 
     # The GNOME session puts $out/share/gsettings-schemas/$name on

@@ -130,7 +130,6 @@ stdenv.mkDerivation (finalAttrs: {
     substituteInPlace node_modules/@electron-forge/core-utils/dist/electron-version.js \
       --replace-fail "return version" "return '${electron.version}'"
 
-    # create the electron archive to be used by electron-packager
     cp -r ${electron.dist} electron-dist
     chmod -R u+w electron-dist
 
@@ -163,7 +162,6 @@ stdenv.mkDerivation (finalAttrs: {
       install -D assets/icon_''${_icons}.png $out/share/icons/hicolor/''${_icons}x''${_icons}/apps/open-orpheus.png
     done
 
-    # remove references to nodejs
     find out/*/resources{,.pak} -type f -exec remove-references-to -t ${nodejs} '{}' \;
 
     _sharedir=$out/share/open-orpheus

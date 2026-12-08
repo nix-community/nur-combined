@@ -20,7 +20,6 @@ let
     import flake-compat {
       src = ./.;
       copySourceTreeToStore = false;
-      # useBuiltinsFetchTree = true;
     }
   );
 in

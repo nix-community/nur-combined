@@ -1,5 +1,3 @@
-# NixOS module for Gaze: the `gazed` daemon, its D-Bus and polkit policies, the
-# PAM integration, and the desktop integrations that come as separate packages.
 {
   config,
   lib,

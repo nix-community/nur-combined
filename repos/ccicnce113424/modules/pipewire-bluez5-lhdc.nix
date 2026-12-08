@@ -8,22 +8,9 @@
 let
   cfg = config.services.pipewire-bluez5-lhdc;
 
-  # Register the LHDC v5 capable bluez5 SPA plugins with WirePlumber, the way
-  # the AUR `wireplumber-lhdc-config` package does:
-  #
-  #   [Service]
-  #   Environment=SPA_PLUGIN_DIR=<lhdc plugins>:/usr/lib/spa-0.2
-  #
-  # The order matters: PipeWire walks the `:`-separated SPA_PLUGIN_DIR and uses
-  # the first `bluez5/libspa-bluez5.so` it finds, and that library resolves its
-  # codec plugins (`bluez5/libspa-codec-bluez5-*.so`, LHDC v5 included) through
-  # the same list, so this package's bluez5 plugins have to come first and stay
-  # together.
-  #
-  # WirePlumber is the process that loads them: it enumerates Bluetooth devices
-  # in its own context (`SpaDevice("api.bluez5.enum.dbus")`) and creates their
-  # nodes with `LocalNode("adapter")`, i.e. through PipeWire's client-node
-  # module, so the PipeWire daemon keeps using its own bluez5 plugins.
+  # WirePlumber loads the bluez5 plugins, so this package's directory must come
+  # first: the first `bluez5/libspa-bluez5.so` on SPA_PLUGIN_DIR resolves its
+  # codec plugins (`bluez5/libspa-codec-bluez5-*.so`) through the same list.
   spaPluginDir = lib.concatStringsSep ":" [
     "${cfg.package}/lib/spa-0.2"
     "${config.services.pipewire.package}/lib/spa-0.2"

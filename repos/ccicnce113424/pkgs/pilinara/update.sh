@@ -19,15 +19,15 @@ info_json=$(nix-prefetch-git --quiet --url "https://github.com/$owner/$repo" --r
 rev=$(jq -r .rev <<<"$info_json")
 date_iso=$(jq -r .date <<<"$info_json")
 
-# 将 ISO8601 时间转换为时间戳，失败则回退为 0，避免 --argjson 报错
+# Fall back to 0 so --argjson always gets a number
 if [[ -n $date_iso ]] && time_val=$(date -d "$date_iso" +%s 2>/dev/null); then
 	:
 else
 	time_val=0
 fi
 
-# 认证请求可避开匿名 60 次/小时的限流（CI 里 GITHUB_TOKEN 默认可用）；
-# 未认证时 GitHub 返回 403 且无 Link 头，rev_count 会回退成 1。
+# Authentication avoids GitHub's anonymous 60/hour limit; unauthenticated
+# requests can return 403 without a Link header
 curl_args=()
 if [[ -n ${GITHUB_TOKEN-} ]]; then
 	curl_args+=(-H "Authorization: Bearer $GITHUB_TOKEN")
@@ -36,7 +36,7 @@ rev_count=$(curl -sS "${curl_args[@]}" -D - -o /dev/null "https://api.github.com
 	tr -d '\r' |
 	sed -n 's/^link: .*[\?&]page=\([0-9]\+\)>; rel="last".*/\1/p')
 
-# 如果没有 Link 头，说明只有一页，rev_count 置为 1，仍是合法 JSON 数字
+# No Link header means one page; keep rev_count a valid JSON number
 if [[ -z $rev_count ]]; then
 	rev_count=1
 fi

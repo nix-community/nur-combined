@@ -1,6 +1,6 @@
 # Generate the update-unit list for `_scripts/run-update-scripts.sh`.
 #
-# An unit is either:
+# A unit is either:
 #   - a package with a non-null `passthru.updateScript` (`update` = the update.py record), or
 #   - an nvfetcher source not consumed by any updateScript unit (`update` = null).
 #
@@ -10,7 +10,7 @@
 # `import ../pkgs { }` (the repo's evaluation root is `pkgs/`), so path literals stay
 # real working-tree paths and update scripts can write sidecar files next to themselves.
 #
-# `sources` lists the nvfetcher sources an unit refreshes first; by convention an unit
+# `sources` lists the nvfetcher sources a unit refreshes first; by convention a unit
 # owns the source named after its canonical `attrPath`.
 {
   pkgs ? import <nixpkgs> { },

@@ -18,7 +18,8 @@ stdenv.mkDerivation (final: {
   pname = "shijima-qt";
   version = "0.1.0";
 
-  # https://github.com/NixOS/nixpkgs/issues/195117#issuecomment-1410398050
+  # Rewrite git@ submodule URLs to https so the fetch needs no ssh access
+  # (https://github.com/NixOS/nixpkgs/issues/195117#issuecomment-1410398050)
   src =
     (fetchFromGitHub {
       owner = "pixelomer";

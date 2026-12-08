@@ -57,6 +57,7 @@ flutter.buildFlutterApplication {
   ];
 
   postPatch = ''
+    # Use the system sqlite instead of the hook's downloaded copy
     # https://github.com/simolus3/sqlite3.dart/blob/f39d797adcb9ea9f7903982560d7076b596538f5/sqlite3/doc/hook.md#system-provided-sqlite
     cat <<EOL >> pubspec.yaml
     hooks:

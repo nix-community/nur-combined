@@ -135,7 +135,6 @@ in
         ];
         Environment = "DAE_LOCATION_ASSET=${cfg.assetsPath}";
 
-        # Hardening
         NoNewPrivileges = true;
         CapabilityBoundingSet = [
           "CAP_BPF"

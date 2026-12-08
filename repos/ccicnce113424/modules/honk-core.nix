@@ -80,8 +80,6 @@ let
     )
   ) allFragments;
 
-  # The seed of the entry config: the blocks the web UI edits and the import
-  # that loads config.d/.
   entrySeed = pkgs.writeText "config.dae" ''
     # honk's entry config: the web UI writes its global and routing rules here.
     #

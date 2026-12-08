@@ -10,7 +10,6 @@ let
 in
 runCommand "gaze-cinnamon-extension-${gaze.version}"
   {
-    # The extension ships files from the daemon's source tree and follows its version.
     inherit (gaze) src;
 
     nativeBuildInputs = [ gettext ];

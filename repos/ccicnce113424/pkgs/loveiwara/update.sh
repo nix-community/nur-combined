@@ -13,7 +13,7 @@ check_stale
 
 convert_pubspec_lock "$lock_path"
 
-# 将国内镜像源替换为官方源
+# Rewrite the Chinese mirror to the official registry
 jq 'walk(if . == "https://pub.flutter-io.cn" then "https://pub.dev" else . end)' \
 	"$pubspec_lock_json" >"$pubspec_lock_json.new"
 mv "$pubspec_lock_json.new" "$pubspec_lock_json"
