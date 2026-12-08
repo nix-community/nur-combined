@@ -45,11 +45,11 @@
 stdenv.mkDerivation (finalAttrs: {
   pname = "trae-cn";
   # CDN path uses this build id. The China manifest's app version for it is 3.4.22.
-  version = "2.3.110868";
+  version = "2.3.113839";
 
   src = fetchurl {
     url = "https://lf-cdn.trae.com.cn/obj/trae-com-cn/pkg/app/releases/stable/${finalAttrs.version}/linux/TRAE_CN-linux-x64.deb";
-    hash = "sha256-vsW9bEKt88Y+yQNrSHYb7oN0lOJBQ0J2YoywzB8xrz4=";
+    hash = "sha256-hRGSkKVc6wNcwBuOp+b54lF50Yq6GD49CZ5X+db4/mg=";
   };
 
   nativeBuildInputs = [

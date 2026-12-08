@@ -7,7 +7,7 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "endeavouros-wallpapers";
-  version = "0-unstable-2026-11-26";
+  version = "0-unstable-2026-12-07";
 
   # Default branch of the official EndeavourOS branding repository.
   # endeavouros-branding installs these PNGs, and eos-settings-plasma
@@ -15,8 +15,8 @@ stdenvNoCC.mkDerivation {
   src = fetchFromGitHub {
     owner = "endeavouros-team";
     repo = "Branding";
-    rev = "3466f624ec4a13ccf8d613a087ec73d5b2051f98";
-    hash = "sha256-3r5RT1dpohDpXsiNiUMaO5Bez6XOpt0V9N8clyZfdyc=";
+    rev = "5744992b688d3466a62c918b6d778cf093c781ff";
+    hash = "sha256-LrK5lhcuspzPJKgcV0NP5HrM7/fTeOEdgHID1+5CsCU=";
   };
 
   nativeBuildInputs = [
