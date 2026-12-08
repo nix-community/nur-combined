@@ -1,0 +1,180 @@
+diff --git a/Telegram/Common/CompositionPathParser.cs b/Telegram/Common/CompositionPathParser.cs
+index 7d9e6d3..bb88735 100644
+--- a/Telegram/Common/CompositionPathParser.cs
++++ b/Telegram/Common/CompositionPathParser.cs
+@@ -162,6 +162,12 @@ namespace Telegram.Common
+ 
+         private static CompositionAnimation CreateAnimation(Compositor compositor, CompositionPathGeometry background, ShapeVisual visual, float width)
+         {
++#if LINUX
++            // On Uno Skia, CompositionLinearGradientBrush does not implement SetAnimatableProperty,
++            // so animating Offset on the gradient throws on every rendered frame. Keep the static
++            // outline fill instead.
++            return null;
++#else
+             var transparent = Color.FromArgb(0x00, 0x7A, 0x8A, 0x96);
+             var foregroundColor = Color.FromArgb(0x33, 0x7A, 0x8A, 0x96);
+ 
+@@ -185,6 +191,7 @@ namespace Telegram.Common
+ 
+             gradient.StartAnimation("Offset", animation);
+             return animation;
++#endif
+         }
+ 
+         /// <summary>
+diff --git a/Telegram/Common/VisualUtilities.Skeleton.cs b/Telegram/Common/VisualUtilities.Skeleton.cs
+index 41f435c..7c8c06e 100644
+--- a/Telegram/Common/VisualUtilities.Skeleton.cs
++++ b/Telegram/Common/VisualUtilities.Skeleton.cs
+@@ -94,17 +94,35 @@ namespace Telegram.Common
+             var backgroundShape = compositor.CreateSpriteShape(background);
+             backgroundShape.FillBrush = compositor.CreateColorBrush(sweep);
+ 
++            var visual = compositor.CreateShapeVisual();
++            visual.Clip = compositor.CreateGeometricClip(path);
++            visual.Shapes.Add(backgroundShape);
++            visual.RelativeSizeAdjustment = Vector2.One;
++
++#if LINUX
++            // On Uno Skia, CompositionSpriteShape does not implement SetAnimatableProperty, so
++            // animating Offset on a shape throws on every rendered frame. Sweep a child
++            // SpriteVisual inside the clipped ShapeVisual instead (Visual.Offset is animatable).
++            var foregroundVisual = compositor.CreateSpriteVisual();
++            foregroundVisual.Size = size;
++            foregroundVisual.Brush = gradient;
++            visual.Children.InsertAtTop(foregroundVisual);
++
++            var animation = compositor.CreateVector3KeyFrameAnimation();
++            animation.InsertKeyFrame(0, new Vector3(-size.X, 0, 0));
++            animation.InsertKeyFrame(1, new Vector3(size.X, 0, 0));
++            animation.IterationBehavior = AnimationIterationBehavior.Forever;
++            animation.Duration = TimeSpan.FromSeconds(1);
++
++            foregroundVisual.StartAnimation("Offset", animation);
++#else
+             var foreground = compositor.CreateRectangleGeometry();
+             foreground.Size = size;
+ 
+             var foregroundShape = compositor.CreateSpriteShape(foreground);
+             foregroundShape.FillBrush = gradient;
+ 
+-            var visual = compositor.CreateShapeVisual();
+-            visual.Clip = compositor.CreateGeometricClip(path);
+-            visual.Shapes.Add(backgroundShape);
+             visual.Shapes.Add(foregroundShape);
+-            visual.RelativeSizeAdjustment = Vector2.One;
+ 
+             var animation = compositor.CreateVector2KeyFrameAnimation();
+             animation.InsertKeyFrame(0, new Vector2(-size.X, 0));
+@@ -113,6 +131,7 @@ namespace Telegram.Common
+             animation.Duration = TimeSpan.FromSeconds(1);
+ 
+             foregroundShape.StartAnimation("Offset", animation);
++#endif
+ 
+             ElementCompositionPreview.SetElementChildVisual(element, visual);
+         }
+@@ -139,10 +158,20 @@ namespace Telegram.Common
+ 
+         private static void StopSkeleton(ShapeVisual visual)
+         {
++#if LINUX
++            if (visual != null)
++            {
++                foreach (var child in visual.Children)
++                {
++                    child.StopAnimation("Offset");
++                }
++            }
++#else
+             if (visual?.Shapes.Count > 1)
+             {
+                 visual.Shapes[1].StopAnimation("Offset");
+             }
++#endif
+         }
+ 
+         // The geometries above are handed to CreateGroup, which keeps them, and the
+diff --git a/Telegram/Controls/ProgressBarRing.cs b/Telegram/Controls/ProgressBarRing.cs
+index 0316aa3..be0a761 100644
+--- a/Telegram/Controls/ProgressBarRing.cs
++++ b/Telegram/Controls/ProgressBarRing.cs
+@@ -201,7 +201,7 @@ namespace Telegram.Controls
+         {
+             if (_spinning)
+             {
+-                _visual.StartAnimation("RotationAngleInDegrees", _foreverAnimation);
++                _visual.StartAnimation(RotationProperty, _foreverAnimation);
+             }
+         }
+ 
+@@ -209,20 +209,20 @@ namespace Telegram.Controls
+         {
+             if (_spinning)
+             {
+-                _visual.StopAnimation("RotationAngleInDegrees");
++                _visual.StopAnimation(RotationProperty);
+             }
+         }
+ 
+         private void StartSpinning()
+         {
+             _spinning = true;
+-            _visual.StartAnimation("RotationAngleInDegrees", _foreverAnimation ??= CreateSpinAnimation());
++            _visual.StartAnimation(RotationProperty, _foreverAnimation ??= CreateSpinAnimation());
+         }
+ 
+         private void StopSpinning()
+         {
+             _spinning = false;
+-            _visual.StopAnimation("RotationAngleInDegrees");
++            _visual.StopAnimation(RotationProperty);
+         }
+ 
+         private ScalarKeyFrameAnimation CreateSpinAnimation()
+@@ -231,8 +231,8 @@ namespace Telegram.Controls
+             var easing = _linearEasing ??= compositor.CreateLinearEasingFunction();
+ 
+             var forever = compositor.CreateScalarKeyFrameAnimation();
+-            forever.InsertKeyFrame(0, 220, easing);
+-            forever.InsertKeyFrame(1, 580, easing);
++            forever.InsertKeyFrame(0, 220 * RotationUnit, easing);
++            forever.InsertKeyFrame(1, 580 * RotationUnit, easing);
+             forever.IterationBehavior = AnimationIterationBehavior.Forever;
+             forever.Duration = TimeSpan.FromSeconds(3);
+ 
+@@ -350,7 +350,14 @@ namespace Telegram.Controls
+         {
+             // Off the tree there is nobody to watch the transition, and a recycled row keeps
+             // receiving file updates - land on the target and skip the compositor work.
++#if LINUX
++            // On Uno Skia, CompositionScopedBatch.Completed never fires, so completing a download
++            // via a scoped batch would leave the ring spinning forever. Apply the final trim and
++            // complete synchronously.
++            if (!IsConnected || completing)
++#else
+             if (!IsConnected)
++#endif
+             {
+                 ApplyTrim(start, end);
+ 
+diff --git a/Telegram/Controls/StoryProgressBarRing.cs b/Telegram/Controls/StoryProgressBarRing.cs
+index 6ca0d5e..1212432 100644
+--- a/Telegram/Controls/StoryProgressBarRing.cs
++++ b/Telegram/Controls/StoryProgressBarRing.cs
+@@ -27,12 +27,14 @@ namespace Telegram.Controls
+             stroke.EndPoint = new Vector2(0, visual.Size.Y);
+             stroke.CenterPoint = new Vector2(visual.CenterPoint.X, visual.CenterPoint.Y);
+ 
++#if !LINUX
+             // The whole visual spins, so the brush is turned back by as much and the gradient keeps
+             // running downwards.
+             var upright = compositor.CreateExpressionAnimation("-Visual.RotationAngleInDegrees");
+             upright.SetReferenceParameter("Visual", visual);
+ 
+             stroke.StartAnimation("RotationAngleInDegrees", upright);
++#endif
+             return stroke;
+         }
+     }

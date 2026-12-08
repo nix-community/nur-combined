@@ -104,6 +104,7 @@ buildDotnetModule (finalAttrs: {
     ./port/qr-code-rendering.patch
     ./port/navigation-transitions.patch
     ./port/uno-layout-and-expressions.patch
+    ./port/composition-animation-fixes.patch
   ];
 
   postPatch = ''

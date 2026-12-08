@@ -383,7 +383,6 @@ stdenv.mkDerivation {
     ];
     sourceProvenance = [
       lib.sourceTypes.fromSource
-      lib.sourceTypes.binaryNativeCode
     ];
   };
 }
