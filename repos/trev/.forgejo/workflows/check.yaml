@@ -79,14 +79,44 @@ jobs:
   fix:
     # zizmor: ignore[excessive-permissions]
     needs: check
+    # forgejo evaluates this `if` on the server, where needs.check.result only
+    # holds the status of whichever matrix job it read last, so a failure in
+    # another job is missed. run after every check instead, and read each
+    # matrix job's commit status to decide whether pi should run
     if: >-
       always() &&
       github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (needs.check.result == 'failure' || needs.check.result == 'cancelled')
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-26.04
     steps:
+      - id: checks
+        name: Find failed checks
+        env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          # the combined status holds the latest status of each context;
+          # forgejo reports cancelled jobs as failures
+          statuses=$(
+            curl -sSf -H "Authorization: token ${TOKEN}" \
+              "${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}/commits/${SHA}/status?limit=50" |
+              jq -r '(.statuses // [])[] | select(.context | test("^checks / check \\(.*\\) \\(pull_request\\)$")) | "\(.status) \(.context)"'
+          )
+          echo "${statuses}"
+
+          if [[ -z "${statuses}" ]]; then
+            echo "::error::found no check statuses for ${SHA}"
+            exit 1
+          elif grep -qE '^(failure|error) ' <<< "${statuses}"; then
+            echo "failed=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "failed=false" >> "${GITHUB_OUTPUT}"
+          fi
+
       - name: Initialize
+        if: steps.checks.outputs.failed == 'true'
         uses: spotdemo4/nix-init@09a624b635f8ee545144558337949ada5dee8bc4 # v1.84.0
         with:
           github_token: ${{ secrets.GH_TOKEN }}
@@ -95,6 +125,7 @@ jobs:
           fetch_depth: 0
 
       - name: Run pi
+        if: steps.checks.outputs.failed == 'true'
         uses: trev-zip/pi-action@dd0fdfa2ec2fe32e178882ccc1c42b3ef08c331e # v0.6.1
         with:
           token: ${{ secrets.PI_TOKEN }}
