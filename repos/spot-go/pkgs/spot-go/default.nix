@@ -9,22 +9,22 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "1j2brya2zdafb9jg9kaalr79dyarzc3vf62j85qx58qrn0krgyw7";
-    armv7l-linux = "11x5dyy7z0jjcrw6rw3gwcb69xckff11f2mvf7ysa0fj1xqqwcfk";
-    aarch64-linux = "01n9lwq63jqa04s2qvl2rxaf2lw445shksk1p0ym0cncydzvbmi1";
-    aarch64-darwin = "0fhj1hhqn4a4cwiwyplaj6xvvgsanyqx649nm92qp586a7wanriw";
+    x86_64-linux = "02m5534ab26zbsyq8yyn8dk7rpz4h4s1k7mwp5q8k8cl98jc2cv3";
+    armv7l-linux = "18by2vhhjhwd396g4m0l3gx9zyzxvqyzgh9b4cy9q2cmyw0mwy9v";
+    aarch64-linux = "1n1g7c7hgrrp3ljnwvwyv9biia5w2vk5zkkdixxn3148r8zvykl9";
+    aarch64-darwin = "122b0i6895dnmjqni3cgvnd44110cr74rl34n2knkbim4b6w5489";
   };
 
   urlMap = {
-    x86_64-linux = "https://github.com/spot-go/spot-go/releases/download/v0.6.0/spot-go_linux_amd64.tar.gz";
-    armv7l-linux = "https://github.com/spot-go/spot-go/releases/download/v0.6.0/spot-go_linux_armv7.tar.gz";
-    aarch64-linux = "https://github.com/spot-go/spot-go/releases/download/v0.6.0/spot-go_linux_arm64.tar.gz";
-    aarch64-darwin = "https://github.com/spot-go/spot-go/releases/download/v0.6.0/spot-go_darwin_arm64.tar.gz";
+    x86_64-linux = "https://github.com/spot-go/spot-go/releases/download/v0.7.0/spot-go_linux_amd64.tar.gz";
+    armv7l-linux = "https://github.com/spot-go/spot-go/releases/download/v0.7.0/spot-go_linux_armv7.tar.gz";
+    aarch64-linux = "https://github.com/spot-go/spot-go/releases/download/v0.7.0/spot-go_linux_arm64.tar.gz";
+    aarch64-darwin = "https://github.com/spot-go/spot-go/releases/download/v0.7.0/spot-go_darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "spot-go";
-  version = "0.6.0";
+  version = "0.7.0";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
