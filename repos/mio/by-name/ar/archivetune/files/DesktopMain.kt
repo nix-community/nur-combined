@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -332,157 +333,166 @@ fun main() {
                         fontPreference = fontPreference,
                         customFontUri = customFontUri,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .onKeyEvent { keyEvent ->
-                                    handleDesktopKeyEvent(
-                                        keyEvent = keyEvent,
-                                        isSearchActive = isSearchActive,
-                                        onOpenSearch = { isSearchActive = true },
-                                        onCloseSearch = { isSearchActive = false },
-                                        playerConnection = playerConnection,
-                                        navController = navController,
-                                        bottomSheetPageState = bottomSheetPageState,
-                                        menuState = menuState,
-                                        playerBottomSheetState = playerBottomSheetState,
-                                        lastVolume = { lastVolume },
-                                        setLastVolume = { lastVolume = it },
-                                    )
-                                },
+                        val rootBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
+                        LaunchedEffect(rootBackground) {
+                            window.background = java.awt.Color(rootBackground.toArgb())
+                        }
+                        Surface(
+                            modifier = Modifier.fillMaxSize(),
+                            color = rootBackground,
                         ) {
-                            NavHost(
-                                navController = navController,
-                                startDestination = Screens.Home.route,
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                navigationBuilder(
-                                    navController = navController,
-                                    scrollBehavior = homeScrollBehavior,
-                                    homeViewModel = homeViewModel,
-                                    latestVersionName = { "" },
-                                    libraryScrollBehavior = libraryScrollBehavior,
-                                )
-                                composable("explore") { ExploreScreen(navController) }
-                            }
-
-                            BottomSheetPlayer(
-                                state = playerBottomSheetState,
-                                navController = navController,
-                                hazeState = remember { HazeState() },
-                                pureBlack = pureBlack,
-                            )
-
-                            if (playerBottomSheetState.progress > 0.05f && !isSearchActive) {
-                                val returnAlpha = ((playerBottomSheetState.progress - 0.05f) / 0.95f).coerceIn(0f, 1f)
-                                FilledTonalIconButton(
-                                    onClick = { playerBottomSheetState.collapseSoft() },
-                                    enabled = playerBottomSheetState.progress >= 0.5f,
-                                    modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .padding(top = 16.dp, start = 16.dp)
-                                        .graphicsLayer { alpha = returnAlpha }
-                                        .zIndex(20f),
-                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                        containerColor = (if (pureBlack) Color(0xFF1E1E1E) else MaterialTheme.colorScheme.surfaceContainerHigh).copy(alpha = 0.85f),
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Return to main screen")
-                                }
-                            }
-
-                            val navSlideOffset = navBarHeight * playerBottomSheetState.progress.coerceIn(0f, 1f)
-                            NavigationBar(
+                            Box(
                                 modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .offset { IntOffset(0, navSlideOffset.roundToPx()) },
-                            ) {
-                                DesktopNavTabs.forEachIndexed { index, tab ->
-                                    NavigationBarItem(
-                                        icon = tab.icon,
-                                        label = { Text(tab.label) },
-                                        selected = selectedItem == index,
-                                        onClick = {
-                                            if (currentRoute != tab.route) {
-                                                navController.navigate(tab.route) {
-                                                    popUpTo(Screens.Home.route) { saveState = true }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            } else if (tab.route == Screens.Search.route) {
-                                                isSearchActive = true
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-
-                            if (isSearchActive) {
-                                Surface(
-                                    modifier = Modifier.fillMaxSize().zIndex(5f),
-                                    color = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
-                                ) {
-                                    Column(modifier = Modifier.fillMaxSize()) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            IconButton(onClick = { isSearchActive = false }) {
-                                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                                            }
-                                            OutlinedTextField(
-                                                value = searchQuery,
-                                                onValueChange = { searchQuery = it },
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .padding(horizontal = 8.dp)
-                                                    .focusRequester(searchFocusRequester)
-                                                    .onKeyEvent { keyEvent ->
-                                                        if (keyEvent.type == KeyEventType.KeyDown &&
-                                                            (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter) &&
-                                                            searchQuery.isNotBlank()
-                                                        ) {
-                                                            submitSearch(searchQuery)
-                                                            true
-                                                        } else false
-                                                    },
-                                                placeholder = { Text("Search songs, albums, artists...") },
-                                                singleLine = true,
-                                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                                keyboardActions = KeyboardActions(onSearch = { submitSearch(searchQuery) }),
-                                                trailingIcon = {
-                                                    if (searchQuery.isNotEmpty()) {
-                                                        IconButton(onClick = { searchQuery = "" }) {
-                                                            Icon(Icons.Filled.Clear, contentDescription = "Clear")
-                                                        }
-                                                    }
-                                                },
-                                            )
-                                            Button(onClick = { submitSearch(searchQuery) }) {
-                                                Text("Search")
-                                            }
-                                        }
-                                        OnlineSearchScreen(
-                                            query = searchQuery,
-                                            onQueryChange = { searchQuery = it.text },
+                                    .fillMaxSize()
+                                    .onKeyEvent { keyEvent ->
+                                        handleDesktopKeyEvent(
+                                            keyEvent = keyEvent,
+                                            isSearchActive = isSearchActive,
+                                            onOpenSearch = { isSearchActive = true },
+                                            onCloseSearch = { isSearchActive = false },
+                                            playerConnection = playerConnection,
                                             navController = navController,
-                                            onSearch = ::submitSearch,
-                                            onDismiss = { isSearchActive = false },
-                                            pureBlack = pureBlack,
+                                            bottomSheetPageState = bottomSheetPageState,
+                                            menuState = menuState,
+                                            playerBottomSheetState = playerBottomSheetState,
+                                            lastVolume = { lastVolume },
+                                            setLastVolume = { lastVolume = it },
+                                        )
+                                    },
+                            ) {
+                                NavHost(
+                                    navController = navController,
+                                    startDestination = Screens.Home.route,
+                                    modifier = Modifier.fillMaxSize(),
+                                ) {
+                                    navigationBuilder(
+                                        navController = navController,
+                                        scrollBehavior = homeScrollBehavior,
+                                        homeViewModel = homeViewModel,
+                                        latestVersionName = { "" },
+                                        libraryScrollBehavior = libraryScrollBehavior,
+                                    )
+                                    composable("explore") { ExploreScreen(navController) }
+                                }
+
+                                BottomSheetPlayer(
+                                    state = playerBottomSheetState,
+                                    navController = navController,
+                                    hazeState = remember { HazeState() },
+                                    pureBlack = pureBlack,
+                                )
+
+                                if (playerBottomSheetState.progress > 0.05f && !isSearchActive) {
+                                    val returnAlpha = ((playerBottomSheetState.progress - 0.05f) / 0.95f).coerceIn(0f, 1f)
+                                    FilledTonalIconButton(
+                                        onClick = { playerBottomSheetState.collapseSoft() },
+                                        enabled = playerBottomSheetState.progress >= 0.5f,
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(top = 16.dp, start = 16.dp)
+                                            .graphicsLayer { alpha = returnAlpha }
+                                            .zIndex(20f),
+                                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                            containerColor = (if (pureBlack) Color(0xFF1E1E1E) else MaterialTheme.colorScheme.surfaceContainerHigh).copy(alpha = 0.85f),
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                        ),
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Return to main screen")
+                                    }
+                                }
+
+                                val navSlideOffset = navBarHeight * playerBottomSheetState.progress.coerceIn(0f, 1f)
+                                NavigationBar(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .offset { IntOffset(0, navSlideOffset.roundToPx()) },
+                                ) {
+                                    DesktopNavTabs.forEachIndexed { index, tab ->
+                                        NavigationBarItem(
+                                            icon = tab.icon,
+                                            label = { Text(tab.label) },
+                                            selected = selectedItem == index,
+                                            onClick = {
+                                                if (currentRoute != tab.route) {
+                                                    navController.navigate(tab.route) {
+                                                        popUpTo(Screens.Home.route) { saveState = true }
+                                                        launchSingleTop = true
+                                                        restoreState = true
+                                                    }
+                                                } else if (tab.route == Screens.Search.route) {
+                                                    isSearchActive = true
+                                                }
+                                            },
                                         )
                                     }
                                 }
-                            }
 
-                            BottomSheetMenu(
-                                state = menuState,
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
-                            BottomSheetPage(
-                                state = bottomSheetPageState,
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
+                                if (isSearchActive) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxSize().zIndex(5f),
+                                        color = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
+                                    ) {
+                                        Column(modifier = Modifier.fillMaxSize()) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                IconButton(onClick = { isSearchActive = false }) {
+                                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                                }
+                                                OutlinedTextField(
+                                                    value = searchQuery,
+                                                    onValueChange = { searchQuery = it },
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .padding(horizontal = 8.dp)
+                                                        .focusRequester(searchFocusRequester)
+                                                        .onKeyEvent { keyEvent ->
+                                                            if (keyEvent.type == KeyEventType.KeyDown &&
+                                                                (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter) &&
+                                                                searchQuery.isNotBlank()
+                                                            ) {
+                                                                submitSearch(searchQuery)
+                                                                true
+                                                            } else false
+                                                        },
+                                                    placeholder = { Text("Search songs, albums, artists...") },
+                                                    singleLine = true,
+                                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                                    keyboardActions = KeyboardActions(onSearch = { submitSearch(searchQuery) }),
+                                                    trailingIcon = {
+                                                        if (searchQuery.isNotEmpty()) {
+                                                            IconButton(onClick = { searchQuery = "" }) {
+                                                                Icon(Icons.Filled.Clear, contentDescription = "Clear")
+                                                            }
+                                                        }
+                                                    },
+                                                )
+                                                Button(onClick = { submitSearch(searchQuery) }) {
+                                                    Text("Search")
+                                                }
+                                            }
+                                            OnlineSearchScreen(
+                                                query = searchQuery,
+                                                onQueryChange = { searchQuery = it.text },
+                                                navController = navController,
+                                                onSearch = ::submitSearch,
+                                                onDismiss = { isSearchActive = false },
+                                                pureBlack = pureBlack,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                BottomSheetMenu(
+                                    state = menuState,
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                )
+                                BottomSheetPage(
+                                    state = bottomSheetPageState,
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                )
+                            }
                         }
                     }
                 }
