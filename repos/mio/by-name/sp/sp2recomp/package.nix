@@ -5,7 +5,6 @@
   curl,
   fetchFromGitHub,
   fetchurl,
-  fetchzip,
   file,
   gnused,
   jq,
@@ -39,8 +38,6 @@ let
   buildIsDarwin = stdenv.buildPlatform.isDarwin;
   buildIsLinux = stdenv.buildPlatform.isLinux;
   platformFile = if buildIsDarwin then "platform_mac.cpp" else "platform_linux.cpp";
-  llvmMingwVersion = 20261202;
-  llvmMingwDarwinHash = "sha256-2JdwyAmtJ05nohOCjPPXhg8dSCwjjmCIZSXYLhE0eA0=";
   releaseArchive = fetchurl {
     url = "https://github.com/bangmcpe3321/sp2recomp/releases/download/v${version}/sp2recomp-v${version}-Windows-x64.zip";
     hash = "sha256-fefnxFZ60p6WfVy1pfOqMXdAj/KaRDO/XLiy9bQzs7k=";
@@ -59,23 +56,6 @@ let
     tag = "v${version}";
     hash = "sha256-/xyCZ1CpIdE9NhSb2kq596W90JHZnk5YN97hPwuErw4=";
   };
-
-  llvmMingw =
-    assert lib.assertMsg (
-      stdenv.buildPlatform.isDarwin || stdenv.buildPlatform.system == "x86_64-linux"
-    ) "sp2recomp supports x86_64 Linux and Darwin builders";
-    fetchzip {
-      url =
-        if stdenv.buildPlatform.isDarwin then
-          "https://github.com/mstorsjo/llvm-mingw/releases/download/${toString llvmMingwVersion}/llvm-mingw-${toString llvmMingwVersion}-ucrt-macos-universal.tar.xz"
-        else
-          "https://github.com/mstorsjo/llvm-mingw/releases/download/${toString llvmMingwVersion}/llvm-mingw-${toString llvmMingwVersion}-ucrt-ubuntu-22.04-x86_64.tar.xz";
-      hash =
-        if stdenv.buildPlatform.isDarwin then
-          llvmMingwDarwinHash
-        else
-          "sha256-2IJZQLuWDLJTMAcXKt75R5jBMKOE/5s7a0aob9q4uoc=";
-    };
 
   gameData = stdenv.mkDerivation {
     pname = "sp2recomp-game-data";
@@ -171,63 +151,6 @@ let
       cp -a gen "$out/gen"
       cp -a "$OLDPWD/private/analysis" "$out/analysis"
       cp "$OLDPWD/modules.json" "$out/modules.json"
-      runHook postInstall
-    '';
-  };
-
-  windowsCompiled = stdenv.mkDerivation {
-    pname = "sp2recomp-executable";
-    inherit version;
-
-    nativeBuildInputs = [ pythonEnv ];
-
-    dontConfigure = true;
-    dontUnpack = true;
-    enableParallelBuilding = true;
-
-    buildPhase = ''
-      runHook preBuild
-
-      export HOME="$TMPDIR/home"
-      mkdir -p "$HOME/vkheaders"
-      ln -s ${llvmMingw} "$HOME/llvm-mingw"
-      ln -s ${vulkan-headers}/include "$HOME/vkheaders/include"
-
-      cp -r ${src}/v552 "$PWD/v552"
-      chmod -R u+w "$PWD/v552"
-      substituteInPlace "$PWD/v552/patch_resolution.py" \
-        --replace-fail \
-          "/mnt/d/nintendo/hactool-1.4.0-win/s2_update_v552/exefs/main" \
-          "${gameData}/extract/exefs/main" \
-        --replace-fail \
-          "/mnt/c/sp2stage/sp2-v552-dev/private/analysis/main.bin" \
-          "$PWD/private/analysis/main.bin"
-      cp -a "${generated}/gen" "$PWD/v552/gen"
-      program_id=$(${pythonEnv}/bin/python -c 'import json; print(hex(json.load(open("${gameData}/dump.json"))["base_title_id"]))')
-      substituteInPlace "$PWD/v552/runtime/src/game_sp2.cpp" \
-        --replace-fail '0x01003BC0000A0000ull' "''${program_id}ull"
-      cd "$PWD/v552"
-
-      mkdir -p "$OLDPWD/private"
-      cp -a "${generated}/analysis" "$OLDPWD/private/analysis"
-      export SP2_V552_EXEFS="${gameData}/extract/exefs"
-      export SP2_V552_DATA="$OLDPWD/private"
-      ${pythonEnv}/bin/python build.py --jobs "$NIX_BUILD_CORES"
-
-      runHook postBuild
-    '';
-
-    doCheck = true;
-    checkPhase = ''
-      runHook preCheck
-      ${pythonEnv}/bin/python -c 'import os; from pathlib import Path; exe=Path("sp2-v552.exe"); assert exe.is_file(); assert os.path.getsize(exe) > 100 * 1024 * 1024; stream=exe.open("rb"); assert stream.read(2) == b"MZ"; stream.close(); assert all((Path("gen") / name / "report.txt").is_file() for name in ("main", "sdk"))'
-      runHook postCheck
-    '';
-
-    installPhase = ''
-      runHook preInstall
-      mkdir -p "$out"
-      install -Dm755 sp2-v552.exe "$out/sp2-v552.exe"
       runHook postInstall
     '';
   };
@@ -395,12 +318,12 @@ stdenv.mkDerivation {
       generated
       nativeCompiled
       nativeShaderCache
-      windowsCompiled
-      llvmMingw
       releaseArchive
+      pythonEnv
       ;
-    # The native Mach-O/ELF build is the packaged runtime on both hosts; windowsCompiled stays in passthru for the
-    # upstream Windows x64 release target.
+    # The native Mach-O/ELF build is the packaged runtime on both hosts. The Windows x64 target
+    # cross-compiles the same pipeline in sp2recomp-windows, which reuses `pythonEnv` (the generator's
+    # capstone/lz4 environment) and the generated tree above instead of defining its own copies.
     compiled = nativeCompiled;
     updateScript = writeShellApplication {
       name = "update-sp2recomp";

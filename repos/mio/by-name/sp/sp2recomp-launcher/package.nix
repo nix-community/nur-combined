@@ -52,8 +52,22 @@ stdenv.mkDerivation {
     release="$TMPDIR/release/sp2recomp-v${version}-Windows-x64"
     install -Dm644 "$release/runtime-LICENSE.txt" "$app/runtime-LICENSE.txt"
     cp -a "$release/licenses" "$app/licenses"
+
+    # Only the portable half of the release's shader tools is installed: the managed .NET assemblies,
+    # which run on any host through the nixpkgs .NET SDK (`SP2_DOTNET`). The rest of that bundle is a
+    # win-x64 private .NET runtime with its PE host binaries, `spirv-val.exe` and the manifest that
+    # describes them; the native runtime validates through the nixpkgs `spirv-tools` (`SP2_SPIRV_VAL`)
+    # instead, so those files could never run on Darwin or Linux and are dropped.
     mkdir -p "$app/tools"
     cp -a "$release/tools/shader-compiler" "$app/tools/shader-compiler"
+    rm -rf "$app/tools/shader-compiler/runtime" "$app/tools/shader-compiler/bundled-runtime.json"
+    find "$app/tools/shader-compiler" -name '*.exe' -delete
+    for file in spirv_harness.dll spirv_harness.deps.json spirv_harness.runtimeconfig.json \
+      Ryujinx.Graphics.Shader.dll Spv.Generator.dll; do
+      test -f "$app/tools/shader-compiler/$file"
+    done
+    test -z "$(find "$app/tools/shader-compiler" -name '*.exe')"
+
     install -Dm644 "${generated}/modules.json" "$app/modules.json"
 
     mkdir -p "$app/game"
@@ -64,7 +78,12 @@ stdenv.mkDerivation {
     install -Dm755 "${compiled}/bin/sp2recomp" "$app/native/sp2recomp"
     # The runtime reads its shared UI font from data root; NX_SHARED_FONT points the wrapper here.
     install -Dm644 ${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf "$app/game/fonts/shared.ttf"
+    # The bundled cache is only the device-neutral part: SPIR-V keyed by the guest shader hash, which needs
+    # no Vulkan device to build. A per-device pipeline cache (`pipelines_<vendor>_<device>.bin`) is never
+    # bundled, since it only matches the GPU that wrote it; the runtime keeps those in the user state
+    # directory and discards one that belongs to another GPU.
     cp -a "${nativeShaderCache}/." "$app/game/shader-cache/"
+    test -z "$(find "$app/game/shader-cache" -name 'pipelines_*.bin')"
 
     # One wrapper for both hosts: the runtime binary is native (Mach-O or ELF), so there is no Wine indirection.
     cat > "$out/bin/sp2recomp" <<'SCRIPT'

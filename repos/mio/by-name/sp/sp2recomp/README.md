@@ -1,6 +1,6 @@
 # SP2 Recomp
 
-Two packages share one recompilation:
+Three packages share one recompilation:
 
 - **`sp2recomp`** performs the whole recompilation during `nix build`. It
   consumes the torrent-backed `sp2` package by default and:
@@ -21,6 +21,12 @@ Two packages share one recompilation:
   licenses, and a wrapper at `bin/sp2recomp` that seeds writable user state on
   first launch. `nix run .#sp2recomp-launcher` starts the game.
 
+- **`sp2recomp-windows`** is the Windows x64 target of the same recompilation:
+  it cross-compiles the runtime with llvm-mingw against the generated code that
+  `sp2recomp` exposes through `passthru`, so nothing from the pipeline runs
+  twice. All Windows-specific pins (the llvm-mingw release and its hashes) live
+  in that package; building it requires an x86_64 Linux or Darwin builder.
+
 The runtime comes from BelmanteGu's Wonder project, whose reference platform is
 Apple Silicon macOS. The package builds it natively on both hosts:
 
@@ -35,6 +41,20 @@ Apple Silicon macOS. The package builds it natively on both hosts:
 The launcher ships the complete shader cache; first launch seeds it atomically
 into the user state directory. `sp2recomp --compile-shaders-only` verifies or
 fills that cache without starting the game.
+
+Only device-neutral parts of the release are bundled, so the launcher contents
+are portable between machines of the same platform:
+
+- the shader cache is driver-neutral SPIR-V keyed by the guest shader hash
+  (SPIR-V 1.3, built with no Vulkan device present), so any GPU/driver either
+  finds it valid or recompiles on its own;
+- per-device Vulkan pipeline caches (`pipelines_<vendor>_<device>.bin`) are
+  never bundled — the runtime writes them into the user state cache and
+  discards one whose `pipelineCacheUUID` does not match the running GPU;
+- from the upstream Windows release only the managed shader-translator
+  assemblies are installed. Its private win-x64 .NET runtime, PE host binaries,
+  `spirv-val.exe` and `bundled-runtime.json` are dropped, because the native
+  runtime uses the nixpkgs .NET SDK and `spirv-tools` here.
 
 User saves and caches live under `$XDG_DATA_HOME/sp2recomp` (or
 `SP2_RECOMP_STATE_DIR`). Linux runs need a Vulkan 1.3 driver; the wrapper puts
