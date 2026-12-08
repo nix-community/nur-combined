@@ -1,0 +1,36 @@
+--- a/lib/notifications/notification_controller.dart	2026-12-08 13:37:47.130564283 +1100
++++ b/lib/notifications/notification_controller.dart	2026-12-08 13:37:47.166564209 +1100
+@@ -190,9 +190,16 @@
+           appUserModelId: 'Iebb.Mithka.Desktop',
+           guid: '19a46b98-1781-4d9e-92ed-bd0576e48e2d',
+         ),
++        linux: LinuxInitializationSettings(defaultActionName: 'Open'),
+       ),
+       onDidReceiveNotificationResponse: _openNotification,
+-    );
++    ).catchError((Object error) {
++      // Notifications are optional, and the Linux backend needs a running
++      // D-Bus notification daemon. A plugin failure must never abort launch.
++      _notificationsAvailable = false;
++      debugPrint('Local notification plugin unavailable: $error');
++      return false;
++    });
+ 
+     if (defaultTargetPlatform == TargetPlatform.iOS) {
+       _notificationTapChannel.setMethodCallHandler(_handleNativeTap);
+@@ -205,7 +212,14 @@
+       }
+     }
+ 
+-    final launch = await _plugin.getNotificationAppLaunchDetails();
++    NotificationAppLaunchDetails? launch;
++    try {
++      launch = await _plugin.getNotificationAppLaunchDetails();
++    } catch (error) {
++      // The Linux backend does not implement launch details, so asking for
++      // them throws UnimplementedError.
++      debugPrint('Notification launch details unavailable: $error');
++    }
+     if (launch?.didNotificationLaunchApp ?? false) {
+       WidgetsBinding.instance.addPostFrameCallback((_) {
+         _openNotification(launch?.notificationResponse);

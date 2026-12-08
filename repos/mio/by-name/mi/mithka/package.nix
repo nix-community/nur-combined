@@ -48,6 +48,12 @@
   mesa,
   jdk,
   wrapGAppsHook3,
+  telegram-desktop,
+  xvfb-run,
+  dbus,
+  gnome-keyring,
+  apiId ? null,
+  apiHash ? null,
 }:
 
 let
@@ -57,6 +63,42 @@ let
 
   isDarwin = stdenv.hostPlatform.isDarwin;
   isLinux = stdenv.hostPlatform.isLinux;
+
+  # Reuse the Telegram API credentials nixpkgs already passes to
+  # telegram-desktop. Only plain strings are read from cmakeFlags, so
+  # telegram-desktop stays out of the build and runtime closure.
+  extractCmakeFeature =
+    name:
+    let
+      values = lib.concatMap (
+        flag:
+        let
+          match = builtins.match "-D${name}(:[A-Z]+)?=(.+)" flag;
+        in
+        lib.optional (match != null) (builtins.elemAt match 1)
+      ) telegram-desktop.unwrapped.cmakeFlags;
+    in
+    assert lib.assertMsg (
+      values != [ ]
+    ) "mithka: could not find ${name} in telegram-desktop.unwrapped.cmakeFlags";
+    builtins.head values;
+
+  resolvedApiId =
+    assert lib.assertMsg (
+      (apiId == null) == (apiHash == null)
+    ) "mithka: apiId and apiHash must either both be set or both be null";
+    if apiId != null then toString apiId else extractCmakeFeature "TDESKTOP_API_ID";
+
+  resolvedApiHash =
+    assert lib.assertMsg (
+      (apiId == null) == (apiHash == null)
+    ) "mithka: apiId and apiHash must either both be set or both be null";
+    if apiHash != null then apiHash else extractCmakeFeature "TDESKTOP_API_HASH";
+
+  # Upstream's placeholders in lib/config/secrets_example.dart, rewritten with
+  # the resolved credentials in postPatch.
+  secretsApiIdPlaceholder = "static const int apiId = 0;";
+  secretsApiHashPlaceholder = "static const String apiHash = '';";
 
   tdjsonAssetName =
     if isDarwin then
@@ -230,6 +272,8 @@ lib.overrideDerivation
         hash = "sha256-0zOBR4Hx7k1EkOuGkxsmHI4WJeIGZcbD/3Xs7pQNrpg=";
       };
 
+      patches = [ ./linux-notifications.patch ];
+
       pubspecLock =
         let
           lock = lib.importJSON ./pubspec.lock.json;
@@ -305,7 +349,16 @@ lib.overrideDerivation
 
       postPatch = ''
         chmod -R u+w macos
+
+        # Upstream only ships the placeholder secrets file. Bake in the API
+        # credentials instead of making every user register their own
+        # my.telegram.org pair; override them with the apiId/apiHash args.
         cp lib/config/secrets_example.dart lib/config/secrets.dart
+        substituteInPlace lib/config/secrets.dart \
+          --replace-fail ${lib.escapeShellArg secretsApiIdPlaceholder} \
+            ${lib.escapeShellArg "static const int apiId = ${resolvedApiId};"} \
+          --replace-fail ${lib.escapeShellArg secretsApiHashPlaceholder} \
+            ${lib.escapeShellArg "static const String apiHash = '${resolvedApiHash}';"}
       ''
       + lib.optionalString isDarwin ''
         # Upstream's Xcode phase verifies and embeds this file. Pre-seeding the
@@ -370,6 +423,66 @@ lib.overrideDerivation
       postInstall = lib.optionalString isLinux ''
         install -m 0755 native-libs/libtdjson.so \
           "$out/app/${finalAttrs.pname}/lib/libtdjson.so"
+      '';
+
+      # Startup regression check. The local-notification plugin aborts launch
+      # when its Linux settings are missing, so run the real entry point under
+      # a virtual display and require it to reach TDLib's first state.
+      doInstallCheck = isLinux;
+
+      nativeInstallCheckInputs = lib.optionals isLinux [
+        xvfb-run
+        dbus
+        gnome-keyring
+      ];
+
+      installCheckPhase = lib.optionalString isLinux ''
+        set -euo pipefail
+        runHook preInstallCheck
+
+        tmp_home="$(mktemp -d)"
+        trap 'rm -rf "$tmp_home"' EXIT
+        log="$tmp_home/startup.log"
+
+        # flutter_secure_storage aborts the process when the session has no
+        # Secret Service, so the check runs its own bus and unlocked keyring.
+        dbus-run-session --config-file=${dbus}/share/dbus-1/session.conf -- \
+          xvfb-run -a bash -c '
+          set -euo pipefail
+          export HOME="$1"
+          export XDG_DATA_HOME="$1/.local/share"
+          export XDG_CONFIG_HOME="$1/.config"
+          export XDG_RUNTIME_DIR="$1/run"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          # The sandbox has no /etc/glvnd, and leaving it out makes Flutter
+          # abort in EGL before the app code even starts.
+          export __EGL_VENDOR_LIBRARY_FILENAMES="${mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          printf "\n" | ${lib.getExe' gnome-keyring "gnome-keyring-daemon"} --unlock --components=secrets >/dev/null 2>&1
+          "$2" >"$3" 2>&1 &
+          pid=$!
+          for _ in $(seq 1 150); do
+            if grep -q "authorizationState" "$3" 2>/dev/null; then
+              kill "$pid" 2>/dev/null || true
+              wait "$pid" 2>/dev/null || true
+              exit 0
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              wait "$pid" || true
+              cat "$3" >&2
+              exit 1
+            fi
+            sleep 0.2
+          done
+          kill "$pid" 2>/dev/null || true
+          cat "$3" >&2
+          exit 1
+        ' _ "$tmp_home" "$out/bin/${finalAttrs.pname}" "$log"
+
+        ! grep -q "Unhandled Exception" "$log"
+
+        runHook postInstallCheck
       '';
 
       # Flutter has already signed the app. Nix's fixup would strip Mach-O files
