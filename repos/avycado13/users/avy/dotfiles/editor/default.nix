@@ -483,6 +483,25 @@ in
             file-types = [ "swift" ];
           }
           {
+            name = "devicetree";
+            auto-format = true;
+            formatter = {
+              command = "${lib.getExe pkgs.dtsfmt}";
+              args = [ "--stdin" ];
+            };
+            file-types = [
+              "dts"
+              "dtsi"
+              "dtso"
+              "overlay"
+            ];
+            language-servers = [
+              "devicetree-language-server"
+              "harper-ls"
+              "wakatime"
+            ];
+          }
+          {
             name = "templ";
             scope = "source.templ";
             file-types = [ "templ" ];
@@ -504,6 +523,11 @@ in
         ];
 
         languages.language-server = {
+          devicetree-language-server = {
+            # kylebonnici/dts-lsp is published on npm, not as pkgs.dts-lsp.
+            command = "devicetree-language-server";
+            args = [ "--stdio" ];
+          };
           typescript-language-server = {
             command = "${lib.getExe pkgs.typescript-language-server}";
             args = [ "--stdio" ];

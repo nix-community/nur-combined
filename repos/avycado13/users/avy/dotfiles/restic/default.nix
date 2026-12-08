@@ -9,6 +9,7 @@ let
     "${config.home.homeDirectory}/Documents"
     "${config.home.homeDirectory}/Downloads"
     "${config.home.homeDirectory}/Desktop"
+    "${config.home.homeDirectory}/finance"
   ];
 in
 {

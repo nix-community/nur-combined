@@ -26,7 +26,7 @@ jobs:
     env:
       EVAL_SYSTEM: ${{ matrix.system }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
@@ -94,7 +94,7 @@ jobs:
             system: aarch64-linux
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
@@ -103,13 +103,13 @@ jobs:
       - name: Add Magic nix cache
         uses: DeterminateSystems/magic-nix-cache-action@main
       - name: Connect to Tailscale
-        uses: tailscale/github-action@v4
+        uses: tailscale/github-action@v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           audience: ${{ secrets.TS_AUDIENCE }}
           tags: tag:ci
           ping: 100.72.166.0
-      - uses: Mic92/niks3-action@v1
+      - uses: Mic92/niks3-action@v1.12.0
         with:
           server-url: https://cache.avyay.in
       - name: "Install omnix"
