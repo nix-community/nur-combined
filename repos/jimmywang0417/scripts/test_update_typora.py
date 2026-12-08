@@ -1,6 +1,7 @@
 """Offline regression checks for the independent Typora plugin update path."""
 
 from pathlib import Path
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -56,7 +57,7 @@ class TyporaPluginUpdateTests(unittest.TestCase):
             with self.subTest(tag=tag):
                 self.path.write_text(SOURCE)
                 with patch.object(update, "latest_release", return_value=self.release(tag)), \
-                     patch.object(update, "prefetch_url", return_value=NEW_HASH) as prefetch:
+                     patch.object(update, "run", return_value=json.dumps({"hash": NEW_HASH})) as run:
                     self.assertTrue(update.update_typora_plugin(ITEM))
                 result = self.path.read_text()
                 before = SOURCE.split("  plugin = {")[0].replace(
@@ -64,8 +65,20 @@ class TyporaPluginUpdateTests(unittest.TestCase):
                 self.assertEqual(result.split("  plugin = {")[0], before)
                 self.assertIn(f'/releases/download/{tag}/typora-plugin@v1.20.0.zip', result)
                 self.assertIn(NEW_HASH, result)
-                prefetch.assert_called_once_with(
-                    f"https://github.com/obgnail/typora_plugin/releases/download/{tag}/typora-plugin@v1.20.0.zip")
+                run.assert_called_once_with([
+                    "nix",
+                    "--extra-experimental-features",
+                    "nix-command flakes",
+                    "store",
+                    "prefetch-file",
+                    "--name",
+                    "source",
+                    "--hash-type",
+                    "sha256",
+                    "--json",
+                    "https://github.com/obgnail/typora_plugin/releases/download/"
+                    f"{tag}/typora-plugin@v1.20.0.zip",
+                ])
 
     def test_unchanged_release_does_not_fetch_or_rewrite(self):
         with patch.object(update, "latest_release", return_value=self.release("1.19.16")), \

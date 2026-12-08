@@ -11,7 +11,8 @@ Inputs:
     https://github.com/<owner>/<repo>/releases/download/v<version>/<asset>
     where "{version}" inside asset is replaced. version and the first
     hash = "sha256-..." line in the nix file are rewritten.
-    `nix store prefetch-file --hash-type sha256 --json` supplies the hash.
+    `nix store prefetch-file --name source --hash-type sha256 --json` supplies
+    the hash.
 
   kind = "github-source":
     same version rule. The fetchFromGitHub hash is taken from
@@ -150,6 +151,9 @@ def prefetch_url(url: str) -> str:
             "nix-command flakes",
             "store",
             "prefetch-file",
+            # A URL basename can contain characters such as '@' that Nix rejects.
+            "--name",
+            "source",
             "--hash-type",
             "sha256",
             "--json",
