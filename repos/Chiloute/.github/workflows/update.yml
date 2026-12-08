@@ -24,7 +24,17 @@ jobs:
 
       - name: Update packages
         run: |
-          nix run nixpkgs#nix-update -- --build --override-filename pkgs/vpn-tui/default.nix vpn-tui
+          # vpn-tui imports nix/package.nix from its src (IFD); nix-update evaluates with a
+          # read-only store and can't realise a new src, so bump version + hash by hand.
+          f=pkgs/vpn-tui/default.nix
+          new=$(git ls-remote --tags --refs --sort=-v:refname https://github.com/Chiloute/vpn-tui 'v*' | head -1 | sed 's|.*refs/tags/v||')
+          old=$(sed -n 's/^ *version = "\(.*\)";/\1/p' "$f")
+          if [ -n "$new" ] && [ "$new" != "$old" ]; then
+            hash=$(nix hash convert --hash-algo sha256 --to sri \
+              "$(nix-prefetch-url --unpack "https://github.com/Chiloute/vpn-tui/archive/refs/tags/v$new.tar.gz")")
+            sed -i -e "s|version = \"$old\";|version = \"$new\";|" -e "s|hash = \"sha256-[^\"]*\";|hash = \"$hash\";|" "$f"
+            nix-build --no-out-link -A vpn-tui
+          fi
 
           # jwt-tui keeps its best-effort behaviour
           nix run nixpkgs#nix-update -- --build jwt-tui || true
