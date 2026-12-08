@@ -123,7 +123,7 @@
               nix-init
               nix-update
               gh
-              action-validator
+              forgejo-runner
               octoscan
               (pkgs.callPackage ./packages/fix-hash { })
               (pkgs.callPackage ./packages/fetch-hash { })
@@ -180,20 +180,21 @@
           };
 
           actions = {
-            root = ./.github/workflows;
+            root = ./.forgejo/workflows;
+            filter = file: file.hasExt "yaml";
             packages = with pkgs; [
-              action-validator
+              forgejo-runner
               zizmor
             ];
             script = ''
-              action-validator "$file"
+              forgejo-runner validate --workflow --path "$file"
               zizmor --offline "$file"
             '';
           };
 
           renovate = {
-            root = ./.github;
-            files = ./.github/renovate.json;
+            root = ./.forgejo;
+            files = ./.forgejo/renovate.json;
             packages = [
               (pkgs.callPackage ./packages/renovate { })
             ];

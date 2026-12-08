@@ -1,8 +1,8 @@
 # trev's nix repository
 
-[![check](https://img.shields.io/github/actions/workflow/status/spotdemo4/trevpkgs/check.yaml?branch=main&logo=github&logoColor=%23bac2de&label=check&labelColor=%23313244)](https://github.com/spotdemo4/trevpkgs/actions/workflows/check.yaml)
-[![vulnerable](https://img.shields.io/github/actions/workflow/status/spotdemo4/trevpkgs/vulnerable.yaml?branch=main&logo=github&logoColor=%23bac2de&label=vulnerable&labelColor=%23313244)](https://github.com/spotdemo4/trevpkgs/actions/workflows/vulnerable.yaml)
-[![nix user repository](https://img.shields.io/github/actions/workflow/status/spotdemo4/trevpkgs/sync.yaml?branch=main&logo=github&logoColor=%23bac2de&label=sync&labelColor=%23313244)](https://github.com/spotdemo4/trevpkgs/actions/workflows/sync.yaml)
+[![check](https://trev.zip/llc/trevpkgs/actions/workflows/check.yaml/badge.svg?branch=main&logo=forgejo&logoColor=%23bac2de&label=check&labelColor=%23313244)](https://trev.zip/llc/trevpkgs/actions?workflow=check.yaml)
+[![vulnerable](https://trev.zip/llc/trevpkgs/actions/workflows/vulnerable.yaml/badge.svg?branch=main&logo=forgejo&logoColor=%23bac2de&label=vulnerable&labelColor=%23313244)](https://trev.zip/llc/trevpkgs/actions?workflow=vulnerable.yaml)
+[![nix user repository](https://trev.zip/llc/trevpkgs/actions/workflows/sync.yaml/badge.svg?branch=main&logo=forgejo&logoColor=%23bac2de&label=sync&labelColor=%23313244)](https://trev.zip/llc/trevpkgs/actions?workflow=sync.yaml)
 
 Extra [packages](#packages), [bundlers](#bundlers), [images](#images) and [libs](#libs) for [nix](https://nixos.org/)
 
@@ -102,7 +102,7 @@ Out-of-tree extensions are built as loadable extensions against the default duck
 
 Out-of-tree extensions are pinned to the commits the duckdb release builds (`.github/config/extensions` in the duckdb source), with the patches it applies from `.github/patches/extensions`. `packages/duckdb/update.sh` updates duckdb and the extension pins together.
 
-### [fetch-hash](https://github.com/spotdemo4/trevpkgs/blob/main/packages/fetch-hash)
+### [fetch-hash](https://trev.zip/llc/trevpkgs/src/branch/main/packages/fetch-hash)
 
 Fetch the hashes of remote files
 

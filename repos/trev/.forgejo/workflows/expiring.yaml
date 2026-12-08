@@ -5,17 +5,19 @@ on:
     - cron: "0 9 * * *" # every day at 09:00 UTC
   workflow_dispatch:
 
-permissions:
-  contents: read
+# yaml-language-server-disable is not allowed
+enable-openid-connect: true
 
 jobs:
   pkgs:
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
+    # zizmor: ignore[excessive-permissions]
+    runs-on: ubuntu-26.04
     steps:
       - name: Initialize
         uses: spotdemo4/nix-init@09a624b635f8ee545144558337949ada5dee8bc4 # v1.84.0
+        with:
+          github_token: ${{ secrets.GH_TOKEN }}
+          niks3_url: https://niks3.trev.zip
 
       - name: Check expiring packages
         run: ./utils/expiring/expiring.sh

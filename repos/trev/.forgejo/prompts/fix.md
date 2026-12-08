@@ -1,10 +1,10 @@
 # Fix Check Failures
 
-You are running in GitHub Actions after the `check` job failed for a pull request.
+You are running in Forgejo Actions after the `check` job failed for a pull request.
 
-Inspect the failed logs first using the GitHub MCP server. Do not use the `gh` CLI.
+Inspect the failed logs first using the Forgejo MCP server. Do not use the `gh`, `fj` or `tea` CLIs.
 
-If the failed logs cannot be inspected through the GitHub MCP server, explain the blocker and abort without making changes.
+If the failed logs cannot be inspected through the Forgejo MCP server, explain the blocker and abort without making changes.
 
 Then make the smallest correct change that fixes the failure.
 

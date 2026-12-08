@@ -28,6 +28,6 @@ buildRustPackage (finalAttrs: {
     description = "Bwrap AppRun implementation for Type 2 AppImages";
     license = lib.licenses.mit;
     platforms = lib.platforms.linux;
-    homepage = "https://github.com/spotdemo4/trevpkgs/tree/main/pkgs/bwrap-apprun";
+    homepage = "https://trev.zip/llc/trevpkgs/src/branch/main/packages/bwrap-apprun";
   };
 })

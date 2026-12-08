@@ -10,24 +10,26 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref }}
 
-permissions:
-  contents: read
+# yaml-language-server-disable is not allowed
+enable-openid-connect: true
 
 jobs:
   check:
+    # zizmor: ignore[excessive-permissions]
     strategy:
       matrix:
         image:
           - ubuntu-26.04
           - ubuntu-26.04-arm
-          - macos-26
+          - macos-27
       fail-fast: false
     runs-on: ${{ matrix.image }}
-    permissions:
-      id-token: write
     steps:
       - name: Initialize
         uses: spotdemo4/nix-init@09a624b635f8ee545144558337949ada5dee8bc4 # v1.84.0
+        with:
+          github_token: ${{ secrets.GH_TOKEN }}
+          niks3_url: https://niks3.trev.zip
 
       - name: Check flake
         env:
@@ -44,6 +46,7 @@ jobs:
             -I "$PWD"
 
   build:
+    # zizmor: ignore[excessive-permissions]
     needs: check
     if: github.event_name == 'push'
     strategy:
@@ -54,15 +57,15 @@ jobs:
         image:
           - ubuntu-26.04
           - ubuntu-26.04-arm
-          - macos-26
+          - macos-27
       fail-fast: false
     runs-on: ${{ matrix.image }}
-    permissions:
-      id-token: write
     steps:
       - name: Initialize
         uses: spotdemo4/nix-init@09a624b635f8ee545144558337949ada5dee8bc4 # v1.84.0
         with:
+          github_token: ${{ secrets.GH_TOKEN }}
+          niks3_url: https://niks3.trev.zip
           shell: check
 
       - name: Build packages
@@ -74,36 +77,37 @@ jobs:
             --flake ".#packages.$(nix eval --raw --impure --expr builtins.currentSystem)"
 
   fix:
+    # zizmor: ignore[excessive-permissions]
     needs: check
     if: >-
       always() &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       (needs.check.result == 'failure' || needs.check.result == 'cancelled')
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
+    runs-on: ubuntu-26.04
     steps:
       - name: Initialize
         uses: spotdemo4/nix-init@09a624b635f8ee545144558337949ada5dee8bc4 # v1.84.0
         with:
+          github_token: ${{ secrets.GH_TOKEN }}
+          niks3_url: https://niks3.trev.zip
           ref: ${{ github.event.pull_request.head.sha }}
           fetch_depth: 0
 
       - name: Run pi
         uses: trev-zip/pi-action@dd0fdfa2ec2fe32e178882ccc1c42b3ef08c331e # v0.6.1
         with:
+          token: ${{ secrets.PI_TOKEN }}
           base-url: ${{ secrets.PI_ACTION_BASE_URL }}
           api-key: ${{ secrets.PI_ACTION_API_KEY }}
           model: claude-haiku-5-5
-          client-id: ${{ vars.CLIENT_ID }}
-          private-key: ${{ secrets.PRIVATE_KEY }}
-          prompt: .github/prompts/fix.md
+          prompt: .forgejo/prompts/fix.md
 
   trigger:
+    # zizmor: ignore[excessive-permissions]
     needs: [check, build]
     if: github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Trigger NUR update
         run: curl -XPOST "https://nur-update.nix-community.org/update?repo=trev"

@@ -1,0 +1,76 @@
+name: update
+
+on:
+  schedule:
+    - cron: "0 9 * * *" # every day at 09:00 UTC
+  workflow_dispatch:
+    inputs:
+      debug:
+        description: Enable Renovate debug logging
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: update
+
+# yaml-language-server-disable is not allowed
+enable-openid-connect: true
+
+jobs:
+  pkgs:
+    # zizmor: ignore[excessive-permissions]
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu-26.04
+          - ubuntu-26.04-arm
+          - macos-27
+    runs-on: ${{ matrix.image }}
+    steps:
+      - name: Initialize
+        uses: spotdemo4/nix-init@09a624b635f8ee545144558337949ada5dee8bc4 # v1.84.0
+        with:
+          token: ${{ secrets.DOCTOR_TOKEN }}
+          github_token: ${{ secrets.GH_TOKEN }}
+          niks3_url: https://niks3.trev.zip
+          shell: update
+
+      - name: Update packages
+        run: ./utils/update/update.sh
+
+  pkgs-pr:
+    # zizmor: ignore[excessive-permissions]
+    needs: pkgs
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: spotdemo4/better-checkout@d44e490a0dce276fb597c634b1cdb5ffc1b26dfc # v0.17.0
+        with:
+          token: ${{ secrets.DOCTOR_TOKEN }}
+          fetch-depth: 0
+
+      - name: Merge packages
+        run: ./utils/update/merge.sh
+        env:
+          FORGEJO_TOKEN: ${{ secrets.DOCTOR_TOKEN }}
+
+  renovate:
+    # zizmor: ignore[excessive-permissions]
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Initialize
+        uses: spotdemo4/nix-init@09a624b635f8ee545144558337949ada5dee8bc4 # v1.84.0
+        with:
+          github_token: ${{ secrets.GH_TOKEN }}
+          niks3_url: https://niks3.trev.zip
+          shell: update
+
+      - name: Renovate
+        run: renovate
+        env:
+          RENOVATE_CONFIG_FILE: .forgejo/renovate.json
+          RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+          RENOVATE_GITHUB_COM_TOKEN: ${{ secrets.GH_TOKEN }}
+          LOG_LEVEL: ${{ inputs.debug && 'debug' || 'info' }}
