@@ -53,10 +53,10 @@
     };
     "7tv-new" = buildMozillaXpiAddon {
       pname = "7tv-new";
-      version = "1.11.2";
+      version = "1.11.3";
       addonId = "seventv-next@7tv.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5347937/7tv_new-1.11.2.xpi";
-      sha256 = "df4593f9a53422fb2060a77b4300f62ff8d6d58f58a622c67a8627eaeed26c79";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5370206/7tv_new-1.11.3.xpi";
+      sha256 = "2a7aebde857826f46258a7be0d646d7269f73626b6aeda04f363dc480d5363e2";
       meta = with lib;
       {
         description = "Improve your viewing experience with 7TV on Twitch and YouTube with new features, emotes, vanity and performance.";
@@ -2276,10 +2276,10 @@
     };
     "click-and-read" = buildMozillaXpiAddon {
       pname = "click-and-read";
-      version = "4.8.2";
+      version = "4.9.1";
       addonId = "inist.users@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5305668/click_and_read-4.8.2.xpi";
-      sha256 = "d27202d1e66572d9d7258c266e33999b3a74b973f498c298dfe6c275c642023a";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5369198/click_and_read-4.9.1.xpi";
+      sha256 = "136c739f1bee948d6fa40affa9025163b263971b08a0f56c0a08b37fa2f5cfd2";
       meta = with lib;
       {
         homepage = "https://clickandread.inist.fr/";
@@ -3187,10 +3187,10 @@
     };
     "darkreader" = buildMozillaXpiAddon {
       pname = "darkreader";
-      version = "4.9.136";
+      version = "4.9.137";
       addonId = "addon@darkreader.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5348824/darkreader-4.9.136.xpi";
-      sha256 = "56062910612e7dbc40420539a0b1b9e4b84b0997da5bc4e60e057dfaf0c1050c";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5370005/darkreader-4.9.137.xpi";
+      sha256 = "3706da506ffde8c9f1d4da6bf75b63652d2a2745a597675a598a2e01c397fe3d";
       meta = with lib;
       {
         homepage = "https://darkreader.org/";
@@ -3209,10 +3209,10 @@
     };
     "dashlane" = buildMozillaXpiAddon {
       pname = "dashlane";
-      version = "6.2649.1";
+      version = "6.2650.1";
       addonId = "jetpack-extension@dashlane.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5365762/dashlane-6.2649.1.xpi";
-      sha256 = "ecc0234e21f122ecd5af0902ae682d4b015ab90809562089eb9664d46530f985";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5371046/dashlane-6.2650.1.xpi";
+      sha256 = "9c2e5de5f25ccebb75e262d5eb23f19ce28debee8a6b9213610b31744b6152ad";
       meta = with lib;
       {
         homepage = "https://www.dashlane.com";
@@ -3930,10 +3930,10 @@
     };
     "ecosia" = buildMozillaXpiAddon {
       pname = "ecosia";
-      version = "6.5.2";
+      version = "6.5.3";
       addonId = "{d04b0b40-3dab-4f0b-97a6-04ec3eddbfb0}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4855162/ecosia_the_green_search-6.5.2.xpi";
-      sha256 = "41ff5f2df752e2d9b6ae162eabbdd1d22567be6afe54a0914ee07fe5356b046b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5364969/ecosia_the_green_search-6.5.3.xpi";
+      sha256 = "e3a12551daef00fdbcd2a0d7ae67ca41ae4337eb2bb450af759cdccb3647bb82";
       meta = with lib;
       {
         homepage = "http://www.ecosia.org";
@@ -5978,10 +5978,10 @@
     };
     "impulse-blocker" = buildMozillaXpiAddon {
       pname = "impulse-blocker";
-      version = "1.4.1";
+      version = "1.5.0";
       addonId = "{3a7ab27c-6a20-4d24-9fda-5e38f8992556}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5007765/impulse_blocker-1.4.1.xpi";
-      sha256 = "1e630a08fa8664cc8d810ea81b94f06bbfb185600ee7c050674b09283adf8e21";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5326895/impulse_blocker-1.5.0.xpi";
+      sha256 = "1bf156e0bdf963e4b5e436e04f854fb21b737b6c470a54af95c92995470035fe";
       meta = with lib;
       {
         homepage = "https://github.com/raicem/impulse-blocker";
@@ -8675,6 +8675,20 @@
         platforms = platforms.all;
       };
     };
+    "masked-email-manager" = buildMozillaXpiAddon {
+      pname = "masked-email-manager";
+      version = "1.8.0";
+      addonId = "{c48d361c-1173-11ee-be56-0242ac120002}";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5232077/masked_email_manager-1.8.0.xpi";
+      sha256 = "a68fa3c742588c62af04c6662bdea7f0d7e49b1c3d5c2dc7fda8b68c835fe9d7";
+      meta = with lib;
+      {
+        description = "A web extension to manage your Fastmail masked emails";
+        license = licenses.mit;
+        mozPermissions = [ "storage" "activeTab" ];
+        platforms = platforms.all;
+      };
+    };
     "material-icons-for-github" = buildMozillaXpiAddon {
       pname = "material-icons-for-github";
       version = "1.18.0";
@@ -8859,10 +8873,10 @@
     };
     "mergify" = buildMozillaXpiAddon {
       pname = "mergify";
-      version = "1.11.2";
+      version = "1.12.0";
       addonId = "d1b33d6a57c463f0daef4abfb625edddd1c2d5d9@mergify.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5311784/mergify-1.11.2.xpi";
-      sha256 = "db16638d98208cc5603023aceaf14b76fbc25b26e53a471ac2c05c7cc3711cf5";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5369166/mergify-1.12.0.xpi";
+      sha256 = "16420b1e2a0d1c7f7cf917e587e923dcf5a23f10e86aa2fb331c2056a0c3bbe4";
       meta = with lib;
       {
         description = "Mergify extension for GitHub";
@@ -9209,10 +9223,10 @@
     };
     "muzli" = buildMozillaXpiAddon {
       pname = "muzli";
-      version = "33.1.17";
+      version = "33.2.1";
       addonId = "firefox@muz.li";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5201584/muzli-33.1.17.xpi";
-      sha256 = "0565525b0ab1ad954fd19943d348fbf8a120439a104459e61f1b88f534c34810";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5370985/muzli-33.2.1.xpi";
+      sha256 = "299bbd2d70e52fd660d5a5a63c07538be7f561e4241fdaf6bf515eff08b8bbde";
       meta = with lib;
       {
         homepage = "https://muz.li";
@@ -9842,10 +9856,10 @@
     };
     "onepassword-password-manager" = buildMozillaXpiAddon {
       pname = "onepassword-password-manager";
-      version = "8.12.46.29";
+      version = "8.12.48.25";
       addonId = "{d634138d-c276-4fc8-924b-40a0ea21d284}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5266358/1password_x_password_manager-8.12.46.29.xpi";
-      sha256 = "c10426d7f091a518ec6c93152409c99a2d44544e487a7884c00c2b36df42c134";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5337231/1password_x_password_manager-8.12.48.25.xpi";
+      sha256 = "1f488daaf66b75400ba13682b61fa72d56e054a6cc4c1f8bdae2a9538ae2237d";
       meta = with lib;
       {
         homepage = "https://1password.com";
@@ -9895,6 +9909,8 @@
           "https://auth.kolide.ca/*"
           "https://auth.kolide.eu/*"
           "https://autofill.me/*"
+          "https://portal.apono.io/*"
+          "https://portal.aponodev.io/*"
         ];
         platforms = platforms.all;
       };
@@ -11115,10 +11131,10 @@
     };
     "private-grammar-checker-harper" = buildMozillaXpiAddon {
       pname = "private-grammar-checker-harper";
-      version = "3.3.0";
+      version = "3.4.0";
       addonId = "harper@writewithharper.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5274604/private_grammar_checker_harper-3.3.0.xpi";
-      sha256 = "e98944aa57f4e7833c3121ac7f18fcc4117074fa1dd08bbdc5002db9d31df3e6";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5371034/private_grammar_checker_harper-3.4.0.xpi";
+      sha256 = "65c4fb3f0820adcf2c6a2306a6bac6798ba0f6e847c03f6c255c454be80814de";
       meta = with lib;
       {
         homepage = "https://writewithharper.com";
@@ -11313,6 +11329,20 @@
           "https://en.pronouns.page/api/*"
           "*://*/*"
         ];
+        platforms = platforms.all;
+      };
+    };
+    "purple-private-windows" = buildMozillaXpiAddon {
+      pname = "purple-private-windows";
+      version = "1.1";
+      addonId = "purplePrivateWindows@waldemar.b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/3423600/purple_private_windows-1.1.xpi";
+      sha256 = "14cbb9b58ecfc0f4e9533ae76cada281f2614822946f538c48f2218c80702e89";
+      meta = with lib;
+      {
+        description = "Private windows are now purple.\n\nWhen you open a new private window, the appearance of the other windows changes, so in the extension settings, select the theme you are using.";
+        license = licenses.gpl2;
+        mozPermissions = [ "theme" "storage" ];
         platforms = platforms.all;
       };
     };
@@ -13571,10 +13601,10 @@
     };
     "simplifygmail" = buildMozillaXpiAddon {
       pname = "simplifygmail";
-      version = "3.6.1";
+      version = "3.6.2";
       addonId = "{a4c1064c-95dd-47a7-9b02-bb30213b7b29}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5350163/simplifygmail-3.6.1.xpi";
-      sha256 = "4a2c492f37d07193236a137352381b1410966195ac735fd38a7ce542700ec795";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5370903/simplifygmail-3.6.2.xpi";
+      sha256 = "998b32c78790dc435a0bb974dd91189e9cb1e441632dcdf5e44418b89b041841";
       meta = with lib;
       {
         homepage = "https://simpl.fyi";
@@ -14164,10 +14194,10 @@
     };
     "surfingkeys" = buildMozillaXpiAddon {
       pname = "surfingkeys";
-      version = "1.17.11";
+      version = "1.19.4";
       addonId = "{a8332c60-5b6d-41ee-bfc8-e9bb331d34ad}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4573120/surfingkeys_ff-1.17.11.xpi";
-      sha256 = "f044e5a5df1fcba1b617da078d5bfa3f0d6a321e8796d00b04e97f1efe7da8f8";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5368701/surfingkeys_ff-1.19.4.xpi";
+      sha256 = "35ae33491b7af0b8381af15117e5725a7ebb8d2ca1521a3b31e77f15200b5dd7";
       meta = with lib;
       {
         homepage = "https://github.com/brookhong/Surfingkeys";
@@ -14188,6 +14218,7 @@
           "cookies"
           "contextualIdentities"
           "<all_urls>"
+          "tabGroups"
         ];
         platforms = platforms.all;
       };
@@ -14778,10 +14809,10 @@
     };
     "time-zone-converter-savvy-time" = buildMozillaXpiAddon {
       pname = "time-zone-converter-savvy-time";
-      version = "2026.11.3";
+      version = "2026.12.0";
       addonId = "yuriy@savvytime.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5249377/time_zone_converter_savvy_time-2026.11.3.xpi";
-      sha256 = "7150efeddea7660ac02dde85f8a15fae6c5e1f1b8fc33d6b637df6f0aa29a86e";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5370876/time_zone_converter_savvy_time-2026.12.0.xpi";
+      sha256 = "20abc451af7d572ad382e598a126426d586be91becfbc46cef238d9a6e8c6f91";
       meta = with lib;
       {
         homepage = "https://savvytime.com/converter";

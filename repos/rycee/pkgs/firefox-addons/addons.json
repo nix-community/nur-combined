@@ -1291,6 +1291,9 @@
     }
   },
   {
+    "slug": "masked-email-manager"
+  },
+  {
     "slug": "material-icons-for-github"
   },
   {
@@ -1733,6 +1736,9 @@
       "tag": "predefined",
       "shortName": "osl3"
     }
+  },
+  {
+    "slug": "purple-private-windows"
   },
   {
     "slug": "purpleadblock"
