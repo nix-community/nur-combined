@@ -20,18 +20,18 @@ stdenvNoCC.mkDerivation (
       assets = {
         x86_64-linux = {
           asset = "ardia-cli-${finalAttrs.version}-linux-x64.tar.gz";
-          hash = "sha256-+CCj5P60Gs+cchwreqTnwBWL9vLQVOTLDE8ClsAUUKU=";
+          hash = "sha256-qI/gnrkKu7thhuNieIPbQjnJtY3+IJ1AJYofQ0m9MUY=";
         };
         aarch64-darwin = {
           asset = "ardia-cli-${finalAttrs.version}-macos-arm64.tar.gz";
-          hash = "sha256-OO/D0KGMW2ZLksxLipUHL+e8MobMhmxgrGqUq+uxlbE=";
+          hash = "sha256-tykRi1C8L7//bAJJVoppr3DGlGSMpNCb4LBrBjK4H8s=";
         };
       };
     };
   in
   {
     pname = "ardia-cli";
-    version = "0.7.0";
+    version = "0.8.0";
 
     inherit (release) src passthru;
 
@@ -44,8 +44,8 @@ stdenvNoCC.mkDerivation (
     installPhase = ''
       runHook preInstall
       mkdir -p "$out/bin" "$out/libexec"
-      cp -a bin/ardia bin/ardia-libc.so "$out/bin/"
-      cp -a libexec/esbuild "$out/libexec/"
+      cp -a bin/. "$out/bin/"
+      cp -a libexec/. "$out/libexec/"
       runHook postInstall
     '';
 
