@@ -1,0 +1,138 @@
+--- a/Telegram/Navigation/NavigationFrame.cs
++++ b/Telegram/Navigation/NavigationFrame.cs
+@@ -495,6 +495,15 @@
+ 
+         private PageTransition Resolve(PageTransition transition, NavigationMode mode, NavigationPage previous, NavigationPage page)
+         {
++#if LINUX
++            // On Uno Skia, Compositor.RegisterAnimation ignores non-Visual targets such as
++            // CompositionPropertySet (so _properties.StartAnimation("Progress", _progress) never
++            // ticks), ExpressionAnimation does not re-evaluate when a property set changes, and
++            // CompositionScopedBatch.Completed never fires. Running an animated page transition
++            // therefore leaves the incoming page stuck at Opacity=0 and the outgoing page stuck
++            // visible with IsHitTestVisible=false forever.
++            return PageTransition.None;
++#else
+             if (previous == null || PowerSavingPolicy.AreSmoothTransitionsEnabled is false)
+             {
+                 return PageTransition.None;
+@@ -522,6 +531,7 @@
+                 PageTransition.Entrance => PageTransition.Entrance,
+                 _ => PageTransition.Forward
+             };
++#endif
+         }
+ 
+         private void Show(NavigationPage previous, NavigationPage page, PageTransition transition)
+--- a/Telegram/Views/Authorization/AuthorizationPage.xaml.cs
++++ b/Telegram/Views/Authorization/AuthorizationPage.xaml.cs
+@@ -113,6 +113,13 @@
+ 
+         private async void Switch1_Click(object sender, RoutedEventArgs e)
+         {
++#if LINUX
++            // CompositionScopedBatch.Completed never fires on Uno, and default-duration
++            // KeyFrameAnimations snap immediately on frame 0 without collapsing the old panel.
++            _waiting = false;
++            TokenPanel.Visibility = Visibility.Collapsed;
++            PhonePanel.Visibility = Visibility.Visible;
++#else
+             _waiting = false;
+             TokenPanel.Visibility = Visibility.Visible;
+             PhonePanel.Visibility = Visibility.Visible;
+@@ -199,12 +206,18 @@
+             inner2.StartAnimation("Opacity", opacity5);
+ 
+             batch.End();
++#endif
+         }
+ 
+         private async void Switch2_Click(object sender, RoutedEventArgs e)
+         {
+             ViewModel.Switch();
+ 
++#if LINUX
++            _waiting = true;
++            TokenPanel.Visibility = Visibility.Visible;
++            PhonePanel.Visibility = Visibility.Collapsed;
++#else
+             _waiting = true;
+             TokenPanel.Visibility = Visibility.Visible;
+             PhonePanel.Visibility = Visibility.Visible;
+@@ -291,6 +304,7 @@
+             inner2.StartAnimation("Opacity", opacity5);
+ 
+             batch.End();
++#endif
+         }
+ 
+         public void UpdateQrCodeMode(QrCodeMode mode)
+@@ -329,6 +343,9 @@
+                 return;
+             }
+ 
++#if LINUX
++            TokenPlaceholder.Source = null;
++#else
+             var batch = BootStrapper.Current.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+             batch.Completed += (s, args) =>
+             {
+@@ -347,6 +364,7 @@
+             placeholder.StartAnimation("Opacity", opacity);
+ 
+             batch.End();
++#endif
+         }
+     }
+ }
+\ No newline at end of file
+--- a/Telegram/Views/Authorization/AuthorizationPasswordPage.xaml
++++ b/Telegram/Views/Authorization/AuthorizationPasswordPage.xaml
+@@ -168,7 +168,7 @@
+                 <PasswordBox x:Name="PrimaryInput"
+                              Password="{x:Bind ViewModel.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                              PasswordRevealMode="Hidden"
+-                             PlaceholderText="{x:Bind ViewModel.PasswordHint}"
++                             PlaceholderText="{x:Bind ViewModel.PasswordHint, Mode=OneWay}"
+                              KeyDown="PasswordBox_KeyDown"
+                              Grid.Row="3" />
+                 <ToggleButton x:Name="RevealButton"
+--- a/Telegram/Controls/ModalPopup.cs
++++ b/Telegram/Controls/ModalPopup.cs
+@@ -729,6 +729,12 @@
+                 _resizeBatch = null;
+             }
+ 
++#if LINUX
++            // CompositionScopedBatch.Completed never fires on Uno, so PlayCloseAnimation would
++            // fade the popup to Opacity=0 and never call Dismiss(), leaving an invisible modal
++            // blocking the window.
++            Dismiss();
++#else
+             if (animate && _entered && !(_chromeHidden && _smokeHidden))
+             {
+                 PlayCloseAnimation();
+@@ -737,6 +743,7 @@
+             {
+                 Dismiss();
+             }
++#endif
+         }
+ 
+         private void Dismiss()
+@@ -1198,6 +1205,7 @@
+             EnsureCardGeometry();
+             UpdateCardGeometry(next, next.Y);
+ 
++#if !LINUX
+             // Nothing to grow from on the way in, nothing to grow to on the way out, and a card
+             // told to fill the window never changes height by itself.
+             if (previous.Y == 0 || next.Y == 0 || previous.Y == next.Y
+@@ -1207,6 +1215,7 @@
+             }
+ 
+             PlayResizeAnimation(previous, next);
++#endif
+         }
+ 
+         /// <summary>

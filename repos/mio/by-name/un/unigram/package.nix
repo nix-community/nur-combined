@@ -106,6 +106,7 @@ buildDotnetModule (finalAttrs: {
     ./port/shared.patch
     ./port/stock-tdjson.patch
     ./port/qr-code-rendering.patch
+    ./port/navigation-transitions.patch
   ];
 
   postPatch = ''
@@ -336,6 +337,95 @@ buildDotnetModule (finalAttrs: {
         results = zxingcpp.read_barcodes(img, binarizer=binarizer, try_downscale=False)
         assert len(results) == 1 and results[0].text == expected, f"QR decode failed for {binarizer}: {results}"
     PYEOF
+
+    # Exercise NavigationFrame.Navigate through the built assembly to verify
+    # page transitions complete cleanly (outgoing page released and removed,
+    # incoming page at Opacity=1 instead of stuck at 0).
+    cat > "$tmp_home/NavCheck.cs" <<'EOF'
+    using System;
+    using System.Reflection;
+    using Microsoft.UI.Xaml.Hosting;
+    using Telegram.Navigation;
+    using Windows.ApplicationModel;
+
+    var dispType = Type.GetType("Uno.UI.Dispatching.NativeDispatcher, Uno.UI.Dispatching");
+    dispType.GetField("HasThreadAccessOverride", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+        .SetValue(null, (Func<bool>)(() => true));
+
+    typeof(Package).GetMethod("SetEntryAssembly", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+        ?.Invoke(null, new object[] { typeof(BootStrapper).Assembly });
+
+    var bsType = typeof(BootStrapper);
+    var bs = (BootStrapper)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(bsType.Assembly.GetType("Telegram.App"));
+    bsType.GetField("<Current>k__BackingField", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, bs);
+
+    var frame = new NavigationFrame();
+    int releasedCount = 0;
+    PageTransition? seenTransition = null;
+    frame.Released += (s, e) => releasedCount++;
+    frame.TransitionStarting += (s, e) => seenTransition = e.Transition;
+
+    if (!frame.Navigate(typeof(TestPageA)))
+    {
+        throw new Exception("First NavigationFrame.Navigate returned false");
+    }
+
+    var first = frame.Content;
+    if (!frame.Navigate(typeof(TestPageB), null, PageTransition.Default))
+    {
+        throw new Exception("Second NavigationFrame.Navigate returned false");
+    }
+
+    var second = frame.Content;
+    var secondOpacity = ElementComposition.GetElementVisual(second).Opacity;
+    if (frame.Children.Count != 1
+        || frame.Children[0] != second
+        || releasedCount != 1
+        || seenTransition != PageTransition.None
+        || secondOpacity != 1f
+        || first.IsLeaving
+        || !first.IsHitTestVisible)
+    {
+        throw new Exception($"NavigationFrame transition did not settle: children={frame.Children.Count}, released={releasedCount}, transition={seenTransition}, secondOpacity={secondOpacity}, first.IsLeaving={first.IsLeaving}, first.IsHitTestVisible={first.IsHitTestVisible}");
+    }
+
+    if (!frame.Navigate(typeof(TestPageA), null, PageTransition.Forward))
+    {
+        throw new Exception("Explicit Forward NavigationFrame.Navigate returned false");
+    }
+
+    var third = frame.Content;
+    var thirdOpacity = ElementComposition.GetElementVisual(third).Opacity;
+    if (frame.Children.Count != 1
+        || frame.Children[0] != third
+        || releasedCount != 2
+        || seenTransition != PageTransition.None
+        || thirdOpacity != 1f)
+    {
+        throw new Exception($"Explicit Forward transition did not settle: children={frame.Children.Count}, released={releasedCount}, transition={seenTransition}, thirdOpacity={thirdOpacity}");
+    }
+
+    public sealed class TestPageA : NavigationPage { }
+    public sealed class TestPageB : NavigationPage { }
+    EOF
+
+    dotnet "$csc" -nologo -nowarn:CS1701 -target:exe -out:"$tmp_home/NavCheck.dll" \
+      "''${refs[@]}" \
+      -r:"$app_dir/Unigram.dll" \
+      -r:"$app_dir/Uno.UI.dll" \
+      -r:"$app_dir/Uno.dll" \
+      -r:"$app_dir/Uno.Foundation.dll" \
+      -r:"$app_dir/Uno.UI.Composition.dll" \
+      -r:"$app_dir/Uno.UI.Dispatching.dll" \
+      "$tmp_home/NavCheck.cs"
+
+    HOME="$tmp_home" XDG_DATA_HOME="$tmp_home/.local/share" XDG_CONFIG_HOME="$tmp_home/.config" \
+    LD_LIBRARY_PATH="$app_dir:${lib.getLib icu}/lib" \
+      dotnet exec \
+        --depsfile "$app_dir/Unigram.deps.json" \
+        --runtimeconfig "$app_dir/Unigram.runtimeconfig.json" \
+        --additionalprobingpath "$app_dir" \
+        "$tmp_home/NavCheck.dll"
 
     xvfb-run -a bash -c '
       set -euo pipefail
