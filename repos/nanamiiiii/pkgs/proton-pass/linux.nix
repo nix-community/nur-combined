@@ -34,7 +34,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   preInstall = ''
     asar extract usr/lib/proton-pass/resources/app.asar tmp
     rm usr/lib/proton-pass/resources/app.asar
-    substituteInPlace tmp/.webpack/main/index.js \
+    substituteInPlace tmp/.webpack/main/index.cjs \
       --replace-fail "process.resourcesPath" "'$out/share/proton-pass'"
     asar pack tmp/ usr/lib/proton-pass/resources/app.asar
     rm -fr tmp
