@@ -20,20 +20,20 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "zju-learning-assistant";
-  version = "1.0.0";
+  version = "1.0.1";
   src = fetchFromGitHub {
     owner = "PeiPei233";
     repo = "zju-learning-assistant";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-985x5I5jSJVIYDwB0ogBuhgDdyTAhmo28FndLVXy8wo=";
+    hash = "sha256-BIuQP9jQI8LeOgnXlZoUmk4ApvsYWY1xrdZzNRSQHoQ=";
   };
 
-  cargoHash = "sha256-ARFjOOh/qEOyhYibiAwxlp4fDgfJ3KcqCYPSMUPevqU=";
+  cargoHash = "sha256-02toyXWQ3HVcz0UDEtQLFSqiK0rol6jwjlKYBgwHO9E=";
 
   npmDeps = fetchNpmDeps {
     name = "${finalAttrs.pname}-npm-deps-${finalAttrs.version}";
     inherit (finalAttrs) src;
-    hash = "sha256-RlBgLFiRlQSKbhiBjmack1QsKTuPs3iXl7aaHbchoYI=";
+    hash = "sha256-IQ9Y3zJ4yf/G2xQS5M8Rf9+wbolYt/bfpJsMy63eXgI=";
   };
 
   nativeBuildInputs = [
