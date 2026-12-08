@@ -127,6 +127,16 @@ let
       config = nixpkgsConfig // lib.optionalAttrs isLinuxToDarwin darwinCross.config;
     };
 
+  # Made once here rather than in each call, so flakes that are built with the same
+  # mkFlake, like flakes that follow the same trevpkgs, share their package sets
+  nativePackageSets = lib.genAttrs systems mkPackages;
+  crossPackageSets = lib.genAttrs systems (
+    system:
+    builtins.listToAttrs (
+      map (platform: lib.nameValuePair platform.config (mkCrossPackages system platform)) platforms
+    )
+  );
+
   # fixes the mainProgram attribute for windows packages
   fixWindows =
     package:
@@ -216,7 +226,8 @@ eachSystemOp (
   f: attrs: system:
 
   let
-    packages = mkPackages system;
+    # builtins.currentSystem can be added with --impure, and isn't in systems
+    packages = nativePackageSets.${system} or (mkPackages system);
     userFlake = f system packages;
     flake = {
       inherit schemas;
@@ -242,7 +253,7 @@ eachSystemOp (
         }
       else
         let
-          packages = mkCrossPackages system platform;
+          packages = crossPackageSets.${system}.${platform.config} or (mkCrossPackages system platform);
         in
         {
           inherit packages platform;

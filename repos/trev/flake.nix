@@ -71,9 +71,14 @@
         pkgs.lib.filterAttrs (_: package: pkgs.lib.meta.availableOn { inherit system; } package) (
           import ./packages {
             inherit system pkgs;
-            includeFlakePackages = true;
           }
         )
+        # Kept out of the filter, since listing the package names would evaluate every
+        # pinned flake, and with it nixpkgs for each of its cross platforms
+        // import ./packages/get-flake.nix {
+          inherit system pkgs;
+          inherit (self.libs.${system}) getForgejoFlake;
+        }
       );
 
       bundlers = forEachSystem (
