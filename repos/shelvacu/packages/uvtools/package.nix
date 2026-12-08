@@ -8,23 +8,24 @@
 }:
 buildDotnetModule (finalAttrs: {
   pname = "UVtools";
-  version = "6.2.0";
+  version = "7.2.0";
   src = fetchFromGitHub {
     owner = "sn4k3";
     repo = "UVtools";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-oLLbvtWSAscgbDyPNg1JDvZQWI/n2lRnCbozUHOCpbw=";
+    hash = "sha256-de6WDdJvKoqgJ5h+lFgoOQ+VgydBoSq8KAZlqcImUVs=";
   };
 
   postPatch = ''
+    rm global.json
     substituteInPlace UVtools.AvaloniaControls/UVtools.AvaloniaControls.csproj \
-      --replace-fail '<TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>' '<TargetFrameworks>net10.0</TargetFrameworks>'
+      --replace-fail '<TargetFrameworks>net8.0;net9.0;net10.0;net11.0</TargetFrameworks>' '<TargetFrameworks>net11.0</TargetFrameworks>'
   '';
 
   nugetDeps = ./deps.json;
 
-  dotnet-sdk = dotnetCorePackages.sdk_10_0;
-  dotnet-runtime = dotnetCorePackages.runtime_10_0;
+  dotnet-sdk = dotnetCorePackages.sdk_11_0;
+  dotnet-runtime = dotnetCorePackages.runtime_11_0;
 
   runtimeDeps = [ emgucv ];
 

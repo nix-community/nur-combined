@@ -12,7 +12,7 @@ let
     Type = "oneshot";
     StateDirectory = "auto-borg";
     CacheDirectory = "auto-borg";
-    ReadOnlyPaths = cfg.paths ++ [ cfg.keyPath ];
+    ReadOnlyPaths = [ cfg.keyPath ];
 
     User = cfg.user;
     Group = cfg.user;
@@ -128,7 +128,7 @@ in
         export BORG_PASSPHRASE
         BORG_PASSPHRASE="$(cat ${lib.escapeShellArg cfg.keyPath})"
         export BORG_REMOTE_PATH="borg14"
-        export BORG_RSH="ssh -i $STATE_DIRECTORY/id_ed25519"
+        export BORG_RSH="${pkgs.openssh}/bin/ssh -o BatchMode=yes -i $STATE_DIRECTORY/id_ed25519"
         export BORG_REPO=${lib.escapeShellArg cfg.repo}
         export BORG_CACHE_DIR="$CACHE_DIRECTORY/borg"
         export BORG_CONFIG_DIR="$STATE_DIRECTORY/borg"
@@ -145,7 +145,9 @@ in
         )
         "''${cmd[@]}"
       '';
-      serviceConfig = commonServiceConfig;
+      serviceConfig = commonServiceConfig // {
+        ReadOnlyPaths = lib.mkDefault (cfg.paths ++ [ cfg.keyPath ]);
+      };
     };
     systemd.timers.auto-borg = {
       enable = !config.vacu.underTest;

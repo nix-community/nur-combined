@@ -56,6 +56,10 @@ let
         key_groups = singleGroup (userKeysAge ++ agesOf "solis");
       }
       {
+        path_regex = "/secrets/hosts/vacu-agent-vm\\.yaml$";
+        key_groups = singleGroup (userKeysAge ++ agesOf "vavm");
+      }
+      {
         path_regex = "/secrets/solis-oauth\\.yaml$";
         key_groups = singleGroup (userKeysAge ++ agesOf "solis" ++ agesOf "prophecy");
       }
