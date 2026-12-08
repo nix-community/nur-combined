@@ -6,10 +6,10 @@
 
 buildFirefoxXpiAddon {
   pname = "bypass-paywalls-clean";
-  version = "4.5.0.7";
+  version = "4.5.1.0";
   addonId = "magnolia@12.34";
-  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.0.7.xpi";
-  sha256 = "c3f84119df9e3e2b2f2931d0f82469c8664f5ca55f75f156d76d8cea94cb691f";
+  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.1.0.xpi";
+  sha256 = "990e1a8576258dc743ce5c3313f25e9bf3adc22952df27c25d46de8fd10e0503";
   meta = with lib; {
     homepage = "https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean";
     description = "Bypass Paywalls of (custom) news sites";
@@ -326,6 +326,7 @@ buildFirefoxXpiAddon {
       "*://*.gva.be/*"
       "*://*.haaretz.co.il/*"
       "*://*.haaretz.com/*"
+      "*://*.halifaxherald.com/*"
       "*://*.handelsblatt.com/*"
       "*://*.handelszeitung.ch/*"
       "*://*.harpers.org/*"
@@ -679,7 +680,6 @@ buildFirefoxXpiAddon {
       "*://*.sabado.pt/*"
       "*://*.sacbee.com/*"
       "*://*.saechsische.de/*"
-      "*://*.saltwire.com/*"
       "*://*.sandiegouniontribune.com/*"
       "*://*.scholastic.com/*"
       "*://*.schweizermonat.ch/*"

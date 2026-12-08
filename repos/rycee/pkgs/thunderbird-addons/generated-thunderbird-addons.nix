@@ -2,10 +2,10 @@
   {
     "cardbook" = buildMozillaXpiAddon {
       pname = "cardbook";
-      version = "120.8";
+      version = "121.4";
       addonId = "cardbook@vigneau.philippe";
-      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1056383/cardbook-120.8-tb.xpi?src=";
-      sha256 = "3ec0feff0fc2a1c46f4f29686e74b975aa712333c360b8994966ade8e28f0e93";
+      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1056724/cardbook-121.4-tb.xpi?src=";
+      sha256 = "d500845187ca77f54094403998bb7d506654ab99451643250594924073a5568d";
       meta = with lib;
       {
         homepage = "https://gitlab.com/CardBook/CardBook";
@@ -22,7 +22,6 @@
           "unlimitedStorage"
           "tabs"
           "menus"
-          "menus.overrideContext"
           "identity"
           "downloads"
           "management"
@@ -368,10 +367,10 @@
     };
     "tb-langpack-de" = buildMozillaXpiAddon {
       pname = "tb-langpack-de";
-      version = "162.0.20261201.220641";
+      version = "163.0.20261204.205756";
       addonId = "langpack-de@thunderbird.mozilla.org";
-      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1056573/deutsch_de_language_pack-162.0.20261201.220641-tb.xpi?src=";
-      sha256 = "5960f19a1827c9bf3c7c07898916e52679105e6895c322fbe8dda6e79b57c71a";
+      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1056806/deutsch_de_language_pack-163.0.20261204.205756-tb.xpi?src=";
+      sha256 = "c527c935bd8d23c243f6eb53660049adc88507dac619cd6fd59eb599f9068757";
       meta = with lib;
       {
         description = "Deutsch (de) Language Pack";
