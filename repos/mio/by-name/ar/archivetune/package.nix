@@ -113,101 +113,77 @@ let
       cp -r ${coreSrc} core
       cp -r ${lyricsSrc} lyrics
       chmod -R +w core lyrics
-      patch -p1 < ${./core-playlist.patch}
 
-      # Drop the Android-only entrypoints. android-stubs provides the global mocks
-      # that used to live in MainActivity.kt, and DesktopMain.kt is our new entrypoint.
-      rm -f app/src/main/kotlin/moe/rukamori/archivetune/{MainActivity,DebugActivity,RestoreBackupFileActivity}.kt
-      rm -rf app/src/main/kotlin/moe/rukamori/archivetune/{widget,aod}
-      # Media3 player decorator used only by the Android MusicService, which the port replaces.
-      rm -f app/src/main/kotlin/moe/rukamori/archivetune/playback/MediaSessionNavigationPlayer.kt
+      for p in \
+        ${./core-playlist.patch} \
+        ${./root-build.patch} \
+        ${./app-source.patch} \
+        ${./player-loading-position.patch} \
+        ${./static-analysis-fixes.patch} \
+        ${./history-refresh.patch}; do
+        patch -p1 < "$p"
+      done
+
+      # Drop Android-only subsystems and apply cross-file desktop rewrites.
+      python3 ${./narrow.py}
 
       install -Dm644 ${./files/app-build.gradle.kts} app/build.gradle.kts
       install -Dm644 ${./files/settings.gradle.kts} settings.gradle.kts
       install -Dm644 ${./files/modules-build.gradle.kts} modules/build.gradle.kts
 
-      # Kotlin files the port replaces wholesale. These are kept as real files rather
-      # than as full-file patches: upstream rewrites them constantly (adding flavours,
-      # SDK levels, dependencies...), and a full-file patch breaks on every touch
-      # while contributing nothing, since the replacement is intentional.
+      # Kotlin files the port replaces or adds wholesale.
       port_file() {
         install -Dm644 "${./files}/$1" "app/src/main/kotlin/moe/rukamori/archivetune/$2"
       }
-      port_file AodShapeUtils.kt ui/utils/AodShapeUtils.kt
-      # Canvas video is an ExoPlayer/PlayerView surface; the desktop port has no
-      # player to build, so render nothing instead of hitting ExoPlayer.Builder's TODO.
-      port_file CanvasArtworkPlayer.kt ui/player/CanvasArtworkPlayer.kt
-      port_file ShowMediaInfo.kt ui/utils/ShowMediaInfo.kt
-      port_file AppUpdateInstaller.kt utils/AppUpdateInstaller.kt
-      # Android-only playback service layer. MusicService is a MediaSessionService and
-      # the widgets are Glance-based; neither exists on the JVM desktop, so the port
-      # keeps only the type surface the rest of the app resolves against.
-      port_file MusicService.kt playback/MusicService.kt
-      port_file MediaLibrarySessionCallback.kt playback/MediaLibrarySessionCallback.kt
-      port_file MusicServiceWidgetUpdater.kt playback/MusicServiceWidgetUpdater.kt
-      port_file DownloadUtil.kt playback/DownloadUtil.kt
-      # Stand-in for the :morideobfuscator Android library (own repo, not fetched):
-      # real model/data types plus an inert resolver.
-      port_file YoutubeiModels.kt morideobfuscator/youtubei/YoutubeiModels.kt
-      port_file YoutubeiResolver.kt morideobfuscator/youtubei/YoutubeiResolver.kt
-      # Inert stand-ins for the dropped AOD player surface and the Discord presence
-      # manager that the (kept) debug settings screen still renders.
       port_file AodPlayerScreen.kt ui/player/AodPlayerScreen.kt
-      port_file DiscordPresenceManager.kt ui/screens/settings/DiscordPresenceManager.kt
+      port_file AodShapeUtils.kt ui/utils/AodShapeUtils.kt
+      port_file AppUpdateInstaller.kt utils/AppUpdateInstaller.kt
+      port_file BitPerfectShim.kt playback/bitperfect/BitPerfectOutput.kt
+      port_file CanvasArtworkPlayer.kt ui/player/CanvasArtworkPlayer.kt
       port_file ComposeToImage.kt utils/ComposeToImage.kt
-      port_file ExoDownloadService.kt playback/ExoDownloadService.kt
-      port_file UpdateNotificationManager.kt utils/UpdateNotificationManager.kt
-      port_file Updater.kt utils/Updater.kt
+      port_file CompositionLocals.kt CompositionLocals.kt
+      port_file CustomFontLoader.kt ui/theme/CustomFontLoader.kt
       port_file DesktopLoginScreen.kt ui/screens/LoginScreen.kt
       port_file DesktopMain.kt DesktopMain.kt
-      # Compose's desktop isSystemInDarkTheme() ignores KDE/GTK settings on Linux.
+      port_file DiscordPresenceManager.kt ui/screens/settings/DiscordPresenceManager.kt
+      port_file DownloadUtil.kt playback/DownloadUtil.kt
+      port_file ExoDownloadService.kt playback/ExoDownloadService.kt
+      port_file MediaLibrarySessionCallback.kt playback/MediaLibrarySessionCallback.kt
+      port_file MusicDatabase.kt db/MusicDatabase.kt
+      port_file MusicService.kt playback/MusicService.kt
+      port_file MusicServiceWidgetUpdater.kt playback/MusicServiceWidgetUpdater.kt
       port_file SystemTheme.kt utils/SystemTheme.kt
+      port_file UpdateNotificationManager.kt utils/UpdateNotificationManager.kt
+      port_file Updater.kt utils/Updater.kt
+      port_file YoutubeiModels.kt morideobfuscator/youtubei/YoutubeiModels.kt
+      port_file YoutubeiResolver.kt morideobfuscator/youtubei/YoutubeiResolver.kt
 
-      # Compose Desktop has no Android resource annotations, and upstream passes the
-      # newer material3 `shapes` argument where the port's Compose expects `shape`.
-      find app/src/main/kotlin -type f -name "*.kt" -exec sed -i \
-        -e "s/@DrawableRes//g" \
-        -e "s/shapes = ButtonDefaults.shapes()/shape = ButtonDefaults.textShape/g" \
-        -e "s/shapes = SegmentedButtonDefaults/shape = SegmentedButtonDefaults/g" {} +
-
-      # Remaining small source patches
-      patch -p1 < ${./root-build.patch}
-      patch -p1 < ${./app-kotlin.patch}
-      # Do not fake a ticking position while the service is still switching items.
-      patch -p1 < ${./player-loading-position.patch}
-      patch -p1 < ${./app-source.patch}
-      patch -p1 < ${./static-analysis-fixes.patch}
-      patch -p1 < ${./history-refresh.patch}
-
-      # Drop the Android-only subsystems (see narrow.py), then shim the rest.
-      python3 ${./narrow.py}
-      # Android-only USB bit-perfect stack (removed by narrow.py) keeps its type surface.
-      install -Dm644 ${./files/BitPerfectShim.kt} \
-        app/src/main/kotlin/moe/rukamori/archivetune/playback/bitperfect/BitPerfectOutput.kt
-      python3 ${./fix_theme.py}
-      patch -p1 < ${./sed-replacements.patch}
-
-      # Compose Desktop's DialogProperties has no Android window-insets flag.
-      find app/src/main/kotlin -type f -name "*.kt" -exec sed -i "/decorFitsSystemWindows = false,/d" {} +
-
-      install -Dm644 ${./files/MusicDatabase.kt} app/src/main/kotlin/moe/rukamori/archivetune/db/MusicDatabase.kt
-      install -Dm644 ${./files/DatabaseDao.kt} app/src/main/kotlin/moe/rukamori/archivetune/db/DatabaseDao.kt
-      # JVM implementations of the two Android-only Room helpers the KSP code generator emits
-      # (see the file header). Placed in Room's own package so the generated DAO links.
+      # JVM shims for the two Android-only Room helpers that KSP emits.
       install -Dm644 ${./files/RoomJvmSupport.kt} app/src/main/kotlin/androidx/room/util/RoomJvmSupport.kt
 
       cp -r ${./android-stubs} android-stubs
       chmod -R +w android-stubs
 
-      # R.string and stringResource live outside the Android resource compiler in
-      # this port, so derive them from upstream's values/*.xml.
+      # Keep BuildConfig.VERSION_NAME in sync with the package version.
+      substituteInPlace android-stubs/src/main/kotlin/moe/rukamori/archivetune/BuildConfig.kt \
+        --replace-fail 'const val VERSION_NAME = "@VERSION_NAME@"' 'const val VERSION_NAME = "${finalAttrs.version}"'
+
+      # Generate R.kt and Compose string/drawable/plural lookup tables from upstream res/.
       python3 ${./files/gen_string_resources.py}
 
-      # Populate android-stubs resources with upstream drawables, sanitized for
-      # Compose Desktop (no @android: colors, no `dip` units).
-      mkdir -p android-stubs/src/main/resources/drawable
-      cp -r app/src/main/res/drawable/* android-stubs/src/main/resources/drawable/
-      python3 ${./files/sanitize_drawables.py}
+      # Room KMP uses RoomRawQuery instead of Android's SupportSQLiteQuery/SimpleSQLiteQuery.
+      substituteInPlace app/src/main/kotlin/moe/rukamori/archivetune/db/DatabaseDao.kt \
+        --replace-fail "import androidx.sqlite.db.SupportSQLiteQuery" "import androidx.room.RoomRawQuery" \
+        --replace-fail "supportSQLiteQuery: SupportSQLiteQuery" "supportSQLiteQuery: RoomRawQuery"
+      substituteInPlace app/src/main/kotlin/moe/rukamori/archivetune/extensions/StringExt.kt \
+        --replace-fail "import androidx.sqlite.db.SimpleSQLiteQuery" "import androidx.room.RoomRawQuery" \
+        --replace-fail "fun String.toSQLiteQuery(): SimpleSQLiteQuery = SimpleSQLiteQuery(this)" \
+                       "fun String.toSQLiteQuery(): RoomRawQuery = RoomRawQuery(this)"
+
+      # Compose Desktop has no Android R.font loader; type as FontFamily so Theme.kt needs no cast.
+      substituteInPlace app/src/main/kotlin/moe/rukamori/archivetune/ui/theme/Type.kt \
+        --replace-fail "val AppFontFamily = FontFamily(Font(R.font.poppins))" "val AppFontFamily: FontFamily = FontFamily.Default" \
+        --replace-fail "val LyricsFontFamily = FontFamily(Font(R.font.sfprodisplaybold))" "val LyricsFontFamily: FontFamily = FontFamily.Default"
 
       # Bypass NetworkGatekeeper unofficial build block
       substituteInPlace core/src/main/kotlin/moe/rukamori/archivetune/innertube/NetworkGatekeeper.kt \
@@ -217,15 +193,10 @@ let
       substituteInPlace core/src/main/kotlin/moe/rukamori/archivetune/innertube/YouTube.kt \
         --replace-fail "MutableSharedFlow<Unit>(extraBufferCapacity = 1)" "MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)"
 
-      # Replace Looper.getMainLooper() main thread check in DataStore.kt with native AWT EventQueue.isDispatchThread()
+      # Replace Looper.getMainLooper() main thread check in DataStore.kt with AWT EventQueue.isDispatchThread()
       substituteInPlace app/src/main/kotlin/moe/rukamori/archivetune/utils/DataStore.kt \
         --replace-fail "import android.os.Looper" "import java.awt.EventQueue" \
         --replace-fail "Looper.getMainLooper().thread == Thread.currentThread()" "EventQueue.isDispatchThread()"
-
-      # Import all carousel extensions in NewsScreen.kt (such as currentItem)
-      substituteInPlace app/src/main/kotlin/moe/rukamori/archivetune/ui/screens/NewsScreen.kt \
-        --replace-fail "import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel" \
-                       "import androidx.compose.material3.carousel.*"
 
       # Prevent ExploreScreen from returning early when backStackEntry is null
       substituteInPlace app/src/main/kotlin/moe/rukamori/archivetune/ui/screens/ExploreScreen.kt \
@@ -236,9 +207,6 @@ let
       substituteInPlace app/src/main/kotlin/moe/rukamori/archivetune/ui/screens/HomeScreenComponents.kt \
         --replace-fail "playerConnection.playQueue(YouTubeQueue.playlist(songEndpoint))" \
                        "playerConnection.playQueue(YouTubeQueue.playlist(songEndpoint, song.toMediaMetadata()))"
-
-      # Simplify BotGuardTokenGenerator patches
-      python3 ${./files/patch_botguard.py}
 
       # Generate macOS icns icon
       mkdir -p app/build/iconset

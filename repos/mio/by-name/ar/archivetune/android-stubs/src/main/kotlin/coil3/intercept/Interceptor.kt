@@ -8,6 +8,7 @@ interface Interceptor {
 
     interface Chain {
         val request: ImageRequest
+        fun withRequest(request: ImageRequest): Chain = this
         suspend fun proceed(): ImageResult
         suspend fun proceed(request: ImageRequest): ImageResult
     }

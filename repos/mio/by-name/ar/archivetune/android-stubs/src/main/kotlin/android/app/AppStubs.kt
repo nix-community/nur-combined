@@ -87,5 +87,5 @@ open class WallpaperManager {
         fun getInstance(context: Context): WallpaperManager = instance
     }
 
-    open fun getDrawable(): Drawable? = null
+    open val drawable: Drawable? = null
 }

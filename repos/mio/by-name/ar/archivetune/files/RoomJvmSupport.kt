@@ -22,7 +22,9 @@ package androidx.room.util
 import androidx.collection.ArrayMap
 import androidx.room.RoomDatabase
 import androidx.sqlite.SQLiteConnection
+import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /** The connection a generated `@Transaction` method is currently using on this thread. */
 private val transactionConnection = ThreadLocal<Pair<RoomDatabase, SQLiteConnection>?>()
@@ -67,19 +69,7 @@ internal suspend fun <R> withTransactionConnection(
     db: RoomDatabase,
     connection: SQLiteConnection,
     block: suspend () -> R,
-): R {
-    val previous = transactionConnection.get()
-    transactionConnection.set(db to connection)
-    try {
-        return block()
-    } finally {
-        if (previous == null) {
-            transactionConnection.remove()
-        } else {
-            transactionConnection.set(previous)
-        }
-    }
-}
+): R = withContext(transactionConnection.asContextElement(db to connection)) { block() }
 
 /**
  * Same as the runtime's `recursiveFetchHashMap` but for [ArrayMap]. `MAX_BIND_PARAMETER_CNT` is

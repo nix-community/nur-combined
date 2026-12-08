@@ -18,7 +18,6 @@ import java.awt.EventQueue
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.File
-import java.lang.reflect.Proxy
 import java.net.UnixDomainSocketAddress
 import java.nio.channels.Channels
 import java.nio.channels.SocketChannel
@@ -124,10 +123,6 @@ class MusicService {
     ) {
         companion object {
             fun findMpvExecutable(): String? {
-                val hardcoded = "@MPV_PATH@"
-                if (hardcoded.isNotBlank() && !hardcoded.startsWith("@") && File(hardcoded).canExecute()) {
-                    return hardcoded
-                }
                 val propPath = System.getProperty("archivetune.mpv.path") ?: System.getenv("ARCHIVETUNE_MPV_PATH")
                 if (!propPath.isNullOrBlank() && File(propPath).canExecute()) {
                     return propPath
@@ -175,6 +170,7 @@ class MusicService {
             private set
 
         private val lock = Any()
+        private var shutdownHookRegistered = false
 
         private fun ensureStarted() {
             synchronized(lock) {
@@ -270,9 +266,10 @@ class MusicService {
                     sendRaw("{\"command\": [\"observe_property\", 4, \"idle-active\"]}\n")
                     sendRaw("{\"command\": [\"observe_property\", 5, \"playlist-pos\"]}\n")
 
-                    Runtime.getRuntime().addShutdownHook(Thread {
-                        release()
-                    })
+                    if (!shutdownHookRegistered) {
+                        shutdownHookRegistered = true
+                        Runtime.getRuntime().addShutdownHook(Thread { release() })
+                    }
                 } catch (t: Throwable) {
                     System.err.println("[ArchiveTune/Audio] ERROR starting mpv: ${t.message}")
                     t.printStackTrace(System.err)
@@ -1414,19 +1411,8 @@ class MusicService {
         androidx.hilt.navigation.compose._createViewModelInstance(CanvasPlaybackUseCase::class.java) as CanvasPlaybackUseCase
     }
 
-    private val dummyCache: androidx.media3.datasource.cache.Cache = Proxy.newProxyInstance(
-        androidx.media3.datasource.cache.Cache::class.java.classLoader,
-        arrayOf(androidx.media3.datasource.cache.Cache::class.java)
-    ) { _, method, _ ->
-        val ret = method.returnType
-        when {
-            ret == Long::class.java || ret == java.lang.Long.TYPE -> 0L
-            ret == Boolean::class.java || ret == java.lang.Boolean.TYPE -> false
-            ret == Int::class.java || ret == java.lang.Integer.TYPE -> 0
-            ret == java.util.NavigableSet::class.java || ret == java.util.Set::class.java -> java.util.TreeSet<Any>()
-            else -> null
-        }
-    } as androidx.media3.datasource.cache.Cache
+    private val dummyCache: androidx.media3.datasource.cache.Cache =
+        object : androidx.media3.datasource.cache.Cache {}
 
     /* Exposed to the storage/cache settings screens. */
     val playerCache: androidx.media3.datasource.cache.Cache get() = dummyCache
@@ -1458,6 +1444,7 @@ class MusicService {
 
     private var currentQueue: Queue? = null
     private var isLoadingMoreQueue = false
+    private var queueLoadJob: kotlinx.coroutines.Job? = null
 
     fun loadMoreQueueItems() {
         val q = currentQueue ?: return
@@ -1487,6 +1474,8 @@ class MusicService {
             System.err.println("[ArchiveTune/Audio] playQueue called without Queue argument: ${args.toList()}")
             return
         }
+        queueLoadJob?.cancel()
+        queueLoadJob = null
         currentQueue = queue
         val playWhenReady = args.getOrNull(1) as? Boolean ?: true
         desktopPlayerImpl.playWhenReady = playWhenReady
@@ -1537,7 +1526,7 @@ class MusicService {
         }
 
         // Asynchronously load full queue status
-        CoroutineScope(Dispatchers.IO).launch {
+        queueLoadJob = serviceScope.launch(Dispatchers.IO) {
             try {
                 System.err.println("[ArchiveTune/Audio] Loading queue.getInitialStatus()...")
                 val initialStatus = queue.getInitialStatus()
@@ -1558,6 +1547,8 @@ class MusicService {
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 System.err.println("[ArchiveTune/Audio] Error in queue.getInitialStatus(): ${e.message}")
                 e.printStackTrace()
@@ -1608,6 +1599,8 @@ class MusicService {
     fun playFromVoiceSearch(vararg args: Any?) {}
 
     fun stopAndClearPlayback(clearPersistentState: Boolean = false) {
+        queueLoadJob?.cancel()
+        queueLoadJob = null
         desktopPlayerImpl.pause()
         desktopPlayerImpl.clearMediaItems()
         currentMediaMetadata.value = null
@@ -1645,7 +1638,9 @@ class MusicService {
 
     fun refreshActiveDevice() {}
 
-    fun pauseFromSleepTimer() {}
+    fun pauseFromSleepTimer() {
+        desktopPlayerImpl.pause()
+    }
 
     fun forceDiscordSync(vararg args: Any?) {}
 

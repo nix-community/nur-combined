@@ -13,8 +13,9 @@ open class DiskCache {
 
     open class Builder {
         fun build(): DiskCache = DiskCache()
-        fun directory(dir: File) = this
         fun maxSizePercent(percent: Double) = this
         fun maxSizeBytes(size: Long) = this
     }
 }
+
+fun DiskCache.Builder.directory(dir: File): DiskCache.Builder = this

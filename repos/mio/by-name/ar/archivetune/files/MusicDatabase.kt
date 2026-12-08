@@ -16,6 +16,8 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 
@@ -99,7 +101,17 @@ class MusicDatabase(
     val recapDao: moe.rukamori.archivetune.recap.RecapDao
         get() = delegate.recapDao
 
-    fun recapChanges(): kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.flowOf(Unit)
+    fun recapChanges(): Flow<Unit> =
+        delegate.invalidationTracker
+            .createFlow(
+                "event",
+                "song",
+                "artist",
+                "album",
+                "song_artist_map",
+                "song_album_map",
+                "album_artist_map",
+            ).map { }
 
     fun query(block: MusicDatabase.() -> Unit) =
         queryExecutor.execute {
@@ -152,16 +164,14 @@ class MusicDatabase(
 
     class WritableDatabaseShim {
         val version: Int = 41
+
+        // Room KMP has no SupportSQLiteOpenHelper; callers already checkpoint WAL before copying.
+        fun beginTransactionNonExclusive() {}
+
+        fun endTransaction() {}
     }
 
     val openHelper: OpenHelperShim get() = OpenHelperShim()
-
-    fun lyricsSyncOffset(songId: String): kotlinx.coroutines.flow.Flow<Int?> =
-        kotlinx.coroutines.flow.flowOf(null)
-
-    suspend fun deleteLyricsSyncOffset(songId: String) {}
-
-    suspend fun upsert(entity: moe.rukamori.archivetune.db.entities.LyricsSyncOffsetEntity) {}
 
     fun close() = delegate.close()
 

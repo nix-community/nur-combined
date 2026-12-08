@@ -1063,34 +1063,11 @@ let
       };
 
       meta = {
-        description =
-          if prepareGame then
-            "Native PC port and launcher for Wii Sports Resort via static recompilation"
-          else
-            "Upstream ResortCompiled launcher built from source";
-        longDescription =
-          if prepareGame then
-            ''
-              Statically recompiled native Linux and Apple Silicon macOS PC port and
-              Qt launcher for PAL Wii Sports Resort (RZTP01), built from source using
-              ResortCompiled and WiiCompiled. The game data comes from the dump configured
-              by the package arguments; the launcher opens directly to the playable game
-              with the Riisorted (enhanced) edition selected by default.
-              Because the output includes game-derived recompiled code and extracted
-              assets, it is unfree.
-            ''
-          else
-            ''
-              The upstream Qt release launcher for PAL Wii Sports Resort (RZTP01) on Linux
-              and Apple Silicon macOS, packaged without a dump argument. It carries the
-              source-built native runtime but asks for a matching user-provided disc on first run.
-              Because the runtime contains game-derived recompiled code, it is unfree.
-            '';
+        description = "ResortCompiled launcher built from source";
         homepage = "https://github.com/redluigi323/ResortCompiled";
         changelog = "https://github.com/redluigi323/ResortCompiled/releases/tag/v${finalAttrs.version}";
         license = [
           lib.licenses.gpl3Only
-          lib.licenses.unfree
         ];
         mainProgram = finalAttrs.pname;
         platforms = [

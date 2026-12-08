@@ -17,6 +17,7 @@ object Build {
         const val S_V2 = 32
         const val TIRAMISU = 33
         const val UPSIDE_DOWN_CAKE = 34
+        const val VANILLA_ICE_CREAM = 35
     }
     const val MODEL = "Desktop"
     const val MANUFACTURER = "NixOS"

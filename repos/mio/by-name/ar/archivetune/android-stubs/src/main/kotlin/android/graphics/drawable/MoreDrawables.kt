@@ -5,18 +5,18 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 
 open class BitmapDrawable : Drawable {
-    val bitmap: Bitmap?
+    val bitmap: Bitmap
 
     constructor() : super() {
-        this.bitmap = null
+        this.bitmap = Bitmap()
     }
 
     constructor(bitmap: Bitmap?) : super() {
-        this.bitmap = bitmap
+        this.bitmap = bitmap ?: Bitmap()
     }
 
     constructor(res: Resources?, bitmap: Bitmap?) : super() {
-        this.bitmap = bitmap
+        this.bitmap = bitmap ?: Bitmap()
     }
 }
 

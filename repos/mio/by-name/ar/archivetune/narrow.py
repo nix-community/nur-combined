@@ -1,233 +1,184 @@
 #!/usr/bin/env python3
-"""Narrow the desktop port by dropping Android-only subsystems.
+"""Adapt upstream Android sources for the Compose Desktop port.
 
-The port targets Compose Desktop, so a set of upstream features have no JVM
-equivalent at all: Android Auto integration, launcher-icon switching, Shazam-style
-music recognition (foreground/background services, tiles, capture activity,
-notifications), MediaStore library scanning, and Google Cast. They depend on
-platform services the port does not have and cannot have, so instead of curating
-stubs for their Android APIs we remove them, exactly like the port already removes
-MainActivity, the Glance widgets and the AOD screens.
-
-Removal is keyed on names, never on line numbers, so it survives upstream churn:
-the nav-graph blocks that registered the removed screens and every import of a
-removed package/type are stripped generically.
+Drops Android-only subsystems (Android Auto, launcher icons, music recognition,
+MediaStore local media, Cast, Discord RPC, AOD, widgets, USB bit-perfect) and
+applies the remaining cross-file rewrites in a single pass.
 """
 import os
 import re
 import shutil
+from pathlib import Path
 
-ROOT = 'app/src/main/kotlin/moe/rukamori/archivetune'
+ROOT = Path("app/src/main/kotlin/moe/rukamori/archivetune")
 
-# Android-only subsystems: whole package directories.
 DROP_DIRS = [
-    'androidauto',
-    'appicon',
-    'musicrecognition',
-    'localmedia',
-    'cast',
-    'discord',
-    'aod',
-    'widget',
-    'playback/bitperfect',
+    "androidauto",
+    "appicon",
+    "musicrecognition",
+    "localmedia",
+    "cast",
+    "discord",
+    "aod",
+    "widget",
+    "playback/bitperfect",
+    "ui/screens/musicrecognition",
 ]
 
-# Individual files belonging to those subsystems (their screens and view models).
 DROP_FILES = [
-    'ui/screens/settings/AndroidAutoSettings.kt',
-    'ui/screens/settings/IconScreen.kt',
-    'ui/screens/settings/DiscordSettings.kt',
-    'ui/screens/settings/AodCustomizedScreen.kt',
-    'ui/player/AodClockWidget.kt',
-    'ui/player/AodTouchLockOverlay.kt',
-    'ui/component/TvNavigationRail.kt',
-    'utils/DiscordRPC.kt',
-    'ui/screens/library/LocalSongScreen.kt',
-    'viewmodels/AndroidAutoSettingsViewModel.kt',
-    'viewmodels/IconViewModel.kt',
-    'viewmodels/MusicRecognitionViewModel.kt',
-    'viewmodels/MusicRecognitionDetailsViewModel.kt',
-    'viewmodels/LocalSongsViewModel.kt',
-    'ui/screens/settings/LocalSongSettings.kt',
-    'settings/AppLocaleApplier.kt',
-    # ExoPlayer source/crossfade extensions. The port ships its own MusicService that
-    # drives a plain ExoPlayer, so these Android-only plumbing classes are unused.
-    'playback/ModuleMediaSource.kt',
-    'playback/CrossfadeHandler.kt',
-    'playback/SwappableLocalPlayer.kt',
-    # Android-only OAuth trampoline Activity; referenced solely by AndroidManifest.xml.
-    'modules/ModuleAuthorizationActivity.kt',
+    "MainActivity.kt",
+    "DebugActivity.kt",
+    "RestoreBackupFileActivity.kt",
+    "playback/MediaSessionNavigationPlayer.kt",
+    "playback/ModuleMediaSource.kt",
+    "playback/CrossfadeHandler.kt",
+    "playback/SwappableLocalPlayer.kt",
+    "modules/ModuleAuthorizationActivity.kt",
+    "settings/AppLocaleApplier.kt",
+    "ui/component/TvNavigationRail.kt",
+    "ui/player/AodClockWidget.kt",
+    "ui/player/AodTouchLockOverlay.kt",
+    "ui/screens/library/LocalSongScreen.kt",
+    "ui/screens/settings/AndroidAutoSettings.kt",
+    "ui/screens/settings/AodCustomizedScreen.kt",
+    "ui/screens/settings/DiscordSettings.kt",
+    "ui/screens/settings/IconScreen.kt",
+    "ui/screens/settings/LocalSongSettings.kt",
+    "utils/DiscordRPC.kt",
+    "viewmodels/AndroidAutoSettingsViewModel.kt",
+    "viewmodels/IconViewModel.kt",
+    "viewmodels/LocalSongsViewModel.kt",
+    "viewmodels/MusicRecognitionDetailsViewModel.kt",
+    "viewmodels/MusicRecognitionViewModel.kt",
 ]
 
-# Screen directories belonging to those subsystems.
-DROP_UI_DIRS = [
-    'ui/screens/musicrecognition',
-]
-
-# Screens whose nav-graph registration must go with them.
 DROP_ROUTE_SCREENS = [
-    'AndroidAutoSettings',
-    'IconScreen',
-    'MusicRecognitionScreen',
-    'MusicRecognitionDetailsScreen',
-    'LocalSongScreen',
-    'LocalSongSettings',
-    'DiscordSettings',
-    'AodCustomizedScreen',
+    "AndroidAutoSettings",
+    "AodCustomizedScreen",
+    "DiscordSettings",
+    "IconScreen",
+    "LocalSongScreen",
+    "LocalSongSettings",
+    "MusicRecognitionDetailsScreen",
+    "MusicRecognitionScreen",
 ]
 
-# Imports that can no longer resolve once the above are gone.
-DROP_IMPORT_PATTERNS = [
-    re.compile(r'^import moe\.rukamori\.archivetune\.'
-               r'(androidauto|appicon|musicrecognition|localmedia|cast)\..*$', re.M),
-    re.compile(r'^import moe\.rukamori\.archivetune\.viewmodels\.'
-               r'(AndroidAutoSettingsViewModel|IconViewModel|MusicRecognitionViewModel'
-               r'|MusicRecognitionDetailsViewModel|LocalSongsViewModel)$', re.M),
-    re.compile(r'^import moe\.rukamori\.archivetune\.ui\.screens\.settings\.'
-               r'(AndroidAutoSettings|IconScreen)$', re.M),
-    re.compile(r'^import moe\.rukamori\.archivetune\.ui\.screens\.library\.'
-               r'(LocalSongScreen)$', re.M),
-    re.compile(r'^import moe\.rukamori\.archivetune\.ui\.screens\.settings\.'
-               r'LocalSongSettings(Route)?$', re.M),
-    re.compile(r'^import moe\.rukamori\.archivetune\.settings\.AppLocaleApplier$', re.M),
-    re.compile(r'^import moe\.rukamori\.archivetune\.ui\.screens\.musicrecognition\..*$', re.M),
-    re.compile(r'^import moe\.rukamori\.archivetune\.discord\..*$', re.M),
-    re.compile(r'^import moe\.rukamori\.archivetune\.utils\.DiscordRPC$', re.M),
-    re.compile(r'^import moe\.rukamori\.archivetune\.ui\.screens\.settings\.'
-               r'(DiscordSettings|AodCustomizedScreen)$', re.M),
-    re.compile(r'^import moe\.rukamori\.archivetune\.ui\.player\.'
-               r'(AodClockWidget|AodTouchLockOverlay)$', re.M),
-]
+DROP_IMPORT_RE = re.compile(
+    r"^import moe\.rukamori\.archivetune\.(?:"
+    r"(?:androidauto|appicon|musicrecognition|localmedia|cast|discord|ui\.screens\.musicrecognition)\..*"
+    r"|viewmodels\.(?:AndroidAutoSettings|Icon|LocalSongs|MusicRecognition|MusicRecognitionDetails)ViewModel"
+    r"|ui\.screens\.settings\.(?:AndroidAutoSettings|IconScreen|DiscordSettings|AodCustomizedScreen|LocalSongSettings(?:Route)?)"
+    r"|ui\.screens\.library\.LocalSongScreen"
+    r"|ui\.player\.(?:AodClockWidget|AodTouchLockOverlay)"
+    r"|settings\.AppLocaleApplier"
+    r"|utils\.DiscordRPC"
+    r")$\n?",
+    re.M,
+)
 
-removed = []
-for rel in DROP_DIRS + DROP_UI_DIRS:
-    full = os.path.join(ROOT, rel)
-    if os.path.isdir(full):
-        removed.append(rel + '/')
-        shutil.rmtree(full)
-for rel in DROP_FILES:
-    full = os.path.join(ROOT, rel)
-    if os.path.exists(full):
-        removed.append(rel)
-        os.remove(full)
+# Media3 is Java upstream so `import pkg.Class.CONST` is valid there; our stubs
+# are Kotlin companion objects, which require `import pkg.Class.Companion.CONST`.
+COMPANION_IMPORT_RE = re.compile(
+    r"^import (androidx\.media3\.[A-Za-z0-9_.]*?\.[A-Z][A-Za-z0-9_]*)\.([A-Z][A-Z0-9_]{2,})$",
+    re.M,
+)
+COMPOSABLE_CALL_RE = re.compile(r"\bcomposable\s*[<(]")
+DECOR_FITS_RE = re.compile(r"^[ \t]*decorFitsSystemWindows = false,\n", re.M)
 
 
-# A nav-graph entry is a *call* — `composable(...) { ... }` or
-# `composable<Route>(...) { ... }`. Matching the bare word `composable` would also
-# hit `import androidx.navigation.compose.composable`, and the brace-scan from there
-# would swallow the whole enclosing function.
-COMPOSABLE_CALL = re.compile(r'\bcomposable\s*[<(]')
+def scan_balanced(text, start, open_ch, close_ch):
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == open_ch:
+            depth += 1
+        elif text[i] == close_ch:
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
 
 
-def drop_blocks(text, names):
-    """Remove `composable(...) { ... }` registrations that call one of `names`."""
+def drop_composable_blocks(text, names):
+    name_re = re.compile(r"\b(?:" + "|".join(map(re.escape, names)) + r")\b")
+    pos = 0
     while True:
-        hit = None
-        pos = 0
-        while True:
-            call = COMPOSABLE_CALL.search(text, pos)
-            if call is None:
-                break
-            idx = call.start()
-
-            # Walk the argument list to its closing paren, so a `{` inside an
-            # argument (e.g. `navArgument("id") { ... }`) is not mistaken for the
-            # trailing lambda.
-            paren = text.find('(', idx)
-            depth = 0
-            i = paren + 1
-            while i < len(text):
-                if text[i] == '(':
-                    depth += 1
-                elif text[i] == ')':
-                    if depth == 0:
-                        break
-                    depth -= 1
-                i += 1
-
-            brace = text.find('{', i)
-            if brace == -1:
-                break
-            depth = 0
-            end = brace
-            while end < len(text):
-                if text[end] == '{':
-                    depth += 1
-                elif text[end] == '}':
-                    depth -= 1
-                    if depth == 0:
-                        break
-                end += 1
-
-            block = text[idx:end + 1]
-            if any(re.search(r'\b%s\b' % re.escape(n), block) for n in names):
-                start = text.rfind('\n', 0, idx) + 1
-                hit = (start, end + 1)
-                break
-            pos = end + 1
-        if hit is None:
+        call = COMPOSABLE_CALL_RE.search(text, pos)
+        if call is None:
             return text
-        text = text[:hit[0]] + text[hit[1]:]
+        paren = text.find("(", call.start())
+        close_paren = scan_balanced(text, paren, "(", ")")
+        brace = text.find("{", close_paren)
+        if close_paren == -1 or brace == -1:
+            return text
+        end = scan_balanced(text, brace, "{", "}")
+        if end == -1:
+            return text
+        if name_re.search(text[call.start() : end + 1]):
+            start = text.rfind("\n", 0, call.start()) + 1
+            text = text[:start] + text[end + 1 :]
+            pos = start
+        else:
+            pos = end + 1
 
 
 def drop_function(text, name):
-    """Remove a `fun name(...) { ... }` declaration with its body."""
-    match = re.search(r'^\s*(?:private |internal |override |suspend )*fun %s\s*\('
-                      % re.escape(name), text, re.M)
-    if match is None:
+    m = re.search(
+        rf"^\s*(?:private |internal |override |suspend )*fun {re.escape(name)}\s*\(",
+        text,
+        re.M,
+    )
+    if not m:
         return text
-    brace = text.find('{', match.end())
-    if brace == -1:
+    brace = text.find("{", m.end())
+    end = scan_balanced(text, brace, "{", "}") if brace != -1 else -1
+    if end == -1:
         return text
-    depth = 0
-    end = brace
-    while end < len(text):
-        if text[end] == '{':
-            depth += 1
-        elif text[end] == '}':
-            depth -= 1
-            if depth == 0:
-                end += 1
-                break
-        end += 1
-    # `match` starts at the line start and its leading `\s*` swallows any blank
-    # lines above the declaration, so anchor on the `fun` keyword's own line:
-    # that keeps the preceding newline and stops the following declaration
-    # being glued onto the previous one.
-    fun_pos = text.index('fun', match.start(), match.end())
-    start = text.rfind('\n', 0, fun_pos) + 1
-    return text[:start] + text[end:].lstrip('\n')
+    fun_pos = text.index("fun", m.start(), m.end())
+    start = text.rfind("\n", 0, fun_pos) + 1
+    return text[:start] + text[end + 1 :].lstrip("\n")
 
 
-nav = os.path.join(ROOT, 'ui/screens/NavigationBuilder.kt')
-if os.path.exists(nav):
-    text = open(nav).read()
-    text = drop_blocks(text, DROP_ROUTE_SCREENS)
-    open(nav, 'w').write(text)
+removed = 0
+for rel in DROP_DIRS:
+    p = ROOT / rel
+    if p.is_dir():
+        shutil.rmtree(p)
+        removed += 1
+for rel in DROP_FILES:
+    p = ROOT / rel
+    if p.exists():
+        p.unlink()
+        removed += 1
 
-# App.kt registers launcher-entry restoration through the (dropped) appicon package.
-app_kt = os.path.join(ROOT, 'App.kt')
-if os.path.exists(app_kt):
-    text = open(app_kt).read()
-    text = re.sub(r'^\s*@Inject\n\s*lateinit var restoreLauncherEntry: '
-                  r'RestoreLauncherEntryUseCase\n\n?', '', text, flags=re.M)
-    text = re.sub(r'^\s*initializeLauncherEntry\(\)\n', '', text, flags=re.M)
-    text = drop_function(text, 'initializeLauncherEntry')
-    open(app_kt, 'w').write(text)
+# Strip routes for dropped screens from NavigationBuilder.kt
+nav = ROOT / "ui/screens/NavigationBuilder.kt"
+if nav.exists():
+    nav.write_text(drop_composable_blocks(nav.read_text(), DROP_ROUTE_SCREENS))
 
-# Strip imports that refer to removed packages/types, anywhere in the tree.
-for dirpath, _, filenames in os.walk(ROOT):
-    for fn in filenames:
-        if not fn.endswith('.kt'):
-            continue
-        path = os.path.join(dirpath, fn)
-        text = open(path).read()
-        new = text
-        for pattern in DROP_IMPORT_PATTERNS:
-            new = pattern.sub('', new)
-        if new != text:
-            open(path, 'w').write(new)
+# Drop Android launcher-icon restoration from App.kt
+app_kt = ROOT / "App.kt"
+if app_kt.exists():
+    text = app_kt.read_text()
+    text = re.sub(
+        r"^\s*@Inject\n\s*lateinit var restoreLauncherEntry: RestoreLauncherEntryUseCase\n\n?",
+        "",
+        text,
+        flags=re.M,
+    )
+    text = re.sub(r"^\s*initializeLauncherEntry\(\)\n", "", text, flags=re.M)
+    app_kt.write_text(drop_function(text, "initializeLauncherEntry"))
 
-print('narrow: dropped %d android-only subsystem entries' % len(removed))
-for r in removed:
-    print('  - ' + r)
+# Single-pass tree rewrites across all remaining Kotlin files
+for path in ROOT.rglob("*.kt"):
+    text = path.read_text()
+    new = DROP_IMPORT_RE.sub("", text)
+    new = COMPANION_IMPORT_RE.sub(r"import \1.Companion.\2", new)
+    new = DECOR_FITS_RE.sub("", new)
+    new = new.replace(
+        "import androidx.compose.foundation.isSystemInDarkTheme",
+        "import moe.rukamori.archivetune.utils.isSystemInDarkTheme",
+    )
+    if new != text:
+        path.write_text(new)
+
+print(f"narrow: dropped {removed} Android-only subsystem entries")

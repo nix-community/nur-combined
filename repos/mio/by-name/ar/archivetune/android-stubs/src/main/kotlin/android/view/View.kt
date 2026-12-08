@@ -37,7 +37,10 @@ open class View(val context: Context) {
     open val viewTreeObserver: ViewTreeObserver
         get() = ViewTreeObserver()
 
-    open fun post(action: Runnable): Boolean = true
+    open fun post(action: Runnable): Boolean {
+        action.run()
+        return true
+    }
 
     open fun postDelayed(action: Runnable, delayMillis: Long): Boolean = true
 

@@ -3,10 +3,6 @@ plugins {
     id("org.jetbrains.compose") version "1.13.0-rc01"
     id("org.jetbrains.kotlin.plugin.compose")
 }
-repositories {
-    google()
-    mavenCentral()
-}
 dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.4.0")
     // Real lifecycle types: the shims below (NavController, the Hilt ViewModel factories)

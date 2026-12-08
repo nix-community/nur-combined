@@ -11,7 +11,7 @@ object BuildConfig {
     const val DISTRIBUTION = "github"
     const val DEVICE = "desktop"
     const val UPDATER_AVAILABLE = false
-    const val VERSION_NAME = "15.1.0"
+    const val VERSION_NAME = "@VERSION_NAME@"
     const val VERSION_CODE = 1
     const val DEBUG = false
     const val ARCHITECTURE = "desktop"

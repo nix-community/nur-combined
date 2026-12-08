@@ -49,11 +49,18 @@ internal class Store(private val name: String) : SharedPreferences {
         }
     }
 
+    @Synchronized
     private fun persist() {
         try {
             val properties = Properties()
             values.forEach { (key, value) -> properties.setProperty(key, encode(value)) }
-            FileOutputStream(file).use { properties.store(it, "ArchiveTune desktop preferences ($name)") }
+            file.parentFile?.mkdirs()
+            val tmpFile = File.createTempFile(file.name, ".tmp", file.parentFile)
+            FileOutputStream(tmpFile).use { properties.store(it, "ArchiveTune desktop preferences ($name)") }
+            if (!tmpFile.renameTo(file)) {
+                FileOutputStream(file).use { properties.store(it, "ArchiveTune desktop preferences ($name)") }
+                tmpFile.delete()
+            }
         } catch (e: Throwable) {
             System.err.println("[SharedPreferences:$name] save failed: ${e.message}")
         }

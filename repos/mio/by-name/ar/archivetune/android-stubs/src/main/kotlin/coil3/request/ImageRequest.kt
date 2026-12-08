@@ -3,6 +3,25 @@ package coil3.request
 import coil3.Image
 import coil3.size.Size
 
+/* Coil's cache policy; upstream reads `networkCachePolicy.readEnabled` in an interceptor. */
+class CachePolicy(
+    val readEnabled: Boolean = true,
+    val writeEnabled: Boolean = true,
+) {
+    companion object {
+        val ENABLED = CachePolicy()
+        val DISABLED = CachePolicy(readEnabled = false, writeEnabled = false)
+        val READ_ONLY = CachePolicy(writeEnabled = false)
+        val WRITE_ONLY = CachePolicy(readEnabled = false)
+    }
+}
+
+open class ErrorResult(
+    override val image: Image?,
+    open val request: ImageRequest,
+    open val throwable: Throwable
+) : ImageResult()
+
 /*
  * Coil 3's request model. The real coil3 JVM artifact cannot be used here: upstream
  * targets Android and uses Android-only coil3 APIs (allowHardware,
@@ -69,3 +88,16 @@ class ImageRequest(val data: Any? = null) {
         val DEFAULT = ImageRequest()
     }
 }
+
+sealed class ImageResult {
+    open val image: Image? = null
+}
+
+open class SuccessResult(
+    override val image: Image,
+    open val request: ImageRequest
+) : ImageResult()
+
+fun Any.allowHardware(enable: Boolean): Any = this
+
+fun Any.crossfade(enable: Boolean): Any = this

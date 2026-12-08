@@ -12,9 +12,8 @@ plugins {
 kotlin {
     compilerOptions {
         // Upstream compiles against a newer material3/compose line where these APIs are stable,
-        // so its call sites carry no opt-in. The port's compose 1.7 still marks them
-        // experimental, which made every such call an error; opt in globally instead of
-        // rewriting hundreds of call sites.
+        // so its call sites carry no opt-in. Compose 1.13 still marks some of them
+        // experimental, so opt in globally instead of rewriting call sites.
         freeCompilerArgs.addAll(
             "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
             "-opt-in=androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",

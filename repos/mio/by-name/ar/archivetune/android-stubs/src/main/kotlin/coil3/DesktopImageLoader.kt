@@ -104,13 +104,12 @@ object DesktopImageLoader {
                                 .build()
                             client.newCall(request).execute().use { response ->
                                 if (response.isSuccessful) {
-                                    val body = response.body
-                                    val bytes = body?.bytes()
-                                    if (bytes != null && bytes.isNotEmpty()) {
+                                    val bytes = response.body.bytes()
+                                    if (bytes.isNotEmpty()) {
                                         try {
-                                            val tmpFile = File(diskCacheDir, "$hash.tmp")
+                                            val tmpFile = File.createTempFile("$hash.", ".tmp", diskCacheDir)
                                             tmpFile.writeBytes(bytes)
-                                            tmpFile.renameTo(cachedFile)
+                                            if (!tmpFile.renameTo(cachedFile)) tmpFile.delete()
                                         } catch (_: Exception) {}
                                         return bytes
                                     }
