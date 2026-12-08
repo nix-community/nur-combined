@@ -22,9 +22,13 @@
     # itself; the archs test got that upstream, so no patch for it. The fork's
     # test-dfly-fusion calls ggml_graph_plan, which lives in the dlopened CPU
     # backend, so it also needs the NOT GGML_BACKEND_DL guard.
+    # This rev knows the qwen4exp arch but not the qwen4 pre-tokenizer, so Qwen4
+    # GGUFs die with "unknown pre-tokenizer type: 'qwen4'". Same mapping as
+    # upstream master and the fork's codex/qwen4-upstream branch.
     patches = [
       ./prismml-llama-cpp-kv-mean-center.patch
       ./prismml-llama-cpp-test-dfly-dl.patch
+      ./prismml-llama-cpp-qwen4-pretok.patch
     ];
 
     # Both tests require the download fixture, so excluding test-download-model
