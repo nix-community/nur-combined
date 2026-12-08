@@ -770,8 +770,7 @@ namespace Telegram.Services
                     break;
                 case "DesktopEntry":
                     // The basename of the .desktop file, without the extension: the panel uses it
-                    // to pair the player with an icon and a name. DesktopEntry.Ensure() has
-                    // already written that file by the time this object is exported.
+                    // to pair the player with an icon and a name.
                     writer.WriteVariantString(DesktopEntry.Id);
                     break;
                 case "SupportedUriSchemes":

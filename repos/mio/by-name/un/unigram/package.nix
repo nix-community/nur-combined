@@ -173,9 +173,6 @@ buildDotnetModule (finalAttrs: {
     "PATH"
     ":"
     (lib.makeBinPath runtimeTools)
-    "--set-default"
-    "UNIGRAM_NO_DESKTOP_ENTRY"
-    "1"
   ];
 
   # Disable Uno.Resizetizer's native-runtime staging target after NuGet restore:
@@ -323,10 +320,22 @@ buildDotnetModule (finalAttrs: {
 
       if ! grep -q "SingleInstance.cs" "$log" \
         || ! grep -q "Telegram.Views.Authorization.AuthorizationPage" "$log" \
-        || grep -qE "setTdlibParameters failed|Unhandled exception|NullReferenceException|Failed to load FontEntry|No such file or directory|Couldn't statically resolve resource|Couldn't get OverlappedPresenterState|WindowContext\.get_Current" "$log"; then
+        || grep -qE "setTdlibParameters failed|Unhandled exception|NullReferenceException|NotImplementedException|Unable to set property|Failed to load FontEntry|No such file or directory|Couldn't statically resolve resource|Couldn't get OverlappedPresenterState|WindowContext\.get_Current" "$log"; then
         cat "$log" >&2
         exit 1
       fi
+
+      for forbidden in \
+        "$tmp_home/.local/share/applications" \
+        "$tmp_home/.local/share/icons" \
+        "$tmp_home/.local/share/dbus-1" \
+        "$tmp_home/.local/share/mime" \
+        "$tmp_home/.config/mimeapps.list"; do
+        if [ -e "$forbidden" ]; then
+          echo "Unexpected runtime desktop integration artifact: $forbidden" >&2
+          exit 1
+        fi
+      done
     )
 
     runHook postInstallCheck

@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Telegram.Controls;
+using Telegram.Controls.Chats;
 using Telegram.Controls.Messages;
 using Telegram.Navigation;
 using Windows.ApplicationModel;
@@ -71,3 +72,28 @@ var sticky = new StickyHeader();
 sticky.Follow(new BackButton());
 typeof(StickyHeader).GetField("TextPart", PrivInst)!.SetValue(sticky, new TextBlock { Text = "Settings" });
 typeof(StickyHeader).GetMethod("UpdateTextCenterPoint", PrivInst)!.Invoke(sticky, null);
+
+// 4. ChatHistoryView anchor management without calling unimplemented ItemsStackPanel.ItemsUpdatingScrollMode.
+var history = new ChatHistoryView();
+var scroller = new ScrollViewer();
+typeof(ChatHistoryView).GetProperty("ScrollingHost", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)!
+    .SetValue(history, scroller);
+var stackPanel = new ItemsStackPanel();
+typeof(ChatHistoryView).GetMethod("RegisterItemsStackPanel", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)!
+    .Invoke(history, new object[] { stackPanel });
+if (history.CurrentScrollingMode != ItemsUpdatingScrollMode.KeepLastItemInView || !double.IsNaN(scroller.VerticalAnchorRatio))
+{
+    throw new Exception($"Expected KeepLastItemInView/NaN after RegisterItemsStackPanel, got {history.CurrentScrollingMode}/{scroller.VerticalAnchorRatio}");
+}
+
+typeof(ChatHistoryView).GetMethod("ReleaseAnchor", PrivInst)!.Invoke(history, null);
+if (history.CurrentScrollingMode != ItemsUpdatingScrollMode.KeepItemsInView || scroller.VerticalAnchorRatio != 0)
+{
+    throw new Exception($"Expected KeepItemsInView/0 after ReleaseAnchor, got {history.CurrentScrollingMode}/{scroller.VerticalAnchorRatio}");
+}
+
+typeof(ChatHistoryView).GetMethod("InvalidateAnchor", PrivInst)!.Invoke(history, null);
+if (history.CurrentScrollingMode != ItemsUpdatingScrollMode.KeepLastItemInView || !double.IsNaN(scroller.VerticalAnchorRatio))
+{
+    throw new Exception($"Expected KeepLastItemInView/NaN after InvalidateAnchor, got {history.CurrentScrollingMode}/{scroller.VerticalAnchorRatio}");
+}

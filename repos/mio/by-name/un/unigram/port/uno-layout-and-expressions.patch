@@ -359,3 +359,152 @@ index fe80738..9805ffb 100644
              }
  
              if (SeparatorPart != null)
+diff --git a/Telegram/Controls/Chats/ChatHistoryView.cs b/Telegram/Controls/Chats/ChatHistoryView.cs
+index 6ca0078..7bb5ccf 100644
+--- a/Telegram/Controls/Chats/ChatHistoryView.cs
++++ b/Telegram/Controls/Chats/ChatHistoryView.cs
+@@ -300,6 +300,36 @@ namespace Telegram.Controls.Chats
+                 ? ItemsUpdatingScrollMode.KeepLastItemInView
+                 : ItemsUpdatingScrollMode.KeepItemsInView;
+ 
++#if LINUX
++            if (_currentMode == mode)
++            {
++                return;
++            }
++
++            if (_anchorCount > 0)
++            {
++                Logger.Warning($"{source} refused: would change the edge to {mode} with {_anchorCount} mutations in flight");
++                return;
++            }
++
++            Logger.Info("Applied " + mode);
++            _currentMode = mode;
++
++            if (ScrollingHost is ScrollViewer scroll)
++            {
++                if (mode == ItemsUpdatingScrollMode.KeepItemsInView)
++                {
++                    scroll.VerticalAnchorRatio = 0;
++                    _pinnedLast = false;
++                }
++                else
++                {
++                    scroll.VerticalAnchorRatio = double.NaN;
++                    _pinnedLast = false;
++                    _pinSteps = 0;
++                }
++            }
++#else
+             if (panel.ItemsUpdatingScrollMode == mode)
+             {
+                 return;
+@@ -313,6 +343,7 @@ namespace Telegram.Controls.Chats
+ 
+             Logger.Info("Applied " + mode);
+             panel.ItemsUpdatingScrollMode = mode;
++#endif
+         }
+ 
+         /// <summary>
+@@ -418,7 +449,11 @@ namespace Telegram.Controls.Chats
+         /// </summary>
+         internal static int GetShiftDirection(ItemsStackPanel panel, int index, SelectorItem selector, ScrollViewer scroll)
+         {
++#if LINUX
++            var direction = panel.GetParent<ChatHistoryView>()?.CurrentScrollingMode == ItemsUpdatingScrollMode.KeepItemsInView ? -1 : 1;
++#else
+             var direction = panel.ItemsUpdatingScrollMode == ItemsUpdatingScrollMode.KeepItemsInView ? -1 : 1;
++#endif
+             var edge = (index == panel.LastVisibleIndex && direction == 1) || (index == panel.FirstVisibleIndex && direction == -1);
+ 
+             if (edge && !scroll.ViewportContains(selector))
+diff --git a/Telegram/Views/ChatView.xaml.cs b/Telegram/Views/ChatView.xaml.cs
+index ae5e397..61cf3ff 100644
+--- a/Telegram/Views/ChatView.xaml.cs
++++ b/Telegram/Views/ChatView.xaml.cs
+@@ -1714,6 +1714,16 @@ namespace Telegram.Views
+             var top = CreateScrim(source, out _headerScrim, out CompositionLinearGradientBrush topMask);
+             var bottom = CreateScrim(source, out _footerScrim, out CompositionLinearGradientBrush bottomMask);
+ 
++#if LINUX
++            // On Uno Skia, CompositionLinearGradientBrush does not support ExpressionAnimations on
++            // StartPoint/EndPoint ("Unable to set property 'StartPoint'/'EndPoint'") and
++            // CompositionPropertySet writes never notify ExpressionAnimations. Apply the scrim
++            // geometry directly in UpdateHeaderScrim / UpdateFooterScrim instead.
++            top.RelativeSizeAdjustment = new Vector2(1, 0);
++            _headerScrimVisual = top;
++            _headerScrimMask = topMask;
++            _footerScrimMask = bottomMask;
++#else
+             // The islands under the header are stacked by the panel through the Clipper's Offset.Y and
+             // moved together by ClipperOuter's Translation, both in composition, where layout never
+             // sees them: the bottom edge follows them live, as they slide, rather than after a pass.
+@@ -1757,6 +1767,7 @@ namespace Telegram.Views
+ 
+             bottomMask.StartAnimation("StartPoint", CreateScrimAnimation(_footerScrimLayout, "Vector2(0, p.Inset)"));
+             bottomMask.StartAnimation("EndPoint", CreateScrimAnimation(_footerScrimLayout, "Vector2(0, p.Inset + fade)"));
++#endif
+ 
+             UpdateHeaderScrim();
+             UpdateFooterScrim();
+@@ -1783,6 +1794,11 @@ namespace Telegram.Views
+         private CompositionPropertySet _headerScrimLayout;
+         private CompositionVisualSurface _footerScrim;
+         private CompositionPropertySet _footerScrimLayout;
++#if LINUX
++        private SpriteVisual _headerScrimVisual;
++        private CompositionLinearGradientBrush _headerScrimMask;
++        private CompositionLinearGradientBrush _footerScrimMask;
++#endif
+ 
+         private ChatBackgroundControl _scrimBackground;
+ 
+@@ -8982,11 +8998,32 @@ namespace Telegram.Views
+             // The header's row ends where ClipperOuter's begins, which is where the host is.
+             var top = Header.ActualSize.Y + _islandMargin;
+ 
++#if LINUX
++            var stacked = ClipperOuter.Visibility == Visibility.Visible;
++            var edge = top + (stacked ? ElementComposition.GetElementVisual(Clipper).Offset.Y : 0) + ScrimOutset;
++            var source = HeaderScrim.TransformToVector2(background) - new Vector2(0, top);
++
++            if (_headerScrimVisual != null)
++            {
++                _headerScrimVisual.Offset = new Vector3(0, -top, 0);
++                _headerScrimVisual.Size = new Vector2(0, edge);
++            }
++
++            _headerScrim.SourceOffset = source;
++            _headerScrim.SourceSize = new Vector2(HeaderScrim.ActualSize.X, edge);
++
++            if (_headerScrimMask != null)
++            {
++                _headerScrimMask.StartPoint = new Vector2(0, edge);
++                _headerScrimMask.EndPoint = new Vector2(0, edge - ScrimFadeHeight);
++            }
++#else
+             _headerScrimLayout.InsertScalar("Top", top);
+             _headerScrimLayout.InsertScalar("Width", HeaderScrim.ActualSize.X);
+             _headerScrimLayout.InsertScalar("Stacked", ClipperOuter.Visibility == Visibility.Visible ? 1 : 0);
+ 
+             _headerScrimLayout.InsertVector2("Source", HeaderScrim.TransformToVector2(background) - new Vector2(0, top));
++#endif
+         }
+ 
+         private void FooterScrim_SizeChanged(object sender, SizeChangedEventArgs e)
+@@ -8998,6 +9035,13 @@ namespace Telegram.Views
+         {
+             _footerScrim?.SourceSize = FooterScrim.ActualSize;
+             _footerScrim?.SourceOffset = FooterScrim.TransformToVector2(FindBackgroundControl());
++#if LINUX
++            if (_footerScrimMask != null)
++            {
++                _footerScrimMask.StartPoint = Vector2.Zero;
++                _footerScrimMask.EndPoint = new Vector2(0, ScrimFadeHeight);
++            }
++#endif
+         }
+ 
+         private readonly Visual _messagesVisual;

@@ -47,7 +47,7 @@ namespace Telegram.Services
         public static event EventHandler<DesktopNotificationActivatedEventArgs> NotificationActivated;
 
         /// <summary>
-        /// Writes the desktop entry, connects to the notification server and puts the tray icon up.
+        /// Connects to the media transport, notification server and puts the tray icon up.
         /// Safe to call more than once and safe to call off the UI thread.
         /// </summary>
         public static async Task InitializeAsync()
@@ -61,10 +61,6 @@ namespace Telegram.Services
 
             try
             {
-                // The launcher counter and the notification's app name both address the app
-                // through this file, so it goes first.
-                DesktopEntry.Ensure();
-
                 // Before the first await of this method, and that is not incidental: the media
                 // transport captures the dispatcher of the thread it is started on, and everything
                 // the media keys end up calling has to run there. After the ConfigureAwait(false)
