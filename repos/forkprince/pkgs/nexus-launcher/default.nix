@@ -1,7 +1,10 @@
 {
+  gitMinimal,
   fetchurl,
+  systemd,
   python3,
   lib,
+  gh,
 }: let
   ver = lib.helper.read ./version.json;
 in
@@ -18,7 +21,14 @@ in
     startupWMClass = "Nexus Launcher";
     categories = ["Game"];
 
-    extraPkgs = [python3];
+    extraPkgs = [
+      gitMinimal
+      python3
+      systemd
+      gh
+    ];
+
+    multiArch = true;
 
     meta = {
       description = "Open-source Xbox-inspired launcher for Microsoft Store games on Linux";

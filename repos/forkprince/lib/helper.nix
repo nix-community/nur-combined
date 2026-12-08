@@ -345,6 +345,7 @@
     profile ? "",
     passthru ? {},
     extraPkgs ? [],
+    multiArch ? false,
     extractor ? pkgs.appimageTools.extract,
   }: let
     contents = extractor {inherit pname version src;};
@@ -364,7 +365,7 @@
       // extraDesktopItem);
   in
     pkgs.appimageTools.wrapAppImage {
-      inherit pname version meta extraBwrapArgs profile contents;
+      inherit pname version meta extraBwrapArgs profile contents multiArch;
 
       src = wrapSrc;
 
