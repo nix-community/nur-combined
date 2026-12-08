@@ -2266,6 +2266,133 @@
         </Setter>
     </Style>
 
+    <!-- These caption icons are shapes rather than Segoe MDL2 codepoints. On Linux the
+         SymbolThemeFontFamily is Telegram.ttf, where those Windows codepoints name other icons. -->
+    <Style x:Key="WindowMinimizeCaptionButtonStyle"
+           TargetType="Button"
+           BasedOn="{StaticResource WindowCaptionButtonStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="ButtonBaseElement"
+                            Background="{TemplateBinding Background}">
+                        <Rectangle x:Name="MinimizeIcon"
+                                   Width="10"
+                                   Height="1"
+                                   Fill="{TemplateBinding Foreground}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Deactivated">
+                                    <VisualState.Setters>
+                                        <Setter Target="MinimizeIcon.Fill"
+                                                Value="{ThemeResource TextFillColorDisabledBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="ButtonBaseElement.Background"
+                                                Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="ButtonBaseElement.Background"
+                                                Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="WindowMaximizeCaptionButtonStyle"
+           TargetType="Button"
+           BasedOn="{StaticResource WindowCaptionButtonStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="ButtonBaseElement"
+                            Background="{TemplateBinding Background}">
+                        <Grid Width="14"
+                              Height="14">
+                            <Rectangle x:Name="MaximizeIcon"
+                                       Width="10"
+                                       Height="10"
+                                       Stroke="{TemplateBinding Foreground}"
+                                       StrokeThickness="1"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                            <Rectangle x:Name="RestoreBackIcon"
+                                       Width="10"
+                                       Height="10"
+                                       Stroke="{TemplateBinding Foreground}"
+                                       StrokeThickness="1"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Bottom"
+                                       Visibility="Collapsed" />
+                            <Rectangle x:Name="RestoreFrontIcon"
+                                       Width="10"
+                                       Height="10"
+                                       Stroke="{TemplateBinding Foreground}"
+                                       StrokeThickness="1"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Top"
+                                       Visibility="Collapsed" />
+                        </Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Deactivated">
+                                    <VisualState.Setters>
+                                        <Setter Target="MaximizeIcon.Stroke"
+                                                Value="{ThemeResource TextFillColorDisabledBrush}" />
+                                        <Setter Target="RestoreBackIcon.Stroke"
+                                                Value="{ThemeResource TextFillColorDisabledBrush}" />
+                                        <Setter Target="RestoreFrontIcon.Stroke"
+                                                Value="{ThemeResource TextFillColorDisabledBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="ButtonBaseElement.Background"
+                                                Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="ButtonBaseElement.Background"
+                                                Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="MinMaxStates">
+                                <VisualState x:Name="WindowStateNormal" />
+                                <VisualState x:Name="WindowStateMaximized">
+                                    <VisualState.Setters>
+                                        <Setter Target="MaximizeIcon.Visibility"
+                                                Value="Collapsed" />
+                                        <Setter Target="RestoreBackIcon.Visibility"
+                                                Value="Visible" />
+                                        <Setter Target="RestoreFrontIcon.Visibility"
+                                                Value="Visible" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="WindowCloseCaptionButtonStyle"
            TargetType="Button"
            BasedOn="{StaticResource WindowCaptionButtonStyle}">
@@ -2340,11 +2467,9 @@
                                     VerticalAlignment="Top"
                                     Visibility="Collapsed">
                             <Button x:Name="MinimizeButton"
-                                    Content="&#xE921;"
-                                    Style="{StaticResource WindowCaptionButtonStyle}" />
+                                    Style="{StaticResource WindowMinimizeCaptionButtonStyle}" />
                             <Button x:Name="MaximizeButton"
-                                    Content="&#xE922;"
-                                    Style="{StaticResource WindowCaptionButtonStyle}" />
+                                    Style="{StaticResource WindowMaximizeCaptionButtonStyle}" />
                             <Button x:Name="CloseButton"
                                     Content="&#xE8BB;"
                                     Style="{StaticResource WindowCloseCaptionButtonStyle}" />
