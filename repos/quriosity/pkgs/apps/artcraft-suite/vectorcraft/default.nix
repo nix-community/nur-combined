@@ -47,7 +47,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-K5Pm4G+8alH0mtyu6kyWP7/wc+OPmI1JBp15wvBKsb0=";
   cargoBuildFlags = [ "--package" "vectorcraft" "--package" "vectorcraft-cli" ];
-  cargoTestFlags = [ "--package" "vectorcraft" "--package" "vectorcraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app

@@ -49,7 +49,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-aQnPf3S3Mx/TsMNdbms2C2ACc4Zitggvw3PWcLEEZuI=";
   cargoBuildFlags = [ "--package" "filmcraft" "--package" "filmcraft-cli" ];
-  cargoTestFlags = [ "--package" "filmcraft" "--package" "filmcraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app

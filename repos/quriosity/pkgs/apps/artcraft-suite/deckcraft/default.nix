@@ -54,7 +54,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     sed -i 's/app.enable_update_checks();/\/\/ app.enable_update_checks();/' apps/deckcraft/src/main.rs
   '';
   cargoBuildFlags = [ "--package" "deckcraft" "--package" "deckcraft-cli" ];
-  cargoTestFlags = [ "--package" "deckcraft" "--package" "deckcraft-cli" ];
 
   nativeBuildInputs = [
     autoPatchelfHook

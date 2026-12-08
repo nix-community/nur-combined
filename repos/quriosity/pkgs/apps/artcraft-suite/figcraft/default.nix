@@ -47,7 +47,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-GVTt+0fo+TfJMlnP5MbdayGN5GLgr0BipZV9LNiB3yI=";
   cargoBuildFlags = [ "--package" "figcraft" "--package" "figcraft-cli" ];
-  cargoTestFlags = [ "--package" "figcraft" "--package" "figcraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app

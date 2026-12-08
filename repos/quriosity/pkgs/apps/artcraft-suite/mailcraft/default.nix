@@ -46,7 +46,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-F527QsuNIx0NQrww98QHFCpxdih2DO1XmrhZ8Wd7kzw=";
   cargoBuildFlags = [ "--package" "mailcraft" "--package" "mailcraft-cli" ];
-  cargoTestFlags = [ "--package" "mailcraft" "--package" "mailcraft-cli" ];
 
   nativeBuildInputs = [
     autoPatchelfHook

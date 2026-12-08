@@ -47,7 +47,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-TU5eFCjfZrpUTn9r/z5EOG5axvVMz5drG8be1GHjTMI=";
   cargoBuildFlags = [ "--package" "lightcraft" "--package" "lightcraft-cli" ];
-  cargoTestFlags = [ "--package" "lightcraft" "--package" "lightcraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app

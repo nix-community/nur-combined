@@ -56,7 +56,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     sed -i 's/default-features = false, //' "$menuManifest"
   '';
   cargoBuildFlags = [ "--package" "designcraft" "--package" "designcraft-cli" ];
-  cargoTestFlags = [ "--package" "designcraft" "--package" "designcraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app

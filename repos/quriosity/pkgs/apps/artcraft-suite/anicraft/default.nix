@@ -48,7 +48,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-WOPOpQGGAlxPV1C9WsqVOeqxnW34/gGAX5v1OlCHGpY=";
   cargoBuildFlags = [ "--package" "anicraft" "--package" "anicraft-cli" ];
-  cargoTestFlags = [ "--package" "anicraft" "--package" "anicraft-cli" ];
 
   prePatch = ''
     sed -i 's/a.show_update_outcome_on_start();/\/\/ a.show_update_outcome_on_start();/' src/main.rs

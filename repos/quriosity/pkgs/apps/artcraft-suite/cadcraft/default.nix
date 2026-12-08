@@ -55,7 +55,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     sed -i 's/default-features = false, //' "$menuManifest"
   '';
   cargoBuildFlags = [ "--package" "cadcraft" "--package" "cadcraft-cli" ];
-  cargoTestFlags = [ "--package" "cadcraft" "--package" "cadcraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app

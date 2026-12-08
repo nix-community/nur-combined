@@ -49,7 +49,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-rZzO2+VoVp/1nE/fHQ8hqsu7sFEVQX1AFMsPUOjRIK8=";
   cargoBuildFlags = [ "--package" "soundcraft" "--package" "soundcraft-cli" ];
-  cargoTestFlags = [ "--package" "soundcraft" "--package" "soundcraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app

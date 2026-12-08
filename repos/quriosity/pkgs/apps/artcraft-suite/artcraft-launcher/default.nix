@@ -117,7 +117,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     cp Cargo.lock "$cargoDepsCopy/Cargo.lock"
   '';
   cargoBuildFlags = [ "--package" "artcraft-launcher" ];
-  cargoTestFlags = [ "--package" "artcraft-launcher" ];
 
   nativeBuildInputs = [
     autoPatchelfHook

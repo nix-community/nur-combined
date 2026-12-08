@@ -49,7 +49,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-1L3JH41lUlbGF+Jq+XKb9t32EfvTdSpgd0GkkVPMg5E=";
   cargoBuildFlags = [ "--package" "photocraft" "--package" "photocraft-cli" ];
-  cargoTestFlags = [ "--package" "photocraft" "--package" "photocraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app

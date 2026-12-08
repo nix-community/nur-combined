@@ -47,7 +47,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-bTeJ9q545kcNZDAn8ZCwC0RrERImNNl+uISBsLjK208=";
   cargoBuildFlags = [ "--package" "materialcraft" "--package" "materialcraft-cli" ];
-  cargoTestFlags = [ "--package" "materialcraft" "--package" "materialcraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app

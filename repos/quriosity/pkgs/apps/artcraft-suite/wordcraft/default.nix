@@ -56,7 +56,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     sed -i 's/default-features = false, //' "$menuManifest"
   '';
   cargoBuildFlags = [ "--package" "wordcraft" "--package" "wordcraft-cli" ];
-  cargoTestFlags = [ "--package" "wordcraft" "--package" "wordcraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app
