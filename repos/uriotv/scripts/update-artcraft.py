@@ -11,7 +11,7 @@ import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = {"wordcraft", "gridcraft", "deckcraft", "pdfcraft", "photocraft", "filmcraft", "soundcraft"}
+PACKAGES = {"wordcraft", "gridcraft", "deckcraft", "pdfcraft", "photocraft", "filmcraft", "soundcraft", "cadcraft"}
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\Z")
 
 

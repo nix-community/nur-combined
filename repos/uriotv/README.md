@@ -39,6 +39,7 @@ redistribution.
 | `soundcraft` | `0.21.0` | Digital audio workstation (official binary release) | No: redistribution review pending |
 | `meitou-launcher` | `1.24.1` | Upstream launcher AppImage that downloads Meitou versions (requires Kenshi) | Yes |
 | `engram` | `3.7.2` | Persistent memory for AI coding agents (built from source) | Yes |
+| `cadcraft` | `0.21.0` | Computer-aided design and drafting (official binary release) | No: redistribution review pending |
 | `cybergrub2077` | `3.0.0-unstable-2026-12-03` | Cyberpunk 2077 inspired GRUB theme | Yes |
 | `nmssaveeditor` | `1.21.0` | Save editor for No Man's Sky | No: unfree |
 | `pig` | `0.9.5-unstable-2026-12-07` | Pi coding agent rebuilt in Go as a native binary | Yes |
