@@ -25,13 +25,13 @@
 }:
 
 let
-  version = "2.4.8";
+  version = "2.4.9";
 
   src = fetchFromGitHub {
     owner = "Predidit";
     repo = "Kazumi";
     tag = version;
-    hash = "sha256-sbKeevnRgbnq0IqbkzRaL49OkwODUdU2zKyClsaO2dk=";
+    hash = "sha256-ds9Ea0zVZJO7vTY28sa/I7INetv+HiKhwscPLv8HFxk=";
   };
 
   echDeps = lib.importJSON ./ech-http-deps.json;
