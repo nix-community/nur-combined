@@ -244,8 +244,10 @@ bool process_cpu_100ns(uint64_t& out) {
 uint64_t memguard_overlap_ns(uint64_t, uint64_t) { return 0; }
 
 // ---- memory guard (memguard_mac.cpp's counterpart): the process's resident size is checked every 250 ms; past the
-// limit the process ends at once, so a leak can never push the machine into swap until it freezes. The limit is
-// NX_MEM_LIMIT_GB (default 8); the footprint is logged every 30 s so growth shows before it matters.
+// limit the process ends at once, so a leak can never push the machine into swap until it freezes. NX_MEM_LIMIT_GB
+// sets the limit explicitly; otherwise it is sized from the machine (three quarters of the memory the process may
+// use, capped at that minus a 2 GiB reserve and never below half of it). The footprint is logged every 30 s so
+// growth shows before it matters.
 namespace {
 
 uint64_t resident_bytes() {
@@ -260,13 +262,50 @@ uint64_t resident_bytes() {
     return kb * 1024ull;
 }
 
+// Physical memory, or the container's cgroup limit when that is lower: /proc/meminfo
+// and sysconf report the host's RAM inside a container.
+uint64_t available_bytes() {
+    long pages = sysconf(_SC_PHYS_PAGES);
+    long page = sysconf(_SC_PAGE_SIZE);
+    uint64_t total = pages > 0 && page > 0 ? uint64_t(pages) * uint64_t(page) : 0;
+    const char* const cgroups[] = {
+        "/sys/fs/cgroup/memory.max",                    // cgroup v2: "max" means unlimited
+        "/sys/fs/cgroup/memory/memory.limit_in_bytes",  // cgroup v1: a sentinel means unlimited
+    };
+    for (const char* path : cgroups) {
+        FILE* f = std::fopen(path, "r");
+        if (!f) continue;
+        char buf[64] = {};
+        const bool line = std::fgets(buf, sizeof buf, f) != nullptr;
+        std::fclose(f);
+        unsigned long long v = 0;
+        if (line && std::sscanf(buf, "%llu", &v) == 1 && v > 0 && (total == 0 || v < total)) total = v;
+        break;
+    }
+    return total;
+}
+
 }  // namespace
 
 void start_memory_guard() {
     const char* e = std::getenv("NX_MEM_LIMIT_GB");
-    double gb = e ? std::atof(e) : 8.0;
-    if (gb <= 0) gb = 8.0;
+    const double explicit_gb = e ? std::atof(e) : 0.0;
+    const double available_gb = double(available_bytes()) / double(1ull << 30);
+    double gb;
+    if (explicit_gb > 0) {
+        gb = explicit_gb;
+    } else if (available_gb > 0) {
+        gb = available_gb * 0.75;
+        if (gb > available_gb - 2.0) gb = available_gb - 2.0;
+        if (gb < available_gb * 0.5) gb = available_gb * 0.5;
+    } else {
+        gb = 8.0;  // no memory information available: keep the old fixed default
+    }
     const uint64_t limit = uint64_t(gb * double(1ull << 30));
+    // stderr, like the over-limit message: the runtime log sink is not set up
+    // this early, and the chosen limit must be visible from the first run.
+    std::fprintf(stderr, "memory: limit %.2f GB (%s, %.2f GB available)\n", gb,
+                 explicit_gb > 0 ? "NX_MEM_LIMIT_GB" : "auto-sized", available_gb);
     std::thread([limit, gb] {
         uint64_t ticks = 0, peak = 0;
         for (;;) {
