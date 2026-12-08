@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.6.1",
+  "version": "0.7.0",
   "platforms": {
     "aarch64-darwin": {
       "file": "craft-anything-{version}-macos-universal.dmg",
-      "hash": "sha256-u7d30iGk/+aTMjwbbmJfAucb+gTXTTKl1QxFQmVe1mQ="
+      "hash": "sha256-Sg3MOwNjn8DTVTPxe02Cd/e7FVnrpaqZlm96ZRwgdZo="
     },
     "x86_64-linux": {
       "file": "craft-anything-{version}-linux-x86_64.AppImage",
-      "hash": "sha256-fq3eHXSrQsyDiGL+P4MePPPJ+mul4r8E4oJLvEcUYTQ="
+      "hash": "sha256-YnHLUmD5PA0cjop4u/YlI0fPc/WeInNMjhkF5IJlWGQ="
     },
     "aarch64-linux": {
       "file": "craft-anything-{version}-linux-aarch64.AppImage",
-      "hash": "sha256-4amB8/8vInDLUM7s4PNhQttdjP5hHVPnFfFAprhwg/0="
+      "hash": "sha256-evQs0uE0jBJ9eq3Uec5J9V04CivSi0H1EMH6priDan0="
     }
   }
 }

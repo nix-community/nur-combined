@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.7.1",
+  "version": "0.7.2",
   "platforms": {
     "aarch64-darwin": {
       "file": "texturecraft-{version}-macos-universal.dmg",
-      "hash": "sha256-TfJzvoUCH9raYc6n8QGR+PnZba/SnWNCSsf3TMOrwOA="
+      "hash": "sha256-o32ZRL9GSyi+q97318ZlLTIUYytlnfk99dIZ0AfaCBM="
     },
     "x86_64-linux": {
       "file": "texturecraft-{version}-linux-x86_64.AppImage",
-      "hash": "sha256-RNT7XtGg94DORfJbgefmh2MDIxlVytKPQCvilQfPBBg="
+      "hash": "sha256-PsZekFxUVGHRyExnfV5udcNzseaRjnHIUul8zbi/Q+Y="
     },
     "aarch64-linux": {
       "file": "texturecraft-{version}-linux-aarch64.AppImage",
-      "hash": "sha256-XmrVj/mnlWPTN7LKSBgvzxYcnCO08CjjLtv6EYhPPXI="
+      "hash": "sha256-4G4+2pTxXYx28+FaVdmRi0VX0kKdvhjQZZttUC4DSyE="
     }
   }
 }

@@ -6,9 +6,9 @@
     "version_path": ".name",
     "url_path": ".assets[0].browser_download_url"
   },
-  "version": "0.0.44-20696",
+  "version": "0.0.44-20697",
   "asset": {
-    "url": "https://github.com/RPCS3/rpcs3-binaries-mac-arm64/releases/download/build-22cd02d67cdbf9ad204a6b89f90e83d2dd4d0594/rpcs3-v0.0.44-20696-22cd02d6_macos_aarch64.7z",
-    "hash": "sha256-J2wP32G5DFb2LlqIQAAcgIbtHIjLnkRUeHdi30xDcxI="
+    "url": "https://github.com/RPCS3/rpcs3-binaries-mac-arm64/releases/download/build-b42e424bfda29b12c35a9f7f704d5a4edb304e01/rpcs3-v0.0.44-20697-b42e424b_macos_aarch64.7z",
+    "hash": "sha256-hQInFUo14bkailQi9ImpyP5zOZkiXOjothhQoYBsm4M="
   }
 }

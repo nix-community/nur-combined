@@ -6,15 +6,15 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "4.3.1",
+  "version": "4.4.0",
   "platforms": {
     "aarch64-darwin": {
       "file": "orbolay-aarch64-apple-darwin.app.zip",
-      "hash": "sha256-4Zd56NpWPgqlOXuVVkN01EVDBWoQ7h9/VcRXQ0ECuM8="
+      "hash": "sha256-1Wf8lKqln9nYOhX6EuX098Ulm8r9DGYEn+KGkMLwkbU="
     },
     "x86_64-linux": {
       "file": "orbolay-x86_64-unknown-linux-gnu.AppImage",
-      "hash": "sha256-YCvf5kOSABzeiQpzOqcHVEHlZLskw+fF7lszsOMZ8cI="
+      "hash": "sha256-0S4Tst+Vb3dXgnE/1v7KXOWLFpDSbeN31xisIKK9LuA="
     }
   }
 }

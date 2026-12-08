@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.6.0",
+  "version": "0.6.1",
   "asset": {
     "file": "nightcap_{version}_amd64.deb",
-    "hash": "sha256-nqNcZIvP+EXA3ItRwXwaac2xC17XHIrILUe5VAETPxc=",
+    "hash": "sha256-jbHMaE1fbQyc1gNTkpc1bJGMAiJIaZd3bhzBrmRDLss=",
     "unpack": false
   }
 }
