@@ -323,16 +323,16 @@
   };
   rayburst-beta = {
     pname = "rayburst-beta";
-    version = "v4.1.4-beta.1";
+    version = "v4.1.4-beta.2";
     src = fetchFromGitHub {
       owner = "AnInsomniacy";
       repo = "rayburst";
-      rev = "v4.1.4-beta.1";
+      rev = "v4.1.4-beta.2";
       fetchSubmodules = false;
-      sha256 = "sha256-qHycDe5Y+vC1493vvN7eOHZBkBCObSm3D7jtgmyavg4=";
+      sha256 = "sha256-BmRRaWEYn4R4MP/I//am8b8THeMpkB5GvLdp8bpZInQ=";
     };
     cargoLock."src-tauri/Cargo.lock" = {
-      lockFile = ./. + "/sha256-qHycDe5Y+vC1493vvN7eOHZBkBCObSm3D7jtgmyavg4=/src-tauri/Cargo.lock";
+      lockFile = ./. + "/sha256-BmRRaWEYn4R4MP_I__am8b8THeMpkB5GvLdp8bpZInQ=/src-tauri/Cargo.lock";
       outputHashes = {
         
       };
@@ -372,21 +372,21 @@
   };
   splayer-next-dev = {
     pname = "splayer-next-dev";
-    version = "06db8d0bd60e0f87360eb50073f45c7aeab494c2";
+    version = "0674f393d2485c86a2a540b6ad276c9648b8a9b1";
     src = fetchFromGitHub {
       owner = "SPlayer-Dev";
       repo = "SPlayer-Next";
-      rev = "06db8d0bd60e0f87360eb50073f45c7aeab494c2";
+      rev = "0674f393d2485c86a2a540b6ad276c9648b8a9b1";
       fetchSubmodules = false;
-      sha256 = "sha256-IMVu9naprzvKRvZznKoPtwirYyvgAu8e8P9Bkh4bJ9E=";
+      sha256 = "sha256-ZYXA/by7G/rjpHKZ1GseMB8p0U7fk1P8NLs3XaaNdwY=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-IMVu9naprzvKRvZznKoPtwirYyvgAu8e8P9Bkh4bJ9E=/Cargo.lock";
+      lockFile = ./. + "/sha256-ZYXA_by7G_rjpHKZ1GseMB8p0U7fk1P8NLs3XaaNdwY=/Cargo.lock";
       outputHashes = {
         "ffmpeg_audio-0.4.0" = "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc=";
       };
     };
-    date = "2026-12-03";
+    date = "2026-12-08";
   };
   svt-av1-essential = {
     pname = "svt-av1-essential";

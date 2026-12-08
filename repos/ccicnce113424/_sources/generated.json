@@ -512,7 +512,7 @@
     "rayburst-beta": {
         "cargoLock": {
             "src-tauri/Cargo.lock": [
-                "sha256-qHycDe5Y+vC1493vvN7eOHZBkBCObSm3D7jtgmyavg4=/src-tauri/Cargo.lock",
+                "sha256-BmRRaWEYn4R4MP_I__am8b8THeMpkB5GvLdp8bpZInQ=/src-tauri/Cargo.lock",
                 {}
             ]
         },
@@ -528,12 +528,12 @@
             "name": null,
             "owner": "AnInsomniacy",
             "repo": "rayburst",
-            "rev": "v4.1.4-beta.1",
-            "sha256": "sha256-qHycDe5Y+vC1493vvN7eOHZBkBCObSm3D7jtgmyavg4=",
+            "rev": "v4.1.4-beta.2",
+            "sha256": "sha256-BmRRaWEYn4R4MP/I//am8b8THeMpkB5GvLdp8bpZInQ=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v4.1.4-beta.1"
+        "version": "v4.1.4-beta.2"
     },
     "reboot-to-windows": {
         "cargoLock": {
@@ -587,13 +587,13 @@
     "splayer-next-dev": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-IMVu9naprzvKRvZznKoPtwirYyvgAu8e8P9Bkh4bJ9E=/Cargo.lock",
+                "sha256-ZYXA_by7G_rjpHKZ1GseMB8p0U7fk1P8NLs3XaaNdwY=/Cargo.lock",
                 {
                     "ffmpeg_audio-0.4.0": "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc="
                 }
             ]
         },
-        "date": "2026-12-03",
+        "date": "2026-12-08",
         "extract": null,
         "name": "splayer-next-dev",
         "passthru": null,
@@ -605,12 +605,12 @@
             "name": null,
             "owner": "SPlayer-Dev",
             "repo": "SPlayer-Next",
-            "rev": "06db8d0bd60e0f87360eb50073f45c7aeab494c2",
-            "sha256": "sha256-IMVu9naprzvKRvZznKoPtwirYyvgAu8e8P9Bkh4bJ9E=",
+            "rev": "0674f393d2485c86a2a540b6ad276c9648b8a9b1",
+            "sha256": "sha256-ZYXA/by7G/rjpHKZ1GseMB8p0U7fk1P8NLs3XaaNdwY=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "06db8d0bd60e0f87360eb50073f45c7aeab494c2"
+        "version": "0674f393d2485c86a2a540b6ad276c9648b8a9b1"
     },
     "svt-av1-essential": {
         "cargoLock": null,
