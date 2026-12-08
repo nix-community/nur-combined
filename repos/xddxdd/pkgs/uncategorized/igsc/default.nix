@@ -29,7 +29,12 @@ stdenv.mkDerivation (finalAttrs: {
     (lib.cmakeFeature "ETEE_HEADER_PATH" "${metee}/include")
   ];
 
-  passthru.updateScript = nix-update-script { };
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--version-regex"
+      "^V([0-9.]+)$"
+    ];
+  };
   meta = {
     mainProgram = "igsc";
     maintainers = with lib.maintainers; [ xddxdd ];
