@@ -1,0 +1,11 @@
+--- a/pins/slice208-ee-entries.json
++++ b/pins/slice208-ee-entries.json
+@@ -7,7 +7,7 @@
+       "count": 1105,
+       "expected_translator_entries": 138813,
+       "method": "Analysis-level entries measured with eerecomp --entries (no codegen) on the reference translator before generation; the generated case-label count is a separate value (see docs/EE-ENTRY-LEDGER.md).",
+-      "path": "docs/inputs/slice208-ee-entries.txt",
++      "path": "pins/slice208-ee-entries.txt",
+       "selection": "Phase 1 ledger (private/slice207-ee-ledger): every new candidate with confidence high, plus medium candidates with a decomp name. Dropped: 10 medium without a name, 6 low, 1 rejected.",
+       "sha256": "6cf39fb73a8962fe1594a0f9e15dbf01667e9b07e6ed29ae1877019de200c5bb",
+       "size_bytes": 12155

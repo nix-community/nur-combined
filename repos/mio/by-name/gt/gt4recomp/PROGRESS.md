@@ -1,7 +1,7 @@
 # GT4Recomp packaging
 
 `nix build .#gt4recomp` builds the playable x86-64 Linux game from
-`escarneiro/gt4-staticrecomp` on `task/074-linux-host-build`. Nix extracts
+`escarneiro/gt4-staticrecomp` on `main`. Nix extracts
 `CORE.GT4` from the disc, runs the fork's EE producer and VU recompilers,
 generates the runtime capsules and shaders, and compiles the CoreGS 2.0 game.
 The fork uses a hash-pinned `ps2-web-recomp` donor for runtime and translator

@@ -1,0 +1,18 @@
+--- a/cmake/LinuxCoreGS3.cmake
++++ b/cmake/LinuxCoreGS3.cmake
+@@ -48,7 +48,6 @@
+     gt4_coregs3_fixture(coregs3_presentation_fixture native_coregs3_presentation coregs3_presentation_fixture.cpp)
+     gt4_coregs3_fixture(coregs3_host_clock_fixture native_coregs3_host_clock coregs3_host_clock_fixture.cpp)
+     gt4_coregs3_fixture(coregs3_texture_fixture native_coregs3_texture coregs3_texture_fixture.cpp)
+-    gt4_coregs3_fixture(coregs3_sampler_fixture native_coregs3_sampler coregs3_sampler_fixture.cpp)
+     gt4_coregs3_fixture(coregs3_reflection_fixture native_coregs3_reflection coregs3_reflection_fixture.cpp)
+     gt4_coregs3_fixture(coregs3_track_fixture native_coregs3_track coregs3_track_fixture.cpp)
+     gt4_coregs3_fixture(coregs3_wet_composite_fixture native_coregs3_wet_composite coregs3_wet_composite_fixture.cpp)
+@@ -88,6 +87,7 @@
+     gt4_coregs3_fixture(coregs3_wet_reflection_fixture native_coregs3_wet_reflection
+         coregs3_wet_reflection_fixture.cpp)
+     gt4_coregs3_fixture(coregs3_hud_fixture native_coregs3_hud coregs3_hud_fixture.cpp)
++    gt4_coregs3_fixture(coregs3_sampler_fixture native_coregs3_sampler coregs3_sampler_fixture.cpp)
+ 
+     add_executable(gt4_coregs3_texture "${GT4_NATIVE}/tools/coregs3_texture_main.cpp")
+     target_link_libraries(gt4_coregs3_texture PRIVATE gt4_coregs3)

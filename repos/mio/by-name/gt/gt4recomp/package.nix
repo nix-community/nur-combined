@@ -55,6 +55,9 @@ clangStdenv.mkDerivation {
   patches = [
     ./0001-verify-pinned-donor-archive.patch
     ./0002-default-to-packaged-disc.patch
+    # Upstream moved the pinned inputs from docs/inputs to pins/, but the seed
+    # manifest still names the old path.
+    ./0003-seed-manifest-path.patch
   ];
 
   strictDeps = true;
@@ -185,7 +188,7 @@ clangStdenv.mkDerivation {
       Nix build. The default image comes from the gt4 package. Override the
       image argument to use another ISO with the same pinned CORE.GT4.
     '';
-    homepage = "https://github.com/escarneiro/gt4-staticrecomp/tree/task/074-linux-host-build";
+    homepage = "https://github.com/escarneiro/gt4-staticrecomp/tree/main";
     license = with lib.licenses; [
       mit
       unfree
