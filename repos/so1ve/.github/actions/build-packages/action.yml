@@ -45,8 +45,29 @@ runs:
         printf 'Building %d target(s) for %s:\n' "${#targets[@]}" "$SYSTEM"
         printf '  %s\n' "${targets[@]}"
 
-        if [[ -n "${FIRN_PATHS_FILE:-}" ]]; then
-          nix build --impure --no-link --keep-going --print-build-logs --print-out-paths "${targets[@]}" >>"$FIRN_PATHS_FILE"
-        else
-          nix build --impure --no-link --keep-going --print-build-logs "${targets[@]}"
+        failed_targets=()
+
+        for target in "${targets[@]}"; do
+          printf '\n==> Building %s\n' "$target"
+          if [[ -n "${FIRN_PATHS_FILE:-}" ]]; then
+            out_paths="$(mktemp)"
+            if nix build --impure --no-link --print-build-logs --print-out-paths "$target" >"$out_paths"; then
+              cat "$out_paths" >>"$FIRN_PATHS_FILE"
+            else
+              echo "::error::Failed to build $target"
+              failed_targets+=("$target")
+            fi
+            rm -f "$out_paths"
+          else
+            if ! nix build --impure --no-link --print-build-logs "$target"; then
+              echo "::error::Failed to build $target"
+              failed_targets+=("$target")
+            fi
+          fi
+        done
+
+        if ((${#failed_targets[@]} > 0)); then
+          printf '\nFailed target(s):\n' >&2
+          printf '  %s\n' "${failed_targets[@]}" >&2
+          exit 1
         fi

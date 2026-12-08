@@ -44,7 +44,29 @@ jobs:
           CACHE_URL: https://cache.so1ve.dev
           EVENT_NAME: ${{ github.event_name }}
           FORCE_REBUILD: ${{ inputs.force_rebuild == true }}
-          MAX_SHARDS: "8"
+          # Relative build cost weights for LPT sharding (unlisted packages default to 1).
+          PACKAGE_WEIGHTS: >-
+            {
+              "niri": 10,
+              "xwayland-satellite": 10,
+              "cached.bootvine": 10,
+              "rea": 10,
+              "winboat-unstable": 10,
+              "cirrus-music": 10,
+              "terracotta": 10,
+              "deepseek-harness": 6,
+              "magpie": 6,
+              "pocket-id": 6,
+              "bluez-5_86": 6,
+              "cached.lsfg-vk": 6,
+              "cached.lsfg-vk-32": 6,
+              "cached.lsfg-vk-ui": 6,
+              "cargo-pretty": 3,
+              "caddy-naive": 3,
+              "baidupcs-go": 3,
+              "yanhekt-autoslides": 3,
+              "antigravity-ide": 3
+            }
           PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPOSITORY: ${{ github.repository }}
@@ -59,7 +81,7 @@ jobs:
           targets_file="$(mktemp)"
           printf '[]\n' >"$targets_file"
 
-          while IFS=' ' read -r system runner; do
+          while IFS=' ' read -r system runner max_shards; do
             pkgs_json="$(
               NIXPKGS_ALLOW_UNFREE=1 nix eval --impure --json ".#packages.$system" \
                 --apply '
@@ -100,6 +122,7 @@ jobs:
             jq \
               --arg system "$system" \
               --arg runner "$runner" \
+              --argjson max_shards "$max_shards" \
               --argjson pkgs "$pkgs_json" \
               --argjson cached "$cached_json" \
               '
@@ -107,6 +130,7 @@ jobs:
                 + ($pkgs | map({
                     system: $system,
                     runner: $runner,
+                    max_shards: $max_shards,
                     name: .name,
                     attr: (".#packages." + $system + "." + (.name | tojson) + "^*"),
                     hashes: (.storePaths | map(sub("^/nix/store/"; "") | .[0:32]))
@@ -114,6 +138,7 @@ jobs:
                 + ($cached | map({
                     system: $system,
                     runner: $runner,
+                    max_shards: $max_shards,
                     name: ("cached." + .name),
                     attr: (".#legacyPackages." + $system + ".cached." + (.name | tojson) + "^*"),
                     hashes: (.storePaths | map(sub("^/nix/store/"; "") | .[0:32]))
@@ -121,8 +146,8 @@ jobs:
               ' "$targets_file" >"$targets_file.next"
             mv "$targets_file.next" "$targets_file"
           done <<'EOF'
-          x86_64-linux ubuntu-26.04
-          aarch64-linux ubuntu-26.04-arm
+          x86_64-linux ubuntu-26.04 12
+          aarch64-linux ubuntu-26.04-arm 4
           EOF
 
           total_count="$(jq 'length' "$targets_file")"
@@ -166,22 +191,33 @@ jobs:
           cached_count="$((total_count - missing_count))"
 
           matrix="$(
-            jq --compact-output --argjson max_shards "$MAX_SHARDS" '
+            jq --compact-output --argjson weights "$PACKAGE_WEIGHTS" '
               group_by(.system)
               | map(
-                  sort_by(.name) as $items
+                  .[0].max_shards as $max_shards
+                  | map(. + { weight: ($weights[.name] // 1) })
+                  | sort_by([-(.weight), .name]) as $items
                   | ($items | length) as $count
                   | (if $count < $max_shards then $count else $max_shards end) as $shards
-                  | [
-                      range(0; $shards) as $shard
-                      | [
-                          range(0; $count)
-                          | select((. % $shards) == $shard)
-                          | $items[.]
-                        ] as $group
+                  | reduce $items[] as $item (
+                      [range(0; $shards) | { weight: 0, items: [] }];
+                      (
+                        to_entries
+                        | min_by([.value.weight, (.value.items | length), .key])
+                        | .key
+                      ) as $idx
+                      | .[$idx].weight += $item.weight
+                      | .[$idx].items += [$item]
+                    )
+                  | to_entries
+                  | map(
+                      .key as $shard
+                      | .value.items as $group
+                      | .value.weight as $total_weight
                       | {
                           system: $group[0].system,
                           runner: $group[0].runner,
+                          weight: $total_weight,
                           label: (
                             if ($group | length) == 1 then
                               $group[0].name
@@ -192,7 +228,7 @@ jobs:
                           names: ($group | map(.name)),
                           attrs: ($group | map(.attr))
                         }
-                    ]
+                    )
                 )
               | add // []
             ' <<<"$missing_json"
@@ -213,8 +249,8 @@ jobs:
             printf -- '- Cached (skipped): **%s**\n' "$cached_count"
             printf -- '- To build: **%s** across **%s** job(s)\n' "$missing_count" "$(jq 'length' <<<"$matrix")"
             if ((missing_count > 0)); then
-              printf '\n| System | Job | Packages |\n| --- | --- | --- |\n'
-              jq --raw-output '.[] | "| " + .system + " | " + .label + " | " + (.names | join(", ")) + " |"' <<<"$matrix"
+              printf '\n| System | Job | Weight | Packages |\n| --- | --- | --- | --- |\n'
+              jq --raw-output '.[] | "| " + .system + " | " + .label + " | " + (.weight | tostring) + " | " + (.names | join(", ")) + " |"' <<<"$matrix"
             fi
           } >>"$GITHUB_STEP_SUMMARY"
 
@@ -239,6 +275,7 @@ jobs:
       - uses: so1ve/firn@v1
         with:
           server: https://cache.so1ve.dev
+          push-on-failure: "true"
       - uses: ./.github/actions/build-packages
         with:
           system: ${{ matrix.system }}
