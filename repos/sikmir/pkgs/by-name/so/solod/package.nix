@@ -6,7 +6,7 @@
 
 buildGoModule (finalAttrs: {
   pname = "solod";
-  version = "0.3.0";
+  version = "0.4.0";
 
   __structuredAttrs = true;
 
@@ -14,10 +14,10 @@ buildGoModule (finalAttrs: {
     owner = "solod-dev";
     repo = "solod";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Lvumcf69cQMl7TsvYM6Gk+lxq93UYJrME+FcGdS7odQ=";
+    hash = "sha256-Vi60PbV1rcyh5/odO3hVZI9HdFuguiQnKnvWgaIDRLI=";
   };
 
-  vendorHash = "sha256-NIoEiLEb/p5kGQzYibPW9PI28tG3hjrqkLGs4TpSFxA=";
+  vendorHash = "sha256-BMjrXEYjEDBty7cyu7dB3t/+b4/UM/jGKKLRnut9q/Y=";
 
   subPackages = [
     "cmd/so"

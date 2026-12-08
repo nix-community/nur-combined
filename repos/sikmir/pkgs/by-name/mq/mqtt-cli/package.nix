@@ -8,7 +8,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "mqtt-cli";
-  version = "4.57.0";
+  version = "4.58.0";
 
   __structuredAttrs = true;
 
@@ -16,7 +16,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "hivemq";
     repo = "mqtt-cli";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-tkLjgXxs8j6Gz3h/FeGmT2Xnigi/SKTkBDxCxK44oiM=";
+    hash = "sha256-3jZNLh+/GZ3utIDNzdSf9iPFwqXEG3LJYosgVcXspaM=";
     name = "mqtt-cli-${finalAttrs.version}.jar";
   };
 

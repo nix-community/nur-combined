@@ -6,17 +6,20 @@
 
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "supermorecado";
-  version = "0.1.2";
+  version = "0.2.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "developmentseed";
     repo = "supermorecado";
     tag = finalAttrs.version;
-    hash = "sha256-CuuJ4B/f7JoGQuTo5LS3WqMD860tucZ6z/97atw94k0=";
+    hash = "sha256-DwFXUSl/3Y8UHS1EN5OdQL84wbUaK/9sN0Vju10zsCc=";
   };
 
-  build-system = with python3Packages; [ flit ];
+  build-system = with python3Packages; [
+    hatchling
+    hatch-fancy-pypi-readme
+  ];
 
   dependencies = with python3Packages; [
     morecantile

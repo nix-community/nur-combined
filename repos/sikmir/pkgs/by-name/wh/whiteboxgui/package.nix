@@ -9,14 +9,14 @@
 
 python3Packages.buildPythonPackage (finalAttrs: {
   pname = "whiteboxgui";
-  version = "2.3.0";
+  version = "2.3.1";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "opengeos";
     repo = "whiteboxgui";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-KQkqTT8UIVRcfgoLnqA/G37BKW2J6N/b9/uqXeMWMAM=";
+    hash = "sha256-IVv6ZvGghJCq7G/czX8c4JOSvKzn3S5Ypa7aXduK/is=";
   };
 
   build-system = with python3Packages; [ setuptools_80 ];
