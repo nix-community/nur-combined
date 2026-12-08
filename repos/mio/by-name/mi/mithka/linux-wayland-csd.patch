@@ -1,0 +1,46 @@
+--- a/linux/runner/my_application.cc
++++ b/linux/runner/my_application.cc
+@@ -1,6 +1,9 @@
+ #include "my_application.h"
+ 
+ #include <flutter_linux/flutter_linux.h>
++#ifdef GDK_WINDOWING_WAYLAND
++#include <gdk/gdkwayland.h>
++#endif
+ #include <pango/pangocairo.h>
+ 
+ #include <algorithm>
+@@ -118,6 +121,22 @@
+   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+ }
+ 
++#ifdef GDK_WINDOWING_WAYLAND
++// GTK3's gtk_window_realize() calls gdk_wayland_window_announce_ssd() whenever
++// no GtkHeaderBar is installed (ignoring gtk_window_set_decorated(FALSE)),
++// causing KWin and other compositors implementing
++// org_kde_kwin_server_decoration to draw a server-side title bar on top of
++// Mithka's own title bar. Announce CSD right after realize so the compositor
++// leaves the window undecorated without adding GTK CSD shadows or a header bar.
++static void window_realize_after_cb(GtkWidget* widget, gpointer user_data) {
++  (void)user_data;
++  GdkWindow* gdk_window = gtk_widget_get_window(widget);
++  if (gdk_window != nullptr && GDK_IS_WAYLAND_WINDOW(gdk_window)) {
++    gdk_wayland_window_announce_csd(gdk_window);
++  }
++}
++#endif
++
+ // Implements GApplication::activate.
+ static void my_application_activate(GApplication* application) {
+   MyApplication* self = MY_APPLICATION(application);
+@@ -146,6 +165,10 @@
+   // window size in play for the whole session.
+   gtk_window_set_title(window, "Mithka");
+   gtk_window_set_decorated(window, FALSE);
++#ifdef GDK_WINDOWING_WAYLAND
++  g_signal_connect_after(window, "realize", G_CALLBACK(window_realize_after_cb),
++                         nullptr);
++#endif
+ 
+   gtk_window_set_default_size(window, 1280, 720);
+ 

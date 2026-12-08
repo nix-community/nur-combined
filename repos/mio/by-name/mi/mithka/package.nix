@@ -50,6 +50,7 @@
   wrapGAppsHook3,
   telegram-desktop,
   xvfb-run,
+  labwc,
   dbus,
   gnome-keyring,
   apiId ? null,
@@ -272,7 +273,10 @@ lib.overrideDerivation
         hash = "sha256-0zOBR4Hx7k1EkOuGkxsmHI4WJeIGZcbD/3Xs7pQNrpg=";
       };
 
-      patches = [ ./linux-notifications.patch ];
+      patches = [
+        ./linux-notifications.patch
+        ./linux-wayland-csd.patch
+      ];
 
       pubspecLock =
         let
@@ -432,6 +436,7 @@ lib.overrideDerivation
 
       nativeInstallCheckInputs = lib.optionals isLinux [
         xvfb-run
+        labwc
         dbus
         gnome-keyring
       ];
@@ -443,6 +448,7 @@ lib.overrideDerivation
         tmp_home="$(mktemp -d)"
         trap 'rm -rf "$tmp_home"' EXIT
         log="$tmp_home/startup.log"
+        wayland_log="$tmp_home/wayland.log"
 
         # flutter_secure_storage aborts the process when the session has no
         # Secret Service, so the check runs its own bus and unlocked keyring.
@@ -481,6 +487,78 @@ lib.overrideDerivation
         ' _ "$tmp_home" "$out/bin/${finalAttrs.pname}" "$log"
 
         ! grep -q "Unhandled Exception" "$log"
+
+        # Wayland decoration check: labwc advertises
+        # org_kde_kwin_server_decoration_manager with SERVER as the default
+        # mode (matching KWin/KDE Plasma). Verify the primary window negotiates
+        # CLIENT mode (1) rather than SERVER mode (2) so the compositor does
+        # not draw a second title bar above Mithka's own title bar.
+        wayland_home="$tmp_home/wayland"
+        dbus-run-session --config-file=${dbus}/share/dbus-1/session.conf -- \
+          bash -c '
+          set -euo pipefail
+          export HOME="$1"
+          export XDG_DATA_HOME="$1/.local/share"
+          export XDG_CONFIG_HOME="$1/.config"
+          export XDG_RUNTIME_DIR="$1/run"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          export __EGL_VENDOR_LIBRARY_FILENAMES="${mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export WLR_BACKENDS=headless
+          export WLR_RENDERER=pixman
+          export WLR_LIBINPUT_NO_DEVICES=1
+          ${lib.getExe labwc} >"$1/labwc.log" 2>&1 &
+          comp_pid=$!
+          cleanup() {
+            kill "$comp_pid" 2>/dev/null || true
+            wait "$comp_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          sock=""
+          for _ in $(seq 1 50); do
+            sock="$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name "wayland-*" -type s | head -n 1 || true)"
+            if [ -n "$sock" ]; then
+              break
+            fi
+            if ! kill -0 "$comp_pid" 2>/dev/null; then
+              cat "$1/labwc.log" >&2
+              exit 1
+            fi
+            sleep 0.1
+          done
+          if [ -z "$sock" ]; then
+            cat "$1/labwc.log" >&2
+            exit 1
+          fi
+          export WAYLAND_DISPLAY="$(basename "$sock")"
+          export GDK_BACKEND=wayland
+          export WAYLAND_DEBUG=client
+          printf "\n" | ${lib.getExe' gnome-keyring "gnome-keyring-daemon"} --unlock --components=secrets >/dev/null 2>&1
+          "$2" >"$3" 2>&1 &
+          pid=$!
+          for _ in $(seq 1 150); do
+            if grep -Eq "org_kde_kwin_server_decoration#[0-9]+\.mode\(1\)" "$3" 2>/dev/null \
+              && grep -q "authorizationState" "$3" 2>/dev/null; then
+              kill "$pid" 2>/dev/null || true
+              wait "$pid" 2>/dev/null || true
+              exit 0
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              wait "$pid" || true
+              cat "$3" >&2
+              exit 1
+            fi
+            sleep 0.2
+          done
+          kill "$pid" 2>/dev/null || true
+          cat "$3" >&2
+          exit 1
+        ' _ "$wayland_home" "$out/bin/${finalAttrs.pname}" "$wayland_log"
+
+        grep -Eq 'org_kde_kwin_server_decoration#[0-9]+\.request_mode\(1\)' "$wayland_log"
+        ! grep -Eq 'org_kde_kwin_server_decoration#[0-9]+\.request_mode\(2\)' "$wayland_log"
+        ! grep -q "Unhandled Exception" "$wayland_log"
 
         runHook postInstallCheck
       '';
