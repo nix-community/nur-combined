@@ -6,7 +6,7 @@ let
 
   src = fetchurl {
     url = "https://github.com/zen-browser/desktop/releases/download/twilight-1/zen-x86_64.AppImage";
-    hash = "sha256-xTtMKl5z4AtwkWelf+YTc6fo3jNHomzMoSvqo89Zbe4=";
+    hash = "sha256-Z4fxFZyFrJoomAdTPoC4zvbC/w4ikOyMB0PIWCu4b7w=";
   };
 
   appimageContents = appimageTools.extract {

@@ -2,11 +2,11 @@
 
 let
   pname = "BedrockOnLinux";
-  version = "2.3.0";
+  version = "3.0.0";
 
   src = fetchurl {
     url = "https://github.com/Wyze3306/BedrockOnLinux/releases/download/v${version}/BedrockOnLinux-${version}-x86_64.AppImage";
-    hash = "sha256-bY/HJDvIGc5z7KoAmB830qEo3M5hFzuzOwRordCLLpM=";
+    hash = "sha256-krtdzOULJC1IxMBEqJT1/PR6c+z2LmvNDzqi+yez01o=";
   } // {
     tag = "refs/tags/v${version}";
   };
