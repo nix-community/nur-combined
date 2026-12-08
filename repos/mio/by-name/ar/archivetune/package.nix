@@ -93,6 +93,7 @@ let
     rev = "c331f66f3cfb7b1dfcf77599eb284a9a4974c55a";
     hash = "sha256-j6S1dxEMSY1HRv/5vQUGrL6tDsWoeYH2s54ZXRbvrGE=";
   };
+
   unwrapped = stdenv.mkDerivation (finalAttrs: {
     pname = "archivetune-unwrapped";
     version = "16.1.0";
@@ -106,8 +107,6 @@ let
       hash = "sha256-QAt3PkBpDDREKIVmXkAOnwCo9FdiFkIII1sZ+Rrf33A=";
     };
 
-    patches = [ ];
-
     postPatch = ''
       # Wire the pinned :core and :lyrics submodule sources into place.
       rm -rf core lyrics
@@ -118,57 +117,59 @@ let
 
       # Drop the Android-only entrypoints. android-stubs provides the global mocks
       # that used to live in MainActivity.kt, and DesktopMain.kt is our new entrypoint.
-      rm -f app/src/main/kotlin/moe/rukamori/archivetune/MainActivity.kt
-      rm -f app/src/main/kotlin/moe/rukamori/archivetune/DebugActivity.kt
-      rm -f app/src/main/kotlin/moe/rukamori/archivetune/RestoreBackupFileActivity.kt
-      rm -rf app/src/main/kotlin/moe/rukamori/archivetune/widget
-      rm -rf app/src/main/kotlin/moe/rukamori/archivetune/aod
+      rm -f app/src/main/kotlin/moe/rukamori/archivetune/{MainActivity,DebugActivity,RestoreBackupFileActivity}.kt
+      rm -rf app/src/main/kotlin/moe/rukamori/archivetune/{widget,aod}
       # Media3 player decorator used only by the Android MusicService, which the port replaces.
       rm -f app/src/main/kotlin/moe/rukamori/archivetune/playback/MediaSessionNavigationPlayer.kt
 
-      # Files the port replaces wholesale. These are kept as real files rather than
-      # as full-file patches: upstream rewrites them constantly (adding flavours,
+      install -Dm644 ${./files/app-build.gradle.kts} app/build.gradle.kts
+      install -Dm644 ${./files/settings.gradle.kts} settings.gradle.kts
+      install -Dm644 ${./files/modules-build.gradle.kts} modules/build.gradle.kts
+
+      # Kotlin files the port replaces wholesale. These are kept as real files rather
+      # than as full-file patches: upstream rewrites them constantly (adding flavours,
       # SDK levels, dependencies...), and a full-file patch breaks on every touch
       # while contributing nothing, since the replacement is intentional.
-      install -m644 ${./files/app-build.gradle.kts} app/build.gradle.kts
-      install -m644 ${./files/settings.gradle.kts} settings.gradle.kts
-      install -m644 ${./files/modules-build.gradle.kts} modules/build.gradle.kts
-      install -m644 ${./files/AodShapeUtils.kt} app/src/main/kotlin/moe/rukamori/archivetune/ui/utils/AodShapeUtils.kt
+      port_file() {
+        install -Dm644 "${./files}/$1" "app/src/main/kotlin/moe/rukamori/archivetune/$2"
+      }
+      port_file AodShapeUtils.kt ui/utils/AodShapeUtils.kt
       # Canvas video is an ExoPlayer/PlayerView surface; the desktop port has no
       # player to build, so render nothing instead of hitting ExoPlayer.Builder's TODO.
-      install -m644 ${./files/CanvasArtworkPlayer.kt} app/src/main/kotlin/moe/rukamori/archivetune/ui/player/CanvasArtworkPlayer.kt
-      install -m644 ${./files/ShowMediaInfo.kt} app/src/main/kotlin/moe/rukamori/archivetune/ui/utils/ShowMediaInfo.kt
-      install -m644 ${./files/AppUpdateInstaller.kt} app/src/main/kotlin/moe/rukamori/archivetune/utils/AppUpdateInstaller.kt
+      port_file CanvasArtworkPlayer.kt ui/player/CanvasArtworkPlayer.kt
+      port_file ShowMediaInfo.kt ui/utils/ShowMediaInfo.kt
+      port_file AppUpdateInstaller.kt utils/AppUpdateInstaller.kt
       # Android-only playback service layer. MusicService is a MediaSessionService and
       # the widgets are Glance-based; neither exists on the JVM desktop, so the port
       # keeps only the type surface the rest of the app resolves against.
-      install -m644 ${./files/MusicService.kt} app/src/main/kotlin/moe/rukamori/archivetune/playback/MusicService.kt
-      install -m644 ${./files/MediaLibrarySessionCallback.kt} app/src/main/kotlin/moe/rukamori/archivetune/playback/MediaLibrarySessionCallback.kt
-      install -m644 ${./files/MusicServiceWidgetUpdater.kt} app/src/main/kotlin/moe/rukamori/archivetune/playback/MusicServiceWidgetUpdater.kt
-      install -m644 ${./files/DownloadUtil.kt} app/src/main/kotlin/moe/rukamori/archivetune/playback/DownloadUtil.kt
+      port_file MusicService.kt playback/MusicService.kt
+      port_file MediaLibrarySessionCallback.kt playback/MediaLibrarySessionCallback.kt
+      port_file MusicServiceWidgetUpdater.kt playback/MusicServiceWidgetUpdater.kt
+      port_file DownloadUtil.kt playback/DownloadUtil.kt
       # Stand-in for the :morideobfuscator Android library (own repo, not fetched):
       # real model/data types plus an inert resolver.
-      mkdir -p app/src/main/kotlin/moe/rukamori/archivetune/morideobfuscator/youtubei
-      install -m644 ${./files/YoutubeiModels.kt} app/src/main/kotlin/moe/rukamori/archivetune/morideobfuscator/youtubei/YoutubeiModels.kt
-      install -m644 ${./files/YoutubeiResolver.kt} app/src/main/kotlin/moe/rukamori/archivetune/morideobfuscator/youtubei/YoutubeiResolver.kt
+      port_file YoutubeiModels.kt morideobfuscator/youtubei/YoutubeiModels.kt
+      port_file YoutubeiResolver.kt morideobfuscator/youtubei/YoutubeiResolver.kt
       # Inert stand-ins for the dropped AOD player surface and the Discord presence
       # manager that the (kept) debug settings screen still renders.
-      install -m644 ${./files/AodPlayerScreen.kt} app/src/main/kotlin/moe/rukamori/archivetune/ui/player/AodPlayerScreen.kt
-      install -m644 ${./files/DiscordPresenceManager.kt} app/src/main/kotlin/moe/rukamori/archivetune/ui/screens/settings/DiscordPresenceManager.kt
-      install -m644 ${./files/ComposeToImage.kt} app/src/main/kotlin/moe/rukamori/archivetune/utils/ComposeToImage.kt
-      install -m644 ${./files/ExoDownloadService.kt} app/src/main/kotlin/moe/rukamori/archivetune/playback/ExoDownloadService.kt
-      install -m644 ${./files/UpdateNotificationManager.kt} app/src/main/kotlin/moe/rukamori/archivetune/utils/UpdateNotificationManager.kt
-      install -m644 ${./files/Updater.kt} app/src/main/kotlin/moe/rukamori/archivetune/utils/Updater.kt
-      install -m644 ${./files/DesktopLoginScreen.kt} app/src/main/kotlin/moe/rukamori/archivetune/ui/screens/LoginScreen.kt
-
-      install -m644 ${./files/DesktopMain.kt} app/src/main/kotlin/moe/rukamori/archivetune/DesktopMain.kt
+      port_file AodPlayerScreen.kt ui/player/AodPlayerScreen.kt
+      port_file DiscordPresenceManager.kt ui/screens/settings/DiscordPresenceManager.kt
+      port_file ComposeToImage.kt utils/ComposeToImage.kt
+      port_file ExoDownloadService.kt playback/ExoDownloadService.kt
+      port_file UpdateNotificationManager.kt utils/UpdateNotificationManager.kt
+      port_file Updater.kt utils/Updater.kt
+      port_file DesktopLoginScreen.kt ui/screens/LoginScreen.kt
+      port_file DesktopMain.kt DesktopMain.kt
       # Compose's desktop isSystemInDarkTheme() ignores KDE/GTK settings on Linux.
-      install -m644 ${./files/SystemTheme.kt} app/src/main/kotlin/moe/rukamori/archivetune/utils/SystemTheme.kt
+      port_file SystemTheme.kt utils/SystemTheme.kt
 
-      # Fix shapes parameter in TextButton/SegmentedButton (avoid mangling MaterialTheme.shapes.xxx)
-      find app/src/main/kotlin -type f -name "*.kt" -exec sed -i "s/@DrawableRes//g" {} +
-      find app/src/main/kotlin -type f -name "*.kt" -exec sed -i "s/shapes = ButtonDefaults.shapes()/shape = ButtonDefaults.textShape/g" {} +
-      find app/src/main/kotlin -type f -name "*.kt" -exec sed -i "s/shapes = SegmentedButtonDefaults/shape = SegmentedButtonDefaults/g" {} +
+      # Compose Desktop has no Android resource annotations, and upstream passes the
+      # newer material3 `shapes` argument where the port's Compose expects `shape`.
+      find app/src/main/kotlin -type f -name "*.kt" -exec sed -i \
+        -e "s/@DrawableRes//g" \
+        -e "s/shapes = ButtonDefaults.shapes()/shape = ButtonDefaults.textShape/g" \
+        -e "s/shapes = SegmentedButtonDefaults/shape = SegmentedButtonDefaults/g" {} +
+
       # Remaining small source patches
       patch -p1 < ${./root-build.patch}
       patch -p1 < ${./app-kotlin.patch}
@@ -177,11 +178,11 @@ let
       patch -p1 < ${./app-source.patch}
       patch -p1 < ${./static-analysis-fixes.patch}
       patch -p1 < ${./history-refresh.patch}
+
       # Drop the Android-only subsystems (see narrow.py), then shim the rest.
       python3 ${./narrow.py}
       # Android-only USB bit-perfect stack (removed by narrow.py) keeps its type surface.
-      mkdir -p app/src/main/kotlin/moe/rukamori/archivetune/playback/bitperfect
-      install -m644 ${./files/BitPerfectShim.kt} \
+      install -Dm644 ${./files/BitPerfectShim.kt} \
         app/src/main/kotlin/moe/rukamori/archivetune/playback/bitperfect/BitPerfectOutput.kt
       python3 ${./fix_theme.py}
       patch -p1 < ${./sed-replacements.patch}
@@ -189,26 +190,23 @@ let
       # Compose Desktop's DialogProperties has no Android window-insets flag.
       find app/src/main/kotlin -type f -name "*.kt" -exec sed -i "/decorFitsSystemWindows = false,/d" {} +
 
-      cp ${./files/MusicDatabase.kt} app/src/main/kotlin/moe/rukamori/archivetune/db/MusicDatabase.kt
-      cp ${./files/DatabaseDao.kt} app/src/main/kotlin/moe/rukamori/archivetune/db/DatabaseDao.kt
+      install -Dm644 ${./files/MusicDatabase.kt} app/src/main/kotlin/moe/rukamori/archivetune/db/MusicDatabase.kt
+      install -Dm644 ${./files/DatabaseDao.kt} app/src/main/kotlin/moe/rukamori/archivetune/db/DatabaseDao.kt
       # JVM implementations of the two Android-only Room helpers the KSP code generator emits
       # (see the file header). Placed in Room's own package so the generated DAO links.
-      mkdir -p app/src/main/kotlin/androidx/room/util
-      cp ${./files/RoomJvmSupport.kt} app/src/main/kotlin/androidx/room/util/RoomJvmSupport.kt
+      install -Dm644 ${./files/RoomJvmSupport.kt} app/src/main/kotlin/androidx/room/util/RoomJvmSupport.kt
 
-      # Copy android stubs
       cp -r ${./android-stubs} android-stubs
-      chmod -R +w .
+      chmod -R +w android-stubs
 
       # R.string and stringResource live outside the Android resource compiler in
       # this port, so derive them from upstream's values/*.xml.
       python3 ${./files/gen_string_resources.py}
 
-      # Populate android-stubs resources with upstream drawables
+      # Populate android-stubs resources with upstream drawables, sanitized for
+      # Compose Desktop (no @android: colors, no `dip` units).
       mkdir -p android-stubs/src/main/resources/drawable
       cp -r app/src/main/res/drawable/* android-stubs/src/main/resources/drawable/
-
-      # Sanitize all XML vector drawables in both app and android-stubs for Compose Desktop
       python3 ${./files/sanitize_drawables.py}
 
       # Bypass NetworkGatekeeper unofficial build block
@@ -249,14 +247,11 @@ let
       done
       png2icns app/ArchiveTune.icns app/build/iconset/icon_*.png
       rm -rf app/build/iconset
-
-      chmod -R +w .
     '';
 
     env.JAVA_HOME = jdk;
 
     gradleFlags = [
-      "-Dorg.gradle.java.home=${jdk}"
       "-Dfile.encoding=utf-8"
       "-Dorg.gradle.native=false"
       "-Djava.net.preferIPv4Stack=true"
@@ -279,8 +274,6 @@ let
       gradle :app:nixDownloadDeps -Dos.name='Mac OS X' -Dos.arch=amd64
       gradle :app:nixDownloadDeps -Dos.name='Mac OS X' -Dos.arch=aarch64
 
-      # Pull host-native Skiko + arm64/macOS variants so the deps cache is portable.
-      gradle :app:composeApp 2>/dev/null || true
       gradle ${finalAttrs.gradleBuildTask}
 
       runHook postGradleUpdate
@@ -292,7 +285,6 @@ let
       python3
       gradle
       jdk
-      makeWrapper
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       autoPatchelfHook
@@ -328,27 +320,19 @@ let
     installPhase = ''
       runHook preInstall
 
-      mkdir -p $out/lib
-
       if [ -d app/build/compose/binaries/main-release/app/ArchiveTune.app ]; then
-        # macOS
+        # macOS: the .app bundle jpackage produced.
         mkdir -p $out/Applications
         cp -a app/build/compose/binaries/main-release/app/ArchiveTune.app $out/Applications/
-        
+        cp -f app/ArchiveTune.icns $out/Applications/ArchiveTune.app/Contents/Resources/ArchiveTune.icns
+
         # Replace the bundled JRE with the nixpkgs one.
         rm -rf $out/Applications/ArchiveTune.app/Contents/runtime
         jdk_mac=$(ls -d ${jdk.home}/Library/Java/JavaVirtualMachines/*.jdk)
         ln -s "$jdk_mac" $out/Applications/ArchiveTune.app/Contents/runtime
-
-        cp -f app/ArchiveTune.icns $out/Applications/ArchiveTune.app/Contents/Resources/ArchiveTune.icns
-        if [ -x /usr/bin/codesign ]; then
-          /usr/bin/codesign -f -s - $out/Applications/ArchiveTune.app || true
-        fi
-        
-        mkdir -p $out/bin
-        makeWrapper $out/Applications/ArchiveTune.app/Contents/MacOS/ArchiveTune $out/bin/archivetune
       else
-        # linux
+        # Linux: the jpackage app image.
+        mkdir -p $out/lib
         cp -a app/build/compose/binaries/main-release/app/ArchiveTune $out/lib/archivetune
 
         # Replace the bundled JRE with the nixpkgs one.
@@ -363,13 +347,6 @@ let
       fi
 
       runHook postInstall
-    '';
-
-    preFixup = ''
-      if [ -d $out/lib/archivetune ]; then
-        makeWrapper $out/lib/archivetune/bin/ArchiveTune $out/bin/archivetune \
-          --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath runtimeLibs}"
-      fi
     '';
 
     desktopItems = lib.optionals stdenv.hostPlatform.isLinux [
@@ -441,38 +418,37 @@ stdenv.mkDerivation {
     mkdir -p $out
     cp -a ${unwrapped}/* $out/
     chmod -R u+w $out
-    rm -f $out/bin/archivetune
+
+    # jpackage keeps the launcher inside the app image, so pick the layout this
+    # platform produced. Both keep the JVM options in a sibling .cfg.
+    if [ -d $out/Applications/ArchiveTune.app ]; then
+      app=$out/Applications/ArchiveTune.app/Contents
+      launcher=$app/MacOS/ArchiveTune
+      cfg=$app/app/ArchiveTune.cfg
+    else
+      app=$out/lib/archivetune
+      launcher=$app/bin/ArchiveTune
+      cfg=$app/lib/app/ArchiveTune.cfg
+    fi
+
+    if [ -f "$cfg" ]; then
+      echo "java-options=-Darchivetune.mpv.path=${mpvPkg}/bin/mpv" >> "$cfg"
+    fi
+    # jpackage does not pass the bundle icon to the JVM, so set it for the dock.
+    if [ -f "$cfg" ] && [ -d $out/Applications/ArchiveTune.app ]; then
+      echo "java-options=-Xdock:icon=$app/Resources/ArchiveTune.icns" >> "$cfg"
+    fi
 
     mkdir -p $out/bin
-    if [ -d $out/Applications/ArchiveTune.app ]; then
-      if [ -f $out/Applications/ArchiveTune.app/Contents/app/ArchiveTune.cfg ]; then
-        echo "java-options=-Darchivetune.mpv.path=${mpvPkg}/bin/mpv" >> $out/Applications/ArchiveTune.app/Contents/app/ArchiveTune.cfg
-        echo "java-options=-Xdock:icon=$out/Applications/ArchiveTune.app/Contents/Resources/ArchiveTune.icns" >> $out/Applications/ArchiveTune.app/Contents/app/ArchiveTune.cfg
-      fi
-
-      makeWrapper $out/Applications/ArchiveTune.app/Contents/MacOS/ArchiveTune $out/bin/archivetune \
-        --prefix PATH : "${
-          lib.makeBinPath [
-            mpvPkg
-            yt-dlp
-          ]
-        }" \
-        --set ARCHIVETUNE_MPV_PATH "${mpvPkg}/bin/mpv"
-    else
-      if [ -f $out/lib/archivetune/lib/app/ArchiveTune.cfg ]; then
-        echo "java-options=-Darchivetune.mpv.path=${mpvPkg}/bin/mpv" >> $out/lib/archivetune/lib/app/ArchiveTune.cfg
-      fi
-
-      makeWrapper $out/lib/archivetune/bin/ArchiveTune $out/bin/archivetune \
-        --prefix PATH : "${
-          lib.makeBinPath [
-            mpvPkg
-            yt-dlp
-          ]
-        }" \
-        --set ARCHIVETUNE_MPV_PATH "${mpvPkg}/bin/mpv" \
-        --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath runtimeLibs}"
-    fi
+    makeWrapper "$launcher" $out/bin/archivetune \
+      --prefix PATH : "${
+        lib.makeBinPath [
+          mpvPkg
+          yt-dlp
+        ]
+      }" \
+      --set ARCHIVETUNE_MPV_PATH "${mpvPkg}/bin/mpv" \
+      ${lib.optionalString stdenv.hostPlatform.isLinux "--prefix LD_LIBRARY_PATH : \"${lib.makeLibraryPath runtimeLibs}\""}
   '';
 
   postFixup = ''

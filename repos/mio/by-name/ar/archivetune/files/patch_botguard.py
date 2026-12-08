@@ -1,5 +1,4 @@
-import sys
-
+"""Drop the WebView-hosted botguard payload; the port has no Android WebView."""
 path = 'app/src/main/kotlin/moe/rukamori/archivetune/utils/potoken/BotGuardTokenGenerator.kt'
 content = open(path).read()
 

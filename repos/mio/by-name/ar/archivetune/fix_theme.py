@@ -1,18 +1,21 @@
+import glob
 import os
+import pathlib
 import re
+
 with open('app/src/main/kotlin/moe/rukamori/archivetune/ui/theme/Theme.kt', 'r') as f:
     c = f.read()
 
-# Replace MaterialExpressiveTheme
+# MaterialExpressiveTheme is an Android-only wrapper (motionScheme + expressive
+# typography); Compose Desktop's MaterialTheme takes the same scheme and shapes.
 c = re.sub(
-    r'MaterialExpressiveTheme\(\s*colorScheme = animatedColorScheme,\s*motionScheme = motionScheme,\s*typography = typography,\s*shapes = expressiveShapes,\s*content = content,\s*\)',
-    r'androidx.compose.material3.MaterialTheme(\n            colorScheme = animatedColorScheme,\n            shapes = expressiveShapes,\n            typography = typography,\n            content = content,\n        )',
-    c, flags=re.MULTILINE
-)
-
-c = re.sub(
-    r'MaterialExpressiveTheme\(\s*colorScheme = animatedColorScheme,\s*motionScheme = motionScheme,\s*typography = typography,\s*shape = expressiveShapes,\s*content = content,\s*\)',
-    r'androidx.compose.material3.MaterialTheme(\n            colorScheme = animatedColorScheme,\n            shapes = expressiveShapes,\n            typography = typography,\n            content = content,\n        )',
+    r'MaterialExpressiveTheme\(\s*colorScheme = animatedColorScheme,\s*motionScheme = motionScheme,\s*typography = typography,\s*shapes? = expressiveShapes,\s*content = content,\s*\)',
+    'androidx.compose.material3.MaterialTheme(\n'
+    '            colorScheme = animatedColorScheme,\n'
+    '            shapes = expressiveShapes,\n'
+    '            typography = typography,\n'
+    '            content = content,\n'
+    '        )',
     c, flags=re.MULTILINE
 )
 
@@ -35,7 +38,7 @@ c = re.sub(
     c, flags=re.DOTALL
 )
 
-# Replace dynamicDarkColorScheme and dynamicLightColorScheme FOR REAL THIS TIME!
+# Android 12+ dynamic colour reads the system wallpaper; the desktop port has none.
 c = re.sub(r'dynamicDarkColorScheme\(.*?\)', 'androidx.compose.material3.darkColorScheme()', c, flags=re.DOTALL)
 c = re.sub(r'dynamicLightColorScheme\(.*?\)', 'androidx.compose.material3.lightColorScheme()', c, flags=re.DOTALL)
 
@@ -43,7 +46,7 @@ c = re.sub(r'dynamicLightColorScheme\(.*?\)', 'androidx.compose.material3.lightC
 # seed colour still yields a light or dark scheme (it used to be inlined to the default
 # Material palette, which silently dropped every custom theme colour).
 
-# Remove dynamic imports
+# Drop the imports of everything replaced above.
 c = re.sub(r'import androidx.compose.material3.MaterialExpressiveTheme.*?\n', '', c, flags=re.MULTILINE)
 c = re.sub(r'import androidx.compose.material3.MotionScheme.*?\n', '', c, flags=re.MULTILINE)
 c = re.sub(r'import androidx.compose.material3.dynamicDarkColorScheme.*?\n', '', c, flags=re.MULTILINE)
@@ -54,15 +57,6 @@ c = c.replace('LocalArchiveTuneFontFamily provides resolvedFontFamily,', 'LocalA
 c = re.sub(r'fun extractWallpaperThemeColor\(context: Context\): Color\? \{.*?\n\}', 'fun extractWallpaperThemeColor(context: Context): Color? { return null }', c, flags=re.DOTALL)
 
 with open('app/src/main/kotlin/moe/rukamori/archivetune/ui/theme/Theme.kt', 'w') as f:
-    f.write(c)
-
-with open('app/src/main/kotlin/moe/rukamori/archivetune/ui/theme/Type.kt', 'r') as f:
-    c = f.read()
-
-c = c.replace('val AppFontFamily = FontFamily(Font(R.font.poppins))', 'val AppFontFamily = androidx.compose.ui.text.font.FontFamily.Default as androidx.compose.ui.text.font.SystemFontFamily')
-c = c.replace('val LyricsFontFamily = FontFamily(Font(R.font.sfprodisplaybold))', 'val LyricsFontFamily = androidx.compose.ui.text.font.FontFamily.Default as androidx.compose.ui.text.font.SystemFontFamily')
-
-with open('app/src/main/kotlin/moe/rukamori/archivetune/ui/theme/Type.kt', 'w') as f:
     f.write(c)
 
 # Newer upstream releases dropped the SVG/TonalPalettes surface entirely; only stub it
@@ -112,8 +106,6 @@ object CustomFontLoader {
     suspend fun loadFontFamily(context: Context, uriString: String): FontFamily? = androidx.compose.ui.text.font.FontFamily.Default
 }
 """)
-
-import glob
 
 # compose 1.9 gives Modifier.clickable's `indication` a default; 1.7 requires it. Only the call
 # site that omits it (the one directly before onClick) needs the argument.
@@ -331,7 +323,6 @@ for path in glob.glob('app/src/main/kotlin/moe/rukamori/archivetune/**/*.kt', re
         with open(path, 'w') as f:
             f.write(rewritten)
 
-import pathlib
 stringext_path = pathlib.Path('app/src/main/kotlin/moe/rukamori/archivetune/extensions/StringExt.kt')
 stringext_content = stringext_path.read_text()
 stringext_content = stringext_content.replace('fun String.toSQLiteQuery(): SimpleSQLiteQuery = SimpleSQLiteQuery(this)', 'fun String.toSQLiteQuery(): RoomRawQuery = RoomRawQuery(this)')

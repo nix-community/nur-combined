@@ -1,3 +1,4 @@
+"""Rewrite upstream vector drawables for Compose Desktop's Android-less XML parser."""
 import glob
 import re
 

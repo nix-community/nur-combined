@@ -79,17 +79,22 @@ def kotlin_string(value):
     )
 
 
-r_text = open(r_kt, encoding="utf-8").read()
+def rewrite_object(name, body):
+    """Replace the `object <name> { ... }` body inside R.kt."""
+    text = open(r_kt, encoding="utf-8").read()
+    new_object = "    object %s {\n%s    }\n" % (name, body)
+    text, count = re.subn(
+        r"    object %s \{.*?\n    \}\n" % name, new_object, text, count=1, flags=re.S
+    )
+    if count != 1:
+        raise SystemExit("could not find the R.%s object in %s" % (name, r_kt))
+    open(r_kt, "w", encoding="utf-8").write(text)
+
+
 body = "".join(
     "        const val %s = %d\n" % (name, ids[name]) for name in ordered
 )
-new_object = "    object string {\n" + body + "    }\n"
-r_text, count = re.subn(
-    r"    object string \{.*?\n    \}\n", new_object, r_text, count=1, flags=re.S
-)
-if count != 1:
-    raise SystemExit("could not find the R.string object in %s" % r_kt)
-open(r_kt, "w", encoding="utf-8").write(r_text)
+rewrite_object("string", body)
 
 string_entries = "".join(
     "        %d to \"%s\",\n" % (ids[name], kotlin_string(strings[name]))
@@ -108,35 +113,21 @@ for drawable_dir in glob.glob(os.path.join(root, "app/src/main/res/drawable*")):
 ordered_drawables = sorted(drawable_names)
 drawable_ids = {name: 10001 + i for i, name in enumerate(ordered_drawables)}
 
-r_text = open(r_kt, encoding="utf-8").read()
 body = "".join(
     "        const val %s = %d\n" % (name, drawable_ids[name])
     for name in ordered_drawables
 )
-new_object = "    object drawable {\n" + body + "    }\n"
-r_text, count = re.subn(
-    r"    object drawable \{.*?\n    \}\n", new_object, r_text, count=1, flags=re.S
-)
-if count != 1:
-    raise SystemExit("could not find the R.drawable object in %s" % r_kt)
-open(r_kt, "w", encoding="utf-8").write(r_text)
+rewrite_object("drawable", body)
 
 drawable_entries = "".join(
     "        %d to \"%s\",\n" % (drawable_ids[name], name)
     for name in ordered_drawables
 )
-r_text = open(r_kt, encoding="utf-8").read()
 body = "".join(
     "        const val %s = %d\n" % (name, plural_ids[name])
     for name in plural_names
 )
-new_object = "    object plurals {\n" + body + "    }\n"
-r_text, count = re.subn(
-    r"    object plurals \{.*?\n    \}\n", new_object, r_text, count=1, flags=re.S
-)
-if count != 1:
-    raise SystemExit("could not find the R.plurals object in %s" % r_kt)
-open(r_kt, "w", encoding="utf-8").write(r_text)
+rewrite_object("plurals", body)
 
 plural_entries = "".join(
     "        %d to (\"%s\" to \"%s\"),\n"
