@@ -1,0 +1,22 @@
+--- a/cmd/opensave-app/main.go
++++ b/cmd/opensave-app/main.go
+@@ -32,12 +32,13 @@
+ const defaultInstanceID = "opensave-desktop-single-instance"
+ 
+ func main() {
+-	// WebKitGTK's DMA-BUF renderer instantly crashes or blanks the window
+-	// on a range of GPU/driver combos (AMD handhelds like the ROG Ally,
+-	// NVIDIA+Wayland). Shared-memory rendering is imperceptibly slower for
+-	// a UI like ours and works everywhere — default to it, but respect an
+-	// explicit user override of the variable.
+-	if runtime.GOOS == "linux" && os.Getenv("WEBKIT_DISABLE_DMABUF_RENDERER") == "" {
++	// This build leaves WebKitGTK's DMA-BUF renderer enabled. Upstream forces
++	// the shared-memory path because DMA-BUF blanks or crashes on some
++	// drivers, but that path composites a large window several times slower.
++	// OPENSAVE_DMABUF=0 restores upstream's default.
++	if runtime.GOOS == "linux" &&
++		os.Getenv("WEBKIT_DISABLE_DMABUF_RENDERER") == "" &&
++		os.Getenv("OPENSAVE_DMABUF") == "0" {
+ 		os.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+ 	}
+ 

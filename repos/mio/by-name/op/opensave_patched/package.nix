@@ -9,6 +9,7 @@ opensave.overrideAttrs (old: {
     ./nurpkgs-games.patch
     ./offered-game-paths.patch
     ./webkit-gpu-policy.patch
+    ./webkit-dmabuf-renderer.patch
     ./disable-update-check.patch
   ];
 
@@ -34,7 +35,9 @@ opensave.overrideAttrs (old: {
       build or install directory is user-selected remain available through
       OpenSave custom scan paths. It also asks WebKitGTK for its non-deprecated
       hardware-acceleration policy instead of the ON_DEMAND value that logs a
-      warning on every launch.
+      warning on every launch. WebKitGTK's DMA-BUF renderer is left enabled
+      here, because the shared-memory path composites large windows much more
+      slowly; OPENSAVE_DMABUF=0 restores upstream's shared-memory default.
     '';
   };
 })
