@@ -31,6 +31,8 @@
           };
         in
         {
+          formatter = pkgs.nixfmt-tree;
+
           devShells.default = pkgs.mkShell {
             packages = with pkgs; [
               (rust-bin.stable.latest.default.override {
