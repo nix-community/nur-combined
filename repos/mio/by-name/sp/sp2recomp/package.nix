@@ -2,26 +2,20 @@
   lib,
   stdenv,
   cmake,
-  curl,
   fetchFromGitHub,
-  fetchurl,
   file,
-  gnused,
-  jq,
-  nix,
-  nix-update,
   ninja,
   nstool,
   python3,
   python3Packages,
   sp2,
+  sp2recomp-launcher,
   spirv-tools,
   sdl3,
   unzip,
   vulkan-headers,
   vulkan-loader,
   dotnetCorePackages,
-  writeShellApplication,
   gameDump ? sp2,
   baseGame ? "${gameDump}/Splatoon 2 [0100F8F0000A2000][v0] (3.12 GB).nsz",
   updateGame ? "${gameDump}/Splatoon 2 [0100F8F0000A2800][v3342336] (2.97 GB).nsz",
@@ -34,14 +28,14 @@
 }:
 
 let
-  version = "1.0.5";
+  inherit (sp2recomp-launcher)
+    version
+    src
+    releaseArchive
+    ;
   buildIsDarwin = stdenv.buildPlatform.isDarwin;
   buildIsLinux = stdenv.buildPlatform.isLinux;
   platformFile = if buildIsDarwin then "platform_mac.cpp" else "platform_linux.cpp";
-  releaseArchive = fetchurl {
-    url = "https://github.com/bangmcpe3321/sp2recomp/releases/download/v${version}/sp2recomp-v${version}-Windows-x64.zip";
-    hash = "sha256-fefnxFZ60p6WfVy1pfOqMXdAj/KaRDO/XLiy9bQzs7k=";
-  };
 
   pythonEnv = python3.withPackages (packages: [
     packages.capstone
@@ -49,13 +43,6 @@ let
   ]);
 
   nsz = python3Packages.nsz.override { withGUI = false; };
-
-  src = fetchFromGitHub {
-    owner = "bangmcpe3321";
-    repo = "sp2recomp";
-    tag = "v${version}";
-    hash = "sha256-/xyCZ1CpIdE9NhSb2kq596W90JHZnk5YN97hPwuErw4=";
-  };
 
   gameData = stdenv.mkDerivation {
     pname = "sp2recomp-game-data";
@@ -284,10 +271,10 @@ let
     '';
   };
 in
-# The recompilation runs during the build of the derivations above: the dump is
-# extracted, generate.py lifts both NSO modules to C++, the Wonder runtime is
-# compiled natively against them, and the shader cache is prebuilt. This stage
-# collects the result; sp2recomp-launcher turns it into the playable app.
+# The complete playable Splatoon 2 v5.5.2 package: extracts the game dump,
+# lifts both NSO modules to C++, compiles the native Wonder runtime, prebuilds
+# the device-neutral SPIR-V shader cache, and bundles all game assets behind
+# `sp2recomp-launcher`.
 stdenv.mkDerivation {
   pname = "sp2recomp";
   inherit version;
@@ -299,13 +286,59 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
 
-    mkdir -p "$out/bin" "$out/share/sp2recomp/shader-cache"
-    ln -s ${nativeCompiled}/bin/sp2recomp "$out/bin/sp2recomp"
-    ln -s ${generated}/analysis "$out/share/sp2recomp/analysis"
-    ln -s ${nativeShaderCache}/spirv "$out/share/sp2recomp/shader-cache/spirv"
-    install -Dm644 "${generated}/modules.json" "$out/share/sp2recomp/modules.json"
+    app="$out/share/sp2recomp"
+    mkdir -p "$app/game/shader-cache" "$app/native" "$out/bin"
+
+    install -Dm644 "${sp2recomp-launcher}/share/sp2recomp-launcher/runtime-LICENSE.txt" "$app/runtime-LICENSE.txt"
+    install -Dm644 "${sp2recomp-launcher}/share/sp2recomp-launcher/launcher-LICENSE.txt" "$app/launcher-LICENSE.txt"
+    cp -a "${sp2recomp-launcher}/share/sp2recomp-launcher/licenses" "$app/licenses"
+    install -Dm644 "${generated}/modules.json" "$app/modules.json"
+
+    cp -a "${generated}/analysis" "$app/game/analysis"
+    cp -a "${gameData}/extract" "$app/game/extract"
+    install -Dm755 "${nativeCompiled}/bin/sp2recomp" "$app/native/sp2recomp"
+    # The bundled cache is only the device-neutral part: SPIR-V keyed by the guest shader hash, which needs
+    # no Vulkan device to build. A per-device pipeline cache (`pipelines_<vendor>_<device>.bin`) is never
+    # bundled, since it only matches the GPU that wrote it; the runtime keeps those in the user state
+    # directory and discards one that belongs to another GPU.
+    cp -a "${nativeShaderCache}/." "$app/game/shader-cache/"
+    test -z "$(find "$app/game/shader-cache" -name 'pipelines_*.bin')"
+
+    cat > "$out/bin/sp2recomp" <<'SCRIPT'
+    #!@SHELL@
+    set -eu
+    export SP2_RECOMP_GAME_DIR="''${SP2_RECOMP_GAME_DIR:-@APP@/game}"
+    export SP2_RECOMP_RUNTIME="''${SP2_RECOMP_RUNTIME:-@APP@/native/sp2recomp}"
+    exec '@LAUNCHER@' "$@"
+    SCRIPT
+    substituteInPlace "$out/bin/sp2recomp" \
+      --replace-fail '@SHELL@' '${stdenv.shell}' \
+      --replace-fail '@APP@' "$app" \
+      --replace-fail '@LAUNCHER@' '${sp2recomp-launcher}/bin/sp2recomp-launcher'
+    chmod +x "$out/bin/sp2recomp"
 
     runHook postInstall
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+
+    export HOME="$TMPDIR/home"
+    mkdir -p "$HOME" "$TMPDIR/state/cache/spirv"
+    # Exercise the full wrapper entry point (bin/sp2recomp -> sp2recomp-launcher -> native/sp2recomp).
+    output="$(
+      SP2_RECOMP_STATE_DIR="$TMPDIR/state" "$out/bin/sp2recomp" --install-check 2>&1
+    )" && {
+      echo "Expected sp2recomp to reject an unknown command-line option" >&2
+      exit 1
+    }
+    grep -q "usage: sp2recomp" <<<"$output"
+    test -L "$TMPDIR/state/analysis"
+    test -L "$TMPDIR/state/extract"
+    test -d "$TMPDIR/state/extract/romfs"
+
+    runHook postInstallCheck
   '';
 
   passthru = {
@@ -321,46 +354,24 @@ stdenv.mkDerivation {
       releaseArchive
       pythonEnv
       ;
+    launcher = sp2recomp-launcher;
     # The native Mach-O/ELF build is the packaged runtime on both hosts. The Windows x64 target
     # cross-compiles the same pipeline in sp2recomp-windows, which reuses `pythonEnv` (the generator's
     # capstone/lz4 environment) and the generated tree above instead of defining its own copies.
     compiled = nativeCompiled;
-    updateScript = writeShellApplication {
-      name = "update-sp2recomp";
-      runtimeInputs = [
-        curl
-        gnused
-        jq
-        nix
-        nix-update
-      ];
-      text = ''
-        tag=$(${curl}/bin/curl -fsSL https://api.github.com/repos/bangmcpe3321/sp2recomp/releases/latest \
-          | ${jq}/bin/jq -r .tag_name)
-        version="''${tag#v}"
-        asset="https://github.com/bangmcpe3321/sp2recomp/releases/download/$tag/sp2recomp-v$version-Windows-x64.zip"
-        hash=$(${nix}/bin/nix-prefetch-url --type sha256 "$asset")
-        sri=$(${nix}/bin/nix hash convert --hash-algo sha256 --to sri "$hash")
-        ${nix-update}/bin/nix-update --flake --version "$version" \
-          --version-regex '^v([0-9.]+)$' sp2recomp "$@"
-        ${gnused}/bin/sed -i \
-          's|sha256-fefnxFZ60p6WfVy1pfOqMXdAj/KaRDO/XLiy9bQzs7k=|'"$sri"'|' \
-          by-name/sp/sp2recomp/package.nix
-      '';
-    };
+    inherit (sp2recomp-launcher) updateScript;
   };
 
   meta = {
-    description = "Build-time recompilation of Splatoon 2 v5.5.2 into a native runtime";
+    description = "Build-time recompilation and playable native build of Splatoon 2 v5.5.2";
     longDescription = ''
-      Runs the upstream v5.5.2 generator and native build during `nix build`,
-      producing the recompiled runtime for the packaged game data. The default
-      game input is the `sp2` package; override `gameDump`, `baseGame`,
-      `updateGame`, or `keys` to use another matching dump. The Wonder runtime
-      is compiled as a native executable with SDL3 and the native shader
-      translator: Mach-O against MoltenVK on Darwin, ELF against the system
-      Vulkan loader on Linux. `sp2recomp-launcher` wraps this runtime into the
-      playable application.
+      Runs the upstream v5.5.2 generator, native Wonder runtime build, and
+      27,530-shader cache prebuild during `nix build`, and packages the
+      recompiled runtime together with the extracted game assets behind
+      `sp2recomp-launcher`. The default game input is the `sp2` package;
+      override `gameDump`, `baseGame`, `updateGame`, or `keys` to use another
+      matching dump. `sp2recomp --compile-shaders-only` verifies or fills the
+      shader cache without starting the game.
     '';
     homepage = "https://github.com/bangmcpe3321/sp2recomp";
     license = lib.licenses.mit;

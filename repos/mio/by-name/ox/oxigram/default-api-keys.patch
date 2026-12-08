@@ -1,0 +1,108 @@
+diff -ru a/core/src/config.rs b/core/src/config.rs
+--- a/core/src/config.rs	2026-12-08 11:44:13.086140058 +1100
++++ b/core/src/config.rs	2026-12-08 11:44:27.625100756 +1100
+@@ -46,6 +46,14 @@
+         .and_then(|keys| ApiKeys::parse(keys.api_id, &keys.api_hash))
+ }
+ 
++/// Optional build-time default API keys supplied via `OXIGRAM_API_ID` and
++/// `OXIGRAM_API_HASH`. User-saved keys take precedence over these defaults.
++pub fn default_keys() -> Option<ApiKeys> {
++    let api_id: i32 = option_env!("OXIGRAM_API_ID")?.trim().parse().ok()?;
++    let api_hash = option_env!("OXIGRAM_API_HASH")?;
++    ApiKeys::parse(api_id, api_hash)
++}
++
+ pub fn save_keys(dir: &Path, keys: &ApiKeys) -> io::Result<()> {
+     fs::create_dir_all(dir)?;
+     let file = ConfigFile {
+diff -ru a/core/src/tg.rs b/core/src/tg.rs
+--- a/core/src/tg.rs	2026-12-08 11:44:13.091140042 +1100
++++ b/core/src/tg.rs	2026-12-08 11:44:41.812063196 +1100
+@@ -144,7 +144,11 @@
+     pub fn new(config_dir: PathBuf, data_dir: PathBuf, cache_dir: PathBuf) -> Self {
+         let passcode = vault::load(&config_dir).is_some();
+         // With a passcode the keys are sealed and read only after unlocking.
+-        let keys = if passcode { None } else { config::load_keys(&config_dir) };
++        let keys = if passcode {
++            None
++        } else {
++            config::load_keys(&config_dir).or_else(config::default_keys)
++        };
+         if passcode {
+             // Full files (videos, originals) are kept readable for the
+             // players: left by a crash, they go before anything.
+@@ -707,7 +711,7 @@
+         if let Ok(mut failures) = self.failures.lock() {
+             *failures = (0, None);
+         }
+-        let keys = self.sealed_keys(&key)?;
++        let keys = self.sealed_keys(&key)?.or_else(config::default_keys);
+         let key = Arc::new(key);
+         // A database sealed whole (0.3.1 development builds): back to a file
+         // with sealed fields.
+@@ -865,7 +869,7 @@
+         self.set_key(None);
+         vault::set_media_key(None);
+         self.disconnect(&mut inner).await;
+-        inner.keys = None;
++        inner.keys = config::default_keys();
+         for path in [
+             vault::path(&self.config_dir),
+             self.config_dir.join(KEYS_SEALED),
+@@ -882,7 +886,7 @@
+             *failures = (0, None);
+         }
+         self.locked.store(false, std::sync::atomic::Ordering::SeqCst);
+-        Ok(UiState::NeedKeys)
++        Ok(if inner.keys.is_some() { UiState::NeedPhone } else { UiState::NeedKeys })
+     }
+ }
+ 
+@@ -1087,6 +1091,46 @@
+         assert_eq!(passcode_delay(20), 60);
+     }
+ 
++    #[tokio::test(flavor = "multi_thread")]
++    async fn default_keys_fallback_and_user_override() {
++        let dir = std::env::temp_dir().join(format!("oxigram-default-keys-test-{}", std::process::id()));
++        let _ = std::fs::remove_dir_all(&dir);
++        let (config_dir, data_dir, cache_dir) = (dir.join("config"), dir.join("data"), dir.join("cache"));
++
++        let default_keys = config::default_keys();
++        if option_env!("OXIGRAM_API_ID").is_some() || option_env!("OXIGRAM_API_HASH").is_some() {
++            assert!(default_keys.is_some(), "compiled OXIGRAM_API_ID/OXIGRAM_API_HASH must parse");
++        }
++
++        // Fresh profile without config.json gets build-time default keys.
++        let telegram = Telegram::new(config_dir.clone(), data_dir.clone(), cache_dir.clone());
++        assert!(telegram.inner.lock().await.keys == default_keys);
++
++        // Explicitly clearing keys still returns to NeedKeys so the user can enter custom keys.
++        assert!(matches!(telegram.clear_keys().await, Ok(UiState::NeedKeys)));
++        assert!(telegram.inner.lock().await.keys.is_none());
++        assert!(matches!(telegram.state().await, Ok(UiState::NeedKeys)));
++        drop(telegram);
++
++        // User-saved keys in config.json take precedence over build-time defaults.
++        let custom = ApiKeys::parse(42, "0123456789abcdef0123456789abcdef").unwrap();
++        config::save_keys(&config_dir, &custom).unwrap();
++        let telegram = Telegram::new(config_dir.clone(), data_dir.clone(), cache_dir.clone());
++        assert!(telegram.inner.lock().await.keys.as_ref() == Some(&custom));
++
++        // Forgetting a passcode wipes saved config and restores build-time defaults when present.
++        let forgotten = telegram.forget_passcode().await.unwrap();
++        assert!(telegram.inner.lock().await.keys == default_keys);
++        if default_keys.is_some() {
++            assert!(matches!(forgotten, UiState::NeedPhone));
++        } else {
++            assert!(matches!(forgotten, UiState::NeedKeys));
++        }
++
++        drop(telegram);
++        let _ = std::fs::remove_dir_all(&dir);
++    }
++
+     /// Talks to Telegram's production servers, so it only runs on request:
+     /// `cargo test -- --ignored`.
+     #[tokio::test(flavor = "multi_thread")]

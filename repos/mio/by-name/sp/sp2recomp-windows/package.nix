@@ -152,7 +152,7 @@ stdenv.mkDerivation {
       generator run and the native host build are shared through
       `sp2recomp.passthru`, so this package only adds the Windows target. The
       result is the upstream Windows x64 executable; the playable application
-      on Linux and macOS is `sp2recomp-launcher`.
+      on Linux and macOS is `sp2recomp`.
     '';
     homepage = "https://github.com/bangmcpe3321/sp2recomp";
     license = lib.licenses.mit;

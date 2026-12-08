@@ -1,9 +1,16 @@
 # SP2 Recomp
 
-Three packages share one recompilation:
+Three packages share one pipeline:
 
-- **`sp2recomp`** performs the whole recompilation during `nix build`. It
-  consumes the torrent-backed `sp2` package by default and:
+- **`sp2recomp-launcher`** is the game-free host launcher: it bundles only the
+  portable managed `.NET` shader-translator assemblies, upstream licenses, the
+  shared UI font, and the wrapper script (`bin/sp2recomp-launcher`) that seeds
+  writable user state and configures SDL3, Vulkan, `.NET`, and `spirv-val`. It
+  contains no game dump, extracted assets, or recompiled game code.
+
+- **`sp2recomp`** is the complete playable game. It consumes the torrent-backed
+  `sp2` package by default and performs the whole recompilation during
+  `nix build`:
 
   - decompresses the NSZ base and update packages with `nsz`
   - applies the update delta and extracts ExeFS/RomFS with `nstool`
@@ -11,15 +18,12 @@ Three packages share one recompilation:
   - compiles the Wonder runtime natively against the generated game code
   - prebuilds the 27,530-shader cache with the upstream shader compiler
 
-  Its output is the recompiled runtime (`bin/sp2recomp`) plus the generated
-  analysis, `modules.json` and the prebuilt shader cache; `passthru.compiled`,
-  `passthru.nativeShaderCache`, `passthru.gameData` and `passthru.generated`
-  expose the same pieces to other expressions.
-
-- **`sp2recomp-launcher`** turns that output into the playable application: the
-  runtime, the game data, the shader cache, the upstream shader tools and
-  licenses, and a wrapper at `bin/sp2recomp` that seeds writable user state on
-  first launch. `nix run .#sp2recomp-launcher` starts the game.
+  It bundles the native runtime, extracted game assets (`extract`, `analysis`),
+  `modules.json`, and the prebuilt shader cache, and exposes `bin/sp2recomp`
+  via `sp2recomp-launcher`. `nix run .#sp2recomp` starts the game.
+  `passthru.compiled`, `passthru.nativeShaderCache`, `passthru.gameData`,
+  `passthru.generated`, `passthru.pythonEnv`, and `passthru.launcher` expose
+  the pieces to other expressions.
 
 - **`sp2recomp-windows`** is the Windows x64 target of the same recompilation:
   it cross-compiles the runtime with llvm-mingw against the generated code that
@@ -38,11 +42,11 @@ Apple Silicon macOS. The package builds it natively on both hosts:
   POSIX fault handling). No Wine and no Windows PE are involved; the renderer is
   the runtime's own Vulkan backend against the system Vulkan loader.
 
-The launcher ships the complete shader cache; first launch seeds it atomically
+`sp2recomp` ships the complete shader cache; first launch seeds it atomically
 into the user state directory. `sp2recomp --compile-shaders-only` verifies or
 fills that cache without starting the game.
 
-Only device-neutral parts of the release are bundled, so the launcher contents
+Only device-neutral parts of the release are bundled, so the package contents
 are portable between machines of the same platform:
 
 - the shader cache is driver-neutral SPIR-V keyed by the guest shader hash
@@ -52,19 +56,18 @@ are portable between machines of the same platform:
   never bundled — the runtime writes them into the user state cache and
   discards one whose `pipelineCacheUUID` does not match the running GPU;
 - from the upstream Windows release only the managed shader-translator
-  assemblies are installed. Its private win-x64 .NET runtime, PE host binaries,
-  `spirv-val.exe` and `bundled-runtime.json` are dropped, because the native
-  runtime uses the nixpkgs .NET SDK and `spirv-tools` here.
+  assemblies are installed in `sp2recomp-launcher`. Its private win-x64 .NET
+  runtime, PE host binaries, `spirv-val.exe` and `bundled-runtime.json` are
+  dropped, because the native runtime uses the nixpkgs .NET SDK and
+  `spirv-tools` here.
 
 User saves and caches live under `$XDG_DATA_HOME/sp2recomp` (or
-`SP2_RECOMP_STATE_DIR`). Linux runs need a Vulkan 1.3 driver; the wrapper puts
+`SP2_RECOMP_STATE_DIR`). Linux runs need a Vulkan 1.3 driver; the launcher puts
 SDL3 and the Vulkan loader on the library path.
 
 Override `gameDump`, `baseGame`, `updateGame`, or `keys` on `sp2recomp` to build
-from another matching dump, and pass that derivation to the launcher:
+from another matching dump:
 
 ```nix
-sp2recomp-launcher.override {
-  sp2recomp = sp2recomp.override { gameDump = /path/to/another/dump; };
-}
+sp2recomp.override { gameDump = /path/to/another/dump; }
 ```

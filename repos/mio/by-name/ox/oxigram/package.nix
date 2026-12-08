@@ -23,6 +23,9 @@
   libGL,
   libglvnd,
   gst_all_1,
+  telegram-desktop,
+  apiId ? null,
+  apiHash ? null,
   nix-update,
   writeShellApplication,
   gnused,
@@ -31,6 +34,37 @@
 
 let
   inherit (stdenv.hostPlatform) isDarwin isLinux;
+
+  # Reuse the Telegram API credentials already supplied by nixpkgs's
+  # telegram-desktop (reading only plain strings from cmakeFlags, without
+  # adding telegram-desktop to the build or runtime closure).
+  extractCmakeFeature =
+    name:
+    let
+      values = lib.concatMap (
+        flag:
+        let
+          match = builtins.match "-D${name}(:[A-Z]+)?=(.+)" flag;
+        in
+        lib.optional (match != null) (builtins.elemAt match 1)
+      ) telegram-desktop.unwrapped.cmakeFlags;
+    in
+    assert lib.assertMsg (
+      values != [ ]
+    ) "oxigram: could not find ${name} in telegram-desktop.unwrapped.cmakeFlags";
+    builtins.head values;
+
+  resolvedApiId =
+    assert lib.assertMsg (
+      (apiId == null) == (apiHash == null)
+    ) "oxigram: apiId and apiHash must either both be set or both be null";
+    if apiId != null then toString apiId else extractCmakeFeature "TDESKTOP_API_ID";
+
+  resolvedApiHash =
+    assert lib.assertMsg (
+      (apiId == null) == (apiHash == null)
+    ) "oxigram: apiId and apiHash must either both be set or both be null";
+    if apiHash != null then apiHash else extractCmakeFeature "TDESKTOP_API_HASH";
 
   gstPlugins = with gst_all_1; [
     gstreamer
@@ -69,7 +103,16 @@ rustPlatform.buildRustPackage (
       hash = "sha256-EEBwTBiL5TSXgdsN5QUjzihlNYwVTBJhWNzMLdg1ieE=";
     };
 
+    patches = [
+      ./default-api-keys.patch
+    ];
+
     cargoHash = "sha256-PQkE91s1k1zcHt0wAgaLRdRoOG07IP5dOj6n0acFIEU=";
+
+    env = {
+      OXIGRAM_API_ID = resolvedApiId;
+      OXIGRAM_API_HASH = resolvedApiHash;
+    };
 
     cargoBuildFlags = [
       "--package"
