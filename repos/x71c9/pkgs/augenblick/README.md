@@ -4,13 +4,7 @@ A blink reminder for the desktop. At regular intervals it closes the screen like
 
 The name is German for "moment", literally "glance of the eye"; in Heidegger it denotes the "moment of vision".
 
-https://github.com/user-attachments/assets/7a6bac03-1e11-4abc-9f07-983a7cfbc963
-
-https://github.com/user-attachments/assets/7e22e591-1fbe-4ca1-9e5e-e41ee1ef960b
-
-https://github.com/user-attachments/assets/3917fc83-7be0-4c79-ab49-4c7f6c793b5c
-
-https://github.com/user-attachments/assets/dcbeb694-89b6-43fd-ba1b-dbab44d70101
+https://github.com/user-attachments/assets/9e8d5e58-9ed5-429f-a44e-a0e412ce2084
 
 ## Usage
 
@@ -25,7 +19,10 @@ Options:
   -c <path>               config file (default: ~/.config/augenblick/augenblick.toml)
   -n <n>                  number of blinks, then exit (default: run forever)
   --sleep_secs <n>        seconds between blinks (default: 240)
-  --animation_frames <n>  frames per eyelid sweep (default: 20)
+  --animation_duration_ms <ms>
+                          closing plus opening sweep, without the hold (default: 672)
+  --animation_frames <n>  older way to set the duration, as (n + 1) x 32 ms;
+                          ignored when --animation_duration_ms is set
   --color <hex>           eyelid color, e.g. #ff0000 (default: #000000);
                           repeatable, each blink picks one at random
   --movement <name>       blink: lids sweep in from top and bottom (default);
@@ -33,6 +30,7 @@ Options:
   --fade <ms>             fade in and out over this many milliseconds (default: 0, off)
   --hold <ms>             time the screen stays fully covered
                           (default: 150 for blink, the length of a blink for fill)
+  --opacity <percent>     overlay opacity, 0-100 (default: 100)
   -V, --version           print version
   -h, --help              show this help
 ```
@@ -128,11 +126,12 @@ Archives for each platform are attached to every release on the
 
 ```toml
 sleep_secs = 240
-animation_frames = 20
+animation_duration_ms = 672
 color = "#000000"
 movement = "blink"
 fade = 0
 hold = 150
+opacity = 100
 ```
 
 CLI flags override config file values.
@@ -168,11 +167,28 @@ movement = "fill"
 augenblick --movement fill
 ```
 
+`animation_duration_ms` sets how long the closing and the opening sweep of
+`blink` take together, in milliseconds, without the hold. The default, 672 ms,
+matches the former default of 20 frames.
+
+```toml
+animation_duration_ms = 400
+```
+
+```bash
+augenblick --animation_duration_ms 400
+```
+
+The older `animation_frames` key keeps working: when `animation_duration_ms`
+is not set, `n` frames give a duration of `(n + 1) x 32` ms, the time they
+used to take. When both are set, `animation_duration_ms` wins. A length given
+on the command line, with either flag, replaces both keys of the file.
+
 `hold` sets how long the screen stays fully covered, in milliseconds. With
 `blink` it is the pause between the closing and the opening sweep, 150 ms by
 default. With `fill` it is the whole covered time; when unset it lasts as long
-as a full blink would with the same `animation_frames`, about 800 ms with the
-defaults.
+as a full blink would, `animation_duration_ms` plus 150 ms, about 820 ms with
+the defaults.
 
 ```toml
 movement = "fill"
@@ -199,6 +215,14 @@ fade = 300
 
 ```bash
 augenblick --movement fill --fade 300
+```
+
+`opacity` sets the overlay's maximum opacity as a percentage. For example,
+`opacity = 60` makes the overlay 40% transparent while preserving the content
+behind it. The default is `100` (fully opaque).
+
+```bash
+augenblick --opacity 60
 ```
 
 No compositor is needed. On X11 the screen is snapshotted before the overlay
@@ -244,4 +268,3 @@ systemctl --user import-environment WAYLAND_DISPLAY DISPLAY
 augenblick speaks the X11 protocol directly and links no X11 library.
 
 **macOS:** [XQuartz](https://www.xquartz.org), installed and running; it is not part of macOS. Setup and `DISPLAY` are described in [macOS — Homebrew](#macos--homebrew), and apply to the pre-built binaries too.
-

@@ -2,13 +2,13 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "augenblick";
-  version = "0.6.3"; # without "v"
+  version = "0.7.0"; # without "v"
 
   src = fetchFromGitHub {
     owner = "x71c9";
     repo = "augenblick";
     rev = "v${version}";
-    hash = "sha256-GqgXOyuXiMuB476s9/OLiG3nQClWKl7L0qQhrGEU56U=";
+    hash = "sha256-nI5b8HxLYCAYVN27qOOyHrOULdPQsK2PlIlJw9741cY=";
   };
 
   cargoLock.lockFile = ./Cargo.lock;
