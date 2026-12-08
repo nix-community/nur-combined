@@ -23,12 +23,20 @@ let
   hiddenGptModels = [
     "gpt-5.2"
     "gpt-5.3-codex"
+    "gpt-5.3-codex-spark"
     "gpt-5.4-mini"
     "gpt-5.4"
     "gpt-5.5"
     "gpt-5.6-luna"
     "gpt-5.6-terra"
     "gpt-5.6-sol"
+    # "gpt-6-luna"
+    "gpt-6-sol"
+    "gpt-6-astra"
+    "gpt-6.1-terra"
+    "gpt-6.1-sol"
+    # "gpt-6.2-sol"
+    # "gpt-6.2-astra"
   ];
 in
 {
@@ -85,16 +93,7 @@ in
         }
       ];
       providerModelPreferences = {
-        codex.hiddenModels = hiddenGptModels ++ [
-          "gpt-5.3-codex-spark"
-          # "gpt-6-luna"
-          "gpt-6-sol"
-          "gpt-6-astra"
-          "gpt-6.1-terra"
-          "gpt-6.1-sol"
-          # "gpt-6.2-sol"
-          # "gpt-6.2-astra"
-        ];
+        codex.hiddenModels = hiddenGptModels;
         claudeAgent.hiddenModels = hiddenClaudeModels;
         cursor.hiddenModels =
           hiddenClaudeModels
@@ -108,6 +107,7 @@ in
             "gpt-5.1-codex-max"
             "gpt-5.2-codex"
             "gpt-5.4-nano"
+            "gpt-6-luna"
             "composer-2"
             "composer-2.5"
             "deepseek-v41-flash-1017"
