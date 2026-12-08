@@ -50,9 +50,9 @@
     "version": "0.23.2"
   },
   "photocraft": {
-    "hash": "sha256-7E3Q1Rq76Jkhzupa935tFPF5nsusCB3zDQ60NnChJ2s=",
-    "url": "https://github.com/storytold/photocraft/releases/download/v0.24.2/photocraft-0.24.2-linux-x86_64.tar.gz",
-    "version": "0.24.2"
+    "hash": "sha256-uDRL18e5j9s841iulzs5q9Mdp+lECJRqYi5ynDsqblc=",
+    "url": "https://github.com/storytold/photocraft/releases/download/v0.24.3/photocraft-0.24.3-linux-x86_64.tar.gz",
+    "version": "0.24.3"
   },
   "soundcraft": {
     "hash": "sha256-hlwAQwX4cE/FVouUoo229s5cKAmgo840oC9iwH/az5g=",
@@ -60,9 +60,9 @@
     "version": "0.21.0"
   },
   "vectorcraft": {
-    "hash": "sha256-QdYHl5vb4BL4zWAeojdiEjAmpNsO1EcarugtEUYzEDc=",
-    "url": "https://github.com/storytold/vectorcraft/releases/download/v0.25.2/vectorcraft-0.25.2-linux-x86_64.tar.gz",
-    "version": "0.25.2"
+    "hash": "sha256-58MxsmYnN5KEMUS7vaWJrZXNvLecIQ/zPV4Q/zU5lfE=",
+    "url": "https://github.com/storytold/vectorcraft/releases/download/v0.25.3/vectorcraft-0.25.3-linux-x86_64.tar.gz",
+    "version": "0.25.3"
   },
   "wordcraft": {
     "hash": "sha256-kAUsM7GL7fu7HHZ7GiqWIb4hCu+hOATyyliVkbZZM5o=",
