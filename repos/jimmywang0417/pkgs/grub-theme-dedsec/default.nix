@@ -1,15 +1,31 @@
+let
+  variants = import ./variants.nix;
+in
 {
   lib,
   stdenvNoCC,
   fetchFromGitHub,
+  background ? variants.background.default,
+  resolution ? variants.resolution.default,
+  iconStyle ? variants.iconStyle.default,
 }:
+let
+  selected = { inherit background resolution iconStyle; };
+in
+assert lib.all lib.id (
+  lib.mapAttrsToList (
+    name:
+    { values, ... }:
+    let
+      choices = lib.concatStringsSep ", " values;
+    in
+    lib.assertMsg (builtins.elem selected.${name} values) "DedSec ${name} must be one of ${choices}"
+  ) variants
+);
 stdenvNoCC.mkDerivation {
   pname = "grub-theme-dedsec";
   version = "0-unstable-2025-10-24";
 
-  # 1440p theme installed under $out: theme.txt matches base/1440p,
-  # background.png is fuckery-1440p.png, and the icons match
-  # assets/icons-1440p/color.
   src = fetchFromGitHub {
     owner = "VandalByte";
     repo = "dedsec-grub2-theme";
@@ -23,15 +39,15 @@ stdenvNoCC.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p "$out/icons"
-    cp assets/backgrounds/fuckery-1440p.png "$out/background.png"
-    cp -r assets/icons-1440p/color/. "$out/icons/"
-    cp -r assets/fonts/1440p/. "$out/"
-    cp -r base/1440p/. "$out/"
+    cp assets/backgrounds/${background}-${resolution}.png "$out/background.png"
+    cp -r assets/icons-${resolution}/${iconStyle}/. "$out/icons/"
+    cp -r assets/fonts/${resolution}/. "$out/"
+    cp -r base/${resolution}/. "$out/"
     runHook postInstall
   '';
 
   meta = {
-    description = "DedSec GRUB theme (fuckery, 1440p, color icons)";
+    description = "DedSec GRUB theme (${background}, ${resolution}, ${iconStyle} icons)";
     homepage = "https://github.com/VandalByte/dedsec-grub2-theme";
     license = lib.licenses.gpl3Only;
     platforms = lib.platforms.all;

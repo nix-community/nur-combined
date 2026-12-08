@@ -1,7 +1,7 @@
 # The public chawyehsu/hdx repository publishes no Linux source and no Linux
 # binary. v0.1.2, the current release, is a Windows console program. This
-# package runs that binary through Wine so the DevEco fetch has an `hdx` on
-# PATH even when the machine has none installed. The wrapper does not log in
+# package runs that binary through Wine as a fallback for the DevEco fetch
+# when the machine has no native hdx installed. The wrapper does not log in
 # and does not download DevEco.
 {
   lib,

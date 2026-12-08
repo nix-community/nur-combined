@@ -24,6 +24,23 @@ def stop(process):
         process.wait(timeout=5)
 
 
+def read_display_number(read_fd):
+    # Xvfb writes the display number and newline in separate writes.
+    deadline = time.monotonic() + 15
+    response = b""
+    while not response.endswith(b"\n"):
+        remaining = deadline - time.monotonic()
+        assert remaining > 0 and select.select([read_fd], [], [], remaining)[0], (
+            "Xvfb did not start"
+        )
+        chunk = os.read(read_fd, 32)
+        assert chunk, "Xvfb closed the pipe before sending a display number"
+        response += chunk
+    display = response[:-1]
+    assert display.isdigit(), "Xvfb did not provide a display number"
+    return display.decode("ascii")
+
+
 with tempfile.TemporaryDirectory(prefix="typora-gui-") as temp:
     home = Path(temp)
     runtime = home / "run"
@@ -47,9 +64,7 @@ with tempfile.TemporaryDirectory(prefix="typora-gui-") as temp:
     os.close(write_fd)
     try:
         try:
-            assert select.select([read_fd], [], [], 15)[0], "Xvfb did not start"
-            display = os.read(read_fd, 32).decode().strip()
-            assert display.isdecimal(), "Xvfb did not provide a display number"
+            display = read_display_number(read_fd)
         finally:
             os.close(read_fd)
         env = {**os.environ, "HOME": str(home), "DISPLAY": ":" + display,

@@ -3,7 +3,14 @@
   stdenvNoCC,
   fetchFromGitHub,
 }:
-stdenvNoCC.mkDerivation {
+let
+  themeId = "WhiteSur";
+  themeDir = "share/aurorae/themes/${themeId}";
+  wallpaperDir = "share/wallpapers/${themeId}";
+  lightImage = "contents/images/3840x2160.jpg";
+  darkImage = "contents/images_dark/3840x2160.jpg";
+in
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "whitesur-kde";
   version = "0-unstable-2026-08-07";
 
@@ -22,8 +29,9 @@ stdenvNoCC.mkDerivation {
 
   installPhase = ''
     runHook preInstall
-    theme="$out/share/aurorae/themes/WhiteSur"
-    mkdir -p "$theme" "$out/share/wallpapers"
+    theme="$out/${themeDir}"
+    wallpaper="$out/${wallpaperDir}"
+    mkdir -p "$theme" "$(dirname "$wallpaper")"
     if [[ -d "''${src}/aurorae/WhiteSur" ]]; then
       cp -a "''${src}/aurorae/WhiteSur/." "$theme/"
     else
@@ -32,9 +40,29 @@ stdenvNoCC.mkDerivation {
       cp "''${src}/aurorae/metadata.desktop" "''${src}/aurorae/metadata.json" "$theme/"
       cp "''${src}/aurorae/main/WhiteSurrc" "$theme/WhiteSurrc"
     fi
-    cp -a "''${src}/wallpaper/WhiteSur" "$out/share/wallpapers/WhiteSur"
+    cp -a "''${src}/wallpaper/WhiteSur" "$wallpaper"
+    test -f "$theme/decoration.svg"
+    test -f "$wallpaper/${lightImage}"
+    test -f "$wallpaper/${darkImage}"
     runHook postInstall
   '';
+
+  passthru =
+    let
+      out = finalAttrs.finalPackage;
+      wallpaperPath = "${out}/${wallpaperDir}";
+    in
+    {
+      decoration = {
+        name = "__aurorae__svg__${themeId}";
+        path = "${out}/${themeDir}";
+      };
+      wallpaper = {
+        path = wallpaperPath;
+        light = "${wallpaperPath}/${lightImage}";
+        dark = "${wallpaperPath}/${darkImage}";
+      };
+    };
 
   meta = {
     description = "WhiteSur KDE Aurorae decoration and wallpaper";
@@ -45,4 +73,4 @@ stdenvNoCC.mkDerivation {
     ];
     platforms = lib.platforms.all;
   };
-}
+})

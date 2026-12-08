@@ -5,7 +5,7 @@
 #
 # The two DevEco archives are not fetched by URL. When this package is
 # evaluated impurely and this machine already has an hdx login, the build
-# runs the hdx package, refreshes that login, and downloads the archives.
+# runs hdx, refreshes that login, and downloads the archives.
 # Signed URLs stay in that process. A pure evaluation does not call hdx.
 {
   lib,
@@ -107,6 +107,7 @@ let
     url = "https://download.jetbrains.com/idea/idea-${ideaVersion}.tar.gz";
     sha256 = "a6f049716da1d09d9e0ec1500c60bf01a5ff8a0fe2419178dd1ff2fdb2b77563";
   };
+  # Huawei's App Analyzer falls back to a venv path tied to this patch version.
   cpython = fetchurl {
     url = "https://github.com/astral-sh/python-build-standalone/releases/download/20250409/cpython-3.12.10+20250409-x86_64-unknown-linux-gnu-install_only.tar.gz";
     sha256 = "e9cf6f7da499a4400ba30ae1da8f7ef25ce97827bd8c1084717aa05438035186";

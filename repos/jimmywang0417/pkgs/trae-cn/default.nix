@@ -41,7 +41,11 @@
   libxscrnsaver,
   libxtst,
   libxcb,
+  extraFlags ? [ ],
 }:
+assert lib.assertMsg (
+  builtins.isList extraFlags && lib.all builtins.isString extraFlags
+) "trae-cn extraFlags must be a list of strings";
 stdenv.mkDerivation (finalAttrs: {
   pname = "trae-cn";
   # CDN path uses this build id. The China manifest's app version for it is 3.4.22.
@@ -139,6 +143,7 @@ stdenv.mkDerivation (finalAttrs: {
       "$out/share/trae-cn/chrome_crashpad_handler"
 
     makeWrapper "$out/share/trae-cn/bin/trae-cn" "$out/bin/trae-cn" \
+      --add-flags ${lib.escapeShellArg (lib.escapeShellArgs extraFlags)} \
       --prefix PATH : "${lib.makeBinPath [ xdg-utils ]}" \
       --prefix LD_LIBRARY_PATH : "$out/share/trae-cn:${
         lib.makeLibraryPath [

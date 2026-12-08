@@ -76,6 +76,9 @@ def find_hdx() -> str:
             home / ".nix-profile/bin/hdx",
         ]
     )
+    fallback = os.environ.get("HDX_FALLBACK", "").strip()
+    if fallback:
+        candidates.append(Path(fallback))
     seen: set[Path] = set()
     for candidate in candidates:
         resolved = candidate.expanduser()

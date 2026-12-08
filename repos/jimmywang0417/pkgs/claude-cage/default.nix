@@ -24,11 +24,11 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "claude-cage";
-  version = "0.2.0";
+  version = "0.2.5";
 
   src = fetchurl {
     url = "https://github.com/Lee-xeo/Claude-Cage/releases/download/v${finalAttrs.version}/Cage-${finalAttrs.version}-linux-amd64.deb";
-    hash = "sha256-8UiPtCp9t+5BYLe1oRAZVKgMnqhgtyigpDUQUHcdU1A=";
+    hash = "sha256-Cc8xZ3iy2vHT7Zwe0HSIhU4a1CW1Bjk5OdEXd1foz88=";
   };
 
   nativeBuildInputs = [

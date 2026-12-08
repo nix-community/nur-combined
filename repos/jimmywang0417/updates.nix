@@ -86,6 +86,22 @@
     asset = "XJTU-Course-Genius-linux-x64.deb";
   }
   {
+    attribute = "hokit";
+    file = "pkgs/hokit/default.nix";
+    owner = "yabi-zzh";
+    repo = "HoKit";
+    kind = "github-asset";
+    asset = "HoKit-linux-x86_64-{version}.AppImage";
+  }
+  {
+    attribute = "xjtu-dzhz";
+    file = "pkgs/xjtu-dzhz/default.nix";
+    owner = "xjtu-dzhz";
+    repo = "dzhz";
+    kind = "github-asset";
+    asset = "xjtu-dzhz_{version}_amd64.deb";
+  }
+  {
     attribute = "crm";
     file = "pkgs/crm/default.nix";
     owner = "wtklbm";
