@@ -97,3 +97,35 @@ if (history.CurrentScrollingMode != ItemsUpdatingScrollMode.KeepLastItemInView |
 {
     throw new Exception($"Expected KeepLastItemInView/NaN after InvalidateAnchor, got {history.CurrentScrollingMode}/{scroller.VerticalAnchorRatio}");
 }
+
+// 5. Custom title bar metrics and system caption button toggle.
+Environment.SetEnvironmentVariable("UNIGRAM_SYSTEM_TITLEBAR", null);
+if (!WindowContext.UseCustomTitleBar || WindowContext.HasSystemCaptionButtons)
+{
+    throw new Exception("Expected custom title bar active by default on Linux");
+}
+
+var customMetrics = new SystemOverlayMetrics();
+if (customMetrics.Height != 40 || customMetrics.RightInset != 138 || !customMetrics.IsVisible)
+{
+    throw new Exception($"Unexpected custom SystemOverlayMetrics: H={customMetrics.Height}, R={customMetrics.RightInset}, V={customMetrics.IsVisible}");
+}
+
+Environment.SetEnvironmentVariable("UNIGRAM_SYSTEM_TITLEBAR", "1");
+try
+{
+    if (WindowContext.UseCustomTitleBar || !WindowContext.HasSystemCaptionButtons)
+    {
+        throw new Exception("Expected UNIGRAM_SYSTEM_TITLEBAR=1 to restore system title bar");
+    }
+
+    var systemMetrics = new SystemOverlayMetrics();
+    if (systemMetrics.Height != 0 || systemMetrics.RightInset != 0 || systemMetrics.IsVisible)
+    {
+        throw new Exception($"Unexpected system SystemOverlayMetrics: H={systemMetrics.Height}, R={systemMetrics.RightInset}, V={systemMetrics.IsVisible}");
+    }
+}
+finally
+{
+    Environment.SetEnvironmentVariable("UNIGRAM_SYSTEM_TITLEBAR", null);
+}

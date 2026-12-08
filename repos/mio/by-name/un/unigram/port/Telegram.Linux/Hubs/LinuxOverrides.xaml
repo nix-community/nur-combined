@@ -2187,17 +2187,135 @@
         WindowPresenter - the root chrome host around the window's content.
 
         Upstream's template (Themes/Generic.xaml:569) embeds a Windows 11 CaptionPanel overlay
-        (MinimizeButton, MaximizeButton, CloseButton) whose nested Button.Resources use
-        <StaticResource> aliases pointing at keys declared in StackPanel.Resources. Uno's
-        ResourceResolver fails to resolve those statically at template instantiation (logging
-        warnings for CaptionButtonBackground, CloseButtonBackground and the caption glyphs), and
-        on Linux/macOS the window manager already draws the native window frame and caption
-        buttons (ExtendViewIntoTitleBar is false and WindowContext.HasSystemCaptionButtons is
-        true).
-
-        Every caption template part in WindowPresenter.OnApplyTemplate is null-checked, so the
-        desktop template only needs ContentHost.
+        whose nested Button.Resources use <StaticResource> aliases pointing at StackPanel.Resources,
+        which Uno's ResourceResolver fails to resolve statically. This override keeps the exact
+        template parts (ContentHost, CaptionPanel, MinimizeButton, MaximizeButton, CloseButton)
+        and visual state names (Normal, Deactivated, PointerOver, Pressed, WindowStateNormal,
+        WindowStateMaximized) so upstream WindowPresenter drives visibility, activation dimming,
+        maximize/restore glyph switching, theme overrides, and close handling without duplication.
     -->
+    <Style x:Key="WindowCaptionButtonStyle"
+           TargetType="Button">
+        <Setter Property="Width"
+                Value="46" />
+        <Setter Property="MinWidth"
+                Value="46" />
+        <Setter Property="Height"
+                Value="40" />
+        <Setter Property="Padding"
+                Value="0" />
+        <Setter Property="BorderThickness"
+                Value="0" />
+        <Setter Property="CornerRadius"
+                Value="0" />
+        <Setter Property="Background"
+                Value="Transparent" />
+        <Setter Property="Foreground"
+                Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="IsTabStop"
+                Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="ButtonBaseElement"
+                            Background="{TemplateBinding Background}">
+                        <TextBlock x:Name="ButtonIcon"
+                                   Text="{TemplateBinding Content}"
+                                   FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                   FontSize="10"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsTextScaleFactorEnabled="False" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Deactivated">
+                                    <VisualState.Setters>
+                                        <Setter Target="ButtonIcon.Foreground"
+                                                Value="{ThemeResource TextFillColorDisabledBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="ButtonBaseElement.Background"
+                                                Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="ButtonBaseElement.Background"
+                                                Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="MinMaxStates">
+                                <VisualState x:Name="WindowStateNormal" />
+                                <VisualState x:Name="WindowStateMaximized">
+                                    <VisualState.Setters>
+                                        <Setter Target="ButtonIcon.Text"
+                                                Value="&#xE923;" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="WindowCloseCaptionButtonStyle"
+           TargetType="Button"
+           BasedOn="{StaticResource WindowCaptionButtonStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="ButtonBaseElement"
+                            Background="{TemplateBinding Background}">
+                        <TextBlock x:Name="ButtonIcon"
+                                   Text="{TemplateBinding Content}"
+                                   FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                   FontSize="10"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsTextScaleFactorEnabled="False" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Deactivated">
+                                    <VisualState.Setters>
+                                        <Setter Target="ButtonIcon.Foreground"
+                                                Value="{ThemeResource TextFillColorDisabledBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="ButtonBaseElement.Background"
+                                                Value="#C42B1C" />
+                                        <Setter Target="ButtonIcon.Foreground"
+                                                Value="White" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="ButtonBaseElement.Background"
+                                                Value="#E6C42B1C" />
+                                        <Setter Target="ButtonIcon.Foreground"
+                                                Value="#B3FFFFFF" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="host:WindowPresenter">
         <Setter Property="IsTabStop"
                 Value="False" />
@@ -2216,6 +2334,21 @@
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                           Background="{TemplateBinding Background}" />
+                        <StackPanel x:Name="CaptionPanel"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Visibility="Collapsed">
+                            <Button x:Name="MinimizeButton"
+                                    Content="&#xE921;"
+                                    Style="{StaticResource WindowCaptionButtonStyle}" />
+                            <Button x:Name="MaximizeButton"
+                                    Content="&#xE922;"
+                                    Style="{StaticResource WindowCaptionButtonStyle}" />
+                            <Button x:Name="CloseButton"
+                                    Content="&#xE8BB;"
+                                    Style="{StaticResource WindowCloseCaptionButtonStyle}" />
+                        </StackPanel>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

@@ -6,7 +6,9 @@
 //
 
 using System;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using Microsoft.UI.Xaml;
 
 namespace Telegram.Common
 {
@@ -78,6 +80,13 @@ namespace Telegram.Common
         private static extern int XSendEvent(IntPtr display, ulong window, bool propagate, long eventMask, byte[] send);
 
         [DllImport(LibX11)]
+        private static extern int XUngrabPointer(IntPtr display, ulong time);
+
+        [DllImport(LibX11)]
+        private static extern bool XQueryPointer(IntPtr display, ulong window, out ulong rootReturn, out ulong childReturn,
+            out int rootX, out int rootY, out int winX, out int winY, out uint maskReturn);
+
+        [DllImport(LibX11)]
         private static extern int XGetWindowProperty(IntPtr display, ulong window, ulong property, long offset, long length, bool delete,
             ulong requestedType, out ulong actualType, out int actualFormat, out ulong items, out ulong bytesAfter, out IntPtr data);
 
@@ -131,6 +140,198 @@ namespace Telegram.Common
         private static IntPtr _display;
         private static ulong _window;
         private static bool _failed;
+
+        /// <summary>EWMH <c>_NET_WM_MOVERESIZE</c> direction codes.</summary>
+        public enum MoveResizeDirection
+        {
+            SizeTopLeft = 0,
+            SizeTop = 1,
+            SizeTopRight = 2,
+            SizeRight = 3,
+            SizeBottomRight = 4,
+            SizeBottom = 5,
+            SizeBottomLeft = 6,
+            SizeLeft = 7,
+            Move = 8
+        }
+
+        private static bool _unoX11Resolved;
+        private static MethodInfo _getHostFromWindow;
+        private static MethodInfo _queueAction;
+        private static PropertyInfo _topX11Window;
+        private static PropertyInfo _x11DisplayProp;
+        private static PropertyInfo _x11WindowProp;
+
+        private static bool TryGetUnoHost(Window window, out object host, out IntPtr display, out ulong xid)
+        {
+            host = null;
+            display = IntPtr.Zero;
+            xid = 0;
+
+            if (!OperatingSystem.IsLinux() || window == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                if (!_unoX11Resolved)
+                {
+                    _unoX11Resolved = true;
+                    var hostType = Type.GetType("Uno.WinUI.Runtime.Skia.X11.X11XamlRootHost, Uno.UI.Runtime.Skia.X11");
+                    var x11WinType = Type.GetType("Uno.WinUI.Runtime.Skia.X11.X11Window, Uno.UI.Runtime.Skia.X11");
+                    const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+
+                    _getHostFromWindow = hostType?.GetMethod("GetHostFromWindow", All);
+                    _queueAction = hostType?.GetMethod("QueueAction", All);
+                    _topX11Window = hostType?.GetProperty("TopX11Window", All);
+                    _x11DisplayProp = x11WinType?.GetProperty("Display", All);
+                    _x11WindowProp = x11WinType?.GetProperty("Window", All);
+                }
+
+                if (_getHostFromWindow == null || _queueAction == null || _topX11Window == null
+                    || _x11DisplayProp == null || _x11WindowProp == null)
+                {
+                    return false;
+                }
+
+                host = _getHostFromWindow.Invoke(null, new object[] { window });
+                if (host == null)
+                {
+                    return false;
+                }
+
+                var x11Win = _topX11Window.GetValue(host);
+                if (x11Win == null)
+                {
+                    return false;
+                }
+
+                display = (IntPtr)_x11DisplayProp.GetValue(x11Win);
+                xid = (ulong)((IntPtr)_x11WindowProp.GetValue(x11Win)).ToInt64();
+                return display != IntPtr.Zero && xid != 0;
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"X11Window: cannot access Uno X11 host: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Hands an interactive move or edge resize to the X11 window manager via
+        /// <c>_NET_WM_MOVERESIZE</c>, queued on Uno's own X11 connection so
+        /// <c>XUngrabPointer</c> releases Uno's implicit button-1 grab first.
+        /// </summary>
+        public static bool BeginMoveResize(Window window, MoveResizeDirection direction)
+        {
+            if (!TryGetUnoHost(window, out var host, out var display, out var xid))
+            {
+                return false;
+            }
+
+            try
+            {
+                Action action = () =>
+                {
+                    var root = XDefaultRootWindow(display);
+                    var atom = XInternAtom(display, "_NET_WM_MOVERESIZE", false);
+                    if (atom == 0)
+                    {
+                        return;
+                    }
+
+                    XUngrabPointer(display, 0);
+
+                    if (!XQueryPointer(display, root, out _, out _, out var rootX, out var rootY, out _, out _, out _))
+                    {
+                        return;
+                    }
+
+                    var message = new byte[192];
+                    BitConverter.TryWriteBytes(message.AsSpan(0), 33);                  // ClientMessage
+                    BitConverter.TryWriteBytes(message.AsSpan(24), (long)display);
+                    BitConverter.TryWriteBytes(message.AsSpan(32), xid);
+                    BitConverter.TryWriteBytes(message.AsSpan(40), atom);
+                    BitConverter.TryWriteBytes(message.AsSpan(48), 32);                 // format
+                    BitConverter.TryWriteBytes(message.AsSpan(56), (long)rootX);        // data.l[0]
+                    BitConverter.TryWriteBytes(message.AsSpan(64), (long)rootY);        // data.l[1]
+                    BitConverter.TryWriteBytes(message.AsSpan(72), (long)direction);    // data.l[2]
+                    BitConverter.TryWriteBytes(message.AsSpan(80), 1L);                 // data.l[3]: left button
+                    BitConverter.TryWriteBytes(message.AsSpan(88), 1L);                 // data.l[4]: normal app
+
+                    const long SubstructureNotifyMask = 1 << 19;
+                    const long SubstructureRedirectMask = 1 << 20;
+
+                    XSendEvent(display, root, false, SubstructureNotifyMask | SubstructureRedirectMask, message);
+                    XFlush(display);
+                };
+
+                _queueAction.Invoke(null, new object[] { host, action });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"X11Window: BeginMoveResize failed: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Checks <c>_NET_WM_STATE</c> for horizontal and vertical maximization without going
+        /// through Uno's <c>OverlappedPresenter.State</c> (which logs a warning on WM-less Xvfb).
+        /// </summary>
+        public static bool IsMaximized()
+        {
+            lock (_lock)
+            {
+                var window = Resolve();
+                if (window == 0)
+                {
+                    return false;
+                }
+
+                var stateAtom = XInternAtom(_display, "_NET_WM_STATE", true);
+                var maxHorz = XInternAtom(_display, "_NET_WM_STATE_MAXIMIZED_HORZ", true);
+                var maxVert = XInternAtom(_display, "_NET_WM_STATE_MAXIMIZED_VERT", true);
+                if (stateAtom == 0 || maxHorz == 0 || maxVert == 0)
+                {
+                    return false;
+                }
+
+                const ulong AnyPropertyType = 0;
+                if (XGetWindowProperty(_display, window, stateAtom, 0, 64, false, AnyPropertyType,
+                    out _, out var format, out var items, out _, out var data) != 0)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    if (data == IntPtr.Zero || format != 32)
+                    {
+                        return false;
+                    }
+
+                    bool horz = false, vert = false;
+                    for (ulong i = 0; i < items; i++)
+                    {
+                        var atom = (ulong)Marshal.ReadIntPtr(data, (int)i * IntPtr.Size);
+                        if (atom == maxHorz) horz = true;
+                        else if (atom == maxVert) vert = true;
+                    }
+
+                    return horz && vert;
+                }
+                finally
+                {
+                    if (data != IntPtr.Zero)
+                    {
+                        XFree(data);
+                    }
+                }
+            }
+        }
 
         /// <summary>Whether the window could be found, and therefore whether hiding it can work.</summary>
         public static bool IsAvailable

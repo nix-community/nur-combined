@@ -31,6 +31,7 @@ using Windows.Storage;
 using Windows.UI;
 using Windows.UI.Core;
 using Windows.UI.ViewManagement;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
@@ -197,7 +198,7 @@ namespace Telegram.Navigation
             }
         }
 
-        private void OnAppWindowClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
+        private bool TryHideMainWindowOnClose()
         {
             // BEFORE hiding, not after showing: the window is about to leave the screen with
             // whatever was on it, and it comes back exactly as it left. Clearing on the way out
@@ -208,6 +209,16 @@ namespace Telegram.Navigation
             if (Telegram.Services.DesktopIntegration.TryHideWindow(this))
             {
                 Logger.Info("Close to tray");
+                return true;
+            }
+
+            return false;
+        }
+
+        private void OnAppWindowClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
+        {
+            if (TryHideMainWindowOnClose())
+            {
                 args.Cancel = true;
             }
         }
@@ -365,6 +376,7 @@ namespace Telegram.Navigation
             NavigationServices.Clear();
 
             _content = null;
+            DetachTitleBarElement();
 
             _window.Activated -= OnActivated;
             _window.VisibilityChanged -= OnVisibilityChanged;
@@ -463,16 +475,22 @@ namespace Telegram.Navigation
         // the wrapper, exactly as WindowContext.Uwp.cs does.
         private void OnActivated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs e)
         {
-            Activated?.Invoke(this, new WindowActivatedEventArgs(e.WindowActivationState != CoreWindowActivationState.Deactivated));
+            var active = e.WindowActivationState != CoreWindowActivationState.Deactivated;
+            if (_content != null)
+            {
+                _content.IsActive = active;
+            }
+
+            Activated?.Invoke(this, new WindowActivatedEventArgs(active));
 
             lock (_activeLock)
             {
                 // Uno's WindowActivatedEventArgs.WindowActivationState is a CoreWindowActivationState.
-                ActivationMode = e.WindowActivationState == CoreWindowActivationState.Deactivated
-                    ? CoreWindowActivationMode.Deactivated
-                    : CoreWindowActivationMode.ActivatedInForeground;
+                ActivationMode = active
+                    ? CoreWindowActivationMode.ActivatedInForeground
+                    : CoreWindowActivationMode.Deactivated;
 
-                if (e.WindowActivationState != CoreWindowActivationState.Deactivated)
+                if (active)
                 {
                     Active = this;
                 }
@@ -491,6 +509,11 @@ namespace Telegram.Navigation
         private void OnSizeChanged(object sender, Microsoft.UI.Xaml.WindowSizeChangedEventArgs e)
         {
             Bounds = _window.Bounds;
+            if (UseCustomTitleBar && _content != null)
+            {
+                _content.IsMaximized = X11Window.IsMaximized();
+            }
+
             // Windows updates ApplicationView.PreferredLaunchViewSize as the user drags the window;
             // Uno never does, so the size is remembered here. Bounds is already in logical units -
             // the X11 host divides the configured size by the XamlRoot's rasterization scale before
@@ -542,9 +565,110 @@ namespace Telegram.Navigation
 
         public Rect Bounds { get; private set; }
 
+        private UIElement _titleBarElement;
+        private long _lastTitleBarPressMs;
+        private Point _lastTitleBarPressPoint;
+
         public void SetTitleBar(UIElement element)
         {
+            DetachTitleBarElement();
+
+            if (UseCustomTitleBar)
+            {
+                if (element != null)
+                {
+                    _titleBarElement = element;
+                    _titleBarElement.PointerPressed += OnTitleBarPointerPressed;
+                }
+
+                return;
+            }
+
             _window.SetTitleBar(element);
+        }
+
+        private void DetachTitleBarElement()
+        {
+            if (_titleBarElement != null)
+            {
+                _titleBarElement.PointerPressed -= OnTitleBarPointerPressed;
+                _titleBarElement = null;
+            }
+        }
+
+        private void OnTitleBarPointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            var point = e.GetCurrentPoint(null);
+            if (!point.Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+
+            // Let WindowPresenter's top resize border win when grabbing the outermost pixels.
+            if (_content?.HitTestResizeEdge(e.GetCurrentPoint(_content).Position) != null)
+            {
+                return;
+            }
+
+            var now = Environment.TickCount64;
+            var pos = point.Position;
+            var isDoubleClick = now - _lastTitleBarPressMs <= 400
+                && Math.Abs(pos.X - _lastTitleBarPressPoint.X) <= 6
+                && Math.Abs(pos.Y - _lastTitleBarPressPoint.Y) <= 6;
+
+            if (isDoubleClick)
+            {
+                _lastTitleBarPressMs = 0;
+                ToggleMaximize();
+            }
+            else
+            {
+                _lastTitleBarPressMs = now;
+                _lastTitleBarPressPoint = pos;
+                X11Window.BeginMoveResize(_window, X11Window.MoveResizeDirection.Move);
+            }
+
+            e.Handled = true;
+        }
+
+        internal void Minimize()
+        {
+            try
+            {
+                (_window.AppWindow?.Presenter as OverlappedPresenter)?.Minimize();
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"Cannot minimize window: {ex.Message}");
+            }
+        }
+
+        internal void ToggleMaximize()
+        {
+            try
+            {
+                if (_window.AppWindow?.Presenter is OverlappedPresenter presenter)
+                {
+                    var maximized = X11Window.IsMaximized();
+                    if (maximized)
+                    {
+                        presenter.Restore();
+                    }
+                    else
+                    {
+                        presenter.Maximize();
+                    }
+
+                    if (_content != null)
+                    {
+                        _content.IsMaximized = !maximized;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"Cannot toggle maximize: {ex.Message}");
+            }
         }
 
         public bool IsFullScreenMode => ApplicationView.GetForCurrentView().IsFullScreenMode;
@@ -567,12 +691,7 @@ namespace Telegram.Navigation
 
         public void SetTitleBar(UIElement titleBar, bool collapsed = false)
         {
-            _window.SetTitleBar(titleBar);
-
-            if (collapsed)
-            {
-                // Uno draws only the client area: there is no system title bar to hide.
-            }
+            SetTitleBar(titleBar);
         }
 
 
@@ -581,16 +700,12 @@ namespace Telegram.Navigation
         /// </summary>
         public void UpdateTitleBar()
         {
-            // Nothing here would reach the X11 frame: every ApplicationViewTitleBar colour is a
-            // NotImplemented stub on Uno Skia (it logs a warning and returns), and the title bar
-            // itself belongs to the window manager. So only the one flag with a meaning is set.
-            //
-            // It is set to false because extending has to go through Window.ExtendsContentIntoTitleBar,
-            // which the X11 host answers by dropping the window's _MOTIF_WM_HINTS decorations, and
-            // the caption Unigram draws in their place is Windows-only (Telegram.Native.Controls):
-            // there would be no drag or resize region left, and no frame to grab either. Until that
-            // caption exists here, the desktop draws the frame.
-            CoreApplication.GetCurrentView().TitleBar.ExtendViewIntoTitleBar = false;
+            // On Linux, extend content into the title bar to match Windows Unigram (no double
+            // title bar): Uno's X11WindowWrapper listens to ExtendViewIntoTitleBarChanged and
+            // clears _MOTIF_WM_HINTS decorations, WindowPresenter renders the Fluent caption
+            // buttons, and X11Window handles _NET_WM_MOVERESIZE drag/resize.
+            // macOS (and UNIGRAM_SYSTEM_TITLEBAR=1 on Linux) keep the native window frame.
+            CoreApplication.GetCurrentView().TitleBar.ExtendViewIntoTitleBar = UseCustomTitleBar;
         }
 
         private void ClearTitleBar(ApplicationView view)
@@ -670,6 +785,25 @@ namespace Telegram.Navigation
 
         public void Close()
         {
+            if (IsInMainView)
+            {
+                if (Content is RootPage root && root.HasPresentedContent)
+                {
+                    root.PresentContent(null);
+                    return;
+                }
+
+                if (TryHideMainWindowOnClose())
+                {
+                    return;
+                }
+
+                _consolidated = true;
+                OnClosed(null, null);
+                _window.Close();
+                return;
+            }
+
             _ = ConsolidateAsync();
         }
 
@@ -680,11 +814,18 @@ namespace Telegram.Navigation
         public Rect VisibleBounds => Bounds;
 
         /// <summary>
-        /// ExtendViewIntoTitleBar is false on this host, so the window manager draws the frame
-        /// and its caption buttons; WindowPresenter must not draw a second set inside the client
-        /// area.
+        /// Custom Fluent title bar on Linux (matches Windows Unigram without a double title bar).
+        /// Disabled on macOS (keeps native traffic lights) and when <c>UNIGRAM_SYSTEM_TITLEBAR=1</c>
+        /// is set (for tiling WMs or users who prefer the native frame).
         /// </summary>
-        public static bool HasSystemCaptionButtons => true;
+        public static bool UseCustomTitleBar => OperatingSystem.IsLinux()
+            && !string.Equals(Environment.GetEnvironmentVariable("UNIGRAM_SYSTEM_TITLEBAR"), "1", StringComparison.Ordinal);
+
+        /// <summary>
+        /// Drives upstream <see cref="WindowPresenter.ApplyCaptionButtons"/>: false when we draw
+        /// our own caption buttons, true when the window manager draws them.
+        /// </summary>
+        public static bool HasSystemCaptionButtons => !UseCustomTitleBar;
 
         public bool TryResizeView(Size size)
         {
@@ -837,5 +978,154 @@ namespace Telegram.Navigation
             ApplyContentMaterial(content);
         }
 
+    }
+
+    public partial class WindowPresenter
+    {
+        private const double ResizeBorder = 6;
+
+        private PointerEventHandler _resizePointerMovedHandler;
+        private PointerEventHandler _resizePointerPressedHandler;
+        private InputSystemCursorShape? _activeResizeCursor;
+
+        partial void AttachCaptionRegions()
+        {
+            if (MinimizeButton != null)
+            {
+                MinimizeButton.Click += OnMinimizeButtonClick;
+            }
+
+            if (MaximizeButton != null)
+            {
+                MaximizeButton.Click += OnMaximizeButtonClick;
+            }
+
+            if (WindowContext.UseCustomTitleBar)
+            {
+                _resizePointerMovedHandler ??= OnResizePointerMoved;
+                _resizePointerPressedHandler ??= OnResizePointerPressed;
+
+                AddHandler(PointerMovedEvent, _resizePointerMovedHandler, true);
+                AddHandler(PointerPressedEvent, _resizePointerPressedHandler, true);
+            }
+        }
+
+        partial void DetachCaptionRegions()
+        {
+            if (MinimizeButton != null)
+            {
+                MinimizeButton.Click -= OnMinimizeButtonClick;
+            }
+
+            if (MaximizeButton != null)
+            {
+                MaximizeButton.Click -= OnMaximizeButtonClick;
+            }
+
+            if (_resizePointerMovedHandler != null)
+            {
+                RemoveHandler(PointerMovedEvent, _resizePointerMovedHandler);
+            }
+
+            if (_resizePointerPressedHandler != null)
+            {
+                RemoveHandler(PointerPressedEvent, _resizePointerPressedHandler);
+            }
+
+            SetResizeCursor(null);
+        }
+
+        private void OnMinimizeButtonClick(object sender, RoutedEventArgs e)
+        {
+            _context.Minimize();
+        }
+
+        private void OnMaximizeButtonClick(object sender, RoutedEventArgs e)
+        {
+            _context.ToggleMaximize();
+        }
+
+        internal X11Window.MoveResizeDirection? HitTestResizeEdge(Point point)
+        {
+            if (IsMaximized || _context.IsFullScreenMode)
+            {
+                return null;
+            }
+
+            var w = ActualWidth;
+            var h = ActualHeight;
+            if (w <= ResizeBorder * 2 || h <= ResizeBorder * 2)
+            {
+                return null;
+            }
+
+            // Never steal clicks or hover cursor from the top-right caption buttons.
+            if (CaptionPanel != null && CaptionPanel.Visibility == Visibility.Visible
+                && point.Y < Math.Max(CaptionPanel.ActualHeight, 40)
+                && point.X >= w - Math.Max(CaptionPanel.ActualWidth, 138))
+            {
+                return null;
+            }
+
+            var left = point.X < ResizeBorder;
+            var right = point.X >= w - ResizeBorder;
+            var top = point.Y < ResizeBorder;
+            var bottom = point.Y >= h - ResizeBorder;
+
+            if (top && left) return X11Window.MoveResizeDirection.SizeTopLeft;
+            if (top && right) return X11Window.MoveResizeDirection.SizeTopRight;
+            if (bottom && left) return X11Window.MoveResizeDirection.SizeBottomLeft;
+            if (bottom && right) return X11Window.MoveResizeDirection.SizeBottomRight;
+            if (left) return X11Window.MoveResizeDirection.SizeLeft;
+            if (right) return X11Window.MoveResizeDirection.SizeRight;
+            if (top) return X11Window.MoveResizeDirection.SizeTop;
+            if (bottom) return X11Window.MoveResizeDirection.SizeBottom;
+
+            return null;
+        }
+
+        private void OnResizePointerMoved(object sender, PointerRoutedEventArgs e)
+        {
+            var edge = HitTestResizeEdge(e.GetCurrentPoint(this).Position);
+            var shape = edge switch
+            {
+                X11Window.MoveResizeDirection.SizeLeft or X11Window.MoveResizeDirection.SizeRight => InputSystemCursorShape.SizeWestEast,
+                X11Window.MoveResizeDirection.SizeTop or X11Window.MoveResizeDirection.SizeBottom => InputSystemCursorShape.SizeNorthSouth,
+                X11Window.MoveResizeDirection.SizeTopLeft or X11Window.MoveResizeDirection.SizeBottomRight => InputSystemCursorShape.SizeNorthwestSoutheast,
+                X11Window.MoveResizeDirection.SizeTopRight or X11Window.MoveResizeDirection.SizeBottomLeft => InputSystemCursorShape.SizeNortheastSouthwest,
+                _ => (InputSystemCursorShape?)null
+            };
+
+            SetResizeCursor(shape);
+        }
+
+        private void OnResizePointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            var point = e.GetCurrentPoint(this);
+            if (!point.Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+
+            var edge = HitTestResizeEdge(point.Position);
+            if (edge is X11Window.MoveResizeDirection direction)
+            {
+                X11Window.BeginMoveResize(_context, direction);
+                e.Handled = true;
+            }
+        }
+
+        private void SetResizeCursor(InputSystemCursorShape? shape)
+        {
+            if (_activeResizeCursor == shape)
+            {
+                return;
+            }
+
+            _activeResizeCursor = shape;
+            ProtectedCursor = shape is InputSystemCursorShape value
+                ? InputSystemCursor.Create(value)
+                : null;
+        }
     }
 }

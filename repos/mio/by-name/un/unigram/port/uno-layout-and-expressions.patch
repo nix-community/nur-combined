@@ -508,3 +508,24 @@ index ae5e397..61cf3ff 100644
          }
  
          private readonly Visual _messagesVisual;
+diff --git a/Telegram/Controls/CorePage.cs b/Telegram/Controls/CorePage.cs
+--- a/Telegram/Controls/CorePage.cs
++++ b/Telegram/Controls/CorePage.cs
+@@ -18,9 +18,16 @@
+     public partial class SystemOverlayMetrics
+     {
+ #if LINUX
+-        // No custom title bar on Linux: the system overlay is empty.
++        // Custom Fluent title bar on Linux reserves the 138px (3x46) caption button strip;
++        // macOS and UNIGRAM_SYSTEM_TITLEBAR=1 keep the native frame with an empty overlay.
+         public SystemOverlayMetrics()
+         {
++            if (WindowContext.UseCustomTitleBar)
++            {
++                Height = 40;
++                RightInset = 138;
++                IsVisible = true;
++            }
+         }
+ #else
+ #if WINUI3
