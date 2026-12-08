@@ -19,6 +19,7 @@
         pkgs = import nixpkgs { inherit system; config.allowUnfree = true; };
       });
       packages = forAllSystems (system: nixpkgs.lib.filterAttrs (_: v: nixpkgs.lib.isDerivation v) self.legacyPackages.${system});
+      nixosModules.openuuyc = import ./modules/openuuyc.nix;
       apps = forAllSystems (system: {
         update = let
           pkgs = import nixpkgs { inherit system; };
