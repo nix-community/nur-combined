@@ -175,10 +175,15 @@ let
             };
 
         pictl =
-          (flakes.emacs-pictl or (builtins.getFlake "github:nagy/emacs-pictl"))
-          .packages.${pkgs.stdenv.hostPlatform.system}.pictl.override
+          (
+            (flakes.emacs-pictl or (builtins.getFlake "github:nagy/emacs-pictl"))
+            .packages.${pkgs.stdenv.hostPlatform.system}.pictl.override
             {
               emacs = self.emacs;
+            }
+          ).overrideAttrs
+            {
+              packageRequires = [ self.list-mode ];
             };
 
         memoize = super.memoize.overrideAttrs {
@@ -225,7 +230,10 @@ let
           (flakes.nixos-el or (builtins.getFlake "github:nagy/nixos.el"))
           .packages.${pkgs.stdenv.hostPlatform.system}.nixos.overrideAttrs
             {
-              packageRequires = [ self.nix-mode ];
+              packageRequires = [
+                self.magit-section
+                self.nix-mode
+              ];
             };
 
         naysayer-theme = super.naysayer-theme.overrideAttrs {
@@ -310,11 +318,11 @@ in
     nixpkgs.overlays = lib.mkIf cfg.useEmacsOverlay [
       (import (
         flakes.emacs-overlay or (builtins.fetchTarball {
-          # updated 2026-11-14
+          # updated 2026-11-30
           # to update: curl -s https://api.github.com/repos/nix-community/emacs-overlay/commits/master | head -2
-          url = "https://github.com/nix-community/emacs-overlay/archive/f66d69338c96b2579c462574a1f02691afbc10ec.tar.gz";
+          url = "https://github.com/nix-community/emacs-overlay/archive/e13c4a64f3fde141b3063e4a75ed8950c1c53745.tar.gz";
           # Pinned, so pure evaluation works when the flake input is absent.
-          sha256 = "0nxad4am8k8ahj32nf8hnvx7yvmjpbjry5x64ibr0s80z4fli11x";
+          sha256 = "03cn3fsi6d8ma55ff6kp436cs4j3yrcr9950xbvp55i017592ln1";
         })
       ))
     ];

@@ -189,10 +189,6 @@ in
         # };
       }
       {
-        # url."git@github.com:".insteadOf = "https://github.com/";
-        # url."git@gitlab.com:".insteadOf = "https://gitlab.com/";
-        # url."git@git.sr.ht:".insteadOf = "https://git.sr.ht/";
-        # url."git@codeberg.org:".insteadOf = "https://codeberg.org/";
         includeIf."hasconfig:remote.*.url:https://github.com/*/**".path =
           pkgs.writeText "gitconfig-includeIf" ''
             [commit]

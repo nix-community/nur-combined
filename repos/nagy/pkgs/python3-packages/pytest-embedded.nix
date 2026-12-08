@@ -10,13 +10,13 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "pytest-embedded";
-  version = "2.9.3";
+  version = "2.12.0";
   pyproject = true;
 
   src = fetchPypi {
     pname = "pytest_embedded";
     inherit (finalAttrs) version;
-    hash = "sha256-9JkzplMksLJEzDqC+x6SbuOgErQN+tplUIudvHxFERk=";
+    hash = "sha256-GGZ42THWEh77R93u2XYwedWkgOCYmVCN8dNlbWQ0J+Q=";
   };
 
   build-system = [

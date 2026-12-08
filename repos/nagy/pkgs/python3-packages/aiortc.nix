@@ -5,7 +5,6 @@
   setuptools,
   aioice,
   av,
-  cffi,
   cryptography,
   google-crc32c,
   pyee,
@@ -18,12 +17,12 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "aiortc";
-  version = "1.17.0";
+  version = "1.17.2";
   pyproject = true;
 
   src = fetchPypi {
     inherit (finalAttrs) pname version;
-    hash = "sha256-acFL4WmYObNquNiRCxVc2ViC8x6UtS7fspPNgnFk31Q=";
+    hash = "sha256-9FLiNcSayz3OryZNWKYHZpkiHbz5c3ZOwYDVJ/OEMpE=";
   };
 
   build-system = [
@@ -33,7 +32,6 @@ buildPythonPackage (finalAttrs: {
   dependencies = [
     aioice
     av
-    cffi
     cryptography
     google-crc32c
     pyee

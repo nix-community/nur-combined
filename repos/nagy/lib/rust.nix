@@ -12,8 +12,8 @@ rec {
     flakes."crates-io-index" or (pkgs.fetchFromGitHub {
       owner = "rust-lang";
       repo = "crates.io-index";
-      rev = "72afee52f501b41f9acb75f3be397ea9c861fd7e";
-      hash = "sha256-eBLpdjrkvwpeTeC+e5vIBx3XiYhgd3cuws6TEQ9/Ibo=";
+      rev = "15b3e5a4408f75eea72afbf1fdff412c30c7e48f";
+      hash = "sha256-GCySgtf6Nx6VAhREBsfQ7jatLBJn5RbrH1G9srgeuMo=";
     });
 
   cargoConfigWithLocalRegistry = pkgs.linkFarm "cargo-home" {

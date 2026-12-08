@@ -33,7 +33,7 @@
     pkgs.butane
     pkgs.kbld
 
-    pkgs.hadolint
+    # pkgs.hadolint
     pkgs.dive
 
     pkgs.clusterctl

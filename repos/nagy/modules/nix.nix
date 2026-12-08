@@ -47,8 +47,8 @@ in
       # nix-eval-jobs
       pkgs.nixpkgs-review
 
-      pkgs.nickel
-      pkgs.nls
+      # pkgs.nickel
+      # pkgs.nls
     ];
     nix = {
       # Give interactive work priority over Nix builds.

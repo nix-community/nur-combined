@@ -13,6 +13,11 @@ let
   ) cfg.attrs;
 in
 {
+
+  imports = [
+    ./shortcommands.nix
+  ];
+
   options.nagy.restic = {
     attrs = lib.mkOption {
       type = lib.types.attrsOf lib.types.attrs;

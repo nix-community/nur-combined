@@ -11,6 +11,7 @@ in
 {
 
   imports = [
+    ./common.nix
     ./scanner.nix
     ./keyboard_layout.nix
     ./gtk.nix

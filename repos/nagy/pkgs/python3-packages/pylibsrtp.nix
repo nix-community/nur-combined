@@ -12,12 +12,12 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "pylibsrtp";
-  version = "1.0.0";
+  version = "1.1.0";
   pyproject = true;
 
   src = fetchPypi {
     inherit (finalAttrs) pname version;
-    hash = "sha256-s53/B1smOo3tU3fySQxg0q9FLJ8GxNBhx6K2QGErNNQ=";
+    hash = "sha256-6Y1l8bw/GsMovHixnSo49vAbki0vC4to/GNxpreeB/4=";
   };
 
   buildInputs = [
