@@ -11,14 +11,14 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "multi-scrobbler";
-  version = "0.21.4";
+  version = "0.21.6";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "FoxxMD";
     repo = "multi-scrobbler";
     tag = finalAttrs.version;
-    hash = "sha256-w/S+gzowl8vaDpIWD5AY7ZwxXFHo9ezG0nS1rFNE1jk=";
+    hash = "sha256-Nz4cTEqP+4BYqE+jBe6mJgWbzN9z3a6OyAVptubGMm4=";
   };
 
   npmDepsFetcherVersion = 2;
