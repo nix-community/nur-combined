@@ -13,11 +13,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "matrix-rat-web";
-  version = "1.4.2";
+  version = "1.4.3";
 
   src = fetchurl {
     url = "https://git.tergelius.de/tylerstyle/matrix-rat/releases/download/v${finalAttrs.version}/matrix-rat-web-${finalAttrs.version}.tar.gz";
-    hash = "sha256-T4NMsolPWHEVARvtLL/AW7tIUgaT6y5WdDKhNE4kLUE=";
+    hash = "sha256-/0eQURAu1DrvTJR7lQsuLm98SV/QpxQKGrpdbUDPbTk=";
   };
 
   dontConfigure = true;
@@ -45,6 +45,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     homepage = "https://tergelius.de/matrix-rat/";
     changelog = "https://git.tergelius.de/tylerstyle/matrix-rat/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.asl20;
+    # The release archive holds the browser build as made by matrix-rat's release workflow (wasm + JS).
+    sourceProvenance = [ lib.sourceTypes.binaryBytecode ];
     platforms = lib.platforms.all;
   };
 })
