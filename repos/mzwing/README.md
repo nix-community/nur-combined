@@ -26,7 +26,6 @@ mzwing's [NUR](https://github.com/nix-community/NUR) packages.
 | `codegraph` | [Usage](https://github.com/colbymchenry/codegraph) |
 | `cpa-plugin-antigravity-coding-filter` | [Usage](https://github.com/jellyfish-p/cpa-plugin-antigravity-coding-filter) |
 | `devin-search-mcp` | [Usage](https://github.com/MZWNET/devin-search-mcp) |
-| `getopts-fish` | [Usage](https://github.com/jorgebucaran/getopts.fish) |
 | `git-cow` | [Usage](https://github.com/gabrielkoerich/git-cow) |
 | `google-colab-cli` | [Usage](https://github.com/googlecolab/google-colab-cli) |
 | `gryph` | [Usage](https://github.com/safedep/gryph) |
