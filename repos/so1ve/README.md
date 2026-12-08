@@ -19,6 +19,7 @@ Ray's personal [NUR](https://github.com/nix-community/NUR) repository
 | `bluez-5_86` | [Upstream](https://github.com/bluez/bluez) |
 | `caddy-naive` | [Usage](pkgs/caddy-naive/README.md) |
 | `cargo-pretty` | [Upstream](https://github.com/romancitodev/cargo-pretty) |
+| `cirrus-music` | [Upstream](https://github.com/Guang233/CirrusMusic) |
 | `deepseek-harness` | [Usage](pkgs/deepseek-harness/README.md) |
 | `dsh-plugins` | [Plugin catalog and updates](pkgs/dsh-plugins/README.md) |
 | `dingtalk` | [Upstream](https://www.dingtalk.com/) |
