@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import coil3.DesktopImageLoader
 import coil3.Image
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -36,6 +37,7 @@ fun rememberAsyncImagePainter(
 
     val resolvedData = remember(model) { DesktopImageLoader.resolveModel(model) }
     val cacheKey = remember(resolvedData) { DesktopImageLoader.getCacheKey(resolvedData) }
+    val initialCached = remember(cacheKey) { DesktopImageLoader.getMemoryCached(cacheKey) }
 
     val painter = remember(model) {
         DesktopAsyncImagePainter(
@@ -47,13 +49,10 @@ fun rememberAsyncImagePainter(
             onSuccess = onSuccess,
             onError = onError,
         ).apply {
-            val cached = DesktopImageLoader.getMemoryCached(cacheKey)
-            if (cached != null) {
-                updateState(AsyncImagePainter.State.Success(Image(imageBitmap = cached.imageBitmap, bitmap = cached.bitmap)))
-            } else if (resolvedData == null) {
-                updateState(AsyncImagePainter.State.Empty())
-            } else {
-                updateState(AsyncImagePainter.State.Loading())
+            currentPainter = when {
+                initialCached != null -> BitmapPainter(initialCached.imageBitmap)
+                resolvedData == null -> fallbackPainter
+                else -> placeholderPainter
             }
         }
     }
@@ -63,7 +62,7 @@ fun rememberAsyncImagePainter(
             painter.updateState(AsyncImagePainter.State.Empty())
             return@LaunchedEffect
         }
-        val cached = DesktopImageLoader.getMemoryCached(cacheKey)
+        val cached = initialCached ?: DesktopImageLoader.getMemoryCached(cacheKey)
         if (cached != null) {
             painter.updateState(AsyncImagePainter.State.Success(Image(imageBitmap = cached.imageBitmap, bitmap = cached.bitmap)))
             return@LaunchedEffect
@@ -71,14 +70,14 @@ fun rememberAsyncImagePainter(
 
         painter.updateState(AsyncImagePainter.State.Loading())
         try {
-            val loaded = withContext(Dispatchers.IO) {
-                DesktopImageLoader.load(resolvedData)
-            }
+            val loaded = withContext(Dispatchers.IO) { DesktopImageLoader.load(resolvedData) }
             if (loaded != null) {
                 painter.updateState(AsyncImagePainter.State.Success(Image(imageBitmap = loaded.imageBitmap, bitmap = loaded.bitmap)))
             } else {
                 painter.updateState(AsyncImagePainter.State.Error(RuntimeException("Failed to load image: $resolvedData")))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             painter.updateState(AsyncImagePainter.State.Error(e))
         }

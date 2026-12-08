@@ -6,15 +6,16 @@ reachable as flake attributes, so their commits are read from the tagged tree on
 GitHub and written back here.
 """
 
-import tempfile
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 # The script is copied into the Nix store, so resolve package.nix from the work tree.
 PKG = Path.cwd() / "by-name" / "ar" / "archivetune" / "package.nix"
+REPO = "https://github.com/rukamori/ArchiveTune.git"
 SUBMODULES = {"coreSrc": "core", "lyricsSrc": "lyrics"}
 
 
@@ -24,26 +25,26 @@ def run(*args):
 
 def sri_hash(url):
     base32 = run("nix-prefetch-url", "--unpack", url).strip().splitlines()[-1]
-    return run(
-        "nix", "hash", "convert", "--hash-algo", "sha256", "--to", "sri", base32
-    ).strip()
+    return run("nix", "hash", "convert", "--hash-algo", "sha256", "--to", "sri", base32).strip()
 
 
-def commit_for(tag, path):
-    # Read the gitlink directly from the tagged tree. The GitHub contents API
-    # is rate limited and can fail even when ordinary Git access works.
-    repo = "https://github.com/rukamori/ArchiveTune.git"
+def submodule_commits(tag, paths):
+    # Read gitlinks directly from the tagged tree in a single shallow fetch.
     with tempfile.TemporaryDirectory(prefix="archivetune-update-") as directory:
-        subprocess.run(["git", "init", "-q", directory], check=True)
-        subprocess.run(["git", "-C", directory, "remote", "add", "origin", repo], check=True)
-        subprocess.run(
-            ["git", "-C", directory, "fetch", "-q", "--depth=1", "origin", f"refs/tags/{tag}"],
-            check=True,
-        )
-        entry = run("git", "-C", directory, "ls-tree", "FETCH_HEAD", "--", path).split()
-        if len(entry) < 3 or entry[0] != "160000":
+        run("git", "init", "-q", directory)
+        run("git", "-C", directory, "remote", "add", "origin", REPO)
+        run("git", "-C", directory, "fetch", "-q", "--depth=1", "origin", f"refs/tags/{tag}")
+        out = run("git", "-C", directory, "ls-tree", "FETCH_HEAD", "--", *paths)
+    commits = {}
+    for line in out.splitlines():
+        meta, path = line.split("\t", 1)
+        mode, _, sha = meta.split()
+        if mode == "160000":
+            commits[path] = sha
+    for path in paths:
+        if path not in commits:
             raise RuntimeError(f"{path} is not a submodule in ArchiveTune tag {tag}")
-        return entry[2]
+    return commits
 
 
 def main():
@@ -53,12 +54,12 @@ def main():
 
     text = PKG.read_text()
     version = re.search(r'\n\s*version = "([^"]+)";', text).group(1)
-    tag = f"v{version}"
+    commits = submodule_commits(f"v{version}", list(SUBMODULES.values()))
 
     for attr, path in SUBMODULES.items():
         block = re.search(rf"{attr} = fetchFromGitHub \{{.*?\n  \}};", text, re.S).group(0)
         old_rev = re.search(r'rev = "([^"]+)";', block).group(1)
-        sha = commit_for(tag, path)
+        sha = commits[path]
         if sha == old_rev:
             continue
         url = f"https://github.com/rukamori/{path}/archive/{sha}.tar.gz"

@@ -5,7 +5,6 @@ Drops Android-only subsystems (Android Auto, launcher icons, music recognition,
 MediaStore local media, Cast, Discord RPC, AOD, widgets, USB bit-perfect) and
 applies the remaining cross-file rewrites in a single pass.
 """
-import os
 import re
 import shutil
 from pathlib import Path

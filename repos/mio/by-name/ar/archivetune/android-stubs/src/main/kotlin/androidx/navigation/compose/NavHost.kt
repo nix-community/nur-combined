@@ -34,11 +34,7 @@ fun matchRoute(pattern: String, actualRoute: String, entry: NavBackStackEntry): 
         val a = actualSegments[i]
         if (p.startsWith("{") && p.endsWith("}")) {
             val paramName = p.substring(1, p.length - 1)
-            matchedParams[paramName] = try {
-                java.net.URLDecoder.decode(a, "UTF-8")
-            } catch (_: Throwable) {
-                a
-            }
+            matchedParams[paramName] = android.net.Uri.decode(a)
         } else if (p != a) {
             return false
         }
@@ -48,7 +44,6 @@ fun matchRoute(pattern: String, actualRoute: String, entry: NavBackStackEntry): 
         entry.arguments?.putString(k, v)
         entry.savedStateHandle[k] = v
     }
-    println("[NavHost] matchRoute SUCCESS: pattern='$pattern', actualRoute='$actualRoute', params=$matchedParams")
     return true
 }
 

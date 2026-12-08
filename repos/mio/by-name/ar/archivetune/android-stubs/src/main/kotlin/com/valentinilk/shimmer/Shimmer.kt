@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
@@ -66,7 +68,7 @@ fun Modifier.shimmer(theme: ShimmerTheme = LocalShimmerTheme.current): Modifier 
             label = "shimmerProgress",
         )
 
-    return drawWithContent {
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
 
         val band = theme.shimmerWidth.toPx()
@@ -75,15 +77,22 @@ fun Modifier.shimmer(theme: ShimmerTheme = LocalShimmerTheme.current): Modifier 
         val angle = Math.toRadians(theme.rotation.toDouble())
         val start = Offset(x, size.height / 2f)
         val end = Offset(x + cos(angle).toFloat() * band, size.height / 2f + sin(angle).toFloat() * band)
-
-        drawRect(
-            brush =
+        val stops = theme.shaderColorStops
+        val brush =
+            if (stops != null && stops.size == theme.shaderColors.size) {
+                Brush.linearGradient(
+                    colorStops = stops.zip(theme.shaderColors).toTypedArray(),
+                    start = start,
+                    end = end,
+                )
+            } else {
                 Brush.linearGradient(
                     colors = theme.shaderColors,
                     start = start,
                     end = end,
-                ),
-            blendMode = theme.blendMode,
-        )
+                )
+            }
+
+        drawRect(brush = brush, blendMode = theme.blendMode)
     }
 }

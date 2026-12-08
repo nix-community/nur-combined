@@ -96,7 +96,7 @@ open class Palette(
                             r -> (g - b) / (max - min) + (if (g < b) 6f else 0f)
                             g -> (b - r) / (max - min) + 2f
                             else -> (r - g) / (max - min) + 4f
-                        } / 6f
+                        } * 60f
                 }
                 return floatArrayOf(h, s, l)
             }

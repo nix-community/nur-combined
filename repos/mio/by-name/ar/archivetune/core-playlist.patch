@@ -1,6 +1,5 @@
-diff -ruN a/src/main/kotlin/moe/rukamori/archivetune/innertube/InnerTube.kt b/src/main/kotlin/moe/rukamori/archivetune/innertube/InnerTube.kt
---- a/core/src/main/kotlin/moe/rukamori/archivetune/innertube/InnerTube.kt	2026-10-17 12:29:38.486116531 +1100
-+++ b/core/src/main/kotlin/moe/rukamori/archivetune/innertube/InnerTube.kt	2026-10-17 12:29:53.572118100 +1100
+--- a/core/src/main/kotlin/moe/rukamori/archivetune/innertube/InnerTube.kt
++++ b/core/src/main/kotlin/moe/rukamori/archivetune/innertube/InnerTube.kt
 @@ -55,8 +55,8 @@
  
      var locale =
@@ -12,9 +11,8 @@ diff -ruN a/src/main/kotlin/moe/rukamori/archivetune/innertube/InnerTube.kt b/sr
          )
      private val queueLocale = YouTubeLocale(gl = "US", hl = "en")
  
-diff -ruN a/src/main/kotlin/moe/rukamori/archivetune/innertube/models/YouTubeClient.kt b/src/main/kotlin/moe/rukamori/archivetune/innertube/models/YouTubeClient.kt
---- a/core/src/main/kotlin/moe/rukamori/archivetune/innertube/models/YouTubeClient.kt	2026-10-17 12:29:38.485116531 +1100
-+++ b/core/src/main/kotlin/moe/rukamori/archivetune/innertube/models/YouTubeClient.kt	2026-10-17 12:29:53.572118100 +1100
+--- a/core/src/main/kotlin/moe/rukamori/archivetune/innertube/models/YouTubeClient.kt
++++ b/core/src/main/kotlin/moe/rukamori/archivetune/innertube/models/YouTubeClient.kt
 @@ -48,8 +48,12 @@
                  deviceMake = deviceMake,
                  deviceModel = deviceModel,
@@ -30,17 +28,17 @@ diff -ruN a/src/main/kotlin/moe/rukamori/archivetune/innertube/models/YouTubeCli
                  visitorData = visitorData,
              ),
          user =
-diff -ruN a/src/main/kotlin/moe/rukamori/archivetune/innertube/YouTube.kt b/src/main/kotlin/moe/rukamori/archivetune/innertube/YouTube.kt
---- a/core/src/main/kotlin/moe/rukamori/archivetune/innertube/YouTube.kt	2026-10-17 12:29:38.486116531 +1100
-+++ b/core/src/main/kotlin/moe/rukamori/archivetune/innertube/YouTube.kt	2026-10-17 12:29:53.571118100 +1100
-@@ -291,5 +291,6 @@
+--- a/core/src/main/kotlin/moe/rukamori/archivetune/innertube/YouTube.kt
++++ b/core/src/main/kotlin/moe/rukamori/archivetune/innertube/YouTube.kt
+@@ -304,6 +304,7 @@
+ 
      suspend fun searchSummary(query: String): Result<SearchSummaryPage> =
          runCatching {
 +            if (query.isBlank()) return@runCatching SearchSummaryPage(emptyList())
              val response = innerTube.search(WEB_REMIX, query).body<SearchResponse>()
              val contents =
                  response.contents
-@@ -343,6 +344,7 @@
+@@ -357,6 +358,7 @@
          useAccountContext: Boolean = true,
      ): Result<SearchResult> =
          runCatching {
@@ -48,70 +46,68 @@ diff -ruN a/src/main/kotlin/moe/rukamori/archivetune/innertube/YouTube.kt b/src/
              val response =
                  innerTube
                      .search(
-@@ -846,14 +848,17 @@
+@@ -860,29 +862,58 @@
  
      suspend fun playlist(playlistId: String): Result<PlaylistPage> =
          runCatching {
 -            val response =
-+            val cleanId = if (playlistId.startsWith("VL")) playlistId.removePrefix("VL") else playlistId
-+            val finalBrowseId = "VL$cleanId"
-+            println("[YouTube.playlist] called with playlistId='$playlistId', finalBrowseId='$finalBrowseId'")
-+            var response =
-                 innerTube
-                     .browse(
-                         client = WEB_REMIX,
+-                innerTube
+-                    .browse(
+-                        client = WEB_REMIX,
 -                        browseId = "VL$playlistId",
-+                        browseId = finalBrowseId,
-                         setLogin = true,
-                     ).body<BrowseResponse>()
+-                        setLogin = true,
+-                    ).body<BrowseResponse>()
 -            val primarySection =
-+            var primarySection =
-                 response.contents
+-                response.contents
++            fun primarySectionOf(resp: BrowseResponse) =
++                resp.contents
                      ?.twoColumnBrowseResultsRenderer
                      ?.tabs
-@@ -861,14 +864,49 @@
+                     ?.firstOrNull()
                      ?.tabRenderer
                      ?.content
                      ?.sectionListRenderer
 -            val allFirstColumnContents = primarySection?.contents.orEmpty()
 -            val base =
-+                    ?: response.contents
+-                allFirstColumnContents.firstOrNull {
++                    ?: resp.contents
 +                        ?.singleColumnBrowseResultsRenderer
 +                        ?.tabs
 +                        ?.firstOrNull()
 +                        ?.tabRenderer
 +                        ?.content
 +                        ?.sectionListRenderer
-+                    ?: response.contents
-+                        ?.sectionListRenderer
-+            var allFirstColumnContents = primarySection?.contents.orEmpty()
-+            var base =
-                 allFirstColumnContents.firstOrNull {
++                    ?: resp.contents?.sectionListRenderer
++
++            fun baseOf(contents: List<SectionListRenderer.Content>) =
++                contents.firstOrNull {
                      it.musicResponsiveHeaderRenderer != null || it.musicEditablePlaylistDetailHeaderRenderer != null
                  }
 -            val header =
-+            var header =
++
++            fun headerOf(resp: BrowseResponse, base: SectionListRenderer.Content?) =
                  base?.musicResponsiveHeaderRenderer
                      ?: base?.musicEditablePlaylistDetailHeaderRenderer?.header?.musicResponsiveHeaderRenderer
-+                    ?: response.header?.musicEditablePlaylistDetailHeaderRenderer?.header?.musicResponsiveHeaderRenderer
++                    ?: resp.header?.musicEditablePlaylistDetailHeaderRenderer?.header?.musicResponsiveHeaderRenderer
++
++            val cleanId = playlistId.removePrefix("VL")
++            val finalBrowseId = "VL$cleanId"
++            var response = innerTube.browse(client = WEB_REMIX, browseId = finalBrowseId, setLogin = true).body<BrowseResponse>()
++            var primarySection = primarySectionOf(response)
++            var allFirstColumnContents = primarySection?.contents.orEmpty()
++            var base = baseOf(allFirstColumnContents)
++            var header = headerOf(response, base)
 +
 +            if (header == null && cleanId.isNotBlank() && cleanId != finalBrowseId) {
-+                println("[YouTube.playlist] no header with '$finalBrowseId', trying '$cleanId' directly...")
-+                val altResponse = runCatching {
++                runCatching {
 +                    innerTube.browse(client = WEB_REMIX, browseId = cleanId, setLogin = true).body<BrowseResponse>()
-+                }.getOrNull()
-+                if (altResponse != null) {
-+                    val altPrimary = altResponse.contents?.twoColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer
-+                        ?: altResponse.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer
-+                        ?: altResponse.contents?.sectionListRenderer
++                }.getOrNull()?.let { alt ->
++                    val altPrimary = primarySectionOf(alt)
 +                    val altFirstCol = altPrimary?.contents.orEmpty()
-+                    val altBase = altFirstCol.firstOrNull { it.musicResponsiveHeaderRenderer != null || it.musicEditablePlaylistDetailHeaderRenderer != null }
-+                    val altHeader = altBase?.musicResponsiveHeaderRenderer
-+                        ?: altBase?.musicEditablePlaylistDetailHeaderRenderer?.header?.musicResponsiveHeaderRenderer
-+                        ?: altResponse.header?.musicEditablePlaylistDetailHeaderRenderer?.header?.musicResponsiveHeaderRenderer
++                    val altBase = baseOf(altFirstCol)
++                    val altHeader = headerOf(alt, altBase)
 +                    if (altHeader != null) {
-+                        println("[YouTube.playlist] found header with cleanId '$cleanId'!")
-+                        response = altResponse
++                        response = alt
 +                        primarySection = altPrimary
 +                        allFirstColumnContents = altFirstCol
 +                        base = altBase

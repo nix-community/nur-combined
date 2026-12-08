@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate android-stubs R.kt and Compose resource lookup tables from Android res/."""
 import glob
+import html
 import os
 import re
 import sys
@@ -12,6 +13,15 @@ stubs_kotlin = os.path.join(root, "android-stubs/src/main/kotlin")
 STRING_RE = re.compile(r'<string\s+name="([^"]+)"[^>]*>(.*?)</string>', re.S)
 PLURAL_RE = re.compile(r'<plurals\s+name="([^"]+)"\s*>(.*?)</plurals>', re.S)
 PLURAL_ITEM_RE = re.compile(r'<item\s+quantity="([^"]+)"[^>]*>(.*?)</item>', re.S)
+ANDROID_ESCAPE_RE = re.compile(r"\\([\\'\"nt])")
+ANDROID_ESCAPES = {"\\": "\\", "'": "'", '"': '"', "n": "\n", "t": "\t"}
+
+
+def decode_android_xml_string(raw):
+    value = html.unescape(raw.strip())
+    if len(value) >= 2 and value[0] == '"' and value[-1] == '"':
+        value = value[1:-1]
+    return ANDROID_ESCAPE_RE.sub(lambda m: ANDROID_ESCAPES[m.group(1)], value)
 
 
 def kotlin_string(value):
@@ -19,6 +29,7 @@ def kotlin_string(value):
         value.replace("\\", "\\\\")
         .replace('"', '\\"')
         .replace("$", "\\$")
+        .replace("\r", "\\r")
         .replace("\n", "\\n")
         .replace("\t", "\\t")
     )
@@ -47,15 +58,16 @@ def resource_names(pattern, exts=None):
 strings = {}
 plurals = {}
 for path in sorted(glob.glob(os.path.join(res_dir, "values/*.xml"))):
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
     for name, value in STRING_RE.findall(text):
-        strings.setdefault(name, value.strip())
+        strings.setdefault(name, decode_android_xml_string(value))
     for name, body in PLURAL_RE.findall(text):
         if name not in plurals:
             items = dict(PLURAL_ITEM_RE.findall(body))
             plurals[name] = (
-                items.get("one", items.get("other", "")).strip(),
-                items.get("other", items.get("one", "")).strip(),
+                decode_android_xml_string(items.get("one", items.get("other", ""))),
+                decode_android_xml_string(items.get("other", items.get("one", ""))),
             )
 
 ordered_strings = sorted(strings)

@@ -79,6 +79,14 @@ open class MediaItem(
         .setMediaId(mediaId)
         .setMediaMetadata(mediaMetadata)
         .setRequestMetadata(requestMetadata)
+        .apply {
+            localConfiguration?.let { cfg ->
+                setUri(cfg.uri)
+                setMimeType(cfg.mimeType)
+                setTag(cfg.tag)
+                setCustomCacheKey(cfg.customCacheKey)
+            }
+        }
 
     companion object {
         val EMPTY: MediaItem = MediaItem()

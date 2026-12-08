@@ -61,7 +61,6 @@ open class NavController {
     }
 
     open fun navigate(route: String, builder: NavOptionsBuilder.() -> Unit) {
-        println("[NavController] navigate: route='$route'")
         val options = NavOptionsBuilder().apply(builder)
         if (options.popUpToRoute != null) {
             popBackStack(options.popUpToRoute!!, options.popUpToInclusive)
@@ -110,11 +109,7 @@ open class NavController {
             query.split("&").forEach { param ->
                 val kv = param.split("=", limit = 2)
                 if (kv.size == 2) {
-                    val decoded = try {
-                        java.net.URLDecoder.decode(kv[1], "UTF-8")
-                    } catch (_: Throwable) {
-                        kv[1]
-                    }
+                    val decoded = android.net.Uri.decode(kv[1])
                     bundle.putString(kv[0], decoded)
                     handle[kv[0]] = decoded
                 }

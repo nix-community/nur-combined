@@ -95,8 +95,12 @@ class MusicDatabase(
     private val delegate: InternalDatabase,
 ) : DatabaseDao by delegate.dao {
 
-    private val queryExecutor = Executors.newSingleThreadExecutor()
-    private val transactionExecutor = Executors.newSingleThreadExecutor()
+    private val queryExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "archivetune-db-query").apply { isDaemon = true }
+    }
+    private val transactionExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "archivetune-db-tx").apply { isDaemon = true }
+    }
 
     val recapDao: moe.rukamori.archivetune.recap.RecapDao
         get() = delegate.recapDao
@@ -120,7 +124,9 @@ class MusicDatabase(
 
     fun transaction(block: MusicDatabase.() -> Unit) =
         transactionExecutor.execute {
-            block(this@MusicDatabase)
+            androidx.room.util.performBlocking(delegate, isReadOnly = false, inTransaction = true) {
+                block(this@MusicDatabase)
+            }
         }
 
     suspend fun awaitIdle(timeoutMs: Long = 5_000L) {
@@ -171,9 +177,13 @@ class MusicDatabase(
         fun endTransaction() {}
     }
 
-    val openHelper: OpenHelperShim get() = OpenHelperShim()
+    val openHelper: OpenHelperShim = OpenHelperShim()
 
-    fun close() = delegate.close()
+    fun close() {
+        queryExecutor.shutdown()
+        transactionExecutor.shutdown()
+        delegate.close()
+    }
 
     private suspend fun awaitExecutor(executor: Executor) {
         suspendCancellableCoroutine { cont ->

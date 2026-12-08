@@ -7,11 +7,28 @@ import javax.imageio.ImageIO
 import androidx.compose.ui.graphics.ImageBitmap
 
 open class Bitmap(
-    var bufferedImage: BufferedImage? = null,
+    bufferedImage: BufferedImage? = null,
     var imageBitmap: ImageBitmap? = null,
+    private val encodedBytes: ByteArray? = null,
 ) {
-    open val width: Int get() = bufferedImage?.width ?: imageBitmap?.width ?: 0
-    open val height: Int get() = bufferedImage?.height ?: imageBitmap?.height ?: 0
+    private var _bufferedImage: BufferedImage? = bufferedImage
+    var bufferedImage: BufferedImage?
+        get() {
+            if (_bufferedImage == null && encodedBytes != null) {
+                _bufferedImage = try {
+                    ImageIO.read(encodedBytes.inputStream())
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+            return _bufferedImage
+        }
+        set(value) {
+            _bufferedImage = value
+        }
+
+    open val width: Int get() = _bufferedImage?.width ?: imageBitmap?.width ?: 0
+    open val height: Int get() = _bufferedImage?.height ?: imageBitmap?.height ?: 0
     open val config: Config = Config.ARGB_8888
     open var isRecycled: Boolean = false
 

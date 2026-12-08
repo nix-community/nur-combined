@@ -1,6 +1,7 @@
 package com.mocharealm.accompanist.lyrics.ui.composable.lyrics
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,11 +14,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,10 +32,12 @@ import com.mocharealm.accompanist.lyrics.core.model.ISyncedLine
 import com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
 import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
+import com.mocharealm.accompanist.lyrics.ui.composable.list.LyricsLazyListState
 
 /*
  * Desktop implementation of KaraokeLyricsView rendering synchronized lyrics.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun KaraokeLyricsView(
     listState: Any,
@@ -59,20 +63,27 @@ fun KaraokeLyricsView(
     scrollAnimationSpec: Any? = null,
     modifier: Any = Any(),
 ) {
-    val realListState = listState as? LazyListState ?: rememberLazyListState()
-    val realPos = (currentPosition as? Number)?.toInt() ?: 0
+    val realListState = (listState as? LyricsLazyListState)?.lazyListState
+        ?: listState as? LazyListState
+        ?: rememberLazyListState()
     val realColor = textColor as? Color ?: MaterialTheme.colorScheme.onSurface
     val realStyle = normalLineTextStyle as? TextStyle ?: MaterialTheme.typography.titleMedium
 
     val lines = lyrics?.lines ?: emptyList()
-    val activeIndex = remember(lyrics, realPos) {
-        lyrics?.getCurrentFirstHighlightLineIndexByTime(realPos) ?: -1
+    val activeIndex by remember(lyrics, currentPosition) {
+        derivedStateOf {
+            val pos = when (currentPosition) {
+                is Function0<*> -> (currentPosition.invoke() as? Number)?.toInt() ?: 0
+                is Number -> currentPosition.toInt()
+                else -> 0
+            }
+            lyrics?.getCurrentFirstHighlightLineIndexByTime(pos) ?: -1
+        }
     }
 
     LaunchedEffect(activeIndex) {
         if (activeIndex in lines.indices && !realListState.isScrollInProgress) {
-            val target = (activeIndex - 2).coerceAtLeast(0)
-            realListState.animateScrollToItem(target)
+            realListState.animateScrollToItem((activeIndex - 2).coerceAtLeast(0))
         }
     }
 
@@ -80,7 +91,7 @@ fun KaraokeLyricsView(
         state = realListState,
         modifier = (modifier as? Modifier ?: Modifier).fillMaxSize(),
         contentPadding = PaddingValues(top = 80.dp, bottom = 180.dp, start = 24.dp, end = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         itemsIndexed(lines) { index, line ->
             val isActive = index == activeIndex
@@ -99,9 +110,12 @@ fun KaraokeLyricsView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onLineClicked(line) }
+                    .combinedClickable(
+                        onClick = { onLineClicked(line) },
+                        onLongClick = { onLinePressed(line) },
+                    )
                     .padding(vertical = 4.dp)
-                    .graphicsLayer { this.alpha = alpha }
+                    .graphicsLayer { this.alpha = alpha },
             ) {
                 Text(
                     text = content,

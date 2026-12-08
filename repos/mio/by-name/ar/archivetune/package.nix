@@ -35,7 +35,6 @@
   yt-dlp,
   nix-update,
   nix,
-  curl,
   git,
   zlib,
 }:
@@ -43,6 +42,12 @@
 let
   jdk = jdk21;
   gradle = gradle_9.override { java = jdk; };
+
+  darwinSandboxProfile = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    (allow file-read* (literal "/usr/bin/codesign"))
+    (allow process-exec (literal "/usr/bin/codesign"))
+    (allow process-fork)
+  '';
 
   mpvPkg =
     if (stdenv.hostPlatform.isLinux && mpvScripts != null) then
@@ -208,13 +213,15 @@ let
         --replace-fail "playerConnection.playQueue(YouTubeQueue.playlist(songEndpoint))" \
                        "playerConnection.playQueue(YouTubeQueue.playlist(songEndpoint, song.toMediaMetadata()))"
 
-      # Generate macOS icns icon
-      mkdir -p app/build/iconset
-      for s in 16 32 48 128 256 512 1024; do
-        magick app/src/main/res/mipmap-xxxhdpi/ic_launcher.png -resize ''${s}x''${s} app/build/iconset/icon_''${s}.png
-      done
-      png2icns app/ArchiveTune.icns app/build/iconset/icon_*.png
-      rm -rf app/build/iconset
+      ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+        # Generate macOS icns icon
+        mkdir -p app/build/iconset
+        for s in 16 32 48 128 256 512 1024; do
+          magick app/src/main/res/mipmap-xxxhdpi/ic_launcher.png -resize ''${s}x''${s} app/build/iconset/icon_''${s}.png
+        done
+        png2icns app/ArchiveTune.icns app/build/iconset/icon_*.png
+        rm -rf app/build/iconset
+      ''}
     '';
 
     env.JAVA_HOME = jdk;
@@ -249,10 +256,12 @@ let
 
     nativeBuildInputs = [
       imagemagick
-      libicns
       python3
       gradle
       jdk
+    ]
+    ++ lib.optionals stdenv.hostPlatform.isDarwin [
+      libicns
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       autoPatchelfHook
@@ -270,11 +279,7 @@ let
     };
 
     __darwinAllowLocalNetworking = true;
-    sandboxProfile = lib.optionalString stdenv.hostPlatform.isDarwin ''
-      (allow file-read* (literal "/usr/bin/codesign"))
-      (allow process-exec (literal "/usr/bin/codesign"))
-      (allow process-fork)
-    '';
+    sandboxProfile = darwinSandboxProfile;
 
     preBuild = ''
       export HOME=$(mktemp -d)
@@ -296,8 +301,8 @@ let
 
         # Replace the bundled JRE with the nixpkgs one.
         rm -rf $out/Applications/ArchiveTune.app/Contents/runtime
-        jdk_mac=$(ls -d ${jdk.home}/Library/Java/JavaVirtualMachines/*.jdk)
-        ln -s "$jdk_mac" $out/Applications/ArchiveTune.app/Contents/runtime
+        jdk_mac=(${jdk.home}/Library/Java/JavaVirtualMachines/*.jdk)
+        ln -s "''${jdk_mac[0]}" $out/Applications/ArchiveTune.app/Contents/runtime
       else
         # Linux: the jpackage app image.
         mkdir -p $out/lib
@@ -339,7 +344,6 @@ let
       runtimeInputs = [
         nix-update
         nix
-        curl
         python3
         git
       ];
@@ -376,11 +380,7 @@ stdenv.mkDerivation {
   dontUnpack = true;
   dontBuild = true;
 
-  sandboxProfile = lib.optionalString stdenv.hostPlatform.isDarwin ''
-    (allow file-read* (literal "/usr/bin/codesign"))
-    (allow process-exec (literal "/usr/bin/codesign"))
-    (allow process-fork)
-  '';
+  sandboxProfile = darwinSandboxProfile;
 
   installPhase = ''
     mkdir -p $out

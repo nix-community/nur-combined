@@ -62,7 +62,7 @@ open class MediaMetadata(
         const val MEDIA_TYPE_FOLDER_YEARS = FOLDER_TYPE_YEARS
     }
 
-    fun buildUpon(): Builder = Builder()
+    fun buildUpon(): Builder = Builder().populate(this)
 
     class Builder {
         private var id: String? = null

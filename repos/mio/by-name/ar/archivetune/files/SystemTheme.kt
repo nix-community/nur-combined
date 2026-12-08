@@ -12,8 +12,12 @@ import kotlin.concurrent.thread
  * stayed light while KDE/GTK switched to dark (only the native title bar changed). Resolve the
  * theme from the desktop configuration on Linux and keep Compose's implementation elsewhere.
  */
+private val isLinux: Boolean by lazy {
+    System.getProperty("os.name", "").lowercase().contains("linux")
+}
+
 private val linuxThemeState by lazy {
-    val initial = detectLinuxDarkTheme()
+    val initial = runCatching { detectLinuxDarkTheme() }.getOrDefault(false)
     val state = MutableStateFlow(initial)
     // KDE writes the new scheme to kdeglobals when the user switches; poll it so an open
     // window follows the desktop (the native title bar already did).
@@ -37,8 +41,7 @@ private val linuxThemeState by lazy {
 
 @Composable
 fun isSystemInDarkTheme(): Boolean {
-    val os = System.getProperty("os.name", "").lowercase()
-    if (!os.contains("linux")) {
+    if (!isLinux) {
         return androidx.compose.foundation.isSystemInDarkTheme()
     }
     val dark by linuxThemeState.collectAsState()

@@ -1,47 +1,64 @@
 package android.content
 
+import android.net.Uri
+import android.os.Bundle
+
 open class Intent {
     constructor()
-    constructor(action: String)
-    constructor(action: String, uri: android.net.Uri)
+    constructor(action: String) {
+        this.action = action
+    }
+    constructor(action: String, uri: Uri) {
+        this.action = action
+        this.data = uri
+    }
     constructor(context: Context, cls: Class<*>)
-    constructor(intent: Intent)
+    constructor(intent: Intent) {
+        this.action = intent.action
+        this.data = intent.data
+        this.type = intent.type
+        this.flags = intent.flags
+        this.clipData = intent.clipData
+        this.extras.putAll(intent.extras)
+    }
 
-    var clipData: android.content.ClipData? = null
-    val data: android.net.Uri? = null
-    val extras: android.os.Bundle? = null
+    var clipData: ClipData? = null
+    var data: Uri? = null
+        private set
+    val extras: Bundle = Bundle()
     var action: String? = null
     var type: String? = null
     var flags: Int = 0
 
-    fun getStringExtra(name: String): String? = null
-    fun getIntExtra(name: String, defaultValue: Int): Int = defaultValue
-    fun getBooleanExtra(name: String, defaultValue: Boolean): Boolean = defaultValue
-    fun getLongExtra(name: String, defaultValue: Long): Long = defaultValue
-    fun getParcelableExtra(name: String): Any? = null
-    fun putExtra(name: String, value: String?): Intent = this
-    fun putExtra(name: String, value: Int): Intent = this
-    fun putExtra(name: String, value: Boolean): Intent = this
-    fun putExtra(name: String, value: Long): Intent = this
-    fun putExtra(name: String, value: android.os.Bundle?): Intent = this
-    fun putExtra(name: String, value: Any?): Intent = this
-    fun setAction(action: String): Intent = this
-    fun addFlags(flags: Int): Intent = this
-    fun setData(uri: android.net.Uri): Intent = this
+    fun getStringExtra(name: String): String? = extras.getString(name)
+    fun getIntExtra(name: String, defaultValue: Int): Int = extras.getInt(name, defaultValue)
+    fun getBooleanExtra(name: String, defaultValue: Boolean): Boolean = extras.getBoolean(name, defaultValue)
+    fun getLongExtra(name: String, defaultValue: Long): Long = extras.getLong(name, defaultValue)
+    fun getParcelableExtra(name: String): Any? = extras.getParcelable(name)
+
+    fun putExtra(name: String, value: String?): Intent = apply { extras.putString(name, value) }
+    fun putExtra(name: String, value: Int): Intent = apply { extras.putInt(name, value) }
+    fun putExtra(name: String, value: Boolean): Intent = apply { extras.putBoolean(name, value) }
+    fun putExtra(name: String, value: Long): Intent = apply { extras.putLong(name, value) }
+    fun putExtra(name: String, value: Bundle?): Intent = apply { if (value != null) extras.putAll(value) }
+    fun putExtra(name: String, value: Any?): Intent = apply { extras.putParcelable(name, value) }
+
+    fun setAction(action: String): Intent = apply { this.action = action }
+    fun addFlags(flags: Int): Intent = apply { this.flags = this.flags or flags }
+    fun setData(uri: Uri): Intent = apply { this.data = uri }
     fun setPackage(pkg: String): Intent = this
     fun setClass(context: Context, cls: Class<*>): Intent = this
-    fun setType(type: String): Intent = this
+    fun setType(type: String): Intent = apply { this.type = type }
     fun setClassName(packageName: String, className: String): Intent = this
     fun setClassName(context: Context, className: String): Intent = this
     fun addCategory(category: String): Intent = this
-    fun setDataAndType(data: android.net.Uri, type: String): Intent = this
+    fun setDataAndType(data: Uri, type: String): Intent = apply { this.data = data; this.type = type }
     val dataString: String? get() = data?.toString()
-    fun resolveActivity(packageManager: android.content.pm.PackageManager?): android.content.ComponentName? = null
+    fun resolveActivity(packageManager: android.content.pm.PackageManager?): ComponentName? = null
 
     companion object {
-        fun createChooser(target: Intent, title: CharSequence?): Intent = Intent()
-
-        fun parseUri(uriString: String, flags: Int): Intent? = null
+        fun createChooser(target: Intent, title: CharSequence?): Intent = Intent(target)
+        fun parseUri(uriString: String, flags: Int): Intent? = Intent(ACTION_VIEW, Uri.parse(uriString))
 
         const val URI_INTENT_SCHEME = 1
         const val EXTRA_TEXT = "android.intent.extra.TEXT"

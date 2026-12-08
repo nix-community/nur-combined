@@ -113,7 +113,19 @@ open class Context {
     
     open fun startService(intent: Intent): Any? = null
     open fun stopService(intent: Intent): Boolean = false
-    open fun startActivity(intent: Intent) {}
+    open fun startActivity(intent: Intent) {
+        val url = intent.dataString ?: return
+        if (intent.action == Intent.ACTION_VIEW && (url.startsWith("http://") || url.startsWith("https://"))) {
+            runCatching {
+                if (java.awt.Desktop.isDesktopSupported()) {
+                    java.awt.Desktop.getDesktop().browse(java.net.URI(url))
+                } else {
+                    val cmd = if (System.getProperty("os.name", "").lowercase().contains("mac")) "open" else "xdg-open"
+                    ProcessBuilder(cmd, url).start()
+                }
+            }
+        }
+    }
     open fun sendBroadcast(intent: Intent) {}
     open fun registerReceiver(receiver: Any?, filter: Any): Intent? = null
     open fun unregisterReceiver(receiver: Any?) {}
@@ -158,13 +170,4 @@ open class Context {
     }
 }
 
-class DummyContext : Context() {
-    override val filesDir: File get() = DesktopStoragePaths.dataDir
-    override val cacheDir: File get() = DesktopStoragePaths.cacheDir
-    override val packageName: String get() = "moe.rukamori.archivetune"
-    override val contentResolver: ContentResolver get() = ContentResolver()
-    override val applicationContext: Context get() = this
-    override fun getDatabasePath(name: String): File = File(DesktopStoragePaths.dataDir, name)
-    override fun openFileOutput(name: String, mode: Int): java.io.FileOutputStream =
-        java.io.FileOutputStream(File(DesktopStoragePaths.dataDir, name), (mode and MODE_APPEND) != 0)
-}
+class DummyContext : Context()

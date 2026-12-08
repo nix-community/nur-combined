@@ -1,102 +1,96 @@
 package androidx.hilt.navigation.compose
 
+import android.app.Application
+import android.content.Context
+import android.content.DummyContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import java.lang.reflect.Proxy
+import androidx.navigation.NavController
+import androidx.navigation.compose.LocalCurrentBackStackEntry
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
+import java.lang.reflect.Proxy
 
 @Composable
 inline fun <reified VM : ViewModel> hiltViewModel(): VM {
-    val backStackEntry = androidx.navigation.compose.LocalCurrentBackStackEntry.current
-        ?: androidx.navigation.NavController.globalInstance?.currentBackStackEntry
+    val backStackEntry = LocalCurrentBackStackEntry.current
+        ?: NavController.globalInstance?.currentBackStackEntry
     val savedStateHandle = backStackEntry?.savedStateHandle
     return remember(backStackEntry, VM::class.java) {
         _createViewModelInstance(VM::class.java, savedStateHandle) as VM
     }
 }
 
-private var _globalMusicDatabase: Any? = null
-private var _dbInitialized = false
-
-fun getGlobalMusicDatabase(): Any? {
-    if (!_dbInitialized) {
-        try {
-            val clazz = Class.forName("moe.rukamori.archivetune.db.InternalDatabase")
-            val companion = clazz.getField("Companion").get(null)
-            val method = companion.javaClass.methods.first { m ->
-                m.name == "newInstance" && m.parameterCount == 1
-            }
-            _globalMusicDatabase = method.invoke(companion, android.content.DummyContext())
-        } catch (e: java.lang.reflect.InvocationTargetException) {
-            throw e.targetException ?: e
-        }
-        _dbInitialized = true
+private val musicDatabaseInstance: Any? by lazy {
+    try {
+        val clazz = Class.forName("moe.rukamori.archivetune.db.InternalDatabase")
+        val companion = clazz.getField("Companion").get(null)
+        val method = companion.javaClass.methods.first { it.name == "newInstance" && it.parameterCount == 1 }
+        method.invoke(companion, DummyContext())
+    } catch (e: InvocationTargetException) {
+        throw e.targetException ?: e
     }
-    return _globalMusicDatabase
 }
 
-fun _createViewModelInstance(clazz: Class<*>, savedStateHandle: androidx.lifecycle.SavedStateHandle? = null): Any? {
-    println("[HiltViewModel] creating instance of ${clazz.name} (savedStateHandle keys: ${savedStateHandle?.keys()})")
-    if (android.content.Context::class.java.isAssignableFrom(clazz)) {
-        if (clazz.name == "android.app.Application") {
-            return android.app.Application()
-        }
-        return android.content.DummyContext()
-    }
-    if (clazz.name == "androidx.lifecycle.SavedStateHandle") {
-        return savedStateHandle ?: androidx.lifecycle.SavedStateHandle()
-    }
-    if (clazz.name == "moe.rukamori.archivetune.db.MusicDatabase") {
-        return getGlobalMusicDatabase()
-    }
-    if (clazz.name == "moe.rukamori.archivetune.playback.PlayerConnection") {
-        try {
-            val c = Class.forName("moe.rukamori.archivetune.CompositionLocalsKt")
-            val m = c.getMethod("getGlobalPlayerConnection")
-            return m.invoke(null)
-        } catch (e: Throwable) {}
+fun getGlobalMusicDatabase(): Any? = musicDatabaseInstance
+
+private fun resolveCompositionGlobal(methodName: String): Any? = runCatching {
+    Class.forName("moe.rukamori.archivetune.CompositionLocalsKt").getMethod(methodName).invoke(null)
+}.getOrNull()
+
+private fun resolveSpecialDependency(clazz: Class<*>, savedStateHandle: SavedStateHandle?): Pair<Boolean, Any?> =
+    when {
+        Context::class.java.isAssignableFrom(clazz) ->
+            true to if (clazz.name == "android.app.Application") Application() else DummyContext()
+        clazz.name == "androidx.lifecycle.SavedStateHandle" -> true to (savedStateHandle ?: SavedStateHandle())
+        clazz.name == "moe.rukamori.archivetune.db.MusicDatabase" -> true to getGlobalMusicDatabase()
+        clazz.name == "moe.rukamori.archivetune.playback.PlayerConnection" ->
+            true to resolveCompositionGlobal("getGlobalPlayerConnection")
+        clazz.name == "moe.rukamori.archivetune.playback.DownloadUtil" ->
+            true to resolveCompositionGlobal("getGlobalDownloadUtil")
+        clazz.name == "moe.rukamori.archivetune.utils.SyncUtils" ->
+            true to resolveCompositionGlobal("getGlobalSyncUtils")
+        else -> false to null
     }
 
-    when {
-        clazz == Int::class.java -> return 0
-        clazz == Boolean::class.java -> return false
-        clazz == String::class.java -> return ""
-        clazz == Long::class.java -> return 0L
-        clazz == Float::class.java -> return 0f
-        clazz == Double::class.java -> return 0.0
-        clazz.isInterface -> return Proxy.newProxyInstance(
-            clazz.classLoader,
-            arrayOf(clazz)
-        ) { _, method, _ ->
+private fun defaultForPrimitive(clazz: Class<*>): Pair<Boolean, Any?> = when (clazz) {
+    Int::class.java -> true to 0
+    Boolean::class.java -> true to false
+    String::class.java -> true to ""
+    Long::class.java -> true to 0L
+    Float::class.java -> true to 0f
+    Double::class.java -> true to 0.0
+    else -> false to null
+}
+
+fun _createViewModelInstance(clazz: Class<*>, savedStateHandle: SavedStateHandle? = null): Any? {
+    resolveSpecialDependency(clazz, savedStateHandle).let { (matched, value) -> if (matched) return value }
+    defaultForPrimitive(clazz).let { (matched, value) -> if (matched) return value }
+
+    if (clazz.isInterface) {
+        return Proxy.newProxyInstance(clazz.classLoader, arrayOf(clazz)) { _, method, _ ->
             val ret = method.returnType
-            when {
-                ret == Boolean::class.java -> false
-                ret == Int::class.java -> 0
-                ret == Long::class.java -> 0L
-                ret == Float::class.java -> 0f
-                ret == Double::class.java -> 0.0
-                ret == String::class.java -> ""
-                ret.name == "kotlinx.coroutines.flow.Flow" -> kotlinx.coroutines.flow.emptyFlow<Any>()
-                ret.name == "kotlinx.coroutines.flow.StateFlow" -> kotlinx.coroutines.flow.MutableStateFlow<Any?>(null)
+            defaultForPrimitive(ret).let { (matched, value) -> if (matched) return@newProxyInstance value }
+            when (ret.name) {
+                "kotlinx.coroutines.flow.Flow" -> emptyFlow<Any>()
+                "kotlinx.coroutines.flow.StateFlow" -> MutableStateFlow<Any?>(null)
                 else -> _createViewModelInstance(ret, savedStateHandle)
             }
         }
     }
-    
-    // Abstract classes
-    if (Modifier.isAbstract(clazz.modifiers)) {
-        return null
-    }
+    if (Modifier.isAbstract(clazz.modifiers)) return null
 
-    // Try to construct it
     try {
         val constructor = clazz.declaredConstructors.firstOrNull { c ->
             c.annotations.any { it.annotationClass.java.name == "javax.inject.Inject" }
         } ?: clazz.constructors.firstOrNull { !it.isSynthetic }
-          ?: clazz.declaredConstructors.firstOrNull { !it.isSynthetic }
-          ?: clazz.constructors.firstOrNull()
-          ?: clazz.declaredConstructors.firstOrNull()
+            ?: clazz.declaredConstructors.firstOrNull { !it.isSynthetic }
+            ?: clazz.constructors.firstOrNull()
+            ?: clazz.declaredConstructors.firstOrNull()
 
         if (constructor != null) {
             constructor.isAccessible = true
@@ -104,45 +98,33 @@ fun _createViewModelInstance(clazz: Class<*>, savedStateHandle: androidx.lifecyc
             return constructor.newInstance(*args.toTypedArray())
         }
     } catch (e: Throwable) {
-        println("Failed to construct ${clazz.name}: $e")
-        e.printStackTrace()
-        try {
-            val unsafeClass = Class.forName("sun.misc.Unsafe")
-            val f = unsafeClass.getDeclaredField("theUnsafe")
-            f.isAccessible = true
-            val unsafe = f.get(null)
-            val allocateInstance = unsafeClass.getMethod("allocateInstance", Class::class.java)
-            val instance = allocateInstance.invoke(unsafe, clazz)
-            if (instance != null) {
-                var currentClass: Class<*>? = clazz
-                while (currentClass != null && currentClass != Any::class.java) {
-                    for (field in currentClass.declaredFields) {
-                        try {
-                            field.isAccessible = true
-                            if (field.get(instance) == null) {
-                                if (android.content.Context::class.java.isAssignableFrom(field.type)) {
-                                    field.set(instance, android.content.DummyContext())
-                                } else if (field.type.name == "androidx.lifecycle.SavedStateHandle") {
-                                    field.set(instance, savedStateHandle ?: androidx.lifecycle.SavedStateHandle())
-                                } else if (field.type.name == "moe.rukamori.archivetune.db.MusicDatabase") {
-                                    field.set(instance, getGlobalMusicDatabase())
-                                } else if (field.type.name == "moe.rukamori.archivetune.playback.PlayerConnection") {
-                                    val c = Class.forName("moe.rukamori.archivetune.CompositionLocalsKt")
-                                    val m = c.getMethod("getGlobalPlayerConnection")
-                                    field.set(instance, m.invoke(null))
-                                } else if (field.type.name == "kotlinx.coroutines.flow.StateFlow" || field.type.name == "kotlinx.coroutines.flow.MutableStateFlow") {
-                                    field.set(instance, kotlinx.coroutines.flow.MutableStateFlow<Any?>(null))
-                                }
-                            }
-                        } catch (fe: Throwable) {}
-                    }
-                    currentClass = currentClass.superclass
-                }
-            }
-            return instance
-        } catch (ue: Throwable) {
-            ue.printStackTrace()
-        }
+        System.err.println("[HiltViewModel] Failed to construct ${clazz.name}: $e")
+        return allocateFallback(clazz, savedStateHandle)
     }
     return null
 }
+
+private fun allocateFallback(clazz: Class<*>, savedStateHandle: SavedStateHandle?): Any? = runCatching {
+    val unsafeClass = Class.forName("sun.misc.Unsafe")
+    val unsafe = unsafeClass.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
+    val instance = unsafeClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, clazz) ?: return null
+    var cur: Class<*>? = clazz
+    while (cur != null && cur != Any::class.java) {
+        for (field in cur.declaredFields) {
+            runCatching {
+                field.isAccessible = true
+                if (field.get(instance) == null) {
+                    val (matched, dep) = resolveSpecialDependency(field.type, savedStateHandle)
+                    when {
+                        matched -> field.set(instance, dep)
+                        field.type.name == "kotlinx.coroutines.flow.StateFlow" ||
+                            field.type.name == "kotlinx.coroutines.flow.MutableStateFlow" ->
+                            field.set(instance, MutableStateFlow<Any?>(null))
+                    }
+                }
+            }
+        }
+        cur = cur.superclass
+    }
+    instance
+}.getOrNull()
