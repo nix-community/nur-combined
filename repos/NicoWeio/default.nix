@@ -3,6 +3,10 @@ let
   pythonPackages = pkgs.python314Packages;
   healpy = pythonPackages.callPackage ./jammy-flows/healpy.nix { };
   mhealpy = pythonPackages.callPackage ./jammy-flows/mhealpy.nix { inherit healpy; };
+  proposal = pkgs.callPackage ./proposal {
+    python = pkgs.python3;
+    pybind11 = pkgs.python3Packages.pybind11;
+  };
 in
 {
   crpropa = pkgs.callPackage ./crpropa {
@@ -11,16 +15,10 @@ in
   };
   jammy-flows = pythonPackages.callPackage ./jammy-flows { inherit mhealpy; };
   prometheus = pkgs.callPackage ./prometheus {
-    python = pkgs.python314;
-    proposal = pkgs.callPackage ./proposal {
-      python = pkgs.python314;
-      pybind11 = pythonPackages.pybind11;
-    };
+    python = pkgs.python3;
+    inherit proposal;
   };
-  proposal = pkgs.callPackage ./proposal {
-    python = pkgs.python312;
-    pybind11 = pkgs.python312Packages.pybind11;
-  };
+  inherit proposal;
   radiopropa = pkgs.callPackage ./radiopropa {
     python = pkgs.python312;
     numpy = pkgs.python312Packages.numpy;

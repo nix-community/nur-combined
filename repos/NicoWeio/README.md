@@ -25,11 +25,11 @@ environment.systemPackages = [
 ];
 ```
 
-Prometheus is a Python library. Add it to a Python environment:
+Prometheus and PROPOSAL use Nixpkgs’ default Python. Add Prometheus to a Python environment:
 
 ```nix
 environment.systemPackages = [
-  (pkgs.python314.withPackages (_: [ pkgs.nur.repos.NicoWeio.prometheus ]))
+  (pkgs.python3.withPackages (_: [ pkgs.nur.repos.NicoWeio.prometheus ]))
 ];
 ```
 
