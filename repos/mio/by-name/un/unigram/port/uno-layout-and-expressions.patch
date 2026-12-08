@@ -1,0 +1,361 @@
+diff --git a/Telegram/Controls/MasterDetailView.cs b/Telegram/Controls/MasterDetailView.cs
+index 9702e8e..e6bbb90 100644
+--- a/Telegram/Controls/MasterDetailView.cs
++++ b/Telegram/Controls/MasterDetailView.cs
+@@ -863,6 +863,9 @@ namespace Telegram.Controls
+         }
+ 
+         private CompositionPropertySet _properties;
++#if LINUX
++        private Visual _scrollingCarrier;
++#endif
+ 
+         private void InitializeScrollingHostAnimation()
+         {
+@@ -880,25 +883,44 @@ namespace Telegram.Controls
+             _properties = visual1.Compositor.CreatePropertySet();
+             _properties.InsertVector3("Translation", new Vector3(0, 32, 0));
+ 
++#if LINUX
++            // On Uno Skia:
++            // 1. CompositionPropertySet writes never notify ExpressionAnimations, so carry the
++            //    scroll position on an unparented Visual's Offset instead (same pattern as
++            //    ProfileHeader).
++            // 2. Uno's expression parser does not recognize `this` (`this.Target`), so visual1 is
++            //    passed explicitly as the `self` reference parameter.
++            const string ScrollY = "scrollViewer.Offset.Y";
++            const string Self = "self";
++            _scrollingCarrier = visual1.Compositor.CreateContainerVisual();
++            _scrollingCarrier.Offset = new Vector3(0, 32, 0);
++            CompositionObject properties = _scrollingCarrier;
++#else
++            const string ScrollY = "scrollViewer.Translation.Y";
++            const string Self = "this.Target";
+             var properties = _properties;
++#endif
+ 
+-            var expOut = "clamp(1 - ((-scrollViewer.Translation.Y / 32) * 0.417), 0.583, 1)";
++            var expOut = $"clamp(1 - ((-{ScrollY} / 32) * 0.417), 0.583, 1)";
+             var slideOut = visual1.Compositor.CreateExpressionAnimation($"vector3({expOut}, {expOut}, 1)");
+             slideOut.SetReferenceParameter("scrollViewer", properties);
+ 
+-            var expOut2 = "clamp(1 - ((-scrollViewer.Translation.Y / 32) * 0.2), 0.8, 1)";
++            var expOut2 = $"clamp(1 - ((-{ScrollY} / 32) * 0.2), 0.8, 1)";
+             var slideOut2 = visual1.Compositor.CreateExpressionAnimation($"vector3({expOut2}, {expOut2}, 1)");
+             slideOut2.SetReferenceParameter("scrollViewer", properties);
+ 
+-            var expOut3 = "-clamp(((-scrollViewer.Translation.Y / 32) * 16), 0, 16)";
++            var expOut3 = $"-clamp(((-{ScrollY} / 32) * 16), 0, 16)";
+             var slideOut3 = visual1.Compositor.CreateExpressionAnimation(expOut3);
+             slideOut3.SetReferenceParameter("scrollViewer", properties);
+ 
+             // The background runs from the top of the banner to 48 below it, so its bottom edge is
+             // stretched by the same amount at rest whatever the banner's height, as StickyHeader's is.
+-            var expIn = "1 + (1 - clamp(-scrollViewer.Translation.Y / 32, 0, 1)) * 48 * 0.357 / max(this.Target.Size.Y, 48)";
++            var expIn = $"1 + (1 - clamp(-{ScrollY} / 32, 0, 1)) * 48 * 0.357 / max({Self}.Size.Y, 48)";
+             var slideIn = visual1.Compositor.CreateExpressionAnimation($"vector3(1, {expIn}, 1)");
+             slideIn.SetReferenceParameter("scrollViewer", properties);
++#if LINUX
++            slideIn.SetReferenceParameter(Self, visual1);
++#endif
+ 
+             visual1.StartAnimation("Scale", slideIn);
+             visual2.StartAnimation("Scale", slideOut);
+@@ -906,7 +928,11 @@ namespace Telegram.Controls
+             visual3.StartAnimation("Translation.Y", slideOut3);
+             visual4.StartAnimation("Translation.Y", slideOut3);
+ 
++#if LINUX
++            var fadeIn = visual1.Compositor.CreateExpressionAnimation($"clamp(-({ScrollY} + 16) / 16, 0, 1)");
++#else
+             var fadeIn = visual1.Compositor.CreateExpressionAnimation("scrollViewer.Translation.Y < -16 ? -(scrollViewer.Translation.Y + 16) / 16 : 0");
++#endif
+             fadeIn.SetReferenceParameter("scrollViewer", properties);
+ 
+             visual1.StartAnimation("Opacity", fadeIn);
+@@ -919,6 +945,17 @@ namespace Telegram.Controls
+                 InitializeScrollingHostAnimation();
+             }
+ 
++#if LINUX
++            // CompositionScopedBatch.Completed never fires on Uno and CompositionPropertySet
++            // cannot be animated directly. Apply the initial scroll offset immediately and bind
++            // the page's ScrollViewer right away.
++            if (_scrollingCarrier != null)
++            {
++                _scrollingCarrier.Offset = new Vector3(0, -Math.Min((float)offset, 32), 0);
++            }
++
++            SetScrollingHost();
++#else
+             if (animate)
+             {
+                 var batch = _properties.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+@@ -939,6 +976,7 @@ namespace Telegram.Controls
+             {
+                 SetScrollingHost();
+             }
++#endif
+         }
+ 
+         private void SetScrollingHost()
+@@ -993,12 +1031,31 @@ namespace Telegram.Controls
+ 
+             _scrollingHostViewer = scroller;
+ 
++#if LINUX
++            _scrollingHostViewer.ViewChanged += OnScrollingHostViewChanged;
++
++            if (_scrollingCarrier != null)
++            {
++                _scrollingCarrier.Offset = new Vector3(0, -(float)scroller.VerticalOffset, 0);
++            }
++#else
+             var properties = ElementCompositionPreview.GetScrollViewerManipulationPropertySet(scroller);
+             var animation = _properties.Compositor.CreateExpressionAnimation("scrollViewer.Translation");
+             animation.SetReferenceParameter("scrollViewer", properties);
+ 
+             _properties.StartAnimation("Translation", animation);
++#endif
++        }
++
++#if LINUX
++        private void OnScrollingHostViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
++        {
++            if (sender is ScrollViewer scroller && scroller == _scrollingHostViewer && _scrollingCarrier != null)
++            {
++                _scrollingCarrier.Offset = new Vector3(0, -(float)scroller.VerticalOffset, 0);
++            }
+         }
++#endif
+ 
+         private void ReleaseScrollingHost()
+         {
+@@ -1010,9 +1067,13 @@ namespace Telegram.Controls
+ 
+             if (_scrollingHostViewer != null)
+             {
++#if LINUX
++                _scrollingHostViewer.ViewChanged -= OnScrollingHostViewChanged;
++#else
+                 // Stopping holds Translation at its current value, which is what tracking a
+                 // scroller that is no longer on screen used to leave behind anyway.
+                 _properties?.StopAnimation("Translation");
++#endif
+                 _scrollingHostViewer = null;
+             }
+         }
+diff --git a/Telegram/Controls/Messages/Content/PollOptionContent.xaml.cs b/Telegram/Controls/Messages/Content/PollOptionContent.xaml.cs
+index 2aa0fef..9c8da3a 100644
+--- a/Telegram/Controls/Messages/Content/PollOptionContent.xaml.cs
++++ b/Telegram/Controls/Messages/Content/PollOptionContent.xaml.cs
+@@ -300,8 +300,14 @@ namespace Telegram.Controls.Messages.Content
+             {
+                 ElementCompositionPreview.SetIsTranslationEnabled(VotesIndicator, true);
+ 
++#if LINUX
++                var translation = visual.Compositor.CreateExpressionAnimation("Vector3(Max((props.Progress - 1) * self.Size.X, 2 - self.Size.X), 0, 0)");
++                translation.SetReferenceParameter("props", properties);
++                translation.SetReferenceParameter("self", visual);
++#else
+                 var translation = visual.Compositor.CreateExpressionAnimation("Vector3(Max((_.Progress - 1) * this.Target.Size.X, 2 - this.Target.Size.X), 0, 0)");
+                 translation.SetReferenceParameter("_", properties);
++#endif
+ 
+                 properties.InsertScalar("Progress", progress);
+                 visual.StartAnimation("Translation", translation);
+diff --git a/Telegram/Controls/Messages/MessageBubblePanel.cs b/Telegram/Controls/Messages/MessageBubblePanel.cs
+index 02664c2..bfec45f 100644
+--- a/Telegram/Controls/Messages/MessageBubblePanel.cs
++++ b/Telegram/Controls/Messages/MessageBubblePanel.cs
+@@ -50,40 +50,65 @@ namespace Telegram.Controls.Messages
+         private int _mediaRow;
+         private int _footerRow;
+ 
+-        private void Resolve()
++        private bool Resolve()
+         {
+-            var index = 0;
++            _factCheck = null;
++            _text = null;
++            _media = null;
++            _reactions = null;
++            _footer = null;
+ 
+-#if !LINUX
+-            if (Children[index] is MessageFactCheck or MessageSummary)
++            foreach (var child in Children)
+             {
+-                _factCheck = Children[index++];
+-            }
+-            else
++#if LINUX
++                // On Uno, an unmaterialised x:Load="False" child (such as ReactionsPanel) sits
++                // in Panel.Children as an ElementStub placeholder rather than being absent.
++                // Skip stubs so index shifts or FrameworkElement fallback cannot mis-bind Media
++                // or leave Footer null.
++                if (child is ElementStub)
++                {
++                    continue;
++                }
+ #endif
+-            {
+-                _factCheck = null;
++                switch (child)
++                {
++#if !LINUX
++                    case MessageFactCheck or MessageSummary:
++                        _factCheck = child;
++                        break;
++#endif
++                    case MessageTextBlock text:
++                        _text = text;
++                        break;
++                    case ReactionsPanel reactions:
++                        _reactions = reactions;
++                        break;
++                    case MessageFooter footer:
++                        _footer = footer;
++                        break;
++                    case FrameworkElement media when _media == null:
++                        _media = media;
++                        break;
++                }
+             }
+ 
+-            _text = Children[index++] as MessageTextBlock;
+-            _media = Children[index++] as FrameworkElement;
+-            _reactions = Children[index] as ReactionsPanel;
+-
+-            if (_reactions != null)
++            if (_text == null || _media == null || _footer == null)
+             {
+-                index++;
++                return false;
+             }
+ 
+-            _footer = Children[index] as MessageFooter;
+-
+             _textRow = Grid.GetRow(_text);
+             _mediaRow = Grid.GetRow(_media);
+             _footerRow = Grid.GetRow(_footer);
++            return true;
+         }
+ 
+         protected override Size MeasureOverride(Size availableSize)
+         {
+-            Resolve();
++            if (!Resolve())
++            {
++                return default;
++            }
+ 
+             _text.Measure(availableSize);
+             _media.Measure(availableSize);
+@@ -189,7 +214,10 @@ namespace Telegram.Controls.Messages
+ 
+         protected override Size ArrangeOverride(Size finalSize)
+         {
+-            Resolve();
++            if (!Resolve())
++            {
++                return finalSize;
++            }
+ 
+             if (_textRow < _mediaRow)
+             {
+diff --git a/Telegram/Controls/StickyHeader.cs b/Telegram/Controls/StickyHeader.cs
+index fe80738..9805ffb 100644
+--- a/Telegram/Controls/StickyHeader.cs
++++ b/Telegram/Controls/StickyHeader.cs
+@@ -173,19 +173,30 @@ namespace Telegram.Controls
+             var scale = compositor.CreateExpressionAnimation("vector3(1 - header.Progress * 0.2, 1 - header.Progress * 0.2, 1)");
+             scale.SetReferenceParameter("header", properties);
+ 
++            var visual = ElementComposition.GetElementVisual(element);
++
+             // Lands centred in the collapsed bar, in place of MasterDetailView's flat -16. This
+             // reads the element's own layout offset, so it assumes the element's parent starts
+             // where the header pins - the top of the scrolling host - which is how a page lays out
+             // chrome that sits over the content.
++#if LINUX
++            var offset = compositor.CreateExpressionAnimation($"-header.Progress * (self.Offset.Y + self.Size.Y * 0.5 - {CollapsedHeight / 2})");
++            offset.SetReferenceParameter("self", visual);
++#else
+             var offset = compositor.CreateExpressionAnimation($"-header.Progress * (this.Target.Offset.Y + this.Target.Size.Y * 0.5 - {CollapsedHeight / 2})");
++#endif
+             offset.SetReferenceParameter("header", properties);
+ 
+             // Anchored at its own centre vertically, so the landing point does not depend on the
+             // scale; horizontally at the edge it is aligned to.
++#if LINUX
++            var anchor = compositor.CreateExpressionAnimation("vector3(self.Size.X * Anchor, self.Size.Y * 0.5, 0)");
++            anchor.SetReferenceParameter("self", visual);
++#else
+             var anchor = compositor.CreateExpressionAnimation("vector3(this.Target.Size.X * Anchor, this.Target.Size.Y * 0.5, 0)");
++#endif
+             anchor.SetScalarParameter("Anchor", element is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Right } ? 1 : 0.5f);
+ 
+-            var visual = ElementComposition.GetElementVisual(element);
+             visual.StartAnimation("CenterPoint", anchor);
+             visual.StartAnimation("Translation.Y", offset);
+ 
+@@ -337,7 +348,12 @@ namespace Telegram.Controls
+         {
+             var visual = ElementComposition.GetElementVisual(TextPart);
+ 
++#if LINUX
++            var center = visual.Compositor.CreateExpressionAnimation("vector3(self.Size.X * Anchor, self.Size.Y * 0.5, 0)");
++            center.SetReferenceParameter("self", visual);
++#else
+             var center = visual.Compositor.CreateExpressionAnimation("vector3(this.Target.Size.X * Anchor, this.Target.Size.Y * 0.5, 0)");
++#endif
+             center.SetScalarParameter("Anchor", HorizontalContentAlignment == HorizontalAlignment.Center ? 0.5f : 0);
+ 
+             visual.StartAnimation("CenterPoint", center);
+@@ -631,13 +647,19 @@ namespace Telegram.Controls
+                 var scale = compositor.CreateExpressionAnimation("vector3(1 - header.Progress * 0.417, 1 - header.Progress * 0.417, 1)");
+                 scale.SetReferenceParameter("header", properties);
+ 
++                var text = ElementComposition.GetElementVisual(TextPart);
++
+                 // Where it lands is aimed rather than incidental: the scale is anchored at the
+                 // title's own centre, so that centre is invariant, and this puts it on the middle
+                 // of the collapsed bar however deep in the header the title is laid out.
++#if LINUX
++                var slide = compositor.CreateExpressionAnimation($"-header.Progress * (self.Offset.Y + self.Size.Y * 0.5 - {CollapsedHeight / 2})");
++                slide.SetReferenceParameter("self", text);
++#else
+                 var slide = compositor.CreateExpressionAnimation($"-header.Progress * (this.Target.Offset.Y + this.Target.Size.Y * 0.5 - {CollapsedHeight / 2})");
++#endif
+                 slide.SetReferenceParameter("header", properties);
+ 
+-                var text = ElementComposition.GetElementVisual(TextPart);
+                 text.StartAnimation("Scale", scale);
+                 text.StartAnimation("Translation.Y", slide);
+             }
+@@ -753,7 +775,11 @@ namespace Telegram.Controls
+             // Only Y: the background spans the width already, and scaling X would just push its
+             // right edge off-screen. Scaled from its top, which is behind the banner when there is
+             // one, so it is its own height that the bottom edge is stretched against.
++#if LINUX
++            var scale = compositor.CreateExpressionAnimation($"vector3(1, 1 + ({extra}) / max(self.Size.Y, {CollapsedHeight}), 1)");
++#else
+             var scale = compositor.CreateExpressionAnimation($"vector3(1, 1 + ({extra}) / max(this.Target.Size.Y, {CollapsedHeight}), 1)");
++#endif
+ 
+             // The separator is drawn apart from the background so it can follow that bottom edge -
+             // scaling the background would stretch the line itself.
+@@ -775,7 +801,11 @@ namespace Telegram.Controls
+ 
+             if (BackgroundPart != null)
+             {
+-                ElementComposition.GetElementVisual(BackgroundPart).StartAnimation("Scale", scale);
++                var background = ElementComposition.GetElementVisual(BackgroundPart);
++#if LINUX
++                scale.SetReferenceParameter("self", background);
++#endif
++                background.StartAnimation("Scale", scale);
+             }
+ 
+             if (SeparatorPart != null)

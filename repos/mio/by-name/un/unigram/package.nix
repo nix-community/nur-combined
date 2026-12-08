@@ -107,6 +107,7 @@ buildDotnetModule (finalAttrs: {
     ./port/stock-tdjson.patch
     ./port/qr-code-rendering.patch
     ./port/navigation-transitions.patch
+    ./port/uno-layout-and-expressions.patch
   ];
 
   postPatch = ''
@@ -426,6 +427,103 @@ buildDotnetModule (finalAttrs: {
         --runtimeconfig "$app_dir/Unigram.runtimeconfig.json" \
         --additionalprobingpath "$app_dir" \
         "$tmp_home/NavCheck.dll"
+
+    # Exercise MessageBubblePanel with an unmaterialised ElementStub (x:Load="False"
+    # ReactionsPanel) and the MasterDetailView / StickyHeader ExpressionAnimations
+    # through the built assembly.
+    cat > "$tmp_home/LayoutExprCheck.cs" <<'EOF'
+    using System;
+    using System.Reflection;
+    using Microsoft.UI.Xaml;
+    using Microsoft.UI.Xaml.Controls;
+    using Microsoft.UI.Xaml.Hosting;
+    using Telegram.Controls;
+    using Telegram.Controls.Messages;
+    using Telegram.Navigation;
+    using Windows.ApplicationModel;
+    using Windows.Foundation;
+
+    var dispType = Type.GetType("Uno.UI.Dispatching.NativeDispatcher, Uno.UI.Dispatching");
+    dispType.GetField("HasThreadAccessOverride", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+        .SetValue(null, (Func<bool>)(() => true));
+
+    typeof(Package).GetMethod("SetEntryAssembly", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+        ?.Invoke(null, new object[] { typeof(BootStrapper).Assembly });
+
+    // 1. MessageBubblePanel.Measure/Arrange with an ElementStub between Media and Footer.
+    var bubblePanel = new MessageBubblePanel();
+    var msgText = new MessageTextBlock();
+    var msgMedia = new Border { Width = 120, Height = 40 };
+    var reactionsStub = new ElementStub();
+    var msgFooter = new MessageFooter { Width = 40, Height = 16 };
+    Grid.SetRow(msgText, 2);
+    Grid.SetRow(msgMedia, 3);
+    Grid.SetRow(msgFooter, 4);
+    bubblePanel.Children.Add(msgText);
+    bubblePanel.Children.Add(msgMedia);
+    bubblePanel.Children.Add(reactionsStub);
+    bubblePanel.Children.Add(msgFooter);
+
+    bubblePanel.Measure(new Size(300, 300));
+    bubblePanel.Arrange(new Rect(0, 0, bubblePanel.DesiredSize.Width, bubblePanel.DesiredSize.Height));
+    if (bubblePanel.DesiredSize.Width < 120 || bubblePanel.DesiredSize.Height < 56)
+    {
+        throw new Exception($"MessageBubblePanel layout unexpected with ElementStub: {bubblePanel.DesiredSize}");
+    }
+
+    // 2. MasterDetailView scrolling-host ExpressionAnimations (no `this.Target`, live Visual carrier).
+    var mdv = new MasterDetailView();
+    var mdvType = typeof(MasterDetailView);
+    var bg = new Border { Width = 300, Height = 48 };
+    var headerText = new TextBlock { Text = "Appearance" };
+    var action = new ContentControl();
+    var backBtn = new BackButton();
+    ElementCompositionPreview.SetIsTranslationEnabled(action, true);
+    ElementCompositionPreview.SetIsTranslationEnabled(backBtn, true);
+    const BindingFlags PrivInst = BindingFlags.NonPublic | BindingFlags.Instance;
+    mdvType.GetField("DetailHeaderBackground", PrivInst).SetValue(mdv, bg);
+    mdvType.GetField("DetailHeaderPresenter", PrivInst).SetValue(mdv, headerText);
+    mdvType.GetField("DetailAction", PrivInst).SetValue(mdv, action);
+    mdvType.GetField("BackButton", PrivInst).SetValue(mdv, backBtn);
+
+    var setScrollingHost = mdvType.GetMethod("SetScrollingHost", PrivInst, null, new[] { typeof(bool), typeof(double) }, null);
+    setScrollingHost.Invoke(mdv, new object[] { true, 0.0 });
+    var bgVisual = ElementCompositionPreview.GetElementVisual(bg);
+    if (Math.Abs(bgVisual.Opacity) > 0.01f)
+    {
+        throw new Exception($"Expected DetailHeaderBackground Opacity=0 at offset 0, got {bgVisual.Opacity}");
+    }
+
+    setScrollingHost.Invoke(mdv, new object[] { true, 32.0 });
+    if (Math.Abs(bgVisual.Opacity - 1f) > 0.01f)
+    {
+        throw new Exception($"Expected DetailHeaderBackground Opacity=1 at offset 32, got {bgVisual.Opacity}");
+    }
+
+    // 3. StickyHeader ExpressionAnimations (no `this.Target`).
+    var sticky = new StickyHeader();
+    sticky.Follow(new BackButton());
+    typeof(StickyHeader).GetField("TextPart", PrivInst).SetValue(sticky, new TextBlock { Text = "Settings" });
+    typeof(StickyHeader).GetMethod("UpdateTextCenterPoint", PrivInst).Invoke(sticky, null);
+    EOF
+
+    dotnet "$csc" -nologo -nowarn:CS1701 -target:exe -out:"$tmp_home/LayoutExprCheck.dll" \
+      "''${refs[@]}" \
+      -r:"$app_dir/Unigram.dll" \
+      -r:"$app_dir/Uno.UI.dll" \
+      -r:"$app_dir/Uno.dll" \
+      -r:"$app_dir/Uno.Foundation.dll" \
+      -r:"$app_dir/Uno.UI.Composition.dll" \
+      -r:"$app_dir/Uno.UI.Dispatching.dll" \
+      "$tmp_home/LayoutExprCheck.cs"
+
+    HOME="$tmp_home" XDG_DATA_HOME="$tmp_home/.local/share" XDG_CONFIG_HOME="$tmp_home/.config" \
+    LD_LIBRARY_PATH="$app_dir:${lib.getLib icu}/lib" \
+      dotnet exec \
+        --depsfile "$app_dir/Unigram.deps.json" \
+        --runtimeconfig "$app_dir/Unigram.runtimeconfig.json" \
+        --additionalprobingpath "$app_dir" \
+        "$tmp_home/LayoutExprCheck.dll"
 
     xvfb-run -a bash -c '
       set -euo pipefail
