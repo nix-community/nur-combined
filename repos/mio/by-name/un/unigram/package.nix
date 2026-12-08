@@ -19,13 +19,20 @@
   libpulseaudio,
   libx11,
   libxcb,
+  libxext,
+  libxfixes,
+  libxi,
+  libxrandr,
+  libxtst,
   libglvnd,
+  vulkan-loader,
   fontconfig,
   freetype,
   harfbuzz,
   openssl,
   zlib,
   icu,
+  xvfb-run,
 }:
 
 let
@@ -58,7 +65,13 @@ let
     libpulseaudio
     libx11
     libxcb
+    libxext
+    libxfixes
+    libxi
+    libxrandr
+    libxtst
     libglvnd
+    vulkan-loader
     fontconfig
     freetype
     harfbuzz
@@ -159,6 +172,44 @@ buildDotnetModule rec {
       ${lib.optionalString stdenv.hostPlatform.isLinux ''
         --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeDeps}
       ''}
+  '';
+
+  doInstallCheck = stdenv.hostPlatform.isLinux;
+  nativeInstallCheckInputs = lib.optionals stdenv.hostPlatform.isLinux [ xvfb-run ];
+  installCheckPhase = ''
+    runHook preInstallCheck
+
+    tmp_home="$(mktemp -d)"
+    trap 'rm -rf "$tmp_home"' EXIT
+    log="$tmp_home/startup.log"
+
+    xvfb-run -a bash -c '
+      set -euo pipefail
+      HOME="$1" XDG_DATA_HOME="$1/.local/share" XDG_CONFIG_HOME="$1/.config" \
+        "$2" >"$3" 2>&1 &
+      pid=$!
+      for _ in $(seq 1 150); do
+        if grep -q "CurrentState changed to Running" "$3" 2>/dev/null; then
+          kill "$pid" 2>/dev/null || true
+          wait "$pid" 2>/dev/null || true
+          exit 0
+        fi
+        if ! kill -0 "$pid" 2>/dev/null; then
+          wait "$pid" || true
+          cat "$3" >&2
+          exit 1
+        fi
+        sleep 0.2
+      done
+      kill "$pid" 2>/dev/null || true
+      cat "$3" >&2
+      exit 1
+    ' _ "$tmp_home" "$out/bin/${pname}" "$log"
+
+    grep -q "SingleInstance.cs" "$log"
+    ! grep -q "Unhandled exception" "$log"
+
+    runHook postInstallCheck
   '';
 
   passthru.updateScript = writeShellApplication {

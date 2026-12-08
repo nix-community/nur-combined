@@ -26967,7 +26967,17 @@ index 4e51680..0e9c86e 100644
  
              // Unawaited on purpose: it ends when the channel does, which is never.
              _ = Task.Run(WriteAsync);
-@@ -194,18 +209,67 @@ namespace Telegram
+@@ -178,7 +193,9 @@ namespace Telegram
+                 entry = string.Format(FormatWithoutMessage, (time - diff) / 10_000_000d, level, Path.GetFileName(filePath), line, member);
+             }
+ 
++#if !LINUX
+             var persist = (int)level <= AppSettings.VerbosityLevel && (level != LogLevel.Debug || message != null);
++#endif
+ 
+             // Queued inside the same lock as the ring rather than after it, so that the file ends
+             // up in the order the entries were formatted and not the order the threads got out.
+@@ -194,18 +211,67 @@ namespace Telegram
                      _lastCallsCount++;
                  }
  
