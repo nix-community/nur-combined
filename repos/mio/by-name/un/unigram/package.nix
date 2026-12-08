@@ -258,7 +258,7 @@ buildDotnetModule (finalAttrs: {
 
     if ! grep -q "SingleInstance.cs" "$log" \
       || ! grep -q "Telegram.Views.Authorization.AuthorizationPage" "$log" \
-      || grep -qE "setTdlibParameters failed|Unhandled exception|NullReferenceException|Failed to load FontEntry|No such file or directory" "$log"; then
+      || grep -qE "setTdlibParameters failed|Unhandled exception|NullReferenceException|Failed to load FontEntry|No such file or directory|Couldn't statically resolve resource|Couldn't get OverlappedPresenterState|WindowContext\.get_Current" "$log"; then
       cat "$log" >&2
       exit 1
     fi

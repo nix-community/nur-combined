@@ -4,6 +4,7 @@
                     xmlns:common="using:Telegram.Common"
                     xmlns:controls="using:Telegram.Controls"
                     xmlns:chats="using:Telegram.Controls.Chats"
+                    xmlns:host="using:Telegram.Navigation"
                     xmlns:messages="using:Telegram.Controls.Messages"
                     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives"
                     xmlns:xaml="using:Microsoft.Graphics.Canvas.UI.Xaml">
@@ -2176,6 +2177,45 @@
                                    IsTextSelectionEnabled="{TemplateBinding IsTextSelectionEnabled}"
                                    TextAlignment="DetectFromContent"
                                    TextWrapping="Wrap" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        WindowPresenter - the root chrome host around the window's content.
+
+        Upstream's template (Themes/Generic.xaml:569) embeds a Windows 11 CaptionPanel overlay
+        (MinimizeButton, MaximizeButton, CloseButton) whose nested Button.Resources use
+        <StaticResource> aliases pointing at keys declared in StackPanel.Resources. Uno's
+        ResourceResolver fails to resolve those statically at template instantiation (logging
+        warnings for CaptionButtonBackground, CloseButtonBackground and the caption glyphs), and
+        on Linux/macOS the window manager already draws the native window frame and caption
+        buttons (ExtendViewIntoTitleBar is false and WindowContext.HasSystemCaptionButtons is
+        true).
+
+        Every caption template part in WindowPresenter.OnApplyTemplate is null-checked, so the
+        desktop template only needs ContentHost.
+    -->
+    <Style TargetType="host:WindowPresenter">
+        <Setter Property="IsTabStop"
+                Value="False" />
+        <Setter Property="HorizontalContentAlignment"
+                Value="Stretch" />
+        <Setter Property="VerticalContentAlignment"
+                Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="host:WindowPresenter">
+                    <Grid>
+                        <ContentPresenter x:Name="ContentHost"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          ContentTransitions="{TemplateBinding ContentTransitions}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Background="{TemplateBinding Background}" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

@@ -112,7 +112,8 @@ namespace Telegram
         private static void InitializeUnoLogging()
         {
             var level = Microsoft.Extensions.Logging.LogLevel.Warning;
-            if (Enum.TryParse<Microsoft.Extensions.Logging.LogLevel>(Environment.GetEnvironmentVariable("UNIGRAM_UNO_LOG"), true, out var parsed))
+            var hasExplicitLevel = Enum.TryParse<Microsoft.Extensions.Logging.LogLevel>(Environment.GetEnvironmentVariable("UNIGRAM_UNO_LOG"), true, out var parsed);
+            if (hasExplicitLevel)
             {
                 level = parsed;
             }
@@ -159,6 +160,19 @@ namespace Telegram
                 else
                 {
                     builder.SetMinimumLevel(level);
+
+                    // Uno's X11NativeOverlappedPresenter.GetWMState logs an Error whenever
+                    // _NET_WM_STATE is absent on the X11 window (normal before the WM maps the
+                    // window and on WMs that omit an empty _NET_WM_STATE) and falls back cleanly to
+                    // OverlappedPresenterState.Restored. Suppress that spurious error by default
+                    // while keeping it visible when UNIGRAM_UNO_LOG or UNIGRAM_UNO_LOG_ONLY is set.
+                    if (!hasExplicitLevel)
+                    {
+                        Microsoft.Extensions.Logging.FilterLoggingBuilderExtensions.AddFilter(
+                            builder,
+                            "Uno.WinUI.Runtime.Skia.X11.X11NativeOverlappedPresenter",
+                            Microsoft.Extensions.Logging.LogLevel.None);
+                    }
                 }
             });
 

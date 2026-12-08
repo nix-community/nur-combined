@@ -100,7 +100,14 @@ namespace Telegram.Navigation
             }
 
             Logger.Info("Creating the window context");
-            return new WindowContext(window);
+            context = new WindowContext(window);
+
+            if (context.IsInMainView)
+            {
+                Dispatcher = context.Dispatcher;
+            }
+
+            return context;
         }
 
         public INavigationService NavigationService => WindowContext.Current.NavigationServices.FirstOrDefault();

@@ -678,18 +678,7 @@ namespace Telegram.Navigation
         [ThreadStatic]
         private static WindowContext _current;
 
-        public static WindowContext Current
-        {
-            get
-            {
-                if (_current == null)
-                {
-                    Logger.Info(Environment.StackTrace);
-                }
-
-                return _current;
-            }
-        }
+        public static WindowContext Current => _current;
 
         public bool IsActive => ActivationMode != CoreWindowActivationMode.Deactivated;
 
@@ -711,9 +700,11 @@ namespace Telegram.Navigation
         public Rect VisibleBounds => Bounds;
 
         /// <summary>
-        /// Uno draws the caption itself on this host - there are no system buttons to hide behind.
+        /// ExtendViewIntoTitleBar is false on this host, so the window manager draws the frame
+        /// and its caption buttons; WindowPresenter must not draw a second set inside the client
+        /// area.
         /// </summary>
-        public static bool HasSystemCaptionButtons => false;
+        public static bool HasSystemCaptionButtons => true;
 
         public bool TryResizeView(Size size)
         {
@@ -838,9 +829,9 @@ namespace Telegram.Navigation
         }
 
         /// <summary>
-        /// Uno draws only the client area on this host: there is no system title bar, and the
-        /// caption buttons are the app's own (HasSystemCaptionButtons is false here), so there is
-        /// nothing to hand to the shell.
+        /// The window manager owns the native frame and caption buttons on this host
+        /// (ExtendViewIntoTitleBar is false), so per-page caption button subsets are left to the
+        /// shell.
         /// </summary>
         partial void SetHostCaptionButtons(CaptionButtons buttons)
         {
