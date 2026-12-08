@@ -41,6 +41,14 @@
   grimoire = pkgs.callPackage ./pkgs/grimoire { };
   therapist = pkgs.callPackage ./pkgs/therapist { };
   multi-scrobbler = pkgs.callPackage ./pkgs/multi-scrobbler { };
+  hylo = pkgs.callPackage ./pkgs/hylo {
+    inherit (pkgs.swiftPackages)
+      swift-corelibs-foundation
+      swift-corelibs-libdispatch
+      swift-foundation
+      swift-foundation-icu
+      ;
+  };
   # some-qt5-package = pkgs.libsForQt5.callPackage ./pkgs/some-qt5-package { };
   # ...
 }
