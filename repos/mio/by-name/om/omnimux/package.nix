@@ -35,33 +35,33 @@ let
   };
 
   patchedGpuiPreLinux = applyPatches {
-    name = "gpui-pre-linux-0.3.8-patched";
+    name = "gpui-pre-linux-0.3.14-patched";
     src = fetchzip {
-      url = "https://static.crates.io/crates/gpui-pre-linux/gpui-pre-linux-0.3.8.crate";
-      hash = "sha256-TtGSoMKrW1JbTn6cmgwOLCX8cXXxr6meIkta0phI2vk=";
+      url = "https://static.crates.io/crates/gpui-pre-linux/gpui-pre-linux-0.3.14.crate";
+      hash = "sha256-O2MZWsvkGtey5VUZGJFSWWHaeyGFVfUePiNJcHPIJYU=";
       extension = "tar.gz";
     };
     patches = [ ./patches/gpui-pre-linux.patch ];
   };
 
   patchedGpuiPreWgpu = applyPatches {
-    name = "gpui-pre-wgpu-0.3.8-patched";
+    name = "gpui-pre-wgpu-0.3.14-patched";
     src = fetchzip {
-      url = "https://static.crates.io/crates/gpui-pre-wgpu/gpui-pre-wgpu-0.3.8.crate";
-      hash = "sha256-/ZwKGDOTUtMO8zYy0ypYQ9mZnSjAYKyFSoWSJr1o5FM=";
+      url = "https://static.crates.io/crates/gpui-pre-wgpu/gpui-pre-wgpu-0.3.14.crate";
+      hash = "sha256-YeE1X7lGviYBAOlMdAcuFvzhri5P+k1r15fnk7w6H40=";
       extension = "tar.gz";
     };
     patches = [ ./patches/gpui-pre-wgpu.patch ];
   };
 
-  patchedGpuiPreMacos = applyPatches {
-    name = "gpui-pre-macos-0.3.8-patched";
+  patchedGpuiPreApple = applyPatches {
+    name = "gpui-pre-apple-0.3.14-patched";
     src = fetchzip {
-      url = "https://static.crates.io/crates/gpui-pre-macos/gpui-pre-macos-0.3.8.crate";
-      hash = "sha256-ws9zEtgGWK73nhHW/e11Oa+seY2omqgnBLmje3fplZ4=";
+      url = "https://static.crates.io/crates/gpui-pre-apple/gpui-pre-apple-0.3.14.crate";
+      hash = "sha256-T1y4tkx21pfPuutIjha2rqjxjqBKytvZakCYreQdAls=";
       extension = "tar.gz";
     };
-    patches = [ ./patches/gpui-pre-macos.patch ];
+    patches = [ ./patches/gpui-pre-apple.patch ];
   };
 
   patchedGpuiTerminal = applyPatches {
@@ -96,8 +96,8 @@ rustPlatform.buildRustPackage {
     chmod -R u+w $sourceRoot/vendor/gpui-pre-linux
     cp -r ${patchedGpuiPreWgpu} $sourceRoot/vendor/gpui-pre-wgpu
     chmod -R u+w $sourceRoot/vendor/gpui-pre-wgpu
-    cp -r ${patchedGpuiPreMacos} $sourceRoot/vendor/gpui-pre-macos
-    chmod -R u+w $sourceRoot/vendor/gpui-pre-macos
+    cp -r ${patchedGpuiPreApple} $sourceRoot/vendor/gpui-pre-apple
+    chmod -R u+w $sourceRoot/vendor/gpui-pre-apple
   '';
 
   nativeBuildInputs = [

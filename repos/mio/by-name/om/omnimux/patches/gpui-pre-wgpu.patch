@@ -1,6 +1,8 @@
---- a/Cargo.toml	
-+++ b/Cargo.toml	
-@@ -139,6 +139,9 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index ae3155d..ea6155b 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -138,6 +138,9 @@ version = "0.3.18"
  features = ["hardcoded-data"]
  default-features = false
  
@@ -10,8 +12,10 @@
  [dependencies.unicode-segmentation]
  version = "1.10"
  
---- a/src/cosmic_text_system.rs	
-+++ b/src/cosmic_text_system.rs	
+diff --git a/src/cosmic_text_system.rs b/src/cosmic_text_system.rs
+index eafe974..505453d 100644
+--- a/src/cosmic_text_system.rs
++++ b/src/cosmic_text_system.rs
 @@ -1,9 +1,11 @@
  use anyhow::{Context as _, Ok, Result};
  use collections::HashMap;
@@ -26,7 +30,7 @@
  use gpui::{
      Bounds, DevicePixels, FallbackFontClass, Font, FontFallbacks, FontFeatures, FontId,
      FontMetrics, FontRun, GlyphId, IsZero as _, LineLayout, MissingGlyph, MissingGlyphSink, Pixels,
-@@ -21,6 +23,104 @@
+@@ -21,6 +23,104 @@ use swash::{
  };
  use unicode_segmentation::UnicodeSegmentation;
  
@@ -131,7 +135,7 @@
  pub struct CosmicTextSystem(RwLock<CosmicTextSystemState>);
  
  #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-@@ -129,7 +229,7 @@
+@@ -129,7 +229,7 @@ impl CosmicTextSystem {
      }
  
      pub fn new(system_font_fallback: &str) -> Self {
@@ -140,7 +144,7 @@
  
          Self(RwLock::new(CosmicTextSystemState {
              font_system,
-@@ -416,6 +516,11 @@
+@@ -415,6 +515,11 @@ impl CosmicTextSystemState {
              let allowed_bad_font_names = [
                  "SegoeFluentIcons", // NOTE: Segoe fluent icons postscript name is inconsistent
                  "Segoe Fluent Icons",
@@ -151,4 +155,4 @@
 +                "NotoColorEmoji",
              ];
  
-             if font.as_swash().charmap().map('m') == 0
+             // This only decides whether a face can be a primary font. The

@@ -83,7 +83,7 @@ Rough chronological / thematic summary of edits under this vendor tree:
 - Safer mouse report row indexing; middle/right mouse buttons registered on the view.
 - Event enum extended / cleaned so host-bound replies are first-class (`event.rs`).
 - `Cargo.toml`: the `gpui` (`gpui-pre`) requirement tracks the vendored release
-  (currently `0.3.8`).
+  (currently `0.3.14`).
 
 ## Refresh / rebase tips
 
@@ -124,18 +124,21 @@ Keep `src/`, `Cargo.toml`, `LICENSE-APACHE`, `.cargo_vcs_info.json`. Do **not** 
 
 ---
 
-# Vendored gpui-pre platform crates (0.3.8)
+# Vendored gpui-pre platform crates (0.3.14)
 
-Omnimux depends on crates.io **`gpui-pre` 0.3.8** + **`gpui-pre-platform`** +
-**`gpui-component` 0.7.2** (no longer vendors the monolithic `gpui-ce` tree).
+Omnimux depends on crates.io **`gpui-pre` 0.3.14** + **`gpui-pre-platform`** +
+**`gpui-component` 0.11.0** (no longer vendors the monolithic `gpui-ce` tree).
+Note: `gpui-pre` `0.3.15`+ uses `std::mem::DropGuard` (requires Rust 1.100+), so
+`0.3.14` / `gpui-component` `0.11.0` is the newest pair compatible with nixpkgs'
+`rustc` 1.99.1.
 Platform backends are split: we path-patch only the crates that carry Omnimux
 deltas via `[patch.crates-io]` in `src/Cargo.toml`.
 
 | Vendored crate | Upstream | Why patched |
 | --- | --- | --- |
-| `vendor/gpui-pre-linux` | `gpui-pre-linux` 0.3.8 (zed@279fe07) | Wayland `wl_touch`, pointer press orphan fix, XDP appearance RefCell, maximized resize guard |
-| `vendor/gpui-pre-wgpu` | `gpui-pre-wgpu` 0.3.8 (zed@279fe07) | cosmic-text emoji / Nerd fallback (Starship `🐍` tofu) |
-| `vendor/gpui-pre-macos` | `gpui-pre-macos` 0.3.8 (zed@279fe07) | `CTFontManagerRegisterGraphicsFont` + Nerd symbols `has_m_glyph` bypass |
+| `vendor/gpui-pre-linux` | `gpui-pre-linux` 0.3.14 (zed@f126950) | Wayland `wl_touch`, pointer press orphan fix, XDP appearance RefCell, maximized resize guard |
+| `vendor/gpui-pre-wgpu` | `gpui-pre-wgpu` 0.3.14 (zed@f126950) | cosmic-text emoji / Nerd fallback (Starship `🐍` tofu) |
+| `vendor/gpui-pre-apple` | `gpui-pre-apple` 0.3.14 (zed@f126950) | `CTFontManagerRegisterGraphicsFont` + Nerd symbols `has_m_glyph` bypass (`text_system.rs` moved from `gpui-pre-macos` to `gpui-pre-apple`) |
 
 App entry uses `gpui_platform::application()` (platforms no longer live inside `gpui`).
 
@@ -147,7 +150,7 @@ App entry uses `gpui_platform::application()` (platforms no longer live inside `
 > check `cargo metadata` for that warning after a dependency bump; the fix is to
 > re-vendor the three crates at the new version (below).
 
-## Local changes (vs stock 0.3.8)
+## Local changes (vs stock 0.3.14)
 
 Touch source: [zed#40139](https://github.com/zed-industries/zed/pull/40139) /
 `robert7k` `feature/touch-events` (still not in this gpui-pre snapshot). Pinch-to-zoom
@@ -178,12 +181,12 @@ from that PR omitted (`KeyDownEvent` lacks the fields it needs).
 - Adds a `unicode-script` dependency, used by the fallback's `script_fallback`, which
   defers to cosmic-text's `PlatformFallback`.
 
-**`gpui-pre-macos`** (`text_system.rs`)
+**`gpui-pre-apple`** (`text_system.rs`, `Cargo.toml`)
 
-- Register bundled fonts with `CTFontManagerRegisterGraphicsFont`.
+- Register bundled fonts with `CTFontManagerRegisterGraphicsFont` (adds `foreign-types = "0.5"` to `Cargo.toml` for `ForeignType::as_ptr`).
 - Treat Symbols Nerd Font like Segoe Fluent Icons for the `m`-glyph load gate.
 
-`gpui-component` 0.7.2 is used from crates.io (maximized window-border guard is upstream).
+`gpui-component` 0.11.0 is used from crates.io (maximized window-border guard is upstream).
 Default theme still ships a `drag_border` JSON key while schema expects `drag.border`;
 serde ignores the typo and falls back to `primary` — acceptable, not worth re-vendoring
 the whole crate for.
@@ -193,15 +196,15 @@ the whole crate for.
 The `gpui-pre` version is chosen by whatever `gpui-component` pins with
 `gpui = "=0.3.x"`, **not** by the newest release on crates.io. To bump:
 
-1. Update the crate version and fetchzip hashes in `package.nix`.
-2. Rebase the patches in `patches/gpui-pre-linux.patch`, `patches/gpui-pre-wgpu.patch`, `patches/gpui-pre-macos.patch`.
+1. Update the crate version and fetchzip hashes in `package.nix` and `scripts/prepare-omnimux-vendor.py`.
+2. Rebase the patches in `patches/gpui-pre-linux.patch`, `patches/gpui-pre-wgpu.patch`, `patches/gpui-pre-apple.patch`.
 3. Expect manual rebases in `gpui-pre-linux` `wayland/client.rs` and `x11/client.rs`:
    the XDP appearance / button-layout handlers track upstream refactors such as the
    0.3.6 move of `common` into `Rc<RefCell<LinuxCommon>>`. Drop the client borrow
    (collect cloned window pointers first) before `set_appearance` /
    `set_button_layout`, otherwise appearance observers panic with `RefCell already
    borrowed`.
-4. `gpui-pre-macos` cannot be compiled on Linux — review that patch by eye.
+4. `gpui-pre-apple` cannot be compiled on Linux — review that patch by eye (including `Cargo.toml` dependencies).
 5. `git add` the updated patch files and `package.nix` before `nix build .#omnimux`.
 
 ---

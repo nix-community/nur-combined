@@ -1,6 +1,22 @@
---- a/src/text_system.rs	
-+++ b/src/text_system.rs	
-@@ -263,10 +263,44 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 367ceae..dd03954 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -97,6 +97,9 @@ optional = true
+ default-features = false
+ package = "zed-font-kit"
+ 
++[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.foreign-types]
++version = "0.5"
++
+ [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.futures]
+ version = "0.3.34"
+ 
+diff --git a/src/text_system.rs b/src/text_system.rs
+index 74cd7cc..229b24b 100644
+--- a/src/text_system.rs
++++ b/src/text_system.rs
+@@ -271,10 +271,44 @@ impl AppleTextSystemState {
                      };
                      let font = core_graphics::font::CGFont::from_data_provider(data_provider)
                          .map_err(|()| anyhow!("Could not load an embedded font."))?;
@@ -46,7 +62,7 @@
              })
              .collect::<Result<Vec<_>>>()?;
          self.memory_source.add_fonts(fonts.into_iter())?;
-@@ -291,6 +325,10 @@
+@@ -299,6 +333,10 @@ impl AppleTextSystemState {
              let mut font = font.load()?;
  
              apply_features_and_fallbacks(&mut font, features, fallbacks)?;
@@ -57,7 +73,7 @@
              // This block contains a precautionary fix to guard against loading fonts
              // that might cause panics due to `.unwrap()`s up the chain.
              {
-@@ -306,7 +344,7 @@
+@@ -314,7 +352,7 @@ impl AppleTextSystemState {
                  // the Storybook (on macOS).
                  let is_segoe_fluent_icons = font.full_name() == "Segoe Fluent Icons";
  
@@ -66,7 +82,7 @@
                      // I spent far too long trying to track down why a font missing the 'm'
                      // character wasn't loading. This log statement will hopefully save
                      // someone else from suffering the same fate.
-@@ -339,7 +377,7 @@
+@@ -347,7 +385,7 @@ impl AppleTextSystemState {
                          .get(kCTFontSlantTrait)
                          .downcast::<CFNumber>()
                          .is_some())

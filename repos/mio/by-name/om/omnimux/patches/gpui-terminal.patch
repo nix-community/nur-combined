@@ -8,7 +8,7 @@ index 5d3e4a4..3e56ef3 100644
  [dependencies]
 -gpui = "0.2.2"
 -alacritty_terminal = "0.25.1"
-+gpui = { package = "gpui-pre", version = "0.3.8" }
++gpui = { package = "gpui-pre", version = "0.3.14" }
 +alacritty_terminal = { path = "../alacritty_terminal", version = "0.26.0" }
  anyhow = "1"
  portable-pty = "0.9"
@@ -2715,7 +2715,7 @@ index 5f13027..b44c8fe 100644
 +    /// Otherwise we scroll local scrollback.
 +    fn on_scroll(
 +        &mut self,
-+        event: &ScrollWheelEvent,
++        event: &ScrollEvent,
 +        _window: &mut Window,
 +        cx: &mut Context<Self>,
 +    ) {
@@ -2973,7 +2973,8 @@ index 5f13027..b44c8fe 100644
 +            .on_mouse_up_out(MouseButton::Middle, cx.listener(Self::on_mouse_up_out))
 +            .on_mouse_up_out(MouseButton::Right, cx.listener(Self::on_mouse_up_out))
              .on_mouse_move(cx.listener(Self::on_mouse_move))
-             .on_scroll_wheel(cx.listener(Self::on_scroll))
+-            .on_scroll_wheel(cx.listener(Self::on_scroll))
++            .on_scroll(cx.listener(Self::on_scroll))
 +            .on_modifiers_changed({
 +                let entity = view_entity.clone();
 +                move |event, _, cx| entity.update(cx, |this, cx| {
