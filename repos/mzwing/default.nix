@@ -20,6 +20,9 @@ in
 
     # Explicit nested package set.
     vscode-extensions = pkgs.lib.recurseIntoAttrs {
+      lxsmnsyc = pkgs.lib.recurseIntoAttrs {
+        narra = pkgs.callPackage ./pkgs/vscode-extensions/lxsmnsyc/narra {};
+      };
       ryanrasti = pkgs.lib.recurseIntoAttrs {
         typenix = pkgs.callPackage ./pkgs/vscode-extensions/ryanrasti/typenix {
           inherit (packages) typenix-vscode;

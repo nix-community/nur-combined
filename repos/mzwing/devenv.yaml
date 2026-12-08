@@ -8,16 +8,5 @@ inputs:
       nixpkgs:
         follows: nixpkgs
 
-# Allow unfree packages.
-allow_unfree: true
-
-# Unsupported packages:
-# allow_unsupported_system: false
-
-# Permitted insecure packages:
-# permitted_insecure_packages:
-#  - "openssl-1.1.1w"
-
-# Additional devenv imports:
-#imports:
-# - ./backend
+nixpkgs:
+  allow_unfree: true

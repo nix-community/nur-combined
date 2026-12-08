@@ -41,6 +41,7 @@ mzwing's [NUR](https://github.com/nix-community/NUR) packages.
 | `manboster-beta` | [Usage](https://github.com/manboster/manboster) |
 | `manboster-canary` | [Usage](https://github.com/manboster/manboster) |
 | `manboster-rc` | [Usage](https://github.com/manboster/manboster) |
+| `narra` | [Usage](https://github.com/lxsmnsyc/narra) |
 | `obelisk` | [Usage](https://github.com/tommy0103/obelisk) |
 | `oh-my-webbridge` | [Usage](https://github.com/oh-my-webbridge/oh-my-webbridge) |
 | `regionrestrictioncheck` | [Usage](https://github.com/1-stream/RegionRestrictionCheck) |
@@ -52,6 +53,7 @@ mzwing's [NUR](https://github.com/nix-community/NUR) packages.
 | `typenix` | [Usage](https://github.com/ryanrasti/typenix) |
 | `wsrx` | [Usage](https://github.com/xdsec/websocketreflectorx) |
 | `wsrx-desktop` | [Usage](https://github.com/xdsec/websocketreflectorx) |
+| `vscode-extensions.lxsmnsyc.narra` | [Usage](https://github.com/lxsmnsyc/narra) |
 | `vscode-extensions.ryanrasti.typenix` | [Usage](https://github.com/ryanrasti/typenix) |
 
 ## NixOS modules

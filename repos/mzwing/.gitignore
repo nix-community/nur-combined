@@ -10,12 +10,13 @@ __pycache__/
 .devenv*
 devenv.local.nix
 devenv.local.yaml
+.mcp.json
+.agents/plugins/devenv
 tsconfig.ts.json
-
-# direnv
-.direnv
 
 # pre-commit
 .pre-commit-config.yaml
+
+.claude/
 
 TODO
