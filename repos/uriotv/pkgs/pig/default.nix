@@ -5,15 +5,15 @@ let
   # fast and the daily update run picks up every new commit. Only the pin lives
   # here; the build recipe comes from upstream's own nix/package.nix, evaluated
   # against our nixpkgs (see docs/adding-packages.md).
-  rev = "7a6d9d246efc12df8557cfa6c6963728510874f3";
-  date = "2026-12-07";
+  rev = "2b9c2a8ae6f290c38bb967a17f48c2340a54139f";
+  date = "2026-12-08";
 
   # The recipe is imported during evaluation, so fetching it must not require
   # building a derivation. Otherwise even nix-update of another package can fail
   # on a cold runner when evaluating the flake's package list.
   src = builtins.fetchTarball {
     url = "https://github.com/MichaelKinsy/PiG/archive/${rev}.tar.gz";
-    sha256 = "sha256-Ait/kHfv1ukZPB3Rr/zVNImmw61XS35Ja8i2eDJpTs4=";
+    sha256 = "sha256-DiTM83/j+4O9cxL70AsU7K5Gv1ZzdHuNk3rfVc790x8=";
   };
 
   # `make set-version` writes this constant on a release; on a development commit
