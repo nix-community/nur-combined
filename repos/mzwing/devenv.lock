@@ -18,11 +18,11 @@
     "devenv": {
       "locked": {
         "dir": "src/modules",
-        "lastModified": 1796727241,
-        "narHash": "sha256-TLvX4QVd8mtmCCx6K+LMq8jreqARm9NFu9IjXwEemDk=",
+        "lastModified": 1796760515,
+        "narHash": "sha256-0oieTMDSXX2PMUDqaLJUK81+pwHOn9GfcYHRm1cshEU=",
         "owner": "cachix",
         "repo": "devenv",
-        "rev": "e7bad3e6361444db672c6347abef0097e846117e",
+        "rev": "f8f65b8fd3e0a493a8071b495d72dae2ffedefc9",
         "type": "github"
       },
       "original": {
@@ -178,11 +178,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796708488,
-        "narHash": "sha256-n0RhbrlYniQcmjePQZ9+cU8EFjHw7cg7G1kXJci/K8Y=",
+        "lastModified": 1796739177,
+        "narHash": "sha256-ygaf/DE7mEiGufJpz2r3OAeIMnH368OKAO2BVQUs2pY=",
         "owner": "JRMurr",
         "repo": "tix",
-        "rev": "b4dd71180ac59bd3491de89b13fddd3003971ab6",
+        "rev": "cc33b8986fefcc71638c2cefee763b49024ce77e",
         "type": "github"
       },
       "original": {
