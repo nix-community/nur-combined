@@ -3,12 +3,12 @@
 { fetchzip }:
 
 let
-  version = "0.1.5919";
-  rev = "v0.1.5919";
+  version = "0.1.5939";
+  rev = "v0.1.5939";
   vendorHash = "sha256-/dV/aFNG+VQNIxI5HNkEe415+OXT0bVUKvpI5kKVETY=";
   src = fetchzip {
-    url = "https://codeload.github.com/yetone/magpie/tar.gz/v0.1.5919";
-    hash = "sha256-axytbzX/OzJ3eh3k7Jx+A4b/ubf/P8OwCpx1QJ1qfO8=";
+    url = "https://codeload.github.com/yetone/magpie/tar.gz/v0.1.5939";
+    hash = "sha256-dJvrHcg9LMgbmydq7Zxzb2urdBLZB61PJohFENmNNyA=";
     extension = "tar.gz";
   };
 in
