@@ -2,7 +2,6 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  fetchpatch2,
   rustPlatform,
   cargo,
   rustc,
@@ -11,22 +10,14 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "liblhdcv5";
-  version = "0.1.0";
+  version = "0.1.1";
 
   src = fetchFromGitHub {
     owner = "DBeidachazi";
     repo = "liblhdcv5";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Ba2/zfcfmP0SRE7lYUOeEOcq3d8kXJeXdzhmFTMnwNI=";
+    hash = "sha256-/QxxscRrm6aFB8PZPtwkrXzoQn51lJXcp7fA4UCtjso=";
   };
-
-  patches = [
-    (fetchpatch2 {
-      name = "honor-prefix-in-generated-pkg-config-file.patch";
-      url = "https://github.com/DBeidachazi/liblhdcv5/commit/0df76b08196dc26e460404189279b17a7101af74.patch?full_index=1";
-      hash = "sha256-sNbZUA0Wq+CM/IZIFMbka6CmgsHhhyDhrmN8OmN9x8I=";
-    })
-  ];
 
   cargoRoot = "aosp";
   cargoDeps = rustPlatform.fetchCargoVendor {

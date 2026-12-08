@@ -340,21 +340,21 @@
   };
   reboot-to-windows = {
     pname = "reboot-to-windows";
-    version = "3ac8fb10d13ef0419c05138c6c564e5ad06e104f";
+    version = "9386082fe6a2d9713c8a7684e4ccaa917fd5ff5d";
     src = fetchFromGitHub {
       owner = "ccicnce113424";
       repo = "reboot-to-windows";
-      rev = "3ac8fb10d13ef0419c05138c6c564e5ad06e104f";
+      rev = "9386082fe6a2d9713c8a7684e4ccaa917fd5ff5d";
       fetchSubmodules = false;
-      sha256 = "sha256-NF4qVnkWzddsnjEvCPH3w5eJLQ70PNFwcn/8Cy+c37M=";
+      sha256 = "sha256-+ZLqzZTOozEr95QKRRgeXy+U3PBycQ98HFCpTSDOXZU=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-NF4qVnkWzddsnjEvCPH3w5eJLQ70PNFwcn_8Cy+c37M=/Cargo.lock";
+      lockFile = ./. + "/sha256-+ZLqzZTOozEr95QKRRgeXy+U3PBycQ98HFCpTSDOXZU=/Cargo.lock";
       outputHashes = {
         
       };
     };
-    date = "2026-12-06";
+    date = "2026-12-07";
   };
   splayer-kde-bar-lyc = {
     pname = "splayer-kde-bar-lyc";
