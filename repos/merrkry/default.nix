@@ -4,6 +4,7 @@
 let
   packages = rec {
     codex-bin = pkgs.callPackage ./pkgs/codex-bin { };
+    delta-bin = pkgs.callPackage ./pkgs/delta-bin { };
     determinate-nix = pkgs.callPackage ./pkgs/determinate-nix { };
     fcitx5-vinput-lite = pkgs.callPackage ./pkgs/fcitx5-vinput-lite { };
     huacnlee-cargo-bin = pkgs.callPackage ./pkgs/huacnlee-cargo-bin { };
