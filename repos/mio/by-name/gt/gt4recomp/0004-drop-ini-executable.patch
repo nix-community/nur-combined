@@ -1,0 +1,121 @@
+diff --git a/native/linux/linux_main.cpp b/native/linux/linux_main.cpp
+index 136b4b0..3014ce7 100644
+--- a/native/linux/linux_main.cpp
++++ b/native/linux/linux_main.cpp
+@@ -99,7 +99,7 @@ int prepare_direct_start(int argc, char **argv, std::vector<std::string> &argume
+   } else {
+     std::filesystem::create_directories(folders->config_dir, error);
+     std::ofstream out{ini};
+-    out << start::template_text(*folders, start::find_elf(*folders, access));
++    out << start::template_text(*folders);
+     if (!out) return refuse_start("Cannot write " + ini.string(), window);
+     std::fprintf(stderr, "[start] wrote %s\n", ini.string().c_str());
+   }
+diff --git a/native/linux/linux_standalone.cpp b/native/linux/linux_standalone.cpp
+index 776a1be..cea7a49 100644
+--- a/native/linux/linux_standalone.cpp
++++ b/native/linux/linux_standalone.cpp
+@@ -74,8 +74,7 @@ Config parse_config(std::string_view text, const Folders &folders) {
+     }
+     const std::string key = lower(trim(std::string_view(line).substr(0, equals)));
+     const std::string value = trim(std::string_view(line).substr(equals + 1));
+-    std::optional<std::filesystem::path> *slot = key == "elf"       ? &config.elf
+-                                                 : key == "disc"    ? &config.disc
++    std::optional<std::filesystem::path> *slot = key == "disc"    ? &config.disc
+                                                  : key == "memcard" ? &config.memcard
+                                                                     : nullptr;
+     if (!slot) {
+@@ -137,7 +136,7 @@ Resolved resolve(const Folders &folders, const std::optional<Config> &config, co
+   }
+ 
+   // The command line play.sh passes, with the user's options replacing their default.
+-  std::optional<std::filesystem::path> elf = config && config->elf ? config->elf : find_elf(folders, access, game);
++  std::optional<std::filesystem::path> elf = find_elf(folders, access, game);
+   std::optional<std::filesystem::path> disc = config ? config->disc : std::nullopt;
+   std::string card = (config && config->memcard ? *config->memcard : folders.data_dir / game.default_card).string();
+   std::string region = "--ntsc", window = "--window";
+@@ -173,7 +172,7 @@ Resolved resolve(const Folders &folders, const std::optional<Config> &config, co
+   return out;
+ }
+ 
+-std::string template_text(const Folders &folders, const std::optional<std::filesystem::path> &elf, const Game &game) {
++std::string template_text(const Folders &folders, const Game &game) {
+   std::string text = "# GT4Recomp on Linux, " + std::string(game.display_name) +
+       ": the settings of a direct start (start gt4_linux_window without arguments).\n"
+       "# key=value lines; '#' starts a comment. A variable set in the environment (GT4_*) or an option on the\n"
+@@ -181,7 +180,6 @@ std::string template_text(const Folders &folders, const std::optional<std::files
+       "version=1\n"
+       "\n"
+       "# The game files. disc must be set before the first start.\n";
+-  text += "elf=" + (elf ? elf->string() : std::string()) + "\n";
+   text += "disc=\n";
+   text += "# The memory card; a missing file starts as a new card the game offers to format. Default: " +
+           (folders.data_dir / game.default_card).string() + "\n";
+@@ -216,4 +214,8 @@ std::string template_text(const Folders &folders, const std::optional<std::files
+   return text;
+ }
+ 
++std::string template_text(const Folders &folders, const std::optional<std::filesystem::path> &, const Game &game) {
++  return template_text(folders, game);
++}
++
+ } // namespace gt4::linux_start
+diff --git a/native/linux/linux_standalone.hpp b/native/linux/linux_standalone.hpp
+index 1b52646..e5a4b6d 100644
+--- a/native/linux/linux_standalone.hpp
++++ b/native/linux/linux_standalone.hpp
+@@ -70,7 +70,7 @@ std::optional<Folders> find_folders(const std::filesystem::path &executable_dir,
+ 
+ struct Config {
+   standalone::Config shared;            // the Windows keys
+-  std::optional<std::filesystem::path> elf, disc, memcard;
++  std::optional<std::filesystem::path> disc, memcard;
+   std::vector<std::string> warnings;    // shared.warnings plus the path keys' own
+ };
+ 
+@@ -99,6 +99,7 @@ Resolved resolve(const Folders &folders, const std::optional<Config> &config, co
+ 
+ // The commented game.ini written on the first start when none exists: every key with play.sh's choices, the ELF found
+ // by find_elf (else an empty value) and empty disc and memcard lines to fill in.
++std::string template_text(const Folders &folders, const Game &game = kGame);
+ std::string template_text(const Folders &folders, const std::optional<std::filesystem::path> &elf, const Game &game = kGame);
+ 
+ } // namespace gt4::linux_start
+diff --git a/native/linux/linux_standalone_fixture.cpp b/native/linux/linux_standalone_fixture.cpp
+index afcef02..b224f8b 100644
+--- a/native/linux/linux_standalone_fixture.cpp
++++ b/native/linux/linux_standalone_fixture.cpp
+@@ -91,8 +91,7 @@ int main() {
+ 
+   // The template parses with no warnings, and once a disc is set it starts with play.sh's settings.
+   {
+-    std::string text = start::template_text(*folders, producer_elf, start::kV200Game);
+-    check(text.find("elf=" + producer_elf.string() + "\n") != std::string::npos, "template names the found ELF");
++    std::string text = start::template_text(*folders, start::kV200Game);
+     auto config = start::parse_config(text, *folders);
+     check(config.warnings.empty(), "template: no warnings");
+     check(!config.disc && !config.memcard, "template: empty disc and memcard lines are not chosen");
+@@ -160,9 +159,7 @@ int main() {
+     auto config = start::parse_config("disc=/discs/missing.iso\n", *folders);
+     auto r = start::resolve(*folders, config, {}, fake.access(), start::kV200Game);
+     check(r.problem.find("/discs/missing.iso") != std::string::npos, "a missing disc is named");
+-    config = start::parse_config("elf=/nowhere/SCUS_973.28.elf\ndisc=/discs/GT4.iso\n", *folders);
+-    r = start::resolve(*folders, config, {}, fake.access(), start::kV200Game);
+-    check(r.problem.find("elf=") != std::string::npos, "a missing ELF names elf=");
++
+   }
+ 
+   // Spec II (TASK-100): its own config file, ELF, ELF folder and default card; the same keys and precedence.
+@@ -174,9 +171,9 @@ int main() {
+     check(std::string(spec2.config_file) == "game-spec2.ini", "Spec II reads game-spec2.ini");
+     check(start::find_elf(*folders, both.access(), spec2) == spec2_elf, "Spec II ELF found in ../linux074-spec2-elf");
+     check(start::find_elf(*folders, both.access(), start::kV200Game) == producer_elf, "v2.00 still finds its own ELF");
+-    std::string text = start::template_text(*folders, spec2_elf, spec2);
+-    check(text.find("Spec II") != std::string::npos && text.find("elf=" + spec2_elf.string() + "\n") != std::string::npos,
+-          "Spec II template names the game and its ELF");
++    std::string text = start::template_text(*folders, spec2);
++    check(text.find("Spec II") != std::string::npos,
++          "Spec II template names the game");
+     check(start::parse_config(text, *folders).warnings.empty(), "Spec II template: no warnings");
+     auto r = start::resolve(*folders, std::nullopt, {}, both.access(), spec2);
+     check(r.problem.find("game-spec2.ini") != std::string::npos && r.problem.find("Spec II") != std::string::npos,

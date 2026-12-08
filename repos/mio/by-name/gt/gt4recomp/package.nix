@@ -58,6 +58,7 @@ clangStdenv.mkDerivation {
     # Upstream moved the pinned inputs from docs/inputs to pins/, but the seed
     # manifest still names the old path.
     ./0003-seed-manifest-path.patch
+    ./0004-drop-ini-executable.patch
   ];
 
   strictDeps = true;
