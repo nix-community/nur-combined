@@ -59,14 +59,37 @@ setup-remotes() {
 
 push() {
     local flags=()
+    local skip_remotes=()
     local branch="aurora"
+    local i arg skip_value
+    local -a parsed_skips=()
 
-    for arg in "$@"; do
-        if [[ "$arg" == -* ]]; then
-            flags+=("$arg")
-        else
-            branch="$arg"
-        fi
+    local args=("$@")
+    for ((i = 0; i < ${#args[@]}; i++)); do
+        arg="${args[i]}"
+
+        case "$arg" in
+            -skip|--skip)
+                if ((i + 1 >= ${#args[@]})); then
+                    echo "error: $arg requires a remote name" >&2
+                    return 2
+                fi
+                skip_value="${args[++i]}"
+                IFS=',' read -r -a parsed_skips <<< "$skip_value"
+                skip_remotes+=("${parsed_skips[@]}")
+                ;;
+            -skip=*|--skip=*)
+                skip_value="${arg#*=}"
+                IFS=',' read -r -a parsed_skips <<< "$skip_value"
+                skip_remotes+=("${parsed_skips[@]}")
+                ;;
+            -*)
+                flags+=("$arg")
+                ;;
+            *)
+                branch="$arg"
+                ;;
+        esac
     done
 
     [[ ${#flags[@]} -eq 0 ]] && flags=("-u")
@@ -77,7 +100,21 @@ push() {
     echo
 
     local ok=true
+    local remote skip_remote
     for remote in "${!GIT_REMOTES[@]}"; do
+        local skip=false
+        for skip_remote in "${skip_remotes[@]}"; do
+            if [[ "$remote" == "$skip_remote" ]]; then
+                skip=true
+                break
+            fi
+        done
+
+        if $skip; then
+            info "skipping $remote"
+            continue
+        fi
+
         info "pushing to $remote..."
         if git push "${flags[@]}" "$remote" "$branch"; then
             ok "pushed to $remote"
@@ -86,6 +123,7 @@ push() {
             ok=false
         fi
     done
+
     echo
     if $ok; then
         ok "all pushes succeeded"
