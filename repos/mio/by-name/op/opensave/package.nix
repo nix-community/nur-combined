@@ -32,6 +32,11 @@ buildGoModule (
 
     vendorHash = "sha256-U2Rz0nn/DXkXboORlGaViZ8K3cfMniQ0eNCj7kY6nrU=";
 
+    # GTK3 announces server-side decorations on Wayland for a frameless window
+    # without a GtkHeaderBar, so KWin draws a title bar above the app's own.
+    # Announce client-side decorations instead, as the window is frameless.
+    patches = [ ./wayland-csd.patch ];
+
     # buildGoModule shares nativeBuildInputs with the Go module FOD, but that
     # derivation has no npmDeps of its own; the frontend hook belongs to the
     # main build only.
@@ -167,7 +172,9 @@ buildGoModule (
       longDescription = ''
         OpenSave syncs game saves between your own devices over the LAN or
         through a relay, with versioned snapshots and conflict handling. Includes
-        the Wails desktop app, the headless CLI, and a relay server.
+        the Wails desktop app, the headless CLI, and a relay server. On Linux the
+        window announces client-side decorations, so compositors such as KDE
+        Plasma do not draw a second title bar above the app's own.
       '';
       homepage = "https://github.com/Liquid-co/OpenSave";
       downloadPage = "https://github.com/Liquid-co/OpenSave/releases";

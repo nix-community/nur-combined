@@ -1,0 +1,107 @@
+diff --git a/cmd/opensave-app/decoration_linux.go b/cmd/opensave-app/decoration_linux.go
+new file mode 100644
+index 0000000..71f6a0c
+--- /dev/null
++++ b/cmd/opensave-app/decoration_linux.go
+@@ -0,0 +1,72 @@
++//go:build linux
++
++package main
++
++/*
++#cgo pkg-config: gtk+-3.0
++#include <gtk/gtk.h>
++
++#ifdef GDK_WINDOWING_WAYLAND
++
++#include <gdk/gdkwayland.h>
++
++static void opensave_announce_csd(GtkWidget *widget) {
++	GdkWindow *window = gtk_widget_get_window(widget);
++	if (window != NULL && GDK_IS_WAYLAND_WINDOW(window)) {
++		gdk_wayland_window_announce_csd(window);
++	}
++}
++
++static void opensave_realize_cb(GtkWidget *widget, gpointer data) {
++	(void)data;
++	opensave_announce_csd(widget);
++}
++
++static gboolean opensave_hook_window(gpointer data) {
++	(void)data;
++	static guint attempts = 0;
++
++	GList *toplevels = gtk_window_list_toplevels();
++	gboolean found = FALSE;
++	for (GList *item = toplevels; item != NULL; item = item->next) {
++		GtkWidget *widget = GTK_WIDGET(item->data);
++		if (gtk_widget_get_realized(widget)) {
++			opensave_announce_csd(widget);
++		} else {
++			g_signal_connect_after(widget, "realize", G_CALLBACK(opensave_realize_cb), NULL);
++		}
++		found = TRUE;
++	}
++	g_list_free(toplevels);
++	if (found || ++attempts > 500) {
++		return G_SOURCE_REMOVE;
++	}
++	return G_SOURCE_CONTINUE;
++}
++
++#else
++
++static gboolean opensave_hook_window(gpointer data) {
++	(void)data;
++	return G_SOURCE_REMOVE;
++}
++
++#endif
++
++static void opensave_watch_window(void) {
++	g_timeout_add(10, opensave_hook_window, NULL);
++}
++*/
++import "C"
++
++// watchWaylandDecorations makes the Wails window announce client-side
++// decorations, so compositors implementing org_kde_kwin_server_decoration
++// (KWin on KDE Plasma) leave the frameless window undecorated instead of
++// drawing a title bar above the one OpenSave paints. GTK3 announces
++// server-side decorations at realize whenever no GtkHeaderBar is installed,
++// even with gtk_window_set_decorated(FALSE), which is what Wails does for
++// Frameless. Poll the GTK main loop briefly for the window, then announce CSD
++// from its realize handler. Must be called before wails.Run starts the loop.
++func watchWaylandDecorations() {
++	C.opensave_watch_window()
++}
+diff --git a/cmd/opensave-app/decoration_other.go b/cmd/opensave-app/decoration_other.go
+new file mode 100644
+index 0000000..424c527
+--- /dev/null
++++ b/cmd/opensave-app/decoration_other.go
+@@ -0,0 +1,7 @@
++//go:build !linux
++
++package main
++
++// watchWaylandDecorations is a no-op outside Linux, where the window manager
++// handles decorations without the xdg-decoration protocol.
++func watchWaylandDecorations() {}
+diff --git a/cmd/opensave-app/main.go b/cmd/opensave-app/main.go
+index 09e46f0..6567d85 100644
+--- a/a/cmd/opensave-app/main.go
++++ b/cmd/opensave-app/main.go
+@@ -45,6 +45,11 @@ func main() {
+ 	// removes its leftover binary) before claiming the single-instance lock.
+ 	cleanupReplacedBinary()
+ 
++	// KWin draws a server-side title bar above the one OpenSave paints unless
++	// the window announces client-side decorations. Scheduled before Wails
++	// shows the window.
++	watchWaylandDecorations()
++
+ 	app := NewApp()
+ 
+ 	err := wails.Run(&options.App{
