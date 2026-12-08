@@ -70,6 +70,11 @@
     "hash": "sha256-QIUTNn4n8UJ6q9iEOhXxcd1Pctk6NKKp3LmBO2KEhwI="
   },
   {
+    "pname": "Aiursoft.DbTools",
+    "version": "10.0.33",
+    "hash": "sha256-HhEjwMkorjjJqDGBCyN5b0UmhyHr5RfCXU4z/EHXex8="
+  },
+  {
     "pname": "Aiursoft.DbTools.InMemory",
     "version": "10.0.32",
     "hash": "sha256-NJSDsCuf+rnW1iDAllWCRck9JK3MHOudRzlgErbksKE="
@@ -101,13 +106,13 @@
   },
   {
     "pname": "Aiursoft.UiStack",
-    "version": "10.1.3",
-    "hash": "sha256-1D+bcJtGBHR/5FV15tZ45dPjKfZvZ7N81lirSzUeWmE="
+    "version": "10.1.6",
+    "hash": "sha256-Ispr5uAjEym+ifrXboJqIN1/bn8IOW0d6JibMhntIgs="
   },
   {
     "pname": "Aiursoft.WebTools",
-    "version": "10.0.26",
-    "hash": "sha256-Or6PfA2uYkeOgIydR98vlprktWT0K9ozkTS9TbYDaVc="
+    "version": "10.0.27",
+    "hash": "sha256-guYUeShK8TL+Czn6WAplIb4nUJ9c0X3yj0ZFHUwV1pw="
   },
   {
     "pname": "Aiursoft.WebTools.Abstractions",
@@ -251,13 +256,28 @@
   },
   {
     "pname": "Microsoft.EntityFrameworkCore",
+    "version": "10.0.14",
+    "hash": "sha256-ISn7Cc7bF8HUlSniBR5cWsJe3nhS4WvSJlvk0WoVZuU="
+  },
+  {
+    "pname": "Microsoft.EntityFrameworkCore",
     "version": "10.0.15",
     "hash": "sha256-uCkN9EleygFbz+2KXI/gUY3wSEzs6sTB6Kg5YoEe+K4="
   },
   {
     "pname": "Microsoft.EntityFrameworkCore.Abstractions",
+    "version": "10.0.0",
+    "hash": "sha256-UDgZbRQcGPaKsE53EH6bvJiv+Q4KSxAbnsVhTVFGG4Q="
+  },
+  {
+    "pname": "Microsoft.EntityFrameworkCore.Abstractions",
     "version": "10.0.15",
     "hash": "sha256-acApi+wqAxIjaWYw7yJEZNWHITACPyKb9X5159QiQoQ="
+  },
+  {
+    "pname": "Microsoft.EntityFrameworkCore.Analyzers",
+    "version": "10.0.0",
+    "hash": "sha256-7Q0jYJO50cqGI+u6gLpootbB8GZvgsgtg0F9FZI1jig="
   },
   {
     "pname": "Microsoft.EntityFrameworkCore.Analyzers",
@@ -306,6 +326,16 @@
   },
   {
     "pname": "Microsoft.Extensions.Caching.Memory",
+    "version": "10.0.0",
+    "hash": "sha256-AMgDSm1k6q0s17spGtyR5q8nAqUFDOxl/Fe38f9M+d4="
+  },
+  {
+    "pname": "Microsoft.Extensions.Caching.Memory",
+    "version": "10.0.14",
+    "hash": "sha256-MWPEjHpOVA+P4EiLnOBKaflAx9UY90XGVTMQozlO3m8="
+  },
+  {
+    "pname": "Microsoft.Extensions.Caching.Memory",
     "version": "10.0.15",
     "hash": "sha256-sD7sGBbMZN5g/1CLb6fDG7XZ2eA53JK9sO2ldtAjMd0="
   },
@@ -313,6 +343,11 @@
     "pname": "Microsoft.Extensions.Configuration",
     "version": "10.0.15",
     "hash": "sha256-M2WUAYW8Zesq1CZvBGoeBZKQ9XtFB/oLVEQqzCa0kTY="
+  },
+  {
+    "pname": "Microsoft.Extensions.Configuration.Abstractions",
+    "version": "10.0.14",
+    "hash": "sha256-lsCkICXAFxXnAqGv4i0L0UMEqO8vjmXIy6ZuhellwO0="
   },
   {
     "pname": "Microsoft.Extensions.Configuration.Abstractions",
@@ -413,6 +448,16 @@
     "pname": "Microsoft.Extensions.Identity.Stores",
     "version": "10.0.15",
     "hash": "sha256-Y+virRGQoIlqz9BeHQMKdJmkXcsFOln68IfrogjH/Cw="
+  },
+  {
+    "pname": "Microsoft.Extensions.Logging",
+    "version": "10.0.0",
+    "hash": "sha256-P+zPAadLL63k/GqK34/qChqQjY9aIRxZfxlB9lqsSrs="
+  },
+  {
+    "pname": "Microsoft.Extensions.Logging",
+    "version": "10.0.14",
+    "hash": "sha256-/cSTTzhXSCwqHP/UnB0L9ALxCxGwCTOm/GIugbUlJHQ="
   },
   {
     "pname": "Microsoft.Extensions.Logging",
