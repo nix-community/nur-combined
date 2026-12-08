@@ -9,7 +9,7 @@
 
 let
   pname = "ps5upload";
-  version = "13.1.14";
+  version = "13.1.19";
 
   cpu = stdenvNoCC.hostPlatform.parsed.cpu.name;
 
@@ -25,8 +25,8 @@ let
     url = "https://github.com/phantomptr/ps5upload/releases/download/v${version}/PS5Upload-${version}-linux-${arch}.zip";
     hash =
       {
-        x86_64 = "sha256-IKnb+sEyg3UuOPlMngMJbv4fwnTZjYWBXUbNN88d+nI=";
-        aarch64 = "sha256-enegPx8vAm6ITJJmqDY/IyP3LR2DKjXcTcSQqoS/6sE=";
+        x86_64 = "sha256-6oektjqbFI+24IhLPBgerr++/WSNpF/vjPt232hPaKo=";
+        aarch64 = "sha256-QSCPrzOHWMGLUoCaqL0Ue5Umhu54/7rA+yBvLoFXBxI=";
       }
       .${cpu} or (throw "ps5upload: unsupported cpu ${cpu}");
   };
