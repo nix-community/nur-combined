@@ -17,13 +17,13 @@
 
 (stdenv.mkDerivation (finalAttrs: {
   pname = "terminal-browser";
-  version = "0.16.4";
+  version = "0.19.0";
 
   src = fetchFromGitHub {
     owner = "zenbu-labs";
     repo = "terminal-browser";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-dwN69LCu++t+5AL3HAdzZpa52Cty9GWLtKOouvvuLeo=";
+    hash = "sha256-RBMQCo9hG7rdXdw9byTPr/wPo9E+FQ0Q4U/Ype5IaWE=";
   };
 
   pnpmDeps = fetchPnpmDeps {
@@ -38,7 +38,7 @@
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) pname version src;
     cargoRoot = "pixel/engine";
-    hash = "sha256-Jk4koQQC6p/XrVj7eSfa1Dayr5/yBkGDhu21x3SnefU=";
+    hash = "sha256-V9RUnnE5SBjjrIYR1wDqTE0jcrY+1PCndFuDmMlPRDE=";
   };
   cargoRoot = "pixel/engine";
 

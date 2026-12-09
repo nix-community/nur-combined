@@ -84,16 +84,16 @@ let
 
   # Upstream ships this release for Windows NVIDIA.
   windows = buildLarp {
-    version = "1.2.3";
+    version = "1.2.4";
 
     src = fetchFromGitHub {
       owner = "larpcity";
       repo = "larp";
-      rev = "v1.2.3";
-      hash = "sha256-NFM1nxOwj8ZaRy8nfae7GbGJuZCk1FfZRi4dAk+ux+c=";
+      rev = "v1.2.4";
+      hash = "sha256-ZTTkhSPAeYG5RxqJ/5nCN34UWtANVnXizdNOvfncwi4=";
     };
 
-    cargoHash = "sha256-xl6jmXz3wlUoAWMCD4N46ARImrOtrnrRDdz4No/WUgo=";
+    cargoHash = "sha256-oKIfdzevGqZYJByB7OP+KC1jUnK22OvMX7a5jfQD/Ko=";
   };
 
   protonBuild = buildLarp {

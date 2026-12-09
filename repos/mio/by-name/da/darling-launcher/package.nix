@@ -24,13 +24,13 @@
 # runtime) works normally.
 stdenv.mkDerivation {
   pname = "darling-launcher";
-  version = "0.1-unstable-2026-11-13";
+  version = "0-unstable-2026-12-07";
 
   src = fetchFromGitHub {
     owner = "cristim";
     repo = "darling-launcher";
-    rev = "b8ac8d9e11bdeda6079d05a500b06bbbe6e9dac9";
-    hash = "sha256-30EZ96xj1k7aVqjxybyeIREIlLIakq+UXKj16RQclms=";
+    rev = "1309badd323d4b584166096dd0e9a3fe1d55952d";
+    hash = "sha256-g9hMu8wD7g/OPZgv/epL2J95RuK9xZp8MBVoPq7odMc=";
   };
 
   # Upstream uses /usr/bin/stat to validate the ownership of every component
@@ -88,7 +88,7 @@ stdenv.mkDerivation {
   ];
 
   passthru.updateScript = nix-update-script {
-    extraArgs = [ "--version=unstable" ];
+    extraArgs = [ "--version=branch" ];
   };
 
   meta = {

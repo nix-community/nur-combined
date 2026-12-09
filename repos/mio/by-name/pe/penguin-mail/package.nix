@@ -3,6 +3,7 @@
   rustPlatform,
   fetchFromGitHub,
   pkg-config,
+  sqlite,
   wrapGAppsHook4,
   openssl,
   gtk4,
@@ -15,16 +16,16 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "penguin-mail";
-  version = "1.0.12";
+  version = "1.1.1";
 
   src = fetchFromGitHub {
     owner = "c9dev";
     repo = "penguin-mail";
     rev = "v${version}";
-    hash = "sha256-F6bBphfyMHTH79cscaRkeV/j4oRTyhiRPltUgKqTAhU=";
+    hash = "sha256-xfAN3LirlgNOMQpjWXsjrbGcCSd4P0MUfQvzFwNdAEQ=";
   };
 
-  cargoHash = "sha256-+8Dvr/eHTYDJst9/MQ1MS0GLWqmkiVGuRe+cLh2MZOs=";
+  cargoHash = "sha256-qhlLQCMduOesOw2iHskQppI63VUB8AHXzlXgdtVn0Nw=";
 
   nativeBuildInputs = [
     pkg-config
@@ -33,6 +34,7 @@ rustPlatform.buildRustPackage rec {
 
   buildInputs = [
     openssl
+    sqlite
     gtk4
     glib
     webkitgtk_6_0
@@ -40,6 +42,10 @@ rustPlatform.buildRustPackage rec {
   ];
 
   doCheck = false;
+
+  preBuild = ''
+    export AWS_LC_SYS_USE_SYSTEM=0
+  '';
 
   passthru.updateScript = writeShellApplication {
     name = "update-penguin-mail";

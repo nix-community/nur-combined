@@ -22,7 +22,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "reg2";
-  version = "0.8.0";
+  version = "0.9.0";
 
   src = fetchFromGitHub {
     owner = "reG2-project";
@@ -30,7 +30,7 @@ stdenv.mkDerivation (finalAttrs: {
     tag = "v${finalAttrs.version}";
     # The game's headers come from the pinned GTA2Hax submodule.
     fetchSubmodules = true;
-    hash = "sha256-zGk5pxY4Awc5nBImtMNHms1TmDycszYDlLey5DaA3lM=";
+    hash = "sha256-8r/abVMp4+8eDy58ePhFJslYeQUTW+0REKA8CiNJaQc=";
   };
 
   nativeBuildInputs = [

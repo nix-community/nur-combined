@@ -83,8 +83,8 @@ let
   src = fetchFromGitHub {
     owner = "KytyPS5";
     repo = "KytyPS5";
-    tag = "KytyPS5-2026-11-26-b3d8c04";
-    hash = "sha256-v/fTwO9osChyZ1dbA7K+8cYBLOeRSjtEW+LjKcnynjE=";
+    tag = "KytyPS5-2026-12-04-d3e3251";
+    hash = "sha256-63dHAHhrZDW2OuBec29wVZIfmxJnskd1QajzmvkeAUo=";
   };
 
   # nixpkgs 26.11 dropped x86_64-darwin, and KytyPS5's macOS build is x86-64
@@ -321,7 +321,7 @@ if stdenv.hostPlatform.isDarwin && stdenv.hostPlatform.system != "x86_64-darwin"
 else
   stdenv.mkDerivation {
     pname = "kytyps5";
-    version = "0-unstable-2026-11-26";
+    version = "0-unstable-2026-12-04";
     inherit src;
 
     patches = [ ./noto-fonts-local.patch ];

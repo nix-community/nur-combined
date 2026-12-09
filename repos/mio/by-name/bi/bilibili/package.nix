@@ -24,18 +24,18 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "bilibili";
-  version = "1.21.0-1";
+  version = "1.21.0-2";
 
   src = fetchFromGitHub {
     owner = "msojocs";
     repo = "bilibili-linux";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-BPjF80AH9LO6lqJHuLg9fBVymCy7cjTc31jc8PnYi1M=";
+    hash = "sha256-tWteIL+mDG3iP87fyaCni+mXgKDVuhJqbtmhAI0YH8E=";
   };
 
   bilibiliInstaller = fetchurl {
     url = "https://dl.hdslb.com/mobile/fixed/bili_win/bili_win-install.exe";
-    hash = "sha256-AvXZ7WFq9wS/Frm25hRuQcUDqVZNgmZodJq/3wyzX3o=";
+    hash = "sha256-slj5jUft4Fc1faLgUjKef+5K4T4njAaX0siLSYiYAfI=";
   };
 
   pnpmDeps = fetchPnpmDeps {

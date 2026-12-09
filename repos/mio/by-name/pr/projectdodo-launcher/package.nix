@@ -374,6 +374,7 @@ stdenv.mkDerivation (
       lib.optionals stdenv.hostPlatform.isLinux [
         "amiibo_import"
         "save_kill"
+        "prepare_e2e"
       ]
       ++ lib.optionals stdenv.hostPlatform.isDarwin [
         "prepare_io_test"

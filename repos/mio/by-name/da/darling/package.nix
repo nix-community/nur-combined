@@ -135,14 +135,14 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "darling";
-  version = "0.1.20260608-unstable-2026-12-03";
+  version = "0.1.20260608-unstable-2026-12-07";
 
   src = fetchFromGitHub {
     owner = "darlinghq";
     repo = "darling";
-    rev = "1afb443bc60b6fdcc67ec8afbbdad891d7226462";
+    rev = "74a7da8ae0c80f89ffe984b719b5d16adc348135";
     fetchSubmodules = true;
-    hash = "sha256-SzHU1K05DwF3ojTPEnnrpaJ052iZMKNRIqQs0FbqbQI=";
+    hash = "sha256-WQqvqcQe72QFsJ92RsSzHnwDnWg6ZwNHjhcGkqjHu/o=";
     # Remove 500MB of dependency test files to get under Hydra output limit
     postFetch = ''
       rm -r $out/src/external/openjdk/test

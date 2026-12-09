@@ -94,10 +94,10 @@ let
     ;
 
   # Upstream prepares its gRPC backend against this exact llama.cpp revision.
-  llamaRev = "f6d944f6d5d3fd08e21414811d592a68d1f2c558";
-  llamaHash = "sha256-KsvLO26w6hzEEdscIPrizEwny5BhvSyzNgwxsscDNF8=";
-  stableDiffusionRev = "b3319c02f7a7cd724fb17aa4463f03ce981aa886";
-  stableDiffusionHash = "sha256-wLbti1o5orKbBDFppiGJq84PoMwMr+ZB3rfqA0PsReU=";
+  llamaRev = "a4e5552dbbb8128d5a3335b7dafba40a45a24eac";
+  llamaHash = "sha256-EoAg50v3HBWQlXXMa643HP3/0yVD80NnqsDqapBlSVc=";
+  stableDiffusionRev = "f036d778c08c8dc7173adda072848cd89f22e47f";
+  stableDiffusionHash = "sha256-BOXjyiPIOKTKd8PqBL4SYVD8uA0XKAWXtvjIAsC1G10=";
 
   llama-cpp-rpc =
     (llama-cpp-grpc.overrideAttrs (prev: {
@@ -436,12 +436,12 @@ let
       stdenv;
 
   pname = "local-ai";
-  version = "5.1.1";
+  version = "5.2.0";
   src = fetchFromGitHub {
     owner = "mudler";
     repo = "LocalAI";
     tag = "v${version}";
-    hash = "sha256-PQI5sy01u/Gwjk1fNOT6x74OCjLQkW6rowPuA0q5j2U=";
+    hash = "sha256-7y83RZGav5DkOyyC4f9W2cr8A8S2sP3WyX8h+qU/A8s=";
   };
 
   prepare-sources =
@@ -467,7 +467,7 @@ let
 
     npmDeps = fetchNpmDeps {
       src = "${src}/core/http/react-ui";
-      hash = "sha256-JWIB3/ESAaVOqk7ryUPlNgMtz+g4Uj6K6lAhLihGwvM=";
+      hash = "sha256-hP5BsjHjMnBsuv88fHwsiuNpAtIQTWJXdjuarQxrYOY=";
     };
 
     nativeBuildInputs = [
@@ -491,7 +491,7 @@ let
   self = buildGoModule.override { stdenv = effectiveStdenv; } {
     inherit pname version src;
 
-    vendorHash = "sha256-aNOMzimpzveQAfgigO9ozQduhBo5YU6d7USCLTUQJFY=";
+    vendorHash = "sha256-92+GES/8YCvwQsPTM8DhgNRx83oSkI9NYZXnWMbQrjM=";
 
     env.NIX_CFLAGS_COMPILE = " -isystem ${opencv}/include/opencv4";
 

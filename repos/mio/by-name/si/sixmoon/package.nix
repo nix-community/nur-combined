@@ -10,13 +10,13 @@
 let
   windows = pkgsCross.mingw-msvcrt-x86_64.rustPlatform.buildRustPackage (finalAttrs: {
     pname = "sixmoon";
-    version = "1.2.5";
+    version = "1.3.11";
 
     src = fetchFromGitHub {
       owner = "srmooon";
       repo = "sixmoon";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-gubcb+a5QUcTpm9N/Y+JcMiGAWZrVhk6Cw3bbhSMtnk=";
+      hash = "sha256-IFQwLAEd+dMcwe3I2knmU3j14lrKhk34gl4UresF7OE=";
     };
 
     patches = [ ./disable-update-checker.patch ];
@@ -25,7 +25,7 @@ let
       "--binary"
     ];
 
-    cargoHash = "sha256-/KjO3T4SaWhAy4sWijhPxeAQ+HBv3vCEpSNAHd2Pzmk=";
+    cargoHash = "sha256-d8VsVFc7izdT9Db7UgafBXegjL3o38Zv7GHLwT9vPsE=";
     cargoBuildFlags = [
       "-p"
       "sixmoon"

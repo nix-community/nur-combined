@@ -34,13 +34,13 @@ let
 
   longroadWindows = mingw.rustPlatform.buildRustPackage {
     pname = "longroad";
-    version = "0.1.0-unstable-2026-12-03";
+    version = "0.1.0-unstable-2026-12-05";
 
     src = fetchFromGitHub {
       owner = "Lesloo";
       repo = "longroad";
-      rev = "b2928482dc736ea0405263b606e14a9f107d7630";
-      hash = "sha256-kFWXDHAhwVazYChL67Yre04KeKsFasjrPuV9Y3lbyAg=";
+      rev = "f1b255c090e9671365033f7b421c43868ba6a446";
+      hash = "sha256-NN3LIWjkR8UlvUmEOLGqhAQPvhkAIgFweAzV7x5raKA=";
     };
 
     cargoHash = "sha256-n/GdUjzjmg2EzljrlkZdPes/z3WlY5IvfTZ7jXjQNJk=";

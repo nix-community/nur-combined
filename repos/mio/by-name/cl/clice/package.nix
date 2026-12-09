@@ -35,7 +35,7 @@ stdenv.mkDerivation (
     # its own tree and hash. This cannot live in the derivation attributes,
     # which are coerced to strings.
     depsHashes = {
-      x86_64-linux = "sha256-S5jtgk6UOoAP2Xl9+HBdGhOPeMpurG+49mSvjbLOoN0=";
+      x86_64-linux = "sha256-9AWUsKz8JlafFTEy3iOHirpe2/N56YT7BAw6dR4eCJM=";
       aarch64-darwin = "sha256-QP4ID0QOf6f2odTdDMm3CiWkHC299skDJMbedkZG3zI=";
     };
 
@@ -43,7 +43,7 @@ stdenv.mkDerivation (
     # from. The branch is rewritten on every clice release, so a branch URL
     # would make the fixed-output hash stale within a day; the commit keeps the
     # build reproducible. Bump it together with the source revision.
-    registryRev = "51c99de8e6a9a6452ef9c4f920f2a001d38298d3";
+    registryRev = "c5573009dbedc5bd16f6d8a26c18efea83807b9d";
 
     # The darwin build cannot listen in the sandbox (--batch), and its link
     # actions cache ThinLTO output in $TMPDIR. The link action does not inherit
@@ -92,13 +92,13 @@ stdenv.mkDerivation (
   in
   {
     pname = "clice";
-    version = "1.1.2026113007";
+    version = "1.1.2026120711";
 
     src = fetchFromGitHub {
       owner = "clice-io";
       repo = "clice";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-lshwGHsz+Le/B29Ew/jiyiFqWyg6E1LpBdeeLOOS9KI=";
+      hash = "sha256-tRPhUxlErXfauBW0mQuseE6rip3qlYdwiuunWb1Zcvo=";
     };
 
     deps = stdenvNoCC.mkDerivation {

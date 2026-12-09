@@ -9,16 +9,16 @@
 
 buildGoModule rec {
   pname = "goreleaser";
-  version = "2.20.4";
+  version = "2.20.5";
 
   src = fetchFromGitHub {
     owner = "goreleaser";
     repo = "goreleaser";
     tag = "v${version}";
-    hash = "sha256-3OjYIaA0Djn2Y0s/io+EQe4O4tNhNmnPNoZMAf3yfAI=";
+    hash = "sha256-6SzIRFoiUVIDqFeTsji6wuv5nunuzkeRv+Y7+tPH4As=";
   };
 
-  vendorHash = "sha256-ZtYPh483JgttKNF34IHeEX5MaqBZGsEcViHVvoavYq8=";
+  vendorHash = "sha256-mOP2NGkvBI84cvvWrzqoUYSrDtsvITWRmy+aDTfU3ZE=";
 
   subPackages = [ "." ];
 

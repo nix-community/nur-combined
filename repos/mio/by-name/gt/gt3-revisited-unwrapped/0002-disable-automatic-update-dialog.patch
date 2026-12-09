@@ -18,7 +18,7 @@ diff --git a/src/app/updates.cpp b/src/app/updates.cpp
  void Updates::update_due() {
 -    const net::GameVersion& ours = net::this_game_version();
 -    net::GameVersion v = net::prompt_version(latest_, min_online_);
--    startup_due_ = net::show_startup_prompt(ours, latest_, min_online_, dismissed_) &&
+-    startup_due_ = net::show_startup_prompt(ours, latest_, min_online_, dismissed_, launcher_) &&
 -                   (!shown_.known() || net::compare_core(v, shown_) > 0);
 +    // Nix owns package updates. The check result still updates Settings and the badge, but only
 +    // an explicit request may open the dialog and its upstream download links.

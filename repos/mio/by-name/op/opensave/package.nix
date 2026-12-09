@@ -21,16 +21,16 @@ buildGoModule (
   finalAttrs:
   {
     pname = "opensave";
-    version = "2.4.1";
+    version = "2.5.0";
 
     src = fetchFromGitHub {
       owner = "Liquid-co";
       repo = "OpenSave";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-dxz9zQo7oeRgHmi4JM4iojiFMb0wM3h93Qk/8FTHkp8=";
+      hash = "sha256-ADqV/UNh7D+UiaXcvWKOd0f//Sx92Tfk9UlJGaiYUxQ=";
     };
 
-    vendorHash = "sha256-U2Rz0nn/DXkXboORlGaViZ8K3cfMniQ0eNCj7kY6nrU=";
+    vendorHash = "sha256-5DYbNFV7FEVFwXdkYzcTLsPkc19P4+jU+XGTckoC7h4=";
 
     # GTK3 announces server-side decorations on Wayland for a frameless window
     # without a GtkHeaderBar, so KWin draws a title bar above the app's own.
