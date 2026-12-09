@@ -33,17 +33,18 @@ jobs:
         run: |
           set -euo pipefail
           nix shell nixpkgs#nix-update -c bash -euc '
-            for package in baidunetdisk lceda-pro; do
+            for package in baidunetdisk codexplusplus lceda-pro; do
               echo "::group::Update $package"
               export UPDATE_NIX_ATTR_PATH="$package"
               UPDATE_NIX_OLD_VERSION=$(nix eval --impure --raw ".#$package.version")
               export UPDATE_NIX_OLD_VERSION
               timeout --kill-after=30s 7m bash "pkgs/$package/update.sh"
               echo "::endgroup::"
+              new_version=$(nix eval --impure --raw ".#$package.version")
               if git diff --quiet -- "pkgs/$package"; then
-                printf "%-12s %s\n" "$package" "No changes (see group for details)"
+                printf "%-16s %-12s %s\n" "$package" "$new_version" "No changes"
               else
-                printf "%-12s %s\n" "$package" "Update available"
+                printf "%-16s %-12s %s\n" "$package" "$new_version" "Updated from $UPDATE_NIX_OLD_VERSION"
               fi
             done
           '
@@ -51,7 +52,7 @@ jobs:
       - name: Review changes
         run: |
           git diff --check
-          git diff -- pkgs/baidunetdisk/default.nix pkgs/lceda-pro/default.nix
+          git diff -- pkgs/baidunetdisk/default.nix pkgs/codexplusplus/default.nix pkgs/lceda-pro/default.nix
 
       - name: Create pull request
         uses: peter-evans/create-pull-request@v8
@@ -66,4 +67,5 @@ jobs:
             Full Nix build validation is not performed by this workflow.
           add-paths: |
             pkgs/baidunetdisk/default.nix
+            pkgs/codexplusplus/default.nix
             pkgs/lceda-pro/default.nix
