@@ -231,7 +231,7 @@
     },
     "rime-ice-unstable": {
         "cargoLock": null,
-        "date": "2026-12-07",
+        "date": "2026-12-08",
         "extract": null,
         "name": "rime-ice-unstable",
         "passthru": null,
@@ -243,12 +243,12 @@
             "name": null,
             "owner": "iDvel",
             "repo": "rime-ice",
-            "rev": "fbcc4a40e88062ec5924df7b302dc4c0e9f45359",
-            "sha256": "sha256-SVcMe0ao8NyluV8fXNXg1uElTxRIpaKMQRzGfHwn3+I=",
+            "rev": "31ab2d1b4d0b12e94ec7346d9994998c4b02ff25",
+            "sha256": "sha256-55kA+UuFhgJZHZGk5ht9XjGyo48kTZ3qCaVsixOcLlg=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "fbcc4a40e88062ec5924df7b302dc4c0e9f45359"
+        "version": "31ab2d1b4d0b12e94ec7346d9994998c4b02ff25"
     },
     "rime-moegirl": {
         "cargoLock": null,
