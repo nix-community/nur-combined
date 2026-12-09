@@ -77,6 +77,17 @@ rustPlatform.buildRustPackage (finalAttrs: {
             };
             let notice = compat_notice(Some(mismatched)).expect("an older jj must warn");'
 
+        # jj 0.48 bases a revision-less `workspace add` on revsets.workspace-add (default
+        # heads(::@ & immutable())) instead of @'s parents, so new Workspaces and Workers would
+        # miss unpushed work, .jjfx hooks included. Ask for @-, what every earlier jj did.
+        substituteInPlace src/engine/workspace.rs \
+          --replace-fail 'if let Some(revision) = revision.filter(|revision| !revision.is_empty()) {
+                command.args(["--revision", revision]);
+            }' 'command.args([
+                "--revision",
+                revision.filter(|revision| !revision.is_empty()).unwrap_or("@-"),
+            ]);'
+
         substituteInPlace tests/agent_runtime.rs tests/worker_actions.rs \
           --replace-fail 'PathBuf::from("/usr/bin").as_os_str(),' \
                         'PathBuf::from("${testPathTools}/bin").as_os_str(),'
