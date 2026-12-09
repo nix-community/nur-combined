@@ -63,7 +63,7 @@ jobs:
       queue: max
 
     steps:
-    - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
+    - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
     - name: "Run worker"
       env:
         MISE_CI_TOKEN: ${{ secrets.MISE_CI_TOKEN }}
