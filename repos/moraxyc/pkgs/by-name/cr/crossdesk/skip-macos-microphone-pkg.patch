@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/xmake/targets.lua b/apps/desktop/xmake/targets.lua
-index 1b7c3e4..9f4c85e 100644
+index 0e912d6..e6395ba 100644
 --- a/apps/desktop/xmake/targets.lua
 +++ b/apps/desktop/xmake/targets.lua
-@@ -915,19 +915,7 @@
+@@ -963,19 +963,7 @@ function setup_targets()
              add_files("apps/desktop/src/platform/linux/headless/headless_session.cpp")
          end
          add_rules("crossdesk.slint_runtime")
@@ -20,6 +20,6 @@ index 1b7c3e4..9f4c85e 100644
 -            end)
 -        elseif is_os("windows") then
 +        if is_os("windows") then
-             after_build(copy_usbmmidd_package)
+             after_build(copy_windows_driver_packages)
          end
  end

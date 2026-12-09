@@ -10,6 +10,7 @@
   gupnp-igd,
   libdatachannel,
   libnice,
+  openssl,
   slint-cpp,
   srtp,
   svt-av1,
@@ -48,8 +49,15 @@
                 "relay_diagnostics"
                 "turn_udp_route"
                 "relay_protocol"
+                "turn_channel_bind"
+                "proxy_turn"
                 "desktop_wired_preference"
               ];
+        # proxy_turn_0.1.24.patch adds socket/turn-tls.c, which needs OpenSSL as upstream builds it
+        buildInputs = lib.filter (input: lib.getName input != "gnutls") prevAttrs.buildInputs ++ [
+          openssl
+        ];
+        mesonFlags = prevAttrs.mesonFlags ++ [ (lib.mesonOption "crypto-library" "openssl") ];
         # relay_protocol_0.1.24.patch omits nice/libnice.sym, which static upstream builds do not hit
         postPatch = prevAttrs.postPatch or "" + ''
           echo nice_candidate_relay_type >> nice/libnice.sym
@@ -149,6 +157,8 @@
           [
             "cpp20_constructors"
             "tls_diagnostics"
+            "proxy_handshake"
+            "resolved_connect"
           ];
   });
 

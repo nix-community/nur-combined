@@ -3,6 +3,7 @@ local system_links = {
     atspi = {"atspi"},
     dav1d = {"dav1d"},
     kcp = {"kcp"},
+    libcurl = {"curl"},
     libdatachannel = {"datachannel"},
     libnice = {"nice", "gio-2.0", "gobject-2.0", "glib-2.0"},
     libopus = {"opus"},

@@ -21,6 +21,7 @@
   alsa-lib,
   asio_1_32_0,
   at-spi2-core,
+  curl,
   dav1d,
   dbus,
   freetype,
@@ -73,8 +74,6 @@ stdenv.mkDerivation (finalAttrs: {
     ./disable-fuse2.patch
     # Skip building CrossDeskMicrophone.pkg, which invokes xcrun/codesign/pkgbuild and is not installed
     ./skip-macos-microphone-pkg.patch
-    # desktop_common builds as C++17, where std::string_view::starts_with is unavailable
-    ./fix-cpp17-starts-with.patch
   ];
 
   postPatch = ''
@@ -113,6 +112,7 @@ stdenv.mkDerivation (finalAttrs: {
   ++ lib.optionals stdenv.hostPlatform.isLinux [
     alsa-lib
     at-spi2-core
+    curl
     dbus
     freetype
     fribidi

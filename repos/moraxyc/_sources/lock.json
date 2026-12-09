@@ -276,13 +276,13 @@
     },
     "crossdesk": {
       "version": "1.7.9-1-20261209-unstable-2026-12-09",
-      "rawVersion": "50e655f05e7c0cdb1dadf5072e9f438b037afc0d",
+      "rawVersion": "6b24f76a8fe6b27986dddf197d9d344e443bbfb3",
       "date": "2026-12-09",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/kunkundi/crossdesk.git",
-        "rev": "50e655f05e7c0cdb1dadf5072e9f438b037afc0d",
-        "hash": "sha256-NGLgHQsEneyo9WDfgrRtrwHVJDaXydPdqtMwcm+e46E=",
+        "rev": "6b24f76a8fe6b27986dddf197d9d344e443bbfb3",
+        "hash": "sha256-JbI6ygBKtHHI9vY3eEyd6DxB5xSpv6Jw2BDvr6iVi4U=",
         "fetchSubmodules": true
       },
       "derived": {
