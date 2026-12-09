@@ -171,6 +171,11 @@ _direnv_use_bwrap() {
       for _ p in "${(@)allow_gopass}"; expose_path_ro+=("$password_store_path/$p.gpg")
     fi
 
+    # Cargo
+    expose_path_ro+=(
+      "$HOME/.config/cargo-release/release.toml"
+    )
+
     # NPM
     expose_path_ro+=(
       "$HOME/.npmrc"
