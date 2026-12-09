@@ -1,6 +1,6 @@
 {
   lib,
-  fetchFromGitHub,
+  fetchFromCodeberg,
   buildPythonPackage,
   setuptools,
   adwaita-icon-theme,
@@ -27,36 +27,24 @@
   torchvision,
   tqdm,
   ultralytics,
-  ultralytics-thop,
   wcwidth,
-  wrapGAppsHook3,
+  wrapGAppsHook4,
 }:
 
 let
   version = "0.11.0";
 
-  src = fetchFromGitHub {
+  src = fetchFromCodeberg {
     owner = "ladaapp";
     repo = "lada";
     tag = "v${version}";
     hash = "sha256-9ZIGg7OhAOvt/6iyaVlpqMmiRjooVBe9KP7ly2wX8FQ=";
   };
 
-  # Keep torch, torchvision and ultralytics on the same torch variant.
-  # Ultralytics has its own torch/torchvision inputs,
-  # overriding only lada's dependencies would otherwise pull a second.
-  ultralytics-thop' = ultralytics-thop.override { inherit torch; };
-  ultralytics' =
-    (ultralytics.override {
-      inherit torch torchvision;
-      ultralytics-thop = ultralytics-thop';
-    }).overridePythonAttrs
-      (old: {
-        # Lada's inference code uses Ultralytics internals,
-        # and upstream ships this patch to keep NMS from timing out on long videos.
-        # It applies cleanly to the 8.4.x series, including nixpkgs' current 8.4.51.
-        patches = (old.patches or [ ]) ++ [ "${src}/patches/increase_mms_time_limit.patch" ];
-      });
+  # Upstream patch to keep NMS from timing out on long videos.
+  ultralytics' = ultralytics.overridePythonAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ "${src}/patches/increase_mms_time_limit.patch" ];
+  });
 in
 buildPythonPackage (finalAttrs: {
   pname = "lada";
@@ -72,7 +60,7 @@ buildPythonPackage (finalAttrs: {
   nativeBuildInputs = [
     gettext
     gobject-introspection
-    wrapGAppsHook3
+    wrapGAppsHook4
   ];
 
   buildInputs = [
@@ -131,8 +119,11 @@ buildPythonPackage (finalAttrs: {
       $out/share/icons/hicolor/128x128/apps/io.github.ladaapp.lada.png
   '';
 
+  dontWrapGApps = true;
+
   preFixup = ''
-    gappsWrapperArgs+=(
+    makeWrapperArgs+=("''${gappsWrapperArgs[@]}")
+    makeWrapperArgs+=(
       --prefix PATH : ${
         lib.makeBinPath [
           ffmpeg
@@ -150,6 +141,7 @@ buildPythonPackage (finalAttrs: {
     "lada.gui.main"
   ];
 
+  # Upstream has no test suite yet (no tests/ directory, no pytest config).
   doCheck = false;
 
   meta = {

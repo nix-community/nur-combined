@@ -14,7 +14,7 @@ in
   lada =
     if isLinux then final.python314Packages.toPythonApplication final.python314Packages.lada else null;
 
-  python314Packages = prev.python314Packages.override {
-    overrides = _pyFinal: _pyPrev: python314PackagesRaw;
-  };
+  python314Packages = prev.python314Packages.overrideScope (
+    pyFinal: _pyPrev: python314PackagesRaw.packages pyFinal
+  );
 }
