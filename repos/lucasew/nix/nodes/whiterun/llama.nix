@@ -54,6 +54,14 @@ in
           # the recurrent part (~50 MiB; ~150 MiB on the 27B), the attention KV
           # is trimmed by position as usual.
           "*" = {
+            # Two slots, one warm state per opencode session: switching between
+            # two agents then costs nothing instead of a cache-ram round trip
+            # plus a re-prefill of whatever diverged after the last checkpoint.
+            # kv-unified keeps -c as ONE shared pool. Without it n_ctx_seq is
+            # ctx-size / n_parallel (llama-context.cpp), so the 262144 and
+            # 131072 advertised in modules/opencode/modot.cue would be halved
+            # and long requests would be truncated silently.
+            kv-unified = "on";
             # checkpoint inside long messages (tool output, diffs, logs) every
             # 4k prompt tokens; also lowers --checkpoint-min-step to 4096 so
             # these are not culled as too close to an earlier one.
@@ -61,8 +69,9 @@ in
             ctx-checkpoints = "32";
             # host RAM for saved prompt states plus their checkpoints (MiB),
             # -1 = no limit. A state that does not fit is skipped entirely
-            # ("prompt state size ... exceeds cache size limit").
-            cache-ram = "8192";
+            # ("prompt state size ... exceeds cache size limit"). ctx-checkpoints
+            # is per slot, so two slots double the budget 8 GiB was sized for.
+            cache-ram = "12288";
             metrics = "on";
           };
           # Qwen3.5-9B Q4_K_M + matching F16 projector from the same HF repo.
@@ -75,7 +84,7 @@ in
             ngl = "99";
             ctx-size = "131072";
             flash-attn = "on";
-            parallel = "1";
+            parallel = "2";
             cache-type-k = "q4_0";
             cache-type-v = "q4_0";
             jinja = "on";
@@ -95,7 +104,7 @@ in
             n-cpu-moe = "27";
             ctx-size = "131072";
             flash-attn = "on";
-            parallel = "1";
+            parallel = "2";
             cache-type-k = "q4_0";
             cache-type-v = "q4_0";
             jinja = "on";
@@ -124,7 +133,7 @@ in
             n-cpu-moe = "25";
             ctx-size = "262144";
             flash-attn = "on";
-            parallel = "1";
+            parallel = "2";
             cache-type-k = "q4_0";
             cache-type-v = "q4_0";
             load-mode = "mmap";
@@ -151,7 +160,7 @@ in
             ngl = "99";
             ctx-size = "262144";
             flash-attn = "on";
-            parallel = "1";
+            parallel = "2";
             cache-type-k = "q4_0";
             cache-type-v = "q4_0";
             # This one's recurrent state is ~150 MiB per checkpoint (48 linear
