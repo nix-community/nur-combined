@@ -9,24 +9,24 @@ lib
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "1l6j2lh46ryq4rgplzkhnz75sv824xlk9721v7m4s8ips53gvgn5";
-    armv7l-linux = "0lg9i7dszam8rhvk28hiqi8biilbm1pc6kx4ma9vaic3dbxygkry";
-    aarch64-linux = "1a2vk35hhii5gq70mhj7ip1dbmr973c4yxd8cj60c587kqg13azl";
-    x86_64-darwin = "024saz3lckp1qyx8zznqckyyifgryx5hjd3cfl9jvjh9m59l1r95";
-    aarch64-darwin = "0fwnhbka8a45dx6nfq3lsxzh5cdpazcnwm8092b899rv6dhabg1n";
+    x86_64-linux = "08d03p3fwhrppm108z9jr8i804hjf5njgp2cbi15wk3dy9g6p1fa";
+    armv7l-linux = "0bfkb6a61nfw52l5qxzh13hll7j0zl00fdsg172rwk5ksy5zn04d";
+    aarch64-linux = "0gai10afg5qb5sq2kcdvvmngw3g4y2d46z2s8wzqp2i180zz5y0d";
+    x86_64-darwin = "0b0wxcz3583gbynrg6fzml56vhnif8n6gaa253l1d583nvxdqz94";
+    aarch64-darwin = "1dny4yr92xd2gzlgnallk4p8q12ckyhxa6iz87m0xqkamlxngs34";
   };
 
   urlMap = {
-    x86_64-linux = "https://dl.dagger.io/dagger/releases/1.0.0-beta.31/dagger_v1.0.0-beta.31_linux_amd64.tar.gz";
-    armv7l-linux = "https://dl.dagger.io/dagger/releases/1.0.0-beta.31/dagger_v1.0.0-beta.31_linux_armv7.tar.gz";
-    aarch64-linux = "https://dl.dagger.io/dagger/releases/1.0.0-beta.31/dagger_v1.0.0-beta.31_linux_arm64.tar.gz";
-    x86_64-darwin = "https://dl.dagger.io/dagger/releases/1.0.0-beta.31/dagger_v1.0.0-beta.31_darwin_amd64.tar.gz";
-    aarch64-darwin = "https://dl.dagger.io/dagger/releases/1.0.0-beta.31/dagger_v1.0.0-beta.31_darwin_arm64.tar.gz";
+    x86_64-linux = "https://dl.dagger.io/dagger/releases/1.0.0-beta.32/dagger_v1.0.0-beta.32_linux_amd64.tar.gz";
+    armv7l-linux = "https://dl.dagger.io/dagger/releases/1.0.0-beta.32/dagger_v1.0.0-beta.32_linux_armv7.tar.gz";
+    aarch64-linux = "https://dl.dagger.io/dagger/releases/1.0.0-beta.32/dagger_v1.0.0-beta.32_linux_arm64.tar.gz";
+    x86_64-darwin = "https://dl.dagger.io/dagger/releases/1.0.0-beta.32/dagger_v1.0.0-beta.32_darwin_amd64.tar.gz";
+    aarch64-darwin = "https://dl.dagger.io/dagger/releases/1.0.0-beta.32/dagger_v1.0.0-beta.32_darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "dagger";
-  version = "1.0.0-beta.31";
+  version = "1.0.0-beta.32";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
