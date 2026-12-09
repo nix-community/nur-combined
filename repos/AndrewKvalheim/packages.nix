@@ -3,7 +3,8 @@ resolved: stable:
 with import ./library/override-utils.lib.nix { inherit stable; nur = ./nur.nix; search = [ "unstable" "unstable-small" ]; };
 
 let
-  inherit (lib) escapeShellArg makeBinPath;
+  inherit (builtins) head match;
+  inherit (lib) escapeShellArg makeBinPath versionAtLeast;
   inherit (stable) lib;
 
   community-vscode-extensions = (import <community-vscode-extensions>).extensions.${stable.stdenv.hostPlatform.system}.forVSCodeVersion resolved.vscodium.vscodeVersion;
@@ -68,6 +69,7 @@ specify {
   iptables_exporter = any;
   jitsi-meet-electron = { version = "≥2026.8.0"; search = pr 561096 "sha256-uFsFVord8XSOhS+5kbXJjCS5Gmb2GlwAcSa5RgaDyTY="; }; # Pending NixOS/nixpkgs#561096
   jj-dynamic-default-description = any;
+  joplin-desktop = { broken = j: versionAtLeast (head (match ".*electronVersion=([[:digit:].]+).*" j.buildPhase)) "44"; search = pr 598659 "sha256-mVGaXZxPN90Ujo/LqGKBNPYRtfPZ97LjATBDiMwccUw="; }; # NixOS/nixpkgs#597420
   josm-hidpi = any;
   josm-imagery-used = any;
   josm-plugin-build-env = any;
