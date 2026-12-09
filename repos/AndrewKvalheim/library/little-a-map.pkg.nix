@@ -15,7 +15,7 @@ let
 in
 rustPlatform.buildRustPackage (little-a-map: {
   pname = "little-a-map";
-  version = "0.13.12";
+  version = "0.13.13";
   meta = {
     description = "Compositor of player-created Minecraft map items";
     homepage = "https://codeberg.org/AndrewKvalheim/little-a-map";
@@ -29,10 +29,10 @@ rustPlatform.buildRustPackage (little-a-map: {
     owner = "AndrewKvalheim";
     repo = "little-a-map";
     rev = "refs/tags/v${little-a-map.version}";
-    hash = "sha256-yXjm63saNStsvilkvIcs5q7MExmVvQ2goDgznNvzyDU=";
+    hash = "sha256-Lc+pQi6jQxPBwUZ3/942vqjZsJHhm8i5TD8GdyjVXsU=";
   };
 
-  cargoHash = "sha256-Jabyrtl3JPHz/aQxt3wljI9VtkW2FsLHvf/u3+Cera4=";
+  cargoHash = "sha256-eWDLWOqHhI5wnOYUlmljU96WrHIff+5kpYrqc//y3K8=";
 
   nativeBuildInputs = [ cmake pkg-config ];
   buildInputs = [ zstd ];
