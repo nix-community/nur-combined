@@ -14,13 +14,13 @@ stdenv.mkDerivation (finalAttrs: {
   # Upstream switched from date tags (e.g. 2026-10-08) to semver tags (e.g. v1.15.13.0).
   # The old date tags still exist, so the update script only matches the semver ones.
   pname = "equicord";
-  version = "1.15.20.0";
+  version = "1.15.21.0";
 
   src = fetchFromGitHub {
     owner = "Equicord";
     repo = "Equicord";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-F9UJwnQ2kKZGDgaIYYpbJyiTdBUzrrnUaQa1nDfzFPc=";
+    hash = "sha256-eCInp4EWpzRvCiXzvr0swFrbiKOGHTHE7uCQTOEE2FQ=";
   };
 
   pnpmDeps = fetchPnpmDeps {
