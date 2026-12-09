@@ -6,10 +6,10 @@
     "npmDepsHash": "sha256-JHXdK689OQs7u4bF+9fFgvSnmbB37O1NAPeJR9FnsDo="
   },
   "npm:dsh-context": {
-    "version": "0.91.0",
-    "url": "https://registry.npmjs.org/dsh-context/-/dsh-context-0.91.0.tgz",
-    "integrity": "sha512-LI9dRG3ua0ZM/29cWzTWWLgrUzUYmdkuCgsUkvoCj+KExagPlz0XO9+zS6FAtbRM/ff1u/W8BiDImtsD0Q4xwg==",
-    "npmDepsHash": "sha256-ceP+RC4S1Et3UKFNwzjObCAP9Tl6QVCly4WDu8eCjaU="
+    "version": "0.91.1",
+    "url": "https://registry.npmjs.org/dsh-context/-/dsh-context-0.91.1.tgz",
+    "integrity": "sha512-xuFkGQTwNH+gr25QOxdUP/0ErNC3ZV67gFH1M0WGYgV1QyQlqQUvk8WPuoM1Raqt6t1nOPrDbZyawWoATsKCmg==",
+    "npmDepsHash": "sha256-TVDWLOQwwCjSgUVJiVB6NpKXIO1q4og2A9u5Hqc/CCM="
   },
   "github:kingcharleslzy-ai/dsh-purge": {
     "version": "1.7.26",
