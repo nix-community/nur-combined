@@ -5,9 +5,9 @@
     "repo": "rustdesk/rustdesk",
     "skip_prerelease": true
   },
-  "version": "1.5.4",
+  "version": "1.5.5",
   "asset": {
     "file": "rustdesk-{version}-aarch64.dmg",
-    "hash": "sha256-76xgBCKZr36STC+w8ROc/ulLzgW9Xgc6Lny8Qjr1mKs="
+    "hash": "sha256-m6fjFXnSBfjkWqJwH0dvC9QoAPgWqYFnrexRICyY6wo="
   }
 }

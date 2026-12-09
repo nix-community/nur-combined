@@ -6,9 +6,9 @@
     "version_path": "[0].tag_name",
     "url_path": "[0].assets.find(a => a.name.endsWith('.tar.gz')).browser_download_url"
   },
-  "version": "build-70",
+  "version": "build-90-90726e6",
   "asset": {
-    "url": "https://github.com/ForkPrince/frosty/releases/download/build-70/frosty-linux-5.2.0%2B70.tar.gz",
-    "hash": "sha256-Kfhso+NvCWeQeVLWqhmTY5fhQpT1qLo3Oh9EciBUbd0="
+    "url": "https://github.com/ForkPrince/frosty/releases/download/build-90-90726e6/frosty-linux-5.2.0%2B90.90726e6.tar.gz",
+    "hash": "sha256-rodwPZD6z28e7sqZhYQ+n+rbsMc9NRxJ8yfQ3gNV5dk="
   }
 }

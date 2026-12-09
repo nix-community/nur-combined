@@ -8,14 +8,14 @@
     "x86_64-linux": {
       "repo": "imputnet/helium-linux",
       "file": "helium-{version}-x86_64.AppImage",
-      "hash": "sha256-iN1Qp0APc08GmTix7fjSKyAEBRQDQAN3amsAVf+voRI=",
-      "version": "0.23.0.1"
+      "hash": "sha256-wnixBfFwhBQCVGAizUwTXXyxfsbfLhK9olcHcfwMsLY=",
+      "version": "0.23.1.1"
     },
     "aarch64-linux": {
       "repo": "imputnet/helium-linux",
       "file": "helium-{version}-arm64.AppImage",
-      "hash": "sha256-1EfaluVEWbEUgSctoIRfupDVpN7YfMwUp12kAgMgvKQ=",
-      "version": "0.23.0.1"
+      "hash": "sha256-0bmYfjVev31rRZOQcoL+tQ4E3SEJb5I1kR0zi1p+31g=",
+      "version": "0.23.1.1"
     },
     "aarch64-darwin": {
       "repo": "imputnet/helium-macos",

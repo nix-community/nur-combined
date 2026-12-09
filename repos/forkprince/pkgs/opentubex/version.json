@@ -6,21 +6,21 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.38.5-beta",
+  "version": "0.38.6-beta",
   "platforms": {
     "x86_64-linux": {
-      "file": "opentubex_0.38.5_beta_amd64.deb",
+      "file": "opentubex_0.38.6_beta_amd64.deb",
       "query": "[0].assets.find(a => a.name.endsWith('_amd64.deb')).name",
-      "hash": "sha256-Eq9p3K++FTqxXNhLsEd+R4u9XKPDXpDLf3EuLm0bST0="
+      "hash": "sha256-aWtqHsotXnB3vO5THKDtE0keuLWtC41qZt2fqeknDqQ="
     },
     "aarch64-linux": {
-      "file": "opentubex_0.38.5_beta_arm64.deb",
+      "file": "opentubex_0.38.6_beta_arm64.deb",
       "query": "[0].assets.find(a => a.name.endsWith('_arm64.deb')).name",
-      "hash": "sha256-J00ks8afwoz50JebYzxTEZtYnsMZdDO6FP3Hzk/FeWY="
+      "hash": "sha256-w6659tfnBxiUT50ooebN5PjqaEe50cgZndOHkWLouJc="
     },
     "aarch64-darwin": {
       "file": "opentubex-{version}-mac-arm64.zip",
-      "hash": "sha256-JtN3qWo9aci0omQEPGoM0i/nf9c2NQk0jC6VG1o1WpE="
+      "hash": "sha256-s6qmUylQAyI2Ja0j54phghzhe2QoacTXUJiDPoCiNYI="
     }
   }
 }

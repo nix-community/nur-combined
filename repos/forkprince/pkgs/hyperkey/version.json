@@ -6,9 +6,9 @@
     "version_path": ".version",
     "url_path": ".url"
   },
-  "version": "1.56",
+  "version": "1.58",
   "asset": {
-    "url": "https://hyperkey.app/downloads/Hyperkey1.56.dmg",
-    "hash": "sha256-W+Tzq7YpaIeVqoesZJDBppOxQIR7vzbTg2L6yX37fx4="
+    "url": "https://hyperkey.app/downloads/Hyperkey1.58.dmg",
+    "hash": "sha256-uQ1/qLfzrqtErktX8m5QHdpeZLfsEqOrwjv3z7ksU44="
   }
 }
