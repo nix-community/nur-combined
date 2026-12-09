@@ -3,6 +3,8 @@
   rustc,
   rustPlatform,
   fetchFromGitLab,
+  pkg-config,
+  zstd,
 }:
 rustPlatform.buildRustPackage rec {
   pname = "veripb";
@@ -17,6 +19,10 @@ rustPlatform.buildRustPackage rec {
   };
 
   cargoHash = "sha256-VlWDsVn0c3AWixazinF+8wAJgLPoceRzeYu0mzqlH9Y=";
+
+  nativeBuildInputs = [ pkg-config ];
+
+  buildInputs = [ zstd ];
 
   meta = {
     description = "VeriPB is a proof checker for verifying pseudo-Boolean certificates of satisfiability, unsatisfiability, and optimality bounds";

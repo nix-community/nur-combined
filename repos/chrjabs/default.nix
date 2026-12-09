@@ -18,7 +18,7 @@ rec {
   # NOTE: when adding a package here, make sure to also add it in the flake overlay
 
   # VeriPB proof checker
-  veripb = pkgs.python3Packages.callPackage ./pkgs/veripb { };
+  veripb = pkgs.callPackage ./pkgs/veripb { };
 
   # GBD benchmark database
   gbd = pkgs.python3Packages.callPackage ./pkgs/gbd { inherit gbdc; };
