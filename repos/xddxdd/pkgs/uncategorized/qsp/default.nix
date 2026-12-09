@@ -11,8 +11,8 @@ let
   qspSrc = fetchFromGitHub {
     owner = "QSPFoundation";
     repo = "qspgui";
-    rev = "9a54c047cec12b8eaacf4a87d4e57c75e5068173";
-    hash = "sha256-SuGHOpnDumojsWlrsF+RJxBt7mzgJ2j44cf1nqBrFaY=";
+    rev = "7121e3c010e26545b5e6fd159f7fb23c970b5511";
+    hash = "sha256-5vj//IC4RxotaZ2ID96Dl0/1mVDaJy/M1l0N6zCfavY=";
   };
 
   qsp-wx = wxwidgets_3_2.overrideAttrs (old: {
@@ -41,12 +41,12 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "qsp";
-  version = "5.9.5-unstable-2026-11-23";
+  version = "5.9.5-unstable-2026-12-08";
   src = fetchFromGitHub {
     owner = "QSPFoundation";
     repo = "qspgui";
-    rev = "9a54c047cec12b8eaacf4a87d4e57c75e5068173";
-    hash = "sha256-SuGHOpnDumojsWlrsF+RJxBt7mzgJ2j44cf1nqBrFaY=";
+    rev = "7121e3c010e26545b5e6fd159f7fb23c970b5511";
+    hash = "sha256-5vj//IC4RxotaZ2ID96Dl0/1mVDaJy/M1l0N6zCfavY=";
   };
   __structuredAttrs = true;
   strictDeps = true;

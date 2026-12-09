@@ -4,14 +4,14 @@
   googleearth-pro,
 }:
 let
-  version = "7.3.7.1327";
+  version = "7.3.7.1463";
 in
 googleearth-pro.overrideAttrs (old: {
   pname = "google-earth-pro";
   inherit version;
   src = fetchurl {
     url = "https://dl.google.com/linux/earth/deb/pool/main/g/google-earth-pro-stable/google-earth-pro-stable_${version}-r0_amd64.deb";
-    hash = "sha256-ynVnHveF5hPQwkvu+RRCnAR+rEhkG3x5+8EbQv77C3o=";
+    hash = "sha256-eKD+7N+NC/99pQAD+A+54OckPmmDI1Y2j70yoVt2WIs=";
   };
   __structuredAttrs = true;
   strictDeps = true;

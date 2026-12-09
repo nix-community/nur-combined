@@ -9,10 +9,10 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "peerbanhelper";
-  version = "9.6.0";
+  version = "9.7.0";
   src = fetchurl {
     url = "https://github.com/Ghost-chu/PeerBanHelper/releases/download/v${finalAttrs.version}/PeerBanHelper_${finalAttrs.version}.zip";
-    hash = "sha256-PjcRqaOyvGCRfHYwZClhne9As42KcQgU68E/F6wd4Z4=";
+    hash = "sha256-dih73orCh379Nlg2A+hZ8wH6venuDSl3LxssPlCiSkc=";
   };
   __structuredAttrs = true;
   strictDeps = true;
