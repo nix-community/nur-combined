@@ -24,14 +24,14 @@ let
 in
 buildPythonPackage (final: {
   pname = "kagimcp";
-  version = "0.1.5-unstable-2026-11-23";
+  version = "0.1.5-unstable-2026-12-08";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "kagisearch";
     repo = "kagimcp";
-    rev = "4345fc8d8870fd8f0772417f2ebe319c0a818e5b";
-    hash = "sha256-kuwQAv1df2fUrCK9qc1wLzgCeSIGbLqvf7hIdYXlvQc=";
+    rev = "750069686db0e2d8506305805f39e2c59309c9d0";
+    hash = "sha256-PKgdsaztRgqNy01888JtZt/d8BKw27ysDEuzvBK/ACw=";
   };
 
   build-system = [

@@ -7,16 +7,16 @@
 
 buildGoModule (finalAttrs: {
   pname = "benchstat";
-  version = "0-unstable-2026-11-17";
+  version = "0-unstable-2026-12-08";
 
   src = fetchFromGitHub {
     owner = "golang";
     repo = "perf";
-    rev = "4febdb082b2ce2a0f9f6f496698aa5a2273279b8";
-    hash = "sha256-nHcqLEsIkT6GaF42hKsgGcoqCFgHY8bmPf5kdccjVE8=";
+    rev = "96dec0409c4f16b8e0de81a3e6d909626e7b95b4";
+    hash = "sha256-lsiHQC1qD/RNbBdo5ktVj0UoOaqqgWRgBf3KZYg9vI0=";
   };
 
-  vendorHash = "sha256-wJDyOBQ6aoOSv81QjCj+sUSeFkyvTnbNQLmG4H3eyDs=";
+  vendorHash = "sha256-/sjpuTcXOpehZAjoRYkNQr1GEmaM+CvDzfYirIAgzD8=";
 
   subPackages = [ "cmd/benchstat" ];
 
