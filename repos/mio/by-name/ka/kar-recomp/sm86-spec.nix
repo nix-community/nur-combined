@@ -78,7 +78,7 @@ stdenv.mkDerivation {
   meta = {
     description = "SM86 SASS encoding specification generated from CUDA 12.8 nvdisasm for kar-recomp";
     homepage = "https://gitlab.com/gooner-team/kar-recomp";
-    license = lib.licenses.unfreeRedistributable;
+    license = lib.licenses.mit;
     platforms = [ "x86_64-linux" ];
   };
 }
