@@ -9,9 +9,9 @@
 }:
 let
   pname = "gemini-cli-bin";
-  version = "0.72.1";
-  srcHash = "sha256-EFMzuOxTQtbWJtGJu2NgyUbWsjH2zWkSaqUq66bFZcE=";
-  npmDepsHash = "sha256-S78w07w3mfWn3EcH5+OV31fhTAghXyewG21FhfRYNCA=";
+  version = "0.73.0";
+  srcHash = "sha256-4DUzGPAH0Y2z9mAz8k2RjgsQbuGxm5BDiBF8+rBhlNA=";
+  npmDepsHash = "sha256-b1coK996MpGh/Y4MLAoFWeO2MZ16l4aAqHgSxcuKm+s=";
 
   src = runCommand "gemini-cli-src-with-lock" { } ''
     mkdir -p $out
