@@ -618,6 +618,10 @@
       "default": "",
       "kind": "Text"
     },
+    "site_user_agent_rules": {
+      "default": "",
+      "kind": "Text"
+    },
     "speed_limit_bytes": {
       "default": "0",
       "kind": "Integer",
@@ -639,6 +643,6 @@
       "kind": "Text"
     }
   },
-  "protocolVersion": 32,
-  "version": "0.6.10"
+  "protocolVersion": 36,
+  "version": "0.6.11"
 }
