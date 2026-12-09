@@ -122,6 +122,8 @@ stdenv.mkDerivation (finalAttrs: {
   installCheckPhase = ''
     runHook preInstallCheck
 
+    # The generator runs from the read-only store; keep its bytecode out of $out.
+    export PYTHONDONTWRITEBYTECODE=1
     unset LARECOMP_DATA_ROOT
     export XDG_DATA_HOME="$TMPDIR/kirby-data"
     # An extracted/ directory in the caller's working directory would select developer mode.
