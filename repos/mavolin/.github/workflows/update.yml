@@ -1,0 +1,17 @@
+name: "Update Packages"
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 10 * * 0"
+jobs:
+  updateFlakePackages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Update packages
+        uses: gepbird/nix-update-action@v3
