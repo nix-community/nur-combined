@@ -1,11 +1,74 @@
+diff --git a/cmd/opensave-app/frontend/src/locales/en.json b/cmd/opensave-app/frontend/src/locales/en.json
+index ebda46e..a111b56 100644
+--- a/cmd/opensave-app/frontend/src/locales/en.json
++++ b/cmd/opensave-app/frontend/src/locales/en.json
+@@ -216,14 +216,18 @@
+   "home.offered.chooseFolder": "Choose folder…",
+   "home.offered.decline": "Decline",
+   "home.offered.declineToast": "You won't be asked about {name} again. Tracking it yourself later still works.",
++  "home.offered.enterPath": "Enter a path or choose a folder first",
+   "home.offered.folderPrompt": "Folder for \"{name}\" on this device",
+   "home.offered.intro": {
+     "one": "Another device syncs this game, but this one doesn't know where to keep it yet. Nothing syncs until you choose.",
+     "other": "Other devices sync these games, but this one doesn't know where to keep them yet. Nothing syncs until you choose."
+   },
+   "home.offered.pathHint": "Kept at {path} on the other device.",
++  "home.offered.pathLabel": "Path for {name} on this device",
++  "home.offered.pathPlaceholder": "Path on this device",
+   "home.offered.title": "Waiting for a folder",
+   "home.offered.trackedToast": "{name} is now tracked here",
++  "home.offered.usePath": "Use path",
+   "home.recent.allActivity": "All activity",
+   "home.recent.empty": "Nothing yet. Snapshots and syncs show up here as they happen.",
+   "home.recent.label": "Recent",
+diff --git a/cmd/opensave-app/frontend/src/locales/zh-Hans.json b/cmd/opensave-app/frontend/src/locales/zh-Hans.json
+index a4afc3b..7cafdf9 100644
+--- a/cmd/opensave-app/frontend/src/locales/zh-Hans.json
++++ b/cmd/opensave-app/frontend/src/locales/zh-Hans.json
+@@ -198,11 +198,15 @@
+   "home.offered.chooseFolder": "选择文件夹…",
+   "home.offered.decline": "拒绝",
+   "home.offered.declineToast": "不会再询问你关于 {name} 的事，之后仍可自行跟踪。",
++  "home.offered.enterPath": "请先输入路径或选择文件夹",
+   "home.offered.folderPrompt": "在本机上为“{name}”选择文件夹",
+   "home.offered.intro": "其他设备正在同步这些游戏，但本机还不知道该把存档放在哪里。选择文件夹后才会开始同步。",
+   "home.offered.pathHint": "在另一台设备上位于 {path}。",
++  "home.offered.pathLabel": "在本机上“{name}”的路径",
++  "home.offered.pathPlaceholder": "本机路径",
+   "home.offered.title": "等待选择文件夹",
+   "home.offered.trackedToast": "{name} 已在本机开始跟踪",
++  "home.offered.usePath": "使用路径",
+   "home.recent.allActivity": "全部动态",
+   "home.recent.empty": "暂无记录。快照和同步会在发生时显示在这里。",
+   "home.recent.label": "最近动态",
+diff --git a/cmd/opensave-app/frontend/src/locales/zh-Hant.json b/cmd/opensave-app/frontend/src/locales/zh-Hant.json
+index 8f9e57e..adc2414 100644
+--- a/cmd/opensave-app/frontend/src/locales/zh-Hant.json
++++ b/cmd/opensave-app/frontend/src/locales/zh-Hant.json
+@@ -198,11 +198,15 @@
+   "home.offered.chooseFolder": "選擇資料夾…",
+   "home.offered.decline": "拒絕",
+   "home.offered.declineToast": "不會再詢問你關於 {name} 的事，之後仍可自行追蹤。",
++  "home.offered.enterPath": "請先輸入路徑或選擇資料夾",
+   "home.offered.folderPrompt": "在本機上為「{name}」選擇資料夾",
+   "home.offered.intro": "其他裝置正在同步這些遊戲，但本機還不知道該把存檔放在哪裡。選擇資料夾後才會開始同步。",
+   "home.offered.pathHint": "在另一臺裝置上位於 {path}。",
++  "home.offered.pathLabel": "在本機上「{name}」的路徑",
++  "home.offered.pathPlaceholder": "本機路徑",
+   "home.offered.title": "等待選擇資料夾",
+   "home.offered.trackedToast": "{name} 已在本機開始追蹤",
++  "home.offered.usePath": "使用路徑",
+   "home.recent.allActivity": "全部動態",
+   "home.recent.empty": "暫無記錄。快照和同步會在發生時顯示在這裡。",
+   "home.recent.label": "最近動態",
 diff --git a/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte b/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte
-index a69986e..96207e5 100644
+index 94fc1e5..b72b177 100644
 --- a/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte
 +++ b/cmd/opensave-app/frontend/src/views/home/OfferedGames.svelte
-@@ -9,11 +9,22 @@
-   import { gameList, toast } from '../../lib/stores.js';
+@@ -11,11 +11,22 @@
    import { withUndo, hiddenKeys } from '../../lib/undo.js';
    import { api, native } from '../../lib/api.js';
+   import { t, segments } from '../../lib/i18n.js';
 +  import FolderOpen from 'lucide-svelte/icons/folder-open';
 +  import Check from 'lucide-svelte/icons/check';
  
@@ -26,13 +89,13 @@ index a69986e..96207e5 100644
      } catch {
        offeredGames = [];
      }
-@@ -23,11 +34,20 @@
+@@ -25,11 +36,20 @@
    // statement is the initial load.
    $: if ($gameList) load();
  
 -  async function place(offer) {
 +  async function choosePath(offer) {
-     const dir = await native.selectDirectory(`Folder for "${offer.name}" on this device`);
+     const dir = await native.selectDirectory($t('home.offered.folderPrompt', { name: offer.name }));
      if (!dir) return;
 +    pathDrafts = { ...pathDrafts, [offer.gameId]: dir };
 +  }
@@ -40,38 +103,38 @@ index a69986e..96207e5 100644
 +  async function place(offer) {
 +    const path = String(pathDrafts[offer.gameId] ?? '').trim();
 +    if (!path) {
-+      toast('Enter a path or choose a folder first', 'error');
++      toast($t('home.offered.enterPath'), 'error');
 +      return;
 +    }
      try {
 -      await api.post(`/api/offered-games/${offer.gameId}/place`, { path: dir });
 +      await api.post(`/api/offered-games/${offer.gameId}/place`, { path });
-       toast(`${offer.name} is now tracked here`, 'success');
+       toast($t('home.offered.trackedToast', { name: offer.name }), 'success');
        await load();
      } catch (e) {
 @@ -65,9 +85,23 @@
-             Kept at <code>{offer.peerPath}</code> on the other device.
-           </span>
+               >{:else}{part.text}{/if}{/each}</span
+           >
          </div>
 -        <div class="actions">
--          <button class="btn primary" on:click={() => place(offer)}>Choose folder…</button>
--          <button class="btn" on:click={() => decline(offer)}>Decline</button>
+-          <button class="btn primary" on:click={() => place(offer)}>{$t('home.offered.chooseFolder')}</button>
+-          <button class="btn" on:click={() => decline(offer)}>{$t('home.offered.decline')}</button>
 +        <div class="place">
 +          <div class="path-row">
 +            <input
-+              aria-label={`Path for ${offer.name} on this device`}
-+              placeholder="Path on this device"
++              aria-label={$t('home.offered.pathLabel', { name: offer.name })}
++              placeholder={$t('home.offered.pathPlaceholder')}
 +              value={pathDrafts[offer.gameId] ?? ''}
 +              on:input={(e) => (pathDrafts = { ...pathDrafts, [offer.gameId]: e.currentTarget.value })}
 +              on:keydown={(e) => e.key === 'Enter' && place(offer)}
 +            />
 +            <button class="btn small" on:click={() => choosePath(offer)}>
-+              <FolderOpen size={14} />Choose folder…
++              <FolderOpen size={14} />{$t('home.offered.chooseFolder')}
 +            </button>
 +          </div>
 +          <div class="actions">
-+            <button class="btn small primary" on:click={() => place(offer)}><Check size={14} />Use path</button>
-+            <button class="btn small" on:click={() => decline(offer)}>Decline</button>
++            <button class="btn small primary" on:click={() => place(offer)}><Check size={14} />{$t('home.offered.usePath')}</button>
++            <button class="btn small" on:click={() => decline(offer)}>{$t('home.offered.decline')}</button>
 +          </div>
          </div>
        </div>
@@ -211,7 +274,7 @@ index 0000000..301f763
 +	}
 +}
 diff --git a/internal/api/routes_offered_games.go b/internal/api/routes_offered_games.go
-index a950d48..1695f1c 100644
+index 51946dd..c8e2ce7 100644
 --- a/internal/api/routes_offered_games.go
 +++ b/internal/api/routes_offered_games.go
 @@ -1,7 +1,10 @@
@@ -225,7 +288,7 @@ index a950d48..1695f1c 100644
  	"strings"
  
  	"github.com/go-chi/chi/v5"
-@@ -22,11 +25,75 @@ func (s *Server) handleListOfferedGames(w http.ResponseWriter, r *http.Request)
+@@ -23,11 +26,75 @@ func (s *Server) handleListOfferedGames(w http.ResponseWriter, r *http.Request)
  		return
  	}
  	// A slice rather than nil, so the UI gets [] and not null.
@@ -303,7 +366,7 @@ index a950d48..1695f1c 100644
  // handlePlaceOfferedGame turns an offer into a tracked game at a folder the
  // user chose.
  //
-@@ -48,7 +115,8 @@ func (s *Server) handlePlaceOfferedGame(w http.ResponseWriter, r *http.Request)
+@@ -49,7 +116,8 @@ func (s *Server) handlePlaceOfferedGame(w http.ResponseWriter, r *http.Request)
  		writeError(w, http.StatusBadRequest, err.Error())
  		return
  	}
@@ -313,7 +376,7 @@ index a950d48..1695f1c 100644
  		writeError(w, http.StatusBadRequest, "choose a folder for this game")
  		return
  	}
-@@ -66,10 +134,31 @@ func (s *Server) handlePlaceOfferedGame(w http.ResponseWriter, r *http.Request)
+@@ -67,10 +135,31 @@ func (s *Server) handlePlaceOfferedGame(w http.ResponseWriter, r *http.Request)
  	}
  	offer := offers[0]
  
