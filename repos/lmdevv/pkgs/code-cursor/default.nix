@@ -11,21 +11,21 @@
 
 let
   inherit (stdenv) hostPlatform;
-  version = "3.33.23";
+  version = "3.33.38";
   pname = "cursor";
 
   sources = {
     x86_64-linux = fetchurl {
-      url = "https://downloads.cursor.com/production/2e11a4762cfadb754c867325465bb36973a214ed/linux/x64/Cursor-3.33.23-x86_64.AppImage";
-      hash = "sha256-OUxFphI3ihFnW5zZQ0wxkWMbFzQhNcIPOaEMjmSuBDw=";
+      url = "https://downloads.cursor.com/production/a8bfc87b85413db79ee7568771c0de26b85f5150/linux/x64/Cursor-3.33.38-x86_64.AppImage";
+      hash = "sha256-mipKhW/vOxfTy8Nthg4YRwVVoHcONJbw0HL2eiTlgZw=";
     };
     x86_64-darwin = fetchurl {
-      url = "https://downloads.cursor.com/production/2e11a4762cfadb754c867325465bb36973a214ed/darwin/x64/GrokBuild-darwin-x64.dmg";
-      hash = "sha256-SSaNIXOnwy9U2WW0SprYL/dO2Cqc5A5tNjuk3ZvdZQk=";
+      url = "https://downloads.cursor.com/production/a8bfc87b85413db79ee7568771c0de26b85f5150/darwin/x64/GrokBuild-darwin-x64.dmg";
+      hash = "sha256-/zQAcfT4vr8YUwXTJ5KtFLQD8jHW9a7gUeRAHfprEyM=";
     };
     aarch64-darwin = fetchurl {
-      url = "https://downloads.cursor.com/production/2e11a4762cfadb754c867325465bb36973a214ed/darwin/arm64/GrokBuild-darwin-arm64.dmg";
-      hash = "sha256-ANamx8suQahImpIgvNdYEspnMMEwA375PWvxruPGpSg=";
+      url = "https://downloads.cursor.com/production/a8bfc87b85413db79ee7568771c0de26b85f5150/darwin/arm64/GrokBuild-darwin-arm64.dmg";
+      hash = "sha256-APmI9WZEwDaQazpeVMnnyK8SA9RBP4pAjRCV7jCmH6Y=";
     };
   };
 
