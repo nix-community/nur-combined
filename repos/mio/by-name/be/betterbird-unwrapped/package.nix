@@ -14,7 +14,7 @@
 }:
 
 let
-  betterbirdVersion = "153.8.0esr-bb14-p2";
+  betterbirdVersion = "153.9.0esr-bb15";
   majVer = lib.versions.major betterbirdVersion;
 
   thunderbird-unwrapped = thunderbird-153-unwrapped;
@@ -23,15 +23,15 @@ let
     owner = "Betterbird";
     repo = "thunderbird-patches";
     rev = betterbirdVersion;
-    hash = "sha256-oKkF+4jBmFOC6K4Os4DwwWqT180zL0cl62TmpO0Cew8=";
+    hash = "sha256-o4ZtGkJQLsg51A1Ute7wjTZ0OzatBlEyYTfVqnzQI8Y=";
   };
 
   # Fetch and extract comm subdirectory
   comm-source = fetchhg {
     name = "comm-source";
     url = "https://hg.mozilla.org/releases/comm-esr${majVer}";
-    rev = "da019ff9a3695066decd0d729757354461f2aee7";
-    hash = "sha256-XKpwykQGDGMoB3iwcrFoVubzo0tYaQ7zBaShhd+ipko=";
+    rev = "4ece9c6f78bcb06ca1215873994a5cae37b7685b";
+    hash = "sha256-uBNdvfINQFc5ryEurEeF0EW5R3rediuYwFvwQXzGpb0=";
   };
 
   updatePackage = writers.writePython3Bin "update-betterbird" {
@@ -79,8 +79,8 @@ in
     src = fetchhg {
       name = "mozilla-source";
       url = "https://hg.mozilla.org/releases/mozilla-esr${majVer}";
-      rev = "44242c0bf7eef0918a458568730d8e36022e0743";
-      hash = "sha256-ab1QreBCvVWiSebEGLJ7QSClxkHIQ8YfzAM5A9DPiCo=";
+      rev = "f358a201fbf6d2eac0fbb60c7b3cc5a44a864fc2";
+      hash = "sha256-S2PI99K5z3PM/xu55xiKz1il2ketntSyqU9BBZCcERs=";
     };
 
     unpackPhase = ''
