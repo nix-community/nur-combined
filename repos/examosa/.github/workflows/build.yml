@@ -29,7 +29,7 @@ jobs:
         nixPath:
           - nixpkgs=channel:nixpkgs-unstable
           - nixpkgs=channel:nixos-unstable
-          - nixpkgs=channel:nixos-26.05
+          - nixpkgs=channel:nixos-26.11
 
         os:
           - ubuntu-latest
