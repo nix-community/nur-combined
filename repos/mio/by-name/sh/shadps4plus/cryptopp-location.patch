@@ -1,0 +1,10 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -24,6 +24,6 @@
+ add_definitions(-DNTDDI_VERSION=0x0A000006 -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00)
+ 
+ add_library(libcryptopp STATIC IMPORTED)
+-set_property(TARGET libcryptopp PROPERTY IMPORTED_LOCATION "${CMAKE_CURRENT_BINARY_DIR}/cryptopp/cryptopp/libcryptopp.a")
++set_property(TARGET libcryptopp PROPERTY IMPORTED_LOCATION "@CRYPTOPP_LIB@")
+ 
+ target_link_libraries(pkg_extractor PRIVATE libcryptopp)
