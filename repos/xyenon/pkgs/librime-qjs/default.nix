@@ -2,6 +2,7 @@
   lib,
   stdenvNoCC,
   fetchFromGitHub,
+  librime,
   unstableGitUpdater,
 }:
 
@@ -38,5 +39,7 @@ stdenvNoCC.mkDerivation {
     homepage = "https://github.com/HuangJian/librime-qjs";
     license = lib.licenses.bsd3;
     maintainers = with lib.maintainers; [ xyenon ];
+    # librime-qjs still uses glog, which librime replaced in 1.18.0.
+    broken = lib.versionAtLeast librime.version "1.18.0";
   };
 }
