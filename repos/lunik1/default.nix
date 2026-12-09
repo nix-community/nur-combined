@@ -11,6 +11,8 @@ with pkgs;
   deltoid = callPackage ./pkgs/deltoid { };
   doukutsu-rs = callPackage ./pkgs/doukutsu-rs { };
   efficient-compression-tool = callPackage ./pkgs/efficient-compression-tool { };
+  firefox-second-sidebar = callPackage ./pkgs/firefox-second-sidebar { };
+  fx-autoconfig = callPackage ./pkgs/fx-autoconfig { };
   fsrcnnx-x2-8-0-4-1 = callPackage ./pkgs/mpv-shaders/fsrcnnx { variant = "8-0-4-1"; };
   fsrcnnx-x2-16-0-4-1 = callPackage ./pkgs/mpv-shaders/fsrcnnx { variant = "16-0-4-1"; };
   krig-bilateral = callPackage ./pkgs/mpv-shaders/krig-bilateral { };
