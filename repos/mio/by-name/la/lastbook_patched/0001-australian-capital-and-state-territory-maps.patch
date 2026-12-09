@@ -1222,10 +1222,9 @@ index d82b266..917cd43 100644
      st.noContours = info.contours === false;
      if (!info.layers) return;
 diff --git a/web/setup.js b/web/setup.js
-index c055c3f..7ff2d42 100644
 --- a/web/setup.js
 +++ b/web/setup.js
-@@ -117,8 +117,11 @@
+@@ -123,8 +123,11 @@
      return Boolean(pack.revision && pack.revision !== current.content_revision);
    }
  
@@ -1239,17 +1238,17 @@ index c055c3f..7ff2d42 100644
    const mapById = id => maps().find(m => m.id === id);
    const mapName = id => id === 'us' ? 'the whole US' : (mapById(id) || {}).title || id;
    /* the detailed map the library will have once the chosen pack is in: the person's state map, or the one the pack carries */
-@@ -133,7 +136,8 @@
+@@ -139,7 +142,8 @@
    const addressById = id => addresses().find(a => a.id === id);
    const addressAdds = () => { const a = addressById(selectedState()); return a && a.available !== false && !((cur() || {}).address_indexes || []).includes(a.id) ? a : null };
    const mapMissing = () => !selectedState() && !skippedMap();
 -  const mapAdds = () => choice.map && choice.map !== 'none' && choice.map !== mapNow() && mapNow() !== 'us' ? mapById(choice.map) : null;
-+  const mapIncluded = m => m && (m.id === mapNow() || (mapNow() === 'us' && m.kind === 'state'));
++  const mapIncluded = m => m && (m.id === mapNow() || (mapNow() === 'us' && (m.kind || 'state') === 'state'));
 +  const mapAdds = () => { const m = mapById(choice.map); return m && !mapIncluded(m) ? m : null };
    function packSummary(p) {
      const text = p.summary || '';
      if (p.id !== 'medium' || !maps().length || skippedMap()) return text;
-@@ -291,7 +295,7 @@
+@@ -301,7 +305,7 @@
  
      main.innerHTML = `${c ? `<button class="s-link" id="toManage">${ico('back')}<span data-i18n="setup.settingsTitle">Library and local AI</span></button>` : ''}
        ${c ? '<h1 data-i18n="setup.changeLibrary">Change the library</h1>' : '<h1 data-i18n="setup.title">Set up Lastbook</h1>'}
@@ -1257,8 +1256,8 @@ index c055c3f..7ff2d42 100644
 +      ${c ? '' : '<p class="lead" data-i18n="setup.chooseIntro">Choose your library. Lastbook downloads it for offline use; a state or region map is optional.</p>'}
        ${computer()}
        ${c ? '' : recommendLine()}
-       ${found ? `<h2>Found on this computer</h2><div class="s-founds">${found}</div>` : ''}
-@@ -328,26 +332,29 @@
+       ${found ? `<h2${i18n('setup.foundHere')}>Found on this computer</h2><div class="s-founds">${found}</div>` : ''}
+@@ -339,31 +343,34 @@
      if (!box) return;
      main.querySelectorAll('[data-pack-summary]').forEach(el => { el.textContent = packSummary(packById(el.dataset.packSummary)) });
      const selected = selectedState();
@@ -1281,42 +1280,114 @@ index c055c3f..7ff2d42 100644
 -    const bytes = (sel && !mapIncluded ? packDl(sel) : 0) + (a ? packDl(a) : 0);
 -    const disk = (sel && !mapIncluded ? sel.installed_bytes || 0 : 0) + (a ? a.installed_bytes || 0 : 0);
 -    const unavailable = selected && addresses().length && (!addressById(selected) || addressById(selected).available === false);
--    let hint = skippedMap() ? (now === 'us' ? 'No street-address search. You can add it later from Settings.' : 'No local map. You can add one later from Settings.') : !sel ? 'Select your state to continue.' : bytes ? `${size(bytes)} download · ${size(disk)} on disk${mapIncluded && a ? '. Your map is already included; only the address index downloads.' : ''}` : 'Your state map and available address index are already included.';
--    if (unavailable) hint = (bytes ? `${size(bytes)} download · ${size(disk)} on disk.` : 'Your state map is already included.') + ' Street-address search is not available for this state yet.';
 +    const included = mapIncluded(sel);
 +    const bytes = (sel && !included ? packDl(sel) : 0) + (a ? packDl(a) : 0);
 +    const disk = (sel && !included ? sel.installed_bytes || 0 : 0) + (a ? a.installed_bytes || 0 : 0);
-+    const unavailable = selected && (addresses().length || sel?.kind === 'region') && !addressById(selected)?.available;
-+    let hint = skippedMap() ? (now === 'us' ? 'No street-address search. You can add it later from Settings.' : 'No local map. You can add one later from Settings.') : !sel ? 'Select your state or region to continue.' : bytes ? `${size(bytes)} download · ${size(disk)} on disk${included && a ? '. Your map is already included; only the address index downloads.' : ''}` : "Your area's map and available address index are already included.";
-+    if (unavailable) hint = (bytes ? `${size(bytes)} download · ${size(disk)} on disk.` : 'Your area map is already included.') + ' Street-address search is not available for this area yet.';
-     box.innerHTML = `<h2>${ico('map')}Your local map</h2>
-       <p class="s-mapnote">Local streets, buildings, water and places to get help. Available offline.</p>
--      ${now === 'us' ? '<p class="s-mapnote">All includes every state map. Choose your state for offline street-address search.</p>' : ''}
--      <label class="s-maplabel" for="mapSel">Choose your state</label>
--      <select id="mapSel" class="s-select" required aria-describedby="mapHint"><option value="" disabled${selected || skippedMap() ? '' : ' selected'}>Select a state</option>${canSkipMap() ? `<option value="none"${skippedMap() ? ' selected' : ''}>${now === 'us' ? 'No street-address search' : 'No local map'} — skip for now</option>` : ''}${opts}</select>
-+      ${now === 'us' ? '<p class="s-mapnote">All includes every US state map. Choosing a region outside the US replaces the installed map.</p>' : ''}
-+      <label class="s-maplabel" for="mapSel">Choose your state or region</label>
-+      <select id="mapSel" class="s-select" required aria-describedby="mapHint"><option value="" disabled${selected || skippedMap() ? '' : ' selected'}>Select an area</option>${canSkipMap() ? `<option value="none"${skippedMap() ? ' selected' : ''}>${now === 'us' ? 'No street-address search' : 'No local map'} — skip for now</option>` : ''}${opts}</select>
-       <p class="s-hint" id="mapHint">${hint}</p>`;
++    const unavailable = selected && (addresses().length || sel?.kind === 'region') && (!addressById(selected) || addressById(selected).available === false);
+     const sizes = { download: size(bytes), disk: size(disk) };
+     let hint = skippedMap() ? (now === 'us' ? ['setup.addressesSkipped', 'No street-address search. You can add it later from Settings.'] : ['setup.mapSkipped', 'No local map. You can add one later from Settings.'])
+-      : !sel ? ['setup.chooseRegionHint', 'Select your state to continue.']
+-      : bytes ? (mapIncluded && a ? ['setup.mapSizeAddressesOnly', `${sizes.download} download · ${sizes.disk} on disk. Your map is already included; only the address index downloads.`, sizes] : ['setup.mapSize', `${sizes.download} download · ${sizes.disk} on disk`, sizes])
+-      : ['setup.mapIncluded', 'Your state map and available address index are already included.'];
+-    if (unavailable) hint = bytes ? ['setup.mapSizeNoAddresses', `${sizes.download} download · ${sizes.disk} on disk. Street-address search is not available for this state yet.`, sizes]
+-      : ['setup.mapIncludedNoAddresses', 'Your state map is already included. Street-address search is not available for this state yet.'];
++      : !sel ? ['setup.chooseRegionHint', 'Select your state or region to continue.']
++      : bytes ? (included && a ? ['setup.mapSizeAddressesOnly', `${sizes.download} download · ${sizes.disk} on disk. Your map is already included; only the address index downloads.`, sizes] : ['setup.mapSize', `${sizes.download} download · ${sizes.disk} on disk`, sizes])
++      : ['setup.mapIncluded', "Your area's map and available address index are already included."];
++    if (unavailable) hint = bytes ? ['setup.mapSizeNoAddresses', `${sizes.download} download · ${sizes.disk} on disk. Street-address search is not available for this area yet.`, sizes]
++      : ['setup.mapIncludedNoAddresses', 'Your area map is already included. Street-address search is not available for this area yet.'];
+     box.innerHTML = `<h2>${ico('map')}<span${i18n('setup.mapTitle')}>Your local map</span></h2>
+       <p class="s-mapnote"${i18n('setup.mapAbout')}>Local streets, buildings, water and places to get help. Available offline.</p>
+-      ${now === 'us' ? `<p class="s-mapnote"${i18n('setup.mapAboutAll')}>All includes every state map. Choose your state for offline street-address search.</p>` : ''}
+-      <label class="s-maplabel" for="mapSel"${i18n('setup.chooseRegion')}>Choose your state</label>
+-      <select id="mapSel" class="s-select" required aria-describedby="mapHint"><option value="" disabled${selected || skippedMap() ? '' : ' selected'}${i18n('setup.selectRegion')}>Select a state</option>${canSkipMap() ? `<option value="none"${skippedMap() ? ' selected' : ''}${i18n(now === 'us' ? 'setup.skipAddresses' : 'setup.skipMap')}>${now === 'us' ? 'No street-address search' : 'No local map'} — skip for now</option>` : ''}${opts}</select>
++      ${now === 'us' ? `<p class="s-mapnote"${i18n('setup.mapAboutAll')}>All includes every US state map. Choosing a region outside the US replaces the installed map.</p>` : ''}
++      <label class="s-maplabel" for="mapSel"${i18n('setup.chooseRegion')}>Choose your state or region</label>
++      <select id="mapSel" class="s-select" required aria-describedby="mapHint"><option value="" disabled${selected || skippedMap() ? '' : ' selected'}${i18n('setup.selectRegion')}>Select an area</option>${canSkipMap() ? `<option value="none"${skippedMap() ? ' selected' : ''}${i18n(now === 'us' ? 'setup.skipAddresses' : 'setup.skipMap')}>${now === 'us' ? 'No street-address search' : 'No local map'} — skip for now</option>` : ''}${opts}</select>
+       <p class="s-hint" id="mapHint"${i18n(hint[0], hint[2])}>${esc(hint[1])}</p>`;
+     tr(box);
      $('#mapSel').onchange = e => { choice.map = e.target.value; shortfall = null; mapSection(); summary(); $('#mapSel').focus() };
-   }
-@@ -366,7 +373,7 @@
+@@ -383,7 +390,7 @@
      b.disabled = !need || !!short || mapMissing();
      const newPack = c && packNeedsInstall(packById(choice.pack)), newAi = c && choice.ai && !c.model, newMap = c && mapAdds(), newAddresses = c && addressAdds();
      const parts = [newPack && packById(choice.pack).title, newAi && 'the local AI', newMap && `the ${newMap.title} map`, newAddresses && !newMap && 'offline address search'].filter(Boolean);
 -    b.textContent = mapMissing() ? 'Choose your state to continue' : !c ? 'Download and install' : parts.length ? 'Get ' + parts.join(parts.length > 2 ? ', ' : ' and ').replace(/, ([^,]*)$/, ' and $1') : 'Nothing to add';
 +    b.textContent = mapMissing() ? 'Choose your state or region to continue' : !c ? 'Download and install' : parts.length ? 'Get ' + parts.join(parts.length > 2 ? ', ' : ' and ').replace(/, ([^,]*)$/, ' and $1') : 'Nothing to add';
-     if (newPack && choice.pack === c.pack && !mapMissing()) b.textContent = 'Download and install update';
-     const ch = $('#chFolder'); if (ch) ch.onclick = pickFolder;
-   }
-@@ -522,8 +529,8 @@
-         ${m && m.available !== false ? `<div class="s-row">${ico('ai', 's-ri')}<span><b>Local AI</b><small>${c.model ? 'On this computer · ' + size(m.size) : aiFits() ? 'Not installed · about ' + size(m.size) : esc((S.hardware.ai && S.hardware.ai.why) || 'Not for this computer.')}</small></span>
-           ${c.model ? (!CAN.removeAi ? '' : confirmRemove ? `<span class="s-confirm"><button class="btn danger" id="rmYes">Remove</button><button class="btn plain" id="rmNo">Keep</button></span>` : '<button class="btn plain" id="rmAi">Remove</button>') : aiFits() ? `<button class="btn" id="addAi">Add</button>` : ''}</div>` : ''}
+     let key = mapMissing() ? 'setup.chooseRegionFirst' : !c ? 'setup.install' : parts.length ? null : 'setup.nothingToAdd';   // "Get …" names the parts, and stays English
+     if (newPack && choice.pack === c.pack && !mapMissing()) { b.textContent = 'Download and install update'; key = 'setup.installUpdate' }
+     if (key) b.setAttribute('data-i18n', key);
+@@ -553,8 +560,8 @@
+         ${m && m.available !== false ? `<div class="s-row">${ico('ai', 's-ri')}<span><b${i18n('setup.localAi')}>Local AI</b><small${c.model ? i18n('setup.aiHere', { size: size(m.size) }) : aiFits() ? i18n('setup.aiNotInstalled', { size: size(m.size) }) : ''}>${c.model ? 'On this computer · ' + size(m.size) : aiFits() ? 'Not installed · about ' + size(m.size) : esc((S.hardware.ai && S.hardware.ai.why) || 'Not for this computer.')}</small></span>
+           ${c.model ? (!CAN.removeAi ? '' : confirmRemove ? `<span class="s-confirm"><button class="btn danger" id="rmYes"${i18n('setup.remove')}>Remove</button><button class="btn plain" id="rmNo"${i18n('setup.keep')}>Keep</button></span>` : `<button class="btn plain" id="rmAi"${i18n('setup.remove')}>Remove</button>`) : aiFits() ? `<button class="btn" id="addAi"${i18n('setup.add')}>Add</button>` : ''}</div>` : ''}
          ${maps().length ? (() => { const mNow = c.map && c.map !== 'base' ? c.map : packMap(c.pack);
--          return `<div class="s-row">${ico('map', 's-ri')}<span><b>${mNow ? 'Detailed map: ' + esc(mapName(mNow)) : 'Detailed map'}</b><small>${mNow ? (mNow === 'us' ? 'Local streets and terrain everywhere' : 'Local streets, buildings and terrain') : 'None yet. Add one for your state.'}</small></span>
--          <button class="btn plain" id="mapCh">${(c.address_indexes || []).length ? 'Choose state' : 'Add address search'}</button></div>` })() : ''}
-+          return `<div class="s-row">${ico('map', 's-ri')}<span><b>${mNow ? 'Detailed map: ' + esc(mapName(mNow)) : 'Detailed map'}</b><small>${mNow ? (mNow === 'us' ? 'Local streets and terrain everywhere' : (mapById(mNow) || {}).kind === 'region' ? 'Local streets, buildings and water' : 'Local streets, buildings and terrain') : 'None yet. Add one for your area.'}</small></span>
-+          <button class="btn plain" id="mapCh">${(c.address_indexes || []).length ? 'Choose area' : 'Add address search'}</button></div>` })() : ''}
+-          return `<div class="s-row">${ico('map', 's-ri')}<span><b${mNow ? i18n('setup.detailedMapOf', { map: mapName(mNow) }) : i18n('setup.detailedMap')}>${mNow ? 'Detailed map: ' + esc(mapName(mNow)) : 'Detailed map'}</b><small${i18n(mNow ? (mNow === 'us' ? 'setup.mapEverywhere' : 'setup.mapLocal') : 'setup.mapNone')}>${mNow ? (mNow === 'us' ? 'Local streets and terrain everywhere' : 'Local streets, buildings and terrain') : 'None yet. Add one for your state.'}</small></span>
+-          <button class="btn plain" id="mapCh"${i18n((c.address_indexes || []).length ? 'setup.chooseRegionButton' : 'setup.addAddresses')}>${(c.address_indexes || []).length ? 'Choose state' : 'Add address search'}</button></div>` })() : ''}
++          return `<div class="s-row">${ico('map', 's-ri')}<span><b${mNow ? i18n('setup.detailedMapOf', { map: mapName(mNow) }) : i18n('setup.detailedMap')}>${mNow ? 'Detailed map: ' + esc(mapName(mNow)) : 'Detailed map'}</b><small${i18n(mNow ? (mNow === 'us' ? 'setup.mapEverywhere' : 'setup.mapLocal') : 'setup.mapNone')}>${mNow ? (mNow === 'us' ? 'Local streets and terrain everywhere' : (mapById(mNow) || {}).kind === 'region' ? 'Local streets, buildings and water' : 'Local streets, buildings and terrain') : 'None yet. Add one for your area.'}</small></span>
++          <button class="btn plain" id="mapCh"${i18n((c.address_indexes || []).length ? 'setup.chooseRegionButton' : 'setup.addAddresses')}>${(c.address_indexes || []).length ? 'Choose area' : 'Add address search'}</button></div>` })() : ''}
        </div>
        ${cloudNote(c)}
        <div id="srvSlot"></div>
+diff --git a/translations/desktop/en.json b/translations/desktop/en.json
+--- a/translations/desktop/en.json
++++ b/translations/desktop/en.json
+@@ -53,7 +53,7 @@
+   "setup.settingsTitle": "Library and local AI",
+   "setup.back": "Back to the library",
+   "setup.loading": "Looking at this computer…",
+-  "setup.chooseIntro": "Choose your library. Lastbook downloads it for offline use; a state map is optional.",
++  "setup.chooseIntro": "Choose your library. Lastbook downloads it for offline use; a state or region map is optional.",
+   "setup.changeLibrary": "Change the library",
+   "setup.error": "Setup could not start.",
+   "setup.tryAgain": "Try again",
+@@ -106,17 +106,17 @@
+   "setup.zipHint": "A library zip is installed as it is, on its own. The local AI, a map and address search can be added after, from Library and local AI.",
+   "setup.addressesSkipped": "No street-address search. You can add it later from Settings.",
+   "setup.mapSkipped": "No local map. You can add one later from Settings.",
+-  "setup.chooseRegionHint": "Select your state to continue.",
++  "setup.chooseRegionHint": "Select your state or region to continue.",
+   "setup.mapSize": "{download} download · {disk} on disk",
+   "setup.mapSizeAddressesOnly": "{download} download · {disk} on disk. Your map is already included; only the address index downloads.",
+-  "setup.mapIncluded": "Your state map and available address index are already included.",
+-  "setup.mapSizeNoAddresses": "{download} download · {disk} on disk. Street-address search is not available for this state yet.",
+-  "setup.mapIncludedNoAddresses": "Your state map is already included. Street-address search is not available for this state yet.",
++  "setup.mapIncluded": "Your area's map and available address index are already included.",
++  "setup.mapSizeNoAddresses": "{download} download · {disk} on disk. Street-address search is not available for this area yet.",
++  "setup.mapIncludedNoAddresses": "Your area map is already included. Street-address search is not available for this area yet.",
+   "setup.mapTitle": "Your local map",
+   "setup.mapAbout": "Local streets, buildings, water and places to get help. Available offline.",
+-  "setup.mapAboutAll": "All includes every state map. Choose your state for offline street-address search.",
+-  "setup.chooseRegion": "Choose your state",
+-  "setup.selectRegion": "Select a state",
++  "setup.mapAboutAll": "All includes every US state map. Choosing a region outside the US replaces the installed map.",
++  "setup.chooseRegion": "Choose your state or region",
++  "setup.selectRegion": "Select an area",
+   "setup.skipAddresses": "No street-address search — skip for now",
+   "setup.skipMap": "No local map — skip for now",
+   "setup.download": "Download",
+@@ -128,7 +128,7 @@
+   "setup.checkedAtStart": "Checked at start",
+   "setup.haveNow": "This is what you have now.",
+   "setup.pickLibrary": "Pick a library.",
+-  "setup.chooseRegionFirst": "Choose your state to continue",
++  "setup.chooseRegionFirst": "Choose your state or region to continue",
+   "setup.install": "Download and install",
+   "setup.nothingToAdd": "Nothing to add",
+   "setup.installUpdate": "Download and install update",
+@@ -153,8 +153,8 @@
+   "setup.detailedMap": "Detailed map",
+   "setup.mapEverywhere": "Local streets and terrain everywhere",
+   "setup.mapLocal": "Local streets, buildings and terrain",
+-  "setup.mapNone": "None yet. Add one for your state.",
+-  "setup.chooseRegionButton": "Choose state",
++  "setup.mapNone": "None yet. Add one for your area.",
++  "setup.chooseRegionButton": "Choose area",
+   "setup.addAddresses": "Add address search",
+   "setup.oldLibrary": "The old library is still here",
+   "setup.deleteForGood": "Delete it for good?",
+diff --git a/web/i18n-en.js b/web/i18n-en.js
+--- a/web/i18n-en.js
++++ b/web/i18n-en.js
+@@ -1,2 +1,2 @@
+ /* Generated by packaging/i18n_catalogs.py from translations/desktop. */
+-globalThis.lastbookI18nEnglish = JSON.parse("{\"appearance.current.dark\":\"Appearance: Dark\",\"appearance.current.light\":\"Appearance: Light\",\"appearance.current.system\":\"Appearance: System\",\"appearance.dark\":\"Dark\",\"appearance.label\":\"Appearance\",\"appearance.light\":\"Light\",\"appearance.system\":\"System\",\"contribute.copied\":\"Copied\",\"contribute.copiedMessage\":\"Prompt copied.\",\"contribute.copy\":\"Copy prompt\",\"contribute.copyFallback\":\"Prompt selected. Press your copy shortcut.\",\"contribute.example\":\"Example: Make offline map labels easier to read\",\"contribute.github\":\"Open GitHub\",\"contribute.help\":\"Describe one idea and copy the prompt into your AI. You can review the change before it opens a pull request.\",\"contribute.idea\":\"Your idea\",\"contribute.local\":\"Your idea stays on this device until you share it.\",\"contribute.optional\":\"(optional)\",\"contribute.prompt\":\"Prompt for your AI\",\"contribute.title\":\"Contribute to Lastbook\",\"contribute.welcome\":\"We’re building Lastbook together. We need you.\",\"language.label\":\"Interface language\",\"language.loadFailed\":\"Could not load the saved language.\",\"language.preview\":\"The translated preview covers navigation and parts of Setup and Settings. The rest of the interface stays in English.\",\"language.save\":\"Save language\",\"language.saveFailed\":\"Could not save the language. Try again.\",\"language.saved\":\"Language saved.\",\"language.saving\":\"Saving language…\",\"language.unavailable\":\"The saved language is unavailable. Lastbook is using English.\",\"nav.about\":\"About\",\"nav.back\":\"Back\",\"nav.backToChat\":\"Back to chat\",\"nav.backToPage\":\"Back to page\",\"nav.brand\":\"Lastbook videos\",\"nav.chat\":\"Chat\",\"nav.contribute\":\"Contribute\",\"nav.currentPath\":\"You are here\",\"nav.forward\":\"Forward\",\"nav.goToVideos\":\"Go to Videos\",\"nav.guides\":\"Guides\",\"nav.library\":\"Library\",\"nav.main\":\"Main\",\"nav.map\":\"Map\",\"nav.next\":\"Next\",\"nav.nextPage\":\"Next page\",\"nav.offline\":\"Works offline\",\"nav.previous\":\"Previous\",\"nav.previousPage\":\"Previous page\",\"nav.saved\":\"Saved\",\"nav.scrollLeft\":\"Scroll left\",\"nav.scrollRight\":\"Scroll right\",\"nav.sections\":\"Sections\",\"nav.settings\":\"Settings\",\"nav.sidebar\":\"Sidebar\",\"nav.sidebarToggle\":\"Show or hide the sidebar\",\"nav.skip\":\"Skip to content\",\"nav.video\":\"Video\",\"nav.videos\":\"Videos\",\"search.filter\":\"Filter\",\"search.go\":\"Go\",\"search.label\":\"Search\",\"search.library\":\"Search the library\",\"search.results\":\"Search results\",\"setup.aboutDownload\":\"About {size} download\",\"setup.add\":\"Add\",\"setup.addAddresses\":\"Add address search\",\"setup.addressesSkipped\":\"No street-address search. You can add it later from Settings.\",\"setup.aiHere\":\"On this computer · {size}\",\"setup.aiNotInstalled\":\"Not installed · about {size}\",\"setup.alreadyDownloaded\":\"Already downloaded\",\"setup.appUpdates\":\"App updates\",\"setup.back\":\"Back to the library\",\"setup.cantChange\":\"Can’t change here\",\"setup.change\":\"Change…\",\"setup.changeLibrary\":\"Change the library\",\"setup.checkNow\":\"Check now\",\"setup.checkedAtStart\":\"Checked at start\",\"setup.choose\":\"Choose…\",\"setup.chooseIntro\":\"Choose your library. Lastbook downloads it for offline use; a state map is optional.\",\"setup.chooseRegion\":\"Choose your state\",\"setup.chooseRegionButton\":\"Choose state\",\"setup.chooseRegionFirst\":\"Choose your state to continue\",\"setup.chooseRegionHint\":\"Select your state to continue.\",\"setup.comesLater\":\"{library} comes later\",\"setup.comingLater\":\"Coming later\",\"setup.copyAbout\":\"Puts this library on a drive, with a START-HERE.txt, so someone can set up Lastbook with no internet. Nothing of yours is copied.\",\"setup.copyTitle\":\"Copy for someone else\",\"setup.copyToDrive\":\"Copy to a drive…\",\"setup.delete\":\"Delete\",\"setup.deleteForGood\":\"Delete it for good?\",\"setup.deleteOld\":\"Delete it\",\"setup.detailedMap\":\"Detailed map\",\"setup.detailedMapOf\":\"Detailed map: {map}\",\"setup.download\":\"Download\",\"setup.error\":\"Setup could not start.\",\"setup.foundAi\":\"The local AI file\",\"setup.foundHere\":\"Found on this computer\",\"setup.foundLibrary\":\"A Lastbook library\",\"setup.freeOn\":\"free on {disk}\",\"setup.freeOnThisComputer\":\"free on this computer\",\"setup.freeOnThisDisk\":\"free on this disk\",\"setup.freeOnThisMac\":\"free on this Mac\",\"setup.getLibrary\":\"Get {library}\",\"setup.graphics\":\"graphics: {name}\",\"setup.haveFile\":\"Choose a library zip or AI model file\",\"setup.haveLibrary\":\"Choose an existing library folder\",\"setup.haveNow\":\"This is what you have now.\",\"setup.install\":\"Download and install\",\"setup.installUpdate\":\"Download and install update\",\"setup.installed\":\"Installed\",\"setup.keep\":\"Keep\",\"setup.largest\":\"The largest\",\"setup.libraryCheck\":\"Library check\",\"setup.libraryOf\":\"{library} library\",\"setup.loading\":\"Looking at this computer…\",\"setup.localAi\":\"Local AI\",\"setup.localAiAbout\":\"Answers questions from the library, in plain words. Works offline.\",\"setup.mapAbout\":\"Local streets, buildings, water and places to get help. Available offline.\",\"setup.mapAboutAll\":\"All includes every state map. Choose your state for offline street-address search.\",\"setup.mapEverywhere\":\"Local streets and terrain everywhere\",\"setup.mapIncluded\":\"Your state map and available address index are already included.\",\"setup.mapIncludedNoAddresses\":\"Your state map is already included. Street-address search is not available for this state yet.\",\"setup.mapLocal\":\"Local streets, buildings and terrain\",\"setup.mapNone\":\"None yet. Add one for your state.\",\"setup.mapSize\":\"{download} download · {disk} on disk\",\"setup.mapSizeAddressesOnly\":\"{download} download · {disk} on disk. Your map is already included; only the address index downloads.\",\"setup.mapSizeNoAddresses\":\"{download} download · {disk} on disk. Street-address search is not available for this state yet.\",\"setup.mapSkipped\":\"No local map. You can add one later from Settings.\",\"setup.mapTitle\":\"Your local map\",\"setup.memory\":\"memory\",\"setup.memoryShared\":\"memory, shared with graphics\",\"setup.modelServer\":\"Model server on this computer\",\"setup.modelServerAbout\":\"Use a model you already run with Ollama or llama.cpp, instead of the local AI.\",\"setup.noGraphics\":\"graphics card for the AI\",\"setup.none\":\"None\",\"setup.notChecked\":\"Not checked on this computer yet. Checking reads every file and downloads nothing.\",\"setup.notForThisComputer\":\"Not for this computer\",\"setup.notReady\":\"Not ready to download yet\",\"setup.nothingToAdd\":\"Nothing to add\",\"setup.notifyUpdates\":\"Notify me about app updates\",\"setup.notifyUpdatesHint\":\"Lastbook checks once a day while the app is open and online.\",\"setup.oldLibrary\":\"The old library is still here\",\"setup.onThisComputer\":\"On this computer\",\"setup.optional\":\"Optional\",\"setup.otherLibrary\":\"Open another library folder\",\"setup.pickLibrary\":\"Pick a library.\",\"setup.remove\":\"Remove\",\"setup.repair\":\"Check and repair\",\"setup.savesTo\":\"Saves to\",\"setup.selectRegion\":\"Select a state\",\"setup.settingsTitle\":\"Library and local AI\",\"setup.sizeDownload\":\"{size} download\",\"setup.sizeOnDisk\":\"{size} on disk\",\"setup.skipAddresses\":\"No street-address search — skip for now\",\"setup.skipMap\":\"No local map — skip for now\",\"setup.spaceNeeded\":\"Space needed\",\"setup.suggested\":\"Suggested\",\"setup.suggestedLibrary\":\"Suggested: {library}.\",\"setup.suggestedWithAi\":\"Suggested: {library} with the local AI.\",\"setup.sumFreeOn\":\"Free on {disk}\",\"setup.sumFreeOnThisComputer\":\"Free on this computer\",\"setup.sumFreeOnThisDisk\":\"Free on this disk\",\"setup.sumFreeOnThisMac\":\"Free on this Mac\",\"setup.thisComputer\":\"This computer\",\"setup.title\":\"Set up Lastbook\",\"setup.tryAgain\":\"Try again\",\"setup.updateAvailable\":\"Update available\",\"setup.updateLibrary\":\"Update {library}\",\"setup.updatedEdition\":\"Updated edition available\",\"setup.useFound\":\"Use the file you already have\",\"setup.useModelServer\":\"Use a model server on this computer\",\"setup.zipHint\":\"A library zip is installed as it is, on its own. The local AI, a map and address search can be added after, from Library and local AI.\"}");
++globalThis.lastbookI18nEnglish = JSON.parse("{\"appearance.current.dark\":\"Appearance: Dark\",\"appearance.current.light\":\"Appearance: Light\",\"appearance.current.system\":\"Appearance: System\",\"appearance.dark\":\"Dark\",\"appearance.label\":\"Appearance\",\"appearance.light\":\"Light\",\"appearance.system\":\"System\",\"contribute.copied\":\"Copied\",\"contribute.copiedMessage\":\"Prompt copied.\",\"contribute.copy\":\"Copy prompt\",\"contribute.copyFallback\":\"Prompt selected. Press your copy shortcut.\",\"contribute.example\":\"Example: Make offline map labels easier to read\",\"contribute.github\":\"Open GitHub\",\"contribute.help\":\"Describe one idea and copy the prompt into your AI. You can review the change before it opens a pull request.\",\"contribute.idea\":\"Your idea\",\"contribute.local\":\"Your idea stays on this device until you share it.\",\"contribute.optional\":\"(optional)\",\"contribute.prompt\":\"Prompt for your AI\",\"contribute.title\":\"Contribute to Lastbook\",\"contribute.welcome\":\"We’re building Lastbook together. We need you.\",\"language.label\":\"Interface language\",\"language.loadFailed\":\"Could not load the saved language.\",\"language.preview\":\"The translated preview covers navigation and parts of Setup and Settings. The rest of the interface stays in English.\",\"language.save\":\"Save language\",\"language.saveFailed\":\"Could not save the language. Try again.\",\"language.saved\":\"Language saved.\",\"language.saving\":\"Saving language…\",\"language.unavailable\":\"The saved language is unavailable. Lastbook is using English.\",\"nav.about\":\"About\",\"nav.back\":\"Back\",\"nav.backToChat\":\"Back to chat\",\"nav.backToPage\":\"Back to page\",\"nav.brand\":\"Lastbook videos\",\"nav.chat\":\"Chat\",\"nav.contribute\":\"Contribute\",\"nav.currentPath\":\"You are here\",\"nav.forward\":\"Forward\",\"nav.goToVideos\":\"Go to Videos\",\"nav.guides\":\"Guides\",\"nav.library\":\"Library\",\"nav.main\":\"Main\",\"nav.map\":\"Map\",\"nav.next\":\"Next\",\"nav.nextPage\":\"Next page\",\"nav.offline\":\"Works offline\",\"nav.previous\":\"Previous\",\"nav.previousPage\":\"Previous page\",\"nav.saved\":\"Saved\",\"nav.scrollLeft\":\"Scroll left\",\"nav.scrollRight\":\"Scroll right\",\"nav.sections\":\"Sections\",\"nav.settings\":\"Settings\",\"nav.sidebar\":\"Sidebar\",\"nav.sidebarToggle\":\"Show or hide the sidebar\",\"nav.skip\":\"Skip to content\",\"nav.video\":\"Video\",\"nav.videos\":\"Videos\",\"search.filter\":\"Filter\",\"search.go\":\"Go\",\"search.label\":\"Search\",\"search.library\":\"Search the library\",\"search.results\":\"Search results\",\"setup.aboutDownload\":\"About {size} download\",\"setup.add\":\"Add\",\"setup.addAddresses\":\"Add address search\",\"setup.addressesSkipped\":\"No street-address search. You can add it later from Settings.\",\"setup.aiHere\":\"On this computer · {size}\",\"setup.aiNotInstalled\":\"Not installed · about {size}\",\"setup.alreadyDownloaded\":\"Already downloaded\",\"setup.appUpdates\":\"App updates\",\"setup.back\":\"Back to the library\",\"setup.cantChange\":\"Can’t change here\",\"setup.change\":\"Change…\",\"setup.changeLibrary\":\"Change the library\",\"setup.checkNow\":\"Check now\",\"setup.checkedAtStart\":\"Checked at start\",\"setup.choose\":\"Choose…\",\"setup.chooseIntro\":\"Choose your library. Lastbook downloads it for offline use; a state or region map is optional.\",\"setup.chooseRegion\":\"Choose your state or region\",\"setup.chooseRegionButton\":\"Choose area\",\"setup.chooseRegionFirst\":\"Choose your state or region to continue\",\"setup.chooseRegionHint\":\"Select your state or region to continue.\",\"setup.comesLater\":\"{library} comes later\",\"setup.comingLater\":\"Coming later\",\"setup.copyAbout\":\"Puts this library on a drive, with a START-HERE.txt, so someone can set up Lastbook with no internet. Nothing of yours is copied.\",\"setup.copyTitle\":\"Copy for someone else\",\"setup.copyToDrive\":\"Copy to a drive…\",\"setup.delete\":\"Delete\",\"setup.deleteForGood\":\"Delete it for good?\",\"setup.deleteOld\":\"Delete it\",\"setup.detailedMap\":\"Detailed map\",\"setup.detailedMapOf\":\"Detailed map: {map}\",\"setup.download\":\"Download\",\"setup.error\":\"Setup could not start.\",\"setup.foundAi\":\"The local AI file\",\"setup.foundHere\":\"Found on this computer\",\"setup.foundLibrary\":\"A Lastbook library\",\"setup.freeOn\":\"free on {disk}\",\"setup.freeOnThisComputer\":\"free on this computer\",\"setup.freeOnThisDisk\":\"free on this disk\",\"setup.freeOnThisMac\":\"free on this Mac\",\"setup.getLibrary\":\"Get {library}\",\"setup.graphics\":\"graphics: {name}\",\"setup.haveFile\":\"Choose a library zip or AI model file\",\"setup.haveLibrary\":\"Choose an existing library folder\",\"setup.haveNow\":\"This is what you have now.\",\"setup.install\":\"Download and install\",\"setup.installUpdate\":\"Download and install update\",\"setup.installed\":\"Installed\",\"setup.keep\":\"Keep\",\"setup.largest\":\"The largest\",\"setup.libraryCheck\":\"Library check\",\"setup.libraryOf\":\"{library} library\",\"setup.loading\":\"Looking at this computer…\",\"setup.localAi\":\"Local AI\",\"setup.localAiAbout\":\"Answers questions from the library, in plain words. Works offline.\",\"setup.mapAbout\":\"Local streets, buildings, water and places to get help. Available offline.\",\"setup.mapAboutAll\":\"All includes every US state map. Choosing a region outside the US replaces the installed map.\",\"setup.mapEverywhere\":\"Local streets and terrain everywhere\",\"setup.mapIncluded\":\"Your area's map and available address index are already included.\",\"setup.mapIncludedNoAddresses\":\"Your area map is already included. Street-address search is not available for this area yet.\",\"setup.mapLocal\":\"Local streets, buildings and terrain\",\"setup.mapNone\":\"None yet. Add one for your area.\",\"setup.mapSize\":\"{download} download · {disk} on disk\",\"setup.mapSizeAddressesOnly\":\"{download} download · {disk} on disk. Your map is already included; only the address index downloads.\",\"setup.mapSizeNoAddresses\":\"{download} download · {disk} on disk. Street-address search is not available for this area yet.\",\"setup.mapSkipped\":\"No local map. You can add one later from Settings.\",\"setup.mapTitle\":\"Your local map\",\"setup.memory\":\"memory\",\"setup.memoryShared\":\"memory, shared with graphics\",\"setup.modelServer\":\"Model server on this computer\",\"setup.modelServerAbout\":\"Use a model you already run with Ollama or llama.cpp, instead of the local AI.\",\"setup.noGraphics\":\"graphics card for the AI\",\"setup.none\":\"None\",\"setup.notChecked\":\"Not checked on this computer yet. Checking reads every file and downloads nothing.\",\"setup.notForThisComputer\":\"Not for this computer\",\"setup.notReady\":\"Not ready to download yet\",\"setup.nothingToAdd\":\"Nothing to add\",\"setup.notifyUpdates\":\"Notify me about app updates\",\"setup.notifyUpdatesHint\":\"Lastbook checks once a day while the app is open and online.\",\"setup.oldLibrary\":\"The old library is still here\",\"setup.onThisComputer\":\"On this computer\",\"setup.optional\":\"Optional\",\"setup.otherLibrary\":\"Open another library folder\",\"setup.pickLibrary\":\"Pick a library.\",\"setup.remove\":\"Remove\",\"setup.repair\":\"Check and repair\",\"setup.savesTo\":\"Saves to\",\"setup.selectRegion\":\"Select an area\",\"setup.settingsTitle\":\"Library and local AI\",\"setup.sizeDownload\":\"{size} download\",\"setup.sizeOnDisk\":\"{size} on disk\",\"setup.skipAddresses\":\"No street-address search — skip for now\",\"setup.skipMap\":\"No local map — skip for now\",\"setup.spaceNeeded\":\"Space needed\",\"setup.suggested\":\"Suggested\",\"setup.suggestedLibrary\":\"Suggested: {library}.\",\"setup.suggestedWithAi\":\"Suggested: {library} with the local AI.\",\"setup.sumFreeOn\":\"Free on {disk}\",\"setup.sumFreeOnThisComputer\":\"Free on this computer\",\"setup.sumFreeOnThisDisk\":\"Free on this disk\",\"setup.sumFreeOnThisMac\":\"Free on this Mac\",\"setup.thisComputer\":\"This computer\",\"setup.title\":\"Set up Lastbook\",\"setup.tryAgain\":\"Try again\",\"setup.updateAvailable\":\"Update available\",\"setup.updateLibrary\":\"Update {library}\",\"setup.updatedEdition\":\"Updated edition available\",\"setup.useFound\":\"Use the file you already have\",\"setup.useModelServer\":\"Use a model server on this computer\",\"setup.zipHint\":\"A library zip is installed as it is, on its own. The local AI, a map and address search can be added after, from Library and local AI.\"}");
