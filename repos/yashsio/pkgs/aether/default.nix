@@ -13,7 +13,7 @@
 }:
 
 let
-  version = "0.5.1";
+  version = "0.6.0";
 in
 stdenv.mkDerivation {
   pname = "aether";
@@ -23,7 +23,7 @@ stdenv.mkDerivation {
     owner = "yashsio";
     repo = "aether";
     tag = "v${version}";
-    hash = "sha256-2na+yOAOj4doG/12auiEnbJw2df+B4fAkKFHzhUhpvE=";
+    hash = "sha256-gumSYKhCNspKNxNe07zLFh0Md68/L0wHzyqL7m7pDbY=";
   };
 
   cmakeFlags = [
