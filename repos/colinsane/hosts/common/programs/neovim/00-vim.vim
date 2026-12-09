@@ -1,6 +1,3 @@
-" ENV VARS
-" VIMINIT=/path/to/init.vim to use a different vimrc
-
 " let the terminal handle mouse events, that way i get OS-level ctrl+shift+c/etc
 " this used to be default, until <https://github.com/neovim/neovim/pull/19290>
 set mouse=

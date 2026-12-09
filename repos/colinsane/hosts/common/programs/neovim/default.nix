@@ -12,22 +12,10 @@ moduleArgs@{
 let
   cfg = config.sane.programs.neovim.config;
   plugins = import ./plugins.nix moduleArgs;
+  # TODO: drop this `filter (x: x != null)`??
   plugin-packages = builtins.filter (x: x != null) (
     lib.concatMap (p: (p.plugins or [ ]) ++ (if p ? plugin then [ p.plugin ] else [ ])) plugins
   );
-  plugin-configs = lib.concatMapStrings (
-    p:
-    lib.optionalString (p ? config) (
-      if (p.type or "") == "viml" then
-        p.config
-      else
-        ''
-          lua <<EOF
-          ${p.config}
-          EOF
-        ''
-    )
-  ) plugins;
 in
 {
   sane.programs.neovim = {
@@ -190,11 +178,6 @@ in
         vimAlias = true;
         wrapRc = false; # don't force VIMINIT env var; let nvim load config from ~/.config/nvim/init.vim instead
         # withRuby = false;  # doesn't cross-compile w/o binfmt
-        # customRC = ''
-        #   ${builtins.readFile ./vimrc}
-        #   """"" PLUGIN CONFIG
-        #   ${plugin-configs}
-        # '';
       }).overrideAttrs
         (base: {
           # XXX(2026-04-18): neovim wrapper wants to invoke nvim at build time to generate "rplugin" manifests, but that errors when cross compiling.
@@ -205,12 +188,25 @@ in
           postBuild = lib.replaceStrings [ "if ! $out/bin/nvim-wrapper " ] [ "if false " ] base.postBuild;
         });
 
-    fs.".config/nvim/init.vim".symlink.text = ''
-      ${builtins.readFile ./vimrc}
-
-      """"" PLUGIN CONFIG
-      ${plugin-configs}
-    '';
+    fs = {
+      ".config/nvim/init.vim".symlink.target = ./init.vim;
+      ".config/nvim/rc.d/00-vim.vim".symlink.target = ./00-vim.vim;
+      # ".config/nvim/rc.d/10-plugins.vim".symlink.text = plugin-configs;
+    }
+    // (lib.mergeAttrsList (
+      map (
+        plugin:
+        lib.optionalAttrs (plugin ? config) (
+          let
+            # should also include an extension: .vim or .lua
+            name = if lib.isPath plugin.config then baseNameOf plugin.config else lib.getName plugin.config;
+          in
+          {
+            ".config/nvim/rc.d/10-${name}".symlink.target = plugin.config;
+          }
+        )
+      ) plugins
+    ));
 
     # ~/.local/state/nvim/lsp.log can grow to 1 GB+
     persist.byStore.ephemeral = [ ".local/state/nvim" ];

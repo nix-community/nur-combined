@@ -5,7 +5,10 @@
   ...
 }:
 let
-  inherit (pkgs) vimPlugins;
+  inherit (pkgs)
+    vimPlugins
+    writeText
+    ;
 in
 [
   # {
@@ -27,7 +30,7 @@ in
     # e.g. hit `g`, and then 1000ms later you'll see a menu showing where in the file you can go
     # debug: `:checkhealth which-key`
     plugin = vimPlugins.which-key-nvim;
-    config = ''
+    config = writeText "which-key.lua" ''
       local wk = require("which-key")
       -- in "n"ormal mode, Ctrl+k will show all keybindings
       vim.api.nvim_set_keymap("n", "<C-k>", "", { callback=wk.show, desc = "show keybinds" })
@@ -40,7 +43,7 @@ in
     # type half a symbol, then `Ctrl+Space` to show autocomplete options, then `Enter` to autocomplete it.
     # TODO: how to get incremental completion w/o requiring Ctrl+Space?
     plugin = vimPlugins.nvim-cmp;
-    config = ''
+    config = writeText "cmp.lua" ''
       local cmp = require("cmp")
       cmp.setup {
         snippet = {
@@ -95,194 +98,196 @@ in
     # - <C-x><C-o> for completion menu
     #   e.g. `os.path.<C-x><C-o>`  to show available os.path items in python
     plugin = vimPlugins.nvim-lspconfig;
-    config = ''
-      local cmp_nvim_lsp = require("cmp_nvim_lsp")
-      local capabilities = cmp_nvim_lsp.default_capabilities()
-      -- custom keymappings
-      -- see: <https://neovim.io/doc/user/lsp.html>
-      vim.api.nvim_set_keymap("n", "<C-w>a", "", { callback=function() vim.lsp.buf.code_action{ apply=true } end, desc = "apply LSP suggestion" })
-      vim.api.nvim_set_keymap("n", "<C-w>n", "", { callback=vim.diagnostic.goto_next, desc = "go next diagnostic" })
-    ''
-    + lib.optionalString config.sane.programs.bash-language-server.enabled ''
-      -- bash language server
-      -- repo: <https://github.com/bash-lsp/bash-language-server>
-      vim.lsp.config('bashls', {
-        capabilities = capabilities,
-        filetypes = { "bash", "sh", "zsh" },  -- defaults to just `sh`
-        handlers = {
-          -- the info and warnings are noisy and outright wrong most of the time
-          -- so disable all diagnostics.
-          -- source: <https://www.reddit.com/r/neovim/comments/13qurat/comment/jlk289u/>
-          -- more: <https://github.com/neovim/nvim-lspconfig/issues/662>
-          ['textDocument/publishDiagnostics'] = function() end
-        },
-      })
-      vim.lsp.enable('bashls')
+    config = writeText "lspconfig.lua" (
+      ''
+        local cmp_nvim_lsp = require("cmp_nvim_lsp")
+        local capabilities = cmp_nvim_lsp.default_capabilities()
+        -- custom keymappings
+        -- see: <https://neovim.io/doc/user/lsp.html>
+        vim.api.nvim_set_keymap("n", "<C-w>a", "", { callback=function() vim.lsp.buf.code_action{ apply=true } end, desc = "apply LSP suggestion" })
+        vim.api.nvim_set_keymap("n", "<C-w>n", "", { callback=vim.diagnostic.goto_next, desc = "go next diagnostic" })
+      ''
+      + lib.optionalString config.sane.programs.bash-language-server.enabled ''
+        -- bash language server
+        -- repo: <https://github.com/bash-lsp/bash-language-server>
+        vim.lsp.config('bashls', {
+          capabilities = capabilities,
+          filetypes = { "bash", "sh", "zsh" },  -- defaults to just `sh`
+          handlers = {
+            -- the info and warnings are noisy and outright wrong most of the time
+            -- so disable all diagnostics.
+            -- source: <https://www.reddit.com/r/neovim/comments/13qurat/comment/jlk289u/>
+            -- more: <https://github.com/neovim/nvim-lspconfig/issues/662>
+            ['textDocument/publishDiagnostics'] = function() end
+          },
+        })
+        vim.lsp.enable('bashls')
 
-    ''
-    + lib.optionalString config.sane.programs.ccls.enabled ''
-      -- c/c++ language server
-      vim.lsp.config('ccls', {
-        -- more options: <https://github.com/MaskRay/ccls/wiki/Customization#initialization-options>
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('ccls')
+      ''
+      + lib.optionalString config.sane.programs.ccls.enabled ''
+        -- c/c++ language server
+        vim.lsp.config('ccls', {
+          -- more options: <https://github.com/MaskRay/ccls/wiki/Customization#initialization-options>
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('ccls')
 
-    ''
-    + lib.optionalString config.sane.programs.clang-tools.enabled ''
-      -- c/c++ language server
-      vim.lsp.config('clangd', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('clangd')
+      ''
+      + lib.optionalString config.sane.programs.clang-tools.enabled ''
+        -- c/c++ language server
+        vim.lsp.config('clangd', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('clangd')
 
-    ''
-    + lib.optionalString config.sane.programs.ctags-lsp.enabled ''
-      -- serves `tags` file (ctags) over LSP protocol: <https://github.com/netmute/ctags-lsp>
-      -- optionally, creates a temporary `ctags` on launch (default if no --tagfile specified)
-      vim.lsp.config('ctags-lsp', {
-        capabilities = capabilities,
-        -- N.B.: `tagfile=tags` is relative to the root, `tagfile=/tags` is fully-qualified.
-        cmd = { 'ctags-lsp', '--tagfile=tags' },
-        filetypes = { 'c' },
-        root_markers = { '.hg', '.git' },
-      })
-      vim.lsp.enable('ctags-lsp')
+      ''
+      + lib.optionalString config.sane.programs.ctags-lsp.enabled ''
+        -- serves `tags` file (ctags) over LSP protocol: <https://github.com/netmute/ctags-lsp>
+        -- optionally, creates a temporary `ctags` on launch (default if no --tagfile specified)
+        vim.lsp.config('ctags-lsp', {
+          capabilities = capabilities,
+          -- N.B.: `tagfile=tags` is relative to the root, `tagfile=/tags` is fully-qualified.
+          cmd = { 'ctags-lsp', '--tagfile=tags' },
+          filetypes = { 'c' },
+          root_markers = { '.hg', '.git' },
+        })
+        vim.lsp.enable('ctags-lsp')
 
-    ''
-    + lib.optionalString config.sane.programs.ltex-ls.enabled ''
-      -- LaTeX / html / markdown spellchecker
-      -- repo: <https://github.com/valentjn/ltex-ls>
-      vim.lsp.config('ltex', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('ltex')
+      ''
+      + lib.optionalString config.sane.programs.ltex-ls.enabled ''
+        -- LaTeX / html / markdown spellchecker
+        -- repo: <https://github.com/valentjn/ltex-ls>
+        vim.lsp.config('ltex', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('ltex')
 
-    ''
-    + lib.optionalString config.sane.programs.lua-language-server.enabled ''
-      -- Lua language server
-      vim.lsp.config('lua_ls', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('lua_ls')
+      ''
+      + lib.optionalString config.sane.programs.lua-language-server.enabled ''
+        -- Lua language server
+        vim.lsp.config('lua_ls', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('lua_ls')
 
-    ''
-    + lib.optionalString config.sane.programs.marksman.enabled ''
-      -- Markdown language server
-      -- repo: <https://github.com/artempyanykh/marksman>
-      -- an alternative, specialized for PKMs: <https://github.com/Feel-ix-343/markdown-oxide>
-      vim.lsp.config('marksman', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('marksman')
+      ''
+      + lib.optionalString config.sane.programs.marksman.enabled ''
+        -- Markdown language server
+        -- repo: <https://github.com/artempyanykh/marksman>
+        -- an alternative, specialized for PKMs: <https://github.com/Feel-ix-343/markdown-oxide>
+        vim.lsp.config('marksman', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('marksman')
 
-    ''
-    + lib.optionalString config.sane.programs.mesonlsp.enabled ''
-      -- meson language server
-      -- repo: <https://github.com/JCWasmx86/mesonlsp>
-      vim.lsp.config('mesonlsp', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('mesonlsp')
+      ''
+      + lib.optionalString config.sane.programs.mesonlsp.enabled ''
+        -- meson language server
+        -- repo: <https://github.com/JCWasmx86/mesonlsp>
+        vim.lsp.config('mesonlsp', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('mesonlsp')
 
-    ''
-    + lib.optionalString config.sane.programs.nil.enabled ''
-      -- nix language server
-      -- repo: <https://github.com/oxalica/nil>
-      -- features: <https://github.com/oxalica/nil/blob/main/docs/features.md>
-      -- a newer alternative is `nixd`: <https://github.com/nix-community/nixd>
-      vim.lsp.config('nil_ls', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('nil_ls')
+      ''
+      + lib.optionalString config.sane.programs.nil.enabled ''
+        -- nix language server
+        -- repo: <https://github.com/oxalica/nil>
+        -- features: <https://github.com/oxalica/nil/blob/main/docs/features.md>
+        -- a newer alternative is `nixd`: <https://github.com/nix-community/nixd>
+        vim.lsp.config('nil_ls', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('nil_ls')
 
-    ''
-    + lib.optionalString config.sane.programs.nixd.enabled ''
-      -- nix language server
-      -- repo: <https://github.com/nix-community/nixd>
-      -- this is a bit nicer than `nil`, noting things like redundant parens, unused args, ...
-      vim.lsp.config('nixd', {
-        capabilities = capabilities,
-        settings = {
-          nixd = {
-            -- the defaults for these are `import <nixpkgs> ...`, which would crash
-            -- if nixpkgs isn't on `NIX_PATH`.
-            -- TODO: configure a real nixpkgs here!
-            nixpkgs = {
-              expr = '{}'
-            },
-            options = {
-              nixos = {
+      ''
+      + lib.optionalString config.sane.programs.nixd.enabled ''
+        -- nix language server
+        -- repo: <https://github.com/nix-community/nixd>
+        -- this is a bit nicer than `nil`, noting things like redundant parens, unused args, ...
+        vim.lsp.config('nixd', {
+          capabilities = capabilities,
+          settings = {
+            nixd = {
+              -- the defaults for these are `import <nixpkgs> ...`, which would crash
+              -- if nixpkgs isn't on `NIX_PATH`.
+              -- TODO: configure a real nixpkgs here!
+              nixpkgs = {
                 expr = '{}'
+              },
+              options = {
+                nixos = {
+                  expr = '{}'
+                }
               }
             }
           }
-        }
-      })
-      vim.lsp.enable('nixd')
+        })
+        vim.lsp.enable('nixd')
 
-    ''
-    + lib.optionalString config.sane.programs.openscad-lsp.enabled ''
-      -- openscad (.scad) language server
-      -- repo: <https://github.com/Leathong/openscad-LSP>
-      vim.lsp.config('openscad_lsp', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('openscad_lsp')
+      ''
+      + lib.optionalString config.sane.programs.openscad-lsp.enabled ''
+        -- openscad (.scad) language server
+        -- repo: <https://github.com/Leathong/openscad-LSP>
+        vim.lsp.config('openscad_lsp', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('openscad_lsp')
 
-    ''
-    + lib.optionalString config.sane.programs.pyright.enabled ''
-      -- python language server
-      vim.lsp.config('pyright', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('pyright')
+      ''
+      + lib.optionalString config.sane.programs.pyright.enabled ''
+        -- python language server
+        vim.lsp.config('pyright', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('pyright')
 
-    ''
-    + lib.optionalString config.sane.programs.rust-analyzer.enabled ''
-      -- Rust language server
-      -- note: this requires `cargo`, and features are a bit eh...
-      -- - thinks that `None` doesn't exist
-      -- - can't autocomplete `std::` imports
-      -- - but it CAN autocomplete stuff from non-std libraries (?)
-      vim.lsp.config('rust_analyzer', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('rust_analyzer')
+      ''
+      + lib.optionalString config.sane.programs.rust-analyzer.enabled ''
+        -- Rust language server
+        -- note: this requires `cargo`, and features are a bit eh...
+        -- - thinks that `None` doesn't exist
+        -- - can't autocomplete `std::` imports
+        -- - but it CAN autocomplete stuff from non-std libraries (?)
+        vim.lsp.config('rust_analyzer', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('rust_analyzer')
 
-    ''
-    + lib.optionalString config.sane.programs.sourcekit-lsp.enabled ''
-      -- Swift/C/C++ language server
-      vim.lsp.config('sourcekit', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('sourcekit')
+      ''
+      + lib.optionalString config.sane.programs.sourcekit-lsp.enabled ''
+        -- Swift/C/C++ language server
+        vim.lsp.config('sourcekit', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('sourcekit')
 
-    ''
-    + lib.optionalString config.sane.programs.systemd-lsp.enabled ''
-      vim.lsp.config('systemd_lsp', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('systemd_lsp')
+      ''
+      + lib.optionalString config.sane.programs.systemd-lsp.enabled ''
+        vim.lsp.config('systemd_lsp', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('systemd_lsp')
 
-    ''
-    + lib.optionalString config.sane.programs.typescript-language-server.enabled ''
-      -- Typescript language server
-      -- repo: <https://github.com/typescript-language-server/typescript-language-server>
-      -- requires tsconfig.json or jsconfig.json in the toplevel of the project directory
-      vim.lsp.config('ts_ls', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('ts_ls')
+      ''
+      + lib.optionalString config.sane.programs.typescript-language-server.enabled ''
+        -- Typescript language server
+        -- repo: <https://github.com/typescript-language-server/typescript-language-server>
+        -- requires tsconfig.json or jsconfig.json in the toplevel of the project directory
+        vim.lsp.config('ts_ls', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('ts_ls')
 
-    ''
-    + lib.optionalString config.sane.programs.vala-language-server.enabled ''
-      -- Vala (gtk gui language) language server
-      vim.lsp.config('vala_ls', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('vala_ls')
-    '';
+      ''
+      + lib.optionalString config.sane.programs.vala-language-server.enabled ''
+        -- Vala (gtk gui language) language server
+        vim.lsp.config('vala_ls', {
+          capabilities = capabilities,
+        })
+        vim.lsp.enable('vala_ls')
+      ''
+    );
   }
   {
     # docs: fzf-vim (fuzzy finder): https://github.com/junegunn/fzf.vim
@@ -363,16 +368,13 @@ in
   # }
   {
     # detect `#!nix-shell -i $interpreter ...` files as filetype=$interpreter
-    type = "lua";
-    config = builtins.readFile ./nix_shell.lua;
+    config = ./nix_shell.lua;
   }
   {
-    type = "lua";
-    config = builtins.readFile ./tty_colors.lua;
+    config = ./tty_colors.lua;
   }
   {
-    type = "viml";
-    config = builtins.readFile ./source_nav.vim;
+    config = ./source_nav.vim;
   }
   {
     # show commit which last modified text under the cursor.
@@ -405,7 +407,7 @@ in
     # - `:PiLog`  (view the session log)
     # optionally integrates with nvim-notify or mini.notify
     plugin = vimPlugins.pi-nvim;
-    config = ''
+    config = writeText "pi.lua" ''
       local pi = require("pi")
       pi.setup {
         provider = "offline",
@@ -437,8 +439,7 @@ in
   {
     # docs: tex-conceal-vim: https://github.com/KeitaNakamura/tex-conceal.vim/
     plugin = vimPlugins.tex-conceal-vim;
-    type = "viml";
-    config = ''
+    config = writeText "tex-conceal.vim" ''
       " present prettier fractions
       let g:tex_conceal_frac=1
     '';
@@ -447,7 +448,7 @@ in
     # source: <https://github.com/triarius/fileline.nvim>
     # makes `vim foo.c:123` open foo.c at line 123.
     plugin = vimPlugins.triarius-fileline-nvim;
-    config = ''
+    config = writeText "triarius-fileline.lua" ''
       local fileline = require("fileline")
       fileline.setup {}
     '';
@@ -456,8 +457,7 @@ in
     # source: <https://github.com/sunaku/vim-dasht>
     # search Dash/Zeal docsets with `:Dasht<Space><query>`
     plugin = vimPlugins.vim-dasht;
-    type = "viml";
-    config = ''
+    config = writeText "dasht.vim" ''
       " query the word under the cursor: `\K` (in related docsets)
       nnoremap <silent> <Leader>K :call Dasht(dasht#cursor_search_terms())<Return>
       " input a string to query (in related docsets)
@@ -479,8 +479,7 @@ in
   {
     # <https://github.com/inkarkat/vim-SyntaxRange>
     plugin = vimPlugins.vim-SyntaxRange;
-    type = "viml";
-    config = ''
+    config = writeText "syntax-range.vim" ''
       " enable markdown-style codeblock highlighting for tex code
       autocmd BufEnter * call SyntaxRange#Include('```tex', '```', 'tex', 'NonText')
       " autocmd Syntax tex set conceallevel=2
