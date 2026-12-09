@@ -8,7 +8,7 @@
 }:
 
 let
-  version = "0.9.8";
+  version = "0.9.9";
 
   # Map platform to upstream's OS/ARCH path segments.
   os =
@@ -31,10 +31,10 @@ let
       throw "coderabbit-cli: unsupported arch ${stdenv.hostPlatform.system}";
 
   sha256BySystem = {
-    "x86_64-linux" = "sha256-Ndcm64J9Jvqe/AAvPiAzegZ9JosnN5qTYS3/0WbmaIU=";
-    "aarch64-linux" = "sha256-g8hDg0acp3YSxByJsB0uttNWuXQ5IqmgGD04Khs02qQ=";
-    "x86_64-darwin" = "sha256-Sp6aDAYX+aH2c/c6pQUJo5HqxOzESqliXZqocu4XJOA=";
-    "aarch64-darwin" = "sha256-kYHweUa56CCx+XweGUANjmOJGAFWetrDZhKujv5foec=";
+    "x86_64-linux" = "sha256-w613sEVx50rnZkm72GH7X3SgFn9Wc2Xzn/E/ffCcDi0=";
+    "aarch64-linux" = "sha256-PgEY2Nc3EOXyh66B5r44RI154tx8PFUhovHRH3CMsD4=";
+    "x86_64-darwin" = "sha256-P/QGUL+yLSTqXNc51KnAKk4l0HYyX4p53+n4Sxhn0eI=";
+    "aarch64-darwin" = "sha256-3Sn6tYbaB0QXPv0BhoC+U0JoNU+KcZsQukTbo8rJAbU=";
   };
 
   srcUrl = "https://cli.coderabbit.ai/releases/${version}/coderabbit-${os}-${arch}.zip";
