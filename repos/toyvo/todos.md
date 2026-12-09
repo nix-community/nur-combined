@@ -1,24 +1,31 @@
 # TODOs
 
-## rotate keys at some point
+## rotate keys at some point (secret-leak cleanup 2026-12-06: full `secrets.yaml` dump was in history ~11-21→12-06, mirrored to GitHub — treat every value as compromised; ed25519 SSH keys + PATs already handled, RSA4096 live for forge auth/signing)
 
-- [ ] atlassian_api_token
-- [ ] authentik-bootstrap-password
-- [ ] authentik-db-password
-- [ ] authentik-ldap-token
-- [ ] authentik-secret-key
-- [ ] forgejo-runner-token-nas
-- [ ] forgejo-runner-uuid-nas
+### Required — direct access to code, infra, or identity
+
+- [ ] repo-maintainer-forgejo-token — Forgejo PAT (repo scope): push + CI dispatch. Highest priority.
+- [ ] forgejo-runner-token-nas — rogue runner would eat CI job secrets (incl. REAL_GH_TOKEN). Re-register runner after rotating.
+- [ ] k3s-token — cluster join token; check `kubectl get nodes` for unknowns after rotating.
+- [ ] authentik-secret-key + authentik-db-password — IdP session signing + Postgres (all OIDC sessions invalidate).
+- [ ] authentik-ldap-token + authentik-bootstrap-password — LDAP bind + outpost bootstrap (Jellyfin LDAPS NodePort is LAN-reachable).
+- [ ] technitium_admin_password + technitium_api_key — DNS admin; check Technitium for unknown overrides after rotating.
+- [ ] atlassian_api_token — work-side; loop in work security if scopes were broad.
+- [ ] rclone_nas_smb_password — NAS SMB creds; check NAS login audit for unknowns.
+- [x] github_work_pat — user confirmed revoked + recreated in `secrets.yaml` 2026-12-06.
+- [x] forgejo-runner-uuid-nas — NOT a secret, just an identifier. No action needed.
+
+### Recommended soon (LAN/gated, long-lived bearer creds)
+
 - [ ] grafana-admin-password
 - [ ] grafana-secret-key
 - [ ] grafana_service_account_token
-- [ ] hermes_dashboard_oidc_client_secret
-- [ ] k3s-token
 - [ ] protonmail-bridge-smtp-password
-- [ ] rclone_nas_smb_password
-- [ ] repo-maintainer-forgejo-token
-- [ ] technitium_admin_password
-- [ ] technitium_api_key
+- [ ] hermes_dashboard_oidc_client_secret — only if the hermes dashboard OIDC flow is live; else delete.
+
+### Sync pending (values rotated in Proton Pass / `secrets.yaml`, not yet pushed out)
+
+- [ ] Sync rotated secrets to k8s (`kubectl create secret` / secretspec from Mac — pass provider is dead on headless hosts) and redeploy affected hosts (`deploy .#nas`, router, cluster secrets) so old values die everywhere.
 
 ## herdr + fish login shell (2026-12-03)
 
@@ -163,3 +170,7 @@ Config complete 2026-11-21 (design `docs/superpowers/specs/2026-11-21-framework-
 - [x] Promote both Minis, drop Qwen (2026-12-03, config done, NOT yet deployed): `systems/framework/configuration.nix` now uses Vulkan backend (module default), fetch unit pulls Inkling UD-IQ4_XS + Caveling Q4_K_M and purges Qwen files + MTP dir; Qwen MTP extraArgs removed. Eval verified (`nix build ...framework... --dry-run` green, references the benchmarked Vulkan 1.1.0).
 - [x] Qwen4-35B-A3B day-1 eval on framework (2026-12-05, GGUF in `~/models/`, source-built llama.cpp v1.1.1 in `~/llama.cpp-v1.1.1/build/bin`): model is really 56B params MoE (256 experts, 8 active, ~3B active, 1M ctx, hybrid linear+sparse attn), so Q4_K_M is 37GB — only IQ2_XS (22GB file, 21.96GiB) fits full offload in 20GB VRAM (Vulkan UMA spill handles it). Stock nixpkgs 1.1.0 FAILS (`unknown pre-tokenizer type: 'qwen4'`); v1.1.1 (PR #33626) required — nixpkgs bump PR #597429 merged 2026-12-04, channel lag only. Bench (Vulkan, full offload): pp512 1131, tg128 72.6 — fastest on this box by far (2.4x the Minis). Server mode on :9932 works (391 correct, ~69 t/s). Quality: IQ2 price is real (bartowski PPL 8.46 vs 7.5, KLD 0.40) — fine for eval, not for keeps. Next: once nixos-unstable channel picks up 1.1.1, bump router package + add Qwen4 fetch (IQ2_XS now, MTP draft `mtp-Qwen4-35B-A3B-Q4_0.gguf` from ggml-org for speculative decoding later); Q4 needs partial offload or stays skipped.
 - [ ] Deploy: `nixos-rebuild switch --flake .#framework` (or `deploy .#framework`). Zero-download shortcut first: `sudo mv ~/models/Inkling-2-Mini-UD-IQ4_XS.gguf ~/models/Caveling-2-Mini-Q4_K_M.gguf /var/lib/llama-models/ && sudo chown llama:llama /var/lib/llama-models/*.gguf` (fetch unit skips present files), then `curl http://10.1.0.17:9931/models` should list both Minis and no Qwen. NOTE: `~/models/` holds 32GB (disk 96% full) — the mv also fixes that.
+
+## NUR eval safety (lesson from issue #672, 2026-12-08)
+
+`builtins.tryEval` (Nix 2.35) does NOT catch: missing-required-argument errors (`callPackageWith` uses `abort` for those), `abort` itself, or eval-time `fetchTarball` denials in restricted mode — all propagate straight through `safePred`/`safeSet` in `default.nix` and fail the whole repo eval. So a package must never (a) require an arg that plain nixpkgs lacks (a `? throw` default keeps it catchable so the package is omitted; a bare required arg aborts), nor (b) force another tack pin at eval time (e.g. `inputs.rust-overlay...` — the tarball may be absent from the evaluator's store; `inputs.<pin> or fetchFromGitHub` for `src` is the accepted pattern, same as odysseus). Applied to irori in `pkgs/irori/derivation.nix`: strict `rust-bin` (pinned 1.95 toolchain, no stable fallback per owner), omitted from NUR output where the overlay is absent; flake hosts unaffected.
