@@ -563,11 +563,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-ZJm9jSbqh8qTcrPmj9US8P1R/SEOPu+XmmDlycVcnzQ=",
+            "sha256": "sha256-eJxYtatGXuOgiKJ8SaDw6bHuW994hhCi+2RUcGbXWNo=",
             "type": "url",
-            "url": "https://cdn-zcode.z.ai/zcode/electron/releases/4.1.2/linux-x64/ZCode-4.1.2-linux-x64.deb"
+            "url": "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.0/linux-x64/ZCode-4.2.0-linux-x64.deb"
         },
-        "version": "4.1.2"
+        "version": "4.2.0"
     },
     "zhconv-rs": {
         "cargoLock": null,

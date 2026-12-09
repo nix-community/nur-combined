@@ -287,10 +287,10 @@
   };
   zcode = {
     pname = "zcode";
-    version = "4.1.2";
+    version = "4.2.0";
     src = fetchurl {
-      url = "https://cdn-zcode.z.ai/zcode/electron/releases/4.1.2/linux-x64/ZCode-4.1.2-linux-x64.deb";
-      hash = "sha256-ZJm9jSbqh8qTcrPmj9US8P1R/SEOPu+XmmDlycVcnzQ=";
+      url = "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.0/linux-x64/ZCode-4.2.0-linux-x64.deb";
+      hash = "sha256-eJxYtatGXuOgiKJ8SaDw6bHuW994hhCi+2RUcGbXWNo=";
     };
   };
   zhconv-rs = {
