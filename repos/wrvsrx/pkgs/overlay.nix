@@ -21,6 +21,7 @@ let
     v2ray-rules-dat = callPackage ./v2ray-rules-dat { };
     iwe = callPackage ./iwe { };
     wl-uinput-proxy = callPackage ./wl-uinput-proxy { };
+    google-colab-cli = final.python3Packages.toPythonApplication final.python3Packages.google-colab-cli;
 
     # my packages
     giraffe-wallpaper = callPackage ./giraffe-wallpaper { };

@@ -13,4 +13,11 @@ final: prev: {
     inherit (final) tree-sitter-devicetree;
   };
   tree-sitter-devicetree = final.callPackage ./tree-sitter-devicetree { };
+  jupyter-mimetypes = final.callPackage ./jupyter-mimetypes { };
+  jupyter-kernel-client = final.callPackage ./jupyter-kernel-client {
+    inherit (final) jupyter-mimetypes;
+  };
+  google-colab-cli = final.callPackage ./google-colab-cli {
+    inherit (final) jupyter-kernel-client;
+  };
 }
