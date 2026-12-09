@@ -181,8 +181,9 @@ makeScope newScope (
         fetchzip,
         language,
         languageShort ? substring 0 2 language,
-        wordpress,
-        version ? wordpress.version,
+        # wordpress,
+        # version ? wordpress.version,
+        version ? "7.2",
         hash,
       }:
 
@@ -203,7 +204,7 @@ makeScope newScope (
     languages = mapAttrs (_: self.callPackage self.mkLanguage) {
       nl = {
         language = "nl_NL";
-        hash = "sha256-86zjTUlzXL0+RSagd04kMsXCalG8DDqUEKJm9pkbSDs=";
+        hash = "sha256-Uon5ouISjnp5axYgD8bstIm5cTTzr9NunCpmDIPoV6c=";
       };
     };
   }
