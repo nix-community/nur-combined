@@ -3345,10 +3345,10 @@
     };
     "dictionaries" = buildMozillaXpiAddon {
       pname = "dictionaries";
-      version = "10.1.0";
+      version = "10.1.1";
       addonId = "revir.qing@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5354517/dictionaries-10.1.0.xpi";
-      sha256 = "dbd5800107b4396d690bf419406f4097b2b3c1ffe178e713f1736fee32556310";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5371219/dictionaries-10.1.1.xpi";
+      sha256 = "732e414d68eb57d6af7f66c0e13a2c89293691934d7d2725f7bfee41c7415e33";
       meta = with lib;
       {
         homepage = "https://dictionariez.pnl.dev";
@@ -8691,10 +8691,10 @@
     };
     "material-icons-for-github" = buildMozillaXpiAddon {
       pname = "material-icons-for-github";
-      version = "1.18.0";
+      version = "1.19.0";
       addonId = "{eac6e624-97fa-4f28-9d24-c06c9b8aa713}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5172134/material_icons_for_github-1.18.0.xpi";
-      sha256 = "487a7e9848076c6fdc85a0a76c8e3aa85e6092f9c2d3b5ca1455da535c7ef363";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5372002/material_icons_for_github-1.19.0.xpi";
+      sha256 = "e34b63cf4e991b4416dbe5f752d16263332cc9391f0777ad68aaa7ad0073e1e0";
       meta = with lib;
       {
         homepage = "https://github.com/material-extensions/material-icons-browser-extension";
@@ -8711,6 +8711,7 @@
           "*://gitea.com/*"
           "*://gitlab.com/*"
           "*://gitee.com/*"
+          "*://cnb.cool/*"
           "*://sourceforge.net/*"
           "*://codeberg.org/*"
           "*://tangled.org/*"
@@ -13625,10 +13626,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.44.1";
+      version = "1.45.0";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5347154/single_file-1.44.1.xpi";
-      sha256 = "d51acd98ffc795675a5d233bc4040155f3304f5cfd2c967110d38d9416eb5cd5";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5372393/single_file-1.45.0.xpi";
+      sha256 = "09fb946d86b352bbe832326c0cb50ab9c2eb8da7ecbb21310ae44f596ae57148";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -17731,10 +17732,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.1";
+      version = "18.12.3";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5362637/youtube_subscription_groups-18.12.1.xpi";
-      sha256 = "c3eeff9cbf0ed3e9d1c225edf2a8447bf4c353ada3a8439d949c632c949b174a";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5371712/youtube_subscription_groups-18.12.3.xpi";
+      sha256 = "11d4f664d23b05bcf797aecf86a84e4707d7745b18930f4b74a16428cf125f94";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
