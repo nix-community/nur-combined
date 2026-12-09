@@ -538,11 +538,11 @@
     "reboot-to-windows": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-+ZLqzZTOozEr95QKRRgeXy+U3PBycQ98HFCpTSDOXZU=/Cargo.lock",
+                "sha256-EBQQKky+PJWxg3E1nkyLVc2I1_PVa48+Bphu13KkIWk=/Cargo.lock",
                 {}
             ]
         },
-        "date": "2026-12-07",
+        "date": "2026-12-08",
         "extract": null,
         "name": "reboot-to-windows",
         "passthru": null,
@@ -554,12 +554,12 @@
             "name": null,
             "owner": "ccicnce113424",
             "repo": "reboot-to-windows",
-            "rev": "9386082fe6a2d9713c8a7684e4ccaa917fd5ff5d",
-            "sha256": "sha256-+ZLqzZTOozEr95QKRRgeXy+U3PBycQ98HFCpTSDOXZU=",
+            "rev": "f03960863a94bc082f02e265b6fed0da0ceb07c8",
+            "sha256": "sha256-EBQQKky+PJWxg3E1nkyLVc2I1/PVa48+Bphu13KkIWk=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "9386082fe6a2d9713c8a7684e4ccaa917fd5ff5d"
+        "version": "f03960863a94bc082f02e265b6fed0da0ceb07c8"
     },
     "splayer-kde-bar-lyc": {
         "cargoLock": null,
