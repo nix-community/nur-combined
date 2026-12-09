@@ -19,18 +19,28 @@ in
   };
 
   systemd.services.auto-borg = {
+    requires = [ "auto-borg-memory-snapshot.service" ];
+    after = [ "auto-borg-memory-snapshot.service" ];
+  };
+
+  systemd.services.auto-borg-memory-snapshot = {
+    unitConfig.StopWhenUnneeded = true;
     serviceConfig = {
-      ProtectHome = lib.mkForce "tmpfs";
-      BindReadOnlyPaths = [
-        "${home}/.codex"
-        "${home}/.claude/projects"
-      ];
-      ReadOnlyPaths = [ config.vacu.backup.keyPath ];
+      Type = "oneshot";
+      RemainAfterExit = true;
+      User = "agent";
+      ProtectHome = "tmpfs";
+      ProtectSystem = "strict";
+      PrivateTmp = true;
+      BindPaths = [ "${home}/.codex" ];
+      BindReadOnlyPaths = [ "${home}/.claude/projects" ];
+      ReadWritePaths = [ "${home}/.codex" ];
       RuntimeDirectory = "auto-borg-memory";
       RuntimeDirectoryMode = "0700";
+      UMask = "0077";
     };
 
-    preStart = ''
+    script = ''
       set -euo pipefail
       shopt -s nullglob
       home=${lib.escapeShellArg home}
