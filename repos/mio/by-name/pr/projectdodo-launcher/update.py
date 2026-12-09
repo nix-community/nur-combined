@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Update Project Dodo's source and every pin it carries.
+"""Update Project Dodo to its latest release and refresh every pin it carries.
 
-The pins mirror the checkout: tools/setup_acnh.py's IMGUI, RYUBING, capstone and
-VK_HEADERS, tools/fetch_zig.py's zig archives (whose SHA-256s ziglang.org
-publishes there), and its CMakeLists' FetchContent URLs. A pin whose upstream
-value did not move is left alone, so re-running is a no-op.
+The source is the newest stable release tag (not branch HEAD), so a release
+body arrives before the next tag and never turns an install into a moving
+target. The pins mirror that tag's tree: tools/setup_acnh.py's IMGUI, RYUBING,
+capstone and VK_HEADERS, tools/fetch_zig.py's zig archives (whose SHA-256s
+ziglang.org publishes there), and its CMakeLists' FetchContent URLs. A pin whose
+upstream value did not move is left alone, so re-running is a no-op.
 """
 
 import base64
@@ -97,10 +99,10 @@ def main():
         ref = line.split("\t", 1)[1].removeprefix("refs/tags/")
         match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", ref)
         if match:
-            versions.append((tuple(map(int, match.groups())), ".".join(match.groups())))
+            versions.append((tuple(map(int, match.groups())), ref, ".".join(match.groups())))
     if not versions:
         raise SystemExit("update-projectdodo: no stable semantic version tags found")
-    base_version = max(versions)[1]
+    _, release_tag, base_version = max(versions)
 
     text = PACKAGE.read_text()
     current = {
@@ -113,12 +115,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix="projectdodo-update-") as temporary:
         run("git", "init", "-q", temporary)
         run("git", "-C", temporary, "remote", "add", "origin", REPO)
-        run("git", "-C", temporary, "fetch", "-q", "--depth=1", "origin", "HEAD")
-        rev = run("git", "-C", temporary, "rev-parse", "FETCH_HEAD")
-        date = run("git", "-C", temporary, "show", "-s", "--format=%cs", "FETCH_HEAD")
+        # The release tag itself, peeled to its commit (tags may be annotated).
+        run("git", "-C", temporary, "fetch", "-q", "--depth=1", "origin", "refs/tags/" + release_tag)
+        rev = run("git", "-C", temporary, "rev-parse", "FETCH_HEAD^{commit}")
         source_hash = sri_for_url(f"https://github.com/Nycolazs/ProjectDodo/archive/{rev}.tar.gz")
         source = Path(temporary)
-        run("git", "-C", temporary, "checkout", "-q", "FETCH_HEAD")
+        run("git", "-C", temporary, "checkout", "-q", "--detach", rev)
 
         setup = (source / "tools/setup_acnh.py").read_text()
         imgui_version = re.search(r'^IMGUI = "([^"]+)"', setup, re.MULTILINE).group(1)
@@ -159,7 +161,7 @@ def main():
             else sri_for_url(f"https://git.ryujinx.app/projects/Ryubing/archive/{ryubing}.tar.gz")
         )
 
-    text = replace_once(text, r'  version = "[^"]+";', f'  version = "{base_version}-unstable-{date}";', "version")
+    text = replace_once(text, r'  version = "[^"]+";', f'  version = "{base_version}";', "version")
     text = replace_once(text, r'rev = "[0-9a-f]{40}";', f'rev = "{rev}";', "source revision")
     text = replace_block(
         text,
@@ -246,7 +248,7 @@ def main():
         text = text[: match.start()] + zig_block(zig_version, zig_shas) + text[match.end() :]
     PACKAGE.write_text(text)
     run("nixfmt", str(PACKAGE), capture=False)
-    print(f"update-projectdodo: {base_version}-unstable-{date} ({rev[:12]})")
+    print(f"update-projectdodo: {base_version} ({release_tag}, {rev[:12]})")
 
 
 if __name__ == "__main__":

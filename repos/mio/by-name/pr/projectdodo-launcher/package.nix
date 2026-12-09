@@ -48,7 +48,7 @@
   runCommand,
 }:
 let
-  version = "0.12.1-unstable-2026-12-01";
+  version = "0.12.1";
   llpeForZig = pkgs.callPackage ../../ll/llpe-llvm22/package.nix { };
   zigTarget =
     if stdenv.hostPlatform.isDarwin then
@@ -605,7 +605,7 @@ stdenv.mkDerivation (
         are never included here.
       '';
       homepage = "https://github.com/Nycolazs/ProjectDodo";
-      changelog = "https://github.com/Nycolazs/ProjectDodo/commits/main";
+      changelog = "https://github.com/Nycolazs/ProjectDodo/releases";
       license = lib.licenses.gpl3Plus;
       mainProgram = "acnhrecomp";
       platforms = lib.platforms.linux ++ lib.platforms.darwin;
