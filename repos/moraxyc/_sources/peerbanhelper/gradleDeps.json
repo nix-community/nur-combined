@@ -621,14 +621,6 @@
   "org/eclipse/jetty/ee10#jetty-ee10/12.1.14": {
    "pom": "sha256-ayhe7Isq3+zvvJ63PkZ9mSVfKtbrxVlDn3I+HCDbDmo="
   },
-  "org/eclipse/platform#org.eclipse.swt.win32.win32.x86_64/3.135.0": {
-   "jar": "sha256-YlFlr1XrX1U7KKdEVQOLsBND5KzwDQhX/3jDHQucdb4=",
-   "pom": "sha256-TlZ8OmLlnQYDdzAVjDm+WsO/y5Xu8KQ8lmV9Oh+7ZAg="
-  },
-  "org/eclipse/platform#org.eclipse.swt/3.135.0": {
-   "jar": "sha256-8JY0KWHBYEPAclUM8EKPcSaw6Xlv4Q8tHYUppeOsjbM=",
-   "pom": "sha256-V2bj7mzFp5XEDLCQWRp//KODlvrxuwl9F1D3ZPDMNHI="
-  },
   "org/flywaydb#flyway-core/13.13.0": {
    "jar": "sha256-K4bqwba1rre8HzmqSHxa6h0ks7Qzh1w86pWx1rxPloE=",
    "pom": "sha256-wr0+cOwA3UsxmwPw0InRDdustOYthYuHmCkucWfQyjo="
@@ -827,8 +819,8 @@
   "org/ow2/asm#asm-bom/9.10.1": {
    "pom": "sha256-cJRy1pz3hdS2ee7g5uBXXUsQRHbd81Jl7xEX5zwSnNQ="
   },
-  "org/pf4j#pf4j-parent/3.13.0": {
-   "pom": "sha256-nm7mSvTlRhfNIHXPpe/vd/OWlUnFo+amrtqkchdWOs8="
+  "org/pf4j#pf4j-parent/3.14.1": {
+   "pom": "sha256-fg1Zji5UxChrSIdPivbz4HcxU7vsbuyJoIgNBn9JEmM="
   },
   "org/pf4j#pf4j-spring-parent/0.10.0": {
    "pom": "sha256-q8JlEV9kas/68KdxRnbjRqLEdBXnGPA7puuQpyqHd3w="
@@ -837,9 +829,9 @@
    "jar": "sha256-KK6c/5RxzSD4IzQj8sFb2WnK4DvqtLklx+G4sdlk7w8=",
    "pom": "sha256-OpF/f2DlSeWNyKPpUs5P/xo073RcXcQOsi6Tp2IcEl0="
   },
-  "org/pf4j#pf4j/3.13.0": {
-   "jar": "sha256-b+OLmUgCQvhoNV9IAkgIUaN8JMXre3hdobBrgjQYr1g=",
-   "pom": "sha256-QOLAu5Hb0RUdzqSAKP4SQru+y4Xp2RXU5m8/yxYSeXg="
+  "org/pf4j#pf4j/3.14.1": {
+   "jar": "sha256-wbGPm+WydcEfJ0RH7nqJ0JvgDN1C3OR15wi1T/zxVjA=",
+   "pom": "sha256-lcWEOUJxevXN/lGIuY3sADRDnoCXi+DvZ2N+poQVSBg="
   },
   "org/postgresql#postgresql/42.7.14": {
    "jar": "sha256-c5FFJzBaQMzlBLDT2QsjyvVlE2kS1geuiufFiVUSMyw=",
@@ -919,6 +911,10 @@
   "org/tukaani#xz/1.12": {
    "jar": "sha256-PhWKh71z2K+0tugjnAE7fQScSFY/RYYM6ZzS5EjPSms=",
    "pom": "sha256-k3tE2GnAWcOfB64ZTYzWIZ9a6/IgDvlwfwtQt4N9ooE="
+  },
+  "org/webjars#swagger-ui/5.36.0": {
+   "jar": "sha256-EqozTPWx1el4IL4hNbPRPmz+v3nq1jaX1ZlHTZPCWn0=",
+   "pom": "sha256-PGudZg5UlQx96h+lmJ8h1SM+r4Y2A5HrUDsDRUepWmE="
   },
   "org/xerial#sqlite-jdbc/3.54.1.0": {
    "jar": "sha256-+NzkIKYBYnhJf08FYPZWArnbhY3hQbVBz5GkZE6+Rjk=",
