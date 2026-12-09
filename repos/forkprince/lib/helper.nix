@@ -2,11 +2,11 @@
   pkgs,
   lib,
 }: rec {
-  githubUrl = repo: tagPrefix: version: file: sanitizeUrl "https://github.com/${repo}/releases/download/${tagPrefix}${version}/${file}";
+  githubUrl = repo: tagPrefix: version: file: "https://github.com/${repo}/releases/download/${tagPrefix}${version}/${file}";
 
-  forgejoUrl = instance: repo: tagPrefix: version: file: sanitizeUrl "${instance}/${repo}/releases/download/${tagPrefix}${version}/${file}";
+  forgejoUrl = instance: repo: tagPrefix: version: file: "${instance}/${repo}/releases/download/${tagPrefix}${version}/${file}";
 
-  gitlabUrl = instance: repo: tagPrefix: version: file: sanitizeUrl "${instance}/${repo}/releases/download/${tagPrefix}${version}/${file}";
+  gitlabUrl = instance: repo: tagPrefix: version: file: "${instance}/${repo}/releases/download/${tagPrefix}${version}/${file}";
 
   sanitizeName = name: let
     allowed = lib.stringToCharacters "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+._?=-";
@@ -19,11 +19,27 @@
   in
     lib.concatStringsSep "-" (builtins.filter (s: builtins.isString s && s != "") (builtins.split "-" sanitized));
 
+  urlEscapes = {
+    " " = "%20";
+    "\"" = "%22";
+    "%" = "%25";
+    "<" = "%3C";
+    ">" = "%3E";
+    "\\" = "%5C";
+    "^" = "%5E";
+    "`" = "%60";
+    "{" = "%7B";
+    "|" = "%7C";
+    "}" = "%7D";
+  };
+
   sanitizeUrl = url:
-    builtins.replaceStrings
-    [" "]
-    ["%20"]
-    url;
+    lib.concatMapStrings (
+      part:
+        if builtins.isList part
+        then lib.toUpper (builtins.head part)
+        else builtins.replaceStrings (builtins.attrNames urlEscapes) (builtins.attrValues urlEscapes) part
+    ) (builtins.split "(%[0-9a-fA-F]{2})" url);
 
   extractName = url: let
     name = sanitizeName (baseNameOf (builtins.elemAt (lib.splitString "?" url) 0));
@@ -77,7 +93,7 @@
       inherit (ver) hash;
     }
     else let
-      url =
+      rawUrl =
         # GitHub release
         if sourceType == "github-release" && ver.asset ? file
         then
@@ -115,11 +131,13 @@
           })
         # Custom URL
         else
-          sanitizeUrl (substitute {
+          substitute {
             inherit (ver) version;
             repo = ver.source.repo or "";
             template = ver.asset.url;
-          });
+          };
+
+      url = sanitizeUrl rawUrl;
     in {
       inherit url;
       name = extractName url;
@@ -131,15 +149,15 @@
     version = settings.version or ver.version;
     sourceType = ver.source.type or "";
 
-    url =
+    rawUrl =
       # Custom URL
       if settings ? url
       then
-        sanitizeUrl (substitute {
+        substitute {
           inherit version;
           repo = settings.repo or ver.source.repo or "";
           template = settings.url;
-        })
+        }
       # Forgejo release
       else if sourceType == "forgejo-release"
       then
@@ -174,6 +192,8 @@
           inherit version;
           template = settings.file;
         });
+
+    url = sanitizeUrl rawUrl;
   in {
     inherit url;
     name = extractName url;
@@ -229,7 +249,7 @@
           template = ver.asset.url;
         };
 
-    url = applySubstitutions settings.substitutions baseUrl 0;
+    url = sanitizeUrl (applySubstitutions settings.substitutions baseUrl 0);
   in {
     inherit url;
     name = extractName url;

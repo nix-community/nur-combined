@@ -25,6 +25,7 @@
     cordial = lib.callPackage ./pkgs/cordial {};
     skykeep = lib.callPackage ./pkgs/skykeep {};
     sysbar = lib.callPackage ./pkgs/sysbar {};
+    frosty = lib.callPackage ./pkgs/frosty {};
     stud = lib.callPackage ./pkgs/stud {};
 
     tinywiibackupmanager = lib.callPackage ./pkgs/tinywiibackupmanager {};
