@@ -6,7 +6,7 @@
 }:
 
 let
-  version = "1.25.0";
+  version = "1.26.0";
 
   os =
     if stdenv.hostPlatform.isLinux then
@@ -28,10 +28,10 @@ let
       throw "varlock: unsupported arch ${stdenv.hostPlatform.system}";
 
   sha256BySystem = {
-    "x86_64-linux" = "sha256-Rsi8a86Yh4r+cOw7/hbItWzUikFofqVBjI7IiETA0HM=";
-    "aarch64-linux" = "sha256-kA38MQqNlAI7x0v+A0kD/lWArGmAl0DluvA7lpmNnXE=";
-    "x86_64-darwin" = "sha256-IMBhW/gTuf1UbUuEaAXUsnxBdaCSrR1uco5jw0SwF5E=";
-    "aarch64-darwin" = "sha256-fXXVY1ZTfxL31SvF8KQxiTbm0Wmd87ycczglrZ3gDRk=";
+    "x86_64-linux" = "sha256-iAC8R6FLfkNyKV/weblD7nPF/5XaSL4bCK/cubbOugM=";
+    "aarch64-linux" = "sha256-ME9RgoupQcA9JO+nfEpLz/CZgje6Z6gZ8nmWwy1VUc0=";
+    "x86_64-darwin" = "sha256-mtSCn8ltJLAhiIeYCSSLATSIOf78RGmIVyKHFNoWTQU=";
+    "aarch64-darwin" = "sha256-dvZoxHdvdIGzVFz2sUiubwZDp1ovVMEt/MIBdeDA6Ek=";
   };
 
   srcUrl = "https://github.com/dmno-dev/varlock/releases/download/varlock@${version}/varlock-${os}-${arch}.tar.gz";
