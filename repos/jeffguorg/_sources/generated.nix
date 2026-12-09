@@ -36,48 +36,48 @@
   };
   claude-code-bin-amd64-darwin = {
     pname = "claude-code-bin-amd64-darwin";
-    version = "2.1.339";
+    version = "2.1.340";
     src = fetchurl {
-      url = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.339/darwin-x64/claude";
-      sha256 = "sha256-hJmQ/nHkRTFi7hqg3heazjJmFFDR649NY3YXzSdgOoQ=";
+      url = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/darwin-x64/claude";
+      sha256 = "sha256-H4BZcnvOWGP6HXEZCByyE4nPRokK+7IrMwgKl5JsA84=";
     };
   };
   claude-code-bin-amd64-linux = {
     pname = "claude-code-bin-amd64-linux";
-    version = "2.1.339";
+    version = "2.1.340";
     src = fetchurl {
-      url = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.339/linux-x64/claude";
-      sha256 = "sha256-11oY0kEK2eSXWAOs+QE13vdF+iWmdrr4Q4cmXoIlS/4=";
+      url = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/linux-x64/claude";
+      sha256 = "sha256-y7VGbFgPDQ2/9nFXHrohWGdzbUOvjnuJREb9Q5OqxbQ=";
     };
   };
   claude-code-bin-arm64-darwin = {
     pname = "claude-code-bin-arm64-darwin";
-    version = "2.1.339";
+    version = "2.1.340";
     src = fetchurl {
-      url = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.339/darwin-arm64/claude";
-      sha256 = "sha256-DzaBwUJpJsBOL5NV4Tz1dwx3qyKIQtHmy0IMla7aNhQ=";
+      url = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/darwin-arm64/claude";
+      sha256 = "sha256-IKzDVR4y7+usoKO6upkCoyFVRf4LUPppLeWTs/sxuR8=";
     };
   };
   claude-code-bin-arm64-linux = {
     pname = "claude-code-bin-arm64-linux";
-    version = "2.1.339";
+    version = "2.1.340";
     src = fetchurl {
-      url = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.339/linux-arm64/claude";
-      sha256 = "sha256-aBa4Y4d4af9Iuwy+E/aoGGlneDBr6/aYzY025s2ryQM=";
+      url = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/linux-arm64/claude";
+      sha256 = "sha256-G01Ylm6XXRGtLH2T/5u1NNgn6+bqDhRWcInkWASo+yo=";
     };
   };
   codex = {
     pname = "codex";
-    version = "rust-v0.174.0";
+    version = "rust-v0.175.0";
     src = fetchFromGitHub {
       owner = "openai";
       repo = "codex";
-      rev = "rust-v0.174.0";
+      rev = "rust-v0.175.0";
       fetchSubmodules = false;
-      sha256 = "sha256-JkvW9yFohZqonbZNXoyEdsf7Sg1fEH7s1EmZZTN+l90=";
+      sha256 = "sha256-LKMtupZo+jW1wm+xZQYoWH6YUeEil71sVrdVUQDe1fo=";
     };
     cargoLock."codex-rs/Cargo.lock" = {
-      lockFile = ./. + "/sha256-JkvW9yFohZqonbZNXoyEdsf7Sg1fEH7s1EmZZTN+l90=/codex-rs/Cargo.lock";
+      lockFile = ./. + "/sha256-LKMtupZo+jW1wm+xZQYoWH6YUeEil71sVrdVUQDe1fo=/codex-rs/Cargo.lock";
       outputHashes = {
         "nucleo-0.5.0" = "sha256-Hm4SxtTSBrcWpXrtSqeO0TACbUxq3gizg1zD/6Yw/sI=";
         "runfiles-0.1.0" = "sha256-uJpVLcQh8wWZA3GPv9D8Nt43EOirajfDJ7eq/FB+tek=";
@@ -87,41 +87,41 @@
         "v8-152.2.0" = "sha256-/sO2tkahl8n21xhZyefKO1WIJTwarGC53flSwRl/aGE=";
         "sqlx-core-0.9.0" = "sha256-kLvUfUy6vmL9LYU7nzHv+iB6cIJm2CjDf9Yo6wpWrWg=";
         "h3-0.0.8" = "sha256-fgE0AMj5d4iattTC/yQwnACV8uEu+KR7wD29xfEm8M0=";
-        "crossterm-0.29.0" = "sha256-ETTZx1d2rQqIOk6O822k2I2Hs9+uskbLB1pLke32P1k=";
+        "crossterm-0.29.0" = "sha256-XI1HM9xpS152Fx49TEvnnXNOJ7ikKWVQaYDxg+/ngOg=";
         "tokio-tungstenite-0.28.0" = "sha256-fTNFTRNKyV6gwpoYzqKfBG1VKbF5Foh3OLwj9gkf44M=";
       };
     };
   };
   codex-bin-amd64-darwin = {
     pname = "codex-bin-amd64-darwin";
-    version = "0.174.0";
+    version = "0.175.0";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-darwin-x64.tgz";
-      sha256 = "sha256-yE87hVwrKC+YgwlEura/Jq+JvMRG4pbDhPIcS/4PGks=";
+      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-darwin-x64.tgz";
+      sha256 = "sha256-217MP0QI8rG1rYgv0AWnTiWApbhTv4xLxGmp0N5w9JU=";
     };
   };
   codex-bin-amd64-linux = {
     pname = "codex-bin-amd64-linux";
-    version = "0.174.0";
+    version = "0.175.0";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-linux-x64.tgz";
-      sha256 = "sha256-jlyOFTJsN3qT5PxxMSDf48O7DylYLsidBTrIw2+ykFI=";
+      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-linux-x64.tgz";
+      sha256 = "sha256-7TTiKJrmN/e/K7ehKNZZj/jhTx7itpSSVr7dV9FvzOc=";
     };
   };
   codex-bin-arm64-darwin = {
     pname = "codex-bin-arm64-darwin";
-    version = "0.174.0";
+    version = "0.175.0";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-darwin-arm64.tgz";
-      sha256 = "sha256-5aG2eyELEuGenEsubUcYkAvxHCgH6JP1DhjH/skwxUM=";
+      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-darwin-arm64.tgz";
+      sha256 = "sha256-jrktF7m7qzv47bv2zakmzfCjEtsYTjzV7XfD7pUTYL4=";
     };
   };
   codex-bin-arm64-linux = {
     pname = "codex-bin-arm64-linux";
-    version = "0.174.0";
+    version = "0.175.0";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-linux-arm64.tgz";
-      sha256 = "sha256-8x42hyJq2IG3RtrgDYOYwAiDxpTGm1+Gcrzx7wU0tPI=";
+      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-linux-arm64.tgz";
+      sha256 = "sha256-es1ooleRPWLalfVHyQ9c/myrFMTCPhdBhqYDX5AhdCM=";
     };
   };
   create-tauri-app = {

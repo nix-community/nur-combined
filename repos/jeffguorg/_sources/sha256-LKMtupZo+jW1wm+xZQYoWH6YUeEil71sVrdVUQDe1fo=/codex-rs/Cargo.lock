@@ -2066,6 +2066,7 @@ dependencies = [
  "codex-model-provider",
  "codex-model-provider-info",
  "codex-plugin",
+ "codex-plugin-archive-verification",
  "codex-protocol",
  "codex-runtime-agent-instance",
  "codex-state",
@@ -2127,6 +2128,7 @@ dependencies = [
  "tokio-tungstenite",
  "tokio-util",
  "tracing",
+ "tracing-subscriber",
  "tungstenite",
  "url",
  "uuid",
@@ -2272,6 +2274,7 @@ dependencies = [
  "codex-core",
  "codex-exec-server",
  "codex-feedback",
+ "codex-git-utils",
  "codex-http-client",
  "codex-login",
  "codex-model-provider",
@@ -2611,19 +2614,15 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
- "clap",
  "codex-connectors",
  "codex-core",
  "codex-features",
- "codex-git-utils",
  "codex-http-client",
  "codex-login",
  "codex-model-provider",
  "codex-plugin",
  "codex-protocol",
  "codex-runtime-agent-instance",
- "codex-utils-cargo-bin",
- "codex-utils-cli",
  "pretty_assertions",
  "serde",
  "serde_json",
@@ -2653,9 +2652,7 @@ dependencies = [
  "codex-app-server-test-client",
  "codex-arg0",
  "codex-build-info",
- "codex-chatgpt",
  "codex-cloud-config",
- "codex-cloud-tasks",
  "codex-config",
  "codex-core",
  "codex-core-plugins",
@@ -2703,6 +2700,7 @@ dependencies = [
  "codex-windows-sandbox",
  "core_test_support",
  "crossterm",
+ "filedescriptor",
  "flate2",
  "futures",
  "http 1.4.0",
@@ -2760,9 +2758,11 @@ dependencies = [
  "async-stream",
  "bytes",
  "codex-http-client",
+ "codex-websocket-client",
  "futures",
  "http 1.4.0",
  "http-body-util",
+ "httpdate",
  "hyper",
  "hyper-util",
  "pretty_assertions",
@@ -2772,9 +2772,11 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "tokio-rustls",
+ "tokio-tungstenite",
  "tonic",
  "tonic-prost",
  "tower",
+ "tracing",
  "url",
 ]
 
@@ -2806,72 +2808,6 @@ dependencies = [
  "tokio",
  "tracing",
  "wiremock",
-]
-
-[[package]]
-name = "codex-cloud-tasks"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "chrono",
- "clap",
- "codex-agent-identity",
- "codex-backend-client",
- "codex-cloud-tasks-client",
- "codex-cloud-tasks-mock-client",
- "codex-core",
- "codex-features",
- "codex-git-utils",
- "codex-http-client",
- "codex-login",
- "codex-model-provider",
- "codex-runtime-agent-instance",
- "codex-tui",
- "codex-utils-cli",
- "core_test_support",
- "crossterm",
- "http 1.4.0",
- "insta",
- "owo-colors",
- "pretty_assertions",
- "ratatui",
- "serde",
- "serde_json",
- "supports-color 3.0.2",
- "tempfile",
- "tokio",
- "tokio-stream",
- "tracing",
- "tracing-subscriber",
- "unicode-segmentation",
- "unicode-width 0.2.1",
- "uuid",
- "wiremock",
-]
-
-[[package]]
-name = "codex-cloud-tasks-client"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "chrono",
- "codex-api",
- "codex-backend-client",
- "codex-git-utils",
- "codex-http-client",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "codex-cloud-tasks-mock-client"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "codex-cloud-tasks-client",
- "diffy",
 ]
 
 [[package]]
@@ -3025,6 +2961,7 @@ dependencies = [
  "tonic-prost",
  "tonic-prost-build",
  "tracing",
+ "unicode-general-category",
  "wildmatch",
  "winapi-util",
  "windows-sys 0.61.2",
@@ -3117,6 +3054,7 @@ dependencies = [
  "codex-core-plugins",
  "codex-diagnostics",
  "codex-direct-tool-timing",
+ "codex-environment-id",
  "codex-exec-server",
  "codex-exec-server-test-support",
  "codex-execpolicy",
@@ -3368,6 +3306,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "codex-environment-id"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "codex-protocol",
+ "codex-state",
+ "codex-utils-absolute-path",
+ "codex-utils-model-facing-id",
+ "pretty_assertions",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "codex-exec"
 version = "0.0.0"
 dependencies = [
@@ -3391,6 +3343,7 @@ dependencies = [
  "codex-otel",
  "codex-protocol",
  "codex-rollout",
+ "codex-user-input",
  "codex-utils-absolute-path",
  "codex-utils-cargo-bin",
  "codex-utils-cli",
@@ -3464,7 +3417,10 @@ dependencies = [
  "ctor 0.6.3",
  "dirs",
  "futures",
+ "h2",
  "http 1.4.0",
+ "hyper",
+ "hyper-util",
  "libc",
  "notify",
  "opentelemetry",
@@ -3775,6 +3731,7 @@ dependencies = [
  "codex-runtime-agent-instance",
  "serde_json",
  "tokio",
+ "tokio-util",
  "wiremock",
 ]
 
@@ -4074,6 +4031,7 @@ dependencies = [
  "opentelemetry_sdk",
  "pretty_assertions",
  "rcgen",
+ "ref-cast",
  "reqwest 0.12.28",
  "rustls",
  "rustls-native-certs",
@@ -4207,7 +4165,8 @@ version = "0.0.0"
 dependencies = [
  "codex-core",
  "codex-http-client",
- "codex-model-provider-info",
+ "openssl-sys",
+ "rustls",
  "serde_json",
  "tokio",
  "tracing",
@@ -4577,6 +4536,7 @@ dependencies = [
  "codex-protocol",
  "codex-utils-cached-str",
  "codex-utils-output-truncation",
+ "opentelemetry_sdk",
  "pretty_assertions",
  "serde",
  "serde_json",
@@ -4702,10 +4662,11 @@ dependencies = [
  "bytes",
  "codex-core",
  "codex-http-client",
- "codex-model-provider-info",
  "futures",
  "memchr",
+ "openssl-sys",
  "pretty_assertions",
+ "rustls",
  "semver",
  "serde_json",
  "tokio",
@@ -4717,6 +4678,7 @@ dependencies = [
 name = "codex-otel"
 version = "0.0.0"
 dependencies = [
+ "arc-swap",
  "bytes",
  "chrono",
  "codex-api",
@@ -4742,6 +4704,7 @@ dependencies = [
  "pretty_assertions",
  "rcgen",
  "reqwest 0.12.28",
+ "rustls",
  "seccompiler",
  "serde",
  "serde_json",
@@ -4795,6 +4758,7 @@ dependencies = [
  "codex-http-client",
  "codex-login",
  "codex-otel",
+ "codex-utils-cargo-bin",
  "codex-utils-path-uri",
  "hex",
  "http 1.4.0",
@@ -4955,6 +4919,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
  "codex-api",
+ "codex-http-client",
  "http 1.4.0",
  "pretty_assertions",
  "serde_json",
@@ -5308,6 +5273,7 @@ dependencies = [
  "anyhow",
  "bytes",
  "clap",
+ "futures",
  "h2",
  "h3",
  "h3-quinn",
@@ -5321,6 +5287,7 @@ dependencies = [
  "rustls-native-certs",
  "tokio",
  "tokio-rustls",
+ "tokio-tungstenite",
  "tower-service",
  "url",
 ]
@@ -5504,6 +5471,7 @@ dependencies = [
  "codex-utils-path",
  "codex-utils-path-uri",
  "codex-utils-plugins",
+ "codex-utils-process",
  "codex-utils-sandbox-summary",
  "codex-utils-sleep-inhibitor",
  "codex-utils-string",
@@ -5802,10 +5770,12 @@ dependencies = [
 name = "codex-utils-oss"
 version = "0.0.0"
 dependencies = [
- "codex-core",
+ "codex-http-client",
  "codex-lmstudio",
  "codex-model-provider-info",
  "codex-ollama",
+ "pretty_assertions",
+ "tokio",
 ]
 
 [[package]]
@@ -6033,6 +6003,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
+ "tracing",
  "url",
 ]
 
@@ -6597,7 +6568,7 @@ checksum = "d0a5c400df2834b80a4c3327b3aad3a4c4cd4de0629063962b03235697506a28"
 [[package]]
 name = "crossterm"
 version = "0.29.0"
-source = "git+https://github.com/openai-oss-forks/crossterm?rev=37ca4a27a9424ec5dbe6451f48c339d7b45f8d63#37ca4a27a9424ec5dbe6451f48c339d7b45f8d63"
+source = "git+https://github.com/openai-oss-forks/crossterm?rev=dba8a0c326f197ff20ad2653cbecd736eb8374d0#dba8a0c326f197ff20ad2653cbecd736eb8374d0"
 dependencies = [
  "bitflags 2.13.1",
  "crossterm_winapi",
@@ -12977,7 +12948,7 @@ dependencies = [
  "once_cell",
  "socket2 0.6.3",
  "tracing",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -12990,7 +12961,7 @@ dependencies = [
  "libc",
  "log",
  "socket2 0.6.3",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -48,11 +48,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-hJmQ/nHkRTFi7hqg3heazjJmFFDR649NY3YXzSdgOoQ=",
+            "sha256": "sha256-H4BZcnvOWGP6HXEZCByyE4nPRokK+7IrMwgKl5JsA84=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.339/darwin-x64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/darwin-x64/claude"
         },
-        "version": "2.1.339"
+        "version": "2.1.340"
     },
     "claude-code-bin-amd64-linux": {
         "cargoLock": null,
@@ -63,11 +63,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-11oY0kEK2eSXWAOs+QE13vdF+iWmdrr4Q4cmXoIlS/4=",
+            "sha256": "sha256-y7VGbFgPDQ2/9nFXHrohWGdzbUOvjnuJREb9Q5OqxbQ=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.339/linux-x64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/linux-x64/claude"
         },
-        "version": "2.1.339"
+        "version": "2.1.340"
     },
     "claude-code-bin-arm64-darwin": {
         "cargoLock": null,
@@ -78,11 +78,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-DzaBwUJpJsBOL5NV4Tz1dwx3qyKIQtHmy0IMla7aNhQ=",
+            "sha256": "sha256-IKzDVR4y7+usoKO6upkCoyFVRf4LUPppLeWTs/sxuR8=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.339/darwin-arm64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/darwin-arm64/claude"
         },
-        "version": "2.1.339"
+        "version": "2.1.340"
     },
     "claude-code-bin-arm64-linux": {
         "cargoLock": null,
@@ -93,18 +93,18 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-aBa4Y4d4af9Iuwy+E/aoGGlneDBr6/aYzY025s2ryQM=",
+            "sha256": "sha256-G01Ylm6XXRGtLH2T/5u1NNgn6+bqDhRWcInkWASo+yo=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.339/linux-arm64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/linux-arm64/claude"
         },
-        "version": "2.1.339"
+        "version": "2.1.340"
     },
     "codex": {
         "cargoLock": {
             "codex-rs/Cargo.lock": [
-                "sha256-JkvW9yFohZqonbZNXoyEdsf7Sg1fEH7s1EmZZTN+l90=/codex-rs/Cargo.lock",
+                "sha256-LKMtupZo+jW1wm+xZQYoWH6YUeEil71sVrdVUQDe1fo=/codex-rs/Cargo.lock",
                 {
-                    "crossterm-0.29.0": "sha256-ETTZx1d2rQqIOk6O822k2I2Hs9+uskbLB1pLke32P1k=",
+                    "crossterm-0.29.0": "sha256-XI1HM9xpS152Fx49TEvnnXNOJ7ikKWVQaYDxg+/ngOg=",
                     "h3-0.0.8": "sha256-fgE0AMj5d4iattTC/yQwnACV8uEu+KR7wD29xfEm8M0=",
                     "mxc-sdk-1.1.0": "sha256-74e6KZTaErXycDIB5LxQduNvLhv1ULHlHmjmEW7sNmk=",
                     "nucleo-0.5.0": "sha256-Hm4SxtTSBrcWpXrtSqeO0TACbUxq3gizg1zD/6Yw/sI=",
@@ -129,12 +129,12 @@
             "name": null,
             "owner": "openai",
             "repo": "codex",
-            "rev": "rust-v0.174.0",
-            "sha256": "sha256-JkvW9yFohZqonbZNXoyEdsf7Sg1fEH7s1EmZZTN+l90=",
+            "rev": "rust-v0.175.0",
+            "sha256": "sha256-LKMtupZo+jW1wm+xZQYoWH6YUeEil71sVrdVUQDe1fo=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "rust-v0.174.0"
+        "version": "rust-v0.175.0"
     },
     "codex-bin-amd64-darwin": {
         "cargoLock": null,
@@ -145,11 +145,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-yE87hVwrKC+YgwlEura/Jq+JvMRG4pbDhPIcS/4PGks=",
+            "sha256": "sha256-217MP0QI8rG1rYgv0AWnTiWApbhTv4xLxGmp0N5w9JU=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-darwin-x64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-darwin-x64.tgz"
         },
-        "version": "0.174.0"
+        "version": "0.175.0"
     },
     "codex-bin-amd64-linux": {
         "cargoLock": null,
@@ -160,11 +160,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-jlyOFTJsN3qT5PxxMSDf48O7DylYLsidBTrIw2+ykFI=",
+            "sha256": "sha256-7TTiKJrmN/e/K7ehKNZZj/jhTx7itpSSVr7dV9FvzOc=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-linux-x64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-linux-x64.tgz"
         },
-        "version": "0.174.0"
+        "version": "0.175.0"
     },
     "codex-bin-arm64-darwin": {
         "cargoLock": null,
@@ -175,11 +175,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-5aG2eyELEuGenEsubUcYkAvxHCgH6JP1DhjH/skwxUM=",
+            "sha256": "sha256-jrktF7m7qzv47bv2zakmzfCjEtsYTjzV7XfD7pUTYL4=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-darwin-arm64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-darwin-arm64.tgz"
         },
-        "version": "0.174.0"
+        "version": "0.175.0"
     },
     "codex-bin-arm64-linux": {
         "cargoLock": null,
@@ -190,11 +190,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-8x42hyJq2IG3RtrgDYOYwAiDxpTGm1+Gcrzx7wU0tPI=",
+            "sha256": "sha256-es1ooleRPWLalfVHyQ9c/myrFMTCPhdBhqYDX5AhdCM=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.174.0-linux-arm64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-linux-arm64.tgz"
         },
-        "version": "0.174.0"
+        "version": "0.175.0"
     },
     "create-tauri-app": {
         "cargoLock": {
