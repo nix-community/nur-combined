@@ -1,0 +1,15 @@
+--- a/subprojects/magpie/platform-linux/src/memory.rs
++++ b/subprojects/magpie/platform-linux/src/memory.rs
+@@ -339,4 +339,12 @@
+         if let Some(mut mem_dev) = mem_dev {
++            // Some LPCAMM2 firmware exposes CAMM as <OUT OF SPEC> through
++            // udev even though the SMBIOS table identifies the form factor.
++            if mem_dev.form_factor == "<OUT OF SPEC>"
++                && mem_dev.locator.starts_with("LPCAMM2_")
++            {
++                mem_dev.form_factor = "CAMM".to_owned();
++            }
++
+             if mem_dev.speed == 0 {
+                 // If CONFIGURED_SPEED_MTS is not available,
+                 mem_dev.speed = speed_fallback; // then use SPEED_MTS instead
