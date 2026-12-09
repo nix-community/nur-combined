@@ -314,7 +314,11 @@ stdenv.mkDerivation (
     # The setup script below the launcher writes its venv and third-party tools
     # into <repo>/private, so point the launcher at a writable copy of the
     # checkout instead of the read-only store path baked in by CMake.
-    patches = [ ./remove-install-in-applications.patch ] ++ lib.optionals withLlpe [ ./llpe.patch ];
+    patches = [
+      ./remove-install-in-applications.patch
+      ./fix-procs-esrch.patch
+    ]
+    ++ lib.optionals withLlpe [ ./llpe.patch ];
 
     postPatch = ''
       substituteInPlace launcher/files.cpp \
@@ -374,7 +378,6 @@ stdenv.mkDerivation (
       lib.optionals stdenv.hostPlatform.isLinux [
         "amiibo_import"
         "save_kill"
-        "prepare_e2e"
       ]
       ++ lib.optionals stdenv.hostPlatform.isDarwin [
         "prepare_io_test"
