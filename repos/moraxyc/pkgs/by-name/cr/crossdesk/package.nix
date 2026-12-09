@@ -108,11 +108,11 @@ stdenv.mkDerivation (finalAttrs: {
     sdl3
     spdlog
     zlib
+    curl
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux [
     alsa-lib
     at-spi2-core
-    curl
     dbus
     freetype
     fribidi
