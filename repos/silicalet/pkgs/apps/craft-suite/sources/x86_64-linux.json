@@ -1,8 +1,8 @@
 {
   "artcraft-launcher": {
-    "hash": "sha256-/ZOhreK5Ofqyp1ObXsgXT8Rsj3BJDApZPE03vb08qaY=",
-    "url": "https://github.com/storytold/craft-launcher/releases/download/v0.20.7/artcraft-launcher-0.20.7-linux-x86_64.tar.gz",
-    "version": "0.20.7"
+    "hash": "sha256-/miKKxgDvYW/EFdMSYUkPd/KnaU+gAkA4h87hg5rIy0=",
+    "url": "https://github.com/storytold/craft-launcher/releases/download/v0.20.9/artcraft-launcher-0.20.9-linux-x86_64.tar.gz",
+    "version": "0.20.9"
   },
   "cadcraft": {
     "hash": "sha256-tjan5+WkF/PzQlFnATuEipgpuWHyE3JgNlSlUjUk3/Q=",
@@ -50,9 +50,9 @@
     "version": "0.23.2"
   },
   "photocraft": {
-    "hash": "sha256-uDRL18e5j9s841iulzs5q9Mdp+lECJRqYi5ynDsqblc=",
-    "url": "https://github.com/storytold/photocraft/releases/download/v0.24.3/photocraft-0.24.3-linux-x86_64.tar.gz",
-    "version": "0.24.3"
+    "hash": "sha256-/MrB2ksEp+hRsgWo2rPAt+X/htvqLZqU82H+7biMWXM=",
+    "url": "https://github.com/storytold/photocraft/releases/download/v0.24.4/photocraft-0.24.4-linux-x86_64.tar.gz",
+    "version": "0.24.4"
   },
   "soundcraft": {
     "hash": "sha256-hlwAQwX4cE/FVouUoo229s5cKAmgo840oC9iwH/az5g=",
@@ -65,8 +65,8 @@
     "version": "0.25.3"
   },
   "wordcraft": {
-    "hash": "sha256-kAUsM7GL7fu7HHZ7GiqWIb4hCu+hOATyyliVkbZZM5o=",
-    "url": "https://github.com/storytold/wordcraft/releases/download/v0.20.2/wordcraft-0.20.2-linux-x86_64.tar.gz",
-    "version": "0.20.2"
+    "hash": "sha256-wlKKkqGO7Te9GUOTI8+G+2fQUIi1ye+SWlEFwum13ec=",
+    "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.tar.gz",
+    "version": "0.21.0"
   }
 }
