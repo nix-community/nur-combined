@@ -1,0 +1,13 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -75,7 +75,9 @@
+     ${CMAKE_SOURCE_DIR}/common
+ )
+ 
+-target_link_libraries(shadpkg_core PUBLIC ZLIB::ZLIB fmt::fmt cryptopp::cryptopp capstone::capstone nlohmann_json::nlohmann_json)
++# Nixpkgs' capstone exports capstone::capstone_shared / _static but no plain
++# capstone::capstone alias, which upstream's Conan-provided config defines.
++target_link_libraries(shadpkg_core PUBLIC ZLIB::ZLIB fmt::fmt cryptopp::cryptopp capstone::capstone_shared nlohmann_json::nlohmann_json)
+ 
+ if(WIN32)
+     target_compile_definitions(shadpkg_core PRIVATE _WIN32_WINNT=NTDDI_WIN10_RS5)
