@@ -306,7 +306,7 @@
     },
     "nix-auth": {
         "cargoLock": null,
-        "date": "2026-12-04",
+        "date": "2026-12-08",
         "extract": null,
         "name": "nix-auth",
         "passthru": null,
@@ -318,12 +318,12 @@
             "name": null,
             "owner": "numtide",
             "repo": "nix-auth",
-            "rev": "842071980b322fb6b438c20078d78d0e12b66b5c",
-            "sha256": "sha256-RMFsYOwEF29f/mj/zfm3ESdSe0aMkObLDamAw2e5dMw=",
+            "rev": "f9bd1601e10c81d07c6cf408cfe751daebb6b7c3",
+            "sha256": "sha256-WGfbb0gBBUB20WTNmXKU6ECi/7683OpKOPq58+gR7h8=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "842071980b322fb6b438c20078d78d0e12b66b5c"
+        "version": "f9bd1601e10c81d07c6cf408cfe751daebb6b7c3"
     },
     "ntfsprogs-plus": {
         "cargoLock": null,
@@ -380,7 +380,7 @@
         "cargoLock": null,
         "date": null,
         "extract": {
-            "pubspec.lock": "sha256-xomeVVANicd5CgjPeOV7wJHA4WMh8Uw+YwPmUesLkmw=/pubspec.lock"
+            "pubspec.lock": "sha256-Q75aAUHrYOBkMd3E1wVy83n+gOeATdSbVU19uVTDGgU=/pubspec.lock"
         },
         "name": "pilinara",
         "passthru": null,
@@ -392,12 +392,12 @@
             "name": null,
             "owner": "Starfallan",
             "repo": "PiliNara",
-            "rev": "2.2.0",
-            "sha256": "sha256-xomeVVANicd5CgjPeOV7wJHA4WMh8Uw+YwPmUesLkmw=",
+            "rev": "2.2.1",
+            "sha256": "sha256-Q75aAUHrYOBkMd3E1wVy83n+gOeATdSbVU19uVTDGgU=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "2.2.0"
+        "version": "2.2.1"
     },
     "piliplus": {
         "cargoLock": null,
@@ -424,7 +424,7 @@
     },
     "pipewire-bluez5-lhdc-git": {
         "cargoLock": null,
-        "date": "2026-12-07",
+        "date": "2026-12-08",
         "extract": null,
         "name": "pipewire-bluez5-lhdc-git",
         "passthru": null,
@@ -434,13 +434,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "b9ad682dbf4ff048141b12c0208fade3d30dba2d",
-            "sha256": "sha256-M2Wu0YkwbiYNM3RfXFHPFoikBdDI+Bx7GLHTYD3fqrY=",
+            "rev": "603cb961f1ea831903fbcb58eb1f36fc60cc277e",
+            "sha256": "sha256-rhF6N6y3o1StfmgO3M1uOWPEU4EhL85RP9ZL/oDUd3k=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://gitlab.freedesktop.org/pipewire/pipewire.git"
         },
-        "version": "b9ad682dbf4ff048141b12c0208fade3d30dba2d"
+        "version": "603cb961f1ea831903fbcb58eb1f36fc60cc277e"
     },
     "pixes": {
         "cargoLock": null,
@@ -587,13 +587,13 @@
     "splayer-next-dev": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-ZYXA_by7G_rjpHKZ1GseMB8p0U7fk1P8NLs3XaaNdwY=/Cargo.lock",
+                "sha256-AfxUs8jiUfAVcne4qOC2huoGc8mr_9rjHw0cPhMGx2Q=/Cargo.lock",
                 {
                     "ffmpeg_audio-0.4.0": "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc="
                 }
             ]
         },
-        "date": "2026-12-08",
+        "date": "2026-12-09",
         "extract": null,
         "name": "splayer-next-dev",
         "passthru": null,
@@ -605,12 +605,12 @@
             "name": null,
             "owner": "SPlayer-Dev",
             "repo": "SPlayer-Next",
-            "rev": "0674f393d2485c86a2a540b6ad276c9648b8a9b1",
-            "sha256": "sha256-ZYXA/by7G/rjpHKZ1GseMB8p0U7fk1P8NLs3XaaNdwY=",
+            "rev": "011cc4f07f50ddf27ae4879b5ce055563f03e25b",
+            "sha256": "sha256-AfxUs8jiUfAVcne4qOC2huoGc8mr/9rjHw0cPhMGx2Q=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "0674f393d2485c86a2a540b6ad276c9648b8a9b1"
+        "version": "011cc4f07f50ddf27ae4879b5ce055563f03e25b"
     },
     "svt-av1-essential": {
         "cargoLock": null,

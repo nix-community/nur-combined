@@ -197,15 +197,15 @@
   };
   nix-auth = {
     pname = "nix-auth";
-    version = "842071980b322fb6b438c20078d78d0e12b66b5c";
+    version = "f9bd1601e10c81d07c6cf408cfe751daebb6b7c3";
     src = fetchFromGitHub {
       owner = "numtide";
       repo = "nix-auth";
-      rev = "842071980b322fb6b438c20078d78d0e12b66b5c";
+      rev = "f9bd1601e10c81d07c6cf408cfe751daebb6b7c3";
       fetchSubmodules = false;
-      sha256 = "sha256-RMFsYOwEF29f/mj/zfm3ESdSe0aMkObLDamAw2e5dMw=";
+      sha256 = "sha256-WGfbb0gBBUB20WTNmXKU6ECi/7683OpKOPq58+gR7h8=";
     };
-    date = "2026-12-04";
+    date = "2026-12-08";
   };
   ntfsprogs-plus = {
     pname = "ntfsprogs-plus";
@@ -241,16 +241,16 @@
   };
   pilinara = {
     pname = "pilinara";
-    version = "2.2.0";
+    version = "2.2.1";
     src = fetchFromGitHub {
       owner = "Starfallan";
       repo = "PiliNara";
-      rev = "2.2.0";
+      rev = "2.2.1";
       fetchSubmodules = false;
-      sha256 = "sha256-xomeVVANicd5CgjPeOV7wJHA4WMh8Uw+YwPmUesLkmw=";
+      sha256 = "sha256-Q75aAUHrYOBkMd3E1wVy83n+gOeATdSbVU19uVTDGgU=";
     };
     extract = {
-      "pubspec.lock" = ./. + "/sha256-xomeVVANicd5CgjPeOV7wJHA4WMh8Uw+YwPmUesLkmw=/pubspec.lock";
+      "pubspec.lock" = ./. + "/sha256-Q75aAUHrYOBkMd3E1wVy83n+gOeATdSbVU19uVTDGgU=/pubspec.lock";
     };
   };
   piliplus = {
@@ -269,17 +269,17 @@
   };
   pipewire-bluez5-lhdc-git = {
     pname = "pipewire-bluez5-lhdc-git";
-    version = "b9ad682dbf4ff048141b12c0208fade3d30dba2d";
+    version = "603cb961f1ea831903fbcb58eb1f36fc60cc277e";
     src = fetchgit {
       url = "https://gitlab.freedesktop.org/pipewire/pipewire.git";
-      rev = "b9ad682dbf4ff048141b12c0208fade3d30dba2d";
+      rev = "603cb961f1ea831903fbcb58eb1f36fc60cc277e";
       fetchSubmodules = false;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-M2Wu0YkwbiYNM3RfXFHPFoikBdDI+Bx7GLHTYD3fqrY=";
+      sha256 = "sha256-rhF6N6y3o1StfmgO3M1uOWPEU4EhL85RP9ZL/oDUd3k=";
     };
-    date = "2026-12-07";
+    date = "2026-12-08";
   };
   pixes = {
     pname = "pixes";
@@ -372,21 +372,21 @@
   };
   splayer-next-dev = {
     pname = "splayer-next-dev";
-    version = "0674f393d2485c86a2a540b6ad276c9648b8a9b1";
+    version = "011cc4f07f50ddf27ae4879b5ce055563f03e25b";
     src = fetchFromGitHub {
       owner = "SPlayer-Dev";
       repo = "SPlayer-Next";
-      rev = "0674f393d2485c86a2a540b6ad276c9648b8a9b1";
+      rev = "011cc4f07f50ddf27ae4879b5ce055563f03e25b";
       fetchSubmodules = false;
-      sha256 = "sha256-ZYXA/by7G/rjpHKZ1GseMB8p0U7fk1P8NLs3XaaNdwY=";
+      sha256 = "sha256-AfxUs8jiUfAVcne4qOC2huoGc8mr/9rjHw0cPhMGx2Q=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-ZYXA_by7G_rjpHKZ1GseMB8p0U7fk1P8NLs3XaaNdwY=/Cargo.lock";
+      lockFile = ./. + "/sha256-AfxUs8jiUfAVcne4qOC2huoGc8mr_9rjHw0cPhMGx2Q=/Cargo.lock";
       outputHashes = {
         "ffmpeg_audio-0.4.0" = "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc=";
       };
     };
-    date = "2026-12-08";
+    date = "2026-12-09";
   };
   svt-av1-essential = {
     pname = "svt-av1-essential";
