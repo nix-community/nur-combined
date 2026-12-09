@@ -8,7 +8,8 @@
   qt6,
   libplist,
   python3,
-  nix-update-script,
+  nix-update,
+  writeShellApplication,
   coreutils,
   polkit,
   util-linux,
@@ -24,7 +25,7 @@
 # runtime) works normally.
 stdenv.mkDerivation {
   pname = "darling-launcher";
-  version = "0-unstable-2026-12-07";
+  version = "0.1-unstable-2026-12-07";
 
   src = fetchFromGitHub {
     owner = "cristim";
@@ -87,8 +88,16 @@ stdenv.mkDerivation {
     }"
   ];
 
-  passthru.updateScript = nix-update-script {
-    extraArgs = [ "--version=branch" ];
+  passthru.updateScript = writeShellApplication {
+    name = "update-darling-launcher";
+    runtimeInputs = [
+      python3
+      nix-update
+    ];
+    text = ''
+      export UPDATE_NIX_ATTR_PATH="darling-launcher"
+      exec python3 ${./update.py} "$@"
+    '';
   };
 
   meta = {

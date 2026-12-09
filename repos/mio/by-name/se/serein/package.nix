@@ -110,7 +110,7 @@ let
 in
 rustPlatform.buildRustPackage {
   pname = "serein";
-  version = "1.0.0-nightly.20261205.116-unstable-2026-12-07";
+  version = "1.0.0-unstable-2026-12-07";
 
   src = fetchFromGitHub {
     owner = "ViceVerse-cz";

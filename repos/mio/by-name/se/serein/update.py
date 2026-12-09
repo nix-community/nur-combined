@@ -42,7 +42,10 @@ def main() -> int:
         check=False,
     ).returncode
 
-    if base and status == 0:
+    # Normalise even when nix-update exits non-zero: it may have already
+    # written the raw nightly tag before failing, and leaving that verbatim
+    # would break the versioning convention.
+    if base:
         content = package.read_text(encoding="utf-8")
         updated = VERSION.search(content)
         date = DATE.search(updated.group(2)) if updated else None
