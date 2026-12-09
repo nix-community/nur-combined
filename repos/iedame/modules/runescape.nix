@@ -1,4 +1,4 @@
-# RuneScape on NixOS: the Jagex Launcher (../pkgs/jagex-launcher) plus
+# RuneScape on NixOS: the Jagex Launcher (nixpkgs' `jagex-launcher`) plus
 # RuneLite, and the glue that makes "Play" work. Import it and set:
 #
 #     programs.runescape.enable = true;
@@ -16,8 +16,6 @@
 
 let
   cfg = config.programs.runescape;
-
-  jagex-launcher = pkgs.callPackage ../pkgs/jagex-launcher/package.nix { };
 
   ##########################################################################
   # The RuneLite shim  --  this is the part that makes it all work
@@ -59,7 +57,7 @@ let
     { config, lib, ... }:
     {
       home.packages = [
-        jagex-launcher
+        cfg.launcherPackage
         cfg.runelitePackage
       ];
 
@@ -102,12 +100,7 @@ in
       description = "Extra flags passed to runelite when launched via the Jagex Launcher.";
     };
 
-    launcherPackage = lib.mkOption {
-      type = lib.types.package;
-      default = jagex-launcher;
-      readOnly = true;
-      description = "The packaged Jagex Launcher, exposed for reuse elsewhere.";
-    };
+    launcherPackage = lib.mkPackageOption pkgs "jagex-launcher" { };
   };
 
   config = lib.mkIf cfg.enable {
@@ -137,7 +130,7 @@ in
 #
 #     programs.appimage = { enable = true; binfmt = true; };
 #
-# -- and in your home.nix, inline the `jagex-launcher` derivation and the
+# -- and in your home.nix, add nixpkgs' `jagex-launcher` and copy the
 # `runeliteShim` / `home.activation.jagexRuneliteShim` blocks from above.
 # Nothing else in this file is NixOS-specific.
 # ---------------------------------------------------------------------------

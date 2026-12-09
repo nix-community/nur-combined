@@ -12,8 +12,8 @@
         "aarch64-linux"
         "aarch64-darwin"
       ];
-      # Unfree is allowed so that this repository's own unfree packages
-      # (the Jagex Launcher) build from `packages`; nothing else of nixpkgs
+      # Unfree is allowed so that any unfree package of this repository
+      # builds from `packages`; nothing else of nixpkgs
       # is exposed. The overlay and the modules use the consumer's nixpkgs,
       # and its own unfree setting, instead.
       pkgsFor =

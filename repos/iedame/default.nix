@@ -11,6 +11,5 @@
   # NixOS modules, which NUR offers as nur.repos.iedame.modules.nixos.<name>
   nixosModules = import ./modules;
 
-  jagex-launcher = pkgs.callPackage ./pkgs/jagex-launcher/package.nix { };
   openrsc-launcher = pkgs.callPackage ./pkgs/openrsc-launcher/package.nix { };
 }

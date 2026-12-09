@@ -10,9 +10,8 @@ and NixOS modules I use on my own machines. Use them at your own risk.
 
 | Name | Kind | Platforms | What it is |
 |---|---|---|---|
-| `jagex-launcher` | package (unfree) | x86_64-linux | The Jagex Launcher for RuneScape and Old School RuneScape, from Jagex's Linux AppImage |
 | `openrsc-launcher` | package | Linux, macOS | The Open RuneScape Classic launcher, for the classic (2001-2004) RuneScape servers; from NixOS/nixpkgs#460098 until that is merged |
-| `runescape` | NixOS module | x86_64-linux | The launcher plus RuneLite, with the fix that makes "Play" start RuneLite on NixOS |
+| `runescape` | NixOS module | x86_64-linux | nixpkgs' Jagex Launcher plus RuneLite, with the fix that makes "Play" start RuneLite on NixOS (needs a nixpkgs with `jagex-launcher`, from December 2026) |
 
 Unfree packages need `allowUnfree` (or an `allowUnfreePredicate` naming
 them) in the configuration that uses them. They are left out of NUR's
@@ -35,9 +34,9 @@ the Cachix cache.
 
 Then, in a NixOS configuration:
 
-- a package: `inputs.nur-iedame.packages.${system}.jagex-launcher`, or add
+- a package: `inputs.nur-iedame.packages.${system}.openrsc-launcher`, or add
   `inputs.nur-iedame.overlays.default` to `nixpkgs.overlays` and use
-  `pkgs.jagex-launcher`;
+  `pkgs.openrsc-launcher`;
 - a module: add `inputs.nur-iedame.nixosModules.runescape` to `imports`.
 
 The overlay and the modules build with your nixpkgs and your unfree
@@ -54,7 +53,7 @@ as `pkgs.nur.repos.iedame.openrsc-launcher`, and the module as
 ### Without installing
 
 ```sh
-nix run github:iedame/nur-packages#jagex-launcher
+nix run github:iedame/nur-packages#openrsc-launcher
 ```
 
 ## Binary cache
