@@ -27,4 +27,9 @@ if [[ -z "$VERSION" ]]; then
   exit 1
 fi
 
+if [[ ! "$VERSION" =~ ^0-unstable-[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+  echo "error: normalized version '$VERSION' is not 0-unstable-YYYY-MM-DD" >&2
+  exit 1
+fi
+
 echo "strudel: normalized version to $VERSION"

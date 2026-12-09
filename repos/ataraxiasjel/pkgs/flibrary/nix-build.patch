@@ -1,0 +1,147 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a664f85..bb388f0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -61,13 +61,18 @@ endif ()
+ set(CMAKE_CONFIGURATION_TYPES ${CMAKE_BUILD_TYPE})
+ message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
+ 
+-include(${BUILDSCRIPTS_ROOT}/cmake/conan.cmake)
+-conan_install(
+-	${CMAKE_SOURCE_DIR}/src/home/script/conan
+-	${BUILDSCRIPTS_ROOT}/conan/profiles/${CONAN_PROFILE}_${CMAKE_BUILD_TYPE}
+-	)
+-set(CMAKE_TOOLCHAIN_FILE "${CMAKE_BINARY_DIR}/conan_toolchain.cmake")
+-include("${CMAKE_BINARY_DIR}/conan_toolchain.cmake")
++# Nix build: dependencies come from nixpkgs, conan is not used
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(POPPLER_CPP REQUIRED IMPORTED_TARGET poppler-cpp)
++pkg_check_modules(LIBJXL REQUIRED IMPORTED_TARGET libjxl)
++pkg_check_modules(LIBJXL_THREADS REQUIRED IMPORTED_TARGET libjxl_threads)
++pkg_check_modules(DJVULIBRE REQUIRED IMPORTED_TARGET ddjvuapi)
++add_library(poppler::poppler ALIAS PkgConfig::POPPLER_CPP)
++add_library(libjxl::libjxl INTERFACE IMPORTED)
++set_target_properties(libjxl::libjxl PROPERTIES INTERFACE_LINK_LIBRARIES "PkgConfig::LIBJXL;PkgConfig::LIBJXL_THREADS")
++set(djvulibre_INCLUDE_DIR "${DJVULIBRE_INCLUDE_DIRS}")
++add_library(cimg::cimg INTERFACE IMPORTED)
++set_target_properties(cimg::cimg PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${CIMG_INCLUDE_DIR}")
+ 
+ if(MSVC)
+ 	if (NOT ${CMAKE_CXX_FLAGS} STREQUAL "")
+@@ -99,7 +104,8 @@ if(MSVC)
+ else()
+ 	SET(CMAKE_SKIP_BUILD_RPATH FALSE)
+ 	SET(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+-	SET(CMAKE_INSTALL_RPATH lib)
++	SET(CMAKE_INSTALL_RPATH "$ORIGIN:$ORIGIN/lib")
++	SET(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
+ 
+ 	add_compile_options(
+ 		-Wall
+@@ -118,10 +124,6 @@ else()
+ 	endif()
+ endif()
+ 
+-if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+-    add_link_options("LINKER:--strip-all")
+-endif()
+-
+ if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+     add_link_options("LINKER:--exclude-libs,ALL")
+ endif()
+@@ -176,22 +178,17 @@ find_package(plog REQUIRED)
+ find_package(Boost REQUIRED)
+ find_package(GTest REQUIRED)
+ find_package(XercesC REQUIRED)
+-find_package(ICU REQUIRED COMPONENTS uc i18n io)
+-find_package(libjxl REQUIRED)
+-find_package(cimg REQUIRED)
++find_package(ICU REQUIRED COMPONENTS uc i18n io data)
++if(TARGET ICU::data AND NOT TARGET ICU::dt)
++  add_library(ICU::dt ALIAS ICU::data)
++endif()
+ find_package(SQLite3 REQUIRED)
+-find_package(djvulibre REQUIRED)
+-find_package(poppler REQUIRED)
+-find_package(poppler-data REQUIRED)
+ find_package(ZLIB REQUIRED)
+ 
+ include(${BUILDSCRIPTS_ROOT}/cmake/target.cmake)
+ include(${BUILDSCRIPTS_ROOT}/cmake/sdk.cmake)
+ include(${BUILDSCRIPTS_ROOT}/cmake/utils.cmake)
+ 
+-CopyAndInstallICU()
+-CopyAndInstallQtModules(${QtModules})
+-CopyAndInstallQtPlugins(${QtPlugins})
+ 
+ include_directories(${FOUNDATION_ROOT})
+ include(${FOUNDATION_ROOT}/fnd/fnd.cmake)
+@@ -233,12 +230,8 @@ include_directories("${EXT_ROOT}/Hypodermic")
+ include("src/ext/sqlite.cmake")
+ include("src/home/home.cmake")
+ 
+-if ("${QT_MAJOR_VERSION}" STREQUAL "6")
+-	if("${NPM_EXECUTABLE}" STREQUAL "" OR NOT EXISTS ${NPM_EXECUTABLE})
+-		include("${EXT_ROOT}/ReactApp/scripts/ReactApp.cmake")
+-		get_nodejs()
+-	endif()
+-	add_subdirectory("${EXT_ROOT}/ReactApp")
++if ("${QT_MAJOR_VERSION}" STREQUAL "6" AND REACTAPP_PREBUILT_DIR)
++	file(COPY "${REACTAPP_PREBUILT_DIR}/" DESTINATION "${CMAKE_BINARY_DIR}/bin/ReactApp")
+ endif()
+ 
+ enable_testing()
+diff --git a/src/home/flibrary/version/version.cmake b/src/home/flibrary/version/version.cmake
+index 3bd029c..7444bfe 100644
+--- a/src/home/flibrary/version/version.cmake
++++ b/src/home/flibrary/version/version.cmake
+@@ -18,7 +18,4 @@ AddGTest(ver
+ 		ver
+ )
+ 
+-add_custom_command(TARGET ver
+-    POST_BUILD
+-    COMMAND ${CMAKE_COMMAND} -D FILE=${CMAKE_CURRENT_LIST_DIR}/build.h -P ${CMAKE_CURRENT_LIST_DIR}/inc_build_no.cmake
+-)
++# Build number is fixed in the source snapshot; do not mutate the read-only source tree.
+diff --git a/src/home/resources/locales/CMakeLists.txt b/src/home/resources/locales/CMakeLists.txt
+index 60d1119..b32d345 100644
+--- a/src/home/resources/locales/CMakeLists.txt
++++ b/src/home/resources/locales/CMakeLists.txt
+@@ -60,10 +60,7 @@ set(LUPDATE_COMMAND
+ 	${LUPDATE_LIST}
+ )
+ 
+-execute_process(
+-    COMMAND ${LUPDATE_COMMAND}
+-    WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/../../
+-)
++# lupdate is a developer tool; do not rewrite the source .ts files during configure.
+ 
+ add_custom_target(locales ${LRELEASE_LIST})
+ add_custom_target(locales_update_no_obsolete 
+diff --git a/src/ext/scripts/cmake/sdk.cmake b/src/ext/scripts/cmake/sdk.cmake
+index b316358..48ed116 100644
+--- a/src/ext/scripts/cmake/sdk.cmake
++++ b/src/ext/scripts/cmake/sdk.cmake
+@@ -1,9 +1,11 @@
+ include_guard(GLOBAL)
+ 
+ get_target_property(QT_QMAKE_EXECUTABLE Qt${QT_MAJOR_VERSION}::qmake IMPORTED_LOCATION)
++if(NOT QT_BIN_DIR)
+ execute_process(
+     COMMAND ${QT_QMAKE_EXECUTABLE} -query QT_INSTALL_BINS OUTPUT_VARIABLE QT_BIN_DIR OUTPUT_STRIP_TRAILING_WHITESPACE
+ )
++endif()
+ execute_process(
+     COMMAND ${QT_QMAKE_EXECUTABLE} -query QT_INSTALL_LIBEXECS OUTPUT_VARIABLE QT_LIB_DIR OUTPUT_STRIP_TRAILING_WHITESPACE
+ )
+diff --git a/src/ext/foundation/djvu/djvu.cmake b/src/ext/foundation/djvu/djvu.cmake
+index 0e74beb..bcb5570 100644
+--- a/src/ext/foundation/djvu/djvu.cmake
++++ b/src/ext/foundation/djvu/djvu.cmake
+@@ -18,4 +18,3 @@ AddGTest(flidjvu
+ 		"${CMAKE_CURRENT_LIST_DIR}/unit-tests"
+ )
+ 
+-CopyAndInstallDjVuLibre()

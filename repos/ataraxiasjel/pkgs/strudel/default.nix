@@ -7,9 +7,9 @@
   pnpm_11,
   nodejs_24,
   nix-update-script,
-  _experimental-update-script-combinators,
   makeWrapper,
   miniserve,
+  writeShellScript,
   xdg-utils,
   withServer ? false,
 }:
@@ -19,7 +19,7 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "strudel";
-  version = "@strudel/repl@1.4.0-unstable-2026-12-08";
+  version = "0-unstable-2026-12-09";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -28,15 +28,20 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     domain = "codeberg.org";
     owner = "uzu";
     repo = "strudel";
-    rev = "8995932397a4476d171481a4af6f8130c8785e62";
-    hash = "sha256-K4X3dMx5YVcGf2/HQIqZAHh0rde7SeG+yMgtt3IUoL8=";
+    rev = "6dd13129301541706ec52c827c4630ed52ca7f13";
+    hash = "sha256-fcDL629R4V5sk3JUmkC7JGPUf7cxSqKM4gpDVcknfn0=";
   };
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     inherit pnpm;
     fetcherVersion = 4;
-    hash = "sha256-hUMtmei+uEDKC7IcExOGr72oXupqv1FJMZl+IrQgNyw=";
+    # fetchPnpmDeps does not disable pnpm's time-based lockfile policy, so a
+    # pinned lockfile can fail the minimumReleaseAge check as time passes.
+    prePnpmInstall = ''
+      export pnpm_config_trust_lockfile=true
+    '';
+    hash = "sha256-hr/4Ikfnm2Z2Do3YwUOCMsHOwV0AkWrY8ofXeCAutBk=";
   };
 
   nativeBuildInputs = [
@@ -83,14 +88,28 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       }
   '';
 
-  passthru.updateScript = _experimental-update-script-combinators.sequence [
-    (nix-update-script {
-      extraArgs = [ "--version=branch" ];
-    })
-    [
-      ./fixup-version.sh
-      "./pkgs/strudel"
-    ]
+  passthru.updateScript = [
+    (writeShellScript "strudel-update-script" ''
+      set -uo pipefail
+
+      status=0
+      ${
+        lib.escapeShellArgs (nix-update-script {
+          extraArgs = [ "--version=branch" ];
+        })
+      } || status=$?
+
+      # nix-update writes the tag-derived version before refreshing hashes;
+      # normalize it even if a later step fails, then preserve the status.
+      ${
+        lib.escapeShellArgs [
+          ./fixup-version.sh
+          "./pkgs/strudel"
+        ]
+      } || status=$?
+
+      exit "$status"
+    '')
   ];
 
   meta = {

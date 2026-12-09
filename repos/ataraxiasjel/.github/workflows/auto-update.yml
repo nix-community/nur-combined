@@ -49,20 +49,33 @@ jobs:
           pyNames=$(nix eval --json --impure --expr "(import ./ci.nix {}).pyUpdatablePkgsNames" | jq -r ".[]")
           FAILED_FILE="$RUNNER_TEMP/failed-updates.txt"
           : > "$FAILED_FILE"
+          # Discard partial changes left by failed updates; successful ones are
+          # already committed.
+          revert_failed() {
+            git checkout -- pkgs
+            git clean -fdq pkgs
+          }
           while read -r pkg; do
             # `<<< "$var"` yields one empty line when the list is empty;
             # without this guard we'd run `nix-update --flake ""` once.
             [[ -z "${pkg//[[:space:]]/}" ]] && continue
             if ! nix-update --use-update-script --commit --flake "$pkg"; then
               echo "$pkg" >> "$FAILED_FILE"
+              revert_failed
             fi
           done <<< "$pkgsNames"
           while read -r py; do
             [[ -z "${py//[[:space:]]/}" ]] && continue
             if ! nix-update --commit -f default.nix "python3Packages.$py"; then
               echo "python3Packages.$py" >> "$FAILED_FILE"
+              revert_failed
             fi
           done <<< "$pyNames"
+          if [[ -n "$(git status --porcelain -- pkgs)" ]]; then
+            echo "::error::uncommitted changes under pkgs remain after updates"
+            git status --porcelain -- pkgs
+            exit 1
+          fi
           echo "failed-count=$(wc -l < "$FAILED_FILE")" >> "$GITHUB_OUTPUT"
           cat "$FAILED_FILE" || true
       - name: Notify Telegram on failures
