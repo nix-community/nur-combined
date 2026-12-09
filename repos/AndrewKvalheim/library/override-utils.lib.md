@@ -69,6 +69,14 @@ specify {
 }
 ```
 
+Allow resolution to packages that fail instantiation:
+
+```nix
+specify {
+  hello.dontInstantiate = true; # Resolved package may fail with e.g. “Refusing to evaluate package […] because it is marked as insecure”
+}
+```
+
 ### Search space
 
 Extend search to a pinned release:

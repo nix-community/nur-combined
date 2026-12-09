@@ -2,7 +2,7 @@
 
 let
   inherit (builtins) attrNames attrValues filter findFile functionArgs isAttrs isPath length mapAttrs nixPath pathExists removeAttrs tryEval;
-  inherit (stable) fetchgit makeWrapper symlinkJoin;
+  inherit (stable) fetchFromGitHub makeWrapper symlinkJoin;
   inherit (stable.lib) attrByPath concatMapStringsSep concatStringsSep const defaultTo escapeShellArg findFirst genAttrs getAttrFromPath hasAttrByPath imap1 info last mapAttrs' mapAttrsToList nameValuePair naturalSort optional optionals optionalAttrs optionalString partition recurseIntoAttrs recursiveUpdate showAttrPath throwIf toList;
   inherit (import ./utilities.lib.nix { inherit (stable) lib; }) uniqueBy versionSatisfied;
 
@@ -23,12 +23,13 @@ let
     else if r ? _type && r._type == "pkgs" then r.lib.trivial.version
     else if r ? pythonAtLeast then "${r.python.name}-packages"
     else throw "Not implemented";
+  tryInstantiate = p: (tryEval (ignoreLicense p).drvPath).success;
 
   # Repositories
   defaultExtra = genAttrs resolvedSearch.right (name: mkRepo name (findFile nixPath name));
   mkNur = repo: (import nur { pkgs = repo; }) // { _local = true; _used = repoName repo; _name = "NUR packages${optionalString (! repoEq repo stable) " using ${repoName repo}"}"; };
-  pin = rev: hash: mkRepo "pin ${rev}" (fetchgit { inherit hash rev; name = "nixpkgs-pin-${rev}"; url = "https://github.com/NixOS/nixpkgs.git"; });
-  pr = id: hash: mkRepo "PR #${toString id}" (fetchgit { inherit hash; name = "nixpkgs-pr-${toString id}"; url = "https://github.com/NixOS/nixpkgs.git"; rev = "refs/pull/${toString id}/head"; });
+  pin = rev: hash: mkRepo "pin ${rev}" (fetchFromGitHub { inherit hash rev; name = "nixpkgs-pin-${rev}"; owner = "NixOS"; repo = "nixpkgs"; });
+  pr = id: hash: mkRepo "PR #${toString id}" (fetchFromGitHub { inherit hash; name = "nixpkgs-pr-${toString id}"; owner = "NixOS"; repo = "nixpkgs"; rev = "refs/pull/${toString id}/head"; });
   resolvedSearch = partition (name: (tryEval (pathExists (findFile nixPath name))).value) search;
 
   # Compile cache
@@ -48,7 +49,7 @@ let
 
       # Repository selection
     , condition ? null
-    , dontEval ? false
+    , dontInstantiate ? false
     , release ? null
     , search ? null
     , target ? stable
@@ -109,7 +110,7 @@ let
         && (! (p' ? meta && p'.meta.broken))
         && (version == null || versionSatisfied p.version version)
         && (condition == null || condition p)
-        && (dontEval || ! p' ? outPath || (tryEval (ignoreLicense p').outPath).success);
+        && (dontInstantiate || ! p' ? drvPath || tryInstantiate p');
       repoSuffices = r: r != null && (
         if isPath r then
           (pathExists r)

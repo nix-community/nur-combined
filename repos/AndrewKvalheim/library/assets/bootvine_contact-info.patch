@@ -1,0 +1,29 @@
+Add contact information
+
+--- a/bootvine-screen/src/boot_view/screen_chrome.rs
++++ b/bootvine-screen/src/boot_view/screen_chrome.rs
+@@ -9 +9 @@ use ratatui_core::{
+-    style::{Style, Stylize},
++    style::{Color, Style, Stylize},
+@@ -139 +139,10 @@ impl PasswordPopup<'_> {
+-        let lines: Vec<Line> = once(message)
++        let contact_message = [
++            Line::from("If found, please contact:"),
++            Line::default(),
++            Line::from(vec![Span::from("   Name: "), env!("CONTACT_INFO_NAME").fg(Color::Blue)]),
++            Line::from(vec![Span::from("  Email: "), env!("CONTACT_INFO_EMAIL").fg(Color::Blue)]),
++            Line::from(vec![Span::from("  Phone: "), env!("CONTACT_INFO_PHONE").fg(Color::Blue)]),
++        ];
++        let lines: Vec<Line> = contact_message.into_iter()
++            .chain(once(Line::default()))
++            .chain(once(message))
+--- a/bootvine-screen/src/boot_view/panel_render_tests.rs
++++ b/bootvine-screen/src/boot_view/panel_render_tests.rs
+@@ -116 +116 @@ fn password_prompt_floats_over_a_dimmed_view() {
+-        lines[title_row + 1].contains(&format!("│  {CRYPTSETUP_MESSAGE}")),
++        lines[title_row + 6 + 1].contains(&format!("│  {CRYPTSETUP_MESSAGE}")),
+@@ -119,2 +119,2 @@ fn password_prompt_floats_over_a_dimmed_view() {
+-    assert!(lines[title_row + 3].contains("│  > ***_"), "{screen}");
+-    assert!(lines[title_row + 4].contains("Enter unlock"), "{screen}");
++    assert!(lines[title_row + 6 + 3].contains("│  > ***_"), "{screen}");
++    assert!(lines[title_row + 6 + 4].contains("Enter unlock"), "{screen}");

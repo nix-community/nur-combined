@@ -128,6 +128,7 @@ in
   programs.starship = {
     enable = true;
 
+    # TODO: Revisit Jujutsu support
     settings =
       let
         contextStyle = "bg:bright-black fg:white bold";

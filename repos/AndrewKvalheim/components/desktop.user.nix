@@ -135,7 +135,7 @@ in
 
           # Applications
           "XF86Favorites".spawn = [ (getExe pkgs.emote) ];
-          "Mod+Space" = dms [ "spotlight" "toggle" ];
+          "Mod+Space" = dms [ "spotlight-bar" "toggle" ];
           "Mod+C".spawn = [ (getExe process-clipboard) ];
           "Mod+N" = dms [ "notepad" "toggle" ];
           "Mod+T".spawn = [ (getExe kitty.package) ];
@@ -290,6 +290,7 @@ in
             noBackground = true;
             position = 0 /* top */;
             rightWidgets = map (w: { enabled = true; } // w) [
+              { id = "appsDock"; showRunningApps = false; }
               { id = "systemTray"; }
               { id = "dankActions:utc"; }
               { id = "cpuUsage"; }
@@ -340,7 +341,6 @@ in
         builtInPluginSettings.dms_clipboard_search.enabled = false;
         builtInPluginSettings.dms_vpn.enabled = false;
         desktopContextMenu = "off";
-        launcherStyle = "spotlight";
         soundsEnabled = false;
         weatherEnabled = false;
 

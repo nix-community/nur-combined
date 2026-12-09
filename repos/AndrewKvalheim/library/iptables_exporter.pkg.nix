@@ -1,6 +1,7 @@
 { fetchCrate
 , jq
 , lib
+, nix-update-script
 , rustPlatform
 , versionCheckHook
 }:
@@ -17,6 +18,8 @@ rustPlatform.buildRustPackage (iptables_exporter: {
     license = with licenses; [ afl20 mit ];
     mainProgram = "iptables_exporter";
   };
+
+  passthru.updateScript = nix-update-script { };
 
   src = fetchCrate {
     inherit (iptables_exporter) pname version;

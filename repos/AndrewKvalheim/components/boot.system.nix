@@ -22,7 +22,6 @@ in
 
     plymouth.enable = false;
 
-    # FIXME: Not visible with bootvine
     initrd.systemd.services.contact-information = {
       unitConfig.DefaultDependencies = false;
       wantedBy = [ "systemd-ask-password-console.service" ];
@@ -52,5 +51,14 @@ in
     );
   };
 
-  services.bootvine.enable = true;
+  services.bootvine = {
+    enable = true;
+    package = pkgs.bootvine.overrideAttrs (b: {
+      env = b.env or { } // (with identity; {
+        CONTACT_INFO_EMAIL = email;
+        CONTACT_INFO_NAME = name.long;
+        CONTACT_INFO_PHONE = phone;
+      });
+    });
+  };
 }

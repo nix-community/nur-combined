@@ -24,13 +24,14 @@ specify {
   attachments.deps = { inherit (import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/303bd8071377433a2d8f76e684ec773d70c5b642.tar.gz") { config.allowUnfree = true; overlays = [ ]; }) yarn2nix-moretea; }; # TODO: Migrate
   audit-nix-roots = any;
   blocky-ui = any;
+  bootvine = { patch = ./library/assets/bootvine_contact-info.patch; big = true; }; # Pending wvhulle/bootvine#40
   buildJosmPlugin = any;
   busyserve = any;
   caddy-with-cache-geoip-route53 = any;
   cc-icons-unicode = any;
   ch57x-keyboard-tool = any;
   # chromium.version = "≥160"; # https://crbug.com/40272818 # ETA 2027-01-05
-  chunker.dontEval = true /* FIXME: infinite recursion */;
+  chunker.dontInstantiate = true /* FIXME: infinite recursion */;
   co2monitor = any;
   dawarich.patch = [ ./library/assets/dawarich_issue-2951.patch ./library/assets/dawarich_viridis.patch ];
   decompiler-mc = any;
@@ -64,7 +65,7 @@ specify {
   htop = { patch = ./library/assets/htop_colors.patch; big = true; }; # htop-dev/htop#1416
   image-quality-gradient = any;
   incremental-compress = any;
-  inkscape = { patch = ./library/assets/inkscape_png-no-comment.patch; big = true; ccache = true; dontEval = true /* FIXME: infinite recursion */; }; # inkscape/inkscape!7193
+  inkscape = { patch = ./library/assets/inkscape_png-no-comment.patch; big = true; ccache = true; dontInstantiate = true /* FIXME: infinite recursion */; }; # inkscape/inkscape!7193
   iosevka-custom = any;
   iptables_exporter = any;
   jitsi-meet-electron = { version = "≥2026.8.0"; search = pr 561096 "sha256-uFsFVord8XSOhS+5kbXJjCS5Gmb2GlwAcSa5RgaDyTY="; }; # Pending NixOS/nixpkgs#561096
@@ -94,7 +95,6 @@ specify {
   pngquant-interactive = any;
   python39.search = import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/f62d6734af4581af614cab0f2aa16bcecfc33c11.tar.gz") { overlays = [ ]; };
   pythonPackages.busylight-core.patch = ./library/assets/busylight-core_led-mask.patch;
-  qgis.env.GSETTINGS_SCHEMA_DIR = "${resolved.gtk3}/share/gsettings-schemas/${resolved.gtk3.name}/glib-2.0/schemas"; # Workaround for NixOS/nixpkgs#528925
   rssr = any;
   ruby_3_3.search = import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/ab5c18fdedfc8f9bbc9d773f10a540790e2787a7.tar.gz") { overlays = [ ]; }; # Still required for parity with https://github.com/actions/jekyll-build-pages (EOL 2027-03-31)
   sort-domains = any;
