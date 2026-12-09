@@ -6,6 +6,7 @@
   wasm-pack,
   pkg-config,
   openssl,
+  oniguruma,
   cmake,
   buildWasmBindgenCli,
   fetchCrate,
@@ -45,7 +46,10 @@ rustPlatform.buildRustPackage rec {
     ./fix-duplicate-wasm-log.patch
   ];
 
-  buildInputs = [ openssl ];
+  buildInputs = [
+    openssl
+    oniguruma
+  ];
   nativeBuildInputs = [
     wasm-pack
     wasm-bindgen-cli
