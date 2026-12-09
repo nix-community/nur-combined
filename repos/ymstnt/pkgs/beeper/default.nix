@@ -11,10 +11,10 @@
 }:
 let
   pname = "beeper";
-  version = "4.3.386";
+  version = "4.3.412";
   originalSrc = fetchurl {
     url = "https://beeper-desktop.download.beeper.com/builds/Beeper-${version}-x86_64.AppImage";
-    hash = "sha256-CasUxyeQNBgBWiLn7lAHjImd+cqvhsSKkmtVY9iaWDc=";
+    hash = "sha256-o18eDsq3XtGBtBDlR/WC0WoJ7h6vDKwKa6ZimFo6Ywk=";
   };
   src =  runCommand "${pname}-${version}-fixed.AppImage" { } ''
     cp ${originalSrc} $out
