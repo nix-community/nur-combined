@@ -75,6 +75,10 @@ in
 
     dontWrapQtApps = true;
 
+    autoPatchelfIgnoreMissingDeps = ["libyaml-0.so.2"];
+
+    appendRunpaths = ["${libyaml}/lib"];
+
     unpackPhase = ''
       runHook preUnpack
       dpkg-deb -x $src .
