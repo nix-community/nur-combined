@@ -13,10 +13,16 @@ guest runtime still needs its Windows memory and exception paths ported.
 
 The repo's `gt7-ps4` package is the public magnet for the 116.3 GB CUSA24769
 1.71 PKG set, and `gt7-ps5` contains PS5 PKGs for PPSA01317. These packages
-materialize package files, not a directly runnable dump. For native conversion,
-start with the decrypted `eboot.bin` and `sce_module` folder from your own
-dump. Keep `app0/CUSA24769` beside the converted output when the game needs its
-data and modules.
+materialize package files, not a directly runnable dump. `nix build .#rygt7`
+prepares the PS4 game during its own build: it extracts the base PKG with
+`orbis`, merges the `Fix_9.00` update (0100 -> 01.71), and ports `eboot.bin`
+into the `GT7` executable, installing `GT7`, `libs/` and `app0/CUSA24769` under
+`share/rygt7/game`. `sce_sys/license.info` is skipped because it is encrypted
+with a per-console key that the package does not carry.
+
+For the generic `rygt` package, start with the decrypted `eboot.bin` and
+`sce_module` folder from your own dump. Keep `app0/CUSA24769` beside the
+converted output when the game needs its data and modules.
 
 On x86-64 Linux, run these commands from a fresh writable directory:
 

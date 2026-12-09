@@ -1,19 +1,65 @@
 {
+  lib,
   rygt,
   gt7ps4,
+  orbis,
 }:
 
+let
+  basePkg = "${gt7ps4}/CUSA24769_GRANTURISMO7_v1.71.pkg";
+  fixPkg = "${gt7ps4}/CUSA24769_GRANTURISMO7_v1.71_Fix_9.00.pkg";
+in
 rygt.overrideAttrs (old: {
   pname = "rygt7";
   patches = (old.patches or [ ]) ++ [ ./gt7-ps4-default.patch ];
 
+  # The prepared game needs the base guest runtime libraries, which `rygt` only
+  # builds on x86-64 Linux.
   meta = old.meta // {
     description = "RyGT executable porter configured for Gran Turismo 7 on PS4";
+    platforms = [ "x86_64-linux" ];
   };
 
+  # The prepared game is produced by the build itself, so the package installs
+  # the same layout `ryty` expects at runtime: GT7, libs/ and app0/CUSA24769.
   postInstall = (old.postInstall or "") + ''
-    mkdir -p "$out/share/rygt7"
-    ln -s ${gt7ps4} "$out/share/rygt7/gt7ps4"
+    game="$out/share/rygt7/game"
+    title="$game/app0/CUSA24769"
+    mkdir -p "$game/app0"
+
+    # gt7ps4 holds the 9.00-fixable CUSA24769 v1.71 PKG set; the package files
+    # are only a build input, the extracted game is what gets installed.
+    #
+    # orbis exits 3 when it skips an entry: sce_sys/license.info is encrypted
+    # with a per-console key that is not in the package, and it is DRM metadata
+    # the guest runtime never reads. Every other entry is extracted.
+    status=0
+    ${lib.getExe orbis} extract ${basePkg} -o "$title" || status=$?
+    if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then
+      echo "orbis extract failed for ${basePkg} (exit $status)" >&2
+      exit 1
+    fi
+
+    # The Fix_9.00 package is a cumulative 1.71 update (new eboot.bin, modules
+    # and sce_sys metadata); merging it yields the tree the console runs.
+    ${lib.getExe orbis} install ${fixPkg} --base "$title" --merge
+
+    for required in eboot.bin sce_module/libc.prx sce_sys/param.sfo contents/gt.idx; do
+      if [ ! -s "$title/$required" ]; then
+        echo "extracted game is missing $required" >&2
+        exit 1
+      fi
+    done
+
+    mkdir -p "$game/libs"
+    cp -a "$out"/lib/rygt/*.prx "$game/libs/"
+
+    (
+      cd "$game"
+      "$out/bin/ryty" --target linux --ps4 \
+        --app0 app0/CUSA24769 --skip-syscall-check --skip-sce-module --verify \
+        app0/CUSA24769/eboot.bin ./GT7
+    )
   '';
 
   passthru = (old.passthru or { }) // {
