@@ -1,0 +1,66 @@
+--- a/Makefile
++++ b/Makefile
+@@ -111,7 +111,9 @@
+ MINIZ    := build/miniz
+ EXPORTFLAG := -DLARECOMP_IOSEXPORT=$(IOSEXPORT)
+ ifeq ($(IOSEXPORT),1)
++ifeq ($(MINIZ_LIBS),)
+ MINIZ_OBJ := $(B)/third_party/miniz.o
++endif
+ else
+ RT_SRC   := $(filter-out runtime/zipfile.c runtime/iosexport.c,$(RT_SRC))
+ UI_SRC   := $(filter-out runtime/ui/ios_export_ui.mm,$(UI_SRC))
+@@ -169,10 +171,11 @@
+ # shaderc as the system's pkg-config file names it (Arch / Fedora / AOSC ship only libshaderc_shared, issue #22);
+ # without one -lshaderc (Debian / Ubuntu's libshaderc.so). SHADERC=... overrides it.
+ SHADERC  ?= $(shell pkg-config --libs shaderc 2>/dev/null || echo -lshaderc)
++ZSTD     ?= -l:libzstd.a
+ # -rdynamic: crash backtraces name host functions (runtime/platform/linux.c). DEPS: an rpath to its lib/ too, so the
+ # game finds those libraries when run (the AppImage's own is set by tools/linux/package.sh)
+ LDFLAGS  := -fuse-ld=lld -rdynamic $(if $(DEPS),-L$(DEPS)/lib -Wl$(comma)-rpath$(comma)$(abspath $(DEPS))/lib) \
+-            -lSDL3 -lavformat -lavcodec -lavutil -lswscale -lvulkan $(SHADERC) -l:libzstd.a -lpthread -ldl -lm
++            -lSDL3 -lavformat -lavcodec -lavutil -lswscale -lvulkan $(SHADERC) $(ZSTD) $(MINIZ_LIBS) -lpthread -ldl -lm $(LINUX_LDFLAGS)
+ BACKEND_SRC := $(wildcard runtime/nvn/vulkan/*.c) $(wildcard runtime/nvn/vulkan/*.cpp)
+ BACKEND_OBJ := $(patsubst runtime/%.cpp,$(B)/rt/%.o,$(patsubst runtime/%.c,$(B)/rt/%.o,$(BACKEND_SRC)))
+ IMGUI_OBJ += $(B)/imgui/imgui_impl_vulkan.o
+@@ -354,2 +357,6 @@
++ifeq ($(MINIZ_LIBS),)
+ $(B)/rt/zipfile.o: $(MINIZ)/.fetched
+ $(B)/rt/zipfile.o: RTFLAGS += -I$(MINIZ)
++else
++$(B)/rt/zipfile.o: RTFLAGS += $(shell pkg-config --cflags miniz)
++endif
+--- a/tools/linux/AppRun
++++ b/tools/linux/AppRun
+@@ -1,23 +1,19 @@
+ #!/bin/sh
+-# AppImage entry: the game, with its shipped files next to it (runtime/paths.c rt_resource).
+-#   ForgottenLandRecomp.AppImage --prepare <folder with exefs and romfs>   sets the game up (docs/linux.md), once
+-#   ForgottenLandRecomp.AppImage                                           plays it when it is set up
++# Nix package entry: the game, with its shipped files next to it (runtime/paths.c rt_resource).
++#   kirby-forgotten-land-recompiled --prepare <folder with exefs and romfs>   sets the game up (docs/linux.md), once
++#   kirby-forgotten-land-recompiled                                           plays it when it is set up
+ # Any other arguments go to the runtime as they are (docs/launcher-runtime-contract.md: --check, --status, ...).
+-# Started as an AppImage the files sit in a read-only mount, so the data (the game files, the game code, shaders,
+-# saves, settings) goes to ~/.local/share/ForgottenLandRecomp (runtime/paths.c) unless LARECOMP_DATA_ROOT says otherwise.
+-# RecompLauncher unpacks the AppImage and starts this file from the unpacked folder (no $APPIMAGE): the data root is then
+-# the runtime's own default for the exe's folder, or the one recomplauncher.json names.
++# The runtime is installed in the Nix store. Use a writable data root.
+ HERE=$(dirname "$(readlink -f "$0")")
+ EXE=$HERE/usr/bin/ForgottenLandRecomp
+-if [ -z "$LARECOMP_DATA_ROOT" ] && [ -n "$APPIMAGE" ]; then
+-    LARECOMP_DATA_ROOT=${XDG_DATA_HOME:-$HOME/.local/share}/ForgottenLandRecomp
+-    mkdir -p "$LARECOMP_DATA_ROOT" && export LARECOMP_DATA_ROOT
++if [ -z "$LARECOMP_DATA_ROOT" ]; then
++    export LARECOMP_DATA_ROOT=${XDG_DATA_HOME:-$HOME/.local/share}/ForgottenLandRecomp
+ fi
+ if [ $# -eq 0 ]; then
+     case $("$EXE" --status 2>/dev/null | tail -n 1) in
+         ready) exec "$EXE" extracted --play ;;
+-        build) msg="The game code needs building again (a new version of this program). Run: ${APPIMAGE:-$0} --rebuild-code" ;;
+-        *) msg="The game is not set up yet. Run once: ${APPIMAGE:-$0} --prepare <folder with your exefs and romfs>
++        build) msg="The game code needs building again (a new version of this program). Run: kirby-forgotten-land-recompiled --rebuild-code" ;;
++        *) msg="The game is not set up yet. Run once: kirby-forgotten-land-recompiled --prepare <folder with your exefs and romfs>
+ It builds the game code and the shaders from your own files (about 20 minutes), then start this program again to play.
+ How to extract the files: https://github.com/scarxity/kirby-forgotten-land-recompiled" ;;
+     esac
