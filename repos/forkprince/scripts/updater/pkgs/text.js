@@ -1,3 +1,9 @@
+const PERCENT_OR_UNSAFE = /%[0-9a-fA-F]{2}|[^A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=]/gu;
+
+function normalize(url) {
+  return url.replace(PERCENT_OR_UNSAFE, (match) => match.startsWith("%") && match.length === 3 ? match.toUpperCase() : encodeURIComponent(match));
+}
+
 function slug(text) {
   let name = text.split("/").pop() || "";
 
@@ -25,6 +31,7 @@ function apply(template, substitutions) {
 }
 
 module.exports = {
+  normalize,
   slug,
   apply
 }

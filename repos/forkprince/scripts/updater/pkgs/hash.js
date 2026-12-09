@@ -1,22 +1,21 @@
-const { slug } = require("./text");
+const { slug, normalize } = require("./text");
 
 module.exports = async (url, unpack = false) => {
-  const filename = slug(url) || "download";
+  const name = slug(url) || "download";
 
-  const args = ["store", "prefetch-file", encodeURI(decodeURI(url)), "--json", "--name", filename];
+  const args = ["store", "prefetch-file", normalize(url), "--json", "--name", name];
 
   if (unpack) args.push("--unpack");
 
   const proc = Bun.spawn(["nix", ...args], { stdout: "pipe", stderr: "pipe" });
 
-  const output = await new Response(proc.stdout).text();
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited
+  ]);
 
-  const exit = await proc.exited;
-  if (exit !== 0) {
-    const error = await new Response(proc.stderr).text();
-    throw new Error(`Failed to prefetch file: ${error}`);
-  }
+  if (exitCode !== 0) throw new Error(`Failed to prefetch file: ${stderr}`);
 
-  const result = JSON.parse(output);
-  return result.hash;
+  return JSON.parse(stdout).hash;
 }
