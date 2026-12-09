@@ -1,5 +1,5 @@
--90144ec84208a96a93103313daeb9af8983e14de dep/depot
+-6ec7da5bada29f5fb473bb4036ea1befbdc6b6bb dep/depot
 -77b2c7bc57878a55bf0fba69207fb84819606f10 dep/emacs
--2568b95f46c243b2ffb6cd48c8f5f70284d02b6b dep/emacs-overlay
--1e5b38b121b9abccb4a7fc38b37ec92f95b86607 dep/nixpkgs
--59462d8fe81b240fd4e6806fbc75f3a1f065c059 dep/user-pkgs
+-875ac0e1c6bfacc2fdca81421e2b06ade5307c00 dep/emacs-overlay
+-faf5fe4b0e8f25734bf5795de1a634935dcd33d2 dep/nixpkgs
+-053f0164763c3cf2996ad0f3904926217ea12165 dep/user-pkgs
