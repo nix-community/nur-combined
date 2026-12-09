@@ -13,6 +13,7 @@
     twintaillauncher = lib.callPackage ./pkgs/twintaillauncher {};
     kryoto-desktop = lib.callPackage ./pkgs/kryoto-desktop {};
     nexus-launcher = lib.callPackage ./pkgs/nexus-launcher {};
+    nightcap-mac = lib.callPackage ./pkgs/nightcap-mac {};
     hyprpanel = lib.callPackage ./pkgs/hyprpanel {};
     vboycolor = lib.callPackage ./pkgs/vboycolor {};
     nightcap = lib.callPackage ./pkgs/nightcap {};

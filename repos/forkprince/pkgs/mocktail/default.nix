@@ -72,7 +72,12 @@ in
 
     sourceRoot = ".";
 
-    autoPatchelfIgnoreMissingDeps = ["libplacebo.so.360"];
+    autoPatchelfIgnoreMissingDeps = [
+      "libplacebo.so.360"
+      "libyaml-0.so.2"
+    ];
+
+    appendRunpaths = ["${libyaml}/lib"];
 
     unpackPhase = ''
       runHook preUnpack

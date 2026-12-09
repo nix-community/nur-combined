@@ -113,6 +113,7 @@ This repository contains three types of packages:
 | [`muxy`](pkgs/muxy/default.nix) | [muxy](https://muxy.app/), lightweight and Memory efficient terminal for Mac built with SwiftUI and libghostty |
 | [`nexus-launcher`](pkgs/nexus-launcher/default.nix) | [nexus-launcher](https://github.com/domsvoboda/nexus-launcher), open-source Xbox-inspired launcher for Microsoft Store games on Linux |
 | [`nightcap`](pkgs/nightcap/default.nix) | [nightcap](https://github.com/CoderDayton/nightcap), roblox on Linux, tuned for desktop play |
+| [`nightcap-mac`](pkgs/nightcap-mac/default.nix) | [nightcap-mac](https://github.com/CoderDayton/nightcap-mac), runs Roblox's macOS client on Linux |
 | [`nintoolbox`](pkgs/nintoolbox/default.nix) | [nintoolbox](https://github.com/quatric/nintoolbox), toolbox for Nintendo game file formats |
 | [`nintoolbox-gui`](pkgs/nintoolbox-gui/default.nix) | [nintoolbox-gui](https://github.com/quatric/nintoolbox), graphical interface for the Nintoolbox command line tools |
 | [`noisetorch`](pkgs/noisetorch/default.nix) | [noisetorch](https://github.com/ForkPrince/NoiseTorch), virtual microphone device with noise suppression for PulseAudio (ForkPrince fork) |

@@ -1,0 +1,15 @@
+{
+  "name": "Nightcap Mac",
+  "source": {
+    "type": "github-release",
+    "repo": "CoderDayton/nightcap-mac",
+    "skip_prerelease": true,
+    "tag_prefix": "v"
+  },
+  "version": "0.1.2",
+  "asset": {
+    "file": "nightcap-mac_{version}-1_amd64.deb",
+    "hash": "sha256-yfkQ5FIqF84kmTOFHSUc0Fm+036h3Mx1fReOBsI5McQ=",
+    "unpack": false
+  }
+}
