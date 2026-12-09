@@ -3,16 +3,12 @@
   buildNpmPackage,
   fetchFromGitHub,
   electron,
-  electron_45 ? electron,
   makeWrapper,
   python3,
   makeDesktopItem,
   copyDesktopItems,
   lib,
 }:
-let
-  electron = electron_45;
-in
 buildNpmPackage (finalAttrs: {
   pname = "vieb";
   version = "12.12.1";
@@ -62,7 +58,7 @@ buildNpmPackage (finalAttrs: {
     done
     popd
 
-    makeWrapper ${electron}/bin/electron $out/bin/vieb \
+    makeWrapper ${lib.getExe electron} $out/bin/vieb \
       --add-flags $out/lib/node_modules/vieb/app \
       --set npm_package_version ${finalAttrs.version}
   '';

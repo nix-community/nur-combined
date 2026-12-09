@@ -4,5 +4,8 @@
 # emacs autosaves
 \#*#
 
+# vim autosaves
+.*.swp
+
 # result symlinks from nix build invocations
 /result*
