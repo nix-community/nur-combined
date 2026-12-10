@@ -1,0 +1,39 @@
+--- a/internal/core/timers.rs
++++ b/internal/core/timers.rs
+@@ -422,15 +422,27 @@ impl TimerList {
+                 )
+             };
+ 
+-            match callback {
+-                CallbackVariant::Empty => (),
+-                CallbackVariant::MultiFire(ref mut cb) => cb(),
+-                CallbackVariant::SingleShot(cb) => {
+-                    cb();
+-                    timers.borrow_mut().timers.remove(active_timer.id);
+-                    continue;
+-                }
+-            };
++            // A callback earlier in this batch may have dropped a component owning a
++            // later timer (e.g. Tick destroying a stream window). Such a timer was only
++            // marked `removed`; its callback must not run, as it captures the dead
++            // component. Skip it and let the callback drop here, freeing user data.
++            let removed = timers.borrow().timers[active_timer.id].removed;
++
++            match callback {
++                CallbackVariant::Empty => (),
++                CallbackVariant::MultiFire(ref mut cb) => {
++                    if !removed {
++                        cb();
++                    }
++                }
++                CallbackVariant::SingleShot(cb) => {
++                    if !removed {
++                        cb();
++                    }
++                    timers.borrow_mut().timers.remove(active_timer.id);
++                    continue;
++                }
++            };
+ 
+             let mut timers = timers.borrow_mut();
+ 

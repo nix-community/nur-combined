@@ -89,6 +89,11 @@
         ];
         patches =
           prevAttrs.patches or [ ]
+          ++ [
+            # activate_expired snapshot may outlive its owner: skip timers dropped
+            # by an earlier callback in the same batch instead of calling into freed memory
+            ./slint-timers-removed-skip.patch
+          ]
           ++
             map (name: "${finalAttrs.src}/deps/thirdparty/slint/patches/${prevAttrs.version}-${name}.patch")
               (
