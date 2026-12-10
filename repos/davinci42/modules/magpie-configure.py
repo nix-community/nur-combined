@@ -1,4 +1,3 @@
-# pyright: reportAny=false, reportExplicitAny=false, reportUnusedCallResult=false
 import argparse
 import json
 import os
@@ -108,10 +107,8 @@ def validate_settings(declared: dict[str, Any], magpie: str) -> None:
 def sync_home(folder: Path, manifest: dict[str, Any], secret_file: str | None, magpie_arg: str | None) -> None:
     ledger_path = folder / ".nix-hm-managed.json"
     prev = read_json(ledger_path)
-    app = Path("/Applications/Magpie.app/Contents/MacOS/magpie")
-    magpie = (magpie_arg if magpie_arg and Path(magpie_arg).is_file() else None) if magpie_arg else (
-        shutil.which("magpie") or (str(app) if app.is_file() else None)
-    )
+    candidates = [magpie_arg] if magpie_arg else [shutil.which("magpie"), "/Applications/Magpie.app/Contents/MacOS/magpie"]
+    magpie = next((p for p in candidates if p and Path(p).is_file()), None)
 
     declared = load_settings(manifest.get("settings", {}), secret_file)
     if manifest.get("validateSettings", True) and declared and magpie:

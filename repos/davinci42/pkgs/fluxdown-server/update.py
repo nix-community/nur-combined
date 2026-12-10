@@ -1,4 +1,3 @@
-# pyright: reportAny=false, reportUnusedCallResult=false, reportUnusedExpression=false, reportUnknownLambdaType=false, reportUnknownArgumentType=false, reportUnknownMemberType=false, reportUnknownVariableType=false
 import hashlib
 import json
 import os

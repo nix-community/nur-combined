@@ -1,4 +1,3 @@
-# pyright: reportAny=false, reportExplicitAny=false, reportUnusedCallResult=false
 import argparse
 import json
 import os
