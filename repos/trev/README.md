@@ -214,6 +214,14 @@ buildInputs = with pkgs.python3Packages; [
 ];
 ```
 
+### [niks3-latest](https://github.com/Mic92/niks3)
+
+S3-backed Nix binary cache with garbage collection; latest commit on main
+
+```elm
+nix run github:spotdemo4/trevpkgs#niks3-latest
+```
+
 ### [nix-scan](https://github.com/spotdemo4/nix-scan)
 
 Nix vulnerability scanner

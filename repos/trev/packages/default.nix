@@ -28,6 +28,7 @@ in
   kotlin-lsp = pkgs.callPackage ./kotlin-lsp { };
   libvmaf-latest = pkgs.callPackage ./libvmaf { };
   libwtf = pkgs.callPackage ./libwtf { };
+  niks3-latest = pkgs.callPackage ./niks3 { };
   nix-scan = pkgs.callPackage ./nix-scan { };
   opengrep = pkgs.callPackage ./opengrep { };
   paper-mono = pkgs.callPackage ./paper-mono { };
