@@ -76,11 +76,11 @@
     "rpl": {
       "flake": false,
       "locked": {
-        "lastModified": 1796450651,
-        "narHash": "sha256-MeRooRZPppzBGKRxnsuuCESqhL017WX6uMkeOtTJk5E=",
+        "lastModified": 1796911146,
+        "narHash": "sha256-JZKVzPqKIge8DGdCv8L5qWcKnfo13CfR/DzSmxRiiwU=",
         "owner": "kugland",
         "repo": "rpl",
-        "rev": "988da8591946ca4d59739435f519bb30210dc7f2",
+        "rev": "ef61d2edce638aae875a66589143f462a2af216d",
         "type": "github"
       },
       "original": {
