@@ -77,14 +77,14 @@
   };
   filecodebox-frontend = {
     pname = "filecodebox-frontend";
-    version = "3a7c57288190db5832d85c8cf43207f888056429";
+    version = "354426243b5a1e826300bdbdf7ecc53f0dffaf79";
     src = fetchgit {
       url = "https://github.com/vastsa/FileCodeBoxFronted.git";
-      rev = "3a7c57288190db5832d85c8cf43207f888056429";
+      rev = "354426243b5a1e826300bdbdf7ecc53f0dffaf79";
       fetchSubmodules = false;
-      hash = "sha256-qrlztFRB1VfdRmb53U2Uw3X5g8sg/LGEjASeuW1YvX8=";
+      hash = "sha256-402ofvhtDgdVQdMQpK4NZVTEn8+VgM538UskpXo0PgU=";
     };
-    date = "2026-11-16";
+    date = "2026-12-10";
   };
   hubproxy = {
     pname = "hubproxy";
@@ -108,10 +108,10 @@
   };
   lceda-pro-linux-x64 = {
     pname = "lceda-pro-linux-x64";
-    version = "4.1.126";
+    version = "4.1.128";
     src = fetchurl {
-      url = "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.126.zip";
-      hash = "sha256-DM/huk8jtN2DWatRUGyxtRlTZgB1zbXsjV8uv1gkErU=";
+      url = "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.128.zip";
+      hash = "sha256-Rh1bLWAD9kKrlrbccdgMHdMZbFgp+Loey8bfsfHLI/U=";
     };
   };
   navdash = {

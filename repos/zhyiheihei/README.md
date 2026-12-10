@@ -65,7 +65,7 @@ Build artifacts are cached in the Attic binary cache:
 | - [ ] |  | `hubproxy` | [hubproxy](https://github.com/sky22333/hubproxy) | 1.2.5 | Lightweight multi-purpose proxy for Docker images, GitHub and Hugging Face acceleration |
 | - [ ] |  | `imou-bridge` | [imou-bridge](https://github.com/home-assistant-tools/imou-life) | 2026-08-16 | Imou/Lechange P2P bridge for Home Assistant and Frigate (go2rtc RTSP restream) |
 | - [x] |  | `jieba-next` | [jieba-next](https://github.com/mxcoras/jieba-next) | 1.0.0rc1 | Modern jieba fork with Rust speedups |
-| - [ ] | `x86_64-linux` | `lceda-pro-bin` | [zhyiheihei](https://pro.lceda.cn/) | 4.1.126 | 嘉立创EDA 专业版（LCEDA Pro）PCB 设计客户端 |
+| - [ ] | `x86_64-linux` | `lceda-pro-bin` | [zhyiheihei](https://pro.lceda.cn/) | 4.1.128 | 嘉立创EDA 专业版（LCEDA Pro）PCB 设计客户端 |
 | - [ ] |  | `navdash` | [navdash](https://github.com/zhyiheihei/navdash) | 0.7.1 | Personal service portal with native OIDC login and Nix-generated service cards |
 | - [ ] |  | `nexttodo` | [nexttodo](https://github.com/JunieXD/NextTodo) | 0.1.625 | Dependency-aware todo client: shows what can be done right now |
 | - [x] |  | `nexus-media` | [nexus-media](https://github.com/linyuan0213/nexus-media) | 5.15.2 | Media library manager with automated downloading, media organization and subscription workflows |
@@ -120,7 +120,7 @@ Build artifacts are cached in the Attic binary cache:
 | - [ ] |  | `uncategorized.filecodebox` | [filecodebox](https://github.com/vastsa/FileCodeBox) | 2.9.0 | Lightweight anonymous file sharing server with a FastAPI backend and Vue 3 theme |
 | - [ ] |  | `uncategorized.hubproxy` | [hubproxy](https://github.com/sky22333/hubproxy) | 1.2.5 | Lightweight multi-purpose proxy for Docker images, GitHub and Hugging Face acceleration |
 | - [ ] |  | `uncategorized.imou-bridge` | [imou-bridge](https://github.com/home-assistant-tools/imou-life) | 2026-08-16 | Imou/Lechange P2P bridge for Home Assistant and Frigate (go2rtc RTSP restream) |
-| - [ ] | `x86_64-linux` | `uncategorized.lceda-pro-bin` | [zhyiheihei](https://pro.lceda.cn/) | 4.1.126 | 嘉立创EDA 专业版（LCEDA Pro）PCB 设计客户端 |
+| - [ ] | `x86_64-linux` | `uncategorized.lceda-pro-bin` | [zhyiheihei](https://pro.lceda.cn/) | 4.1.128 | 嘉立创EDA 专业版（LCEDA Pro）PCB 设计客户端 |
 | - [ ] |  | `uncategorized.navdash` | [navdash](https://github.com/zhyiheihei/navdash) | 0.7.1 | Personal service portal with native OIDC login and Nix-generated service cards |
 | - [ ] |  | `uncategorized.nexttodo` | [nexttodo](https://github.com/JunieXD/NextTodo) | 0.1.625 | Dependency-aware todo client: shows what can be done right now |
 | - [ ] |  | `uncategorized.nexus-media` | [nexus-media](https://github.com/linyuan0213/nexus-media) | 5.15.2 | Media library manager with automated downloading, media organization and subscription workflows |

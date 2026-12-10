@@ -141,7 +141,7 @@
     },
     "filecodebox-frontend": {
         "cargoLock": null,
-        "date": "2026-11-16",
+        "date": "2026-12-10",
         "extract": null,
         "name": "filecodebox-frontend",
         "passthru": null,
@@ -151,13 +151,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "3a7c57288190db5832d85c8cf43207f888056429",
-            "sha256": "sha256-qrlztFRB1VfdRmb53U2Uw3X5g8sg/LGEjASeuW1YvX8=",
+            "rev": "354426243b5a1e826300bdbdf7ecc53f0dffaf79",
+            "sha256": "sha256-402ofvhtDgdVQdMQpK4NZVTEn8+VgM538UskpXo0PgU=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://github.com/vastsa/FileCodeBoxFronted.git"
         },
-        "version": "3a7c57288190db5832d85c8cf43207f888056429"
+        "version": "354426243b5a1e826300bdbdf7ecc53f0dffaf79"
     },
     "hubproxy": {
         "cargoLock": null,
@@ -210,11 +210,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-DM/huk8jtN2DWatRUGyxtRlTZgB1zbXsjV8uv1gkErU=",
+            "sha256": "sha256-Rh1bLWAD9kKrlrbccdgMHdMZbFgp+Loey8bfsfHLI/U=",
             "type": "url",
-            "url": "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.126.zip"
+            "url": "https://image.lceda.cn/files/lceda-pro-linux-x64-4.1.128.zip"
         },
-        "version": "4.1.126"
+        "version": "4.1.128"
     },
     "navdash": {
         "cargoLock": null,
