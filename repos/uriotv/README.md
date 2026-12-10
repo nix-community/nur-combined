@@ -42,7 +42,7 @@ redistribution.
 | `cadcraft` | `0.21.0` | Computer-aided design and drafting (official binary release) | No: redistribution review pending |
 | `cybergrub2077` | `3.0.0-unstable-2026-12-03` | Cyberpunk 2077 inspired GRUB theme | Yes |
 | `nmssaveeditor` | `1.21.0` | Save editor for No Man's Sky | No: unfree |
-| `pig` | `0.9.5-unstable-2026-12-09` | Pi coding agent rebuilt in Go as a native binary | Yes |
+| `pig` | `0.9.5-unstable-2026-12-10` | Pi coding agent rebuilt in Go as a native binary | Yes |
 | `rimsort-appimage` | `1.17.4` | RimWorld mod manager | Yes |
 | `scopebuddy` | `1.5.1` | Gamescope manager | Yes |
 | `storyforge` | `2.0.15` | Story Forge desktop application, built independently of the upstream flake | Yes |
