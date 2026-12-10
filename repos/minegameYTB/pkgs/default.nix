@@ -1,10 +1,56 @@
-{
-  lib,
-  callPackage,
-  pkgs,
-}:
+{ lib, pkgs }:
 
+let
+  ### Vendored gtk2 (see pkgs/buildSupport/gtk2): nixpkgs marks it broken
+  ### and will remove it (NixOS/nixpkgs#410814), but legacy consumers
+  ### (bizhawk/mono WinForms, old GTK2 apps) still need libgtk-x11-2.0.so.
+  ### The warning is attached to each output's outPath/drvPath instead of
+  ### the value itself: it fires on real consumption (builds, string
+  ### interpolation, CI's nix-env -qa --drv-path, direct .drvPath access)
+  ### but stays silent when the package set is merely enumerated (the
+  ### flake's `packages` filter forces every attribute, which would
+  ### otherwise warn on builds that do not use gtk2 at all).
+  ### Legacy fallback only — not recommended for new packages, prefer
+  ### gtk3/gtk4 when possible.
+  gtk2 =
+    let
+      drv = pkgs.callPackage ./buildSupport/gtk2 { };
+      msg = "nurpkgs: using the vendored gtk2 2.24.33 (nixpkgs drops it: NixOS/nixpkgs#410814). Legacy fallback only — not recommended for new packages, prefer gtk3/gtk4 when possible.";
+      warnOutput =
+        d:
+        d
+        // {
+          outPath = lib.warn msg d.outPath;
+          drvPath = lib.warn msg d.drvPath;
+        };
+    in
+    warnOutput drv // { dev = warnOutput drv.dev; };
+
+  ### callPackage with repo defaults: packages asking for `gtk2` or
+  ### `gtk2-x11` pick up the vendored copy above automatically (an explicit
+  ### argument still wins), so old GTK2 software keeps evaluating after
+  ### nixpkgs removes gtk2. `callPackageWith` filters the injected defaults
+  ### through `functionArgs`, unlike explicit arguments, so packages that
+  ### do not take gtk2 are unaffected.
+  callPackage =
+    f: args:
+    lib.callPackageWith (
+      pkgs
+      // {
+        inherit gtk2;
+        gtk2-x11 = gtk2;
+      }
+    ) f args;
+in
 rec {
+  inherit gtk2;
+
+  ### Experimental drop-in fork of gtk2 (see pkgs/buildSupport/gtk2-ng):
+  ### same libgtk-x11-2.0.so ABI, still actively maintained upstream while
+  ### GTK2 is EOL. Pinned to a git commit (upstream has no tags). Not wired
+  ### by default — opt in per package, e.g. bizhawk-gtk2ng below.
+  gtk2-ng = callPackage ./buildSupport/gtk2-ng { };
+
   ### Utilities
   sshrm = callPackage ./tools/sshrm { };
   GLFfetch = callPackage ./misc/GLFfetch { };
@@ -20,6 +66,13 @@ rec {
     ### Ghidra 12.2 requires application.java.min=25; pkgs.jdk may be older.
     // lib.optionalAttrs (pkgs ? jdk25) { jdk = pkgs.jdk25; }
   );
+
+  ### Emulators & MCP
+  bizhawk = callPackage ./tools/bizhawk { };
+  ### Same build, but mono's WinForms loads gtk2-ng instead of the vendored
+  ### gtk2 (drop-in: same SONAME/version; gtk2-ng still gets security fixes).
+  bizhawk-gtk2ng = callPackage ./tools/bizhawk { gtk2-x11 = gtk2-ng; };
+  mcp-bizhawk = callPackage ./tools/mcp-bizhawk { };
 
   ### dev set
   dev = rec {
