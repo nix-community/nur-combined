@@ -247,31 +247,73 @@ impl<'a> Evaluator<'a> {
             let seen = bfs(&pe.origin);
             raw_cache.insert(pe.origin.clone(), seen);
         }
-        // A `meta.load-css` copy is also visible to any origin inside the
-        // copied module's subtree: the clone carries that subtree's own
-        // extensions (dart bakes them into the cloned CSS).
+        // A `meta.load-css` or `@import` copy scope is visible to any origin
+        // inside the copied subtree (the clone carries that subtree's own
+        // extensions, plus any re-cloned embedded copy scopes).
         let copies = self.load_css_copies.borrow();
-        for (copy_key, base) in copies.iter() {
-            let base_reach = bfs(base);
-            for (origin, set) in raw_cache.iter_mut() {
-                if base_reach.contains(origin) {
-                    set.insert(copy_key.clone());
+        let cloned_from_map: HashMap<&str, &str> = copies
+            .iter()
+            .map(|c| (c.copy_key.as_str(), c.cloned_from.as_str()))
+            .collect();
+        let subtree_members = |roots: &[String]| -> crate::fxhash::FxHashSet<String> {
+            let mut seen: crate::fxhash::FxHashSet<String> = crate::fxhash::FxHashSet::default();
+            let mut stack: Vec<String> = Vec::new();
+            for r in roots {
+                if seen.insert(r.clone()) {
+                    stack.push(r.clone());
                 }
             }
+            while let Some(k) = stack.pop() {
+                if let Some(nexts) = deps.get(&k) {
+                    for n in nexts {
+                        if seen.insert(n.clone()) {
+                            stack.push(n.clone());
+                        }
+                    }
+                }
+                if let Some(&cf) = cloned_from_map.get(k.as_str()) {
+                    if seen.insert(cf.to_string()) {
+                        stack.push(cf.to_string());
+                    }
+                }
+            }
+            seen
+        };
+        let mut copy_subtrees: Vec<crate::fxhash::FxHashSet<String>> = Vec::with_capacity(copies.len());
+        for copy in copies.iter() {
+            let allowed = subtree_members(&copy.subtree_roots);
+            for (origin, set) in raw_cache.iter_mut() {
+                if allowed.contains(origin.as_str()) && set.contains(&copy.cloned_from) {
+                    set.insert(copy.copy_key.clone());
+                }
+            }
+            copy_subtrees.push(allowed);
         }
         // An origin NOT reachable from the root tree (it was only ever
         // pulled in through `meta.load-css`) exists solely inside the
         // clones: its extensions apply to copy scopes only, never to the
         // main tree's module scopes (dart: such a module's extension store
-        // never joins the root `_combineCss`).
-        if !copies.is_empty() {
+        // never joins the root `_combineCss`). Keep the pre-retain closures
+        // for `first_media_error` so module-internal extensions from load-css
+        // subtrees still validate against their own module-local `sites`.
+        let media_closures = if !copies.is_empty() {
+            let snap = raw_cache.clone();
+            let copy_keys: crate::fxhash::FxHashSet<&str> =
+                copies.iter().map(|c| c.copy_key.as_str()).collect();
             let main_reach = bfs("");
             for (origin, set) in raw_cache.iter_mut() {
                 if !origin.is_empty() && !main_reach.contains(origin) {
-                    set.retain(|s| copies.iter().any(|(ck, _)| ck == s));
+                    set.retain(|s| copy_keys.contains(s.as_str()));
                 }
             }
-        }
+            Some(snap)
+        } else {
+            None
+        };
+        let private_scopes: HashMap<String, Vec<String>> = copies
+            .iter()
+            .map(|c| (c.copy_key.clone(), c.private_origins.clone()))
+            .collect();
         drop(copies);
         drop(deps);
         let closure_cache: HashMap<String, std::rc::Rc<crate::fxhash::FxHashSet<String>>> = raw_cache
@@ -328,42 +370,99 @@ impl<'a> Evaluator<'a> {
         // dart checks media contexts as extensions and selectors register,
         // which this deferred pass replays (see `first_media_error`). It needs
         // `extensions` in registration order, so it runs before any reorder.
-        let sites: Vec<SiteRef<'_>> = (self.placeholder_rules.iter().chain(&self.bogus_selectors))
-            .map(TargetSite::site)
-            .chain(self.empty_rules.iter().map(EmptyRule::site))
-            .collect();
-        let locate = |lines: &SrcLines, selectors: &[String], target: &crate::selector::Simple| {
-            let file = if lines.map_file != 0 {
-                lines.map_file
-            } else {
-                lines.file
+        let media_err = {
+            let copies = self.load_css_copies.borrow();
+            let mut sites: Vec<SiteRef<'_>> = (self.placeholder_rules.iter().chain(&self.bogus_selectors))
+                .map(TargetSite::site)
+                .chain(self.empty_rules.iter().map(EmptyRule::site))
+                .collect();
+            struct ReplayedSite {
+                orig_idx: usize,
+                copy_idx: usize,
+                media: Option<String>,
+                media_span: Option<super::SourceSpan>,
+                extend_base: usize,
+            }
+            let mut replayed: Vec<ReplayedSite> = Vec::new();
+            if !copies.is_empty() {
+                let base_count = sites.len();
+                for (copy_idx, copy) in copies.iter().enumerate() {
+                    if copy.media_unreachable {
+                        continue;
+                    }
+                    for (orig_idx, orig) in sites[..base_count].iter().enumerate() {
+                        if orig.module() != copy.source_module {
+                            continue;
+                        }
+                        let orig_queries = orig.media_queries();
+                        let eff_media = if orig_queries.is_empty() {
+                            copy.media.clone()
+                        } else if copy.media_queries.is_empty() {
+                            orig.media().map(str::to_string)
+                        } else {
+                            match merge_media_query_lists(&copy.media_queries, orig_queries) {
+                                Some(m) if m.is_empty() => continue,
+                                Some(m) => Some(media_context_key(&m, self.compressed())),
+                                None => orig.media().map(str::to_string),
+                            }
+                        };
+                        let media_span = orig.media_span().or(copy.media_span);
+                        replayed.push(ReplayedSite {
+                            orig_idx,
+                            copy_idx,
+                            media: eff_media,
+                            media_span,
+                            extend_base: copy.extend_base,
+                        });
+                    }
+                }
+                for r in &replayed {
+                    let copy = &copies[r.copy_idx];
+                    let site = sites[r.orig_idx].in_copy(
+                        &copy.copy_key,
+                        r.media.as_deref(),
+                        r.media_span,
+                        r.extend_base,
+                        Some(&copy_subtrees[r.copy_idx]),
+                    );
+                    sites.push(site);
+                }
+            }
+            let locate = |lines: &SrcLines, selectors: &[String], target: &crate::selector::Simple| {
+                let file = if lines.map_file != 0 {
+                    lines.map_file
+                } else {
+                    lines.file
+                };
+                let line = if lines.map_line != 0 {
+                    lines.map_line
+                } else {
+                    lines.start
+                };
+                let (_, source) = self.file_diag.get((file as usize).checked_sub(1)?)?;
+                let span = crate::selector::locate_compound(
+                    source,
+                    line as usize,
+                    lines.start_col as usize + 1,
+                    if lines.start != 0 { lines.start } else { line } as usize,
+                    target,
+                    selectors,
+                )?;
+                Some(super::SourceSpan { file, span })
             };
-            let line = if lines.map_line != 0 {
-                lines.map_line
-            } else {
-                lines.start
-            };
-            let (_, source) = self.file_diag.get((file as usize).checked_sub(1)?)?;
-            let span = crate::selector::locate_compound(
-                source,
-                line as usize,
-                lines.start_col as usize + 1,
-                if lines.start != 0 { lines.start } else { line } as usize,
-                target,
-                selectors,
-            )?;
-            Some(super::SourceSpan { file, span })
+            first_media_error(
+                &self.extends,
+                &extensions,
+                out,
+                &sites,
+                media_closures.as_ref().unwrap_or(&closures),
+                &private_scopes,
+                &self.media_context_aliases,
+                &self.media_node_spans,
+                &locate,
+            )
         };
-        if let Some((pos, message, conflict)) = first_media_error(
-            &self.extends,
-            &extensions,
-            out,
-            &sites,
-            &closures,
-            &self.media_context_aliases,
-            &self.media_node_spans,
-            &locate,
-        ) {
+        if let Some((pos, message, conflict)) = media_err {
             return Err(self.media_conflict_error(pos, message, conflict));
         }
         // The store-merge order context: reverse load edges + first-load
@@ -401,15 +500,24 @@ impl<'a> Evaluator<'a> {
             first_reg,
             has_import_clones,
         };
-        rewrite_nodes_scoped(out, "", &extensions, &origins, &closures, &order);
+        rewrite_nodes_scoped(out, "", &extensions, &origins, &closures, &private_scopes, &order);
 
         // Report the first unmatched non-optional extend. A target that only
         // appears in an omitted bogus-combinator rule still counts as found
         // (dart extends it; the result is bogus too and is omitted).
-        for (pe, ext) in self.extends.iter().zip(extensions.iter()) {
+        let mut ext_by_reg: Vec<Option<&crate::selector::Extension>> = vec![None; self.extends.len()];
+        for ext in &extensions {
+            ext_by_reg[ext.reg_idx] = Some(ext);
+        }
+        let copies = self.load_css_copies.borrow();
+        for (reg_idx, pe) in self.extends.iter().enumerate() {
+            let Some(ext) = ext_by_reg[reg_idx] else {
+                continue;
+            };
             // A private placeholder (`%-x`/`%_x`) is only visible within its
-            // own module; any other target is visible across the extension's
-            // module closure.
+            // own module (or a caller that spliced it via `meta.load-css` /
+            // module-loading `@import`); any other target is visible across
+            // the extension's module closure.
             let private = matches!(&pe.target,
                 crate::selector::Simple::Placeholder(n) if n.starts_with('-') || n.starts_with('_'));
             if !ext.optional
@@ -420,8 +528,15 @@ impl<'a> Evaluator<'a> {
                     .any(|p| {
                         let visible = if private {
                             p.module() == ext.origin
+                                || copies.iter().any(|c| {
+                                    c.source_module == p.module()
+                                        && c.private_origins.iter().any(|o| o == &ext.origin)
+                                })
                         } else {
                             ext.origin_closure.contains(p.module())
+                                || copies.iter().any(|c| {
+                                    c.source_module == p.module() && ext.origin_closure.contains(&c.copy_key)
+                                })
                         };
                         visible && p.contains(&pe.target)
                     })
@@ -757,23 +872,174 @@ impl<'a> Evaluator<'a> {
         n
     }
 
-    fn subtree_css(&self, key: &str) -> Vec<OutNode> {
-        let mut out = Vec::new();
-        let mut visited = crate::fxhash::FxHashSet::default();
-        self.walk_subtree(key, &mut visited, &mut out);
-        trim_leading_blanks(&mut out);
+    /// Allocate a fresh synthetic copy scope for `cloned_from` (either a real
+    /// module key or an earlier copy key), recording caller load-edge visibility
+    /// and private-placeholder origins in `self.load_css_copies`.
+    fn alloc_copy_scope(&self, cloned_from: &str, subtree_root: &str, is_import: bool) -> (String, usize) {
+        let n = self.copy_counter.get() + 1;
+        self.copy_counter.set(n);
+        let caller = self.current_module.clone();
+        let (source_module, mut private_origins, prev_queries, prev_media_span, prev_unreachable) = {
+            let copies = self.load_css_copies.borrow();
+            if let Some(prev) = copies.iter().find(|c| c.copy_key == cloned_from) {
+                (
+                    prev.source_module.clone(),
+                    prev.private_origins.clone(),
+                    prev.media_queries.clone(),
+                    prev.media_span,
+                    prev.media_unreachable,
+                )
+            } else {
+                (
+                    cloned_from.to_string(),
+                    vec![cloned_from.to_string()],
+                    Vec::new(),
+                    None,
+                    false,
+                )
+            }
+        };
+        if !private_origins.iter().any(|o| o == &caller) {
+            private_origins.push(caller.clone());
+        }
+        let caller_media_span = self.media_queries.last().and_then(|q| q.span);
+        let (media_queries, media_span, media_unreachable) = if prev_unreachable {
+            (Vec::new(), None, true)
+        } else if prev_queries.is_empty() {
+            (self.media_queries.clone(), caller_media_span, false)
+        } else if self.media_queries.is_empty() {
+            (prev_queries, prev_media_span, false)
+        } else {
+            match merge_media_query_lists(&self.media_queries, &prev_queries) {
+                Some(m) if m.is_empty() => (Vec::new(), None, true),
+                Some(m) => (m, prev_media_span.or(caller_media_span), false),
+                None => (prev_queries, prev_media_span.or(caller_media_span), false),
+            }
+        };
+        let media = (!media_queries.is_empty()).then(|| media_context_key(&media_queries, self.compressed()));
+        let tag = if is_import { "#import" } else { "#copy" };
+        let copy_key = format!("{source_module}{tag}{n}");
+        self.module_deps
+            .borrow_mut()
+            .entry(caller)
+            .or_default()
+            .insert(copy_key.clone());
+        let mut copies = self.load_css_copies.borrow_mut();
+        let idx = copies.len();
+        copies.push(LoadCssCopy {
+            copy_key: copy_key.clone(),
+            cloned_from: cloned_from.to_string(),
+            source_module,
+            subtree_roots: vec![subtree_root.to_string()],
+            private_origins,
+            media,
+            media_queries,
+            media_span,
+            media_unreachable,
+            extend_base: self.extends.len(),
+        });
+        (copy_key, idx)
+    }
+
+    /// Clone `nodes` for a copy subtree, allocating fresh copy scopes for any
+    /// nested `ModuleScope` wrappers (recursing into `@media` / at-rule bodies).
+    /// When `skip_plain_scopes` is true, plain dependency `ModuleScope`s at
+    /// this level are omitted because `walk_subtree` already emitted them via
+    /// `module_dep_order`.
+    fn reclone_nodes(
+        &self,
+        nodes: &[OutNode],
+        subtree_root: &str,
+        is_import: bool,
+        skip_plain_scopes: bool,
+        created: &mut Vec<usize>,
+        recloned_sources: &mut crate::fxhash::FxHashSet<String>,
+    ) -> Vec<OutNode> {
+        let mut out = Vec::with_capacity(nodes.len());
+        for n in nodes {
+            match n {
+                OutNode::ModuleScope { key: k, nodes: inner } => {
+                    if k.contains("#copy") || k.contains("#import") || !skip_plain_scopes {
+                        let (new_key, idx) = self.alloc_copy_scope(k, subtree_root, is_import);
+                        created.push(idx);
+                        recloned_sources.insert(k.clone());
+                        let cloned_inner = self.reclone_nodes(
+                            inner,
+                            subtree_root,
+                            is_import,
+                            false,
+                            created,
+                            recloned_sources,
+                        );
+                        out.push(OutNode::ModuleScope {
+                            key: new_key,
+                            nodes: cloned_inner,
+                        });
+                    }
+                }
+                OutNode::AtRule {
+                    name,
+                    prelude,
+                    body,
+                    has_block,
+                    kind,
+                    lines,
+                } => {
+                    let body =
+                        self.reclone_nodes(body, subtree_root, is_import, false, created, recloned_sources);
+                    out.push(OutNode::AtRule {
+                        name: name.clone(),
+                        prelude: prelude.clone(),
+                        body,
+                        has_block: *has_block,
+                        kind: *kind,
+                        lines: *lines,
+                    });
+                }
+                other => out.push(other.clone()),
+            }
+        }
         out
     }
 
     fn walk_subtree(
         &self,
         key: &str,
-        visited: &mut crate::fxhash::FxHashSet<String>,
+        subtree_root: &str,
+        is_import: bool,
+        visited: &mut HashMap<String, Vec<usize>>,
+        reused: &mut crate::fxhash::FxHashSet<String>,
         out: &mut Vec<OutNode>,
     ) {
-        if !visited.insert(key.to_string()) {
+        if let Some(existing_indices) = visited.get(key).cloned() {
+            if reused.insert(key.to_string()) {
+                let caller = self.current_module.clone();
+                {
+                    let mut copies = self.load_css_copies.borrow_mut();
+                    let mut caller_deps = self.module_deps.borrow_mut();
+                    let entry = caller_deps.entry(caller).or_default();
+                    for idx in existing_indices {
+                        if let Some(copy) = copies.get_mut(idx) {
+                            if !copy.subtree_roots.iter().any(|r| r == subtree_root) {
+                                copy.subtree_roots.push(subtree_root.to_string());
+                            }
+                            entry.insert(copy.copy_key.clone());
+                        }
+                    }
+                }
+                let deps = self
+                    .module_dep_order
+                    .borrow()
+                    .get(key)
+                    .cloned()
+                    .unwrap_or_default();
+                for d in deps {
+                    self.walk_subtree(&d, subtree_root, is_import, visited, reused, out);
+                }
+            }
             return;
         }
+        visited.insert(key.to_string(), Vec::new());
         let deps = self
             .module_dep_order
             .borrow()
@@ -781,20 +1047,55 @@ impl<'a> Evaluator<'a> {
             .cloned()
             .unwrap_or_default();
         for d in deps {
-            self.walk_subtree(&d, visited, out);
+            self.walk_subtree(&d, subtree_root, is_import, visited, reused, out);
         }
-        if let Some(m) = self.module_cache.borrow().get(key) {
-            for n in &m.css {
-                // An embedded dependency's scope wrapper is covered by the
-                // dependency walk above; a materialized clone (no load edge)
-                // stays.
-                if let OutNode::ModuleScope { key: k, .. } = n {
-                    if !k.contains("#copy") && !k.contains("#import") {
-                        continue;
-                    }
+        let module = self.module_cache.borrow().get(key).cloned();
+        if let Some(module) = module {
+            let mut created = Vec::new();
+            let mut recloned_sources = crate::fxhash::FxHashSet::default();
+            let mut own_nodes = self.reclone_nodes(
+                &module.css,
+                subtree_root,
+                is_import,
+                true,
+                &mut created,
+                &mut recloned_sources,
+            );
+            // Re-clone any metadata-only embedded copies (e.g. empty placeholder modules
+            // loaded via `meta.load-css` that emitted no `ModuleScope` node into `css`).
+            let key_deps = self.module_deps.borrow().get(key).cloned();
+            if let Some(key_deps) = key_deps {
+                let missing: Vec<String> = self
+                    .load_css_copies
+                    .borrow()
+                    .iter()
+                    .filter(|c| key_deps.contains(&c.copy_key) && !recloned_sources.contains(&c.copy_key))
+                    .map(|c| c.copy_key.clone())
+                    .collect();
+                for k in missing {
+                    let (_, idx) = self.alloc_copy_scope(&k, subtree_root, is_import);
+                    created.push(idx);
                 }
-                out.push(n.clone());
             }
+            let mut had_leading_blank = false;
+            while matches!(own_nodes.first(), Some(OutNode::Blank)) {
+                own_nodes.remove(0);
+                had_leading_blank = true;
+            }
+            // Always allocate a copy scope even when `own_nodes` is empty so
+            // empty-rule-only modules (e.g. `%-empty {}`) still record visibility.
+            let (copy_key, idx) = self.alloc_copy_scope(key, subtree_root, is_import);
+            created.push(idx);
+            if !own_nodes.is_empty() {
+                if had_leading_blank && !out.is_empty() && !matches!(out.last(), Some(OutNode::Blank)) {
+                    out.push(OutNode::Blank);
+                }
+                out.push(OutNode::ModuleScope {
+                    key: copy_key,
+                    nodes: own_nodes,
+                });
+            }
+            visited.insert(key.to_string(), created);
         }
     }
 
@@ -834,49 +1135,26 @@ impl<'a> Evaluator<'a> {
         out
     }
 
-    /// Register a unique `meta.load-css` copy scope for `key` at the current
-    /// call site: the caller gains a load edge to the copy (its extensions
-    /// apply to it), and origins inside the base's subtree are linked during
-    /// `apply_extends`.
-    fn register_load_css_copy(&self, key: &str) -> String {
-        let n = self.copy_counter.get() + 1;
-        self.copy_counter.set(n);
-        let copy_key = format!("{key}#copy{n}");
-        self.module_deps
-            .borrow_mut()
-            .entry(self.current_module.clone())
-            .or_default()
-            .insert(copy_key.clone());
-        self.load_css_copies
-            .borrow_mut()
-            .push((copy_key.clone(), key.to_string()));
-        copy_key
-    }
-
-    /// The copy scope and subtree CSS for one forced re-emit. Inside a
-    /// module-loading `@import`, all loads share the import's single copy key
-    /// and visited set (a diamond's shared upstream emits once per import);
-    /// a `meta.load-css` call gets its own key and a fresh walk.
-    fn clone_module_css(&mut self, key: &str) -> (String, Vec<OutNode>) {
+    /// The per-module copy scopes and subtree CSS for one forced re-emit. Inside
+    /// a module-loading `@import`, all loads share the import's visited map (a
+    /// diamond's shared upstream emits once per import); a `meta.load-css` call
+    /// gets a fresh walk.
+    fn clone_module_css(&mut self, key: &str) -> Vec<OutNode> {
         let state = self.import_clone.take();
-        if let Some((k, mut visited)) = state {
-            let copy_key = k.clone();
-            self.module_deps
-                .borrow_mut()
-                .entry(self.current_module.clone())
-                .or_default()
-                .insert(copy_key.clone());
-            self.load_css_copies
-                .borrow_mut()
-                .push((copy_key.clone(), key.to_string()));
+        if let Some(mut visited) = state {
             let mut out = Vec::new();
-            self.walk_subtree(key, &mut visited, &mut out);
+            let mut reused = crate::fxhash::FxHashSet::default();
+            self.walk_subtree(key, key, true, &mut visited, &mut reused, &mut out);
             trim_leading_blanks(&mut out);
-            self.import_clone = Some((k, visited));
-            (copy_key, out)
+            self.import_clone = Some(visited);
+            out
         } else {
-            let copy_key = self.register_load_css_copy(key);
-            (copy_key, self.subtree_css(key))
+            let mut out = Vec::new();
+            let mut visited = HashMap::default();
+            let mut reused = crate::fxhash::FxHashSet::default();
+            self.walk_subtree(key, key, false, &mut visited, &mut reused, &mut out);
+            trim_leading_blanks(&mut out);
+            out
         }
     }
 
@@ -1063,24 +1341,18 @@ impl<'a> Evaluator<'a> {
             push_run(sink, own_run);
             if force_reemit {
                 // A `meta.load-css` copy re-emits the module's whole SUBTREE
-                // at the call site under a unique copy scope: the caller's
-                // extensions apply to it (caller -> copy edge), the subtree's
-                // own extensions apply to the clone, and other loaders'
+                // at the call site with per-module copy scopes: the caller's
+                // extensions apply to them (caller -> copy edges), each module's
+                // own extensions apply to its own clone, and other loaders'
                 // extensions do not (dart `_combineCss` with `clone: true`).
-                let (copy_key, nodes) = self.clone_module_css(&key);
+                let nodes = self.clone_module_css(&key);
                 let nodes = if is_load_css {
                     let mut prev_rule = false;
                     regroup_load_css_copy(nodes, &mut prev_rule)
                 } else {
                     nodes
                 };
-                splice_nodes(
-                    sink,
-                    vec![OutNode::ModuleScope {
-                        key: copy_key,
-                        nodes: reparent_nodes(nodes, parents),
-                    }],
-                );
+                splice_nodes(sink, reparent_nodes(nodes, parents));
             } else if !existing.emitted_main.get() {
                 // First loaded inside an import/load-css clone: this plain
                 // load is the module's first appearance in the MAIN tree.
@@ -1190,9 +1462,9 @@ impl<'a> Evaluator<'a> {
         // module (for per-import re-emission) before splicing into the
         // caller's sink.
         let mut css_buf: Vec<OutNode> = Vec::new();
-        // A `meta.load-css` copy is not the main tree: a module first loaded
-        // while evaluating it is not emitted there yet.
-        let outside = is_load_css || !self.outside_main.is_empty();
+        // A `meta.load-css` or `@import` copy is not the main tree: a module
+        // first loaded while evaluating it is not emitted there yet.
+        let outside = force_reemit || !self.outside_main.is_empty();
         if outside {
             self.outside_main.push(crate::fxhash::FxHashSet::default());
         }
@@ -1224,24 +1496,18 @@ impl<'a> Evaluator<'a> {
             .insert(key.clone(), Rc::clone(&module));
         push_run(sink, own_run);
         // A first load through `meta.load-css` (force_reemit) splices the
-        // module's whole subtree under a unique copy scope at the call site;
+        // module's whole subtree under per-module copy scopes at the call site;
         // an ordinary `@use`/`@forward` load wraps its own CSS in its module
         // scope.
         if force_reemit {
-            let (copy_key, nodes) = self.clone_module_css(&key);
+            let nodes = self.clone_module_css(&key);
             let nodes = if is_load_css {
                 let mut prev_rule = false;
                 regroup_load_css_copy(nodes, &mut prev_rule)
             } else {
                 nodes
             };
-            splice_nodes(
-                sink,
-                vec![OutNode::ModuleScope {
-                    key: copy_key,
-                    nodes: reparent_nodes(nodes, parents),
-                }],
-            );
+            splice_nodes(sink, reparent_nodes(nodes, parents));
         } else {
             match self.outside_main.last_mut() {
                 Some(frame) => {
@@ -1311,6 +1577,11 @@ impl<'a> Evaluator<'a> {
         let saved_consumed = std::mem::take(&mut self.consumed_config);
         let saved_selector = self.current_selector.take();
         let saved_module = std::mem::replace(&mut self.current_module, key.to_string());
+        let saved_import_clone = self.import_clone.take();
+        let saved_media_queries = std::mem::take(&mut self.media_queries);
+        let saved_media_hoist = std::mem::take(&mut self.media_hoist);
+        let saved_at_rule_ctx = std::mem::take(&mut self.at_rule_ctx);
+        let saved_at_root_hoist = std::mem::take(&mut self.at_root_hoist);
         self.loading.push(key.to_string());
 
         // A `$var: ... !global` anywhere in the module — even in a branch that
@@ -1394,6 +1665,11 @@ impl<'a> Evaluator<'a> {
         self.consumed_config = saved_consumed;
         self.current_selector = saved_selector;
         self.current_module = saved_module;
+        self.import_clone = saved_import_clone;
+        self.media_queries = saved_media_queries;
+        self.media_hoist = saved_media_hoist;
+        self.at_rule_ctx = saved_at_rule_ctx;
+        self.at_root_hoist = saved_at_root_hoist;
         self.current_file_dir = saved_dir;
         self.current_canonical = saved_canonical;
         self.current_url = saved_url;
@@ -1993,8 +2269,15 @@ fn regroup_load_css_copy(nodes: Vec<OutNode>, prev_rule: &mut bool) -> Vec<OutNo
         match n {
             OutNode::Blank | OutNode::GroupEnd | OutNode::AtRootPackTight => {}
             OutNode::ModuleScope { key, nodes } => {
-                let inner = regroup_load_css_copy(nodes, prev_rule);
-                out.push(OutNode::ModuleScope { key, nodes: inner });
+                let mut inner_prev = false;
+                let inner = regroup_load_css_copy(nodes, &mut inner_prev);
+                if !inner.is_empty() {
+                    if *prev_rule {
+                        out.push(OutNode::Blank);
+                    }
+                    *prev_rule = inner_prev;
+                    out.push(OutNode::ModuleScope { key, nodes: inner });
+                }
             }
             other => {
                 if *prev_rule {

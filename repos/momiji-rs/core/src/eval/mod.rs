@@ -489,7 +489,7 @@ impl OutNode {
 /// A media query resolved to its final string components, ready to serialize
 /// and to merge with nested queries (dart-sass `CssMediaQuery`).
 #[derive(Clone)]
-struct ResolvedQuery {
+pub(super) struct ResolvedQuery {
     /// `not`/`only`, already lowercased; `None` for a condition-only query.
     modifier: Option<String>,
     /// The media type (e.g. `screen`); `None` for a condition-only query.
@@ -1200,10 +1200,8 @@ pub(crate) struct Evaluator<'a> {
     /// The same load edges in *load order* (for `meta.load-css` subtree
     /// re-emission, which walks dependencies upstream-first).
     module_dep_order: RefCell<HashMap<String, Vec<String>>>,
-    /// `meta.load-css` copy scopes: (copy key, base module key). An origin
-    /// inside the base's subtree also sees the copy (its extensions apply to
-    /// the clone), in addition to the caller-edge reachability.
-    load_css_copies: RefCell<Vec<(String, String)>>,
+    /// `meta.load-css` and module-loading `@import` copy scopes.
+    load_css_copies: RefCell<Vec<LoadCssCopy>>,
     /// Monotonic counter for unique load-css copy keys.
     copy_counter: std::cell::Cell<usize>,
     /// Queue of merged nested `@media` nodes bubbling out of an enclosing
@@ -1252,11 +1250,12 @@ pub(crate) struct Evaluator<'a> {
     file_diag: Vec<(Rc<str>, Rc<str>)>,
     /// Set while module loads run inside a module-loading `@import`: dart
     /// clones the whole import subtree's CSS at the import site (the same
-    /// `_combineCss(clone: true)` as meta.load-css). All loads in the chain
-    /// share ONE copy scope key and ONE visited set (a diamond emits its
-    /// shared upstream once per import, not once per use edge), and record no
-    /// main-tree edge.
-    import_clone: Option<(String, crate::fxhash::FxHashSet<String>)>,
+    /// `_combineCss(clone: true)` as meta.load-css). Maps each module key
+    /// already emitted in the current `@import` to the indices in
+    /// `load_css_copies` created for it and its embedded clones (so a diamond
+    /// emits its shared upstream once per import, not once per use edge), and
+    /// records no main-tree edge.
+    import_clone: Option<HashMap<String, Vec<usize>>>,
     /// The directory of the file currently being evaluated, used to resolve
     /// relative `@use`/`@forward`/`@import` URLs against the containing file
     /// first (dart-sass resolution order).
@@ -1812,6 +1811,33 @@ impl ForwardedBuiltin {
     }
 }
 
+/// Metadata for one `meta.load-css` or module-loading `@import` copy scope.
+pub(super) struct LoadCssCopy {
+    /// Synthetic scope key (`"{source_module}#copy{n}"` or `"{source_module}#import{n}"`).
+    pub(super) copy_key: String,
+    /// Immediate source scope this copy was cloned from (real module key or earlier `copy_key`).
+    pub(super) cloned_from: String,
+    /// Original real module key whose CSS sits directly inside this scope.
+    pub(super) source_module: String,
+    /// Subtree root module key(s) whose clone walk emitted/reused this copy scope.
+    pub(super) subtree_roots: Vec<String>,
+    /// Origins allowed to extend private placeholders (`%-`/`%_`) in this copy scope:
+    /// `source_module` itself plus every `meta.load-css` / module-loading `@import` caller
+    /// that spliced it in (accumulated when a clone is re-cloned).
+    pub(super) private_origins: Vec<String>,
+    /// Effective `@media` context at the call site where this copy was spliced
+    /// (inheriting an outer copy's media when re-cloning an embedded copy).
+    pub(super) media: Option<String>,
+    /// Merged query list backing [`Self::media`], for combining with module-local `@media`.
+    pub(super) media_queries: Vec<ResolvedQuery>,
+    /// Diagnostic span of the enclosing `@media` query, if any.
+    pub(super) media_span: Option<SourceSpan>,
+    /// True when combining nested `@media` contexts produced an empty (unreachable) query list.
+    pub(super) media_unreachable: bool,
+    /// `extends.len()` when this copy was spliced into the caller.
+    pub(super) extend_base: usize,
+}
+
 /// A pending `@extend`, captured during eval and applied after flattening.
 struct PendingExtend {
     /// The resolved target simple selector (e.g. `.foo`, `%bar`).
@@ -1849,6 +1875,8 @@ struct TargetSite {
     selector: String,
     /// As [`PendingExtend::media`].
     media: Option<String>,
+    /// Module-local `@media` queries active when this target registered.
+    media_queries: Vec<ResolvedQuery>,
     /// As [`OutNode::Rule`]'s `extend_base`.
     extend_base: usize,
 }
@@ -1862,6 +1890,7 @@ struct EmptyRule {
     module: String,
     selectors: Rc<Vec<String>>,
     media: Option<String>,
+    media_queries: Vec<ResolvedQuery>,
     extend_base: usize,
     /// The rule's own position, as an emitted rule's `lines`.
     lines: SrcLines,
@@ -3668,6 +3697,7 @@ impl<'a> Evaluator<'a> {
             module: self.current_module.clone(),
             selectors: Rc::clone(current),
             media: self.media_context(),
+            media_queries: self.media_queries.clone(),
             extend_base,
             lines,
             media_span: self.media_queries.last().and_then(|q| q.span),
@@ -3696,6 +3726,7 @@ impl<'a> Evaluator<'a> {
             module: self.current_module.clone(),
             selector: selector.to_string(),
             media: self.media_context(),
+            media_queries: self.media_queries.clone(),
             extend_base: self.extends.len(),
         };
         if bogus {
@@ -4434,10 +4465,7 @@ impl<'a> Evaluator<'a> {
                                 None
                             };
                             let saved_clone = if loads_modules {
-                                let n = self.copy_counter.get() + 1;
-                                self.copy_counter.set(n);
-                                self.import_clone
-                                    .replace((format!("#import{n}"), crate::fxhash::FxHashSet::default()))
+                                self.import_clone.replace(HashMap::default())
                             } else {
                                 self.import_clone.take()
                             };
@@ -4719,6 +4747,10 @@ fn reparent_nodes(nodes: Vec<OutNode>, parents: &[String]) -> Vec<OutNode> {
                 has_block,
                 kind,
                 lines,
+            }),
+            OutNode::ModuleScope { key, nodes } => rest.push(OutNode::ModuleScope {
+                key,
+                nodes: reparent_nodes(nodes, parents),
             }),
             other => rest.push(other),
         }
@@ -6994,13 +7026,27 @@ fn unquote_plain_attribute_value(raw: &str) -> String {
     raw.to_string()
 }
 
+/// Whether `origin` may extend a private placeholder (`%-name`/`%_name`) in `scope`.
+pub(super) fn private_scope_allows(
+    origin: &str,
+    scope: &str,
+    private_scopes: &HashMap<String, Vec<String>>,
+) -> bool {
+    origin == scope
+        || private_scopes
+            .get(scope)
+            .is_some_and(|allowed| allowed.iter().any(|o| o == origin))
+}
+
 /// Which module scopes an extension can reach, by the rewrite's own rule
 /// ([`rewrite_nodes_scoped`]): its own module and every module whose CSS it
-/// can rewrite along load edges, and only its own for a private placeholder.
+/// can rewrite along load edges, and only its own (plus spliced copy scopes)
+/// for a private placeholder.
 pub(super) struct ExtendReach<'a> {
     origin: &'a str,
     private: bool,
     closure: Option<&'a crate::fxhash::FxHashSet<String>>,
+    private_scopes: &'a HashMap<String, Vec<String>>,
     target: &'a crate::selector::Simple,
 }
 
@@ -7009,6 +7055,7 @@ impl<'a> ExtendReach<'a> {
         origin: &'a str,
         target: &'a crate::selector::Simple,
         closures: &'a HashMap<String, crate::fxhash::FxHashSet<String>>,
+        private_scopes: &'a HashMap<String, Vec<String>>,
     ) -> Self {
         let private = matches!(target,
             crate::selector::Simple::Placeholder(n) if n.starts_with('-') || n.starts_with('_'));
@@ -7016,13 +7063,14 @@ impl<'a> ExtendReach<'a> {
             origin,
             private,
             closure: closures.get(origin),
+            private_scopes,
             target,
         }
     }
 
     pub(super) fn sees(&self, scope: &str) -> bool {
         if self.private {
-            return scope == self.origin;
+            return private_scope_allows(self.origin, scope, self.private_scopes);
         }
         scope == self.origin || self.closure.is_some_and(|c| c.contains(scope))
     }
@@ -7191,6 +7239,7 @@ fn first_media_error(
     out: &[OutNode],
     sites: &[SiteRef<'_>],
     closures: &HashMap<String, crate::fxhash::FxHashSet<String>>,
+    private_scopes: &HashMap<String, Vec<String>>,
     aliases: &HashMap<String, String>,
     media_node_spans: &MediaNodeSpans,
     locate: LocateCompound<'_>,
@@ -7215,7 +7264,7 @@ fn first_media_error(
                 .entry((&pe.origin, extender, &pe.target))
                 .or_insert_with(|| {
                     groups.push(MediaGroup {
-                        reach: ExtendReach::new(&pe.origin, &pe.target, closures),
+                        reach: ExtendReach::new(&pe.origin, &pe.target, closures, private_scopes),
                         copies: Vec::new(),
                         states: Vec::new(),
                     });
@@ -7276,9 +7325,12 @@ fn first_media_error(
     };
     for site in sites {
         let context = site.media;
+        let allowed = |r: &ExtendReach<'_>| {
+            r.sees(site.module) && !site.skip_origins.is_some_and(|skip| skip.contains(r.origin))
+        };
         if !groups
             .iter()
-            .any(|g| g.reach.sees(site.module) && g.may_conflict(context))
+            .any(|g| allowed(&g.reach) && g.may_conflict(context))
             || !site.selectors.iter().any(|s| needles.may_contain(s))
         {
             continue;
@@ -7291,7 +7343,7 @@ fn first_media_error(
             selectors: site.selectors,
             media_span: site.media_span,
         };
-        across(&|r| r.sees(site.module), &candidate);
+        across(&allowed, &candidate);
     }
     let walk = MediaWalk {
         groups: &groups,
@@ -7346,10 +7398,14 @@ pub(super) struct SiteRef<'a> {
     module: &'a str,
     selectors: &'a [String],
     media: Option<&'a str>,
+    media_queries: &'a [ResolvedQuery],
     extend_base: usize,
     /// The rule's position and media-context span, as [`Candidate`].
     lines: Option<&'a SrcLines>,
     media_span: Option<SourceSpan>,
+    /// Origins inside the copied subtree that already validated against the
+    /// module-local site and should not be re-checked against the outer copy media.
+    skip_origins: Option<&'a crate::fxhash::FxHashSet<String>>,
 }
 
 impl<'a> SiteRef<'a> {
@@ -7364,6 +7420,40 @@ impl<'a> SiteRef<'a> {
     pub(super) fn module(&self) -> &'a str {
         self.module
     }
+
+    pub(super) fn media(&self) -> Option<&'a str> {
+        self.media
+    }
+
+    pub(super) fn media_queries(&self) -> &'a [ResolvedQuery] {
+        self.media_queries
+    }
+
+    pub(super) fn media_span(&self) -> Option<SourceSpan> {
+        self.media_span
+    }
+
+    /// Replay this site under a cloned copy scope with its effective media
+    /// context and registration timing.
+    pub(super) fn in_copy(
+        &self,
+        copy_key: &'a str,
+        media: Option<&'a str>,
+        media_span: Option<SourceSpan>,
+        extend_base: usize,
+        skip_origins: Option<&'a crate::fxhash::FxHashSet<String>>,
+    ) -> SiteRef<'a> {
+        SiteRef {
+            module: copy_key,
+            selectors: self.selectors,
+            media,
+            media_queries: &[],
+            extend_base,
+            lines: self.lines,
+            media_span,
+            skip_origins,
+        }
+    }
 }
 
 impl TargetSite {
@@ -7372,9 +7462,11 @@ impl TargetSite {
             module: &self.module,
             selectors: std::slice::from_ref(&self.selector),
             media: self.media.as_deref(),
+            media_queries: &self.media_queries,
             extend_base: self.extend_base,
             lines: None,
             media_span: None,
+            skip_origins: None,
         }
     }
 }
@@ -7385,9 +7477,11 @@ impl EmptyRule {
             module: &self.module,
             selectors: &self.selectors,
             media: self.media.as_deref(),
+            media_queries: &self.media_queries,
             extend_base: self.extend_base,
             lines: Some(&self.lines),
             media_span: self.media_span,
+            skip_origins: None,
         }
     }
 }
@@ -7495,11 +7589,13 @@ fn rewrite_nodes_scoped(
     all: &[crate::selector::Extension],
     origins: &[String],
     closures: &HashMap<String, crate::fxhash::FxHashSet<String>>,
+    private_scopes: &HashMap<String, Vec<String>>,
     order: &ExtendOrderCtx,
 ) {
     // The extensions whose origin can reach `scope` along load edges. A
     // private placeholder target (`%-name`/`%_name`) is module-private:
-    // only extensions written in the same module may match it.
+    // only extensions written in the same module (or a caller that spliced it
+    // via `meta.load-css` / module-loading `@import`) may match it.
     let visible: Vec<crate::selector::Extension> = all
         .iter()
         .zip(origins.iter())
@@ -7508,7 +7604,7 @@ fn rewrite_nodes_scoped(
                 o.as_str() == scope || closures.get(o.as_str()).is_some_and(|c| c.contains(scope));
             let private_ok = match &e.target {
                 Some(crate::selector::Simple::Placeholder(n)) if n.starts_with('-') || n.starts_with('_') => {
-                    o.as_str() == scope
+                    private_scope_allows(o.as_str(), scope, private_scopes)
                 }
                 _ => true,
             };
@@ -7530,7 +7626,7 @@ fn rewrite_nodes_scoped(
         },
         order.has_import_clones,
     );
-    rewrite_with_scopes(nodes, &plan, scope, all, origins, closures, order);
+    rewrite_with_scopes(nodes, &plan, scope, all, origins, closures, private_scopes, order);
 }
 
 /// The walk shared by [`rewrite_nodes_scoped`]: rules use the current scope's
@@ -7590,6 +7686,7 @@ impl ExtendOrderCtx {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn rewrite_with_scopes(
     nodes: &mut Vec<OutNode>,
     plan: &crate::selector::ExtendPlan,
@@ -7597,16 +7694,17 @@ fn rewrite_with_scopes(
     all: &[crate::selector::Extension],
     origins: &[String],
     closures: &HashMap<String, crate::fxhash::FxHashSet<String>>,
+    private_scopes: &HashMap<String, Vec<String>>,
     order: &ExtendOrderCtx,
 ) {
     for node in nodes.iter_mut() {
         match node {
             OutNode::ModuleScope { key, nodes } => {
                 let key = key.clone();
-                rewrite_nodes_scoped(nodes, &key, all, origins, closures, order);
+                rewrite_nodes_scoped(nodes, &key, all, origins, closures, private_scopes, order);
             }
             OutNode::AtRule { name, body, .. } if !is_keyframes_name(name) => {
-                rewrite_with_scopes(body, plan, scope, all, origins, closures, order);
+                rewrite_with_scopes(body, plan, scope, all, origins, closures, private_scopes, order);
             }
             _ => {}
         }
