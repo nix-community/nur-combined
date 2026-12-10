@@ -34,7 +34,11 @@ categories = ["compilers", "web-programming"]
 # path (`format!("{file}::{module_path}{bench_name}")`, codspeed-divan-compat
 # `src/compat/uri.rs`), so relocating it would retire every URI and reset the
 # gate's regression history.
-exclude = ["/bench", "/benches", "/core", "/macros", "/spec", "/docs", "/.github", "/wasm", "/ffi", "/nix", "flake.nix", "flake.lock"]
+#
+# `/AGENTS.md` and `/CLAUDE.md` are instructions for coding agents working in
+# this repository; they describe the git tree, most of which is not in the
+# crate, so they are of no use to someone reading the published source.
+exclude = ["/bench", "/benches", "/core", "/macros", "/spec", "/docs", "/.github", "/wasm", "/ffi", "/nix", "flake.nix", "flake.lock", "/AGENTS.md", "/CLAUDE.md"]
 
 [lib]
 name = "sasso"
