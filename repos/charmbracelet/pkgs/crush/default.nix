@@ -9,34 +9,34 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    i686-linux = "0ii9ihrzpxvsm4kv1ijcxvz9hxl712jbzhrmwjchqb7hvdjkvrhq";
-    x86_64-linux = "1bg1y8wbs1dch56j9h98vqqbzylvwczvsk0fx0y22iz9ya47mbbf";
-    armv7l-linux = "0pby8rarhgci8afv118d2nzcgfl2acwrvczrsl25x73wkk954svg";
-    aarch64-linux = "1acjaa7gp0xmr3jqy9313snfaqdjrig33spcqmrzxrklydk2qwiw";
-    x86_64-darwin = "1fgx95v1xfrxfrm5s06mfhag5rlg9brrlh90qd34kvn703j6vmqs";
-    aarch64-darwin = "06l66375paxbc9lfjwncdc40lrjn3lv48vwc6dgkmsrxfwklp40f";
+    i686-linux = "1qn08y4pg0b59s51q7ldxhqzvg3i2pjqw3ywwamknb59wsv8b8rz";
+    x86_64-linux = "17mrmdfisymzhsv9i7f88fsk51qr4dsr8yycva2ns2h8grrmqjqg";
+    armv7l-linux = "0xag4l32v8znhwz5r47x3f79rbkn8n77bw5p62klbds708yn1mg6";
+    aarch64-linux = "0gmbz7phw5b7zh6jrqdd4l4c69i0zpppfc1vjmmbyikmkyvpb9az";
+    x86_64-darwin = "0zk2ng6gv6wbbwxw7rfxpqhd2a0avjip8hd5pygs1davrabfs04q";
+    aarch64-darwin = "1msing81wcb6plggfd7rh5y63a6xkpsfrm04699wkdk0d5wl11h2";
   };
 
   urlMap = {
-    i686-linux = "https://github.com/charmbracelet/crush/releases/download/v0.105.0/crush_0.105.0_Linux_i386.tar.gz";
-    x86_64-linux = "https://github.com/charmbracelet/crush/releases/download/v0.105.0/crush_0.105.0_Linux_x86_64.tar.gz";
-    armv7l-linux = "https://github.com/charmbracelet/crush/releases/download/v0.105.0/crush_0.105.0_Linux_armv7.tar.gz";
-    aarch64-linux = "https://github.com/charmbracelet/crush/releases/download/v0.105.0/crush_0.105.0_Linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/charmbracelet/crush/releases/download/v0.105.0/crush_0.105.0_Darwin_x86_64.tar.gz";
-    aarch64-darwin = "https://github.com/charmbracelet/crush/releases/download/v0.105.0/crush_0.105.0_Darwin_arm64.tar.gz";
+    i686-linux = "https://github.com/charmbracelet/crush/releases/download/v1.0.0/crush_1.0.0_Linux_i386.tar.gz";
+    x86_64-linux = "https://github.com/charmbracelet/crush/releases/download/v1.0.0/crush_1.0.0_Linux_x86_64.tar.gz";
+    armv7l-linux = "https://github.com/charmbracelet/crush/releases/download/v1.0.0/crush_1.0.0_Linux_armv7.tar.gz";
+    aarch64-linux = "https://github.com/charmbracelet/crush/releases/download/v1.0.0/crush_1.0.0_Linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/charmbracelet/crush/releases/download/v1.0.0/crush_1.0.0_Darwin_x86_64.tar.gz";
+    aarch64-darwin = "https://github.com/charmbracelet/crush/releases/download/v1.0.0/crush_1.0.0_Darwin_arm64.tar.gz";
   };
   sourceRootMap = {
-    i686-linux = "crush_0.105.0_Linux_i386";
-    x86_64-linux = "crush_0.105.0_Linux_x86_64";
-    armv7l-linux = "crush_0.105.0_Linux_armv7";
-    aarch64-linux = "crush_0.105.0_Linux_arm64";
-    x86_64-darwin = "crush_0.105.0_Darwin_x86_64";
-    aarch64-darwin = "crush_0.105.0_Darwin_arm64";
+    i686-linux = "crush_1.0.0_Linux_i386";
+    x86_64-linux = "crush_1.0.0_Linux_x86_64";
+    armv7l-linux = "crush_1.0.0_Linux_armv7";
+    aarch64-linux = "crush_1.0.0_Linux_arm64";
+    x86_64-darwin = "crush_1.0.0_Darwin_x86_64";
+    aarch64-darwin = "crush_1.0.0_Darwin_arm64";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "crush";
-  version = "0.105.0";
+  version = "1.0.0";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
