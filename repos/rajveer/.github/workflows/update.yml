@@ -1,7 +1,7 @@
 name: Update NixBox release
 on:
   schedule:
-    - cron: '23 * * * *'
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: write
