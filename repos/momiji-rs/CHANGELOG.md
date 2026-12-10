@@ -11,6 +11,15 @@ Conformance is tracked separately as a ratchet against the official
 
 ## [Unreleased]
 
+## [0.22.2] - 2026-12-10
+
+_Fixes private placeholder `@extend` inside modules loaded with `meta.load-css`._
+
+### Fixed
+
+- **`@extend` of private placeholders (`%-` / `%_`) inside `meta.load-css` and module-loading `@import` copies (#321, #322).**
+  Cloned subtrees now emit per-module copy scopes carrying each module's own privacy and `@media` context instead of flattening the subtree into one synthetic `{base}#copyN` scope. A module's own `@extend` of its private placeholder now resolves inside `meta.load-css` (and module-loading `@import`) rather than silently dropping the rule; base/child private placeholders stay isolated, direct callers match Dart Sass's splicing semantics without leaking to transitive `@use`rs, omitted target sites validate against combined copy `@media` contexts, and `eval_module` isolates enclosing `import_clone` and `@media` state.
+
 ## [0.22.1] - 2026-11-27
 
 _0.22.0's binaries, C ABI tarballs and npm packages. The code is 0.22.0's;
@@ -4445,7 +4454,8 @@ real-world SCSS byte-identically to dart-sass.
 - Distribution: CLI binary (prebuilt via cargo-dist), library crate, and a
   zero-dependency WebAssembly build published to npm as `@momiji-rs/sasso`.
 
-[Unreleased]: https://github.com/momiji-rs/sasso/compare/v0.22.1...HEAD
+[Unreleased]: https://github.com/momiji-rs/sasso/compare/v0.22.2...HEAD
+[0.22.2]: https://github.com/momiji-rs/sasso/compare/v0.22.1...v0.22.2
 [0.22.1]: https://github.com/momiji-rs/sasso/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/momiji-rs/sasso/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/momiji-rs/sasso/compare/v0.20.0...v0.21.0
