@@ -4524,7 +4524,7 @@ index 000000000000..764656697ad1
 +      auto pref = StaticPrefs::zoom_stealth_gfx_feature_status();
 +      declaration = *pref;
 +    }
-+    auto table = MakeUnique<StealthGfxFeatureTable>();
++    auto table = std::make_unique<StealthGfxFeatureTable>();
 +    nsAutoCString error;
 +    if (!StealthParseGfxFeatureStatus(declaration, *table, error)) {
 +      StealthRefuse(
