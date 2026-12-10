@@ -46,7 +46,14 @@ let
       };
     }
   );
-  nvfConfig = inputs.nvf.lib.neovimConfiguration {
+  # `inputs.nvf` is the *evaluated* nvf flake: forcing it needs an
+  # eval-time fetch of the pin, which NUR's restricted evaluation forbids
+  # whenever the pin isn't in the evaluator's store (issue #672). NUR gets
+  # an empty input set (see default.nix), so `or` selects the `throw`
+  # without forcing anything -- and `throw` is the one error class
+  # `tryEval` catches, so the package is omitted instead of failing eval.
+  nvfLib = (inputs.nvf or (throw "toyvo-neovim requires the nvf flake input")).lib;
+  nvfConfig = nvfLib.neovimConfiguration {
     pkgs = nightlyPkgs;
     modules = [
       {

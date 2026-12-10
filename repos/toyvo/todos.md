@@ -171,6 +171,24 @@ Config complete 2026-11-21 (design `docs/superpowers/specs/2026-11-21-framework-
 - [x] Qwen4-35B-A3B day-1 eval on framework (2026-12-05, GGUF in `~/models/`, source-built llama.cpp v1.1.1 in `~/llama.cpp-v1.1.1/build/bin`): model is really 56B params MoE (256 experts, 8 active, ~3B active, 1M ctx, hybrid linear+sparse attn), so Q4_K_M is 37GB — only IQ2_XS (22GB file, 21.96GiB) fits full offload in 20GB VRAM (Vulkan UMA spill handles it). Stock nixpkgs 1.1.0 FAILS (`unknown pre-tokenizer type: 'qwen4'`); v1.1.1 (PR #33626) required — nixpkgs bump PR #597429 merged 2026-12-04, channel lag only. Bench (Vulkan, full offload): pp512 1131, tg128 72.6 — fastest on this box by far (2.4x the Minis). Server mode on :9932 works (391 correct, ~69 t/s). Quality: IQ2 price is real (bartowski PPL 8.46 vs 7.5, KLD 0.40) — fine for eval, not for keeps. Next: once nixos-unstable channel picks up 1.1.1, bump router package + add Qwen4 fetch (IQ2_XS now, MTP draft `mtp-Qwen4-35B-A3B-Q4_0.gguf` from ggml-org for speculative decoding later); Q4 needs partial offload or stays skipped.
 - [ ] Deploy: `nixos-rebuild switch --flake .#framework` (or `deploy .#framework`). Zero-download shortcut first: `sudo mv ~/models/Inkling-2-Mini-UD-IQ4_XS.gguf ~/models/Caveling-2-Mini-Q4_K_M.gguf /var/lib/llama-models/ && sudo chown llama:llama /var/lib/llama-models/*.gguf` (fetch unit skips present files), then `curl http://10.1.0.17:9931/models` should list both Minis and no Qwen. NOTE: `~/models/` holds 32GB (disk 96% full) — the mv also fixes that.
 
-## NUR eval safety (lesson from issue #672, 2026-12-08)
+## NUR eval safety (issue #672, 2026-12-08/09)
 
-`builtins.tryEval` (Nix 2.35) does NOT catch: missing-required-argument errors (`callPackageWith` uses `abort` for those), `abort` itself, or eval-time `fetchTarball` denials in restricted mode — all propagate straight through `safePred`/`safeSet` in `default.nix` and fail the whole repo eval. So a package must never (a) require an arg that plain nixpkgs lacks (a `? throw` default keeps it catchable so the package is omitted; a bare required arg aborts), nor (b) force another tack pin at eval time (e.g. `inputs.rust-overlay...` — the tarball may be absent from the evaluator's store; `inputs.<pin> or fetchFromGitHub` for `src` is the accepted pattern, same as odysseus). Applied to irori in `pkgs/irori/derivation.nix`: strict `rust-bin` (pinned 1.95 toolchain, no stable fallback per owner), omitted from NUR output where the overlay is absent; flake hosts unaffected.
+`builtins.tryEval` (Nix 2.35) catches only `throw` — not `abort`, missing
+arguments, missing attributes, or eval-time `fetchTarball` denials in
+restricted mode, all of which abort the whole repo eval straight through
+`safePred`/`safeSet` in `default.nix`. And any forced tack pin that isn't
+already in the evaluator's store fails restricted eval, so every
+`tack update` bump used to break NUR eval for packages forcing
+`inputs.<pin>` (rust-overlay via irori, then nvf via toyvo-neovim — each
+failure masking the next in attribute order).
+
+Fix is structural in `default.nix`: NUR is the only caller that passes
+`pkgs` without `inputs`, so that shape gets a neutered input set (`{}`).
+Packages using `inputs.<pin> or fallback` (odysseus, irori src) then take
+their build-time fallback without forcing anything; packages needing an
+evaluated flake lib select `(inputs.<pin> or (throw ...))`, so NUR omits
+them via catchable `throw` while flake builds use the real thing.
+Single-source rule going forward: NUR-reachable eval must never force a
+tack pin — sources via fixed-output derivations, flake libs via
+`or throw`. Strict `rust-bin` for irori stands (flake builds pin 1.95;
+NUR omits); local `nix-build -f .` still gets full tack.

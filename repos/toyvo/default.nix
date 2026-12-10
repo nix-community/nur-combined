@@ -8,23 +8,48 @@
 #     nix-build -A mypackage
 
 {
-  pkgs ? import <nixpkgs> { },
-  inputs ? (import ./.tack) { },
+  pkgs ? null,
+  inputs ? null,
 }:
 let
-  inherit (pkgs) lib;
+  # NUR evaluates this file as `import ./default.nix { pkgs = ...; }`
+  # (its evalRepo only ever passes `pkgs`); the flake passes both `pkgs`
+  # and `inputs`, and plain `nix-build -f .` passes neither and falls back
+  # to the defaults below. So "pkgs given, inputs omitted" reliably means
+  # NUR -- and only NUR gets the neutered input set.
+  isNUR = pkgs != null && inputs == null;
+  pkgs' = if pkgs == null then import <nixpkgs> { } else pkgs;
+  # In NUR's restricted evaluation, forcing any tack pin that isn't already
+  # in the evaluator's store aborts the whole evaluation with "access to
+  # URI ... is forbidden in restricted mode" -- and `builtins.tryEval`
+  # cannot catch it (nor `abort`, missing arguments, or missing attributes;
+  # only `throw` is catchable). Every `tack update` bump makes that pin
+  # cold, so any package forcing `inputs.<pin>` at eval time breaks NUR eval
+  # (issue #672: rust-overlay, then nvf). NUR therefore gets an empty input
+  # set: packages using the `inputs.<pin> or fallback` pattern automatically
+  # take their build-time fallback (fixed-output derivations, fetched at
+  # build time), and packages needing an evaluated flake lib (e.g. nvf)
+  # omit themselves via `throw`, which `tryEval` does catch.
+  inputs' =
+    if isNUR then
+      { }
+    else if inputs == null then
+      (import ./.tack) { }
+    else
+      inputs;
+  inherit (pkgs') lib;
   ourLib = import ./lib {
-    inherit (pkgs) lib;
-    inherit inputs;
+    inherit (pkgs') lib;
+    inputs = inputs';
   }; # functions
-  lib' = pkgs.lib.recursiveUpdate pkgs.lib ourLib; # functions
+  lib' = pkgs'.lib.recursiveUpdate pkgs'.lib ourLib; # functions
   # nixpkgs lib extended with repo maintainers, so packages can use
   # `with lib.maintainers; [ toyvo ];`
   callPackage =
     ep:
-    pkgs.newScope { lib = lib'; } ep {
+    pkgs'.newScope { lib = lib'; } ep {
       lib = lib';
-      inherit inputs;
+      inputs = inputs';
     };
   # NUR evaluation (`nix-env -f .`, `ci.nix`) runs against several nixpkgs
   # channels (nixpkgs-unstable, nixos-unstable, nixos-26.11, ...). A package
@@ -46,7 +71,7 @@ let
     _: v:
     let
       result = builtins.tryEval (
-        lib.isDerivation v && ourLib.forSystem pkgs.stdenv.hostPlatform.system v
+        lib.isDerivation v && ourLib.forSystem pkgs'.stdenv.hostPlatform.system v
       );
     in
     result.success && result.value;
