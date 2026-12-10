@@ -8,17 +8,53 @@
 # Packages
 
 - [auditok](./pkgs/auditok/): An audio/acoustic activity detection and audio segmentation tool.
+- [bip39](./pkgs/bip39/): Generate BIP-0039 mnemonic phrases. **(Written by me)**
+- [bop](./pkgs/bop/): Friendly modules for Pure Data vanilla, suited to embedded, distributed and
+  miscellaneous digital musical applications.
+- [cursor](./pkgs/cursor/): AI-first code editor built on VS Code (unfree).
 - [ffsubsync](./pkgs/ffsubsync/): Automagically synchronize subtitles with video.
+- [musescore](./pkgs/musescore/): Free and open-source music notation software for creating,
+  playing and printing sheet music (packaged from the upstream AppImage).
 - [my-bookmarks-pl](./pkgs/my-bookmarks-pl/): Simple script to manage bookmarks in a text file and
   display them using rofi. **(Written by me)**
 - [neocities-deploy](./pkgs/neocities-deploy/): CLI tool for deploying your Neocities site.
   **(Written by me)**
+- [pd-midifile](./pkgs/pd-midifile/): Read and write MIDI files (.mid) with Pd.
+- [pd-vstplugin](./pkgs/pd-vstplugin/): Pd external to load VST2 and VST3 plugins.
 - [pysubs2](./pkgs/pysubs2/): A Python library for editing subtitle files.
-- [subtitlecomposer](./pkgs/subtitlecomposer/): An open source text-based subtitle editor
-  (from the KDE community) *This package has already been merged into* `nixpkgs`,
-  *but I’m keeping it here because it is not in the stable channel yet.*
 
 # Modules
+
+The modules are exported through the flake as `modules.nixos.<name>` and
+`modules.homeManager.<name>`.
+
+## NixOS modules
+
+- [adblock](./modules/adblock.nix) (`networking.adblock`): Blocks hosts using
+  [StevenBlack's hosts](https://github.com/StevenBlack/hosts) lists. Choose any mix of the `ads`,
+  `fakenews`, `gambling`, `porn` and `social` recipes, allow-list hosts you need, and write the
+  entries to `/etc/hosts` and/or the `unbound` config.
+- [autossh-tunnels](./modules/autossh-tunnels.nix) (`services.autosshTunnels`): Keeps persistent
+  SSH sessions alive with `autossh` (on top of `services.autossh`), each one carrying a set of
+  local (`-L`) or reverse (`-R`) port forwards, run as a dedicated user in sandboxed systemd
+  services.
+- [bindMounts](./modules/bind-mounts.nix) (`systemd.bindMounts`): Declares bind mounts as systemd
+  mount units from a simple `{ "/where" = "/what"; }` attribute set.
+- [google-authenticator-singlesecret](./modules/google-authenticator-singlesecret/): Two-factor
+  authentication for `su`/`sudo` with a single root-protected TOTP secret (see below).
+- [issue](./modules/issue.nix) (`console.issue`): Generates a colorful `/etc/issue` that shows the
+  IP addresses of chosen network interfaces. It reads defaults from `config.hostConfig` and
+  `config.scheme`, which are defined in my own configuration, so set `netIfaces` and `colors`
+  explicitly if you use it.
+- [upnp](./modules/upnp.nix) (`networking.upnp`): Forwards TCP/UDP ports on your router via UPnP
+  (`miniupnpc`), with a per-interface systemd service refreshed on a timer, plus nftables rules
+  that let SSDP discovery replies through the firewall.
+
+## Home Manager modules
+
+- [firefox-handlers](./modules/firefox-handlers.nix) (`programs.firefox.handlers`): Writes
+  Firefox's `handlers.json` declaratively, mapping MIME types and URL schemes to actions and
+  helper applications.
 
 ## google-authenticator-singlesecret
 

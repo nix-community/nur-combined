@@ -231,7 +231,7 @@ in
       };
     };
   };
-  config = {
+  config = mkIf cfg.enable {
     environment.etc.issue = {
       text = lib.mkForce issueText;
       mode = "0444";

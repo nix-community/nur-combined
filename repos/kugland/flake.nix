@@ -29,8 +29,6 @@
           ...
         }:
         {
-          # `puredata-with-plugins` is a function (as in nixpkgs), not a derivation,
-          # so it cannot be a flake `packages` output; keep only the derivations here.
           packages = lib.filterAttrs (_: lib.isDerivation) (import ./. { inherit pkgs system; });
         };
     };

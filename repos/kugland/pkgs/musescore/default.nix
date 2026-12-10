@@ -6,15 +6,15 @@
 }:
 let
   sources = {
-    x86_64.url = "https://github.com/musescore/MuseScore/releases/download/v4.7.5/MuseScore-Studio-4.7.5.260831071-x86_64.AppImage";
-    x86_64.hash = "sha256-oxstotvMIZG8yYvre+XBXy9Re+2zRE3vlv4wiLdNOh4=";
-    aarch64.url = "https://github.com/musescore/MuseScore/releases/download/v4.7.5/MuseScore-Studio-4.7.5.260831071-aarch64.AppImage";
-    aarch64.hash = "sha256-A08CV/0h7Wt9SGNxTb+Ol8yG1FS+t5qqhFpa3j/5njY=";
+    x86_64.url = "https://github.com/musescore/MuseScore/releases/download/v4.7.8/MuseScore-Studio-4.7.8.261202124-x86_64.AppImage";
+    x86_64.hash = "sha256-r9RL1JFyJbbsbnAw7S6QhSUKxfM+X/YX1/nNq3tNWXk=";
+    aarch64.url = "https://github.com/musescore/MuseScore/releases/download/v4.7.8/MuseScore-Studio-4.7.8.261202124-aarch64.AppImage";
+    aarch64.hash = "sha256-OEsC8WFH6x3N9/df1B9tvuj6qhzXqg0rnjluG2sgTro=";
   };
 in
 appimageTools.wrapType2 {
   pname = "musescore";
-  version = "4.7.5.260831071";
+  version = "4.7.8.261202124";
   src = fetchurl (
     if stdenv.hostPlatform.isx86_64 then
       sources.x86_64
