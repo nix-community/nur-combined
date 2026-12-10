@@ -76,6 +76,53 @@ jobs:
             exit 1
           fi
 
+  # ── Build & verify wasm modules once on Ubuntu ─────────────────────────
+  # The four .wasm binaries are architecture-independent, so building them once
+  # on ubuntu-latest and sharing via artifact avoids 5x redundant builds and
+  # eliminates `brew install binaryen` on macos-15-intel (Homebrew dropped Intel
+  # x86_64 macOS bottles in 2026-09, turning that step into a ~35-minute
+  # cmake + binaryen source build observed on npm-v0.22.2 on 2026-12-10). Every
+  # native leg also tests against the exact .wasm binaries shipped in `sasso`.
+  build-wasm:
+    name: build wasm modules
+    needs: version-match
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasm
+          # build.sh builds the size and speed variants in isolated target
+          # dirs (so switching opt-level can't reuse a stale artifact).
+          cache-directories: |
+            wasm/target-size
+            wasm/target-speed
+      - name: install binaryen (wasm-opt)
+        run: sudo apt-get update && sudo apt-get install -y binaryen
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: build wasm modules
+        run: bash wasm/build.sh
+      - name: verify wasm modules
+        run: node wasm/test.mjs
+      - name: upload wasm modules
+        uses: actions/upload-artifact@v7
+        with:
+          name: wasm-modules
+          path: |
+            wasm/npm/sasso.wasm
+            wasm/npm/sasso.speed.wasm
+            wasm/npm/sasso.async.wasm
+            wasm/npm/sasso.speed.async.wasm
+          if-no-files-found: error
+          overwrite: true
+
   # ── Native platform packages (sasso-native-<target>) ─────────────────────
   # One leg per prebuilt target; each publishes its own package at the tag's
   # version. `sasso/native` (wasm/npm/native.mjs) resolves these at runtime,
@@ -84,7 +131,7 @@ jobs:
   # npmjs.com trusted-publisher entry pointing at THIS workflow file.
   publish-native:
     name: native ${{ matrix.target }}
-    needs: version-match
+    needs: build-wasm
     runs-on: ${{ matrix.runner }}
     permissions:
       id-token: write # npm provenance
@@ -114,14 +161,15 @@ jobs:
           package-manager-cache: false # never cache in release builds (npm OIDC)
       - name: build native addon
         run: bash napi/build.sh
+      - name: download wasm reference modules
+        uses: actions/download-artifact@v8
+        with:
+          name: wasm-modules
+          path: wasm/npm
       - name: parity + behavior tests against the wasm reference
         # The napi suite asserts byte-identical output vs the wasm engine, so
-        # build the wasm modules first — a platform binary never ships untested.
-        run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y binaryen; else brew install binaryen; fi
-          rustup target add wasm32-unknown-unknown
-          bash wasm/build.sh
-          node napi/test.mjs
+        # test against the exact shared wasm modules before shipping.
+        run: node napi/test.mjs
       - name: fetch the release binary
         # The package carries the `sasso` binary beside the addon, for
         # `sasso/binary` (#272), and it is the GitHub release's own, byte for
@@ -175,36 +223,33 @@ jobs:
           fi
 
   publish-wasm:
-    name: build + npm publish
+    name: stage + npm publish
     # The main package's optionalDependencies must reference platform packages
     # that already exist on the registry.
-    needs: publish-native
+    needs: [build-wasm, publish-native]
     runs-on: ubuntu-latest
     permissions:
       id-token: write # npm provenance
       contents: read
     steps:
       - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: wasm
-          # build.sh builds the size and speed variants in isolated target
-          # dirs (so switching opt-level can't reuse a stale artifact).
-          cache-directories: |
-            wasm/target-size
-            wasm/target-speed
-      - name: install binaryen (wasm-opt)
-        run: sudo apt-get update && sudo apt-get install -y binaryen
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false # never cache in release builds (npm OIDC)
-      - name: build wasm module
-        run: bash wasm/build.sh
+      - name: download wasm modules
+        uses: actions/download-artifact@v8
+        with:
+          name: wasm-modules
+          path: wasm/npm
+      - name: verify all wasm modules present
+        run: |
+          set -euo pipefail
+          for f in sasso.wasm sasso.speed.wasm sasso.async.wasm sasso.speed.async.wasm; do
+            test -s "wasm/npm/$f" || { echo "::error::missing or empty wasm/npm/$f"; exit 1; }
+          done
+          ls -lh wasm/npm/*.wasm
       - name: stage license files
         run: cp LICENSE-APACHE LICENSE-MIT wasm/npm/
       - name: sync version to the release tag
