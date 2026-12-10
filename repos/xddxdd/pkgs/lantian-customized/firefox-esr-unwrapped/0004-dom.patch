@@ -10851,7 +10851,7 @@ new file mode 100644
 index 000000000000..122467bc0632
 --- /dev/null
 +++ b/dom/media/webrtc/transport/nr_stealth_network.cpp
-@@ -0,0 +1,491 @@
+@@ -0,0 +1,506 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -10888,6 +10888,9 @@ index 000000000000..122467bc0632
 +// clang-format on
 +
 +#include "nricectx.h"
++
++#include "mozilla/net/WebrtcProxyConfig.h"
++#include "nsISocketTransport.h"
 +
 +namespace {
 +
@@ -11198,6 +11201,18 @@ index 000000000000..122467bc0632
 +  MOZ_LOG(sLog, LogLevel::Debug, ("StealthTcpBindAddress: wildcard of the family of %s, port 0 (nICEr proposed %u)",
 +                                  aDeclaredAddress, static_cast<unsigned>(aNicerPort)));
 +  return true;
++}
++
++void mozilla::StealthTcpNameContext(nsISocketTransport* aTransport, const net::WebrtcProxyConfig* aConfig) {
++  if (aTransport && aConfig) {
++    (void)aTransport->SetOriginAttributes(aConfig->loadInfoArgs().originAttributes());
++  }
++}
++
++bool mozilla::StealthTcpSocketBorn(nsISocketTransport* aTransport, const net::WebrtcProxyConfig* aConfig,
++                                   const char* aDeclaredAddress, uint16_t aNicerPort, PRNetAddr* aOut) {
++  StealthTcpNameContext(aTransport, aConfig);
++  return StealthTcpBindAddress(aDeclaredAddress, aNicerPort, aOut);
 +}
 +
 +int nr_stealth_own_peer_to_kernel(const nr_transport_addr* aSelf, const mozilla::StealthOwnPorts& aOwn,
