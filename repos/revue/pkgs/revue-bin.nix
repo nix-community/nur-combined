@@ -30,11 +30,11 @@ let
   sources = {
     x86_64-linux = {
       arch = "x86_64";
-      sha256 = "fefb4a9135dca8ffec7c408dc3aa1c8a79f4e6a39dbcbb7341c64fdcb3fcc67d";
+      sha256 = "86f4a582c5577956df63c2cfdf8776236cfc1adf8302bddf314c610f6745095b";
     };
     aarch64-linux = {
       arch = "aarch64";
-      sha256 = "d669e57da888faf0305d51822eeb4d89fbf097174568d8ad0d8a5e61f713350d";
+      sha256 = "fc18f4dc719bec4be42be21f0561c9b85beaf91703a6e636dcf0423035d23088";
     };
   };
   source =
@@ -58,7 +58,7 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "revue-bin";
-  version = "0.48.0";
+  version = "0.49.0";
   src = fetchurl {
     url = "https://forgejo.cleangame.dev/cleangamedev/revue/releases/download/v${version}/revue-v${version}-linux-${source.arch}.tar.gz";
     inherit (source) sha256;
