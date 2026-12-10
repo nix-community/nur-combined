@@ -6291,6 +6291,19 @@ index 470129615572..49b06dac5d55 100644
  
  SOURCES += [
      "MurmurHash3.cpp",
+diff --git a/dom/canvas/nsICanvasRenderingContextInternal.h b/dom/canvas/nsICanvasRenderingContextInternal.h
+index 7e8309e64246b15ee2b4ec9f20372c7b2d2e8e4a..6885122d9867265d9a5251d3e1448fed34967c73 100644
+--- a/dom/canvas/nsICanvasRenderingContextInternal.h
++++ b/dom/canvas/nsICanvasRenderingContextInternal.h
+@@ -132,6 +132,7 @@
+   // if one is returned.
+   virtual already_AddRefed<mozilla::gfx::SourceSurface> GetSurfaceSnapshot(
+       gfxAlphaType* out_alphaType = nullptr) = 0;
++  already_AddRefed<mozilla::gfx::SourceSurface> StealthGetSurfaceSnapshot();  // STEALTH-HOOK(fingerprint/canvas/noise-projection)
+ 
+   // Like GetSurfaceSnapshot, but will attempt to optimize the snapshot for the
+   // provided DrawTarget, which may be nullptr. By default, this will defer to
+
 diff --git a/dom/events/EventStateManager.cpp b/dom/events/EventStateManager.cpp
 index a0993fa76e4d..16a42db479f0 100644
 --- a/dom/events/EventStateManager.cpp
