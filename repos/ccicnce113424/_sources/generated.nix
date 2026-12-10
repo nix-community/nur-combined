@@ -197,15 +197,15 @@
   };
   nix-auth = {
     pname = "nix-auth";
-    version = "f9bd1601e10c81d07c6cf408cfe751daebb6b7c3";
+    version = "513ab79b007a8ac472eb3a5dd3aac007b2856fd1";
     src = fetchFromGitHub {
       owner = "numtide";
       repo = "nix-auth";
-      rev = "f9bd1601e10c81d07c6cf408cfe751daebb6b7c3";
+      rev = "513ab79b007a8ac472eb3a5dd3aac007b2856fd1";
       fetchSubmodules = false;
-      sha256 = "sha256-WGfbb0gBBUB20WTNmXKU6ECi/7683OpKOPq58+gR7h8=";
+      sha256 = "sha256-jXcpyvlN4uhz3dBI0O1SrxqjUyaQ9MBSJ0x60fSvR5s=";
     };
-    date = "2026-12-08";
+    date = "2026-12-09";
   };
   ntfsprogs-plus = {
     pname = "ntfsprogs-plus";
@@ -269,17 +269,17 @@
   };
   pipewire-bluez5-lhdc-git = {
     pname = "pipewire-bluez5-lhdc-git";
-    version = "603cb961f1ea831903fbcb58eb1f36fc60cc277e";
+    version = "ef6070c614000cafe241cacae70a67fb206af1a1";
     src = fetchgit {
       url = "https://gitlab.freedesktop.org/pipewire/pipewire.git";
-      rev = "603cb961f1ea831903fbcb58eb1f36fc60cc277e";
+      rev = "ef6070c614000cafe241cacae70a67fb206af1a1";
       fetchSubmodules = false;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-rhF6N6y3o1StfmgO3M1uOWPEU4EhL85RP9ZL/oDUd3k=";
+      sha256 = "sha256-CfGY4a29+jWhlokpGGeFcApqk6bBNpRdDHGx7wQw7Ck=";
     };
-    date = "2026-12-08";
+    date = "2026-12-10";
   };
   pixes = {
     pname = "pixes";
@@ -340,21 +340,21 @@
   };
   reboot-to-windows = {
     pname = "reboot-to-windows";
-    version = "f03960863a94bc082f02e265b6fed0da0ceb07c8";
+    version = "03d613cbdb5ced25678ad9805edc4b2ce25d62b8";
     src = fetchFromGitHub {
       owner = "ccicnce113424";
       repo = "reboot-to-windows";
-      rev = "f03960863a94bc082f02e265b6fed0da0ceb07c8";
+      rev = "03d613cbdb5ced25678ad9805edc4b2ce25d62b8";
       fetchSubmodules = false;
-      sha256 = "sha256-EBQQKky+PJWxg3E1nkyLVc2I1/PVa48+Bphu13KkIWk=";
+      sha256 = "sha256-du1AjzedQQJSYSWbljEmGoSbYHKHA6LqPtfbNQ+DwZQ=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-EBQQKky+PJWxg3E1nkyLVc2I1_PVa48+Bphu13KkIWk=/Cargo.lock";
+      lockFile = ./. + "/sha256-du1AjzedQQJSYSWbljEmGoSbYHKHA6LqPtfbNQ+DwZQ=/Cargo.lock";
       outputHashes = {
         
       };
     };
-    date = "2026-12-08";
+    date = "2026-12-09";
   };
   splayer-kde-bar-lyc = {
     pname = "splayer-kde-bar-lyc";
