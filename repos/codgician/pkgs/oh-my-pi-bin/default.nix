@@ -13,7 +13,7 @@
 }:
 
 let
-  version = "19.4.8";
+  version = "19.4.9";
 
   # Upstream's darwin release CI builds `pi_natives.<platform>.node` on a
   # Homebrew host, so the embedded addon hardcodes an absolute Homebrew install
@@ -40,19 +40,19 @@ let
   sources = {
     x86_64-linux = {
       url = "${baseUrl}/omp-linux-x64";
-      hash = "sha256-sef27xYP+Nsnleo0CGpPFHkJuqfcV3UoRe3TpSdrhjE=";
+      hash = "sha256-x1Yg5HM/tdScstBpDFB1jCWUvOZObDBgS3rcPpy1wVY=";
     };
     aarch64-linux = {
       url = "${baseUrl}/omp-linux-arm64";
-      hash = "sha256-0SjEABWJd6ZalfneSPhS/9hePXWtlqOqQskaz0s8DH0=";
+      hash = "sha256-On6XDk4ljPnPLo4NzvdVGqG9p4Uly9vWsEYA3IWXryo=";
     };
     x86_64-darwin = {
       url = "${baseUrl}/omp-darwin-x64";
-      hash = "sha256-WJyNpBrS+7KMlDUi5m721MDeWuV/uaP+PpH+ONhbo5E=";
+      hash = "sha256-UtKy5tZ4OrLmj4KQaLR+pgxCjBe9VRxpjqOuZ5JNX4I=";
     };
     aarch64-darwin = {
       url = "${baseUrl}/omp-darwin-arm64";
-      hash = "sha256-cG87dzAq2tMdrh6oZYGSeqXo6JquRb/2oDBrgk0Ulg8=";
+      hash = "sha256-7RQcECEkINVLVkjbiqZGTG5FeEvo53PKzi9ttimaJoI=";
     };
   };
 in
