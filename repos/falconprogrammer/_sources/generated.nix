@@ -78,14 +78,14 @@
   };
   xgen = {
     pname = "xgen";
-    version = "172e5562e79c4d80449c65ed2b14c966af25f9a8";
+    version = "c46e53822a572044333cc51d37380fe187be84e2";
     src = fetchFromGitHub {
       owner = "xuri";
       repo = "xgen";
-      rev = "172e5562e79c4d80449c65ed2b14c966af25f9a8";
+      rev = "c46e53822a572044333cc51d37380fe187be84e2";
       fetchSubmodules = false;
-      sha256 = "sha256-mld5Mx/QaSSHHYhyud+NneBHghx6ONFdj5jm5NNWfPw=";
+      sha256 = "sha256-bcVmGvsR/o+/YomQT/Bbw8KWzRo/lZIUpd1eUI/B/Lk=";
     };
-    date = "2026-10-30";
+    date = "2026-12-05";
   };
 }

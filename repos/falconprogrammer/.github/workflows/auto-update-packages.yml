@@ -183,7 +183,7 @@ jobs:
       - name: Commit successful build to the default branch
         if: steps.should_run.outputs.run == 'true' && steps.update_sources.outputs.update_available == 'true' && steps.test_build.outputs.build_success == 'true'
         run: |
-          git add _sources
+          git add _sources pkgs
           git commit -m "chore: update ${{ matrix.package.name }} v${{ steps.update_sources.outputs.current_version }} → v${{ steps.update_sources.outputs.latest_version }}"
           git push origin "HEAD:${{ github.event.repository.default_branch }}"
 
