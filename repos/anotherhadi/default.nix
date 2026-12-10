@@ -1,5 +1,6 @@
 {pkgs ? import <nixpkgs> {}}: {
   cheatmd = pkgs.callPackage ./pkgs/cheatmd {};
+  cvss-tui = pkgs.callPackage ./pkgs/cvss-tui {};
   default-creds-tui = pkgs.callPackage ./pkgs/default-creds-tui {};
   github-recon = pkgs.callPackage ./pkgs/github-recon {};
   gravatar-recon = pkgs.callPackage ./pkgs/gravatar-recon {};
