@@ -631,7 +631,7 @@ new file mode 100644
 index 000000000000..35c53f3eca4c
 --- /dev/null
 +++ b/dom/base/StealthJugglerInput.h
-@@ -0,0 +1,475 @@
+@@ -0,0 +1,474 @@
 +/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -1083,8 +1083,9 @@ index 000000000000..35c53f3eca4c
 +  // The end point is set first, as retail sets it, and it is not the same
 +  // point for the two:
 +  // - a drop: the SCREEN point of the cursor (nsNativeDragTarget::Drop,
-+  //   ::GetMessagePos then SetDragEndPoint, then EndDragSession), here the
-+  //   declared screen point of the drop (StealthDropEndPoint);
++  //   ::GetMessagePos then SetDragEndPoint, then EndDragSession): the point of
++  //   the widget plus its offset on the screen, which the declared screen
++  //   starts at 0,0 (StealthDeclaredScreenDeviceRect);
 +  // - no drop (the release found no drop target, or Escape): the drag loop of
 +  //   the source ends the session with the cursor's position converted to the
 +  //   client coordinates of the source window (nsDragService.cpp,
@@ -1095,9 +1096,7 @@ index 000000000000..35c53f3eca4c
 +            dragService->GetCurrentSession(widget)) {
 +      mozilla::LayoutDeviceIntPoint end = widgetPoint;
 +      if (step.mEnd == mozilla::StealthDragEnd::Screen) {
-+        RefPtr<mozilla::dom::WindowContext> sourceTop =
-+            session->GetSourceTopWindowContext();
-+        end = mozilla::dom::StealthDropEndPoint(sourceTop, widgetPoint);
++        end = widgetPoint + widget->WidgetToScreenOffset();
 +      }
 +      session->SetDragEndPoint(end.x.value, end.y.value);
 +      session->EndDragSession(true, event.mModifiers);
@@ -1107,6 +1106,7 @@ index 000000000000..35c53f3eca4c
 +}
 +
 +#endif  // StealthJugglerInput_h
+
 diff --git a/dom/base/StealthJugglerRollup.h b/dom/base/StealthJugglerRollup.h
 new file mode 100644
 index 000000000000..7ba206ed9a2a
