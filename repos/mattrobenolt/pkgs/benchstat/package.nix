@@ -6,18 +6,18 @@
 
 buildGoModule {
   pname = "benchstat";
-  version = "unstable-2026-12-08";
+  version = "unstable-2026-12-09";
 
   src = fetchFromGitHub {
     owner = "golang";
     repo = "perf";
-    rev = "96dec0409c4f16b8e0de81a3e6d909626e7b95b4";
-    hash = "sha256-lsiHQC1qD/RNbBdo5ktVj0UoOaqqgWRgBf3KZYg9vI0=";
+    rev = "331cfee220ce54d788076ce2dacde2fcfb53519a";
+    hash = "sha256-J3q3c7/4euHzsuOUcVCDtRl7HaE8CkRxLyx5APCCFZ4=";
   };
 
   subPackages = [ "cmd/benchstat" ];
 
-  vendorHash = "sha256-/sjpuTcXOpehZAjoRYkNQr1GEmaM+CvDzfYirIAgzD8=";
+  vendorHash = "sha256-3sBprIwhIq9hnEWfqcSgPeOAhvH3yV5NG3pE83LW2c8=";
 
   meta = with lib; {
     description = "Compute and compare statistics about benchmark results";
