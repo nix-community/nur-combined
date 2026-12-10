@@ -24,9 +24,9 @@ Nix package definition for `xgen`, a Go code generation tool, built via `buildGo
 | `pname` | `xgen` |
 | `version` | `0-unstable-<commit date>` |
 | `rev`, `hash` | `_sources/generated.nix` (entry `xgen`, defined in `nvfetcher.toml`) |
-| `vendorHash` | `sha256-LYzCWLKGElGYiPm8U2hKdJfv3Q4tXrwXr6I+8dlIoMc=` |
+| `vendorHash` | `sha256-LYzCWLKGElGYiPm8U2hKdJfv3Q4tXrwXr6I+8dlIoMc=`, rewritten by `auto-update-packages.yml` |
 | `ldflags` | `["-s" "-w"]` |
 
 ## File Relationships
 
-`default.nix` follows same pattern as sibling packages (`pkgs/cco/`, `pkgs/spec-kit/`, etc.) — single-file derivation, exposed via [overlay.nix](../../overlay.nix) and tested in [ci.nix](../../ci.nix). `vendorHash` is set by hand and must change when upstream `go.sum` changes.
+`default.nix` follows same pattern as sibling packages (`pkgs/cco/`, `pkgs/spec-kit/`, etc.) — single-file derivation, exposed via [overlay.nix](../../overlay.nix) and tested in [ci.nix](../../ci.nix). `vendorHash` must change when upstream `go.sum` changes, and `auto-update-packages.yml` rewrites it after each source update.

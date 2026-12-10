@@ -111,6 +111,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Update ${{ matrix.package.name }} vendorHash
+        if: steps.should_run.outputs.run == 'true' && steps.update_sources.outputs.update_available == 'true'
+        run: |
+          if ! grep -q "vendorHash" "pkgs/${{ matrix.package.name }}/default.nix"; then
+            echo "${{ matrix.package.name }} has no vendorHash"
+            exit 0
+          fi
+
+          # The test build reports a package that still fails to build after this step
+          if ! nix shell nixpkgs#nix-update --command nix-update --flake --version=skip --no-src ${{ matrix.package.attr }}; then
+            echo "::warning::nix-update could not recompute the vendorHash of ${{ matrix.package.name }}"
+          fi
+
       - name: Test build
         if: steps.should_run.outputs.run == 'true' && steps.update_sources.outputs.update_available == 'true'
         id: test_build
