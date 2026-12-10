@@ -2,11 +2,11 @@
 
 {
   # Synthetic branch version for nix-update; the actual Delta version comes from releases.json at rev.
-  version = "0.28.4-unstable-2026-12-07";
+  version = "0.28.4-unstable-2026-12-09";
   src = fetchFromGitHub {
     owner = "zed-industries";
     repo = "delta-nix";
-    rev = "6654b01abd6a461bef1901719d62bc546132004b";
-    hash = "sha256-hiqQPso2/JxdpQ/dfhJiUj/RncJ5IREXA1w3QcF4d9k=";
+    rev = "fd62d5bd409db75142d60c6539863dea3297af22";
+    hash = "sha256-1fFOKacJErteYEwNwJ/3MM//Fn9Y6PsMv4jqcXziUIQ=";
   };
 }
