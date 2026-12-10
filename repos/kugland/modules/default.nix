@@ -9,8 +9,5 @@
       issue = ./issue.nix;
       upnp = ./upnp.nix;
     };
-    homeManager = {
-      firefox-handlers = ./firefox-handlers.nix;
-    };
   };
 }

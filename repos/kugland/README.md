@@ -27,8 +27,7 @@
 
 # Modules
 
-The modules are exported through the flake as `modules.nixos.<name>` and
-`modules.homeManager.<name>`.
+The modules are exported through the flake as `modules.nixos.<name>`.
 
 ## NixOS modules
 
@@ -51,12 +50,6 @@ The modules are exported through the flake as `modules.nixos.<name>` and
 - [upnp](./modules/upnp.nix) (`networking.upnp`): Forwards TCP/UDP ports on your router via UPnP
   (`miniupnpc`), with a per-interface systemd service refreshed on a timer, plus nftables rules
   that let SSDP discovery replies through the firewall.
-
-## Home Manager modules
-
-- [firefox-handlers](./modules/firefox-handlers.nix) (`programs.firefox.handlers`): Writes
-  Firefox's `handlers.json` declaratively, mapping MIME types and URL schemes to actions and
-  helper applications.
 
 ## google-authenticator-singlesecret
 
