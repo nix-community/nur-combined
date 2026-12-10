@@ -6,7 +6,7 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "pi-token-speed";
-  version = "0.13.1";
+  version = "0.14.0";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -15,7 +15,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     owner = "gsanhueza";
     repo = "pi-token-speed";
     tag = finalAttrs.version;
-    hash = "sha256-Whek4jUGMRAr7iSj1yWKAk4x7GrOmKw2w7qBwvASprM=";
+    hash = "sha256-lx6GbO0yyrfhfYnlDB3/Isu6ymlTdHnFSTMbva4+dLE=";
   };
 
   installPhase = ''
