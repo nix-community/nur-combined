@@ -1,7 +1,7 @@
 { pkgs, lib, ... }:
 let
 
-  pw-volume = "${pkgs.pw-volume}/bin/pw-volume";
+  wpctl = lib.getExe' pkgs.wireplumber "wpctl";
   startKitty = pkgs.writeShellScript "start-kitty-after-rbw" ''
     # Kitty launches Herdr, which can reconnect to SSH hosts during startup.
     ${lib.getExe' pkgs.systemd "systemctl"} --user start rbw.service && exec ${lib.getExe pkgs.kitty}
@@ -337,11 +337,9 @@ in
       // Mod+WheelScrollRight                { focus-column-right; }
       // Mod+WheelScrollLeft                 { focus-column-left; }
 
-      XF86AudioMute allow-when-locked=true { spawn "sh" "-c" "${pw-volume} mute toggle; pkill -RTMIN+8 waybar"; }
-
-      // Example volume keys mappings for PipeWire & WirePlumber.
-      XF86AudioRaiseVolume { spawn "sh" "-c" "${pw-volume} change +1%; pkill -RTMIN+8 waybar"; }
-      XF86AudioLowerVolume { spawn "sh" "-c" "${pw-volume} change -1%; pkill -RTMIN+8 waybar"; }
+      XF86AudioMute allow-when-locked=true { spawn "${wpctl}" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+      XF86AudioRaiseVolume { spawn "${wpctl}" "set-volume" "@DEFAULT_AUDIO_SINK@" "1%+"; }
+      XF86AudioLowerVolume { spawn "${wpctl}" "set-volume" "@DEFAULT_AUDIO_SINK@" "1%-"; }
 
       XF86MonBrightnessUp { spawn "light" "-A" "3"; }
       XF86MonBrightnessdown { spawn "light" "-U" "3"; }

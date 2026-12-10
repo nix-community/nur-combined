@@ -3,15 +3,17 @@
   flake.modules.nixos.scx =
     {
       pkgs,
-      lib,
       ...
     }:
     {
 
-      services.scx = {
+      services.scx-loader = {
         enable = true;
-        scheduler = "pandemonium";
-        # scheduler = "scx_flow";
+        schedsPackages = [ pkgs.scx.full ];
+        config = {
+          default_sched = "scx_pandemonium";
+          default_mode = "Auto";
+        };
       };
 
     };

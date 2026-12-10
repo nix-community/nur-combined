@@ -12,7 +12,7 @@
     "github.com/caddyserver/forwardproxy@v0.0.0-20260321230143-0aab84dad4fc"
     "github.com/oluceps/caddy-plugins-realm/spiffe@v0.2.0"
   ];
-  hash = "sha256-7kdPHUIH3eziXl7CfGuWfHArIwGOXaPHiAgPAZL5MzU=";
+  hash = "sha256-9D5AqcTern3pEOPXfyEkjNmdp+NUHU3zppvMggkpFHo=";
 }).overrideAttrs
   (previous: {
     installCheckPhase = previous.installCheckPhase + ''

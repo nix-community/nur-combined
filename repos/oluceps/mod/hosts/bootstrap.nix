@@ -184,7 +184,6 @@
                 "-19"
                 "-T0"
               ];
-              systemd.enable = true;
 
               kernelModules = [
                 # "hv_vmbus" # for hyper-V
@@ -226,7 +225,6 @@
         #         "-19"
         #         "-T0"
         #       ];
-        #       systemd.enable = true;
 
         #       kernelModules = [
         #         # "hv_netvsc"

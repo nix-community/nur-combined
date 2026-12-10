@@ -85,7 +85,6 @@
               libsixel
               difftastic
               btop
-              minio-client
               fscan
               i2p
               ethtool
@@ -260,7 +259,7 @@
             ];
 
             cmd = [
-              metasploit
+              # metasploit
               # linuxKernel.packages.linux_latest_libre.cpupower
               just
               typst

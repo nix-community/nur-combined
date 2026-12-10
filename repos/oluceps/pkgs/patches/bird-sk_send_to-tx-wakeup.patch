@@ -1,0 +1,39 @@
+From: oluceps <secinia@outlook.com>
+Subject: [PATCH] IO: Fix lost TX wakeup in sk_send_to()
+
+When sk_maybe_write() fails with EAGAIN on a socket that has a tx_hook,
+the data stays in the TX buffer and the socket must be polled for
+POLLOUT. sk_send() requests a poll reload via socket_changed() for that,
+sk_send_to() does not. A protocol running in its own loop then keeps the
+socket polled for POLLIN only, so the tx_hook is never called and the
+pending packet is never sent.
+
+Babel and RIP then stop transmitting on the interface until something
+else reloads the thread's poll set: babel_kick_queue() does not schedule
+the send event while the TX buffer is not empty, and rip_iface_timer()
+skips updates while tx_active is set. Nothing is logged, and the
+neighbours time the router out.
+
+Request the poll reload after a deferred write, as sk_send() does.
+---
+ sysdep/unix/io.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/sysdep/unix/io.c b/sysdep/unix/io.c
+index 565413c..a3fe86b 100644
+--- a/sysdep/unix/io.c
++++ b/sysdep/unix/io.c
+@@ -2227,7 +2227,12 @@ sk_send_to(sock *s, unsigned len, ip_addr addr, unsigned port)
+ 
+   s->ttx = s->tbuf;
+   s->tpos = s->tbuf + len;
+-  return sk_maybe_write(s);
++
++  int e = sk_maybe_write(s);
++  if (e == 0) /* Trigger thread poll reload to poll this socket's write. */
++    socket_changed(s, false);
++
++  return e;
+ }
+ 
+ /*

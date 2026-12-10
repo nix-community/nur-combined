@@ -34,7 +34,6 @@
             base
             dev
             plugIn
-            garage
             vxlan-mesh
             yggdrasil
             # scrutiny

@@ -1,59 +1,94 @@
---- a/src/service/mod.rs
-+++ b/src/service/mod.rs
-@@ -395,7 +395,7 @@
-         let connection = zbus::connection::Builder::session()?
-             .allow_name_replacements(true)
-             .replace_existing_names(request_replacement)
--            .name(oo7::dbus::api::Service::DESTINATION.as_deref().unwrap())?
-+            .name("org.freedesktop.secrets.oo7.Initializing")?
-             .serve_at(
-                 oo7::dbus::api::Service::PATH.as_deref().unwrap(),
-                 service.clone(),
-@@ -406,9 +406,28 @@
+diff --git a/src/service/discovery.rs b/src/service/discovery.rs
+index bb4ce46..96ecb1d 100644
+--- a/src/service/discovery.rs
++++ b/src/service/discovery.rs
+@@ -10,7 +10,7 @@ use crate::{
+     migration::{self, PendingMigration},
+ };
+
+-const LOGIN_ALIAS: &str = "login";
++pub(super) const DEFAULT_KEYRING: &str = "login";
+
+ pub(crate) struct LoadedKeyring {
+     pub name: String,
+@@ -52,12 +52,7 @@ pub(crate) async fn discover_keyrings(
+
+                 if let Some(name) = path.file_stem().and_then(|s| s.to_str()) {
+                     tracing::debug!("Found v1 keyring: {name}");
+-
+-                    // Try to load the keyring
+-                    match load_keyring(data_dir, &path, name, secret.as_ref()).await {
+-                        Ok(loaded) => discovered.push(loaded),
+-                        Err(e) => tracing::warn!("Failed to load keyring {:?}: {}", path, e),
+-                    }
++                    discovered.push(load_keyring(data_dir, &path, name, secret.as_ref()).await?);
+                 }
+             }
+         }
+@@ -81,12 +76,7 @@ pub(crate) async fn discover_keyrings(
+
+                 if let Some(name) = path.file_stem().and_then(|s| s.to_str()) {
+                     tracing::debug!("Found v0 keyring: {name}");
+-
+-                    // Try to load the keyring
+-                    match load_keyring(data_dir, &path, name, secret.as_ref()).await {
+-                        Ok(loaded) => discovered.push(loaded),
+-                        Err(e) => tracing::warn!("Failed to load keyring {:?}: {}", path, e),
+-                    }
++                    discovered.push(load_keyring(data_dir, &path, name, secret.as_ref()).await?);
+                 }
+             }
+         }
+@@ -120,7 +110,7 @@ async fn load_keyring(
+     name: &str,
+     secret: Option<&Secret>,
+ ) -> Result<LoadedKeyring, Error> {
+-    let alias = if name.eq_ignore_ascii_case(LOGIN_ALIAS) {
++    let alias = if name.eq_ignore_ascii_case(DEFAULT_KEYRING) {
+         oo7::dbus::Service::DEFAULT_COLLECTION.to_owned()
+     } else {
+         name.to_owned().to_lowercase()
+diff --git a/src/service/lifecycle.rs b/src/service/lifecycle.rs
+index 8482160..d7401e3 100644
+--- a/src/service/lifecycle.rs
++++ b/src/service/lifecycle.rs
+@@ -74,10 +74,23 @@ impl Service {
+
          // Discover existing keyrings
-         let discovered_keyrings = service.discover_keyrings(secret).await?;
- 
-+        if discovered_keyrings.iter().any(|(_, _, keyring)| matches!(keyring, Keyring::Locked(_)))
-+            || !discovered_keyrings.iter().any(|(_, alias, _)| alias == "default")
+         let discovered_keyrings = service.discover_keyrings(secret.clone()).await?;
++        let defaults = discovered_keyrings
++            .iter()
++            .filter(|keyring| keyring.name.eq_ignore_ascii_case(discovery::DEFAULT_KEYRING))
++            .count();
++        if defaults != 1
++            || discovered_keyrings
++                .iter()
++                .any(|keyring| keyring.keyring.is_locked())
 +        {
 +            return Err(Error::IO(std::io::Error::other(
-+                "A keyring is locked or the default collection is missing",
++                "A keyring is locked or the configured default collection is missing or duplicated",
 +            )));
 +        }
-+
+
+         let connection_clone = connection.clone();
          service
--            .initialize(connection, discovered_keyrings, true)
-+            .initialize(connection.clone(), discovered_keyrings, false)
+-            .initialize(connection, discovered_keyrings, secret, true)
++            .initialize(connection, discovered_keyrings, secret, false)
              .await?;
-+
-+        // Publish the service only after its collections are ready.
-+        let reply = connection
-+            .request_name_with_flags(
-+                oo7::dbus::api::Service::DESTINATION.as_deref().unwrap(),
-+                zbus::fdo::RequestNameFlags::DoNotQueue.into(),
-+            )
-+            .await?;
-+        if reply != zbus::fdo::RequestNameReply::PrimaryOwner {
-+            return Err(Error::Zbus(zbus::Error::NameTaken));
-+        }
- 
-         // Start PAM listener
-         tracing::info!("Starting PAM listener");
-@@ -500,7 +519,7 @@
-                         // Try to load the keyring
-                         match self.load_keyring(&path, name, secret.as_ref()).await {
-                             Ok((label, alias, keyring)) => discovered.push((label, alias, keyring)),
--                            Err(e) => tracing::warn!("Failed to load keyring {:?}: {}", path, e),
-+                            Err(e) => return Err(e),
-                         }
-                     }
-                 }
-@@ -525,7 +544,7 @@
-                         // Try to load the keyring
-                         match self.load_keyring(&path, name, secret.as_ref()).await {
-                             Ok((label, alias, keyring)) => discovered.push((label, alias, keyring)),
--                            Err(e) => tracing::warn!("Failed to load keyring {:?}: {}", path, e),
-+                            Err(e) => return Err(e),
-                         }
-                     }
-                 }
+
+         let mut flags = RequestNameFlags::ALLOW_REPLACEMENT | RequestNameFlags::DO_NOT_QUEUE;
+@@ -214,11 +227,9 @@ impl Service {
+             tracing::info!("Created default 'Login' collection ({})", is_locked);
+         }
+
+-        // Sort so the login keyring is processed first
+-        discovered_keyrings.sort_by(|a, b| {
+-            let a_is_login = a.name.eq_ignore_ascii_case(Self::LOGIN_ALIAS);
+-            let b_is_login = b.name.eq_ignore_ascii_case(Self::LOGIN_ALIAS);
+-            b_is_login.cmp(&a_is_login)
++        // Give the configured keyring first claim on the default alias.
++        discovered_keyrings.sort_by_key(|keyring| {
++            !keyring.name.eq_ignore_ascii_case(discovery::DEFAULT_KEYRING)
+         });
+
+         // Build all collections under the lock, then register on D-Bus after

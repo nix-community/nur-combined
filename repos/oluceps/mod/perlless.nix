@@ -2,7 +2,6 @@
   flake.modules.nixos.perlless = {
 
     # Remove perl from activation
-    boot.initrd.systemd.enable = true;
     system.etc.overlay.enable = true;
     services.userborn.enable = true;
 

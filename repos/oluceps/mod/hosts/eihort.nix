@@ -162,7 +162,7 @@
         loader = {
           systemd-boot = {
             enable = true;
-            configurationLimit = 8;
+            configurationLimit = 4;
           };
           efi = {
             canTouchEfiVariables = true;
@@ -195,7 +195,6 @@
             "-19"
             "-T0"
           ];
-          systemd.enable = true;
 
           availableKernelModules = [
             "usb_storage"

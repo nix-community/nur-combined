@@ -48,6 +48,12 @@
         ++ [
           (inputs.nixpkgs + "/nixos/modules/installer/scan/not-detected.nix")
           (inputs.nixpkgs + "/nixos/modules/profiles/qemu-guest.nix")
+          {
+            # The i2pd startup check cannot bind the mesh address in the build sandbox.
+            options.system.checks = lib.mkOption {
+              apply = lib.filter (check: check.name != "services.i2pd.check-i2pd.conf");
+            };
+          }
         ];
 
       identity.user = "elen";
@@ -224,8 +230,26 @@
         };
       };
 
+      systemd.services.i2pd = {
+        after = [ "systemd-networkd-wait-online@anchor-0.service" ];
+        requires = [ "systemd-networkd-wait-online@anchor-0.service" ];
+      };
+
       services = {
         alloy.enable = true;
+        i2pd = {
+          enable = true;
+          settings = {
+            http.enabled = false;
+            httpproxy = {
+              enabled = true;
+              address = config.data.node.abhoth.unique_addr_nomask;
+              port = 4444;
+            };
+            socksproxy.enabled = false;
+            notransit = true;
+          };
+        };
         yggdrasil.settings.AllowedPublicKeys = [
           "870b1f8c965df2b3220d9d6e4e8457f8f025f641873d00266adb3275d9025f14"
         ];

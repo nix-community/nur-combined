@@ -24,10 +24,7 @@
       programs.noctalia = {
         enable = true;
         package = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
-          postPatch = (old.postPatch or "") + ''
-            substituteInPlace src/shell/lockscreen/lock_screen.cpp \
-              --replace-fail 'const std::string pamService = "login";' 'const std::string pamService = "noctalia";'
-          '';
+          mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dpam_service=noctalia" ];
         });
 
         # Enables NetworkManager, Bluetooth, UPower, and a power profile service.

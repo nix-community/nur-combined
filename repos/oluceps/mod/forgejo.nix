@@ -2,7 +2,7 @@
   flake.modules.nixos.forgejo =
     {
       config,
-      pkgs,
+      lib,
       ...
     }:
     let
@@ -92,10 +92,7 @@
           mode = "400";
           owner = "forgejo";
         };
-        forgejo-runner-token = {
-          mode = "400";
-          owner = "gitea-actions-runner";
-        };
+        forgejo-runner-connection-token = { };
         forgejo-s3-id = {
           mode = "400";
           owner = "forgejo";
@@ -105,19 +102,31 @@
           owner = "forgejo";
         };
       };
-      services.gitea-actions-runner = {
-        package = pkgs.forgejo-runner;
-        instances.default = {
-          enable = true;
-          name = "eihort-local";
-          url = "https://git.nyaw.xyz";
-          tokenFile = config.vaultix.secrets.forgejo-runner-token.path;
-          labels = [
+      services.forgejo-runner.instances.default = {
+        enable = true;
+        settings = {
+          server.connections.default = {
+            url = "https://git.nyaw.xyz";
+            uuid = "fe6450f3-4bf9-4e36-a197-32f2c4e7d670";
+          };
+          runner.labels = [
             "ubuntu-latest:docker://node:16-bullseye"
             "ubuntu-22.04:docker://node:16-bullseye"
             "ubuntu-20.04:docker://node:16-bullseye"
             "ubuntu-18.04:docker://node:16-buster"
           ];
+        };
+        secrets.server.connections.default.token_url =
+          config.vaultix.secrets.forgejo-runner-connection-token.path;
+      };
+      systemd.services.forgejo-runner-default = {
+        requires = [ "vaultix-activate.service" ];
+        after = [
+          "vaultix-activate.service"
+        ]
+        ++ lib.optional config.virtualisation.podman.enable "podman.socket";
+        environment = lib.mkIf config.virtualisation.podman.enable {
+          DOCKER_HOST = "unix:///run/podman/podman.sock";
         };
       };
     };

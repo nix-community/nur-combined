@@ -1,6 +1,19 @@
 {
   flake.modules.nixos.artex =
     { config, pkgs, ... }:
+    let
+      # context1337 (wgpsec) serves the AboutSecurity pentest knowledge base as
+      # a Streamable HTTP MCP server. The upstream release image bundles the FTS
+      # index and a nuclei-templates snapshot, so it needs no network access at
+      # runtime. Pinned by manifest digest; refresh with nix-prefetch-docker.
+      context1337Image = pkgs.dockerTools.pullImage {
+        imageName = "ghcr.io/wgpsec/context1337";
+        imageDigest = "sha256:099e8602d39c84bdf2f2a5e9398f83885d588da8612edf3d44d0fc74e7e14bea";
+        hash = "sha256-tkdXWPKmoW6tcYRkyzi8tXc+j5WWxjRB2brMnESj5ag=";
+        finalImageName = "ghcr.io/wgpsec/context1337";
+        finalImageTag = "0.7.8";
+      };
+    in
     {
       # containerfile-nix executes the pinned upstream Dockerfile.safe in a VM.
       # The image retains upstream's Debian base, tools and startup defaults.
@@ -54,7 +67,13 @@
           fi
         '';
         requires = [ "realm-egress-artex-postgresql.socket" ];
-        after = [ "realm-egress-artex-postgresql.socket" ];
+        # Start the knowledge-base MCP first so ARTEX's startup tool discovery
+        # can reach it. A soft dependency: ARTEX runs without it.
+        wants = [ "podman-context1337.service" ];
+        after = [
+          "realm-egress-artex-postgresql.socket"
+          "podman-context1337.service"
+        ];
       };
 
       virtualisation.oci-containers.containers.artex = {
@@ -84,6 +103,30 @@
         environment.ARTEX_PG_DSN = "postgres://artex@/artex?host=/realm/egress&port=5432&sslmode=disable";
       };
 
+      # Knowledge-base MCP for the agent. The port is published on IPv4
+      # loopback only; ARTEX is host-networked and reaches it at
+      # http://127.0.0.1:1337/mcp. Register it once in the ARTEX UI
+      # (/system/mcp): transport `http`, that URL, then grant it to agents.
+      # No API key is set, so every local client acts as admin of this
+      # instance (it can add or toggle resources); the loopback bind keeps it
+      # off the network.
+      virtualisation.oci-containers.containers.context1337 = {
+        image = "ghcr.io/wgpsec/context1337:0.7.8";
+        imageFile = context1337Image;
+        pull = "never";
+        ports = [ "127.0.0.1:1337:1337" ];
+        # runtime.db (copied from the bundled index on first start) and the
+        # optional api-keys.json. Avoid `--read-only`: 0.7.8 ships
+        # /app/data/builtin.db in WAL mode and opens it with `?mode=ro` (no
+        # `immutable=1`) on restart, so SQLite needs to create `-wal`/`-shm`
+        # sidecars in /app/data.
+        volumes = [ "/var/lib/context1337:/app/data/runtime" ];
+        extraOptions = [
+          "--cap-drop=all"
+          "--security-opt=no-new-privileges"
+        ];
+      };
+
       # networking.firewall.allowedTCPPorts = [ 8787 ];
 
       systemd.tmpfiles.rules = [
@@ -91,6 +134,7 @@
         "d /var/lib/artex/data 0755 root root - -"
         "d /var/lib/artex/keys 0700 root root - -"
         "d /var/lib/artex/skills 0755 root root - -"
+        "d /var/lib/context1337 0700 root root - -"
       ];
     };
 }

@@ -11,7 +11,7 @@
           enable = true;
           publicKeyFile = config.vaultix.secrets."db.pem".path;
           privateKeyFile = config.vaultix.secrets."db.key".path;
-          configurationLimit = 8;
+          configurationLimit = 4;
         };
       };
       vaultix.secrets = {

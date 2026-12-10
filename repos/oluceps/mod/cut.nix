@@ -13,7 +13,6 @@
       };
       boot = {
         enableContainers = false;
-        initrd.systemd.enable = true;
         tmp.useTmpfs = true;
       };
 

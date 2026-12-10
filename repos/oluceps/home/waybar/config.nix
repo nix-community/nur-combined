@@ -65,13 +65,6 @@ builtins.toJSON (
         );
 
       };
-      "custom/pipewire" = {
-        exec = "${lib.getExe pkgs.pw-volume} status";
-        format = "{percentage}";
-        interval = "once";
-        return-type = "json";
-        signal = 8;
-      };
       "custom/niri-controller" = {
         format = " ";
         tooltip = false;

@@ -230,7 +230,6 @@ Add the following to `mod/net.nix`:
         initrd = {
           compressor = "zstd";
           compressorArgs = [ "-19" "-T0" ];
-          systemd.enable = true;
         };
       };
     };

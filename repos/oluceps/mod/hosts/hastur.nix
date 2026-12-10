@@ -54,11 +54,9 @@
             base
             dev
             plugIn
-            garage
             vxlan-mesh
             unlock-approve
             yggdrasil
-            earlyoom
             # dae
             # honk
             # limes
@@ -69,12 +67,11 @@
             # xray
             june
             vocat
-            artex
             magpie
             gamepad
             # h3image
             # ipex
-            # scx
+            scx
           ])
         )
         ++ [
@@ -144,13 +141,20 @@
         # binfmt.emulatedSystems = [ "aarch64-linux" ];
         zswap = {
           enable = true;
-          compressor = "zstd";
+          compressor = "lz4";
           zpool = "zsmalloc";
-          maxPoolPercent = 20;
+          maxPoolPercent = 30;
           shrinkerEnabled = true;
         };
         kernel.sysctl = {
-          "vm.vfs_cache_pressure" = lib.mkForce 200;
+          "vm.swappiness" = lib.mkForce 130;
+          "vm.vfs_cache_pressure" = lib.mkForce 75;
+          "vm.dirty_background_bytes" = lib.mkForce 67108864;
+          "vm.dirty_bytes" = lib.mkForce 268435456;
+        };
+        kernel.sysfs.kernel.mm = {
+          lru_gen.min_ttl_ms = 500;
+          transparent_hugepage.defrag = "defer";
         };
         lanzaboote.measuredBoot = {
           enable = true;
@@ -210,11 +214,6 @@
           "amd_pstate=active"
           "amd_iommu=on"
           "random.trust_cpu=off"
-          "zswap.enabled=1"
-          "zswap.compressor=zstd"
-          "zswap.zpool=zsmalloc"
-          "zswap.max_pool_percent=25"
-          "zswap.shrinker_enabled=1"
         ];
 
       };
@@ -222,6 +221,73 @@
         ${config.systemd.package}/bin/systemctl start --no-block hastur-rgb-off.service
       '';
       systemd = {
+        slices = {
+          user.sliceConfig.MemoryLow = "512M";
+          "user-1000".sliceConfig = {
+            MemoryLow = "512M";
+            CPUWeight = 200;
+          };
+          "user-950".sliceConfig = {
+            CPUWeight = 40;
+            IOWeight = 40;
+          };
+          "system-microvm".sliceConfig = {
+            CPUWeight = 30;
+            IOWeight = 30;
+          };
+          "system-lix".sliceConfig = {
+            MemoryAccounting = true;
+            MemoryHigh = "8G";
+            MemoryMax = "10G";
+            CPUWeight = 20;
+            IOWeight = 20;
+          };
+        };
+        units."user@1000.service.d/10-hastur-desktop.conf".text = ''
+          [Service]
+          MemoryLow=512M
+          CPUWeight=200
+        '';
+        services."nix-daemon@" = {
+          environment.TMPDIR = "/var/tmp/nix-daemon";
+          serviceConfig.OOMScoreAdjust = 500;
+        };
+        services."lix-daemon-xp1@" = {
+          overrideStrategy = "asDropin";
+          enableDefaultPath = false;
+          environment.TMPDIR = "/var/tmp/nix-daemon";
+          serviceConfig.OOMScoreAdjust = 500;
+        };
+        services.scx_loader.restartTriggers = [
+          config.environment.etc."scx_loader.toml".source
+        ];
+        services.incus.serviceConfig = {
+          CPUWeight = 30;
+          IOWeight = 30;
+          Nice = 5;
+        };
+        services.victoriametrics.serviceConfig = {
+          CPUWeight = 30;
+          IOWeight = 30;
+        };
+        services.alloy.serviceConfig = {
+          CPUWeight = 30;
+          IOWeight = 30;
+        };
+        services.syncthing.serviceConfig = {
+          CPUWeight = 30;
+          IOWeight = 30;
+        };
+        services.snapy-persist.serviceConfig = {
+          CPUSchedulingPolicy = "idle";
+          IOSchedulingClass = "idle";
+          Nice = 19;
+        };
+        services.snapy-var.serviceConfig = {
+          CPUSchedulingPolicy = "idle";
+          IOSchedulingClass = "idle";
+          Nice = 19;
+        };
         services.hastur-rgb-off = {
           description = "Turn off motherboard and DDR5 RGB lighting";
           wantedBy = [ "multi-user.target" ];
@@ -257,9 +323,64 @@
           RebootWatchdogSec = "20s";
           RuntimeWatchdogSec = "30s";
         };
+        user = {
+          slices.session.sliceConfig = {
+            MemoryLow = "512M";
+            CPUWeight = 1000;
+          };
+          services = {
+            niri.serviceConfig = {
+              MemoryLow = "256M";
+              MemorySwapMax = "0";
+              CPUWeight = 1000;
+              ManagedOOMPreference = "avoid";
+            };
+            noctalia.serviceConfig = {
+              Slice = "session.slice";
+              MemoryLow = "128M";
+              MemorySwapMax = "0";
+              CPUWeight = 500;
+              ManagedOOMPreference = "avoid";
+            };
+            pipewire.serviceConfig = {
+              MemoryLow = "48M";
+              MemorySwapMax = "0";
+              CPUWeight = 1000;
+              ManagedOOMPreference = "avoid";
+            };
+            wireplumber.serviceConfig = {
+              MemoryLow = "32M";
+              MemorySwapMax = "0";
+              CPUWeight = 500;
+              ManagedOOMPreference = "avoid";
+            };
+            dbus-broker = {
+              overrideStrategy = "asDropin";
+              enableDefaultPath = false;
+              serviceConfig = {
+                MemoryLow = "32M";
+                MemorySwapMax = "0";
+                CPUWeight = 500;
+                ManagedOOMPreference = "avoid";
+              };
+            };
+          };
+        };
       };
       realm.observability.endpoints.syncthing.port = 8384;
       services = {
+        scx-loader.config = {
+          default_sched = lib.mkForce "scx_flash";
+          default_mode = lib.mkForce "LowLatency";
+        };
+        earlyoom = {
+          freeMemThreshold = lib.mkForce 5;
+          freeSwapThreshold = lib.mkForce 25;
+          extraArgs = lib.mkForce [
+            "--avoid"
+            "(niri|noctalia|pipewire|wireplumber|dbus-broker|Xwayland|xwayland|fcitx5|scx_|sshd|bird|systemd)"
+          ];
+        };
         # Allow VIA to configure the FK680Pro over Raw HID.
         udev.extraRules = ''
           SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="feed", ATTRS{idProduct}=="6060", MODE="0660", GROUP="users", TAG+="uaccess"
@@ -314,6 +435,7 @@
         xserver.videoDrivers = [ "modesetting" ];
       };
       hardware = {
+        block.scheduler."nvme[0-9]*" = "kyber";
         graphics = {
           enable = true;
           extraPackages = with pkgs; [

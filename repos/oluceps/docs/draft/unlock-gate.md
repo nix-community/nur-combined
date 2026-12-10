@@ -508,7 +508,6 @@ abstract address `\0<random>/cryptsetup/<volume>`.
 
 ```nix
 boot.initrd = {
-  systemd.enable = true;
   systemd.network.enable = true;            # eno1: IPv4 DHCP + IPv6 SLAAC
   secrets."/etc/nbde/crypt-root.jwe" = "/persist/keys/crypt-root.jwe";   # string path
   luks.devices.crypt-root = {

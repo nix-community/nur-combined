@@ -11,6 +11,10 @@
       cfg = config.caddy;
       format = pkgs.formats.json { };
       configfile = format.generate "config.json" cfg.settings;
+      # S3 rejects requests signed with a skewed clock, and Caddy does not retry
+      # a certificate whose storage check failed. A VM that boots with a wrong
+      # RTC would otherwise serve no certificates until the next reload.
+      clockSync = lib.optional (cfg.expose && config.services.chrony.enable) "chrony-wait.service";
     in
     {
 
@@ -150,8 +154,9 @@
             "network-online.target"
             "systemd-tmpfiles-setup.service"
             "coredns.service"
-          ];
-          wants = [ "coredns.service" ];
+          ]
+          ++ clockSync;
+          wants = [ "coredns.service" ] ++ clockSync;
           requires = [ "network-online.target" ];
           reloadTriggers = [ configfile ];
         };

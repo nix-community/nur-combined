@@ -52,7 +52,7 @@
       config = {
         assertions = [
           {
-            assertion = pkgs.oo7-server.version == "0.6.0";
+            assertion = pkgs.oo7-server.version == "0.7.3";
             message = "Check the oo7 default-collection patch before changing its version.";
           }
           {
@@ -61,15 +61,15 @@
           }
         ];
 
-        # oo7 0.6.0 selects the default by filename and can create an empty Login.
+        # Require the configured default keyring to unlock before publishing Secret Service.
         nixpkgs.overlays = [
           (_final: prev: {
             oo7-server = prev.oo7-server.overrideAttrs (old: {
               patches = (old.patches or [ ]) ++ [ ../pkgs/patches/oo7-session-init.patch ];
               postPatch = (old.postPatch or "") + ''
-                substituteInPlace src/service/mod.rs \
-                  --replace-fail 'name.eq_ignore_ascii_case(Self::LOGIN_ALIAS)' \
-                    'name.eq_ignore_ascii_case(${builtins.toJSON cfg.defaultKeyring})'
+                substituteInPlace src/service/discovery.rs \
+                  --replace-fail 'const DEFAULT_KEYRING: &str = "login";' \
+                    'const DEFAULT_KEYRING: &str = ${builtins.toJSON cfg.defaultKeyring};'
               '';
             });
           })

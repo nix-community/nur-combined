@@ -60,6 +60,13 @@ in
               // {
                 inherit (inputs'.browser-previews.packages) google-chrome-beta;
                 inherit (inputs'.nixpkgs-stable.legacyPackages) calibre-web wayprompt;
+                # BIRD 3 loses the TX wakeup after one EAGAIN in sk_send_to(), so
+                # Babel and RIP stop sending until bird restarts. Reported on
+                # bird-users, upstream #549/#550. Drop once a release fixes
+                # sk_send_to(); the patch stops applying if upstream changes it.
+                bird3 = prev.bird3.overrideAttrs (old: {
+                  patches = (old.patches or [ ]) ++ [ ../pkgs/patches/bird-sk_send_to-tx-wakeup.patch ];
+                });
                 # foot = prev.foot.overrideAttrs (o: {
                 #   version = "1.26.0-ecf3";
                 #   src = prev.fetchFromCodeberg {

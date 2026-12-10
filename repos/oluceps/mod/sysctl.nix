@@ -92,7 +92,7 @@
       "net.ipv4.tcp_slow_start_after_idle" = 0;
 
       # reduce swappiness further since ram is abundant
-      "vm.swappiness" = 20;
+      "vm.swappiness" = 100;
       "kernel.task_delayacct" = 1;
 
       # prevent kswapd0 cpu spikes by disabling aggressive watermark boosting

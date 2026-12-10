@@ -136,7 +136,7 @@ in
         # environmentFile must define TUNNEL_TOKEN=...; cloudflared reads it from
         # the environment. Passing --token would expand it into argv, which is
         # world-readable through /proc/<pid>/cmdline.
-        ExecStart = "${cfg.package}/bin/cloudflared --no-autoupdate tunnel run";
+        ExecStart = "${cfg.package}/bin/cloudflared --no-autoupdate --protocol http2 tunnel run";
         Restart = "on-failure";
       };
     };

@@ -7,7 +7,7 @@
       ...
     }:
     let
-      version = "0.1.4996";
+      version = "0.1.6061";
       upstream = "ghcr.io/yetone/magpie:${version}";
       # Upstream ships a bookworm image with no Vulkan userspace, so the
       # privacy-filter model (pf-serve) falls back to CPU and the masking pass

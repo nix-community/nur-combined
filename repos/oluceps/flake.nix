@@ -53,13 +53,12 @@
     browser-previews = {
       url = "github:nix-community/browser-previews";
     };
-    vaultix.url = "github:milieuim/vaultix";
+    vaultix.url = "github:milieuim/vaultix?rev=c382450fb0c202fea1e66610d72b30730b9c72de";
     nbde = {
       url = "github:milieuim/nbde";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # vaultix.url = "/home/riro/Src/vaultix";
-    # vaultix.url = "github:milieuim/vaultix?rev=92323d03be0de6e6c24f4ec83b4e39ada9b5cece";
     nixos-cosmic = {
       url = "github:lilyinstarlight/nixos-cosmic";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -80,10 +79,10 @@
     #   inputs.lix.follows = "lix";
     #   inputs.nixpkgs.follows = "nixpkgs";
     # };
-    radicle = {
-      url = "git+https://seed.radicle.xyz/z3gqcJUoA1n9HaHKufZs5FCSGazv5.git";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # radicle = {
+    #   url = "git+https://seed.radicle.xyz/z3gqcJUoA1n9HaHKufZs5FCSGazv5.git";
+    #   inputs.nixpkgs.follows = "nixpkgs";
+    # };
     tg-online-keeper = {
       url = "github:oluceps/TelegramOnlineKeeper";
       inputs.nixpkgs.follows = "nixpkgs";
