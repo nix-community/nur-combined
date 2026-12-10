@@ -1,5 +1,6 @@
 {
   lib,
+  coreutils,
   fetchFromGitHub,
   buildNpmPackage,
   nix-update-script,
@@ -7,16 +8,20 @@
 
 buildNpmPackage rec {
   pname = "llm-wiki-compiler";
-  version = "1.5.0";
+  version = "1.6.0";
 
   src = fetchFromGitHub {
     owner = "atomicstrata";
     repo = "llm-wiki-compiler";
     rev = "v${version}";
-    hash = "sha256-GBeUXItsHrloL+Ke57T1mfvkmC/OqoE7knSU45vu6Qk=";
+    hash = "sha256-cOTTIR0JamFdJTTzuMDPjOFbZlVt4TsfOWbkOaPGpK4=";
   };
 
-  npmDepsHash = "sha256-GttgEmy7kfp2U++BO0mifNUHy+0EvWknxg9eUP/St7I=";
+  npmDepsHash = "sha256-++5T6kAZPRz7L/vrXTzx5ZZs7GpSOY+QN7AH1xXTdyk=";
+
+  postPatch = ''
+    cp ${./package-lock.json} package-lock.json
+  '';
 
   npmBuildScript = "build";
 
@@ -30,7 +35,17 @@ buildNpmPackage rec {
 
   passthru = {
     updateScriptEnabled = true;
-    updateScript = nix-update-script { attrPath = pname; };
+    # Upstream switched to bun.lock in 1.6.0 and defines `"prepare": "husky"`.
+    # TODO: remove the env wrapper once nix-update passes --ignore-scripts
+    # when generating npm lockfiles (or upstream restores package-lock.json).
+    updateScript = [
+      (lib.getExe' coreutils "env")
+      "npm_config_ignore_scripts=true"
+    ]
+    ++ nix-update-script {
+      attrPath = pname;
+      extraArgs = [ "--generate-lockfile" ];
+    };
   };
 
   meta = {
