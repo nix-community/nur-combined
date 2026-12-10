@@ -35,6 +35,15 @@ famistudio.overrideAttrs (
       })
     ];
 
+    postPatch = (old.postPatch or "") + ''
+      # The Mac project file references App.config with a capital A, but
+      # upstream only ships app.config (which is also what the Linux project
+      # file includes). That mismatch breaks the build wherever the source
+      # tree is case-sensitive, e.g. in the Nix store on macOS.
+      substituteInPlace FamiStudio/FamiStudio.Mac.csproj \
+        --replace-fail '<None Include="App.config" />' '<None Include="app.config" />'
+    '';
+
     postInstall = (old.postInstall or "") + ''
       # desktopToDarwinBundle reads icons from the hicolor theme; upstream only
       # ships the .icns and the scalable source for it.
