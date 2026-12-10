@@ -48,11 +48,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-H4BZcnvOWGP6HXEZCByyE4nPRokK+7IrMwgKl5JsA84=",
+            "sha256": "sha256-0pd0hvgvxq6SdnoIWBlejKxito8h2Dgk957eGVzSLzM=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/darwin-x64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.341/darwin-x64/claude"
         },
-        "version": "2.1.340"
+        "version": "2.1.341"
     },
     "claude-code-bin-amd64-linux": {
         "cargoLock": null,
@@ -63,11 +63,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-y7VGbFgPDQ2/9nFXHrohWGdzbUOvjnuJREb9Q5OqxbQ=",
+            "sha256": "sha256-ftV1k3QkdE4kTxZWDXFDjB9Od/PRSHsk0VPSdQ60uqo=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/linux-x64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.341/linux-x64/claude"
         },
-        "version": "2.1.340"
+        "version": "2.1.341"
     },
     "claude-code-bin-arm64-darwin": {
         "cargoLock": null,
@@ -78,11 +78,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-IKzDVR4y7+usoKO6upkCoyFVRf4LUPppLeWTs/sxuR8=",
+            "sha256": "sha256-2HZKpxTvZKWxHfxWAVWGock/nQE0RMchqG2byLH7680=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/darwin-arm64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.341/darwin-arm64/claude"
         },
-        "version": "2.1.340"
+        "version": "2.1.341"
     },
     "claude-code-bin-arm64-linux": {
         "cargoLock": null,
@@ -93,11 +93,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-G01Ylm6XXRGtLH2T/5u1NNgn6+bqDhRWcInkWASo+yo=",
+            "sha256": "sha256-tAb7gQ3xBkNBa2aZvKsMZKS7bHp2a1wJpZGuD30/a5E=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.340/linux-arm64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.341/linux-arm64/claude"
         },
-        "version": "2.1.340"
+        "version": "2.1.341"
     },
     "codex": {
         "cargoLock": {
@@ -432,11 +432,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-VZh8gxwL+jQkAl74gT+xU3OLl3QX7d99ERXjG39WZRI=",
+            "sha256": "sha256-rtmPbywSwL2kbncnxDC0ODXFhd3jEugFihKl0uuaFxA=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@moonshot-ai/kimi-code/-/kimi-code-2.9.1.tgz"
+            "url": "https://registry.npmjs.org/@moonshot-ai/kimi-code/-/kimi-code-2.10.0.tgz"
         },
-        "version": "2.9.1"
+        "version": "2.10.0"
     },
     "kwok": {
         "cargoLock": null,
@@ -528,11 +528,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-MrC6bcFRpMo+9GOE56YoNd9aeF90+BugzxHXvipdtrw=",
+            "sha256": "sha256-HnPYPov2mIeJOjvq/A5frPLyVHcvlxzTTqh2exkva90=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.8.0.tgz"
+            "url": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.9.0.tgz"
         },
-        "version": "1.8.0"
+        "version": "1.9.0"
     },
     "pi-agent-bin-amd64-darwin": {
         "cargoLock": null,
@@ -603,11 +603,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-qw6JA8g170Yx40EEnO+0/XE80ar2paO7eDpLDX9jfW4=",
+            "sha256": "sha256-v43tpdPFz1Ekb4YxkNzF6TTbqjQq3Fe6ZH3O866y2CE=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.8.0/pi-1.8.0-source.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.0/pi-1.9.0-source.tar.gz"
         },
-        "version": "1.8.0"
+        "version": "1.9.0"
     },
     "vagrant-vmware-utility": {
         "cargoLock": null,
