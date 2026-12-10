@@ -23,7 +23,7 @@
     "baibot": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-XI6hWkXi4c5qQkUJYMKHcz_KVYDOJAZSIggvk4cd690=/Cargo.lock",
+                "sha256-aSzAwHAtkWjhZkk9p0RQbJd+DrR8AbGDTGGwZhAbxA8=/Cargo.lock",
                 {}
             ]
         },
@@ -39,12 +39,12 @@
             "name": null,
             "owner": "etkecc",
             "repo": "baibot",
-            "rev": "v2026.11.30.0",
-            "sha256": "sha256-XI6hWkXi4c5qQkUJYMKHcz/KVYDOJAZSIggvk4cd690=",
+            "rev": "v2026.12.09.0",
+            "sha256": "sha256-aSzAwHAtkWjhZkk9p0RQbJd+DrR8AbGDTGGwZhAbxA8=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v2026.11.30.0"
+        "version": "v2026.12.09.0"
     },
     "codestable": {
         "cargoLock": null,
@@ -80,12 +80,12 @@
             "name": null,
             "owner": "cowrie",
             "repo": "cowrie",
-            "rev": "v3.1.9",
-            "sha256": "sha256-ADwAL+Sg5fUhV3FGGkJnLXJSaypi2Ef+zJxKVfb92cE=",
+            "rev": "v3.1.11",
+            "sha256": "sha256-INcnRzdj6tZsvXF6dBk/opmxfim6XMzqpusA/pj0Fls=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v3.1.9"
+        "version": "v3.1.11"
     },
     "dot-tar": {
         "cargoLock": {
@@ -187,12 +187,12 @@
             "name": null,
             "owner": "intel",
             "repo": "linux-intel-lts",
-            "rev": "lts-v6.18.64-linux-261119T045755Z",
-            "sha256": "sha256-9UTwQAp8NT7+WoEwMKsqTvvRockBHh8Wrj/sSI75bW4=",
+            "rev": "lts-v6.18.66-linux-261205T022725Z",
+            "sha256": "sha256-JSxostVrPDkRZfuYToy8ccyA8+JnQha+ezsatV+9wtU=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "lts-v6.18.64-linux-261119T045755Z"
+        "version": "lts-v6.18.66-linux-261205T022725Z"
     },
     "linux-intel-mainline-tracking": {
         "cargoLock": null,
@@ -617,7 +617,7 @@
     },
     "rime-ice": {
         "cargoLock": null,
-        "date": "2026-11-11",
+        "date": "2026-12-08",
         "extract": null,
         "name": "rime-ice",
         "passthru": null,
@@ -627,13 +627,13 @@
             "fetchSubmodules": true,
             "leaveDotGit": false,
             "name": null,
-            "rev": "927e1cf1d3eeb9bf4be85e3f684dba4dd485b6f6",
-            "sha256": "sha256-laZ7u29e+F+2slf5td+rKbJuoFHCxUI928nJ+JimVNs=",
+            "rev": "31ab2d1b4d0b12e94ec7346d9994998c4b02ff25",
+            "sha256": "sha256-55kA+UuFhgJZHZGk5ht9XjGyo48kTZ3qCaVsixOcLlg=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://github.com/iDvel/rime-ice.git"
         },
-        "version": "927e1cf1d3eeb9bf4be85e3f684dba4dd485b6f6"
+        "version": "31ab2d1b4d0b12e94ec7346d9994998c4b02ff25"
     },
     "rime-loengfan": {
         "cargoLock": null,
@@ -697,7 +697,7 @@
     },
     "rime-prelude": {
         "cargoLock": null,
-        "date": "2026-05-09",
+        "date": "2026-12-06",
         "extract": null,
         "name": "rime-prelude",
         "passthru": null,
@@ -707,13 +707,13 @@
             "fetchSubmodules": true,
             "leaveDotGit": false,
             "name": null,
-            "rev": "082425ea0684bca36474415d4a0e8db9b016487e",
-            "sha256": "sha256-roHPpaAbsnQgnz6kupMz/kHFQWwshRYojNsdS5iFApI=",
+            "rev": "cdda3e9a58eb8e980004c69daecd7692df48c02b",
+            "sha256": "sha256-0wAi71Ho4LoqNQzFb60SdRRIegtC4dIMoPXfd6g9R4s=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://github.com/rime/rime-prelude.git"
         },
-        "version": "082425ea0684bca36474415d4a0e8db9b016487e"
+        "version": "cdda3e9a58eb8e980004c69daecd7692df48c02b"
     },
     "rime-quick": {
         "cargoLock": null,
@@ -885,11 +885,11 @@
     "tg-send": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-I1saekIoRV_as3sVMUlfCpqLA6xHX5YdtRgIjuof1AU=/Cargo.lock",
+                "sha256-JJ1OJ49oZvXGSGBkGCZosQKgP4vhX8m_n9kTXjdT7Cc=/Cargo.lock",
                 {}
             ]
         },
-        "date": "2023-03-25",
+        "date": "2026-12-04",
         "extract": null,
         "name": "tg-send",
         "passthru": null,
@@ -899,13 +899,13 @@
             "fetchSubmodules": true,
             "leaveDotGit": false,
             "name": null,
-            "rev": "d3aea3f2dc37c39521ce59c5fb156427764ad68f",
-            "sha256": "sha256-I1saekIoRV/as3sVMUlfCpqLA6xHX5YdtRgIjuof1AU=",
+            "rev": "4d4382488a5240252f5d50c7eb9f33cea6cef0ac",
+            "sha256": "sha256-JJ1OJ49oZvXGSGBkGCZosQKgP4vhX8m/n9kTXjdT7Cc=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://github.com/linyinfeng/tg-send.git"
         },
-        "version": "d3aea3f2dc37c39521ce59c5fb156427764ad68f"
+        "version": "4d4382488a5240252f5d50c7eb9f33cea6cef0ac"
     },
     "v86": {
         "cargoLock": null,

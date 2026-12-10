@@ -19,16 +19,16 @@
   };
   baibot = {
     pname = "baibot";
-    version = "v2026.11.30.0";
+    version = "v2026.12.09.0";
     src = fetchFromGitHub {
       owner = "etkecc";
       repo = "baibot";
-      rev = "v2026.11.30.0";
+      rev = "v2026.12.09.0";
       fetchSubmodules = false;
-      sha256 = "sha256-XI6hWkXi4c5qQkUJYMKHcz/KVYDOJAZSIggvk4cd690=";
+      sha256 = "sha256-aSzAwHAtkWjhZkk9p0RQbJd+DrR8AbGDTGGwZhAbxA8=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-XI6hWkXi4c5qQkUJYMKHcz_KVYDOJAZSIggvk4cd690=/Cargo.lock";
+      lockFile = ./. + "/sha256-aSzAwHAtkWjhZkk9p0RQbJd+DrR8AbGDTGGwZhAbxA8=/Cargo.lock";
       outputHashes = {
 
       };
@@ -50,13 +50,13 @@
   };
   cowrie = {
     pname = "cowrie";
-    version = "v3.1.9";
+    version = "v3.1.11";
     src = fetchFromGitHub {
       owner = "cowrie";
       repo = "cowrie";
-      rev = "v3.1.9";
+      rev = "v3.1.11";
       fetchSubmodules = false;
-      sha256 = "sha256-ADwAL+Sg5fUhV3FGGkJnLXJSaypi2Ef+zJxKVfb92cE=";
+      sha256 = "sha256-INcnRzdj6tZsvXF6dBk/opmxfim6XMzqpusA/pj0Fls=";
     };
   };
   dot-tar = {
@@ -120,13 +120,13 @@
   };
   linux-intel-lts = {
     pname = "linux-intel-lts";
-    version = "lts-v6.18.64-linux-261119T045755Z";
+    version = "lts-v6.18.66-linux-261205T022725Z";
     src = fetchFromGitHub {
       owner = "intel";
       repo = "linux-intel-lts";
-      rev = "lts-v6.18.64-linux-261119T045755Z";
+      rev = "lts-v6.18.66-linux-261205T022725Z";
       fetchSubmodules = false;
-      sha256 = "sha256-9UTwQAp8NT7+WoEwMKsqTvvRockBHh8Wrj/sSI75bW4=";
+      sha256 = "sha256-JSxostVrPDkRZfuYToy8ccyA8+JnQha+ezsatV+9wtU=";
     };
   };
   linux-intel-mainline-tracking = {
@@ -401,17 +401,17 @@
   };
   rime-ice = {
     pname = "rime-ice";
-    version = "927e1cf1d3eeb9bf4be85e3f684dba4dd485b6f6";
+    version = "31ab2d1b4d0b12e94ec7346d9994998c4b02ff25";
     src = fetchgit {
       url = "https://github.com/iDvel/rime-ice.git";
-      rev = "927e1cf1d3eeb9bf4be85e3f684dba4dd485b6f6";
+      rev = "31ab2d1b4d0b12e94ec7346d9994998c4b02ff25";
       fetchSubmodules = true;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-laZ7u29e+F+2slf5td+rKbJuoFHCxUI928nJ+JimVNs=";
+      sha256 = "sha256-55kA+UuFhgJZHZGk5ht9XjGyo48kTZ3qCaVsixOcLlg=";
     };
-    date = "2026-11-11";
+    date = "2026-12-08";
   };
   rime-loengfan = {
     pname = "rime-loengfan";
@@ -457,17 +457,17 @@
   };
   rime-prelude = {
     pname = "rime-prelude";
-    version = "082425ea0684bca36474415d4a0e8db9b016487e";
+    version = "cdda3e9a58eb8e980004c69daecd7692df48c02b";
     src = fetchgit {
       url = "https://github.com/rime/rime-prelude.git";
-      rev = "082425ea0684bca36474415d4a0e8db9b016487e";
+      rev = "cdda3e9a58eb8e980004c69daecd7692df48c02b";
       fetchSubmodules = true;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-roHPpaAbsnQgnz6kupMz/kHFQWwshRYojNsdS5iFApI=";
+      sha256 = "sha256-0wAi71Ho4LoqNQzFb60SdRRIegtC4dIMoPXfd6g9R4s=";
     };
-    date = "2026-05-09";
+    date = "2026-12-06";
   };
   rime-quick = {
     pname = "rime-quick";
@@ -583,23 +583,23 @@
   };
   tg-send = {
     pname = "tg-send";
-    version = "d3aea3f2dc37c39521ce59c5fb156427764ad68f";
+    version = "4d4382488a5240252f5d50c7eb9f33cea6cef0ac";
     src = fetchgit {
       url = "https://github.com/linyinfeng/tg-send.git";
-      rev = "d3aea3f2dc37c39521ce59c5fb156427764ad68f";
+      rev = "4d4382488a5240252f5d50c7eb9f33cea6cef0ac";
       fetchSubmodules = true;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-I1saekIoRV/as3sVMUlfCpqLA6xHX5YdtRgIjuof1AU=";
+      sha256 = "sha256-JJ1OJ49oZvXGSGBkGCZosQKgP4vhX8m/n9kTXjdT7Cc=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-I1saekIoRV_as3sVMUlfCpqLA6xHX5YdtRgIjuof1AU=/Cargo.lock";
+      lockFile = ./. + "/sha256-JJ1OJ49oZvXGSGBkGCZosQKgP4vhX8m_n9kTXjdT7Cc=/Cargo.lock";
       outputHashes = {
 
       };
     };
-    date = "2023-03-25";
+    date = "2026-12-04";
   };
   v86 = {
     pname = "v86";

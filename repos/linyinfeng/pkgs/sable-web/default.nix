@@ -7,11 +7,11 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "sable-web";
-  version = "26.11.5";
+  version = "26.12.3";
 
   src = fetchurl {
     url = "https://git.sable.moe/SableClient/sable-next/releases/download/v${version}/sable-${version}-web.tar.gz";
-    hash = "sha256-vM9q6QrH/NwmTwx7HTqpnfuLfHXA5j0LCWAxoqpOsbM=";
+    hash = "sha256-mQsnSxdtpSsI//aO9Dp5EqxBJvNeZbkx+PASRLb8jIk=";
   };
 
   unpackPhase = ''

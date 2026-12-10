@@ -18,18 +18,18 @@
 
 buildGoModule.override { go = go_1_27; } rec {
   pname = "easylpac";
-  version = "0.9.3";
+  version = "0.9.4";
 
   src = fetchFromGitHub {
     owner = "creamlike1024";
     repo = "EasyLPAC";
     rev = "v${version}";
     fetchSubmodules = true;
-    hash = "sha256-aVuxYyLEM+3f5/gr4/4UlocWbOeUKuZxJwMvdJbhwWA=";
+    hash = "sha256-SSsxFvdRtH8NHbI2RzLz6Sd5eAkHesUXj7MRJPzx5hA=";
   };
 
   proxyVendor = true;
-  vendorHash = "sha256-bTh+XpBK3wPXLWrrMHgkKBFOkePrgT6+N8wDzR35BEI=";
+  vendorHash = "sha256-ocBjoDYX4c8Ozo0vbZiUHPTGJXZ8A1caraUlhZbKPnU=";
 
   subPackages = [ "cmd/easylpac" ];
 
