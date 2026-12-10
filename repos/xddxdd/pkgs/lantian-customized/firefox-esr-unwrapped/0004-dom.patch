@@ -10851,7 +10851,7 @@ new file mode 100644
 index 000000000000..122467bc0632
 --- /dev/null
 +++ b/dom/media/webrtc/transport/nr_stealth_network.cpp
-@@ -0,0 +1,506 @@
+@@ -0,0 +1,505 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -10866,9 +10866,11 @@ index 000000000000..122467bc0632
 +
 +#include "mozilla/Atomics.h"
 +#include "mozilla/Logging.h"
++#include "mozilla/net/WebrtcProxyConfig.h"
 +#include "mozilla/Preferences.h"
 +#include "mozilla/RandomNum.h"
 +#include "nsError.h"
++#include "nsISocketTransport.h"
 +#include "prerror.h"
 +#include "prio.h"
 +#include "prnetdb.h"
@@ -10888,9 +10890,6 @@ index 000000000000..122467bc0632
 +// clang-format on
 +
 +#include "nricectx.h"
-+
-+#include "mozilla/net/WebrtcProxyConfig.h"
-+#include "nsISocketTransport.h"
 +
 +namespace {
 +
