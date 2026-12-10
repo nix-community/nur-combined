@@ -27,10 +27,10 @@
     };
     "2fas-two-factor-authentication" = buildMozillaXpiAddon {
       pname = "2fas-two-factor-authentication";
-      version = "1.9.4";
+      version = "1.9.5";
       addonId = "admin@2fas.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5330567/2fas_two_factor_authentication-1.9.4.xpi";
-      sha256 = "d6978d6a4a936b3c802c9f513fb7ee3e6c5f1118aad7c241a570f345b6135681";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5375836/2fas_two_factor_authentication-1.9.5.xpi";
+      sha256 = "ab1003500795b3c0e5654256f2cde1fb8cd32050022c80b05b2725bd1b1fc986";
       meta = with lib;
       {
         homepage = "https://2fas.com/";
@@ -53,10 +53,10 @@
     };
     "7tv-new" = buildMozillaXpiAddon {
       pname = "7tv-new";
-      version = "1.11.3";
+      version = "1.11.4";
       addonId = "seventv-next@7tv.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5370206/7tv_new-1.11.3.xpi";
-      sha256 = "2a7aebde857826f46258a7be0d646d7269f73626b6aeda04f363dc480d5363e2";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5376541/7tv_new-1.11.4.xpi";
+      sha256 = "ea343d1f3dd2b97b8fbd69854208a85cbf44db1bb9ad62173f353b343eb7e752";
       meta = with lib;
       {
         description = "Improve your viewing experience with 7TV on Twitch and YouTube with new features, emotes, vanity and performance.";
@@ -413,10 +413,10 @@
     };
     "angular-devtools" = buildMozillaXpiAddon {
       pname = "angular-devtools";
-      version = "1.22.3";
+      version = "1.23.0";
       addonId = "{20a9bb38-ed7c-4faf-9aaf-7c5d241fd747}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5278263/angular_devtools-1.22.3.xpi";
-      sha256 = "d8109cf396d602396ca81e6971a9bf7109eb8c565f71cf79608fae0196c7ee2b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5377734/angular_devtools-1.23.0.xpi";
+      sha256 = "f737ebeccd6d9d3105ef68dd7e427441253c028f5e72b33e426ab36cfb6b2a8b";
       meta = with lib;
       {
         homepage = "https://angular.dev/tools/devtools/";
@@ -2554,10 +2554,10 @@
     };
     "control-panel-for-twitter" = buildMozillaXpiAddon {
       pname = "control-panel-for-twitter";
-      version = "4.99.7";
+      version = "4.99.8";
       addonId = "{5cce4ab5-3d47-41b9-af5e-8203eea05245}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5338508/control_panel_for_twitter-4.99.7.xpi";
-      sha256 = "42f51d6ed92b14543e8d9867d71c67b918ad96dd849686870a10ff0fa8075733";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5374060/control_panel_for_twitter-4.99.8.xpi";
+      sha256 = "91abb31d2d42ecc37f59d56a98d2434041e7c2843dfb3e9b0c4226a99d09e8f5";
       meta = with lib;
       {
         homepage = "https://soitis.dev/control-panel-for-twitter";
@@ -3091,10 +3091,10 @@
     };
     "danish-language-pack" = buildMozillaXpiAddon {
       pname = "danish-language-pack";
-      version = "163.0.20261207.90505";
+      version = "163.0.20261209.90320";
       addonId = "langpack-da@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5365520/dansk_da_language_pack-163.0.20261207.90505.xpi";
-      sha256 = "2edc8c0790924af0aa24b626f81a796a457d11b1c4bbd9324657262f77fc7e2b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5375601/dansk_da_language_pack-163.0.20261209.90320.xpi";
+      sha256 = "cd644d445bf2cf43525dd47afdba3f2eff7d87175647ea173169632c320edba5";
       meta = with lib;
       {
         description = "Firefox Language Pack for Dansk (da) – Danish";
@@ -3309,10 +3309,10 @@
     };
     "deutsch-de-language-pack" = buildMozillaXpiAddon {
       pname = "deutsch-de-language-pack";
-      version = "163.0.20261207.90505";
+      version = "163.0.20261209.90320";
       addonId = "langpack-de@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5365501/deutsch_de_language_pack-163.0.20261207.90505.xpi";
-      sha256 = "088ac75588df3187acf0bd87ff686bbcfc32ddb7210192dffbcf448686acb454";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5375599/deutsch_de_language_pack-163.0.20261209.90320.xpi";
+      sha256 = "abbf35d3257ebb6cbb965cc6cbf094bb9d8e1255d0de46b0d3a028af925d842d";
       meta = with lib;
       {
         description = "Firefox Language Pack for Deutsch (de) – German";
@@ -4805,10 +4805,10 @@
     };
     "french-language-pack" = buildMozillaXpiAddon {
       pname = "french-language-pack";
-      version = "163.0.20261207.90505";
+      version = "163.0.20261209.90320";
       addonId = "langpack-fr@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5365377/francais_language_pack-163.0.20261207.90505.xpi";
-      sha256 = "65bb32ae0067545a2b90211ea5e0ca16af346ec512615a8c2bcd1043294dd172";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5375461/francais_language_pack-163.0.20261209.90320.xpi";
+      sha256 = "a346bdeab95f578d77a55f54e85f3fa79a2bad0efd8b46212059e85b6e05e75d";
       meta = with lib;
       {
         description = "Firefox Language Pack for Français (fr) – French";
@@ -4842,10 +4842,10 @@
     };
     "gaidhlig-language-pack" = buildMozillaXpiAddon {
       pname = "gaidhlig-language-pack";
-      version = "163.0.20261207.90505";
+      version = "163.0.20261209.90320";
       addonId = "langpack-gd@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5365485/gaidhlig_language_pack-163.0.20261207.90505.xpi";
-      sha256 = "f1552988f2ad8f8fc1a2d5cd8623da6e010e783ad3832ed5622b5fe07a62790f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5375520/gaidhlig_language_pack-163.0.20261209.90320.xpi";
+      sha256 = "2f45494766d551c884819ad1c7d875d5c89ee7003b7b60dc61e5385aa626f23f";
       meta = with lib;
       {
         description = "Firefox Language Pack for Gàidhlig (gd) – Scottish Gaelic";
@@ -9039,10 +9039,10 @@
     };
     "momentumdash" = buildMozillaXpiAddon {
       pname = "momentumdash";
-      version = "2.28.2";
+      version = "2.28.3";
       addonId = "momentum@momentumdash.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5367809/momentumdash-2.28.2.xpi";
-      sha256 = "c8e19fa1a96a6ed54d5f134008ed0bffca6ac7c98462542335631a8f07ea5a08";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5378012/momentumdash-2.28.3.xpi";
+      sha256 = "3bbf675147a5cd0458c3a95b9c06a6d8122abeaba54595a262dd6885ca1bb915";
       meta = with lib;
       {
         homepage = "https://momentumdash.com";
@@ -11349,10 +11349,10 @@
     };
     "purpleadblock" = buildMozillaXpiAddon {
       pname = "purpleadblock";
-      version = "2.8.1";
+      version = "2.9.0";
       addonId = "{a7399979-5203-4489-9861-b168187b52e1}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5343549/purpleadblock-2.8.1.xpi";
-      sha256 = "3e95df0f4cb290f4b54ff31dfd010cd1fad6530ce8677f2f64120cc6aa2db330";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5378431/purpleadblock-2.9.0.xpi";
+      sha256 = "2023ec936c259bddcaebcc26bdd97e28f104b6eb164a92a04144964753db5fc0";
       meta = with lib;
       {
         description = "Blocks the ads Twitch puts in live streams by editing the stream playlists inside the Twitch player. No proxy, no data collected.";
@@ -13095,10 +13095,10 @@
     };
     "scots-language-pack" = buildMozillaXpiAddon {
       pname = "scots-language-pack";
-      version = "163.0.20261207.90505";
+      version = "163.0.20261209.90320";
       addonId = "langpack-sco@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5365516/scots_language_pack-163.0.20261207.90505.xpi";
-      sha256 = "b18cdeeeeea270a1b800069e289b8232b6f0aa8a366a8ec48cef67631d9f9764";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5375438/scots_language_pack-163.0.20261209.90320.xpi";
+      sha256 = "9cb1bdfbf84e345e7782501f8a3851dd7c8b99cd9768f9314082d9f3a8d59650";
       meta = with lib;
       {
         description = "Firefox Language Pack for Scots (sco)";
@@ -13626,10 +13626,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.45.0";
+      version = "1.46.0";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5372393/single_file-1.45.0.xpi";
-      sha256 = "09fb946d86b352bbe832326c0cb50ab9c2eb8da7ecbb21310ae44f596ae57148";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5378152/single_file-1.46.0.xpi";
+      sha256 = "259be31e967935de52d51d12dd5ee186682f2ee39be7ee88c065a30ba8a994ef";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -14867,10 +14867,10 @@
     };
     "toggl-button-time-tracker" = buildMozillaXpiAddon {
       pname = "toggl-button-time-tracker";
-      version = "4.11.28";
+      version = "4.11.29";
       addonId = "toggl-button@toggl.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5348588/toggl_button_time_tracker-4.11.28.xpi";
-      sha256 = "9c80c50cc56bcd214bb188dc77135ea27caa58f681e2e3ec3f6c87bb24bf5f21";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5376867/toggl_button_time_tracker-4.11.29.xpi";
+      sha256 = "a24527b220edf3d91040afa81e8cf7935eb84c68b9e74c76de49372feaa35b74";
       meta = with lib;
       {
         homepage = "https://toggl.com/track/";
