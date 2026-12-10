@@ -55,6 +55,7 @@
     moonplayer = lib.callPackage ./pkgs/moonplayer {};
     noisetorch = lib.callPackage ./pkgs/noisetorch {};
     streamnook = lib.callPackage ./pkgs/streamnook {};
+    opensidian = lib.callPackage ./pkgs/opensidian {};
     multipath = lib.callPackage ./pkgs/multipath {};
     altersend = lib.callPackage ./pkgs/altersend {};
     genoffice = lib.callPackage ./pkgs/genoffice {};

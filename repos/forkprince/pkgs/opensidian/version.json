@@ -1,0 +1,24 @@
+{
+  "name": "Opensidian",
+  "source": {
+    "type": "github-release",
+    "repo": "jpzk/opensidian",
+    "tag_prefix": "v",
+    "skip_prerelease": true
+  },
+  "version": "0.9.8",
+  "platforms": {
+    "aarch64-darwin": {
+      "file": "opensidian-{version}-macos-aarch64-unsigned.app.zip",
+      "hash": "sha256-BNGII8KBsMyfDS2loVL/Fm3bnnD/EPStyC3ZUf9OEek="
+    },
+    "aarch64-linux": {
+      "file": "opensidian-{version}-aarch64-portable.AppImage",
+      "hash": "sha256-bx3uou40eYcTylKZmQPqYFPD3d8qdqOz5HR9BpAXHvc="
+    },
+    "x86_64-linux": {
+      "file": "opensidian-{version}-x86_64-portable.AppImage",
+      "hash": "sha256-4j9hjoLWXIbS8JdmzV5+q0ooC947bQDoAgO+31vcrdY="
+    }
+  }
+}

@@ -130,6 +130,7 @@ This repository contains three types of packages:
 | [`openemu-silicon`](pkgs/openemu-silicon/default.nix) | [openemu-silicon](https://github.com/OpenEmu-Silicon/OpenEmu-Silicon), native ARM64 port of OpenEmu for Apple silicon MacBooks |
 | [`openmtp`](pkgs/openmtp/default.nix) | [openmtp](https://openmtp.ganeshrvel.com/), advanced Android File Transfer Application |
 | [`openrct2`](pkgs/openrct2/default.nix) | [openrct2](https://openrct2.io/), deprecated, use openrct2 from nixpkgs 26.11 or unstable instead |
+| [`opensidian`](pkgs/opensidian/default.nix) | [opensidian](https://github.com/jpzk/opensidian), privacy-first, open-source markdown knowledge management app |
 | [`opentubex`](pkgs/opentubex/default.nix) | [opentubex](https://opentubex.org), highly customizable, open-source YouTube client with privacy in mind |
 | [`orb`](pkgs/orb/default.nix) | [orb](https://orb-tools.com), modern and powerful HTTP client for the command line, with HTTP/1.1, HTTP/2, HTTP/3 and WebSocket support |
 | [`orbolay`](pkgs/orbolay/default.nix) | [orbolay](https://github.com/SpikeHD/Orbolay), quick, small, native, multi-platform Discord overlay alternative |
