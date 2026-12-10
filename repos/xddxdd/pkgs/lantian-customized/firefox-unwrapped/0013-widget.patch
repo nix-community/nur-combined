@@ -4212,7 +4212,7 @@ new file mode 100644
 index 000000000000..97ff556bef73
 --- /dev/null
 +++ b/gfx/thebes/StealthDeclarationGate.mozbuild
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,22 @@
 +# This Source Code Form is subject to the terms of the Mozilla Public
 +# License, v. 2.0. If a copy of the MPL was not distributed with this
 +# file, You can obtain one at http://mozilla.org/MPL/2.0/.
@@ -4224,7 +4224,6 @@ index 000000000000..97ff556bef73
 +    "StealthDeclarationGate.h",
 +    "StealthDeclaredPopup.h",
 +    "StealthGfxFeatureStatus.h",
-+    "StealthLibraries.h",
 +]
 +
 +# Non-unified: file-static helpers with short names.

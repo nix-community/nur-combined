@@ -7,16 +7,16 @@
 
 buildGo127Module (finalAttrs: {
   pname = "runpodctl";
-  version = "3.1.2";
+  version = "3.2.0";
   src = fetchFromGitHub {
     owner = "runpod";
     repo = "runpodctl";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-fcr3211JljkGWJ7dJTnScdyy3hWsk2Ob7gcgDDXqXXI=";
+    hash = "sha256-BoynS5VZa8BJB9tMFWsXyi39pmEA3gvYzvsQq6OGjws=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  vendorHash = "sha256-M7eyEoE9FAGZvHvIwrvVYyDCcyYxnn7bWBTOBDRl7aU=";
+  vendorHash = "sha256-ohQ7CkslLkYv6JgyskvY8iLG5hkXsqZcpr0dPFWdhbg=";
 
   postFixup = ''
     rm -f $out/bin/docs
