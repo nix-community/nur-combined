@@ -24,26 +24,26 @@
   };
   dorion-git = {
     pname = "dorion-git";
-    version = "5d1d40040b62ff858b583525e572ff18dc4601ab";
+    version = "054e3e288ce180903a1eb377f6974e900e63327e";
     src = fetchFromGitHub {
       owner = "SpikeHD";
       repo = "Dorion";
-      rev = "5d1d40040b62ff858b583525e572ff18dc4601ab";
+      rev = "054e3e288ce180903a1eb377f6974e900e63327e";
       fetchSubmodules = false;
-      sha256 = "sha256-nNHzieUZL0khecOd1K6FqTWtzSUw6pxxUktc73vLbfY=";
+      sha256 = "sha256-dcRzSoQQWWT2A/d7ZE76n0w1E7fVFq5j2fWSzE3KqKw=";
     };
     cargoLock."src-tauri/Cargo.lock" = {
-      lockFile = ./. + "/sha256-nNHzieUZL0khecOd1K6FqTWtzSUw6pxxUktc73vLbfY=/src-tauri/Cargo.lock";
+      lockFile = ./. + "/sha256-dcRzSoQQWWT2A_d7ZE76n0w1E7fVFq5j2fWSzE3KqKw=/src-tauri/Cargo.lock";
       outputHashes = {
         "simple-websockets-0.1.6" = "sha256-iySzwntHw5Wf5HwKMBYL8mrMl7kjGZrZonL7/zrkeCo=";
-        "tauri-runtime-cef-0.1.0" = "sha256-U/ak4ipPGIAnVGuuBVTrVmTKoC75/Lo4vOL8RxUVQm0=";
+        "tauri-runtime-cef-0.1.0" = "sha256-SqrxDgmfXaWlr0zIOafqoa3ZtGwPFud+Hr/yWmGkSfw=";
         "livesplit-hotkey-0.8.0" = "sha256-iYAzlkYMEN2v4IhsnljWpUZkJO5CN1vcqz5thAJvbXc=";
         "tauri-plugin-shell-2.2.1" = "sha256-/0jPi8kbs+yfLVl5ckD3xcSpc+3KXb1K4xsgdfp0KOQ=";
         "window_titles-0.1.0" = "sha256-lk2T+6curAwqOUuQ8RtYCjX2ygGBgzt4ILBAMV+ql0w=";
         "rsrpc-0.29.0" = "sha256-7zS833bmy6JUjk4PqCENz6ikoTOtelcymXMi2pxD3V0=";
       };
     };
-    date = "2026-11-18";
+    date = "2026-12-09";
   };
   dxvk-gplall = {
     pname = "dxvk-gplall";
@@ -221,23 +221,23 @@
   };
   open-orpheus-dev = {
     pname = "open-orpheus-dev";
-    version = "a6d69ba167a566fb5433b1ff896d72f71b703a9d";
+    version = "f8f6f549fd46e79c0a841437b24bbb047f97b89f";
     src = fetchFromGitHub {
       owner = "YUCLing";
       repo = "open-orpheus";
-      rev = "a6d69ba167a566fb5433b1ff896d72f71b703a9d";
+      rev = "f8f6f549fd46e79c0a841437b24bbb047f97b89f";
       fetchSubmodules = true;
-      sha256 = "sha256-O8QBjtiWhC7kfNqyxEyQL6Wkoz0/l7Tz0R8mfA6NA/o=";
+      sha256 = "sha256-ZG52HTyp/bF76BONjrVCqMGw3N5r7zHXoAI2HTMu2cU=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-O8QBjtiWhC7kfNqyxEyQL6Wkoz0_l7Tz0R8mfA6NA_o=/Cargo.lock";
+      lockFile = ./. + "/sha256-ZG52HTyp_bF76BONjrVCqMGw3N5r7zHXoAI2HTMu2cU=/Cargo.lock";
       outputHashes = {
         "font-kit-0.14.3" = "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=";
         "freetype-sys-0.23.0" = "sha256-erVVW/EX4ijAR5vIXLAAO4CE+PU9t3qGPj1Mp7/EV9I=";
         "avs3a-0.1.0" = "sha256-OcI39YMDhcBpP6Tij11rATcKtp+mVrXHsjy8gRSm3eI=";
       };
     };
-    date = "2026-12-05";
+    date = "2026-12-09";
   };
   pilinara = {
     pname = "pilinara";
