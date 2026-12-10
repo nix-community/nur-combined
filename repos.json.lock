@@ -692,6 +692,11 @@
             "sha256": "01vcz974jzawgs63xnsl8cs8fv9642qg1f97zhcj818nawwjbgqw",
             "url": "https://github.com/CinQwQeggs01/nur-packages-template"
         },
+        "claymorwan": {
+            "rev": "0dcefdbe6263c79af5fe251a81023a04b35ec9b9",
+            "sha256": "1f8m38xw2dvg6i0zc6w9klkhg8jmc0c8cdi3smqpi4644k1bfg0r",
+            "url": "https://github.com/claymorwan/nurpkgs"
+        },
         "clefru": {
             "rev": "bd88c0641795c818877f3f3184b24be9a8fbfaa5",
             "sha256": "127wiqai1agf2rcwwv78w6qycyyjkb1k5yj1iw16yzhmjav2zdyy",
@@ -2850,6 +2855,11 @@
             "rev": "b6dce7577e95a022be448522496310959487f347",
             "sha256": "13qfh3zpn8ig640gg9s05g8ryv87iqfn9h4i51jh0kdq3ydwjq5z",
             "url": "https://github.com/unstable-code/nur-packages"
+        },
+        "uriotv": {
+            "rev": "762315be311f759f954e000445826b607411148a",
+            "sha256": "1ll02jilm81wfdn2nbjhd96kldcppa4ph6a9alzavbzkij8vnhfl",
+            "url": "https://github.com/urioTV/urio-nur"
         },
         "utybo": {
             "rev": "c9c42cef37babfaa1f367872949789e9b8be2a8b",

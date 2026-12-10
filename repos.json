@@ -431,6 +431,9 @@
         "cinqwqeggs": {
             "url": "https://github.com/CinQwQeggs01/nur-packages-template"
         },
+        "claymorwan": {
+            "url": "https://github.com/claymorwan/nurpkgs"
+        },
         "clefru": {
             "url": "https://github.com/clefru/nur-packages"
         },
@@ -1754,6 +1757,9 @@
         },
         "unstable-code": {
             "url": "https://github.com/unstable-code/nur-packages"
+        },
+        "uriotv": {
+            "url": "https://github.com/urioTV/urio-nur"
         },
         "utybo": {
             "url": "https://github.com/utybo/NUR"
