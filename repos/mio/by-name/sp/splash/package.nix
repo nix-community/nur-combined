@@ -100,7 +100,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "splash";
-  version = "1.7.8";
+  version = "1.8.0";
 
   # The engine is compiled here with the upstream Makefile, which drives
   # Xcode's clang++, metal and metallib through `xcrun -sdk macosx`. The
@@ -110,7 +110,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "incoai";
     repo = "splash";
     tag = finalAttrs.version;
-    hash = "sha256-ezqAJKaqPoHtZEeKAaokS4z4K8y1JBwWiedSpcQ3zlE=";
+    hash = "sha256-mXSNx2/fV+25FbKfU5JPg5ehZlfKhKgaTqNK5lpCzZA=";
   };
 
   nativeBuildInputs = [

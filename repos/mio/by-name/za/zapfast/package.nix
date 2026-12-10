@@ -18,18 +18,18 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "zapfast";
-  version = "0.21.3";
+  version = "0.22.0";
 
   src = fetchFromGitHub {
     owner = "crmne";
     repo = "zapfast";
     tag = "v${version}";
-    hash = "sha256-eDXn2wSXK7zYx+6ZUBP2r2ovjsGzHxR3G7REq+ermQY=";
+    hash = "sha256-/wfit1WGcPruCcWzogRw9c3SYb/6FPFWBqEQWaWOLCo=";
   };
 
   # The tree carries several git dependencies (wacore, a patched egui/winit),
   # which cargoLock cannot vendor in pure evaluation; cargoHash covers them.
-  cargoHash = "sha256-dL+TQNzkk3iQt4GvCotqgA3QBO4gXDZGLpxQ6mond0Q=";
+  cargoHash = "sha256-JbQCDL6pceUhM0cjRvZFH7qlwnEbCpGQ6T7Lfebuz4c=";
 
   buildInputs = [
     openssl
@@ -49,7 +49,7 @@ rustPlatform.buildRustPackage rec {
   ZAPFAST_TEST_RTL_FONT = "${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf";
 
   # The integration targets drive AppKit menus and the macOS packaging
-  # scripts, which need a GUI session; run the library suite instead. Five of
+  # scripts, which need a GUI session; run the library suite instead. Six of
   # its tests bind loopback sockets, which the build sandbox forbids (EPERM).
   cargoTestFlags = [ "--lib" ];
 
@@ -62,6 +62,8 @@ rustPlatform.buildRustPackage rec {
     "proxy::tests::socks5_tunnel_sends_the_host_name_and_credentials"
     "--skip"
     "single_instance::tests::older_copies_may_only_ask_for_the_window"
+    "--skip"
+    "single_instance::tests::a_reserved_legacy_port_does_not_stop_a_hidden_start"
     "--skip"
     "transport::tests::dials_the_next_address_when_the_first_refuses"
   ];
