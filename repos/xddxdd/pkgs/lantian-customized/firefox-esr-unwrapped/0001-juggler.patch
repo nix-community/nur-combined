@@ -21088,6 +21088,103 @@ index 000000000000..5b0489b32731
 +  assert.ok(source.split('\n').includes(include), 'the include of the header, marked');
 +  assert.ok(fs.existsSync(path.join(ROOT, '..', 'netwerk/ipc', '../../docshell/base/StealthNavigationEvents.h')));
 +});
+diff --git a/juggler/tests/a_peer_connection_of_a_torn_down_window_keeps_its_proxy_config.test.mjs b/juggler/tests/a_peer_connection_of_a_torn_down_window_keeps_its_proxy_config.test.mjs
+new file mode 100644
+index 000000000000..a4b96e7f4519
+--- /dev/null
++++ b/juggler/tests/a_peer_connection_of_a_torn_down_window_keeps_its_proxy_config.test.mjs
+@@ -0,0 +1,91 @@
++// A PeerConnection always has a proxy config. PeerConnectionImpl::GetProxyConfig returns nullptr when the window has no
++// BrowserChild, no document, or when LoadInfo::Create fails, and then SetProxyConfig is never called: the UDP sockets are plain
++// (NrSocket with no config is "left plain"), the TCP sockets open plain (WebrtcTCPSocket::Open with Nothing), and the names of the
++// ICE servers are looked up in the default context. A page reaches it: new W.RTCPeerConnection() with W the window of an iframe
++// that was removed, or of a popup that was closed. The constructor only asks IsCurrentInnerWindow, which a discarded browsing
++// context still answers true for a window that was current; its docshell is gone (no BrowserChild) and its document has lost
++// its ClientInfo (FreeInnerObjects), which LoadInfo::Create refuses for a load whose node is that document.
++//
++// The fix is at the call site, as one tagged line: the config is the one upstream made, or, when there is none, the config of the
++// principal of the window (StealthProxyConfigOf, in StealthIceResolverContext.cpp). GetProxyConfig stays as Mozilla wrote it.
++// Behaviour: dom/media/webrtc/transport/test/gtest/TestStealthPcProxyConfig.cpp. The whole PeerConnection of a removed iframe and of
++// a closed popup is a test of the wrapper's fake web (it needs a browser); it is not here.
++//
++// Run: node --test juggler/tests/*.test.mjs
++
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++const TREE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
++const read = rel => fs.readFileSync(path.join(TREE, rel), 'utf8');
++const T = 'dom/media/webrtc/transport/';
++const PC = 'dom/media/webrtc/jsapi/PeerConnectionImpl.cpp';
++
++test('the only config the PeerConnection gives its ICE context is what GetProxyConfig() gives, through our function', () => {
++  const text = read(PC);
++  // The only entry: one call of GetProxyConfig() in the file, and the statement after it hands its result to our function (one call
++  // of ours). A second place that asks GetProxyConfig() for a config, or a second call of ours, fails here.
++  assert.equal(text.match(/StealthProxyConfigOf\(/g).length, 1);
++  assert.equal(text.match(/[^:\w]GetProxyConfig\(\)/g).length, 1, 'a second use of GetProxyConfig()');
++  const call = '  auto proxyConfig = StealthProxyConfigOf(mWindow.get(), mForceProxy, GetProxyConfig());  // STEALTH-HOOK(network/proxy-udp)\n';
++  assert.ok(text.includes(call), 'SetConfiguration does not give the config of Mozilla to our function');
++  // The null config is still tested, after the hook: nothing is sent to the transport without one.
++  assert.ok(text.slice(text.indexOf(call) + call.length).startsWith('  if (proxyConfig) {'));
++  assert.match(text, /\n#include "transport\/StealthIceResolverContext\.h"  \/\/ STEALTH-HOOK\(network\/proxy-udp\)\n/);
++});
++
++test('GetProxyConfig is as Mozilla wrote it: the fix is at the call, not in the function', () => {
++  const text = read(PC);
++  const body = text.match(/PeerConnectionImpl::GetProxyConfig\(\)\s+const \{[\s\S]*?\n}\n/)[0];
++  assert.equal(body.match(/return nullptr;/g).length, 4, 'the function was edited');
++  assert.match(body, /auto\* browserChild = BrowserChild::GetFrom\(mWindow\);/);
++  assert.match(body, /Document\* doc = mWindow->GetExtantDoc\(\);/);
++  assert.doesNotMatch(body, /Stealth/);
++});
++
++test('our function: upstream\'s config first, its opt-out next, then the principal of the window, a tab id of 0 and no node', () => {
++  const header = read(T + 'StealthIceResolverContext.h');
++  assert.match(header, /std::unique_ptr<NrSocketProxyConfig> StealthProxyConfigOf\(\n\s+nsPIDOMWindowInner\* aWindow, bool aForceProxy,\n\s+std::unique_ptr<NrSocketProxyConfig> aUpstream\);/);
++  assert.match(header, /std::unique_ptr<NrSocketProxyConfig> StealthProxyConfigOfPrincipal\(\n\s+nsIPrincipal\* aPrincipal, uint64_t aTabId, bool aForceProxy\);/);
++  const code = read(T + 'StealthIceResolverContext.cpp');
++  const of = code.match(/std::unique_ptr<NrSocketProxyConfig> StealthProxyConfigOf\(\n[\s\S]*?\n}\n/)[0];
++  const upstream = of.indexOf('if (aUpstream) {\n    return aUpstream;\n  }');
++  const optOut = of.indexOf('Preferences::GetBool("media.peerconnection.disable_http_proxy", false)');
++  const principal = of.indexOf('scriptPrincipal->GetPrincipal()');
++  assert.ok(upstream >= 0 && optOut > upstream && principal > optOut, 'upstream, opt-out, principal, in that order');
++  assert.match(of, /if \(!aForceProxy &&\n\s+Preferences::GetBool/);
++  assert.match(of, /tabId = browserChild->GetTabId\(\);/);
++  assert.match(of, /StealthProxyConfigOfPrincipal\(principal, tabId, aForceProxy\);/);
++  // A config that cannot be made for the principal is made for none, which forces the proxy: never no config at all.
++  assert.match(of, /if \(!config && principal\) \{[\s\S]*?config = StealthProxyConfigOfPrincipal\(nullptr, tabId, true\);\n\s+\}\n\s+return config;/);
++  const core = code.match(/std::unique_ptr<NrSocketProxyConfig> StealthProxyConfigOfPrincipal\([\s\S]*?\n}\n/)[0];
++  assert.match(core, /principal = NullPrincipal::CreateWithoutOriginAttributes\(\);\n\s+forceProxy = true;/);
++  assert.match(core, /net::LoadInfo::Create\(\n\s+principal, principal, nullptr,/);
++  assert.match(core, /nsIContentPolicy::TYPE_PROXIED_WEBRTC_MEDIA/);
++  assert.match(core, /net::WebrtcProxyConfig\(dom::TabId\(aTabId\), loadInfoArgs, forceProxy\)/);
++});
++
++test('premises, so a new upstream that changes them is noticed: a discarded window is still "current", loses its ClientInfo, and a load with no node is not refused', () => {
++  const win = read('dom/base/nsGlobalWindowInner.cpp');
++  assert.match(win, /\/\/ still-current if we were current at the time it was discarded\.\n    return mOuterWindow && WasCurrentInnerWindow\(\);/);
++  const free = win.slice(win.indexOf('void nsGlobalWindowInner::FreeInnerObjects()'));
++  assert.ok(free.slice(0, 6000).includes('mClientSource.reset();'));
++  const info = read('netwerk/base/LoadInfo.cpp');
++  assert.match(info, /\/\/ No node means no document, so there is nothing to check\.\n  nsCOMPtr<nsINode> node = LoadingNode\(\);\n  if \(!node\) \{\n    return false;\n  \}/);
++  assert.match(info, /if \(loadInfo->IsDocumentMissingClientInfo\(\)\) \{\n    return Err\(NS_ERROR_CONTENT_BLOCKED\);/);
++  assert.match(read('dom/bindings/BindingUtils.cpp'), /if \(!window->IsCurrentInnerWindow\(\)\) \{\n\s+aRv\.ThrowInvalidStateError\("Window no longer active"\);/);
++  // What a missing config meant: plain UDP and plain TCP.
++  assert.match(read(T + 'nr_stealth_proxy_udp.h'), /A socket with no proxy config \(not of a\s+\* PeerConnection\) or of a PeerConnection that has no proxy is left plain/);
++  assert.match(read(T + 'ipc/WebrtcTCPSocket.cpp'), /if \(!mProxyConfig\.isSome\(\)\) \{\n    OpenWithoutHttpProxy\(nullptr\);/);
++});
++
++test('the gtest is built and the sources of the new code are the ones already built', () => {
++  assert.match(read(T + 'test/gtest/moz.build'), /\nSOURCES \+= \["TestStealthPcProxyConfig\.cpp"\]\n/);
++  assert.match(read(T + 'common.build'), /\ntransport_lcppsrcs \+= \["StealthIceResolverContext\.cpp"\]  # STEALTH-HOOK\(network\/doh\)\n/);
++  const test = read(T + 'test/gtest/TestStealthPcProxyConfig.cpp');
++  assert.match(test, /StealthProxyConfigOfPrincipal\(PagePrincipalOfContext\(6\)\.get\(\), 0, false\)/);
++  assert.match(test, /EXPECT_EQ\(6u, Of\(config\)\.loadInfoArgs\(\)\.originAttributes\(\)\.mUserContextId\)/);
++});
 diff --git a/juggler/tests/a_popup_is_not_pinned_to_the_declared_default_viewport.test.mjs b/juggler/tests/a_popup_is_not_pinned_to_the_declared_default_viewport.test.mjs
 new file mode 100644
 index 000000000000..d145cdfdee54
@@ -22733,6 +22830,132 @@ index 000000000000..92e60bee8f60
 +  const attributes = popupAttributes(old, 'linux', true);
 +  assert.equal(attributes.consumeoutsideclicks, undefined);
 +  assert.equal(attributes.ignorekeys, undefined);
++});
+diff --git a/juggler/tests/a_tcp_socket_of_a_peer_connection_is_refused_when_its_proxy_lookup_fails.test.mjs b/juggler/tests/a_tcp_socket_of_a_peer_connection_is_refused_when_its_proxy_lookup_fails.test.mjs
+new file mode 100644
+index 000000000000..60e11a047864
+--- /dev/null
++++ b/juggler/tests/a_tcp_socket_of_a_peer_connection_is_refused_when_its_proxy_lookup_fails.test.mjs
+@@ -0,0 +1,120 @@
++/// A TCP socket of a PeerConnection (TURN over TCP) is opened plain (DIRECT) only when its context has no proxy. Upstream's
++// WebrtcTCPSocket::OnProxyAvailable opens it plain at the end of the function for every other outcome too: a lookup that failed (a PAC
++// thread cancelled or shut down answers a failure status, which skips the proxy filters), a null info with a failed status, or an info of
++// a type it does not know. The socket then leaves from the host's own address while the context has a proxy. The UDP twin
++// (PcUdpProxy::KindFor) already reads a failed lookup as "proxy not known: nothing goes out".
++//
++// The hook is one guard before that end, StealthTcpSocketRefusesDirect (own file StealthWebrtcTcpSocket.h), which asks
++// StealthTcpDirectRefused (own file StealthIceResolverContext.cpp, declared in nr_stealth_network.h) and closes the socket. The
++// two hooks of OpenWithoutHttpProxy that sat before the bind (the context of the name lookup, the bind address) are one call,
++// StealthTcpSocketBorn. The file lists its entries here; the presence of each hook is the series' list of hooks.
++// Behaviour of the functions: dom/media/webrtc/transport/test/gtest/TestStealthTcpProxyRoad.cpp.
++//
++// Run: node --test juggler/tests/*.test.mjs
++
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { execFileSync } from 'node:child_process';
++import { fileURLToPath } from 'node:url';
++
++const TREE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
++const read = rel => fs.readFileSync(path.join(TREE, rel), 'utf8');
++const T = 'dom/media/webrtc/transport/';
++const TCP = T + 'ipc/WebrtcTCPSocket.cpp';
++const OWN = T + 'ipc/StealthWebrtcTcpSocket.h';
++
++const HOOK = '  if (StealthTcpSocketRefusesDirect(this, aResult, aProxyinfo)) return NS_OK;  // STEALTH-HOOK(network/proxy-udp)\n';
++
++function onProxyAvailable() {
++  const text = read(TCP);
++  const start = text.indexOf('NS_IMETHODIMP WebrtcTCPSocket::OnProxyAvailable(');
++  assert.ok(start > 0);
++  return text.slice(start, text.indexOf('\n}\n', start) + 3);
++}
++
++test('the only plain open at the end of OnProxyAvailable is below the refusal of a socket whose lookup failed or answered an unknown proxy', () => {
++  const body = onProxyAvailable();
++  assert.ok(body.includes(HOOK), 'no refusal before the plain open');
++  const plain = body.indexOf('OpenWithoutHttpProxy(nullptr);');
++  assert.ok(plain > 0);
++  assert.ok(body.indexOf(HOOK) < plain, 'the refusal comes after the plain open');
++  assert.equal(body.match(/OpenWithoutHttpProxy\(nullptr\)/g).length, 1, 'a second plain open that the refusal does not guard');
++  // The known types are decided before: the refusal sees only what is left.
++  assert.ok(body.indexOf('OpenWithHttpProxy()') < body.indexOf(HOOK));
++  assert.ok(body.indexOf('OpenWithoutHttpProxy(aProxyinfo);') < body.indexOf(HOOK));
++});
++
++test('the rule is the one of UDP: only "no proxy" (lookup succeeded, no info) opens the socket plain', () => {
++  const own = read(T + 'StealthIceResolverContext.cpp');
++  const fn = own.match(/bool StealthTcpDirectRefused\([\s\S]*?\n}\n/)[0];
++  assert.match(fn, /return aHasProxyConfig && \(aLookupFailed \|\| aInfo != nullptr\);/);
++  assert.match(read('netwerk/socket/StealthPcUdpProxy.cpp'), /Kind kind = NS_SUCCEEDED\(aStatus\) \? Kind::Direct : Kind::Blocked;/);
++});
++
++test('the refusal closes the socket with NS_ERROR_FAILURE and is the only caller of the rule in the files of the socket', () => {
++  const own = read(OWN);
++  const fn = own.match(/static bool TcpSocketRefusesDirect\([\s\S]*?\n  }\n/)[0];
++  assert.match(fn, /StealthTcpDirectRefused\(aSocket->mProxyConfig\.isSome\(\), NS_FAILED\(aResult\), aProxyInfo\)/);
++  assert.match(fn, /aSocket->CloseWithReason\(NS_ERROR_FAILURE\);\n    return true;/);
++  const calls = [TCP, OWN].map(f => (read(f).match(/StealthTcpDirectRefused\(/g) || []).length);
++  assert.deepEqual(calls, [0, 1], 'the rule is asked from Mozilla\'s file, or from a second place');
++  // The function is declared in the header our file includes; the file of Mozilla has one include of ours.
++  assert.match(read(T + 'nr_stealth_network.h'), /\nbool StealthTcpDirectRefused\(bool aHasProxyConfig, bool aLookupFailed, nsIProxyInfo\* aInfo\);\n/);
++  assert.match(own, /#include "transport\/nr_stealth_network\.h"/);
++  const text = read(TCP);
++  assert.match(text, /\n#include "StealthWebrtcTcpSocket\.h"  \/\/ STEALTH-HOOK\(network\/proxy-udp\)\n/);
++  assert.doesNotMatch(text, /StealthIceResolverContext\.h/);
++  assert.equal(text.match(/\n#include [^\n]*STEALTH-HOOK/g).length, 1, 'a second tagged include');
++});
++
++test('the name context and the bind address of the transport come from one call, StealthTcpSocketBorn: the only entry of both', () => {
++  const text = read(TCP);
++  assert.doesNotMatch(text, /StealthTcpNameContext\(/);
++  assert.doesNotMatch(text, /StealthTcpBindAddress\(/);
++  assert.equal(text.match(/StealthTcpSocketBorn\(/g).length, 1);
++  assert.match(read(T + 'nr_stealth_network.h'),
++    /\nbool StealthTcpSocketBorn\(nsISocketTransport\* aTransport, const net::WebrtcProxyConfig\* aConfig, const char\* aDeclaredAddress,\n\s+uint16_t aNicerPort, union PRNetAddr\* aOut\);\n/);
++  // Of the files of the engine outside the tests, only our file and the function of the context call the two.
++  const own = read(OWN);
++  assert.match(own, /mozilla::StealthTcpSocketBorn\(aSocket->mTransport, aSocket->mProxyConfig\.ptrOr\(nullptr\),\n\s+aSocket->mLocalAddress\.get\(\), aSocket->mLocalPort, aAddr\);/);
++  // The ceiling of the series (tools/hook-budget.json). Skipped where the release tag is not in the checkout.
++  let diff = null;
++  try {
++    diff = execFileSync('git', ['diff', '-U0', 'FIREFOX_159_0_RELEASE', '--', TCP],
++      { cwd: TREE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
++  } catch (e) {
++    diff = null;
++  }
++  if (diff) {
++    const added = diff.split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).length;
++    assert.ok(added <= 17, `${added} lines of ours in WebrtcTCPSocket.cpp, the ceiling is 17`);
++  }
++});
++
++test('the channel of the proxy lookup that the swap drops is never opened, and both lookups swap through one function', () => {
++  // The behaviour is in netwerk/test/gtest/TestStealthLookupLoadInfo.cpp (TheChannelTheSwapDropsIsNeverOpened, with its control).
++  // Here: the lookup of this socket, between the channel Mozilla makes and the proxy service, opens nothing.
++  const text = read(TCP);
++  const start = text.indexOf('nsresult WebrtcTCPSocket::DoProxyConfigLookup() {');
++  assert.ok(start > 0);
++  const body = text.slice(start, text.indexOf('\n}\n', start) + 3);
++  assert.doesNotMatch(body, /AsyncOpen|\bOpen\(|Open2|OpenWith/);
++  assert.match(body, /\n  if \(StealthSwapTcpLookupChannel\(this, channel, &rv\)\) return rv;  \/\/ STEALTH-HOOK\(network\/proxy-udp\)\n/);
++  assert.ok(body.indexOf('NS_NewChannel(') < body.indexOf('StealthSwapTcpLookupChannel(') && body.indexOf('StealthSwapTcpLookupChannel(') < body.indexOf('pps->AsyncResolve(channel'));
++  // The swap of the socket and the one of ProxyConfigLookup are the same function, which only makes the new channel.
++  assert.match(read(OWN), /return StealthSwapChannelOfLoadInfo\(aSocket->mURI, flags, aSocket->mProxyConfig->loadInfoArgs\(\), aChannel, aRv\);/);
++  const doc = read('netwerk/ipc/StealthDocumentChannel.cpp');
++  assert.match(doc, /  return StealthSwapChannelOfLoadInfo\(aURI, aProxyResolveFlags, loadInfo\.ref\(\),\s+aChannel, aRv\);/);
++  const core = doc.slice(doc.indexOf('bool StealthSwapChannelOfLoadInfo('));
++  const fn = core.slice(0, core.indexOf('\n}\n') + 3);
++  assert.doesNotMatch(fn, /AsyncOpen|\bOpen\(|Open2/);
++});
++
++test('the gtest of the rule is built', () => {
++  assert.match(read(T + 'test/gtest/moz.build'), /\nSOURCES \+= \["TestStealthTcpProxyRoad\.cpp"\]\n/);
++  const test = read(T + 'test/gtest/TestStealthTcpProxyRoad.cpp');
++  assert.match(test, /StealthTcpDirectRefused\(true, true, nullptr\)/);
++  assert.match(test, /StealthTcpDirectRefused\(true, false, nullptr\)/);
 +});
 diff --git a/juggler/tests/a_wheel_a_popup_consumed_is_not_sent.test.mjs b/juggler/tests/a_wheel_a_popup_consumed_is_not_sent.test.mjs
 new file mode 100644
