@@ -28,15 +28,15 @@
   };
   emacs-plus = {
     pname = "emacs-plus";
-    version = "4298d9bdfd9a1eb4dc39f158db32964606c3fa02";
+    version = "86277b88b825025c67f031a2b1cc9f2e94eb32f9";
     src = fetchFromGitHub {
       owner = "d12frosted";
       repo = "homebrew-emacs-plus";
-      rev = "4298d9bdfd9a1eb4dc39f158db32964606c3fa02";
+      rev = "86277b88b825025c67f031a2b1cc9f2e94eb32f9";
       fetchSubmodules = false;
-      sha256 = "sha256-Hu7suGaDqQq6cfOBeK+F0G+YZGCEMIEj1mSNKBzhj/w=";
+      sha256 = "sha256-2D/8JQlOb2UuWUicS7ejUAB1/M14QDjJtG0pAaV/Q3U=";
     };
-    date = "2026-12-09";
+    date = "2026-12-10";
   };
   hammerspoon = {
     pname = "hammerspoon";
@@ -100,10 +100,10 @@
   };
   vivaldi-darwin = {
     pname = "vivaldi-darwin";
-    version = "8.3.4191.52";
+    version = "8.3.4191.55";
     src = fetchurl {
-      url = "https://downloads.vivaldi.com/stable/Vivaldi.8.3.4191.52.universal.dmg";
-      sha256 = "sha256-y0AKB2Uo4G5StqnO/DMOJVXsATAObNSDDe/Ufc8E7EY=";
+      url = "https://downloads.vivaldi.com/stable/Vivaldi.8.3.4191.55.universal.dmg";
+      sha256 = "sha256-liUqj3Zz3NOwVwKkbNk+XFUx8j9y6dmYhQvkRq1U/6c=";
     };
   };
   zen-browser = {

@@ -37,7 +37,7 @@
     },
     "emacs-plus": {
         "cargoLock": null,
-        "date": "2026-12-09",
+        "date": "2026-12-10",
         "extract": null,
         "name": "emacs-plus",
         "passthru": null,
@@ -49,12 +49,12 @@
             "name": null,
             "owner": "d12frosted",
             "repo": "homebrew-emacs-plus",
-            "rev": "4298d9bdfd9a1eb4dc39f158db32964606c3fa02",
-            "sha256": "sha256-Hu7suGaDqQq6cfOBeK+F0G+YZGCEMIEj1mSNKBzhj/w=",
+            "rev": "86277b88b825025c67f031a2b1cc9f2e94eb32f9",
+            "sha256": "sha256-2D/8JQlOb2UuWUicS7ejUAB1/M14QDjJtG0pAaV/Q3U=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "4298d9bdfd9a1eb4dc39f158db32964606c3fa02"
+        "version": "86277b88b825025c67f031a2b1cc9f2e94eb32f9"
     },
     "hammerspoon": {
         "cargoLock": null,
@@ -173,11 +173,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-y0AKB2Uo4G5StqnO/DMOJVXsATAObNSDDe/Ufc8E7EY=",
+            "sha256": "sha256-liUqj3Zz3NOwVwKkbNk+XFUx8j9y6dmYhQvkRq1U/6c=",
             "type": "url",
-            "url": "https://downloads.vivaldi.com/stable/Vivaldi.8.3.4191.52.universal.dmg"
+            "url": "https://downloads.vivaldi.com/stable/Vivaldi.8.3.4191.55.universal.dmg"
         },
-        "version": "8.3.4191.52"
+        "version": "8.3.4191.55"
     },
     "zen-browser": {
         "cargoLock": null,
