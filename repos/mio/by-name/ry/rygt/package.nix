@@ -64,6 +64,7 @@ stdenv.mkDerivation {
   ++ lib.optionals buildRuntimeLibs [ ./patches/gt7-posix-stub.patch ]
   ++ lib.optionals isLinux [
     ./patches/linux-dynamic-linking.patch
+    ./patches/linux-ps4-interp.patch
     ./patches/linux-socket.patch
     ./patches/linux-runtime.patch
     ./patches/linux-prx-runpath.patch
@@ -159,6 +160,10 @@ stdenv.mkDerivation {
       readelf -lW ported.elf | grep -F '${stdenv.cc.bintools.dynamicLinker}'
       "$out/bin/ryty" --target linux --ps5 --skip-syscall-check --skip-sce-module --verify fixture.self ported-self.elf
       readelf -lW ported-self.elf | grep -F '${stdenv.cc.bintools.dynamicLinker}'
+      python ${./test-ps4-interp.py} fixture.elf fixture-interp.elf
+      "$out/bin/ryty" --target linux --ps5 --skip-syscall-check --skip-sce-module --verify fixture-interp.elf ported-interp.elf
+      test "$(readelf -lW ported-interp.elf | grep -c 'Requesting program interpreter')" = 1
+      readelf -lW ported-interp.elf | grep -F 'Requesting program interpreter: ${stdenv.cc.bintools.dynamicLinker}'
       if "$out/bin/ryty" --target linux --ps5 --skip-syscall-check --skip-sce-module encrypted.self encrypted.elf; then
         echo "encrypted SELF was accepted" >&2
         exit 1

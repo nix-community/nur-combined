@@ -1,0 +1,13 @@
+--- a/core/relinker/elfpatcher/src/general/SegmentFilter.cpp
++++ b/core/relinker/elfpatcher/src/general/SegmentFilter.cpp
+@@ -13,6 +13,10 @@
+ bool SegmentFilter::ShouldSkip(const Domain::ProgramHeader& ph) const {
+     if (ph.Type == PT_OS_PROCPARAM) return false;
+     if (_isSceSpecificSegment(ph.Type)) return true;
++    // PS4 images carry their FreeBSD loader path (/libexec/ld-elf.so.1) in
++    // PT_INTERP. The Linux layout appends its own PT_INTERP, and the kernel
++    // uses the first one, so the original entry must not survive.
++    if (ph.Type == PT_INTERP) return true;
+     if (ph.Type == PT_DYNAMIC) return true;
+     if (ph.Type == PT_NOTE && ph.MappedAddress == 0 && ph.FileSize > 0) return true;
+     return false;

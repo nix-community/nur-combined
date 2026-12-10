@@ -17,8 +17,9 @@ materialize package files, not a directly runnable dump. `nix build .#rygt7`
 prepares the PS4 game during its own build: it extracts the base PKG with
 `orbis`, merges the `Fix_9.00` update (0100 -> 01.71), and ports `eboot.bin`
 into the `GT7` executable, installing `GT7`, `libs/` and `app0/CUSA24769` under
-`share/rygt7/game`. `sce_sys/license.info` is skipped because it is encrypted
-with a per-console key that the package does not carry.
+`share/rygt7/game`. No porting happens at run time; `nix run .#rygt7` starts
+the prepared `GT7` from that folder. `sce_sys/license.info` is skipped because
+it is encrypted with a per-console key that the package does not carry.
 
 For the generic `rygt` package, start with the decrypted `eboot.bin` and
 `sce_module` folder from your own dump. Keep `app0/CUSA24769` beside the
