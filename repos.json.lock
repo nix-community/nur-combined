@@ -633,8 +633,8 @@
             "url": "https://github.com/ihebchagra/nur-packages"
         },
         "charmbracelet": {
-            "rev": "2ecb8bd7184e30fe08898297938fd4ceb3ce928a",
-            "sha256": "1k4sqazzxxc1sli427fa4xxg4hhb8wxffdpsjvl6p6bbaj5kfzx9",
+            "rev": "84f3123863b96e61c4dcb9fd62ee51832dc462b3",
+            "sha256": "01iz14kvaj5rzbpx3k06ykiy3ipwa30kdr28h96y0kfm2qpayrin",
             "url": "https://github.com/charmbracelet/nur"
         },
         "chekist32": {
@@ -691,11 +691,6 @@
             "rev": "56321d38e3d23fde2511c782074a17f0684bc69f",
             "sha256": "01vcz974jzawgs63xnsl8cs8fv9642qg1f97zhcj818nawwjbgqw",
             "url": "https://github.com/CinQwQeggs01/nur-packages-template"
-        },
-        "claymorwan": {
-            "rev": "88cbc177c78560ff9b30cad5f6b5ee6f2e76b14f",
-            "sha256": "19p29kzlqdwci7k2qzch961sk4bmiic3w7rjng4ki37r3v7dfp0y",
-            "url": "https://github.com/claymorwan/nurpkgs"
         },
         "clefru": {
             "rev": "bd88c0641795c818877f3f3184b24be9a8fbfaa5",
@@ -2855,11 +2850,6 @@
             "rev": "b6dce7577e95a022be448522496310959487f347",
             "sha256": "13qfh3zpn8ig640gg9s05g8ryv87iqfn9h4i51jh0kdq3ydwjq5z",
             "url": "https://github.com/unstable-code/nur-packages"
-        },
-        "uriotv": {
-            "rev": "0987fd3d9fefc088906fd96b3340b666f8373a87",
-            "sha256": "1s4piwirjwq8icq2wpkzwv8cnrh76yab1jsqv2l6aw8xhmvaibr7",
-            "url": "https://github.com/urioTV/urio-nur"
         },
         "utybo": {
             "rev": "c9c42cef37babfaa1f367872949789e9b8be2a8b",
