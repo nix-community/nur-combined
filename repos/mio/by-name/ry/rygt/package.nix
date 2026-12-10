@@ -60,6 +60,8 @@ stdenv.mkDerivation {
   patches = [
     ./patches/cmake-languages.patch
     ./patches/self-unwrap.patch
+    ./patches/linux-placeholders.patch
+    ./patches/linux-guest-self.patch
   ]
   ++ lib.optionals buildRuntimeLibs [ ./patches/gt7-posix-stub.patch ]
   ++ lib.optionals isLinux [

@@ -56,10 +56,18 @@ rygt.overrideAttrs (old: {
         mkdir -p "$game/libs"
         cp -a "$out"/lib/rygt/*.prx "$game/libs/"
 
+        # libSceSecure and logiWheel ship next to the executable instead of in
+        # sce_module, but `ryty` converts guest modules from sce_module only.
+        for module in libSceSecure.prx logiWheel.prx; do
+          if [ -f "$title/$module" ]; then
+            cp -f "$title/$module" "$title/sce_module/$module"
+          fi
+        done
+
         (
           cd "$game"
           "$out/bin/ryty" --target linux --ps4 \
-            --app0 app0/CUSA24769 --skip-syscall-check --skip-sce-module --verify \
+            --app0 app0/CUSA24769 --skip-syscall-check --verify \
             app0/CUSA24769/eboot.bin ./GT7
         )
 

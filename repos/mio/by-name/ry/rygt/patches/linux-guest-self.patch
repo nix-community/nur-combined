@@ -1,0 +1,55 @@
+--- a/core/relinker/relinker/src/guest/GuestModuleBuilder.cpp
++++ b/core/relinker/relinker/src/guest/GuestModuleBuilder.cpp
+@@ -1,4 +1,6 @@
+ #include <relinker/guest/GuestImage.hpp>
++#include <relinker/parsing/ElfReader.hpp>
++#include <cstring>
+ #include <elfpatcher/general/GuestModuleWriter.hpp>
+ #include <codegen/IAmd64OnlyConverter.hpp>
+ #include <io/FileReader.hpp>
+@@ -32,7 +34,11 @@
+         char magic[4]{};
+         stream.read(magic, 4);
+         if (stream.bad()) throw Domain::RelinkerException("Cannot read guest candidate magic: " + entry.path().string());
+-        if (stream.gcount() == 4 && static_cast<unsigned char>(magic[0]) == 0x7f && magic[1] == 'E' && magic[2] == 'L' && magic[3] == 'F') paths.push_back(entry.path());
++        // Game modules are normally fake-signed SELF containers; UnwrapSelf turns them into the plain ELF
++        // GuestImageReader reads (encrypted or compressed images still fail there with a clear error).
++        const bool isElf = stream.gcount() == 4 && static_cast<unsigned char>(magic[0]) == 0x7f && magic[1] == 'E' && magic[2] == 'L' && magic[3] == 'F';
++        const bool isSelf = stream.gcount() == 4 && static_cast<unsigned char>(magic[0]) == 0x4f && magic[1] == 0x15 && magic[2] == 0x3d && magic[3] == 0x1d;
++        if (isElf || isSelf) paths.push_back(entry.path());
+     }
+     if (!unmatchedExclusions.empty()) throw Domain::RelinkerException("Excluded sce_module file not found: " + *unmatchedExclusions.begin());
+     std::sort(paths.begin(), paths.end());
+@@ -43,7 +49,31 @@
+     std::set<std::string> outputNames;
+     Io::FileReader reader;
+     for (const auto& path : paths) {
+-        auto image = GuestImageReader().Read(path, reader.Read(path.string()));
++        auto bytes = UnwrapSelf(reader.Read(path.string()));
++        // The console loader maps PT_SCE_RELRO read-write, and the Windows loader rewrites that header to
++        // PT_LOAD before converting. GuestImageReader only accepts PT_LOAD, so do the same here.
++        if (bytes.size() >= 0x40 && bytes[0] == 0x7f && bytes[1] == 'E' && bytes[2] == 'L' && bytes[3] == 'F') {
++            std::uint64_t phOff = 0;
++            std::uint16_t phEntSize = 0, phNum = 0;
++            std::memcpy(&phOff, bytes.data() + 0x20, sizeof(phOff));
++            std::memcpy(&phEntSize, bytes.data() + 0x36, sizeof(phEntSize));
++            std::memcpy(&phNum, bytes.data() + 0x38, sizeof(phNum));
++            if (phEntSize >= 0x38 && phOff <= bytes.size() &&
++                static_cast<std::uint64_t>(phNum) * phEntSize <= bytes.size() - phOff) {
++                for (std::uint16_t index = 0; index < phNum; ++index) {
++                    const std::size_t headerOffset = static_cast<std::size_t>(phOff) + static_cast<std::size_t>(index) * phEntSize;
++                    std::uint32_t type = 0, flags = 0;
++                    std::memcpy(&type, bytes.data() + headerOffset, sizeof(type));
++                    std::memcpy(&flags, bytes.data() + headerOffset + 4, sizeof(flags));
++                    if (type != 0x61000010u) continue;
++                    type = 1u;      // PT_LOAD
++                    flags |= 2u;    // PF_W
++                    std::memcpy(bytes.data() + headerOffset, &type, sizeof(type));
++                    std::memcpy(bytes.data() + headerOffset + 4, &flags, sizeof(flags));
++                }
++            }
++        }
++        auto image = GuestImageReader().Read(path, bytes);
+         if (image.OutputName.find_first_of("$\r\n") != std::string::npos) throw Domain::RelinkerException("Unsupported guest filename: " + image.OutputName);
+         std::string folded = image.OutputName;
+         if (windows) {

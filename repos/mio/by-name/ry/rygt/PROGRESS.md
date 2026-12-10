@@ -1,5 +1,27 @@
 # RyGT progress
 
+## 2026-12-10
+
+### Completed
+
+- The `placeholders` libraries are built on Linux too, so a ported GT7 finds
+  every `libs/*.prx` its `DT_NEEDED` entries name. NID exports use quoted
+  assembler labels (the same trick as the GT7 supplemental stub).
+- Game modules in `sce_module` are SELF containers; the relinker now unwraps
+  them and converts them to guest modules, so `libSceFios2`, `libSceSecure`
+  and `logiWheel` no longer need native stand-ins.
+- SELF unwrapping rewrites `PT_SCE_RELRO` to a writable `PT_LOAD`, as the
+  manual Windows setup does. Without it 46k relocations targeted unmapped
+  memory and glibc crashed while relocating the image.
+
+### Remaining
+
+- GT7 1.71 imports 272 NIDs the Linux runtime does not export. Most are
+  shadGT's `libSceGnmDriver` renderer, plus `libSceVideoOut`,
+  `libSceAudio3d` and `libSceNpWebApi2` calls. Starting `GT7` now stops with
+  `symbol lookup error: undefined symbol: <NID>`; a running game needs the
+  Windows-only renderer ported.
+
 ## 2026-12-06
 
 ### Completed

@@ -25,7 +25,7 @@
  
  namespace Relinker {
  
-@@ -13,6 +16,113 @@
+@@ -13,6 +16,127 @@
  
  }
  
@@ -94,6 +94,7 @@
 +
 +    struct ProgramHeaderEntry {
 +        std::uint32_t type;
++        std::uint32_t flags;
 +        std::uint64_t offset;
 +        std::uint64_t fileSize;
 +    };
@@ -103,6 +104,7 @@
 +        const std::size_t headerOffset = elfOffset + programHeaderOffset + index * programHeaderEntrySize;
 +        ProgramHeaderEntry header{};
 +        header.type = readU32(headerOffset);
++        header.flags = readU32(headerOffset + 0x04);
 +        header.offset = readU64(headerOffset + 0x08);
 +        header.fileSize = readU64(headerOffset + 0x20);
 +        if (header.fileSize > std::numeric_limits<std::uint64_t>::max() - header.offset)
@@ -131,6 +133,18 @@
 +            const std::size_t versionOffset = selfSize - static_cast<std::size_t>(header.fileSize);
 +            std::memcpy(output.data() + header.offset, fileBuffer.data() + versionOffset, header.fileSize);
 +        }
++    }
++
++    // The console loader maps PT_SCE_RELRO read-write while applying relocations. The manual setup
++    // rewrites that header to a read-write PT_LOAD before converting, so do the same here: otherwise the
++    // relinker drops the segment and relocations into it point at unmapped memory.
++    for (std::size_t index = 0; index < headers.size(); ++index) {
++        if (headers[index].type != 0x61000010u) continue;
++        const std::size_t headerOffset = 0x40 + index * programHeaderEntrySize;
++        const std::uint32_t type = 1u; // PT_LOAD
++        const std::uint32_t flags = headers[index].flags | 2u; // PF_W
++        std::memcpy(output.data() + headerOffset, &type, sizeof(type));
++        std::memcpy(output.data() + headerOffset + 0x04, &flags, sizeof(flags));
 +    }
 +
 +    return output;
