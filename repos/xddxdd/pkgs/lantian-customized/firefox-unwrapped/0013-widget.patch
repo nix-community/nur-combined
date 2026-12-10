@@ -436,7 +436,7 @@ new file mode 100644
 index 000000000000..de3b5b532be1
 --- /dev/null
 +++ b/gfx/2d/StealthCanvasProjection.h
-@@ -0,0 +1,227 @@
+@@ -0,0 +1,229 @@
 +/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -596,15 +596,15 @@ index 000000000000..de3b5b532be1
 +
 +/**
 + * The same for the stand-in itself: StandIn is the recording surface class of
-+ * DrawTargetRecording.cpp (it is not named in any header), with the public
-+ * members mSize and mStealth. The hook in SourceSurfaceRecording::GetDataSurface
-+ * passes `this` and Mozilla's own expression, mOriginalSurface->GetDataSurface(),
-+ * which runs first.
++ * DrawTargetRecording.cpp (it is not named in any header), which reports its
++ * size through GetSize and carries the public member mStealth. The hook in
++ * SourceSurfaceRecording::GetDataSurface passes `this` and Mozilla's own
++ * expression, mOriginalSurface->GetDataSurface(), which runs first.
 + */
 +template <class StandIn>
 +already_AddRefed<DataSourceSurface> StealthProjectOriginal(
 +    const StandIn* aStandIn, already_AddRefed<DataSourceSurface> aData) {
-+  return StealthProjectOriginal(std::move(aData), aStandIn->mSize,
++  return StealthProjectOriginal(std::move(aData), aStandIn->GetSize(),
 +                                aStandIn->mStealth);
 +}
 +
@@ -628,10 +628,11 @@ index 000000000000..de3b5b532be1
 +/**
 + * The body of DrawTargetRecording::StealthProjectedSurface. StandIn is the
 + * recording surface class of DrawTargetRecording.cpp (it is not named in any
-+ * header): constructed (aSize, aFormat, aRecorder, aOriginal), with a public
-+ * StealthStandIn mStealth. The test comes BEFORE the stand-in is made:
-+ * making it adds a stored object to the recorder and destroying it records an
-+ * event, so a refusal must leave the recording untouched.
++ * header): constructed (IntRect(IntPoint(0, 0), aSize), aFormat, aRecorder,
++ * aOriginal), with a public StealthStandIn mStealth. The test comes BEFORE the
++ * stand-in is made: making it adds a stored object to the recorder and
++ * destroying it records an event, so a refusal must leave the recording
++ * untouched.
 + *
 + * Surface is SourceSurface; it is a parameter only so that the calls on it
 + * are resolved where the template is instantiated (DrawTargetRecording.cpp),
@@ -651,8 +652,9 @@ index 000000000000..de3b5b532be1
 +  if (!StealthCanProjectRecording(aSurface, aNoise)) {
 +    return nullptr;
 +  }
-+  RefPtr<StandIn> standIn = MakeRefPtr<StandIn>(
-+      aSurface->GetSize(), aSurface->GetFormat(), aRecorder, aSurface);
++  RefPtr<StandIn> standIn =
++      MakeRefPtr<StandIn>(IntRect(IntPoint(0, 0), aSurface->GetSize()),
++                          aSurface->GetFormat(), aRecorder, aSurface);
 +  standIn->mStealth.noise = aNoise;
 +  standIn->mStealth.premultiplied = aPremultiplied;
 +  StealthRecordProjection(aDT, aRecorder, aSurface, standIn.get(),
