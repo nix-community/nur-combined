@@ -28,6 +28,7 @@ let
       ./0017-third-party.patch
       ./0018-xpfe.patch
       ./0019-security.patch
+      ./0020-extension-signatures.patch
     ];
 
     meta = {

@@ -1,14 +1,13 @@
 diff --git a/xpcom/reflect/xptinfo/xptinfo.h b/xpcom/reflect/xptinfo/xptinfo.h
-index 7b1d918..b99db24 100644
+index 7b1d918e86af..8f342175a4f1 100644
 --- a/xpcom/reflect/xptinfo/xptinfo.h
 +++ b/xpcom/reflect/xptinfo/xptinfo.h
-@@ -504,7 +504,8 @@ static_assert(sizeof(nsXPTMethodInfo) == 8, "wrong size");
+@@ -504,7 +504,7 @@ static_assert(sizeof(nsXPTMethodInfo) == 8, "wrong size");
  #if defined(MOZ_THUNDERBIRD) || defined(MOZ_SUITE)
  #  define PARAM_BUFFER_COUNT 18
  #else
 -#  define PARAM_BUFFER_COUNT 14
-+// Stealthfox: bumped 14 -> 15 for jugglerSendMouseEvent (15 args).
-+#  define PARAM_BUFFER_COUNT 15
++#  define PARAM_BUFFER_COUNT 15  // STEALTH-HOOK(automation/input)
  #endif
  
  /**

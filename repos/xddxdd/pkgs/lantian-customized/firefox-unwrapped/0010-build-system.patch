@@ -1,36 +1,1229 @@
+diff --git a/build/stealth_check_build_files.py b/build/stealth_check_build_files.py
+new file mode 100644
+index 000000000000..426d5974c8f4
+--- /dev/null
++++ b/build/stealth_check_build_files.py
+@@ -0,0 +1,253 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++"""Read our build files in mozbuild's own sandbox, without configure.
++
++A build file error (an unsorted list, a variable assigned twice, an include
++that does not exist, a source file that is not there) otherwise surfaces only
++when a CI build reaches the backend, an hour of runner time later: the first
++candidate of the hook layout stopped on toolkit/components/urlformatter's
++EXTRA_JS_MODULES list, which mozbuild wants sorted.
++
++Checked: every moz.build or *.mozbuild that carries a STEALTH-HOOK marker or
++names one of our Stealth* files, read once per target (Windows, Linux, macOS)
++with the same reader `mach file-info` uses (EmptyConfig: no objdir needed).
++Each source, export and module it lists must exist in the tree.
++
++And every source of ours (Stealth*.c/cpp/mm, nr_stealth*) must be named by a
++build file or #included by another file. StealthFontFileStream.cpp was split
++out of gfxDWriteCommon.cpp and listed nowhere: Linux does not need it, and the
++Windows link failed on its symbols an hour and a quarter into the build.
++
++And a source of ours that reaches a header generated from IPDL, directly or
++through a header of ours, needs chromium-config in its directory's moz.build:
++that is what puts ipc/ipdl/_ipdlheaders on the include path. The sessions
++directory lacked it and stopped on mozilla/dom/PrefsTypes.h 80 minutes in.
++
++Run: python build/stealth_check_build_files.py   (exit 1 on any problem)
++     python build/stealth_check_build_files.py <file>...   (only those)
++     python build/stealth_check_build_files.py --self-test
++"""
++
++import glob
++import os
++import re
++import subprocess
++import sys
++
++TREE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
++for p in ["python/mozbuild", "python/mach", "python/mozversioncontrol", "python/mozterm", "python/mozboot", "layout/tools/reftest"] + [
++    os.path.relpath(d, TREE) for d in glob.glob(os.path.join(TREE, "testing/mozbase/*")) + glob.glob(os.path.join(TREE, "third_party/python/*"))
++]:
++    for sub in ("", "lib", "src"):
++        d = os.path.join(TREE, p, sub)
++        if os.path.isdir(d):
++            sys.path.append(d)
++
++from mozbuild.frontend.context import Path  # noqa: E402
++from mozbuild.frontend.reader import BuildReader, EmptyConfig  # noqa: E402
++
++TARGETS = {
++    "windows": {"OS_TARGET": "WINNT", "OS_ARCH": "WINNT", "MOZ_WIDGET_TOOLKIT": "windows", "TARGET_CPU": "x86_64", "CC_TYPE": "clang-cl", "TARGET_KERNEL": "WINNT"},
++    "linux": {"OS_TARGET": "Linux", "OS_ARCH": "Linux", "MOZ_WIDGET_TOOLKIT": "gtk", "TARGET_CPU": "x86_64", "CC_TYPE": "clang", "CC_VERSION": "19.1.0", "TARGET_KERNEL": "Linux", "MOZ_X11": "1", "MOZ_WAYLAND": "1"},
++    "macos": {"OS_TARGET": "Darwin", "OS_ARCH": "Darwin", "MOZ_WIDGET_TOOLKIT": "cocoa", "TARGET_CPU": "aarch64", "CC_TYPE": "clang", "CC_VERSION": "19.1.0", "TARGET_KERNEL": "Darwin"},
++}
++# Lists whose entries are files of the source directory (a leading "!" is the
++# objdir, a leading "/" the top of the tree).
++FILE_LISTS = ("SOURCES", "UNIFIED_SOURCES", "EXPORTS", "EXTRA_JS_MODULES", "XPIDL_SOURCES",
++              "WEBIDL_FILES", "IPDL_SOURCES", "MOZ_SRC_FILES", "FINAL_TARGET_FILES", "JS_PREFERENCE_PP_FILES")
++OURS = re.compile(r"STEALTH-HOOK|Stealth[A-Z]\w*\.(cpp|h|mm|c|cc|sys\.mjs|js|mozbuild|yaml)")
++OUR_SOURCE = re.compile(r"(^|/)((Test)?Stealth[A-Za-z0-9]*|nr_stealth\w*)\.(c|cc|cpp|mm)$")
++OUR_HEADER = re.compile(r"(^|/)(Stealth[A-Za-z0-9]*|nr_stealth\w*)\.h$")
++BUILD_FILES = ("*moz.build", "*.mozbuild", "*.build", "*.gyp", "*.gypi")
++
++
++def git(*args):
++    return subprocess.run(["git", "-C", TREE, *args], capture_output=True).stdout.decode("utf-8", "replace")
++
++
++def orphans(sources, build_text, include_text):
++    """The sources no build file names (in either quote) and no #include
++    line pulls in."""
++    out = []
++    for s in sources:
++        b = re.escape(os.path.basename(s))
++        if not re.search(r"""["'/]%s["']""" % b, build_text) and not re.search(r'["/]%s"' % b, include_text):
++            out.append(s)
++    return out
++
++
++def orphan_problems():
++    sources = [p for p in git("ls-files", "-z").split("\0") if OUR_SOURCE.search(p)]
++    names = "|".join(sorted({re.escape(os.path.basename(s)) for s in sources}))
++    build_text = git("grep", "-hE", names, "--", *BUILD_FILES)
++    include_text = git("grep", "-hE", r'#\s*include\s*"[^"]*(%s)"' % names)
++    return [f"{s}: no build file lists it and nothing #includes it"
++            for s in orphans(sources, build_text, include_text)]
++
++
++def missing_ipc_config(sources, read, generated, build_text):
++    """The sources that reach a generated IPC header while their directory's
++    moz.build does not include chromium-config. read(name) gives the text of a
++    source or header of ours (None for anyone else's); build_text(dir) the
++    moz.build of that directory (None when a parent's lists the source)."""
++    out = []
++    for s in sources:
++        seen, todo, reached = set(), [read(s)], False
++        while todo:
++            for inc in re.findall(r'#\s*include\s*"([^"]+)"', todo.pop() or ""):
++                base = inc.rsplit("/", 1)[-1]
++                reached = reached or base in generated
++                if base not in seen:
++                    seen.add(base)
++                    todo.append(read(base))
++        build = build_text(os.path.dirname(s))
++        if reached and build is not None and "chromium-config" not in build:
++            out.append(s)
++    return out
++
++
++def ipc_config_problems():
++    files = git("ls-files", "-z").split("\0")
++    generated = set()
++    for f in files:
++        stem, ext = os.path.splitext(os.path.basename(f))
++        if ext == ".ipdlh":
++            generated.add(stem + ".h")
++        elif ext == ".ipdl":
++            generated.update((stem + ".h", stem + "Parent.h", stem + "Child.h"))
++    ours = {}
++    for f in files:
++        if OUR_SOURCE.search(f) or OUR_HEADER.search(f):
++            ours[f] = ours[os.path.basename(f)] = f
++
++    def text(rel):
++        try:
++            return open(os.path.join(TREE, rel), encoding="utf-8", errors="replace").read()
++        except OSError:
++            return None
++
++    def read(name):
++        return text(ours[name]) if name in ours else None
++
++    def build_text(d):
++        return text(os.path.join(d, "moz.build"))
++
++    return [f"{s}: reaches a header generated from IPDL, and its moz.build does not include chromium-config"
++            for s in missing_ipc_config([f for f in files if OUR_SOURCE.search(f)], read, generated, build_text)]
++
++
++def our_build_files():
++    out = []
++    for dp, dirs, fs in os.walk(TREE):
++        dirs[:] = [d for d in dirs if not d.startswith((".", "obj-")) and d not in ("node_modules",)]
++        for f in fs:
++            if f == "moz.build" or f.endswith(".mozbuild"):
++                p = os.path.join(dp, f)
++                try:
++                    text = open(p, encoding="utf-8", errors="replace").read()
++                except OSError:
++                    continue
++                if OURS.search(text):
++                    out.append(p)
++    return sorted(out)
++
++
++def entries(value, prefix=""):
++    """Every string of a (possibly hierarchical) mozbuild list."""
++    if isinstance(value, (list, tuple)):
++        for v in value:
++            yield from entries(v, prefix)
++        return
++    if isinstance(value, (str, Path)):  # hierarchical lists answer any attribute: test the type
++        yield value
++        return
++    walk = getattr(value, "walk", None)
++    if walk:
++        for _, files in walk():
++            for f in files:
++                yield f
++        return
++    try:
++        for v in value:
++            yield from entries(v, prefix)
++    except TypeError:
++        pass
++
++
++def check(path, target, substs):
++    """Read the moz.build of path's directory with its parents, as `mach
++    file-info` does: the parents define the templates (Library,
++    GeneratedFile...), and a *.mozbuild is read through the moz.build that
++    includes it."""
++    problems = []
++    build = path if os.path.basename(path) == "moz.build" else os.path.join(os.path.dirname(path), "moz.build")
++    rel = os.path.relpath(build, TREE).replace(os.sep, "/")
++    cfg = EmptyConfig(TREE, substs=substs)
++    try:
++        _, contexts = BuildReader(cfg).read_relevant_mozbuilds([rel])
++    except Exception as e:  # the reader's errors carry the file and line
++        msg = str(e).strip().splitlines()
++        hint = [l for l in msg if "Error" in l or "error" in l][-1:] or msg[-1:]
++        return [f"{os.path.relpath(path, TREE)} [{target}]: {type(e).__name__}: {' '.join(hint)[:400]}"]
++    srcdir = os.path.dirname(build)
++    for ctx in contexts:
++        if os.path.normcase(os.path.normpath(getattr(ctx, "main_path", ""))) != os.path.normcase(os.path.normpath(build)):
++            continue
++        for var in FILE_LISTS:
++            for e in entries(ctx.get(var, [])):
++                full = e.full_path if isinstance(e, Path) else None
++                e = str(e)
++                if e.startswith("!") or "*" in e or not e or type(e).__name__ == "ObjDirPath":
++                    continue
++                if full is None:
++                    full = os.path.join(TREE, e.lstrip("/")) if e.startswith("/") else os.path.join(srcdir, e)
++                if not os.path.exists(full):
++                    problems.append(f"{os.path.relpath(path, TREE)} [{target}]: {var} names {e}, which does not exist")
++    return problems
++
++
++def main(argv):
++    files = [os.path.abspath(a) for a in argv] or our_build_files()
++    if not argv and len(files) < 20:
++        print(f"only {len(files)} build files of ours found: the scan is not reading the tree")
++        return 1
++    problems = []
++    for p in files:
++        for target, substs in TARGETS.items():
++            problems += check(p, target, substs)
++    if not argv:
++        problems += orphan_problems()
++        problems += ipc_config_problems()
++    problems = sorted(set(problems))
++    for line in problems:
++        print(line)
++    print(f"{len(files)} build files, {len(TARGETS)} targets: {len(problems)} problems")
++    return 1 if problems else 0
++
++
++def self_test():
++    srcs = ["a/StealthA.cpp", "juggler/StealthB.cpp", "x/nr_stealth_c.cpp", "y/StealthD.cpp", "z/StealthE.cpp"]
++    build = ('SOURCES += ["StealthA.cpp"]\n'
++             "SOURCES += [\n    'StealthB.cpp',\n]\n"
++             '    "x/nr_stealth_c.cpp",\n'
++             "# StealthE.cpp, named in a comment only\n")
++    got = orphans(srcs, build, '#include "y/StealthD.cpp"\n')
++    assert got == ["z/StealthE.cpp"], got
++    texts = {"a/StealthA.cpp": '#include "mozilla/StealthA.h"\n', "StealthA.h": '#include "mozilla/dom/PrefsTypes.h"\n',
++             "b/StealthB.cpp": '#include "mozilla/Foo.h"\n', "c/StealthC.cpp": '#include "mozilla/dom/PrefsTypes.h"\n',
++             "d/StealthD.cpp": '#include "mozilla/dom/PrefsTypes.h"\n'}
++    builds = {"a": "FINAL_LIBRARY = 'xul'\n", "b": "FINAL_LIBRARY = 'xul'\n",
++              "c": 'include("/ipc/chromium/chromium-config.mozbuild")\n'}
++    got = missing_ipc_config(["a/StealthA.cpp", "b/StealthB.cpp", "c/StealthC.cpp", "d/StealthD.cpp"],
++                             texts.get, {"PrefsTypes.h"}, builds.get)
++    assert got == ["a/StealthA.cpp"], got
++    print("self-test ok")
++
++
++if __name__ == "__main__":
++    if sys.argv[1:] == ["--self-test"]:
++        self_test()
++        sys.exit(0)
++    sys.exit(main(sys.argv[1:]))
+diff --git a/build/stealth_check_sources.py b/build/stealth_check_sources.py
+new file mode 100644
+index 000000000000..8a1d8d79b0c9
+--- /dev/null
++++ b/build/stealth_check_sources.py
+@@ -0,0 +1,301 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++"""Text checks on our C/C++ sources for mistakes a compiler finds only on a
++CI runner, an hour into the build. Each rule comes from a candidate build that
++failed on it.
++
++1. Every `mozilla::Name` names something declared in namespace mozilla.
++   Code moved out of a Mozilla file loses that file's `using namespace
++   mozilla`, and qualifying its names by hand put a global class in the wrong
++   namespace: `mozilla::ExpandedPrincipal` (caps/ExpandedPrincipal.h declares
++   it at global scope) failed on every platform. The headers that mention a
++   name are read with their namespace blocks followed brace by brace; a name
++   is reported when headers declare it (class, struct, union, enum,
++   enumerator, namespace, using, typedef, function or variable) and none of
++   those declarations sits directly in namespace mozilla. A name no header
++   declares in a form this reads (an enumerator a macro generates, say) is
++   not reported.
++
++2. No identifier that a Windows header defines as a macro: windef.h makes
++   `near` and `far` empty, rpcndr.h makes `small` a char, and so on. A local
++   `bool near;` compiled on Linux and became `bool ;` on Windows.
++
++3. In our headers, nrappkit's log levels (LOG_INFO, LOG_WARNING, ...) appear
++   only inside namespace mozilla. nr_socket_prsock.cpp undefines them around
++   Mozilla's includes and redefines them to names that resolve only there
++   (mozilla::LOG_INFO on Windows), as its own r_log calls do; a header of
++   ours used LOG_INFO at global scope and did not compile on Windows.
++
++4. A flag of ours used in one of Mozilla's flag spaces says which, on the line
++   above it: `// STEALTH-FLAG-SPACE(<Mozilla file>, <prefix>)`. Its bit must
++   be one that no `<prefix>* = 1 << N` of that file takes. Mozilla appends its
++   new flags on the next free bit and a merge does not see two different lines
++   that take the same bit: our explicit-size window flag sat on bit 25 of
++   nsIWebBrowserChrome, which Firefox 159 gives to CHROME_MEDIA_PIP.
++
++5. A file of ours that splits a string (`.Split(`, `*CharSeparatedTokenizer`)
++   includes nsCharSeparatedTokenizer.h itself. Up to 157 nsString.h brought the
++   splitter in; from 159 nsTSubstring.h only forward-declares it, and three of
++   our files failed with "implicit instantiation of undefined template
++   nsTSubstringSplitter<char>" on every platform.
++
++These are text checks, not a compiler: they can miss, but what they report
++is wrong.
++
++Run: python build/stealth_check_sources.py [file...]   (exit 1 on any problem)
++     python build/stealth_check_sources.py --self-test
++"""
++
++import os
++import re
++import subprocess
++import sys
++
++TREE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
++OURS = re.compile(r"(^|/)((Test)?Stealth[A-Za-z0-9]*|nr_stealth\w*)\.(h|c|cpp|mm)$")
++# Lower-case or short names that Windows headers #define (windef.h, rpcndr.h,
++# objbase.h, wingdi.h, winnt.h, minwindef.h).
++WINDOWS_MACROS = {"near", "far", "NEAR", "FAR", "small", "hyper", "interface", "pascal", "cdecl",
++                  "IN", "OUT", "OPTIONAL", "ERROR", "DELETE", "TRANSPARENT", "OPAQUE"}
++NR_LOG_LEVELS = {"LOG_EMERG", "LOG_ALERT", "LOG_CRIT", "LOG_ERR", "LOG_WARNING", "LOG_NOTICE",
++                 "LOG_INFO", "LOG_DEBUG"}
++QUALIFIED = re.compile(r"(?<![\w:])mozilla::([A-Za-z_]\w*)\b(?!::)")
++COMMENTS = re.compile(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'""", re.S)
++TOKEN = re.compile(r"::|[A-Za-z_]\w*|\S")
++KEYWORDS = {"return", "case", "else", "new", "delete", "throw", "sizeof", "decltype", "operator"}
++# What a file of ours uses -> the header that declares it, which it must include
++# itself (rule 5).
++OWN_INCLUDES = [(re.compile(r"\.Split\(|\b\w*CharSeparatedTokenizer\b"), "nsCharSeparatedTokenizer.h")]
++FLAG_SPACE = re.compile(r"STEALTH-FLAG-SPACE\(\s*([^,\s]+)\s*,\s*(\w+)\s*\)[^\n]*\n[^\n]*?(\w+)\s*=\s*1u?\s*<<\s*(\d+)")
++
++
++def git(*args):
++    return subprocess.run(["git", "-C", TREE, *args], capture_output=True, check=True).stdout.decode()
++
++
++def strip(text):
++    text = COMMENTS.sub(lambda m: " " if m.group(0)[0] == "/" else '""', text)
++    return re.sub(r"^[ \t]*#(?:[^\n]*\\\n)*[^\n]*", "", text, flags=re.M)  # preprocessor lines
++
++
++def declarations(text, wanted):
++    """{name: set of namespace paths} for the declarations of `wanted` names.
++    A path is a tuple of namespace names; None means inside a class or a
++    function body, which no `mozilla::Name` can reach."""
++    found = {}
++    stack = []  # one entry per open brace: ("ns", names) | ("enum", scoped) | ("other",)
++    stmt = []
++
++    def path():
++        if any(e[0] == "other" for e in stack):
++            return None
++        return tuple(part for e in stack if e[0] == "ns" for part in e[1])
++
++    def note(name, where):
++        if name in wanted:
++            found.setdefault(name, set()).add(where)
++
++    def statement(toks, at):
++        if not toks or at is None:
++            return
++        for i, t in enumerate(toks):
++            if t in ("class", "struct", "union", "enum", "namespace"):
++                j = i + 1
++                while j < len(toks) and (toks[j] in ("class", "struct") or re.match(r"(MOZ|NS|JS|alignas)_?\w*$", toks[j]) or toks[j] in "[]()"):
++                    j += 1
++                if j < len(toks) and re.match(r"\w+$", toks[j]):
++                    note(toks[j], at)
++            if t == "using" and i + 2 < len(toks) and toks[i + 2] == "=":
++                note(toks[i + 1], at)
++            if t == "using" and toks[-1:] != ["="]:
++                note(toks[-1], at)
++        if toks[0] == "typedef":
++            note(toks[-1], at)
++        for i, t in enumerate(toks[1:], 1):
++            nxt = toks[i + 1] if i + 1 < len(toks) else ";"
++            prev = toks[i - 1]
++            if t in wanted and nxt in ("(", "=", "[", "{", ";", ",") and prev not in KEYWORDS and prev != "::" \
++                    and (re.match(r"\w+$", prev) or prev in ("*", "&", ">")):
++                note(t, at)
++
++    for tok in TOKEN.findall(text):
++        if tok in ("{", "}", ";") or (tok == "," and stack and stack[-1][0] == "enum"):
++            top = stack[-1] if stack else None
++            if top and top[0] == "enum":
++                if stmt and re.match(r"\w+$", stmt[0]):
++                    p = path()
++                    note(stmt[0], None if p is None or top[1] else p)
++            else:
++                statement(stmt, path())
++            if tok == "{":
++                s = " ".join(stmt)
++                m = re.search(r"\bnamespace\s*(\w*(?:\s*::\s*\w+)*)\s*$", s)
++                if m:  # `namespace a::b {` is one brace; an anonymous namespace adds nothing
++                    stack.append(("ns", tuple(m.group(1).replace(" ", "").split("::")) if m.group(1) else ()))
++                elif re.search(r'\bextern\s*""\s*$', s):
++                    stack.append(("ns", ()))
++                elif re.search(r"\benum\b", s) and not re.search(r"[()=]", s.split("enum", 1)[1]):
++                    stack.append(("enum", bool(re.search(r"\benum\s+(class|struct)\b", s))))
++                else:
++                    stack.append(("other",))
++            elif tok == "}":
++                if stack:
++                    stack.pop()
++            stmt = []
++        else:
++            stmt.append(tok)
++    return found
++
++
++def scoped_tokens(text):
++    """(identifier, enclosing namespaces) for every identifier of stripped text.
++    Class and function bodies do not change the namespaces."""
++    stack = []  # namespace names per open brace (None for other braces)
++    stmt = []
++    for tok in TOKEN.findall(text):
++        if tok == "{":
++            m = re.search(r"\bnamespace\s*(\w*(?:\s*::\s*\w+)*)\s*$", " ".join(stmt))
++            stack.append(tuple(m.group(1).replace(" ", "").split("::")) if m and m.group(1) else (() if m else None))
++            stmt = []
++        elif tok == "}":
++            if stack:
++                stack.pop()
++            stmt = []
++        elif tok == ";":
++            stmt = []
++        else:
++            stmt.append(tok)
++            if re.match(r"[A-Za-z_]\w*$", tok):
++                yield tok, tuple(part for e in stack if e for part in e)
++
++
++def text_problems(rel, text):
++    """Rules 2 and 3 on one file of ours (raw text)."""
++    bad = []
++    code = strip(text)
++    # A member reached with `->` or `.` (nICEr's own `addr->interface`) is the field Mozilla's code uses
++    # in the same translation units, not the macro: the macro rule reads the code without such members.
++    members = re.sub(r"(->|\.)\s*(%s)\b" % "|".join(sorted(WINDOWS_MACROS)), r"\1member_", code)
++    macro_toks = {tok for tok, _ in scoped_tokens(members)}
++    for tok, ns in scoped_tokens(code):
++        if tok in WINDOWS_MACROS and tok in macro_toks:
++            bad.append(f"{rel}: `{tok}` is a macro in Windows headers")
++        if tok in NR_LOG_LEVELS and rel.endswith(".h") and ns[:1] != ("mozilla",):
++            bad.append(f"{rel}: {tok} outside namespace mozilla")
++    return sorted(set(bad))
++
++
++def include_problems(rel, text):
++    """Rule 5 on one file of ours (raw text)."""
++    code = strip(text)
++    return [f"{rel}: uses what {header} declares but does not include it"
++            for use, header in OWN_INCLUDES
++            if use.search(code) and not re.search(
++                r'^[ \t]*#[ \t]*include[ \t]+["<](?:[\w/]*/)?%s[">]' % re.escape(header), text, re.M)]
++
++
++def flag_problems(rel, text, read):
++    """Rule 4 on one file of ours (raw text); read(path) gives a Mozilla file."""
++    bad = []
++    for path, prefix, name, bit in FLAG_SPACE.findall(text):
++        try:
++            space = strip(read(path))
++        except OSError:
++            bad.append(f"{rel}: {name}: {path} not found")
++            continue
++        taken = {}
++        for n, b in re.findall(r"\b(%s\w*)\s*=\s*1u?\s*<<\s*(\d+)" % re.escape(prefix), space):
++            taken.setdefault(int(b), []).append(n)
++        if not taken:  # a space this cannot read would pass vacuously
++            bad.append(f"{rel}: {name}: no {prefix}* flag read in {path}")
++        elif int(bit) in taken:
++            bad.append(f"{rel}: {name} takes bit {bit}, as {', '.join(taken[int(bit)])} in {path}")
++    return bad
++
++
++def problems(names, headers):
++    """names: {name: file of ours}; headers: {path: text}."""
++    decl = {}
++    for text in headers.values():
++        for n, paths in declarations(strip(text), set(names)).items():
++            # a member or a scoped enumerator says nothing about namespace scope
++            if paths - {None}:
++                decl.setdefault(n, set()).update(paths - {None})
++    return [f"{rel}: mozilla::{n} is declared only outside namespace mozilla"
++            for n, rel in sorted(names.items())
++            if n in decl and ("mozilla",) not in decl[n]]
++
++
++def qualified_names(files):
++    names = {}
++    for rel in files:
++        text = strip(open(os.path.join(TREE, rel), encoding="utf-8", errors="replace").read())
++        for n in QUALIFIED.findall(text):
++            names.setdefault(n, rel)
++    return names
++
++
++def main(argv):
++    files = argv or [p for p in git("ls-files", "-z", "--", "*.h", "*.c", "*.cpp", "*.mm").split("\0") if OURS.search(p)]
++    if not argv and len(files) < 50:
++        print(f"only {len(files)} Stealth* sources found: the scan is not reading the tree")
++        return 1
++    names = qualified_names(files)
++    pattern = r"\b(" + "|".join(sorted(names)) + r")\b"
++    hits = [p for p in git("grep", "-lzE", pattern, "--", "*.h").split("\0") if p] if names else []
++    headers = {h: open(os.path.join(TREE, h), encoding="utf-8", errors="replace").read() for h in hits}
++    bad = problems(names, headers)
++    def read(p):
++        return open(os.path.join(TREE, p), encoding="utf-8", errors="replace").read()
++
++    for rel in files:
++        bad += text_problems(rel, read(rel))
++        bad += include_problems(rel, read(rel))
++    marked = argv or [p for p in git("grep", "-lz", "STEALTH-FLAG-SPACE(", "--", "*.h", "*.cpp").split(chr(0)) if p]
++    for rel in marked:
++        bad += flag_problems(rel, read(rel), read)
++    for line in bad:
++        print(line)
++    print(f"{len(files)} Stealth* sources, {len(names)} mozilla:: names, {len(headers)} headers read: {len(bad)} problems")
++    return 1 if bad else 0
++
++
++def self_test():
++    h = {"caps/E.h": "class E : public I {};\n",
++         "caps/B.h": "class E;\nnamespace mozilla {\nclass B { template <class T> bool Is(); };\n"
++                     "namespace CanvasUtils { void F(); }\nenum Msg { eA, eB = 2 };\nenum class S { eC };\n}\n",
++         "x/N.h": "namespace mozilla::dom { class D; }\nnamespace mozilla { namespace detail { class Q; } }\n"}
++    assert problems({"E": "a"}, h) == ["a: mozilla::E is declared only outside namespace mozilla"], problems({"E": "a"}, h)
++    assert problems({"B": "a", "CanvasUtils": "a", "eA": "a", "eB": "a", "Gen": "a"}, h) == []
++    assert problems({"eC": "a"}, h) == [], "only a scoped enumerator: undecided, not reported"
++    assert problems({"D": "a"}, h) and problems({"Q": "a"}, h), "nested namespaces are not mozilla"
++    h["x/G.h"] = "namespace mozilla::dom { class D2; }\nclass G;\n"
++    assert problems({"G": "a"}, h), "`namespace a::b {` closes both levels at its brace"
++    assert text_problems("a.cpp", "bool f() { bool near; near = 1; return near; }")
++    assert text_problems("a.cpp", "// near\nbool f() { const char* s = \"near\"; bool nearSegment; }") == []
++    hdr = 'inline void F() { r_log(LOG_GENERIC, LOG_INFO, "x"); }\n'
++    assert text_problems("a.h", hdr) == ["a.h: LOG_INFO outside namespace mozilla"]
++    assert text_problems("a.h", "namespace mozilla {\n" + hdr + "}\n") == []
++    assert text_problems("a.cpp", hdr) == [], "a .cpp of ours sets its own context"
++    space = {"m.h": "enum {\n  SFE_A = 1 << 0,\n  /* SFE_C = 1 << 31 */\n  SFE_B = 1 << 9,\n};\n"}
++    ours = "// STEALTH-FLAG-SPACE(m.h, SFE_)\nconstexpr uint32_t kOurs = 1u << %d;\n"
++    assert flag_problems("s.h", ours % 31, space.__getitem__) == [], "a commented flag takes no bit"
++    assert flag_problems("s.h", ours % 9, space.__getitem__) == ["s.h: kOurs takes bit 9, as SFE_B in m.h"]
++    space["m.h"] = space["m.h"].replace("/* SFE_C = 1 << 31 */", "SFE_C = 1 << 31,")
++    assert flag_problems("s.h", ours % 31, space.__getitem__), "Mozilla takes our bit at a port"
++    assert flag_problems("s.h", ours % 31, {"m.h": "enum {};"}.__getitem__), "nothing read is a problem"
++    split = "void F(const nsCString& s) {\n  for (const auto& t : s.Split(',')) {}\n}\n"
++    assert include_problems("a.cpp", '#include "nsString.h"\n' + split) == [
++        "a.cpp: uses what nsCharSeparatedTokenizer.h declares but does not include it"], "the 159 failure"
++    assert include_problems("a.cpp", '#include "nsCharSeparatedTokenizer.h"\n' + split) == []
++    assert include_problems("a.cpp", "// s.Split(',') would need it\nint x;\n") == [], "a comment uses nothing"
++    assert include_problems("a.cpp", "nsCCharSeparatedTokenizer t(s, ',');\n")
++    print("self-test ok")
++
++
++if __name__ == "__main__":
++    if sys.argv[1:] == ["--self-test"]:
++        self_test(); sys.exit(0)
++    sys.exit(main(sys.argv[1:]))
 diff --git a/python/mozbuild/mozbuild/backend/recursivemake.py b/python/mozbuild/mozbuild/backend/recursivemake.py
-index 86d66cc..e1274cc 100644
+index b957a701ab59..2dc6cf83d35e 100644
 --- a/python/mozbuild/mozbuild/backend/recursivemake.py
 +++ b/python/mozbuild/mozbuild/backend/recursivemake.py
-@@ -1654,7 +1654,10 @@ class RecursiveMakeBackend(MakeBackend):
+@@ -83,6 +83,8 @@ from ..util import FileAvoidWrite, ensureParentDir, pairwise
+ from .common import CommonBackend
+ from .make import MakeBackend
+ 
++from mozbuild.stealth_build_tools import stealth_absolute_object_path  # STEALTH-HOOK(platform/build-tools)
++
+ # To protect against accidentally adding logic to Makefiles that belong in moz.build,
+ # we check if moz.build-like variables are defined in Makefiles. If they are, we throw
+ # an error to encourage the usage of moz.build instead.
+@@ -1725,7 +1727,7 @@ class RecursiveMakeBackend(MakeBackend):
          if isinstance(obj, (Program, SharedLibrary)):
              obj_target = self._pretty_path(obj.output_path, backend_file)
  
 -        objs_ref = " \\\n    ".join(os.path.relpath(o, obj.objdir) for o in objs)
-+        # Stealthfox fix: use absolute paths for obj dependencies. mozmake 4.4.1
-+        # Win32 fails on relative paths > ~150 chars (libwebrtc deeply nested).
-+        # Absolute paths bypass the bug; linker accepts them either way.
-+        objs_ref = " \\\n    ".join(o for o in objs)
++        objs_ref = " \\\n    ".join(stealth_absolute_object_path(o, os.path.relpath(o, obj.objdir)) for o in objs)  # STEALTH-HOOK(platform/build-tools)
          if isinstance(obj, (SimpleProgram, Program, SharedLibrary)):
              # Don't bother with a list file if we're only linking objects built
              # in this directory.
 diff --git a/python/mozbuild/mozbuild/frontend/data.py b/python/mozbuild/mozbuild/frontend/data.py
-index 9235959..68813f1 100644
+index 538fef542e70..56472ea5ceaf 100644
 --- a/python/mozbuild/mozbuild/frontend/data.py
 +++ b/python/mozbuild/mozbuild/frontend/data.py
-@@ -1217,8 +1217,13 @@ class UnifiedSources(BaseSources):
+@@ -1222,8 +1222,8 @@ class UnifiedSources(BaseSources):
              # On Windows, path names have a maximum length of 255 characters,
              # so avoid creating extremely long path names.
              unified_prefix = context.relsrcdir
 -            if len(unified_prefix) > 20:
 -                unified_prefix = unified_prefix[-20:].split("/", 1)[-1]
-+            if len(unified_prefix) > 30:
-+                # Stealthfox fix: Mozilla's `[-20:]` truncation causes collisions
-+                # in FF 150 libwebrtc (e.g. goog_cc_scream_network_controller_gn
-+                # and scream_network_controller_gn both → "etwork_controller_gn").
-+                # `[-30:]` gives unique prefixes without lengthening filenames
-+                # past mozmake's path-handling threshold (~150 chars relative).
-+                unified_prefix = unified_prefix[-30:].split("/", 1)[-1]
++            if len(unified_prefix) > 30:  # STEALTH-HOOK(platform/build-tools)
++                unified_prefix = unified_prefix[-30:].split("/", 1)[-1]  # STEALTH-HOOK(platform/build-tools)
              unified_prefix = unified_prefix.replace("/", "_")
  
              suffix = self.canonical_suffix[1:]
+diff --git a/python/mozbuild/mozbuild/stealth_build_tools.py b/python/mozbuild/mozbuild/stealth_build_tools.py
+new file mode 100644
+index 000000000000..227d46419715
+--- /dev/null
++++ b/python/mozbuild/mozbuild/stealth_build_tools.py
+@@ -0,0 +1,36 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++# Build-tool fixes of the engine's tree. Each function is called by one hook in
++# a Mozilla file of python/mozbuild (platform/build-tools); nothing here reads
++# or changes what a page sees.
++
++import os
++
++
++def stealth_absolute_object_path(absolute, relative):
++    """The object path the link rules of RecursiveMakeBackend list: the
++    absolute one, on every platform and every build, instead of `relative`
++    (the path Mozilla lists, relative to the object directory).
++
++    mozmake 4.4.1 on Win32 fails on relative paths over about 150 characters
++    (libwebrtc's deeply nested objects); an absolute path bypasses the bug and
++    the linker accepts either. The hook passes Mozilla's own expression as
++    `relative`, so it is still evaluated; its value is not used.
++    """
++    return absolute
++
++
++def stealth_long_path(path):
++    """The path JarMaker's flat output opens, as a Windows long path (the
++    absolute path with backslashes only, behind the extended-length prefix) where
++    os.name is "nt", else `path` unchanged.
++
++    The webcompat built-in add-ons have CSS file names long enough to overflow
++    MAX_PATH (260) from the objdir; abspath collapses the `..` so the resolved
++    absolute path is much shorter, and the prefix lifts the limit.
++    """
++    if os.name == "nt":
++        return "\\\\?\\" + os.path.abspath(path).replace("/", "\\")
++    return path
+diff --git a/scripts/ci/test_stealth_build_tools.py b/scripts/ci/test_stealth_build_tools.py
+new file mode 100644
+index 000000000000..e0f521d25773
+--- /dev/null
++++ b/scripts/ci/test_stealth_build_tools.py
+@@ -0,0 +1,138 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++"""The build-tool hooks of python/mozbuild (platform/build-tools).
++
++Run from the tree: `python3 scripts/ci/test_stealth_build_tools.py`. It imports
++mozbuild from the tree (python/mozbuild and the vendored packages it needs), so it
++needs the whole source tree, not a sparse one.
++"""
++
++import glob
++import os
++import sys
++import tempfile
++import unittest
++from unittest import mock
++
++ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
++for pattern in ("python/*", "testing/mozbase/*", "third_party/python/*", "config"):
++    for d in sorted(glob.glob(os.path.join(ROOT, pattern))):
++        if os.path.isdir(d):
++            sys.path.append(d)
++
++import mozbuild.jar  # noqa: E402
++from mozbuild.frontend.data import UnifiedSources  # noqa: E402
++from mozbuild.stealth_build_tools import (  # noqa: E402
++    stealth_absolute_object_path,
++    stealth_long_path,
++)
++
++EXTENDED_PREFIX = "\\\\?\\"
++
++
++class AbsoluteObjectPathsTest(unittest.TestCase):
++    def test_the_link_rule_lists_the_absolute_path_not_the_relative_one(self):
++        # recursivemake.py: join(stealth_absolute_object_path(o, os.path.relpath(o, obj.objdir)) for o in objs)
++        objdir = os.path.join(ROOT, "obj", "dom")
++        obj = os.path.join(ROOT, "obj", "dom", "sub", "x.o")
++        relative = os.path.relpath(obj, objdir)
++        # Mozilla's own value is the relative one: the hook is what changes it.
++        self.assertNotEqual(relative, obj)
++        self.assertEqual(stealth_absolute_object_path(obj, relative), obj)
++        self.assertTrue(os.path.isabs(stealth_absolute_object_path(obj, relative)))
++
++
++class LongPathTest(unittest.TestCase):
++    PATH = os.path.join("dist", "bin", "x" * 200, "y" * 80 + ".css")
++
++    def test_windows_gets_the_extended_prefix_and_backslashes_only(self):
++        with mock.patch.object(os, "name", "nt"):
++            got = stealth_long_path(self.PATH)
++        self.assertTrue(got.startswith(EXTENDED_PREFIX))
++        self.assertNotIn("/", got)
++        self.assertEqual(got[len(EXTENDED_PREFIX):], os.path.abspath(self.PATH).replace("/", "\\"))
++
++    def test_every_other_platform_keeps_the_path(self):
++        with mock.patch.object(os, "name", "posix"):
++            self.assertEqual(stealth_long_path(self.PATH), self.PATH)
++
++
++class JarFlatOutputTest(unittest.TestCase):
++    """The host line: JarMaker.OutputHelper_flat.getOutput of mozbuild/jar.py."""
++
++    def test_the_removal_takes_the_path_mozilla_computed_and_the_open_takes_the_hooked_one(self):
++        with tempfile.TemporaryDirectory() as base:
++            helper = mozbuild.jar.JarMaker.OutputHelper_flat(base)
++            plain = os.path.join(base, "dir/f.css")  # as ensureDirFor joins it
++            removed, opened = [], []
++
++            def fake_remove(path):
++                removed.append(path)
++                raise FileNotFoundError(2, "gone")  # ENOENT, as for a file that was not there
++
++            def fake_open(path, *args, **kwargs):
++                opened.append(path)
++                return mock.MagicMock()
++
++            with mock.patch.object(
++                mozbuild.jar, "stealth_long_path", lambda p: "LONG:" + p
++            ), mock.patch.object(mozbuild.jar.os, "remove", fake_remove), mock.patch.object(
++                mozbuild.jar, "open", fake_open, create=True
++            ):
++                helper.getOutput("dir/f.css")
++            # A file that stayed before is not removed through the long path.
++            self.assertEqual(removed, [plain])
++            self.assertEqual(opened, ["LONG:" + plain])
++
++    def test_getOutput_writes_the_file_in_the_directory(self):
++        with tempfile.TemporaryDirectory() as base:
++            helper = mozbuild.jar.JarMaker.OutputHelper_flat(base)
++            with helper.getOutput("a/b.txt", "w") as f:
++                f.write("x")
++            with open(os.path.join(base, "a", "b.txt")) as f:
++                self.assertEqual(f.read(), "x")
++
++
++class FakeConfig:
++    topsrcdir = "/src"
++    topobjdir = "/obj"
++    substs = {"ENABLE_UNIFIED_BUILD": True}
++
++
++class FakeContext:
++    config = FakeConfig()
++    main_path = "/src/moz.build"
++    all_paths = ["/src/moz.build"]
++    srcdir = "/src/x"
++    objdir = "/obj/x"
++
++    def __init__(self, relsrcdir):
++        self.relsrcdir = relsrcdir
++
++    def get(self, name, default=None):
++        return default
++
++
++def unified_name(relsrcdir):
++    sources = UnifiedSources(FakeContext(relsrcdir), ["a.cpp", "b.cpp"], [], ".cpp")
++    return sources.unified_source_mapping[0][0]
++
++
++class UnifiedNamesTest(unittest.TestCase):
++    # libwebrtc: two directories whose last 20 characters are the same.
++    A = "third_party/libwebrtc/modules/congestion_controller/goog_cc_scream_network_controller_gn"
++    B = "third_party/libwebrtc/modules/congestion_controller/scream_network_controller_gn"
++
++    def test_two_directories_that_collided_at_20_characters_get_two_names(self):
++        # The case is real: Mozilla's 20 would give both the same prefix.
++        self.assertEqual(self.A[-20:].split("/", 1)[-1], self.B[-20:].split("/", 1)[-1])
++        self.assertNotEqual(unified_name(self.A), unified_name(self.B))
++
++    def test_a_short_directory_keeps_its_whole_name(self):
++        self.assertEqual(unified_name("dom/base"), "Unified_cpp_dom_base0.cpp")
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/scripts/ci/test_stealth_download_watchdog.py b/scripts/ci/test_stealth_download_watchdog.py
+new file mode 100644
+index 000000000000..e608abd16875
+--- /dev/null
++++ b/scripts/ci/test_stealth_download_watchdog.py
+@@ -0,0 +1,324 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++import http.server
++import inspect
++import multiprocessing
++import os
++import pickle
++import signal
++import sys
++import tempfile
++import threading
++import time
++import types
++import unittest
++import urllib.error
++
++ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
++VSDIR = os.path.join(ROOT, "third_party", "python", "vsdownload")
++sys.path.insert(0, VSDIR)
++
++import stealth_download_watchdog as m  # noqa: E402
++
++HAVE_ALARM = hasattr(signal, "SIGALRM")
++
++
++def _sentinel(signum, frame):
++    pass
++
++
++def _cut_short(url, dest):
++    raise urllib.error.ContentTooShortError(
++        "retrieval incomplete: got only 6291456 out of 15860356 bytes", b"")
++
++
++def _still_cut(request):
++    raise urllib.error.ContentTooShortError(
++        "retrieval incomplete: got only 6291456 out of 15860356 bytes", b"")
++
++
++def _download_in_worker():
++    m.urllib.request.urlretrieve = _cut_short
++    m.urllib.request.urlopen = _still_cut
++    m.stealth_urlretrieve({"url": "http://cdn.invalid/file.cab"}, "d", "pkg/file.cab", wait=lambda s: None)
++
++
++FILE = bytes(range(256)) * 64  # 16 KiB
++
++
++class _CutEdge(http.server.BaseHTTPRequestHandler):
++    """A CDN edge that holds the head of FILE only: a plain GET gets the head
++    and the connection closes; a ranged GET reaches the origin."""
++    cut = 4096
++    ranges = []
++
++    def do_GET(self):
++        wanted = self.headers.get("Range")
++        _CutEdge.ranges.append(wanted)
++        if wanted is None:
++            self.send_response(200)
++            self.send_header("Content-Length", str(len(FILE)))
++            self.end_headers()
++            self.wfile.write(FILE[: self.cut])
++            self.close_connection = True
++            return
++        start = int(wanted[len("bytes="):-1])
++        self.send_response(206)
++        self.send_header("Content-Range",
++                         "bytes %d-%d/%d" % (start, len(FILE) - 1, len(FILE)))
++        self.send_header("Content-Length", str(len(FILE) - start))
++        self.end_headers()
++        self.wfile.write(FILE[start:])
++
++    def log_message(self, *args):
++        pass
++
++
++class WatchdogTest(unittest.TestCase):
++    def setUp(self):
++        self._orig = m.urllib.request.urlretrieve
++        self._orig_open = m.urllib.request.urlopen
++        if HAVE_ALARM:
++            self._prev = signal.signal(signal.SIGALRM, _sentinel)
++
++    def tearDown(self):
++        m.urllib.request.urlretrieve = self._orig
++        m.urllib.request.urlopen = self._orig_open
++        if HAVE_ALARM:
++            signal.alarm(0)
++            signal.signal(signal.SIGALRM, self._prev)
++
++    def _assert_clean(self):
++        self.assertIs(signal.getsignal(signal.SIGALRM), _sentinel)
++        self.assertEqual(signal.getitimer(signal.ITIMER_REAL)[0], 0)
++
++    @unittest.skipUnless(HAVE_ALARM, "SIGALRM is Unix-only")
++    def test_timeout_fires(self):
++        m.urllib.request.urlretrieve = lambda url, dest: time.sleep(5)
++        with self.assertRaises(TimeoutError) as cm:
++            m.stealth_urlretrieve({"url": "u"}, "d", "pkg/file.msi", timeout=1)
++        self.assertEqual(str(cm.exception), "download exceeded 1s for pkg/file.msi")
++        self.assertIsInstance(cm.exception, OSError)
++        self.assertIsInstance(cm.exception, Exception)
++        self._assert_clean()
++
++    @unittest.skipUnless(HAVE_ALARM, "SIGALRM is Unix-only")
++    def test_success_path(self):
++        calls = []
++        m.urllib.request.urlretrieve = lambda url, dest: calls.append((url, dest))
++        m.stealth_urlretrieve({"url": "u"}, "d", "f")
++        self.assertEqual(calls, [("u", "d")])
++        self._assert_clean()
++
++    @unittest.skipUnless(HAVE_ALARM, "SIGALRM is Unix-only")
++    def test_missing_url_cleans_up(self):
++        with self.assertRaises(KeyError):
++            m.stealth_urlretrieve({}, "d", "f")
++        self._assert_clean()
++
++    def test_no_sigalrm_platform(self):
++        calls = []
++        m.urllib.request.urlretrieve = lambda url, dest: calls.append((url, dest))
++        real = m.signal
++        m.signal = types.SimpleNamespace()
++        try:
++            m.stealth_urlretrieve({"url": "u"}, "d", "f")
++        finally:
++            m.signal = real
++        self.assertEqual(calls, [("u", "d")])
++        default = inspect.signature(m.stealth_urlretrieve).parameters["timeout"].default
++        self.assertEqual(default, 120)
++
++    def test_an_unpicklable_error_comes_back_as_an_oserror(self):
++        errors = (
++            urllib.error.ContentTooShortError("retrieval incomplete", b""),
++            urllib.error.HTTPError("u", 503, "Service Unavailable", {}, None),
++        )
++        for error in errors:
++            def fail(url, dest, error=error):
++                raise error
++
++            def fail_again(request, error=error):
++                raise error
++            m.urllib.request.urlretrieve = fail
++            m.urllib.request.urlopen = fail_again
++            with self.assertRaises(OSError) as cm:
++                m.stealth_urlretrieve({"url": "http://cdn.invalid/f"}, "d", "f", wait=lambda s: None)
++            self.assertIs(type(cm.exception), OSError)
++            self.assertTrue(str(cm.exception).startswith(type(error).__name__ + ": "))
++            self.assertEqual(str(pickle.loads(pickle.dumps(cm.exception))), str(cm.exception))
++            if HAVE_ALARM:
++                self._assert_clean()
++
++    def test_a_picklable_error_keeps_its_type(self):
++        def reset(url, dest):
++            raise ConnectionResetError(104, "Connection reset by peer")
++        m.urllib.request.urlretrieve = reset
++        with self.assertRaises(ConnectionResetError):
++            m.stealth_urlretrieve({"url": "u"}, "d", "f")
++
++    def test_a_failed_download_does_not_hang_the_pool(self):
++        # vsdownload.downloadPackages: apply_async, then task.get(). Before the
++        # fix the result thread died unpickling the error and get() never returned.
++        with multiprocessing.Pool(1) as pool:
++            task = pool.apply_async(_download_in_worker)
++            with self.assertRaises(OSError) as cm:
++                task.get(timeout=60)
++        self.assertTrue(str(cm.exception).startswith("ContentTooShortError: "))
++        self.assertIn("got only 6291456 out of 15860356 bytes", str(cm.exception))
++
++    def _serve(self):
++        _CutEdge.ranges = []
++        server = http.server.HTTPServer(("127.0.0.1", 0), _CutEdge)
++        thread = threading.Thread(target=server.serve_forever, daemon=True)
++        thread.start()
++        self.addCleanup(server.server_close)
++        self.addCleanup(server.shutdown)
++        return "http://127.0.0.1:%d/pkg.vsix" % server.server_address[1]
++
++    def test_a_cut_file_is_resumed_from_where_it_stopped(self):
++        # Run 41302586484: five fetches from the start, five cuts at 4 MiB.
++        url = self._serve()
++        waits = []
++        with tempfile.TemporaryDirectory() as d:
++            dest = os.path.join(d, "pkg.vsix")
++            m.stealth_urlretrieve({"url": url}, dest, "pkg.vsix", wait=waits.append)
++            with open(dest, "rb") as f:
++                self.assertEqual(f.read(), FILE)
++        self.assertEqual(_CutEdge.ranges, [None, "bytes=4096-"])
++        self.assertEqual(waits, [5])
++        if HAVE_ALARM:
++            self._assert_clean()
++
++    def test_a_server_that_ignores_the_range_sends_the_whole_file(self):
++        class Full:
++            status = 200
++            headers = {"Content-Length": str(len(FILE))}
++
++            def __init__(self):
++                self.left = FILE
++
++            def read(self, n):
++                block, self.left = self.left[:n], self.left[n:]
++                return block
++
++            def __enter__(self):
++                return self
++
++            def __exit__(self, *a):
++                return False
++
++        def cut(url, dest):
++            with open(dest, "wb") as f:
++                f.write(FILE[:100])
++            raise urllib.error.ContentTooShortError("retrieval incomplete", b"")
++        m.urllib.request.urlretrieve = cut
++        m.urllib.request.urlopen = lambda request: Full()
++        with tempfile.TemporaryDirectory() as d:
++            dest = os.path.join(d, "f")
++            m.stealth_urlretrieve({"url": "http://cdn.invalid/f"}, dest, "f", wait=lambda s: None)
++            with open(dest, "rb") as f:
++                self.assertEqual(f.read(), FILE)
++
++    def test_a_file_still_cut_after_every_resume_fails_as_an_oserror(self):
++        def cut(url, dest):
++            with open(dest, "wb") as f:
++                f.write(FILE[:100])
++            raise urllib.error.ContentTooShortError("retrieval incomplete", b"")
++        requests = []
++
++        def still_cut(request):
++            requests.append(request.get_header("Range"))
++            raise urllib.error.ContentTooShortError("still cut", b"")
++        m.urllib.request.urlretrieve = cut
++        m.urllib.request.urlopen = still_cut
++        waits = []
++        with tempfile.TemporaryDirectory() as d:
++            with self.assertRaises(OSError) as cm:
++                m.stealth_urlretrieve({"url": "http://cdn.invalid/f"}, os.path.join(d, "f"), "f",
++                                      wait=waits.append)
++        self.assertIs(type(cm.exception), OSError)
++        self.assertTrue(str(cm.exception).startswith("ContentTooShortError: "))
++        self.assertEqual(waits, list(m.RESUME_WAITS))
++        self.assertEqual(requests, ["bytes=100-"] * len(m.RESUME_WAITS))
++        if HAVE_ALARM:
++            self._assert_clean()
++
++    @unittest.skipUnless(HAVE_ALARM, "SIGALRM is Unix-only")
++    def test_no_alarm_runs_during_a_wait(self):
++        def cut(url, dest):
++            with open(dest, "wb") as f:
++                f.write(FILE[:100])
++            raise urllib.error.ContentTooShortError("retrieval incomplete", b"")
++        armed = []
++
++        def wait(seconds):
++            armed.append(signal.getitimer(signal.ITIMER_REAL)[0])
++
++        def still_cut(request):
++            raise urllib.error.ContentTooShortError("still cut", b"")
++        m.urllib.request.urlretrieve = cut
++        m.urllib.request.urlopen = still_cut
++        with tempfile.TemporaryDirectory() as d:
++            with self.assertRaises(OSError):
++                m.stealth_urlretrieve({"url": "http://cdn.invalid/f"}, os.path.join(d, "f"), "f", wait=wait)
++        self.assertEqual(armed, [0] * len(m.RESUME_WAITS))
++        self._assert_clean()
++
++    def test_the_only_download_of_vsdownload_is_the_hooked_one(self):
++        # The only entry: every download of vsdownload.py goes through the
++        # watchdog, because the only urlretrieve of the file is the call the
++        # hook line hands to it.
++        with open(os.path.join(VSDIR, "vsdownload.py"), encoding="utf-8") as f:
++            lines = [l for l in f.read().splitlines() if "urllib.request.urlretrieve(" in l]
++        self.assertEqual(len(lines), 1)
++        self.assertIn("stealth_urlretrieve(payload, destname, fileid, download=", lines[0])
++
++    def test_the_call_passed_as_download_is_the_one_guarded(self):
++        # The hook hands Mozilla's own urlretrieve call to the watchdog: a cut
++        # in that call is resumed (the default call is not made), as with the
++        # default one.
++        class Rest:
++            status = 200
++            headers = {"Content-Length": str(len(FILE))}
++
++            def __init__(self):
++                self.left = FILE
++
++            def read(self, n):
++                block, self.left = self.left[:n], self.left[n:]
++                return block
++
++            def __enter__(self):
++                return self
++
++            def __exit__(self, *a):
++                return False
++
++        def must_not_run(url, dest):
++            raise AssertionError("the default call was made")
++
++        with tempfile.TemporaryDirectory() as d:
++            dest = os.path.join(d, "f")
++
++            def cut():
++                with open(dest, "wb") as f:
++                    f.write(FILE[:100])
++                raise urllib.error.ContentTooShortError("retrieval incomplete", b"")
++            m.urllib.request.urlretrieve = must_not_run
++            m.urllib.request.urlopen = lambda request: Rest()
++            m.stealth_urlretrieve({"url": "http://cdn.invalid/f"}, dest, "f", wait=lambda s: None, download=cut)
++            with open(dest, "rb") as f:
++                self.assertEqual(f.read(), FILE)
++
++    @unittest.skipUnless(HAVE_ALARM, "SIGALRM is Unix-only")
++    def test_the_alarm_runs_during_the_call_passed_as_download(self):
++        with self.assertRaises(TimeoutError):
++            m.stealth_urlretrieve({"url": "u"}, "d", "f", timeout=1, download=lambda: time.sleep(5))
++        self._assert_clean()
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/startupcache/StartupCache.cpp b/startupcache/StartupCache.cpp
+index 33c6f93f292f..429c1a25c294 100644
+--- a/startupcache/StartupCache.cpp
++++ b/startupcache/StartupCache.cpp
+@@ -44,6 +44,8 @@
+ #  include <windows.h>
+ #endif
+ 
++#include "StealthStartupCache.h"  // STEALTH-HOOK(platform/startup-cache)
++
+ #ifdef IS_BIG_ENDIAN
+ #  define SC_ENDIAN "big"
+ #else
+@@ -794,7 +796,7 @@ void StartupCache::MaybeWriteOffMainThread(WriteType aWriteType,
+   nsCOMPtr<nsIRunnable> runnable = NS_NewRunnableFunction(
+       "StartupCache::Write", [self, aWriteType, aUseLowPriorityIO]() mutable {
+         Maybe<nsAutoLowPriorityIO> lowPriority;
+-        if (aUseLowPriorityIO) {
++        if (StealthWritesMayLowerIOPriority(aUseLowPriorityIO)) {  // STEALTH-HOOK(platform/startup-cache)
+           lowPriority.emplace();
+         }
+         MutexAutoLock lock(self->mTableLock);
+diff --git a/startupcache/StealthStartupCache.h b/startupcache/StealthStartupCache.h
+new file mode 100644
+index 000000000000..8e29a4976e1d
+--- /dev/null
++++ b/startupcache/StealthStartupCache.h
+@@ -0,0 +1,38 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// Whether a StartupCache write may run with lowered I/O priority
++// (nsAutoLowPriorityIO).
++//
++// It may not. The write holds mTableLock from its first entry to its last,
++// and the main thread takes the same lock in GetBuffer() for every module it
++// loads, so a starved writer is a starved main thread. On Windows the lowered
++// priority is THREAD_MODE_BACKGROUND_BEGIN, which lowers the thread's CPU
++// priority as well as its I/O, and the write compresses every entry with
++// LZ4 HC. Upstream saw it at shutdown (bug 2037923) and exempted only that
++// write; the first regular write, about 30 s after a launch, is the same
++// inversion. Measured on 2026-10-28 with eleven browsers at once on Windows:
++// the parent's main thread stood in GetBuffer() for 7-27 s with its CPU idle,
++// behind a pool thread in WriteToDisk(), in 10 runs of 11, and nothing it
++// owed the pages or the automation pipe went out meanwhile. With background
++// mode refused from outside, the same runs never waited more than 4.5 s and
++// the writes took 0.7-2 s. 151 had no lowered priority here.
++
++#ifndef STEALTH_STARTUP_CACHE_H_
++#define STEALTH_STARTUP_CACHE_H_
++
++namespace mozilla {
++namespace scache {
++
++constexpr bool kStealthWritesMayLowerIOPriority = false;
++
++// MaybeWriteOffMainThread's write: aWanted is what Mozilla asked for.
++constexpr bool StealthWritesMayLowerIOPriority(bool aWanted) {
++  return aWanted && kStealthWritesMayLowerIOPriority;
++}
++
++}  // namespace scache
++}  // namespace mozilla
++
++#endif  // STEALTH_STARTUP_CACHE_H_
+diff --git a/startupcache/moz.build b/startupcache/moz.build
+index 53b699a64afd..cb7b06b24e31 100644
+--- a/startupcache/moz.build
++++ b/startupcache/moz.build
+@@ -12,6 +12,7 @@ EXPORTS.mozilla.scache += [
+     "StartupCache.h",
+     "StartupCacheUtils.h",
+ ]
++EXPORTS.mozilla.scache += ["StealthStartupCache.h"]  # STEALTH-HOOK(platform/startup-cache)
+ 
+ UNIFIED_SOURCES += [
+     "StartupCache.cpp",
+diff --git a/startupcache/test/TestStealthStartupCache.cpp b/startupcache/test/TestStealthStartupCache.cpp
+new file mode 100644
+index 000000000000..9e37beb49881
+--- /dev/null
++++ b/startupcache/test/TestStealthStartupCache.cpp
+@@ -0,0 +1,16 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "gtest/gtest.h"
++
++#include "mozilla/scache/StealthStartupCache.h"
++
++// A write holds mTableLock throughout and the main thread's GetBuffer() waits
++// on it, so no write may lower its own priority: see
++// StealthWritesMayLowerIOPriority for what that cost under load.
++TEST(StealthStartupCache, AWriteNeverLowersItsIOPriority)
++{
++  EXPECT_FALSE(mozilla::scache::StealthWritesMayLowerIOPriority(true));
++  EXPECT_FALSE(mozilla::scache::StealthWritesMayLowerIOPriority(false));
++}
+diff --git a/startupcache/test/moz.build b/startupcache/test/moz.build
+index 3ec6317c70d6..805bbf3b83bb 100644
+--- a/startupcache/test/moz.build
++++ b/startupcache/test/moz.build
+@@ -5,4 +5,5 @@
+ UNIFIED_SOURCES += [
+     "TestStartupCache.cpp",
+ ]
++UNIFIED_SOURCES += ["TestStealthStartupCache.cpp"]  # STEALTH-HOOK(platform/startup-cache)
+ FINAL_LIBRARY = "xul-gtest"

@@ -1,35 +1,129 @@
 diff --git a/modules/libpref/Preferences.cpp b/modules/libpref/Preferences.cpp
-index deb6f79..e7f1b12 100644
+index 540c69434cdc..180434638140 100644
 --- a/modules/libpref/Preferences.cpp
 +++ b/modules/libpref/Preferences.cpp
-@@ -7302,6 +7302,7 @@ static const PrefListEntry sOverrideRestrictionsList[]{
- // StaticPrefList) and would normally by blocklisted but we allow them through
- // anyway, so this override list acts as an allowlist
- static const PrefListEntry sDynamicPrefOverrideList[]{
-+    PREF_LIST_ENTRY("zoom.stealth."),  // Stealth: allow string prefs in content processes
-     PREF_LIST_ENTRY("accessibility.tabfocus"),
-     PREF_LIST_ENTRY("app.update.channel"),
-     PREF_LIST_ENTRY("apz.subtest"),
+@@ -119,6 +119,8 @@
+ #  include "ChannelPrefsUtil.h"
+ #endif
+ 
++#include "StealthPrefSanitize.h"  // STEALTH-HOOK(platform/prefs)
++
+ using namespace mozilla;
+ 
+ using dom::Promise;
+@@ -7375,6 +7377,7 @@ static bool ShouldSanitizePreference(const Pref* const aPref) {
+   // In the parent process, we use a heuristic to decide if a pref
+   // value should be sanitized before sending to subprocesses.
+   MOZ_DIAGNOSTIC_ASSERT(XRE_IsParentProcess());
++  if (StealthPrefAllowedInContent(aPref->Name())) return false;  // STEALTH-HOOK(platform/prefs)
+ 
+   const char* prefName = aPref->Name();
+ 
+diff --git a/modules/libpref/StealthPrefSanitize.cpp b/modules/libpref/StealthPrefSanitize.cpp
+new file mode 100644
+index 000000000000..bfc16a985586
+--- /dev/null
++++ b/modules/libpref/StealthPrefSanitize.cpp
+@@ -0,0 +1,20 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "StealthPrefSanitize.h"
++
++#include <string.h>
++
++// A pref named "zoom.stealth.*" is never sanitized. Mozilla's list of
++// dynamically named string prefs that may reach web content processes
++// (sDynamicPrefOverrideList) held this prefix as an unconditional entry, and
++// no other branch of ShouldSanitizePreference() can return true for such a
++// name: it is not a "$$$" pref, no entry of sRestrictFromWebContentProcesses
++// is a prefix of it, and the dynamic-string branch answers false through the
++// override entry. So answering false here is the same answer for every pref.
++// The prefix is matched with the length of the entry, as the list does.
++bool StealthPrefAllowedInContent(const char* aPrefName) {
++  static const char kPrefix[] = "zoom.stealth.";
++  return strncmp(aPrefName, kPrefix, sizeof(kPrefix) - 1) == 0;
++}
+diff --git a/modules/libpref/StealthPrefSanitize.h b/modules/libpref/StealthPrefSanitize.h
+new file mode 100644
+index 000000000000..06aed8b7e0d1
+--- /dev/null
++++ b/modules/libpref/StealthPrefSanitize.h
+@@ -0,0 +1,13 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef StealthPrefSanitize_h
++#define StealthPrefSanitize_h
++
++// True for the names of the prefs that Preferences.cpp must send to content
++// processes even when they are dynamically named string prefs: the
++// "zoom.stealth." family. Called from ShouldSanitizePreference.
++bool StealthPrefAllowedInContent(const char* aPrefName);
++
++#endif  // StealthPrefSanitize_h
+diff --git a/modules/libpref/greprefs.js b/modules/libpref/greprefs.js
+index c18e30b24e40..bdf50e8590bf 100644
+--- a/modules/libpref/greprefs.js
++++ b/modules/libpref/greprefs.js
+@@ -3,3 +3,5 @@
+ // Do not add anything else to this file. Additions should go in all.js.
+ 
+ #include init/all.js
++// STEALTH-HOOK(platform/prefs)
++#include init/StealthPrefs.js
 diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
-index 17f9237..1096a8b 100644
+index 233832b2af3a..4515d07363a5 100644
 --- a/modules/libpref/init/StaticPrefList.yaml
 +++ b/modules/libpref/init/StaticPrefList.yaml
-@@ -10606,6 +10606,33 @@
-   value: false
+@@ -6342,7 +6342,7 @@
+ #if defined(XP_WIN) || defined(XP_MACOSX)
+   value: true
+ #else
+-  value: false
++  value: true  # STEALTH-HOOK(fingerprint/webgpu/adapter-declaration)
+ #endif
+   mirror: once
+ 
+@@ -16273,7 +16273,7 @@
+ #     PROXYCONFIG_SYSTEM   = 5
+ - name: network.proxy.type
+   type: RelaxedAtomicUint32
+-  value: 5
++  value: 0  # STEALTH-HOOK(network/proxy)
    mirror: always
  
+ # Whether to use WPAD while configuring proxy with system settings
+diff --git a/modules/libpref/init/StealthPrefList.yaml b/modules/libpref/init/StealthPrefList.yaml
+new file mode 100644
+index 000000000000..d28945592347
+--- /dev/null
++++ b/modules/libpref/init/StealthPrefList.yaml
+@@ -0,0 +1,636 @@
++# Our static prefs: a second input of generate_static_pref_list.py next to
++# Mozilla's StaticPrefList.yaml (modules/libpref/moz.build), so the Mozilla file
++# stays as shipped. Same format and same rules: the generator checks each file
++# on its own (names unique, prefs grouped by their first segment, groups in
++# order) and merges them, so a pref here behaves exactly as one declared there.
++#
++# The prefs are the contract with the core: names and defaults do not
++# change without the client. Defaults keep a build launched without the client
++# behaving as stock Firefox.
++
 +#---------------------------------------------------------------------------
 +# Prefs starting with "juggler."
 +#---------------------------------------------------------------------------
 +
 +# STEALTHFOX (firefox-50): the time zone and the language the SESSION
-+# declares, written by invisible_core: an IANA zone, and an Accept-Language
++# declares, written by the core: an IANA zone, and an Accept-Language
 +# list ("it-IT, it, en-US, en"). The only C++ reader is
 +# intl/locale/StealthSessionPrefs.h.
 +#
 +# Static, with a default, so that they reach content processes: a string pref
 +# with no default is kept in the parent (ShouldSanitizePreference), and the
-+# language once reached no worker for that reason (71-bug-archive.md [B165]).
++# language once reached no worker for that reason (known bug B165).
 +# DataMutexString with a mirror, so that any thread reads them: a worker's
 +# realm options are built on the main thread, but the fallback language of
 +# text without `lang` may first be asked by an OffscreenCanvas on a worker
@@ -45,15 +139,39 @@ index 17f9237..1096a8b 100644
 +  value: ""
 +  mirror: always
 +
- #---------------------------------------------------------------------------
- # Prefs starting with "layers."
- #---------------------------------------------------------------------------
-@@ -21892,6 +21919,228 @@
-   value: 20
-   mirror: always
- 
++#---------------------------------------------------------------------------
++# Prefs starting with "network."
++#---------------------------------------------------------------------------
++
++# The user contexts that have a proxy, written by Juggler: a comma-separated
++# list of tokens, "*" meaning the browser-wide proxy exists (so every context
++# without a proxy of its own is proxied) and decimal userContextIds meaning
++# contexts with their own proxy. Empty = no proxy anywhere. The only reader is
++# netwerk/dns/StealthSessionResolver.cpp, which sends the lookups of a proxied
++# context to DoH only and the others to the native resolver, per lookup, with
++# the global network.trr.mode left at 0.
++#
++# DataMutexString with a mirror, so that any thread reads it: the lookups run on
++# the socket thread of the process that owns the host resolver (the socket
++# process when it is on, as by default). The name starts with "network.trr.",
++# the prefix nsIOService forwards to the socket process
++# (gCallbackPrefsForSocketProcess), so a change in the parent reaches it.
++- name: network.trr.stealth.contexts
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++#---------------------------------------------------------------------------
++# Prefs starting with "zoom."
++#---------------------------------------------------------------------------
++
++# The session seed. Atomic because it is read off the main thread: the canvas
++# noise runs on worker threads (an OffscreenCanvas in a worker) and in the GPU
++# process on the CanvasTranslator's task queue, and a plain int32_t mirror is
++# only safe to read from the main thread. Same name and same values as before:
++# it is the contract with the core.
 +- name: zoom.stealth.fpp.hw_seed
-+  type: int32_t
++  type: RelaxedAtomicInt32
 +  value: -1
 +  mirror: always
 +
@@ -84,32 +202,9 @@ index 17f9237..1096a8b 100644
 +  value: 0
 +  mirror: always
 +
-+# B149, rule 7-ter. Whether a toplevel X11 window that another window FULLY
-+# covers is treated as occluded, which makes its pages `hidden` and inactive
-+# (rAF and timers throttled, enumerateDevices waiting). Windows has the same
-+# behaviour behind widget.windows.window_occlusion_tracking.enabled, which
-+# invisible_core turns off; this is the Linux side of the same declaration,
-+# emitted by the core from the same value. `true` keeps upstream behaviour for
-+# a build launched without invisible_core.
-+- name: zoom.stealth.widget.occlusion_tracking.enabled
-+  type: RelaxedAtomicBool
-+  value: true
-+  mirror: always
-+
-+# B149. When true, a window does not give up its activation because the SYSTEM
-+# took it (AppWindow::WindowDeactivated): another application or another
-+# session's window on the same display. It still gives it up to this session's
-+# own windows, whose activation lowers it first (AppWindow::WindowActivated).
-+# Declared by invisible_core; `false` keeps upstream behaviour for a build
-+# launched without it.
-+- name: zoom.stealth.focus.ignore_os_deactivation
-+  type: RelaxedAtomicBool
-+  value: false
-+  mirror: always
-+
 +# Diagnostic gate (2026-06-22): when false, disable the per-session OfflineAudioContext
 +# noise even if hw_seed > 0. Lets us isolate whether the audio noise (vs the font jitter)
-+# is what drives FP Pro tampering_ml on Windows. Default true = noise on (legacy behaviour).
++# is what drives a commercial fingerprinting service's tampering_ml on Windows. Default true = noise on (legacy behaviour).
 +- name: zoom.stealth.audio.fp_noise
 +  type: RelaxedAtomicBool
 +  value: true
@@ -130,6 +225,180 @@ index 17f9237..1096a8b 100644
 +  value: -1
 +  mirror: always
 +
++- name: zoom.stealth.max_touch_points
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++# B149, rule 7-ter. Whether a toplevel X11 window that another window FULLY
++# covers is treated as occluded, which makes its pages `hidden` and inactive
++# (rAF and timers throttled, enumerateDevices waiting). Windows has the same
++# behaviour behind widget.windows.window_occlusion_tracking.enabled, which
++# the core turns off; this is the Linux side of the same declaration,
++# emitted by the core from the same value. `true` keeps upstream behaviour for
++# a build launched without the core.
++- name: zoom.stealth.widget.occlusion_tracking.enabled
++  type: RelaxedAtomicBool
++  value: true
++  mirror: always
++
++# B149. When true, a window does not give up its activation because the SYSTEM
++# took it (AppWindow::WindowDeactivated): another application or another
++# session's window on the same display. It still gives it up to this session's
++# own windows, whose activation lowers it first (AppWindow::WindowActivated).
++# Declared by the core; `false` keeps upstream behaviour for a build
++# launched without it.
++- name: zoom.stealth.focus.ignore_os_deactivation
++  type: RelaxedAtomicBool
++  value: false
++  mirror: always
++
++# Whether the engine runs on the hidden display the core started itself (a
++# Linux Xvfb, a Windows private desktop). The core writes it true exactly then;
++# no host input exists on that display: the only pointer there is the one X
++# creates at the screen centre, so every crossing and motion the widget reads
++# from it is host state, not a user's. Our own input (Juggler) never passes
++# through the display. `false` is stock: a build launched without the core, or
++# on a display the user owns, reads the pointer as Mozilla does. The only C++
++# reader is mozilla::StealthDisplayIsCoreOwned (gfx/thebes/StealthCoreOwnedDisplay.h).
++- name: zoom.stealth.display.core_owned
++  type: RelaxedAtomicBool
++  value: false
++  mirror: always
++
++# The declared screen colour depth. Without it nsScreen::PixelDepth returns
++# nsDeviceContext::GetDepth(), i.e. the REAL panel. The field-by-field audit
++# (the declaration audit) caught it only because it asks for proof
++# rather than for agreement: it reads 24 on both development machines because
++# both happen to be 24-bit, so it matched cross-OS by coincidence and not by
++# declaration. A user on a 30-bit display would report 30 under a Windows
++# persona that says nothing of the sort.
++# Height in CSS pixels of the strip screen.availHeight is short of
++# screen.height - the Windows taskbar. The engine subtracted a hardcoded 48 and
++# the generator computed avail_height with its own hardcoded 48, in two
++# languages with nothing tying them together, so a persona that ever needed a
++# different one (auto-hide, a second monitor, a scaled display) had to be
++# changed in both. -1 is UNDECLARED and refuses in StealthDeclarationGate; it
++# used to mean "keep the compiled 48", which was the fallback engine rule 7
++# forbids since 2026-08-09.
++- name: zoom.stealth.screen.taskbar_px
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++- name: zoom.stealth.screen.color_depth
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++# Where the window sits on the screen, and how much of it is not the page.
++#
++# outerWidth/outerHeight are already spoofed to the full screen (see
++# GetOuterSize), i.e. we claim a MAXIMIZED window. The position was not
++# declared at all, so it stayed whatever the OS gave the headless widget, and
++# on Windows that is (4,4). A maximized window 1920 wide starting at x=4 has
++# its right edge at 1924 on a 1920 screen, which is impossible on any real
++# machine and needs no fingerprint database to notice - one addition does it.
++#
++# Measured against stock Firefox 151 on 2026-08-09, which is coherent to the
++# pixel: screenX = screenY = 0, outerWidth - innerWidth = 0, and
++# mozInnerScreenY - screenY = 85 = outerHeight - innerHeight. Our build
++# reported screenX = 4, mozInnerScreenX = 15 (so 11px of left border) while
++# claiming 0 horizontal chrome - three numbers that cannot all be true.
++#
++# chrome_w is the TOTAL horizontal chrome. Stock reports 0, so both borders are
++# 0 and mozInnerScreenX is simply window_x; if a persona ever pins a non-zero
++# one, splitting it evenly between the two sides is the only assumption
++# available, and it is written in the code rather than left implicit.
++# The CSS interaction media features: `pointer`, `hover`, `any-pointer`,
++# `any-hover`. Bitmask of PointerCapabilities (ServoTypes.h): Coarse 1, Fine 2,
++# Hover 4. A desktop with a mouse is 6; a touch laptop is 7 for the union and
++# still 6 for the primary pointer.
++#
++# nsMediaFeatures.cpp compiled `Fine | Hover` for both, which was right about
++# the leak it was stopping - GetAllPointerCapabilities adds Coarse whenever the
++# HOST has touch - and wrong about being a second source: the core already says
++# how many touch points the persona has, and a touch-laptop persona could not
++# be expressed at all. Both are derived from hardware.max_touch_points now, so
++# any-pointer, dom.w3c_touch_events.enabled and navigator.maxTouchPoints move
++# together instead of contradicting each other, which on 2026-08-09 they did.
++- name: zoom.stealth.pointer.primary
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++- name: zoom.stealth.pointer.all
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++# The window frame, in DEVICE pixels, measured on retail Firefox 151 on
++# Windows 11 at the four persona scales (known bugs B258, B261). Device
++# pixels because that is where the rule is one rule: an invisible resize border
++# on three sides (8, 9, 11, 13 at 100/125/150/200%), the browser UI above the
++# content of a maximized window and the popup UI above its content. (A popup's
++# position is not declared here: the engine computes it at birth from
++# Firefox's own rule.) The engine converts with the
++# window's own scale and Gecko's rounding, as it does for the real values, so
++# 107 device pixels at 1.25 read 85.6 CSS like retail does.
++#
++# They replace screen.window_x/window_y/chrome_w/chrome_h (CSS integers), whose
++# model was a window at (0, 0) with no border: a maximized Windows window sits
++# at (-8, -8) and is 16 wider than the work area, and every popup answered the
++# maximized window's numbers.
++- name: zoom.stealth.screen.frame_border
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++- name: zoom.stealth.screen.maximized_ui
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++- name: zoom.stealth.screen.popup_ui
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++# A popup: from the window top (border included) to the top of its client area,
++# in device pixels (31, 38, 45, 58 at 100/125/150/200%; round 5 of the retail
++# captures, WINDOW_GEOMETRY_POPUP_FRAME.csv). popup_ui above is the content top;
++# this is the client top, the origin an out-of-process frame reads before its
++# first matrix.
++- name: zoom.stealth.screen.popup_client_top
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++# The work area in device pixels (panel minus the taskbar at the persona's
++# scale): the maximized window is this plus a border on each side. The CSS
++# screen and taskbar above stay what nsScreen answers; the core derives both
++# from the same panel, so they agree.
++- name: zoom.stealth.screen.avail_device_width
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++- name: zoom.stealth.screen.avail_device_height
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++# The declared screen in device pixels (the panel of the persona at its scale;
++# the CSS screen above is this divided by the scale). The headless screen is
++# built from it, so the widgets and layout read the declared screen and not the
++# host's.
++- name: zoom.stealth.screen.device_width
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++- name: zoom.stealth.screen.device_height
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
 +- name: zoom.stealth.webgl.renderer
 +  type: DataMutexString
 +  value: ""
@@ -138,6 +407,56 @@ index 17f9237..1096a8b 100644
 +- name: zoom.stealth.webgl.vendor
 +  type: DataMutexString
 +  value: ""
++  mirror: always
++
++# The LANGUAGE in which `getTranslatedShaderSource` answers the page. A finite
++# domain with a single element: "essl". Empty = no declaration, and the
++# language stays the one the GL context imposes.
++#
++# It is not the STRING that is declared - that has an infinite domain, because
++# the incoming shader is arbitrary. It is the LANGUAGE, which has a finite one.
++# The string is computed by the ANGLE translator shipped with the same declared
++# resources, so the answer is identical to the one of a Windows build by
++# construction and not by a measured coincidence.
++#
++# The reason: on a NON-GLES context (the GLX of Linux) the translator emits
++# desktop GLSL, and the page reads `#version 450` while `RENDERER` declares
++# ANGLE. ANGLE never emits desktop GLSL, so the answer contradicts the persona
++# that WE declare, and the comparison is internal to the same page: there is no
++# need to know which operating system we run on to see it.
++- name: zoom.stealth.webgl.shader_output_language
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++# The HINTING STYLE with which FreeType loads a glyph, and whether antialias is
++# on. They are written into the fontconfig pattern of every font instance
++# (StealthDeclareTextOptions). The other parameters of that pattern move the
++# pixels too and are declared elsewhere or fixed by the empty fontconfig
++# configuration: rgba comes from gfx.font_rendering.cleartype_params.
++# pixel_structure (1 RGB, 2 BGR, 0 FLAT gives gray antialiasing), and when
++# antialias is 0 the text is not antialiased at all; lcdfilter is not declared,
++# so Mozilla's default applies; embeddedbitmap and autohint are what fontconfig
++# gives a pattern with no rule (embedded bitmaps on, autohint off).
++#
++# -1 = not declared. The declaration gate refuses the launch in that case,
++# because falling back to the pattern would mean asking the machine.
++#
++# hintstyle: 0 = none, 1 = slight, 2 = medium, 3 = full. They are the values of
++# `FC_HINT_*`, not a numbering of ours, so there is no translation in between
++# that could diverge.
++#
++# On Windows there is no fontconfig and these two are not read: the declaration
++# is the same for both platforms, and it is the engine that reads the one that
++# concerns it.
++- name: zoom.stealth.text.freetype_hintstyle
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++- name: zoom.stealth.text.freetype_antialias
++  type: RelaxedAtomicInt32
++  value: -1
 +  mirror: always
 +
 +# WebGL1 / WebGL2 supported-extensions whitelist (comma-separated).
@@ -158,8 +477,8 @@ index 17f9237..1096a8b 100644
 +# WebGL getParameter() int32 override table. Comma-separated "ENUM|int"
 +# entries (ENUM in decimal, e.g. 3379 = GL_MAX_TEXTURE_SIZE). Used to
 +# return Windows ANGLE canonical values from GetParameter(pname) when
-+# the host's real driver (Mesa on Linux) would give different numbers —
-+# FP Pro's parameter hash matches Windows only when this is populated.
++# the host's real driver (Mesa on Linux) would give different numbers -
++# A commercial fingerprinting service's parameter hash matches Windows only when this is populated.
 +- name: zoom.stealth.webgl.int_params
 +  type: DataMutexString
 +  value: ""
@@ -177,8 +496,8 @@ index 17f9237..1096a8b 100644
 +  value: ""
 +  mirror: always
 +
-+# Windows ANGLE canonical getShaderPrecisionFormat() triples. Closes FP Pro
-+# webgl_extensions.shader_precisions hash signal — Linux Mesa returns
++# Windows ANGLE canonical getShaderPrecisionFormat() triples. Closes a commercial fingerprinting service's
++# webgl_extensions.shader_precisions hash signal - Linux Mesa returns
 +# different range/precision than Win D3D11. Format:
 +# "SHADERTYPE*PRECISIONTYPE|rangeMin:rangeMax:precision,..." where
 +# SHADERTYPE=35632 (FRAGMENT) or 35633 (VERTEX), PRECISIONTYPE=36336..36341
@@ -188,43 +507,40 @@ index 17f9237..1096a8b 100644
 +  value: ""
 +  mirror: always
 +
-+# Stealth (Option B): replace WebGL readback/snapshot RGB with hash(seed,index)
-+# (endpoint-preserving: 0/255 bytes kept so pixelscan's red-box `oe` term passes)
-+# instead of the per-channel gamma LUT. Makes the WebGL render hash a pure function
-+# of (seed, dimensions) — HOST-INDEPENDENT (the gamma preserves the real GPU's
-+# render structure, so its clean-render-seed pool is per-host calibrated). OFF by
-+# default: it overwrites the real render, so legitimate WebGL readback/display is
-+# lost. Enable only where host-independence matters more than WebGL fidelity
-+# (multi-GPU headless fleets). Read by ApplyStealthWebGLPixels.
-+- name: zoom.stealth.webgl.substitute_pixels
-+  type: RelaxedAtomicBool
-+  value: false
++# CSS system-ui generic family (e.g. "Segoe UI"). When set, the system-ui
++# generic resolves to exactly this family on every host. Empty = vanilla.
++- name: zoom.stealth.font.system_ui
++  type: DataMutexString
++  value: ""
 +  mirror: always
 +
-+# Canvas pixel substitution mode (Bool). When true, GetImageBuffer replaces
-+# every RGB pixel with a deterministic hash of (seed, pixel_index) instead of
-+# adding ±1 additive noise. Alpha channel preserved. Small canvases (<64x64)
-+# skipped. Use to eliminate OS-level canvas rendering signatures (Mesa/Linux
-+# vs ANGLE/Windows) when spoofing a different target OS at the JS layer —
-+# the resulting canvas fingerprint is purely seed-driven, OS-independent.
++# The canvas noise is on: the WebGL and WebGPU pixels a page reads, and the
++# pixels such a canvas hands over as the source of another drawing, go through
++# gfx::StealthProjectPixels (gfx/2d/StealthCanvasProjection.h). A 2D canvas is
++# never projected (from firefox-52): it reads back as drawn, as on retail.
++# Declared by the core. The name is the one the core has always written;
++# it used to choose between two older algorithms, and
++# zoom.stealth.webgl.substitute_pixels and zoom.stealth.canvas.noise_skip_mask,
++# which tuned them, are gone with them.
 +- name: zoom.stealth.canvas.substitute_pixels
 +  type: RelaxedAtomicBool
 +  value: false
 +  mirror: always
 +
-+# Mask used by ApplyStealthCanvasPixelNoise to choose which pixels get the
-+# +/-1 noise. A pixel is modified iff (per_pixel_hash & mask) == 0, so a
-+# mask of 2^N - 1 yields a 1/2^N modification rate. Defaults to 7 = 1/8
-+# pixels (~12.5%). Set to 15 (= 1/16, ~6.25%) for low-variance GPU stacks
-+# (Intel HD) where the default rate over-amplifies the FP Pro tampering ML
-+# score; set to 31 for the most conservative noise.
-+- name: zoom.stealth.canvas.noise_skip_mask
++# How far, in RGBA channel units with the low bit of R, G and B cleared, a
++# colour of a pixel's 3x3 neighbourhood may sit from the segment between the two
++# farthest colours there and still count as a BLEND OF TWO. Such a pixel (text
++# at any contrast, the antialiased edge between two fills, a two-stop gradient)
++# is left exactly as drawn by the canvas noise; only a neighbourhood with a third
++# independent colour is touched. Declared by the core (0-255); -1 is NOT
++# DECLARED, and the declaration gate refuses it.
++- name: zoom.stealth.canvas.edge_tolerance
 +  type: RelaxedAtomicInt32
-+  value: 7
++  value: -1
 +  mirror: always
 +
 +# Synthetic speech voices (comma-separated entries, each "NAME|LANG|D|L").
-+# Read by SpeechSynthesis::GetVoices — when set, bypass the OS voice
++# Read by SpeechSynthesis::GetVoices - when set, bypass the OS voice
 +# registry entirely and return fabricated voices with these fields. Accessors
 +# on SpeechSynthesisVoice parse the URI (stealth-voice:NAME|LANG|D|L) to
 +# answer GetName/GetLang/LocalService/Default queries. Empty = native list.
@@ -233,12 +549,163 @@ index 17f9237..1096a8b 100644
 +  value: ""
 +  mirror: always
 +
-+# IANA timezone override (e.g. "America/New_York"). Single source of truth for
-+# StealthFox timezone spoofing. Takes priority over juggler.timezone.override.
-+- name: zoom.stealth.timezone
-+  type: String
++# The branding a page reads under chrome://branding/content/ and
++# resource://usercontext-content/branding/: a file: URI of the zip archive whose
++# root entries are the files. The core ships the sets (the retail brand,
++# ours) and accepts a caller's own archive; the engine keeps no stealth copy and
++# serves what is declared here as jar:, the channel class the retail uses. With
++# the engine on, empty, malformed, not a zip or holding anything but root files
++# refuses the launch (StealthDeclarationGate) and fails the load
++# (netwerk/protocol/res/StealthBranding.h) instead of serving the build's own
++# brand.
++- name: zoom.stealth.branding.archive
++  type: DataMutexString
 +  value: ""
-+  mirror: never
++  mirror: always
++
++# Glyph-edge coverage ladder: the distinct alpha levels a Windows rasteriser
++# produces on an antialiased glyph edge, ascending, comma separated. Measured
++# 2026-08-07 over 48 family/size/weight combinations: Windows yields 9-19
++# levels per render and FreeType 193-256, and a detector does not need to
++# compare a hash to separate those - it can COUNT. Empty disables the snap.
++# Delivered by the core rather than the font manifest: it is not a
++# property of any font FILE, it is what the rasteriser does to an edge.
++#
++# Applied to the A8 GLYPH MASK, in SkScalerContext::getImage, where both the
++# DirectWrite and the FreeType scaler land and the mask is greyscale coverage by
++# construction. It was applied to the composited RGBA buffer at canvas readback
++# until 2026-08-08, where it had to guess which pixels were text by testing that
++# the three colour channels agreed - and coloured text has r != g != b, so on
++# a commercial fingerprinting service's own canvas (#006699) it was a total no-op. The name still
++# says "canvas" in the docs of that era; the pref is spelled for what it does.
++- name: zoom.stealth.text.coverage_ladder
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++# The Windows text quality, declared instead of asked of the host
++# (SystemParametersInfo SPI_GETFONTSMOOTHING / SPI_GETFONTSMOOTHINGTYPE):
++# 0 = no smoothing (DEFAULT_QUALITY), 4 = standard antialiasing
++# (ANTIALIASED_QUALITY), 5 = ClearType (CLEARTYPE_QUALITY). It sets the
++# antialiasing of canvas text and gates whether the declared
++# gfx.font_rendering.cleartype_params.* apply at all; asked of the host, an RDP
++# session or a server with ClearType off drew different text from the same
++# binary ([B362]). -1 is NOT DECLARED, and the declaration gate refuses it.
++- name: zoom.stealth.text.system_quality
++  type: RelaxedAtomicInt32
++  value: -1
++  mirror: always
++
++# The whole font manifest, carried by the core and preferred over the
++# copy in NS_GRE_DIR/fonts/. Families, per-face vertical metrics, the alias
++# table, the coverage ladder and the per-script fallback lists - one pref
++# rather than one per table, because the binary already parses this text.
++# Empty means "use the file", which is what keeps a browser launched without
++# that package rendering with fonts instead of none.
++# The CSS generic families, as "generic|lang|family" records separated by
++# NEWLINES: generic is one of serif/sans-serif/monospace/cursive, lang is a
++# Gecko langgroup ("x-math", "ja", "ko", "zh-CN", "zh-TW") or empty for the
++# default, and family is the Windows face that answers.
++#
++# It was a table compiled into gfxPlatformFontList.cpp - about ten rows, a
++# finite and perfectly known domain, and therefore exactly the kind of value
++# that belongs where every other declared surface lives rather than in C++
++# where changing it costs a browser rebuild. Empty keeps the compiled table,
++# which stays as the floor for a browser launched without the core.
++- name: zoom.stealth.fonts.generics
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++- name: zoom.stealth.fonts.manifest
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++# What this build reports it can DECODE, as "trackmime|no|sw|hw|swhw" entries
++# separated by NEWLINES, consulted in PDMFactory::Supports before any platform
++# module is asked. The track mime types are Gecko's own small set - video/avc,
++# video/hevc, video/av1, video/vp9, audio/opus and a dozen more - so declaring
++# them covers every codec string that can be built out of them.
++#
++# This replaced a table of whole type STRINGS in DecoderTraits on 2026-08-08.
++# That table could only ever hold the strings somebody had seen: measured that
++# day it carried 3 of the 12 rows where our Linux build and retail Windows
++# actually disagreed, and the space it was trying to cover - profile x
++# constraint x level x container x the audio codec travelling along - is not
++# enumerable. Empty leaves the media stack alone; a type not named falls through.
++- name: zoom.stealth.media.decode_support
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++# What this build reports it can ENCODE for WebRTC, in the same
++# "trackmime|no|sw|hw|swhw" lines as decode_support, consulted first in
++# WebrtcVideoEncoderFactory::SupportsCodec. Without it the H.264 set came from
++# the OpenH264 plugin or the host's platform encoders. Together with
++# decode_support it also declares the H.264 software gate (video/avc in both
++# tables stands for the plugin), so the codec no longer follows the profile or
++# the GPU blocklist. Empty leaves the encoder factory alone; a type not named
++# falls through.
++- name: zoom.stealth.media.encode_support
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++# The graphics feature decisions (nsIGfxInfo::GetFeatureStatus), as
++# "NAME|STATUS[|FAILURE],..." for every live feature of
++# widget/GfxInfoFeatureDefs.inc: the statuses retail Firefox on Windows 11
++# gives the persona's real GPU, measured by the core. Read by
++# gfx/thebes/StealthGfxFeatureStatus.cpp; with the engine on, a missing or
++# malformed value refuses at the first decision instead of letting Mozilla
++# decide from the host's adapter.
++- name: zoom.stealth.gfx.feature_status
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++# Declared mediaCapabilities.decodingInfo answers, as
++# "containermime|codecfamily|SSP" entries separated by NEWLINES, where the three
++# digits are supported, smooth and powerEfficient. Keyed by BOTH the container
++# and the codec family because powerEfficient is not a property of the track
++# mime alone: measured on retail Windows, vp09.00.10.08 in video/mp4 reports
++# powerEfficient true and a bare vp9 in video/webm reports false, and both build
++# a video/vp9 track. Empty leaves decodingInfo alone.
++- name: zoom.stealth.media.decoding_info
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++# The WebGPU adapter a page sees (dom/webgpu/StealthWebGPUDeclaration.h):
++# "d3d12", or "none" for a GPU without Direct3D 12, where requestAdapter()
++# resolves null. Retail's features and limits are constants of Firefox's D3D12
++# backend (the same for an RTX 5080, an Intel iGPU and WARP, measured
++# 2026-10-31), so they are declared once. Empty with the engine on refuses.
++- name: zoom.stealth.webgpu.adapter
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++# The adapter's GPUFeatureName strings, one per line.
++- name: zoom.stealth.webgpu.features
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++# Every adapter limit as "jsName=value", one per line.
++- name: zoom.stealth.webgpu.limits
++  type: DataMutexString
++  value: ""
++  mirror: always
++
++# zoom.stealth.timezone WAS HERE and is gone. Nothing read it - not one C++,
++# JS or JSM file in the tree - while its own comment said "Single source of
++# truth for StealthFox timezone spoofing. Takes priority over
++# juggler.timezone.override". The comment was describing an intention; the code
++# never implemented it, and the real channel is juggler.timezone.override plus
++# the TZ environment variable. Removed 2026-08-09 after grepping for a reader
++# and finding none. A declared pref nobody reads is worse than no pref: the next
++# reader trusts the comment.
 +
 +# Storage quota override (megabytes). When > 0, navigator.storage.estimate()
 +# returns exactly this value (in MB) to the page, overriding the disk-based
@@ -250,76 +717,673 @@ index 17f9237..1096a8b 100644
 +  value: -1
 +  mirror: always
 +
-+# Proxy egress IP to inject as synthetic srflx ICE candidate (WebRTC realism).
-+# Set by the Python launcher from the proxy's egress IP. Empty = feature disabled.
-+- name: zoom.stealth.webrtc.public_ip
-+  type: DataMutexString
-+  value: ""
++# Whether the engine's own rebuilds of system libraries (the libraries a page
++# reads through, rebuilt so that they give the bytes of retail Windows) are used.
++# Every call into a rebuilt library asks StealthUsesInvisibleLibraries()
++# (gfx/thebes/StealthLibraries.h), which reads this pref; false takes Mozilla's
++# own path, unchanged. true is the engine's behaviour, so a build launched
++# without the core uses them.
++- name: zoom.stealth.libraries.enabled
++  type: RelaxedAtomicBool
++  value: true
 +  mirror: always
 +
-+# Optional fake LAN host IP for the synthetic host candidate base.
-+# Empty = leave host gathering to native code (mDNS *.local obfuscation).
-+- name: zoom.stealth.webrtc.host_ip
-+  type: DataMutexString
-+  value: ""
-+  mirror: always
++# zoom.stealth.webrtc.public_ip and zoom.stealth.webrtc.disable_ipv6 were
++# REMOVED on 2026-08-25. They were not unused: they were the SECOND source. The
++# native bridge (nr_stealth_bridge.cpp) read the pref AND the environment
++# variable, with different precedences from function to function, and which of
++# the two decided depended on the presence of the proxy - with a proxy the
++# environment won, without one the pref. Now the source is a single one, the
++# environment, always written by both launch paths of the core. They must not
++# be reintroduced: a value that the engine can read from two places can diverge
++# between the two.
 +
-+# Drop IPv6 host candidates from ICE gathering. The upstream
-+# media.peerconnection.ice.disableIPv6 pref is dead in FF150, so this is the
-+# stealth replacement: stops the real global IPv6 host (and any IPv6 srflx
-+# derived from it) leaking past a TCP-only SOCKS proxy. Also readable via env
-+# STEALTHFOX_WEBRTC_DISABLE_IPV6 (primary, for the socket process).
-+- name: zoom.stealth.webrtc.disable_ipv6
-+  type: bool
-+  value: false
-+  mirror: always
+diff --git a/modules/libpref/init/StealthPrefs.js b/modules/libpref/init/StealthPrefs.js
+new file mode 100644
+index 000000000000..21e7bb36b0f0
+--- /dev/null
++++ b/modules/libpref/init/StealthPrefs.js
+@@ -0,0 +1,76 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 +
- #---------------------------------------------------------------------------
- # End of prefs
- #---------------------------------------------------------------------------
-diff --git a/modules/libpref/init/all.js b/modules/libpref/init/all.js
-index fe38d02..18520ca 100644
---- a/modules/libpref/init/all.js
-+++ b/modules/libpref/init/all.js
-@@ -1421,6 +1421,8 @@ pref("network.proxy.ssl_port",              0);
- pref("network.proxy.socks",                 "");
- pref("network.proxy.socks_port",            0);
- pref("network.proxy.socks_version",         5);
++// Our default prefs: only prefs that Mozilla does not declare, each declared
++// once. greprefs.js includes this file right after all.js, so our defaults win.
++// A Mozilla pref whose value we change is changed where Mozilla declares it
++// (all.js, firefox.js), with a STEALTH-HOOK marker on the line; it is never
++// declared again here. modules/libpref/test/test_stealth_prefs_declared_once.py
++// fails otherwise; test_stealth_prefs_final_values.py checks the final values.
++// Static prefs are in StealthPrefList.yaml.
++
++// STEALTH: pin the CSS system fonts to the Windows shell font, on EVERY host.
++//
++// The system-font keywords a page can read - caption, icon, menu, message-box,
++// small-caption, status-bar - are filled from the PLATFORM's UI settings, which
++// is a different subsystem from the font list: GTK settings on Linux, the shell
++// font on Windows, and neither is touched by the bundled-font work. So they
++// named the operating system outright. Measured 2026-08-07 on the shipped
++// firefox-18, same build and seed:
++//
++//     Windows : family "Segoe UI", size 12px
++//     Linux   : family "Sans",     size 13.3333px
++//
++// A public fingerprinting test page reads exactly this and reported `system_fonts: Segoe UI:Windows`
++// against `Sans:Linux` - a direct platform disclosure, and one that survived
++// sealing the font-family list, because "Sans" here never came from the font
++// list at all.
++//
++// nsXPLookAndFeel::GetFontValue tries these prefs BEFORE calling
++// NativeGetFont, so setting them means the host is never consulted. Values are
++// the measured Windows ones: 9pt Segoe UI = 12px at 96dpi, weight 400.
++//
++// The sizes are QUOTED on purpose: GetFontValue reads them with
++// Preferences::GetFloat, and a float pref in Gecko is declared as a string
++// (cf. media.volume_scale "1.0"). Declared as a bare int the read fails and
++// the fallback StyleFONT_MEDIUM_PX (16px) is used instead - measured, that is
++// exactly what the first attempt produced.
++//
++// The four -moz-* entries are pinned too. They are not readable as CSS
++// keywords, but they drive form-control rendering, and a real Windows Firefox
++// draws buttons and fields with the same shell font - leaving them host-derived
++// would put the difference back into button metrics, which a page CAN measure.
++pref("ui.font.caption", "Segoe UI");
++pref("ui.font.caption.size", "12");
++pref("ui.font.icon", "Segoe UI");
++pref("ui.font.icon.size", "12");
++pref("ui.font.menu", "Segoe UI");
++pref("ui.font.menu.size", "12");
++pref("ui.font.message-box", "Segoe UI");
++pref("ui.font.message-box.size", "12");
++pref("ui.font.small-caption", "Segoe UI");
++pref("ui.font.small-caption.size", "12");
++pref("ui.font.status-bar", "Segoe UI");
++pref("ui.font.status-bar.size", "12");
++pref("ui.font.-moz-pull-down-menu", "Segoe UI");
++pref("ui.font.-moz-pull-down-menu.size", "12");
++pref("ui.font.-moz-button", "Segoe UI");
++pref("ui.font.-moz-button.size", "12");
++pref("ui.font.-moz-list", "Segoe UI");
++pref("ui.font.-moz-list.size", "12");
++pref("ui.font.-moz-field", "Segoe UI");
++pref("ui.font.-moz-field.size", "12");
++
++// The SOCKS proxy credentials, declared empty so that the prefs exist with a
++// string type; read by netwerk/base/StealthSocksCredentials.cpp and, for the
++// UDP associations, through nsIProxyInfo by netwerk/socket/nsSOCKSUDPIOLayer.cpp.
 +pref("network.proxy.socks_username",        "");
 +pref("network.proxy.socks_password",        "");
- pref("network.proxy.proxy_over_tls",        true);
- pref("network.proxy.no_proxies_on",         "");
- pref("network.proxy.failover_timeout",      1800); // 30 minutes
-@@ -1466,6 +1468,11 @@ pref("intl.accept_languages",               "und");
- // OS locale set instead of the app locale set.
- pref("intl.regional_prefs.use_os_locales",  false);
- 
-+// `juggler.locale.override` and `juggler.timezone.override`, the session's
-+// language and zone, are static prefs since firefox-50 (StaticPrefList.yaml,
-+// "juggler."): they need a default to reach content processes at all, and a
-+// reader on every thread.
 +
- pref("font.cjk_pref_fallback_order",        "zh-cn,zh-hk,zh-tw,ja,ko");
++// The network geolocation provider is the only one (toolkit/components/geolocation/
++// StealthGeolocation.cpp), and it asks the host's Wi-Fi API for the access points around
++// (wlanapi.dll in the parent) unless this is false. The position a page reads is the
++// core's declaration; nothing about the host is scanned for it. Mozilla declares no default
++// (the fallback of NetworkGeolocationProvider.sys.mjs is true).
++pref("geo.provider.network.scan", false);
+diff --git a/modules/libpref/init/all.js b/modules/libpref/init/all.js
+index e4c8b4986fa2..8ae661b0bcde 100644
+--- a/modules/libpref/init/all.js
++++ b/modules/libpref/init/all.js
+@@ -2678,19 +2678,19 @@ pref("font.size.monospace.x-math", 13);
+   pref("font.name-list.sans-serif.ar", "sans-serif");
+   pref("font.name-list.monospace.ar", "monospace");
+   pref("font.name-list.cursive.ar", "cursive");
+-  pref("font.size.monospace.ar", 12);
++  pref("font.size.monospace.ar", 13);  // STEALTH-HOOK(platform/prefs)
  
- // This pref controls pseudolocales for testing localization.
-@@ -3730,7 +3737,7 @@ pref("toolkit.legacyUserProfileCustomizations.stylesheets", false);
-   pref("datareporting.policy.minimumPolicyVersion", 1);
-   pref("datareporting.policy.minimumPolicyVersion.channel-beta", 2);
-   pref("datareporting.policy.firstRunURL", "https://www.mozilla.org/privacy/firefox/");
--  pref("datareporting.policy.dataSubmissionPolicyBypassNotification", false);
-+  pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
- #endif
+   pref("font.name-list.serif.el", "serif");
+   pref("font.name-list.sans-serif.el", "sans-serif");
+   pref("font.name-list.monospace.el", "monospace");
+   pref("font.name-list.cursive.el", "cursive");
+-  pref("font.size.monospace.el", 12);
++  pref("font.size.monospace.el", 13);  // STEALTH-HOOK(platform/prefs)
  
- #ifdef MOZ_SERVICES_HEALTHREPORT
+   pref("font.name-list.serif.he", "serif");
+   pref("font.name-list.sans-serif.he", "sans-serif");
+   pref("font.name-list.monospace.he", "monospace");
+   pref("font.name-list.cursive.he", "cursive");
+-  pref("font.size.monospace.he", 12);
++  pref("font.size.monospace.he", 13);  // STEALTH-HOOK(platform/prefs)
+ 
+   pref("font.name-list.serif.ja", "serif");
+   pref("font.name-list.sans-serif.ja", "sans-serif");
+@@ -2727,7 +2727,7 @@ pref("font.size.monospace.x-math", 13);
+   pref("font.name-list.sans-serif.x-cyrillic", "sans-serif");
+   pref("font.name-list.monospace.x-cyrillic", "monospace");
+   pref("font.name-list.cursive.x-cyrillic", "cursive");
+-  pref("font.size.monospace.x-cyrillic", 12);
++  pref("font.size.monospace.x-cyrillic", 13);  // STEALTH-HOOK(platform/prefs)
+ 
+   pref("font.name-list.serif.x-devanagari", "serif");
+   pref("font.name-list.sans-serif.x-devanagari", "sans-serif");
+@@ -2798,13 +2798,13 @@ pref("font.size.monospace.x-math", 13);
+   pref("font.name-list.sans-serif.x-unicode", "sans-serif");
+   pref("font.name-list.monospace.x-unicode", "monospace");
+   pref("font.name-list.cursive.x-unicode", "cursive");
+-  pref("font.size.monospace.x-unicode", 12);
++  pref("font.size.monospace.x-unicode", 13);  // STEALTH-HOOK(platform/prefs)
+ 
+   pref("font.name-list.serif.x-western", "serif");
+   pref("font.name-list.sans-serif.x-western", "sans-serif");
+   pref("font.name-list.monospace.x-western", "monospace");
+   pref("font.name-list.cursive.x-western", "cursive");
+-  pref("font.size.monospace.x-western", 12);
++  pref("font.size.monospace.x-western", 13);  // STEALTH-HOOK(platform/prefs)
+ 
+   pref("font.name-list.serif.zh-CN", "serif");
+   pref("font.name-list.sans-serif.zh-CN", "sans-serif");
+@@ -3065,7 +3065,7 @@ pref("network.tcp.keepalive.idle_time", 600); // seconds; 10 mins
+ // All the Geolocation preferences are here.
+ //
+ #if !defined(ANDROID) && !defined(XP_WIN)
+-  pref("geo.provider.network.url", "https://www.googleapis.com/geolocation/v1/geolocate?key=%GOOGLE_LOCATION_SERVICE_API_KEY%&solution_channel=%OS%");
++  pref("geo.provider.network.url", "");  // STEALTH-HOOK(fingerprint/geolocation/no-host-provider)
+ 
+   // Timeout to wait before sending the location request.
+   pref("geo.provider.network.timeToWaitBeforeSending", 5000);
 diff --git a/modules/libpref/moz.build b/modules/libpref/moz.build
-index 208fb28..5558437 100644
+index 208fb2862068..c0868a173ef8 100644
 --- a/modules/libpref/moz.build
 +++ b/modules/libpref/moz.build
-@@ -54,6 +54,7 @@ pref_groups = [
-     "image",
-     "intl",
-     "javascript",
-+    "juggler",
-     "layers",
-     "layout",
-     "logging",
+@@ -92,6 +92,7 @@ pref_groups = [
+     "widget",
+     "zoom",
+ ]
++pref_groups += ["juggler"]  # STEALTH-HOOK(platform/prefs)
+ if CONFIG["OS_TARGET"] == "Android":
+     pref_groups += [
+         "android",
+@@ -129,10 +130,12 @@ UNIFIED_SOURCES += [
+     "Preferences.cpp",
+     "SharedPrefMap.cpp",
+ ]
++UNIFIED_SOURCES += ["StealthPrefSanitize.cpp"]  # STEALTH-HOOK(platform/prefs)
+ 
+ gen_all_tuple = tuple(gen_h + gen_cpp + gen_rs)
+ 
+ gen_inputs = ["init/StaticPrefList.yaml"]
++gen_inputs += ["init/StealthPrefList.yaml"]  # STEALTH-HOOK(platform/prefs)
+ if CONFIG["MOZ_THUNDERBIRD"]:
+     gen_inputs += ["/comm/mail/app/StaticPrefList.yaml"]
+ GeneratedFile(
+diff --git a/modules/libpref/test/gtest/TestStealthPrefSanitize.cpp b/modules/libpref/test/gtest/TestStealthPrefSanitize.cpp
+new file mode 100644
+index 000000000000..686fd1d44955
+--- /dev/null
++++ b/modules/libpref/test/gtest/TestStealthPrefSanitize.cpp
+@@ -0,0 +1,29 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "gtest/gtest.h"
++
++#include "StealthPrefSanitize.h"
++
++// The names Preferences.cpp let through to content processes through its
++// override list entry "zoom.stealth.": every name that starts with it.
++TEST(StealthPrefSanitize, ThePrefixIsAllowedInContent)
++{
++  EXPECT_TRUE(StealthPrefAllowedInContent("zoom.stealth.screen.width"));
++  EXPECT_TRUE(StealthPrefAllowedInContent("zoom.stealth.x"));
++  EXPECT_TRUE(StealthPrefAllowedInContent("zoom.stealth."));
++}
++
++// Negative control: names outside the prefix are not ours to allow, so
++// Mozilla's own rules keep deciding them.
++TEST(StealthPrefSanitize, NamesOutsideThePrefixAreNotAllowed)
++{
++  EXPECT_FALSE(StealthPrefAllowedInContent("zoom.stealth"));
++  EXPECT_FALSE(StealthPrefAllowedInContent("zoom.stealthy"));
++  EXPECT_FALSE(StealthPrefAllowedInContent("zoom.other"));
++  EXPECT_FALSE(StealthPrefAllowedInContent("zoom."));
++  EXPECT_FALSE(StealthPrefAllowedInContent("ui.x"));
++  EXPECT_FALSE(StealthPrefAllowedInContent("datareporting.policy.x"));
++  EXPECT_FALSE(StealthPrefAllowedInContent(""));
++}
+diff --git a/modules/libpref/test/gtest/moz.build b/modules/libpref/test/gtest/moz.build
+index 1f5835376f35..7eae03629fc5 100644
+--- a/modules/libpref/test/gtest/moz.build
++++ b/modules/libpref/test/gtest/moz.build
+@@ -13,6 +13,7 @@ UNIFIED_SOURCES = [
+     "Bench.cpp",
+     "Parser.cpp",
+ ]
++UNIFIED_SOURCES += ["TestStealthPrefSanitize.cpp"]  # STEALTH-HOOK(platform/prefs)
+ 
+ # THE MOCK_METHOD2 macro from gtest triggers this clang warning and it's hard
+ # to work around, so we just ignore it.
+diff --git a/modules/libpref/test/test_stealth_prefs_declared_once.py b/modules/libpref/test/test_stealth_prefs_declared_once.py
+new file mode 100644
+index 000000000000..4276316ae2a8
+--- /dev/null
++++ b/modules/libpref/test/test_stealth_prefs_declared_once.py
+@@ -0,0 +1,101 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++"""Every pref of ours is declared once.
++
++Our prefs live in modules/libpref/init/StealthPrefs.js (defaults, included by
++greprefs.js) and StealthPrefList.yaml (static prefs, a second input of the
++generator). A Mozilla pref whose value we change is changed on Mozilla's own
++line, marked STEALTH-HOOK; it is never declared a second time to win by load
++order, which hides the real value from whoever reads Mozilla's file.
++
++Run: python modules/libpref/test/test_stealth_prefs_declared_once.py
++"""
++
++import os
++import re
++import sys
++
++TREE = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
++OURS_JS = ["modules/libpref/init/StealthPrefs.js"]
++OURS_YAML = ["modules/libpref/init/StealthPrefList.yaml"]
++MOZILLA_JS = [
++    "modules/libpref/init/all.js",
++    "browser/app/profile/firefox.js",
++    "browser/branding/official/pref/firefox-branding.js",
++    "browser/branding/unofficial/pref/firefox-branding.js",
++    "browser/branding/nightly/pref/firefox-branding.js",
++    "browser/branding/aurora/pref/firefox-branding.js",
++]
++MOZILLA_YAML = ["modules/libpref/init/StaticPrefList.yaml"]
++
++PREF_JS = re.compile(r'^\s*(?:pref|sticky_pref|lockPref)\(\s*"([^"]+)"', re.M)
++PREF_YAML = re.compile(r"^- name:\s*(\S+)", re.M)
++
++
++def names(rel, pattern):
++    with open(os.path.join(TREE, rel), encoding="utf-8") as f:
++        return pattern.findall(f.read())
++
++
++def mozilla_names():
++    out = {}
++    for rel in MOZILLA_JS:
++        if os.path.exists(os.path.join(TREE, rel)):
++            for n in names(rel, PREF_JS):
++                out.setdefault(n, rel)
++    for rel in MOZILLA_YAML:
++        for n in names(rel, PREF_YAML):
++            out.setdefault(n, rel)
++    return out
++
++
++def ours():
++    out = []
++    for rel in OURS_JS:
++        out += [(n, rel) for n in names(rel, PREF_JS)]
++    for rel in OURS_YAML:
++        out += [(n, rel) for n in names(rel, PREF_YAML)]
++    return out
++
++
++def problems(our, moz):
++    seen = {}; bad = []
++    for n, rel in our:
++        if n in moz:
++            bad.append(f"{n}: declared in {rel} and in Mozilla's {moz[n]}")
++        if n in seen:
++            bad.append(f"{n}: declared twice ({seen[n]}, {rel})")
++        seen[n] = rel
++    return bad
++
++
++def test_parsers_read_the_files():
++    # An empty scan would pass vacuously.
++    moz = mozilla_names()
++    assert len([n for n, r in moz.items() if r.endswith("all.js")]) > 1000, "all.js not read"
++    assert len([n for n, r in moz.items() if r.endswith(".yaml")]) > 1000, "StaticPrefList.yaml not read"
++    assert len(ours()) >= 50, "our pref files not read"
++
++
++def test_every_pref_of_ours_is_declared_once():
++    assert problems(ours(), mozilla_names()) == []
++
++
++def test_the_check_catches_both_kinds_of_duplicate():
++    moz = {"font.size.monospace.ar": "modules/libpref/init/all.js"}
++    assert problems([("font.size.monospace.ar", "StealthPrefs.js")], moz)
++    assert problems([("zoom.stealth.x", "a"), ("zoom.stealth.x", "b")], {})
++    assert problems([("zoom.stealth.x", "a")], moz) == []
++
++
++if __name__ == "__main__":
++    failed = 0
++    for name, fn in list(globals().items()):
++        if name.startswith("test_") and callable(fn):
++            try:
++                fn(); print("ok  ", name)
++            except AssertionError as e:
++                failed += 1; print("FAIL", name, e)
++    sys.exit(1 if failed else 0)
+diff --git a/modules/libpref/test/test_stealth_prefs_final_values.py b/modules/libpref/test/test_stealth_prefs_final_values.py
+new file mode 100644
+index 000000000000..ec5d1e5f3eda
+--- /dev/null
++++ b/modules/libpref/test/test_stealth_prefs_final_values.py
+@@ -0,0 +1,214 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++"""The final value of the Mozilla prefs we change on Mozilla's own lines.
++
++Reads the pref files in the order the browser loads them (greprefs.js: all.js
++then StealthPrefs.js; then browser/app/profile/firefox.js), preprocesses their
++#if blocks for a Linux and a Windows build, and takes the last declaration of
++each pref. The control is the same reader on the lines Mozilla ships: it must
++give the values of stock Firefox, so a hook that stops changing a value turns
++this test red.
++
++The load order is taken from greprefs.js itself (its #include lines), so a
++greprefs.js that no longer includes StealthPrefs.js loses our defaults here.
++moz.build is read the way the build reads it: the top-level pref_groups and
++gen_inputs lists, to see that the generator gets our static prefs.
++
++Run: python modules/libpref/test/test_stealth_prefs_final_values.py
++"""
++
++import ast
++import os
++import re
++import sys
++
++TREE = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
++GREPREFS = "modules/libpref/greprefs.js"
++FIREFOX_JS = "browser/app/profile/firefox.js"
++MOZ_BUILD = "modules/libpref/moz.build"
++OUR_YAML = "modules/libpref/init/StealthPrefList.yaml"
++LINUX = {"XP_UNIX", "MOZ_WIDGET_GTK"}
++WINDOWS = {"XP_WIN"}
++
++TRANSLATIONS = ["browser.translations.enable", "browser.translations.select.enable"]
++MONOSPACE = [
++    "font.size.monospace." + s
++    for s in ("ar", "el", "he", "x-cyrillic", "x-unicode", "x-western")
++]
++
++PREF = re.compile(r'^\s*(?:pref|sticky_pref)\(\s*"([^"]+)"\s*,\s*([^)]*?)\s*\)\s*;')
++DEFINED = re.compile(r"defined\(\s*(\w+)\s*\)")
++NOT_EQUAL = re.compile(r"(\w+)\s*!=\s*(\w+)")
++
++
++def evaluate(expr, defines):
++    expr = expr.strip()
++    expr = DEFINED.sub(lambda m: "(%r in D)" % m.group(1), expr)
++    expr = NOT_EQUAL.sub(lambda m: "(V.get(%r) != %r)" % (m.group(1), m.group(2)), expr)
++    expr = expr.replace("&&", " and ").replace("||", " or ")
++    expr = re.sub(r"!(?!=)", " not ", expr)
++    return bool(eval(expr, {"__builtins__": {}}, {"D": defines, "V": {"MOZ_UPDATE_CHANNEL": "release"}}))
++
++
++def declarations(text, defines):
++    """Yield (name, raw value) of the pref() lines that survive the #if blocks."""
++    stack = []  # per block: [active before, a branch already taken, this branch live]
++    for line in text.splitlines():
++        s = line.strip()
++        if s.startswith("#"):
++            d = s[1:].strip()
++            outer = all(f[2] for f in stack)
++            if d.startswith("ifdef "):
++                v = d[6:].strip() in defines
++                stack.append([outer, v, v])
++            elif d.startswith("ifndef "):
++                v = d[7:].strip() not in defines
++                stack.append([outer, v, v])
++            elif d.startswith("if "):
++                v = evaluate(d[3:], defines)
++                stack.append([outer, v, v])
++            elif d.startswith("elif "):
++                f = stack[-1]
++                v = (not f[1]) and evaluate(d[5:], defines)
++                f[1] = f[1] or v
++                f[2] = v
++            elif d.split()[:1] == ["else"]:
++                f = stack[-1]
++                f[2] = not f[1]
++                f[1] = True
++            elif d.split()[:1] == ["endif"]:
++                stack.pop()
++            continue
++        if all(f[2] for f in stack):
++            m = PREF.match(line)
++            if m:
++                yield m.group(1), m.group(2)
++    assert not stack, "unbalanced #if"
++
++
++def final_values(texts, defines):
++    out = {}
++    for text in texts:
++        for name, value in declarations(text, defines):
++            out[name] = value
++    return out
++
++
++def read(rel):
++    with open(os.path.join(TREE, rel), encoding="utf-8") as f:
++        return f.read()
++
++
++def load_order(greprefs_text):
++    """The texts in the order the browser loads them: what greprefs.js
++    includes, then the application's firefox.js."""
++    includes = re.findall(r"^#include\s+(\S+)", greprefs_text, re.M)
++    return [read("modules/libpref/" + i) for i in includes] + [read(FIREFOX_JS)]
++
++
++def tree_texts():
++    return load_order(read(GREPREFS))
++
++
++def lists(build_text):
++    """The string items of the top-level pref_groups and gen_inputs lists."""
++    out = {"pref_groups": set(), "gen_inputs": set()}
++    for node in ast.parse(build_text).body:
++        if isinstance(node, ast.Assign):
++            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
++        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
++            names = [node.target.id]
++        else:
++            continue
++        for name in names:
++            if name in out and isinstance(node.value, ast.List):
++                out[name] |= {e.value for e in node.value.elts if isinstance(e, ast.Constant)}
++    return out
++
++
++# The lines Mozilla ships in Firefox 159, for the control.
++MOZILLA_ALL_JS = """\
++pref("browser.translations.enable", false);
++pref("browser.translations.select.enable", false);
++pref("font.size.monospace.x-math", 13);
++#if !defined(ANDROID) && !defined(XP_MACOSX) && defined(XP_UNIX)
++  pref("font.size.monospace.ar", 12);
++  pref("font.size.monospace.el", 12);
++  pref("font.size.monospace.he", 12);
++  pref("font.size.monospace.x-cyrillic", 12);
++  pref("font.size.monospace.x-unicode", 12);
++  pref("font.size.monospace.x-western", 12);
++#endif
++"""
++MOZILLA_FIREFOX_JS = """\
++pref("browser.translations.enable", true);
++pref("browser.translations.select.enable", true);
++"""
++MOZILLA_GLOBAL_MONOSPACE = "".join('pref("%s", 13);\n' % n for n in MONOSPACE)
++
++
++def test_the_reader_reproduces_stock_firefox():
++    # Control: on Mozilla's own lines translations are on (firefox.js wins over
++    # all.js) and the desktop Unix monospace sizes are 12.
++    stock = [MOZILLA_GLOBAL_MONOSPACE + MOZILLA_ALL_JS, MOZILLA_FIREFOX_JS]
++    linux = final_values(stock, LINUX)
++    assert linux["browser.translations.enable"] == "true"
++    assert linux["browser.translations.select.enable"] == "true"
++    assert [linux[n] for n in MONOSPACE] == ["12"] * 6
++    windows = final_values(stock, WINDOWS)
++    assert [windows[n] for n in MONOSPACE] == ["13"] * 6
++
++
++def test_translations_are_off_in_the_load_order():
++    for defines in (LINUX, WINDOWS):
++        values = final_values(tree_texts(), defines)
++        for name in TRANSLATIONS:
++            assert values[name] == "false", "%s is %s" % (name, values[name])
++
++
++def test_monospace_sizes_are_13_on_linux_and_windows():
++    for defines in (LINUX, WINDOWS):
++        values = final_values(tree_texts(), defines)
++        for name in MONOSPACE:
++            assert values[name] == "13", "%s is %s" % (name, values[name])
++
++
++def test_our_defaults_reach_the_load_order_through_greprefs():
++    values = final_values(tree_texts(), LINUX)
++    assert values["ui.font.caption"] == '"Segoe UI"'
++    # Control: greprefs.js without the include of StealthPrefs.js loses them.
++    without = "".join(
++        l for l in read(GREPREFS).splitlines(True) if "StealthPrefs.js" not in l
++    )
++    assert "ui.font.caption" not in final_values(load_order(without), LINUX)
++
++
++def test_the_generator_gets_our_pref_list_and_groups():
++    groups = {
++        m.group(1)
++        for m in re.finditer(r"^- name:\s*([^.\s]+)\.", read(OUR_YAML), re.M)
++    }
++    assert "juggler" in groups and "zoom" in groups, "our yaml not read"
++    ours = lists(read(MOZ_BUILD))
++    assert groups <= ours["pref_groups"], groups - ours["pref_groups"]
++    assert "init/StealthPrefList.yaml" in ours["gen_inputs"]
++    # Control: without our two lines the generator would not know them.
++    without = "".join(
++        l for l in read(MOZ_BUILD).splitlines(True) if "STEALTH-HOOK" not in l
++    )
++    bare = lists(without)
++    assert "juggler" not in bare["pref_groups"]
++    assert "init/StealthPrefList.yaml" not in bare["gen_inputs"]
++
++
++if __name__ == "__main__":
++    failed = 0
++    for name, fn in list(globals().items()):
++        if name.startswith("test_") and callable(fn):
++            try:
++                fn(); print("ok  ", name)
++            except AssertionError as e:
++                failed += 1; print("FAIL", name, e)
++    sys.exit(1 if failed else 0)
+diff --git a/modules/zlib/src/StealthZlibOsCode.mozbuild b/modules/zlib/src/StealthZlibOsCode.mozbuild
+new file mode 100644
+index 000000000000..8de0bfaecb59
+--- /dev/null
++++ b/modules/zlib/src/StealthZlibOsCode.mozbuild
+@@ -0,0 +1,14 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++# The gtest that pins the bytes of the gzip header CompressionStream writes,
++# the OS byte among them. That byte is written by zlib-rs, not by this
++# directory: with USE_LIBZ_RS (moz.configure, default on) libxul does not link
++# this zlib (toolkit/library/moz.build) and the MOZ_Z_ symbols of zlib.h are
++# libz-rs-sys's (python/mozbuild/mozbuild/rust_commands.py,
++# LIBZ_RS_SYS_PREFIX). The value is set where it is born,
++# third_party/rust/zlib-rs/src/c_api.rs (gz_header::OS_CODE). One line in
++# moz.build includes this file.
++
++TEST_DIRS += ["stealth-gtest"]
+diff --git a/modules/zlib/src/moz.build b/modules/zlib/src/moz.build
+index 258e2fc8d56e..209f31e88791 100644
+--- a/modules/zlib/src/moz.build
++++ b/modules/zlib/src/moz.build
+@@ -48,3 +48,4 @@ SOURCE_HEADERS += [
+ 	"trees.h",
+ 	"zutil.h",
+ ]
++include("StealthZlibOsCode.mozbuild")  # STEALTH-HOOK(fingerprint/js-surface/gzip-os-code)
+diff --git a/modules/zlib/src/stealth-gtest/TestStealthGzipHeader.cpp b/modules/zlib/src/stealth-gtest/TestStealthGzipHeader.cpp
+new file mode 100644
+index 000000000000..5b42ef11ef33
+--- /dev/null
++++ b/modules/zlib/src/stealth-gtest/TestStealthGzipHeader.cpp
+@@ -0,0 +1,59 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The gzip stream CompressionStream writes is the same bytes on every
++// platform, those of retail Firefox 159.0 on Windows (feature
++// fingerprint/js-surface/gzip-os-code). Its header's OS byte (byte 9) is 10.
++// The deflate that runs is zlib-rs: with USE_LIBZ_RS (moz.configure, default
++// on) the MOZ_Z_ symbols zlib.h names are libz-rs-sys's, and libxul does not
++// link modules/zlib (toolkit/library/moz.build). zlib-rs gives the byte in
++// third_party/rust/zlib-rs/src/c_api.rs (gz_header::OS_CODE): 10 under
++// cfg!(windows), 3 under cfg!(unix) without the hook.
++//
++// The call is the one of dom/compression/FormatZlib.cpp
++// (ZLibCompressionStreamAlgorithms::Init, gzip: windowBits 31, memLevel 8,
++// Z_DEFAULT_STRATEGY, Z_DEFAULT_COMPRESSION) over the five bytes "hello" and
++// Z_FINISH. The expected 25 bytes are the output of retail Firefox 159.0
++// (build 20261022150525) on Windows Server 2025, run 46816907929 of the
++// oss-invisible/RetailCaptures repository.
++//
++// Red on Linux without the hook: run 47365181687, linux leg, byte 9 is 3 and
++// the other 24 bytes are the same (a define of OS_CODE for modules/zlib, which
++// libxul does not link, left it 3). Green on Windows with or without it.
++
++#include "gtest/gtest.h"
++
++#include <string.h>
++
++#include "zlib.h"
++
++TEST(StealthGzipHeader, HelloIsTheBytesOfRetailWindows)
++{
++  static const unsigned char kRetail[] = {
++      0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++      0x0a,  // byte 9: the OS code
++      0xcb, 0x48, 0xcd, 0xc9, 0xc9, 0x07, 0x00, 0x86, 0xa6,
++      0x10, 0x36, 0x05, 0x00, 0x00, 0x00};
++  static_assert(sizeof(kRetail) == 25);
++
++  z_stream z;
++  memset(&z, 0, sizeof(z));
++  ASSERT_EQ(Z_OK, deflateInit2(&z, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 31, 8,
++                               Z_DEFAULT_STRATEGY));
++
++  unsigned char input[] = {'h', 'e', 'l', 'l', 'o'};
++  unsigned char out[64];
++  memset(out, 0, sizeof(out));
++  z.next_in = input;
++  z.avail_in = sizeof(input);
++  z.next_out = out;
++  z.avail_out = sizeof(out);
++  ASSERT_EQ(Z_STREAM_END, deflate(&z, Z_FINISH));
++  const uLong written = z.total_out;
++  ASSERT_EQ(Z_OK, deflateEnd(&z));
++
++  ASSERT_EQ(sizeof(kRetail), written);
++  EXPECT_EQ(10, out[9]);
++  EXPECT_EQ(0, memcmp(kRetail, out, sizeof(kRetail)));
++}
+diff --git a/modules/zlib/src/stealth-gtest/moz.build b/modules/zlib/src/stealth-gtest/moz.build
+new file mode 100644
+index 000000000000..d2ff29207136
+--- /dev/null
++++ b/modules/zlib/src/stealth-gtest/moz.build
+@@ -0,0 +1,7 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++UNIFIED_SOURCES += ["TestStealthGzipHeader.cpp"]
++
++FINAL_LIBRARY = "xul-gtest"

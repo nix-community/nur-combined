@@ -1,372 +1,626 @@
-diff --git a/netwerk/base/LoadInfo.cpp b/netwerk/base/LoadInfo.cpp
-index 2290271..52e7bc3 100644
---- a/netwerk/base/LoadInfo.cpp
-+++ b/netwerk/base/LoadInfo.cpp
-@@ -744,7 +744,8 @@ LoadInfo::LoadInfo(const LoadInfo& rhs)
-       mInterceptionInfo(rhs.mInterceptionInfo),
-       mSchemelessInput(rhs.mSchemelessInput),
-       mUserNavigationInvolvement(rhs.mUserNavigationInvolvement),
--      mSkipHTTPSUpgrade(rhs.mSkipHTTPSUpgrade) {
-+      mSkipHTTPSUpgrade(rhs.mSkipHTTPSUpgrade),
-+      mJugglerLoadIdentifier(rhs.mJugglerLoadIdentifier) {
- }
- 
- LoadInfo::LoadInfo(
-@@ -2116,4 +2117,16 @@ void LoadInfo::UpdateParentAddressSpaceInfo() {
-   }
- }
- 
-+NS_IMETHODIMP
-+LoadInfo::GetJugglerLoadIdentifier(uint64_t* aResult) {
-+  *aResult = mJugglerLoadIdentifier;
-+  return NS_OK;
+diff --git a/netwerk/base/StealthIPv6Literal.cpp b/netwerk/base/StealthIPv6Literal.cpp
+new file mode 100644
+index 000000000000..d5628453b99e
+--- /dev/null
++++ b/netwerk/base/StealthIPv6Literal.cpp
+@@ -0,0 +1,113 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "StealthIPv6Literal.h"
++
++#include "mozilla/StaticPrefs_network.h"
++#include "nsSocketTransport2.h"
++#include "nsString.h"
++#include "nsXULAppAPI.h"
++#include "prerr.h"
++#ifdef MOZ_WEBRTC
++#  include "transport/nr_stealth_network.h"
++#endif
++
++namespace mozilla::net {
++
++PRErrorCode StealthIPv6ConnectError(const NetAddr& aAddr, bool aIPv6Disabled) {
++  if (!aIPv6Disabled || aAddr.raw.family != AF_INET6) {
++    return 0;
++  }
++  const IPv6Addr& ip = aAddr.inet6.ip;
++  if (IPv6ADDR_IS_LOOPBACK(&ip)) {
++    return 0;
++  }
++  // fe80::/10: an interface decides, the OS answers.
++  if (ip.u8[0] == 0xfe && (ip.u8[1] & 0xc0) == 0x80) {
++    return 0;
++  }
++  // An IPv4-mapped address is no route question; StealthConnectError has it.
++  if (IPv6ADDR_IS_V4MAPPED(&ip)) {
++    return 0;
++  }
++  // The same on every route table: Windows refuses these at connect().
++  if (IPv6ADDR_IS_UNSPECIFIED(&ip) || ip.u8[0] == 0xff) {
++    return PR_ADDRESS_NOT_AVAILABLE_ERROR;
++  }
++  return PR_NETWORK_UNREACHABLE_ERROR;
 +}
 +
-+NS_IMETHODIMP
-+LoadInfo::SetJugglerLoadIdentifier(uint64_t aID) {
-+  mJugglerLoadIdentifier = aID;
-+  return NS_OK;
++PRErrorCode StealthConnectError(const NetAddr& aAddr,
++                                StealthConnectTarget aTarget,
++                                bool aIPv6Disabled) {
++  if (aTarget == StealthConnectTarget::kBehindSocksProxy) {
++    return 0;
++  }
++  if (aTarget == StealthConnectTarget::kDirect &&
++      aAddr.raw.family == AF_INET6) {
++    const IPv6Addr& ip = aAddr.inet6.ip;
++    // Windows: WSAEADDRNOTAVAIL on a V6ONLY socket, declared or not.
++    if (IPv6ADDR_IS_V4MAPPED(&ip)) {
++      return PR_ADDRESS_NOT_AVAILABLE_ERROR;
++    }
++  }
++  return StealthIPv6ConnectError(aAddr, aIPv6Disabled);
 +}
 +
- }  // namespace mozilla::net
-diff --git a/netwerk/base/LoadInfo.h b/netwerk/base/LoadInfo.h
-index 4e547c0..66cbd91 100644
---- a/netwerk/base/LoadInfo.h
-+++ b/netwerk/base/LoadInfo.h
-@@ -522,6 +522,8 @@ class LoadInfo final : public nsILoadInfo {
-       dom::UserNavigationInvolvement::None;
++PRStatus StealthConnect(PRFileDesc* aFd, const NetAddr& aAddr,
++                        StealthConnectTarget aTarget, const PRNetAddr* aPrAddr,
++                        PRIntervalTime aTimeout) {
++  PRErrorCode error = StealthConnectError(
++      aAddr, aTarget, StaticPrefs::network_dns_disableIPv6());
++  if (error) {
++    PR_SetError(error, 0);
++    return PR_FAILURE;
++  }
++  return PR_Connect(aFd, aPrAddr, aTimeout);
++}
++
++PRStatus StealthConnect(const NetAddr& aAddr, bool aProxyTransparent,
++                        const nsACString& aProxyHost, PRFileDesc* aFd,
++                        const PRNetAddr* aPrAddr, PRIntervalTime aTimeout) {
++  // Behind a SOCKS proxy mNetAddr is the destination, which the proxy reaches.
++  StealthConnectTarget target = aProxyTransparent && !aProxyHost.IsEmpty()
++                                    ? StealthConnectTarget::kBehindSocksProxy
++                                    : StealthConnectTarget::kDirect;
++  return StealthConnect(aFd, aAddr, target, aPrAddr, aTimeout);
++}
++
++struct StealthSocketTransportAccess {
++  static PRStatus Connect(nsSocketTransport* aTransport, PRFileDesc* aFd,
++                          const PRNetAddr* aPrAddr, PRIntervalTime aTimeout) {
++    return StealthConnect(aTransport->mNetAddr, aTransport->mProxyTransparent,
++                          aTransport->mProxyHost, aFd, aPrAddr, aTimeout);
++  }
++};
++
++PRStatus StealthConnect(nsSocketTransport* aTransport, PRFileDesc* aFd,
++                        const PRNetAddr* aPrAddr, PRIntervalTime aTimeout) {
++  return StealthSocketTransportAccess::Connect(aTransport, aFd, aPrAddr,
++                                               aTimeout);
++}
++
++static PRStatus StealthHopConnectCall(PRFileDesc* aFd, const PRNetAddr* aPrAddr,
++                                      PRIntervalTime aTimeout) {
++  return StealthConnect(aFd, NetAddr(aPrAddr),
++                        StealthConnectTarget::kSocksProxyHop, aPrAddr,
++                        aTimeout);
++}
++
++PRConnectFN StealthHopConnect(nsSOCKSSocketInfo*, PRConnectFN) {
++  return StealthHopConnectCall;
++}
++
++void StealthApplyDeclaredNetwork() {
++#ifdef MOZ_WEBRTC
++  if (XRE_IsParentProcess()) {
++    StealthApplyDeclaredIPFamilyFromEnvironment();
++  }
++#endif
++}
++
++}  // namespace mozilla::net
+diff --git a/netwerk/base/StealthIPv6Literal.h b/netwerk/base/StealthIPv6Literal.h
+new file mode 100644
+index 000000000000..131f7c3932d3
+--- /dev/null
++++ b/netwerk/base/StealthIPv6Literal.h
+@@ -0,0 +1,126 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef mozilla_net_StealthIPv6Literal_h
++#define mozilla_net_StealthIPv6Literal_h
++
++#include "mozilla/net/DNS.h"
++#include "prerror.h"
++#include "nsStringFwd.h"
++#include "prio.h"
++
++class nsSOCKSSocketInfo;
++
++namespace mozilla::net {
++
++class nsSocketTransport;
++
++/**
++ * With IPv6 declared off (the disableIPv6 DNS pref, derived from the declared
++ * network), a hostname never resolves to an IPv6 address, but a literal does:
++ * nsHostResolver::FromIPLiteral gives http://[2001:db8::1]/ straight to the
++ * socket, and the host's own IPv6 route decides. The declared network says
++ * there is none, so the connection fails the way connect() fails on a Windows
++ * machine that has the IPv6 stack and no IPv6 route.
++ *
++ * StealthIPv6ConnectError is that answer for one destination, as an NSPR
++ * error code (0 = connect as usual). It is pure: aIPv6Disabled is the
++ * declaration.
++ *  - A global, unique-local, site-local or other routable address: no route,
++ *    WSAENETUNREACH, PR_NETWORK_UNREACHABLE_ERROR.
++ *  - The unspecified address and a multicast address: WSAEADDRNOTAVAIL,
++ *    PR_ADDRESS_NOT_AVAILABLE_ERROR, whatever the routes are.
++ *  - ::1 connects. A link-local address (fe80::/10) is left to the OS: it
++ *    needs an interface, and what comes back is the OS's own. An IPv4-mapped
++ *    address is not a route question: StealthConnectError judges it.
++ * Both codes become NS_ERROR_CONNECTION_REFUSED in ErrorAccordingToNSPR
++ * (NS_ERROR_PROXY_CONNECTION_REFUSED when the socket goes to a proxy).
++ */
++PRErrorCode StealthIPv6ConnectError(const NetAddr& aAddr, bool aIPv6Disabled);
++
++/**
++ * What the address in front of a connect is.
++ *  - kDirect: an address this host connects to, chosen by a page or by DNS.
++ *  - kBehindSocksProxy: the destination of a connection a SOCKS proxy makes;
++ *    the proxy reaches it, not this host, so it is never refused.
++ *  - kSocksProxyHop: the SOCKS layer's own connection to its proxy. The
++ *    address may be an IPv4-mapped one that the layer built itself (the NSPR
++ *    IPv6-to-IPv4 emulation layer needs it), which is not a page's literal.
++ */
++enum class StealthConnectTarget {
++  kDirect,
++  kBehindSocksProxy,
++  kSocksProxyHop,
++};
++
++/**
++ * StealthConnectError is the answer for one connect, as an NSPR error code
++ * (0 = connect as usual). It is pure: aIPv6Disabled is the declaration.
++ *  - kBehindSocksProxy: 0.
++ *  - A direct connection to an IPv4-mapped literal (::ffff:0:0/96, not
++ *    ::ffff:0:a.b.c.d and not ::a.b.c.d): WSAEADDRNOTAVAIL,
++ *    PR_ADDRESS_NOT_AVAILABLE_ERROR, on every OS and whatever the declaration
++ *    says. A Firefox-style socket has IPV6_V6ONLY on, and a Windows connect()
++ *    to a mapped address fails; a dual-stack Linux socket would connect over
++ *    IPv4. The SOCKS hop is exempt (see kSocksProxyHop).
++ *  - Otherwise StealthIPv6ConnectError.
++ */
++PRErrorCode StealthConnectError(const NetAddr& aAddr,
++                                StealthConnectTarget aTarget,
++                                bool aIPv6Disabled);
++
++/**
++ * PR_Connect(aFd, aPrAddr, aTimeout) unless StealthConnectError refuses aAddr
++ * (the same address as aPrAddr), in which case nothing is sent: PR_FAILURE and
++ * the error, as a failed connect() leaves it.
++ */
++PRStatus StealthConnect(PRFileDesc* aFd, const NetAddr& aAddr,
++                        StealthConnectTarget aTarget, const PRNetAddr* aPrAddr,
++                        PRIntervalTime aTimeout);
++
++/**
++ * The connect of nsSocketTransport::InitiateSocket (every direct TCP connection: pages, fetch, XHR, WebSocket,
++ * Happy Eyeballs, DoH, a connection to an HTTP proxy), in place of PR_Connect(aFd, aPrAddr, aTimeout). It takes the
++ * transport's own fields and decides the target as the transport knows it: when the transport is transparent
++ * (aProxyTransparent) and has a proxy host (aProxyHost not empty), aAddr is the destination of a connection a SOCKS
++ * proxy makes, which the proxy reaches, not this host (kBehindSocksProxy); otherwise it is a direct connection
++ * (kDirect). Then it is the connect above with that target.
++ */
++PRStatus StealthConnect(const NetAddr& aAddr, bool aProxyTransparent,
++                        const nsACString& aProxyHost, PRFileDesc* aFd,
++                        const PRNetAddr* aPrAddr, PRIntervalTime aTimeout);
++
++/**
++ * The same connect as the transport calls it, in place of PR_Connect(aFd, aPrAddr, aTimeout): the transport's own
++ * mNetAddr, mProxyTransparent and mProxyHost are the three arguments above (nsSocketTransport has one friend of ours,
++ * StealthSocketTransportAccess).
++ */
++PRStatus StealthConnect(nsSocketTransport* aTransport, PRFileDesc* aFd,
++                        const PRNetAddr* aPrAddr, PRIntervalTime aTimeout);
++
++/**
++ * The connect of nsSOCKSSocketInfo::ConnectToProxy to its proxy: the function that is called in the place of
++ * fd->lower->methods->connect, which is aConnect, the layer's own. The target is the SOCKS hop, which is what aSocksSocketInfo
++ * being the layer's own socket info says. The function returned is the connect above with that target: it takes the address
++ * of the proxy from the call's own argument, as the layer built it (an IPv4-mapped one when the layer needs it, which is not a
++ * page's literal), and sends nothing when the hop is refused (the route rule): PR_FAILURE and the error, as a failed connect()
++ * leaves it; the caller reads PR_GetError() right after. When it is not refused it is PR_Connect(aFd, ...), which is
++ * aFd->methods->connect(aFd, ...), aConnect itself (aFd is the layer below, fd->lower).
++ */
++PRConnectFN StealthHopConnect(nsSOCKSSocketInfo* aSocksSocketInfo,
++                              PRConnectFN aConnect);
++
++/**
++ * Parent process, once, at the top of nsIOService::Init and before any lookup:
++ * IPv6 is one fact of the browser, the declared network's (the environment
++ * variable STEALTHFOX_WEBRTC_NETWORK, see nr_stealth_network.h). The DNS IPv6
++ * switch takes the value that fact gives, as a default value of its pref.
++ * Other processes get the pref from the parent. Nothing in a build without
++ * WebRTC.
++ */
++void StealthApplyDeclaredNetwork();
++
++}  // namespace mozilla::net
++
++#endif  // mozilla_net_StealthIPv6Literal_h
+diff --git a/netwerk/base/StealthSocksCredentials.cpp b/netwerk/base/StealthSocksCredentials.cpp
+new file mode 100644
+index 000000000000..fb5055343c0f
+--- /dev/null
++++ b/netwerk/base/StealthSocksCredentials.cpp
+@@ -0,0 +1,57 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "StealthSocksCredentials.h"
++
++#include <string.h>
++
++#include "mozilla/Assertions.h"
++#include "nsIPrefBranch.h"
++#include "nsString.h"
++
++namespace mozilla::net {
++
++namespace {
++
++// Spelled out, not built with nsProtocolProxyService.cpp's PROXY_PREF macro:
++// the two files can share one unified translation unit and a macro of that
++// file must not be needed (or redefined) here.
++constexpr char kStealthSocksUsernamePref[] = "network.proxy.socks_username";
++constexpr char kStealthSocksPasswordPref[] = "network.proxy.socks_password";
++
++// Same reading as proxy_GetStringPref in nsProtocolProxyService.cpp (a
++// file-static there): a failed read empties the value, a successful one is
++// assigned and stripped of whitespace. Another name on purpose: in a unified
++// build both files can be one translation unit, and a second static function
++// called proxy_GetStringPref would not compile.
++void StealthSocksReadStringPref(nsIPrefBranch* aPrefBranch, const char* aPref,
++                                nsCString& aResult) {
++  nsAutoCString temp;
++  nsresult rv = aPrefBranch->GetCharPref(aPref, temp);
++  if (NS_FAILED(rv)) {
++    aResult.Truncate();
++  } else {
++    aResult.Assign(temp);
++    aResult.StripWhitespace();
++  }
++}
++
++}  // namespace
++
++void StealthSocksPrefsChanged(nsIPrefBranch* aPrefBranch, const char* aPref,
++                              nsCString& aUsername, nsCString& aPassword) {
++  MOZ_ASSERT(aPrefBranch);
++
++  if (!aPref || !strcmp(aPref, kStealthSocksUsernamePref)) {
++    StealthSocksReadStringPref(aPrefBranch, kStealthSocksUsernamePref,
++                               aUsername);
++  }
++
++  if (!aPref || !strcmp(aPref, kStealthSocksPasswordPref)) {
++    StealthSocksReadStringPref(aPrefBranch, kStealthSocksPasswordPref,
++                               aPassword);
++  }
++}
++
++}  // namespace mozilla::net
+diff --git a/netwerk/base/StealthSocksCredentials.h b/netwerk/base/StealthSocksCredentials.h
+new file mode 100644
+index 000000000000..934947a9a965
+--- /dev/null
++++ b/netwerk/base/StealthSocksCredentials.h
+@@ -0,0 +1,33 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef mozilla_net_StealthSocksCredentials_h
++#define mozilla_net_StealthSocksCredentials_h
++
++#include "nsStringFwd.h"
++
++class nsIPrefBranch;
++
++namespace mozilla::net {
++
++/**
++ * The SOCKS proxy credentials, read from network.proxy.socks_username and
++ * network.proxy.socks_password.
++ *
++ * nsProtocolProxyService keeps them in two members and hands them to every
++ * proxy it resolves in manual configuration (Resolve_Internal passes them as
++ * the username and password of NewProxyInfo_Internal). This is the pref-reading
++ * half: nsProtocolProxyService::PrefsChanged calls it with the pref branch, the
++ * name of the pref that changed (nullptr = read everything, as at startup) and
++ * the two members. A credential is read when aPref is nullptr or names it;
++ * a failed read empties it; a successful read is stripped of whitespace.
++ * The semantics are those of the file-static proxy_GetStringPref in
++ * nsProtocolProxyService.cpp, which cannot be called from here.
++ */
++void StealthSocksPrefsChanged(nsIPrefBranch* aPrefBranch, const char* aPref,
++                              nsCString& aUsername, nsCString& aPassword);
++
++}  // namespace mozilla::net
++
++#endif  // mozilla_net_StealthSocksCredentials_h
+diff --git a/netwerk/base/moz.build b/netwerk/base/moz.build
+index 9f9b33813636..7d442b47c9ee 100644
+--- a/netwerk/base/moz.build
++++ b/netwerk/base/moz.build
+@@ -257,6 +257,8 @@ UNIFIED_SOURCES += [
+     "TLSServerSocket.cpp",
+     "TRRLoadInfo.cpp",
+ ]
++UNIFIED_SOURCES += ["StealthIPv6Literal.cpp"]  # STEALTH-HOOK(network/ipv6-literal)
++UNIFIED_SOURCES += ["StealthSocksCredentials.cpp"]  # STEALTH-HOOK(network/socks)
  
-   bool mSkipHTTPSUpgrade = false;
-+
-+  uint64_t mJugglerLoadIdentifier = 0;
- };
- // This is exposed solely for testing purposes and should not be used outside of
- // LoadInfo
-diff --git a/netwerk/base/TRRLoadInfo.cpp b/netwerk/base/TRRLoadInfo.cpp
-index 0cba545..d4d68b9 100644
---- a/netwerk/base/TRRLoadInfo.cpp
-+++ b/netwerk/base/TRRLoadInfo.cpp
-@@ -571,5 +571,15 @@ TRRLoadInfo::GetFetchDestination(nsACString& aDestination) {
-   return NS_ERROR_NOT_IMPLEMENTED;
- }
- 
-+NS_IMETHODIMP
-+TRRLoadInfo::GetJugglerLoadIdentifier(uint64_t* aResult) {
-+  return NS_ERROR_NOT_IMPLEMENTED;
-+}
-+
-+NS_IMETHODIMP
-+TRRLoadInfo::SetJugglerLoadIdentifier(uint64_t aResult) {
-+  return NS_ERROR_NOT_IMPLEMENTED;
-+}
-+
- }  // namespace net
- }  // namespace mozilla
-diff --git a/netwerk/base/nsILoadInfo.idl b/netwerk/base/nsILoadInfo.idl
-index 690e7eb..0e8bd24 100644
---- a/netwerk/base/nsILoadInfo.idl
-+++ b/netwerk/base/nsILoadInfo.idl
-@@ -1756,4 +1756,6 @@ interface nsILoadInfo : nsISupports
-       return static_cast<mozilla::dom::UserNavigationInvolvement>(userNavigationInvolvement);
-     }
- %}
-+
-+  [infallible] attribute unsigned long long jugglerLoadIdentifier;
- };
+ if CONFIG["FUZZING"]:
+     SOURCES += [
 diff --git a/netwerk/base/nsINetworkInterceptController.idl b/netwerk/base/nsINetworkInterceptController.idl
-index 3654f3e..f685e76 100644
+index 3654f3ed20f6..792e6a7e76a2 100644
 --- a/netwerk/base/nsINetworkInterceptController.idl
 +++ b/netwerk/base/nsINetworkInterceptController.idl
-@@ -59,6 +59,16 @@ interface nsIInterceptedChannel : nsISupports
+@@ -58,12 +58,14 @@ interface nsIInterceptedChannel : nsISupports
+      * results in the resulting client not being controlled.
       */
      void resetInterception(in boolean bypass);
++    void resetInterceptionWithURI(in nsIURI aURI);  // STEALTH-HOOK(automation/network-interception)
  
-+    // ----- Playwright begin -----
-+
-+    // Same as resetInterception, but updates the URI.
-+    void resetInterceptionWithURI(in nsIURI aURI);
-+
-+    // After resetInterception is called, this request will be intercepted again.
-+    void interceptAfterServiceWorkerResets();
-+
-+    // ----- Playwright end -------
-+
      /**
       * Set the status and reason for the forthcoming synthesized response.
       * Multiple calls overwrite existing values.
+      */
+     void synthesizeStatus(in uint16_t status, in ACString reason);
++    void interceptAfterServiceWorkerResets();  // STEALTH-HOOK(automation/network-interception)
+ 
+     /**
+      * Attach a header name/value pair to the forthcoming synthesized response.
+diff --git a/netwerk/base/nsIOService.cpp b/netwerk/base/nsIOService.cpp
+index a3c182874b9d..e2df02579061 100644
+--- a/netwerk/base/nsIOService.cpp
++++ b/netwerk/base/nsIOService.cpp
+@@ -68,6 +68,8 @@
+ #include "prprf.h"
+ #include "ssl.h"
+ 
++#include "StealthIPv6Literal.h"  // STEALTH-HOOK(fingerprint/webrtc/declared-network)
++
+ #ifdef MOZ_WIDGET_ANDROID
+ #  include <regex>
+ 
+@@ -234,6 +236,8 @@ static const char* gCallbackPrefs[] = {
+ };
+ 
+ nsresult nsIOService::Init() {
++  StealthApplyDeclaredNetwork();  // STEALTH-HOOK(fingerprint/webrtc/declared-network)
++
+   if (XRE_IsParentProcess()) {
+     SSLTokensCache::Init();
+   }
 diff --git a/netwerk/base/nsProtocolProxyService.cpp b/netwerk/base/nsProtocolProxyService.cpp
-index dcf0dca..a556579 100644
+index dcf0dca2de86..3d22dfb8bc53 100644
 --- a/netwerk/base/nsProtocolProxyService.cpp
 +++ b/netwerk/base/nsProtocolProxyService.cpp
-@@ -1079,6 +1079,16 @@ void nsProtocolProxyService::PrefsChanged(nsIPrefBranch* prefBranch,
-     }
-   }
+@@ -40,6 +40,8 @@
+ #include "nsThreadUtils.h"
+ #include "prnetdb.h"
  
-+  if (!pref || !strcmp(pref, PROXY_PREF("socks_username"))) {
-+    proxy_GetStringPref(prefBranch, PROXY_PREF("socks_username"),
-+                        mSOCKSProxyUsername);
-+  }
++#include "StealthSocksCredentials.h"  // STEALTH-HOOK(network/socks)
 +
-+  if (!pref || !strcmp(pref, PROXY_PREF("socks_password"))) {
-+    proxy_GetStringPref(prefBranch, PROXY_PREF("socks_password"),
-+                        mSOCKSProxyPassword);
-+  }
-+
-   if (!pref || !strcmp(pref, PROXY_PREF("socks_remote_dns"))) {
-     proxy_GetBoolPref(prefBranch, PROXY_PREF("socks_remote_dns"),
-                       mSOCKS4ProxyRemoteDNS);
-@@ -2316,9 +2326,9 @@ nsresult nsProtocolProxyService::Resolve_Internal(nsIChannel* channel,
+ //----------------------------------------------------------------------------
+ 
+ namespace mozilla {
+@@ -1005,6 +1007,7 @@ nsProtocolProxyService::GetName(nsACString& aName) {
+ 
+ void nsProtocolProxyService::PrefsChanged(nsIPrefBranch* prefBranch,
+                                           const char* pref) {
++  StealthSocksPrefsChanged(prefBranch, pref, mSOCKSProxyUsername, mSOCKSProxyPassword);  // STEALTH-HOOK(network/socks)
+   nsresult rv = NS_OK;
+   bool reloadPAC = false;
+   nsAutoCString tempString;
+@@ -2316,7 +2319,7 @@ nsresult nsProtocolProxyService::Resolve_Internal(nsIChannel* channel,
    }
  
    if (type) {
 -    rv = NewProxyInfo_Internal(type, *host, port, ""_ns, ""_ns, ""_ns, ""_ns,
--                               ""_ns, proxyFlags, UINT32_MAX, nullptr, flags,
--                               result);
-+    rv = NewProxyInfo_Internal(type, *host, port, ""_ns, mSOCKSProxyUsername,
-+                               mSOCKSProxyPassword, ""_ns, ""_ns, proxyFlags,
-+                               UINT32_MAX, nullptr, flags, result);
++    rv = NewProxyInfo_Internal(type, *host, port, ""_ns, mSOCKSProxyUsername, mSOCKSProxyPassword, ""_ns,  // STEALTH-HOOK(network/socks)
+                                ""_ns, proxyFlags, UINT32_MAX, nullptr, flags,
+                                result);
      if (NS_FAILED(rv)) return rv;
-   }
- 
 diff --git a/netwerk/base/nsProtocolProxyService.h b/netwerk/base/nsProtocolProxyService.h
-index 104a1a6..6ad5a9d 100644
+index 104a1a6a88e6..b5ac17a18b6e 100644
 --- a/netwerk/base/nsProtocolProxyService.h
 +++ b/netwerk/base/nsProtocolProxyService.h
 @@ -399,6 +399,8 @@ class nsProtocolProxyService final : public nsIProtocolProxyService2,
    nsCString mSOCKSProxyTarget;
    int32_t mSOCKSProxyPort{-1};
    int32_t mSOCKSProxyVersion{nsIProxyInfo::SOCKS_V4};
-+  nsCString mSOCKSProxyUsername;
-+  nsCString mSOCKSProxyPassword;
++  nsCString mSOCKSProxyUsername;  // STEALTH-HOOK(network/socks)
++  nsCString mSOCKSProxyPassword;  // STEALTH-HOOK(network/socks)
    bool mSOCKS4ProxyRemoteDNS{false};
    bool mSOCKS5ProxyRemoteDNS{false};
    bool mProxyOverTLS{true};
-diff --git a/netwerk/base/nsUDPSocket.cpp b/netwerk/base/nsUDPSocket.cpp
-index f052d8a..e05d7ee 100644
---- a/netwerk/base/nsUDPSocket.cpp
-+++ b/netwerk/base/nsUDPSocket.cpp
-@@ -7,6 +7,7 @@
- #include "HttpConnectionUDP.h"
- #include "MockNetworkLayer.h"
- #include "mozilla/Components.h"
-+#include "mozilla/Preferences.h"
- #include "mozilla/HoldDropJSObjects.h"
- #include "mozilla/ProfilerBandwidthCounter.h"
- #include "mozilla/StaticPrefs_network.h"
-@@ -20,6 +21,7 @@
- #include "nsIPipe.h"
- #include "nsNetAddr.h"
- #include "nsNetCID.h"
-+#include "nsSOCKSUDPIOLayer.h"
- #include "nsNetSegmentUtils.h"
- #include "nsNetUtil.h"
- #include "nsProxyRelease.h"
-@@ -618,6 +620,43 @@ nsUDPSocket::InitWithAddress(const NetAddr* aAddr, nsIPrincipal* aPrincipal,
-     return NS_ERROR_FAILURE;
-   }
+diff --git a/netwerk/base/nsSocketTransport2.cpp b/netwerk/base/nsSocketTransport2.cpp
+index 57cb1a6a1b47..408bf611ad38 100644
+--- a/netwerk/base/nsSocketTransport2.cpp
++++ b/netwerk/base/nsSocketTransport2.cpp
+@@ -70,6 +70,8 @@
+ #endif
+ /* End keepalive config inclusions. */
  
-+  // Stealthfox: if a SOCKS5 proxy is configured AND socks_remote_udp is
-+  // enabled, push the SOCKS UDP layer onto the socket so that all
-+  // sendto() / recvfrom() are tunneled via the proxy's UDP ASSOCIATE
-+  // endpoint. Without this, QUIC / HTTP/3 traffic bypasses the proxy and
-+  // leaks the host's real IP.
-+  // Stealthfox: when SOCKS5 proxy is configured AND
-+  // network.proxy.socks_remote_udp is true, push the SOCKS UDP layer
-+  // onto the new fd so all sendto/recvfrom calls are tunneled via the
-+  // proxy's UDP_ASSOCIATE relay. Without this, QUIC/HTTP-3 traffic
-+  // would either bypass the proxy (leaking the host IP) or fail.
-+  if (mozilla::Preferences::GetBool("network.proxy.socks_remote_udp", false)) {
-+    int32_t proxyType = mozilla::Preferences::GetInt("network.proxy.type", 0);
-+    int32_t socksVer = mozilla::Preferences::GetInt(
-+        "network.proxy.socks_version", 5);
-+    if (proxyType == 1 && socksVer == 5) {
-+      nsAutoCString host;
-+      mozilla::Preferences::GetCString("network.proxy.socks", host);
-+      int32_t port = mozilla::Preferences::GetInt(
-+          "network.proxy.socks_port", 0);
-+      if (!host.IsEmpty() && port > 0) {
-+        nsAutoCString user, pass;
-+        mozilla::Preferences::GetCString("network.proxy.socks_username", user);
-+        mozilla::Preferences::GetCString("network.proxy.socks_password", pass);
-+        nsresult sr = mozilla::net::nsSOCKSUDPIOLayerAddToSocket(
-+            mFD, host.get(), port, user.get(), pass.get());
-+        if (NS_FAILED(sr)) {
-+          UDPSOCKET_LOG(("SOCKS UDP layer push failed (%" PRIx32
-+                         "); falling back to direct UDP",
-+                         static_cast<uint32_t>(sr)));
-+        } else {
-+          UDPSOCKET_LOG(("SOCKS UDP layer attached (proxy %s:%d)",
-+                         host.get(), port));
-+        }
-+      }
-+    }
-+  }
++#include "StealthIPv6Literal.h"  // STEALTH-HOOK(network/ipv6-literal)
 +
- #ifdef FUZZING
-   if (StaticPrefs::fuzzing_necko_enabled()) {
-     rv = AttachFuzzyIOLayer(mFD);
-diff --git a/netwerk/ipc/DocumentLoadListener.cpp b/netwerk/ipc/DocumentLoadListener.cpp
-index 6f5f5dc..82d648e 100644
---- a/netwerk/ipc/DocumentLoadListener.cpp
-+++ b/netwerk/ipc/DocumentLoadListener.cpp
-@@ -207,6 +207,7 @@ static auto CreateDocumentLoadInfo(CanonicalBrowsingContext* aBrowsingContext,
-       aLoadState->GetTextDirectiveUserActivation() ||
-       aLoadState->HasLoadFlags(nsIWebNavigation::LOAD_FLAGS_FROM_EXTERNAL));
-   loadInfo->SetIsMetaRefresh(aLoadState->IsMetaRefresh());
-+  loadInfo->SetJugglerLoadIdentifier(aLoadState->GetLoadIdentifier());
- 
-   return loadInfo.forget();
- }
-diff --git a/netwerk/protocol/http/AlternateServices.cpp b/netwerk/protocol/http/AlternateServices.cpp
-index 289b877..b16840a 100644
---- a/netwerk/protocol/http/AlternateServices.cpp
-+++ b/netwerk/protocol/http/AlternateServices.cpp
-@@ -8,6 +8,7 @@
- 
- #include "HttpLog.h"
- #include "mozilla/Atomics.h"
-+#include "mozilla/Preferences.h"
- #include "mozilla/StaticPrefs_network.h"
- #include "mozilla/SyncRunnable.h"
- #include "mozilla/TimeStamp.h"
-@@ -905,7 +906,17 @@ void AltSvcCache::UpdateAltServiceMapping(
+ #define SUCCESSFUL_CONNECTING_TO_IPV4_ADDRESS 0
+ #define UNSUCCESSFUL_CONNECTING_TO_IPV4_ADDRESS 1
+ #define SUCCESSFUL_CONNECTING_TO_IPV6_ADDRESS 2
+@@ -1677,7 +1679,7 @@ nsresult nsSocketTransport::InitiateSocket() {
    }
+ #endif
  
-   if (map->IsHttp3()) {
--    bool isProxyAllowed = pi ? (pi->IsDirect() || pi->IsHttp3Proxy()) : true;
-+    // Stealthfox: also accept SOCKS5 when our SOCKS5-UDP-ASSOCIATE layer
-+    // is enabled (network.proxy.socks_remote_udp). Without this, Firefox
-+    // ignores Alt-Svc h3 advertisements whenever a SOCKS proxy is set,
-+    // never creates a UDP socket, and our nsSOCKSUDPIOLayer hook never
-+    // fires.
-+    bool socksUdpEnabled = mozilla::Preferences::GetBool(
-+        "network.proxy.socks_remote_udp", false);
-+    bool isProxyAllowed = pi
-+        ? (pi->IsDirect() || pi->IsHttp3Proxy() ||
-+           (socksUdpEnabled && pi->IsSOCKS()))
-+        : true;
-     if (!isProxyAllowed) {
-       LOG(
-           ("AltSvcCache::UpdateAltServiceMapping %p map %p ignored h3 because "
-diff --git a/netwerk/protocol/http/DnsAndConnectSocket.cpp b/netwerk/protocol/http/DnsAndConnectSocket.cpp
-index 869dc97..d598319 100644
---- a/netwerk/protocol/http/DnsAndConnectSocket.cpp
-+++ b/netwerk/protocol/http/DnsAndConnectSocket.cpp
-@@ -11,11 +11,13 @@
- #include "HttpLog.h"
- #include "NullHttpTransaction.h"
- #include "mozilla/Components.h"
-+#include "mozilla/Preferences.h"
- #include "mozilla/StaticPrefs_network.h"
- #include "mozilla/SyncRunnable.h"
- #include "mozilla/glean/NetwerkProtocolHttpMetrics.h"
- #include "mozilla/net/HttpActivityArgs.h"
- #include "nsDNSService2.h"
-+#include "nsIProxyInfo.h"
- #include "nsHttpConnection.h"
- #include "nsHttpConnectionMgr.h"
- #include "nsHttpHandler.h"
-@@ -71,7 +73,19 @@ DnsAndConnectSocket::DnsAndConnectSocket(nsHttpConnectionInfo* ci,
-        trans, mConnInfo->Origin(), mConnInfo->HashKey().get()));
+-  status = PR_Connect(fd, &prAddr, NS_SOCKET_CONNECT_TIMEOUT);
++  status = StealthConnect(this, fd, &prAddr, NS_SOCKET_CONNECT_TIMEOUT);  // STEALTH-HOOK(network/ipv6-literal)
+   PRErrorCode code = PR_GetError();
+   if (status == PR_SUCCESS) {
+     PR_SetFDInheritable(fd, false);
+diff --git a/netwerk/base/nsSocketTransport2.h b/netwerk/base/nsSocketTransport2.h
+index ed81b052e28a..47461bf28529 100644
+--- a/netwerk/base/nsSocketTransport2.h
++++ b/netwerk/base/nsSocketTransport2.h
+@@ -336,6 +336,7 @@ class nsSocketTransport final : public nsASocketHandler,
+   UniquePtr<nsSocketOutputStream> mOutput;
  
-   if (mConnInfo->UsingProxy()) {
--    mIsHttp3 = mConnInfo->IsHttp3ProxyConnection();
-+    // Stealthfox: when our SOCKS5 UDP-ASSOCIATE layer is enabled, treat
-+    // SOCKS5 as transparent to h3 — the proxy tunnels QUIC datagrams via
-+    // UDP_ASSOCIATE, so the connection should still be created as
-+    // HttpConnectionUDP (not TCP nsHttpConnection with ALPN h3).
-+    bool socksUdpEnabled = mozilla::Preferences::GetBool(
-+        "network.proxy.socks_remote_udp", false);
-+    nsCOMPtr<nsProxyInfo> pi = mConnInfo->ProxyInfo();
-+    bool isSocks = pi && pi->IsSOCKS();
-+    if (socksUdpEnabled && isSocks) {
-+      mIsHttp3 = mConnInfo->IsHttp3();
-+    } else {
-+      mIsHttp3 = mConnInfo->IsHttp3ProxyConnection();
-+    }
-   } else {
-     mIsHttp3 = mConnInfo->IsHttp3();
-   }
-@@ -136,16 +150,22 @@ void DnsAndConnectSocket::CheckProxyConfig() {
-     }
+   friend class nsSocketInputStream;
++  friend struct StealthSocketTransportAccess;  // STEALTH-HOOK(network/ipv6-literal)
+   friend class nsSocketOutputStream;
+   friend class TLSServerSocket;
  
-     if (mProxyTransparentResolvesHost) {
--      // Name resolution is done on the server side.  Just pretend
--      // client resolution is complete, this will get picked up later.
--      // since we don't need to do DNS now, we bypass the resolving
--      // step by initializing mNetAddr to an empty address, but we
--      // must keep the port. The SOCKS IO layer will use the hostname
--      // we send it when it's created, rather than the empty address
--      // we send with the connect call.
--      mPrimaryTransport.mSkipDnsResolution = true;
--      mBackupTransport.mSkipDnsResolution = true;
--      mSkipDnsResolution = true;
-+      // Stealthfox: when our SOCKS5-UDP layer is enabled AND this
-+      // connection is for HTTP/3 (UDP), we MUST resolve the host name
-+      // client-side. Reason: h3 packets are UDP and bypass the SOCKS5
-+      // CONNECT path; the proxy never sees a CONNECT containing the
-+      // hostname. Our nsSOCKSUDPIOLayer needs a real numeric IP target
-+      // to wrap into the SOCKS5 UDP datagram header (ATYP=IPv4 + ADDR).
-+      // Without client-side DNS, h3+SOCKS goes through DnsAndConnectSocket
-+      // but never fires OnLookupComplete, so SetupConn is never reached
-+      // and HttpConnectionUDP::Init never runs.
-+      bool socksUdpEnabled = mozilla::Preferences::GetBool(
-+          "network.proxy.socks_remote_udp", false);
-+      bool isHttp3Path = mIsHttp3;
-+      bool skipDns = !(socksUdpEnabled && isHttp3Path);
-+      mPrimaryTransport.mSkipDnsResolution = skipDns;
-+      mBackupTransport.mSkipDnsResolution = skipDns;
-+      mSkipDnsResolution = skipDns;
-     }
- 
-     if (!proxyTransparent && !proxyInfo->Host().IsEmpty()) {
-@@ -562,7 +582,6 @@ DnsAndConnectSocket::OnOutputStreamReady(nsIAsyncOutputStream* out) {
- 
- nsresult DnsAndConnectSocket::SetupConn(bool isPrimary, nsresult status) {
-   // assign the new socket to the http connection
--
-   RefPtr<ConnectionEntry> ent =
-       gHttpHandler->ConnMgr()->FindConnectionEntry(mConnInfo);
-   MOZ_DIAGNOSTIC_ASSERT(ent);
-diff --git a/netwerk/protocol/http/HttpBaseChannel.cpp b/netwerk/protocol/http/HttpBaseChannel.cpp
-index 5d248ea..2931fb7 100644
---- a/netwerk/protocol/http/HttpBaseChannel.cpp
-+++ b/netwerk/protocol/http/HttpBaseChannel.cpp
-@@ -28,6 +28,7 @@
- #include "mozilla/Mutex.h"
- #include "mozilla/NullPrincipal.h"
- #include "mozilla/PermissionManager.h"
-+#include "mozilla/Preferences.h"
- #include "mozilla/RemoteLazyInputStreamChild.h"
- #include "mozilla/StaticPrefs_browser.h"
- #include "mozilla/StaticPrefs_fission.h"
-@@ -6797,11 +6797,17 @@
-   // Direct or MASQUE proxy is always h3-eligible. An HTTPS CONNECT proxy is too
-   // when the outer-proxy Happy Eyeballs feature is on (h3 discovered via the
-   // proxy host's HTTPS RR).
-+  // Stealthfox: also allow a SOCKS proxy when our SOCKS5-UDP-ASSOCIATE layer
-+  // is enabled (network.proxy.socks_remote_udp); otherwise h3 stays disabled
-+  // for every non-direct proxy.
-+  bool socksUdpEnabled = mozilla::Preferences::GetBool(
-+      "network.proxy.socks_remote_udp", false);
-   nsProxyInfo* proxyInfo = static_cast<nsProxyInfo*>(mProxyInfo.get());
-   bool allowedProxyInfo =
-       mProxyInfo ? (proxyInfo->IsDirect() || proxyInfo->IsHttp3Proxy() ||
-                     (proxyInfo->IsHTTPS() &&
--                     StaticPrefs::network_http_happy_eyeballs_proxy_enabled()))
-+                     StaticPrefs::network_http_happy_eyeballs_proxy_enabled()) ||
-+                    (socksUdpEnabled && proxyInfo->IsSOCKS()))
-                  : true;
-   // An upgrade (WebSocket / WebTransport) normally forbids HTTP/3, because
-   // extended CONNECT can't be issued before the peer's SETTINGS are known. A
 diff --git a/netwerk/protocol/http/InterceptedHttpChannel.cpp b/netwerk/protocol/http/InterceptedHttpChannel.cpp
-index ca6b906..aa7f5ea 100644
+index 1ffb95f20043..e71d099134b9 100644
 --- a/netwerk/protocol/http/InterceptedHttpChannel.cpp
 +++ b/netwerk/protocol/http/InterceptedHttpChannel.cpp
-@@ -738,10 +738,41 @@ NS_IMPL_ISUPPORTS(ResetInterceptionHeaderVisitor, nsIHttpHeaderVisitor)
+@@ -742,6 +742,7 @@ NS_IMETHODIMP
+ InterceptedHttpChannel::ResetInterception(bool aBypass) {
+   INTERCEPTED_LOG(("InterceptedHttpChannel::ResetInterception [%p] bypass: %s",
+                    this, aBypass ? "true" : "false"));
++  if (StealthOwnsInterception()) return StealthInterceptAgain(aBypass);  // STEALTH-HOOK(automation/network-interception)
+   if (mCanceled) {
+     return mStatus;
+   }
+diff --git a/netwerk/protocol/http/InterceptedHttpChannel.h b/netwerk/protocol/http/InterceptedHttpChannel.h
+index 401fd2d321f5..1658d1002bc5 100644
+--- a/netwerk/protocol/http/InterceptedHttpChannel.h
++++ b/netwerk/protocol/http/InterceptedHttpChannel.h
+@@ -66,6 +66,8 @@ class InterceptedHttpChannel final
  
- }  // anonymous namespace
+  private:
+   friend class HttpAsyncAborter<InterceptedHttpChannel>;
++  bool StealthOwnsInterception();  // STEALTH-HOOK(automation/network-interception)
++  nsresult StealthInterceptAgain(bool aBypass);  // STEALTH-HOOK(automation/network-interception)
  
+   UniquePtr<nsHttpResponseHead> mSynthesizedResponseHead;
+   nsCOMPtr<nsIChannel> mRedirectChannel;
+@@ -88,8 +90,10 @@ class InterceptedHttpChannel final
+   uint64_t mResumeStartPos;
+   nsCString mResumeEntityId;
+   nsString mStatusHost;
++  bool mServiceWorkerResetBypass{true};  // STEALTH-HOOK(automation/network-interception)
+   Atomic<bool> mCallingStatusAndProgress;
+   bool mInterceptionReset{false};
++  bool mInterceptAfterServiceWorkerResets{false};  // STEALTH-HOOK(automation/network-interception)
+ 
+   /**
+    *  InterceptionTimeStamps is used to record the time stamps of the
+diff --git a/netwerk/protocol/http/StealthAcceptLanguage.h b/netwerk/protocol/http/StealthAcceptLanguage.h
+new file mode 100644
+index 000000000000..66efb4e44b2f
+--- /dev/null
++++ b/netwerk/protocol/http/StealthAcceptLanguage.h
+@@ -0,0 +1,46 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef NETWERK_PROTOCOL_HTTP_STEALTHACCEPTLANGUAGE_H_
++#define NETWERK_PROTOCOL_HTTP_STEALTHACCEPTLANGUAGE_H_
++
++#include "mozilla/Assertions.h"
++#include "mozilla/net/rust_helper.h"
++#include "nsString.h"
++
++namespace mozilla::net {
++
++// The Accept-Language value of a request whose BrowsingContext has a
++// languageOverride. The override is a language LIST here, not one tag:
++// `juggler.locale.override` seeds the field with the same list the launcher
++// writes to intl.accept_languages ("it-IT, it, en-US, en"), because
++// navigator.languages is split from it. Sent as it is, that list went out raw
++// (spaces, no q-values) on every request that has a BrowsingContext, while
++// requests without one (worker fetches, service workers) took Mozilla's
++// intl.accept_languages path and sent the prepared form: two different
++// headers in one session, and only the second is what Firefox sends. The list
++// is prepared here by the same Rust helper that prepares
++// intl.accept_languages (Mozilla's static PrepareAcceptLanguages is those
++// three lines: a null check, a string, the call), so a list sends exactly what
++// Firefox sends for it. A single tag ("de-DE") prepares to itself.
++//
++// An override that prepares to an empty string gives an empty value, which
++// nsHttpHeaderArray::SetHeader discards without adding a header.
++inline nsAutoCString StealthPrepareAcceptLanguages(const char* aLanguages) {
++  nsAutoCString prepared;
++  if (!aLanguages) {
++    return prepared;
++  }
++  const nsAutoCString languages(aLanguages);
++  // Always NS_OK: rust_prepare_accept_languages has no failing path.
++  nsresult rv = rust_prepare_accept_languages(&languages, &prepared);
++  MOZ_ASSERT(NS_SUCCEEDED(rv));
++  (void)rv;
++  return prepared;
++}
++
++}  // namespace mozilla::net
++
++#endif  // NETWERK_PROTOCOL_HTTP_STEALTHACCEPTLANGUAGE_H_
+diff --git a/netwerk/protocol/http/StealthInterception.cpp b/netwerk/protocol/http/StealthInterception.cpp
+new file mode 100644
+index 000000000000..9ad751b8f150
+--- /dev/null
++++ b/netwerk/protocol/http/StealthInterception.cpp
+@@ -0,0 +1,86 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "InterceptedHttpChannel.h"
++
++#include "nsCOMPtr.h"
++#include "nsError.h"
++#include "nsINetworkInterceptController.h"
++#include "nsIURI.h"
++#include "nsNetUtil.h"
++
++// What the automation driver (Juggler) needs from an intercepted channel that
++// a service worker may or may not answer.
++//
++// The driver intercepts the requests it is told to. A request a service worker
++// could answer is offered to the worker first: the driver calls
++// InterceptAfterServiceWorkerResets() to be called again if the worker lets
++// the request through. ResetInterception() (InterceptedHttpChannel.cpp, one
++// STEALTH-HOOK, after Mozilla's debug line) then hands the channel back to the
++// driver's interceptor (StealthInterceptAgain) instead of going on, and keeps
++// the bypass the worker asked for in mServiceWorkerResetBypass. The
++// driver finally resumes the request with ResetInterceptionWithURI().
++//
++// State, declared in InterceptedHttpChannel.h:
++//  - mInterceptAfterServiceWorkerResets: after resetInterception is called,
++//    this request calls into the interceptors again.
++//  - mServiceWorkerResetBypass: the bypass a service worker asked for when it
++//    let this request through and the reset was handed to the interceptors
++//    instead. A resume that does not change the URL carries it out: false when
++//    the worker simply did not respond, which keeps the navigation's client
++//    controlled. True when no worker was involved (there is no controller to
++//    clear then).
++//
++// OnStartRequest() (InterceptedHttpChannel.cpp) keeps Mozilla's two asserts on
++// the loading principal and the service worker tainting. Main requests that
++// the driver intercepts have no loading principal and no service worker
++// tainting, so both would fail in a DEBUG or diagnostic build. (Mozilla added
++// these checks in
++// https://github.com/mozilla-firefox/firefox/commit/bb16ca6496682c3b0ddd452d0dd4c1dd46ff71f8.)
++// Shipped builds are release builds, where MOZ_ASSERT_IF and
++// MOZ_DIAGNOSTIC_ASSERT compile to nothing, so nothing is lost there.
++
++namespace mozilla::net {
++
 +NS_IMETHODIMP
 +InterceptedHttpChannel::InterceptAfterServiceWorkerResets() {
 +  mInterceptAfterServiceWorkerResets = true;
@@ -388,664 +642,1031 @@ index ca6b906..aa7f5ea 100644
 +  return ResetInterception(mServiceWorkerResetBypass);
 +}
 +
- NS_IMETHODIMP
- InterceptedHttpChannel::ResetInterception(bool aBypass) {
-   INTERCEPTED_LOG(("InterceptedHttpChannel::ResetInterception [%p] bypass: %s",
-                    this, aBypass ? "true" : "false"));
-+  if (mInterceptAfterServiceWorkerResets) {
-+    mInterceptAfterServiceWorkerResets = false;
-+    mServiceWorkerResetBypass = aBypass;
-+    nsCOMPtr<nsINetworkInterceptController> controller;
-+    GetCallback(controller);
-+    if (!controller)
-+      return NS_ERROR_DOM_INVALID_STATE_ERR;
-+    return controller->ChannelIntercepted(this);
++// Whether InterceptAfterServiceWorkerResets() was called before: the hook in
++// ResetInterception() then hands the channel to StealthInterceptAgain().
++bool InterceptedHttpChannel::StealthOwnsInterception() {
++  return mInterceptAfterServiceWorkerResets;
++}
++
++// Called by ResetInterception() when InterceptAfterServiceWorkerResets() was
++// called before: the interceptors get the channel again.
++nsresult InterceptedHttpChannel::StealthInterceptAgain(bool aBypass) {
++  mInterceptAfterServiceWorkerResets = false;
++  mServiceWorkerResetBypass = aBypass;
++  nsCOMPtr<nsINetworkInterceptController> controller;
++  GetCallback(controller);
++  if (!controller) {
++    return NS_ERROR_DOM_INVALID_STATE_ERR;
 +  }
++  return controller->ChannelIntercepted(this);
++}
 +
-   if (mCanceled) {
-     return mStatus;
-   }
-@@ -1166,11 +1197,18 @@ InterceptedHttpChannel::OnStartRequest(nsIRequest* aRequest) {
-   }
-   mHasProgressSink = !!mProgressSink;
++}  // namespace mozilla::net
+diff --git a/netwerk/protocol/http/moz.build b/netwerk/protocol/http/moz.build
+index d98ebf3cbc69..0fd681353ae5 100644
+--- a/netwerk/protocol/http/moz.build
++++ b/netwerk/protocol/http/moz.build
+@@ -171,6 +171,7 @@ UNIFIED_SOURCES += [
+     "WebTransportStreamBase.cpp",
+     "ZeroRttHandle.cpp",
+ ]
++UNIFIED_SOURCES += ["StealthInterception.cpp"]  # STEALTH-HOOK(automation/network-interception)
  
-+  // Playwright: main requests in firefox do not have loading principal.
-+  // As they are intercepted by Playwright, they don't have
-+  // serviceWorkerTainting as well.
-+  // Thus these asserts are wrong for Playwright world.
-+  // Note: these checks were added in https://github.com/mozilla-firefox/firefox/commit/bb16ca6496682c3b0ddd452d0dd4c1dd46ff71f8
-+  /*
-   MOZ_ASSERT_IF(!mLoadInfo->GetServiceWorkerTaintingSynthesized(),
-                 mLoadInfo->GetLoadingPrincipal());
-   // No need to do ORB checks if these conditions hold.
-   MOZ_DIAGNOSTIC_ASSERT(mLoadInfo->GetServiceWorkerTaintingSynthesized() ||
-                         mLoadInfo->GetLoadingPrincipal()->IsSystemPrincipal());
-+  */
- 
-   if (mPump && mLoadFlags & LOAD_CALL_CONTENT_SNIFFERS) {
-     RefPtr<nsInputStreamPump> pump(mPump);
-diff --git a/netwerk/protocol/http/InterceptedHttpChannel.h b/netwerk/protocol/http/InterceptedHttpChannel.h
-index 401fd2d..914ea90 100644
---- a/netwerk/protocol/http/InterceptedHttpChannel.h
-+++ b/netwerk/protocol/http/InterceptedHttpChannel.h
-@@ -91,6 +91,17 @@ class InterceptedHttpChannel final
-   Atomic<bool> mCallingStatusAndProgress;
-   bool mInterceptionReset{false};
- 
-+  // ----- Playwright begin -----
-+  // After resetInterception is called, this request will call into interceptors again.
-+  bool mInterceptAfterServiceWorkerResets{false};
-+  // The bypass a service worker asked for when it let this request through
-+  // and the reset was handed to the interceptors instead. A resume that does
-+  // not change the URL carries it out: false when the worker simply did not
-+  // respond, which keeps the navigation's client controlled. True when no
-+  // worker was involved (there is no controller to clear then).
-+  bool mServiceWorkerResetBypass{true};
-+  // ----- Playwright end -------
-+
-   /**
-    *  InterceptionTimeStamps is used to record the time stamps of the
-    *  interception.
+ if CONFIG["MOZ_WIDGET_TOOLKIT"] == "windows":
+     UNIFIED_SOURCES += [
 diff --git a/netwerk/protocol/http/nsHttpHandler.cpp b/netwerk/protocol/http/nsHttpHandler.cpp
-index e62b4d0..4aa8b7b 100644
+index 2dae4d2d9ae9..7d02339f8d84 100644
 --- a/netwerk/protocol/http/nsHttpHandler.cpp
 +++ b/netwerk/protocol/http/nsHttpHandler.cpp
-@@ -746,6 +746,9 @@ nsresult nsHttpHandler::AddAcceptAndDictionaryHeaders(
-   return rv;
- }
+@@ -112,6 +112,8 @@
+ //-----------------------------------------------------------------------------
+ #include "mozilla/net/HttpChannelChild.h"
  
-+static nsresult PrepareAcceptLanguages(const char* i_AcceptLanguages,
-+                                       nsACString& o_AcceptLanguages);
++#include "StealthAcceptLanguage.h"  // STEALTH-HOOK(fingerprint/locale-time/accept-language)
 +
- nsresult nsHttpHandler::AddStandardRequestHeaders(
-     nsHttpRequestHead* request, nsIURI* aURI, bool aIsHTTPS,
-     ExtContentPolicyType aContentPolicyType, bool aShouldResistFingerprinting,
-@@ -784,11 +787,25 @@ nsresult nsHttpHandler::AddStandardRequestHeaders(
-   if (NS_FAILED(rv)) return rv;
+ #define UA_PREF_PREFIX "general.useragent."
+ #ifdef XP_WIN
+ #  define UA_SPARE_PLATFORM
+@@ -771,7 +773,7 @@ nsresult nsHttpHandler::AddStandardRequestHeaders(
  
    if (!aLanguageOverride.IsEmpty()) {
-+    // STEALTHFOX: the override is a language LIST here, not one tag.
-+    // `juggler.locale.override` seeds the BrowsingContext LanguageOverride
-+    // field with the same list invisible_core writes to intl.accept_languages
-+    // ("it-IT, it, en-US, en"), because navigator.languages is split from it.
-+    // Copied verbatim it went out as that raw list, spaces and no q-values, on
-+    // every request with a BrowsingContext, while requests without one (worker
-+    // fetches, service workers) took the branch below and sent the prepared
-+    // form: two different headers in one session, and only the second is what
-+    // Firefox sends. The list is prepared here by the same function that
-+    // prepares intl.accept_languages, so a list sends exactly what Firefox
-+    // sends for it. A single tag ("de-DE") prepares to itself.
      nsAutoCString acceptLanguage;
 -    acceptLanguage.Assign(aLanguageOverride.get());
--    rv = request->SetHeader(nsHttp::Accept_Language, acceptLanguage, false,
--                            nsHttpHeaderArray::eVarietyRequestOverride);
-+    rv = PrepareAcceptLanguages(aLanguageOverride.get(), acceptLanguage);
++    acceptLanguage.Assign(StealthPrepareAcceptLanguages(aLanguageOverride.get()));  // STEALTH-HOOK(fingerprint/locale-time/accept-language)
+     rv = request->SetHeader(nsHttp::Accept_Language, acceptLanguage, false,
+                             nsHttpHeaderArray::eVarietyRequestOverride);
      if (NS_FAILED(rv)) return rv;
-+    if (!acceptLanguage.IsEmpty()) {
-+      rv = request->SetHeader(nsHttp::Accept_Language, acceptLanguage, false,
-+                              nsHttpHeaderArray::eVarietyRequestOverride);
-+      if (NS_FAILED(rv)) return rv;
-+    }
-   } else {
-     // Add the "Accept-Language" header.  This header is also exposed to the
-     // service worker.
-diff --git a/netwerk/socket/moz.build b/netwerk/socket/moz.build
-index dc761a7..418eee5 100644
---- a/netwerk/socket/moz.build
-+++ b/netwerk/socket/moz.build
-@@ -21,12 +21,14 @@ include("/ipc/chromium/chromium-config.mozbuild")
- 
- EXPORTS += [
-     "nsSocketProviderService.h",
-+    "nsSOCKSUDPIOLayer.h",
- ]
- 
- UNIFIED_SOURCES += [
-     "nsSocketProviderService.cpp",
-     "nsSOCKSIOLayer.cpp",
-     "nsSOCKSSocketProvider.cpp",
-+    "nsSOCKSUDPIOLayer.cpp",
-     "nsUDPSocketProvider.cpp",
- ]
- 
-diff --git a/netwerk/socket/nsSOCKSUDPIOLayer.cpp b/netwerk/socket/nsSOCKSUDPIOLayer.cpp
+diff --git a/netwerk/protocol/res/StealthBranding.cpp b/netwerk/protocol/res/StealthBranding.cpp
 new file mode 100644
-index 0000000..44d2971
+index 000000000000..b8e08149a7ee
 --- /dev/null
-+++ b/netwerk/socket/nsSOCKSUDPIOLayer.cpp
-@@ -0,0 +1,423 @@
-+/* -*- Mode: C++; tab-width: 2; indent-tabs-mode: nil; c-basic-offset: 2 -*-
-+ *
-+ * This Source Code Form is subject to the terms of the Mozilla Public
++++ b/netwerk/protocol/res/StealthBranding.cpp
+@@ -0,0 +1,199 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 +
-+#include "nsSOCKSUDPIOLayer.h"
++#include "mozilla/net/StealthBranding.h"
 +
-+#include <atomic>
-+#include <cstdint>
-+#include <cstring>
++#include "StealthDeclarationGate.h"
++#include "SubstitutingProtocolHandler.h"
++#include "mozilla/StaticMutex.h"
++#include "mozilla/StaticPtr.h"
++#include "mozilla/StaticPrefs_zoom.h"
++#include "mozilla/UniquePtr.h"
++#include "nsCOMPtr.h"
++#include "nsIFile.h"
++#include "nsIURI.h"
++#include "nsNetUtil.h"
++#include "nsString.h"
++#include "nsZipArchive.h"
 +
-+#include "nspr.h"
-+#include "private/pprio.h"
-+#include "mozilla/Logging.h"
-+
-+namespace mozilla {
-+namespace net {
-+
-+// Logging — visible with MOZ_LOG=SOCKS-UDP:5.
-+static LazyLogModule gSocksUdpLog("SOCKS-UDP");
-+#define LOG(args) MOZ_LOG(gSocksUdpLog, LogLevel::Debug, args)
-+#define LOGE(args) MOZ_LOG(gSocksUdpLog, LogLevel::Error, args)
++namespace mozilla::net {
 +
 +namespace {
 +
-+PRDescIdentity gIdentity = PR_INVALID_IO_LAYER;
-+PRIOMethods gMethods;
-+bool gMethodsInitialized = false;
++// The package whose content directory is the branding a page can read.
++constexpr auto kBrandingPackage = "branding"_ns;
 +
-+// Per-socket private state.
-+struct SocksUdpInfo {
-+  PRFileDesc* mTcpControl = nullptr;  // TCP control connection (held open)
-+  PRNetAddr mRelayAddr;                // Where to send UDP datagrams
-+  bool mAssociated = false;            // True once UDP ASSOCIATE succeeded
++StaticMutex sMutex MOZ_UNANNOTATED;
++StaticAutoPtr<nsCString> sBrandingDir;  // ends with '/'
++
++}  // namespace
++
++bool StealthBrandingIsDeclaredArchive(const nsACString& aSpec) {
++  return StringBeginsWith(aSpec, "file:///"_ns) &&
++         !StringEndsWith(aSpec, "/"_ns) && aSpec.FindChar('\\') == kNotFound &&
++         aSpec.FindChar('!') == kNotFound;
++}
++
++already_AddRefed<nsIFile> StealthBrandingDeclaredArchive() {
++  if (!gfx::StealthEngineActive()) {
++    return nullptr;
++  }
++  nsAutoCString declared;
++  {
++    auto lock = StaticPrefs::zoom_stealth_branding_archive();
++    declared = *lock;
++  }
++  if (!StealthBrandingIsDeclaredArchive(declared)) {
++    return nullptr;
++  }
++  nsCOMPtr<nsIFile> archive;
++  bool isFile = false, isLink = false;
++  if (NS_FAILED(NS_GetFileFromURLSpec(declared, getter_AddRefs(archive))) ||
++      NS_FAILED(archive->IsFile(&isFile)) || !isFile ||
++      NS_FAILED(archive->IsSymlink(&isLink)) || isLink) {
++    return nullptr;
++  }
++  RefPtr<nsZipArchive> zip = nsZipArchive::OpenArchive(archive);
++  if (!zip) {
++    return nullptr;
++  }
++  nsZipFind* rawFind = nullptr;
++  if (NS_FAILED(zip->FindInit(nullptr, &rawFind))) {
++    return nullptr;
++  }
++  UniquePtr<nsZipFind> find(rawFind);
++  const char* name = nullptr;
++  uint16_t nameLength = 0;
++  uint32_t entries = 0;
++  while (NS_SUCCEEDED(find->FindNext(&name, &nameLength))) {
++    // Only files at the root: a directory entry or a nested path is something
++    // the declaration does not describe, and a page could load under it.
++    if (!nameLength || nsDependentCSubstring(name, nameLength).FindChar('/') !=
++                           kNotFound) {
++      return nullptr;
++    }
++    ++entries;
++  }
++  if (!entries) {
++    return nullptr;
++  }
++  return archive.forget();
++}
++
++void StealthBrandingRegisterPackage(const nsACString& aPackage, nsIURI* aBase) {
++  if (!aBase) {
++    // A package with no content directory in this process (a content process is
++    // told only the directories it can resolve): nothing to remember.
++    return;
++  }
++  if (!aPackage.Equals(kBrandingPackage)) {
++    return;
++  }
++  nsAutoCString branding;
++  // A branding package that is not a directory we can rewrite under is a
++  // defect of THIS build's manifest, not a runtime condition, and the only
++  // quiet way past it would be to stop recognising branding URIs - which with
++  // the engine on serves the build's own brand, the compiled fallback rule 7
++  // forbids. So it stops here, on every launch, where nobody can miss it.
++  MOZ_RELEASE_ASSERT(aBase && NS_SUCCEEDED(aBase->GetSpec(branding)) &&
++                         StringEndsWith(branding, "/"_ns),
++                     "stealth: the branding package is not a directory");
++  StaticMutexAutoLock lock(sMutex);
++  sBrandingDir = new nsCString(branding);
++}
++
++bool StealthBrandingRecordedDirectory(nsACString& aDirectory) {
++  StaticMutexAutoLock lock(sMutex);
++  if (!sBrandingDir) {
++    return false;
++  }
++  aDirectory.Assign(*sBrandingDir);
++  return true;
++}
++
++nsresult StealthBrandingRedirect(nsACString& aResolvedSpec) {
++  if (!gfx::StealthEngineActive()) {
++    return NS_OK;
++  }
++
++  size_t brandingLength;
++  {
++    StaticMutexAutoLock lock(sMutex);
++    if (!sBrandingDir || !StringBeginsWith(aResolvedSpec, *sBrandingDir)) {
++      return NS_OK;
++    }
++    brandingLength = sBrandingDir->Length();
++  }
++
++  nsAutoCString declared;
++  {
++    auto lock = StaticPrefs::zoom_stealth_branding_archive();
++    declared = *lock;
++  }
++  if (!StealthBrandingIsDeclaredArchive(declared)) {
++    // In the parent this refuses the launch. In a content process the gate does
++    // not run, and the load fails: serving the build's own brand here would be
++    // exactly the compiled fallback engine rule 7 forbids.
++    gfx::StealthAssertDeclarationsComplete();
++    return NS_ERROR_FILE_NOT_FOUND;
++  }
++
++  // The rest of the path names an entry of the declared archive. Inside a jar
++  // a "../" can only wander through the archive, never out of it, but the URL
++  // parsers above coalesce dot segments already, so none should arrive here -
++  // and a stray one is refused rather than interpreted: this is the boundary,
++  // and it does not rely on its callers.
++  const nsDependentCSubstring rest(aResolvedSpec, brandingLength);
++  nsAutoCString lowered(rest);
++  ToLowerCase(lowered);
++  if (lowered.Find("..") != kNotFound || lowered.Find("%2e") != kNotFound ||
++      lowered.Find("%5c") != kNotFound || lowered.Find("%2f") != kNotFound ||
++      lowered.FindChar('\\') != kNotFound || lowered.FindChar('/') != kNotFound) {
++    return NS_ERROR_FILE_NOT_FOUND;
++  }
++
++  // Served as jar:, the channel class the retail serves its own branding with
++  // out of omni.ja. A file: channel is a different class: it keeps the type a
++  // loader suggests before opening (the CSS loader's text/css, the script
++  // loader's), where a jar channel replaces it with the entry's own type on
++  // open - so a page loading a PNG as a script or a stylesheet saw it load on
++  // a file: branding and fail on the retail (measured on 636cea1: 62 loads,
++  // every file, both ways in).
++  aResolvedSpec.Replace(0, brandingLength,
++                        "jar:"_ns + declared + "!/"_ns);
++  return NS_OK;
++}
++
++nsresult StealthBrandingChromeURL(nsresult aRv, nsIURI** aResult) {
++  if (NS_FAILED(aRv)) {
++    return aRv;
++  }
++  // Take the URI the registry resolved; *aResult is written again below, or
++  // left empty on failure, as it is when the registry itself fails.
++  nsCOMPtr<nsIURI> resolved = dont_AddRef(*aResult);
++  *aResult = nullptr;
++  nsresult rv;
++  nsAutoCString spec;
++  rv = resolved->GetSpec(spec);
++  NS_ENSURE_SUCCESS(rv, rv);
++  nsAutoCString declared(spec);
++  rv = StealthBrandingRedirect(declared);
++  NS_ENSURE_SUCCESS(rv, rv);
++  if (declared == spec) {
++    resolved.forget(aResult);
++    return NS_OK;
++  }
++  return NS_NewURI(aResult, declared);
++}
++
++nsresult SubstitutingProtocolHandler::ResolveURI(nsIURI* uri,
++                                                 nsACString& result) {
++  nsresult rv = ResolveURI_Mozilla(uri, result);
++  if (NS_FAILED(rv)) {
++    return rv;
++  }
++  return StealthBrandingRedirect(result);
++}
++
++}  // namespace mozilla::net
+diff --git a/netwerk/protocol/res/StealthBranding.h b/netwerk/protocol/res/StealthBranding.h
+new file mode 100644
+index 000000000000..d59e901691fc
+--- /dev/null
++++ b/netwerk/protocol/res/StealthBranding.h
+@@ -0,0 +1,129 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef mozilla_net_StealthBranding_h
++#define mozilla_net_StealthBranding_h
++
++#include "mozilla/AlreadyAddRefed.h"
++#include "nsError.h"
++#include "nsStringFwd.h"
++
++class nsIFile;
++class nsIURI;
++
++namespace mozilla::net {
++
++/**
++ * The branding a page can read is DECLARED by invisible_core, files and all.
++ *
++ * A page reaches the branding package's content directory two ways:
++ * chrome://branding/content/ (the package is contentaccessible) and
++ * resource://usercontext-content/branding/ (that host maps the whole of
++ * browser/content/, contentaccessible too). What it reads there - the about
++ * dialog's stylesheet rules, the wordmarks' boxes, the images' sizes - tells a
++ * build from the retail one. By engine rule 7 what a page reads lives in
++ * invisible_core and nowhere else, so the core ships the files (the retail
++ * brand, ours, or an archive of the caller's own) and declares where they
++ * are, `zoom.stealth.branding.archive`, a file: URI of a zip archive whose
++ * entries are the files. The engine keeps no stealth copy of any of them and
++ * serves the declared ones, as jar: - the channel class the retail serves its
++ * branding with out of omni.ja, so a page sees the same channel behaviour (a
++ * file: channel keeps a loader's content-type hint, a jar: one does not).
++ *
++ * Both ways end in the same place: a URI under the branding package's content
++ * directory. So the redirect is one function called at the two places that
++ * resolve those URIs - nsChromeRegistry::ConvertChromeURL and
++ * SubstitutingProtocolHandler::ResolveURI - instead of one rule per scheme that
++ * could drift apart. A page comparing the two ways gets the same files by
++ * construction.
++ *
++ * Engine off (no seed) is stock Firefox and serves the build's own brand: that
++ * is the absence of a declaration, not an incomplete one. Engine on and nothing
++ * or something malformed declared refuses: the parent's declaration gate stops
++ * the launch, and a load that still gets here fails rather than serving the
++ * build's own brand, which would be the compiled fallback rule 7 forbids.
++ */
++
++/**
++ * Called by the chrome registry, in the parent and in every content process,
++ * whenever a package's content directory is registered
++ * (nsChromeRegistryChrome::ManifestContent after it records the package,
++ * nsChromeRegistryContent::RegisterPackage after it resolves the directory).
++ * Only the branding package is kept: where the branding directory is, for the
++ * declared-branding redirect. A registry reset re-registers every package, so
++ * the last registration wins and nothing needs clearing. The content process
++ * resolves branding URIs itself, so it needs to know where the branding
++ * directory is too: it calls this for every package with a content directory,
++ * and a package that has none in this process (aBase null) is ignored.
++ */
++void StealthBrandingRegisterPackage(const nsACString& aPackage, nsIURI* aBase);
++
++/**
++ * The content directory the registries last recorded for the branding package
++ * (ends with '/'), for the tests: false when none has been recorded in this
++ * process.
++ */
++bool StealthBrandingRecordedDirectory(nsACString& aDirectory);
++
++/**
++ * Rewrites a resolved URI spec that points into the branding package's content
++ * directory so that it points into the declared archive instead (jar:<archive>!/).
++ * Leaves every
++ * other spec untouched. Returns NS_ERROR_FILE_NOT_FOUND - a failed load, never
++ * the build's own brand - when the engine is on and the declaration is missing
++ * or malformed. Safe on any thread: ResolveURI is called off the main thread
++ * too.
++ *
++ * SubstitutingProtocolHandler::ResolveURI (defined in StealthBranding.cpp, around
++ * Mozilla's ResolveURI_Mozilla) calls it on every successful resolution, the
++ * special cases included, so the declared branding applies on every way a URI
++ * can reach the branding directory, and resource://usercontext-content/branding/
++ * reads the same declared set as chrome://branding/content/. A failed
++ * resolution is returned as it is, not redirected.
++ */
++nsresult StealthBrandingRedirect(nsACString& aResolvedSpec);
++
++/**
++ * Wraps the URI nsChromeRegistry::ConvertChromeURL resolves in its last step
++ * (aRv is the result of NS_NewURI(aResult, path, nullptr, baseURI), which has
++ * written *aResult). Runs the resolved spec through StealthBrandingRedirect so
++ * that chrome://branding/content/ reads the set invisible_core declares,
++ * through the same function as resource://usercontext-content/branding/. The
++ * two ways a page reaches the branding cannot disagree. When the redirect leaves
++ * the spec unchanged (engine off, or not a branding URI) the URI resolved by the
++ * stock call is returned as is, with no second parse. Otherwise a new URI is
++ * built from the declared spec and the resolved one is released. A failed aRv,
++ * or a failure of GetSpec or of the redirect, is returned with *aResult empty,
++ * as when the registry itself fails. Runs on the thread of its caller.
++ */
++nsresult StealthBrandingChromeURL(nsresult aRv, nsIURI** aResult);
++
++/**
++ * Whether a declaration is well formed: a file: URI of a file, i.e. starting
++ * with "file:///", not ending with '/', without a backslash or a '!' (which
++ * would end the archive part of the jar: URI). The redirect checks only this,
++ * on any thread; everything else is checked once, in the parent, through
++ * StealthBrandingDeclaredArchive.
++ */
++bool StealthBrandingIsDeclaredArchive(const nsACString& aSpec);
++
++/**
++ * The declared archive, or null when the engine is off or the declaration is
++ * not usable: malformed, not an existing regular file, not a zip, empty, or
++ * holding anything but files at its root. Parent process. Two readers, and they
++ * must agree, which is why it is one function: the declaration gate refuses the
++ * launch when it is null, and the content sandbox grants READ access to exactly
++ * this file - it lives wherever invisible_core keeps it, which the sandbox would
++ * otherwise keep closed to the content processes that load from it.
++ * SandboxBrokerPolicyFactory::InitContentPolicy (Linux) adds this file as a
++ * READ rule for the content processes: the branding a page reads is declared
++ * by invisible_core, which keeps the archive wherever it is installed; the
++ * content processes load from it, so they get READ access to exactly that file
++ * - the same one the declaration gate accepted, through the same function.
++ */
++already_AddRefed<nsIFile> StealthBrandingDeclaredArchive();
++
++}  // namespace mozilla::net
++
++#endif  // mozilla_net_StealthBranding_h
+diff --git a/netwerk/protocol/res/SubstitutingProtocolHandler.cpp b/netwerk/protocol/res/SubstitutingProtocolHandler.cpp
+index 0a89a2eb98c1..e26c764d3a47 100644
+--- a/netwerk/protocol/res/SubstitutingProtocolHandler.cpp
++++ b/netwerk/protocol/res/SubstitutingProtocolHandler.cpp
+@@ -677,7 +677,7 @@ nsresult SubstitutingProtocolHandler::HasSubstitution(
+   return NS_OK;
+ }
+ 
+-nsresult SubstitutingProtocolHandler::ResolveURI(nsIURI* uri,
++nsresult SubstitutingProtocolHandler::ResolveURI_Mozilla(nsIURI* uri,  // STEALTH-HOOK(fingerprint/js-surface/branding)
+                                                  nsACString& result) {
+   nsresult rv;
+ 
+diff --git a/netwerk/protocol/res/SubstitutingProtocolHandler.h b/netwerk/protocol/res/SubstitutingProtocolHandler.h
+index 32d65b093e89..f16d32eaa2c1 100644
+--- a/netwerk/protocol/res/SubstitutingProtocolHandler.h
++++ b/netwerk/protocol/res/SubstitutingProtocolHandler.h
+@@ -30,6 +30,7 @@ class SubstitutingProtocolHandler {
+   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(SubstitutingProtocolHandler);
+   NS_DECL_NON_VIRTUAL_NSIPROTOCOLHANDLER;
+   NS_DECL_NON_VIRTUAL_NSISUBSTITUTINGPROTOCOLHANDLER;
++  nsresult ResolveURI_Mozilla(nsIURI* aResURI, nsACString& aResult);  // STEALTH-HOOK(fingerprint/js-surface/branding)
+ 
+   bool HasSubstitution(const nsACString& aRoot) const {
+     AutoReadLock lock(const_cast<RWLock&>(mSubstitutionsLock));
+diff --git a/netwerk/protocol/res/gtest/TestStealthBranding.cpp b/netwerk/protocol/res/gtest/TestStealthBranding.cpp
+new file mode 100644
+index 000000000000..339fa63c9330
+--- /dev/null
++++ b/netwerk/protocol/res/gtest/TestStealthBranding.cpp
+@@ -0,0 +1,277 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The branding a page reads comes from the archive invisible_core declares
++// (zoom.stealth.branding.archive), served as jar:, whichever way the page
++// reaches the branding directory: chrome://branding/content/ (the chrome
++// registry's ConvertChromeURL) or resource://usercontext-content/branding/
++// (SubstitutingProtocolHandler::ResolveURI). Engine off, the build's own URI is
++// served: that is the negative control of every test below.
++//
++// The engine is on with zoom.stealth.fpp.hw_seed > 0. A missing declaration
++// with the engine on is not tested here: in the parent process it refuses the
++// launch (StealthAssertDeclarationsComplete), which would end the test binary.
++
++#include "gtest/gtest.h"
++
++#include "mozilla/Preferences.h"
++#include "mozilla/net/StealthBranding.h"
++#include "mozilla/net/SubstitutingProtocolHandler.h"
++#include "nsCOMPtr.h"
++#include "nsIURI.h"
++#include "nsNetUtil.h"
++#include "nsReadableUtils.h"
++#include "nsServiceManagerUtils.h"
++#include "nsString.h"
++
++namespace mozilla::net {
++
++namespace {
++
++constexpr char kSeedPref[] = "zoom.stealth.fpp.hw_seed";
++constexpr char kArchivePref[] = "zoom.stealth.branding.archive";
++
++// Made-up locations: nothing is read from them, the redirect only rewrites
++// specs.
++constexpr auto kBuildBranding =
++    "file:///stealth-gtest/build/branding/content/"_ns;
++constexpr auto kDeclaredArchive = "file:///stealth-gtest/declared/brand.zip"_ns;
++constexpr auto kDeclaredJar =
++    "jar:file:///stealth-gtest/declared/brand.zip!/"_ns;
++
++// A file of the branding directory of the build, and the same file as the
++// declared archive serves it.
++nsCString InBuild(const char* aName) {
++  return nsCString(kBuildBranding + nsDependentCString(aName));
++}
++nsCString InJar(const char* aName) {
++  return nsCString(kDeclaredJar + nsDependentCString(aName));
++}
++
++// The engine on with the archive declared, for the life of a test; back to
++// stock Firefox after it, whatever the test did.
++struct EngineOn {
++  EngineOn() {
++    Preferences::SetInt(kSeedPref, 7);
++    Preferences::SetCString(kArchivePref, kDeclaredArchive);
++  }
++  ~EngineOn() {
++    Preferences::ClearUser(kSeedPref);
++    Preferences::ClearUser(kArchivePref);
++  }
 +};
 +
-+// Send N bytes on a TCP fd, looping on partial writes.
-+bool TcpSendAll(PRFileDesc* fd, const uint8_t* buf, size_t len) {
-+  size_t sent = 0;
-+  while (sent < len) {
-+    PRInt32 n = PR_Send(fd, buf + sent, len - sent, 0,
-+                       PR_SecondsToInterval(4));
-+    if (n <= 0) {
-+      LOGE(("TcpSendAll: PR_Send failed (sent=%zu/%zu, err=%d)",
-+            sent, len, PR_GetError()));
++// The branding package's directory as the test needs it, for the life of a
++// test. The registration is process-wide and the last one wins, so the
++// directory the registries had recorded (when they had recorded one) is put
++// back after the test.
++struct BrandingDirectory {
++  explicit BrandingDirectory(const nsACString& aBase)
++      : mHadOne(StealthBrandingRecordedDirectory(mPrevious)) {
++    Register(aBase);
++  }
++  ~BrandingDirectory() {
++    if (mHadOne) {
++      Register(mPrevious);
++    }
++  }
++  static void Register(const nsACString& aBase) {
++    nsCOMPtr<nsIURI> base;
++    MOZ_RELEASE_ASSERT(NS_SUCCEEDED(NS_NewURI(getter_AddRefs(base), aBase)));
++    StealthBrandingRegisterPackage("branding"_ns, base);
++  }
++  nsAutoCString mPrevious;
++  const bool mHadOne;
++};
++
++// A substituting handler of its own, so the test does not touch resource://.
++// "special" resolves through ResolveSpecialCases to a file in the branding
++// directory, the way resource://app/ does.
++class TestHandler final : public SubstitutingProtocolHandler {
++ public:
++  TestHandler() : SubstitutingProtocolHandler("stealthtest") {}
++
++ protected:
++  bool ResolveSpecialCases(const nsACString& aHost, const nsACString& aPath,
++                           const nsACString& aPathname,
++                           nsACString& aResult) override {
++    if (!aHost.EqualsLiteral("special")) {
 +      return false;
 +    }
-+    sent += n;
++    aResult.Assign(InBuild("special.png"));
++    return true;
 +  }
-+  return true;
-+}
++};
 +
-+bool TcpRecvAll(PRFileDesc* fd, uint8_t* buf, size_t len) {
-+  size_t got = 0;
-+  while (got < len) {
-+    PRInt32 n = PR_Recv(fd, buf + got, len - got, 0,
-+                       PR_SecondsToInterval(4));
-+    if (n <= 0) {
-+      LOGE(("TcpRecvAll: PR_Recv failed (got=%zu/%zu, err=%d)",
-+            got, len, PR_GetError()));
-+      return false;
-+    }
-+    got += n;
-+  }
-+  return true;
-+}
-+
-+// Perform SOCKS5 greeting + (optional) user/pass auth + UDP ASSOCIATE.
-+// On success, writes BND.ADDR/BND.PORT to `relayOut`.
-+bool SocksHandshake(PRFileDesc* tcp, const char* user, const char* pass,
-+                    PRNetAddr* relayOut) {
-+  bool wantAuth = user && user[0] && pass && pass[0];
-+
-+  // ── 1. Greeting ──────────────────────────────────────────────────
-+  uint8_t greet[4];
-+  greet[0] = 0x05;  // VER
-+  greet[1] = wantAuth ? 2 : 1;  // NMETHODS
-+  greet[2] = 0x00;  // METHOD: no-auth
-+  uint8_t greetLen = 3;
-+  if (wantAuth) {
-+    greet[3] = 0x02;  // METHOD: user/pass
-+    greetLen = 4;
-+  }
-+  if (!TcpSendAll(tcp, greet, greetLen)) return false;
-+
-+  uint8_t greetReply[2];
-+  if (!TcpRecvAll(tcp, greetReply, 2)) return false;
-+  if (greetReply[0] != 0x05) {
-+    LOGE(("greet: bad VER %02x", greetReply[0]));
-+    return false;
-+  }
-+  uint8_t method = greetReply[1];
-+  LOG(("greet OK method=%02x", method));
-+
-+  // ── 2. Optional user/pass auth ───────────────────────────────────
-+  if (method == 0x02) {
-+    if (!wantAuth) {
-+      LOGE(("proxy required user/pass but no creds provided"));
-+      return false;
-+    }
-+    size_t ulen = strlen(user), plen = strlen(pass);
-+    if (ulen > 255 || plen > 255) return false;
-+    uint8_t buf[2 + 255 + 1 + 255];
-+    size_t off = 0;
-+    buf[off++] = 0x01;  // VER (auth subnegotiation)
-+    buf[off++] = (uint8_t)ulen;
-+    memcpy(buf + off, user, ulen); off += ulen;
-+    buf[off++] = (uint8_t)plen;
-+    memcpy(buf + off, pass, plen); off += plen;
-+    if (!TcpSendAll(tcp, buf, off)) return false;
-+    uint8_t authReply[2];
-+    if (!TcpRecvAll(tcp, authReply, 2)) return false;
-+    if (authReply[1] != 0x00) {
-+      LOGE(("auth failed: status=%02x", authReply[1]));
-+      return false;
-+    }
-+    LOG(("auth OK"));
-+  } else if (method == 0xff) {
-+    LOGE(("proxy: no acceptable auth method"));
-+    return false;
-+  } else if (method != 0x00) {
-+    LOGE(("proxy: unsupported auth method %02x", method));
-+    return false;
-+  }
-+
-+  // ── 3. UDP ASSOCIATE: client tells proxy its expected UDP src ────
-+  // We use 0.0.0.0:0 ("any") since the OS picks the ephemeral port
-+  // dynamically. RFC 1928 §6 explicitly allows this.
-+  uint8_t assoc[10];
-+  assoc[0] = 0x05;  // VER
-+  assoc[1] = 0x03;  // CMD = UDP ASSOCIATE
-+  assoc[2] = 0x00;  // RSV
-+  assoc[3] = 0x01;  // ATYP = IPv4
-+  memset(assoc + 4, 0, 4);  // ADDR = 0.0.0.0
-+  memset(assoc + 8, 0, 2);  // PORT = 0
-+  if (!TcpSendAll(tcp, assoc, sizeof(assoc))) return false;
-+
-+  uint8_t hdr[4];
-+  if (!TcpRecvAll(tcp, hdr, 4)) return false;
-+  if (hdr[0] != 0x05 || hdr[1] != 0x00) {
-+    LOGE(("UDP ASSOCIATE rejected ver=%02x rep=%02x", hdr[0], hdr[1]));
-+    return false;
-+  }
-+
-+  // BND.ADDR
-+  memset(relayOut, 0, sizeof(*relayOut));
-+  if (hdr[3] == 0x01) {  // IPv4
-+    uint8_t addr[4 + 2];
-+    if (!TcpRecvAll(tcp, addr, 6)) return false;
-+    relayOut->inet.family = PR_AF_INET;
-+    memcpy(&relayOut->inet.ip, addr, 4);
-+    memcpy(&relayOut->inet.port, addr + 4, 2);
-+  } else if (hdr[3] == 0x04) {  // IPv6
-+    uint8_t addr[16 + 2];
-+    if (!TcpRecvAll(tcp, addr, 18)) return false;
-+    relayOut->ipv6.family = PR_AF_INET6;
-+    memcpy(&relayOut->ipv6.ip, addr, 16);
-+    memcpy(&relayOut->ipv6.port, addr + 16, 2);
-+  } else if (hdr[3] == 0x03) {  // domain name
-+    uint8_t dlen;
-+    if (!TcpRecvAll(tcp, &dlen, 1)) return false;
-+    uint8_t buf[256 + 2];
-+    if (!TcpRecvAll(tcp, buf, dlen + 2)) return false;
-+    LOGE(("UDP ASSOCIATE returned domain name; not supported"));
-+    return false;
-+  } else {
-+    LOGE(("UDP ASSOCIATE bad ATYP %02x", hdr[3]));
-+    return false;
-+  }
-+
-+  LOG(("UDP ASSOCIATE OK"));
-+  return true;
-+}
-+
-+// ── NSPR layer methods ────────────────────────────────────────────
-+
-+PRStatus PR_CALLBACK SocksUdpClose(PRFileDesc* fd) {
-+  auto* info = reinterpret_cast<SocksUdpInfo*>(fd->secret);
-+  if (info) {
-+    if (info->mTcpControl) {
-+      PR_Close(info->mTcpControl);
-+    }
-+    delete info;
-+    fd->secret = nullptr;
-+  }
-+  fd->dtor(fd);
-+  return PR_SUCCESS;
-+}
-+
-+// sendto: wrap data in SOCKS5 UDP header, redirect to relay.
-+PRInt32 PR_CALLBACK SocksUdpSendTo(PRFileDesc* fd, const void* buf,
-+                                   PRInt32 amount, PRIntn flags,
-+                                   const PRNetAddr* addr,
-+                                   PRIntervalTime timeout) {
-+  auto* info = reinterpret_cast<SocksUdpInfo*>(fd->secret);
-+  if (!info || !info->mAssociated) {
-+    PR_SetError(PR_NOT_CONNECTED_ERROR, 0);
-+    return -1;
-+  }
-+
-+  // Build SOCKS5 UDP header.
-+  // Worst case: RSV(2) + FRAG(1) + ATYP(1) + ADDR(16) + PORT(2) = 22 bytes
-+  uint8_t header[22];
-+  size_t hlen = 0;
-+  header[hlen++] = 0x00;  // RSV
-+  header[hlen++] = 0x00;  // RSV
-+  header[hlen++] = 0x00;  // FRAG (no fragmentation)
-+  if (addr->raw.family == PR_AF_INET) {
-+    header[hlen++] = 0x01;  // ATYP IPv4
-+    memcpy(header + hlen, &addr->inet.ip, 4); hlen += 4;
-+    memcpy(header + hlen, &addr->inet.port, 2); hlen += 2;
-+  } else if (addr->raw.family == PR_AF_INET6) {
-+    header[hlen++] = 0x04;  // ATYP IPv6
-+    memcpy(header + hlen, &addr->ipv6.ip, 16); hlen += 16;
-+    memcpy(header + hlen, &addr->ipv6.port, 2); hlen += 2;
-+  } else {
-+    PR_SetError(PR_ADDRESS_NOT_SUPPORTED_ERROR, 0);
-+    return -1;
-+  }
-+
-+  // sendmsg-style atomic send: NSPR doesn't have it for UDP layers, so we
-+  // build a single buffer and call lower-layer sendto.
-+  // For typical QUIC/STUN packet sizes (<1500 bytes), this is fine.
-+  static thread_local uint8_t scratch[2048 + 22];
-+  if (amount < 0 || (size_t)amount + hlen > sizeof(scratch)) {
-+    PR_SetError(PR_BUFFER_OVERFLOW_ERROR, 0);
-+    return -1;
-+  }
-+  memcpy(scratch, header, hlen);
-+  memcpy(scratch + hlen, buf, amount);
-+
-+  PRInt32 sent = (fd->lower->methods->sendto)(
-+      fd->lower, scratch, hlen + amount, flags, &info->mRelayAddr, timeout);
-+  if (sent < 0) return sent;
-+  if ((size_t)sent < hlen) {
-+    PR_SetError(PR_IO_ERROR, 0);
-+    return -1;
-+  }
-+  return sent - (PRInt32)hlen;
-+}
-+
-+PRInt32 PR_CALLBACK SocksUdpSend(PRFileDesc* fd, const void* buf,
-+                                 PRInt32 amount, PRIntn flags,
-+                                 PRIntervalTime timeout) {
-+  // PR_Send on a UDP socket — only valid after PR_Connect. We don't
-+  // support that path here; QUIC uses sendto.
-+  PR_SetError(PR_NOT_IMPLEMENTED_ERROR, 0);
-+  return -1;
-+}
-+
-+// recvfrom: receive from relay, strip SOCKS5 UDP header, expose to caller.
-+PRInt32 PR_CALLBACK SocksUdpRecvFrom(PRFileDesc* fd, void* buf, PRInt32 amount,
-+                                     PRIntn flags, PRNetAddr* addr,
-+                                     PRIntervalTime timeout) {
-+  auto* info = reinterpret_cast<SocksUdpInfo*>(fd->secret);
-+  if (!info || !info->mAssociated) {
-+    PR_SetError(PR_NOT_CONNECTED_ERROR, 0);
-+    return -1;
-+  }
-+
-+  static thread_local uint8_t scratch[2048 + 22];
-+  PRNetAddr relaySrc;
-+  PRInt32 got = (fd->lower->methods->recvfrom)(
-+      fd->lower, scratch, sizeof(scratch), flags, &relaySrc, timeout);
-+  if (got < 0) return got;
-+  if (got < 10) {
-+    PR_SetError(PR_IO_ERROR, 0);
-+    return -1;
-+  }
-+
-+  // Parse SOCKS5 UDP header.
-+  // RSV(2) + FRAG(1) + ATYP(1) + ADDR(?) + PORT(2)
-+  if (scratch[0] != 0 || scratch[1] != 0) {
-+    // RSV must be zero per RFC.
-+    PR_SetError(PR_IO_ERROR, 0);
-+    return -1;
-+  }
-+  if (scratch[2] != 0) {
-+    // We don't reassemble fragments — drop the packet and indicate
-+    // would-block so the caller polls again.
-+    PR_SetError(PR_WOULD_BLOCK_ERROR, 0);
-+    return -1;
-+  }
-+  size_t hlen = 4;
-+  uint8_t atyp = scratch[3];
-+  if (atyp == 0x01) {  // IPv4
-+    if (got < 10) { PR_SetError(PR_IO_ERROR, 0); return -1; }
-+    if (addr) {
-+      memset(addr, 0, sizeof(*addr));
-+      addr->inet.family = PR_AF_INET;
-+      memcpy(&addr->inet.ip, scratch + 4, 4);
-+      memcpy(&addr->inet.port, scratch + 8, 2);
-+    }
-+    hlen += 4 + 2;
-+  } else if (atyp == 0x04) {  // IPv6
-+    if (got < 22) { PR_SetError(PR_IO_ERROR, 0); return -1; }
-+    if (addr) {
-+      memset(addr, 0, sizeof(*addr));
-+      addr->ipv6.family = PR_AF_INET6;
-+      memcpy(&addr->ipv6.ip, scratch + 4, 16);
-+      memcpy(&addr->ipv6.port, scratch + 20, 2);
-+    }
-+    hlen += 16 + 2;
-+  } else if (atyp == 0x03) {  // domain (rare)
-+    uint8_t dlen = scratch[4];
-+    if ((size_t)got < (size_t)5 + dlen + 2) {
-+      PR_SetError(PR_IO_ERROR, 0); return -1;
-+    }
-+    hlen += 1 + dlen + 2;
-+    if (addr) memset(addr, 0, sizeof(*addr));
-+  } else {
-+    PR_SetError(PR_IO_ERROR, 0);
-+    return -1;
-+  }
-+
-+  size_t payload = (size_t)got - hlen;
-+  if ((size_t)amount < payload) {
-+    PR_SetError(PR_BUFFER_OVERFLOW_ERROR, 0);
-+    return -1;
-+  }
-+  memcpy(buf, scratch + hlen, payload);
-+  return (PRInt32)payload;
-+}
-+
-+PRInt32 PR_CALLBACK SocksUdpRecv(PRFileDesc* fd, void* buf, PRInt32 amount,
-+                                 PRIntn flags, PRIntervalTime timeout) {
-+  return SocksUdpRecvFrom(fd, buf, amount, flags, nullptr, timeout);
-+}
-+
-+void EnsureMethods() {
-+  if (gMethodsInitialized) return;
-+  gIdentity = PR_GetUniqueIdentity("SOCKS UDP layer");
-+  gMethods = *PR_GetDefaultIOMethods();
-+  gMethods.close = SocksUdpClose;
-+  gMethods.send = SocksUdpSend;
-+  gMethods.recv = SocksUdpRecv;
-+  gMethods.sendto = SocksUdpSendTo;
-+  gMethods.recvfrom = SocksUdpRecvFrom;
-+  gMethodsInitialized = true;
++nsresult ResolveWith(TestHandler* aHandler, const nsACString& aSpec,
++                     nsACString& aResult) {
++  nsCOMPtr<nsIURI> uri;
++  nsresult rv = aHandler->NewURI(aSpec, nullptr, nullptr, getter_AddRefs(uri));
++  NS_ENSURE_SUCCESS(rv, rv);
++  return aHandler->ResolveURI(uri, aResult);
 +}
 +
 +}  // namespace
 +
-+// Process-wide cache: once we've failed to UDP_ASSOCIATE with a proxy, skip
-+// further attempts (they would each block ~4 seconds and starve the
-+// network thread). Reset on browser restart. Negative-cache only — a
-+// single success invalidates nothing.
-+static std::atomic<bool> sProxyFailed{false};
++TEST(StealthBranding, TheDeclaredArchiveReplacesTheBrandingDirectoryAsJar)
++{
++  BrandingDirectory directory(kBuildBranding);
++  const nsCString spec = InBuild("about-wordmark.svg");
 +
-+nsresult nsSOCKSUDPIOLayerAddToSocket(PRFileDesc* aFd, const char* aProxyHost,
-+                                      int32_t aProxyPort,
-+                                      const char* aProxyUsername,
-+                                      const char* aProxyPassword) {
-+  if (sProxyFailed.load(std::memory_order_relaxed)) {
-+    return NS_ERROR_NOT_AVAILABLE;
-+  }
-+  EnsureMethods();
++  // Engine off: the build's own URI.
++  nsAutoCString off(spec);
++  EXPECT_EQ(NS_OK, StealthBrandingRedirect(off));
++  EXPECT_TRUE(off.Equals(spec)) << off.get();
 +
-+  // Resolve proxy host (via PR_AF_INET only for now — extending to v6 is
-+  // straightforward but most SOCKS endpoints we hit are v4).
-+  PRNetAddr proxyAddr;
-+  PRStatus rv;
-+  PRHostEnt host;
-+  char buf[PR_NETDB_BUF_SIZE];
-+  rv = PR_GetHostByName(aProxyHost, buf, sizeof(buf), &host);
-+  if (rv != PR_SUCCESS) {
-+    LOGE(("PR_GetHostByName(%s) failed: %d", aProxyHost, PR_GetError()));
-+    return NS_ERROR_UNKNOWN_HOST;
-+  }
-+  if (PR_EnumerateHostEnt(0, &host, (PRUint16)aProxyPort, &proxyAddr) <= 0) {
-+    LOGE(("PR_EnumerateHostEnt: empty"));
-+    return NS_ERROR_UNKNOWN_HOST;
-+  }
-+
-+  // Open TCP control connection.
-+  PRFileDesc* tcp = PR_OpenTCPSocket(proxyAddr.raw.family);
-+  if (!tcp) {
-+    LOGE(("PR_OpenTCPSocket failed"));
-+    return NS_ERROR_OUT_OF_MEMORY;
-+  }
-+  if (PR_Connect(tcp, &proxyAddr, PR_SecondsToInterval(4)) != PR_SUCCESS) {
-+    LOGE(("TCP connect to proxy failed: %d", PR_GetError()));
-+    PR_Close(tcp);
-+    sProxyFailed.store(true, std::memory_order_relaxed);
-+    return NS_ERROR_CONNECTION_REFUSED;
-+  }
-+  LOG(("TCP control connected to %s:%d", aProxyHost, aProxyPort));
-+
-+  PRNetAddr relay;
-+  if (!SocksHandshake(tcp, aProxyUsername, aProxyPassword, &relay)) {
-+    PR_Close(tcp);
-+    sProxyFailed.store(true, std::memory_order_relaxed);
-+    return NS_ERROR_FAILURE;
-+  }
-+
-+  auto* info = new SocksUdpInfo();
-+  info->mTcpControl = tcp;
-+  info->mRelayAddr = relay;
-+  info->mAssociated = true;
-+
-+  PRFileDesc* layer = PR_CreateIOLayerStub(gIdentity, &gMethods);
-+  if (!layer) {
-+    PR_Close(tcp);
-+    delete info;
-+    return NS_ERROR_OUT_OF_MEMORY;
-+  }
-+  layer->secret = reinterpret_cast<PRFilePrivate*>(info);
-+
-+  if (PR_PushIOLayer(aFd, PR_GetLayersIdentity(aFd), layer) != PR_SUCCESS) {
-+    LOGE(("PR_PushIOLayer failed"));
-+    PR_Close(tcp);
-+    delete info;
-+    PR_Free(layer);
-+    return NS_ERROR_FAILURE;
-+  }
-+
-+  LOG(("SOCKS5 UDP layer pushed onto fd"));
-+  return NS_OK;
++  // Engine on: the declared archive, as jar:, whatever the build has.
++  EngineOn on;
++  nsAutoCString declared(spec);
++  EXPECT_EQ(NS_OK, StealthBrandingRedirect(declared));
++  EXPECT_TRUE(declared.Equals(InJar("about-wordmark.svg"))) << declared.get();
 +}
 +
-+}  // namespace net
-+}  // namespace mozilla
-diff --git a/netwerk/socket/nsSOCKSUDPIOLayer.h b/netwerk/socket/nsSOCKSUDPIOLayer.h
++TEST(StealthBranding, AUriOutsideTheBrandingDirectoryIsUntouched)
++{
++  BrandingDirectory directory(kBuildBranding);
++  EngineOn on;
++  for (const char* other :
++       {"file:///stealth-gtest/build/other/content/a.png",
++        "file:///stealth-gtest/build/branding/a.png",
++        "jar:file:///stealth-gtest/omni.ja!/chrome/a.png",
++        "https://example.com/branding/content/a.png"}) {
++    nsAutoCString spec(other);
++    EXPECT_EQ(NS_OK, StealthBrandingRedirect(spec)) << other;
++    EXPECT_TRUE(spec.EqualsASCII(other)) << spec.get();
++  }
++}
++
++TEST(StealthBranding, AMalformedDeclarationIsNotADeclaration)
++{
++  EXPECT_TRUE(StealthBrandingIsDeclaredArchive(kDeclaredArchive));
++  EXPECT_FALSE(StealthBrandingIsDeclaredArchive(""_ns));
++  EXPECT_FALSE(
++      StealthBrandingIsDeclaredArchive("file:///stealth-gtest/dir/"_ns));
++  EXPECT_FALSE(
++      StealthBrandingIsDeclaredArchive("https://example.com/a.zip"_ns));
++  EXPECT_FALSE(StealthBrandingIsDeclaredArchive("file:///a\\b.zip"_ns));
++  EXPECT_FALSE(StealthBrandingIsDeclaredArchive("file:///a!/b.zip"_ns));
++}
++
++TEST(StealthBranding, ThePackageRegistrationKeepsOnlyBrandingWithADirectory)
++{
++  BrandingDirectory directory(kBuildBranding);
++  EngineOn on;
++  nsCOMPtr<nsIURI> other;
++  ASSERT_EQ(NS_OK, NS_NewURI(getter_AddRefs(other),
++                             "file:///stealth-gtest/other/"_ns));
++  // Another package, and a package with no content directory in this process
++  // (a content process has none for some packages): both leave the branding
++  // directory as it was.
++  StealthBrandingRegisterPackage("global"_ns, other);
++  StealthBrandingRegisterPackage("branding"_ns, nullptr);
++  nsAutoCString spec(InBuild("icon.png"));
++  EXPECT_EQ(NS_OK, StealthBrandingRedirect(spec));
++  EXPECT_TRUE(spec.Equals(InJar("icon.png"))) << spec.get();
++  nsAutoCString stays("file:///stealth-gtest/other/icon.png");
++  EXPECT_EQ(NS_OK, StealthBrandingRedirect(stays));
++  EXPECT_TRUE(stays.EqualsLiteral("file:///stealth-gtest/other/icon.png"));
++}
++
++TEST(StealthBranding, TheChromeRegistryWrapKeepsOrRebuildsTheResolvedUri)
++{
++  BrandingDirectory directory(kBuildBranding);
++  nsCOMPtr<nsIURI> resolved;
++  ASSERT_EQ(NS_OK,
++            NS_NewURI(getter_AddRefs(resolved), InBuild("icon.png")));
++  nsIURI* before = resolved;
++
++  // Engine off: the very object the stock call resolved, with no second parse.
++  nsIURI* out = resolved.forget().take();
++  EXPECT_EQ(NS_OK, StealthBrandingChromeURL(NS_OK, &out));
++  EXPECT_EQ(before, out);
++  NS_RELEASE(out);
++
++  {
++    // Engine on: a URI built from the declared jar.
++    EngineOn on;
++    ASSERT_EQ(NS_OK,
++              NS_NewURI(getter_AddRefs(resolved), InBuild("icon.png")));
++    out = resolved.forget().take();
++    EXPECT_EQ(NS_OK, StealthBrandingChromeURL(NS_OK, &out));
++    ASSERT_TRUE(out);
++    nsAutoCString spec;
++    EXPECT_EQ(NS_OK, out->GetSpec(spec));
++    EXPECT_TRUE(spec.Equals(InJar("icon.png"))) << spec.get();
++    NS_RELEASE(out);
++
++    // A failed resolution is returned as it is, and nothing is written.
++    out = nullptr;
++    EXPECT_EQ(NS_ERROR_FILE_NOT_FOUND,
++              StealthBrandingChromeURL(NS_ERROR_FILE_NOT_FOUND, &out));
++    EXPECT_FALSE(out);
++  }
++}
++
++TEST(StealthBranding, TheResourceWayAndTheChromeWayGiveTheSameJar)
++{
++  BrandingDirectory directory(kBuildBranding);
++  RefPtr<TestHandler> handler = new TestHandler();
++  nsCOMPtr<nsIURI> base;
++  ASSERT_EQ(NS_OK, NS_NewURI(getter_AddRefs(base), kBuildBranding));
++  ASSERT_EQ(NS_OK, handler->SetSubstitution("branding"_ns, base));
++
++  // Engine off: the build's own directory.
++  nsAutoCString stock;
++  ASSERT_EQ(NS_OK,
++            ResolveWith(handler, "stealthtest://branding/icon.png"_ns, stock));
++  EXPECT_TRUE(stock.Equals(InBuild("icon.png"))) << stock.get();
++
++  EngineOn on;
++  nsAutoCString viaResource;
++  ASSERT_EQ(NS_OK, ResolveWith(handler, "stealthtest://branding/icon.png"_ns,
++                               viaResource));
++  EXPECT_TRUE(viaResource.Equals(InJar("icon.png"))) << viaResource.get();
++
++  // The chrome way ends in the same place by construction.
++  nsCOMPtr<nsIURI> resolved;
++  ASSERT_EQ(NS_OK, NS_NewURI(getter_AddRefs(resolved), stock));
++  nsIURI* out = resolved.forget().take();
++  ASSERT_EQ(NS_OK, StealthBrandingChromeURL(NS_OK, &out));
++  nsAutoCString viaChrome;
++  ASSERT_EQ(NS_OK, out->GetSpec(viaChrome));
++  NS_RELEASE(out);
++  EXPECT_TRUE(viaChrome.Equals(viaResource)) << viaChrome.get();
++}
++
++TEST(StealthBranding, TheSpecialCasesRoadIsRedirectedToo)
++{
++  BrandingDirectory directory(kBuildBranding);
++  RefPtr<TestHandler> handler = new TestHandler();
++
++  nsAutoCString stock;
++  ASSERT_EQ(NS_OK,
++            ResolveWith(handler, "stealthtest://special/anything"_ns, stock));
++  EXPECT_TRUE(stock.Equals(InBuild("special.png"))) << stock.get();
++
++  EngineOn on;
++  nsAutoCString declared;
++  ASSERT_EQ(NS_OK,
++            ResolveWith(handler, "stealthtest://special/anything"_ns, declared));
++  EXPECT_TRUE(declared.Equals(InJar("special.png"))) << declared.get();
++}
++
++TEST(StealthBranding, AFailedResolutionIsReturnedAsItIs)
++{
++  BrandingDirectory directory(kBuildBranding);
++  RefPtr<TestHandler> handler = new TestHandler();
++  EngineOn on;
++  nsAutoCString result;
++  // No such root: Mozilla's own failure, not the redirect's.
++  const nsresult rv =
++      ResolveWith(handler, "stealthtest://nosuchroot/a.png"_ns, result);
++  EXPECT_TRUE(NS_FAILED(rv));
++  EXPECT_NE(NS_ERROR_FILE_NOT_FOUND, rv);
++}
++
++}  // namespace mozilla::net
+diff --git a/netwerk/protocol/res/gtest/moz.build b/netwerk/protocol/res/gtest/moz.build
 new file mode 100644
-index 0000000..2997c46
+index 000000000000..dab577d4cce3
 --- /dev/null
-+++ b/netwerk/socket/nsSOCKSUDPIOLayer.h
-@@ -0,0 +1,59 @@
-+/* -*- Mode: C++; tab-width: 2; indent-tabs-mode: nil; c-basic-offset: 2 -*-
-+ *
-+ * This Source Code Form is subject to the terms of the Mozilla Public
++++ b/netwerk/protocol/res/gtest/moz.build
+@@ -0,0 +1,13 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++UNIFIED_SOURCES += ["TestStealthBranding.cpp"]
++
++include("/ipc/chromium/chromium-config.mozbuild")
++
++FINAL_LIBRARY = "xul-gtest"
++
++LOCAL_INCLUDES += [
++    "/netwerk/base",
++]
+diff --git a/netwerk/protocol/res/moz.build b/netwerk/protocol/res/moz.build
+index 99ded3530e15..848750b559fc 100644
+--- a/netwerk/protocol/res/moz.build
++++ b/netwerk/protocol/res/moz.build
+@@ -19,6 +19,7 @@ EXPORTS.mozilla.net += [
+     "SubstitutingProtocolHandler.h",
+     "SubstitutingURL.h",
+ ]
++EXPORTS.mozilla.net += ["StealthBranding.h"]  # STEALTH-HOOK(fingerprint/js-surface/branding)
+ 
+ EXPORTS += [
+     "nsResProtocolHandler.h",
+@@ -33,6 +34,9 @@ UNIFIED_SOURCES += [
+     "RemoteStreamGetter.cpp",
+     "SubstitutingProtocolHandler.cpp",
+ ]
++UNIFIED_SOURCES += ["StealthBranding.cpp"]  # STEALTH-HOOK(fingerprint/js-surface/branding)
++
++TEST_DIRS += ["gtest"]  # STEALTH-HOOK(fingerprint/js-surface/branding)
+ 
+ include("/ipc/chromium/chromium-config.mozbuild")
+ 
+diff --git a/netwerk/socket/nsSOCKSIOLayer.cpp b/netwerk/socket/nsSOCKSIOLayer.cpp
+index e169d1e4ffdb..0f2c7a07cf97 100644
+--- a/netwerk/socket/nsSOCKSIOLayer.cpp
++++ b/netwerk/socket/nsSOCKSIOLayer.cpp
+@@ -22,6 +22,7 @@
+ #include "nspr.h"
+ #include "private/pprio.h"
+ 
++#include "StealthIPv6Literal.h"  // STEALTH-HOOK(network/ipv6-literal)
+ using mozilla::LogLevel;
+ using namespace mozilla::net;
+ 
+@@ -518,7 +519,7 @@ PRStatus nsSOCKSSocketInfo::ConnectToProxy(PRFileDesc* fd) {
+     PRNetAddr prProxy;
+     NetAddrToPRNetAddr(&proxy, &prProxy);
+     mProxyConnectAttempted = true;
+-    status = fd->lower->methods->connect(fd->lower, &prProxy, mTimeout);
++    status = StealthHopConnect(this, fd->lower->methods->connect)(fd->lower, &prProxy, mTimeout);  // STEALTH-HOOK(network/ipv6-literal)
+     if (status != PR_SUCCESS) {
+       PRErrorCode c = PR_GetError();
+ 
+diff --git a/netwerk/test/gtest/TestStealthIPv6Literal.cpp b/netwerk/test/gtest/TestStealthIPv6Literal.cpp
+new file mode 100644
+index 000000000000..9cf8f2292187
+--- /dev/null
++++ b/netwerk/test/gtest/TestStealthIPv6Literal.cpp
+@@ -0,0 +1,228 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 +
-+/*
-+ * SOCKS5 UDP IO Layer (Stealthfox 2026-04-28)
-+ *
-+ * Wraps an NSPR UDP socket so that all sendto() / recvfrom() calls go
-+ * through a SOCKS5 proxy via the UDP ASSOCIATE command (RFC 1928 §6).
-+ *
-+ * Wire layout:
-+ *   1. TCP control connection to proxy:
-+ *        Greeting [VER=5, NMETHODS, METHODS] -> [VER=5, METHOD]
-+ *        (if METHOD=0x02 user/pass) -> auth subnegotiation
-+ *        UDP ASSOCIATE [VER=5, CMD=3, RSV=0, ATYP, ADDR, PORT]
-+ *          -> [VER=5, REP, RSV=0, ATYP, BND.ADDR, BND.PORT]
-+ *      The TCP connection MUST stay open for the lifetime of the UDP
-+ *      relay; the proxy tears down the relay if TCP closes.
-+ *   2. UDP datagrams to BND.ADDR:BND.PORT, each prefixed with:
-+ *        [RSV(2)=0, FRAG(1)=0, ATYP(1), DST.ADDR, DST.PORT, DATA]
-+ *      Replies arrive at the same UDP port we send from, with the same
-+ *      header layout (DST = the source server).
-+ *
-+ * Exposed API: push the layer onto an NSPR UDP fd via
-+ * nsSOCKSUDPIOLayerAddToSocket(...).
-+ */
++// With IPv6 declared off, a literal IPv6 destination fails the way connect()
++// fails on a Windows machine with the IPv6 stack and no IPv6 route. The table
++// is the predicate's: which NSPR error (0 = connect as usual) each address gets.
++// The suite is StealthDeclaredNetwork, which the candidate's gtest filter runs.
 +
-+#ifndef nsSOCKSUDPIOLayer_h__
-+#define nsSOCKSUDPIOLayer_h__
-+
++#include "../../base/StealthIPv6Literal.h"
++#include "gtest/gtest.h"
++#include "mozilla/Preferences.h"
++#include "mozilla/net/DNS.h"
++#include "nsString.h"
++#include "prerr.h"
 +#include "prio.h"
-+#include "nscore.h"
++#include "prnetdb.h"
 +
-+namespace mozilla {
-+namespace net {
++using namespace mozilla::net;
 +
-+/*
-+ * Push the SOCKS5 UDP layer onto `aFd`. The layer immediately opens a TCP
-+ * control connection to `aProxyHost:aProxyPort`, performs greeting+auth+
-+ * UDP_ASSOCIATE, and rewrites all subsequent sendto() / recvfrom() calls.
-+ *
-+ * `aProxyUsername` / `aProxyPassword` may be empty for no-auth proxies;
-+ * if non-empty, the layer offers method 0x02 (user/pass) to the proxy.
-+ *
-+ * Returns NS_OK on success. On failure, the caller's UDP fd is left
-+ * untouched (still usable for direct UDP).
-+ */
-+nsresult nsSOCKSUDPIOLayerAddToSocket(PRFileDesc* aFd,
-+                                      const char* aProxyHost,
-+                                      int32_t aProxyPort,
-+                                      const char* aProxyUsername,
-+                                      const char* aProxyPassword);
++namespace {
 +
-+}  // namespace net
-+}  // namespace mozilla
++struct Row {
++  const char* text;
++  PRErrorCode ifDisabled;
++};
 +
-+#endif /* nsSOCKSUDPIOLayer_h__ */
-diff --git a/netwerk/test/browser/browser_accept_language_override.js b/netwerk/test/browser/browser_accept_language_override.js
-index 68acd49..58ee6fe 100644
---- a/netwerk/test/browser/browser_accept_language_override.js
-+++ b/netwerk/test/browser/browser_accept_language_override.js
-@@ -134,6 +134,42 @@ add_task(async function test_set_language_override_in_different_contexts() {
-   BrowserTestUtils.removeTab(tab2);
- });
++// What connect() does on Windows for each class, IPv6 declared off:
++//  - a global, unique-local or documentation address has no route:
++//    WSAENETUNREACH, PR_NETWORK_UNREACHABLE_ERROR;
++//  - the unspecified address and a multicast address are WSAEADDRNOTAVAIL,
++//    PR_ADDRESS_NOT_AVAILABLE_ERROR;
++//  - ::1 connects, and a link-local address is left to the OS (it needs an
++//    interface; the answer is the OS's own).
++const Row kRows[] = {
++    {"2001:db8::1", PR_NETWORK_UNREACHABLE_ERROR},
++    {"2606:4700:4700::1111", PR_NETWORK_UNREACHABLE_ERROR},
++    {"2a00:1450:4002::68", PR_NETWORK_UNREACHABLE_ERROR},
++    {"fc00::1", PR_NETWORK_UNREACHABLE_ERROR},
++    {"fd12:3456:789a::1", PR_NETWORK_UNREACHABLE_ERROR},
++    {"fec0::1", PR_NETWORK_UNREACHABLE_ERROR},
++    {"64:ff9b::808:808", PR_NETWORK_UNREACHABLE_ERROR},
++    {"::1", 0},
++    {"fe80::1", 0},
++    {"febf::1", 0},
++    {"ff02::1", PR_ADDRESS_NOT_AVAILABLE_ERROR},
++    {"ff05::1:3", PR_ADDRESS_NOT_AVAILABLE_ERROR},
++    {"::", PR_ADDRESS_NOT_AVAILABLE_ERROR},
++    // IPv4-mapped is no route question: StealthConnectError judges it (below).
++    {"::ffff:192.0.2.4", 0},
++    {"::ffff:127.0.0.1", 0},
++    // Not in ::ffff:0:0/96 (the translated and the compatible forms): plain
++    // IPv6 addresses, so the route rule applies to them.
++    {"::ffff:0:192.0.2.4", PR_NETWORK_UNREACHABLE_ERROR},
++    {"::192.0.2.4", PR_NETWORK_UNREACHABLE_ERROR},
++    // IPv4 is not this predicate's.
++    {"192.0.2.4", 0},
++    {"127.0.0.1", 0},
++    {"0.0.0.0", 0},
++    {"192.168.1.1", 0},
++};
++
++// A direct connection to an IPv4-mapped literal (::ffff:0:0/96): on Windows a
++// Firefox-style socket (IPV6_V6ONLY on) fails it with WSAEADDRNOTAVAIL,
++// PR_ADDRESS_NOT_AVAILABLE_ERROR, whatever IPv6 is declared; on every OS now.
++const char* const kMapped[] = {"::ffff:192.0.2.4", "::ffff:127.0.0.1",
++                               "::ffff:0.0.0.0", "::ffff:192.168.1.1",
++                               "::ffff:102:304"};
++
++NetAddr Parse(const char* aText) {
++  NetAddr addr;
++  EXPECT_TRUE(NS_SUCCEEDED(addr.InitFromString(nsDependentCString(aText), 443)))
++      << aText;
++  return addr;
++}
++
++// The declaration the engine derives, restored as it was.
++struct DisableIPv6Pref {
++  static constexpr const char* kName = "network.dns.disableIPv6";
++  bool mHadUser = mozilla::Preferences::HasUserValue(kName);
++  bool mUser = mozilla::Preferences::GetBool(kName, false,
++                                             mozilla::PrefValueKind::User);
++  ~DisableIPv6Pref() {
++    if (mHadUser) {
++      mozilla::Preferences::SetBool(kName, mUser);
++    } else {
++      mozilla::Preferences::ClearUser(kName);
++    }
++  }
++};
++
++}  // namespace
++
++TEST(StealthDeclaredNetwork, AnIPv6LiteralFailsLikeAHostWithNoIPv6Route)
++{
++  for (const Row& row : kRows) {
++    EXPECT_EQ(StealthIPv6ConnectError(Parse(row.text), true), row.ifDisabled)
++        << row.text;
++  }
++}
++
++TEST(StealthDeclaredNetwork, NothingIsBlockedWhileIPv6IsDeclared)
++{
++  for (const Row& row : kRows) {
++    EXPECT_EQ(StealthIPv6ConnectError(Parse(row.text), false), 0) << row.text;
++  }
++}
++
++TEST(StealthDeclaredNetwork, AnAddressThatIsNotIPv6OrIPIsLeftAlone)
++{
++  NetAddr empty;
++  EXPECT_EQ(StealthIPv6ConnectError(empty, true), 0);
++  NetAddr local;
++  local.raw.family = AF_LOCAL;
++  EXPECT_EQ(StealthIPv6ConnectError(local, true), 0);
++}
++
++TEST(StealthDeclaredNetwork, TheConnectFailsWithTheRealErrorAndSendsNothing)
++{
++  DisableIPv6Pref restore;
++  ASSERT_TRUE(NS_SUCCEEDED(
++      mozilla::Preferences::SetBool("network.dns.disableIPv6", true)));
++  NetAddr addr = Parse("2001:db8::1");
++  PRNetAddr prAddr;
++  NetAddrToPRNetAddr(&addr, &prAddr);
++  PRFileDesc* fd = PR_OpenTCPSocket(PR_AF_INET6);
++  ASSERT_TRUE(fd);
++  PR_SetError(0, 0);
++  // Refused before the system is asked: the socket is never connected, so no
++  // SYN leaves for the documentation prefix. (The exemption of a destination
++  // behind a proxy would be a real connect(): the source test guards it.)
++  EXPECT_EQ(StealthConnect(fd, addr, StealthConnectTarget::kDirect, &prAddr,
++                           PR_INTERVAL_NO_WAIT),
++            PR_FAILURE);
++  EXPECT_EQ(PR_GetError(), PR_NETWORK_UNREACHABLE_ERROR);
++  PR_Close(fd);
++}
++
++TEST(StealthDeclaredNetwork, AnIPv4MappedLiteralFailsLikeWindowsWhateverTheDeclaration)
++{
++  for (const char* text : kMapped) {
++    NetAddr addr = Parse(text);
++    ASSERT_EQ(addr.raw.family, AF_INET6) << text;
++    // IPv6 declared off, and declared on: the same error.
++    EXPECT_EQ(StealthConnectError(addr, StealthConnectTarget::kDirect, true),
++              PR_ADDRESS_NOT_AVAILABLE_ERROR)
++        << text;
++    EXPECT_EQ(StealthConnectError(addr, StealthConnectTarget::kDirect, false),
++              PR_ADDRESS_NOT_AVAILABLE_ERROR)
++        << text;
++  }
++  // Outside ::ffff:0:0/96 the mapped rule does not apply: with IPv6 declared on
++  // nothing is refused, with it off the route rule answers (unreachable, not
++  // "not available").
++  for (const char* text : {"::ffff:0:192.0.2.4", "::192.0.2.4"}) {
++    NetAddr addr = Parse(text);
++    EXPECT_EQ(StealthConnectError(addr, StealthConnectTarget::kDirect, false),
++              0)
++        << text;
++    EXPECT_EQ(StealthConnectError(addr, StealthConnectTarget::kDirect, true),
++              PR_NETWORK_UNREACHABLE_ERROR)
++        << text;
++  }
++  // The route rule is unchanged for every other row, direct.
++  for (const Row& row : kRows) {
++    NetAddr addr = Parse(row.text);
++    bool mapped = addr.raw.family == AF_INET6 && addr.IsIPAddrV4Mapped();
++    EXPECT_EQ(StealthConnectError(addr, StealthConnectTarget::kDirect, true),
++              mapped ? PR_ADDRESS_NOT_AVAILABLE_ERROR : row.ifDisabled)
++        << row.text;
++    EXPECT_EQ(StealthConnectError(addr, StealthConnectTarget::kDirect, false),
++              mapped ? PR_ADDRESS_NOT_AVAILABLE_ERROR : 0)
++        << row.text;
++  }
++}
++
++TEST(StealthDeclaredNetwork, AnIPv4MappedAddressIsLeftAloneBehindAProxyAndOnTheProxyHop)
++{
++  for (const char* text : kMapped) {
++    NetAddr addr = Parse(text);
++    // The destination of a SOCKS connection travels to the proxy.
++    EXPECT_EQ(
++        StealthConnectError(addr, StealthConnectTarget::kBehindSocksProxy, true),
++        0)
++        << text;
++    EXPECT_EQ(StealthConnectError(addr, StealthConnectTarget::kBehindSocksProxy,
++                                  false),
++              0)
++        << text;
++    // The mapped address the SOCKS layer builds for its own IPv4 proxy.
++    EXPECT_EQ(StealthConnectError(addr, StealthConnectTarget::kSocksProxyHop, true),
++              0)
++        << text;
++    EXPECT_EQ(
++        StealthConnectError(addr, StealthConnectTarget::kSocksProxyHop, false), 0)
++        << text;
++  }
++  // The proxy hop keeps the IPv6 route rule; behind a proxy neither rule applies.
++  NetAddr global = Parse("2001:db8::1");
++  EXPECT_EQ(StealthConnectError(global, StealthConnectTarget::kSocksProxyHop, true),
++            PR_NETWORK_UNREACHABLE_ERROR);
++  EXPECT_EQ(
++      StealthConnectError(global, StealthConnectTarget::kBehindSocksProxy, true),
++      0);
++  // IPv4 is never judged.
++  NetAddr v4 = Parse("192.0.2.4");
++  EXPECT_EQ(StealthConnectError(v4, StealthConnectTarget::kDirect, true), 0);
++  EXPECT_EQ(StealthConnectError(v4, StealthConnectTarget::kDirect, false), 0);
++}
++
++TEST(StealthDeclaredNetwork, ADirectConnectToAMappedLiteralFailsAndSendsNothing)
++{
++  DisableIPv6Pref restore;
++  // IPv6 not declared off: the mapped literal is refused all the same.
++  ASSERT_TRUE(NS_SUCCEEDED(
++      mozilla::Preferences::SetBool("network.dns.disableIPv6", false)));
++  NetAddr addr = Parse("::ffff:127.0.0.1");
++  PRNetAddr prAddr;
++  NetAddrToPRNetAddr(&addr, &prAddr);
++  PRFileDesc* fd = PR_OpenTCPSocket(PR_AF_INET6);
++  ASSERT_TRUE(fd);
++  PR_SetError(0, 0);
++  EXPECT_EQ(StealthConnect(fd, addr, StealthConnectTarget::kDirect, &prAddr,
++                           PR_INTERVAL_NO_WAIT),
++            PR_FAILURE);
++  EXPECT_EQ(PR_GetError(), PR_ADDRESS_NOT_AVAILABLE_ERROR);
++  PR_Close(fd);
++}
+diff --git a/netwerk/test/gtest/moz.build b/netwerk/test/gtest/moz.build
+index 1cf158e7e523..4f5cbd613d5c 100644
+--- a/netwerk/test/gtest/moz.build
++++ b/netwerk/test/gtest/moz.build
+@@ -66,6 +66,7 @@ SOURCES += [
+     "TestHttpAtom.cpp",
+     "TestSOCKSProxyLookup.cpp",
+ ]
++include("stealth.build")  # STEALTH-HOOK(network/socks)
  
-+// STEALTHFOX: the override can carry a language list (juggler.locale.override
-+// seeds it with the same list as intl.accept_languages). It must go out the
-+// way Firefox sends that list from intl.accept_languages, q-values included,
-+// not as the raw list.
-+add_task(async function test_language_override_list_is_prepared() {
-+  const list = "it-IT, it, en-US, en";
-+  const tab = BrowserTestUtils.addTab(gBrowser, PAGE_URL);
-+  const browser = gBrowser.getBrowserForTab(tab);
-+  await BrowserTestUtils.browserLoaded(browser);
+ if CONFIG["OS_TARGET"] == "WINNT":
+     UNIFIED_SOURCES += [
+diff --git a/netwerk/test/gtest/stealth.build b/netwerk/test/gtest/stealth.build
+new file mode 100644
+index 000000000000..6b15f53b984f
+--- /dev/null
++++ b/netwerk/test/gtest/stealth.build
+@@ -0,0 +1,12 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
 +
-+  info("The header Firefox sends for the list as intl.accept_languages");
-+  await SpecialPowers.pushPrefEnv({ set: [["intl.accept_languages", list]] });
-+  const fromPref = await getAcceptLanguageHeader(browser);
-+  await SpecialPowers.popPrefEnv();
-+  is(
-+    fromPref,
-+    "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
-+    "intl.accept_languages is prepared with q-values"
-+  );
++# The gtests of the engine's own network code: the SOCKS5 UDP layer and its pool, the DoH context, the session resolver and
++# the IPv6 literal rule. One line in moz.build includes this file, so the tests of the network line are listed here and
++# not one line each in Mozilla's file.
 +
-+  info("The same list as a language override");
-+  browser.browsingContext.languageOverride = list;
-+  is(
-+    await getAcceptLanguageHeader(browser),
-+    fromPref,
-+    '"Accept-Language" from an override list is what the pref would send'
-+  );
-+  const languages = await SpecialPowers.spawn(browser, [], () =>
-+    content.navigator.languages.join("|")
-+  );
-+  is(languages, "it-IT|it|en-US|en", "navigator.languages is the list");
-+
-+  browser.browsingContext.languageOverride = "";
-+  BrowserTestUtils.removeTab(tab);
-+});
-+
- function getLanguageToOverride(defaultLanguage) {
-   return languages.find(lang => lang !== defaultLanguage);
- }
++SOURCES += [
++    "TestStealthIPv6Literal.cpp",
++    "TestStealthSessionResolver.cpp",
++]

@@ -1,9 +1,9 @@
 diff --git a/uriloader/exthandler/StealthDownloadIntercept.cpp b/uriloader/exthandler/StealthDownloadIntercept.cpp
 new file mode 100644
-index 0000000..2077bc3
+index 000000000000..6e3a0f53dbac
 --- /dev/null
 +++ b/uriloader/exthandler/StealthDownloadIntercept.cpp
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,133 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -20,6 +20,16 @@ index 0000000..2077bc3
 +#include "nsILoadInfo.h"
 +#include "nsIURI.h"
 +#include "nsNetCID.h"
++
++// Install or replace the Juggler-side download interceptor (called from
++// juggler/TargetRegistry.js at startup). It is only stored here: Start asks it
++// on each download and Complete tells it when the download ended. Declared by
++// nsIExternalHelperAppService.setDownloadInterceptor.
++NS_IMETHODIMP nsExternalHelperAppService::SetDownloadInterceptor(
++    nsIDownloadInterceptor* interceptor) {
++  mInterceptor = interceptor;
++  return NS_OK;
++}
 +
 +// Same saver setup as nsExternalAppHandler::SetUpTempFile, but the target is
 +// the file the interceptor chose and it is final: no ".part", no rename.
@@ -129,10 +139,10 @@ index 0000000..2077bc3
 +}
 diff --git a/uriloader/exthandler/StealthDownloadIntercept.h b/uriloader/exthandler/StealthDownloadIntercept.h
 new file mode 100644
-index 0000000..60d6bfd
+index 000000000000..5bdbaba57fff
 --- /dev/null
 +++ b/uriloader/exthandler/StealthDownloadIntercept.h
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,50 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -150,13 +160,19 @@ index 0000000..60d6bfd
 + * interceptor (nsIDownloadInterceptor, installed with
 + * nsIExternalHelperAppService.setDownloadInterceptor) take over a download.
 + * Parent process, main thread only. Friend of nsExternalAppHandler, which
-+ * only calls Start and Complete.
++ * only calls Start and Complete, and of nsExternalHelperAppService, whose
++ * mInterceptor field (set by setDownloadInterceptor, defined in
++ * StealthDownloadIntercept.cpp) holds the interceptor: when it is set, Start
++ * asks it to redirect each download into the automation's downloads folder.
 + */
 +class StealthDownloadIntercept final {
 + public:
 +  /**
-+   * Called from nsExternalAppHandler::OnStartRequest, where it would set up
-+   * its own temp file. Asks the interceptor about this download. Returns true
++   * Called from nsExternalAppHandler::OnStartRequest, after the child process
++   * has returned and before it would set up its own temp file (mSourceUrl and
++   * mBrowsingContext are set by then, and the early returns for spam, a
++   * forbidden download and the content process have been taken): the
++   * interceptor may own the download. Asks the interceptor about this download. Returns true
 +   * when the interceptor took it: the data goes to the file it chose (or the
 +   * download is canceled when it chose none) and the caller must return
 +   * NS_OK, skipping the transfer, the dialogs and the downloads UI. Returns
@@ -179,7 +195,7 @@ index 0000000..60d6bfd
 +#endif  // StealthDownloadIntercept_h_
 diff --git a/uriloader/exthandler/StealthDownloadInterceptor.idl b/uriloader/exthandler/StealthDownloadInterceptor.idl
 new file mode 100644
-index 0000000..ef67b2f
+index 000000000000..ef67b2fad276
 --- /dev/null
 +++ b/uriloader/exthandler/StealthDownloadInterceptor.idl
 @@ -0,0 +1,33 @@
@@ -217,7 +233,7 @@ index 0000000..ef67b2f
 +  void onDownloadComplete(in nsIHelperAppLauncher aHandler, in ACString aErrorName);
 +};
 diff --git a/uriloader/exthandler/moz.build b/uriloader/exthandler/moz.build
-index 9a40d20..65750f5 100644
+index 9a40d2013875..65750f5ffdf4 100644
 --- a/uriloader/exthandler/moz.build
 +++ b/uriloader/exthandler/moz.build
 @@ -18,6 +18,7 @@ XPIDL_SOURCES += [
@@ -237,42 +253,28 @@ index 9a40d20..65750f5 100644
  if CONFIG["MOZ_BUILD_APP"] == "browser":
      DEFINES["MOZ_BUILD_APP_IS_BROWSER"] = True
 diff --git a/uriloader/exthandler/nsExternalHelperAppService.cpp b/uriloader/exthandler/nsExternalHelperAppService.cpp
-index ccebdcc..6777f60 100644
+index bef884729869..0bb56b42b82b 100644
 --- a/uriloader/exthandler/nsExternalHelperAppService.cpp
 +++ b/uriloader/exthandler/nsExternalHelperAppService.cpp
-@@ -118,6 +118,7 @@
- #include "mozilla/ClearOnShutdown.h"
+@@ -119,6 +119,8 @@
  #include "mozilla/Preferences.h"
  #include "mozilla/ipc/URIUtils.h"
-+#include "StealthDownloadIntercept.h"  // STEALTH-HOOK(automation/downloads)
  
++#include "StealthDownloadIntercept.h"  // STEALTH-HOOK(automation/downloads)
++
  using namespace mozilla;
  using namespace mozilla::ipc;
-@@ -392,6 +393,13 @@ NS_IMETHODIMP nsExternalHelperAppService::GetPreferredDownloadsDirectory(
-   return NS_OK;
- }
- 
-+// STEALTH-HOOK(automation/downloads)
-+NS_IMETHODIMP nsExternalHelperAppService::SetDownloadInterceptor(
-+    nsIDownloadInterceptor* interceptor) {
-+  mInterceptor = interceptor;
-+  return NS_OK;
-+}
-+
- /**
-  * Obtains the initial directory to save downloads to. (This may differ from the
-  * actual download directory if "browser.download.start_downloads_in_tmp_dir" is
-@@ -1753,6 +1761,9 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
+ using namespace mozilla::dom;
+@@ -1760,6 +1762,8 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
      return NS_OK;
    }
  
-+  // STEALTH-HOOK(automation/downloads): the interceptor may own the download.
-+  if (StealthDownloadIntercept::Start(this, request)) return NS_OK;
++  if (StealthDownloadIntercept::Start(this, request)) return NS_OK;  // STEALTH-HOOK(automation/downloads)
 +
    rv = SetUpTempFile(aChannel);
    if (NS_FAILED(rv)) {
      nsresult transferError = rv;
-@@ -2341,6 +2352,7 @@ nsExternalAppHandler::OnSaveComplete(nsIBackgroundFileSaver* aSaver,
+@@ -2348,6 +2352,7 @@ nsExternalAppHandler::OnSaveComplete(nsIBackgroundFileSaver* aSaver,
      NotifyTransfer(aStatus);
    }
  
@@ -280,7 +282,7 @@ index ccebdcc..6777f60 100644
    return NS_OK;
  }
  
-@@ -2837,6 +2849,7 @@ NS_IMETHODIMP nsExternalAppHandler::Cancel(nsresult aReason) {
+@@ -2843,6 +2848,7 @@ NS_IMETHODIMP nsExternalAppHandler::Cancel(nsresult aReason) {
    // observer of the listener).
    mDialogProgressListener = nullptr;
  
@@ -289,49 +291,52 @@ index ccebdcc..6777f60 100644
  }
  
 diff --git a/uriloader/exthandler/nsExternalHelperAppService.h b/uriloader/exthandler/nsExternalHelperAppService.h
-index 477afd0..132b2bc 100644
+index 4da2bc3a1164..72c67c6a8a71 100644
 --- a/uriloader/exthandler/nsExternalHelperAppService.h
 +++ b/uriloader/exthandler/nsExternalHelperAppService.h
-@@ -302,6 +302,12 @@ class nsExternalHelperAppService : public nsIExternalHelperAppService,
-       mozilla::dom::BrowsingContext* aContentContext, bool aForceSave,
-       nsIInterfaceRequestor* aWindowContext,
-       nsIStreamListener** aStreamListener);
-+
-+  // Stealthfox: our automation's download interceptor (set via
-+  // setDownloadInterceptor). When non-null, StealthDownloadIntercept::Start
-+  // asks it to redirect each download into the automation's downloads folder.
-+  nsCOMPtr<nsIDownloadInterceptor> mInterceptor;
+@@ -293,11 +293,13 @@ class nsExternalHelperAppService : public nsIExternalHelperAppService,
+    * Array for the files that should be deleted
+    */
+   nsCOMArray<nsIFile> mTemporaryFilesList;
++  nsCOMPtr<nsIDownloadInterceptor> mInterceptor;  // STEALTH-HOOK(automation/downloads)
+   /**
+    * Array for the files that should be deleted (for the temporary files
+    * added during the private browsing mode)
+    */
+   nsCOMArray<nsIFile> mTemporaryPrivateFilesList;
 +  friend class StealthDownloadIntercept;  // STEALTH-HOOK(automation/downloads)
- };
+   /*
+    * Array for files downloaded in private browsing that should be deleted
+    */
+@@ -598,8 +600,10 @@ class nsExternalAppHandler final : public nsIStreamListener,
+    * has been canceled or completes.
+    */
+   nsCOMPtr<nsITransfer> mTransfer;
++  bool mStealthIntercepted = false;  // STEALTH-HOOK(automation/downloads)
  
- /**
-@@ -603,6 +609,9 @@ class nsExternalAppHandler final : public nsIStreamListener,
-   nsCOMPtr<nsIRequest> mRequest;
- 
-   RefPtr<nsExternalHelperAppService> mExtProtSvc;
-+
+   nsCOMPtr<nsIHelperAppLauncherDialog> mDialog;
 +  friend class StealthDownloadIntercept;  // STEALTH-HOOK(automation/downloads)
-+  bool mStealthIntercepted = false;       // STEALTH-HOOK(automation/downloads)
- };
  
- #endif  // nsExternalHelperAppService_h_
+   /**
+ 
 diff --git a/uriloader/exthandler/nsIExternalHelperAppService.idl b/uriloader/exthandler/nsIExternalHelperAppService.idl
-index f5c4098..e6bf3f0 100644
+index f5c40986adad..8b2a443297dc 100644
 --- a/uriloader/exthandler/nsIExternalHelperAppService.idl
 +++ b/uriloader/exthandler/nsIExternalHelperAppService.idl
-@@ -4,6 +4,7 @@
-  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+@@ -5,6 +5,8 @@
  
  #include "nsICancelable.idl"
-+#include "StealthDownloadInterceptor.idl" // STEALTH-HOOK(automation/downloads)
  
++#include "StealthDownloadInterceptor.idl" // STEALTH-HOOK(automation/downloads)
++
  interface nsIURI;
  interface nsIChannel;
-@@ -86,6 +87,7 @@ interface nsIExternalHelperAppService : nsISupports
-    * `DownloadIntegration.sys.mjs`, which is implemented on all platforms.
+ interface nsIStreamListener;
+@@ -74,6 +76,7 @@ interface nsIExternalHelperAppService : nsISupports
     */
-   nsIFile getPreferredDownloadsDirectory();
+   boolean applyDecodingForExtension(in AUTF8String aExtension,
+                                     in ACString aEncodingType);
 +  void setDownloadInterceptor(in nsIDownloadInterceptor interceptor); // STEALTH-HOOK(automation/downloads)
- };
  
- /**
+   /**
+    * Returns the current downloads directory, given the current preferences. May

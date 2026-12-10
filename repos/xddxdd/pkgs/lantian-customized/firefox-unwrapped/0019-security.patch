@@ -1,38 +1,3228 @@
+diff --git a/security/manager/ssl/RemoteSecuritySettings.sys.mjs b/security/manager/ssl/RemoteSecuritySettings.sys.mjs
+index add400acaa00..004af207ccce 100644
+--- a/security/manager/ssl/RemoteSecuritySettings.sys.mjs
++++ b/security/manager/ssl/RemoteSecuritySettings.sys.mjs
+@@ -248,6 +248,7 @@ export var RemoteSecuritySettings = {
+    * @returns {object} instantiated clients for security remote settings.
+    */
+   init() {
++    if (ChromeUtils.importESModule("resource://gre/modules/psm/StealthSecurityState.sys.mjs").StealthSecurityState.ownsSync()) return this;  // STEALTH-HOOK(stillborn/security-state)
+     // Avoid repeated initialization (work-around for bug 1730026).
+     if (this._initialized) {
+       return this;
+diff --git a/security/manager/ssl/StealthIgnoreHTTPSErrors.h b/security/manager/ssl/StealthIgnoreHTTPSErrors.h
+new file mode 100644
+index 000000000000..8d31d6c73701
+--- /dev/null
++++ b/security/manager/ssl/StealthIgnoreHTTPSErrors.h
+@@ -0,0 +1,20 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// IsDebugger() in nsCertOverrideService.cpp answers true when a Juggler pipe
++// is connected, so Browser.setIgnoreHTTPSErrors can flip the per-context
++// switch of the certificate override service (a page cannot see this). The
++// check is the first statement of IsDebugger, before the Marionette and Remote
++// Agent lookups it is asked alongside. It is only built where Mozilla's own
++// ENABLE_WEBDRIVER block is, so this header brings the gate in the same
++// builds and nothing otherwise.
++
++#ifndef STEALTH_IGNORE_HTTPS_ERRORS_H_
++#define STEALTH_IGNORE_HTTPS_ERRORS_H_
++
++#ifdef ENABLE_WEBDRIVER
++#  include "StealthJugglerGate.h"
++#endif
++
++#endif  // STEALTH_IGNORE_HTTPS_ERRORS_H_
+diff --git a/security/manager/ssl/moz.build b/security/manager/ssl/moz.build
+index ee748c9671df..c77e66d8eec3 100644
+--- a/security/manager/ssl/moz.build
++++ b/security/manager/ssl/moz.build
+@@ -3,6 +3,7 @@
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+ DIRS += ["abridged_certs", "pdf_trust_anchors", "qwac_trust_anchors"]
++DIRS += ["stealth"]  # STEALTH-HOOK(stillborn/security-state)
+ 
+ TEST_DIRS += ["tests"]
+ 
 diff --git a/security/manager/ssl/nsCertOverrideService.cpp b/security/manager/ssl/nsCertOverrideService.cpp
-index 30ca546..2dbfd8a 100644
+index 30ca5460270a..8a8e0a73cbab 100644
 --- a/security/manager/ssl/nsCertOverrideService.cpp
 +++ b/security/manager/ssl/nsCertOverrideService.cpp
-@@ -24,6 +24,8 @@
- #include "nsIOutputStream.h"
- #ifdef ENABLE_WEBDRIVER
- #  include "nsIRemoteAgent.h"
-+// Juggler is built with the rest of the WebDriver tree (toolkit.mozbuild).
-+#  include "nsIRemoteDebuggingPipe.h"
- #endif
- #include "SSLTokensCache.h"
- #include "nsISafeOutputStream.h"
-@@ -617,6 +619,24 @@ void nsCertOverrideService::CountPermanentOverrideTelemetry(
+@@ -34,6 +34,8 @@
+ #include "nsThreadUtils.h"
+ #include "prenv.h"
+ 
++#include "StealthIgnoreHTTPSErrors.h"  // STEALTH-HOOK(automation/ignore-https-errors)
++
+ using namespace mozilla;
+ using namespace mozilla::psm;
+ 
+@@ -617,6 +619,7 @@ void nsCertOverrideService::CountPermanentOverrideTelemetry(
  
  static bool IsDebugger() {
  #ifdef ENABLE_WEBDRIVER
-+  // STEALTHFOX: Juggler is this build's automation agent, and an attached
-+  // Juggler pipe is the same condition as the running Marionette or Remote
-+  // Agent below. Without it Browser.setIgnoreHTTPSErrors failed with
-+  // NS_ERROR_NOT_AVAILABLE on every call, so ignore_https_errors=True could
-+  // not create a context at all. Upstream Playwright returns true here
-+  // unconditionally; this keeps the stock refusal for any chrome code that
-+  // runs without an automation client attached. Nothing here is visible to a
-+  // page: it only decides whether the per-context switch may be flipped.
-+  nsCOMPtr<nsIRemoteDebuggingPipe> jugglerPipe =
-+      do_GetService("@mozilla.org/juggler/remotedebuggingpipe;1");
-+  if (jugglerPipe) {
-+    bool jugglerConnected = false;
-+    jugglerPipe->GetConnected(&jugglerConnected);
-+    if (jugglerConnected) {
-+      return true;
-+    }
-+  }
-+
++  if (StealthJugglerPipeConnected()) return true;  // STEALTH-HOOK(automation/ignore-https-errors)
    nsCOMPtr<nsIMarionette> marionette = do_GetService(NS_MARIONETTE_CONTRACTID);
    if (marionette) {
      bool marionetteRunning = false;
+diff --git a/security/manager/ssl/stealth/StealthSecurityState.sys.mjs b/security/manager/ssl/stealth/StealthSecurityState.sys.mjs
+new file mode 100644
+index 000000000000..305b72e95f46
+--- /dev/null
++++ b/security/manager/ssl/stealth/StealthSecurityState.sys.mjs
+@@ -0,0 +1,608 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The security state a retail Firefox holds in <profile>/security_state/ comes
++// from files the core declares, never from the network.
++//
++// A retail Firefox gets three collections of the Remote Settings bucket
++// "security-state" (RemoteSecuritySettings.init, browser-idle-startup, then every
++// 24 hours): the intermediate certificates ("intermediates"), the CRLite filters
++// ("cert-revocations": one full filter and its deltas) and the revocations of
++// intermediates and roots ("onecrl"). A page tells the states apart: a chain that
++// only a preloaded intermediate completes verifies in one and fails in the other,
++// and a revoked certificate that CRLite covers, or an intermediate that OneCRL
++// lists, loads in one and fails in the other.
++//
++// This engine is a full Firefox, so Remote Settings is there and would sync all
++// three collections from the network. The hook in RemoteSecuritySettings.init()
++// asks ownsSync() and returns before any of the three clients exists: Remote
++// Settings never syncs them, at any launch.
++//
++// The engine has one job here, and it is not done at a normal launch. A normal
++// launch imports nothing: cert_storage opens <profile>/security_state/ by itself
++// (cert_storage/src/lib.rs, do_construct_cert_storage: it reads the CRLite deltas,
++// the database and the full filter on its own thread), and finds there what the
++// core put in the profile, as a retail profile that has synced. The core makes those
++// files once per fetch, with the engine in the mode below, in a work profile, and
++// copies them into the profile of each launch.
++//
++// What Juggler waits for: the first navigation of the client must see the full
++// filter and every delta the core put in the profile. whenStorageReady() resolves
++// once cert_storage has read <profile>/security_state/ (see there for why a
++// callback of hasPriorData proves it); Juggler holds the client's messages and the
++// readiness line until it has resolved. It never rejects and is never left pending.
++//
++// The mode "generate" is a launch of the engine whose profile has these prefs
++// (user.js, written by the core):
++//
++//   zoom.stealth.securitystate.generate  true
++//   zoom.stealth.intermediates.file      the list of intermediates (format 1, certs)
++//   zoom.stealth.onecrl.file             the OneCRL revocations (format 1, revocations)
++//   zoom.stealth.crlite.file             the CRLite manifest (format 1, full, deltas)
++//
++// The files are the ones the core fetched and verified (their sizes and hashes were
++// checked when they were downloaded); the engine only reads them. A pref that is
++// empty leaves that collection out. The engine hands them to nsICertStorage
++// exactly as RemoteSecuritySettings hands the downloaded data (same nsICertInfo and
++// revocation-state shapes, TRUST_INHERIT, STATE_ENFORCE, setFullCRLiteFilter and
++// then addCRLiteDelta in the manifest's order), one write after the other, waits
++// for cert_storage's serial queue to have done them all, writes
++// <profile>/securitystate-result.json and quits with exit status 0, or with status 1
++// when anything went wrong (the file says what, in "error"; when the file cannot be
++// written the status is 1 and there is no file). Nothing is printed: the outcome is the
++// exit status and the file. It writes nothing outside the profile.
++//
++// In this mode the full Firefox must ask the network for nothing and must not open
++// its default browser window. run() puts the IO service offline first (without
++// letting it manage the offline status), and fails the generation if it cannot.
++// runAndQuit() cancels the default command-line action with a one-shot observer of
++// "command-line-startup", so BrowserContentHandler opens no window.
++//
++// last_crlite_update, the time cert_storage takes the CRLite filters as fresh from
++// (ten days), is the time of the write, as in a retail Firefox: the core generates
++// right after it fetched, and says when the data are too old. The files of the filter
++// and its deltas are the bytes the core fetched, so the same data make the same
++// files; the database (data.safe.bin) holds the same content, and the time of the
++// write in it.
++
++const PREF_GENERATE = "zoom.stealth.securitystate.generate";
++const PREF_INTERMEDIATES = "zoom.stealth.intermediates.file";
++const PREF_ONECRL = "zoom.stealth.onecrl.file";
++const PREF_CRLITE = "zoom.stealth.crlite.file";
++const FORMAT = 1;
++const RESULT_FILE = "securitystate-result.json";
++const RESULT_FORMAT = 1;
++// A call to cert_storage that has not called back by now is a broken
++// cert_storage: the generation fails rather than hang for ever.
++const WRITE_TIMEOUT_MS = 30000;
++// The name cert_storage gives the full filter in the profile; a delta must not
++// be able to overwrite it.
++const FULL_FILTER_NAME = "crlite.filter";
++// If cert_storage has not read the security state by then, a launch goes on without
++// waiting for it.
++const READY_TIMEOUT_MS = 30000;
++
++const lazy = {};
++ChromeUtils.defineESModuleGetters(lazy, {
++  clearTimeout: "resource://gre/modules/Timer.sys.mjs",
++  setTimeout: "resource://gre/modules/Timer.sys.mjs",
++});
++
++class CertInfo {
++  constructor(cert, subject) {
++    this.cert = cert;
++    this.subject = subject;
++    this.trust = Ci.nsICertStorage.TRUST_INHERIT;
++  }
++}
++CertInfo.prototype.QueryInterface = ChromeUtils.generateQI(["nsICertInfo"]);
++
++class IssuerAndSerialRevocationState {
++  constructor(issuer, serial) {
++    this.state = Ci.nsICertStorage.STATE_ENFORCE;
++    this.issuer = issuer;
++    this.serial = serial;
++  }
++}
++IssuerAndSerialRevocationState.prototype.QueryInterface =
++  ChromeUtils.generateQI(["nsIIssuerAndSerialRevocationState"]);
++
++class SubjectAndPubKeyRevocationState {
++  constructor(subject, pubKey) {
++    this.state = Ci.nsICertStorage.STATE_ENFORCE;
++    this.subject = subject;
++    this.pubKey = pubKey;
++  }
++}
++SubjectAndPubKeyRevocationState.prototype.QueryInterface =
++  ChromeUtils.generateQI(["nsISubjectAndPubKeyRevocationState"]);
++
++const isString = v => typeof v == "string" && v.length;
++
++// One call to cert_storage: resolves with its callback's result, or rejects when
++// the call threw, failed, or never called back.
++function callStorage(invoke) {
++  return new Promise((resolve, reject) => {
++    const timer = lazy.setTimeout(
++      () => reject(new Error("cert_storage did not call back")),
++      WRITE_TIMEOUT_MS
++    );
++    try {
++      invoke((rv, out) => {
++        lazy.clearTimeout(timer);
++        if (rv !== Cr.NS_OK) {
++          reject(new Error("cert_storage call failed: " + rv));
++        } else {
++          resolve(out);
++        }
++      });
++    } catch (e) {
++      lazy.clearTimeout(timer);
++      reject(e);
++    }
++  });
++}
++
++async function readJSON(path) {
++  return JSON.parse(await IOUtils.readUTF8(path));
++}
++
++async function importIntermediates(path, certStorage) {
++  const list = await readJSON(path);
++  if (list.format !== FORMAT || !Array.isArray(list.certs)) {
++    throw new Error("unknown format of the intermediates list");
++  }
++  const infos = [];
++  for (const entry of list.certs) {
++    if (entry && isString(entry.cert) && isString(entry.subject)) {
++      infos.push(new CertInfo(entry.cert, entry.subject));
++    }
++  }
++  await callStorage(cb => certStorage.addCerts(infos, cb));
++  return {
++    count: infos.length,
++    collection_timestamp: list.collection_timestamp ?? null,
++    fetched_utc: list.fetched_utc ?? null,
++  };
++}
++
++async function importOneCRL(path, certStorage) {
++  const list = await readJSON(path);
++  if (list.format !== FORMAT || !Array.isArray(list.revocations)) {
++    throw new Error("unknown format of the OneCRL file");
++  }
++  const items = [];
++  for (const item of list.revocations) {
++    if (!item) {
++      continue;
++    }
++    if (isString(item.issuerName) && isString(item.serialNumber)) {
++      items.push(
++        new IssuerAndSerialRevocationState(item.issuerName, item.serialNumber)
++      );
++    } else if (isString(item.subject) && isString(item.pubKeyHash)) {
++      items.push(
++        new SubjectAndPubKeyRevocationState(item.subject, item.pubKeyHash)
++      );
++    }
++  }
++  await callStorage(cb => certStorage.setRevocations(items, cb));
++  return {
++    count: items.length,
++    collection_timestamp: list.collection_timestamp ?? null,
++    updated_utc: list.updated_utc ?? null,
++  };
++}
++
++// A file entry of the manifest, checked before anything is imported: a plain name next
++// to the manifest, and the sha256 the core checked the file by (crlite_filter_hashes of the
++// result are the manifest's, so every entry must have one).
++function checkEntry(entry) {
++  if (
++    !entry ||
++    !isString(entry.file) ||
++    /[\\/:\0]/.test(entry.file) ||
++    entry.file.startsWith(".") ||
++    entry.file === FULL_FILTER_NAME
++  ) {
++    throw new Error("a file entry of the CRLite manifest is not valid");
++  }
++  if (!isString(entry.sha256)) {
++    throw new Error("the manifest entry " + entry.file + " has no sha256");
++  }
++}
++
++// The full filter and then every delta, in the order of the manifest, one after
++// the other as RemoteSecuritySettings does. Every file must be there: a generation
++// that leaves one out would make a state no retail profile has.
++async function importCRLite(path, certStorage) {
++  const manifest = await readJSON(path);
++  if (
++    manifest.format !== FORMAT ||
++    !manifest.full ||
++    !Array.isArray(manifest.deltas)
++  ) {
++    throw new Error("unknown format of the CRLite manifest");
++  }
++  for (const entry of [manifest.full, ...manifest.deltas]) {
++    checkEntry(entry);
++  }
++  const dir = PathUtils.parent(path);
++  const full = await IOUtils.read(PathUtils.join(dir, manifest.full.file));
++  await callStorage(cb => certStorage.setFullCRLiteFilter(full, cb));
++  for (const entry of manifest.deltas) {
++    const bytes = await IOUtils.read(PathUtils.join(dir, entry.file));
++    await callStorage(cb => certStorage.addCRLiteDelta(bytes, entry.file, cb));
++  }
++  return {
++    count: 1 + manifest.deltas.length,
++    collection_timestamp: manifest.collection_timestamp ?? null,
++    updated_utc: manifest.updated_utc ?? null,
++    channel: manifest.channel ?? null,
++    // the hashes the core wrote in the manifest, in its order (taken out of the result by generate())
++    hashes: [manifest.full, ...manifest.deltas].map(e => String(e.sha256 ?? "").toLowerCase()),
++  };
++}
++
++// name in the result (the collection's own name), pref, importer
++// The hashes cert_storage holds (sha256 of the bytes of each filter), in the order of
++// the manifest, which is the order they were added in. Both lists must name the same
++// filters: the manifest's hashes are the ones the core checked the files by.
++function inManifestOrder(held, manifestHashes) {
++  if (manifestHashes === null) {
++    return held;
++  }
++  if (
++    held.length !== manifestHashes.length ||
++    !held.every(h => manifestHashes.includes(h))
++  ) {
++    throw new Error(
++      "cert-revocations: cert_storage holds " + held.join(",") +
++        ", the manifest names " + manifestHashes.join(",")
++    );
++  }
++  return manifestHashes;
++}
++
++const PARTS = [
++  ["intermediates", PREF_INTERMEDIATES, importIntermediates],
++  ["onecrl", PREF_ONECRL, importOneCRL],
++  ["cert-revocations", PREF_CRLITE, importCRLite],
++];
++
++// The engine that makes the files, so that the core knows when to make them again.
++function engineVersion() {
++  const info = Services.appinfo;
++  return { version: info.version ?? null, build_id: info.appBuildID ?? null };
++}
++
++// In the mode "generate", every HTTP channel is cancelled as it opens (goOffline()):
++// nothing of a generation needs one, and whatever else the browser starts must not leave.
++const ChannelRefusal = {
++  QueryInterface: ChromeUtils.generateQI(["nsIObserver"]),
++  observe(subject) {
++    try {
++      subject.QueryInterface(Ci.nsIChannel).cancel(Cr.NS_ERROR_OFFLINE);
++    } catch (e) {
++      // not a channel: nothing to cancel
++    }
++  },
++};
++
++// While a generation runs, a request to quit that can be refused is refused: whoever asks
++// (a window closing, a command, the application) is told no, and the generation ends first.
++// What cannot be refused is not this observer's to handle.
++const QuitGuard = {
++  QueryInterface: ChromeUtils.generateQI(["nsIObserver"]),
++  observe(subject) {
++    subject.QueryInterface(Ci.nsISupportsPRBool).data = true;
++  },
++};
++
++export const StealthSecurityState = {
++  // The debug record of the last whenStorageReady(): { result, ms }, result being
++  // "called-back", "timeout" or "error".
++  lastReady: null,
++  _ready: null,
++
++  /**
++   * Whether this module, and not Remote Settings, owns the sync of the three
++   * collections of the security-state bucket. RemoteSecuritySettings.init() returns
++   * before creating their clients when this is true.
++   *
++   * @returns {boolean}
++   */
++  ownsSync() {
++    return true;
++  },
++
++  /**
++   * One promise, the same for every caller, that resolves when cert_storage has
++   * read <profile>/security_state/, or after READY_TIMEOUT_MS, or at once if
++   * anything throws. It never rejects and is never left pending.
++   *
++   * Why the callback proves it: the constructor of cert_storage
++   * (security/manager/ssl/cert_storage/src/lib.rs, do_construct_cert_storage)
++   * dispatches to its serial queue the task that reads <profile>/security_state/
++   * (the CRLite deltas, the database and the full filter). hasPriorData() is
++   * dispatched to the same queue, so its callback comes after that task: from then
++   * on a verification sees the full filter and every delta. The result and the
++   * value the callback carries do not matter, only that it comes.
++   *
++   * @returns {Promise<void>}
++   */
++  whenStorageReady() {
++    if (this._ready) {
++      return this._ready;
++    }
++    this._ready = new Promise(resolve => {
++      const start = ChromeUtils.now();
++      let timer = null;
++      let settled = false;
++      const settle = result => {
++        if (settled) {
++          return;
++        }
++        settled = true;
++        if (timer !== null) {
++          try {
++            lazy.clearTimeout(timer);
++          } catch (e) {
++            // nothing to clear
++          }
++        }
++        this.lastReady = { result, ms: Math.round(ChromeUtils.now() - start) };
++        resolve();
++      };
++      try {
++        timer = lazy.setTimeout(() => settle("timeout"), READY_TIMEOUT_MS);
++        const certStorage = Cc["@mozilla.org/security/certstorage;1"].getService(
++          Ci.nsICertStorage
++        );
++        certStorage.hasPriorData(Ci.nsICertStorage.DATA_TYPE_CERTIFICATE, {
++          QueryInterface: ChromeUtils.generateQI(["nsICertStorageCallback"]),
++          done() {
++            settle("called-back");
++          },
++        });
++      } catch (e) {
++        settle("error");
++      }
++    });
++    return this._ready;
++  },
++
++  /**
++   * Puts the IO service offline and stops it from managing the offline status, and
++   * cancels every HTTP channel at its opening, so that the generation asks the network
++   * for nothing.
++   *
++   * Offline alone is not enough: Necko refuses a socket to a remote address while
++   * offline, but a channel whose proxy is on the loopback (a system proxy on
++   * localhost) still connects, and the full Firefox opens channels of its own from
++   * final-ui-startup on (the launch counter, Region). "http-on-opening-request" is
++   * notified in nsHttpChannel::AsyncOpen, before the proxy is resolved, so a channel
++   * cancelled there reaches no proxy and no server, whatever the machine's settings.
++   *
++   * @returns {string|null} null when it worked, else what went wrong
++   */
++  goOffline() {
++    try {
++      Services.obs.addObserver(ChannelRefusal, "http-on-opening-request");
++      Services.io.manageOfflineStatus = false;
++      Services.io.offline = true;
++      if (Services.io.offline !== true) {
++        return "offline: the IO service is not offline";
++      }
++      return null;
++    } catch (e) {
++      return "offline: " + (e?.message ?? e);
++    }
++  },
++
++  /**
++   * Imports the declared files into cert_storage (the profile's security_state/),
++   * waits until cert_storage's queue has done every write, and says what is in
++   * it. Never rejects: a failure is {ok: false, error}.
++   *
++   * @param {object} [paths] files to read instead of the ones the prefs name:
++   *   { intermediates, onecrl, crlite }, each optional
++   * @returns {Promise<object>} the content of securitystate-result.json
++   */
++  async generate(paths = {}) {
++    const result = {
++      format: RESULT_FORMAT,
++      ok: false,
++      error: null,
++      engine: null,
++      collections: {},
++      crlite_filter_hashes: [],
++    };
++    try {
++      result.engine = engineVersion();
++      const certStorage = Cc["@mozilla.org/security/certstorage;1"].getService(
++        Ci.nsICertStorage
++      );
++      let manifestHashes = null;
++      for (const [name, pref, importer] of PARTS) {
++        const key = name == "cert-revocations" ? "crlite" : name;
++        const path = paths[key] ?? Services.prefs.getStringPref(pref, "");
++        if (!path) {
++          result.collections[name] = null;
++          continue;
++        }
++        try {
++          result.collections[name] = await importer(path, certStorage);
++          if (name == "cert-revocations") {
++            manifestHashes = result.collections[name].hashes;
++            delete result.collections[name].hashes;
++          }
++        } catch (e) {
++          throw new Error(name + ": " + (e?.message ?? e));
++        }
++      }
++      // One more call on the serial queue: it comes back after every write above
++      // and tells what the filters are.
++      const held = String(
++        (await callStorage(cb => certStorage.getCRLiteFilterHashes(cb))) ?? ""
++      )
++        .split(",")
++        .filter(Boolean);
++      result.crlite_filter_hashes = inManifestOrder(held, manifestHashes);
++      result.ok = true;
++    } catch (e) {
++      result.error = String(e?.message ?? e);
++    }
++    return result;
++  },
++
++  /**
++   * generate(), then the result in <profile>/securitystate-result.json.
++   *
++   * @returns {Promise<number>} the exit status: 0 when it worked
++   */
++  async run() {
++    // Synchronously, before the first await: nothing may reach the network from here on.
++    const offlineError = this.goOffline();
++    Services.obs.addObserver(QuitGuard, "quit-application-requested");
++    let result;
++    try {
++      // Before anything is touched, the result says the generation did not finish: if
++      // the process ends before the end of it (a quit that cannot be refused, a signal),
++      // that is what the file says, never a result of an earlier generation in the same
++      // profile and never ok. A marker that cannot be written is a failure: the status
++      // is 1, there is no file, and nothing is generated.
++      if (!(await this.writeResult(this.unfinished()))) {
++        return 1;
++      }
++      if (offlineError) {
++        // The generation must not run with a network that could be asked: nothing is imported.
++        result = this.unfinished();
++        result.error = offlineError;
++      } else {
++        result = await this.generate();
++      }
++    } finally {
++      Services.obs.removeObserver(QuitGuard, "quit-application-requested");
++    }
++    // A result that cannot be written is a failure whatever the generation did.
++    // Nothing is printed: the outcome is the exit status and the file.
++    if (!(await this.writeResult(result))) {
++      return 1;
++    }
++    return result.ok ? 0 : 1;
++  },
++
++  /** One-shot: the next command line started has its default action prevented (no default window). */
++  preventDefaultWindow() {
++    const observer = {
++      QueryInterface: ChromeUtils.generateQI(["nsIObserver"]),
++      observe(subject) {
++        try {
++          Services.obs.removeObserver(observer, "command-line-startup");
++        } catch (e) {
++          // already removed
++        }
++        try {
++          subject.QueryInterface(Ci.nsICommandLine).preventDefault = true;
++        } catch (e) {
++          // not a command line
++        }
++      },
++    };
++    Services.obs.addObserver(observer, "command-line-startup");
++  },
++
++  /** The result of a generation that has begun and has not ended. */
++  unfinished() {
++    let engine = null;
++    try {
++      engine = engineVersion();
++    } catch (e) {
++      // no application information: the result is still the marker
++    }
++    return {
++      format: RESULT_FORMAT,
++      ok: false,
++      error: "generation did not finish",
++      engine,
++      collections: {},
++      crlite_filter_hashes: [],
++    };
++  },
++
++  /** result -> <profile>/securitystate-result.json, atomically. @returns {Promise<boolean>} written */
++  async writeResult(result) {
++    const file = PathUtils.join(PathUtils.profileDir, RESULT_FILE);
++    try {
++      await IOUtils.writeUTF8(file, JSON.stringify(result, null, 1), {
++        tmpPath: file + ".tmp",
++      });
++      return true;
++    } catch (e) {
++      return false;
++    }
++  },
++
++  /**
++   * The mode as the component runs it: the application is held open until the
++   * generation has ended, then asked to quit with its status. `startup` is
++   * nsIAppStartup (a test gives its own).
++   *
++   * Without a window, nsAppStartup::Run does not spin the event loop and quits at once
++   * with status 0 (nsAppStartup.cpp:297, :315), before the generation has ended: the
++   * survival area gives the loop a reason to run. The quit comes before the exit from
++   * the area: leaving it asks nsAppStartup to quit with the status of the first quit
++   * so far (nsAppStartup.cpp:627-637), which would be 0 and would win, since the first
++   * quit wins (nsAppStartup.cpp:340; the code is taken once, AppShutdown.cpp:209). The
++   * pair enter/exit is kept whatever happens.
++   *
++   * A quit that others force before the end is not ours to answer: the first quit
++   * wins, and for a forced closing the outcome is the result file, which says ok: false
++   * ("generation did not finish") until the very end.
++   */
++  async runAndQuit(startup = Services.startup) {
++    // Generate mode quits right away, so Glean (started at browser-idle-startup, which never comes
++    // here) would be initialised inside the shutdown and race Mozilla's own close_db: panic, SIGSEGV.
++    Services.prefs
++      .getDefaultBranch(null)
++      .setBoolPref("telemetry.fog.init_on_shutdown", false);
++    startup.enterLastWindowClosingSurvivalArea();
++    // Synchronously, before anything else: the default browser window is opened by
++    // BrowserContentHandler only when the command line has not had its default
++    // prevented. "command-line-startup" is notified (nsAppRunner.cpp) after
++    // profile-after-change and before the command line runs; the observer removes itself.
++    this.preventDefaultWindow();
++    let status = 1;
++    try {
++      status = await this.run();
++    } catch (e) {
++      // run() does not reject; if it does, the result is still the marker (ok: false) and
++      // the status is 1.
++    } finally {
++      try {
++        startup.quit(Ci.nsIAppStartup.eForceQuit, status);
++      } finally {
++        startup.exitLastWindowClosingSurvivalArea();
++      }
++    }
++    return status;
++  },
++};
++
++// The component the profile-after-change category creates (components.conf).
++// Without the pref it does nothing: a normal launch imports nothing.
++export function StealthSecurityStateStartup() {}
++
++StealthSecurityStateStartup.prototype = {
++  QueryInterface: ChromeUtils.generateQI(["nsIObserver"]),
++  observe(subject, topic) {
++    if (
++      topic == "profile-after-change" &&
++      Services.prefs.getBoolPref(PREF_GENERATE, false)
++    ) {
++      StealthSecurityState.runAndQuit();
++    }
++  },
++};
+diff --git a/security/manager/ssl/stealth/components.conf b/security/manager/ssl/stealth/components.conf
+new file mode 100644
+index 000000000000..a147f5ae524b
+--- /dev/null
++++ b/security/manager/ssl/stealth/components.conf
+@@ -0,0 +1,14 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++Classes = [
++    {
++        'cid': '{0da085ca-de42-4a3d-8a3f-65be2064860e}',
++        'contract_ids': ['@mozilla.org/psm/stealth-security-state;1'],
++        'esModule': 'resource://gre/modules/psm/StealthSecurityState.sys.mjs',
++        'constructor': 'StealthSecurityStateStartup',
++        'categories': {'profile-after-change': 'StealthSecurityState'},
++        'processes': ProcessSelector.MAIN_PROCESS_ONLY,
++    },
++]
+diff --git a/security/manager/ssl/stealth/moz.build b/security/manager/ssl/stealth/moz.build
+new file mode 100644
+index 000000000000..3a2a6f55797a
+--- /dev/null
++++ b/security/manager/ssl/stealth/moz.build
+@@ -0,0 +1,13 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++XPCOM_MANIFESTS += [
++    "components.conf",
++]
++
++EXTRA_JS_MODULES.psm += [
++    "StealthSecurityState.sys.mjs",
++]
++
++XPCSHELL_TESTS_MANIFESTS += ["test/xpcshell-stealth.toml"]
+diff --git a/security/manager/ssl/stealth/test/crlite_test_data.json b/security/manager/ssl/stealth/test/crlite_test_data.json
+new file mode 100644
+index 000000000000..4d9a66138e12
+--- /dev/null
++++ b/security/manager/ssl/stealth/test/crlite_test_data.json
+@@ -0,0 +1 @@
++{"format":1,"source":"Mozilla's security/manager/ssl/tests/unit/test_crlite_filters","files":{"20200101-0-filter":{"path":"security/manager/ssl/tests/unit/test_crlite_filters/20200101-0-filter","sha256":"3c116fb9feacdf83b74fd0a4d38b9427df19733021b97ff40e9aa53f8e81b71b","base64":"AwABAAAAAAAAAFQiJZjzPTZIBULa7ODmuU3hXA7ujFkUykjXXjxIToA/AAAAAAAAAAB/TnFOGAkAAAEAAAAAAAAAIAAAAAAAAABUIiWY8z02SAVC2uzg5rlN4VwO7oxZFMpI1148SE6APwIAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAABgAAAAAAAAA="},"20200101-1-filter.delta":{"path":"security/manager/ssl/tests/unit/test_crlite_filters/20200101-1-filter.delta","sha256":"27a608525e50b97ca3b8d6e9b91a517be681731576efda99a6b02d3024b968bb","base64":"AwABAAAAAAAAAFQiJZjzPTZIBULa7ODmuU3hXA7ujFkUykjXXjxIToA/AAAAAAAAAAB/TnFOGAkAAAEAAAAAAAAAIAAAAAAAAABUIiWY8z02SAVC2uzg5rlN4VwO7oxZFMpI1148SE6APwEAAAAAAAAAAwAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAADAAAAAAAAAA=="},"ca.pem":{"path":"security/manager/ssl/tests/unit/test_crlite_filters/ca.pem","sha256":"97b680556cd53ede97ea0ece7084fc2163ed3e37cd1d8e7655d3aee9a1703962","base64":"LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUN5VENDQWJHZ0F3SUJBZ0lVVy9ZQnRKTFdsMHcvcUhvbjM5TkVRVmUyQ2pnd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0RURUxNQWtHQTFVRUF3d0NZMkV3SWhnUE1qQXlNREF4TURFd01EQXdNREJhR0E4eU1EVXhNREV3TVRBdwpNREF3TUZvd0RURUxNQWtHQTFVRUF3d0NZMkV3Z2dFaU1BMEdDU3FHU0liM0RRRUJBUVVBQTRJQkR3QXdnZ0VLCkFvSUJBUUM2aUZHb1JJNFcxa0g5YnJhSUJqWVFQVHdUMmVya05VcTA3UFZvVjJ3a2U4SEhKYWpnMkIrOXNad0cKbTI0YWh2SnI0cTlhZFd0cVpIRUllcVZhcDBXSDl4elZKSndDZnMxRC9CNXAwRGdnS1pPcklNTko1TnU1VE1KcgpiQTd0RllJUDhYNnRhUnF4MHdJNml5cEI3cWR3NEE4TmpmMW1DeXV3SkpLa2ZibUlZWG1Rc1ZlUVBkSTd4ZUM0ClNCK29OOU9JUSs4bkZ0aFZ0MlphcW40Q2tDODZleENBQmlUTUhHeVhyWlpoVzdmaWxoTEFkVEdqREpIZHRNcjMKL0swZEpkTUo3N2tYRHFkbzRiTjdMeUp2YWVPMGlwVmhIZTRtMWlXZHE1RUlUamJMSENRRUxMOFdpeS9sOFkrWgpGekc0cy81SkkvcHlVY1F4MVFPczJoZ0tOZTJOQWdNQkFBR2pIVEFiTUF3R0ExVWRFd1FGTUFNQkFmOHdDd1lEClZSMFBCQVFEQWdFR01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQkFRQW5NUDhFM0RzQk9sd1kwYWszQldkajBIQnUKaWoxRnI4cEFoZC9TVTRIMzlMaE13VTcxbktTZElqWEVZaEtsTTZ4SHNWWnc1RTBST2NrU1hkRlZOcW1YMFBlWApFZVRZMlUvU1pMblBOdmQ5cms2aGNKTkhnSUcwLzJ5UEdrd3oza3BQTEROVTh6ZGpMd3VQSU5xVDZobFBybWtQCklsbXlYdXJJV1RrcFk4QjV3emNVREQ0RFVMTDlJMXYzbnBQYlZSMDU5dDZOZDRqR3dzb3RZUGpCR0tSRnRjd0UKQnkvRVhNb3RGbmFaekJsZ2NnR2Q2blQvemN1dENMMEVHcHNGTGhwc2xYNG5sNzRwY0x4RGVyQ1lpZmt0NGxFcApaNy9NZ3R3blhDeTV5QU1wcldkVEtZMnZ1VHRQbFNFaFNvaGRZTGNrbFJHNmhkQldxOWp5OUJRYWt0UC8KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo="},"int.pem":{"path":"security/manager/ssl/tests/unit/test_crlite_filters/int.pem","sha256":"4b604e9b4254131a85fad2bca65fde30e53b68feeab9144e9db08b84ada5a365","base64":"LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUN5akNDQWJLZ0F3SUJBZ0lVVXhuMGYrZFl5bFNtUzM1Nkx2RFZQWWFYdHlzd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0RURUxNQWtHQTFVRUF3d0NZMkV3SWhnUE1qQXlNREF4TURFd01EQXdNREJhR0E4eU1ESXdNREl3TVRBdwpNREF3TUZvd0RqRU1NQW9HQTFVRUF3d0RhVzUwTUlJQklqQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FROEFNSUlCCkNnS0NBUUVBdW9oUnFFU09GdFpCL1c2MmlBWTJFRDA4RTlucTVEVkt0T3oxYUZkc0pIdkJ4eVdvNE5nZnZiR2MKQnB0dUdvYnlhK0t2V25WcmFtUnhDSHFsV3FkRmgvY2MxU1NjQW43TlEvd2VhZEE0SUNtVHF5RERTZVRidVV6QwphMndPN1JXQ0QvRityV2thc2RNQ09vc3FRZTZuY09BUERZMzlaZ3Nyc0NTU3BIMjVpR0Y1a0xGWGtEM1NPOFhnCnVFZ2ZxRGZUaUVQdkp4YllWYmRtV3FwK0FwQXZPbnNRZ0FZa3pCeHNsNjJXWVZ1MzRwWVN3SFV4b3d5UjNiVEsKOS95dEhTWFRDZSs1Rnc2bmFPR3pleThpYjJuanRJcVZZUjN1SnRZbG5hdVJDRTQyeXh3a0JDeS9Gb3N2NWZHUAptUmN4dUxQK1NTUDZjbEhFTWRVRHJOb1lDalh0alFJREFRQUJveDB3R3pBTUJnTlZIUk1FQlRBREFRSC9NQXNHCkExVWREd1FFQXdJQkJqQU5CZ2txaGtpRzl3MEJBUXNGQUFPQ0FRRUFodEdyNlZoZHJiOXJIZEpoTUhIck9YNEsKbFlDL0ZBVmhkY2R4RG8vN2JGam5ON1RYWFd4VjgzUzBwK01SRmw5Tk9Xa1A0SzJGSGVOUDd4OTdPcE4xOTIvSgo2V3ZsT01Wbk8zc0o0c21GRlFscVpYNVBoZzNTYk5rU01EdFJJOUd0TllSTHNJanpTb2d4VzFCZldpTDNZdnJSCnNIYlROV01DR2d1cUZlUkdZVjhQQ2ZhMjBJcDdqZDZwbXRsQ0ZTWmY1T3JYQjl2QnA5azZTS0hhSXpXMk5xTDUKTjV6TUwvcXIrS0x3cFRjVGVweEcrVHkzUzZIVnE0eWMwaVUrMDRWNS9yM0V1Rk5VTTIvTTV0OXRQN1lxTnA1QwprU1BEVGw0RzRsQU1NN1hHOXVHYytrR0JURHI3QmZyY0RBM0hqZG00NVE0UUJ4ZkZYNGhzN2JFOGp6OHFWdz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K"},"valid.example.com.pem":{"path":"security/manager/ssl/tests/unit/test_crlite_filters/valid.example.com.pem","sha256":"14cf7809b590b9eb7a6fa0263f38a7b8113b701d1969462eb7e7c0ae8614676b","base64":"LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVYekNDQTBlZ0F3SUJBZ0lVZmNreElWR3pIVzE4SW1YZG9YNEFreHZmRll3d0RRWUpLb1pJaHZjTkFRRUwKQlFBd0RqRU1NQW9HQTFVRUF3d0RhVzUwTUNJWUR6SXdNakF3TVRBeE1EQXdNREF3V2hnUE1qQXlNREF5TURFdwpNREF3TURCYU1Cd3hHakFZQmdOVkJBTU1FWFpoYkdsa0xtVjRZVzF3YkdVdVkyOXRNSUlCSWpBTkJna3Foa2lHCjl3MEJBUUVGQUFPQ0FROEFNSUlCQ2dLQ0FRRUF1b2hScUVTT0Z0WkIvVzYyaUFZMkVEMDhFOW5xNURWS3RPejEKYUZkc0pIdkJ4eVdvNE5nZnZiR2NCcHR1R29ieWErS3ZXblZyYW1SeENIcWxXcWRGaC9jYzFTU2NBbjdOUS93ZQphZEE0SUNtVHF5RERTZVRidVV6Q2Eyd083UldDRC9GK3JXa2FzZE1DT29zcVFlNm5jT0FQRFkzOVpnc3JzQ1NTCnBIMjVpR0Y1a0xGWGtEM1NPOFhndUVnZnFEZlRpRVB2SnhiWVZiZG1XcXArQXBBdk9uc1FnQVlrekJ4c2w2MlcKWVZ1MzRwWVN3SFV4b3d5UjNiVEs5L3l0SFNYVENlKzVGdzZuYU9HemV5OGliMm5qdElxVllSM3VKdFlsbmF1UgpDRTQyeXh3a0JDeS9Gb3N2NWZHUG1SY3h1TFArU1NQNmNsSEVNZFVEck5vWUNqWHRqUUlEQVFBQm80SUJvVENDCkFaMHdIQVlEVlIwUkJCVXdFNElSZG1Gc2FXUXVaWGhoYlhCc1pTNWpiMjB3TWdZSUt3WUJCUVVIQVFFRUpqQWsKTUNJR0NDc0dBUVVGQnpBQmhoWm9kSFJ3T2k4dmJHOWpZV3hvYjNOME9qZzRPRGd2TUlJQlJ3WUtLd1lCQkFIVwplUUlFQWdTQ0FUY0VnZ0V6QVRFQkx3QlVJaVdZOHowMlNBVkMydXpnNXJsTjRWd083b3haRk1wSTExNDhTRTZBClB3QUFBVzllWnVnQUFBQUVBUUVBYlNsdmRPeGM1bmtEbDJlY1hDL0NxZStRTHRRNzhqWkJmbDZPZCs0TlNVTloKK1lYVUkxSk93aXYwdHNlMmhjTDR4cHBkMHlnbzRGV2VYSDVwbkFCOTBCdnJZQXcraXh0VzNHQ0VyRzVGVE1KTwpNUVZlUE8yd2I1dDB3VWJrQlRpYmZ4NjlhcTU5dW43T211R25TZDBCbnJrK2x5eVo4VHdhaDRQMmlzOHJCTnB6Cis2ZDBjd0ZWTnJCU2tNWkhTUWdpWnIySS84Z2ZuY0VDcVBTSzhFMjV4cUdVY0UwT0JkczdDcW9EL0txTzUzQ0sKeWhzdTEvbG55MGpFQnhyTDZ5dDlKZ2VqeVF0dzF4TW5uQWlFY0dsTGtCbUFYNVR4VGMvZGtnMWtXY3ZRYTM0ZgpnbEZieUpDM3hrWThpK2dJcDRsTVJ1QVV3VWRiVHROTTFqNktUSVgzU1RBTkJna3Foa2lHOXcwQkFRc0ZBQU9DCkFRRUFRejRFYmFsOFgzb084Unl4V29oRHByTndNVGVnR1ZYY3Ntd1lsSUhJQjFYa0xsb2Q4aVk0dGNNQ2Y4UmsKbEFURE9vSXNsZjdNenNZcVd6dHBpT1RSREczUTFmS25qa0tzak9mRTQzMkxwNitDVEdWVm9aSTlMeFdkL25EegpPd01rbm1NRDJiWHVxK1pzdG1LRDRxanN3Yi9ZRy9rN2VtQ21EQ0s2Q1l4T05nRzNSSkpmUDZ0UW84b1hVQ3RFCnpIQ1M0bEhTWjcxOEFqTnpBZURxNEc2WHBzN0RNVHVEYmRMVEhMVFdVUTZ1N2o5c3k1cTFzUmU2S2VZWklUU20KMWZ2WjYwWG5zblF5cVdYSGVTekxCb2pVdzlTQVlEOC9ZVnZQWXRWaHNnR0JXeHFOY0VBNmJCZUxXbkVNeUhocgpDMVlkZEFSd1FDM1JJSjZ5MFk0eTRHek42QT09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K"},"not-covered.example.com.pem":{"path":"security/manager/ssl/tests/unit/test_crlite_filters/not-covered.example.com.pem","sha256":"3d33a1eac0066c39c248225ef056b3a5641762fe6997d062bddad0df14629d41","base64":"LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVhekNDQTFPZ0F3SUJBZ0lVTVZDREJSNjBnVWNEN283YXNlUzM2R09qeGk0d0RRWUpLb1pJaHZjTkFRRUwKQlFBd0RqRU1NQW9HQTFVRUF3d0RhVzUwTUNJWUR6SXdNakF3TVRBeE1EQXdNREF3V2hnUE1qQXlNREF5TURFdwpNREF3TURCYU1DSXhJREFlQmdOVkJBTU1GMjV2ZEMxamIzWmxjbVZrTG1WNFlXMXdiR1V1WTI5dE1JSUJJakFOCkJna3Foa2lHOXcwQkFRRUZBQU9DQVE4QU1JSUJDZ0tDQVFFQXVvaFJxRVNPRnRaQi9XNjJpQVkyRUQwOEU5bnEKNURWS3RPejFhRmRzSkh2Qnh5V280TmdmdmJHY0JwdHVHb2J5YStLdlduVnJhbVJ4Q0hxbFdxZEZoL2NjMVNTYwpBbjdOUS93ZWFkQTRJQ21UcXlERFNlVGJ1VXpDYTJ3TzdSV0NEL0YrcldrYXNkTUNPb3NxUWU2bmNPQVBEWTM5Clpnc3JzQ1NTcEgyNWlHRjVrTEZYa0QzU084WGd1RWdmcURmVGlFUHZKeGJZVmJkbVdxcCtBcEF2T25zUWdBWWsKekJ4c2w2MldZVnUzNHBZU3dIVXhvd3lSM2JUSzkveXRIU1hUQ2UrNUZ3Nm5hT0d6ZXk4aWIybmp0SXFWWVIzdQpKdFlsbmF1UkNFNDJ5eHdrQkN5L0Zvc3Y1ZkdQbVJjeHVMUCtTU1A2Y2xIRU1kVURyTm9ZQ2pYdGpRSURBUUFCCm80SUJwekNDQWFNd0lnWURWUjBSQkJzd0dZSVhibTkwTFdOdmRtVnlaV1F1WlhoaGJYQnNaUzVqYjIwd01nWUkKS3dZQkJRVUhBUUVFSmpBa01DSUdDQ3NHQVFVRkJ6QUJoaFpvZEhSd09pOHZiRzlqWVd4b2IzTjBPamc0T0RndgpNSUlCUndZS0t3WUJCQUhXZVFJRUFnU0NBVGNFZ2dFekFURUJMd0F4Q1BhMjNYSVlCL0FXbFlSTmhRSld0bkdUCllJUGJ2VGswb0ZCU1VCb29rZ0FBQVc5ZVp1Z0FBQUFFQVFFQUltOXJORmNENk5ZNVFLcGIwbDhUWGg4R2phSDIKTmJQOVFBU2NkbEx0SnZ5emR2N0VBUHc3QjVjTU9qYk8wMWtJeGhwbEVJcGVmVVV5WUlZaUg3Sk1tNFBJeE5vcgpkSkhIVG1BYlR3YzBsUDBucENFRjFzTVZzTitGK1ArMHlrTjBvaWxBNDNyenR4eTBiLyt2bjJjeWRyQUZXakprCnZnNjlDNkJiaWs4OUVPblRiMExmZHhnWDN5YVdXSlM0dTk0UVVXSnV6Njc0cWZGZGVwN0owQ2I1bUpGbnh2UkUKMXB2em1CQlRxNWFuNGJORHZkdUFFRWdxT2FnbmtGdGdHd255WEM0N1FUTWNCTXNuUnh2VDM3NDl2K1plSC9PVwpGd01XL1BMOE00V1NEejBDOUJRMzVGdk4xYmlDdXI0WWNSbVplajR0Z2N2M0IwMmV5ZmhtQ0JTZ2REQU5CZ2txCmhraUc5dzBCQVFzRkFBT0NBUUVBTE1UR1E0bG1uZHpZYmVOTHh0SkFSTlpkUkw4ZmpyZXNKL1JpeUUzUlZ5SFcKd2thU3g3OTd0L24rY2dweXZQSjlqdW0yMnhCbkl4cVduR3AwcFhTZDBCZDQ5MVVpam9sZXpYVWZFWDEvQ0czSgppd3NpZEdWM09yZW95QytTNGI0R1JYd0s2MEJVQ3F6ODZJU2VYTkxhL0hwUGhkZ1Bmay9MNlNPOXA5OU5iWlNtClNVeDQ2T0l5enU0a29peEpoUmZEMFhTQWRNRW9CNWV1aWE0SXpMc00rdzRmbkRpVExURUhCS2hKQVNNaG5PMEIKT1BYQTVoUUcwS2VFK2JoZFFmS3RHWWhmZVhkQnRDVzFGQ2lTbWJ0SHFRK25KUXpYUjNqekQxQkdUbWdNWVU2WQphaURlR2JZbDlaaEtrUVRCREozTVFTR0NzeW1JdVJ6TUZaY0VaYjNIekE9PQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCg=="},"revoked.example.com.pem":{"path":"security/manager/ssl/tests/unit/test_crlite_filters/revoked.example.com.pem","sha256":"8eed9c926f16215e039c86544cf50ae78470dde6c2807ede959d46763517ee31","base64":"LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVZekNDQTB1Z0F3SUJBZ0lVSVdPeHRXQ2tGUmxQL1FGKzJ6bWVnZDA0aktjd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0RqRU1NQW9HQTFVRUF3d0RhVzUwTUNJWUR6SXdNakF3TVRBeE1EQXdNREF3V2hnUE1qQXlNREF5TURFdwpNREF3TURCYU1CNHhIREFhQmdOVkJBTU1FM0psZG05clpXUXVaWGhoYlhCc1pTNWpiMjB3Z2dFaU1BMEdDU3FHClNJYjNEUUVCQVFVQUE0SUJEd0F3Z2dFS0FvSUJBUUM2aUZHb1JJNFcxa0g5YnJhSUJqWVFQVHdUMmVya05VcTAKN1BWb1Yyd2tlOEhISmFqZzJCKzlzWndHbTI0YWh2SnI0cTlhZFd0cVpIRUllcVZhcDBXSDl4elZKSndDZnMxRAovQjVwMERnZ0taT3JJTU5KNU51NVRNSnJiQTd0RllJUDhYNnRhUnF4MHdJNml5cEI3cWR3NEE4TmpmMW1DeXV3CkpKS2tmYm1JWVhtUXNWZVFQZEk3eGVDNFNCK29OOU9JUSs4bkZ0aFZ0MlphcW40Q2tDODZleENBQmlUTUhHeVgKclpaaFc3ZmlsaExBZFRHakRKSGR0TXIzL0swZEpkTUo3N2tYRHFkbzRiTjdMeUp2YWVPMGlwVmhIZTRtMWlXZApxNUVJVGpiTEhDUUVMTDhXaXkvbDhZK1pGekc0cy81SkkvcHlVY1F4MVFPczJoZ0tOZTJOQWdNQkFBR2pnZ0dqCk1JSUJuekFlQmdOVkhSRUVGekFWZ2hOeVpYWnZhMlZrTG1WNFlXMXdiR1V1WTI5dE1ESUdDQ3NHQVFVRkJ3RUIKQkNZd0pEQWlCZ2dyQmdFRkJRY3dBWVlXYUhSMGNEb3ZMMnh2WTJGc2FHOXpkRG80T0RnNEx6Q0NBVWNHQ2lzRwpBUVFCMW5rQ0JBSUVnZ0UzQklJQk13RXhBUzhBVkNJbG1QTTlOa2dGUXRyczRPYTVUZUZjRHU2TVdSVEtTTmRlClBFaE9nRDhBQUFGdlhtYm9BQUFBQkFFQkFKMkxXYU5DYnFScE1GV0t3N3k0SXVNTEFoZVd2NmJaNU5PVEsxT0oKbllrUGo5ZE8xVW5XV1pEend6ZDRKRjRwWk42ckFSeDNaTHBZYWRkaDlHQ2NxeWh6QnB1TDQ0NWM0dGpCd0ZNTQoySGJoeGZjVzVSU2JzaEhJeklPVmpOcTNzYjE3S3VaQVNLWjI4UitCeWpIQzlONks4cFF5eXRhWFhnQS8reHhlClJ5VkxiLzZXUFdQcHJvRStBeVpBNTdPU2xwWWljU0RDM05VL3h3RmtWN1dHMGFuWVBPUHBxZnJDZjlTMjZhRzMKZlVienMvbHpPc1RNUG9XYS80a1kyR2VWUTZIa3hWWDgrOXJQYUtNM1RWeUZicUFoQUJjQUdxZEE4NGt2Yjl1VgpiSGRRWjZheHNjdHRJc2ZSdkxQVW9pZVBmYjFzSU9VWWtZQkpFemFaTGtha1RhUXdEUVlKS29aSWh2Y05BUUVMCkJRQURnZ0VCQUZHUDd6MklkRUlBdXg4aE93dExtTmZxZlQ4ZEdwNTVzSEs3SXZvZ3l5SXBmOFNydU5KY3JUVDcKdjhzTkNtOStsRWpsb0ZRZ0FvbUtZUFBFOVJpYUhML3JCZlk0em1ac251YzlqUlkzeTlCQXI2NzhuT2VGMUVvKwpoemd5L3hCeFRteTRUbmNlUWxOc2E4d01ycXJ0NWgvNUJWcG1wL3U1NFJoYXVndkJ3dmJ5azhsSnNOVTc4clBSCnJTWmErVEsvRkdQTFJYcm5JTXhQd2MwcjdrcTdOSisremlRMUVCTmVRY2QzUHg2SnZQYmNvRW1NcHZGaUVuOG8KSUR4SmQwZ2crSWxGTnF0b2NJVUgrS2NRNXFtYWFxdzdHMnJ1TVgwK0hQUnladnI2cWlqMG1wRmgwcVV6aWVuVgpSWFQyRnRXZzNmclZWc2lqQVYxZGVJQWJKbXpIUnRVPQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCg=="},"revoked-in-delta.example.com.pem":{"path":"security/manager/ssl/tests/unit/test_crlite_filters/revoked-in-delta.example.com.pem","sha256":"93bc3e3494e14ec7a828c205678d1736ca63102887feba8de980d69c3eb3700f","base64":"LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVkVENDQTEyZ0F3SUJBZ0lVZVZHZEZsbnU4QThZaExCZVloZzNrZit5RlZVd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0RqRU1NQW9HQTFVRUF3d0RhVzUwTUNJWUR6SXdNakF3TVRBeE1EQXdNREF3V2hnUE1qQXlNREF5TURFdwpNREF3TURCYU1DY3hKVEFqQmdOVkJBTU1ISEpsZG05clpXUXRhVzR0WkdWc2RHRXVaWGhoYlhCc1pTNWpiMjB3CmdnRWlNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUJEd0F3Z2dFS0FvSUJBUUM2aUZHb1JJNFcxa0g5YnJhSUJqWVEKUFR3VDJlcmtOVXEwN1BWb1Yyd2tlOEhISmFqZzJCKzlzWndHbTI0YWh2SnI0cTlhZFd0cVpIRUllcVZhcDBXSAo5eHpWSkp3Q2ZzMUQvQjVwMERnZ0taT3JJTU5KNU51NVRNSnJiQTd0RllJUDhYNnRhUnF4MHdJNml5cEI3cWR3CjRBOE5qZjFtQ3l1d0pKS2tmYm1JWVhtUXNWZVFQZEk3eGVDNFNCK29OOU9JUSs4bkZ0aFZ0MlphcW40Q2tDODYKZXhDQUJpVE1IR3lYclpaaFc3ZmlsaExBZFRHakRKSGR0TXIzL0swZEpkTUo3N2tYRHFkbzRiTjdMeUp2YWVPMAppcFZoSGU0bTFpV2RxNUVJVGpiTEhDUUVMTDhXaXkvbDhZK1pGekc0cy81SkkvcHlVY1F4MVFPczJoZ0tOZTJOCkFnTUJBQUdqZ2dHc01JSUJxREFuQmdOVkhSRUVJREFlZ2h4eVpYWnZhMlZrTFdsdUxXUmxiSFJoTG1WNFlXMXcKYkdVdVkyOXRNRElHQ0NzR0FRVUZCd0VCQkNZd0pEQWlCZ2dyQmdFRkJRY3dBWVlXYUhSMGNEb3ZMMnh2WTJGcwphRzl6ZERvNE9EZzRMekNDQVVjR0Npc0dBUVFCMW5rQ0JBSUVnZ0UzQklJQk13RXhBUzhBVkNJbG1QTTlOa2dGClF0cnM0T2E1VGVGY0R1Nk1XUlRLU05kZVBFaE9nRDhBQUFGdlhtYm9BQUFBQkFFQkFLaDVVZUZoMXlCcEZ2RFcKK1JnUlJtNWNQa0dFK0QzRC9HcHJvNFFMd2hTck5YUzVZWGhCZERyMW8wYzhQK3RJZndveUNqYTJhTCtqUm1HTApBZjY2Q0U3TVBwMm1CcG5abnVDbnVzSEh1SDBoWGVJcVJ6a2tKK09raFYxaC81RmM0Wkp6NUg3Qi9XRkk0Mm5BClVjbWJNakpCZzYvY2pWc2FLS2JFUWVFU2hQbi8rY0oxMW9VTXBHYVpjaHNuMG00amR4bDFOWUREdDErUlZzOWIKZ2dDY3l5eUxIaXlsMDNQano1OEkxdjRlcU5mNWVUWHBkMGZTdUJQZ1lqNWVQaFIwTXBTMlNFSDZQZm5YejRVVgpsakhrYUlFcmYyc0pUYVB1RThFeWZnK2l1YW1qcnBpNWZlL2gram5qWmZPNXduWGdlakk2VmZOMzRtalhMNjROCjBEOEZMd3N3RFFZSktvWklodmNOQVFFTEJRQURnZ0VCQUQ2REMyalBEcGJTZnd5SXMrTVcwa2NrdDE0cEp2NUYKZ1BWWGtNWkVQU05KSFlrYmkxclBSMS85b2xINGZRWCtySFZnWlcweFhzeHJsWldrdGRIYWVVbnRpRmRoWWdzTQpDdEFnTjB4T3VVeGI4K2tUblR6UWp3Y0dzZ2t4VjBjT2pjRzhlVXdtandLSzJaVHZpbndZYkhkRk9YRFk4a1piCjIrVFpxUXcyQldHZHVqbVJnUUhkbVh1ZzVWSS9icktiRjRLUlE3em1ObFNCV01UY0hZZkRuS2hPdFFkVXhzaHEKQWJaY0hZcE5YRmZ1RFN2alJDaU15anpWa0hFV2xtRFNOMFluTTI5V0ErOHRyQkhoazUwb2ZxVEFmeTg3VnpNQQp0MDBveUJEUktaRFozVWRZYU5DaUFYaGFIVjBPOTAxRmpSN0VQRUpHZ0lpN0dHVnpqNGJDaW8wPQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCg=="}}}
+\ No newline at end of file
+diff --git a/security/manager/ssl/stealth/test/run_stealth_generate_launch_gate.py b/security/manager/ssl/stealth/test/run_stealth_generate_launch_gate.py
+new file mode 100644
+index 000000000000..fd5a8b753b9f
+--- /dev/null
++++ b/security/manager/ssl/stealth/test/run_stealth_generate_launch_gate.py
+@@ -0,0 +1,371 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++"""The engine in the mode "generate", launched as the core launches it, against a built engine (the full Firefox).
++
++    python run_stealth_generate_launch_gate.py <firefox binary> [--crlite-data DIR] [--timeout SECONDS]
++
++The xpcshell test (run_stealth_security_state_gate.py) runs the module in the engine's shell; this one runs the whole
++engine, `firefox -headless -no-remote -profile <work profile>` and nothing else on the command line (the engine is a full
++Firefox: no -app), with a profile whose user.js has zoom.stealth.securitystate.generate and the prefs of the three
++files, and asks what only a launch can say. application.ini is the one next to the binary. The environment is the core's:
++XDG_CONFIG_HOME, XDG_CACHE_HOME, APPDATA, LOCALAPPDATA, HOME and TMPDIR/TMP/TEMP are folders of this test,
++MOZ_CRASHREPORTER_DISABLE is 1, there is no DISPLAY and no WAYLAND_DISPLAY, and the engine's output goes nowhere (it must
++print nothing; this test does not read it).
++
++  exit       the process ends by itself with status 0 (it quits itself: nothing here ends it but a time-out, which fails;
++             the tree is then killed), and with status 1 when a file is wrong, with the result file saying ok false and which
++             collection in "error" (the missing file, the missing delta, the wrong format), and with status 1 and no file when
++             the result cannot be written (a folder where the file goes).
++  result     <profile>/securitystate-result.json: the version and the BuildID of the engine that made the files are the ones
++             of application.ini; the count and the timestamps (collection_timestamp, updated_utc) of each collection are the
++             ones of its file, and the channel is the manifest's; the hashes are the sha256 of the filters, the full one first
++             and then the deltas, and as a set.
++  files      <profile>/security_state/ has the database, the filter and the delta, which are the bytes of the files it was given.
++  same       a second generation from the same files makes the same filter and delta (sha256).
++  rule       whatever the way the engine ends, it exits with 0 ONLY when it has written a result with ok true. The heavy launch
++             always runs: the list of intermediates of the size of the real one and the manifest with as many deltas as the real
++             one (66), so that the generation cannot end before a quit that came too early (a full Firefox that has no window
++             does not spin its event loop and quits at once with status 0 unless the module holds it): the window must not open
++             and the quit must come after the end, with status 0, a result with ok true and all the filters. A quit that others
++             force in the middle is not ours to answer (the first quit wins, and the status is that quit's): the outcome there is
++             the result file, which says ok false ("generation did not finish") until the end; the xpcshell test checks that
++             (marker), and this test does not claim a status for it.
++  silent     no connection reaches the proxy the engine was told to use for everything (localhost's too): a request of any kind
++             would go there; no new FILE appears outside the profile (in the folders this test redirected, in the engine's own
++             folder, and in the folder the process runs in); the only things allowed to appear are the empty folders that the
++             profile service and the crash reporter's and telemetry's directories make at every launch of Firefox with any
++             profile (ALLOWED_EMPTY_FOLDERS), and, on Linux, the cache that fontconfig writes in XDG_CACHE_HOME (ALLOWED_FILES).
++
++The times in the files are fixed; nothing here sleeps. The data are made by run_stealth_security_state_gate.py (Mozilla's CRLite
++test data from crlite_test_data.json, certificates made on the run). Exit status: 0 when everything passed, 1 when something
++failed. It works on Linux and Windows (firefox.exe; the tree is killed on a time-out).
++"""
++
++import argparse
++import configparser
++import hashlib
++import json
++import os
++import re
++import shutil
++import socket
++import subprocess
++import sys
++import tempfile
++import threading
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++sys.path.insert(0, HERE)
++import run_stealth_security_state_gate as gate  # noqa: E402
++
++DEFAULT_TIMEOUT_S = 120
++# The redirected folders the core points the engine at, by the variable that names them.
++FOLDERS = ("home", "config", "cache", "appdata", "localappdata", "tmp")
++# The empty folders that Firefox makes at every launch with any profile, per redirected folder (relative paths, with "/"). They are
++# the ones a launch of the full Firefox made in a first run in the redirected folders (Linux, measured on firefox-67 with the module
++# and the hook of this series): the profile service (nsToolkitProfileService, nsXREDirProvider::GetUserDataDirectory) makes
++# <config>/mozilla/firefox and <cache>/mozilla/firefox, the crash reporter's and the telemetry's directories (Crash Reports, its
++# events folder, Pending Pings) are made under the first even with the crash reporter off, and the default download folder is
++# made in HOME. None holds a file: any file that appears is a failure (below).
++# Windows (APPDATA, LOCALAPPDATA): the analogous folders, Mozilla/Firefox and the same three; not measured: Firefox on Windows asks
++# the system for its known folders, so the redirected ones may stay untouched.
++ALLOWED_EMPTY_FOLDERS = {
++    "linux": {
++        "home": {"Downloads"},
++        "config": {"mozilla", "mozilla/firefox", "mozilla/firefox/Crash Reports", "mozilla/firefox/Crash Reports/events",
++                   "mozilla/firefox/Pending Pings"},
++        "cache": {"mozilla", "mozilla/firefox", "fontconfig"},
++    },
++    "windows": {
++        "appdata": {"Mozilla", "Mozilla/Firefox", "Mozilla/Firefox/Crash Reports", "Mozilla/Firefox/Crash Reports/events",
++                    "Mozilla/Firefox/Pending Pings"},
++        "localappdata": {"Mozilla", "Mozilla/Firefox"},
++    },
++}
++# The only files allowed outside the profile: the cache that fontconfig (the library, not Firefox) writes in its own folder of
++# XDG_CACHE_HOME when the engine shows it the font bundle (the `wrapper.e2e.fontconfig` suite is about that): CACHEDIR.TAG and the
++# cache files named <hash>-le64.cache-<n>. Linux only. Anything else is a failure.
++ALLOWED_FILES = {
++    "linux": re.compile(r"^cache:fontconfig/(CACHEDIR\.TAG|[0-9a-f]+-[a-z0-9]+\.cache-\d+)$"),
++    "windows": re.compile(r"(?!)"),
++}
++
++
++class Heard:
++    """A listener that counts the connections made to it, and keeps the first bytes of each (what the engine asked for)."""
++
++    def __init__(self):
++        self.sock = socket.socket()
++        self.sock.bind(("127.0.0.1", 0))
++        self.sock.listen(16)
++        self.port = self.sock.getsockname()[1]
++        self.connections = 0
++        self.samples = []
++        threading.Thread(target=self._run, daemon=True).start()
++
++    def _run(self):
++        while True:
++            try:
++                conn, _ = self.sock.accept()
++            except OSError:
++                return
++            self.connections += 1
++            threading.Thread(target=self._sample, args=(conn,), daemon=True).start()
++
++    def _sample(self, conn):
++        try:
++            conn.settimeout(0.5)
++            data = conn.recv(200)
++        except OSError:
++            data = b""
++        finally:
++            conn.close()
++        if len(self.samples) < 10:
++            self.samples.append(data.split(bytes([13, 10]))[0].decode("latin-1")[:120])
++
++    def close(self):
++        self.sock.close()
++
++
++def listing(root):
++    """-> (files, folders): relative path -> mtime for the files, the set of the folders (relative paths, with "/")."""
++    found, folders = {}, set()
++    for base, dirs, names in os.walk(root):
++        for d in dirs:
++            folders.add(os.path.relpath(os.path.join(base, d), root).replace(os.sep, "/"))
++        for name in names:
++            path = os.path.join(base, name)
++            try:
++                found[os.path.relpath(path, root).replace(os.sep, "/")] = os.stat(path).st_mtime_ns
++            except OSError:
++                pass
++    return found, folders
++
++
++def sha(path):
++    with open(path, "rb") as fh:
++        return hashlib.sha256(fh.read()).hexdigest()
++
++
++def environment(redirected):
++    """The core's environment for the launch: the redirected folders, no display, the crash reporter off."""
++    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
++    env.update(
++        HOME=redirected["home"],
++        XDG_CONFIG_HOME=redirected["config"],
++        XDG_CACHE_HOME=redirected["cache"],
++        APPDATA=redirected["appdata"],
++        LOCALAPPDATA=redirected["localappdata"],
++        TMPDIR=redirected["tmp"],
++        TMP=redirected["tmp"],
++        TEMP=redirected["tmp"],
++        MOZ_CRASHREPORTER_DISABLE="1",
++    )
++    return env
++
++
++def launch(binary, work, label, files, timeout, block_result=False):
++    """One launch of the engine; -> what it did (exit status, result file, connections heard, what it wrote outside the profile)."""
++    profile = os.path.join(work, "profile-" + label)
++    redirected = {name: os.path.join(work, name + "-" + label) for name in FOLDERS}
++    cwd = os.path.join(work, "cwd-" + label)
++    for d in [profile, cwd] + list(redirected.values()):
++        os.makedirs(d)
++    if block_result:
++        # a folder where the result goes: the generation works, the result cannot be written
++        os.makedirs(os.path.join(profile, "securitystate-result.json"))
++    heard = Heard()
++    prefs = {
++        "zoom.stealth.securitystate.generate": True,
++        "zoom.stealth.intermediates.file": files["intermediates"],
++        "zoom.stealth.onecrl.file": files["onecrl"],
++        "zoom.stealth.crlite.file": files["crlite"],
++        "network.proxy.type": 1,
++        "network.proxy.http": "127.0.0.1",
++        "network.proxy.http_port": heard.port,
++        "network.proxy.ssl": "127.0.0.1",
++        "network.proxy.ssl_port": heard.port,
++        "network.proxy.socks": "127.0.0.1",
++        "network.proxy.socks_port": heard.port,
++        "network.proxy.no_proxies_on": "",
++        "network.proxy.allow_hijacking_localhost": True,
++    }
++    with open(os.path.join(profile, "user.js"), "w", encoding="utf-8") as fh:
++        for k, v in prefs.items():
++            fh.write("user_pref(%s, %s);\n" % (json.dumps(k), json.dumps(v)))
++    engine_dir = os.path.dirname(binary)
++    watched = {"engine": engine_dir, "cwd": cwd}
++    watched.update(redirected)
++    before = {name: listing(path) for name, path in watched.items()}
++    proc = subprocess.Popen(
++        [binary, "-headless", "-no-remote", "-profile", profile],
++        env=environment(redirected),
++        cwd=cwd,
++        stdin=subprocess.DEVNULL,
++        stdout=subprocess.DEVNULL,
++        stderr=subprocess.DEVNULL,
++        start_new_session=(os.name != "nt"),
++    )
++    try:
++        rc = proc.wait(timeout=timeout)
++    except subprocess.TimeoutExpired:
++        rc = None
++    finally:
++        # the tree, whatever happened: nothing the engine started outlives the launch
++        gate.kill_tree(proc)
++        proc.wait()
++    heard.close()
++    after = {name: listing(path) for name, path in watched.items()}
++    result_path = os.path.join(profile, "securitystate-result.json")
++    result = None
++    if os.path.isfile(result_path):
++        with open(result_path, encoding="utf-8") as fh:
++            result = json.load(fh)
++    new_files, new_folders, changed = [], [], []
++    for name in watched:
++        (b_files, b_folders), (a_files, a_folders) = before[name], after[name]
++        if name == "engine":
++            changed = sorted(set(a_files) ^ set(b_files) | {k for k in a_files if k in b_files and a_files[k] != b_files[k]})
++        else:
++            new_files += [name + ":" + k for k in sorted(set(a_files) - set(b_files))]
++            new_folders += [(name, k) for k in sorted(a_folders - b_folders)]
++    return {
++        "rc": rc,
++        "profile": profile,
++        "result": result,
++        "heard": heard.connections,
++        "heard_samples": heard.samples,
++        "engine_changed": changed,
++        "files_outside": new_files,
++        "folders_outside": new_folders,
++    }
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("firefox", help="the engine's firefox binary (firefox.exe on Windows); application.ini is next to it")
++    ap.add_argument("--crlite-data", help="a folder with Mozilla's test_crlite_filters files, instead of crlite_test_data.json")
++    ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT_S, help="seconds a launch may take before it is killed and fails")
++    args = ap.parse_args()
++    binary = os.path.abspath(args.firefox)
++    timeout = args.timeout
++    system = "windows" if os.name == "nt" else "linux"
++    allowed_empty = ALLOWED_EMPTY_FOLDERS[system]
++    problems = []
++
++    def check(condition, message):
++        if not condition:
++            problems.append(message)
++
++    ini = configparser.ConfigParser()
++    ini.read(os.path.join(os.path.dirname(binary), "application.ini"))
++    if not ini.has_option("App", "BuildID"):
++        sys.exit("no application.ini with App/BuildID next to " + binary)
++
++    work = tempfile.mkdtemp(prefix="stealth-generate-launch-")
++    try:
++        fixture_file = gate.make_fixture(work, 1800, gate.crlite_data_dir(args.crlite_data, work))
++        with open(fixture_file, encoding="utf-8") as fh:
++            fixture = json.load(fh)
++        files = {"intermediates": fixture["files"]["intermediates"], "onecrl": fixture["files"]["onecrl"],
++                 "crlite": fixture["files"]["crlite"]["delta"]}
++        source_dir = os.path.dirname(files["crlite"])
++        meta = fixture["meta"]
++        full_hash, delta_hash = fixture["hashes"]["full"], fixture["hashes"]["delta"]
++
++        a = launch(binary, work, "a", files, timeout)
++        print("a: exit %s, heard %s, engine files changed %s, files outside %s, folders outside %s"
++              % (a["rc"], a["heard"], a["engine_changed"][:3], a["files_outside"][:5], a["folders_outside"][:8]))
++        check(a["rc"] == 0, "exit status %s (None: it had not ended after %d s)" % (a["rc"], timeout))
++        r = a["result"]
++        check(bool(r) and r["ok"] is True and r["error"] is None, "the result is not ok: %s" % r)
++        if r:
++            check(r["engine"]["version"] == ini["App"]["Version"] and r["engine"]["build_id"] == ini["App"]["BuildID"],
++                  "the result names the engine %s, the engine is %s %s" % (r["engine"], ini["App"]["Version"], ini["App"]["BuildID"]))
++            check(sorted(r) == ["collections", "crlite_filter_hashes", "engine", "error", "format", "ok"],
++                  "the keys of the result are %s" % sorted(r))
++            c = r["collections"]
++            check(sorted(c) == ["cert-revocations", "intermediates", "onecrl"], "the collections are %s" % sorted(c))
++            check([c["intermediates"]["count"], c["intermediates"]["collection_timestamp"]]
++                  == [meta["intermediates_count"], meta["intermediates_timestamp"]], "intermediates: %s" % c["intermediates"])
++            check([c["onecrl"]["count"], c["onecrl"]["collection_timestamp"], c["onecrl"]["updated_utc"]]
++                  == [meta["onecrl_count"], meta["onecrl_timestamp"], meta["updated_utc"]], "onecrl: %s" % c["onecrl"])
++            check([c["cert-revocations"]["count"], c["cert-revocations"]["collection_timestamp"], c["cert-revocations"]["updated_utc"], c["cert-revocations"]["channel"]]
++                  == [2, meta["crlite_timestamp"], meta["updated_utc"], "default"], "cert-revocations: %s" % c["cert-revocations"])
++            check(r["crlite_filter_hashes"] == [full_hash, delta_hash], "the hashes are %s" % r["crlite_filter_hashes"])
++            check(set(r["crlite_filter_hashes"]) == {full_hash, delta_hash}, "the set of the hashes is %s" % sorted(set(r["crlite_filter_hashes"])))
++            check(r["format"] == 1 and sorted(r["engine"]) == ["build_id", "version"], "format or engine keys: %s" % {k: r[k] for k in ("format", "engine")})
++        state = os.path.join(a["profile"], "security_state")
++        names = sorted(os.listdir(state)) if os.path.isdir(state) else []
++        check(names == sorted(["data.safe.bin", "crlite.filter", gate.DELTA_FILTER]), "security_state/ has %s" % names)
++        for name, key in (("crlite.filter", "full"), (gate.DELTA_FILTER, "delta")):
++            path = os.path.join(state, name)
++            check(os.path.exists(path) and sha(path) == fixture["hashes"][key], "%s is not the bytes it was given" % name)
++        check(a["heard"] == 0, "the proxy heard %d connection(s), the first ones asked for %s" % (a["heard"], a["heard_samples"]))
++        check(not a["engine_changed"], "the engine's folder changed: %s" % a["engine_changed"][:5])
++        stray_files = [f for f in a["files_outside"] if not ALLOWED_FILES[system].match(f)]
++        check(not stray_files, "files written outside the profile: %s" % stray_files)
++        stray = [(n, f) for n, f in a["folders_outside"] if f not in allowed_empty.get(n, ())]
++        check(not stray, "folders other than the profile service's empty ones outside the profile: %s" % stray)
++
++        b = launch(binary, work, "b", files, timeout)
++        check(b["rc"] == 0, "b: exit status %s" % b["rc"])
++        for name in ("crlite.filter", gate.DELTA_FILTER):
++            pa, pb = os.path.join(a["profile"], "security_state", name), os.path.join(b["profile"], "security_state", name)
++            check(os.path.exists(pa) and os.path.exists(pb) and sha(pa) == sha(pb), "two generations from the same files: %s differs" % name)
++
++        for label, over, word in (
++            ("missing-file", {"onecrl": fixture["files"]["missing"]}, "onecrl"),
++            ("missing-delta", {"crlite": fixture["files"]["crlite"]["missing_delta"]}, "cert-revocations"),
++            ("wrong-format", {"intermediates": fixture["files"]["bad_format"]}, "intermediates"),
++        ):
++            bad = launch(binary, work, label, {**files, **over}, timeout)
++            print("%s: exit %s" % (label, bad["rc"]))
++            check(bad["rc"] == 1, "%s: exit status %s" % (label, bad["rc"]))
++            check(bool(bad["result"]) and bad["result"]["ok"] is False and (bad["result"]["error"] or "").startswith(word + ": "),
++                  "%s: the result says %s" % (label, bad["result"] and bad["result"]["error"]))
++
++        def rule(label, run):
++            check(run["rc"] != 0 or (bool(run["result"]) and run["result"]["ok"] is True),
++                  "%s: exit status 0 and no result with ok true: %s" % (label, run["result"]))
++
++        rule("a", a)
++        rule("b", b)
++        # Enough work that the generation cannot end before an early quit could happen: the list of intermediates of the size
++        # of the real one, and the manifest with as many deltas as the real one (66: each is a file, a write and a new time in
++        # the database). The deltas are copies of Mozilla's one, under other names.
++        heavy = os.path.join(work, "heavy")
++        os.makedirs(heavy)
++        names = ["%02d-%s" % (n, gate.DELTA_FILTER) for n in range(66)]
++        shutil.copy(os.path.join(source_dir, gate.FULL_FILTER), heavy)
++        for name in names:
++            shutil.copy(os.path.join(source_dir, gate.DELTA_FILTER), os.path.join(heavy, name))
++        heavy_manifest = {"format": 1, "collection": "cert-revocations", "channel": "default", "collection_timestamp": 1,
++                          "updated_utc": gate.UPDATED_UTC, "full": gate.file_entry(heavy, gate.FULL_FILTER),
++                          "deltas": [gate.file_entry(heavy, name) for name in names]}
++        gate.write_json(os.path.join(heavy, "crlite.json"), heavy_manifest)
++        heavy_run = launch(binary, work, "heavy", {**files, "crlite": os.path.join(heavy, "crlite.json")}, timeout)
++        print("heavy (66 deltas): exit %s, result ok %s" % (heavy_run["rc"], heavy_run["result"] and heavy_run["result"]["ok"]))
++        rule("heavy", heavy_run)
++        check(heavy_run["rc"] == 0 and bool(heavy_run["result"]) and heavy_run["result"]["ok"] is True
++              and heavy_run["result"]["crlite_filter_hashes"] == [full_hash] + [delta_hash] * 66,
++              "heavy: the generation did not get to the end: exit %s, result %s" % (heavy_run["rc"], heavy_run["result"]))
++        state_heavy = os.path.join(heavy_run["profile"], "security_state")
++        check(os.path.isdir(state_heavy) and sorted(os.listdir(state_heavy)) == sorted(["data.safe.bin", "crlite.filter"] + names),
++              "heavy: security_state/ has %s" % (sorted(os.listdir(state_heavy)) if os.path.isdir(state_heavy) else None))
++
++        blocked = launch(binary, work, "blocked", files, timeout, block_result=True)
++        print("blocked-result: exit %s" % blocked["rc"])
++        check(blocked["rc"] == 1 and blocked["result"] is None, "blocked result: exit %s, result %s" % (blocked["rc"], blocked["result"]))
++    finally:
++        shutil.rmtree(work, ignore_errors=True)
++    for p in problems:
++        print("FAIL", p)
++    print("PASS the engine in generate mode makes security_state/ and exits" if not problems else "FAIL: %d" % len(problems))
++    return 1 if problems else 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/security/manager/ssl/stealth/test/run_stealth_security_state_gate.py b/security/manager/ssl/stealth/test/run_stealth_security_state_gate.py
+new file mode 100644
+index 000000000000..d19e8ad8aeee
+--- /dev/null
++++ b/security/manager/ssl/stealth/test/run_stealth_security_state_gate.py
+@@ -0,0 +1,906 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++"""The test of the security state the core declares, against a built engine.
++
++    python run_stealth_security_state_gate.py <firefox binary>
++        [--cases generate,inspect,...]
++        [--module-file StealthSecurityState.sys.mjs] [--crlite-data DIR]
++        [--junit FILE]
++    python run_stealth_security_state_gate.py --make-crlite-data DIR
++
++Each case is one `firefox -xpcshell stealth_security_state_case.js` process with
++a profile of its own (stealth_security_state_case.js says what each case asks).
++The package of the engine carries the xpcshell shell but not the xpcshell
++harness, which is why the profiles, the certificates and the files are made here.
++
++The engine makes <profile>/security_state/ in its mode "generate" from the files
++the core declares, and a launch finds it there. The cases:
++
++  generate         two profiles, from the same files: both exit 0 and say ok (the
++                   engine's version and BuildID, the count and the timestamps of every
++                   collection, the hashes of the filters); crlite.filter and the delta
++                   have the same sha256 in both, and are the bytes of the files; and the
++                   database is the same by content, asked of cert_storage's API in a
++                   process of its own: the same hashes, the same state of every OneCRL
++                   record, the same answer to every verification.
++  ready            a copy of the state of a generated profile, put in a new profile:
++                   a process that uses it gives the same answers (a certificate revoked in
++                   the full filter and one revoked in a delta are -8180, a valid one and one
++                   the filter does not cover are 0, the intermediates and OneCRL work) and
++                   does not rewrite a file (sha256, mtime and inode of every file, before
++                   and after).
++  empty            a profile with no state: the answers of a launch before the core has
++                   made one (nothing revoked, the intermediate of the list unknown).
++  ready_settles    whenStorageReady() (what Juggler waits for): resolved, not pending, never
++                   rejected, the same promise on every call, `lastReady.result` is
++                   "called-back", on an empty profile and on a profile with a ready state (a
++                   copy of the one `generate` made), the filters it sees being the state's.
++  poller           RemoteSecuritySettings.init() leaves the three clients (OneCRL, intermediates,
++                   CRLite filters) null; one poll of a local fake settings server that lists
++                   security-state/onecrl, security-state/intermediates and
++                   security-state/cert-revocations, and one collection of another bucket with a
++                   client the case registers itself, makes no request that touches a collection of
++                   security-state and does ask for the other one (the poller is alive).
++  generate_without_delta, generate_fails, quit_refused, run_and_quit, marker,
++  result_not_writable, profile_not_writable, no_import, never_asked, category
++                   see stealth_security_state_case.js.
++
++The files the core declares, in the formats the core writes (format 1):
++
++  intermediates  a list with the intermediate of the run among 1800 others (the
++                 leaf verifies only if that intermediate is in cert_storage).
++  onecrl         the OneCRL revocations: one intermediate listed by issuer and
++                 serial, one by subject and public key hash, among 900 other
++                 records; a third intermediate is not listed.
++  crlite         manifests (format 1) with the full filter and the delta of
++                 Mozilla's CRLite test data, next to their files, and the ones with
++                 something wrong in them.
++
++The files carry what the core writes besides what the engine reads, and the
++engine ignores it without an error: `collection`, `count` and a `derHash` for every
++certificate (intermediates), `collection` and `enabled` (OneCRL; the engine imports every
++record, enabled or not, as updateCertBlocklist does), `collection`, and `sha256` and `size`
++for every file (CRLite); the times are ISO strings and are passed on as they are.
++
++The certificates of the first two are made on every run (a root and the
++intermediates and leaves under it, with the `cryptography` library). The CRLite
++data are Mozilla's own test data (security/manager/ssl/tests/unit/
++test_crlite_filters/: the filters, and the certificates they say are revoked). Only this
++test folder is checked out where the gate runs, so they are in crlite_test_data.json next to
++this file (per file: Mozilla's path, sha256, base64; every sha256 is checked before use):
++the gate unpacks that file unless --crlite-data names a folder that has the files. The file
++is made by `--make-crlite-data DIR`, DIR being Mozilla's test_crlite_filters folder. The
++times in the files are fixed: nothing here reads the clock but the certificates' validity.
++
++--module-file tests a source of the module before the engine is built: the case
++loads it from a resource: URL pointed at its folder, and calls its startup class
++as the profile-after-change category does. (`category` and `poller` are about the
++package and ignore it.)
++
++--junit FILE writes the verdict as a junit (xunit2) file: one testcase per case, named `case:<name>`, its classname the path of this script as a
++dotted module (what the hook tests judge turns back into this file). A case that passed is a passed testcase, one that failed is a <failure>, one that
++did not run (a process that did not start or did not answer, a case the run stopped before) is an <error>, one that --cases did not select is
++<skipped/>: a skipped case is never a pass. The exit status is the same with or without it.
++
++Exit status: 0 when every case passed, 1 when one failed, 2 when one did not run.
++"""
++
++import argparse
++import base64
++import datetime
++import hashlib
++import http.server
++import json
++import os
++import shutil
++import subprocess
++import sys
++import tempfile
++import threading
++import urllib.parse
++import xml.etree.ElementTree as ET
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++CASE_SCRIPT = os.path.join(HERE, "stealth_security_state_case.js")
++CRLITE_DATA_FILE = os.path.join(HERE, "crlite_test_data.json")
++MOZILLA_CRLITE_DIR = "security/manager/ssl/tests/unit/test_crlite_filters"
++ALL_CASES = [
++    "generate",
++    "ready",
++    "ready_settles",
++    "empty",
++    "generate_without_delta",
++    "generate_fails",
++    "quit_refused",
++    "run_and_quit",
++    "marker",
++    "result_not_writable",
++    "profile_not_writable",
++    "no_import",
++    "never_asked",
++    "category",
++    "poller",
++]
++# The cases about the package, not about the module's source.
++PACKAGE_ONLY = ("category", "poller")
++UPDATED_UTC = "2020-01-01T00:00:00Z"
++TIMEOUT_S = 180
++INTERMEDIATES_TS = 1900000000001
++ONECRL_TS = 1900000000002
++CRLITE_TS = 1900000000003
++# The collection of another bucket that the poller case registers a client for. Its timestamp is the one the
++# fake feed gives it, and the one a request names in `_expected` when the poller asks for it.
++PROBE_BUCKET = "stealth-probe"
++PROBE_COLLECTION = "stealth-poller-probe"
++PROBE_TS = 1900000000004
++CRLITE_LEAVES = [
++    "valid",
++    "not-covered",
++    "revoked",
++    "revoked-in-delta",
++]
++FULL_FILTER = "20200101-0-filter"
++DELTA_FILTER = "20200101-1-filter.delta"
++# the files of Mozilla's CRLite test data the gate uses
++CRLITE_FILES = [FULL_FILTER, DELTA_FILTER, "ca.pem", "int.pem"] + ["%s.example.com.pem" % n for n in CRLITE_LEAVES]
++
++
++def b64(raw):
++    return base64.b64encode(raw).decode("ascii")
++
++
++def utc(moment):
++    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
++
++
++def write_json(path, value):
++    with open(path, "w", encoding="utf-8", newline="") as fh:
++        fh.write(json.dumps(value, separators=(",", ":")))
++
++
++def pem_to_der_b64(path):
++    with open(path, encoding="ascii") as fh:
++        lines = [ln.strip() for ln in fh if ln.strip() and not ln.startswith("-----")]
++    return "".join(lines)
++
++
++def make_crlite_data(source_dir, out=CRLITE_DATA_FILE):
++    """Writes crlite_test_data.json from Mozilla's test_crlite_filters folder: per file, its path in Mozilla's tree,
++    its sha256 and its bytes in base64. The same folder makes the same file."""
++    files = {}
++    for name in CRLITE_FILES:
++        with open(os.path.join(source_dir, name), "rb") as fh:
++            raw = fh.read()
++        files[name] = {"path": MOZILLA_CRLITE_DIR + "/" + name, "sha256": hashlib.sha256(raw).hexdigest(), "base64": b64(raw)}
++    write_json(out, {"format": 1, "source": "Mozilla's " + MOZILLA_CRLITE_DIR, "files": files})
++
++
++def unpack_crlite_data(json_path, directory):
++    """The files of crlite_test_data.json in `directory`, every sha256 checked first. Returns the directory."""
++    with open(json_path, encoding="utf-8") as fh:
++        data = json.load(fh)
++    if data.get("format") != 1 or sorted(data.get("files", {})) != sorted(CRLITE_FILES):
++        raise SystemExit("%s does not hold the files of the gate: %s" % (json_path, CRLITE_FILES))
++    os.makedirs(directory, exist_ok=True)
++    for name, entry in data["files"].items():
++        raw = base64.b64decode(entry["base64"])
++        if hashlib.sha256(raw).hexdigest() != entry["sha256"]:
++            raise SystemExit("%s: the bytes of %s are not the sha256 it names" % (json_path, name))
++        with open(os.path.join(directory, name), "wb") as fh:
++            fh.write(raw)
++    return directory
++
++
++def crlite_data_dir(option, workdir):
++    """The folder with Mozilla's CRLite test files: the one --crlite-data names, else crlite_test_data.json unpacked in workdir."""
++    if option:
++        return os.path.abspath(option)
++    return unpack_crlite_data(CRLITE_DATA_FILE, os.path.join(workdir, "crlite-data"))
++
++
++def file_entry(directory, name):
++    with open(os.path.join(directory, name), "rb") as fh:
++        raw = fh.read()
++    return {"file": name, "sha256": hashlib.sha256(raw).hexdigest(), "size": len(raw)}
++
++
++def make_chains(workdir, filler):
++    """The root, the intermediates and the leaves of the run, the list of
++    intermediates and the OneCRL file. Returns the part of the fixture about them."""
++    from cryptography import x509
++    from cryptography.hazmat.primitives import hashes, serialization
++    from cryptography.hazmat.primitives.asymmetric import ec
++    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
++
++    now = datetime.datetime.now(datetime.timezone.utc)
++
++    def name(cn):
++        return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
++
++    def build(subject, issuer, key, issuer_key, ca, path_length=None, san=None):
++        builder = (
++            x509.CertificateBuilder()
++            .subject_name(subject)
++            .issuer_name(issuer)
++            .public_key(key.public_key())
++            .serial_number(x509.random_serial_number())
++            .not_valid_before(now - datetime.timedelta(days=1))
++            .not_valid_after(now + datetime.timedelta(days=30))
++            .add_extension(
++                x509.BasicConstraints(ca=ca, path_length=path_length), critical=True
++            )
++        )
++        if ca:
++            builder = builder.add_extension(
++                x509.KeyUsage(
++                    digital_signature=True,
++                    content_commitment=False,
++                    key_encipherment=False,
++                    data_encipherment=False,
++                    key_agreement=False,
++                    key_cert_sign=True,
++                    crl_sign=True,
++                    encipher_only=False,
++                    decipher_only=False,
++                ),
++                critical=True,
++            )
++        else:
++            builder = builder.add_extension(
++                x509.SubjectAlternativeName([x509.DNSName(san)]), critical=False
++            ).add_extension(
++                x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False
++            )
++        return builder.sign(issuer_key, hashes.SHA256())
++
++    der = lambda cert: cert.public_bytes(serialization.Encoding.DER)
++    spki = lambda cert: cert.public_key().public_bytes(
++        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
++    )
++    # cert_storage keys a revocation by the bytes of the serial number's value.
++    serial_value = lambda cert: cert.serial_number.to_bytes(
++        cert.serial_number.bit_length() // 8 + 1, "big"
++    )
++
++    root_key = ec.generate_private_key(ec.SECP256R1())
++    root = build(name("Stealth Test Root"), name("Stealth Test Root"), root_key, root_key, True)
++    certs = {}
++    hostnames = {}
++    made = {}
++    # i: the intermediate that the list of intermediates carries. a, b, c: the
++    # intermediates OneCRL lists by issuer and serial, by subject and public key
++    # hash, and not at all.
++    for tag in "iabcd":
++        key, leaf_key = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
++        mid = build(name("Stealth Test Intermediate " + tag), root.subject, key, root_key, True, 0)
++        hostname = "state-%s.example.test" % tag
++        leaf = build(name(hostname), mid.subject, leaf_key, key, False, san=hostname)
++        made[tag] = (mid, key)
++        certs["mid_" + tag] = b64(der(mid))
++        certs["leaf_" + tag] = b64(der(leaf))
++        hostnames["leaf_" + tag] = hostname
++
++    # The list the core declares has about 1850 certificates, so the write to
++    # cert_storage takes as long as it does in a profile: the filler is other
++    # intermediates of the same root, which nothing verifies against. The one
++    # the leaf needs is somewhere in the middle of the list.
++    mid_i, mid_key = made["i"]
++    others = [
++        build(name("Stealth Test Filler %d" % n), root.subject, mid_key, root_key, True, 0)
++        for n in range(filler)
++    ]
++    listed = []
++    for cert in others[: filler // 2] + [mid_i] + others[filler // 2 :]:
++        raw = der(cert)
++        listed.append(
++            {
++                "derHash": b64(hashlib.sha256(raw).digest()),
++                "cert": b64(raw),
++                "subject": b64(cert.subject.public_bytes()),
++            }
++        )
++    intermediates_file = os.path.join(workdir, "intermediates.json")
++    write_json(
++        intermediates_file,
++        {
++            "format": 1,
++            "collection": "security-state/intermediates",
++            "collection_timestamp": INTERMEDIATES_TS,
++            "fetched_utc": UPDATED_UTC,
++            "count": len(listed),
++            "set_sha256": hashlib.sha256(
++                "".join(sorted(c["derHash"] for c in listed)).encode("ascii")
++            ).hexdigest(),
++            "certs": listed,
++        },
++    )
++
++    bad_format_file = os.path.join(workdir, "wrong-format.json")
++    write_json(bad_format_file, {"format": 99, "certs": [], "revocations": [], "deltas": []})
++
++    # OneCRL: the records as the collection has them, copied as they are (base64).
++    mid_a, _ = made["a"]
++    mid_b, _ = made["b"]
++    records = [
++        {"issuerName": b64(root.subject.public_bytes()), "serialNumber": b64(serial_value(mid_a))},
++        {"subject": b64(mid_b.subject.public_bytes()), "pubKeyHash": b64(hashlib.sha256(spki(mid_b)).digest())},
++    ]
++    # a record the collection marks enabled: false: the engine imports every record, as updateCertBlocklist does
++    mid_d, _ = made["d"]
++    records.append({"issuerName": b64(root.subject.public_bytes()), "serialNumber": b64(serial_value(mid_d)), "enabled": False})
++    for n in range(900):
++        if n % 2:
++            records.append({"issuerName": b64(os.urandom(48)), "serialNumber": b64(os.urandom(16))})
++        else:
++            records.append({"subject": b64(os.urandom(48)), "pubKeyHash": b64(os.urandom(32))})
++    onecrl_file = os.path.join(workdir, "onecrl.json")
++    write_json(
++        onecrl_file,
++        {
++            "format": 1,
++            "collection": "onecrl",
++            "collection_timestamp": ONECRL_TS,
++            "updated_utc": UPDATED_UTC,
++            "revocations": records,
++        },
++    )
++    return {
++        "root": b64(der(root)),
++        "certs": certs,
++        "hostnames": hostnames,
++        "meta": {
++            "intermediates_count": len(listed),
++            "intermediates_timestamp": INTERMEDIATES_TS,
++            "onecrl_count": len(records),
++            "onecrl_issuer_count": sum(1 for r in records if "issuerName" in r),
++            "onecrl_timestamp": ONECRL_TS,
++            "crlite_timestamp": CRLITE_TS,
++            "updated_utc": UPDATED_UTC,
++        },
++        "files": {
++            "intermediates": intermediates_file,
++            "onecrl": onecrl_file,
++            "missing": os.path.join(workdir, "there-is-no-such-file.json"),
++            "bad_format": bad_format_file,
++        },
++    }
++
++
++def make_crlite(workdir, data):
++    """The manifests, each in a folder of its own with its files next to it.
++    Returns the part of the fixture about them."""
++    full = os.path.join(data, FULL_FILTER)
++    delta = os.path.join(data, DELTA_FILTER)
++
++    def folder(label, deltas=True, mutate=None):
++        directory = os.path.join(workdir, "crlite-" + label)
++        os.makedirs(directory)
++        shutil.copy(full, os.path.join(directory, FULL_FILTER))
++        shutil.copy(delta, os.path.join(directory, DELTA_FILTER))
++        manifest = {
++            "format": 1,
++            "collection": "cert-revocations",
++            "channel": "default",
++            "collection_timestamp": CRLITE_TS,
++            "updated_utc": UPDATED_UTC,
++            "full": file_entry(directory, FULL_FILTER),
++            "deltas": [file_entry(directory, DELTA_FILTER)] if deltas else [],
++        }
++        if mutate:
++            mutate(directory, manifest)
++        path = os.path.join(directory, "crlite.json")
++        write_json(path, manifest)
++        return path
++
++    def wrong_format(directory, manifest):
++        manifest["format"] = 2
++
++    def missing_delta(directory, manifest):
++        manifest["deltas"] = [dict(manifest["deltas"][0], file="there-is-no-such-delta")]
++
++    def named_like_full(directory, manifest):
++        # A delta named like the full filter exists and is right but for its name: it
++        # would overwrite the filter.
++        shutil.copy(delta, os.path.join(directory, "crlite.filter"))
++        manifest["deltas"] = [dict(manifest["deltas"][0], file="crlite.filter")]
++
++    def named(name):
++        # The file the name points at exists and is right: only the check of the name leaves it out.
++        def mutate(directory, manifest):
++            target = os.path.normpath(os.path.join(directory, name)) if "\\" not in name else os.path.join(directory, name)
++            os.makedirs(os.path.dirname(target), exist_ok=True)
++            shutil.copy(delta, target)
++            manifest["deltas"] = [dict(manifest["deltas"][0], file=name)]
++        return mutate
++
++    def no_sha256(entry):
++        def mutate(directory, manifest):
++            target = manifest["full"] if entry == "full" else manifest["deltas"][0]
++            del target["sha256"]
++        return mutate
++
++    files = {
++        "no_sha256_full": folder("no-sha256-full", mutate=no_sha256("full")),
++        "no_sha256_delta": folder("no-sha256-delta", mutate=no_sha256("delta")),
++        "name_with_slash": folder("name-with-slash", mutate=named("sub/" + DELTA_FILTER)),
++        "name_with_backslash": folder("name-with-backslash", mutate=named("sub\\" + DELTA_FILTER)),
++        "name_with_dots": folder("name-with-dots", mutate=named("../" + DELTA_FILTER)),
++        "fresh": folder("fresh", deltas=False),
++        "delta": folder("delta"),
++        "bad_format": folder("bad-format", mutate=wrong_format),
++        "missing_delta": folder("missing-delta", mutate=missing_delta),
++        "named_like_full": folder("named-like-full", mutate=named_like_full),
++    }
++    sha = lambda path: hashlib.sha256(open(path, "rb").read()).hexdigest()
++    return {
++        "files": files,
++        "hashes": {"full": sha(full), "delta": sha(delta), "full_name": FULL_FILTER, "delta_name": DELTA_FILTER},
++        "certificates": {
++            "ca": pem_to_der_b64(os.path.join(data, "ca.pem")),
++            "int": pem_to_der_b64(os.path.join(data, "int.pem")),
++            "leaves": {
++                n: pem_to_der_b64(os.path.join(data, n + ".example.com.pem"))
++                for n in CRLITE_LEAVES
++            },
++        },
++    }
++
++
++def make_fixture(workdir, filler, crlite_data):
++    fixture = make_chains(workdir, filler)
++    crlite = make_crlite(workdir, crlite_data)
++    fixture["files"]["crlite"] = crlite["files"]
++    fixture["hashes"] = crlite["hashes"]
++    fixture["crlite"] = crlite["certificates"]
++    fixture_file = os.path.join(workdir, "fixture.json")
++    write_json(fixture_file, fixture)
++    return fixture_file
++
++
++class FeedServer(http.server.ThreadingHTTPServer):
++    """A Remote Settings server that lists the three collections of security-state and the collection of another
++    bucket, and answers every other request with a 404, recording each request."""
++
++    daemon_threads = True
++
++    def __init__(self):
++        super().__init__(("127.0.0.1", 0), FeedHandler)
++        self.requests = []
++
++    @property
++    def base(self):
++        return "http://127.0.0.1:%d/v1" % self.server_address[1]
++
++
++class FeedHandler(http.server.BaseHTTPRequestHandler):
++    def log_message(self, *args):
++        pass
++
++    def do_GET(self):
++        self.server.requests.append(self.path)
++        path = urllib.parse.urlsplit(self.path).path
++        if path.endswith("/buckets/monitor/collections/changes/changeset"):
++            listed = [
++                ("security-state", "onecrl", ONECRL_TS),
++                ("security-state", "intermediates", INTERMEDIATES_TS),
++                ("security-state", "cert-revocations", CRLITE_TS),
++                (PROBE_BUCKET, PROBE_COLLECTION, PROBE_TS),
++            ]
++            body = {
++                "timestamp": PROBE_TS,
++                "metadata": {},
++                "changes": [
++                    {"id": collection + "-record", "last_modified": stamp, "bucket": bucket, "collection": collection}
++                    for bucket, collection, stamp in listed
++                ],
++            }
++            code = 200
++        else:
++            body, code = {}, 404
++        raw = json.dumps(body).encode("utf-8")
++        self.send_response(code)
++        self.send_header("Content-Type", "application/json")
++        self.send_header("Content-Length", str(len(raw)))
++        self.end_headers()
++        self.wfile.write(raw)
++
++
++def kill_tree(proc):
++    if os.name == "nt":
++        subprocess.run(
++            ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
++            stdout=subprocess.DEVNULL,
++            stderr=subprocess.DEVNULL,
++        )
++    else:
++        import signal
++
++        try:
++            os.killpg(proc.pid, signal.SIGKILL)
++        except ProcessLookupError:
++            pass
++
++
++def run_case(firefox, case, fixture_file, workdir, module_file, profile_name=None, extra_env=None):
++    """-> (result, problem, log); the profile is workdir/profile-<profile_name or case>, made empty unless it is there."""
++    profile = os.path.join(workdir, "profile-" + (profile_name or case))
++    os.makedirs(profile, exist_ok=True)
++    out = os.path.join(workdir, "result-%s-%s.json" % (case, profile_name or case))
++    env = dict(os.environ)
++    env.update(
++        ST_CASE=case,
++        ST_OUT=out,
++        ST_PROFILE=profile,
++        ST_FIXTURE=fixture_file,
++        MOZ_CRASHREPORTER_DISABLE="1",
++    )
++    if module_file and case not in PACKAGE_ONLY:
++        env["ST_MODULE_FILE"] = module_file
++    if extra_env:
++        env.update(extra_env)
++    proc = subprocess.Popen(
++        [firefox, "-xpcshell", CASE_SCRIPT],
++        env=env,
++        cwd=workdir,
++        stdout=subprocess.PIPE,
++        stderr=subprocess.STDOUT,
++        start_new_session=(os.name != "nt"),
++    )
++    try:
++        output, _ = proc.communicate(timeout=TIMEOUT_S)
++    except subprocess.TimeoutExpired:
++        kill_tree(proc)
++        output, _ = proc.communicate()
++        return None, "timed out after %d s" % TIMEOUT_S, output.decode("utf-8", "replace")
++    finally:
++        if proc.poll() is None:
++            kill_tree(proc)
++    text = output.decode("utf-8", "replace")
++    if not os.path.exists(out):
++        return None, "no result written (exit %s)" % proc.returncode, text
++    with open(out, encoding="utf-8") as fh:
++        return json.load(fh), "", text
++
++
++def snapshot(directory):
++    """name -> (sha256, mtime in ns, inode, size) of every file of the directory."""
++    found = {}
++    for name in sorted(os.listdir(directory)):
++        path = os.path.join(directory, name)
++        st = os.stat(path)
++        with open(path, "rb") as fh:
++            found[name] = (hashlib.sha256(fh.read()).hexdigest(), st.st_mtime_ns, st.st_ino, st.st_size)
++    return found
++
++
++def expected_answers(fixture, full):
++    """What a profile with the state (full) or with none must answer, as caseInspect reports it."""
++    revoked = -8180  # SEC_ERROR_REVOKED_CERTIFICATE
++    unknown_issuer = -8179  # SEC_ERROR_UNKNOWN_ISSUER
++    meta = fixture["meta"]
++    if full:
++        return {
++            "has_certs": True,
++            "has_revocations": True,
++            "hashes": [fixture["hashes"]["full"], fixture["hashes"]["delta"]],
++            "onecrl_states": "1" * meta["onecrl_issuer_count"],
++            "verify": {
++                "intermediate_of_the_list": 0,
++                "onecrl_issuer_and_serial": revoked,
++                "onecrl_subject_and_key": revoked,
++                "onecrl_not_listed": 0,
++                "onecrl_enabled_false": revoked,
++                "crlite_revoked_in_full": revoked,
++                "crlite_revoked_in_delta": revoked,
++                "crlite_valid": 0,
++                "crlite_not_covered": 0,
++            },
++        }
++    return {
++        "has_certs": False,
++        "has_revocations": False,
++        "hashes": [],
++        "onecrl_states": "0" * meta["onecrl_issuer_count"],
++        "verify": {
++            "intermediate_of_the_list": unknown_issuer,
++            "onecrl_issuer_and_serial": 0,
++            "onecrl_subject_and_key": 0,
++            "onecrl_not_listed": 0,
++            "onecrl_enabled_false": 0,
++            "crlite_revoked_in_full": 0,
++            "crlite_revoked_in_delta": 0,
++            "crlite_valid": 0,
++            "crlite_not_covered": 0,
++        },
++    }
++
++
++class CaseFailed(Exception):
++    """A step that a case needs ran and failed (not the case's own check): the case is red."""
++
++
++class Verdict:
++    def __init__(self, name):
++        self.name = name
++        self.problems = []
++        self.notes = []
++
++    def check(self, condition, message):
++        if not condition:
++            self.problems.append(message)
++
++    def line(self):
++        return "%-24s %s  %s" % (
++            self.name,
++            "FAIL" if self.problems else "PASS",
++            "; ".join(self.problems) if self.problems else "; ".join(self.notes),
++        )
++
++
++def inspect_profile(firefox, fixture_file, workdir, module_file, profile_name):
++    result, problem, log = run_case(firefox, "inspect", fixture_file, workdir, module_file, profile_name)
++    if result is None:
++        raise RuntimeError("inspect of %s did not run: %s\n%s" % (profile_name, problem, log[-1500:]))
++    if "answers" not in result:
++        raise CaseFailed("inspect of %s: %s" % (profile_name, result.get("detail")))
++    return result
++
++
++def case_generate(firefox, fixture_file, fixture, workdir, module_file):
++    v = Verdict("generate")
++    sources = {
++        "crlite.filter": os.path.join(os.path.dirname(fixture["files"]["crlite"]["delta"]), FULL_FILTER),
++        DELTA_FILTER: os.path.join(os.path.dirname(fixture["files"]["crlite"]["delta"]), DELTA_FILTER),
++    }
++    made = {}
++    for name in ("gen-a", "gen-b"):
++        result, problem, log = run_case(firefox, "generate", fixture_file, workdir, module_file, name)
++        if result is None:
++            v.problems.append("%s did not run: %s %s" % (name, problem, log[-600:]))
++            return v
++        v.check(result["ok"], "%s: %s" % (name, result["detail"]))
++        state = os.path.join(workdir, "profile-" + name, "security_state")
++        made[name] = snapshot(state) if os.path.isdir(state) else {}
++        v.check(os.path.isfile(os.path.join(workdir, "profile-" + name, "securitystate-result.json")), "%s: no result file" % name)
++        v.check("data.safe.bin" in made[name], "%s: no database in security_state/" % name)
++        for target, source in sources.items():
++            with open(source, "rb") as fh:
++                want = hashlib.sha256(fh.read()).hexdigest()
++            v.check(made[name].get(target, ("",))[0] == want, "%s: %s is not the bytes of the file it was given" % (name, target))
++        v.check(sorted(made[name]) == sorted(["data.safe.bin", "crlite.filter", DELTA_FILTER]),
++                "%s: the files of security_state/ are %s" % (name, sorted(made[name])))
++    if made.get("gen-a") and made.get("gen-b"):
++        same = {n: made["gen-a"][n][0] for n in made["gen-a"] if n != "data.safe.bin"}
++        again = {n: made["gen-b"][n][0] for n in made["gen-b"] if n != "data.safe.bin"}
++        v.check(same == again, "two generations from the same files did not make the same filter and delta")
++    answers = {}
++    for name in ("gen-a", "gen-b"):
++        answers[name] = inspect_profile(firefox, fixture_file, workdir, module_file, name)["answers"]
++        v.check(answers[name] == expected_answers(fixture, True), "%s, by content: %s" % (name, json.dumps(answers[name])[:300]))
++    v.check(answers["gen-a"] == answers["gen-b"], "the two databases do not answer the same")
++    if not v.problems:
++        v.notes.append("two generations: the filter and the delta have the same sha256, the databases answer the same (hashes, %d OneCRL records, %d verifications)"
++                       % (fixture["meta"]["onecrl_issuer_count"], len(expected_answers(fixture, True)["verify"])))
++    return v
++
++
++def case_ready(firefox, fixture_file, fixture, workdir, module_file):
++    v = Verdict("ready")
++    source = os.path.join(workdir, "profile-gen-a", "security_state")
++    if not os.path.isdir(source):
++        v.problems.append("needs the profile of the case generate")
++        return v
++    profile = os.path.join(workdir, "profile-ready")
++    os.makedirs(profile)
++    shutil.copytree(source, os.path.join(profile, "security_state"))
++    state = os.path.join(profile, "security_state")
++    before = snapshot(state)
++    answers = inspect_profile(firefox, fixture_file, workdir, module_file, "ready")["answers"]
++    after = snapshot(state)
++    v.check(answers == expected_answers(fixture, True), "answers: %s" % json.dumps(answers)[:400])
++    for name in before:
++        v.check(after.get(name) == before[name], "%s was rewritten (sha256, mtime, inode)" % name)
++    v.check(sorted(after) == sorted(before), "files appeared or went: %s" % sorted(set(after) ^ set(before)))
++    if not v.problems:
++        v.notes.append("%d files used as copied (sha256, mtime, inode); revoked in the full filter and in the delta: -8180, valid and not covered: 0"
++                       % len(before))
++    return v
++
++
++def case_empty(firefox, fixture_file, fixture, workdir, module_file):
++    v = Verdict("empty")
++    answers = inspect_profile(firefox, fixture_file, workdir, module_file, "empty")["answers"]
++    v.check(answers == expected_answers(fixture, False), "answers: %s" % json.dumps(answers)[:400])
++    state = os.path.join(workdir, "profile-empty", "security_state")
++    v.check(not os.path.isdir(state) or not [n for n in os.listdir(state) if n != "data.safe.bin"],
++            "a profile with no state got files other than the database")
++    if not v.problems:
++        v.notes.append("no state: nothing revoked, the intermediate of the list unknown, no filter")
++    return v
++
++
++def case_ready_settles(firefox, fixture_file, fixture, workdir, module_file):
++    v = Verdict("ready_settles")
++    source = os.path.join(workdir, "profile-gen-a", "security_state")
++    if not os.path.isdir(source):
++        v.problems.append("needs the profile of the case generate")
++        return v
++    state = os.path.join(workdir, "profile-rs-ready")
++    os.makedirs(state)
++    shutil.copytree(source, os.path.join(state, "security_state"))
++    for label, profile_name, hashes in (
++        ("empty profile", "rs-empty", []),
++        ("ready state", "rs-ready", [fixture["hashes"]["full"], fixture["hashes"]["delta"]]),
++    ):
++        result, problem, log = run_case(firefox, "ready_settles", fixture_file, workdir, module_file, profile_name)
++        if result is None:
++            v.problems.append("%s did not run: %s %s" % (label, problem, log[-600:]))
++            continue
++        v.check(result["ok"], "%s: %s" % (label, result["detail"]))
++        v.check(result.get("hashes") == hashes, "%s: the filters it holds right after are %s" % (label, result.get("hashes")))
++        if result.get("evidence"):
++            v.notes.append("%s: %s" % (label, json.dumps(result["evidence"])))
++    if not v.problems:
++        v.notes.insert(0, "resolved, the same promise every call, called-back, on an empty profile and on a ready state")
++    return v
++
++
++def case_poller(firefox, fixture_file, fixture, workdir, module_file):
++    v = Verdict("poller")
++    server = FeedServer()
++    threading.Thread(target=server.serve_forever, daemon=True).start()
++    try:
++        # A release build ignores services.settings.server without MOZ_REMOTE_SETTINGS_DEVTOOLS.
++        result, problem, log = run_case(
++            firefox, "poller", fixture_file, workdir, module_file,
++            extra_env={"ST_SERVER": server.base, "MOZ_REMOTE_SETTINGS_DEVTOOLS": "1"},
++        )
++    finally:
++        server.shutdown()
++        server.server_close()
++    if result is None:
++        raise RuntimeError("poller did not run: %s\n%s" % (problem, log[-1500:]))
++    seen = list(server.requests)
++    paths = [(r, urllib.parse.urlsplit(r).path.lower()) for r in seen]
++    touching = [
++        r
++        for r, path in paths
++        if "/buckets/security-state" in path
++        or any("/collections/%s/" % c in path or path.endswith("/collections/" + c) for c in ("onecrl", "intermediates", "cert-revocations"))
++    ]
++    feed = [r for r, path in paths if "/collections/changes/" in path]
++    probe = [
++        r
++        for r, path in paths
++        if "/buckets/%s/collections/%s/" % (PROBE_BUCKET, PROBE_COLLECTION) in path and "_expected=%d" % PROBE_TS in r
++    ]
++    v.check(result["ok"], result["detail"])
++    v.check(bool(feed), "the poller did not ask for the changes feed")
++    v.check(bool(probe), "the poller did not ask for the collection of the other bucket: it is not alive (%d requests)" % len(seen))
++    v.check(not touching, "requests that touch a collection of security-state: %s" % touching)
++    if not v.problems:
++        v.notes.append(
++            "%d requests: feed %d, the other bucket's collection asked by the poller %d, touching security-state %d; the three clients are null"
++            % (len(seen), len(feed), len(probe), len(touching))
++        )
++    return v
++
++
++COMPOSITE = {
++    "generate": case_generate,
++    "ready": case_ready,
++    "ready_settles": case_ready_settles,
++    "empty": case_empty,
++    "poller": case_poller,
++}
++
++
++JUNIT_CLASSNAME = "security.manager.ssl.stealth.test.run_stealth_security_state_gate"
++
++
++def write_junit(path, outcomes, selected):
++    """outcomes: {case: (status, message)}, status being passed, failed or error, for the cases that ran; selected: the cases --cases asked for.
++    Every case of ALL_CASES is a testcase: one not selected is skipped, one selected with no outcome did not run (the gate stopped before it)."""
++    rows = []
++    for case in ALL_CASES:
++        if case in outcomes:
++            rows.append((case,) + tuple(outcomes[case]))
++        elif case in selected:
++            rows.append((case, "error", "did not run: the gate stopped before this case"))
++        else:
++            rows.append((case, "skipped", "not selected by --cases"))
++    count = lambda status: str(len([r for r in rows if r[1] == status]))
++    root = ET.Element("testsuites")
++    suite = ET.SubElement(
++        root, "testsuite", name="security-state", tests=str(len(rows)), failures=count("failed"), errors=count("error"), skipped=count("skipped"), time="0"
++    )
++    for case, status, message in rows:
++        testcase = ET.SubElement(suite, "testcase", classname=JUNIT_CLASSNAME, name="case:" + case, time="0")
++        if status in ("failed", "error"):
++            child = ET.SubElement(testcase, "failure" if status == "failed" else "error", message=(message or status)[:300])
++            child.text = message
++        elif status == "skipped":
++            ET.SubElement(testcase, "skipped", message=message)
++    folder = os.path.dirname(os.path.abspath(path))
++    os.makedirs(folder, exist_ok=True)
++    ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
++
++
++def main(argv=None):
++    ap = argparse.ArgumentParser()
++    ap.add_argument("firefox", nargs="?")
++    ap.add_argument("--cases", default=",".join(ALL_CASES))
++    ap.add_argument("--filler", type=int, default=1800, help="other certificates in the list of intermediates")
++    ap.add_argument("--crlite-data", help="a folder with Mozilla's test_crlite_filters files, instead of crlite_test_data.json")
++    ap.add_argument("--make-crlite-data", metavar="DIR", help="write crlite_test_data.json from Mozilla's test_crlite_filters folder DIR, and stop")
++    ap.add_argument("--module-file", help="a source of StealthSecurityState.sys.mjs to test instead of the package's")
++    ap.add_argument("--junit", metavar="FILE", help="also write the verdict as a junit (xunit2) file, one testcase case:<name> per case")
++    args = ap.parse_args(argv)
++    if args.make_crlite_data:
++        make_crlite_data(os.path.abspath(args.make_crlite_data))
++        print("wrote " + CRLITE_DATA_FILE)
++        return 0
++    if not args.firefox:
++        ap.error("the firefox binary is required")
++    # The cases run in a temporary directory: a relative path would not follow.
++    args.firefox = os.path.abspath(args.firefox)
++    module_file = os.path.abspath(args.module_file) if args.module_file else None
++    cases = args.cases.split(",")
++    for case in cases:
++        if case not in ALL_CASES:
++            sys.exit("unknown case " + case)
++
++    workdir = tempfile.mkdtemp(prefix="stealth-security-state-")
++    status = 0
++    outcomes = {}
++    try:
++        fixture_file = make_fixture(workdir, args.filler, crlite_data_dir(args.crlite_data, workdir))
++        with open(fixture_file, encoding="utf-8") as fh:
++            fixture = json.load(fh)
++        # `ready` uses what `generate` made: it runs it too, quietly, when it is asked alone
++        if "ready" in cases and "generate" not in cases:
++            case_generate(args.firefox, fixture_file, fixture, workdir, module_file)
++        for case in cases:
++            try:
++                if case in COMPOSITE:
++                    verdict = COMPOSITE[case](args.firefox, fixture_file, fixture, workdir, module_file)
++                    print(verdict.line())
++                    outcomes[case] = ("failed", "; ".join(verdict.problems)) if verdict.problems else ("passed", "; ".join(verdict.notes))
++                    if verdict.problems:
++                        status = max(status, 1)
++                    continue
++                result, problem, log = run_case(args.firefox, case, fixture_file, workdir, module_file)
++            except CaseFailed as exc:
++                print("%-24s FAIL  %s" % (case, exc))
++                outcomes[case] = ("failed", str(exc))
++                status = max(status, 1)
++                continue
++            except RuntimeError as exc:
++                print("%-24s DID NOT RUN: %s" % (case, exc))
++                outcomes[case] = ("error", "did not run: %s" % exc)
++                status = max(status, 2)
++                continue
++            if result is None:
++                print("%-24s DID NOT RUN: %s" % (case, problem))
++                print(log[-2000:])
++                outcomes[case] = ("error", "did not run: %s" % problem)
++                status = max(status, 2)
++                continue
++            ok, detail = result["ok"], result["detail"]
++            outcomes[case] = ("passed" if ok else "failed", detail)
++            print("%-24s %s  %s" % (case, "PASS" if ok else "FAIL", detail))
++            if result.get("evidence"):
++                print("%-24s evidence (never asserted): %s" % ("", json.dumps(result["evidence"])))
++            if not ok:
++                status = max(status, 1)
++    finally:
++        shutil.rmtree(workdir, ignore_errors=True)
++        if args.junit:
++            write_junit(args.junit, outcomes, cases)
++    return status
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/security/manager/ssl/stealth/test/stealth_security_state_case.js b/security/manager/ssl/stealth/test/stealth_security_state_case.js
+new file mode 100644
+index 000000000000..65d75b9309eb
+--- /dev/null
++++ b/security/manager/ssl/stealth/test/stealth_security_state_case.js
+@@ -0,0 +1,805 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// One case of the security-state test, run as `firefox -xpcshell <this file>` by
++// run_stealth_security_state_gate.py, which is the only caller (it makes the
++// certificates, the files the core declares and the profiles, and passes them in
++// the environment). No xpcshell harness is involved: the engine package has a
++// shell but not the harness, so this file does by hand what do_get_profile does
++// (a ProfD provider, profile-do-change), and reports by writing a JSON file and
++// exiting.
++//
++// The engine makes <profile>/security_state/ in its mode "generate", and a launch
++// only finds it there: the cases are about the two sides. Verifications run with
++// OCSP off: nothing is asked of the network.
++//
++// Cases (ST_CASE):
++//   generate     the three prefs name the files and zoom.stealth.securitystate.generate
++//                is set; run() (what the component does, minus the quit) imports them,
++//                exits 0 and writes securitystate-result.json in the profile: the result
++//                says ok, the engine's version and BuildID, the count and the timestamps of
++//                each collection, and the hashes of the filters (the full one first, then
++//                the delta), as the files say.
++//   generate_without_delta  the same with a CRLite manifest that has no delta.
++//   generate_fails  a file that is not there, a delta that is not there, a delta named like
++//                the full filter, a manifest or a list of another format: run() exits 1, the
++//                result says ok false and names the collection.
++//   result_not_writable, profile_not_writable  the result cannot be written (the profile's folder
++//                is closed; in the first the folder security_state/ is open): the marker cannot be
++//                written, nothing is generated, run() answers 1 and there is no result file.
++//   run_and_quit  the mode as the component runs it, with an application of the test's own: held
++//                open (enterLastWindowClosingSurvivalArea) until the generation has ended, then the
++//                quit with its status, then the exit from the area; paired when the generation
++//                fails and when it throws.
++//   marker       the result says "generation did not finish" from the start of run(), in place of an
++//                earlier result, until the real one replaces it.
++//   quit_refused  a request to quit (quit-application-requested) is refused while a generation
++//                runs, and left alone before and after it.
++//   inspect      what a launch sees in the profile (ST_PROFILE) with nothing imported: the
++//                module's whenStorageReady() is awaited (what Juggler waits for), and then: the
++//                hashes of the filters cert_storage holds, whether it
++//                has data, the state of every OneCRL record, and verifications: a leaf that only
++//                a preloaded intermediate completes, leaves of intermediates that OneCRL lists
++//                (by issuer and serial, by subject and key hash) and one that it does not, and
++//                Mozilla's test certificates at the time their validity says (revoked in the
++//                full filter, revoked in the delta, valid, not covered). The runner compares the
++//                answers with what each profile must give.
++//   ready_settles  whenStorageReady() of the module (what Juggler waits for) is resolved, not
++//                pending after 35 s and never rejected, is the same promise on every call, and
++//                lastReady.result is "called-back"; the filters cert_storage holds right after it are
++//                reported (the runner runs it on an empty profile and on a profile with a ready state).
++//   no_import    the prefs name the files but generate is not set (a normal launch): the
++//                component does nothing, cert_storage holds nothing.
++//   never_asked  with all three files declared, generating asks the network for nothing (no http
++//                channel, no Remote Settings module loaded) and the module has no code that could.
++//   category     profile-after-change names the component.
++//   poller       RemoteSecuritySettings.init() (the hook asks StealthSecurityState.ownsSync()) leaves
++//                OneCRLBlocklistClient, IntermediatePreloadsClient and CRLiteFiltersClient null; the
++//                case registers a client of its own for a collection of another bucket and polls
++//                the changes feed of a local fake settings server (ST_SERVER) that lists the three
++//                security-state collections and that one. The case reports; the runner, which owns the
++//                server, judges the requests: none touches a collection of security-state, and the
++//                one for the other bucket is made (the poller is alive). A release build honours
++//                services.settings.server only with MOZ_REMOTE_SETTINGS_DEVTOOLS, which the runner sets.
++//
++// Environment: ST_CASE, ST_OUT (result file), ST_PROFILE (empty directory),
++// ST_FIXTURE (JSON, see run_stealth_security_state_gate.py), ST_SERVER (poller), and, to test a module
++// source before it is built, ST_MODULE_FILE (a file of the module, which is then
++// loaded from a resource: URL pointed at its folder; the component is its
++// startup class, called directly).
++
++"use strict";
++
++const CONTRACT = "@mozilla.org/psm/stealth-security-state;1";
++const CATEGORY_ENTRY = "StealthSecurityState";
++const PREF_GENERATE = "zoom.stealth.securitystate.generate";
++const PREF_INTERMEDIATES = "zoom.stealth.intermediates.file";
++const PREF_ONECRL = "zoom.stealth.onecrl.file";
++const PREF_CRLITE = "zoom.stealth.crlite.file";
++const SEC_ERROR_UNKNOWN_ISSUER = Ci.nsINSSErrorsService.NSS_SEC_ERROR_BASE + 13;
++const SEC_ERROR_REVOKED_CERTIFICATE =
++  Ci.nsINSSErrorsService.NSS_SEC_ERROR_BASE + 12;
++// The time the certificates of Mozilla's CRLite test data are checked at.
++const PROBE_BUCKET = "stealth-probe";
++const PROBE_COLLECTION = "stealth-poller-probe";
++const CRLITE_CHECK_TIME = new Date("2020-01-01T00:00:00Z").getTime() / 1000;
++
++const { NetUtil } = ChromeUtils.importESModule(
++  "resource://gre/modules/NetUtil.sys.mjs"
++);
++
++const env = name => Services.env.get(name);
++
++function setUpProfile(dir) {
++  const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
++  file.initWithPath(dir);
++  const provider = {
++    getFile(prop, persistent) {
++      persistent.value = true;
++      if (["ProfD", "ProfLD", "ProfDS", "ProfLDS"].includes(prop)) {
++        return file.clone();
++      }
++      return null;
++    },
++    QueryInterface: ChromeUtils.generateQI(["nsIDirectoryServiceProvider"]),
++  };
++  Services.dirsvc
++    .QueryInterface(Ci.nsIDirectoryService)
++    .registerProvider(provider);
++  Services.obs.notifyObservers(null, "profile-do-change", "stealth-case");
++}
++
++function moduleUrl() {
++  const source = env("ST_MODULE_FILE");
++  if (!source) {
++    return "resource://gre/modules/psm/StealthSecurityState.sys.mjs";
++  }
++  const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
++  file.initWithPath(source);
++  const handler = Services.io
++    .getProtocolHandler("resource")
++    .QueryInterface(Ci.nsIResProtocolHandler);
++  handler.setSubstitution("stealth-under-test", Services.io.newFileURI(file.parent));
++  return "resource://stealth-under-test/" + file.leafName;
++}
++
++function stateModule() {
++  return ChromeUtils.importESModule(moduleUrl());
++}
++
++// What the profile-after-change category does with the component: it creates
++// it and notifies it.
++function callComponent() {
++  if (env("ST_MODULE_FILE")) {
++    new (stateModule().StealthSecurityStateStartup)().observe(
++      null,
++      "profile-after-change",
++      ""
++    );
++    return;
++  }
++  if (!(CONTRACT in Cc)) {
++    throw new Error("the component " + CONTRACT + " is not registered");
++  }
++  Cc[CONTRACT].getService(Ci.nsIObserver).observe(
++    null,
++    "profile-after-change",
++    ""
++  );
++}
++
++
++function verifyAt(certdb, cert, hostname, time) {
++  return new Promise(resolve => {
++    certdb.asyncVerifyCertAtTime(
++      cert,
++      0x0001, // certificateUsageSSLServer
++      0,
++      hostname,
++      time,
++      [],
++      prErrorCode => resolve(prErrorCode)
++    );
++  });
++}
++
++function getCertDB() {
++  Services.prefs.setIntPref("security.OCSP.enabled", 0);
++  // Mozilla's CRLite test certificates carry SCTs of a log that does not exist, as
++  // the tests of Mozilla's own (test_crlite_filters.js: "all of the tests here
++  // should work even when CT is disabled"): with CT off the timestamps are passed
++  // to CRLite as they are.
++  Services.prefs.setIntPref("security.pki.certificate_transparency.mode", 0);
++  return Cc["@mozilla.org/security/x509certdb;1"].getService(Ci.nsIX509CertDB);
++}
++
++// The chains this run made (a root and the intermediates and leaves under it)
++// and Mozilla's CRLite test chain, in the certificate database as a profile has
++// them: the roots trusted, the intermediates known to the database only as
++// intermediates (the ones the lists carry are not added).
++function prepareCertDb(fixture, { own = [], crlite = false } = {}) {
++  const certdb = getCertDB();
++  certdb.addCertFromBase64(fixture.root, "CTu,,");
++  for (const name of own) {
++    certdb.addCertFromBase64(fixture.certs[name], ",,");
++  }
++  if (crlite) {
++    certdb.addCertFromBase64(fixture.crlite.ca, "C,C,");
++    certdb.addCertFromBase64(fixture.crlite.int, ",,");
++  }
++  return certdb;
++}
++
++function leafOf(certdb, fixture, name) {
++  return certdb.constructX509FromBase64(fixture.certs[name]);
++}
++
++function crliteLeaf(certdb, fixture, name) {
++  return {
++    cert: certdb.constructX509FromBase64(fixture.crlite.leaves[name]),
++    hostname: name + ".example.com",
++  };
++}
++
++function verifyCRLiteLeaf(certdb, fixture, name) {
++  const { cert, hostname } = crliteLeaf(certdb, fixture, name);
++  return verifyAt(certdb, cert, hostname, CRLITE_CHECK_TIME);
++}
++
++function verifyOwnLeaf(certdb, fixture, name) {
++  return verifyAt(certdb, leafOf(certdb, fixture, name), fixture.hostnames[name], Date.now() / 1000);
++}
++
++// The hashes (hex, comma-separated) of the CRLite filters cert_storage holds, the
++// full one first and then the deltas in the order they were loaded.
++
++function judge(steps) {
++  return {
++    ok: steps.every(s => s.got === s.expected),
++    detail: steps
++      .map(s => s.label + ": " + s.got + (s.got === s.expected ? "" : " (expected " + s.expected + ")"))
++      .join("; "),
++    steps,
++  };
++}
++
++
++const step = (label, got, expected) => ({ label, got, expected });
++
++function setPrefs(prefs) {
++  for (const [pref, value] of Object.entries(prefs)) {
++    if (value === "" || value === null || value === undefined) {
++      Services.prefs.clearUserPref(pref);
++    } else if (typeof value == "boolean") {
++      Services.prefs.setBoolPref(pref, value);
++    } else {
++      Services.prefs.setStringPref(pref, value);
++    }
++  }
++}
++
++function filesPrefs(fixture, over = {}) {
++  return {
++    [PREF_GENERATE]: true,
++    [PREF_INTERMEDIATES]: fixture.files.intermediates,
++    [PREF_ONECRL]: fixture.files.onecrl,
++    [PREF_CRLITE]: fixture.files.crlite.delta,
++    ...over,
++  };
++}
++
++function resultFile() {
++  return PathUtils.join(env("ST_PROFILE"), "securitystate-result.json");
++}
++
++function cb(invoke) {
++  return new Promise(resolve => invoke((rv, out) => resolve({ rv, out })));
++}
++
++// A promise that is not settled within ms is a hang, said as such.
++function settlesWithin(promise, ms) {
++  const { setTimeout, clearTimeout } = ChromeUtils.importESModule(
++    "resource://gre/modules/Timer.sys.mjs"
++  );
++  return new Promise(resolve => {
++    const timer = setTimeout(() => resolve("pending"), ms);
++    promise.then(
++      () => {
++        clearTimeout(timer);
++        resolve("resolved");
++      },
++      () => {
++        clearTimeout(timer);
++        resolve("rejected");
++      }
++    );
++  });
++}
++
++const certStorage = () =>
++  Cc["@mozilla.org/security/certstorage;1"].getService(Ci.nsICertStorage);
++
++async function caseGenerate(fixture) {
++  const { StealthSecurityState } = stateModule();
++  setPrefs(filesPrefs(fixture));
++  // run() puts the IO service offline first, and stops it from managing the offline status:
++  // the case starts online, so that what it sees afterwards is run()'s doing.
++  Services.io.offline = false;
++  const onlineBefore = Services.io.offline === false;
++  const status = await StealthSecurityState.run();
++  const result = JSON.parse(await IOUtils.readUTF8(resultFile()));
++  const c = result.collections;
++  const crl = c["cert-revocations"];
++  const meta = fixture.meta;
++  const out = judge([
++    step("exit status", status, 0),
++    step("result", result.ok + ":" + result.error, "true:null"),
++    step("the IO service is online before run()", onlineBefore, true),
++    step("Services.io.offline after run()", Services.io.offline, true),
++    step("Services.io.manageOfflineStatus after run()", Services.io.manageOfflineStatus, false),
++    // the version and the BuildID are the application's (the shell of this test has none: the launch of the engine checks them,
++    // run_stealth_generate_launch_gate.py)
++    step("the engine is in the result, with these two keys", typeof result.engine + ":" + Object.keys(result.engine ?? {}).join(","),
++      "object:version,build_id"),
++    step("format of the result", result.format, 1),
++    step("counts of intermediates, OneCRL records and CRLite filters",
++      JSON.stringify([c.intermediates?.count, c.onecrl?.count, crl?.count]),
++      JSON.stringify([meta.intermediates_count, meta.onecrl_count, 2])),
++    step("timestamps of the collections",
++      JSON.stringify([c.intermediates?.collection_timestamp, c.onecrl?.collection_timestamp, c.onecrl?.updated_utc,
++        crl?.collection_timestamp, crl?.updated_utc, crl?.channel]),
++      JSON.stringify([meta.intermediates_timestamp, meta.onecrl_timestamp, meta.updated_utc, meta.crlite_timestamp, meta.updated_utc, "default"])),
++    step("crlite_filter_hashes, the full one first", result.crlite_filter_hashes.join(","), fixture.hashes.full + "," + fixture.hashes.delta),
++  ]);
++  out.engine = result.engine;
++  return out;
++}
++
++async function caseGenerateWithoutDelta(fixture) {
++  const { StealthSecurityState } = stateModule();
++  setPrefs(filesPrefs(fixture, { [PREF_CRLITE]: fixture.files.crlite.fresh }));
++  const status = await StealthSecurityState.run();
++  const result = JSON.parse(await IOUtils.readUTF8(resultFile()));
++  return judge([
++    step("exit status", status, 0),
++    step("filters", result.collections["cert-revocations"]?.count, 1),
++    step("crlite_filter_hashes", result.crlite_filter_hashes.join(","), fixture.hashes.full),
++  ]);
++}
++
++async function caseGenerateFails(fixture) {
++  const { StealthSecurityState } = stateModule();
++  const steps = [];
++  const errors = {};
++  const bad = async (label, over, word, text) => {
++    setPrefs(filesPrefs(fixture, over));
++    const status = await StealthSecurityState.run();
++    const result = JSON.parse(await IOUtils.readUTF8(resultFile()));
++    errors[label] = result.error;
++    steps.push(step(label + ", exit status", status, 1));
++    steps.push(step(label + ", result", result.ok + ":" + (result.error ?? "").split(":")[0], "false:" + word));
++    if (text) {
++      steps.push(step(label + ", the message", result.error, text));
++    }
++  };
++  await bad("a file that is not there", { [PREF_ONECRL]: fixture.files.missing }, "onecrl");
++  await bad("a manifest of another format", { [PREF_CRLITE]: fixture.files.crlite.bad_format }, "cert-revocations");
++  await bad("a delta that is not there", { [PREF_CRLITE]: fixture.files.crlite.missing_delta }, "cert-revocations");
++  await bad("a delta named like the full filter", { [PREF_CRLITE]: fixture.files.crlite.named_like_full }, "cert-revocations");
++  await bad("a delta whose name has a path separator", { [PREF_CRLITE]: fixture.files.crlite.name_with_slash }, "cert-revocations");
++  await bad("a delta whose name has a backslash", { [PREF_CRLITE]: fixture.files.crlite.name_with_backslash }, "cert-revocations");
++  await bad("a delta whose name goes up a folder", { [PREF_CRLITE]: fixture.files.crlite.name_with_dots }, "cert-revocations");
++  await bad("a list of another format", { [PREF_INTERMEDIATES]: fixture.files.bad_format }, "intermediates");
++  // crlite_filter_hashes are the manifest's sha256: a file entry without one fails the generation
++  await bad("the full filter with no sha256 in the manifest", { [PREF_CRLITE]: fixture.files.crlite.no_sha256_full }, "cert-revocations",
++    "cert-revocations: the manifest entry " + fixture.hashes.full_name + " has no sha256");
++  await bad("a delta with no sha256 in the manifest", { [PREF_CRLITE]: fixture.files.crlite.no_sha256_delta }, "cert-revocations",
++    "cert-revocations: the manifest entry " + fixture.hashes.delta_name + " has no sha256");
++  const out = judge(steps);
++  out.evidence = errors;
++  return out;
++}
++
++// The result cannot be written: the status is 1 and there is no file, whatever the
++// generation did. With the folder security_state/ made before the profile's folder
++// is closed, the generation itself works (its files are written) and only the result
++// fails; with nothing made, the generation fails as well. A user for whom a closed
++// folder is not closed (root) cannot run the case.
++//
++// Windows has no closed folder (the read-only attribute of a folder does not stop a file being
++// made in it): there the result cannot be written because a folder is where the file goes (IOUtils
++// refuses a write whose destination is a directory, whatever the platform), which stops the
++// marker, and so the generation, the same way.
++async function caseResultNotWritable(fixture, withState) {
++  const { StealthSecurityState } = stateModule();
++  const profile = env("ST_PROFILE");
++  setPrefs(filesPrefs(fixture));
++  const state = PathUtils.join(profile, "security_state");
++  if (withState) {
++    await IOUtils.makeDirectory(state);
++  }
++  if (Services.appinfo.OS == "WINNT") {
++    await IOUtils.makeDirectory(resultFile());
++    const status = await StealthSecurityState.run();
++    const isFile = (await IOUtils.stat(resultFile())).type == "regular";
++    const made = await IOUtils.exists(PathUtils.join(state, "crlite.filter"));
++    return judge([
++      step("exit status", status, 1),
++      step("a result file", isFile, false),
++      step("nothing was generated (the marker could not be written)", made, false),
++    ]);
++  }
++  await IOUtils.setPermissions(profile, 0o555);
++  try {
++    try {
++      await IOUtils.writeUTF8(PathUtils.join(profile, "probe"), "x");
++      await IOUtils.remove(PathUtils.join(profile, "probe"));
++      return { ok: false, detail: "a closed folder can be written here (root?): the case cannot run" };
++    } catch (e) {
++      // as it must be
++    }
++    const status = await StealthSecurityState.run();
++    const there = await IOUtils.exists(resultFile());
++    const made = await IOUtils.exists(PathUtils.join(state, "crlite.filter"));
++    return judge([
++      step("exit status", status, 1),
++      step("a result file", there, false),
++      step("nothing was generated (the marker could not be written)", made, false),
++    ]);
++  } finally {
++    await IOUtils.setPermissions(profile, 0o755);
++  }
++}
++
++// The mode as the component runs it (runAndQuit), with an application of the test's own:
++// the application is held open (enter) until the generation has ended, then asked to quit
++// with its status (the quit before the exit), and enter and exit are paired when the
++// generation fails and when it throws.
++async function caseRunAndQuit(fixture) {
++  const { StealthSecurityState } = stateModule();
++  const calls = [];
++  const startup = {
++    enterLastWindowClosingSurvivalArea: () => calls.push("enter"),
++    exitLastWindowClosingSurvivalArea: () => calls.push("exit"),
++    quit: (mode, status) => calls.push("quit " + mode + " " + status),
++  };
++  const force = Ci.nsIAppStartup.eForceQuit;
++  const steps = [];
++  const go = async (label, expected) => {
++    calls.length = 0;
++    let threw = "";
++    try {
++      await StealthSecurityState.runAndQuit(startup);
++    } catch (e) {
++      threw = String(e);
++    }
++    steps.push(step(label, calls.join(", ") + threw, expected));
++  };
++  setPrefs(filesPrefs(fixture));
++  await go("a generation that works", "enter, quit " + force + " 0, exit");
++  setPrefs(filesPrefs(fixture, { [PREF_ONECRL]: fixture.files.missing }));
++  await go("a generation that fails", "enter, quit " + force + " 1, exit");
++  setPrefs(filesPrefs(fixture));
++  const realRun = StealthSecurityState.run;
++  StealthSecurityState.run = () => {
++    throw new Error("run threw");
++  };
++  await go("a run that throws", "enter, quit " + force + " 1, exit");
++  StealthSecurityState.run = realRun;
++  return judge(steps);
++}
++
++// The result says "generation did not finish" from the start of run() until its end:
++// the marker is what unfinished() gives and writeResult() writes; run() writes it before
++// it touches cert_storage and replaces it with the real result at the end; a marker that
++// cannot be written stops the generation.
++async function caseMarker(fixture) {
++  const { StealthSecurityState } = stateModule();
++  const read = async () => JSON.parse(await IOUtils.readUTF8(resultFile()));
++  const steps = [];
++  const marker = StealthSecurityState.unfinished();
++  steps.push(step("the marker", JSON.stringify([marker.format, marker.ok, marker.error, marker.collections, marker.crlite_filter_hashes]),
++    JSON.stringify([1, false, "generation did not finish", {}, []])));
++  // an earlier generation of the profile that said ok: the marker takes its place
++  await IOUtils.writeUTF8(resultFile(), JSON.stringify({ format: 1, ok: true, error: null }));
++  steps.push(step("writeResult(marker)", await StealthSecurityState.writeResult(marker), true));
++  const written = await read();
++  steps.push(step("the file says", written.ok + ":" + written.error, "false:generation did not finish"));
++  // run(): a marker, then the generation (a file that is not there fails it), and the file says the real error
++  setPrefs(filesPrefs(fixture, { [PREF_ONECRL]: fixture.files.missing }));
++  const status = await StealthSecurityState.run();
++  const failed = await read();
++  steps.push(step("a failed generation", status + ":" + failed.ok + ":" + failed.error.split(":")[0], "1:false:onecrl"));
++  setPrefs(filesPrefs(fixture));
++  steps.push(step("a generation that works", await StealthSecurityState.run(), 0));
++  const done = await read();
++  steps.push(step("the file at the end", done.ok + ":" + done.error, "true:null"));
++  // A generation that never reaches its end (a quit that cannot be refused, in the middle of it, is
++  // this): the result file is replaced by the marker at once and stays so.
++  await IOUtils.remove(resultFile());
++  const realGenerate = StealthSecurityState.generate;
++  StealthSecurityState.generate = () => new Promise(() => {});
++  StealthSecurityState.run();
++  // the marker is being written: no clock, the next turn of the loop (bounded: no marker is a failure, not a hang)
++  for (let turns = 0; turns < 200000 && !(await IOUtils.exists(resultFile())); turns++);
++  StealthSecurityState.generate = realGenerate;
++  const interrupted = (await IOUtils.exists(resultFile())) ? await read() : { ok: "no file", error: "" };
++  steps.push(step("the result of a generation that does not end", interrupted.ok + ":" + interrupted.error, "false:generation did not finish"));
++  return judge(steps);
++}
++
++// While a generation runs, a request to quit is refused (the subject, a nsISupportsPRBool, is
++// set to true); before and after, it is not touched.
++async function caseQuitRefused(fixture) {
++  const { StealthSecurityState } = stateModule();
++  setPrefs(filesPrefs(fixture));
++  const request = () => {
++    const subject = Cc["@mozilla.org/supports-PRBool;1"].createInstance(Ci.nsISupportsPRBool);
++    subject.data = false;
++    Services.obs.notifyObservers(subject, "quit-application-requested");
++    return subject.data;
++  };
++  const before = request();
++  const running = StealthSecurityState.run();
++  const during = request();
++  const status = await running;
++  const after = request();
++  return judge([
++    step("a request before the generation is left alone", before, false),
++    step("a request while it runs is refused", during, true),
++    step("the generation ended", status, 0),
++    step("a request after it is left alone", after, false),
++  ]);
++}
++
++// What a launch sees in the profile.
++async function caseInspect(fixture) {
++  const certdb = prepareCertDb(fixture, { crlite: true, own: ["mid_a", "mid_b", "mid_c", "mid_d"] });
++  const cs = certStorage();
++  const t0 = ChromeUtils.now();
++  // what Juggler waits for before the client's first message: cert_storage has read <profile>/security_state/ (the
++  // background read of the deltas, the open of the database, the full filter)
++  const { StealthSecurityState } = stateModule();
++  await StealthSecurityState.whenStorageReady();
++  const ready_ms = ChromeUtils.now() - t0;
++  const prior = await cb(f => cs.hasPriorData(Ci.nsICertStorage.DATA_TYPE_CERTIFICATE, f));
++  const priorRev = await cb(f => cs.hasPriorData(Ci.nsICertStorage.DATA_TYPE_REVOCATION, f));
++  const hashes = String((await cb(f => cs.getCRLiteFilterHashes(f))).out ?? "");
++  const dec = b => Array.from(atob(b), c => c.charCodeAt(0));
++  const onecrl = JSON.parse(await IOUtils.readUTF8(fixture.files.onecrl)).revocations;
++  // The records by issuer and serial: their state is asked by the same two values. (The ones by subject and
++  // public key hash carry the hash of the key, which this API cannot be asked with: a leaf below such an
++  // intermediate is verified instead.)
++  const states = onecrl
++    .filter(r => r.issuerName)
++    .map(r => cs.getRevocationState(dec(r.issuerName), dec(r.serialNumber), [], []));
++  const verify = {
++    intermediate_of_the_list: await verifyOwnLeaf(certdb, fixture, "leaf_i"),
++    onecrl_issuer_and_serial: await verifyOwnLeaf(certdb, fixture, "leaf_a"),
++    onecrl_subject_and_key: await verifyOwnLeaf(certdb, fixture, "leaf_b"),
++    onecrl_not_listed: await verifyOwnLeaf(certdb, fixture, "leaf_c"),
++    // a record the collection marks enabled: false is revoked all the same, as in a retail Firefox
++    // (updateCertBlocklist does not look at the field)
++    onecrl_enabled_false: await verifyOwnLeaf(certdb, fixture, "leaf_d"),
++    crlite_revoked_in_full: await verifyCRLiteLeaf(certdb, fixture, "revoked"),
++    crlite_revoked_in_delta: await verifyCRLiteLeaf(certdb, fixture, "revoked-in-delta"),
++    crlite_valid: await verifyCRLiteLeaf(certdb, fixture, "valid"),
++    crlite_not_covered: await verifyCRLiteLeaf(certdb, fixture, "not-covered"),
++  };
++  return {
++    ok: true,
++    detail: "inspected",
++    answers: {
++      has_certs: prior.out,
++      has_revocations: priorRev.out,
++      hashes: hashes.split(",").filter(Boolean),
++      onecrl_states: states.join(""),
++      verify,
++    },
++    evidence: { ready_ms, ready: StealthSecurityState.lastReady },
++  };
++}
++
++// whenStorageReady() settles, whatever is in the profile (the runner runs the case on an empty one and
++// on one with a state): never pending, never rejected, one promise for every caller.
++async function caseReadySettles() {
++  const { StealthSecurityState } = stateModule();
++  const first = StealthSecurityState.whenStorageReady();
++  const second = StealthSecurityState.whenStorageReady();
++  const state = await settlesWithin(first, 35000);
++  const third = StealthSecurityState.whenStorageReady();
++  const hashes = String((await cb(f => certStorage().getCRLiteFilterHashes(f))).out ?? "");
++  const out = judge([
++    step("the promise", state, "resolved"),
++    step("the same promise on the second call", first === second, true),
++    step("the same promise after it settled", first === third, true),
++    step("lastReady.result", StealthSecurityState.lastReady?.result, "called-back"),
++  ]);
++  out.hashes = hashes.split(",").filter(Boolean);
++  out.evidence = { ready: StealthSecurityState.lastReady };
++  return out;
++}
++
++// What Remote Settings does with the security-state bucket in a full Firefox: nothing. The hook in
++// RemoteSecuritySettings.init() returns before any of the three clients exists, and a poll of a server
++// that lists them asks for none of them, while a client of another bucket is polled as ever.
++async function casePoller() {
++  Services.prefs.setStringPref("services.settings.server", env("ST_SERVER"));
++  const { RemoteSecuritySettings } = ChromeUtils.importESModule(
++    "resource://gre/modules/psm/RemoteSecuritySettings.sys.mjs"
++  );
++  const { RemoteSettings } = ChromeUtils.importESModule(
++    "resource://services-settings/remote-settings.sys.mjs"
++  );
++  const returned = RemoteSecuritySettings.init();
++  const created = client => (client === null ? "null" : "created");
++  const clients = [
++    created(RemoteSecuritySettings.OneCRLBlocklistClient),
++    created(RemoteSecuritySettings.IntermediatePreloadsClient),
++    created(RemoteSecuritySettings.CRLiteFiltersClient),
++  ];
++  // A client of the case's own, for a collection of another bucket: the proof that the poller is alive.
++  const probe = RemoteSettings(PROBE_COLLECTION, { bucketName: PROBE_BUCKET });
++  let pollError = "";
++  try {
++    await RemoteSettings.pollChanges({ trigger: "manual" });
++  } catch (e) {
++    // The fake server cannot sign what it lists: a failed sync of the probe is expected, the requests
++    // it made are the evidence the runner judges.
++    pollError = String(e);
++  }
++  // Whatever the poll-end observers started is on its way.
++  await new Promise(resolve => Services.tm.dispatchToMainThread(resolve));
++  const out = judge([
++    step("init() answers the object", returned === RemoteSecuritySettings, true),
++    step("OneCRLBlocklistClient, IntermediatePreloadsClient, CRLiteFiltersClient", clients.join(","), "null,null,null"),
++    step("the client of the other bucket is registered", !!probe, true),
++  ]);
++  out.evidence = { pollError };
++  return out;
++}
++
++// A normal launch: the prefs name the files, generate is not set.
++async function caseNoImport(fixture) {
++  setPrefs(filesPrefs(fixture, { [PREF_GENERATE]: "" }));
++  // The component's observer starts the generation synchronously when it does: a spy on run() sees it at once.
++  const { StealthSecurityState } = stateModule();
++  const realRun = StealthSecurityState.run;
++  let started = 0;
++  StealthSecurityState.run = function () {
++    started++;
++    return realRun.call(this);
++  };
++  callComponent();
++  StealthSecurityState.run = realRun;
++  const cs = certStorage();
++  const certs = await cb(f => cs.hasPriorData(Ci.nsICertStorage.DATA_TYPE_CERTIFICATE, f));
++  const revs = await cb(f => cs.hasPriorData(Ci.nsICertStorage.DATA_TYPE_REVOCATION, f));
++  const hashes = String((await cb(f => cs.getCRLiteFilterHashes(f))).out ?? "");
++  let resultThere = true;
++  try {
++    await IOUtils.readUTF8(resultFile());
++  } catch (e) {
++    resultThere = false;
++  }
++  return judge([
++    step("generations started by the component", started, 0),
++    step("certificates in cert_storage", certs.out, false),
++    step("revocations in cert_storage", revs.out, false),
++    step("filters in cert_storage", hashes, ""),
++    step("a result file", resultThere, false),
++  ]);
++}
++
++// Asks nothing of the network: with the three files declared, generating opens no
++// http channel while the data are written and for a while after, the Remote Settings
++// modules (the only code that could ask for these collections) are not loaded, and the
++// module's own source has nothing that opens a channel.
++async function caseNeverAsked(fixture) {
++  const requests = [];
++  const topics = ["http-on-opening-request", "http-on-modify-request", "http-on-before-connect"];
++  const observer = {
++    observe(subject, topic) {
++      try {
++        requests.push(topic + " " + subject.QueryInterface(Ci.nsIChannel).URI.spec);
++      } catch (e) {
++        requests.push(topic);
++      }
++    },
++  };
++  for (const topic of topics) {
++    Services.obs.addObserver(observer, topic);
++  }
++  setPrefs(filesPrefs(fixture));
++  const status = await stateModule().StealthSecurityState.run();
++  const result = JSON.parse(await IOUtils.readUTF8(resultFile()));
++  const certdb = prepareCertDb(fixture, { crlite: true, own: ["mid_a"] });
++  await verifyCRLiteLeaf(certdb, fixture, "revoked");
++  await verifyOwnLeaf(certdb, fixture, "leaf_a");
++  // A request made late (a timer, an idle callback) is still a request.
++  const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
++  await new Promise(resolve => setTimeout(resolve, 1500));
++  for (const topic of topics) {
++    Services.obs.removeObserver(observer, topic);
++  }
++  const loaded = [
++    "resource://services-settings/remote-settings.sys.mjs",
++    "resource://services-settings/RemoteSettingsClient.sys.mjs",
++    "resource://services-settings/Utils.sys.mjs",
++    "resource://gre/modules/psm/RemoteSecuritySettings.sys.mjs",
++  ].filter(url => Cu.isESModuleLoaded(url));
++  // The module's source, through the engine's own channel for resource: URLs.
++  const channel = NetUtil.newChannel({
++    uri: moduleUrl(),
++    loadUsingSystemPrincipal: true,
++  });
++  const stream = channel.open();
++  let source = "";
++  try {
++    source = NetUtil.readInputStreamToString(stream, stream.available());
++  } finally {
++    stream.close();
++  }
++  const code = source
++    .replace(/\/\*[\s\S]*?\*\//g, "")
++    .split("\n")
++    .filter(line => !line.trimStart().startsWith("//"))
++    .join("\n");
++  const asks = [
++    /services-settings/,
++    /RemoteSettings\b/,
++    /RemoteSecuritySettings/,
++    /\bfetch\s*\(/,
++    /XMLHttpRequest/,
++    /newChannel/,
++    /ServiceRequest/,
++    /https?:/,
++  ].filter(re => re.test(code)).map(String);
++  return {
++    ok: status === 0 && result.ok && !requests.length && !loaded.length && !asks.length && source.length > 0,
++    detail:
++      "generate exit " + status +
++      "; http channels opened: " + (requests.length ? requests.join(", ") : "none") +
++      "; Remote Settings modules loaded: " + (loaded.length ? loaded.join(", ") : "none") +
++      "; code in the module that could ask: " + (asks.length ? asks.join(", ") : "none"),
++    requests,
++    loaded,
++    asks,
++  };
++}
++
++async function main() {
++  const which = env("ST_CASE");
++  const fixture = JSON.parse(await IOUtils.readUTF8(env("ST_FIXTURE")));
++  setUpProfile(env("ST_PROFILE"));
++  switch (which) {
++    case "generate":
++      return caseGenerate(fixture);
++    case "generate_without_delta":
++      return caseGenerateWithoutDelta(fixture);
++    case "generate_fails":
++      return caseGenerateFails(fixture);
++    case "result_not_writable":
++      return caseResultNotWritable(fixture, true);
++    case "profile_not_writable":
++      return caseResultNotWritable(fixture, false);
++    case "run_and_quit":
++      return caseRunAndQuit(fixture);
++    case "marker":
++      return caseMarker(fixture);
++    case "quit_refused":
++      return caseQuitRefused(fixture);
++    case "inspect":
++      return caseInspect(fixture);
++    case "no_import":
++      return caseNoImport(fixture);
++    case "never_asked":
++      return caseNeverAsked(fixture);
++    case "category":
++      return caseCategory();
++    case "ready_settles":
++      return caseReadySettles();
++    case "poller":
++      return casePoller();
++    default:
++      throw new Error("unknown case " + which);
++  }
++}
++
++function caseCategory() {
++  const entries = [];
++  for (const entry of Services.catMan.enumerateCategory(
++    "profile-after-change"
++  )) {
++    entries.push(entry.entry);
++  }
++  return {
++    ok: entries.includes(CATEGORY_ENTRY),
++    detail:
++      "profile-after-change has " +
++      (entries.includes(CATEGORY_ENTRY) ? "" : "no ") +
++      CATEGORY_ENTRY,
++    entries: entries.length,
++  };
++}
++
++
++let finished = false;
++let exitCode = 0;
++main()
++  .catch(e => ({ ok: false, detail: "threw: " + e, stack: String(e.stack) }))
++  .then(async result => {
++    result.case = env("ST_CASE");
++    await IOUtils.writeUTF8(env("ST_OUT"), JSON.stringify(result));
++    print("STEALTH_SECURITY_STATE_CASE " + JSON.stringify(result));
++  })
++  .catch(e => {
++    print("STEALTH_SECURITY_STATE_CASE_ERROR " + e);
++    exitCode = 2;
++  })
++  .finally(() => {
++    finished = true;
++  });
++Services.tm.spinEventLoopUntil("stealth-security-state-case", () => finished);
++quit(exitCode);
+diff --git a/security/manager/ssl/stealth/test/test_stealth_generate_no_glean_init.js b/security/manager/ssl/stealth/test/test_stealth_generate_no_glean_init.js
+new file mode 100644
+index 000000000000..58850a014c7e
+--- /dev/null
++++ b/security/manager/ssl/stealth/test/test_stealth_generate_no_glean_init.js
+@@ -0,0 +1,80 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The mode "generate" quits right after profile-after-change, before the browser
++// has a window. Firefox starts Glean at browser-idle-startup, which never comes
++// there, so by default Glean would be initialised inside the shutdown
++// (toolkit/components/glean/xpcom/FOG.cpp reads telemetry.fog.init_on_shutdown at
++// XPCOMShutdown) and race Mozilla's own close_db: a panic and a SIGSEGV on about
++// 2 launches in 12. runAndQuit declares the pref false, on the default branch and
++// as its very first step, so that Glean is never started by the shutdown.
++
++"use strict";
++
++const PREF_INIT_ON_SHUTDOWN = "telemetry.fog.init_on_shutdown";
++
++const { StealthSecurityState } = ChromeUtils.importESModule(
++  "resource://gre/modules/psm/StealthSecurityState.sys.mjs"
++);
++
++add_task(async function test_run_and_quit_declares_glean_not_started_at_shutdown() {
++  // A profile: run() of the mode writes its marker there.
++  do_get_profile();
++
++  const defaults = Services.prefs.getDefaultBranch(null);
++  // Negative control: Mozilla's value is true; without the mode nothing sets it
++  // false (a test that starts from false proves nothing).
++  Assert.ok(
++    defaults.getBoolPref(PREF_INIT_ON_SHUTDOWN),
++    "Mozilla's default is true before the mode runs"
++  );
++  Assert.ok(
++    !Services.prefs.prefHasUserValue(PREF_INIT_ON_SHUTDOWN),
++    "no user value before the mode runs"
++  );
++
++  // The generation itself is not what is tested here: it is stubbed, so the test
++  // does not touch cert_storage or the network.
++  const realRun = StealthSecurityState.run;
++  StealthSecurityState.run = async () => 0;
++  registerCleanupFunction(() => {
++    StealthSecurityState.run = realRun;
++  });
++
++  // An application of the test's own. The pref is read at the very first call the
++  // mode makes on it, which is before anything else of the mode has run.
++  const calls = [];
++  let atEnter = null;
++  const startup = {
++    enterLastWindowClosingSurvivalArea() {
++      atEnter = defaults.getBoolPref(PREF_INIT_ON_SHUTDOWN);
++      calls.push("enter");
++    },
++    exitLastWindowClosingSurvivalArea: () => calls.push("exit"),
++    quit: (mode, status) => calls.push("quit " + mode + " " + status),
++  };
++
++  const status = await StealthSecurityState.runAndQuit(startup);
++
++  Assert.equal(status, 0, "the mode answers with the generation's status");
++  Assert.equal(
++    calls.join(", "),
++    "enter, quit " + Ci.nsIAppStartup.eForceQuit + " 0, exit",
++    "the mode held the application, quit it and left"
++  );
++  Assert.strictEqual(
++    atEnter,
++    false,
++    "Glean is declared not started at shutdown before the application is held open"
++  );
++  Assert.strictEqual(
++    Services.prefs.getBoolPref(PREF_INIT_ON_SHUTDOWN),
++    false,
++    "the effective value FOG.cpp reads at XPCOMShutdown is false"
++  );
++  Assert.ok(
++    !Services.prefs.prefHasUserValue(PREF_INIT_ON_SHUTDOWN),
++    "it is declared on the default branch: nothing is written to the user branch (prefs.js)"
++  );
++});
+diff --git a/security/manager/ssl/stealth/test/xpcshell-stealth.toml b/security/manager/ssl/stealth/test/xpcshell-stealth.toml
+new file mode 100644
+index 000000000000..77838b6df4ab
+--- /dev/null
++++ b/security/manager/ssl/stealth/test/xpcshell-stealth.toml
+@@ -0,0 +1,6 @@
++[DEFAULT]
++skip-if = [
++  "os == 'android'",
++]
++
++["test_stealth_generate_no_glean_init.js"]
+diff --git a/security/sandbox/linux/broker/SandboxBrokerPolicyFactory.cpp b/security/sandbox/linux/broker/SandboxBrokerPolicyFactory.cpp
+index da9fc8dbd10c..6bbc0dfa951d 100644
+--- a/security/sandbox/linux/broker/SandboxBrokerPolicyFactory.cpp
++++ b/security/sandbox/linux/broker/SandboxBrokerPolicyFactory.cpp
+@@ -67,6 +67,7 @@
+ #endif
+ 
+ #include <memory>
++#include "StealthLinuxSandboxBranding.h"  // STEALTH-HOOK(fingerprint/js-surface/branding)
+ 
+ namespace mozilla {
+ 
+@@ -747,6 +748,7 @@ void SandboxBrokerPolicyFactory::InitContentPolicy() {
+   // Whitelisted for reading by the user/distro
+   AddDynamicPathList(policy, "security.sandbox.content.read_path_whitelist",
+                      rdonly);
++  StealthBrandingAddReadRule(policy);  // STEALTH-HOOK(fingerprint/js-surface/branding)
+ 
+   // userContent.css and the extensions dir sit in the profile, which is
+   // normally blocked.
+diff --git a/security/sandbox/linux/broker/StealthLinuxSandboxBranding.h b/security/sandbox/linux/broker/StealthLinuxSandboxBranding.h
+new file mode 100644
+index 000000000000..87928b757663
+--- /dev/null
++++ b/security/sandbox/linux/broker/StealthLinuxSandboxBranding.h
+@@ -0,0 +1,53 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef mozilla_StealthLinuxSandboxBranding_h
++#define mozilla_StealthLinuxSandboxBranding_h
++
++// Included by SandboxBrokerPolicyFactory.cpp only, through the
++// STEALTH-HOOK(fingerprint/js-surface/branding) include.
++
++#include "mozilla/SandboxBroker.h"
++#include "mozilla/net/StealthBranding.h"
++#include "nsCOMPtr.h"
++#include "nsIFile.h"
++#include "nsString.h"
++
++namespace mozilla {
++
++/**
++ * Gives the content processes READ access to exactly the declared branding
++ * archive.
++ *
++ * The branding a page reads is declared by invisible_core, which keeps the
++ * archive wherever it is installed. The content processes load from it, so they
++ * get READ access to exactly that file - the same one the declaration gate
++ * accepted, through the same function (StealthBrandingDeclaredArchive, see
++ * netwerk/protocol/res/StealthBranding.h). It is one read-only rule on that
++ * path (SandboxBroker::MAY_READ, the value of the `rdonly` constant of
++ * SandboxBrokerPolicyFactory.cpp).
++ *
++ * Nothing is added, and nothing is said, when the engine is off or the
++ * declaration is not usable (StealthBrandingDeclaredArchive returns null), or
++ * when the archive's path cannot be read.
++ *
++ * Called from SandboxBrokerPolicyFactory::InitContentPolicy with the policy it
++ * builds, right after the rules of security.sandbox.content.read_path_whitelist
++ * and before the rule for userContent.css, so the order of the rules does not
++ * change. (The Windows counterpart is the overload of this name in
++ * security/sandbox/win/src/sandboxbroker/StealthSandboxBranding.h.)
++ */
++inline void StealthBrandingAddReadRule(SandboxBroker::Policy* aPolicy) {
++  if (nsCOMPtr<nsIFile> branding =
++          mozilla::net::StealthBrandingDeclaredArchive()) {
++    nsAutoCString brandingPath;
++    if (NS_SUCCEEDED(branding->GetNativePath(brandingPath))) {
++      aPolicy->AddPath(SandboxBroker::MAY_READ, brandingPath.get());
++    }
++  }
++}
++
++}  // namespace mozilla
++
++#endif  // mozilla_StealthLinuxSandboxBranding_h
+diff --git a/security/sandbox/linux/gtest/TestStealthBrandingPolicy.cpp b/security/sandbox/linux/gtest/TestStealthBrandingPolicy.cpp
+new file mode 100644
+index 000000000000..31853fd2a2d7
+--- /dev/null
++++ b/security/sandbox/linux/gtest/TestStealthBrandingPolicy.cpp
+@@ -0,0 +1,120 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this file,
++ * You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The content sandbox's policy grants READ access to exactly the archive
++// invisible_core declares as the branding a page reads
++// (zoom.stealth.branding.archive), and to nothing when the engine is off or the
++// declaration is not usable. Engine off is the negative control: the same
++// declaration, no rule.
++
++#include <stdio.h>
++
++#include "broker/SandboxBroker.h"
++#include "broker/StealthLinuxSandboxBranding.h"
++#include "gtest/gtest.h"
++#include "mozilla/Preferences.h"
++#include "nsCOMPtr.h"
++#include "nsDirectoryServiceDefs.h"
++#include "nsDirectoryServiceUtils.h"
++#include "nsIFile.h"
++#include "nsNetUtil.h"
++#include "nsString.h"
++
++namespace mozilla {
++
++namespace {
++
++// A zip archive with one stored file at its root, "a.txt" holding "x": what the
++// declaration gate accepts.
++const unsigned char kStealthBrandingZip[] = {
++    0x50, 0x4b, 0x03, 0x04, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x83, 0x16, 0xdc, 0x8c, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00,
++    0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x61, 0x2e, 0x74, 0x78, 0x74, 0x78,
++    0x50, 0x4b, 0x01, 0x02, 0x14, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x83, 0x16, 0xdc, 0x8c, 0x01, 0x00, 0x00, 0x00,
++    0x01, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x61, 0x2e,
++    0x74, 0x78, 0x74, 0x50, 0x4b, 0x05, 0x06, 0x00, 0x00, 0x00, 0x00, 0x01,
++    0x00, 0x01, 0x00, 0x33, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x00,
++    0x00};
++
++constexpr char kSeedPref[] = "zoom.stealth.fpp.hw_seed";
++constexpr char kArchivePref[] = "zoom.stealth.branding.archive";
++
++// A file in the temp directory holding the given bytes, declared as the
++// branding archive, for the life of a test.
++struct StealthDeclaredFile {
++  StealthDeclaredFile(const char* aName, const void* aBytes, size_t aLength) {
++    EXPECT_TRUE(NS_SUCCEEDED(NS_GetSpecialDirectory(NS_OS_TEMP_DIR,
++                                                    getter_AddRefs(mFile))));
++    EXPECT_TRUE(NS_SUCCEEDED(mFile->AppendNative(nsDependentCString(aName))));
++    EXPECT_TRUE(NS_SUCCEEDED(mFile->GetNativePath(mPath)));
++    if (aBytes) {
++      FILE* f = fopen(mPath.get(), "wb");
++      EXPECT_TRUE(f);
++      if (f) {
++        EXPECT_EQ(aLength, fwrite(aBytes, 1, aLength, f));
++        fclose(f);
++      }
++    }
++    nsAutoCString spec;
++    EXPECT_TRUE(NS_SUCCEEDED(NS_GetURLSpecFromFile(mFile, spec)));
++    Preferences::SetCString(kArchivePref, spec);
++  }
++  ~StealthDeclaredFile() {
++    Preferences::ClearUser(kArchivePref);
++    Preferences::ClearUser(kSeedPref);
++    mFile->Remove(false);
++  }
++  nsCOMPtr<nsIFile> mFile;
++  nsAutoCString mPath;
++};
++
++}  // namespace
++
++TEST(StealthBranding, SandboxPolicyAllowsTheDeclaredArchive)
++{
++  StealthDeclaredFile declared("stealth-branding-gtest.zip",
++                               kStealthBrandingZip, sizeof(kStealthBrandingZip));
++
++  // Engine off: the same declaration grants nothing.
++  {
++    SandboxBroker::Policy policy;
++    StealthBrandingAddReadRule(&policy);
++    EXPECT_TRUE(policy.IsEmpty());
++    EXPECT_EQ(0, policy.Lookup(declared.mPath));
++  }
++
++  // Engine on: one read-only rule on exactly that file.
++  Preferences::SetInt(kSeedPref, 7);
++  SandboxBroker::Policy policy;
++  StealthBrandingAddReadRule(&policy);
++  EXPECT_EQ(SandboxBroker::MAY_ACCESS | SandboxBroker::MAY_READ,
++            policy.Lookup(declared.mPath));
++}
++
++TEST(StealthBranding, SandboxPolicyAddsNothingForAnUnusableDeclaration)
++{
++  Preferences::SetInt(kSeedPref, 7);
++  {
++    // Declared, but the file does not exist.
++    StealthDeclaredFile missing("stealth-branding-gtest-missing.zip", nullptr,
++                                0);
++    SandboxBroker::Policy policy;
++    StealthBrandingAddReadRule(&policy);
++    EXPECT_TRUE(policy.IsEmpty());
++  }
++  Preferences::SetInt(kSeedPref, 7);
++  {
++    // Declared, but not a zip archive.
++    const char notZip[] = "not a zip archive";
++    StealthDeclaredFile text("stealth-branding-gtest-text.zip", notZip,
++                             sizeof(notZip));
++    SandboxBroker::Policy policy;
++    StealthBrandingAddReadRule(&policy);
++    EXPECT_TRUE(policy.IsEmpty());
++  }
++}
++
++}  // namespace mozilla
+diff --git a/security/sandbox/linux/gtest/moz.build b/security/sandbox/linux/gtest/moz.build
+index 13d4371ae62d..dfb37c14e503 100644
+--- a/security/sandbox/linux/gtest/moz.build
++++ b/security/sandbox/linux/gtest/moz.build
+@@ -11,6 +11,7 @@ UNIFIED_SOURCES = [
+     "TestBrokerPolicy.cpp",
+     "TestLogging.cpp",
+ ]
++UNIFIED_SOURCES += ["TestStealthBrandingPolicy.cpp"]  # STEALTH-HOOK(fingerprint/js-surface/branding)
+ 
+ LOCAL_INCLUDES += [
+     "/security/sandbox/linux",
+diff --git a/security/sandbox/win/src/sandboxbroker/StealthSandboxBranding.h b/security/sandbox/win/src/sandboxbroker/StealthSandboxBranding.h
+new file mode 100644
+index 000000000000..2879e8785794
+--- /dev/null
++++ b/security/sandbox/win/src/sandboxbroker/StealthSandboxBranding.h
+@@ -0,0 +1,54 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef mozilla_StealthSandboxBranding_h
++#define mozilla_StealthSandboxBranding_h
++
++// Included by sandboxBroker.cpp only (a SOURCES entry, not unified), through
++// the STEALTH-HOOK(fingerprint/js-surface/branding) include.
++
++#include "mozilla/net/StealthBranding.h"
++#include "nsCOMPtr.h"
++#include "nsDebug.h"
++#include "nsIFile.h"
++#include "nsString.h"
++#include "sandbox/win/src/sandbox_policy.h"
++
++namespace mozilla {
++
++/**
++ * Gives the content processes READ access to exactly the declared branding
++ * archive.
++ *
++ * The branding a page reads is declared by invisible_core, which keeps the
++ * archive wherever it is installed. The content processes load from it, so they
++ * get READ access to exactly that file - the same one the declaration gate
++ * accepted, through the same function (StealthBrandingDeclaredArchive, see
++ * netwerk/protocol/res/StealthBranding.h).
++ *
++ * Nothing is added when the engine is off or the declaration is not usable
++ * (StealthBrandingDeclaredArchive returns null), or when the archive's path
++ * cannot be read. A rule that cannot be added is reported with NS_ERROR and is
++ * not fatal, as before. Called from
++ * SandboxBroker::SetSecurityLevelForContentProcess, in the branch that does not
++ * already allow read access to everything, between the chrome and extensions
++ * directory rules, so the order of the rules does not change.
++ */
++inline void StealthBrandingAddReadRule(sandbox::TargetConfig* aConfig) {
++  if (nsCOMPtr<nsIFile> branding =
++          mozilla::net::StealthBrandingDeclaredArchive()) {
++    nsAutoString brandingRule;
++    if (NS_SUCCEEDED(branding->GetPath(brandingRule))) {
++      sandbox::ResultCode result = aConfig->AllowFileAccess(
++          sandbox::FileSemantics::kAllowReadonly, brandingRule.get());
++      if (sandbox::SBOX_ALL_OK != result) {
++        NS_ERROR("Failed to add the declared branding read rule.");
++      }
++    }
++  }
++}
++
++}  // namespace mozilla
++
++#endif  // mozilla_StealthSandboxBranding_h
+diff --git a/security/sandbox/win/src/sandboxbroker/sandboxBroker.cpp b/security/sandbox/win/src/sandboxbroker/sandboxBroker.cpp
+index a5d23ecb7dce..1b8197bcb36e 100644
+--- a/security/sandbox/win/src/sandboxbroker/sandboxBroker.cpp
++++ b/security/sandbox/win/src/sandboxbroker/sandboxBroker.cpp
+@@ -51,6 +51,8 @@
+ #include "sandbox/win/src/sandbox.h"
+ #include "sandbox/win/src/security_level.h"
+ 
++#include "StealthSandboxBranding.h"  // STEALTH-HOOK(fingerprint/js-surface/branding)
++
+ #define SANDBOX_SUCCEED_OR_CRASH(x)                                   \
+   do {                                                                \
+     sandbox::ResultCode result = (x);                                 \
+@@ -1194,6 +1196,7 @@ void SandboxBroker::SetSecurityLevelForContentProcess(int32_t aSandboxLevel,
+     // Add rule to allow read access to the chrome directory within profile.
+     AddCachedDirRule(config, sandbox::FileSemantics::kAllowReadonly,
+                      sProfileDir, u"\\chrome\\*"_ns);
++    StealthBrandingAddReadRule(config);  // STEALTH-HOOK(fingerprint/js-surface/branding)
+ 
+     // Add rule to allow read access to the extensions directory within profile.
+     AddCachedDirRule(config, sandbox::FileSemantics::kAllowReadonly,

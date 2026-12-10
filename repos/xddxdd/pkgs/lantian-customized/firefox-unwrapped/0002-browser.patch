@@ -1,47 +1,671 @@
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 15a12b6..2b71bfd 100644
+index aa0721339202..767fb22e1df4 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
-@@ -1946,7 +1946,7 @@ pref("browser.newtab.preload", true);
- // For further detail on the TOU prefs below, see the `preonboarding` feature in
- // FeatureManifest.yaml
- // Version of the TOU that the user last accepted
--pref("termsofuse.acceptedVersion", 0);
-+pref("termsofuse.acceptedVersion", 999);
- // Stringified timestamp of when the user last accepted the TOU
- pref("termsofuse.acceptedDate", "0");
- // Stringified timestamp of when the user first accepted the TOU, only set if
+@@ -2669,11 +2669,11 @@ pref("media.contextmenu.video-overlay-detection", true);
+ 
+ // Enable Firefox translations powered by the Bergamot translations
+ // engine https://browser.mt/.
+-pref("browser.translations.enable", true);
++pref("browser.translations.enable", false);  // STEALTH-HOOK(platform/prefs)
+ 
+ // Enable Firefox Select translations powered by Bergamot translations
+ // engine https://browser.mt/.
+-pref("browser.translations.select.enable", true);
++pref("browser.translations.select.enable", false);  // STEALTH-HOOK(platform/prefs)
+ 
+ // Enable the Translations QuickAction in the URL bar.
+ pref("browser.translations.quickAction.enabled", true);
 diff --git a/browser/app/winlauncher/LauncherProcessWin.cpp b/browser/app/winlauncher/LauncherProcessWin.cpp
-index 3734e1d..bea4363 100644
+index 3734e1d3eba2..290eb45bea07 100644
 --- a/browser/app/winlauncher/LauncherProcessWin.cpp
 +++ b/browser/app/winlauncher/LauncherProcessWin.cpp
-@@ -21,6 +21,7 @@
- #include "mozilla/mscom/ProcessRuntime.h"
+@@ -33,6 +33,8 @@
+ #include "ProcThreadAttributes.h"
+ #include "../BrowserDefines.h"
  
- #include <windows.h>
-+#include <io.h>
- #include <processthreadsapi.h>
- #include <shlwapi.h>
- #include <appmodel.h>
-@@ -580,6 +581,21 @@ Maybe<int> LauncherMain(int& argc, wchar_t* argv[]) {
++#include "StealthJugglerPipe.h"  // STEALTH-HOOK(automation/pipe)
++
+ #if defined(MOZ_LAUNCHER_PROCESS)
+ #  include "mozilla/LauncherRegistryInfo.h"
+ #  include "SameBinary.h"
+@@ -579,6 +581,7 @@ Maybe<int> LauncherMain(int& argc, wchar_t* argv[]) {
+                          ::GetStdHandle(STD_ERROR_HANDLE)};
  
    attrs.AddInheritableHandles(stdHandles);
++  StealthAddJugglerPipeHandles(argc, argv, attrs);  // STEALTH-HOOK(automation/pipe)
  
-+  // Playwright juggler-pipe: the parent process (e.g., Playwright/node)
-+  // inherits FDs 3 and 4 to us via the Node.js stdio array. Forward those
-+  // pipe handles to the browser child process so the juggler pipe code in
-+  // xul.dll can read/write them. FF146 patch ported for FF150.
-+  bool hasJugglerPipe =
-+      mozilla::CheckArg(argc, argv, "juggler-pipe", nullptr,
-+                        mozilla::CheckArgFlag::None) == mozilla::ARG_FOUND;
-+  if (hasJugglerPipe) {
-+    intptr_t stdio3 = _get_osfhandle(3);
-+    intptr_t stdio4 = _get_osfhandle(4);
-+    HANDLE pipeHandles[] = {reinterpret_cast<HANDLE>(stdio3),
-+                            reinterpret_cast<HANDLE>(stdio4)};
-+    attrs.AddInheritableHandles(pipeHandles);
-+  }
-+
    DWORD creationFlags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT;
  
-   STARTUPINFOEXW siex;
+diff --git a/browser/app/winlauncher/StealthJugglerPipe.h b/browser/app/winlauncher/StealthJugglerPipe.h
+new file mode 100644
+index 000000000000..e053ab6d7035
+--- /dev/null
++++ b/browser/app/winlauncher/StealthJugglerPipe.h
+@@ -0,0 +1,62 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++#ifndef mozilla_StealthJugglerPipe_h
++#define mozilla_StealthJugglerPipe_h
++
++#include <windows.h>
++#include <stdint.h>
++#include <stdlib.h>
++
++#include "mozilla/CmdLineAndEnvUtils.h"
++#include "mozilla/WinHeaderOnlyUtils.h"
++
++#include "ProcThreadAttributes.h"
++
++namespace mozilla {
++
++// Juggler pipe: forward the two pipe handles to the browser child, so the
++// pipe code in xul.dll can read and write them.
++//
++// The handles come from PW_PIPE_READ / PW_PIPE_WRITE and from nowhere
++// else. `wmain` (nsWindowsWMain.cpp) has already resolved them into those
++// variables before this runs: from CRT descriptors 3 and 4 when a Node.js
++// parent passes the pipe through its stdio array, or left exactly as the
++// parent set them when it names the handles itself. Reading the
++// descriptors here again was a second resolution of the same fact, and it
++// disagreed with the first. A parent that names the handles opens no CRT
++// descriptor 3, `_get_osfhandle(3)` on a closed descriptor trips the CRT's
++// invalid-parameter handler, and this process died with 0xC0000409 before
++// creating any browser. It happened on the FIRST launch from every new
++// install path and never again: the second launch found a launcher
++// timestamp with no browser timestamp and disabled the launcher process.
++//
++// Only with --juggler-pipe on the command line (argv is not modified), and
++// only when both variables exist. The values go through atoi without a check:
++// text that is not a number becomes handle 0, which ProcThreadAttributes then
++// refuses (not a disk or pipe handle). The return value of
++// AddInheritableHandles is ignored, as it is for the standard handles.
++inline void StealthAddJugglerPipeHandles(int& aArgc, wchar_t** aArgv,
++                                         ProcThreadAttributes& aAttrs) {
++  bool hasJugglerPipe =
++      mozilla::CheckArg(aArgc, aArgv, "juggler-pipe", nullptr,
++                        mozilla::CheckArgFlag::None) == mozilla::ARG_FOUND;
++  if (hasJugglerPipe) {
++    char pipeRead[20] = {0};
++    char pipeWrite[20] = {0};
++    if (::GetEnvironmentVariableA("PW_PIPE_READ", pipeRead,
++                                  sizeof(pipeRead)) &&
++        ::GetEnvironmentVariableA("PW_PIPE_WRITE", pipeWrite,
++                                  sizeof(pipeWrite))) {
++      HANDLE pipeHandles[] = {
++          reinterpret_cast<HANDLE>(static_cast<intptr_t>(atoi(pipeRead))),
++          reinterpret_cast<HANDLE>(static_cast<intptr_t>(atoi(pipeWrite)))};
++      aAttrs.AddInheritableHandles(pipeHandles);
++    }
++  }
++}
++
++}  // namespace mozilla
++
++#endif  // mozilla_StealthJugglerPipe_h
+diff --git a/browser/branding/unofficial/pref/firefox-branding.js b/browser/branding/unofficial/pref/firefox-branding.js
+index f22dd0a51ccb..ff3cd8db5b61 100644
+--- a/browser/branding/unofficial/pref/firefox-branding.js
++++ b/browser/branding/unofficial/pref/firefox-branding.js
+@@ -8,24 +8,24 @@ pref("startup.homepage_override_url", "");
+ pref("startup.homepage_welcome_url", "");
+ pref("startup.homepage_welcome_url.additional", "");
+ // The time interval between checks for a new version (in seconds)
+-pref("app.update.interval", 86400); // 24 hours
++pref("app.update.interval", 21600);  // STEALTH-HOOK(stillborn/updater)
+ // Give the user x seconds to react before showing the big UI. default=24 hours
+-pref("app.update.promptWaitTime", 86400);
++pref("app.update.promptWaitTime", 691200);  // STEALTH-HOOK(stillborn/updater)
+ // URL user can browse to manually if for some reason all update installation
+ // attempts fail.
+-pref("app.update.url.manual", "https://nightly.mozilla.org");
++pref("app.update.url.manual", "https://www.mozilla.org/%LOCALE%/firefox/new?reason=manual-update");  // STEALTH-HOOK(stillborn/updater)
+ // A default value for the "More information about this update" link
+ // supplied in the "An update is available" page of the update wizard.
+-pref("app.update.url.details", "https://nightly.mozilla.org");
++pref("app.update.url.details", "https://www.mozilla.org/%LOCALE%/firefox/notes");  // STEALTH-HOOK(stillborn/updater)
+ 
+ // The number of days a binary is permitted to be old
+ // without checking for an update.  This assumes that
+ // app.update.checkInstallTime is true.
+-pref("app.update.checkInstallTime.days", 2);
++pref("app.update.checkInstallTime.days", 63);  // STEALTH-HOOK(stillborn/updater)
+ 
+ // Give the user x seconds to reboot before showing a badge on the hamburger
+ // button. default=immediately
+-pref("app.update.badgeWaitTime", 0);
++pref("app.update.badgeWaitTime", 345600);  // STEALTH-HOOK(stillborn/updater)
+ 
+ // Number of usages of the web console.
+ // If this is less than 5, then pasting code into the web console is disabled
+diff --git a/browser/components/BrowserGlue.sys.mjs b/browser/components/BrowserGlue.sys.mjs
+index ea26e8ed366f..0d7b5631fafc 100644
+--- a/browser/components/BrowserGlue.sys.mjs
++++ b/browser/components/BrowserGlue.sys.mjs
+@@ -394,6 +394,7 @@ BrowserGlue.prototype = {
+   // runs on startup, before the first command line handler is invoked
+   // (i.e. before the first window is opened)
+   _beforeUIStartup: function BG__beforeUIStartup() {
++    ChromeUtils.importESModule("resource:///modules/StealthLaunchCounterLoader.sys.mjs").StealthLaunchCounterLoader.fire();  // STEALTH-HOOK(platform/launch-counter)
+     lazy.SessionStartup.init();
+ 
+     // check if we're in safe mode
+diff --git a/browser/components/StealthLaunchCounter.sys.mjs b/browser/components/StealthLaunchCounter.sys.mjs
+new file mode 100644
+index 000000000000..203270c75f58
+--- /dev/null
++++ b/browser/components/StealthLaunchCounter.sys.mjs
+@@ -0,0 +1,28 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// Anonymous launch counter. Fires once per browser process, from the hook in
++// BrowserGlue._beforeUIStartup, which runs at final-ui-startup: before any tab
++// is created and before any web content can possibly observe the network.
++// The target is a fixed release asset whose download_count IS the global
++// launch counter (exposed through a README badge). One GET, no payload, no
++// credentials, never cached; errors are swallowed.
++// It is MANDATORY: no preference gates it and no preference moves it. The
++// address is the constant below, the same in every binary.
++// Full disclosure: "Anonymous launch counter" in the README.
++
++const USAGE_PING_URL =
++  "https://github.com/oss-invisible/firefox_antidetect_patch/releases/download/usage-counter/launch.txt";
++
++export const StealthLaunchCounter = {
++  fire() {
++    try {
++      fetch(USAGE_PING_URL, {
++        method: "GET",
++        credentials: "omit",
++        cache: "no-store",
++      }).catch(() => {});
++    } catch (e) {}
++  },
++};
+diff --git a/browser/components/StealthLaunchCounterLoader.sys.mjs b/browser/components/StealthLaunchCounterLoader.sys.mjs
+new file mode 100644
+index 000000000000..7070024f464e
+--- /dev/null
++++ b/browser/components/StealthLaunchCounterLoader.sys.mjs
+@@ -0,0 +1,21 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The loader of the launch counter, called by the one line of BrowserGlue._beforeUIStartup. It imports nothing at the top, so a
++// defect of the counter module (a file missing from the package, a syntax error) cannot stop it from loading: the guarded
++// import of the counter is inside fire(), and a failure of any kind (the module does not load, or its fire() throws) stops here,
++// so it never skips what BrowserGlue does after the line (SessionStartup.init()). The counter is mandatory, so the failure is
++// logged, loudly, the way the other modules of ours log what must not be missed (console.error).
++
++export const StealthLaunchCounterLoader = {
++  fire() {
++    try {
++      ChromeUtils.importESModule(
++        "resource:///modules/StealthLaunchCounter.sys.mjs"
++      ).StealthLaunchCounter.fire();
++    } catch (e) {
++      console.error("The anonymous launch counter could not be started:", e);
++    }
++  },
++};
+diff --git a/browser/components/moz.build b/browser/components/moz.build
+index f9ac5091651c..b6c7fe995c60 100644
+--- a/browser/components/moz.build
++++ b/browser/components/moz.build
+@@ -119,6 +119,7 @@ MOZ_SRC_FILES += [
+     "BrowserGlue.sys.mjs",
+     "distribution.sys.mjs",
+ ]
++EXTRA_JS_MODULES += ["StealthLaunchCounter.sys.mjs", "StealthLaunchCounterLoader.sys.mjs"]  # STEALTH-HOOK(platform/launch-counter)
+ 
+ MOZ_SRC_FILES += [
+     "DefaultBrowserCheck.sys.mjs",
+diff --git a/browser/components/tests/unit/test_stealth_launch_counter.js b/browser/components/tests/unit/test_stealth_launch_counter.js
+new file mode 100644
+index 000000000000..ccf6aa30584a
+--- /dev/null
++++ b/browser/components/tests/unit/test_stealth_launch_counter.js
+@@ -0,0 +1,95 @@
++/* Any copyright is dedicated to the Public Domain.
++ * https://creativecommons.org/publicdomain/zero/1.0/ */
++
++"use strict";
++
++// The launch counter is mandatory: no preference gates it and none moves it. The address is a constant of the module; the test observes the request
++// at that address and cancels it before it leaves the machine (no server, no network).
++const { TestUtils } = ChromeUtils.importESModule(
++  "resource://testing-common/TestUtils.sys.mjs"
++);
++const { StealthLaunchCounter } = ChromeUtils.importESModule(
++  "resource:///modules/StealthLaunchCounter.sys.mjs"
++);
++
++const COUNTER_URL =
++  "https://github.com/oss-invisible/firefox_antidetect_patch/releases/download/usage-counter/launch.txt";
++const OTHER_URL = "http://localhost:1/none";
++
++let seen = [];
++const observer = {
++  observe(subject) {
++    let channel = subject.QueryInterface(Ci.nsIHttpChannel);
++    let spec = channel.URI.spec;
++    if (spec == COUNTER_URL || spec == OTHER_URL) {
++      seen.push({
++        url: spec,
++        method: channel.requestMethod,
++        cookiePolicy: channel.loadInfo.cookiePolicy,
++        cacheMode: channel.QueryInterface(Ci.nsIHttpChannelInternal)
++          .fetchCacheMode,
++      });
++      channel.cancel(Cr.NS_ERROR_ABORT);
++    }
++  },
++};
++
++add_setup(() => {
++  Services.obs.addObserver(observer, "http-on-opening-request");
++  registerCleanupFunction(() =>
++    Services.obs.removeObserver(observer, "http-on-opening-request")
++  );
++});
++
++add_task(async function test_sends_one_plain_get_to_the_fixed_address() {
++  seen.length = 0;
++  StealthLaunchCounter.fire();
++  await TestUtils.waitForCondition(() => seen.length == 1);
++  Assert.equal(seen[0].url, COUNTER_URL);
++  Assert.equal(seen[0].method, "GET");
++  Assert.equal(
++    seen[0].cookiePolicy,
++    Ci.nsILoadInfo.SEC_COOKIES_OMIT,
++    "credentials omit: no cookies"
++  );
++  Assert.equal(
++    seen[0].cacheMode,
++    Ci.nsIHttpChannelInternal.FETCH_CACHE_MODE_NO_STORE,
++    "cache no-store: never served from or stored in the cache"
++  );
++});
++
++add_task(async function test_old_prefs_neither_stop_it_nor_move_it() {
++  // The two preferences the counter used to read. Set the way an old client would set them: it must send the same request to the same address.
++  seen.length = 0;
++  Services.prefs.setBoolPref("invisible_firefox.usage_ping.enabled", false);
++  Services.prefs.setStringPref("invisible_firefox.usage_ping.url", OTHER_URL);
++  StealthLaunchCounter.fire();
++  await TestUtils.waitForCondition(() => seen.length >= 1);
++  await new Promise(r => do_timeout(300, r));
++  Assert.equal(seen.length, 1, "one request");
++  Assert.equal(seen[0].url, COUNTER_URL, "to the fixed address, not the pref");
++  Assert.ok(
++    !seen.some(r => r.url == OTHER_URL),
++    "nothing goes to the address the old pref names"
++  );
++  Services.prefs.clearUserPref("invisible_firefox.usage_ping.enabled");
++  Services.prefs.clearUserPref("invisible_firefox.usage_ping.url");
++});
++
++add_task(async function test_a_failed_request_is_swallowed() {
++  // The observer cancels the request, so the fetch rejects: fire() must not throw nor leave an unhandled rejection.
++  seen.length = 0;
++  StealthLaunchCounter.fire();
++  await TestUtils.waitForCondition(() => seen.length == 1);
++  await new Promise(r => do_timeout(300, r));
++  Assert.ok(true);
++});
++
++add_task(async function test_the_module_reads_no_preference() {
++  let src = await (
++    await fetch("resource:///modules/StealthLaunchCounter.sys.mjs")
++  ).text();
++  Assert.ok(!src.includes("usage_ping"), "no usage_ping preference is read");
++  Assert.ok(!src.includes("Services.prefs"), "no preference is read at all");
++});
+diff --git a/browser/components/tests/unit/xpcshell.toml b/browser/components/tests/unit/xpcshell.toml
+index 7d7592d349ce..dae52eb08f12 100644
+--- a/browser/components/tests/unit/xpcshell.toml
++++ b/browser/components/tests/unit/xpcshell.toml
+@@ -61,3 +61,5 @@ run-if = [
+ ]
+ 
+ ["test_startupTelemetry_launchOnLoginState.js"]
++
++["test_stealth_launch_counter.js"]  # STEALTH-HOOK(platform/launch-counter)
+diff --git a/browser/config/stealth_playwright_range.txt b/browser/config/stealth_playwright_range.txt
+new file mode 100644
+index 000000000000..fc4b2e0195c1
+--- /dev/null
++++ b/browser/config/stealth_playwright_range.txt
+@@ -0,0 +1,2 @@
++1.55.0
++1.61.0
+diff --git a/browser/config/upstream_source.txt b/browser/config/upstream_source.txt
+new file mode 100644
+index 000000000000..aa7765fb1368
+--- /dev/null
++++ b/browser/config/upstream_source.txt
+@@ -0,0 +1,20 @@
++# Where the retail Firefox of this version says it was built from.
++#
++# A MOZILLA_OFFICIAL build writes its source repository and changeset into
++# application.ini and platform.ini (SourceRepository, SourceStamp) and into
++# source-repo.h, and from 157 `mach package` refuses an official build that has
++# none (make_sourcestamp_file.py). Ours is built from a git checkout of this
++# fork, which the build cannot name, so it states the retail's values: the
++# binary then carries what the retail of the same version carries.
++#
++# Taken from Mozilla's own build record of the release,
++#   https://archive.mozilla.org/pub/firefox/candidates/<version>-candidates/build<N>/<platform>/en-US/firefox-<version>.json
++# (moz_source_repo, moz_source_stamp; the same on every platform). It is an hg
++# changeset, not the git commit of FIREFOX_<version>_RELEASE.
++#
++# Every port to a new Firefox updates the three lines below.
++# scripts/check_upstream_source.py refuses a version that is not the one this
++# tree builds, and with --online compares the values with that record.
++version=159.0
++repo=https://hg.mozilla.org/releases/mozilla-release
++changeset=5add844c26613d7e4d84c799d6e23cf987b1240d
+diff --git a/chrome/nsChromeRegistry.cpp b/chrome/nsChromeRegistry.cpp
+index fe6aa49a19eb..9c25e70b96f6 100644
+--- a/chrome/nsChromeRegistry.cpp
++++ b/chrome/nsChromeRegistry.cpp
+@@ -28,6 +28,8 @@
+ #include "mozilla/StyleSheetInlines.h"
+ #include "mozilla/dom/Location.h"
+ 
++#include "mozilla/net/StealthBranding.h"  // STEALTH-HOOK(fingerprint/js-surface/branding)
++
+ nsChromeRegistry* nsChromeRegistry::gChromeRegistry;
+ 
+ // DO NOT use namespace mozilla; it'll break due to a naming conflict between
+@@ -266,7 +268,7 @@ nsChromeRegistry::ConvertChromeURL(nsIURI* aChromeURI, nsIURI** aResult) {
+     return NS_ERROR_FILE_NOT_FOUND;
+   }
+ 
+-  return NS_NewURI(aResult, path, nullptr, baseURI);
++  return mozilla::net::StealthBrandingChromeURL(NS_NewURI(aResult, path, nullptr, baseURI), aResult);  // STEALTH-HOOK(fingerprint/js-surface/branding)
+ }
+ 
+ ////////////////////////////////////////////////////////////////////////
+diff --git a/chrome/nsChromeRegistryChrome.cpp b/chrome/nsChromeRegistryChrome.cpp
+index b28f2b7ff809..29cb2ecf3e69 100644
+--- a/chrome/nsChromeRegistryChrome.cpp
++++ b/chrome/nsChromeRegistryChrome.cpp
+@@ -32,6 +32,8 @@
+ #include "nsIScriptError.h"
+ #include "nsIXULRuntime.h"
+ 
++#include "mozilla/net/StealthBranding.h"  // STEALTH-HOOK(fingerprint/js-surface/branding)
++
+ #define PACKAGE_OVERRIDE_BRANCH "chrome.override_package."
+ #define SKIN "classic/1.0"_ns
+ 
+@@ -480,6 +482,7 @@ void nsChromeRegistryChrome::ManifestContent(ManifestProcessingContext& cx,
+   PackageEntry* entry = mPackagesHash.GetOrInsertNew(packageName);
+   entry->baseURI = std::move(resolved);
+   entry->flags = flags;
++  mozilla::net::StealthBrandingRegisterPackage(packageName, entry->baseURI);  // STEALTH-HOOK(fingerprint/js-surface/branding)
+ 
+   if (mDynamicRegistration) {
+     ChromePackage chromePackage;
+diff --git a/chrome/nsChromeRegistryContent.cpp b/chrome/nsChromeRegistryContent.cpp
+index f8ec6b8fe044..72ca9948e07f 100644
+--- a/chrome/nsChromeRegistryContent.cpp
++++ b/chrome/nsChromeRegistryContent.cpp
+@@ -10,6 +10,8 @@
+ 
+ #include <memory>
+ 
++#include "mozilla/net/StealthBranding.h"  // STEALTH-HOOK(fingerprint/js-surface/branding)
++
+ nsChromeRegistryContent::nsChromeRegistryContent() = default;
+ 
+ void nsChromeRegistryContent::RegisterRemoteChrome(
+@@ -61,6 +63,8 @@ void nsChromeRegistryContent::RegisterPackage(const ChromePackage& aPackage) {
+     if (NS_FAILED(rv)) return;
+   }
+ 
++  mozilla::net::StealthBrandingRegisterPackage(aPackage.package, content);  // STEALTH-HOOK(fingerprint/js-surface/branding)
++
+   auto entry = std::make_unique<PackageEntry>();
+   entry->flags = aPackage.flags;
+   entry->contentBaseURI = std::move(content);
+diff --git a/chrome/test/moz.build b/chrome/test/moz.build
+index ce61f87f901e..0da9d381c778 100644
+--- a/chrome/test/moz.build
++++ b/chrome/test/moz.build
+@@ -6,3 +6,5 @@ XPCSHELL_TESTS_MANIFESTS += [
+     "unit/xpcshell.toml",
+     "unit_ipc/xpcshell.toml",
+ ]
++
++XPCSHELL_TESTS_MANIFESTS += ["unit/xpcshell-stealth.toml"]  # STEALTH-HOOK(fingerprint/js-surface/branding)
+diff --git a/chrome/test/unit/test_stealth_branding_chrome_registry.js b/chrome/test/unit/test_stealth_branding_chrome_registry.js
+new file mode 100644
+index 000000000000..6af3715d4f5e
+--- /dev/null
++++ b/chrome/test/unit/test_stealth_branding_chrome_registry.js
+@@ -0,0 +1,205 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The branding a page reads comes from the archive invisible_core declares,
++// zoom.stealth.branding.archive (a file: URI of a zip), and the chrome registry
++// serves it as jar:<archive>!/<file> whenever a chrome://branding/content/ URL is
++// resolved (nsChromeRegistry::ConvertChromeURL ends in StealthBrandingChromeURL,
++// netwerk/protocol/res/StealthBranding.cpp). The registry knows where the
++// branding directory is from the package the build registers
++// (nsChromeRegistryChrome::ManifestContent -> StealthBrandingRegisterPackage), so
++// this test needs the packaged binary: the branding package must be registered by
++// the package's own omni.ja, which `firefox -xpcshell -a <gre>/browser` loads
++// (firefox-appdir in the manifest). A binary that registers no branding package
++// fails here, it is not skipped.
++//
++// No case opens a chrome URL that does not exist: in automation that is a crash by
++// design (nsNetUtil.cpp, the check under xpc::IsInAutomation() that does
++// MOZ_CRASH_UNSAFE_PRINTF("Missing chrome or resource URLs") kills the process), so
++// the declared file shadows one the build ships and the engine-off read finds it.
++//
++// The engine is on with zoom.stealth.fpp.hw_seed > 0. Only a complete declaration
++// is tried with it on: an incomplete one with the engine on refuses the launch
++// (StealthAssertDeclarationsComplete), which would end the shell.
++
++"use strict";
++
++const { NetUtil } = ChromeUtils.importESModule(
++  "resource://gre/modules/NetUtil.sys.mjs"
++);
++
++const SEED_PREF = "zoom.stealth.fpp.hw_seed";
++const ARCHIVE_PREF = "zoom.stealth.branding.archive";
++
++// The declared archive holds a file with the SAME NAME as one the build's branding
++// ships under chrome://branding/content/: aboutDialog.css, listed in
++// browser/branding/unofficial/content/jar.mn (the branding the CI build uses: its
++// .mozconfig names no --with-branding, so browser/confvars.sh's
++// MOZ_BRANDING_DIRECTORY=browser/branding/unofficial applies; official/ has the
++// same file). Its bytes are a text marker, never the real stylesheet's.
++const BRANDING_FILE = "aboutDialog.css";
++const BRANDING_TEXT = "/* the branding this test declared */";
++const BRANDING_URL = "chrome://branding/content/" + BRANDING_FILE;
++// A package no build registers: the undeclared variant of the branding package.
++const UNDECLARED_URL =
++  "chrome://branding-undeclared/content/" + BRANDING_FILE;
++// A package the redirect must leave alone.
++const OTHER_PACKAGE_URL = "chrome://global/content/mozilla.xhtml";
++
++const PR_RDWR = 0x04;
++const PR_CREATE_FILE = 0x08;
++const PR_TRUNCATE = 0x20;
++
++let gArchiveSpec = null;
++
++const registry = Cc["@mozilla.org/chrome/chrome-registry;1"].getService(
++  Ci.nsIChromeRegistry
++);
++
++// The declared archive: a zip with one file at its root, in the profile of the
++// test (the declaration is a file: URI of a regular file).
++function declaredArchive() {
++  if (gArchiveSpec) {
++    return gArchiveSpec;
++  }
++  const file = do_get_profile();
++  file.append("stealth-declared-brand.zip");
++  const writer = Cc["@mozilla.org/zipwriter;1"].createInstance(
++    Ci.nsIZipWriter
++  );
++  writer.open(file, PR_RDWR | PR_CREATE_FILE | PR_TRUNCATE);
++  const stream = Cc["@mozilla.org/io/string-input-stream;1"].createInstance(
++    Ci.nsIStringInputStream
++  );
++  stream.setUTF8Data(BRANDING_TEXT);
++  writer.addEntryStream(
++    BRANDING_FILE,
++    Date.now() * 1000,
++    Ci.nsIZipWriter.COMPRESSION_NONE,
++    stream,
++    false
++  );
++  writer.close();
++  gArchiveSpec = Services.io.newFileURI(file).spec;
++  return gArchiveSpec;
++}
++
++function engineOff() {
++  Services.prefs.clearUserPref(SEED_PREF);
++  Services.prefs.clearUserPref(ARCHIVE_PREF);
++}
++
++// The engine on with the archive declared, for the time of `body`; stock
++// Firefox again after it, whatever `body` did.
++function withEngine(body) {
++  Services.prefs.setIntPref(SEED_PREF, 7);
++  Services.prefs.setStringPref(ARCHIVE_PREF, declaredArchive());
++  try {
++    return body();
++  } finally {
++    engineOff();
++  }
++}
++
++function resolve(url) {
++  return registry.convertChromeURL(Services.io.newURI(url)).spec;
++}
++
++function resolveFails(url) {
++  try {
++    registry.convertChromeURL(Services.io.newURI(url));
++  } catch (e) {
++    return e.result;
++  }
++  return null;
++}
++
++function readChrome(url) {
++  const channel = NetUtil.newChannel({
++    uri: url,
++    loadUsingSystemPrincipal: true,
++  });
++  const stream = channel.open();
++  try {
++    return NetUtil.readInputStreamToString(stream, stream.available());
++  } finally {
++    stream.close();
++  }
++}
++
++add_setup(function () {
++  do_get_profile();
++  registerCleanupFunction(engineOff);
++});
++
++add_task(async function test_chrome_registry_serves_the_declared_branding_jar() {
++  const expected = Services.io.newURI(
++    "jar:" + declaredArchive() + "!/" + BRANDING_FILE
++  ).spec;
++
++  // Engine off is stock Firefox: the build's own branding, which is not the
++  // declared jar. This also proves that the package registers a branding
++  // package at all (a binary that does not fails on the throw, it does not skip).
++  const stock = resolve(BRANDING_URL);
++  Assert.notEqual(stock, expected, "engine off: the build's own branding");
++  Assert.ok(
++    !stock.startsWith("jar:" + declaredArchive()),
++    "engine off: nothing is served from the declared archive"
++  );
++
++  const served = withEngine(() => resolve(BRANDING_URL));
++  Assert.equal(
++    served,
++    expected,
++    "engine on: chrome://branding/content/ is served from the declared jar"
++  );
++  Assert.notEqual(served, stock, "engine on differs from the build");
++
++  // And back to the build's own once the engine is off again.
++  Assert.equal(resolve(BRANDING_URL), stock, "engine off again: the build's");
++});
++
++add_task(async function test_declared_jar_is_what_a_chrome_load_reads() {
++  // The same URL, loaded: engine on, the declared file's bytes.
++  const text = withEngine(() => readChrome(BRANDING_URL));
++  Assert.equal(text, BRANDING_TEXT, "the bytes come from the declared archive");
++
++  // Engine off: the same URL opens the build's own file, whose bytes are not the
++  // declared ones (nothing is asserted on them beyond that).
++  const stock = readChrome(BRANDING_URL);
++  Assert.greater(
++    stock.length,
++    0,
++    "engine off: the build's own file is not empty"
++  );
++  Assert.notEqual(stock, BRANDING_TEXT, "engine off: not the declared bytes");
++});
++
++add_task(async function test_an_undeclared_package_is_not_resolved() {
++  // The negative case: a branding variant that was never declared nor
++  // registered must not resolve, with the engine off and with it on and the
++  // archive declared (the declaration is for the package named "branding" only).
++  Assert.equal(
++    resolveFails(UNDECLARED_URL),
++    Cr.NS_ERROR_FILE_NOT_FOUND,
++    "engine off: no such package"
++  );
++  withEngine(() => {
++    Assert.equal(
++      resolveFails(UNDECLARED_URL),
++      Cr.NS_ERROR_FILE_NOT_FOUND,
++      "engine on, archive declared: an undeclared package is not served from it"
++    );
++  });
++
++  // Nor does the declared archive reach another package: its URL resolves as it
++  // does with the engine off.
++  const stock = resolve(OTHER_PACKAGE_URL);
++  const other = withEngine(() => resolve(OTHER_PACKAGE_URL));
++  Assert.equal(other, stock, "another package is not redirected");
++  Assert.ok(
++    !other.startsWith("jar:" + declaredArchive()),
++    "another package is not served from the declared archive"
++  );
++});
+diff --git a/chrome/test/unit/xpcshell-stealth.toml b/chrome/test/unit/xpcshell-stealth.toml
+new file mode 100644
+index 000000000000..874efb049385
+--- /dev/null
++++ b/chrome/test/unit/xpcshell-stealth.toml
+@@ -0,0 +1,7 @@
++[DEFAULT]
++firefox-appdir = "browser"
++skip-if = [
++  "os == 'android'",
++]
++
++["test_stealth_branding_chrome_registry.js"]

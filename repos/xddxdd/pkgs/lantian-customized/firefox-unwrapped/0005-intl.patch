@@ -1,69 +1,67 @@
 diff --git a/intl/locale/LocaleService.cpp b/intl/locale/LocaleService.cpp
-index 49a1686..dc5d5c8 100644
+index 49a16861cc18..501de6487882 100644
 --- a/intl/locale/LocaleService.cpp
 +++ b/intl/locale/LocaleService.cpp
-@@ -15,6 +15,7 @@
- #include "mozilla/intl/FluentBindings.h"
- #include "mozilla/intl/OSPreferences.h"
- #include "mozilla/intl/RegistryBindings.h"
-+#include "mozilla/intl/StealthSessionPrefs.h"
- #include "mozilla/intl/locale_service_glue_generated.h"
- #include "nsContentUtils.h"
- #include "nsDirectoryService.h"
-@@ -491,6 +492,27 @@ LocaleService::GetAppLocaleAsBCP47(nsACString& aRetVal) {
-   return NS_OK;
- }
+@@ -32,6 +32,8 @@
+ #  include "mozilla/WidgetUtilsGtk.h"
+ #endif
  
-+// STEALTHFOX (firefox-50): the regional settings of the machine the session
-+// declares, in place of this machine's: its language when one is declared,
-+// else what the operating system says. Only the INPUT changes; the rule
-+// below, which keeps the app locale unless the regional language matches
-+// it, stays upstream's, because this is an en-US build and a real en-US
-+// build on a de-DE machine formats as en-US. Before, the input was the
-+// host's, so the same session gave en-GB on an en-GB machine and en-US on
-+// any other, in the main runtime's default locale (XPCLocale), the locales
-+// date and time inputs render with (GetWebExposedLocales, datetimebox.js)
-+// and AppDateTimeFormat.
-+static nsresult MachineRegionalPrefsLocales(nsTArray<nsCString>& aRetVal) {
-+  nsAutoCString declared;
-+  SessionLanguageTag(declared);
-+  if (!declared.IsEmpty()) {
-+    aRetVal.Clear();
-+    aRetVal.AppendElement(declared);
-+    return NS_OK;
-+  }
-+  return OSPreferences::GetInstance()->GetRegionalPrefsLocales(aRetVal);
-+}
++#include "mozilla/intl/StealthSessionPrefs.h"  // STEALTH-HOOK(fingerprint/locale-time/language)
 +
- NS_IMETHODIMP
- LocaleService::GetRegionalPrefsLocales(nsTArray<nsCString>& aRetVal) {
-   bool useOSLocales =
-@@ -499,8 +521,7 @@ LocaleService::GetRegionalPrefsLocales(nsTArray<nsCString>& aRetVal) {
+ #define INTL_SYSTEM_LOCALES_CHANGED "intl:system-locales-changed"
+ 
+ #define ACCEPT_LANGUAGES_PREF "intl.accept_languages"
+@@ -499,6 +501,7 @@ LocaleService::GetRegionalPrefsLocales(nsTArray<nsCString>& aRetVal) {
    // If the user specified that they want to use OS Regional Preferences
    // locales, try to retrieve them and use.
    if (useOSLocales) {
--    if (NS_SUCCEEDED(
--            OSPreferences::GetInstance()->GetRegionalPrefsLocales(aRetVal))) {
-+    if (NS_SUCCEEDED(MachineRegionalPrefsLocales(aRetVal))) {
++    if (StealthDeclaredRegionalPrefsLocales(aRetVal)) return NS_OK;  // STEALTH-HOOK(fingerprint/locale-time/language)
+     if (NS_SUCCEEDED(
+             OSPreferences::GetInstance()->GetRegionalPrefsLocales(aRetVal))) {
        return NS_OK;
-     }
- 
-@@ -519,8 +540,7 @@ LocaleService::GetRegionalPrefsLocales(nsTArray<nsCString>& aRetVal) {
+@@ -519,6 +522,7 @@ LocaleService::GetRegionalPrefsLocales(nsTArray<nsCString>& aRetVal) {
    AutoTArray<nsCString, 10> regionalPrefsLocales;
    LocaleService::GetInstance()->GetAppLocaleAsBCP47(appLocale);
  
--  if (NS_FAILED(OSPreferences::GetInstance()->GetRegionalPrefsLocales(
--          regionalPrefsLocales))) {
-+  if (NS_FAILED(MachineRegionalPrefsLocales(regionalPrefsLocales))) {
++  if (!StealthDeclaredRegionalPrefsLocales(regionalPrefsLocales))  // STEALTH-HOOK(fingerprint/locale-time/language)
+   if (NS_FAILED(OSPreferences::GetInstance()->GetRegionalPrefsLocales(
+           regionalPrefsLocales))) {
      GetAppLocalesAsBCP47(aRetVal);
+diff --git a/intl/locale/OSPreferences.cpp b/intl/locale/OSPreferences.cpp
+index b185d97c87a7..a2eebb50fd64 100644
+--- a/intl/locale/OSPreferences.cpp
++++ b/intl/locale/OSPreferences.cpp
+@@ -18,6 +18,8 @@
+ #include "mozilla/Services.h"
+ #include "nsIObserverService.h"
+ 
++#include "mozilla/intl/StealthSessionPrefs.h"  // STEALTH-HOOK(fingerprint/locale-time/session-declaration)
++
+ using namespace mozilla::intl;
+ 
+ NS_IMPL_ISUPPORTS(OSPreferences, mozIOSPreferences)
+@@ -410,6 +412,7 @@ bool OSPreferences::GetDateTimeConnectorPattern(const nsACString& aLocale,
+  */
+ NS_IMETHODIMP
+ OSPreferences::GetSystemLocales(nsTArray<nsCString>& aRetVal) {
++  if (SessionSystemLocales(aRetVal)) return NS_OK;  // STEALTH-HOOK(fingerprint/locale-time/session-declaration)
+   if (!mSystemLocales.IsEmpty()) {
+     aRetVal = mSystemLocales.Clone();
      return NS_OK;
-   }
+@@ -429,6 +432,7 @@ OSPreferences::GetSystemLocales(nsTArray<nsCString>& aRetVal) {
+ 
+ NS_IMETHODIMP
+ OSPreferences::GetSystemLocale(nsACString& aRetVal) {
++  if (SessionSystemLocale(aRetVal)) return NS_OK;  // STEALTH-HOOK(fingerprint/locale-time/session-declaration)
+   if (!mSystemLocales.IsEmpty()) {
+     aRetVal = mSystemLocales[0];
+   } else {
 diff --git a/intl/locale/StealthSessionPrefs.cpp b/intl/locale/StealthSessionPrefs.cpp
 new file mode 100644
-index 0000000..edd8306
+index 000000000000..a733f7167ec1
 --- /dev/null
 +++ b/intl/locale/StealthSessionPrefs.cpp
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,170 @@
 +/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -71,8 +69,15 @@ index 0000000..edd8306
 +
 +#include "mozilla/intl/StealthSessionPrefs.h"
 +
++#include "mozilla/StaticMutex.h"
 +#include "mozilla/StaticPrefs_juggler.h"
++#include "mozilla/ThreadLocal.h"
++#include "mozilla/intl/OSPreferences.h"
++#include "nsAtom.h"
++#include "nsCharSeparatedTokenizer.h"
++#include "nsReadableUtils.h"
 +#include "nsString.h"
++#include "nsTArray.h"
 +
 +namespace mozilla::intl {
 +
@@ -96,6 +101,121 @@ index 0000000..edd8306
 +  PrimaryLanguageTag(list, aTag);
 +}
 +
++already_AddRefed<nsAtom> SessionLocaleLanguage() {
++  nsAutoCString declared;
++  SessionLanguageTag(declared);
++  if (declared.IsEmpty()) {
++    return nullptr;
++  }
++  ToLowerCase(declared);  // use lowercase for all language atoms
++  return NS_Atomize(declared);
++}
++
++// STEALTHFOX (firefox-50): the regional settings of the machine the session
++// declares, in place of this machine's: its language when one is declared,
++// else what the operating system says. Only the INPUT changes; the rule in
++// LocaleService::GetRegionalPrefsLocales, which keeps the app locale unless
++// the regional language matches it, stays upstream's, because this is an
++// en-US build and a real en-US build on a de-DE machine formats as en-US.
++// Before, the input was the host's, so the same session gave en-GB on an
++// en-GB machine and en-US on any other, in the main runtime's default locale
++// (XPCLocale), the locales date and time inputs render with
++// (GetWebExposedLocales, datetimebox.js) and AppDateTimeFormat.
++bool StealthDeclaredRegionalPrefsLocales(nsTArray<nsCString>& aRetVal) {
++  nsAutoCString declared;
++  SessionLanguageTag(declared);
++  if (declared.IsEmpty()) {
++    return false;
++  }
++  aRetVal.Clear();
++  aRetVal.AppendElement(declared);
++  return true;
++}
++
++bool SystemLocalesFromDeclared(const nsACString& aDeclared,
++                               nsTArray<nsCString>& aLocales) {
++  aLocales.Clear();
++  nsTArray<nsCString> tags;
++  nsCCharSeparatedTokenizer tokens(aDeclared, ',');
++  while (tokens.hasMoreTokens()) {
++    nsAutoCString tag(tokens.nextToken());
++    int32_t q = tag.FindChar(';');
++    if (q >= 0) {
++      tag.Truncate(q);
++    }
++    tag.Trim(" \t");
++    if (!tag.IsEmpty()) {
++      tags.AppendElement(tag);
++    }
++  }
++  for (const auto& tag : tags) {
++    bool stoodForByARegionalTag = false;
++    if (tag.FindChar('-') < 0) {
++      for (const auto& other : tags) {
++        stoodForByARegionalTag |= other.Length() > tag.Length() &&
++                                  other.CharAt(tag.Length()) == '-' &&
++                                  StringBeginsWith(other, tag);
++      }
++    }
++    if (!stoodForByARegionalTag && !aLocales.Contains(tag)) {
++      aLocales.AppendElement(tag);
++    }
++  }
++  return !aLocales.IsEmpty();
++}
++
++bool SessionSystemLocales(nsTArray<nsCString>& aLocales) {
++  nsAutoCString declared;
++  OrSessionLanguage(declared);
++  return SystemLocalesFromDeclared(declared, aLocales);
++}
++
++bool SessionSystemLocale(nsACString& aLocale) {
++  nsTArray<nsCString> locales;
++  if (!SessionSystemLocales(locales)) {
++    return false;
++  }
++  aLocale = locales[0];
++  return true;
++}
++
++static MOZ_THREAD_LOCAL(nsAtom*) sWorkerLanguage;
++
++static bool EnsureWorkerLanguageSlot() {
++  static const bool sInitialized = sWorkerLanguage.init();
++  return sInitialized;
++}
++
++void SetWorkerLocaleLanguage(const nsACString& aDeclared) {
++  if (!EnsureWorkerLanguageSlot()) {
++    return;
++  }
++  nsAutoCString tag;
++  PrimaryLanguageTag(aDeclared, tag);
++  if (tag.IsEmpty()) {
++    sWorkerLanguage.set(nullptr);  // nothing declared: the thread has no language of its own
++    return;
++  }
++  ToLowerCase(tag);  // use lowercase for all language atoms
++  // Kept for the life of the process: the slot holds a bare pointer, and the
++  // thread that wrote it may outlive any one reference. A handful of tags at
++  // most (one per language a session declares). Reachable, never freed.
++  static StaticMutex sMutex MOZ_UNANNOTATED;
++  static nsTArray<RefPtr<nsAtom>>* sKept = new nsTArray<RefPtr<nsAtom>>();
++  RefPtr<nsAtom> atom = NS_Atomize(tag);
++  {
++    StaticMutexAutoLock lock(sMutex);
++    if (!sKept->Contains(atom)) {
++      sKept->AppendElement(atom);
++    }
++  }
++  sWorkerLanguage.set(atom);
++}
++
++nsAtom* WorkerLocaleLanguage() {
++  return EnsureWorkerLanguageSlot() ? sWorkerLanguage.get() : nullptr;
++}
++
 +void PrimaryLanguageTag(const nsACString& aList, nsACString& aTag) {
 +  aTag = aList;
 +  int32_t comma = aTag.FindChar(',');
@@ -105,13 +225,19 @@ index 0000000..edd8306
 +  aTag.Trim(" \t");
 +}
 +
++nsCString StealthPrimaryLanguageTag(const nsACString& aList) {
++  nsCString tag;
++  PrimaryLanguageTag(aList, tag);
++  return tag;
++}
++
 +}  // namespace mozilla::intl
 diff --git a/intl/locale/StealthSessionPrefs.h b/intl/locale/StealthSessionPrefs.h
 new file mode 100644
-index 0000000..0d1d7ae
+index 000000000000..e94d55ec3cb7
 --- /dev/null
 +++ b/intl/locale/StealthSessionPrefs.h
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,134 @@
 +/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -120,7 +246,12 @@ index 0000000..0d1d7ae
 +#ifndef mozilla_intl_StealthSessionPrefs_h__
 +#define mozilla_intl_StealthSessionPrefs_h__
 +
++#include "mozilla/AlreadyAddRefed.h"
++#include "nsError.h"
 +#include "nsStringFwd.h"
++#include "nsTArrayForwardDeclare.h"
++
++class nsAtom;
 +
 +namespace mozilla::intl {
 +
@@ -130,7 +261,7 @@ index 0000000..0d1d7ae
 + *
 + * invisible_core writes them as `juggler.timezone.override` (an IANA zone) and
 + * `juggler.locale.override` (an Accept-Language list, "it-IT, it, en-US, en"),
-+ * static prefs that reach every process and any thread (StaticPrefList.yaml).
++ * static prefs that reach every process and any thread (StealthPrefList.yaml).
 + *
 + * A context may carry its own zone and language, in its top BrowsingContext's
 + * TimezoneOverride and LanguageOverride fields; the session's are the floor
@@ -156,64 +287,554 @@ index 0000000..0d1d7ae
 +// The session's language as one tag, or empty.
 +void SessionLanguageTag(nsACString& aTag);
 +
++// STEALTHFOX (firefox-50): the language the session declares is the language
++// of text that declares none, which picks the fonts of its language group
++// (nsFontCache, EncodingToLang, a canvas with no `lang`). It was the host's
++// regional settings, which nsLanguageAtomService::GetLocaleLanguage still
++// asks right after this when nothing is declared. Per process, not per
++// context: a second context with a language of its own keeps the session's
++// here, in its layout and its canvas alike.
++//
++// The session's language as a lowercase atom, or null when nothing is
++// declared. The caller holds nsLanguageAtomService::mLock for writing.
++already_AddRefed<nsAtom> SessionLocaleLanguage();
++
++// The regional-settings locales of the machine the session declares, in
++// LocaleService::GetRegionalPrefsLocales, before upstream asks the operating
++// system (OSPreferences::GetRegionalPrefsLocales): when a language is declared,
++// aRetVal is that language as the only entry and the answer is true, and the
++// operating system is not asked; when nothing is declared the answer is false,
++// aRetVal is left as it was and upstream's call, which stays as upstream wrote
++// it, runs. Same contract as that method on the declared path: success, with
++// the entry.
++bool StealthDeclaredRegionalPrefsLocales(nsTArray<nsCString>& aRetVal);
++
 +// The primary tag of an Accept-Language list: "fr-FR, fr, en-US, en" gives
 +// "fr-FR"; a single tag passes through. The one place the list becomes a tag,
 +// for every realm and every process-wide question that needs a BCP-47 tag.
++// A realm takes only this tag; navigator.languages keeps the full list.
 +void PrimaryLanguageTag(const nsACString& aList, nsACString& aTag);
++// PrimaryLanguageTag as a value, for a hook that wraps an expression (a realm's
++// locale override in CreateSandboxObject): the tag of the list, a string that
++// lives to the end of the full expression it is called in.
++nsCString StealthPrimaryLanguageTag(const nsACString& aList);
++
++// STEALTHFOX: the languages "the machine" has, as the session declares them,
++// in place of this machine's. `OSPreferences::GetSystemLocales` asked the
++// operating system (Windows: the user's language list; Linux: setlocale), and
++// everything built on it read the host: the order of the CJK fallback fonts
++// (gfxPlatformFontList::FontPrefs), the negotiation of the app locale. The
++// declared Accept-Language list ("it-IT, it, en-US, en") becomes the list a
++// machine has: the tags in order, without a bare language that a regional
++// tag of the same language already stands for ("it" next to "it-IT"), without
++// q-values, without repeats.
++//
++// SystemLocalesFromDeclared is the function of a string (nothing declared
++// gives false and leaves aLocales empty: the caller keeps Mozilla's own path).
++// SessionSystemLocales reads the session's declaration.
++bool SystemLocalesFromDeclared(const nsACString& aDeclared,
++                               nsTArray<nsCString>& aLocales);
++//
++// WHY THE DECLARATION IS READ WHEN THE LOCALES ARE ASKED, NOT WHERE THE HOST IS
++// READ. User preferences (the profile's user.js, which carries
++// juggler.locale.override) are applied after the first requests XPCOM startup
++// can make, and OSPreferences caches what it reads for good. The one caller
++// that can ask before the declaration is readable is the negotiation of the
++// application's own locale: LocaleService::ReadRequestedLocales
++// (intl/locale/LocaleService.cpp:101 and :119), which falls back to the
++// operating system's locales when intl.locale.requested is empty, and the core
++// declares that pref, so the declared one wins when it is there. What that
++// negotiation decides is the language of the browser's own interface, which a
++// page cannot read; everything a page can reach (the CJK order of
++// gfxPlatformFontList::FontPrefs, gfxDWriteFontList.cpp:304 and :1295, the
++// locales ContentParent.cpp:2720 hands to content processes) asks later, and
++// asks here.
++bool SessionSystemLocales(nsTArray<nsCString>& aLocales);
++// The first of them, as a single tag; false when nothing is declared.
++bool SessionSystemLocale(nsACString& aLocale);
++
++// STEALTHFOX: the language of a WORKER thread's text is its context's.
++//
++// nsLanguageAtomService::GetLocaleLanguage is the language of text that
++// declares none, and it is one atom for the process: a canvas of a worker has
++// no document to ask, so an OffscreenCanvas in a worker of a context that
++// declares ja-JP, in a browser launched en-US, drew with the session's
++// language. A worker declares its own at its birth, on its own thread, when
++// its realm is created (SetDeclaredRealmTimeAndLanguage): the tag is kept for
++// the thread. WorkerLocaleLanguage is null on every thread that is not a
++// worker with a declaration (the main thread above all), where the process's
++// answer stands. The atom is interned for the life of the process, so it is
++// valid on any thread.
++// An empty list clears the thread's language.
++void SetWorkerLocaleLanguage(const nsACString& aDeclared);
++nsAtom* WorkerLocaleLanguage();
 +
 +}  // namespace mozilla::intl
 +
 +#endif  // mozilla_intl_StealthSessionPrefs_h__
 diff --git a/intl/locale/moz.build b/intl/locale/moz.build
-index 4d6ff04..7e753f0 100644
+index 4d6ff0428de7..d26b374eba59 100644
 --- a/intl/locale/moz.build
 +++ b/intl/locale/moz.build
-@@ -39,6 +39,7 @@ EXPORTS.mozilla.intl += [
-     "MozLocaleBindings.h",
+@@ -40,6 +40,7 @@ EXPORTS.mozilla.intl += [
      "OSPreferences.h",
      "Quotes.h",
-+    "StealthSessionPrefs.h",
  ]
++EXPORTS.mozilla.intl += ["StealthSessionPrefs.h"]  # STEALTH-HOOK(fingerprint/locale-time/session-declaration)
  
  UNIFIED_SOURCES += [
-@@ -50,6 +51,7 @@ UNIFIED_SOURCES += [
-     "nsUConvPropertySearch.cpp",
+     "AppCollator.cpp",
+@@ -51,6 +52,7 @@ UNIFIED_SOURCES += [
      "OSPreferences.cpp",
      "Quotes.cpp",
-+    "StealthSessionPrefs.cpp",
  ]
++UNIFIED_SOURCES += ["StealthSessionPrefs.cpp"]  # STEALTH-HOOK(fingerprint/locale-time/session-declaration)
  
  MOZ_SRC_FILES += [
+     "LangPackMatcher.sys.mjs",
 diff --git a/intl/locale/nsLanguageAtomService.cpp b/intl/locale/nsLanguageAtomService.cpp
-index 1761b52..e35d7f7 100644
+index 1761b528e4ac..f6f90a549b9e 100644
 --- a/intl/locale/nsLanguageAtomService.cpp
 +++ b/intl/locale/nsLanguageAtomService.cpp
-@@ -7,6 +7,7 @@
- #include "mozilla/Encoding.h"
- #include "mozilla/intl/Locale.h"
- #include "mozilla/intl/OSPreferences.h"
-+#include "mozilla/intl/StealthSessionPrefs.h"
- #include "MainThreadUtils.h"
- #include "nsGkAtoms.h"
- #include "nsUConvPropertySearch.h"
-@@ -114,6 +115,20 @@ nsAtom* nsLanguageAtomService::GetLocaleLanguage() {
+@@ -15,6 +15,8 @@
+ 
+ #include <mutex>  // for call_once
+ 
++#include "mozilla/intl/StealthSessionPrefs.h"  // STEALTH-HOOK(fingerprint/locale-time/language)
++
+ using namespace mozilla;
+ using mozilla::intl::OSPreferences;
+ 
+@@ -105,6 +107,7 @@ nsStaticAtom* nsLanguageAtomService::LookupLanguage(
+ }
+ 
+ nsAtom* nsLanguageAtomService::GetLocaleLanguage() {
++  if (nsAtom* worker = intl::WorkerLocaleLanguage()) return worker;  // STEALTH-HOOK(fingerprint/locale-time/language)
+   {
+     AutoReadLock lock(mLock);
+     if (mLocaleLanguage) {
+@@ -114,6 +117,7 @@ nsAtom* nsLanguageAtomService::GetLocaleLanguage() {
  
    AutoWriteLock lock(mLock);
    if (!mLocaleLanguage) {
-+    // STEALTHFOX (firefox-50): the language the session declares is the
-+    // language of text that declares none, which picks the fonts of its
-+    // language group (nsFontCache, EncodingToLang, a canvas with no `lang`).
-+    // It was the host's regional settings, below. Per process, not per
-+    // context: a second context with a language of its own keeps the
-+    // session's here, in its layout and its canvas alike.
-+    nsAutoCString declared;
-+    intl::SessionLanguageTag(declared);
-+    if (!declared.IsEmpty()) {
-+      ToLowerCase(declared);
-+      mLocaleLanguage = NS_Atomize(declared);
-+      return mLocaleLanguage;
-+    }
-+
++    if ((mLocaleLanguage = intl::SessionLocaleLanguage())) return mLocaleLanguage;  // STEALTH-HOOK(fingerprint/locale-time/language)
      AutoTArray<nsCString, 10> regionalPrefsLocales;
      // XXX Are the OSPreferences calls here safe to call from any thread?
      // In practice GetLocaleLanguage will be called early on the main thread
+diff --git a/intl/locale/tests/gtest/TestStealthRegionalLocales.cpp b/intl/locale/tests/gtest/TestStealthRegionalLocales.cpp
+new file mode 100644
+index 000000000000..832e4c842637
+--- /dev/null
++++ b/intl/locale/tests/gtest/TestStealthRegionalLocales.cpp
+@@ -0,0 +1,157 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The regional settings of "the machine" are the language the session
++// declares (juggler.locale.override), not the operating system's:
++// LocaleService::GetRegionalPrefsLocales, which feeds the web-exposed locales
++// and the date and time formats, answers from the declaration when one is
++// made, and keeps upstream's rule (the regional language is used only when it
++// matches the app locale). The tests go through LocaleService, the entry
++// every caller uses. The language atom the layout reads on a worker thread
++// (nsLanguageAtomService::GetLocaleLanguage) is tested through the service.
++
++#include <thread>
++
++#include "gtest/gtest.h"
++#include "mozilla/Preferences.h"
++#include "mozilla/gtest/MozAssertions.h"
++#include "mozilla/intl/LocaleService.h"
++#include "mozilla/intl/StealthSessionPrefs.h"
++#include "nsAtom.h"
++#include "nsLanguageAtomService.h"
++#include "nsString.h"
++#include "nsTArray.h"
++
++using mozilla::Preferences;
++using namespace mozilla::intl;
++
++namespace {
++// The session's declaration for the life of a test: an ASSERT that returns
++// early still clears it.
++struct DeclaredRegionalLanguage {
++  explicit DeclaredRegionalLanguage(const char* aList) {
++    Preferences::SetCString("juggler.locale.override", aList);
++  }
++  ~DeclaredRegionalLanguage() {
++    Preferences::ClearUser("juggler.locale.override");
++  }
++};
++
++struct UseOSLocales {
++  UseOSLocales() {
++    Preferences::SetBool("intl.regional_prefs.use_os_locales", true);
++  }
++  ~UseOSLocales() {
++    Preferences::ClearUser("intl.regional_prefs.use_os_locales");
++  }
++};
++}  // namespace
++
++static nsTArray<nsCString> RegionalLocales() {
++  nsTArray<nsCString> locales;
++  // Mozilla's GetRegionalPrefsLocales wants an empty list (it caches what the
++  // list holds): a list that is not empty would stay in the process's cache.
++  EXPECT_TRUE(NS_SUCCEEDED(
++      LocaleService::GetInstance()->GetRegionalPrefsLocales(locales)));
++  return locales;
++}
++
++static bool IsOnly(const nsTArray<nsCString>& aLocales, const char* aTag) {
++  return aLocales.Length() == 1 && aLocales[0].EqualsASCII(aTag);
++}
++
++// en-TT (Trinidad and Tobago) is a region no host of ours has: the answer can
++// only come from the declaration.
++TEST(Intl_Locale_StealthSystemLocales, TheDeclaredLanguageIsTheRegionalLanguage)
++{
++  nsAutoCString appLocale;
++  LocaleService::GetInstance()->GetAppLocaleAsBCP47(appLocale);
++  ASSERT_TRUE(LocaleService::LanguagesMatch(appLocale, "en-TT"_ns))
++      << "the app locale of the test process is " << appLocale.get();
++
++  {
++    DeclaredRegionalLanguage session("en-TT, en, en-US");
++    // Same language as the app locale: upstream's rule takes the regional one.
++    EXPECT_TRUE(IsOnly(RegionalLocales(), "en-TT"));
++  }
++  // Nothing declared: the operating system answers, as upstream.
++  EXPECT_FALSE(IsOnly(RegionalLocales(), "en-TT"));
++}
++
++// The declaration is read before upstream asks the operating system, and the answer says whether upstream's call runs: a
++// declared language is the only entry and the system is not asked; with nothing declared the list is left as it was and
++// upstream's call fills it.
++TEST(Intl_Locale_StealthSystemLocales,
++     ADeclaredLanguageIsAnsweredBeforeTheOperatingSystemIsAsked)
++{
++  nsTArray<nsCString> locales;
++  locales.AppendElement("sentinel"_ns);
++  {
++    DeclaredRegionalLanguage session("en-TT, en, en-US");
++    EXPECT_TRUE(StealthDeclaredRegionalPrefsLocales(locales));
++    EXPECT_TRUE(IsOnly(locales, "en-TT"));
++  }
++  // The control: nothing declared.
++  locales.Clear();
++  locales.AppendElement("sentinel"_ns);
++  EXPECT_FALSE(StealthDeclaredRegionalPrefsLocales(locales));
++  EXPECT_TRUE(IsOnly(locales, "sentinel"));
++}
++
++TEST(Intl_Locale_StealthSystemLocales,
++     ADeclaredLanguageOfAnotherLanguageKeepsTheAppLocales)
++{
++  nsTArray<nsCString> appLocales;
++  ASSERT_TRUE(NS_SUCCEEDED(
++      LocaleService::GetInstance()->GetAppLocalesAsBCP47(appLocales)));
++
++  DeclaredRegionalLanguage session("ja-JP, ja, en-US, en");
++  // Upstream's rule, unchanged: a regional language that is not the app's
++  // does not replace it, whatever the machine says.
++  EXPECT_TRUE(RegionalLocales() == appLocales);
++}
++
++TEST(Intl_Locale_StealthSystemLocales,
++     WithTheOSLocalesPreferenceTheDeclaredLanguageIsTheOnlyOne)
++{
++  UseOSLocales useOS;
++  {
++    DeclaredRegionalLanguage session("ja-JP, ja, en-US, en");
++    EXPECT_TRUE(IsOnly(RegionalLocales(), "ja-JP"));
++  }
++  // Nothing declared: what the operating system says (a host in Japanese is
++  // not one of ours).
++  EXPECT_FALSE(IsOnly(RegionalLocales(), "ja-JP"));
++}
++
++// The language the layout takes for text without a lang attribute, asked of
++// the real service on a worker thread: a thread that declared a language
++// answers it, a thread that declared nothing answers what the service answers
++// on the main thread (Mozilla's value).
++TEST(Intl_Locale_StealthSystemLocales,
++     TheLanguageAtomServiceAnswersAWorkersDeclaredLanguage)
++{
++  nsLanguageAtomService* service = nsLanguageAtomService::GetService();
++  nsAtom* mainThread = service->GetLocaleLanguage();  // fills the cache on the main thread
++  ASSERT_TRUE(mainThread);
++
++  nsAtom* declared = nullptr;
++  nsAtom* undeclared = nullptr;
++  std::thread withLanguage([&] {
++    mozilla::intl::SetWorkerLocaleLanguage("ja-JP, ja, en-US, en"_ns);
++    declared = service->GetLocaleLanguage();
++  });
++  withLanguage.join();
++  // Negative control: a thread with no declaration gets Mozilla's answer.
++  std::thread withoutLanguage([&] { undeclared = service->GetLocaleLanguage(); });
++  withoutLanguage.join();
++
++  ASSERT_TRUE(declared);
++  nsAutoCString tag;
++  declared->ToUTF8String(tag);
++  EXPECT_TRUE(tag.EqualsLiteral("ja-jp")) << tag.get();
++  EXPECT_NE(declared, mainThread);
++  EXPECT_EQ(undeclared, mainThread);
++  EXPECT_EQ(service->GetLocaleLanguage(), mainThread);  // the main thread is untouched
++}
+diff --git a/intl/locale/tests/gtest/TestStealthSystemLocales.cpp b/intl/locale/tests/gtest/TestStealthSystemLocales.cpp
+new file mode 100644
+index 000000000000..e2bb36bde311
+--- /dev/null
++++ b/intl/locale/tests/gtest/TestStealthSystemLocales.cpp
+@@ -0,0 +1,236 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The languages "the machine" has are the session's declaration, not the
++// operating system's: OSPreferences::GetSystemLocales answers from
++// SessionSystemLocales when a language is declared. The order of the CJK
++// fallback fonts (gfxPlatformFontList::FontPrefs) is negotiated against this
++// list, so a host whose user list starts with Japanese must not put Japanese
++// first for a session that declares en-US.
++
++#include <initializer_list>
++#include <thread>
++
++#include "gtest/gtest.h"
++#include "mozilla/Preferences.h"
++#include "mozilla/gtest/MozAssertions.h"
++#include "mozilla/intl/OSPreferences.h"
++#include "mozilla/intl/StealthSessionPrefs.h"
++#include "nsAtom.h"
++#include "nsString.h"
++#include "nsTArray.h"
++
++using mozilla::Preferences;
++using namespace mozilla::intl;
++
++static nsTArray<nsCString> Declared(const char* aList, bool* aDeclared = nullptr) {
++  nsTArray<nsCString> locales;
++  locales.AppendElement("stale"_ns);  // a previous answer is never kept
++  bool declared = SystemLocalesFromDeclared(nsDependentCString(aList), locales);
++  if (aDeclared) {
++    *aDeclared = declared;
++  }
++  return locales;
++}
++
++namespace {
++// The session's declaration for the life of a test: an ASSERT that returns early still clears it.
++struct DeclaredLanguage {
++  explicit DeclaredLanguage(const char* aList) {
++    Preferences::SetCString("juggler.locale.override", aList);
++  }
++  ~DeclaredLanguage() { Preferences::ClearUser("juggler.locale.override"); }
++};
++}  // namespace
++
++static void ExpectLocales(const nsTArray<nsCString>& aGot,
++                          std::initializer_list<const char*> aWant) {
++  ASSERT_EQ(aGot.Length(), aWant.size());
++  size_t i = 0;
++  for (const char* want : aWant) {
++    EXPECT_TRUE(aGot[i].EqualsASCII(want)) << aGot[i].get() << " != " << want;
++    ++i;
++  }
++}
++
++TEST(Intl_Locale_StealthSystemLocales, TheDeclaredListIsTheListOfTheMachine)
++{
++  bool declared = false;
++  auto locales = Declared("it-IT, it, en-US, en", &declared);
++  EXPECT_TRUE(declared);
++  // A machine lists the languages its user chose, not each language bare as
++  // well: "it" and "en" are stood for by it-IT and en-US.
++  ExpectLocales(locales, {"it-IT", "en-US"});
++}
++
++TEST(Intl_Locale_StealthSystemLocales, TheOrderIsTheDeclaredOrder)
++{
++  ExpectLocales(Declared("ja-JP, ja, en-US, en"), {"ja-JP", "en-US"});
++  ExpectLocales(Declared("en-US, en, ja-JP, ja"), {"en-US", "ja-JP"});
++}
++
++TEST(Intl_Locale_StealthSystemLocales, ABareLanguageNothingStandsForStays)
++{
++  ExpectLocales(Declared("en, fr"), {"en", "fr"});
++  ExpectLocales(Declared("zh-TW, zh, ja"), {"zh-TW", "ja"});
++}
++
++TEST(Intl_Locale_StealthSystemLocales, QualityValuesBlanksAndRepeatsGo)
++{
++  ExpectLocales(Declared(" de-DE ;q=0.9, ,de-DE, fr-FR;q=0.5 ,"),
++                {"de-DE", "fr-FR"});
++}
++
++TEST(Intl_Locale_StealthSystemLocales, NothingDeclaredIsMozillasPath)
++{
++  bool declared = true;
++  auto locales = Declared("", &declared);
++  EXPECT_FALSE(declared);
++  EXPECT_TRUE(locales.IsEmpty());  // the caller then asks the OS, as upstream
++
++  declared = true;
++  locales = Declared(" , ;q=1, ", &declared);
++  EXPECT_FALSE(declared);
++  EXPECT_TRUE(locales.IsEmpty());
++}
++
++TEST(Intl_Locale_StealthSystemLocales, WithoutADeclarationTheSystemAnswers)
++{
++  // The gtest process declares no language (juggler.locale.override is
++  // empty), so the hook in OSPreferences::GetSystemLocales steps aside and
++  // the answer is the platform's: at least one locale, as upstream's test
++  // of the same method asks.
++  nsTArray<nsCString> declared;
++  EXPECT_FALSE(SessionSystemLocales(declared));
++  EXPECT_TRUE(declared.IsEmpty());
++
++  nsTArray<nsCString> system;
++  ASSERT_TRUE(NS_SUCCEEDED(
++      OSPreferences::GetInstance()->GetSystemLocales(system)));
++  EXPECT_FALSE(system.IsEmpty());
++}
++
++// The language of a worker thread's text is its context's.
++
++TEST(Intl_Locale_StealthSystemLocales, TheMainThreadHasNoWorkerLanguage)
++{
++  EXPECT_EQ(WorkerLocaleLanguage(), nullptr);
++}
++
++TEST(Intl_Locale_StealthSystemLocales, AWorkerThreadKeepsItsOwnDeclaredLanguage)
++{
++  nsAtom* seenOnJa = nullptr;
++  nsAtom* seenOnDe = nullptr;
++  nsAtom* seenOnBare = reinterpret_cast<nsAtom*>(1);
++  std::thread ja([&] {
++    SetWorkerLocaleLanguage("ja-JP, ja, en-US, en"_ns);
++    seenOnJa = WorkerLocaleLanguage();
++  });
++  ja.join();
++  std::thread de([&] {
++    SetWorkerLocaleLanguage("de-DE"_ns);
++    seenOnDe = WorkerLocaleLanguage();
++  });
++  de.join();
++  std::thread bare([&] { seenOnBare = WorkerLocaleLanguage(); });
++  bare.join();
++
++  ASSERT_TRUE(seenOnJa);
++  ASSERT_TRUE(seenOnDe);
++  nsAutoCString tag;
++  seenOnJa->ToUTF8String(tag);
++  EXPECT_TRUE(tag.EqualsLiteral("ja-jp"));
++  seenOnDe->ToUTF8String(tag);
++  EXPECT_TRUE(tag.EqualsLiteral("de-de"));
++  // A thread that declared nothing has no worker language, and neither has
++  // the main thread, whatever the workers declared.
++  EXPECT_EQ(seenOnBare, nullptr);
++  EXPECT_EQ(WorkerLocaleLanguage(), nullptr);
++}
++
++TEST(Intl_Locale_StealthSystemLocales, TheWorkerLanguageAtomOutlivesItsThread)
++{
++  nsAtom* kept = nullptr;
++  std::thread worker([&] {
++    SetWorkerLocaleLanguage("ko-KR"_ns);
++    kept = WorkerLocaleLanguage();
++  });
++  worker.join();
++  ASSERT_TRUE(kept);
++  nsAutoCString tag;
++  kept->ToUTF8String(tag);  // the thread is gone: the atom must still be alive
++  EXPECT_TRUE(tag.EqualsLiteral("ko-kr"));
++}
++
++// The declaration is read when the locales are ASKED, never only when the
++// host is read: a first read before the preferences are ready fills the cache
++// of OSPreferences with the host's list, and the declaration that arrives
++// afterwards must still win, for GetSystemLocales and for GetSystemLocale.
++
++TEST(Intl_Locale_StealthSystemLocales, TheDeclarationWinsOverACacheFilledBeforeIt)
++{
++  OSPreferences* os = OSPreferences::GetInstance();
++  nsTArray<nsCString> before;
++  ASSERT_TRUE(NS_SUCCEEDED(os->GetSystemLocales(before)));  // nothing declared: the platform's, now cached
++  nsTArray<nsCString> cached;
++  ASSERT_TRUE(NS_SUCCEEDED(os->GetSystemLocales(cached)));
++  ASSERT_FALSE(cached.IsEmpty());
++
++  DeclaredLanguage session("ja-JP, ja, en-US, en");
++  nsTArray<nsCString> declared;
++  ASSERT_TRUE(NS_SUCCEEDED(os->GetSystemLocales(declared)));
++  ExpectLocales(declared, {"ja-JP", "en-US"});
++  nsAutoCString first;
++  EXPECT_TRUE(NS_SUCCEEDED(os->GetSystemLocale(first)));
++  EXPECT_TRUE(first.EqualsLiteral("ja-JP"));
++
++  // And when the declaration goes away the platform answers again.
++  Preferences::ClearUser("juggler.locale.override");
++  nsTArray<nsCString> back;
++  ASSERT_TRUE(NS_SUCCEEDED(os->GetSystemLocales(back)));
++  EXPECT_TRUE(back == before);
++}
++
++TEST(Intl_Locale_StealthSystemLocales, TheDeclaredListIsWhatEveryCallerOfTheSystemSees)
++{
++  OSPreferences* os = OSPreferences::GetInstance();
++  nsTArray<nsCString> before;
++  ASSERT_TRUE(NS_SUCCEEDED(os->GetSystemLocales(before)));
++
++  DeclaredLanguage session("ko-KR, ko, en-US, en");
++  os->AssignSysLocales(nsTArray<nsCString>());  // an empty cache: the next read could go to the platform
++  nsTArray<nsCString> declared;
++  ASSERT_TRUE(NS_SUCCEEDED(os->GetSystemLocales(declared)));
++  ExpectLocales(declared, {"ko-KR", "en-US"});
++  nsAutoCString first;
++  EXPECT_TRUE(NS_SUCCEEDED(os->GetSystemLocale(first)));
++  EXPECT_TRUE(first.EqualsLiteral("ko-KR"));
++
++  Preferences::ClearUser("juggler.locale.override");
++  os->AssignSysLocales(before);  // leave the process as it was
++}
++
++TEST(Intl_Locale_StealthSystemLocales, TheFirstOfTheDeclaredListAsOneTag)
++{
++  nsAutoCString tag;
++  EXPECT_FALSE(SessionSystemLocale(tag));  // nothing declared
++  DeclaredLanguage session("fr-CA, fr, en-US, en");
++  EXPECT_TRUE(SessionSystemLocale(tag));
++  EXPECT_TRUE(tag.EqualsLiteral("fr-CA"));
++}
++
++// The value a realm's locale override takes in CreateSandboxObject: the tag
++// of the list, as a string that PrimaryLanguageTag would have filled.
++TEST(Intl_Locale_StealthSystemLocales, TheRealmOverrideIsThePrimaryTagOfTheList)
++{
++  for (const char* list : {"fr-CA, fr, en-US, en", "  de-DE ,de", "ja-JP", "", "it-IT;q=0.9, it"}) {
++    nsAutoCString want;
++    PrimaryLanguageTag(nsDependentCString(list), want);
++    nsCString got = StealthPrimaryLanguageTag(nsDependentCString(list));
++    EXPECT_TRUE(got.Equals(want)) << list;
++  }
++  EXPECT_TRUE(StealthPrimaryLanguageTag("fr-CA, fr, en"_ns).EqualsLiteral("fr-CA"));
++  // The list itself is not the tag.
++  EXPECT_FALSE(StealthPrimaryLanguageTag("fr-CA, fr, en"_ns).EqualsLiteral("fr-CA, fr, en"));
++}
+diff --git a/intl/locale/tests/gtest/moz.build b/intl/locale/tests/gtest/moz.build
+index 65c43ebab870..2c54417efc5b 100644
+--- a/intl/locale/tests/gtest/moz.build
++++ b/intl/locale/tests/gtest/moz.build
+@@ -8,5 +8,7 @@ UNIFIED_SOURCES += [
+     "TestLocaleServiceNegotiate.cpp",
+     "TestOSPreferences.cpp",
+ ]
++UNIFIED_SOURCES += ["TestStealthSystemLocales.cpp"]  # STEALTH-HOOK(fingerprint/locale-time/session-declaration)
++UNIFIED_SOURCES += ["TestStealthRegionalLocales.cpp"]  # STEALTH-HOOK(fingerprint/locale-time/language)
+ 
+ FINAL_LIBRARY = "xul-gtest"
