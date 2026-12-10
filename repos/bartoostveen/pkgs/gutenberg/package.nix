@@ -9,7 +9,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "gutenberg";
-  version = "24.5.0";
+  version = "24.6.0";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -18,7 +18,7 @@ buildNpmPackage (finalAttrs: {
     owner = "WordPress";
     repo = "gutenberg";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-676dpm96FB/CCHaOkqyQXNg0xY2VxoFUOeMDqQvsOcI=";
+    hash = "sha256-5LqZRm5VZErISwsU6APLWprWqCwOhea1JthFTRGSn9w=";
   };
 
   patches = [
@@ -36,7 +36,7 @@ buildNpmPackage (finalAttrs: {
   npmBuildScript = "build:plugin-zip";
   npmRebuildFlags = [ "--dangerously-allow-all-scripts" ];
 
-  npmDepsHash = "sha256-H9TZmtwrImpgHjm2OHKJh4uO4IiTO2hL+J3/2uV2+Ks=";
+  npmDepsHash = "sha256-ByRfwnNAACRv6fPYtfQGyDmxnvFuIGkQ21l2B+eeaGU=";
   npmDepsFetcherVersion = 2;
 
   env.NO_CHECKS = "true"; # avoids git clean
