@@ -1,134 +1,86 @@
+# pyright: reportAny=false, reportUnusedCallResult=false, reportUnusedExpression=false, reportUnknownLambdaType=false, reportUnknownArgumentType=false, reportUnknownMemberType=false, reportUnknownVariableType=false
 import hashlib
 import json
 import os
-import subprocess
 import sys
-import tempfile
+from functools import reduce
 from pathlib import Path
-from typing import cast
 
-ROOT = Path(__file__).resolve().parents[2]
+FOLDER = Path(__file__).resolve().parent
+ROOT = FOLDER.parents[1]
 sys.path.insert(0, str(ROOT))
 from tools import maintain
+from tools.maintain import Pipe
+
+
+def run(command: list[str], capture: bool = False) -> str:
+    return maintain.run(ROOT, command, capture=capture)
+
+
+def run_json(command: list[str]):
+    return json.loads(run(command, capture=True))
 
 
 def refresh() -> None:
-    folder = Path(__file__).resolve().parent
-    version = maintain.run(
-        ROOT,
-        ["nix", "eval", "-f", ".", "fluxdown-server.version", "--raw"],
-        capture=True,
+    version = run(["nix", "eval", "-f", ".", "fluxdown-server.version", "--raw"], True)
+    checksums = (
+        Pipe([
+            "gh", "release", "download", f"v{version}",
+            "--repo", "zerx-lab/FluxDown",
+            "--pattern", "SHA256SUMS-server.txt",
+            "--output", "-",
+        ])
+        | (lambda cmd: run(cmd, True).splitlines())
+        | (lambda lines: {p[-1].lstrip("*"): p[0] for line in lines if len(p := line.split()) == 2})
+    ).value
+
+    def apply_system(content: str, system: str) -> str:
+        source = run_json([
+            "nix", "eval", f".#packages.{system}.fluxdown-server.src",
+            "--apply", "src: { inherit (src) url outputHash; }", "--json",
+        ])
+        fetched = run_json(["nix", "store", "prefetch-file", "--json", source["url"]])
+        filename = source["url"].rsplit("/", 1)[-1]
+        if hashlib.sha256(Path(fetched["storePath"]).read_bytes()).hexdigest() != checksums.get(filename):
+            raise ValueError(f"Release checksum mismatch: {filename}")
+        old, new = source["outputHash"], fetched["hash"]
+        if old == new:
+            return content
+        if content.count(old) != 1:
+            raise ValueError("Cannot uniquely locate source hash")
+        return content.replace(old, new)
+
+    target = FOLDER / "default.nix"
+    (
+        Pipe(run_json(["nix", "eval", "-f", ".", "fluxdown-server.meta.platforms", "--json"]))
+        | (lambda systems: reduce(apply_system, systems, target.read_text()))
+        | target.write_text
     )
-    systems = cast(
-        list[str],
-        json.loads(
-            maintain.run(
-                ROOT,
-                ["nix", "eval", "-f", ".", "fluxdown-server.meta.platforms", "--json"],
-                capture=True,
-            )
-        ),
-    )
-    with tempfile.TemporaryDirectory(prefix="fluxdown-release-") as temporary:
-        _ = maintain.run(
-            ROOT,
-            [
-                "gh",
-                "release",
-                "download",
-                "v" + version,
-                "--repo",
-                "zerx-lab/FluxDown",
-                "--pattern",
-                "SHA256SUMS-server.txt",
-                "--dir",
-                temporary,
-            ],
-        )
-        manifest = (Path(temporary) / "SHA256SUMS-server.txt").read_text()
-        for system in systems:
-            source = cast(
-                dict[str, str],
-                json.loads(
-                    maintain.run(
-                        ROOT,
-                        [
-                            "nix",
-                            "eval",
-                            f".#packages.{system}.fluxdown-server.src",
-                            "--apply",
-                            "src: { inherit (src) url outputHash; }",
-                            "--json",
-                        ],
-                        capture=True,
-                    )
-                ),
-            )
-            fetched = cast(
-                dict[str, str],
-                json.loads(
-                    maintain.run(
-                        ROOT,
-                        ["nix", "store", "prefetch-file", "--json", source["url"]],
-                        capture=True,
-                    )
-                ),
-            )
-            filename = source["url"].rsplit("/", 1)[-1]
-            expected = next(
-                (
-                    line.split()[0]
-                    for line in manifest.splitlines()
-                    if len(line.split()) == 2
-                    and line.split()[-1].lstrip("*") == filename
-                ),
-                None,
-            )
-            with Path(fetched["storePath"]).open("rb") as archive:
-                digest = hashlib.file_digest(archive, "sha256").hexdigest()
-            if digest != expected:
-                raise ValueError("Release checksum mismatch: " + filename)
-            target = folder / "default.nix"
-            content = target.read_text()
-            if source["outputHash"] != fetched["hash"]:
-                if content.count(source["outputHash"]) != 1:
-                    raise ValueError("Cannot uniquely locate source hash")
-                _ = target.write_text(
-                    content.replace(source["outputHash"], fetched["hash"])
-                )
-    _ = subprocess.run(
-        [sys.executable, str(folder / "update-settings.py")], cwd=ROOT, check=True
-    )
+    run([sys.executable, str(FOLDER / "update-settings.py")])
 
 
 def main() -> None:
-    folder = Path(__file__).resolve().parent
-    saved = {
-        name: (folder / name).read_bytes()
-        for name in ("default.nix", "settings-schema.json")
-    }
-    command = [
-        "nix-update",
-        "-f",
-        ".",
-        "fluxdown-server",
-        "--use-github-releases",
-        "--no-src",
-    ]
-    target = os.environ.get("NUR_TARGET_VERSION")
-    if target:
-        command.append("--version=" + target)
-    command.extend(sys.argv[1:])
+    saved = {name: (FOLDER / name).read_bytes() for name in ("default.nix", "settings-schema.json")}
+    target = os.environ.get("NUR_TARGET_VERSION") or (
+        Pipe([
+            "gh", "api", "repos/zerx-lab/FluxDown/releases?per_page=100", "--jq",
+            'first(.[] | select((.draft or .prerelease | not) and any(.assets[]; .name == "SHA256SUMS-server.txt")) | .tag_name) // ""',
+        ])
+        | (lambda cmd: run(cmd, True).removeprefix("v"))
+    ).value
+    if not target:
+        return
     detecting = os.environ.get("NUR_DETECT_VERSION") == "1"
-    if detecting:
-        command.append("--src-only")
     try:
-        _ = maintain.run(ROOT, command)
+        run([
+            "nix-update", "-f", ".", "fluxdown-server", "--no-src", f"--version={target}",
+            *sys.argv[1:], *(["--src-only"] if detecting else []),
+        ])
         if not detecting:
             refresh()
     except BaseException:
         for name, content in saved.items():
-            _ = (folder / name).write_bytes(content)
+            (FOLDER / name).write_bytes(content)
         raise
 
 
