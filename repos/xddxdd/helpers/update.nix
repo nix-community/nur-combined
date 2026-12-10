@@ -30,6 +30,7 @@
   excludes ? [
     "lantianCustomized.materialgram"
     "lantianCustomized.firefox-unwrapped"
+    "lantianCustomized.firefox-esr-unwrapped"
     "lantianCustomized.attic-telnyx-compatible"
     "uncategorized.wechat-uos-sandboxed"
     "uncategorized.nftables-fullcone"

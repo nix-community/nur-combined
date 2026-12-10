@@ -1,0 +1,2469 @@
+diff --git a/js/src/debugger/Debugger.cpp b/js/src/debugger/Debugger.cpp
+index 98e0821518c9..282ce45bab7d 100644
+--- a/js/src/debugger/Debugger.cpp
++++ b/js/src/debugger/Debugger.cpp
+@@ -134,6 +134,8 @@
+ #include "vm/Stack-inl.h"             // for AbstractFramePtr::script
+ #include "wasm/WasmInstance-inl.h"    // for Instance::codeMeta()
+ 
++#include "debugger/StealthDebugger.h"  // STEALTH-HOOK(fingerprint/js-surface/debugger)
++
+ namespace js {
+ 
+ namespace frontend {
+@@ -5084,16 +5086,19 @@ bool Debugger::addDebuggeeGlobal(JSContext* cx, Handle<GlobalObject*> global) {
+     return false;
+   }
+ 
++  mozilla::StealthDebuggerReadMode(cx, object, &invisibleDebuggee_);  // STEALTH-HOOK(fingerprint/js-surface/debugger)
+   // There can be no GC past this point.
+   JS::AutoAssertNoGC nogc;
+ 
+   // (1)
+   auto& globalDebuggers = global->getDebuggers(nogc);
+-  if (!globalDebuggers.append(Realm::DebuggerVectorEntry(this, debuggeeLink))) {
++  if (!invisibleDebuggee_)  // STEALTH-HOOK(fingerprint/js-surface/debugger)
++  if (!globalDebuggers.emplaceBack(this, debuggeeLink)) {
+     ReportOutOfMemory(cx);
+     return false;
+   }
+   auto globalDebuggersGuard = MakeScopeExit([&] { globalDebuggers.popBack(); });
++  mozilla::StealthDebuggerReleaseIfInvisible(invisibleDebuggee_, globalDebuggersGuard);  // STEALTH-HOOK(fingerprint/js-surface/debugger)
+ 
+   // (2)
+   if (!debuggees.put(global)) {
+@@ -5115,6 +5120,7 @@ bool Debugger::addDebuggeeGlobal(JSContext* cx, Handle<GlobalObject*> global) {
+     }
+   });
+ 
++  if (invisibleDebuggee_) return mozilla::StealthDebuggerReleaseGuards(globalDebuggersGuard, debuggeesGuard, debuggeeZonesGuard);  // STEALTH-HOOK(fingerprint/js-surface/debugger)
+   // (4)
+   if (trackingAllocationSites) {
+     Debugger::addAllocationsTracking(cx, global);
+@@ -5218,6 +5224,7 @@ void Debugger::removeDebuggeeGlobal(JS::GCContext* gcx, GlobalObject* global,
+   // the same zone. If after recomputing the debuggee zone set, this global's
+   // zone is not in the set, then we must remove ourselves from the zone's
+   // vector of observing debuggers.
++  if (!invisibleDebuggee_)  // STEALTH-HOOK(fingerprint/js-surface/debugger)
+   globalDebuggersVector.erase(
+       findDebuggerInVector(this, &globalDebuggersVector));
+ 
+diff --git a/js/src/debugger/Debugger.h b/js/src/debugger/Debugger.h
+index 517dc5cc25e7..021fa5cd8cf3 100644
+--- a/js/src/debugger/Debugger.h
++++ b/js/src/debugger/Debugger.h
+@@ -684,6 +684,7 @@ class Debugger : private mozilla::LinkedListElement<Debugger> {
+   using AllocationsLog = js::TraceableFifo<AllocationsLogEntry>;
+ 
+   AllocationsLog allocationsLog;
++  bool invisibleDebuggee_ = false;  // STEALTH-HOOK(fingerprint/js-surface/debugger)
+   bool trackingAllocationSites;
+   double allocationSamplingProbability;
+   size_t maxAllocationsLogLength;
+diff --git a/js/src/debugger/Frame.cpp b/js/src/debugger/Frame.cpp
+index ec54a42c7100..1c47761e8b24 100644
+--- a/js/src/debugger/Frame.cpp
++++ b/js/src/debugger/Frame.cpp
+@@ -1055,12 +1055,12 @@ static bool EvaluateInEnv(
+ 
+   CompileOptions options(cx);
+   const char* filename =
+-      evalOptions.filename() ? evalOptions.filename() : "debugger eval code";
++      evalOptions.filename() ? evalOptions.filename() : "eval code";  // STEALTH-HOOK(fingerprint/js-surface/eval-name)
+   options.setIsRunOnce(true)
+       .setNoScriptRval(false)
+       .setFileAndLine(filename, evalOptions.lineno())
+       .setHideScriptFromDebugger(evalOptions.hideFromDebugger())
+-      .setIntroductionType("debugger eval")
++      .setIntroductionType("eval")  // STEALTH-HOOK(fingerprint/js-surface/eval-name)
+       /* Do not perform the Javascript filename validation security check for
+        * javascript executions sent through the debugger. Besides making up
+        * a filename for these codepaths, we must allow arbitrary JS execution
+diff --git a/js/src/debugger/StealthDebugger.h b/js/src/debugger/StealthDebugger.h
+new file mode 100644
+index 000000000000..143aa731dd6a
+--- /dev/null
++++ b/js/src/debugger/StealthDebugger.h
+@@ -0,0 +1,104 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*-
++ * vim: set ts=8 sts=2 et sw=2 tw=80:
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// Invisible attach of a Debugger (feature debugger-invisible-attach).
++//
++// Stealth (invisible-attach): read stealthMode BEFORE the no-GC region
++// (JS_GetProperty can GC). When the Debugger object has the property
++// stealthMode set to true (Juggler sets it right after `new Debugger()`,
++// juggler/content/Runtime.js:131, before any addDebuggee),
++// Debugger::addDebuggeeGlobal keeps tracking the global (debuggees,
++// debuggeeZones: steps 2-3) but DOESN'T register in Realm::debuggers_ (step 1)
++// and DOESN'T enter debug mode (step 5). Result: global->getDebuggers() stays
++// empty => hasDebuggers()==false, Ion stays enabled, there is no
++// slowPathOnNativeCall overhead, and the page realm is web-indistinguishable
++// from a never-debugged realm. executeInGlobal/page.evaluate and GC teardown
++// use debuggees/debuggeeZones (not debuggers_), so Juggler keeps working.
++//
++// Debugger::invisibleDebuggee_ (Debugger.h) is set when this Debugger attached
++// its debuggees OUT of Realm::debuggers_ (stealthMode), so the page realm
++// reports no debuggers (hasDebuggers()==false). It is cached at addDebuggee
++// time because removeDebuggeeGlobal can run during GC sweep where JS (the
++// stealthMode property read) cannot run, and there we must not try to erase
++// from debuggers_ (findDebuggerInVector asserts the entry exists). It must stay
++// a plain bool, placed between allocationsLog and trackingAllocationSites.
++
++#ifndef debugger_StealthDebugger_h
++#define debugger_StealthDebugger_h
++
++#include "mozilla/Assertions.h"  // for MOZ_ASSERT
++
++#include "js/PropertyAndElement.h"  // for JS_GetProperty
++#include "js/RootingAPI.h"          // for JS::Rooted
++#include "js/TypeDecls.h"           // for JSContext, JSObject
++#include "js/Value.h"               // for JS::Value
++
++namespace mozilla {
++
++// Reads the stealthMode property of the Debugger object. Call it BEFORE the
++// no-GC region of addDebuggeeGlobal: JS_GetProperty can run JS and so can GC.
++// The return value of JS_GetProperty is deliberately not propagated: on failure
++// the result is false (not stealth) and the caller carries on.
++inline bool StealthDebuggerReadMode(JSContext* cx, JSObject* debuggerObject) {
++  MOZ_ASSERT(debuggerObject);
++  JS::Rooted<JSObject*> dbgObj(cx, debuggerObject);
++  JS::Rooted<JS::Value> stealthVal(cx);
++  return JS_GetProperty(cx, dbgObj, "stealthMode", &stealthVal) &&
++         stealthVal.isTrue();
++}
++
++// The hook of Debugger::addDebuggeeGlobal: reads stealthMode into the field
++// Debugger::invisibleDebuggee_ (passed by the hook, G14: no friend), at the
++// point where the property read has always been, before the no-GC region. The
++// following hook lines of the function read the field: nothing else writes it
++// between this call and the end of the function.
++inline void StealthDebuggerReadMode(JSContext* cx, JSObject* debuggerObject,
++                                    bool* aInvisibleDebuggee) {
++  *aInvisibleDebuggee = StealthDebuggerReadMode(cx, debuggerObject);
++}
++
++// Releases the mozilla::ScopeExit rollback guards on the early successful
++// return of an invisible attach, and returns true (the value of the return the
++// hook line stands for). In that case step 4 (alloc-metadata builder,
++// never attached for a stealth debuggee, so allocationMetadataBuilder_ stays
++// null = vanilla even if tracking is ever enabled) and step 5 (setIsDebuggee,
++// updateDebuggerObservesWasm/Coverage, ensureExecutionObservabilityOfRealm: the
++// Realm does NOT enter debug mode) are skipped.
++//
++// The lines of Mozilla's addDebuggeeGlobal/removeDebuggeeGlobal that read
++// invisibleDebuggee_ skip a Mozilla statement for a stealth debuggee; Mozilla's
++// own lines stay as Mozilla wrote them.
++//   step (1): an unbraced `if (!invisibleDebuggee_)` in front of Mozilla's
++//             `if (!globalDebuggers.append(...)) {...}`: no entry is pushed in
++//             Realm::debuggers_ for a stealth debuggee.
++//   rollback guard of step (1): released as soon as it is made when the
++//             debuggee is stealth (StealthDebuggerReleaseIfInvisible), so it
++//             never pops an entry that was not pushed.
++//   between (3) and (4): `if (invisibleDebuggee_) return
++//             StealthDebuggerReleaseGuards(...)`: steps (4) and (5) are skipped.
++//   removeDebuggeeGlobal: `if (!invisibleDebuggee_)` before the erase: a
++//             stealth debuggee never kept an entry (findDebuggerInVector asserts
++//             the entry exists; erase on end() is undefined).
++// The rollback guard of step (1), for a stealth debuggee, which pushed nothing
++// to roll back: released at once (release() is idempotent, the early return of
++// StealthDebuggerReleaseGuards releases it again).
++template <typename Guard>
++inline void StealthDebuggerReleaseIfInvisible(bool aInvisibleDebuggee,
++                                              Guard& aGuard) {
++  if (aInvisibleDebuggee) {
++    aGuard.release();
++  }
++}
++
++template <typename... Guards>
++inline bool StealthDebuggerReleaseGuards(Guards&... guards) {
++  (guards.release(), ...);
++  return true;
++}
++
++}  // namespace mozilla
++
++#endif  // debugger_StealthDebugger_h
+diff --git a/js/src/gc/GC.cpp b/js/src/gc/GC.cpp
+index 1e4ea69138be..24b13cd7727b 100644
+--- a/js/src/gc/GC.cpp
++++ b/js/src/gc/GC.cpp
+@@ -2536,6 +2536,7 @@ void GCRuntime::queueBuffersForFreeAfterMinorGC(
+ }
+ 
+ void Realm::destroy(JS::GCContext* gcx) {
++  StealthDropStackPrincipal(mStealthStack, gcx);  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
+   GCRuntime* gc = gcx->gcRuntime();
+   gc->callDestroyRealmCallback(gcx, this);
+   if (principals()) {
+diff --git a/js/src/vm/ErrorObject.cpp b/js/src/vm/ErrorObject.cpp
+index 3d86918afe6f..8dea5bed96b0 100644
+--- a/js/src/vm/ErrorObject.cpp
++++ b/js/src/vm/ErrorObject.cpp
+@@ -803,7 +803,7 @@ bool js::ErrorObject::getStack_impl(JSContext* cx, const CallArgs& args) {
+ 
+   // Do frame filtering based on the ErrorObject's principals. This ensures we
+   // don't see chrome frames when chrome code accesses .stack over Xrays.
+-  JSPrincipals* principals = obj->as<ErrorObject>().realm()->principals();
++  JSPrincipals* principals = StealthObserverPrincipals(cx, obj->as<ErrorObject>().realm())->principals();  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
+ 
+   RootedObject savedFrameObj(cx, obj->as<ErrorObject>().stack());
+   RootedString stackString(cx);
+@@ -1310,7 +1310,7 @@ JSString* js::ComputeStackString(JSContext* cx) {
+   }
+ 
+   RootedString str(cx);
+-  if (!BuildStackString(cx, cx->realm()->principals(), stack, &str)) {
++  if (!BuildStackString(cx, StealthObserverPrincipals(cx, cx->realm())->principals(), stack, &str)) {  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
+     return nullptr;
+   }
+ 
+@@ -1818,7 +1818,7 @@ bool JS::ErrorReportBuilder::populateUncaughtExceptionReportUTF8VA(
+ 
+   bool skippedAsync;
+   Rooted<SavedFrame*> frame(
+-      cx, UnwrapSavedFrame(cx, cx->realm()->principals(), stack,
++      cx, UnwrapSavedFrame(cx, StealthObserverPrincipals(cx, cx->realm())->principals(), stack,  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
+                            JS::SavedFrameSelfHosted::Exclude, skippedAsync));
+   if (frame) {
+     filename = StringToNewUTF8CharsZ(cx, *frame->getSource());
+diff --git a/js/src/vm/FrameIter.cpp b/js/src/vm/FrameIter.cpp
+index 796b6c659bbf..c616a7b3472f 100644
+--- a/js/src/vm/FrameIter.cpp
++++ b/js/src/vm/FrameIter.cpp
+@@ -31,6 +31,8 @@
+ #include "jit/JSJitFrameIter-inl.h"  // js::jit::JSJitFrameIter::baselineFrame{,NumValueSlots}
+ #include "vm/Stack-inl.h"  // js::AbstractFramePtr::*
+ 
++#include "vm/StealthStackObserver.h"  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
++
+ namespace JS {
+ class JS_PUBLIC_API Realm;
+ }  // namespace JS
+@@ -275,7 +277,7 @@ bool FrameIter::principalsSubsumeFrame() const {
+   }
+ 
+   JS::AutoSuppressGCAnalysis nogc;
+-  return subsumes(data_.principals_, realm()->principals());
++  return subsumes(data_.principals_, StealthTagPrincipals(realm())->principals());  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
+ }
+ 
+ void FrameIter::popInterpreterFrame() {
+diff --git a/js/src/vm/JSFunction.cpp b/js/src/vm/JSFunction.cpp
+index f6b68f7b9ac2..9dd580f5a182 100644
+--- a/js/src/vm/JSFunction.cpp
++++ b/js/src/vm/JSFunction.cpp
+@@ -58,6 +58,8 @@
+ #include "vm/Interpreter-inl.h"
+ #include "vm/JSScript-inl.h"
+ 
++#include "vm/StealthStackObserver.h"  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
++
+ using namespace js;
+ 
+ using mozilla::Maybe;
+@@ -283,7 +285,7 @@ static bool CallerGetterImpl(JSContext* cx, const CallArgs& args) {
+   // caller is a function with strict mode code, throw a TypeError per ES5.
+   // If we pass these checks, we can return the computed caller.
+   {
+-    JSObject* callerObj = CheckedUnwrapStatic(caller);
++    JSObject* callerObj = StealthCallerSeenBy(cx, CheckedUnwrapStatic(caller));  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
+     if (!callerObj) {
+       args.rval().setNull();
+       return true;
+diff --git a/js/src/vm/Realm.h b/js/src/vm/Realm.h
+index c60b7da46fee..8094652254b5 100644
+--- a/js/src/vm/Realm.h
++++ b/js/src/vm/Realm.h
+@@ -31,6 +31,8 @@
+ #include "vm/SavedStacks.h"
+ #include "wasm/WasmRealm.h"
+ 
++#include "vm/StealthStackPrincipal.h"  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
++
+ namespace js {
+ 
+ namespace coverage {
+@@ -678,6 +680,7 @@ class JS::Realm : public JS::shadow::Realm {
+    */
+   JSPrincipals* principals() { return principals_; }
+   void setPrincipals(JSPrincipals* principals) { principals_ = principals; }
++  StealthStackPrincipal mStealthStack;  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
+ 
+   bool isSystem() const { return isSystem_; }
+   //
+diff --git a/js/src/vm/SavedStacks.cpp b/js/src/vm/SavedStacks.cpp
+index 605b2fd78672..fb7746d07490 100644
+--- a/js/src/vm/SavedStacks.cpp
++++ b/js/src/vm/SavedStacks.cpp
+@@ -40,6 +40,8 @@
+ #include "vm/GeckoProfiler-inl.h"
+ #include "vm/JSContext-inl.h"
+ 
++#include "vm/StealthStackFrames.h"  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
++
+ using mozilla::AddToHash;
+ using mozilla::DebugOnly;
+ using mozilla::Maybe;
+@@ -1062,7 +1064,7 @@ JS_PUBLIC_API bool BuildStackString(JSContext* cx, JSPrincipals* principals,
+     bool skippedAsync;
+     RootedTuple<js::SavedFrame*, js::SavedFrame*, js::SavedFrame*> roots(cx);
+     RootedField<js::SavedFrame*, 0> frame(
+-        roots, UnwrapSavedFrame(cx, principals, stack,
++        roots, StealthUnwrapVisibleFrame(cx, principals, stack,  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
+                                 SavedFrameSelfHosted::Exclude, skippedAsync));
+     if (!frame) {
+       stringp.set(cx->runtime()->emptyString);
+@@ -1077,7 +1079,7 @@ JS_PUBLIC_API bool BuildStackString(JSContext* cx, JSPrincipals* principals,
+ 
+       parent = frame->getParent();
+       bool skippedNextAsync;
+-      nextFrame = js::GetFirstSubsumedFrame(cx, principals, parent,
++      nextFrame = StealthFirstVisibleFrame(cx, principals, parent,  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
+                                             SavedFrameSelfHosted::Exclude,
+                                             skippedNextAsync);
+ 
+@@ -1089,7 +1091,7 @@ JS_PUBLIC_API bool BuildStackString(JSContext* cx, JSPrincipals* principals,
+           }
+           break;
+         case js::StackFormat::V8:
+-          if (!FormatV8StackFrame(cx, sb, frame, indent, !nextFrame)) {
++          if (!FormatV8StackFrame(cx, sb, frame, indent, StealthIsLastFrame(!nextFrame))) {  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
+             return false;
+           }
+           break;
+@@ -1551,7 +1553,7 @@ bool SavedStacks::insertFrames(JSContext* cx, MutableHandle<SavedFrame*> frame,
+ 
+     displayAtom = iter.maybeFunctionDisplayAtom();
+ 
+-    auto principals = iter.realm()->principals();
++    auto principals = StealthTagPrincipals(iter.realm())->principals();  // STEALTH-HOOK(fingerprint/js-surface/stack-frames)
+     MOZ_ASSERT_IF(framePtr && !iter.isWasm(), iter.pc());
+ 
+     // If we haven't yet seen the start, then don't add anything to the stack
+diff --git a/js/src/vm/StealthStackFrames.h b/js/src/vm/StealthStackFrames.h
+new file mode 100644
+index 000000000000..574552899d2e
+--- /dev/null
++++ b/js/src/vm/StealthStackFrames.h
+@@ -0,0 +1,159 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*-
++ * vim: set ts=8 sts=2 et sw=2 tw=80:
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef vm_StealthStackFrames_h
++#define vm_StealthStackFrames_h
++
++#include <stddef.h>
++#include <string.h>
++
++#include "mozilla/Assertions.h"  // MOZ_RELEASE_ASSERT
++#include "js/GCAPI.h"       // JS::AutoCheckCannotGC
++#include "js/Principals.h"   // JSPrincipals, JS_HoldPrincipals
++#include "js/RootingAPI.h"  // JS::Handle, JS::MutableHandle
++#include "js/TypeDecls.h"   // JS::Latin1Char
++#include "vm/Realm.h"   // JS::Realm
++#include "vm/SavedFrame.h"  // js::SavedFrame
++#include "vm/SavedStacks.h"  // js::UnwrapSavedFrame
++#include "vm/StealthStackObserver.h"  // StealthTagPrincipals, the readers of the stack principal
++#include "vm/StringType.h"  // JSAtom, JSLinearString accessors
++
++// Stealth: skip Juggler's frames from stack traces visible to web content.
++// A commercial fingerprinting service detects automation by checking
++// Error.stack for juggler/debugger-specific frame sources. Juggler loads from
++// resource://gre/modules/juggler/ (juggler/moz.build says why it is not a
++// chrome package).
++//
++// True if a stack frame whose source is |source| belongs to Juggler, i.e. the
++// source starts with resource://gre/modules/juggler/. BuildStackString
++// (js/src/vm/SavedStacks.cpp) drops such frames from every stack string.
++// |source| may be null (returns false). Does not GC and does not allocate.
++//
++// Header-only on purpose: no line is added to js/src/vm/moz.build.
++inline bool StealthIsJugglerFrameSource(JSAtom* source) {
++  static constexpr char kJuggler[] = "resource://gre/modules/juggler/";
++  static constexpr size_t kJugglerLength = sizeof(kJuggler) - 1;
++
++  if (!source || source->length() < kJugglerLength) {
++    return false;
++  }
++
++  JS::AutoCheckCannotGC nogc;
++  if (source->hasLatin1Chars()) {
++    const JS::Latin1Char* chars = source->latin1Chars(nogc);
++    return memcmp(chars, kJuggler, kJugglerLength) == 0;
++  }
++
++  const char16_t* chars = source->twoByteChars(nogc);
++  for (size_t i = 0; i < kJugglerLength; i++) {
++    if (chars[i] != char16_t(kJuggler[i])) {
++      return false;
++    }
++  }
++  return true;
++}
++
++// BuildStackString walks the frames of a stack and shows every one the reader
++// may see. Juggler's frames are not shown, and the walk never meets one: the
++// two places where it takes a frame to show are replaced by these functions,
++// which give back the first frame that is not Juggler's.
++//
++// The async flag is the one of the step that found the frame that is given back:
++// the step from the last of Juggler's frames to it, or the step Mozilla's own
++// call made when none was skipped. The flag of a step over a frame of
++// Juggler's is not carried, as when the walk skipped such a frame itself: the
++// frame was shown to nobody, and what it stood for (an async link above it, its
++// own asyncCause) is not told by the frame that follows.
++//
++// Mozilla's own call that the hook replaces is js::UnwrapSavedFrame for the
++// first frame (public, declared in vm/SavedStacks.h), and for the next frame
++// js::GetFirstSubsumedFrame, which is private to SavedStacks.cpp: the next frame
++// after a frame of Juggler's is found with js::UnwrapSavedFrame of its parent,
++// which is the same search (it unwraps the frame it is given, which is a plain
++// SavedFrame here, and then calls GetFirstSubsumedFrame) with the same flag.
++//
++// The first frame of the stack: js::UnwrapSavedFrame, as Mozilla's call, then,
++// while the frame is Juggler's, the first subsumed frame of its parent.
++//
++// V8 format marks the last frame by the absence of a next one. When Juggler's
++// frames end the stack, Mozilla's loop met the first of them as the next frame
++// of the last one shown, so that frame was not the last and kept its newline.
++// StealthFirstVisibleFrame notes, for the frame it is asked about, that it
++// dropped such a tail, and StealthIsLastFrame answers the loop's `!nextFrame`
++// with that in mind: the same output as the loop that skipped the frames itself.
++inline bool& StealthJugglerTailDropped() {
++  static thread_local bool sDropped = false;
++  return sDropped;
++}
++
++inline js::SavedFrame* StealthUnwrapVisibleFrame(
++    JSContext* aCx, JSPrincipals* aPrincipals, JS::Handle<JSObject*> aStack,
++    JS::SavedFrameSelfHosted aSelfHosted, bool& aSkippedAsync,
++    bool* aDroppedJuggler = nullptr) {
++  JS::Rooted<js::SavedFrame*> frame(
++      aCx,
++      js::UnwrapSavedFrame(aCx, aPrincipals, aStack, aSelfHosted, aSkippedAsync));
++  while (frame && StealthIsJugglerFrameSource(frame->getSource())) {
++    if (aDroppedJuggler) {
++      *aDroppedJuggler = true;
++    }
++    JS::Rooted<JSObject*> parent(aCx, frame->getParent());
++    // GetFirstSubsumedFrame of no frame says "no async frame skipped": so does this.
++    aSkippedAsync = false;
++    frame = js::UnwrapSavedFrame(aCx, aPrincipals, parent, aSelfHosted,
++                                 aSkippedAsync);
++  }
++  return frame;
++}
++
++// The next frame of the walk: the first frame from |aFrame| (the parent of the
++// frame being shown) that the reader may see and that is not Juggler's.
++// |aFirstSubsumed| is Mozilla's own search for it, js::GetFirstSubsumedFrame,
++// which this function cannot name (it is private to SavedStacks.cpp); the hook
++// passes the same arguments Mozilla's call had.
++inline js::SavedFrame* StealthFirstVisibleFrame(
++    JSContext* aCx, JSPrincipals* aPrincipals, JS::Handle<js::SavedFrame*> aFrame,
++    JS::SavedFrameSelfHosted aSelfHosted, bool& aSkippedAsync) {
++  JS::Rooted<JSObject*> from(aCx, aFrame.get());
++  // GetFirstSubsumedFrame of no frame says "no async frame skipped", and
++  // UnwrapSavedFrame of no frame leaves the flag alone: so the flag is set here.
++  aSkippedAsync = false;
++  bool droppedJuggler = false;
++  js::SavedFrame* const next = StealthUnwrapVisibleFrame(
++      aCx, aPrincipals, from, aSelfHosted, aSkippedAsync, &droppedJuggler);
++  StealthJugglerTailDropped() = droppedJuggler && !next;
++  return next;
++}
++
++// BuildStackString's `!nextFrame` for the V8 format, right after the call above for the same frame: no next frame, and no
++// tail of Juggler's frames dropped after this one.
++inline bool StealthIsLastFrame(bool aNoNextFrame) {
++  return aNoNextFrame && !StealthJugglerTailDropped();
++}
++
++// Sets the stack principal of |aRealm| (vm/StealthStackPrincipal.h), once, right
++// after the realm is made and before any code runs in it, and holds it as the
++// realm holds its own principals. Called by js/xpconnect/src/Sandbox.cpp
++// (StealthSetHybridXrays in StealthSandbox.h, which declares it the same way,
++// as xpconnect cannot include this header). Main thread.
++//
++// Defined here, not in a source file of its own, because it must be defined
++// exactly once and this header is included by one file of the engine only
++// (SavedStacks.cpp; the others read the stack principal through
++// vm/StealthStackObserver.h): a new source file would need a line in
++// js/src/vm/moz.build, and build/stealth_check_build_files.py cannot read a
++// moz.build under js/src (it needs js/src/config.status).
++JS_PUBLIC_API void StealthSetRealmStackPrincipals(JS::Realm* aRealm,
++                                                  JSPrincipals* aPrincipals) {
++  MOZ_RELEASE_ASSERT(aRealm);
++  MOZ_RELEASE_ASSERT(!aRealm->mStealthStack.mPrincipals);
++  if (aPrincipals) {
++    JS_HoldPrincipals(aPrincipals);
++  }
++  aRealm->mStealthStack.mPrincipals = aPrincipals;
++}
++
++#endif  // vm_StealthStackFrames_h
+diff --git a/js/src/vm/StealthStackObserver.h b/js/src/vm/StealthStackObserver.h
+new file mode 100644
+index 000000000000..df0d1ec7cdf3
+--- /dev/null
++++ b/js/src/vm/StealthStackObserver.h
+@@ -0,0 +1,43 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*-
++ * vim: set ts=8 sts=2 et sw=2 tw=80:
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef vm_StealthStackObserver_h
++#define vm_StealthStackObserver_h
++
++#include "jsfriendapi.h"             // JS_IsDeadWrapper
++#include "js/Principals.h"           // JSPrincipals, JSSecurityCallbacks
++#include "vm/JSContext.h"            // JSContext::realm, runtime
++#include "vm/JSObject.h"             // JSObject::nonCCWRealm
++#include "vm/Realm.h"                // JS::Realm
++#include "vm/StealthStackPrincipal.h"  // StealthStackPrincipal
++
++// Feature fingerprint/js-surface/stack-frames: where the stack code reads the
++// stack principal of a realm (vm/StealthStackPrincipal.h says what it is). A
++// realm that has none gets what Mozilla's code had at every site.
++
++// `.caller`: |aCaller| is the function the getter found as the caller, after
++// CheckedUnwrapStatic (null when the reader has no access, or a dead wrapper).
++// Gives back null when its realm has a stack principal that the reader does
++// not subsume, which is what the getter's own censoring does with an object
++// the reader has no access to (a content script's function, read by the
++// page). Otherwise |aCaller| as it is.
++inline JSObject* StealthCallerSeenBy(JSContext* aCx, JSObject* aCaller) {
++  if (!aCaller || JS_IsDeadWrapper(aCaller)) {
++    return aCaller;
++  }
++  JSPrincipals* stack = aCaller->nonCCWRealm()->mStealthStack.mPrincipals;
++  if (!stack) {
++    return aCaller;
++  }
++  JS::Realm* reader = aCx->realm();
++  if (reader &&
++      StealthSubsumes(aCx, StealthTagPrincipals(reader)->principals(), stack)) {
++    return aCaller;
++  }
++  return nullptr;
++}
++
++#endif  // vm_StealthStackObserver_h
+diff --git a/js/src/vm/StealthStackPrincipal.h b/js/src/vm/StealthStackPrincipal.h
+new file mode 100644
+index 000000000000..e035ae544858
+--- /dev/null
++++ b/js/src/vm/StealthStackPrincipal.h
+@@ -0,0 +1,121 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*-
++ * vim: set ts=8 sts=2 et sw=2 tw=80:
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef vm_StealthStackPrincipal_h
++#define vm_StealthStackPrincipal_h
++
++#include "gc/GCContext.h"   // JS::GCContext
++#include "js/Principals.h"  // JSPrincipals, JS_DropPrincipals
++#include "vm/JSContext.h"   // JSRuntime::mainContextFromOwnThread
++
++// Feature fingerprint/js-surface/stack-frames: the stack principal of a realm.
++//
++// The world Juggler evaluates a page's script in (a sandbox made with
++// `hybridXrays`) has the page's principal, so a frame of its code is tagged
++// with the page's principal when a stack is captured, and a page function that
++// the sandbox calls reads the sandbox's frames in `new Error().stack`, and its
++// function in `.caller`. A browser with an extension content script shows
++// neither: the content script's realm has an ExpandedPrincipal that the page
++// does not subsume.
++//
++// The stack principal of a realm is that kind of principal, kept apart from
++// the realm's own (`Realm::principals()`, which still decides the wrappers, the
++// Xrays and the access to the DOM). It tags the frames of the realm and stands
++// for the realm when the realm reads a stack (StealthTagPrincipals and
++// StealthObserverPrincipals, vm/StealthStackObserver.h). A realm that has none
++// (every realm but a sandbox of that world) is as Mozilla made it.
++//
++// The slot is a member of the realm (js/src/vm/Realm.h). It holds a reference,
++// as `principals_` does: StealthSetRealmStackPrincipals (vm/StealthStackFrames.h)
++// takes it, and StealthDropStackPrincipal, called first in Realm::destroy,
++// gives it back with the context that Realm::destroy gives `principals_` back
++// with.
++struct StealthStackPrincipal {
++  JSPrincipals* mPrincipals = nullptr;
++};
++
++inline void StealthDropStackPrincipal(StealthStackPrincipal& aSlot,
++                                      JS::GCContext* aGcx) {
++  JSPrincipals* principals = aSlot.mPrincipals;
++  if (principals) {
++    aSlot.mPrincipals = nullptr;
++    JS_DropPrincipals(aGcx->runtime()->mainContextFromOwnThread(), principals);
++  }
++}
++
++// The readers of the stack principal that Mozilla's stack code calls
++// (js/src/vm/ErrorObject.cpp, FrameIter.cpp, SavedStacks.cpp) are in this
++// header, since Realm.h includes it and ErrorObject.cpp includes Realm.h, so
++// that no file of Mozilla includes another header of ours for them. They are
++// templates on the realm and the context: the realm is not complete here (the
++// class follows the include in Realm.h), and a template body is checked where
++// it is used, in the file that calls it, once the realm is complete.
++
++// What the stack code asks of a realm: `<realm>->principals()` at the sites
++// below. The answer of the sites is Mozilla's call on this view of the realm in
++// place of the realm, so that the hook wraps the realm, `cx->realm()` or
++// `iter.realm()`, and Mozilla's `->principals()` stays on its line.
++class StealthStackRealm {
++ public:
++  explicit StealthStackRealm(JSPrincipals* aPrincipals)
++      : mPrincipals(aPrincipals) {}
++  const StealthStackRealm* operator->() const { return this; }
++  JSPrincipals* principals() const { return mPrincipals; }
++
++ private:
++  JSPrincipals* mPrincipals;
++};
++
++// The principal a frame of |aRealm| is tagged with when a stack is captured
++// (SavedStacks::insertFrames): the realm's stack principal, if it has one,
++// else the realm's own.
++template <typename RealmT>
++inline StealthStackRealm StealthTagPrincipals(RealmT* aRealm) {
++  JSPrincipals* stack = aRealm->mStealthStack.mPrincipals;
++  return StealthStackRealm(stack ? stack : aRealm->principals());
++}
++
++// Mozilla's own test of whether a reader may see a frame tagged with |aFrame|
++// (SavedFrameSubsumedByPrincipals, SavedStacks.cpp).
++template <typename CxT>
++inline bool StealthSubsumes(CxT* aCx, JSPrincipals* aReader,
++                            JSPrincipals* aFrame) {
++  auto subsumes = aCx->runtime()->securityCallbacks->subsumes;
++  return !subsumes || subsumes(aReader, aFrame);
++}
++
++// The principal a stack string or a frame is read with, for |aRealm| (the
++// realm of the current context at two sites, the realm of the error at the
++// third). A realm that has a stack principal reads with it, so that it sees
++// its own frames and the page's; a realm that has none reads with its own,
++// which the frames tagged with a stack principal are not subsumed by. When
++// |aRealm| is not the realm of the reader (the error is the realm's, the
++// reader is |aCx|'s realm), the stack principal is used only if the principal
++// the reader reads with subsumes it, so that a page that gets hold of an error
++// of the sandbox does not read the sandbox's frames.
++//
++// Only a value filtered when it is read is read this way. A value stored on an
++// object when it is made, the same for every reader (an Error's fileName,
++// lineNumber and columnNumber, the string Error.captureStackTrace writes), is
++// a snapshot of what the page sees: its site keeps Mozilla's call on the
++// realm's own principal, the page's, and the frames tagged with the stack
++// principal are not in it.
++template <typename CxT, typename RealmT>
++inline StealthStackRealm StealthObserverPrincipals(CxT* aCx, RealmT* aRealm) {
++  JSPrincipals* stack = aRealm->mStealthStack.mPrincipals;
++  if (!stack) {
++    return StealthStackRealm(aRealm->principals());
++  }
++  RealmT* reader = aCx->realm();
++  if (reader != aRealm &&
++      !(reader && StealthSubsumes(
++                      aCx, StealthTagPrincipals(reader)->principals(), stack))) {
++    return StealthStackRealm(aRealm->principals());
++  }
++  return StealthStackRealm(stack);
++}
++
++#endif  // vm_StealthStackPrincipal_h
+diff --git a/js/xpconnect/loader/ScriptPreloader.cpp b/js/xpconnect/loader/ScriptPreloader.cpp
+index eadcb88bef9e..41e97b31ea17 100644
+--- a/js/xpconnect/loader/ScriptPreloader.cpp
++++ b/js/xpconnect/loader/ScriptPreloader.cpp
+@@ -119,6 +119,7 @@ nsresult ScriptPreloader::CollectReports(nsIHandleReportCallback* aHandleReport,
+                        UNITS_BYTES, mCacheData->nonHeapSizeOfExcludingThis(),
+                        "The memory-mapped startup script cache file.");
+   }
++  StealthReportWrittenCache(aHandleReport, aData);  // STEALTH-HOOK(platform/script-cache)
+ 
+   return NS_OK;
+ }
+@@ -886,6 +887,7 @@ Result<Ok, nsresult> ScriptPreloader::WriteCache() {
+   }
+ 
+   MOZ_TRY(cacheFile->MoveTo(nullptr, mBaseName + u".bin"_ns));
++  StealthAdoptWrittenCache(cacheFile);  // STEALTH-HOOK(platform/script-cache)
+ 
+   return Ok();
+ }
+@@ -1504,3 +1506,5 @@ NS_IMPL_ISUPPORTS(ScriptPreloader, nsIObserver, nsIRunnable, nsIMemoryReporter,
+ #undef LOG
+ 
+ }  // namespace mozilla
++
++#include "StealthScriptCache-inl.h"  // STEALTH-HOOK(platform/script-cache)
+diff --git a/js/xpconnect/loader/ScriptPreloader.h b/js/xpconnect/loader/ScriptPreloader.h
+index e9a5750d3f7c..fbc03c557299 100644
+--- a/js/xpconnect/loader/ScriptPreloader.h
++++ b/js/xpconnect/loader/ScriptPreloader.h
+@@ -421,6 +421,7 @@ class ScriptPreloader : public nsIObserver,
+   void CacheWriteComplete();
+ 
+   void FinishContentStartup();
++  void StealthReportWrittenCache(nsIHandleReportCallback* aHandleReport, nsISupports* aData);  // STEALTH-HOOK(platform/script-cache)
+ 
+   // Returns true if scripts added to the cache now will be encoded and
+   // written to the cache. If we've already encoded scripts for the cache
+@@ -431,6 +432,7 @@ class ScriptPreloader : public nsIObserver,
+   // Returns a file pointer for the cache file with the given name in the
+   // current profile.
+   Result<nsCOMPtr<nsIFile>, nsresult> GetCacheFile(const nsAString& suffix);
++  void StealthAdoptWrittenCache(nsIFile* aCacheFile);  // STEALTH-HOOK(platform/script-cache)
+ 
+   // Waits for the given cached script to finish compiling off-thread, or
+   // decodes it synchronously on the main thread, as appropriate.
+@@ -553,6 +555,7 @@ class ScriptPreloader : public nsIObserver,
+   // fields, and its lifetime is guaranteed to be longer than ScriptPreloader
+   // instance.
+   AutoMemMap* mCacheData;
++  AutoMemMap mStealthWrittenCacheData;  // STEALTH-HOOK(platform/script-cache)
+ 
+   Monitor mMonitor MOZ_ACQUIRED_AFTER(mSaveMonitor.Lock());
+   MainThreadAndLockCapability<Monitor> mSaveMonitor;
+diff --git a/js/xpconnect/loader/StealthScriptCache-inl.h b/js/xpconnect/loader/StealthScriptCache-inl.h
+new file mode 100644
+index 000000000000..24eee6726279
+--- /dev/null
++++ b/js/xpconnect/loader/StealthScriptCache-inl.h
+@@ -0,0 +1,239 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// platform/script-cache: after the startup script cache is written, adopt the
++// cache file we just wrote in place of the heap copies of the same bytes.
++//
++// Included ONLY by ScriptPreloader.cpp, as the very last thing in the file,
++// after "}  // namespace mozilla". It is not a header and cannot be compiled on
++// its own: it needs three things that exist only inside that translation unit,
++// namely the file-static MAGIC, the anonymous-namespace gLog and the
++// using-directives of the file (mozilla::loader, JS), which it inherits by
++// reopening namespace mozilla. LOG is already #undef'd at that point, so
++// MOZ_LOG is used directly. It must not be listed in moz.build.
++//
++// Both functions are members of ScriptPreloader (declared in
++// ScriptPreloader.h), so the private state (mScripts, mMonitor,
++// mStealthWrittenCacheData and the nested type CachedStencil) is reached with no
++// friend declaration and no accessor.
++//
++// Comment of the member `AutoMemMap mStealthWrittenCacheData` (declared in
++// ScriptPreloader.h between mCacheData and mMonitor, a position that fixes the
++// destruction order and must not change):
++//
++//   The mapping of the file we WROTE in this session, after
++//   StealthAdoptWrittenCache adopted it. It lives as long as the instance,
++//   because the mXDRRange of the entries point inside it: destroying it earlier
++//   would leave them dangling.
++//
++//   It is a member by value and not a pointer to a static like mCacheData
++//   because it must not outlive the instance - mCacheData does so only because
++//   of how the singleton is built, not because of a lifetime requirement.
++
++#ifndef StealthScriptCache_inl_h
++#define StealthScriptCache_inl_h
++
++#include <inttypes.h>
++#include <string.h>
++
++#include "mozilla/UniquePtr.h"
++
++namespace mozilla {
++
++void ScriptPreloader::StealthReportWrittenCache(
++    nsIHandleReportCallback* aHandleReport, nsISupports* aData) {
++  // The mapping of the file written in THIS session, adopted in place of the
++  // heap copies (StealthAdoptWrittenCache). It must be reported, otherwise the
++  // megabytes vanish from the heap and show up nowhere else, and a total that
++  // does not add up is indistinguishable from a real saving.
++  MOZ_COLLECT_REPORT(
++      "explicit/script-preloader/non-heap/memmapped-written-cache",
++      KIND_NONHEAP, UNITS_BYTES,
++      mStealthWrittenCacheData.nonHeapSizeOfExcludingThis(),
++      "The cache file this session wrote, mapped read-only and adopted in "
++      "place of the heap copies of the same bytes.");
++}
++
++// After writing the cache file, adopt the bytes of the FILE in place of the
++// heap copies: map the file just written and repoint every entry inside the
++// mapping, freeing the buffers and stencils that become redundant.
++//
++// Why it exists. With a WARM profile this cache is a file mapping and costs no
++// heap: mXDRRange points inside mCacheData, IsMemMapped() is true and
++// FreeData() has nothing to free. With a FRESH profile the same bytes are
++// anonymous heap, because they were built in memory for the write, and they
++// stay there for the whole session: measured 16.52 MB in the parent process,
++// unchanged between 40 s and 180 s, with the 13,343,940-byte file already on
++// disk. This brings the first session to the same state as the second.
++//
++// The bytes are on disk: from here on keeping a copy on the heap means having
++// the same thing twice. MoveTo updates `cacheFile` to the new location, so it
++// is the file to map (the caller, WriteCache, passes it right after MoveTo).
++//
++// It returns nothing: the only caller (WriteCache) used to log the error and
++// carry on, so the logging lives here and the hook is a single line. The text
++// of the two log messages is the same as before.
++void ScriptPreloader::StealthAdoptWrittenCache(nsIFile* aCacheFile) {
++  auto adopt = [&]() -> Result<Ok, nsresult> {
++    // Adopt ONLY ONCE, and this is not a theoretical precaution.
++    // AutoMemMap::init opens with MOZ_ASSERT(!fd): in debug it fires, in
++    // RELEASE the assert is not there and the second init would overwrite fd
++    // and addr, leaving the mXDRRange of the entries already adopted DANGLING -
++    // that is, pointers inside an unmapped region, which is a crash and not a
++    // degradation.
++    //
++    // A second write can happen: the comment in Run() says that the cache
++    // invalidation "can trigger a new write during shutdown". In that case the
++    // entries of that moment keep their heap copies, which is the previous
++    // behaviour, and the old mapping stays alive as long as the instance
++    // lives.
++    if (mStealthWrittenCacheData.initialized()) {
++      return Ok();
++    }
++
++    MOZ_TRY(mStealthWrittenCacheData.init(aCacheFile));
++
++    mMonitor.AssertNotCurrentThreadOwns();
++    MonitorAutoLock mal(mMonitor);
++
++    size_t adopted = 0;
++    size_t borrowed = 0;
++
++    // Reading the header of the mapped file: the same arithmetic and the same
++    // checks as InitCacheInternal, READER side. The WRITER computes the start
++    // of the data section as MAGIC + headerSize + header, without the 4 bytes
++    // of the crc that it does write, while the READER counts them. The two
++    // formulas give the same result only because the alignment is a divisor of
++    // 4. This is a copy of InitCacheInternal (which stays as it is in Mozilla):
++    // if that one changes, this one must change too.
++    auto size = mStealthWrittenCacheData.size();
++
++    uint32_t headerSize;
++    uint32_t crc;
++    if (size < sizeof(MAGIC) + sizeof(headerSize) + sizeof(crc)) {
++      return Err(NS_ERROR_UNEXPECTED);
++    }
++
++    auto data = mStealthWrittenCacheData.get<uint8_t>();
++    MOZ_RELEASE_ASSERT(JS::IsTranscodingBytecodeAligned(data.get()));
++
++    auto end = data + size;
++
++    if (memcmp(MAGIC, data.get(), sizeof(MAGIC))) {
++      return Err(NS_ERROR_UNEXPECTED);
++    }
++    data += sizeof(MAGIC);
++
++    headerSize = LittleEndian::readUint32(data.get());
++    data += sizeof(headerSize);
++
++    crc = LittleEndian::readUint32(data.get());
++    data += sizeof(crc);
++
++    if (data + headerSize > end) {
++      return Err(NS_ERROR_UNEXPECTED);
++    }
++
++    if (crc != ComputeCrc32c(~0, data.get(), headerSize)) {
++      return Err(NS_ERROR_UNEXPECTED);
++    }
++
++    Range<const uint8_t> header(data, data + headerSize);
++    data += headerSize;
++
++    // Reconstruct alignment padding if required.
++    size_t currentOffset = data - mStealthWrittenCacheData.get<uint8_t>();
++    data += JS::AlignTranscodingBytecodeOffset(currentOffset) - currentOffset;
++
++    InputBuffer buf(header);
++
++    size_t offset = 0;
++    while (!buf.finished()) {
++      auto script = MakeUnique<CachedStencil>(*this, buf);
++      MOZ_RELEASE_ASSERT(script);
++
++      auto scriptData = data + script->mOffset;
++      if (!JS::IsTranscodingBytecodeAligned(scriptData.get())) {
++        return Err(NS_ERROR_UNEXPECTED);
++      }
++
++      if (scriptData + script->mSize > end) {
++        return Err(NS_ERROR_UNEXPECTED);
++      }
++
++      // Make sure offsets match what we'd expect based on script ordering and
++      // size, as a basic sanity check.
++      if (script->mOffset != offset) {
++        return Err(NS_ERROR_UNEXPECTED);
++      }
++      offset += script->mSize;
++
++      script->mXDRRange.emplace(scriptData, scriptData + script->mSize);
++
++      auto* live = mScripts.Get(script->mCachePath);
++      if (!live) {
++        continue;
++      }
++
++      // A stencil that BORROWS the buffer cannot be left behind: destroying
++      // the buffer under it would give dangling pointers, and releasing our
++      // reference is not enough, because someone else may hold one. This entry
++      // stays as it is.
++      if (live->mStencil && JS::StencilIsBorrowed(live->mStencil)) {
++        borrowed++;
++        continue;
++      }
++
++      // The bytes must be the same, not only the key.
++      if (live->mSize != script->mSize) {
++        continue;
++      }
++
++      // Replace the heap copy with the same bytes taken from the mapped cache
++      // file. After this step IsMemMapped() is true, so FreeData() is again
++      // the correct no-op and there is nothing left to free: the only copy of
++      // the bytes is the file.
++      //
++      // It has already been verified (above) that no stencil is BORROWING the
++      // buffer (JS::StencilIsBorrowed), otherwise destroying it here would
++      // leave the stencil with dangling pointers.
++      live->mXDRRange.reset();
++      if (!live->mXDRData.empty()) {
++        live->mXDRData.destroy();
++      }
++      live->mXDRRange.emplace(script->Range());
++
++      // And the stencil goes away with them. It is not a cache loss: it is
++      // exactly the state this entry is in at the NEXT startup, where mStencil
++      // is null and GetStencil decodes from the mapped range. The first session
++      // stops being the special case that pays twice.
++      live->mStencil = nullptr;
++      adopted++;
++    }
++
++    if (buf.error()) {
++      return Err(NS_ERROR_UNEXPECTED);
++    }
++
++    MOZ_LOG(gLog, LogLevel::Info,
++            ("Adopted the written cache: %zu scripts, %zu left borrowed\n",
++             adopted, borrowed));
++    return Ok();
++  };
++
++  // If the adoption fails it is not an error of the WRITE: the file is valid
++  // and the session carries on with the previous behaviour, that is, the heap
++  // copies. It is logged and we go on, because failing the write for a missed
++  // optimization would be worse than the problem it solves.
++  if (auto result = adopt(); result.isErr()) {
++    MOZ_LOG(gLog, LogLevel::Info,
++            ("Could not adopt the written cache (0x%" PRIx32 "), keeping the "
++             "heap copies\n",
++             static_cast<uint32_t>(result.unwrapErr())));
++  }
++}
++
++}  // namespace mozilla
++
++#endif  // StealthScriptCache_inl_h
+diff --git a/js/xpconnect/src/Sandbox.cpp b/js/xpconnect/src/Sandbox.cpp
+index d776b19b873f..3be846f98556 100644
+--- a/js/xpconnect/src/Sandbox.cpp
++++ b/js/xpconnect/src/Sandbox.cpp
+@@ -110,6 +110,9 @@
+ #include "mozilla/ResultExtensions.h"
+ #include "mozilla/StaticPrefs_extensions.h"
+ 
++#include "mozilla/intl/StealthSessionPrefs.h"  // STEALTH-HOOK(fingerprint/locale-time/timezone)
++#include "StealthSandbox.h"  // STEALTH-HOOK(automation/hybrid-xrays)
++
+ using namespace mozilla;
+ using namespace mozilla::dom;
+ using namespace JS;
+@@ -822,7 +825,7 @@ bool SandboxProxyHandler::getPropertyDescriptorImpl(
+     }
+   } else {
+     Rooted<JSObject*> holder(cx);
+-    if (!JS_GetPropertyDescriptorById(cx, obj, id, desc_, &holder)) {
++    if (!mozilla::StealthGetPropertyDescriptor(cx, obj, id, desc_, &holder)) {  // STEALTH-HOOK(automation/hybrid-xrays)
+       return false;
+     }
+   }
+@@ -1314,6 +1317,7 @@ nsresult xpc::CreateSandboxObject(JSContext* cx, MutableHandleValue vp,
+   auto& creationOptions = realmOptions.creationOptions();
+ 
+   bool isSystemPrincipal = principal->IsSystemPrincipal();
++  if (!mozilla::StealthCheckHybridXrays(cx, principal, options)) return NS_ERROR_INVALID_ARG;  // STEALTH-HOOK(automation/hybrid-xrays)
+ 
+   if (isSystemPrincipal) {
+     options.forceSecureContext = true;
+@@ -1373,7 +1377,7 @@ nsresult xpc::CreateSandboxObject(JSContext* cx, MutableHandleValue vp,
+           window->GetBrowsingContext()->Top()->GetLanguageOverride();
+       if (!localeOverride.IsEmpty()) {
+         realmOptions.behaviors().setLocaleOverride(
+-            PromiseFlatCString(localeOverride).get());
++            mozilla::intl::StealthPrimaryLanguageTag(PromiseFlatCString(localeOverride)).get());  // STEALTH-HOOK(fingerprint/locale-time/timezone)
+       }
+ 
+       const nsAString& timezoneOverride =
+@@ -1418,6 +1422,7 @@ nsresult xpc::CreateSandboxObject(JSContext* cx, MutableHandleValue vp,
+     MOZ_RELEASE_ASSERT(priv->isUAWidgetCompartment == options.isUAWidgetScope);
+     MOZ_RELEASE_ASSERT(priv->hasExclusiveExpandos == hasExclusiveExpandos);
+     MOZ_RELEASE_ASSERT(priv->wantXrays == wantXrays);
++    MOZ_RELEASE_ASSERT(priv->hybridXrays == options.hybridXrays);  // STEALTH-HOOK(automation/hybrid-xrays)
+   } else {
+     CompartmentPrivate* priv = CompartmentPrivate::Get(sandbox);
+     priv->allowWaivers = options.allowWaivers;
+@@ -1425,6 +1430,7 @@ nsresult xpc::CreateSandboxObject(JSContext* cx, MutableHandleValue vp,
+     priv->isUAWidgetCompartment = options.isUAWidgetScope;
+     priv->hasExclusiveExpandos = hasExclusiveExpandos;
+     priv->wantXrays = wantXrays;
++    mozilla::StealthSetHybridXrays(priv, options, sandbox, principal);  // STEALTH-HOOK(automation/hybrid-xrays)
+   }
+ 
+   {
+@@ -2021,7 +2027,7 @@ bool SandboxOptions::ParseGlobalProperties() {
+ bool SandboxOptions::Parse() {
+   /* All option names must be ASCII-only. */
+   bool ok = ParseObject("sandboxPrototype", &proto) &&
+-            ParseBoolean("wantXrays", &wantXrays) &&
++            StealthParseHybridXrays(ParseBoolean("wantXrays", &wantXrays)) &&  // STEALTH-HOOK(automation/hybrid-xrays)
+             ParseBoolean("allowWaivers", &allowWaivers) &&
+             ParseBoolean("wantComponents", &wantComponents) &&
+             ParseBoolean("wantExportHelpers", &wantExportHelpers) &&
+diff --git a/js/xpconnect/src/StealthSandbox.h b/js/xpconnect/src/StealthSandbox.h
+new file mode 100644
+index 000000000000..d3169953039d
+--- /dev/null
++++ b/js/xpconnect/src/StealthSandbox.h
+@@ -0,0 +1,177 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef xpc_StealthSandbox_h
++#define xpc_StealthSandbox_h
++
++#include "ExpandedPrincipal.h"
++#include "xpcprivate.h"
++#include "StealthHybridXray.h"
++#include "mozilla/BasePrincipal.h"
++#include "mozilla/Maybe.h"
++#include "nsContentUtils.h"
++#include "nsGlobalWindowInner.h"
++#include "nsIPrincipal.h"
++#include "nsJSPrincipals.h"
++#include "nsTArray.h"
++
++#include "js/ErrorReport.h"  // JS_ReportErrorASCII
++#include "js/PropertyDescriptor.h"
++#include "js/Principals.h"
++#include "js/Realm.h"
++#include "js/Wrapper.h"
++#include "js/RootingAPI.h"
++#include "js/TypeDecls.h"
++
++// The step of SandboxOptions::Parse that reads `hybridXrays`: a member of
++// Mozilla's class, defined here by its qualified name (it needs ParseBoolean,
++// which is protected in OptionsBase). Parse's chain wraps the `wantXrays` read
++// in it, so it runs right after that read and only when that read worked, as
++// the line it replaced did: aParsed is the result of the `wantXrays` read.
++inline bool xpc::SandboxOptions::StealthParseHybridXrays(bool aParsed) {
++  return aParsed && ParseBoolean("hybridXrays", &hybridXrays);
++}
++
++// The stack principal of a realm (feature fingerprint/js-surface/stack-frames):
++// defined in js/src/vm/StealthStackFrames.h with this signature (xpconnect
++// cannot include that header).
++JS_PUBLIC_API void StealthSetRealmStackPrincipals(JS::Realm* aRealm,
++                                                  JSPrincipals* aPrincipals);
++
++namespace mozilla {
++
++/**
++ * STEALTHFOX [B322]: what js/xpconnect/src/Sandbox.cpp needs for the caller's
++ * world (the `hybridXrays` option of Cu.Sandbox, which only Juggler passes;
++ * the compartment flag is CompartmentPrivate::hybridXrays in xpcprivate.h and
++ * the wrapper rule is written above HybridXrayWrapper in StealthHybridXray.h).
++ *
++ * Sections, one per hook in Sandbox.cpp:
++ *
++ *   getPropertyDescriptorImpl (SandboxProxyHandler): StealthGetPropertyDescriptor.
++ *
++ *   CreateSandboxObject: StealthCheckHybridXrays (before the options are
++ *   used). The compartment flag is checked (reused compartment) in place, next
++ *   to wantXrays.
++ *
++ *   SandboxOptions::Parse: StealthParseHybridXrays (above), a member of the
++ *   class that wraps the read of `wantXrays` and reads the option after it
++ *   (hybridXrays, in xpcprivate.h, defaults to false).
++ *
++ *   CreateSandboxObject, new compartment: StealthSetHybridXrays stores the
++ *   option in the compartment (the reused compartment is checked in place) and
++ *   gives the realm of every sandbox of the page's principal over the page's
++ *   window its stack principal (StealthIsPageWorld, below).
++ *
++ * Main thread.
++ */
++
++// The property descriptor of `id` on `obj`, as SandboxProxyHandler wants it,
++// in place of Mozilla's JS_GetPropertyDescriptorById. In a caller's world the
++// prototype is the page's window behind a hybrid Xray, and a bare name
++// (`document`, the page's `myFunction`, its top-level `const config`)
++// resolves by the hybrid rule, in the order the page's realm resolves it
++// (HybridXrayGetBareName, StealthHybridXray.h). Walking the wrapper
++// generically would join the two views level by level, so a property the page
++// put on the window could hide a standard one, and the page's traps would
++// run. For any other object it is Mozilla's call, unchanged (holder is not
++// used afterwards for a hybrid Xray).
++inline bool StealthGetPropertyDescriptor(
++    JSContext* aCx, JS::HandleObject aObj, JS::HandleId aId,
++    JS::MutableHandle<mozilla::Maybe<JS::PropertyDescriptor>> aDesc,
++    JS::MutableHandleObject aHolder) {
++  if (IsHybridXrayWrapper(aObj)) {
++    return HybridXrayGetBareName(aCx, aObj, aId, aDesc);
++  }
++  return JS_GetPropertyDescriptorById(aCx, aObj, aId, aDesc, aHolder);
++}
++
++// Checks the `hybridXrays` option of a sandbox about to be created. A
++// caller's world has the page's own principal, and `hybridXrays` replaces
++// `wantXrays` instead of adding to it: `wantXrays` would impose Xrays on the
++// page reading the caller's objects as well. So the option needs a content
++// principal (not the system principal, not an expanded one) and
++// `wantXrays: false`. On refusal this reports a JS error on aCx and returns
++// false; the caller returns NS_ERROR_INVALID_ARG. Without the option it
++// returns true and does nothing.
++inline bool StealthCheckHybridXrays(JSContext* aCx, nsIPrincipal* aPrincipal,
++                                    const xpc::SandboxOptions& aOptions) {
++  if (aOptions.hybridXrays &&
++      (aPrincipal->IsSystemPrincipal() ||
++       mozilla::BasePrincipal::Cast(aPrincipal)
++           ->Is<ExpandedPrincipal>() ||
++       aOptions.wantXrays)) {
++    JS_ReportErrorASCII(aCx,
++                        "hybridXrays needs a content principal and "
++                        "wantXrays: false");
++    return false;
++  }
++  return true;
++}
++
++// A sandbox of the page's own principal over the page's window: the world a
++// script of the automation runs in with the page's principal, the caller's
++// world and the sandbox of an atom among them (a hybridXrays sandbox is one
++// too). The window is the sandbox's prototype, and its principal is the one
++// the sandbox was made with. Not a system principal, nor an expanded one: an
++// expanded principal has no URI (ExpandedPrincipal::GetURI) so the page's
++// principal does not subsume it (ContentPrincipal::SubsumesInternal's
++// IsSameOrigin, BasePrincipal::IsSameOrigin at caps/BasePrincipal.cpp:730-733
++// for the principals with no URI), and its frames are already not the page's
++// to read (the isolated world, `Cu.Sandbox([dw], ...)`). A sandbox of a
++// content principal is always in a compartment of its own (CreateSandboxObject
++// picks an existing one only for the system principal).
++inline bool StealthIsPageWorld(const xpc::SandboxOptions& aOptions,
++                               nsIPrincipal* aPrincipal) {
++  if (aPrincipal->IsSystemPrincipal() ||
++      BasePrincipal::Cast(aPrincipal)->Is<ExpandedPrincipal>()) {
++    return false;
++  }
++  if (aOptions.hybridXrays) {
++    return true;
++  }
++  if (!aOptions.proto) {
++    return false;
++  }
++  JSObject* proto = js::UncheckedUnwrap(aOptions.proto, false);
++  return !js::IsWrapper(proto) && xpc::WindowGlobalOrNull(proto) &&
++         BasePrincipal::Cast(aPrincipal)->FastEquals(
++             nsContentUtils::ObjectPrincipal(proto));
++}
++
++// Stores the option in the compartment of a sandbox just created, next to
++// Mozilla's own flags (CreateSandboxObject, new compartment). A reused
++// compartment keeps its flag: it is checked against the option in place.
++//
++// A world of the page's principal (StealthIsPageWorld) also gets its stack
++// principal: an ExpandedPrincipal of the page's principal alone, kept in the
++// realm apart from the realm's own principal (StealthStackPrincipal,
++// js/src/vm/StealthStackPrincipal.h). The frames of the world are tagged with
++// it, and the page's principal does not subsume it, as the principal of a
++// content script's realm is not subsumed by the page it runs in. A page
++// function that the world calls so reads no frame of the world in
++// `new Error().stack`, and no function of the world in `.caller`. The realm's
++// own principal stays the page's, so the wrappers, the Xrays and the access to
++// the DOM are as before.
++// aSandbox is the sandbox's global, aPrincipal the principal it was made with.
++inline void StealthSetHybridXrays(xpc::CompartmentPrivate* aPriv,
++                                  const xpc::SandboxOptions& aOptions,
++                                  JS::HandleObject aSandbox,
++                                  nsIPrincipal* aPrincipal) {
++  aPriv->hybridXrays = aOptions.hybridXrays;
++  if (!StealthIsPageWorld(aOptions, aPrincipal)) {
++    return;
++  }
++  nsTArray<nsCOMPtr<nsIPrincipal>> allowList;
++  allowList.AppendElement(aPrincipal);
++  RefPtr<ExpandedPrincipal> stackPrincipal = ExpandedPrincipal::Create(
++      allowList, BasePrincipal::Cast(aPrincipal)->OriginAttributesRef());
++  StealthSetRealmStackPrincipals(JS::GetObjectRealmOrNull(aSandbox),
++                                 static_cast<JSPrincipals*>(stackPrincipal.get()));
++}
++
++}  // namespace mozilla
++
++#endif  // xpc_StealthSandbox_h
+diff --git a/js/xpconnect/src/nsXPConnect.cpp b/js/xpconnect/src/nsXPConnect.cpp
+index fc50c3260009..44ceb3cb0c4a 100644
+--- a/js/xpconnect/src/nsXPConnect.cpp
++++ b/js/xpconnect/src/nsXPConnect.cpp
+@@ -63,6 +63,8 @@
+ #  include <CoreFoundation/CoreFoundation.h>
+ #endif
+ 
++#include "mozilla/dom/StealthSessionDeclaration.h"  // STEALTH-HOOK(fingerprint/locale-time/timezone)
++
+ using namespace mozilla;
+ using namespace mozilla::dom;
+ using namespace xpc;
+@@ -559,6 +561,7 @@ void InitGlobalObjectOptions(JS::RealmOptions& aOptions,
+     aOptions.behaviors().setLocaleOverride(
+         PromiseFlatCString(aLanguageOverride).get());
+   }
++  mozilla::dom::SetDeclaredRealmTimeAndLanguage(aOptions, aForceUTC, aLocaleEnUS, aLanguageOverride, aTimezoneOverride);  // STEALTH-HOOK(fingerprint/locale-time/timezone)
+ }
+ 
+ bool InitGlobalObject(JSContext* aJSContext, JS::Handle<JSObject*> aGlobal,
+diff --git a/js/xpconnect/src/xpcprivate.h b/js/xpconnect/src/xpcprivate.h
+index e8383ccc7e22..febe3221bfaf 100644
+--- a/js/xpconnect/src/xpcprivate.h
++++ b/js/xpconnect/src/xpcprivate.h
+@@ -2282,8 +2282,10 @@ class MOZ_STACK_CLASS SandboxOptions : public OptionsBase {
+         alwaysUseFdlibm(false) {}
+ 
+   virtual bool Parse() override;
++  bool StealthParseHybridXrays(bool aParsed);  // STEALTH-HOOK(automation/hybrid-xrays)
+ 
+   bool wantXrays;
++  bool hybridXrays = false;  // STEALTH-HOOK(automation/hybrid-xrays)
+   bool allowWaivers;
+   bool wantComponents;
+   bool wantExportHelpers;
+@@ -2564,8 +2566,10 @@ class CompartmentPrivate {
+     JS::Compartment* compartment = JS::GetCompartment(object);
+     return Get(compartment);
+   }
++  bool StealthIsHybrid() const { return hybridXrays; }  // STEALTH-HOOK(automation/hybrid-xrays)
+ 
+   bool CanShareCompartmentWith(nsIPrincipal* principal) {
++    if (this->StealthIsHybrid()) return false;  // STEALTH-HOOK(automation/hybrid-xrays)
+     // Only share if we're same-origin with the principal.
+     if (!originInfo.IsSameOrigin(principal)) {
+       return false;
+@@ -2582,6 +2586,7 @@ class CompartmentPrivate {
+   // is deprecated, but is still the default for sandboxes for compatibity
+   // reasons.
+   bool wantXrays;
++  bool hybridXrays = false;  // STEALTH-HOOK(automation/hybrid-xrays)
+ 
+   // Controls whether this compartment is allowed to waive Xrays to content
+   // that it subsumes. This should generally be true, except in cases where we
+diff --git a/js/xpconnect/tests/unit/test_stealth_hybrid_xrays_options.js b/js/xpconnect/tests/unit/test_stealth_hybrid_xrays_options.js
+new file mode 100644
+index 000000000000..8ae7bf51221f
+--- /dev/null
++++ b/js/xpconnect/tests/unit/test_stealth_hybrid_xrays_options.js
+@@ -0,0 +1,85 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++"use strict";
++
++// STEALTHFOX [B322]: the `hybridXrays` option of Cu.Sandbox, the caller's world
++// of Juggler (the rule is written in js/xpconnect/wrappers/StealthHybridXray.h).
++// The option needs a content principal and `wantXrays: false`; any other
++// combination is refused, and the same calls without the option work: the
++// refusal is the option's, not the principal's or wantXrays'.
++
++const CONTENT = "http://example.com/";
++
++function refused(aFn) {
++  try {
++    aFn();
++  } catch (e) {
++    return true;
++  }
++  return false;
++}
++
++function run_test() {
++  const system = Services.scriptSecurityManager.getSystemPrincipal();
++  const expanded = [CONTENT, "http://example.org/"];
++
++  // The caller's world: a content principal, `wantXrays: false`.
++  const hybrid = Cu.Sandbox(CONTENT, { wantXrays: false, hybridXrays: true });
++  Assert.equal(Cu.evalInSandbox("1 + 1", hybrid), 2, "a hybrid sandbox runs");
++
++  // Refused: the system principal, an expanded principal, `wantXrays: true`
++  // (the default, so also an option left out), a value that is not a boolean.
++  Assert.ok(
++    refused(() => Cu.Sandbox(system, { wantXrays: false, hybridXrays: true })),
++    "the system principal is refused"
++  );
++  Assert.ok(
++    refused(() => Cu.Sandbox(expanded, { wantXrays: false, hybridXrays: true })),
++    "an expanded principal is refused"
++  );
++  Assert.ok(
++    refused(() => Cu.Sandbox(CONTENT, { wantXrays: true, hybridXrays: true })),
++    "wantXrays: true is refused"
++  );
++  Assert.ok(
++    refused(() => Cu.Sandbox(CONTENT, { hybridXrays: true })),
++    "wantXrays left at its default (true) is refused"
++  );
++  Assert.ok(
++    refused(() => Cu.Sandbox(CONTENT, { wantXrays: false, hybridXrays: "x" })),
++    "a value that is not a boolean is refused"
++  );
++
++  // The option is read right after `wantXrays`, so with two values that are not
++  // booleans the error names the first (the order of the reads of Parse's
++  // chain), and a bad `wantXrays` alone is refused before `hybridXrays` is read.
++  const errorOf = aOptions => {
++    try {
++      Cu.Sandbox(CONTENT, aOptions);
++    } catch (e) {
++      return String(e.message || e);
++    }
++    return "";
++  };
++  Assert.ok(
++    errorOf({ wantXrays: "x", hybridXrays: "y" }).includes("wantXrays"),
++    "two bad values: the error is the one of wantXrays"
++  );
++  Assert.ok(
++    !errorOf({ wantXrays: "x", hybridXrays: "y" }).includes("hybridXrays"),
++    "two bad values: hybridXrays was not read"
++  );
++  Assert.ok(
++    errorOf({ wantXrays: false, hybridXrays: "y" }).includes("hybridXrays"),
++    "a bad hybridXrays alone names hybridXrays"
++  );
++
++  // Control: the same calls without the option work.
++  Cu.Sandbox(system, { wantXrays: false });
++  Cu.Sandbox(expanded, { wantXrays: false });
++  Cu.Sandbox(CONTENT, { wantXrays: true });
++  Cu.Sandbox(CONTENT, {});
++  Cu.Sandbox(CONTENT, { wantXrays: false, hybridXrays: false });
++}
+diff --git a/js/xpconnect/tests/unit/xpcshell.toml b/js/xpconnect/tests/unit/xpcshell.toml
+index 56f15d07d464..bf4b2689e910 100644
+--- a/js/xpconnect/tests/unit/xpcshell.toml
++++ b/js/xpconnect/tests/unit/xpcshell.toml
+@@ -352,6 +352,8 @@ head = "head_ongc.js"
+ 
+ ["test_scriptable_nsIClassInfo.js"]
+ 
++["test_stealth_hybrid_xrays_options.js"]  # STEALTH-HOOK(automation/hybrid-xrays)
++
+ ["test_storage.js"]
+ 
+ ["test_structuredClone.js"]
+diff --git a/js/xpconnect/wrappers/StealthHybridXray.cpp b/js/xpconnect/wrappers/StealthHybridXray.cpp
+new file mode 100644
+index 000000000000..40b2a43a717e
+--- /dev/null
++++ b/js/xpconnect/wrappers/StealthHybridXray.cpp
+@@ -0,0 +1,723 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "StealthHybridXray.h"
++
++#include <type_traits>
++
++#include "mozilla/Assertions.h"
++#include "mozilla/Attributes.h"
++#include "mozilla/Maybe.h"
++#include "mozilla/dom/BindingUtils.h"
++#include "mozilla/dom/ProxyHandlerUtils.h"
++
++#include "jsapi.h"
++#include "jsfriendapi.h"
++#include "xpcprivate.h"
++#include "XrayWrapper.h"
++
++#include "js/CallAndConstruct.h"
++#include "js/Class.h"
++#include "js/GlobalObject.h"
++#include "js/HeapAPI.h"
++#include "js/PropertyAndElement.h"
++#include "js/PropertyDescriptor.h"
++#include "js/ProtoKey.h"  // JSProto_*
++#include "js/Proxy.h"
++#include "js/Realm.h"
++#include "js/RootingAPI.h"
++#include "js/ValueArray.h"
++#include "js/Wrapper.h"
++#include "js/Zone.h"
++
++using namespace mozilla::dom;
++using namespace JS;
++using namespace mozilla;
++using namespace xpc;
++
++using js::BaseProxyHandler;
++using js::Wrapper;
++
++namespace mozilla {
++
++/*
++ * STEALTHFOX [B322]: HYBRID XRAYS. The rule, and why it lives in the wrapper,
++ * are written once, above the class in StealthHybridXray.h.
++ */
++
++bool IsHybridXrayWrapper(JSObject* obj) {
++  if (!js::IsProxy(obj)) {
++    return false;
++  }
++  const BaseProxyHandler* handler = js::GetProxyHandler(obj);
++  return handler == &HybridXrayDOM::singleton ||
++         handler == &HybridXrayJS::singleton;
++}
++
++// The page's object behind a hybrid Xray. For a window that is the
++// WindowProxy, as for any wrapper: what the page itself reaches.
++static JSObject* HybridTarget(JSObject* wrapper) {
++  JSObject* target = Wrapper::wrappedObject(wrapper);
++  JS::ExposeObjectToActiveJS(target);
++  return target;
++}
++
++// XrayWrapper.cpp keeps its own IsTypedArrayKey (inline, not in a header). The
++// same range test, asserted below so a reordering of js/ProtoKey.h breaks this
++// file as it breaks that one.
++static_assert(JSProto_Uint8ClampedArray - JSProto_Int8Array == 8,
++              "New prototype added in typed array range");
++static bool IsHybridTypedArrayKey(JSProtoKey key) {
++  return key >= JSProto_Int8Array && key <= JSProto_Uint8ClampedArray;
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::nativeOwnPropertyDescriptor(
++    JSContext* cx, HandleObject wrapper, HandleId id,
++    MutableHandle<Maybe<PropertyDescriptor>> desc) const {
++  desc.reset();
++  if constexpr (std::is_same_v<Traits, JSXrayTraits>) {
++    // The elements of a typed array are its data, and the Xray throws instead
++    // of answering for them: they are the page's, so the standard view does
++    // not know them.
++    RootedObject holder(cx, JSXrayTraits::singleton.ensureHolder(cx, wrapper));
++    if (!holder) {
++      return false;
++    }
++    if (IsHybridTypedArrayKey(JSXrayTraits::getProtoKey(holder)) &&
++        !JSXrayTraits::isPrototype(holder) &&
++        IsArrayIndex(GetArrayIndexFromId(id))) {
++      return true;
++    }
++  }
++  return Base::getOwnPropertyDescriptor(cx, wrapper, id, desc);
++}
++
++// Is this level of the page's chain a STANDARD object, one the standards
++// define: a WebIDL object (an instance, an interface or prototype object, the
++// window) or a standard prototype or constructor of its realm. Every other
++// level (an ordinary instance, a class's prototype) the page created.
++static bool IsStandardLevel(JSObject* content) {
++  JSObject* obj = js::UncheckedUnwrap(content, /* stopAtWindowProxy = */ false);
++  return mozilla::dom::UseDOMXray(obj) ||
++         JS::IdentifyStandardPrototype(obj) != JSProto_Null ||
++         JS::IdentifyStandardConstructor(obj) != JSProto_Null;
++}
++
++// The native view of ONE standard level: the Xray's own resolution of it.
++static bool NativeOwn(JSContext* cx, HandleObject level, HandleId id,
++                      MutableHandle<Maybe<PropertyDescriptor>> desc) {
++  const BaseProxyHandler* handler = js::GetProxyHandler(level);
++  js::AutoEnterPolicy policy(cx, handler, level, id,
++                             BaseProxyHandler::GET_PROPERTY_DESCRIPTOR, true);
++  if (handler == &HybridXrayDOM::singleton) {
++    return HybridXrayDOM::singleton.nativeOwnPropertyDescriptor(cx, level, id,
++                                                                desc);
++  }
++  return HybridXrayJS::singleton.nativeOwnPropertyDescriptor(cx, level, id,
++                                                             desc);
++}
++
++// THE RULE, LEVEL BY LEVEL OF THE PAGE'S OWN CHAIN (StealthHybridXray.h, above
++// the class). A standard level answers with its native view, which no
++// replacement the page made reaches; a level the page created answers with its
++// own properties. A name the native view of some standard level knows is
++// STANDARD for this object, and the answer is the first page-created level that
++// defines it before that standard level (Point.prototype.toString, a custom
++// element's click), or else the native definition: what the page added on the
++// standard levels does not count for it (document.querySelector = trap). A name
++// no standard level knows is not the standard's: `desc` stays empty and the
++// caller asks the page's object as the page would, so an expando still shadows
++// a class member of the same name.
++//
++// Walking the page's real chain has one price, and it is stated: a scripted
++// Proxy the page inserts AS A PROTOTYPE inside a standard chain is asked for
++// its own properties like any page-created level, and its traps run.
++static bool ChainLookup(JSContext* cx, HandleObject wrapper, HandleId id,
++                        MutableHandle<Maybe<PropertyDescriptor>> desc) {
++  desc.reset();
++  Rooted<Maybe<PropertyDescriptor>> pageFirst(cx);
++  Rooted<Maybe<PropertyDescriptor>> levelDesc(cx);
++  RootedObject level(cx, wrapper);
++  RootedObject content(cx);
++  RootedObject proto(cx);
++  while (level) {
++    content = js::UncheckedUnwrap(level, /* stopAtWindowProxy = */ true);
++    if (IsHybridXrayWrapper(level) && IsStandardLevel(content)) {
++      if (!NativeOwn(cx, level, id, &levelDesc)) {
++        return false;
++      }
++      if (levelDesc.isSome()) {
++        desc.set(pageFirst.isSome() ? pageFirst.get() : levelDesc.get());
++        return true;
++      }
++    } else if (pageFirst.isNothing()) {
++      {
++        JSAutoRealm ar(cx, content);
++        RootedId wrappedId(cx, id);
++        if (!JS_WrapId(cx, &wrappedId)) {
++          return false;
++        }
++        if (!JS_GetOwnPropertyDescriptorById(cx, content, wrappedId,
++                                             &levelDesc)) {
++          return false;
++        }
++      }
++      if (levelDesc.isSome()) {
++        if (!JS_WrapPropertyDescriptor(cx, &levelDesc)) {
++          return false;
++        }
++        pageFirst.set(levelDesc.get());
++      }
++    }
++    {
++      JSAutoRealm ar(cx, content);
++      if (!JS_GetPrototype(cx, content, &proto)) {
++        return false;
++      }
++    }
++    if (!JS_WrapObject(cx, &proto)) {
++      return false;
++    }
++    level = proto;
++  }
++  return true;
++}
++
++// A name the standard does not define: the page's, own or inherited, as the
++// page's object answers it.
++static bool ContentLookup(JSContext* cx, HandleObject wrapper, HandleId id,
++                          MutableHandle<Maybe<PropertyDescriptor>> desc) {
++  RootedObject target(cx, HybridTarget(wrapper));
++  {
++    JSAutoRealm ar(cx, target);
++    RootedId wrappedId(cx, id);
++    if (!JS_WrapId(cx, &wrappedId)) {
++      return false;
++    }
++    RootedObject contentHolder(cx);
++    if (!JS_GetPropertyDescriptorById(cx, target, wrappedId, desc,
++                                      &contentHolder)) {
++      return false;
++    }
++  }
++  return JS_WrapPropertyDescriptor(cx, desc);
++}
++
++bool HybridXrayGetBareName(JSContext* cx, HandleObject wrapper, HandleId id,
++                           MutableHandle<Maybe<PropertyDescriptor>> desc) {
++  MOZ_ASSERT(IsHybridXrayWrapper(wrapper));
++  if (!ChainLookup(cx, wrapper, id, desc)) {
++    return false;
++  }
++  if (desc.isSome()) {
++    return true;
++  }
++
++  // The page's top-level let, const and class: bindings of the global lexical
++  // environment, which the page's own bare names consult before the window's
++  // properties. Measured on the first candidate: `class Point` at the top of a
++  // page script, `pt instanceof Point` from an evaluate, "Point is not
++  // defined", where the page's realm finds it.
++  RootedObject global(cx, js::UncheckedUnwrap(wrapper,
++                                              /* stopAtWindowProxy = */ false));
++  if (JS_IsGlobalObject(global)) {
++    {
++      JSAutoRealm ar(cx, global);
++      RootedId wrappedId(cx, id);
++      if (!JS_WrapId(cx, &wrappedId)) {
++        return false;
++      }
++      RootedObject lexical(cx, JS_GlobalLexicalEnvironment(global));
++      if (!JS_GetOwnPropertyDescriptorById(cx, lexical, wrappedId, desc)) {
++        return false;
++      }
++      // A binding still in its temporal dead zone has no value to hand out:
++      // the page's own read would throw, and so does a missing name.
++      if (desc.isSome() && (!desc->hasValue() || desc->value().isMagic())) {
++        desc.reset();
++      }
++    }
++    if (desc.isSome()) {
++      return JS_WrapPropertyDescriptor(cx, desc);
++    }
++  }
++  return ContentLookup(cx, wrapper, id, desc);
++}
++
++// [[Get]] of a name the standard does not define, on the page's object. The
++// receiver crosses as any value does: the wrapper itself becomes the page's
++// object again.
++static bool ContentGet(JSContext* cx, HandleObject wrapper,
++                       HandleValue receiver, HandleId id,
++                       MutableHandleValue vp) {
++  RootedObject target(cx, HybridTarget(wrapper));
++  {
++    JSAutoRealm ar(cx, target);
++    RootedId wrappedId(cx, id);
++    if (!JS_WrapId(cx, &wrappedId)) {
++      return false;
++    }
++    RootedValue contentReceiver(cx, receiver);
++    if (!JS_WrapValue(cx, &contentReceiver) ||
++        !JS_ForwardGetPropertyTo(cx, target, wrappedId, contentReceiver, vp)) {
++      return false;
++    }
++  }
++  return JS_WrapValue(cx, vp);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::getOwnPropertyDescriptor(
++    JSContext* cx, HandleObject wrapper, HandleId id,
++    MutableHandle<Maybe<PropertyDescriptor>> desc) const {
++  if (!nativeOwnPropertyDescriptor(cx, wrapper, id, desc)) {
++    return false;
++  }
++  if (desc.isSome()) {
++    return true;
++  }
++  RootedObject target(cx, HybridTarget(wrapper));
++  {
++    JSAutoRealm ar(cx, target);
++    RootedId wrappedId(cx, id);
++    if (!JS_WrapId(cx, &wrappedId)) {
++      return false;
++    }
++    if (!JS_GetOwnPropertyDescriptorById(cx, target, wrappedId, desc)) {
++      return false;
++    }
++  }
++  return JS_WrapPropertyDescriptor(cx, desc);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::hasOwn(JSContext* cx, HandleObject wrapper,
++                                       HandleId id, bool* bp) const {
++  Rooted<Maybe<PropertyDescriptor>> desc(cx);
++  if (!nativeOwnPropertyDescriptor(cx, wrapper, id, &desc)) {
++    return false;
++  }
++  if (desc.isSome()) {
++    *bp = true;
++    return true;
++  }
++  RootedObject target(cx, HybridTarget(wrapper));
++  JSAutoRealm ar(cx, target);
++  RootedId wrappedId(cx, id);
++  if (!JS_WrapId(cx, &wrappedId)) {
++    return false;
++  }
++  return JS_HasOwnPropertyById(cx, target, wrappedId, bp);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::has(JSContext* cx, HandleObject wrapper,
++                                    HandleId id, bool* bp) const {
++  Rooted<Maybe<PropertyDescriptor>> desc(cx);
++  if (!ChainLookup(cx, wrapper, id, &desc)) {
++    return false;
++  }
++  if (desc.isSome()) {
++    *bp = true;
++    return true;
++  }
++  RootedObject target(cx, HybridTarget(wrapper));
++  JSAutoRealm ar(cx, target);
++  RootedId wrappedId(cx, id);
++  if (!JS_WrapId(cx, &wrappedId)) {
++    return false;
++  }
++  return JS_HasPropertyById(cx, target, wrappedId, bp);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::get(JSContext* cx, HandleObject wrapper,
++                                    HandleValue receiver, HandleId id,
++                                    MutableHandleValue vp) const {
++  Rooted<Maybe<PropertyDescriptor>> desc(cx);
++  if (!ChainLookup(cx, wrapper, id, &desc)) {
++    return false;
++  }
++  if (desc.isNothing()) {
++    return ContentGet(cx, wrapper, receiver, id, vp);
++  }
++
++  // Everything after here follows [[Get]] for ordinary objects, on the
++  // definition the rule picked.
++  desc->assertComplete();
++  if (desc->isDataDescriptor()) {
++    vp.set(desc->value());
++    return true;
++  }
++  RootedObject getter(cx, desc->getter());
++  if (!getter) {
++    vp.setUndefined();
++    return true;
++  }
++  return Call(cx, receiver, getter, HandleValueArray::empty(), vp);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::set(JSContext* cx, HandleObject wrapper,
++                                    HandleId id, HandleValue v,
++                                    HandleValue receiver,
++                                    ObjectOpResult& result) const {
++  Rooted<Maybe<PropertyDescriptor>> desc(cx);
++  if (!ChainLookup(cx, wrapper, id, &desc)) {
++    return false;
++  }
++
++  // The accessor the rule picked runs its setter: the standard one for
++  // `el.textContent = x`, the page's own for an accessor its class defines.
++  if (desc.isSome() && desc->isAccessorDescriptor()) {
++    RootedObject setter(cx, desc->setter());
++    if (!setter) {
++      return result.failGetterOnly();
++    }
++    RootedValue ignored(cx);
++    if (!Call(cx, receiver, setter, HandleValueArray(v), &ignored)) {
++      return false;
++    }
++    return result.succeed();
++  }
++
++  // Everything else is a write the page must see: `window.x = 1`, an expando
++  // on a node, an element of the page's array.
++  RootedObject target(cx, HybridTarget(wrapper));
++  JSAutoRealm ar(cx, target);
++  RootedId wrappedId(cx, id);
++  if (!JS_WrapId(cx, &wrappedId)) {
++    return false;
++  }
++  RootedValue value(cx, v);
++  RootedValue contentReceiver(cx, receiver);
++  if (!JS_WrapValue(cx, &value) || !JS_WrapValue(cx, &contentReceiver)) {
++    return false;
++  }
++  return JS_ForwardSetPropertyTo(cx, target, wrappedId, value, contentReceiver,
++                                 result);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::defineProperty(
++    JSContext* cx, HandleObject wrapper, HandleId id,
++    Handle<PropertyDescriptor> desc, ObjectOpResult& result) const {
++  RootedObject target(cx, HybridTarget(wrapper));
++  JSAutoRealm ar(cx, target);
++  RootedId wrappedId(cx, id);
++  if (!JS_WrapId(cx, &wrappedId)) {
++    return false;
++  }
++  Rooted<PropertyDescriptor> wrappedDesc(cx, desc);
++  if (!JS_WrapPropertyDescriptor(cx, &wrappedDesc)) {
++    return false;
++  }
++  return JS_DefinePropertyById(cx, target, wrappedId, wrappedDesc, result);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::delete_(JSContext* cx, HandleObject wrapper,
++                                        HandleId id,
++                                        ObjectOpResult& result) const {
++  RootedObject target(cx, HybridTarget(wrapper));
++  JSAutoRealm ar(cx, target);
++  RootedId wrappedId(cx, id);
++  if (!JS_WrapId(cx, &wrappedId)) {
++    return false;
++  }
++  return JS_DeletePropertyById(cx, target, wrappedId, result);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::ownPropertyKeys(
++    JSContext* cx, HandleObject wrapper, MutableHandleIdVector props) const {
++  // The page's own keys, in the page's order, then the standard own keys the
++  // page's object does not list.
++  RootedObject target(cx, HybridTarget(wrapper));
++  {
++    JSAutoRealm ar(cx, target);
++    if (!js::GetPropertyKeys(cx, target,
++                             JSITER_OWNONLY | JSITER_HIDDEN | JSITER_SYMBOLS,
++                             props)) {
++      return false;
++    }
++  }
++  for (size_t i = 0; i < props.length(); ++i) {
++    if (!JS_WrapId(cx, props[i])) {
++      return false;
++    }
++  }
++
++  RootedIdVector native(cx);
++  if (!Base::ownPropertyKeys(cx, wrapper, &native)) {
++    return false;
++  }
++  size_t contentCount = props.length();
++  for (size_t i = 0; i < native.length(); ++i) {
++    bool listed = false;
++    for (size_t j = 0; j < contentCount && !listed; ++j) {
++      listed = props[j] == native[i];
++    }
++    if (!listed && !props.append(native[i])) {
++      return false;
++    }
++  }
++  return true;
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::getOwnEnumerablePropertyKeys(
++    JSContext* cx, HandleObject wrapper, MutableHandleIdVector props) const {
++  return BaseProxyHandler::getOwnEnumerablePropertyKeys(cx, wrapper, props);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::enumerate(JSContext* cx, HandleObject wrapper,
++                                          MutableHandleIdVector props) const {
++  return BaseProxyHandler::enumerate(cx, wrapper, props);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::getPrototype(
++    JSContext* cx, HandleObject wrapper, MutableHandleObject protop) const {
++  // The page's prototype, so `el instanceof MyElement` and
++  // `obj instanceof PageClass` hold. It is the chain ChainLookup walks too.
++  RootedObject target(cx, HybridTarget(wrapper));
++  {
++    JSAutoRealm ar(cx, target);
++    if (!JS_GetPrototype(cx, target, protop)) {
++      return false;
++    }
++  }
++  return JS_WrapObject(cx, protop);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::setPrototype(JSContext* cx,
++                                             HandleObject wrapper,
++                                             HandleObject proto,
++                                             ObjectOpResult& result) const {
++  RootedObject target(cx, HybridTarget(wrapper));
++  JSAutoRealm ar(cx, target);
++  RootedObject contentProto(cx, proto);
++  if (!JS_WrapObject(cx, &contentProto) ||
++      !JS_SetPrototype(cx, target, contentProto)) {
++    return false;
++  }
++  return result.succeed();
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::setImmutablePrototype(JSContext* cx,
++                                                      HandleObject wrapper,
++                                                      bool* succeeded) const {
++  RootedObject target(cx, HybridTarget(wrapper));
++  JSAutoRealm ar(cx, target);
++  return JS_SetImmutablePrototype(cx, target, succeeded);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::preventExtensions(
++    JSContext* cx, HandleObject wrapper, ObjectOpResult& result) const {
++  RootedObject target(cx, HybridTarget(wrapper));
++  JSAutoRealm ar(cx, target);
++  return JS_PreventExtensions(cx, target, result);
++}
++
++template <typename Traits>
++bool HybridXrayWrapper<Traits>::isExtensible(JSContext* cx,
++                                             HandleObject wrapper,
++                                             bool* extensible) const {
++  RootedObject target(cx, HybridTarget(wrapper));
++  JSAutoRealm ar(cx, target);
++  return JS_IsExtensible(cx, target, extensible);
++}
++
++template <typename Traits>
++MOZ_GLOBINIT const HybridXrayWrapper<Traits>
++    HybridXrayWrapper<Traits>::singleton(0);
++
++template class HybridXrayDOM;
++template class HybridXrayJS;
++
++namespace {
++
++// STEALTHFOX [B322]: what the PAGE reads the caller's objects through, the
++// mirror of the hybrid Xray. An object the caller's code makes and hands to
++// the page (an argument of a page function, `window.x = {...}`, a callback,
++// an event's `detail`) keeps its identity and its own properties, shared both
++// ways; but its STANDARD prototypes are shown as the page's own intrinsics of
++// the same name, and everything inherited is looked up there, in the page's
++// realm. Through a plain transparent wrapper the page saw an object of
++// another realm: `arg instanceof Array` false, `arg.map` the caller's map, and
++// `cb.constructor('return globalThis')()` compiling code in the caller's
++// world. Through this one `instanceof` holds, `arr.map` is the page's own and
++// `cb.constructor` is the page's Function.
++//
++// The function kinds that compile code are mapped too: AsyncFunction,
++// GeneratorFunction and AsyncGeneratorFunction prototypes are plain objects
++// to JS::IdentifyStandardPrototype, and each leads to a constructor that
++// would compile in the caller's realm. What stays reachable is only what the
++// caller's code hands over itself (a sloppy function returning `this`).
++class CallerObjectWrapper : public js::CrossCompartmentWrapper {
++ public:
++  constexpr CallerObjectWrapper()
++      : js::CrossCompartmentWrapper(0, /* aHasPrototype = */ true) {}
++
++  virtual bool getPrototype(JSContext* cx, JS::HandleObject wrapper,
++                            JS::MutableHandleObject protop) const override;
++  virtual bool getPrototypeIfOrdinary(
++      JSContext* cx, JS::HandleObject wrapper, bool* isOrdinary,
++      JS::MutableHandleObject protop) const override;
++
++  static const CallerObjectWrapper singleton;
++};
++
++const CallerObjectWrapper CallerObjectWrapper::singleton;
++
++// The intrinsic of the caller's realm `proto` is, or JSProto_Null. Called in
++// the caller's realm.
++bool CallerIntrinsicKey(JSContext* cx, JS::HandleObject proto,
++                        JSProtoKey* key) {
++  *key = JSProto_Null;
++  if (js::IsCrossCompartmentWrapper(proto)) {
++    // the page's own object, set as a prototype: it crosses back as itself
++    return true;
++  }
++  *key = JS::IdentifyStandardPrototype(proto);
++  if (*key != JSProto_Null) {
++    return true;
++  }
++  for (JSProtoKey k : {JSProto_AsyncFunction, JSProto_GeneratorFunction,
++                       JSProto_AsyncGeneratorFunction}) {
++    JS::RootedObject intrinsic(cx);
++    if (!JS_GetClassPrototype(cx, k, &intrinsic)) {
++      return false;
++    }
++    if (intrinsic == proto) {
++      *key = k;
++      return true;
++    }
++  }
++  return true;
++}
++
++bool CallerObjectWrapper::getPrototype(JSContext* cx, JS::HandleObject wrapper,
++                                       JS::MutableHandleObject protop) const {
++  JS::RootedObject target(cx, wrappedObject(wrapper));
++  JSProtoKey key = JSProto_Null;
++  {
++    JSAutoRealm ar(cx, target);
++    if (!JS_GetPrototype(cx, target, protop)) {
++      return false;
++    }
++    if (protop && !CallerIntrinsicKey(cx, protop, &key)) {
++      return false;
++    }
++  }
++  if (key != JSProto_Null) {
++    // the intrinsic of the realm asking, which is one of the page's
++    return JS_GetClassPrototype(cx, key, protop);
++  }
++  return JS_WrapObject(cx, protop);
++}
++
++bool CallerObjectWrapper::getPrototypeIfOrdinary(
++    JSContext* cx, JS::HandleObject wrapper, bool* isOrdinary,
++    JS::MutableHandleObject protop) const {
++  // Computed for the realm asking, so never the target's own [[Prototype]].
++  *isOrdinary = false;
++  return true;
++}
++
++}  // namespace
++
++const js::Wrapper* StealthCallerObjectWrapper() {
++  return &CallerObjectWrapper::singleton;
++}
++
++const js::Wrapper* StealthHybridWrapper(XrayType xrayType) {
++  if (xrayType == XrayForDOMObject) {
++    return &HybridXrayDOM::singleton;
++  }
++  if (xrayType == XrayForJSObject) {
++    return &HybridXrayJS::singleton;
++  }
++  return &js::CrossCompartmentWrapper::singleton;
++}
++
++const js::Wrapper* StealthSelectedWrapper(JSContext* aCx,
++                                          const js::Wrapper* aMozillaWrapper) {
++  // A caller's object read by the page it shares a principal with (the
++  // decision StealthNoteCallerObject made for this Rewrap, which the web-object
++  // case stepped aside for): the regular case ends here with its wrapper.
++  if (StealthCallerObjectApplies()) {
++    return StealthCallerObjectWrapper();
++  }
++  if (!StealthTargetIsHybrid(aCx)) {
++    return aMozillaWrapper;
++  }
++  if (aMozillaWrapper == &PermissiveXrayDOM::singleton) {
++    return StealthHybridWrapper(XrayForDOMObject);
++  }
++  if (aMozillaWrapper == &PermissiveXrayJS::singleton) {
++    return StealthHybridWrapper(XrayForJSObject);
++  }
++  if (aMozillaWrapper == &PermissiveXrayOpaque::singleton ||
++      aMozillaWrapper == &js::CrossCompartmentWrapper::singleton) {
++    return StealthHybridWrapper(NotXray);
++  }
++  return aMozillaWrapper;
++}
++
++bool StealthTargetWantsXrays(JSContext* aCx, bool aWantXrays) {
++  return aWantXrays || StealthTargetIsHybrid(aCx);
++}
++
++bool StealthTargetIsHybrid(JSContext* aCx) {
++  return CompartmentPrivate::Get(js::GetContextRealm(aCx))->hybridXrays;
++}
++
++bool StealthRealmWantsXrays(JS::Realm* aRealm, bool aWantXrays) {
++  return aWantXrays || CompartmentPrivate::Get(aRealm)->hybridXrays;
++}
++
++// The decision of StealthNoteCallerObject for the Rewrap that is running on this
++// thread, read by the condition of its branch.
++static thread_local bool sCallerObjectApplies = false;
++
++bool StealthCallerObjectDecision(bool aOriginHybrid, bool aTargetHybrid,
++                                 bool aTargetWantsXrays, bool aTargetIsChrome,
++                                 bool aTargetSubsumesOrigin) {
++  // "The target forces Xrays" is wantXrays || hybridXrays.
++  return aOriginHybrid && !aTargetHybrid && !aTargetIsChrome &&
++         aTargetSubsumesOrigin && !aTargetWantsXrays;
++}
++
++void StealthRecordCallerObject(bool aApplies) {
++  sCallerObjectApplies = aApplies;
++}
++
++void StealthNoteCallerObject(JS::Realm* origin, JS::Realm* target,
++                             bool targetIsChrome, bool targetSubsumesOrigin) {
++  CompartmentPrivate* originPrivate = CompartmentPrivate::Get(origin);
++  CompartmentPrivate* targetPrivate = CompartmentPrivate::Get(target);
++  StealthRecordCallerObject(StealthCallerObjectDecision(
++      originPrivate->hybridXrays, targetPrivate->hybridXrays,
++      targetPrivate->wantXrays, targetIsChrome, targetSubsumesOrigin));
++}
++
++bool StealthNotCallerObject(bool aMozillaCondition) {
++  return aMozillaCondition && !sCallerObjectApplies;
++}
++
++bool StealthCallerObjectApplies() {
++  const bool applies = sCallerObjectApplies;
++  sCallerObjectApplies = false;
++  return applies;
++}
++
++}  // namespace mozilla
+diff --git a/js/xpconnect/wrappers/StealthHybridXray.h b/js/xpconnect/wrappers/StealthHybridXray.h
+new file mode 100644
+index 000000000000..980f58045221
+--- /dev/null
++++ b/js/xpconnect/wrappers/StealthHybridXray.h
+@@ -0,0 +1,246 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// STEALTHFOX [B322]: hybrid Xrays and the caller's objects. Declarations only;
++// the definitions are in StealthHybridXray.cpp. Included by the files that use
++// them (WrapperFactory.cpp, StealthSandbox.h, StealthHybridXray.cpp).
++
++#ifndef StealthHybridXray_h
++#define StealthHybridXray_h
++
++#include "mozilla/Maybe.h"
++
++#include "js/Class.h"               // JS::ObjectOpResult
++#include "js/PropertyDescriptor.h"  // JS::PropertyDescriptor
++#include "js/RootingAPI.h"
++#include "js/TypeDecls.h"  // JS::HandleObject, JS::MutableHandleIdVector, ...
++#include "js/Wrapper.h"    // js::CrossCompartmentWrapper
++
++#include "XrayWrapper.h"
++
++class JSObject;
++
++// For HybridXrayWrapper, which walks its prototypes itself [B322]. A member of
++// Mozilla's xpc::XrayWrapper, defined here by its qualified name (a definition
++// of a member of xpc may stand in a namespace that encloses xpc).
++template <typename Base, typename Traits>
++constexpr xpc::XrayWrapper<Base, Traits>::XrayWrapper(unsigned flags,
++                                                      bool aHasPrototype)
++    : Base(flags | xpc::WrapperFactory::IS_XRAY_WRAPPER_FLAG, aHasPrototype) {}
++
++// Every function and class of ours is in mozilla, never in xpc or another
++// namespace of Mozilla's.
++namespace mozilla {
++
++// STEALTHFOX [B322]: HYBRID XRAYS, the view the CALLER'S world has of the page.
++//
++// The caller's world is a sandbox with the page's principal in which
++// `page.evaluate` and the other ways of running the caller's code run. Its
++// name lookups follow one rule: THE BROWSER'S OWN APIS ARE THE ORIGINAL ONES,
++// AND WHAT THE PAGE ADDED IS THE PAGE'S. Applied level by level of the page's
++// own prototype chain (ChainLookup in StealthHybridXray.cpp): a STANDARD level
++// (a WebIDL object, the window, a standard prototype or constructor) answers
++// with its native view, a level the PAGE CREATED (an instance, a class's
++// prototype) with its own properties. A name some standard level knows goes to
++// the first page-created level defining it before that level, else to the
++// native definition; what the page added ON a standard level does not count for
++// it. A name no standard level knows is the page's, looked up as the page looks
++// it up. So `document.querySelector` is the native method even when the page
++// replaced `Document.prototype.querySelector` (or set its own on `document`)
++// with a Proxy that counts its callers, while `window.__NEXT_DATA__`,
++// `el.__vue__`, a page class's `toString` and `valueOf`, a custom element's
++// `click` and a page function called by its bare name are the page's.
++//
++// Neither existing view does both. A plain Xray (the utility world's) hides
++// what the page added, so `window.__APP_STATE__` reads undefined; the
++// transparent view (the page's own realm, where this code used to run) walks
++// through every replacement the page made. A JS membrane cannot be the
++// fallback either: the invariants of scripted proxies force the raw value on
++// non-configurable properties, and WebIDL refuses a scripted Proxy as `this`.
++// Here, in the wrapper itself, neither constraint applies.
++//
++// What that means trap by trap:
++//  - has/get/set: the rule above (ChainLookup); a name the rule leaves to the
++//    page reaches the page's object, and `set` reaches the page for every
++//    name whose answer is not an accessor, so `window.x = 1` is seen by it.
++//  - getOwnPropertyDescriptor and ownPropertyKeys: the standard own view
++//    joined with the page's own properties, so `Object.keys(el)` lists the
++//    expandos a framework put on the node.
++//  - defineProperty, delete and the prototype and extensibility traps: the
++//    page's object, as the page sees it, so `instanceof` with the page's
++//    classes holds.
++//  - call, construct, class name: the Xray's.
++// The explicit page view stays `.wrappedJSObject`, as for every Xray.
++//
++// The other direction is not an Xray at all: the page reads the caller's
++// objects through CallerObjectWrapper (StealthHybridXray.cpp), transparent for
++// their own properties, with the caller's standard prototypes shown as the
++// page's own. The two share a principal, so nothing is granted that the caller
++// could not already take with a waiver, and only privileged code can create
++// such a compartment (Juggler is the one that does).
++template <typename Traits>
++class HybridXrayWrapper
++    : public xpc::XrayWrapper<js::CrossCompartmentWrapper, Traits> {
++  using Base = xpc::XrayWrapper<js::CrossCompartmentWrapper, Traits>;
++
++ public:
++  constexpr explicit HybridXrayWrapper(unsigned flags)
++      : Base(flags, /* aHasPrototype = */ false) {}
++
++  virtual bool getOwnPropertyDescriptor(
++      JSContext* cx, JS::Handle<JSObject*> wrapper, JS::Handle<jsid> id,
++      JS::MutableHandle<mozilla::Maybe<JS::PropertyDescriptor>> desc)
++      const override;
++  virtual bool defineProperty(JSContext* cx, JS::Handle<JSObject*> wrapper,
++                              JS::Handle<jsid> id,
++                              JS::Handle<JS::PropertyDescriptor> desc,
++                              JS::ObjectOpResult& result) const override;
++  virtual bool ownPropertyKeys(JSContext* cx, JS::Handle<JSObject*> wrapper,
++                               JS::MutableHandleIdVector props) const override;
++  virtual bool delete_(JSContext* cx, JS::Handle<JSObject*> wrapper,
++                       JS::Handle<jsid> id,
++                       JS::ObjectOpResult& result) const override;
++  virtual bool enumerate(JSContext* cx, JS::Handle<JSObject*> wrapper,
++                         JS::MutableHandleIdVector props) const override;
++  virtual bool getPrototype(JSContext* cx, JS::HandleObject wrapper,
++                            JS::MutableHandleObject protop) const override;
++  virtual bool setPrototype(JSContext* cx, JS::HandleObject wrapper,
++                            JS::HandleObject proto,
++                            JS::ObjectOpResult& result) const override;
++  virtual bool setImmutablePrototype(JSContext* cx, JS::HandleObject wrapper,
++                                     bool* succeeded) const override;
++  virtual bool preventExtensions(JSContext* cx, JS::Handle<JSObject*> wrapper,
++                                 JS::ObjectOpResult& result) const override;
++  virtual bool isExtensible(JSContext* cx, JS::Handle<JSObject*> wrapper,
++                            bool* extensible) const override;
++  virtual bool has(JSContext* cx, JS::Handle<JSObject*> wrapper,
++                   JS::Handle<jsid> id, bool* bp) const override;
++  virtual bool get(JSContext* cx, JS::Handle<JSObject*> wrapper,
++                   JS::HandleValue receiver, JS::Handle<jsid> id,
++                   JS::MutableHandle<JS::Value> vp) const override;
++  virtual bool set(JSContext* cx, JS::Handle<JSObject*> wrapper,
++                   JS::Handle<jsid> id, JS::Handle<JS::Value> v,
++                   JS::Handle<JS::Value> receiver,
++                   JS::ObjectOpResult& result) const override;
++  virtual bool hasOwn(JSContext* cx, JS::Handle<JSObject*> wrapper,
++                      JS::Handle<jsid> id, bool* bp) const override;
++  virtual bool getOwnEnumerablePropertyKeys(
++      JSContext* cx, JS::Handle<JSObject*> wrapper,
++      JS::MutableHandleIdVector props) const override;
++
++  // The native view of this one object: the Xray's own resolution of it,
++  // which ChainLookup asks of every standard level.
++  bool nativeOwnPropertyDescriptor(
++      JSContext* cx, JS::Handle<JSObject*> wrapper, JS::Handle<jsid> id,
++      JS::MutableHandle<mozilla::Maybe<JS::PropertyDescriptor>> desc) const;
++
++  static const HybridXrayWrapper singleton;
++};
++
++#define HybridXrayDOM mozilla::HybridXrayWrapper<xpc::DOMXrayTraits>
++#define HybridXrayJS mozilla::HybridXrayWrapper<xpc::JSXrayTraits>
++
++extern template class HybridXrayDOM;
++extern template class HybridXrayJS;
++
++bool IsHybridXrayWrapper(JSObject* obj);
++
++// A BARE name of the caller's code, which reaches the page's window through
++// the sandbox's prototype proxy. Resolved in the order the page's own realm
++// resolves it, inside the same rule: the standard definition first, then a
++// binding the page declared at its top level with let, const or class (its
++// global lexical environment: not a property of the window, so `window.name`
++// does not find it, in the page or here), then the window's properties.
++bool HybridXrayGetBareName(
++    JSContext* cx, JS::HandleObject wrapper, JS::HandleId id,
++    JS::MutableHandle<mozilla::Maybe<JS::PropertyDescriptor>> desc);
++
++// STEALTHFOX [B322]: whether the compartment WrapperFactory::Rewrap makes a
++// wrapper for forces Xrays on what it reads: Gecko's `wantXrays`, or the
++// caller's world (`hybridXrays`), which wants Xrays when IT reads the page but
++// does not impose them on the page reading ITS objects (the page sees those
++// transparently, as it saw them when the caller's code ran in the page's own
++// realm). Hence the target's term is `wantXrays || hybridXrays` while the
++// origin's stays Gecko's `wantXrays`. The context realm is the compartment
++// read.
++bool StealthTargetWantsXrays(JSContext* aCx, bool aWantXrays);
++
++// Whether the context realm (the target of the wrapper) is a caller's world.
++bool StealthTargetIsHybrid(JSContext* aCx);
++
++// The same question for a realm given (DEBUG_CheckUnwrapSafety checks the
++// wrapper Rewrap made, for the target realm it was made for): wantXrays or a
++// caller's world.
++bool StealthRealmWantsXrays(JS::Realm* aRealm, bool aWantXrays);
++
++// STEALTHFOX [B322]: a caller's object, read by the page it shares a
++// principal with. It goes BEFORE the web-object case in Rewrap, which would
++// otherwise take it: the two compartments are same-origin and neither
++// forces Xrays on the other, so that case hands the page a plain
++// transparent wrapper, an object of another realm. A page that does not
++// subsume the caller, or that wants Xrays (another sandbox), still gets
++// what Gecko's rules give it.
++//
++// The four values it is decided from are Rewrap's own locals, which a hook
++// cannot pass to a branch of the chain: StealthNoteCallerObject takes them
++// where Rewrap has computed them (an anchor, after `sameOrigin`, on the one
++// straight path every call takes before the chain) and decides then.
++//
++// The branch is not written into the chain. It would come between Mozilla's
++// cross-origin case and its web-object case, so the web-object case steps
++// aside for it: its first term goes through StealthNotCallerObject, which is
++// that term unless a decision is waiting (it only looks, it takes nothing),
++// and the regular case at the end of the chain, which is then the one reached,
++// hands the page the caller's wrapper through StealthSelectedWrapper, which
++// takes the decision (StealthCallerObjectApplies answers with it and clears it:
++// a read with no decision since the last read is false). What the regular case
++// computes before that (the flags, the Xray type, SelectWrapper's choice among
++// static wrappers) reads nothing of the page and has no effect, and the
++// wrapper it ends with is the one the branch gave. The decision is kept per
++// thread: Rewrap runs on the thread of the context, and nothing between the
++// anchor and the take (the conditions of the cases before it read the class of
++// `obj` and two flags) reaches another Rewrap.
++void StealthNoteCallerObject(JS::Realm* origin, JS::Realm* target,
++                             bool targetIsChrome, bool targetSubsumesOrigin);
++bool StealthNotCallerObject(bool aMozillaCondition);
++bool StealthCallerObjectApplies();
++
++// The parts of the pair, for a test with no Realm: the decision as a function
++// of its five values, and the per-thread state it is kept in.
++bool StealthCallerObjectDecision(bool aOriginHybrid, bool aTargetHybrid,
++                                 bool aTargetWantsXrays, bool aTargetIsChrome,
++                                 bool aTargetSubsumesOrigin);
++void StealthRecordCallerObject(bool aApplies);
++
++// The wrapper the page reads the caller's objects through (see the class
++// comment in StealthHybridXray.cpp).
++const js::Wrapper* StealthCallerObjectWrapper();
++
++// STEALTHFOX [B322]: what the caller's world reads the page through. A hybrid
++// Xray where the object has a standard view, and the transparent wrapper
++// where it has none (a scripted Proxy, a generator): there the standard view
++// would be empty, so the page's answer is the only one. The rule is written
++// above HybridXrayWrapper in this file.
++const js::Wrapper* StealthHybridWrapper(xpc::XrayType xrayType);
++
++// STEALTHFOX [B322]: the wrapper Rewrap selects for a generic cross-compartment
++// reference. aMozillaWrapper is what Gecko's SelectWrapper chose (a pure choice
++// among static wrappers, it reads nothing and has no effect). When the context
++// realm is a caller's world the answer is the hybrid Xray, for the references
++// that are neither a security wrapper nor a waived Xray; Gecko's choice names
++// them: the permissive Xray of a DOM object, of a JS object (each has its hybrid
++// twin), and the permissive opaque Xray and the transparent wrapper of a
++// reference with no Xray (both the transparent wrapper, as StealthHybridWrapper
++// gives for them). Every other choice (the waived Xray, the opaque filters of
++// the security wrappers) is Gecko's own answer, and so is every choice when the
++// realm is not a caller's world. Before all that, a decision that
++// StealthNoteCallerObject left waiting (see above) is taken here: the wrapper
++// is the one the page reads the caller's objects through.
++const js::Wrapper* StealthSelectedWrapper(JSContext* aCx,
++                                          const js::Wrapper* aMozillaWrapper);
++
++}  // namespace mozilla
++
++#endif  // StealthHybridXray_h
+diff --git a/js/xpconnect/wrappers/WrapperFactory.cpp b/js/xpconnect/wrappers/WrapperFactory.cpp
+index ee3514e16807..80fb9a6f347c 100644
+--- a/js/xpconnect/wrappers/WrapperFactory.cpp
++++ b/js/xpconnect/wrappers/WrapperFactory.cpp
+@@ -24,6 +24,8 @@
+ #include "nsPIDOMWindowInlines.h"
+ #include "nsXULAppAPI.h"
+ 
++#include "StealthHybridXray.h"  // STEALTH-HOOK(automation/hybrid-xrays)
++
+ using namespace JS;
+ using namespace js;
+ using namespace mozilla;
+@@ -372,7 +374,7 @@ static void DEBUG_CheckUnwrapSafety(HandleObject obj,
+       CompartmentPrivate* targetCompartmentPrivate =
+           CompartmentPrivate::Get(target);
+       if (!originCompartmentPrivate->wantXrays &&
+-          !targetCompartmentPrivate->wantXrays &&
++          !mozilla::StealthRealmWantsXrays(target, targetCompartmentPrivate->wantXrays) &&  // STEALTH-HOOK(automation/hybrid-xrays)
+           CompartmentsMayHaveHadTransparentCCWs(originCompartmentPrivate,
+                                                 targetCompartmentPrivate)) {
+         // We should have a transparent CCW, unless we have a cross-origin
+@@ -466,6 +468,7 @@ JSObject* WrapperFactory::Rewrap(JSContext* cx, HandleObject existing,
+           ? AccessCheck::subsumesConsideringDomain(target, origin)
+           : AccessCheck::subsumesConsideringDomainIgnoringFPD(target, origin);
+   bool sameOrigin = targetSubsumesOrigin && originSubsumesTarget;
++  mozilla::StealthNoteCallerObject(origin, target, targetIsChrome, targetSubsumesOrigin);  // STEALTH-HOOK(automation/hybrid-xrays)
+ 
+   const Wrapper* wrapper;
+ 
+@@ -514,7 +517,7 @@ JSObject* WrapperFactory::Rewrap(JSContext* cx, HandleObject existing,
+            // the more-likely-to-pass checks for wantXrays.
+            IsCrossOriginAccessibleObject(obj) &&
+            (!targetSubsumesOrigin || (!originCompartmentPrivate->wantXrays &&
+-                                      !targetCompartmentPrivate->wantXrays))) {
++                                      !mozilla::StealthTargetWantsXrays(cx, targetCompartmentPrivate->wantXrays)))) {  // STEALTH-HOOK(automation/hybrid-xrays)
+     wrapper = &CrossOriginObjectWrapper::singleton;
+   }
+ 
+@@ -522,9 +525,9 @@ JSObject* WrapperFactory::Rewrap(JSContext* cx, HandleObject existing,
+   // web-like contexts (symmetric security relationships, no forced Xrays).  In
+   // this situation, if the two compartments may ever have had transparent CCWs
+   // between them, we want to keep using transparent CCWs.
+-  else if (originSubsumesTarget == targetSubsumesOrigin &&
++  else if (mozilla::StealthNotCallerObject(originSubsumesTarget == targetSubsumesOrigin) &&  // STEALTH-HOOK(automation/hybrid-xrays)
+            !originCompartmentPrivate->wantXrays &&
+-           !targetCompartmentPrivate->wantXrays &&
++           !mozilla::StealthTargetWantsXrays(cx, targetCompartmentPrivate->wantXrays) &&  // STEALTH-HOOK(automation/hybrid-xrays)
+            CompartmentsMayHaveHadTransparentCCWs(originCompartmentPrivate,
+                                                  targetCompartmentPrivate)) {
+     isTransparentWrapperDueToDocumentDomain = true;
+@@ -549,7 +552,7 @@ JSObject* WrapperFactory::Rewrap(JSContext* cx, HandleObject existing,
+     // Xrays are a bidirectional protection, since it affords clarity to the
+     // caller and privacy to the callee.
+     bool sameOriginXrays = originCompartmentPrivate->wantXrays ||
+-                           targetCompartmentPrivate->wantXrays;
++                           mozilla::StealthTargetWantsXrays(cx, targetCompartmentPrivate->wantXrays);  // STEALTH-HOOK(automation/hybrid-xrays)
+     bool wantXrays = !sameOrigin || sameOriginXrays;
+ 
+     XrayType xrayType = wantXrays ? GetXrayType(obj) : NotXray;
+@@ -560,7 +563,7 @@ JSObject* WrapperFactory::Rewrap(JSContext* cx, HandleObject existing,
+                       targetCompartmentPrivate->allowWaivers &&
+                       HasWaiveXrayFlag(obj);
+ 
+-    wrapper = SelectWrapper(securityWrapper, xrayType, waiveXrays, obj);
++    wrapper = mozilla::StealthSelectedWrapper(cx, SelectWrapper(securityWrapper, xrayType, waiveXrays, obj));  // STEALTH-HOOK(automation/hybrid-xrays)
+   }
+ 
+   if (!targetSubsumesOrigin && !isTransparentWrapperDueToDocumentDomain) {
+diff --git a/js/xpconnect/wrappers/XrayWrapper.h b/js/xpconnect/wrappers/XrayWrapper.h
+index 85e9444b295c..b4f64ace4eb7 100644
+--- a/js/xpconnect/wrappers/XrayWrapper.h
++++ b/js/xpconnect/wrappers/XrayWrapper.h
+@@ -382,6 +382,7 @@ class XrayWrapper : public Base {
+   constexpr explicit XrayWrapper(unsigned flags)
+       : Base(flags | WrapperFactory::IS_XRAY_WRAPPER_FLAG,
+              /* aHasPrototype = */ true) {};
++  constexpr XrayWrapper(unsigned flags, bool aHasPrototype);  // STEALTH-HOOK(automation/hybrid-xrays)
+ 
+   /* Standard internal methods. */
+   virtual bool getOwnPropertyDescriptor(
+diff --git a/js/xpconnect/wrappers/moz.build b/js/xpconnect/wrappers/moz.build
+index 016e287185b2..9592bbe9a8f2 100644
+--- a/js/xpconnect/wrappers/moz.build
++++ b/js/xpconnect/wrappers/moz.build
+@@ -18,6 +18,7 @@ UNIFIED_SOURCES += [
+ SOURCES += [
+     "XrayWrapper.cpp",
+ ]
++SOURCES += ["StealthHybridXray.cpp"]  # STEALTH-HOOK(automation/hybrid-xrays)
+ 
+ include("/ipc/chromium/chromium-config.mozbuild")
+ 

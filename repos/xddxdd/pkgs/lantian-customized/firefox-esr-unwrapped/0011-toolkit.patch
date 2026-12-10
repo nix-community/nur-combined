@@ -1,0 +1,2118 @@
+diff --git a/toolkit/actors/SelectParent.sys.mjs b/toolkit/actors/SelectParent.sys.mjs
+index 62ba121232c9..f3186a869e2c 100644
+--- a/toolkit/actors/SelectParent.sys.mjs
++++ b/toolkit/actors/SelectParent.sys.mjs
+@@ -5,6 +5,8 @@
+ import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
+ import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
+ 
++import { StealthSelectIgnoreKeys, StealthSelectWindowsPopup } from "resource://gre/modules/StealthSelectKeys.sys.mjs";  // STEALTH-HOOK(automation/input)
++
+ const lazy = {};
+ 
+ let prefsChanged = false;
+@@ -788,7 +790,7 @@ export var SelectParentHelper = {
+     let menupopup = event.target.closest("menupopup");
+     menupopup.setAttribute(
+       "ignorekeys",
+-      AppConstants.platform == "win" ? "shortcuts" : "false"
++      StealthSelectIgnoreKeys(AppConstants.platform == "win" ? "shortcuts" : "false")  // STEALTH-HOOK(automation/input)
+     );
+   },
+ };
+@@ -825,6 +827,7 @@ export class SelectParent extends JSWindowActorParent {
+     } else if (SelectParentHelper.disableMacNativeMenu()) {
+       popup.toggleAttribute("nonnative", true);
+     }
++    StealthSelectWindowsPopup(popup);  // STEALTH-HOOK(automation/input)
+ 
+     let container =
+       document.getElementById("mainPopupSet") ||
+diff --git a/toolkit/components/geolocation/GeolocationService.cpp b/toolkit/components/geolocation/GeolocationService.cpp
+new file mode 100644
+index 000000000000..3f1da65cb034
+--- /dev/null
++++ b/toolkit/components/geolocation/GeolocationService.cpp
+@@ -0,0 +1,387 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "GeolocationService.h"
++
++#include "mozilla/Services.h"
++#include "mozilla/StaticPrefs_geo.h"
++#include "mozilla/glean/DomGeolocationMetrics.h"
++#include "nsComponentManagerUtils.h"
++#include "nsServiceManagerUtils.h"
++
++#ifdef MOZ_WIDGET_ANDROID
++#  include "AndroidLocationProvider.h"
++#endif
++
++#ifdef MOZ_ENABLE_DBUS
++#  include "GeoclueLocationProvider.h"
++#  include "PortalLocationProvider.h"
++#  include "mozilla/WidgetUtilsGtk.h"
++#endif
++
++#ifdef MOZ_WIDGET_COCOA
++#  include "CoreLocationLocationProvider.h"
++#endif
++
++#ifdef XP_WIN
++#  include "WindowsLocationProvider.h"
++#endif
++
++// XXX(krosylight): We should stop directly involving child process and
++// Geolocation API here. See also bug 2037074.
++#include "mozilla/dom/ContentChild.h"
++#include "mozilla/dom/Geolocation.h"
++#include "mozilla/dom/GeolocationPositionErrorBinding.h"
++
++#include "mozilla/StealthGeolocation.h"  // STEALTH-HOOK(fingerprint/geolocation/no-host-provider)
++
++using namespace mozilla;
++using namespace mozilla::dom;
++
++mozilla::LazyLogModule gGeolocationLog("Geolocation");
++
++////////////////////////////////////////////////////
++// GeolocationService
++////////////////////////////////////////////////////
++NS_INTERFACE_MAP_BEGIN(GeolocationService)
++  NS_INTERFACE_MAP_ENTRY_AMBIGUOUS(nsISupports, nsIGeolocationUpdate)
++  NS_INTERFACE_MAP_ENTRY(nsIGeolocationService)
++  NS_INTERFACE_MAP_ENTRY(nsIGeolocationUpdate)
++  NS_INTERFACE_MAP_ENTRY(nsIObserver)
++NS_INTERFACE_MAP_END
++
++NS_IMPL_ADDREF(GeolocationService)
++NS_IMPL_RELEASE(GeolocationService)
++
++nsresult GeolocationService::Init(bool aIsOverride) {
++  if (!StaticPrefs::geo_enabled()) {
++    return NS_ERROR_FAILURE;
++  }
++
++  mIsOverride = aIsOverride;
++  if (mIsOverride) {
++    // Positions come from SetGeolocationServiceOverride, so there is no
++    // platform provider to set up.
++    return NS_OK;
++  }
++
++  if (XRE_IsContentProcess()) {
++    return NS_OK;
++  }
++
++  // geolocation service can be enabled -> now register observer
++  nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
++  if (!obs) {
++    return NS_ERROR_FAILURE;
++  }
++
++  obs->AddObserver(this, "xpcom-shutdown", false);
++  if (StealthSelectGeolocationProvider(mProvider)) return NS_OK;  // STEALTH-HOOK(fingerprint/geolocation/no-host-provider)
++
++#ifdef MOZ_WIDGET_ANDROID
++  mProvider = new AndroidLocationProvider();
++#endif
++
++#ifdef MOZ_WIDGET_GTK
++#  ifdef MOZ_ENABLE_DBUS
++  if (!mProvider && widget::ShouldUsePortal(widget::PortalKind::Location)) {
++    mProvider = new PortalLocationProvider();
++    MOZ_LOG(gGeolocationLog, LogLevel::Debug,
++            ("Selected PortalLocationProvider"));
++    glean::geolocation::linux_provider
++        .EnumGet(glean::geolocation::LinuxProviderLabel::ePortal)
++        .Set(true);
++  }
++
++  if (!mProvider && StaticPrefs::geo_provider_use_geoclue()) {
++    nsCOMPtr<nsIGeolocationProvider> gcProvider = new GeoclueLocationProvider();
++    MOZ_LOG(gGeolocationLog, LogLevel::Debug,
++            ("Checking GeoclueLocationProvider"));
++    // The Startup() method will only succeed if Geoclue is available on D-Bus
++    if (NS_SUCCEEDED(gcProvider->Startup())) {
++      gcProvider->Shutdown();
++      mProvider = std::move(gcProvider);
++      MOZ_LOG(gGeolocationLog, LogLevel::Debug,
++              ("Selected GeoclueLocationProvider"));
++      glean::geolocation::linux_provider
++          .EnumGet(glean::geolocation::LinuxProviderLabel::eGeoclue)
++          .Set(true);
++    }
++  }
++#  endif
++#endif
++
++#ifdef MOZ_WIDGET_COCOA
++  if (Preferences::GetBool("geo.provider.use_corelocation", true)) {
++    mProvider = new CoreLocationLocationProvider();
++  }
++#endif
++
++#ifdef XP_WIN
++  if (Preferences::GetBool("geo.provider.ms-windows-location", false)) {
++    mProvider = new WindowsLocationProvider();
++  }
++#endif
++
++  if (Preferences::GetBool("geo.provider.use_mls", false)) {
++    mProvider = do_CreateInstance("@mozilla.org/geolocation/mls-provider;1");
++  }
++
++  // Override platform-specific providers with the default (network)
++  // provider while testing. Our tests are currently not meant to exercise
++  // the provider, and some tests rely on the network provider being used.
++  // "geo.provider.testing" is always set for all plain and browser chrome
++  // mochitests, and also for xpcshell tests.
++  if (!mProvider || Preferences::GetBool("geo.provider.testing", false)) {
++    nsCOMPtr<nsIGeolocationProvider> geoTestProvider =
++        do_GetService(NS_GEOLOCATION_PROVIDER_CONTRACTID);
++
++    if (geoTestProvider) {
++      mProvider = std::move(geoTestProvider);
++    }
++  }
++
++  return NS_OK;
++}
++
++GeolocationService::~GeolocationService() = default;
++
++NS_IMETHODIMP
++GeolocationService::Observe(nsISupports* aSubject, const char* aTopic,
++                            const char16_t* aData) {
++  if (!strcmp("xpcom-shutdown", aTopic)) {
++    nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
++    if (obs) {
++      obs->RemoveObserver(this, "xpcom-shutdown");
++    }
++
++    for (uint32_t i = 0; i < mGeolocators.Length(); i++) {
++      mGeolocators[i]->Shutdown();
++    }
++    StopDevice();
++
++    return NS_OK;
++  }
++
++  if (!strcmp("timer-callback", aTopic)) {
++    // decide if we can close down the service.
++    for (uint32_t i = 0; i < mGeolocators.Length(); i++)
++      if (mGeolocators[i]->HasActiveCallbacks()) {
++        SetDisconnectTimer();
++        return NS_OK;
++      }
++
++    // okay to close up.
++    StopDevice();
++    Update(nullptr);
++    return NS_OK;
++  }
++
++  return NS_ERROR_FAILURE;
++}
++
++NS_IMETHODIMP
++GeolocationService::Update(nsIDOMGeoPosition* aSomewhere) {
++  if (aSomewhere) {
++    mStarting.reset();
++    SetCachedPosition(aSomewhere);
++  }
++
++  for (uint32_t i = 0; i < mGeolocators.Length(); i++) {
++    mGeolocators[i]->Update(aSomewhere);
++  }
++
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++GeolocationService::NotifyError(uint16_t aErrorCode) {
++  MOZ_LOG(gGeolocationLog, LogLevel::Debug,
++          ("GeolocationService::NotifyError with error code: %u", aErrorCode));
++  // nsTArray doesn't have a constructors that takes a different-type TArray.
++  nsTArray<RefPtr<Geolocation>> geolocators;
++  geolocators.AppendElements(mGeolocators);
++  for (uint32_t i = 0; i < geolocators.Length(); i++) {
++    // MOZ_KnownLive because the stack array above keeps it alive.
++    MOZ_KnownLive(geolocators[i])->NotifyError(aErrorCode);
++  }
++  return NS_OK;
++}
++
++void GeolocationService::SetCachedPosition(nsIDOMGeoPosition* aPosition) {
++  mLastPosition.position = aPosition;
++  mLastPosition.isHighAccuracy = mHigherAccuracy;
++}
++
++CachedPositionAndAccuracy GeolocationService::GetCachedPosition() {
++  return mLastPosition;
++}
++
++nsresult GeolocationService::StartDevice() {
++  if (!StaticPrefs::geo_enabled()) {
++    return NS_ERROR_NOT_AVAILABLE;
++  }
++
++  if (mIsOverride) {
++    return NS_OK;
++  }
++
++  // We do not want to keep the geolocation devices online
++  // indefinitely.
++  // Close them down after a reasonable period of inactivity.
++  SetDisconnectTimer();
++
++  if (XRE_IsContentProcess()) {
++    bool highAccuracyRequested = HighAccuracyRequested();
++    if (mStarting.isSome() && *mStarting == highAccuracyRequested) {
++      // Already being started
++      return NS_OK;
++    }
++    mStarting = Some(highAccuracyRequested);
++    ContentChild* cpc = ContentChild::GetSingleton();
++    if (!cpc->SendAddGeolocationListener(highAccuracyRequested)) {
++      return NS_ERROR_NOT_AVAILABLE;
++    }
++    return NS_OK;
++  }
++
++  // Start them up!
++  nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
++  if (!obs) {
++    return NS_ERROR_FAILURE;
++  }
++
++  if (!mProvider) {
++    return NS_ERROR_FAILURE;
++  }
++
++  nsresult rv;
++
++  if (NS_FAILED(rv = mProvider->Startup()) ||
++      NS_FAILED(rv = mProvider->Watch(this))) {
++    NotifyError(GeolocationPositionError_Binding::POSITION_UNAVAILABLE);
++    return rv;
++  }
++
++  obs->NotifyObservers(mProvider, "geolocation-device-events", u"starting");
++
++  return NS_OK;
++}
++
++void GeolocationService::SetDisconnectTimer() {
++  if (!mDisconnectTimer) {
++    mDisconnectTimer = NS_NewTimer();
++  } else {
++    mDisconnectTimer->Cancel();
++  }
++
++  mDisconnectTimer->Init(this, StaticPrefs::geo_timeout(),
++                         nsITimer::TYPE_ONE_SHOT);
++}
++
++bool GeolocationService::HighAccuracyRequested() {
++  for (uint32_t i = 0; i < mGeolocators.Length(); i++) {
++    if (mGeolocators[i]->HighAccuracyRequested()) {
++      return true;
++    }
++  }
++
++  return false;
++}
++
++void GeolocationService::UpdateAccuracy(bool aForceHigh) {
++  if (mIsOverride) {
++    return;
++  }
++
++  bool highRequired = aForceHigh || HighAccuracyRequested();
++
++  if (XRE_IsContentProcess()) {
++    ContentChild* cpc = ContentChild::GetSingleton();
++    if (cpc->IsAlive()) {
++      cpc->SendSetGeolocationHigherAccuracy(highRequired);
++    }
++
++    return;
++  }
++
++  mProvider->SetHighAccuracy(!mHigherAccuracy && highRequired);
++  mHigherAccuracy = highRequired;
++}
++
++NS_IMETHODIMP GeolocationService::StopDevice() {
++  if (mDisconnectTimer) {
++    mDisconnectTimer->Cancel();
++    mDisconnectTimer = nullptr;
++  }
++
++  if (XRE_IsContentProcess()) {
++    mStarting.reset();
++    ContentChild* cpc = ContentChild::GetSingleton();
++    cpc->SendRemoveGeolocationListener();
++
++    return NS_OK;  // bail early
++  }
++
++  nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
++  if (!obs) {
++    return NS_OK;
++  }
++
++  if (!mProvider) {
++    return NS_OK;
++  }
++
++  mHigherAccuracy = false;
++
++  mProvider->Shutdown();
++  obs->NotifyObservers(mProvider, "geolocation-device-events", u"shutdown");
++
++  return NS_OK;
++}
++
++StaticRefPtr<GeolocationService> GeolocationService::sService;
++
++already_AddRefed<GeolocationService> GeolocationService::GetGeolocationService(
++    mozilla::dom::BrowsingContext* aBrowsingContext) {
++  RefPtr<GeolocationService> result;
++  if (aBrowsingContext) {
++    result = aBrowsingContext->GetGeolocationServiceOverride();
++
++    if (result) {
++      return result.forget();
++    }
++  }
++  if (GeolocationService::sService) {
++    result = GeolocationService::sService;
++
++    return result.forget();
++  }
++
++  result = new GeolocationService();
++  if (NS_FAILED(result->Init())) {
++    return nullptr;
++  }
++
++  ClearOnShutdown(&GeolocationService::sService);
++  GeolocationService::sService = result;
++  return result.forget();
++}
++
++void GeolocationService::AddLocator(Geolocation* aLocator) {
++  mGeolocators.AppendElement(aLocator);
++}
++
++void GeolocationService::RemoveLocator(Geolocation* aLocator) {
++  mGeolocators.RemoveElement(aLocator);
++}
++
++void GeolocationService::MoveLocators(GeolocationService* aService) {
++  for (Geolocation* loc : mGeolocators) {
++    aService->AddLocator(loc);
++    loc->SetService(aService);
++  }
++
++  mGeolocators.Clear();
++}
+diff --git a/toolkit/components/geolocation/StealthGeolocation.cpp b/toolkit/components/geolocation/StealthGeolocation.cpp
+new file mode 100644
+index 000000000000..bd9150979ae1
+--- /dev/null
++++ b/toolkit/components/geolocation/StealthGeolocation.cpp
+@@ -0,0 +1,29 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "mozilla/StealthGeolocation.h"
++
++#include "mozilla/dom/PermissionsBinding.h"
++#include "nsServiceManagerUtils.h"
++
++namespace mozilla {
++
++const char* StealthGeolocationProviderContract() {
++  return "@mozilla.org/geolocation/provider;1";
++}
++
++bool StealthSelectGeolocationProvider(
++    nsCOMPtr<nsIGeolocationProvider>& aProvider) {
++  aProvider = do_GetService(StealthGeolocationProviderContract());
++  return true;
++}
++
++bool StealthSystemLocationDeclaredOn() { return true; }
++
++bool StealthSkipsPermissionMonitor(dom::PermissionName aName) {
++  return aName == dom::PermissionName::Geolocation &&
++         StealthSystemLocationDeclaredOn();
++}
++
++}  // namespace mozilla
+diff --git a/toolkit/components/geolocation/StealthGeolocation.h b/toolkit/components/geolocation/StealthGeolocation.h
+new file mode 100644
+index 000000000000..2418c882769c
+--- /dev/null
++++ b/toolkit/components/geolocation/StealthGeolocation.h
+@@ -0,0 +1,64 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef mozilla_StealthGeolocation_h
++#define mozilla_StealthGeolocation_h
++
++#include <stdint.h>
++
++#include "nsCOMPtr.h"
++#include "nsIGeolocationProvider.h"
++
++namespace mozilla {
++
++namespace dom {
++enum class PermissionName : uint8_t;
++}  // namespace dom
++
++/**
++ * The position a page reads comes only from the core's declaration (the
++ * geolocation override of Browser.setGeolocationOverride). The engine never
++ * asks the host for a location, so no provider that reads the host is ever
++ * created. The Windows provider's files no longer exist (it started the
++ * WINDOWS_UTILS utility process and loaded the WinRT geolocation modules), so on
++ * Windows there is nothing to select away; this hook only keeps Portal, GeoClue,
++ * CoreLocation and Android out, and the MLS provider that a pref could ask for.
++ *
++ * StealthGeolocationProviderContract is the contract of the provider every
++ * process uses: the network provider (NetworkGeolocationProvider.sys.mjs).
++ * With no network URL declared and no Wi-Fi scan it asks nobody and answers
++ * POSITION_UNAVAILABLE.
++ */
++const char* StealthGeolocationProviderContract();
++
++/**
++ * GeolocationService::Init(), after the shutdown observer and before Mozilla
++ * picks a provider: aProvider becomes the provider of the contract above and
++ * the answer is true (Init() is done). Pure of prefs: no pref brings a host
++ * provider back.
++ */
++bool StealthSelectGeolocationProvider(
++    nsCOMPtr<nsIGeolocationProvider>& aProvider);
++
++/**
++ * The persona is a Windows machine whose system location is declared ON. The OS
++ * privacy switch is read nowhere: GetGeolocationPermissionBehavior
++ * (GeolocationSystemWin.cpp) answers "no prompt, permitted" from this
++ * declaration instead of asking AppCapability("location") (which loads
++ * capabilityaccessmanagerclient.dll and, with the switch off on the host,
++ * cancelled the request with PERMISSION_DENIED).
++ */
++bool StealthSystemLocationDeclaredOn();
++
++/**
++ * First statement of the parent-side monitor entry of PermissionObserver: true
++ * for the geolocation permission, whose OS state is the declared switch above
++ * and never changes, so no OS monitor is started for it (the early return is the
++ * caller's). Every other permission keeps its monitor.
++ */
++bool StealthSkipsPermissionMonitor(dom::PermissionName aName);
++
++}  // namespace mozilla
++
++#endif  // mozilla_StealthGeolocation_h
+diff --git a/toolkit/components/geolocation/moz.build b/toolkit/components/geolocation/moz.build
+new file mode 100644
+index 000000000000..27d28196cdb9
+--- /dev/null
++++ b/toolkit/components/geolocation/moz.build
+@@ -0,0 +1,45 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++with Files("**"):
++    BUG_COMPONENT = ("Toolkit", "Geolocation Provider")
++
++EXPORTS.mozilla += [
++    "GeolocationService.h",
++]
++EXPORTS.mozilla += ["StealthGeolocation.h"]  # STEALTH-HOOK(fingerprint/geolocation/no-host-provider)
++
++UNIFIED_SOURCES += [
++    "GeolocationService.cpp",
++]
++UNIFIED_SOURCES += ["StealthGeolocation.cpp"]  # STEALTH-HOOK(fingerprint/geolocation/no-host-provider)
++
++XPCOM_MANIFESTS += [
++    "components.conf",
++]
++XPIDL_SOURCES += ["nsIGeolocationService.idl"]
++XPIDL_MODULE = "toolkit_geolocation"
++
++TEST_DIRS += ["test/gtest"]  # STEALTH-HOOK(fingerprint/geolocation/no-host-provider)
++
++include("/ipc/chromium/chromium-config.mozbuild")
++
++FINAL_LIBRARY = "xul"
++
++if CONFIG["MOZ_WIDGET_TOOLKIT"] == "android":
++    LOCAL_INCLUDES += [
++        "/dom/system/android",
++    ]
++elif CONFIG["MOZ_WIDGET_TOOLKIT"] == "cocoa":
++    LOCAL_INCLUDES += [
++        "/dom/system/mac",
++    ]
++elif CONFIG["MOZ_WIDGET_TOOLKIT"] == "windows":
++    LOCAL_INCLUDES += [
++        "/dom/system/windows/location",
++    ]
++elif CONFIG["MOZ_WIDGET_TOOLKIT"] == "gtk":
++    if CONFIG["MOZ_ENABLE_DBUS"]:
++        LOCAL_INCLUDES += ["/dom/system/linux"]
++        CXXFLAGS += CONFIG["MOZ_GTK3_CFLAGS"]
+diff --git a/toolkit/components/geolocation/test/gtest/TestStealthGeolocation.cpp b/toolkit/components/geolocation/test/gtest/TestStealthGeolocation.cpp
+new file mode 100644
+index 000000000000..2ae42fccaced
+--- /dev/null
++++ b/toolkit/components/geolocation/test/gtest/TestStealthGeolocation.cpp
+@@ -0,0 +1,43 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// STEALTH-HOOK(fingerprint/geolocation/no-host-provider)
++//
++// The position a page reads is the core's declaration, never the host's. The
++// suite is StealthDeclaredNetwork, which the candidate's gtest filter runs.
++
++#include "gtest/gtest.h"
++
++#include <string.h>
++
++#include "mozilla/StealthGeolocation.h"
++#include "mozilla/dom/PermissionsBinding.h"
++#include "nsIGeolocationProvider.h"
++
++TEST(StealthDeclaredNetwork, GeolocationProviderIsTheNetworkProviderOnEveryOS)
++{
++  // The same contract on Windows, Linux and macOS: the network provider, which
++  // with no URL and no Wi-Fi scan reads nobody. Not Portal, GeoClue or CoreLocation,
++  // whose construction or start reads the host (Windows has no host provider left).
++  EXPECT_STREQ(mozilla::StealthGeolocationProviderContract(),
++               NS_GEOLOCATION_PROVIDER_CONTRACTID);
++  EXPECT_STREQ(mozilla::StealthGeolocationProviderContract(),
++               "@mozilla.org/geolocation/provider;1");
++}
++
++TEST(StealthDeclaredNetwork, TheSystemLocationSwitchIsDeclaredOn)
++{
++  // On, whatever the machine says: the answer does not come from the OS.
++  EXPECT_TRUE(mozilla::StealthSystemLocationDeclaredOn());
++}
++
++TEST(StealthDeclaredNetwork, OnlyTheGeolocationPermissionSkipsItsOsMonitor)
++{
++  // The declared switch never changes, so its monitor is skipped; every other
++  // permission keeps the monitor Mozilla starts for it (negative control).
++  EXPECT_TRUE(mozilla::StealthSkipsPermissionMonitor(
++      mozilla::dom::PermissionName::Geolocation));
++  EXPECT_FALSE(mozilla::StealthSkipsPermissionMonitor(
++      mozilla::dom::PermissionName::Notifications));
++}
+diff --git a/toolkit/components/geolocation/test/gtest/moz.build b/toolkit/components/geolocation/test/gtest/moz.build
+new file mode 100644
+index 000000000000..55d328122101
+--- /dev/null
++++ b/toolkit/components/geolocation/test/gtest/moz.build
+@@ -0,0 +1,9 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++UNIFIED_SOURCES += ["TestStealthGeolocation.cpp"]
++
++include("/ipc/chromium/chromium-config.mozbuild")
++
++FINAL_LIBRARY = "xul-gtest"
+diff --git a/toolkit/components/telemetry/app/StealthPingsender.sys.mjs b/toolkit/components/telemetry/app/StealthPingsender.sys.mjs
+new file mode 100644
+index 000000000000..ed85afbec529
+--- /dev/null
++++ b/toolkit/components/telemetry/app/StealthPingsender.sys.mjs
+@@ -0,0 +1,183 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/*
++ * The road of the pingsender background task (B266): what TelemetrySend.sys.mjs
++ * and BackgroundTask_pingsender.sys.mjs share. TelemetrySend only calls the
++ * functions below from one-line hooks. The module of the background task hooks
++ * in through `useCallbacksFrom`.
++ */
++
++import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
++
++/**
++ * The environment variable that carries the session's road to the pingsender
++ * background task, as JSON: `{proxy, prefs}`. Written by `runPingSender` for
++ * the one child it starts, read by BackgroundTask_pingsender.sys.mjs (B266).
++ */
++export const PINGSENDER_ROUTE_ENV = "STEALTHFOX_PINGSENDER_ROUTE";
++
++/**
++ * @param {object} request the ServiceRequest of sendStandalonePing, after
++ *   `open()` and before it is sent.
++ * @param {nsIInterfaceRequestor} [callbacks] handed to the channel before the
++ *   request goes out. The pingsender background task passes the answer to an
++ *   HTTP proxy's 407 here: a background request gets no prompt of its own, and
++ *   XMLHttpRequest asks the channel's earlier callbacks first.
++ */
++export function attachCallbacks(request, callbacks) {
++  if (callbacks) {
++    request.channel.notificationCallbacks = callbacks;
++  }
++}
++
++// What answers "which callbacks for this host": set by the background task
++// once it has taken the session's road (StealthPingsenderRoute.takeSessionRoute),
++// never set in the browser process, where a ping carries no callbacks.
++let callbacksFrom = null;
++
++/**
++ * @param {function(string): (nsIInterfaceRequestor|null)} fn the callbacks for
++ *   a ping sent to a host, or null when it takes the default road.
++ */
++export function useCallbacksFrom(fn) {
++  callbacksFrom = fn;
++}
++
++/**
++ * Called in sendStandalonePing right after `request.open(...)`: the channel
++ * exists only after `open()`, and XMLHttpRequest takes the channel's callbacks
++ * when it sends, so the callbacks of the session's road must be set between
++ * the two. They are those of the endpoint's host, as the pingsender background
++ * task's road answers for it; where no road was taken (the browser itself)
++ * nothing is attached.
++ *
++ * @param {object} request the ServiceRequest, after `open()`.
++ * @param {string} endpoint the URL the ping is sent to.
++ */
++export function attachRoute(request, endpoint) {
++  if (callbacksFrom) {
++    attachCallbacks(request, callbacksFrom(new URL(endpoint).hostname));
++  }
++}
++
++/**
++ * Which program the pings go to, and its arguments.
++ *
++ * ⛔ ALWAYS `firefox[.exe] --backgroundtask pingsender URL path ...`, NEVER
++ * `pingsender[.exe]` (B266). The separate executable took its road from
++ * the HOST - WinINet's system proxy settings on Windows, libcurl's
++ * environment on Linux - so a session behind a proxy sent its shutdown
++ * pings from the machine's own address: measured on Windows and Linux,
++ * with a SOCKS5 proxy, an HTTP one and none. WinINet cannot express a
++ * SOCKS5 proxy or SOCKS credentials at all. The background task is this
++ * engine, with necko, and leaves by the road `sessionRoute()` hands it
++ * below.
++ *
++ * Called by StealthRoutedProcess when it starts the child: Mozilla's own choice
++ * in runPingSender (pingsender[.exe], or the background task when a Nimbus
++ * variable says so) stays as Mozilla wrote it and is never started.
++ *
++ * `params` is a fresh array on every call: the ping urls and paths follow it.
++ *
++ * @returns {{exeName: string, params: string[]}}
++ */
++export function invocation() {
++  const exeName =
++    AppConstants.MOZ_APP_NAME +
++    (AppConstants.platform === "win" ? ".exe" : "");
++  return { exeName, params: ["--backgroundtask", "pingsender"] };
++}
++
++/**
++ * The process of runPingSender, as its `runAsync` call meets it: the call is
++ * Mozilla's, `StealthRoutedProcess(process).runAsync(params, params.length,
++ * observer)`. The process Mozilla built (its own program, never started) is
++ * left as it is: the child is `invocation()`, `firefox[.exe] --backgroundtask
++ * pingsender` followed by Mozilla's parameters (the ping urls and paths), built
++ * here, and it starts with the session's road in its environment. nsIProcess
++ * can be initialised once, so the child is a process of its own.
++ *
++ * The road goes through the environment: not the command line, which any
++ * process on the machine can list, and not a file that could outlive the
++ * session with a proxy password in it. Only this child inherits it,
++ * because `runAsync` starts the process on this thread before returning.
++ *
++ * @param {nsIProcess} process the process Mozilla built (init, startHidden, noShell done)
++ * @returns {{runAsync: function(string[], number, nsIObserver): void}} the
++ *   same call as nsIProcess.runAsync(args, count, observer)
++ */
++export function StealthRoutedProcess(process) {
++  return {
++    runAsync(params, count, observer) {
++      const route = sessionRoute();
++      if (!route) {
++        // The session's proxy is undecided: the ping would leave DIRECT. The
++        // ping stays on disk for a later session; nothing is started.
++        if (observer) {
++          observer.observe(process, "process-failed", null);
++        }
++        return;
++      }
++      const { exeName, params: own } = invocation();
++      const exe = Services.dirsvc.get("GreBinD", Ci.nsIFile);
++      exe.append(exeName);
++      const child = Cc["@mozilla.org/process/util;1"].createInstance(
++        Ci.nsIProcess
++      );
++      child.init(exe);
++      child.startHidden = true;
++      child.noShell = true;
++      // When Mozilla's own choice is already the background task (the pref
++      // toolkit.telemetry.shutdownPingSender.backgroundtask.enabled or the Nimbus
++      // variable pingsender.backgroundTaskEnabled), its parameters start with
++      // the pair `--backgroundtask pingsender`: it is ours once, not twice.
++      const own2 = own.length;
++      const rest = own.every((p, i) => params[i] === p)
++        ? params.slice(own2)
++        : params;
++      const args = [...own, ...rest];
++      Services.env.set(PINGSENDER_ROUTE_ENV, JSON.stringify(route));
++      try {
++        child.runAsync(args, args.length, observer);
++      } finally {
++        Services.env.set(PINGSENDER_ROUTE_ENV, "");
++      }
++    },
++  };
++}
++
++/**
++ * The road this session's requests leave by, as the pingsender background
++ * task needs it (B266):
++ *
++ * - `proxy`: the proxy record that governs a request with no page - the
++ *   browser's own telemetry is one - bypass list included, or null. Juggler
++ *   holds it (`Browser.setBrowserProxy`, `BrowserContext.setProxy`); when this
++ *   browser is not driven by Juggler there is none, and the record is null.
++ * - `prefs`: this profile's prefs.js, so the task reads the network prefs the
++ *   session was declared with (`network.proxy.*`, `network.trr.*`) rather
++ *   than the defaults of its own empty profile. Saved at profile-before-change,
++ *   before the shutdown pings are flushed.
++ *
++ * Returns null when a Juggler session has not decided its proxy yet (no
++ * command has said "this proxy" or "none"): a null record would mean DIRECT.
++ */
++function sessionRoute() {
++  let proxy = null;
++  if (Cu.isESModuleLoaded("resource://gre/modules/juggler/TargetRegistry.js")) {
++    const { TargetRegistry } = ChromeUtils.importESModule(
++      "resource://gre/modules/juggler/TargetRegistry.js"
++    );
++    // userContextId 0: the context of a request with the system principal.
++    const road = TargetRegistry.roadOfSession(0);
++    if (!road.decided) {
++      return null;
++    }
++    proxy = road.proxy;
++  }
++  const prefs = Services.dirsvc.get("ProfD", Ci.nsIFile);
++  prefs.append("prefs.js");
++  return { proxy, prefs: prefs.path };
++}
+diff --git a/toolkit/components/telemetry/app/TelemetrySend.sys.mjs b/toolkit/components/telemetry/app/TelemetrySend.sys.mjs
+index 81dd0bd7c2a1..08206159bc77 100644
+--- a/toolkit/components/telemetry/app/TelemetrySend.sys.mjs
++++ b/toolkit/components/telemetry/app/TelemetrySend.sys.mjs
+@@ -18,6 +18,9 @@ import { ServiceRequest } from "resource://gre/modules/ServiceRequest.sys.mjs";
+ import { TelemetryUtils } from "resource://gre/modules/TelemetryUtils.sys.mjs";
+ import { clearTimeout, setTimeout } from "resource://gre/modules/Timer.sys.mjs";
+ 
++import * as StealthPingsender from "resource://gre/modules/StealthPingsender.sys.mjs"; // STEALTH-HOOK(stillborn/telemetry)
++import { StealthRoutedProcess } from "resource://gre/modules/StealthPingsender.sys.mjs"; // STEALTH-HOOK(stillborn/telemetry)
++
+ const lazy = {};
+ 
+ ChromeUtils.defineESModuleGetters(lazy, {
+@@ -208,6 +211,7 @@ export function sendStandalonePing(endpoint, payload, extraHeaders = {}) {
+     request.timeout = STANDALONE_PING_TIMEOUT;
+ 
+     request.open("POST", endpoint, true);
++    StealthPingsender.attachRoute(request, endpoint); // STEALTH-HOOK(stillborn/telemetry)
+     request.overrideMimeType("text/plain");
+     request.setRequestHeader("Content-Type", "application/json; charset=UTF-8");
+     request.setRequestHeader("Content-Encoding", "gzip");
+@@ -1732,6 +1736,6 @@ export var TelemetrySendImpl = {
+     process.init(exe);
+     process.startHidden = true;
+     process.noShell = true;
+-    process.runAsync(params, params.length, observer);
++    StealthRoutedProcess(process).runAsync(params, params.length, observer); // STEALTH-HOOK(stillborn/telemetry)
+   },
+ };
+diff --git a/toolkit/components/telemetry/moz.build b/toolkit/components/telemetry/moz.build
+index 91ae53839b69..06535dea6c74 100644
+--- a/toolkit/components/telemetry/moz.build
++++ b/toolkit/components/telemetry/moz.build
+@@ -113,10 +113,12 @@ EXTRA_JS_MODULES += [
+     "pings/UpdatePing.sys.mjs",
+     "TelemetryStartup.sys.mjs",
+ ]
++EXTRA_JS_MODULES += ["app/StealthPingsender.sys.mjs"]  # STEALTH-HOOK(stillborn/telemetry)
+ 
+ EXTRA_JS_MODULES.backgroundtasks += [
+     "pings/BackgroundTask_pingsender.sys.mjs",
+ ]
++EXTRA_JS_MODULES.backgroundtasks += ["pings/StealthPingsenderRoute.sys.mjs"]  # STEALTH-HOOK(stillborn/telemetry)
+ 
+ if CONFIG["OS_ARCH"] == "WINNT":
+     EXTRA_JS_MODULES += [
+diff --git a/toolkit/components/telemetry/pings/BackgroundTask_pingsender.sys.mjs b/toolkit/components/telemetry/pings/BackgroundTask_pingsender.sys.mjs
+index 89915ba3c31d..2327254b7972 100644
+--- a/toolkit/components/telemetry/pings/BackgroundTask_pingsender.sys.mjs
++++ b/toolkit/components/telemetry/pings/BackgroundTask_pingsender.sys.mjs
+@@ -4,7 +4,10 @@
+ 
+ import { sendStandalonePing } from "resource://gre/modules/TelemetrySend.sys.mjs";
+ 
++import * as StealthRoute from "resource://gre/modules/backgroundtasks/StealthPingsenderRoute.sys.mjs"; // STEALTH-HOOK(stillborn/telemetry)
++
+ export async function runBackgroundTask(commandLine) {
++  StealthRoute.takeSessionRoute(); // STEALTH-HOOK(stillborn/telemetry)
+   let sends = [];
+   for (let i = 0; i < commandLine.length; i += 2) {
+     sends.push(
+diff --git a/toolkit/components/telemetry/pings/StealthPingsenderRoute.sys.mjs b/toolkit/components/telemetry/pings/StealthPingsenderRoute.sys.mjs
+new file mode 100644
+index 000000000000..d7c5fab34714
+--- /dev/null
++++ b/toolkit/components/telemetry/pings/StealthPingsenderRoute.sys.mjs
+@@ -0,0 +1,81 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++import {
++  PINGSENDER_ROUTE_ENV,
++  useCallbacksFrom,
++} from "resource://gre/modules/StealthPingsender.sys.mjs";
++
++const { newProxyInfoFor, proxyAuthCallbacks, proxyForHost } =
++  ChromeUtils.importESModule("resource://gre/modules/juggler/SessionRoute.js");
++
++// The proxy record taken by takeSessionRoute(), read by pingAuthFor(). One
++// task process takes the road exactly once (the environment variable is
++// emptied on the first call, so a second call throws), so this is set at most
++// once. Null means the default road.
++let sessionProxy = null;
++
++/**
++ * Take the road of the session that started this task, and return its proxy
++ * record (or null for the default road).
++ *
++ * The browser hands it over in `PINGSENDER_ROUTE_ENV` (StealthPingsender.sys.mjs):
++ * its prefs.js, read here so this empty profile carries the session's network
++ * prefs, and the proxy record that governed the session's own requests, which
++ * a channel filter applies here with the very functions the browser's filter
++ * uses (SessionRoute.js). B266.
++ *
++ * ⛔ IT REFUSES WHEN THE ROAD IS MISSING, it does not fall back. Without it the
++ * ping would leave by this profile's defaults, which is the host's road: the
++ * exact leak this task replaced `pingsender[.exe]` to close.
++ */
++export function takeSessionRoute() {
++  const raw = Services.env.get(PINGSENDER_ROUTE_ENV);
++  if (!raw) {
++    throw new Error(
++      `pingsender: ${PINGSENDER_ROUTE_ENV} is not set, so the session's road is unknown; not sending`
++    );
++  }
++  // Read once, then out of the environment: the processes this task starts
++  // (a socket process, a content process) have no use for a proxy password.
++  Services.env.set(PINGSENDER_ROUTE_ENV, "");
++  const { proxy, prefs } = JSON.parse(raw);
++
++  const prefsFile = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
++  prefsFile.initWithPath(prefs);
++  Services.prefs.readUserPrefsFromFile(prefsFile);
++
++  Cc["@mozilla.org/network/protocol-proxy-service;1"]
++    .getService(Ci.nsIProtocolProxyService)
++    .registerChannelFilter(
++      {
++        QueryInterface: ChromeUtils.generateQI([
++          Ci.nsIProtocolProxyChannelFilter,
++        ]),
++        applyFilter(channel, defaultProxyInfo, callback) {
++          const record = proxyForHost(proxy, channel.URI.host);
++          callback.onProxyFilterResult(
++            record ? newProxyInfoFor(record) : defaultProxyInfo
++          );
++        },
++      },
++      0
++    );
++  sessionProxy = proxy;
++  // From here a ping of this task carries the callbacks of its host's road:
++  // sendStandalonePing asks for them (attachRoute) between open() and send.
++  useCallbacksFrom(pingAuthFor);
++  return proxy;
++}
++
++/**
++ * The notification callbacks that answer an HTTP proxy's 407 for a ping sent
++ * to `hostname`, or null when the ping takes the default road (no proxy, or
++ * the host matches the record's bypass list). What sendStandalonePing attaches
++ * to the channel of a ping (StealthPingsender.attachRoute).
++ */
++export function pingAuthFor(hostname) {
++  const record = proxyForHost(sessionProxy, hostname);
++  return record ? proxyAuthCallbacks(record) : null;
++}
+diff --git a/toolkit/components/url-classifier/SafeBrowsing.sys.mjs b/toolkit/components/url-classifier/SafeBrowsing.sys.mjs
+index fd8285620dd9..2ed2ec309e15 100644
+--- a/toolkit/components/url-classifier/SafeBrowsing.sys.mjs
++++ b/toolkit/components/url-classifier/SafeBrowsing.sys.mjs
+@@ -2,6 +2,8 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++import { StealthObserveApiKey } from "resource://gre/modules/StealthApiKeys.sys.mjs";  // STEALTH-HOOK(stillborn/api-keys)
++
+ const PREF_DEBUG_ENABLED = "browser.safebrowsing.debug";
+ let loggingEnabled = false;
+ 
+@@ -360,6 +362,7 @@ export var SafeBrowsing = {
+     Services.prefs.addObserver("browser.safebrowsing", this);
+     Services.prefs.addObserver("privacy.trackingprotection", this);
+     Services.prefs.addObserver("urlclassifier", this);
++    StealthObserveApiKey(this);  // STEALTH-HOOK(stillborn/api-keys)
+ 
+     this.readPrefs();
+ 
+diff --git a/toolkit/components/urlformatter/StealthApiKeys.sys.mjs b/toolkit/components/urlformatter/StealthApiKeys.sys.mjs
+new file mode 100644
+index 000000000000..47a5eb418452
+--- /dev/null
++++ b/toolkit/components/urlformatter/StealthApiKeys.sys.mjs
+@@ -0,0 +1,122 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/**
++ * STEALTHFOX: the three API keys are DECLARED by the core, not by the build.
++ *
++ * Upstream burned them in at compile time: configure read three keyfiles and
++ * substituted @MOZ_..._API_KEY@ inside AppConstants.sys.mjs, which at runtime is
++ * a frozen constant. That path is still there, as in the tag: the three entries
++ * of AppConstants.sys.mjs and the three DEFINES of toolkit/modules/moz.build
++ * exist, and the build fills them with the "no-...-api-key" placeholders. But
++ * the engine never reads those constants: a copy compiled into the engine would
++ * be a second source of truth, two numbers for the same thing, which diverge
++ * silently the day one of them changes. StealthApplyApiKeys writes the
++ * declaration OVER the three Mozilla getters, which are never called.
++ *
++ * Now the value lives in ONE place, the core, and arrives as a pref. The domain
++ * is finite and known - three keys - so engine rule 2 is satisfied.
++ *
++ * AND THE ABSENCE IS REFUSED, not replaced. Without a declaration this function
++ * returns the EMPTY string, which is exactly what the engine already knows how
++ * to handle: SafeBrowsing.checkGoogleSafeBrowsingKey reads it as falsy and turns
++ * the provider off, so the request does not go out at all. Returning the
++ * PLACEHOLDER would have been worse than the defect: "%GOOGLE_SAFEBROWSING_API_KEY%"
++ * is a non-empty string different from the sentinel, so that check would have
++ * passed and Firefox would have sent a URL with the placeholder inside.
++ *
++ * The console error is deliberate: a missing declaration must be loud, because
++ * the way this mechanism goes wrong is by staying silent.
++ */
++// THE NAMES ARE WHOLE LITERALS, AND IT IS NOT A STYLE: IT IS A GATE.
++// The first version built the name (`"zoom.stealth.apikey." + name`) and the
++// core's `test_every_stealth_pref_emitted_is_one_the_binary_reads` rejected it
++// for the right reason: that gate looks for every `zoom.stealth.*` pref that the
++// core EMITS inside the engine source, because a name that the binary never
++// reads is a spoof that silently does nothing, and from Python the two cases are
++// indistinguishable. Four had already shipped like that. A built name is
++// invisible to that gate and to anyone who runs a grep. Each literal appears
++// ONCE, here.
++const PREF_APIKEY_MOZILLA = "zoom.stealth.apikey.mozilla";
++const PREF_APIKEY_GOOGLE_LOCATION =
++  "zoom.stealth.apikey.google_location_service";
++const PREF_APIKEY_GOOGLE_SAFEBROWSING =
++  "zoom.stealth.apikey.google_safebrowsing";
++
++function readKeySilently(pref) {
++  // The ONLY place in the engine that READS one of these prefs. The two callers
++  // (the formatURL getters and the log redaction) go through here: if the
++  // read were written twice, the day the redaction changes it would stop
++  // cleaning with nothing to say so, and the key would end up in the logs in
++  // clear.
++  return Services.prefs.getStringPref(pref, "");
++}
++
++function stealthDeclaredApiKey(pref) {
++  const value = readKeySilently(pref);
++  if (!value) {
++    console.error(
++      "STEALTHFOX: no key declared in " +
++        pref +
++        " - the request that uses it will not go out."
++    );
++  }
++  return value;
++}
++
++// STEALTHFOX: declared by the core, not burned into the build.
++// The getters stay lazy: the pref is read at every formatURL, not at load time.
++// StealthApplyApiKeys, at the bottom of URLFormatter.sys.mjs, writes them OVER
++// the three Mozilla getters, which stay as Mozilla wrote them and read entries
++// of AppConstants that the build fills with the "no-...-api-key" placeholders:
++// they are never called.
++function stealthApiKeyGetters() {
++  return {
++    MOZILLA_API_KEY: () => stealthDeclaredApiKey(PREF_APIKEY_MOZILLA),
++    GOOGLE_LOCATION_SERVICE_API_KEY: () =>
++      stealthDeclaredApiKey(PREF_APIKEY_GOOGLE_LOCATION),
++    GOOGLE_SAFEBROWSING_API_KEY: () =>
++      stealthDeclaredApiKey(PREF_APIKEY_GOOGLE_SAFEBROWSING),
++  };
++}
++
++// STEALTHFOX: reads the same DECLARATIONS as the getters above, no longer the
++// constants of AppConstants. Called at the top of trimSensitiveURLs: the Mozilla
++// code that follows stays as it is and sees only the "no-...-api-key"
++// placeholders, which never appear in a message, so it leaves the message
++// intact. If it read a source different from the one that built the URL, this
++// redaction would miss the target: it is exactly the defect of the two sources
++// of truth, here in the form of a key that ends up in the logs in clear. It goes
++// through readKeySilently, which does NOT log the error to the console: this is
++// the log path, and a log that complains while it cleans another log is noise,
++// not a signal.
++export function StealthTrimApiKeys(aMsg) {
++  const geoloc = readKeySilently(PREF_APIKEY_GOOGLE_LOCATION);
++  const sb = readKeySilently(PREF_APIKEY_GOOGLE_SAFEBROWSING);
++  aMsg = geoloc
++    ? aMsg.replace(RegExp(geoloc, "g"), "[trimmed-google-api-key]")
++    : aMsg;
++  return sb
++    ? aMsg.replace(RegExp(sb, "g"), "[trimmed-google-api-key]")
++    : aMsg;
++}
++
++// Called at the bottom of URLFormatter.sys.mjs, after the definition of
++// nsURLFormatterService.prototype: it writes the three getters over Mozilla's.
++export function StealthApplyApiKeys(aFormatterPrototype) {
++  Object.assign(aFormatterPrototype._defaults, stealthApiKeyGetters());
++}
++
++// STEALTHFOX: SafeBrowsing.init() runs at startup, but on the Playwright path
++// the core's prefs arrive after the launch (Browser.enable applies them with
++// the engine already running). Without this observer the late declaration of
++// the Safe Browsing key would never be read again and the provider would stay
++// off forever with the key present: silent and permanent. The observed name is
++// a branch, not a single key: observe() falls on readPrefs(), which at the end
++// redoes controlUpdateChecking() and therefore updateProviderURLs() ->
++// checkGoogleSafeBrowsingKey(), and the key is read again from whatever channel
++// it arrives by. The literal stays whole (it is a gate, see above).
++export function StealthObserveApiKey(aSafeBrowsing) {
++  Services.prefs.addObserver("zoom.stealth.apikey", aSafeBrowsing);
++}
+diff --git a/toolkit/components/urlformatter/URLFormatter.sys.mjs b/toolkit/components/urlformatter/URLFormatter.sys.mjs
+index 0485032ec57b..1caa16f70b44 100644
+--- a/toolkit/components/urlformatter/URLFormatter.sys.mjs
++++ b/toolkit/components/urlformatter/URLFormatter.sys.mjs
+@@ -15,6 +15,8 @@
+ 
+ import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
+ 
++import { StealthApplyApiKeys, StealthTrimApiKeys } from "resource://gre/modules/StealthApiKeys.sys.mjs";  // STEALTH-HOOK(stillborn/api-keys)
++
+ const PREF_APP_DISTRIBUTION = "distribution.id";
+ const PREF_APP_DISTRIBUTION_VERSION = "distribution.version";
+ 
+@@ -178,6 +180,7 @@ nsURLFormatterService.prototype = {
+   },
+ 
+   trimSensitiveURLs: function uf_trimSensitiveURLs(aMsg) {
++    aMsg = StealthTrimApiKeys(aMsg);  // STEALTH-HOOK(stillborn/api-keys)
+     // Only the google API keys is sensitive for now.
+     aMsg = AppConstants.MOZ_GOOGLE_LOCATION_SERVICE_API_KEY
+       ? aMsg.replace(
+@@ -193,3 +196,5 @@ nsURLFormatterService.prototype = {
+       : aMsg;
+   },
+ };
++
++StealthApplyApiKeys(nsURLFormatterService.prototype);  // STEALTH-HOOK(stillborn/api-keys)
+diff --git a/toolkit/components/urlformatter/moz.build b/toolkit/components/urlformatter/moz.build
+index ffc01ed8b6eb..ee87a0cdab8a 100644
+--- a/toolkit/components/urlformatter/moz.build
++++ b/toolkit/components/urlformatter/moz.build
+@@ -6,6 +6,7 @@ with Files("**"):
+     BUG_COMPONENT = ("Toolkit", "General")
+ 
+ XPCSHELL_TESTS_MANIFESTS += ["tests/unit/xpcshell.toml"]
++XPCSHELL_TESTS_MANIFESTS += ["tests/unit/xpcshell-stealth.toml"]  # STEALTH-HOOK(stillborn/api-keys)
+ 
+ XPIDL_SOURCES += [
+     "nsIURLFormatter.idl",
+@@ -16,6 +17,7 @@ XPIDL_MODULE = "urlformatter"
+ EXTRA_JS_MODULES += [
+     "URLFormatter.sys.mjs",
+ ]
++EXTRA_JS_MODULES += ["StealthApiKeys.sys.mjs"]  # STEALTH-HOOK(stillborn/api-keys)
+ 
+ XPCOM_MANIFESTS += [
+     "components.conf",
+diff --git a/toolkit/components/urlformatter/tests/unit/test_stealth_apikeys.js b/toolkit/components/urlformatter/tests/unit/test_stealth_apikeys.js
+new file mode 100644
+index 000000000000..8f7d9cda548c
+--- /dev/null
++++ b/toolkit/components/urlformatter/tests/unit/test_stealth_apikeys.js
+@@ -0,0 +1,144 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The three API keys are declared through zoom.stealth.apikey.* prefs.
++
++const { AppConstants } = ChromeUtils.importESModule(
++  "resource://gre/modules/AppConstants.sys.mjs"
++);
++
++const PREF_MOZILLA = "zoom.stealth.apikey.mozilla";
++const PREF_GEOLOC = "zoom.stealth.apikey.google_location_service";
++const PREF_SB = "zoom.stealth.apikey.google_safebrowsing";
++
++const MISSING_SB =
++  "STEALTHFOX: no key declared in zoom.stealth.apikey.google_safebrowsing";
++
++// What Mozilla's build writes into AppConstants when no key file is given. The
++// declared key must replace it, so none of these may reach a formatted URL.
++const BUILD_PLACEHOLDERS = [
++  "no-mozilla-api-key",
++  "no-google-location-service-api-key",
++  "no-google-safebrowsing-api-key",
++];
++
++const ConsoleAPIStorage = Cc["@mozilla.org/consoleAPI-storage;1"].getService(
++  Ci.nsIConsoleAPIStorage
++);
++
++// A module's console.error does not go to nsIConsoleService: Console.cpp
++// records it (id "jsm") in nsIConsoleAPIStorage, which hands it to the log
++// event listeners (ConsoleAPIStorage.sys.mjs, recordEvent). The first
++// argument of the call is the message.
++function listenToConsoleAPI(messages) {
++  let listener = subject => {
++    let event = subject.wrappedJSObject || subject;
++    // never throw here: a listener that throws is reported with console.error, which comes back to this listener
++    messages.push(String((event.arguments || [])[0]));
++  };
++  ConsoleAPIStorage.addLogEventListener(
++    listener,
++    Cc["@mozilla.org/systemprincipal;1"].createInstance(Ci.nsIPrincipal)
++  );
++  return () => ConsoleAPIStorage.removeLogEventListener(listener);
++}
++
++function formatKey(name) {
++  return Services.urlFormatter.formatURL("http://x/?k=%" + name + "%");
++}
++
++function assertNoBuildPlaceholder(url) {
++  for (let placeholder of BUILD_PLACEHOLDERS) {
++    Assert.ok(!url.includes(placeholder), `${placeholder} is not in ${url}`);
++  }
++  for (let name of [
++    "MOZ_MOZILLA_API_KEY",
++    "MOZ_GOOGLE_LOCATION_SERVICE_API_KEY",
++    "MOZ_GOOGLE_SAFEBROWSING_API_KEY",
++  ]) {
++    let built = AppConstants[name];
++    if (built) {
++      Assert.ok(!url.includes(built), `the build's ${name} is not in ${url}`);
++    }
++  }
++}
++
++function clearPrefs() {
++  for (let pref of [PREF_MOZILLA, PREF_GEOLOC, PREF_SB]) {
++    Services.prefs.clearUserPref(pref);
++  }
++}
++
++add_task(async function test_no_declaration() {
++  clearPrefs();
++  let messages = [];
++  let stop = listenToConsoleAPI(messages);
++  try {
++    Assert.equal(formatKey("GOOGLE_SAFEBROWSING_API_KEY"), "http://x/?k=");
++    Assert.equal(formatKey("MOZILLA_API_KEY"), "http://x/?k=");
++    Assert.equal(formatKey("GOOGLE_LOCATION_SERVICE_API_KEY"), "http://x/?k=");
++  } finally {
++    stop();
++  }
++  Assert.ok(
++    messages.some(m => m.includes(MISSING_SB)),
++    "A missing declaration is reported in the console (ConsoleAPIStorage)"
++  );
++
++  messages = [];
++  stop = listenToConsoleAPI(messages);
++  try {
++    Assert.equal(Services.urlFormatter.trimSensitiveURLs("abc"), "abc");
++  } finally {
++    stop();
++  }
++  Assert.ok(
++    !messages.some(m => m.includes("STEALTHFOX")),
++    "trimSensitiveURLs does not log a missing declaration"
++  );
++});
++
++add_task(async function test_declared_keys() {
++  Services.prefs.setStringPref(PREF_MOZILLA, "AAA111");
++  Services.prefs.setStringPref(PREF_GEOLOC, "BBB222");
++  Services.prefs.setStringPref(PREF_SB, "CCC333");
++
++  let messages = [];
++  let stop = listenToConsoleAPI(messages);
++  let urls;
++  try {
++    urls = [
++      formatKey("MOZILLA_API_KEY"),
++      formatKey("GOOGLE_LOCATION_SERVICE_API_KEY"),
++      formatKey("GOOGLE_SAFEBROWSING_API_KEY"),
++    ];
++  } finally {
++    stop();
++  }
++  Assert.deepEqual(
++    urls,
++    ["http://x/?k=AAA111", "http://x/?k=BBB222", "http://x/?k=CCC333"],
++    "each URL carries the declared key"
++  );
++  for (let url of urls) {
++    assertNoBuildPlaceholder(url);
++  }
++  Assert.ok(
++    !messages.some(m => m.includes("STEALTHFOX")),
++    "a declared key is not reported as missing"
++  );
++
++  Assert.equal(
++    Services.urlFormatter.trimSensitiveURLs("u/BBB222/CCC333/BBB222"),
++    "u/[trimmed-google-api-key]/[trimmed-google-api-key]/[trimmed-google-api-key]"
++  );
++
++  // The getters are lazy: a changed pref is seen by the next call.
++  Services.prefs.setStringPref(PREF_SB, "DDD444");
++  let changed = formatKey("GOOGLE_SAFEBROWSING_API_KEY");
++  Assert.equal(changed, "http://x/?k=DDD444");
++  assertNoBuildPlaceholder(changed);
++
++  clearPrefs();
++});
+diff --git a/toolkit/components/urlformatter/tests/unit/test_stealth_apikeys_observer.js b/toolkit/components/urlformatter/tests/unit/test_stealth_apikeys_observer.js
+new file mode 100644
+index 000000000000..ad6120a98a03
+--- /dev/null
++++ b/toolkit/components/urlformatter/tests/unit/test_stealth_apikeys_observer.js
+@@ -0,0 +1,56 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// A Safe Browsing key declared AFTER SafeBrowsing.init() turns the provider on:
++// init() observes zoom.stealth.apikey, so the declaration is re-read. Without
++// a declaration the provider stays off (updateURL empty).
++
++const { SafeBrowsing } = ChromeUtils.importESModule(
++  "resource://gre/modules/SafeBrowsing.sys.mjs"
++);
++
++const PREF_SB = "zoom.stealth.apikey.google_safebrowsing";
++
++// SafeBrowsing.init() registers the tables with the list manager, which gets
++// the url-classifier DB service; that service keeps its store in the profile
++// (nsUrlClassifierDBService::Init reads NS_APP_USER_PROFILE_LOCAL_50_DIR, then
++// NS_APP_USER_PROFILE_50_DIR, and fails without either). The url-classifier's
++// own tests have it from head_urlclassifier.js; this manifest's head does not.
++do_get_profile();
++
++add_task(async function test_declaration_after_init_enables_the_provider() {
++  Services.prefs.clearUserPref(PREF_SB);
++  Services.prefs.setBoolPref("browser.safebrowsing.update.enabled", false);
++  registerCleanupFunction(() => {
++    Services.prefs.clearUserPref(PREF_SB);
++    Services.prefs.clearUserPref("browser.safebrowsing.update.enabled");
++    Services.prefs.clearUserPref("browser.safebrowsing.phishing.enabled");
++  });
++
++  SafeBrowsing.init();
++  Assert.ok(SafeBrowsing.initialized, "SafeBrowsing is initialized");
++  Assert.equal(
++    SafeBrowsing.providers.google.updateURL,
++    "",
++    "Without a declaration the provider has no updateURL"
++  );
++
++  // Negative control: a pref change that re-reads the prefs (the observer of
++  // Mozilla's) but declares nothing leaves the provider off.
++  Services.prefs.setBoolPref("browser.safebrowsing.phishing.enabled", false);
++  Assert.equal(SafeBrowsing.providers.google.updateURL, "");
++
++  Services.prefs.setStringPref(PREF_SB, "CCC333");
++  Assert.ok(
++    SafeBrowsing.providers.google.updateURL.includes("CCC333"),
++    "A declaration arriving after init() turns the provider on"
++  );
++
++  Services.prefs.clearUserPref(PREF_SB);
++  Assert.equal(
++    SafeBrowsing.providers.google.updateURL,
++    "",
++    "Removing the declaration turns the provider off again"
++  );
++});
+diff --git a/toolkit/components/urlformatter/tests/unit/xpcshell-stealth.toml b/toolkit/components/urlformatter/tests/unit/xpcshell-stealth.toml
+new file mode 100644
+index 000000000000..ab560f52b1f0
+--- /dev/null
++++ b/toolkit/components/urlformatter/tests/unit/xpcshell-stealth.toml
+@@ -0,0 +1,9 @@
++[DEFAULT]
++head = "head_urlformatter.js"
++skip-if = [
++  "os == 'android'",
++]
++
++["test_stealth_apikeys.js"]
++
++["test_stealth_apikeys_observer.js"]
+diff --git a/toolkit/modules/StealthSelectKeys.sys.mjs b/toolkit/modules/StealthSelectKeys.sys.mjs
+new file mode 100644
+index 000000000000..6b1253d5466b
+--- /dev/null
++++ b/toolkit/modules/StealthSelectKeys.sys.mjs
+@@ -0,0 +1,34 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The select dropdown's popup answers outside clicks and keys as the one of
++// Windows does, on every platform, when the engine is active. The predicate is
++// nsIDOMWindowUtils.stealthEngineActive, which is process-wide: any chrome
++// window of the parent process answers it. Only parent-side code imports this
++// file.
++
++function engineActive() {
++  return !!Services.wm.getMostRecentWindow(null)?.windowUtils
++    ?.stealthEngineActive;
++}
++
++// The `ignorekeys` of the popup when its search field loses focus
++// (SelectParentHelper.onSearchBlur). Mozilla's value is "shortcuts" on Windows
++// and "false" elsewhere; with the engine active every platform answers as
++// Windows does, at the place the value is born. With no window to ask, or the
++// engine off, it is Mozilla's value.
++export function StealthSelectIgnoreKeys(aMozillaValue) {
++  return engineActive() ? "shortcuts" : aMozillaValue;
++}
++
++// The popup of the select dropdown at its birth (SelectParent._createMenulist):
++// Mozilla gives it `consumeoutsideclicks` false and `ignorekeys` shortcuts on
++// Windows only; with the engine active the popup of every platform has them.
++export function StealthSelectWindowsPopup(aPopup) {
++  if (!engineActive()) {
++    return;
++  }
++  aPopup.setAttribute("consumeoutsideclicks", "false");
++  aPopup.setAttribute("ignorekeys", "shortcuts");
++}
+diff --git a/toolkit/modules/moz.build b/toolkit/modules/moz.build
+index 50d537ee499a..832a084e6dfd 100644
+--- a/toolkit/modules/moz.build
++++ b/toolkit/modules/moz.build
+@@ -212,6 +212,7 @@ EXTRA_JS_MODULES += [
+     "UrlUtils.sys.mjs",
+     "WebChannel.sys.mjs",
+ ]
++EXTRA_JS_MODULES += ["StealthSelectKeys.sys.mjs"]  # STEALTH-HOOK(automation/input)
+ 
+ MOZ_SRC_FILES += [
+     "ColorPickerPanel.sys.mjs",
+diff --git a/toolkit/mozapps/update/BackgroundUpdate.sys.mjs b/toolkit/mozapps/update/BackgroundUpdate.sys.mjs
+index ff6c58cbe012..af0dc201a750 100644
+--- a/toolkit/mozapps/update/BackgroundUpdate.sys.mjs
++++ b/toolkit/mozapps/update/BackgroundUpdate.sys.mjs
+@@ -6,6 +6,8 @@ import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
+ import { EXIT_CODE } from "resource://gre/modules/BackgroundTasksManager.sys.mjs";
+ import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
+ 
++import * as StealthUpdate from "resource://gre/modules/StealthUpdate.sys.mjs"; // STEALTH-HOOK(stillborn/updater)
++
+ const lazy = {};
+ 
+ ChromeUtils.defineESModuleGetters(lazy, {
+@@ -349,6 +351,7 @@ export var BackgroundUpdate = {
+    * @return {object} non-null if the background task was registered.
+    */
+   async _registerBackgroundUpdateTask(taskId = this.taskId) {
++    if (StealthUpdate.refusesHostTask()) return null;  // STEALTH-HOOK(stillborn/updater)
+     let binary = Services.dirsvc.get("XREExeF", Ci.nsIFile);
+     let args = [
+       "--MOZ_LOG",
+diff --git a/toolkit/mozapps/update/StealthUpdate.sys.mjs b/toolkit/mozapps/update/StealthUpdate.sys.mjs
+new file mode 100644
+index 000000000000..35f33e34c8c4
+--- /dev/null
++++ b/toolkit/mozapps/update/StealthUpdate.sys.mjs
+@@ -0,0 +1,64 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/*
++ * The application update system as official Firefox builds it, minus every
++ * step that would change the installed browser or the host.
++ *
++ * The updater is compiled and packaged exactly as in a release
++ * (build/moz.configure/update-programs.configure is Mozilla's), so the update
++ * CHECK goes out as official Firefox sends it: same timer, same URL, same
++ * headers. What we refuse is what follows an answer: downloading, staging and
++ * applying an update would replace the engine under the seal that pins it, and
++ * the Windows background update task would leave a scheduled task on the
++ * machine. UpdateService.sys.mjs and BackgroundUpdate.sys.mjs only call the
++ * functions below from marked hooks.
++ */
++
++/**
++ * Called in CheckerService's update check right after Mozilla parsed the
++ * server's answer. Whatever the answer offered, the check reports none: every
++ * consumer (the background timer, the about dialog, the settings card, the
++ * background task) then takes Mozilla's own "no update" path, with no download,
++ * no prompt and no badge. The request itself has already gone out unchanged.
++ *
++ * @param {nsIUpdate[]} aUpdates the updates Mozilla parsed from the answer
++ * @returns {nsIUpdate[]} always a new empty array
++ */
++export function StealthNoneOffered(aUpdates) {
++  if (aUpdates.length) {
++    console.info(
++      `StealthUpdate: the update check offered ${aUpdates.length} update(s); none is taken`
++    );
++  }
++  return [];
++}
++
++/**
++ * Called at the start of UpdateService's #downloadUpdate, the one door every
++ * download goes through (a fresh offer, a download resumed from an earlier
++ * session, the fallback to a complete update). After StealthNoneOffered nothing should
++ * reach it; this is the backstop for a download left half done in the update
++ * directory by another build installed at the same path. It covers downloads
++ * only: an update another build already staged there is applied at startup by
++ * the C++ update driver, which never comes through here.
++ *
++ * @returns {boolean} true: the download is refused
++ */
++export function refusesDownload() {
++  return true;
++}
++
++/**
++ * Called at the start of BackgroundUpdate._registerBackgroundUpdateTask, the
++ * only place a browser run registers the Windows "Background Update" scheduled
++ * task. Everything before it runs as Mozilla wrote it (its checks, the prefs
++ * it records); only the task, which would outlive the session on the host, is
++ * not created.
++ *
++ * @returns {boolean} true: no task is registered
++ */
++export function refusesHostTask() {
++  return true;
++}
+diff --git a/toolkit/mozapps/update/UpdateService.sys.mjs b/toolkit/mozapps/update/UpdateService.sys.mjs
+index 9ae93a709fcc..2efc97062d75 100644
+--- a/toolkit/mozapps/update/UpdateService.sys.mjs
++++ b/toolkit/mozapps/update/UpdateService.sys.mjs
+@@ -14,6 +14,9 @@ import {
+ import { FileUtils } from "resource://gre/modules/FileUtils.sys.mjs";
+ import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
+ 
++import * as StealthUpdate from "resource://gre/modules/StealthUpdate.sys.mjs"; // STEALTH-HOOK(stillborn/updater)
++import { StealthNoneOffered } from "resource://gre/modules/StealthUpdate.sys.mjs"; // STEALTH-HOOK(stillborn/updater)
++
+ const lazy = {};
+ 
+ ChromeUtils.defineESModuleGetters(lazy, {
+@@ -4247,6 +4250,7 @@ export class UpdateService {
+     if (!update) {
+       throw Components.Exception("", Cr.NS_ERROR_NULL_POINTER);
+     }
++    if (StealthUpdate.refusesDownload()) return Ci.nsIApplicationUpdateService.DOWNLOAD_FAILURE_GENERIC;  // STEALTH-HOOK(stillborn/updater)
+ 
+     // Don't download the update if the update's version is less than the
+     // current application's version or the update's version is the same as the
+@@ -5721,7 +5725,7 @@ export class CheckerService {
+     let updates;
+     try {
+       // Analyze the resulting DOM and determine the set of updates.
+-      updates = this.#parseUpdates(request);
++      updates = StealthNoneOffered(this.#parseUpdates(request)); // STEALTH-HOOK(stillborn/updater)
+     } catch (e) {
+       LOG(
+         "CheckerService:#updateCheck - there was a problem checking for " +
+diff --git a/toolkit/mozapps/update/moz.build b/toolkit/mozapps/update/moz.build
+index a264cbb26b68..8154a5c15ec8 100644
+--- a/toolkit/mozapps/update/moz.build
++++ b/toolkit/mozapps/update/moz.build
+@@ -28,6 +28,7 @@ EXTRA_JS_MODULES += [
+     "UpdateServiceStub.sys.mjs",
+     "UpdateTelemetry.sys.mjs",
+ ]
++EXTRA_JS_MODULES += ["StealthUpdate.sys.mjs"]  # STEALTH-HOOK(stillborn/updater)
+ 
+ # This is Firefox-only for now simply because the `backgroundupdate` uses
+ # `AppUpdater.sys.mjs`, which is Firefox-only.  But there's nothing truly specific
+diff --git a/toolkit/toolkit.mozbuild b/toolkit/toolkit.mozbuild
+index f3c59b08567c..e328b073582a 100644
+--- a/toolkit/toolkit.mozbuild
++++ b/toolkit/toolkit.mozbuild
+@@ -156,6 +156,7 @@ if CONFIG["ENABLE_WEBDRIVER"]:
+         "/testing/marionette",
+         "/toolkit/components/telemetry/tests/marionette",
+     ]
++    DIRS += ["/juggler"]  # STEALTH-HOOK(automation/juggler)
+ 
+ if (
+     CONFIG["MOZ_GECKODRIVER"]
+diff --git a/toolkit/xre/StealthPipeStdio.h b/toolkit/xre/StealthPipeStdio.h
+new file mode 100644
+index 000000000000..4ef221cf3494
+--- /dev/null
++++ b/toolkit/xre/StealthPipeStdio.h
+@@ -0,0 +1,50 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef toolkit_xre_StealthPipeStdio_h
++#define toolkit_xre_StealthPipeStdio_h
++
++// Windows only. Textually included into the wmain bootstrap code through
++// nsWindowsWMain.cpp (browser/app/nsBrowserApp.cpp,
++// ipc/app/MozillaRuntimeMain.cpp, js/xpconnect/shell/xpcshell.cpp), so
++// everything here is inline.
++
++#ifndef XP_WIN
++#  error This file only makes sense on Windows.
++#endif
++
++#include "mozilla/CmdLineAndEnvUtils.h"  // CheckArg, CheckArgFlag, EnvHasValue
++
++#include <io.h>       // _get_osfhandle
++#include <stdint.h>   // intptr_t
++#include <stdlib.h>   // _itoa
++#include <windows.h>  // CHAR, SetEnvironmentVariableA
++
++// When the command line has --juggler-pipe and PW_PIPE_READ is not set yet,
++// publish the inherited stdio descriptors 3 and 4 (the pipe the automation
++// client created for this process: the parent passes them through the
++// Node.js stdio array) as the decimal OS handle values in the
++// environment variables PW_PIPE_READ and PW_PIPE_WRITE. The launcher process
++// then forwards those two handles to the browser child, and the pipe code in
++// juggler/pipe/nsRemoteDebuggingPipe.cpp reads the variables there (see the
++// launcher side in browser/app/winlauncher/LauncherProcessWin.cpp).
++// Must run in wmain before the launcher handoff.
++// History: first written for Firefox 146, ported to Firefox 150.
++inline void StealthJugglerPipeStdio(int argc, wchar_t** argv) {
++  bool hasJugglerPipe =
++      mozilla::CheckArg(argc, argv, "juggler-pipe", nullptr,
++                        mozilla::CheckArgFlag::None) == mozilla::ARG_FOUND;
++  if (hasJugglerPipe && !mozilla::EnvHasValue("PW_PIPE_READ")) {
++    intptr_t stdio3 = _get_osfhandle(3);
++    intptr_t stdio4 = _get_osfhandle(4);
++    CHAR stdio3str[20];
++    CHAR stdio4str[20];
++    _itoa(static_cast<int>(stdio3), stdio3str, 10);
++    _itoa(static_cast<int>(stdio4), stdio4str, 10);
++    SetEnvironmentVariableA("PW_PIPE_READ", stdio3str);
++    SetEnvironmentVariableA("PW_PIPE_WRITE", stdio4str);
++  }
++}
++
++#endif  // toolkit_xre_StealthPipeStdio_h
+diff --git a/toolkit/xre/dllservices/StealthOwnBinaries.cpp b/toolkit/xre/dllservices/StealthOwnBinaries.cpp
+new file mode 100644
+index 000000000000..b29b32c7cb2e
+--- /dev/null
++++ b/toolkit/xre/dllservices/StealthOwnBinaries.cpp
+@@ -0,0 +1,74 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++#include "StealthOwnBinaries.h"
++
++#include <iterator>
++#include <windows.h>
++
++#include "ModuleVersionInfo.h"
++#include "mozilla/Atomics.h"
++#include "mozilla/UntrustedModulesData.h"
++#include "nsString.h"
++#include "nsUnicharUtils.h"
++
++namespace mozilla {
++
++// STEALTH: whether aModulePath lies in the directory of aExeFilePath (or below),
++// case-insensitively. The path test of StealthSkipsSignatureLookup (see its
++// comment in StealthOwnBinaries.h).
++bool StealthIsInDirectoryOf(const nsAString& aModulePath,
++                            const nsAString& aExeFilePath) {
++  const int32_t slash = aExeFilePath.RFindChar(u'\\');
++  if (slash <= 0) {
++    return false;
++  }
++  const nsDependentSubstring dir = Substring(aExeFilePath, 0, slash + 1);
++  return StringBeginsWith(aModulePath, dir, nsCaseInsensitiveStringComparator);
++}
++
++namespace {
++
++// STEALTH: one of this build's own binaries - beside firefox.exe and with its
++// version - whose signature lookup can only fall through to the catalog
++// search (see StealthIsInDirectoryOf). Anything else in the directory, such as
++// the signed C++ runtime, keeps the lookup and its classification.
++bool IsOwnUnsignedBinary(const nsAString& aPath,
++                         const ModuleVersionInfo& aVerInfo) {
++  wchar_t exePath[MAX_PATH * 4];
++  const DWORD exeLen =
++      ::GetModuleFileNameW(nullptr, exePath, std::size(exePath));
++  if (exeLen == 0 || exeLen >= std::size(exePath)) {
++    return false;
++  }
++  const nsDependentString exe(exePath, exeLen);
++  if (!StealthIsInDirectoryOf(aPath, exe)) {
++    return false;
++  }
++  ModuleVersionInfo exeVer;
++  return exeVer.GetFromImage(exe) && aVerInfo.mFileVersion.Version64() &&
++         exeVer.mFileVersion.Version64() == aVerInfo.mFileVersion.Version64();
++}
++
++}  // namespace
++
++bool StealthSkipsSignatureLookup(const nsAString& aPath,
++                                 const ModuleVersionInfo& aVerInfo,
++                                 bool aHasVersion) {
++  return aHasVersion && IsOwnUnsignedBinary(aPath, aVerInfo);
++}
++
++static Atomic<uint32_t> sOwnBinarySkips(0);
++
++uint32_t StealthOwnBinarySkips() { return sOwnBinarySkips; }
++
++void StealthNoteOwnBinarySkip() { ++sOwnBinarySkips; }
++
++bool StealthSkipsSignatureLookupOf(const nsAString& aPath) {
++  ModuleVersionInfo verInfo;
++  const bool hasVersion = verInfo.GetFromImage(aPath);
++  return StealthSkipsSignatureLookup(aPath, verInfo, hasVersion);
++}
++
++}  // namespace mozilla
+diff --git a/toolkit/xre/dllservices/StealthOwnBinaries.h b/toolkit/xre/dllservices/StealthOwnBinaries.h
+new file mode 100644
+index 000000000000..25ac697c0260
+--- /dev/null
++++ b/toolkit/xre/dllservices/StealthOwnBinaries.h
+@@ -0,0 +1,100 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++#ifndef mozilla_StealthOwnBinaries_h
++#define mozilla_StealthOwnBinaries_h
++
++#include <type_traits>
++#include <utility>
++
++#include "mozilla/UniquePtr.h"
++#include "nsStringFwd.h"
++
++namespace mozilla {
++
++class ModuleVersionInfo;
++
++// STEALTH: whether aModulePath lies in the directory of aExeFilePath (or below),
++// case-insensitively (see StealthSkipsSignatureLookup).
++bool StealthIsInDirectoryOf(const nsAString& aModulePath,
++                            const nsAString& aExeFilePath);
++
++// STEALTH: GetVersionAndVendorInfo skips the signature lookup for the modules
++// of the directory of the running exe that also carry firefox.exe's version
++// (this build's own; the signed C++ runtime beside them keeps it): they carry no Authenticode
++// signature, so the lookup always fell through to the catalog search, which
++// hashes the whole file and walks every system catalog - 1.26 s of CPU per
++// launch in the "Untrusted Modules" thread, on a 2026-10-27 profile, for an
++// answer that cannot exist. GetTrust then classifies them as it already did:
++// FirefoxDirectory (+AndVersion), from their path and version resource.
++//
++// StealthIsInDirectoryOf is the path test; StealthSkipsSignatureLookup is the
++// whole decision.
++//
++// True when the signature lookup of the module at aPath must be skipped: it
++// has a version resource (aHasVersion, the result of aVerInfo.GetFromImage)
++// and is one of this build's own binaries.
++bool StealthSkipsSignatureLookup(const nsAString& aPath,
++                                 const ModuleVersionInfo& aVerInfo,
++                                 bool aHasVersion);
++
++// The same decision from the path alone: reads the version resource of the
++// module itself (ModuleVersionInfo::GetFromImage, the read Mozilla makes a few
++// lines later; a second read of the same file is invisible to a page).
++bool StealthSkipsSignatureLookupOf(const nsAString& aPath);
++
++// How many times the signature lookup was skipped for one of this build's own
++// binaries, since the process started. It only counts: the gtest that goes
++// through Mozilla's ModuleRecord reads it to know that the hook line of
++// ModuleRecord::GetVersionAndVendorInfo reached our function and decided.
++uint32_t StealthOwnBinarySkips();
++void StealthNoteOwnBinarySkip();
++
++// GetVersionAndVendorInfo: the signature lookup of Mozilla, which stays as Mozilla wrote it
++// (`dllSvc->GetBinaryOrgName(path, &hasNested, flags)`), is made through the object that
++// StealthSignatureLookupUnlessOwn(aPath, dllSvc) stands in for dllSvc: unless the module is one
++// of this build's own unsigned binaries, its GetBinaryOrgName is dllSvc's with the arguments it
++// is given; for an own binary it is not made, and there is no signature (null), as the lookup
++// would have answered after its catalog search, and the skip is counted. The decision (and the
++// count) is made when the object is made, before the arguments of the call are evaluated, which
++// read nothing and have no effect.
++template <typename DllServicesT>
++class StealthSignatureLookup final {
++ public:
++  StealthSignatureLookup(DllServicesT* aDllServices, bool aSkip)
++      : mDllServices(aDllServices), mSkip(aSkip) {}
++
++  // So that the call reads as Mozilla's own: `Stealth...(aPath, dllSvc)->GetBinaryOrgName(...)`; the
++  // object lives to the end of the full expression it is made in.
++  const StealthSignatureLookup* operator->() const { return this; }
++
++  template <typename... Args>
++  UniquePtr<wchar_t[]> GetBinaryOrgName(Args&&... aArgs) const {
++    if (mSkip) {
++      return nullptr;
++    }
++    return mDllServices->GetBinaryOrgName(std::forward<Args>(aArgs)...);
++  }
++
++ private:
++  DllServicesT* mDllServices;
++  bool mSkip;
++};
++
++// aDllServices is a RefPtr to the services (or a pointer to them); the object keeps the pointer.
++template <typename DllServicesPtrT>
++auto StealthSignatureLookupUnlessOwn(const nsAString& aPath,
++                                     DllServicesPtrT&& aDllServices) {
++  const bool skip = StealthSkipsSignatureLookupOf(aPath);
++  if (skip) {
++    StealthNoteOwnBinarySkip();
++  }
++  auto* services = &*aDllServices;
++  return StealthSignatureLookup<std::remove_pointer_t<decltype(services)>>(
++      services, skip);
++}
++
++}  // namespace mozilla
++
++#endif  // mozilla_StealthOwnBinaries_h
+diff --git a/toolkit/xre/dllservices/UntrustedModulesData.cpp b/toolkit/xre/dllservices/UntrustedModulesData.cpp
+index 49df98864363..715f33510e55 100644
+--- a/toolkit/xre/dllservices/UntrustedModulesData.cpp
++++ b/toolkit/xre/dllservices/UntrustedModulesData.cpp
+@@ -20,6 +20,8 @@
+ #include "nsXULAppAPI.h"
+ #include "WinUtils.h"
+ 
++#include "StealthOwnBinaries.h"  // STEALTH-HOOK(platform/untrusted-modules)
++
+ // Some utility functions
+ 
+ static LONGLONG GetQPCFreq() {
+@@ -117,7 +119,7 @@ void ModuleRecord::GetVersionAndVendorInfo(const nsAString& aPath) {
+   // WinVerifyTrust is too slow and of limited utility for our purposes, so
+   // we pass SkipTrustVerification here to avoid it.
+   bool hasNestedMicrosoftSignature = false;
+-  UniquePtr<wchar_t[]> signedBy(dllSvc->GetBinaryOrgName(
++  UniquePtr<wchar_t[]> signedBy(StealthSignatureLookupUnlessOwn(aPath, dllSvc)->GetBinaryOrgName(  // STEALTH-HOOK(platform/untrusted-modules)
+       PromiseFlatString(aPath).get(), &hasNestedMicrosoftSignature,
+       AuthenticodeFlags::SkipTrustVerification));
+   if (signedBy) {
+diff --git a/toolkit/xre/dllservices/moz.build b/toolkit/xre/dllservices/moz.build
+index 5ece47afcc85..1c93f2928cec 100644
+--- a/toolkit/xre/dllservices/moz.build
++++ b/toolkit/xre/dllservices/moz.build
+@@ -28,6 +28,7 @@ UNIFIED_SOURCES += [
+     "UntrustedModulesProcessor.cpp",
+     "WinDllServices.cpp",
+ ]
++UNIFIED_SOURCES += ["StealthOwnBinaries.cpp"]  # STEALTH-HOOK(platform/untrusted-modules)
+ 
+ if CONFIG["MOZ_LAUNCHER_PROCESS"]:
+     UNIFIED_SOURCES += [
+diff --git a/toolkit/xre/dllservices/tests/gtest/TestStealthOwnBinaries.cpp b/toolkit/xre/dllservices/tests/gtest/TestStealthOwnBinaries.cpp
+new file mode 100644
+index 000000000000..7754d0ef6cdf
+--- /dev/null
++++ b/toolkit/xre/dllservices/tests/gtest/TestStealthOwnBinaries.cpp
+@@ -0,0 +1,176 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// Which modules the untrusted-modules processor treats as this build's own,
++// and so skips the signature lookup for (StealthIsInDirectoryOf): it
++// hashed every unsigned DLL of the install for a catalog signature that
++// cannot exist, 1.26 s of CPU per launch.
++
++#include <iterator>
++#include <wchar.h>
++#include <windows.h>
++
++#include "gtest/gtest.h"
++
++#include "mozilla/RefPtr.h"
++#include "mozilla/UntrustedModulesProcessor.h"
++#include "mozilla/ipc/FileDescriptor.h"
++#include "nsWindowsHelpers.h"
++
++#include "mozilla/UntrustedModulesData.h"
++#include "mozilla/ModuleVersionInfo.h"
++#include "../../StealthOwnBinaries.h"
++#include "nsString.h"
++
++using mozilla::StealthIsInDirectoryOf;
++using mozilla::StealthSkipsSignatureLookup;
++
++TEST(StealthOwnBinaries, BesideTheExeAndBelowIt)
++{
++  const nsString exe(u"C:\\Program Files\\App\\firefox.exe"_ns);
++  EXPECT_TRUE(StealthIsInDirectoryOf(u"C:\\Program Files\\App\\xul.dll"_ns, exe));
++  EXPECT_TRUE(StealthIsInDirectoryOf(
++      u"C:\\Program Files\\App\\gmp-clearkey\\0.1\\clearkey.dll"_ns, exe));
++}
++
++TEST(StealthOwnBinaries, CaseInsensitiveAsWindowsPathsAre)
++{
++  EXPECT_TRUE(StealthIsInDirectoryOf(
++      u"c:\\program files\\app\\XUL.DLL"_ns, u"C:\\Program Files\\App\\firefox.exe"_ns));
++}
++
++TEST(StealthOwnBinaries, ElsewhereKeepsTheLookup)
++{
++  const nsString exe(u"C:\\Program Files\\App\\firefox.exe"_ns);
++  EXPECT_FALSE(StealthIsInDirectoryOf(u"C:\\Windows\\System32\\ntdll.dll"_ns, exe));
++  // A sibling directory whose name starts like ours is not ours.
++  EXPECT_FALSE(StealthIsInDirectoryOf(u"C:\\Program Files\\App2\\evil.dll"_ns, exe));
++  // No directory in the exe path: never treated as ours.
++  EXPECT_FALSE(StealthIsInDirectoryOf(u"xul.dll"_ns, u"firefox.exe"_ns));
++}
++
++TEST(StealthOwnBinaries, StealthSkipsSignatureLookup)
++{
++  // Outside the directory of the running exe: the lookup is kept.
++  EXPECT_FALSE(StealthSkipsSignatureLookup(u"C:\\Windows\\System32\\ntdll.dll"_ns,
++                                           mozilla::ModuleVersionInfo(), true));
++  // No version resource: the lookup is kept.
++  EXPECT_FALSE(StealthSkipsSignatureLookup(u"C:\\Windows\\System32\\ntdll.dll"_ns,
++                                           mozilla::ModuleVersionInfo(), false));
++}
++
++namespace {
++
++// A stand-in for the DllServices of Mozilla: it counts the lookups made and answers each with an organisation.
++struct CountingDllServices {
++  int lookups = 0;
++  mozilla::UniquePtr<wchar_t[]> GetBinaryOrgName(const wchar_t* aFilePath, bool* aHasNestedMicrosoftSignature, int aFlags) {
++    ++lookups;
++    auto org = mozilla::MakeUnique<wchar_t[]>(4);
++    wcscpy_s(org.get(), 4, L"Org");
++    return org;
++  }
++};
++
++}  // namespace
++
++// GetVersionAndVendorInfo makes Mozilla's call through the object StealthSignatureLookupUnlessOwn(aPath, dllSvc) stands in for
++// dllSvc with: the lookup is made for a module that is not one of this build's own, with the answer of the services, and
++// never made for one that is (the running exe's own file is one: its directory and its version), which has no signature. The
++// count of the services is the observable; the control is the module of the system, for which it is made once.
++TEST(StealthOwnBinaries, TheSignatureLookupIsMadeOnlyForAModuleThatIsNotOurOwn)
++{
++  CountingDllServices services;
++  bool nested = false;
++
++  // The control: a module of the system, the lookup is made, once, and its answer is the one returned.
++  mozilla::UniquePtr<wchar_t[]> answer =
++      mozilla::StealthSignatureLookupUnlessOwn(u"C:\Windows\System32\ntdll.dll"_ns, &services)
++          ->GetBinaryOrgName(L"C:\Windows\System32\ntdll.dll", &nested, 0);
++  EXPECT_EQ(services.lookups, 1);
++  ASSERT_TRUE(answer);
++  EXPECT_STREQ(answer.get(), L"Org");
++
++  wchar_t exePath[MAX_PATH * 4];
++  const DWORD exeLen = ::GetModuleFileNameW(nullptr, exePath, std::size(exePath));
++  ASSERT_TRUE(exeLen > 0 && exeLen < std::size(exePath));
++  const nsDependentString exe(exePath, exeLen);
++  if (!mozilla::StealthSkipsSignatureLookupOf(exe)) {
++    GTEST_SKIP() << "the test process has no version resource of its own";
++  }
++  services.lookups = 0;
++  const uint32_t skips = mozilla::StealthOwnBinarySkips();
++  answer = mozilla::StealthSignatureLookupUnlessOwn(exe, &services)->GetBinaryOrgName(exePath, &nested, 0);
++  EXPECT_EQ(services.lookups, 0);
++  EXPECT_FALSE(answer);
++  EXPECT_FALSE(nested);
++  EXPECT_EQ(mozilla::StealthOwnBinarySkips(), skips + 1);
++}
++
++namespace {
++
++// The NT path of the file of a module of this process, the way Mozilla's untrusted-modules code produces the
++// aResolvedNtPath a ModuleRecord takes: the file is opened with the access and sharing the loader uses and handed to
++// ValidateAndResolveModuleFile (UntrustedModulesProcessor.cpp:165, called at :1224 to get the path ModuleRecord is made from), which
++// gives the \Device\HarddiskVolumeN\... form. An empty result is a failure of the test, not a reason to skip it.
++nsString NtPathOfModule(HMODULE aModule) {
++  wchar_t dosPath[MAX_PATH * 4] = {};
++  const DWORD len = ::GetModuleFileNameW(aModule, dosPath, std::size(dosPath));
++  if (len == 0 || len >= std::size(dosPath)) {
++    return nsString();
++  }
++  nsAutoHandle file(::CreateFileW(dosPath, SYNCHRONIZE | FILE_EXECUTE | FILE_READ_DATA,
++                                  FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
++                                  FILE_ATTRIBUTE_NORMAL, nullptr));
++  if (file.get() == INVALID_HANDLE_VALUE) {
++    return nsString();
++  }
++  mozilla::ipc::FileDescriptor fd(file.get());
++  nsAutoString resolved;
++  if (!fd.IsValid() || !mozilla::ValidateAndResolveModuleFile(fd, resolved)) {
++    return nsString();
++  }
++  return nsString(resolved);
++}
++
++}  // namespace
++
++// hook-04 for the line in Mozilla's file: the test goes through Mozilla's own ModuleRecord, whose constructor runs
++// GetVersionAndVendorInfo, and so the hook line of untrusted-modules there (the signature lookup made through
++// StealthSignatureLookupUnlessOwn). For the running executable's own file the lookup is skipped: the counter of our file goes
++// up by exactly one and the vendor, when there is one, comes from the version resource and not from a signature. For a module
++// of the system (the control) the lookup is made and the counter does not move. Without the hook line Mozilla's statement does
++// not call our function, the counter stays at 0 and the test fails.
++TEST(StealthOwnBinaries, ModuleRecordSkipsTheSignatureLookupOfTheRunningExecutableOnly)
++{
++  const nsString exeNt = NtPathOfModule(nullptr);
++  ASSERT_FALSE(exeNt.IsEmpty());
++  wchar_t exePath[MAX_PATH * 4];
++  const DWORD exeLen = ::GetModuleFileNameW(nullptr, exePath, std::size(exePath));
++  ASSERT_TRUE(exeLen > 0 && exeLen < std::size(exePath));
++  if (!mozilla::StealthSkipsSignatureLookupOf(nsDependentString(exePath, exeLen))) {
++    GTEST_SKIP() << "the test process has no version resource of its own";
++  }
++
++  // The control: a module of the system. Its signature is looked up, so our counter does not move.
++  const nsString ntdllNt = NtPathOfModule(::GetModuleHandleW(L"ntdll.dll"));
++  ASSERT_FALSE(ntdllNt.IsEmpty());
++  const uint32_t beforeControl = mozilla::StealthOwnBinarySkips();
++  {
++    RefPtr<mozilla::ModuleRecord> control = new mozilla::ModuleRecord(ntdllNt);
++    EXPECT_NE(control->mResolvedDosName.get(), nullptr);
++  }
++  EXPECT_EQ(mozilla::StealthOwnBinarySkips(), beforeControl);
++
++  // The running executable: the lookup is skipped, once.
++  const uint32_t before = mozilla::StealthOwnBinarySkips();
++  RefPtr<mozilla::ModuleRecord> own = new mozilla::ModuleRecord(exeNt);
++  ASSERT_NE(own->mResolvedDosName.get(), nullptr);
++  EXPECT_EQ(mozilla::StealthOwnBinarySkips(), before + 1);
++  if (own->mVendorInfo.isSome()) {
++    EXPECT_TRUE(own->mVendorInfo->mSource == mozilla::VendorInfo::Source::VersionInfo)
++        << "the vendor of a module whose signature was not looked up came from a signature";
++  }
++}
+diff --git a/toolkit/xre/dllservices/tests/gtest/moz.build b/toolkit/xre/dllservices/tests/gtest/moz.build
+index 6cd878571663..037b4e3bf66b 100644
+--- a/toolkit/xre/dllservices/tests/gtest/moz.build
++++ b/toolkit/xre/dllservices/tests/gtest/moz.build
+@@ -10,6 +10,7 @@ UNIFIED_SOURCES += [
+     "TestModuleFileValidation.cpp",
+     "TestUntrustedModules.cpp",
+ ]
++UNIFIED_SOURCES += ["TestStealthOwnBinaries.cpp"]  # STEALTH-HOOK(platform/untrusted-modules)
+ 
+ LOCAL_INCLUDES += [
+     "/toolkit/components/telemetry/other",
+diff --git a/toolkit/xre/nsAppRunner.cpp b/toolkit/xre/nsAppRunner.cpp
+index 6153d33b8e96..f75faf61b1c0 100644
+--- a/toolkit/xre/nsAppRunner.cpp
++++ b/toolkit/xre/nsAppRunner.cpp
+@@ -357,6 +357,9 @@ constinit std::unique_ptr<WaylandProxy> gWaylandProxy;
+ 
+ #include "BinaryPath.h"
+ 
++#include "StealthGfxFeatureStatus.h"  // STEALTH-HOOK(platform/declaration-gate)
++#include "mozilla/widget/StealthDeclaredScreen.h"  // STEALTH-HOOK(fingerprint/screen-window/screen)
++
+ #ifdef FUZZING
+ #  include "FuzzerRunner.h"
+ 
+@@ -5992,6 +5995,10 @@ nsresult XREMain::XRE_mainRun() {
+     // ready in time for early consumers, such as the component loader.
+     mDirProvider.InitializeUserPrefs();
+ 
++    mozilla::gfx::StealthMarkUserPrefsRead();  // STEALTH-HOOK(platform/declaration-gate)
++    mozilla::widget::StealthFireHostGLProbeIfStock();  // STEALTH-HOOK(platform/declaration-gate)
++    mozilla::widget::StealthRefreshScreensFromDeclaration();  // STEALTH-HOOK(fingerprint/screen-window/screen)
++
+     // Now that preferences are loaded the profile service may be able to
+     // determine the correct startup profile.
+     mProfileSvc->UpdateCurrentProfile();
+diff --git a/toolkit/xre/nsWindowsWMain.cpp b/toolkit/xre/nsWindowsWMain.cpp
+index b7c376eadc14..50b22586b93b 100644
+--- a/toolkit/xre/nsWindowsWMain.cpp
++++ b/toolkit/xre/nsWindowsWMain.cpp
+@@ -18,6 +18,8 @@
+ 
+ #include <windows.h>
+ 
++#include "StealthPipeStdio.h"  // STEALTH-HOOK(automation/pipe)
++
+ #ifdef __MINGW32__
+ 
+ /* MingW currently does not implement a wide version of the
+@@ -114,6 +116,7 @@ static void FreeAllocStrings(int argc, char** argv) {
+ int wmain(int argc, WCHAR** argv) {
+   SanitizeEnvironmentVariables();
+   SetDllDirectoryW(L"");
++  StealthJugglerPipeStdio(argc, argv);  // STEALTH-HOOK(automation/pipe)
+ 
+   // Only run this code if LauncherProcessWin.h was included beforehand, thus
+   // signalling that the hosting process should support launcher mode.

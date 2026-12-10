@@ -1,0 +1,723 @@
+diff --git a/layout/base/PresShell.cpp b/layout/base/PresShell.cpp
+index ef946726297f..1d1fa0d96716 100644
+--- a/layout/base/PresShell.cpp
++++ b/layout/base/PresShell.cpp
+@@ -225,6 +225,8 @@
+ // relative to the max screen height/width
+ #define RELATIVE_SCALEFACTOR 0.0925f
+ 
++#include "StealthJugglerAck.h"  // STEALTH-HOOK(automation/input)
++
+ using namespace mozilla;
+ using namespace mozilla::css;
+ using namespace mozilla::dom;
+@@ -7234,6 +7236,7 @@ nsresult PresShell::HandleEvent(nsIFrame* aFrameForPresShell,
+                                 WidgetGUIEvent* aGUIEvent,
+                                 bool aDontRetargetEvents,
+                                 nsEventStatus* aEventStatus) {
++  StealthJugglerMouseAck jugglerMouseAck(aGUIEvent);  // STEALTH-HOOK(automation/input)
+   MOZ_ASSERT(aGUIEvent);
+ 
+   RecordModifiers(aGUIEvent);
+diff --git a/layout/base/StealthJugglerAck.h b/layout/base/StealthJugglerAck.h
+new file mode 100644
+index 000000000000..c6ed45dfe008
+--- /dev/null
++++ b/layout/base/StealthJugglerAck.h
+@@ -0,0 +1,126 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef mozilla_StealthJugglerAck_h
++#define mozilla_StealthJugglerAck_h
++
++// Header-only on purpose: it is included by PresShell.cpp alone, so it needs
++// no line in layout/base/moz.build.
++
++#include <stdint.h>
++
++#include "mozilla/Attributes.h"
++#include "mozilla/MouseEvents.h"
++#include "mozilla/Services.h"
++#include "nsCOMPtr.h"
++#include "nsIObserverService.h"
++#include "nsString.h"
++#include "nsXULAppAPI.h"
++
++namespace mozilla {
++
++/**
++ * Stealthfox [B217]: the renderer acks a juggler mouse event AFTER handling
++ * it, once. Declared on the stack in PresShell::HandleEvent right after
++ * RecordModifiers, so every return path of HandleEvent acks.
++ *
++ * The id is what `jugglerSendMouseEvent` handed back in the parent; it rode the
++ * event here (and through coalescing, which keeps the last id folded in).
++ * Content-side Juggler observes this to answer "has my input reached the page"
++ * - the question a driver cannot answer any other way, and the one whose
++ * answer was lost in the FF150 port. Zeroing the id after notifying is what
++ * makes it once: a nested HandleEvent on a child shell sees 0 and stays quiet.
++ * Not before the dispatch: the observer runs JavaScript synchronously, and a
++ * promise resumed from it would read the landing before the listeners below
++ * had recorded it.
++ *
++ * The string is "<type> <id>". In the PARENT process a third token says what
++ * the parent did with the event, read in the destructor, which runs after
++ * PostHandleEvent (where EventStateManager::HandleCrossProcessEvent decides
++ * the forward): " remote" when the event was posted to the content process
++ * (WidgetEvent::HasBeenPostedToRemoteProcess; the serialization marks the
++ * original event), " chrome" when the parent handled it and the content
++ * renderer will never see it (an open popup of the browser window takes the
++ * event). The parent's Juggler answers a "chrome" event at once, since no
++ * content ack will come.
++ */
++class MOZ_RAII StealthJugglerMouseAck final {
++ public:
++  // Reads the id the event carries now (0 when it is not a mouse event).
++  explicit StealthJugglerMouseAck(WidgetGUIEvent* aGUIEvent)
++      : mGUIEvent(aGUIEvent),
++        mJugglerEventId(aGUIEvent->AsMouseEvent()
++                            ? aGUIEvent->AsMouseEvent()->mJugglerEventId
++                            : 0) {}
++
++  // Does the ack, if the event still carries the id read in the constructor.
++  ~StealthJugglerMouseAck() {
++    if (!mJugglerEventId || !mGUIEvent->AsMouseEvent() ||
++        mGUIEvent->AsMouseEvent()->mJugglerEventId != mJugglerEventId) {
++      return;
++    }
++    const char* type = nullptr;
++    switch (mGUIEvent->mMessage) {
++      case eMouseMove:
++        type = "mousemove";
++        break;
++      case eMouseDown:
++        type = "mousedown";
++        break;
++      case eMouseUp:
++        type = "mouseup";
++        break;
++      // [B230]: a right press sends `mousedown` and then `contextmenu`, and
++      // `Page.dispatchMouseEvent` answers once the LAST event it sent is
++      // handled. Without this case that last event was never acked, and every
++      // right click waited out its bound.
++      case eContextMenu:
++        type = "contextmenu";
++        break;
++      // A drag event of the drag door (jugglerSendDragEvent) is a mouse event
++      // by class (WidgetDragEvent derives from WidgetMouseEvent) and carries
++      // the id the same way; the renderer that handles it is the one of the
++      // process that owns the point, which the parent routed it to. dragenter
++      // is not acked: the door's caller waits for the last event it sent, and
++      // that one is a dragover, a drop or an exit.
++      case eDragOver:
++        type = "dragover";
++        break;
++      case eDrop:
++        type = "drop";
++        break;
++      case eDragExit:
++        type = "dragexit";
++        break;
++      default:
++        return;
++    }
++    mGUIEvent->AsMouseEvent()->mJugglerEventId = 0;
++    if (nsCOMPtr<nsIObserverService> os =
++            mozilla::services::GetObserverService()) {
++      nsAutoString info;
++      info.AppendASCII(type);
++      info.Append(' ');
++      info.AppendInt(mJugglerEventId);
++      if (XRE_IsParentProcess()) {
++        info.AppendASCII(mGUIEvent->HasBeenPostedToRemoteProcess() ? " remote"
++                                                                   : " chrome");
++      }
++      os->NotifyObservers(nullptr, "juggler-mouse-event-hit-renderer",
++                          info.get());
++    }
++  }
++
++  StealthJugglerMouseAck(const StealthJugglerMouseAck&) = delete;
++  StealthJugglerMouseAck& operator=(const StealthJugglerMouseAck&) = delete;
++
++ private:
++  WidgetGUIEvent* const mGUIEvent;
++  const uint32_t mJugglerEventId;
++};
++
++}  // namespace mozilla
++
++#endif  // mozilla_StealthJugglerAck_h
+diff --git a/layout/base/StealthSurfaceFlags.h b/layout/base/StealthSurfaceFlags.h
+new file mode 100644
+index 000000000000..480cf0ec8a20
+--- /dev/null
++++ b/layout/base/StealthSurfaceFlags.h
+@@ -0,0 +1,57 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef StealthSurfaceFlags_h
++#define StealthSurfaceFlags_h
++
++#include <stdint.h>
++
++#include "mozilla/RefPtr.h"
++#include "mozilla/dom/HTMLCanvasElement.h"
++#include "nsLayoutUtils.h"
++
++// Our flag for nsLayoutUtils::SurfaceFromElement's aSurfaceFlags
++// (fingerprint/canvas/as-drawn): the canvas as drawn, without the noise a
++// page's readback gets. It is not in Mozilla's SFE_* enum because Mozilla
++// appends its new flags there on the next free bit, and a flag of ours there
++// would collide with one of Mozilla's in silence at a port (the merge sees two
++// different lines). Bit 31 is far from Mozilla's (they end at bit 8 in 157 and
++// 159); build/stealth_check_sources.py fails if an SFE_ flag takes it.
++// STEALTH-FLAG-SPACE(layout/base/nsLayoutUtils.h, SFE_)
++constexpr uint32_t kStealthSfeAsDrawn = 1u << 31;
++
++// Who asks for it: nsImageRenderer::PrepareImage, because -moz-element SHOWS
++// the element, like the screen, so a canvas is shown as drawn. It calls
++// nsLayoutUtils::StealthSurfaceFromElementAsDrawn.
++
++// Whether a caller of nsLayoutUtils::SurfaceFromElement asked for the canvas as
++// drawn. The one place that reads the flag.
++constexpr bool StealthWantsAsDrawn(uint32_t aSurfaceFlags) {
++  return (aSurfaceFlags & kStealthSfeAsDrawn) != 0;
++}
++
++// nsLayoutUtils::SurfaceFromElement(aElement, kStealthSfeAsDrawn) for the
++// browser's own readers: the overload is the one the static type of aElement
++// picks (Element* or HTMLCanvasElement*).
++template <class ElementT>
++mozilla::SurfaceFromElementResult nsLayoutUtils::StealthSurfaceFromElementAsDrawn(
++    ElementT* aElement) {
++  return SurfaceFromElement(aElement, kStealthSfeAsDrawn);
++}
++
++// nsLayoutUtils::SurfaceFromElement's snapshot of a canvas: as drawn when the
++// caller set kStealthSfeAsDrawn, else what Mozilla takes. Exactly one of the two
++// is called, with the same arguments; the snapshot with the noise is never taken
++// first.
++inline already_AddRefed<mozilla::gfx::SourceSurface>
++mozilla::dom::HTMLCanvasElement::StealthGetSurfaceSnapshot(
++    uint32_t aSurfaceFlags, gfxAlphaType* aOutAlphaType,
++    gfx::DrawTarget* aTarget) {
++  return StealthWantsAsDrawn(aSurfaceFlags)
++             ? GetSurfaceSnapshotAsDrawn(aOutAlphaType, aTarget)
++             : GetSurfaceSnapshot(aOutAlphaType, aTarget);
++}
++
++#endif  // StealthSurfaceFlags_h
+diff --git a/layout/base/gtest/TestStealthJugglerMouseAck.cpp b/layout/base/gtest/TestStealthJugglerMouseAck.cpp
+new file mode 100644
+index 000000000000..339cf2e2b93e
+--- /dev/null
++++ b/layout/base/gtest/TestStealthJugglerMouseAck.cpp
+@@ -0,0 +1,207 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// [B217]: the renderer acks a Juggler mouse event once, after handling it, with
++// "<type> <id>" on juggler-mouse-event-hit-renderer, plus a third token in the
++// parent process: "remote" when the event was posted to the content process,
++// "chrome" when the parent handled it. The object of
++// layout/base/StealthJugglerAck.h is the first local of PresShell::HandleEvent,
++// so its destructor runs when the function returns.
++
++#include "StealthJugglerAck.h"
++
++#include "gtest/gtest.h"
++#include "mozilla/MouseEvents.h"
++#include "mozilla/RefPtr.h"
++#include "mozilla/Services.h"
++#include "nsCOMPtr.h"
++#include "nsIObserver.h"
++#include "nsIObserverService.h"
++#include "nsString.h"
++#include "nsTArray.h"
++#include "nsXULAppAPI.h"
++
++using namespace mozilla;
++
++namespace {
++
++constexpr const char* kStealthAckTopic = "juggler-mouse-event-hit-renderer";
++
++class StealthAckObserver final : public nsIObserver {
++ public:
++  NS_DECL_ISUPPORTS
++
++  NS_IMETHOD Observe(nsISupports*, const char* aTopic,
++                     const char16_t* aData) override {
++    if (!strcmp(aTopic, kStealthAckTopic)) {
++      mNotifications.AppendElement(NS_ConvertUTF16toUTF8(aData));
++    }
++    return NS_OK;
++  }
++
++  nsTArray<nsCString> mNotifications;
++
++ private:
++  ~StealthAckObserver() = default;
++};
++
++NS_IMPL_ISUPPORTS(StealthAckObserver, nsIObserver)
++
++class StealthScopedAckObserver {
++ public:
++  StealthScopedAckObserver() : mObserver(new StealthAckObserver()) {
++    nsCOMPtr<nsIObserverService> os = services::GetObserverService();
++    if (os) {
++      os->AddObserver(mObserver, kStealthAckTopic, false);
++    }
++  }
++  ~StealthScopedAckObserver() {
++    nsCOMPtr<nsIObserverService> os = services::GetObserverService();
++    if (os) {
++      os->RemoveObserver(mObserver, kStealthAckTopic);
++    }
++  }
++  StealthAckObserver* operator->() { return mObserver; }
++
++ private:
++  RefPtr<StealthAckObserver> mObserver;
++};
++
++}  // namespace
++
++TEST(StealthJugglerMouseAck, AnEventWithAnIdIsAckedOnceWhenTheScopeEnds)
++{
++  StealthScopedAckObserver observer;
++  WidgetMouseEvent event(true, eMouseDown, nullptr);
++  event.mJugglerEventId = 7;
++  {
++    StealthJugglerMouseAck ack(&event);
++    EXPECT_EQ(observer->mNotifications.Length(), 0u);
++  }
++  ASSERT_EQ(observer->mNotifications.Length(), 1u);
++  EXPECT_TRUE(observer->mNotifications[0].EqualsLiteral("mousedown 7 chrome"));
++  // The id is cleared, so a nested handler of the same event stays quiet.
++  EXPECT_EQ(event.mJugglerEventId, 0u);
++}
++
++TEST(StealthJugglerMouseAck, TheTypeFollowsTheMessage)
++{
++  StealthScopedAckObserver observer;
++  const EventMessage messages[] = {eMouseMove, eMouseUp, eContextMenu};
++  for (EventMessage message : messages) {
++    WidgetMouseEvent event(false, message, nullptr);
++    event.mJugglerEventId = 1;
++    { StealthJugglerMouseAck ack(&event); }
++  }
++  ASSERT_EQ(observer->mNotifications.Length(), 3u);
++  EXPECT_TRUE(observer->mNotifications[0].EqualsLiteral("mousemove 1 chrome"));
++  EXPECT_TRUE(observer->mNotifications[1].EqualsLiteral("mouseup 1 chrome"));
++  EXPECT_TRUE(observer->mNotifications[2].EqualsLiteral("contextmenu 1 chrome"));
++}
++
++TEST(StealthJugglerMouseAck, ADragEventOfTheDragDoorIsAcked)
++{
++  // The drag door (jugglerSendDragEvent) sets the id on a WidgetDragEvent,
++  // which is a mouse event by class: the ack covers the drag types its caller
++  // waits for. dragenter is the one the door's caller never waits for.
++  StealthScopedAckObserver observer;
++  const EventMessage messages[] = {eDragOver, eDrop, eDragExit, eDragEnter};
++  for (EventMessage message : messages) {
++    WidgetDragEvent event(true, message, nullptr);
++    event.mJugglerEventId = 9;
++    { StealthJugglerMouseAck ack(&event); }
++    EXPECT_EQ(event.mJugglerEventId, message == eDragEnter ? 9u : 0u);
++  }
++  ASSERT_EQ(observer->mNotifications.Length(), 3u);
++  EXPECT_TRUE(observer->mNotifications[0].EqualsLiteral("dragover 9 chrome"));
++  EXPECT_TRUE(observer->mNotifications[1].EqualsLiteral("drop 9 chrome"));
++  EXPECT_TRUE(observer->mNotifications[2].EqualsLiteral("dragexit 9 chrome"));
++}
++
++TEST(StealthJugglerMouseAck, AnEventWithoutAnIdIsNotAcked)
++{
++  // Negative control: a native event has no id and nobody is told.
++  StealthScopedAckObserver observer;
++  WidgetMouseEvent event(true, eMouseDown, nullptr);
++  { StealthJugglerMouseAck ack(&event); }
++  EXPECT_EQ(observer->mNotifications.Length(), 0u);
++}
++
++TEST(StealthJugglerMouseAck, AnIdThatAnotherHandlerTookIsNotAckedAgain)
++{
++  StealthScopedAckObserver observer;
++  WidgetMouseEvent event(true, eMouseMove, nullptr);
++  event.mJugglerEventId = 3;
++  {
++    StealthJugglerMouseAck ack(&event);
++    event.mJugglerEventId = 0;
++  }
++  EXPECT_EQ(observer->mNotifications.Length(), 0u);
++}
++
++TEST(StealthJugglerMouseAck, AMessageWithoutAnAckTypeIsNotAcked)
++{
++  StealthScopedAckObserver observer;
++  WidgetMouseEvent event(true, eMouseEnterIntoWidget, nullptr);
++  event.mJugglerEventId = 4;
++  { StealthJugglerMouseAck ack(&event); }
++  EXPECT_EQ(observer->mNotifications.Length(), 0u);
++}
++
++// The gtest binary runs in the parent process, where the ack carries the third
++// token. The content-process string ("<type> <id>" alone) is not reachable
++// from here: XRE_IsParentProcess() is fixed for the process.
++TEST(StealthJugglerMouseAck, TheParentSaysWhetherTheEventWentToTheContentProcess)
++{
++  ASSERT_TRUE(XRE_IsParentProcess());
++  StealthScopedAckObserver observer;
++  {
++    WidgetMouseEvent event(true, eMouseDown, nullptr);
++    event.mJugglerEventId = 11;
++    event.MarkAsPostedToRemoteProcess();
++    ASSERT_TRUE(event.HasBeenPostedToRemoteProcess());
++    { StealthJugglerMouseAck ack(&event); }
++  }
++  {
++    WidgetMouseEvent event(true, eMouseUp, nullptr);
++    event.mJugglerEventId = 12;
++    ASSERT_FALSE(event.HasBeenPostedToRemoteProcess());
++    { StealthJugglerMouseAck ack(&event); }
++  }
++  ASSERT_EQ(observer->mNotifications.Length(), 2u);
++  EXPECT_TRUE(observer->mNotifications[0].EqualsLiteral("mousedown 11 remote"));
++  EXPECT_TRUE(observer->mNotifications[1].EqualsLiteral("mouseup 12 chrome"));
++}
++
++TEST(StealthJugglerMouseAck, TheMarkIsReadAfterTheHandlingNotBeforeIt)
++{
++  // The forward is decided while the event is handled, after the object is
++  // built: the token says what happened by the end of the scope.
++  StealthScopedAckObserver observer;
++  WidgetMouseEvent event(true, eMouseMove, nullptr);
++  event.mJugglerEventId = 13;
++  {
++    StealthJugglerMouseAck ack(&event);
++    event.MarkAsPostedToRemoteProcess();
++  }
++  ASSERT_EQ(observer->mNotifications.Length(), 1u);
++  EXPECT_TRUE(observer->mNotifications[0].EqualsLiteral("mousemove 13 remote"));
++}
++
++TEST(StealthJugglerMouseAck, NegativeControlTheOldStringHasNoThirdToken)
++{
++  // Red on the old header: it notified "<type> <id>" alone, which has no
++  // second space and no token.
++  StealthScopedAckObserver observer;
++  WidgetMouseEvent event(true, eMouseDown, nullptr);
++  event.mJugglerEventId = 14;
++  { StealthJugglerMouseAck ack(&event); }
++  ASSERT_EQ(observer->mNotifications.Length(), 1u);
++  const nsCString& info = observer->mNotifications[0];
++  int32_t firstSpace = info.FindChar(' ');
++  ASSERT_GE(firstSpace, 0);
++  int32_t secondSpace = info.FindChar(' ', firstSpace + 1);
++  EXPECT_GE(secondSpace, 0) << "the string carries no third token";
++  EXPECT_TRUE(info.EqualsLiteral("mousedown 14 chrome"));
++}
+diff --git a/layout/base/gtest/TestStealthSurfaceFlags.cpp b/layout/base/gtest/TestStealthSurfaceFlags.cpp
+new file mode 100644
+index 000000000000..1a3042048c7c
+--- /dev/null
++++ b/layout/base/gtest/TestStealthSurfaceFlags.cpp
+@@ -0,0 +1,41 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The flag of ours in nsLayoutUtils::SurfaceFromElement's aSurfaceFlags
++// (kStealthSfeAsDrawn): the canvas as drawn, for the browser's own readers.
++// Every other caller gets the snapshot a page gets, so the flag must be on no
++// bit of Mozilla's SFE_* flags, and StealthWantsAsDrawn must be true for it and
++// for nothing else.
++
++#include "StealthSurfaceFlags.h"
++
++#include "gtest/gtest.h"
++
++TEST(StealthSurfaceFlags, TheFlagIsOnNoBitOfMozillasFlags)
++{
++  const uint32_t mozilla[] = {
++      nsLayoutUtils::SFE_WANT_FIRST_FRAME_IF_IMAGE,
++      nsLayoutUtils::SFE_NO_COLORSPACE_CONVERSION,
++      nsLayoutUtils::SFE_ALLOW_NON_PREMULT,
++      nsLayoutUtils::SFE_NO_RASTERIZING_VECTORS,
++      nsLayoutUtils::SFE_USE_ELEMENT_SIZE_IF_VECTOR,
++      nsLayoutUtils::SFE_EXACT_SIZE_SURFACE,
++      nsLayoutUtils::SFE_ORIENTATION_FROM_IMAGE,
++      nsLayoutUtils::SFE_ALLOW_UNCROPPED_UNSCALED,
++  };
++  for (uint32_t flag : mozilla) {
++    EXPECT_EQ(flag & kStealthSfeAsDrawn, 0u);
++    // Mozilla's flags alone never ask for the canvas as drawn.
++    EXPECT_FALSE(StealthWantsAsDrawn(flag));
++  }
++}
++
++TEST(StealthSurfaceFlags, OnlyOurFlagAsksForTheCanvasAsDrawn)
++{
++  EXPECT_TRUE(StealthWantsAsDrawn(kStealthSfeAsDrawn));
++  EXPECT_TRUE(StealthWantsAsDrawn(kStealthSfeAsDrawn |
++                                  nsLayoutUtils::SFE_ALLOW_NON_PREMULT));
++  // Negative control: the default flags of a page's reader.
++  EXPECT_FALSE(StealthWantsAsDrawn(0));
++}
+diff --git a/layout/base/gtest/moz.build b/layout/base/gtest/moz.build
+index 9e7558fe897f..50d00e67fb31 100644
+--- a/layout/base/gtest/moz.build
++++ b/layout/base/gtest/moz.build
+@@ -8,6 +8,8 @@ UNIFIED_SOURCES += [
+     "TestAccessibleCaretManager.cpp",
+     "TestUniqueOrNonOwningPtr.cpp",
+ ]
++UNIFIED_SOURCES += ["TestStealthJugglerMouseAck.cpp"]  # STEALTH-HOOK(automation/input)
++UNIFIED_SOURCES += ["TestStealthSurfaceFlags.cpp"]  # STEALTH-HOOK(fingerprint/canvas/as-drawn)
+ 
+ # THE MOCK_METHOD2 macro from gtest triggers this clang warning and it's hard
+ # to work around, so we just ignore it.
+diff --git a/layout/base/nsLayoutUtils.cpp b/layout/base/nsLayoutUtils.cpp
+index aa6ef4435df0..9abeb4954112 100644
+--- a/layout/base/nsLayoutUtils.cpp
++++ b/layout/base/nsLayoutUtils.cpp
+@@ -173,6 +173,8 @@
+ #  include <unistd.h>
+ #endif
+ 
++#include "StealthSurfaceFlags.h"  // STEALTH-HOOK(fingerprint/canvas/as-drawn)
++
+ using namespace mozilla;
+ using namespace mozilla::dom;
+ using namespace mozilla::image;
+@@ -7385,7 +7387,7 @@ SurfaceFromElementResult nsLayoutUtils::SurfaceFromElement(
+     pAlphaType =
+         nullptr;  // Coersce GetSurfaceSnapshot to give us Opaque/Premult only.
+   }
+-  result.mSourceSurface = aElement->GetSurfaceSnapshot(pAlphaType, aTarget);
++  result.mSourceSurface = aElement->StealthGetSurfaceSnapshot(aSurfaceFlags, pAlphaType, aTarget);  // STEALTH-HOOK(fingerprint/canvas/as-drawn)
+   if (!result.mSourceSurface) {
+     // If the element doesn't have a context then we won't get a snapshot. The
+     // canvas spec wants us to not error and just draw nothing, so return an
+diff --git a/layout/base/nsLayoutUtils.h b/layout/base/nsLayoutUtils.h
+index 832bccbc3501..519352e10f00 100644
+--- a/layout/base/nsLayoutUtils.h
++++ b/layout/base/nsLayoutUtils.h
+@@ -2422,6 +2422,7 @@ class nsLayoutUtils {
+   static mozilla::SurfaceFromElementResult SurfaceFromElement(
+       mozilla::dom::HTMLVideoElement* aElement, uint32_t aSurfaceFlags,
+       RefPtr<DrawTarget>& aTarget, bool aOptimizeSourceSurface = true);
++  template <class ElementT> static mozilla::SurfaceFromElementResult StealthSurfaceFromElementAsDrawn(ElementT* aElement);  // STEALTH-HOOK(fingerprint/canvas/as-drawn)
+ 
+   /**
+    * When the document is editable by contenteditable attribute of its root
+diff --git a/layout/painting/nsImageRenderer.cpp b/layout/painting/nsImageRenderer.cpp
+index 6e464b48c901..898f8f21be9f 100644
+--- a/layout/painting/nsImageRenderer.cpp
++++ b/layout/painting/nsImageRenderer.cpp
+@@ -32,6 +32,8 @@
+ #include "nsLayoutUtils.h"
+ #include "nsStyleStructInlines.h"
+ 
++#include "StealthSurfaceFlags.h"  // STEALTH-HOOK(fingerprint/canvas/as-drawn)
++
+ using namespace mozilla;
+ using namespace mozilla::gfx;
+ using namespace mozilla::image;
+@@ -212,7 +214,7 @@ bool nsImageRenderer::PrepareImage() {
+             mForFrame->FirstContinuation(), mImage->AsElement().AsAtom());
+     // If the referenced element is an <img>, <canvas>, or <video> element,
+     // prefer SurfaceFromElement as it's more reliable.
+-    mImageElementSurface = nsLayoutUtils::SurfaceFromElement(paintElement);
++    mImageElementSurface = nsLayoutUtils::StealthSurfaceFromElementAsDrawn(paintElement);  // STEALTH-HOOK(fingerprint/canvas/as-drawn)
+ 
+     if (!mImageElementSurface.GetSourceSurface()) {
+       nsIFrame* paintServerFrame =
+diff --git a/layout/style/StealthMediaFeatures.h b/layout/style/StealthMediaFeatures.h
+new file mode 100644
+index 000000000000..b38cb5e6b791
+--- /dev/null
++++ b/layout/style/StealthMediaFeatures.h
+@@ -0,0 +1,80 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* The stealth declarations that nsMediaFeatures.cpp reads: the pointer
++ * capabilities. (The device size is not declared here: Mozilla's own code reads
++ * it from the Screen objects, which are the declared screen,
++ * widget/StealthDeclaredScreen.) Logic and comments live here; the Mozilla file
++ * only carries STEALTH-HOOK(fingerprint/screen-window/css-media) calls.
++ *
++ * Each function returns true and writes the declared value when something is
++ * declared; false means nothing is declared and Mozilla's code goes on. They
++ * are called as `if (T stealth; f(&stealth)) return stealth;`. */
++
++#ifndef LAYOUT_STYLE_STEALTHMEDIAFEATURES_H_
++#define LAYOUT_STYLE_STEALTHMEDIAFEATURES_H_
++
++#include <stdint.h>
++
++#include "StealthDeclarationGate.h"
++#include "Units.h"
++#include "mozilla/LookAndFeel.h"
++#include "mozilla/ServoTypes.h"
++#include "mozilla/StaticPrefs_zoom.h"
++#include "nsSize.h"
++
++namespace mozilla {
++
++/**
++ * The pointer capabilities declared for aID, as a PointerCapabilities
++ * bitmask: true and *aOut, or false when the engine is off or the pref for
++ * this ID is < 0 (not declared): the caller then falls through to the compiled
++ * default. Pointer capabilities are DECLARED, one value for the primary
++ * pointer and one for the union of all of them.
++ *
++ * Called in GetPointerCapabilities right after Mozilla's
++ * `TouchEventsOverride == Enabled` return (Juggler sets that override from
++ * has_touch, so a declaration in front of it would beat the override) and
++ * before the resistFingerprinting branch and the LookAndFeel::GetInt host read.
++ *
++ * This used to be a compiled `Fine | Hover` for both, with the comment
++ * "always report desktop pointer, consistent with maxTouchPoints=0". The
++ * intent was right and it stopped a real leak -
++ * `WinUtils::GetAllPointerCapabilities` adds Coarse whenever
++ * `SystemHasTouch()`, so a developer machine with a digitizer would have said
++ * `any-pointer: coarse` under a persona claiming a desktop. But it was a
++ * second source of truth for something the core already describes
++ * (`hardware.max_touch_points`), and it could not be pinned: a persona for a
++ * touch laptop was not expressible at all.
++ *
++ * The core derives both from the touch-point count, so `any-pointer`,
++ * `dom.w3c_touch_events.enabled` and `navigator.maxTouchPoints` cannot
++ * disagree - and they did. Measured 2026-08-09, our build reported the Touch
++ * interfaces present (the host has touch) with maxTouchPoints 0 and
++ * `any-pointer: coarse` false: a machine that supports touch events, has no
++ * touch points, and has no coarse pointer. No such machine exists.
++ *
++ * The prefs are read ONLY when the engine is active, and the declaration set
++ * is asserted complete only when a value was actually declared.
++ */
++inline bool StealthDeclaredPointerCapabilities(LookAndFeel::IntID aID,
++                                               PointerCapabilities* aOut) {
++  if (!gfx::StealthEngineActive()) {
++    return false;
++  }
++  const int32_t declared =
++      aID == LookAndFeel::IntID::PrimaryPointerCapabilities
++          ? StaticPrefs::zoom_stealth_pointer_primary()
++          : StaticPrefs::zoom_stealth_pointer_all();
++  if (declared >= 0) {
++    gfx::StealthAssertDeclarationsComplete();
++    *aOut = static_cast<PointerCapabilities>(declared);
++    return true;
++  }
++  return false;
++}
++
++}  // namespace mozilla
++
++#endif  // LAYOUT_STYLE_STEALTHMEDIAFEATURES_H_
+diff --git a/layout/style/nsMediaFeatures.cpp b/layout/style/nsMediaFeatures.cpp
+index 1f9613b8cd93..2745fbc20a31 100644
+--- a/layout/style/nsMediaFeatures.cpp
++++ b/layout/style/nsMediaFeatures.cpp
+@@ -29,6 +29,8 @@
+ #include "nsPresContext.h"
+ #include "nsStyleConsts.h"
+ 
++#include "StealthMediaFeatures.h"  // STEALTH-HOOK(fingerprint/screen-window/css-media)
++
+ using namespace mozilla;
+ using mozilla::dom::DisplayMode;
+ using mozilla::dom::Document;
+@@ -410,6 +412,7 @@ static PointerCapabilities GetPointerCapabilities(const Document* aDocument,
+       return PointerCapabilities::Coarse;
+     }
+   }
++  if (PointerCapabilities stealth; StealthDeclaredPointerCapabilities(aID, &stealth)) return stealth;  // STEALTH-HOOK(fingerprint/screen-window/css-media)
+ 
+   // The default value for Desktop is mouse-type pointer, and for Android
+   // a coarse pointer.
+diff --git a/layout/xul/StealthMenuConsume.h b/layout/xul/StealthMenuConsume.h
+new file mode 100644
+index 000000000000..a3d7407f181f
+--- /dev/null
++++ b/layout/xul/StealthMenuConsume.h
+@@ -0,0 +1,44 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef StealthMenuConsume_h
++#define StealthMenuConsume_h
++
++// nsMenuPopupFrame::ConsumeOutsideClicks answers "never" on Windows for the
++// popups of a menu, of a popupset and of a menu button, so that a click
++// outside such a menu both closes it and reaches what it hit. The branch is
++// compiled on Windows only; the engine on another platform answers as the
++// Windows build does (the one included by nsMenuPopupFrame.cpp alone).
++
++#include "StealthDeclarationGate.h"
++#include "mozilla/dom/Element.h"
++#include "mozilla/dom/NodeInfo.h"
++#include "nsGkAtoms.h"
++#include "nsIContent.h"
++#include "nsNameSpaceManager.h"
++
++// STEALTH-MIRROR(consumeoutsideclicks-never) nsMenuPopupFrame::ConsumeOutsideClicks, nsMenuPopupFrame.cpp:1951-1962 at FIREFOX_159_0_RELEASE
++// True when the engine is on, the build is not Windows (where Mozilla's own
++// branch answers) and the Windows branch would answer "never" for this popup's
++// parent.
++inline bool StealthWindowsMenuNeverConsumes(mozilla::dom::NodeInfo* aNodeInfo,
++                                            nsIContent* aParentContent) {
++#ifdef XP_WIN
++  return false;
++#else
++  if (!mozilla::gfx::StealthEngineActive()) {
++    return false;
++  }
++  return aNodeInfo->Equals(nsGkAtoms::menu, kNameSpaceID_XUL) ||
++         aNodeInfo->Equals(nsGkAtoms::popupset, kNameSpaceID_XUL) ||
++         ((aNodeInfo->Equals(nsGkAtoms::button, kNameSpaceID_XUL) ||
++           aNodeInfo->Equals(nsGkAtoms::toolbarbutton, kNameSpaceID_XUL)) &&
++          aParentContent->AsElement()->AttrValueIs(
++              kNameSpaceID_None, nsGkAtoms::type, nsGkAtoms::menu,
++              eCaseMatters));
++#endif
++}
++
++#endif  // StealthMenuConsume_h
+diff --git a/layout/xul/nsMenuPopupFrame.cpp b/layout/xul/nsMenuPopupFrame.cpp
+index 6293a170d379..0dc607861eaa 100644
+--- a/layout/xul/nsMenuPopupFrame.cpp
++++ b/layout/xul/nsMenuPopupFrame.cpp
+@@ -65,6 +65,8 @@
+ #include "nsWidgetsCID.h"
+ #include "nsXULPopupManager.h"
+ 
++#include "StealthMenuConsume.h"  // STEALTH-HOOK(automation/input)
++
+ using namespace mozilla;
+ using namespace mozilla::widget;
+ using mozilla::dom::Document;
+@@ -1949,6 +1951,7 @@ ConsumeOutsideClicksResult nsMenuPopupFrame::ConsumeOutsideClicks() {
+       return ConsumeOutsideClicks_True;  // Consume outside clicks for combo
+                                          // boxes on all platforms
+     }
++    if (StealthWindowsMenuNeverConsumes(ni, parentContent)) return ConsumeOutsideClicks_Never;  // STEALTH-HOOK(automation/input)
+ #if defined(XP_WIN)
+     // Don't consume outside clicks for menus in Windows
+     if (ni->Equals(nsGkAtoms::menu, kNameSpaceID_XUL) ||

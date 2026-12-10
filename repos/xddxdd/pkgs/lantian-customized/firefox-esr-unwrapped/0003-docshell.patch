@@ -1,0 +1,140 @@
+diff --git a/docshell/base/BrowsingContext.cpp b/docshell/base/BrowsingContext.cpp
+index 3194d436f7b5..539945c5c51f 100644
+--- a/docshell/base/BrowsingContext.cpp
++++ b/docshell/base/BrowsingContext.cpp
+@@ -99,6 +99,8 @@
+ #include "AutoplayPolicy.h"
+ #include "GVAutoplayRequestStatusIPC.h"
+ 
++#include "mozilla/dom/StealthSessionDeclaration.h"  // STEALTH-HOOK(fingerprint/locale-time/timezone)
++
+ extern mozilla::LazyLogModule gAutoplayPermissionLog;
+ extern mozilla::LazyLogModule gNavigationAPILog;
+ extern mozilla::LazyLogModule gTimeoutDeferralLog;
+@@ -1105,6 +1107,7 @@ void BrowsingContext::Attach(bool aFromIPC, ContentParent* aOriginProcess) {
+   if (XRE_IsParentProcess()) {
+     Canonical()->CanonicalAttach();
+   }
++  SeedDeclaredTimezoneAndLanguage(this);  // STEALTH-HOOK(fingerprint/locale-time/timezone)
+ }
+ 
+ void BrowsingContext::Detach(bool aFromIPC) {
+@@ -3555,7 +3558,7 @@ void BrowsingContext::DidSet(FieldIndex<IDX_LanguageOverride>,
+                              nsCString&& aOldValue) {
+   MOZ_ASSERT(IsTop());
+ 
+-  const nsCString& languageOverride = GetLanguageOverride();
++  const nsCString& languageOverride = StealthLanguageOrSession(GetLanguageOverride());  // STEALTH-HOOK(fingerprint/locale-time/timezone)
+ 
+   workerinternals::RuntimeService* rts =
+       workerinternals::RuntimeService::GetService();
+@@ -3572,7 +3575,7 @@ void BrowsingContext::DidSet(FieldIndex<IDX_LanguageOverride>,
+         if (languageOverride.IsEmpty()) {
+           JS::SetRealmLocaleOverride(realm, nullptr);
+         } else {
+-          JS::SetRealmLocaleOverride(
++          StealthSetRealmLocaleOverride(  // STEALTH-HOOK(fingerprint/locale-time/timezone)
+               realm, PromiseFlatCString(languageOverride).get());
+         }
+ 
+@@ -3850,7 +3853,7 @@ void BrowsingContext::DidSet(FieldIndex<IDX_TimezoneOverride>,
+                              nsString&& aOldValue) {
+   MOZ_ASSERT(IsTop());
+ 
+-  const nsString& timezoneOverride = GetTimezoneOverride();
++  const nsString& timezoneOverride = StealthTimezoneOrSession(GetTimezoneOverride());  // STEALTH-HOOK(fingerprint/locale-time/timezone)
+ 
+   PreOrderWalk([&](BrowsingContext* aBrowsingContext) {
+     if (RefPtr<WindowContext> windowContext =
+diff --git a/docshell/base/StealthDocShellAttrs.cpp b/docshell/base/StealthDocShellAttrs.cpp
+new file mode 100644
+index 000000000000..709c5c914f91
+--- /dev/null
++++ b/docshell/base/StealthDocShellAttrs.cpp
+@@ -0,0 +1,39 @@
++/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// Stealthfox: the two attributes Juggler sets; see nsIDocShell.idl for
++// where each is read (fileInputInterceptionEnabled by HTMLInputElement, the
++// file picker; bypassCSPEnabled by CSP_IsBypassedFor in nsCSPUtils). They are
++// declared by NS_DECL_NSIDOCSHELL and backed by two bit-fields of nsDocShell
++// that are false from construction (a default member initialiser in the
++// header): a docshell the automation never wrote to neither intercepts a file
++// picker nor bypasses a policy. The IDL declares the pair after
++// synchronizeLayoutHistoryState and persistLayoutHistoryState.
++
++#include "nsDocShell.h"
++
++NS_IMETHODIMP
++nsDocShell::GetFileInputInterceptionEnabled(bool* aEnabled) {
++  *aEnabled = mFileInputInterceptionEnabled;
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++nsDocShell::SetFileInputInterceptionEnabled(bool aEnabled) {
++  mFileInputInterceptionEnabled = aEnabled;
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++nsDocShell::GetBypassCSPEnabled(bool* aEnabled) {
++  *aEnabled = mBypassCSPEnabled;
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++nsDocShell::SetBypassCSPEnabled(bool aEnabled) {
++  mBypassCSPEnabled = aEnabled;
++  return NS_OK;
++}
+diff --git a/docshell/base/moz.build b/docshell/base/moz.build
+index 7b81554969b4..54932e3845e8 100644
+--- a/docshell/base/moz.build
++++ b/docshell/base/moz.build
+@@ -99,6 +99,7 @@ UNIFIED_SOURCES += [
+     "SerializedLoadContext.cpp",
+     "WindowContext.cpp",
+ ]
++UNIFIED_SOURCES += ["StealthDocShellAttrs.cpp"]  # STEALTH-HOOK(automation/docshell-attrs)
+ 
+ include("/ipc/chromium/chromium-config.mozbuild")
+ 
+diff --git a/docshell/base/nsDocShell.h b/docshell/base/nsDocShell.h
+index 30abb3494c8a..ec7b6077084a 100644
+--- a/docshell/base/nsDocShell.h
++++ b/docshell/base/nsDocShell.h
+@@ -1345,8 +1345,10 @@ class nsDocShell final : public nsDocLoader,
+   bool mIsBeingDestroyed : 1;
+ 
+   bool mIsExecutingOnLoadHandler : 1;
++  bool mFileInputInterceptionEnabled : 1 = false;  // STEALTH-HOOK(automation/docshell-attrs)
+ 
+   bool mInvisible : 1;
++  bool mBypassCSPEnabled : 1 = false;  // STEALTH-HOOK(automation/docshell-attrs)
+ 
+   // There has been an OnStartRequest for a non-about:blank URI
+   bool mHasLoadedNonBlankURI : 1;
+diff --git a/docshell/base/nsIDocShell.idl b/docshell/base/nsIDocShell.idl
+index db0721841de3..3e96e42a5484 100644
+--- a/docshell/base/nsIDocShell.idl
++++ b/docshell/base/nsIDocShell.idl
+@@ -691,6 +691,7 @@ interface nsIDocShell : nsIDocShellTreeItem
+    * @see nsISHEntry synchronizeLayoutHistoryState().
+    */
+   void synchronizeLayoutHistoryState();
++  attribute boolean fileInputInterceptionEnabled;  // STEALTH-HOOK(automation/docshell-attrs)
+ 
+   /**
+    * This attempts to save any applicable layout history state (like
+@@ -701,6 +702,7 @@ interface nsIDocShell : nsIDocShellTreeItem
+    * until session history state is moved into the parent process.
+    */
+   void persistLayoutHistoryState();
++  attribute boolean bypassCSPEnabled;  // STEALTH-HOOK(automation/docshell-attrs)
+ 
+   /**
+    * Cancels the planned form submission navigation, if there is any.

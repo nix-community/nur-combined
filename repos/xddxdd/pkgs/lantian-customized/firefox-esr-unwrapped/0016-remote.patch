@@ -1,0 +1,10 @@
+diff --git a/remote/marionette/atom.sys.mjs b/remote/marionette/atom.sys.mjs
+index ddb8cf29e83d..1012a8d60b86 100644
+--- a/remote/marionette/atom.sys.mjs
++++ b/remote/marionette/atom.sys.mjs
+@@ -48,3 +48,5 @@ function executeInContent(name, element, window) {
+     [element]
+   );
+ }
++
++ChromeUtils.importESModule("resource://gre/modules/juggler/StealthAtoms.sys.mjs").stealthRegisterAtoms(ATOMS);  // STEALTH-HOOK(automation/element-atoms)
