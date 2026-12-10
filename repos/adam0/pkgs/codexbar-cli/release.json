@@ -1,8 +1,8 @@
 {
-  "version": "0.85.0",
+  "version": "0.86.0",
   "hashes": {
-    "aarch64-linux": "sha256-IJ1HXSPmdvRjWQyfMExYwGc7kk72GMWLxGKd7nnkILU=",
-    "x86_64-linux": "sha256-rapce04J4msTXluVhwWnRhibKJref8PCax0FOCWVcqU="
+    "aarch64-linux": "sha256-ckPMV6ox4zfJcmFGYHzBvuKx2lpZAXS+SN7BD4j8CVU=",
+    "x86_64-linux": "sha256-jt6ev5MnJ2BgNDam0RdJXqdtxJW30q9vXKX6wHYWwjM="
   },
   "updater": {
     "type": "github-release-assets",
