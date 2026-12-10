@@ -10498,11 +10498,20 @@ diff --git a/dom/media/webrtc/transport/ipc/WebrtcTCPSocket.cpp b/dom/media/webr
 index 3dda7ca38aa4..bf6da3d4990e 100644
 --- a/dom/media/webrtc/transport/ipc/WebrtcTCPSocket.cpp
 +++ b/dom/media/webrtc/transport/ipc/WebrtcTCPSocket.cpp
-@@ -339,6 +339,8 @@ void WebrtcTCPSocket::OpenWithoutHttpProxy(nsIProxyInfo* aSocksProxyInfo) {
+@@ -24,6 +24,7 @@
+ #include "nsProxyRelease.h"
+ #include "nsSocketTransportService2.h"
+ #include "nsString.h"
++#include "transport/nr_stealth_network.h"  // STEALTH-HOOK(fingerprint/webrtc/declared-network)
+ 
+ namespace mozilla::net {
+ 
+@@ -339,6 +340,9 @@
      return;
    }
  
-+  StealthTcpSocketBorn(this, &prAddr);  // STEALTH-HOOK(fingerprint/webrtc/declared-network)
++  (void)mozilla::StealthTcpSocketBorn(mTransport, mProxyConfig.ptrOr(nullptr),
++                                       mLocalAddress.get(), mLocalPort, &prAddr);  // STEALTH-HOOK(fingerprint/webrtc/declared-network)
 +
    mozilla::net::NetAddr addr(&prAddr);
    rv = mTransport->Bind(&addr);
