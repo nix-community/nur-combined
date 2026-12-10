@@ -4,6 +4,7 @@
 	fetchFromGitHub,
 	makeWrapper,
 	pkg-config,
+	aws-lc,
 	desktop-file-utils,
 	fontconfig,
 	freetype,
@@ -61,8 +62,10 @@ rustPlatform.buildRustPackage {
 		else if package == "nixbox-tui" then [ "--workspace" "--exclude" "nixbox" ]
 		else [ "--package" "nixbox-cli" "--package" "nixbox-cmd" ];
 
-	nativeBuildInputs = [ makeWrapper ] ++ lib.optionals gui [ pkg-config desktop-file-utils ];
-	buildInputs = lib.optionals gui (guiLibraries ++ [ fontconfig freetype ]);
+	# nixpkgs' cargo setup hook exports AWS_LC_SYS_USE_SYSTEM=1, so aws-lc-sys
+	# must find the packaged aws-lc through pkg-config instead of building its own.
+	nativeBuildInputs = [ makeWrapper pkg-config ] ++ lib.optionals gui [ desktop-file-utils ];
+	buildInputs = [ aws-lc ] ++ lib.optionals gui (guiLibraries ++ [ fontconfig freetype ]);
 
 	postInstall = ''
 		for executable in ${binary}; do
