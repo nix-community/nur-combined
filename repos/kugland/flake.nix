@@ -3,14 +3,6 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   inputs.flake-parts.url = "github:hercules-ci/flake-parts";
-  inputs.neocities-deploy = {
-    url = "github:kugland/neocities-deploy";
-    flake = false;
-  };
-  inputs.rpl = {
-    url = "github:kugland/rpl";
-    flake = false;
-  };
 
   outputs =
     {
@@ -37,12 +29,7 @@
           ...
         }:
         {
-          packages = lib.filterAttrs (_: lib.isDerivation) (
-            import ./. {
-              inherit pkgs system;
-              srcs = { inherit (inputs) neocities-deploy rpl; };
-            }
-          );
+          packages = lib.filterAttrs (_: lib.isDerivation) (import ./. { inherit pkgs system; });
         };
     };
 }
