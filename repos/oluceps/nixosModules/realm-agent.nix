@@ -318,6 +318,7 @@ in
             "CAP_NET_ADMIN"
             "CAP_SYS_ADMIN"
             "CAP_SYS_PTRACE"
+            "CAP_KILL"
             "CAP_SETUID"
             "CAP_SETGID"
             "CAP_CHOWN"

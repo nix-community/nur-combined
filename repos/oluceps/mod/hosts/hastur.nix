@@ -67,6 +67,7 @@
             # xray
             june
             vocat
+            artex
             magpie
             gamepad
             # h3image

@@ -199,6 +199,10 @@ func TestWorkerReadinessKeepsListenersReserved(t *testing.T) {
 		if err != nil || flags&unix.FD_CLOEXEC == 0 {
 			t.Fatalf("received listener %d lacks CLOEXEC: %v", fd, err)
 		}
+		statusFlags, err := unix.FcntlInt(uintptr(fd), unix.F_GETFL, 0)
+		if err != nil || statusFlags&unix.O_NONBLOCK == 0 {
+			t.Fatalf("received listener %d lost O_NONBLOCK: flags=%#x err=%v", fd, statusFlags, err)
+		}
 	}
 
 	// The worker closes its sockets, but the controller still holds every port.
@@ -253,6 +257,89 @@ func TestWorkerReadinessRejectsIncompleteListeners(t *testing.T) {
 		t.Fatalf("rejecting readiness leaked a socket: %v", err)
 	}
 	other.Close()
+}
+
+func TestWorkerReadinessDoesNotBlockDNSClose(t *testing.T) {
+	parent, child, err := workerReadySocket()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer parent.Close()
+	defer child.Close()
+	if err := parent.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+
+	var tcp []*net.TCPListener
+	for _, family := range []struct{ ip, suffix string }{{"127.0.0.1", "4"}, {"::1", "6"}} {
+		listener, err := net.ListenTCP("tcp"+family.suffix, &net.TCPAddr{IP: net.ParseIP(family.ip)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { listener.Close() })
+		tcp = append(tcp, listener)
+	}
+
+	var servers *udpDNS
+	for base := uint16(35053); base < 36000; base += dnsSlots {
+		var startErr error
+		servers, startErr = startDNS(newResolver(workload{}), base)
+		if startErr == nil {
+			break
+		}
+	}
+	if servers == nil {
+		t.Fatal("failed to allocate free UDP DNS ports")
+	}
+
+	if err := sendWorkerReady(child, tcp, servers.conns); err != nil {
+		servers.Close()
+		t.Fatal(err)
+	}
+	fds, err := receiveWorkerReady(parent)
+	if err != nil {
+		servers.Close()
+		t.Fatal(err)
+	}
+	defer closeFDs(fds)
+
+	sender, err := net.DialUDP("udp4", nil, servers.conns[0].LocalAddr().(*net.UDPAddr))
+	if err != nil {
+		servers.Close()
+		t.Fatal(err)
+	}
+	query := new(dns.Msg)
+	query.SetQuestion("example.invalid.", dns.TypeA)
+	wire, err := query.Pack()
+	if err != nil {
+		sender.Close()
+		servers.Close()
+		t.Fatal(err)
+	}
+	if _, err := sender.Write(wire); err != nil {
+		sender.Close()
+		servers.Close()
+		t.Fatal(err)
+	}
+	sender.SetReadDeadline(time.Now().Add(time.Second))
+	var reply [512]byte
+	if _, err := sender.Read(reply[:]); err != nil {
+		sender.Close()
+		servers.Close()
+		t.Fatal(err)
+	}
+	sender.Close()
+
+	closed := make(chan struct{})
+	go func() {
+		servers.Close()
+		close(closed)
+	}()
+	select {
+	case <-closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("servers.Close() deadlocked after sendWorkerReady")
+	}
 }
 
 func TestDNSOccupiedListenerAndRecovery(t *testing.T) {

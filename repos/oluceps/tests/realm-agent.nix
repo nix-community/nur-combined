@@ -106,6 +106,8 @@ assert !(builtins.elem "realm-agent.service" cfg.systemd.services.fixture.requir
 assert lib.any (lib.hasInfix "gate --socket /run/realm-agent/fixture/control.sock")
   cfg.systemd.services.fixture.serviceConfig.ExecStartPre;
 assert cfg.systemd.services.realm-agent.serviceConfig.KillMode == "control-group";
+assert builtins.elem "CAP_KILL"
+  cfg.systemd.services.realm-agent.serviceConfig.CapabilityBoundingSet;
 assert cfg.systemd.services.realm-agent.serviceConfig.DelegateSubgroup == "supervisor";
 assert
   cfg.systemd.services.realm-agent.serviceConfig.Delegate == [

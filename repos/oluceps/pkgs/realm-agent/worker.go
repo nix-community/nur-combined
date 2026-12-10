@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/cilium/ebpf"
@@ -17,6 +18,24 @@ import (
 )
 
 const workerListenerCount = 2 + 2*dnsSlots // TCP and UDP DNS, on both address families.
+
+func dupListenerFD(conn syscall.Conn) (int, error) {
+	raw, err := conn.SyscallConn()
+	if err != nil {
+		return -1, err
+	}
+	var dupFD int
+	var dupErr error
+	if err := raw.Control(func(fd uintptr) {
+		dupFD, dupErr = unix.FcntlInt(fd, unix.F_DUPFD_CLOEXEC, 0)
+	}); err != nil {
+		return -1, err
+	}
+	if dupErr != nil {
+		return -1, dupErr
+	}
+	return dupFD, nil
+}
 
 func workerReadySocket() (*net.UnixConn, *os.File, error) {
 	pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_SEQPACKET|unix.SOCK_CLOEXEC, 0)
@@ -37,7 +56,7 @@ func workerReadySocket() (*net.UnixConn, *os.File, error) {
 // Transfer a reference to every listener so an exited worker cannot release
 // its ports while the controller's BPF links still point at them.
 func sendWorkerReady(ready *os.File, tcp []*net.TCPListener, udp []*net.UDPConn) error {
-	var listeners []interface{ File() (*os.File, error) }
+	var listeners []syscall.Conn
 	for _, l := range tcp {
 		listeners = append(listeners, l)
 	}
@@ -45,13 +64,13 @@ func sendWorkerReady(ready *os.File, tcp []*net.TCPListener, udp []*net.UDPConn)
 		listeners = append(listeners, l)
 	}
 	fds := make([]int, 0, len(listeners))
+	defer func() { closeFDs(fds) }()
 	for _, l := range listeners {
-		f, err := l.File()
+		fd, err := dupListenerFD(l)
 		if err != nil {
 			return err
 		}
-		defer f.Close()
-		fds = append(fds, int(f.Fd()))
+		fds = append(fds, fd)
 	}
 	return unix.Sendmsg(int(ready.Fd()), []byte("READY\n"), unix.UnixRights(fds...), nil, unix.MSG_NOSIGNAL)
 }

@@ -130,7 +130,7 @@ def runner(agent, user, worker):
                             "-p", "UMask=0077",
                             "-p", "PrivateTmp=yes", "-p", "BindPaths=" + str(root),
                             "-p", "ReadWritePaths=" + str(root) + " /sys/fs/cgroup/system.slice/" + controller,
-                            "-p", "CapabilityBoundingSet=CAP_BPF CAP_NET_ADMIN CAP_SYS_ADMIN CAP_SYS_PTRACE CAP_SETUID CAP_SETGID CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER",
+                            "-p", "CapabilityBoundingSet=CAP_BPF CAP_NET_ADMIN CAP_SYS_ADMIN CAP_SYS_PTRACE CAP_KILL CAP_SETUID CAP_SETGID CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER",
                             agent, "serve", "--config", str(config)], check=True)
             return int(check(["systemctl", "show", controller, "-p", "MainPID", "--value"]))
         def worker_info(i):

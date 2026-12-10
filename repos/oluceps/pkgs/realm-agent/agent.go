@@ -36,11 +36,17 @@ type instance struct {
 func (i *instance) close() {
 	i.capture.Close()
 	i.lease.Close()
-	i.cancel()
 	select {
 	case <-i.done:
+		i.cancel()
 	case <-time.After(3 * time.Second):
-		_ = i.command.Process.Kill()
+		i.cancel()
+		if err := i.command.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+			slog.Warn("kill worker failed", "error", err)
+		}
+		if i.resources != nil {
+			_ = writeGroup(i.resources, "cgroup.kill", "1")
+		}
 		<-i.done
 	}
 	i.cgroup.Close()
@@ -352,6 +358,9 @@ func (c *controller) start(ctx context.Context, cg, ns *os.File, key string) (*i
 	}
 	defer func() {
 		if !ok {
+			if i != nil {
+				_ = writeGroup(resources, "cgroup.kill", "1")
+			}
 			resources.Close()
 		}
 	}()
