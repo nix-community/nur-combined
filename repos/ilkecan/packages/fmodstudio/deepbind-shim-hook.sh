@@ -3,15 +3,15 @@
 
 deepbindShimHook() {
     echo "Executing deepbindShimHook"
-    # Validate that deepbindShimLibraries is set and non-empty.
-    if [[ -z "${deepbindShimLibraries:-}" ]]; then
+    local -a libs=()
+    concatTo libs deepbindShimLibraries
+    if (( ${#libs[@]} == 0 )); then
         echo "Error: 'deepbindShimLibraries' must be set when using deepbindShimHook."
         return 1
     fi
 
-    # Build the C condition expression from the space-separated library list.
-    local checks=""
-    for lib in $deepbindShimLibraries; do
+    local checks="" lib
+    for lib in "${libs[@]}"; do
         if [[ -n "$checks" ]]; then
             checks+=" || "
         fi
@@ -21,7 +21,7 @@ deepbindShimHook() {
     # Generate and compile the shim.
     local shimSrc
     shimSrc=$(mktemp "${TMPDIR:-/tmp}/deepbind-shim-XXXXXX.c")
-    sed "s|@DEEPBIND_CHECKS@|$checks|" @shimTemplate@ > "$shimSrc"
+    substitute @shimTemplate@ "$shimSrc" --replace-fail @DEEPBIND_CHECKS@ "$checks"
 
     mkdir -p "$out/lib"
     local shimPath="$out/lib/deepbind-shim.so"

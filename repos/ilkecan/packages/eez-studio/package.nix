@@ -2,11 +2,11 @@
   lib,
   buildNpmPackage,
   cmake,
-  copyDesktopItems,
+  dpkg,
   electron,
   fetchFromGitHub,
+  fpm,
   icoutils,
-  makeDesktopItem,
   makeWrapper,
   nix-update-script,
   pngquant,
@@ -15,22 +15,25 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "eez-studio";
-  version = "0.29.0-unstable-2026-08-29";
+  version = "0.29.0-unstable-2026-12-09";
 
   src = fetchFromGitHub {
     owner = "eez-open";
     repo = "studio";
     # There isn't any release that include the fixes to support electron_43.
     # Switch to using `tag` instead of `rev` after 0.29.1+.
-    rev = "453b39c13ea4ca5914c3901af5b518077fa75fde";
-    hash = "sha256-QB50e4aIb2O/gw5YBftvFLNs4snVoy3WHx4fd34xOkQ=";
+    rev = "a77ebfcf5c689b53b05359e300bf1cdb64dbc42e";
+    hash = "sha256-7BiI4TW38XZu+qijzNKt1sqvEQCHBUz0OtIEgTUhM68=";
   };
 
-  npmDepsHash = "sha256-bKVb41kpx/5J28pgsqpD1ET6yYxYAzPbTwFq2hhuhuo=";
+  npmDepsHash = "sha256-q1zJIJ97pAroUiewEySnqy0ytLT6KPMv+BytBr3HkEg=";
+
+  __structuredAttrs = true;
 
   env = {
     ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
     npm_config_build_from_source = "true";
+    USE_SYSTEM_FPM = "true";
   };
 
   npmFlags = [
@@ -44,7 +47,8 @@ buildNpmPackage (finalAttrs: {
 
   nativeBuildInputs = [
     cmake
-    copyDesktopItems
+    dpkg
+    fpm
     icoutils
     makeWrapper
   ];
@@ -55,9 +59,16 @@ buildNpmPackage (finalAttrs: {
     udev
   ];
 
+  # npm prepares the Git dependency `lv_font_conv` in a shell that sources
+  # `$stdenv/setup`, but structured attributes do not export `stdenv`.
+  # TODO: remove once https://github.com/NixOS/nixpkgs/pull/547948 is merged.
+  prePatch = ''
+    export stdenv
+  '';
+
   postPatch = ''
     # Workaround for https://github.com/electron/electron/issues/31121
-    substituteInPlace packages/project-editor/flow/expression/parser.ts \
+    substituteInPlace packages/project-editor/eez-gui-lite/build.ts \
       --replace-fail 'process.resourcesPath!' "'$out/share/eez-studio/resources'"
     substituteInPlace packages/project-editor/lvgl/build.ts \
       --replace-fail 'process.resourcesPath!' "'$out/share/eez-studio/resources'"
@@ -70,10 +81,11 @@ buildNpmPackage (finalAttrs: {
     npm rebuild ${lib.escapeShellArgs finalAttrs.npmFlags}
   '';
 
+  # Build upstream's deb target so Electron Builder remains the source of truth
+  # for the desktop entry, MIME types and icon layout extracted below.
   postBuild = ''
     npm exec electron-builder -- \
-      --linux \
-      --dir \
+      --linux deb \
       --config.electronDist=${electron.dist} \
       --config.electronVersion=${electron.version} \
     ;
@@ -90,37 +102,22 @@ buildNpmPackage (finalAttrs: {
       --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
       --inherit-argv0
 
-    install -Dm644 ${./mime-info.xml} $out/share/mime/packages/eez-studio.xml
+    deb_root=$(mktemp -d)
+    dpkg-deb --extract dist/*.deb "$deb_root"
+    cp -r "$deb_root/usr/share/"{applications,icons,mime} $out/share
 
+    substituteInPlace $out/share/applications/eezstudio.desktop \
+      --replace-fail '/opt/EEZ Studio/eezstudio' "$out/bin/eez-studio"
+
+    # The deb only has the 512x512 icon, so add the smaller sizes from icon.ico.
     icotool -x icon.ico
     for f in icon_*.png; do
       res=$(basename "$f" ".png" | cut -d"_" -f3 | cut -d"x" -f1-2)
-      install -Dm644 "$f" "$out/share/icons/hicolor/$res/apps/eez-studio.png"
-    done;
+      install -Dm644 "$f" "$out/share/icons/hicolor/$res/apps/eezstudio.png"
+    done
 
     runHook postInstall
   '';
-
-  # https://github.com/eez-open/studio/blob/master/installation/make-electron-builder-yml.ts
-  desktopItems = [
-    (makeDesktopItem {
-      name = finalAttrs.pname;
-      desktopName = "EEZ Studio";
-      exec = "eez-studio %U";
-      terminal = false;
-      type = "Application";
-      icon = "eez-studio";
-      startupWMClass = "EEZ Studio";
-      comment = "EEZ Studio is a free and open source cross-platform low-code tool for embedded GUIs. Built-in EEZ Flow enables the creation of complex scenarios for test and measurement automation, and the Instruments feature offers remote control of multiple T&M equipment.";
-      mimeTypes = [
-        "application/x-eez-project"
-        "application/x-eez-dashboard"
-      ];
-      categories = [
-        "Utility"
-      ];
-    })
-  ];
 
   # TODO remove `extraArgs` after 0.29.1+
   passthru.updateScript = nix-update-script {

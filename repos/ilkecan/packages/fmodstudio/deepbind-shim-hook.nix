@@ -20,7 +20,7 @@ makeSetupHook {
 
       Usage:
         nativeBuildInputs = [ deepbindShimHook ];
-        deepbindLibraries = [ "libfsbvorbis" ];
+        deepbindShimLibraries = [ "libfsbvorbis" ];
 
       The hook compiles a small C shim during preFixup and automatically
       injects it into the active wrapping mechanism (wrapQtAppsHook,

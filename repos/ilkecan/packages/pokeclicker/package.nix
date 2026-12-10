@@ -25,6 +25,8 @@ buildNpmPackage (finalAttrs: {
 
   npmDepsHash = "sha256-HC3fmGclhvjA3tSTVndWN5z1K6nG7KX29tRwnC1DGyw=";
 
+  __structuredAttrs = true;
+
   nativeBuildInputs = [
     copyDesktopItems
     icoutils
@@ -64,6 +66,7 @@ buildNpmPackage (finalAttrs: {
     runHook postInstall
   '';
 
+  # Upstream ships no desktop entry
   desktopItems = [
     (makeDesktopItem {
       name = finalAttrs.pname;
@@ -80,8 +83,9 @@ buildNpmPackage (finalAttrs: {
   passthru.updateScript = nix-update-script { };
 
   meta = {
-    description = "The new and improved version of the popular idle/incremental PokéClicker";
+    description = "Idle/incremental Pokémon game";
     homepage = "https://pokeclicker.com/";
+    changelog = "https://github.com/pokeclicker/pokeclicker/releases/tag/${finalAttrs.src.tag}";
     license =
       with lib.licenses;
       AND [

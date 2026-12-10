@@ -4,6 +4,8 @@ pr = "https://github.com/NixOS/nixpkgs/pull/542677"
 [eez-studio]
 pr = "https://github.com/NixOS/nixpkgs/pull/493671"
 
+[flake-input-linter]
+
 [fmodstudio]
 pr = "https://github.com/NixOS/nixpkgs/pull/491823"
 
@@ -19,6 +21,9 @@ pr = "https://github.com/NixOS/nixpkgs/pull/491823"
 pr = "https://github.com/NixOS/nixpkgs/pull/545651"
 
 [scopebuddy]
+pr = "https://github.com/NixOS/nixpkgs/pull/598984"
+merged = true
+removeAfter = 2611
 
 [wl-find-cursor]
 pr = "https://github.com/NixOS/nixpkgs/pull/504085"

@@ -21,15 +21,17 @@ jobs:
           extra_nix_config: |
             build-dir = /nix/build
             experimental-features = ca-derivations flakes impure-derivations nix-command
-            extra-substituters = https://ilkecan.cachix.org?priority=41 https://nix-community.cachix.org?priority=42
-            extra-trusted-public-keys = ilkecan.cachix.org-1:hXb7Vo9EzaXiEb0elvG6Tt5TrP3zrcadyoX8c+lbeCY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
             http-connections = 128
             lint-url-literals = fatal
             max-substitution-jobs = 128
 
-      - run: nix run
+      - run: nix run .#ci
         env:
           CACHIX_AUTH_TOKEN: "${{ secrets.CACHIX_AUTH_TOKEN }}"
 
+      # Ping NUR here as the last step instead of starting another runner after
+      # the merge. PRs usually have auto-merge enabled, and NUR fetches with a
+      # longer delay than the merge takes. Even if NUR fetches too early, its
+      # periodic polling picks the change up later.
       - name: Trigger NUR update
         run: curl -XPOST "https://nur-update.nix-community.org/update?repo=ilkecan"

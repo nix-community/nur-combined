@@ -22,13 +22,13 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "scopebuddy";
-  version = "1.5.0";
+  version = "1.5.1";
 
   src = fetchFromGitHub {
     owner = "OpenGamingCollective";
     repo = "ScopeBuddy";
     tag = finalAttrs.version;
-    hash = "sha256-Z4KE6Qs5dcNdoEra1sx69I8EsxztAeVNGgO0ltYz7r0=";
+    hash = "sha256-+O+DifgDFLg0OEJPdFb6EcgfGmQu/uDycNWsTzDm+pc=";
   };
 
   __structuredAttrs = true;
@@ -47,9 +47,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   # The SCB_AUTO_* display detection uses kscreen-doctor, gdctl, gnome-randr or
   # wlr-randr. kscreen-doctor and gdctl come with KDE Plasma and GNOME and are
-  # taken from PATH. gamescope, gnome-randr and wlr-randr are appended to PATH
-  # as fallbacks, so copies already in PATH take precedence, e.g. the
-  # capSysNice gamescope wrapper of the NixOS `programs.gamescope` module.
+  # taken from PATH.
+  #
+  # gamescope, gnome-randr and wlr-randr are appended to PATH as fallbacks, so
+  # copies already in PATH take precedence, e.g. the capSysNice gamescope
+  # wrapper of the NixOS `programs.gamescope` module.
   installPhase = ''
     runHook preInstall
 

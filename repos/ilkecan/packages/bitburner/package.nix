@@ -2,30 +2,35 @@
   lib,
   buildNpmPackage,
   callPackage,
+  copyDesktopItems,
   electron,
   fetchFromGitHub,
+  makeDesktopItem,
   makeWrapper,
   nix-update-script,
 }:
 
 buildNpmPackage (finalAttrs: {
   pname = "bitburner";
-  version = "3.0.1";
+  version = "3.0.2";
 
   src = fetchFromGitHub {
     owner = "bitburner-official";
     repo = "bitburner-src";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-6S3UWDNmpCvkfMscncb+Ca3GTwCiF8cugs30Og5DT6c=";
+    hash = "sha256-dknZU/zwnE3GyBzYv8yN+PXVGe/D5LxBp8IeJ6zHRI8=";
   };
 
-  npmDepsHash = "sha256-zQQ1PV5NhzD1LJVXUmW6hW479JfZ5qWTnjxfSIz/XVA=";
+  npmDepsHash = "sha256-JCN64MOSp6sgaL8sDCTWY7rf4ekUJ6LFPW8/nYkrHpM=";
+
+  __structuredAttrs = true;
 
   env = {
     ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
   };
 
   nativeBuildInputs = [
+    copyDesktopItems
     makeWrapper
   ];
 
@@ -43,10 +48,32 @@ buildNpmPackage (finalAttrs: {
 
     makeWrapper ${lib.getExe electron} $out/bin/bitburner \
       --add-flags $out/share/bitburner \
+      --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
       --inherit-argv0
+
+    for size in 16 32 192 512; do
+      install -Dm644 dist/favicon-''${size}x''${size}.png \
+        $out/share/icons/hicolor/''${size}x''${size}/apps/bitburner.png
+    done
+    install -Dm644 assets/Steam/logo.svg $out/share/icons/hicolor/scalable/apps/bitburner.svg
 
     runHook postInstall
   '';
+
+  # Upstream ships no desktop entry
+  desktopItems = [
+    (makeDesktopItem {
+      name = finalAttrs.pname;
+      desktopName = "Bitburner";
+      genericName = "Programming incremental game";
+      exec = finalAttrs.meta.mainProgram;
+      terminal = false;
+      type = "Application";
+      icon = "bitburner";
+      comment = finalAttrs.meta.description;
+      categories = [ "Game" ];
+    })
+  ];
 
   passthru = {
     electron = callPackage ./electron.nix { inherit (finalAttrs) src version; };

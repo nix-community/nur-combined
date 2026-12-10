@@ -8,7 +8,7 @@
   wayland-scanner,
 }:
 
-stdenv.mkDerivation {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "wl-find-cursor";
   version = "0-unstable-2026-02-03";
 
@@ -49,4 +49,4 @@ stdenv.mkDerivation {
     maintainers = with lib.maintainers; [ ilkecan ];
     platforms = lib.platforms.linux;
   };
-}
+})

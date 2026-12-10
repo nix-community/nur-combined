@@ -4,10 +4,12 @@
   ...
 }:
 
+let
+  lib' = import ../../lib.nix { inherit lib; };
+in
 {
+  meta.maintainers = with lib.maintainers; [ ilkecan ];
+
   # Home Manager has no equivalent of the NixOS `utils` module argument.
-  _module.args.nixosUtils = import ../../lib/nixos-utils.nix {
-    inherit lib;
-    nixpkgs = pkgs.path;
-  };
+  _module.args.nixosUtils = lib'.mkNixosUtils pkgs.path;
 }

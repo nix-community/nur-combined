@@ -1,9 +1,8 @@
 {
   lib,
-  nixpkgs,
 }:
 
 let
-  lib' = import ./lib { inherit lib lib' nixpkgs; };
+  lib' = import ./lib { inherit lib lib'; };
 in
 lib'

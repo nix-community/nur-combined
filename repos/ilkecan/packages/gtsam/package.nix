@@ -106,10 +106,12 @@ stdenv.mkDerivation (finalAttrs: {
     '';
     homepage = "https://gtsam.org/";
     changelog = "https://github.com/borglab/gtsam/releases/tag/${finalAttrs.version}";
-    license = with lib.licenses; [
-      bsd3
-      mit # bundled cephes
-    ];
+    license =
+      with lib.licenses;
+      AND [
+        bsd3
+        mit # bundled cephes
+      ];
     maintainers = with lib.maintainers; [ ilkecan ];
     platforms = lib.platforms.unix;
   };

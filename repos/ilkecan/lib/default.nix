@@ -1,7 +1,6 @@
 {
   lib',
   lib,
-  nixpkgs,
   ...
 }:
 
@@ -50,6 +49,8 @@ in
 
   INFINITY = 1.0e308 * 2;
 
+  _internal = import ./_internal.nix;
+
   callExpression =
     pkgs: fn:
     let
@@ -58,6 +59,29 @@ in
       args = intersectAttrs fargs pkgs;
     in
     f args;
+
+  callFlake =
+    {
+      inputs,
+      outPath,
+      sourceInfo,
+    }:
+    let
+      outputs = (import (outPath + "/flake.nix")).outputs (inputs // { inherit self; });
+      self =
+        outputs
+        // sourceInfo
+        // {
+          inherit
+            inputs
+            outPath
+            outputs
+            sourceInfo
+            ;
+          _type = "flake";
+        };
+    in
+    self;
 
   callPackage' = pkgs: fn: pkgs.callPackage fn { };
 
@@ -135,7 +159,7 @@ in
                   importTree {
                     root = mkAbsolutePath root name;
                     depth = depth - 1;
-                    inherit normalizeNameFn importFn;
+                    inherit entryFilter importFn normalizeNameFn;
                   }
                 else
                   importFile name;
@@ -177,6 +201,8 @@ in
       in
       if firstChar == "/" then path' else root + "/${path'}";
 
+  mkNixosUtils = nixpkgs: import ./nixos-utils.nix { inherit lib nixpkgs; };
+
   resolveFlakeLockNodeName =
     lock:
     let
@@ -191,7 +217,8 @@ in
     in
     resolveNodeName;
 
-  nixosUtils = import ./nixos-utils.nix { inherit lib nixpkgs; };
+  nurPackage =
+    pkgs: name: pkgs.nur.repos.ilkecan.${name} or (import ../packages.nix { inherit pkgs; }).${name};
 
   storePathName = path: substring 33 (-1) (baseNameOf path);
 

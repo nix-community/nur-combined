@@ -22,11 +22,7 @@ let
       ;
   };
 in
-(make-icu {
+make-icu {
   version = "56.1";
   hash = "sha256-OmTpEFxzTc9jHAs+1gQEUxvObA9aZL/hpkAqTMIxSBY=";
-}).overrideAttrs
-  {
-    __structuredAttrs = true;
-    strictDeps = true;
-  }
+}
