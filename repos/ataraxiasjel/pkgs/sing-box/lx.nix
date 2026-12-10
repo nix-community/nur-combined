@@ -10,7 +10,7 @@
   withCGO ? false,
 }:
 let
-  version = "1.14.8-lx.51";
+  version = "1.14.8-lx.52";
 in
 import ./common.nix {
   inherit
@@ -32,7 +32,7 @@ import ./common.nix {
     owner = "Leadaxe";
     repo = "sing-box-lx";
     tag = "v${version}";
-    hash = "sha256-214Wpn/JPqjly5SLWcjwy5yyBMj4xELH8QbiSpKY3Kw=";
+    hash = "sha256-zynTJoHOmVhI/CAgmxAJRDri2ychZ3lkJNy2BIOirf0=";
     # go.mod replaces 4 modules with local fork submodules
     # (wireguard-go/sing-tun/gvisor/utls), so the source must
     # include submodules, like the fork's own CI clone does.

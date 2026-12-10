@@ -14,13 +14,13 @@ let
 in
 buildGoModule rec {
   pname = "syncyomi";
-  version = "1.9.0";
+  version = "1.9.1";
 
   src = fetchFromGitHub {
     owner = "SyncYomi";
     repo = "SyncYomi";
     tag = "v${version}";
-    hash = "sha256-2oeNzE44NJtXY42XndsnVFFZ0mvxA85gTHejKOWBD8o=";
+    hash = "sha256-O0C420esuCqA9cLIEOtD/5YMIi34eWTTVtyfB7HxRxE=";
   };
 
   vendorHash = "sha256-fk7/fx4C2WC2QQtOxtEs6o7E9z1ADshY9fB8rwG2DR8=";
@@ -39,7 +39,7 @@ buildGoModule rec {
         ;
       inherit pnpm;
       fetcherVersion = 4;
-      hash = "sha256-bO3ArgkszHsq9lx4B+R65BvtEh1THJUg1AenMiH7lyc=";
+      hash = "sha256-io2XRncp7j3oE7BKyhdxyfAJcgVj/yF0+T6taAWI1sE=";
     };
 
     nativeBuildInputs = [
