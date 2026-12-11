@@ -28,15 +28,15 @@
   };
   emacs-plus = {
     pname = "emacs-plus";
-    version = "86277b88b825025c67f031a2b1cc9f2e94eb32f9";
+    version = "0dbcb55c02f7ec9ec00d1171deffe8daebb2ede8";
     src = fetchFromGitHub {
       owner = "d12frosted";
       repo = "homebrew-emacs-plus";
-      rev = "86277b88b825025c67f031a2b1cc9f2e94eb32f9";
+      rev = "0dbcb55c02f7ec9ec00d1171deffe8daebb2ede8";
       fetchSubmodules = false;
-      sha256 = "sha256-2D/8JQlOb2UuWUicS7ejUAB1/M14QDjJtG0pAaV/Q3U=";
+      sha256 = "sha256-fmulnXCkWTYPKL2hGGcv4SDVe6k1ysnYDudx4+gy6GE=";
     };
-    date = "2026-12-10";
+    date = "2026-12-11";
   };
   hammerspoon = {
     pname = "hammerspoon";
@@ -100,18 +100,18 @@
   };
   vivaldi-darwin = {
     pname = "vivaldi-darwin";
-    version = "8.3.4191.55";
+    version = "8.3.4191.57";
     src = fetchurl {
-      url = "https://downloads.vivaldi.com/stable/Vivaldi.8.3.4191.55.universal.dmg";
-      sha256 = "sha256-liUqj3Zz3NOwVwKkbNk+XFUx8j9y6dmYhQvkRq1U/6c=";
+      url = "https://downloads.vivaldi.com/stable/Vivaldi.8.3.4191.57.universal.dmg";
+      sha256 = "sha256-JXsjjf8NPh79AhR4YkfrJ6DP2eoKjsUTtUcFRtFkjaM=";
     };
   };
   zen-browser = {
     pname = "zen-browser";
-    version = "1.25.1b";
+    version = "1.26b";
     src = fetchurl {
-      url = "https://github.com/zen-browser/desktop/releases/download/1.25.1b/zen.macos-universal.dmg";
-      sha256 = "sha256-a2CcDabyzJLj/G0zRUZmAcGKes5GrW26r/luCrLM1HE=";
+      url = "https://github.com/zen-browser/desktop/releases/download/1.26b/zen.macos-universal.dmg";
+      sha256 = "sha256-2rx865itIySFuZJFEtkNuNg2EtzbvMM5WuVDHdpQuY8=";
     };
   };
 }
