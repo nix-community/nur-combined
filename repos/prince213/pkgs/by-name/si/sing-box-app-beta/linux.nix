@@ -51,8 +51,8 @@ buildNpmPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "SagerNet";
     repo = "sing-box-for-desktop";
-    rev = "b4cfebe1840ec470cf6ed7871540823d71d0c6f0";
-    hash = "sha256-N0wwJSUWtoK6tvmX6qKN0zsXB3ofF+FDY2Iv6mPoZ30=";
+    rev = "f9983c357b1f7493aa43214772aaa77a4c04d90b";
+    hash = "sha256-JK7M13m90k1bx9K5h/m1UgK+kNOu1VEKNyPie99d2SI=";
   };
 
   postPatch = ''

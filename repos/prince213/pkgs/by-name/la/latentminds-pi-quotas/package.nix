@@ -6,7 +6,7 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "latentminds-pi-quotas";
-  version = "0.5.0";
+  version = "0.6.0";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -15,7 +15,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     owner = "latentminds-ai";
     repo = "pi-quotas";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-5Yc93eFWpSBx1V1Q0xT1sEcz07sAyfLsEVaJQInsxu8=";
+    hash = "sha256-7dZdZDnFIdmmTOpio5H8eZgOZ/jUa01bGCdRsFR62Dg=";
   };
 
   installPhase = ''
