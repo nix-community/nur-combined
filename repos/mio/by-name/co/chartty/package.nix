@@ -5,6 +5,9 @@
   unzip,
   python3,
   makeWrapper,
+  makeDesktopItem,
+  copyDesktopItems,
+  desktopToDarwinBundle,
 }:
 
 let
@@ -26,7 +29,9 @@ stdenvNoCC.mkDerivation {
   nativeBuildInputs = [
     makeWrapper
     unzip
-  ];
+    copyDesktopItems
+  ]
+  ++ lib.optionals stdenvNoCC.hostPlatform.isDarwin [ desktopToDarwinBundle ];
 
   unpackPhase = ''
     runHook preUnpack
@@ -55,11 +60,27 @@ stdenvNoCC.mkDerivation {
     runHook postInstall
   '';
 
+  desktopItems = [
+    (makeDesktopItem {
+      name = "chartty";
+      exec = "chartty";
+      comment = "Desktop serial and keyboard reader for the CO2Card prototype";
+      desktopName = "CharTTY";
+      genericName = "Serial terminal";
+      icon = "chartty";
+      categories = [ "Utility" ];
+    })
+  ];
+
+  postInstall = ''
+    install -Dm644 "$out/share/chartty/appicon.png" "$out/share/icons/hicolor/512x512/apps/chartty.png"
+  '';
+
   meta = {
     description = "Desktop serial and keyboard reader for the CO2Card prototype";
     homepage = "https://pcdoodle.com/co2";
     license = lib.licenses.unfree;
-    platforms = lib.platforms.linux;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
     mainProgram = "chartty";
   };
 }
