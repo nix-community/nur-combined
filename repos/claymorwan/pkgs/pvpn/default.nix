@@ -9,13 +9,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "pvpn";
-  version = "0.2.12";
+  version = "0.2.15";
 
   src = fetchFromGitHub {
     owner = "YourDoritos";
     repo = "pVPN";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-ssfi8ihwHgmPywfiRwKIcPYPJgTaQs8IWlsVn9xIPn0=";
+    hash = "sha256-f+Zhv6fdny/HT0iEkiQAwKnhOB7x2fgOfndNjauGvfw=";
   };
 
   vendorHash = "sha256-CGskLbX36xBRHqzU+tBtci80yLpfWlSpOAosO3tujXc=";
