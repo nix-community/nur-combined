@@ -11,19 +11,19 @@ let
   qspSrc = fetchFromGitHub {
     owner = "QSPFoundation";
     repo = "qspgui";
-    rev = "16d5a8839b7ef4f1718ee968a1d39c59adef9236";
-    hash = "sha256-YaSys0AbmrIoorxCLN9Wi8zeyQXsYEl030MrtU+CJPo=";
+    rev = "0cd6a8fe049fbf82321378148519b503353099a0";
+    hash = "sha256-ClrgKMBHffYXbO2HPlcl9o/9nv/VKaxUjeNvD8yJSSE=";
   };
 
   qsp-wx = wxwidgets_3_2.overrideAttrs (old: {
     pname = "qsp-wx";
-    version = "5d63efc902e8b29c05ee492ff0c732a929f7b096";
+    version = "003b09ccf8b0fd4243de10b3a3ee3472a7435cdf";
     src = fetchFromGitHub {
       owner = "wxWidgets";
       repo = "wxWidgets";
-      rev = "5d63efc902e8b29c05ee492ff0c732a929f7b096";
+      rev = "003b09ccf8b0fd4243de10b3a3ee3472a7435cdf";
       fetchSubmodules = true;
-      hash = "sha256-VIVancRxrRTOVS6T1TX5NCAX+O1G/ZqIRVIyLlY+mys=";
+      hash = "sha256-DnbfehLgbx5g9keLkvXU6MPuAw8qDuXOoW7FbuvdBtI=";
     };
     patches = (old.patches or [ ]) ++ [
       (qspSrc + "/build_wx/wxPatch.diff")
@@ -41,12 +41,12 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "qsp";
-  version = "5.9.5-unstable-2026-12-09";
+  version = "5.9.6-b1-unstable-2026-12-10";
   src = fetchFromGitHub {
     owner = "QSPFoundation";
     repo = "qspgui";
-    rev = "16d5a8839b7ef4f1718ee968a1d39c59adef9236";
-    hash = "sha256-YaSys0AbmrIoorxCLN9Wi8zeyQXsYEl030MrtU+CJPo=";
+    rev = "0cd6a8fe049fbf82321378148519b503353099a0";
+    hash = "sha256-ClrgKMBHffYXbO2HPlcl9o/9nv/VKaxUjeNvD8yJSSE=";
   };
   __structuredAttrs = true;
   strictDeps = true;

@@ -243,6 +243,7 @@ appimageTools.wrapType2 {
 
 - **多平台二进制更新先确认 release 资产齐全**：tag 已发布不代表全部架构的二进制已经上传。先从 release 的资产列表确认每个受支持平台的精确文件名，缺失时警告并保留当前完整版本，不下载猜测的 URL；网络错误仍应失败。所有平台预取成功且哈希非空后再写入版本与哈希（invisible-firefox-unwrapped-bin 实例）。
 - **自定义更新脚本必须防止部分写入和空哈希**：Shell 脚本开启 `set -euo pipefail`，用 `jq -er .hash` 拒绝 null 或缺失的哈希；修复哈希的正则应能匹配已有的空字符串，否则一次下载失败就会让更新永久卡住（ncmm 实例）。用 sed 写入 SRI 哈希时不要用 `/` 作分隔符，base64 本身可能含 `/`。
+- **更新脚本里「预期失败」的管道必须加 `|| true`，否则 `set -euo pipefail` 静默杀死脚本**：用 FOD 探测哈希（`NEW_HASH=$(nix build ... '_ { outputHash = ""; }' 2>&1 | sed -n 's/.*got: *\(sha256-[^ ]*\).*/\1/p' | head -n1)`）时 `nix build` 必然以非零退出，`pipefail` 把整条管道判为失败，赋值随之失败、`set -e` 立刻结束脚本——日志里只有 `$ nix build ...` 一行、没有任何报错，后面的判空守卫和 `echo` 都不会执行。`NEW_REV=$(curl ... | grep -oP ...)` 在 404 或上游格式变化时同理。两处都写 `|| true`，让已有的 `[ -n "$X" ] || { echo …; exit 1; }` 守卫真正可达（qsp 实例：wxWidgets 的 `GIT_TAG` 长期未变时脚本在比较新旧 rev 后提前 `exit 0`，等上游真的换了 commit 才第一次走到哈希探测，于是整轮 auto-update 每晚静默失败）
 - **更新前先检查源码归档是否仍含可构建项目**：上游可能把完整源码仓库改成补丁系列，但继续发布同名 tag（invisible-firefox 实例）。先预取并检查归档中的权威版本文件，再改写 version/tag/hash；归档已变为补丁集时明确警告并保留最后可用的完整源码 pin，不要把 HTTP 404 正文当版本号，也不要只推进 tag。
 - **普通 GitHub release/tag**：直接 `nix-update-script { }`；v 前缀 tag（如 tag 为 `v1.2.0`、version 为 `1.2.0`）会被 nix-update 自动识别处理，无需额外参数
 - **release 全是 beta/prerelease 的仓库**（如 axonhub，tag 全为 `v1.0.0-betaN`）：nix-update 默认 STABLE 偏好会拒绝更新，需 `nix-update-script { extraArgs = [ "--version" "unstable" ]; }`

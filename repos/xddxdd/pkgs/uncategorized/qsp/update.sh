@@ -1,5 +1,5 @@
 #!/usr/bin/env nix-shell
-#!nix-shell -i bash -p bash -p curl -p jq -p gnused -p nix -p nix-update
+#!nix-shell -i bash -p bash -p curl -p git -p jq -p gnused -p nix -p nix-update -p python3
 # shellcheck shell=bash
 set -euo pipefail
 
@@ -7,18 +7,20 @@ set -euo pipefail
 nix-update "$UPDATE_NIX_ATTR_PATH" --version branch
 
 # qsp-wx pins a wxWidgets commit referenced from QSPFoundation/qspgui master
-NEW_REV=$(curl -fsSL 'https://github.com/QSPFoundation/qspgui/raw/refs/heads/master/CMakeLists.txt' |
-  grep -oP 'GIT_TAG\s+\K[0-9a-f]{40}')
+# `|| true`: under pipefail a failed curl or a non-matching grep would abort
+# the script here with no diagnostic, leaving the guard below unreachable
+NEW_REV=$(curl -fsSL --retry 5 --retry-delay 15 'https://github.com/QSPFoundation/qspgui/raw/refs/heads/master/CMakeLists.txt' |
+    grep -oP 'GIT_TAG\s+\K[0-9a-f]{40}') || true
 [ -n "$NEW_REV" ] || {
-  echo "Failed to detect new revision"
-  exit 1
+    echo "Failed to detect new revision"
+    exit 1
 }
 
 FILE="$(dirname "$(readlink -f "$0")")/default.nix"
 OLD_REV=$(grep -A8 '"qsp-wx"' "$FILE" | grep -oP 'rev = "\K[0-9a-f]{40}' | head -n1 || true)
 if [ "$NEW_REV" = "$OLD_REV" ]; then
-  echo "qsp-wx already at $NEW_REV"
-  exit 0
+    echo "qsp-wx already at $NEW_REV"
+    exit 0
 fi
 
 # qsp-wx fetches wxWidgets with fetchSubmodules, so the hash must be computed
@@ -32,10 +34,10 @@ NEW_HASH=$(nix build --no-link --impure --expr "
     rev = \"$NEW_REV\";
     fetchSubmodules = true;
     hash = \"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\";
-  }" 2>&1 | sed -n 's/.*got: *\(sha256-[A-Za-z0-9+/=]*\).*/\1/p' | head -n1)
+  }" 2>&1 | sed -n 's/.*got: *\(sha256-[A-Za-z0-9+/=]*\).*/\1/p' | head -n1) || true
 [ -n "$NEW_HASH" ] || {
-  echo "Failed to prefetch qsp-wx $NEW_REV"
-  exit 1
+    echo "Failed to prefetch qsp-wx $NEW_REV"
+    exit 1
 }
 
 python3 - "$FILE" "$OLD_REV" "$NEW_REV" "$NEW_HASH" <<'PYEOF'
