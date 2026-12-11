@@ -127,10 +127,12 @@ stdenv.mkDerivation (finalAttrs: {
     description = "Unofficial Iwara app";
     homepage = "https://github.com/FoxSensei001/LoveIwara";
     mainProgram = "i_iwara";
-    license = with lib.licenses; [
-      mit
-      lgpl21Plus
-    ];
+    license =
+      with lib.licenses;
+      AND [
+        mit
+        lgpl21Plus
+      ];
     maintainers = with lib.maintainers; [ ccicnce113424 ];
     sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
     platforms = lib.platforms.linux;

@@ -59,10 +59,12 @@ customStdenv.mkDerivation (finalAttrs: {
   meta = {
     homepage = "https://github.com/${finalAttrs.src.owner}/${finalAttrs.src.repo}";
     description = "Scalable Video Technology AV1 Encoder and Decoder";
-    license = with lib.licenses; [
-      aom
-      bsd3
-    ];
+    license =
+      with lib.licenses;
+      AND [
+        aom
+        bsd3
+      ];
     platforms = lib.platforms.unix;
     maintainers = with lib.maintainers; [
       ccicnce113424

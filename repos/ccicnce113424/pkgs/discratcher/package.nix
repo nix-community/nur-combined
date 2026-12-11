@@ -57,7 +57,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   meta = {
     description = "Optical disc automatic calibration and pattern design tool";
     homepage = "https://github.com/POPCORNBOOM/discratcher";
-    license = lib.licenses.gpl3Only;
+    license = lib.licenses.gpl3Plus;
     maintainers = with lib.maintainers; [ ccicnce113424 ];
     mainProgram = "discratcher";
   };

@@ -131,10 +131,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
     description = "Desktop download manager for files, torrents and streams";
     homepage = "https://github.com/AnInsomniacy/rayburst";
     changelog = "https://github.com/AnInsomniacy/rayburst/releases/tag/${finalAttrs.src.tag}";
-    license = with lib.licenses; [
-      mit
-      gpl2Plus
-    ];
+    license =
+      with lib.licenses;
+      AND [
+        mit
+        gpl2Plus
+      ];
     sourceProvenance = with lib.sourceTypes; [
       fromSource
       # ships a binary of aria2c fork
