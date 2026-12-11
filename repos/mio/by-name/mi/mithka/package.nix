@@ -642,7 +642,11 @@ lib.overrideDerivation
 
         mkdir -p $out/Applications $out/bin
         cp -a build/macos/Build/Products/Release/Mithka.app $out/Applications/
-        ln -s $out/Applications/Mithka.app/Contents/MacOS/Mithka $out/bin/Mithka
+        cat > $out/bin/Mithka <<EOF
+        #!/bin/sh
+        exec /usr/bin/open -n -W "$out/Applications/Mithka.app" --args "\$@"
+        EOF
+        chmod +x $out/bin/Mithka
 
         runHook postInstall
       '';
