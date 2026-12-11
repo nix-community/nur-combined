@@ -50,8 +50,8 @@ buildFHSEnv (
 
     extraInstallCommands = ''
       install -Dm644 ${desktopItem}/share/applications/sunbird.desktop $out/share/applications/sunbird.desktop
-      install -Dm644 ${contents}/share/icons/hicolor/256x256/apps/com.discord.libdiscord.png \
-        $out/share/icons/hicolor/256x256/apps/sunbird.png
+      # Discord's Linux full.distro for 2.0.1 shipped this Phoenix icon
+      install -Dm644 ${./sunbird.png} "$out/share/icons/hicolor/256x256/apps/sunbird.png"
     '';
 
     passthru = {
