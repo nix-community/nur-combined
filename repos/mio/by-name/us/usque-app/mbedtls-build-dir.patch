@@ -1,0 +1,19 @@
+--- a/crates/usque-openvpn/build.rs
++++ b/crates/usque-openvpn/build.rs
+@@ -40,6 +40,16 @@ fn main() {
+     }
+     let out = build.build();
+     println!("cargo:rustc-link-search=native={}/lib", out.display());
++    for path in [
++        "build/mbedtls/library",
++        "build/mbedtls/3rdparty/everest",
++        "build/mbedtls/3rdparty/p256-m",
++    ] {
++        println!(
++            "cargo:rustc-link-search=native={}/{path}",
++            out.display()
++        );
++    }
+     for lib in [
+         "usque_openvpn",
+         "mbedtls",
