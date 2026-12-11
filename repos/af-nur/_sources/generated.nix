@@ -66,34 +66,34 @@
   };
   chatgpt-aarch64 = {
     pname = "chatgpt-aarch64";
-    version = "26.1027.30824";
+    version = "26.1209.22210";
     src = fetchurl {
-      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1027.30824_arm64.deb";
-      sha256 = "sha256-tkjiu8HEMO+8dHDGnmRE98bT8yyYqKq1qiA/LCnT3gU=";
+      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.22210_arm64.deb";
+      sha256 = "sha256-51K7I5eHx3LG3IlqM95ndhjHRQCuCx2v5rYzw9Yo0lw=";
     };
   };
   chatgpt-x86_64 = {
     pname = "chatgpt-x86_64";
-    version = "26.1027.30824";
+    version = "26.1209.22210";
     src = fetchurl {
-      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1027.30824_amd64.deb";
-      sha256 = "sha256-ThOaRPfJF6ZD8t0BStMimN0wrsbTJNMjUksZD3ZnaEw=";
+      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.22210_amd64.deb";
+      sha256 = "sha256-gO0/HKTMTz58x9jEe8Ps+DS84uZqfa4VZxAVNjHCh7o=";
     };
   };
   classin-aarch64 = {
     pname = "classin-aarch64";
-    version = "6.0.9.1898";
+    version = "6.0.11.2388";
     src = fetchurl {
-      url = "https://www.eeo.cn/download/client/classin_6.0.9.1898_arm64.deb";
-      sha256 = "sha256-RiptOhQpRzM1Q0mlhMwMPv+Y+/6uVlVzWt8CGL+S09E=";
+      url = "https://www.eeo.cn/download/client/classin_6.0.11.2388_arm64.deb";
+      sha256 = "sha256-muOXkw1AglUfVQViail/uz82tRc5mvCt3nDIHa9Cgc0=";
     };
   };
   classin-x86_64 = {
     pname = "classin-x86_64";
-    version = "6.0.9.1897";
+    version = "6.0.11.2387";
     src = fetchurl {
-      url = "https://www.eeo.cn/download/client/classin_6.0.9.1897_amd64.deb";
-      sha256 = "sha256-DjL7INKVJUlvuHyBKOVPGLIPLbf//5O3CxHdOtgKRP0=";
+      url = "https://www.eeo.cn/download/client/classin_6.0.11.2387_amd64.deb";
+      sha256 = "sha256-No2odoA8Jj4TrTCpqE3ttBqYZtYPGo47uNqVmihGVdA=";
     };
   };
   hhsh = {
@@ -128,46 +128,46 @@
   };
   magpie = {
     pname = "magpie";
-    version = "v0.1.2561";
+    version = "v0.1.6238";
     src = fetchFromGitHub {
       owner = "yetone";
       repo = "magpie";
-      rev = "v0.1.2561";
+      rev = "v0.1.6238";
       fetchSubmodules = false;
-      sha256 = "sha256-FTXWNi2fTWC+qt7eelwxAWM3YZkUaUh0dueuQJ+B4t4=";
+      sha256 = "sha256-mqjBtXJEJfSS8lTFOtKvQS79K8McAQoQxxXawiGMpmM=";
     };
     extract = {
-      "internal/gui/icon-256.png" = ./. + "/sha256-FTXWNi2fTWC+qt7eelwxAWM3YZkUaUh0dueuQJ+B4t4=/internal/gui/icon-256.png";
+      "internal/gui/icon-256.png" = ./. + "/sha256-mqjBtXJEJfSS8lTFOtKvQS79K8McAQoQxxXawiGMpmM=/internal/gui/icon-256.png";
     };
   };
   magpie-bin-aarch64 = {
     pname = "magpie-bin-aarch64";
-    version = "0.1.2561";
+    version = "0.1.6238";
     src = fetchurl {
-      url = "https://github.com/yetone/magpie-releases/releases/download/v0.1.2561/magpie-linux-arm64";
-      sha256 = "sha256-9ZsabXZM0v2hfISX1YQO3WcU/+NudhNV6Ngtk21JRn0=";
+      url = "https://github.com/yetone/magpie-releases/releases/download/v0.1.6238/magpie-linux-arm64";
+      sha256 = "sha256-ZhyhsgbYeXOo0TAJG2EQO6Eqej2bHNVHil7Ls1v09JI=";
     };
   };
   magpie-bin-x86_64 = {
     pname = "magpie-bin-x86_64";
-    version = "0.1.2561";
+    version = "0.1.6238";
     src = fetchurl {
-      url = "https://github.com/yetone/magpie-releases/releases/download/v0.1.2561/magpie-linux-amd64";
-      sha256 = "sha256-04NnOMbztmQIqNLLV+AJmgEkeMvh6UBoDFjMmVZK9ao=";
+      url = "https://github.com/yetone/magpie-releases/releases/download/v0.1.6238/magpie-linux-amd64";
+      sha256 = "sha256-5HeDqrIhZq07un0DpufREvtm27SlhlpdRP+g9Vgq2c0=";
     };
   };
   pi = {
     pname = "pi";
-    version = "d981de1229ef899957bbe968bc8dcda02a21f477";
+    version = "dd30101cfc5b0609411dd80b6f93adbc14db14cf";
     src = fetchFromGitHub {
       owner = "earendil-works";
       repo = "pi";
-      rev = "d981de1229ef899957bbe968bc8dcda02a21f477";
+      rev = "dd30101cfc5b0609411dd80b6f93adbc14db14cf";
       fetchSubmodules = false;
-      sha256 = "sha256-gU8BSiqqOYt2RRuQONHHGvZeSM5KFQVrwif9bmuUXUc=";
+      sha256 = "sha256-G3SRvVaxOlgMY8bxl+SLAlF2+cMFQ2dBOuPo+NPKn/I=";
     };
     extract = {
-      "package-lock.json" = ./. + "/sha256-gU8BSiqqOYt2RRuQONHHGvZeSM5KFQVrwif9bmuUXUc=/package-lock.json";
+      "package-lock.json" = ./. + "/sha256-G3SRvVaxOlgMY8bxl+SLAlF2+cMFQ2dBOuPo+NPKn_I=/package-lock.json";
     };
   };
   pixivbiu = {
@@ -186,18 +186,18 @@
   };
   pixivbiu-bin-aarch64 = {
     pname = "pixivbiu-bin-aarch64";
-    version = "3.1.6";
+    version = "3.2.2";
     src = fetchurl {
-      url = "https://github.com/txperl/PixivBiu/releases/download/v3.1.6/PixivBiu_3.1.6_linux_arm64.tar.gz";
-      sha256 = "sha256-H0ONXsejincs+EGiLyQUF3xe8/LIReJe8VAyiJdg/kk=";
+      url = "https://github.com/txperl/PixivBiu/releases/download/v3.2.2/PixivBiu_3.2.2_linux_arm64.tar.gz";
+      sha256 = "sha256-UCye7uGaZQJEwFvqttkLHoHmEShaImj5Ex/L+YOQkxo=";
     };
   };
   pixivbiu-bin-x86_64 = {
     pname = "pixivbiu-bin-x86_64";
-    version = "3.1.6";
+    version = "3.2.2";
     src = fetchurl {
-      url = "https://github.com/txperl/PixivBiu/releases/download/v3.1.6/PixivBiu_3.1.6_linux_amd64.tar.gz";
-      sha256 = "sha256-1IEdp3klgKRBNtOIOystgVi2PeeRRj5zHK9z+HNQC90=";
+      url = "https://github.com/txperl/PixivBiu/releases/download/v3.2.2/PixivBiu_3.2.2_linux_amd64.tar.gz";
+      sha256 = "sha256-DlGmltrgIgGQbd1qH68Jxzw/FC2e5QbyIwFrrOo5tTU=";
     };
   };
   qq-aarch64 = {
@@ -210,22 +210,22 @@
   };
   qq-wayland-fix = {
     pname = "qq-wayland-fix";
-    version = "56a13c678b1637d25e656aa92f1a718deda11017";
+    version = "f277c360e93398f10b910b5951e9ae740a1fb2d6";
     src = fetchFromGitHub {
       owner = "SHORiN-KiWATA";
       repo = "linuxqq-wayland-fix";
-      rev = "56a13c678b1637d25e656aa92f1a718deda11017";
+      rev = "f277c360e93398f10b910b5951e9ae740a1fb2d6";
       fetchSubmodules = false;
-      sha256 = "sha256-uxTwR3P0DejaLGiB/O+5AfsMHlFWbOIrW3WJFVlQL+E=";
+      sha256 = "sha256-Gb7sjJlJZek/i2uuEna4Mnu74h73DJGQt/E5iKNVgdk=";
     };
-    date = "2026-10-23";
+    date = "2026-12-11";
   };
   qq-wayland-fix-bin-x86_64 = {
     pname = "qq-wayland-fix-bin-x86_64";
-    version = "0.2.24";
+    version = "0.2.31";
     src = fetchurl {
-      url = "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.24/linuxqq-wayland-fix_0.2.24-1.debian12_amd64.deb";
-      sha256 = "sha256-MhP51u1Q5S3U9CbKhJWBCwUOZqrKYzSII9AsB2U2UyQ=";
+      url = "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.31/linuxqq-wayland-fix_0.2.31-1.debian12_amd64.deb";
+      sha256 = "sha256-E9sVg3Xl+oCOwMitavCsrrGB0zrJyU/CLFkpND7er6E=";
     };
   };
   qq-x86_64 = {
@@ -238,25 +238,25 @@
   };
   rikkahub-desktop = {
     pname = "rikkahub-desktop";
-    version = "v2.0.0-preview-v5";
+    version = "v2.0.0-preview-v6";
     src = fetchFromGitHub {
       owner = "yuh-G";
       repo = "rikkahub-desktop";
-      rev = "v2.0.0-preview-v5";
+      rev = "v2.0.0-preview-v6";
       fetchSubmodules = false;
-      sha256 = "sha256-A+Fxv6pUZZSq6bljxDtxN/A+wCD2DZKnRDrYYdY8A60=";
+      sha256 = "sha256-a7XqiGEtcmgtM+ewVGvzEBv/Fq0U5Z6d1VrQVk2guGk=";
     };
     extract = {
-      "pc-server/bun.lock" = ./. + "/sha256-A+Fxv6pUZZSq6bljxDtxN_A+wCD2DZKnRDrYYdY8A60=/pc-server/bun.lock";
-      "web-ui/bun.lock" = ./. + "/sha256-A+Fxv6pUZZSq6bljxDtxN_A+wCD2DZKnRDrYYdY8A60=/web-ui/bun.lock";
+      "pc-server/bun.lock" = ./. + "/sha256-a7XqiGEtcmgtM+ewVGvzEBv_Fq0U5Z6d1VrQVk2guGk=/pc-server/bun.lock";
+      "web-ui/bun.lock" = ./. + "/sha256-a7XqiGEtcmgtM+ewVGvzEBv_Fq0U5Z6d1VrQVk2guGk=/web-ui/bun.lock";
     };
   };
   rikkahub-desktop-bin = {
     pname = "rikkahub-desktop-bin";
-    version = "2.0.0-preview-v5";
+    version = "2.0.0-preview-v6";
     src = fetchurl {
-      url = "https://github.com/yuh-G/rikkahub-desktop/releases/download/v2.0.0-preview-v5/Rikkahub_2.0.0-preview-v5_linux_x64.tar.gz";
-      sha256 = "sha256-KWwNGJ/+ZjAZhQZQsQyhomTuunU+A8nFbuGoCSKEAXM=";
+      url = "https://github.com/yuh-G/rikkahub-desktop/releases/download/v2.0.0-preview-v6/Rikkahub_2.0.0-preview-v6_linux_x64.tar.gz";
+      sha256 = "sha256-SWxyARNifDea5BQlpfJ07TmNCPJEgSokhQWd2XR9c/c=";
     };
   };
   xwaylandvideobridge = {
