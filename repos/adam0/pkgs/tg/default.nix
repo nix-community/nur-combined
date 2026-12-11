@@ -28,15 +28,15 @@
 in
   buildGoModule (finalAttrs: {
     pname = "tg";
-    version = "0.10.0-unstable-2026-12-08";
+    version = "0.11.0-unstable-2026-12-10";
 
     src = fetchFromTangled {
       did = "did:plc:g5uweck3xar3m745g43giuhr";
-      rev = "91519be8374c641f32c48310acac7d57c8a22935";
-      hash = "sha256-zLUf1Qi8lZEWaYdSoLqIaUIHoVa1OxTM0SqypD/TIIw=";
+      rev = "eef2136022568791bcc31af0383cabacf96c7d95";
+      hash = "sha256-f9jfk1e7V4NRlfeh3KVgtbYdK++hQA72FmeQJMlBLTc=";
     };
 
-    vendorHash = "sha256-3kFxFMgsyLYpMZjM6NZvmmEh2CEqkOtFQz2eSDOj94g=";
+    vendorHash = "sha256-cZ+tNsyK/lkk35iQ5RWl7S+RqmNoBpcvx92naFe13Es=";
     proxyVendor = true;
 
     subPackages = ["cmd/tg"];
