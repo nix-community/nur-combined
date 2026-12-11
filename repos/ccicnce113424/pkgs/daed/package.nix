@@ -37,8 +37,8 @@ buildGoModule (finalAttrs: {
         src
         ;
       inherit pnpm;
-      fetcherVersion = 4;
-      hash = "sha256-CL21Q9y5C2TGbu8yppXTt7fZQfyMlePQXyMh2cVg5TE=";
+      fetcherVersion = 5;
+      hash = "sha256-+PfXTDQOGN325IntUnIxw3PCHSMOfomIX1Nz2XGuBwo=";
     };
 
     nativeBuildInputs = [

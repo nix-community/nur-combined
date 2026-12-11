@@ -24,7 +24,7 @@ rayburst.overrideAttrs (
       inherit (final) pname version src;
       inherit hash;
       pnpm = pnpm_11;
-      fetcherVersion = 4;
+      fetcherVersion = 5;
     };
     cargoHash = null;
     cargoDeps = rustPlatform.importCargoLock sources.cargoLock."src-tauri/Cargo.lock";

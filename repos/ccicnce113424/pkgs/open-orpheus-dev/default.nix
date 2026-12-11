@@ -21,7 +21,7 @@ open-orpheus.overrideAttrs (
       inherit (final) pname version src;
       inherit hash;
       pnpm = pnpm_12;
-      fetcherVersion = 4;
+      fetcherVersion = 5;
     };
     cargoDeps = rustPlatform.importCargoLock sources.cargoLock."Cargo.lock";
   }

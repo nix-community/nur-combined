@@ -108,7 +108,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     inherit (finalAttrs) pname version src;
     inherit hash;
     pnpm = pnpm_11;
-    fetcherVersion = 4;
+    fetcherVersion = 5;
   };
 
   strictDeps = true;

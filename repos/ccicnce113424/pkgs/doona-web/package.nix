@@ -26,8 +26,8 @@ stdenvNoCC.mkDerivation (
       pname = "doona-web";
       inherit (finalAttrs) version src;
       inherit pnpm;
-      fetcherVersion = 4;
-      hash = "sha256-N4Goi5+BddeW0C+NA+h0Ae2U9RWbVCmpliExQjySlUc=";
+      fetcherVersion = 5;
+      hash = "sha256-EjSTa6KBQKqJunz/5r51DbkxvNnmDRx7WSmhZCxKTNo=";
     };
 
     litePnpmDeps = fetchPnpmDeps {
