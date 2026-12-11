@@ -14,6 +14,7 @@
 , expat
 , gdk-pixbuf
 , glib
+, gsettings-desktop-schemas
 , gtk3
 , libdrm
 , libgbm
@@ -52,6 +53,7 @@ stdenv.mkDerivation (finalAttrs: {
     expat
     gdk-pixbuf
     glib
+    gsettings-desktop-schemas
     gtk3
     libdrm
     libgbm
@@ -98,7 +100,8 @@ stdenv.mkDerivation (finalAttrs: {
   postFixup = ''
     makeWrapper $out/libexec/AstroBox-ng $out/bin/AstroBox-ng \
       --prefix PATH : ${lib.makeBinPath [ desktop-file-utils shared-mime-info ]} \
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.buildInputs}
+      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.buildInputs} \
+      --prefix GSETTINGS_SCHEMA_DIR : ${lib.concatStringsSep ":" (map glib.getSchemaPath [ gtk3 gsettings-desktop-schemas ])}
   '';
 
   meta = with lib; {
