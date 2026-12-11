@@ -109,8 +109,12 @@ def main() -> int:
             hg_url = nix_eval(f"{attr_path}.url")
 
             old_sri = nix_eval(f"{attr_path}.hash")
-            new_hash = run("nix-prefetch-hg", hg_url, new_rev)
-            new_sri = convert_hash_to_sri(new_hash)
+            if conf_name == "MOZILLA":
+                source = tempdir / "mozilla-source"
+                subprocess.run(["fetch-mozilla-source", hg_url, new_rev, source], check=True)
+                new_sri = run("nix", "hash", "path", source)
+            else:
+                new_sri = convert_hash_to_sri(run("nix-prefetch-hg", hg_url, new_rev))
             package_nix.write_text(
                 package_nix.read_text()
                 .replace(old_rev, new_rev)

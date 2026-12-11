@@ -7,10 +7,16 @@
   thunderbird-153-unwrapped,
   stdenv,
   fetchhg,
+  cacert,
+  coreutils,
+  aria2,
+  gawk,
+  mercurial,
   writers,
   nix-prefetch-hg,
   nix,
   writeShellApplication,
+  writeText,
 }:
 
 let
@@ -34,6 +40,17 @@ let
     hash = "sha256-uBNdvfINQFc5ryEurEeF0EW5R3rediuYwFvwQXzGpb0=";
   };
 
+  fetchMozillaSource = writeShellApplication {
+    name = "fetch-mozilla-source";
+    runtimeInputs = [
+      coreutils
+      aria2
+      gawk
+      mercurial
+    ];
+    text = builtins.readFile ./fetch-mozilla-source.sh;
+  };
+
   updatePackage = writers.writePython3Bin "update-betterbird" {
     libraries = (p: [ p.requests ]);
     flakeIgnore = [ "E501" ];
@@ -44,6 +61,7 @@ let
       (lib.makeBinPath [
         nix
         nix-prefetch-hg
+        fetchMozillaSource
       ])
     ];
   } ./update.py;
@@ -76,12 +94,20 @@ in
     branding = "comm/mail/branding/betterbird";
     inherit (thunderbird-unwrapped) extraPatches;
 
-    src = fetchhg {
-      name = "mozilla-source";
-      url = "https://hg.mozilla.org/releases/mozilla-esr${majVer}";
-      rev = "f358a201fbf6d2eac0fbb60c7b3cc5a44a864fc2";
-      hash = "sha256-S2PI99K5z3PM/xu55xiKz1il2ketntSyqU9BBZCcERs=";
-    };
+    src =
+      (fetchhg {
+        name = "mozilla-source";
+        url = "https://hg.mozilla.org/releases/mozilla-esr${majVer}";
+        rev = "f358a201fbf6d2eac0fbb60c7b3cc5a44a864fc2";
+        hash = "sha256-S2PI99K5z3PM/xu55xiKz1il2ketntSyqU9BBZCcERs=";
+      }).overrideAttrs
+        (_: {
+          nativeBuildInputs = [ fetchMozillaSource ];
+          builder = writeText "fetch-mozilla-source-builder.sh" ''
+            export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
+            fetch-mozilla-source "$url" "$rev" "$out"
+          '';
+        });
 
     unpackPhase = ''
       runHook preUnpack
