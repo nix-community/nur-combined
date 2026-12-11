@@ -48,6 +48,7 @@ in
   alma = pkgs.callPackage ./pkgs/alma { wrapBuddy = pkgs.callPackage ./pkgs/wrap-buddy { }; };
   rime-frost = pkgs.callPackage ./pkgs/rime-frost { };
   vortex = pkgs.callPackage ./pkgs/vortex { };
+  pcsx2-parallel-gs = pkgs.callPackage ./pkgs/pcsx2-parallel-gs { };
   inherit pg0;
   pg0-embedded = pkgs.python3Packages.callPackage ./pkgs/pg0-embedded { inherit pg0; };
 }
