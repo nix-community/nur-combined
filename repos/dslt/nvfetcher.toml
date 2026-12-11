@@ -42,22 +42,55 @@
 # (https://github.com/DeepslateQAQ/qq-download-worker), whose 302 hands fetchurl
 # a freshly signed official URL. The pinned hash is still the content hash of
 # the official file. Read the vendor config rather than nixpkgs' sources.nix so
-# a format change there cannot break the record.
+# a format change there cannot break the record. The /latest/ config endpoints
+# are CDN-cached and different edges can lag by a release, so compare the live
+# config, the proxy's version endpoint, and the last committed URL, then use
+# the newest reachable version.
 [qq-x86_64]
 src.cmd = '''
 set -eu
-url=$(curl -fsSL https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json \
-  | jq -er '.Linux.x64DownloadUrl.deb')
-printf 'https://qqdl.aflare.top/%s\n' "${url#https://qqdl.gtimg.cn/}"
+pinned=$(jq -er '."qq-x86_64".src.url' _sources/generated.json 2>/dev/null || true)
+live_a=$(curl -fsSL -H 'Cache-Control: no-cache' \
+  "https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json?t=$(date +%s%N)" \
+  2>/dev/null | jq -er '.Linux.x64DownloadUrl.deb' 2>/dev/null \
+  | sed 's|^https://qqdl.gtimg.cn/|https://qqdl.aflare.top/|' || true)
+live_b=$(curl -fsSL -H 'Cache-Control: no-cache' \
+  "https://qqdl.aflare.top/api/v1/get_version?t=$(date +%s%N)" \
+  2>/dev/null | jq -er '.Linux.x64DownloadUrl.deb' 2>/dev/null || true)
+best=$(
+  for u in "$pinned" "$live_a" "$live_b"; do
+    [ -n "$u" ] || continue
+    v=$(printf '%s\n' "$u" | sed -n 's|.*/QQNTV2/\([0-9][0-9.]*\)/.*|\1|p')
+    [ -n "$v" ] || continue
+    printf '%s\t%s\n' "$v" "$u"
+  done | sort -V | tail -n1 | cut -f2-
+)
+[ -n "$best" ]
+printf '%s\n' "$best"
 '''
 fetch.url = "$ver"
 
 [qq-aarch64]
 src.cmd = '''
 set -eu
-url=$(curl -fsSL https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json \
-  | jq -er '.Linux.armDownloadUrl.deb')
-printf 'https://qqdl.aflare.top/%s\n' "${url#https://qqdl.gtimg.cn/}"
+pinned=$(jq -er '."qq-aarch64".src.url' _sources/generated.json 2>/dev/null || true)
+live_a=$(curl -fsSL -H 'Cache-Control: no-cache' \
+  "https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json?t=$(date +%s%N)" \
+  2>/dev/null | jq -er '.Linux.armDownloadUrl.deb' 2>/dev/null \
+  | sed 's|^https://qqdl.gtimg.cn/|https://qqdl.aflare.top/|' || true)
+live_b=$(curl -fsSL -H 'Cache-Control: no-cache' \
+  "https://qqdl.aflare.top/api/v1/get_version?t=$(date +%s%N)" \
+  2>/dev/null | jq -er '.Linux.armDownloadUrl.deb' 2>/dev/null || true)
+best=$(
+  for u in "$pinned" "$live_a" "$live_b"; do
+    [ -n "$u" ] || continue
+    v=$(printf '%s\n' "$u" | sed -n 's|.*/QQNTV2/\([0-9][0-9.]*\)/.*|\1|p')
+    [ -n "$v" ] || continue
+    printf '%s\t%s\n' "$v" "$u"
+  done | sort -V | tail -n1 | cut -f2-
+)
+[ -n "$best" ]
+printf '%s\n' "$best"
 '''
 fetch.url = "$ver"
 
