@@ -9,11 +9,11 @@
   dpkg,
 }:
 let
-  version = "8.9.7";
+  version = "8.11.2";
 
   src = fetchurl {
-    url = "http://wppkg.baidupcs.com/issue/netdisk/Linuxguanjia/${version}/baidunetdisk_${version}_amd64.deb";
-    hash = "sha256-bApd9P6Q9/GqXgfppwROPk0bbMqnvqvcH3+cwl+jsxw=";
+    url = "https://pkg-ant.baidu.com/issue/netdisk/LinuxGuanjia/${version}/baidunetdisk_${version}_amd64.deb";
+    hash = "sha256-bA9Dj5jka+sJ797xj/c1hYqZVawS7zVKQQxPiU0LvDo=";
   };
 
   unwrapped = stdenvNoCC.mkDerivation {
