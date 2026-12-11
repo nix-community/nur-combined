@@ -1,0 +1,40 @@
+--- a/bin/nutstore-pydaemon.py
++++ b/bin/nutstore-pydaemon.py
+@@ -660,19 +660,25 @@
+         else:
+             open_window()
+     else:
+-        # [WS-274216] The nutstore package from Arch User Repository(AUR) is installed in /opt/nutstore by default,
+-        # while the Nutstore auto updater will extract the updated version to ~/.nutstore/dist,
+-        # after auto update when user start the AUR package again, the app may crash due to incompatible db schame upgrade.
+-        # To workaround this, we should always prefer to run the nutstore-pydaemon.py script in ~/.nutstore/dist/bin/.
++        # Avoid switching to an independently installed runtime, but do not
++        # open a database last used by a newer version with this older client.
++        installed_conf = os.path.expanduser("~/.nutstore/dist/conf/nutstore.properties")
++        if os.path.exists(prefered_script := os.path.expanduser("~/.nutstore/dist/bin/nutstore-pydaemon.py")):
++            def read_version(path):
++                with open(path, encoding="utf-8") as config:
++                    versions = [line.strip().partition("=")[2] for line in config
++                                if line.startswith("version=")]
++                if len(versions) != 1 or not all(p.isdigit() for p in versions[0].split(".")):
++                    raise ValueError("invalid version in " + path)
++                return tuple(int(p) for p in versions[0].split("."))
+
+-        # Check the current script path, if it's not in ~/.nutstore/dist/bin/, we start ~/.nutstore/bin/dist/nutstore-pydaemon.py instead and quit the current script.
+-        current_script = os.path.realpath(sys.argv[0])
+-        logger.info("current_script_path: {}".format(current_script))
+-        prefered_script = os.path.join(os.path.expanduser('~'), '.nutstore', 'dist', 'bin', 'nutstore-pydaemon.py')
+-        if os.path.exists(prefered_script) and not os.path.samefile(current_script, prefered_script):
+-            logger.warning("app is not installed into the home dir, and the prefered script found: {}, starting it...".format(prefered_script))
+-            args = ['/usr/bin/python3', prefered_script] + sys.argv[1:]
+-            os.execve(args[0], args, os.environ)
++            try:
++                installed_version = read_version(installed_conf)
++                packaged_version = read_version(os.path.join(get_dist_dir(), "conf", "nutstore.properties"))
++            except (OSError, ValueError) as error:
++                raise SystemExit("Cannot verify existing Nutstore installation: {}".format(error))
++            if installed_version > packaged_version:
++                raise SystemExit("Existing Nutstore installation is newer than this package; update the Nix package before starting it.")
+
+         # NS-4930 java based tray can't display in latest gnome environment so we reimplement it by appindicator
+         if USE_GTK_NOTIFY:

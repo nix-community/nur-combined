@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           nix shell nixpkgs#nix-update -c bash -euc '
-            for package in baidunetdisk codexplusplus lceda-pro; do
+            for package in baidunetdisk codexplusplus lceda-pro nutstore; do
               echo "::group::Update $package"
               export UPDATE_NIX_ATTR_PATH="$package"
               UPDATE_NIX_OLD_VERSION=$(nix eval --impure --raw ".#$package.version")
@@ -52,7 +52,7 @@ jobs:
       - name: Review changes
         run: |
           git diff --check
-          git diff -- pkgs/baidunetdisk/default.nix pkgs/codexplusplus/default.nix pkgs/lceda-pro/default.nix
+          git diff -- pkgs/baidunetdisk/default.nix pkgs/codexplusplus/default.nix pkgs/lceda-pro/default.nix pkgs/nutstore/default.nix
 
       - name: Create pull request
         uses: peter-evans/create-pull-request@v8
@@ -69,3 +69,4 @@ jobs:
             pkgs/baidunetdisk/default.nix
             pkgs/codexplusplus/default.nix
             pkgs/lceda-pro/default.nix
+            pkgs/nutstore/default.nix

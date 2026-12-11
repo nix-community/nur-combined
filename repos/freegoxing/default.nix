@@ -25,6 +25,7 @@
   codexplusplus = pkgs.callPackage ./pkgs/codexplusplus { };
   equation-exporter = pkgs.callPackage ./pkgs/equation-exporter { };
   lceda-pro = pkgs.callPackage ./pkgs/lceda-pro { };
+  nutstore = pkgs.callPackage ./pkgs/nutstore { };
   # some-qt5-package = pkgs.libsForQt5.callPackage ./pkgs/some-qt5-package { };
   # ...
 }
