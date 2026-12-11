@@ -4,7 +4,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! sasso = { version = "0.22", features = ["macro"] }
+//! sasso = { version = "0.23", features = ["macro"] }
 //! ```
 //!
 //! ```ignore
