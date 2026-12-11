@@ -48,11 +48,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-0pd0hvgvxq6SdnoIWBlejKxito8h2Dgk957eGVzSLzM=",
+            "sha256": "sha256-Xi5/DvUup94dnlRC8j6aLlWRzlNPKdxKukU5YpxGaPk=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.341/darwin-x64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.345/darwin-x64/claude"
         },
-        "version": "2.1.341"
+        "version": "2.1.345"
     },
     "claude-code-bin-amd64-linux": {
         "cargoLock": null,
@@ -63,11 +63,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-ftV1k3QkdE4kTxZWDXFDjB9Od/PRSHsk0VPSdQ60uqo=",
+            "sha256": "sha256-rnAOjq0MpUYBdxa7B9cIsTZH3mPgy5IY7tFPPsWROdY=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.341/linux-x64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.345/linux-x64/claude"
         },
-        "version": "2.1.341"
+        "version": "2.1.345"
     },
     "claude-code-bin-arm64-darwin": {
         "cargoLock": null,
@@ -78,11 +78,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-2HZKpxTvZKWxHfxWAVWGock/nQE0RMchqG2byLH7680=",
+            "sha256": "sha256-WqSimf5vydAwA8HphoSy8nzLnr8PKf0EZ+mOrNWrc3w=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.341/darwin-arm64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.345/darwin-arm64/claude"
         },
-        "version": "2.1.341"
+        "version": "2.1.345"
     },
     "claude-code-bin-arm64-linux": {
         "cargoLock": null,
@@ -93,11 +93,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-tAb7gQ3xBkNBa2aZvKsMZKS7bHp2a1wJpZGuD30/a5E=",
+            "sha256": "sha256-FclHs48Ff64koXKgLyNuXQjauDd/LHsVLEGQX1mXWsE=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.341/linux-arm64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.345/linux-arm64/claude"
         },
-        "version": "2.1.341"
+        "version": "2.1.345"
     },
     "codex": {
         "cargoLock": {
@@ -528,11 +528,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-HnPYPov2mIeJOjvq/A5frPLyVHcvlxzTTqh2exkva90=",
+            "sha256": "sha256-NfjcybmzPN3jQR+izoBoqZFCF6NEWl+7M9gl5o5POqQ=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.9.0.tgz"
+            "url": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.9.1.tgz"
         },
-        "version": "1.9.0"
+        "version": "1.9.1"
     },
     "pi-agent-bin-amd64-darwin": {
         "cargoLock": null,
@@ -603,11 +603,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-v43tpdPFz1Ekb4YxkNzF6TTbqjQq3Fe6ZH3O866y2CE=",
+            "sha256": "sha256-ClGP/aKbEVeISmD+Vz1hTopzpSdJp8nh6praEWaENfY=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.0/pi-1.9.0-source.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.1/pi-1.9.1-source.tar.gz"
         },
-        "version": "1.9.0"
+        "version": "1.9.1"
     },
     "vagrant-vmware-utility": {
         "cargoLock": null,
