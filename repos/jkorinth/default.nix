@@ -15,4 +15,5 @@
   overlays = import ./overlays; # nixpkgs overlays
 
   mkdocs-roamlinks-plugin = pkgs.callPackage ./pkgs/mkdocs-roamlinks-plugin { };
+  snapmaker-orca = pkgs.callPackage ./pkgs/snapmaker-orca { };
 }
