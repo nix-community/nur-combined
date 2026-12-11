@@ -47,6 +47,7 @@ impl Mark {
 
 pub(crate) struct Scanner {
     chars: Vec<char>,
+    ascii: bool,
     pos: usize,
     line: usize,
     col: usize,
@@ -58,8 +59,10 @@ impl Scanner {
         // document; dart-sass strips it before parsing so it never reaches the
         // output (and never triggers a spurious `@charset`).
         let src = src.strip_prefix('\u{FEFF}').unwrap_or(src);
+        let chars: Vec<char> = src.chars().collect();
         Scanner {
-            chars: src.chars().collect(),
+            ascii: chars.len() == src.len(),
+            chars,
             pos: 0,
             line: 1,
             col: 1,
@@ -87,7 +90,7 @@ impl Scanner {
     pub(crate) fn byte_len_from(&self, m: Mark) -> usize {
         let start = m.pos.min(self.chars.len());
         let end = self.pos.min(self.chars.len());
-        self.chars[start..end].iter().map(|c| c.len_utf8()).sum()
+        self.byte_len(start, end)
     }
 
     /// [`Self::byte_len_from`] without the whitespace the span ended on: a
@@ -98,7 +101,7 @@ impl Scanner {
         while end > start && self.chars[end - 1].is_whitespace() {
             end -= 1;
         }
-        self.chars[start..end].iter().map(|c| c.len_utf8()).sum()
+        self.byte_len(start, end)
     }
 
     /// [`Self::byte_len_from`] up to the blanks that end its line: trailing
@@ -114,7 +117,16 @@ impl Scanner {
         while last < end && matches!(self.chars[last], ' ' | '\t') {
             last += 1;
         }
-        self.chars[start..last].iter().map(|c| c.len_utf8()).sum()
+        self.byte_len(start, last)
+    }
+
+    /// Character indices are already byte offsets in an ASCII source.
+    fn byte_len(&self, start: usize, end: usize) -> usize {
+        if self.ascii {
+            end - start
+        } else {
+            self.chars[start..end].iter().map(|ch| ch.len_utf8()).sum()
+        }
     }
 
     pub(crate) fn reset(&mut self, m: Mark) {

@@ -229,9 +229,19 @@ impl Chain {
         let mut outer_finished = 0;
         update(|g| outer_finished = std::mem::take(&mut g.finished));
         Self {
+            outer_finished,
+            ..Self::from_operand()
+        }
+    }
+
+    /// Continue folding a left operand already parsed inside a `Chain::new`
+    /// scope. Its completed depth remains available to `level` alongside the
+    /// next operand, even when the first operand was a tighter binary expression.
+    pub(crate) fn from_operand() -> Self {
+        Self {
             depth: 0,
             charged: 0,
-            outer_finished,
+            outer_finished: 0,
         }
     }
 

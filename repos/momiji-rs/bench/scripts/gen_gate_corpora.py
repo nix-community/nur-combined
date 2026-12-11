@@ -30,12 +30,17 @@ in CI:
                                  other corpus calls globals, or only
                                  `math.div`, which returns before the general
                                  module path; that path was measured nowhere.
+  gate/large_map_literal.scss    an icon table with thousands of distinct
+                                 string keys and a single output rule, for the
+                                 cost of constructing ordered Sass maps.
+  gate/each_map.scss             repeated iteration over a token map, including
+                                 a function returning the first value.
   gate/user_functions.scss       a design-token sheet built from its own
                                  `@function`s and `@mixin`s, with five
-                                 modules `@use`d. No other corpus defines a
-                                 single `@function`, so the user-callable path
-                                 (argument binding, the environment swap, the
-                                 call frame) was measured nowhere.
+                                 modules `@use`d. Exercises local function and
+                                 mixin calls alongside rule generation.
+  gate/forwarded_functions/**    namespaced calls through a forwarding module,
+                                 with fixed, defaulted, and rest arguments.
   gate/star_forward/**           large modules reached through `@forward` and
                                  several `@use ... as *`, the shape of a design
                                  system such as uswds: a variable is looked up
@@ -69,7 +74,7 @@ import json
 import sys
 from pathlib import Path
 
-GENERATOR_VERSION = 6
+GENERATOR_VERSION = 9
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO_ROOT / "bench" / "corpus" / "gate"
 
@@ -588,12 +593,6 @@ USER_FUNCTION_SCALE = [
 def user_functions() -> str:
     """A token sheet whose values come from its own functions and mixins.
 
-    Every other corpus calls built-ins, and none defines a `@function`. A user
-    callable takes a different path: its arguments bind into a fresh scope, the
-    body runs against the environment the callable captured, and the call
-    pushes a diagnostics frame. Each of those is per-call work, and none of it
-    showed up in any benchmark.
-
     The shapes are the ones a real token sheet uses: default and named
     arguments, a local variable, an `@if`, functions calling functions, and a
     mixin taking `@content`. Five modules are `@use`d because the environment a
@@ -717,6 +716,16 @@ def star_forward() -> dict[str, str]:
         )
     entry += ["", "@include m.gate-marker;", ""]
     files["entry.scss"] = "\n".join(entry)
+    # The same twelve rule-free modules all see the entry's extensions.
+    # USWDS has hundreds of such scopes with the same registrations.
+    extensions = [HEADER.rstrip("\n")]
+    extensions.extend('@use "bundle_%d";' % b for b in range(1, STAR_BUNDLES + 1))
+    extensions += ['@use "marker" as m;', ""]
+    for i in range(1, 25):
+        extensions.append("%%base-%d { width: %dpx; }" % (i, i))
+        extensions.append(".item-%d { @extend %%base-%d; }" % (i, i))
+    extensions += ["", "@include m.gate-marker;", ""]
+    files["extensions.scss"] = "\n".join(extensions)
     return files
 
 
@@ -761,6 +770,98 @@ def extend_modules() -> dict[str, str]:
     return files
 
 
+# ----------------------------------------------------------------- corpus 9
+
+LARGE_MAP_ENTRIES = 2048
+
+
+def large_map_literal() -> str:
+    """Construct an icon-name map, then check its size and last entry.
+
+    Emitting just the gate marker keeps output size independent of the
+    number of keys. If map construction drops an entry, the marker disappears.
+    """
+    lines = [HEADER.rstrip("\n"), '@use "sass:list";', '@use "sass:map";', "", "$icons: ("]
+    for i in range(1, LARGE_MAP_ENTRIES + 1):
+        lines.append(f'  "icon-{i}": {i},')
+    lines.extend([
+        ");",
+        "",
+        f'@if list.length($icons) == {LARGE_MAP_ENTRIES} and '
+        f'map.get($icons, "icon-{LARGE_MAP_ENTRIES}") == {LARGE_MAP_ENTRIES} {{',
+        f"  {MARKER} {{ --generated: true; }}",
+        "}",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- corpus 10
+
+EACH_MAP_ENTRIES = 96
+EACH_MAP_PASSES = 24
+
+
+def each_map() -> str:
+    """Walk the whole token table and return from its first iteration each pass."""
+    lines = [HEADER.rstrip("\n"), "$tokens: ("]
+    for i in range(1, EACH_MAP_ENTRIES + 1):
+        lines.append(f"  token-{i}: {i},")
+    expected_sum = sum(range(1, EACH_MAP_ENTRIES + 1)) * EACH_MAP_PASSES
+    lines.extend([
+        ");",
+        "",
+        "@function first-token-value($tokens) {",
+        "  @each $name, $value in $tokens { @return $value; }",
+        "  @return null;",
+        "}",
+        "",
+        "$total: 0;",
+        "$firsts: 0;",
+        f"@for $pass from 1 through {EACH_MAP_PASSES} {{",
+        "  @each $name, $value in $tokens { $total: $total + $value; }",
+        "  $firsts: $firsts + first-token-value($tokens);",
+        "}",
+        f"@if $total == {expected_sum} and $firsts == {EACH_MAP_PASSES} {{",
+        f"  {MARKER} {{ --generated: true; }}",
+        "}",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- corpus 11
+
+
+def forwarded_functions() -> dict[str, str]:
+    """Call a public module's forwarded user functions 1,024 times."""
+    passes = 256
+    expected = sum(2 * i + (i + 3) + (i + 4) + (i + 2) for i in range(1, passes + 1))
+    return {
+        "_units.scss": HEADER + """@use "sass:list";
+
+$offset: 3;
+@function scale($step, $factor) { @return $step * $factor; }
+@function offset($step, $amount: $offset) { @return $step + $amount; }
+@function last($step, $extras...) { @return $step + list.nth($extras, -1); }
+""",
+        "_api.scss": HEADER + '@forward "units" as token-*;\n',
+        "entry.scss": HEADER + "\n".join([
+            '@use "api";',
+            "",
+            "$total: 0;",
+            f"@for $i from 1 through {passes} {{",
+            "  $total: $total + api.token-scale($i, 2) + api.token-offset($i)",
+            "          + api.token-offset($i, 4) + api.token-last($i, 1, 2);",
+            "}",
+            f"@if $total == {expected} {{",
+            f"  {MARKER} {{ --generated: true; }}",
+            "}",
+            "",
+        ]),
+    }
+
+
 # --------------------------------------------------------------------- main
 
 
@@ -771,12 +872,16 @@ def build() -> dict[str, str]:
         "extend_heavy.scss": extend_heavy(),
         "selector_lists.scss": selector_lists(),
         "module_calls.scss": module_calls(),
+        "large_map_literal.scss": large_map_literal(),
+        "each_map.scss": each_map(),
         "user_functions.scss": user_functions(),
     }
     for rel, text in use_graph().items():
         files["use_graph/" + rel] = text
     for rel, text in star_forward().items():
         files["star_forward/" + rel] = text
+    for rel, text in forwarded_functions().items():
+        files["forwarded_functions/" + rel] = text
     for rel, text in extend_modules().items():
         files["extend_modules/" + rel] = text
     return files

@@ -61,6 +61,61 @@ fn library_api_omits_trailing_newline() {
     }
 }
 
+/// Large map literals have the same Sass key equality and evaluation order as
+/// small ones. Goldens measured with dart-sass 1.104.1 on 2026-12-10.
+#[test]
+fn large_map_literal_key_equality_and_evaluation_order() {
+    let tokens = (0..32)
+        .map(|i| format!("token-{i}: {i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let source = |tail: &str| {
+        format!("@use \"sass:map\"; @use \"sass:list\"; $key: token-0; $m: (1in: first, {tokens}, {tail});")
+    };
+    for (tail, message) in [
+        (r##""#{$key}": 72"##, "Duplicate key."),
+        ("96px: 72", "Duplicate key."),
+        ("(x: 1, y: 2): 3, (y: 2, x: 1): 4", "Duplicate key."),
+        // The duplicate entry's value is evaluated before the duplicate is reported.
+        (r#""token-0": $missing"#, "Undefined variable."),
+    ] {
+        let err = compile(&source(tail), &Options::default()).unwrap_err();
+        assert_eq!(err.message, message, "{tail}");
+    }
+
+    let mut input = source(r#""red": 72, red: 73, token-32: 74"#);
+    input.push_str(
+        r#"a { count: list.length(map.keys($m)); first: list.nth(map.keys($m), 1);
+              last: list.nth(map.keys($m), -1); values: map.get($m, "red") map.get($m, red) map.get($m, "token-0"); }"#,
+    );
+    assert_eq!(
+        css(&input),
+        "a {\n  count: 36;\n  first: 1in;\n  last: token-32;\n  values: 72 73 0;\n}\n"
+    );
+}
+
+/// Map copies can be observed via a NaN member. Captured with dart-sass
+/// 1.104.1 on 2026-12-10, along with null and nested-key access.
+#[test]
+fn map_access_paths_and_result_identity() {
+    let source = r#"@use "sass:map";
+@use "sass:math";
+$nan: (x: math.div(0, 0));
+$m: (a: (b: null), c: 2);
+.x {
+  present: map.has-key($m, "a", b) map.has-key($map: $m, $key: c);
+  absent: map.has-key($m, c, b) map.has-key((), x);
+  nested: map.get(map.set($m, a, b, 3), a, b);
+  original: map.get($m, a, b) == null;
+  shallow: $nan == map.merge($nan, ());
+  deep: ($nan == map.deep-merge($nan, ())) ($nan == map.deep-merge((), $nan));
+  remove: ($nan == map.deep-remove($nan, absent)) ($nan == map.deep-remove($nan, absent, x));
+}
+"#;
+    let expected = ".x {\n  present: true true;\n  absent: false false;\n  nested: 3;\n  original: true;\n  shallow: false;\n  deep: true true;\n  remove: true false;\n}\n";
+    assert_eq!(css(source), expected);
+}
+
 /// An in-memory importer for `@import` tests.
 struct MemImporter(HashMap<String, String>);
 
@@ -2186,6 +2241,96 @@ fn if_function_is_lazy() {
     );
 }
 
+/// Captured with dart-sass 1.104.1. Positional expressions run in the caller
+/// before binding; a default sees earlier parameters and the defining module.
+#[test]
+fn user_function_arguments_keep_evaluation_order_and_scope() {
+    let importer = MemImporter(HashMap::from([
+        ("palette".into(), "$theme: module; @function paint($a, $b, $c) { @return ($a, $b, $c); } @function choose($a, $b: $theme) { @return ($a, $b); }".into()),
+        ("facade".into(), "@forward 'palette' as f-*;".into()),
+    ]));
+    let source = r#"@use 'facade' as api;
+$theme: caller;
+$n: 0;
+@function next() { $n: $n + 1 !global; @return $n; }
+@function local($a, $b: $a, $c: $b) { @return ($a, $b, $c); }
+.a {
+  local: local(next(), next(), next());
+  defaults: local(next());
+  cross: api.f-paint($theme, next(), next());
+  context: api.f-choose($theme);
+  named: local(next(), $c: next(), $b: next());
+}
+"#;
+    let css = compile(source, &Options::default().with_importer(&importer)).unwrap();
+    assert_eq!(
+        css,
+        r#".a {
+  local: 1, 2, 3;
+  defaults: 4, 4, 4;
+  cross: caller, 5, 6;
+  context: caller, module;
+  named: 7, 9, 8;
+}"#
+    );
+}
+
+/// Captured with dart-sass 1.104.1. The caller and module bind the same name
+/// on different lines. Both a module function and @content restore the spans
+/// needed to map the next declaration to the right file and position.
+#[test]
+fn caller_variable_spans_survive_module_functions_and_content() {
+    let importer = MemImporter(HashMap::from([(
+        "box".into(),
+        r#"$color: blue;
+@function f($a) { @return $a; }
+@mixin m { x: 1; }
+@mixin with-content { inside: $color; @content; after: $color; }
+"#
+        .into(),
+    )]));
+    let source = r#"@use "box";
+$color: red;
+.a {
+  x: box.f(1);
+  color: $color;
+  @include box.with-content { from-content: $color; }
+  color: $color;
+}
+"#;
+    let result = sasso::compile_with_source_map(
+        source,
+        &Options::default().with_url("in.scss").with_importer(&importer),
+    )
+    .unwrap();
+    assert_eq!(
+        result.source_map.mappings,
+        "AAEA;EACE;EACA,OAHM;ECEc,QAHd;EDKsB,cAJtB;ECEwC,OAHxC;EDMN,OALM"
+    );
+}
+
+/// Captured with dart-sass 1.104.1 on 2026-12-10. Builtins evaluate
+/// arguments left to right, and the legacy if() evaluates one branch.
+#[test]
+fn builtin_argument_order_across_call_shapes() {
+    let source = r#"@use "sass:list";
+@use "sass:math";
+$seen: ();
+@function mark($value) {
+  $seen: list.append($seen, $value, comma) !global;
+  @return $value;
+}
+.probe {
+  short: math.max(mark(1), math.min(mark(5), mark(3)), mark(2));
+  wide: math.max(4, 3, 2, 1);
+  named: math.div(mark(8), $number2: mark(4));
+  spread: math.max((mark(7), mark(9))...);
+  lazy: if(true, mark(6), mark(0));
+  order: $seen;
+}"#;
+    assert_eq!(css(source), ".probe {\n  short: 3;\n  wide: 4;\n  named: 2;\n  spread: 9;\n  lazy: 6;\n  order: 1, 5, 3, 2, 8, 4, 7, 9, 6;\n}\n");
+}
+
 #[test]
 fn at_if_else_chain() {
     // Inside a rule the matched branch's declarations join the block.
@@ -2218,6 +2363,76 @@ fn at_for_loop() {
         css("@for $i from 1 to 3 { .c#{$i} { x: $i; } }"),
         ".c1 {\n  x: 1;\n}\n\n.c2 {\n  x: 2;\n}\n"
     );
+}
+
+/// dart-sass 1.104.1, measured 2026-12-10. A map used as one list element
+/// supplies its pairs when the loop destructures that element.
+#[test]
+fn each_nested_map_destructures_into_pairs() {
+    let source = r#"@use "sass:meta";
+$map: (("a", "b"): (x: 1), z: null);
+a {
+  @each $first, $next, $missing in ($map,) {
+    fields: meta.inspect($first) meta.inspect($next) meta.inspect($missing);
+  }
+  @each $entry in ($map,) { whole: meta.type-of($entry); }
+  @each $key, $value in $map { direct: meta.type-of($key) meta.type-of($value); }
+}
+"#;
+    let expected = r#"a {
+  fields: ("a", "b") (x: 1) z null null;
+  whole: map;
+  direct: list map;
+  direct: string null;
+}
+"#;
+    assert_eq!(css(source), expected);
+}
+
+/// Measured with dart-sass 1.104.1 on 2026-12-10. Both statement and function
+/// loops observe the original map even if the body reassigns the source.
+#[test]
+fn each_map_pairs_and_destructured_snapshot() {
+    let source = r#"@use 'sass:list';
+@use 'sass:map';
+@use 'sass:meta';
+$m: ('first': [one, two], 'second': null);
+@function find-second($source) {
+  @each $k, $v, $extra in $source {
+    $source: map.set($source, 'second', changed);
+    @if $k == 'second' { @return ($v == null) ($extra == null); }
+  }
+  @return missing;
+}
+.test {
+  @each $pair in $m {
+    pair: list.length($pair) list.separator($pair) list.is-bracketed($pair);
+    key: list.nth($pair, 1);
+    value: meta.inspect(list.nth($pair, 2));
+  }
+  second: find-second($m);
+  $source: $m;
+  @each $k, $v, $extra in $source {
+    $source: map.set($source, 'second', changed);
+    binding: $k meta.inspect($v) ($extra == null);
+  }
+  after: map.get($source, 'second');
+}
+"#;
+    let expected = r#".test {
+  pair: 2 space false;
+  key: "first";
+  value: [one, two];
+  pair: 2 space false;
+  key: "second";
+  value: null;
+  second: true true;
+  binding: "first" [one, two] true;
+  binding: "second" null true;
+  after: changed;
+}
+"#;
+    assert_eq!(css(source), expected);
 }
 
 #[test]
@@ -2992,6 +3207,40 @@ fn extend_targets_a_rule_that_emits_nothing() {
     }
     assert!(compile_err("@keyframes k { from {} }\na {@extend from}\n")
         .starts_with("Error: The target selector was not found."),);
+}
+
+/// Registration alone can satisfy a mandatory extension inside a pseudo,
+/// even when every rule is empty. Measured with dart-sass 1.104.1 on 2026-12-10.
+#[test]
+fn rule_free_extension_plan_matches_nested_target() {
+    assert_eq!(
+        css(".a { @extend .b; } :is(.b) { @extend .missing !optional; }"),
+        ""
+    );
+}
+
+/// A diamond of modules merges later-loaded extenders first. A chained
+/// extension in the entry and a nested pseudo preserve their positions.
+/// Both outputs captured with dart-sass 1.104.1 on 2026-12-10.
+#[test]
+fn extend_merge_order_with_plain_and_pseudo_extenders() {
+    let importer = MemImporter(HashMap::from([
+        ("base".into(), "%base { color: blue }".into()),
+        ("left".into(), r#"@use "base"; .left { @extend %base }"#.into()),
+        ("right".into(), r#"@use "base"; .right { @extend %base }"#.into()),
+    ]));
+    let entry = r#"@use "left"; @use "right";
+        .leaf { @extend .left }
+        .wrapper:has(:is(.leaf)) { @extend .right }"#;
+    let options = Options::default().with_importer(&importer);
+    assert_eq!(
+        compile(entry, &options).unwrap(),
+        ".right, .wrapper:has(:is(.leaf)), .left, .leaf {\n  color: blue;\n}"
+    );
+    assert_eq!(
+        compile(entry, &options.with_style(OutputStyle::Compressed)).unwrap(),
+        ".right,.wrapper:has(:is(.leaf)),.left,.leaf{color:blue}"
+    );
 }
 
 /// The cross-media check sees only the selectors an extension can reach, by
@@ -3885,6 +4134,305 @@ fn a_removed_sass_color_member_is_reached_by_every_dispatch_path() {
     assert!(
         compile_err("@use \"sass:color\" as *;\n.a { b: saturate(#abcdef, 10%); }")
             .starts_with("Error: The function saturate() isn't in the sass:color module.\n")
+    );
+}
+
+/// Captured with Dart Sass 1.104.1 on 2026-12-11. Both facades expose
+/// `$p-x` from the same module but refer to different original variables.
+/// The first star import supplies the binding, including its live span.
+#[test]
+fn starred_forwards_pick_the_first_binding_from_one_module() {
+    let importer = MemImporter(HashMap::from([
+        ("origin".into(), "$x: red;\n$p-x: green;\n".into()),
+        ("plain".into(), "@forward 'origin' show $p-x;\n".into()),
+        ("wide".into(), "@forward 'origin' as p-* show $p-x;\n".into()),
+    ]));
+    let source = r#"@use 'plain' as *;
+@use 'wide' as *;
+@use 'origin';
+.first { color: $p-x; }
+origin.$p-x: blue;
+.change { color: $p-x; }
+$p-x: purple;
+.last { first: origin.$x; second: origin.$p-x; }
+"#;
+    let opts = Options::default().with_url("entry.scss").with_importer(&importer);
+    let result = sasso::compile_with_source_map(source, &opts).unwrap();
+    assert_eq!(
+        result.css,
+        ".first {\n  color: green;\n}\n\n.change {\n  color: blue;\n}\n\n.last {\n  first: red;\n  second: purple;\n}"
+    );
+    assert_eq!(
+        result.source_map.mappings,
+        "AAGA;EAAS,OCFH;;;ADIN;EAAU,OADG;;;AAGb;EAAQ,OCPJ;EDOsB,QADpB"
+    );
+}
+
+/// A prefixed re-export can read a local shadow and still write through to
+/// the original module. Measured with Dart Sass 1.104.1 on 2026-12-11.
+#[test]
+fn starred_forward_with_a_local_shadow_keeps_both_origins() {
+    let importer = MemImporter(HashMap::from([
+        ("origin".into(), "$x: red;\n".into()),
+        ("shadow".into(), "@forward 'origin';\n$x: orange;\n".into()),
+        ("api".into(), "@forward 'shadow' as a-*;\n".into()),
+    ]));
+    let source = r#"@use 'api' as *;
+@use 'api';
+@use 'origin';
+.before { color: $a-x; }
+$a-x: blue;
+.after { public: api.$a-x; from-star: $a-x; upstream: origin.$x; }
+"#;
+    let opts = Options::default().with_url("entry.scss").with_importer(&importer);
+    let result = sasso::compile_with_source_map(source, &opts).unwrap();
+    assert_eq!(
+        result.css,
+        ".before {\n  color: orange;\n}\n\n.after {\n  public: orange;\n  from-star: orange;\n  upstream: blue;\n}"
+    );
+    assert_eq!(
+        result.source_map.mappings,
+        "AAGA;EAAU,OCFN;;;ADIJ;EAAS,QCJL;EDIuB,WCJvB;EDIwC,UADtC"
+    );
+}
+
+/// Guarded global writes skip their RHS. Regular writes evaluate it before
+/// mutability or conflicting-source checks. Dart Sass 1.104.1, 2026-12-11.
+#[test]
+fn starred_builtin_and_ambiguous_writes_preserve_evaluation_order() {
+    let importer = MemImporter(HashMap::from([
+        ("fwd".into(), "@forward 'sass:math' show $pi;".into()),
+        ("user".into(), "$pi: 7;".into()),
+    ]));
+    let opts = Options::default().with_importer(&importer);
+    let source = r#"@use 'sass:math' as *;
+@use 'fwd' as *;
+$pi: $missing !default;
+.global { v: $pi; }
+.local { $pi: 8; v: $pi; }
+"#;
+    assert_eq!(
+        compile(source, &opts).unwrap(),
+        ".global {\n  v: 3.1415926536;\n}\n\n.local {\n  v: 8;\n}"
+    );
+    for (stmt, msg) in [
+        ("$pi: 8;", "Cannot modify built-in variable."),
+        ("$pi: $missing;", "Undefined variable."),
+        ("@use 'user' as *; $pi: $missing;", "Undefined variable."),
+        (
+            "@use 'user' as *; $pi: 8;",
+            "This variable is available from multiple global modules.",
+        ),
+        (
+            "@use 'user' as *; $pi: $missing !default;",
+            "This variable is available from multiple global modules.",
+        ),
+    ] {
+        let err = compile(&format!("@use 'fwd' as *; {stmt}"), &opts).unwrap_err();
+        assert_eq!(err.message, msg, "{stmt}");
+    }
+}
+
+#[test]
+fn forwarded_members_share_their_defining_module_across_diamond_paths() {
+    // Captured with dart-sass 1.104.1 on 2026-12-10. A diamond re-exports
+    // the same variable, function, and mixin through both paths. A module
+    // that shadows the variable locally still forwards assignments upstream.
+    let importer = MemImporter(HashMap::from([
+        (
+            "origin".into(),
+            "$accent-color: 1;\n\
+             @function read() { @return $accent-color; }\n\
+             @mixin show { from-mixin: $accent-color; }"
+                .into(),
+        ),
+        ("left".into(), r#"@forward "origin";"#.into()),
+        ("right".into(), r#"@forward "origin";"#.into()),
+        (
+            "bundle".into(),
+            r#"@forward "left" as theme-*; @forward "right" as theme-*;"#.into(),
+        ),
+        ("shadow".into(), r#"@forward "origin"; $accent-color: 77;"#.into()),
+    ]));
+    let source = r#"@use "bundle"; @use "shadow"; @use "origin";
+bundle.$theme-accent_color: 2;
+.pure { public: bundle.$theme-accent-color; defined: origin.read(); @include bundle.theme-show; }
+shadow.$accent-color: 3;
+.shadow { local: shadow.$accent-color; defined: origin.$accent-color; forwarded: bundle.theme-read(); }"#;
+    let result = compile(source, &Options::default().with_importer(&importer)).unwrap();
+    assert_eq!(
+        result,
+        ".pure {\n  public: 2;\n  defined: 2;\n  from-mixin: 2;\n}\n\n\
+         .shadow {\n  local: 77;\n  defined: 3;\n  forwarded: 3;\n}"
+    );
+}
+
+/// The first import inherits the defining variable's span. Reimporting the
+/// same forward preserves the importer's intervening assignment and its span.
+/// Captured in both output styles with Dart Sass 1.104.1 on 2026-12-11.
+#[test]
+fn imported_forwarded_variables_preserve_definition_spans() {
+    let importer = MemImporter(HashMap::from([
+        ("leaf".into(), "$x: 1px;\n".into()),
+        ("facade".into(), "@forward \"leaf\" as a-*;\n".into()),
+    ]));
+    let src = r#"@import "facade";
+.before { v: $a-x; }
+$a-x: 7px;
+@import "facade";
+.after { v: $a-x; }
+"#;
+    for (style, mappings) in [
+        (OutputStyle::Expanded, "AACA;EAAU,GCDN;;;ADIJ;EAAS,GAFH"),
+        (OutputStyle::Compressed, "AACA,UCDI,IDIJ,SAFM"),
+    ] {
+        let opts = Options::default()
+            .with_style(style)
+            .with_url("entry.scss")
+            .with_importer(&importer);
+        let result = sasso::compile_with_source_map(src, &opts).unwrap();
+        assert_eq!(result.source_map.mappings, mappings);
+    }
+}
+
+/// A namespaced guard reads the public shadow, then a write follows forwards
+/// to the defining module. Captured with Dart Sass 1.104.1 on 2026-12-11.
+#[test]
+fn namespaced_forward_guards_read_the_public_value_before_assigning() {
+    let importer = MemImporter(HashMap::from([
+        ("home".into(), "$empty: null;\n$full: red;\n".into()),
+        (
+            "shadow".into(),
+            "@forward 'home' as ui-*;\n$ui-empty: orange;\n$ui-full: null;\n".into(),
+        ),
+        (
+            "api".into(),
+            "@forward 'shadow';\n@forward 'sass:math' as m-* show $m-pi;\n".into(),
+        ),
+    ]));
+    let opts = Options::default().with_importer(&importer);
+    let source = r#"@use 'api';
+@use 'home';
+@use 'sass:math';
+api.$ui-empty: $missing !default;
+api.$ui-full: blue !default;
+api.$m-pi: $missing !default;
+math.$pi: $missing !default;
+.result {
+  upstream-empty: home.$empty;
+  upstream-full: home.$full;
+  public-empty: api.$ui-empty;
+  public-full: api.$ui-full;
+  constant: api.$m-pi;
+}
+"#;
+    assert_eq!(
+        compile(source, &opts).unwrap(),
+        ".result {\n  upstream-full: blue;\n  public-empty: orange;\n  constant: 3.1415926536;\n}"
+    );
+    for (statement, message, col) in [
+        ("api.$m-pi: 8;", "Cannot modify built-in variable.", 1),
+        ("math.$pi: 8;", "Cannot modify built-in variable.", 1),
+        ("api.$m-pi: $missing;", "Undefined variable.", 12),
+        ("math.$missing: 8;", "Undefined variable.", 1),
+        (
+            "absent.$x: $missing !default;",
+            "There is no module with the namespace \"absent\".",
+            1,
+        ),
+        ("absent.$x: $missing;", "Undefined variable.", 12),
+    ] {
+        let source = format!("@use 'api';\n@use 'home';\n@use 'sass:math';\n{statement}\n");
+        let error = compile(&source, &opts).unwrap_err();
+        assert_eq!(
+            (error.message.as_str(), error.line, error.col),
+            (message, 4, col),
+            "{statement}"
+        );
+    }
+}
+
+/// Dart Sass 1.104.1, 2026-12-11. Top-level configuration updates an
+/// existing star-imported variable through either kind of configuration.
+#[test]
+fn configuration_writes_through_a_starred_forward() {
+    let importer = MemImporter(HashMap::from([
+        ("leaf".into(), "$x: red;\n".into()),
+        ("facade".into(), "@forward 'leaf' as ui-*;\n".into()),
+        (
+            "module".into(),
+            "@use 'facade' as *;\n$ui-x: fallback !default;\n.module { v: $ui-x; }\n".into(),
+        ),
+        (
+            "configured".into(),
+            "@forward 'module' with ($ui-x: blue !default);\n".into(),
+        ),
+    ]));
+    let opts = Options::default().with_importer(&importer);
+    for source in [
+        "@use 'module' with ($ui-x: blue);\n@use 'leaf';\n.root { v: leaf.$x; }\n",
+        "@use 'configured';\n@use 'leaf';\n.root { v: leaf.$x; }\n",
+    ] {
+        assert_eq!(
+            compile(source, &opts).unwrap(),
+            ".module {\n  v: blue;\n}\n\n.root {\n  v: blue;\n}"
+        );
+    }
+}
+
+/// dart-sass 1.104.1 on 2026-12-10. A second forward to the same home
+/// refreshes the value that a subsequent legacy import brings into scope.
+#[test]
+fn repeated_forward_refreshes_the_imported_snapshot() {
+    let importer = MemImporter(HashMap::from([
+        ("origin".into(), "$x: 1 !default;".into()),
+        ("setter".into(), "@use 'origin'; origin.$x: 2;".into()),
+        (
+            "facade".into(),
+            "@forward 'origin'; @use 'setter'; @forward 'origin';".into(),
+        ),
+    ]));
+    let result = compile(
+        "@import 'facade'; .a { v: $x; }",
+        &Options::default().with_importer(&importer),
+    )
+    .unwrap();
+    assert_eq!(result, ".a {\n  v: 2;\n}");
+}
+
+/// Both forwards export the same name from the same module, under different
+/// original names. Measured with dart-sass 1.104.1 on 2026-12-10.
+#[test]
+fn repeated_forward_updates_the_original_variable_name() {
+    let importer = MemImporter(HashMap::from([
+        ("origin".into(), "$x: red; $p-x: green;".into()),
+        ("wide".into(), "@forward 'origin' as p-* show $p-x;".into()),
+        ("plain".into(), "@forward 'origin' show $p-x;".into()),
+        ("bundle".into(), "@forward 'wide'; @forward 'plain';".into()),
+    ]));
+    let source = "@use 'bundle'; @use 'origin'; .a {v: bundle.$p-x;} bundle.$p-x: blue; .b {x: origin.$x; p: origin.$p-x;}";
+    let result = compile(source, &Options::default().with_importer(&importer)).unwrap();
+    assert_eq!(result, ".a {\n  v: green;\n}\n\n.b {\n  x: red;\n  p: blue;\n}");
+}
+
+#[test]
+fn first_conflicting_variable_after_a_forward() {
+    // Captured with dart-sass 1.104.1 on 2026-12-10. Moving the staging
+    // hash table directly into the facade's scope reported a different name.
+    let vars = "$a: 1; $c: 1; $e: 1;";
+    let importer = MemImporter(HashMap::from([
+        ("a".into(), vars.into()),
+        ("b".into(), vars.into()),
+        ("facade".into(), "@forward 'a';".into()),
+    ]));
+    let err = compile(
+        "@forward 'b'; @forward 'facade';",
+        &Options::default().with_importer(&importer),
+    )
+    .unwrap_err();
+    assert_eq!(
+        err.message,
+        "Two forwarded modules both define a variable named $a."
     );
 }
 

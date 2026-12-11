@@ -18,7 +18,7 @@ pub(super) fn resolve_forwarded_builtin(module: &Module, member: &str) -> Option
 /// `sass:math`).
 pub(super) fn resolve_forwarded_builtin_var(module: &Module, member: &str) -> Option<(String, String)> {
     resolve_forwarded(module, member, ForwardKind::Var, |m, b| {
-        crate::builtins::module_var(m, b, Pos::NONE).is_ok()
+        crate::builtins::module_variable_names(m).contains(&b)
     })
 }
 
@@ -33,7 +33,7 @@ fn resolve_forwarded(
     kind: ForwardKind,
     owns: impl Fn(&str, &str) -> bool,
 ) -> Option<(String, String)> {
-    let member = member.replace('_', "-");
+    let member = normalize_var_name(member);
     for fb in &module.forwarded_builtins {
         let Some(bare) = member.strip_prefix(fb.prefix()) else {
             continue;
@@ -49,6 +49,23 @@ fn resolve_forwarded(
 pub(super) enum ModuleRef {
     User(Rc<Module>),
     Builtin(&'static str),
+}
+
+/// The public module exposing an unqualified variable at this use site.
+pub(super) enum StarVariable<'a> {
+    User(&'a Module),
+    Builtin(String, String),
+}
+
+impl StarVariable<'_> {
+    pub(super) fn value(&self, name: &str, pos: Pos) -> Result<Value, Error> {
+        match self {
+            Self::User(module) => module
+                .var(name)
+                .ok_or_else(|| Error::at("Undefined variable.", pos)),
+            Self::Builtin(owner, bare) => crate::builtins::module_var(owner, bare, pos),
+        }
+    }
 }
 
 impl<'a> Evaluator<'a> {
@@ -137,10 +154,9 @@ impl<'a> Evaluator<'a> {
                 return Err(Error::at("Undefined function.".to_string(), pos).with_length(length));
             }
             if let Some(func) = module.function(member) {
-                // A forwarded function executes in its DEFINING module's
-                // environment (its body closes over that module's globals).
-                let exec = module.fn_origin(member).unwrap_or(module);
-                return self.call_user_module_function(&exec, &func, args, Some((pos, length)));
+                // The captured callable already owns its definition's lexical
+                // scopes, namespaces and file, including through a forward.
+                return self.call_function(&func, args, Some((pos, length)));
             }
             // Fall back to a built-in re-exported by this module via @forward.
             // Its errors report against the call, like a direct built-in's.
@@ -171,28 +187,73 @@ impl<'a> Evaluator<'a> {
             Cow::Borrowed(member)
         };
         let member = canonical.as_ref();
-        let (mut pos_args, mut named, _) = self.eval_call_args(args)?;
+        self.eval_builtin_module_call(module, member, args, pos, length)
+    }
+
+    /// Builtins borrow their evaluated arguments. USWDS and Bulma mostly
+    /// pass at most three positional values, sometimes with a final keyword.
+    /// Keep their storage in this frame, separate from recursive user calls.
+    #[inline(never)]
+    fn eval_builtin_module_call(
+        &mut self,
+        module: &str,
+        member: &str,
+        args: &[CallArg],
+        pos: Pos,
+        length: usize,
+    ) -> Result<Value, Error> {
+        let mut inline = [Value::Null, Value::Null, Value::Null];
+        let (positional, trailing) = match args.split_last() {
+            Some((
+                CallArg {
+                    name: Some(name),
+                    value,
+                    splat: false,
+                    ..
+                },
+                rest,
+            )) => (rest, Some((name, value))),
+            _ => (args, None),
+        };
+        let single_named;
+        let mut evaluated;
+        let (pos_args, named): (&[Value], &[(String, Value)]) =
+            if positional.len() <= inline.len() && positional.iter().all(|a| !a.splat && a.name.is_none()) {
+                let values = &mut inline[..positional.len()];
+                for (out, arg) in values.iter_mut().zip(positional) {
+                    *out = self.eval_expr(&arg.value)?.without_slash();
+                }
+                if let Some((name, value)) = trailing {
+                    single_named = (name.clone(), self.eval_expr(value)?.without_slash());
+                    (values, std::slice::from_ref(&single_named))
+                } else {
+                    (values, &[])
+                }
+            } else {
+                evaluated = self.eval_call_args(args)?;
+                for v in &mut evaluated.0 {
+                    *v = std::mem::replace(v, Value::Null).without_slash();
+                }
+                for (_, v) in &mut evaluated.1 {
+                    *v = std::mem::replace(v, Value::Null).without_slash();
+                }
+                (&evaluated.0, &evaluated.1)
+            };
         // Reported AFTER the arguments, so a deprecated call inside one warns
         // first, as dart's does — and against the module's REAL name, which is
         // not the namespace it was bound to (`@use "sass:meta" as m`).
         self.emit_call_deprecations(member, Some(module), pos, length);
-        for v in &mut pos_args {
-            *v = std::mem::replace(v, Value::Null).without_slash();
-        }
-        for (_, v) in &mut named {
-            *v = std::mem::replace(v, Value::Null).without_slash();
-        }
         // The `sass:meta` introspection predicates need the evaluator's scopes /
         // definitions, which the value-only `call_module` cannot see.
         if module == "meta" {
-            if let Some(r) = self.try_meta_eval_call(member, &pos_args, &named, pos, length) {
+            if let Some(r) = self.try_meta_eval_call(member, pos_args, named, pos, length) {
                 return r;
             }
         }
         // Call results are slash-free (dart `withoutSlash()` on every call).
-        let v = crate::builtins::call_module(module, member, &pos_args, &named, pos)
+        let v = crate::builtins::call_module(module, member, pos_args, named, pos)
             .map_err(|e| e.with_length_at(pos, length))?;
-        self.emit_color_function_deprecation(member, Some(module), pos, length, &pos_args, &named);
+        self.emit_color_function_deprecation(member, Some(module), pos, length, pos_args, named);
         Ok(v.without_slash())
     }
 
@@ -465,24 +526,18 @@ impl<'a> Evaluator<'a> {
             return Ok(Value::Mixin(Box::new(SassMixin {
                 name,
                 user: Some(m as Rc<dyn std::any::Any>),
-                module: None,
-                // Same-module capture: remember the defining file so a later
-                // `meta.apply` from elsewhere resolves relative loads here.
             })));
         }
-        // A mixin exposed unprefixed via `@use … as *`. Its body runs in the
-        // owning module's environment, so capture that module too. A BUILT-IN
-        // mixin exposed the same way (`load-css` from a starred `sass:meta`,
-        // or from a starred module that forwards it) competes for the same bare
-        // name, so one check covers both.
+        // A bare name may resolve through `@use … as *`, including a built-in
+        // that a starred module re-exports.
         let builtin_hits = self.star_builtin_hits(&name, MemberKind::Mixin);
         {
-            let hits: Vec<&Rc<Module>> = if is_private_member(&name) {
+            let hits: Vec<Rc<UserCallable>> = if is_private_member(&name) {
                 Vec::new()
             } else {
                 self.star_user_modules
                     .iter()
-                    .filter(|m| m.mixin(&name).is_some())
+                    .filter_map(|m| m.mixin(&name))
                     .collect()
             };
             if hits.len() + builtin_hits.len() > 1 {
@@ -491,24 +546,16 @@ impl<'a> Evaluator<'a> {
                     pos,
                 ));
             }
-            if let Some(module) = hits.into_iter().next() {
-                let m = module.mixin(&name).ok_or_else(|| {
-                    Error::at(
-                        format!("Mixin not found: {}", crate::value::serialize_quoted(&name)),
-                        pos,
-                    )
-                })?;
+            if let Some(m) = hits.into_iter().next() {
                 return Ok(Value::Mixin(Box::new(SassMixin {
                     name,
-                    user: Some(Rc::clone(&m) as Rc<dyn std::any::Any>),
-                    module: Some(Rc::clone(module) as Rc<dyn std::any::Any>),
+                    user: Some(m as Rc<dyn std::any::Any>),
                 })));
             }
             if let Some((_, bare)) = builtin_hits.into_iter().next() {
                 return Ok(Value::Mixin(Box::new(SassMixin {
                     name: bare,
                     user: None,
-                    module: None,
                 })));
             }
         }
@@ -595,8 +642,7 @@ impl<'a> Evaluator<'a> {
             if let Some(m) = module.mixin(name) {
                 return Ok(Value::Mixin(Box::new(SassMixin {
                     name: name.to_string(),
-                    user: Some(Rc::clone(&m) as Rc<dyn std::any::Any>),
-                    module: Some(Rc::clone(module) as Rc<dyn std::any::Any>),
+                    user: Some(m as Rc<dyn std::any::Any>),
                 })));
             }
             // A built-in mixin this module re-exports is part of its public
@@ -605,7 +651,6 @@ impl<'a> Evaluator<'a> {
                 return Ok(Value::Mixin(Box::new(SassMixin {
                     name: bare,
                     user: None,
-                    module: None,
                 })));
             }
             return Err(Error::at(
@@ -623,7 +668,6 @@ impl<'a> Evaluator<'a> {
                     // to one taken under that spelling.
                     name: name.replace('_', "-"),
                     user: None,
-                    module: None,
                 })));
             }
             return Err(Error::at(
@@ -742,7 +786,7 @@ impl<'a> Evaluator<'a> {
                     .bind_evaled_into_scope(
                         &callable.def.params,
                         (pos_args, named, ListSep::Comma),
-                        &ArgSpans::default(),
+                        ArgSpans::default(),
                         &super::control_flow::declared(&callable),
                     )
                     .and_then(|()| {
@@ -972,7 +1016,6 @@ impl<'a> Evaluator<'a> {
                             MemberKind::Mixin => Value::Mixin(Box::new(SassMixin {
                                 name: name.to_string(),
                                 user: None,
-                                module: None,
                             })),
                             // The real value, not `null`: dart answers
                             // `("e": 2.718281828459045, "pi": …)` and this
@@ -1024,10 +1067,7 @@ impl<'a> Evaluator<'a> {
                     }),
                     MemberKind::Mixin => Value::Mixin(Box::new(SassMixin {
                         name: name.clone(),
-                        user: module
-                            .mixin(&name)
-                            .map(|m| Rc::clone(&m) as Rc<dyn std::any::Any>),
-                        module: Some(Rc::clone(&module) as Rc<dyn std::any::Any>),
+                        user: module.mixin(&name).map(|m| m as Rc<dyn std::any::Any>),
                     })),
                 };
                 (key, val)
@@ -1067,15 +1107,7 @@ impl<'a> Evaluator<'a> {
         // A variable exposed unprefixed via `@use … as *` (or forwarded into
         // one) — from a user module or a built-in one. Exposure of two
         // DIFFERENT variables under the name is ambiguous.
-        let count = self.star_member_count(&name, MemberKind::Variable)
-            + self.star_builtin_hits(&name, MemberKind::Variable).len();
-        if count > 1 {
-            return Err(Error::at(
-                "This variable is available from multiple global modules.",
-                pos,
-            ));
-        }
-        Ok(Value::Bool(count >= 1))
+        Ok(Value::Bool(self.star_variable(&name, pos)?.is_some()))
     }
 
     /// `meta.mixin-exists($name)`: whether a mixin of that name is defined.
@@ -1153,6 +1185,42 @@ impl<'a> Evaluator<'a> {
         ))
     }
 
+    /// Dart compares the ultimate writing modules for variable identity.
+    /// Two forwards of the same module may expose different read shadows or
+    /// differently prefixed names. The first matching view supplies the value.
+    pub(super) fn star_variable(&self, name: &str, pos: Pos) -> Result<Option<StarVariable<'_>>, Error> {
+        if is_private_member(name) {
+            return Ok(None);
+        }
+        let mut users = self
+            .star_user_modules
+            .iter()
+            .filter(|m| m.local_var(&m.vars.borrow(), name).is_some());
+        let first = users.next();
+        let mut builtins = self.star_builtin_hits(name, MemberKind::Variable).into_iter();
+        let builtin = builtins.next();
+        let ambiguous = || Error::at("This variable is available from multiple global modules.", pos);
+        if let Some(first) = first {
+            if builtin.is_some() {
+                return Err(ambiguous());
+            }
+            if let Some(second) = users.next() {
+                let home = first.variable_write_target(name).0;
+                if std::iter::once(second)
+                    .chain(users)
+                    .any(|m| !std::ptr::eq(m.variable_write_target(name).0, home))
+                {
+                    return Err(ambiguous());
+                }
+            }
+            return Ok(Some(StarVariable::User(first)));
+        }
+        if builtins.next().is_some() {
+            return Err(ambiguous());
+        }
+        Ok(builtin.map(|(owner, bare)| StarVariable::Builtin(owner, bare)))
+    }
+
     /// Every built-in member a `name` written unprefixed reaches through a
     /// `@use … as *` — a built-in module starred directly, or a user module
     /// starred that re-exports one with `@forward "sass:…"` (under whatever
@@ -1169,36 +1237,40 @@ impl<'a> Evaluator<'a> {
         if self.star_modules.is_empty() && self.star_user_modules.is_empty() {
             return Vec::new();
         }
-        let name = name.replace('_', "-");
+        let canonical = normalize_var_name(name);
+        let name = canonical.as_ref();
         let mut hits: Vec<(String, String)> = Vec::new();
         for m in self.star_modules.iter() {
             let owns = match kind {
-                MemberKind::Function => crate::builtins::module_has_member(m, &name),
-                MemberKind::Variable => crate::builtins::module_var(m, &name, Pos::NONE).is_ok(),
-                MemberKind::Mixin => is_builtin_mixin(m, &name),
+                MemberKind::Function => crate::builtins::module_has_member(m, name),
+                MemberKind::Variable => crate::builtins::module_variable_names(m).contains(&name),
+                MemberKind::Mixin => is_builtin_mixin(m, name),
             };
-            let hit = (m.to_string(), name.clone());
-            if owns && !hits.contains(&hit) {
-                hits.push(hit);
+            if owns && !hits.iter().any(|(owner, bare)| owner == m && bare == name) {
+                hits.push((m.to_string(), name.to_owned()));
             }
         }
-        for m in self.star_user_modules.iter() {
+        for m in self
+            .star_user_modules
+            .iter()
+            .filter(|m| !m.forwarded_builtins.is_empty())
+        {
             // A module's OWN member shadows the built-in it forwards under the
             // same name — `@forward "sass:string"` beside `@function index` is
             // that module's `index`, namespaced and starred alike — so the
             // forwarded one is not a second member competing for the name.
             let own = match kind {
-                MemberKind::Function => m.function(&name).is_some(),
-                MemberKind::Variable => m.var(&name).is_some(),
-                MemberKind::Mixin => m.mixin(&name).is_some(),
+                MemberKind::Function => m.function(name).is_some(),
+                MemberKind::Variable => m.local_var(&m.vars.borrow(), name).is_some(),
+                MemberKind::Mixin => m.mixin(name).is_some(),
             };
             if own {
                 continue;
             }
             let found = match kind {
-                MemberKind::Function => resolve_forwarded_builtin(m, &name),
-                MemberKind::Variable => resolve_forwarded_builtin_var(m, &name),
-                MemberKind::Mixin => resolve_forwarded_builtin_mixin(m, &name),
+                MemberKind::Function => resolve_forwarded_builtin(m, name),
+                MemberKind::Variable => resolve_forwarded_builtin_var(m, name),
+                MemberKind::Mixin => resolve_forwarded_builtin_mixin(m, name),
             };
             if let Some(hit) = found {
                 if !hits.contains(&hit) {
@@ -1218,7 +1290,7 @@ impl<'a> Evaluator<'a> {
         self.star_user_modules
             .iter()
             .filter(|m| match kind {
-                MemberKind::Variable => m.var(name).is_some(),
+                MemberKind::Variable => m.local_var(&m.vars.borrow(), name).is_some(),
                 MemberKind::Mixin => m.mixin(name).is_some(),
                 MemberKind::Function => m.function(name).is_some(),
             })
@@ -1279,55 +1351,5 @@ impl<'a> Evaluator<'a> {
         let v = crate::builtins::call_module(&owner, &bare, &pos_args, &named, pos)?;
         self.emit_color_function_deprecation(&bare, Some(&owner), pos, length, &pos_args, &named);
         Ok(Some(v.without_slash()))
-    }
-
-    /// Call a user module's function in the module's own environment: bind the
-    /// arguments in the caller's context, then swap in the module's globals/
-    /// functions/mixins/used-modules so the body resolves against the module.
-    pub(super) fn call_user_module_function(
-        &mut self,
-        module: &Rc<Module>,
-        func: &Rc<UserCallable>,
-        args: &[CallArg],
-        call: Option<(Pos, usize)>,
-    ) -> Result<Value, Error> {
-        let (evaled, arg_spans) = self.eval_call_args_spanned(args)?;
-        let saved_member = call.map(|(pos, len)| self.enter_call(pos, len, Rc::clone(&func.frame_name)));
-        let saved = self.enter_module(module);
-        // The function's own defining file beats the module handed to us (a
-        // multi-hop `@forward` can name another module).
-        // The captured tables beat the module's own: a multi-hop `@forward`
-        // can hand us a module whose namespaces differ from the file that
-        // DEFINED the function (uswds `units()` reaching `sass:meta`).
-        let saved_env = self.enter_callable(func);
-        let result = self
-            .bind_evaled_into_scope(
-                &func.def.params,
-                evaled,
-                &arg_spans,
-                &super::control_flow::declared(func),
-            )
-            .and_then(|()| {
-                // A function body is not a mixin body: `meta.content-exists()`
-                // called from a module function (even one a mixin with a
-                // content block invokes) errors, as on the direct-call path.
-                self.in_mixin.push(false);
-                let r = self.run_fn_body(&func.def.body);
-                self.in_mixin.pop();
-                r
-            })
-            .map_err(|e| self.finalize_error(e));
-        self.leave_callable(saved_env);
-        self.leave_module(saved);
-        if let Some(saved_member) = saved_member {
-            self.leave_call(saved_member);
-        }
-        match result? {
-            Some(v) => Ok(v.without_slash()),
-            None => Err(Error::unpositioned(format!(
-                "Function {}() did not @return a value.",
-                func.def.name
-            ))),
-        }
     }
 }

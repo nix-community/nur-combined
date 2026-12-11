@@ -1,28 +1,12 @@
 use super::*;
 
-/// Iteration source for `@each`. A list is held as its shared `Rc<[Value]>`
-/// handle so each iteration clones a single element on demand (avoiding the
-/// up-front `Vec<Value>` copy of the whole collection); maps and scalars are
-/// materialised into a small owned set.
-pub(super) enum EachItems {
-    Shared(std::rc::Rc<[Value]>),
-    Owned(Vec<Value>),
-}
-
-impl EachItems {
-    pub(super) fn len(&self) -> usize {
-        match self {
-            EachItems::Shared(items) => items.len(),
-            EachItems::Owned(items) => items.len(),
-        }
-    }
-
-    /// Clone the `i`th item — one element, never the whole collection.
-    pub(super) fn get(&self, i: usize) -> Value {
-        match self {
-            EachItems::Shared(items) => items[i].clone(),
-            EachItems::Owned(items) => items[i].clone(),
-        }
+/// Length of a single evaluated `@each` source. A scalar, including null,
+/// supplies exactly one item (dart-sass `Value.asList`).
+pub(super) fn each_len(source: &Value) -> usize {
+    match source {
+        Value::List(list) => list.items.len(),
+        Value::Map(map) => map.entries.len(),
+        _ => 1,
     }
 }
 
@@ -80,63 +64,46 @@ impl<'a> Evaluator<'a> {
         Ok((start_i, end_i, start.unit().to_string()))
     }
 
-    /// The values `@each` iterates: a list yields its items, `null` yields
-    /// nothing, and any other value is iterated once. A list returns its
-    /// `Rc<[Value]>` handle directly (a refcount bump) so the loop can clone
-    /// one element per iteration instead of deep-copying the whole collection
-    /// up front; maps and scalars build a small owned set.
-    pub(super) fn eval_each_items(&mut self, e: &Expr) -> Result<EachItems, Error> {
-        match self.eval_expr(e)? {
-            Value::List(l) => Ok(EachItems::Shared(l.items.clone())),
-            // `@each` over a map yields each `key value` pair as a two-element
-            // space list, so `@each $k, $v in $map` destructures correctly.
-            Value::Map(m) => Ok(EachItems::Owned(
-                m.entries
-                    .as_ref()
-                    .clone()
-                    .into_iter()
-                    .map(|(k, v)| {
-                        Value::List(List {
-                            items: vec![k, v].into(),
-                            sep: ListSep::Space,
-                            bracketed: false,
-                            keywords: None,
-                        })
-                    })
-                    .collect(),
-            )),
-            // Any non-list — INCLUDING null — iterates as a singleton (dart
-            // `Value.asList` defaults to `[this]`; bootstrap's `valid-radius`
-            // relies on `@each $v in null` running once with `$v: null`).
-            other => Ok(EachItems::Owned(vec![other])),
-        }
-    }
-
-    /// Bind `@each` variables to an item, destructuring a list across
-    /// multiple variables (missing elements become `null`).
-    /// `span` is the definition span every bound variable gets — dart binds all
-    /// of them to `_expressionNode(node.list)`, the list expression itself
-    /// (evaluate.dart:1441, `_setMultipleVariables` at 1465).
-    pub(super) fn bind_each(&mut self, vars: &[String], item: Value, span: VarSpan) {
-        if vars.len() == 1 {
-            self.set_local(&vars[0], item, span);
-            return;
-        }
-        match item {
-            // Index the list's `Rc<[Value]>` directly — cloning only the
-            // elements the vars need, with no intermediate `Vec<Value>`.
-            Value::List(l) => {
-                for (i, v) in vars.iter().enumerate() {
-                    let val = l.items.get(i).cloned().unwrap_or(Value::Null);
-                    self.set_local(v, val, span);
+    /// Bind one item from the collection evaluated before entering the loop.
+    /// Each variable gets the definition span of the collection expression.
+    pub(super) fn bind_each(&mut self, vars: &[String], source: &Value, index: usize, span: VarSpan) {
+        let item = match source {
+            Value::Map(map) => {
+                let entry = &map.entries[index];
+                if vars.len() == 1 {
+                    self.set_local(&vars[0], Value::from_map_entry(entry), span);
+                } else {
+                    let (key, value) = entry;
+                    self.set_local(&vars[0], key.clone(), span);
+                    self.set_local(&vars[1], value.clone(), span);
+                    for name in &vars[2..] {
+                        self.set_local(name, Value::Null, span);
+                    }
                 }
+                return;
             }
-            // A non-list binds to the first var; the remaining vars are null.
-            other => {
-                self.set_local(&vars[0], other, span);
-                for v in &vars[1..] {
-                    self.set_local(v, Value::Null, span);
-                }
+            Value::List(list) => &list.items[index],
+            scalar => scalar,
+        };
+        if vars.len() == 1 {
+            self.set_local(&vars[0], item.clone(), span);
+        } else if let Value::Map(map) = item {
+            // A map inside the outer list destructures into its first pairs.
+            for (i, name) in vars.iter().enumerate() {
+                let pair = map
+                    .entries
+                    .get(i)
+                    .map(Value::from_map_entry)
+                    .unwrap_or(Value::Null);
+                self.set_local(name, pair, span);
+            }
+        } else {
+            let fields = match item {
+                Value::List(list) => &*list.items,
+                scalar => std::slice::from_ref(scalar),
+            };
+            for (i, name) in vars.iter().enumerate() {
+                self.set_local(name, fields.get(i).cloned().unwrap_or(Value::Null), span);
             }
         }
     }
@@ -183,7 +150,14 @@ impl<'a> Evaluator<'a> {
         // Explicit positional args are gathered first; positionals spread from
         // a `...` splat are appended after them, so `f([1, 2]..., 3)` binds
         // `3` before `1, 2` (matching dart-sass's misplaced-rest behaviour).
-        let mut explicit_pos = Vec::with_capacity(args.len());
+        // Only the parameter binder returns its buffers. Builtins take
+        // ownership of their evaluated arguments.
+        let (mut explicit_pos, mut explicit_pos_spans) = if want_spans {
+            std::mem::take(&mut self.positional_bufs)
+        } else {
+            Default::default()
+        };
+        explicit_pos.reserve_exact(args.len());
         let mut splat_pos = Vec::new();
         let mut keyword: Vec<(String, Value)> = Vec::new();
         let mut seen_named = false;
@@ -192,8 +166,9 @@ impl<'a> Evaluator<'a> {
         // evaluate.dart:3812-3824). Every element a splat expands to gets the
         // SPLAT EXPRESSION's own span, not a per-element one — dart fills the
         // whole run with `restNodeForSpan` (evaluate.dart:3851).
-        let mut explicit_pos_spans: Vec<VarSpan> =
-            Vec::with_capacity(if track_spans { args.len() } else { 0 });
+        if track_spans {
+            explicit_pos_spans.reserve_exact(args.len());
+        }
         let mut splat_pos_spans: Vec<VarSpan> = Vec::new();
         let mut keyword_spans: Vec<(String, VarSpan)> = Vec::new();
         // A splatted list's separator survives into the callee's rest arglist
@@ -323,10 +298,10 @@ impl<'a> Evaluator<'a> {
         &mut self,
         params: &ParamList,
         evaled: EvaledArgs,
-        spans: &ArgSpans,
+        mut spans: ArgSpans,
         decl: &Declared<'_>,
     ) -> Result<(), Error> {
-        let (positional, keyword_vec, rest_sep) = evaled;
+        let (mut positional, keyword_vec, rest_sep) = evaled;
         let mut keyword: HashMap<String, Value> = HashMap::default();
         let mut keyword_order: Vec<(String, String)> = Vec::new();
         for (n, v) in keyword_vec {
@@ -362,7 +337,7 @@ impl<'a> Evaluator<'a> {
             // block.
             return Err(self.error_at_call(msg));
         }
-        let mut pos_iter = positional.into_iter().enumerate();
+        let mut pos_iter = positional.drain(..).enumerate();
         for param in &params.params {
             let (val, span) = if let Some((i, v)) = pos_iter.next() {
                 (v, spans.positional(i))
@@ -391,7 +366,7 @@ impl<'a> Evaluator<'a> {
             }
         }
         if let Some(rest) = &params.rest {
-            let remaining: Vec<Value> = pos_iter.map(|(_, v)| v).collect();
+            let remaining = pos_iter.by_ref().map(|(_, v)| v).collect();
             let kw: Vec<(Value, Value)> = keyword_order
                 .iter()
                 .filter_map(|(norm, _)| {
@@ -410,7 +385,7 @@ impl<'a> Evaluator<'a> {
                 sc.borrow_mut().insert(
                     rest.clone(),
                     Value::List(List {
-                        items: remaining.into(),
+                        items: remaining,
                         sep: rest_sep,
                         bracketed: false,
                         keywords: Some(kw),
@@ -464,6 +439,15 @@ impl<'a> Evaluator<'a> {
                 return Err(self.error_at_call_with_declaration(msg, decl));
             }
         }
+        drop(pos_iter);
+        // A nested argument can complete another binding while this buffer
+        // is checked out. Keep one small buffer per evaluator.
+        if positional.capacity() <= REUSABLE_POSITIONAL_ARGS
+            && self.positional_bufs.0.capacity() < positional.capacity()
+        {
+            spans.positional.clear();
+            self.positional_bufs = (positional, spans.positional);
+        }
         Ok(())
     }
 
@@ -487,7 +471,7 @@ impl<'a> Evaluator<'a> {
         let saved = call.map(|(pos, len)| self.enter_call(pos, len, Rc::clone(&func.frame_name)));
         let saved_env = self.enter_callable(func);
         let result = self
-            .bind_evaled_into_scope(&func.def.params, evaled, &arg_spans, &declared(func))
+            .bind_evaled_into_scope(&func.def.params, evaled, arg_spans, &declared(func))
             .and_then(|()| {
                 // A function body is not a mixin body: `meta.content-exists()`
                 // called from a function (even one invoked by a mixin) errors.
@@ -579,14 +563,14 @@ impl<'a> Evaluator<'a> {
                     body,
                     list_pos,
                 } => {
-                    let items = self.eval_each_items(list)?;
+                    let items = self.eval_expr(list)?;
                     // Resolved BEFORE the loop scope is pushed, like dart
                     // (evaluate.dart:1441 precedes `_environment.scope`).
                     let span = self.expression_node(list, *list_pos);
                     self.push_scope(true);
                     let mut result = Ok(None);
-                    for i in 0..items.len() {
-                        self.bind_each(vars, items.get(i), span);
+                    for i in 0..each_len(&items) {
+                        self.bind_each(vars, &items, i, span);
                         result = self.run_fn_body(body);
                         if matches!(result, Ok(None)) {
                             continue;
@@ -683,7 +667,7 @@ impl<'a> Evaluator<'a> {
         // A namespaced `@include ns.mixin`: resolve a user module bound to the
         // namespace, then a built-in (which exposes no mixins in this build).
         if let Some(ns) = module {
-            if let Some(target) = self.used_user_modules.get(ns).cloned() {
+            if let Some(target) = self.used_user_modules.get(ns) {
                 if is_private_member(name) {
                     // dart omits private members from a module's public view,
                     // so a reference to one is simply not found. (A LITERAL
@@ -692,42 +676,20 @@ impl<'a> Evaluator<'a> {
                     // spelling, which dart treats as an ordinary member.)
                     return Err(Error::at("Undefined mixin.", pos).with_length(full_length));
                 }
+                if let Some(mixin) = target.mixin(name) {
+                    return self.run_mixin(&mixin, args, content, content_params, pos, length, parents, sink);
+                }
                 // A built-in this module re-exports brings its mixins along
                 // (`@forward "sass:meta"` re-exports `load-css`/`apply`).
-                if target.mixin(name).is_none() {
-                    if let Some((owner, bare)) = super::meta::resolve_forwarded_builtin_mixin(&target, name) {
-                        if owner == "meta" && bare == "apply" {
-                            return self.exec_apply(
-                                args,
-                                content,
-                                content_params,
-                                pos,
-                                length,
-                                parents,
-                                sink,
-                            );
-                        }
-                        if owner == "meta" && bare == "load-css" {
-                            return self.exec_load_css(args, content, pos, parents, sink);
-                        }
+                if let Some((owner, bare)) = super::meta::resolve_forwarded_builtin_mixin(target, name) {
+                    if owner == "meta" && bare == "apply" {
+                        return self.exec_apply(args, content, content_params, pos, length, parents, sink);
+                    }
+                    if owner == "meta" && bare == "load-css" {
+                        return self.exec_load_css(args, content, pos, parents, sink);
                     }
                 }
-                let mixin = target
-                    .mixin(name)
-                    .ok_or_else(|| Error::at("Undefined mixin.", pos).with_length(full_length))?;
-                // A forwarded mixin runs in its DEFINING module's environment.
-                let exec = target.mixin_origin(name).unwrap_or(target);
-                return self.run_module_mixin(
-                    &exec,
-                    &mixin,
-                    args,
-                    content,
-                    content_params,
-                    pos,
-                    length,
-                    parents,
-                    sink,
-                );
+                return Err(Error::at("Undefined mixin.", pos).with_length(full_length));
             }
             if !self.used_modules.contains_key(ns) {
                 return Err(
@@ -737,19 +699,19 @@ impl<'a> Evaluator<'a> {
             }
             return Err(Error::at("Undefined mixin.", pos).with_length(full_length));
         }
+        if let Some(mixin) = self.lookup_mixin(name) {
+            return self.run_mixin(&mixin, args, content, content_params, pos, length, parents, sink);
+        }
         // A bare `@include` may resolve a user module mixin exposed unprefixed
         // via `@use … as *`.
-        if self.lookup_mixin(name).is_none() && !is_private_member(name) {
-            let hits: Vec<(Rc<Module>, Rc<UserCallable>)> = self
-                .star_user_modules
-                .iter()
-                .filter_map(|m| m.mixin(name).map(|mx| (Rc::clone(m), mx)))
-                .collect();
+        if !is_private_member(name) {
+            let mut hits = self.star_user_modules.iter().filter_map(|m| m.mixin(name));
+            let mixin = hits.next();
             // A built-in mixin exposed unprefixed the same way (`load-css` and
             // `apply` from `sass:meta`, directly or through a user module that
             // forwards it) competes for the same bare name.
             let builtin_hits = self.star_builtin_hits(name, MemberKind::Mixin);
-            if hits.len() + builtin_hits.len() > 1 {
+            if hits.next().is_some() || usize::from(mixin.is_some()) + builtin_hits.len() > 1 {
                 // dart carets the `@include` (and adds a secondary row per
                 // `@use`, which this renderer cannot draw yet).
                 return Err(
@@ -757,18 +719,8 @@ impl<'a> Evaluator<'a> {
                         .with_length(full_length),
                 );
             }
-            if let Some((m, mx)) = hits.into_iter().next() {
-                return self.run_module_mixin(
-                    &m,
-                    &mx,
-                    args,
-                    content,
-                    content_params,
-                    pos,
-                    length,
-                    parents,
-                    sink,
-                );
+            if let Some(mixin) = mixin {
+                return self.run_mixin(&mixin, args, content, content_params, pos, length, parents, sink);
             }
             if let Some((owner, bare)) = builtin_hits.into_iter().next() {
                 if owner == "meta" && bare == "apply" {
@@ -779,9 +731,23 @@ impl<'a> Evaluator<'a> {
                 }
             }
         }
-        let mixin = self
-            .lookup_mixin(name)
-            .ok_or_else(|| Error::at("Undefined mixin.", pos).with_length(full_length))?;
+        Err(Error::at("Undefined mixin.", pos).with_length(full_length))
+    }
+
+    /// Evaluate arguments and capture `@content` at the include site, then
+    /// run the mixin in its lexical closure, including across `@forward`.
+    #[allow(clippy::too_many_arguments)]
+    fn run_mixin(
+        &mut self,
+        mixin: &Rc<UserCallable>,
+        args: &[CallArg],
+        content: Option<Rc<Vec<Stmt>>>,
+        content_params: Option<Rc<ParamList>>,
+        pos: Pos,
+        length: usize,
+        parents: &[String],
+        sink: &mut Sink<'_>,
+    ) -> Result<(), Error> {
         // dart-sass: passing a content block to a mixin that never uses
         // `@content` is an error, even when the block is empty.
         if content.is_some() && !body_uses_content(&mixin.def.body) {
@@ -791,7 +757,7 @@ impl<'a> Evaluator<'a> {
                 "Mixin doesn't accept a content block.",
                 pos,
                 length,
-                &declared(&mixin),
+                &declared(mixin),
             ));
         }
         // Arguments evaluate in the caller's environment; the body runs in
@@ -809,73 +775,11 @@ impl<'a> Evaluator<'a> {
         });
         // The body runs against the mixin's defining file (the `@include`
         // frame, recorded by the caller, already names this file).
-        let saved_env = self.enter_callable(&mixin);
-        let result = self
-            .bind_evaled_into_scope(&mixin.def.params, evaled, &arg_spans, &declared(&mixin))
-            .and_then(|()| {
-                self.content_stack.push(content_block);
-                self.in_mixin.push(true);
-                let r = self.exec(&mixin.def.body, parents, sink);
-                self.in_mixin.pop();
-                self.content_stack.pop();
-                r
-            })
-            .map_err(|e| self.finalize_error(e));
-        self.leave_callable(saved_env);
-        result
-    }
-
-    /// Execute an `@include ns.mixin` where `ns` is a user module: run the mixin
-    /// body in the module's own environment, while its `@content` block (if any)
-    /// runs back in the call site's environment.
-    #[allow(clippy::too_many_arguments)]
-    fn run_module_mixin(
-        &mut self,
-        module: &Rc<Module>,
-        mixin: &Rc<UserCallable>,
-        args: &[CallArg],
-        content: Option<Rc<Vec<Stmt>>>,
-        content_params: Option<Rc<ParamList>>,
-        pos: Pos,
-        length: usize,
-        parents: &[String],
-        sink: &mut Sink<'_>,
-    ) -> Result<(), Error> {
-        if content.is_some() && !body_uses_content(&mixin.def.body) {
-            // Raised BEFORE the mixin is entered, so its own frame is not on
-            // the stack — dart shows only the caller's.
-            return Err(self.error_with_declaration_at(
-                "Mixin doesn't accept a content block.",
-                pos,
-                length,
-                &declared(mixin),
-            ));
-        }
-        // Evaluate the arguments at the call site (so they resolve in the
-        // caller's scope), then enter the module's environment and the
-        // mixin's lexical closure for the body. Snapshot the call-site env
-        // so a `@content` block runs there, not in the module.
-        let (evaled, arg_spans) = self.eval_call_args_spanned(args)?;
-        let content_block = content.map(|stmts| {
-            let snapshot = self.snapshot_env();
-            ContentBlock {
-                stmts,
-                params: content_params.clone(),
-                caller_env: Some(Box::new(snapshot)),
-                origin: Some(self.current_mixin_origin()),
-            }
-        });
-        let saved = self.enter_module(module);
-        // The mixin's own defining file beats the module handed to us: a
-        // multi-hop `@forward` can name a module other than the file that
-        // wrote the mixin.
         let saved_env = self.enter_callable(mixin);
         let result = self
-            .bind_evaled_into_scope(&mixin.def.params, evaled, &arg_spans, &declared(mixin))
+            .bind_evaled_into_scope(&mixin.def.params, evaled, arg_spans, &declared(mixin))
             .and_then(|()| {
                 self.content_stack.push(content_block);
-                // A mixin body: `meta.content-exists()` is allowed and answers
-                // for THIS include (as on the direct include path).
                 self.in_mixin.push(true);
                 let r = self.exec(&mixin.def.body, parents, sink);
                 self.in_mixin.pop();
@@ -884,7 +788,6 @@ impl<'a> Evaluator<'a> {
             })
             .map_err(|e| self.finalize_error(e));
         self.leave_callable(saved_env);
-        self.leave_module(saved);
         result
     }
 
@@ -1039,14 +942,6 @@ impl<'a> Evaluator<'a> {
                 origin: Some(self.current_mixin_origin()),
             }
         });
-        // A mixin captured from another module runs in that module's
-        // environment; either way the body runs in its lexical closure and
-        // the `@content` block runs back at the call site.
-        let module = mixin
-            .module
-            .as_ref()
-            .and_then(|m| Rc::clone(m).downcast::<Module>().ok());
-        let saved = module.as_ref().map(|m| self.enter_module(m));
         // Frames inside the body name the mixin itself (`m()`), not the
         // `meta.apply` that invoked it.
         let saved_member_name = std::mem::replace(&mut self.member, Rc::clone(&callable.frame_name));
@@ -1063,7 +958,7 @@ impl<'a> Evaluator<'a> {
             .bind_evaled_into_scope(
                 &callable.def.params,
                 (pos_args, named, ListSep::Comma),
-                &ArgSpans::default(),
+                ArgSpans::default(),
                 &declared(&callable),
             )
             .and_then(|()| {
@@ -1077,9 +972,6 @@ impl<'a> Evaluator<'a> {
             .map_err(|e| self.finalize_error(e));
         self.leave_callable(saved_env);
         self.member = saved_member_name;
-        if let Some(saved) = saved {
-            self.leave_module(saved);
-        }
         result
     }
 
@@ -1143,7 +1035,7 @@ impl<'a> Evaluator<'a> {
             (Some(p), Some((evaled, spans))) => self.bind_evaled_into_scope(
                 p,
                 evaled,
-                &spans,
+                spans,
                 // A `using (…)` clause has no `name(params)` declaration to
                 // point back at; dart reports these against the call alone.
                 &Declared {
@@ -1161,7 +1053,7 @@ impl<'a> Evaluator<'a> {
         }
         self.pop_scope();
         if let Some(restore) = restore {
-            self.leave_module(restore);
+            self.install_env(restore);
         }
         self.leave_module_file(saved_file);
         self.leave_call(saved_member);
@@ -1171,6 +1063,18 @@ impl<'a> Evaluator<'a> {
     /// The lazy `if($condition, $if-true, $if-false)` function: evaluates
     /// the condition, then only the selected branch.
     pub(super) fn eval_if_function(&mut self, args: &[CallArg], pos: Pos) -> Result<Value, Error> {
+        // Three ordinary positional arguments are already in binding order.
+        // Evaluate the condition and only its selected expression in place.
+        if let [condition, if_true, if_false] = args {
+            if args.iter().all(|arg| !arg.splat && arg.name.is_none()) {
+                let branch = if self.eval_expr(&condition.value)?.is_truthy() {
+                    if_true
+                } else {
+                    if_false
+                };
+                return Ok(self.eval_expr(&branch.value)?.without_slash());
+            }
+        }
         // An argument is lazy (an unevaluated branch expression) unless it
         // came from a `...` splat: dart's macro-argument handling evaluates
         // the splat eagerly and reconstitutes its elements (and an argument

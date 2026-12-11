@@ -235,26 +235,22 @@ pub(crate) struct SassMixin {
     /// The captured user `@mixin` definition, or `None` for a built-in
     /// reference. Type-erased to break the `ast` ↔ `value` cycle.
     pub user: Option<std::rc::Rc<dyn std::any::Any>>,
-    /// The module the captured mixin came from, when it was resolved from
-    /// another `@use`d module (so its body runs in that module's environment).
-    /// `None` for a same-module reference. Type-erased to break the cycle.
-    pub module: Option<std::rc::Rc<dyn std::any::Any>>,
 }
 
 /// The file a callable was written in, captured with it. Its body runs against
 /// this file: diagnostics name it, output maps to it, and a relative
 /// `meta.load-css` inside it resolves against its directory — wherever the
-/// callable is later called from. Held as plain strings (plus the text itself)
-/// to keep `value` free of `eval`/`ast` types.
+/// callable is later called from. The file identifiers and source text are shared
+/// so each cross-file call can switch context without copying paths.
 #[derive(Clone)]
 pub(crate) struct MixinOrigin {
     /// The diagnostic display URL of the defining file (e.g. `src/_mod.scss`).
-    pub diag_url: String,
+    pub diag_url: Rc<str>,
     /// The defining file's directory (the legacy `@import` resolution base);
-    /// empty when there is none.
-    pub file_dir: String,
+    /// absent when the defining file has no directory.
+    pub file_dir: Option<Rc<str>>,
     /// The defining file's canonical URL (the importer resolution base).
-    pub canonical: String,
+    pub canonical: Rc<crate::CanonicalUrl>,
     /// The defining file's text, for snippets. Carried here rather than looked
     /// up by `diag_url`: display names are not unique across custom importers
     /// (two canonical URLs may share a last segment), the canonical URL is.
@@ -1303,6 +1299,11 @@ pub(crate) struct ModernColor {
 }
 
 impl Value {
+    /// An entry as observed when a Sass map is treated as a list.
+    pub(crate) fn from_map_entry((key, value): &(Value, Value)) -> Self {
+        Self::List(List::new([key.clone(), value.clone()], ListSep::Space, false))
+    }
+
     /// Serialize as it would appear in a CSS declaration value, into `out`.
     ///
     /// This is the primitive for every caller that already has a buffer — a
@@ -4306,7 +4307,6 @@ mod tests {
             Value::Mixin(Box::new(SassMixin {
                 name: "m".to_string(),
                 user: None,
-                module: None,
             })),
         ];
         // The list above is the whole enum, so a new variant cannot be added

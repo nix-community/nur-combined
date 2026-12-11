@@ -470,7 +470,8 @@ impl Parser {
     }
 
     fn parse_var_decl(&mut self) -> Result<Stmt, Error> {
-        let pos = self.sc.position();
+        let start = self.sc.mark();
+        let pos = start.pos();
         if self.plain_css {
             return Err(Error::at("Sass variables aren't allowed in plain CSS.", pos));
         }
@@ -513,8 +514,10 @@ impl Parser {
             }
         }
         self.skip_ws_inline();
+        let length = self.sc.trimmed_byte_len_from(start);
         self.sc.eat(';');
         Ok(Stmt::VarDecl(VarDecl {
+            span: (pos, length),
             name,
             value,
             is_default,

@@ -420,6 +420,26 @@ fn sasso_supports_header_maps_to_keyword() {
     assert_eq!(sasso_mappings(&json), "AAAK");
 }
 
+/// Measured with dart-sass 1.104.1 on 2026-12-10. Both map components are
+/// defined by the expression captured before the loop reassigns its source.
+#[test]
+fn each_map_bindings_keep_the_iterable_definition_span() {
+    let src = r#"$data: (a: 1, b: 2);
+@each $key, $value in $data {
+  .item {
+    name: $key;
+    width: $value;
+  }
+  $data: ();
+}
+"#;
+    let (_css, _mappings, json) = sasso_map(src, &Options::default().with_url("in.scss"));
+    assert_eq!(
+        sasso_mappings(&json),
+        "AAEE;EACE,MAHG;EAIH,OAJG;;;AAEL;EACE,MAHG;EAIH,OAJG"
+    );
+}
+
 #[test]
 fn sasso_bare_variable_value_maps_to_its_definition() {
     // A declaration whose value is a BARE `$name` gets a SECOND mapping segment,

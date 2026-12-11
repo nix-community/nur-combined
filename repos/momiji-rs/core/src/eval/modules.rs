@@ -3,7 +3,7 @@ use super::*;
 /// The evaluator file-context fields swapped by [`Evaluator::enter_origin_file`]
 /// and restored by [`Evaluator::leave_module_file`]:
 /// `(current_url, current_source, current_file_dir, current_canonical)`.
-pub(super) type SavedModuleFile = (String, Rc<str>, Option<String>, Option<CanonicalUrl>);
+pub(super) type SavedModuleFile = (Rc<str>, Rc<str>, Option<Rc<str>>, Rc<CanonicalUrl>);
 
 impl<'a> Evaluator<'a> {
     /// Register an `@extend` directive: validate the (interpolation-resolved)
@@ -495,12 +495,21 @@ impl<'a> Evaluator<'a> {
             extensions = keyed.iter().map(|(_, e, _)| e.clone()).collect();
             origins = keyed.into_iter().map(|(_, _, o)| o).collect();
         }
-        let order = ExtendOrderCtx {
+        let mut order = ExtendOrderCtx {
             rev_deps,
             first_reg,
             has_import_clones,
+            last_rule_free: Vec::new(),
         };
-        rewrite_nodes_scoped(out, "", &extensions, &origins, &closures, &private_scopes, &order);
+        rewrite_nodes_scoped(
+            out,
+            "",
+            &extensions,
+            &origins,
+            &closures,
+            &private_scopes,
+            &mut order,
+        );
 
         // Report the first unmatched non-optional extend. A target that only
         // appears in an omitted bogus-combinator rule still counts as found
@@ -689,8 +698,8 @@ impl<'a> Evaluator<'a> {
 
     /// Install a saved environment snapshot, returning the displaced one to
     /// restore afterwards.
-    pub(super) fn install_env(&mut self, env: SavedModuleEnv) -> SavedModuleEnv {
-        SavedModuleEnv {
+    pub(super) fn install_env(&mut self, env: ContentEnv) -> ContentEnv {
+        ContentEnv {
             scopes: std::mem::replace(&mut self.scopes, env.scopes),
             var_spans: std::mem::replace(&mut self.var_spans, env.var_spans),
             scope_semi_global: std::mem::replace(&mut self.scope_semi_global, env.scope_semi_global),
@@ -700,18 +709,17 @@ impl<'a> Evaluator<'a> {
             star_modules: std::mem::replace(&mut self.star_modules, env.star_modules),
             used_user_modules: std::mem::replace(&mut self.used_user_modules, env.used_user_modules),
             star_user_modules: std::mem::replace(&mut self.star_user_modules, env.star_user_modules),
-            write_back: None,
         }
     }
 
     /// Clone the current per-module environment (for capturing a content block's
     /// call-site closure).
-    pub(super) fn snapshot_env(&mut self) -> SavedModuleEnv {
+    pub(super) fn snapshot_env(&mut self) -> ContentEnv {
         // Like a callable's closure, the snapshot SHARES its frames with the
         // chain it was taken from, so they have to exist first.
         materialize_fn_frames(&mut self.functions);
         materialize_fn_frames(&mut self.mixins);
-        SavedModuleEnv {
+        ContentEnv {
             scopes: self.scopes.clone(),
             var_spans: self.var_spans.clone(),
             scope_semi_global: self.scope_semi_global.clone(),
@@ -721,7 +729,6 @@ impl<'a> Evaluator<'a> {
             star_modules: self.star_modules.clone(),
             used_user_modules: self.used_user_modules.clone(),
             star_user_modules: self.star_user_modules.clone(),
-            write_back: None,
         }
     }
 
@@ -1200,7 +1207,7 @@ impl<'a> Evaluator<'a> {
             Some(imp) => {
                 let ctx = CanonicalizeContext {
                     from_import: false,
-                    containing_url: self.current_canonical.as_ref(),
+                    containing_url: Some(&self.current_canonical),
                 };
                 match imp.canonicalize(url, &ctx) {
                     Err(e) => return Err(Error::at(e.message, pos)),
@@ -1429,7 +1436,7 @@ impl<'a> Evaluator<'a> {
                 // eagerly under its url/source (the caller's `@use`/`@forward`
                 // frame is already on the stack), like dart's
                 // `_mod.scss 3:19  @use` + loader chain.
-                let saved_url = std::mem::replace(&mut self.current_url, diag_url.clone());
+                let saved_url = std::mem::replace(&mut self.current_url, Rc::from(diag_url.as_str()));
                 let saved_source = std::mem::replace(&mut self.current_source, Rc::clone(&text));
                 let e = self.finalize_error(e);
                 self.current_url = saved_url;
@@ -1551,8 +1558,8 @@ impl<'a> Evaluator<'a> {
         let saved_dir = std::mem::replace(&mut self.current_file_dir, module_dir);
         // Track the module's canonical URL in lockstep with its directory, so a
         // relative `@use`/`@import` inside the module resolves against IT.
-        let saved_canonical = self.current_canonical.replace(CanonicalUrl::new(key));
-        let saved_url = std::mem::replace(&mut self.current_url, diag_url.to_string());
+        let saved_canonical = std::mem::replace(&mut self.current_canonical, Rc::new(CanonicalUrl::new(key)));
+        let saved_url = std::mem::replace(&mut self.current_url, Rc::from(diag_url));
         self.current_url_stamp = 0;
         let saved_source = std::mem::replace(&mut self.current_source, module_source);
         let saved_scopes = std::mem::replace(&mut self.scopes, vec![new_scope()]);
@@ -1640,10 +1647,6 @@ impl<'a> Evaluator<'a> {
             .next()
             .flatten()
             .unwrap_or_else(new_fn_scope);
-        let used_user_modules = std::mem::take(&mut self.used_user_modules);
-        let star_user_modules = std::mem::take(&mut self.star_user_modules);
-        let used_builtin_modules = std::mem::take(&mut self.used_modules);
-        let star_builtin_modules = std::mem::take(&mut self.star_modules);
         let forwarded = std::mem::take(&mut self.forwarded);
         // Config keys this module actually consumed (via a `!default` declaration
         // or by passing them through a `@forward ... with`).
@@ -1682,29 +1685,58 @@ impl<'a> Evaluator<'a> {
         // Merge `@forward`ed members (lower precedence than the module's own).
         // A member the module did NOT shadow keeps its origin binding, so
         // reads/writes/calls route to the defining module.
-        let mut var_origins: HashMap<String, (Rc<Module>, String)> = HashMap::default();
+        let write_origins_canonical = forwarded.vars.keys().all(|k| !k.contains('_'));
+        let share_origins = vars_scope.borrow().is_empty() && write_origins_canonical;
+        let mut var_origins = HashMap::default();
+        let var_write_origins = if share_origins {
+            // Every forwarded name reads and writes the same binding. Canonical
+            // names resolve by hash lookup, so the table can be sized up front.
+            var_origins.reserve(forwarded.vars.len());
+            None
+        } else {
+            // A local variable can shadow a read while writes still go upstream.
+            // Preserve the original iteration order for noncanonical aliases.
+            Some(
+                forwarded
+                    .vars
+                    .iter()
+                    .map(|(k, (_, origin))| (k.clone(), origin.clone()))
+                    .collect(),
+            )
+        };
         let mut fn_origins: HashMap<String, Rc<Module>> = HashMap::default();
         let mut mixin_origins: HashMap<String, Rc<Module>> = HashMap::default();
-        // Assignments write through to the forwarded module even when the
-        // module's own same-named variable shadows it for reads.
-        let var_write_origins: HashMap<String, (Rc<Module>, String)> = forwarded
-            .var_origins
-            .iter()
-            .map(|(k, (m, o))| (k.clone(), (Rc::clone(m), o.clone())))
-            .collect();
         {
             let mut vars = vars_scope.borrow_mut();
-            let mut spans = var_spans_scope.borrow_mut();
-            for (k, v) in forwarded.vars {
+            // Module reads follow a variable's live origin. Only a lexical
+            // closure sharing the global frame can also read the snapshot.
+            let mut spans = (Rc::strong_count(&var_spans_scope) > 1).then(|| var_spans_scope.borrow_mut());
+            let count = forwarded.vars.len();
+            let empty = vars.is_empty();
+            // Reinsert the snapshots in their original traversal order. A later
+            // forward can expose this table's order in its first conflict error.
+            for (k, (value, origin)) in forwarded.vars {
+                if empty && count >= 32 && vars.len() == vars.capacity() && vars.len() < count / 2 {
+                    {
+                        let _paused = crate::arena::pause();
+                        vars.reserve(1);
+                    }
+                    // Keep only intermediate buffers on System. The final table
+                    // may be captured by a cycle of module closures. If std
+                    // grows past the expected doubling, move it into the arena
+                    // before publishing the scope.
+                    if vars.capacity() >= count {
+                        *vars = vars.clone();
+                    }
+                }
                 if let std::collections::hash_map::Entry::Vacant(e) = vars.entry(k.clone()) {
-                    e.insert(v);
-                    // Carry the forwarded definition span alongside the value.
-                    if let Some(sp) = forwarded.var_spans.get(&k) {
-                        spans.insert(k.clone(), *sp);
+                    e.insert(value);
+                    if let Some(spans) = &mut spans {
+                        if let Some(sp) = origin.span {
+                            spans.insert(k.clone(), sp);
+                        }
                     }
-                    if let Some(o) = forwarded.var_origins.get(&k) {
-                        var_origins.insert(k, (Rc::clone(&o.0), o.1.clone()));
-                    }
+                    var_origins.insert(k, origin);
                 }
             }
         }
@@ -1731,8 +1763,7 @@ impl<'a> Evaluator<'a> {
             }
         }
 
-        let origins_canonical = var_origins.keys().all(|k| !k.contains('_'));
-        let write_origins_canonical = var_write_origins.keys().all(|k| !k.contains('_'));
+        let origins_canonical = write_origins_canonical || var_origins.keys().all(|k| !k.contains('_'));
         let fn_origins_canonical = fn_origins.keys().all(|k| !k.contains('_'));
         let mixin_origins_canonical = mixin_origins.keys().all(|k| !k.contains('_'));
         Ok((
@@ -1741,10 +1772,6 @@ impl<'a> Evaluator<'a> {
                 var_spans: var_spans_scope,
                 functions,
                 mixins,
-                used_user_modules,
-                star_user_modules,
-                used_builtin_modules,
-                star_builtin_modules,
                 forwarded_builtins: forwarded.builtins,
                 var_origins,
                 var_write_origins,
@@ -1970,76 +1997,95 @@ impl<'a> Evaluator<'a> {
         // never used. Re-forwarding the SAME module is idempotent.
         // With a prefix, `show`/`hide` names match the PREFIXED member name.
         // Private members (by their ORIGINAL name) are never re-exported.
-        let src: *const Module = Rc::as_ptr(&module);
         let pfx = prefix.unwrap_or("");
-        let module_vars: Vec<(String, Value)> = module
-            .vars
-            .borrow()
-            .iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
-        for (name, val) in &module_vars {
-            let key = format!("{pfx}{name}");
-            if !is_private_member(name) && visible_var(&key) {
-                // The member's true home: follow the module's own origin
-                // entry (a re-forward stays bound to the defining module).
-                let origin = module
-                    .var_origin(name)
-                    .unwrap_or_else(|| (Rc::clone(&module), name.clone()));
-                // Conflict identity is that home module, so two forwards that
-                // both re-export the SAME upstream member don't collide
-                // (distributed configuration trees).
-                let member_src: *const Module = Rc::as_ptr(&origin.0);
-                if let Some(prev) = self.forwarded.var_src.get(&key) {
-                    if *prev != member_src {
-                        return Err(Error::at(
-                            format!("Two forwarded modules both define a variable named ${key}."),
-                            pos,
-                        ));
-                    }
+        for (name, value) in module.vars.borrow().iter() {
+            if is_private_member(name) {
+                continue;
+            }
+            let key = if pfx.is_empty() {
+                std::borrow::Cow::Borrowed(name.as_str())
+            } else {
+                std::borrow::Cow::Owned(format!("{pfx}{name}"))
+            };
+            if !visible_var(&key) {
+                continue;
+            }
+            let home = module.var_origin(name);
+            let home_module = home.map_or(&module, |origin| &origin.module);
+            let staged = &mut self.forwarded.vars;
+            let home_name = home.map_or(name.as_str(), |origin| origin.name.as_ref());
+            let span = if self.options.source_map {
+                module
+                    .var_spans
+                    .borrow()
+                    .get(name)
+                    .copied()
+                    .or_else(|| home.and_then(|origin| origin.span))
+            } else {
+                None
+            };
+            let capture = |span| match home {
+                Some(origin) if origin.span == span => Rc::clone(origin),
+                _ => Rc::new(VarOrigin {
+                    module: Rc::clone(home_module),
+                    name: home.map_or_else(|| Rc::from(home_name), |origin| Rc::clone(&origin.name)),
+                    span,
+                }),
+            };
+            if let Some((snapshot, previous)) = staged.get_mut(key.as_ref()) {
+                if !Rc::ptr_eq(&previous.module, home_module) {
+                    return Err(Error::at(
+                        format!("Two forwarded modules both define a variable named ${key}."),
+                        pos,
+                    ));
                 }
-                self.forwarded.vars.insert(key.clone(), val.clone());
-                if let Some(sp) = module.var_spans.borrow().get(name) {
-                    self.forwarded.var_spans.insert(key.clone(), *sp);
+                // A second path to the same home refreshes the snapshot.
+                *snapshot = value.clone();
+                let span = span.or(previous.span);
+                if previous.name.as_ref() != home_name || previous.span != span {
+                    *previous = capture(span);
                 }
-                self.forwarded.var_origins.insert(key.clone(), origin);
-                self.forwarded.var_src.insert(key, member_src);
+            } else {
+                let origin = capture(span);
+                let key = key.into_owned();
+                let snapshot = value.clone();
+                // This table is dismantled when the module or import finishes.
+                // Free its old buckets as it grows, keeping the payloads above
+                // in the scoped arena.
+                let _paused = (staged.len() == staged.capacity()).then(crate::arena::pause);
+                staged.insert(key, (snapshot, origin));
             }
         }
         for (name, f) in module.functions.borrow().iter() {
             let key = format!("{pfx}{name}");
             if !is_private_member(name) && visible_name(&key) {
-                let f_src: *const Module = module.fn_origin(name).map(|m| Rc::as_ptr(&m)).unwrap_or(src);
-                if let Some(prev) = self.forwarded.fn_src.get(&key) {
-                    if *prev != f_src {
+                let origin = module.fn_origin(name).unwrap_or_else(|| Rc::clone(&module));
+                if let Some(previous) = self.forwarded.fn_origins.get(&key) {
+                    if !Rc::ptr_eq(previous, &origin) {
                         return Err(Error::at(
                             format!("Two forwarded modules both define a function named {key}."),
                             pos,
                         ));
                     }
                 }
-                let origin = module.fn_origin(name).unwrap_or_else(|| Rc::clone(&module));
                 self.forwarded.functions.insert(key.clone(), Rc::clone(f));
-                self.forwarded.fn_origins.insert(key.clone(), origin);
-                self.forwarded.fn_src.insert(key, f_src);
+                self.forwarded.fn_origins.insert(key, origin);
             }
         }
         for (name, m) in module.mixins.borrow().iter() {
             let key = format!("{pfx}{name}");
             if !is_private_member(name) && visible_name(&key) {
-                let m_src: *const Module = module.mixin_origin(name).map(|m| Rc::as_ptr(&m)).unwrap_or(src);
-                if let Some(prev) = self.forwarded.mixin_src.get(&key) {
-                    if *prev != m_src {
+                let origin = module.mixin_origin(name).unwrap_or_else(|| Rc::clone(&module));
+                if let Some(previous) = self.forwarded.mixin_origins.get(&key) {
+                    if !Rc::ptr_eq(previous, &origin) {
                         return Err(Error::at(
                             format!("Two forwarded modules both define a mixin named {key}."),
                             pos,
                         ));
                     }
                 }
-                let origin = module.mixin_origin(name).unwrap_or_else(|| Rc::clone(&module));
                 self.forwarded.mixins.insert(key.clone(), Rc::clone(m));
-                self.forwarded.mixin_origins.insert(key.clone(), origin);
-                self.forwarded.mixin_src.insert(key, m_src);
+                self.forwarded.mixin_origins.insert(key, origin);
             }
         }
         // A built-in this module re-exports is re-exported again: its members
@@ -2080,19 +2126,17 @@ impl<'a> Evaluator<'a> {
         origin: Option<&crate::value::MixinOrigin>,
     ) -> Option<SavedModuleFile> {
         let o = origin?;
-        if o.diag_url == self.current_url && o.canonical == self.current_path() {
+        if o.diag_url == self.current_url && o.canonical == self.current_canonical {
             return None;
         }
         // The source comes from the origin ITSELF (see `MixinOrigin::source`):
         // a display url is a name two files can share, never an identity.
-        let dir = (!o.file_dir.is_empty()).then(|| o.file_dir.clone());
         self.current_url_stamp = 0;
         Some((
             std::mem::replace(&mut self.current_url, o.diag_url.clone()),
             std::mem::replace(&mut self.current_source, Rc::clone(&o.source)),
-            std::mem::replace(&mut self.current_file_dir, dir),
-            self.current_canonical
-                .replace(CanonicalUrl::new(o.canonical.clone())),
+            std::mem::replace(&mut self.current_file_dir, o.file_dir.clone()),
+            std::mem::replace(&mut self.current_canonical, Rc::clone(&o.canonical)),
         ))
     }
 
@@ -2108,12 +2152,12 @@ impl<'a> Evaluator<'a> {
         crate::value::MixinOrigin {
             source: Rc::clone(&self.current_source),
             diag_url: self.current_url.clone(),
-            file_dir: self.current_file_dir.clone().unwrap_or_default(),
-            canonical: self
-                .current_canonical
+            file_dir: self
+                .current_file_dir
                 .as_ref()
-                .map(|c| c.as_str().to_string())
-                .unwrap_or_default(),
+                .filter(|dir| !dir.is_empty())
+                .cloned(),
+            canonical: Rc::clone(&self.current_canonical),
         }
     }
 
@@ -2173,58 +2217,6 @@ impl<'a> Evaluator<'a> {
         // the wasm module is always `Posix` by that measure and still has to
         // read `C:\work` on Windows node. See `pathstyle::style_for`.
         crate::pathstyle::pretty_name(crate::pathstyle::style_for(cwd, key), key, cwd)
-    }
-
-    /// Install `module`'s environment for a cross-module member invocation,
-    /// returning the previous environment to restore with [`leave_module`].
-    pub(super) fn enter_module(&mut self, module: &Rc<Module>) -> SavedModuleEnv {
-        // The module's global scope is SHARED (the same Rc its callables
-        // captured), so writes inside the module are immediately visible to
-        // its closures and to later cross-module reads.
-        let module_scope = std::rc::Rc::clone(&module.vars);
-        let module_spans = if self.options.source_map {
-            vec![std::rc::Rc::clone(&module.var_spans)]
-        } else {
-            Vec::new()
-        };
-        SavedModuleEnv {
-            scopes: std::mem::replace(&mut self.scopes, vec![module_scope]),
-            var_spans: std::mem::replace(&mut self.var_spans, module_spans),
-            scope_semi_global: std::mem::replace(&mut self.scope_semi_global, vec![true]),
-            functions: std::mem::replace(
-                &mut self.functions,
-                vec![Some(std::rc::Rc::clone(&module.functions))],
-            ),
-            mixins: std::mem::replace(&mut self.mixins, vec![Some(std::rc::Rc::clone(&module.mixins))]),
-            used_modules: std::mem::replace(&mut self.used_modules, module.used_builtin_modules.clone()),
-            star_modules: std::mem::replace(&mut self.star_modules, module.star_builtin_modules.clone()),
-            used_user_modules: std::mem::replace(
-                &mut self.used_user_modules,
-                module.used_user_modules.clone(),
-            ),
-            star_user_modules: std::mem::replace(
-                &mut self.star_user_modules,
-                module.star_user_modules.clone(),
-            ),
-            write_back: Some(Rc::clone(module)),
-        }
-    }
-
-    /// Restore the environment captured by [`enter_module`]. If the saved env
-    /// recorded a module, its (possibly mutated) global scope is written back so
-    /// a `!global` assignment inside the module persists.
-    pub(super) fn leave_module(&mut self, saved: SavedModuleEnv) {
-        // The module scope is shared by Rc; writes already land in
-        // module.vars without an explicit copy-back.
-        let _ = &saved.write_back;
-        self.scopes = saved.scopes;
-        self.scope_semi_global = saved.scope_semi_global;
-        self.functions = saved.functions;
-        self.mixins = saved.mixins;
-        self.used_modules = saved.used_modules;
-        self.star_modules = saved.star_modules;
-        self.used_user_modules = saved.used_user_modules;
-        self.star_user_modules = saved.star_user_modules;
     }
 
     /// Resolve a namespaced module variable `ns.$name`. Resolves a user module

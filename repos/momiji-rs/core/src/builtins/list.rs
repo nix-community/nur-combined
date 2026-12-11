@@ -92,18 +92,7 @@ fn as_items(v: &Value) -> (Cow<'_, [Value]>, ListSep) {
     match v {
         Value::List(l) => (Cow::Borrowed(&l.items), l.sep),
         Value::Map(m) => {
-            let items = m
-                .entries
-                .iter()
-                .map(|(k, val)| {
-                    Value::List(List {
-                        items: vec![k.clone(), val.clone()].into(),
-                        sep: ListSep::Space,
-                        bracketed: false,
-                        keywords: None,
-                    })
-                })
-                .collect();
+            let items = m.entries.iter().map(Value::from_map_entry).collect();
             (Cow::Owned(items), ListSep::Comma)
         }
         other => (Cow::Owned(vec![other.clone()]), ListSep::Space),

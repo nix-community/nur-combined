@@ -236,6 +236,28 @@ for one, where the equivalent map check recurses. Eight shapes emit a meaningles
 property value — or, through an interpolated property name, a meaningless
 property. Measured 2026-09-29.
 
+### 1.8 Extra source-map segments on empty lines in expanded USWDS
+
+Compile the pinned USWDS entry (`@forward "uswds";`, commit `95717ff`) with
+`--style=expanded --embed-source-map --embed-sources` and its packages load
+path. The CSS matches Dart Sass 1.104.1 byte for byte. All 22,776 of Dart's
+mapping segments agree at their generated coordinates. Sasso emits another 41
+segments at column zero of empty generated lines. The compressed source map
+matches byte for byte. Measured on 2026-12-10.
+[Framework entry and load path](../bench/real-world/projects.json)
+
+### 1.9 Variable views across forwards and legacy imports
+
+Measured on 2026-12-11 with the Dart Sass 1.104.1 CLI in expanded and compressed mode, with and without an external source map.
+
+| Input | Dart Sass 1.104.1 | sasso |
+|---|---|---|
+| Star both `sass:math` and a facade that forwards it and declares its own `$pi: 7` | Both views have one writing module. Reads use the first star's value. A global write reports an immutable built-in. | Treats the two views as ambiguous. |
+| Forward two facades that expose the same original variable, where one facade declares a local read shadow | Accepts the combined forward | Rejects it as a duplicate variable |
+| Import a facade with `@import`, then assign to the original module's variable | A bare read in the importer sees the new value | Reads the snapshot taken at import |
+| Declare a variable before the first legacy import of a same-named forward, then emit its value | The CSS and source map use the forwarded definition | The CSS uses the forwarded definition and the map points to the earlier local declaration |
+| Configure a module's starred variable with a non-null value using `@use … with` or `@forward … with` | Maps the value to the configuring expression | Emits the configured CSS with the value's mapping segment omitted |
+
 ## 2. Values and built-in semantics
 
 A wrong value, or a missing error, rather than a wrong message.
@@ -245,6 +267,7 @@ A wrong value, or a missing error, rather than a wrong message.
 | `rgb(1, 2, 3, $nope: 4)` ([#220](https://github.com/momiji-rs/sasso/issues/220)) | `No parameter named $nope.` | returns `rgb(1, 2, 3)`. Every other built-in rejects the name since #62; these six are overloaded — `rgb`, `rgba`, `hsl`, `hsla`, `color.hwb`, `color.alpha` — and dart chooses an overload before verifying, so `rgb(1, 2, 3, $channels: 1)` is `No parameter named $channels.` while `rgb($red: 1, $green: 2, $blue: 3, $channels: 1)` is `No parameters named $red, $green or $blue.`. The same applies to the passed-twice rule: `rgb(1, 2, 3, $red: 9)` still compiles. Re-measured 2026-09-29 |
 | `meta.function-exists("rgb", $module: "m")`, `m` being any module ([#148](https://github.com/momiji-rs/sasso/issues/148)) | `true` — a name the module does not have still resolves against the *global* built-ins, in a user module and a built-in one alike (`quote` with `$module: "color"` is `true` too) | `false`. A module-only member (`channel`) and a user global (`local`) are `false` in both, so it is the globals table specifically. Measured 2026-09-19 |
 | `meta.function-exists("unique_id")` ([#148](https://github.com/momiji-rs/sasso/issues/148)) | `false` — dart matches a *built-in* name against the string exactly as given | `true`. sasso normalizes `_` to `-` for the built-in half as well as the user half; dart normalizes only the user half, where both spellings do resolve in both. Adjacent: a user `@function my_under` captured by `meta.get-function("my_under")` inspects as `get-function("my-under")` in dart (the callable's own name) and `get-function("my_under")` in sasso. Measured 2026-09-19 |
+| A module uses `@forward "source"` to export `$x: 3` and declares `@function read() { @return $x; }`. An entry calls `barrel.read()`. | `Undefined variable.` at the function's `$x` | The function returns `3`. Measured 2026-12-10 with dart-sass 1.104.1 and sasso 7c0ea8e. |
 | `meta.inspect(33.333333333333336%)` | `33.333333333333336%` | `33.3333333333%` |
 | `meta.inspect(color.hwb(0, calc(-infinity * 1%), 40%, 0.5))` | `hwb(0 calc(-infinity)% 40% / 0.5)` | `hwb(0 -Infinity% 40% / 0.5)` |
 | `color.change(red, $red: calc(NaN))` | `hsl(0, 0%, 0%)` | `black` |
@@ -291,9 +314,16 @@ programs; only what it prints differs.
 
 | input | dart-sass 1.104.1 | sasso |
 |---|---|---|
+| Two distinct starred variables are ambiguous on read, write, or inspection | Labels the use site and both imports | Reports the ambiguity at the use site. Measured in both CLI output styles on 2026-12-11. |
+| `ns.$member: value !global` with an unknown namespace | Rejects the flag at parse time | Reports the unknown namespace during evaluation. Measured with Dart Sass 1.104.1 on 2026-12-11. |
 | a stray `}` after a complete rule | `unmatched "}".` | `unexpected "}"` |
+| `@function f($x) { @return $x; } a { v: f(6 / 2); }` | emits `v: 3` and a `[slash-div]` warning at `6 / 2` | emits the same CSS with empty stderr. Measured with the 1.104.1 CLI in expanded and compressed mode on 2026-12-10 |
+| `@use "a" as *; @use "b" as *; p { x: f(); }` with a public `f()` in both modules | labels both `@use` declarations `includes function` and the call `function use` | reports the same ambiguity and root stack frame, with a single caret at the start of the call. Measured with the 1.104.1 CLI in expanded and compressed mode on 2026-12-10 |
 | `red(#abcdef, 1)` | `Only 1 argument allowed, but 2 were passed.` | the same error, preceded by a `[global-builtin]` deprecation warning |
 | `@mixin m($x )` included with no argument | `Missing argument $x .` — dart takes the name from the parameter's own span text, which swallowed the trailing space | `Missing argument $x.` |
+| `@include api.p-bad` after `api` forwards `"impl" as p-*`, where `@mixin bad { output: $missing; }` fails | names the frame in `_impl.scss` `bad()` | names that frame `p-bad()`. The file, position and error text agree. Measured in both CLI output styles on 2026-12-10 at 2fd835e. |
+| `@include m.x {}` on line 1, where `@mixin x {}` is on line 10 of `_m.scss` | aligns both source gutters to the two-digit declaration line number | uses a one-digit gutter for the invocation and a two-digit gutter for the declaration. Measured in both CLI output styles on 2026-12-10 at 2fd835e. |
+| `@use "a" as *; @use "b" as *; @include x;` with a public mixin `x` in both modules | labels the include `mixin use` and both `@use` declarations `includes mixin` | underlines the entire include and prints the same ambiguity message and stack frame, with no labels for the imports or invocation. Measured in both CLI output styles on 2026-12-10 at 2fd835e. |
 | `map.get(1, a)` ([#230](https://github.com/momiji-rs/sasso/issues/230)) | `$map: 1 is not a map.` | `` $map: 1 is not a map for `map-get`. `` — a suffix dart never writes, naming the global spelling even for a module call. Seven members; `map.merge`/`remove`/`deep-merge` go through the sibling helper and already match. Measured 2026-09-29 |
 | `color.to-gamut(red, $method: 1)` ([#231](https://github.com/momiji-rs/sasso/issues/231)) | `$method: 1 is not a string.` | `$method: 1 must be either clip or local-minde.` — the enum is checked before the type, so a non-string never reaches a type error; an unknown string is `Unknown gamut map method "nope".` in dart. Measured 2026-09-29 |
 | `invert(1, "x")` ([#232](https://github.com/momiji-rs/sasso/issues/232)) | `$weight: "x" is not a number.` | `Only one argument may be passed to the plain-CSS invert() function.` — the overload check fires before `$weight` is read. A numeric second argument already agrees. Measured 2026-09-29 |
@@ -409,8 +439,15 @@ dart's eager `Two forwarded modules both define a function named length.` check
 needs the same table and is
 [#205](https://github.com/momiji-rs/sasso/issues/205).
 
+## 5. CLI watch mode
+
+| Input | Dart Sass 1.104.1 | sasso |
+|---|---|---|
+| Watch three entries with a shared source directory. Write a replacement for `c.scss` to `.c.scss.swp`, wait 125 ms, then rename it over `c.scss`. | Recompiles only `c.scss`, both with the default watcher and with `--poll`. | If a directory scan observes the temporary file, all three entries can recompile when it appears and again after the rename. Reproduced on Linux btrfs on 2026-12-11 with both v0.22.2 and `edc14ad`. |
+
 ## Deliberately not followed
 
+- **A nested `!global` write to an ambiguous starred variable.** The pinned Dart Sass 1.104.1 CLI exits 255 with an internal exception before evaluating the right-hand side. Sasso evaluates it, then reports the ambiguity as a compile error with exit 65. Measured with a warning-emitting right-hand side on 2026-12-11.
 - **`learn.css` in the Lichess corpus.** An extender that reaches a placeholder
   through two chains is listed twice by dart (`.w, .w`), and which duplicate
   survives depends on `ExtensionStore` bookkeeping order. We emit it once.

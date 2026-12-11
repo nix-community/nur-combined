@@ -72,6 +72,11 @@ fn parse_with_syntax(src: &str, syntax: Syntax) -> Result<crate::ast::Stylesheet
 /// callee's arglist; comma otherwise).
 type EvaledArgs = (Vec<Value>, Vec<(String, Value)>, ListSep);
 
+/// Bulma's user-function calls all fit in three positional slots, as do
+/// over 97% of USWDS's (flagship, 2026-12-10). Retain at most one such buffer
+/// pair per evaluator, including when an embedder uses the system allocator.
+const REUSABLE_POSITIONAL_ARGS: usize = 3;
+
 /// Definition spans for the values in an [`EvaledArgs`], parallel to its
 /// positional and keyword vectors (dart `ArgumentResults.positionalNodes` /
 /// `namedNodes`). Binding a parameter to an argument copies the matching span
@@ -1109,6 +1114,8 @@ pub(crate) struct Evaluator<'a> {
     /// entry and freeing them on exit (#260's analysis put the swap at ~1,140
     /// instructions a call).
     chain_pool: Vec<scope::ChainBufs>,
+    /// Empty positional value and source-span buffers from a completed binding.
+    positional_bufs: (Vec<Value>, Vec<VarSpan>),
     /// The same for the definition-span frames, which are pushed in lockstep
     /// with `scopes` when a source map is being built.
     span_pool: Vec<SpanScope>,
@@ -1135,7 +1142,7 @@ pub(crate) struct Evaluator<'a> {
     outside_main: Vec<crate::fxhash::FxHashSet<String>>,
     /// Per-compile `@import` cache (dart-sass ImportCache analogue): keyed by
     /// (url, importing dir), holding (resolved key, syntax, parsed sheet).
-    import_cache: HashMap<(String, Option<String>), CachedImport>,
+    import_cache: HashMap<(String, Option<Rc<str>>), CachedImport>,
     /// The current file's interned diagnostic id for [`Self::stamp`], or 0
     /// when not yet interned. Every `current_url` assignment resets it.
     current_url_stamp: u32,
@@ -1259,7 +1266,7 @@ pub(crate) struct Evaluator<'a> {
     /// The directory of the file currently being evaluated, used to resolve
     /// relative `@use`/`@forward`/`@import` URLs against the containing file
     /// first (dart-sass resolution order).
-    current_file_dir: Option<String>,
+    current_file_dir: Option<Rc<str>>,
     /// The canonical URL of the file currently being evaluated, passed to the
     /// importer as `CanonicalizeContext::containing_url`.
     ///
@@ -1269,7 +1276,7 @@ pub(crate) struct Evaluator<'a> {
     /// sites: entry init (`Evaluator::new`), `eval_module`, the `@import` enter,
     /// and `enter_origin_file`. (The two are kept separate rather than derived
     /// because `current_file_dir` is also the `@import` cache key.)
-    current_canonical: Option<CanonicalUrl>,
+    current_canonical: Rc<CanonicalUrl>,
     /// The current directory diagnostics are spelled against, resolved at
     /// most once per compile. Only the frame-naming rule in `modules.rs`
     /// reads it, and only to build a display string, but `getcwd` is a real
@@ -1350,9 +1357,6 @@ pub(crate) struct Evaluator<'a> {
     /// not owned: every call pushes the caller's onto the stack, and a user
     /// callable carries its own, ready-made ([`UserCallable::frame_name`]).
     member: Rc<str>,
-    /// `current_url` as the `Rc` a [`DiagFrame`] stores, rebuilt only when the
-    /// url it was made from no longer matches (see [`Self::frame_url`]).
-    frame_url: Rc<str>,
     /// The entry's placeholder url when the host gave it none
     /// ([`EvalOptions::anonymous_entry`]): [`Self::frame_name`] names it `-`.
     anonymous_entry: Option<String>,
@@ -1362,7 +1366,7 @@ pub(crate) struct Evaluator<'a> {
     call_stack: Vec<DiagFrame>,
     /// The file path/URL the statements currently being evaluated came from
     /// (the entrypoint URL, or an imported/used partial's path).
-    current_url: String,
+    current_url: Rc<str>,
     /// The source text of [`Self::current_url`], for rendering snippets that
     /// point into the currently-executing file.
     current_source: Rc<str>,
@@ -1378,7 +1382,7 @@ pub(crate) struct Evaluator<'a> {
     /// identity because one span can carry two different warnings of the same
     /// id: `call(get-function("percentage"))` is `[global-builtin]` twice, once
     /// naming `meta.call` and once `math.percentage`, and dart prints both.
-    deprecations_seen: crate::fxhash::FxHashSet<(&'static str, String, String, usize, usize)>,
+    deprecations_seen: crate::fxhash::FxHashSet<(&'static str, String, Rc<str>, usize, usize)>,
     /// Memo over deprecation PROBES: the material a call site would build a
     /// `Deprecation` from, so a repeat can skip the whole path. Sound only
     /// because the dedup insert at [`Self::emit_deprecation`] precedes the
@@ -1403,9 +1407,9 @@ pub(crate) struct Evaluator<'a> {
     /// slow path, and past [`Self::DEP_MEMO_MAX`] it stops learning.
     call_dep_memo: HashMap<(u32, u32, u32, u64), CallProbe>,
     /// The url [`Self::dep_url_id`] last answered for, and its id (0: none).
-    dep_url: (String, u32),
+    dep_url: (Rc<str>, u32),
     /// Every url a deprecation memo has seen, interned.
-    dep_url_ids: HashMap<String, u32>,
+    dep_url_ids: HashMap<Rc<str>, u32>,
     /// Small interned ids for source files, stamped into [`SrcLines`] so the
     /// serializer's trailing-comment rule can require same-file adjacency and
     /// the source map can name the file. Keyed by the file's CANONICAL URL —
@@ -1459,24 +1463,16 @@ struct Module {
     /// each other (and forwarded members merged after evaluation).
     functions: FnScope,
     mixins: FnScope,
-    /// Namespaced user modules this module `@use`d (for transitive `ns.fn()`
-    /// calls evaluated inside this module's own functions/mixins).
-    used_user_modules: Rc<HashMap<String, Rc<Module>>>,
-    star_user_modules: Rc<Vec<Rc<Module>>>,
-    /// Built-in modules this module `@use`d, by namespace, and unprefixed.
-    used_builtin_modules: Rc<HashMap<String, &'static str>>,
-    star_builtin_modules: Rc<Vec<&'static str>>,
     /// Built-in `sass:*` modules re-exported via `@forward`. A `ns.member` that
     /// misses every captured member is retried against these.
     forwarded_builtins: Vec<ForwardedBuiltin>,
     /// For members re-exported via `@forward`, the module they actually live
     /// in (the variable entry also carries the ORIGINAL name): reads, writes
     /// and calls route there so the defining module's environment is live.
-    var_origins: HashMap<String, (Rc<Module>, String)>,
-    /// Like `var_origins`, but kept even when the module's own same-named
-    /// variable SHADOWS the forwarded one: dart reads the own variable but a
-    /// namespaced *assignment* still writes through to the forwarded module.
-    var_write_origins: HashMap<String, (Rc<Module>, String)>,
+    var_origins: HashMap<String, Rc<VarOrigin>>,
+    /// Write-through targets, including forwarded variables shadowed by a
+    /// local binding. `None` uses `var_origins` for both reads and writes.
+    var_write_origins: Option<HashMap<String, Rc<VarOrigin>>>,
     fn_origins: HashMap<String, Rc<Module>>,
     mixin_origins: HashMap<String, Rc<Module>>,
     /// The identity of the original explicit configuration this module was
@@ -1535,28 +1531,43 @@ impl Module {
     /// responsibility to exclude.
     fn var(&self, name: &str) -> Option<Value> {
         // A forwarded member reads live from its defining module.
-        if let Some((m, oname)) = self.var_origin(name) {
-            return m.var(&oname);
+        if let Some(origin) = self.var_origin(name) {
+            return origin.module.var(&origin.name);
         }
-        let vars = self.vars.borrow();
+        self.local_var(&self.vars.borrow(), name).cloned()
+    }
+
+    /// Every public variable has an entry in the module's global table,
+    /// including a forwarded name whose live value resides in another module.
+    fn local_var<'a>(&self, vars: &'a HashMap<String, Value>, name: &str) -> Option<&'a Value> {
         if let Some(v) = vars.get(name) {
-            return Some(v.clone());
+            return Some(v);
         }
         let norm = normalize_var_name(name);
         // With every key canonical, `normalize(k) == norm` IS `k == norm`, so
         // the scan below is one lookup. It used to run on every miss, and a
         // lookup through `@use … as *` misses in each module it asks before the
         // one that has the variable: uswds spent a third of a compile here.
-        if self.vars_canonical(&vars) {
+        if self.vars_canonical(vars) {
             return if norm == name {
                 None
             } else {
-                vars.get(norm.as_ref()).cloned()
+                vars.get(norm.as_ref())
             };
         }
         vars.iter()
             .find(|(k, _)| normalize_var_name(k) == norm)
-            .map(|(_, v)| v.clone())
+            .map(|(_, v)| v)
+    }
+
+    /// Definition span of a public variable, following the same read origin
+    /// as its value. A forwarded binding can be reassigned after this module
+    /// was loaded.
+    fn var_span(&self, name: &str) -> Option<VarSpan> {
+        let (table, key) = self.var_origin(name).map_or((&self.var_spans, name), |origin| {
+            (&origin.module.var_spans, origin.name.as_ref())
+        });
+        table.borrow().get(key).copied()
     }
 
     /// Whether every key of `vars` is canonical. Cached against the key count,
@@ -1569,9 +1580,9 @@ impl Module {
     }
     /// The defining module (and original variable name) of a forwarded
     /// variable, dash/underscore-insensitively.
-    fn var_origin(&self, name: &str) -> Option<(Rc<Module>, String)> {
-        if let Some((m, o)) = self.var_origins.get(name) {
-            return Some((Rc::clone(m), o.clone()));
+    fn var_origin(&self, name: &str) -> Option<&Rc<VarOrigin>> {
+        if let Some(origin) = self.var_origins.get(name) {
+            return Some(origin);
         }
         let norm = normalize_var_name(name);
         // As in [`Self::var`]: with canonical keys the scan is one lookup.
@@ -1579,37 +1590,45 @@ impl Module {
             if norm == name {
                 return None;
             }
-            return self
-                .var_origins
-                .get(norm.as_ref())
-                .map(|(m, o)| (Rc::clone(m), o.clone()));
+            return self.var_origins.get(norm.as_ref());
         }
         self.var_origins
             .iter()
             .find(|(k, _)| normalize_var_name(k) == norm)
-            .map(|(_, (m, o))| (Rc::clone(m), o.clone()))
+            .map(|(_, origin)| origin)
     }
     /// The write-through target of a forwarded variable (kept even when
     /// shadowed by the module's own same-named variable).
-    fn var_write_origin(&self, name: &str) -> Option<(Rc<Module>, String)> {
-        if let Some((m, o)) = self.var_write_origins.get(name) {
-            return Some((Rc::clone(m), o.clone()));
+    fn var_write_origin(&self, name: &str) -> Option<&Rc<VarOrigin>> {
+        let Some(origins) = &self.var_write_origins else {
+            return self.var_origin(name);
+        };
+        if let Some(origin) = origins.get(name) {
+            return Some(origin);
         }
         let norm = normalize_var_name(name);
         if self.write_origins_canonical {
             if norm == name {
                 return None;
             }
-            return self
-                .var_write_origins
-                .get(norm.as_ref())
-                .map(|(m, o)| (Rc::clone(m), o.clone()));
+            return origins.get(norm.as_ref());
         }
-        self.var_write_origins
+        origins
             .iter()
             .find(|(k, _)| normalize_var_name(k) == norm)
-            .map(|(_, (m, o))| (Rc::clone(m), o.clone()))
+            .map(|(_, origin)| origin)
     }
+    /// Writes pass through local read shadows at every level of a forward.
+    /// Each origin points to a module that finished loading before this one.
+    fn variable_write_target<'a>(&'a self, name: &'a str) -> (&'a Module, &'a str) {
+        let (mut module, mut name) = (self, name);
+        while let Some(origin) = module.var_write_origin(name) {
+            module = &origin.module;
+            name = &origin.name;
+        }
+        (module, name)
+    }
+
     /// The defining module of a forwarded function/mixin.
     fn fn_origin(&self, name: &str) -> Option<Rc<Module>> {
         if let Some(m) = self.fn_origins.get(name) {
@@ -1687,28 +1706,23 @@ impl Module {
     }
 }
 
-/// A `@content` block plus, when the enclosing `@include` targets a mixin from
-/// another module, a snapshot of the call-site environment in which the content
-/// must run (dart-sass: a content block closes over its definition site).
+/// A `@content` block closes over the environment and file of the include site.
 struct ContentBlock {
     stmts: Rc<Vec<Stmt>>,
     /// The `using (params)` clause's parameters; `@content(args)` binds its
     /// arguments to these before the block runs.
     params: Option<Rc<ParamList>>,
-    /// `Some` only for a cross-module include: the environment to install while
-    /// the block runs, so the content resolves against the call site, not the
-    /// mixin's module.
-    caller_env: Option<Box<SavedModuleEnv>>,
+    /// The includer's environment, installed while the block runs.
+    caller_env: Option<Box<ContentEnv>>,
     /// The file the block was written in (the `@include` site's file). The
     /// block runs against it — dart's `@content` frame names the includer's
     /// file, and the block's output maps there — not against the mixin's.
     origin: Option<crate::value::MixinOrigin>,
 }
 
-/// The caller-side environment saved while a cross-module member call runs in
-/// the callee module's environment.
+/// The lexical environment saved at an include site for its `@content` block.
 #[derive(Clone)]
-struct SavedModuleEnv {
+struct ContentEnv {
     scopes: Vec<Scope>,
     /// Definition spans parallel to `scopes` (source-map only).
     var_spans: Vec<SpanScope>,
@@ -1719,36 +1733,30 @@ struct SavedModuleEnv {
     star_modules: Rc<Vec<&'static str>>,
     used_user_modules: Rc<HashMap<String, Rc<Module>>>,
     star_user_modules: Rc<Vec<Rc<Module>>>,
-    /// When set (a cross-module call), the module whose global scope was
-    /// installed: `leave_module` writes the (possibly mutated) global scope back
-    /// so a `!global` assignment inside the module persists.
-    write_back: Option<Rc<Module>>,
+}
+
+/// Live binding of a forwarded variable, including its name before any prefix.
+#[derive(Clone)]
+struct VarOrigin {
+    module: Rc<Module>,
+    name: Rc<str>,
+    /// Definition span when this forwarded value was last captured.
+    span: Option<VarSpan>,
 }
 
 /// Members a module re-exports via `@forward`, accumulated while it evaluates.
 #[derive(Default)]
 struct Forwarded {
-    vars: HashMap<String, Value>,
-    /// Definition spans for `vars`, keyed identically (source-map only): a
-    /// forwarded variable keeps pointing at the `$x: <value>` that defined it
-    /// in its home module.
-    var_spans: HashMap<String, VarSpan>,
+    /// Legacy imports consume the value captured at the last forward. Module
+    /// members also retain their origin for subsequent live reads and writes.
+    vars: HashMap<String, (Value, Rc<VarOrigin>)>,
     functions: HashMap<String, Rc<UserCallable>>,
     mixins: HashMap<String, Rc<UserCallable>>,
-    /// The module each re-exported member actually lives in (with the
-    /// member's ORIGINAL name for variables), so calls/assignments through
-    /// the forward run against the defining module's environment.
-    var_origins: HashMap<String, (Rc<Module>, String)>,
+    /// The modules in whose environments forwarded callables execute.
     fn_origins: HashMap<String, Rc<Module>>,
     mixin_origins: HashMap<String, Rc<Module>>,
     /// Built-in `sass:*` modules re-exported via `@forward "sass:x"`.
     builtins: Vec<ForwardedBuiltin>,
-    /// For each re-exported member name, the source module it came from (by
-    /// pointer). Re-forwarding the SAME module is idempotent (no conflict);
-    /// forwarding a same-named member from a DIFFERENT module is a conflict.
-    var_src: HashMap<String, *const Module>,
-    fn_src: HashMap<String, *const Module>,
-    mixin_src: HashMap<String, *const Module>,
 }
 
 /// A built-in module re-exported via `@forward "sass:x" [as p-*] [show|hide ...]`,
@@ -1903,22 +1911,21 @@ impl<'a> Evaluator<'a> {
     pub(crate) fn new(options: EvalOptions<'a>) -> Self {
         let url = options.url.to_string();
         let entry_canonical = CanonicalUrl::new(options.url);
-        let entry_dir = dirname_of(options.url).unwrap_or_default();
+        let entry_dir = dirname_of(options.url).unwrap_or_else(|| Rc::from(""));
         let source: Rc<str> = Rc::from(options.source);
         let file_texts: HashMap<String, Rc<str>> = [(url.clone(), Rc::clone(&source))].into_iter().collect();
         Evaluator {
             member: Rc::from("root stylesheet"),
-            frame_url: Rc::from(""),
             anonymous_entry: options.anonymous_entry.then(|| url.clone()),
             call_stack: Vec::new(),
-            current_url: url,
+            current_url: Rc::from(url),
             current_source: source,
             deprecations_shown: HashMap::default(),
             deprecations_omitted: 0,
             deprecations_seen: crate::fxhash::FxHashSet::default(),
             dep_memo: HashMap::default(),
             call_dep_memo: HashMap::default(),
-            dep_url: (String::new(), 0),
+            dep_url: (Rc::from(""), 0),
             dep_url_ids: HashMap::default(),
             file_ids: HashMap::default(),
             file_texts,
@@ -1937,6 +1944,7 @@ impl<'a> Evaluator<'a> {
             scope_semi_global: vec![true],
             scope_pool: Vec::new(),
             chain_pool: Vec::new(),
+            positional_bufs: Default::default(),
             span_pool: Vec::new(),
             css_buf: String::new(),
             options,
@@ -1974,7 +1982,7 @@ impl<'a> Evaluator<'a> {
             // The entry file's canonical URL = its display URL; the FsImporter
             // derives the same search base from its dirname (a bare name like
             // `input.scss` -> "" = CWD, matching `entry_dir`).
-            current_canonical: Some(entry_canonical),
+            current_canonical: Rc::new(entry_canonical),
             cwd_cache: std::cell::OnceCell::new(),
             media_hoist: Vec::new(),
             at_root_hoist: std::collections::VecDeque::new(),
@@ -2033,13 +2041,18 @@ impl<'a> Evaluator<'a> {
         if self.current_url_stamp != 0 {
             return self.current_url_stamp;
         }
-        let next = self.file_ids.len() as u32 + 1;
-        let key = self.current_path().to_string();
-        let id = *self.file_ids.entry(key).or_insert(next);
-        if id == next && self.diag_enabled() {
-            let url = self.frame_url();
-            self.file_diag.push((url, Rc::clone(&self.current_source)));
-        }
+        let path = self.current_path();
+        let id = if let Some(&id) = self.file_ids.get(path) {
+            id
+        } else {
+            let id = self.file_ids.len() as u32 + 1;
+            self.file_ids.insert(path.to_string(), id);
+            if self.diag_enabled() {
+                let url = Rc::clone(&self.current_url);
+                self.file_diag.push((url, Rc::clone(&self.current_source)));
+            }
+            id
+        };
         self.current_url_stamp = id;
         id
     }
@@ -2167,7 +2180,7 @@ impl<'a> Evaluator<'a> {
     fn frames_for(&self, pos: Pos) -> Vec<DiagFrame> {
         let mut frames = Vec::with_capacity(self.call_stack.len() + 1);
         frames.push(DiagFrame {
-            url: Rc::from(self.current_url.as_str()),
+            url: Rc::clone(&self.current_url),
             pos,
             member: self.member.clone(),
             length: 0,
@@ -3040,7 +3053,7 @@ impl<'a> Evaluator<'a> {
         }
         let (decl_url, decl_source) = match decl.origin {
             Some(o) => (o.diag_url.clone(), Rc::clone(&o.source)),
-            None => (frames[0].url.to_string(), Rc::clone(&frames[0].source)),
+            None => (Rc::clone(&frames[0].url), Rc::clone(&frames[0].source)),
         };
         let decl_span = crate::diag::Span {
             line: decl.pos.line,
@@ -3103,7 +3116,7 @@ impl<'a> Evaluator<'a> {
         }
         let (decl_url, decl_source) = match decl.origin {
             Some(o) => (o.diag_url.clone(), Rc::clone(&o.source)),
-            None => (frame.url.to_string(), Rc::clone(&frame.source)),
+            None => (Rc::clone(&frame.url), Rc::clone(&frame.source)),
         };
         let decl_span = crate::diag::Span {
             line: decl.pos.line,
@@ -3215,9 +3228,9 @@ impl<'a> Evaluator<'a> {
     }
 
     /// Every user call pushes one of these, so it allocates nothing: the url
-    /// is the shared [`Self::frame_url`], the member an `Rc` the caller made.
+    /// is the shared [`Self::current_url`], the member an `Rc` the caller made.
     fn push_frame(&mut self, call_pos: Pos, call_len: usize, new_member: Rc<str>, content: bool) -> Rc<str> {
-        let url = self.frame_url();
+        let url = Rc::clone(&self.current_url);
         self.call_stack.push(DiagFrame {
             url,
             pos: call_pos,
@@ -3229,17 +3242,6 @@ impl<'a> Evaluator<'a> {
         std::mem::replace(&mut self.member, new_member)
     }
 
-    /// `current_url` as an `Rc<str>`, shared by every frame pushed while it
-    /// stays the same. Checked against the url's text each time, so it is
-    /// right however `current_url` was last assigned (the same reasoning as
-    /// [`Self::dep_url_id`]).
-    fn frame_url(&mut self) -> Rc<str> {
-        if *self.frame_url != *self.current_url {
-            self.frame_url = Rc::from(self.current_url.as_str());
-        }
-        Rc::clone(&self.frame_url)
-    }
-
     /// Leave a user callable: pop its diagnostic frame and restore `member`.
     fn leave_call(&mut self, saved_member: Rc<str>) {
         self.call_stack.pop();
@@ -3249,7 +3251,7 @@ impl<'a> Evaluator<'a> {
     /// The canonical URL of the stylesheet being evaluated (the resolved path
     /// for a filesystem file), for [`crate::WarnEvent::path`]; `""` if unknown.
     fn current_path(&self) -> &str {
-        self.current_canonical.as_ref().map(|c| c.as_str()).unwrap_or("")
+        self.current_canonical.as_str()
     }
 
     /// Deliver a diagnostic to the embedder's handler (dart-sass `logger`), or —
@@ -3348,7 +3350,7 @@ impl<'a> Evaluator<'a> {
         // @error's own frame is dropped). At the root, the @error span is used.
         let frames: Vec<DiagFrame> = if self.call_stack.is_empty() {
             vec![DiagFrame {
-                url: Rc::from(self.current_url.as_str()),
+                url: Rc::clone(&self.current_url),
                 pos,
                 member: self.member.clone(),
                 length,
@@ -3481,15 +3483,15 @@ impl<'a> Evaluator<'a> {
                     body,
                     list_pos,
                 } => {
-                    let items = self.eval_each_items(list)?;
+                    let items = self.eval_expr(list)?;
                     // Source-map: every bound variable is defined by the list
                     // expression, resolved before the scope is pushed
                     // (evaluate.dart:1441).
                     let span = self.expression_node(list, *list_pos);
                     self.push_scope(true);
                     let mut result = Ok(());
-                    for i in 0..items.len() {
-                        self.bind_each(vars, items.get(i), span);
+                    for i in 0..control_flow::each_len(&items) {
+                        self.bind_each(vars, &items, i, span);
                         result = self.exec(body, parents, sink);
                         if result.is_err() {
                             break;
@@ -4262,7 +4264,7 @@ impl<'a> Evaluator<'a> {
                                 Some(imp) => {
                                     let ctx = CanonicalizeContext {
                                         from_import: true,
-                                        containing_url: self.current_canonical.as_ref(),
+                                        containing_url: Some(&self.current_canonical),
                                     };
                                     match imp.canonicalize(path, &ctx) {
                                         Err(e) => return Err(Error::unpositioned(e.message)),
@@ -4311,7 +4313,8 @@ impl<'a> Evaluator<'a> {
                                             let diag = self.module_diag_url(path, &resolved_key);
                                             let saved_member =
                                                 self.enter_call(*pos, *length, Rc::from("@import"));
-                                            let saved_url = std::mem::replace(&mut self.current_url, diag);
+                                            let saved_url =
+                                                std::mem::replace(&mut self.current_url, Rc::from(diag));
                                             let saved_source = std::mem::replace(
                                                 &mut self.current_source,
                                                 Rc::from(src.as_str()),
@@ -4352,7 +4355,7 @@ impl<'a> Evaluator<'a> {
                             let import_diag = if resolved_key.is_empty() {
                                 self.current_url.clone()
                             } else {
-                                self.module_diag_url(path, resolved_key)
+                                Rc::from(self.module_diag_url(path, resolved_key))
                             };
                             if self.options.source_map && !resolved_key.is_empty() {
                                 self.file_texts
@@ -4386,8 +4389,10 @@ impl<'a> Evaluator<'a> {
                             let saved_canonical = if resolved_key.is_empty() {
                                 self.current_canonical.clone()
                             } else {
-                                self.current_canonical
-                                    .replace(CanonicalUrl::new(resolved_key.clone()))
+                                std::mem::replace(
+                                    &mut self.current_canonical,
+                                    Rc::new(CanonicalUrl::new(resolved_key.clone())),
+                                )
                             };
                             // A plain-CSS file imports as plain CSS: nesting
                             // preserved, no Sass evaluation (same as `@use`).
@@ -4536,7 +4541,7 @@ impl<'a> Evaluator<'a> {
                                 }
                                 if let Some(g) = self.scopes.first() {
                                     let mut g = g.borrow_mut();
-                                    for (k, val) in imported_fwd.vars {
+                                    for (k, (val, origin)) in imported_fwd.vars {
                                         // The forwarded module's assignments
                                         // behave as if written at the import:
                                         // they overwrite an existing
@@ -4549,17 +4554,25 @@ impl<'a> Evaluator<'a> {
                                         // intervening assignment, while a
                                         // forward from a DIFFERENT module
                                         // overrides it (sass/dart-sass#888).
-                                        let src_ptr =
-                                            imported_fwd.var_src.get(&k).map(|p| *p as usize).unwrap_or(0);
-                                        match self.forwarded_globals.get(&k) {
-                                            Some(prev) if *prev == src_ptr => {
-                                                g.entry(k).or_insert(val);
-                                            }
-                                            _ => {
-                                                self.forwarded_globals.insert(k.clone(), src_ptr);
-                                                g.insert(k, val);
+                                        let src_ptr = Rc::as_ptr(&origin.module) as usize;
+                                        let previous = self.forwarded_globals.get(&k);
+                                        if previous == Some(&src_ptr) && g.contains_key(&k) {
+                                            continue;
+                                        }
+                                        if let Some(frame) = self.var_spans.first() {
+                                            // A new global import inherits the source node of its
+                                            // forwarded variable. An existing user binding keeps
+                                            // its own definition; a different forward replaces it.
+                                            if previous.is_some() || !g.contains_key(&k) {
+                                                if let Some(span) = origin.module.var_span(&origin.name) {
+                                                    frame.borrow_mut().insert(k.clone(), span);
+                                                } else {
+                                                    frame.borrow_mut().remove(&k);
+                                                }
                                             }
                                         }
+                                        self.forwarded_globals.insert(k.clone(), src_ptr);
+                                        g.insert(k, val);
                                     }
                                 }
                             } else {
@@ -4572,7 +4585,7 @@ impl<'a> Evaluator<'a> {
                                 // rule (they pop with it, like dart).
                                 if let Some(s) = self.scopes.last() {
                                     let mut s = s.borrow_mut();
-                                    for (k, val) in imported_fwd.vars {
+                                    for (k, (val, _)) in imported_fwd.vars {
                                         s.insert(k, val);
                                     }
                                 }
@@ -6001,11 +6014,11 @@ fn stmt_uses_content(stmt: &Stmt) -> bool {
 /// already-resolved selector (no interpolation left).
 /// The parent directory of a resolved file key, for relative URL resolution
 /// (`None` when the key has no directory component or is not a path).
-fn dirname_of(key: &str) -> Option<String> {
+fn dirname_of(key: &str) -> Option<Rc<str>> {
     let p = std::path::Path::new(key);
     p.parent()
         .filter(|d| !d.as_os_str().is_empty())
-        .map(|d| d.to_string_lossy().into_owned())
+        .map(|d| Rc::from(d.to_string_lossy().as_ref()))
 }
 
 /// An `@at-root` batch awaiting its graft point (paired with a hoist marker).
@@ -7590,13 +7603,13 @@ fn rewrite_nodes_scoped(
     origins: &[String],
     closures: &HashMap<String, crate::fxhash::FxHashSet<String>>,
     private_scopes: &HashMap<String, Vec<String>>,
-    order: &ExtendOrderCtx,
+    order: &mut ExtendOrderCtx,
 ) {
     // The extensions whose origin can reach `scope` along load edges. A
     // private placeholder target (`%-name`/`%_name`) is module-private:
     // only extensions written in the same module (or a caller that spliced it
     // via `meta.load-css` / module-loading `@import`) may match it.
-    let visible: Vec<crate::selector::Extension> = all
+    let visible = all
         .iter()
         .zip(origins.iter())
         .filter(|(e, o)| {
@@ -7610,8 +7623,31 @@ fn rewrite_nodes_scoped(
             };
             reachable && private_ok
         })
-        .map(|(e, _)| e.clone())
-        .collect();
+        .map(|(e, _)| e);
+    // A module containing only wrappers or markers has no rules to rewrite
+    // with its own plan. Deriving extensions can still satisfy a mandatory
+    // target inside a pseudo, even when no CSS is emitted. Derive the first
+    // occurrence of each run. Identical registrations in the same order
+    // would only set the same shared matched cells to true again.
+    let visible: Vec<_> = if nodes
+        .iter()
+        .any(|n| matches!(n, OutNode::Rule { .. } | OutNode::AtRule { .. }))
+    {
+        visible.cloned().collect()
+    } else {
+        let previous = &mut order.last_rule_free;
+        if previous.iter().copied().eq(visible.clone().map(|e| e.reg_idx)) {
+            Vec::new()
+        } else {
+            previous.clear();
+            visible
+                .map(|e| {
+                    previous.push(e.reg_idx);
+                    e.clone()
+                })
+                .collect()
+        }
+    };
     // dart builds ONE `ExtensionStore` per module scope, then extends each rule
     // against it incrementally. Build the scope-fixed extend plan ONCE here and
     // reuse it for every rule in this scope, rather than re-deriving the whole
@@ -7619,7 +7655,7 @@ fn rewrite_nodes_scoped(
     let plan = crate::selector::build_extend_plan(
         &visible,
         scope,
-        if order.has_import_clones {
+        if order.has_import_clones || visible.iter().all(|e| e.origin == scope) {
             crate::fxhash::FxHashMap::default()
         } else {
             order.rank_for(scope)
@@ -7644,6 +7680,8 @@ pub(crate) struct ExtendOrderCtx {
     /// which the pure-`@use` store-merge order below cannot express — fall
     /// back to the legacy fold order for the whole compile.
     pub has_import_clones: bool,
+    /// Most recently derived registration sequence in a scope without rules.
+    last_rule_free: Vec<usize>,
 }
 
 impl ExtendOrderCtx {
@@ -7695,7 +7733,7 @@ fn rewrite_with_scopes(
     origins: &[String],
     closures: &HashMap<String, crate::fxhash::FxHashSet<String>>,
     private_scopes: &HashMap<String, Vec<String>>,
-    order: &ExtendOrderCtx,
+    order: &mut ExtendOrderCtx,
 ) {
     for node in nodes.iter_mut() {
         match node {
@@ -10481,7 +10519,7 @@ fn serialize_if_value(v: &Value) -> Result<String, Error> {
 /// holding a `Value` graph, so this struct's size does not depend on the size of
 /// the sheet that produced it.
 struct DepProbe {
-    url: String,
+    url: Rc<str>,
     name: String,
     module: Option<String>,
     pos_args: Vec<Value>,
@@ -10591,7 +10629,6 @@ mod tests {
             Value::Mixin(Box::new(SassMixin {
                 name: "m".to_string(),
                 user: None,
-                module: None,
             })),
         ];
         for v in &refused {

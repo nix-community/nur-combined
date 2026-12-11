@@ -58,6 +58,13 @@ const SELECTOR_LISTS: &str = include_str!("../bench/corpus/gate/selector_lists.s
 /// general module path, so that path was benchmarked nowhere (#260).
 const MODULE_CALLS: &str = include_str!("../bench/corpus/gate/module_calls.scss");
 
+/// A 2,048-entry icon-name table of the kind Font Awesome builds. The small
+/// maps in `module_calls` exercise lookup but barely exercise construction.
+const LARGE_MAP_LITERAL: &str = include_str!("../bench/corpus/gate/large_map_literal.scss");
+
+/// Full walks and first-iteration returns over the same 96-entry token map.
+const EACH_MAP: &str = include_str!("../bench/corpus/gate/each_map.scss");
+
 /// A token sheet built from its own `@function`s and `@mixin`s, with five
 /// modules `@use`d. No other corpus defines a `@function`, so a user
 /// callable's per-call work (binding, the environment swap, the call frame)
@@ -102,6 +109,20 @@ const STAR_FORWARD_ENTRY: &str = include_str!("../bench/corpus/gate/star_forward
 const STAR_FORWARD_URL: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/bench/corpus/gate/star_forward/entry.scss"
+);
+
+/// Fixed, defaulted, and variadic user functions exported by a forwarding module.
+const FORWARDED_FUNCTIONS_ENTRY: &str = include_str!("../bench/corpus/gate/forwarded_functions/entry.scss");
+const FORWARDED_FUNCTIONS_URL: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/bench/corpus/gate/forwarded_functions/entry.scss"
+);
+
+/// The same forwarded settings graph with 24 extensions visible in each module.
+const RULE_FREE_EXTEND_ENTRY: &str = include_str!("../bench/corpus/gate/star_forward/extensions.scss");
+const RULE_FREE_EXTEND_URL: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/bench/corpus/gate/star_forward/extensions.scss"
 );
 
 /// Placeholders in one module, `@extend`ed from thirty modules that load it.
@@ -212,6 +233,8 @@ fn corpora_still_compile() {
         ("extend_heavy.scss", EXTEND_HEAVY),
         ("selector_lists.scss", SELECTOR_LISTS),
         ("module_calls.scss", MODULE_CALLS),
+        ("large_map_literal.scss", LARGE_MAP_LITERAL),
+        ("each_map.scss", EACH_MAP),
         ("user_functions.scss", USER_FUNCTIONS),
     ] {
         let css = compile(source, &diagnostics_live(name))
@@ -226,6 +249,8 @@ fn corpora_still_compile() {
         (USE_GRAPH_ENTRY_URL, USE_GRAPH_ENTRY),
         (USE_GRAPH_REDUNDANT_URL, USE_GRAPH_REDUNDANT),
         (STAR_FORWARD_URL, STAR_FORWARD_ENTRY),
+        (FORWARDED_FUNCTIONS_URL, FORWARDED_FUNCTIONS_ENTRY),
+        (RULE_FREE_EXTEND_URL, RULE_FREE_EXTEND_ENTRY),
         (EXTEND_MODULES_URL, EXTEND_MODULES_ENTRY),
     ] {
         let importer = use_graph_importer();
@@ -329,6 +354,26 @@ fn module_calls_with_url_silent(bencher: Bencher<'_, '_>) {
     bencher.bench(|| compile(black_box(MODULE_CALLS), &diagnostics_live("module_calls.scss")).unwrap());
 }
 
+/// Measures constructing the literal. The sheet emits just one marker after
+/// confirming the map length and looking up the last key.
+#[divan::bench]
+fn large_map_literal_with_url_silent(bencher: Bencher<'_, '_>) {
+    bencher.bench(|| {
+        compile(
+            black_box(LARGE_MAP_LITERAL),
+            &diagnostics_live("large_map_literal.scss"),
+        )
+        .unwrap()
+    });
+}
+
+/// Measures destructuring map entries in a stylesheet loop and a function
+/// that returns its first value. The marker checks both sums.
+#[divan::bench]
+fn each_map_with_url_silent(bencher: Bencher<'_, '_>) {
+    bencher.bench(|| compile(black_box(EACH_MAP), &diagnostics_live("each_map.scss")).unwrap());
+}
+
 /// User `@function`s and `@mixin`s, with the diagnostics live.
 ///
 /// A user callable binds its arguments into a fresh scope, runs against the
@@ -390,6 +435,26 @@ fn star_forward_with_url_silent(bencher: Bencher<'_, '_>) {
         let importer = use_graph_importer();
         let opts = diagnostics_live(STAR_FORWARD_URL).with_importer(&importer);
         compile(black_box(STAR_FORWARD_ENTRY), &opts).unwrap()
+    });
+}
+
+/// Bind user-function arguments through a namespaced `@forward` on each call.
+#[divan::bench]
+fn forwarded_functions_with_url_silent(bencher: Bencher<'_, '_>) {
+    bencher.bench(|| {
+        let importer = use_graph_importer();
+        let opts = diagnostics_live(FORWARDED_FUNCTIONS_URL).with_importer(&importer);
+        compile(black_box(FORWARDED_FUNCTIONS_ENTRY), &opts).unwrap()
+    });
+}
+
+/// Forwarding-only modules share the same visible extension registrations.
+#[divan::bench]
+fn rule_free_extend_with_url_silent(bencher: Bencher<'_, '_>) {
+    bencher.bench(|| {
+        let importer = use_graph_importer();
+        let opts = diagnostics_live(RULE_FREE_EXTEND_URL).with_importer(&importer);
+        compile(black_box(RULE_FREE_EXTEND_ENTRY), &opts).unwrap()
     });
 }
 

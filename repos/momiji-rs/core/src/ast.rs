@@ -380,6 +380,8 @@ pub(crate) struct Param {
 }
 
 pub(crate) struct VarDecl {
+    /// The declaration span, excluding the trailing semicolon, for assignment errors.
+    pub span: (Pos, usize),
     pub name: String,
     pub value: Expr,
     pub is_default: bool,

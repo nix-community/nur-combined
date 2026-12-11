@@ -186,13 +186,34 @@ impl Parser {
     // keywords are bare identifiers recognized only in operator position.
 
     pub(super) fn or_expr(&mut self) -> Result<Expr, Error> {
-        let mut chain = crate::stack::Chain::new();
-        let mut lhs = self.and_expr()?;
+        self.binary_expr(Self::finish_or_expr)
+    }
+
+    /// Parse the first operand once. A delimiter immediately following it
+    /// ends every operator-precedence level, as in a map key or call argument.
+    fn binary_expr(
+        &mut self,
+        finish: impl FnOnce(&mut Self, Expr) -> Result<Expr, Error>,
+    ) -> Result<Expr, Error> {
+        let _scope = crate::stack::Chain::new();
+        let first = self.unary()?;
+        if matches!(
+            self.sc.peek(),
+            None | Some(',' | ':' | ';' | ')' | ']' | '}' | '{')
+        ) {
+            return Ok(first);
+        }
+        finish(self, first)
+    }
+
+    fn finish_or_expr(&mut self, first: Expr) -> Result<Expr, Error> {
+        let mut lhs = self.finish_and_expr(first)?;
+        let mut chain = crate::stack::Chain::from_operand();
         // In plain CSS `or`/`and`/`not` are ordinary identifiers, not operators.
         while !self.plain_css && self.try_keyword("or") {
             self.skip_ws_inline();
             let pos = self.sc.position();
-            let rhs = self.and_expr()?;
+            let rhs = self.binary_expr(Self::finish_and_expr)?;
             chain.level(self.sc.position())?;
             lhs = Expr::Binary {
                 op: BinOp::Or,
@@ -204,13 +225,13 @@ impl Parser {
         Ok(lhs)
     }
 
-    fn and_expr(&mut self) -> Result<Expr, Error> {
-        let mut chain = crate::stack::Chain::new();
-        let mut lhs = self.equality()?;
+    fn finish_and_expr(&mut self, first: Expr) -> Result<Expr, Error> {
+        let mut lhs = self.finish_equality(first)?;
+        let mut chain = crate::stack::Chain::from_operand();
         while !self.plain_css && self.try_keyword("and") {
             self.skip_ws_inline();
             let pos = self.sc.position();
-            let rhs = self.equality()?;
+            let rhs = self.binary_expr(Self::finish_equality)?;
             chain.level(self.sc.position())?;
             lhs = Expr::Binary {
                 op: BinOp::And,
@@ -222,9 +243,9 @@ impl Parser {
         Ok(lhs)
     }
 
-    fn equality(&mut self) -> Result<Expr, Error> {
-        let mut chain = crate::stack::Chain::new();
-        let mut lhs = self.relational()?;
+    fn finish_equality(&mut self, first: Expr) -> Result<Expr, Error> {
+        let mut lhs = self.finish_relational(first)?;
+        let mut chain = crate::stack::Chain::from_operand();
         loop {
             let mark = self.sc.mark();
             self.skip_ws_inline();
@@ -248,7 +269,7 @@ impl Parser {
             }
             let pos = self.sc.position();
             self.skip_ws_inline();
-            let rhs = self.relational()?;
+            let rhs = self.binary_expr(Self::finish_relational)?;
             chain.level(self.sc.position())?;
             lhs = Expr::Binary {
                 op,
@@ -260,9 +281,9 @@ impl Parser {
         Ok(lhs)
     }
 
-    fn relational(&mut self) -> Result<Expr, Error> {
-        let mut chain = crate::stack::Chain::new();
-        let mut lhs = self.additive()?;
+    fn finish_relational(&mut self, first: Expr) -> Result<Expr, Error> {
+        let mut lhs = self.finish_additive(first)?;
+        let mut chain = crate::stack::Chain::from_operand();
         loop {
             let mark = self.sc.mark();
             self.skip_ws_inline();
@@ -335,8 +356,12 @@ impl Parser {
     }
 
     pub(super) fn additive(&mut self) -> Result<Expr, Error> {
-        let mut chain = crate::stack::Chain::new();
-        let mut lhs = self.multiplicative()?;
+        self.binary_expr(Self::finish_additive)
+    }
+
+    fn finish_additive(&mut self, first: Expr) -> Result<Expr, Error> {
+        let mut lhs = self.finish_multiplicative(first)?;
+        let mut chain = crate::stack::Chain::from_operand();
         loop {
             // A `?`-wildcard unicode-range token is terminal: a directly
             // following `-name` begins a fresh space-list element (handled by
@@ -413,7 +438,7 @@ impl Parser {
                         let pos = self.sc.position();
                         self.sc.bump();
                         self.skip_ws_inline();
-                        let rhs = self.multiplicative()?;
+                        let rhs = self.binary_expr(Self::finish_multiplicative)?;
                         chain.level(self.sc.position())?;
                         lhs = Expr::Binary {
                             op,
@@ -454,9 +479,9 @@ impl Parser {
         )
     }
 
-    fn multiplicative(&mut self) -> Result<Expr, Error> {
-        let mut chain = crate::stack::Chain::new();
-        let mut lhs = self.unary()?;
+    fn finish_multiplicative(&mut self, first: Expr) -> Result<Expr, Error> {
+        let mut lhs = first;
+        let mut chain = crate::stack::Chain::from_operand();
         loop {
             let mark = self.sc.mark();
             self.skip_ws_inline();
@@ -714,7 +739,7 @@ impl Parser {
                 let pos = self.sc.position();
                 self.sc.bump();
                 self.skip_ws_inline();
-                let rhs = self.multiplicative()?;
+                let rhs = self.binary_expr(Self::finish_multiplicative)?;
                 Ok(Expr::Div {
                     lhs: Box::new(Expr::Ident(vec![TplPiece::Lit("".into())])),
                     rhs: Box::new(rhs),
@@ -880,7 +905,7 @@ impl Parser {
         {
             let pos = self.sc.position();
             self.sc.bump(); // '-'
-            let rhs = self.multiplicative()?;
+            let rhs = self.binary_expr(Self::finish_multiplicative)?;
             return Ok(Expr::Binary {
                 op: BinOp::Sub,
                 lhs: Box::new(token),

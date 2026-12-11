@@ -1,6 +1,10 @@
 {
   "expectedMarker": ".sasso-gate-corpus",
   "files": {
+    "each_map.scss": {
+      "bytes": 2036,
+      "sha256": "37ee6e34c0a29908"
+    },
     "extend_heavy.scss": {
       "bytes": 10699,
       "sha256": "6d48fc9bad513ca4"
@@ -133,6 +137,22 @@
       "bytes": 650,
       "sha256": "8f7ba6096bd5a5b1"
     },
+    "forwarded_functions/_api.scss": {
+      "bytes": 167,
+      "sha256": "e2a7649068a1b7ff"
+    },
+    "forwarded_functions/_units.scss": {
+      "bytes": 378,
+      "sha256": "fa109333a9488faf"
+    },
+    "forwarded_functions/entry.scss": {
+      "bytes": 391,
+      "sha256": "441e0c2e68b3f042"
+    },
+    "large_map_literal.scss": {
+      "bytes": 41103,
+      "sha256": "9da6c1233ea1670f"
+    },
     "legacy_deprecations.scss": {
       "bytes": 758,
       "sha256": "59840c35d807da91"
@@ -200,6 +220,10 @@
     "star_forward/entry.scss": {
       "bytes": 16484,
       "sha256": "06e19bab9ee462c9"
+    },
+    "star_forward/extensions.scss": {
+      "bytes": 1618,
+      "sha256": "fdf6fb7b0abd64e4"
     },
     "use_graph/_mixins.scss": {
       "bytes": 559,
@@ -379,5 +403,5 @@
     }
   },
   "generator": "bench/scripts/gen_gate_corpora.py",
-  "generatorVersion": 6
+  "generatorVersion": 9
 }

@@ -27,8 +27,8 @@ impl<'a> Evaluator<'a> {
         // value that was actually read.
         if !is_private_member(name) {
             for m in self.star_user_modules.iter() {
-                if m.vars.borrow().contains_key(name) {
-                    return m.var_spans.borrow().get(name).copied();
+                if m.local_var(&m.vars.borrow(), name).is_some() {
+                    return m.var_span(name);
                 }
             }
         }
@@ -64,12 +64,7 @@ impl<'a> Evaluator<'a> {
     /// `@forward` to the module that actually defines it (dart
     /// `_getVariableNodeFromGlobalModule` / `Module.variableNodes`).
     fn module_var_span(&self, ns: &str, name: &str) -> Option<VarSpan> {
-        let module = self.used_user_modules.get(ns)?;
-        let (target, orig) = module
-            .var_origin(name)
-            .unwrap_or_else(|| (Rc::clone(module), name.to_string()));
-        let sp = target.var_spans.borrow().get(&orig).copied();
-        sp
+        self.used_user_modules.get(ns)?.var_span(name)
     }
 
     /// Turn a 1-based source position in the CURRENT file into a [`VarSpan`]
@@ -306,36 +301,25 @@ impl<'a> Evaluator<'a> {
     /// not semi-global, a new local is created instead so a nested rule cannot
     /// silently rewrite a global.
     pub(super) fn assign(&mut self, name: &str, val: Value, span: VarSpan) {
-        if self.scopes.len() == 1 {
-            if let Some(g) = self.scopes.first_mut() {
-                g.borrow_mut().insert(name.to_string(), val);
-            }
-            if let Some(g) = self.var_spans.first_mut() {
-                g.borrow_mut().insert(name.to_string(), span);
-            }
-            return;
-        }
-        // Innermost scope index holding the variable (None if undeclared).
-        let mut index = None;
-        for (i, scope) in self.scopes.iter().enumerate().rev() {
-            if scope.borrow().contains_key(name) {
-                index = Some(i);
-                break;
+        if self.scopes.len() > 1 {
+            // A non-semi-global block shadows globals. Every other existing
+            // binding can be updated in place, including one in an outer block.
+            let skip_global = usize::from(!self.scope_semi_global.last().copied().unwrap_or(false));
+            for (i, scope) in self.scopes.iter().enumerate().skip(skip_global).rev() {
+                if let Some(slot) = scope.borrow_mut().get_mut(name) {
+                    *slot = val;
+                    if let Some(frame) = self.var_spans.get(i) {
+                        rebind(&mut frame.borrow_mut(), name, span);
+                    }
+                    return;
+                }
             }
         }
-        let in_semi_global = self.scope_semi_global.last().copied().unwrap_or(false);
-        let target = match index {
-            Some(0) if !in_semi_global => self.scopes.len() - 1,
-            Some(i) => i,
-            None => self.scopes.len() - 1,
-        };
-        if let Some(scope) = self.scopes.get_mut(target) {
-            scope.borrow_mut().insert(name.to_string(), val);
+        if let Some(scope) = self.scopes.last() {
+            scope.borrow_mut().insert(name.to_owned(), val);
         }
-        // The span frame is the same index in the parallel chain (dart writes
-        // `_variables[index]` and `_variableNodes[index]` together).
-        if let Some(frame) = self.var_spans.get_mut(target) {
-            frame.borrow_mut().insert(name.to_string(), span);
+        if let Some(frame) = self.var_spans.last() {
+            frame.borrow_mut().insert(name.to_owned(), span);
         }
     }
 
@@ -344,23 +328,6 @@ impl<'a> Evaluator<'a> {
         // `@use`d module bound to `ns`.
         if let Some(ns) = &v.namespace {
             return self.assign_module_var(ns, v);
-        }
-        // A top-level `!default` declaration whose name is exposed by more than
-        // one `@use … as *` module can't resolve which global it shadows.
-        if v.is_default
-            && self.scopes.len() == 1
-            && self.lookup(&v.name).is_none()
-            && !is_private_member(&v.name)
-            && self
-                .star_user_modules
-                .iter()
-                .filter(|m| m.var(&v.name).is_some())
-                .count()
-                > 1
-        {
-            return Err(Error::unpositioned(
-                "This variable is available from multiple global modules.",
-            ));
         }
         // A top-level `!default` variable in a module being evaluated with
         // configuration: the supplied value overrides the default (unless the
@@ -375,9 +342,6 @@ impl<'a> Evaluator<'a> {
                 // a `@forward ... with ($x !default)` only applies if the module
                 // hasn't already defined the variable.
                 if !(matches!(cfg_val, Value::Null) || cfg_is_default && already_set) {
-                    if let Some(g) = self.scopes.first_mut() {
-                        g.borrow_mut().insert(v.name.clone(), cfg_val);
-                    }
                     // dart blames `override.assignmentNode` here — the span of
                     // the value inside the `@use … with (...)` clause, which
                     // lives in the CONFIGURING file (evaluate.dart:2679). sasso
@@ -385,10 +349,7 @@ impl<'a> Evaluator<'a> {
                     // boundary, so record "unknown" rather than the `!default`
                     // text we are overriding: an unknown span emits no mapping
                     // segment, whereas a wrong one would emit a wrong segment.
-                    if let Some(g) = self.var_spans.first_mut() {
-                        g.borrow_mut().insert(v.name.clone(), VarSpan::default());
-                    }
-                    return Ok(());
+                    return self.set_declared_variable(v, cfg_val, VarSpan::default());
                 }
             }
         }
@@ -403,17 +364,13 @@ impl<'a> Evaluator<'a> {
                 if !matches!(existing, Value::Null) {
                     return Ok(());
                 }
-            }
-            // Same guard for a name owned by exactly one `@use … as *` module.
-            if (self.scopes.len() == 1 || v.is_global) && !is_private_member(&v.name) {
-                if let Some(g) = self.scopes.first() {
-                    if !g.borrow().contains_key(&v.name) {
-                        let mut targets = self.star_user_modules.iter().filter_map(|m| m.var(&v.name));
-                        if let Some(existing) = targets.next() {
-                            if targets.next().is_none() && !matches!(existing, Value::Null) {
-                                return Ok(());
-                            }
-                        }
+            } else {
+                if let Some(variable) = self
+                    .star_variable(&v.name, v.span.0)
+                    .map_err(|e| e.with_length(v.span.1))?
+                {
+                    if !matches!(variable.value(&v.name, v.span.0)?, Value::Null) {
+                        return Ok(());
                     }
                 }
             }
@@ -426,27 +383,26 @@ impl<'a> Evaluator<'a> {
         // evaluated so `$x: $x` still sees the outgoing binding, matching dart's
         // evaluation order.
         let span = self.expression_node(&v.value, v.value_pos);
-        // A top-level (or nested `!global`) assignment to a name not in the
-        // global scope but exposed by exactly one `@use … as *` module updates
-        // that module's variable (so the module's own functions/mixins observe
-        // the change).
-        if (self.scopes.len() == 1 || v.is_global) && !is_private_member(&v.name) {
-            if let Some(g) = self.scopes.first() {
-                if !g.borrow().contains_key(&v.name) {
-                    let targets: Vec<Rc<Module>> = self
-                        .star_user_modules
-                        .iter()
-                        .filter(|m| m.var(&v.name).is_some())
-                        .cloned()
-                        .collect();
-                    if targets.len() == 1 {
-                        targets[0].vars.borrow_mut().insert(v.name.clone(), val);
-                        if self.options.source_map {
-                            targets[0].var_spans.borrow_mut().insert(v.name.clone(), span);
-                        }
-                        return Ok(());
-                    }
-                }
+        self.set_declared_variable(v, val, span)
+    }
+
+    /// Store an evaluated declaration or a configured default. Both resolve
+    /// the same global writing module when an `as *` variable is visible.
+    fn set_declared_variable(&mut self, v: &VarDecl, val: Value, span: VarSpan) -> Result<(), Error> {
+        // An ordinary global assignment resolves its target after the RHS.
+        // A local block creates its own binding and can shadow a starred member.
+        if (!self.star_user_modules.is_empty() || !self.star_modules.is_empty())
+            && (self.scopes.len() == 1 || v.is_global)
+            && !self.scopes[0].borrow().contains_key(&v.name)
+        {
+            if let Some(variable) = self
+                .star_variable(&v.name, v.span.0)
+                .map_err(|e| e.with_length(v.span.1))?
+            {
+                let super::meta::StarVariable::User(module) = variable else {
+                    return Err(Error::at("Cannot modify built-in variable.", v.span.0).with_length(v.span.1));
+                };
+                return self.set_public_variable(module, v, val, span);
             }
         }
         if v.is_global {
@@ -471,39 +427,65 @@ impl<'a> Evaluator<'a> {
                 "Private members can't be accessed from outside their modules.",
             ));
         }
-        let module = match self.used_user_modules.get(ns).cloned() {
-            Some(m) => m,
-            None => {
-                if self.used_modules.contains_key(ns) {
-                    return Err(Error::unpositioned("Cannot modify built-in variable."));
+        let error = |message: &str| Error::at(message, v.span.0).with_length(v.span.1);
+        let missing_namespace = || error(&format!("There is no module with the namespace \"{ns}\"."));
+        let module = self.used_user_modules.get(ns).cloned();
+        let builtin = self.used_modules.get(ns).copied();
+        // A guarded declaration reads the public view first. A shadow can be
+        // null even though the forwarded variable that receives writes is not.
+        // Direct and re-exported built-in variables are always non-null.
+        if v.is_default {
+            let skip = if let Some(module) = &module {
+                match module.var(&v.name) {
+                    Some(value) => !matches!(value, Value::Null),
+                    None => super::meta::resolve_forwarded_builtin_var(module, &v.name).is_some(),
                 }
-                return Err(Error::unpositioned(format!(
-                    "There is no module with namespace \"{ns}\"."
-                )));
+            } else if let Some(owner) = builtin {
+                crate::builtins::module_variable_names(owner).contains(&v.name.as_str())
+            } else {
+                return Err(missing_namespace());
+            };
+            if skip {
+                return Ok(());
             }
-        };
-        // A forwarded variable writes through to its defining module (under
-        // its ORIGINAL name), so the module's own functions see the new value.
-        let (target, name) = match module.var_write_origin(&v.name) {
-            Some((m, o)) => (m, o),
-            None => (Rc::clone(&module), v.name.clone()),
-        };
-        // One lookup feeds both the existence check and the `!default` guard
-        // (`Module::var` clones the value, so don't call it twice).
-        let existing = target.var(&name);
-        if existing.is_none() {
-            return Err(Error::unpositioned("Undefined variable."));
         }
-        // Short-circuit a `!default` no-op before evaluating the RHS, so an
-        // unused guarded expression can't raise an error (matches dart-sass).
-        if v.is_default && existing.is_some_and(|x| !matches!(x, Value::Null)) {
-            return Ok(());
-        }
+        // Dart Sass 1.104.1 evaluates the RHS before reporting a missing or
+        // immutable assignment target. Keep errors from the RHS at its span.
         let val = self.eval_expr(&v.value)?.without_slash();
+        let Some(module) = module else {
+            let Some(owner) = builtin else {
+                return Err(missing_namespace());
+            };
+            return Err(
+                if crate::builtins::module_variable_names(owner).contains(&v.name.as_str()) {
+                    error("Cannot modify built-in variable.")
+                } else {
+                    error("Undefined variable.")
+                },
+            );
+        };
         let span = self.expression_node(&v.value, v.value_pos);
-        target.vars.borrow_mut().insert(name.clone(), val);
+        self.set_public_variable(&module, v, val, span)
+    }
+
+    fn set_public_variable(
+        &self,
+        module: &Module,
+        v: &VarDecl,
+        val: Value,
+        span: VarSpan,
+    ) -> Result<(), Error> {
+        let error = |message| Error::at(message, v.span.0).with_length(v.span.1);
+        let (target, name) = module.variable_write_target(&v.name);
+        if super::meta::resolve_forwarded_builtin_var(target, name).is_some() {
+            return Err(error("Cannot modify built-in variable."));
+        }
+        if target.local_var(&target.vars.borrow(), name).is_none() {
+            return Err(error("Undefined variable."));
+        }
+        rebind(&mut target.vars.borrow_mut(), name, val);
         if self.options.source_map {
-            target.var_spans.borrow_mut().insert(name, span);
+            rebind(&mut target.var_spans.borrow_mut(), name, span);
         }
         Ok(())
     }

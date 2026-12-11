@@ -208,30 +208,8 @@ impl<'a> Evaluator<'a> {
                 // `without_slash` consumes it, so a second clone is wasted.
                 Some(v) => Ok(v.without_slash()),
                 None => {
-                    // A user module variable exposed unprefixed via `@use … as *`.
-                    let star_hits: Vec<Value> = if is_private_member(name) {
-                        Vec::new()
-                    } else {
-                        self.star_user_modules
-                            .iter()
-                            .filter_map(|m| m.var(name))
-                            .collect()
-                    };
-                    // A built-in module variable exposed unprefixed the same
-                    // way (`$pi` from `sass:math`, directly or through a user
-                    // module that forwards it) competes for the same bare name.
-                    let builtin_hits = self.star_builtin_hits(name, MemberKind::Variable);
-                    if star_hits.len() + builtin_hits.len() > 1 {
-                        return Err(Error::at(
-                            "This variable is available from multiple global modules.",
-                            *pos,
-                        ));
-                    }
-                    if let Some(v) = star_hits.into_iter().next() {
-                        return Ok(v.without_slash());
-                    }
-                    if let Some((owner, bare)) = builtin_hits.into_iter().next() {
-                        return crate::builtins::module_var(&owner, &bare, *pos);
+                    if let Some(variable) = self.star_variable(name, *pos)? {
+                        return Ok(variable.value(name, *pos)?.without_slash());
                     }
                     // The caret covers `$name` (the `$` plus the identifier).
                     Err(Error::at("Undefined variable.", *pos).with_length(1 + name.len()))
@@ -301,19 +279,29 @@ impl<'a> Evaluator<'a> {
                 }))
             }
             Expr::Map(entries) => {
-                let mut map = Map {
-                    entries: std::rc::Rc::new(Vec::new()),
-                };
+                // Keep small literals on the linear path. On the 2026-12-10
+                // design-token benchmark, indexing string keys already paid
+                // off at 32 entries. Sass string equality compares only text,
+                // including across quoted and unquoted spellings. Other keys
+                // can have fuzzy or cross-type equality and need `sass_eq`.
+                const STRING_INDEX_THRESHOLD: usize = 32;
+                let mut resolved: Vec<(Value, Value)> = Vec::with_capacity(entries.len());
+                let mut string_keys = crate::fxhash::FxHashSet::default();
                 for (k, v) in entries {
                     let key = self.eval_expr(k)?.without_slash();
                     let val = self.eval_expr(v)?;
-                    // A duplicate literal key is an error in dart-sass.
-                    if map.get(&key).is_some() {
+                    let duplicate = match &key {
+                        Value::Str(s) if entries.len() >= STRING_INDEX_THRESHOLD => {
+                            !string_keys.insert(Rc::clone(&s.text))
+                        }
+                        _ => resolved.iter().any(|(existing, _)| existing.sass_eq(&key)),
+                    };
+                    if duplicate {
                         return Err(Error::unpositioned("Duplicate key."));
                     }
-                    map.insert(key, val);
+                    resolved.push((key, val));
                 }
-                Ok(Value::Map(map))
+                Ok(Value::Map(Map::new(resolved)))
             }
             Expr::Unary { op, operand } => {
                 let v = self.eval_expr(operand)?.without_slash();
@@ -574,23 +562,22 @@ impl<'a> Evaluator<'a> {
                 // name, so ONE ambiguity check covers them, and it runs before
                 // the arguments are evaluated: a call that resolves to nothing
                 // must not warn about what is inside it.
-                let star_user: Vec<(Rc<Module>, Rc<UserCallable>)> = if facts.private {
-                    Vec::new()
-                } else {
-                    self.star_user_modules
-                        .iter()
-                        .filter_map(|m| m.function(name).map(|f| (Rc::clone(m), f)))
-                        .collect()
-                };
+                let mut functions = self
+                    .star_user_modules
+                    .iter()
+                    .filter_map(|module| module.function(name));
+                let function = if facts.private { None } else { functions.next() };
                 let star_builtin = self.star_builtin_hits(canonical, MemberKind::Function);
-                if star_user.len() + star_builtin.len() > 1 {
+                if (function.is_some() && functions.next().is_some())
+                    || usize::from(function.is_some()) + star_builtin.len() > 1
+                {
                     return Err(Error::at(
                         "This function is available from multiple global modules.".to_string(),
                         *pos,
                     ));
                 }
-                if let Some((m, f)) = star_user.into_iter().next() {
-                    return self.call_user_module_function(&m, &f, args, Some((*pos, *length)));
+                if let Some(f) = function {
+                    return self.call_function(&f, args, Some((*pos, *length)));
                 }
                 let via_star = star_builtin.into_iter().next();
                 // A bare `calc()` reaches here as a plain call (the parser only

@@ -625,8 +625,9 @@ pub(crate) fn reset() {
     });
 }
 
-/// Suspend arena allocation (requests go to System) around a caller callback
-/// whose allocations may outlive the arena — an `Importer`, a `WarnHandler`.
+/// Suspend arena allocation (requests go to System) around an embedder callback
+/// whose allocations may outlive the arena, or while growing a temporary table
+/// whose old backing allocation can be freed during the compile.
 /// The scope depth is left untouched: if the callback itself runs a `compile`,
 /// that nested scope sees a live outer scope, so on return it neither resets
 /// the arena nor frees its caller's state. Returns a guard; the pause lifts
