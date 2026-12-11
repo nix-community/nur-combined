@@ -1,0 +1,1179 @@
+diff --git a/cmake/LinuxHost.cmake b/cmake/LinuxHost.cmake
+index d405776..f239e95 100644
+--- a/cmake/LinuxHost.cmake
++++ b/cmake/LinuxHost.cmake
+@@ -10,12 +10,11 @@
+ # The Windows build never reads this file: the root CMakeLists.txt includes it only when WIN32 is false and then
+ # returns, so the qualified Windows recipe is unchanged.
+
+-if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8
+-   OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+-    message(FATAL_ERROR "The host-only build outside Windows targets Linux x86-64")
++if(NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
++    message(FATAL_ERROR "The host-only build outside Windows targets 64-bit Linux or macOS")
+ endif()
+-if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|GNU)$")
+-    message(FATAL_ERROR "The Linux host build needs Clang or GCC (found ${CMAKE_CXX_COMPILER_ID})")
++if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(AppleClang|Clang|GNU)$")
++    message(FATAL_ERROR "The host build needs Clang or GCC (found ${CMAKE_CXX_COMPILER_ID})")
+ endif()
+
+ set(CMAKE_CXX_STANDARD 20)
+@@ -25,16 +24,21 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+
+ # Same code-generation switches as the Windows tree (root CMakeLists.txt): SSE4.1 is the CPU floor; AVX2 and FMA
+-# contraction stay A/B options.
++# contraction stay A/B options on x86-64. macOS ARM keeps the fixed FP contract
++# setting and has no x86 ISA switches to apply.
++set(GT4_HOST_IS_X86_64 OFF)
++if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
++    set(GT4_HOST_IS_X86_64 ON)
++endif()
+ option(GT4_FP_CONTRACT_OFF "Build with -ffp-contract=off (control: no fused multiply-add)" OFF)
+ option(GT4_X86_64_V3 "Build for x86-64-v3 (AVX2, FMA); implies GT4_FP_CONTRACT_OFF" OFF)
+ option(GT4_SSE41 "Build for SSE4.1 (the launcher's CPU floor)" ON)
+-if(GT4_FP_CONTRACT_OFF OR GT4_X86_64_V3)
++if(GT4_FP_CONTRACT_OFF OR GT4_X86_64_V3 OR NOT GT4_HOST_IS_X86_64)
+     add_compile_options(-ffp-contract=off)
+ endif()
+-if(GT4_X86_64_V3)
++if(GT4_HOST_IS_X86_64 AND GT4_X86_64_V3)
+     add_compile_options(-march=x86-64-v3)
+-elseif(GT4_SSE41)
++elseif(GT4_HOST_IS_X86_64 AND GT4_SSE41)
+     add_compile_options(-msse4.1)
+ endif()
+
+@@ -270,7 +274,7 @@ gt4_host_fixture(cursor_autohide_fixture cursor_autohide_fixture.cpp)
+ target_link_libraries(cursor_autohide_fixture PRIVATE gt4_quickfix)
+ add_test(NAME native_cursor_autohide COMMAND $<TARGET_FILE:cursor_autohide_fixture>)
+
+-# TASK-074 L2: the controls table and its keyboard scancodes (pure), used by the Linux window host.
++# TASK-074 L2: the controls table and its keyboard scancodes (pure), used by the SDL window host.
+ gt4_host_library(gt4_controls controls.cpp keyboard_scancodes.cpp)
+ find_package(SDL3 CONFIG QUIET)
+ if(SDL3_FOUND)
+@@ -385,16 +389,33 @@ endif()
+ if(GT4_LINUX_PRODUCER)
+     # The library must be the one ee_producer.py record-library verified and recorded, byte for byte.
+     set(gt4_linux_library "${GT4_LINUX_PRODUCER}/game-build/libps2game.a")
+-    if(NOT EXISTS "${GT4_LINUX_PRODUCER}/linux-library.json" OR NOT EXISTS "${gt4_linux_library}")
+-        message(FATAL_ERROR "GT4_LINUX_PRODUCER has no recorded Linux library; run ee_producer.py record-library")
++    if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
++        # Apple ld has no RESCAN link-group feature; repeat the circular static libraries explicitly.
++        set(gt4_linux_library_group ${gt4_linux_library} gt4_patch_hooks gt4_ps2runtime_vulkan
++            ${gt4_linux_library} gt4_patch_hooks gt4_ps2runtime_vulkan)
++        set(gt4_headless_library_group ${gt4_linux_library} gt4_ps2runtime_headless
++            ${gt4_linux_library} gt4_ps2runtime_headless)
++    else()
++        set(gt4_linux_library_group "$<LINK_GROUP:RESCAN,${gt4_linux_library},gt4_patch_hooks,gt4_ps2runtime_vulkan>")
++        set(gt4_headless_library_group "$<LINK_GROUP:RESCAN,${gt4_linux_library},gt4_ps2runtime_headless>")
++    endif()
++    if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
++        set(gt4_candidate_receipt "${GT4_LINUX_PRODUCER}/darwin-library.json")
++        set(gt4_candidate_host "Darwin")
++    else()
++        set(gt4_candidate_receipt "${GT4_LINUX_PRODUCER}/linux-library.json")
++        set(gt4_candidate_host "Linux")
++    endif()
++    if(NOT EXISTS "${gt4_candidate_receipt}" OR NOT EXISTS "${gt4_linux_library}")
++        message(FATAL_ERROR "GT4_LINUX_PRODUCER has no recorded ${gt4_candidate_host} library; run ee_producer.py record-library")
+     endif()
+-    file(READ "${GT4_LINUX_PRODUCER}/linux-library.json" gt4_linux_receipt)
++    file(READ "${gt4_candidate_receipt}" gt4_linux_receipt)
+     string(JSON gt4_linux_expected GET "${gt4_linux_receipt}" library sha256)
+     file(SHA256 "${gt4_linux_library}" gt4_linux_actual)
+     if(NOT gt4_linux_actual STREQUAL gt4_linux_expected)
+-        message(FATAL_ERROR "libps2game.a differs from its linux-library.json record")
++        message(FATAL_ERROR "libps2game.a differs from its candidate library record")
+     endif()
+-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_LINUX_PRODUCER}/linux-library.json"
++    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${gt4_candidate_receipt}"
+         "${gt4_linux_library}")
+
+     # gs/gs.cpp holds the GS model; without PS2_GPU it draws with the donor's CPU rasterizer.
+@@ -405,8 +426,7 @@ if(GT4_LINUX_PRODUCER)
+
+     add_executable(gt4_headless_smoke "${GT4_DONOR}/host/main.cpp")
+     # The game library and the runtime call each other (dispatch tables and runtime services): link them as a group.
+-    target_link_libraries(gt4_headless_smoke PRIVATE
+-        "$<LINK_GROUP:RESCAN,${gt4_linux_library},gt4_ps2runtime_headless>")
++    target_link_libraries(gt4_headless_smoke PRIVATE ${gt4_headless_library_group})
+ endif()
+
+ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
+@@ -444,6 +464,9 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
+     endif()
+
+     gt4_host_library(gt4_install_paths install_paths.cpp)
++    if(TARGET gt4_wheel)
++        target_link_libraries(gt4_wheel PUBLIC gt4_install_paths)
++    endif()
+
+     # TASK-074 L2 performance: the release profile's VU path. GT4_LINUX_RUNTIME_CAPSULE is a capsule from
+     # scripts/prepare_perf_runtime.py --mtvu (the VU1 worker thread, with the VU0/VU1 AOT registries); its seven sources
+@@ -503,7 +526,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
+         if(gt4_capsule_profile MATCHES "^slice(191-gs-stream|262-frame-cost|276-spec2-iop)-runtime$")
+             set(gt4_capsule_gs_stream ON)
+         endif()
+-        if(gt4_capsule_gs_stream AND NOT GT4_LINUX_HW_GS)
++        if(gt4_capsule_gs_stream AND NOT GT4_LINUX_HW_GS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+             message(FATAL_ERROR "The --gs-stream capsule feeds CoreGS: configure with -DGT4_LINUX_HW_GS=ON")
+         endif()
+         foreach(source IN LISTS gt4_capsule_sources)
+@@ -837,22 +860,31 @@ sys.exit(0 if digest == pin else 1)
+             # TASK-074 CoreGS: the GS stream seam with GT4_RENDERER=hw taken in process by CoreGS (native/hw_gs). The
+             # GS process transport compiles but refuses on Linux (gs_stream_ipc.cpp); the port must come from
+             # prepare_external_vulkan.py --gs-stream-hooks --linux-surfaces.
+-            file(STRINGS "${GT4_LINUX_PORT_DIR}/gs.cpp" gt4_port_stream_hook REGEX "attach_linux_window")
++            if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
++                file(STRINGS "${GT4_LINUX_PORT_DIR}/gs.cpp" gt4_port_stream_hook REGEX "kind == 4.*attach_window")
++                set(gt4_stream_surface_flag "--darwin-surfaces")
++            else()
++                file(STRINGS "${GT4_LINUX_PORT_DIR}/gs.cpp" gt4_port_stream_hook REGEX "attach_linux_window")
++                set(gt4_stream_surface_flag "--linux-surfaces")
++            endif()
+             if(NOT gt4_port_stream_hook)
+-                message(FATAL_ERROR "The --gs-stream capsule needs a port derived with --gs-stream-hooks --linux-surfaces")
++                message(FATAL_ERROR "The --gs-stream capsule needs a port derived with --gs-stream-hooks ${gt4_stream_surface_flag}")
+             endif()
+             gt4_host_library(gt4_gs_stream gs_stream/gs_stream_ipc.cpp gs_stream/gs_stream_file.cpp
+                 gs_stream/gs_readback_probe.cpp)
+             target_include_directories(gt4_gs_stream PUBLIC "${GT4_NATIVE}/gs_stream")
+-            add_library(gt4_hw_stream_sink STATIC "${GT4_HW}/hw_gs_stream_sink.cpp" "${GT4_HW}/hw_gs_prepare.cpp"
+-                "${GT4_HW}/hw_cpu_sampler_linux.cpp")
+-            target_include_directories(gt4_hw_stream_sink PRIVATE "${GT4_NATIVE}")
+-            target_link_libraries(gt4_hw_stream_sink PUBLIC gt4_hw_backend gt4_quickfix)
+-            gt4_hw_compile(gt4_hw_stream_sink)
+             gt4_host_library(gt4_gs_stream_client gs_stream/gs_stream_client.cpp)
+-            target_link_libraries(gt4_gs_stream_client PUBLIC gt4_gs_stream gt4_perf_probe gt4_install_paths gt4_quickfix
+-                gt4_hw_stream_sink)
+-            target_compile_definitions(gt4_gs_stream_client PRIVATE GT4_GS_STREAM_HW INTERFACE GT4_GS_STREAM_CLIENT)
++            target_link_libraries(gt4_gs_stream_client PUBLIC gt4_gs_stream gt4_perf_probe gt4_install_paths gt4_quickfix)
++            if(GT4_LINUX_HW_GS)
++                add_library(gt4_hw_stream_sink STATIC "${GT4_HW}/hw_gs_stream_sink.cpp" "${GT4_HW}/hw_gs_prepare.cpp"
++                    "${GT4_HW}/hw_cpu_sampler_linux.cpp")
++                target_include_directories(gt4_hw_stream_sink PRIVATE "${GT4_NATIVE}")
++                target_link_libraries(gt4_hw_stream_sink PUBLIC gt4_hw_backend gt4_quickfix)
++                gt4_hw_compile(gt4_hw_stream_sink)
++                target_link_libraries(gt4_gs_stream_client PUBLIC gt4_hw_stream_sink)
++                target_compile_definitions(gt4_gs_stream_client PRIVATE GT4_GS_STREAM_HW)
++            endif()
++            target_compile_definitions(gt4_gs_stream_client INTERFACE GT4_GS_STREAM_CLIENT)
+             target_link_libraries(gt4_ps2runtime_vulkan PUBLIC gt4_gs_stream_client)
+         endif()
+
+@@ -896,6 +928,9 @@ sys.exit(0 if digest == pin else 1)
+     target_compile_definitions(gt4_ps2runtime_vulkan PUBLIC PS2_GPU GT4_VULKAN_SHADER_DIR="${GT4_LINUX_SHADER_DIR}")
+     target_link_libraries(gt4_ps2runtime_vulkan PUBLIC gt4_pacing gt4_quickfix gt4_install_paths gt4_vulkan_extensions
+         gt4_usb gt4_perf_probe Threads::Threads ${CMAKE_DL_LIBS})
++    if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
++        target_link_libraries(gt4_ps2runtime_vulkan PUBLIC SDL3::SDL3)
++    endif()
+
+     add_executable(vulkan_fixture "${GT4_NATIVE}/fixture.cpp")
+     target_link_libraries(vulkan_fixture PRIVATE gt4_ps2runtime_vulkan)
+@@ -918,7 +953,11 @@ sys.exit(0 if digest == pin else 1)
+     if(gt4_linux_library)
+         # TASK-074 L2: the game in an SDL3 window (native/linux/sdl_window.cpp). It needs a port derived with
+         # scripts/prepare_external_vulkan.py --linux-surfaces, whose attach_surface takes X11 and Wayland handles.
+-        file(STRINGS "${GT4_LINUX_PORT_DIR}/gpu.cpp" gt4_linux_surface_attach REGEX "g_vulkan\\.attach_x11")
++        if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
++            file(STRINGS "${GT4_LINUX_PORT_DIR}/gpu.cpp" gt4_linux_surface_attach REGEX "g_vulkan\\.attach_sdl_window")
++        else()
++            file(STRINGS "${GT4_LINUX_PORT_DIR}/gpu.cpp" gt4_linux_surface_attach REGEX "g_vulkan\\.attach_x11")
++        endif()
+         if(NOT SDL3_FOUND)
+             message(STATUS "gt4_linux_window not built: SDL3 (CMake package) not found")
+         elseif(NOT gt4_linux_surface_attach)
+@@ -949,14 +988,13 @@ sys.exit(0 if digest == pin else 1)
+                 COMPILE_OPTIONS "-include;${GT4_NATIVE}/host_compat.hpp")
+             target_compile_options(gt4_linux_window PRIVATE ${GT4_WARNINGS})
+             target_link_libraries(gt4_linux_window PRIVATE gt4_controls gt4_pad_mapping gt4_wheel gt4_linux_standalone SDL3::SDL3
+-                "$<LINK_GROUP:RESCAN,${gt4_linux_library},gt4_patch_hooks,gt4_ps2runtime_vulkan>")
++                ${gt4_linux_library_group})
+         endif()
+
+         # The port's main.cpp is the donor host with PS2_GS=gpu forced (no silent CPU raster fallback); its
+         # _putenv_s call comes from native/host_compat.hpp.
+         add_executable(gt4_vulkan_headless_smoke "${GT4_LINUX_PORT_DIR}/main.cpp")
+         target_compile_options(gt4_vulkan_headless_smoke PRIVATE -include "${GT4_NATIVE}/host_compat.hpp")
+-        target_link_libraries(gt4_vulkan_headless_smoke PRIVATE
+-            "$<LINK_GROUP:RESCAN,${gt4_linux_library},gt4_patch_hooks,gt4_ps2runtime_vulkan>")
++        target_link_libraries(gt4_vulkan_headless_smoke PRIVATE ${gt4_linux_library_group})
+     endif()
+ endif()
+diff --git a/native/cursor_autohide_fixture.cpp b/native/cursor_autohide_fixture.cpp
+index 1fa3ec0..2da0813 100644
+--- a/native/cursor_autohide_fixture.cpp
++++ b/native/cursor_autohide_fixture.cpp
+@@ -4,6 +4,7 @@
+
+ #include <cstdio>
+ #include <cstdlib>
++#include <initializer_list>
+ #include <stdexcept>
+
+ namespace {
+diff --git a/native/frame_clock.cpp b/native/frame_clock.cpp
+index e57d4e7..8d449ed 100644
+--- a/native/frame_clock.cpp
++++ b/native/frame_clock.cpp
+@@ -14,30 +14,61 @@
+ #else
+ #include <cerrno>
+ #include <time.h>
++#ifdef __APPLE__
++#include <mach/mach.h>
++#include <mach/mach_time.h>
++#include <pthread.h>
++#include <sys/resource.h>
++#endif
+ #endif
+
+ namespace {
+ // The final stretch is spun rather than slept: a timer wake-up can be late.
++#ifdef __APPLE__
++constexpr double spin_seconds = 0.005;
++#else
+ constexpr double spin_seconds = 0.0005;
++#endif
+ }
+
+ #ifndef _WIN32
+-FrameClock::FrameClock() : frequency_(1000000000u) {}
++FrameClock::FrameClock() {
++#ifdef __APPLE__
++  mach_timebase_info_data_t timebase{};
++  if (mach_timebase_info(&timebase) != KERN_SUCCESS || timebase.numer == 0)
++    throw std::runtime_error("mach_timebase_info unavailable");
++  frequency_ = 1000000000ull * timebase.denom / timebase.numer;
++  pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
++  setpriority(PRIO_DARWIN_THREAD, 0, 0);
++#else
++  frequency_ = 1000000000u;
++#endif
++}
+
+ FrameClock::~FrameClock() = default;
+
+ std::int64_t FrameClock::now() const {
++#ifdef __APPLE__
++  return static_cast<std::int64_t>(mach_absolute_time());
++#else
+   timespec time{};
+   clock_gettime(CLOCK_MONOTONIC, &time);
+   return static_cast<std::int64_t>(time.tv_sec) * 1000000000 + time.tv_nsec;
++#endif
+ }
+
+ void FrameClock::sleep_ticks(std::int64_t ticks) {
++#ifdef __APPLE__
++  // mach_wait_until sleeps against the same absolute clock as now(). POSIX
++  // nanosleep on macOS rounds to milliseconds, which misses the pacing target.
++  mach_wait_until(static_cast<std::uint64_t>(now() + ticks));
++#else
+   // An absolute deadline, so a signal that interrupts the sleep resumes toward the same instant.
+   const std::int64_t target = now() + ticks;
+   const timespec due{static_cast<time_t>(target / 1000000000), static_cast<long>(target % 1000000000)};
+   while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &due, nullptr) == EINTR) {
+   }
++#endif
+ }
+ #else
+ FrameClock::FrameClock() {
+diff --git a/native/frame_clock.hpp b/native/frame_clock.hpp
+index b472511..021770b 100644
+--- a/native/frame_clock.hpp
++++ b/native/frame_clock.hpp
+@@ -15,8 +15,8 @@
+ // high-resolution waitable timer (Windows 10 1803 and later) with a short
+ // spin for the final stretch. Falls back to Sleep under timeBeginPeriod(1)
+ // when the timer cannot be created.
+-// TASK-074 L2, Linux: CLOCK_MONOTONIC nanoseconds (frequency 1e9), released by an absolute clock_nanosleep with the
+-// same short spin for the final stretch. The high-resolution timer always exists there.
++// TASK-074 L2, POSIX: CLOCK_MONOTONIC nanoseconds on Linux, released by an absolute clock_nanosleep; Mach absolute
++// time on macOS, released by mach_wait_until. Both keep the same short spin for the final stretch.
+ class FrameClock {
+ public:
+   FrameClock();
+diff --git a/native/gs_stream/gs_stream_ipc.cpp b/native/gs_stream/gs_stream_ipc.cpp
+index 76287de..bbcb369 100644
+--- a/native/gs_stream/gs_stream_ipc.cpp
++++ b/native/gs_stream/gs_stream_ipc.cpp
+@@ -12,13 +12,16 @@
+ #include <unistd.h>
+ #endif
+
++#if defined(__i386__) || defined(__x86_64__) || defined(_M_IX86) || defined(_M_X64)
+ #include <immintrin.h>
++#endif
+
+ #include <algorithm>
+ #include <atomic>
+ #include <chrono>
+ #include <cstring>
+ #include <random>
++#include <thread>
+
+ namespace gs_stream::ipc {
+ namespace {
+@@ -29,8 +32,8 @@ constexpr DWORD kSleepSliceMs = 100;  // a sleeping side re-checks the fatal fla
+ const wchar_t *const kEventSuffix[4] = {L"-data", L"-space", L"-response", L"-event"};
+ #endif
+
+-std::uint64_t load(const std::uint64_t &value, std::memory_order order = std::memory_order_seq_cst) {
+-  return std::atomic_ref<const std::uint64_t>(value).load(order);
++std::uint64_t load(std::uint64_t &value, std::memory_order order = std::memory_order_seq_cst) {
++  return std::atomic_ref<std::uint64_t>(value).load(order);
+ }
+ void store(std::uint64_t &value, std::uint64_t next, std::memory_order order = std::memory_order_seq_cst) {
+   std::atomic_ref<std::uint64_t>(value).store(next, order);
+@@ -353,7 +356,13 @@ void Session::wait_until(Ready ready, std::uint32_t *waiter, Wake which, std::ui
+       account();
+       return;
+     }
++#if defined(__i386__) || defined(__x86_64__) || defined(_M_IX86) || defined(_M_X64)
+     _mm_pause();
++#elif defined(__aarch64__) || defined(__arm64__)
++    __asm__ __volatile__("yield" ::: "memory");
++#else
++    std::this_thread::yield();
++#endif
+   }
+   const HANDLE handles[2] = {events_[static_cast<int>(which)], peer_};
+   const DWORD count = peer_ ? 2u : 1u;
+diff --git a/native/install_paths.cpp b/native/install_paths.cpp
+index 2439dd2..0893f1c 100644
+--- a/native/install_paths.cpp
++++ b/native/install_paths.cpp
+@@ -2,9 +2,13 @@
+
+ #ifdef _WIN32
+ #include <windows.h>
++#elif defined(__APPLE__)
++#include <mach-o/dyld.h>
+ #endif
+
+ #include <cstdio>
++#include <cstdint>
++#include <cstring>
+ #include <cstdlib>
+ #include <iterator>
+ #include <string>
+@@ -22,17 +26,24 @@ std::string narrow(const std::filesystem::path &path) { return path.string(); }
+ } // namespace
+
+ std::filesystem::path executable_directory() {
+-#ifndef _WIN32
+-  // TASK-074 L1: Linux reports the running executable through /proc/self/exe.
+-  std::error_code error;
+-  const std::filesystem::path executable = std::filesystem::read_symlink("/proc/self/exe", error);
+-  if (error || executable.empty()) return {};
+-  return executable.parent_path();
+-#else
++#if defined(_WIN32)
+   wchar_t path[32768];
+   const DWORD length = GetModuleFileNameW(nullptr, path, static_cast<DWORD>(std::size(path)));
+   if (length == 0 || length >= std::size(path)) return {};
+   return std::filesystem::path(path).parent_path();
++#elif defined(__APPLE__)
++  std::uint32_t size = 0;
++  _NSGetExecutablePath(nullptr, &size);
++  if (size == 0) return {};
++  std::string path(size, '\0');
++  if (_NSGetExecutablePath(path.data(), &size) != 0) return {};
++  path.resize(std::char_traits<char>::length(path.c_str()));
++  return std::filesystem::path(path).parent_path();
++#else
++  std::error_code error;
++  const std::filesystem::path executable = std::filesystem::read_symlink("/proc/self/exe", error);
++  if (error || executable.empty()) return {};
++  return executable.parent_path();
+ #endif
+ }
+
+diff --git a/native/linux/linux_main.cpp b/native/linux/linux_main.cpp
+index 136b4b0..36a8d93 100644
+--- a/native/linux/linux_main.cpp
++++ b/native/linux/linux_main.cpp
+@@ -13,6 +13,7 @@
+ #endif
+ #include "fov_adjust.hpp"
+ #include "frame_skip.hpp"
++#include "install_paths.hpp"
+ #include "linux/linux_standalone.hpp"
+ #include "trigger_range.hpp"
+ #include "window.hpp"
+@@ -83,8 +84,7 @@ int prepare_direct_start(int argc, char **argv, std::vector<std::string> &argume
+   std::vector<std::string> user(argv + 1, argv + argc);
+   const bool window = std::find(user.begin(), user.end(), "--no-window") == user.end();
+   std::error_code error;
+-  const std::filesystem::path executable = std::filesystem::read_symlink("/proc/self/exe", error);
+-  const auto folders = start::find_folders(executable.parent_path(), access);
++  const auto folders = start::find_folders(gt4::install::executable_directory(), access);
+   if (!folders)
+     return refuse_start("Neither HOME nor XDG_CONFIG_HOME is set: the game cannot find " + std::string(start::kGame.config_file) +
+                         ".", window);
+diff --git a/native/linux/linux_pacing_fixture.cpp b/native/linux/linux_pacing_fixture.cpp
+index 893872f..d304d05 100644
+--- a/native/linux/linux_pacing_fixture.cpp
++++ b/native/linux/linux_pacing_fixture.cpp
+@@ -1,5 +1,5 @@
+-// CTest native_linux_pacing (TASK-074 L2): the Linux frame clock and the paced audio target setting.
+-//   - FrameClock: nanosecond monotonic ticks; wait_until never returns before its target, and over a 60-frame grid of
++// CTest native_linux_pacing (TASK-074 L2): the POSIX frame clock and the paced audio target setting.
++//   - FrameClock: monotonic ticks (nanoseconds on Linux, Mach ticks on macOS); wait_until never returns before its target, and over a 60-frame grid of
+ //     waits the median lateness is under 1 ms (the final stretch is spun). Run serially; a loaded machine can raise
+ //     the maximum, so only the median is a pass condition.
+ //   - paced_target_frames: GT4_AUDIO_LATENCY_MS accepts 20..500 ms, as on Windows; anything else keeps 60 ms.
+@@ -28,8 +28,12 @@ void expect(bool condition, const std::string &what) {
+
+ int main() {
+   FrameClock clock;
++#ifdef __APPLE__
++  expect(clock.frequency() > 0, "the macOS clock has a positive tick frequency");
++#else
+   expect(clock.frequency() == 1000000000u, "the Linux clock counts nanoseconds");
+-  expect(clock.high_resolution_timer(), "the Linux clock reports its high-resolution timer");
++#endif
++  expect(clock.high_resolution_timer(), "the POSIX clock reports its high-resolution timer");
+   const std::int64_t first = clock.now();
+   const std::int64_t second = clock.now();
+   expect(second >= first, "the clock is monotonic");
+@@ -48,8 +52,9 @@ int main() {
+     pacer.release(released);
+   }
+   std::sort(lateness.begin(), lateness.end());
+-  const double median_us = static_cast<double>(lateness[lateness.size() / 2]) / 1000.0;
+-  const double maximum_us = static_cast<double>(lateness.back()) / 1000.0;
++  const double tick_us = 1000000.0 / static_cast<double>(clock.frequency());
++  const double median_us = static_cast<double>(lateness[lateness.size() / 2]) * tick_us;
++  const double maximum_us = static_cast<double>(lateness.back()) * tick_us;
+   std::fprintf(stderr, "[linux-pacing] 60 grid waits: lateness median %.1f us, maximum %.1f us, late frames %llu\n",
+                median_us, maximum_us, static_cast<unsigned long long>(pacer.late_frames()));
+   expect(!early, "wait_until never returns before its target");
+diff --git a/native/linux/linux_standalone.cpp b/native/linux/linux_standalone.cpp
+index 776a1be..b160133 100644
+--- a/native/linux/linux_standalone.cpp
++++ b/native/linux/linux_standalone.cpp
+@@ -92,7 +92,11 @@ Config parse_config(std::string_view text, const Folders &folders) {
+
+ Environment default_environment(const Folders &folders) {
+   return {
++#ifdef __APPLE__
++      {"GT4_RENDERER", "donor"},       // the donor's native GPU renderer on macOS
++#else
+       {"GT4_RENDERER", "hw"},           // CoreGS 2.0, the Linux renderer
++#endif
+       {"GT4_HW_CORE", "2"},
+       {"GT4_HW_SCALE", "3"},            // play.sh's internal resolution
+       {"GT4_HW_SHADER_CACHE", (folders.cache_dir / "shaders").string()},
+diff --git a/native/linux/sdl_window.cpp b/native/linux/sdl_window.cpp
+index 523ae43..027d27f 100644
+--- a/native/linux/sdl_window.cpp
++++ b/native/linux/sdl_window.cpp
+@@ -62,9 +62,10 @@
+
+ namespace {
+
+-// SurfaceTarget kinds of the derived gpu.hpp (enum Kind { X11, Wayland, Canvas, Win32 }).
++// SurfaceTarget kinds of the derived gpu.hpp (enum Kind { X11, Wayland, Canvas, Win32, Darwin }).
+ constexpr int kSurfaceX11 = 0;
+ constexpr int kSurfaceWayland = 1;
++constexpr int kSurfaceDarwin = 4;
+
+ struct KeyBinding {
+   std::array<std::uint16_t, 2> scancodes;
+@@ -674,8 +675,11 @@ int run_window(const std::function<int()> &emulate) {
+     kind = kSurfaceWayland;
+     display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr);
+     surface = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr);
++  } else if (driver && std::strcmp(driver, "cocoa") == 0) {
++    kind = kSurfaceDarwin;
++    window = reinterpret_cast<std::uintptr_t>(g_window);
+   } else {
+-    std::fprintf(stderr, "[window] video driver '%s' has no Vulkan surface here; use X11 or Wayland\n",
++    std::fprintf(stderr, "[window] video driver '%s' has no Vulkan surface here; use Cocoa, X11 or Wayland\n",
+                  driver ? driver : "none");
+     close_all();
+     return 1;
+diff --git a/native/native_vulkan.cpp b/native/native_vulkan.cpp
+index d51aecf..74c038e 100644
+--- a/native/native_vulkan.cpp
++++ b/native/native_vulkan.cpp
+@@ -16,6 +16,9 @@
+
+ #ifndef _WIN32
+ #include <dlfcn.h>
++#ifdef __APPLE__
++#include <SDL3/SDL_vulkan.h>
++#else
+ // TASK-074 L2: the X11 and Wayland surface structures. The two Xlib types and the two Wayland types the Vulkan
+ // platform headers name are declared here instead of including Xlib.h (whose macros such as None, Bool and Status
+ // would leak into this file) and wayland-client.h. Display and Window match Xlib's own definitions.
+@@ -27,6 +30,7 @@ struct wl_surface;
+ #include <vulkan/vulkan_wayland.h>
+ #include <vulkan/vulkan_xlib.h>
+ #endif
++#endif
+
+ #include "install_paths.hpp"
+ #include "pacing.hpp"
+@@ -103,6 +107,9 @@ namespace {
+ // The Win32 surface entry point exists only on Windows; Linux is headless until TASK-074 L2.
+ #ifdef _WIN32
+ #define VULKAN_PLATFORM_FUNCTIONS(X) X(vkCreateWin32SurfaceKHR)
++#elif defined(__APPLE__)
++// SDL3 creates the Cocoa surface through VK_EXT_metal_surface.
++#define VULKAN_PLATFORM_FUNCTIONS(X)
+ #else
+ // Loaded when their extension is enabled, else null; attach_x11 / attach_wayland check before use.
+ #define VULKAN_PLATFORM_FUNCTIONS(X) X(vkCreateXlibSurfaceKHR) X(vkCreateWaylandSurfaceKHR)
+@@ -298,6 +305,11 @@ void Context::initialize(const std::filesystem::path &build_time_shaders) {
+     throw std::runtime_error("Vulkan loader unavailable in System32");
+   const auto get_instance = reinterpret_cast<PFN_vkGetInstanceProcAddr>(
+       GetProcAddress(loader_, "vkGetInstanceProcAddr"));
++#elif defined(__APPLE__)
++  loader_ = dlopen("libvulkan.dylib", RTLD_NOW | RTLD_LOCAL);
++  if (!loader_)
++    throw std::runtime_error("Vulkan loader libvulkan.dylib unavailable");
++  const auto get_instance = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(loader_, "vkGetInstanceProcAddr"));
+ #else
+   // TASK-074 L1: the system Vulkan loader (libvulkan.so.1); the driver is the loader's choice (VK_DRIVER_FILES
+   // selects one, for example lavapipe for a software run).
+@@ -343,6 +355,22 @@ void Context::initialize(const std::filesystem::path &build_time_shaders) {
+ #ifdef _WIN32
+   const InstanceChoice instance_choice =
+       select_instance_extensions(available_instance, force_baseline_);
++#elif defined(__APPLE__)
++  // SDL's Vulkan extension query uses SDL's own loader state. The headless
++  // path has no SDL_WINDOW_VULKAN window to initialize it, so load the same
++  // loader explicitly before asking SDL for its platform extensions.
++  if (!SDL_Vulkan_LoadLibrary(nullptr))
++    throw std::runtime_error(std::string("SDL_Vulkan_LoadLibrary: ") + SDL_GetError());
++  Uint32 sdl_extension_count = 0;
++  const char *const *sdl_extensions = SDL_Vulkan_GetInstanceExtensions(&sdl_extension_count);
++  if (!sdl_extensions)
++    throw std::runtime_error(std::string("SDL_Vulkan_GetInstanceExtensions: ") + SDL_GetError());
++  std::vector<std::string> required_instance;
++  for (Uint32 i = 0; i < sdl_extension_count; ++i)
++    required_instance.emplace_back(sdl_extensions[i]);
++  const InstanceChoice instance_choice =
++      select_darwin_instance_extensions(available_instance, required_instance, force_baseline_);
++  surface_instance_ = true;
+ #else
+   // TASK-074 L2: VK_KHR_surface with the X11 and Wayland surface extensions when the driver has them, else a headless
+   // instance (no window can be attached then).
+@@ -356,6 +384,9 @@ void Context::initialize(const std::filesystem::path &build_time_shaders) {
+     extensions.push_back(name.c_str());
+   VkInstanceCreateInfo instance_info{};
+   instance_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
++#ifdef __APPLE__
++  instance_info.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
++#endif
+   instance_info.pApplicationInfo = &application;
+   instance_info.enabledExtensionCount =
+       static_cast<std::uint32_t>(extensions.size());
+@@ -911,7 +942,27 @@ void Context::wait_idle() {
+   check(vkQueueWaitIdle(queue_), "queue idle");
+ }
+
+-#ifndef _WIN32
++#if defined(__APPLE__)
++void Context::attach_window(HWND, std::uint32_t, std::uint32_t) {
++  throw std::runtime_error("Use SDL's Cocoa Vulkan surface on macOS");
++}
++
++void Context::attach_sdl_window(void *window, std::uint32_t width, std::uint32_t height) {
++  if (!window || window_)
++    throw std::runtime_error("Invalid or already attached SDL window");
++  window_ = reinterpret_cast<HWND>(window);
++  window_width_ = width;
++  window_height_ = height;
++  if (!SDL_Vulkan_CreateSurface(static_cast<SDL_Window *>(window), instance_, nullptr, &surface_))
++    throw std::runtime_error(std::string("SDL_Vulkan_CreateSurface: ") + SDL_GetError());
++  VkBool32 supported = VK_FALSE;
++  check(vkGetPhysicalDeviceSurfaceSupportKHR(physical_, queue_family_, surface_, &supported), "surface support");
++  if (!supported)
++    throw std::runtime_error("Selected GPU queue cannot present to the Cocoa Metal surface");
++  std::fprintf(stderr, "[vulkan] attached a Cocoa Metal window surface\n");
++  rebuild_swapchain();
++}
++#elif !defined(_WIN32)
+ void Context::attach_window(HWND, std::uint32_t, std::uint32_t) {
+   throw std::runtime_error("Win32 windows do not exist on Linux; attach an X11 or Wayland window");
+ }
+diff --git a/native/native_vulkan.hpp b/native/native_vulkan.hpp
+index b7f1340..98a2426 100644
+--- a/native/native_vulkan.hpp
++++ b/native/native_vulkan.hpp
+@@ -114,6 +114,9 @@ public:
+   // TASK-074 L2: Linux window-system surfaces from the native handles the host's SDL3 window reports.
+   void attach_x11(void *display, std::uint64_t window, std::uint32_t width, std::uint32_t height);
+   void attach_wayland(void *display, void *surface, std::uint32_t width, std::uint32_t height);
++#ifdef __APPLE__
++  void attach_sdl_window(void *window, std::uint32_t width, std::uint32_t height);
++#endif
+ #endif
+   void resize(std::uint32_t width, std::uint32_t height);
+   void set_aspect(Aspect aspect) { aspect_ = aspect; }
+diff --git a/native/perf_clock.cpp b/native/perf_clock.cpp
+index 75d686b..459a816 100644
+--- a/native/perf_clock.cpp
++++ b/native/perf_clock.cpp
+@@ -7,7 +7,7 @@
+ #include <intrin.h>
+ #define NOMINMAX
+ #include <windows.h>
+-#else
++#elif defined(__x86_64__)
+ #include <cpuid.h>
+ #include <time.h>
+ #include <x86intrin.h>
+@@ -32,6 +32,7 @@ std::uint64_t tsc_scale_from(std::uint64_t ticks, std::uint64_t counter_ticks, s
+
+ namespace {
+
++#if defined(_WIN32) || defined(__x86_64__)
+ bool invariant_tsc() noexcept {
+ #ifdef _WIN32
+   int registers[4]{};
+@@ -39,17 +40,20 @@ bool invariant_tsc() noexcept {
+   if (static_cast<unsigned>(registers[0]) < 0x80000007u) return false;
+   __cpuid(registers, static_cast<int>(0x80000007u));
+   return (registers[3] & (1 << 8)) != 0;
+-#else
++#elif defined(__x86_64__)
+   unsigned eax = 0, ebx = 0, ecx = 0, edx = 0;
+   __cpuid(0x80000000u, eax, ebx, ecx, edx);
+   if (eax < 0x80000007u) return false;
+   __cpuid(0x80000007u, eax, ebx, ecx, edx);
+   return (edx & (1u << 8)) != 0;
++#else
++  return false;
+ #endif
+ }
++#endif
+
+-#ifndef _WIN32
+-// CLOCK_MONOTONIC in nanoseconds: the Linux counterpart of QueryPerformanceCounter, with a 1 GHz frequency.
++#if !defined(_WIN32) && defined(__x86_64__)
++// CLOCK_MONOTONIC in nanoseconds: the POSIX counterpart of QueryPerformanceCounter, with a 1 GHz frequency.
+ std::uint64_t monotonic_ns() noexcept {
+   timespec now{};
+   clock_gettime(CLOCK_MONOTONIC, &now);
+@@ -73,7 +77,7 @@ std::uint64_t calibrate() noexcept {
+   const std::uint64_t last = __builtin_ia32_rdtsc();
+   return tsc_scale_from(last - first, static_cast<std::uint64_t>(now.QuadPart - start.QuadPart),
+                         static_cast<std::uint64_t>(hz.QuadPart));
+-#else
++#elif defined(__x86_64__)
+   const char *value = std::getenv("GT4_PERF_CLOCK");
+   if (value != nullptr && std::strcmp(value, "steady") == 0) return 0;
+   if (!invariant_tsc()) return 0;
+@@ -86,6 +90,9 @@ std::uint64_t calibrate() noexcept {
+   } while (now - start < hz / 500);
+   const std::uint64_t last = __rdtsc();
+   return tsc_scale_from(last - first, now - start, hz);
++#else
++  // The scope clock uses steady_clock on hosts without an x86 invariant TSC.
++  return 0;
+ #endif
+ }
+
+diff --git a/native/perf_clock.hpp b/native/perf_clock.hpp
+index 12790e9..456e496 100644
+--- a/native/perf_clock.hpp
++++ b/native/perf_clock.hpp
+@@ -7,6 +7,12 @@
+
+ #include <cstdint>
+
++#if defined(__x86_64__) || defined(_M_X64)
++#define GT4_PERF_CLOCK_HAS_TSC 1
++#else
++#define GT4_PERF_CLOCK_HAS_TSC 0
++#endif
++
+ namespace gt4::perf {
+
+ // Microseconds in 0.64 fixed point per TSC tick; 0 when the TSC is not used. Set once, by the calibration during static
+@@ -23,11 +29,15 @@ inline std::uint64_t wall_us_from_ticks(std::uint64_t ticks, std::uint64_t us_pe
+ }
+
+ inline std::uint64_t scope_wall_us() noexcept {
++#if GT4_PERF_CLOCK_HAS_TSC
+   if (g_tsc_us_per_tick == 0) return steady_wall_us();
+   const std::uint64_t now = wall_us_from_ticks(__builtin_ia32_rdtsc(), g_tsc_us_per_tick);
+   if (now < t_last_wall_us) return t_last_wall_us;
+   t_last_wall_us = now;
+   return now;
++#else
++  return steady_wall_us();
++#endif
+ }
+
+ // Fixed point scale from a measured pair of intervals; 0 when they cannot give one. Exposed for the fixture.
+diff --git a/native/vulkan_extensions.cpp b/native/vulkan_extensions.cpp
+index 80f18ae..6836633 100644
+--- a/native/vulkan_extensions.cpp
++++ b/native/vulkan_extensions.cpp
+@@ -74,6 +74,26 @@ InstanceChoice select_linux_instance_extensions(const std::vector<std::string> &
+   return choice;
+ }
+
++InstanceChoice select_darwin_instance_extensions(const std::vector<std::string> &available,
++                                                 const std::vector<std::string> &required, bool force_baseline) {
++  InstanceChoice choice;
++  for (const auto &name : required) {
++    if (!has(available, name.c_str()))
++      throw std::runtime_error(std::string("Vulkan driver lacks SDL-required instance extension ") + name);
++    if (std::find(choice.extensions.begin(), choice.extensions.end(), name) == choice.extensions.end())
++      choice.extensions.push_back(name);
++  }
++  if (!has(available, "VK_KHR_surface") ||
++      std::find(choice.extensions.begin(), choice.extensions.end(), "VK_KHR_surface") == choice.extensions.end())
++    throw std::runtime_error("SDL Vulkan backend did not require VK_KHR_surface");
++  if (!has(available, "VK_KHR_portability_enumeration"))
++    throw std::runtime_error("Vulkan driver lacks VK_KHR_portability_enumeration required for MoltenVK");
++  if (std::find(choice.extensions.begin(), choice.extensions.end(), "VK_KHR_portability_enumeration") == choice.extensions.end())
++    choice.extensions.emplace_back("VK_KHR_portability_enumeration");
++  add_surface_maintenance(choice, available, force_baseline);
++  return choice;
++}
++
+ const char *swapchain_maintenance_extension(MaintenanceFamily family) {
+   switch (family) {
+   case MaintenanceFamily::khr: return "VK_KHR_swapchain_maintenance1";
+@@ -89,6 +109,8 @@ DeviceChoice select_device_extensions(const std::vector<std::string> &available,
+     throw std::runtime_error("Vulkan GPU lacks VK_KHR_swapchain; update the graphics driver");
+   DeviceChoice choice;
+   choice.extensions.emplace_back("VK_KHR_swapchain");
++  if (has(available, "VK_KHR_portability_subset"))
++    choice.extensions.emplace_back("VK_KHR_portability_subset");
+   const char *maintenance = swapchain_maintenance_extension(instance_family);
+   if (force_baseline || !maintenance || !has(available, maintenance) || !swapchain_maintenance_feature)
+     return choice;
+diff --git a/native/vulkan_extensions.hpp b/native/vulkan_extensions.hpp
+index 0dde1f5..140d484 100644
+--- a/native/vulkan_extensions.hpp
++++ b/native/vulkan_extensions.hpp
+@@ -2,7 +2,8 @@
+
+ // Vulkan extension selection for the native GS backend (TASK-081, release blocker for 1.0.0).
+ //
+-// The game needs only VK_KHR_surface and VK_KHR_win32_surface (instance) and VK_KHR_swapchain (device) on a Vulkan 1.2
++// Windows needs VK_KHR_surface and VK_KHR_win32_surface; Linux and Darwin select their SDL surface extensions. The game
++// uses VK_KHR_swapchain (device) on a Vulkan 1.2
+ // GPU. Swapchain maintenance 1 (present fences) is used when the driver has it, in its KHR form (2025+ drivers) or its
+ // older EXT form (2023+ drivers), with its instance prerequisites (get_surface_capabilities2 and surface_maintenance1
+ // of the same family). Without it the backend waits on the GS timeline for a slot and uses one present semaphore per
+@@ -42,6 +43,12 @@ InstanceChoice select_instance_extensions(const std::vector<std::string> &availa
+ // throws; a missing surface shows up later as a refused window.
+ InstanceChoice select_linux_instance_extensions(const std::vector<std::string> &available, bool force_baseline);
+
++
++// Darwin's SDL3 Vulkan backend supplies the exact instance extensions for its Cocoa/Metal surface. Require those
++// extensions and add the same optional swapchain-maintenance prerequisites as the other hosts.
++InstanceChoice select_darwin_instance_extensions(const std::vector<std::string> &available,
++                                                 const std::vector<std::string> &required, bool force_baseline);
++
+ // `swapchain_maintenance_feature` is VkPhysicalDeviceSwapchainMaintenance1Features::swapchainMaintenance1 as queried
+ // for the device (false when it could not be queried). Throws std::runtime_error when VK_KHR_swapchain is missing.
+ DeviceChoice select_device_extensions(const std::vector<std::string> &available, MaintenanceFamily instance_family,
+diff --git a/native/vulkan_extensions_fixture.cpp b/native/vulkan_extensions_fixture.cpp
+index 2183311..25792ca 100644
+--- a/native/vulkan_extensions_fixture.cpp
++++ b/native/vulkan_extensions_fixture.cpp
+@@ -11,6 +11,7 @@ using gt4::vulkan::DeviceChoice;
+ using gt4::vulkan::InstanceChoice;
+ using gt4::vulkan::MaintenanceFamily;
+ using gt4::vulkan::parse_force_baseline;
++using gt4::vulkan::select_darwin_instance_extensions;
+ using gt4::vulkan::select_device_extensions;
+ using gt4::vulkan::select_instance_extensions;
+ using gt4::vulkan::select_linux_instance_extensions;
+@@ -85,8 +86,34 @@ int main() {
+   expect(throws([] { select_instance_extensions({"VK_KHR_surface"}, false); }), "no win32 surface refuses");
+   expect(throws([] { select_instance_extensions({"VK_KHR_win32_surface"}, true); }), "no surface refuses");
+
++  // TASK-074 L3: Darwin uses the exact required list reported by SDL3 for its Cocoa/Metal Vulkan surface.
++  {
++    const List metal = {"VK_KHR_surface", "VK_EXT_metal_surface", "VK_KHR_portability_enumeration",
++                        "VK_KHR_get_surface_capabilities2", "VK_KHR_surface_maintenance1"};
++    const InstanceChoice choice = select_darwin_instance_extensions(metal, {"VK_KHR_surface", "VK_EXT_metal_surface"}, false);
++    expect(choice.extensions == List({"VK_KHR_surface", "VK_EXT_metal_surface", "VK_KHR_portability_enumeration",
++                                      "VK_KHR_get_surface_capabilities2", "VK_KHR_surface_maintenance1"}),
++           "Darwin: SDL Metal and MoltenVK portability extensions with maintenance");
++    const InstanceChoice baseline =
++        select_darwin_instance_extensions(metal, {"VK_KHR_surface", "VK_EXT_metal_surface"}, true);
++    expect(baseline.extensions == List({"VK_KHR_surface", "VK_EXT_metal_surface", "VK_KHR_portability_enumeration"}) &&
++               baseline.family == MaintenanceFamily::none,
++           "Darwin: baseline keeps SDL surface and MoltenVK portability extensions");
++    expect(throws([&] { select_darwin_instance_extensions({"VK_KHR_surface"}, {"VK_EXT_metal_surface"}, false); }),
++           "Darwin: missing SDL-required extension refuses");
++    expect(throws([&] { select_darwin_instance_extensions({"VK_KHR_surface", "VK_EXT_metal_surface"},
++                                                         {"VK_KHR_surface", "VK_EXT_metal_surface"}, false); }),
++           "Darwin: missing MoltenVK portability enumeration refuses");
++  }
++
+   // Device.
+   const List swapchain = {"VK_KHR_swapchain"};
++  {
++    const DeviceChoice portability =
++        select_device_extensions({"VK_KHR_swapchain", "VK_KHR_portability_subset"}, MaintenanceFamily::none, false, false);
++    expect(portability.extensions == List({"VK_KHR_swapchain", "VK_KHR_portability_subset"}),
++           "MoltenVK device enables VK_KHR_portability_subset");
++  }
+   const List both_device = {"VK_KHR_swapchain", "VK_KHR_swapchain_maintenance1", "VK_EXT_swapchain_maintenance1"};
+   {
+     const DeviceChoice fast = select_device_extensions(both_device, MaintenanceFamily::khr, true, false);
+diff --git a/native/wheel.cpp b/native/wheel.cpp
+index e2d5324..ce77706 100644
+--- a/native/wheel.cpp
++++ b/native/wheel.cpp
+@@ -1,4 +1,5 @@
+ #include "wheel.hpp"
++#include "install_paths.hpp"
+
+ #ifdef _WIN32
+ #define WIN32_LEAN_AND_MEAN
+@@ -755,11 +756,9 @@ std::string find_wheel_file() {
+   if (GetModuleFileNameW(nullptr, module, MAX_PATH) > 0)
+     candidates.push_back(std::filesystem::path(module).parent_path() / "wheel.toml");
+ #else
+-  // TASK-074 (Linux): the executable's folder through /proc/self/exe.
+-  std::error_code exe_error;
+-  const std::filesystem::path executable = std::filesystem::read_symlink("/proc/self/exe", exe_error);
+-  if (!exe_error)
+-    candidates.push_back(executable.parent_path() / "wheel.toml");
++  const std::filesystem::path executable = gt4::install::executable_directory();
++  if (!executable.empty())
++    candidates.push_back(executable / "wheel.toml");
+ #endif
+   for (const auto &candidate : candidates) {
+     std::error_code error;
+diff --git a/scripts/ee_archive.py b/scripts/ee_archive.py
+index 55312b5..7037274 100644
+--- a/scripts/ee_archive.py
++++ b/scripts/ee_archive.py
+@@ -98,3 +98,58 @@ def elf_object_inventory(data):
+
+ def inventory_digest(objects):
+     return hashlib.sha256(json.dumps(objects, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
++
++
++def mach_object_inventory(data):
++    """Inspect an ar archive of 64-bit macOS Mach-O relocatable objects."""
++    if data[:8] != b'!<arch>\n':
++        raise ValueError('Expected ar library archive')
++    offset, names, objects = 8, b'', []
++    while offset < len(data):
++        header = data[offset:offset + 60]
++        if len(header) != 60 or header[58:] != b'`\n':
++            raise ValueError('Invalid ar archive member header')
++        size_text = header[48:58].strip()
++        if not size_text.isdigit():
++            raise ValueError('Invalid ar archive member size')
++        size = int(size_text)
++        start, end = offset + 60, offset + 60 + size
++        if end + (size & 1) > len(data):
++            raise ValueError('Truncated ar archive member')
++        member, body = header[:16].rstrip(), data[start:end]
++        if member == b'//':
++            names = body
++        elif member not in (b'/', b'/SYM64/'):
++            if member.startswith(b'#1/'):
++                name_size_text = member[3:]
++                if not name_size_text.isdigit():
++                    raise ValueError('Invalid BSD ar extended member name')
++                name_size = int(name_size_text)
++                if name_size > len(body):
++                    raise ValueError('Truncated BSD ar extended member name')
++                name = body[:name_size].rstrip(b'\0').decode('utf-8')
++                body = body[name_size:]
++            elif member.startswith(b'/') and member[1:].isdigit():
++                index = int(member[1:])
++                terminator = names.find(b'/\n', index)
++                if index >= len(names) or terminator < 0:
++                    raise ValueError('Invalid ar long member name')
++                name = names[index:terminator].decode('utf-8')
++            elif member.endswith(b'/'):
++                name = member[:-1].decode('utf-8')
++            else:
++                name = member.decode('utf-8')
++            name = name.rsplit('/', 1)[-1]
++            if name.startswith('__.SYMDEF'):
++                offset = end + (size & 1)
++                continue
++            if len(body) < 32 or body[:4] != b'\xcf\xfa\xed\xfe':
++                raise ValueError('Expected 64-bit little-endian Mach-O object')
++            cpu_type, file_type = struct.unpack_from('<II', body, 4)[0], struct.unpack_from('<I', body, 12)[0]
++            if cpu_type not in (0x01000007, 0x0100000c) or file_type != 1:
++                raise ValueError('Expected x86-64 or arm64 Mach-O relocatable object')
++            objects.append({'name': name, 'size_bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()})
++        offset = end + (size & 1)
++    if not objects or len({row['name'] for row in objects}) != len(objects):
++        raise ValueError('Empty or duplicate Mach-O object inventory')
++    return sorted(objects, key=lambda row: row['name'])
+diff --git a/scripts/ee_producer.py b/scripts/ee_producer.py
+index 6f6abb9..45d458b 100644
+--- a/scripts/ee_producer.py
++++ b/scripts/ee_producer.py
+@@ -11,7 +11,7 @@ import sys
+ import zlib
+
+ from gt4disc import fingerprint, inspect_disc, validate_manifest, differences
+-from ee_archive import elf_object_inventory, object_inventory, inventory_digest
++from ee_archive import elf_object_inventory, mach_object_inventory, object_inventory, inventory_digest
+
+
+ ROOT = Path(__file__).resolve().parents[1]
+@@ -23,7 +23,7 @@ QUALIFIED_OBJECT_INVENTORY = '8800e261b025f160c56604f06b063573447cd949a3491db58d
+ # TASK-074 L1: the Linux candidate recipe. It is checked separately from the qualified Windows recipe above and never
+ # produces a production library: no Linux compiler or object inventory is pinned yet, so a Linux library is recorded
+ # as a candidate only (linux-library.json).
+-LINUX_COMPILER_IDS = ('Clang', 'GNU')
++LINUX_COMPILER_IDS = ('AppleClang', 'Clang', 'GNU')
+ LINUX_RECIPE = {'cxx_standard': '20', 'build_type': 'Release', 'release_flags': '-O3 -DNDEBUG', 'flags': ''}
+ MANIFEST_PINS = {
+     'usa-v2.00.json': '33f10ef008ca800067189fc40624d42b5c6027e3e273418e48d7b2b9c0587a92',
+@@ -277,8 +277,16 @@ def on_linux():
+     return sys.platform.startswith('linux')
+
+
++def on_darwin():
++    return sys.platform == 'darwin'
++
++
++def on_native_candidate():
++    return on_linux() or on_darwin()
++
++
+ def translator_file_name():
+-    return 'eerecomp' if on_linux() else 'eerecomp.exe'
++    return 'eerecomp' if on_native_candidate() else 'eerecomp.exe'
+
+
+ def toolchain_fields(path):
+@@ -309,7 +317,7 @@ def verify_linux_toolchain(path, metadata, generated=None):
+
+
+ def verify_host_toolchain(path, metadata, generated=None):
+-    if on_linux():
++    if on_native_candidate():
+         return verify_linux_toolchain(path, metadata, generated)
+     return verify_toolchain(path, metadata, generated)
+
+@@ -393,8 +401,8 @@ def generate(output, translator=None):
+               'toolchain': toolchain, 'arguments': arguments, 'generated': records, 'comparison': observed,
+               'identical_to_frozen_generated': observed == expected,
+               'qualification': 'Source identity only; not runtime or PS2 fidelity proof'}
+-    if on_linux():
+-        result['host'] = 'linux-candidate'
++    if on_native_candidate():
++        result['host'] = 'darwin-candidate' if on_darwin() else 'linux-candidate'
+     write_json(output / 'generation.json', result)
+     if observed != expected:
+         raise ValueError('Generated source differs from frozen producer; see private generation.json')
+@@ -409,8 +417,8 @@ def record_library(output):
+         raise ValueError('Generated source changed after verification')
+     if inventory_summary(records) != study['generated']:
+         raise ValueError('Library sources differ from pinned generated inventory')
+-    if on_linux():
+-        return record_linux_library(output, metadata, records)
++    if on_native_candidate():
++        return record_native_library(output, metadata, records)
+     library = output / 'game-build/ps2game.lib'
+     compiler_receipt = output / 'game-build/toolchain.txt'
+     reject_link(library.parent)
+@@ -431,23 +439,24 @@ def record_library(output):
+     return result
+
+
+-def record_linux_library(output, metadata, records):
+-    """TASK-074 L1: record a Linux candidate library built from the verified generated sources. Nothing here is a
+-    qualified pin; the Windows production library and launcher pins are untouched."""
++def record_native_library(output, metadata, records):
++    """Record an unqualified Linux/macOS candidate library and its per-object identity."""
+     library = output / 'game-build/libps2game.a'
+     reject_link(library.parent)
+     reject_link(library)
+     receipt_identity = verify_linux_toolchain(output / 'game-build/toolchain.txt', metadata, output / 'generated')
+-    objects = elf_object_inventory(library.read_bytes())
++    archive = library.read_bytes()
++    objects = elf_object_inventory(archive) if on_linux() else mach_object_inventory(archive)
+     expected_members = {row['path'] + '.o' for row in records if row['path'].endswith('.cpp')}
+     if {row['name'] for row in objects} != expected_members:
+         raise ValueError('Library member inventory differs from generated compilation units')
+-    result = {'schema_version': 1, 'host': 'linux-candidate', 'library': identity(library),
+-              'compiler_receipt': receipt_identity,
+-              'object_count': len(objects), 'object_inventory': inventory_digest(objects),
+-              'qualification': 'Linux candidate library from verified sources; unpinned, not production, '
++    host = 'linux' if on_linux() else 'darwin'
++    result = {'schema_version': 1, 'host': host + '-candidate', 'library': identity(library),
++              'compiler_receipt': receipt_identity, 'object_count': len(objects),
++              'object_inventory': inventory_digest(objects),
++              'qualification': host + ' candidate library from verified sources; unpinned, not production, '
+                                'integration and owner gameplay pending'}
+-    write_json(output / 'linux-library.json', result)
++    write_json(output / f'{host}-library.json', result)
+     return result
+
+
+diff --git a/scripts/linux/v200-inputs.sh b/scripts/linux/v200-inputs.sh
+index 8b6001b..ec49a3d 100755
+--- a/scripts/linux/v200-inputs.sh
++++ b/scripts/linux/v200-inputs.sh
+@@ -67,7 +67,11 @@ $py scripts/prepare_perf_runtime.py "$out-frame-cost-runtime" --gs-stream --fram
+ for source in dmac.cpp gif.cpp hw.cpp memory.cpp system.cpp vif.cpp vu_micro.cpp; do
+     same "runtime $source" "$(hash "$out-frame-cost-runtime/$source")" "$(pin slice262-frame-cost-runtime.json source_sha256/$source)"
+ done
+-$py scripts/prepare_external_vulkan.py "$out-port-hw" --gs-stream-hooks --linux-surfaces > /dev/null
++if [[ ${GT4_DARWIN_SURFACES:-0} == 1 ]]; then
++    $py scripts/prepare_external_vulkan.py "$out-port-hw" --gs-stream-hooks --darwin-surfaces > /dev/null
++else
++    $py scripts/prepare_external_vulkan.py "$out-port-hw" --gs-stream-hooks --linux-surfaces > /dev/null
++fi
+ echo "ok  port (no pin: the Linux surfaces; its Win32 derivation equals the slice262 port, docs/history/linux/WINDOWS-CROSS.md)"
+ $py scripts/prepare_license_guard.py "$out-frameskip-guard-runtime" --display-aspect --frame-counters --frame-skip > /dev/null
+ for source in cdvdfsv.cpp dispatch.cpp kernel.cpp; do
+diff --git a/scripts/prepare_external_vulkan.py b/scripts/prepare_external_vulkan.py
+index 76721fb..9781942 100644
+--- a/scripts/prepare_external_vulkan.py
++++ b/scripts/prepare_external_vulkan.py
+@@ -100,6 +100,15 @@ LINUX_SURFACE_HOOKS = [
+ ]
+
+
++DARWIN_SURFACE_HOOKS = [
++    ('    if (target.kind != SurfaceTarget::Win32) throw std::runtime_error("Native Vulkan supports only Win32 surfaces");\n'
++     '    g_vulkan.attach_window(reinterpret_cast<HWND>(target.window), target.width, target.height);\n',
++     '    if (target.kind != SurfaceTarget::Darwin) throw std::runtime_error("Native Vulkan supports only Cocoa surfaces");\n'
++     '    g_vulkan.attach_sdl_window(reinterpret_cast<void*>(target.window), target.width, target.height);\n'),
++    ('"[vulkan] Win32 presentations=%llu\\n"', '"[vulkan] macOS presentations=%llu\\n"'),
++]
++
++
+ # TASK-074 (Linux, CoreGS): with both --gs-stream-hooks and --linux-surfaces, the derived gs.cpp passes an X11 or Wayland
+ # window to the GS stream seam (GT4_RENDERER=hw takes it in process) instead of accepting only a Win32 window.
+ LINUX_GS_STREAM_HOOKS = [
+@@ -109,6 +118,31 @@ LINUX_GS_STREAM_HOOKS = [
+      'attach_linux_window(kind, display, window, surface, width, height); // 0 = X11, 1 = Wayland\n'),
+ ]
+
++DARWIN_GS_STREAM_HOOKS = [
++    ('    if (' + GS_STREAM + 'stream_renderer()) return kind == 3 && ' + GS_STREAM +
++     'attach_window(window, width, height); // 3 = Win32\n',
++     '    if (' + GS_STREAM + 'stream_renderer()) return kind == 4 && ' + GS_STREAM +
++     'attach_window(window, width, height); // 4 = Cocoa\n'),
++]
++
++
++def apply_darwin_gs_stream_hooks(source):
++    """Routes the optional in-process GS sink through the Cocoa window kind."""
++    result = source
++    for anchor, replacement in DARWIN_GS_STREAM_HOOKS:
++        if result.count(anchor) != 1:
++            raise ValueError(f'Darwin GS stream anchor changed in the derived gs.cpp: {anchor[:60]!r}')
++        result = result.replace(anchor, replacement)
++    inverse = result
++    for anchor, replacement in reversed(DARWIN_GS_STREAM_HOOKS):
++        if inverse.count(replacement) != 1:
++            raise ValueError('Unexpected Darwin GS stream hook reversal')
++        inverse = inverse.replace(replacement, anchor)
++    if inverse != source:
++        raise ValueError('Darwin GS stream hooks do not reverse to the input')
++    return result
++
++
+
+ def apply_linux_gs_stream_hooks(source):
+     """Rewrites the GS stream seam's window hook in an already hooked gs.cpp for X11/Wayland; checks that it reverses."""
+@@ -150,7 +184,7 @@ def replace_section(source, start, end, replacement):
+     return source[:first] + replacement + '\n\n' + source[last:]
+
+
+-def prepare(output, assets_root=None, gs_stream=False, linux_surfaces=False):
++def prepare(output, assets_root=None, gs_stream=False, linux_surfaces=False, darwin_surfaces=False):
+     output = output.resolve()
+     assets_root = Path(assets_root or ROOT).resolve()
+     # A worktree has no private/ of its own: the derived port may live in the assets checkout's private/.
+@@ -201,11 +235,19 @@ std::uint32_t g_decoded_used = 0;'''
+     source = source[:source.index('void flush() {')] + (replacements / 'gpu_tail.inc').read_text() + '\n}\n'
+     if 'wgpu' in source.lower() or 'WGPU' in source:
+         raise ValueError('Unexpected WebGPU reference remains after the native port')
++    if linux_surfaces and darwin_surfaces:
++        raise ValueError("choose one host surface implementation")
+     if linux_surfaces:
+         source = apply_linux_surface_hooks(source)
++    if darwin_surfaces:
++        for anchor, replacement in DARWIN_SURFACE_HOOKS:
++            if source.count(anchor) != 1:
++                raise ValueError(f"Darwin surface anchor changed in donor gpu.cpp: {anchor[:60]!r}")
++            source = source.replace(anchor, replacement)
+     source = '// MIT donor batching, derived from pinned ps2-web-recomp gpu.cpp; see THIRD_PARTY.md.\n' + source
+     header = (donor / 'gpu.hpp').read_text().replace('../gs.hpp', 'gs.hpp')
+-    header = header.replace('enum Kind { X11, Wayland, Canvas }', 'enum Kind { X11, Wayland, Canvas, Win32 }')
++    header = header.replace('enum Kind { X11, Wayland, Canvas }',
++                            'enum Kind { X11, Wayland, Canvas, Win32' + (', Darwin' if darwin_surfaces else '') + '}')
+     header = header.replace('bool has_surface();', 'bool has_surface();\nvoid set_widescreen(bool enabled);')
+     output.mkdir(parents=True, exist_ok=True)
+     (output / 'gpu.cpp').write_text(source, encoding='utf-8')
+@@ -218,6 +260,8 @@ std::uint32_t g_decoded_used = 0;'''
+         graphics_source = apply_gs_stream_hooks(graphics_source)
+         if linux_surfaces:
+             graphics_source = apply_linux_gs_stream_hooks(graphics_source)
++        if darwin_surfaces:
++            graphics_source = apply_darwin_gs_stream_hooks(graphics_source)
+     (output / 'gs.cpp').write_text(graphics_source, encoding='utf-8')
+     host = donor.parents[3] / 'host/main.cpp'
+     host_source = host.read_text(encoding='utf-8')
+@@ -235,5 +279,7 @@ if __name__ == '__main__':
+                         help='Splice the TASK-035 GS stream seam into gs.cpp (GT4_RENDERER=pcsx2; slice191)')
+     parser.add_argument('--linux-surfaces', action='store_true',
+                         help='Attach X11 and Wayland surfaces instead of Win32 windows (TASK-074 L2, Linux host)')
++    parser.add_argument('--darwin-surfaces', action='store_true',
++                        help='Attach SDL Cocoa surfaces instead of Win32 windows (macOS host)')
+     options = parser.parse_args()
+-    prepare(options.output, options.assets_root, options.gs_stream_hooks, options.linux_surfaces)
++    prepare(options.output, options.assets_root, options.gs_stream_hooks, options.linux_surfaces, options.darwin_surfaces)
+diff --git a/tools/ee_producer/CMakeLists.txt b/tools/ee_producer/CMakeLists.txt
+index 60579ad..348553d 100644
+--- a/tools/ee_producer/CMakeLists.txt
++++ b/tools/ee_producer/CMakeLists.txt
+@@ -10,19 +10,22 @@ if(WIN32)
+     endif()
+     set(GT4_PRODUCER_WARNINGS /W4)
+ else()
+-    # TASK-074 L1: the Linux candidate recipe (clang++ or g++ on Linux x86-64). It is not the qualified Windows recipe;
+-    # scripts/ee_producer.py records it as a separate Linux candidate and never treats it as production.
+-    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8
+-       OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+-        message(FATAL_ERROR "The EE producer outside Windows targets Linux x86-64")
++    # TASK-074 L1: native non-Windows candidate recipe. It is not the qualified Windows recipe;
++    # scripts/ee_producer.py records it as a separate host candidate and never treats it as production.
++    if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR
++       (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$") OR
++       (CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|arm64|aarch64)$") OR
++       NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$")
++        message(FATAL_ERROR "The EE producer outside Windows targets 64-bit Linux x86-64 or macOS")
+     endif()
+-    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|GNU)$")
+-        message(FATAL_ERROR "The Linux EE producer needs Clang or GCC (found ${CMAKE_CXX_COMPILER_ID})")
++    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(AppleClang|Clang|GNU)$")
++        message(FATAL_ERROR "The native EE producer needs Apple Clang, Clang or GCC (found ${CMAKE_CXX_COMPILER_ID})")
+     endif()
+     set(GT4_PRODUCER_WARNINGS -Wall -Wextra)
+-    # Position-independent-executable code (-fPIE), so the library links into the default PIE executables of clang
+-    # and GCC alike. clang already defaults to -fPIE (its objects are unchanged); GCC here does not.
+-    add_compile_options(-fPIE)
++    # Position-independent-executable code (-fPIE), so the library links into the default PIE executables.
++    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
++        add_compile_options(-fPIE)
++    endif()
+ endif()
+ set(CMAKE_CXX_STANDARD 20)
+ set(CMAKE_CXX_STANDARD_REQUIRED ON)

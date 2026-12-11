@@ -1,6 +1,7 @@
 {
   lib,
   clangStdenv,
+  stdenv,
   fetchFromGitHub,
   cmake,
   git,
@@ -16,6 +17,7 @@
   wayland,
   vulkan-headers,
   vulkan-loader,
+  moltenvk,
   mesa,
   makeWrapper,
   gt4,
@@ -52,6 +54,21 @@ clangStdenv.mkDerivation {
   pname = "gt4recomp";
   inherit version src;
 
+  __noChroot = stdenv.hostPlatform.isDarwin;
+
+  unpackCmd = ''
+    if [ ! -d "$curSrc" ]; then
+      echo "gt4recomp expects fetchFromGitHub to provide a source directory" >&2
+      exit 1
+    fi
+    ${
+      if stdenv.hostPlatform.isDarwin then
+        ''/bin/cp -RX -- "$curSrc" "$(stripHash "$curSrc")"''
+      else
+        ''cp -r --preserve=timestamps --reflink=auto -- "$curSrc" "$(stripHash "$curSrc")"''
+    }
+  '';
+
   patches = [
     ./0001-verify-pinned-donor-archive.patch
     ./0002-default-to-packaged-disc.patch
@@ -59,6 +76,7 @@ clangStdenv.mkDerivation {
     # manifest still names the old path.
     ./0003-seed-manifest-path.patch
     ./0004-drop-ini-executable.patch
+    ./0005-darwin-native-producer.patch
   ];
 
   strictDeps = true;
@@ -75,12 +93,15 @@ clangStdenv.mkDerivation {
   buildInputs = [
     fontconfig
     freetype
-    libx11
     sdl3
     vulkan-headers
     vulkan-loader
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    libx11
     wayland
-  ];
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ moltenvk ];
 
   dontUseCmakeConfigure = true;
   enableParallelBuilding = true;
@@ -127,6 +148,7 @@ clangStdenv.mkDerivation {
     tools/ee_producer/build_linux.sh "$root" "$prefix-ee-producer" "$(command -v "$CXX")"
     cmake -S . -B vu-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGT4_DONOR="$donor"
     cmake --build vu-build --target gt4_vu_recomp
+    ${lib.optionalString stdenv.hostPlatform.isDarwin "export GT4_DARWIN_SURFACES=1\n"}
     GT4_LINUX_VU_RECOMP="$root/vu-build/gt4_vu_recomp" scripts/linux/v200-inputs.sh linux074
     gt4-wgsl-spirv "$donor/runtime/src/gs/gpu/gs.wgsl" "$shaders"
 
@@ -144,7 +166,7 @@ clangStdenv.mkDerivation {
       -DGT4_LINUX_MEMCARD_RUNTIME="$prefix-memcard-runtime" \
       -DGT4_LINUX_IPU_RUNTIME="$prefix-ipu-fast-runtime" \
       -DGT4_LINUX_SPU2_RUNTIME="$prefix-spu2-runtime" \
-      -DGT4_LINUX_HW_GS=ON
+      -DGT4_LINUX_HW_GS=${if stdenv.hostPlatform.isDarwin then "OFF" else "ON"}
     cmake --build game-build --target gt4_linux_window
 
     runHook postBuild
@@ -158,13 +180,28 @@ clangStdenv.mkDerivation {
     install -m644 private/linux074-ee-producer/SCUS_973.28.elf "$game/"
     ln -s ${lib.escapeShellArg (toString image)} "$game/disc.iso"
     makeWrapper "$game/gt4_linux_window" "$out/bin/gt4recomp" \
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ vulkan-loader ]}
+      ${
+        if stdenv.hostPlatform.isDarwin then
+          ''
+            --prefix DYLD_LIBRARY_PATH : ${
+              lib.makeLibraryPath [
+                vulkan-loader
+                moltenvk
+              ]
+            } \
+            --set VK_DRIVER_FILES ${moltenvk}/share/vulkan/icd.d/MoltenVK_icd.json
+          ''
+        else
+          ''
+            --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ vulkan-loader ]}
+          ''
+      }
 
     runHook postInstall
   '';
 
-  doInstallCheck = true;
-  installCheckPhase = ''
+  doInstallCheck = stdenv.hostPlatform.isLinux;
+  installCheckPhase = lib.optionalString stdenv.hostPlatform.isLinux ''
     runHook preInstallCheck
 
     unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
@@ -183,7 +220,7 @@ clangStdenv.mkDerivation {
   };
 
   meta = {
-    description = "Statically recompiled native Linux build of Gran Turismo 4";
+    description = "Statically recompiled native Linux and macOS build of Gran Turismo 4";
     longDescription = ''
       Recompiles Gran Turismo 4 from the selected PS2 disc image during the
       Nix build. The default image comes from the gt4 package. Override the
@@ -196,6 +233,9 @@ clangStdenv.mkDerivation {
     ];
     sourceProvenance = [ lib.sourceTypes.fromSource ];
     mainProgram = "gt4recomp";
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-darwin"
+    ];
   };
 }
