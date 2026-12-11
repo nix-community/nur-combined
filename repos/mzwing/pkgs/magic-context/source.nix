@@ -3,11 +3,11 @@
 { fetchurl }:
 
 let
-  version = "0.49.131";
+  version = "0.49.132";
   src = fetchurl {
     curlOptsList = [ "--compressed" ];
-    url = "https://registry.npmjs.org/@cortexkit/magic-context/-/magic-context-0.49.131.tgz";
-    hash = "sha256-mcffQdYdm1w8ZM1MWKm7zkruqc2FfJJ/aMXt4e5S/cs=";
+    url = "https://registry.npmjs.org/@cortexkit/magic-context/-/magic-context-0.49.132.tgz";
+    hash = "sha256-NzYkpJgqlIIFdyw8mWJ0PPlfQ5QC7WDltcr/TR7GxoM=";
   };
 in
 {

@@ -543,8 +543,8 @@ go = '1.26.11'
     hash = 'sha256-DmV+aiAp8tLl8DCth1xXgvvH8PEOJu1yqpyefcAeouY='
 
   [mod.'github.com/sagernet/sing-quic']
-    version = 'v0.7.2-0.20261203141856-2c66a5f5ee95'
-    hash = 'sha256-eVqqpFDE972TPnS6pHpe40VpkAQzI88E60Ef1Q74TWw='
+    version = 'v0.7.2-0.20261207120018-5d931954bd65'
+    hash = 'sha256-ZollnPWjiMGvmyaqWHI6DZ4qN4cR0/CZSv0ZKZCfLQI='
 
   [mod.'github.com/sagernet/sing-shadowsocks']
     version = 'v0.2.9-0.20260929204512-65740e0f0e3e'
@@ -563,12 +563,12 @@ go = '1.26.11'
     hash = 'sha256-aLARElcePHNvaYvzQkxWpKMKkcnsVThbreFyELVHlA4='
 
   [mod.'github.com/sagernet/sing-tun']
-    version = 'v0.9.7-0.20261206005929-95b95fdbf4fc'
-    hash = 'sha256-D3VM8mfQRX2Qngg1KWN5EQcYXyKss27zdQH73TGE0wU='
+    version = 'v0.9.7-0.20261210153315-5f062b671157'
+    hash = 'sha256-A1R2aSz5pBtzwv4Y+V+T3GznF4W9KFmhSknVElnUzd4='
 
   [mod.'github.com/sagernet/sing-usbip']
-    version = 'v0.0.0-20260817040617-28bd42667eca'
-    hash = 'sha256-bCGkCOCWVvlQN8jz357YrmkNp1lrIUwrWGmQgWVUI+U='
+    version = 'v0.0.0-20261207105222-acdb2783a594'
+    hash = 'sha256-PpxVThd1Y9v7fIfci3DzQNzq1tQ3TdkrBPaoipXOOpc='
 
   [mod.'github.com/sagernet/sing-vmess']
     version = 'v0.2.9-0.20261130040717-f97239c0f17e'
