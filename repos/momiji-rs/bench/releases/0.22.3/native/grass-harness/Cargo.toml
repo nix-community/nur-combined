@@ -1,0 +1,16 @@
+[package]
+name = "grass-readme-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+grass = { version = "=0.13.4", default-features = false }
+
+[workspace]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

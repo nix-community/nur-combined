@@ -11,7 +11,7 @@
 
 A pure-Rust **SCSS → CSS compiler** — a from-scratch dart-sass alternative.
 Zero runtime dependencies, wasm-friendly, usable as a **library** and a
-**CLI**, and designed to match **current** dart-sass byte-for-byte on the
+**CLI**, and designed to match **dart-sass 1.104.1** byte-for-byte on the
 subset it implements.
 
 > Status: v0.x, maturing fast. Compiles real-world SCSS and indented `.sass`
@@ -23,26 +23,20 @@ subset it implements.
 > that denominator means). Every divergence we know about is listed in
 > [docs/dart-sass-divergences.md](docs/dart-sass-divergences.md).
 >
-> Re-checked on 2026-09-17 against a **fresh clone** of that corpus with the
-> **published** 0.15.0 binary — nothing built into the tree, the compiler
-> downloaded from the release page: of its 148 entry points, **138 compile
-> without npm dependencies** (dart-sass 1.104.1 fails on the same ten) and
-> **137 of those 138 are byte-identical to dart**; the one that differs is the
-> `@extend` duplicate-extender case written up in the divergences doc. The npm
-> package, installed from the registry, matches that binary on all 138 — on
-> either engine.
+> On the dependency-free Lichess checkout used for the 0.22.3 benchmarks,
+> both compilers built 138 of the 148 entries. Of those, 137 matched in each
+> output style and all 138 external source maps matched. The differing entry
+> was `ui/learn/css/build/learn.scss`.
+> [Lichess inputs and output checks](bench/releases/0.22.3/bindings.md)
 
 ## Why another Sass compiler?
 
-`grass` is the incumbent Rust implementation and a strong one (it compiles
-Bootstrap/Bulma byte-accurately and is ~2× faster than dart-sass). But it is
-pinned to dart-sass **1.54.3** (mid-2022) and predates the CSS Color Level 4
-overhaul, so it diverges from current dart-sass on, e.g., fractional color
-channels (`rgb(63.75, 127.5, 191.25)` vs rounded hex) and emits hex where
-dart-sass now keeps `rgb()`/`hsl()` forms. `sasso` targets **current**
-dart-sass exactly, with a span-first parser, a modern color model, and a
-zero-dependency, sandbox-friendly core.¹ See
-[`docs/GRASS_LANDSCAPE.md`](docs/GRASS_LANDSCAPE.md) for the full analysis.
+`grass` targets dart-sass 1.54.3. Later Sass releases changed color
+serialization and introduced functions such as `color.channel`, which the
+Bulma revision in our benchmark uses. `sasso` targets dart-sass **1.104.1**
+with a span-first parser, a modern color model and a zero-dependency,
+sandbox-friendly core.¹ [Framework comparison](bench/releases/0.22.3/frameworks.md)
+· [Grass compatibility analysis](docs/GRASS_LANDSCAPE.md)
 
 ¹ Exactly one dependency exists, only on Windows, and only for the CLI's
 `--update`/`--watch` timestamp: `std` exposes no local time on any platform,
@@ -151,9 +145,7 @@ output is byte-identical either way.
 **The `sasso` command** prefers the addon when it is there and falls back to
 wasm when it is not; `SASSO_ENGINE=wasm|native` forces a choice, and
 `sasso --engine` prints which one an install actually runs (a fallback on a
-platform that has a prebuilt addon also says so on stderr — it costs roughly
-half the throughput). It prefers
-neither when there is something better: if a `sasso` **binary** is on `PATH` and
+platform that has a prebuilt addon also says so on stderr). If a `sasso` **binary** is on `PATH` and
 its version matches the package **exactly**, the command line is handed to it
 and the run ends with its exit code — so `brew install momiji-rs/tap/sasso`
 speeds up the `npx sasso` in a project's scripts without touching them
@@ -165,46 +157,31 @@ from a marker in the binary's file before anything is run, so a mismatched
 process start. `SASSO_BINARY=<path>`
 names a binary explicitly, version unchecked, and `SASSO_BINARY=0` turns the
 hand-off off. `SASSO_DEBUG_ENGINE=1` prints which of these happened and why.
-`--watch` always stays in-process, and now by choice rather than for want of
-a watcher: the binary has one, and it polls, because a native watcher would
-be a runtime dependency. Measured on macOS, one settled save per process,
-twelve fresh processes: the npm CLI answers in 34 ms (median), the binary in
-45 ms, dart-sass 1.104.1 in **13196 ms**. Handing off would trade the fastest
-of the three for the second.
+`--watch` stays in-process. The npm CLI combines Node filesystem events with
+a polling sweep. The native binary polls. On an Apple M2 Max, the median time
+from a settled atomic save to updated CSS was **12.9 ms** for the npm CLI,
+**29.6 ms** for the direct binary and **140.7 ms** for native Dart Sass
+1.104.1. Each figure covers twelve fresh watchers with the save spread across
+the polling interval. `--update` delegates to a version-matched binary.
+[Watch measurements and event delivery](bench/releases/0.22.3/bindings.md)
 
-That third number is not a typo and not dart's fault: native filesystem
-events are what is slow on macOS. `fs.watch` on its own, no sasso involved,
-delivers in 552 ms (median) on one Mac here and drops 12 of 20 events
-entirely on another, against 0.2 ms on Linux. So since #164 the npm CLI does
-not rely on them either — it keeps `fs.watch` for latency and sweeps beside
-it for the guarantee. `--update` hands off only on the version-MATCHED path: the
-binary has the flag now, but `SASSO_BINARY` is unchecked by design and may
-name one from before it, so that route stays in-process too. `sasso --engine` reports the
-hand-off rather than taking it.
+**Importing the library** uses size-optimized Wasm for `sasso`, speed-optimized
+Wasm for `sasso/speed`, and the native addon for `sasso/native`. On Lichess's
+138 dependency-free entries, the following median times include process
+startup and compressed CSS writes. Sasso used four workers on four physical
+cores. Dart Sass ran with the same CPU allocation. [CLI flags, one-worker results and parity](bench/releases/0.22.3/bindings.md)
 
-**Importing the library** selects nothing: `import … from "sasso"` is always
-the size-optimised wasm build and ignores `SASSO_ENGINE`, `"sasso/speed"` is
-the faster, larger wasm build, and the addon is the explicit `"sasso/native"`
-subpath. Compiling the 138 stylesheets above in one process, with lila's own
-flags, best of five, one run for the whole table — every figure measured against
-the **published** artifacts, the binary downloaded from the release page and the
-package from `npm install sasso` (2026-09-17, macOS / arm64):
+| CLI, Linux x86-64 | Time for 138 entries |
+|---|---:|
+| sasso release binary | **143.8 ms** |
+| Installed npm CLI handing off to that binary | 169.1 ms |
+| Installed npm CLI using the native addon | 181.3 ms |
+| Installed npm CLI using speed Wasm | 669.9 ms |
+| Native Dart Sass 1.104.1 | 774.6 ms |
 
-| | |
-|---|---|
-| `npx sasso` (native engine) | **266 ms** |
-| `npx sasso` (wasm engine) | 610 ms |
-| the `sasso` 0.15.0 binary | 137 ms |
-| dart-sass 1.104.1 | 2268 ms |
-
-What the hand-off is worth, on 40 entry points with `--style=compressed
---no-source-map` and the same published artifacts (2026-09-18, macOS / arm64,
-one run for all three): the 0.16.0 binary **15.1 ms**, `npx sasso` on the native
-addon **104.1 ms**, and `npx sasso` handing the command line to that same binary
-**48.2 ms** — identical CSS in all 40 files. The 33 ms it does not recover is
-Node: starting it and spawning a child costs 35.0 ms of the 48.2 on a single
-tiny file. Nothing about a stylesheet makes that cheaper, which is why the
-binary is worth installing on its own.
+On a shorter 40-file compressed batch, the native addon took 36.8 ms, native
+Dart Sass took 199.7 ms, and speed Wasm took 310.2 ms. With one worker the
+same Wasm batch took 236.6 ms. [Batch measurements](bench/releases/0.22.3/bindings.md)
 
 **Spawning the compiler from a tool.** You may not need to install the binary
 separately: the platform package that brings the addon also carries the
@@ -221,10 +198,12 @@ const sasso = binaryPath() ?? "node_modules/.bin/sasso";
 spawnSync(sasso, ["src/app.scss:dist/app.css"], { stdio: "inherit" });
 ```
 
-One entry point of a real-world project, `--embed-sources`, Linux/x86_64
-(2026-10-02): **38.3 ms** through `node_modules/.bin/sasso` and **4.3 ms**
-through the binary, against 20.7 ms for dart-sass. The same path works in a
-shell, for a tool that reads `SASS_PATH` or similar:
+For one Lichess entry point with `--embed-sources`, the direct binary took
+**4.3 ms** on Linux x86-64. The installed npm CLI handing off to the same
+binary took **25.6 ms** and the native Dart Sass CLI took **14.6 ms**.
+[Source-map and timing checks](bench/releases/0.22.3/bindings.md)
+
+A shell script can also resolve the bundled executable:
 
 ```console
 $ node --input-type=module -e 'import("sasso/binary").then((m) => console.log(m.binaryPath()))'
@@ -432,55 +411,51 @@ $ python3 spec/check_baseline.py --style compressed  # compressed ratchet
 
 ## Performance
 
-`sasso` is a native, in-process library — no subprocess, no Node, no Dart VM —
-so startup is effectively free, which dominates when a build compiles many
-files. On arm64 macOS it is the **fastest** of the three engines measured,
-beating dart-sass by 19–30× end-to-end and leading `grass` (the incumbent Rust
-compiler) by ~2.3–2.9×:
+On a Ryzen AI MAX+ 395 running Linux, the **sasso 0.22.3 release CLI compiled
+entry points from all 20 standalone projects faster than native Dart Sass 1.109.0**
+in every paired run. With expanded CSS, the **speedup was 2.52–13.19×**
+(Dart time divided by sasso time). Each project ran twelve times
+per engine and style on one core with a warm filesystem cache. The table gives
+medians for fresh processes writing CSS. [All 20 frameworks, peak memory and individual samples](bench/releases/0.22.3/frameworks.md)
 
-| Axis | sasso | grass | dart-sass (bin) | npx sass |
-| --- | --- | --- | --- | --- |
-| Startup² | **1.8 ms** | 1.8 ms | 139 ms | 495 ms |
-| Cold single large file | **11.7 ms** | 26.5 ms | 354 ms | 710 ms |
-| Batch (40 files, 1 process) | **49.0 ms** | 136 ms | 916 ms | — |
-| Pure compile (startup removed) | **7.4 ms** | 21.3 ms | ~216 ms¹ | — |
+| Expanded CSS | sasso 0.22.3 | grass 0.13.4 | Dart Sass 1.104.1 | Dart Sass 1.109.0 |
+|---|---:|---:|---:|---:|
+| Bootstrap | 44.43 ms | 76.83 ms | 137.23 ms | 141.62 ms |
+| Bulma | 111.89 ms | compile error | 371.39 ms | 386.03 ms |
+| USWDS | 150.44 ms | compile error | 1,961.16 ms | 1,983.69 ms |
+| Chirpy | 9.15 ms | 9.53 ms | 24.12 ms | 24.74 ms |
 
-¹ derived (cold − startup) — dart-sass has no in-process loop mode. So sasso is
-~29× faster than dart-sass on **pure compute**, ~30× on a cold single file, and
-~77× on startup; vs `grass` it is ~2.3× cold / ~2.8× batch / ~2.9× pure.
+Against the pinned
+Dart Sass 1.104.1, sasso matched 20/20 expanded and 18/20 compressed outputs
+byte-for-byte. Bootstrap and Nextcloud differed only in license-comment
+indentation. Grass compiled ten of the projects, used less peak memory on
+all ten and produced different CSS bytes on each. On Bulma, sasso used
+123.4 MiB against 74.8 MiB for Dart Sass 1.109.0.
+[Output differences](docs/dart-sass-divergences.md#110-indentation-in-preserved-comments-in-compressed-css)
 
-² Startup compiles a 1-rule file, so it sits at the OS process-spawn floor —
-sasso and grass measure **identically (1.8 ms)** here (the *mean* is dominated
-by scheduler jitter at this sub-2 ms scale). The native library and wasm builds
-remove process startup entirely. A
-**scoped bump-arena allocator** (one audited `unsafe` module, Miri- and
-AddressSanitizer-verified; the rest of the library stays `unsafe`-free) gives a
-further ~1.5× by turning each compile's allocations into a pointer bump freed
-wholesale at the end. Composite values (strings, lists, maps) are
-reference-counted, so reading a `$variable` is an O(1) refcount bump, not a
-deep copy — on a large list passed through a call chain without mutation this
-cuts both instructions (~7×) and peak memory (~13×). A round of evaluator
-allocation trimming — skipping the per-rule selector clone when nothing extends
-it, iterating `@each` over the list's shared handle, and dropping redundant
-per-declaration copies — shaves a further ~2.8% off pure compile on
-representative stylesheets (measured by instructions-retired, since the win is
-below wall-clock jitter at this ms scale; byte-identical output). Eight further
-rounds carry that campaign on — a rule's selector list resolved once and shared,
-carried into the output tree rather than re-materialised, the selector scanners
-reading from an inline character buffer, `@function` and
-`@mixin` frames built only where something lands in them, a built-in call that
-stops collecting argument spans nothing will read, a nested selector resolved
-without the throwaway scaffolding, a number's unit shared rather than copied,
-and a template's literal text handed back rather than rebuilt. On the large
-corpus that is **133.840M → 109.616M instructions and 377,761 → 155,656
-allocations** — -18.1% and -58.8%, arithmetic on the endpoints each round
-reports — every round verifying the sass-spec ratchet at delta +0. The
-per-round tables are in the [0.14.0](CHANGELOG.md#0140---2026-09-17) and
-[0.15.0](CHANGELOG.md#0150---2026-09-17) changelog entries. Full three-way
-methodology, per-file numbers and the correctness diff are in
-[`bench/three_way.md`](bench/three_way.md) — which reports through the earlier
-−27% round and none of the allocation campaign above; run it yourself with
-`cd bench && RUNS=12 WARMUP=3 LOOP_N=200 bash scripts/run_bench.sh`.
+On smaller inputs, **grass wins both cold-start cases**. The same machine ran
+the following synthetic workloads for 15 interleaved rounds on one core.
+The generated input contains 9,303 bytes of SCSS and produces 521,029 bytes
+of expanded CSS with the sasso and Dart CLIs. [Quartiles, npm/npx timings and output hashes](bench/releases/0.22.3/native.md)
+
+| Workload (median ms) | sasso | grass | Dart Sass 1.104.1 | Dart Sass 1.109.0 |
+|---|---:|---:|---:|---:|
+| One rule, fresh CLI | 1.13 | **0.71** | 5.12 | 5.64 |
+| Handwritten stylesheet, fresh CLI | 1.61 | **1.38** | 6.71 | 7.44 |
+| Generated stylesheet, fresh CLI | **7.99** | 21.60 | 70.03 | 73.35 |
+| 40 files, one process, one core | **39.19** | 96.50 | 578.25 | 600.98 |
+| Generated stylesheet, warm in-process compile | **5.69** | 15.44 | — | — |
+
+The grass batch and warm rows use its library through a small Rust driver.
+The Dart CLI rows include process startup. On the 40-file batch, increasing
+sasso from one to 16 workers reduced elapsed time from **39.25 to 5.98 ms**
+and raised peak RSS from **7.2 to 43.3 MiB**. [Worker scaling and samples](bench/releases/0.22.3/frameworks.md#parallel-cli)
+
+The release CLI installs sasso’s scoped bump allocator. The outermost compile
+copies out its result and resets the arena. The December audits trace changes in
+allocation count, peak RSS, and instruction count through the evaluator and
+module loader. [December 10 audit](bench/perf_audit_2026-12-10.md) ·
+[December 11 audit](bench/perf_audit_2026-12-11.md)
 
 ## WebAssembly
 
@@ -491,20 +466,17 @@ the box (built in CI). The
 deployable `.wasm` cdylib ships in two variants, published to npm as
 [`sasso`](https://www.npmjs.com/package/sasso):
 
-| Variant | Build | Over the wire | Compile (large, in Node)³ |
-| --- | --- | --- | --- |
-| **size** (default) | `opt-level = "z"` + LTO + `panic = "abort"` + `strip` + `wasm-opt -Oz` | **~854 KB / ~356 KB gzip** | ~27 ms |
-| **speed** (`sasso/speed`) | `opt-level = 3` + `wasm-opt -O3` | **~1.84 MB / ~637 KB gzip** | ~12 ms |
+| npm import | Wasm bytes | gzip bytes | Warm synchronous compile |
+|---|---:|---:|---:|
+| `sasso` (size) | 1,099,503 | 465,085 | 20.4 ms |
+| `sasso/speed` | 2,041,871 | 761,200 | 9.17 ms |
 
-³ in-process compile of the same large file, Node 22 (best-of-N). The wasm tax
-over native `sasso` (7.7 ms) is ~1.5× for the speed build and ~3.5× for the
-size build; the wasm build runs without the bump arena. Even so the **speed
-build (~12 ms) beats native `grass` (21 ms)** and every dart-sass form a Node
-toolchain can run.
-
-A whole modern Sass compiler — `@use`/`@forward`, `@extend`, the calc engine,
-CSS Color 4 — in a few hundred KB gzipped, far smaller than shipping the
-dart-sass compiler as JavaScript. A browser playground is tracked in the issues.
+These are the synchronous modules in 0.22.3, measured with gzip level 9.
+The same Node 22 benchmark took **6.12 ms** with `sasso/native`, **61.8 ms**
+with a reused Sass Embedded compiler, and **111.7 ms** with npm `sass`
+1.104.1. Each engine compiled the 9,303-byte source into the same 521,028-byte
+CSS string after warmup. The Wasm builds install the scoped bump allocator.
+[Cold starts, async modules and sampling method](bench/releases/0.22.3/bindings.md)
 
 ## Language bindings
 
@@ -531,8 +503,8 @@ identical to dart-sass:
 | **Bridgetown** | [`bridgetown-sasso`](https://rubygems.org/gems/bridgetown-sasso) | [`momiji-rs/bridgetown-sasso`](https://github.com/momiji-rs/bridgetown-sasso) |
 | **Hanami** (2.1+) | [`hanami-sasso`](https://rubygems.org/gems/hanami-sasso) | [`momiji-rs/hanami-sasso`](https://github.com/momiji-rs/hanami-sasso) |
 
-Each compiles Sass without a Node toolchain — typically ~6–7× faster per compile
-than the Node `sass` default (and far faster cold, with no process spawn).
+These integrations call the Rust compiler from Ruby. The Node measurements above
+cover the first-party JS package. [Binding benchmarks](bench/releases/0.22.3/bindings.md)
 
 ## C ABI — use sasso from any language
 

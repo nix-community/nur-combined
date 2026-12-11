@@ -258,6 +258,15 @@ Measured on 2026-12-11 with the Dart Sass 1.104.1 CLI in expanded and compressed
 | Declare a variable before the first legacy import of a same-named forward, then emit its value | The CSS and source map use the forwarded definition | The CSS uses the forwarded definition and the map points to the earlier local declaration |
 | Configure a module's starred variable with a non-null value using `@use … with` or `@forward … with` | Maps the value to the configuring expression | Emits the configured CSS with the value's mapping segment omitted |
 
+### 1.10 Indentation in preserved comments in compressed CSS
+
+On the pinned Bootstrap entry (`d35950e`), sasso 0.22.3 keeps two extra spaces
+on each of four lines of the license comment. On Nextcloud (`4d3b85a`), it
+keeps one extra space on three lines in each of three license comments.
+Everything after aligning those comment bytes matches the Dart Sass 1.104.1
+CLI. Expanded CSS matches on both entries. Measured on 2026-12-11.
+[Framework entries and CSS hashes](../bench/releases/0.22.3/frameworks.md)
+
 ## 2. Values and built-in semantics
 
 A wrong value, or a missing error, rather than a wrong message.
