@@ -41,7 +41,7 @@
   cliZip ? null,
 }:
 let
-  version = "26.0.0.851";
+  version = "26.0.1.450";
   ideaVersion = "2026.1.3";
   upstreamRev = "f7afbf391f5ea96fce6a1034d835274d6327bfe3"; # tag v26.0.0
   givenMac = macZip;
