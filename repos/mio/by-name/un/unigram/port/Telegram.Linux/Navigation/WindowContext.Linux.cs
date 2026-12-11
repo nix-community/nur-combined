@@ -700,12 +700,13 @@ namespace Telegram.Navigation
         /// </summary>
         public void UpdateTitleBar()
         {
-            // On Linux, extend content into the title bar to match Windows Unigram (no double
-            // title bar): Uno's X11WindowWrapper listens to ExtendViewIntoTitleBarChanged and
-            // clears _MOTIF_WM_HINTS decorations, WindowPresenter renders the Fluent caption
-            // buttons, and X11Window handles _NET_WM_MOVERESIZE drag/resize.
-            // macOS (and UNIGRAM_SYSTEM_TITLEBAR=1 on Linux) keep the native window frame.
-            CoreApplication.GetCurrentView().TitleBar.ExtendViewIntoTitleBar = UseCustomTitleBar;
+            // Linux uses the fully custom Fluent frame: Uno removes the X11 decorations and
+            // WindowPresenter draws the caption buttons. macOS keeps its native frame and traffic
+            // lights, but lets the app content extend under the native titlebar so the 40px
+            // Telegram caption row occupies that space instead of appearing as a second bar.
+            // SetTitleBar still hands the drag region to the native host on macOS.
+            CoreApplication.GetCurrentView().TitleBar.ExtendViewIntoTitleBar = UseCustomTitleBar
+                || OperatingSystem.IsMacOS();
         }
 
         private void ClearTitleBar(ApplicationView view)
