@@ -6,10 +6,12 @@
   makeBinaryWrapper,
   unzip,
   cacert,
+  curl,
+  nix,
+  python3,
   git,
   gnugrep,
   gnused,
-  nix-update,
   writeShellApplication,
 }:
 
@@ -25,13 +27,13 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "duckduckgo-browser";
-  version = "0-unstable-2026-12-09";
+  version = "1.220.0-904+macos";
 
   src = fetchFromGitHub {
     owner = "duckduckgo";
     repo = "apple-browsers";
-    rev = "53c3b75980bcee90cb19b5927027f76f29b49bc6";
-    hash = "sha256-+HAN7+/h/WG6B+N3fIJTiNrcXZaiPcjaJwUGhIl7JjQ=";
+    rev = "1.220.0-904+macos";
+    hash = "sha256-5g8Vce2AHYlEr/5+YtFCxrmDVLHaxjoG4CtqwzItGz0=";
   };
 
   nativeBuildInputs = [
@@ -50,27 +52,49 @@ stdenvNoCC.mkDerivation {
     name = "update-duckduckgo-browser";
     runtimeInputs = [
       cacert
+      curl
+      nix
+      python3
       git
       gnugrep
       gnused
-      nix-update
     ];
     text = ''
-      export UPDATE_NIX_ATTR_PATH="duckduckgo-browser"
       export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
       cd "$(git rev-parse --show-toplevel)"
-      nix-update --version=branch duckduckgo-browser "$@"
-      # The package tracks an unreleased commit, but nix-update derives a
-      # project version from upstream. Keep the repo's 0-unstable-<date>
-      # convention instead of baking upstream's version string in.
-      sed -i -E \
-        's/^(  version = )"[^"]*-unstable-([0-9]{4}-[0-9]{2}-[0-9]{2})";/\1"0-unstable-\2";/' \
-        by-name/du/duckduckgo-browser/package.nix
-      grep -q '^  version = "0-unstable-[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}";' \
-        by-name/du/duckduckgo-browser/package.nix || {
-        echo "error: nix-update did not leave a 0-unstable-<date> version" >&2
+      package=by-name/du/duckduckgo-browser/package.nix
+      tag=$(curl --fail --silent --show-error \
+        'https://github.com/duckduckgo/apple-browsers/releases.atom' \
+        | grep -oE '<title>[^<]+\+macos</title>' \
+        | head -n 1 \
+        | sed -E 's#<title>(.*)</title>#\1#')
+      if [ -z "$tag" ] || [ "$tag" = null ]; then
+        echo "error: no macOS release tag found" >&2
         exit 1
-      }
+      fi
+      encoded_tag=$(printf '%s' "$tag" | sed 's/+/%2B/g')
+      nix32=$(nix-prefetch-url --unpack \
+        "https://github.com/duckduckgo/apple-browsers/archive/refs/tags/$encoded_tag.tar.gz")
+      hash=$(nix hash convert --hash-algo sha256 --from nix32 --to sri "$nix32")
+      python3 - "$package" "$tag" "$hash" <<'PY'
+      from pathlib import Path
+      import re
+      import sys
+
+      package, tag, hash_value = sys.argv[1:]
+      path = Path(package)
+      content = path.read_text()
+      content = re.sub(r'(?m)^  version = "[^"]+";', f'  version = "{tag}";', content, count=1)
+      start = content.index("  src = fetchFromGitHub {")
+      end = content.index("  };", start)
+      source = content[start:end]
+      source = re.sub(r'(?m)^    rev = "[^"]+";', f'    rev = "{tag}";', source, count=1)
+      source = re.sub(r'(?m)^    hash = "sha256-[^"]+";', f'    hash = "{hash_value}";', source, count=1)
+      path.write_text(content[:start] + source + content[end:])
+      PY
+      grep -Fq "  version = \"$tag\";" "$package"
+      grep -Fq "    rev = \"$tag\";" "$package"
+      grep -Fq "    hash = \"$hash\";" "$package"
     '';
   };
 
