@@ -4,7 +4,7 @@
 
 ### Required — direct access to code, infra, or identity
 
-- [ ] repo-maintainer-forgejo-token — Forgejo PAT (repo scope): push + CI dispatch. Highest priority.
+- [x] repo-maintainer-forgejo-token — VERIFIED 2026-12-10: service polling clean (exit 0 since 14:23 deploy), triaging backlog.
 - [ ] forgejo-runner-token-nas — rogue runner would eat CI job secrets (incl. REAL_GH_TOKEN). Re-register runner after rotating.
 - [ ] k3s-token — cluster join token; check `kubectl get nodes` for unknowns after rotating.
 - [ ] authentik-secret-key + authentik-db-password — IdP session signing + Postgres (all OIDC sessions invalidate).
@@ -13,6 +13,7 @@
 - [ ] atlassian_api_token — work-side; loop in work security if scopes were broad.
 - [ ] rclone_nas_smb_password — NAS SMB creds; check NAS login audit for unknowns.
 - [x] github_work_pat — user confirmed revoked + recreated in `secrets.yaml` 2026-12-06.
+- [x] REAL_GH_TOKEN (Forgejo repo secret `toyvo/nixcfg` → Settings → Secrets) — ROTATED + VERIFIED 2026-12-10: update job green (1m, branch `update-lock` @ `fc57b954` pushed). Was dead → api.github.com `401 Bad credentials` on runs 461/469/470.
 - [x] forgejo-runner-uuid-nas — NOT a secret, just an identifier. No action needed.
 
 ### Recommended soon (LAN/gated, long-lived bearer creds)
@@ -100,6 +101,8 @@ Outstanding work and follow-up items for this repository.
 ## Forgejo (git.toyvo.dev) Enhancements
 
 ## Forgejo Actions Enhancements (CI runner on the nas) (git.toyvo.dev)
+
+- [ ] Deploy secrets.yaml int→str fix to nas (2026-12-10: `signal_agent_account`, `signal_toyvo_account`, `discord_client_id` were stored as YAML ints, so `sops-install-secrets` aborted activation with "not a string" — `/run/secrets` never populated, `forgejo-runner-nas` loops `243/CREDENTIALS`, k3s waits on `/run/secrets/k3s-token`. Types fixed to str in working copy; still needs `deploy .#nas` or `nixos-rebuild switch` + reboot, then verify `forgejo-runner-nas` active and runner shows idle in Forgejo UI).
 
 - [ ] Re-add an `aarch64-linux` CI job in `.forgejo/workflows/build.yml` once an aarch64 Forgejo runner exists (only runner today is nas/`x86_64-linux`; the removed job also built the x86_64 system list by copy-paste — it must build the aarch64 systems instead).
 - [ ] Authentik OIDC login for Forgejo

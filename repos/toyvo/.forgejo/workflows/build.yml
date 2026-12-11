@@ -366,18 +366,36 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ needs.update.outputs.branch }}
-      - name: Build x86_64-linux
+      - name: Build Framework
         run: |
           nix run nixpkgs#nixos-rebuild -- build --file systems/framework/system.nix --no-link
+      - name: Build HP-Envy
+        run: |
           nix run nixpkgs#nixos-rebuild -- build --file systems/HP-Envy/system.nix --no-link
+      - name: Build HP-ZBook
+        run: |
           nix run nixpkgs#nixos-rebuild -- build --file systems/HP-ZBook/system.nix --no-link
+      - name: Build MacMini-Intel
+        run: |
           nix run nixpkgs#nixos-rebuild -- build --file systems/MacMini-Intel/system.nix --no-link
+      - name: Build nas
+        run: |
           nix run nixpkgs#nixos-rebuild -- build --file systems/nas/system.nix --no-link
+      - name: Build Protectli
+        run: |
           nix run nixpkgs#nixos-rebuild -- build --file systems/Protectli/system.nix --no-link
+      - name: Build router
+        run: |
           nix run nixpkgs#nixos-rebuild -- build --file systems/router/system.nix --no-link
-          nix run nixpkgs#nixos-rebuild -- build --file systems/steamdeck/system.nix --no-link
+      - name: Build Thinkpad
+        run: |
           nix run nixpkgs#nixos-rebuild -- build --file systems/Thinkpad/system.nix --no-link
+      - name: Build WSL
+        run: |
           nix run nixpkgs#nixos-rebuild -- build --file systems/wsl/system.nix --no-link
+      - name: Build steamdeck
+        run: |
+          nix run nixpkgs#nixos-rebuild -- build --file systems/steamdeck/system.nix --no-link
   # aarch64-linux:
   #   needs: build
   #   timeout-minutes: 240

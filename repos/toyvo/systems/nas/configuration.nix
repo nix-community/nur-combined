@@ -539,7 +539,7 @@ in
       opencode_api_key = { };
       openrouter_api_key = { };
       protonmail-bridge-smtp-password.mode = "0444";
-      repo-maintainer-forgejo-token = { };
+      forgejo_toyvo_token = { };
       signal_agent_account = { };
       signal_toyvo_account = { };
     };
@@ -561,7 +561,7 @@ in
         owner = "agent";
       };
       "repo-maintainer.env".content = ''
-        FORGEJO_TOKEN=${config.sops.placeholder.repo-maintainer-forgejo-token}
+        FORGEJO_TOKEN=${config.sops.placeholder.forgejo_toyvo_token}
         OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode_api_key}
       '';
       "signal-cli.env" = {

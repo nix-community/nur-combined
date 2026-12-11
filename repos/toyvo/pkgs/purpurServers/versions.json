@@ -160,7 +160,11 @@
     "version": "26.2-2633"
   },
   "26.3": {
-    "hash": "sha256-JJe3dFgBB/8Lm8FP7YbocoIWL5lx/ao91oNjBLA9vMU=",
-    "version": "26.3-2661"
+    "hash": "sha256-feS3aFnWYRdkwlCDPV9lgWb4p1ZEDAGieQTSQAz3odM=",
+    "version": "26.3-2662"
+  },
+  "26.4": {
+    "hash": "sha256-9eslgBOb3zelBg49IeVyYRVtErxntZFXgRfbss2AFfY=",
+    "version": "26.4-2663"
   }
 }
