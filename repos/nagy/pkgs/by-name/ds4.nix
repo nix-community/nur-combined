@@ -7,7 +7,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "ds4";
-  version = "0-unstable-2026-12-07";
+  version = "0-unstable-2026-12-09";
 
   strictDeps = true;
   __structuredAttrs = true;
@@ -15,8 +15,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "antirez";
     repo = "ds4";
-    rev = "9004a48bf9a0a1ef18ebb60b0ac5bd709d89341e";
-    hash = "sha256-9IlFOUzwZCVURqg+d6lcgjs52IZ421ajocpcL2Us++E=";
+    rev = "68112aaa8e8edefd8657d7f7a648c8f98666ed12";
+    hash = "sha256-VnUC9VeZAuweqm5tqd2241IzKemySuuYaxsitiq5SZg=";
   };
 
   enableParallelBuilding = true;
