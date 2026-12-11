@@ -10,10 +10,10 @@ rustPlatform.buildRustPackage {
   src = fetchFromGitHub {
     owner = "thukumo";
     repo = "rclamonacc";
-    rev = "7987b2628cf3c9e69602b21415fd21877d6fe3c8";
-    hash = "sha256-+rAiKqxwSPGUWRBCVYa1UUnW68NlKIbhQbE3FNItB38=";
+    rev = "022ff1707ff4bd73f0577be0524d6d72b066bc9d";
+    hash = "sha256-kECrLRQ4mzAmPzSE3dLkUp2RDLEv6qS5yu7iu3qie/s=";
   };
-  cargoHash = "sha256-XjLMb7EN/Pso/ViEuDkbMAsoQPAVJg+F6OoS4YnWIho=";
+  cargoHash = "sha256-TC31VsqGXRJChqei5tsFovLl3sTHB3MHX7cklOn1ZYw=";
   meta = with lib; {
     description = "Realtime Scanner like clamonacc";
     license = {
