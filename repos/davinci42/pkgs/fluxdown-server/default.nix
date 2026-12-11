@@ -19,18 +19,18 @@ stdenvNoCC.mkDerivation (
       assets = {
         x86_64-linux = {
           asset = "FluxDown-Server-${finalAttrs.version}-linux-x64.tar.gz";
-          hash = "sha256-YCh11yq7+knVtXTJ52Op8OkQcDRyUfZPKBSsDEnxlfE=";
+          hash = "sha256-O6vqqeY3iA/P37vjw0E1FEMVmRSeRwlOhTIJm/1uKG4=";
         };
         aarch64-linux = {
           asset = "FluxDown-Server-${finalAttrs.version}-linux-arm64.tar.gz";
-          hash = "sha256-GwqZvfFKfuJTtfG4H+oUBZhFXtcoCb3WemnJmZ2gKFw=";
+          hash = "sha256-FPnukpk2qRqvaY70VdT/pp1M13RvJVBELvUuLjRyoV4=";
         };
       };
     };
   in
   {
     pname = "fluxdown-server";
-    version = "0.6.13";
+    version = "0.6.14";
 
     inherit (release) src;
 
