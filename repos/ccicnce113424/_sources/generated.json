@@ -80,13 +80,13 @@
     "fast-nix-gc": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-JPUQCgDBC_4mem3VK7+oUmsBAbeVhMaz4vqhW8rED2s=/Cargo.lock",
+                "sha256-KP6IcjC9E5OBQj8jpAunmFTrcBB_kHcN+8IjoV7Dn2E=/Cargo.lock",
                 {
                     "harmonia-file-core-3.1.0": "sha256-YklzRujFo5lvFsdLoedE6OL6OvSwNk/nfwlGxulyTS4="
                 }
             ]
         },
-        "date": "2026-12-01",
+        "date": "2026-12-10",
         "extract": null,
         "name": "fast-nix-gc",
         "passthru": null,
@@ -98,12 +98,12 @@
             "name": null,
             "owner": "Mic92",
             "repo": "fast-nix-gc",
-            "rev": "387951197d3a9ad4900bf330fb543248b9f9a0a7",
-            "sha256": "sha256-JPUQCgDBC/4mem3VK7+oUmsBAbeVhMaz4vqhW8rED2s=",
+            "rev": "aa50b1e254d7f1fbd196f1b6723bbb684560992e",
+            "sha256": "sha256-KP6IcjC9E5OBQj8jpAunmFTrcBB/kHcN+8IjoV7Dn2E=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "387951197d3a9ad4900bf330fb543248b9f9a0a7"
+        "version": "aa50b1e254d7f1fbd196f1b6723bbb684560992e"
     },
     "flake-linter": {
         "cargoLock": null,
@@ -424,7 +424,7 @@
     },
     "pipewire-bluez5-lhdc-git": {
         "cargoLock": null,
-        "date": "2026-12-10",
+        "date": "2026-12-11",
         "extract": null,
         "name": "pipewire-bluez5-lhdc-git",
         "passthru": null,
@@ -434,13 +434,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "ef6070c614000cafe241cacae70a67fb206af1a1",
-            "sha256": "sha256-CfGY4a29+jWhlokpGGeFcApqk6bBNpRdDHGx7wQw7Ck=",
+            "rev": "ad6efbe2525c327ec6bfa277cd7c40641d96971e",
+            "sha256": "sha256-OKSo3X3qCLB/Rb6LwNcks6tbwkKrfoZmoVa/NuNM0Ns=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://gitlab.freedesktop.org/pipewire/pipewire.git"
         },
-        "version": "ef6070c614000cafe241cacae70a67fb206af1a1"
+        "version": "ad6efbe2525c327ec6bfa277cd7c40641d96971e"
     },
     "pixes": {
         "cargoLock": null,
@@ -538,11 +538,11 @@
     "reboot-to-windows": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-du1AjzedQQJSYSWbljEmGoSbYHKHA6LqPtfbNQ+DwZQ=/Cargo.lock",
+                "sha256-D6xRM9gGqX56HwsYVTIcZfHAAuKZ4sgKyPjDiscRgsc=/Cargo.lock",
                 {}
             ]
         },
-        "date": "2026-12-09",
+        "date": "2026-12-10",
         "extract": null,
         "name": "reboot-to-windows",
         "passthru": null,
@@ -554,12 +554,12 @@
             "name": null,
             "owner": "ccicnce113424",
             "repo": "reboot-to-windows",
-            "rev": "03d613cbdb5ced25678ad9805edc4b2ce25d62b8",
-            "sha256": "sha256-du1AjzedQQJSYSWbljEmGoSbYHKHA6LqPtfbNQ+DwZQ=",
+            "rev": "1d9df6d2040cc639efd06209fa56cdfb20b2eb28",
+            "sha256": "sha256-D6xRM9gGqX56HwsYVTIcZfHAAuKZ4sgKyPjDiscRgsc=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "03d613cbdb5ced25678ad9805edc4b2ce25d62b8"
+        "version": "1d9df6d2040cc639efd06209fa56cdfb20b2eb28"
     },
     "splayer-kde-bar-lyc": {
         "cargoLock": null,
