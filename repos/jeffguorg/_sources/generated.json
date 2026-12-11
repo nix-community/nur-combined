@@ -102,7 +102,7 @@
     "codex": {
         "cargoLock": {
             "codex-rs/Cargo.lock": [
-                "sha256-LKMtupZo+jW1wm+xZQYoWH6YUeEil71sVrdVUQDe1fo=/codex-rs/Cargo.lock",
+                "sha256-n6pZ7ZZAmWEpQPSavk2SpHnJ85xKPnItNott_hgXn3A=/codex-rs/Cargo.lock",
                 {
                     "crossterm-0.29.0": "sha256-XI1HM9xpS152Fx49TEvnnXNOJ7ikKWVQaYDxg+/ngOg=",
                     "h3-0.0.8": "sha256-fgE0AMj5d4iattTC/yQwnACV8uEu+KR7wD29xfEm8M0=",
@@ -129,12 +129,12 @@
             "name": null,
             "owner": "openai",
             "repo": "codex",
-            "rev": "rust-v0.175.0",
-            "sha256": "sha256-LKMtupZo+jW1wm+xZQYoWH6YUeEil71sVrdVUQDe1fo=",
+            "rev": "rust-v0.177.1",
+            "sha256": "sha256-n6pZ7ZZAmWEpQPSavk2SpHnJ85xKPnItNott/hgXn3A=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "rust-v0.175.0"
+        "version": "rust-v0.177.1"
     },
     "codex-bin-amd64-darwin": {
         "cargoLock": null,
@@ -145,11 +145,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-217MP0QI8rG1rYgv0AWnTiWApbhTv4xLxGmp0N5w9JU=",
+            "sha256": "sha256-oYLuvb1LPDFr6oBtYn6bgl5hIiFmHRqhNQy/AM55mo0=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-darwin-x64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.1-darwin-x64.tgz"
         },
-        "version": "0.175.0"
+        "version": "0.177.1"
     },
     "codex-bin-amd64-linux": {
         "cargoLock": null,
@@ -160,11 +160,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-7TTiKJrmN/e/K7ehKNZZj/jhTx7itpSSVr7dV9FvzOc=",
+            "sha256": "sha256-JrS3/c4SGewo3r7jIfoUctGCcsCKLKHI0EH4HdnCPrE=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-linux-x64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.1-linux-x64.tgz"
         },
-        "version": "0.175.0"
+        "version": "0.177.1"
     },
     "codex-bin-arm64-darwin": {
         "cargoLock": null,
@@ -175,11 +175,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-jrktF7m7qzv47bv2zakmzfCjEtsYTjzV7XfD7pUTYL4=",
+            "sha256": "sha256-cAXhDPQd3meZPbYwU748eRvlrh60vAm1vxO31rtJcFs=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-darwin-arm64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.1-darwin-arm64.tgz"
         },
-        "version": "0.175.0"
+        "version": "0.177.1"
     },
     "codex-bin-arm64-linux": {
         "cargoLock": null,
@@ -190,11 +190,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-es1ooleRPWLalfVHyQ9c/myrFMTCPhdBhqYDX5AhdCM=",
+            "sha256": "sha256-srvenmY2fsSZ2bWdvqwXV/VjSsLxxo9AxSqdyxqDJ1Y=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-linux-arm64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.1-linux-arm64.tgz"
         },
-        "version": "0.175.0"
+        "version": "0.177.1"
     },
     "create-tauri-app": {
         "cargoLock": {
@@ -468,11 +468,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-UtKy5tZ4OrLmj4KQaLR+pgxCjBe9VRxpjqOuZ5JNX4I=",
+            "sha256": "sha256-3MDa1C6wHflwT2uml8LMVtFbHkOdSS/3fT336qOq4H0=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.9/omp-darwin-x64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.11/omp-darwin-x64"
         },
-        "version": "v19.4.9"
+        "version": "v19.4.11"
     },
     "oh-my-pi-bin-amd64-linux": {
         "cargoLock": null,
@@ -483,11 +483,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-x1Yg5HM/tdScstBpDFB1jCWUvOZObDBgS3rcPpy1wVY=",
+            "sha256": "sha256-Z34TpXQfu3tUhXmfkOLFST067JzCLMuYvY/oHNrDROc=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.9/omp-linux-x64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.11/omp-linux-x64"
         },
-        "version": "v19.4.9"
+        "version": "v19.4.11"
     },
     "oh-my-pi-bin-arm64-darwin": {
         "cargoLock": null,
@@ -498,11 +498,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-7RQcECEkINVLVkjbiqZGTG5FeEvo53PKzi9ttimaJoI=",
+            "sha256": "sha256-sssq7UCaswQBGEcEJy+Q1NkkzAsPj1GGehgtkN9gxaU=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.9/omp-darwin-arm64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.11/omp-darwin-arm64"
         },
-        "version": "v19.4.9"
+        "version": "v19.4.11"
     },
     "oh-my-pi-bin-arm64-linux": {
         "cargoLock": null,
@@ -513,11 +513,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-On6XDk4ljPnPLo4NzvdVGqG9p4Uly9vWsEYA3IWXryo=",
+            "sha256": "sha256-7HpTQYVipJdQJidtnGdQqBzxzCVwBxpd71agEQr+ZWY=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.9/omp-linux-arm64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.11/omp-linux-arm64"
         },
-        "version": "v19.4.9"
+        "version": "v19.4.11"
     },
     "pi-agent": {
         "cargoLock": null,
@@ -543,11 +543,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-VPO/q8rCAsB4eqgOWUh5jk01r+7Y5JLauOEeHK0h7Ms=",
+            "sha256": "sha256-TdK0IRVygGt4bAtVbLekPv/WKwB9cjU5TfGvzDNcyR8=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.8.0/pi-darwin-x64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.1/pi-darwin-x64.tar.gz"
         },
-        "version": "v1.8.0"
+        "version": "v1.9.1"
     },
     "pi-agent-bin-amd64-linux": {
         "cargoLock": null,
@@ -558,11 +558,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-rLlD4z5x/m9Nt4b4aXJNP0P6INzKxda2t+DXRhgxovA=",
+            "sha256": "sha256-FOyJigH20LerWnzk+Rcno09kOtQGG/HaM73zuaCyQqA=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.8.0/pi-linux-x64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.1/pi-linux-x64.tar.gz"
         },
-        "version": "v1.8.0"
+        "version": "v1.9.1"
     },
     "pi-agent-bin-arm64-darwin": {
         "cargoLock": null,
@@ -573,11 +573,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-1eNPR+6lbsCq1u8aO+u3JW3DM5LK5bZC9Ro1qEQ2BMQ=",
+            "sha256": "sha256-WDud+wxnbpc3lh2ZLOWxa/Nk02ULejE/ygI9fPBSkzk=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.8.0/pi-darwin-arm64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.1/pi-darwin-arm64.tar.gz"
         },
-        "version": "v1.8.0"
+        "version": "v1.9.1"
     },
     "pi-agent-bin-arm64-linux": {
         "cargoLock": null,
@@ -588,11 +588,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-Ao8mzC0CUJG5lBk2YNXcCK1QpxtOwUkoZhrjyatuL54=",
+            "sha256": "sha256-t0ai8rLwux1sYhmuNwwjuRFwszZSQj1vE4/OcD8A8iU=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.8.0/pi-linux-arm64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.1/pi-linux-arm64.tar.gz"
         },
-        "version": "v1.8.0"
+        "version": "v1.9.1"
     },
     "pi-agent-git": {
         "cargoLock": null,
