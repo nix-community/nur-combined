@@ -1,5 +1,5 @@
 {
-  version = "0.20.0";
-  x86_64-linux = "f6087e7b4ae3b1ecd4ef9fe9e32db107ca23717cece1a11b7b6140d41ea716af";
-  aarch64-linux = "4f7551cf638783dc551d13f7743ec3f05a93017e035654771f12982bb932991e";
+  version = "0.21.0";
+  x86_64-linux = "c2528a92a18eed37bd19439323cf86fb67d05088b5c9ef925a5105c2e9b5dde7";
+  aarch64-linux = "ccc5fe7b0b705c13dd7ab136f16a62689f58a7abbd85f3f98da9735488b3b0be";
 }

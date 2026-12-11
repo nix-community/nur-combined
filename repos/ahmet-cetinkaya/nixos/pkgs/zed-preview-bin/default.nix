@@ -19,7 +19,7 @@
   zlib,
 }: let
   pname = "zed-preview-bin";
-  version = "1.32.0-pre";
+  version = "1.33.0-pre";
   runtimeLibs = [
     alsa-lib
     fontconfig
@@ -40,13 +40,13 @@
     then
       fetchurl {
         url = "https://github.com/zed-industries/zed/releases/download/v${version}/zed-linux-x86_64.tar.gz";
-        sha256 = "644a36d67dd3b2bec50c5c7e5fb567c357b1a81f91ec5afa699c7ff524320464";
+        sha256 = "b96664d98b22e28920d86d00617a9898351c53a6e2a73c97c33d3fdc24f6c087";
       }
     else if stdenvNoCC.hostPlatform.system == "aarch64-linux"
     then
       fetchurl {
         url = "https://github.com/zed-industries/zed/releases/download/v${version}/zed-linux-aarch64.tar.gz";
-        sha256 = "3bef9d0fb743a67d4fb396b58535ee89fb909f495b69407a341ee9c18dbcc64a";
+        sha256 = "d7499b88b0cac53e6df444b0a2c37d1bc5843f31393a0dbc25f0452b8e6d37ab";
       }
     else throw "Unsupported system for ${pname}: ${stdenvNoCC.hostPlatform.system}";
 in
