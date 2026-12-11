@@ -6,7 +6,7 @@
   src = fetchFromGitHub {
     owner = "zed-industries";
     repo = "delta-nix";
-    rev = "139fa78bf4d840c273ce6b7deb0f1e4c4f063b54";
-    hash = "sha256-TWelI19JF7t130zCDTVHm4FxJskv9cxlqGI5tI4n7A4=";
+    rev = "f39962f81e6a5fb958f64d247d0f000cfe5ba482";
+    hash = "sha256-zrbrmDB3it8uQqUUAAH+y4XVFbdyze0Je1t1+2UbFEI=";
   };
 }
