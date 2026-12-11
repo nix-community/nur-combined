@@ -32,15 +32,6 @@ def hash_archive(url: str) -> str:
     ).stdout.strip()
 
 
-def resolve_tag(tag: str) -> str:
-    output = run("git", "ls-remote", f"https://github.com/{OWNER}/{REPO}.git", f"refs/tags/{tag}").stdout
-    for line in output.splitlines():
-        revision, ref = line.split()
-        if ref == f"refs/tags/{tag}":
-            return revision
-    raise RuntimeError(f"Could not resolve release tag {tag}")
-
-
 def refresh_dependency_hash(package: Path, system: str) -> None:
     result = run("nix", "build", FLAKE_ATTR.format(system=system), "--no-link", check=False)
     if result.returncode == 0:
@@ -74,7 +65,20 @@ def main() -> int:
     published = datetime.datetime.fromisoformat(
         release["published_at"].replace("Z", "+00:00")
     ).strftime("%Y-%m-%d")
-    revision = resolve_tag(tag)
+    # Hash the immutable commit archive, while keeping the package rev pinned to
+    # the human-readable release tag.
+    tag_ref = f"refs/tags/{tag}"
+    remote = run(
+        "git",
+        "ls-remote",
+        f"https://github.com/{OWNER}/{REPO}.git",
+        tag_ref,
+        f"{tag_ref}^{{}}",
+    ).stdout
+    refs = {line.split()[1]: line.split()[0] for line in remote.splitlines()}
+    revision = refs.get(f"{tag_ref}^{{}}", refs.get(tag_ref))
+    if revision is None:
+        raise RuntimeError(f"Could not resolve release tag {tag}")
     source_hash = hash_archive(
         f"https://github.com/{OWNER}/{REPO}/archive/{revision}.tar.gz"
     )
@@ -83,7 +87,7 @@ def main() -> int:
     substitutions = (
         (r'(?m)^(  version = )"[^"]+";', rf'\g<1>"{version}-unstable-{published}";'),
         (r'(?m)^(  upstreamVersion = )"[^"]+";', rf'\g<1>"{version}";'),
-        (r'(?m)^(    rev = )"[^"]+";', rf'\g<1>"{revision}";'),
+        (r'(?m)^(    rev = )"[^"]+";', rf'\g<1>"{tag}";'),
         (r'(?m)^(    hash = )"[^"]+";', rf'\g<1>"{source_hash}";'),
         (r'(?m)^    "\$out/bin/magnitude" --version \| grep -Fx "[^"]+"$',
          f'    "$out/bin/magnitude" --version | grep -Fx "{version}"'),

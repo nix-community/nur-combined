@@ -16,7 +16,7 @@ let
   src = fetchFromGitHub {
     owner = "magnitudedev";
     repo = "magnitude";
-    rev = "4df9fb680431bff13e954a5ccfa5dddc2f5b8a7c";
+    rev = "@magnitudedev/cli@0.3.26";
     hash = "sha256-ROUmR2Ap8isc6lQGokMImKsxTtVHFsfg8oU6jOkdueE=";
   };
 
