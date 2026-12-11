@@ -21,11 +21,17 @@ into the `GT7` executable, installing `GT7`, `libs/` and `app0/CUSA24769` under
 the prepared `GT7` from that folder. `sce_sys/license.info` is skipped because
 it is encrypted with a per-console key that the package does not carry.
 
+On Darwin the prepared image targets `macos` instead of `linux`. Only the GT7
+supplemental module in `libs/` is available there (and only on x86-64 Darwin),
+because the base Ryty guest libraries are x86-64 Linux builds; a ported game
+needs those modules before it can run.
+
 The converted game and its `sce_module` game modules (SELF containers) are
 ported together, and the native Linux runtime installs the placeholder PRXs
-for the PS4 libraries it does not implement. Booting still stops at the
-exports GT7 1.71 needs from shadGT's renderer (`libSceGnmDriver` and a few
-`libSceVideoOut` calls); that renderer remains Windows-only.
+for the PS4 libraries it does not implement. The Darwin build has no base
+guest runtime libraries, so its `libs/` folder is incomplete. Booting still
+stops at the exports GT7 1.71 needs from shadGT's renderer (`libSceGnmDriver`
+and a few `libSceVideoOut` calls); that renderer remains Windows-only.
 
 For the generic `rygt` package, start with the decrypted `eboot.bin` and
 `sce_module` folder from your own dump. Keep `app0/CUSA24769` beside the
