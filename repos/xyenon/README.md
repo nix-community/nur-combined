@@ -141,7 +141,7 @@ Uncomment this if you use travis:
 <details>
 <summary><strong><code>magpie</code></strong> — Manage models, providers, and accounts for AI coding agents in one place</summary>
 
-- **Version:** `0.1.6209`
+- **Version:** `0.1.6258`
 - **License:** MIT
 - **Homepage:** [https://github.com/yetone/magpie](https://github.com/yetone/magpie)
 - **Build:** `nix build github:XYenon/nur-packages#magpie`
@@ -261,7 +261,7 @@ Uncomment this if you use travis:
 <details>
 <summary><strong><code>rime-moegirl</code></strong> — RIME dictionary file for entries from zh.moegirl.org.cn</summary>
 
-- **Version:** `20261024`
+- **Version:** `20261211`
 - **License:** Unlicense
 - **Homepage:** [https://github.com/outloudvi/mw2fcitx](https://github.com/outloudvi/mw2fcitx)
 - **Build:** `nix build github:XYenon/nur-packages#rime-moegirl`

@@ -155,10 +155,10 @@
   };
   rime-moegirl = {
     pname = "rime-moegirl";
-    version = "20261024";
+    version = "20261211";
     src = fetchurl {
-      url = "https://github.com/outloudvi/mw2fcitx/releases/download/20261024/moegirl.dict.yaml";
-      sha256 = "sha256-9+0Odua6tSnEP/H7WSUuADJnxKM52DlytbES0CXhsxQ=";
+      url = "https://github.com/outloudvi/mw2fcitx/releases/download/20261211/moegirl.dict.yaml";
+      sha256 = "sha256-2i60axzf46KLmGHOWqruPRVSjqy4yQtzmGZ9l5TVruQ=";
     };
   };
   yazi-rs-plugins = {
