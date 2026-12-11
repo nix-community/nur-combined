@@ -145,8 +145,7 @@ impl Stamp {
     /// A directory judged by what is in it EXCEPT the given names.
     ///
     /// No mtime and no length: ours moved both, so neither can answer the
-    /// question. What is left is the entry set, which our own writes are
-    /// taken out of and nobody else's are.
+    /// question. Compare the possible import names after excluding our own writes.
     fn of_dir_minus(dir: &Path, ours: &[std::ffi::OsString]) -> Stamp {
         let Some(digest) = entry_set(dir, ours) else {
             return Stamp::MISSING;
@@ -160,26 +159,100 @@ impl Stamp {
     }
 }
 
-/// FNV-1a of the names in a directory, `ours` left out, or `None` when it
-/// cannot be listed.
+fn is_stylesheet_name(name: &std::ffi::OsStr) -> bool {
+    // A case-insensitive volume can also match non-ASCII suffixes
+    // (e.g. APFS resolves 'x.scss' to 'x.ſcſs').
+    name.to_string_lossy().rsplit_once('.').is_some_and(|(_, ext)| {
+        !ext.is_ascii()
+            || ["scss", "sass", "css"]
+                .iter()
+                .any(|e| ext.eq_ignore_ascii_case(e))
+    })
+}
+
+/// How a symlink can affect import resolution:
+/// `0` = dangling, unreachable, or pointing to a non-stylesheet regular file;
+/// `1` = pointing to a regular file with a stylesheet name;
+/// `2` = pointing to a directory or other non-regular file.
+fn symlink_kind(path: &Path, name: &std::ffi::OsStr) -> u8 {
+    match std::fs::metadata(path) {
+        Ok(meta) if meta.is_file() => u8::from(is_stylesheet_name(name)),
+        Ok(_) => 2,
+        Err(_) => 0,
+    }
+}
+
+#[derive(Clone, Debug)]
+struct DirState {
+    digest: u64,
+    /// Symlinks in this directory (excluding `ours`) and their last-observed
+    /// `symlink_kind`. Checked even when the directory's own mtime did not
+    /// move, because a symlink's target can appear, vanish, or change kind
+    /// in another directory.
+    symlinks: Vec<(PathBuf, u8)>,
+}
+
+fn symlinks_changed(symlinks: &[(PathBuf, u8)]) -> bool {
+    symlinks.iter().any(|(path, prev)| {
+        let now = path.file_name().map_or(0, |name| symlink_kind(path, name));
+        now != *prev
+    })
+}
+
+/// FNV-1a of names that can affect filesystem import resolution, excluding
+/// our own outputs. An explicitly named CLI input is watched by its own stamp.
 fn entry_set(dir: &Path, ours: &[std::ffi::OsString]) -> Option<u64> {
+    scan_dir(dir, ours).map(|state| state.digest)
+}
+
+fn scan_dir(dir: &Path, ours: &[std::ffi::OsString]) -> Option<DirState> {
     let entries = std::fs::read_dir(dir).ok()?;
-    let mut names: Vec<std::ffi::OsString> = entries
-        .flatten()
-        .map(|e| e.file_name())
-        .filter(|n| !ours.contains(n))
-        .collect();
+    let mut names: Vec<(std::ffi::OsString, u8)> = Vec::new();
+    let mut symlinks: Vec<(PathBuf, u8)> = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if ours.contains(&name) {
+            continue;
+        }
+        // FsImporter looks for .scss, .sass and .css files, including
+        // partials. Other regular files (e.g. an editor's .swp) cannot
+        // satisfy a lookup. Directories of any name can supply an index,
+        // including through a symlink. Keep uncertain types as well, and
+        // omit dangling symlinks so their target appearing is an arrival.
+        let kind = match entry.file_type() {
+            Ok(ty) if ty.is_file() => {
+                if !is_stylesheet_name(&name) {
+                    continue;
+                }
+                1u8
+            }
+            Ok(ty) if ty.is_symlink() => {
+                let path = entry.path();
+                let kind = symlink_kind(&path, &name);
+                symlinks.push((path, kind));
+                if kind == 0 {
+                    continue;
+                }
+                kind
+            }
+            Ok(_) => 2u8,
+            Err(_) => 3u8,
+        };
+        names.push((name, kind));
+    }
     names.sort();
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for n in names {
+    for (n, kind) in names {
         for b in n.to_string_lossy().as_bytes() {
             h ^= u64::from(*b);
             h = h.wrapping_mul(0x1000_0000_01b3);
         }
         h ^= 0;
         h = h.wrapping_mul(0x1000_0000_01b3);
+        h ^= u64::from(kind);
+        h = h.wrapping_mul(0x1000_0000_01b3);
     }
-    Some(h)
+    Some(DirState { digest: h, symlinks })
 }
 
 /// Which of two observations of one file came first.
@@ -229,42 +302,21 @@ fn subsecond_is_fine(subsec_nanos: u32) -> bool {
 
 /// FNV-1a over what makes this path different from itself a moment ago.
 ///
-/// For a FILE that is its bytes. For a DIRECTORY it is the sorted names it
-/// contains — `fs::read` cannot read a directory at all, so digesting one as
-/// if it were a file returned 0 every time and left a coarse-clock directory
-/// with three fields that never move. That is the half of the watch that
-/// notices a dependency ARRIVING, so it has to be the half that works: a
-/// directory's own mtime is the only other signal, and on a filesystem that
-/// keeps whole seconds two entries created in one second are one mtime.
-///
-/// Names, not their metadata: a file's own contents are watched through its
-/// own stamp, and what a directory is asked here is only "is the same set of
-/// things in you".
+/// For a file this covers its bytes. For a directory it covers the sorted
+/// names that can affect import resolution. On a filesystem with whole-second
+/// timestamps, this detects a new import even if the previous one arrived in
+/// the same second. A loaded file's own stamp covers edits to its contents.
 fn digest_of(path: &Path, is_dir: bool) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut eat = |bytes: &[u8]| {
-        for b in bytes {
-            h ^= u64::from(*b);
-            h = h.wrapping_mul(0x1000_0000_01b3);
-        }
-    };
     if is_dir {
-        let Ok(entries) = std::fs::read_dir(path) else {
-            return 0;
-        };
-        // Sorted, because `read_dir` promises no order and an unstable one
-        // would read as a change on every sweep.
-        let mut names: Vec<std::ffi::OsString> = entries.flatten().map(|e| e.file_name()).collect();
-        names.sort();
-        for n in names {
-            eat(n.to_string_lossy().as_bytes());
-            eat(b"\0");
-        }
-    } else {
-        let Ok(bytes) = std::fs::read(path) else {
-            return 0;
-        };
-        eat(&bytes);
+        return entry_set(path, &[]).unwrap_or(0);
+    }
+    let Ok(bytes) = std::fs::read(path) else {
+        return 0;
+    };
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in bytes {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x1000_0000_01b3);
     }
     h
 }
@@ -298,10 +350,9 @@ pub(crate) struct Snapshot {
     /// On Lichess's tree that is 56 entries sharing one directory, for a save
     /// to one of them (#198).
     ///
-    /// So an mtime that moved is checked against this, once, and only a
-    /// different set of names is a change. It is read only when the stamp
-    /// already differs, so a sweep of an idle tree lists nothing.
-    entries: BTreeMap<PathBuf, Option<u64>>,
+    /// When an mtime moves, a different set of possible imports is a change.
+    /// A sweep of an idle tree lists nothing.
+    entries: BTreeMap<PathBuf, Option<DirState>>,
 }
 
 impl Snapshot {
@@ -361,7 +412,7 @@ impl Snapshot {
             }
         }
         let mut next: BTreeMap<PathBuf, Stamp> = BTreeMap::new();
-        let mut entries: BTreeMap<PathBuf, Option<u64>> = BTreeMap::new();
+        let mut entries: BTreeMap<PathBuf, Option<DirState>> = BTreeMap::new();
         for (p, at_read) in files {
             let s = self.files.get(&p).copied().unwrap_or(at_read);
             // Two units can load the same dependency, and each brings the
@@ -389,11 +440,11 @@ impl Snapshot {
                 // taken at the same moment, so the two describe one state.
                 None => match self.files.get(&d) {
                     Some(&s) => {
-                        entries.insert(d.clone(), self.entries.get(&d).copied().flatten());
+                        entries.insert(d.clone(), self.entries.get(&d).cloned().flatten());
                         s
                     }
                     None => {
-                        entries.insert(d.clone(), entry_set(&d, &[]));
+                        entries.insert(d.clone(), scan_dir(&d, &[]));
                         stamp(&d)
                     }
                 },
@@ -423,6 +474,12 @@ impl Snapshot {
                 None => stamp(path),
             };
             if now == *known {
+                if let Some(before) = self.entries.get_mut(path) {
+                    if before.as_ref().is_some_and(|s| symlinks_changed(&s.symlinks)) {
+                        *before = scan_dir(path, &[]);
+                        changed.push(path.clone());
+                    }
+                }
                 continue;
             }
             // A directory whose names did not change: nothing arrived and
@@ -430,8 +487,11 @@ impl Snapshot {
             // when both observations are of a directory that is THERE — one
             // appearing or vanishing is a change however it is listed.
             if let Some(before) = self.entries.get_mut(path) {
-                let listed = entry_set(path, &[]);
-                let same = before.is_some() && listed == *before;
+                let listed = scan_dir(path, &[]);
+                let same = match (before.as_ref(), listed.as_ref()) {
+                    (Some(a), Some(b)) => a.digest == b.digest,
+                    _ => false,
+                };
                 *before = listed;
                 if same && *known != Stamp::MISSING && now != Stamp::MISSING {
                     *known = now;
@@ -911,11 +971,15 @@ mod tests {
         // twice for one save.
         std::fs::write(dir.join("_a.scss"), "$a: 999;\n").unwrap();
         let after_edit = digest_of(&dir, true);
+        // A directory of any name can provide an _index.scss.
+        std::fs::create_dir(dir.join("theme.bundle")).unwrap();
+        let with_directory = digest_of(&dir, true);
         std::fs::remove_dir_all(&dir).ok();
 
         assert_ne!(empty, one, "a file appeared");
         assert_ne!(one, two, "another file appeared");
         assert_eq!(two, after_edit, "editing a file is not a directory change");
+        assert_ne!(after_edit, with_directory, "a directory appeared");
         // Reading a directory as a file is where this started.
         assert_eq!(digest_of(&std::env::temp_dir(), false), 0);
     }
@@ -1057,6 +1121,160 @@ mod tests {
         let seen = s.changed(Stamp::of);
         std::fs::remove_dir_all(&dir).ok();
         assert!(seen, "a dependency arrived and the directory was ours");
+    }
+
+    /// On Linux, Dart Sass 1.104.1 recompiles only the saved entry when a
+    /// poll falls between creating the swapfile and renaming it (2026-12-11).
+    #[test]
+    fn a_swapfile_visible_during_a_poll_leaves_the_directory_unchanged() {
+        let dir = std::env::temp_dir().join(format!("sasso-swapfile-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let entry = dir.join("c.scss");
+        let tmp = dir.join(".c.scss.swp");
+        let output = dir.join("c.css");
+        std::fs::write(&entry, "a{}").unwrap();
+        std::fs::write(&output, "").unwrap();
+        for ours in [&[][..], std::slice::from_ref(&output)] {
+            let mut snapshot = Snapshot::default();
+            snapshot.follow([(entry.clone(), stamp_of(1))], [dir.clone()], ours, |_| {
+                stamp_of(1)
+            });
+            std::fs::write(&tmp, "a{b:c}").unwrap();
+            // Drive directory and file stamps separately, independent of the
+            // filesystem's mtime resolution.
+            let changes = snapshot.changes(|path| if path == dir { stamp_of(2) } else { stamp_of(1) });
+            assert!(changes.is_empty(), "{changes:?}");
+            std::fs::rename(&tmp, &entry).unwrap();
+            assert_eq!(snapshot.changes(|_| stamp_of(3)), std::slice::from_ref(&entry));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A dangling symlink to a non-stylesheet target cannot resolve an import
+    /// yet, so excluding it from the directory fingerprint makes creating that
+    /// target look like an arrival.
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_dependency_symlink_becomes_an_arrival_when_its_target_appears() {
+        let dir = std::env::temp_dir().join(format!("sasso-dangling-symlink-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let entry = dir.join("main.scss");
+        let output = dir.join("main.css");
+        let link = dir.join("_dep.scss");
+        let target = dir.join("dep.data");
+        let swap = dir.join(".main.scss.swp");
+        std::fs::write(&entry, "@use \"dep\";\n").unwrap();
+        std::fs::write(&output, "").unwrap();
+        std::os::unix::fs::symlink("dep.data", &link).unwrap();
+
+        for ours in [&[][..], std::slice::from_ref(&output)] {
+            let mut snapshot = Snapshot::default();
+            snapshot.follow([(entry.clone(), stamp_of(1))], [dir.clone()], ours, |_| {
+                stamp_of(1)
+            });
+
+            std::fs::write(&swap, "ignored").unwrap();
+            let changes = snapshot.changes(|path| if path == dir { stamp_of(2) } else { stamp_of(1) });
+            assert!(changes.is_empty(), "{changes:?}");
+            std::fs::remove_file(&swap).unwrap();
+
+            std::fs::write(&target, "$c: blue;\n").unwrap();
+            assert_eq!(
+                snapshot.changes(|path| if path == dir { stamp_of(3) } else { stamp_of(1) }),
+                std::slice::from_ref(&dir)
+            );
+
+            std::fs::remove_file(&target).unwrap();
+            assert_eq!(
+                snapshot.changes(|path| if path == dir { stamp_of(4) } else { stamp_of(1) }),
+                std::slice::from_ref(&dir)
+            );
+        }
+
+        // Verify the coarse-clock directory digest directly as well.
+        std::os::unix::fs::symlink("target.data", dir.join("other.data")).unwrap();
+        let before_other = digest_of(&dir, true);
+        std::fs::write(dir.join("target.data"), "ignored").unwrap();
+        assert_eq!(before_other, digest_of(&dir, true));
+
+        std::os::unix::fs::symlink("target_dir", dir.join("theme")).unwrap();
+        let before_dir = digest_of(&dir, true);
+        std::fs::create_dir(dir.join("target_dir")).unwrap();
+        assert_ne!(before_dir, digest_of(&dir, true));
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Creating a dangling symlink's target in another directory does not move
+    /// the symlink's containing directory mtime, so symlink target availability
+    /// must be checked independently.
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_symlink_to_another_directory_triggers_without_moving_dir_mtime() {
+        let dir = std::env::temp_dir().join(format!("sasso-cross-symlink-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let src = dir.join("src");
+        let generated = dir.join("generated");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::create_dir_all(&generated).unwrap();
+
+        let main = src.join("main.scss");
+        let dep_sass = src.join("_dep.sass");
+        let dep_link = src.join("_dep.scss");
+        let dep_target = generated.join("dep.data");
+        std::fs::write(&main, "@use \"dep\";\n.a { color: dep.$c; }\n").unwrap();
+        std::fs::write(&dep_sass, "$c: red\n").unwrap();
+        std::os::unix::fs::symlink("../generated/dep.data", &dep_link).unwrap();
+
+        let mut snapshot = Snapshot::default();
+        snapshot.follow(
+            [(main.clone(), stamp_of(1)), (dep_sass.clone(), stamp_of(1))],
+            [src.clone(), generated.clone()],
+            &[],
+            |_| stamp_of(1),
+        );
+
+        std::fs::write(&dep_target, "$c: blue;\n").unwrap();
+        let changes = snapshot.changes(|p| if p == generated { stamp_of(2) } else { stamp_of(1) });
+        assert_eq!(changes, std::slice::from_ref(&src));
+
+        let idle = snapshot.changes(|p| if p == generated { stamp_of(2) } else { stamp_of(1) });
+        assert!(idle.is_empty(), "{idle:?}");
+
+        std::fs::remove_file(&dep_target).unwrap();
+        let removed = snapshot.changes(|p| if p == generated { stamp_of(3) } else { stamp_of(1) });
+        assert_eq!(removed, std::slice::from_ref(&src));
+
+        // A dangling symlink created after `follow` moves `src`'s mtime without
+        // changing its digest, and must still be tracked for later target creation.
+        let late_link = src.join("_late.scss");
+        let late_target = generated.join("late.data");
+        std::os::unix::fs::symlink("../generated/late.data", &late_link).unwrap();
+        let created_dangling = snapshot.changes(|p| {
+            if p == src {
+                stamp_of(2)
+            } else if p == generated {
+                stamp_of(3)
+            } else {
+                stamp_of(1)
+            }
+        });
+        assert!(created_dangling.is_empty(), "{created_dangling:?}");
+
+        std::fs::write(&late_target, "$l: green;\n").unwrap();
+        let target_appeared = snapshot.changes(|p| {
+            if p == src {
+                stamp_of(2)
+            } else if p == generated {
+                stamp_of(4)
+            } else {
+                stamp_of(1)
+            }
+        });
+        assert_eq!(target_appeared, std::slice::from_ref(&src));
+
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// An atomic save — write a temporary file, rename it over the original —

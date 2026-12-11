@@ -4168,3 +4168,154 @@ fn a_failed_no_error_css_removal_is_reported_but_not_the_verdict() {
         "the stale output is still there, which is the thing being reported",
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn watch_retries_when_a_dangling_dependency_symlink_target_appears() {
+    use std::time::{Duration, Instant};
+
+    let dir = scratch("watch_dangling_symlink");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::create_dir_all(dir.join("out")).unwrap();
+    write(&dir, "src/main.scss", "@use \"dep\";\n.a { color: dep.$c; }\n");
+    std::os::unix::fs::symlink("dep.data", dir.join("src/_dep.scss")).unwrap();
+
+    let log = dir.join("log.txt");
+    let mut child = std::process::Command::new(BIN)
+        .args([
+            "--no-source-map",
+            "--no-error-css",
+            "--watch",
+            "src/main.scss:out/main.css",
+        ])
+        .current_dir(&dir)
+        .stdout(std::process::Stdio::from(std::fs::File::create(&log).unwrap()))
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("spawn --watch");
+
+    let until = |pred: &dyn Fn() -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < deadline {
+            if pred() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        false
+    };
+
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        assert!(
+            until(&|| {
+                std::fs::read_to_string(&log)
+                    .unwrap_or_default()
+                    .contains("Sass is watching")
+            }),
+            "watch never started",
+        );
+        assert!(!dir.join("out/main.css").exists());
+        std::thread::sleep(Duration::from_millis(200));
+
+        write(&dir, "src/dep.data", "$c: blue;\n");
+        assert!(
+            until(&|| {
+                std::fs::read_to_string(dir.join("out/main.css"))
+                    .unwrap_or_default()
+                    .contains("blue")
+            }),
+            "watch did not retry after dangling symlink target appeared",
+        );
+    }));
+
+    let _ = child.kill();
+    let _ = child.wait();
+    std::fs::remove_dir_all(&dir).ok();
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn watch_detects_ambiguity_when_cross_dir_dangling_symlink_target_appears() {
+    use std::time::{Duration, Instant};
+
+    let dir = scratch("watch_cross_dir_dangling_symlink");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::create_dir_all(dir.join("generated")).unwrap();
+    std::fs::create_dir_all(dir.join("out")).unwrap();
+    write(&dir, "src/main.scss", "@use \"dep\";\n.a { color: dep.$c; }\n");
+    write(&dir, "src/_dep.sass", "$c: red\n");
+    std::os::unix::fs::symlink("../generated/dep.data", dir.join("src/_dep.scss")).unwrap();
+
+    let log = dir.join("log.txt");
+    let err = dir.join("err.txt");
+    let mut child = std::process::Command::new(BIN)
+        .args([
+            "--no-source-map",
+            "--no-error-css",
+            "--load-path=generated",
+            "--watch",
+            "src/main.scss:out/main.css",
+        ])
+        .current_dir(&dir)
+        .stdout(std::process::Stdio::from(std::fs::File::create(&log).unwrap()))
+        .stderr(std::process::Stdio::from(std::fs::File::create(&err).unwrap()))
+        .spawn()
+        .expect("spawn --watch");
+
+    let until = |pred: &dyn Fn() -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < deadline {
+            if pred() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        false
+    };
+
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        assert!(
+            until(&|| {
+                std::fs::read_to_string(&log)
+                    .unwrap_or_default()
+                    .contains("Sass is watching")
+                    && std::fs::read_to_string(dir.join("out/main.css"))
+                        .unwrap_or_default()
+                        .contains("red")
+            }),
+            "initial watch output never landed",
+        );
+        std::thread::sleep(Duration::from_millis(200));
+
+        write(&dir, "generated/dep.data", "$c: blue;\n");
+        assert!(
+            until(&|| {
+                !dir.join("out/main.css").exists()
+                    && std::fs::read_to_string(&err)
+                        .unwrap_or_default()
+                        .contains("Error:")
+            }),
+            "watch did not detect newly ambiguous cross-dir symlink",
+        );
+
+        std::fs::remove_file(dir.join("generated/dep.data")).unwrap();
+        assert!(
+            until(&|| {
+                std::fs::read_to_string(dir.join("out/main.css"))
+                    .unwrap_or_default()
+                    .contains("red")
+            }),
+            "watch did not recover after removing symlink target",
+        );
+    }));
+
+    let _ = child.kill();
+    let _ = child.wait();
+    std::fs::remove_dir_all(&dir).ok();
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}

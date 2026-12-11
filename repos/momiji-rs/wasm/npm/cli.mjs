@@ -1713,39 +1713,43 @@ function runWatch(jobs, common, opts) {
       schedule();
     },
   });
-  // Snapshots for events that arrive with no filename — and NOTHING else
-  // reads them, so they are not taken until such an event is actually
-  // seen. macOS and Linux always name their events, so on the platforms
-  // most people develop on these stay empty forever.
-  //
-  // Taking them eagerly cost what a survey of a directory costs, on every
-  // compile. Measured against the number of files on a load path:
-  //
-  //     10 files -> 13.7ms      2000 files -> 22.7ms
-  //    500 files -> 16.2ms      5000 files -> 37.6ms
-  //
-  // which is most of the latency this whole change exists to remove.
+  // Polling and nameless native events need a snapshot of the directory as
+  // well as the files already loaded. A named native event uses the path
+  // reported by the platform.
   let sawNameless = false;
   let stamps = new Map();
-  // And the same for everything else in the watched directories, minus
-  // every job's output: what tells a user's fix apart from the removal this
-  // watch performed itself, when the platform does not say which file
-  // moved. Listing is cheap and happens only on nameless events, which
-  // macOS and Linux never send.
+  const isStylesheetName = (name) => {
+    const dot = name.lastIndexOf(".");
+    const ext = dot < 0 ? "" : name.slice(dot + 1);
+    // Case-insensitive filesystems can also fold a non-ASCII suffix.
+    return /[^\x00-\x7f]/.test(ext) || /^(scss|sass|css)$/i.test(ext);
+  };
   let neighbours = new Map();
   const surveyNeighbours = (dirs) => {
     const seen = new Map();
     for (const d of dirs) {
-      let names = [];
+      let entries;
       try {
-        names = readdirSync(d);
+        entries = readdirSync(d, { withFileTypes: true });
       } catch {
         continue; // vanished; the next event will notice
       }
-      for (const n of names) {
-        const full = pathKey(join(d, n));
+      for (const entry of entries) {
+        // The filesystem importer tries stylesheet suffixes, including for
+        // partials and index files. Directory and symlink names can be
+        // arbitrary. An explicit input already has its own file stamp.
+        if (entry.isFile() && !isStylesheetName(entry.name)) continue;
+        const full = pathKey(join(d, entry.name));
         if (allOurs.has(full)) continue;
-        seen.set(full, mtime(full));
+        let st;
+        try {
+          st = statSync(full, { throwIfNoEntry: false });
+        } catch {
+          continue; // unreachable symlink target; appearance is an arrival
+        }
+        if (!st) continue; // vanished or dangling symlink; appearance is an arrival
+        if (st.isFile() && !isStylesheetName(entry.name)) continue;
+        seen.set(full, st.mtimeMs);
       }
     }
     return seen;

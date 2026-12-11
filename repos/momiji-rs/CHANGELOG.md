@@ -19,6 +19,11 @@ Conformance is tracked separately as a ratchet against the official
   0.639 to 0.433 ms across 96 paired runs.
   [Measurements and batch controls](bench/perf_audit_2026-12-11.md#單入口-cli-啟動)
 
+### Fixed
+
+- The native and JavaScript CLIs now avoid recompiling unrelated entries when
+  `--watch` sees an editor swapfile during an atomic save.
+
 ## [0.22.3] - 2026-12-11
 
 Sasso uses less memory on large module graphs and compiles four framework

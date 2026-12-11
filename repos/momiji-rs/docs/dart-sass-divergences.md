@@ -448,12 +448,6 @@ dart's eager `Two forwarded modules both define a function named length.` check
 needs the same table and is
 [#205](https://github.com/momiji-rs/sasso/issues/205).
 
-## 5. CLI watch mode
-
-| Input | Dart Sass 1.104.1 | sasso |
-|---|---|---|
-| Watch three entries with a shared source directory. Write a replacement for `c.scss` to `.c.scss.swp`, wait 125 ms, then rename it over `c.scss`. | Recompiles only `c.scss`, both with the default watcher and with `--poll`. | If a directory scan observes the temporary file, all three entries can recompile when it appears and again after the rename. Reproduced on Linux btrfs on 2026-12-11 with both v0.22.2 and `edc14ad`. |
-
 ## Deliberately not followed
 
 - **A nested `!global` write to an ambiguous starred variable.** The pinned Dart Sass 1.104.1 CLI exits 255 with an internal exception before evaluating the right-hand side. Sasso evaluates it, then reports the ambiguity as a compile error with exit 65. Measured with a warning-emitting right-hand side on 2026-12-11.

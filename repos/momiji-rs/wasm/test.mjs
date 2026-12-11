@@ -4378,11 +4378,10 @@ console.log("ok: cli — version/help/stdin/style/file @use/load-path/errors + e
 // easy to mistake for something else; beside the sources, the atomic-save
 // step below would pass for the wrong reason.
 //
-// Twice: by default the sweep usually sees a save before the native watcher
-// does, so the native watcher's own choice of jobs is only exercised with the
-// sweep off.
+// Run the combined mode and each watcher on its own. Poll-only mode lets a
+// change to another entry confirm that a sweep saw a held editor swapfile.
 //
-// Which needs a native watcher that works. macOS's can stop delivering
+// The last mode needs a native watcher that works. macOS's can stop delivering
 // anything at all until a reboot — seen 2026-09-28, where a bare `fs.watch`
 // heard none of five saves — and the default mode passes regardless, because
 // the sweep is there for exactly that.
@@ -4400,8 +4399,8 @@ const nativeWatchDelivers = async () => {
   }
   return heard;
 };
-for (const mode of [[], ["--no-poll"]]) {
-  if (mode.length && !(await nativeWatchDelivers())) {
+for (const mode of [[], ["--poll"], ["--no-poll"]]) {
+  if (mode.includes("--no-poll") && !(await nativeWatchDelivers())) {
     console.log("  (cli --watch --no-poll, many pairs: skipping — fs.watch delivers nothing here)");
     continue;
   }
@@ -4503,17 +4502,19 @@ for (const mode of [[], ["--no-poll"]]) {
     assert.deepEqual(r.said, ["c"], `c.scss reaches c alone: ${JSON.stringify(stdout)}`);
     assert.deepEqual(r.compiled, ["c"], `and compiled nothing else: ${JSON.stringify(stderr)}`);
 
-    // An atomic save: write beside, rename over. The directory's mtime moves
-    // and a temporary name comes and goes; the save is still c's alone.
+    // Leave the swapfile visible while _x.scss changes. In poll-only mode,
+    // seeing the new CSS for a proves a sweep actually ran before the rename.
+    const tmp = join(src, ".c.scss.swp");
     r = await save(
-      "an atomic save",
+      "a partial save while an editor swapfile exists",
       () => {
-        const tmp = join(src, ".c.scss.tmp");
         writeFileSync(tmp, '@use "shared";\n.c { color: shared.$s; width: 2px; }\n');
-        renameSync(tmp, join(src, "c.scss"));
+        put("_x.scss", "$x: maroon;\n");
       },
-      () => css("c").includes("2px"),
+      () => css("a").includes("maroon"),
     );
+    assert.deepEqual(r.compiled, ["a"], `a swapfile woke other entries: ${JSON.stringify(stderr)}`);
+    r = await save("an atomic save", () => renameSync(tmp, join(src, "c.scss")), () => css("c").includes("2px"));
     assert.deepEqual(r.said, ["c"], `an atomic save of c.scss reaches c alone: ${JSON.stringify(stdout)}`);
     assert.deepEqual(r.compiled, ["c"], `and compiled nothing else: ${JSON.stringify(stderr)}`);
     assert.deepEqual(r.touched, ["c"], "and rewrites c alone");
@@ -4523,6 +4524,59 @@ for (const mode of [[], ["--no-poll"]]) {
     console.log(`ok: cli --watch${mode.map((m) => ` ${m}`).join("")}, many pairs — banner after every output, and a save recompiles only what it reaches`);
   } finally {
     proc.kill();
+  }
+}
+
+// Under --poll, a dangling dependency symlink becoming valid must be seen as
+// an arrival even when another matching partial already succeeded, because
+// the newly available candidate makes the import ambiguous.
+{
+  const wdir = mkdtempSync(join(tmpdir(), "sasso-watch-dangling-symlink-"));
+  const src = join(wdir, "src");
+  const out = join(wdir, "out");
+  mkdirSync(src);
+  mkdirSync(out);
+  writeFileSync(join(src, "main.scss"), '@use "dep";\n.a { color: dep.$c; }\n');
+  writeFileSync(join(src, "_dep.sass"), "$c: red\n");
+  symlinkSync("dep.data", join(src, "_dep.scss"));
+  const proc = spawn(
+    process.execPath,
+    [cliPath, "--no-source-map", "--no-error-css", "--watch", "--poll", "src/main.scss:out/main.css"],
+    { cwd: wdir, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  let stdout = "";
+  let stderr = "";
+  proc.stdout.on("data", (b) => (stdout += b));
+  proc.stderr.on("data", (b) => (stderr += b));
+  const until = async (pred, ms) => {
+    const deadline = Date.now() + ms;
+    while (Date.now() < deadline) {
+      if (pred()) return true;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    return false;
+  };
+  try {
+    assert.ok(await until(() => stdout.includes("Sass is watching"), 20000), `no banner: ${stdout}${stderr}`);
+    assert.ok(await until(() => existsSync(join(out, "main.css")), 20000), "initial output missing");
+    assert.match(readFileSync(join(out, "main.css"), "utf8"), /red/);
+
+    writeFileSync(join(src, "dep.data"), "$c: blue;\n");
+    assert.ok(
+      await until(() => !existsSync(join(out, "main.css")) && stderr.includes("Error:"), 20000),
+      `dangling symlink target appearing did not trigger ambiguity error: ${stdout}\n${stderr}`,
+    );
+
+    rmSync(join(src, "dep.data"));
+    assert.ok(
+      await until(() => existsSync(join(out, "main.css")), 20000),
+      `removing symlink target did not recover: ${stdout}\n${stderr}`,
+    );
+    assert.match(readFileSync(join(out, "main.css"), "utf8"), /red/);
+    console.log("ok: cli --watch --poll — dangling dependency symlink target appearing triggers ambiguity and removal recovers");
+  } finally {
+    proc.kill();
+    rmSync(wdir, { recursive: true, force: true });
   }
 }
 
