@@ -9,9 +9,11 @@
 
 {
   pkgs ? import <nixpkgs> { },
-  lib ? import ./lib { inherit pkgs; },
 }:
 
+let
+  lib = import ./lib { inherit pkgs; };
+in
 {
   # The `lib`, `overlays`, `nixosModules`, `homeModules`,
   # `darwinModules` and `flakeModules` names are special
