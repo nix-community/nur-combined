@@ -5,6 +5,9 @@
   makeWrapper,
   nix,
   nix-update-script,
+  # Socket niks3-hook uses when --socket isn't passed, matching upstream's niks3-hook package
+  # so niks3's auto-upload NixOS module can override it; null keeps the built-in default
+  postBuildHookSocketPath ? null,
 }:
 
 buildGoModule (finalAttrs: {
@@ -29,7 +32,13 @@ buildGoModule (finalAttrs: {
 
   nativeBuildInputs = [ makeWrapper ];
 
-  ldflags = [ "-s" ];
+  ldflags = [
+    "-s"
+  ]
+  ++ lib.optionals (postBuildHookSocketPath != null) [
+    "-X"
+    "github.com/Mic92/niks3/hook.DefaultSocketPath=${postBuildHookSocketPath}"
+  ];
 
   # niks3 shells out to `nix path-info`, whose output differs between Nix and Lix
   # https://github.com/Mic92/niks3/issues/181
