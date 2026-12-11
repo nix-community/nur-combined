@@ -4,24 +4,35 @@ Date: Sat, 29 Mar 2025 16:11:50 +0800
 Subject: [PATCH 31/31] Search: Add pgroonga
 
 ---
- lib/pleroma/search/database_search.ex | 15 ++++++++++++++-
- 1 file changed, 14 insertions(+), 1 deletion(-)
+ lib/pleroma/search/database_search.ex | 19 ++++++++++++++++---
+ 1 file changed, 16 insertions(+), 3 deletions(-)
 
 diff --git a/lib/pleroma/search/database_search.ex b/lib/pleroma/search/database_search.ex
-index aef5d1e74..cfac9ec09 100644
 --- a/lib/pleroma/search/database_search.ex
 +++ b/lib/pleroma/search/database_search.ex
-@@ -18,7 +18,8 @@ defmodule Pleroma.Search.DatabaseSearch do
+@@ -26,7 +26,7 @@ defmodule Pleroma.Search.DatabaseSearch do
  
    @impl true
    def search(user, search_query, options \\ []) do
 -    index_type = if Config.get([:database, :rum_enabled]), do: :rum, else: :gin
-+    # index_type = if Config.get([:database, :rum_enabled]), do: :rum, else: :gin
 +    index_type = :pgroonga
      limit = Enum.min([Keyword.get(options, :limit), 40])
      offset = Keyword.get(options, :offset, 0)
      author = Keyword.get(options, :author)
-@@ -118,6 +119,18 @@ defp query_with(q, :rum, search_query) do
+@@ -47,9 +47,10 @@ defmodule Pleroma.Search.DatabaseSearch do
+-  defp do_search(:rum, user, search_query, author, offset, limit) do
++  defp do_search(index_type, user, search_query, author, offset, limit)
++       when index_type in [:rum, :pgroonga] do
+     user
+     |> visible_activities(author, blocked_ap_ids(user))
+-    |> query_with(:rum, search_query)
++    |> query_with(index_type, search_query)
+     |> Pagination.fetch_paginated(
+       %{"offset" => offset, "limit" => limit, "skip_order" => true},
+       :offset
+     )
+   end
+@@ -475,6 +476,18 @@ defp query_with(q, :rum, search_query) do
      )
    end
  
@@ -38,8 +49,7 @@ index aef5d1e74..cfac9ec09 100644
 +  end
 +
    def maybe_restrict_local(q, user) do
-     limit = Config.get([:instance, :limit_to_local_content], :unauthenticated)
- 
+     if restrict_local?(user), do: restrict_local(q), else: q
+   end
 -- 
 2.39.5
-

@@ -17,22 +17,29 @@
 
 beamPackages.mixRelease rec {
   pname = "pleroma";
-  version = "2.11.1";
+  version = "2.12.0";
 
   src = fetchFromForgejo {
     domain = "git.pleroma.social";
     owner = "pleroma";
     repo = "pleroma";
     rev = "v${version}";
-    hash = "sha256-oXMg6NJZZW8aQu8AONaqgty6JYp2C9uB6NK7LaM0Zpc=";
+    hash = "sha256-td2g84ZeuxXfCvEd1qL2niz0dVDrPQnE/l2jB5XpNso=";
   };
 
   patches = [
     ./Revert-Config-Restrict-permissions-of-OTP-config.patch
     ./Search-Add-pgroonga.patch
     ./Set-fetch-emoji-timeout-to-120s.patch
-    ./Stats-avoid-citext-regex-splitting-for-peer-domains.patch
   ];
+
+  postPatch = ''
+    # Backport https://github.com/akash-akya/vix/pull/235 for libvips 8.19.
+    # Vix already skips optional arguments with unsupported types.
+    substituteInPlace "$MIX_DEPS_PATH/vix/c_src/g_object/g_param_spec.c" \
+      --replace-fail 'G_IS_PARAM_SPEC_OBJECT(pspec))' \
+        'G_IS_PARAM_SPEC_OBJECT(pspec) || G_IS_PARAM_SPEC_POINTER(pspec))'
+  '';
 
   nativeBuildInputs = [
     cmake
@@ -48,7 +55,7 @@ beamPackages.mixRelease rec {
   mixFodDeps = beamPackages.fetchMixDeps {
     pname = "mix-deps-${pname}";
     inherit src version;
-    hash = "sha256-40aOP84ZGF8V9GWulAX3jHsI/T39zdCqKv12lek+oSg=";
+    hash = "sha256-/eYPCDBItpQkpI99qixbnug4W8OWVL5pJujwbBFwc28=";
 
     postInstall = ''
       substituteInPlace "$out/http_signatures/mix.exs" \

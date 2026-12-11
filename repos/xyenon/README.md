@@ -111,7 +111,7 @@ Uncomment this if you use travis:
 <details>
 <summary><strong><code>librime</code></strong> — Rime Input Method Engine, the core library</summary>
 
-- **Version:** `1.17.0`
+- **Version:** `1.18.0`
 - **License:** BSD-3-Clause
 - **Homepage:** [https://rime.im/](https://rime.im/)
 - **Build:** `nix build github:XYenon/nur-packages#librime`
@@ -141,7 +141,7 @@ Uncomment this if you use travis:
 <details>
 <summary><strong><code>magpie</code></strong> — Manage models, providers, and accounts for AI coding agents in one place</summary>
 
-- **Version:** `0.1.6138`
+- **Version:** `0.1.6209`
 - **License:** MIT
 - **Homepage:** [https://github.com/yetone/magpie](https://github.com/yetone/magpie)
 - **Build:** `nix build github:XYenon/nur-packages#magpie`
@@ -231,7 +231,7 @@ Uncomment this if you use travis:
 <details>
 <summary><strong><code>pleroma</code></strong> — ActivityPub microblogging server</summary>
 
-- **Version:** `2.11.1`
+- **Version:** `2.12.0`
 - **License:** AGPL-3.0-only
 - **Homepage:** [https://pleroma.social](https://pleroma.social)
 - **Build:** `nix build github:XYenon/nur-packages#pleroma`
