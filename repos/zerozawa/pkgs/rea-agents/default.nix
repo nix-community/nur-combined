@@ -95,14 +95,14 @@ let
 in
 buildNpmPackage rec {
   pname = "rea-agents";
-  version = "7.0.0";
+  version = "7.1.0";
 
   # Build the pinned upstream source tag; leave its package manifest and lockfile pristine.
   src = fetchFromGitHub {
     owner = "morluto";
     repo = "rea";
     rev = "refs/tags/rea-agents-${version}";
-    hash = "sha256-+DA+CxBJEP01art536xBq9KLHjry7EulyO2Y1nPtB1k=";
+    hash = "sha256-z2vRwBQ5mYwGiCGNWqPXWOKd2KtoQuRBqfk5CVEopaU=";
   };
 
   # REPO PATCH: re-pin REA's audited jadx-headless-mcp release to the version
@@ -143,7 +143,7 @@ buildNpmPackage rec {
   # Skip dependency lifecycle scripts: frida's installer attempts a toolchain
   # network download, and no locked Linux x86_64 dependency needs these scripts.
   npmFlags = [ "--ignore-scripts" ];
-  npmDepsHash = "sha256-byW3BYgr6QA34y3ohF+fACw9cmPDImS1JrebCbfT2oA=";
+  npmDepsHash = "sha256-QiMKMJt+11FhdWqx2xwqGv2F5An54QWhDRm0CaqbacQ=";
 
   env = {
     HUSKY = "0";
@@ -408,7 +408,7 @@ buildNpmPackage rec {
   };
 
   meta = {
-    description = "One MCP for reverse engineering across binaries, applications, and runtime behavior";
+    description = "Reverse engineer anything from your terminal or agent with one CLI and MCP server.";
     homepage = "https://github.com/morluto/rea";
     license = lib.licenses.mit;
     # Bundled JavaScript is compiled from source; upstream native modules remain.
