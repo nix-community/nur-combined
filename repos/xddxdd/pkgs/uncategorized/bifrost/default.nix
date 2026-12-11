@@ -8,10 +8,10 @@
 
 buildGo127Module (finalAttrs: {
   pname = "bifrost";
-  version = "2.9.0";
+  version = "2.9.1";
   src = fetchurl {
     url = "https://github.com/maximhq/bifrost/archive/refs/tags/transports/v${finalAttrs.version}.tar.gz";
-    hash = "sha256-nndqO/jm9Os+ZQJ8OIXVspuwzOWmStGb3RrNznAxgow=";
+    hash = "sha256-8cqXSXj7RGrH3V0GYlT4VLYfVi8n4E+NWYf14GAByKM=";
   };
   __structuredAttrs = true;
   strictDeps = true;
@@ -25,7 +25,7 @@ buildGo127Module (finalAttrs: {
     done
   '';
 
-  vendorHash = "sha256-8WDdueio52v224GvoUT4nRnAOhJFtEDgRqkcP12YnjQ=";
+  vendorHash = "sha256-mP/HQbbL9myvn+XkyYUVhLi/DKpeK4La5wJP6PYF8dE=";
 
   env.CGO_ENABLED = 1;
   env.GOWORK = "off";

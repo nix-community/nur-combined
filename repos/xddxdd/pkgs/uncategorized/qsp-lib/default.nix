@@ -9,12 +9,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "qsp-lib";
-  version = "5.9.5-unstable-2026-12-10";
+  version = "5.9.6-unstable-2026-12-10";
   src = fetchFromGitHub {
     owner = "QSPFoundation";
     repo = "qsp";
-    rev = "4d8672e78e74260368401b92528533a4f23eb2e2";
-    hash = "sha256-BYWI7wGs565sz/fcEZ/jd8uZW3spGH31BjPrDryFxDo=";
+    rev = "bf0c02c23f208a67a897c46885aa083469251efc";
+    hash = "sha256-Rl5YPIA3IB6tdZDAGbhfHBG1OCpXn1riLUdD7UeZfeQ=";
   };
   __structuredAttrs = true;
   strictDeps = true;

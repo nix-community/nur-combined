@@ -5,21 +5,21 @@
 }:
 let
   geolite2AsnSrc = fetchurl {
-    url = "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.07/GeoLite2-ASN.mmdb";
-    hash = "sha256-575ywXxwk047P6j9DWovRjriZLW6qqZ84YCBzOimRGs=";
+    url = "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.10/GeoLite2-ASN.mmdb";
+    hash = "sha256-6M7eWR0WDIhkaiVdt/JdqQiLvJ/PijMBQl43XaB/Ris=";
   };
   geolite2CitySrc = fetchurl {
-    url = "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.07/GeoLite2-City.mmdb";
-    hash = "sha256-G6V6pe+n9rEMg4NZk4j06iSIpTBqfp2YVJ2L8sC+3mw=";
+    url = "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.10/GeoLite2-City.mmdb";
+    hash = "sha256-T36rWBQIQ1qDMU6yZWAvcAym+igWYMu+Boyi4VJir+s=";
   };
   geolite2CountrySrc = fetchurl {
-    url = "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.07/GeoLite2-Country.mmdb";
-    hash = "sha256-0D1ZmDjw88bhDweEiCpjyZCwt49X9dH7r7Qh9akpCOw=";
+    url = "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.10/GeoLite2-Country.mmdb";
+    hash = "sha256-HWjQQGZJM9IoL6ms7NuXKojh65u4iUQEPxSp2LOVH1k=";
   };
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "geolite2";
-  version = "2026.12.07";
+  version = "2026.12.10";
   __structuredAttrs = true;
   strictDeps = true;
   dontUnpack = true;
