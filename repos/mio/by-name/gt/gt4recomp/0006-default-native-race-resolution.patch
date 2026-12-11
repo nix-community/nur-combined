@@ -1,0 +1,21 @@
+diff --git a/native/linux/linux_standalone.cpp b/native/linux/linux_standalone.cpp
+--- a/native/linux/linux_standalone.cpp
++++ b/native/linux/linux_standalone.cpp
+@@ -94,7 +94,6 @@ Environment default_environment(const Folders &folders) {
+       {"GT4_HW_CORE", "2"},
+       {"GT4_HW_SCALE", "3"},            // play.sh's internal resolution
+       {"GT4_HW_SHADER_CACHE", (folders.cache_dir / "shaders").string()},
+-      {"GT4_FORCE_480P", "1"},          // the race display at 480p
+       {"GT4_FORCE_WIDESCREEN", "1"},    // 16:9 hold
+       {"GT4_DISPLAY_ASPECT", "auto"},   // the display aspect from the window
+       {"GT4_PRESENT_MODE", "fifo"},     // vsync
+diff --git a/native/linux/linux_standalone_fixture.cpp b/native/linux/linux_standalone_fixture.cpp
+--- a/native/linux/linux_standalone_fixture.cpp
++++ b/native/linux/linux_standalone_fixture.cpp
+@@ -108,5 +108,6 @@ int main() {
+     check(value(r.set, "GT4_HW_SCALE") == "3", "hw_scale=3");
+     check(value(r.set, "GT4_HW_POSTFX") == "fxaa", "hw_postfx=fxaa");
+-    check(value(r.set, "GT4_FORCE_480P") == "1" && value(r.set, "GT4_FORCE_WIDESCREEN") == "1", "480p and 16:9 hold");
++    check(value(r.set, "GT4_FORCE_480P") == "<unset>" && value(r.set, "GT4_FORCE_WIDESCREEN") == "1",
++          "native race resolution and 16:9 hold");
+     check(value(r.set, "GT4_DISPLAY_ASPECT") == "auto", "display aspect auto");

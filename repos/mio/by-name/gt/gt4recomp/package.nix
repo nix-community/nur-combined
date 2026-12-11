@@ -77,6 +77,7 @@ clangStdenv.mkDerivation {
     ./0003-seed-manifest-path.patch
     ./0004-drop-ini-executable.patch
     ./0005-darwin-native-producer.patch
+    ./0006-default-native-race-resolution.patch
   ];
 
   strictDeps = true;
@@ -204,11 +205,13 @@ clangStdenv.mkDerivation {
   installCheckPhase = lib.optionalString stdenv.hostPlatform.isLinux ''
     runHook preInstallCheck
 
-    unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
+    unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME GT4_FORCE_480P
     export HOME="$(mktemp -d)"
     export VK_DRIVER_FILES="${mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json"
-    timeout 60 "$out/bin/gt4recomp" --no-window --frames 1
+    log="$TMPDIR/gt4recomp-smoke.log"
+    timeout 60 "$out/bin/gt4recomp" --no-window --frames 1 2>"$log"
     test -f "$HOME/.config/gt4recomp/game.ini"
+    ! grep -Fq "[display] GT4_FORCE_480P: races held at 480p" "$log"
 
     runHook postInstallCheck
   '';
