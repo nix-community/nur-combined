@@ -2,10 +2,10 @@
   {
     "cardbook" = buildMozillaXpiAddon {
       pname = "cardbook";
-      version = "121.4";
+      version = "121.6";
       addonId = "cardbook@vigneau.philippe";
-      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1056724/cardbook-121.4-tb.xpi?src=";
-      sha256 = "d500845187ca77f54094403998bb7d506654ab99451643250594924073a5568d";
+      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1057128/cardbook-121.6-tb.xpi?src=";
+      sha256 = "d6169c549fd3d991dbdf6f84118bd527fc13275bd5448cb000f9482914c282e8";
       meta = with lib;
       {
         homepage = "https://gitlab.com/CardBook/CardBook";
@@ -258,10 +258,10 @@
     };
     "owl-for-exchange" = buildMozillaXpiAddon {
       pname = "owl-for-exchange";
-      version = "1.6.1";
+      version = "1.6.2";
       addonId = "owl@beonex.com";
-      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1055582/eule_fur_exchange-1.6.1-tb.xpi?src=";
-      sha256 = "ac9bc16435e4bf3497909901053e84dd545a6220fb69dbc27bc124cf1231d254";
+      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1056842/eule_fur_exchange-1.6.2-tb.xpi?src=";
+      sha256 = "420dbf6bd58138399e7cbbbe92af5284e0032a8db0b7cdc3585ac421775c4eb9";
       meta = with lib;
       {
         homepage = "https://www.beonex.com/owl/";
@@ -284,6 +284,7 @@
           "webRequest"
           "webRequestBlocking"
           "https://*/*"
+          "https://teams.cloud.microsoft/*"
         ];
         platforms = platforms.all;
       };
@@ -305,10 +306,10 @@
     };
     "quickfilters" = buildMozillaXpiAddon {
       pname = "quickfilters";
-      version = "6.15.1";
+      version = "6.16.1";
       addonId = "quickFilters@axelg.com";
-      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1055911/quickfilters-6.15.1-tb.xpi?src=";
-      sha256 = "791d68bb3febc12c0e8f8141659f46b4722b92a2127088f9122f7819eb8eeb41";
+      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1057060/quickfilters-6.16.1-tb.xpi?src=";
+      sha256 = "54b3ed56666048c6a5d7cb4dd9eb2aebf344953470408ed8905f2cc62dddc925";
       meta = with lib;
       {
         homepage = "https://quickfilters.quickfolders.org/";
@@ -334,10 +335,10 @@
     };
     "send-later" = buildMozillaXpiAddon {
       pname = "send-later";
-      version = "10.8.0";
+      version = "10.8.2";
       addonId = "sendlater3@kamens.us";
-      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1055938/send_later-10.8.0-tb.xpi?src=";
-      sha256 = "c4596ce4c0da267f0a5f1506056fa238a61e7bff65b2b82826e14a611fc43e3d";
+      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1057142/send_later-10.8.2-tb.xpi?src=";
+      sha256 = "853f5a72a7eb7fc3693efc84bb01118913d0e25839ed0f73b3c6f5aaaafe51ad";
       meta = with lib;
       {
         homepage = "https://extended-thunder.github.io/send-later/";

@@ -84,7 +84,7 @@
       meta = with lib;
       {
         homepage = "https://ffoodd.codeberg.page/a11y.css";
-        description = "a11y.css provides warnings about possible risks and mistakes that exist in HTML code through a style sheet. This extension also provides several accessibility-related utilities.\n\nsee https://github.com/ffoodd/a11y.css/tree/webextension for  details";
+        description = "a11y.css provides warnings about possible risks and mistakes that exist in HTML code through a style sheet. This extension also provides several accessibility-related utilities.";
         license = licenses.mit;
         mozPermissions = [ "activeTab" "storage" "scripting" "tabs" "*://*/*" ];
         platforms = platforms.all;
@@ -1090,24 +1090,30 @@
     };
     "better-canvas" = buildMozillaXpiAddon {
       pname = "better-canvas";
-      version = "9.8.8";
+      version = "10.1.1";
       addonId = "{8927f234-4dd9-48b1-bf76-44a9e153eee0}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5022826/better_canvas-9.8.8.xpi";
-      sha256 = "0167b4ab6478cacc32ec6e3db0b1e3d36267832f042c868248d43c73c05162f0";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5383058/better_canvas-10.1.1.xpi";
+      sha256 = "5348137cc31e89c4c03885255f0ce2e6710d62dc095574c84b1dd6f8a7565311";
       meta = with lib;
       {
-        description = "Best dark mode for Canvas, plus other features";
+        homepage = "https://bettercampus.com";
+        description = "School, but easier. Dark mode, themes, a GPA calculator, a to-do list for every due date and AI study notes for Canvas, Brightspace, Blackboard, Moodle and any LMS. Used by 3M+ students.";
         license = licenses.mpl20;
         mozPermissions = [
           "storage"
           "tabs"
           "<all_urls>"
+          "https://app.bettercampus.com/*"
           "https://ext.bettercampus.com/*"
           "https://calendar.google.com/*"
+          "https://tasks.google.com/*"
           "https://outlook.live.com/calendar/*"
           "https://outlook.office.com/calendar/*"
           "https://outlook.office365.com/calendar/*"
-          "https://*.bettercampus.com/*"
+          "https://*.quizlet.com/*"
+          "https://quizlet.com/*"
+          "https://*.bettercampus.com/payment-success*"
+          "https://bettercampus.com/community/themes/*"
           "https://bettercampus.com/themes*"
           "https://ext.bettercampus.com/themes*"
           "https://canvadocs.instructure.com/*"
@@ -1354,10 +1360,10 @@
     };
     "bitwarden" = buildMozillaXpiAddon {
       pname = "bitwarden";
-      version = "2026.11.0";
+      version = "2026.11.1";
       addonId = "{446900e4-71c2-419f-a6a7-df9c091e268b}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5278513/bitwarden_password_manager-2026.11.0.xpi";
-      sha256 = "607d6433d9de151a4c51135ad9e70882460d0e0493a9b585f15a9848d5f10b97";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5382183/bitwarden_password_manager-2026.11.1.xpi";
+      sha256 = "ef8bf79f0deb003ff4b1a888327e4dc5122d4e6f8cc14e4920e8246266c815ee";
       meta = with lib;
       {
         homepage = "https://bitwarden.com";
@@ -4948,10 +4954,10 @@
     };
     "ghostery" = buildMozillaXpiAddon {
       pname = "ghostery";
-      version = "10.6.16";
+      version = "10.6.17";
       addonId = "firefox@ghostery.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5342316/ghostery-10.6.16.xpi";
-      sha256 = "209815e49bb125f67d79c36e5a541a9a272140024b2aeb97d440cfe33915654d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5382043/ghostery-10.6.17.xpi";
+      sha256 = "10287acac3eeb65a8653ce2ddda9a1c47f7805f126262bacea2e07ee2c75d571";
       meta = with lib;
       {
         homepage = "http://www.ghostery.com/";
@@ -4974,6 +4980,7 @@
           "ws://*/*"
           "wss://*/*"
           "*://www.youtube.com/*"
+          "*://m.youtube.com/*"
         ];
         platforms = platforms.all;
       };
@@ -5231,10 +5238,10 @@
     };
     "grammarly" = buildMozillaXpiAddon {
       pname = "grammarly";
-      version = "8.937.0";
+      version = "8.939.0";
       addonId = "87677a2c52b84ad3a151a4a72f5bd3c4@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4774290/grammarly_1-8.937.0.xpi";
-      sha256 = "d8f2deca5a0d23d8d072ed24548d3897eef19bc871556b18d7c09e91c07139b7";
+      url = "https://addons.mozilla.org/firefox/downloads/file/4892195/grammarly_1-8.939.0.zip";
+      sha256 = "017a2c075b5191063ef52130be44270daeba6560821b0745e5fec09cea0015ca";
       meta = with lib;
       {
         homepage = "http://grammarly.com";
@@ -5347,6 +5354,8 @@
           "*://docs.google.com/document/*"
           "*://docs.google.com/*"
           "https://*.overleaf.com/*"
+          "*://officeapps.live.com/*"
+          "*://*.officeapps.live.com/*"
         ];
         platforms = platforms.all;
       };
@@ -10267,10 +10276,10 @@
     };
     "passbolt" = buildMozillaXpiAddon {
       pname = "passbolt";
-      version = "5.18.1";
+      version = "5.19.0";
       addonId = "passbolt@passbolt.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5275969/passbolt-5.18.1.xpi";
-      sha256 = "571f0350b738efc39239f6d63046946dc29917899176735b781ed0479d083024";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5381078/passbolt-5.19.0.xpi";
+      sha256 = "7e07c124ec03c8b36c0fb76590f0adf12e4206882410878d0bc93a0f652b5a9d";
       meta = with lib;
       {
         homepage = "https://www.passbolt.com";
@@ -10284,6 +10293,7 @@
           "*://*/*"
           "alarms"
           "cookies"
+          "scripting"
         ];
         platforms = platforms.all;
       };
@@ -12819,10 +12829,10 @@
     };
     "remove-youtube-s-suggestions" = buildMozillaXpiAddon {
       pname = "remove-youtube-s-suggestions";
-      version = "4.7.3";
+      version = "4.7.4";
       addonId = "{21f1ba12-47e1-4a9b-ad4e-3a0260bbeb26}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5339919/remove_youtube_s_suggestions-4.7.3.xpi";
-      sha256 = "8a36d5fccc246961bb83107f80eea39706ffb16653e1c5aab4e5f1c16775ae8d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5379346/remove_youtube_s_suggestions-4.7.4.xpi";
+      sha256 = "7b91a4e579e5bab3f0e16e7855b035d0487bc64486fa1becaf9aa9b0b549fa5e";
       meta = with lib;
       {
         homepage = "https://lawrencehook.com/rys/";
@@ -13602,10 +13612,10 @@
     };
     "simplifygmail" = buildMozillaXpiAddon {
       pname = "simplifygmail";
-      version = "3.6.2";
+      version = "3.6.3";
       addonId = "{a4c1064c-95dd-47a7-9b02-bb30213b7b29}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5370903/simplifygmail-3.6.2.xpi";
-      sha256 = "998b32c78790dc435a0bb974dd91189e9cb1e441632dcdf5e44418b89b041841";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5384526/simplifygmail-3.6.3.xpi";
+      sha256 = "c46104d957ff82d8cdf1822dda8cb825c6d8523213b713480e71eaed839f7bba";
       meta = with lib;
       {
         homepage = "https://simpl.fyi";
@@ -13626,10 +13636,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.46.0";
+      version = "1.47.0";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5378152/single_file-1.46.0.xpi";
-      sha256 = "259be31e967935de52d51d12dd5ee186682f2ee39be7ee88c065a30ba8a994ef";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5383937/single_file-1.47.0.xpi";
+      sha256 = "42b746e3e79394baf2896bb9d0e2f277f574a041557eb5be05845cbfa6412d4b";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -14195,10 +14205,10 @@
     };
     "surfingkeys" = buildMozillaXpiAddon {
       pname = "surfingkeys";
-      version = "1.19.4";
+      version = "1.19.5";
       addonId = "{a8332c60-5b6d-41ee-bfc8-e9bb331d34ad}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5368701/surfingkeys_ff-1.19.4.xpi";
-      sha256 = "35ae33491b7af0b8381af15117e5725a7ebb8d2ca1521a3b31e77f15200b5dd7";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5379774/surfingkeys_ff-1.19.5.xpi";
+      sha256 = "ef3ed9b2d5566fa468023e0fc354df8d32a71d0d3c329a3b25a79dc76fd76672";
       meta = with lib;
       {
         homepage = "https://github.com/brookhong/Surfingkeys";
@@ -14498,10 +14508,10 @@
     };
     "tampermonkey" = buildMozillaXpiAddon {
       pname = "tampermonkey";
-      version = "5.5.0";
+      version = "5.5.1";
       addonId = "firefox@tampermonkey.net";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4797143/tampermonkey-5.5.0.xpi";
-      sha256 = "190031c78dbc5696114835601f2c8e6b855ad1e134df5df278f8fc158c065908";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5362658/tampermonkey-5.5.1.xpi";
+      sha256 = "c0be9dbd0c5f46efdd39581bd0773a6c2f875a65ae806167fc2ed0107c89583f";
       meta = with lib;
       {
         homepage = "https://tampermonkey.net";
@@ -14525,7 +14535,6 @@
           "contextMenus"
           "clipboardWrite"
           "cookies"
-          "contextualIdentities"
           "downloads"
           "<all_urls>"
         ];
@@ -14867,10 +14876,10 @@
     };
     "toggl-button-time-tracker" = buildMozillaXpiAddon {
       pname = "toggl-button-time-tracker";
-      version = "4.11.29";
+      version = "4.11.31";
       addonId = "toggl-button@toggl.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5376867/toggl_button_time_tracker-4.11.29.xpi";
-      sha256 = "a24527b220edf3d91040afa81e8cf7935eb84c68b9e74c76de49372feaa35b74";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5382807/toggl_button_time_tracker-4.11.31.xpi";
+      sha256 = "99a9b8986c05f878d5fd27efb6594711c49d372e1182c19b1b9b346feb0be5e0";
       meta = with lib;
       {
         homepage = "https://toggl.com/track/";
@@ -15132,10 +15141,10 @@
     };
     "tree-style-tab" = buildMozillaXpiAddon {
       pname = "tree-style-tab";
-      version = "4.5.0";
+      version = "4.5.1";
       addonId = "treestyletab@piro.sakura.ne.jp";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5361397/tree_style_tab-4.5.0.xpi";
-      sha256 = "10cb262aadfa39804d40977325a623749f37af1ccdce5b77809b4ff4275aa152";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5379329/tree_style_tab-4.5.1.xpi";
+      sha256 = "b3572b97de69e00effa0e6ad4b7a16d5167e323453db193dd1ab1567378a911b";
       meta = with lib;
       {
         homepage = "https://github.com/piroor/treestyletab";
@@ -17732,10 +17741,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.3";
+      version = "18.12.8";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5371712/youtube_subscription_groups-18.12.3.xpi";
-      sha256 = "11d4f664d23b05bcf797aecf86a84e4707d7745b18930f4b74a16428cf125f94";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5379500/youtube_subscription_groups-18.12.8.xpi";
+      sha256 = "c7291ca3b6db1e8a469361ecd5f929a1fa3bf5ec3a74a63de0279a9416e602af";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
