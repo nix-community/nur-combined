@@ -105,19 +105,32 @@ Outstanding work and follow-up items for this repository.
 - [ ] Deploy secrets.yaml int→str fix to nas (2026-12-10: `signal_agent_account`, `signal_toyvo_account`, `discord_client_id` were stored as YAML ints, so `sops-install-secrets` aborted activation with "not a string" — `/run/secrets` never populated, `forgejo-runner-nas` loops `243/CREDENTIALS`, k3s waits on `/run/secrets/k3s-token`. Types fixed to str in working copy; still needs `deploy .#nas` or `nixos-rebuild switch` + reboot, then verify `forgejo-runner-nas` active and runner shows idle in Forgejo UI).
 
 - [ ] Re-add an `aarch64-linux` CI job in `.forgejo/workflows/build.yml` once an aarch64 Forgejo runner exists (only runner today is nas/`x86_64-linux`; the removed job also built the x86_64 system list by copy-paste — it must build the aarch64 systems instead).
+
 - [ ] Authentik OIDC login for Forgejo
+
 - [ ] Periodic backups via `services.forgejo.dump.enable`
+
 - [ ] Homepage widget (`type: gitea`) with an API key stored in sops as `HOMEPAGE_VAR_FORGEJO_API_KEY`
+
 - [x] Consider sharding the ~3h `checks.<system>.all` monolith build (matrix over package groups, higher `-j`, or nix-fast-build) so scheduled CI is less exposed to any single interruption — done 2026-10-25 (design: `docs/superpowers/specs/2026-10-25-sharded-ci-design.md`, plan: `docs/superpowers/plans/2026-10-25-sharded-ci.md`): `checks.all` replaced by `all-shard-1..4`, CI `build` job now runs per-host toplevels + per-shard builds (no more `flake show`/`flake check` monolith), runner capped at MemoryHigh 26G/Max 28G.
+
 - [x] Enforce `rg`/`fd` over `grep`/`find` in pi (2026-12-04, design: `docs/superpowers/specs/2026-12-04-rg-fd-enforcer-design.md`, plan: `docs/superpowers/plans/2026-12-04-rg-fd-enforcer.md`): `modules/home/programs/pi-enforce-rg-fd.ts` extension blocks model `bash` calls whose command word is `grep`/`egrep`/`fgrep`/`find` (per pipe/chain segment, `git grep` exempt) with a retry-with-`rg`/`fd` message; deployed via `home.file` into `<configDir>/extensions/` from `modules/home/programs/pi.nix`. Known gap (deliberate): `xargs grep`/`xargs find` not blocked (grep-as-argument would need substring matching with false positives on `echo grep`-style mentions); revisit if models start evading through xargs.
+
 - [ ] pi MCP parity: opencode also configures `slack` and `chrome-devtools` MCP servers; add them to `programs.pi-coding-agent.mcpServers` (shared `nixos`, per-profile `github-*`, and work `atlassian` are done)
+
 - [x] Revert opencode `node_modules` hash override in `modules/home/programs/editors/opencode.nix` once nixpkgs ships a fixed hash or version bump past 2.3.0 — done 2026-11-30: nixpkgs 2.4.1 ships correct `sha256-4PJINKZ1f5syNHT3xGezCX78GECIiCgKZG8BXm0Ethw=`, override removed during nas `nixos-rebuild build` fix (pinned 2026-11-05 to CI-reported `sha256-prx9...`; re-pinned 2026-11-19 to `sha256-zaRj...` for 2.3.0).
+
 - [x] Durable repo maintainer MVP (design: `docs/superpowers/specs/2026-10-20-durable-maintainer-design.md`, plan: `docs/superpowers/plans/2026-10-20-durable-maintainer-mvp.md`): `services.repo-maintainer` module + `repo-maintainer` package polling `toyvo/nixcfg` tasks, dispatching on infra-cancel, opening separate `fix/ci-*` PRs for eval breaks, approval-gated merge. Dry-run validated read-only against live Forgejo.
+
   - Manual before nas deploy: create Forgejo PAT (repo scope), add value as `repo-maintainer-forgejo-token` via `sops secrets.yaml` (activation fails without it); verify `forgejoLogDir` (`/mnt/POOL/forgejo/data/actions_log` default guess) holds `toyvo/nixcfg/<xx>/<id>.log[.zst]`.
   - Follow-up: wire `Harness.open` SQLite (`@earendil-works/pi-durable`) replacing `attempts.json`; model-driven fix writer (`planFixBranch`/`buildFixPrBody`/`prepareFixWorkdir` ready); pre-existing nas `forgejo-runner` option migration (`tokenFile`/`name`/`settings` removed upstream) is unrelated and still red in `nix flake check`.
+
 - [x] Stop hosting odysseus/open-webui on nas (2026-10-24): `services.odysseus` disabled + firewall port 7000 closed; `nas.services.odysseus` and stale `open-webui` host removed from `homelab.nix` (drops `odysseus.diekvoss.net` / `chat.diekvoss.net` vhosts). Unblocks `nixos-rebuild switch` which failed building `python3.14-urllib3-future-2.25.902` (34 SOCKS/network test failures, not in binary cache).
+
 - [x] Upstream `python3.14-urllib3-future-2.25.902` test failures blocking CI (`checks.all` builds odysseus): fixed by extending the scoped `packageOverrides` in `pkgs/odysseus/derivation.nix` to `doCheck=false` for `urllib3-future`, `niquests` (same SOCKS sandbox failures on Linux), and `caldav` (local-network fixtures). Full `nix build .#packages.x86_64-linux.odysseus` verified green.
+
 - [x] Fix CI update failures caused by Forgejo GITHUB_TOKEN being incorrectly used for api.github.com requests (fixed in scripts/update-lib.ts)
+
 - [ ] hermes-dashboard OIDC via Authentik (502 fixed once live): migrated from custom `services.hermes-dashboard` module (dead `--insecure` flag) to upstream `services.hermes-agent.backend.mode = "dashboard"` with `dashboard.oauth.self_hosted` + `public_url`/`trusted_proxies` in nas config and `forwardAuthGate = false` in homelab.nix. Manual steps: (1) create Authentik OAuth2/OIDC provider + app (slug `hermes`, confidential, redirect `https://hermes.diekvoss.net/auth/callback`); (2) put client ID in nas `settings.dashboard.oauth.self_hosted.client_id` (placeholder now); (3) append `HERMES_DASHBOARD_OIDC_CLIENT_SECRET=<secret>` to `agent.env` via `sops secrets.yaml`; (4) `sudo chown -R agent:agent /mnt/POOL/agent/.hermes` (fixes gateway + dashboard `state.db` PermissionError from root-owned files); (5) rebuild nas + router (Caddy vhost change).
 
 ## Module registry refactor (2026-10-25)
