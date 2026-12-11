@@ -1352,3 +1352,126 @@ body {
 }
 
 .dma-spotlight-section { border-top: 1px solid var(--border); }
+
+/* ---------- Windows download ---------- */
+.win-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px;
+  display: grid;
+  gap: 28px;
+}
+.win-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 26px;
+  border-bottom: 1px solid var(--border);
+}
+.win-file {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.win-file strong {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.98rem;
+  word-break: break-all;
+}
+.win-file span {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+.win-logo {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  width: 42px;
+  height: 42px;
+  padding: 9px;
+  border-radius: 12px;
+  background: rgba(98, 160, 234, 0.14);
+  border: 1px solid var(--border-accent);
+}
+.win-logo span {
+  background: var(--accent-bright);
+  border-radius: 2px;
+}
+.win-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.win-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px;
+}
+.win-steps li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.win-steps .step-num {
+  flex: none;
+}
+.win-steps p,
+.win-support li,
+.win-note {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+.win-steps p {
+  margin: 6px 0 0;
+}
+.win-support {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 24px;
+}
+.win-support h3 {
+  font-size: 1rem;
+  margin: 0 0 10px;
+}
+.win-support ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.win-support ul li::marker {
+  color: var(--accent-bright);
+}
+.win-support ul.win-muted li::marker {
+  color: var(--text-muted);
+}
+.win-note {
+  margin: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.win-note a {
+  color: var(--accent-bright);
+}
+#windows kbd {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82em;
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-accent);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+@media (max-width: 640px) {
+  .win-card {
+    padding: 22px;
+  }
+}

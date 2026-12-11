@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spotlight — Native Rust + GTK 4 Linux Productivity Launcher</title>
-  <meta name="description" content="A fast, native Linux launcher built in Rust and GTK 4 for KDE Plasma on Wayland. Launch apps, search files, encrypt clipboard pins, run visual WASM workflows, and use local-only Ollama AI." />
+  <title>Spotlight — Native Rust + GTK 4 Productivity Launcher for Linux &amp; Windows</title>
+  <meta name="description" content="A fast, native launcher built in Rust and GTK 4 for KDE Plasma on Wayland, now also on Windows 10/11. Launch apps, search files, encrypt clipboard pins, run visual WASM workflows, and use local-only Ollama AI." />
   <link rel="icon" type="image/svg+xml" href="images/spotlight.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -38,6 +38,7 @@
         <a href="#features">Features</a>
         <a href="#commands">Cheat Sheet</a>
         <a href="#quickstart">Quick Start</a>
+        <a href="#windows">Windows</a>
         <a href="https://github.com/danny19862025/spotlight/blob/main/docs/GUIDE.md" target="_blank" rel="noopener">Full Guide</a>
         <a href="https://github.com/danny19862025/spotlight" target="_blank" rel="noopener" class="nav-cta">GitHub ↗</a>
       </nav>
@@ -50,7 +51,7 @@
       <div class="container">
         <div class="hero-pill reveal">
           <span class="dot"></span>
-          <span>v0.4+ · Native Rust + GTK 4 · Built for KDE Plasma on Wayland</span>
+          <span>v0.4+ · Native Rust + GTK 4 · Built for KDE Plasma on Wayland · Now on Windows</span>
         </div>
 
         <h1 class="reveal" data-delay="80">
@@ -64,6 +65,7 @@
 
         <div class="hero-actions reveal" data-delay="210">
           <a href="#quickstart" class="btn btn-primary">Get Started in 3 Minutes →</a>
+          <a href="#windows" class="btn btn-secondary">Download for Windows</a>
           <a href="#screenshots" class="btn btn-secondary">Explore 8 Screenshots</a>
           <a href="https://github.com/danny19862025/spotlight/blob/main/docs/GUIDE.md" target="_blank" rel="noopener" class="btn btn-secondary">Read Full User Guide</a>
         </div>
@@ -338,6 +340,64 @@ sh install.sh
       </div>
     </section>
 
+    <!-- Windows Download -->
+    <section class="section" id="windows" aria-labelledby="windows-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">New · Windows 10 &amp; 11</span>
+          <h2 id="windows-title">Spotlight for Windows</h2>
+          <p>The same Rust + GTK 4 launcher, packaged with its own GTK runtime. Per-user install, no administrator rights, opens with <kbd>Alt</kbd>+<kbd>Space</kbd>.</p>
+        </div>
+
+        <div class="win-card reveal">
+          <div class="win-download">
+            <div class="win-file">
+              <span class="win-logo" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+              <div>
+                <strong>Spotlight-0.4.0-windows-x64.zip</strong>
+                <span>29 MB · x64 · contains <code>spotlight.exe</code>, GTK 4 runtime and installer</span>
+              </div>
+            </div>
+            <div class="win-actions">
+              <a href="https://github.com/danny19862025/spotlight/raw/windows/windows-release/Spotlight-0.4.0-windows-x64.zip" class="btn btn-primary">Download for Windows ↓</a>
+              <a href="https://github.com/danny19862025/spotlight/tree/windows/windows-release" target="_blank" rel="noopener" class="btn btn-secondary">Checksum &amp; notes ↗</a>
+            </div>
+          </div>
+
+          <ol class="win-steps">
+            <li><span class="step-num">1</span><div><strong>Extract the zip</strong><p>Right-click → Extract All. Keep the folder together; the exe needs the GTK files beside it.</p></div></li>
+            <li><span class="step-num">2</span><div><strong>Run <code>Install Spotlight.cmd</code></strong><p>Installs to <code>%LOCALAPPDATA%\Programs\Spotlight</code>, adds a Start Menu entry and starts at login.</p></div></li>
+            <li><span class="step-num">3</span><div><strong>Press <kbd>Alt</kbd>+<kbd>Space</kbd></strong><p>Falls back to <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> if another launcher such as PowerToys Run owns it. <kbd>Esc</kbd> hides.</p></div></li>
+          </ol>
+
+          <div class="win-support">
+            <div>
+              <h3>Works on Windows</h3>
+              <ul>
+                <li>Start Menu apps and files in your user folder</li>
+                <li>Calculator, units, currency, emoji, colors</li>
+                <li>Quick notes, todos, snippets, links</li>
+                <li>Encrypted clipboard vault pins &amp; WASM workflows</li>
+                <li>Opening files, folders and URLs with their default apps</li>
+                <li>Start at login · data in <code>%APPDATA%\Spotlight</code></li>
+              </ul>
+            </div>
+            <div>
+              <h3>Linux / KDE only</h3>
+              <ul class="win-muted">
+                <li>KWin window and virtual-desktop control</li>
+                <li>Klipper clipboard history, MPRIS media keys</li>
+                <li>Desktop portals, ending processes, PIM helpers</li>
+                <li>Microsoft Store apps are not listed yet</li>
+                <li>CLI-backed tools need gpg, ffmpeg, git, python… on PATH</li>
+              </ul>
+            </div>
+          </div>
+          <p class="win-note">Built automatically on GitHub Actions from the <a href="https://github.com/danny19862025/spotlight/tree/windows" target="_blank" rel="noopener"><code>windows</code> branch</a>. Windows may show a SmartScreen prompt because the app is unsigned: choose <em>More info → Run anyway</em>.</p>
+        </div>
+      </div>
+    </section>
+
     <!-- More Apps by Danny -->
     <section class="section dma-spotlight-section" id="more-apps" aria-labelledby="more-apps-title">
       <div class="container">
@@ -567,9 +627,10 @@ sh install.sh
   <footer class="footer">
     <div class="container footer-inner">
       <div>
-        <strong>Spotlight</strong> · Native Rust + GTK 4 Linux Launcher · MIT License
+        <strong>Spotlight</strong> · Native Rust + GTK 4 Launcher for Linux &amp; Windows · MIT License
       </div>
       <div class="footer-links">
+        <a href="#windows">Windows Download</a>
         <a href="#more-apps">More Apps</a>
         <a href="https://github.com/danny19862025/spotlight" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/danny19862025/spotlight/blob/main/docs/GUIDE.md" target="_blank" rel="noopener">Full User Guide</a>
