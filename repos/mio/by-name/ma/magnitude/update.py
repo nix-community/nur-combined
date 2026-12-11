@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Update Magnitude to its latest CLI release and refresh all source pins."""
+
+import datetime
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import urllib.request
+
+OWNER = "magnitudedev"
+REPO = "magnitude"
+PACKAGE = Path("by-name/ma/magnitude/package.nix")
+FLAKE_ATTR = ".#legacyPackages.x86_64-linux.magnitude.deps"
+
+
+def run(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, text=True, capture_output=True, check=check)
+
+
+def fetch_json(url: str) -> dict:
+    request = urllib.request.Request(url, headers={"User-Agent": "nurpkgs-magnitude-update"})
+    with urllib.request.urlopen(request) as response:
+        return json.load(response)
+
+
+def hash_archive(url: str) -> str:
+    raw_hash = run("nix-prefetch-url", "--unpack", url).stdout.splitlines()[0]
+    return run(
+        "nix", "hash", "convert", "--hash-algo", "sha256", "--to", "sri", raw_hash
+    ).stdout.strip()
+
+
+def resolve_tag(tag: str) -> str:
+    output = run("git", "ls-remote", f"https://github.com/{OWNER}/{REPO}.git", f"refs/tags/{tag}").stdout
+    for line in output.splitlines():
+        revision, ref = line.split()
+        if ref == f"refs/tags/{tag}":
+            return revision
+    raise RuntimeError(f"Could not resolve release tag {tag}")
+
+
+def refresh_dependency_hash(package: Path) -> None:
+    result = run("nix", "build", FLAKE_ATTR, "--no-link", check=False)
+    if result.returncode == 0:
+        return
+    match = re.search(r"got:\s*(sha256-[A-Za-z0-9+/=]+)", result.stderr)
+    if not match:
+        raise RuntimeError(result.stderr)
+
+    content = package.read_text(encoding="utf-8")
+    content, count = re.subn(
+        r'(?m)^(    outputHash = )"[^"]+";',
+        rf'\g<1>"{match.group(1)}";',
+        content,
+        count=1,
+    )
+    if count != 1:
+        raise RuntimeError("Could not find the Bun dependency outputHash")
+    package.write_text(content, encoding="utf-8")
+
+
+def main() -> int:
+    package = Path(run("git", "rev-parse", "--show-toplevel").stdout.strip()) / PACKAGE
+
+    release = fetch_json(f"https://api.github.com/repos/{OWNER}/{REPO}/releases/latest")
+    tag = release["tag_name"]
+    match = re.fullmatch(r"@magnitudedev/cli@(\d+\.\d+\.\d+)", tag)
+    if not match:
+        raise RuntimeError(f"Unexpected Magnitude release tag: {tag}")
+
+    version = match.group(1)
+    published = datetime.datetime.fromisoformat(
+        release["published_at"].replace("Z", "+00:00")
+    ).strftime("%Y-%m-%d")
+    revision = resolve_tag(tag)
+    source_hash = hash_archive(
+        f"https://github.com/{OWNER}/{REPO}/archive/{revision}.tar.gz"
+    )
+
+    content = package.read_text(encoding="utf-8")
+    substitutions = (
+        (r'(?m)^(  version = )"[^"]+";', rf'\g<1>"{version}-unstable-{published}";'),
+        (r'(?m)^(    rev = )"[^"]+";', rf'\g<1>"{revision}";'),
+        (r'(?m)^(    hash = )"[^"]+";', rf'\g<1>"{source_hash}";'),
+        (r'(?m)^    "\$out/bin/magnitude" --version \| grep -Fx "[^"]+"$',
+         f'    "$out/bin/magnitude" --version | grep -Fx "{version}"'),
+    )
+    for pattern, replacement in substitutions:
+        content, count = re.subn(pattern, replacement, content, count=1)
+        if count != 1:
+            raise RuntimeError(f"Could not update package field matching {pattern}")
+    package.write_text(content, encoding="utf-8")
+
+    refresh_dependency_hash(package)
+    print(f"Updated Magnitude to {version} ({tag}, {revision})")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as error:
+        print(f"update-magnitude: {error}", file=sys.stderr)
+        sys.exit(1)

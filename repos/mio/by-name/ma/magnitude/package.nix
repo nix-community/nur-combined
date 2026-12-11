@@ -4,15 +4,19 @@
   bun,
   fetchFromGitHub,
   gcc,
+  git,
+  nix,
+  python3,
+  writeShellApplication,
 }:
 
 let
-  version = "0.3.17-unstable-2026-12-04";
+  version = "0.3.25-unstable-2026-12-10";
   src = fetchFromGitHub {
     owner = "magnitudedev";
     repo = "magnitude";
-    rev = "448476f4dddcc48afe96cae9c91ea91b64071367";
-    hash = "sha256-yiAvEaWDpzHsFjGLIqHuW6WLMKh84Ka+f0ZfyXONIx4=";
+    rev = "d732395002ec400fcaace34d5ada23d726f6d81a";
+    hash = "sha256-ly21nYvwkEAKHJRWzfZc1usiV/wErGqZpAT/WvVAkU4=";
   };
 
   deps = stdenvNoCC.mkDerivation {
@@ -62,8 +66,22 @@ stdenvNoCC.mkDerivation {
   '';
   doInstallCheck = true;
   installCheckPhase = ''
-    "$out/bin/magnitude" --version | grep -Fx "0.3.17"
+    "$out/bin/magnitude" --version | grep -Fx "0.3.25"
   '';
+  passthru = {
+    inherit deps;
+    updateScript = writeShellApplication {
+      name = "update-magnitude";
+      runtimeInputs = [
+        git
+        nix
+        python3
+      ];
+      text = ''
+        exec python ${./update.py} "$@"
+      '';
+    };
+  };
   meta = {
     description = "Open source AI coding agent CLI";
     homepage = "https://github.com/magnitudedev/magnitude";
