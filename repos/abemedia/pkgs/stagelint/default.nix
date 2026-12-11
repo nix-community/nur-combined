@@ -9,22 +9,22 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "1yfzydwbzk2v0zsagx8nkaki1yxcgb49c7mj8bg493ph7accqla9";
-    aarch64-linux = "1dxr1lncdhgsgchq7whpr1wdlf784xnf8r7b6pcsbl7wljcaxw9c";
-    x86_64-darwin = "1rzkq54nvwsrjp52xw9mv3ah5s6s4lz0whdil9b2xc341qsw3qyw";
-    aarch64-darwin = "0l81dsn1kwkhl1bhvaykav41q314bpq2nwzis6i2w6i5h2mplwqp";
+    x86_64-linux = "1y7ylfnibb4m294dmblkv12xipk2743r7as15ys8c918palgf8jd";
+    aarch64-linux = "1ksl20djsdwgj9752qvdq418576jf10l6sh8jysriggnb8c78hm6";
+    x86_64-darwin = "0wvrkhcclq9c3l8xim6vli3pr39n47z70xpds6d3hg8vaky2z1k3";
+    aarch64-darwin = "0w5a80dk3m1c6lpg011vbmcwqsr7i1w6hcibngnn0c35fm68nhkf";
   };
 
   urlMap = {
-    x86_64-linux = "https://github.com/abemedia/stagelint/releases/download/v0.2.2/stagelint-0.2.2-x86_64-unknown-linux-musl.tar.gz";
-    aarch64-linux = "https://github.com/abemedia/stagelint/releases/download/v0.2.2/stagelint-0.2.2-aarch64-unknown-linux-musl.tar.gz";
-    x86_64-darwin = "https://github.com/abemedia/stagelint/releases/download/v0.2.2/stagelint-0.2.2-x86_64-apple-darwin.tar.gz";
-    aarch64-darwin = "https://github.com/abemedia/stagelint/releases/download/v0.2.2/stagelint-0.2.2-aarch64-apple-darwin.tar.gz";
+    x86_64-linux = "https://github.com/abemedia/stagelint/releases/download/v0.2.4/stagelint-0.2.4-x86_64-unknown-linux-musl.tar.gz";
+    aarch64-linux = "https://github.com/abemedia/stagelint/releases/download/v0.2.4/stagelint-0.2.4-aarch64-unknown-linux-musl.tar.gz";
+    x86_64-darwin = "https://github.com/abemedia/stagelint/releases/download/v0.2.4/stagelint-0.2.4-x86_64-apple-darwin.tar.gz";
+    aarch64-darwin = "https://github.com/abemedia/stagelint/releases/download/v0.2.4/stagelint-0.2.4-aarch64-apple-darwin.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "stagelint";
-  version = "0.2.2";
+  version = "0.2.4";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
