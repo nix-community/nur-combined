@@ -202,10 +202,10 @@
   };
   qq-aarch64 = {
     pname = "qq-aarch64";
-    version = "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.36/release/9ee04bef/QQ_3.2.34_260924_arm64_01.deb";
+    version = "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_arm64_01.deb";
     src = fetchurl {
-      url = "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.36/release/9ee04bef/QQ_3.2.34_260924_arm64_01.deb";
-      sha256 = "sha256-GBuJXLVzVI45blS7BUjMqS/9wbGksBj6RVG7BiOF/co=";
+      url = "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_arm64_01.deb";
+      sha256 = "sha256-4tHSXfV/9McF+V9Hnyu7FL5keKXT4JK9neR17GjS64A=";
     };
   };
   qq-wayland-fix = {
@@ -230,10 +230,10 @@
   };
   qq-x86_64 = {
     pname = "qq-x86_64";
-    version = "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.36/release/9ee04bef/QQ_3.2.34_260924_amd64_01.deb";
+    version = "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_amd64_01.deb";
     src = fetchurl {
-      url = "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.36/release/9ee04bef/QQ_3.2.34_260924_amd64_01.deb";
-      sha256 = "sha256-Q2xl4d0oQi4SiiHL3bX+Ti5sB51/J/7CVB4BTTjMM24=";
+      url = "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_amd64_01.deb";
+      sha256 = "sha256-opS/qGqhxmBzSgYTAe4/45szSdcHzSf3u68Ms9ZiHsk=";
     };
   };
   rikkahub-desktop = {
