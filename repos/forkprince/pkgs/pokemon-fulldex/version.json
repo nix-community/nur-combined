@@ -6,21 +6,21 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.9.0",
+  "version": "1.9.1",
   "platforms": {
     "x86_64-linux": {
       "file": "pokemon-ds-wide-pc-linux-x86_64.tar.gz",
-      "hash": "sha256-Sau8vuUy+uQbVX1MB7fStuTluFSu4Sc2epSzWgA9/p8=",
+      "hash": "sha256-IM/64TSMq9hEGd3nExX+TFkACXoQ/Nf8Wo4/EXUXnMg=",
       "unpack": false
     },
     "aarch64-linux": {
       "file": "pokemon-ds-wide-pc-linux-aarch64.tar.gz",
-      "hash": "sha256-FQT908rASWmi9NIyXvJJEXsU/XoSjPjahA8FsQ/ccOA=",
+      "hash": "sha256-4TUBB+8VInB9NAvZ2V6zw1jHWQ1/P7ocX+Ftu5MeYjg=",
       "unpack": false
     },
     "aarch64-darwin": {
       "file": "pokemon-ds-wide-pc-macos-arm64.zip",
-      "hash": "sha256-nLZg8wpB8P1Sy1VXwkJ6aUeS0Z3RL1fd4zTAJHQEzfU="
+      "hash": "sha256-qliMc7PWgKpEDtFffBJm+57l7LTuzq/Y3Uxbf9r66G8="
     }
   }
 }

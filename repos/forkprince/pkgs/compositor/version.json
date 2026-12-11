@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.9.2",
+  "version": "1.9.3",
   "asset": {
     "file": "Compositor.dmg",
-    "hash": "sha256-xNDqNSFTRwdtnVtrUpPk6I04VVULIGfRgwkpuHEtlvY=",
+    "hash": "sha256-kmT8pdzCvBYiJj8+5+EUeB3Sq23imcU9zRDe/XVyEbs=",
     "unpack": false
   }
 }

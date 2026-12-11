@@ -6,27 +6,27 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "2.0",
+  "version": "2.1",
   "platforms": {
     "aarch64-darwin": {
       "file": "nintoolbox-macos-universal.tar.gz",
-      "hash": "sha256-XQvb3KCOy/fG+CAMcU/pKtpF0hmX6R22h06PCwd7/oI="
+      "hash": "sha256-1XxRg0fsIQkSaeOk1u1Y/UAw0o0t5Nl/nwAy/PPTlY8="
     },
     "aarch64-linux": {
       "file": "nintoolbox-linux-arm64.tar.gz",
-      "hash": "sha256-nGPtKvn3a++AOYymftgfDKDUfnypawlNAzH48Igp7x4="
+      "hash": "sha256-vrrXy/yaJGrwnTA2nql6YvbNCA2x9RXNTsR2sMldsd0="
     },
     "armv7l-linux": {
       "file": "nintoolbox-linux-armhf.tar.gz",
-      "hash": "sha256-fHnqR5TlC+SzfCRx4s6gGx3RGU4++HemUD81CO67dX0="
+      "hash": "sha256-Ye8NLC6h1GJ/n9QbxOwkZ2UeQix+1cI+OWsf6oV0X9c="
     },
     "i686-linux": {
       "file": "nintoolbox-linux-x86.tar.gz",
-      "hash": "sha256-unhjuO/aDIuGJv+1S82GtCWvZISk748bdsK+QPky3vQ="
+      "hash": "sha256-+gmqXt5ir/bLRELAaTFEPgVfBwpe7D1b8mHO8Cq5NeA="
     },
     "x86_64-linux": {
       "file": "nintoolbox-linux-x86_64.tar.gz",
-      "hash": "sha256-R+0Qpg+4/JKt27avEY7t3FWXRgvWf2g2O6eceCkKrrw="
+      "hash": "sha256-maJZFVBFHQmrqhxugO590azj9nuKc+5ep+ONUJSDtT8="
     }
   }
 }

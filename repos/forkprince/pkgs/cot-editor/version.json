@@ -5,10 +5,10 @@
     "repo": "coteditor/CotEditor",
     "skip_prerelease": true
   },
-  "version": "7.2.0",
+  "version": "7.2.1",
   "asset": {
     "file": "CotEditor_{version}.dmg",
-    "hash": "sha256-ffaXwhCOVcFDG29FYxKOH8tDbuVqcVbfnChGpXPUKic=",
+    "hash": "sha256-ZmXmcPqrpcJGzmAyQPZdUFN7RbGEFUvZxkC97fE4Ka4=",
     "unpack": false
   }
 }

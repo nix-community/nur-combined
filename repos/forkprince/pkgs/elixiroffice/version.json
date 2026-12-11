@@ -6,15 +6,15 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.9.7",
+  "version": "0.9.8",
   "platforms": {
     "x86_64-linux": {
       "file": "ElixirOffice-{version}-x86_64.AppImage",
-      "hash": "sha256-iuQO3O/H8zkJC6X1U7Orhm4fq2RI270brMQBgH5dPxc="
+      "hash": "sha256-JCA+L23E2Coa6O9xZEskzN3TTKUHz7Mv3CJx+ZaMHXA="
     },
     "aarch64-darwin": {
       "file": "ElixirOffice-{version}-mac-arm64.dmg",
-      "hash": "sha256-BKHZUxZgTv3HJI9qkzJRquLR7ZDjZ+ZDLT59ZSrFfHQ="
+      "hash": "sha256-OTVHLA/zQcXHFIMwZFCrdrnUZWl0SvXjf8bk14VYomk="
     }
   }
 }
