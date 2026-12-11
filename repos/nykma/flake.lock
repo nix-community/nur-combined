@@ -2,11 +2,11 @@
   "nodes": {
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796020869,
-        "narHash": "sha256-cz+smfRvoExHTYYbJfw+1pm6BcXZlK5redY2ukHI77g=",
-        "rev": "7687e73ff4391c39d61e37f5628756e47bfb0cdf",
+        "lastModified": 1796739320,
+        "narHash": "sha256-/x8d4PRON8Hla+QqnVZEWD9ltn1/F8QF506et/fsdSc=",
+        "rev": "9215894a320ddc5c43b6bae70a5aee66b7fe061a",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1133038.7687e73ff439/nixexprs.tar.zst"
+        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1138872.9215894a320d/nixexprs.tar.zst"
       },
       "original": {
         "type": "tarball",
@@ -60,11 +60,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796037704,
-        "narHash": "sha256-RPXxaeH+QYru3gHcECgrhECLiFpFBjnzrg+/bXbpNQQ=",
+        "lastModified": 1796920792,
+        "narHash": "sha256-wDDXfhfm9ncWX2BpKq/OIiEDOtO59VcBGVnmJNZJJMQ=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "b444040d9bdb292abbd223922d24d57f7ee8b7cd",
+        "rev": "33323a2a71411c41414a6cd8e761ec76e436a2cc",
         "type": "github"
       },
       "original": {
