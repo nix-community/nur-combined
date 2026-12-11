@@ -23,7 +23,7 @@
         hash = "sha256-aLU1M3+rAS5QgNYD3c2MzwlYgljmA10b0PebCPMdU28=";
       };
 
-      npmDepsHash = "sha256-hqYzdp1FwPhYkBP278fQXgY9NCKB6Q3P6Gko7BfP0m0=";
+      npmDepsHash = "sha256-rl9QtLx7yXL8DDP9ncYIV7Aoc0CyAs9py0sB8Jc6u/M=";
 
       # The fork has its own release tags and build numbering.
       cmakeFlags =

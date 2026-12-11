@@ -211,12 +211,24 @@ in
           }
           {
             app_id = "ai-moeru-airi";
+            title = "Controls Menu";
+            pinned_to_screen = true;
+            decoration = "none";
+          }
+          {
+            app_id = "ai-moeru-airi";
             title = "Inlay";
             pinned_to_screen = true;
             position = [
               0
               (-800)
             ];
+            decoration = "none";
+          }
+          {
+            app_id = "ai-moeru-airi";
+            title = "Widgets";
+            pinned_to_screen = true;
             decoration = "none";
           }
           {

@@ -73,6 +73,7 @@ in
         anki-wayland
         aseprite
         ayugram-desktop
+        decibels
         ffmpeg
         gh
         git-absorb
@@ -83,16 +84,17 @@ in
         hyperfine
         inkscape
         inotify-tools
-        jetbrains.idea
+        intellij-idea
         kooha
         libreoffice-qt
-        # lutris
+        lutris
         minefair
         nautilus
         nudoku
         obsidian
         proton-pass
         proton-vpn
+        showtime
         skills
         taisei
         tenacity
@@ -106,6 +108,7 @@ in
         wev
         wl-clipboard-rs
         xeyes
+        yt-dlp
         ytmdesktop
         zotero
       ];

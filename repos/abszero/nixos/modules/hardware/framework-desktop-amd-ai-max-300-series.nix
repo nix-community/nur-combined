@@ -27,10 +27,7 @@ in
     };
 
     boot.kernelParams = [
-      # Raise available VRAM to 124GiB (1/2)
-      # Raise the size limit of the Graphics Translation Table to 124GiB
-      "amdgpu.gttsize=126976"
-      # Raise available VRAM to 124GiB (2/2)
+      # Raise available VRAM to 124GiB
       # Raise the pages limit of the Translation Table Manager to 124GiB
       "ttm.pages_limit=32505856"
       # Remove allocation churn when memory gets mapped/unmapped
@@ -43,7 +40,7 @@ in
 
     services = {
       fwupd.enable = true;
-      llama-cpp.package = pkgs.strix-llama-cpp;
+      # llama-cpp.package = pkgs.strix-llama-cpp;
     };
   };
 }

@@ -23,7 +23,7 @@ jobs:
 
       - name: Setup
         run: |-
-          nix profile add .#nix-update-fixed
+          nix profile add nixpkgs#nix-update
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 

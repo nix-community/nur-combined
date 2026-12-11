@@ -42,25 +42,6 @@ in
         $env.PROMPT_INDICATOR_VI_NORMAL = ""
         $env.PROMPT_INDICATOR_VI_INSERT = ""
       '';
-
-      # Order of overrides of completer:
-      # Carapace <-- Zoxide <-- Expand alias
-      # Expand alias
-      extraConfig = mkOrder 2000 ''
-        let prev_completer = $env.config?.completions?.external?.completer? | default echo
-        let next_completer = {|spans: list<string>|
-          let expansion = scope aliases
-          | where name == $spans.0
-          | get -o 0.expansion
-          | default $spans.0
-          | split row " "
-
-          do $prev_completer ($spans | skip 1 | prepend $expansion)
-        }
-        $env.config = ($env.config?
-        | default {}
-        | merge { completions: { external: { completer: $next_completer } } })
-      '';
     };
   };
 }

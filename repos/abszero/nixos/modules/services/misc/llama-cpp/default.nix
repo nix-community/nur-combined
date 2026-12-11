@@ -21,7 +21,7 @@ in
       no-ui = true;
       parallel = 1; # Single server slot
       kv-unified = true;
-      models-memory-margin = 4096; # Keep 4GiB free
+      models-max = 1;
       sleep-idle-seconds = 1800; # Sleep after 30mins of inactivity
       models-preset = pkgs.writeText "models.ini" (readFile ./models.ini);
     };

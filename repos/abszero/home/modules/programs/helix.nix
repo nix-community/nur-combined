@@ -18,7 +18,7 @@ in
     package = pkgs.steelix;
     defaultEditor = true;
 
-    extraPackages = with pkgs; [ lsp-ai-chendesheng ];
+    # extraPackages = with pkgs; [ lsp-ai-chendesheng ];
 
     settings = {
       editor = {
@@ -168,22 +168,22 @@ in
             "biome"
             "tailwindcss-language-server"
             "astro-ls"
-            "ai"
+            # "ai"
           ];
         }
-        {
-          name = "bash";
-          language-servers = [
-            "bash-language-server"
-            "ai"
-          ];
-        }
+        # {
+        #   name = "bash";
+        #   language-servers = [
+        #     "bash-language-server"
+        #     "ai"
+        #   ];
+        # }
         {
           name = "clojure";
           language-servers = [
             "tailwindcss-language-server"
             "clojure-lsp"
-            "ai"
+            # "ai"
           ];
         }
         {
@@ -191,7 +191,7 @@ in
           language-servers = [
             "tailwindcss-language-server"
             "vscode-css-language-server"
-            "ai"
+            # "ai"
           ];
         }
         {
@@ -208,7 +208,7 @@ in
           language-servers = [
             "oxfmt"
             "biome"
-            "ai"
+            # "ai"
           ];
         }
         {
@@ -220,7 +220,7 @@ in
             "vscode-eslint-language-server"
             "tailwindcss-language-server"
             "typescript-language-server"
-            "ai"
+            # "ai"
           ];
         }
         {
@@ -229,7 +229,7 @@ in
             "oxfmt"
             "biome"
             "vscode-json-language-server"
-            "ai"
+            # "ai"
           ];
         }
         {
@@ -238,7 +238,7 @@ in
             "oxfmt"
             "biome"
             "vscode-json-language-server"
-            "ai"
+            # "ai"
           ];
         }
         {
@@ -250,7 +250,7 @@ in
             "vscode-eslint-language-server"
             "tailwindcss-language-server"
             "typescript-language-server"
-            "ai"
+            # "ai"
           ];
         }
         {
@@ -260,45 +260,45 @@ in
             "biome"
             "tailwindcss-language-server"
             "vscode-html-language-server"
-            "ai"
+            # "ai"
           ];
         }
-        {
-          name = "markdown";
-          language-servers = [
-            "markdown-oxide"
-            "ai"
-          ];
-        }
-        {
-          name = "nix";
-          language-servers = [
-            "nixd"
-            "ai"
-          ];
-        }
-        {
-          name = "nu";
-          language-servers = [
-            "nu"
-            "ai"
-          ];
-        }
+        # {
+        #   name = "markdown";
+        #   language-servers = [
+        #     "markdown-oxide"
+        #     "ai"
+        #   ];
+        # }
+        # {
+        #   name = "nix";
+        #   language-servers = [
+        #     "nixd"
+        #     "ai"
+        #   ];
+        # }
+        # {
+        #   name = "nu";
+        #   language-servers = [
+        #     "nu"
+        #     "ai"
+        #   ];
+        # }
         {
           name = "python";
           language-servers = [
             "ty"
             "ruff"
-            "ai"
+            # "ai"
           ];
         }
-        {
-          name = "qml";
-          language-servers = [
-            "qmlls"
-            "ai"
-          ];
-        }
+        # {
+        #   name = "qml";
+        #   language-servers = [
+        #     "qmlls"
+        #     "ai"
+        #   ];
+        # }
         {
           name = "svelte";
           language-servers = [
@@ -307,16 +307,16 @@ in
             "biome"
             "tailwindcss-language-server"
             "svelteserver"
-            "ai"
+            # "ai"
           ];
         }
-        {
-          name = "toml";
-          language-servers = [
-            "tombi"
-            "ai"
-          ];
-        }
+        # {
+        #   name = "toml";
+        #   language-servers = [
+        #     "tombi"
+        #     "ai"
+        #   ];
+        # }
         {
           name = "typescript";
           language-servers = [
@@ -326,7 +326,7 @@ in
             "vscode-eslint-language-server"
             "tailwindcss-language-server"
             "typescript-language-server"
-            "ai"
+            # "ai"
           ];
         }
         {
@@ -338,7 +338,7 @@ in
             "vscode-eslint-language-server"
             "tailwindcss-language-server"
             "typescript-language-server"
-            "ai"
+            # "ai"
           ];
         }
         {
@@ -350,16 +350,16 @@ in
             "vscode-eslint-language-server"
             "tailwindcss-language-server"
             "vue-language-server"
-            "ai"
+            # "ai"
           ];
         }
-        {
-          name = "yaml";
-          language-servers = [
-            "yaml-language-server"
-            "ai"
-          ];
-        }
+        # {
+        #   name = "yaml";
+        #   language-servers = [
+        #     "yaml-language-server"
+        #     "ai"
+        #   ];
+        # }
       ];
 
       language-server = {
@@ -414,103 +414,103 @@ in
           };
         };
 
-        ai = {
-          command = "lsp-ai";
-          args = [ "--stdio" ];
-          config = {
-            memory.file_store = { };
+        # ai = {
+        #   command = "lsp-ai";
+        #   args = [ "--stdio" ];
+        #   config = {
+        #     memory.file_store = { };
 
-            models = {
-              "qwen3.8-flash-next" = {
-                type = "open_ai";
-                model = "qwen3.8-flash-next";
-                # Endpoint configured in flake modules
-                auth_token = "";
-                max_requests_per_second = 1;
-              };
-              "qwen3.8-flash-next-instruct" = {
-                type = "open_ai";
-                model = "qwen3.8-flash-next-instruct";
-                auth_token = "";
-                max_requests_per_second = 1;
-              };
-            };
+        #     models = {
+        #       "qwen3.8-flash-next" = {
+        #         type = "open_ai";
+        #         model = "qwen3.8-flash-next";
+        #         # Endpoint configured in flake modules
+        #         auth_token = "";
+        #         max_requests_per_second = 1;
+        #       };
+        #       "qwen3.8-flash-next-instruct" = {
+        #         type = "open_ai";
+        #         model = "qwen3.8-flash-next-instruct";
+        #         auth_token = "";
+        #         max_requests_per_second = 1;
+        #       };
+        #     };
 
-            completion = {
-              model = "qwen3.8-flash-next-instruct";
-              parameters = {
-                max_context = 12000;
-                max_tokens = 2000;
-                messages = [
-                  {
-                    role = "system";
-                    content = "You are an expert code assistant who writes beautiful, concise and idiomatic code. Given the code that the user is writing, complete with your code or comment at cursor location `<CURSOR>`. Output only your completion as plain text.";
-                  }
-                  {
-                    role = "user";
-                    content = "{CODE}";
-                  }
-                ];
-              };
-            };
+        #     completion = {
+        #       model = "qwen3.8-flash-next-instruct";
+        #       parameters = {
+        #         max_context = 12000;
+        #         max_tokens = 2000;
+        #         messages = [
+        #           {
+        #             role = "system";
+        #             content = "You are an expert code assistant who writes beautiful, concise and idiomatic code. Given the code that the user is writing, complete with your code or comment at cursor location `<CURSOR>`. Output only your completion as plain text.";
+        #           }
+        #           {
+        #             role = "user";
+        #             content = "{CODE}";
+        #           }
+        #         ];
+        #       };
+        #     };
 
-            chat = singleton {
-              action_display_name = "Chat";
-              trigger = "!C";
-              model = "qwen3.8-flash-next";
-              parameters = {
-                max_context = 18000;
-                max_tokens = 8000;
-                messages = singleton {
-                  role = "system";
-                  content = ''
-                    You are an expert code assistant. Answer accurately the user's question given the code context:
+        #     chat = singleton {
+        #       action_display_name = "Chat";
+        #       trigger = "!C";
+        #       model = "qwen3.8-flash-next";
+        #       parameters = {
+        #         max_context = 18000;
+        #         max_tokens = 8000;
+        #         messages = singleton {
+        #           role = "system";
+        #           content = ''
+        #             You are an expert code assistant. Answer accurately the user's question given the code context:
 
-                    ```
-                    {CONTEXT}
-                    ```
-                  '';
-                };
-              };
-            };
+        #             ```
+        #             {CONTEXT}
+        #             ```
+        #           '';
+        #         };
+        #       };
+        #     };
 
-            diagnostic_actions = {
-              model = "qwen3.8-flash-next";
-              parameters = {
-                max_context = 18000;
-                max_tokens = 8000;
-              };
-              explanation_severity = 3; # Info
-            };
+        #     diagnostic_actions = {
+        #       model = "qwen3.8-flash-next";
+        #       parameters = {
+        #         max_context = 18000;
+        #         max_tokens = 8000;
+        #       };
+        #       explanation_severity = 3; # Info
+        #     };
 
-            refactor_actions = {
-              model = "qwen3.8-flash-next";
-              parameters = {
-                max_context = 18000;
-                max_tokens = 8000;
-              };
-            };
+        #     refactor_actions = {
+        #       model = "qwen3.8-flash-next";
+        #       parameters = {
+        #         max_context = 18000;
+        #         max_tokens = 8000;
+        #       };
+        #     };
 
-            actions = singleton {
-              action_display_name = "Complete";
-              model = "qwen3.8-flash-next";
-              parameters = {
-                max_context = 18000;
-                max_tokens = 8000;
-                messages = [
-                  {
-                    role = "system";
-                    content = "You are an expert code assistant who writes beautiful, concise and idiomatic code. Given the code that the user is writing, complete with your code or comment at cursor location `<CURSOR>`. Output only your completion as plain text.";
-                  }
-                  {
-                    role = "user";
-                    content = "{CODE}";
-                  }
-                ];
-              };
-            };
-          };
-        };
+        #     actions = singleton {
+        #       action_display_name = "Complete";
+        #       model = "qwen3.8-flash-next";
+        #       parameters = {
+        #         max_context = 18000;
+        #         max_tokens = 8000;
+        #         messages = [
+        #           {
+        #             role = "system";
+        #             content = "You are an expert code assistant who writes beautiful, concise and idiomatic code. Given the code that the user is writing, complete with your code or comment at cursor location `<CURSOR>`. Output only your completion as plain text.";
+        #           }
+        #           {
+        #             role = "user";
+        #             content = "{CODE}";
+        #           }
+        #         ];
+        #       };
+        #     };
+        #   };
+        # };
       };
     };
   };
