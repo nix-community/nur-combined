@@ -10,8 +10,8 @@ rustPlatform.buildRustPackage {
   src = fetchFromGitHub {
     owner = "thukumo";
     repo = "rclamonacc";
-    rev = "022ff1707ff4bd73f0577be0524d6d72b066bc9d";
-    hash = "sha256-kECrLRQ4mzAmPzSE3dLkUp2RDLEv6qS5yu7iu3qie/s=";
+    rev = "a0b3806159eea591e32e3a8d5107225acb2edf92";
+    hash = "sha256-K1tHw771BywVjjPaG3vqama0fkoksuXQMTo5Gtb7YaE=";
   };
   cargoHash = "sha256-TC31VsqGXRJChqei5tsFovLl3sTHB3MHX7cklOn1ZYw=";
   meta = with lib; {
