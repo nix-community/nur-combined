@@ -1,0 +1,37 @@
+--- a/GT5/linux/CMakeLists.txt
++++ b/GT5/linux/CMakeLists.txt
+@@ -16 +16 @@ cmake_minimum_required(VERSION 3.20)
+-project(gt5_linux LANGUAGES C CXX)
++project(gt5_native LANGUAGES C CXX)
+@@ -18,2 +18,2 @@ project(gt5_linux LANGUAGES C CXX)
+-if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
+-    message(FATAL_ERROR "GT5/linux is the Linux build. Windows: GT5/CMakeLists.txt (setup.ps1). Android: GT5/android.")
++if(NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$" OR ANDROID)
++    message(FATAL_ERROR "GT5 native build supports Linux and macOS. Windows: GT5/CMakeLists.txt (setup.ps1). Android: GT5/android.")
+@@ -26 +26 @@ if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
+-    message(FATAL_ERROR "Only x86-64 Linux is supported so far (this is ${CMAKE_SYSTEM_PROCESSOR}).")
++    message(FATAL_ERROR "Only x86-64 hosts are supported so far (this is ${CMAKE_SYSTEM_PROCESSOR}).")
+@@ -51 +51,7 @@ find_package(SDL2 REQUIRED)
+-set(PS3RECOMP_RSX_VULKAN ON CACHE BOOL "" FORCE)
++if(APPLE)
++    # ps3recomp has a native Metal backend.
++    set(PS3RECOMP_RSX_VULKAN OFF CACHE BOOL "" FORCE)
++else()
++    set(PS3RECOMP_RSX_VULKAN ON CACHE BOOL "" FORCE)
++endif()
++if(NOT APPLE)
+@@ -56,0 +63 @@ endif()
++endif()
+@@ -132 +138,0 @@ add_executable(gt5
+-    "${CMAKE_CURRENT_SOURCE_DIR}/thread_stack.c"
+@@ -137,0 +144,3 @@ add_executable(gt5
++if(NOT APPLE)
++    target_sources(gt5 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/thread_stack.c")
++endif()
+@@ -435 +444,5 @@ endif()
+-target_link_libraries(gt5 PRIVATE ps3recomp_runtime SDL2::SDL2 ${CMAKE_DL_LIBS} m pthread)
++find_package(Threads REQUIRED)
++target_link_libraries(gt5 PRIVATE ps3recomp_runtime SDL2::SDL2 ${CMAKE_DL_LIBS} Threads::Threads)
++if(NOT APPLE)
++    target_link_libraries(gt5 PRIVATE m)
++endif()
