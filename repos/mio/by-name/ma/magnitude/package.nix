@@ -11,12 +11,13 @@
 }:
 
 let
-  version = "0.3.25-unstable-2026-12-10";
+  version = "0.3.26-unstable-2026-12-11";
+  upstreamVersion = "0.3.26";
   src = fetchFromGitHub {
     owner = "magnitudedev";
     repo = "magnitude";
-    rev = "d732395002ec400fcaace34d5ada23d726f6d81a";
-    hash = "sha256-ly21nYvwkEAKHJRWzfZc1usiV/wErGqZpAT/WvVAkU4=";
+    rev = "4df9fb680431bff13e954a5ccfa5dddc2f5b8a7c";
+    hash = "sha256-ROUmR2Ap8isc6lQGokMImKsxTtVHFsfg8oU6jOkdueE=";
   };
 
   deps = stdenvNoCC.mkDerivation {
@@ -25,14 +26,14 @@ let
     nativeBuildInputs = [ bun ];
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-rmue5USQuPSQY8NpkL5H9etkX8+4dmLAvhH6WjyEqVw=";
+    outputHash = "sha256-inc41lO4V+iAML22gTDEp8FTohpBseVAQ3/VuVLTdeY=";
     dontConfigure = true;
     dontBuild = true;
     dontFixup = true;
     installPhase = ''
       export HOME="$TMPDIR/home"
       mkdir -p "$HOME" "$out"
-      bun install --frozen-lockfile --ignore-scripts
+      bun install --frozen-lockfile --ignore-scripts --os='*' --cpu='*'
       cp -a node_modules/. "$out/"
     '';
   };
@@ -66,10 +67,10 @@ stdenvNoCC.mkDerivation {
   '';
   doInstallCheck = true;
   installCheckPhase = ''
-    "$out/bin/magnitude" --version | grep -Fx "0.3.25"
+    "$out/bin/magnitude" --version | grep -Fx "0.3.26"
   '';
   passthru = {
-    inherit deps;
+    inherit deps src upstreamVersion;
     updateScript = writeShellApplication {
       name = "update-magnitude";
       runtimeInputs = [

@@ -12,7 +12,7 @@ import urllib.request
 OWNER = "magnitudedev"
 REPO = "magnitude"
 PACKAGE = Path("by-name/ma/magnitude/package.nix")
-FLAKE_ATTR = ".#legacyPackages.x86_64-linux.magnitude.deps"
+FLAKE_ATTR = ".#legacyPackages.{system}.magnitude.deps"
 
 
 def run(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -41,8 +41,8 @@ def resolve_tag(tag: str) -> str:
     raise RuntimeError(f"Could not resolve release tag {tag}")
 
 
-def refresh_dependency_hash(package: Path) -> None:
-    result = run("nix", "build", FLAKE_ATTR, "--no-link", check=False)
+def refresh_dependency_hash(package: Path, system: str) -> None:
+    result = run("nix", "build", FLAKE_ATTR.format(system=system), "--no-link", check=False)
     if result.returncode == 0:
         return
     match = re.search(r"got:\s*(sha256-[A-Za-z0-9+/=]+)", result.stderr)
@@ -82,6 +82,7 @@ def main() -> int:
     content = package.read_text(encoding="utf-8")
     substitutions = (
         (r'(?m)^(  version = )"[^"]+";', rf'\g<1>"{version}-unstable-{published}";'),
+        (r'(?m)^(  upstreamVersion = )"[^"]+";', rf'\g<1>"{version}";'),
         (r'(?m)^(    rev = )"[^"]+";', rf'\g<1>"{revision}";'),
         (r'(?m)^(    hash = )"[^"]+";', rf'\g<1>"{source_hash}";'),
         (r'(?m)^    "\$out/bin/magnitude" --version \| grep -Fx "[^"]+"$',
@@ -93,7 +94,8 @@ def main() -> int:
             raise RuntimeError(f"Could not update package field matching {pattern}")
     package.write_text(content, encoding="utf-8")
 
-    refresh_dependency_hash(package)
+    system = run("nix", "eval", "--impure", "--raw", "--expr", "builtins.currentSystem").stdout.strip()
+    refresh_dependency_hash(package, system)
     print(f"Updated Magnitude to {version} ({tag}, {revision})")
     return 0
 
