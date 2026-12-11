@@ -341,11 +341,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-GBuJXLVzVI45blS7BUjMqS/9wbGksBj6RVG7BiOF/co=",
+            "sha256": "sha256-4tHSXfV/9McF+V9Hnyu7FL5keKXT4JK9neR17GjS64A=",
             "type": "url",
-            "url": "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.36/release/9ee04bef/QQ_3.2.34_260924_arm64_01.deb"
+            "url": "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_arm64_01.deb"
         },
-        "version": "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.36/release/9ee04bef/QQ_3.2.34_260924_arm64_01.deb"
+        "version": "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_arm64_01.deb"
     },
     "qq-wayland-fix": {
         "cargoLock": null,
@@ -392,11 +392,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-Q2xl4d0oQi4SiiHL3bX+Ti5sB51/J/7CVB4BTTjMM24=",
+            "sha256": "sha256-opS/qGqhxmBzSgYTAe4/45szSdcHzSf3u68Ms9ZiHsk=",
             "type": "url",
-            "url": "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.36/release/9ee04bef/QQ_3.2.34_260924_amd64_01.deb"
+            "url": "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_amd64_01.deb"
         },
-        "version": "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.36/release/9ee04bef/QQ_3.2.34_260924_amd64_01.deb"
+        "version": "https://qqdl.aflare.top/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_amd64_01.deb"
     },
     "rikkahub-desktop": {
         "cargoLock": null,

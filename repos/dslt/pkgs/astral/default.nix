@@ -1,5 +1,6 @@
 { lib
 , flutter
+, flutter347 ? null
 , runCommand
 , rustPlatform
 , rustc
@@ -39,6 +40,13 @@ let
   version = lib.removePrefix "v" sources.astral.version;
 
   src = sources.astral.src;
+
+  # Astral 2.9.60's pubspec.lock predates Flutter 3.50's `listen` dependency.
+  # Flutter 3.50 then refuses to parse nixpkgs' generated package graph and
+  # aborts plugin discovery. Keep the newest SDK the lock is known to work
+  # with; fall back on channels that do not carry flutter347 (the package is
+  # already marked broken on those older channels).
+  buildFlutter = if flutter347 != null then flutter347 else flutter;
 
   astralLicense = {
     shortName = "CC-BY-NC-ND-4.0";
@@ -130,7 +138,7 @@ let
     };
   };
 
-  finalPackage = flutter.buildFlutterApplication {
+  finalPackage = buildFlutter.buildFlutterApplication {
     inherit pname version;
     src = patchedSrc;
 
