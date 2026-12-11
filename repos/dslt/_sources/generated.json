@@ -105,11 +105,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-tkjiu8HEMO+8dHDGnmRE98bT8yyYqKq1qiA/LCnT3gU=",
+            "sha256": "sha256-51K7I5eHx3LG3IlqM95ndhjHRQCuCx2v5rYzw9Yo0lw=",
             "type": "url",
-            "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1027.30824_arm64.deb"
+            "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.22210_arm64.deb"
         },
-        "version": "26.1027.30824"
+        "version": "26.1209.22210"
     },
     "chatgpt-x86_64": {
         "cargoLock": null,
@@ -120,11 +120,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-ThOaRPfJF6ZD8t0BStMimN0wrsbTJNMjUksZD3ZnaEw=",
+            "sha256": "sha256-gO0/HKTMTz58x9jEe8Ps+DS84uZqfa4VZxAVNjHCh7o=",
             "type": "url",
-            "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1027.30824_amd64.deb"
+            "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.22210_amd64.deb"
         },
-        "version": "26.1027.30824"
+        "version": "26.1209.22210"
     },
     "classin-aarch64": {
         "cargoLock": null,
@@ -135,11 +135,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-RiptOhQpRzM1Q0mlhMwMPv+Y+/6uVlVzWt8CGL+S09E=",
+            "sha256": "sha256-muOXkw1AglUfVQViail/uz82tRc5mvCt3nDIHa9Cgc0=",
             "type": "url",
-            "url": "https://www.eeo.cn/download/client/classin_6.0.9.1898_arm64.deb"
+            "url": "https://www.eeo.cn/download/client/classin_6.0.11.2388_arm64.deb"
         },
-        "version": "6.0.9.1898"
+        "version": "6.0.11.2388"
     },
     "classin-x86_64": {
         "cargoLock": null,
@@ -150,11 +150,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-DjL7INKVJUlvuHyBKOVPGLIPLbf//5O3CxHdOtgKRP0=",
+            "sha256": "sha256-No2odoA8Jj4TrTCpqE3ttBqYZtYPGo47uNqVmihGVdA=",
             "type": "url",
-            "url": "https://www.eeo.cn/download/client/classin_6.0.9.1897_amd64.deb"
+            "url": "https://www.eeo.cn/download/client/classin_6.0.11.2387_amd64.deb"
         },
-        "version": "6.0.9.1897"
+        "version": "6.0.11.2387"
     },
     "hhsh": {
         "cargoLock": null,
@@ -207,7 +207,7 @@
         "cargoLock": null,
         "date": null,
         "extract": {
-            "internal/gui/icon-256.png": "sha256-FTXWNi2fTWC+qt7eelwxAWM3YZkUaUh0dueuQJ+B4t4=/internal/gui/icon-256.png"
+            "internal/gui/icon-256.png": "sha256-mqjBtXJEJfSS8lTFOtKvQS79K8McAQoQxxXawiGMpmM=/internal/gui/icon-256.png"
         },
         "name": "magpie",
         "passthru": null,
@@ -219,12 +219,12 @@
             "name": null,
             "owner": "yetone",
             "repo": "magpie",
-            "rev": "v0.1.2561",
-            "sha256": "sha256-FTXWNi2fTWC+qt7eelwxAWM3YZkUaUh0dueuQJ+B4t4=",
+            "rev": "v0.1.6238",
+            "sha256": "sha256-mqjBtXJEJfSS8lTFOtKvQS79K8McAQoQxxXawiGMpmM=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v0.1.2561"
+        "version": "v0.1.6238"
     },
     "magpie-bin-aarch64": {
         "cargoLock": null,
@@ -235,11 +235,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-9ZsabXZM0v2hfISX1YQO3WcU/+NudhNV6Ngtk21JRn0=",
+            "sha256": "sha256-ZhyhsgbYeXOo0TAJG2EQO6Eqej2bHNVHil7Ls1v09JI=",
             "type": "url",
-            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.2561/magpie-linux-arm64"
+            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6238/magpie-linux-arm64"
         },
-        "version": "0.1.2561"
+        "version": "0.1.6238"
     },
     "magpie-bin-x86_64": {
         "cargoLock": null,
@@ -250,17 +250,17 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-04NnOMbztmQIqNLLV+AJmgEkeMvh6UBoDFjMmVZK9ao=",
+            "sha256": "sha256-5HeDqrIhZq07un0DpufREvtm27SlhlpdRP+g9Vgq2c0=",
             "type": "url",
-            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.2561/magpie-linux-amd64"
+            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6238/magpie-linux-amd64"
         },
-        "version": "0.1.2561"
+        "version": "0.1.6238"
     },
     "pi": {
         "cargoLock": null,
         "date": null,
         "extract": {
-            "package-lock.json": "sha256-gU8BSiqqOYt2RRuQONHHGvZeSM5KFQVrwif9bmuUXUc=/package-lock.json"
+            "package-lock.json": "sha256-G3SRvVaxOlgMY8bxl+SLAlF2+cMFQ2dBOuPo+NPKn_I=/package-lock.json"
         },
         "name": "pi",
         "passthru": null,
@@ -272,12 +272,12 @@
             "name": null,
             "owner": "earendil-works",
             "repo": "pi",
-            "rev": "d981de1229ef899957bbe968bc8dcda02a21f477",
-            "sha256": "sha256-gU8BSiqqOYt2RRuQONHHGvZeSM5KFQVrwif9bmuUXUc=",
+            "rev": "dd30101cfc5b0609411dd80b6f93adbc14db14cf",
+            "sha256": "sha256-G3SRvVaxOlgMY8bxl+SLAlF2+cMFQ2dBOuPo+NPKn/I=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "d981de1229ef899957bbe968bc8dcda02a21f477"
+        "version": "dd30101cfc5b0609411dd80b6f93adbc14db14cf"
     },
     "pixivbiu": {
         "cargoLock": null,
@@ -311,11 +311,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-H0ONXsejincs+EGiLyQUF3xe8/LIReJe8VAyiJdg/kk=",
+            "sha256": "sha256-UCye7uGaZQJEwFvqttkLHoHmEShaImj5Ex/L+YOQkxo=",
             "type": "url",
-            "url": "https://github.com/txperl/PixivBiu/releases/download/v3.1.6/PixivBiu_3.1.6_linux_arm64.tar.gz"
+            "url": "https://github.com/txperl/PixivBiu/releases/download/v3.2.2/PixivBiu_3.2.2_linux_arm64.tar.gz"
         },
-        "version": "3.1.6"
+        "version": "3.2.2"
     },
     "pixivbiu-bin-x86_64": {
         "cargoLock": null,
@@ -326,11 +326,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-1IEdp3klgKRBNtOIOystgVi2PeeRRj5zHK9z+HNQC90=",
+            "sha256": "sha256-DlGmltrgIgGQbd1qH68Jxzw/FC2e5QbyIwFrrOo5tTU=",
             "type": "url",
-            "url": "https://github.com/txperl/PixivBiu/releases/download/v3.1.6/PixivBiu_3.1.6_linux_amd64.tar.gz"
+            "url": "https://github.com/txperl/PixivBiu/releases/download/v3.2.2/PixivBiu_3.2.2_linux_amd64.tar.gz"
         },
-        "version": "3.1.6"
+        "version": "3.2.2"
     },
     "qq-aarch64": {
         "cargoLock": null,
@@ -349,7 +349,7 @@
     },
     "qq-wayland-fix": {
         "cargoLock": null,
-        "date": "2026-10-23",
+        "date": "2026-12-11",
         "extract": null,
         "name": "qq-wayland-fix",
         "passthru": null,
@@ -361,12 +361,12 @@
             "name": null,
             "owner": "SHORiN-KiWATA",
             "repo": "linuxqq-wayland-fix",
-            "rev": "56a13c678b1637d25e656aa92f1a718deda11017",
-            "sha256": "sha256-uxTwR3P0DejaLGiB/O+5AfsMHlFWbOIrW3WJFVlQL+E=",
+            "rev": "f277c360e93398f10b910b5951e9ae740a1fb2d6",
+            "sha256": "sha256-Gb7sjJlJZek/i2uuEna4Mnu74h73DJGQt/E5iKNVgdk=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "56a13c678b1637d25e656aa92f1a718deda11017"
+        "version": "f277c360e93398f10b910b5951e9ae740a1fb2d6"
     },
     "qq-wayland-fix-bin-x86_64": {
         "cargoLock": null,
@@ -377,11 +377,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-MhP51u1Q5S3U9CbKhJWBCwUOZqrKYzSII9AsB2U2UyQ=",
+            "sha256": "sha256-E9sVg3Xl+oCOwMitavCsrrGB0zrJyU/CLFkpND7er6E=",
             "type": "url",
-            "url": "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.24/linuxqq-wayland-fix_0.2.24-1.debian12_amd64.deb"
+            "url": "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.31/linuxqq-wayland-fix_0.2.31-1.debian12_amd64.deb"
         },
-        "version": "0.2.24"
+        "version": "0.2.31"
     },
     "qq-x86_64": {
         "cargoLock": null,
@@ -402,8 +402,8 @@
         "cargoLock": null,
         "date": null,
         "extract": {
-            "pc-server/bun.lock": "sha256-A+Fxv6pUZZSq6bljxDtxN_A+wCD2DZKnRDrYYdY8A60=/pc-server/bun.lock",
-            "web-ui/bun.lock": "sha256-A+Fxv6pUZZSq6bljxDtxN_A+wCD2DZKnRDrYYdY8A60=/web-ui/bun.lock"
+            "pc-server/bun.lock": "sha256-a7XqiGEtcmgtM+ewVGvzEBv_Fq0U5Z6d1VrQVk2guGk=/pc-server/bun.lock",
+            "web-ui/bun.lock": "sha256-a7XqiGEtcmgtM+ewVGvzEBv_Fq0U5Z6d1VrQVk2guGk=/web-ui/bun.lock"
         },
         "name": "rikkahub-desktop",
         "passthru": null,
@@ -415,12 +415,12 @@
             "name": null,
             "owner": "yuh-G",
             "repo": "rikkahub-desktop",
-            "rev": "v2.0.0-preview-v5",
-            "sha256": "sha256-A+Fxv6pUZZSq6bljxDtxN/A+wCD2DZKnRDrYYdY8A60=",
+            "rev": "v2.0.0-preview-v6",
+            "sha256": "sha256-a7XqiGEtcmgtM+ewVGvzEBv/Fq0U5Z6d1VrQVk2guGk=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v2.0.0-preview-v5"
+        "version": "v2.0.0-preview-v6"
     },
     "rikkahub-desktop-bin": {
         "cargoLock": null,
@@ -431,11 +431,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-KWwNGJ/+ZjAZhQZQsQyhomTuunU+A8nFbuGoCSKEAXM=",
+            "sha256": "sha256-SWxyARNifDea5BQlpfJ07TmNCPJEgSokhQWd2XR9c/c=",
             "type": "url",
-            "url": "https://github.com/yuh-G/rikkahub-desktop/releases/download/v2.0.0-preview-v5/Rikkahub_2.0.0-preview-v5_linux_x64.tar.gz"
+            "url": "https://github.com/yuh-G/rikkahub-desktop/releases/download/v2.0.0-preview-v6/Rikkahub_2.0.0-preview-v6_linux_x64.tar.gz"
         },
-        "version": "2.0.0-preview-v5"
+        "version": "2.0.0-preview-v6"
     },
     "xwaylandvideobridge": {
         "cargoLock": null,

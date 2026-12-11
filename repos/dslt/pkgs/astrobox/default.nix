@@ -110,5 +110,7 @@ stdenv.mkDerivation (finalAttrs: {
     mainProgram = "AstroBox-ng";
     platforms = [ "x86_64-linux" ];
     maintainers = [ ];
+    # The 2.2.6 upstream binary requires GLIBC_2.43; nixos-25.11 ships 2.40.
+    broken = lib.versionOlder stdenv.cc.libc.version "2.43";
   };
 })

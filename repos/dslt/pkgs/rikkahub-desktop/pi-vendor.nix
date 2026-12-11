@@ -18,7 +18,7 @@
     sources,
     # Kept as a parameter so scripts/update.py can name a fake hash while
     # building the cache, and read the real one back out of the mismatch.
-    npmDepsHash ? "sha256-au70hBfSpB97fZ9KnYre/Oollix8ccHOEIFKMyb2O4Q=",
+    npmDepsHash ? "sha256-VDsHh1fsj2U5nHOXkDbGbGTvP2f8Fjq1UbFFGlFl51M=",
 }:
 let
     src = sources.pi.src;
