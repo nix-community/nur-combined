@@ -1,5 +1,5 @@
 # Bundled models from the upstream release lock.
 # Tag = SHA-256 of the archive, installed path relative to the resource root, and optional platforms.
-hanzhang-tongbian-v1.0.0 = 8661aea75ca3ba431c6f0398bf7ef9883f806b33fe97d03dd0f0bcfec52ab801 data/models/hanzhang-tongbian/hanzhang-tongbian-small.qjm linux
+hanzhang-tongbian-2026-11-20 = 2c31255d84568d34731b3e79995345c9067da60ea6aac6e09308d2b5e437d83a data/models/hanzhang-tongbian/hanzhang-tongbian-small.qjm linux
 hanzhang-zhangju-full-v1.0.0 = 0f20216e7923a763928ef1e41d9796ea66d88551207ea8002b838b0752d9f8de data/generated/zhangju-full.qjm macos windows linux
 hanzhang-zhangju-lite-v1.0.0 = 3470afaebb9ea70c16517cae88ab6553ef3251d5d87c75cc5851c1052af31ff0 data/generated/zhangju-lite.qjm android

@@ -1,6 +1,7 @@
 {
   "owner": "qingjian-team",
   "repo": "qingjian",
-  "rev": "ee220275f53add483f485ea78cd98d3b368ffc60",
-  "narHash": "sha256-IVsJLEPcLdLzrTMd8MC7C0ZOEh8AgnBKLkW4mJXp9r4="
+  "version": "0.4.1",
+  "rev": "6b66f9d0676c40b34bd1761079a69705b7829df5",
+  "narHash": "sha256-tPyPmteBDXQ7ZqelRhRaPg4UVW/GdZy7OQ9h5IJd/HI="
 }

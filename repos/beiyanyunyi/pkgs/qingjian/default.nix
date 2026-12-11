@@ -28,11 +28,11 @@
 let
   source = lib.importJSON ./source.json;
   src = fetchgit {
-    url = "https://github.com/${source.owner}/${source.repo}.git";
+    url = "https://gitlab.com/${source.owner}/${source.repo}.git";
     inherit (source) rev;
     hash = source.narHash;
   };
-  version = "0.4.0";
+  inherit (source) version;
   readDataLock =
     file:
     map
@@ -62,7 +62,7 @@ let
     { tag, sha256, ... }:
     name:
     fetchurl {
-      url = "https://github.com/qingjian-team/${repo}/releases/download/${tag}/${name}";
+      url = "https://gitee.com/${source.owner}/${repo}/releases/download/${tag}/${name}";
       inherit sha256;
     };
   server = rustPackages_1_100.rustPlatform.buildRustPackage {
