@@ -555,6 +555,12 @@ lib.mkOption {
               description = "Automatically setup LSPs based on root markers";
             };
 
+            auto_summarize_threshold = lib.mkOption {
+              type = lib.types.nullOr lib.types.int;
+              default = null;
+              description = "Percentage of the model's context window that may fill before the conversation is automatically summarized. Unset keeps the default: 20k tokens left for windows over 200k tokens, otherwise 80% used.";
+            };
+
             cache_warming = lib.mkOption {
               type = lib.types.nullOr lib.types.bool;
               default = false;
@@ -565,6 +571,33 @@ lib.mkOption {
               type = lib.types.nullOr lib.types.int;
               default = 240;
               description = "Seconds a tool must run before each cache warming request. Keep it below the provider's cache lifetime.";
+            };
+
+            compaction = lib.mkOption {
+              type = lib.types.submodule {
+                options = {
+                  observe_memory = lib.mkOption {
+                    type = lib.types.nullOr lib.types.bool;
+                    default = false;
+                    description = "Record session memory at the end of each turn; memory is kept verbatim beside every checkpoint";
+                  };
+
+                  prune_tool_results = lib.mkOption {
+                    type = lib.types.nullOr lib.types.bool;
+                    default = true;
+                    description = "Once the context window is 60% full replace the output of stale tool calls with a one-line skeleton naming what ran; stored history is never modified";
+                  };
+
+                  tail_tokens = lib.mkOption {
+                    type = lib.types.nullOr lib.types.int;
+                    default = null;
+                    description = "Tokens of recent conversation a compaction keeps verbatim. When unset this is 15% of the model's context window; a set value is capped at 25% of the window";
+                  };
+
+                };
+              };
+              default = { };
+              description = "Context compaction options";
             };
 
             context_paths = lib.mkOption {
@@ -582,7 +615,7 @@ lib.mkOption {
                   "off"
                 ]
               );
-              default = "auto";
+              default = "turtle";
               description = "How core utilities run in Crush shells.";
             };
 
@@ -760,6 +793,12 @@ lib.mkOption {
               description = "Timeout in seconds for each LLM API request. Streaming responses are aborted only after this much inactivity between tokens, so slow but active streams are never killed; the wait for the first token gets at least five minutes for prompt prefill. 0 disables it, negative values are invalid.";
             };
 
+            save_plans = lib.mkOption {
+              type = lib.types.nullOr lib.types.bool;
+              default = true;
+              description = "Save each finished plan from the plan agent as a Markdown file in .crush/plans";
+            };
+
             skills_paths = lib.mkOption {
               type = lib.types.nullOr (lib.types.listOf lib.types.str);
               default = null;
@@ -825,6 +864,12 @@ lib.mkOption {
                     description = "Exit banner style after quitting Crush";
                   };
 
+                  key_glyphs = lib.mkOption {
+                    type = lib.types.nullOr lib.types.bool;
+                    default = null;
+                    description = "Show ctrl, alt, and shift as glyphs (⌃ ⌥ ⇧) in key hints (off by default)";
+                  };
+
                   mouse = lib.mkOption {
                     type = lib.types.nullOr lib.types.bool;
                     default = true;
@@ -853,6 +898,18 @@ lib.mkOption {
                     );
                     default = "default";
                     description = "Chat scrollbar visibility";
+                  };
+
+                  timestamps = lib.mkOption {
+                    type = lib.types.nullOr (
+                      lib.types.enum [
+                        "12h"
+                        "24h"
+                        "off"
+                      ]
+                    );
+                    default = "24h";
+                    description = "Completion timestamp format. Off hides the timestamp.";
                   };
 
                   transparent = lib.mkOption {
@@ -1431,6 +1488,12 @@ lib.mkOption {
                 type = lib.types.nullOr (lib.types.attrsOf lib.types.anything);
                 default = null;
                 description = "Additional provider-specific options for this provider";
+              };
+
+              session_affinity_header = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = "Extra header that carries the session hash for gateway session affinity";
               };
 
               system_prompt_prefix = lib.mkOption {
