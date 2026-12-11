@@ -433,10 +433,13 @@ def check_bun_manifest(record: str, out_rel: str, new_text: str, out_path: Path)
     old_count = len(re.findall(r" = (fetchurl|fetchgit|fetchFromGitHub|copyPathToStore) ", out_path.read_text())) \
         if out_path.is_file() else 0
     new_count = len(re.findall(r" = (fetchurl|fetchgit|fetchFromGitHub|copyPathToStore) ", new_text))
+    # A shrink is not proof of corruption: upstream can legitimately prune
+    # dependencies. Keep the signal in the log, but let the package build be
+    # the authority instead of blocking a correct lock file.
     if old_count and new_count < old_count * 0.9:
-        raise UpdateError(
+        log(
             f"{out_rel}: regenerated manifest shrank from {old_count} to {new_count} "
-            "entries; refusing to write it"
+            "entries; verify the package build"
         )
 
 

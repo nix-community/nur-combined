@@ -172,16 +172,16 @@
   };
   pixivbiu = {
     pname = "pixivbiu";
-    version = "v3.1.6";
+    version = "v3.2.2";
     src = fetchFromGitHub {
       owner = "txperl";
       repo = "PixivBiu";
-      rev = "v3.1.6";
+      rev = "v3.2.2";
       fetchSubmodules = false;
-      sha256 = "sha256-3C/xzLO/YgEIncA9jkkCXhA9wml6WN9RIkqpD6KApao=";
+      sha256 = "sha256-p5wwZLkloAKot91J6MeNa96+j6ru74dqgrgJ71RWeGs=";
     };
     extract = {
-      "frontend/bun.lock" = ./. + "/sha256-3C_xzLO_YgEIncA9jkkCXhA9wml6WN9RIkqpD6KApao=/frontend/bun.lock";
+      "frontend/bun.lock" = ./. + "/sha256-p5wwZLkloAKot91J6MeNa96+j6ru74dqgrgJ71RWeGs=/frontend/bun.lock";
     };
   };
   pixivbiu-bin-aarch64 = {
