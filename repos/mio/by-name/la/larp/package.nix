@@ -6,7 +6,7 @@
   coreutils,
   curl,
   directx-shader-compiler,
-  fetchFromGitHub,
+  fetchgit,
   gnused,
   makeDesktopItem,
   nix,
@@ -66,14 +66,14 @@ let
               nix-update
             ];
             text = ''
-              nix-update --flake --use-github-releases --version-regex '^v([0-9]+\.[0-9]+\.[0-9]+)$' larp.windowsBuild "$@"
+              nix-update --flake --url https://git.larpcity.xyz/larpcity/larp --version-regex '^v([0-9]+\.[0-9]+\.[0-9]+)$' larp.windowsBuild "$@"
             '';
           };
         };
 
         meta = {
           description = "Xbox Series to Windows D3D12 compatibility layer";
-          homepage = "https://github.com/larpcity/larp";
+          homepage = "https://git.larpcity.xyz/larpcity/larp";
           license = lib.licenses.gpl3Plus;
           mainProgram = "larp.exe";
           platforms = [ "x86_64-windows" ];
@@ -82,34 +82,31 @@ let
       // pins
     );
 
-  # Upstream ships this release for Windows NVIDIA.
+  # Upstream's stable Windows source tag.
   windows = buildLarp {
-    version = "1.2.4";
+    version = "1.3.1";
 
-    src = fetchFromGitHub {
-      owner = "larpcity";
-      repo = "larp";
-      rev = "v1.2.4";
-      hash = "sha256-ZTTkhSPAeYG5RxqJ/5nCN34UWtANVnXizdNOvfncwi4=";
-    };
-
-    cargoHash = "sha256-oKIfdzevGqZYJByB7OP+KC1jUnK22OvMX7a5jfQD/Ko=";
-  };
-
-  protonBuild = buildLarp {
-    # Tracks upstream's linux-test branch (used to build the Linux/Proton
-    # releases, shipping upstream's linux/{common,setup,run}.sh scripts and
-    # Linux/RADV fixes on top of the latest v1.1.6 release).
-    version = "1.1.6-unstable-2026-12-05";
-
-    src = fetchFromGitHub {
-      owner = "gamingwithhomie";
-      repo = "larp";
-      rev = "04360294e112eff61a2282864eb5ee8b7a0b044a";
-      hash = "sha256-bPTzwl/5yAUOMqXoYfdLzEqNxHk4c0+SP+4/pEVTp6g=";
+    src = fetchgit {
+      url = "https://git.larpcity.xyz/larpcity/larp.git";
+      tag = "v1.3.1";
+      hash = "sha256-FwokTs0YoLkbTzbmQBhdpHolqcwh7wb6xXSmo0w6bzk=";
     };
 
     cargoHash = "sha256-NH+nF77MaR+ru1trBQvPRyuY5jjm222OpEIKi6p51dg=";
+  };
+
+  protonBuild = buildLarp {
+    # Upstream's tagged Linux/Proton source, which carries the Linux scripts
+    # used by the launcher below.
+    version = "1.3.1-unstable-2026-12-11";
+
+    src = fetchgit {
+      url = "https://git.larpcity.xyz/larpcity/larp.git";
+      tag = "v1.3.1-linux-rc.4";
+      hash = "sha256-UjUzz/HR15C8oAT7YaSr0UFP7ubm6OhhSnN4fZ3u29I=";
+    };
+
+    cargoHash = "sha256-oKIfdzevGqZYJByB7OP+KC1jUnK22OvMX7a5jfQD/Ko=";
   };
 
   # Stage upstream's Linux/Proton scripts beside a symlink to the built
@@ -139,15 +136,13 @@ let
         proton = sys.argv[3]
 
         common_text = common.read_text()
-        target = '    done < <(compgen -G "$root/compatibilitytools.d/GE-Proton*" 2>/dev/null | sort -r)\n  done\n\n  return 1'
+        target = "\n  return 1\n}\n\n# Whether play.log"
         replacement = (
-            '    done < <(compgen -G "$root/compatibilitytools.d/GE-Proton*" 2>/dev/null | sort -r)\n'
-            '  done\n\n'
-            f'  if [[ -f "{proton}/proton" ]]; then\n'
-            f'    printf \'%s\\n\' "{proton}"\n'
+            f'\n  if [[ -f "{proton}/proton" ]]; then\n'
+            f"    printf '%s\\n' \"{proton}\"\n"
             '    return 0\n'
-            '  fi\n\n'
-            '  return 1'
+            '  fi\n'
+            '  return 1\n}\n\n# Whether play.log'
         )
         assert target in common_text, "expected larp_find_proton tail in common.sh"
         common.write_text(common_text.replace(target, replacement, 1))
