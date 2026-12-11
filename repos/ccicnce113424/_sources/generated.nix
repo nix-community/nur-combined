@@ -6,22 +6,6 @@
   dockerTools,
 }:
 {
-  algermusicplayer-arm = {
-    pname = "algermusicplayer-arm";
-    version = "5.1.0";
-    src = fetchurl {
-      url = "https://github.com/algerkong/AlgerMusicPlayer/releases/download/v5.1.0/AlgerMusicPlayer-5.1.0-linux-arm64.AppImage";
-      sha256 = "sha256-WaBw7pSstFxqTY6X41iojsJl4KEc5rEWVA3Z5+VqRBc=";
-    };
-  };
-  algermusicplayer-x86 = {
-    pname = "algermusicplayer-x86";
-    version = "5.1.0";
-    src = fetchurl {
-      url = "https://github.com/algerkong/AlgerMusicPlayer/releases/download/v5.1.0/AlgerMusicPlayer-5.1.0-linux-x86_64.AppImage";
-      sha256 = "sha256-nYMDNSpyyCHRKIBhP++sA7FmodSHBUwRSPEM8yLFaF0=";
-    };
-  };
   dorion-git = {
     pname = "dorion-git";
     version = "ecf5df7921ad767214b983c10f0bd0be265fc2b4";
@@ -162,16 +146,10 @@
   };
   loveiwara = {
     pname = "loveiwara";
-    version = "0.6.1";
-    src = fetchFromGitHub {
-      owner = "FoxSensei001";
-      repo = "LoveIwara";
-      rev = "0.6.1";
-      fetchSubmodules = false;
-      sha256 = "sha256-FB7HUpDNjVcwAx65hjOpZUT5hHDhnLEaeUTm8Xufwes=";
-    };
-    extract = {
-      "pubspec.lock" = ./. + "/sha256-FB7HUpDNjVcwAx65hjOpZUT5hHDhnLEaeUTm8Xufwes=/pubspec.lock";
+    version = "0.9.0";
+    src = fetchurl {
+      url = "https://github.com/FoxSensei001/LoveIwara/releases/download/0.9.0/i_iwara-linux-0.9.0.tar.gz.zip";
+      sha256 = "sha256-GGKsnQBwFi4XWA6GJYLCOF5vhJ3ugzxdRp6legWBIwA=";
     };
   };
   lyrica = {
@@ -280,34 +258,6 @@
       sha256 = "sha256-OKSo3X3qCLB/Rb6LwNcks6tbwkKrfoZmoVa/NuNM0Ns=";
     };
     date = "2026-12-11";
-  };
-  pixes = {
-    pname = "pixes";
-    version = "v1.2.3";
-    src = fetchFromGitHub {
-      owner = "pixes-app";
-      repo = "pixes";
-      rev = "v1.2.3";
-      fetchSubmodules = false;
-      sha256 = "sha256-53tHvGF+GIkoLXeH4m3rNXYX7vI6PFTCZHpBWQ6R4nQ=";
-    };
-    extract = {
-      "pubspec.lock" = ./. + "/sha256-53tHvGF+GIkoLXeH4m3rNXYX7vI6PFTCZHpBWQ6R4nQ=/pubspec.lock";
-    };
-  };
-  pixes-git = {
-    pname = "pixes-git";
-    version = "d838c553d3679b003c53ea456ef53f0f1db882a3";
-    src = fetchFromGitHub {
-      owner = "pixes-app";
-      repo = "pixes";
-      rev = "d838c553d3679b003c53ea456ef53f0f1db882a3";
-      fetchSubmodules = false;
-      sha256 = "sha256-53tHvGF+GIkoLXeH4m3rNXYX7vI6PFTCZHpBWQ6R4nQ=";
-    };
-    extract = {
-      "pubspec.lock" = ./. + "/sha256-53tHvGF+GIkoLXeH4m3rNXYX7vI6PFTCZHpBWQ6R4nQ=/pubspec.lock";
-    };date = "2026-07-12";
   };
   pwasio = {
     pname = "pwasio";

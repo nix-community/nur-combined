@@ -21,8 +21,6 @@ lib.makeScope pkgs.newScope (
   self:
   {
     # keep-sorted start block=yes newline_separated=yes
-    algermusicplayer = self.callPackage ./algermusicplayer { inherit fetchedSrc; };
-
     avm = self.callPackage ./avm { };
 
     bald = mkBald pkgs;
@@ -125,8 +123,6 @@ lib.makeScope pkgs.newScope (
     loveiwara = self.callPackage ./loveiwara rec {
       sources = fetchedSrc.loveiwara;
       version = stableVersion sources;
-      pubspecLock = lib.importJSON ./loveiwara/pubspec.lock.json;
-      gitHashes = lib.importJSON ./loveiwara/git-hashes.json;
     };
 
     lxgw-wenkai-gb = self.callPackage ./lxgw-wenkai-gb/package.nix { };
@@ -171,23 +167,6 @@ lib.makeScope pkgs.newScope (
     pipewire-bluez5-lhdc-git = self.callPackage ./pipewire-bluez5-lhdc-git rec {
       sources = fetchedSrc.pipewire-bluez5-lhdc-git;
       version = unstableVersion sources "1.7";
-    };
-
-    pixes = self.callPackage ./pixes rec {
-      sources = fetchedSrc.pixes;
-
-      version = stableVersion sources;
-
-      pubspecLock = lib.importJSON ./pixes/pubspec.lock.json;
-      gitHashes = lib.importJSON ./pixes/git-hashes.json;
-    };
-
-    pixes-git = self.callPackage ./pixes rec {
-      sources = fetchedSrc.pixes-git;
-      version = unstableVersion sources self.pixes.version;
-      pubspecLock = lib.importJSON ./pixes/git/pubspec.lock.json;
-      gitHashes = lib.importJSON ./pixes/git/git-hashes.json;
-      updateScript = [ ./pixes/update-git.sh ];
     };
 
     pwasio = self.callPackage ./pwasio rec {

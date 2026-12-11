@@ -1,34 +1,4 @@
 {
-    "algermusicplayer-arm": {
-        "cargoLock": null,
-        "date": null,
-        "extract": null,
-        "name": "algermusicplayer-arm",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "name": null,
-            "sha256": "sha256-WaBw7pSstFxqTY6X41iojsJl4KEc5rEWVA3Z5+VqRBc=",
-            "type": "url",
-            "url": "https://github.com/algerkong/AlgerMusicPlayer/releases/download/v5.1.0/AlgerMusicPlayer-5.1.0-linux-arm64.AppImage"
-        },
-        "version": "5.1.0"
-    },
-    "algermusicplayer-x86": {
-        "cargoLock": null,
-        "date": null,
-        "extract": null,
-        "name": "algermusicplayer-x86",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "name": null,
-            "sha256": "sha256-nYMDNSpyyCHRKIBhP++sA7FmodSHBUwRSPEM8yLFaF0=",
-            "type": "url",
-            "url": "https://github.com/algerkong/AlgerMusicPlayer/releases/download/v5.1.0/AlgerMusicPlayer-5.1.0-linux-x86_64.AppImage"
-        },
-        "version": "5.1.0"
-    },
     "dorion-git": {
         "cargoLock": {
             "src-tauri/Cargo.lock": [
@@ -253,25 +223,17 @@
     "loveiwara": {
         "cargoLock": null,
         "date": null,
-        "extract": {
-            "pubspec.lock": "sha256-FB7HUpDNjVcwAx65hjOpZUT5hHDhnLEaeUTm8Xufwes=/pubspec.lock"
-        },
+        "extract": null,
         "name": "loveiwara",
         "passthru": null,
         "pinned": false,
         "src": {
-            "deepClone": false,
-            "fetchSubmodules": false,
-            "leaveDotGit": false,
             "name": null,
-            "owner": "FoxSensei001",
-            "repo": "LoveIwara",
-            "rev": "0.6.1",
-            "sha256": "sha256-FB7HUpDNjVcwAx65hjOpZUT5hHDhnLEaeUTm8Xufwes=",
-            "sparseCheckout": [],
-            "type": "github"
+            "sha256": "sha256-GGKsnQBwFi4XWA6GJYLCOF5vhJ3ugzxdRp6legWBIwA=",
+            "type": "url",
+            "url": "https://github.com/FoxSensei001/LoveIwara/releases/download/0.9.0/i_iwara-linux-0.9.0.tar.gz.zip"
         },
-        "version": "0.6.1"
+        "version": "0.9.0"
     },
     "lyrica": {
         "cargoLock": {
@@ -441,52 +403,6 @@
             "url": "https://gitlab.freedesktop.org/pipewire/pipewire.git"
         },
         "version": "ad6efbe2525c327ec6bfa277cd7c40641d96971e"
-    },
-    "pixes": {
-        "cargoLock": null,
-        "date": null,
-        "extract": {
-            "pubspec.lock": "sha256-53tHvGF+GIkoLXeH4m3rNXYX7vI6PFTCZHpBWQ6R4nQ=/pubspec.lock"
-        },
-        "name": "pixes",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "deepClone": false,
-            "fetchSubmodules": false,
-            "leaveDotGit": false,
-            "name": null,
-            "owner": "pixes-app",
-            "repo": "pixes",
-            "rev": "v1.2.3",
-            "sha256": "sha256-53tHvGF+GIkoLXeH4m3rNXYX7vI6PFTCZHpBWQ6R4nQ=",
-            "sparseCheckout": [],
-            "type": "github"
-        },
-        "version": "v1.2.3"
-    },
-    "pixes-git": {
-        "cargoLock": null,
-        "date": "2026-07-12",
-        "extract": {
-            "pubspec.lock": "sha256-53tHvGF+GIkoLXeH4m3rNXYX7vI6PFTCZHpBWQ6R4nQ=/pubspec.lock"
-        },
-        "name": "pixes-git",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "deepClone": false,
-            "fetchSubmodules": false,
-            "leaveDotGit": false,
-            "name": null,
-            "owner": "pixes-app",
-            "repo": "pixes",
-            "rev": "d838c553d3679b003c53ea456ef53f0f1db882a3",
-            "sha256": "sha256-53tHvGF+GIkoLXeH4m3rNXYX7vI6PFTCZHpBWQ6R4nQ=",
-            "sparseCheckout": [],
-            "type": "github"
-        },
-        "version": "d838c553d3679b003c53ea456ef53f0f1db882a3"
     },
     "pwasio": {
         "cargoLock": null,

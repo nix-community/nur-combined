@@ -1,13 +1,3 @@
-[algermusicplayer-arm]
-fetch.url = "https://github.com/algerkong/AlgerMusicPlayer/releases/download/v$ver/AlgerMusicPlayer-$ver-linux-arm64.AppImage"
-src.github = "algerkong/AlgerMusicPlayer"
-src.prefix = "v"
-
-[algermusicplayer-x86]
-fetch.url = "https://github.com/algerkong/AlgerMusicPlayer/releases/download/v$ver/AlgerMusicPlayer-$ver-linux-x86_64.AppImage"
-src.github = "algerkong/AlgerMusicPlayer"
-src.prefix = "v"
-
 [dorion-git]
 cargo_lock = ["src-tauri/Cargo.lock"]
 fetch.github = "SpikeHD/Dorion"
@@ -53,8 +43,7 @@ fetch.github = "EmixamPP/linux-enable-ir-emitter"
 src.github_tag = "EmixamPP/linux-enable-ir-emitter"
 
 [loveiwara]
-extract = ["pubspec.lock"]
-fetch.github = "FoxSensei001/LoveIwara"
+fetch.url = "https://github.com/FoxSensei001/LoveIwara/releases/download/$ver/i_iwara-linux-$ver.tar.gz.zip"
 src.github = "FoxSensei001/LoveIwara"
 
 [lyrica]
@@ -91,16 +80,6 @@ src.github = "bggRGjQaUbCoE/PiliPlus"
 [pipewire-bluez5-lhdc-git]
 fetch.git = "https://gitlab.freedesktop.org/pipewire/pipewire.git"
 src.git = "https://gitlab.freedesktop.org/pipewire/pipewire.git"
-
-[pixes]
-extract = ["pubspec.lock"]
-fetch.github = "pixes-app/pixes"
-src.github = "pixes-app/pixes"
-
-[pixes-git]
-extract = ["pubspec.lock"]
-fetch.github = "pixes-app/pixes"
-src.git = "https://github.com/pixes-app/pixes"
 
 [pwasio]
 fetch.github = "golfiros/pwasio"
