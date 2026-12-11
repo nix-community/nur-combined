@@ -163,6 +163,22 @@ in
             ];
           }
           {
+            app_id = "anki";
+            title = "/^Browse .*$/";
+            size = [
+              1283
+              656
+            ];
+          }
+          {
+            app_id = "anki";
+            title = "Preview";
+            size = [
+              580
+              711
+            ];
+          }
+          {
             title = "Buzz";
             size = [
               370
