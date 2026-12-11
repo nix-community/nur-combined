@@ -67,24 +67,24 @@
   };
   filecodebox = {
     pname = "filecodebox";
-    version = "v2.9.0";
+    version = "v2.9.4";
     src = fetchFromGitHub {
       owner = "vastsa";
       repo = "FileCodeBox";
-      tag = "v2.9.0";
-      hash = "sha256-s+cuKeitqp/Wvy2c4Ac9+x7D57nZiV5+C2yCNEp2Cjo=";
+      tag = "v2.9.4";
+      hash = "sha256-NAKCu0cmFs2pYA7oerpZ9CLKQC9FC3aWmgyJ1xkW7LE=";
     };
   };
   filecodebox-frontend = {
     pname = "filecodebox-frontend";
-    version = "354426243b5a1e826300bdbdf7ecc53f0dffaf79";
+    version = "3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2";
     src = fetchgit {
       url = "https://github.com/vastsa/FileCodeBoxFronted.git";
-      rev = "354426243b5a1e826300bdbdf7ecc53f0dffaf79";
+      rev = "3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2";
       fetchSubmodules = false;
-      hash = "sha256-402ofvhtDgdVQdMQpK4NZVTEn8+VgM538UskpXo0PgU=";
+      hash = "sha256-hBrTB8+HneK/Ee6l2dLCoykJi+5jkHInIKhQMAqW1DM=";
     };
-    date = "2026-12-10";
+    date = "2026-12-11";
   };
   hubproxy = {
     pname = "hubproxy";

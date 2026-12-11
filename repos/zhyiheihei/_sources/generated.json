@@ -132,16 +132,16 @@
             "name": null,
             "owner": "vastsa",
             "repo": "FileCodeBox",
-            "rev": "v2.9.0",
-            "sha256": "sha256-s+cuKeitqp/Wvy2c4Ac9+x7D57nZiV5+C2yCNEp2Cjo=",
+            "rev": "v2.9.4",
+            "sha256": "sha256-NAKCu0cmFs2pYA7oerpZ9CLKQC9FC3aWmgyJ1xkW7LE=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v2.9.0"
+        "version": "v2.9.4"
     },
     "filecodebox-frontend": {
         "cargoLock": null,
-        "date": "2026-12-10",
+        "date": "2026-12-11",
         "extract": null,
         "name": "filecodebox-frontend",
         "passthru": null,
@@ -151,13 +151,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "354426243b5a1e826300bdbdf7ecc53f0dffaf79",
-            "sha256": "sha256-402ofvhtDgdVQdMQpK4NZVTEn8+VgM538UskpXo0PgU=",
+            "rev": "3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2",
+            "sha256": "sha256-hBrTB8+HneK/Ee6l2dLCoykJi+5jkHInIKhQMAqW1DM=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://github.com/vastsa/FileCodeBoxFronted.git"
         },
-        "version": "354426243b5a1e826300bdbdf7ecc53f0dffaf79"
+        "version": "3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2"
     },
     "hubproxy": {
         "cargoLock": null,
