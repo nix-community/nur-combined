@@ -1,0 +1,126 @@
+--- a/core/libs/prx/libSceVideoOut/Unimplemented.cpp
++++ b/core/libs/prx/libSceVideoOut/Unimplemented.cpp
+@@ -5,0 +6 @@
++#include "prx/libSceVideoOut/include/Buffer.hpp"
+@@ -8,0 +10,121 @@
++
++struct Ps4VideoOutMode {
++    uint32_t size;
++    uint8_t encoding;
++    uint8_t range;
++    uint8_t colorimetry;
++    uint8_t depth;
++    uint64_t refresh_rate;
++    uint64_t resolution;
++    uint8_t reserved[8];
++};
++
++struct Ps4VideoOutBufferAttribute {
++    uint32_t pixel_format;
++    uint32_t tiling_mode;
++    uint32_t aspect_ratio;
++    uint32_t width;
++    uint32_t height;
++    uint32_t pitch_in_pixel;
++    uint32_t option;
++    uint32_t reserved0;
++    uint64_t reserved1;
++};
++
++struct Ps4VideoOutResolutionStatus {
++    int32_t full_width;
++    int32_t full_height;
++    int32_t pane_width;
++    int32_t pane_height;
++    uint64_t refresh_rate;
++    float screen_size_in_inch;
++    uint16_t flags;
++    uint16_t reserved0;
++    uint32_t reserved1[3];
++};
++
++struct Ps4VideoOutDeviceCapabilityInfo {
++    uint64_t capability;
++};
++
++void APS5_VABI sceVideoOutModeSetAny_(Ps4VideoOutMode* mode, uint32_t size) {
++    auto* bytes = reinterpret_cast<uint8_t*>(mode);
++    for (uint32_t i = 0; i < size; ++i) {
++        bytes[i] = 0xff;
++    }
++    mode->size = size;
++}
++
++int APS5_VABI sceVideoOutConfigureOutputMode_(int handle, uint32_t reserved,
++                                               const Ps4VideoOutMode* mode,
++                                               const void* options, uint32_t mode_size,
++                                               uint32_t options_size) {
++    (void)handle;
++    (void)reserved;
++    (void)mode;
++    (void)options;
++    (void)mode_size;
++    (void)options_size;
++    return 0;
++}
++
++void APS5_VABI sceVideoOutSetBufferAttribute(
++    Ps4VideoOutBufferAttribute* attribute, uint32_t pixel_format,
++    uint32_t tiling_mode, uint32_t aspect_ratio, uint32_t width,
++    uint32_t height, uint32_t pitch_in_pixel) {
++    *attribute = {};
++    attribute->pixel_format = pixel_format;
++    attribute->tiling_mode = tiling_mode;
++    attribute->aspect_ratio = aspect_ratio;
++    attribute->width = width;
++    attribute->height = height;
++    attribute->pitch_in_pixel = pitch_in_pixel;
++}
++
++int APS5_VABI sceVideoOutGetDeviceCapabilityInfo_(
++    int handle, Ps4VideoOutDeviceCapabilityInfo* info) {
++    (void)handle;
++    if (info == nullptr) {
++        return -2144796670;
++    }
++    info->capability = 0;
++    return 0;
++}
++
++int APS5_VABI sceVideoOutGetResolutionStatus(
++    int handle, Ps4VideoOutResolutionStatus* status) {
++    (void)handle;
++    if (status == nullptr) {
++        return -2144796670;
++    }
++    *status = {1920, 1080, 1920, 1080, 3, 50.0f, 0, 0, {0, 0, 0}};
++    return 0;
++}
++
++int APS5_VABI sceVideoOutRegisterBuffers(
++    int handle, int start_index, void* const* addresses, int buffer_count,
++    const Ps4VideoOutBufferAttribute* attribute) {
++    if (addresses == nullptr || attribute == nullptr) {
++        return -2144796670;
++    }
++    if (buffer_count < 1 || buffer_count > 16) {
++        return -2144796671;
++    }
++
++    VideoOutBuffers buffers[16]{};
++    for (int i = 0; i < buffer_count; ++i) {
++        buffers[i].data = addresses[i];
++    }
++
++    VideoOutBufferAttribute2 converted{};
++    converted.tiling_mode = attribute->tiling_mode;
++    converted.aspect_ratio = attribute->aspect_ratio;
++    converted.width = attribute->width;
++    converted.height = attribute->height;
++    converted.pitch_in_pixel = attribute->pitch_in_pixel;
++    converted.option = attribute->option;
++    converted.pixel_format = attribute->pixel_format;
++
++    return sceVideoOutRegisterBuffers2(handle, 0, start_index, buffers,
++                                       buffer_count, &converted, 0, nullptr);
++}

@@ -29,4 +29,64 @@ finally:
 
 # Load the base renderer with immediate binding. Its controller dependency must
 # resolve the Pad memory-probe implementation even on a headless builder.
-ctypes.CDLL(str(libraries / "libSceVideoOut.prx"))
+video_out = ctypes.CDLL(str(libraries / "libSceVideoOut.prx"))
+
+
+class Ps4VideoOutMode(ctypes.Structure):
+    _fields_ = [
+        ("size", ctypes.c_uint32),
+        ("encoding", ctypes.c_uint8),
+        ("range", ctypes.c_uint8),
+        ("colorimetry", ctypes.c_uint8),
+        ("depth", ctypes.c_uint8),
+        ("refresh_rate", ctypes.c_uint64),
+        ("resolution", ctypes.c_uint64),
+        ("reserved", ctypes.c_uint8 * 8),
+    ]
+
+
+mode = Ps4VideoOutMode()
+mode_set_any = getattr(video_out, "pjkDsgxli6c")
+mode_set_any.argtypes = (ctypes.POINTER(Ps4VideoOutMode), ctypes.c_uint32)
+mode_set_any.restype = None
+mode_set_any(ctypes.byref(mode), ctypes.sizeof(mode))
+mode_bytes = bytes(mode)
+assert mode.size == ctypes.sizeof(mode)
+assert mode_bytes[4:] == b"\xff" * (ctypes.sizeof(mode) - 4)
+
+
+class Ps4VideoOutBufferAttribute(ctypes.Structure):
+    _fields_ = [
+        ("pixel_format", ctypes.c_uint32),
+        ("tiling_mode", ctypes.c_uint32),
+        ("aspect_ratio", ctypes.c_uint32),
+        ("width", ctypes.c_uint32),
+        ("height", ctypes.c_uint32),
+        ("pitch_in_pixel", ctypes.c_uint32),
+        ("option", ctypes.c_uint32),
+        ("reserved0", ctypes.c_uint32),
+        ("reserved1", ctypes.c_uint64),
+    ]
+
+
+attribute = Ps4VideoOutBufferAttribute()
+assert ctypes.sizeof(attribute) == 40
+set_buffer_attribute = getattr(video_out, "i6-sR91Wt-4")
+set_buffer_attribute.argtypes = (
+    ctypes.POINTER(Ps4VideoOutBufferAttribute),
+    ctypes.c_uint32,
+    ctypes.c_uint32,
+    ctypes.c_uint32,
+    ctypes.c_uint32,
+    ctypes.c_uint32,
+    ctypes.c_uint32,
+)
+set_buffer_attribute.restype = None
+set_buffer_attribute(ctypes.byref(attribute), 0x88000000, 1, 0, 1920, 1080, 0)
+assert (attribute.pixel_format, attribute.tiling_mode, attribute.aspect_ratio) == (
+    0x88000000,
+    1,
+    0,
+)
+assert (attribute.width, attribute.height, attribute.pitch_in_pixel) == (1920, 1080, 0)
+assert (attribute.option, attribute.reserved0, attribute.reserved1) == (0, 0, 0)

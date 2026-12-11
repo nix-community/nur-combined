@@ -69,6 +69,7 @@ stdenv.mkDerivation {
     ./patches/linux-ps4-interp.patch
     ./patches/linux-socket.patch
     ./patches/linux-runtime.patch
+    ./patches/linux-videoout-mode.patch
     ./patches/linux-prx-runpath.patch
   ];
 
