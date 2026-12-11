@@ -51,12 +51,12 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "open-orpheus";
-  version = "0.22.0";
+  version = "0.22.1";
   src = fetchFromGitHub {
     owner = "YUCLing";
     repo = "open-orpheus";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-O8QBjtiWhC7kfNqyxEyQL6Wkoz0/l7Tz0R8mfA6NA/o=";
+    hash = "sha256-9K14tb7ni90lQDRd4FBeSRhmMPAJGovKA/U3S2Hey2o=";
     fetchSubmodules = true;
   };
 
