@@ -11,6 +11,14 @@ Conformance is tracked separately as a ratchet against the official
 
 ## [Unreleased]
 
+### Performance
+
+- The native CLI skips CPU topology detection when the resolved input list
+  contains a single stylesheet. On a Ryzen AI MAX+ 395 running Linux,
+  median time to compile a one-rule file in a fresh process fell from
+  0.639 to 0.433 ms across 96 paired runs.
+  [Measurements and batch controls](bench/perf_audit_2026-12-11.md#單入口-cli-啟動)
+
 ## [0.22.3] - 2026-12-11
 
 Sasso uses less memory on large module graphs and compiles four framework

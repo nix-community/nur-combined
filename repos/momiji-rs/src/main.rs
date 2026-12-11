@@ -212,7 +212,11 @@ enum SourceMapUrls {
 /// than a process spawn. Apple silicon has no SMT, so the logical count is
 /// already right there; other platforms keep it rather than grow a dependency
 /// or an `unsafe` sysctl call for a number that is, at worst, the old default.
-fn default_jobs() -> usize {
+fn default_jobs(unit_count: usize) -> usize {
+    // A single entry compiles on the calling thread, including in watch mode.
+    if unit_count <= 1 {
+        return 1;
+    }
     let logical = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
     if !cfg!(target_os = "linux") {
         return logical;
@@ -407,7 +411,12 @@ mod watch_importer_tests {
 
 #[cfg(test)]
 mod default_jobs_tests {
-    use super::{jobs_from, physical_cores};
+    use super::{default_jobs, jobs_from, physical_cores};
+
+    #[test]
+    fn a_single_entry_uses_one_worker() {
+        assert_eq!(default_jobs(1), 1);
+    }
 
     #[test]
     fn eight_threads_on_four_cores_read_as_four() {
@@ -1482,7 +1491,7 @@ fn run(cli: Cli) -> ExitCode {
         return run_loop(&units, &shared, n);
     }
 
-    let jobs = cli.jobs.unwrap_or_else(default_jobs);
+    let jobs = cli.jobs.unwrap_or_else(|| default_jobs(units.len()));
     if cli.watch {
         return run_watch(&units, &shared, jobs, cli.stop_on_error);
     }
