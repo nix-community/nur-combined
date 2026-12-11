@@ -3,6 +3,9 @@
   stdenvNoCC,
   bun,
   fetchFromGitHub,
+  apple-sdk_14 ? null,
+  libarchive,
+  clang,
   gcc,
   git,
   nix,
@@ -43,10 +46,19 @@ stdenvNoCC.mkDerivation {
   inherit version src;
   nativeBuildInputs = [
     bun
-    gcc
+  ]
+  ++ lib.optionals stdenvNoCC.hostPlatform.isDarwin [ clang ]
+  ++ lib.optionals stdenvNoCC.hostPlatform.isLinux [ gcc ];
+  buildInputs = lib.optionals stdenvNoCC.hostPlatform.isDarwin [
+    apple-sdk_14
+    libarchive
   ];
   dontConfigure = true;
   buildPhase = ''
+    ${lib.optionalString stdenvNoCC.hostPlatform.isDarwin ''
+      export SDKROOT="${apple-sdk_14}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+      export CC="${clang}/bin/clang"
+    ''}
     runHook preBuild
     cp -a ${deps} node_modules
     export MAGNITUDE_NODE_HEADERS="$PWD/node_modules/node-api-headers/include"
@@ -88,6 +100,10 @@ stdenvNoCC.mkDerivation {
     homepage = "https://github.com/magnitudedev/magnitude";
     license = lib.licenses.asl20;
     mainProgram = "magnitude";
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "x86_64-darwin"
+      "aarch64-darwin"
+    ];
   };
 }
