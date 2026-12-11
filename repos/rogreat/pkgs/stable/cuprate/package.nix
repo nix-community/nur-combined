@@ -55,10 +55,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     RUSTC_BOOTSTRAP = 1;
   };
 
-  strictDeps = true;
-
-  __structuredAttrs = true;
-
   meta = {
     description = "Modular Monero node written in Rust";
     homepage = "https://cuprate.org";

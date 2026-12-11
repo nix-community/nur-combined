@@ -10,7 +10,6 @@
 {
   pkgs ? import <nixpkgs> { },
 }:
-
 let
   lib = import ./lib { inherit pkgs; };
 in

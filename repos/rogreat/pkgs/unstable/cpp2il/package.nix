@@ -36,9 +36,6 @@ buildDotnetModule (finalAttrs: {
   dotnetInstallFlags = [ "--framework=net10.0" ];
   executables = [ "Cpp2IL" ];
 
-  strictDeps = true;
-  __structuredAttrs = true;
-
   meta = {
     homepage = "https://github.com/SamboyCoding/Cpp2IL";
     description = "Work-in-progress tool to reverse unity's IL2CPP toolchain";

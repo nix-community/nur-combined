@@ -105,10 +105,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     RUSTC_BOOTSTRAP = 1;
   };
 
-  strictDeps = true;
-
-  __structuredAttrs = true;
-
   meta = {
     description = "GUI Uniting P2Pool And XMRig";
     homepage = "https://gupax.io";
