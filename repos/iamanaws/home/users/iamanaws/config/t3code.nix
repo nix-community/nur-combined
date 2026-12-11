@@ -36,7 +36,8 @@ let
     "gpt-6.1-terra"
     "gpt-6.1-sol"
     # "gpt-6.2-sol"
-    # "gpt-6.2-astra"
+    "gpt-6.2-astra"
+    # "gpt-6.3-astra"
   ];
 in
 {
@@ -135,6 +136,7 @@ in
             # "grok-4.7"
             "muse-spark-1.3"
             "muse-wonder-1.0"
+            "muse-ember-1.1"
           ];
       };
 
