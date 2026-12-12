@@ -1,6 +1,6 @@
 --- a/framework/utils/lib/utils.ts
 +++ b/framework/utils/lib/utils.ts
-@@ -232,10 +232,7 @@
+@@ -233,10 +233,7 @@
              if (await fs.pathExists(path.resolve(p, rest))) return path.resolve(p, rest);
          } catch (e) { }
      }
@@ -12,7 +12,7 @@
      if (doThrow) throw new Error(`File ${pathname} not found`);
      return null;
  }
-@@ -257,9 +254,7 @@
+@@ -258,9 +255,7 @@
              if (fs.statSync(path.resolve(p, rest))) return path.resolve(p, rest);
          } catch (e) { }
      }
@@ -226,7 +226,7 @@
      process.exit(1);
 --- a/packages/hydrooj/src/service/storage.ts
 +++ b/packages/hydrooj/src/service/storage.ts
-@@ -61,7 +61,7 @@
+@@ -68,7 +68,7 @@
  };
  
  const defaultPath = process.env.CI ? '/tmp/file'

@@ -8,11 +8,11 @@
 
 (sing-box.override { cronet-go = cronet-go-beta; }).overrideAttrs (previousAttrs: {
   pname = previousAttrs.pname + "-beta";
-  version = "1.15.0-alpha.18";
+  version = "1.15.0-beta.1";
   __structuredAttrs = true;
 
   src = previousAttrs.src.override {
-    hash = "sha256-x61IRdZ+0QZbbzbDD+fSXG9fCuF0+Id4t47wq6R0NIs=";
+    hash = "sha256-u2mbeHv8C3RHtbxER+L655RLCNSu3cYGGBI/7+WM90w=";
   };
 
   postPatch = ''
@@ -24,7 +24,9 @@
       common/certificate/{mozilla,chrome}.go
   '';
 
-  vendorHash = "sha256-mzDWcgxGnhUYav0W+xLC9onbilu2Dbs7emN7NpUG0FA=";
+  vendorHash = "sha256-1odMup/2IF7/l0oL9ez/Jty1TULeuSGbwKj+H2MTbiQ=";
+
+  tags = previousAttrs.tags ++ [ "with_ikev2" ];
 
   postInstall =
     lib.replaceString
