@@ -120,9 +120,9 @@ makeScope newScope (
     // mapAttrs (_: self.callPackage self.mkWpPlugin) {
       antispam-bee = {
         pname = "antispam-bee";
-        version = "2.11.13";
+        version = "2.12.0";
         id = "antispam-bee";
-        hash = "sha256-kZ/I+alPro8v2Op1zuJCVrTiRkXQFJjMSySsPdvm2iY=";
+        hash = "sha256-RD5nqZYmDLmEJduSdIpHFgMQDVH/zbziSx/g052EJWE=";
       };
       contact-form-7 = {
         pname = "wp-contact-form-7";
