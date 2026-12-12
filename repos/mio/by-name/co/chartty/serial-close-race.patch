@@ -1,0 +1,11 @@
+--- a/co2/CharTTY Source/chartty.py	2025-11-02 02:55:00.000000000 +0000
++++ b/co2/CharTTY Source/chartty.py	2025-11-02 02:55:00.000000000 +0000
+@@ -1005,8 +1005,8 @@
+                 raw_lines = [connection.readline()]
+                 while getattr(connection, "in_waiting", 0) > 0:
+                     raw_lines.append(connection.readline())
+-            except (OSError, ValueError, serial.SerialException) as error:
++            except (OSError, TypeError, ValueError, serial.SerialException) as error:
+                 if not self.serial_stop_event.is_set() and generation == self.serial_generation:
+                     self.serial_queue.put((generation, "error", str(error)))
+                 break

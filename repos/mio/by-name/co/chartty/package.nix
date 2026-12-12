@@ -20,6 +20,8 @@ stdenvNoCC.mkDerivation {
   pname = "chartty";
   version = "1.0.0-unstable-2026-11-03";
 
+  patches = [ ./serial-close-race.patch ];
+
   src = fetchurl {
     url = "https://pcdoodle.com/co2.zip";
     curlOpts = "-A 'Mozilla/5.0' -e 'https://pcdoodle.com/co2'";
@@ -39,6 +41,14 @@ stdenvNoCC.mkDerivation {
     cd source
     unzip "$src" 'co2/CharTTY Source/*'
     runHook postUnpack
+  '';
+
+  doCheck = true;
+
+  checkPhase = ''
+    runHook preCheck
+    ${python}/bin/python ${./serial-close-race-test.py} "co2/CharTTY Source/chartty.py"
+    runHook postCheck
   '';
 
   installPhase = ''

@@ -59,7 +59,7 @@
             on-nur-search = false;
           };
         in
-        nixpkgs.lib.filterAttrs (_: v: nixpkgs.lib.isDerivation v) packages;
+        builtins.mapAttrs (_: v: if nixpkgs.lib.isDerivation v then v else null) packages;
     in
     {
       # Built by nova-nix on Windows from the repository root:
