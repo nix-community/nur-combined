@@ -1,20 +1,17 @@
 {
   pkgs,
   lib ? pkgs.lib,
-  flakes ? { },
 }:
 
 rec {
-  # The crates.io git index.  Callers pass the `crates-io-index` flake input
-  # so the pin lives in flake.lock.  The fallback keeps plain
-  # `import ./lib/rust.nix { inherit pkgs; }` working.
-  cargoCratesIoRegistryGit =
-    flakes."crates-io-index" or (pkgs.fetchFromGitHub {
-      owner = "rust-lang";
-      repo = "crates.io-index";
-      rev = "15b3e5a4408f75eea72afbf1fdff412c30c7e48f";
-      hash = "sha256-GCySgtf6Nx6VAhREBsfQ7jatLBJn5RbrH1G9srgeuMo=";
-    });
+  # The crates.io git index.  Pinned here: the tarball is 319 MiB and unpacks
+  # to 6.4 GiB, so bump the rev rarely.
+  cargoCratesIoRegistryGit = pkgs.fetchFromGitHub {
+    owner = "rust-lang";
+    repo = "crates.io-index";
+    rev = "15b3e5a4408f75eea72afbf1fdff412c30c7e48f";
+    hash = "sha256-GCySgtf6Nx6VAhREBsfQ7jatLBJn5RbrH1G9srgeuMo=";
+  };
 
   cargoConfigWithLocalRegistry = pkgs.linkFarm "cargo-home" {
     "config.toml" = pkgs.writers.writeTOML "config.toml" {

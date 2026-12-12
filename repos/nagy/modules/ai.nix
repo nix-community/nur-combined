@@ -2,14 +2,16 @@
   config,
   pkgs,
   lib,
-  flakes ? { },
   ...
 }:
 
 let
   self = import ../. { inherit pkgs; };
+  # Locked flake reference, pure-eval safe.  The input is being replaced, so
+  # the rev is pinned here rather than in flake.nix.
   llmAgentsPkgs =
-    (flakes.llm-agents or (builtins.getFlake "github:numtide/llm-agents.nix")).packages.x86_64-linux;
+    (builtins.getFlake "github:numtide/llm-agents.nix/2bc8d3a15ef31587a65e7e3804a087eac103b169")
+    .packages.x86_64-linux;
 
   inherit (lib) mkOption;
   inherit (lib.types) attrsOf listOf str;

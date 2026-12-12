@@ -3,13 +3,14 @@
   lib,
   pkgs,
   nur,
-  flakes ? { },
   ...
 }:
 
 let
+  # Locked flake reference, pure-eval safe; the rev is pinned here instead of
+  # in flake.nix.
   bruvtabPkgs =
-    (flakes.bruvtab or (builtins.getFlake "github:pschmitt/bruvtab"))
+    (builtins.getFlake "github:pschmitt/bruvtab/98d9d15ba92e1ba84bf47eaa7230423ac3ae3782")
     .packages.${pkgs.stdenv.hostPlatform.system};
   cfg = config.programs.firefox;
 

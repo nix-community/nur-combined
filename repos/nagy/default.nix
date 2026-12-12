@@ -59,17 +59,7 @@ packages
 
   # Extras
   lib = lib.foldr lib.mergeAttrs { } (
-    map
-      (
-        x:
-        import x (
-          {
-            inherit pkgs;
-          }
-          # rust.nix reads the crates.io index flake input.
-          // lib.optionalAttrs (baseNameOf x == "rust.nix") { inherit flakes; }
-        )
-      )
+    map (x: import x { inherit pkgs; })
       # fileset
       (lib.filesystem.listFilesRecursive ./lib)
   );
@@ -82,8 +72,8 @@ packages
   );
 
   # System configurations, discovered like modules/.  Each file is a
-  # function, so callers supply pkgs, nur, dot and flakes before importing
-  # it as a NixOS module.
+  # function, so callers supply pkgs, nur and dot before importing it as a
+  # NixOS module.
   configs = lib.listToAttrs (
     map (x: {
       name = lib.removeSuffix ".nix" (baseNameOf x);

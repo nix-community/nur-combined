@@ -5,8 +5,7 @@
   # nur.repos.rycee.firefox-addons.
   nur,
   localModule ? null,
-  # Flake inputs for the modules, for example flakes.emacs-bruvtab.  Empty
-  # means NIX_PATH-free fallback to builtins.getFlake inside each module.
+  # Extra flake inputs for a `localModule`.
   flakes ? { },
 }:
 
