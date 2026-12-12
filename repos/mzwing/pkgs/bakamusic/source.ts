@@ -2,7 +2,7 @@ import { codeberg, defineSource, github, nix } from "nix-repin";
 import { crate2nix } from "../../internal/sources.ts";
 
 export default defineSource(
-  github.tag({
+  github.release({
     repository: "Zencok/BakaMusic",
     tagPattern: "v[0-9]+\\.[0-9]+\\.[0-9]+",
     stripPrefix: "v",
