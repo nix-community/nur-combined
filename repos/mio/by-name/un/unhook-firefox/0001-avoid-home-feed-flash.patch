@@ -1,28 +1,6 @@
-diff -ur unhook-src/manifest.json unhook-src-patched/manifest.json
---- unhook-src/manifest.json	1970-01-01 10:00:01.000000000 +1000
-+++ unhook-src-patched/manifest.json	2026-09-21 14:36:30.474038586 +1000
-@@ -10,9 +10,19 @@
-   },
- 
-   "permissions": [
--    "storage"
-+    "storage",
-+    "webRequest",
-+    "webRequestBlocking"
-   ],
- 
-+  "host_permissions": [
-+    "*://www.youtube.com/*"
-+  ],
-+
-+  "background": {
-+    "scripts": ["background.js"]
-+  },
-+
-   "action": {
-     "default_icon": "icons/unhook.png",
-     "default_title": "Unhook NG",
-@@ -22,7 +32,8 @@
+--- a/manifest.json
++++ b/manifest.json
+@@ -38,7 +38,8 @@
    "content_scripts": [
      {
        "matches": ["*://www.youtube.com/*"],
@@ -32,24 +10,22 @@ diff -ur unhook-src/manifest.json unhook-src-patched/manifest.json
      }
    ],
    "browser_specific_settings": {
-diff -ur unhook-src/unhook.js unhook-src-patched/unhook.js
---- unhook-src/unhook.js	1970-01-01 10:00:01.000000000 +1000
-+++ unhook-src-patched/unhook.js	2026-09-21 14:36:45.782967639 +1000
-@@ -1,37 +1,139 @@
+--- a/unhook.js
++++ b/unhook.js
+@@ -1,9 +1,73 @@
  // Chrome/Firefox compatibility
  const browserAPI = globalThis.browser || globalThis.chrome;
- 
-+const EARLY_HIDE_CACHE_KEY = 'unhook-ng-early-hide-cache';
 +
++const EARLY_HIDE_CACHE_KEY = 'unhook-ng-early-hide-cache';
+ 
  // Single stylesheet for all hiding rules
  let styleElement = null;
+ let addedRedirectToSubscriptionsEventListener = false;
 +let earlyHideElement = null;
 +let redirecting = false;
 +let runId = 0;
 +let lastHref = window.location.href;
- 
--function applyStyles(settings) {
--  const path = window.location.pathname;
++
 +function isHomeOrTrending(path = window.location.pathname) {
 +  return path === '/' || path === '/feed/trending';
 +}
@@ -84,12 +60,7 @@ diff -ur unhook-src/unhook.js unhook-src-patched/unhook.js
 +function cacheWantsEarlyHide(cache) {
 +  return !!(cache && (cache.hideHomeFeed || cache.redirectToSubscriptions));
 +}
- 
--  // Redirect homepage to subscriptions
--  if (settings.redirectToSubscriptions) {
--    if (path === '/' || path === '/feed/trending') {
--      window.location.replace('https://www.youtube.com/feed/subscriptions');
--      return;
++
 +function setEarlyHide(enabled) {
 +  if (enabled) {
 +    document.documentElement.classList.add('unhook-hide-home');
@@ -106,13 +77,19 @@ diff -ur unhook-src/unhook.js unhook-src-patched/unhook.js
 +        '}',
 +      ].join('');
 +      styleParent().appendChild(earlyHideElement);
-     }
++    }
 +    return;
-   }
- 
++  }
++
 +  document.documentElement.classList.remove('unhook-hide-home');
 +}
-+
+ 
+ function redirectToSubscriptionsClickHandler(event) {
+   if (!event.target.closest('a[href="/"]')) return; // the target is often a child of the actual anchor, so we check if it has a parent that matches this
+@@ -14,18 +78,47 @@
+   event.preventDefault(); // so we don't actually navigate
+ }
+ 
 +function redirectHomeIfNeeded(settings) {
 +  if (redirecting) {
 +    return true;
@@ -120,8 +97,8 @@ diff -ur unhook-src/unhook.js unhook-src-patched/unhook.js
 +  if (!settings.redirectToSubscriptions || !isHomeOrTrending()) {
 +    return false;
 +  }
-+  // Full document loads are handled by background webRequest when possible.
-+  // This path covers SPA navigations (logo/Home) where webRequest does not run.
++  // The declarative redirect handles full document loads when enabled.
++  // This path also covers in-page navigations that skip the network.
 +  redirecting = true;
 +  setEarlyHide(true);
 +  window.location.replace('https://www.youtube.com/feed/subscriptions');
@@ -149,22 +126,51 @@ diff -ur unhook-src/unhook.js unhook-src-patched/unhook.js
 +
 +prepareHomePath();
 +
-+function applyStyles(settings) {
+ function applyStyles(settings) {
+-  const path = window.location.pathname;
+-
+-  const rules = [];
+-
+-  // Redirect homepage to subscriptions
+-  if (settings.redirectToSubscriptions) {
+-    if (path === '/' || path === '/feed/trending') {
+-      window.location.replace('https://www.youtube.com/feed/subscriptions');
+-      return;
+-    }
+-
 +  writeEarlyHideCache(settings);
 +
 +  const isRedirecting = redirectHomeIfNeeded(settings);
-+
++  if (settings.redirectToSubscriptions && !isRedirecting) {
+     // Since YouTube seems to do client side routing,
+     // so the declarativeNetRequest is not enough
+     // because upon clicking a link to the homepage
+@@ -34,29 +127,39 @@
+     // so we listen to any clicks and check if it links to /
+     if (!addedRedirectToSubscriptionsEventListener) {
+       addedRedirectToSubscriptionsEventListener = true;
+-      document.body.addEventListener('click', redirectToSubscriptionsClickHandler, { capture: true }); // capture ensures this event fires before YouTube's
++      document.addEventListener('click', redirectToSubscriptionsClickHandler, { capture: true }); // capture ensures this event fires before YouTube's
+     }
+   } else if (addedRedirectToSubscriptionsEventListener) {
+     // redirectToSubscriptions was enabled, but now it's off, so we need to remove the event listener
+     addedRedirectToSubscriptionsEventListener = false;
+-    document.body.removeEventListener('click', redirectToSubscriptionsClickHandler, { capture: true });
++    document.removeEventListener('click', redirectToSubscriptionsClickHandler, { capture: true });
+   }
+ 
    if (!styleElement) {
      styleElement = document.createElement('style');
      styleElement.id = 'unhook-styles';
 -    document.head.appendChild(styleElement);
-+    styleParent().appendChild(styleElement);
-   }
- 
-+  const path = window.location.pathname;
-   const rules = [];
+-  }
 -  
 -  if (settings.hideHomeFeed && path === '/') rules.push('ytd-rich-grid-renderer { display: none !important; }');
++    styleParent().appendChild(styleElement);
++  }
++
++  const path = window.location.pathname;
++  const rules = [];
 +
 +  if (settings.hideHomeFeed && path === '/') {
 +    rules.push('ytd-rich-grid-renderer, ytd-ghost-grid-renderer { display: none !important; }');
@@ -187,7 +193,9 @@ diff -ur unhook-src/unhook.js unhook-src-patched/unhook.js
  
    if (settings.hideComments) rules.push('.ytd-comments { display: none !important; }');
    if (settings.hideProfilePhotos) rules.push('#author-thumbnail { display: none !important; }');
-@@ -65,22 +167,80 @@
+@@ -88,25 +191,82 @@
+       rules.push('ytd-rich-grid-renderer { display: none !important; }');
+     }
    }
  
    styleElement.textContent = rules.join('\n');
@@ -234,8 +242,6 @@ diff -ur unhook-src/unhook.js unhook-src-patched/unhook.js
 +  }
 +  prepareHomePath();
    main();
--});
-\ No newline at end of file
 +}
 +
 +// YouTube SPA events (document fires before window). Back often skips these.
@@ -248,8 +254,8 @@ diff -ur unhook-src/unhook.js unhook-src-patched/unhook.js
 +  if (event.persisted) {
 +    onNavigate();
 +  }
-+});
-+
+ });
+ 
 +// Fallback when YouTube updates the URL without firing yt-navigate-* (some History API paths).
 +function onPossibleUrlChange() {
 +  if (window.location.href === lastHref) {

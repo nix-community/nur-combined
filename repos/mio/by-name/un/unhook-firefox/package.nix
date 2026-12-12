@@ -3,6 +3,9 @@
   stdenvNoCC,
   fetchFromGitHub,
   zip,
+  nodejs,
+  nix-update,
+  writeShellApplication,
 }:
 
 stdenvNoCC.mkDerivation (finalAttrs: {
@@ -22,27 +25,27 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     ./0001-avoid-home-feed-flash.patch
   ];
 
-  # Network-level home/trending redirect (upstream #8 approach, sync in-memory).
-  postPatch = ''
-    cp ${./background.js} background.js
+  nativeBuildInputs = [ zip ];
+
+  buildPhase = ''
+    runHook preBuild
+    bash ./release.sh
+    runHook postBuild
   '';
 
-  nativeBuildInputs = [ zip ];
+  doCheck = true;
+  nativeCheckInputs = [ nodejs ];
+
+  checkPhase = ''
+    runHook preCheck
+    node ${./test-early-hide.cjs}
+    runHook postCheck
+  '';
 
   installPhase = ''
     runHook preInstall
 
-    pushd . > /dev/null
-    zip -qr "$TMPDIR/unhook.xpi" \
-      manifest.json \
-      popup.html \
-      popup.js \
-      unhook.js \
-      background.js \
-      icons
-    popd > /dev/null
-
-    install -Dm644 "$TMPDIR/unhook.xpi" "$out/${finalAttrs.extid}.xpi"
+    install -Dm644 unhook.zip "$out/${finalAttrs.extid}.xpi"
     ln -s "${finalAttrs.extid}.xpi" "$out/unhook.xpi"
 
     runHook postInstall
@@ -50,6 +53,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   passthru = {
     inherit (finalAttrs) extid;
+    updateScript = writeShellApplication {
+      name = "update-unhook-firefox";
+      runtimeInputs = [ nix-update ];
+      text = ''
+        exec nix-update --flake unhook-firefox "$@"
+      '';
+    };
   };
 
   meta = {
