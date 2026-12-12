@@ -16,13 +16,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "shimelinux";
-  version = "1.5.0";
+  version = "1.5.1";
 
   src = fetchFromGitHub {
     owner = "BujjuIsABee";
     repo = "shimelinux";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-eor9wC+kq3F/QGDWF0QM9GmMth3taXRcWkYmixran20=";
+    hash = "sha256-Ps0SIE68JO9Ghom67VmWD2F1JpcNRb2O+xwZYY2+rvM=";
   };
 
   nativeBuildInputs = [
