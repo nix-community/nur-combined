@@ -7,13 +7,13 @@
 
 beamPackages.buildMix rec {
   name = "hpax";
-  version = "1.1.0";
+  version = "1.1.1";
 
   src = fetchFromGitHub {
     owner = "elixir-mint";
     repo = "hpax";
     rev = "v${version}";
-    hash = "sha256-RMG+TGQzNNYLlTo/244j6XJpFFapSmoUYJDE8+Aw9KQ=";
+    hash = "sha256-EAd7SFywd6yaNK9cynITH9Xk28rxr53Ybxe0P1FVaPI=";
   };
 
   beamDeps = [ ];
