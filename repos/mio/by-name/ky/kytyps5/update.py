@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Update kytyps5 to the newest upstream `KytyPS5-<date>-<sha>` tag.
 
-The package inlines every 3rdparty submodule gitlink plus the FFmpeg prebuilt
-release that matches `ext-ffmpeg-core`, so a version bump alone is never enough:
-all of those pins are re-read from the tag's tree here.
+The package inlines every 3rdparty submodule gitlink, so a version bump alone
+is never enough. The script reads those pins from the tag's tree.
 
 The release archives are ordinary tarballs, so their hashes come from
 `nix-prefetch-url`; nothing needs a build to be re-pinned (the emulator build is
@@ -145,31 +144,6 @@ def bump_pin(text, owner, repo, rev, hash_):
     return pattern.sub(rf"\g<1>{rev}\g<2>{hash_}\g<3>", text, count=1)
 
 
-def bump_ffmpeg_prebuilt(text, ext_ffmpeg_rev):
-    tag = ext_ffmpeg_rev[:12]
-    text = re.sub(r"releases/download/[0-9a-f]+/", f"releases/download/{tag}/", text)
-    # The archives are keyed by ext-ffmpeg-core's commit, and the hashes are
-    # written in darwin-then-linux order inside one `fetchzip` block.
-    platforms = ("macos-x64", "linux-x64")
-    new_hashes = [
-        sri_hash(
-            f"https://github.com/KytyPS5/ext-ffmpeg-core/releases/download/{tag}/ffmpeg-{platform}.zip"
-        )
-        for platform in platforms
-    ]
-    block = re.search(r"ffmpegPrebuilt = fetchzip \{.*?\n[ \t]*\};", text, re.S)
-    if block is None:
-        raise SystemExit("error: could not find the ffmpegPrebuilt block")
-
-    pending = iter(new_hashes)
-    block_text = re.sub(
-        r'"sha256-[^"]+"', lambda _: f'"{next(pending)}"', block.group(0), count=2
-    )
-    for platform, new_hash in zip(platforms, new_hashes):
-        print(f"ffmpeg {platform}: {new_hash}")
-    return text.replace(block.group(0), block_text, 1)
-
-
 def main():
     pkg_nix = Path(git("rev-parse", "--show-toplevel")) / PKG_REL
     text = pkg_nix.read_text()
@@ -226,7 +200,6 @@ def main():
         text = bump_pin(text, owner, name, rev,
                         sri_hash(f"https://github.com/{owner}/{name}/archive/{rev}.tar.gz"))
 
-    text = bump_ffmpeg_prebuilt(text, revs["3rdparty/ffmpeg-core"])
     pkg_nix.write_text(text)
     print(f"kytyps5 {version} pins updated.")
 

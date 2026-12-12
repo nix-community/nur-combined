@@ -160,12 +160,13 @@ def main():
         if key == MAIN_KEY:
             # The main source is fetched by release tag rather than revision.
             old_tag = re.search(r'tag = "([^"]+)"', body).group(1)
-            if old_tag == tag:
-                continue
-            print(f"  {name}: {old_tag} -> {tag}")
+            old_hash = re.search(r'hash = "([^"]+)"', body).group(1)
             new_hash = prefetch(
                 f"https://github.com/{owner}/{repo}/archive/refs/tags/{tag}.tar.gz", True
             )
+            if old_tag == tag and old_hash == new_hash:
+                continue
+            print(f"  {name}: {old_tag} ({old_hash}) -> {tag} ({new_hash})")
             updated = rebuild(
                 indent, name, "fetchFromGitHub", set_attrs(body, {"tag": tag, "hash": new_hash})
             )
@@ -194,10 +195,10 @@ def main():
     for m in FETCHZIP_BLOCK.finditer(content):
         indent, name, body = m.group(1), m.group(2), m.group(3)
         url = re.search(r'url = "([^"]+)"', body).group(1)
-        archive = re.search(r"/-/archive/([^/]+)/", url)
+        archive = re.search(r"/(?:-/archive/|\+archive/)([0-9a-f]+)(?:/|\.tar\.gz$)", url)
         if not archive:
             continue
-        key = normalize_url(url.split("/-/archive/")[0])
+        key = normalize_url(url[:archive.start()])
         new_rev = submodules.get(key) if key else None
         if not new_rev or archive.group(1) == new_rev:
             continue
@@ -209,29 +210,8 @@ def main():
         )
         replacements.append((m.start(), m.end(), updated))
 
-    # The prebuilt ffmpeg asset is named after the ffmpeg-core short revision.
-    core = re.search(r'ffmpegCore = fetchFromGitHub \{\n.*?rev = "([^"]+)"', content, re.DOTALL)
-    for m in FETCHZIP_BLOCK.finditer(content):
-        if m.group(2) != "ffmpegPrebuilt":
-            continue
-        body = m.group(3)
-        url = re.search(r'url = "([^"]+)"', body).group(1)
-        current = re.search(r"/download/([^/]+)/", url)
-        if core and current and current.group(1) != core.group(1)[:12]:
-            want = core.group(1)[:12]
-            new_url = url.replace(current.group(1), want)
-            print(f"  ffmpegPrebuilt: {current.group(1)} -> {want}")
-            new_hash = prefetch(new_url, True)
-            updated = rebuild(
-                m.group(1),
-                "ffmpegPrebuilt",
-                "fetchzip",
-                set_attrs(body, {"url": new_url, "hash": new_hash}),
-            )
-            replacements.append((m.start(), m.end(), updated))
-
     if replacements:
-        for start, end, updated in reversed(replacements):
+        for start, end, updated in sorted(replacements, reverse=True):
             content = content[:start] + updated + content[end:]
         pkg_nix.write_text(content, encoding="utf-8")
         print(f"Successfully updated anyps5 to {version} ({len(replacements)} pins changed)")

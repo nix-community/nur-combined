@@ -1,9 +1,9 @@
 {
   lib,
   stdenv,
+  callPackage,
   fetchFromGitHub,
   fetchurl,
-  fetchzip,
   inputs,
   applyPatches,
   runCommand,
@@ -256,21 +256,7 @@ let
     patches = [ "${src}/3rdparty/patches/zarchive-reader.patch" ];
   };
 
-  # ext-ffmpeg-core ships prebuilt archives per OS/arch.  The macOS one is
-  # x86-64 only, like the rest of the macOS build.
-  ffmpegPrebuilt = fetchzip {
-    url =
-      if stdenv.hostPlatform.isDarwin then
-        "https://github.com/KytyPS5/ext-ffmpeg-core/releases/download/9ac4cfd195f1/ffmpeg-macos-x64.zip"
-      else
-        "https://github.com/KytyPS5/ext-ffmpeg-core/releases/download/9ac4cfd195f1/ffmpeg-linux-x64.zip";
-    hash =
-      if stdenv.hostPlatform.isDarwin then
-        "sha256-3LHWD3Df1TK8qGHhm/S1ZfSZBU1x5oLIdyhXngdifbs="
-      else
-        "sha256-MX8Rifr6CvFFkm0IAmJPNGzLb8FG5HJJUKO/l0zegko=";
-    stripRoot = false;
-  };
+  ffmpeg = callPackage ../../../shared/ps-ffmpeg.nix { };
 
   # LibFont's fallback face. The build normally downloads these from
   # notofonts.github.io, which the sandbox cannot reach.
@@ -426,11 +412,11 @@ else
       "-DZYAN_ZYCORE_PATH=${zycore}"
       "-DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd}"
       "-DFETCHCONTENT_SOURCE_DIR_ZARCHIVE_SOURCE=${zarchive}"
-      "-DFFMPEG_PREBUILT_DIR=${ffmpegPrebuilt}"
+      "-DFFMPEG_PREBUILT_DIR=${ffmpeg}"
     ]
     # The macOS build is x86-64 only: the guest and the JIT are x86-64, and
     # Apple Silicon runs the result under Rosetta.  Upstream keys the guest
-    # address-space layout and the FFmpeg prebuilt on this setting.
+    # address-space layout on this setting.
     ++ lib.optionals stdenv.hostPlatform.isDarwin [ "-DCMAKE_OSX_ARCHITECTURES=x86_64" ];
 
     # The launcher executes kyty_emulator and kyty_updater from its own directory,

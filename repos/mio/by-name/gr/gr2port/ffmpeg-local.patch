@@ -1,0 +1,68 @@
+--- a/externals/ffmpeg-core/CMakeLists.txt
++++ b/externals/ffmpeg-core/CMakeLists.txt
+@@ -4,61 +4,11 @@
+
+ add_library(${FFMPEG_CORE_NAME} INTERFACE)
+
+-target_include_directories(${FFMPEG_CORE_NAME} INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+-
+-# Detect OS
+-if (WIN32 AND NOT MINGW)
+-	set(FFMPEG_PREBUILTS_NAME "ffmpeg-windows")
+-elseif (APPLE)
+-	set(FFMPEG_PREBUILTS_NAME "ffmpeg-macos")
+-elseif (UNIX)
+-	set(FFMPEG_PREBUILTS_NAME "ffmpeg-linux")
+-elseif (MINGW)
+-	set(FFMPEG_PREBUILTS_NAME "ffmpeg-mingw")
+-else ()
+-	message(FATAL_ERROR "Unsupported OS.")
+-endif ()
+-
+-# Detect Architecture
+-if(NOT DEFINED ARCHITECTURE)
+-	message(FATAL_ERROR "ARCHITECTURE variable is not set up")
+-elseif (ARCHITECTURE STREQUAL "x86_64")
+-	set(FFMPEG_PREBUILTS_NAME "${FFMPEG_PREBUILTS_NAME}-x64.zip")
+-elseif(ARCHITECTURE STREQUAL "arm64")
+-	set(FFMPEG_PREBUILTS_NAME "${FFMPEG_PREBUILTS_NAME}-arm64.zip")
+-elseif(APPLE AND "x86_64" IN_LIST ARCHITECTURE AND "arm64" IN_LIST ARCHITECTURE) # macOS universal
+-	set(FFMPEG_PREBUILTS_NAME "${FFMPEG_PREBUILTS_NAME}-universal.zip")
+-else ()
+-	message(FATAL_ERROR "Unsupported architecture.")
+-endif()
+-
+-# Compute current short git commit SHA
+-execute_process(
+-	COMMAND git rev-parse --short HEAD
+-	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+-	OUTPUT_VARIABLE FFMPEG_GIT_SHA
+-	OUTPUT_STRIP_TRAILING_WHITESPACE)
+-
+-# Download prebuilt ffmpeg
+-set(FFMPEG_ZIP_PATH "${CMAKE_BINARY_DIR}/externals/ffmpeg-${FFMPEG_GIT_SHA}.zip")
+-if(NOT EXISTS "${FFMPEG_ZIP_PATH}")
+-	message(STATUS "Downloading FFMPEG prebuilts...")
+-	file(DOWNLOAD https://github.com/shadps4-emu/ext-ffmpeg-core/releases/download/${FFMPEG_GIT_SHA}/${FFMPEG_PREBUILTS_NAME}
+-			"${FFMPEG_ZIP_PATH}" SHOW_PROGRESS
+-		STATUS FILE_STATUS)
+-	list(GET FILE_STATUS 0 STATUS_CODE)
+-	if (NOT STATUS_CODE EQUAL 0)
+-		file(REMOVE "${FFMPEG_ZIP_PATH}") # CMake create 0 byte file even if URL is invalid. So need to delete it.
+-		message(FATAL_ERROR "No FFMPEG prebuilt found with corresponding commit SHA (${FFMPEG_GIT_SHA})")
+-	endif()
+-endif()
+-
+-set(FFMPEG_LIB_PATH "${CMAKE_BINARY_DIR}/externals/ffmpeg-${FFMPEG_GIT_SHA}/lib")
+-if(NOT EXISTS "${FFMPEG_LIB_PATH}")
+-	file(MAKE_DIRECTORY "${FFMPEG_LIB_PATH}")
+-	execute_process(COMMAND ${CMAKE_COMMAND} -E tar xzf "${FFMPEG_ZIP_PATH}"
+-		WORKING_DIRECTORY "${FFMPEG_LIB_PATH}")
++if(NOT DEFINED FFMPEG_ROOT)
++	message(FATAL_ERROR "FFMPEG_ROOT must point to the FFmpeg installation")
+ endif()
++target_include_directories(${FFMPEG_CORE_NAME} INTERFACE "${FFMPEG_ROOT}/include")
++set(FFMPEG_LIB_PATH "${FFMPEG_ROOT}/lib")
+
+ set(LIB_PREFIX "lib")
+ set(LIB_EXT "a")

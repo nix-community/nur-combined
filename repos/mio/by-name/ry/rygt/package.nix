@@ -1,8 +1,8 @@
 {
   lib,
   stdenv,
+  callPackage,
   fetchFromGitHub,
-  fetchzip,
   cmake,
   ninja,
   pkg-config,
@@ -23,27 +23,7 @@ let
   isLinux = stdenv.hostPlatform.isLinux;
   isX86_64 = system == "x86_64-darwin" || system == "x86_64-linux";
   buildRuntimeLibs = system == "x86_64-linux";
-  ffmpegPackage =
-    {
-      aarch64-darwin = {
-        file = "ffmpeg-macos-arm64.zip";
-        hash = "sha256-jjjCteYjbNXicTK9oPL0YXj+Jnd58xjGTAqzLiBPC/E=";
-      };
-      x86_64-darwin = {
-        file = "ffmpeg-macos-x64.zip";
-        hash = "sha256-3LHWD3Df1TK8qGHhm/S1ZfSZBU1x5oLIdyhXngdifbs=";
-      };
-      x86_64-linux = {
-        file = "ffmpeg-linux-x64.zip";
-        hash = "sha256-MX8Rifr6CvFFkm0IAmJPNGzLb8FG5HJJUKO/l0zegko=";
-      };
-    }
-    .${system};
-  ffmpegPrebuilt = fetchzip {
-    url = "https://github.com/KytyPS5/ext-ffmpeg-core/releases/download/9ac4cfd195f1/${ffmpegPackage.file}";
-    inherit (ffmpegPackage) hash;
-    stripRoot = false;
-  };
+  ffmpeg = callPackage ../../../shared/ps-ffmpeg.nix { };
 in
 stdenv.mkDerivation {
   pname = "rygt";
@@ -104,7 +84,7 @@ stdenv.mkDerivation {
     "-DRTY_BUILD_GUI=ON"
     "-DBUILD_TESTING=OFF"
     "-DRTY_ENABLE_LTO=OFF"
-    "-DFFMPEG_PREBUILT_DIR=${ffmpegPrebuilt}"
+    "-DFFMPEG_PREBUILT_DIR=${ffmpeg}"
   ]
   ++ lib.optionals buildRuntimeLibs [ "-DRYGT_GT7_STUB_SOURCE_DIR=${./gt7}" ]
   ++ lib.optionals isLinux [

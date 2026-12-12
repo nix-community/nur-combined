@@ -1,6 +1,7 @@
 {
   lib,
   stdenv,
+  callPackage,
   fetchFromGitHub,
   fetchurl,
   fetchzip,
@@ -45,7 +46,7 @@ let
     owner = "boykopovar";
     repo = "AnyPS5";
     tag = "v0.1.6";
-    hash = "sha256-/QH1YdmEkwqkIifCHAXTu6tUDG/YT4rYU1p8OOS4bEg=";
+    hash = "sha256-sZjws/1JWYbnIAov25es/hR1tq7wSOcbbhRW1K39hHA=";
   };
 
   # Submodules, pinned by the superproject. The build reads each one straight
@@ -153,6 +154,13 @@ let
     hash = "sha256-FkLEVWWSxYYw7irbkXO7HlUJ5hRsrVLmy/EpgbZ5X2s=";
   };
 
+  jemalloc = fetchFromGitHub {
+    owner = "jemalloc";
+    repo = "jemalloc";
+    rev = "b0b3e49a54ec29e32636f4577d9d5a896d67fd20";
+    hash = "sha256-p6Eozm4EsAvQwroW16XoOSJNaLTkmrz4Nzv0fXzxmhw=";
+  };
+
   jxrlib = fetchFromGitHub {
     owner = "4creators";
     repo = "jxrlib";
@@ -221,6 +229,12 @@ let
     repo = "libxml2";
     rev = "7846b0a677f8d3ce72486125fa281e92ac9970e8";
     hash = "sha256-ctkcy5+EMBzZmuwxn2AIDqmAQV/TczFdE3fg1zBLWRo=";
+  };
+
+  libyuv = fetchzip {
+    url = "https://chromium.googlesource.com/libyuv/libyuv/+archive/10592b60c0b2c33210b7752454253dc2625b4305.tar.gz";
+    hash = "sha256-hHwJLMI/leUm8RjkBsSQn/GaNU8Aan1yllGnXvdfG78=";
+    stripRoot = false;
   };
 
   mbedtls = fetchFromGitHub {
@@ -326,11 +340,7 @@ let
     hash = "sha256-tNFWIT9ydfozB8dWcmTMuZLCQmQudTFJIkSr0aG7S44=";
   };
 
-  ffmpegPrebuilt = fetchzip {
-    url = "https://github.com/KytyPS5/ext-ffmpeg-core/releases/download/9ac4cfd195f1/ffmpeg-linux-x64.zip";
-    hash = "sha256-MX8Rifr6CvFFkm0IAmJPNGzLb8FG5HJJUKO/l0zegko=";
-    stripRoot = false;
-  };
+  ffmpeg = callPackage ../../../shared/ps-ffmpeg.nix { };
 in
 stdenv.mkDerivation {
   pname = "anyps5";
@@ -361,6 +371,7 @@ stdenv.mkDerivation {
     cp -rT ${glslang} 3rdparty/glslang
     cp -rT ${harfbuzz} 3rdparty/harfbuzz
     cp -rT ${icu} 3rdparty/icu
+    cp -rT ${jemalloc} 3rdparty/jemalloc
     cp -rT ${jxrlib} 3rdparty/jxrlib
     cp -rT ${libfvad} 3rdparty/libfvad
     cp -rT ${libjpegTurbo} 3rdparty/libjpeg-turbo
@@ -373,6 +384,7 @@ stdenv.mkDerivation {
     cp -rT ${libusbCmake} 3rdparty/libusb-cmake
     cp -rT ${libwpe} 3rdparty/libwpe
     cp -rT ${libxml2} 3rdparty/libxml2
+    cp -rT ${libyuv} 3rdparty/libyuv
     cp -rT ${mbedtls} 3rdparty/mbedtls
     chmod -R u+w 3rdparty/mbedtls
     cp -rT ${mbedtlsFramework} 3rdparty/mbedtls/framework
@@ -436,7 +448,7 @@ stdenv.mkDerivation {
     "-DPython3_EXECUTABLE=${python3}/bin/python3"
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux [
-    "-DFFMPEG_PREBUILT_DIR=${ffmpegPrebuilt}"
+    "-DFFMPEG_PREBUILT_DIR=${ffmpeg}"
   ]
   ++ lib.optionals stdenv.hostPlatform.isDarwin [
     "-DANYPS5_RELINKER_ONLY=ON"

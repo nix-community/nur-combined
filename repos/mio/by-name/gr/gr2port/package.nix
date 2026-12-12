@@ -1,8 +1,8 @@
 {
   lib,
   stdenv,
+  callPackage,
   fetchFromGitHub,
-  fetchurl,
   cmake,
   ninja,
   clang,
@@ -50,17 +50,7 @@ let
     fetchSubmodules = true;
     hash = "sha256-HlPAlm1pvUoE9RtvOxzqATB3FjR/0uHU0E7pfq6HLUw=";
   };
-  ffmpegArchive = fetchurl {
-    name = if isDarwin then "ffmpeg-macos-arm64.zip" else "ffmpeg-linux-x64.zip";
-    url = "https://github.com/shadps4-emu/ext-ffmpeg-core/releases/download/94dde08/${
-      if isDarwin then "ffmpeg-macos-arm64.zip" else "ffmpeg-linux-x64.zip"
-    }";
-    hash =
-      if isDarwin then
-        "sha256-+3rdrm44s6Al7evvgqr3lRBZ/oQdwkLFSlm2xA0iK28="
-      else
-        "sha256-qsu/uOYitoS8XTtM1sn5939d72SujYPAxbPr5leqM90=";
-  };
+  ffmpeg = callPackage ../../../shared/ps-ffmpeg.nix { withWebM = false; };
   llvmClangLibs = runCommand "gr2port-llvm-clang-libs" { } ''
     mkdir -p "$out/lib"
     for file in ${llvm.lib}/lib/*; do
@@ -90,7 +80,7 @@ stdenv.mkDerivation {
   inherit src;
 
   patches = [
-    ./ffmpeg-git-sha.patch
+    ./ffmpeg-local.patch
     ./kosmickrisp-llvm-config.patch
     ./kosmickrisp-llvm-config-path.patch
     ./macos-icon-sips.patch
@@ -157,7 +147,7 @@ stdenv.mkDerivation {
     "-DENABLE_UPDATER=OFF"
     "-DCMAKE_INSTALL_PREFIX=${placeholder "out"}"
     "-DFETCHCONTENT_SOURCE_DIR_FMT=${src}/externals/fmt"
-    "-DFFMPEG_GIT_SHA=94dde08"
+    "-DFFMPEG_ROOT=${ffmpeg}"
     "-DCMAKE_CXX_SCAN_FOR_MODULES=OFF"
   ]
   ++ lib.optionals isDarwin [
@@ -168,11 +158,6 @@ stdenv.mkDerivation {
     "-DCMAKE_PREFIX_PATH=${qt6.qtbase}"
     "-DCMAKE_CXX_SCAN_FOR_MODULES=OFF"
   ];
-
-  preConfigure = ''
-    mkdir -p build/externals
-    cp ${ffmpegArchive} build/externals/ffmpeg-94dde08.zip
-  '';
 
   postBuild = lib.optionalString isDarwin ''
     export GITHUB_WORKSPACE="$(dirname "$PWD")"
@@ -203,6 +188,14 @@ stdenv.mkDerivation {
       install -Dm644 ${src}/src/resources/gr2port.png \
         "$out/share/icons/hicolor/256x256/apps/gr2port.png"
     ''}
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    "$out/bin/gr2port" --help > gr2port-help.txt
+    grep -F -- '--game' gr2port-help.txt
+    runHook postInstallCheck
   '';
 
   meta = {
