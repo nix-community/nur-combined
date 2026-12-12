@@ -37,7 +37,11 @@ let
     inherit pname version src;
     pnpm = pnpm_12;
     fetcherVersion = 4;
-    hash = "sha256-gXmlHS8L4wRYLUolC0YilTSOwiryn6JhS4Ys39KEFLE=";
+    hash =
+      if stdenv.hostPlatform.isDarwin then
+        "sha256-rn2rR6SQd0HUf+ElVl1UbQR9OBGdw405gg1dseGMZFU="
+      else
+        "sha256-gXmlHS8L4wRYLUolC0YilTSOwiryn6JhS4Ys39KEFLE=";
   };
 
   patches = [
