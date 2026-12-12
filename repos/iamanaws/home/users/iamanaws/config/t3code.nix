@@ -1,6 +1,9 @@
 {
-  lib,
+  config,
   hostConfig,
+  inputs,
+  lib,
+  pkgs,
   ...
 }:
 let
@@ -43,6 +46,9 @@ in
 {
   programs.t3code = lib.optionalAttrs hostConfig.isGraphical {
     enable = true;
+    package = pkgs.t3code.override {
+      codex = config.programs.codex.package;
+    };
 
     clientSettings = {
       composerRichTextEnabled = false;
