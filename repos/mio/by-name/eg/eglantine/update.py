@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Update Eglantine from the newest daily release and refresh its CPM manifest."""
+"""Update Eglantine from the newest release tag and refresh its CPM manifest."""
 
 from __future__ import annotations
 
@@ -7,34 +7,31 @@ import json
 import re
 import subprocess
 import urllib.request
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
 REPO = "Eglantine-Community/Eglantine"
 REPO_URL = f"https://github.com/{REPO}.git"
-RELEASES_URL = f"https://github.com/{REPO}/releases.atom"
 PACKAGE = Path("by-name/eg/eglantine/package.nix")
 CPMFILE = Path("by-name/eg/eglantine/cpmfile.json")
-ATOM = {"atom": "http://www.w3.org/2005/Atom"}
+TAG_RE = re.compile(r"v(\d+\.\d+\.\d+)")
 
 
 def run(*args: str) -> str:
     return subprocess.check_output(args, text=True).strip()
 
 
-def latest_daily() -> str:
-    with urllib.request.urlopen(RELEASES_URL, timeout=60) as response:
-        feed = ET.fromstring(response.read())
-    for entry in feed.findall("atom:entry", ATOM):
-        link = entry.find("atom:link", ATOM)
-        if link is None:
-            continue
-        href = link.get("href", "")
-        tag = href.rsplit("/", 1)[-1]
-        if tag.startswith("daily-"):
-            return tag
-    raise SystemExit("error: no Eglantine daily release found")
+def tags() -> list[tuple[tuple[int, ...], str]]:
+    """Every stable release tag (v<major>.<minor>.<patch>), without rc/daily tags."""
+    found = []
+    for line in run("git", "ls-remote", "--tags", "--refs", REPO_URL).splitlines():
+        ref = line.split("\t", 1)[1].removeprefix("refs/tags/")
+        match = TAG_RE.fullmatch(ref)
+        if match:
+            found.append((tuple(map(int, match.group(1).split("."))), ref))
+    if not found:
+        raise SystemExit("error: no stable Eglantine release tag found")
+    return found
 
 
 def revision_for(tag: str) -> str:
@@ -67,41 +64,19 @@ def main() -> None:
     package_path = root / PACKAGE
     cpmfile_path = root / CPMFILE
 
-    tag = latest_daily()
+    tag = max(tags())[1]
+    version = tag.removeprefix("v")
     revision = revision_for(tag)
-    compact_date = tag.removeprefix("daily-")
-    if not re.fullmatch(r"20[0-9]{2}[0-9]{2}[0-9]{2}", compact_date):
-        raise SystemExit(f"error: unexpected Eglantine daily tag {tag}")
-    date = f"{compact_date[:4]}-{compact_date[4:6]}-{compact_date[6:]}"
-    if not re.fullmatch(r"20[0-9]{2}-[0-9]{2}-[0-9]{2}", date):
-        raise SystemExit(f"error: invalid Eglantine daily date {compact_date}")
 
     text = package_path.read_text()
-    version_match = re.search(r'(?m)^  version = "([^"]+)-unstable-[^"]+";', text)
-    if version_match is None:
-        raise SystemExit("error: could not determine the Eglantine version base")
-    base_version = version_match.group(1)
-    version = f"{base_version}-unstable-{date}"
-    source_hash = sri_hash(f"https://github.com/{REPO}/archive/{revision}.tar.gz")
+    old = re.search(r'(?m)^  version = "([^"]+)";', text)
+    if old is None:
+        raise SystemExit("error: could not determine the Eglantine version")
+    old_version = old.group(1)
+    source_hash = sri_hash(f"https://github.com/{REPO}/archive/refs/tags/{tag}.tar.gz")
 
-    text = replace_once(
-        text,
-        r'(?m)^  version = "[^"]+";',
-        f'  version = "{version}";',
-        "version",
-    )
-    text = replace_once(
-        text,
-        r'(?m)^    rev = "([0-9a-f]{40})";',
-        f'    rev = "{revision}";',
-        "source revision",
-    )
-    text = replace_once(
-        text,
-        r'(?m)^    hash = "[^"]+";',
-        f'    hash = "{source_hash}";',
-        "source hash",
-    )
+    text = replace_once(text, r'(?m)^  version = "[^"]+";', f'  version = "{version}";', "version")
+    text = replace_once(text, r'(?m)^    hash = "[^"]+";', f'    hash = "{source_hash}";', "source hash")
     package_path.write_text(text)
 
     with urllib.request.urlopen(
@@ -111,8 +86,7 @@ def main() -> None:
     json.loads(manifest_text)
     cpmfile_path.write_text(manifest_text)
 
-    print(f"eglantine: {version} ({revision})")
-    print(f"source hash: {source_hash}")
+    print(f"eglantine: {old_version} -> {version} ({tag}, {revision})")
 
 
 if __name__ == "__main__":

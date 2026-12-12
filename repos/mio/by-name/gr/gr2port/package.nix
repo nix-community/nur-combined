@@ -38,6 +38,12 @@
   libGL,
   vulkan-headers,
   vulkan-loader,
+  writeShellApplication,
+  git,
+  nix,
+  nix-prefetch-git,
+  patch,
+  cacert,
 }:
 
 let
@@ -197,6 +203,21 @@ stdenv.mkDerivation {
     grep -F -- '--game' gr2port-help.txt
     runHook postInstallCheck
   '';
+
+  passthru.updateScript = writeShellApplication {
+    name = "update-gr2port";
+    runtimeInputs = [
+      git
+      nix
+      nix-prefetch-git
+      patch
+      python3
+    ];
+    text = ''
+      export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
+      exec python3 ${./update.py}
+    '';
+  };
 
   meta = {
     description = "Native PC port of Gravity Rush 2";

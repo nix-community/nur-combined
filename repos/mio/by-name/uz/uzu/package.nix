@@ -9,6 +9,7 @@
   glibc,
   alsa-lib,
   autoPatchelfHook,
+  nix-update-script,
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
@@ -64,6 +65,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   postInstall = ''
     mv "$out/bin/cli" "$out/bin/uzu"
   '';
+
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     description = "High-performance inference engine for AI models";

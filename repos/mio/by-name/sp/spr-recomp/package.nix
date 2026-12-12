@@ -4,6 +4,7 @@
   fetchFromGitHub,
   python3,
   makeWrapper,
+  nix-update-script,
 }:
 
 stdenvNoCC.mkDerivation (finalAttrs: {
@@ -39,6 +40,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
     runHook postInstall
   '';
+
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     description = "Build Splatoon Raiders Recomp from a user-provided game dump";

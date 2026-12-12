@@ -30,6 +30,11 @@
   libxcomposite,
   libxscrnsaver,
   libxtst,
+  writeShellApplication,
+  nix,
+  yq-go,
+  cacert,
+  python3,
 }:
 let
   version = "0.4.0";
@@ -113,6 +118,20 @@ flutter.buildFlutterApplication {
       install -m755 ${sidecars}/bin/$program $out/app/usque-app/$program
     done
   '';
+
+  passthru.updateScript = writeShellApplication {
+    name = "update-usque-app";
+    runtimeInputs = [
+      git
+      nix
+      yq-go
+      python3
+    ];
+    text = ''
+      export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
+      exec python3 ${./update.py}
+    '';
+  };
 
   meta = {
     description = "Unofficial Cloudflare WARP compatible client with a Flutter interface";
