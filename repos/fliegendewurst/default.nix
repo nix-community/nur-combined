@@ -37,7 +37,8 @@ rec {
   jerboa-studio = pkgs.callPackage ./pkgs/jerboa-studio { };
   map = pkgs.callPackage ./pkgs/map { };
   microsoft-ergonomic-keyboard = pkgs.callPackage ./pkgs/microsoft-ergonomic-keyboard {
-    kernel = pkgs.linuxPackages.kernel;
+    kernel = pkgs.linuxPackages_6_18.kernel;
+    kernelModuleMakeFlags = pkgs.linuxPackages_6_18.kernelModuleMakeFlags;
   };
   openscad-snapshot = pkgs.callPackage ./pkgs/openscad-snapshot { };
   sddm-theme-utah = pkgs.callPackage ./pkgs/sddm-theme-utah { };
