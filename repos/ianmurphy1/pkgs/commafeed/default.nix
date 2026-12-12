@@ -12,16 +12,16 @@
   glibc,
 }:
 let
-  binaryVersion = "7.4.1";
-  version = "4b12682873a1dc8d4748a064bf4cf3f74b7845e1";
-  # version = binaryVersion;
+  binaryVersion = "7.6.2";
+  # version = "70bb96845a05367f9bf1c1315073615d5283c122";
+  version = binaryVersion;
   db = "h2";
 
   src = fetchFromGitHub {
     owner = "Athou";
     repo = "commafeed";
     rev = version;
-    hash = "sha256-B63sG4XBkL9ofEmfaeC6z/mNKZVdO4VZkc/u+vvIWaQ=";
+    hash = "sha256-H4VVEGOUWaxAtki0dYYfszfLNUpdy8NMRDxFLYFDlCc=";
   };
 
   frontend = buildNpmPackage {
@@ -30,7 +30,11 @@ let
 
     sourceRoot = "${src.name}/commafeed-client";
 
-    npmDepsHash = "sha256-3oHinqwevb1apHqcgJBDskOWz0XNCQffDW6VCr9DDAY=";
+    npmDepsHash = "sha256-Zr9d5VmVL8k3VyonBxEa7a8C2o8G6L+Pu1ZeICAd0vo=";
+
+    env = {
+      BIOME_BINARY = lib.getExe biome;
+    };
 
     nativeBuildInputs = [ biome ];
 
@@ -57,7 +61,7 @@ maven.buildMavenPackage {
   pname = "commafeed";
 
   mvnJdk = mandrel;
-  mvnHash = "sha256-bfbd7EWYssBBhpD/pVgSw24O71XNxlYlDgKKjVOZEhQ=";
+  mvnHash = "sha256-j9OMYq6GPZ/A0XSR4CIGXkkOGIUTCcOrcmnQWdX0CIw=";
 
   mvnParameters = lib.escapeShellArgs [
     "-Pnative"
