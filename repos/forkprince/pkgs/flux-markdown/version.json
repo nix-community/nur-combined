@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.64.942",
+  "version": "1.65.962",
   "asset": {
     "file": "FluxMarkdown.dmg",
-    "hash": "sha256-/b9VfFfBwwPNMMK1xzG4wKIitWyMa8lIERhn2WYBBQQ=",
+    "hash": "sha256-LhltwSfwROHN0VJZbKHpRnECsU6j3X7b1adPpc0FbYU=",
     "unpack": false
   }
 }

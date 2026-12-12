@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.3.2",
+  "version": "1.3.3",
   "asset": {
     "file": "removemacai-darwin-arm64.tar.gz",
-    "hash": "sha256-6OGUNI7XvCBJHxuigQVniYZ3h+2XeD/qiVKkN8ODZmk=",
+    "hash": "sha256-czR4q0KYN8nsL5I9P0ONU5NArMt1F/CvAocSyNsC8ww=",
     "unpack": false
   }
 }

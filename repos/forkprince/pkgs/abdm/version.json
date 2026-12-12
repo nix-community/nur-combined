@@ -6,21 +6,21 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.11.4",
+  "version": "1.12.0",
   "platforms": {
     "x86_64-linux": {
       "file": "ABDownloadManager_{version}_linux_x64.tar.gz",
-      "hash": "sha256-M8SzNHJRjB8Lgpw4jvEU+DY4BUk7jGfh54aI9YDvp0E=",
+      "hash": "sha256-Yv226OTWSgAMaTqtIv9o2UxuXAd1SPW6itQtkY1/9Lg=",
       "unpack": false
     },
     "aarch64-linux": {
       "file": "ABDownloadManager_{version}_linux_arm64.tar.gz",
-      "hash": "sha256-zjDA4tinI7RlHpgN7w8ZqDipOaf89VxGV+kzvXvKR4s=",
+      "hash": "sha256-TvlV0pjJUqHYrlb7W+tShOSEDBvUTBE7bXgVtWm87YU=",
       "unpack": false
     },
     "aarch64-darwin": {
       "file": "ABDownloadManager_{version}_mac_arm64.tar.gz",
-      "hash": "sha256-s0m0nswyl9SzuCrch+NeHVIVdbmmTYnlEJU1ZZiYj08=",
+      "hash": "sha256-kt40fY2U3W1mDTwbgxcCn4evTo8bNaFkeu1aBiganuk=",
       "unpack": false
     }
   }
