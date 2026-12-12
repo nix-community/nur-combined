@@ -53,7 +53,7 @@ stdenv.mkDerivation {
     owner = "RyGT-Team";
     repo = "RyGT";
     rev = "7bdccc5bfa90eefd93ad17c88651a3aa19367fa4";
-    hash = "sha256-aOD0pl4z7gV/NjlJnK6zTjuxuho62vyObWDWiwOj1aM=";
+    hash = "sha256-Wyn7nJa8GBxrPvv/oDvbEj2e3hOgpAdl1zxfrMwWqOk=";
     fetchSubmodules = true;
   };
 
