@@ -12,13 +12,13 @@
 
 gcc13Stdenv.mkDerivation (finalAttrs: {
   pname = "redrix-ec";
-  version = "2.0.30256-g7304571a";
+  version = "2.0.30258-g270e7a00";
 
   src = fetchFromGitHub {
     owner = "codgician";
     repo = "redrix-ec";
-    rev = "7304571a7987d2fb6319dee34b6a462fc9ce9c14";
-    hash = "sha256-2Y9pjVqj5ysF7lJen+Geq0+dbTTack4xgNOmbvU99No=";
+    rev = "270e7a00856349bdb02989489ef082a472a58d34";
+    hash = "sha256-3DHEj8sSMWf9OShXcSo9aBrr16ihD8qwKxQwaukMiTs=";
   };
 
   cryptoc = fetchgit {
