@@ -15,13 +15,13 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "balena-etcher";
-  version = "2.1.9";
+  version = "2.1.12";
 
   src = fetchFromGitHub {
     owner = "balena-io";
     repo = "etcher";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-4gfnoXJYYwLsTEMNStBCED5hxb060fkuEBYIbDj8bWg=";
+    hash = "sha256-86s+kmlshUWxtA78OrEX2PosECWMFPxcap84FUyrLas=";
   };
 
   npmDepsHash = "sha256-sbsxeqmbj2Uz3s2u2LLZaro0edSQ2+RhJv5jmFNdlyA=";

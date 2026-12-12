@@ -19,7 +19,7 @@
 }:
 
 let
-  version = "1.1.3";
+  version = "1.2";
 
   # Sony's current PS3 system software. The launcher normally downloads this
   # from Sony, but the PUP is pulled at build time so first-run setup does not
@@ -34,19 +34,19 @@ let
 
   # Keep this revision pinned even though src uses a tag-like version: the
   # emulator patches are fetched from the same revision and must move with it.
-  sourceRev = "a73022aef185764335e4e510919bcdbcbbc4f80d";
+  sourceRev = "4c5be98bbf367464bc817ba12d317a3f60200f75";
 
   src = fetchFromGitHub {
     owner = "Mabec-games";
     repo = "Gran-Turismo-6-PC";
     rev = sourceRev;
-    hash = "sha256-t6hNurr8cXFG97MjhgDlOPDG44OpDKO3+4zSn48ZcRA=";
+    hash = "sha256-+9dtyi1RdsvvVloKgCeJwjVPK6Lu/5zA45qqd5zGnfc=";
   };
 
   # The launcher itself does not emulate PS3 hardware. Upstream builds RPCS3
   # from this pinned revision with the patches below; keep the revision here so
   # both halves of the source build stay in sync.
-  rpcs3Rev = "eee3f0f7c285f2b8aa18fec278a2146c5cd874eb";
+  rpcs3Rev = "0ca5eb0efe50ec4e8aa07892ab86d57842246eb4";
 
   # Upstream publishes these patches in its own repository. Fetch each one by
   # the pinned source revision instead of vendoring a mutable copy here.
@@ -65,18 +65,20 @@ let
     (gt6Patch "05-savestate-pending-sysutil.diff" "sha256-lMpODjL2iEpUKNc2/smyWUsk6PuJ7+4jW+Ty02nnyyU=")
     (gt6Patch "06-usercmd-no-drain-stall.diff" "sha256-4ZX6Mvcb9klpTgDJ7ETibl0L5+iP6GGl7d/WuNua72s=")
     (gt6Patch "07-gt6-theme-and-memlock.diff" "sha256-8PjkoqE6cRguoYfHL3D3wWEEWGBPEGOIBOHW/R1MoWA=")
-    (gt6Patch "08-startup-dialog-steps.diff" "sha256-UU2B/AQ24KBr61VlVSomSTmGQccH1KjlAMtMwsAB4H8=")
+    (gt6Patch "08-startup-dialog-steps.diff" "sha256-xK+QFQVsVauTjEYnFBm4z6X4zIXqlumWL2PFhQ1L2kc=")
+    (gt6Patch "09-g27-prefer-emulated-over-passthrough.diff" "sha256-YV9xRePlsMrACOOLCFW7nIkW0AbIKxh7Ax/0DF3Zayw=")
+    (gt6Patch "10-fp-lrp-native-half-cast.diff" "sha256-YjOTWpFGrU1kPAJv6s4X6ZvbUhKCVZbadbFvoAZhYuY=")
   ];
 
   rpcs3Gt6 = rpcs3.overrideAttrs (_: {
     pname = "rpcs3-gt6";
-    version = "0.0.43-unstable-2026-11-04";
+    version = "0.0.43-unstable-2026-11-25";
 
     src = fetchFromGitHub {
       owner = "RPCS3";
       repo = "rpcs3";
       rev = rpcs3Rev;
-      hash = "sha256-U72B+HazIa811/QnZk+5mm+Gwx0DGTPeQvcUVf47pjs=";
+      hash = "sha256-kYgtZlhtC8VhNU+y/RDuaBOaPl4zewgFQd9IzsC5sqA=";
       postCheckout = ''
         cd $out/3rdparty
         git submodule update --init \

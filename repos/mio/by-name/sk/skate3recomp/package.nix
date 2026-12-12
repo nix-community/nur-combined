@@ -64,22 +64,22 @@
 }:
 
 let
-  version = "2.1.0";
+  version = "2.1.1";
 
   src = fetchFromGitHub {
     owner = "mchughalex";
     repo = "skate3recomp";
     tag = "v${version}";
-    hash = "sha256-Bw6Rr601ZkjSDpWDQdxZHSe9/45InQ5oJkbZa2WmtWA=";
+    hash = "sha256-j/3/56nxag1T3X9bj+AJ9O0Cz2s8QdFMF9SJlSqiAP0=";
   };
 
   sdk = rexglue-sdk.override {
     owner = "mchughalex";
     repo = "rexglue-skate3";
-    rev = "81d3d22bae19673e8af0248713c0a5e99432538c";
-    version = "0-unstable-2026-12-02";
+    rev = "8cc12cdc3615e3945d2435e6fabcd47e97102b93";
+    version = "0-unstable-2026-12-08";
     imguiRev = "e0a2f6dea98f76a793a6e62a2bdb7ee9b29f5add";
-    outputHash = "sha256-G0K5oSthHMP5ZI4x/UBWsK/5ekdo4guo//tvDoNiudA=";
+    outputHash = "sha256-cdS6boapt2l9XtaLX1mMCES4ITYNXhu7LyMYsO5p2Kw=";
   };
 
   # MoltenVK 1.4.2 serializes its pipeline cache using the exact SPIRV-Cross

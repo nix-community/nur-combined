@@ -22,7 +22,7 @@
   gtk3,
   webkitgtk_4_1,
   wrapGAppsHook3,
-  wasm-bindgen-cli_0_2_129,
+  wasm-bindgen-cli_0_2_130,
   lld,
 }:
 
@@ -30,7 +30,7 @@ rustPlatform.buildRustPackage (
   finalAttrs:
   {
     pname = "futo-notes";
-    version = "2.0.3";
+    version = "2.0.7-1";
 
     strictDeps = true;
 
@@ -39,7 +39,7 @@ rustPlatform.buildRustPackage (
       owner = "futo-notes";
       repo = "futo-notes";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-yAcHVauGcarDrDQu1eVrumnimZoZILADbFTRYy2eskg=";
+      hash = "sha256-miGrdubW1broo4FKr8LpAFi4HkF21391sD+BB28m0+c=";
     };
 
     # Nix's rustc already ships the wasm32 standard library; skip upstream's
@@ -50,10 +50,10 @@ rustPlatform.buildRustPackage (
       inherit (finalAttrs) pname version src;
       pnpm = pnpm_10;
       fetcherVersion = 4;
-      hash = "sha256-9rp1yjiEH9BOAChjT+5EnEvALRC+FPxkTFB1ysxP6vw=";
+      hash = "sha256-OdCQN0kv0UyvSbxueNhH2gymO/P+vHGGcAmTEFXw1DY=";
     };
 
-    cargoHash = "sha256-XoeMa2naAEXbEb8ZOSisdlUBFYRQQbdSeEGH4kM/BlQ=";
+    cargoHash = "sha256-wlMHRb2fX0MvBKMTxbhsThZEDyIj+gLVOwnLYoPSsIs=";
 
     # The Cargo workspace root is in the repo root; we build the tauri app.
     buildAndTestSubdir = "apps/tauri/src-tauri";
@@ -66,7 +66,7 @@ rustPlatform.buildRustPackage (
       pnpmConfigHook
       pnpm_10
       makeWrapper
-      wasm-bindgen-cli_0_2_129
+      wasm-bindgen-cli_0_2_130
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       wrapGAppsHook3
@@ -86,7 +86,7 @@ rustPlatform.buildRustPackage (
 
     env = {
       CI = "true";
-      WASM_BINDGEN = lib.getExe wasm-bindgen-cli_0_2_129;
+      WASM_BINDGEN = lib.getExe wasm-bindgen-cli_0_2_130;
       # rustc is built for 14.0; tauri.conf.json otherwise forces 11.0.
       MACOSX_DEPLOYMENT_TARGET = "14.0";
     };

@@ -12,18 +12,18 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "violentmonkey";
-  version = "2.50.2";
+  version = "2.50.6";
 
   src = fetchFromGitHub {
     owner = "violentmonkey";
     repo = "violentmonkey";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-FFks+q8Q0NojTx0qT7vPmmhDPX9CB0Q9hE8Xqgf3ckw=";
+    hash = "sha256-0DEMbOakAzcBQvBWnnipCra1Lpt5BuNzClAgA+etEg8=";
   };
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
-    hash = "sha256-U5sLJLOV4x23FZa/arfyEC3BkhSvYQca8Swr0keR9UY=";
+    hash = "sha256-n9JalmiZdcvCIAtlt/HF0ldqdANsF8QQKPpNrZsW3SU=";
     fetcherVersion = 4;
   };
 

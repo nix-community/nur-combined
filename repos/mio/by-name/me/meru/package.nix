@@ -16,13 +16,13 @@
 
 let
   pname = "meru";
-  version = "3.65.0";
+  version = "3.65.1";
 
   src = fetchFromGitHub {
     owner = "zoidsh";
     repo = "meru";
     rev = "v${version}";
-    hash = "sha256-/PG3i7q+9mp7P6mn19KxtA7jrUtpi5l6G2onBhA/IXA=";
+    hash = "sha256-zfiQ9xSCmoE+4wfvMNeJPV3ILnhbaeB/HFGjLjwQVps=";
   };
 
   # Fixed-output derivation to fetch all node_modules using bun

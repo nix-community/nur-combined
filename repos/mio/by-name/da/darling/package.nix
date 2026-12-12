@@ -135,12 +135,12 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "darling";
-  version = "0.1.20260608-unstable-2026-12-07";
+  version = "0.1.20260608-unstable-2026-12-11";
 
   src = fetchFromGitHub {
     owner = "darlinghq";
     repo = "darling";
-    rev = "74a7da8ae0c80f89ffe984b719b5d16adc348135";
+    rev = "6776afab165038dc55b32990c13c8737a12721eb";
     fetchSubmodules = true;
     hash = "sha256-WQqvqcQe72QFsJ92RsSzHnwDnWg6ZwNHjhcGkqjHu/o=";
     # Remove 500MB of dependency test files to get under Hydra output limit

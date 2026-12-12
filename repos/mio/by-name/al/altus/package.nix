@@ -21,13 +21,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "altus";
-  version = "5.9.0";
+  version = "5.10.0";
 
   src = fetchFromGitHub {
     owner = "amanharwara";
     repo = "altus";
     tag = finalAttrs.version;
-    hash = "sha256-JppdInjJAKJED9QYMWFf2CWzIj3uR/TEpIDm2VBmNBo=";
+    hash = "sha256-UPGVZPFfmDGFYm4jYGsIzmyl4ybylH+1Wn54/M2Vppg=";
   };
 
   missingHashes = ./missing-hashes.json;

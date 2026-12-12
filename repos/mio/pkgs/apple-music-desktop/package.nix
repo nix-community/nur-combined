@@ -13,18 +13,18 @@
 
 buildNpmPackage rec {
   pname = "apple-music-desktop";
-  version = "2.4.1-unstable-2026-11-14";
+  version = "2.4.2-unstable-2026-12-02";
 
   src = fetchFromGitHub {
     owner = "Alex313031";
     repo = "apple-music-desktop";
-    rev = "9325ccc6180f8c83a42669b4b43e73f819555f1f";
-    hash = "sha256-5rNwWtn2ZhjYJYf61cGSyLF1DIT8MMqZuLOtPqr03yg=";
+    rev = "07cf195825a3dbd196481827006e3dac122598ee";
+    hash = "sha256-+hhevFBRWouBnDdSuuA/bX/vdf0ZfEecpC50nFxbiDo=";
   };
 
   sourceRoot = "${src.name}/src";
 
-  npmDepsHash = "sha256-kyfknq/+3oSBhK8MGNzFbXaKFbAHFgh2n+gIA4JlcCs=";
+  npmDepsHash = "sha256-N0Rh+u3cmEl/WF6IjTftQ/OZ7hdUTCBC3XruiuZPtiM=";
   forceGitDeps = true;
   makeCacheWritable = true;
   dontNpmBuild = true;

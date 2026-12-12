@@ -47,13 +47,13 @@ let
 in
 stdenv.mkDerivation {
   pname = "rygt";
-  version = "0-unstable-2026-12-05";
+  version = "0-unstable-2026-12-09";
 
   src = fetchFromGitHub {
     owner = "RyGT-Team";
     repo = "RyGT";
-    rev = "faa651b55d0e1cba177cd85b7aeab5720259edaf";
-    hash = "sha256-imIHxbstLvBzLLVc2iUXUfKc1yWR6CGEk79Mx/ofLxM=";
+    rev = "7bdccc5bfa90eefd93ad17c88651a3aa19367fa4";
+    hash = "sha256-aOD0pl4z7gV/NjlJnK6zTjuxuho62vyObWDWiwOj1aM=";
     fetchSubmodules = true;
   };
 

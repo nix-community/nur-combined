@@ -29,7 +29,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "freesmlauncher-unwrapped";
-  version = "2.3.2";
+  version = "3.0.0";
 
   strictDeps = true;
   __structuredAttrs = true;
@@ -38,7 +38,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "FreesmTeam";
     repo = "FreesmLauncher";
     tag = finalAttrs.version;
-    hash = "sha256-Xh2Z5lkDjtDbfbUQFDoH3irvyW0mLHqzANJ4k5AY390=";
+    hash = "sha256-LDRONjhZXmOsB3grMdxMlYondD1brv6wq2Rkhok2Zz0=";
   };
 
   postUnpack = ''

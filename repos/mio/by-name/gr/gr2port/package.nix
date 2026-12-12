@@ -22,15 +22,15 @@
 }:
 
 let
-  version = "1.18-unstable-2026-12-03";
-  rev = "866407a743f854f9926d16480ee7d9c1d44af818";
+  version = "1.18-unstable-2026-12-11";
+  rev = "2f5415ecb6bca1651ce66b5b0d1c18dd763158e6";
   isDarwin = stdenv.hostPlatform.isDarwin;
   src = fetchFromGitHub {
     owner = "junminlee2004";
     repo = "GR2port";
     inherit rev;
     fetchSubmodules = true;
-    hash = "sha256-vKWWutPtAN+9Qp5WET8qpYHk8631Obeojn1gtBXT1w0=";
+    hash = "sha256-2ehjtPmb45CxVm72mdwHcybLoHjmWwdaYUZvsWpW7b0=";
   };
   ffmpegArchive = fetchurl {
     name = if isDarwin then "ffmpeg-macos-arm64.zip" else "ffmpeg-linux-x64.zip";

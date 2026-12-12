@@ -14,13 +14,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "bionic-translation";
-  version = "6253dec";
+  version = "0-unstable-2026-12-04";
 
   src = fetchFromGitLab {
     owner = "android_translation_layer";
     repo = "bionic_translation";
-    rev = finalAttrs.version;
-    hash = "sha256-iEQfxPXsyC6YwAhPiRT/qrU54LMlD3sdoW2O1R/cugA=";
+    rev = "764bd6c823fb1270dd1f19f4d23570fc7e4c7e43";
+    hash = "sha256-/Ck8vjC8QXPInVN2cp8rrp+YibIVCR9omkPnIDsvWdQ=";
   };
 
   nativeBuildInputs = [

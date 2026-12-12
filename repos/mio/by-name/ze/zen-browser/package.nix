@@ -18,12 +18,12 @@
 }:
 
 let
-  version = "1.25b";
-  firefoxVersion = "161.0";
+  version = "1.26b";
+  firefoxVersion = "162.0";
 
   firefoxSrc = fetchurl {
     url = "mirror://mozilla/firefox/releases/${firefoxVersion}/source/firefox-${firefoxVersion}.source.tar.xz";
-    hash = "sha256-xkneEeTcYma8kFzksz64ZyoZR8LiEOxT3OKFy4Ypalo=";
+    hash = "sha256-oVOqCSCVF981p63yx0orkdEPCn85YDOH5s2SbDB01jU=";
   };
 
   # Surfer's async-icns shells out to macOS iconutil/sips. Provide nixpkgs-style
@@ -89,7 +89,7 @@ let
       owner = "zen-browser";
       repo = "desktop";
       tag = version;
-      hash = "sha256-/UA5C15mngGcocOI4mKKzR4t7Gi+7T7K6A6rMUPcCsE=";
+      hash = "sha256-VyzKn34yjD0FKB67PYGUql7LjEl2ceCuTehM+bQl9Hk=";
       fetchSubmodules = true;
     };
 

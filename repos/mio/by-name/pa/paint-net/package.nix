@@ -25,14 +25,14 @@ in
 mkWindowsAppNoCC rec {
   inherit wine;
   pname = "paint-net";
-  version = "5.2";
+  version = "5.2.1";
 
   src = stdenv.mkDerivation {
     pname = "${pname}-src";
     inherit version;
     src = fetchurl {
       url = "https://github.com/paintdotnet/release/releases/download/v${version}/paint.net.${version}.portable.x64.zip";
-      hash = "sha256-Jomk/lj5FgXSEMRIHxb7UDtvatTt1/OXJRyNnn3okos=";
+      hash = "sha256-F5bKCHR1E1MJgvb2qLygUyfzmSaCU1V2BKu+VvgKu0A=";
     };
     nativeBuildInputs = [ libarchive ];
     unpackPhase = ''

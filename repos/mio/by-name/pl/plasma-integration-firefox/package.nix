@@ -9,7 +9,7 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "plasma-integration-firefox";
-  version = "6.8.3";
+  version = "6.8.4";
 
   extid = "plasma-browser-integration@kde.org";
 
@@ -18,7 +18,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     owner = "plasma";
     repo = "plasma-browser-integration";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-DIvQY936eX+8AVlTy5VdiJCbasUfhOhsmOAnd5B/XS8=";
+    hash = "sha256-Am3wmheEfJ5JnT+W56dF5vzIS6+It0jBZLIzFHtKnqU=";
   };
 
   nativeBuildInputs = [ zip ];

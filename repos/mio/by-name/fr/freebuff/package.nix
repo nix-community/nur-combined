@@ -13,13 +13,13 @@ let
   # of a release is the commit that sets freebuff/cli/release/package.json to
   # that version. `update.py` resolves that commit from npm and keeps these in
   # sync; the build below passes the version through to the binary.
-  version = "0.2.38";
+  version = "0.2.39";
 
   src = fetchFromGitHub {
     owner = "CodebuffAI";
     repo = "freebuff";
-    rev = "164ccbbca13043d4035eb3bb0251f762acca5d54";
-    hash = "sha256-umyhFbSCNv4yaEz3HuI3KS+tZ8ZCdiSV2jpo3SWjod0=";
+    rev = "79815f894f68bb8ef14a09908df55b08237aad3f";
+    hash = "sha256-Nu00dMSy6+sQVZDWBuoQzZL+BQr0u0t67iWYv1bOG5w=";
   };
 
   # The CLI validates its client environment at startup (common/src/env.ts) and
@@ -59,8 +59,8 @@ let
   # `bun install` resolves the platform-specific payloads (the OpenTUI native
   # bundles, ripgrep, ...), so every target has its own hash.
   workspaceDepsHashes = {
-    x86_64-linux = "sha256-hg+ZULOPRzq8xDqQvYDyCUaiXIyKlcqu2dkxZAn848I=";
-    aarch64-darwin = "sha256-Z04BNHPpRfuaauEuJhfmW+giip0SUN5sE7ZVCfdrBug=";
+    x86_64-linux = "sha256-N5YfSXWpXJHHAG6qWIQ9m+v0Vs7DSKRSbMC6esy7M9c=";
+    aarch64-darwin = "sha256-uo+PIB4+N31arnb0GhnYsAq9HXs3bkAZKP0HNa4+gsw=";
   };
 
   workspaceDeps = stdenvNoCC.mkDerivation {

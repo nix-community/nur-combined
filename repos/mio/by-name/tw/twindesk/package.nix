@@ -5,12 +5,12 @@
   writeShellApplication,
 }:
 let
-  version = "3.3.3";
+  version = "3.3.4";
   src = fetchFromGitHub {
     owner = "InukaAsith";
     repo = "TwinDesk";
     tag = "v${version}";
-    hash = "sha256-O9sIQyX7g74l+zHg/Ud9LViFpU8NEXe1FCWSnTRL4Tw=";
+    hash = "sha256-EEbQkqSoCIi9R+LD+BlM4rSOqFZuHpIcTd4nCTlCU0I=";
   };
 
   # Reuse the release's Linux build, including its Rust helpers and dependency pins.

@@ -34,13 +34,13 @@
   mesa,
 }:
 let
-  version = "0.6.0-unstable-2026-12-03";
-  rev = "d0849db9ca44d8f1e43325c401e8d8db101f6349";
+  version = "0.6.0-unstable-2026-12-12";
+  rev = "5ddbac7e19c0d2d49f497b762634b2cd6fbe0072";
   src = fetchFromGitHub {
     owner = "ChrisColeTech";
     repo = "nxrs";
     inherit rev;
-    hash = "sha256-Dlyejiiz3xk+ldIJdL+i9DUTlBMuls+fvPTqOjKs+yg=";
+    hash = "sha256-CeVGFXE9oY49c+xnJHDWci8WkmdOsFKhxyI1HyZZi5Y=";
   };
   codecs = [
     alsa-lib

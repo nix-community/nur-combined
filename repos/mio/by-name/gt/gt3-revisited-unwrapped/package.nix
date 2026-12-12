@@ -12,7 +12,7 @@
 }:
 
 let
-  version = "0.9.4";
+  version = "0.9.5";
 
   # cmake/Dependencies.cmake fetches libchdr from git at configure time; the
   # sandbox has no network, so it gets this pinned source tree instead.
@@ -31,7 +31,7 @@ stdenv.mkDerivation {
     owner = "matt-pulsipher";
     repo = "GT3-revisited";
     tag = "v${version}";
-    hash = "sha256-4uq7ap53wc31j39SSR2d7seaqvySqwwZXRhFnnVMMDs=";
+    hash = "sha256-ld4ICqHmicjqAtO3EnA0hCIIksXBVZc+nJsrs7Tz5Ts=";
   };
 
   patches = [

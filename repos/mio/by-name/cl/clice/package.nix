@@ -92,13 +92,13 @@ stdenv.mkDerivation (
   in
   {
     pname = "clice";
-    version = "1.1.2026120711";
+    version = "1.3.2026121016";
 
     src = fetchFromGitHub {
       owner = "clice-io";
       repo = "clice";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-tRPhUxlErXfauBW0mQuseE6rip3qlYdwiuunWb1Zcvo=";
+      hash = "sha256-DlpgGv1KIu2hhfqoxG7DyO8yB1wtSPVMZHn6KVvagUM=";
     };
 
     deps = stdenvNoCC.mkDerivation {

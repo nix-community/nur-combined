@@ -16,7 +16,8 @@
   stdenv,
   fetchFromGitHub,
   fetchurl,
-  rustPlatform,
+  makeRustPlatform,
+  rustPackages_1_100,
   pkg-config,
   openssl,
   makeWrapper,
@@ -48,13 +49,19 @@
 }:
 
 let
-  version = "0.1.18";
+  # Ely Office 0.1.20 requires rustc 1.100, newer than nixpkgs' default.
+  rustPlatform = makeRustPlatform {
+    cargo = rustPackages_1_100.cargo;
+    rustc = rustPackages_1_100.rustc;
+  };
+
+  version = "0.1.20";
 
   src = fetchFromGitHub {
     owner = "ELY-Open-Source";
     repo = "ElyOffice";
     tag = "v${version}";
-    hash = "sha256-JkDctLIMBxMzTeH9QmNTeWXEyVbsoiZjKgp4x55kVXg=";
+    hash = "sha256-AUaK/cTXJ3/KBoc92iuNYV2bzDUCpiyPRZ6L64/lYLw=";
   };
 
   # ely-pdf-worker's build script links a static libcrypto beside MuPDF's own
@@ -140,7 +147,7 @@ let
 
         src = fetchurl {
           url = "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v${version}/ElyOffice-${version}-arm64.pkg";
-          hash = "sha256-kWtiwux/L+Onh038FBfNLZUCP9KxYMrXxTKng16VLWU=";
+          hash = "sha256-G5xmFEWjg+1ubctd2VWXD5zyBChRgBxuGsw4ePZao8Q=";
         };
 
         nativeBuildInputs = [
@@ -184,7 +191,7 @@ let
 
         src = fetchurl {
           url = "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v${version}/ely-office-${version}-1-x86_64.pkg.tar.zst";
-          hash = "sha256-V/ozv1AuQWhfxRdoy6wh9v83B/tG9OfL1PfHvJF0ino=";
+          hash = "sha256-95kuusIC/BkTxzNW4NYlBaFDyPRHEUvMUJQV7jnI2ug=";
         };
 
         nativeBuildInputs = [ zstd ];
@@ -343,7 +350,7 @@ rustPlatform.buildRustPackage {
       "ely-settings-0.2.0"
       "ely-terminal-0.2.0"
       "ely-tooling-0.2.0"
-    ] (_: "sha256-Mois7wv3YWDsMHElHvoCXiiMBwPkl6oUavOfRaT0FX4=");
+    ] (_: "sha256-t/PcaLg0J34251CgiJm5D0440Hp3IJng4iGwCyNFBgY=");
   };
 
   # The worker's build script includes engines/mupdf-src/include, which

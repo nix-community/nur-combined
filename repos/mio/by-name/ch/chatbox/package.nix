@@ -25,13 +25,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "chatbox";
-  version = "1.24.4";
+  version = "1.25.0";
 
   src = fetchFromGitHub {
     owner = "chatboxai";
     repo = "chatbox";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-svygHJVZSNwocl9jTiivBwzW4zUXot8x+9rSk5SOZGE=";
+    hash = "sha256-5+hEskhzgunnyxwtXPvNBDBfb8xzwSZn70x+m31Peo0=";
   };
 
   pnpmDeps = fetchPnpmDeps {
@@ -41,7 +41,7 @@ stdenv.mkDerivation (finalAttrs: {
     prePnpmInstall = ''
       sed -i 's/engine-strict=true/engine-strict=false/' .npmrc
     '';
-    hash = "sha256-KxxfHApHefvJp8dFs17dSJraD5PCRDP0Ms+2BJTffJI=";
+    hash = "sha256-8jxGxWZlcUe4jz6JF+zuwheGtwTlfMnEDQ7LGJT8mqI=";
   };
 
   # Nested electron-react-boilerplate app; electron-builder only packages this
@@ -49,7 +49,7 @@ stdenv.mkDerivation (finalAttrs: {
   appNpmDeps = fetchNpmDeps {
     name = "chatbox-app-npm-deps-${finalAttrs.version}";
     src = "${finalAttrs.src}/release/app";
-    hash = "sha256-1+gVNAfkA8h1qTVWGGxYKOHvQOEkBmWKMrtQUNqfimI=";
+    hash = "sha256-5UNpFV9jBwefgtQu/65aBCs0oFY1gb+kGdNixMfQCps=";
   };
 
   nativeBuildInputs = [

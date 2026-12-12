@@ -13,13 +13,13 @@
 }:
 
 let
-  version = "2.2.0";
+  version = "2.3.0";
 
   src = fetchFromGitHub {
     owner = "vxcontrol";
     repo = "pentagi";
     tag = "v${version}";
-    hash = "sha256-BGe8+KZvCDGaRP/S6+MwY0Qov+4DeNibSidOv6qeyw4=";
+    hash = "sha256-ZS8mLzBeStgOWNGNL3gqYWG+AcuDm4brCRh1Ud0TZqQ=";
   };
 
   # pnpm needs the lockfile at the root of the source it is given, and the Vite
@@ -76,7 +76,7 @@ buildGoModule {
   inherit version src;
 
   modRoot = "backend";
-  vendorHash = "sha256-jsS4ulaz0lg9CvVt9meS/44VcwL8g9uiBea7V0mMyGk=";
+  vendorHash = "sha256-hDFUS8fEpIwApv78GUJkLGPCvs5skqlrXCBQRo5vdKs=";
 
   subPackages = [ "cmd/pentagi" ];
 
