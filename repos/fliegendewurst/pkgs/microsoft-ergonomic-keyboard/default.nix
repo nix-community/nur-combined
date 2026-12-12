@@ -37,17 +37,15 @@ stdenv.mkDerivation rec {
     "INSTALL_MOD_DIR=kernel/drivers/ergonomic-keyboard"
   ];
 
-  installPhase = ''
-    runHook preInstall
+  installFlags = [
+    "-C"
+    "${KDIR}/build"
+    "M=/build/source"
+    "INSTALL_MOD_PATH=${placeholder "out"}"
+    "INSTALL_MOD_DIR=kernel/drivers/ergonomic-keyboard"
+  ];
 
-    make -C "${KDIR}/build" \
-      M="$PWD" \
-      INSTALL_MOD_PATH="$out" \
-      INSTALL_MOD_DIR="kernel/drivers/ergonomic-keyboard" \
-      modules_install
-
-    runHook postInstall
-  '';
+  installTargets = [ "modules_install" ];
 
   meta = with lib; {
     description = "A kernel module to fix the office key on MS ergonomic keyboards";
