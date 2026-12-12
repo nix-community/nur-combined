@@ -20,18 +20,18 @@ stdenvNoCC.mkDerivation (
       assets = {
         x86_64-linux = {
           asset = "ardia-cli-${finalAttrs.version}-linux-x64.tar.gz";
-          hash = "sha256-CF1aqW1sKLf6hLERX3fNVrUOKNqHNQNJqozeDWNd9u8=";
+          hash = "sha256-aEYh/dCG/nXzljqf520rT26klx0vRFgtoxzY2/8iVPM=";
         };
         aarch64-darwin = {
           asset = "ardia-cli-${finalAttrs.version}-macos-arm64.tar.gz";
-          hash = "sha256-00PcH/IzMcm1oFdZ+9izkCqHLYTrv2unm2Y7B5mwwzM=";
+          hash = "sha256-K0FZ7d6t/RTmXvQfa6vex3KCkGTzj94Yj9a7mYNAqR0=";
         };
       };
     };
   in
   {
     pname = "ardia-cli";
-    version = "0.9.0";
+    version = "0.10.0";
 
     inherit (release) src passthru;
 
