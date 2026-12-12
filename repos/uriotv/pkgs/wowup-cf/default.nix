@@ -11,10 +11,10 @@
 
 let
   pname = "wowup-cf";
-  version = "2.25.5";
+  version = "2.26.0";
   src = fetchurl {
     url = "https://github.com/WowUp/WowUp.CF/releases/download/v${version}/WowUp-CF-${version}.AppImage";
-    sha256 = "sha256-OHeSxDwTWd3DXmeBAAoG/w/Dj7VXhdwCmn2X9PE6SDk=";
+    sha256 = "sha256-rJkYrVLZxqo06dvYH4MDQjiMmi0egqdpStIiHe3eDU4=";
   };
   appimageContents = appimageTools.extract { inherit pname version src; };
   fhs = buildFHSEnv {
