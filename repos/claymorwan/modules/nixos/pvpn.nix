@@ -25,6 +25,10 @@ in
 
     users.groups.pvpn.members = cfg.users;
 
+    systemd.tmpfiles.rules = [
+      "d /etc/pvpn 0750 root pvpn -"
+    ];
+
     systemd.services.pvpnd = {
       description = "pVPN Daemon - Proton VPN Connection Manager";
       after = [ "network-online.target" ];
