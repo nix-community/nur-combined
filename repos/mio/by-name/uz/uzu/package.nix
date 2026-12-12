@@ -18,7 +18,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "trymirai";
     repo = "uzu";
-    tag = "0.7.14";
+    tag = finalAttrs.version;
     hash = "sha256-nUszOjp0Bvodvqk2NzTzwLTwOKPgnQBkHaNKVe8ZiPk=";
   };
 

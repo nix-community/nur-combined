@@ -7,7 +7,7 @@ Offline office suite (Rust + GPUI) from
 
 - All seven apps (`ely-doc`, `ely-table`, `ely-show`, `ely-pdf`, `ely-mail`,
   `ely-tree`, `ely-mark`) and both workers (`ely-lok-worker`,
-  `ely-pdf-worker`), from the `v0.1.16` tag with `Cargo.lock` vendored by
+  `ely-pdf-worker`), from the `v0.1.20` tag with `Cargo.lock` vendored by
   `rustPlatform`.
 - MuPDF 1.28.5 with the upstream patch series, taken from `patches/mupdf` in
   the pinned source tag (no copy is kept here). The PDF worker links its static
@@ -23,14 +23,15 @@ apps look for the copy ElyTree normally carries.
 ElyDoc, ElyTable and ElyShow drive a patched LibreOffice 26.2.6.3 LOK kernel
 (139 patches, `--enable-mergelibs`, bundled dependencies). Upstream builds it
 in an AlmaLinux 8 container; reproducing that in a Nix sandbox is an
-hours-long, tens-of-gigabyte build, so the kernel from the matching `v0.1.16`
+hours-long, tens-of-gigabyte build, so the kernel from the matching `v0.1.20`
 release is unpacked instead:
 
-- `x86_64-linux`: the Arch package `ely-doc-0.1.16-1-x86_64.pkg.tar.zst`
-  (`opt/ely-office/ely-doc/bin/libreoffice`).
-- `aarch64-darwin`: `ElyDoc-0.1.16-arm64.dmg`, kept in LibreOffice's bundle
-  layout as `Contents/Frameworks` and `Contents/Resources` (LibreOffice reads
-  its `unorc`/`sofficerc` from `Resources` relative to `Frameworks`).
+- `x86_64-linux`: the Arch package `ely-office-0.1.20-1-x86_64.pkg.tar.zst`
+  (`opt/ely-office/libreoffice`).
+- `aarch64-darwin`: the `kernel.pkg` payload of
+  `ElyOffice-0.1.20-arm64.pkg`, kept in LibreOffice's bundle layout as
+  `Contents/Frameworks` and `Contents/Resources` (LibreOffice reads its
+  `unorc`/`sofficerc` from `Resources` relative to `Frameworks`).
 
 `packaging/lean.sh` upstream trims the kernel for releases; the released
 kernel is used as shipped. The kernel is installed under

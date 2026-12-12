@@ -13,7 +13,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "Elie-0066";
     repo = "SPR-Recomp-Project";
-    tag = "v0.3.0";
+    tag = "v${finalAttrs.version}";
     hash = "sha256-KCewvtq2nWtBS3khiH8I6xuypKJPgV9aPbggr60NdjQ=";
   };
 
