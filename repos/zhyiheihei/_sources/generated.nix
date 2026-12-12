@@ -126,18 +126,18 @@
   };
   nexttodo-linux-arm64 = {
     pname = "nexttodo-linux-arm64";
-    version = "0.1.625";
+    version = "1.0.822";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v0.1.625/nexttodo-linux-arm64";
-      hash = "sha256-97UzkD/YbaWPZeXYNcnA+95sw6yLd5Yx7sV6yXAe+BA=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.0.822/nexttodo-linux-arm64";
+      hash = "sha256-rwA5+ntjEL5zKO8nbsFUfyFI3TAFrP9k7T7Weheyj5M=";
     };
   };
   nexttodo-linux-x64 = {
     pname = "nexttodo-linux-x64";
-    version = "0.1.625";
+    version = "1.0.822";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v0.1.625/nexttodo-linux-x64";
-      hash = "sha256-H8ch7ivJ36DqTwhoW75Y113CHWBcHJ3gjzuOVzDM5hA=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.0.822/nexttodo-linux-x64";
+      hash = "sha256-f3iAuKdX5Xf5aFPbQUiYddSxOcjSLJ7kWIQotAoLfdo=";
     };
   };
   nexus-media = {
