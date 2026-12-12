@@ -9,22 +9,22 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "1mhdj3zsd1qkbnyql46ik71il6bp6m4y1ali9gqijlmnqppva79q";
-    aarch64-linux = "0v8ac7ynzswvv8myhl48ab7is2dx0c0knavds969z46agwxrd3y2";
-    x86_64-darwin = "0vdl5dvv5b9p22d8wbidjn08h37ypbbwjpg4gilb3a6kpl6zdsym";
-    aarch64-darwin = "0ym21b106sp4vw5a8gr6jv8dlf5ic2d83i6ix9cvwqcr26lzayqh";
+    x86_64-linux = "058wr81qi3cykqf509rgnbsmy5dcnjwnr3jybkmbrh05j7y58ia9";
+    aarch64-linux = "1ppgghmlk6nxyw8hd89knca8r0axrbdnxb1qybgx0xjc8rkdmyy8";
+    x86_64-darwin = "07hxww459y5zwdbmk7s35qwk9wqd7cr0kyq494imm6315mas87cx";
+    aarch64-darwin = "1i8037g7b7brlfqglmlmlknbv1sf6lqy46nhcys6w8xb71yv7yzy";
   };
 
   urlMap = {
-    x86_64-linux = "https://github.com/goreleaser/nfpm/releases/download/v2.49.1/nfpm_2.49.1_Linux_x86_64.tar.gz";
-    aarch64-linux = "https://github.com/goreleaser/nfpm/releases/download/v2.49.1/nfpm_2.49.1_Linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/goreleaser/nfpm/releases/download/v2.49.1/nfpm_2.49.1_Darwin_x86_64.tar.gz";
-    aarch64-darwin = "https://github.com/goreleaser/nfpm/releases/download/v2.49.1/nfpm_2.49.1_Darwin_arm64.tar.gz";
+    x86_64-linux = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_x86_64.tar.gz";
+    aarch64-linux = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Darwin_x86_64.tar.gz";
+    aarch64-darwin = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "nfpm";
-  version = "2.49.1";
+  version = "2.49.2";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
