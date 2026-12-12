@@ -6,6 +6,10 @@ go = '1.26.11'
     version = 'v1.3.1'
     hash = 'sha256-Qs/q3zQYV0PukABBPf/aU5V1oOhw95NG6K301VYJk8A='
 
+  [mod.'filippo.io/bigmod']
+    version = 'v0.1.0'
+    hash = 'sha256-dq4nnJ1z7H34so7Uak1sHTcJtNUwwV9wiZKQUmdk8sc='
+
   [mod.'filippo.io/edwards25519']
     version = 'v1.2.0'
     hash = 'sha256-VOgoreEdslftsR/MyEnZAlutqvph4T57NR1mT9+APfg='
@@ -530,17 +534,21 @@ go = '1.26.11'
     version = 'v0.1.4-0.20261130041832-2a193a6e353e'
     hash = 'sha256-GjRGqjMuSz3voZgzCJtcmvK8daLQFaESgL04jxg/43M='
 
+  [mod.'github.com/sagernet/sing-ikev2']
+    version = 'v0.0.0-20261212033313-16fa337ebd5d'
+    hash = 'sha256-CvfcK8j4RQBW0wvqECFNVkHa8HNTDlRxk4dFvpIut3w='
+
   [mod.'github.com/sagernet/sing-mux']
     version = 'v0.3.10-0.20261130041448-9cdc0254e52b'
     hash = 'sha256-bzvhm7SUqthUK/hMxbPAyxXWtuNFT+ohFoDtti2cF+U='
 
   [mod.'github.com/sagernet/sing-openconnect']
-    version = 'v0.1.1-0.20261203142752-e51fea22dc3c'
-    hash = 'sha256-c5dJW9mCFARMiJEmWFuapxkHWg9dPPOVSJ3r7a8m2zw='
+    version = 'v0.1.1-0.20261212042432-a68be7bbf3dd'
+    hash = 'sha256-cXmlSQz9+7HFKsyi9ExMWaRI1np9ePVIgq9jiQ5Qe9M='
 
   [mod.'github.com/sagernet/sing-openvpn']
-    version = 'v0.1.1-0.20261125120933-28a40b4ceb1f'
-    hash = 'sha256-DmV+aiAp8tLl8DCth1xXgvvH8PEOJu1yqpyefcAeouY='
+    version = 'v0.1.1-0.20261212042432-d665e5f26dc0'
+    hash = 'sha256-cNeZITU6Nkxzib/zinoNACBK8CyUWHqaRxA/BQTHYkg='
 
   [mod.'github.com/sagernet/sing-quic']
     version = 'v0.7.2-0.20261207120018-5d931954bd65'
@@ -782,6 +790,14 @@ go = '1.26.11'
     deps = [
       'filippo.io/hpke',
       'golang.org/x/crypto'
+    ]
+
+  [cacheModules.'filippo.io/bigmod']
+    packages = [
+      'filippo.io/bigmod'
+    ]
+    deps = [
+      'golang.org/x/sys'
     ]
 
   [cacheModules.'filippo.io/hpke']
@@ -1372,6 +1388,17 @@ go = '1.26.11'
       'github.com/sagernet/sing'
     ]
 
+  [cacheModules.'github.com/sagernet/sing-ikev2']
+    packages = [
+      'github.com/sagernet/sing-ikev2'
+    ]
+    deps = [
+      'filippo.io/bigmod',
+      'github.com/sagernet/sing',
+      'golang.org/x/crypto',
+      'golang.org/x/sys'
+    ]
+
   [cacheModules.'github.com/sagernet/sing-mux']
     packages = [
       'github.com/sagernet/sing-mux'
@@ -1705,6 +1732,7 @@ go = '1.26.11'
       'golang.org/x/crypto/curve25519',
       'golang.org/x/crypto/ed25519',
       'golang.org/x/crypto/hkdf',
+      'golang.org/x/crypto/md4',
       'golang.org/x/crypto/ocsp',
       'golang.org/x/crypto/pbkdf2',
       'golang.org/x/crypto/poly1305',
