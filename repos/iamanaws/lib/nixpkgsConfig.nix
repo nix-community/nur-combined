@@ -30,6 +30,7 @@ let
     "proton-ge-bin"
     "proton-meet-bin"
     "protonup-qt"
+    "rapidraw"
 
     # Dependencies
     "ant" # libreoffice build dependency

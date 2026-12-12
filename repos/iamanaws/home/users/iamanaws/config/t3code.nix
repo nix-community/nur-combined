@@ -70,7 +70,7 @@ in
         # }
         {
           provider = "codex";
-          model = "gpt-6.2-astra";
+          model = "gpt-6.3-astra";
         }
         {
           provider = "codex";
@@ -161,10 +161,6 @@ in
           driver = "cursor";
           enabled = true;
           config.binaryPath = "cursor-agent";
-        };
-        grok = {
-          driver = "grok";
-          enabled = false;
         };
         opencode = {
           driver = "opencode";
