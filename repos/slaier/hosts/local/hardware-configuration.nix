@@ -25,7 +25,24 @@
     "it87"
     "kvm-amd"
   ];
-  boot.extraModulePackages = with config.boot.kernelPackages; [ it87 ];
+  # The in-tree it87 driver ships it87.ko.xz in kernel/drivers/hwmon/, which
+  # conflicts with the out-of-tree it87 module during aggregateModules
+  # (buildEnv) merging. Move the out-of-tree it87 files into updates/ to avoid
+  # the path clash, keeping the out-of-tree it87 that supports this host's
+  # IT8686E Super I/O chip.
+  boot.extraModulePackages = [
+    (config.boot.kernelPackages.it87.overrideAttrs (old: {
+      postInstall = (old.postInstall or "") + ''
+        for moddir in "$out"/lib/modules/*; do
+          if [ -d "$moddir/kernel/drivers/hwmon" ]; then
+            mkdir -p "$moddir/updates"
+            mv "$moddir/kernel/drivers/hwmon"/* "$moddir/updates/"
+            rmdir -p "$moddir/kernel/drivers/hwmon" 2>/dev/null || true
+          fi
+        done
+      '';
+    }))
+  ];
   boot.extraModprobeConfig = ''
     options it87 ignore_resource_conflict=1
   '';

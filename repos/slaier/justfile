@@ -31,7 +31,7 @@ update:
 check-ascii:
   #!/usr/bin/env bash
   set -euo pipefail
-  if grep -r -P -n '[\x{4e00}-\x{9fff}\x{3400}-\x{4dbf}\x{20000}-\x{2a6df}\x{2a700}-\x{2b73f}\x{2b740}-\x{2b81f}\x{2b820}-\x{2ceaf}\x{f900}-\x{faff}]' --include='*.nix' modules/ justfile 2>/dev/null; then \
+  if grep -r -P -n '[\x{4e00}-\x{9fff}\x{3400}-\x{4dbf}\x{20000}-\x{2a6df}\x{2a700}-\x{2b73f}\x{2b740}-\x{2b81f}\x{2b820}-\x{2ceaf}\x{f900}-\x{faff}]' --include='*.nix' 2>/dev/null; then \
     echo "error: Chinese characters found (code must be English only, no Chinese)" >&2; \
     exit 1; \
   fi
