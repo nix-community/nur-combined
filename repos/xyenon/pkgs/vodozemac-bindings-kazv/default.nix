@@ -18,14 +18,14 @@ stdenv.mkDerivation (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "vodozemac-bindings-kazv";
-  version = "1.0.0-unstable-2026-11-09";
+  version = "1.0.0-unstable-2026-12-12";
   src = fetchFromForgejo {
     domain = "r.lily-is.land";
     forceFetchGit = true;
     owner = "the-kazv-project";
     repo = "vodozemac-bindings";
-    rev = "9026fdbb27efd27a390c3ab0ee8573ba35bc783d";
-    hash = "sha256-h/VVmqAiFhxlb4MKdzedYNNuNxkiWQD/D5aYrk0t0sg=";
+    rev = "c66b97635665175b08418103d5f1753b68f8c49d";
+    hash = "sha256-7WW5LZYxVtvZI9m9+eVX8XrAeakyHSc9xwZv7Ly2V7w=";
   };
 
   cargoDeps = rustPlatform.importCargoLock {

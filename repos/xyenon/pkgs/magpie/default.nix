@@ -28,16 +28,16 @@ buildGoModule (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "magpie";
-  version = "0.1.6258";
+  version = "0.1.6328";
 
   src = fetchFromGitHub {
     owner = "yetone";
     repo = "magpie";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-nUcVxRGdgb9iyE6GbEdivG+eqZ6z5MKN3TD5+TWNyUo=";
+    hash = "sha256-isrRfwhp6Ywku+j1uW+Io/IeFoVyJQOBGyIRQiC623w=";
   };
 
-  vendorHash = "sha256-ozysoQCKLAnZjuzJe2fCy/tx+ynui5aWGfXVW2Kqev8=";
+  vendorHash = "sha256-VN9WBtHeitiZdik/Ea+YQIkspKZVxdiTceakRbCeBDg=";
 
   # Apply runtime policies before compiling the installed application.
   postPatch = ''
