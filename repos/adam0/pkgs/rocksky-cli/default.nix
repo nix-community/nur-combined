@@ -20,7 +20,7 @@
     # keep-sorted end
     ;
 
-  linuxDeps = optionals stdenv.isLinux [
+  linuxDeps = optionals stdenv.hostPlatform.isLinux [
     alsa-lib
     dbus
   ];
@@ -58,9 +58,9 @@ in
     buildInputs = linuxDeps;
     nativeBuildInputs =
       [bun]
-      ++ optionals stdenv.isLinux [makeWrapper];
+      ++ optionals stdenv.hostPlatform.isLinux [makeWrapper];
 
-    postInstall = optionalString stdenv.isLinux ''
+    postInstall = optionalString stdenv.hostPlatform.isLinux ''
       wrapProgram $out/bin/rocksky \
         --prefix LD_LIBRARY_PATH : ${makeLibraryPath linuxDeps}
     '';
