@@ -102,7 +102,7 @@
     "codex": {
         "cargoLock": {
             "codex-rs/Cargo.lock": [
-                "sha256-n6pZ7ZZAmWEpQPSavk2SpHnJ85xKPnItNott_hgXn3A=/codex-rs/Cargo.lock",
+                "sha256-+F6+o65JDjYEDPFZ0GNbDdnQuarpK1mVULhpjVS+3P0=/codex-rs/Cargo.lock",
                 {
                     "crossterm-0.29.0": "sha256-XI1HM9xpS152Fx49TEvnnXNOJ7ikKWVQaYDxg+/ngOg=",
                     "h3-0.0.8": "sha256-fgE0AMj5d4iattTC/yQwnACV8uEu+KR7wD29xfEm8M0=",
@@ -129,12 +129,12 @@
             "name": null,
             "owner": "openai",
             "repo": "codex",
-            "rev": "rust-v0.177.1",
-            "sha256": "sha256-n6pZ7ZZAmWEpQPSavk2SpHnJ85xKPnItNott/hgXn3A=",
+            "rev": "rust-v0.177.3",
+            "sha256": "sha256-+F6+o65JDjYEDPFZ0GNbDdnQuarpK1mVULhpjVS+3P0=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "rust-v0.177.1"
+        "version": "rust-v0.177.3"
     },
     "codex-bin-amd64-darwin": {
         "cargoLock": null,
@@ -145,11 +145,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-oYLuvb1LPDFr6oBtYn6bgl5hIiFmHRqhNQy/AM55mo0=",
+            "sha256": "sha256-ayEpu7yjrNPMKXotiCxqARzEsQZmMxr6W/91AQjVyO8=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.1-darwin-x64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.3-darwin-x64.tgz"
         },
-        "version": "0.177.1"
+        "version": "0.177.3"
     },
     "codex-bin-amd64-linux": {
         "cargoLock": null,
@@ -160,11 +160,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-JrS3/c4SGewo3r7jIfoUctGCcsCKLKHI0EH4HdnCPrE=",
+            "sha256": "sha256-Hwc74sdOXiN35+BZC6QosWOPOOIpObwXlvjZBAGHwAg=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.1-linux-x64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.3-linux-x64.tgz"
         },
-        "version": "0.177.1"
+        "version": "0.177.3"
     },
     "codex-bin-arm64-darwin": {
         "cargoLock": null,
@@ -175,11 +175,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-cAXhDPQd3meZPbYwU748eRvlrh60vAm1vxO31rtJcFs=",
+            "sha256": "sha256-NsG+IDWMtp3iFSJl6+3gUun8XMAWDyanOdQp6Hzr41c=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.1-darwin-arm64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.3-darwin-arm64.tgz"
         },
-        "version": "0.177.1"
+        "version": "0.177.3"
     },
     "codex-bin-arm64-linux": {
         "cargoLock": null,
@@ -190,11 +190,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-srvenmY2fsSZ2bWdvqwXV/VjSsLxxo9AxSqdyxqDJ1Y=",
+            "sha256": "sha256-sOJaARG2MC7eMHzpc22qdiPIjP4XTas0XQqU9oQKkd0=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.1-linux-arm64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.3-linux-arm64.tgz"
         },
-        "version": "0.177.1"
+        "version": "0.177.3"
     },
     "create-tauri-app": {
         "cargoLock": {
@@ -336,11 +336,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-8ompSAXU4jPGT/X6o749wvNlJYG/c/D5Bhguw6dEm6M=",
+            "sha256": "sha256-15KrYv/USjcv3l0fY8OLP5fcvUksJX4MTsQP37KIz2o=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.20.2.tgz"
+            "url": "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.21.1.tgz"
         },
-        "version": "0.20.2"
+        "version": "0.21.1"
     },
     "garble": {
         "cargoLock": null,
@@ -528,11 +528,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-NfjcybmzPN3jQR+izoBoqZFCF6NEWl+7M9gl5o5POqQ=",
+            "sha256": "sha256-qLbw4FqjDYagEVH66hpVcbiUeD+0wq78GBAFoRnyp/Q=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.9.1.tgz"
+            "url": "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.10.0.tgz"
         },
-        "version": "1.9.1"
+        "version": "1.10.0"
     },
     "pi-agent-bin-amd64-darwin": {
         "cargoLock": null,
@@ -543,11 +543,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-TdK0IRVygGt4bAtVbLekPv/WKwB9cjU5TfGvzDNcyR8=",
+            "sha256": "sha256-7wAhK7Y0f4HJwKsf3k0HupWP+yYHjgfmxiAqsZB/5OY=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.1/pi-darwin-x64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.10.0/pi-darwin-x64.tar.gz"
         },
-        "version": "v1.9.1"
+        "version": "v1.10.0"
     },
     "pi-agent-bin-amd64-linux": {
         "cargoLock": null,
@@ -558,11 +558,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-FOyJigH20LerWnzk+Rcno09kOtQGG/HaM73zuaCyQqA=",
+            "sha256": "sha256-nTq2PIj5l0t0UmsgZZL1Cy725YWKUBbRdKAjSyimvYI=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.1/pi-linux-x64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.10.0/pi-linux-x64.tar.gz"
         },
-        "version": "v1.9.1"
+        "version": "v1.10.0"
     },
     "pi-agent-bin-arm64-darwin": {
         "cargoLock": null,
@@ -573,11 +573,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-WDud+wxnbpc3lh2ZLOWxa/Nk02ULejE/ygI9fPBSkzk=",
+            "sha256": "sha256-9ismfD9aR7XPLFYPiDtZn1ML4XKeWjO030dp6bMrH48=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.1/pi-darwin-arm64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.10.0/pi-darwin-arm64.tar.gz"
         },
-        "version": "v1.9.1"
+        "version": "v1.10.0"
     },
     "pi-agent-bin-arm64-linux": {
         "cargoLock": null,
@@ -588,11 +588,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-t0ai8rLwux1sYhmuNwwjuRFwszZSQj1vE4/OcD8A8iU=",
+            "sha256": "sha256-ikgbOhZ/hEKBPiJjsfYCWplICsObHQL4QbRieosqqro=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.1/pi-linux-arm64.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.10.0/pi-linux-arm64.tar.gz"
         },
-        "version": "v1.9.1"
+        "version": "v1.10.0"
     },
     "pi-agent-git": {
         "cargoLock": null,
@@ -603,11 +603,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-ClGP/aKbEVeISmD+Vz1hTopzpSdJp8nh6praEWaENfY=",
+            "sha256": "sha256-cvcNjpz6Qwp6smdhZV5uJA+3BudkGvg3fEgeIWaxphI=",
             "type": "url",
-            "url": "https://github.com/earendil-works/pi/releases/download/v1.9.1/pi-1.9.1-source.tar.gz"
+            "url": "https://github.com/earendil-works/pi/releases/download/v1.10.0/pi-1.10.0-source.tar.gz"
         },
-        "version": "1.9.1"
+        "version": "1.10.0"
     },
     "vagrant-vmware-utility": {
         "cargoLock": null,
