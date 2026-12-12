@@ -7,12 +7,12 @@ let
     openjfx_jdk = openjfx23;
   });
   ibDerivation = stdenv.mkDerivation rec {
-  version = "10.53.1d";
+  version = "10.53.1e";
   pname = "ib-tws-native";
 
   src = fetchurl {
     url = "https://download2.interactivebrokers.com/installers/tws/latest-standalone/tws-latest-standalone-linux-x64.sh";
-    sha256 = "0db6jm1qih1nkr0m2dhz8b988bkg8hcgwh6gshh3bl3rgli9n4r9";
+    sha256 = "0nvry1zv0xx53ficf2naly9xi04rvfxkh67vaz0x5xcx37akjvwk";
     executable = true;
   };
 
