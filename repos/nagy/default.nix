@@ -15,8 +15,6 @@
   # Legacy NIX_PATH lookup: `-I local-module=...` sets this argument.
   localModule ?
     if builtins.elem "local-module" (map (x: x.prefix) builtins.nixPath) then <local-module> else null,
-  # Flake inputs for modules that would otherwise call builtins.getFlake.
-  flakes ? { },
 }:
 
 let
@@ -50,7 +48,6 @@ packages
       nur
       dot
       localModule
-      flakes
       ;
   };
 
@@ -96,12 +93,12 @@ packages
   emacsPackages = emacsPackagesForScope pkgs.emacs.pkgs pkgs.emacs.pkgs;
 
   systemBuilder = import <nixpkgs/nixos/lib/eval-config.nix> {
-    specialArgs = { inherit nur flakes; };
+    specialArgs = { inherit nur; };
     modules = [ <nixos-config> ];
   };
 
   systemBuilderLiveCD = import <nixpkgs/nixos/lib/eval-config.nix> {
-    specialArgs = { inherit nur flakes; };
+    specialArgs = { inherit nur; };
     modules = [
       (
         { modulesPath, ... }:

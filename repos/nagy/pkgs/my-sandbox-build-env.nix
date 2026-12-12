@@ -5,8 +5,6 @@
   # nur.repos.rycee.firefox-addons.
   nur,
   localModule ? null,
-  # Extra flake inputs for a `localModule`.
-  flakes ? { },
 }:
 
 let
@@ -14,7 +12,7 @@ let
 in
 self.lib.mkBuildEnv {
   name = "my-sandbox-build-env";
-  specialArgs = { inherit nur flakes; };
+  specialArgs = { inherit nur; };
   # The same system configuration that flake.nixosConfigurations names.
   module = {
     imports = [

@@ -8,8 +8,6 @@
   dot,
   # Optional extra NixOS module, for example a host-specific one.
   localModule ? null,
-  # Extra flake inputs for a `localModule`.
-  flakes ? { },
 }:
 
 let
@@ -19,7 +17,7 @@ self.lib.mkBuildEnv {
   # Names the build env, its env.sh and the store path wrapping both.
   name = "my-build-env";
   # Module arguments the imported modules expect.
-  specialArgs = { inherit nur flakes; };
+  specialArgs = { inherit nur; };
   # Same system configuration that flake.nixosConfigurations.my-build-env
   # builds, so the environment cannot drift from it.
   module = {
