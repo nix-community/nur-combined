@@ -4,6 +4,7 @@
   vulkan-loader,
   libxkbcommon,
   callPackage,
+  kdePackages,
   makeWrapper,
   fontconfig,
   stdenvNoCC,
@@ -37,6 +38,7 @@ in
     ];
 
     buildInputs = [
+      kdePackages.kwindowsystem
       vulkan-loader
       libxkbcommon
       fontconfig
