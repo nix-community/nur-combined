@@ -15,22 +15,22 @@ stdenvNoCC.mkDerivation (
       assets = {
         x86_64-linux = {
           asset = "ksud-x86_64-unknown-linux-musl";
-          hash = "sha256-KbUPlGo8xAsErvPdWHra0if+D3Dt+cVrAshEefCw6VQ=";
+          hash = "sha256-qcT//hdQ4T5/NU+mj1m3DKbGPD4sUHpuM1+lZYp3Wyg=";
         };
         aarch64-linux = {
           asset = "ksud-aarch64-unknown-linux-musl";
-          hash = "sha256-LqR/rQDV2d5MSv/Z5zPvG6UKn5fBD+ULdnog+hA9WBo=";
+          hash = "sha256-+DFbbyzHxp8ZmO6nYEvSp54S1aB6rYvsBO4dglgjo2Y=";
         };
         aarch64-darwin = {
           asset = "ksud-aarch64-apple-darwin";
-          hash = "sha256-bMrc96kD99vOrgU9F5NyLhiuQBq/3Tm5a/lmFlijxO0=";
+          hash = "sha256-Dg25q8r0lRcj8S35tDZloAqgUIu5tQJCUy3yww5OTcw=";
         };
       };
     };
   in
   {
     pname = "ksud";
-    version = "3.3.1";
+    version = "3.3.2";
 
     inherit (release) src passthru;
 
