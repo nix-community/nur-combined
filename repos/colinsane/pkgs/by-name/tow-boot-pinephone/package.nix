@@ -7,11 +7,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "tow-boot-pinephone";
-  version = "2021.10-004";
+  version = "2023.07-007";
 
   src = fetchurl {
     url = "https://github.com/Tow-Boot/Tow-Boot/releases/download/release-${finalAttrs.version}/pine64-pinephoneA64-${finalAttrs.version}.tar.xz";
-    sha256 = "sha256-UZSzzzTp8PQ/wuLUA3RJyTa/vbQ0HdhfagJ8574leoA=";
+    sha256 = "sha256-Pv6LJiIpJ3eRVVg9vkPGpoBq08AWQ4gJi/ygGxElgeE=";
   };
 
   unpackPhase = ''

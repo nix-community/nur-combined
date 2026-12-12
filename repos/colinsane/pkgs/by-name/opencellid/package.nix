@@ -13,14 +13,14 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "opencellid";
-  version = "0-unstable-2026-11-29";
+  version = "0-unstable-2026-12-10";
 
   src = fetchFromGitea {
     domain = "git.uninsane.org";
     owner = "colin";
     repo = "opencellid-mirror";
-    rev = "48065ef8e836e56ae64b9c61c650ae56198b7b5d";
-    hash = "sha256-QUpgsreEbusug7saPLQ5fCunPYo22znpTYckR22+1Uo=";
+    rev = "b100377467128d5302bf925ec512440e1476e86a";
+    hash = "sha256-qPClXyM7aWaXczbjOJNw9eeDjGeTynVLtDbF9+kV1rk=";
   };
 
   dontBuild = true;

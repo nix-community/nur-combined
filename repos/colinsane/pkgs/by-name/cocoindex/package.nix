@@ -11,11 +11,11 @@
 
 python3.pkgs.buildPythonPackage rec {
   pname = "cocoindex";
-  version = "1.3.1";
+  version = "1.4.0";
 
   src = fetchPypi {
     inherit pname version;
-    sha256 = "sha256-lbPqYk1uczKbnGFJv7nROFjWjIDBLpDiW5eZ9EYX1eE=";
+    sha256 = "sha256-nsoP1NtPmZ9Zr50r2LYc6NOpg3uyMauNDS8lOEdeS5E=";
   };
 
   pyproject = true;
@@ -25,7 +25,7 @@ python3.pkgs.buildPythonPackage rec {
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit src;
     name = "${pname}-${version}";
-    hash = "sha256-Pvh/rDa9w+0+Aq+KCDseYj7FwaefLr6owX/Ry5lYe+A=";
+    hash = "sha256-tscETZE0J1iA7nkB8Y1yMZd0ekejaG1cJn5vzQoMBDA=";
   };
 
   nativeBuildInputs = with rustPlatform; [

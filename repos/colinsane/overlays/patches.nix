@@ -531,6 +531,26 @@ super.lib.composeManyExtensions [
           dontUsePytestCheck = true;
         });
 
+        # 2026-12-10: still required
+        pyln-proto = pysuper.pyln-proto.override {
+          # XXX(2026-12-10): pyln-proto 26.06.10 is incompatible with bitstring 5.0:
+          # both its library code and tests use the removed ConstBitStream API,
+          # so it fails at test collection (and at runtime for invoice/zbase32).
+          bitstring = pysuper.bitstring.overridePythonAttrs (prevAttrs: {
+            version = "4.3.1";
+            src = final.fetchFromGitHub {
+              owner = "scott-griffiths";
+              repo = "bitstring";
+              tag = "bitstring-4.3.1";
+              hash = "sha256-ZABAd42h+BqcpKTFV5PxcBN3F8FKV6Qw3rhP13eX57k=";
+            };
+            # v4 depends on bitarray; v5 swapped it for tibs.
+            passthru = (prevAttrs.passthru or { }) // {
+              dependencies = [ pysuper.bitarray ];
+            };
+          });
+        };
+
         # sphinx = pysuper.sphinx.overridePythonAttrs (prevAttrs: {
         #   # Parallel tests copy shared fixtures while imports create/rename .pyc
         #   # files inside them, racing with shutil.copytree.

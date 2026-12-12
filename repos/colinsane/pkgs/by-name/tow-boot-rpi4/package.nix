@@ -7,11 +7,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "tow-boot-rpi4";
-  version = "2021.10-004";
+  version = "2023.07-007";
 
   src = fetchurl {
     url = "https://github.com/Tow-Boot/Tow-Boot/releases/download/release-${finalAttrs.version}/raspberryPi-aarch64-${finalAttrs.version}.tar.xz";
-    sha256 = "sha256-dO8dFRF8BpJbmWYHAdeLEHZFwcaYcsqgUnA3gLYb2po=";
+    sha256 = "sha256-YdS15rkrQSXXqza6mG06mWi3AfpCKEdLGRMu1riDLtY=";
   };
 
   unpackPhase = ''

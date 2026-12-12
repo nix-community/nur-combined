@@ -1,19 +1,21 @@
 {
   fetchFromGitHub,
   lib,
+  libgit2,
   nix-update-script,
+  pkg-config,
   rustPlatform,
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "probe";
-  version = "0.6.0-rc327";
+  version = "0.6.0-rc347";
 
   src = fetchFromGitHub {
     owner = "probelabs";
     repo = "probe";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-dQMnmAR84O67YPAJEMimQC6ObnJFlLPfBmAJmz9tAtI=";
+    hash = "sha256-XIcDw23NFk5M3QLnkKh6yhz+NCF12O5o1g/TK5Jn4eA=";
   };
 
   # upstream does not ship a Cargo.lock, so we provide our own (generated with
@@ -29,6 +31,14 @@ rustPlatform.buildRustPackage (finalAttrs: {
   postPatch = ''
     cp ${./Cargo.lock} Cargo.lock
   '';
+
+  depsBuildBuild = [
+    pkg-config
+  ];
+
+  nativeBuildInputs = [
+    libgit2
+  ];
 
   # upstream distributes only the `probe` binary;
   # `debug-tree-sitter` and `position-analyzer` are dev utilities.
@@ -47,7 +57,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   passthru.updateScript = nix-update-script {
     extraArgs = [
       "--version=unstable"
-      "--src-only"
+      "--generate-lockfile"
     ];
   };
 
@@ -57,5 +67,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     license = lib.licenses.asl20;
     mainProgram = "probe";
     maintainers = with lib.maintainers; [ colinsane ];
+    platforms = lib.platforms.linux;
   };
 })

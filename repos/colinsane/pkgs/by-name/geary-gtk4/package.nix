@@ -50,14 +50,14 @@ stdenv.mkDerivation {
   pname = "geary-gtk4";
 
   # use `git log --format=fuller` to see commit date
-  version = "46.0-unstable-2026-03-07";
+  version = "46.0-unstable-2026-12-08";
   src = fetchFromGitLab {
     domain = "gitlab.gnome.org";
     owner = "onny";
     repo = "geary";
     # rev = "onny/gtk4-port";
-    rev = "c0887334cf45612ba41f758f2eb2494e065c8b61";
-    hash = "sha256-41OEU8u6jkORutTFGEK33agwWEzNjTWaDDTIr7pu93s=";
+    rev = "ce5356035f786cf9e6716822b54f7dc4cf32811d";
+    hash = "sha256-O9RAiHeYLgaVcuY7HFPxfdWSN0oTTdnKzzLxIN7V3c0=";
   };
 
   # build fails:

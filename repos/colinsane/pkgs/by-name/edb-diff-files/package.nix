@@ -6,17 +6,17 @@
 }:
 mkPiExtension (finalAttrs: {
   pname = "edb-diff-files";
-  version = "0.21.5";
+  version = "0.21.6";
 
   src = fetchFromGitHub {
     owner = "agnishcc";
     repo = "pi-extention-monorepo";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Z4vIJJ4MYMuKVm75fn4Bn5CCuWbpN8m6EmGvjFQzqec=";
+    hash = "sha256-b5XUpL34vXNXrymzFq9X148LKaqa2ggxl5qI8j6niLs=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-JY8NvF2UxWX+0QmKz94ZxoKeA/TnWHxIoVoK83ln9+4=";
+  npmDepsHash = "sha256-ZRtUFSjWgNl8LbEmWtDtMOKthRJ4XNLqtVKCr8dTOG0=";
 
   # build/install only the toplevel package we're interested in, not `*`
   postPatch = ''

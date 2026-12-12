@@ -7,13 +7,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "fastcluster";
-  version = "1.2.6";
+  version = "1.3.0";
 
   src = fetchFromGitHub {
     owner = "fastcluster";
     repo = "fastcluster";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-8FDipkAcOAI5zAC7JaJExe6HO1xHg+eXAL7IUIVrA3k=";
+    hash = "sha256-YyViYLGcelowgB2mTcrHlDfrhHx5a61jKWZTGTlh4CY=";
   };
 
   nativeBuildInputs = [

@@ -702,6 +702,20 @@ prev.lib.composeManyExtensions [
 
       pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
         (pyself: pysuper: {
+          # 2026-12-11: still required
+          litellm = pysuper.litellm.overridePythonAttrs (prevAttrs: {
+            # aws-lc-sys is pulled in by the SQLx proc macros, so it's built for the build platform.
+            # its build script still probes pkg-config for the *target* AWS-LC, then emits a
+            # `-lcrypto-awslc` + `-L` for a library the build linker can't use:
+            # "skipping incompatible .../aws-lc-aarch64-unknown-linux-gnu-5.14.0/lib/libcrypto-awslc.so".
+            # make the build-platform AWS-LC (and its bintools wrapper, which registers the `_FOR_BUILD`
+            # env hooks) visible to build-platform links.
+            depsBuildBuild = (prevAttrs.depsBuildBuild or [ ]) ++ [
+              pkgsBuildBuild.stdenv.cc
+              pkgsBuildBuild.aws-lc
+            ];
+          });
+
           # 2026-11-29: still required
           shapely = pysuper.shapely.overridePythonAttrs (prevAttrs: {
             # Meson cannot import target NumPy with the build Python; use its known version
