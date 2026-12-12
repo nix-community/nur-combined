@@ -33,14 +33,14 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "runpod";
-  version = "2.4.1";
+  version = "2.5.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "runpod";
     repo = "runpod-python";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Tr8UNg5q2lpO8EkztouAYkY2a+9Faah+K7aFkGGVTLc=";
+    hash = "sha256-0fiwjSv3x+4AtL8525gC/Q2dvygi3W+/0EeDLAUibT0=";
   };
   prePatch = ''
     cat requirements.txt | cut -d' ' -f1 > requirements2.txt

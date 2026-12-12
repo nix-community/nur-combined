@@ -20,12 +20,12 @@
 }:
 
 let
-  version = "0.3.142";
+  version = "0.3.145";
   src = fetchFromGitHub {
     owner = "router-for-me";
     repo = "EasyCLIProxyAPI";
     tag = "v${version}";
-    hash = "sha256-ClNHOgxa2BB0YAh1/A7YpyRkGSiwrO6s4mswZRYCOMI=";
+    hash = "sha256-748EJSiP1sm6Nm9NiixI5ht8+VXlOEwe51viI3p67n8=";
   };
 
   frontend = buildNpmPackage {
@@ -33,7 +33,7 @@ let
     inherit version src;
 
     nodejs = nodejs_24;
-    npmDepsHash = "sha256-kTayaPJ6Cs35FCALttHL++eFeSdKPY5q0kBKrIAn1dE=";
+    npmDepsHash = "sha256-WpIpGZwA3OuLI20/hmJ924cYD1g8GKqpw9U08dEqGcw=";
 
     postPatch = ''
       cp ${./package-lock.json} package-lock.json
@@ -67,7 +67,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoRoot = "src-tauri";
   buildAndTestSubdir = finalAttrs.cargoRoot;
-  cargoHash = "sha256-kOHOfoXore9oVHDUUSFlPWmpYIVBPeaQqkPb9QJAc0k=";
+  cargoHash = "sha256-FI01z7250CLQvzWEdcQ0EZ/dZBJKwpOaO7GuWbBaAE4=";
 
   patches = [
     ./core-data-dir.patch
