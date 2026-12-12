@@ -91,8 +91,7 @@ in
 
     environment.systemPackages = [
       llmAgentsPkgs.pi
-      # llmAgentsPkgs.omp
-      # llmAgentsPkgs.dsh # deepseek harness
+      # pkgs.pi-coding-agent
 
       # pkgs.llama-cpp # -vulkan
       # pkgs.aichat
@@ -110,13 +109,29 @@ in
       PI_HARNESS_STORMBREAKER_ENABLED = "0";
       # Never used
       PI_HARNESS_PLANMODE_ENABLED = "0";
+
+      # Cactus sends anonymous usage counts on every CLI start and API call.
+      CACTUS_TELEMETRY = "0";
     };
 
     # Custom tool `agent` CLI
     nagy.ai.agent = {
+      # Writable parts of $HOME. pi keeps its config, skills and session
+      # state in ~/.pi; ~/agent is the scratchpad.
+      binds = [
+        "~/.pi"
+        "~/agent"
+        "~/.cargo/"
+        "~/.cache/nix/"
+      ];
       envs = gitNonInteractiveEnv // {
+        EDITOR = "nvim";
         XDG_CACHE_HOME = "/home/user/agent/cache";
         CARGO_TARGET_DIR = "/tmp/cargo-target";
+        # Cargo and Go state belong in the writable scratchpad ($HOME itself is
+        # read-only inside the sandbox).
+        CARGO_HOME = "~/agent/cargo-home";
+        GOPATH = "~/agent/go";
       };
       inheritEnvs = [
         "PI_TELEMETRY"

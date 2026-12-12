@@ -275,6 +275,46 @@
       # `lib` is not a per-system output, so it lives outside perSystem.
       flake.lib = import ./lib/nixos.nix { inherit pkgs; };
 
+      # Modules are plain files, not directories with package.nix, so this
+      # uses the same discovery as default.nix instead of
+      # packagesFromDirectoryRecursive.
+      flake.nixosModules = lib.listToAttrs (
+        map (x: {
+          name = lib.removeSuffix ".nix" (baseNameOf x);
+          value = x;
+        }) (lib.filesystem.listFilesRecursive ./modules)
+      );
+
+      # System configurations.  Each file in ./configs is a function of the
+      # arguments a host needs, so the same file serves the flake and
+      # default.nix.  Discovery matches modules/ above.
+      flake.nixosConfigurations =
+        lib.mapAttrs
+          (
+            name: file:
+            nixpkgs.lib.nixosSystem {
+              inherit system;
+              specialArgs = {
+                inherit flakes;
+                nur = nurPkgs;
+              };
+              modules = [
+                (import file {
+                  inherit pkgs dot flakes;
+                  nur = nurPkgs;
+                })
+              ];
+            }
+          )
+          (
+            lib.listToAttrs (
+              map (x: {
+                name = lib.removeSuffix ".nix" (baseNameOf x);
+                value = x;
+              }) (lib.filesystem.listFilesRecursive ./configs)
+            )
+          );
+
       perSystem =
         { ... }:
         {
