@@ -48,11 +48,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "workbuddy-macos";
-  version = "5.11.3.43806934-ecace0f7";
+  version = "5.12.3.45538627-ecf7b820";
 
   src = fetchurl {
     url = "https://github.com/acgq/workbuddy-linux/releases/download/port-v${finalAttrs.version}-r3/workbuddy_${finalAttrs.version}-3_amd64.tar.gz";
-    hash = "sha256-JkfMtVOV4jQxJRHwfBNZPyLulmih6g1u8h+yPe3mJvc=";
+    hash = "sha256-4WljejVKOfnXAeV4DKc+S/cbbAnQsyMMpTNS9kJNPMk=";
   };
 
   nativeBuildInputs = [

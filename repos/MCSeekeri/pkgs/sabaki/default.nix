@@ -11,16 +11,16 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "sabaki";
-  version = "0.60.2";
+  version = "0.60.3";
 
   src = fetchFromGitHub {
     owner = "SabakiHQ";
     repo = "Sabaki";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-DoP5KZiaf+HYwbmg/im5UawkVwPg1rTVrX3ox5GZc9s=";
+    hash = "sha256-/wcz1Az+28QIHcRQrMBBZLN3o2JYq4FOd9EC8IbBk5w=";
   };
 
-  npmDepsHash = "sha256-KalPH3nGccAnLMGm+mNEmQEt/ucszbYdBoE0VWJqlEk=";
+  npmDepsHash = "sha256-Ja3IIEmgaI/K7MPwbASE2/ms+qS678SyyRIzn7U29B8=";
   ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
 
   nativeBuildInputs = [

@@ -7,10 +7,10 @@
 
 let
   pname = "follow";
-  version = "1.18.0";
+  version = "1.19.0";
   src = fetchurl {
     url = "https://github.com/RSSNext/Folo/releases/download/desktop/v${version}/Folo-${version}-linux-x64.AppImage";
-    hash = "sha256-D1/k2u6ZxTjguXWDWegoMxKg5aUQyPcAEIKZ1/aDLlE=";
+    hash = "sha256-3V7RlCrxfKF4BEpeC68TCkjd+OJ2EdVIf60jd0P61PI=";
   };
   appimageContents = appimageTools.extractType2 { inherit pname version src; };
 in

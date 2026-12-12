@@ -28,9 +28,9 @@ let
     url = "https://github.com/Voxelum/x-minecraft-launcher/releases/download/v${version}/app-${version}-${asarSuffix}.asar";
     hash =
       if stdenv.hostPlatform.isDarwin then
-        "sha256-96rSIbqB3jpoz1QPON61nZcxeE0AOBVzQIanAk/9F2w="
+        "sha256-2c61P/v+LUODO54Fr9AkJ4OvoOiSMYPDK21QM8nsI3k="
       else
-        "sha256-3/fqA3hjb82VI65x/D4qCrBDl55x6FWhMJaE48ZFzGo=";
+        "sha256-m4WiNmsJheFug1zmG+Saa6nfuVOkw3xiOdY746+QK2M=";
     # 这个逻辑迟早得大改
     # 等 Nix 终于支持 Windows 的时候再说……
   };
@@ -39,7 +39,7 @@ let
     srcArgs
     // {
       sparseCheckout = [ "xmcl-electron-app/icons" ];
-      hash = "sha256-idOgv23UeABiugyAcR76fRwmzASNB9xgPGelqBUaQOY=";
+      hash = "sha256-LoKyJCA1vtoCeITxSZJiWpNVzXQIWNBeeJZHv7H+qZ8=";
     }
   );
 

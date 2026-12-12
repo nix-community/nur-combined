@@ -18,14 +18,16 @@
     let
       systems = nixpkgs.lib.systems.flakeExposed;
       forAllSystems = nixpkgs.lib.genAttrs systems;
-      treefmtEval = forAllSystems (
-        system: treefmt-nix.lib.evalModule (import nixpkgs { inherit system; }) ./treefmt.nix
-      );
+      pkgsFor =
+        system:
+        import nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
+        };
+      treefmtEval = forAllSystems (system: treefmt-nix.lib.evalModule (pkgsFor system) ./treefmt.nix);
     in
     {
-      legacyPackages = forAllSystems (
-        system: import ./default.nix { pkgs = import nixpkgs { inherit system; }; }
-      );
+      legacyPackages = forAllSystems (system: import ./default.nix { pkgs = pkgsFor system; });
       packages = forAllSystems (
         system: nixpkgs.lib.filterAttrs (_: v: nixpkgs.lib.isDerivation v) self.legacyPackages.${system}
       );
@@ -33,9 +35,47 @@
       checks = forAllSystems (system: {
         formatting = treefmtEval.${system}.config.build.check self;
       });
+      devShells = forAllSystems (
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
+        {
+          default = pkgs.mkShell {
+            packages = with pkgs; [
+              nix-fast-build
+              nix-eval-jobs
+              nixfmt
+              statix
+              deadnix
+              treefmtEval.${system}.config.build.wrapper
+            ];
+          };
+        }
+      );
+      apps = forAllSystems (
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
+        {
+          check = {
+            type = "app";
+            program = nixpkgs.lib.getExe (
+              pkgs.writeShellApplication {
+                name = "check";
+                runtimeInputs = with pkgs; [
+                  nix-fast-build
+                  nix-eval-jobs
+                ];
+                text = ''
+                  exec nix-fast-build --skip-cached --no-link "$@"
+                '';
+              }
+            );
+          };
+        }
+      );
       nixosModules = import ./nixos-modules;
-      # homeModules = import ./home-modules;
-      # darwinModules = import ./darwin-modules;
-      # flakeModules = import ./flake-modules;
     };
 }

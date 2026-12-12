@@ -18,13 +18,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "savedesktop";
-  version = "4.1";
+  version = "4.2";
 
   src = fetchFromGitHub {
     owner = "vikdevelop";
     repo = "SaveDesktop";
     tag = finalAttrs.version;
-    hash = "sha256-t8nq4VmV1fC72uqNp+yYV5ekLKzf51CwmjWiq6tsZwM=";
+    hash = "sha256-U+DHST2DWkhruBbWNMyF6QPQ4hMe9sfoOsQorT13l+I=";
   };
 
   nativeBuildInputs = [

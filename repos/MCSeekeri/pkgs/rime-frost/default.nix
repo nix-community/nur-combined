@@ -6,13 +6,13 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "rime-frost";
-  version = "nightly-unstable-2026-12-04";
+  version = "nightly-unstable-2026-12-12";
 
   src = fetchFromGitHub {
     owner = "gaboolic";
     repo = "rime-frost";
-    rev = "76baf497f06ed246f93bc0ff5e3f85210c45c024";
-    hash = "sha256-zHz8Agp98X96ZKlWKuNCtJTUVJjIBtthDHBx93ejA60=";
+    rev = "c7111ce27b3fefe259fbe6587714d97fbfa3e101";
+    hash = "sha256-mxz3s/lK6nVGbjW3jOMFyqELvc5RvfmxMq8p/6tRvpo=";
   };
 
   installPhase = ''

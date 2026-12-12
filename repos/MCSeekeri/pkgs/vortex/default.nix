@@ -27,21 +27,21 @@
 
 let
   pname = "vortex";
-  version = "2.11.0";
-  vortexLinuxVersion = "2.11.0-2";
+  version = "2.12.0";
+  vortexLinuxVersion = "2.12.0-1";
 
   src = fetchFromGitHub {
     owner = "Nexus-Mods";
     repo = "Vortex";
     tag = "v${version}";
-    hash = "sha256-5voRkJEIJr8WguThCmpO3rPHcMkr7Biq3nl7KBodrAM=";
+    hash = "sha256-YXKUGrLaj1UT7phgLFTVynNih+J5LmZUu9PHwpuW6qE=";
   };
 
   vortexLinux = fetchFromGitHub {
     owner = "Arkazzae";
     repo = "VortexLinux";
     tag = "v${vortexLinuxVersion}";
-    hash = "sha256-qEHDgYIJWZ91NPnTIkFmvESBuimP7nfPQHPxHdE7Xo0=";
+    hash = "sha256-8MDa8rfZqj0+Q29WRVJRLdP42+M7vpP+DfSrz9Bp8ls=";
   };
 
   patchWorkspace = ''
@@ -60,7 +60,7 @@ let
       pnpm fetch --frozen-lockfile --ignore-scripts || true
     '';
     nativeBuildInputs = [ yq-go ];
-    hash = "sha256-X1Yq2KmYJqy0ky280Sj3zPMqrI2FfVFFK3b++Lom8/E=";
+    hash = "sha256-ls6uL5coUSYMW39/Roi2siQs2R+UfwjiP9A41kdvKiw=";
   };
 
   duckdbVersion = "1.5.1";

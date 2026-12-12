@@ -8,30 +8,30 @@
 let
   parallelGs = fetchgit {
     url = "https://github.com/Arntzen-Software/parallel-gs";
-    rev = "cc6184af7e0c03da603045ca371ffa5dae9b0655";
+    rev = "e687f142dfdbe5ce43539528a45496023f74fa2d";
     fetchSubmodules = false;
-    hash = "sha256-HnLfsULrcyhptio1bt6q5jEWzc8AWTbuakrlyxrbfYU=";
+    hash = "sha256-nuRCii9mEFmC7PXUu67LGbvIP9YZDgKjEvYOhqHpGBM=";
   };
 
   granite = fetchgit {
     url = "https://github.com/Themaister/Granite";
-    rev = "16e7395f6a4858c1783dbf6f521f90b9d5f82ac5";
+    rev = "3bd953fbc67a40198d5616b846f718d67a90c1a1";
     fetchSubmodules = false;
-    hash = "sha256-chMYcXPqCAlmJ47QrpbcPN/XTMRt/0/BX/s7hH+wjQs=";
+    hash = "sha256-T1bEpxQVB6h9GwJMo4+hINqF45llnOEdFmza5VlT12I=";
   };
 
   volk = fetchgit {
     url = "https://github.com/zeux/volk";
-    rev = "47cddf7ed97b94118a08aacb548a411188e016cc";
+    rev = "74227e5643a11e91c2c804c1fb06bbd3ce8b7ebe";
     fetchSubmodules = false;
-    hash = "sha256-46z0o6AnID2RGZn0jJTmEwZW/S0kP5TFb2bR5PfqEuw=";
+    hash = "sha256-tWOw11QyxRaFzSixGMVTrrnibwFf86caFBy93RMFstU=";
   };
 
   vulkanHeaders = fetchgit {
     url = "https://github.com/KhronosGroup/Vulkan-Headers";
-    rev = "11d6898377797e07dbd543aaaa367e4465074597";
+    rev = "27673755cc88467e5d201001df7152475275a97f";
     fetchSubmodules = false;
-    hash = "sha256-SrfDWSp7DmGHT+fM09gry9L4x6BDWxoUi3Qtbi1qg2I=";
+    hash = "sha256-BZpQc54/S0fggVLk0MkmitzpgbYHWSCOZ3OHDOPB6JE=";
   };
 in
 pcsx2.overrideAttrs (old: {

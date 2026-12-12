@@ -30,7 +30,7 @@ let
     ;
 
   src = fetchFromGitHub (
-    srcArgs // { hash = "sha256-+QxhRmkwc4lB2zhCQMVKp6LiKkvKehGExwll27T1z8o="; }
+    srcArgs // { hash = "sha256-3FLQoKZlZatn3sdn2leSRYbZOUSQH1fUHZCf+p+mr6Q="; }
   );
 
   pnpmDeps = fetchPnpmDeps {
@@ -41,7 +41,7 @@ let
       if stdenv.hostPlatform.isDarwin then
         "sha256-rn2rR6SQd0HUf+ElVl1UbQR9OBGdw405gg1dseGMZFU="
       else
-        "sha256-gXmlHS8L4wRYLUolC0YilTSOwiryn6JhS4Ys39KEFLE=";
+        "sha256-Y0Cx+PiX3At8cOab5sYQfo2k2m9YrpnSGKfr8M9yTuw=";
   };
 
   patches = [
