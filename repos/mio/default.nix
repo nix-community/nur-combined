@@ -194,6 +194,7 @@ else
       claude-desktop = null;
       claude-desktop-fhs = null;
       zen-browser-bin = null;
+      twindesk = null;
     };
     names_patched = builtins.filter (name: pkgs.lib.hasSuffix "_patched" name) (
       builtins.attrNames base
