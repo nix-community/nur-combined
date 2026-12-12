@@ -1,9 +1,13 @@
-diff --git a/CMakeLists.txt b/CMakeLists.txt
-index f1c6550..bbd2e21 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -160,4 +159,0 @@ endif()
+@@ -157,10 +157,6 @@
+                     "configure again.")
+ endif()
+
 -if(NOT WIN32 AND NOT APPLE)
 -    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static -static-libgcc -static-libstdc++")
 -endif()
 -
+ add_subdirectory(core/relinker)
+
+ if(BUILD_TESTING)
