@@ -46,11 +46,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "eddocu";
-  version = "1.3.20";
+  version = "1.3.32";
 
   src = fetchurl {
     url = "https://eddocu.com/download/files/eddocu_${finalAttrs.version}_amd64.deb";
-    hash = "sha256-HXnFMFxq/2R3viGexmENLVSWK/Jgp1TAR5VAfczE4sw=";
+    hash = "sha256-YlB/vnKfZo3dOjM+CZMBWlF3eSXtiZF3N5gTBH8NZFI=";
   };
 
   nativeBuildInputs = [
