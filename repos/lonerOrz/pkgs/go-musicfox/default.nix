@@ -10,18 +10,18 @@
 
 buildGoModule (finalAttrs: {
   pname = "go-musicfox";
-  version = "5.3.1";
+  version = "5.3.2";
 
   src = fetchFromGitHub {
     owner = "go-musicfox";
     repo = "go-musicfox";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-nf0vcMzzHyr+S1r+Ed/DEHHV4ZY4krisk7roLe73QRc=";
+    hash = "sha256-84LsnQd9SSXCV9dHJYJ8KutLJLmVi/a2/BkObNDexnw=";
   };
 
   deleteVendor = true;
 
-  vendorHash = "sha256-7tZxWWuDs4XaYLjvI+HH+ZAMXrswW9vUNlRzIURX4yU=";
+  vendorHash = "sha256-2rXjhMROXX3HqOvrCZqzSBj+tvBs5Wg+ZLijhoTmloc=";
 
   subPackages = [ "cmd" ];
 

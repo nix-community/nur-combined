@@ -25,16 +25,16 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "phonto";
-  version = "0.5.0";
+  version = "0.6.0";
 
   src = fetchFromGitHub {
     owner = "museslabs";
     repo = "phonto";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-KyOIph3rz3de3L0ioBOL6sIw6b7PS8wRU34dVWCpTVo=";
+    hash = "sha256-+ZVvPaJvduySyZO2y0A52JrO7m/WsQHUgxhBSAkfUnA=";
   };
 
-  cargoHash = "sha256-LstZPpuzw7KyY8lPfAFgAwSmWika23lnFNIGmIkTDVM=";
+  cargoHash = "sha256-RfMssq+rvDvCYLoyjgyMDNlwXxrdmjgD/Jff+UGXo/s=";
 
   nativeBuildInputs = [
     pkg-config
@@ -55,6 +55,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ];
 
   dontWrapGApps = !stdenv.hostPlatform.isLinux;
+
+  # Need a Metal device, which Nix builds lack.
+  checkFlags = lib.optionals stdenv.hostPlatform.isDarwin [
+    "--skip"
+    "backend::macos::procedural::tests"
+  ];
 
   meta = {
     description = "GPU-accelerated video wallpaper program for wayland compositors and macos";
