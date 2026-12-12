@@ -105,11 +105,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-51K7I5eHx3LG3IlqM95ndhjHRQCuCx2v5rYzw9Yo0lw=",
+            "sha256": "sha256-IwLN6BFPzPVkx0gH7i+57fP3I/6VQB8u6KcXjBeYmBs=",
             "type": "url",
-            "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.22210_arm64.deb"
+            "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.32027_arm64.deb"
         },
-        "version": "26.1209.22210"
+        "version": "26.1209.32027"
     },
     "chatgpt-x86_64": {
         "cargoLock": null,
@@ -120,11 +120,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-gO0/HKTMTz58x9jEe8Ps+DS84uZqfa4VZxAVNjHCh7o=",
+            "sha256": "sha256-g11ucJ+moXHLZvdMSyBMCAUFOdydc5Y/MM2eHLT3U2E=",
             "type": "url",
-            "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.22210_amd64.deb"
+            "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.32027_amd64.deb"
         },
-        "version": "26.1209.22210"
+        "version": "26.1209.32027"
     },
     "classin-aarch64": {
         "cargoLock": null,
@@ -207,7 +207,7 @@
         "cargoLock": null,
         "date": null,
         "extract": {
-            "internal/gui/icon-256.png": "sha256-mqjBtXJEJfSS8lTFOtKvQS79K8McAQoQxxXawiGMpmM=/internal/gui/icon-256.png"
+            "internal/gui/icon-256.png": "sha256-CthryaubDlkeQ3obsBqYuLjPtsR2ZTDIxuu9KLwLlUo=/internal/gui/icon-256.png"
         },
         "name": "magpie",
         "passthru": null,
@@ -219,12 +219,12 @@
             "name": null,
             "owner": "yetone",
             "repo": "magpie",
-            "rev": "v0.1.6238",
-            "sha256": "sha256-mqjBtXJEJfSS8lTFOtKvQS79K8McAQoQxxXawiGMpmM=",
+            "rev": "v0.1.6343",
+            "sha256": "sha256-CthryaubDlkeQ3obsBqYuLjPtsR2ZTDIxuu9KLwLlUo=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v0.1.6238"
+        "version": "v0.1.6343"
     },
     "magpie-bin-aarch64": {
         "cargoLock": null,
@@ -235,11 +235,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-ZhyhsgbYeXOo0TAJG2EQO6Eqej2bHNVHil7Ls1v09JI=",
+            "sha256": "sha256-EIHYdn5Td+daVouJDk7I9gQi49zO6jKIfKM4PbHt4jw=",
             "type": "url",
-            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6238/magpie-linux-arm64"
+            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6343/magpie-linux-arm64"
         },
-        "version": "0.1.6238"
+        "version": "0.1.6343"
     },
     "magpie-bin-x86_64": {
         "cargoLock": null,
@@ -250,11 +250,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-5HeDqrIhZq07un0DpufREvtm27SlhlpdRP+g9Vgq2c0=",
+            "sha256": "sha256-0kQ51Srg+xoUmTnXM+1K5hark32+6sFdL2fM8Cj3cJk=",
             "type": "url",
-            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6238/magpie-linux-amd64"
+            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6343/magpie-linux-amd64"
         },
-        "version": "0.1.6238"
+        "version": "0.1.6343"
     },
     "pi": {
         "cargoLock": null,
@@ -349,7 +349,7 @@
     },
     "qq-wayland-fix": {
         "cargoLock": null,
-        "date": "2026-12-11",
+        "date": "2026-12-12",
         "extract": null,
         "name": "qq-wayland-fix",
         "passthru": null,
@@ -361,12 +361,12 @@
             "name": null,
             "owner": "SHORiN-KiWATA",
             "repo": "linuxqq-wayland-fix",
-            "rev": "f277c360e93398f10b910b5951e9ae740a1fb2d6",
-            "sha256": "sha256-Gb7sjJlJZek/i2uuEna4Mnu74h73DJGQt/E5iKNVgdk=",
+            "rev": "3892a9584ef6b6887a3c871c6df157a9c0d26774",
+            "sha256": "sha256-Chp14xHvMGmeCOuD9yjUpciODCm5+OgbYvqgANMDZxo=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "f277c360e93398f10b910b5951e9ae740a1fb2d6"
+        "version": "3892a9584ef6b6887a3c871c6df157a9c0d26774"
     },
     "qq-wayland-fix-bin-x86_64": {
         "cargoLock": null,
@@ -377,11 +377,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-E9sVg3Xl+oCOwMitavCsrrGB0zrJyU/CLFkpND7er6E=",
+            "sha256": "sha256-35V8oX8+LU/VGqmasT+AKH36ZoL8WhFqn6JGyP9NSDU=",
             "type": "url",
-            "url": "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.31/linuxqq-wayland-fix_0.2.31-1.debian12_amd64.deb"
+            "url": "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.33/linuxqq-wayland-fix_0.2.33-1.debian12_amd64.deb"
         },
-        "version": "0.2.31"
+        "version": "0.2.33"
     },
     "qq-x86_64": {
         "cargoLock": null,
