@@ -291,7 +291,6 @@
       {
         homepage = "https://ahrefs.com/seo-toolbar";
         description = "Save hours with a complete toolkit in one SEO extension. Insights for on-page, keyword research, and link analysis on any webpage.";
-        license = licenses.mpl20;
         mozPermissions = [
           "*://*/*"
           "identity"
@@ -1535,10 +1534,10 @@
     };
     "bramble" = buildMozillaXpiAddon {
       pname = "bramble";
-      version = "1.44.2";
+      version = "1.45.0";
       addonId = "firefox@bramble.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5355882/bramble-1.44.2.xpi";
-      sha256 = "678d4542b1b98483035642971f35d05360155b885f94736f54c366f34a35379c";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5389805/bramble-1.45.0.xpi";
+      sha256 = "d9c61f8dc6d415ef77f6677500671294158b1bd23e1e245e3fd29aa1fe82cc0a";
       meta = with lib;
       {
         homepage = "https://bramble.sh";
@@ -1799,10 +1798,10 @@
     };
     "cardpointers-x" = buildMozillaXpiAddon {
       pname = "cardpointers-x";
-      version = "8.1.7";
+      version = "8.1.8";
       addonId = "firefox@cardpointers.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5354578/cardpointers_x-8.1.7.xpi";
-      sha256 = "c9c0f3e4d1f081ea3dd820de4c795c88dc7e6f936d43a647e9ca3e5e02f9f9ce";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5386938/cardpointers_x-8.1.8.xpi";
+      sha256 = "f4d9ac883129f68e6afa4c96da8b5a8b9be06f0f99ac64ee0692708b9e7909f0";
       meta = with lib;
       {
         homepage = "https://cardpointers.com/";
@@ -3097,10 +3096,10 @@
     };
     "danish-language-pack" = buildMozillaXpiAddon {
       pname = "danish-language-pack";
-      version = "163.0.20261209.90320";
+      version = "163.0.20261211.90304";
       addonId = "langpack-da@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5375601/dansk_da_language_pack-163.0.20261209.90320.xpi";
-      sha256 = "cd644d445bf2cf43525dd47afdba3f2eff7d87175647ea173169632c320edba5";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5386622/dansk_da_language_pack-163.0.20261211.90304.xpi";
+      sha256 = "9e5a9652f04db2181ccc5c4ea1eaa5648151a71d9bc48d7dca257a2db0a3608f";
       meta = with lib;
       {
         description = "Firefox Language Pack for Dansk (da) – Danish";
@@ -3315,10 +3314,10 @@
     };
     "deutsch-de-language-pack" = buildMozillaXpiAddon {
       pname = "deutsch-de-language-pack";
-      version = "163.0.20261209.90320";
+      version = "163.0.20261211.90304";
       addonId = "langpack-de@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5375599/deutsch_de_language_pack-163.0.20261209.90320.xpi";
-      sha256 = "abbf35d3257ebb6cbb965cc6cbf094bb9d8e1255d0de46b0d3a028af925d842d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5386623/deutsch_de_language_pack-163.0.20261211.90304.xpi";
+      sha256 = "04532f64d216e315d85972d8660ef4bb0a1457aea1d46a63c29bebb2146adb15";
       meta = with lib;
       {
         description = "Firefox Language Pack for Deutsch (de) – German";
@@ -4640,10 +4639,10 @@
     };
     "foxyproxy-standard" = buildMozillaXpiAddon {
       pname = "foxyproxy-standard";
-      version = "9.9";
+      version = "9.10";
       addonId = "foxyproxy@eric.h.jung";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5198108/foxyproxy_standard-9.9.xpi";
-      sha256 = "ba069f14843f33b3a36e4149dd63e3d05cea5362d108d69a0743975180471302";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5384785/foxyproxy_standard-9.10.xpi";
+      sha256 = "be3822abe7f201dfe7243b4265a2fea13205f5b6b9d56e9b1cb2b2d4e463cb5c";
       meta = with lib;
       {
         homepage = "https://getfoxyproxy.org/";
@@ -4811,10 +4810,10 @@
     };
     "french-language-pack" = buildMozillaXpiAddon {
       pname = "french-language-pack";
-      version = "163.0.20261209.90320";
+      version = "163.0.20261211.90304";
       addonId = "langpack-fr@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5375461/francais_language_pack-163.0.20261209.90320.xpi";
-      sha256 = "a346bdeab95f578d77a55f54e85f3fa79a2bad0efd8b46212059e85b6e05e75d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5386606/francais_language_pack-163.0.20261211.90304.xpi";
+      sha256 = "8df7297889ac17129bd4d639237ba2864a217b909dc36f8cb2fc15dc9bd179de";
       meta = with lib;
       {
         description = "Firefox Language Pack for Français (fr) – French";
@@ -4848,10 +4847,10 @@
     };
     "gaidhlig-language-pack" = buildMozillaXpiAddon {
       pname = "gaidhlig-language-pack";
-      version = "163.0.20261209.90320";
+      version = "163.0.20261211.90304";
       addonId = "langpack-gd@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5375520/gaidhlig_language_pack-163.0.20261209.90320.xpi";
-      sha256 = "2f45494766d551c884819ad1c7d875d5c89ee7003b7b60dc61e5385aa626f23f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5386613/gaidhlig_language_pack-163.0.20261211.90304.xpi";
+      sha256 = "a4eece890fe65cde41dfd2d3b027f12a2be50c314d10efb24cd9aae793b4fc28";
       meta = with lib;
       {
         description = "Firefox Language Pack for Gàidhlig (gd) – Scottish Gaelic";
@@ -5238,10 +5237,10 @@
     };
     "grammarly" = buildMozillaXpiAddon {
       pname = "grammarly";
-      version = "8.939.0";
+      version = "8.941.0";
       addonId = "87677a2c52b84ad3a151a4a72f5bd3c4@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4892195/grammarly_1-8.939.0.zip";
-      sha256 = "017a2c075b5191063ef52130be44270daeba6560821b0745e5fec09cea0015ca";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5387167/grammarly_1-8.941.0.xpi";
+      sha256 = "ca2fae7a2f428147de2a18e2d1ab46eb302712f984384c8711313b34ffe009ca";
       meta = with lib;
       {
         homepage = "http://grammarly.com";
@@ -5261,6 +5260,7 @@
           "identity"
           "storage"
           "<all_urls>"
+          "*://docs.google.com/*"
           "*://*.atlassian.net/*"
           "*://mail.google.com/*"
           "*://*.mail.google.com/*"
@@ -5351,8 +5351,9 @@
           "*://*.outlook.live.com/*"
           "*://outlook.office.com/*"
           "*://*.outlook.office.com/*"
+          "*://outlook.cloud.microsoft/*"
+          "*://*.outlook.cloud.microsoft/*"
           "*://docs.google.com/document/*"
-          "*://docs.google.com/*"
           "https://*.overleaf.com/*"
           "*://officeapps.live.com/*"
           "*://*.officeapps.live.com/*"
@@ -5448,10 +5449,10 @@
     };
     "gumbo-twitch-companion" = buildMozillaXpiAddon {
       pname = "gumbo-twitch-companion";
-      version = "1.22.0";
+      version = "1.22.1";
       addonId = "{59a39734-1e66-452e-a7b8-cc79f72062f0}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5108927/gumbo_twitch_companion-1.22.0.xpi";
-      sha256 = "661e82282143ca92c6754215d8fd0bd10de5ed15906e9b4cba1b18675143221d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5388739/gumbo_twitch_companion-1.22.1.xpi";
+      sha256 = "2e772dc8a01bf309da874454d66f9f21718a26bcedbfaa64abb7e4dc14eb858e";
       meta = with lib;
       {
         homepage = "https://github.com/seldszar/gumbo";
@@ -6249,10 +6250,10 @@
     };
     "javascript-restrictor" = buildMozillaXpiAddon {
       pname = "javascript-restrictor";
-      version = "0.25.1";
+      version = "0.25.3";
       addonId = "jsr@javascriptrestrictor";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5347102/javascript_restrictor-0.25.1.xpi";
-      sha256 = "9d6e76b5c044f55274e21622fff917eabc9eafe2b947904aed03139f7c43958e";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5387891/javascript_restrictor-0.25.3.xpi";
+      sha256 = "0bd2bb6a419b1af65e9e0fa60e177f335c8ebfd1472d6b1c773e28c993eedb12";
       meta = with lib;
       {
         homepage = "https://jshelter.org";
@@ -8936,10 +8937,10 @@
     };
     "metamask" = buildMozillaXpiAddon {
       pname = "metamask";
-      version = "13.57.0.0";
+      version = "13.59.0.0";
       addonId = "webextension@metamask.io";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5293437/ether_metamask-13.57.0.0.xpi";
-      sha256 = "bb18856811371e8dab304ea8218a701bd50dfc5cab2d45e8c11992957fd8b89c";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5354184/ether_metamask-13.59.0.0.xpi";
+      sha256 = "faa20379505955b489fe7db929984545ea5de4c27391141c581bf77013339445";
       meta = with lib;
       {
         description = "The most secure wallet for crypto, NFTs, and DeFi, trusted by millions of users";
@@ -10576,10 +10577,10 @@
     };
     "print-friendly-pdf" = buildMozillaXpiAddon {
       pname = "print-friendly-pdf";
-      version = "7.12.0";
+      version = "7.13.0";
       addonId = "jid0-YQz0l1jthOIz179ehuitYAOdBEs@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5361860/print_friendly_pdf-7.12.0.xpi";
-      sha256 = "96b426eb04b574930e350df95bd97bddf184056d80b049f380ced4bfcc2ad56e";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5389963/print_friendly_pdf-7.13.0.xpi";
+      sha256 = "0e6476af0c2866dcfd75886be76de93b7703c7cc52cf8af48e51028d627519fa";
       meta = with lib;
       {
         homepage = "https://www.printfriendly.com/";
@@ -11277,10 +11278,10 @@
     };
     "proton-vpn" = buildMozillaXpiAddon {
       pname = "proton-vpn";
-      version = "1.3.14";
+      version = "1.3.16";
       addonId = "vpn@proton.ch";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5361228/proton_vpn_firefox_extension-1.3.14.xpi";
-      sha256 = "032e4400d1a522b404ca2777b41190b014d812768d9bed4efc298b228bb5376a";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5385345/proton_vpn_firefox_extension-1.3.16.xpi";
+      sha256 = "e8976352c879e4336446595233d3f4818a916765f2a75d49b65d2d6b4c127104";
       meta = with lib;
       {
         homepage = "https://protonvpn.com/";
@@ -11293,6 +11294,7 @@
           "privacy"
           "scripting"
           "storage"
+          "unlimitedStorage"
           "tabs"
           "webRequest"
           "activeTab"
@@ -13105,10 +13107,10 @@
     };
     "scots-language-pack" = buildMozillaXpiAddon {
       pname = "scots-language-pack";
-      version = "163.0.20261209.90320";
+      version = "163.0.20261211.90304";
       addonId = "langpack-sco@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5375438/scots_language_pack-163.0.20261209.90320.xpi";
-      sha256 = "9cb1bdfbf84e345e7782501f8a3851dd7c8b99cd9768f9314082d9f3a8d59650";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5386661/scots_language_pack-163.0.20261211.90304.xpi";
+      sha256 = "8bc3c151c2e54a1920cd8d2ffaa1bf62ef2de1eac0f075c7cb5a3b8da5b0216b";
       meta = with lib;
       {
         description = "Firefox Language Pack for Scots (sco)";
@@ -13612,10 +13614,10 @@
     };
     "simplifygmail" = buildMozillaXpiAddon {
       pname = "simplifygmail";
-      version = "3.6.3";
+      version = "3.6.5";
       addonId = "{a4c1064c-95dd-47a7-9b02-bb30213b7b29}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5384526/simplifygmail-3.6.3.xpi";
-      sha256 = "c46104d957ff82d8cdf1822dda8cb825c6d8523213b713480e71eaed839f7bba";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5389500/simplifygmail-3.6.5.xpi";
+      sha256 = "725fe30fe973cd92b836f8026160ebc8abaf93ceb15d3b21eed084ab007352f3";
       meta = with lib;
       {
         homepage = "https://simpl.fyi";
@@ -13636,10 +13638,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.47.0";
+      version = "1.47.1";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5383937/single_file-1.47.0.xpi";
-      sha256 = "42b746e3e79394baf2896bb9d0e2f277f574a041557eb5be05845cbfa6412d4b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5388880/single_file-1.47.1.xpi";
+      sha256 = "49c63b0774cacaec887df850a9a2fd261eb29e7f5d4947888a35c814d2e80b44";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -17415,10 +17417,10 @@
     };
     "xkit-rewritten" = buildMozillaXpiAddon {
       pname = "xkit-rewritten";
-      version = "1.4.1";
+      version = "1.4.2";
       addonId = "{6e710c58-36cc-49d6-b772-bfc3030fa56e}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5316339/xkit_rewritten-1.4.1.xpi";
-      sha256 = "dc33333e357a1997b6f9bb84a719e4da67a75e1d472e743034b10d715f0fe664";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5385864/xkit_rewritten-1.4.2.xpi";
+      sha256 = "cce4c17a991ebb33548fcf1048c39195b0ebff3db23161532d3d2c9d0839dfb6";
       meta = with lib;
       {
         homepage = "https://github.com/AprilSylph/XKit-Rewritten/wiki";
