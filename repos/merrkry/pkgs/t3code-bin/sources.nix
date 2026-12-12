@@ -28,10 +28,10 @@ let
 in
 {
   stable = mkSources {
-    version = "0.1.15";
+    version = "0.1.16";
     desktopFile = "T3-Code-x86_64.AppImage";
-    cliHash = "sha256-6oCRPN+2yCNhTKwRDchrMtx6n7M2nO2s6gKe8IQU56Q=";
-    desktopHash = "sha256-rgdPSRFqAxLxQnS77RQONukf0ftNP/aHlZcP6cJzM6k=";
+    cliHash = "sha256-8bp+86ZAEmz9/9Mo4t28PWNKolEYmInxCyJCpIHUE8o=";
+    desktopHash = "sha256-oqwwCLMzUkfsCX0+CdCMr0POcYf9QPRvkw8NTkMTyN4=";
   };
 
   nightly = mkSources {
