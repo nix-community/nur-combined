@@ -36,7 +36,7 @@ let
   src = fetchFromGitHub {
     owner = "GeorgeXie2333";
     repo = "usque-app";
-    rev = "f0358c5638929e7ad76565fcbdf3a38270498bda";
+    tag = "v${version}";
     hash = "sha256-n/2zinT7/sduwTzk7S+8Prmgkn3CsdB3Q25vjDZD24g=";
   };
   sidecars = rustPlatform.buildRustPackage {

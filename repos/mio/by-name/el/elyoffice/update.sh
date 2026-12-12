@@ -107,36 +107,4 @@ package.write_text(text, encoding="utf-8")
 print(f"update.sh: refreshed cargoLock.outputHashes for {url}@{rev[:7]}")
 PY
 
-# The MuPDF patch series is a vendored copy of upstream's patches/mupdf; a
-# release can add patches the worker's shim calls into.
-python3 - "$dir/patches" "$version" <<'PY'
-import json
-import sys
-import urllib.request
-from pathlib import Path
-
-dest = Path(sys.argv[1])
-version = sys.argv[2]
-url = f"https://api.github.com/repos/ELY-Open-Source/ElyOffice/contents/patches/mupdf?ref=v{version}"
-request = urllib.request.Request(
-    url, headers={"User-Agent": "nix-update", "Accept": "application/vnd.github+json"}
-)
-try:
-    entries = json.load(urllib.request.urlopen(request, timeout=120))
-except OSError as err:
-    print(f"update.sh: warning: cannot list {url}: {err}; MuPDF patches not refreshed", file=sys.stderr)
-    raise SystemExit(0)
-
-want = {entry["name"]: entry["download_url"] for entry in entries if entry["name"].endswith(".patch")}
-for name, download in sorted(want.items()):
-    body = urllib.request.urlopen(download, timeout=120).read()
-    path = dest / name
-    if not path.exists() or path.read_bytes() != body:
-        path.write_bytes(body)
-for stale in dest.glob("*.patch"):
-    if stale.name not in want:
-        stale.unlink()
-print(f"update.sh: synced {len(want)} MuPDF patches")
-PY
-
 nixfmt "$pkg"

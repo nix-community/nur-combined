@@ -19,18 +19,36 @@
   python3,
   makeDesktopItem,
   copyDesktopItems,
+  libx11,
+  libxext,
+  libxcursor,
+  libxi,
+  libxrandr,
+  libxfixes,
+  libxscrnsaver,
+  libxtst,
+  wayland,
+  libdecor,
+  libxkbcommon,
+  alsa-lib,
+  libpulseaudio,
+  openal,
+  udev,
+  util-linux,
+  libGL,
+  vulkan-headers,
+  vulkan-loader,
 }:
 
 let
-  version = "1.18-unstable-2026-12-11";
-  rev = "2f5415ecb6bca1651ce66b5b0d1c18dd763158e6";
+  version = "1.21";
   isDarwin = stdenv.hostPlatform.isDarwin;
   src = fetchFromGitHub {
     owner = "junminlee2004";
     repo = "GR2port";
-    inherit rev;
+    tag = "v${version}";
     fetchSubmodules = true;
-    hash = "sha256-2ehjtPmb45CxVm72mdwHcybLoHjmWwdaYUZvsWpW7b0=";
+    hash = "sha256-HlPAlm1pvUoE9RtvOxzqATB3FjR/0uHU0E7pfq6HLUw=";
   };
   ffmpegArchive = fetchurl {
     name = if isDarwin then "ffmpeg-macos-arm64.zip" else "ffmpeg-linux-x64.zip";
@@ -93,14 +111,43 @@ stdenv.mkDerivation {
     qt6.qttools
     darwinPython
   ]
-  ++ lib.optionals (!isDarwin) [ copyDesktopItems ];
-
-  buildInputs = lib.optionals isDarwin [
-    apple-sdk_26
-    qt6.qtbase
-    llvmPackages.clang-unwrapped.dev
-    llvmPackages.clang-unwrapped.lib
+  ++ lib.optionals (!isDarwin) [
+    copyDesktopItems
+    qt6.wrapQtAppsHook
+    python3
   ];
+
+  buildInputs =
+    lib.optionals isDarwin [
+      apple-sdk_26
+      qt6.qtbase
+      llvmPackages.clang-unwrapped.dev
+      llvmPackages.clang-unwrapped.lib
+    ]
+    ++ lib.optionals (!isDarwin) [
+      # Upstream's Linux CI dependency list; SDL3 and the Qt launcher need these.
+      libx11
+      libxext
+      libxcursor
+      libxi
+      libxrandr
+      libxfixes
+      libxscrnsaver
+      libxtst
+      wayland
+      libdecor
+      libxkbcommon
+      alsa-lib
+      libpulseaudio
+      openal
+      udev
+      util-linux
+      libGL
+      vulkan-headers
+      vulkan-loader
+      qt6.qtbase
+      qt6.qtwayland
+    ];
   dontWrapQtApps = isDarwin;
   dontStrip = isDarwin;
 
@@ -111,6 +158,7 @@ stdenv.mkDerivation {
     "-DCMAKE_INSTALL_PREFIX=${placeholder "out"}"
     "-DFETCHCONTENT_SOURCE_DIR_FMT=${src}/externals/fmt"
     "-DFFMPEG_GIT_SHA=94dde08"
+    "-DCMAKE_CXX_SCAN_FOR_MODULES=OFF"
   ]
   ++ lib.optionals isDarwin [
     "-DKK_LLVM_CONFIG=${llvmConfig}/bin/llvm-config"
@@ -152,7 +200,7 @@ stdenv.mkDerivation {
       ln -s "$out/Applications/Gravity Rush 2™.app/Contents/MacOS/gr2port" "$out/bin/gr2port"
     ''}
     ${lib.optionalString (!isDarwin) ''
-      install -Dm644 src/resources/gr2port.png \
+      install -Dm644 ${src}/src/resources/gr2port.png \
         "$out/share/icons/hicolor/256x256/apps/gr2port.png"
     ''}
   '';

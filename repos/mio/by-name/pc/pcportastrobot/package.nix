@@ -15,13 +15,13 @@
 
 buildDotnetModule rec {
   pname = "pcportastrobot-launcher";
-  version = "1.2.39-unstable-2026-12-08";
+  version = "1.2.41";
 
   src = fetchFromGitHub {
     owner = "imnotsharingmyname";
     repo = "pcportastrobot";
-    rev = "0ece09f8b4143cf5310b2faa21e9f4872a86da5e";
-    hash = "sha256-BSJ6WCpTx0DrTg44437/EGSSZ3F897j4HM7USgePLYU=";
+    tag = "v${version}";
+    hash = "sha256-NlFUE27hr2A277Fh+qkSltwSOZLhnOmoaTbZ0YU0btU=";
   };
 
   projectFile = "AstroHybrid.App.Avalonia/AstroHybrid.App.Avalonia.csproj";
@@ -59,11 +59,7 @@ buildDotnetModule rec {
     runtimeInputs = [ nix-update ];
     text = ''
       export UPDATE_NIX_ATTR_PATH="pcportastrobot"
-      exec ${
-        lib.escapeShellArgs (nix-update-script {
-          extraArgs = [ "--version=branch" ];
-        })
-      } "$@"
+      exec ${lib.escapeShellArgs (nix-update-script { })} "$@"
     '';
   };
 
@@ -77,7 +73,7 @@ buildDotnetModule rec {
     description = "Astro Bot native PC port launcher (launcher build only)";
     homepage = "https://github.com/imnotsharingmyname/pcportastrobot";
     license = lib.licenses.gpl2Only;
-    platforms = lib.platforms.darwin;
+    platforms = lib.platforms.darwin ++ lib.platforms.linux;
     mainProgram = "AstroHybrid";
   };
 }

@@ -9,9 +9,9 @@ Offline office suite (Rust + GPUI) from
   `ely-tree`, `ely-mark`) and both workers (`ely-lok-worker`,
   `ely-pdf-worker`), from the `v0.1.16` tag with `Cargo.lock` vendored by
   `rustPlatform`.
-- MuPDF 1.28.5 with the upstream patch series (`./patches`, copied from
-  `patches/mupdf` upstream). The PDF worker links its static archives, a static
-  OpenSSL and its bundled Tesseract/Leptonica.
+- MuPDF 1.28.5 with the upstream patch series, taken from `patches/mupdf` in
+  the pinned source tag (no copy is kept here). The PDF worker links its static
+  archives, a static OpenSSL and its bundled Tesseract/Leptonica.
 - The OCR language data (`tessdata_fast` at the commit
   `scripts/fetch-tessdata.sh` pins).
 

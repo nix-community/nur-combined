@@ -7,7 +7,7 @@
 # a sparse AOSP/Soong build with prebuilt base partitions and is not
 # reproducible inside the Nix sandbox; it is taken from the matching upstream
 # `droidloom-image` and its matching `droidloom-base` package instead. Both come from the same release
-# cycle (host source rev of 2026-12-10, image 0.1.0-64).
+# cycle (host source tag v0.1.0-64, image 0.1.0-64).
 {
   lib,
   stdenv,
@@ -51,12 +51,12 @@
 }:
 
 let
-  version = "0.1.0-unstable-2026-12-10";
+  version = "0.1.0-64";
 
   src = fetchFromGitHub {
     owner = "denialwm";
     repo = "droidloom";
-    rev = "67eff7a8a3c99cbfef3a8e220198a644e04f890c";
+    tag = "v${version}";
     hash = "sha256-hXVIHoDFDGS2tFcg3JbWFpIDVN+Boc39x7whNkcEt78=";
   };
 

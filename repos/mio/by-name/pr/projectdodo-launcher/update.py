@@ -162,7 +162,6 @@ def main():
         )
 
     text = replace_once(text, r'  version = "[^"]+";', f'  version = "{base_version}";', "version")
-    text = replace_once(text, r'rev = "[0-9a-f]{40}";', f'rev = "{rev}";', "source revision")
     text = replace_block(
         text,
         r"src = fetchFromGitHub \{",

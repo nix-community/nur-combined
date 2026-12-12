@@ -61,7 +61,7 @@ let
   src = fetchFromGitHub {
     owner = "Nycolazs";
     repo = "ProjectDodo";
-    rev = "d614b8d9f9c6a7d6b1ad5a6b074f4a84f285d679";
+    tag = "v${version}";
     hash = "sha256-knPrJjdQmYws6ATbd59aSB2duirfY+9ckcOu+gXx/oI=";
   };
 

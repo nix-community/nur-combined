@@ -8,13 +8,13 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "spr-recomp";
-  version = "0-unstable-2026-12-03";
+  version = "0.3.0";
 
   src = fetchFromGitHub {
     owner = "Elie-0066";
     repo = "SPR-Recomp-Project";
-    rev = "66533766049bfafeedf86b5f78abf9f9e9e6dc98";
-    hash = "sha256-89yiD8ZWt7BuVT3agvSdy4Tn4bI3i4kbsDhVrBvv4sM=";
+    tag = "v0.3.0";
+    hash = "sha256-KCewvtq2nWtBS3khiH8I6xuypKJPgV9aPbggr60NdjQ=";
   };
 
   nativeBuildInputs = [ makeWrapper ];
@@ -45,7 +45,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     homepage = "https://github.com/Elie-0066/SPR-Recomp-Project";
     license = lib.licenses.mit;
     mainProgram = "spr-recomp";
-    platforms = lib.platforms.darwin;
+    platforms = lib.platforms.darwin ++ lib.platforms.linux;
     sourceProvenance = [ lib.sourceTypes.fromSource ];
   };
 })

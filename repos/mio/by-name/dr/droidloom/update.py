@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 # Update droidloom's host source and the prebuilt Android packages.
 #
-# Upstream publishes both from the same rolling release cycle: the host source
-# is the tip of `main`, and the image is an asset on the rolling `packages`
-# release. Keep the two in sync.
+# The host source is the newest stable release tag (v<base>-<build>). Upstream
+# publishes the Android image for each tag as an asset on the rolling
+# `packages` release, named after the same version. Keep the two in sync.
 import json
 import os
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 REPO = "https://github.com/denialwm/droidloom.git"
-ASSETS = "https://github.com/denialwm/droidloom/releases/expanded_assets/packages"
 DOWNLOADS = "https://github.com/denialwm/droidloom/releases/download/packages"
-IMAGE_NAME = "droidloom-image-{base}-{build}-x86_64.pkg.tar.zst"
+IMAGE_NAME = "droidloom-image-{tag}-x86_64.pkg.tar.zst"
+TAG_RE = r"v(\d+\.\d+\.\d+)-(\d+)"
 
 
 # Some hosts preload an allocator debug runtime (Scudo) through LD_PRELOAD,
@@ -27,23 +26,17 @@ def run(cmd):
     return subprocess.check_output(cmd, text=True, env=CHILD_ENV).strip()
 
 
-def latest_rev():
-    with tempfile.TemporaryDirectory() as td:
-        run(["git", "init", "-q", td])
-        run(["git", "-C", td, "remote", "add", "origin", REPO])
-        run(["git", "-C", td, "fetch", "-q", "--depth=1", "--filter=blob:none", "origin", "HEAD"])
-        rev = run(["git", "-C", td, "rev-parse", "FETCH_HEAD"])
-        date = run(["git", "-C", td, "log", "-1", "--format=%cs", "FETCH_HEAD"])
-    return rev, date
-
-
-def latest_image():
-    html = run(["curl", "-fsSL", ASSETS])
-    found = re.findall(r"droidloom-image-(\d+\.\d+\.\d+)-(\d+)-x86_64\.pkg\.tar\.zst", html)
+def latest_tag():
+    """The newest stable version tag, e.g. v0.1.0-64."""
+    found = []
+    for line in run(["git", "ls-remote", "--tags", "--refs", REPO]).splitlines():
+        ref = line.split("\t", 1)[1].removeprefix("refs/tags/")
+        match = re.fullmatch(TAG_RE, ref)
+        if match:
+            found.append((tuple(map(int, match.group(1).split("."))), int(match.group(2)), ref))
     if not found:
-        raise SystemExit("error: no x86_64 image package found on the packages release")
-    base, build = max(found, key=lambda m: (tuple(map(int, m[0].split("."))), int(m[1])))
-    return base, int(build)
+        raise SystemExit("error: no stable version tag found")
+    return max(found)[2]
 
 
 def prefetch(url, unpack):
@@ -78,10 +71,9 @@ def main():
     pkg_nix = repo_root / "by-name/dr/droidloom/package.nix"
     content = pkg_nix.read_text(encoding="utf-8")
 
-    rev, date = latest_rev()
-    base, build = latest_image()
-    version = f"{base}-unstable-{date}"
-    image = IMAGE_NAME.format(base=base, build=build)
+    tag = latest_tag()
+    version = tag.removeprefix("v")
+    image = IMAGE_NAME.format(tag=version)
     image_url = f"{DOWNLOADS}/{image}"
     image_prefetch = ["nix", "store", "prefetch-file", "--json"]
     pinned_image = re.search(
@@ -96,12 +88,12 @@ def main():
         raise SystemExit(f"error: {image} does not declare its droidloom-base version")
     base_asset = f"droidloom-base-{base_dependency.group(1)}-x86_64.pkg.tar.zst"
 
-    old = re.search(r'(?m)^\s*rev = "([^"]+)";', content)
-    old_rev = old.group(1) if old else None
+    old = re.search(r'(?m)^\s*version = "([^"]+)";', content)
+    old_version = old.group(1) if old else None
     old_image = re.search(r'droidloom-image-[\d.]+-\d+-x86_64\.pkg\.tar\.zst', content)
     old_image = old_image.group(0) if old_image else None
 
-    print(f"Source: {old_rev} -> {rev} ({date})")
+    print(f"Source: {old_version} -> {version}")
     print(f"Image:  {old_image} -> {image}")
 
     content, n = re.subn(
@@ -112,16 +104,16 @@ def main():
     )
     if n != 1:
         raise SystemExit("error: could not update version in package.nix")
-    if old_rev != rev:
-        src_hash = prefetch(f"https://github.com/denialwm/droidloom/archive/{rev}.tar.gz", True)
+    if old_version != version:
+        src_hash = prefetch(f"https://github.com/denialwm/droidloom/archive/refs/tags/{tag}.tar.gz", True)
         content = replace_block(
             content,
             r"src = fetchFromGitHub \{.*?\n  \};",
-            {"rev": rev, "hash": src_hash},
+            {"hash": src_hash},
         )
     content = re.sub(
-        r"(host source rev of )\d{4}-\d{2}-\d{2}(, image )[\d.]+-\d+",
-        rf"\g<1>{date}\g<2>{base}-{build}",
+        r"(host source tag )v[\d.]+-\d+(, image )[\d.]+-\d+",
+        rf"\g<1>{tag}\g<2>{version}",
         content,
         count=1,
     )
@@ -142,7 +134,7 @@ def main():
         )
 
     pkg_nix.write_text(content, encoding="utf-8")
-    print(f"Successfully updated droidloom to {version} (image {base}-{build}, base {base_dependency.group(1)})")
+    print(f"Successfully updated droidloom to {version} (image {version}, base {base_dependency.group(1)})")
     return 0
 
 

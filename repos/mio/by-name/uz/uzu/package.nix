@@ -13,12 +13,12 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "uzu";
-  version = "0.7.7-unstable-2026-12-11";
+  version = "0.7.14";
 
   src = fetchFromGitHub {
     owner = "trymirai";
     repo = "uzu";
-    rev = "085b9a3306a0c1521867f7cd5da1f6021141cf3d";
+    tag = "0.7.14";
     hash = "sha256-nUszOjp0Bvodvqk2NzTzwLTwOKPgnQBkHaNKVe8ZiPk=";
   };
 

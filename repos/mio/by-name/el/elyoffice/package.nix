@@ -79,7 +79,11 @@ let
       hash = "sha256-mKXBDNogw5ks33b/ayoRScMr15zHltP3AyMLEYW36TQ=";
     };
 
-    patches = lib.sort (a: b: toString a < toString b) (lib.filesystem.listFilesRecursive ./patches);
+    # Upstream publishes this series in its own tree (patches/mupdf); take it
+    # from the pinned tag instead of keeping a copy in this repo.
+    patches = lib.sort (a: b: toString a < toString b) (
+      lib.filesystem.listFilesRecursive "${src}/patches/mupdf"
+    );
 
     dontConfigure = true;
     dontBuild = true;
