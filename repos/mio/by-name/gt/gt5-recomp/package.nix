@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  fetchurl,
   clang,
   cmake,
   coreutils,
@@ -15,8 +16,12 @@
   nix,
   SDL2,
   spirv-cross,
+  vulkan-headers,
+  vulkan-loader,
+  runCommand,
   writeShellApplication,
-  gameFiles ? null,
+  gt5,
+  gameFiles ? gt5,
 }:
 
 let
@@ -33,6 +38,23 @@ let
     rev = "4e8f3ca87a3e1d87bb83b8b7e9348fe2685cd514";
     hash = "sha256-Wkapb4/blCSu2bauwfBqb4UcQRHq3BJCvppO7xgsAyU=";
   };
+  # GT5/scripts/ps3_unlock.py unlocks the disc's EBOOT.BIN with key constants
+  # read from RPCS3's source at the commit that script pins (KEY_COMMIT). Fetch
+  # those two files as FODs so the sandboxed build can unlock with --offline;
+  # update.py keeps these URLs and hashes in step with the script.
+  ps3KeyVaultCpp = fetchurl {
+    url = "https://raw.githubusercontent.com/RPCS3/rpcs3/29108e1cb4dc884ff88295831aed790278b7e75b/rpcs3/Crypto/key_vault.cpp";
+    hash = "sha256-BIsDrd5vedVk1QAq+qMvackLy27FuNxTW2MdylQX6NE=";
+  };
+  ps3KeyVaultH = fetchurl {
+    url = "https://raw.githubusercontent.com/RPCS3/rpcs3/29108e1cb4dc884ff88295831aed790278b7e75b/rpcs3/Crypto/key_vault.h";
+    hash = "sha256-figwqTASeriwKR4+lA31AynPSGt/t1Zv24Q4ZIlI9Uo=";
+  };
+  ps3Keys = runCommand "ps3-unlock-keys" { } ''
+    mkdir -p $out
+    ln -s ${ps3KeyVaultCpp} $out/key_vault.cpp
+    ln -s ${ps3KeyVaultH} $out/key_vault.h
+  '';
   gameFilesDir = if gameFiles == null then "" else toString gameFiles;
   pythonEnv = python3.withPackages (ps: [
     ps.capstone
@@ -52,6 +74,12 @@ stdenv.mkDerivation {
     "--ignore-whitespace"
   ];
 
+  # Upstream's GT5/linux/CMakeLists.txt uses CRLF line endings while the patch
+  # is LF, and patch refuses hunks whose context line endings differ.
+  prePatch = ''
+    sed -i 's/\r$//' GT5/linux/CMakeLists.txt
+  '';
+
   nativeBuildInputs = [
     clang
     cmake
@@ -66,7 +94,8 @@ stdenv.mkDerivation {
     glslang
     SDL2
     spirv-cross
-  ];
+  ]
+  ++ lib.optional stdenv.hostPlatform.isLinux vulkan-headers;
 
   strictDeps = true;
 
@@ -75,22 +104,12 @@ stdenv.mkDerivation {
     chmod -R u+w ps3recomp
     patch --directory=ps3recomp --strip=1 < GT5/patches/ps3recomp.patch
 
-    if [ -z "${gameFilesDir}" ]; then
-      echo "Set gameFiles to a directory containing EBOOT.elf and PS3_GAME/; see the package README." >&2
-      exit 1
-    fi
-    test -f ${gameFilesDir}/EBOOT.elf || {
-      echo "gameFiles must contain a decrypted EBOOT.elf" >&2
-      exit 1
-    }
-    test -f ${gameFilesDir}/PS3_GAME/PARAM.SFO || {
-      echo "gameFiles must contain PS3_GAME/PARAM.SFO" >&2
-      exit 1
-    }
-    test -f ${gameFilesDir}/PS3_GAME/USRDIR/GT.VOL || {
-      echo "gameFiles must contain PS3_GAME/USRDIR/GT.VOL" >&2
-      exit 1
-    }
+    # Nixpkgs' non-interactive bash has no compgen builtin, so upstream's
+    # `compgen -G` test always fails and the SPU jobs never get lifted.
+    substituteInPlace GT5/scripts/relift.sh \
+      --replace-fail \
+        'if compgen -G "analysis/spu_miss/spujob_*.bin" > /dev/null; then' \
+        'if ls analysis/spu_miss/spujob_*.bin > /dev/null 2>&1; then'
   '';
 
   dontConfigure = true;
@@ -98,11 +117,54 @@ stdenv.mkDerivation {
   buildPhase = ''
     runHook preBuild
 
+    # The `gt5` package is a disc image root: <TITLE_ID>/PS3_GAME/USRDIR/EBOOT.BIN,
+    # with the executable still locked. Accept that layout as well as a directory
+    # that already holds PS3_GAME/ and a decrypted EBOOT.elf.
+    if [ -z "${gameFilesDir}" ]; then
+      echo "Set gameFiles to the gt5 disc (or a directory containing PS3_GAME/); see the package README." >&2
+      exit 1
+    fi
+    ps3game=""
+    for candidate in "${gameFilesDir}/PS3_GAME" "${gameFilesDir}"/*/PS3_GAME; do
+      if [ -d "$candidate" ]; then
+        ps3game="$candidate"
+        break
+      fi
+    done
+    if [ -z "$ps3game" ]; then
+      echo "gameFiles must contain PS3_GAME/, directly or under a title-id directory" >&2
+      exit 1
+    fi
+    test -f "$ps3game/PARAM.SFO" || {
+      echo "gameFiles must contain PS3_GAME/PARAM.SFO" >&2
+      exit 1
+    }
+    test -f "$ps3game/USRDIR/GT.VOL" || {
+      echo "gameFiles must contain PS3_GAME/USRDIR/GT.VOL" >&2
+      exit 1
+    }
+
+    game="$TMPDIR/gamefiles"
+    mkdir -p "$game"
+    ln -s "$ps3game" "$game/PS3_GAME"
+    if [ -f "${gameFilesDir}/EBOOT.elf" ]; then
+      ln -s "${gameFilesDir}/EBOOT.elf" "$game/EBOOT.elf"
+    else
+      test -f "$ps3game/USRDIR/EBOOT.BIN" || {
+        echo "gameFiles has neither EBOOT.elf nor PS3_GAME/USRDIR/EBOOT.BIN" >&2
+        exit 1
+      }
+      ${lib.getExe pythonEnv} GT5/scripts/ps3_unlock.py eboot \
+        "$ps3game/USRDIR/EBOOT.BIN" "$game/EBOOT.elf" \
+        --keys-dir ${ps3Keys} --offline
+    fi
+    echo "$ps3game" > "$TMPDIR/ps3game-path"
+
     root="$PWD"
     mkdir -p "$root/venv/bin" "$root/GT5/input" "$root/GT5/vfs"
     ln -s ${lib.getExe pythonEnv} "$root/venv/bin/python"
-    ln -s ${gameFilesDir}/EBOOT.elf "$root/GT5/input/EBOOT.elf"
-    ln -s ${gameFilesDir}/PS3_GAME "$root/GT5/vfs/PS3_GAME"
+    ln -s "$game/EBOOT.elf" "$root/GT5/input/EBOOT.elf"
+    ln -s "$game/PS3_GAME" "$root/GT5/vfs/PS3_GAME"
 
     (
       cd "$root/GT5"
@@ -124,9 +186,9 @@ stdenv.mkDerivation {
 
     mkdir -p "$out/libexec" "$out/share/gt5-recomp" "$out/bin"
     install -m755 "$PWD/GT5/build-native/gt5" "$out/libexec/gt5"
-    ln -s ${gameFilesDir}/EBOOT.elf "$out/share/gt5-recomp/EBOOT.elf"
+    install -m644 "$TMPDIR/gamefiles/EBOOT.elf" "$out/share/gt5-recomp/EBOOT.elf"
     mkdir -p "$out/share/gt5-recomp/vfs"
-    ln -s ${gameFilesDir}/PS3_GAME "$out/share/gt5-recomp/vfs/PS3_GAME"
+    ln -s "$(cat "$TMPDIR/ps3game-path")" "$out/share/gt5-recomp/vfs/PS3_GAME"
 
     cat > "$out/bin/gt5-recomp" <<'LAUNCHER'
     #!${stdenv.shell}
@@ -158,7 +220,9 @@ stdenv.mkDerivation {
     LAUNCHER
     chmod +x "$out/bin/gt5-recomp"
     wrapProgram "$out/bin/gt5-recomp" \
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ ffmpeg ]} \
+      --prefix LD_LIBRARY_PATH : ${
+        lib.makeLibraryPath ([ ffmpeg ] ++ lib.optional stdenv.hostPlatform.isLinux vulkan-loader)
+      } \
       --prefix DYLD_LIBRARY_PATH : ${lib.makeLibraryPath [ ffmpeg ]}
 
     runHook postInstall

@@ -2,21 +2,43 @@
 
 This package builds the Linux Vulkan or macOS Metal version from the pinned
 GT5 Recomp and `ps3recomp` sources. The build lifts the game code from the
-provided game files, so they are an explicit package argument and are not
-stored in this repository.
+game files, which are not stored in this repository.
 
-Provide a directory with this layout:
+By default it takes its game disc from the `gt5` package (a torrent of the
+Europe BCES00569 disc). The disc's executable is still locked there
+(`PS3_GAME/USRDIR/EBOOT.BIN`), so the build unlocks it with the port's own
+`ps3_unlock.py` and RPCS3's pinned key sources, both fetched as fixed-output
+derivations:
+
+```sh
+nix build .#gt5-recomp
+```
+
+To use your own copy instead, override `gameFiles` with either layout. A disc
+root with a title-id directory:
+
+```text
+/path/to/gt5-disc/
+└── BCES00569/PS3_GAME/
+    ├── PARAM.SFO
+    └── USRDIR/
+        ├── EBOOT.BIN
+        └── GT.VOL
+```
+
+or a directory with a decrypted `EBOOT.elf` next to `PS3_GAME/`:
 
 ```text
 /path/to/gt5-files/
-├── EBOOT.elf                 # decrypted executable from your own disc
+├── EBOOT.elf
 └── PS3_GAME/
     ├── PARAM.SFO
     └── USRDIR/
         └── GT.VOL
 ```
 
-Build with a package override (replace the platform and path as needed):
+In both cases the build takes the title's `PS3_GAME` and, when only the locked
+`EBOOT.BIN` is present, unlocks it. Override the disc like this:
 
 ```sh
 nix build --impure --expr '

@@ -74,8 +74,36 @@ def main():
     replace_pin(OWNER, REPO, revision)
     replace_pin(PS3_OWNER, PS3_REPO, ps3_revision)
 
+    # ps3_unlock.py pins the RPCS3 commit whose key sources the build fetches;
+    # move the package's fixed-output pins with it, or the offline unlock fails.
+    unlock_url = f"https://raw.githubusercontent.com/{OWNER}/{REPO}/{revision}/GT5/scripts/ps3_unlock.py"
+    request = urllib.request.Request(unlock_url, headers={"User-Agent": "nurpkgs3-update"})
+    with urllib.request.urlopen(request) as response:
+        unlock = response.read().decode()
+    key_commit_match = re.search(r'(?m)^KEY_COMMIT = "([0-9a-f]+)"', unlock)
+    if key_commit_match is None:
+        raise RuntimeError("could not find KEY_COMMIT in ps3_unlock.py")
+    key_commit = key_commit_match.group(1)
+    key_files = re.findall(r'"([^"]+)":\s*\("([^"]+)",\s*"([0-9a-f]{64})"\)', unlock)
+    if not key_files:
+        raise RuntimeError("could not find KEY_FILES in ps3_unlock.py")
+    for name, path, digest in key_files:
+        sri = run("nix", "hash", "convert", "--hash-algo", "sha256", "--to", "sri", digest)
+        pattern = (
+            r'(url = "https://raw\.githubusercontent\.com/RPCS3/rpcs3/)[0-9a-f]+'
+            r'(/' + re.escape(path) + r'";\n    hash = ")[^"]+(";)'
+        )
+        content, count = re.subn(
+            pattern, rf"\g<1>{key_commit}\g<2>{sri}\g<3>", content, count=1
+        )
+        if count != 1:
+            raise RuntimeError(f"could not find the {name} key source pin")
+
     package.write_text(content)
-    print(f"Updated {REPO} to {tag} ({revision}) and ps3recomp to {ps3_revision}")
+    print(
+        f"Updated {REPO} to {tag} ({revision}), ps3recomp to {ps3_revision}, "
+        f"and its PS3 unlock keys to RPCS3 {key_commit}"
+    )
 
 
 if __name__ == "__main__":

@@ -35,6 +35,15 @@ let
     tag = "v0.3.0";
     hash = "sha256-jBk3Kd4q3HO3i2SxS0mBpQ80Vfm8vj1PQMXouK6Y/+k=";
   };
+
+  # cmake/Speex.cmake fetches Speex's decoder sources the same way; the tag is
+  # upstream's pin in that file.
+  speex = fetchFromGitHub {
+    owner = "xiph";
+    repo = "speex";
+    tag = "Speex-1.2.1";
+    hash = "sha256-DOGUcvkvYCJ5OqNrMEncVpJf+tgf8CfNuZfb7dzoDzs=";
+  };
 in
 stdenv.mkDerivation {
   inherit pname;
@@ -69,6 +78,7 @@ stdenv.mkDerivation {
 
   cmakeFlags = [
     "-DFETCHCONTENT_SOURCE_DIR_LIBCHDR=${libchdr}"
+    "-DFETCHCONTENT_SOURCE_DIR_SPEEX=${speex}"
   ]
   ++ lib.optionals stdenv.hostPlatform.isDarwin [
     "-DGT4R_MAC_BUNDLE=ON"
