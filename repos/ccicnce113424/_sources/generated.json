@@ -278,7 +278,7 @@
     "open-orpheus-dev": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-9K14tb7ni90lQDRd4FBeSRhmMPAJGovKA_U3S2Hey2o=/Cargo.lock",
+                "sha256-abfGvTUhFyqZ8eDNNAm9Vr+4ExScfESQF04x1F_RH4k=/Cargo.lock",
                 {
                     "avs3a-0.1.0": "sha256-OcI39YMDhcBpP6Tij11rATcKtp+mVrXHsjy8gRSm3eI=",
                     "font-kit-0.14.3": "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=",
@@ -286,7 +286,7 @@
                 }
             ]
         },
-        "date": "2026-12-11",
+        "date": "2026-12-12",
         "extract": null,
         "name": "open-orpheus-dev",
         "passthru": null,
@@ -298,12 +298,12 @@
             "name": null,
             "owner": "YUCLing",
             "repo": "open-orpheus",
-            "rev": "56522f2c97367ac5043f21ea77e2f3eb15a8eb00",
-            "sha256": "sha256-9K14tb7ni90lQDRd4FBeSRhmMPAJGovKA/U3S2Hey2o=",
+            "rev": "8733e95bbfcc7bd7f5feaf98e49bbc302e1e2008",
+            "sha256": "sha256-abfGvTUhFyqZ8eDNNAm9Vr+4ExScfESQF04x1F/RH4k=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "56522f2c97367ac5043f21ea77e2f3eb15a8eb00"
+        "version": "8733e95bbfcc7bd7f5feaf98e49bbc302e1e2008"
     },
     "pilinara": {
         "cargoLock": null,
@@ -470,13 +470,13 @@
     "splayer-next-dev": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-AfxUs8jiUfAVcne4qOC2huoGc8mr_9rjHw0cPhMGx2Q=/Cargo.lock",
+                "sha256-ogPEttWvTDQ4ofQLFv2qRUZyJAay1EMgux157x+ifoM=/Cargo.lock",
                 {
                     "ffmpeg_audio-0.4.0": "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc="
                 }
             ]
         },
-        "date": "2026-12-09",
+        "date": "2026-12-11",
         "extract": null,
         "name": "splayer-next-dev",
         "passthru": null,
@@ -488,12 +488,12 @@
             "name": null,
             "owner": "SPlayer-Dev",
             "repo": "SPlayer-Next",
-            "rev": "011cc4f07f50ddf27ae4879b5ce055563f03e25b",
-            "sha256": "sha256-AfxUs8jiUfAVcne4qOC2huoGc8mr/9rjHw0cPhMGx2Q=",
+            "rev": "bf00658e96e84a20c9307f8797f5918c025fb8b0",
+            "sha256": "sha256-ogPEttWvTDQ4ofQLFv2qRUZyJAay1EMgux157x+ifoM=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "011cc4f07f50ddf27ae4879b5ce055563f03e25b"
+        "version": "bf00658e96e84a20c9307f8797f5918c025fb8b0"
     },
     "svt-av1-essential": {
         "cargoLock": null,
