@@ -9,7 +9,10 @@ let
   cfg = config.programs.git;
 in
 {
-  imports = [ ./shortcommands.nix ];
+  imports = [
+    ./common.nix
+    ./shortcommands.nix
+  ];
 
   environment.sessionVariables = {
     # cleaner git repos without the hooks

@@ -37,18 +37,22 @@ in
 
       pkgs.nix-prefetch
       # nix-prefetch-git # creates spooky temporary files during fetch.
-      pkgs.nix-diff
-      pkgs.nvd
       # nix-du
       pkgs.nix-tree
       pkgs.nix-init
       pkgs.nix-update
-      pkgs.nix-output-monitor
       # nix-eval-jobs
       pkgs.nixpkgs-review
 
       # pkgs.nickel
       # pkgs.nls
+
+      pkgs.dix # https://github.com/manic-systems/dix
+      pkgs.rom # https://github.com/manic-systems/rom
+      # pkgs.nix-output-monitor
+      # pkgs.nix-diff
+      # pkgs.nvd
+      pkgs.iets
     ];
     nix = {
       # Give interactive work priority over Nix builds.

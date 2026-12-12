@@ -119,14 +119,6 @@
     inputs.flake-parts.follows = "flake-parts";
   };
 
-  inputs.yublin = {
-    url = "github:nagy/yublin.el";
-    inputs.nixpkgs.follows = "nixpkgs";
-    inputs.common.follows = "common";
-    inputs.treefmt-nix.follows = "treefmt-nix";
-    inputs.flake-parts.follows = "flake-parts";
-  };
-
   inputs.go-mod-ts-extras-mode = {
     url = "github:nagy/go-mod-ts-extras-mode";
     inputs.nixpkgs.follows = "nixpkgs";

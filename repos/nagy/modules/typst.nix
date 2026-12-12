@@ -50,6 +50,11 @@ in
         (basic_resume_overrider p.basic-resume_0_2_8)
         (letter_pro_overrider p.letter-pro_3_0_0)
       ]);
+      defaultText = lib.literalMD ''
+        `pkgs.typst.withPackages` with `modern-cv`,
+        plus locally patched `basic-resume` and `letter-pro`.
+      '';
+      description = "Typst with the resume and letter packages used by this setup.";
     };
   };
 

@@ -1035,8 +1035,7 @@
         "org-jxl-images": "org-jxl-images",
         "tired": "tired",
         "toml-ts-cargo-mode": "toml-ts-cargo-mode",
-        "treefmt-nix": "treefmt-nix",
-        "yublin": "yublin"
+        "treefmt-nix": "treefmt-nix"
       }
     },
     "systems": {
@@ -1129,35 +1128,6 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
-        "type": "github"
-      }
-    },
-    "yublin": {
-      "inputs": {
-        "common": [
-          "common"
-        ],
-        "flake-parts": [
-          "flake-parts"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "treefmt-nix": [
-          "treefmt-nix"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795908217,
-        "narHash": "sha256-cySeaVsZ7G5v2A4gkgPdQqRyh/y8nUye2+/4UGlX0XQ=",
-        "owner": "nagy",
-        "repo": "yublin.el",
-        "rev": "ccbe464bda709923769e7929bd035d788c22be04",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nagy",
-        "repo": "yublin.el",
         "type": "github"
       }
     }

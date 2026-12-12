@@ -22,7 +22,7 @@ let
   customEmacsPackages = emacsPackages.overrideScope (
     self: super:
     (
-      repo.emacsPackages # add all packages from this repository
+      repo.emacsPackagesForScope self super
       // {
 
         tired =
@@ -84,10 +84,6 @@ let
         org-jxl-images =
           (flakes.org-jxl-images or (builtins.getFlake "github:nagy/org-jxl-images.el"))
           .packages.${pkgs.stdenv.hostPlatform.system}.org-jxl-images;
-
-        yublin =
-          (flakes.yublin or (builtins.getFlake "github:nagy/yublin.el"))
-          .packages.${pkgs.stdenv.hostPlatform.system}.yublin;
 
         go-mod-ts-extras-mode =
           (flakes.go-mod-ts-extras-mode or (builtins.getFlake "github:nagy/go-mod-ts-extras-mode"))

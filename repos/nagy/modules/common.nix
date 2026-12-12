@@ -12,6 +12,7 @@ in
   imports = [
     ./ssh.nix
     ./shortcommands_common.nix
+    ./buildenv.nix
   ];
 
   users.users.user = {
@@ -147,14 +148,14 @@ in
     "......." = "cd ../../../../../..";
   };
 
-  programs.bash.interactiveShellInit = ''
-    function .r() {
-      cd -- /run/user/1000/
-      source "$@"
-      cd -
-    }
-    shopt -s autocd
-  '';
+  # programs.bash.interactiveShellInit = ''
+  #   function .r() {
+  #     cd -- /run/user/1000/
+  #     source "$@"
+  #     cd -
+  #   }
+  #   shopt -s autocd
+  # '';
 
   # environment.localBinInPath = true;
   environment.homeBinInPath = true;
@@ -184,7 +185,7 @@ in
     # GitLab CLI
     GLAB_CHECK_UPDATE = "false";
     GLAB_SEND_TELEMETRY = "false";
-    GLAB_CONFIG_DIR = "/dev/null"; # Prevent config file creation
+    # GLAB_CONFIG_DIR = "/dev/null"; # Prevent config file creation
 
     # GitHub CLI
     GH_TELEMETRY = "false";

@@ -24,6 +24,23 @@ let
     directory = ./pkgs/by-name;
     callPackage = callPackage;
   };
+
+  # ./pkgs/emacs-packages against the caller's Emacs scope; `super' is the
+  # unmodified set, for files that patch a nixpkgs package.
+  emacsPackagesForScope =
+    epkgs: super:
+    lib.removeAttrs
+      (lib.packagesFromDirectoryRecursive {
+        directory = ./pkgs/emacs-packages;
+        callPackage = epkgs.callPackage;
+        newScope = scope: lib.callPackageWith (pkgs // epkgs // scope // { inherit super; });
+      })
+      [
+        "callPackage"
+        "newScope"
+        "overrideScope"
+        "packages"
+      ];
 in
 packages
 // {
@@ -71,12 +88,9 @@ packages
     }
   );
 
-  emacsPackages = lib.recurseIntoAttrs (
-    lib.packagesFromDirectoryRecursive {
-      directory = ./pkgs/emacs-packages;
-      callPackage = pkgs.emacs.pkgs.callPackage;
-    }
-  );
+  inherit emacsPackagesForScope;
+
+  emacsPackages = emacsPackagesForScope pkgs.emacs.pkgs pkgs.emacs.pkgs;
 
   systemBuilder = import <nixpkgs/nixos/lib/eval-config.nix> {
     specialArgs = { inherit nur flakes; };
