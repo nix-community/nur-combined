@@ -1,0 +1,31 @@
+--- a/native/nt/system_api.cpp
++++ b/native/nt/system_api.cpp
+@@ -2357,9 +2357,26 @@
+ 			call.ret(index < values.size() ? values[index] : 0);
+ 		};
+ 		registry.add(base + "GetValue", 1, get_value);
+-		// Newer Windows builds publish the fiber-local read under a second name that the C runtime calls.
+-		if (!is_tls)
++		if (is_tls) {
++			// TlsGetValue2 leaves last error untouched, even when it returns null.
++			registry.add("TlsGetValue2", 1, [&environment, slots](ApiCall &call) {
++				const auto index = size_t(call.u32(0));
++				if (index >= slots->used.size() || !slots->used[index]) {
++					call.ret(0);
++					return;
++				}
++				// The guest fast path of TlsSetValue writes only to the thread block.
++				if (index < 64) {
++					call.ret(call.load<uint64_t>(environment.teb() + 0x1480 + index * 8));
++					return;
++				}
++				const auto found = slots->values.find(environment.thread_id());
++				call.ret(found != slots->values.end() && index < found->second.size() ? found->second[index] : 0);
++			});
++		} else {
++			// Newer Windows builds publish the fiber-local read under a second name that the C runtime calls.
+ 			registry.add("FlsGetValue2", 1, get_value);
++		}
+ 		registry.add(base + "SetValue", 2, [&environment, slots, mirror_set](ApiCall &call) {
+ 			const auto index = size_t(call.u32(0));
+ 			if (index >= slots->used.size() || !slots->used[index]) {

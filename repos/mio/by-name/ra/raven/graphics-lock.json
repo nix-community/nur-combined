@@ -1,0 +1,32 @@
+{
+  "dxvk": {
+    "version": "3.2.1",
+    "archive": "dxvk-3.2.1.tar.gz",
+    "url": "https://github.com/doitsujin/dxvk/releases/download/v3.2.1/dxvk-3.2.1.tar.gz",
+    "hash": "sha256-GHmJFzOcGJprMQ9/cqUvuFu//DsslHt5NLXSceUiQFw=",
+    "sourceUrl": "https://github.com/doitsujin/dxvk/archive/refs/tags/v3.2.1.tar.gz",
+    "sourceHash": "sha256-Iy5fLzFSjAQmqVZk8p5VJbYbEC9f/SqwLLd7a/09vOc="
+  },
+  "vkd3dProton": {
+    "version": "3.2",
+    "archive": "vkd3d-proton-3.2.tar.zst",
+    "url": "https://github.com/HansKristian-Work/vkd3d-proton/releases/download/v3.2/vkd3d-proton-3.2.tar.zst",
+    "hash": "sha256-SMe+x84IRtBF2XmYpmqdGjS8dkPvba51o8uB6BDQjZs=",
+    "sourceRev": "16ff748bd71a8662ac993fdf66f79370357608c4",
+    "sourceHash": "sha256-A8SwR06M6fx1BlVE6J6BQIebrfNQYhFNSa1hJY6uZyY="
+  },
+  "text": {
+    "skia": {
+      "rev": "a21aae83d6e4e3da284100a30f0a5eafc443b60f",
+      "hash": "sha256-ofmQJl6050CmoPpP97QSPVodzh348BdOniBXUF8f1+8="
+    },
+    "liberation": {
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/f/fonts-liberation/fonts-liberation_2.1.5-3build1_all.deb",
+      "hash": "sha256-R/FWvJRc/GnPLyoMGbjIK2emhXONOEZnNGLeanMmbhs="
+    },
+    "dejavu": {
+      "url": "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2",
+      "hash": "sha256-+pyk0Thx3RIvYSWKgNAXUdYDtNPuFAldZUU7ToRuF9c="
+    }
+  }
+}

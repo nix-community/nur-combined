@@ -1,0 +1,124 @@
+--- a/native/nt/memory_api.cpp
++++ b/native/nt/memory_api.cpp
+@@ -24,6 +24,11 @@
+ 
+ namespace {
+ 
++class NamedObjectDirectory : public KernelObject {
++public:
++	std::u16string_view type_name() const override { return u"Directory"; }
++};
++
+ struct View {
+ 	std::shared_ptr<SectionObject> mapping;
+ 	uint64_t offset = 0, size = 0;
+@@ -205,6 +210,23 @@
+ 	auto &allocator = context.allocator;
+ 	auto &memory = context.memory;
+ 	auto &objects = context.objects;
++	// Kernel32 keeps a handle to the current session's named object directory.
++	registry.add("BaseGetNamedObjectDirectory", 1, [&objects, handle = uint64_t(0)](ApiCall &call) mutable {
++		if (!call[0]) {
++			call.ret(0xc000000dU);
++			return;
++		}
++		if (!objects.object_as<NamedObjectDirectory>(handle)) {
++			const auto made = objects.add_object(std::make_shared<NamedObjectDirectory>());
++			if (made.status) {
++				call.ret(made.status);
++				return;
++			}
++			handle = made.value;
++		}
++		call.store_pointer(call[0], handle);
++		call.ret(0);
++	});
+ 	registry.add("RavenCreateSharedVisual", 1, [&objects](ApiCall &call) {
+ 		if (!call[0]) {
+ 			call.ret(0xc000000dU);
+@@ -555,7 +577,11 @@
+ 	// A section over a file or over memory; SEC_IMAGE (0x1000000) asks for a file holding a PE image.
+ 	registry.add("NtCreateSection", 7, [&, image_headers](ApiCall &call) {
+ 		constexpr uint32_t status_invalid_handle = 0xc0000008U, status_no_memory = 0xc0000017U, status_invalid_parameter = 0xc000000dU,
+-			status_not_mz = 0xc000012fU, sec_image = 0x1000000;
++			status_not_mz = 0xc000012fU, status_name_exists = 0x40000000U, status_name_collision = 0xc0000035U,
++			sec_image = 0x1000000, obj_openif = 0x80;
++		const size_t width = call.pointer_width();
++		const uint32_t attributes = call[2] ? call.load<uint32_t>(call[2] + 3 * width) : 0;
++		bool existed = false;
+ 		auto mapping = std::make_shared<SectionObject>();
+ 		const uint64_t maximum = call[3] ? call.load<uint64_t>(call[3]) : 0;
+ 		if (call[6]) {
+@@ -578,10 +604,55 @@
+ 				call.ret(status_invalid_parameter);
+ 				return;
+ 			}
+-			mapping->descriptor = ::memfd_create("raven-section", MFD_CLOEXEC);
+-			if (mapping->descriptor < 0 || ::ftruncate(mapping->descriptor, off_t(mapping->size))) {
+-				call.ret(status_no_memory);
+-				return;
++			std::u16string name;
++			if (call[2]) {
++				const uint64_t root = call.load_pointer(call[2] + width);
++				const uint64_t counted = call.load_pointer(call[2] + 2 * width);
++				if (root && !objects.object_as<NamedObjectDirectory>(root)) {
++					call.ret(status_invalid_handle);
++					return;
++				}
++				if (counted) {
++					const auto length = call.load<uint16_t>(counted);
++					const auto buffer = call.load_pointer(counted + width);
++					if ((length % 2) || length > call.load<uint16_t>(counted + 2) || (length && !buffer)) {
++						call.ret(status_invalid_parameter);
++						return;
++					}
++					for (size_t offset = 0; offset < length; offset += 2)
++						name.push_back(call.load<char16_t>(buffer + offset));
++					if (!name.empty() && (root ? name.front() == u'\\' : name.front() != u'\\')) {
++						call.ret(0xc0000033U);
++						return;
++					}
++				}
++			}
++			if (name.empty()) {
++				mapping->descriptor = ::memfd_create("raven-section", MFD_CLOEXEC);
++				if (mapping->descriptor < 0 || ::ftruncate(mapping->descriptor, off_t(mapping->size))) {
++					call.ret(status_no_memory);
++					return;
++				}
++			} else {
++				uint32_t error = 0;
++				mapping->descriptor = open_named_section(name, mapping->size, true, existed, mapping->backing, error);
++				if (mapping->descriptor < 0) {
++					call.ret(error == 8 ? status_no_memory : 0xc0000022U);
++					return;
++				}
++				mapping->name = object_manager_name(name);
++				if (existed) {
++					if (!(attributes & obj_openif)) {
++						call.ret(status_name_collision);
++						return;
++					}
++					struct stat metadata{};
++					if (::fstat(mapping->descriptor, &metadata) != 0) {
++						call.ret(0xc0000022U);
++						return;
++					}
++					mapping->size = uint64_t(metadata.st_size);
++				}
+ 			}
+ 		}
+ 		mapping->protection = call.u32(4);
+@@ -592,10 +663,10 @@
+ 		}
+ 		objects.set_access(made.value, call.u32(1) ? call.u32(1) : 0xf001f);
+ 		// OBJ_INHERIT in the object attributes lets children created with handle inheritance receive the section.
+-		if (call[2] && (call.load<uint32_t>(call[2] + (call.pointer_width() == 8 ? 24 : 12)) & 0x2))
++		if (attributes & 0x2)
+ 			objects.set_inherit(made.value, true);
+ 		call.store_pointer(call[0], made.value);
+-		call.ret(0);
++		call.ret(existed ? status_name_exists : 0);
+ 	});
+ 	registry.add("NtQuerySection", 5, [&, image_headers](ApiCall &call) {
+ 		constexpr uint32_t status_invalid_handle = 0xc0000008U, status_invalid_info_class = 0xc0000003U, status_info_length_mismatch = 0xc0000004U, sec_commit = 0x8000000,
