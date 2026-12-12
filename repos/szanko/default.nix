@@ -71,7 +71,6 @@ pkgs ? import <nixpkgs> { }
  
   # some-qt5-package = pkgs.libsForQt5.callPackage ./pkgs/some-qt5-package { };
   stardrop = pkgs.callPackage ./pkgs/stardrop { };
-  redlib = pkgs2611.callPackage ./pkgs/redlib { };
 
   knime = pkgs.callPackage ./pkgs/knime { };
 
