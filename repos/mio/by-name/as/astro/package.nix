@@ -1,0 +1,5 @@
+{ fetchtorrent-high-peer-limit }:
+fetchtorrent-high-peer-limit {
+  url = "magnet:?xt=urn:btih:D3D2FBFC5F7EA22D35F39D55B561ACBE440C8E6F";
+  hash = "";
+}
