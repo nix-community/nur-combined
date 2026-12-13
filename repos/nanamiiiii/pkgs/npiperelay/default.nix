@@ -7,13 +7,13 @@
 }:
 stdenv.mkDerivation rec {
   pname = "npiperelay";
-  version = "1.12.3";
+  version = "1.13.0";
 
   src = fetchFromGitHub {
     owner = "albertony";
     repo = "npiperelay";
     tag = "v${version}";
-    hash = "sha256-12kbu9TDrYslgEy9++iVoYYlsicBtNGD2XBu7jCE1ig=";
+    hash = "sha256-Gcz3vmEpXPUHCjVoREXKTr1d7SEkaywxtK8ucrxB410=";
   };
 
   nativeBuildInputs = [ go ];
