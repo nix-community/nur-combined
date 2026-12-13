@@ -1,0 +1,12 @@
+--- a/libs/video/rsx_vulkan_backend.c
++++ b/libs/video/rsx_vulkan_backend.c
+@@ -2256,6 +2256,9 @@
+     const int place = 0;
+ #endif
+     Uint32 flags = SDL_WINDOW_VULKAN | (behind || place ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN);
++#ifdef __linux__
++    flags |= SDL_WINDOW_RESIZABLE;
++#endif
+     if (vk_env_on("PS3RECOMP_VK_FULLSCREEN")) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+     const u32 base_w = s_win_base_w ? s_win_base_w : s_vk.width;
+     const u32 base_h = s_win_base_h ? s_win_base_h : s_vk.height;

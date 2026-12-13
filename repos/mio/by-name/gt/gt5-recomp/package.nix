@@ -103,6 +103,9 @@ stdenv.mkDerivation {
     cp -a ${ps3recomp} ps3recomp
     chmod -R u+w ps3recomp
     patch --directory=ps3recomp --strip=1 < GT5/patches/ps3recomp.patch
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      patch --directory=ps3recomp --strip=1 < ${./linux-resizable-window.patch}
+    ''}
 
     # Nixpkgs' non-interactive bash has no compgen builtin, so upstream's
     # `compgen -G` test always fails and the SPU jobs never get lifted.
