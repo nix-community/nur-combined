@@ -1,4 +1,4 @@
-{ requireFile, torrentFetcher }:
+{ pkgs, requireFile }:
 {
   url,
   hash,
@@ -7,9 +7,14 @@
   ...
 }@args:
 if hash == "" then
-  torrentFetcher {
+  pkgs.fetchtorrent {
     inherit url;
     hash = "";
+    backend = "transmission";
+    config = {
+      "peer-limit-global" = 1000;
+      "peer-limit-per-torrent" = 500;
+    };
   }
 else
   requireFile {

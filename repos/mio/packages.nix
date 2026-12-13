@@ -38,8 +38,6 @@ let
     in
     (lib.mapAttrs (_: packagePath: self.callPackage packagePath { }) packageFiles)
     // {
-      fetchtorrentImpl = pkgs.fetchtorrent;
-      torrentFetcher = self.fetchtorrent;
       aria2-wrapped = self.callPackage ./by-name/ar/aria2-wrapped/package.nix {
         aria2 = self.aria2_patched;
       };
@@ -73,13 +71,25 @@ let
           recurseForDerivations = false;
         };
     }
-    // lib.optionalAttrs torrentMode { requireFileT = self.fetchtorrent; }
+    // lib.optionalAttrs torrentMode {
+      requireFileT =
+        args:
+        pkgs.fetchtorrent (
+          args
+          // {
+            backend = "transmission";
+            config = {
+              "peer-limit-global" = 1000;
+              "peer-limit-per-torrent" = 500;
+            }
+            // (args.config or { });
+          }
+        );
+    }
   );
   exportedByName = builtins.removeAttrs byName [
     "ocamlPackages"
     "mkCutefishDerivation"
-    "fetchtorrentImpl"
-    "torrentFetcher"
   ];
 in
 exportedByName
