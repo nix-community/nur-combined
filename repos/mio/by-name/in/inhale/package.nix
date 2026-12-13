@@ -1,62 +1,67 @@
 {
   lib,
   stdenvNoCC,
-  fetchFromGitHub,
-  python3,
   makeWrapper,
+  coreutils,
+  inhale-launcher,
+  kiblandnup,
+  gameDump ? "${kiblandnup}/KirbySwitch2.nup",
 }:
 
-let
-  python = python3.withPackages (ps: [
-    ps.lz4
-    ps.numpy
-    ps.capstone
-    ps.unicorn
-    ps.zstandard
-    ps.fonttools
-    ps.pillow
-    ps.archspec
-  ]);
-in
-stdenvNoCC.mkDerivation (finalAttrs: {
+stdenvNoCC.mkDerivation {
   pname = "inhale";
-  version = "0.8.2";
-
-  src = fetchFromGitHub {
-    owner = "mario-ttide";
-    repo = "Inhale";
-    tag = "v${finalAttrs.version}";
-    hash = "sha256-7Z83j201wr7rjFYmvhiJrSKjwWXlJf7qclKY08mZTAU=";
-  };
+  inherit (inhale-launcher) version;
+  src = inhale-launcher.src;
 
   nativeBuildInputs = [
-    python
+    inhale-launcher
     makeWrapper
   ];
 
+  strictDeps = true;
   dontConfigure = true;
+  # Keep the native executable's segment layout and its link-time RUNPATH.
+  dontPatchELF = true;
+  dontStrip = true;
+
+  postPatch = ''
+    printf 'v%s\n' "${inhale-launcher.version}" > VERSION
+    substituteInPlace host/posix/win32_posix.c \
+      --replace-fail '    if (!m) {
+            exe_path(path, sizeof path);' '    if (!m) {
+            const char *game_dir = getenv("INHALE_GAME_DIR");
+            if (game_dir && *game_dir)
+                snprintf(path, sizeof path, "%s/inhale", game_dir);
+            else
+                exe_path(path, sizeof path);'
+  '';
 
   buildPhase = ''
     runHook preBuild
-    python -m compileall -q .
+    export RX_MARCH=x86-64-v2
+    export XDG_CACHE_HOME="$TMPDIR/cache"
+    inhale-python nx2/make_game.py --nup ${lib.escapeShellArg (toString gameDump)} \
+      --out "$TMPDIR/game" --work "$TMPDIR/work" \
+      --jobs "$NIX_BUILD_CORES" --no-prepare-shaders
     runHook postBuild
   '';
 
   installPhase = ''
     runHook preInstall
-    mkdir -p $out/share/inhale $out/bin
-    cp -R . $out/share/inhale/source
-    makeWrapper ${python}/bin/python3 $out/bin/inhale \
-      --add-flags "-I $out/share/inhale/source" \
-      --set PYTHONPATH "$out/share/inhale/source"
+    mkdir -p "$out/bin" "$out/share"
+    mv "$TMPDIR/game" "$out/share/inhale"
+    install -m 755 ${./launch.sh} "$out/bin/inhale"
+    substituteInPlace "$out/bin/inhale" --replace-fail '@game@' "$out/share/inhale"
+    wrapProgram "$out/bin/inhale" \
+      --prefix PATH : "${lib.makeBinPath [ coreutils ]}" \
+      --prefix LD_LIBRARY_PATH : "${inhale-launcher.runtimeLibPath}"
     runHook postInstall
   '';
 
-  meta = {
-    description = "Tools to build Kirby and the Forgotten Land (Switch 2) natively on PC";
-    homepage = "https://github.com/mario-ttide/Inhale";
-    license = lib.licenses.gpl3Plus;
+  passthru = { inherit (inhale-launcher) updateScript; };
+
+  meta = inhale-launcher.meta // {
+    description = "Native recompilation of Kirby and the Forgotten Land (Switch 2)";
     mainProgram = "inhale";
-    platforms = lib.platforms.linux;
   };
-})
+}

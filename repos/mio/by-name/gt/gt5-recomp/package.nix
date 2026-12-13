@@ -10,6 +10,7 @@
   glslang,
   makeWrapper,
   ninja,
+  openssl,
   pkg-config,
   python3,
   git,
@@ -92,6 +93,7 @@ stdenv.mkDerivation {
     coreutils
     makeWrapper
     ninja
+    openssl
     pkg-config
     pythonEnv
   ];
@@ -116,6 +118,18 @@ stdenv.mkDerivation {
     ''}
     ${lib.optionalString stdenv.hostPlatform.isAarch64 ''
       patch --directory=ps3recomp --strip=1 < ${./ps3recomp-aarch64.patch}
+    ''}
+
+    # macOS's /usr/lib/libcrypto.dylib aborts on load ("loading libcrypto in
+    # an unsafe way") and both find_library() and a bare "libcrypto.dylib"
+    # resolve to it, so the script's OpenSSL AES backend must try Nix's
+    # libcrypto first and never the system one.
+    ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+      substituteInPlace GT5/scripts/ps3_unlock.py \
+        --replace-fail 'names = [path] if path else []' \
+          'names = ["${lib.getLib openssl}/lib/libcrypto.dylib"] + ([path] if path and not path.startswith("/usr/lib/") else [])' \
+        --replace-fail 'names += ["libcrypto.so.3", "libcrypto.so.1.1", "libcrypto.dylib"]' \
+          'names += ["libcrypto.so.3", "libcrypto.so.1.1"]'
     ''}
 
     # Nixpkgs' non-interactive bash has no compgen builtin, so upstream's
