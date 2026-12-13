@@ -2,7 +2,7 @@
 
 An [NUR](https://github.com/nix-community/NUR) repository for packages we need.
 
-![Build and populate cache](https://github.com/Forkprince/nur-packages/workflows/Build%20and%20populate%20cache/badge.svg)
+![Build/Populate Cache](https://github.com/ForkPrince/nur-packages/workflows/Build%2FPopulate%20Cache/badge.svg)
 [![Cachix Cache](https://img.shields.io/badge/cachix-forkprince-blue.svg)](https://forkprince.cachix.org)
 
 ## Package Types
