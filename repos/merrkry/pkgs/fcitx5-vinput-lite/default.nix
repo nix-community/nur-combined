@@ -22,13 +22,13 @@ stdenv.mkDerivation (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "fcitx5-vinput-lite";
-  version = "2.5.0";
+  version = "3.0.0";
 
   src = fetchFromGitHub {
-    owner = "fcitx5-vinput";
-    repo = "fcitx5-vinput";
+    owner = "vinput-universe";
+    repo = "vinput";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-T1DI9WXTWJ8pNbCa1JHbLyvbpt4oqaGtDb48cBsq89U=";
+    hash = "sha256-LeVg7PrZq8tr3GmGzM2oyIeBM6RYI4CFM+Ty0p7dBA0=";
   };
 
   strictDeps = true;
@@ -90,8 +90,8 @@ stdenv.mkDerivation (finalAttrs: {
 
   meta = {
     description = "Voice input for Fcitx5 with cloud ASR and LLM rewriting";
-    homepage = "https://github.com/fcitx5-vinput/fcitx5-vinput";
-    changelog = "https://github.com/fcitx5-vinput/fcitx5-vinput/releases/tag/v${finalAttrs.version}";
+    homepage = "https://github.com/vinput-universe/vinput";
+    changelog = "https://github.com/vinput-universe/vinput/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.gpl3Only;
     maintainers = with lib.maintainers; [ merrkry ];
     platforms = [
