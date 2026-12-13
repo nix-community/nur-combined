@@ -1,26 +1,11 @@
 {
   lib,
+  pkgs,
+  python3,
   fetchPypi,
-  buildPythonPackage,
-
-  # build-system
-  hatchling,
-  uv-dynamic-versioning,
-
-  # dependencies
-  click,
-  httpx,
-  loguru,
-  pillow,
-  pyperclip,
-  python-dotenv,
-  rich,
-
-  # tests
-  versionCheckHook,
 }:
 
-buildPythonPackage (finalAttrs: {
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "images-upload-cli";
   version = "3.0.6";
   pyproject = true;
@@ -32,23 +17,23 @@ buildPythonPackage (finalAttrs: {
   };
 
   build-system = [
-    hatchling
-    uv-dynamic-versioning
+    python3.pkgs.hatchling
+    python3.pkgs.uv-dynamic-versioning
   ];
 
   dependencies = [
-    click
-    httpx
-    loguru
-    pillow
-    pyperclip
-    python-dotenv
-    rich
+    python3.pkgs.click
+    python3.pkgs.httpx
+    python3.pkgs.loguru
+    python3.pkgs.pillow
+    python3.pkgs.pyperclip
+    python3.pkgs.python-dotenv
+    python3.pkgs.rich
   ];
 
   pythonImportsCheck = [ "images_upload_cli" ];
 
-  nativeInstallCheckInputs = [ versionCheckHook ];
+  nativeInstallCheckInputs = [ pkgs.versionCheckHook ];
   doInstallCheck = true;
 
   meta = {
