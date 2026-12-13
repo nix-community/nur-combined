@@ -12,8 +12,7 @@
 , curl
 , libarchive
 , openssl
-, pipewire
-, cli11
+, libpulseaudio
 , nlohmann_json
 , clang
 , mold
@@ -24,13 +23,13 @@
 
 stdenv.mkDerivation {
   pname = "fcitx5-vinput-lite";
-  version = "2.4.2";
+  version = "2.5.0";
 
   src = fetchFromGitHub {
     owner = "xifan2333";
     repo = "fcitx5-vinput";
-    rev = "ac545c6c5ec1105f0c4ec8b54b21dd3a79a544a4";
-    hash = "sha256-jZxyxDEUYuGDh7c27yiGYn6BW0KzfgwX+HW9nXmvCoo=";
+    rev = "66a4ac2f631889a1700b5af03e42a71be6852fbe";
+    hash = "sha256-T1DI9WXTWJ8pNbCa1JHbLyvbpt4oqaGtDb48cBsq89U=";
   };
 
   patches = lib.optional withKeyRepeatFix ./vinput-key-repeat.patch;
@@ -53,16 +52,14 @@ stdenv.mkDerivation {
     curl
     libarchive
     openssl
-    pipewire
+    libpulseaudio
     qt6.qtbase
-    cli11
     nlohmann_json
     clang
     mold
   ];
   cmakeFlags = [
     "-DVINPUT_ENABLE_LOCAL_ASR=OFF"
-    "-DVINPUT_FETCH_CLI11=OFF"
     "-DCMAKE_BUILD_TYPE=Release"
     "-DCMAKE_C_COMPILER=clang"
     "-DCMAKE_CXX_COMPILER=clang++"

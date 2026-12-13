@@ -73,6 +73,16 @@ void run() {
     config.setValueByPath("CommandKeys/0", "Control+F9");
     config.setValueByPath("MenuKey/0", "Shift+F9");
     engine.setConfig(config);
+    auto seedSession = [&](VinputEngine::Session::Phase phase, const fcitx::Key &trigger,
+                           auto start, bool command, TriggerMode mode) {
+        auto &session = engine.session_.emplace();
+        session.phase = phase;
+        session.ic = &ic;
+        session.trigger = trigger;
+        session.press_time = start;
+        session.command_mode = command;
+        session.stop_on_release = mode != TriggerMode::Tap;
+    };
 
     for (auto mode : {TriggerMode::Hold, TriggerMode::Tap, TriggerMode::Both}) {
         for (bool command : {false, true}) {
@@ -84,8 +94,7 @@ void run() {
                 const auto now = std::chrono::steady_clock::now();
                 engine.config_.triggerMode.setValue(mode);
                 engine.trigger_mode_ = mode;
-                engine.session_ = VinputEngine::Session{
-                    phase, &ic, trigger, now, command, false, true, {}, mode != TriggerMode::Tap};
+                seedSession(phase, trigger, now, command, mode);
                 engine.held_key_sym_ = FcitxKey_F9;
                 engine.held_role_ =
                     command ? VinputEngine::HotkeyRole::Command : VinputEngine::HotkeyRole::Trigger;
@@ -132,15 +141,7 @@ void run() {
             const auto start = std::chrono::steady_clock::now() - std::chrono::seconds(1);
             engine.config_.triggerMode.setValue(mode);
             engine.trigger_mode_ = mode;
-            engine.session_ = VinputEngine::Session{VinputEngine::Session::Phase::Recording,
-                                                    &ic,
-                                                    trigger,
-                                                    start,
-                                                    command,
-                                                    false,
-                                                    true,
-                                                    {},
-                                                    true};
+            seedSession(VinputEngine::Session::Phase::Recording, trigger, start, command, mode);
             engine.held_key_sym_ = FcitxKey_F9;
             engine.held_role_ =
                 command ? VinputEngine::HotkeyRole::Command : VinputEngine::HotkeyRole::Trigger;
