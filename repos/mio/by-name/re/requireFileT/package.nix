@@ -1,32 +1,28 @@
-{ pkgs, requireFile }:
+{
+  lib,
+  runCommand,
+  requireFile,
+}:
 {
   id ? "",
-  hash,
+  hash ? "",
   name ? id,
-  message ? null,
+  message ? ''
+    This package requires a file or a directory.
+    Please get it and add it to the Nix store:
+
+      nix-store --add-fixed sha256 <file or a directory>
+
+    Or override the package's argument.
+  '',
   ...
 }@args:
 if hash == "" then
-  pkgs.runCommand name { } ''
-    echo "This package requires a file." >&2
-    echo "Please get it and add it to the Nix store," >&2
-    echo "or override the package's argument"
+  runCommand name { } ''
+    echo ${lib.escapeShellArg message} >&2
     exit 1
   ''
 else
   requireFile {
-    inherit name;
-    hash = hash;
-    message =
-      if message != null then
-        message
-      else
-        ''
-          This package requires a file.
-          Please get it and add it to the Nix store:
-
-            nix-store --add-fixed sha256 <file>
-
-          Or override the package's argument.
-        '';
+    inherit name hash message;
   }
