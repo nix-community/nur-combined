@@ -17,27 +17,27 @@ kobodl book get xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 
 python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "kobo-book-downloader";
-  version = "0.14.0";
+  version = "0.15.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "subdavis";
     repo = "kobo-book-downloader";
     tag = finalAttrs.version;
-    hash = "sha256-z1q5kqcyJFbmRzQQyAIjDk3lBholwcKsbrsss5eOumQ=";
+    hash = "sha256-MSzowx+C+J8CigPu3JBBlelyWsKCn/t4meyR1mwTooE=";
   };
 
   postPatch = ''
     # remove dataclasses dependency
     # unpin dependencies
     sed -i -E '
-      /^dataclasses /d;
-      s/(dataclasses-json|flask|setuptools|tabulate) = ".*"/\1 = "*"/;
+      /"dataclasses[<=>].*",/d;
+      s/"(dataclasses-json|flask|setuptools|tabulate)[<=>].*"/"\1"/;
     ' pyproject.toml
   '';
 
   build-system = [
-    python3.pkgs.poetry-core
+    python3.pkgs.hatchling
   ];
 
   dependencies = with python3.pkgs; [
