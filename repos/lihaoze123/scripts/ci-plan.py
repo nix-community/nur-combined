@@ -9,7 +9,8 @@ import sys
 from cache_metadata import fetch_metadata, read_token
 
 
-def make_plan(rows, lookup=None):
+def make_plan(rows, lookup=None, *, pull_request=False):
+    evaluation_only = []
     jobs, cached, errors, paths = [], [], [], []
     for row in rows:
         attr = row.get("attr", "<evaluation>")
@@ -22,6 +23,10 @@ def make_plan(rows, lookup=None):
             continue
         outputs.sort()
         paths.extend(outputs)
+        # PR runners have neither the manual installers nor private Attic access.
+        if pull_request and row.get("extraValue", {}).get("requiresManualDownload"):
+            evaluation_only.append(attr)
+            continue
         # A hit in an upstream cache is not a hit in our private cache.
         if lookup and all(lookup(path) is not None for path in outputs):
             cached.append(attr)
@@ -30,6 +35,7 @@ def make_plan(rows, lookup=None):
     return {
         "matrix": {"include": jobs or [{"attr": "__skip_build", "outPaths": [], "skip": True}]},
         "cached": cached,
+        "evaluationOnly": evaluation_only,
         "errors": errors,
         "paths": sorted(set(paths)),
     }
@@ -38,7 +44,7 @@ def make_plan(rows, lookup=None):
 def main():
     rows = [json.loads(line) for line in Path(sys.argv[1]).read_text().splitlines() if line.strip()]
     lookup = fetch_metadata if read_token() else None
-    plan = make_plan(rows, lookup)
+    plan = make_plan(rows, lookup, pull_request=os.environ.get("GITHUB_EVENT_NAME") == "pull_request")
     if int(os.environ.get("EVAL_EXIT_CODE", "0")) and not plan["errors"]:
         plan["errors"].append({"attr": "<evaluation>", "error": "Evaluator exited unsuccessfully; see its log"})
     if not rows:
@@ -55,6 +61,8 @@ def main():
     if summary:
         with open(summary, "a") as output:
             output.write(f"Private cache hits: {len(plan['cached'])}; packages to build: {sum(not j['skip'] for j in plan['matrix']['include'])}; evaluation errors: {len(plan['errors'])}\n")
+            for attr in plan["evaluationOnly"]:
+                output.write(f"\n- `{attr}` evaluated only (manual installer required).\n")
             for error in plan["errors"]:
                 output.write(f"\n- `{error['attr']}`: {error['error']}\n")
 

@@ -78,7 +78,10 @@ appimageTools.wrapAppImage {
     install -Dm444 ${translationSource}/LICENSE \
       "$out/share/licenses/${pname}/translation-LICENSE"
   '';
-  passthru = { inherit contents translationSource skipLogin; };
+  passthru = {
+    requiresManualDownload = true;
+    inherit contents translationSource skipLogin;
+  };
   meta = {
     description = "Cisco Packet Tracer with Simplified Chinese translation and optional offline login patch";
     homepage = "https://www.netacad.com/courses/packet-tracer";

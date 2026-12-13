@@ -153,7 +153,10 @@ stdenvNoCC.mkDerivation {
     })
   ];
 
-  passthru = { inherit legacyOpenSSL legacyTranslation translationSource skipLogin enableLegacyExtensions; };
+  passthru = {
+    requiresManualDownload = true;
+    inherit legacyOpenSSL legacyTranslation translationSource skipLogin enableLegacyExtensions;
+  };
   meta = {
     description = "Cisco Packet Tracer 6.3 with Simplified Chinese translation and optional offline login patch";
     homepage = "https://www.netacad.com/courses/packet-tracer";

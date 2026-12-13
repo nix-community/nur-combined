@@ -28,6 +28,24 @@ DEV = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-example-dev"
 
 
 class CachePlanTests(unittest.TestCase):
+    def test_pr_evaluates_manual_downloads_and_builds_other_packages(self):
+        manual = {"attr": "manual", "outputs": {"out": OUT}, "extraValue": {"requiresManualDownload": True}}
+        regular = {"attr": "regular", "outputs": {"out": DEV}}
+        plan = planner.make_plan([manual, regular], pull_request=True)
+        self.assertEqual(plan["evaluationOnly"], ["manual"])
+        self.assertEqual(plan["cached"], [])
+        self.assertEqual([job["attr"] for job in plan["matrix"]["include"]], ["regular"])
+        self.assertEqual(set(plan["paths"]), {OUT, DEV})
+        self.assertEqual(planner.make_plan([manual])["matrix"]["include"][0]["attr"], "manual")
+        self.assertEqual(planner.make_plan([manual], lambda _: {})["cached"], ["manual"])
+
+    def test_pr_manual_download_still_requires_valid_outputs(self):
+        row = {"attr": "manual", "outputs": {"out": None}, "extraValue": {"requiresManualDownload": True}}
+        plan = planner.make_plan([row], pull_request=True)
+        self.assertEqual(plan["errors"][0]["attr"], "manual")
+        self.assertFalse(plan["evaluationOnly"])
+        self.assertTrue(plan["matrix"]["include"][0]["skip"])
+
     def test_upstream_hit_still_needs_private_upload(self):
         result = planner.make_plan([{"attr": "example", "outputs": {"out": OUT}, "cacheStatus": "cached"}], lambda _: None)
         self.assertEqual(result["matrix"]["include"][0]["attr"], "example")
