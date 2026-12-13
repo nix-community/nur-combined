@@ -1,6 +1,7 @@
 { pkgs, requireFile }:
 {
-  url,
+  id ? "",
+  url ? "magnet:?xt=urn:btih:${id}",
   hash,
   name ?
     if (builtins.match ".*xt=urn:bt[im]h:([^&]{64}|[^&]{40}).*" url) == null then

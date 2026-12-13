@@ -92,7 +92,7 @@
             v
           else
             null
-        ) legacyPackages.${system}
+        ) (builtins.removeAttrs legacyPackages.${system} [ "__fetch" ])
       );
       nixosModules = import ./modules;
       homeModules = import ./home-modules;

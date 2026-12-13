@@ -73,10 +73,15 @@ let
     }
     // lib.optionalAttrs fetchMode {
       requireFileT =
-        args:
+        {
+          id ? "",
+          url ? "magnet:?xt=urn:btih:${id}",
+          ...
+        }@args:
         pkgs.fetchtorrent (
           args
           // {
+            inherit url;
             backend = "transmission";
             config = {
               "peer-limit-global" = 1000;

@@ -6,7 +6,7 @@
 }:
 let
   data = requireFileT {
-    url = "magnet:?xt=urn:btih:IZOWUDVMHAPGRSTXCFPUJ4M7BSLIXFMQ";
+    id = "IZOWUDVMHAPGRSTXCFPUJ4M7BSLIXFMQ";
     hash = "sha256-fgW40p8I8t19G6Sr9MWPVp/Sf8TKUdKhwq8oJ6rM8aM=";
   };
   exe = fetchurlAria2 {
