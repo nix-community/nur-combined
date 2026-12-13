@@ -126,36 +126,6 @@
     };
     date = "2026-10-01";
   };
-  magpie = {
-    pname = "magpie";
-    version = "v0.1.6343";
-    src = fetchFromGitHub {
-      owner = "yetone";
-      repo = "magpie";
-      rev = "v0.1.6343";
-      fetchSubmodules = false;
-      sha256 = "sha256-CthryaubDlkeQ3obsBqYuLjPtsR2ZTDIxuu9KLwLlUo=";
-    };
-    extract = {
-      "internal/gui/icon-256.png" = ./. + "/sha256-CthryaubDlkeQ3obsBqYuLjPtsR2ZTDIxuu9KLwLlUo=/internal/gui/icon-256.png";
-    };
-  };
-  magpie-bin-aarch64 = {
-    pname = "magpie-bin-aarch64";
-    version = "0.1.6343";
-    src = fetchurl {
-      url = "https://github.com/yetone/magpie-releases/releases/download/v0.1.6343/magpie-linux-arm64";
-      sha256 = "sha256-EIHYdn5Td+daVouJDk7I9gQi49zO6jKIfKM4PbHt4jw=";
-    };
-  };
-  magpie-bin-x86_64 = {
-    pname = "magpie-bin-x86_64";
-    version = "0.1.6343";
-    src = fetchurl {
-      url = "https://github.com/yetone/magpie-releases/releases/download/v0.1.6343/magpie-linux-amd64";
-      sha256 = "sha256-0kQ51Srg+xoUmTnXM+1K5hark32+6sFdL2fM8Cj3cJk=";
-    };
-  };
   pi = {
     pname = "pi";
     version = "dd30101cfc5b0609411dd80b6f93adbc14db14cf";
@@ -258,6 +228,24 @@
       url = "https://github.com/yuh-G/rikkahub-desktop/releases/download/v2.0.0-preview-v6/Rikkahub_2.0.0-preview-v6_linux_x64.tar.gz";
       sha256 = "sha256-SWxyARNifDea5BQlpfJ07TmNCPJEgSokhQWd2XR9c/c=";
     };
+  };
+  wl-longshot = {
+    pname = "wl-longshot";
+    version = "1d9ef89766b6242b1c4bf01020010be246ab0a68";
+    src = fetchFromGitHub {
+      owner = "SHORiN-KiWATA";
+      repo = "wl-longshot";
+      rev = "1d9ef89766b6242b1c4bf01020010be246ab0a68";
+      fetchSubmodules = false;
+      sha256 = "sha256-GIoZv5QzqPMjBEI1ef0ovWGPRc/JE/Grk0yKnNSNsC0=";
+    };
+    cargoLock."Cargo.lock" = {
+      lockFile = ./. + "/sha256-GIoZv5QzqPMjBEI1ef0ovWGPRc_JE_Grk0yKnNSNsC0=/Cargo.lock";
+      outputHashes = {
+
+      };
+    };
+    date = "2026-10-23";
   };
   xwaylandvideobridge = {
     pname = "xwaylandvideobridge";
