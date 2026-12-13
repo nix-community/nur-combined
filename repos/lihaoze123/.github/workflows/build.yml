@@ -87,6 +87,13 @@ jobs:
             echo "A newer push superseded this notification."
             exit 0
           fi
+          # NUR may have picked up this commit through another repository's update.
+          if registered=$(gh api repos/nix-community/NUR/contents/repos.json.lock \
+            -H 'Accept: application/vnd.github.raw+json' --jq '.repos.lihaoze123.rev') &&
+            [[ "$registered" == "$GITHUB_SHA" ]]; then
+            echo "NUR already contains this revision."
+            exit 0
+          fi
           status=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
             --output "$RUNNER_TEMP/nur-response" --write-out '%{http_code}' \
             -X POST "https://nur-update.nix-community.org/update?repo=lihaoze123") || status=000

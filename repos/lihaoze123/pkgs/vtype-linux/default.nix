@@ -93,6 +93,8 @@ stdenv.mkDerivation {
   cmakeDir = "../fcitx5-wetype";
   cmakeFlags = [ "-DWETYPE_PYTHON_EXECUTABLE=${placeholder "out"}/libexec/wetype-python" ];
   doCheck = true;
+  # Tests import patched cloud modules. Keep their timestamped bytecode out of the package.
+  env.PYTHONDONTWRITEBYTECODE = "1";
   checkPhase = ''
     runHook preCheck
     ctest --output-on-failure
