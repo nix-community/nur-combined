@@ -3,6 +3,7 @@
   rustPlatform,
   fetchFromGitea,
   pkg-config,
+  aws-lc,
   dbus,
   sqlite,
   pcsclite,
@@ -11,7 +12,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "oct-git";
-  version = "0.1.8";
+  version = "0.1.12";
 
   strictDeps = true;
   __structuredAttrs = true;
@@ -21,16 +22,17 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "openpgp-card";
     repo = "oct-git";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-lKgd0odI6zywgc0+rusa9B/scvFN/k5PhEyO5TskJp4=";
+    hash = "sha256-Dvgtk8FKTgSQpL3cx0BHnQnTkLXczUwHU+ZKl+7BOUQ=";
   };
 
-  cargoHash = "sha256-ZugVdRKZPh5rAsPf92XW4hh7E/FBLr8Y1VhDHwEbZ3Y=";
+  cargoHash = "sha256-Nuk8yROlOnvcn77e4T5C0LQStm7mJWsxwQ5dpJT1jMg=";
 
   nativeBuildInputs = [
     pkg-config
   ];
 
   buildInputs = [
+    aws-lc
     dbus
     pcsclite
     sqlite
@@ -38,6 +40,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   env = {
     LIBSQLITE3_SYS_USE_PKG_CONFIG = true;
+    AWS_LC_SYS_USE_SYSTEM = 1;
   };
 
   doCheck = false; # https://codeberg.org/openpgp-card/oct-git/issues/31
