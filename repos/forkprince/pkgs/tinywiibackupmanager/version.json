@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "6.2.0",
+  "version": "6.3.0",
   "platforms": {
     "aarch64-darwin": {
       "file": "TinyWiiBackupManager-v{version}-macos-universal.dmg",
-      "hash": "sha256-N381M8LyVyETeB7iKuBtBxo4UTFSDJX0nfH8nBeebO0="
+      "hash": "sha256-MXt3kFkRHlVZuN45zqYy7UpJp1J/+IuE62hVEml5ZaM="
     },
     "x86_64-linux": {
       "file": "TinyWiiBackupManager-v{version}-linux-x86_64.AppImage",
-      "hash": "sha256-wHr4rak5G+5cCCxjyws//UJwFf1tgxpFP0tz1ZikTQU="
+      "hash": "sha256-Jiyb2bz0X4LFbMe90c43xB4bZhFTTNRnSH52lz2INCQ="
     },
     "aarch64-linux": {
       "file": "TinyWiiBackupManager-v{version}-linux-aarch64.AppImage",
-      "hash": "sha256-cJtJLxz5cU1+4Fk9ClB4RvRiyj5bil/slfmDJf8bZY4="
+      "hash": "sha256-JxabP9W9rSOrcaC/iFc4pwuCVEQW7T3vu3+um+OAA8A="
     }
   }
 }

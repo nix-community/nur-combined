@@ -5,10 +5,10 @@
     "repo": "CachyOS/proton-cachyos",
     "skip_prerelease": true
   },
-  "version": "cachyos-11.0-20261015-slr",
+  "version": "cachyos-11.0-20261203-slr",
   "asset": {
     "file": "proton-{version}-x86_64_v3.tar.xz",
-    "hash": "sha256-USZ7wVV069xmGJdtyg6b/pdv7qqLkUkSZEyHiiVIs1o=",
+    "hash": "sha256-NvZqYRqNwcvPDdwfevQrm7tbOT4LxIO/9zAM8T+abro=",
     "unpack": true
   },
   "force": true
