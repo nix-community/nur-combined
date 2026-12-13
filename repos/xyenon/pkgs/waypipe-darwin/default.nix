@@ -11,16 +11,16 @@
 
 rustPlatform.buildRustPackage {
   pname = "waypipe-darwin";
-  version = "0.11.2-darwin.1-unstable-2026-10-02";
+  version = "0.11.3-darwin.1-unstable-2026-12-12";
 
   src = fetchFromGitHub {
     owner = "J-x-Z";
     repo = "waypipe-darwin";
-    rev = "ac82084a4e154742c0f2a1a0303fdb4b562826c1";
-    hash = "sha256-0y5q3U55gPToG9oW/DX7H52r2geDwwiUAyF9/rvyL4o=";
+    rev = "13a3f8523d570d0cf26266640f699f42d8aa41a0";
+    hash = "sha256-1Ch+mmHzjJAwzUb2xEWXvxIQ5G6pD1Dlk4WhVFQMJlo=";
   };
 
-  cargoHash = "sha256-38C9H1NL14xuacvjlUR45EYomdUznKC5BXg1Y5RkSH4=";
+  cargoHash = "sha256-1ByTuQ2PenNPgWFHbAUjhGj2WCwlZ9sd5esloSzqfBI=";
 
   nativeBuildInputs = [
     pkg-config

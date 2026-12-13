@@ -14,16 +14,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cocoa-way";
-  version = "2.1.3";
+  version = "2.1.4";
 
   src = fetchFromGitHub {
     owner = "J-x-Z";
     repo = "cocoa-way";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-NeqIKikhLoqjKojsVmcnDnmSY6NykcCyWWL8iRVjpKE=";
+    hash = "sha256-fsv4NVTPmfUkYyefUkVlwCychZq013JlutGqrkmhhSU=";
   };
 
-  cargoHash = "sha256-zhRbswxhchLEe5bfacobnjS1QMW9PuZkjYsi1/OxI5U=";
+  cargoHash = "sha256-Lk0pnIKSOK5dhTg82/csWLy4BBy/JawaGzer/VQ3hQY=";
 
   nativeBuildInputs = [
     pkg-config
