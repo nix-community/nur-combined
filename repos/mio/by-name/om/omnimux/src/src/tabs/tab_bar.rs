@@ -32,13 +32,12 @@ pub fn render_tab_bar(
         .id("tab_bar")
         .flex()
         .flex_row()
-        .w_full()
+        .flex_1()
+        .min_w(px(0.0))
+        .h_full()
         .overflow_x_scroll()
         .track_scroll(&this.tab_scroll_handle)
-        .bg(colors.bar)
-        .h(px(32.0))
-        .items_center()
-        .occlude();
+        .items_center();
 
     for (i, session) in this.tabs.iter().enumerate() {
         let bg_color = if i == this.active_tab {
@@ -174,5 +173,59 @@ pub fn render_tab_bar(
         tab_bar = tab_bar.child(tab);
     }
 
-    tab_bar
+    let action_button = |id: &'static str, glyph: &'static str| {
+        div()
+            .id(id)
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .justify_center()
+            .h(px(28.0))
+            .w(px(32.0))
+            .rounded_sm()
+            .cursor_pointer()
+            .hover(|style| style.bg(colors.hover))
+            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                window.prevent_default();
+                cx.stop_propagation();
+            })
+            .child(
+                div()
+                    .child(glyph)
+                    .font_family("Symbols Nerd Font Mono")
+                    .text_color(colors.text),
+            )
+    };
+
+    div()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .w_full()
+        .h(px(32.0))
+        .bg(colors.bar)
+        .border_b_1()
+        .border_color(colors.border)
+        .occlude()
+        .child(tab_bar)
+        .child(action_button("new_tab_btn", "\u{f067}").on_click(cx.listener(
+            |this, _, window, cx| {
+                cx.stop_propagation();
+                this.open_host_prompt(window, cx);
+            },
+        )))
+        .child(action_button("search_btn", "\u{f002}").on_click(cx.listener(
+            |this, _, window, cx| {
+                cx.stop_propagation();
+                this.find(window, cx);
+            },
+        )))
+        .child(action_button("settings_btn", "\u{f013}").on_click(cx.listener(
+            |this, _, _, cx| {
+                cx.stop_propagation();
+                this.show_settings = true;
+                this.focus_ui = true;
+                cx.notify();
+            },
+        )))
 }

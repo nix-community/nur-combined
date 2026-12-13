@@ -338,7 +338,11 @@ impl Render for TerminalTabs {
                 .key_context("omnimux"),
             cx,
         )
-            .child(chrome::render_title_bar(self, colors, window, cx))
+            .when(
+                cfg!(target_os = "linux")
+                    && matches!(window.window_decorations(), Decorations::Client { .. }),
+                |this| this.child(chrome::render_client_title_bar(colors, window)),
+            )
             .child(tab_bar::render_tab_bar(self, colors, cx))
             .when_some(active_session, |this, session| {
                 // flex_1 + min_h(0) + overflow_hidden: avoid the terminal's

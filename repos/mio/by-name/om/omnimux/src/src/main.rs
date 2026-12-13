@@ -101,10 +101,9 @@ fn main() {
                 window_bounds: Some(window_bounds),
                 titlebar: Some(TitlebarOptions {
                     title: Some("omnimux".into()),
-                    appears_transparent: true,
-                    traffic_light_position: Some(point(px(12.0), px(10.0))),
+                    ..Default::default()
                 }),
-                window_decorations: Some(WindowDecorations::Client),
+                window_decorations: Some(WindowDecorations::Server),
                 app_id: Some("omnimux".into()),
                 ..Default::default()
             },
