@@ -50,18 +50,8 @@
             "python-2.7.18"
           ];
         };
-      packagesFor =
-        system:
-        let
-          packages = import ./default.nix {
-            pkgs = pkgsFor system;
-            inherit inputs;
-            on-nur-search = false;
-          };
-        in
-        builtins.mapAttrs (_: v: if nixpkgs.lib.isDerivation v then v else null) packages;
     in
-    {
+    rec {
       # Built by nova-nix on Windows from the repository root:
       #   nova-nix build default.nix -A notepad-plus-plus --store C:\nix\store
       # Also reachable from the flake as
@@ -91,7 +81,10 @@
             on-nur-search = false;
           };
         };
-      packages = forAllSystems packagesFor;
+      packages = forAllSystems (
+        system:
+        builtins.mapAttrs (_: v: if nixpkgs.lib.isDerivation v then v else null) legacyPackages.${system}
+      );
       nixosModules = import ./modules;
       homeModules = import ./home-modules;
       homeManagerModules = self.homeModules;
