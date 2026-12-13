@@ -1,15 +1,15 @@
 {
   lib,
-  buildGo127Module,
+  buildGoLatestModule,
   callPackage,
-  go_1_27,
+  go_latest,
   versionCheckHook,
 
   sources,
   source ? sources.tokenrouter,
 }:
 
-buildGo127Module (finalAttrs: {
+buildGoLatestModule (finalAttrs: {
   inherit (source)
     pname
     version
@@ -34,8 +34,8 @@ buildGo127Module (finalAttrs: {
     "-X main.BuildType=release"
   ];
 
-  postPatch = lib.optionalString (lib.versionOlder go_1_27.version "1.27.4") ''
-    substituteInPlace backend/go.mod --replace-fail "go 1.27.4" "go ${go_1_27.version}"
+  postPatch = ''
+    sed -i -E "s/^go [0-9.]+$/go ${go_latest.version}/" backend/go.mod
   '';
 
   postConfigure = ''
