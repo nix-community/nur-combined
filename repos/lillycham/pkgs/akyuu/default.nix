@@ -48,12 +48,12 @@ let
     }:
     mkDerivation {
       pname = "akyuu";
-      version = "0.5.0.0-unstable-2026-11-18";
+      version = "0.5.0.0-unstable-2026-12-12";
       src = fetchFromGitHub {
         owner = "lillycham";
         repo = "akyuu";
-        rev = "3171cd0b63e4364549032bc3a29e50ba83c847bc"; # main, with the disable switch
-        hash = "sha256-+ABg9o3Cf0zSmI7+XTmS/FuewrOINUAnRlnGaYqdXaM=";
+        rev = "a4efef309285de2510530a7791a608c0d1bae63a"; # main, audit fixes and refactors
+        hash = "sha256-y0oihNnxqBSHngsQ7eybXh1COOx/grCseTYu9iYkcIY=";
       };
       isLibrary = true;
       isExecutable = true;
@@ -89,6 +89,7 @@ let
         base16-bytestring
         bytestring
         containers
+        cryptohash-sha256
         directory
         filelock
         filepath
@@ -104,6 +105,16 @@ let
         time
         unix
         wai
+      ];
+      benchmarkHaskellDepends = [
+        aeson
+        base
+        bytestring
+        containers
+        directory
+        filepath
+        text
+        time
       ];
       testToolDepends = [
         bash
