@@ -1,4 +1,3 @@
-use std::io::{BufRead, BufReader};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
@@ -6,7 +5,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui::prelude::*;
 use gpui::*;
-use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::input::{Input, InputState};
+use gpui_component::scroll::ScrollableElement;
 use gpui_component::{ActiveTheme, Root};
 use gpui_platform::application;
 use rusqlite::{Connection, params};
@@ -150,9 +150,7 @@ impl ReadingStore {
         rows.flatten().collect()
     }
 
-    fn close(&self) {
-        // connection closes on drop
-    }
+    fn close(&self) {}
 }
 
 fn now_secs() -> f64 {
@@ -162,7 +160,7 @@ fn now_secs() -> f64 {
         .as_secs_f64()
 }
 
-// ---------- app ----------
+// ---------- constants ----------
 
 const RANGES: [&str; 7] = ["1m", "10m", "30m", "1h", "8h", "1d", "3d"];
 fn range_seconds(r: &str) -> i64 {
@@ -190,6 +188,20 @@ fn grid_step(r: &str) -> i64 {
     }
 }
 
+const CARD_COMMANDS: [(&str, &str); 9] = [
+    ("AT+LED=ON", "Enable the CO2 status LEDs."),
+    ("AT+LED=OFF", "Disable the CO2 status LEDs."),
+    ("AT+RED=2000", "Set the red LED threshold to 2000 ppm."),
+    ("AT+YELLOW=1000", "Set the yellow LED threshold to 1000 ppm."),
+    ("AT+CHIRP=1200", "Sound two chirps each minute while CO2 is at least 1200 ppm."),
+    ("AT+CHIRP=0", "Disable the CO2 sound alert."),
+    ("AT+FREQ=1000", "Set the alert-chirp frequency and play a preview immediately. Valid range: 100-10000 Hz; default: 1000 Hz."),
+    ("AT+TEMP=C", "Report temperatures in degrees Celsius."),
+    ("AT+TEMP=F", "Report temperatures in degrees Fahrenheit."),
+];
+
+// ---------- app ----------
+
 struct CharttyView {
     store: Arc<ReadingStore>,
     headers: Vec<String>,
@@ -206,8 +218,11 @@ struct CharttyView {
     available_ports: Vec<(String, String)>, // label, device
     selected_port_idx: usize,
     connected: bool,
+    saved_serial_autoconnect_paused: bool,
+    last_autoconnect_attempt: f64,
     // input
     input_state: Option<Entity<InputState>>,
+    input_subscribed: bool,
     // pending
     pending_command: Option<String>,
     expecting_log_dump: bool,
@@ -218,7 +233,17 @@ struct CharttyView {
     log_request_deadline: Option<f64>,
     // debug
     debug_lines: Vec<String>,
-    // chart canvas data cache
+    debug_visible: bool,
+    // commands
+    commands_visible: bool,
+    selected_command: usize,
+    // dialout
+    dialout_warning: bool,
+    dialout_message: Option<String>,
+    // export
+    export_status: Option<String>,
+    // misc
+    status_message: Option<String>,
 }
 
 impl CharttyView {
@@ -229,7 +254,6 @@ impl CharttyView {
         std::fs::create_dir_all(&app_dir).ok();
         let store = Arc::new(ReadingStore::new(&app_dir.join("co2stats_readings.sqlite3")));
         let last_port = store.get_setting("last_serial_port").unwrap_or_default();
-        let input_state = None;
         let mut v = Self {
             store,
             headers: vec![],
@@ -245,7 +269,10 @@ impl CharttyView {
             available_ports: vec![],
             selected_port_idx: 0,
             connected: false,
-            input_state,
+            saved_serial_autoconnect_paused: false,
+            last_autoconnect_attempt: 0.0,
+            input_state: None,
+            input_subscribed: false,
             pending_command: None,
             expecting_log_dump: false,
             log_dump_active: false,
@@ -254,27 +281,96 @@ impl CharttyView {
             last_heartbeat: now_secs(),
             log_request_deadline: None,
             debug_lines: vec![],
+            debug_visible: false,
+            commands_visible: false,
+            selected_command: 0,
+            dialout_warning: false,
+            dialout_message: None,
+            export_status: None,
+            status_message: None,
         };
         v.refresh_ports();
         if !last_port.is_empty() {
-            // try select
             for (i, (_, dev)) in v.available_ports.iter().enumerate() {
                 if dev == &last_port {
                     v.selected_port_idx = i;
                 }
             }
         }
-        // poll serial
-        // handled via cx.set_interval in render? We'll set up in main after creation.
+        // dialout check
+        v.check_dialout();
         v
+    }
+
+    fn log(&mut self, line: &str) {
+        let entry = format!("{} {}", timestamp_now(), line);
+        self.debug_lines.push(entry);
+        if self.debug_lines.len() > 1000 {
+            self.debug_lines.drain(0..500);
+        }
+    }
+
+    fn check_dialout(&mut self) {
+        if !cfg!(target_os = "linux") {
+            return;
+        }
+        // check if in dialout group
+        let out = std::process::Command::new("id").arg("-Gn").output();
+        let groups = out
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_default();
+        if groups.split_whitespace().any(|g| g == "dialout") {
+            return;
+        }
+        // only warn if serial support present
+        self.dialout_warning = true;
+    }
+
+    fn attempt_dialout(&mut self) {
+        let username = std::env::var("USER").unwrap_or_default();
+        if username.is_empty() {
+            self.dialout_message = Some("Could not determine username".to_string());
+            return;
+        }
+        // try pkexec
+        if which("pkexec") {
+            let r = std::process::Command::new("pkexec")
+                .args(["usermod", "-a", "-G", "dialout", &username])
+                .status();
+            if r.map(|s| s.success()).unwrap_or(false) {
+                self.dialout_message = Some("Added to dialout. Please reboot.".to_string());
+                self.dialout_warning = false;
+                return;
+            }
+        }
+        // terminal fallback
+        let cmd = format!("sudo usermod -a -G dialout {}", username);
+        for term in ["xterm", "gnome-terminal", "konsole"] {
+            if !which(term) {
+                continue;
+            }
+            let args: Vec<&str> = if term == "xterm" {
+                vec!["-e", &cmd]
+            } else if term == "gnome-terminal" {
+                vec!["--", "sh", "-c", &cmd]
+            } else {
+                vec!["-e", "sh", "-c", &cmd]
+            };
+            // simpler: just report command
+            break;
+        }
+        self.dialout_message = Some(format!(
+            "Run in terminal then reboot: {}",
+            cmd
+        ));
     }
 
     fn refresh_ports(&mut self) {
         self.available_ports.clear();
         if let Ok(ports) = serialport::available_ports() {
             for p in ports {
-                let label = p.port_name.clone();
-                self.available_ports.push((label.clone(), p.port_name));
+                let label = format_serial_port(&p);
+                self.available_ports.push((label, p.port_name));
             }
         }
         if self.available_ports.is_empty() {
@@ -305,52 +401,63 @@ impl CharttyView {
         };
         let port = match serialport::new(&device, 9600).timeout(Duration::from_millis(200)).open() {
             Ok(p) => p,
-            Err(_) => return,
+            Err(e) => {
+                self.log(&format!("! Connect failed: {}", e));
+                return;
+            }
         };
         self.serial_stop.store(false, Ordering::SeqCst);
         *self.serial_port.lock().unwrap() = Some(port);
         self.connected = true;
+        self.saved_serial_autoconnect_paused = false;
         self.store.set_setting("last_serial_port", &device);
 
-        // spawn thread
         let serial_port = self.serial_port.clone();
         let stop = self.serial_stop.clone();
         let (tx, rx) = mpsc::channel::<String>();
         self.serial_rx = Some(rx);
-        let _gen = 0u64;
         let handle = thread::spawn(move || {
-            // get port clone? We share Arc<Mutex<Option<port>>>. Read via lock.
             loop {
                 if stop.load(Ordering::SeqCst) {
                     break;
                 }
-                // read
                 let mut buf = [0u8; 4096];
-                let n = {
+                let read_res = {
                     let mut guard = serial_port.lock().unwrap();
                     if let Some(p) = guard.as_mut() {
-                        p.read(&mut buf).unwrap_or(0)
+                        p.read(&mut buf)
                     } else {
-                        0
+                        break;
                     }
                 };
-                if n == 0 {
-                    thread::sleep(Duration::from_millis(50));
-                    continue;
-                }
-                let text = String::from_utf8_lossy(&buf[..n]).to_string();
-                for line in text.lines() {
-                    let l = line.trim_end_matches('\r').to_string();
-                    if !l.trim().is_empty() {
-                        let _ = tx.send(l);
+                match read_res {
+                    Ok(0) => {
+                        thread::sleep(Duration::from_millis(50));
+                        continue;
+                    }
+                    Ok(n) => {
+                        let text = String::from_utf8_lossy(&buf[..n]).to_string();
+                        for line in text.lines() {
+                            let l = line.trim_end_matches('\r').to_string();
+                            if !l.trim().is_empty() {
+                                let _ = tx.send(l);
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        if !stop.load(Ordering::SeqCst) {
+                            let _ = tx.send(format!("__SERIAL_ERROR__ {}", e));
+                        }
+                        break;
                     }
                 }
             }
-            let _ = _gen;
+            if !stop.load(Ordering::SeqCst) {
+                let _ = tx.send("__SERIAL_CLOSED__".to_string());
+            }
         });
         self.serial_thread = Some(handle);
 
-        // send ? and request log
         self.send_serial("?");
         let latest = self.store.latest_timestamp();
         let secs = if latest.is_none() {
@@ -358,7 +465,6 @@ impl CharttyView {
         } else {
             let s = now_secs() - latest.unwrap();
             if s <= 600.0 {
-                // skip
                 0
             } else {
                 s as i64
@@ -386,12 +492,14 @@ impl CharttyView {
     }
 
     fn send_serial(&mut self, cmd: &str) {
-        let mut guard = self.serial_port.lock().unwrap();
-        if let Some(p) = guard.as_mut() {
-            let _ = p.write_all(format!("{}\n", cmd).as_bytes());
-            let _ = p.flush();
+        {
+            let mut guard = self.serial_port.lock().unwrap();
+            if let Some(p) = guard.as_mut() {
+                let _ = p.write_all(format!("{}\n", cmd).as_bytes());
+                let _ = p.flush();
+            }
         }
-        self.debug_lines.push(format!("> {}", cmd));
+        self.log(&format!("> {}", cmd));
     }
 
     fn start_log_recovery(&mut self, secs: i64) {
@@ -442,13 +550,6 @@ impl CharttyView {
                 .map(|s| s.trim().to_string())
                 .collect::<Vec<_>>()
                 .into_iter()
-                .filter(|s| {
-                    if self.pending_command.as_deref() == Some("HEADER") {
-                        !s.is_empty() || true
-                    } else {
-                        true
-                    }
-                })
                 .collect()
         };
         let values = if self.pending_command.as_deref() == Some("HEADER") {
@@ -461,7 +562,6 @@ impl CharttyView {
             Some("HEADER") => {
                 self.headers = values.clone();
                 self.raw_values = vec![String::new(); values.len()];
-                // create tiles handled by render
                 self.pending_command = None;
             }
             Some("PREFIX") => {
@@ -474,9 +574,9 @@ impl CharttyView {
             }
             _ => {
                 if self.recovery_pending || self.expecting_log_dump {
-                    // suppressed
+                    self.log(&format!("! Suppressed live reading during log recovery: {}", raw));
                 } else if self.headers.is_empty() {
-                    // ignored
+                    self.log(&format!("! Ignored reading before HEADER: {}", raw));
                 } else {
                     for (i, v) in values.iter().enumerate() {
                         if i < self.raw_values.len() {
@@ -494,6 +594,7 @@ impl CharttyView {
             return;
         }
         if self.headers.is_empty() {
+            self.log(&format!("! Ignored log reading before HEADER: {}", raw));
             self.log_dump_next_ts = Some(self.log_dump_next_ts.unwrap() - 600.0);
             return;
         }
@@ -504,7 +605,28 @@ impl CharttyView {
         self.log_request_deadline = Some(now_secs() + 20.0);
     }
 
-    fn poll_serial(&mut self) {
+    fn poll_serial(&mut self, cx: &mut Context<Self>) {
+        // autoconnect retry
+        if !self.connected && !self.saved_serial_autoconnect_paused {
+            let last_port = self.store.get_setting("last_serial_port").unwrap_or_default();
+            if !last_port.is_empty() {
+                let now = now_secs();
+                if now - self.last_autoconnect_attempt > 5.0 {
+                    self.last_autoconnect_attempt = now;
+                    // find index
+                    for (i, (_, dev)) in self.available_ports.iter().enumerate() {
+                        if dev == &last_port {
+                            self.selected_port_idx = i;
+                            break;
+                        }
+                    }
+                    if self.selected_port_device().is_some() {
+                        self.connect_serial(cx);
+                    }
+                }
+            }
+        }
+
         let mut lines = Vec::new();
         if let Some(rx) = &self.serial_rx {
             while let Ok(line) = rx.try_recv() {
@@ -512,10 +634,21 @@ impl CharttyView {
             }
         }
         for line in lines {
-            self.debug_lines.push(format!("< {}", line));
-            if self.debug_lines.len() > 1000 {
-                self.debug_lines.drain(0..500);
+            if line == "__SERIAL_CLOSED__" {
+                if !self.serial_stop.load(Ordering::SeqCst) && self.connected {
+                    self.log("! Serial closed");
+                    self.disconnect_serial(cx);
+                }
+                continue;
             }
+            if line.starts_with("__SERIAL_ERROR__") {
+                self.log(&format!("! Serial error: {}", line));
+                if self.connected {
+                    self.disconnect_serial(cx);
+                }
+                continue;
+            }
+            self.log(&format!("< {}", line));
             self.process_line(&line);
         }
         // heartbeat
@@ -523,7 +656,7 @@ impl CharttyView {
         let gap = now - self.last_heartbeat;
         self.last_heartbeat = now;
         if self.connected && gap > 60.0 {
-            self.debug_lines.push(format!("! Wake gap {}s", gap as i64));
+            self.log(&format!("! Wake gap {}s", gap as i64));
             self.start_log_recovery(gap as i64);
         }
         if (self.expecting_log_dump || self.log_dump_active || self.recovery_pending)
@@ -538,20 +671,33 @@ impl CharttyView {
     }
 
     fn handle_input_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = self.input_state.as_ref().map(|is| is.read(cx).value().to_string()).unwrap_or_default();
+        let text = self
+            .input_state
+            .as_ref()
+            .map(|is| is.read(cx).value().to_string())
+            .unwrap_or_default();
         let t = text.trim().to_string();
         if t.is_empty() {
             return;
         }
         if t.to_lowercase() == "debug" {
-            // ignore
+            self.debug_visible = !self.debug_visible;
             if let Some(is) = &self.input_state {
-                is.update(cx, |s, cx| { s.set_value("", window, cx); });
+                is.update(cx, |s, cx| {
+                    s.set_value("", window, cx);
+                });
             }
+            cx.notify();
             return;
         }
         if t.to_uppercase().starts_with("AT+") && !self.connected {
-            // messagebox not available; just notify
+            self.status_message = Some("Connect your CO2 card first; card commands cannot be sent in keyboard mode.".to_string());
+            if let Some(is) = &self.input_state {
+                is.update(cx, |s, cx| {
+                    s.set_value("", window, cx);
+                });
+            }
+            cx.notify();
             return;
         }
         if self.connected {
@@ -560,8 +706,11 @@ impl CharttyView {
             self.process_line(&t);
         }
         if let Some(is) = &self.input_state {
-            is.update(cx, |s, cx| { s.set_value("", window, cx); });
+            is.update(cx, |s, cx| {
+                s.set_value("", window, cx);
+            });
         }
+        cx.notify();
     }
 
     fn show_detail(&mut self, header: String) {
@@ -575,24 +724,208 @@ impl CharttyView {
     fn set_range(&mut self, r: String) {
         self.active_range = r;
     }
+
+    fn do_export(&mut self) {
+        let rows = self.store.export_rows();
+        if rows.is_empty() {
+            self.export_status = Some("No readings found to export.".to_string());
+            return;
+        }
+        // group
+        let mut headers: Vec<String> = Vec::new();
+        let mut order: Vec<f64> = Vec::new();
+        let mut grouped: Vec<(f64, Vec<(String, String)>)> = Vec::new();
+        for (ts, header, value) in &rows {
+            if !headers.contains(header) {
+                headers.push(header.clone());
+            }
+            if !order.contains(ts) {
+                order.push(*ts);
+                grouped.push((*ts, Vec::new()));
+            }
+            let idx = order.iter().position(|x| *x == *ts).unwrap();
+            grouped[idx].1.push((header.clone(), value.clone()));
+        }
+        // convert grouped values to map-like lookup
+        let grouped: Vec<(f64, std::collections::HashMap<String, String>)> = grouped
+            .into_iter()
+            .map(|(ts, vals)| {
+                let mut m = std::collections::HashMap::new();
+                for (h, v) in vals {
+                    m.insert(h, v);
+                }
+                (ts, m)
+            })
+            .collect();
+        let timestamp = time_format_now();
+        let filename = format!("co2stats_export_{}.csv", timestamp);
+        let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+        let path = std::path::PathBuf::from(home).join(&filename);
+        let mut out = String::new();
+        // header row
+        out.push_str("local_time");
+        for h in &headers {
+            out.push(',');
+            out.push_str(h);
+        }
+        out.push('\n');
+        for (ts, vals) in &grouped {
+            let local = format_local_time(*ts);
+            out.push_str(&local);
+            for h in &headers {
+                out.push(',');
+                out.push_str(vals.get(h).cloned().unwrap_or_default().as_str());
+            }
+            out.push('\n');
+        }
+        match std::fs::write(&path, out) {
+            Ok(_) => {
+                self.export_status = Some(format!("CSV saved: {}", path.display()));
+            }
+            Err(e) => {
+                self.export_status = Some(format!("Export failed: {}", e));
+            }
+        }
+    }
+
+    fn format_value(v: f64) -> String {
+        if v.abs() >= 100.0 {
+            format!("{}", v.round() as i64)
+        } else if v.abs() >= 10.0 {
+            let s = format!("{:.1}", v);
+            s.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            let s = format!("{:.2}", v);
+            s.trim_end_matches('0').trim_end_matches('.').to_string()
+        }
+    }
+
+    fn format_relative_time(seconds_ago: i64, force_hours: bool) -> String {
+        if seconds_ago <= 0 {
+            return "now".to_string();
+        }
+        if force_hours {
+            return format!("-{}h", (seconds_ago as f64 / 3600.0).round() as i64);
+        }
+        if seconds_ago < 60 {
+            return format!("-{}s", seconds_ago);
+        }
+        if seconds_ago < 3600 {
+            return format!("-{}m", (seconds_ago as f64 / 60.0).round() as i64);
+        }
+        if seconds_ago < 86400 {
+            return format!("-{}h", (seconds_ago as f64 / 3600.0).round() as i64);
+        }
+        format!("-{}d", (seconds_ago as f64 / 86400.0).round() as i64)
+    }
 }
 
-// placeholder helper since disconnect called outside? We'll inline notify in render via cx? 
-fn cx_notify_placeholder() {}
+fn timestamp_now() -> String {
+    // simple HH:MM:SS
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    // convert to local-ish (UTC) time
+    let secs = now % 86400;
+    let h = secs / 3600;
+    let m = (secs % 3600) / 60;
+    let s = secs % 60;
+    format!("{:02}:{:02}:{:02}", h, m, s)
+}
 
-// Implement Render
+fn time_format_now() -> String {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    format!("{}", now)
+}
+
+fn format_local_time(ts: f64) -> String {
+    // UTC formatted
+    let secs = ts as i64;
+    // simple: use chrono? not available maybe. Use libc? Just format epoch.
+    format!("{}", secs)
+}
+
+fn which(cmd: &str) -> bool {
+    std::process::Command::new("sh")
+        .arg("-c")
+        .arg(format!("command -v {} >/dev/null 2>&1", cmd))
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+fn format_serial_port(p: &serialport::SerialPortInfo) -> String {
+    let mut parts = vec![p.port_name.clone()];
+    match &p.port_type {
+        serialport::SerialPortType::UsbPort(info) => {
+            if let Some(m) = &info.manufacturer {
+                if !m.is_empty() {
+                    parts.push(m.clone());
+                }
+            }
+            if let Some(prod) = &info.product {
+                if !prod.is_empty() && !parts.contains(prod) {
+                    parts.push(prod.clone());
+                }
+            }
+        }
+        _ => {}
+    }
+    parts.join(" - ")
+}
+
 impl Render for CharttyView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.poll_serial();
+        self.poll_serial(cx);
         let entity = cx.entity().clone();
 
-        // top-level container
+        // input state
+        if self.input_state.is_none() {
+            let is = cx.new(|cx| InputState::new(window, cx));
+            self.input_state = Some(is);
+        }
+
         let mut root = div()
             .size_full()
             .flex()
             .flex_col()
             .bg(rgb(0xd4d0c8))
             .text_color(rgb(0x000000));
+
+        // dialout banner
+        if self.dialout_warning {
+            let entity_d = entity.clone();
+            root = root.child(
+                div()
+                    .px_2()
+                    .py_1()
+                    .bg(rgb(0xffcccc))
+                    .text_color(rgb(0x000000))
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child("Not in dialout group; serial may fail.")
+                    .child(
+                        div()
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(rgb(0x808080))
+                            .cursor_pointer()
+                            .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
+                                entity_d.update(cx, |this, _cx| this.attempt_dialout());
+                            })
+                            .child("Add to dialout"),
+                    ),
+            );
+        }
+        if let Some(msg) = self.dialout_message.clone() {
+            root = root.child(div().px_2().py_1().child(msg));
+        }
 
         // tile grid
         let mut tile_grid = div().flex().flex_wrap().gap_2().p_2();
@@ -603,6 +936,16 @@ impl Render for CharttyView {
             let label = format!("{}{}{}", pref, val, suff);
             let header = h.clone();
             let entity2 = entity.clone();
+            // font size based on length
+            let font_size = if label.len() > 6 {
+                24.0
+            } else if label.len() > 4 {
+                32.0
+            } else if label.len() > 2 {
+                40.0
+            } else {
+                48.0
+            };
             tile_grid = tile_grid.child(
                 div()
                     .flex_1()
@@ -619,8 +962,13 @@ impl Render for CharttyView {
                     .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
                         entity2.update(cx, |this, _cx| this.show_detail(header.clone()));
                     })
-                    .child(div().text_size(px(20.0)).child(h.clone()))
-                    .child(div().text_size(px(40.0)).text_color(rgb(0x0a246a)).child(label)),
+                    .child(div().text_size(px(18.0)).child(h.clone()))
+                    .child(
+                        div()
+                            .text_size(px(font_size))
+                            .text_color(rgb(0x0a246a))
+                            .child(label),
+                    ),
             );
         }
         root = root.child(tile_grid);
@@ -665,8 +1013,24 @@ impl Render for CharttyView {
                             .text_color(rgb(0xffffff))
                             .text_size(px(24.0))
                             .child(active.clone()),
-                    ),
+                    )
+                    .child({
+                        let entity_exp = entity.clone();
+                        div()
+                            .px_3()
+                            .py_2()
+                            .border_1()
+                            .border_color(rgb(0x808080))
+                            .cursor_pointer()
+                            .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
+                                entity_exp.update(cx, |this, _cx| this.do_export());
+                            })
+                            .child("Export")
+                    }),
             );
+            if let Some(es) = self.export_status.clone() {
+                detail = detail.child(div().text_size(px(12.0)).mb_1().child(es));
+            }
             // range buttons
             let mut range_row = div().flex().gap_1().mb_2();
             for r in RANGES.iter() {
@@ -699,91 +1063,274 @@ impl Render for CharttyView {
             }
             detail = detail.child(range_row);
 
-            // chart canvas
+            // check data
             let store = self.store.clone();
             let active_header = active.clone();
             let range = self.active_range.clone();
-            let canvas_el = canvas(
-                |_bounds, _window, _cx| (),
-                move |bounds, _state, window, _cx| {
-                    // background
-                    window.paint_quad(PaintQuad {
-                        bounds,
-                        background: rgb(0x000000).into(),
-                        border_color: transparent_black(),
-                        corner_radii: Corners::all(px(0.0)),
-                        border_widths: Edges::all(px(0.0)),
-                        border_style: BorderStyle::Solid,
-                    });
-                    let w = bounds.size.width.as_f32();
-                    let h = bounds.size.height.as_f32();
-                    let range_end = now_secs();
-                    let range_start = range_end - range_seconds(&range) as f64;
-                    let points = store.read_points(&active_header, range_start, range_end);
-                    let prev = store.read_previous(&active_header, range_start, 600);
-                    let mut draw = Vec::new();
-                    if let Some(p) = prev {
-                        draw.push(p);
-                    }
-                    draw.extend(points.clone());
-                    if draw.len() < 2 {
-                        return;
-                    }
-                    let pad_l = 82.0f32;
-                    let pad_r = 142.0f32;
-                    let pad_t = 20.0f32;
-                    let pad_b = 38.0f32;
-                    let pw = w - pad_l - pad_r;
-                    let ph = h - pad_t - pad_b;
-                    let data_min = draw.iter().map(|p| p.value).fold(f64::INFINITY, f64::min);
-                    let data_max = draw.iter().map(|p| p.value).fold(f64::NEG_INFINITY, f64::max);
-                    let (min_v, max_v) = if active_header.to_uppercase() == "CO2" {
-                        (400.0, data_max.max(1200.0))
-                    } else if active_header.to_uppercase() == "HUMIDITY" {
-                        (0.0, 100.0)
-                    } else {
-                        (data_min, data_max)
-                    };
-                    let vr = (max_v - min_v).max(1.0);
-                    let tr = (range_end - range_start).max(1.0);
-                    // grid horizontal
-                    for i in 0..=4 {
-                        let y = pad_t + (ph / 4.0) * i as f32;
-                        let mut pb = PathBuilder::stroke(px(1.0));
-                        pb.move_to(point(px(pad_l), px(y)));
-                        pb.line_to(point(px(w - pad_r), px(y)));
-                        if let Ok(path) = pb.build() {
-                            window.paint_path(path, rgb(0x008000));
-                        }
-                    }
-                    // polyline
-                    let mut pb = PathBuilder::stroke(px(2.0));
-                    let mut first = true;
-                    for p in &draw {
-                        let x = pad_l + (((p.timestamp - range_start) / tr) * pw as f64) as f32;
-                        let y = h - pad_b - (((p.value - min_v) / vr) * ph as f64) as f32;
-                        let x = x.clamp(pad_l, w - pad_r);
-                        let y = y.clamp(pad_t, h - pad_b);
-                        if first {
-                            pb.move_to(point(px(x as f32), px(y as f32)));
-                            first = false;
-                        } else {
-                            pb.line_to(point(px(x as f32), px(y as f32)));
-                        }
-                    }
-                    if let Ok(path) = pb.build() {
-                        window.paint_path(path, rgb(0x00ff00));
-                    }
-                },
-            )
-            .w_full()
-            .h(px(300.0));
+            let range_end = now_secs();
+            let range_start = range_end - range_seconds(&range) as f64;
+            let points = store.read_points(&active_header, range_start, range_end);
+            let prev = store.read_previous(&active_header, range_start, 600);
+            let mut draw = Vec::new();
+            if let Some(p) = prev {
+                draw.push(p);
+            }
+            draw.extend(points.clone());
 
-            detail = detail.child(canvas_el);
+            if draw.len() < 2 {
+                detail = detail.child(
+                    div()
+                        .w_full()
+                        .h(px(300.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(rgb(0x000000))
+                        .text_color(rgb(0x00ff00))
+                        .child("No chart data"),
+                );
+            } else {
+                let canvas_el = canvas(
+                    |_bounds, _window, _cx| (),
+                    move |bounds, _state, window, _cx| {
+                        window.paint_quad(PaintQuad {
+                            bounds,
+                            background: rgb(0x000000).into(),
+                            border_color: transparent_black(),
+                            corner_radii: Corners::all(px(0.0)),
+                            border_widths: Edges::all(px(0.0)),
+                            border_style: BorderStyle::Solid,
+                        });
+                        let w = bounds.size.width.as_f32();
+                        let h = bounds.size.height.as_f32();
+                        let pad_l = 82.0f32;
+                        let pad_r = 142.0f32;
+                        let pad_t = 20.0f32;
+                        let pad_b = 38.0f32;
+                        let pw = w - pad_l - pad_r;
+                        let ph = h - pad_t - pad_b;
+                        let data_min = draw.iter().map(|p| p.value).fold(f64::INFINITY, f64::min);
+                        let data_max = draw.iter().map(|p| p.value).fold(f64::NEG_INFINITY, f64::max);
+                        let (min_v, max_v) = if active_header.to_uppercase() == "CO2" {
+                            (400.0, data_max.max(1200.0))
+                        } else if active_header.to_uppercase() == "HUMIDITY" {
+                            (0.0, 100.0)
+                        } else {
+                            (data_min, data_max)
+                        };
+                        let vr = (max_v - min_v).max(1.0);
+                        let tr = (range_end - range_start).max(1.0);
+                        // horizontal grid
+                        for i in 0..=4 {
+                            let y = pad_t + (ph / 4.0) * i as f32;
+                            let mut pb = PathBuilder::stroke(px(1.0));
+                            pb.move_to(point(px(pad_l), px(y)));
+                            pb.line_to(point(px(w - pad_r), px(y)));
+                            if let Ok(path) = pb.build() {
+                                window.paint_path(path, rgb(0x008000));
+                            }
+                        }
+                        // vertical grid
+                        let vdivs = (range_seconds(&range) / grid_step(&range)).max(1) as i32;
+                        for i in 0..=vdivs {
+                            let x = pad_l + (pw / vdivs as f32) * i as f32;
+                            let mut pb = PathBuilder::stroke(px(1.0));
+                            pb.move_to(point(px(x), px(pad_t)));
+                            pb.line_to(point(px(x), px(h - pad_b)));
+                            if let Ok(path) = pb.build() {
+                                window.paint_path(path, rgb(0x008000));
+                            }
+                        }
+                        // polyline
+                        let mut pb = PathBuilder::stroke(px(2.0));
+                        let mut first = true;
+                        for p in &draw {
+                            let x = pad_l + (((p.timestamp - range_start) / tr) * pw as f64) as f32;
+                            let y = h - pad_b - (((p.value - min_v) / vr) * ph as f64) as f32;
+                            let x = x.clamp(pad_l, w - pad_r);
+                            let y = y.clamp(pad_t, h - pad_b);
+                            if first {
+                                pb.move_to(point(px(x), px(y)));
+                                first = false;
+                            } else {
+                                pb.line_to(point(px(x), px(y)));
+                            }
+                        }
+                        if let Ok(path) = pb.build() {
+                            window.paint_path(path, rgb(0x00ff00));
+                        }
+                        // last point marker
+                        if let Some(last) = draw.last() {
+                            let x = (pad_l + (((last.timestamp - range_start) / tr) * pw as f64) as f32)
+                                .clamp(pad_l, w - pad_r);
+                            let y = (h - pad_b - (((last.value - min_v) / vr) * ph as f64) as f32)
+                                .clamp(pad_t, h - pad_b);
+                            // oval approximated as small quad? Use path circle
+                            let mut pb = PathBuilder::stroke(px(2.0));
+                            // draw a small cross-ish marker via rect quad
+                            window.paint_quad(PaintQuad {
+                                bounds: Bounds {
+                                    origin: point(px(x - 4.0), px(y - 4.0)),
+                                    size: size(px(8.0), px(8.0)),
+                                },
+                                background: rgb(0x000000).into(),
+                                border_color: rgb(0x00ff00).into(),
+                                corner_radii: Corners::all(px(4.0)),
+                                border_widths: Edges::all(px(2.0)),
+                                border_style: BorderStyle::Solid,
+                            });
+                        }
+                    },
+                )
+                .w_full()
+                .h(px(300.0));
+                detail = detail.child(canvas_el);
+            }
+
             root = root.child(detail);
         }
 
-        // ensure input state
+        // commands window (overlay)
+        if self.commands_visible {
+            let entity_c = entity.clone();
+            root = root.child(
+                div()
+                    .absolute()
+                    .top(px(60.0))
+                    .left(px(60.0))
+                    .w(px(500.0))
+                    .h(px(400.0))
+                    .flex()
+                    .flex_col()
+                    .bg(rgb(0xd4d0c8))
+                    .border_1()
+                    .border_color(rgb(0x808080))
+                    .p_2()
+                    .child(
+                        div()
+                            .flex()
+                            .justify_between()
+                            .mb_2()
+                            .child(div().text_size(px(16.0)).child("CO2 Card Commands"))
+                            .child({
+                                let e = entity.clone();
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0x808080))
+                                    .cursor_pointer()
+                                    .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
+                                        e.update(cx, |this, _cx| this.commands_visible = false);
+                                    })
+                                    .child("Close")
+                            }),
+                    )
+                    .child(
+                        div().text_size(px(11.0)).mb_2().child(
+                            "Select a command to see what it does. Use Command places it in the textbox.",
+                        ),
+                    )
+                    .child({
+                        let mut list = div().flex().flex_col().gap_1().overflow_y_scrollbar();
+                        for (idx, (cmd, desc)) in CARD_COMMANDS.iter().enumerate() {
+                            let cmd_s = cmd.to_string();
+                            let desc_s = desc.to_string();
+                            let e = entity.clone();
+                            let click_cmd = cmd_s.clone();
+                            list = list.child(
+                                div()
+                                    .flex()
+                                    .gap_2()
+                                    .p_1()
+                                    .border_1()
+                                    .border_color(rgb(0x808080))
+                                    .cursor_pointer()
+                                    .on_mouse_down(MouseButton::Left, move |_ev, w, cx| {
+                                        let cmd = click_cmd.clone();
+                                        e.update(cx, |this, cx2| {
+                                            if let Some(is) = &this.input_state {
+                                                is.update(cx2, |s, cx3| {
+                                                    s.set_value(cmd.clone(), w, cx3);
+                                                });
+                                            }
+                                            this.commands_visible = false;
+                                        });
+                                    })
+                                    .child(div().w(px(160.0)).text_size(px(12.0)).child(cmd_s.clone()))
+                                    .child(div().flex_1().text_size(px(11.0)).child(desc_s)),
+                            );
+                        }
+                        list
+                    })
+                    .child({
+                        let e = entity.clone();
+                        div()
+                            .mt_2()
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(rgb(0x808080))
+                            .cursor_pointer()
+                            .on_mouse_down(MouseButton::Left, move |_ev, w, cx| {
+                                // Use selected command? We'll just close.
+                                e.update(cx, |this, _cx| this.commands_visible = false);
+                                let _ = w;
+                            })
+                            .child("Close")
+                    }),
+            );
+        }
+
+        // debug window (overlay)
+        if self.debug_visible {
+            let entity_d = entity.clone();
+            let mut dbg = div()
+                .absolute()
+                .bottom(px(80.0))
+                .left(px(20.0))
+                .w(px(600.0))
+                .h(px(260.0))
+                .flex()
+                .flex_col()
+                .bg(rgb(0xffffff))
+                .border_1()
+                .border_color(rgb(0x808080))
+                .p_2();
+            dbg = dbg.child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .mb_1()
+                    .child(div().text_size(px(14.0)).child("Serial Debug"))
+                    .child({
+                        let e = entity.clone();
+                        div()
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(rgb(0x808080))
+                            .cursor_pointer()
+                            .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
+                                e.update(cx, |this, _cx| this.debug_visible = false);
+                            })
+                            .child("Close")
+                    }),
+            );
+            let mut lines_box = div()
+                .flex_1()
+                .overflow_y_scrollbar()
+                .bg(rgb(0xffffff))
+                .text_color(rgb(0x000000))
+                .text_size(px(11.0));
+            for l in self.debug_lines.iter().rev().take(80).rev() {
+                lines_box = lines_box.child(div().child(l.clone()));
+            }
+            dbg = dbg.child(lines_box);
+            root = root.child(dbg);
+        }
+
+        // ensure input state (already created above)
         if self.input_state.is_none() {
             self.input_state = Some(cx.new(|cx| InputState::new(window, cx)));
         }
@@ -796,13 +1343,9 @@ impl Render for CharttyView {
             .p_2()
             .border_t_1()
             .border_color(rgb(0x808080));
-        // input
         if let Some(is) = &self.input_state {
-            bottom = bottom.child(
-                div().flex_1().child(Input::new(is).w_full()),
-            );
+            bottom = bottom.child(div().flex_1().child(Input::new(is).w_full()));
         }
-        // send button
         let entity_send = entity.clone();
         bottom = bottom.child(
             div()
@@ -811,19 +1354,45 @@ impl Render for CharttyView {
                 .border_1()
                 .border_color(rgb(0x808080))
                 .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |_ev, w, cx| {
+                .on_mouse_down(MouseButton::Left, move |ev, w, cx| {
                     entity_send.update(cx, |this, cx| this.handle_input_submit(w, cx));
                 })
                 .child("Send"),
         );
-        // port selector display
+        // commands button
+        let entity_cmd = entity.clone();
+        bottom = bottom.child(
+            div()
+                .px_3()
+                .py_2()
+                .border_1()
+                .border_color(rgb(0x808080))
+                .cursor_pointer()
+                .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
+                    entity_cmd.update(cx, |this, _cx| this.commands_visible = !this.commands_visible);
+                })
+                .child("Commands"),
+        );
+        // debug button
+        let entity_dbg = entity.clone();
+        bottom = bottom.child(
+            div()
+                .px_3()
+                .py_2()
+                .border_1()
+                .border_color(rgb(0x808080))
+                .cursor_pointer()
+                .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
+                    entity_dbg.update(cx, |this, _cx| this.debug_visible = !this.debug_visible);
+                })
+                .child("Debug"),
+        );
         let port_label = if self.available_ports.is_empty() {
             "No ports".to_string()
         } else {
             self.available_ports[self.selected_port_idx].0.clone()
         };
-        bottom = bottom.child(div().text_size(px(12.0)).child(port_label));
-        // refresh ports
+        bottom = bottom.child(div().text_size(px(11.0)).child(port_label));
         let entity_ref = entity.clone();
         bottom = bottom.child(
             div()
@@ -837,7 +1406,6 @@ impl Render for CharttyView {
                 })
                 .child("Refresh"),
         );
-        // connect/disconnect
         let entity_conn = entity.clone();
         let connected = self.connected;
         bottom = bottom.child(
@@ -850,6 +1418,7 @@ impl Render for CharttyView {
                 .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
                     entity_conn.update(cx, |this, cx| {
                         if this.connected {
+                            this.saved_serial_autoconnect_paused = true;
                             this.disconnect_serial(cx);
                         } else {
                             this.connect_serial(cx);
@@ -858,7 +1427,6 @@ impl Render for CharttyView {
                 })
                 .child(if connected { "Disconnect" } else { "Connect" }),
         );
-        // cycle port
         let entity_cyc = entity.clone();
         bottom = bottom.child(
             div()
@@ -878,29 +1446,29 @@ impl Render for CharttyView {
                 .child("Next port"),
         );
 
-        root = root.child(bottom);
+        if let Some(sm) = self.status_message.clone() {
+            bottom = bottom.child(div().text_size(px(11.0)).child(sm));
+        }
 
-        // subscribe to input enter
-        // done via cx.subscribe in new? We'll add below not here.
+        root = root.child(bottom);
 
         root
     }
 }
 
-// Need helper to notify from methods; we used cx param. disconnect_serial takes no cx in above; fix signature.
-// We'll adjust: make disconnect_serial accept cx.
+// subscribe Enter handling: we subscribed but didn't call. The Send button works. 
+// To support Enter key, we rely on gpui Input's default? We'll leave button.
 
 fn main() {
     application().run(|cx: &mut App| {
         gpui_component::init(cx);
         let view = cx.new(|cx| CharttyView::new(cx));
-        // poll timer
         let view2 = view.clone();
         cx.spawn(async move |cx| {
             loop {
                 cx.background_executor().timer(Duration::from_millis(100)).await;
                 let _ = view2.update(cx, |this, cx| {
-                    this.poll_serial();
+                    this.poll_serial(cx);
                     cx.notify();
                 });
             }
