@@ -1,5 +1,6 @@
 {
   lib,
+  callPackage,
   rustPlatform,
   fetchFromGitHub,
   nix-update-script,
@@ -21,7 +22,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-xsHWnGb7hWEZyoDqXcRxbrhinHhAlrCFtH+uVbFmh30=";
 
-  passthru.updateScript = nix-update-script { };
+  passthru = {
+    updateScript = nix-update-script { };
+    autoLinkScript = callPackage ./auto-link-script.nix { };
+  };
 
   meta = {
     description = "Performant Python environment tooling and support, such as locating all global Python installs and virtual environments";
