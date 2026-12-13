@@ -31,7 +31,28 @@ let
       (lib.packagesFromDirectoryRecursive {
         directory = ./pkgs/emacs-packages;
         callPackage = epkgs.callPackage;
-        newScope = scope: lib.callPackageWith (pkgs // epkgs // scope // { inherit super; });
+        newScope =
+          scope:
+          lib.callPackageWith (
+            pkgs
+            // epkgs
+            // scope
+            // {
+              inherit super;
+              # Upstream recipe pinned once, so the packages here carry no copy
+              # of it; the header's `Package-Requires` resolve in the merged set.
+              mkEmacsPackage =
+                args:
+                (builtins.getFlake "github:nagy/common/2634c23eaab6279462b74ad396b3f127f7137937").lib.mkEmacsPackage
+                  (
+                    args
+                    // {
+                      inherit pkgs;
+                      packageRequiresScope = epkgs // scope;
+                    }
+                  );
+            }
+          );
       })
       [
         "callPackage"

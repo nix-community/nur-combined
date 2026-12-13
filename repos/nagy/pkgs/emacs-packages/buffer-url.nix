@@ -1,6 +1,16 @@
-{ pkgs, emacs, ... }:
-(builtins.getFlake "github:nagy/emacs-buffer-url/db749f3b011d4f25c10f6c902c26db07f5aac604")
-.packages.${pkgs.stdenv.hostPlatform.system}.default.override
-  {
-    inherit emacs;
-  }
+{
+  emacs,
+  mkEmacsPackage,
+  pkgs,
+  ...
+}:
+let
+  upstream = builtins.getFlake "github:nagy/emacs-buffer-url/db749f3b011d4f25c10f6c902c26db07f5aac604";
+in
+(mkEmacsPackage {
+  inherit emacs;
+  src = upstream.outPath;
+  name = "buffer-url";
+  lastModifiedDate = upstream.lastModifiedDate;
+  checkInputs = [ pkgs.git ];
+}).package

@@ -1,6 +1,14 @@
-{ pkgs, emacs, ... }:
-(builtins.getFlake "github:nagy/emacs-ipfs-modes/cb48b4f10815407aeca133c6faf900ad1a0ad64b")
-.packages.${pkgs.stdenv.hostPlatform.system}.default.override
-  {
-    inherit emacs;
-  }
+{
+  emacs,
+  mkEmacsPackage,
+  ...
+}:
+let
+  upstream = builtins.getFlake "github:nagy/emacs-ipfs-modes/cb48b4f10815407aeca133c6faf900ad1a0ad64b";
+in
+(mkEmacsPackage {
+  inherit emacs;
+  src = upstream.outPath;
+  name = "cid-mode";
+  lastModifiedDate = upstream.lastModifiedDate;
+}).package
