@@ -5,9 +5,11 @@
     nur.repos.natsukium.playwright-cli
     rtk
   ];
+  sops.secrets.github_mcp_pat = { };
   sops.secrets.spark_api_key = { };
   sops.templates."codex.env" = {
     content = ''
+      GITHUB_PAT_TOKEN=${config.sops.placeholder.github_mcp_pat}
       SPARK_API_KEY=${config.sops.placeholder.spark_api_key}
     '';
     path = "${config.xdg.configHome}/codex/.env";
@@ -45,17 +47,46 @@
         env_key = "SPARK_API_KEY";
         env_key_instructions = "Set APIKEY to the iFlytek platform API key";
       };
+      mcp_servers = {
+        github = {
+          url = "https://api.githubcopilot.com/mcp/";
+          bearer_token_env_var = "GITHUB_PAT_TOKEN";
+          enabled_tools = [
+            "get_commit"
+            "get_file_contents"
+            "get_latest_release"
+            "get_release_by_tag"
+            "get_tag"
+            "issue_read"
+            "list_branches"
+            "list_commits"
+            "list_issues"
+            "list_pull_requests"
+            "list_releases"
+            "list_tags"
+            "pull_request_read"
+            "search_code"
+            "search_commits"
+            "search_issues"
+            "search_pull_requests"
+            "search_repositories"
+            "search_users"
+          ];
+        };
+      };
       default_permissions = "project-edit";
       features.network_proxy = true;
       permissions.project-edit = {
         extends = ":workspace";
         filesystem = {
           "${config.xdg.cacheHome}/nix" = "write";
+          "${config.xdg.stateHome}/nix" = "write";
         };
         network = {
           enabled = true;
           allow_upstream_proxy = true;
           domains."*" = "allow";
+          dangerously_allow_all_unix_sockets = true;
         };
       };
       tui = {
