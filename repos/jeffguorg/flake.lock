@@ -26,11 +26,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1770585520,
-        "narHash": "sha256-yBz9Ozd5Wb56i3e3cHZ8WcbzCQ9RlVaiW18qDYA/AzA=",
+        "lastModified": 1797150209,
+        "narHash": "sha256-V91yoxwahZMcO7PgL6rucYLEgil3jtz+ro0C0Oxqj44=",
         "owner": "nix-community",
         "repo": "gomod2nix",
-        "rev": "1201ddd1279c35497754f016ef33d5e060f3da8d",
+        "rev": "0c93a59c1a9bef01cc38fcfb98c75458359c77ea",
         "type": "github"
       },
       "original": {

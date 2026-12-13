@@ -68,16 +68,16 @@
   };
   codex = {
     pname = "codex";
-    version = "rust-v0.177.3";
+    version = "rust-v0.177.4";
     src = fetchFromGitHub {
       owner = "openai";
       repo = "codex";
-      rev = "rust-v0.177.3";
+      rev = "rust-v0.177.4";
       fetchSubmodules = false;
-      sha256 = "sha256-+F6+o65JDjYEDPFZ0GNbDdnQuarpK1mVULhpjVS+3P0=";
+      sha256 = "sha256-KPYgvk+sJ68urq3E+J/HlvAhv18s21kSCJ0f+z62ABA=";
     };
     cargoLock."codex-rs/Cargo.lock" = {
-      lockFile = ./. + "/sha256-+F6+o65JDjYEDPFZ0GNbDdnQuarpK1mVULhpjVS+3P0=/codex-rs/Cargo.lock";
+      lockFile = ./. + "/sha256-KPYgvk+sJ68urq3E+J_HlvAhv18s21kSCJ0f+z62ABA=/codex-rs/Cargo.lock";
       outputHashes = {
         "nucleo-0.5.0" = "sha256-Hm4SxtTSBrcWpXrtSqeO0TACbUxq3gizg1zD/6Yw/sI=";
         "runfiles-0.1.0" = "sha256-uJpVLcQh8wWZA3GPv9D8Nt43EOirajfDJ7eq/FB+tek=";
@@ -94,34 +94,34 @@
   };
   codex-bin-amd64-darwin = {
     pname = "codex-bin-amd64-darwin";
-    version = "0.177.3";
+    version = "0.177.4";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.177.3-darwin-x64.tgz";
-      sha256 = "sha256-ayEpu7yjrNPMKXotiCxqARzEsQZmMxr6W/91AQjVyO8=";
+      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.177.4-darwin-x64.tgz";
+      sha256 = "sha256-YReW94O4xm7UZ61CW4r8SCmy/dQb6PngjS9bocp8cHo=";
     };
   };
   codex-bin-amd64-linux = {
     pname = "codex-bin-amd64-linux";
-    version = "0.177.3";
+    version = "0.177.4";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.177.3-linux-x64.tgz";
-      sha256 = "sha256-Hwc74sdOXiN35+BZC6QosWOPOOIpObwXlvjZBAGHwAg=";
+      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.177.4-linux-x64.tgz";
+      sha256 = "sha256-WeGjnCb++nncdXqqoL3LVBbWiwyyfw+BC2P2U8NwkYI=";
     };
   };
   codex-bin-arm64-darwin = {
     pname = "codex-bin-arm64-darwin";
-    version = "0.177.3";
+    version = "0.177.4";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.177.3-darwin-arm64.tgz";
-      sha256 = "sha256-NsG+IDWMtp3iFSJl6+3gUun8XMAWDyanOdQp6Hzr41c=";
+      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.177.4-darwin-arm64.tgz";
+      sha256 = "sha256-OOv+DXdKV8naog2wWSkTSfCO2O9wNJcUBVG9El2lkTE=";
     };
   };
   codex-bin-arm64-linux = {
     pname = "codex-bin-arm64-linux";
-    version = "0.177.3";
+    version = "0.177.4";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.177.3-linux-arm64.tgz";
-      sha256 = "sha256-sOJaARG2MC7eMHzpc22qdiPIjP4XTas0XQqU9oQKkd0=";
+      url = "https://registry.npmjs.org/@openai/codex/-/codex-0.177.4-linux-arm64.tgz";
+      sha256 = "sha256-vcfp9WRbrfqsWvJvFH58iFurlemGYsTU1J/M/7D5Cxw=";
     };
   };
   create-tauri-app = {
@@ -199,10 +199,10 @@
   };
   dsh-tui = {
     pname = "dsh-tui";
-    version = "0.21.1";
+    version = "0.21.2";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.21.1.tgz";
-      sha256 = "sha256-15KrYv/USjcv3l0fY8OLP5fcvUksJX4MTsQP37KIz2o=";
+      url = "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.21.2.tgz";
+      sha256 = "sha256-+o/8lolzHBQBnUzqlEK/V2JOga+Q+mBBvuGA9GUTWw0=";
     };
   };
   garble = {
@@ -269,34 +269,34 @@
   };
   oh-my-pi-bin-amd64-darwin = {
     pname = "oh-my-pi-bin-amd64-darwin";
-    version = "v19.5.1";
+    version = "v19.6.0";
     src = fetchurl {
-      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.5.1/omp-darwin-x64";
-      sha256 = "sha256-jhhn2tr4bCJJ7xz0JFVyb1BdkgjKBROW2hdBgBOsQpg=";
+      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.6.0/omp-darwin-x64";
+      sha256 = "sha256-AmUavKjKPTJPSGiJlIlYdD8oiQPjtFg7IJfGV2TW1dg=";
     };
   };
   oh-my-pi-bin-amd64-linux = {
     pname = "oh-my-pi-bin-amd64-linux";
-    version = "v19.5.1";
+    version = "v19.6.0";
     src = fetchurl {
-      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.5.1/omp-linux-x64";
-      sha256 = "sha256-yH1FUgjiuweH9e3ik4QnKv8LG+gz/jA8xTwNSUqJMUg=";
+      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.6.0/omp-linux-x64";
+      sha256 = "sha256-fipc6Df5kkt/fz+9X3RXf9zPCPl+QodtRIFHLifCbXw=";
     };
   };
   oh-my-pi-bin-arm64-darwin = {
     pname = "oh-my-pi-bin-arm64-darwin";
-    version = "v19.5.1";
+    version = "v19.6.0";
     src = fetchurl {
-      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.5.1/omp-darwin-arm64";
-      sha256 = "sha256-Gu2Xj7/4/o5zXwvllXS+FO2XMQN9/OCcFslHDKl0QB8=";
+      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.6.0/omp-darwin-arm64";
+      sha256 = "sha256-d2Y1e4r8OPOVQ3G0+HOq1Mqwm4XEQXE7raA1w6035FM=";
     };
   };
   oh-my-pi-bin-arm64-linux = {
     pname = "oh-my-pi-bin-arm64-linux";
-    version = "v19.5.1";
+    version = "v19.6.0";
     src = fetchurl {
-      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.5.1/omp-linux-arm64";
-      sha256 = "sha256-DvLdZPPkUL6L2K+uxXR3kpbXw4q/8stDw5PUNNYzLdo=";
+      url = "https://github.com/can1357/oh-my-pi/releases/download/v19.6.0/omp-linux-arm64";
+      sha256 = "sha256-27JrRNpKesh84k/YPfRtpLc1pDqchzeCwv2psp+zMXI=";
     };
   };
   pi-agent = {
