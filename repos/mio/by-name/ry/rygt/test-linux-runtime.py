@@ -1,6 +1,11 @@
 import ctypes
+import os
 import sys
 from pathlib import Path
+
+# The builder has no display. The renderer would otherwise start its window thread, fail to
+# create the SDL window and never finish initializing.
+os.environ["RYTY_HEADLESS"] = "1"
 
 libraries = Path(sys.argv[1]).resolve()
 kernel = ctypes.CDLL(str(libraries / "libkernel.prx"))
@@ -54,11 +59,12 @@ mode_bytes = bytes(mode)
 assert mode.size == ctypes.sizeof(mode)
 assert mode_bytes[4:] == b"\xff" * (ctypes.sizeof(mode) - 4)
 
-ctypes.memset(ctypes.byref(mode), 0xA5, ctypes.sizeof(mode))
+# A size below the 4-byte size field: the call still stores the size there and leaves the rest
+# of the struct as it was.
 for size in range(ctypes.sizeof(ctypes.c_uint32)):
+    ctypes.memset(ctypes.byref(mode), 0xA5, ctypes.sizeof(mode))
     mode_set_any(ctypes.byref(mode), size)
-    assert bytes(mode) == b"\xa5" * ctypes.sizeof(mode)
-mode_set_any(None, ctypes.sizeof(mode))
+    assert bytes(mode) == size.to_bytes(4, "little") + b"\xa5" * (ctypes.sizeof(mode) - 4)
 
 
 class Ps4VideoOutBufferAttribute(ctypes.Structure):

@@ -1,0 +1,3627 @@
+diff --git a/renderer/CMakeLists.txt b/renderer/CMakeLists.txt
+index c1e15f5a..f843a094 100644
+--- a/renderer/CMakeLists.txt
++++ b/renderer/CMakeLists.txt
+@@ -13,9 +13,7 @@ endif()
+ 
+ project(shadPS4 CXX C ASM)
+ 
+-if(NOT WIN32)
+-    message(FATAL_ERROR "shadGT supports Windows builds only.")
+-endif()
++# Linux port: the Windows build gate is removed; see renderer-linux.patch.
+ 
+ include(FetchContent)
+ 
+@@ -290,7 +288,12 @@ if (ENABLE_SYSTEM_LIBRARIES)
+     find_package(toml11 4.2.0 CONFIG)
+     find_package(tsl-robin-map 1.3.0 CONFIG)
+     find_package(VulkanHeaders 1.4.330 CONFIG)
+-    find_package(VulkanMemoryAllocator 3.1.0 CONFIG)
++    # Linux port: the vendored VMA in externals/ carries ryGT's own patch (trimming empty
++    # default-pool blocks) and the VmaBufferImageUsage constructor the renderer calls. The
++    # system package has neither, so build the vendored one on non-Windows targets.
++    if (WIN32)
++        find_package(VulkanMemoryAllocator 3.1.0 CONFIG)
++    endif()
+     find_package(xbyak 7.07 CONFIG)
+     find_package(xxHash 0.8.2 MODULE)
+     find_package(ZArchive 0.1.2 MODULE)
+diff --git a/renderer/externals/CMakeLists.txt b/renderer/externals/CMakeLists.txt
+index 3ec4942b..3fd028e9 100644
+--- a/renderer/externals/CMakeLists.txt
++++ b/renderer/externals/CMakeLists.txt
+@@ -37,8 +37,17 @@ endif()
+ 
+ # FFmpeg
+ if (NOT TARGET FFmpeg::ffmpeg)
+-    add_subdirectory(ffmpeg-core)
+-    add_library(FFmpeg::ffmpeg ALIAS ffmpeg)
++    if (WIN32)
++        add_subdirectory(ffmpeg-core)
++        add_library(FFmpeg::ffmpeg ALIAS ffmpeg)
++    else()
++        # Linux port: the prebuilt FFmpeg archives are Windows/macOS only, so use
++        # the host's FFmpeg, the same way the RyGT runtime does.
++        find_package(PkgConfig REQUIRED)
++        pkg_check_modules(RYGT_SYSTEM_FFMPEG REQUIRED IMPORTED_TARGET
++            libavcodec libavfilter libavformat libavutil libswresample libswscale)
++        add_library(FFmpeg::ffmpeg ALIAS PkgConfig::RYGT_SYSTEM_FFMPEG)
++    endif()
+ endif()
+ 
+ # LibAtrac9
+diff --git a/renderer/ryty_gpu/RytyGpu.cmake b/renderer/ryty_gpu/RytyGpu.cmake
+index 12b48c4c..d1aeecaa 100644
+--- a/renderer/ryty_gpu/RytyGpu.cmake
++++ b/renderer/ryty_gpu/RytyGpu.cmake
+@@ -8,6 +8,15 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
+ 
+ set(RYTY_GPU_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ryty_gpu")
+ 
++# Linux port: the portable sources include <windows.h> for the Win32 types and the
++# VirtualAlloc family. ryty_gpu/compat/windows.h supplies that subset; the directory is on the
++# include path only for non-Windows targets, so the real header is used on Windows.
++if (WIN32)
++    set(RYTY_WIN32_COMPAT_INCLUDE)
++else()
++    set(RYTY_WIN32_COMPAT_INCLUDE ${RYTY_GPU_DIR}/compat)
++endif()
++
+ option(RYGT_PGO_TRAIN "Write the LLVM instrumentation profile before terminating the game" OFF)
+ if (RYGT_PGO_TRAIN)
+     if (NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR NOT CMAKE_CXX_FLAGS MATCHES "fprofile-generate")
+@@ -78,10 +87,41 @@ set(RYTY_COMMON_LIBRARIES spdlog::spdlog magic_enum::magic_enum fmt::fmt toml11:
+     pugixml::pugixml stb::headers nlohmann_json::nlohmann_json ZLIB::ZLIB PNG::PNG Freetype::Freetype
+     miniz::miniz res::embedded absl::flat_hash_map absl::flat_hash_set)
+ 
++# Linux port: pieces of the renderer that only exist for Windows. The plugin loaders open DLLs
++# (DLSS, FSR, XeSS, Streamline), the native renderer hooks Windows code pages, and photo and video
++# export go through Windows media APIs. They are left out of the non-Windows libraries; their
++# callers see them as switched off (ryty_gpu/ryty_linux_stubs.cpp).
++set(RYTY_WINDOWS_ONLY_SOURCES
++    # Upscalers and frame generation: they load the vendors' DLLs (Streamline, libxess,
++    # amd_fidelityfx_framegen_vk).
++    "ryty_gpu/ryty_dlssg\\.cpp"
++    "ryty_gpu/ryty_xess\\.cpp"
++    "ryty_gpu/ryty_framegen\\.cpp"
++    # Photo mode export, file share and replay video: the Windows media stack.
++    "ryty_gpu/gts_photo_export\\.cpp"
++    "ryty_gpu/gts_file_share\\.cpp"
++    "ryty_gpu/gts_replay_video\\.cpp"
++    # The Windows fault and code-patching layer: hardware write watchpoints, the AVX state hook
++    # the Windows exception dispatcher calls, and the PE rewriting of the game's code.
++    "ryty_gpu/ryty_write_watch\\.cpp"
++    "ryty_gpu/ryty_fault_xstate\\.cpp"
++    "ryty_gpu/ryty_red_zone\\.cpp"
++    "ryty_gpu/ryty_game_patch\\.cpp"
++    "ryty_gpu/ryty_camera_runtime\\.cpp"
++)
++
+ # ryty_add_library(<target> <output name> EXPORT_SOURCES <files registering NIDs> SOURCES <files>
+ #                  [HLE_HEADER <header> HLE_REGISTER <RegisterLib> LOG <log file>])
+ function(ryty_add_library target output)
+     cmake_parse_arguments(RYTY "" "HLE_HEADER;HLE_REGISTER;LOG" "SOURCES;EXPORT_SOURCES" ${ARGN})
++    if (NOT WIN32)
++        foreach(pattern IN LISTS RYTY_WINDOWS_ONLY_SOURCES)
++            list(FILTER RYTY_SOURCES EXCLUDE REGEX "${pattern}")
++        endforeach()
++        # The stubs for the switched-off modules, and this library's own copy of the kernel's
++        # signal and errno conversions (ryty_gpu/ryty_linux_kernel.cpp).
++        list(APPEND RYTY_SOURCES ryty_gpu/ryty_linux_stubs.cpp ryty_gpu/ryty_linux_kernel.cpp)
++    endif()
+     set(generated "${CMAKE_CURRENT_BINARY_DIR}/ryty_gpu/${target}")
+     execute_process(
+         COMMAND "${Python3_EXECUTABLE}" "${RYTY_GPU_DIR}/gen_exports.py" "${CMAKE_CURRENT_SOURCE_DIR}/src"
+@@ -103,7 +143,7 @@ function(ryty_add_library target output)
+     target_link_libraries(${target} PRIVATE ${RYTY_COMMON_LIBRARIES})
+     target_compile_definitions(${target} PRIVATE IMGUI_USER_CONFIG="imgui/imgui_config.h" RYTY_GPU=1)
+     target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}
+-        ${HOST_SHADERS_INCLUDE} ${IMGUI_RESOURCES_INCLUDE})
++        ${HOST_SHADERS_INCLUDE} ${IMGUI_RESOURCES_INCLUDE} ${RYTY_WIN32_COMPAT_INCLUDE})
+     add_dependencies(${target} host_shaders ImGui_Resources)
+     # DIAG-SGT-015: Nsight Systems ranges in the renderer libraries too (common/nvtx.h; builds
+     # without NDEBUG). Only shadps4 got them, so -DSHADGT_NVTX_INCLUDE left the .prx without any.
+@@ -203,6 +243,12 @@ ryty_add_library(ryty_gpu libSceVideoOut
+         src/core/loader/dwarf.cpp
+ )
+ 
++# With the system xxHash, the vendored dispatch source is not there, so the AVX-512 wrappers use
++# the ordinary xxHash path (native_xxh512.c).
++if (ENABLE_SYSTEM_LIBRARIES)
++    set_property(SOURCE ryty_gpu/native/native_xxh512.c APPEND PROPERTY COMPILE_DEFINITIONS RYTY_SYSTEM_XXHASH=1)
++endif()
++
+ # Keep the dispatch/feature-test translation unit baseline-safe; xxHash selects
+ # its AVX-512 implementation only after checking CPU and OS vector state.
+ if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|i.86)$")
+@@ -319,7 +365,15 @@ foreach(target IN ITEMS ryty_ngs2 ryty_ajm ryty_audio3d ryty_zlib ryty_discmap r
+     target_sources(${target} PRIVATE ryty_gpu/ryty_hle_overlay_stub.cpp)
+ endforeach()
+ 
+-target_link_libraries(ryty_gpu PRIVATE bcrypt windowscodecs ole32 shell32 mfplat mfreadwrite mfuuid mmdevapi) # GTS-010, GTS-015
++if (WIN32)
++    target_link_libraries(ryty_gpu PRIVATE bcrypt windowscodecs ole32 shell32 mfplat mfreadwrite mfuuid mmdevapi) # GTS-010, GTS-015
++else()
++    # Linux port: the same facilities come from the system (OpenGL/DX interop and the Windows media
++    # stack have no counterpart; GTS-010/015 are Windows-only features).
++    find_package(Threads REQUIRED)
++    find_package(Vulkan REQUIRED)
++    target_link_libraries(ryty_gpu PRIVATE Threads::Threads ${CMAKE_DL_LIBS} ${Vulkan_LIBRARIES})
++endif()
+ 
+ # FEAT-GTS-436: ryty-feel-test, the launcher's Test buttons for HD rumble and the adaptive triggers
+ # (shipped in tools\). It plays one effect through the same headers the renderer uses.
+diff --git a/renderer/ryty_gpu/compat/bcrypt.h b/renderer/ryty_gpu/compat/bcrypt.h
+new file mode 100644
+index 00000000..97b2cf27
+--- /dev/null
++++ b/renderer/ryty_gpu/compat/bcrypt.h
+@@ -0,0 +1,36 @@
++// Ryty Linux port: <bcrypt.h>, only BCryptGenRandom.
++//
++// The renderer uses it to seed GUIDs and keys. /dev/urandom gives the same randomness.
++#pragma once
++
++#ifndef _WIN32
++
++#include "ryty_gpu/compat/windows.h"
++
++#define BCRYPT_USE_SYSTEM_PREFERRED_RNG 0x00000002
++
++typedef void* BCRYPT_ALG_HANDLE;
++typedef void* BCRYPT_HASH_HANDLE;
++typedef long NTSTATUS;
++
++inline long BCryptGenRandom(BCRYPT_ALG_HANDLE, unsigned char* buffer, unsigned long length,
++                            unsigned long flags) {
++    (void)flags;
++    const int fd = ::open("/dev/urandom", O_RDONLY | O_CLOEXEC);
++    if (fd < 0) {
++        return -1;
++    }
++    size_t done = 0;
++    while (done < length) {
++        const ssize_t got = ::read(fd, buffer + done, length - done);
++        if (got <= 0) {
++            ::close(fd);
++            return -1;
++        }
++        done += static_cast<size_t>(got);
++    }
++    ::close(fd);
++    return 0;
++}
++
++#endif // _WIN32
+diff --git a/renderer/ryty_gpu/compat/io.h b/renderer/ryty_gpu/compat/io.h
+new file mode 100644
+index 00000000..6f76d31e
+--- /dev/null
++++ b/renderer/ryty_gpu/compat/io.h
+@@ -0,0 +1,53 @@
++// Ryty Linux port: the low-level file calls from <io.h> and <share.h>.
++//
++// shadGT includes these for _open/_read/_write/_close and _SH_DENYNO; the POSIX equivalents have
++// the same shape, so this header only renames them.
++#pragma once
++
++#ifndef _WIN32
++
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <sys/types.h>
++#include <unistd.h>
++
++#define _O_RDONLY O_RDONLY
++#define _O_WRONLY O_WRONLY
++#define _O_RDWR O_RDWR
++#define _O_APPEND O_APPEND
++#define _O_CREAT O_CREAT
++#define _O_TRUNC O_TRUNC
++#define _O_BINARY 0
++#define _O_TEXT 0
++#define _O_SEQUENTIAL 0
++#define _O_RANDOM 0
++
++inline int _open(const char* path, int flags, int mode = 0666) {
++    return ::open(path, flags, mode);
++}
++
++inline int _close(int fd) {
++    return ::close(fd);
++}
++
++inline long _read(int fd, void* buffer, unsigned int count) {
++    return static_cast<long>(::read(fd, buffer, count));
++}
++
++inline long _write(int fd, const void* buffer, unsigned int count) {
++    return static_cast<long>(::write(fd, buffer, count));
++}
++
++inline long long _lseeki64(int fd, long long offset, int origin) {
++    return static_cast<long long>(::lseek(fd, static_cast<off_t>(offset), origin));
++}
++
++inline long _lseek(int fd, long offset, int origin) {
++    return static_cast<long>(::lseek(fd, static_cast<off_t>(offset), origin));
++}
++
++inline int _commit(int fd) {
++    return ::fsync(fd) == 0 ? 0 : -1;
++}
++
++#endif // _WIN32
+diff --git a/renderer/ryty_gpu/compat/share.h b/renderer/ryty_gpu/compat/share.h
+new file mode 100644
+index 00000000..0427d395
+--- /dev/null
++++ b/renderer/ryty_gpu/compat/share.h
+@@ -0,0 +1,15 @@
++// Ryty Linux port: <share.h>'s sharing modes.
++//
++// The modes only matter to CreateFile on Windows; POSIX opens have no sharing flags, so they are
++// constants here.
++#pragma once
++
++#ifndef _WIN32
++
++#define _SH_DENYRW 0x10
++#define _SH_DENYWR 0x20
++#define _SH_DENYRD 0x30
++#define _SH_DENYNO 0x40
++#define _SH_SECURE 0x80
++
++#endif // _WIN32
+diff --git a/renderer/ryty_gpu/compat/tlhelp32.h b/renderer/ryty_gpu/compat/tlhelp32.h
+new file mode 100644
+index 00000000..2806d10b
+--- /dev/null
++++ b/renderer/ryty_gpu/compat/tlhelp32.h
+@@ -0,0 +1,62 @@
++// Ryty Linux port: <tlhelp32.h>, the tool-help thread and process walks.
++//
++// The renderer uses it to suspend or name other threads of the game. Linux has no such snapshot;
++// the calls report an empty or failed snapshot, so the code around them takes its fallback path.
++#pragma once
++
++#ifndef _WIN32
++
++#include "ryty_gpu/compat/windows.h"
++
++#define TH32CS_SNAPHEAPLIST 0x00000001
++#define TH32CS_SNAPPROCESS 0x00000002
++#define TH32CS_SNAPTHREAD 0x00000004
++#define TH32CS_SNAPMODULE 0x00000008
++#define TH32CS_SNAPALL 0x0000000F
++#define TH32CS_INHERIT 0x80000000
++
++typedef struct tagTHREADENTRY32 {
++    DWORD dwSize;
++    DWORD cntUsage;
++    DWORD th32ThreadID;
++    DWORD th32OwnerProcessID;
++    LONG tpBasePri;
++    LONG tpDeltaPri;
++    DWORD dwFlags;
++} THREADENTRY32, *LPTHREADENTRY32;
++
++typedef struct tagPROCESSENTRY32 {
++    DWORD dwSize;
++    DWORD cntUsage;
++    DWORD th32ProcessID;
++    ULONG_PTR th32DefaultHeapID;
++    DWORD th32ModuleID;
++    DWORD cntThreads;
++    DWORD th32ParentProcessID;
++    LONG pcPriClassBase;
++    DWORD dwFlags;
++    char szExeFile[MAX_PATH];
++} PROCESSENTRY32, *LPPROCESSENTRY32;
++
++inline HANDLE CreateToolhelp32Snapshot(DWORD, DWORD) {
++    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
++    return INVALID_HANDLE_VALUE;
++}
++
++inline BOOL Thread32First(HANDLE, LPTHREADENTRY32) {
++    return FALSE;
++}
++
++inline BOOL Thread32Next(HANDLE, LPTHREADENTRY32) {
++    return FALSE;
++}
++
++inline BOOL Process32First(HANDLE, LPPROCESSENTRY32) {
++    return FALSE;
++}
++
++inline BOOL Process32Next(HANDLE, LPPROCESSENTRY32) {
++    return FALSE;
++}
++
++#endif // _WIN32
+diff --git a/renderer/ryty_gpu/compat/windows.h b/renderer/ryty_gpu/compat/windows.h
+new file mode 100644
+index 00000000..a9a6856e
+--- /dev/null
++++ b/renderer/ryty_gpu/compat/windows.h
+@@ -0,0 +1,1657 @@
++// Ryty Linux port: the small part of <windows.h> that shadGT's code uses.
++//
++// shadGT is a Windows program. Its portable translation units include <windows.h> for the
++// Win32 types, the virtual-memory calls (VirtualAlloc/VirtualProtect/VirtualQuery), the file
++// and timing helpers, and a few opaque handles. This header gives those to the Linux build so
++// the same sources compile unchanged. It is used only when the target is not WIN32: the build
++// adds this directory to the include path only there, so the real <windows.h> wins on Windows.
++//
++// What cannot work on Linux (loading a plugin DLL, structured exception handling, the
++// registry) keeps its Win32 signature and reports failure the way Win32 does, so the code
++// around it compiles and the fallback paths run.
++#pragma once
++
++#ifndef _WIN32
++
++#include <cerrno>
++#include <csignal>
++#include <cstdarg>
++#include <cstddef>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <ctime>
++#include <string>
++
++#include <dlfcn.h>
++#include <fcntl.h>
++#include <pthread.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <sys/syscall.h>
++#include <unistd.h>
++#include <wchar.h>
++
++// ------------------------------------------------------------------ basic types
++using BYTE = uint8_t;
++using CHAR = char;
++using WORD = uint16_t;
++using DWORD = uint32_t;
++using QWORD = uint64_t;
++using DWORD32 = uint32_t;
++using DWORD64 = uint64_t;
++using LONG = int32_t;
++using ULONG = uint32_t;
++using UINT = unsigned int;
++using SHORT = int16_t;
++using USHORT = uint16_t;
++using INT = int;
++using FLOAT = float;
++using DOUBLE = double;
++using UCHAR = unsigned char;
++using BOOL = int;
++using WCHAR = wchar_t;
++using LONGLONG = int64_t;
++using ULONGLONG = uint64_t;
++using SIZE_T = size_t;
++using SSIZE_T = long long;
++using ULONG_PTR = uintptr_t;
++using LONG_PTR = intptr_t;
++using DWORD_PTR = uintptr_t;
++using HANDLE = void*;
++using HMODULE = void*;
++using HINSTANCE = void*;
++using HWND = void*;
++using HDC = void*;
++using HBRUSH = void*;
++using HICON = void*;
++using HMENU = void*;
++using HKEY = void*;
++using HFONT = void*;
++using HLOCAL = void*;
++using HGLOBAL = void*;
++using LPVOID = void*;
++using PVOID = void*;
++using LPCVOID = const void*;
++using LPSTR = char*;
++using LPCSTR = const char*;
++using LPWSTR = wchar_t*;
++using LPCWSTR = const wchar_t*;
++using LPDWORD = DWORD*;
++using PDWORD = DWORD*;
++using PLONG = LONG*;
++using LPLONG = LONG*;
++using PULONG = ULONG*;
++using PBYTE = uint8_t*;
++using PSIZE_T = size_t*;
++using PWORD = uint16_t*;
++using BOOLEAN = unsigned char;
++using PBOOL = BOOL*;
++using LPBOOL = BOOL*;
++using PBOOLEAN = BOOLEAN*;
++using LPCCH = const char*;
++using LPCH = char*;
++using LPBYTE = uint8_t*;
++using PSID = void*;
++using FARPROC = void*;
++using WPARAM = uintptr_t;
++using LPARAM = intptr_t;
++using LRESULT = intptr_t;
++using HRESULT = int32_t;
++using ATOM = WORD;
++using LANGID = WORD;
++using ACCESS_MASK = DWORD;
++using SECURITY_DESCRIPTOR = void;
++using PACL = void;
++using PSECURITY_DESCRIPTOR = void*;
++using FAR = char;
++using NEAR = char;
++
++#ifndef TRUE
++#define TRUE 1
++#endif
++#ifndef FALSE
++#define FALSE 0
++#endif
++#ifndef NULL
++#define NULL 0
++#endif
++
++#define INFINITE 0xFFFFFFFFu
++#define MAX_PATH 260
++#define MAXIMUM_WAIT_OBJECTS 64
++#define INVALID_HANDLE_VALUE ((HANDLE)(intptr_t)-1)
++#define INVALID_FILE_ATTRIBUTES ((DWORD)-1)
++#define INVALID_FILE_SIZE ((DWORD)0xFFFFFFFFu)
++#define INVALID_SET_FILE_POINTER ((DWORD)-1)
++#define INVALID_SOCKET (~(size_t)0)
++#define SOCKET_ERROR (-1)
++#define WAIT_OBJECT_0 0
++#define WAIT_TIMEOUT 258
++#define WAIT_FAILED ((DWORD)0xFFFFFFFFu)
++#define STILL_ACTIVE 259
++
++#define ERROR_SUCCESS 0
++#define ERROR_FILE_NOT_FOUND 2
++#define ERROR_PATH_NOT_FOUND 3
++#define ERROR_TOO_MANY_OPEN_FILES 4
++#define ERROR_ACCESS_DENIED 5
++#define ERROR_INVALID_HANDLE 6
++#define ERROR_NOT_ENOUGH_MEMORY 8
++#define ERROR_INVALID_PARAMETER 87
++#define ERROR_INSUFFICIENT_BUFFER 122
++#define ERROR_CALL_NOT_IMPLEMENTED 120
++#define ERROR_MOD_NOT_FOUND 126
++#define ERROR_PROC_NOT_FOUND 127
++#define ERROR_ALREADY_EXISTS 183
++#define ERROR_ENVVAR_NOT_FOUND 203
++#define ERROR_NO_MORE_FILES 18
++#define ERROR_BUFFER_OVERFLOW 111
++#define ERROR_INVALID_ADDRESS 487
++
++#define WINAPI
++#define APIENTRY
++#define CALLBACK
++#define NTAPI
++#define WINBASEAPI
++#define STDAPICALLTYPE
++#define STDMETHODCALLTYPE
++#define CONST const
++#define VOID void
++#define FAR char
++#define NEAR char
++
++// MSVC's SAL annotations: expand to nothing.
++#ifndef _In_
++#define _In_
++#endif
++#ifndef _Out_
++#define _Out_
++#endif
++#ifndef _Inout_
++#define _Inout_
++#endif
++#ifndef _In_opt_
++#define _In_opt_
++#endif
++#ifndef _Out_opt_
++#define _Out_opt_
++#endif
++#ifndef _Inout_opt_
++#define _Inout_opt_
++#endif
++#ifndef _In_reads_
++#define _In_reads_(x)
++#endif
++#ifndef _In_reads_bytes_
++#define _In_reads_bytes_(x)
++#endif
++#ifndef _Out_writes_
++#define _Out_writes_(x)
++#endif
++#ifndef _Out_writes_bytes_
++#define _Out_writes_bytes_(x)
++#endif
++#ifndef _Ret_maybenull_
++#define _Ret_maybenull_
++#endif
++#ifndef _Success_
++#define _Success_(x)
++#endif
++#ifndef _Use_decl_annotations_
++#define _Use_decl_annotations_
++#endif
++#ifndef _Must_inspect_result_
++#define _Must_inspect_result_
++#endif
++#ifndef _Check_return_
++#define _Check_return_
++#endif
++#ifndef UNREFERENCED_PARAMETER
++#define UNREFERENCED_PARAMETER(x) (void)(x)
++#endif
++#ifndef UNUSED
++#define UNUSED(x) (void)(x)
++#endif
++#ifndef DBG_UNREFERENCED_PARAMETER
++#define DBG_UNREFERENCED_PARAMETER(x) (void)(x)
++#endif
++#ifndef interface
++#define interface struct
++#endif
++#ifndef DECLSPEC_ALIGN
++#define DECLSPEC_ALIGN(x) __attribute__((aligned(x)))
++#endif
++#ifndef DECLSPEC_NOVTABLE
++#define DECLSPEC_NOVTABLE
++#endif
++#ifndef DECLSPEC_UUID
++#define DECLSPEC_UUID(x)
++#endif
++#ifndef EXTERN_C
++#define EXTERN_C extern "C"
++#endif
++
++// ------------------------------------------------- memory protection and states
++#define PAGE_NOACCESS 0x01
++#define PAGE_READONLY 0x02
++#define PAGE_READWRITE 0x04
++#define PAGE_WRITECOPY 0x08
++#define PAGE_EXECUTE 0x10
++#define PAGE_EXECUTE_READ 0x20
++#define PAGE_EXECUTE_READWRITE 0x40
++#define PAGE_EXECUTE_WRITECOPY 0x80
++#define PAGE_GUARD 0x100
++#define PAGE_NOCACHE 0x200
++#define PAGE_WRITECOMBINE 0x400
++#define PAGE_TARGETS_INVALID 0x40000000
++
++#define MEM_COMMIT 0x00001000
++#define MEM_RESERVE 0x00002000
++#define MEM_DECOMMIT 0x00004000
++#define MEM_RELEASE 0x00008000
++#define MEM_FREE 0x00010000
++#define MEM_PRIVATE 0x00020000
++#define MEM_MAPPED 0x00040000
++#define MEM_IMAGE 0x01000000
++#define MEM_RESET 0x00080000
++#define MEM_TOP_DOWN 0x00100000
++#define MEM_LARGE_PAGES 0x20000000
++#define MEM_PHYSICAL 0x00400000
++#define MEM_4MB_PAGES 0x80000000
++
++#define SEC_COMMIT 0x08000000
++#define SEC_IMAGE 0x01000000
++#define SEC_NOCACHE 0x10000000
++#define SEC_RESERVE 0x04000000
++
++#define FILE_SHARE_READ 0x00000001
++#define FILE_SHARE_WRITE 0x00000002
++#define FILE_SHARE_DELETE 0x00000004
++#define CREATE_NEW 1
++#define CREATE_ALWAYS 2
++#define OPEN_EXISTING 3
++#define OPEN_ALWAYS 4
++#define TRUNCATE_EXISTING 5
++#define GENERIC_READ 0x80000000
++#define GENERIC_WRITE 0x40000000
++#define GENERIC_EXECUTE 0x20000000
++#define GENERIC_ALL 0x10000000
++#define FILE_ATTRIBUTE_READONLY 0x00000001
++#define FILE_ATTRIBUTE_HIDDEN 0x00000002
++#define FILE_ATTRIBUTE_SYSTEM 0x00000004
++#define FILE_ATTRIBUTE_DIRECTORY 0x00000010
++#define FILE_ATTRIBUTE_ARCHIVE 0x00000020
++#define FILE_ATTRIBUTE_NORMAL 0x00000080
++#define FILE_ATTRIBUTE_TEMPORARY 0x00000100
++#define FILE_BEGIN 0
++#define FILE_CURRENT 1
++#define FILE_END 2
++#define FILE_FLAG_OVERLAPPED 0x40000000
++#define FILE_FLAG_NO_BUFFERING 0x20000000
++#define FILE_FLAG_SEQUENTIAL_SCAN 0x08000000
++#define MOVEFILE_REPLACE_EXISTING 0x00000001
++#define MOVEFILE_COPY_ALLOWED 0x00000002
++
++#define PAGE_SIZE_SHIM 4096
++
++// -------------------------------------------------------------- struct typedefs
++typedef struct _MEMORY_BASIC_INFORMATION {
++    PVOID BaseAddress;
++    PVOID AllocationBase;
++    DWORD AllocationProtect;
++    SIZE_T RegionSize;
++    DWORD State;
++    DWORD Protect;
++    DWORD Type;
++} MEMORY_BASIC_INFORMATION, *PMEMORY_BASIC_INFORMATION, *LPMEMORY_BASIC_INFORMATION;
++
++typedef struct _SYSTEM_INFO {
++    union {
++        DWORD dwOemId;
++        struct {
++            WORD wProcessorArchitecture;
++            WORD wReserved;
++        };
++    };
++    DWORD dwPageSize;
++    LPVOID lpMinimumApplicationAddress;
++    LPVOID lpMaximumApplicationAddress;
++    DWORD_PTR dwActiveProcessorMask;
++    DWORD dwNumberOfProcessors;
++    DWORD dwProcessorType;
++    DWORD dwAllocationGranularity;
++    WORD wProcessorLevel;
++    WORD wProcessorRevision;
++} SYSTEM_INFO, *LPSYSTEM_INFO;
++
++typedef struct _FILETIME {
++    DWORD dwLowDateTime;
++    DWORD dwHighDateTime;
++} FILETIME, *PFILETIME, *LPFILETIME;
++
++typedef struct _SYSTEMTIME {
++    WORD wYear;
++    WORD wMonth;
++    WORD wDayOfWeek;
++    WORD wDay;
++    WORD wHour;
++    WORD wMinute;
++    WORD wSecond;
++    WORD wMilliseconds;
++} SYSTEMTIME, *PSYSTEMTIME, *LPSYSTEMTIME;
++
++typedef union _LARGE_INTEGER {
++    struct {
++        DWORD LowPart;
++        LONG HighPart;
++    };
++    int64_t QuadPart;
++} LARGE_INTEGER, *PLARGE_INTEGER;
++
++typedef union _ULARGE_INTEGER {
++    struct {
++        DWORD LowPart;
++        DWORD HighPart;
++    };
++    uint64_t QuadPart;
++} ULARGE_INTEGER, *PULARGE_INTEGER;
++
++typedef struct _SECURITY_ATTRIBUTES {
++    DWORD nLength;
++    LPVOID lpSecurityDescriptor;
++    BOOL bInheritHandle;
++} SECURITY_ATTRIBUTES, *PSECURITY_ATTRIBUTES, *LPSECURITY_ATTRIBUTES;
++
++typedef struct _OVERLAPPED {
++    ULONG_PTR Internal;
++    ULONG_PTR InternalHigh;
++    union {
++        struct {
++            DWORD Offset;
++            DWORD OffsetHigh;
++        };
++        PVOID Pointer;
++    };
++    HANDLE hEvent;
++} OVERLAPPED, *LPOVERLAPPED;
++
++typedef struct _GUID {
++    DWORD Data1;
++    WORD Data2;
++    WORD Data3;
++    BYTE Data4[8];
++} GUID, *LPGUID;
++using IID = GUID;
++using CLSID = GUID;
++using REFGUID = const GUID&;
++using REFIID = const IID&;
++
++typedef struct _WIN32_FIND_DATAA {
++    DWORD dwFileAttributes;
++    FILETIME ftCreationTime;
++    FILETIME ftLastAccessTime;
++    FILETIME ftLastWriteTime;
++    DWORD nFileSizeHigh;
++    DWORD nFileSizeLow;
++    DWORD dwReserved0;
++    DWORD dwReserved1;
++    char cFileName[MAX_PATH];
++    char cAlternateFileName[14];
++} WIN32_FIND_DATAA, *LPWIN32_FIND_DATAA;
++using WIN32_FIND_DATA = WIN32_FIND_DATAA;
++
++// Structured exceptions: the record and the handler signature exist so handlers can be
++// declared and registered. Nothing raises them here (see RaiseException below).
++typedef struct _EXCEPTION_RECORD {
++    DWORD ExceptionCode;
++    DWORD ExceptionFlags;
++    struct _EXCEPTION_RECORD* ExceptionRecord;
++    PVOID ExceptionAddress;
++    DWORD NumberParameters;
++    ULONG_PTR ExceptionInformation[15];
++} EXCEPTION_RECORD, *PEXCEPTION_RECORD;
++
++// The saved register state. Nothing on Linux reads it: the fault path is POSIX signals, so the
++// type only has to exist for the declarations that pass it around.
++typedef struct _CONTEXT {
++    uint64_t Placeholder[64];
++} CONTEXT, *PCONTEXT, *LPCONTEXT;
++
++typedef struct _EXCEPTION_POINTERS {
++    PEXCEPTION_RECORD ExceptionRecord;
++    PCONTEXT ContextRecord;
++} EXCEPTION_POINTERS, *PEXCEPTION_POINTERS;
++
++typedef LONG (*PTOP_LEVEL_EXCEPTION_FILTER)(PEXCEPTION_POINTERS);
++typedef PTOP_LEVEL_EXCEPTION_FILTER LPTOP_LEVEL_EXCEPTION_FILTER;
++typedef LONG (*PVECTORED_EXCEPTION_HANDLER)(PEXCEPTION_POINTERS);
++
++#define EXCEPTION_EXECUTE_HANDLER 1
++#define EXCEPTION_CONTINUE_SEARCH 0
++#define EXCEPTION_CONTINUE_EXECUTION (-1)
++#define EXCEPTION_ACCESS_VIOLATION 0xC0000005u
++#define EXCEPTION_ILLEGAL_INSTRUCTION 0xC000001Du
++#define EXCEPTION_INT_DIVIDE_BY_ZERO 0xC0000094u
++#define EXCEPTION_STACK_OVERFLOW 0xC00000FDu
++#define EXCEPTION_BREAKPOINT 0x80000003u
++#define EXCEPTION_SINGLE_STEP 0x80000004u
++
++typedef struct _CRITICAL_SECTION {
++    pthread_mutex_t Mutex;
++    pthread_cond_t Cond;
++    DWORD OwnerThread;
++    DWORD RecursionCount;
++} CRITICAL_SECTION, *PCRITICAL_SECTION, *LPCRITICAL_SECTION;
++using CRITICAL_SECTION_SHIM = CRITICAL_SECTION;
++
++// --------------------------------------------------------------------- helpers
++namespace ryty_wincompat {
++
++inline DWORD& LastError() {
++    static thread_local DWORD value = 0;
++    return value;
++}
++
++inline int ToProtect(DWORD protect) {
++    if (protect & PAGE_NOACCESS) {
++        return PROT_NONE;
++    }
++    int result = PROT_NONE;
++    if (protect & (PAGE_READONLY | PAGE_EXECUTE_READ)) {
++        result = PROT_READ;
++    }
++    if (protect & (PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE |
++                   PAGE_EXECUTE_WRITECOPY)) {
++        result = PROT_READ | PROT_WRITE;
++    }
++    if (protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE |
++                   PAGE_EXECUTE_WRITECOPY)) {
++        result |= PROT_EXEC;
++    }
++    return result;
++}
++
++inline DWORD FromProtect(int protect) {
++    switch (protect & (PROT_READ | PROT_WRITE | PROT_EXEC)) {
++    case PROT_NONE:
++        return PAGE_NOACCESS;
++    case PROT_READ:
++        return PAGE_READONLY;
++    case (PROT_READ | PROT_WRITE):
++        return PAGE_READWRITE;
++    case PROT_EXEC:
++        return PAGE_EXECUTE;
++    case (PROT_READ | PROT_EXEC):
++        return PAGE_EXECUTE_READ;
++    case (PROT_READ | PROT_WRITE | PROT_EXEC):
++        return PAGE_EXECUTE_READWRITE;
++    default:
++        return PAGE_READONLY;
++    }
++}
++
++// Space the guest allocates is taken from the low address range, as on Windows, so guest
++// pointers stay small. Ranges are tracked so VirtualQuery can describe them.
++struct Allocation {
++    uintptr_t base;
++    size_t size;
++    DWORD protect;
++    bool reserved_only;
++};
++
++constexpr size_t MaxAllocations = 4096;
++inline Allocation Allocations[MaxAllocations];
++inline size_t AllocationCount = 0;
++inline pthread_mutex_t AllocationMutex = PTHREAD_MUTEX_INITIALIZER;
++
++inline Allocation* Find(uintptr_t address) {
++    for (size_t i = 0; i < AllocationCount; ++i) {
++        Allocation& a = Allocations[i];
++        if (address >= a.base && address < a.base + a.size) {
++            return &a;
++        }
++    }
++    return nullptr;
++}
++
++} // namespace ryty_wincompat
++
++// --------------------------------------------------------------------- calls
++inline DWORD GetLastError() {
++    return ryty_wincompat::LastError();
++}
++
++inline void SetLastError(DWORD value) {
++    ryty_wincompat::LastError() = value;
++}
++
++inline DWORD GetCurrentThreadId() {
++    return static_cast<DWORD>(::gettid());
++}
++
++inline DWORD GetCurrentProcessId() {
++    return static_cast<DWORD>(::getpid());
++}
++
++inline HANDLE GetCurrentProcess() {
++    return reinterpret_cast<HANDLE>(static_cast<intptr_t>(-1));
++}
++
++inline HANDLE GetCurrentThread() {
++    return reinterpret_cast<HANDLE>(pthread_self());
++}
++
++inline DWORD GetTickCount() {
++    struct timespec ts {};
++    ::clock_gettime(CLOCK_MONOTONIC, &ts);
++    return static_cast<DWORD>(static_cast<uint64_t>(ts.tv_sec) * 1000ULL +
++                              static_cast<uint64_t>(ts.tv_nsec) / 1000000ULL);
++}
++
++inline ULONGLONG GetTickCount64() {
++    struct timespec ts {};
++    ::clock_gettime(CLOCK_MONOTONIC, &ts);
++    return static_cast<ULONGLONG>(ts.tv_sec) * 1000ULL +
++           static_cast<ULONGLONG>(ts.tv_nsec) / 1000000ULL;
++}
++
++inline void Sleep(DWORD milliseconds) {
++    ::usleep(static_cast<useconds_t>(milliseconds) * 1000);
++}
++
++inline BOOL SystemTimeToFileTime(const SYSTEMTIME* st, FILETIME* ft) {
++    struct tm tm {};
++    tm.tm_year = st->wYear - 1900;
++    tm.tm_mon = st->wMonth - 1;
++    tm.tm_mday = st->wDay;
++    tm.tm_hour = st->wHour;
++    tm.tm_min = st->wMinute;
++    tm.tm_sec = st->wSecond;
++    const time_t seconds = ::timegm(&tm);
++    const uint64_t ticks = (static_cast<uint64_t>(seconds) + 11644473600ULL) * 10000000ULL +
++                           static_cast<uint64_t>(st->wMilliseconds) * 10000ULL;
++    ft->dwLowDateTime = static_cast<DWORD>(ticks);
++    ft->dwHighDateTime = static_cast<DWORD>(ticks >> 32);
++    return TRUE;
++}
++
++inline BOOL FileTimeToSystemTime(const FILETIME* ft, SYSTEMTIME* st) {
++    const uint64_t ticks = (static_cast<uint64_t>(ft->dwHighDateTime) << 32) | ft->dwLowDateTime;
++    const uint64_t seconds = ticks / 10000000ULL;
++    const time_t unix_seconds = static_cast<time_t>(seconds > 11644473600ULL
++                                                        ? seconds - 11644473600ULL
++                                                        : 0);
++    struct tm tm {};
++    ::gmtime_r(&unix_seconds, &tm);
++    st->wYear = static_cast<WORD>(tm.tm_year + 1900);
++    st->wMonth = static_cast<WORD>(tm.tm_mon + 1);
++    st->wDay = static_cast<WORD>(tm.tm_mday);
++    st->wHour = static_cast<WORD>(tm.tm_hour);
++    st->wMinute = static_cast<WORD>(tm.tm_min);
++    st->wSecond = static_cast<WORD>(tm.tm_sec);
++    st->wMilliseconds = static_cast<WORD>((ticks / 10000ULL) % 1000ULL);
++    st->wDayOfWeek = static_cast<WORD>(tm.tm_wday);
++    return TRUE;
++}
++
++inline void GetSystemTimeAsFileTime(LPFILETIME ft) {
++    struct timespec ts {};
++    ::clock_gettime(CLOCK_REALTIME, &ts);
++    const uint64_t ticks = (static_cast<uint64_t>(ts.tv_sec) + 11644473600ULL) * 10000000ULL +
++                           static_cast<uint64_t>(ts.tv_nsec) / 100ULL;
++    ft->dwLowDateTime = static_cast<DWORD>(ticks);
++    ft->dwHighDateTime = static_cast<DWORD>(ticks >> 32);
++}
++
++// Windows keeps paging messages in thread-local storage for GetLastError; the file system
++// errors used by this port come from errno, so map the common ones.
++inline DWORD ErrorFromErrno() {
++    switch (errno) {
++    case ENOENT:
++        return ERROR_FILE_NOT_FOUND;
++    case EACCES:
++    case EPERM:
++        return ERROR_ACCESS_DENIED;
++    case EBADF:
++        return ERROR_INVALID_HANDLE;
++    case ENOMEM:
++        return ERROR_NOT_ENOUGH_MEMORY;
++    case EEXIST:
++        return ERROR_ALREADY_EXISTS;
++    case EINVAL:
++        return ERROR_INVALID_PARAMETER;
++    default:
++        return static_cast<DWORD>(errno);
++    }
++}
++
++inline LPVOID VirtualAlloc(LPVOID address, SIZE_T size, DWORD type, DWORD protect) {
++    if (size == 0) {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return nullptr;
++    }
++    const size_t page = 4096;
++    size = (size + page - 1) & ~(page - 1);
++    const int flags = (address ? MAP_FIXED_NOREPLACE : 0) | MAP_PRIVATE | MAP_ANONYMOUS;
++    void* result = ::mmap(address, size, ryty_wincompat::ToProtect(protect), flags, -1, 0);
++    if (result == MAP_FAILED) {
++        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
++        return nullptr;
++    }
++    if (type & MEM_COMMIT && !(type & MEM_RESERVE)) {
++        // Already committed by mmap.
++    }
++    pthread_mutex_lock(&ryty_wincompat::AllocationMutex);
++    if (ryty_wincompat::AllocationCount < ryty_wincompat::MaxAllocations) {
++        ryty_wincompat::Allocations[ryty_wincompat::AllocationCount++] = {
++            reinterpret_cast<uintptr_t>(result), size, protect, (type & MEM_COMMIT) == 0};
++    }
++    pthread_mutex_unlock(&ryty_wincompat::AllocationMutex);
++    return result;
++}
++
++inline BOOL VirtualFree(LPVOID address, SIZE_T size, DWORD type) {
++    if (address == nullptr) {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++    pthread_mutex_lock(&ryty_wincompat::AllocationMutex);
++    ryty_wincompat::Allocation* allocation =
++        ryty_wincompat::Find(reinterpret_cast<uintptr_t>(address));
++    size_t length = size;
++    if (allocation != nullptr) {
++        length = allocation->size;
++        *allocation = ryty_wincompat::Allocations[--ryty_wincompat::AllocationCount];
++    }
++    pthread_mutex_unlock(&ryty_wincompat::AllocationMutex);
++    if (type & MEM_RELEASE) {
++        if (::munmap(address, length) != 0) {
++            SetLastError(ErrorFromErrno());
++            return FALSE;
++        }
++        return TRUE;
++    }
++    if (type & MEM_DECOMMIT) {
++        if (::madvise(address, length, MADV_DONTNEED) != 0) {
++            SetLastError(ErrorFromErrno());
++            return FALSE;
++        }
++        return TRUE;
++    }
++    SetLastError(ERROR_INVALID_PARAMETER);
++    return FALSE;
++}
++
++inline BOOL VirtualProtect(LPVOID address, SIZE_T size, DWORD protect, LPDWORD old_protect) {
++    const uintptr_t page_size = 4096;
++    const uintptr_t base = reinterpret_cast<uintptr_t>(address);
++    const uintptr_t start = base & ~(page_size - 1);
++    const uintptr_t end = (base + size + page_size - 1) & ~(page_size - 1);
++    if (::mprotect(reinterpret_cast<void*>(start), end - start, ryty_wincompat::ToProtect(protect)) !=
++        0) {
++        SetLastError(ErrorFromErrno());
++        return FALSE;
++    }
++    if (old_protect != nullptr) {
++        pthread_mutex_lock(&ryty_wincompat::AllocationMutex);
++        ryty_wincompat::Allocation* allocation = ryty_wincompat::Find(base);
++        *old_protect = allocation != nullptr ? allocation->protect : PAGE_READWRITE;
++        if (allocation != nullptr) {
++            allocation->protect = protect;
++        }
++        pthread_mutex_unlock(&ryty_wincompat::AllocationMutex);
++    }
++    return TRUE;
++}
++
++inline SIZE_T VirtualQuery(LPCVOID address, PMEMORY_BASIC_INFORMATION info, SIZE_T length) {
++    if (info == nullptr || length < sizeof(MEMORY_BASIC_INFORMATION)) {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return 0;
++    }
++    const uintptr_t base = reinterpret_cast<uintptr_t>(address);
++    pthread_mutex_lock(&ryty_wincompat::AllocationMutex);
++    ryty_wincompat::Allocation* allocation = ryty_wincompat::Find(base);
++    if (allocation != nullptr) {
++        info->BaseAddress = reinterpret_cast<PVOID>(base);
++        info->AllocationBase = reinterpret_cast<PVOID>(allocation->base);
++        info->AllocationProtect = allocation->protect;
++        info->RegionSize = allocation->base + allocation->size - base;
++        info->State = allocation->reserved_only ? MEM_RESERVE : MEM_COMMIT;
++        info->Protect = allocation->protect;
++        info->Type = MEM_PRIVATE;
++        pthread_mutex_unlock(&ryty_wincompat::AllocationMutex);
++        return sizeof(MEMORY_BASIC_INFORMATION);
++    }
++    pthread_mutex_unlock(&ryty_wincompat::AllocationMutex);
++
++    // Not one of ours: describe the mapping the kernel reports.
++    FILE* maps = std::fopen("/proc/self/maps", "re");
++    if (maps == nullptr) {
++        return 0;
++    }
++    const uintptr_t page_size = 4096;
++    const uintptr_t start = base & ~(page_size - 1);
++    char line[512];
++    while (std::fgets(line, sizeof(line), maps) != nullptr) {
++        unsigned long long from = 0;
++        unsigned long long to = 0;
++        char permissions[8] = {};
++        if (std::sscanf(line, "%llx-%llx %7s", &from, &to, permissions) != 3) {
++            continue;
++        }
++        if (start < from || start >= to) {
++            continue;
++        }
++        std::fclose(maps);
++        info->BaseAddress = reinterpret_cast<PVOID>(base);
++        info->AllocationBase = reinterpret_cast<PVOID>(from);
++        info->AllocationProtect = PAGE_READWRITE;
++        info->RegionSize = to - base;
++        info->State = MEM_COMMIT;
++        info->Protect = permissions[1] == 'w' ? PAGE_READWRITE : PAGE_READONLY;
++        info->Type = MEM_PRIVATE;
++        return sizeof(MEMORY_BASIC_INFORMATION);
++    }
++    std::fclose(maps);
++    return 0;
++}
++
++inline void GetSystemInfo(LPSYSTEM_INFO info) {
++    std::memset(info, 0, sizeof(SYSTEM_INFO));
++    info->dwPageSize = 4096;
++    info->dwNumberOfProcessors = static_cast<DWORD>(::sysconf(_SC_NPROCESSORS_ONLN));
++    info->dwAllocationGranularity = 65536;
++    info->lpMinimumApplicationAddress = reinterpret_cast<LPVOID>(0x10000);
++    info->lpMaximumApplicationAddress = reinterpret_cast<LPVOID>(0x7FFFFFFFFFFFLL);
++}
++
++inline void GetNativeSystemInfo(LPSYSTEM_INFO info) {
++    GetSystemInfo(info);
++}
++
++inline DWORD GetEnvironmentVariableA(LPCSTR name, LPSTR buffer, DWORD size) {
++    const char* value = std::getenv(name);
++    if (value == nullptr) {
++        SetLastError(ERROR_ENVVAR_NOT_FOUND);
++        return 0;
++    }
++    const size_t length = std::strlen(value);
++    if (size == 0 || buffer == nullptr) {
++        return static_cast<DWORD>(length + 1);
++    }
++    if (length >= size) {
++        SetLastError(ERROR_BUFFER_OVERFLOW);
++        return static_cast<DWORD>(length + 1);
++    }
++    std::memcpy(buffer, value, length + 1);
++    return static_cast<DWORD>(length);
++}
++
++inline DWORD GetEnvironmentVariableW(LPCWSTR, LPWSTR, DWORD) {
++    return 0;
++}
++
++namespace ryty_wincompat {
++inline void Narrow(const wchar_t* wide, char* narrow, size_t size) {
++    size_t i = 0;
++    for (; wide[i] != L'\0' && i + 1 < size; ++i) {
++        narrow[i] = wide[i] < 128 ? static_cast<char>(wide[i]) : '?';
++    }
++    narrow[i] = '\0';
++}
++} // namespace ryty_wincompat
++
++inline BOOL SetEnvironmentVariableA(LPCSTR name, LPCSTR value);
++
++inline BOOL SetEnvironmentVariableW(LPCWSTR name, LPCWSTR value) {
++    if (name == nullptr) {
++        return FALSE;
++    }
++    char narrow_name[1024] = {};
++    ryty_wincompat::Narrow(name, narrow_name, sizeof(narrow_name));
++    if (value == nullptr) {
++        return SetEnvironmentVariableA(narrow_name, nullptr);
++    }
++    char narrow_value[4096] = {};
++    ryty_wincompat::Narrow(value, narrow_value, sizeof(narrow_value));
++    return SetEnvironmentVariableA(narrow_name, narrow_value);
++}
++
++inline BOOL SetEnvironmentVariableA(LPCSTR name, LPCSTR value) {
++    if (name == nullptr) {
++        return FALSE;
++    }
++    if (value == nullptr) {
++        ::unsetenv(name);
++    } else {
++        ::setenv(name, value, 1);
++    }
++    return TRUE;
++}
++
++inline DWORD GetTempPathA(DWORD size, LPSTR buffer) {
++    if (size < 5) {
++        return 5;
++    }
++    char tmp[4096];
++    GetEnvironmentVariableA("TMPDIR", tmp, sizeof(tmp));
++    std::strcpy(buffer, "/tmp/");
++    return 5;
++}
++
++inline HMODULE GetModuleHandleA(LPCSTR) {
++    return reinterpret_cast<HMODULE>(::dlopen(nullptr, RTLD_LAZY));
++}
++
++inline HMODULE GetModuleHandleW(LPCWSTR) {
++    return reinterpret_cast<HMODULE>(::dlopen(nullptr, RTLD_LAZY));
++}
++
++inline DWORD GetModuleFileNameA(HMODULE module, LPSTR buffer, DWORD size) {
++    char path[4096];
++    ssize_t length = ::readlink("/proc/self/exe", path, sizeof(path) - 1);
++    if (length < 0 || module != nullptr) {
++        return 0;
++    }
++    path[length] = '\0';
++    if (static_cast<size_t>(length) >= size) {
++        return size;
++    }
++    std::memcpy(buffer, path, static_cast<size_t>(length) + 1);
++    return static_cast<DWORD>(length);
++}
++
++inline DWORD GetModuleFileNameW(HMODULE, LPWSTR, DWORD) {
++    return 0;
++}
++
++inline void* GetProcAddress(HMODULE module, LPCSTR name) {
++    if (module == nullptr) {
++        return nullptr;
++    }
++    void* symbol = ::dlsym(module, name);
++    if (symbol == nullptr) {
++        SetLastError(ERROR_PROC_NOT_FOUND);
++    }
++    return symbol;
++}
++
++inline FARPROC GetProcAddress(HMODULE module, LPCWSTR) {
++    (void)module;
++    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
++    return nullptr;
++}
++
++inline HMODULE LoadLibraryA(LPCSTR) {
++    // Plugin DLLs (DLSS, FSR, XeSS) do not exist on Linux; report the failure Win32 way.
++    SetLastError(ERROR_MOD_NOT_FOUND);
++    return nullptr;
++}
++
++inline HMODULE LoadLibraryW(LPCWSTR) {
++    SetLastError(ERROR_MOD_NOT_FOUND);
++    return nullptr;
++}
++
++inline HMODULE LoadLibraryExA(LPCSTR, HANDLE, DWORD) {
++    SetLastError(ERROR_MOD_NOT_FOUND);
++    return nullptr;
++}
++
++inline HMODULE LoadLibraryExW(LPCWSTR, HANDLE, DWORD) {
++    SetLastError(ERROR_MOD_NOT_FOUND);
++    return nullptr;
++}
++
++inline BOOL FreeLibrary(HMODULE) {
++    return TRUE;
++}
++
++inline void OutputDebugStringA(LPCSTR text) {
++    if (text != nullptr) {
++        std::fputs(text, stderr);
++    }
++}
++
++inline void OutputDebugStringW(LPCWSTR) {}
++
++inline void ExitProcess(UINT code) {
++    std::exit(static_cast<int>(code));
++}
++
++inline BOOL TerminateProcess(HANDLE, UINT code) {
++    std::exit(static_cast<int>(code));
++    return TRUE;
++}
++
++inline BOOL IsDebuggerPresent() {
++    return FALSE;
++}
++
++inline BOOL DebugActiveProcess(DWORD) {
++    return FALSE;
++}
++
++inline void DebugActiveProcessStop(DWORD) {}
++
++// Window focus. There is no single foreground window on Linux; SDL reports the window's own focus,
++// which is what the input bridge uses on that path.
++inline HWND GetForegroundWindow() {
++    return nullptr;
++}
++
++inline HWND GetActiveWindow() {
++    return nullptr;
++}
++
++inline HWND GetFocus() {
++    return nullptr;
++}
++
++inline DWORD GetWindowThreadProcessId(HWND window, LPDWORD process_id) {
++    (void)window;
++    if (process_id != nullptr) {
++        *process_id = 0;
++    }
++    return 0;
++}
++
++inline BOOL IsWindow(HWND window) {
++    return window != nullptr ? TRUE : FALSE;
++}
++
++inline BOOL SetForegroundWindow(HWND) {
++    return FALSE;
++}
++
++inline BOOL ShowWindow(HWND, int) {
++    return FALSE;
++}
++
++inline DWORD GetCurrentProcessorNumber() {
++    return static_cast<DWORD>(::sched_getcpu());
++}
++
++inline BOOL IsWow64Process(HANDLE, PBOOL result) {
++    if (result != nullptr) {
++        *result = FALSE;
++    }
++    return TRUE;
++}
++
++inline void DebugBreak() {
++    ::raise(SIGTRAP);
++}
++
++inline void GetLocalTime(LPSYSTEMTIME time) {
++    struct timespec ts {};
++    ::clock_gettime(CLOCK_REALTIME, &ts);
++    struct tm local {};
++    ::localtime_r(&ts.tv_sec, &local);
++    time->wYear = static_cast<WORD>(local.tm_year + 1900);
++    time->wMonth = static_cast<WORD>(local.tm_mon + 1);
++    time->wDayOfWeek = static_cast<WORD>(local.tm_wday);
++    time->wDay = static_cast<WORD>(local.tm_mday);
++    time->wHour = static_cast<WORD>(local.tm_hour);
++    time->wMinute = static_cast<WORD>(local.tm_min);
++    time->wSecond = static_cast<WORD>(local.tm_sec);
++    time->wMilliseconds = static_cast<WORD>(ts.tv_nsec / 1000000);
++}
++
++inline void GetSystemTime(LPSYSTEMTIME time) {
++    struct timespec ts {};
++    ::clock_gettime(CLOCK_REALTIME, &ts);
++    struct tm utc {};
++    ::gmtime_r(&ts.tv_sec, &utc);
++    time->wYear = static_cast<WORD>(utc.tm_year + 1900);
++    time->wMonth = static_cast<WORD>(utc.tm_mon + 1);
++    time->wDayOfWeek = static_cast<WORD>(utc.tm_wday);
++    time->wDay = static_cast<WORD>(utc.tm_mday);
++    time->wHour = static_cast<WORD>(utc.tm_hour);
++    time->wMinute = static_cast<WORD>(utc.tm_min);
++    time->wSecond = static_cast<WORD>(utc.tm_sec);
++    time->wMilliseconds = static_cast<WORD>(ts.tv_nsec / 1000000);
++}
++
++inline HRESULT CoInitializeEx(LPVOID, DWORD) {
++    return 0;
++}
++
++inline void CoUninitialize() {}
++
++// Files. Win32 handles are POSIX file descriptors here.
++inline HANDLE CreateFileA(LPCSTR path, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES,
++                          DWORD creation, DWORD attributes, HANDLE) {
++    (void)share;
++    (void)attributes;
++    int flags = O_CLOEXEC;
++    switch (creation) {
++    case CREATE_ALWAYS:
++        flags |= O_CREAT | O_TRUNC;
++        break;
++    case CREATE_NEW:
++        flags |= O_CREAT | O_EXCL;
++        break;
++    case OPEN_ALWAYS:
++        flags |= O_CREAT;
++        break;
++    case TRUNCATE_EXISTING:
++        flags |= O_TRUNC;
++        break;
++    default:
++        break;
++    }
++    const bool read = (access & GENERIC_READ) != 0;
++    const bool write = (access & (GENERIC_WRITE | GENERIC_ALL)) != 0;
++    if (read && write) {
++        flags |= O_RDWR;
++    } else if (write) {
++        flags |= O_WRONLY;
++    } else {
++        flags |= O_RDONLY;
++    }
++    const int fd = ::open(path, flags, 0666);
++    if (fd < 0) {
++        SetLastError(ErrorFromErrno());
++        return INVALID_HANDLE_VALUE;
++    }
++    return reinterpret_cast<HANDLE>(static_cast<intptr_t>(fd));
++}
++
++inline BOOL ReadFile(HANDLE file, LPVOID buffer, DWORD bytes, LPDWORD read, LPOVERLAPPED) {
++    const ssize_t result = ::read(static_cast<int>(reinterpret_cast<intptr_t>(file)), buffer, bytes);
++    if (result < 0) {
++        SetLastError(ErrorFromErrno());
++        return FALSE;
++    }
++    if (read != nullptr) {
++        *read = static_cast<DWORD>(result);
++    }
++    return TRUE;
++}
++
++inline BOOL WriteFile(HANDLE file, LPCVOID buffer, DWORD bytes, LPDWORD written, LPOVERLAPPED) {
++    const ssize_t result =
++        ::write(static_cast<int>(reinterpret_cast<intptr_t>(file)), buffer, bytes);
++    if (result < 0) {
++        SetLastError(ErrorFromErrno());
++        return FALSE;
++    }
++    if (written != nullptr) {
++        *written = static_cast<DWORD>(result);
++    }
++    return TRUE;
++}
++
++inline BOOL CloseHandle(HANDLE handle) {
++    if (handle == INVALID_HANDLE_VALUE || handle == nullptr) {
++        return FALSE;
++    }
++    if (::close(static_cast<int>(reinterpret_cast<intptr_t>(handle))) != 0) {
++        SetLastError(ErrorFromErrno());
++        return FALSE;
++    }
++    return TRUE;
++}
++
++typedef struct _OSVERSIONINFOA {
++    DWORD dwOSVersionInfoSize;
++    DWORD dwMajorVersion;
++    DWORD dwMinorVersion;
++    DWORD dwBuildNumber;
++    DWORD dwPlatformId;
++    char szCSDVersion[128];
++} OSVERSIONINFOA, *LPOSVERSIONINFOA;
++
++inline BOOL GetVersionExA(LPOSVERSIONINFOA info) {
++    if (info == nullptr) {
++        return FALSE;
++    }
++    info->dwMajorVersion = 10;
++    info->dwMinorVersion = 0;
++    info->dwBuildNumber = 19045;
++    info->dwPlatformId = 2;
++    return TRUE;
++}
++
++inline int MultiByteToWideChar(UINT code_page, DWORD flags, LPCSTR text, int count, LPWSTR out,
++                               int out_count) {
++    (void)code_page;
++    (void)flags;
++    if (text == nullptr) {
++        return 0;
++    }
++    const int length = count < 0 ? static_cast<int>(std::strlen(text)) + 1 : count;
++    if (out == nullptr || out_count == 0) {
++        return length;
++    }
++    int written = 0;
++    for (int i = 0; i < length && written < out_count; ++i) {
++        out[i] = static_cast<wchar_t>(static_cast<unsigned char>(text[i]));
++        ++written;
++    }
++    return written;
++}
++
++inline int WideCharToMultiByte(UINT code_page, DWORD flags, LPCWSTR text, int count, LPSTR out,
++                               int out_count, LPCSTR, LPBOOL) {
++    (void)code_page;
++    (void)flags;
++    if (text == nullptr) {
++        return 0;
++    }
++    const int length = count < 0 ? static_cast<int>(::wcslen(text)) + 1 : count;
++    if (out == nullptr || out_count == 0) {
++        return length;
++    }
++    int written = 0;
++    for (int i = 0; i < length && written < out_count; ++i) {
++        out[i] = text[i] < 128 ? static_cast<char>(text[i]) : '?';
++        ++written;
++    }
++    return written;
++}
++
++inline void RaiseException(DWORD code, DWORD flags, DWORD count, const ULONG_PTR*) {
++    (void)code;
++    (void)flags;
++    (void)count;
++    // Structured exceptions cannot cross into the Wine-free Linux build; stop instead of
++    // continuing with a state the handlers were supposed to fix.
++    std::fprintf(stderr, "ryty: structured exception 0x%08x on Linux\n",
++                 static_cast<unsigned>(code));
++    std::abort();
++}
++
++inline LPTOP_LEVEL_EXCEPTION_FILTER SetUnhandledExceptionFilter(LPTOP_LEVEL_EXCEPTION_FILTER) {
++    return nullptr;
++}
++
++inline LPTOP_LEVEL_EXCEPTION_FILTER GetUnhandledExceptionFilter() {
++    return nullptr;
++}
++
++inline LPVOID AddVectoredExceptionHandler(ULONG, PVECTORED_EXCEPTION_HANDLER) {
++    return nullptr;
++}
++
++inline ULONG RemoveVectoredExceptionHandler(LPVOID) {
++    return 0;
++}
++
++inline LPVOID AddVectoredContinueHandler(ULONG, PVECTORED_EXCEPTION_HANDLER) {
++    return nullptr;
++}
++
++inline ULONG RemoveVectoredContinueHandler(LPVOID) {
++    return 0;
++}
++
++inline LONG UnhandledExceptionFilter(PEXCEPTION_POINTERS) {
++    return EXCEPTION_EXECUTE_HANDLER;
++}
++
++// Critical sections map onto a recursive mutex.
++inline void InitializeCriticalSection(LPCRITICAL_SECTION section) {
++    pthread_mutexattr_t attributes;
++    pthread_mutexattr_init(&attributes);
++    pthread_mutexattr_settype(&attributes, PTHREAD_MUTEX_RECURSIVE);
++    pthread_mutex_init(&section->Mutex, &attributes);
++    pthread_mutexattr_destroy(&attributes);
++}
++
++inline BOOL InitializeCriticalSectionAndSpinCount(LPCRITICAL_SECTION section, DWORD) {
++    InitializeCriticalSection(section);
++    return TRUE;
++}
++
++inline void DeleteCriticalSection(LPCRITICAL_SECTION section) {
++    pthread_mutex_destroy(&section->Mutex);
++}
++
++inline void EnterCriticalSection(LPCRITICAL_SECTION section) {
++    pthread_mutex_lock(&section->Mutex);
++}
++
++inline BOOL TryEnterCriticalSection(LPCRITICAL_SECTION section) {
++    return pthread_mutex_trylock(&section->Mutex) == 0 ? TRUE : FALSE;
++}
++
++inline void LeaveCriticalSection(LPCRITICAL_SECTION section) {
++    pthread_mutex_unlock(&section->Mutex);
++}
++
++// Interlocked helpers are compiler builtins here.
++template <typename T>
++inline T InterlockedIncrement(T* value) {
++    return __atomic_add_fetch(value, 1, __ATOMIC_SEQ_CST);
++}
++
++template <typename T>
++inline T InterlockedDecrement(T* value) {
++    return __atomic_sub_fetch(value, 1, __ATOMIC_SEQ_CST);
++}
++
++template <typename T>
++inline T InterlockedExchange(T* target, T value) {
++    return __atomic_exchange_n(target, value, __ATOMIC_SEQ_CST);
++}
++
++template <typename T>
++inline T InterlockedExchangeAdd(T* target, T value) {
++    return __atomic_fetch_add(target, value, __ATOMIC_SEQ_CST);
++}
++
++template <typename T>
++inline T InterlockedCompareExchange(T* target, T value, T comparand) {
++    T expected = comparand;
++    __atomic_compare_exchange_n(target, &expected, value, false, __ATOMIC_SEQ_CST,
++                                __ATOMIC_SEQ_CST);
++    return expected;
++}
++
++template <typename T>
++inline T* InterlockedCompareExchangePointer(T** target, T* value, T* comparand) {
++    T* expected = comparand;
++    __atomic_compare_exchange_n(target, &expected, value, false, __ATOMIC_SEQ_CST,
++                                __ATOMIC_SEQ_CST);
++    return expected;
++}
++
++template <typename T>
++inline T InterlockedOr(T* target, T value) {
++    return __atomic_fetch_or(target, value, __ATOMIC_SEQ_CST);
++}
++
++template <typename T>
++inline T InterlockedAnd(T* target, T value) {
++    return __atomic_fetch_and(target, value, __ATOMIC_SEQ_CST);
++}
++
++// Sections (file mappings) are anonymous shared mappings here.
++#define FILE_MAP_ALL_ACCESS (0x000F001Fu)
++#define FILE_MAP_COPY 0x00000001u
++#define FILE_MAP_WRITE 0x00000002u
++#define FILE_MAP_READ 0x00000004u
++#define FILE_MAP_EXECUTE 0x00000020u
++#define LOAD_WITH_ALTERED_SEARCH_PATH 0x00000008u
++#define LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR 0x00000100u
++#define LOAD_LIBRARY_SEARCH_DEFAULT_DIRS 0x00001000u
++
++inline HANDLE CreateFileMappingW(HANDLE file, LPSECURITY_ATTRIBUTES, DWORD protect, DWORD high,
++                                 DWORD low, LPCWSTR) {
++    const size_t size = (static_cast<size_t>(high) << 32) | low;
++    void* mapping = ::mmap(nullptr, size, ryty_wincompat::ToProtect(protect), MAP_SHARED |
++                           MAP_ANONYMOUS, file == INVALID_HANDLE_VALUE ? -1
++                                                                        : static_cast<int>(reinterpret_cast<intptr_t>(file)),
++                           0);
++    if (mapping == MAP_FAILED) {
++        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
++        return nullptr;
++    }
++    return mapping;
++}
++
++inline HANDLE CreateFileMappingA(HANDLE file, LPSECURITY_ATTRIBUTES attributes, DWORD protect,
++                                 DWORD high, DWORD low, LPCSTR) {
++    return CreateFileMappingW(file, attributes, protect, high, low, nullptr);
++}
++
++inline LPVOID MapViewOfFile(HANDLE mapping, DWORD access, DWORD high, DWORD low, SIZE_T size) {
++    (void)access;
++    (void)high;
++    (void)low;
++    if (mapping == nullptr) {
++        SetLastError(ERROR_INVALID_HANDLE);
++        return nullptr;
++    }
++    if (size == 0) {
++        return mapping;
++    }
++    return mapping;
++}
++
++inline BOOL UnmapViewOfFile(LPCVOID view) {
++    (void)view;
++    // The view is the mapping itself; it is released with CloseHandle.
++    return TRUE;
++}
++
++inline BOOL FlushViewOfFile(LPCVOID, SIZE_T) {
++    return TRUE;
++}
++
++// Slim reader/writer locks map onto a POSIX read-write lock.
++using SRWLOCK = pthread_rwlock_t;
++inline constexpr SRWLOCK SRWLOCK_INIT = PTHREAD_RWLOCK_INITIALIZER;
++using PSRWLOCK = SRWLOCK*;
++
++inline void InitializeSRWLock(PSRWLOCK lock) {
++    pthread_rwlock_init(lock, nullptr);
++}
++
++inline void AcquireSRWLockExclusive(PSRWLOCK lock) {
++    pthread_rwlock_wrlock(lock);
++}
++
++inline void AcquireSRWLockShared(PSRWLOCK lock) {
++    pthread_rwlock_rdlock(lock);
++}
++
++inline void ReleaseSRWLockExclusive(PSRWLOCK lock) {
++    pthread_rwlock_unlock(lock);
++}
++
++inline void ReleaseSRWLockShared(PSRWLOCK lock) {
++    pthread_rwlock_unlock(lock);
++}
++
++inline BOOLEAN TryAcquireSRWLockExclusive(PSRWLOCK lock) {
++    return pthread_rwlock_trywrlock(lock) == 0 ? TRUE : FALSE;
++}
++
++inline BOOLEAN TryAcquireSRWLockShared(PSRWLOCK lock) {
++    return pthread_rwlock_tryrdlock(lock) == 0 ? TRUE : FALSE;
++}
++
++// PE headers. Only the fields that describe an image's layout are here; the portable sources use
++// them to bound guest addresses by the module's size.
++typedef struct _IMAGE_DOS_HEADER {
++    WORD e_magic;
++    WORD e_cblp;
++    WORD e_cp;
++    WORD e_crlc;
++    WORD e_cparhdr;
++    WORD e_minalloc;
++    WORD e_maxalloc;
++    WORD e_ss;
++    WORD e_sp;
++    WORD e_csum;
++    WORD e_ip;
++    WORD e_cs;
++    WORD e_lfarlc;
++    WORD e_ovno;
++    WORD e_res[4];
++    WORD e_oemid;
++    WORD e_oeminfo;
++    WORD e_res2[10];
++    LONG e_lfanew;
++} IMAGE_DOS_HEADER, *PIMAGE_DOS_HEADER;
++
++typedef struct _IMAGE_FILE_HEADER {
++    WORD Machine;
++    WORD NumberOfSections;
++    DWORD TimeDateStamp;
++    DWORD PointerToSymbolTable;
++    DWORD NumberOfSymbols;
++    WORD SizeOfOptionalHeader;
++    WORD Characteristics;
++} IMAGE_FILE_HEADER, *PIMAGE_FILE_HEADER;
++
++typedef struct _IMAGE_OPTIONAL_HEADER64 {
++    WORD Magic;
++    BYTE MajorLinkerVersion;
++    BYTE MinorLinkerVersion;
++    DWORD SizeOfCode;
++    DWORD SizeOfInitializedData;
++    DWORD SizeOfUninitializedData;
++    DWORD AddressOfEntryPoint;
++    DWORD BaseOfCode;
++    ULONGLONG ImageBase;
++    DWORD SectionAlignment;
++    DWORD FileAlignment;
++    WORD MajorOperatingSystemVersion;
++    WORD MinorOperatingSystemVersion;
++    WORD MajorImageVersion;
++    WORD MinorImageVersion;
++    WORD MajorSubsystemVersion;
++    WORD MinorSubsystemVersion;
++    DWORD Win32VersionValue;
++    DWORD SizeOfImage;
++    DWORD SizeOfHeaders;
++    DWORD CheckSum;
++    WORD Subsystem;
++    WORD DllCharacteristics;
++    ULONGLONG SizeOfStackReserve;
++    ULONGLONG SizeOfStackCommit;
++    ULONGLONG SizeOfHeapReserve;
++    ULONGLONG SizeOfHeapCommit;
++    DWORD LoaderFlags;
++    DWORD NumberOfRvaAndSizes;
++} IMAGE_OPTIONAL_HEADER64, *PIMAGE_OPTIONAL_HEADER64;
++
++typedef struct _IMAGE_NT_HEADERS64 {
++    DWORD Signature;
++    IMAGE_FILE_HEADER FileHeader;
++    IMAGE_OPTIONAL_HEADER64 OptionalHeader;
++} IMAGE_NT_HEADERS64, *PIMAGE_NT_HEADERS64;
++
++// Sections of an image: only the header fields the portable code reads.
++typedef struct _IMAGE_SECTION_HEADER {
++    BYTE Name[8];
++    union {
++        DWORD PhysicalAddress;
++        DWORD VirtualSize;
++    } Misc;
++    DWORD VirtualAddress;
++    DWORD SizeOfRawData;
++    DWORD PointerToRawData;
++    DWORD PointerToRelocations;
++    DWORD PointerToLinenumbers;
++    WORD NumberOfRelocations;
++    WORD NumberOfLinenumbers;
++    DWORD Characteristics;
++} IMAGE_SECTION_HEADER, *PIMAGE_SECTION_HEADER;
++
++#define IMAGE_DOS_SIGNATURE 0x5A4D
++#define IMAGE_NT_SIGNATURE 0x00004550
++#define IMAGE_FILE_MACHINE_AMD64 0x8664
++#define IMAGE_NT_OPTIONAL_HDR64_MAGIC 0x20b
++
++#define IMAGE_FIRST_SECTION(ntheaders)                                                             \
++    reinterpret_cast<PIMAGE_SECTION_HEADER>(                                                       \
++        const_cast<BYTE*>(reinterpret_cast<const BYTE*>(ntheaders)) +                                \
++        offsetof(IMAGE_NT_HEADERS64, OptionalHeader) +                                             \
++        (ntheaders)->FileHeader.SizeOfOptionalHeader)
++
++#define IMAGE_SCN_MEM_EXECUTE 0x20000000
++#define IMAGE_SCN_MEM_READ 0x40000000
++#define IMAGE_SCN_MEM_WRITE 0x80000000
++
++#define GET_MODULE_HANDLE_EX_FLAG_PIN 0x00000001
++#define GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT 0x00000002
++#define GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS 0x00000004
++
++typedef enum _GET_MODULE_HANDLE_EX_FLAGS {
++    GET_MODULE_HANDLE_EX_FLAG_PIN_ENUM = 1,
++} GET_MODULE_HANDLE_EX_FLAGS;
++
++inline BOOL GetModuleHandleExA(DWORD flags, LPCSTR name, HMODULE* module) {
++    (void)flags;
++    (void)name;
++    if (module == nullptr) {
++        return FALSE;
++    }
++    *module = reinterpret_cast<HMODULE>(::dlopen(nullptr, RTLD_LAZY));
++    return *module != nullptr;
++}
++
++inline BOOL GetModuleHandleExW(DWORD flags, LPCWSTR name, HMODULE* module) {
++    (void)flags;
++    (void)name;
++    if (module == nullptr) {
++        return FALSE;
++    }
++    *module = reinterpret_cast<HMODULE>(::dlopen(nullptr, RTLD_LAZY));
++    return *module != nullptr;
++}
++
++// The instruction cache is coherent with data writes on x86; the call only has to exist.
++inline BOOL FlushInstructionCache(HANDLE, LPCVOID, SIZE_T) {
++    return TRUE;
++}
++
++inline HRESULT SetThreadDescription(HANDLE thread, LPCWSTR) {
++    (void)thread;
++    return 0;
++}
++
++inline HRESULT GetThreadDescription(HANDLE thread, LPWSTR* description) {
++    (void)thread;
++    (void)description;
++    return -1;
++}
++
++inline BOOL QueryPerformanceCounter(PLARGE_INTEGER counter) {
++    struct timespec ts {};
++    ::clock_gettime(CLOCK_MONOTONIC_RAW, &ts);
++    counter->QuadPart = static_cast<int64_t>(ts.tv_sec) * 1000000000LL + ts.tv_nsec;
++    return TRUE;
++}
++
++inline BOOL QueryPerformanceFrequency(PLARGE_INTEGER frequency) {
++    frequency->QuadPart = 1000000000LL;
++    return TRUE;
++}
++
++inline BOOL QueryThreadCycleTime(HANDLE, DWORD64* cycles) {
++    struct timespec ts {};
++    ::clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
++    *cycles = static_cast<DWORD64>(ts.tv_sec) * 1000000000ULL + static_cast<DWORD64>(ts.tv_nsec);
++    return TRUE;
++}
++
++inline BOOL QueryProcessCycleTime(HANDLE, DWORD64* cycles) {
++    struct timespec ts {};
++    ::clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts);
++    *cycles = static_cast<DWORD64>(ts.tv_sec) * 1000000000ULL + static_cast<DWORD64>(ts.tv_nsec);
++    return TRUE;
++}
++
++// Events. Ryty signals one to release the game's first save access; nothing is shared between
++// processes here, so the name is ignored and the event lives in this process.
++struct Event {
++    static constexpr uint64_t Magic = 0x5259545945564E54ull; // "RYTYEVNT"
++    uint64_t magic = Magic;
++    pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
++    pthread_cond_t condition = PTHREAD_COND_INITIALIZER;
++    bool set = false;
++    bool manual_reset = false;
++};
++
++inline bool IsEvent(HANDLE handle) {
++    if (handle == nullptr || handle == INVALID_HANDLE_VALUE) {
++        return false;
++    }
++    return *static_cast<const uint64_t*>(handle) == Event::Magic;
++}
++
++inline HANDLE CreateEventA(LPSECURITY_ATTRIBUTES, BOOL manual_reset, BOOL initial_state, LPCSTR) {
++    auto* event = new Event;
++    event->manual_reset = manual_reset != FALSE;
++    event->set = initial_state != FALSE;
++    return event;
++}
++
++inline HANDLE CreateEventW(LPSECURITY_ATTRIBUTES, BOOL manual_reset, BOOL initial_state, LPCWSTR) {
++    return CreateEventA(nullptr, manual_reset, initial_state, nullptr);
++}
++
++inline BOOL SetEvent(HANDLE handle) {
++    if (!IsEvent(handle)) {
++        return FALSE;
++    }
++    auto* event = static_cast<Event*>(handle);
++    pthread_mutex_lock(&event->mutex);
++    event->set = true;
++    pthread_cond_broadcast(&event->condition);
++    pthread_mutex_unlock(&event->mutex);
++    return TRUE;
++}
++
++inline BOOL ResetEvent(HANDLE handle) {
++    if (!IsEvent(handle)) {
++        return FALSE;
++    }
++    auto* event = static_cast<Event*>(handle);
++    pthread_mutex_lock(&event->mutex);
++    event->set = false;
++    pthread_mutex_unlock(&event->mutex);
++    return TRUE;
++}
++
++inline DWORD WaitForSingleObject(HANDLE handle, DWORD timeout) {
++    if (!IsEvent(handle)) {
++        return WAIT_OBJECT_0;
++    }
++    auto* event = static_cast<Event*>(handle);
++    pthread_mutex_lock(&event->mutex);
++    if (!event->set && timeout != 0) {
++        struct timespec deadline {};
++        ::clock_gettime(CLOCK_REALTIME, &deadline);
++        const uint64_t nanos = static_cast<uint64_t>(deadline.tv_nsec) +
++                               (timeout == INFINITE ? 0ull : static_cast<uint64_t>(timeout) * 1000000ull);
++        deadline.tv_sec += static_cast<time_t>(nanos / 1000000000ull);
++        deadline.tv_nsec = static_cast<long>(nanos % 1000000000ull);
++        while (!event->set) {
++            const int result = timeout == INFINITE
++                                   ? pthread_cond_wait(&event->condition, &event->mutex)
++                                   : pthread_cond_timedwait(&event->condition, &event->mutex,
++                                                            &deadline);
++            if (result != 0) {
++                pthread_mutex_unlock(&event->mutex);
++                return WAIT_TIMEOUT;
++            }
++        }
++    }
++    const bool was_set = event->set;
++    if (was_set && !event->manual_reset) {
++        event->set = false;
++    }
++    pthread_mutex_unlock(&event->mutex);
++    return was_set || timeout == INFINITE ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
++}
++
++inline DWORD WaitForMultipleObjects(DWORD count, const HANDLE*, BOOL, DWORD) {
++    return count > 0 ? WAIT_OBJECT_0 : WAIT_FAILED;
++}
++
++inline BOOL SetThreadPriority(HANDLE, int) {
++    return TRUE;
++}
++
++inline int GetThreadPriority(HANDLE) {
++    return 0;
++}
++
++inline DWORD SetThreadAffinityMask(HANDLE, DWORD_PTR value) {
++    return value;
++}
++
++inline BOOL GetThreadTimes(HANDLE, LPFILETIME, LPFILETIME, LPFILETIME, LPFILETIME) {
++    return TRUE;
++}
++
++inline BOOL IsProcessorFeaturePresent(DWORD) {
++    return TRUE;
++}
++
++inline HRESULT CoCreateGuid(GUID* guid) {
++    if (guid == nullptr) {
++        return -1;
++    }
++    const int fd = ::open("/dev/urandom", O_RDONLY | O_CLOEXEC);
++    if (fd < 0 || ::read(fd, guid, sizeof(GUID)) != static_cast<ssize_t>(sizeof(GUID))) {
++        if (fd >= 0) {
++            ::close(fd);
++        }
++        return -1;
++    }
++    ::close(fd);
++    return 0;
++}
++
++#endif // _WIN32
+diff --git a/renderer/ryty_gpu/gen_exports.py b/renderer/ryty_gpu/gen_exports.py
+index 48948bda..615b96e3 100644
+--- a/renderer/ryty_gpu/gen_exports.py
++++ b/renderer/ryty_gpu/gen_exports.py
+@@ -23,6 +23,10 @@ def main():
+         "#include <cstdint>",
+         "",
+         'extern "C" {',
++        # Local, so the thunk can reach it with a PC-relative load in a shared object.
++        "#if !defined(_WIN32)",
++        "__attribute__((visibility(\"hidden\")))",
++        "#endif",
+         f"void* g_ryty_export_targets[{len(nids)}];",
+         f"extern const char* const g_ryty_export_nids[{len(nids)}] = {{",
+     ]
+@@ -45,6 +49,21 @@ def main():
+         ]
+     cpp.append(");")
+ 
++    # Linux: Ryty's loader finds an export by its NID, so on ELF the symbol itself carries the NID
++    # name (Windows maps the NIDs to these thunks with the .def file below instead).
++    if sys.platform != "win32":
++        cpp.append("")
++        cpp.append("// The same thunks under their NID names, for Ryty's ELF loader.")
++        cpp.append("__asm__(")
++        cpp.append('    ".att_syntax prefix\\n"')
++        cpp.append('    ".text\\n"')
++        for index, nid in enumerate(nids):
++            cpp.append(f'    ".globl \\"{nid}\\"\\n"')
++            cpp.append(f'    "\\"{nid}\\":\\n"')
++            cpp.append(f'    "    leaq g_ryty_export_targets+{index * 8}(%rip), %r11\\n"')
++            cpp.append('    "    jmp ryty_export_dispatch\\n"')
++        cpp.append(");")
++
+     definition = [f"LIBRARY {library}", "EXPORTS"]
+     definition += [f'    "{nid}"=ryty_export_{index}' for index, nid in enumerate(nids)]
+ 
+diff --git a/renderer/ryty_gpu/native/gts_hooks.cpp b/renderer/ryty_gpu/native/gts_hooks.cpp
+index 689ccb6c..fcd33c4e 100644
+--- a/renderer/ryty_gpu/native/gts_hooks.cpp
++++ b/renderer/ryty_gpu/native/gts_hooks.cpp
+@@ -23,7 +23,11 @@
+ #include <string>
+ #include <thread>
+ #include <vector>
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #include <windows.h>
+ #include <fmt/format.h>
+ 
+diff --git a/renderer/ryty_gpu/native/native_xxh512.c b/renderer/ryty_gpu/native/native_xxh512.c
+index 57f3d08b..c2d3350f 100644
+--- a/renderer/ryty_gpu/native/native_xxh512.c
++++ b/renderer/ryty_gpu/native/native_xxh512.c
+@@ -1,7 +1,8 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ // AVX-512 is reached only after xxHash verifies CPU and OS vector state.
+ // On non-x86 targets these wrappers stay on the ordinary xxHash path.
+-#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
++#if (defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)) && \
++    !defined(RYTY_SYSTEM_XXHASH)
+ #include "xxh_x86dispatch.c"
+ int NativeXXH512Available(void) { return XXH_featureTest() == XXH_AVX512; }
+ XXH64_hash_t NativeXXH512Long(const void* p, size_t n) { return XXHL64_default_avx512(p,n); }
+diff --git a/renderer/ryty_gpu/native/ordered_timing.h b/renderer/ryty_gpu/native/ordered_timing.h
+index fa5f62ab..296fd6a2 100644
+--- a/renderer/ryty_gpu/native/ordered_timing.h
++++ b/renderer/ryty_gpu/native/ordered_timing.h
+@@ -18,7 +18,11 @@
+ #include <cstdlib>
+ 
+ #if defined(_MSC_VER) || defined(__x86_64__) || defined(_M_X64)
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #endif
+ 
+ namespace Native::OrderedTiming {
+diff --git a/renderer/ryty_gpu/ryty_core_shims.cpp b/renderer/ryty_gpu/ryty_core_shims.cpp
+index df1c2c4b..4b5e5891 100644
+--- a/renderer/ryty_gpu/ryty_core_shims.cpp
++++ b/renderer/ryty_gpu/ryty_core_shims.cpp
+@@ -7,7 +7,11 @@
+ #include "ryty_gpu/ryty_alias_cache.h"
+ #include "ryty_gpu/native/snapshot_backing_protocol.h"
+ #include <windows.h>
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #include <algorithm>
+ #include <array>
+ #include <atomic>
+@@ -537,6 +541,7 @@ static std::optional<GuestRange> GuestRangeOf(VAddr address) {
+     if (address >= Arena.start && address < Arena.end) {
+         return Arena;
+     }
++#ifdef _WIN32
+     static const GuestRange image = [] {
+         const auto base = reinterpret_cast<VAddr>(GetModuleHandleW(nullptr));
+         const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+@@ -547,6 +552,12 @@ static std::optional<GuestRange> GuestRangeOf(VAddr address) {
+         return image;
+     }
+     return std::nullopt;
++#else
++    // Linux: the game's code lives in Ryty's mapped guest arena, and every other address is
++    // answered by the per-process mapping walk; no image bounds are needed here.
++    (void)address;
++    return GuestRange{0, ~VAddr{0}};
++#endif
+ }
+ 
+ AreaAnswer LookupArea(VAddr virtual_addr, VAddr limit) {
+@@ -837,44 +848,107 @@ static bool MatchWords(const volatile u32* guest, const u32* expected, size_t co
+     return true;
+ }
+ 
++#ifndef _WIN32
++// Linux has no structured exceptions; the same guarantee comes from a SIGSEGV/SIGBUS handler that
++// jumps back out of the guarded call. Ryty's own handler is not armed while these run (it is
++// installed per guest thread later), and the handler below is put back after each use.
++#include <setjmp.h>
++#include <signal.h>
++
++namespace {
++thread_local sigjmp_buf g_guard_jump;
++thread_local volatile sig_atomic_t g_guard_armed = 0;
++thread_local volatile sig_atomic_t g_guard_faulted = 0;
++
++void GuardFaultHandler(int signal_number) {
++    if (g_guard_armed) {
++        g_guard_armed = 0;
++        g_guard_faulted = 1;
++        siglongjmp(g_guard_jump, 1);
++    }
++    // Not one of the guarded calls: hand the signal back to whoever had it.
++    ::signal(signal_number, SIG_DFL);
++    ::raise(signal_number);
++}
++
++/// Runs `call` with the guard armed; false when it faulted.
++template <typename F>
++bool RunGuarded(F&& call) {
++    struct sigaction action {};
++    action.sa_handler = GuardFaultHandler;
++    sigemptyset(&action.sa_mask);
++    action.sa_flags = SA_NODEFER;
++    struct sigaction old_segv {}, old_bus {};
++    sigaction(SIGSEGV, &action, &old_segv);
++    sigaction(SIGBUS, &action, &old_bus);
++    g_guard_faulted = 0;
++    if (sigsetjmp(g_guard_jump, 1) == 0) {
++        g_guard_armed = 1;
++        call();
++        g_guard_armed = 0;
++    }
++    g_guard_armed = 0;
++    sigaction(SIGSEGV, &old_segv, nullptr);
++    sigaction(SIGBUS, &old_bus, nullptr);
++    return g_guard_faulted == 0;
++}
++} // namespace
++#endif
++
+ bool GuardedMatchWords(const u32* guest, const u32* expected, size_t count) {
+     static decltype(&MatchWords) volatile compare = &MatchWords;
+-    bool matched;
++    bool matched = false;
+     ++g_guarded_reads;
++#ifdef _WIN32
+     __try {
+         matched = compare(guest, expected, count);
+     } __except (EXCEPTION_EXECUTE_HANDLER) {
+         matched = false;
+     }
++#else
++    RunGuarded([&] { matched = compare(guest, expected, count); });
++#endif
+     --g_guarded_reads;
+     return matched;
+ }
+ 
+ static bool GuardedCopyRaw(void* dest, const void* source, size_t size) {
++#ifdef _WIN32
+     __try {
+         g_guarded_copy(dest, source, size);
+     } __except (EXCEPTION_EXECUTE_HANDLER) {
+         return false;
+     }
+     return true;
++#else
++    return RunGuarded([&] { g_guarded_copy(dest, source, size); });
++#endif
+ }
+ 
+ static bool GuardedHashRaw(const void* source, size_t size, u64* hash) {
++#ifdef _WIN32
+     __try {
+         *hash = g_guarded_hash(source, size);
+     } __except (EXCEPTION_EXECUTE_HANDLER) {
+         return false;
+     }
+     return true;
++#else
++    return RunGuarded([&] { *hash = g_guarded_hash(source, size); });
++#endif
+ }
+ 
+ static bool GuardedEqualRaw(const void* guest, const void* stable, size_t size, bool* equal) {
++#ifdef _WIN32
+     __try {
+         *equal = g_guarded_compare(guest, stable, size) == 0;
+     } __except (EXCEPTION_EXECUTE_HANDLER) {
+         return false;
+     }
+     return true;
++#else
++    return RunGuarded([&] { *equal = g_guarded_compare(guest, stable, size) == 0; });
++#endif
+ }
+ 
+ bool GuardedEqual(const void* guest, const void* stable, size_t size, bool& equal) {
+diff --git a/renderer/ryty_gpu/ryty_diag.h b/renderer/ryty_gpu/ryty_diag.h
+index 18a031ff..78285a1e 100644
+--- a/renderer/ryty_gpu/ryty_diag.h
++++ b/renderer/ryty_gpu/ryty_diag.h
+@@ -11,7 +11,11 @@
+ 
+ #include <chrono>
+ #if !defined(NDEBUG)
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #endif
+ #include "common/types.h"
+ 
+diff --git a/renderer/ryty_gpu/ryty_entry.cpp b/renderer/ryty_gpu/ryty_entry.cpp
+index c37c91ee..aa9eb56e 100644
+--- a/renderer/ryty_gpu/ryty_entry.cpp
++++ b/renderer/ryty_gpu/ryty_entry.cpp
+@@ -59,13 +59,14 @@
+ #include "video_core/renderer_vulkan/vk_rasterizer_native.h"
+ #include "core/debug_state.h"
+ #include "imgui.h"
+-#if defined(RYTY_GPU) && !defined(ENABLE_DISCORD_RPC)
++#if defined(RYTY_GPU) && !defined(ENABLE_DISCORD_RPC) && defined(_WIN32)
+ #error "RyGT renderer builds must include Discord RPC support"
+ #endif
+ #ifdef ENABLE_DISCORD_RPC
+ #include "common/discord_rpc_handler.h"
+-#include "core/file_format/psf.h"
+ #endif
++// The window title comes from the game's param.sfo on every platform.
++#include "core/file_format/psf.h"
+ #include <chrono>
+ #include <cmath>
+ 
+@@ -623,9 +624,23 @@ void StartHeapReport() {
+ 
+ static bool SerializedMapProtocolAvailable();
+ 
++// Defined below (Windows-only sources on Windows; ryty_gpu/ryty_linux_stubs.cpp on Linux).
++void RytyProtectGuestRedZones();
++void RytyApplyGamePatches();
++
+ void Ryty::RytyLibraryInitialize() {
+     Common::GuestMappingWritebackGate().FreezeProtocol(SerializedMapProtocolAvailable());
+     InitializeCommon("shadgt_ryty.log");
++#ifndef _WIN32
++    // Linux port: the DLL entry below is Windows-only. The Vulkan loader reads this variable when
++    // the renderer creates its instance, and the game's code can still be patched here because
++    // Ryty loads this library before the game's code starts.
++    if (getenv("VK_LOADER_LAYERS_DISABLE") == nullptr) {
++        setenv("VK_LOADER_LAYERS_DISABLE", "~implicit~", 1);
++    }
++    RytyProtectGuestRedZones();
++    RytyApplyGamePatches();
++#endif
+     // Camera file I/O, executable validation and hook setup belong to library startup,
+     // before the game runs camera callbacks, never to the per-frame overlay draw.
+     Camera::InitializeRuntime();
+@@ -646,10 +661,15 @@ void Ryty::RytyLibraryInitialize() {
+     }
+ 
+ #endif
+-    std::thread(RunWindowThread).detach();
+-    {
++    // RYTY_HEADLESS: a tool or a build check loads the library without a display. The window
++    // thread cannot start there (SDL finds no video device), and waiting for it would never end.
++    // The exports that do not draw still work, so the library still initializes.
++    if (std::getenv("RYTY_HEADLESS") == nullptr) {
++        std::thread(RunWindowThread).detach();
+         std::unique_lock lock{g_window_mutex};
+         g_window_cv.wait(lock, [] { return g_window_ready; });
++    } else {
++        LOG_INFO(Lib_GnmDriver, "Ryty: headless mode, no window");
+     }
+ 
+     Core::Loader::SymbolsResolver resolver;
+@@ -908,6 +928,7 @@ extern "C" __declspec(dllexport) void RytyGpuMapMemory(u64 address, u64 size) {
+ void RytyProtectGuestRedZones(); // ryty_red_zone.cpp
+ void RytyApplyGamePatches();     // ryty_game_patch.cpp (GTS-001)
+ 
++#ifdef _WIN32
+ // Whether the process is a game converted by Ryty (its code has Ryty's guest-TLS section), and
+ // not a tool or test harness that loaded this library (NAT-012).
+ static bool HostIsConvertedGame() {
+@@ -941,6 +962,7 @@ extern "C" BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
+     }
+     return TRUE;
+ }
++#endif // _WIN32
+ 
+ // The renderer write-protects guest pages it caches on the GPU. Ryty's exception handler offers
+ // each guest write fault here first; true means the renderer owned the page, dropped its cached
+diff --git a/renderer/ryty_gpu/ryty_fault_xstate.cpp b/renderer/ryty_gpu/ryty_fault_xstate.cpp
+index 72070904..e75d9605 100644
+--- a/renderer/ryty_gpu/ryty_fault_xstate.cpp
++++ b/renderer/ryty_gpu/ryty_fault_xstate.cpp
+@@ -19,7 +19,11 @@
+ // stores that fault (RytyGpuLogFaultStore in ryty_entry.cpp).
+ #include <windows.h>
+ #include <immintrin.h>
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #include <atomic>
+ #include <cstdint>
+ #include <cstdio>
+diff --git a/renderer/ryty_gpu/ryty_game_patch.cpp b/renderer/ryty_gpu/ryty_game_patch.cpp
+index 149a000c..acd7d0f0 100644
+--- a/renderer/ryty_gpu/ryty_game_patch.cpp
++++ b/renderer/ryty_gpu/ryty_game_patch.cpp
+@@ -23,7 +23,11 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <cwctype>
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #include <iterator>
+ #include <mutex>
+ #include <optional>
+diff --git a/renderer/ryty_gpu/ryty_library.cpp b/renderer/ryty_gpu/ryty_library.cpp
+index 167ad732..88e69ed2 100644
+--- a/renderer/ryty_gpu/ryty_library.cpp
++++ b/renderer/ryty_gpu/ryty_library.cpp
+@@ -22,7 +22,9 @@ extern "C" {
+ extern void* g_ryty_export_targets[];
+ extern const char* const g_ryty_export_nids[];
+ extern const unsigned g_ryty_export_count;
+-volatile unsigned char g_ryty_library_ready = 0;
++// Hidden: the dispatch thunk below reaches it with a PC-relative load, which a shared object can
++// only use for a local symbol.
++__attribute__((visibility("hidden"))) volatile unsigned char g_ryty_library_ready = 0;
+ void RytyLibraryEnsureInit();
+ }
+ 
+diff --git a/renderer/ryty_gpu/ryty_linux_kernel.cpp b/renderer/ryty_gpu/ryty_linux_kernel.cpp
+new file mode 100644
+index 00000000..9c11a524
+--- /dev/null
++++ b/renderer/ryty_gpu/ryty_linux_kernel.cpp
+@@ -0,0 +1,127 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// The renderer library's own copy of the kernel's signal and errno conversions.
++//
++// shadGT compiles part of the emulator core (src/core/signals.cpp, page_manager.cpp, the CPU
++// patches) into the renderer library, which uses them for its memory watches. On Windows those
++// call into the executable's exports. A Linux shared object needs the symbols inside itself, so
++// this file carries them: the two number conversions are the kernel's own (same tables), and the
++// pending-signal dispatch has nothing to do here — the guest's threads run in the executable.
++
++#include <csignal>
++
++#include "common/logging/log.h"
++#include "core/libraries/kernel/kernel.h"
++#include "core/libraries/kernel/posix_error.h"
++#include "core/libraries/kernel/threads/exception.h"
++#include "core/libraries/kernel/threads/pthread.h"
++
++namespace Libraries::Kernel {
++
++s32 NativeToPosixErrno(s32 const e) {
++    // Some error numbers are different between supported OSes.
++    switch (e) {
++    case 0:
++        return 0;
++    case EPERM:
++        return POSIX_EPERM;
++    case ENOENT:
++        return POSIX_ENOENT;
++    case EINTR:
++        return POSIX_EINTR;
++    case EDEADLK:
++        return POSIX_EDEADLK;
++    case ENOMEM:
++        return POSIX_ENOMEM;
++    case EACCES:
++        return POSIX_EACCES;
++    case EFAULT:
++        return POSIX_EFAULT;
++    case EINVAL:
++        return POSIX_EINVAL;
++    case ENOSPC:
++        return POSIX_ENOSPC;
++    case ERANGE:
++        return POSIX_ERANGE;
++    case EAGAIN:
++        return POSIX_EAGAIN;
++    case ETIMEDOUT:
++        return POSIX_ETIMEDOUT;
++    default:
++        LOG_WARNING(Kernel, "Unhandled errno {}", e);
++        return e;
++    }
++}
++
++s32 NativeToOrbisSignal(s32 s) {
++    switch (s) {
++    case SIGHUP:
++        return POSIX_SIGHUP;
++    case SIGINT:
++        return POSIX_SIGINT;
++    case SIGQUIT:
++        return POSIX_SIGQUIT;
++    case SIGILL:
++        return POSIX_SIGILL;
++    case SIGTRAP:
++        return POSIX_SIGTRAP;
++    case SIGABRT:
++        return POSIX_SIGABRT;
++    case SIGFPE:
++        return POSIX_SIGFPE;
++    case SIGKILL:
++        return POSIX_SIGKILL;
++    case SIGBUS:
++        return POSIX_SIGBUS;
++    case SIGSEGV:
++        return POSIX_SIGSEGV;
++    case SIGSYS:
++        return POSIX_SIGSYS;
++    case SIGPIPE:
++        return POSIX_SIGPIPE;
++    case SIGALRM:
++        return POSIX_SIGALRM;
++    case SIGTERM:
++        return POSIX_SIGTERM;
++    case SIGURG:
++        return POSIX_SIGURG;
++    case SIGSTOP:
++        return POSIX_SIGSTOP;
++    case SIGTSTP:
++        return POSIX_SIGTSTP;
++    case SIGCONT:
++        return POSIX_SIGCONT;
++    case SIGCHLD:
++        return POSIX_SIGCHLD;
++    case SIGTTIN:
++        return POSIX_SIGTTIN;
++    case SIGTTOU:
++        return POSIX_SIGTTOU;
++    case SIGIO:
++        return POSIX_SIGIO;
++    case SIGXCPU:
++        return POSIX_SIGXCPU;
++    case SIGXFSZ:
++        return POSIX_SIGXFSZ;
++    case SIGVTALRM:
++        return POSIX_SIGVTALRM;
++    case SIGPROF:
++        return POSIX_SIGPROF;
++    case SIGWINCH:
++        return POSIX_SIGWINCH;
++    case SIGUSR1:
++        return POSIX_SIGUSR1;
++    case SIGUSR2:
++        return POSIX_SIGUSR2;
++    default:
++        LOG_WARNING(Kernel, "Unhandled signal {}", s);
++        return s;
++    }
++}
++
++bool Pthread::DispatchPendingSignals(Siginfo* /*info*/, Ucontext* /*context*/) {
++    // The renderer library installs its fault handler for its own memory watches only; a guest
++    // signal belongs to the guest threads in the executable.
++    return false;
++}
++
++} // namespace Libraries::Kernel
+diff --git a/renderer/ryty_gpu/ryty_linux_stubs.cpp b/renderer/ryty_gpu/ryty_linux_stubs.cpp
+new file mode 100644
+index 00000000..f283c6d9
+--- /dev/null
++++ b/renderer/ryty_gpu/ryty_linux_stubs.cpp
+@@ -0,0 +1,401 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Ryty Linux port: the renderer's Windows-only pieces, switched off.
++//
++// shadGT's renderer carries features that exist only on Windows: the upscalers (DLSS-G, XeSS and
++// frame generation through vendor DLLs), the game's code patches and the race and camera hooks
++// that rewrite it (they work on the PE image Windows runs), the hardware write watchpoints, the
++// AVX state hook the Windows exception dispatcher calls, and photo and video export through
++// Windows media APIs. Their sources are left out of the non-Windows libraries (RytyGpu.cmake).
++//
++// This file gives their callers the same entry points, reporting "off". The renderer's own path —
++// GNM commands to Vulkan, shader translation, presentation — does not go through them.
++
++#include <cstdint>
++#include <filesystem>
++#include <string>
++#include <vector>
++
++#include "common/types.h"
++
++#include "common/ryty_config.h"
++#include "video_core/renderer_vulkan/vk_ui_hires.h"
++#include "core/libraries/videoout/buffer.h"
++#include "video_core/renderer_vulkan/vk_instance.h"
++
++#include "ryty_gpu/gt7_car_sign.h"
++#include "ryty_gpu/ryty_camera.h"
++#include "ryty_gpu/ryty_dlssg.h"
++#include "ryty_gpu/ryty_framegen.h"
++#include "ryty_gpu/ryty_gt7_hdr_status.h"
++
++#include "ryty_gpu/ryty_xess.h"
++
++// ryty_gpu/ryty_game_patch.cpp: the stores the game's patch hooks write. With the patches off
++// they keep their initial values, so every "is a race running" and "is this GT Sport's photo
++// mode" question answers no.
++namespace Gt7CarSign {
++thread_local bool recording = false;
++} // namespace Gt7CarSign
++
++// ryty_gpu/ryty_game_patch.cpp (GTS-001): the code patches themselves.
++void RytyApplyGamePatches() {}
++
++// ryty_gpu/ryty_red_zone.cpp: red-zone guards in the converted game's code.
++void RytyProtectGuestRedZones() {}
++
++// ryty_gpu/ryty_game_patch.cpp (GAME-006, WIDE-001, FIX-110, FIX-GT7-140, FIX-SGT-049, WIDE-015,
++// WIDE-020, WIDE-059): what the patches and hooks would report. A title the patches do not run on
++// is never in a race project, in photo mode or in a wide scene.
++namespace Vulkan {
++
++float RytyDisplayAspect() {
++    return 0.0f; // no override: the output keeps the display's own shape
++}
++
++bool RytyWideScene() {
++    return false;
++}
++
++bool RytyTallScreen() {
++    return false;
++}
++
++bool RytyGtsRaceSession() {
++    return false;
++}
++
++bool RytyGtsPhotoMode() {
++    return false;
++}
++
++int RytyGtsMenuScreen() {
++    return 0;
++}
++
++bool RytyRaceRunning() {
++    return false;
++}
++
++bool RytyRaceStartSignal() {
++    return false;
++}
++
++bool RytyGtsInRace() {
++    return false;
++}
++
++bool RytyGtsProjectHooks() {
++    return false;
++}
++
++bool RytyGtsMenuCaptureAvailable() {
++    return false;
++}
++
++bool RytyGtsMenuCaptureCanContinue() {
++    return false;
++}
++
++bool RytyGtsPhotoCaptureRunning() {
++    return false;
++}
++
++// ryty_gpu/ryty_game_patch.cpp (WIDE-001/002/004/005, WIDE-020, FIX-GT7-140): the wide scene, and
++// the menu hooks that size and snapshot GT7's menus. With the patches off, the scene is the
++// display's own and no menu is recognized.
++RytySceneExtent RytySceneSize() {
++    return {};
++}
++
++bool RytyWideViews() {
++    return false;
++}
++
++bool RytyHudSpread() {
++    return false;
++}
++
++bool RytyGt7MenuActive() {
++    return false;
++}
++
++bool RytyGt7NativeDlssMenu() {
++    return false;
++}
++
++bool RytyGt7RaceHookInstalled() {
++    return false;
++}
++
++bool RytyGtsMenuSnapshotsAllowed() {
++    return false;
++}
++
++u32 RytyGt7MenuWidth(u32 registered_width, u32 registered_height) {
++    return registered_width;
++}
++
++u32 RytyGt7MenuHeight(u32 registered_width, u32 registered_height) {
++    return registered_height;
++}
++
++u64 RytyGt7ScreenExtent() {
++    return 0;
++}
++
++} // namespace Vulkan
++
++// ryty_gpu/ryty_gt7_hdr_status.inl (FIX-GT7-...): tells the game whether its HDR output mode is
++// compatible with the display. Off, so the game keeps its own choice.
++void RytySetGt7HdrStatusCompatibility(bool available) {
++    (void)available;
++}
++
++// ryty_gpu/gts_replay_video.cpp (GTS-016): replay video and clip export, which mux through the
++// Windows media stack.
++extern "C" void RytyReplayVideoToggle(const char* source) {
++    (void)source;
++}
++
++extern "C" void RytyReplayVideoSetReplay(bool replay) {
++    (void)replay;
++}
++
++extern "C" void RytyClipSave(const char* source) {
++    (void)source;
++}
++
++extern "C" bool RytyReplayVideoWanted() {
++    return false;
++}
++
++extern "C" int RytyVideoExportState(int* seconds) {
++    if (seconds != nullptr) {
++        *seconds = 0;
++    }
++    return 0;
++}
++
++extern "C" void RytyReplayVideoFrame(const u8* pixels, u32 width, u32 height, vk::Format format,
++                                     bool hdr_encoded) {
++    (void)pixels;
++    (void)width;
++    (void)height;
++    (void)format;
++    (void)hdr_encoded;
++}
++
++// ryty_gpu/ryty_write_watch.cpp (DIAG-067): hardware watchpoints through the debug registers.
++namespace Vulkan {
++void RytyWatchWrites(std::uint64_t address, std::uint32_t milliseconds, std::string label) {
++    (void)address;
++    (void)milliseconds;
++    (void)label;
++}
++
++// ryty_gpu/ryty_fault_xstate.cpp (FIX-SGT-121): the Windows exception dispatcher offers each write
++// fault to the renderer through this export. Linux's fault path is POSIX signals.
++extern "C" int RytyGpuHandleWriteFault(void* exception_pointers) {
++    (void)exception_pointers;
++    return 0;
++}
++} // namespace Vulkan
++
++// ryty_gpu/ryty_camera_runtime.cpp: the PS4 camera on Windows, which validates the game's
++// executable and hooks it. The camera overlay keeps working; the runtime has nothing to drive.
++namespace Ryty::Camera {
++
++void InitializeRuntime() {}
++
++std::uint32_t CurrentCar() {
++    return 0;
++}
++
++View CurrentView() {
++    return View::Chase;
++}
++
++std::string CarName(std::uint32_t id) {
++    (void)id;
++    return {};
++}
++
++std::string RuntimeStatus() {
++    return "unavailable on this platform";
++}
++
++std::string RuntimeDiagnostics() {
++    return "unavailable on this platform";
++}
++
++float NativeFov(View view) {
++    (void)view;
++    return 0.0f;
++}
++
++float MinimumHeight(View view) {
++    (void)view;
++    return 0.0f;
++}
++
++void RequestView(View view) {
++    (void)view;
++}
++
++void PublishStick(float x, float y, bool focused) {
++    (void)x;
++    (void)y;
++    (void)focused;
++}
++
++Store& Presets() {
++    // The camera overlay's settings file, next to the other Ryty configuration.
++    static Store store{std::filesystem::path{Common::RytyExeDir()} / "user" /
++                       "camera_presets.json"};
++    return store;
++}
++
++bool RaceViewActive() {
++    return false;
++}
++
++bool RaceFinished() {
++    return false;
++}
++
++bool ReplayOn() {
++    return false;
++}
++
++void EndReplay() {}
++
++} // namespace Ryty::Camera
++
++// ryty_gpu/ryty_dlssg.cpp: NVIDIA DLSS frame generation and upscaling through Streamline.
++namespace Vulkan::RytyDlssG {
++
++bool Requested() {
++    return false;
++}
++
++PFN_vkGetInstanceProcAddr LoadInterposer() {
++    return nullptr; // Streamline's dlss/sl.interposer.dll is not there
++}
++
++bool Active() {
++    return false;
++}
++
++void PublishTelemetry(const u8*) {}
++
++void SetFreshFrame(bool) {}
++
++void Prepare(vk::Device, VmaAllocator, vk::CommandBuffer, vk::Extent2D,
++             const RytyFrameGen::SceneInputs*) {}
++
++bool UpscaleRequested() {
++    return false;
++}
++
++bool InitUpscale() {
++    return false;
++}
++
++bool UpscaleSupports(vk::Extent2D, vk::Extent2D) {
++    return false;
++}
++
++bool Upscale(vk::Device, VmaAllocator, vk::CommandBuffer, vk::Image, vk::ImageView, vk::Format,
++             vk::Extent2D, vk::Image, vk::ImageView, vk::Format, vk::Extent2D,
++             const RytyUpscale::TemporalInputs*, DlssTiming*) {
++    return false;
++}
++
++void PresentStart() {}
++
++void PresentEnd() {}
++
++void Shutdown() {}
++
++} // namespace Vulkan::RytyDlssG
++
++// ryty_gpu/ryty_xess.cpp: Intel XeSS through libxess.dll.
++namespace Vulkan::RytyXess {
++
++bool Requested() {
++    return false;
++}
++
++bool Load() {
++    return false;
++}
++
++void AddInstanceExtensions(std::vector<const char*>&,
++                           const std::vector<vk::ExtensionProperties>&) {}
++
++void AddDeviceExtensions(vk::Instance, vk::PhysicalDevice,
++                         const std::function<bool(std::string_view)>&) {}
++
++std::string VersionName() {
++    return {};
++}
++
++Temporal::~Temporal() = default;
++
++bool Temporal::Evaluate(vk::Instance, vk::PhysicalDevice, vk::Device, vk::CommandBuffer,
++                        const RytyFsr3::TemporalFrame&) {
++    return false;
++}
++
++} // namespace Vulkan::RytyXess
++
++// ryty_gpu/ryty_framegen.cpp: AMD FSR 3.1 frame generation through amd_fidelityfx_framegen_vk.dll.
++namespace Vulkan::RytyFrameGen {
++
++bool Requested() {
++    return false;
++}
++
++u64 ShownFrames() {
++    return 0;
++}
++
++bool Working() {
++    return false;
++}
++
++void ReportWorking(bool) {}
++
++int BeginGpuTiming(vk::CommandBuffer, u64, u32) {
++    return -1;
++}
++
++void EndGpuTiming(vk::CommandBuffer, int) {}
++
++FrameGen::~FrameGen() = default;
++
++bool FrameGen::CreateSwapchain(const Instance&, const vk::SwapchainCreateInfoKHR&,
++                               vk::SwapchainKHR&) {
++    return false;
++}
++
++void FrameGen::Destroy() {}
++
++vk::Result FrameGen::GetImages(vk::Device, vk::SwapchainKHR, std::vector<vk::Image>&) const {
++    return vk::Result::eErrorInitializationFailed;
++}
++
++vk::Result FrameGen::Acquire(vk::Device, vk::SwapchainKHR, vk::Semaphore, u32*) const {
++    return vk::Result::eErrorInitializationFailed;
++}
++
++vk::Result FrameGen::Present(vk::Queue, const vk::PresentInfoKHR&) const {
++    return vk::Result::eErrorInitializationFailed;
++}
++
++void FrameGen::Prepare(vk::CommandBuffer, vk::SwapchainKHR, vk::Extent2D, bool, const SceneInputs*,
++                       bool, vk::Rect2D) {}
++
++void FrameGen::CreateAuxImages(vk::CommandBuffer, vk::Extent2D) {}
++
++} // namespace Vulkan::RytyFrameGen
+diff --git a/renderer/ryty_gpu/ryty_stubs.cpp b/renderer/ryty_gpu/ryty_stubs.cpp
+index 65cd86a0..c03e67f1 100644
+--- a/renderer/ryty_gpu/ryty_stubs.cpp
++++ b/renderer/ryty_gpu/ryty_stubs.cpp
+@@ -185,7 +185,11 @@ namespace Libraries::Kernel {
+ // Guest signals are handled by Ryty; the renderer's fault handler never forwards to the guest.
+ thread_local Pthread* g_curthread = nullptr;
+ 
++#ifdef _WIN32
+ Ucontext::Ucontext(PCONTEXT context) : host_context(context) {}
++#else
++Ucontext::Ucontext(siginfo_t const*, ucontext_t* raw_context) : host_context(raw_context) {}
++#endif
+ 
+ bool Pthread::DispatchSignal(s32, Siginfo*, Ucontext*) {
+     return false;
+diff --git a/renderer/ryty_gpu/tests/fault_xstate_test.cpp b/renderer/ryty_gpu/tests/fault_xstate_test.cpp
+index eb7f813e..91bf0a2d 100644
+--- a/renderer/ryty_gpu/tests/fault_xstate_test.cpp
++++ b/renderer/ryty_gpu/tests/fault_xstate_test.cpp
+@@ -13,7 +13,11 @@
+ // Build: clang-cl /O2 /EHsc /std:c++20 -mavx2 fault_xstate_test.cpp
+ #include <windows.h>
+ #include <immintrin.h>
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #include <cstdint>
+ #include <cstdio>
+ #include <cstring>
+diff --git a/renderer/src/common/assert.cpp b/renderer/src/common/assert.cpp
+index 4cf1b56f..08e6a66c 100644
+--- a/renderer/src/common/assert.cpp
++++ b/renderer/src/common/assert.cpp
+@@ -73,7 +73,11 @@ void assert_fail_impl() {
+     // (driver detach can deadlock) but report this fatal assertion to the parent process.
+     TerminateProcess(GetCurrentProcess(), EXIT_FAILURE);
+ #else
+-    Common::Singleton<Core::Emulator>::Instance()->Shutdown();
++    // Linux port: a fatal assertion can come from any thread (the window thread is the common
++    // one), and Emulator::Shutdown exits the process from there. That deadlocks: exit() waits
++    // for the process's exit handlers while the thread that waits for the window blocks in
++    // pthread_cond_destroy. The logs are flushed above, so end the process here instead.
++    std::_Exit(EXIT_FAILURE);
+ #endif
+     Crash();
+ }
+diff --git a/renderer/src/common/path_util.cpp b/renderer/src/common/path_util.cpp
+index 7734f865..09f1df3b 100644
+--- a/renderer/src/common/path_util.cpp
++++ b/renderer/src/common/path_util.cpp
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include <fstream>
++#include <system_error>
+ #include <unordered_map>
+ #include "common/logging/log.h"
+ #include "common/path_util.h"
+@@ -121,11 +122,17 @@ static auto UserPaths = [] {
+         user_dir =
+             std::filesystem::path(getenv("HOME")) / "Library" / "Application Support" / "shadGT";
+ #elif defined(__linux__)
++        // Linux port: HOME can be unset (or a read-only folder) in a service or a build sandbox.
++        // A missing configuration folder must not stop the renderer, so it falls back to the
++        // portable folder and the creation below ignores errors.
+         const char* xdg_data_home = getenv("XDG_DATA_HOME");
++        const char* home = getenv("HOME");
+         if (xdg_data_home != nullptr && strlen(xdg_data_home) > 0) {
+             user_dir = std::filesystem::path(xdg_data_home) / "shadGT";
++        } else if (home != nullptr && strlen(home) > 0) {
++            user_dir = std::filesystem::path(home) / ".local" / "share" / "shadGT";
+         } else {
+-            user_dir = std::filesystem::path(getenv("HOME")) / ".local" / "share" / "shadGT";
++            user_dir = std::filesystem::path(PORTABLE_DIR);
+         }
+ #elif _WIN32
+         // Created below, beside the executable.
+@@ -135,7 +142,9 @@ static auto UserPaths = [] {
+     std::unordered_map<PathType, fs::path> paths;
+ 
+     const auto create_path = [&](PathType shad_path, const fs::path& new_path) {
+-        std::filesystem::create_directory(new_path);
++        // Linux port: creating the folder can fail (a read-only home); the renderer still runs.
++        std::error_code error;
++        std::filesystem::create_directories(new_path, error);
+         paths.insert_or_assign(shad_path, new_path);
+     };
+ 
+diff --git a/renderer/src/common/perf_monitor.cpp b/renderer/src/common/perf_monitor.cpp
+index 180bd092..6f89a210 100644
+--- a/renderer/src/common/perf_monitor.cpp
++++ b/renderer/src/common/perf_monitor.cpp
+@@ -16,7 +16,11 @@
+ #include "common/types.h"
+ 
+ #ifdef _WIN32
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #include <windows.h>
+ // tlhelp32.h needs the Windows types declared first.
+ #include <tlhelp32.h>
+diff --git a/renderer/src/common/perf_monitor.h b/renderer/src/common/perf_monitor.h
+index 7b8112c7..32229b90 100644
+--- a/renderer/src/common/perf_monitor.h
++++ b/renderer/src/common/perf_monitor.h
+@@ -7,7 +7,11 @@
+ #include <atomic>
+ #include <string>
+ #if defined(_WIN32) || defined(__x86_64__)
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #endif
+ #include "common/diagnostics.h"
+ #include "common/types.h"
+diff --git a/renderer/src/common/rdtsc.h b/renderer/src/common/rdtsc.h
+index 4e4d5843..abe4b06d 100644
+--- a/renderer/src/common/rdtsc.h
++++ b/renderer/src/common/rdtsc.h
+@@ -5,8 +5,12 @@
+ 
+ #include "common/arch.h"
+ 
++#ifdef _MSC_VER
+ #ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #endif
+ 
+ #include "common/types.h"
+diff --git a/renderer/src/common/ryty_config.h b/renderer/src/common/ryty_config.h
+index 745f9eb5..70f27f6f 100644
+--- a/renderer/src/common/ryty_config.h
++++ b/renderer/src/common/ryty_config.h
+@@ -5,6 +5,9 @@
+ 
+ #include <cstdio>
+ #include <optional>
++#ifndef _WIN32
++#include <unistd.h>
++#endif
+ #include <string>
+ #include "common/game_title.h"
+ #ifdef _WIN32
+@@ -82,6 +85,59 @@ inline std::string RytyReadSharedControls() {
+     const std::wstring& dir = RytyExeDirW();
+     return dir.empty() ? std::string{} : ReadFileW(dir + L"user\\input_config\\controller.json");
+ }
++#else
++/// Linux port: the same files next to the game's executable, found through /proc/self/exe. Paths
++/// are UTF-8, so no wide-string round trip is needed; RytyGameConfigPathW only exists for callers
++/// that spell the path the Windows way.
++inline const std::string& RytyExeDir() {
++    static const std::string dir = [] {
++        std::string path(4096, '\0');
++        const ssize_t length = ::readlink("/proc/self/exe", path.data(), path.size() - 1);
++        if (length <= 0) {
++            return std::string{};
++        }
++        path.resize(static_cast<size_t>(length));
++        const size_t slash = path.find_last_of('/');
++        return slash == std::string::npos ? std::string{} : path.substr(0, slash + 1);
++    }();
++    return dir;
++}
++
++inline std::string ReadFileText(const std::string& path) {
++    std::string result;
++    if (std::FILE* file = std::fopen(path.c_str(), "rb")) {
++        char chunk[4096];
++        while (const size_t n = std::fread(chunk, 1, sizeof(chunk), file)) {
++            result.append(chunk, n);
++        }
++        std::fclose(file);
++    }
++    return result;
++}
++
++inline std::wstring RytyGameConfigPathW() {
++    const std::string& dir = RytyExeDir();
++    if (dir.empty()) {
++        return {};
++    }
++    const std::string_view serial = GameSettingsSerial(); // ASCII
++    const std::string narrow = dir + "user/custom_configs/" + std::string(serial) + ".json";
++    return std::wstring(narrow.begin(), narrow.end());
++}
++
++inline std::string RytyReadGameConfig() {
++    const std::string& dir = RytyExeDir();
++    if (dir.empty()) {
++        return {};
++    }
++    const std::string_view serial = GameSettingsSerial(); // ASCII
++    return ReadFileText(dir + "user/custom_configs/" + std::string(serial) + ".json");
++}
++
++inline std::string RytyReadSharedControls() {
++    const std::string& dir = RytyExeDir();
++    return dir.empty() ? std::string{} : ReadFileText(dir + "user/input_config/controller.json");
++}
+ #endif
+ 
+ /// The launcher's game settings (user\custom_configs\<serial>.json next to the exe), read once.
+diff --git a/renderer/src/common/spin_lock.cpp b/renderer/src/common/spin_lock.cpp
+index b2ef4ea1..fa93d78c 100644
+--- a/renderer/src/common/spin_lock.cpp
++++ b/renderer/src/common/spin_lock.cpp
+@@ -4,7 +4,11 @@
+ #include "common/spin_lock.h"
+ 
+ #if _MSC_VER
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #if _M_AMD64
+ #define __x86_64__ 1
+ #endif
+diff --git a/renderer/src/common/uint128.h b/renderer/src/common/uint128.h
+index 77c4a271..a5d6cc44 100644
+--- a/renderer/src/common/uint128.h
++++ b/renderer/src/common/uint128.h
+@@ -8,7 +8,11 @@
+ #ifdef _MSC_VER
+ #ifndef __clang__
+ #define HAS_INTRINSICS
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #pragma intrinsic(__umulh)
+ #pragma intrinsic(_umul128)
+ #pragma intrinsic(_udiv128)
+diff --git a/renderer/src/core/libraries/gnmdriver/gnmdriver.cpp b/renderer/src/core/libraries/gnmdriver/gnmdriver.cpp
+index d63ef09f..ea0ec6d9 100644
+--- a/renderer/src/core/libraries/gnmdriver/gnmdriver.cpp
++++ b/renderer/src/core/libraries/gnmdriver/gnmdriver.cpp
+@@ -2953,7 +2953,13 @@ int PS4_SYSV_ABI Func_F916890425496553() {
+ void RegisterLib(Core::Loader::SymbolsResolver* sym) {
+     LOG_INFO(Lib_GnmDriver, "Initializing presenter");
+     liverpool = std::make_unique<AmdGpu::Liverpool>();
+-    presenter = std::make_unique<Vulkan::Presenter>(*g_window, liverpool.get());
++    // RYTY_HEADLESS: the window thread did not run, so there is no window and no display for a
++    // Vulkan presenter. The exports that do not draw still work.
++    if (g_window == nullptr) {
++        LOG_INFO(Lib_GnmDriver, "Ryty: headless, no presenter");
++    } else {
++        presenter = std::make_unique<Vulkan::Presenter>(*g_window, liverpool.get());
++    }
+ 
+     const s32 result = sceKernelGetCompiledSdkVersion(&sdk_version);
+     if (result != ORBIS_OK) {
+diff --git a/renderer/src/core/libraries/videoout/video_out.cpp b/renderer/src/core/libraries/videoout/video_out.cpp
+index b7915119..c3b83207 100644
+--- a/renderer/src/core/libraries/videoout/video_out.cpp
++++ b/renderer/src/core/libraries/videoout/video_out.cpp
+@@ -625,10 +625,16 @@ void RegisterLib(Core::Loader::SymbolsResolver* sym) {
+     if (!Common::IsGt7()) {
+         LIB_FUNCTION("WslcK1FQcGI", "libkernel", 1, "libkernel", Kernel::sceKernelIsNeoMode);
+     }
+-    driver = std::make_unique<VideoOutDriver>(port_width, port_height);
++    // RYTY_HEADLESS: no window and no presenter, so no present thread either. The mode helpers
++    // below do not use the driver.
++    if (std::getenv("RYTY_HEADLESS") == nullptr) {
++        driver = std::make_unique<VideoOutDriver>(port_width, port_height);
++    }
+ #else
+-    driver = std::make_unique<VideoOutDriver>(EmulatorSettings.GetInternalScreenWidth(),
+-                                              EmulatorSettings.GetInternalScreenHeight());
++    if (std::getenv("RYTY_HEADLESS") == nullptr) {
++        driver = std::make_unique<VideoOutDriver>(EmulatorSettings.GetInternalScreenWidth(),
++                                                  EmulatorSettings.GetInternalScreenHeight());
++    }
+ #endif
+ 
+     LIB_FUNCTION("SbU3dwp80lQ", "libSceVideoOut", 1, "libSceVideoOut", sceVideoOutGetFlipStatus);
+diff --git a/renderer/src/core/user_manager.cpp b/renderer/src/core/user_manager.cpp
+index b993457c..1469a25a 100644
+--- a/renderer/src/core/user_manager.cpp
++++ b/renderer/src/core/user_manager.cpp
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include <filesystem>
++#include <system_error>
+ #include <iostream>
+ #include <SDL3/SDL_messagebox.h>
+ #include <common/assert.h>
+@@ -180,14 +181,19 @@ static void CheckAndMigrateTrophies(TransferOption option) {
+         Common::FS::GetUserPath(Common::FS::PathType::UserDir) / "game_data";
+     auto const new_trophy_global_dir = Common::FS::GetUserPath(Common::FS::PathType::TrophyDir);
+     try {
+-        for (auto const& entry : fs::directory_iterator(old_trophy_base_dir)) {
++        // Linux port: the folders may not exist (no old installation), and an iterator over a
++        // missing folder throws; the error-code form simply yields nothing.
++        std::error_code walk_error;
++        for (auto const& entry : fs::directory_iterator(old_trophy_base_dir, walk_error)) {
+             if (!entry.is_directory()) {
+                 continue;
+             }
+             if (!fs::exists(entry.path() / "TrophyFiles")) {
+                 continue;
+             }
+-            for (auto const& subentry : fs::directory_iterator(entry.path() / "TrophyFiles")) {
++            std::error_code sub_error;
++            for (auto const& subentry :
++                 fs::directory_iterator(entry.path() / "TrophyFiles", sub_error)) {
+                 if (!subentry.is_directory()) {
+                     continue;
+                 }
+@@ -292,10 +298,13 @@ Users UserManager::CreateDefaultUsers() {
+         const auto user_dir = EmulatorSettings.GetHomeDir() / std::to_string(u.user_id);
+ 
+         if (!std::filesystem::exists(user_dir)) {
+-            std::filesystem::create_directory(user_dir);
+-            std::filesystem::create_directory(user_dir / "savedata");
+-            std::filesystem::create_directory(user_dir / "trophy");
+-            std::filesystem::create_directory(user_dir / "inputs");
++            // Linux port: a read-only or missing home directory must not stop the library (it is
++            // loaded by the runtime in whatever directory that runtime runs in).
++            std::error_code error;
++            std::filesystem::create_directories(user_dir, error);
++            std::filesystem::create_directories(user_dir / "savedata", error);
++            std::filesystem::create_directories(user_dir / "trophy", error);
++            std::filesystem::create_directories(user_dir / "inputs", error);
+             if (u.user_id == 1000) {
+                 TransferOption user_choice = AskMigrationOption();
+                 CheckAndMigrateSaves(user_choice);
+diff --git a/renderer/src/shader_recompiler/backend/spirv/spirv_emit_context.cpp b/renderer/src/shader_recompiler/backend/spirv/spirv_emit_context.cpp
+index 410907d6..244d2bd3 100644
+--- a/renderer/src/shader_recompiler/backend/spirv/spirv_emit_context.cpp
++++ b/renderer/src/shader_recompiler/backend/spirv/spirv_emit_context.cpp
+@@ -16,6 +16,7 @@
+ #include <fmt/format.h>
+ #include <spirv/unified1/spirv.hpp11>
+ 
++#include <cstdint>
+ #include <numbers>
+ #include <string_view>
+ 
+@@ -167,8 +168,10 @@ void EmitContext::DefineArithmeticTypes() {
+     u32_one_value = ConstU32(1U);
+     u32_zero_value = ConstU32(0U);
+     f32_zero_value = ConstF32(0.0f);
+-    u64_one_value = Constant(U64, 1ULL);
+-    u64_zero_value = Constant(U64, 0ULL);
++    // Sirit's Literal variant holds uint64_t, which is unsigned long on Linux and unsigned long
++    // long on Windows; the literal must have the same type.
++    u64_one_value = Constant(U64, static_cast<std::uint64_t>(1));
++    u64_zero_value = Constant(U64, static_cast<std::uint64_t>(0));
+ 
+     pi_x2 = ConstF32(2.0f * float{std::numbers::pi});
+ 
+diff --git a/renderer/src/shader_recompiler/ir/opcodes.h b/renderer/src/shader_recompiler/ir/opcodes.h
+index a3c85f78..a381ecce 100644
+--- a/renderer/src/shader_recompiler/ir/opcodes.h
++++ b/renderer/src/shader_recompiler/ir/opcodes.h
+@@ -112,5 +112,6 @@ struct fmt::formatter<Shader::IR::Opcode> {
+ template <>
+ struct magic_enum::customize::enum_range<Shader::IR::Opcode> {
+     static constexpr int min = static_cast<int>(Shader::IR::Opcode::Phi);
+-    static constexpr int max = static_cast<int>(Shader::IR::Opcode::GroupAny);
++    // Linux port: Memtime comes after GroupAny, so the range has to reach it.
++    static constexpr int max = static_cast<int>(Shader::IR::Opcode::Memtime);
+ };
+\ No newline at end of file
+diff --git a/renderer/src/video_core/amdgpu/pixel_format.h b/renderer/src/video_core/amdgpu/pixel_format.h
+index 24a9ae4b..d36d278e 100644
+--- a/renderer/src/video_core/amdgpu/pixel_format.h
++++ b/renderer/src/video_core/amdgpu/pixel_format.h
+@@ -8,6 +8,15 @@
+ #include "common/assert.h"
+ #include "common/types.h"
+ 
++// X11's X.h defines None and Always as macros and arrives through the window system headers
++// (SDL, vulkan_xlib.h); the enumerators below use those names.
++#ifdef None
++#undef None
++#endif
++#ifdef Always
++#undef Always
++#endif
++
+ namespace AmdGpu {
+ 
+ // Table 8.13 Data and Image Formats [Sea Islands Series Instruction Set Architecture]
+diff --git a/renderer/src/video_core/amdgpu/regs.cpp b/renderer/src/video_core/amdgpu/regs.cpp
+index 7454eafc..1123e1e5 100644
+--- a/renderer/src/video_core/amdgpu/regs.cpp
++++ b/renderer/src/video_core/amdgpu/regs.cpp
+@@ -1,6 +1,8 @@
+ // SPDX-FileCopyrightText: Copyright 2025 shadPS4 Emulator Project
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
++#include <cstring>
++
+ #include "video_core/amdgpu/regs.h"
+ 
+ namespace AmdGpu {
+diff --git a/renderer/src/video_core/amdgpu/regs_depth.h b/renderer/src/video_core/amdgpu/regs_depth.h
+index 5cab35cd..cdce1edc 100644
+--- a/renderer/src/video_core/amdgpu/regs_depth.h
++++ b/renderer/src/video_core/amdgpu/regs_depth.h
+@@ -7,6 +7,16 @@
+ #include "common/types.h"
+ #include "video_core/amdgpu/tiling.h"
+ 
++// X11's X.h defines None and Always as macros and arrives through the window system headers
++// (SDL, vulkan_xlib.h); the enumerators below use those names.
++#ifdef None
++#undef None
++#endif
++#ifdef Always
++#undef Always
++#endif
++
++
+ namespace AmdGpu {
+ 
+ enum class ZOrder : u32 {
+diff --git a/renderer/src/video_core/amdgpu/resource.h b/renderer/src/video_core/amdgpu/resource.h
+index b12123d3..5464cd12 100644
+--- a/renderer/src/video_core/amdgpu/resource.h
++++ b/renderer/src/video_core/amdgpu/resource.h
+@@ -3,12 +3,24 @@
+ 
+ #pragma once
+ 
++#include <cstring>
++
+ #include "common/alignment.h"
+ #include "common/assert.h"
+ #include "common/bit_field.h"
+ #include "video_core/amdgpu/pixel_format.h"
+ #include "video_core/amdgpu/tiling.h"
+ 
++// X11's X.h defines None and Always as macros and arrives through the window system headers
++// (SDL, vulkan_xlib.h); the enumerators below use those names.
++#ifdef None
++#undef None
++#endif
++#ifdef Always
++#undef Always
++#endif
++
++
+ namespace AmdGpu {
+ 
+ // Table 8.5 Buffer Resource Descriptor [Sea Islands Series Instruction Set Architecture]
+diff --git a/renderer/src/video_core/buffer_cache/buffer_cache.cpp b/renderer/src/video_core/buffer_cache/buffer_cache.cpp
+index a0c0da03..390c9524 100644
+--- a/renderer/src/video_core/buffer_cache/buffer_cache.cpp
++++ b/renderer/src/video_core/buffer_cache/buffer_cache.cpp
+@@ -3,7 +3,11 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include <algorithm>
++#ifdef _MSC_VER
+ #include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ #include <array>
+ #include <atomic>
+ #include <condition_variable>
+@@ -31,6 +35,7 @@
+ #include "video_core/buffer_cache/hot_page_prehasher.h"
+ #include "common/thread.h"
+ #include "core/debug_state.h"
++#include "ryty_gpu/ryty_diag.h"
+ #include "core/memory.h"
+ #include "video_core/amdgpu/liverpool.h"
+ #include "video_core/buffer_cache/buffer.h"
+@@ -1385,8 +1390,8 @@ void BufferCache::SyncUnseenCpuWrites(const Buffer* arena, VAddr address, u64 si
+         }
+         auto& snapshot = *it->second;
+         Common::CopyGuest(now.data(), std::bit_cast<const void*>(page), 4_KB);
+-        const u32 last = static_cast<u32>(std::min(end, page + 4_KB) - page);
+-        u32 i = static_cast<u32>(std::max(address, page) - page);
++        const u32 last = static_cast<u32>(std::min<VAddr>(end, page + 4_KB) - page);
++        u32 i = static_cast<u32>(std::max<VAddr>(address, page) - page);
+         while (i < last) {
+             while (i < last && now[i] == snapshot[i]) {
+                 ++i;
+diff --git a/renderer/src/video_core/buffer_cache/proto_import.cpp b/renderer/src/video_core/buffer_cache/proto_import.cpp
+index 00a19649..f7519f55 100644
+--- a/renderer/src/video_core/buffer_cache/proto_import.cpp
++++ b/renderer/src/video_core/buffer_cache/proto_import.cpp
+@@ -6,9 +6,9 @@
+ #include <string>
+ #include <vector>
+ #include <fmt/format.h>
+-#ifdef _WIN32
++// On Windows this is the system header; on Linux it is ryty_gpu/compat/windows.h, which supplies
++// the VirtualAlloc/VirtualQuery subset this file uses.
+ #include <windows.h>
+-#endif
+ 
+ #include "common/alignment.h"
+ #include "common/logging/log.h"
+@@ -236,6 +236,7 @@ void ProtoImportTest(const Vulkan::Instance& instance, Vulkan::Scheduler& schedu
+ #endif
+     // Pinned test: the view imported while writable, its protections put back, then the GPU's
+     // copy of it compared with the CPU's bytes; the import stays alive for the rest of the run.
++#ifdef _WIN32
+     {
+         const VAddr start = view_base;
+         const u64 length = std::min<u64>(cursor - view_base, 64_MB);
+@@ -297,6 +298,11 @@ void ProtoImportTest(const Vulkan::Instance& instance, Vulkan::Scheduler& schedu
+             LOG_WARNING(Render_Vulkan, "P1: pinned import failed: {}", int(alloc));
+         }
+     }
++#else
++    // Linux: the exported host memory comes from Ryty's own guest mappings, so there is no
++    // allocation view to walk here. The import probes above already cover what this test checks.
++    LOG_INFO(Render_Vulkan, "P1: pinned view test is Windows only; skipped");
++#endif
+     // Control cases: memory of known kinds.
+     {
+         void* priv = VirtualAlloc(nullptr, 1_MB, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+diff --git a/renderer/src/video_core/capture_hotkeys.cpp b/renderer/src/video_core/capture_hotkeys.cpp
+index fc507681..774ddd06 100644
+--- a/renderer/src/video_core/capture_hotkeys.cpp
++++ b/renderer/src/video_core/capture_hotkeys.cpp
+@@ -13,6 +13,11 @@
+ #include <string>
+ #include <thread>
+ 
++#ifndef _WIN32
++#include <cstring>
++#include <unistd.h>
++#endif
++
+ #include <fmt/format.h>
+ 
+ #include "common/logging/log.h"
+@@ -22,6 +27,10 @@
+ 
+ #ifdef _WIN32
+ #include <windows.h>
++#ifndef _WIN32
++#include <cstring>
++#include <unistd.h>
++#endif
+ #include <psapi.h>
+ #endif
+ 
+@@ -119,6 +128,39 @@ HANDLE StartNvidiaSmi(const std::filesystem::path& folder) {
+     CloseHandle(process.hThread);
+     return process.hProcess;
+ }
++#else
++// Linux: the same numbers come from /proc; the GPU side is not sampled.
++struct ProcessSample {
++    double cpu_seconds{};
++    u64 private_bytes{};
++    u64 working_set{};
++};
++ProcessSample SampleProcess() {
++    ProcessSample sample;
++    if (::FILE* stat_file = ::fopen("/proc/self/stat", "r")) {
++        char buffer[1024];
++        if (::fgets(buffer, sizeof(buffer), stat_file) != nullptr) {
++            // Field 14 and 15 after the command name: user and system time in clock ticks.
++            const char* end = ::strrchr(buffer, ')');
++            unsigned long user = 0, system = 0;
++            if (end != nullptr && ::sscanf(end + 2,
++                    "%*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %lu %lu", &user, &system) == 2) {
++                sample.cpu_seconds = double(user + system) / double(sysconf(_SC_CLK_TCK));
++            }
++        }
++        ::fclose(stat_file);
++    }
++    if (::FILE* statm = ::fopen("/proc/self/statm", "r")) {
++        unsigned long size = 0, resident = 0;
++        if (::fscanf(statm, "%lu %lu", &size, &resident) == 2) {
++            const u64 page = u64{sysconf(_SC_PAGESIZE)};
++            sample.working_set = u64{resident} * page;
++            sample.private_bytes = u64{size} * page;
++        }
++        ::fclose(statm);
++    }
++    return sample;
++}
+ #endif
+ 
+ void RecordPerformance(std::stop_token stop, std::filesystem::path folder) {
+diff --git a/renderer/src/video_core/page_manager.cpp b/renderer/src/video_core/page_manager.cpp
+index 14c5572f..6c6f11ee 100644
+--- a/renderer/src/video_core/page_manager.cpp
++++ b/renderer/src/video_core/page_manager.cpp
+@@ -54,8 +54,9 @@
+ #include <sys/syscall.h>
+ #else
+ #include "common/spin_lock.h"
+-#include "ryty_gpu/ryty_diag.h"
+ #endif
++// The diagnostics macros are used on every platform.
++#include "ryty_gpu/ryty_diag.h"
+ 
+ namespace VideoCore {
+ 
+diff --git a/renderer/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp b/renderer/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+index 81854ba5..73e09ba3 100644
+--- a/renderer/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
++++ b/renderer/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+@@ -39,7 +39,9 @@
+ #include <cstdlib>
+ #include <cwchar>
+ #ifndef _WIN32
+-extern char** environ; // FIX-SGT-255
++// FIX-SGT-255: the environment block. glibc already declares `environ` inside <unistd.h> with C
++// linkage; a second declaration here must not have C++ linkage, so include the header instead.
++#include <unistd.h>
+ #endif
+ #include "video_core/renderer_vulkan/tess_lds_scratch.h"
+ #include <thread>
+diff --git a/renderer/src/video_core/renderer_vulkan/vk_platform.cpp b/renderer/src/video_core/renderer_vulkan/vk_platform.cpp
+index f6663119..9dbb87ad 100644
+--- a/renderer/src/video_core/renderer_vulkan/vk_platform.cpp
++++ b/renderer/src/video_core/renderer_vulkan/vk_platform.cpp
+@@ -32,6 +32,17 @@
+ #include <mach-o/dyld.h>
+ #endif
+ 
++#ifdef VK_USE_PLATFORM_XLIB_KHR
++// vulkan_xlib.h includes X11/Xlib.h, whose X.h defines None and Always as macros; the amdgpu
++// enums read above use those names. Drop them once the Vulkan headers are in.
++#ifdef None
++#undef None
++#endif
++#ifdef Always
++#undef Always
++#endif
++#endif
++
+ namespace Vulkan {
+ 
+ static const char* const VALIDATION_LAYER_NAME = "VK_LAYER_KHRONOS_validation";
+diff --git a/renderer/src/video_core/renderer_vulkan/vk_rasterizer_native.cpp b/renderer/src/video_core/renderer_vulkan/vk_rasterizer_native.cpp
+index 72fc1d43..81cfea13 100644
+--- a/renderer/src/video_core/renderer_vulkan/vk_rasterizer_native.cpp
++++ b/renderer/src/video_core/renderer_vulkan/vk_rasterizer_native.cpp
+@@ -25985,7 +25985,8 @@ void NativeRenderer::EvictImages() {
+     // GT Sport (with MR !20) then ran out of device memory for a 257 MB native buffer and
+     // aborted, so without the variable the budget is an eighth of the device-local budget,
+     // still at most 2048 MB (about 0.9 GB on an 8 GB card).
+-    static const u64 texture_budget = [this] {
++    // The return type is spelled out: strtoull is unsigned long long here, u64 is unsigned long.
++    static const u64 texture_budget = [this]() -> u64 {
+         const char* env = std::getenv("SHADGT_NATIVE_KEEP_TEXTURES_MB");
+         if (env && *env) {
+             return std::strtoull(env, nullptr, 10) << 20;
+@@ -25994,7 +25995,7 @@ void NativeRenderer::EvictImages() {
+             // FIX-GT7-030 (NAT-VRAM-001), GT7: what the video memory setting can free here: idle
+             // textures take at most half of it (not below the budget's 1 GB floor).
+             const u64 vram = Instance::VideoMemorySettingBytes();
+-            return vram != 0 ? std::min(u64{2048} << 20, std::max<u64>(vram, u64{1} << 30) / 2)
++            return vram != 0 ? std::min<u64>(u64{2048} << 20, std::max<u64>(vram, u64{1} << 30) / 2)
+                              : u64{2048} << 20;
+         }
+         const u64 scaled = r.instance.GetTotalMemoryBudget() / 8;
+@@ -26424,7 +26425,8 @@ void NativeRenderer::FaultAhead(VAddr begin, VAddr end) {
+     std::shared_lock map_lock{buffer_map_mutex};
+     const Region* region = RegionOver(begin, 4096);
+     if (!region) return;
+-    const VAddr from = std::max(chunk, region->begin), to = std::min(chunk + 64_KB, region->end);
++    const VAddr from = std::max<VAddr>(chunk, region->begin);
++    const VAddr to = std::min<VAddr>(chunk + 64_KB, region->end);
+     for (VAddr page = from; page + 4096 <= to; page += 4096) {
+         if (page >= begin && page < end) continue;
+         page_watches.CaptureAndUntrack(page, [&] {
+diff --git a/renderer/src/video_core/texture_cache/image.cpp b/renderer/src/video_core/texture_cache/image.cpp
+index 77aca264..5a46aa1c 100644
+--- a/renderer/src/video_core/texture_cache/image.cpp
++++ b/renderer/src/video_core/texture_cache/image.cpp
+@@ -238,7 +238,9 @@ std::unordered_map<RecycleKey, std::vector<RecycledImage>, RecycleKeyHash> g_rec
+ u64 g_recycled_bytes = 0;
+ // GPU.image_recycle_mb (launcher quality preset) or SHADGT_IMAGE_RECYCLE_MB; 512 by default.
+ u64 RecycleBudgetBytes() {
+-    static const u64 budget = [] {
++    // The return type is spelled out: strtoull is unsigned long long, u64 is unsigned long on
++    // Linux, and a deduced return type would mix the two.
++    static const u64 budget = []() -> u64 {
+         if (const char* env = std::getenv("SHADGT_IMAGE_RECYCLE_MB"); env && *env) {
+             return std::strtoull(env, nullptr, 10) << 20;
+         }
+@@ -249,7 +251,7 @@ u64 RecycleBudgetBytes() {
+         // NAT-VRAM-001: freed images kept for reuse take at most 1/16 of the video memory setting
+         // (not below the budget's 1 GB floor).
+         if (const u64 vram = Vulkan::Instance::VideoMemorySettingBytes(); vram != 0) {
+-            bytes = std::min(bytes, std::max<u64>(vram, u64{1} << 30) / 16);
++            bytes = static_cast<u64>(std::min<u64>(bytes, std::max<u64>(vram, u64{1} << 30) / 16));
+         }
+         return bytes;
+     }();

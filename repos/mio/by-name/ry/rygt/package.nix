@@ -24,6 +24,8 @@ let
   isX86_64 = system == "x86_64-darwin" || system == "x86_64-linux";
   buildRuntimeLibs = system == "x86_64-linux";
   ffmpeg = callPackage ../../../shared/ps-ffmpeg.nix { };
+  # The GT7 renderer (shadGT) as libSceVideoOut.prx, which also carries the libSceGnmDriver NIDs.
+  renderer = callPackage ./renderer.nix { };
 in
 stdenv.mkDerivation {
   pname = "rygt";
@@ -105,6 +107,12 @@ stdenv.mkDerivation {
   postBuild = lib.optionalString (isDarwin && isX86_64) ''
     $CC -dynamiclib -fPIC -o libSceTextToSpeech.prx \
       ${./gt7/gt7-stubs-posix.c} ${./gt7/gt7-stubs-posix-x86_64.S}
+  '';
+
+  postInstall = lib.optionalString buildRuntimeLibs ''
+    # Replace the runtime's placeholder with the real renderer, which draws the game through
+    # Vulkan and exports the GNM driver NIDs.
+    install -Dm755 "${renderer}/lib/rygt/libSceVideoOut.prx" "$out/lib/rygt/libSceVideoOut.prx"
   '';
 
   installPhase = ''

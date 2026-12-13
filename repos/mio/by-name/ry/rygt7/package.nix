@@ -94,15 +94,34 @@ rygt.overrideAttrs (old: {
           app0/CUSA24769/eboot.bin ./GT7
       )
 
+      ${lib.optionalString (!isDarwin) ''
+        # GT7 1.71 imports NIDs the Linux runtime does not export (the shadGT
+        # renderer and a few guest libraries), and the loader stops at the first
+        # one with "undefined symbol: <NID>". Stub every NID that no loaded
+        # runtime library provides, so the game starts; each stub reports itself
+        # on its first call.
+        python3 ${./missing-nid-stubs.py} "$game/GT7" "$game/libs" "$game/libs/missing-nids.c"
+        "$CC" -shared -fPIC -Wl,-soname,libMissingNids.prx \
+          -o "$game/libs/libMissingNids.prx" "$game/libs/missing-nids.c"
+        rm -f "$game/libs/missing-nids.c"
+      ''}
+
       # ryty writes the ported image without the executable bit, and the guest
       # runtime resolves /app0 against its working directory.
       chmod 755 "$game/GT7"
       cat > "$out/bin/GT7" <<EOF
     #!${stdenv.shell}
     cd "$game" || exit 1
+    ${lib.optionalString (!isDarwin) ''export LD_PRELOAD="$game/libs/libMissingNids.prx"''}
     exec ./GT7 "\$@"
     EOF
       chmod 755 "$out/bin/GT7"
+  '';
+
+  # The prepared game is too large to check again here; the stub generator and
+  # the preload that makes the ported image start are checked on a fixture.
+  installCheckPhase = (old.installCheckPhase or "") + ''
+    python3 ${./test-missing-nid-stubs.py}
   '';
 
   passthru = (old.passthru or { }) // {

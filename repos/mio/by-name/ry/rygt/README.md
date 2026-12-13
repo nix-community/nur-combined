@@ -28,10 +28,14 @@ needs those modules before it can run.
 
 The converted game and its `sce_module` game modules (SELF containers) are
 ported together, and the native Linux runtime installs the placeholder PRXs
-for the PS4 libraries it does not implement. The Darwin build has no base
-guest runtime libraries, so its `libs/` folder is incomplete. Booting still
-stops at the exports GT7 1.71 needs from shadGT's renderer (`libSceGnmDriver`
-and a few `libSceVideoOut` calls); that renderer remains Windows-only.
+for the PS4 libraries it does not implement. `rygt7` then stubs every NID the
+ported `GT7` imports that no loaded runtime library exports, and preloads those
+stubs, so the loader no longer stops with `undefined symbol: <NID>`; each stub
+prints `[stub] <NID>` on its first call. Booting still stops at the exports GT7
+1.71 needs from shadGT's renderer (`libSceGnmDriver` and a few `libSceVideoOut`
+calls). That renderer now builds for Linux, and `rygt` installs it as
+`libSceVideoOut.prx` over the placeholder. `RENDERER-LINUX.md` has what the port
+changes and which modules stay Windows-only.
 
 For the generic `rygt` package, start with the decrypted `eboot.bin` and
 `sce_module` folder from your own dump. Keep `app0/CUSA24769` beside the
@@ -62,6 +66,7 @@ and `dlsym`, without the Windows import table used by upstream's PE build.
 
 On x86-64, the build checks the GT7 supplemental library's real NID exports and
 forwarding behavior. x86-64 Linux also checks the installed PRX socket bridge.
-GT7 boot with the base Ryty Vulkan renderer remains unverified. The GT-specific
-shadGT renderer remains a Windows build; its Linux and macOS memory, exception,
-and media paths still need native implementations.
+GT7 boot remains unverified: no GPU and no game data are available on the build
+host. The GT-specific shadGT renderer builds for Linux, but its upscalers, video
+export, write-watch layer, game patches and camera runtime stay Windows-only and
+are switched off there (see `RENDERER-LINUX.md`). macOS has no renderer port yet.

@@ -1,5 +1,44 @@
 # RyGT progress
 
+## 2026-12-13
+
+### Renderer on Linux (builds, loads)
+
+- The renderer now builds on Linux: `renderer.nix` (called from `rygt`) makes
+  `lib/rygt/libSceVideoOut.prx` with `clangStdenv`, and `rygt` installs it over
+  the `core/libs` placeholder. `nix build .#rygt` passes, including its check
+  that the library loads and exports the GNM driver NIDs.
+- Changes in `patches/renderer-linux.patch`: the Windows build gate is gone,
+  FFmpeg comes from the host, `<intrin.h>` is portable, `magic_enum`'s range is
+  widened, `ryty_gpu/compat/` supplies the Windows headers the sources use, the
+  native renderer and shadow checks compile, NID exports are ELF symbol names,
+  and an unset or read-only `HOME` no longer stops the renderer. `RYTY_HEADLESS=1`
+  skips the window, the Vulkan presenter and the present thread, so the library
+  also initializes on a host without a display (the runtime check uses it); a
+  failed window now ends the process instead of hanging.
+- The modules that need Windows DLLs or the game's PE image are left out and
+  stubbed (`ryty_gpu/ryty_linux_stubs.cpp`): the upscalers and frame generation,
+  photo and video export, the write-watch and fault layer, the game patches and
+  the camera runtime. They report "off". `RENDERER-LINUX.md` has the list.
+- Not verified: no GPU and no game data on this host, so boot, shaders, frames
+  and every patched game behaviour are untested.
+
+### Completed
+
+- `rygt7` no longer stops with `symbol lookup error: undefined symbol: <NID>`.
+  Its build reads the NIDs the ported `GT7` imports, keeps out the ones a
+  library in the image's `DT_NEEDED` list exports, writes a no-op stub for each
+  remaining NID, and preloads that stub library from the `GT7` wrapper. Each
+  stub prints `[stub] <NID>` on its first call.
+- Added a test on a fixture: it reproduces the loader failure without the stubs
+  and checks that both NIDs resolve and call through with them.
+
+### Remaining
+
+- The stubs return 0, so the loader no longer stops the ported `GT7` at its
+  first missing NID. How far the game gets, and whether the installed renderer
+  draws anything, is unverified: this host has no game data and no GPU.
+
 ## 2026-12-10
 
 ### Completed
@@ -18,9 +57,9 @@
 
 - GT7 1.71 imports 272 NIDs the Linux runtime does not export. Most are
   shadGT's `libSceGnmDriver` renderer, plus `libSceVideoOut`,
-  `libSceAudio3d` and `libSceNpWebApi2` calls. Starting `GT7` now stops with
-  `symbol lookup error: undefined symbol: <NID>`; a running game needs the
-  Windows-only renderer ported.
+  `libSceAudio3d` and `libSceNpWebApi2` calls. `rygt7` stubs them at build time
+  (see 2026-12-13), so the game starts instead of stopping at the first one. The
+  renderer is now ported (see 2026-12-13); audio and network calls still stub.
 
 ## 2026-12-06
 
