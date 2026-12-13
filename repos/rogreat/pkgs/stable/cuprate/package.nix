@@ -11,12 +11,12 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cuprate";
-  version = "0.0.9";
+  version = "cuprated-0.0.9";
 
   src = fetchFromGitHub {
     owner = "Cuprate";
     repo = "cuprate";
-    tag = "cuprated-${finalAttrs.version}";
+    tag = finalAttrs.version;
     hash = "sha256-j7swVsxOk52tRrxEBMJLPJgt/btWBXY+xJ5LSYxDHgY=";
     leaveDotGit = true;
     postFetch = ''

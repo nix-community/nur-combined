@@ -20,16 +20,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "steam-optionx";
-  version = "1.0.1";
+  version = "1.0.2";
 
   src = fetchFromGitHub {
     owner = "RoGreat";
     repo = "steam-optionx";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-M+4fu663XNGwqjtTdKLXlXUzWcw3y2IxKdXtFjy58rg=";
+    hash = "sha256-IxEsP617Lk1lwhUaXC7gPoWktBZKQP4f3S0o/rbFJxk=";
   };
 
-  cargoHash = "sha256-CPliCCTOboDbcLSvjSwAG6wFFcGO4+z47BJQY4tH7gE=";
+  cargoHash = "sha256-32IWKQC0bVyah1yvUFZ0Yf8rhfXyIzuXy7za4/SC1gY=";
 
   nativeBuildInputs = [
     copyDesktopItems

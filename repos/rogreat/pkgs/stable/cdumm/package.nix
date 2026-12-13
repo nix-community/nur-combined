@@ -12,12 +12,12 @@
   xvfb,
 }:
 let
-  version = "3.17.22";
+  version = "3.17.25";
   src = fetchFromGitHub {
     owner = "faisalkindi";
     repo = "CrimsonDesert-UltimateModsManager";
     tag = "v${version}";
-    hash = "sha256-pVZSly+u8lw1ScNVgWVaYVxekQxdB8VVR0swxxm/m4g=";
+    hash = "sha256-GAdz1T7b+WSgAq5HB0HeOu2GPwqpXob/OI2QrwdgPz8=";
   };
 
   cdumm-native = python3Packages.buildPythonPackage (finalAttrs: {
