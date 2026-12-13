@@ -161,15 +161,6 @@ fetch.github = "txperl/PixivBiu"
 # vendored bun2nix; the Go vendor hash is regenerated alongside it.
 extract = ["frontend/bun.lock"]
 
-[magpie]
-# magpie's Linux desktop build is a cgo/GTK 3 program; the same source also
-# builds the terminal-only variant with the nogui tag. The icon is extracted
-# so magpie-bin, whose release asset is a bare ELF binary, can install the
-# matching menu entry without fetching the source archive again.
-src.github = "yetone/magpie"
-fetch.github = "yetone/magpie"
-extract = ["internal/gui/icon-256.png"]
-
 [rikkahub-desktop]
 # The package is built from source at the release tag, matching the binaries in
 # rikkahub-desktop-bin; the tag is currently the branch tip as well.
@@ -220,19 +211,6 @@ src.github = "AstralSightStudios/AstroBox-NG"
 src.prefix = "v"
 fetch.url = "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v$ver/AstroBox-$ver_amd64.deb"
 
-[magpie-bin-x86_64]
-# magpie-releases is upstream's asset host; yetone/magpie mirrors the same
-# release only after every asset has finished uploading. The Linux assets are
-# bare ELF binaries (the desktop WebKitGTK build, not the nogui one).
-src.github = "yetone/magpie-releases"
-src.prefix = "v"
-fetch.url = "https://github.com/yetone/magpie-releases/releases/download/v$ver/magpie-linux-amd64"
-
-[magpie-bin-aarch64]
-src.github = "yetone/magpie-releases"
-src.prefix = "v"
-fetch.url = "https://github.com/yetone/magpie-releases/releases/download/v$ver/magpie-linux-arm64"
-
 [pixivbiu-bin-x86_64]
 src.github = "txperl/PixivBiu"
 src.prefix = "v"
@@ -276,6 +254,15 @@ cargo_lock = ["Cargo.lock"]
 src.git = "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix"
 fetch.github = "SHORiN-KiWATA/linuxqq-wayland-fix"
 git.date_tz = "UTC"
+
+[wl-longshot]
+# No tags or releases upstream; track the branch tip and let nvfetcher
+# expose the commit date. The Cargo.lock is extracted and re-hashed so the
+# package never carries a stale lock.
+src.git = "https://github.com/SHORiN-KiWATA/wl-longshot"
+fetch.github = "SHORiN-KiWATA/wl-longshot"
+git.date_tz = "UTC"
+cargo_lock = ["Cargo.lock"]
 
 # --------------------------------------------------------------------------
 # Non-GitHub upstream

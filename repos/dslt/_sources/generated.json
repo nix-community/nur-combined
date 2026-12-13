@@ -203,59 +203,6 @@
         },
         "version": "8cdef645940bf8d7ffc77fef2b3b0caf38cbabda"
     },
-    "magpie": {
-        "cargoLock": null,
-        "date": null,
-        "extract": {
-            "internal/gui/icon-256.png": "sha256-CthryaubDlkeQ3obsBqYuLjPtsR2ZTDIxuu9KLwLlUo=/internal/gui/icon-256.png"
-        },
-        "name": "magpie",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "deepClone": false,
-            "fetchSubmodules": false,
-            "leaveDotGit": false,
-            "name": null,
-            "owner": "yetone",
-            "repo": "magpie",
-            "rev": "v0.1.6343",
-            "sha256": "sha256-CthryaubDlkeQ3obsBqYuLjPtsR2ZTDIxuu9KLwLlUo=",
-            "sparseCheckout": [],
-            "type": "github"
-        },
-        "version": "v0.1.6343"
-    },
-    "magpie-bin-aarch64": {
-        "cargoLock": null,
-        "date": null,
-        "extract": null,
-        "name": "magpie-bin-aarch64",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "name": null,
-            "sha256": "sha256-EIHYdn5Td+daVouJDk7I9gQi49zO6jKIfKM4PbHt4jw=",
-            "type": "url",
-            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6343/magpie-linux-arm64"
-        },
-        "version": "0.1.6343"
-    },
-    "magpie-bin-x86_64": {
-        "cargoLock": null,
-        "date": null,
-        "extract": null,
-        "name": "magpie-bin-x86_64",
-        "passthru": null,
-        "pinned": false,
-        "src": {
-            "name": null,
-            "sha256": "sha256-0kQ51Srg+xoUmTnXM+1K5hark32+6sFdL2fM8Cj3cJk=",
-            "type": "url",
-            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6343/magpie-linux-amd64"
-        },
-        "version": "0.1.6343"
-    },
     "pi": {
         "cargoLock": null,
         "date": null,
@@ -436,6 +383,32 @@
             "url": "https://github.com/yuh-G/rikkahub-desktop/releases/download/v2.0.0-preview-v6/Rikkahub_2.0.0-preview-v6_linux_x64.tar.gz"
         },
         "version": "2.0.0-preview-v6"
+    },
+    "wl-longshot": {
+        "cargoLock": {
+            "Cargo.lock": [
+                "sha256-GIoZv5QzqPMjBEI1ef0ovWGPRc_JE_Grk0yKnNSNsC0=/Cargo.lock",
+                {}
+            ]
+        },
+        "date": "2026-10-23",
+        "extract": null,
+        "name": "wl-longshot",
+        "passthru": null,
+        "pinned": false,
+        "src": {
+            "deepClone": false,
+            "fetchSubmodules": false,
+            "leaveDotGit": false,
+            "name": null,
+            "owner": "SHORiN-KiWATA",
+            "repo": "wl-longshot",
+            "rev": "1d9ef89766b6242b1c4bf01020010be246ab0a68",
+            "sha256": "sha256-GIoZv5QzqPMjBEI1ef0ovWGPRc/JE/Grk0yKnNSNsC0=",
+            "sparseCheckout": [],
+            "type": "github"
+        },
+        "version": "1d9ef89766b6242b1c4bf01020010be246ab0a68"
     },
     "xwaylandvideobridge": {
         "cargoLock": null,

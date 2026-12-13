@@ -22,9 +22,13 @@
 # - QQ_WAYLAND_FIX_QQ / QQ_WAYLAND_FIX_QQ_ROOT: default to the packaged QQ and
 #   let --doctor inspect a store-installed one instead of /opt/QQ. Both stay
 #   overridable by the user's own export.
+# - stableAudio: queued before the launcher prepends its own shims, so the
+#   stable-audio interposer also reaches QQ when it is started through the
+#   standalone launcher packages.
 {
   lib,
   qqPackage,
+  stableAudio,
   bashInteractive,
   libva,
   pipewire,
@@ -56,6 +60,9 @@ in
     --replace-fail 'set -u' 'set -u
 export PATH=${lib.makeBinPath runtimeTools}:$PATH
 export LD_LIBRARY_PATH=${lib.makeLibraryPath [ libva (lib.getLib pipewire) ]}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}:/run/opengl-driver/lib
+if [ -r "${stableAudio}" ]; then
+    export LD_PRELOAD="${stableAudio}''${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
 if [ -z "''${EGL_PLATFORM:-}" ] && [ -n "''${WAYLAND_DISPLAY:-}" ]; then
     export EGL_PLATFORM=wayland
 fi

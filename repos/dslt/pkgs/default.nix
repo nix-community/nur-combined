@@ -10,6 +10,7 @@ let
   qq-wayland-fix = pkgs.callPackage ./qq-wayland-fix { inherit sources; };
   qqRuntimeEnv = pkgs.callPackage ./qq-wayland-fix/runtime-env.nix {
     qqPackage = qq-wayland-fix.passthru.qqBase;
+    stableAudio = qq-wayland-fix.passthru.stableAudio;
   };
 in
 {
@@ -20,8 +21,8 @@ in
   classin = pkgs.callPackage ./classin { inherit sources; };
   hhsh = pkgs.callPackage ./hhsh { inherit sources; };
   linuxqq-clipsync = pkgs.callPackage ./linuxqq-clipsync { inherit sources; };
-  magpie = pkgs.callPackage ./magpie { inherit sources; };
-  magpie-bin = pkgs.callPackage ./magpie-bin { inherit sources; };
+  magpie = pkgs.callPackage ./magpie { };
+  magpie-bin = pkgs.callPackage ./magpie-bin { };
   mefrpc = pkgs.callPackage ./mefrpc { };
   pixivbiu = pkgs.callPackage ./pixivbiu { inherit bun2nix sources; };
   pixivbiu-bin = pkgs.callPackage ./pixivbiu-bin { inherit sources; };
@@ -42,4 +43,5 @@ in
   xwaylandvideobridge = pkgs.kdePackages.callPackage ./xwaylandvideobridge { inherit sources; };
   rikkahub-desktop = pkgs.callPackage ./rikkahub-desktop { inherit bun2nix sources; };
   rikkahub-desktop-bin = pkgs.callPackage ./rikkahub-desktop-bin { inherit sources; };
+  wl-longshot = pkgs.callPackage ./wl-longshot { inherit sources; };
 }
