@@ -9,13 +9,13 @@
 }:
 rustPlatform.buildRustPackage rec {
   pname = "mdbook-typst-pdf";
-  version = "0.7.3";
+  version = "0.8.0";
 
   src = fetchFromGitHub {
     owner = "KaiserY";
     repo = "mdbook-typst-pdf";
     rev = "v${version}";
-    hash = "sha256-RwIlIZYAPO0FN6wMq6gO2Oq2vR2lp6IpGlh8WyY0Pbs=";
+    hash = "sha256-VgzmYOxPMT2b/IqIKdpt+eai8rcKqDCj7y4jdby3gfM=";
   };
 
   buildInputs = [
@@ -29,7 +29,7 @@ rustPlatform.buildRustPackage rec {
 
   OPENSSL_NO_VENDOR = 1;
 
-  cargoHash = "sha256-bQ+zZpmVUs9dFPq6fnjoOZWAdvIlqHlS97//pHYs2Yg=";
+  cargoHash = "sha256-1gVeohJT4b8BJbOwJfRR7eMvAcOzAywjTcETg1pzkIo=";
 
   meta = with lib; {
     description = "将 mdBook 转换为 PDF。";
