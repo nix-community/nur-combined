@@ -14,7 +14,7 @@ buildGoModule (finalAttrs: {
 
   nativeBuildInputs = [ installShellFiles ];
 
-  vendorHash = "sha256-h1/KruoS6Qt0aTYe4JFQilVGM/NxNN/I/+Bb0SKIEhU=";
+  vendorHash = "sha256-yE6nnObtW98yj+uH/WQ+ELJh6L4oqBrTvnBloM3fsXw=";
 
   # Override the go-modules fetcher derivation to fetch plugins
   modBuildPhase = ''
@@ -55,11 +55,13 @@ buildGoModule (finalAttrs: {
     alias:github.com/serverwentdown/alias
     meshname:github.com/zhoreeq/coredns-meshname
     meship:github.com/zhoreeq/coredns-meship
+    dn42:github.com/xddxdd/coredns-dn42
     EOF
 
     go get github.com/serverwentdown/alias@${"1.0.6"}
     go get github.com/zhoreeq/coredns-meshname@${"a3eb6c946497242b3d5aa73e979a62444299dde2"}
     go get github.com/zhoreeq/coredns-meship@${"ba2685d1803672262638f752edb0ae97932b58fa"}
+    go get github.com/xddxdd/coredns-dn42@${"a7d54e43e9ab47951117d4a54615ecd3a45eda0f"}
 
     go mod vendor
     CC= GOOS= GOARCH= go generate
