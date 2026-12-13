@@ -257,10 +257,7 @@ stdenv.mkDerivation {
   meta = {
     description = "Gran Turismo 5 static recompilation for Linux and x86-64 macOS";
     homepage = "https://github.com/MormonFTP-hub/gt5-recomp";
-    license = with lib.licenses; [
-      mit
-      unfree
-    ];
+    license = with lib.licenses; mit;
     mainProgram = "gt5-recomp";
     platforms = [
       "x86_64-linux"
