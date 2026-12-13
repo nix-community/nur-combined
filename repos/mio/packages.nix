@@ -75,20 +75,23 @@ let
       requireFileT =
         {
           id ? "",
+          name ? id,
           url ? "magnet:?xt=urn:btih:${id}",
           ...
         }@args:
         pkgs.fetchtorrent (
-          args
-          // {
-            inherit url;
-            backend = "transmission";
-            config = {
-              "peer-limit-global" = 1000;
-              "peer-limit-per-torrent" = 500;
+          removeAttrs (
+            args
+            // {
+              inherit url name;
+              backend = "transmission";
+              config = {
+                "peer-limit-global" = 1000;
+                "peer-limit-per-torrent" = 500;
+              }
+              // (args.config or { });
             }
-            // (args.config or { });
-          }
+          ) [ "id" ]
         );
     }
   );

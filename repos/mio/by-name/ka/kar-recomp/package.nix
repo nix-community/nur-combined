@@ -212,12 +212,9 @@ let
     ++ runtimeDeps;
 
     # The build script looks for vk_mem_alloc.h under scratchpad/vma/.
-    # The runtime binary the game runs is the one built here, so the decommitted-page fault fix is applied to this
-    # source only; runtimeOnly builds it too, but only unpacks .nx dumps for the shader stage.
     postPatch = ''
       mkdir -p scratchpad/vma
       cp ${vulkan-memory-allocator}/include/vk_mem_alloc.h scratchpad/vma/
-      patch -p1 < ${./0001-memory-give-back-decommitted-guest-pages.patch}
     '';
 
     env = commonBuildEnv;
