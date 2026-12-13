@@ -50,8 +50,12 @@ nix build --impure --expr '
 '
 ```
 
-The supported build targets are `x86_64-linux` and `x86_64-darwin`. The
-package requires an x86-64-v3 CPU and builds with upstream's AVX2 mode.
-The upstream recompiler currently emits x86-64 code, so Apple Silicon is not a
-supported target. Linux uses Vulkan; macOS uses the pinned runtime's Metal
-backend.
+The supported build targets are `x86_64-linux`, `x86_64-darwin` and
+`aarch64-darwin` (Apple Silicon). On x86-64 the package requires an x86-64-v3
+CPU and builds with upstream's AVX2 mode. The upstream recompiler emits portable
+C, not x86-64 machine code, so the same lifted code builds for arm64: on arm64
+the build uses the runtime's NEON/scalar SPU paths and leaves out the x86-only
+bits (the AVX2 hand-written natives, the `cpuid` guard). Those natives fall back
+to the lifted code on arm64, so it works but some hot functions may be slower
+than on x86-64. Linux uses Vulkan; macOS uses the Metal backend. On Apple
+Silicon the build is a native arm64 binary and runs without Rosetta.

@@ -68,7 +68,10 @@ stdenv.mkDerivation {
   pname = "gt5-recomp";
   inherit version src;
 
-  patches = [ ./macos-support.patch ];
+  patches = [
+    ./macos-support.patch
+    ./aarch64-darwin.patch
+  ];
   patchFlags = [
     "-p1"
     "--ignore-whitespace"
@@ -106,6 +109,9 @@ stdenv.mkDerivation {
     patch --directory=ps3recomp --strip=1 < ${./draw-engine-method-runs.patch}
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
       patch --directory=ps3recomp --strip=1 < ${./linux-resizable-window.patch}
+    ''}
+    ${lib.optionalString stdenv.hostPlatform.isAarch64 ''
+      patch --directory=ps3recomp --strip=1 < ${./ps3recomp-aarch64.patch}
     ''}
 
     # Nixpkgs' non-interactive bash has no compgen builtin, so upstream's
@@ -173,13 +179,13 @@ stdenv.mkDerivation {
     (
       cd "$root/GT5"
       bash scripts/relift.sh
+      # -march=x86-64-v3 only applies to x86-64 hosts; on arm64 the CMake picks its own arm64 level.
+      arch_flags="${lib.optionalString stdenv.hostPlatform.isx86_64 "-DCMAKE_C_FLAGS=-march=x86-64-v3 -DCMAKE_CXX_FLAGS=-march=x86-64-v3 -DGT5_CPU=avx2"}"
       cmake -S linux -B build-native -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_C_COMPILER=${clang}/bin/clang \
         -DCMAKE_CXX_COMPILER=${clang}/bin/clang++ \
-        -DCMAKE_C_FLAGS=-march=x86-64-v3 \
-        -DCMAKE_CXX_FLAGS=-march=x86-64-v3 \
-        -DGT5_CPU=avx2 \
+        $arch_flags \
         -DPS3RECOMP_DIR="$root/ps3recomp"
       cmake --build build-native --target gt5 --parallel "$NIX_BUILD_CORES"
     )
@@ -256,13 +262,14 @@ stdenv.mkDerivation {
   };
 
   meta = {
-    description = "Gran Turismo 5 static recompilation for Linux and x86-64 macOS";
+    description = "Gran Turismo 5 static recompilation for Linux and macOS (x86-64 and arm64)";
     homepage = "https://github.com/MormonFTP-hub/gt5-recomp";
     license = with lib.licenses; mit;
     mainProgram = "gt5-recomp";
     platforms = [
       "x86_64-linux"
       "x86_64-darwin"
+      "aarch64-darwin"
     ];
   };
 }

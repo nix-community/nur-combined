@@ -1,0 +1,67 @@
+--- a/runtime/spu/spu_jcap.c
++++ b/runtime/spu/spu_jcap.c
+@@ -12,13 +12,20 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <time.h>
++#if defined(__x86_64__) || defined(_M_X64)
++#include <immintrin.h>
++#define JCAP_FPCTL() ((uint32_t)_mm_getcsr())
++#elif defined(__aarch64__) || defined(__arm64__)
++static inline uint32_t jcap_fpctl(void) { uint64_t v; __asm__ volatile("mrs %0, fpcr" : "=r"(v)); return (uint32_t)v; }
++#define JCAP_FPCTL() jcap_fpctl()
++#else
++#define JCAP_FPCTL() 0u
++#endif
+ #if defined(_WIN32)
+ #include <direct.h>
+-#include <immintrin.h>
+ #define JCAP_MKDIR(p) _mkdir(p)
+ #else
+ #include <sys/stat.h>
+-#include <immintrin.h>
+ #define JCAP_MKDIR(p) mkdir(p, 0777)
+ #endif
+ 
+@@ -225,7 +232,7 @@
+     jcap_image_name(ctx->resident_ovl, h->ovl_image);
+     h->kind = (uint32_t)kind;
+     h->job_no = job_no;
+-    h->mxcsr = _mm_getcsr();
++    h->mxcsr = JCAP_FPCTL();
+     if (ctx->policy_mode) {
+         h->wid = jcap_be32(ctx->ls + 0x1DC);
+         h->spu_num = jcap_be32(ctx->ls + 0x1C8);
+--- a/runtime/ppu/tests/freeze_report.inc
++++ b/runtime/ppu/tests/freeze_report.inc
+@@ -42,12 +42,17 @@
+ #include <unistd.h>
+ #include <sys/stat.h>
+ #include <sys/utsname.h>
++#if !defined(__APPLE__)
+ #include <sys/sysinfo.h>
++#endif
+ #include <sys/syscall.h>
+ #if defined(__x86_64__) || defined(__i386__)
+ #include <cpuid.h>
+ #endif
+ extern char** environ;
++#if defined(__APPLE__)
++#include <mach/mach.h>
++#endif
+ #endif
+ 
+ extern "C" int ppu_freeze_ctx_list(ppu_context** out, int cap);   /* ppu_loader.cpp */
+@@ -1455,6 +1460,12 @@
+       fz_out("memory: game %llu MB (peak %llu MB); PC %llu MB, %llu MB free\n",
+              b ? (unsigned long long)(pm.PrivateUsage >> 20) : 0ull, b ? (unsigned long long)(pm.PeakPagefileUsage >> 20) : 0ull,
+              a ? (unsigned long long)(ms.ullTotalPhys >> 20) : 0ull, a ? (unsigned long long)(ms.ullAvailPhys >> 20) : 0ull); }
++#elif defined(__APPLE__)
++    { struct mach_task_basic_info info; mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
++      unsigned long long rss = 0;
++      if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&info, &count) == KERN_SUCCESS)
++          rss = (unsigned long long)info.resident_size;
++      fz_out("memory: game %llu MB; PC unknown\n", rss >> 20); }
+ #else
+     { struct sysinfo si; long rss = 0;
+       FILE* f = fopen("/proc/self/statm", "r");

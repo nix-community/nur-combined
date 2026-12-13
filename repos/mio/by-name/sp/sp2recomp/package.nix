@@ -104,7 +104,7 @@ let
     installPhase = ''
       runHook preInstall
       mkdir -p "$out"
-      cp -a game/extract "$out/extract"
+      cp -a --reflink=auto game/extract "$out/extract"
       cp game/dump.json "$out/dump.json"
       runHook postInstall
     '';
@@ -144,8 +144,8 @@ let
     installPhase = ''
       runHook preInstall
       mkdir -p "$out"
-      cp -a gen "$out/gen"
-      cp -a "$OLDPWD/private/analysis" "$out/analysis"
+      cp -a --reflink=auto gen "$out/gen"
+      cp -a --reflink=auto "$OLDPWD/private/analysis" "$out/analysis"
       cp "$OLDPWD/modules.json" "$out/modules.json"
       runHook postInstall
     '';
@@ -174,9 +174,9 @@ let
     buildPhase = ''
       runHook preBuild
 
-      cp -r ${src}/v552 "$PWD/source"
+      cp -r --reflink=auto ${src}/v552 "$PWD/source"
       chmod -R u+w "$PWD/source"
-      cp -a "${generated}/gen" "$PWD/source/gen"
+      cp -a --reflink=auto "${generated}/gen" "$PWD/source/gen"
       ${lib.optionalString buildIsLinux ''
         # Upstream's platform_linux.cpp is an unfinished headless experiment from an earlier port attempt; replace it
         # with the real Linux host layer (SDL3 window, gamepad and audio, Vulkan surface, POSIX faults).
@@ -185,8 +185,15 @@ let
       ${pythonEnv}/bin/python ${./native/patch-runtime.py} \
         "$PWD/source/runtime/src/nvn/nvn_shader_compile.cpp"
       ${pythonEnv}/bin/python ${./native/patch-warmup.py} "$PWD/source" ${platformFile}
+      # arm64: uintptr_t (unsigned long) and uint64_t (unsigned long long) are different types there, so
+      # the v1.0.6 upload-invalidation header's multi-declarator `auto` cannot deduce both; split it. On
+      # x86-64 both are unsigned long, so the original compiles and the split is a no-op.
+      substituteInPlace "$PWD/source/runtime/src/nvn/upload_invalidation_bounds.h" \
+        --replace-fail \
+          'const auto first=begin>>page_shift,last=(begin+size-1)>>page_shift;' \
+          'const auto first=begin>>page_shift; const auto last=(begin+size-1)>>page_shift;'
       mkdir -p "$PWD/private"
-      cp -a "${generated}/analysis" "$PWD/private/analysis"
+      cp -a --reflink=auto "${generated}/analysis" "$PWD/private/analysis"
       substituteInPlace "$PWD/source/patch_resolution.py" \
         --replace-fail \
           "/mnt/d/nintendo/hactool-1.4.0-win/s2_update_v552/exefs/main" \

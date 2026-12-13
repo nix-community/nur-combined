@@ -27,7 +27,7 @@
 }:
 
 let
-  version = "1.0.5";
+  version = "1.0.6";
   buildIsDarwin = stdenv.buildPlatform.isDarwin;
   buildIsLinux = stdenv.buildPlatform.isLinux;
 
@@ -35,12 +35,12 @@ let
     owner = "bangmcpe3321";
     repo = "sp2recomp";
     tag = "v${version}";
-    hash = "sha256-/xyCZ1CpIdE9NhSb2kq596W90JHZnk5YN97hPwuErw4=";
+    hash = "sha256-DwsurUZYHXGZUxERomFjvGmD4SYL9Sf05m3dfLRtkKk=";
   };
 
   releaseArchive = fetchurl {
     url = "https://github.com/bangmcpe3321/sp2recomp/releases/download/v${version}/sp2recomp-v${version}-Windows-x64.zip";
-    hash = "sha256-fefnxFZ60p6WfVy1pfOqMXdAj/KaRDO/XLiy9bQzs7k=";
+    hash = "sha256-llw1l0JDJcnvZrgEe5pIGwSEpBKwiPjJuoXbI/D9320=";
   };
 
   vkIcdLine = lib.optionalString buildIsDarwin (

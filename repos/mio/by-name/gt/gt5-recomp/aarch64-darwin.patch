@@ -1,0 +1,92 @@
+--- a/GT5/linux/CMakeLists.txt
++++ b/GT5/linux/CMakeLists.txt
+@@ -22,8 +22,8 @@
+     message(FATAL_ERROR "The game code needs Clang (the SPU code's tail calls are a Clang feature). "
+         "Install clang and configure with -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ (setup.sh does).")
+ endif()
+-if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
+-    message(FATAL_ERROR "Only x86-64 hosts are supported so far (this is ${CMAKE_SYSTEM_PROCESSOR}).")
++if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64|arm64|aarch64")
++    message(FATAL_ERROR "Only x86-64 and arm64 hosts are supported so far (this is ${CMAKE_SYSTEM_PROCESSOR}).")
+ endif()
+ if(NOT CMAKE_BUILD_TYPE)
+     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+@@ -265,13 +265,21 @@
+ # generation Core). Same game code and results at every level; a lower level runs slower.
+ set(GT5_CPU "avx2" CACHE STRING "Processor level of the game code: avx2 (default), avx-fma, avx, sse42")
+ set_property(CACHE GT5_CPU PROPERTY STRINGS avx2 avx-fma avx sse42)
++# arm64 hosts (Apple Silicon, aarch64 Linux) use the portable NEON/scalar SPU paths and get no x86 code
++# generation: the same lifted C compiles for both, only the flags differ.
++if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
++    set(GT5_CPU "arm64" CACHE STRING "" FORCE)
++endif()
+ set(GT5_CPU_LEVELS_ALL sse42 avx avx-fma avx2)   # in order; the guard gets the index
+ # Below avx-fma there is no FMA instruction, so the game code's fma() / fmaf() (the PPU's fmadd family, the SPU's
+ # double fma, vmx_fmaf, native_fma.h) are the C library's, whose software path gives +0 where the instruction gives
+ # -0 and goes its own way under DAZ / FTZ. src/gt5_fma_fix.h, force-included at those two levels only (the generated
+ # files can't change), gives them the instruction's results; avx2 and avx-fma never see it.
+ set(GT5_FMA_FIX "-include${GT5_DIR}/src/gt5_fma_fix.h")
+-if(GT5_CPU STREQUAL "avx2")
++if(GT5_CPU STREQUAL "arm64")
++    set(GT5_CPU_SPU_FLAGS "-O2")
++    set(GT5_CPU_PPU_FLAGS "-O2")
++elseif(GT5_CPU STREQUAL "avx2")
+     set(GT5_CPU_SPU_FLAGS "-mavx2;-mfma")
+     set(GT5_CPU_PPU_FLAGS "-mavx2;-mfma;-mbmi;-mbmi2;-mmovbe;-mlzcnt;-mpopcnt")
+ elseif(GT5_CPU STREQUAL "avx-fma")
+@@ -297,8 +305,10 @@
+ # code (a .CRT$XIY initializer on Windows, constructor priority 101 on Linux), so it is built with the target's own
+ # flags -- the baseline, never the level's; only the level's number reaches it (sse42 0, avx 1, avx-fma 2, avx2 3).
+ list(FIND GT5_CPU_LEVELS_ALL "${GT5_CPU}" GT5_CPU_LEVEL_N)
+-target_sources(gt5 PRIVATE "${GT5_DIR}/src/gt5_cpuguard.c")
+-set_source_files_properties("${GT5_DIR}/src/gt5_cpuguard.c" PROPERTIES COMPILE_DEFINITIONS "GT5_CPU_LEVEL=${GT5_CPU_LEVEL_N}")
++if(NOT GT5_CPU STREQUAL "arm64")
++    target_sources(gt5 PRIVATE "${GT5_DIR}/src/gt5_cpuguard.c")
++    set_source_files_properties("${GT5_DIR}/src/gt5_cpuguard.c" PROPERTIES COMPILE_DEFINITIONS "GT5_CPU_LEVEL=${GT5_CPU_LEVEL_N}")
++endif()
+ 
+ # The same code generation as the Windows build, so both run the game the same way: the lifted PPU
+ # code at -O2 with the instructions every AVX2 CPU has (MOVBE folds the byte swap of each big-endian
+@@ -348,11 +358,11 @@
+ option(GT5_SPU_DIRECT_BI "direct branches in the lifted SPU job images" ON)
+ set(_dbi_args "")
+ set(_dbi_deps "")
+-if(GT5_SPU_DIRECT_BI AND EXISTS "${GT5_DIR}/src/gen/spu_jobs.c")
++if(NOT GT5_CPU STREQUAL "arm64" AND GT5_SPU_DIRECT_BI AND EXISTS "${GT5_DIR}/src/gen/spu_jobs.c")
+     set(_dbi_args --direct-bi "${GT5_DIR}/src/gen/spu_jobs.c")
+     set(_dbi_deps "${GT5_DIR}/src/gen/spu_jobs.c")
+ endif()
+-if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
++if(NOT GT5_CPU STREQUAL "arm64" AND EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
+     find_program(GT5_PYTHON NAMES python python3 HINTS "${GT5_DIR}/../venv/bin")
+     set(_nat_list "${GT5_NATIVE_DIR}/natives.txt")
+     if(NOT GT5_CPU STREQUAL "avx2")
+@@ -503,12 +513,12 @@
+     set_property(SOURCE "${GT5_NATIVE_DIR}/wgen_w018CAD00.c" APPEND PROPERTY COMPILE_OPTIONS "${_cad00_opt}")
+     message(STATUS "Native SPU:      wgen_w018CAD00.c at ${_cad00_opt} (GT5_WGEN_CAD00_OPT, #97)")
+ endif()
+-if(SPU_JOB_SOURCES AND EXISTS "${GT5_NATIVE_DIR}/gt5_direct_bi.c")
++if(NOT GT5_CPU STREQUAL "arm64" AND SPU_JOB_SOURCES AND EXISTS "${GT5_NATIVE_DIR}/gt5_direct_bi.c")
+     target_sources(gt5 PRIVATE "${GT5_NATIVE_DIR}/gt5_direct_bi.c")
+     set_source_files_properties("${GT5_NATIVE_DIR}/gt5_direct_bi.c" PROPERTIES
+         INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/runtime/spu;${GT5_NATIVE_DIR}" COMPILE_OPTIONS "-O2;-w;${GT5_CPU_SPU_FLAGS}")
+ endif()
+-if(_dbi_args AND SPU_JOB_SOURCES)
++if(NOT GT5_CPU STREQUAL "arm64" AND _dbi_args AND SPU_JOB_SOURCES)
+     find_program(GT5_PYTHON NAMES python python3 HINTS "${GT5_DIR}/../venv/bin")
+     if(GT5_PYTHON)
+         # The images with native functions got theirs in the natives patch above; every other job image is
+@@ -598,7 +608,12 @@
+ if(GT5_CHECK_ONLY)
+     # The link reports every name it can't find as a warning instead of stopping at the first, and check_build.sh
+     # sorts them: names only the lifted game code supplies (GT5/linux/check_lifted_symbols.txt) pass, any other fails.
+-    target_link_options(gt5 PRIVATE "LINKER:--warn-unresolved-symbols")
++    if(APPLE)
++        # Apple's ld has no --warn-unresolved-symbols; dynamic_lookup lets the check build link.
++        target_link_options(gt5 PRIVATE "LINKER:-undefined,dynamic_lookup")
++    else()
++        target_link_options(gt5 PRIVATE "LINKER:--warn-unresolved-symbols")
++    endif()
+     if(GT5_PPU_NATIVE)   # no lifted file to patch here, but its switch and counters are hand-written: compiled too
+         target_sources(gt5 PRIVATE "${GT5_NATIVE_DIR}/ppu_native.cpp")
+     endif()
