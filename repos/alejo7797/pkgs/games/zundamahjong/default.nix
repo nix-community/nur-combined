@@ -7,10 +7,10 @@
 }:
 
 let
-  rev = "70124afa7670f66a777e361f9ceb379de6a2ab41";
+  rev = "efe1adde939ebbf813d9936fada369e2e91b7e81";
   version = "0.1.0.dev+${rev}";
 
-  hash        = "sha256-LSmavsgR2C+paiRjZS9t/5mSLGxmWKbWjYLCxDzbq20=";
+  hash        = "sha256-S6l833Xy19B0mDLAZoG1gYRnS8Fe3/+s3HqHEXJSzQE=";
   npmDepsHash = "sha256-8iqKWnBg32p7r+m6+n7h7rI5UB1Jyl9OZ2ulhxWmPmQ=";
 
   src = fetchFromGitHub {
