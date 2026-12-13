@@ -18,7 +18,7 @@
 }:
 
 let
-  version = "0.5.7";
+  version = "0.6.0";
   clangVersion = "20.1.8";
   clangResourceVersion = lib.versions.major clangVersion;
 
@@ -30,7 +30,7 @@ let
 
     src = fetchurl {
       url = "https://gitee.com/cstarlang/cstar_docs/releases/download/v${version}/cstar_linux-x64.tar.xz";
-      hash = "sha256-dQrq3wXnuPwQSUMA+9gV8+S+F0SlFb6yZ+ki5r2OfQM=";
+      hash = "sha256-b0yB2481NXBlrTuTuaZN+3zCbU9RvHVuP/xqAPcnWz8=";
     };
 
     sourceRoot = "cstar_v${version}_linux-x64";
