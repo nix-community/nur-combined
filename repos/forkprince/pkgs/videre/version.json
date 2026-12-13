@@ -1,0 +1,14 @@
+{
+  "name": "videre",
+  "source": {
+    "type": "github-release",
+    "repo": "ForkPrince/Videre",
+    "skip_prerelease": true,
+    "tag_prefix": "v"
+  },
+  "version": "1.22.70-94a4680",
+  "asset": {
+    "file": "videre-linux-x64.tar.gz",
+    "hash": "sha256-Ix9R+8AgpTQ1RzxkbPB2SBPzSvuFtTDy4agDMFrnnR4="
+  }
+}

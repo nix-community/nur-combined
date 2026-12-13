@@ -71,7 +71,7 @@ This repository contains three types of packages:
 | [`folio-studio`](pkgs/folio-studio/default.nix) | [folio-studio](https://tenzen.studio/folio/), free InDesign alternative for page layout and publishing |
 | [`freebuff`](pkgs/freebuff/default.nix) | [freebuff](https://freebuff.com/), the 100% free coding agent (terminal) |
 | [`freesmlauncher`](pkgs/freesmlauncher/default.nix) | [freesmlauncher](https://freesmlauncher.org/), prism Launcher fork that removes offline account restrictions and adds custom auth servers |
-| [`frosty`](pkgs/frosty/default.nix) | [frosty](https://frostyapp.io), twitch client for Linux desktop |
+| [`frosty`](pkgs/frosty/default.nix) | [frosty](https://frostyapp.io), twitch client for Linux desktop (ForkPrince fork) |
 | [`fx`](pkgs/fx/default.nix) | [fx](https://fx.sh), deprecated, use fx-sh from nixpkgs 26.11 or unstable instead |
 | [`genoffice`](pkgs/genoffice/default.nix) | [genoffice](https://genoffice.ai/), free, open-source AI Office suite: Docs, Sheets, Slides, PDF, Markdown and HTML editors with a built-in AI agent |
 | [`ghostty`](pkgs/ghostty/default.nix) | ghostty |
@@ -196,6 +196,7 @@ This repository contains three types of packages:
 | [`vector-studio`](pkgs/vector-studio/default.nix) | [vector-studio](https://tenzen.studio/vector/), illustrator alternative for vector illustration and design |
 | [`vectorcraft`](pkgs/vectorcraft/default.nix) | [vectorcraft](https://getartcraft.com/apps/vectorcraft), deprecated, use vectorcraft from nixpkgs 26.11 or unstable instead |
 | [`venture`](pkgs/venture/default.nix) | [venture](https://venture-emu.org/), a Meta Quest emulator for PC VR |
+| [`videre`](pkgs/videre/default.nix) | [videre](https://github.com/ForkPrince/Videre), invidious client for watching, listening to and downloading YouTube content (ForkPrince fork) |
 | [`vmware-fusion`](pkgs/vmware-fusion/default.nix) | [vmware-fusion](https://www.vmware.com/products/desktop-hypervisor/workstation-and-fusion), create, manage, and run virtual machines |
 | [`vorssaint`](pkgs/vorssaint/default.nix) | [vorssaint](https://vorssaint.com), free and open-source macOS menu bar toolkit. |
 | [`vscode`](pkgs/vscode/default.nix) | vscode |

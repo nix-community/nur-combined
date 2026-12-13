@@ -104,7 +104,7 @@ in
     ];
 
     meta = {
-      description = "Twitch client for Linux desktop";
+      description = "Twitch client for Linux desktop (ForkPrince fork)";
       homepage = "https://frostyapp.io";
       license = lib.licenses.agpl3Plus;
       platforms = ["x86_64-linux"];
