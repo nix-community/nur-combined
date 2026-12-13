@@ -6,13 +6,13 @@
 }:
 stdenvNoCC.mkDerivation (final: {
   pname = "comfyui-prompt-manager";
-  version = "3.8.0-unstable-2026-11-27";
+  version = "3.8.0-unstable-2026-12-13";
 
   src = fetchFromGitHub {
     owner = "ComfyAssets";
     repo = "ComfyUI_PromptManager";
-    rev = "adcbaa69f4402d18189f2aca30dd168fdc01f0a8";
-    hash = "sha256-5CWk3DrrL81ztuCRSYOk36UrQVgfWuA1Al3tAoxU0to=";
+    rev = "10649453d4ecee303260481045626c3e0ba88d25";
+    hash = "sha256-zM5PlPPlqrLwClYKH3CYT3NsBBlY3X9vD+ZnwpBXnos=";
   };
 
   propagatedBuildInputs = with python3.pkgs; [
