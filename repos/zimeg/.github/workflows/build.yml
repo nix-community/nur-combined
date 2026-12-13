@@ -35,7 +35,7 @@ jobs:
         run: nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
       - name: Setup cachix caches
         if: github.event_name != 'pull_request'
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: zimeg
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
