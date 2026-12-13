@@ -1,19 +1,15 @@
 {
   lib,
   pkgs,
+  python3,
   fetchPypi,
-  buildPythonApplication,
-  iteround,
-  poetry-core,
-  click,
-  typing-extensions,
-  textual,
-  protobuf5,
-  flamegraph-textual,
-  versionCheckHook,
 }:
 
-buildPythonApplication (finalAttrs: {
+let
+  # Re-import this repo to reach the packages listed under python3Packages.
+  self = import ../.. { inherit pkgs; };
+in
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "flameshow";
   version = "1.1.5";
   pyproject = true;
@@ -24,16 +20,16 @@ buildPythonApplication (finalAttrs: {
   };
 
   nativeBuildInputs = [
-    poetry-core
+    python3.pkgs.poetry-core
   ];
 
   propagatedBuildInputs = [
-    click
-    typing-extensions
-    textual
-    protobuf5
-    iteround
-    flamegraph-textual
+    python3.pkgs.click
+    python3.pkgs.typing-extensions
+    python3.pkgs.textual
+    python3.pkgs.protobuf5
+    self.python3Packages.iteround
+    self.python3Packages.flamegraph-textual
   ];
 
   pythonRelaxDeps = [
@@ -42,7 +38,7 @@ buildPythonApplication (finalAttrs: {
     "textual"
   ];
 
-  nativeInstallCheckInputs = [ versionCheckHook ];
+  nativeInstallCheckInputs = [ pkgs.versionCheckHook ];
   doInstallCheck = true;
 
   passthru.updateScript = pkgs.nix-update-script { };

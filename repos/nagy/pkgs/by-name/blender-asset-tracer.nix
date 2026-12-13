@@ -1,11 +1,10 @@
 {
   lib,
+  python3,
   fetchPypi,
-  buildPythonApplication,
-  cattrs,
 }:
 
-buildPythonApplication (finalAttrs: {
+python3.pkgs.buildPythonPackage (finalAttrs: {
   pname = "blender-asset-tracer";
   version = "2.2.0";
   format = "wheel";
@@ -19,7 +18,7 @@ buildPythonApplication (finalAttrs: {
     hash = "sha256-lkfWgqlPIl3ycsZjHekm8ABW6dcQqKBbLTmCw/g4cG8=";
   };
 
-  dependencies = [ cattrs ];
+  dependencies = [ python3.pkgs.cattrs ];
 
   pythonRelaxDeps = [ "cattrs" ];
 

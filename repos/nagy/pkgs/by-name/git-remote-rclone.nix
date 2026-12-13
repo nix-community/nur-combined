@@ -1,13 +1,12 @@
 {
   lib,
+  python3,
   fetchPypi,
-  buildPythonApplication,
-  setuptools,
   rclone,
   p7zip,
 }:
 
-buildPythonApplication (finalAttrs: {
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "git-remote-rclone";
   version = "0.1";
   pyproject = true;
@@ -18,7 +17,7 @@ buildPythonApplication (finalAttrs: {
     hash = "sha256-zCOnHWvV74iQleEKrqye54R/QpUzXHL4pEX6uP76rRE=";
   };
 
-  build-system = [ setuptools ];
+  build-system = [ python3.pkgs.setuptools ];
 
   propagatedBuildInputs = [
     rclone

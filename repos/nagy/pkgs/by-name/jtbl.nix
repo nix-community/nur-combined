@@ -1,12 +1,10 @@
 {
   lib,
+  python3,
   fetchPypi,
-  buildPythonApplication,
-  tabulate,
-  setuptools,
 }:
 
-buildPythonApplication (finalAttrs: {
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "jtbl";
   version = "1.6.0";
   pyproject = true;
@@ -17,8 +15,8 @@ buildPythonApplication (finalAttrs: {
   };
 
   propagatedBuildInputs = [
-    setuptools
-    tabulate
+    python3.pkgs.setuptools
+    python3.pkgs.tabulate
   ];
 
   pythonImportsCheck = [ "jtbl" ];

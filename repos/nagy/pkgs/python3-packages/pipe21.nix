@@ -2,10 +2,10 @@
   lib,
   python,
   fetchPypi,
-  buildPythonApplication,
+  buildPythonPackage,
 }:
 
-buildPythonApplication (finalAttrs: {
+buildPythonPackage (finalAttrs: {
   pname = "pipe21";
   version = "1.24.0";
   format = "pyproject";
