@@ -6,16 +6,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "hack3ric-flow";
-  version = "0.2.0-unstable-2026-08-30";
+  version = "0.2.0-unstable-2026-12-13";
   src = fetchFromGitHub {
     owner = "hack3ric";
     repo = "flow";
-    rev = "cd665d1ed1521f0e042ff8a5cf5e78ca992f090d";
-    hash = "sha256-dsWCaOuZBrRNHuy/dOxDKQWTQ2PgaOaPLK4nRFM9h48=";
+    rev = "324fe74e60fddbf360599fd670eacb316f2dda10";
+    hash = "sha256-JaZdbss1tztYYv0yn4u5jQOJbIgjHkmCMhFUgKZ8gNM=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  cargoHash = "sha256-FEc5j2tMRCfU2nRYC/0gbdk4BkF99R88dWdJzgDUoVU=";
+  cargoHash = "sha256-ZQUMtW/Sf2n6oLdQvVLVsYgH9s9uDxsHe8cLNO1LxvE=";
 
   # Check requires netlink privileges
   doCheck = false;

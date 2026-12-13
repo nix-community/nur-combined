@@ -23,13 +23,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "witch-weapon";
-  version = "1.4.2-unstable-2026-08-13";
+  version = "1.4.2-unstable-2026-12-13";
 
   src = fetchFromGitHub {
     owner = "YANG301";
     repo = "Witch-Weapon-Godot-";
-    rev = "0b28a8dd1fccbb9a9e2620a86b58fd3c75aef8ee";
-    hash = "sha256-Pn8gs5D0spIzX9gmV0ORzvt65hztDYkxX3ok6f5IYw0=";
+    rev = "e32cd55b5eb98e1bf6ecbf4740fd3952fd8de6f2";
+    hash = "sha256-PWV8bBKuB3EBqeGB0rn6qBOf3bEgCXzZOXr+MDi6gZI=";
   };
   __structuredAttrs = true;
   strictDeps = true;
