@@ -103,6 +103,7 @@ stdenv.mkDerivation {
     cp -a ${ps3recomp} ps3recomp
     chmod -R u+w ps3recomp
     patch --directory=ps3recomp --strip=1 < GT5/patches/ps3recomp.patch
+    patch --directory=ps3recomp --strip=1 < ${./draw-engine-method-runs.patch}
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
       patch --directory=ps3recomp --strip=1 < ${./linux-resizable-window.patch}
     ''}

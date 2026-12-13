@@ -1,0 +1,115 @@
+--- a/libs/video/cellGcmSys.c
++++ b/libs/video/cellGcmSys.c
+@@ -2844,15 +2844,29 @@
+  * takes a run of 3D methods whole (rsx_live_draw_method_run), so on its own it
+  * no longer sends every word down the slow decode. GCM_LIVE_PER_WORD=1 puts
+  * it back there. */
+-static int gcm_word_diag_env(void)
++static int gcm_word_diag_switch(void)
+ {
+     static int on = -1;
+     if (on < 0)
+         on = (getenv("GCM_SUBCH7") || getenv("GCM_OBJDBG") || getenv("GCM_SUBCH_GATE") || getenv("GCM_WORD_STATS") ||
+               getenv("GCM_VAL_WATCH") || getenv("GCM_METHOD_HIST") || getenv("RSX_LIVE_FEED_DBG") ||
+-              getenv("GCM_LIVE_PER_WORD") || rsx_draw_engine_enabled()) ? 1 : 0;
++              getenv("GCM_LIVE_PER_WORD")) ? 1 : 0;
++    return on;
++}
++static int gcm_word_diag_env(void)
++{
++    static int on = -1;
++    if (on < 0) on = (gcm_word_diag_switch() || rsx_draw_engine_enabled()) ? 1 : 0;
+     return on;
+ }
++/* GCM_ENGINE_RUNS=0: the draw engine takes FIFO words one at a time, as it did
++ * before it had a run entry point. */
++static int gcm_engine_runs_off(void)
++{
++    static int off = -1;
++    if (off < 0) { const char* e = getenv("GCM_ENGINE_RUNS"); off = (e && *e == '0') ? 1 : 0; }
++    return off;
++}
+ static int gcm_word_diag(void)
+ {
+     static int on = -1;
+@@ -3148,7 +3162,7 @@
+          * skip is a faster decode, not a bigger tick, and VF5 depends on the
+          * walker yielding at the cap (it lost 7 milestones when a whole run
+          * cost one word). */
+-        if (!w && !wenv) {
++        if (!w && !gcm_word_diag_switch()) {
+             const u32 page_end = (s_fifo_getoff | 0xFFFFFu) + 1u;
+             const u32 lim = (put > s_fifo_getoff && put < page_end) ? put : page_end;
+             u32 off = s_fifo_getoff + 4u, nea = ea + 4u;
+@@ -3417,7 +3431,7 @@
+              * way (God of War HD: about five million vertex-program microcode and
+              * constant words a second). */
+             /* Subchannel 1 takes this path only once it is known to be 3D (gcm_subch1_is_m2mf). */
+-            if (!wenv && count && (subch == 0 || (subch == 1 && !s1_2d && s_subch1_m2mf == 0)) &&
++            if (!gcm_word_diag_switch() && count && (subch == 0 || (subch == 1 && !s1_2d && s_subch1_m2mf == 0)) &&
+                 ((s_fifo_getoff + 4) >> 20) == ((s_fifo_getoff + count * 4) >> 20)) {
+                 const u32 dea = gcm_io2ea(s_fifo_getoff + 4);
+                 if (dea) {
+@@ -3427,12 +3441,24 @@
+                      * gcm_3d_method writes. */
+                     if (wlive)
+                         rsx_live_draw_method_run((subch << 13) | method, vm_base + dea, count, type == 0);
++                    /* ...and the register-file draw engine, which used to be fed
++                     * word by word because it had no run entry point: a frame's
++                     * transform-constant runs then paid the whole per-word
++                     * decode (an offset lookup, the diagnostic checks below) for
++                     * every word, and the walk was the frame. GCM_ENGINE_RUNS=0
++                     * sends it down the word-by-word path again. */
++                    if (!gcm_engine_runs_off())
++                        rsx_draw_engine_method_run((subch << 13) | method, vm_base + dea, count, type == 0);
+                     if (legacy_state_live) {
+                         if (!(type == 0 && rsx_process_vp_run(&s_state, method, vm_base + dea, count)))
+                             for (u32 i = 0; i < count; i++)
+                                 gcm_3d_method(&s_state, type == 0 ? method + i * 4 : method,
+                                               vm_read32(dea + i * 4), 1);
+-                    } else {
++                    } else if (type != 0 || method <= 0x1D74u) {
++                        /* An incrementing run that starts above the last wanted
++                         * method (the transform-constant window, where most of a
++                         * frame's words go) holds none of them, so it is not
++                         * scanned word by word. */
+                         for (u32 i = 0; i < count; i++) {
+                             const u32 m = type == 0 ? method + i * 4 : method;
+                             if (gcm_3d_method_wanted(m))
+--- a/libs/video/rsx_draw_engine.c
++++ b/libs/video/rsx_draw_engine.c
+@@ -8282,6 +8282,18 @@
+     rsx_dispatch_method(&g.rsx, m, arg);
+ }
+ 
++/* The run form of the above. rsx_dispatch_method_run is the same as
++ * rsx_dispatch_method word by word, and stores a run inside the
++ * transform-constant window at once; that window is where most of a frame's
++ * words go, and the walker could not use it for this engine because the
++ * engine had no run entry point. */
++void rsx_draw_engine_method_run(u32 method, const u8* be, u32 count, int incrementing)
++{
++    if (!g.ready) return;
++    u32 m = (method >= 0xE000u) ? (method & 0xFFFCu) : (method & 0x1FFCu);
++    rsx_dispatch_method_run(&g.rsx, m, be, count, incrementing);
++}
++
+ void rsx_draw_engine_set_display_buffer(u32 buffer_id, u32 location, u32 offset,
+                                         u32 pitch, u32 width, u32 height)
+ {
+--- a/libs/video/rsx_draw_engine.h
++++ b/libs/video/rsx_draw_engine.h
+@@ -473,6 +473,13 @@
+  * write its state into the wrong register bank. */
+ void rsx_draw_engine_method(u32 method, u32 arg);
+ 
++/* A FIFO run of methods in one call (cellGcmSys's run fast path): `count`
++ * big-endian words at `be`, for method, method + 4, ... when `incrementing`,
++ * else every word for `method`. The same as rsx_draw_engine_method word by
++ * word, except that a run inside the transform-constant window is stored at
++ * once (rsx_dispatch_method_run). */
++void rsx_draw_engine_method_run(u32 method, const u8* be, u32 count, int incrementing);
++
+ /* cellGcmSetDisplayBuffer, so the flip can resolve a buffer id to a surface
+  * the engine has actually rendered rather than to whatever is bound. */
+ void rsx_draw_engine_set_display_buffer(u32 buffer_id, u32 location, u32 offset,
