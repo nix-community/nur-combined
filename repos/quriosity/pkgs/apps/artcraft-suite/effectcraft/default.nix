@@ -58,6 +58,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     sed -i 's/default-features = false, //' "$menuManifest"
   '';
   cargoBuildFlags = [ "--package" "effectcraft" "--package" "effectcraft-cli" ];
+  cargoTestFlags = [ "--package" "effectcraft" "--package" "effectcraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app

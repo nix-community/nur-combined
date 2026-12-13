@@ -2,7 +2,7 @@
 
 let
   pname = "zen-browser";
-  version = "1.25.1b";
+  version = "1.26b";
 
   src = fetchurl {
     url = "https://github.com/zen-browser/desktop/releases/download/${version}/zen-x86_64.AppImage";

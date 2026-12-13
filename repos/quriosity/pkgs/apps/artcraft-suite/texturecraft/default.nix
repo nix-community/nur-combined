@@ -47,6 +47,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-wexsot0eXfFZ2BbgZ+BywpxVKcL6e1NPjc9Tnk7iDHY=";
   cargoBuildFlags = [ "--package" "texturecraft" "--package" "texturecraft-cli" ];
+  cargoTestFlags = [ "--package" "texturecraft" "--package" "texturecraft-cli" ];
 
   prePatch = ''
     # Cargo.lock lists some egui crates under [[patch.unused]] because the app

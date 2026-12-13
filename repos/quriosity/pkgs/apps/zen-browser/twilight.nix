@@ -2,11 +2,11 @@
 
 let
   pname = "zen-browser-twilight";
-  version = "1.26t";
+  version = "1.27t";
 
   src = fetchurl {
     url = "https://github.com/zen-browser/desktop/releases/download/twilight-1/zen-x86_64.AppImage";
-    hash = "sha256-Z4fxFZyFrJoomAdTPoC4zvbC/w4ikOyMB0PIWCu4b7w=";
+    hash = "sha256-ePUEMPoCmelfBAXW/nZEZe59Ohzc4saSDOhDpGVmt0Y=";
   };
 
   appimageContents = appimageTools.extract {
