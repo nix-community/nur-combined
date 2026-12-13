@@ -176,16 +176,16 @@
   };
   open-orpheus-dev = {
     pname = "open-orpheus-dev";
-    version = "8733e95bbfcc7bd7f5feaf98e49bbc302e1e2008";
+    version = "cf9350ca508241d95364da554369e04cc2a4c78e";
     src = fetchFromGitHub {
       owner = "YUCLing";
       repo = "open-orpheus";
-      rev = "8733e95bbfcc7bd7f5feaf98e49bbc302e1e2008";
+      rev = "cf9350ca508241d95364da554369e04cc2a4c78e";
       fetchSubmodules = true;
-      sha256 = "sha256-abfGvTUhFyqZ8eDNNAm9Vr+4ExScfESQF04x1F/RH4k=";
+      sha256 = "sha256-g0kb8fEydoD0+CBh6368r1/eMsYvyguynPfzb04hqYI=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-abfGvTUhFyqZ8eDNNAm9Vr+4ExScfESQF04x1F_RH4k=/Cargo.lock";
+      lockFile = ./. + "/sha256-g0kb8fEydoD0+CBh6368r1_eMsYvyguynPfzb04hqYI=/Cargo.lock";
       outputHashes = {
         "font-kit-0.14.3" = "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=";
         "freetype-sys-0.23.0" = "sha256-erVVW/EX4ijAR5vIXLAAO4CE+PU9t3qGPj1Mp7/EV9I=";
@@ -299,21 +299,21 @@
   };
   splayer-next-dev = {
     pname = "splayer-next-dev";
-    version = "bf00658e96e84a20c9307f8797f5918c025fb8b0";
+    version = "7ac1d8224d82de54b675f3ee155be12f47ce6372";
     src = fetchFromGitHub {
       owner = "SPlayer-Dev";
       repo = "SPlayer-Next";
-      rev = "bf00658e96e84a20c9307f8797f5918c025fb8b0";
+      rev = "7ac1d8224d82de54b675f3ee155be12f47ce6372";
       fetchSubmodules = false;
-      sha256 = "sha256-ogPEttWvTDQ4ofQLFv2qRUZyJAay1EMgux157x+ifoM=";
+      sha256 = "sha256-txCGveBi+GrH6cfl2yPptvxC/py1G+tCG6K37Y3LTB4=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-ogPEttWvTDQ4ofQLFv2qRUZyJAay1EMgux157x+ifoM=/Cargo.lock";
+      lockFile = ./. + "/sha256-txCGveBi+GrH6cfl2yPptvxC_py1G+tCG6K37Y3LTB4=/Cargo.lock";
       outputHashes = {
         "ffmpeg_audio-0.4.0" = "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc=";
       };
     };
-    date = "2026-12-11";
+    date = "2026-12-12";
   };
   svt-av1-essential = {
     pname = "svt-av1-essential";
