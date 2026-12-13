@@ -2,8 +2,18 @@
 # shellcheck shell=bash
 set -euo pipefail
 
-release=$(curl -fsSL --connect-timeout 15 --max-time 60 \
-	'https://api.github.com/repos/BigPizzaV3/CodexPlusPlus/releases/latest')
+curl_auth=()
+if [[ -n ${GITHUB_TOKEN:-} ]]; then
+	curl_auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+fi
+if release=$(curl -sSL --fail-with-body --connect-timeout 15 --max-time 60 "${curl_auth[@]}" \
+	'https://api.github.com/repos/BigPizzaV3/CodexPlusPlus/releases/latest'); then
+	:
+else
+	status=$?
+	printf 'GitHub release API response: %s\n' "$release" >&2
+	exit "$status"
+fi
 NEW_VERSION=$(jq -er '.tag_name | ltrimstr("v")' <<<"$release")
 if [[ ! $NEW_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 	echo "Invalid upstream version: $NEW_VERSION" >&2

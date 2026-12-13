@@ -30,6 +30,7 @@ jobs:
           NIXPKGS_ALLOW_UNFREE: '1'
           PYTHONUNBUFFERED: '1'
           UPDATE_NIX_FLAKE: '1'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           nix shell nixpkgs#nix-update -c bash -euc '
