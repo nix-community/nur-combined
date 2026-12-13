@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Initialize
-        uses: spotdemo4/nix-init@972b0ac337264f0395b533a71d85dce149269de6 # v1.85.0
+        uses: spotdemo4/nix-init@454970a9cebf819860194d6e7cfa9838b3fd9742 # v1.85.1
         with:
           github_token: ${{ secrets.GH_TOKEN }}
           niks3_url: https://niks3.trev.zip
