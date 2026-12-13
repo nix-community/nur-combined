@@ -342,10 +342,43 @@ impl CharttyView {
             }
         }
         let cmd = format!("sudo usermod -a -G dialout {}", username);
-        self.dialout_message = Some(format!(
-            "Run in terminal then reboot: {}",
-            cmd
-        ));
+        // try to launch a terminal running the command
+        let terms = ["xterm", "gnome-terminal", "konsole", "alacritty", "kitty", "terminator", "tilix", "lxterminal"];
+        let mut launched = false;
+        for term in terms {
+            if !which(term) {
+                continue;
+            }
+            let variants: [&[&str]; 3] = [
+                &["-e", "sh", "-c", &cmd],
+                &["--", "sh", "-c", &cmd],
+                &["sh", "-c", &cmd],
+            ];
+            for v in variants {
+                if std::process::Command::new(term)
+                    .args(v)
+                    .spawn()
+                    .is_ok()
+                {
+                    launched = true;
+                    break;
+                }
+            }
+            if launched {
+                break;
+            }
+        }
+        if launched {
+            self.dialout_message = Some(format!(
+                "Opened a terminal. Run the command, then reboot. Command: {}",
+                cmd
+            ));
+        } else {
+            self.dialout_message = Some(format!(
+                "No terminal found. Run in a terminal then reboot: {}",
+                cmd
+            ));
+        }
     }
 
     fn refresh_ports(&mut self) {
@@ -1066,7 +1099,7 @@ impl Render for CharttyView {
             } else {
                 let canvas_el = canvas(
                     |_bounds, _window, _cx| (),
-                    move |bounds, _state, window, _cx| {
+                    move |bounds, _state, window, cx| {
                         window.paint_quad(PaintQuad {
                             bounds,
                             background: rgb(0x000000).into(),
@@ -1094,7 +1127,7 @@ impl Render for CharttyView {
                         };
                         let vr = (max_v - min_v).max(1.0);
                         let tr = (range_end - range_start).max(1.0);
-                        // horizontal grid
+                        // horizontal grid + y labels
                         for i in 0..=4 {
                             let y = pad_t + (ph / 4.0) * i as f32;
                             let mut pb = PathBuilder::stroke(px(1.0));
@@ -1103,8 +1136,24 @@ impl Render for CharttyView {
                             if let Ok(path) = pb.build() {
                                 window.paint_path(path, rgb(0x008000));
                             }
+                            let val = max_v - (max_v - min_v) * (i as f64 / 4.0);
+                            let label = format!("{:.0}", val);
+                            let shaped = window.text_system().shape_line(
+                                gpui::SharedString::from(label.clone()),
+                                px(10.0),
+                                &[gpui::TextRun {
+                                    len: label.len(),
+                                    font: gpui::Font::default(),
+                                    color: rgb(0x00ff00).into(),
+                                    background_color: None,
+                                    underline: None,
+                                    strikethrough: None,
+                                }],
+                                None,
+                            );
+                            let _ = shaped.paint(point(px(4.0), px(y - 6.0)), px(12.0), gpui::TextAlign::Left, None, window, cx);
                         }
-                        // vertical grid
+                        // vertical grid + x labels
                         let vdivs = (range_seconds(&range) / grid_step(&range)).max(1) as i32;
                         for i in 0..=vdivs {
                             let x = pad_l + (pw / vdivs as f32) * i as f32;
@@ -1114,6 +1163,22 @@ impl Render for CharttyView {
                             if let Ok(path) = pb.build() {
                                 window.paint_path(path, rgb(0x008000));
                             }
+                            let ts = range_start + (range_end - range_start) * (i as f64 / vdivs as f64);
+                            let label = format_local_time(ts);
+                            let shaped = window.text_system().shape_line(
+                                gpui::SharedString::from(label.clone()),
+                                px(9.0),
+                                &[gpui::TextRun {
+                                    len: label.len(),
+                                    font: gpui::Font::default(),
+                                    color: rgb(0x00ff00).into(),
+                                    background_color: None,
+                                    underline: None,
+                                    strikethrough: None,
+                                }],
+                                None,
+                            );
+                            let _ = shaped.paint(point(px(x - 20.0), px(h - pad_b + 4.0)), px(11.0), gpui::TextAlign::Left, None, window, cx);
                         }
                         // polyline
                         let mut pb = PathBuilder::stroke(px(2.0));
