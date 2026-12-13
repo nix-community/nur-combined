@@ -8,10 +8,10 @@
     "version": "159.0.8154.34-aliasmode.1"
   },
   "firefox": {
-    "archiveSha256": "c2ef1c69892f5bafef32078ade905a13973ebd72e4f92d28894d6a912feae748",
+    "archiveSha256": "8d8ec9a600fdcefeb82e2ed08402122596b9deb9d51899b736013d8ad8381bb4",
     "executable": "aliasmode",
-    "sha256": "76017e5c29bea3c4d9fa5cc67678c96fc60f457b6816d467907dc9aa59d3cfba",
-    "url": "https://github.com/aliasmode/aliasmode-firefox/releases/download/aliasmode-runtime-159.0-beta.43-r1/aliasmode-159.0-beta.43-lin.x86_64.zip",
+    "sha256": "f02c1e0ecbb58077bbbf58b11e58a81481252069c3b13fe2723f7e95200250bf",
+    "url": "https://github.com/aliasmode/aliasmode-firefox/releases/download/aliasmode-runtime-159.0-beta.43-r2/aliasmode-159.0-beta.43-lin.x86_64.zip",
     "version": "159.0-beta.43"
   }
 }
