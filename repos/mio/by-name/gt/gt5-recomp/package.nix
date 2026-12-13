@@ -219,6 +219,10 @@ stdenv.mkDerivation {
       export VK_DRAW_BATCH=1
       export PS3RECOMP_VK_NO_READBACK=1
       export PS3RECOMP_VK_ASYNC_SHADERS=1
+      # A race makes and frees about 900 images a second. Upstream turns the
+      # released-image pool on for Windows only, because one Linux player saw
+      # brief glitches. Set VK_IMAGE_POOL=0 to get the old behaviour back.
+      export VK_IMAGE_POOL="''${VK_IMAGE_POOL:-1}"
     ''}
     cd "$data"
     exec "${placeholder "out"}/libexec/gt5" "${placeholder "out"}/share/gt5-recomp/EBOOT.elf" "$@"
