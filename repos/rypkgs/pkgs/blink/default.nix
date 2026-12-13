@@ -22,20 +22,20 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "blink";
-  version = "1.0.0-alpha04";
+  version = "1.0.0-beta01";
 
   src = fetchFromGitHub {
     owner = "prayag17";
     repo = "Blink";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-wwEsSFzH8D2dZXAxRDaq+FAnv2DCo461juAU8zWT0X4=";
+    hash = "sha256-1b056OQCbQTGMDWTF+pq2R9LZkws5qJM0dPbA1TLlPw=";
   };
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_10;
     fetcherVersion = 4;
-    hash = "sha256-AUp7NQo7RYfyYvuoCRNL+zEgQnJ0jyhxJ8numcK3LHE=";
+    hash = "sha256-0Q3749LMGF62EellH/JUYTprOOxmIQ2T4c0BiuVNJQg=";
   };
 
   postPatch = ''
@@ -46,7 +46,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   cargoRoot = "src-tauri";
   buildAndTestSubdir = finalAttrs.cargoRoot;
 
-  cargoHash = "sha256-PLHQ35qXTM04ORRXS8WDtanqTLtv9P5H7x4pYoGIz3g=";
+  cargoHash = "sha256-+WydL84CtT3G4d6YhzwduBpXDwFjkQvzhaPaXCMHP3I=";
 
   nativeBuildInputs = [
     jq
