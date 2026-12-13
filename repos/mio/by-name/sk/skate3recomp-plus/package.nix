@@ -214,9 +214,9 @@ let
         owner = "mchughalex";
         repo = "rexglue-skate3";
         rev = sdkRevision;
-        version = "0-unstable-2026-07-24";
+        version = "0.8.1.19-unstable-2026-12-08";
         patchScript = "${src}/tools/apply_sdk_patches.py";
-        outputHash = "sha256-R4ibeHk/YgXbgaGDCNHDlQNiNSc0dKOWI2ve+9NnK38=";
+        outputHash = "sha256-pr05ZFI9Ydgi3zbSvRx5AdOtS9sNOzKmyKoABRFMdfg=";
       };
 
   # The SDK pulls freetype in with FetchContent at configure time. The sandbox
@@ -318,13 +318,11 @@ clangStdenv.mkDerivation {
     # Keep GTK dimensions and pointer coordinates in the same device-pixel
     # space as the Vulkan surface and ImGui on HiDPI desktops.
     patch -p1 -d third_party/rexglue-sdk --input ${../skate3recomp/rexglue-gtk-device-pixels.patch}
-    # The recompiler segfaults while exiting (its cvar registrars unregister
-    # after the registry is destroyed), which fails every codegen target even
-    # though the code was written. See the patch for the fix.
-    patch -p1 -d third_party/rexglue-sdk --input ${./rexglue-cli-skip-static-dtors.patch}
     patch -p1 --input ${./installer-nix-python.patch}
     patch -p1 --input ${./default-bundled-disc.patch}
     ${lib.optionalString prepareCities ''
+      # Match the patch's LF context in these two CRLF upstream files.
+      sed -i 's/\r$//' src/skate3_world_loading.cpp src/skate3_world_loading.h
       patch -p1 --input ${./prepared-cities.patch}
     ''}
   '';
@@ -458,6 +456,24 @@ clangStdenv.mkDerivation {
       mv "$prepared" "$out/bin/prepared-cities"
     ''}
     runHook postInstall
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+
+    # Exercise the installed city installer's Python entry point with its
+    # staged interpreter and dependencies.
+    "$out/bin/installer/python/bin/python3" -B -E -s \
+      "$out/bin/installer/tools/prepare_new_san_van.py" --help >/dev/null
+    ${lib.optionalString prepareCities ''
+      # The real city-preparation executable ran in installPhase. Check the
+      # game and a New San Van component it published.
+      test -s "$out/bin/prepared-cities/game/default.xex"
+      test -f "$out/bin/prepared-cities/mods/skate2/world-support-gvr-v1/NAVIGATION_COMPLETE_V5"
+    ''}
+
+    runHook postInstallCheck
   '';
 
   # volk and the audio backends reach their libraries through dlopen, so the

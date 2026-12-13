@@ -1,9 +1,11 @@
 Fill first-time setup from the compile-time discs, title update and DLC.
 When the Nix package bundles all required inputs, preselect them and install automatically instead of asking the player to pick the same files again.
 
+diff --git a/src/skate3_setup_dialog.cpp b/src/skate3_setup_dialog.cpp
+index 65f2577..8c6751a 100644
 --- a/src/skate3_setup_dialog.cpp
 +++ b/src/skate3_setup_dialog.cpp
-@@ -8,6 +8,7 @@
+@@ -10,6 +10,7 @@
  #include <array>
  #include <atomic>
  #include <chrono>
@@ -11,7 +13,7 @@ When the Nix package bundles all required inputs, preselect them and install aut
  #include <functional>
  #include <fstream>
  #include <iterator>
-@@ -191,8 +192,77 @@
+@@ -193,11 +194,80 @@ class SetupDialog final : public rex::ui::ImGuiDialog {
      rows_[0].ready = ValidateSetupGame(inputs_.s3, 0x454108E6, rows_[0].error);
      rows_[0].error.clear();
      if (rows_[0].ready) rows_[0].detail = "Already installed";
@@ -31,6 +33,9 @@ When the Nix package bundles all required inputs, preselect them and install aut
 +    }
      rows_[2].ready = IsTitleUpdateInstalled(paths_.game_data_root);
      if (rows_[2].ready) { rows_[2].detail = "Verified and installed"; inputs_.verified_tu = paths_.game_data_root; }
+     // Since v0.8.0 the installation keeps the Skate 2 files an update needs.
+     use_saved_s2_ = update_.skate2_saved;
+     use_saved_dlc_ = update_.skate2_dlc_saved;
 +    const auto bundled_tu = resources / "TU3";
 +    if (!rows_[2].ready && fs::is_regular_file(bundled_tu)) {
 +      const auto stage = ContentInstallRoot(paths_.user_data_root) / "install-state" /
@@ -89,18 +94,19 @@ When the Nix package bundles all required inputs, preselect them and install aut
    }
    void Join() { if (worker_.joinable()) worker_.join(); }
    void Shutdown() {
-@@ -326,7 +396,9 @@
+@@ -331,8 +401,9 @@ class SetupDialog final : public rex::ui::ImGuiDialog {
      // A city update shows only the sources the changed parts need.
      std::vector<int> visible;
      for (int i=0;i<5;++i)
--      if (!Updating() || (i==1 && update_.needs_skate2) || (i==4 && update_.needs_skate2_dlc))
-+      if (!Updating() && !rows_[i].ready)
-+        visible.push_back(i);
-+      else if (Updating() && ((i==1 && update_.needs_skate2) || (i==4 && update_.needs_skate2_dlc)))
+-      if (!Updating() || (i==1 && update_.needs_skate2 && !use_saved_s2_) ||
+-          (i==4 && update_.needs_skate2_dlc && !use_saved_dlc_))
++      if ((!Updating() && !rows_[i].ready) ||
++          (Updating() && ((i==1 && update_.needs_skate2 && !use_saved_s2_) ||
++                          (i==4 && update_.needs_skate2_dlc && !use_saved_dlc_))))
          visible.push_back(i);
+     const bool go_back = GoBackOffered() && !visible.empty() && !installed_ && !went_back_;
      if (Updating()) {
-       ImGui::SetCursorScreenPos(point(90,300.f+visible.size()*57.f+8.f));
-@@ -412,6 +484,7 @@
+@@ -436,6 +507,7 @@ class SetupDialog final : public rex::ui::ImGuiDialog {
      }
      ImGui::End(); ImGui::PopFont(); ImGui::PopStyleVar(); ImGui::PopStyleColor(5);
      ImGui::GetStyle().FontScaleDpi=saved_dpi;
@@ -108,11 +114,11 @@ When the Nix package bundles all required inputs, preselect them and install aut
    }
   private:
    using Completion=std::function<void()>;
-@@ -508,6 +581,7 @@
+@@ -565,6 +637,7 @@ class SetupDialog final : public rex::ui::ImGuiDialog {
    SetupInputs inputs_;
    std::array<Row,5> rows_{};
    bool busy_=false,installed_=false,background_attempted_=false;
 +  bool auto_close_=false;
    bool sky_step_=false,night_available_=false;
+   bool use_saved_s2_=false,use_saved_dlc_=false,went_back_=false;
    int sky_choice_=0;  // 0 = Skate 2 sky, 1 = Skate 3 sky, 2 = Night
-   std::string status_,error_;

@@ -1,9 +1,9 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 9fd8771..188584c 100644
+index 51b4f34..299e768 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -465,6 +465,28 @@ if(WIN32)
-     target_link_libraries(skate3_content_tool PRIVATE rex::runtime comdlg32 winhttp)
+@@ -569,6 +569,28 @@ if(WIN32)
+     target_link_libraries(xenos_disasm PRIVATE rex::runtime)
  endif()
  
 +if(UNIX AND SKATE3_STAGE_INSTALLER)
@@ -32,9 +32,10 @@ index 9fd8771..188584c 100644
  file(GLOB NSV_RECAST_SOURCES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/recast/Recast/Source/*.cpp")
 diff --git a/src/skate3_app_common.cpp b/src/skate3_app_common.cpp
+index 39a9987..88996cb 100644
 --- a/src/skate3_app_common.cpp
 +++ b/src/skate3_app_common.cpp
-@@ -715,8 +715,17 @@
+@@ -759,8 +759,17 @@ std::optional<rex::PathConfig> Skate3BaseApp::OnFinalizePaths(
    auto runtime_paths = defaults;
    runtime_paths.game_data_root = ResolveRuntimeGameDataRoot(runtime_paths);
    runtime_paths.config_path.clear();
@@ -54,16 +55,17 @@ diff --git a/src/skate3_app_common.cpp b/src/skate3_app_common.cpp
    if (!skate3::IsGameInstalled(runtime_paths.game_data_root) ||
        !skate3::IsTitleUpdateInstalled(runtime_paths.game_data_root) ||
        nsv.state == skate3::NsvInstallState::kMissing) {
-@@ -904,6 +913,19 @@
+@@ -960,6 +969,20 @@ void Skate3BaseApp::OnPostSetup() {
    if (std::getenv("SKATE3_DISABLE_BIG_ALIASES") == nullptr) {
      InstallBigDeviceAliases();
    }
 +  // Read New San Van's bundled content directly from the immutable app data.
 +  // User saves and installed content continue to use the writable user profile.
 +  const auto prepared_cities = skate3::SetupResourceRoot() / "prepared-cities";
-+  const auto city_content_root = std::filesystem::is_directory(prepared_cities / "mods/skate2")
-+                                     ? prepared_cities
-+                                     : skate3::ContentInstallRoot(runtime()->user_data_root());
++  const auto& user_root = runtime()->user_data_root();
++  const auto user_app_root = skate3::ContentInstallRoot(user_root);
++  const bool use_prepared_cities = runtime()->game_data_root() == prepared_cities / "game";
++  const auto& city_app_root = use_prepared_cities ? prepared_cities : user_app_root;
 +  if (std::filesystem::is_directory(prepared_cities / "0000000000000000" / "454108E6")) {
 +    auto* content_manager = runtime()->kernel_state()->content_manager();
 +    if (content_manager) {
@@ -74,16 +76,23 @@ diff --git a/src/skate3_app_common.cpp b/src/skate3_app_common.cpp
    // Portable saves: a "saves" folder next to the executable takes over
    // saved-game content when it exists (launcher-managed installs). Layout is
    // flattened to saves/<xuid>/<save>; nothing is migrated from the user
-@@ -921,7 +943,7 @@
+@@ -977,10 +1000,11 @@ void Skate3BaseApp::OnPostSetup() {
    InstallDlcPackages();
    InstallRecipeOverlay();
-   skate3::world_loading::Install(runtime()->file_system(), skate3::ContentInstallRoot(runtime()->user_data_root()));
+   skate3::world_loading::SetCareerSaveRoot(runtime()->user_data_root());
+-  skate3::world_loading::Install(runtime()->file_system(), skate3::ContentInstallRoot(runtime()->user_data_root()));
 -  skate3::world_loading::PrepareSky(runtime()->game_data_root(), runtime()->user_data_root());
-+  skate3::world_loading::PrepareSky(runtime()->game_data_root(), city_content_root);
-   skate3::nsv_menu::Install(skate3::ContentInstallRoot(runtime()->user_data_root()));
-   skate3::jumbotron::Install(skate3::ContentInstallRoot(runtime()->user_data_root()));
+-  skate3::nsv_menu::Install(skate3::ContentInstallRoot(runtime()->user_data_root()));
+-  skate3::jumbotron::Install(skate3::ContentInstallRoot(runtime()->user_data_root()));
++  skate3::world_loading::Install(runtime()->file_system(), city_app_root, user_app_root);
++  skate3::world_loading::PrepareSky(runtime()->game_data_root(),
++                                   use_prepared_cities ? prepared_cities : user_root);
++  skate3::nsv_menu::Install(city_app_root);
++  skate3::jumbotron::Install(city_app_root);
  
-@@ -1473,7 +1495,9 @@
+   // Register retail multi-entry-function alternate entries.
+ #if !SKATE3_HAS_TITLE_UPDATE
+@@ -1557,7 +1581,9 @@ void Skate3BaseApp::InstallDlcPackages() {
          continue;
        }
  
@@ -91,12 +100,52 @@ diff --git a/src/skate3_app_common.cpp b/src/skate3_app_common.cpp
 +      const auto bundled_content_root = skate3::SetupResourceRoot() / "prepared-cities";
 +      if (IsInstalledMarketplaceContent(runtime()->user_data_root(), title_id, package_path) ||
 +          IsInstalledMarketplaceContent(bundled_content_root, title_id, package_path)) {
-         REXLOG_INFO("DLC package already installed: {}", package_path.filename().string());
+         REXLOG_INFO("DLC package already installed: {}",
+                     rex::path_to_utf8(package_path.filename()));
          ++skipped_count;
-         continue;
-
+diff --git a/src/skate3_world_loading.cpp b/src/skate3_world_loading.cpp
+index 010ed84..4cd51ba 100644
+--- a/src/skate3_world_loading.cpp
++++ b/src/skate3_world_loading.cpp
+@@ -1238,11 +1238,12 @@ int skate3::world_loading::NoSkateAreaAt(float x, float z) {
+ void skate3::world_loading::Install(rex::filesystem::VirtualFileSystem* vfs,
+-                                    const std::filesystem::path& app_root) {
++                                    const std::filesystem::path& app_root,
++                                    const std::filesystem::path& writable_app_root) {
+   skate2_ready.store(false);
+   RouteSkate2PedAnimations(vfs, app_root);
+   RouteSkate2GoalAnimations(vfs, app_root);
+   LoadNoSkateAreas(app_root);
+   LoadAreaLooks(app_root);
+-  nsv_resume_note = app_root / "mods" / "skate2" / "nsv_resume.txt";
++  nsv_resume_note = writable_app_root / "mods" / "skate2" / "nsv_resume.txt";
+   if (career_save_root.empty()) career_save_root = app_root;
+   skate2_streams = {"BAM"};
+   // Gate the Skate 2 goals' start markers before any early return: the
+@@ -2258,6 +2259,7 @@ void PollCareerSave() {
+     p.active = false;
+     p.seen.clear();
+     if (p.nsv && IsCityDistrict(p.world) && !p.stream.empty()) {
++      std::filesystem::create_directories(nsv_resume_note.parent_path(), ec);
+       std::ofstream note(nsv_resume_note, std::ios::binary | std::ios::trunc);
+       note << "NSV_RESUME_V1\n"
+            << "save " << rex::path_to_utf8(file) << "\n"
+diff --git a/src/skate3_world_loading.h b/src/skate3_world_loading.h
+index a4914d4..89ecec1 100644
+--- a/src/skate3_world_loading.h
++++ b/src/skate3_world_loading.h
+@@ -19,7 +19,8 @@ void FaceAnimatedPoseCheck(uint8_t* base);
+ // Before Install: the user data root holding the career saves
+ // (<XUID>/454108E6/00000001/ALIAS_SKATER/SKATER.P), for New San Van resume.
+ void SetCareerSaveRoot(const std::filesystem::path& user_data_root);
+-void Install(rex::filesystem::VirtualFileSystem* vfs, const std::filesystem::path& app_root);
++void Install(rex::filesystem::VirtualFileSystem* vfs, const std::filesystem::path& app_root,
++             const std::filesystem::path& writable_app_root);
+ void RequestLoad();
+ // Locations-menu New San Van pick: the world key to hand the retail teleport
+ // (loaded key inside New San Van on the same stream, else an armed BAM
 diff --git a/src/skate3_nsv_installer.cpp b/src/skate3_nsv_installer.cpp
-index f222df2..5903957 100644
+index 7e2bfd8..e792b19 100644
 --- a/src/skate3_nsv_installer.cpp
 +++ b/src/skate3_nsv_installer.cpp
 @@ -144,10 +144,10 @@ namespace {
@@ -112,7 +161,7 @@ index f222df2..5903957 100644
    try {
      #if defined(_WIN32)
      const auto python = resources / "installer/python/python.exe";
-@@ -248,7 +248,7 @@ bool UpdateNewSanVan(const SetupInputs& input, const rex::PathConfig& paths,
+@@ -260,7 +260,7 @@ bool UpdateNewSanVan(const SetupInputs& input, const rex::PathConfig& paths,
  
  bool InstallSetupInputs(const SetupInputs& input, const rex::PathConfig& paths,
                           std::atomic<uint64_t>& copied, std::atomic<uint64_t>& total,
@@ -121,7 +170,7 @@ index f222df2..5903957 100644
    fs::path staged;
    try {
      const auto game = fs::absolute(paths.game_data_root);
-@@ -313,7 +313,8 @@ bool InstallSetupInputs(const SetupInputs& input, const rex::PathConfig& paths,
+@@ -325,7 +325,8 @@ bool InstallSetupInputs(const SetupInputs& input, const rex::PathConfig& paths,
        }
      }
      if (!IsTitleUpdateInstalled(game)) { error = "Title Update 3 verification failed."; return false; }
@@ -144,7 +193,6 @@ index d04a56b..13d8bfe 100644
  // Updates only the given New San Van components (skate3_nsv_components.h) of an
  // existing installation, from the Skate 2 sources they need.
  bool UpdateNewSanVan(const SetupInputs& input, const rex::PathConfig& paths,
-
 diff --git a/tools/prepare_cities.cpp b/tools/prepare_cities.cpp
 new file mode 100644
 index 0000000..c35fc6b
@@ -213,9 +261,6 @@ index 0000000..c35fc6b
 +  }
 +  return 0;
 +}
-
-
-
 diff --git a/third_party/rexglue-sdk/include/rex/system/xam/content_manager.h b/third_party/rexglue-sdk/include/rex/system/xam/content_manager.h
 --- a/third_party/rexglue-sdk/include/rex/system/xam/content_manager.h
 +++ b/third_party/rexglue-sdk/include/rex/system/xam/content_manager.h

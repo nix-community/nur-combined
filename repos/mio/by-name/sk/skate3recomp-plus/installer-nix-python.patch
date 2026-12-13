@@ -3,9 +3,11 @@ store that python3.withPackages produces. Upstream's packaging rejects them
 because a portable release must be self-contained; a Nix build keeps the
 referenced store paths instead.
 
+diff --git a/tools/package_nsv_installer.py b/tools/package_nsv_installer.py
+index 9bedd41..9a5c95c 100644
 --- a/tools/package_nsv_installer.py
 +++ b/tools/package_nsv_installer.py
-@@ -74,9 +74,10 @@ def stage_posix_python(runtime, destination):
+@@ -77,8 +77,9 @@ def stage_posix_python(runtime, destination):
          target = destination / relative
          if source.is_symlink():
              if not source.resolve().is_relative_to(runtime):

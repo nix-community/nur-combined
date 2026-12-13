@@ -14,10 +14,11 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 dir=by-name/sk/skate3recomp-plus
 
-# The tags are v0.2, v0.2a ... v0.2e, which nix-update's version comparison
-# cannot order (it reads 0.2e as older than 0.2). Take the newest release
-# from GitHub's feed, which is ordered by release date, and pin that.
-version=$(python3 - <<'PY'
+case "${1-}" in
+--refresh-sdk) ;;
+"")
+    # GitHub's release feed orders tags such as v0.2e by release date.
+    version=$(python3 - <<'PY'
 import re, urllib.request
 
 url = "https://github.com/dougieprishpreed/skate3recomp-plus/releases.atom"
@@ -25,55 +26,66 @@ data = urllib.request.urlopen(url, timeout=60).read().decode()
 entry = data.split("<entry>", 1)[1]
 print(re.search(r"<title>\s*v?([^<]+?)\s*</title>", entry).group(1))
 PY
-)
-
-nix-update skate3recomp-plus --version="$version"
+    )
+    nix-update skate3recomp-plus --version="$version"
+    ;;
+*) echo "usage: update.sh [--refresh-sdk]" >&2; exit 2 ;;
+esac
 
 system=$(nix eval --raw --impure --expr builtins.currentSystem)
 sdk=".#legacyPackages.$system.skate3recomp-plus.passthru.sdk"
 
-# package.nix dates its version by the commit the release names, so refresh that
-# date along with the pin. The lookup needs GitHub, which the release check
-# above already relies on; if it fails, keep the old date and say so.
-SRC=$(nix eval --raw ".#legacyPackages.$system.skate3recomp-plus.src") \
-PACKAGE_NIX="$dir/package.nix" python3 - <<'PY' || echo "update.sh: could not refresh the SDK version date; left as is" >&2
-import json, os, pathlib, re, sys, urllib.request
+# Refresh the SDK's unstable version from its pinned commit and release tags.
+SRC=$(nix build ".#legacyPackages.$system.skate3recomp-plus.src" --no-link --print-out-paths)
+rev=$(python3 - "$SRC/tools/apply_sdk_patches.py" <<'PY'
+import pathlib, re, sys
 
-source = pathlib.Path(os.environ["SRC"])
-helper = source / "tools/apply_sdk_patches.py"
-if not helper.is_file():
-    print("update.sh: release source has no SDK revision helper; retaining the pinned SDK revision/date")
-    raise SystemExit(0)
-
-script = helper.read_text()
-match = re.search(r"SDK_REVISION = '([0-9a-f]+)'", script)
+match = re.search(r"^SDK_REVISION = '([0-9a-f]{40})'$", pathlib.Path(sys.argv[1]).read_text(), re.M)
 if match is None:
     raise SystemExit("update.sh: SDK revision helper has no SDK_REVISION")
-rev = match.group(1)
-url = f"https://api.github.com/repos/mchughalex/rexglue-skate3/commits/{rev}"
-with urllib.request.urlopen(url, timeout=60) as response:
-    date = json.load(response)["commit"]["committer"]["date"][:10]
+print(match.group(1))
+PY
+)
 
-path = pathlib.Path(os.environ["PACKAGE_NIX"])
+scratch=$(mktemp -d)
+trap 'rm -r -- "$scratch"' EXIT
+git clone --bare --filter=tree:0 --quiet https://github.com/mchughalex/rexglue-skate3.git "$scratch/sdk"
+date=$(git -C "$scratch/sdk" show -s --format=%cs "$rev")
+tag=$(git -C "$scratch/sdk" for-each-ref --merged "$rev" --sort=-version:refname \
+    --count=1 --format='%(refname:short)' 'refs/tags/v[0-9]*')
+sdk_version="${tag#v}"
+sdk_version="${sdk_version:-0}-unstable-$date"
+
+python3 - "$dir/package.nix" "$sdk_version" <<'PY'
+import pathlib, re, sys
+
+path = pathlib.Path(sys.argv[1])
 text = path.read_text()
 match = re.search(r"sdk =\s+if sdkRevision.*?rexglue-sdk\.override \{.*?\n      \};", text, re.S)
 if match is None:
     raise SystemExit("update.sh: cannot find rexglue-sdk override")
-block = re.sub(r'version = "0-unstable-[0-9-]+";', f'version = "0-unstable-{date}";', match.group())
+block = re.sub(r'version = "[^"]+";', f'version = "{sys.argv[2]}";', match.group())
 path.write_text(text[:match.start()] + block + text[match.end():])
-print(f"update.sh: SDK version -> 0-unstable-{date} ({rev})")
 PY
+echo "update.sh: SDK version -> $sdk_version ($rev)"
 nixfmt "$dir/package.nix"
 
-log=$(mktemp)
-trap 'rm -f "$log"' EXIT
+log="$scratch/sdk-build.log"
 
-if nix build "$sdk" --no-link -L >"$log" 2>&1; then
-    echo "update.sh: the SDK pin still matches"
-    exit 0
+# Use a fake hash to make Nix fetch the SDK for this release even when the
+# old fixed-output store path is still valid.
+if nix build --impure --no-link -L --expr '
+  let
+    flake = builtins.getFlake (toString ./.);
+    sdk = flake.legacyPackages.${builtins.currentSystem}.skate3recomp-plus.sdk;
+  in
+  sdk.override { outputHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="; }
+' >"$log" 2>&1; then
+    echo "update.sh: expected the SDK hash probe to fail with a hash mismatch" >&2
+    exit 1
 fi
 
-got=$(grep -oE 'got: +sha256-[A-Za-z0-9+/=]+' "$log" | tail -1 | awk '{print $2}')
+got=$(awk '$1 == "got:" && $2 ~ /^sha256-[A-Za-z0-9+\/=]+$/ { hash = $2 } END { print hash }' "$log")
 if [ -z "$got" ]; then
     echo "update.sh: the SDK build failed for a reason other than its hash:" >&2
     tail -20 "$log" >&2
@@ -93,4 +105,5 @@ block = re.sub(r'outputHash = "[^"]*";', f'outputHash = "{hash_value}";', match.
 path.write_text(text[:match.start()] + block + text[match.end():])
 PY
 nixfmt "$dir/package.nix"
+nix build "$sdk" --no-link
 echo "update.sh: SDK hash -> $got"
