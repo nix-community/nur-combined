@@ -20,5 +20,8 @@ jobs:
           # "opening file /nix/store/...-source: No such file or directory".
           # Upstream: https://github.com/Mic92/nix-update/issues/687
           install_url: https://releases.nixos.org/nix/nix-2.34.9/install
+          # nix-update builds its helper with `import <nixpkgs>`, which needs a
+          # NIX_PATH entry even for flake-based packages.
+          nix_path: nixpkgs=channel:nixpkgs-unstable
       - name: Update flake packages
         uses: gepbird/nix-update-action@v3
