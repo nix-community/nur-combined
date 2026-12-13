@@ -1,5 +1,5 @@
 #!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
-#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.deadnix ps.mdformat ps.nixfmt ps.prettier ps.ruff ps.rustfmt ps.shfmt-sane ps.statix ps.stylua ps.treefmt ps.treefmt-nix-shell ]'
+#!nix-shell -i bash ../. -A static-nix-shell.mkBash --arg packages 'ps: [ ps.bash ps.deadnix ps.mbake ps.mdformat ps.nixfmt ps.prettier ps.ruff ps.rustfmt ps.shfmt-sane ps.statix ps.stylua ps.tombi ps.treefmt ps.treefmt-nix-shell ]'
 
 # docs:
 # statix: <https://github.com/molybdenumsoftware/statix>
@@ -8,24 +8,32 @@
 # - [ ] investigate .editorconfig
 # - [x] enable on full tree
 # - [ ] apply treefmt to ALL tracked files, not just nix files
+#   relevant file types: `find -type f | rg --only-matching '\.[^/.]+$' | sort | uniq`
 #   - [ ] c, h
 #   - [ ] dtso
 #   - [x] js
 #   - [x] json
 #   - [ ] ha (hare)
+#   - [ ] html
+#   - [ ] ini
 #   - [x] lua
-#   - [ ] Makefile
+#   - [x] Makefile
 #   - [x] md
 #   - [x] nix
 #   - [x] py
 #   - [x] rs
 #   - [x] sh
-#   - [ ] toml
+#   - [x] toml
+#   - [x] ts
+#   - [ ] vim
+#   - [x] yaml
+#   - [ ] zsh
 # - [ ] ensure i have no shebang-based scripts which aren't linted
-#   - [ ] #!/bin/sh
-#   - [ ] #!/usr/bin/env bash
+#   - [x] #!/bin/sh
+#   - [x] #!/usr/bin/env bash
 #   - [ ] #!/usr/bin/env python
-#   - [ ] #!/usr/bin/env sh
+#     - [ ] pkgs/by-name/sane-weather/sane-weather
+#   - [x] #!/usr/bin/env sh
 
 usage() {
   echo "lint: flag style errors across the repo"

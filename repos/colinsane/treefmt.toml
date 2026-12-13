@@ -1,3 +1,8 @@
+[formatter.mbake]
+command = "mbake"
+includes = ["Makefile", "*/Makefile", "*.mk"]
+options = ["format"]
+
 [formatter.mdformat]
 command = "mdformat"
 options = ["--wrap", "keep"]
@@ -15,7 +20,7 @@ excludes = ["*.*"]
 [formatter.prettier]
 command = "prettier"
 options = ["--write"]
-includes = ["*.js", "*.json"]
+includes = ["*.js", "*.json", "*.ts", "*.yaml"]
 excludes = [
   # exclude generated code (until i can fix their generators?)
   "pkgs/by-name/nanogpt-data/models.json",
@@ -40,3 +45,8 @@ includes = ["*.sh"]
 # stylua takes its config from stylua.toml, .editorconfig, or CLI (`options`)
 command = "stylua"
 includes = ["*.lua"]
+
+[formatter.tombi]
+command = "tombi"
+includes = ["*.toml"]
+options = ["format", "--offline"]

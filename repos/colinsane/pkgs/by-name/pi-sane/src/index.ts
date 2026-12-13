@@ -29,10 +29,12 @@ export default function (pi: ExtensionAPI) {
 
       const branch = ctx.sessionManager.getBranch();
       const userIndexes = branch.flatMap((entry, index) =>
-        entry.type === "message" && entry.message.role === "user" ? [index] : [],
+        entry.type === "message" && entry.message.role === "user"
+          ? [index]
+          : [],
       );
       if (userIndexes.length === 0) {
-        return
+        return;
       } else if (userIndexes.length === 1) {
         // The first turn is the only turn, so rewinding it produces an empty
         // context. Use reset's root entry without creating a new session.
@@ -46,9 +48,11 @@ export default function (pi: ExtensionAPI) {
 
         // Keep the preceding turn by navigating to its assistant response.
         const assistantIndex = branch.findIndex(
-          (entry, index) => index > previousUserIndex &&
+          (entry, index) =>
+            index > previousUserIndex &&
             index < latestUserIndex &&
-            entry.type === "message" && entry.message.role === "assistant",
+            entry.type === "message" &&
+            entry.message.role === "assistant",
         );
         if (assistantIndex === -1) {
           await ctx.navigateTree(branch[previousUserIndex].id);
