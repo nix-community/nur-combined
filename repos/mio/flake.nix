@@ -22,7 +22,7 @@
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
   };
-  inputs.kytyps5-nixpkgs = {
+  inputs.nixpkgs-darwin-amd64 = {
     url = "https://nixos.org/channels/nixpkgs-26.05-darwin/nixexprs.tar.zst";
   };
   inputs.wawona = {
@@ -35,7 +35,7 @@
       nova-nix-src,
       zen-browser-flake,
       claude-desktop-src,
-      kytyps5-nixpkgs,
+      nixpkgs-darwin-amd64,
       wawona,
     }:
     let
@@ -50,6 +50,7 @@
             "python-2.7.18"
           ];
         };
+      inherit (nixpkgs) lib;
     in
     rec {
       # Built by nova-nix on Windows from the repository root:
@@ -71,7 +72,7 @@
         // {
           # nixpkgs 26.11 dropped x86_64-darwin, but RyGT's guest ABI is x86-64.
           x86_64-darwin = import ./default.nix {
-            pkgs = import kytyps5-nixpkgs.outPath {
+            pkgs = import nixpkgs-darwin-amd64.outPath {
               system = "x86_64-darwin";
               config.allowUnfree = true;
               config.android_sdk.accept_license = true;
@@ -83,7 +84,15 @@
         };
       packages = forAllSystems (
         system:
-        builtins.mapAttrs (_: v: if nixpkgs.lib.isDerivation v then v else null) legacyPackages.${system}
+        builtins.mapAttrs (
+          _: v:
+          if
+            lib.isDerivation v || (lib.isAttrs v && lib.lists.all lib.isDerivation (builtins.attrValues v))
+          then
+            v
+          else
+            null
+        ) legacyPackages.${system}
       );
       nixosModules = import ./modules;
       homeModules = import ./home-modules;

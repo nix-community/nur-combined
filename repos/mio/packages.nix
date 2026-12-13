@@ -7,7 +7,7 @@
   },
   on-nur-search ? true,
   inputs ? { },
-  torrentMode ? false,
+  fetchMode ? false,
 }:
 with (import ./private.nix { inherit pkgs; });
 let
@@ -71,7 +71,7 @@ let
           recurseForDerivations = false;
         };
     }
-    // lib.optionalAttrs torrentMode {
+    // lib.optionalAttrs fetchMode {
       requireFileT =
         args:
         pkgs.fetchtorrent (

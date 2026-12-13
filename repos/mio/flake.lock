@@ -547,19 +547,6 @@
         "type": "github"
       }
     },
-    "kytyps5-nixpkgs": {
-      "locked": {
-        "lastModified": 1797021115,
-        "narHash": "sha256-D3/LJ73sQxXahOqAbGyiVjtw3d0RwxDHkcPKeZPtZPg=",
-        "rev": "7e1c7e7af07d7fbf59ad6068ae4c96f4eb85a2c4",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixpkgs/26.05-darwin/nixpkgs-darwin-26.05pre1020195.7e1c7e7af07d/nixexprs.tar.zst"
-      },
-      "original": {
-        "type": "tarball",
-        "url": "https://nixos.org/channels/nixpkgs-26.05-darwin/nixexprs.tar.zst"
-      }
-    },
     "microvm": {
       "inputs": {
         "nixpkgs": [
@@ -650,6 +637,19 @@
         "url": "https://nixos.org/channels/nixpkgs-unstable/nixexprs.tar.zst"
       }
     },
+    "nixpkgs-darwin-amd64": {
+      "locked": {
+        "lastModified": 1797103477,
+        "narHash": "sha256-1FIW4yI1LLiZcK24L8fZUSyV4r8q7aobCX4CBn6yWtk=",
+        "rev": "9338f65de96e9bbec48f5ca71bdffd197cc3becc",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixpkgs/26.05-darwin/nixpkgs-darwin-26.05pre1020229.9338f65de96e/nixexprs.tar.zst"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://nixos.org/channels/nixpkgs-26.05-darwin/nixexprs.tar.zst"
+      }
+    },
     "nixpkgs_2": {
       "locked": {
         "lastModified": 1765186076,
@@ -685,11 +685,11 @@
     "nova-nix-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797129901,
-        "narHash": "sha256-LCJlPJzONDu5kDWzLgT0fmYx64Lnv7rxcHb2FrNxu1g=",
+        "lastModified": 1797139168,
+        "narHash": "sha256-FB2vMiFH+GmN6QZtBH1zqW23JlZfTE6yqWAAn7OE3HE=",
         "owner": "Novavero-AI",
         "repo": "nova-nix",
-        "rev": "4bd02222d446be68f394572ac325072b35030a6d",
+        "rev": "e99ca1c9b80fdd390f51f865b737ebc6d62eb9c5",
         "type": "github"
       },
       "original": {
@@ -755,8 +755,8 @@
     "root": {
       "inputs": {
         "claude-desktop-src": "claude-desktop-src",
-        "kytyps5-nixpkgs": "kytyps5-nixpkgs",
         "nixpkgs": "nixpkgs",
+        "nixpkgs-darwin-amd64": "nixpkgs-darwin-amd64",
         "nova-nix-src": "nova-nix-src",
         "wawona": "wawona",
         "zen-browser-flake": "zen-browser-flake"
@@ -1251,11 +1251,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797052918,
-        "narHash": "sha256-SK2fx2oCU06hOWdTg7Ca9B/gmzIpXP3abBf7lgC4v+c=",
+        "lastModified": 1797154187,
+        "narHash": "sha256-BVqW90mJ2M/7y20ESBygzsmrlbCDmlXAe2D9tbREAAI=",
         "owner": "0xc000022070",
         "repo": "zen-browser-flake",
-        "rev": "fa23d4aa76b2badbc2b241078415016888a576af",
+        "rev": "93f08282261c237741f0e05127123e88e8c09443",
         "type": "github"
       },
       "original": {

@@ -35,10 +35,10 @@ else
     }
     // packages
     // rec {
-      fetch = import ./packages.nix {
+      __fetch = import ./packages.nix {
         inherit pkgs inputs;
         on-nur-search = false;
-        torrentMode = true;
+        fetchMode = true;
       };
       aria2_patched = packages.aria2_patched;
       aria2-wrapped = pkgs.callPackage ./by-name/ar/aria2-wrapped/package.nix {
