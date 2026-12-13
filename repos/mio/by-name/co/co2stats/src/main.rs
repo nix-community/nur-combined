@@ -151,7 +151,6 @@ impl ReadingStore {
         rows.flatten().collect()
     }
 
-    fn close(&self) {}
 }
 
 fn now_secs() -> f64 {
@@ -237,7 +236,6 @@ struct CharttyView {
     debug_visible: bool,
     // commands
     commands_visible: bool,
-    selected_command: usize,
     // dialout
     dialout_warning: bool,
     dialout_message: Option<String>,
@@ -284,7 +282,6 @@ impl CharttyView {
             debug_lines: vec![],
             debug_visible: false,
             commands_visible: false,
-            selected_command: 0,
             dialout_warning: false,
             dialout_message: None,
             export_status: None,
@@ -344,22 +341,7 @@ impl CharttyView {
                 return;
             }
         }
-        // terminal fallback
         let cmd = format!("sudo usermod -a -G dialout {}", username);
-        for term in ["xterm", "gnome-terminal", "konsole"] {
-            if !which(term) {
-                continue;
-            }
-            let args: Vec<&str> = if term == "xterm" {
-                vec!["-e", &cmd]
-            } else if term == "gnome-terminal" {
-                vec!["--", "sh", "-c", &cmd]
-            } else {
-                vec!["-e", "sh", "-c", &cmd]
-            };
-            // simpler: just report command
-            break;
-        }
         self.dialout_message = Some(format!(
             "Run in terminal then reboot: {}",
             cmd
@@ -760,8 +742,17 @@ impl CharttyView {
             .collect();
         let timestamp = time_format_now();
         let filename = format!("co2stats_export_{}.csv", timestamp);
-        let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-        let path = std::path::PathBuf::from(home).join(&filename);
+        let path = match rfd::FileDialog::new()
+            .set_file_name(&filename)
+            .add_filter("CSV files", &["csv"])
+            .save_file()
+        {
+            Some(p) => p,
+            None => {
+                self.export_status = Some("Export cancelled.".to_string());
+                return;
+            }
+        };
         let mut out = String::new();
         // header row
         out.push_str("local_time");
@@ -789,36 +780,6 @@ impl CharttyView {
         }
     }
 
-    fn format_value(v: f64) -> String {
-        if v.abs() >= 100.0 {
-            format!("{}", v.round() as i64)
-        } else if v.abs() >= 10.0 {
-            let s = format!("{:.1}", v);
-            s.trim_end_matches('0').trim_end_matches('.').to_string()
-        } else {
-            let s = format!("{:.2}", v);
-            s.trim_end_matches('0').trim_end_matches('.').to_string()
-        }
-    }
-
-    fn format_relative_time(seconds_ago: i64, force_hours: bool) -> String {
-        if seconds_ago <= 0 {
-            return "now".to_string();
-        }
-        if force_hours {
-            return format!("-{}h", (seconds_ago as f64 / 3600.0).round() as i64);
-        }
-        if seconds_ago < 60 {
-            return format!("-{}s", seconds_ago);
-        }
-        if seconds_ago < 3600 {
-            return format!("-{}m", (seconds_ago as f64 / 60.0).round() as i64);
-        }
-        if seconds_ago < 86400 {
-            return format!("-{}h", (seconds_ago as f64 / 3600.0).round() as i64);
-        }
-        format!("-{}d", (seconds_ago as f64 / 86400.0).round() as i64)
-    }
 }
 
 fn timestamp_now() -> String {
@@ -1348,7 +1309,6 @@ impl Render for CharttyView {
             self.input_state = Some(cx.new(|cx| InputState::new(window, cx)));
         }
         // bottom bar
-        let entity_input = entity.clone();
         let mut bottom = div()
             .flex()
             .items_center()
