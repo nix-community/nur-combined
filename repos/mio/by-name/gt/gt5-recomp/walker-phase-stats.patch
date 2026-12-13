@@ -1,0 +1,81 @@
+--- a/libs/video/cellGcmSys.c
++++ b/libs/video/cellGcmSys.c
+@@ -2767,6 +2767,22 @@
+                     (unsigned)s_flip_status, last && now > last ? (double)(now - last) / 1e9 : -1.0);
+ }
+ 
++/* GCM_PHASE_STATS=1: how much of the walk's time each engine takes. The walk is
++ * most of a frame in a full race and the word counts alone do not say whether it
++ * is the draw engine, the state mirror or the 2D pixel writes, so the drain line
++ * grows one line that does. Off unless set: one predicted branch per word. */
++static unsigned long long s_ph_ns[3];
++static inline unsigned long long gcm_ph_start(void)
++{
++    static int on = -1;
++    if (on < 0) on = getenv("GCM_PHASE_STATS") ? 1 : 0;
++    return on ? (unsigned long long)ps3_ft_now() : 0;
++}
++static inline void gcm_ph_add(int bucket, unsigned long long t0)
++{
++    if (t0) s_ph_ns[bucket] += (unsigned long long)ps3_ft_now() - t0;
++}
++
+ void cellGcm_rsx_process_fifo(void)
+ {
+     wprof_note_walker();
+@@ -2798,6 +2814,11 @@
+               fprintf(stderr, "[drain] per second: passes %.0f (parked %.0f, get==put %.0f), walking %.0f ms, waiting %.0f ms, method words %.0f\n",
+                       s_ds_pass / sec, s_ds_park / sec, s_ds_dry / sec, s_ds_pass_us / 1000.0 / sec, s_ds_wait_us / 1000.0 / sec,
+                       (double)s_fifo_words / sec);
++              if (s_ph_ns[0] || s_ph_ns[1] || s_ph_ns[2]) {
++                  fprintf(stderr, "[ph] of the walk per second: draw engine %.0f ms, 3d state %.0f ms, 2d %.0f ms\n",
++                          s_ph_ns[0] / 1e6 / sec, s_ph_ns[1] / 1e6 / sec, s_ph_ns[2] / 1e6 / sec);
++                  memset(s_ph_ns, 0, sizeof s_ph_ns);
++              }
+               s_ds_pass = s_ds_park = s_ds_dry = s_ds_wait_us = s_ds_pass_us = 0;
+               s_fifo_words = 0;
+               s_ds_t0 = t1;
+@@ -3447,8 +3468,10 @@
+                      * decode (an offset lookup, the diagnostic checks below) for
+                      * every word, and the walk was the frame. GCM_ENGINE_RUNS=0
+                      * sends it down the word-by-word path again. */
+-                    if (!gcm_engine_runs_off())
+-                        rsx_draw_engine_method_run((subch << 13) | method, vm_base + dea, count, type == 0);
++                    { const unsigned long long ph = gcm_ph_start();
++                      if (!gcm_engine_runs_off())
++                          rsx_draw_engine_method_run((subch << 13) | method, vm_base + dea, count, type == 0);
++                      gcm_ph_add(0, ph); }
+                     if (legacy_state_live) {
+                         if (!(type == 0 && rsx_process_vp_run(&s_state, method, vm_base + dea, count)))
+                             for (u32 i = 0; i < count; i++)
+@@ -3590,7 +3613,9 @@
+                  * same reason the live engine does, and masks them itself. */
+                 if (wdiag) { static int eng = -1;
+                   if (eng < 0) eng = rsx_draw_engine_enabled();
+-                  if (eng) rsx_draw_engine_method((subch << 13) | m, vm_read32(dea)); }
++                  if (eng) { const unsigned long long ph = gcm_ph_start();
++                             rsx_draw_engine_method((subch << 13) | m, vm_read32(dea));
++                             gcm_ph_add(0, ph); } }
+ 
+                 /* RSX_LIVE_FEED_DBG=1: what the FIFO actually carries. Counted
+                  * for any run, live engine or not, so the method stream and the
+@@ -3620,11 +3645,18 @@
+                         fprintf(stderr, "[fliproute] method 0x%04X data=0x%08X count=%u%c", mfull, vm_read32(dea), count, 10); }
+                     cellGcmSetFlipCommand(vm_read32(dea) & 7u);
+                 } else if (subch == 1 && !s1_2d && gcm_subch1_is_m2mf(m, vm_read32(dea), method, count, type)) {
++                    const unsigned long long ph = gcm_ph_start();
+                     nv0039_method(m, vm_read32(dea));
++                    gcm_ph_add(2, ph);
+                 } else if (subch == 0 || (subch == 1 && !s1_2d)) {
++                    const unsigned long long ph = gcm_ph_start();
+                     gcm_3d_method(&s_state, m, vm_read32(dea), legacy_state_live);
+-                } else
++                    gcm_ph_add(1, ph);
++                } else {
++                    const unsigned long long ph = gcm_ph_start();
+                     gcm_2d_method(subch, m, vm_read32(dea));
++                    gcm_ph_add(2, ph);
++                }
+                 }
+             }
+             s_fifo_getoff += 4 + count * 4;
