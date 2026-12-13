@@ -1,0 +1,26 @@
+[all_follow]
+nixpkgs = "nixpkgs"
+
+[inputs.flake-compat]
+url = "github:edolstra/flake-compat"
+type = "fetch"
+group = "dev"
+
+[inputs.flake-parts]
+url = "github:hercules-ci/flake-parts"
+group = "core"
+
+[inputs.flake-parts.follows]
+nixpkgs-lib = "nixpkgs"
+
+[inputs.import-tree]
+url = "github:denful/import-tree"
+group = "core"
+
+[inputs.nixpkgs]
+url = "github:NixOS/nixpkgs/nixpkgs-unstable"
+group = "core"
+
+[inputs.treefmt-nix]
+url = "github:numtide/treefmt-nix"
+group = "dev"

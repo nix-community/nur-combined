@@ -37,7 +37,7 @@ in
     '';
 
     # The font and its version come from nixpkgs' ioskeley-mono, which moves
-    # with flake.lock rather than through this package.
+    # with the tack pins rather than through this package.
     passthru.updateScript = null;
 
     meta = with lib; {

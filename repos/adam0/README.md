@@ -79,7 +79,7 @@ become fulltime job.
   nixpkgs channels.
 - `update-packages.yml` runs `python3 -m updater` and opens a signed pull
   request when package versions move.
-- `update-flake-lock.yml` refreshes `flake.lock` weekly.
+- `update-pins.yml` refreshes `.tack/pins.lock.json` weekly with tack.
 - `treefmt-nix` keeps formatting consistent with the rest of my Nix repos.
 
 ## Layout

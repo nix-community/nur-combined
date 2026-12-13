@@ -1,5 +1,5 @@
 # yamllint disable rule:document-start
-name: update-flake-lock
+name: update-pins
 'on':
   workflow_dispatch:
   schedule:
@@ -8,7 +8,7 @@ permissions:
   contents: write
   pull-requests: write
 jobs:
-  lockfile:
+  update-pins:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -17,9 +17,13 @@ jobs:
         uses: cachix/install-nix-action@v32
         with:
           nix_path: nixpkgs=channel:nixos-unstable
-      - name: Update flake.lock
-        uses: DeterminateSystems/update-flake-lock@v29
+      - name: Update tack pins
+        run: nix run nixpkgs#tack -- update
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v7
         with:
-          sign-commits: true
-          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-          gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          commit-message: Update tack pins
+          title: Update tack pins
+          body: Update dependencies in .tack/pins.lock.json.
+          branch: automated/update-tack-pins
+          delete-branch: true

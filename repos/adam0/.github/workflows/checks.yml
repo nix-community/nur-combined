@@ -27,8 +27,10 @@ jobs:
       - name: Restore and save Nix store
         uses: nix-community/cache-nix-action@v7
         with:
+          # yamllint disable rule:line-length
           primary-key: >-
-            nix-${{ runner.os }}-${{ hashFiles('**/*.nix', '**/flake.lock') }}
+            nix-${{ runner.os }}-${{ hashFiles('**/*.nix', '.tack/pins.lock.json') }}
+          # yamllint enable rule:line-length
           restore-prefixes-first-match: |
             nix-${{ runner.os }}-
           gc-max-store-size-linux: 2G
