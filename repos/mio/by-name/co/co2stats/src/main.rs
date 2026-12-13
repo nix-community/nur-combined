@@ -7,7 +7,7 @@ use gpui::prelude::*;
 use gpui::*;
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::scroll::ScrollableElement;
-use gpui_component::{ActiveTheme, Root};
+use gpui_component::Root;
 use gpui_platform::application;
 use chrono::Local;
 use rusqlite::{Connection, params};
@@ -246,7 +246,7 @@ struct CharttyView {
 }
 
 impl CharttyView {
-    fn new(cx: &mut Context<Self>) -> Self {
+    fn new(_cx: &mut Context<Self>) -> Self {
         let app_dir = std::env::var("HOME")
             .map(|h| std::path::PathBuf::from(h).join(".local/share/co2stats"))
             .unwrap_or_else(|_| std::path::PathBuf::from("."));
@@ -1140,7 +1140,6 @@ impl Render for CharttyView {
                             let y = (h - pad_b - (((last.value - min_v) / vr) * ph as f64) as f32)
                                 .clamp(pad_t, h - pad_b);
                             // oval approximated as small quad? Use path circle
-                            let mut pb = PathBuilder::stroke(px(2.0));
                             // draw a small cross-ish marker via rect quad
                             window.paint_quad(PaintQuad {
                                 bounds: Bounds {
@@ -1166,7 +1165,6 @@ impl Render for CharttyView {
 
         // commands window (overlay)
         if self.commands_visible {
-            let entity_c = entity.clone();
             root = root.child(
                 div()
                     .absolute()
@@ -1207,7 +1205,7 @@ impl Render for CharttyView {
                     )
                     .child({
                         let mut list = div().flex().flex_col().gap_1().overflow_y_scrollbar();
-                        for (idx, (cmd, desc)) in CARD_COMMANDS.iter().enumerate() {
+                        for (_idx, (cmd, desc)) in CARD_COMMANDS.iter().enumerate() {
                             let cmd_s = cmd.to_string();
                             let desc_s = desc.to_string();
                             let e = entity.clone();
@@ -1258,7 +1256,6 @@ impl Render for CharttyView {
 
         // debug window (overlay)
         if self.debug_visible {
-            let entity_d = entity.clone();
             let mut dbg = div()
                 .absolute()
                 .bottom(px(80.0))
@@ -1327,7 +1324,7 @@ impl Render for CharttyView {
                 .border_1()
                 .border_color(rgb(0x808080))
                 .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |ev, w, cx| {
+                .on_mouse_down(MouseButton::Left, move |_ev, w, cx| {
                     entity_send.update(cx, |this, cx| this.handle_input_submit(w, cx));
                 })
                 .child("Send"),
