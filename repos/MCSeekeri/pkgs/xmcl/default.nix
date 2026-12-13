@@ -4,6 +4,7 @@
   callPackage,
   fetchFromGitHub,
   fetchPnpmDeps,
+  fetchurl,
   pnpmConfigHook,
   nodejs_22,
   pnpm_12,
@@ -33,15 +34,42 @@ let
     srcArgs // { hash = "sha256-3FLQoKZlZatn3sdn2leSRYbZOUSQH1fUHZCf+p+mr6Q="; }
   );
 
+  sandboxVersion = "v0.2.0";
+  sandboxAsset =
+    if stdenv.hostPlatform.isDarwin then
+      if stdenv.hostPlatform.isAarch64 then
+        {
+          name = "index.darwin-arm64.node";
+          hash = "sha256-7OIGN3z7+R1hIdtcuZZEs4MCsc5Vsyi0O/bO51/B/KI=";
+        }
+      else
+        {
+          name = "index.darwin-x64.node";
+          hash = "sha256-e8ZxucnUsiu4Q/4AHxLmw4NK62lp5rkv3o/SYaHrS6E=";
+        }
+    else if stdenv.hostPlatform.isAarch64 then
+      {
+        name = "index.linux-arm64-gnu.node";
+        hash = "sha256-8QLeZEhFcQDMcoNUmxi2C5I1v6vLXWqV+GN/2VxrUvQ=";
+      }
+    else
+      {
+        name = "index.linux-x64-gnu.node";
+        hash = "sha256-+bnneTXh6thFWzTSJaJ/sM/8f/uX7pDv2mi2pk9az6c=";
+      };
+
+  sandboxBinary = fetchurl {
+    url = "https://github.com/Voxelum/xmcl-sandbox-napi/releases/download/${sandboxVersion}/${sandboxAsset.name}";
+    inherit (sandboxAsset) hash;
+  };
+
+  sandboxCacheKey = "${sandboxVersion}-${stdenv.hostPlatform.node.platform}-${stdenv.hostPlatform.node.arch}";
+
   pnpmDeps = fetchPnpmDeps {
     inherit pname version src;
     pnpm = pnpm_12;
     fetcherVersion = 4;
-    hash =
-      if stdenv.hostPlatform.isDarwin then
-        "sha256-rn2rR6SQd0HUf+ElVl1UbQR9OBGdw405gg1dseGMZFU="
-      else
-        "sha256-Y0Cx+PiX3At8cOab5sYQfo2k2m9YrpnSGKfr8M9yTuw=";
+    hash = "sha256-Y0Cx+PiX3At8cOab5sYQfo2k2m9YrpnSGKfr8M9yTuw=";
   };
 
   patches = [
@@ -96,6 +124,10 @@ let
       export PATH="$PWD/node_modules/.bin:$PATH"
 
       printf 'CURSEFORGE_API_KEY=\n' > xmcl-electron-app/.env
+
+      sandbox_cache="xmcl-electron-app/node_modules/.cache/sandbox-napi/${sandboxCacheKey}"
+      mkdir -p "$sandbox_cache"
+      cp ${sandboxBinary} "$sandbox_cache/sandbox.node"
 
       pnpm build:renderer
 
