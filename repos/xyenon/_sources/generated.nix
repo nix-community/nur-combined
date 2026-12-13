@@ -163,14 +163,14 @@
   };
   yazi-rs-plugins = {
     pname = "yazi-rs-plugins";
-    version = "bebf71320366393150774da8d497b34471599870";
+    version = "a2dbdf04ea1468f5439b038277ff225b79870911";
     src = fetchFromGitHub {
       owner = "yazi-rs";
       repo = "plugins";
-      rev = "bebf71320366393150774da8d497b34471599870";
+      rev = "a2dbdf04ea1468f5439b038277ff225b79870911";
       fetchSubmodules = false;
-      sha256 = "sha256-kbK+i5d97iKc3IavyLqWlTaO4ZiaVBZpmPBqgx0Q+Qk=";
+      sha256 = "sha256-x3WEmktEOMEJWgHyxYqpVmBrDQfX1VAC1IzkAGqXJaY=";
     };
-    date = "2026-12-07";
+    date = "2026-12-13";
   };
 }
