@@ -1,11 +1,11 @@
 {
-  fetchtorrent-high-peer-limit,
+  requireFileT,
   fetchurlAria2,
   runCommand,
   coreutils,
 }:
 let
-  data = fetchtorrent-high-peer-limit {
+  data = requireFileT {
     url = "magnet:?xt=urn:btih:IZOWUDVMHAPGRSTXCFPUJ4M7BSLIXFMQ";
     hash = "sha256-fgW40p8I8t19G6Sr9MWPVp/Sf8TKUdKhwq8oJ6rM8aM=";
   };

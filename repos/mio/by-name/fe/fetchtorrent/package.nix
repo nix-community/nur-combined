@@ -1,11 +1,11 @@
-{ fetchtorrent }:
+{ fetchtorrentImpl }:
 {
   backend ? "transmission",
   config ? { },
   ...
 }@args:
 assert backend == "transmission";
-fetchtorrent (
+fetchtorrentImpl (
   args
   // {
     inherit backend;
