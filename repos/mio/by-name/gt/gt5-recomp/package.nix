@@ -20,8 +20,11 @@
   vulkan-loader,
   runCommand,
   writeShellApplication,
-  gt5,
-  gameFiles ? gt5,
+  fetchtorrent-high-peer-limit,
+  gameFiles ? fetchtorrent-high-peer-limit {
+    url = "magnet:?xt=urn:btih:C6D9874C17E29668C83DFF6D89D121844DC3F2BB";
+    hash = "sha256-+FU/mxu2ii10bnm+RYE2DunNecqPQ2wZbCAxeOFsidk=";
+  },
 }:
 
 let

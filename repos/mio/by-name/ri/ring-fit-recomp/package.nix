@@ -23,8 +23,11 @@
   opus,
   libvpx,
   zstd,
-  ring-fit,
-  gameDump ? ring-fit,
+  fetchtorrent-high-peer-limit,
+  gameDump ? fetchtorrent-high-peer-limit {
+    url = "magnet:?xt=urn:btih:8F4840CCB0784688B02DF6F9D8ACDBA88D03F96B";
+    hash = "sha256-/Ehjo4NxWacdQ5D0A8Qwmqyo9c0WA8/Z/SnIZu5MJQU=";
+  },
   baseNsp ? "${gameDump}/Ring Fit Adventure [01002FF008C24000][v0].nsp",
   updateNsp ? "${gameDump}/Ring Fit Adventure [01002FF008C24800][v327680].nsp",
   keys ? fetchFromGitHub {
