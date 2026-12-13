@@ -66,18 +66,18 @@
   };
   chatgpt-aarch64 = {
     pname = "chatgpt-aarch64";
-    version = "26.1209.32027";
+    version = "26.1209.41427";
     src = fetchurl {
-      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.32027_arm64.deb";
-      sha256 = "sha256-IwLN6BFPzPVkx0gH7i+57fP3I/6VQB8u6KcXjBeYmBs=";
+      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.41427_arm64.deb";
+      sha256 = "sha256-XslMM752bREAX/e3koqalHwIrMcsR7t//wjHO3nDm5s=";
     };
   };
   chatgpt-x86_64 = {
     pname = "chatgpt-x86_64";
-    version = "26.1209.32027";
+    version = "26.1209.41427";
     src = fetchurl {
-      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.32027_amd64.deb";
-      sha256 = "sha256-g11ucJ+moXHLZvdMSyBMCAUFOdydc5Y/MM2eHLT3U2E=";
+      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.41427_amd64.deb";
+      sha256 = "sha256-9bFkk/bZ5cVVPviJazPfDib4EBFiZgt1mCgL5cn4KVA=";
     };
   };
   classin-aarch64 = {
@@ -180,22 +180,22 @@
   };
   qq-wayland-fix = {
     pname = "qq-wayland-fix";
-    version = "3892a9584ef6b6887a3c871c6df157a9c0d26774";
+    version = "158ba1aa9e2aba2ee7b3de99ec2e472d46d6622d";
     src = fetchFromGitHub {
       owner = "SHORiN-KiWATA";
       repo = "linuxqq-wayland-fix";
-      rev = "3892a9584ef6b6887a3c871c6df157a9c0d26774";
+      rev = "158ba1aa9e2aba2ee7b3de99ec2e472d46d6622d";
       fetchSubmodules = false;
-      sha256 = "sha256-Chp14xHvMGmeCOuD9yjUpciODCm5+OgbYvqgANMDZxo=";
+      sha256 = "sha256-ETQ4/4JP2LAyRpgL42kRsEzYDPzDnNKlLOUI6EvY0Eg=";
     };
-    date = "2026-12-12";
+    date = "2026-12-13";
   };
   qq-wayland-fix-bin-x86_64 = {
     pname = "qq-wayland-fix-bin-x86_64";
-    version = "0.2.33";
+    version = "0.2.34";
     src = fetchurl {
-      url = "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.33/linuxqq-wayland-fix_0.2.33-1.debian12_amd64.deb";
-      sha256 = "sha256-35V8oX8+LU/VGqmasT+AKH36ZoL8WhFqn6JGyP9NSDU=";
+      url = "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.34/linuxqq-wayland-fix_0.2.34-1.debian12_amd64.deb";
+      sha256 = "sha256-qnBSNiwwyPY9L+/7OYP0OpqOQnx5zqi9g6XXL7IvrQc=";
     };
   };
   qq-x86_64 = {
