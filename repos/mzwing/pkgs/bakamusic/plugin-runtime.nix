@@ -10,7 +10,7 @@
       # Upstream pins Rust 1.100, newer than nixpkgs' default.
       buildRustCrate = pkgs.buildRustCrate.override {inherit (pkgs.rustPackages_1_100) rustc cargo;};
     in
-      # crate2nix points local crates at ./plugin-runtime, which exists only in the upstream source
+      # crate2nix points local crates at ./src/rust, which exists only in the upstream source
       crate:
         buildRustCrate (crate
           // {
@@ -18,8 +18,8 @@
             features = lib.subtractLists ["aws-lc-rs" "aws_lc_rs" "__rustls-aws-lc-rs"] (crate.features or []);
           }
           // lib.optionalAttrs (crate ? src.origSrc) {
-            src = source.src + "/plugin-runtime";
-            workspace_member = lib.path.removePrefix ./plugin-runtime crate.src.origSrc;
+            src = source.src + "/src/rust";
+            workspace_member = lib.path.removePrefix ./src/rust crate.src.origSrc;
           });
   };
 in

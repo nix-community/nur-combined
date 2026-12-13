@@ -1,4 +1,4 @@
-# Electron app using nixpkgs runtimes, source-built LibreMPEG, koffi, sharp and plugin runtime, plus declared private service modules.
+# Electron app using nixpkgs Electron, source-built koffi, sharp and Rust media/plugin runtime
 {
   lib,
   stdenv,
@@ -6,12 +6,17 @@
   source,
   fetchNpmDeps,
   npmHooks,
+  makeBinaryWrapper,
   makeShellWrapper,
   wrapGAppsHook3,
+  addDriverRunpath,
   nodejs_24,
   electron,
-  electron_44 ? electron,
-  mpv-unwrapped,
+  electron_45 ? electron,
+  gst_all_1,
+  libGL,
+  libva,
+  vulkan-loader,
   vips,
   gsettings-desktop-schemas,
   glib,
@@ -30,17 +35,26 @@
   pname = "bakamusic";
   inherit (source) src version;
 
-  pins = lib.importJSON ./pins.json;
-
-  electronPkg = electron_44;
-
-  # Replace only mpv's codec backend with LibreMPEG.
-  librempeg = callPackage ./librempeg.nix {};
-  libmpv = mpv-unwrapped.override {ffmpeg = librempeg;};
+  electronPkg = electron_45;
 
   koffi = callPackage ./koffi.nix {};
 
   pluginRuntime = callPackage ./plugin-runtime.nix {inherit source;};
+
+  # baka-video dlopens GStreamer, VA-API and wgpu backends inside a sanitized child environment
+  gstPlugins = with gst_all_1; [
+    gstreamer
+    gst-plugins-base
+    gst-plugins-good
+    gst-plugins-bad
+  ];
+  videoRuntimeLibraries = [
+    gst_all_1.gstreamer
+    gst_all_1.gst-plugins-base
+    libGL
+    libva
+    vulkan-loader
+  ];
 
   # Runtime architecture names with non-building evaluation fallbacks.
   electronArch =
@@ -58,25 +72,13 @@
       stdenv.hostPlatform.system
     } or "linux_x64";
 
-  npmDepsHash = "sha256-6VyfcaPSM+y22jhdngZsE7fja8Q7S3B2FTuFE1fSSIM=";
+  npmDepsHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
   npmDeps = fetchNpmDeps {
     inherit pname version src;
     hash = npmDepsHash;
     # Cache registry metadata needed by npm overrides.
     fetcherVersion = 2;
   };
-
-  # Runtime metadata expected by the upstream local-build installer.
-  runtimeJson = writeText "runtime.json" (builtins.toJSON {
-    schemaVersion = 1;
-    name = "mpv-libre-runtime";
-    inherit (pins.mpvRuntime) version engine mediaBackend decoders;
-    license = "AGPL-3.0-or-later";
-    platform = "linux-${electronArch}";
-    source = "local-build";
-    sourceCommits.librempeg = pins.mpvRuntime.librempeg.commit;
-    nixpkgs.mpv = libmpv.version;
-  });
 
   desktopFile = writeText "bakamusic.desktop" ''
     [Desktop Entry]
@@ -95,6 +97,7 @@ in
     inherit pname src version;
 
     nativeBuildInputs = [
+      makeBinaryWrapper
       makeShellWrapper
       wrapGAppsHook3
       nodejs_24
@@ -196,28 +199,11 @@ in
         }
       ' "$koffi_dir/${koffiTriplet}/koffi.node"
 
-      # Seed the upstream runtime layout with nixpkgs mpv and LibreMPEG.
-      runtime_dir=res/.runtime/mpv/linux-${electronArch}
-      mkdir -p "$runtime_dir/lib" "$runtime_dir/licenses/mpv" "$runtime_dir/licenses/librempeg"
-      cp -a ${lib.getLib libmpv}/lib/libmpv.so.2* "$runtime_dir/lib/"
-      cp ${mpv-unwrapped.src}/LICENSE.GPL ${mpv-unwrapped.src}/LICENSE.LGPL "$runtime_dir/licenses/mpv/"
-      cp ${librempeg}/share/licenses/librempeg/* "$runtime_dir/licenses/librempeg/"
-      cp ${runtimeJson} "$runtime_dir/runtime.json"
-
-      # Install checksum-verified service modules whose sources are private.
-      npm run native:install
-
       # Let the upstream script stage and smoke-test the crate2nix-built runtime, with a no-op cargo
       plugin_target=$(mktemp -d)
       mkdir -p "$plugin_target/release"
       ln -s ${pluginRuntime}/bin/baka-plugin-runtime "$plugin_target/release/"
       CARGO=true CARGO_TARGET_DIR=$plugin_target npm run build:plugin-runtime
-
-      # Remove installer inputs for the other architecture.
-      case ${electronArch} in
-        x64) rm -rf res/.service/native/prebuilt/linux-arm64 ;;
-        arm64) rm -rf res/.service/native/prebuilt/linux-x64 ;;
-      esac
     '';
 
     buildPhase = ''
@@ -269,6 +255,15 @@ in
         --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [stdenv.cc.cc.lib]}
     '';
 
+    # Re-inject GPU and GStreamer paths stripped by the Electron host's allowlisted child env
+    postFixup = ''
+      runtime_bin=$out/lib/bakamusic/resources/res/.service/plugin-v2/linux-${electronArch}/baka-plugin-runtime
+      rm "$runtime_bin"
+      makeBinaryWrapper ${pluginRuntime}/bin/baka-plugin-runtime "$runtime_bin" \
+        --prefix LD_LIBRARY_PATH : "${addDriverRunpath.driverLink}/lib:${lib.makeLibraryPath videoRuntimeLibraries}" \
+        --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : "${lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" gstPlugins}"
+    '';
+
     doInstallCheck = true;
     installCheckPhase = ''
       runHook preInstallCheck
@@ -301,31 +296,18 @@ in
         grep -q "Exec=bakamusic" $out/share/applications/bakamusic.desktop
       assert 'the icon is missing' test -f $out/share/icons/hicolor/512x512/apps/bakamusic.png
 
-      # Verify the seeded LibreMPEG-backed runtime.
-      runtime_dir=$resources/res/.runtime/mpv/linux-${electronArch}
-      assert 'libmpv is missing from the seeded runtime' test -e "$runtime_dir/lib/libmpv.so.2"
-      assert 'the seeded runtime does not advertise ac4' grep -q '"ac4"' "$runtime_dir/runtime.json"
-      assert "libmpv is not linked against ${librempeg}" \
-        grep -qF "${librempeg}" <(patchelf --print-rpath "$runtime_dir/lib/libmpv.so.2")
+      # Verify the Rust media/plugin runtime wrapper and retired path exclusions
+      runtime_dir=$resources/res/.service/plugin-v2/linux-${electronArch}
+      assert 'baka-plugin-runtime is missing' test -x "$runtime_dir/baka-plugin-runtime"
+      assert 'plugin runtime metadata is missing' grep -q '"rust-quickjs-v2"' "$runtime_dir/runtime.json"
+      assert 'plugin runtime wrapper misses GStreamer plugins' \
+        grep -aqF 'GST_PLUGIN_SYSTEM_PATH_1_0' "$runtime_dir/baka-plugin-runtime"
+      assert 'retired mpv runtime was packaged' test ! -e "$resources/res/.runtime/mpv"
+      assert 'retired native service directory was packaged' test ! -e "$resources/res/.service/native"
 
-      # Check service module dependencies on executable writable copies.
-      probe_dir=$(mktemp -d)
-      for module in qmc2 ence taglib transcode; do
-        module_path=$resources/res/.service/native/$module.node
-        assert "$module.node is missing" test -f "$module_path"
-
-        install -m755 "$module_path" "$probe_dir/$module.node"
-        if ! LD_LIBRARY_PATH=${lib.makeLibraryPath [stdenv.cc.cc.lib]} \
-          ldd "$probe_dir/$module.node" >"$probe_dir/$module.ldd"; then
-          echo "installCheck: ldd could not inspect $module.node" >&2
-          cat "$probe_dir/$module.ldd" >&2
-          exit 1
-        fi
-        if grep 'not found' "$probe_dir/$module.ldd"; then
-          echo "installCheck: unresolved dependencies in $module.node" >&2
-          exit 1
-        fi
-      done
+      node scripts/package-security-smoke.cjs
+      node scripts/plugin-runtime-smoke.cjs --binary "$runtime_dir/baka-plugin-runtime"
+      node scripts/metadata-runtime-smoke.cjs --binary "$runtime_dir/baka-plugin-runtime"
 
       # Compare koffi dependencies because fixup changes its bytes.
       koffi_node=$(find $resources/app.asar.unpacked -path "*@koromix/koffi-linux-*/linux_*/koffi.node" | head -n 1)
@@ -359,7 +341,10 @@ in
       platforms = [
         "x86_64-linux"
       ];
-      # Upstream vendored native modules with private or platform-specific sources.
-      sourceProvenance = [lib.sourceTypes.binaryNativeCode];
+      # Source tree vendors a Windows-only TaskbarThumbnailManager.node addon
+      sourceProvenance = with lib.sourceTypes; [
+        fromSource
+        binaryNativeCode
+      ];
     };
   }
