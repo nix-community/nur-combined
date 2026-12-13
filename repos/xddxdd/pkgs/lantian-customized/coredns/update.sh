@@ -10,6 +10,7 @@ TABLE=(
     "zhoreeq/coredns-meshname@|zhoreeq/coredns-meshname"
     "zhoreeq/coredns-meship@|zhoreeq/coredns-meship"
     "xddxdd/coredns-dn42@|xddxdd/coredns-dn42"
+    "coredns/records@|coredns/records"
 )
 
 for ROW in "${TABLE[@]}"; do
