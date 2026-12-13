@@ -53,6 +53,7 @@ let
     "linux-xiaomi-pocophone-sane-min"
     # TODO(2026-05-18): mpvScripts.sane_cast takes sane-cast as callarg; that doesn't exist when packages are placed in a `sane` scope!
     "mpvScripts"
+    "pi-coding-agent-latest"  # intentionally uses IFD
     "pkgsBroken" # error: path ... did not exist in the store during evaluation
     "pkgsSpliced" # error: path ... did not exist in the store during evaluation
     "pkgsStaging" # error: path ... did not exist in the store during evaluation
@@ -65,6 +66,7 @@ let
     "nur" # redundant
     "sops-nix"
     "uninsane-dot-org"
+    "xdg-desktop-portal-gtk4"  # intentionally uses IFD
   ];
 in
 # NUR expects the following schema, as per <https://nur.nix-community.org/documentation/#nixos-modules-overlays-and-library-function-support>:
