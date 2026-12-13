@@ -5,7 +5,7 @@
   ...
 }:
 let
-  upstream = builtins.getFlake "github:nagy/emacs-ron-ts-mode/29b0b51b92cf70cf89305892d72d262856e2159f";
+  upstream = builtins.getFlake "github:nagy/emacs-ron-ts-mode/dc42ab49967293a79b1a0878e42483d1ffd92797";
   # The parser travels with the package and the suite: an individual
   # `tree-sitter-*' derivation is invisible to a batch Emacs.
   grammar = pkgs.emacsPackages.treesit-grammars.with-grammars (grammars: [
