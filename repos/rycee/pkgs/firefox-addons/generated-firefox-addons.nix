@@ -1534,10 +1534,10 @@
     };
     "bramble" = buildMozillaXpiAddon {
       pname = "bramble";
-      version = "1.45.0";
+      version = "1.45.1";
       addonId = "firefox@bramble.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5389805/bramble-1.45.0.xpi";
-      sha256 = "d9c61f8dc6d415ef77f6677500671294158b1bd23e1e245e3fd29aa1fe82cc0a";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5392216/bramble-1.45.1.xpi";
+      sha256 = "4f7b5fb2ff024c3635a47a0e310997f3236d2f3bbcfd742d509f1060bbd68b2c";
       meta = with lib;
       {
         homepage = "https://bramble.sh";
@@ -11361,10 +11361,10 @@
     };
     "purpleadblock" = buildMozillaXpiAddon {
       pname = "purpleadblock";
-      version = "2.9.0";
+      version = "2.10.0";
       addonId = "{a7399979-5203-4489-9861-b168187b52e1}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5378431/purpleadblock-2.9.0.xpi";
-      sha256 = "2023ec936c259bddcaebcc26bdd97e28f104b6eb164a92a04144964753db5fc0";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5392632/purpleadblock-2.10.0.xpi";
+      sha256 = "8c713c46ebd4e2907c985ba22209e433080713797c4fa7978c68d8ef297422c6";
       meta = with lib;
       {
         description = "Blocks the ads Twitch puts in live streams by editing the stream playlists inside the Twitch player. No proxy, no data collected.";
@@ -11517,10 +11517,10 @@
     };
     "qui" = buildMozillaXpiAddon {
       pname = "qui";
-      version = "0.6.0";
+      version = "0.7.0";
       addonId = "qui@s0up4200";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5189768/qui-0.6.0.xpi";
-      sha256 = "e9f434565296592e09728f3fa9d158fcb7c47efa347e0922082050ace15680ef";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5392937/qui-0.7.0.xpi";
+      sha256 = "205edcb3639b7dc23f16a62139dc516f20d3230f8237814bae3de8932a7937d6";
       meta = with lib;
       {
         homepage = "https://getqui.com";
@@ -12791,10 +12791,10 @@
     };
     "refined-github" = buildMozillaXpiAddon {
       pname = "refined-github";
-      version = "26.11.6";
+      version = "26.12.12";
       addonId = "{a4c4eda4-fb84-4a84-b4a1-f7c1cbf2a1ad}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5216077/refined_github-26.11.6.xpi";
-      sha256 = "877286e8034e868ba79b325195dbd7ddea9726dcb326568f1c656d057ae83fff";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5392743/refined_github-26.12.12.xpi";
+      sha256 = "3890808f28b1cef2dfe1c0f90434a4bdd0f97b4dd0023fb6b42b2689a4dcd2d5";
       meta = with lib;
       {
         homepage = "https://github.com/refined-github/refined-github";

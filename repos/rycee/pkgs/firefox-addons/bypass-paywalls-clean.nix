@@ -6,10 +6,10 @@
 
 buildFirefoxXpiAddon {
   pname = "bypass-paywalls-clean";
-  version = "4.5.1.0";
+  version = "4.5.1.4";
   addonId = "magnolia@12.34";
-  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.1.0.xpi";
-  sha256 = "990e1a8576258dc743ce5c3313f25e9bf3adc22952df27c25d46de8fd10e0503";
+  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.1.4.xpi";
+  sha256 = "5fd8b5125f7c224af85ca8ffaf5f7e79ca982cdaa74aeae1d24b4d312ff45a65";
   meta = with lib; {
     homepage = "https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean";
     description = "Bypass Paywalls of (custom) news sites";
@@ -29,7 +29,6 @@ buildFirefoxXpiAddon {
       "*://*.abqjournal.com/*"
       "*://*.abril.com.br/*"
       "*://*.actu.fr/*"
-      "*://*.ad.nl/*"
       "*://*.adage.com/*"
       "*://*.adelaidenow.com.au/*"
       "*://*.adn.com/*"
@@ -75,7 +74,6 @@ buildFirefoxXpiAddon {
       "*://*.bangkokpost.com/*"
       "*://*.barandbench.com/*"
       "*://*.bbc.com/*"
-      "*://*.bd.nl/*"
       "*://*.belfasttelegraph.co.uk/*"
       "*://*.bendigoadvertiser.com.au/*"
       "*://*.benzinga.com/*"
@@ -88,13 +86,11 @@ buildFirefoxXpiAddon {
       "*://*.bhaskar.com/*"
       "*://*.bicycling.com/*"
       "*://*.bienpublic.com/*"
-      "*://*.bild.de/*"
       "*://*.billboard.com/*"
       "*://*.bizjournals.com/*"
       "*://*.blick.ch/*"
       "*://*.bloomberg.com/*"
       "*://*.bnd.com/*"
-      "*://*.bndestem.nl/*"
       "*://*.boersen-zeitung.de/*"
       "*://*.bonappetit.com/*"
       "*://*.bordermail.com.au/*"
@@ -204,7 +200,6 @@ buildFirefoxXpiAddon {
       "*://*.denverpost.com/*"
       "*://*.desmoinesregister.com/*"
       "*://*.derstandard.at/*"
-      "*://*.destentor.nl/*"
       "*://*.detroitnews.com/*"
       "*://*.df.cl/*"
       "*://*.dhnet.be/*"
@@ -229,7 +224,6 @@ buildFirefoxXpiAddon {
       "*://*.eastwest.eu/*"
       "*://*.echo-online.de/*"
       "*://*.economictimes.com/*"
-      "*://*.ed.nl/*"
       "*://*.editorialedomani.it/*"
       "*://*.edmontonjournal.com/*"
       "*://*.elcomercio.es/*"
@@ -310,7 +304,6 @@ buildFirefoxXpiAddon {
       "*://*.gazzetta.it/*"
       "*://*.gbnews.com/*"
       "*://*.geelongadvertiser.com.au/*"
-      "*://*.gelderlander.nl/*"
       "*://*.genomeweb.com/*"
       "*://*.gestion.pe/*"
       "*://*.glassdoor.com/*"
@@ -339,10 +332,8 @@ buildFirefoxXpiAddon {
       "*://*.heise.de/*"
       "*://*.heraldsun.com.au/*"
       "*://*.hindustantimes.com/*"
-      "*://*.historia.fr/*"
       "*://*.historyextra.com/*"
       "*://*.historytoday.com/*"
-      "*://*.hln.be/*"
       "*://*.hola.com/*"
       "*://*.hotnews.ro/*"
       "*://*.housebeautiful.com/*"
@@ -446,7 +437,6 @@ buildFirefoxXpiAddon {
       "*://*.lavozdigital.es/*"
       "*://*.law.com/*"
       "*://*.le1hebdo.fr/*"
-      "*://*.lecanardenchaine.fr/*"
       "*://*.lecho.be/*"
       "*://*.lecourrierdesstrateges.fr/*"
       "*://*.ledauphine.com/*"
@@ -469,7 +459,6 @@ buildFirefoxXpiAddon {
       "*://*.lequotidiendupharmacien.fr/*"
       "*://*.lerevenu.com/*"
       "*://*.lescienze.it/*"
-      "*://*.lesechos.fr/*"
       "*://*.lesinrocks.com/*"
       "*://*.lesoir.be/*"
       "*://*.lesoleil.com/*"
@@ -575,7 +564,6 @@ buildFirefoxXpiAddon {
       "*://*.nsctotal.com.br/*"
       "*://*.ntnews.com.au/*"
       "*://*.nv.ua/*"
-      "*://*.nw.de/*"
       "*://*.nwitimes.com/*"
       "*://*.nwzonline.de/*"
       "*://*.nybooks.com/*"
@@ -650,7 +638,6 @@ buildFirefoxXpiAddon {
       "*://*.prospectmagazine.co.uk/*"
       "*://*.publico.es/*"
       "*://*.puck.news/*"
-      "*://*.pzc.nl/*"
       "*://*.quora.com/*"
       "*://*.quotidiano.net/*"
       "*://*.quotidianodipuglia.it/*"
@@ -836,7 +823,6 @@ buildFirefoxXpiAddon {
       "*://*.tri-cityherald.com/*"
       "*://*.triathlete.com/*"
       "*://*.trouw.nl/*"
-      "*://*.tubantia.nl/*"
       "*://*.tucson.com/*"
       "*://*.tulsaworld.com/*"
       "*://*.tuttosport.com/*"
@@ -860,7 +846,6 @@ buildFirefoxXpiAddon {
       "*://*.vn.nl/*"
       "*://*.vogue.co.uk/*"
       "*://*.vogue.com/*"
-      "*://*.vol.at/*"
       "*://*.volksfreund.de/*"
       "*://*.volkskrant.nl/*"
       "*://*.vosgesmatin.fr/*"
