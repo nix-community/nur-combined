@@ -40,33 +40,47 @@
   pkgs ? import <nixpkgs> { },
 }:
 let
-  sane = import ../../pkgs/packages.nix pkgs;
-  sane' = removeAttrs sane [
-    # XXX(2024-07-14): these packages fail NUR check, due to weird Import-From-Derivation things (bugs?).
-    # see: <https://github.com/NixOS/nix/issues/9052>
-    "linux-exynos5-mainline"
-    "linux-postmarketos-allwinner"
-    "linux-postmarketos-exynos5"
-    "linux-postmarketos-pinephonepro"
-    "linux-postmarketos-qcom-sdm845"
-    "linux-xiaomi-pocophone-sane"
-    "linux-xiaomi-pocophone-sane-min"
-    # TODO(2026-05-18): mpvScripts.sane_cast takes sane-cast as callarg; that doesn't exist when packages are placed in a `sane` scope!
-    "mpvScripts"
-    "pi-coding-agent-latest"  # intentionally uses IFD
-    "pkgsBroken" # error: path ... did not exist in the store during evaluation
-    "pkgsSpliced" # error: path ... did not exist in the store during evaluation
-    "pkgsStaging" # error: path ... did not exist in the store during evaluation
-    "pkgsStagingNext" # error: path ... did not exist in the store during evaluation
-    "pkgsStagingNixos" # error: path ... did not exist in the store during evaluation
-    "sane-nix-files"
-    # these use IFD by design
-    "nixpkgs-bootstrap"
-    "nixpkgs-wayland"
-    "nur" # redundant
-    "sops-nix"
-    "uninsane-dot-org"
-    "xdg-desktop-portal-gtk4"  # intentionally uses IFD
+  sane' = pkgs.lib.pipe (import ../../pkgs/packages.nix pkgs) [
+    (
+      sane:
+      sane.overrideScope (
+        _finalAttrs: _prevAttrs: {
+          # redirect any future self-import so as to avoid the IFD in my bootstrap.
+          # the main/only user of this redirect is static-nix-shell, when it does path assertions.
+          import = path: if path == ../.. then sane' else import path;
+        }
+      )
+    )
+    (
+      sane:
+      removeAttrs sane [
+        # XXX(2024-07-14): these packages fail NUR check, due to weird Import-From-Derivation things (bugs?).
+        # see: <https://github.com/NixOS/nix/issues/9052>
+        "linux-exynos5-mainline"
+        "linux-postmarketos-allwinner"
+        "linux-postmarketos-exynos5"
+        "linux-postmarketos-pinephonepro"
+        "linux-postmarketos-qcom-sdm845"
+        "linux-xiaomi-pocophone-sane"
+        "linux-xiaomi-pocophone-sane-min"
+        # TODO(2026-05-18): mpvScripts.sane_cast takes sane-cast as callarg; that doesn't exist when packages are placed in a `sane` scope!
+        "mpvScripts"
+        "pi-coding-agent-latest" # intentionally uses IFD
+        "pkgsBroken" # error: path ... did not exist in the store during evaluation
+        "pkgsSpliced" # error: path ... did not exist in the store during evaluation
+        "pkgsStaging" # error: path ... did not exist in the store during evaluation
+        "pkgsStagingNext" # error: path ... did not exist in the store during evaluation
+        "pkgsStagingNixos" # error: path ... did not exist in the store during evaluation
+        "sane-nix-files"
+        # these use IFD by design
+        "nixpkgs-bootstrap"
+        "nixpkgs-wayland"
+        "nur" # redundant
+        "sops-nix"
+        "uninsane-dot-org"
+        "xdg-desktop-portal-gtk4" # intentionally uses IFD
+      ]
+    )
   ];
 in
 # NUR expects the following schema, as per <https://nur.nix-community.org/documentation/#nixos-modules-overlays-and-library-function-support>:

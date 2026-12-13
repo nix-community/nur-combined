@@ -1,6 +1,11 @@
+let
+  builtinsImport = import;
+in
 {
   bash,
+  fromNix,
   hostXdgDataDirsHook,
+  import ? builtinsImport,
   lib,
   makeBinaryWrapper,
   newScope,
@@ -23,53 +28,44 @@ let
     # XXX(2026-01-20): `pkgsMusl.pkgsStatic.stdenv` doesn't build (but `pkgsMusl.pkgsMusl.bash` _does_ build.
     inherit (pkgsMusl) bash;
   };
-  resolvePkgs =
-    packages:
-    if lib.isList packages then
-      packages
-    else if lib.isAttrs packages then
-      builtins.attrValues packages
-    # lib.isFunction packages
-    else
-      resolvePkgs (packages pkgs');
   # insert an element `ins` into a list `into`,
   # at its proper location assuming `into` is lexicographically ordered.
   # does not adjust the order of existing elements.
-  insertTopo =
-    ins: into:
-    let
-      sortKey = v: v.name or v.pname or v;
-      insertedUnlessLast = builtins.foldl' (
-        acc: next:
-        if builtins.elem ins acc then
-          acc ++ [ next ]
-        else if
-          (lib.naturalSort [
-            (sortKey ins)
-            (sortKey next)
-          ]) == [
-            (sortKey ins)
-            (sortKey next)
-          ]
-        then
-          acc
-          ++ [
-            ins
-            next
-          ]
-        else
-          acc ++ [ next ]
-      ) [ ] into;
-    in
-    if lib.isList into then
-      if builtins.elem ins insertedUnlessLast then insertedUnlessLast else into ++ [ ins ]
-    else if lib.isAttrs into then
-      into
-      // {
-        "${ins.name or ins.pname}" = ins;
-      }
-    else
-      (pkgs: insertTopo ins (into pkgs));
+  # insertTopo =
+  #   ins: into:
+  #   let
+  #     sortKey = v: v.name or v.pname or v;
+  #     insertedUnlessLast = builtins.foldl' (
+  #       acc: next:
+  #       if builtins.elem ins acc then
+  #         acc ++ [ next ]
+  #       else if
+  #         (lib.naturalSort [
+  #           (sortKey ins)
+  #           (sortKey next)
+  #         ]) == [
+  #           (sortKey ins)
+  #           (sortKey next)
+  #         ]
+  #       then
+  #         acc
+  #         ++ [
+  #           ins
+  #           next
+  #         ]
+  #       else
+  #         acc ++ [ next ]
+  #     ) [ ] into;
+  #   in
+  #   if lib.isList into then
+  #     if builtins.elem ins insertedUnlessLast then insertedUnlessLast else into ++ [ ins ]
+  #   else if lib.isAttrs into then
+  #     into
+  #     // {
+  #       "${ins.name or ins.pname}" = ins;
+  #     }
+  #   else
+  #     (pkgs: insertTopo ins (into pkgs));
 in
 lib.makeScope newScope (self: {
   # transform a file which uses `#!/usr/bin/env nix-shell` shebang
@@ -77,8 +73,6 @@ lib.makeScope newScope (self: {
   #
   # packages may take the following form:
   # - { pkgNameA = pkgValueA; "pkg.name.b" = pkg.value.b; ... }
-  # - [ pkgValueA pkgValueB ... ]
-  # - ps: <evaluate to one of the above exprs>
   constructShell = lib.extendMkDerivation {
     constructDrv = stdenvNoCC.mkDerivation;
     excludeDrvArgNames = [
@@ -103,7 +97,7 @@ lib.makeScope newScope (self: {
             lib.getExe' interpreterPackage interpreterName,
         interpreterName ? if interpreter == null then null else lib.last (builtins.split "/" interpreter),
         builderName,
-        packages ? [ ],
+        packages ? { },
         merge ? "append", # "append" new {PATH,XDG_DATA_DIRS} entries to existing {PATH,XDG_DATA_DIRS}? or "prepend"?
         srcPath ? pname, # N.B.: should not contain `/`'s
         srcRoot ? null,
@@ -153,28 +147,47 @@ lib.makeScope newScope (self: {
         shellRoot = scriptDir + "/${shellRootText}"; # `path + string` normalizes `..` components; lib.path.append would not.
         shellRootPkgs =
           let
-            expr = import shellRoot;
+            expr =
+              if !(builtins.pathExists shellRoot) then
+                throw "${pname}: `#!nix-shell` path '${shellRootText}' (${toString shellRoot}) does not exist"
+              else if
+                builtins.readFileType shellRoot == "directory"
+                && !(builtins.pathExists (lib.path.append shellRoot "default.nix"))
+              then
+                throw "${pname}: `#!nix-shell` path '${shellRootText}' (${toString shellRoot}/default.nix) does not exist"
+              else
+                # XXX: it could still be a "symlink" to a non-existent target,
+                # in which case the `import` throws (in an uncatchable manner).
+                (import shellRoot);
           in
           if lib.isFunction expr then expr { } else expr;
         checkedShellRootText =
-          lib.throwIfNot (builtins.pathExists shellRoot)
-            "${pname}: `#!nix-shell` path '${shellRootText}' (${toString shellRoot}) does not exist"
-            (
-              lib.throwIfNot (shellRootPkgs ? static-nix-shell.${builderName})
-                "${pname}: `#!nix-shell` path '${shellRootText}' (${toString shellRoot}) does not provide `static-nix-shell.${builderName}`"
-                shellRootText
-            );
-        embeddedPackages = import (builtins.toFile "static-nix-shell-packages.nix" packagesText);
+          if !(shellRootPkgs ? static-nix-shell.${builderName}) then
+            throw "${pname}: `#!nix-shell` path '${shellRootText}' (${toString shellRoot}) does not provide `static-nix-shell.${builderName}`"
+          else
+            shellRootText;
+        embeddedPackages = fromNix packagesText;
+        # render `packages = { "foo.bar" = ...}` onto the base pkgs' set.
+        pkgs'' = lib.updateManyAttrsByPath (lib.mapAttrsToList (pkgPath: pkg: {
+          path = lib.splitString "." pkgPath;
+          update = _old: pkg;
+        }) packages) pkgs';
         # allow any package to be a list of packages, to support things like
         # -p python3.pkgs.foo.propagatedBuildInputs
-        resolvedPkgs = if srcText != null then lib.flatten (resolvePkgs embeddedPackages) else null;
+        resolvedPkgs = if srcText != null then lib.flatten (embeddedPackages pkgs'') else null;
         # resolvedSpec = insertTopo interpreterPackage (lib.flatten (resolvePkgs packages));
         resolvedSpec = lib.flatten (
-          resolvePkgs (
-            if interpreterPackage != null then insertTopo interpreterPackage packages else packages
-          )
+          if lib.isFunction packages then
+            # TODO: add `interpreterPackage` here so that `static-nix-shell.mkBash` shebang users don't also specify `ps: [ ps.bash ]`.
+            packages pkgs'
+          else
+            builtins.attrValues (
+              packages
+              // {
+                "${interpreterPackage.name or interpreterPackage.pname or null}" = interpreterPackage;
+              }
+            )
         );
-
       in
       {
         __structuredAttrs = true;
@@ -225,7 +238,10 @@ lib.makeScope newScope (self: {
             selectOutput =
               p:
               # this `if` guard is propably unnecessary: i'm being conservative in case there are edgecases around e.g. `override`n packages.
-              if p.outputSpecified or false then p else lib.getOutput p.outputName p;
+              if p.outputSpecified or false then
+                p
+              else
+                lib.getOutput (p.outputName or (builtins.warn "${p}" "out")) p;
           in
           lib.map selectOutput (
             (attrs.buildInputs or [ ]) ++ (if resolvedPkgs != null then resolvedPkgs else resolvedSpec)

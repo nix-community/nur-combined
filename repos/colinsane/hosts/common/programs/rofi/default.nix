@@ -197,30 +197,25 @@ in
           inherit rofi-unwrapped;
         };
       in
-      (pkgs.static-nix-shell.override (prev: {
-        pkgs = prev.pkgs // {
+      pkgs.static-nix-shell.mkBash {
+        pname = "rofi-snippets";
+        srcRoot = ./.;
+        packages = {
+          inherit (pkgs) gnused wtype;
           rofi = rofi';
         };
-      })).mkBash
-        {
-          pname = "rofi-snippets";
-          srcRoot = ./.;
-          packages = {
-            inherit (pkgs) gnused wtype;
-            rofi = rofi';
-          };
-          nativeBuildInputs = [
-            pkgs.copyDesktopItems
-          ];
-          desktopItems = [
-            (pkgs.makeDesktopItem {
-              name = "rofi-snippets";
-              exec = "rofi-snippets";
-              # rofi macro to insert common texts
-              desktopName = "Snippets";
-            })
-          ];
-        };
+        nativeBuildInputs = [
+          pkgs.copyDesktopItems
+        ];
+        desktopItems = [
+          (pkgs.makeDesktopItem {
+            name = "rofi-snippets";
+            exec = "rofi-snippets";
+            # rofi macro to insert common texts
+            desktopName = "Snippets";
+          })
+        ];
+      };
     sandbox.whitelistWayland = true;
     sandbox.extraHomePaths = [
       # ".cache/rofi"
