@@ -70,6 +70,7 @@
         };
     in
     {
+      overlays.age = import ./pkgs/age/overlay.nix;
       overlays.default = final: _: {
         so1ve = (import ./default.nix { pkgs = final; }) // {
           cached = cachedFor final.stdenv.hostPlatform.system;
