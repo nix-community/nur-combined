@@ -1,0 +1,10 @@
+[package]
+name = "sp2recomp-macos-sensor"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+macbook-motion = "=0.1.0"

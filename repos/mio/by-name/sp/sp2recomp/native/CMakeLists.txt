@@ -9,6 +9,7 @@ set(SP2_SOURCE_ROOT "" CACHE PATH "Extracted upstream source")
 set(SP2_GEN_DIR "" CACHE PATH "Generated main/sdk sources")
 set(SP2_VULKAN_INCLUDE "" CACHE PATH "Vulkan headers")
 set(SP2_DARWIN_COMPAT "" CACHE FILEPATH "Darwin compatibility source")
+set(SP2_MACOS_SENSOR_LIB "" CACHE FILEPATH "Optional MacBook motion sensor static library")
 
 if(APPLE)
   set(SP2_PLATFORM_FILE "${SP2_SOURCE_ROOT}/runtime/src/platform_mac.cpp")
@@ -40,6 +41,9 @@ set(SP2_COMPAT_SOURCES "")
 if(APPLE)
   # macOS-only stubs for the Windows diagnostic hooks (darwin-compat.cpp); Linux defines them in its host layer.
   set(SP2_COMPAT_SOURCES "${SP2_DARWIN_COMPAT}")
+  if(NOT EXISTS "${SP2_MACOS_SENSOR_LIB}")
+    message(FATAL_ERROR "SP2_MACOS_SENSOR_LIB must point to the MacBook sensor bridge library")
+  endif()
 endif()
 
 file(GLOB_RECURSE runtime_sources CONFIGURE_DEPENDS "${SP2_SOURCE_ROOT}/runtime/src/*.cpp")
@@ -65,6 +69,9 @@ add_executable(sp2recomp
   ${runtime_sources}
   ${SP2_COMPAT_SOURCES}
 )
+if(APPLE)
+  target_sources(sp2recomp PRIVATE "${CMAKE_CURRENT_LIST_DIR}/macbook_gyro.cpp")
+endif()
 target_include_directories(sp2recomp PRIVATE
   "${SP2_SOURCE_ROOT}/runtime/include"
   "${SP2_SOURCE_ROOT}/runtime/src"
@@ -74,3 +81,10 @@ target_include_directories(sp2recomp PRIVATE
 )
 target_compile_options(sp2recomp PRIVATE -O1 -w -fvisibility=hidden)
 target_link_libraries(sp2recomp PRIVATE game_main game_sdk SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
+if(APPLE)
+  target_link_libraries(sp2recomp PRIVATE
+    "${SP2_MACOS_SENSOR_LIB}"
+    "-framework CoreFoundation"
+    "-framework IOKit"
+  )
+endif()

@@ -35,7 +35,10 @@ The runtime comes from BelmanteGu's Wonder project, whose reference platform is
 Apple Silicon macOS. The package builds it natively on both hosts:
 
 - **Darwin**: a Mach-O executable against the preserved `platform_mac.cpp` host
-  layer, with SDL3, MoltenVK and the native .NET shader translator.
+  layer, with SDL3, MoltenVK and the native .NET shader translator. On supported
+  Apple Silicon MacBooks, set `SP2_RECOMP_MACBOOK_GYRO=1` to use the built-in
+  accelerometer and gyroscope for Splatoon's six-axis aim input. The sensor is
+  opt in; desktop Macs and MacBooks without the IMU continue without sensor input.
 - **Linux**: an ELF executable against `native/platform_linux.cpp`, a port of
   that host layer to Linux (SDL3 window, gamepad and audio, a Vulkan surface
   from SDL for X11/Wayland or `VK_EXT_headless_surface` without a display, and
@@ -64,6 +67,10 @@ are portable between machines of the same platform:
 User saves and caches live under `$XDG_DATA_HOME/sp2recomp` (or
 `SP2_RECOMP_STATE_DIR`). Linux runs need a Vulkan 1.3 driver; the launcher puts
 SDL3 and the Vulkan loader on the library path.
+
+MacBook motion input can be enabled for one run with
+`SP2_RECOMP_MACBOOK_GYRO=1 sp2recomp`. The sensor stream uses Apple's built-in
+motion hardware through IOKit and does not require running the game as root.
 
 Override `gameDump`, `baseGame`, `updateGame`, or `keys` on `sp2recomp` to build
 from another matching dump:

@@ -68,3 +68,26 @@ if text.count(old) != 1:
     raise SystemExit(f"platform main anchor count: {text.count(old)}")
 text = text.replace(old, new)
 platform.write_text(text)
+
+hid = root / "runtime/src/hle_hid.cpp"
+text = hid.read_text()
+old = '#if defined(_WIN32)\n#include "mouse_gyro.h"\n#endif'
+new = '#if defined(_WIN32) || defined(__APPLE__)\n#include "mouse_gyro.h"\n#endif'
+if text.count(old) != 1:
+    raise SystemExit(f"native six-axis header anchor count: {text.count(old)}")
+text = text.replace(old, new)
+old = "#if defined(_WIN32)\nvoid store_mouse_gyro_state"
+new = "#if defined(_WIN32) || defined(__APPLE__)\nvoid store_mouse_gyro_state"
+if text.count(old) != 1:
+    raise SystemExit(f"native six-axis state helper anchor count: {text.count(old)}")
+text = text.replace(old, new)
+old = "#if defined(_WIN32)\n    // Compatibility single-state entry point; normal GetStates returns the"
+new = "#if defined(_WIN32) || defined(__APPLE__)\n    // Compatibility single-state entry point; normal GetStates returns the"
+if text.count(old) != 1:
+    raise SystemExit(f"native six-axis single-state anchor count: {text.count(old)}")
+text = text.replace(old, new)
+old = "#if defined(_WIN32)\n    float pose_pitch,pose_yaw;"
+new = "#if defined(_WIN32) || defined(__APPLE__)\n    float pose_pitch,pose_yaw;"
+if text.count(old) != 1:
+    raise SystemExit(f"native six-axis stream anchor count: {text.count(old)}")
+hid.write_text(text.replace(old, new))

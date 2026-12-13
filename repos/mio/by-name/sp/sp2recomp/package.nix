@@ -8,6 +8,7 @@
   nstool,
   python3,
   python3Packages,
+  rustPlatform,
   sp2,
   sp2recomp-launcher,
   spirv-tools,
@@ -43,6 +44,14 @@ let
   ]);
 
   nsz = python3Packages.nsz.override { withGUI = false; };
+
+  macosSensor = rustPlatform.buildRustPackage {
+    pname = "sp2recomp-macos-sensor";
+    version = "0.1.0";
+    src = ./native/macos-sensor;
+    cargoHash = "sha256-eGULKyjZ6DzaqCNjOzX5y+Xc+qZSu1njGr/ypR0TaXI=";
+    doCheck = false;
+  };
 
   gameData = stdenv.mkDerivation {
     pname = "sp2recomp-game-data";
@@ -195,7 +204,10 @@ let
         -DSP2_SOURCE_ROOT="$PWD/source" \
         -DSP2_GEN_DIR="$PWD/source/gen" \
         -DSP2_VULKAN_INCLUDE="${vulkan-headers}/include" \
-        -DSP2_DARWIN_COMPAT="${./native/darwin-compat.cpp}"
+        -DSP2_DARWIN_COMPAT="${./native/darwin-compat.cpp}" \
+        ${lib.optionalString buildIsDarwin ''
+          -DSP2_MACOS_SENSOR_LIB="${macosSensor}/lib/libsp2recomp_macos_sensor.a"
+        ''}
       cmake --build "$PWD/build" --target sp2recomp --parallel "$NIX_BUILD_CORES"
 
       runHook postBuild
@@ -266,7 +278,7 @@ let
     installPhase = ''
       runHook preInstall
       mkdir -p "$out"
-      cp -a "$PWD/shader-cache/cache/spirv" "$out/spirv"
+      cp -a --reflink=auto "$PWD/shader-cache/cache/spirv" "$out/spirv"
       runHook postInstall
     '';
   };
@@ -291,17 +303,17 @@ stdenv.mkDerivation {
 
     install -Dm644 "${sp2recomp-launcher}/share/sp2recomp-launcher/runtime-LICENSE.txt" "$app/runtime-LICENSE.txt"
     install -Dm644 "${sp2recomp-launcher}/share/sp2recomp-launcher/launcher-LICENSE.txt" "$app/launcher-LICENSE.txt"
-    cp -a "${sp2recomp-launcher}/share/sp2recomp-launcher/licenses" "$app/licenses"
+    cp -a --reflink=auto "${sp2recomp-launcher}/share/sp2recomp-launcher/licenses" "$app/licenses"
     install -Dm644 "${generated}/modules.json" "$app/modules.json"
 
-    cp -a "${generated}/analysis" "$app/game/analysis"
-    cp -a "${gameData}/extract" "$app/game/extract"
+    cp -a --reflink=auto "${generated}/analysis" "$app/game/analysis"
+    cp -a --reflink=auto "${gameData}/extract" "$app/game/extract"
     install -Dm755 "${nativeCompiled}/bin/sp2recomp" "$app/native/sp2recomp"
     # The bundled cache is only the device-neutral part: SPIR-V keyed by the guest shader hash, which needs
     # no Vulkan device to build. A per-device pipeline cache (`pipelines_<vendor>_<device>.bin`) is never
     # bundled, since it only matches the GPU that wrote it; the runtime keeps those in the user state
     # directory and discards one that belongs to another GPU.
-    cp -a "${nativeShaderCache}/." "$app/game/shader-cache/"
+    cp -a --reflink=auto "${nativeShaderCache}/." "$app/game/shader-cache/"
     test -z "$(find "$app/game/shader-cache" -name 'pipelines_*.bin')"
 
     cat > "$out/bin/sp2recomp" <<'SCRIPT'
