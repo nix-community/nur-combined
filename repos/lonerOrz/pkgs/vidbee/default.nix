@@ -20,13 +20,13 @@
 
 let
   pname = "vidbee";
-  version = "2.6.0";
+  version = "2.6.1";
 
   baseSrc = fetchFromGitHub {
     owner = "nexmoe";
     repo = "VidBee";
     tag = "v${version}";
-    hash = "sha256-SeC61fWdCSaqKc6ToAXkXJxfvfaQwnU6DMfM6pQo8zU=";
+    hash = "sha256-GHG+BoCDNyBsenIS0K8ZzCJ6E5dXS+5UsFLbYIaABvs=";
   };
 
   # Replace the upstream manifest and lockfile with the Nix-maintained versions.
@@ -56,7 +56,7 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
 
     pnpm = pnpm_11;
-    hash = "sha256-rK4hUScJdkukGsxhmTyR+wZvElqR/S0eD7Kric5ALK4=";
+    hash = "sha256-npvttwF7kmN9DNoUgsP99odgbRKsGkQmhbY2eZWEc0o=";
     fetcherVersion = 4;
   };
 
