@@ -25,6 +25,7 @@
           flip
           isDerivation
           mapAttrs
+          pipe
           # keep-sorted end
           ;
       in
@@ -61,14 +62,23 @@
                 else if isDerivation obj then
                   obj
                 else if builtins.isAttrs obj then
-                  (if obj == { } then null else obj |> mapAttrs (_: filter) |> filterAttrs (_: attr: attr != null))
+                  (
+                    if obj == { } then
+                      null
+                    else
+                      pipe obj [
+                        (mapAttrs (_: filter))
+                        (filterAttrs (_: attr: attr != null))
+                      ]
+                  )
                 else
                   null;
             in
-            self.legacyPackages
-            |> filterAttrs (system: _: system == "x86_64-linux")
-            |> mapAttrs (_: filter)
-            |> mapAttrs (_: (flip removeAttrs) [ "_bartPackages" ]);
+            pipe self.legacyPackages [
+              (filterAttrs (system: _: system == "x86_64-linux"))
+              (mapAttrs (_: filter))
+              (mapAttrs (_: (flip removeAttrs) [ "_bartPackages" ]))
+            ];
 
           nixosModules = import ./modules;
         };
@@ -115,7 +125,7 @@
             packages = filterAttrs (_: isDerivation) packages;
             legacyPackages = packages;
 
-            checks =
+            checks = mapAttrs (_: pkgs.testers.runNixOSTest) (
               import ./tests {
                 inherit
                   lib
@@ -123,7 +133,7 @@
                   pkgs
                   ;
               }
-              |> mapAttrs (_: pkgs.testers.runNixOSTest);
+            );
           };
       }
     );
