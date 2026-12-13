@@ -75,6 +75,10 @@ stdenv.mkDerivation (finalAttrs: {
 
   strictDeps = true;
 
+  # after-pack compiles a Swift speech helper with the host Xcode, which the
+  # darwin sandbox does not expose. Linux keeps its sandbox.
+  __noChroot = isDarwin;
+
   env = {
     ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
     CSC_IDENTITY_AUTO_DISCOVERY = "false";
@@ -132,6 +136,13 @@ stdenv.mkDerivation (finalAttrs: {
 
   buildPhase = ''
     runHook preBuild
+
+    ${lib.optionalString isDarwin ''
+      # The speech helper needs the host Xcode rather than stdenv's nixpkgs
+      # Apple SDK. xcode-select answers with the inherited DEVELOPER_DIR, so
+      # clear it for the lookup.
+      export DEVELOPER_DIR=$(DEVELOPER_DIR= /usr/bin/xcode-select -p)
+    ''}
 
     pnpm run build
 
@@ -245,7 +256,7 @@ stdenv.mkDerivation (finalAttrs: {
     ++ lib.platforms.darwin;
     sourceProvenance = with lib.sourceTypes; [
       fromSource
-      binaryNativeCode # @libsql prebuilds, @vscode/ripgrep-universal
+      binaryNativeCode # @libsql prebuilds, @vscode/ripgrep-universal, speech helper
     ];
   };
 })
