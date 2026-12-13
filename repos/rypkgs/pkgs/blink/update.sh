@@ -1,5 +1,5 @@
 #!/usr/bin/env nix-shell
-#!nix-shell -i bash -p curl jq nix-prefetch-github git coreutils gnused nix gawk
+#!nix-shell -i bash -p curl jq git coreutils gnused nix gawk
 
 # shellcheck shell=bash
 set -euo pipefail
@@ -36,6 +36,11 @@ fi
 # Strip 'v' prefix for version
 LATEST_VERSION="${LATEST_TAG#v}"
 
+if [[ ! "$LATEST_VERSION" =~ ^[0-9][0-9A-Za-z.+-]*$ ]]; then
+    echo "ERROR: Could not resolve a valid release tag for $OWNER/$REPO" >&2
+    exit 1
+fi
+
 # Get current version
 CURRENT_VERSION=$(grep -oP '(?<=version = ")[^"]*' default.nix)
 
@@ -51,8 +56,11 @@ echo "Updating from $CURRENT_VERSION to $LATEST_VERSION..."
 
 # Prefetch new source hash
 echo "Prefetching source..."
-HASH_OUTPUT=$(nix-prefetch-github --rev "$LATEST_TAG" "$OWNER" "$REPO")
-NEW_SRC_HASH=$(echo "$HASH_OUTPUT" | jq -r '.hash')
+# Hash the unpacked archive, as fetchFromGitHub does for these packages.
+NEW_SRC_HASH=$(nix --extra-experimental-features nix-command store prefetch-file \
+    --json --unpack --name source \
+    "https://codeload.github.com/$OWNER/$REPO/tar.gz/refs/tags/$LATEST_TAG" \
+    | jq -er '.hash | select(startswith("sha256-"))')
 echo "New source hash: $NEW_SRC_HASH"
 
 # Update version and source hash. The sed is scoped to the `src` block so it
@@ -60,75 +68,41 @@ echo "New source hash: $NEW_SRC_HASH"
 sed -i "s|version = \"$CURRENT_VERSION\"|version = \"$LATEST_VERSION\"|" default.nix
 sed -i "/src = fetchFromGitHub/,/};/s|hash = \"sha256-[^\"]*\";|hash = \"$NEW_SRC_HASH\";|" default.nix
 
-# Pull the `got:` hash out of the mismatch report for one specific derivation.
-# blink has two fixed-output derivations (pnpm deps and the cargo vendor dir),
-# and a single build can report a mismatch for both, so matching on the
-# derivation name is the only way to attribute a hash to the right attribute.
-extract_got_hash() {
-    local drv_suffix="$1"
-    awk -v suffix="$drv_suffix" '
-        /hash mismatch in fixed-output derivation/ {
-            in_block = index($0, suffix ".drv") > 0
-        }
-        in_block && match($0, /got:[[:space:]]+sha256-[^[:space:]]+/) {
-            hash = substr($0, RSTART, RLENGTH)
-            sub(/got:[[:space:]]+/, "", hash)
-            print hash
-            exit
-        }
-    '
-}
+FAKE_HASH="sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
-# Function to extract hash from nix build error for a specific attribute
-get_hash_from_build_error() {
-    local attr="$1"
-    local fake_hash="sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-    local drv_suffix
-
-    # Set a fake hash for the specific attribute
-    if [ "$attr" = "cargoHash" ]; then
-        drv_suffix="-vendor"
-        sed -i "s|cargoHash = \"sha256-[^\"]*\";|cargoHash = \"$fake_hash\";|" default.nix
-    elif [ "$attr" = "pnpmDeps" ]; then
-        drv_suffix="-pnpm-deps"
-        sed -i "/pnpmDeps = fetchPnpmDeps/,/};/s|hash = \"sha256-[^\"]*\";|hash = \"$fake_hash\";|" default.nix
-    else
-        echo "ERROR: Unknown attribute $attr" >&2
+# Build each dependency in isolation. A full build can fail on Cargo before
+# fetching pnpm dependencies, and Cargo may report its mismatch on the nested
+# vendor-staging derivation instead of the outer cargoDeps derivation.
+rediscover_hash() {
+    local attr="$1" output hash
+    if output=$(nix-build "$REPO_ROOT" -A "$attr" --no-out-link 2>&1); then
+        echo "ERROR: Expected a hash mismatch for $attr" >&2
         return 1
     fi
 
-    # Try to build and capture the error
-    local error_output
-    error_output=$(nix-build "$REPO_ROOT" -A blink 2>&1 || true)
-
-    # Extract the correct hash from error message
-    local correct_hash
-    correct_hash=$(echo "$error_output" | extract_got_hash "$drv_suffix")
-
-    if [ -n "$correct_hash" ]; then
-        # Write the correct hash back
-        if [ "$attr" = "cargoHash" ]; then
-            sed -i "s|cargoHash = \"$fake_hash\";|cargoHash = \"$correct_hash\";|" default.nix
-        elif [ "$attr" = "pnpmDeps" ]; then
-            sed -i "/pnpmDeps = fetchPnpmDeps/,/};/s|hash = \"$fake_hash\";|hash = \"$correct_hash\";|" default.nix
-        fi
-        echo "$correct_hash"
-    else
-        echo "ERROR: Could not extract hash for $attr" >&2
-        echo "Build output:" >&2
-        echo "$error_output" | tail -20 >&2
+    hash=$(awk -v fake="$FAKE_HASH" '
+        /hash mismatch in fixed-output derivation/ { expected = 0 }
+        $1 == "specified:" { expected = ($2 == fake) }
+        $1 == "got:" && expected && $2 ~ /^sha256-/ { print $2; exit }
+    ' <<< "$output")
+    if [ -z "$hash" ]; then
+        echo "ERROR: Could not extract the dependency hash for $attr" >&2
+        printf '%s\n' "$output" | tail -30 >&2
         return 1
     fi
+    printf '%s\n' "$hash"
 }
 
-# Update pnpmDeps hash
-echo "Updating pnpmDeps hash (this may take a while)..."
-PNPM_HASH=$(get_hash_from_build_error "pnpmDeps")
+echo "Updating pnpmDeps hash..."
+sed -i "/pnpmDeps = fetchPnpmDeps/,/};/s|hash = \"sha256-[^\"]*\";|hash = \"$FAKE_HASH\";|" default.nix
+PNPM_HASH=$(rediscover_hash blink.pnpmDeps)
+sed -i "/pnpmDeps = fetchPnpmDeps/,/};/s|hash = \"$FAKE_HASH\";|hash = \"$PNPM_HASH\";|" default.nix
 echo "New pnpmDeps hash: $PNPM_HASH"
 
-# Update cargoHash
-echo "Updating cargoHash (this may take a while)..."
-CARGO_HASH=$(get_hash_from_build_error "cargoHash")
+echo "Updating cargoHash..."
+sed -i "s|cargoHash = \"sha256-[^\"]*\";|cargoHash = \"$FAKE_HASH\";|" default.nix
+CARGO_HASH=$(rediscover_hash blink.cargoDeps)
+sed -i "s|cargoHash = \"$FAKE_HASH\";|cargoHash = \"$CARGO_HASH\";|" default.nix
 echo "New cargoHash: $CARGO_HASH"
 
 # Verify the build works

@@ -1,5 +1,5 @@
 #!/usr/bin/env nix-shell
-#!nix-shell -i bash -p curl jq nix-prefetch-github git coreutils gnused nix
+#!nix-shell -i bash -p curl jq git coreutils gnused nix
 
 # shellcheck shell=bash
 set -euo pipefail
@@ -36,6 +36,11 @@ fi
 # Strip 'v' prefix for version
 LATEST_VERSION="${LATEST_TAG#v}"
 
+if [[ ! "$LATEST_VERSION" =~ ^[0-9][0-9A-Za-z.+-]*$ ]]; then
+    echo "ERROR: Could not resolve a valid release tag for $OWNER/$REPO" >&2
+    exit 1
+fi
+
 # Get current version
 CURRENT_VERSION=$(grep -oP '(?<=version = ")[^"]*' default.nix)
 
@@ -51,8 +56,11 @@ echo "Updating from $CURRENT_VERSION to $LATEST_VERSION..."
 
 # Prefetch new source hash
 echo "Prefetching source..."
-HASH_OUTPUT=$(nix-prefetch-github --rev "$LATEST_TAG" "$OWNER" "$REPO")
-NEW_SRC_HASH=$(echo "$HASH_OUTPUT" | jq -r '.hash')
+# Hash the unpacked archive, as fetchFromGitHub does for these packages.
+NEW_SRC_HASH=$(nix --extra-experimental-features nix-command store prefetch-file \
+    --json --unpack --name source \
+    "https://codeload.github.com/$OWNER/$REPO/tar.gz/refs/tags/$LATEST_TAG" \
+    | jq -er '.hash | select(startswith("sha256-"))')
 echo "New source hash: $NEW_SRC_HASH"
 
 # Update version and source hash

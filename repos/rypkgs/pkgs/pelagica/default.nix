@@ -99,8 +99,14 @@ buildGoModule (finalAttrs: {
   postInstall = ''
     mv $out/bin/pelagica-desktop $out/bin/pelagica
 
-    install -Dm644 build/linux/pelagica.desktop \
-      $out/share/applications/pelagica.desktop
+    # Newer releases name the launcher after the Wails application ID.
+    if [ -f build/linux/org.wails.pelagica.desktop ]; then
+      install -Dm644 build/linux/org.wails.pelagica.desktop \
+        $out/share/applications/org.wails.pelagica.desktop
+    else
+      install -Dm644 build/linux/pelagica.desktop \
+        $out/share/applications/pelagica.desktop
+    fi
     install -Dm644 build/appicon.png \
       $out/share/icons/hicolor/512x512/apps/pelagica.png
   '';
