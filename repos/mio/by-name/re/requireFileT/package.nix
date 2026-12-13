@@ -11,7 +11,11 @@
     This package requires a file or a directory.
     Please get it and add it to the Nix store:
 
-      nix-store --add-fixed sha256 <file or a directory>
+      nix store add --name ${name} <file or a directory>
+
+    Or:
+
+      nix-store --add-fixed --recursive sha256 <file or a directory>
 
     Or override the package's argument.
   '',
@@ -25,4 +29,5 @@ if hash == "" then
 else
   requireFile {
     inherit name hash message;
+    hashMode = "recursive";
   }
