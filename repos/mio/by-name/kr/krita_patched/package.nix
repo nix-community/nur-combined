@@ -21,9 +21,16 @@ let
 
   # Widening `platforms` is only metadata; it is what lets a framework be used
   # as an input of a darwin build at all.
-  forAllPlatforms =
+  #
+  # `__noChroot` turns the darwin sandbox off for these builds: inside it,
+  # every KF6 configure step wedges forever on `qtpaths --query`, a child of
+  # cmake that blocks in the kernel (uninterruptible state) and cannot be
+  # killed. Outside the sandbox the same configure runs normally, so this is a
+  # sandbox-only failure (the repo's usual darwin workaround).
+  nixBuildable =
     drv:
     drv.overrideAttrs (old: {
+      __noChroot = isDarwin;
       meta = (old.meta or { }) // {
         platforms = lib.platforms.all;
       };
@@ -49,19 +56,19 @@ let
       frameworks = builtins.listToAttrs (
         map (name: {
           inherit name;
-          value = forAllPlatforms super.${name};
+          value = nixBuildable super.${name};
         }) (builtins.attrNames super.frameworks)
       );
     in
     frameworks
     // {
-      mlt = forAllPlatforms super.mlt;
-      poppler = forAllPlatforms super.poppler;
-      libkdcraw = forAllPlatforms super.libkdcraw;
-      quazip = forAllPlatforms super.quazip;
-      kseexpr = forAllPlatforms super.kseexpr;
+      mlt = nixBuildable super.mlt;
+      poppler = nixBuildable super.poppler;
+      libkdcraw = nixBuildable super.libkdcraw;
+      quazip = nixBuildable super.quazip;
+      kseexpr = nixBuildable super.kseexpr;
 
-      kdoctools = forAllPlatforms (
+      kdoctools = nixBuildable (
         super.kdoctools.overrideAttrs (old: {
           # macOS' QStandardPaths ignores XDG_DATA_DIRS, so the only catalog
           # lookup left is kdoctools' compiled-in datadir, which is broken in
@@ -70,7 +77,7 @@ let
         })
       );
 
-      karchive = forAllPlatforms (
+      karchive = nixBuildable (
         super.karchive.overrideAttrs (old: {
           # Upstream requires BZip2 on every platform; nixpkgs only gets it
           # transitively on Linux.
@@ -78,21 +85,21 @@ let
         })
       );
 
-      kguiaddons = forAllPlatforms (
+      kguiaddons = nixBuildable (
         super.kguiaddons.overrideAttrs (old: {
           buildInputs = withoutInputs (old.buildInputs or [ ]) [ "qtwayland" ];
           propagatedBuildInputs = withoutInputs (old.propagatedBuildInputs or [ ]) waylandInputs;
         })
       );
 
-      kwindowsystem = forAllPlatforms (
+      kwindowsystem = nixBuildable (
         super.kwindowsystem.overrideAttrs (old: {
           buildInputs = withoutInputs (old.buildInputs or [ ]) [ "qtwayland" ];
           propagatedBuildInputs = withoutInputs (old.propagatedBuildInputs or [ ]) waylandInputs;
         })
       );
 
-      kio = forAllPlatforms (
+      kio = nixBuildable (
         super.kio.overrideAttrs (old: {
           # KIO only uses ACL/xattr and Linux mount support on Linux.
           buildInputs = withoutInputs (old.buildInputs or [ ]) [
@@ -103,7 +110,7 @@ let
         })
       );
 
-      kauth = forAllPlatforms (
+      kauth = nixBuildable (
         super.kauth.overrideAttrs (old: {
           # KAuth has a native macOS backend; the polkit one is Linux-only.
           propagatedBuildInputs = withoutInputs (old.propagatedBuildInputs or [ ]) [
@@ -116,9 +123,9 @@ let
 
   # kseexpr is a top-level nixpkgs package that builds against the stock KF6
   # scope, so point it at the darwin-capable one as well.
-  kseexpr' = forAllPlatforms (kseexpr.override { kdePackages = kdePackages'; });
+  kseexpr' = nixBuildable (kseexpr.override { kdePackages = kdePackages'; });
 
-  unwrapped = forAllPlatforms (
+  unwrapped = nixBuildable (
     (krita-unwrapped.override {
       kdePackages = kdePackages';
       kseexpr = kseexpr';
