@@ -117,8 +117,11 @@ stdenv.mkDerivation (finalAttrs: {
       $out/opt/lceda-pro/chrome_crashpad_handler
 
     # 官方 install.sh 只拷 lceda-pro/，但 Electron 在可执行文件同目录找 locales，
-    # 缺了会退回 en-US 界面。
-    cp -r locales $out/opt/lceda-pro/locales
+    # 缺了会退回 en-US 界面。4.1.117 的 zip 把 locales/ 放在 lceda-pro/ 旁边，
+    # 4.1.128 起改成放进 lceda-pro/ 里，两种布局都要覆盖。
+    if [ ! -d $out/opt/lceda-pro/locales ] && [ -d locales ]; then
+      cp -r locales $out/opt/lceda-pro/locales
+    fi
 
     install -Dm644 lceda-pro.xml $out/share/mime/packages/lceda-pro.xml
 
