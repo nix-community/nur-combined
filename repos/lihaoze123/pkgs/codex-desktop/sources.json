@@ -2,16 +2,16 @@
   "project": {
     "owner": "lihaoze123",
     "repo": "niri-computer-use",
-    "rev": "c7c628dbb00e72babb614d0414784102ee30db55",
-    "hash": "sha256-IKjb7s68UVK6C8r/uc+aLblOGmsRe/Ao064qRm/0D5U=",
-    "lastModified": 1794473912
+    "rev": "8b62ad8de0487e88b991103e377a339903e298f4",
+    "hash": "sha256-0zBwHNIVn30Bzen5Z93DC5U7KFbWFG+Bp26kxk2wX0w=",
+    "lastModified": 1797132641
   },
   "desktop": {
     "owner": "ilysenko",
     "repo": "codex-desktop-linux",
-    "rev": "839dbb50fbd2ad041089981441a82f2460dac455",
-    "hash": "sha256-i5En3yRYX2UuqJqSVqOT5h+2Q9knqwmQx25oggpMrNg=",
-    "lastModified": 1791636176
+    "rev": "27f764cc1c0191f2441e74b0bcbde81d507332ff",
+    "hash": "sha256-63oPgzom2+itRMhflknvyWxJe1VjAh9VW2NXobPu7AQ=",
+    "lastModified": 1797126677
   },
   "backend": {
     "owner": "ilysenko",

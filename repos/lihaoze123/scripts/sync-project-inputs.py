@@ -153,6 +153,7 @@ def sync_computer(info):
     copy(desktop / "LICENSE", "pkgs/codex-desktop/LICENSE.upstream")
     copy(desktop / "nix/upstream-linux-packages.json", "pkgs/codex-desktop/upstream-linux-packages.json")
     for original, target in [("Cargo.lock", "Cargo.lock"),
+                             ("linux-features/pet-overlay/kwin-helper/Cargo.lock", "pet-kwin-Cargo.lock"),
                              ("global-dictation-linux/Cargo.lock", "global-dictation-Cargo.lock"),
                              ("linux-features/mcp-helper-reaper/reaper/Cargo.lock", "mcp-reaper-Cargo.lock"),
                              ("nix/watchbound-Cargo.lock", "watchbound-Cargo.lock"),
@@ -182,6 +183,8 @@ def sync_computer(info):
   cp -r ${sourceRoot}/{Cargo.toml,Cargo.lock,computer-use-linux,read-aloud-linux,record-replay-linux,updater} "$out/"
 '';
 ''')
+    text = replace(text, "src = ./linux-features/pet-overlay/kwin-helper;", 'src = "${sourceRoot}/linux-features/pet-overlay/kwin-helper";')
+    text = replace(text, "./linux-features/pet-overlay/kwin-helper/Cargo.lock", "./pet-kwin-Cargo.lock")
     text = text.replace("src = ./global-dictation-linux;", 'src = "${sourceRoot}/global-dictation-linux";')
     text = text.replace("src = ./linux-features/mcp-helper-reaper/reaper;", 'src = "${sourceRoot}/linux-features/mcp-helper-reaper/reaper";')
     text = text.replace("./global-dictation-linux/Cargo.lock", "./global-dictation-Cargo.lock")

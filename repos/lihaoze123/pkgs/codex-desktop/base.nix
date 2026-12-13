@@ -56,6 +56,7 @@ let
     libglvnd
     libnotify
     libusb1
+    libpulseaudio
     libxkbcommon
     mesa
     nspr
@@ -142,7 +143,7 @@ let
       (
         lib.elem "read-aloud" featureIds || lib.elem "read-aloud-mcp" featureIds
       ) [ pkgs.alsa-utils ]
-    ++ lib.optionals (lib.elem "computer-use-linux" featureIds) [ pkgs.glib ]
+    ++ lib.optionals (lib.elem "computer-use-linux" featureIds) [ pkgs.glib pkgs.fontconfig ]
     ++ lib.optionals (lib.elem "account-switcher" featureIds) [ pkgs.libsecret ];
   runtimePathFor = featureIds:
     lib.makeBinPath (lib.unique (
@@ -284,7 +285,7 @@ let
         ++ lib.optionals readAloudEnabled [ "codex-read-aloud-linux" ]
         ++ lib.optionals recordReplayBackendEnabled [ "codex-record-replay-linux" ];
       expectedBinaries =
-        lib.optionals computerUseEnabled [ "codex-computer-use-linux" "codex-computer-use-cosmic" ]
+        lib.optionals computerUseEnabled [ "codex-computer-use-linux" "codex-computer-use-cosmic" "codex-computer-use-indicator" ]
         ++ lib.optionals readAloudEnabled [ "codex-read-aloud-linux" ]
         ++ lib.optionals recordReplayBackendEnabled [ "codex-record-replay-linux" ];
     in
@@ -313,6 +314,13 @@ let
     version = "0.1.0";
     src = "${sourceRoot}/global-dictation-linux";
     cargoLock.lockFile = ./global-dictation-Cargo.lock;
+    doCheck = false;
+  };
+  petKwinHelper = staticCratesBuildRustPackage {
+    pname = "codex-pet-kwin";
+    version = "0.1.0";
+    src = "${sourceRoot}/linux-features/pet-overlay/kwin-helper";
+    cargoLock.lockFile = ./pet-kwin-Cargo.lock;
     doCheck = false;
   };
   mcpReaperHelper = staticCratesBuildRustPackage {
@@ -448,8 +456,7 @@ let
       version = codexVersion;
       src = sourceRoot;
       # This derivation's fail-closed audit owns ELF interpreters and
-      # RUNPATHs. Generic fixups would shrink them again and cannot
-      # safely strip the current amd64 Tectonic payload.
+      # RUNPATHs. Generic fixups would shrink them again.
       dontPatchELF = true;
       dontStrip = true;
       dontFixup = true;
@@ -494,6 +501,7 @@ let
         ${lib.optionalString (lib.elem "computer-use-linux" effectiveFeatureIds) ''
         export CODEX_COMPUTER_USE_BINARY_SOURCE="${workspaceHelpers}/bin/codex-computer-use-linux"
         export CODEX_COMPUTER_USE_COSMIC_BINARY_SOURCE="${workspaceHelpers}/bin/codex-computer-use-cosmic"
+        export CODEX_COMPUTER_USE_INDICATOR_BINARY_SOURCE="${workspaceHelpers}/bin/codex-computer-use-indicator"
         ''}
         ${lib.optionalString (lib.elem "read-aloud-mcp" effectiveFeatureIds) ''
         export CODEX_LINUX_READ_ALOUD_MCP_SOURCE="${workspaceHelpers}/bin/codex-read-aloud-linux"
@@ -501,8 +509,11 @@ let
         ${lib.optionalString recordReplayBackendEnabled ''
         export CODEX_RECORD_REPLAY_LINUX_SOURCE="${workspaceHelpers}/bin/codex-record-replay-linux"
         ''}
-        ${lib.optionalString (lib.elem "global-dictation" effectiveFeatureIds) ''
+        ${lib.optionalString (lib.elem "global-dictation" effectiveFeatureIds || lib.elem "wayland-global-shortcuts" effectiveFeatureIds) ''
         export CODEX_GLOBAL_DICTATION_LINUX_SOURCE="${globalDictationHelper}/bin/codex-global-dictation-linux"
+        ''}
+        ${lib.optionalString (lib.elem "pet-overlay" effectiveFeatureIds) ''
+        export CODEX_PET_KWIN_SOURCE="${petKwinHelper}/bin/codex-pet-kwin"
         ''}
         ${lib.optionalString (lib.elem "mcp-helper-reaper" effectiveFeatureIds) ''
         export CODEX_MCP_HELPER_REAPER_SOURCE="${mcpReaperHelper}/bin/codex-mcp-helper-reaper"
@@ -510,7 +521,9 @@ let
         ${lib.optionalString watchboundEnabled ''
         export CODEX_WATCHBOUND_PACKAGE_ROOT="${watchboundPackage}/lib/node_modules"
         ''}
-        bash "$source_dir/install.sh" "${upstreamDeb}"
+        # Nix verified the signed-release pin's fixed-output hash; the
+        # sandbox cannot fetch live APT metadata during this build.
+        bash "$source_dir/install.sh" --skip-oai-official-sig-verification "${upstreamDeb}"
 
         app="$out/opt/codex-desktop"
         test -d "$app"
@@ -535,14 +548,9 @@ let
           "$out/lib/udev/rules.d/70-codex-micro.rules"
         ''}
         mkdir -p "$out/share/applications"
-        awk '
-          /^\[Desktop Action CheckForUpdates\]$/ { skip = 1; next }
-          /^\[Desktop Action InstallReadyUpdate\]$/ { skip = 1; next }
-          /^\[/ { skip = 0 }
-          skip { next }
-          /^Actions=/ { print "Actions=new-window;"; next }
-          { print }
-        ' "$source_dir/packaging/linux/codex-desktop.desktop" \
+        node "$source_dir/packaging/linux/render-desktop-actions.js" \
+          "$app/.codex-linux/patch-report.json" 0 \
+          < "$source_dir/packaging/linux/codex-desktop.desktop" \
           > "$out/share/applications/codex-desktop.desktop"
         substituteInPlace "$out/share/applications/codex-desktop.desktop" \
           --replace-fail "/usr/bin/codex-desktop" "$out/bin/codex-desktop" \

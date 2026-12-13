@@ -4,13 +4,16 @@
       "zed-opener": "open-target-discovery"
     },
     "retired": [
+      "api-key-model-visibility",
       "codex-wrapper-updater",
       "conversation-delete",
       "conversation-mode",
       "deferred-update-build",
       "example-feature",
+      "fork-sidebar-fallback",
       "open-target-discovery",
       "ssh-command-wrapper",
+      "tray-usage",
       "x11-ewmh-computer-use"
     ]
   },
@@ -43,6 +46,20 @@
       "title": "Agent Workspaces",
       "description": "Adds an opt-in Linux settings page and Electron bridge for agent-workspace-linux hidden desktop environments.",
       "defaultEnabled": false,
+      "catalogSubfeatures": [
+        {
+          "id": "workspace-controls",
+          "title": "Workspace controls",
+          "description": "Provide profile editing, workspace lifecycle and viewer controls for a separately installed Agent Workspace backend.",
+          "enabledWhen": "parent"
+        },
+        {
+          "id": "agent-skill",
+          "title": "Agent workspace skill",
+          "description": "Ship the progressive skill entrypoint for agents to use hidden desktop workspaces.",
+          "enabledWhen": "parent"
+        }
+      ],
       "entrypoints": {
         "patchDescriptors": "./patch.js"
       },
@@ -62,15 +79,6 @@
       }
     },
     {
-      "id": "api-key-model-visibility",
-      "title": "API Key Model Visibility",
-      "description": "Opt-in desktop model picker support for non-hidden models reported by API-key authenticated OpenAI-compatible providers.",
-      "defaultEnabled": false,
-      "entrypoints": {
-        "patchDescriptors": "./patch.js"
-      }
-    },
-    {
       "id": "api-key-service-tier",
       "title": "API Key Service Tier",
       "description": "Opt-in Fast/service-tier UI and request support for API-key authenticated OpenAI-compatible providers.",
@@ -78,6 +86,30 @@
       "entrypoints": {
         "patchDescriptors": "./patch.js"
       }
+    },
+    {
+      "id": "app-server-main-process",
+      "title": "Local App Server Privileges",
+      "description": "Let the local app-server inherit the main process privileges while retaining Codex session sandboxing.",
+      "conflicts": [
+        "shared-app-server-socket"
+      ],
+      "defaultEnabled": false,
+      "entrypoints": {
+        "patchDescriptors": "./patch.js"
+      },
+      "resources": [
+        {
+          "source": "bridge-main.js",
+          "target": ".codex-linux/features/app-server-main-process/bridge-main.js",
+          "mode": "0644"
+        },
+        {
+          "source": "bridge-utility.js",
+          "target": ".codex-linux/features/app-server-main-process/bridge-utility.js",
+          "mode": "0644"
+        }
+      ]
     },
     {
       "id": "appshots",
@@ -132,6 +164,20 @@
       "title": "Automation Extensions",
       "description": "Optional multi-time scheduling and eager automation_update tool exposure.",
       "defaultEnabled": false,
+      "catalogSubfeatures": [
+        {
+          "id": "multi-time-schedules",
+          "title": "Multiple schedule times",
+          "description": "Support multiple times in an automation recurrence rule.",
+          "enabledWhen": "parent"
+        },
+        {
+          "id": "eager-automation-tool",
+          "title": "Eager automation tool",
+          "description": "Expose automation_update without waiting for dynamic tool discovery.",
+          "enabledWhen": "parent"
+        }
+      ],
       "entrypoints": {
         "patchDescriptors": "./patch.js"
       }
@@ -147,10 +193,51 @@
       }
     },
     {
+      "id": "chatgpt-dil-markdown-fallback",
+      "title": "ChatGPT reply Markdown fallback",
+      "description": "Show the saved Markdown reply when the interactive reply renderer fails to start or render.",
+      "defaultEnabled": false,
+      "entrypoints": {
+        "patchDescriptors": "./patch.js"
+      }
+    },
+    {
+      "id": "chatgpt-dots-any-country",
+      "title": "ChatGPT Dots in Any Country",
+      "description": "Keep the ChatGPT Dots entry route visible when the account response is country-gated.",
+      "defaultEnabled": false,
+      "entrypoints": {
+        "patchDescriptors": "./patch.js"
+      }
+    },
+    {
+      "id": "chatgpt-sidebar-separate-history",
+      "title": "Separate ChatGPT Sidebar History",
+      "description": "Show only ChatGPT conversations in the ChatGPT product sidebar; Codex Work stays in the Codex sidebar.",
+      "defaultEnabled": false,
+      "entrypoints": {
+        "patchDescriptors": "./patch.js"
+      }
+    },
+    {
       "id": "chronicle-skysight",
       "title": "Chronicle / Skysight Activity Memory",
       "description": "Opt-in Linux activity memory with Chronicle controls and a standalone Skysight MCP server.",
       "defaultEnabled": false,
+      "catalogSubfeatures": [
+        {
+          "id": "chronicle-controls",
+          "title": "Chronicle controls",
+          "description": "Provide Chronicle activity-capture controls; capture still requires runtime opt-in.",
+          "enabledWhen": "parent"
+        },
+        {
+          "id": "skysight-mcp",
+          "title": "Skysight MCP",
+          "description": "Ship the standalone activity-memory MCP plugin for querying captured desktop context.",
+          "enabledWhen": "parent"
+        }
+      ],
       "entrypoints": {
         "patchDescriptors": "./patch.js",
         "stageHook": "./stage.sh",
@@ -200,6 +287,28 @@
       }
     },
     {
+      "id": "community-features-in-gui-settings",
+      "title": "Community Features in GUI Settings",
+      "description": "Show a read-only community feature dependency tree with build status in Settings > General.",
+      "defaultEnabled": false,
+      "gentoo": {
+        "supported": true
+      },
+      "entrypoints": {
+        "patchDescriptors": "./patch.js"
+      },
+      "packageHooks": [
+        {
+          "source": "./package.sh",
+          "formats": [
+            "deb",
+            "rpm",
+            "pacman"
+          ]
+        }
+      ]
+    },
+    {
       "id": "community-profile-isolation",
       "title": "Community Profile Isolation",
       "description": "Pins ChatGPT Community to its own Codex state, Electron profile, CLI, and child-command environment for every launch path, including absolute updater relaunches.",
@@ -232,6 +341,20 @@
       "title": "Linux Computer Use",
       "description": "Optional Linux desktop-control UI and native MCP backend integration.",
       "defaultEnabled": false,
+      "catalogSubfeatures": [
+        {
+          "id": "native-control",
+          "title": "Native computer control",
+          "description": "Ship the native computer-use bridge and backend; Any App access still requires runtime enablement and OS permissions.",
+          "enabledWhen": "parent"
+        },
+        {
+          "id": "running-app-picker",
+          "title": "Running application picker",
+          "description": "Populate the native application picker with running Linux windows and desktop-entry icons.",
+          "enabledWhen": "parent"
+        }
+      ],
       "entrypoints": {
         "patchDescriptors": "./patch.js",
         "stageHook": "./stage.sh"
@@ -258,9 +381,30 @@
     },
     {
       "id": "copilot-reasoning-effort",
-      "title": "Copilot Reasoning Effort Defaults",
-      "description": "Opt-in patch that lets Copilot-auth sessions persist and select reasoning effort defaults on Linux.",
+      "title": "Copilot Reasoning Effort",
+      "description": "Opt-in patch that lets Copilot-auth sessions select model-supported reasoning effort for the next turn on Linux.",
       "defaultEnabled": false,
+      "entrypoints": {
+        "patchDescriptors": "./patch.js"
+      }
+    },
+    {
+      "id": "desktop-identity",
+      "title": "Community Desktop Identity",
+      "description": "Use the ChatGPT Community desktop entry as Electron's desktop name so notifications and child processes resolve the installed Community icon.",
+      "defaultEnabled": false,
+      "entrypoints": {
+        "patchDescriptors": "./patch.js"
+      }
+    },
+    {
+      "id": "desktop-new-window",
+      "title": "New Window desktop action",
+      "description": "Open a fresh ChatGPT Community window from the desktop launcher.",
+      "defaultEnabled": false,
+      "gentoo": {
+        "supported": true
+      },
       "entrypoints": {
         "patchDescriptors": "./patch.js"
       }
@@ -334,6 +478,13 @@
         "patchDescriptors": "./patch.js",
         "stageHook": "./stage.sh"
       },
+      "runtimeHooks": {
+        "launcher": {
+          "source": "hyprland-launcher.sh",
+          "name": "global-dictation-hyprland.sh",
+          "mode": "0755"
+        }
+      },
       "resources": [
         {
           "source": "bin/global-dictation-release-monitor",
@@ -370,6 +521,26 @@
       "title": "Linux Performance Workarounds",
       "description": "Optional measured renderer workarounds for affected Linux systems.",
       "defaultEnabled": false,
+      "catalogSubfeatures": [
+        {
+          "id": "sidebar-scrolling",
+          "title": "Sidebar scrolling workaround",
+          "description": "Apply the measured Linux sidebar scrolling workaround.",
+          "enabledWhen": "parent"
+        },
+        {
+          "id": "tab-layout",
+          "title": "Tab layout workaround",
+          "description": "Disable the affected app-shell tab layout animation.",
+          "enabledWhen": "parent"
+        },
+        {
+          "id": "streaming-markdown",
+          "title": "Streaming Markdown workaround",
+          "description": "Reduce the affected streaming Markdown animation overhead.",
+          "enabledWhen": "parent"
+        }
+      ],
       "entrypoints": {
         "patchDescriptors": "./patch.js"
       }
@@ -474,8 +645,21 @@
       "description": "Optional Linux avatar overlay placement and compositor hints.",
       "defaultEnabled": false,
       "entrypoints": {
-        "patchDescriptors": "./patch.js"
+        "patchDescriptors": "./patch.js",
+        "stageHook": "./stage.sh"
       },
+      "resources": [
+        {
+          "source": "kwin-bridge.cjs",
+          "target": ".codex-linux/features/pet-overlay/kwin-bridge.cjs",
+          "mode": "0644"
+        },
+        {
+          "source": "kwin-script.cjs",
+          "target": ".codex-linux/features/pet-overlay/kwin-script.cjs",
+          "mode": "0644"
+        }
+      ],
       "runtimeHooks": {
         "launcher": {
           "source": "launcher-hook.sh",
@@ -486,6 +670,7 @@
       "petOverlay": {
         "gravity": "bottom-right",
         "margin": 24,
+        "miniScale": 0.7,
         "allWorkspaces": true,
         "alwaysOnTop": true,
         "skipTaskbar": true,
@@ -544,6 +729,15 @@
       }
     },
     {
+      "id": "reasoning-visibility",
+      "title": "Reasoning Visibility Setting",
+      "description": "Add an opt-in General setting to show available reasoning summaries and keep them expanded after completion.",
+      "defaultEnabled": false,
+      "entrypoints": {
+        "patchDescriptors": "./patch.js"
+      }
+    },
+    {
       "id": "record-and-replay",
       "title": "Record & Replay",
       "description": "Opt-in Linux demo-to-skill recording workflow powered by codex-record-replay-linux.",
@@ -571,10 +765,39 @@
       "title": "Experimental Remote Mobile Control",
       "description": "Opt-in Linux adaptation for experimental Remote host and outbound-control flows.",
       "defaultEnabled": false,
+      "gentoo": {
+        "supported": true,
+        "dependencies": {
+          "RDEPEND": [
+            "sys-apps/util-linux"
+          ]
+        }
+      },
+      "catalogSubfeatures": [
+        {
+          "id": "mobile-host",
+          "title": "Mobile Remote host",
+          "description": "Adapt this Linux installation for experimental mobile Remote hosting, subject to account and pairing requirements.",
+          "enabledWhen": "parent"
+        },
+        {
+          "id": "outbound-control",
+          "title": "Control other devices",
+          "description": "Expose outbound Remote enrollment and connection discovery without bypassing account authorization.",
+          "enabledWhen": "parent"
+        }
+      ],
       "entrypoints": {
         "patchDescriptors": "./patch.js",
         "stageHook": "./stage.sh"
-      }
+      },
+      "resources": [
+        {
+          "source": "cold-start-hook.sh",
+          "target": ".codex-linux/cold-start.d/remote-mobile-control",
+          "mode": "0755"
+        }
+      ]
     },
     {
       "id": "shallow-repository-watches",
@@ -593,6 +816,20 @@
       "title": "Shared App-Server Socket",
       "description": "Opt-in protocol-transparent Unix socket shared by ChatGPT Community and one or more ordinary app-server clients.",
       "defaultEnabled": false,
+      "catalogSubfeatures": [
+        {
+          "id": "shared-authority",
+          "title": "Shared app-server authority",
+          "description": "Let ordinary app-server clients attach to Desktop's existing authority through its private Unix socket.",
+          "enabledWhen": "parent"
+        },
+        {
+          "id": "attached-cli",
+          "title": "Attached CLI",
+          "description": "Provide codex-desktop --cli for CLI commands attached to the running Desktop authority.",
+          "enabledWhen": "parent"
+        }
+      ],
       "entrypoints": {
         "patchDescriptors": "./patch.js"
       },
@@ -664,15 +901,6 @@
       }
     },
     {
-      "id": "tray-usage",
-      "title": "Tray Usage",
-      "description": "Show the current Codex usage remaining in the Linux system-tray menu.",
-      "defaultEnabled": false,
-      "entrypoints": {
-        "patchDescriptors": "./patch.js"
-      }
-    },
-    {
       "id": "ui-tweaks",
       "title": "UI Tweaks",
       "description": "Optional UI customization patches for ChatGPT Community.",
@@ -732,6 +960,104 @@
               }
             }
           }
+        },
+        {
+          "name": "dock-icon",
+          "settings": {
+            "tweaks": {
+              "appearance": {
+                "dockIcon": {
+                  "enabled": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "suggested-prompts",
+          "settings": {
+            "tweaks": {
+              "home": {
+                "suggestedPrompts": {
+                  "enabled": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "selected-text-annotation-submit",
+          "settings": {
+            "tweaks": {
+              "selection": {
+                "annotationSubmit": {
+                  "enabled": true
+                }
+              }
+            }
+          }
+        }
+      ],
+      "catalogSubfeatures": [
+        {
+          "id": "dock-icon",
+          "title": "Dock icon",
+          "description": "Expose the Dock icon selector and synchronize the selected icon with Linux windows, tray and supported launchers.",
+          "settingPath": "tweaks.appearance.dockIcon.enabled"
+        },
+        {
+          "id": "ui-font-size",
+          "title": "Extended UI font size",
+          "description": "Raise the UI font-size maximum to a configurable value.",
+          "settingPath": "tweaks.appearance.uiFontSize.enabled"
+        },
+        {
+          "id": "custom-font-input",
+          "title": "Custom font input",
+          "description": "Switch between installed fonts and a manually entered CSS font-family stack.",
+          "settingPath": "tweaks.appearance.customFontInput.enabled",
+          "nullishFallback": true
+        },
+        {
+          "id": "suggested-prompts",
+          "title": "Suggested prompts",
+          "description": "Expose Suggested Prompts in settings and enable project-aware cards on Home.",
+          "settingPath": "tweaks.home.suggestedPrompts.enabled"
+        },
+        {
+          "id": "model-list",
+          "title": "Expanded model picker",
+          "description": "Open the advanced picker by default and show models inline with their supported reasoning efforts.",
+          "settingPath": "tweaks.modelPicker.showModelsByDefault.enabled",
+          "enabledWhen": "not-false"
+        },
+        {
+          "id": "english-effort-labels",
+          "title": "English reasoning effort labels",
+          "description": "Keep reasoning effort names in English in the Simplified Chinese interface.",
+          "settingPath": "tweaks.reasoning.keepEffortLabelsEnglish.enabled",
+          "enabledWhen": "not-false"
+        },
+        {
+          "id": "selection-more-details",
+          "title": "Selection: More details",
+          "description": "Restore the selected-text More details action that asks Quick Chat to explain the selection.",
+          "settingPath": "tweaks.selection.moreDetails.enabled",
+          "nullishFallback": true
+        },
+        {
+          "id": "annotation-submit",
+          "title": "Annotation submit shortcut",
+          "description": "Send the active selected-text annotation with Ctrl+Enter without the regular composer intercepting it.",
+          "settingPath": "tweaks.selection.annotationSubmit.enabled",
+          "nullishFallback": true
+        },
+        {
+          "id": "sidebar-project-name",
+          "title": "Sidebar project names",
+          "description": "Apply a configurable style to project names in the sidebar.",
+          "settingPath": "tweaks.sidebar.projectName.enabled",
+          "enabledWhen": "not-false"
         }
       ],
       "tweaks": {
@@ -763,6 +1089,9 @@
           }
         },
         "selection": {
+          "annotationSubmit": {
+            "enabled": false
+          },
           "moreDetails": {
             "enabled": false
           }
@@ -773,6 +1102,25 @@
             "style": "font-weight: 700 !important;"
           }
         }
+      }
+    },
+    {
+      "id": "usage-limit-send-attempt",
+      "title": "Attempt Sends After Usage Limit",
+      "description": "Keeps the local Codex composer send action available when the signed-in ChatGPT account reports exhausted usage.",
+      "defaultEnabled": false,
+      "entrypoints": {
+        "patchDescriptors": "./patch.js"
+      }
+    },
+    {
+      "id": "wayland-global-shortcuts",
+      "title": "Wayland Global Shortcuts",
+      "description": "Use native Wayland portals for built-in popout, Mini/Pet, Appshots, voice and meeting shortcuts.",
+      "defaultEnabled": false,
+      "entrypoints": {
+        "patchDescriptors": "./patch.js",
+        "stageHook": "./stage.sh"
       }
     }
   ]
