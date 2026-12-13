@@ -73,13 +73,36 @@ jobs:
     # Notify once after all evaluation channels pass, without waiting for builds.
     if: ${{ github.event_name == 'push' && vars.NUR_REGISTERED == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-    - name: Trigger NUR update
-      # NUR rejects notifications within five minutes of its last workflow.
+    - name: Trigger NUR update for the latest push
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
-        curl --fail-with-body --show-error --silent \
-          --retry 8 --retry-delay 60 --retry-max-time 600 \
-          -X POST "https://nur-update.nix-community.org/update?repo=lihaoze123"
+        # Coalesce bursts of merges. Check again after each rate-limit wait.
+        sleep 30
+        for attempt in 1 2 3; do
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "A newer push superseded this notification."
+            exit 0
+          fi
+          status=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
+            --output "$RUNNER_TEMP/nur-response" --write-out '%{http_code}' \
+            -X POST "https://nur-update.nix-community.org/update?repo=lihaoze123") || status=000
+          case "$status" in
+            2??) exit 0 ;;
+            429) delay=310 ;; # NUR enforces a five-minute cooldown.
+            000|408|5??) delay=30 ;;
+            *) break ;;
+          esac
+          if (( attempt < 3 )); then
+            echo "NUR returned $status, retrying in ${delay}s."
+            sleep "$delay"
+          fi
+        done
+        echo "::error::NUR notification failed (HTTP $status)"
+        exit 1
 
   eval:
     runs-on: ubuntu-latest
