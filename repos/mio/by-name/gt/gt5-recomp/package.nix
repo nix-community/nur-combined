@@ -176,7 +176,9 @@ stdenv.mkDerivation {
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_C_COMPILER=${clang}/bin/clang \
         -DCMAKE_CXX_COMPILER=${clang}/bin/clang++ \
-        -DGT5_CPU=sse42 \
+        -DCMAKE_C_FLAGS=-march=x86-64-v3 \
+        -DCMAKE_CXX_FLAGS=-march=x86-64-v3 \
+        -DGT5_CPU=avx2 \
         -DPS3RECOMP_DIR="$root/ps3recomp"
       cmake --build build-native --target gt5 --parallel "$NIX_BUILD_CORES"
     )

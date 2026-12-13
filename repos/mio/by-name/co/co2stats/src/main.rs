@@ -5,10 +5,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui::prelude::*;
 use gpui::*;
-use gpui_component::input::{Input, InputState};
+use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::{ActiveTheme, Root};
 use gpui_platform::application;
+use chrono::Local;
 use rusqlite::{Connection, params};
 use serialport::SerialPort;
 
@@ -222,7 +223,7 @@ struct CharttyView {
     last_autoconnect_attempt: f64,
     // input
     input_state: Option<Entity<InputState>>,
-    input_subscribed: bool,
+    pending_submit: bool,
     // pending
     pending_command: Option<String>,
     expecting_log_dump: bool,
@@ -272,7 +273,7 @@ impl CharttyView {
             saved_serial_autoconnect_paused: false,
             last_autoconnect_attempt: 0.0,
             input_state: None,
-            input_subscribed: false,
+            pending_submit: false,
             pending_command: None,
             expecting_log_dump: false,
             log_dump_active: false,
@@ -835,18 +836,16 @@ fn timestamp_now() -> String {
 }
 
 fn time_format_now() -> String {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_secs();
-    format!("{}", now)
+    Local::now().format("%Y%m%d_%H%M%S").to_string()
 }
 
 fn format_local_time(ts: f64) -> String {
-    // UTC formatted
-    let secs = ts as i64;
-    // simple: use chrono? not available maybe. Use libc? Just format epoch.
-    format!("{}", secs)
+    use chrono::TimeZone;
+    if let Some(dt) = chrono::Local.timestamp_opt(ts as i64, 0).single() {
+        dt.format("%Y-%m-%d %H:%M:%S").to_string()
+    } else {
+        format!("{}", ts as i64)
+    }
 }
 
 fn which(cmd: &str) -> bool {
@@ -882,10 +881,24 @@ impl Render for CharttyView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.poll_serial(cx);
         let entity = cx.entity().clone();
+        if self.pending_submit {
+            self.pending_submit = false;
+            self.handle_input_submit(window, cx);
+        }
 
         // input state
         if self.input_state.is_none() {
             let is = cx.new(|cx| InputState::new(window, cx));
+            let entity_sub = entity.clone();
+            cx.subscribe(&is, move |_this, _input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    entity_sub.update(cx, |this, cx| {
+                        this.pending_submit = true;
+                        cx.notify();
+                    });
+                }
+            })
+            .detach();
             self.input_state = Some(is);
         }
 

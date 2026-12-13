@@ -9,6 +9,7 @@ gpui-platform = { package = "gpui-pre-platform", version = "=0.3.14" }
 gpui-component = "0.11.0"
 serialport = "4"
 rusqlite = "0.31"
+chrono = "0.4"
 
 [[bin]]
 name = "co2stats"

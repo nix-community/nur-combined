@@ -51,6 +51,7 @@ nix build --impure --expr '
 ```
 
 The supported build targets are `x86_64-linux` and `x86_64-darwin`. The
-upstream recompiler currently emits x86-64 code, so Apple Silicon is not a
+package requires an x86-64-v3 CPU and builds with upstream's AVX2 mode.
+The upstream recompiler currently emits x86-64 code, so Apple Silicon is not a
 supported target. Linux uses Vulkan; macOS uses the pinned runtime's Metal
 backend.
