@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         package:
-          - ccpocket-bridge
+          - sozoro-bridge
           - kagiana
           - roots
           - givy
@@ -27,7 +27,7 @@ jobs:
           # --use-github-releases is required: the releases.atom feed only carries the
           # most recent ~20 entries, and the other components now ship far more often
           # than bridge, pushing bridge releases out of that window.
-          - package: ccpocket-bridge
+          - package: sozoro-bridge
             nix-update-extra-args: "--version-regex 'bridge/v(.+)' --use-github-releases"
     steps:
     - name: Checkout repository

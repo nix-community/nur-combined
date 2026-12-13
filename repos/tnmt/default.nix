@@ -26,7 +26,7 @@
 
   oneaws = pkgs.callPackage ./pkgs/oneaws { };
   kagiana = pkgs.callPackage ./pkgs/kagiana { };
-  ccpocket-bridge = pkgs.callPackage ./pkgs/ccpocket-bridge { };
+  sozoro-bridge = pkgs.callPackage ./pkgs/sozoro-bridge { };
   mdhq = pkgs.callPackage ./pkgs/mdhq { };
   # bun2nix is only available when this file is evaluated through the flake
   # (flake.nix passes bun2nix.packages.${system}.default). The legacy
