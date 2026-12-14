@@ -8,11 +8,11 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "some-sass-language-server";
-  version = "2.3.9";
+  version = "2.3.10";
 
   src = fetchurl {
     url = "https://registry.npmjs.org/some-sass-language-server/-/some-sass-language-server-${version}.tgz";
-    hash = "sha256-/8EdX7KsRm865j6GUa9wVnh5MxEkkWaEZG+aNzebKso=";
+    hash = "sha256-pziOAFbrcD7Z/HvObWFZLoQt7nzZB6tOrztD5A/4Dhs=";
   };
 
   installPhase = ''
