@@ -1,0 +1,56 @@
+--- a/libs/video/cellGcmSys.c	2026-12-14 19:04:28.040823153 +1100
++++ b/libs/video/cellGcmSys.c	2026-12-14 19:04:28.025823203 +1100
+@@ -1781,7 +1781,24 @@
+             u32 py  = s_gcm2d.point >> 16;
+             u32 dst_pitch = s_gcm2d.pitch >> 16;
+             int local = (s_gcm2d.dst_dma != 0xFEED0001u);
+-            u32 base = cellGcmResolveLocated(local, s_gcm2d.dst_offset);
++            /* The destination surface and its base address stay the same for a
++             * whole inline transfer (one SET_POINT, then 0x0400..0x07FC), so
++             * resolve it once instead of for every pixel. */
++            static u32 s_inline_base_cache_off = 0;
++            static int  s_inline_base_cache_local = -1;
++            static u32  s_inline_base_cache_base = 0;
++            static int  s_inline_base_cache_valid = 0;
++            u32 base;
++            if (s_inline_base_cache_valid && local == s_inline_base_cache_local &&
++                s_gcm2d.dst_offset == s_inline_base_cache_off) {
++                base = s_inline_base_cache_base;
++            } else {
++                base = cellGcmResolveLocated(local, s_gcm2d.dst_offset);
++                s_inline_base_cache_off = s_gcm2d.dst_offset;
++                s_inline_base_cache_local = local;
++                s_inline_base_cache_base = base;
++                s_inline_base_cache_valid = 1;
++            }
+             { static int _it = 0;
+               if (PS3_LOG_FIRST(_it, 6))
+                   printf("[GCM2D] inline write dst=0x%08X (off=0x%X dma=0x%X pt=%u,%u pitch=%u) = 0x%08X\n",
+@@ -3451,6 +3468,27 @@
+              * which can match, are skipped. Most of a frame's words come this
+              * way (God of War HD: about five million vertex-program microcode and
+              * constant words a second). */
++            /* Inline 2D transfers (subchannels 4/5, methods 0x0400..0x07FC) are a run of
++             * one pixel per word. Handle them in one pass so the per-pixel dispatch
++             * (method extraction, diagnostic checks) is skipped; the destination
++             * base is resolved once by the cache above. GCM_ENGINE_RUNS does not
++             * apply: these words never go to the 3D engines. */
++            if (!gcm_word_diag_switch() && count && (subch == 4 || subch == 5) &&
++                method >= 0x0400u && method <= 0x07FCu &&
++                ((s_fifo_getoff + 4) >> 20) == ((s_fifo_getoff + count * 4) >> 20)) {
++                const u32 dea = gcm_io2ea(s_fifo_getoff + 4);
++                if (dea) {
++                    s_fifo_words += count;
++                    { const unsigned long long ph = gcm_ph_start();
++                      for (u32 i = 0; i < count; i++) {
++                          const u32 m = type == 0 ? method + i * 4u : method;
++                          gcm_2d_method(subch, m, vm_read32(dea + i * 4));
++                      }
++                      gcm_ph_add(2, ph); }
++                    s_fifo_getoff += 4 + count * 4;
++                    continue;
++                }
++            }
+             /* Subchannel 1 takes this path only once it is known to be 3D (gcm_subch1_is_m2mf). */
+             if (!gcm_word_diag_switch() && count && (subch == 0 || (subch == 1 && !s1_2d && s_subch1_m2mf == 0)) &&
+                 ((s_fifo_getoff + 4) >> 20) == ((s_fifo_getoff + count * 4) >> 20)) {
