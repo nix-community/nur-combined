@@ -81,6 +81,7 @@
     kicad
     wireguard-tools
     keyspersecond
+    saturn4-bridge
   '';
 
   services.power-profiles-daemon.enable = true;
