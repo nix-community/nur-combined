@@ -1,0 +1,113 @@
+From: nurpkgs
+Subject: [PATCH] Use the host path separator for the port folder on POSIX
+
+The Linux port keeps upstream's source and its Windows layout. Upstream writes
+the Windows separator into every path unconditionally, so a no-argument start
+looked for a file named "game\EMAIN.ELF" (one name with backslashes) inside the
+store path of the wrapper and failed. Build the same names with the host's
+separator instead, and on POSIX take the launch directory when it holds the
+game's folder, because the exe folder is a read-only store path under Nix
+("nix run .#pkg" from a directory that holds game/ now works). Windows keeps
+its current search order.
+
+--- a/main.cpp
++++ b/main.cpp
+@@ -1215,11 +1215,22 @@
+ static char s_game_elf[1024];
+ static char s_game_dir[1024];
+ 
++/* The layout above is written with the host's separator: upstream spells it
++ * with the Windows one, which on a POSIX host asks for a file literally named
++ * "game\EMAIN.ELF". */
++#ifdef _WIN32
++#  define GT6_SEP      "\\"
++#  define GT6_SEP_CHAR '\\'
++#else
++#  define GT6_SEP      "/"
++#  define GT6_SEP_CHAR '/'
++#endif
++
+ /* The checkout uses game.path; the standalone package keeps its own game/. */
+ static bool locate_routed_game(const char* root)
+ {
+     char route_file[1100], relative[1024];
+-    snprintf(route_file, sizeof route_file, "%s\\game.path", root);
++    snprintf(route_file, sizeof route_file, "%s" GT6_SEP "game.path", root);
+     FILE* f = fopen(route_file, "rb");
+     if (!f) return false;
+     const bool read = fgets(relative, sizeof relative, f) != NULL;
+@@ -1227,7 +1238,7 @@
+     if (!read) return false;
+     relative[strcspn(relative, "\r\n")] = 0;
+     if (!*relative || relative[0] == '/' || relative[0] == '\\' || strchr(relative, ':')) return false;
+-    const int n = snprintf(s_game_elf, sizeof s_game_elf, "%s\\%s\\EMAIN.ELF", root, relative);
++    const int n = snprintf(s_game_elf, sizeof s_game_elf, "%s" GT6_SEP "%s" GT6_SEP "EMAIN.ELF", root, relative);
+     return n > 0 && n < (int)sizeof s_game_elf && GetFileAttributesA(s_game_elf) != INVALID_FILE_ATTRIBUTES;
+ }
+ 
+@@ -1236,7 +1247,7 @@
+     const char* e = getenv(var);
+     if (e && *e) return;
+     char p[1100];
+-    snprintf(p, sizeof p, "%s\\%s", s_game_dir, sub);
++    snprintf(p, sizeof p, "%s" GT6_SEP "%s", s_game_dir, sub);
+     _putenv_s(var, p);
+ }
+ 
+@@ -1248,21 +1259,30 @@
+     } else {
+         char root[1024];
+         DWORD n = GetModuleFileNameA(NULL, root, (DWORD)sizeof root);
+-        if (!n || n >= sizeof root) strcpy(root, ".\\GT6Recomp.exe");
+-        char* s = strrchr(root, '\\');
++        if (!n || n >= sizeof root) strcpy(root, "." GT6_SEP "GT6Recomp.exe");
++        char* s = strrchr(root, GT6_SEP_CHAR);
+         if (s) *s = 0;
++#ifndef _WIN32
++        /* Nix installs the exe into a read-only store path, so the game's folder
++         * is never beside it: take the launch directory when it holds one. */
++        char cwd[1024], probe[1100];
++        if (getcwd(cwd, sizeof cwd)) {
++            snprintf(probe, sizeof probe, "%s" GT6_SEP "game" GT6_SEP "EMAIN.ELF", cwd);
++            if (GetFileAttributesA(probe) != INVALID_FILE_ATTRIBUTES) strcpy(root, cwd);
++        }
++#endif
+         if (!locate_routed_game(root))
+-            snprintf(s_game_elf, sizeof s_game_elf, "%s\\game\\EMAIN.ELF", root);
+-        if (GetFileAttributesA(s_game_elf) == INVALID_FILE_ATTRIBUTES && (s = strrchr(root, '\\')) != NULL) {
++            snprintf(s_game_elf, sizeof s_game_elf, "%s" GT6_SEP "game" GT6_SEP "EMAIN.ELF", root);
++        if (GetFileAttributesA(s_game_elf) == INVALID_FILE_ATTRIBUTES && (s = strrchr(root, GT6_SEP_CHAR)) != NULL) {
+             *s = 0;                                    /* the exe sits in <root>\build-release */
+             if (!locate_routed_game(root))
+-                snprintf(s_game_elf, sizeof s_game_elf, "%s\\game\\EMAIN.ELF", root);
++                snprintf(s_game_elf, sizeof s_game_elf, "%s" GT6_SEP "game" GT6_SEP "EMAIN.ELF", root);
+         }
+         SetCurrentDirectoryA(root);    /* files with a relative name stay inside the port's folder */
+     }
+     snprintf(s_game_dir, sizeof s_game_dir, "%s", s_game_elf);
+-    for (char* p = s_game_dir; *p; p++) if (*p == '/') *p = '\\';
+-    char* s = strrchr(s_game_dir, '\\');
++    for (char* p = s_game_dir; *p; p++) if (*p == '/' || *p == '\\') *p = GT6_SEP_CHAR;
++    char* s = strrchr(s_game_dir, GT6_SEP_CHAR);
+     if (s) *s = 0; else strcpy(s_game_dir, ".");
+     default_dir("PS3_VFS_ROOT", "dev_bdvd");
+     default_dir("PS3_HDD0_ROOT", "dev_hdd0");
+@@ -1393,7 +1413,7 @@
+     if (!getenv("PAD_WHEEL_MAP")) {
+         char path[1024];
+         const DWORD n = GetModuleFileNameA(nullptr, path, (DWORD)sizeof path);
+-        char* slash = (n && n < sizeof path - 16) ? strrchr(path, '\\') : nullptr;
++        char* slash = (n && n < sizeof path - 16) ? strrchr(path, GT6_SEP_CHAR) : nullptr;
+         if (slash) { strcpy(slash + 1, "GT6Wheel.txt"); _putenv_s("PAD_WHEEL_MAP", path); }
+     }
+     /* Paths outside every mount point fail as on the console. The game probes "/specdb" and "/database" for
+@@ -1540,7 +1560,8 @@
+     uint32_t entry = ppu_load_elf(elf);
+     if (!entry) {
+         fprintf(stderr, "ERROR: could not load %s\n"
+-                        "       (expected beside the exe: game\\EMAIN.ELF with game\\dev_bdvd and game\\dev_hdd0;\n"
++                        "       (expected in game" GT6_SEP "EMAIN.ELF in the start folder or beside the exe, with\n"
++                        "        game" GT6_SEP "dev_bdvd and game" GT6_SEP "dev_hdd0;\n"
+                         "        or give the ELF as first argument)\n", elf);
+         return 1;
+     }

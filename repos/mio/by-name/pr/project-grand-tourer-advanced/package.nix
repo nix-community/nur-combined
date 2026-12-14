@@ -75,6 +75,11 @@ clangStdenv.mkDerivation {
     patch -d ps3recomp -p1 --forward --silent \
       < ${./ps3recomp-linux-live-draw-stubs.patch}
 
+    # The runner builds its folder paths with the Windows separator; a POSIX
+    # start then asks for a file named "game\EMAIN.ELF". Use the host separator
+    # and look in the launch directory first (the store path is read-only).
+    patch -p1 --forward --silent < ${./main-posix-paths.patch}
+
     # The movie-post path uses a Windows-only D3D11 converter; on Linux use a
     # no-op stub so the SPU fallback is always taken.
     cp ${./gt6_movie_gpu.h} gt6_movie_gpu.h
@@ -234,6 +239,12 @@ clangStdenv.mkDerivation {
     "-DPS3RECOMP_RSX_VULKAN=ON"
     "-DPS3RECOMP_VULKAN_INCLUDE_DIR=${lib.getDev vulkan-headers}/include"
     "-DCMAKE_BUILD_TYPE=Release"
+    # The result targets x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, MOVBE, POPCNT,
+    # F16C) for both the lifted PPU code and the lifted SPU code. Set them here
+    # so the instruction set is fixed by the recipe and never follows the
+    # machine that runs the build.
+    "-DGT6_PPU_ARCH=V3"
+    "-DGT6_SPU_SIMD=AVX2"
   ];
 
   postInstall = ''

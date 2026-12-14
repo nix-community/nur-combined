@@ -12,6 +12,8 @@ build unchanged and adds a Linux build against ps3recomp's Vulkan RSX backend:
   window are compiled out or answer "not available".
 - The F2 menu (Dear ImGui on the D3D12 renderer) is replaced by stubs that
   keep its settings at their defaults.
+- The x86-64-v3 branch passes -ffp-contract=off with the clang-cl spelling; on
+  POSIX the driver takes "/clang:..." as a file name, so use the plain flag.
 diff -ruN a/CMakeLists.txt b/CMakeLists.txt
 --- a/CMakeLists.txt	2026-12-14 11:45:37.000000000 +1100
 +++ b/CMakeLists.txt	2026-12-14 13:53:40.884475089 +1100
@@ -98,6 +100,26 @@ diff -ruN a/CMakeLists.txt b/CMakeLists.txt
          # The lift spells PPC arithmetic as signed C arithmetic, which must wrap;
          # without this, clang exploits overflow UB (e.g. folds "x*x < 0" to false).
          -fwrapv
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -662,7 +662,14 @@
+ set(_gt6_tuned_targets ${PROJECT_NAME} ps3recomp_runtime)
+ if(GT6_PPU_ARCH STREQUAL "V3" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+     foreach(_t ${_gt6_tuned_targets})
+-        target_compile_options(${_t} PRIVATE -mavx2 -mfma -mbmi -mbmi2 -mlzcnt -mmovbe -mpopcnt -mf16c /clang:-ffp-contract=off)
++        target_compile_options(${_t} PRIVATE -mavx2 -mfma -mbmi -mbmi2 -mlzcnt -mmovbe -mpopcnt -mf16c)
++        # "/clang:" tells clang-cl to forward a flag; the POSIX driver would
++        # read it as a file name and fail to build.
++        if(MSVC)
++            target_compile_options(${_t} PRIVATE /clang:-ffp-contract=off)
++        else()
++            target_compile_options(${_t} PRIVATE -ffp-contract=off)
++        endif()
+     endforeach()
+ endif()
+ # [GT6 0232] gt6_cpu_check.c is the exe's real entry point (/ENTRY) and checks CPUID / XGETBV before any code that was
+
 diff -ruN a/gt6_host.cpp b/gt6_host.cpp
 --- a/gt6_host.cpp	2026-12-14 11:45:37.000000000 +1100
 +++ b/gt6_host.cpp	2026-12-14 13:47:07.120168413 +1100

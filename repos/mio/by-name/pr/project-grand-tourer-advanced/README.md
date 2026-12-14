@@ -23,6 +23,11 @@ build on ps3recomp's Vulkan RSX backend.
   credit lock, career unlock and PP lock are **not available yet**.
 - `ps3recomp-linux-live-draw-stubs.patch` gives non-Windows builds the live
   renderer's globals, which `cellGcmSys.c` and the runner name on every host.
+- `main-posix-paths.patch` builds the port's folder paths with the host's
+  separator (upstream writes `\` everywhere) and, with no argument, looks for
+  `game/EMAIN.ELF` in the launch directory first, because the exe's own folder
+  is a read-only store path under Nix. An ELF path as first argument still
+  selects that file's folder.
 
 ## Game data: full pipeline from disc ISO (default)
 
@@ -59,6 +64,35 @@ nix build --impure --expr '
     generatedGameData = /path/to/lift;
   })'
 ```
+
+## Running
+
+The default `gameFiles` is `gt6bces01893` (the EU disc dump with update 1.22),
+so every lift step runs during `nix build`: locate and decrypt `EMAIN.SELF`,
+lift the PPU code, apply the RPCS3 patches and the post-lift passes. Nothing is
+lifted at run time.
+
+The build targets **x86-64-v3** (AVX2, FMA, BMI1/2, LZCNT, MOVBE, POPCNT,
+F16C) for the port's sources, the runtime and the lifted PPU and SPU code. The
+instruction set is set by the recipe, not read from the build machine, so the
+result is the same on any x86-64 build host. It needs an x86-64-v3 CPU to run.
+
+The package ships the executable only; the game data stays outside the store.
+Put `EMAIN.ELF` with the game's `dev_bdvd`, `dev_hdd0`, `dev_hdd1` and
+`dev_flash` folders in `game/` under the directory you start the port from:
+
+```sh
+cd /path/to/port-install && nix run <flake>#project-grand-tourer-advanced
+```
+
+Or name the ELF directly:
+
+```sh
+nix run <flake>#project-grand-tourer-advanced -- /path/to/game/EMAIN.ELF
+```
+
+The `PS3_VFS_ROOT`, `PS3_HDD0_ROOT`, `PS3_HDD1_ROOT` and `PS3_DEV_FLASH`
+variables override each folder.
 
 ## What is verified
 
