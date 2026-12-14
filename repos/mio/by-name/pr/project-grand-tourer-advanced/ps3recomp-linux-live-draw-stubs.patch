@@ -1,0 +1,35 @@
+From: nurpkgs
+Subject: [PATCH] Keep the D3D12 live renderer's globals for non-Windows builds
+
+cellGcmSys.c and a port's runner name the live renderer's globals and helpers
+on every host, but rsx_live_draw.c defines them only on Windows. On Linux the
+Vulkan backend draws, so these stay inert.
+--- a/libs/video/rsx_live_draw.c	2026-12-14 13:59:31.712252909 +1100
++++ b/libs/video/rsx_live_draw.c	2026-12-14 13:57:39.728643027 +1100
+@@ -28,6 +28,26 @@
+ #if !defined(_WIN32)
+ 
+ /* Non-Windows: the whole path is a no-op (D3D12 is Windows-only). */
++/* The globals and helpers below belong to the D3D12 live renderer, but the
++ * runtime (cellGcmSys.c) and a port's runner still name them on every host.
++ * A non-Windows build draws with the Vulkan backend, so they stay inert. */
++int g_ld_vreuse_stats;
++int g_ld_vslab_ab;
++int g_ld_gpu_aa_ab;
++int g_ld_vslab_mb;
++int g_ld_vrun_ab;
++int g_ld_vdir_ab;
++int g_ld_vspr_ab;
++int g_ld_fast_ab;
++int g_ld_wws_ab;
++int g_ld_wwsub_ab;
++void rsx_ww_note_write(u32 ea, u32 bytes) { (void)ea; (void)bytes; }
++void rsx_live_draw_picture_log(const char* fmt, ...) { (void)fmt; }
++int  rsx_live_draw_depth_resolve_blit(u32 src_loc, u32 src_abs, u32 src_pitch, u32 ds, u32 dt,
++                                     u32 dst_loc, u32 dst_abs, u32 dst_pitch,
++                                     u32 out_x, u32 out_y, u32 out_w, u32 out_h)
++{ (void)src_loc; (void)src_abs; (void)src_pitch; (void)ds; (void)dt; (void)dst_loc; (void)dst_abs;
++  (void)dst_pitch; (void)out_x; (void)out_y; (void)out_w; (void)out_h; return 0; }
+ int  rsx_live_draw_enabled(void) { return 0; }
+ int  rsx_live_draw_init(void* hwnd, u32 w, u32 h, rsx_live_guest_ptr_fn f, void* u)
+ { (void)hwnd; (void)w; (void)h; (void)f; (void)u; return 0; }

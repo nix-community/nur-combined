@@ -1,0 +1,368 @@
+From: nurpkgs
+Subject: [PATCH] Build and run the port on Linux with the Vulkan RSX backend
+
+The upstream port is Windows/Direct3D 12 only. This patch keeps the Windows
+build unchanged and adds a Linux build against ps3recomp's Vulkan RSX backend:
+
+- CMakeLists.txt links the Vulkan backend instead of D3D12 and leaves out the
+  Direct3D 12 sources (the Dear ImGui backend, the D3D12 entry point check).
+- windows.h resolves to ps3recomp's POSIX Win32 shim, and gt6_posix_compat.h
+  supplies the few names the shim does not.
+- Host-source diagnostics that walk PE headers, the TEB or the foreground
+  window are compiled out or answer "not available".
+- The F2 menu (Dear ImGui on the D3D12 renderer) is replaced by stubs that
+  keep its settings at their defaults.
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-14 11:45:37.000000000 +1100
++++ b/CMakeLists.txt	2026-12-14 13:53:40.884475089 +1100
+@@ -289,17 +289,27 @@
+ # port) drawn by the live renderer. The ImGui include directory is scoped to these sources (see the SPU note below:
+ # a target-wide include would rebuild every lifted TU).
+ set(GT6_MENU_SOURCES
++    gt6_menu_engine.cpp
+     gt6_menu_ui.cpp
+     third_party/imgui/imgui.cpp
+     third_party/imgui/imgui_draw.cpp
+     third_party/imgui/imgui_tables.cpp
+-    third_party/imgui/imgui_widgets.cpp
+-    third_party/imgui/backends/imgui_impl_dx12.cpp)
++    third_party/imgui/imgui_widgets.cpp)
++# The menu's Dear ImGui backend is Direct3D 12, which is Windows-only. On the
++# Linux port the menu is built without a backend (the overlay draws nothing).
++if(WIN32)
++    list(APPEND GT6_MENU_SOURCES third_party/imgui/backends/imgui_impl_dx12.cpp)
++else()
++    # The menu's engine edits Direct3D 12 state and its UI is drawn by the live
++    # D3D12 renderer; the Linux port has neither yet. The stubs below keep the
++    # settings the rest of the port reads at their defaults.
++    list(REMOVE_ITEM GT6_MENU_SOURCES gt6_menu_ui.cpp gt6_menu_engine.cpp)
++    list(APPEND GT6_MENU_SOURCES gt6_linux_menu_stubs.cpp)
++endif()
+ set_source_files_properties(${GT6_MENU_SOURCES} PROPERTIES
+     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
+ 
+ add_executable(${PROJECT_NAME}
+-    gt6_cpu_check.c
+     main.cpp
+     stubs.cpp
+     gt6_host.cpp
+@@ -307,7 +317,6 @@
+     gt6_wall_sense.cpp
+     gt6_ai_lights.cpp
+     gt6_patch_caves.cpp
+-    gt6_menu_engine.cpp
+     ${GT6_MENU_SOURCES}
+     ${PS3RECOMP_SCAFFOLD}
+     ${HLE_NID_TABLE}
+@@ -568,6 +577,9 @@
+ # anything a POSIX linker can find; the D3D12 backend's own imports come in
+ # through the #pragma comment(lib) in libs/video/rsx_d3d12_backend.c.
+ if(WIN32)
++    # The CPU check is the executable's own entry point (linker /ENTRY); the
++    # POSIX host starts at main() and has no MessageBox to report to.
++    target_sources(${PROJECT_NAME} PRIVATE gt6_cpu_check.c)
+     # Decode the game's H.264 access units with the Windows hardware video
+     # decoder. Guest APIs retain their PS3 memory/PTS contracts.
+     target_sources(ps3recomp_runtime PRIVATE "${PS3RECOMP_DIR}/libs/codec/vdec_mf.cpp")
+@@ -581,6 +593,22 @@
+     )
+ endif()
+ 
++# On a POSIX host the port's own sources include <windows.h>. ps3recomp ships
++# a Win32 compatibility shim for exactly that; this small directory makes the
++# name resolve to it without touching every #include.
++if(NOT WIN32)
++    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/gt6_posix")
++    file(WRITE "${CMAKE_BINARY_DIR}/gt6_posix/windows.h"
++        "#pragma once\n"
++        "#include \"win32_compat.h\"\n"
++        "#include \"gt6_posix_compat.h\"\n"
++        "#ifndef __try\n"
++        "#  define __try if (1)\n"
++        "#  define __except(x) else if (0)\n"
++        "#endif\n")
++    target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_BINARY_DIR}/gt6_posix")
++endif()
++
+ # ---------------------------------------------------------------------------
+ # Compiler-specific flags
+ # ---------------------------------------------------------------------------
+@@ -588,6 +616,10 @@
+     target_compile_options(${PROJECT_NAME} PRIVATE
+         -Wall -Wextra -Wno-unused-parameter
+         -fno-strict-aliasing
++        # The port's sources use the MSVC spellings clang accepts elsewhere:
++        # __declspec(selectany) and the Win32 header set the POSIX shim below
++        # supplies. -fms-extensions also enables the __try / __except forms.
++        -fdeclspec
+         # The lift spells PPC arithmetic as signed C arithmetic, which must wrap;
+         # without this, clang exploits overflow UB (e.g. folds "x*x < 0" to false).
+         -fwrapv
+diff -ruN a/gt6_host.cpp b/gt6_host.cpp
+--- a/gt6_host.cpp	2026-12-14 11:45:37.000000000 +1100
++++ b/gt6_host.cpp	2026-12-14 13:47:07.120168413 +1100
+@@ -272,7 +272,11 @@
+     uint32_t k[3] = { 0, 0, 0 }; int n = 0;
+     const uint32_t sp = (uint32_t)ctx->gpr[1];
+     if (block) k[n++] = (uint32_t)ctx->lr;           /* the heap path that asks for the block */
++#ifdef _WIN32
+     __try {
++#else
++    {
++#endif
+         for (uint32_t a = sp; n < 3 && a < sp + 0x1000; a += 4) {
+             if ((!(a & 0xFFF) || a == sp) && !peek_ok(a, 4)) break;
+             const uint32_t v = peek32(a);
+@@ -280,7 +284,12 @@
+             if ((v >= 0xA1EB00 && v < 0xA1F100) || (v >= 0xAEFD00 && v < 0xB0E000)) continue;   /* operator new, heap */
+             k[n++] = v;
+         }
++#ifdef _WIN32
+     } __except (EXCEPTION_EXECUTE_HANDLER) {
++#else
++    }
++    if (0) {
++#endif
+         static LONG once = 0;
+         if (!InterlockedExchange(&once, 1)) fprintf(stderr, "[gt6-heap-hist] stack scan faulted (func_%08X tid=%u r1=0x%08X)\n", addr, (unsigned)ctx->thread_id, sp);
+     }
+diff -ruN a/gt6_linux_menu_stubs.cpp b/gt6_linux_menu_stubs.cpp
+--- a/gt6_linux_menu_stubs.cpp	1970-01-01 10:00:00.000000000 +1000
++++ b/gt6_linux_menu_stubs.cpp	2026-12-14 13:48:51.995594466 +1100
+@@ -0,0 +1,25 @@
++/*
++ * GT6 native port -- the in-game menu on Linux.
++ *
++ * The F2 menu (gt6_menu_engine.cpp / gt6_menu_ui.cpp) is Dear ImGui on the
++ * Direct3D 12 renderer and a Win32 window; neither exists on the Linux port
++ * yet, so CMakeLists.txt leaves both sources out and this file answers the
++ * settings every other part of the port asks the menu for. The defaults are
++ * the ones the menu's settings start with ("off"), so the port behaves like a
++ * fresh Windows install with the menu untouched. The in-game menu itself
++ * (credit lock, career unlock, PP lock) does not exist here yet.
++ */
++#include <cstdint>
++
++extern "C" int  gt6_menu_setting_full_hd(void) { return 0; }
++extern "C" int  gt6_menu_setting_real_res(void) { return 0; }
++extern "C" int  gt6_menu_setting_mirror_half(void) { return 0; }
++extern "C" int  gt6_menu_setting_lan_mode(void) { return 0; }
++extern "C" int  gt6_menu_setting_game_language(char* out, int n)
++{
++    (void)out; (void)n;
++    return 0;   /* the game's own language (PS3_LANG / the host locale) */
++}
++
++extern "C" void gt6_menu_install(void) { }
++extern "C" void gt6_menu_bank_book(uint32_t plain, uint32_t size) { (void)plain; (void)size; }
+diff -ruN a/gt6_posix_compat.h b/gt6_posix_compat.h
+--- a/gt6_posix_compat.h	1970-01-01 10:00:00.000000000 +1000
++++ b/gt6_posix_compat.h	2026-12-14 13:49:52.741841246 +1100
+@@ -0,0 +1,115 @@
++/*
++ * GT6 native port -- the last few Win32 names the host runner uses that
++ * ps3recomp's POSIX shim (runtime/platform/win32_compat.h) does not provide.
++ *
++ * The Linux port keeps the Windows sources unchanged where it can. What is
++ * left here falls into two groups: MSVC spellings clang has equivalents for
++ * (_byteswap_ulong, _stricmp, _BitScanReverse) and Win32 entry points that
++ * belong to Windows-only diagnostics (the window title, the foreground check
++ * behind the F12 capture gate, process start times, waitable timers). Each of
++ * those returns the same "not available" answer the code already handles, so
++ * the diagnostic simply stays quiet.
++ */
++#ifndef GT6_POSIX_COMPAT_H
++#define GT6_POSIX_COMPAT_H
++
++#ifndef _WIN32
++
++#include <stdint.h>
++#include <string.h>
++#include <strings.h>
++#include <stdlib.h>
++#include <ctype.h>
++#include <unistd.h>
++#include <limits.h>
++#include <setjmp.h>
++#include <stdio.h>
++
++#define _byteswap_ulong(x) __builtin_bswap32((uint32_t)(x))
++#define _stricmp           strcasecmp
++#define _putenv_s(n, v)    setenv((n), (v), 1)
++#define _strdup            strdup
++
++#ifndef VK_F12
++#  define VK_F12 0x7B
++#endif
++#ifndef TIMER_ALL_ACCESS
++#  define TIMER_ALL_ACCESS 0x1F0003u
++#endif
++/* VirtualAlloc accepts this on Windows; the shim has no page-write tracking. */
++#ifndef MEM_WRITE_WATCH
++#  define MEM_WRITE_WATCH 0x00200000u
++#endif
++
++typedef void* HWND;
++typedef void* HMODULE;
++typedef void* HINSTANCE;
++
++static inline unsigned char _BitScanReverse(unsigned long* index, unsigned long mask)
++{
++    if (!mask) return 0;
++    *index = (unsigned long)(63 - __builtin_clzl(mask));
++    return 1;
++}
++
++/* Windows-only diagnostics: compile, do nothing. */
++static inline HWND  GetForegroundWindow(void) { return NULL; }
++static inline short GetAsyncKeyState(int vk) { (void)vk; return 0; }
++static inline int   DeleteFileA(const char* path) { (void)path; return 0; }
++static inline HMODULE GetModuleHandleA(const char* name) { (void)name; return NULL; }
++static inline HMODULE GetModuleHandleW(const wchar_t* name) { (void)name; return NULL; }
++static inline void* GetProcAddress(HMODULE mod, const char* name) { (void)mod; (void)name; return NULL; }
++static inline int   SetWindowTextA(HWND w, const char* text) { (void)w; (void)text; return 0; }
++static inline int   GetProcessTimes(void* process, void* create, void* exit, void* kernel, void* user)
++{ (void)process; (void)create; (void)exit; (void)kernel; (void)user; return 0; }
++static inline void* CreateWaitableTimerExW(void* attr, const wchar_t* name, unsigned long flags, unsigned long access)
++{ (void)attr; (void)name; (void)flags; (void)access; return NULL; }
++static inline int   SetWaitableTimerEx(void* timer, const void* due, long period, void* routine, void* arg,
++                                       void* wake, unsigned long flags)
++{ (void)timer; (void)due; (void)period; (void)routine; (void)arg; (void)wake; (void)flags; return 0; }
++static inline unsigned long GetWindowThreadProcessId(HWND w, DWORD* pid)
++{ (void)w; if (pid) *pid = (DWORD)getpid(); return 0; }
++static inline void TerminateProcess(void* process, unsigned code)
++{ (void)process; _exit((int)code); }
++
++/* Path helpers the runner really uses: map them onto their POSIX calls. */
++static inline unsigned long GetModuleFileNameA(HMODULE mod, char* buf, unsigned long n)
++{
++    (void)mod;
++    if (!buf || !n) return 0;
++    const ssize_t r = readlink("/proc/self/exe", buf, (size_t)n - 1);
++    if (r <= 0) return 0;
++    buf[r] = 0;
++    return (unsigned long)r;
++}
++static inline unsigned long GetFullPathNameA(const char* name, unsigned long n, char* buf, char** part)
++{
++    (void)part;
++    if (!name || !buf || !n) return 0;
++    char tmp[PATH_MAX];
++    if (!realpath(name, tmp)) { strncpy(buf, name, (size_t)n - 1); buf[(size_t)n - 1] = 0; return (unsigned long)strlen(buf); }
++    strncpy(buf, tmp, (size_t)n - 1); buf[(size_t)n - 1] = 0;
++    return (unsigned long)strlen(buf);
++}
++static inline int SetCurrentDirectoryA(const char* dir) { return chdir(dir) == 0; }
++
++/* Both are used by the heap / stack diagnostics. ReadProcessMemory answers
++ * from the shim's own commit map, so a diagnostic never faults on its probe. */
++static inline unsigned short CaptureStackBackTrace(unsigned skip, unsigned frames,
++                                                   void** out, unsigned* hash)
++{
++    (void)skip; (void)frames; (void)out; (void)hash; return 0;
++}
++static inline int ReadProcessMemory(void* process, const void* address, void* buffer,
++                                    size_t size, size_t* read)
++{
++    (void)process;
++    MEMORY_BASIC_INFORMATION mbi;
++    if (!VirtualQuery(address, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT) return 0;
++    memcpy(buffer, address, size);
++    if (read) *read = size;
++    return 1;
++}
++
++#endif /* !_WIN32 */
++#endif /* GT6_POSIX_COMPAT_H */
+diff -ruN a/main.cpp b/main.cpp
+--- a/main.cpp	2026-12-14 11:45:37.000000000 +1100
++++ b/main.cpp	2026-12-14 13:43:18.371552901 +1100
+@@ -24,6 +24,7 @@
+ extern "C" void gt6_menu_install(void);
+ 
+ #include "win32_compat.h"
++#include "gt6_posix_compat.h"
+ #include "ps3recomp/include/ps3emu/ps3_ftrace.h"
+ #include "ps3recomp/include/ps3emu/ps3_ab.h"   /* [GT6 0164] the in-run A/B */
+ 
+@@ -47,8 +48,16 @@
+ void     rsx_live_draw_set_video_active(int active);
+ int      ps3_vdec_has_open_decoder(void);
+ unsigned long long ps3_qpc_us(void);
++#ifdef _WIN32
+ void     rsx_d3d12_set_present_nowait(int on);
+ unsigned rsx_d3d12_last_frame_draws(void);
++#else
++/* GT6 Linux port: Direct3D 12 is Windows-only. ps3recomp's Vulkan RSX backend
++ * stands in for it; the two D3D12-only calls below have no Vulkan twin and are
++ * inert on Linux. */
++static inline void     rsx_d3d12_set_present_nowait(int) { }
++static inline unsigned rsx_d3d12_last_frame_draws(void) { return 0; }
++#endif
+ void     ppu_report_guest_lrs(void);          /* every guest thread's lr/r3/sp */
+ void     ps3_fiber_contexts_report(void);     /* cellFiber.c: active fiber stacks */
+ extern void (*g_ppu_fs_open_hook)(const char* guest_path);
+@@ -91,9 +100,20 @@
+ /* ---------------------------------------------------------------------------
+  * RSX present backend
+  * -----------------------------------------------------------------------*/
++#ifdef _WIN32
+ extern "C" int  rsx_d3d12_backend_init(uint32_t w, uint32_t h, const char* title);
+ extern "C" void rsx_d3d12_backend_present(void);
+ extern "C" int  rsx_d3d12_backend_pump_messages(void);
++#else
++/* ps3recomp's Vulkan RSX backend (built with -DPS3RECOMP_RSX_VULKAN=ON) is the
++ * Linux present path. The rest of the runner keeps the D3D12 names. */
++extern "C" int  rsx_vulkan_backend_init(uint32_t w, uint32_t h, const char* title);
++extern "C" void rsx_vulkan_backend_present(void);
++extern "C" int  rsx_vulkan_backend_pump_messages(void);
++#  define rsx_d3d12_backend_init          rsx_vulkan_backend_init
++#  define rsx_d3d12_backend_present       rsx_vulkan_backend_present
++#  define rsx_d3d12_backend_pump_messages rsx_vulkan_backend_pump_messages
++#endif
+ 
+ extern "C" int      rsx_live_draw_enabled(void);
+ extern "C" int      rsx_live_draw_init(void* hwnd, uint32_t w, uint32_t h,
+@@ -1045,6 +1065,7 @@
+  * return addresses nearest its top are printed as offsets in the executable (tools\stack_cycle.py names them from
+  * the .map and shows what repeats). This runs on the thread that overflowed; the runtime gives every guest thread a
+  * 256 KB guarantee for exactly this (sys_ppu_thread.c). */
++#ifdef _WIN32
+ static void crash_report_stack(const EXCEPTION_POINTERS* ep, uintptr_t mod)
+ {
+     const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(mod + ((const IMAGE_DOS_HEADER*)mod)->e_lfanew);
+@@ -1091,11 +1112,16 @@
+     fflush(stderr); fflush(stdout);
+     return EXCEPTION_CONTINUE_SEARCH;
+ }
++#else
++/* PE image and TEB walks are Windows-only: on Linux these reports stay off and
++ * a fault is whatever the host's signal handler prints. */
++#endif
+ 
+ /* Log host stack RVAs and flush stderr before fatal CRT/C++ termination so
+  * UCRT fast-fail paths (0xC0000409) never exit silently with an empty log. */
+ static void gt6_log_fatal_rvas(void)
+ {
++#ifdef _WIN32
+     void* frames[20];
+     const USHORT n = CaptureStackBackTrace(1, 20, frames, NULL);
+     const uintptr_t mod = (uintptr_t)GetModuleHandleA(NULL);
+@@ -1103,6 +1129,7 @@
+     for (USHORT i = 0; i < n && i < 16; i++)
+         fprintf(stderr, " %llX", (unsigned long long)((uintptr_t)frames[i] - mod));
+     fprintf(stderr, "\n");
++#endif
+     fflush(stderr);
+     fflush(stdout);
+ }
+@@ -1252,7 +1279,9 @@
+      * UCRT setvbuf races and ensuring 0xC0000409 paths leave a [gt6-fatal]
+      * line in stderr). crash_report is installed before ps3_stdio_init() so
+      * ps3_stdio_on_crash chains into it and flushes before/after. */
++#ifdef _WIN32
+     SetUnhandledExceptionFilter(crash_report);
++#endif
+     gt6_install_fatal_handlers();
+     ps3_stdio_init();
+ 
