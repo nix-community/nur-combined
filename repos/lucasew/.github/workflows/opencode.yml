@@ -1,0 +1,461 @@
+# OpenCode agent executor.
+#
+# Lives in nixcfg, but works on whichever repository the dispatch names. The
+# job provisions everything it needs: it clones nixcfg into ~/.dotfiles,
+# bootstraps modot from there, and runs opencode through modot's own lazy tool
+# resolver. No caller dotfiles checkout is reused.
+#
+# Triggered by the homepage orchestrator with a `repository_dispatch`:
+#
+#   POST /repos/lucasew/nixcfg/dispatches
+#   { "event_type": "opencode",
+#     "client_payload": {
+#       "session_key": "oc-...",   # stable key: D1 row + session cache
+#       "repo": "lewtec/homepage",
+#       "prompt": "...",           # assembled by homepage (contract, skills, PR context)
+#       "title": "🧹 Janitor: ...",
+#       "base": "main",
+#       "branch": "feat/x",        # optional: push to an existing branch
+#       "pr_number": 42            # optional: comment on this PR instead of opening one
+#     } }
+#
+# Required repository secrets:
+#   LEWGH_TOKEN            purpose JWT from homepage admin -> lewgh -> mint token.
+#                          Only a read-only target-checkout token is minted here.
+#   OPENCODE_API_KEY       OpenCode Go/Console API key (oc_sk_...).
+#   HOMEPAGE_AGENT_SECRET  Shared HMAC secret; signs the delivery manifest POSTed
+#                          back to homepage (the workflow holds no write token).
+# Optional repository variables:
+#   LEWGH_BASE_URL    default https://lew.tec.br
+#   HOMEPAGE_BASE_URL default https://lew.tec.br
+#   OPENCODE_MODEL    default deepseek-v4-pro
+#
+# Delivery: the job never creates commits/PRs/comments. It reports the worktree
+# diff (base commit + base64 files + deletions) to homepage, which uses its
+# GitHub App token to commit, comment on the session PR, or open an agent PR.
+#
+# The opencode version is modot's business: the job invokes
+# `modot open lazy`, which reads modot.cue + modot.lock.json.
+#
+# Why the tokens are not passed in the payload: workflow_dispatch inputs and
+# repository_dispatch payloads are readable by anyone who can see the repo.
+# The mint token grants installation tokens for every repo the App covers, so
+# it stays in a secret. The payload only carries the task.
+
+name: OpenCode Agent
+
+run-name: "opencode ${{ github.event.client_payload.session_key || inputs.session_key || github.run_id }}"
+
+on:
+  repository_dispatch:
+    types: [opencode]
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "Target repository (owner/name)"
+        required: true
+      prompt:
+        description: "Prompt sent to opencode"
+        required: true
+      title:
+        description: "PR title / run label"
+        required: false
+      base:
+        description: "Base branch"
+        required: false
+        default: main
+      branch:
+        description: "Existing branch to push to (empty = new agent branch)"
+        required: false
+      pr_number:
+        description: "PR number to comment on"
+        required: false
+      session_key:
+        description: "Stable session key (D1 row + cache/trace)"
+        required: false
+      model:
+        description: "opencode-go model id"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opencode-${{ github.event.client_payload.session_key || inputs.session_key || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: "opencode ${{ github.event.client_payload.repo || inputs.repo }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      TARGET_REPO: ${{ github.event.client_payload.repo || inputs.repo }}
+      DISPATCH_PROMPT: ${{ github.event.client_payload.prompt || inputs.prompt }}
+      DISPATCH_TITLE: ${{ github.event.client_payload.title || inputs.title }}
+      DISPATCH_BASE: ${{ github.event.client_payload.base || inputs.base }}
+      DISPATCH_BRANCH: ${{ github.event.client_payload.branch || inputs.branch }}
+      DISPATCH_PR: ${{ github.event.client_payload.pr_number || inputs.pr_number }}
+      DISPATCH_SESSION: ${{ github.event.client_payload.session_key || inputs.session_key }}
+      DISPATCH_MODEL: ${{ github.event.client_payload.model || inputs.model }}
+      LEWGH_BASE_URL: ${{ vars.LEWGH_BASE_URL || 'https://lew.tec.br' }}
+      HOMEPAGE_BASE_URL: ${{ vars.HOMEPAGE_BASE_URL || 'https://lew.tec.br' }}
+      OPENCODE_DEFAULT_MODEL: ${{ vars.OPENCODE_MODEL || 'deepseek-v4-pro' }}
+
+    steps:
+      - name: Validate payload and prepare workspace
+        id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if ! [[ "${TARGET_REPO}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::invalid target repo: ${TARGET_REPO:-<empty>}"
+            exit 1
+          fi
+          if [ -z "${DISPATCH_PROMPT:-}" ]; then
+            echo "::error::empty prompt"
+            exit 1
+          fi
+
+          owner="${TARGET_REPO%%/*}"
+          repo="${TARGET_REPO##*/}"
+          session="${DISPATCH_SESSION:-oc-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}"
+          base="${DISPATCH_BASE:-main}"
+          branch="${DISPATCH_BRANCH:-}"
+          title="${DISPATCH_TITLE:-opencode: ${TARGET_REPO}}"
+          model="${DISPATCH_MODEL:-${OPENCODE_DEFAULT_MODEL}}"
+
+          # Cache keys: letters, digits, dash, underscore, dot only.
+          session="$(printf '%s' "$session" | tr -c 'A-Za-z0-9._-' '-')"
+
+          printf '%s' "$DISPATCH_PROMPT" > "$RUNNER_TEMP/prompt.md"
+
+          {
+            echo "TARGET_OWNER=$owner"
+            echo "TARGET_NAME=$repo"
+            echo "SESSION_KEY=$session"
+            echo "BASE_BRANCH=$base"
+            echo "EXISTING_BRANCH=$branch"
+            echo "CHECKOUT_REF=${branch:-$base}"
+            echo "PR_NUMBER=${DISPATCH_PR:-}"
+            echo "MODEL=$model"
+            echo "PR_TITLE=$title"
+          } >> "$GITHUB_ENV"
+
+          # Immutable copy for delivery: GITHUB_ENV can be appended to by the
+          # agent process, step outputs cannot.
+          {
+            echo "owner=$owner"
+            echo "repo=$repo"
+            echo "session=$session"
+            echo "base=$base"
+            echo "branch=$branch"
+            echo "pr=${DISPATCH_PR:-}"
+            echo "title=$title"
+            echo "model=$model"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### opencode dispatch"
+            echo ""
+            echo "- repo: \`${TARGET_REPO}\`"
+            echo "- session: \`${session}\`"
+            echo "- branch: \`${branch:-<new agent branch>}\`"
+            echo "- model: \`opencode-go/${model}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Mint read-only token for target checkout
+        id: mint
+        shell: bash
+        env:
+          LEWGH_TOKEN: ${{ secrets.LEWGH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${LEWGH_TOKEN:-}" ]; then
+            echo "::error::LEWGH_TOKEN secret is not configured"
+            exit 1
+          fi
+
+          # mode=read -> contents/metadata read only. The agent never receives
+          # this token; it exists solely so actions/checkout can fetch the repo.
+          body="$(printf '{"owner":"%s","repo":"%s","mode":"read"}' "$TARGET_OWNER" "$TARGET_NAME")"
+          response="$(curl -fsS -X POST "${LEWGH_BASE_URL%/}/api/auth/github-token" \
+            -H "Authorization: Bearer ${LEWGH_TOKEN}" \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: application/json' \
+            -d "$body")"
+
+          token="$(printf '%s' "$response" | jq -r '.token // empty')"
+          if [ -z "$token" ]; then
+            echo "::error::lewgh mint returned no token"
+            exit 1
+          fi
+
+          echo "::add-mask::${token}"
+          echo "token=${token}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout target repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.TARGET_REPO }}
+          token: ${{ steps.mint.outputs.token }}
+          ref: ${{ env.CHECKOUT_REF }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Record checkout state
+        id: checkout_state
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          {
+            echo "START_SHA=${sha}"
+            echo "START_BRANCH=$(git branch --show-current || true)"
+          } >> "$GITHUB_ENV"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Install mise (best effort)
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
+        continue-on-error: true
+
+      # The executor lives in nixcfg, but the checkout above is the target
+      # repository. Keep a throwaway nixcfg clone in $HOME (never in the
+      # workspace) and pin it to the commit that defines this workflow, so the
+      # tooling always matches the workflow that is running.
+      - name: Clone nixcfg as ~/.dotfiles
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          dotfiles="$HOME/.dotfiles"
+          remote="https://github.com/${GITHUB_REPOSITORY}.git"
+
+          if [ -e "$dotfiles" ]; then
+            echo "::error::$dotfiles already exists; refusing to overwrite it"
+            exit 1
+          fi
+
+          git init -q "$dotfiles"
+          git -C "$dotfiles" remote add origin "$remote"
+          git -C "$dotfiles" -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)" \
+            fetch -q --depth 1 origin "${GITHUB_SHA}"
+          git -C "$dotfiles" checkout -q --detach FETCH_HEAD
+
+          echo "DOTFILES=$dotfiles" >> "$GITHUB_ENV"
+
+      - name: Bootstrap modot
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd "$DOTFILES"
+
+          # Installs modot into ~/.local/{bin,share/modot} via its release
+          # installer; no Nix, home-manager or pre-existing dotfiles needed.
+          bash ./setup
+
+          if [ ! -x "$HOME/.local/bin/modot" ]; then
+            echo "::error::modot bootstrap did not produce ~/.local/bin/modot"
+            exit 1
+          fi
+
+      - name: Configure opencode
+        shell: bash
+        run: |
+          set -euo pipefail
+          install -d "$HOME/.config/opencode"
+          # Direct OpenCode Go endpoint. The key stays in the environment: the
+          # provider reads OPENCODE_API_KEY listed in `env`, never the file.
+          cat > "$HOME/.config/opencode/opencode.json" <<JSON
+          {
+            "\$schema": "https://opencode.ai/config.json",
+            "model": "opencode-go/${MODEL}",
+            "providers": {
+              "opencode-go": {
+                "name": "OpenCode Go",
+                "env": ["OPENCODE_API_KEY"],
+                "package": "@opencode/ai/providers/openai-compatible",
+                "settings": {
+                  "baseURL": "https://opencode.ai/zen/go/v1"
+                }
+              }
+            }
+          }
+          JSON
+
+      - name: Restore opencode session
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.local/share/opencode
+            ~/.cache/opencode
+          key: opencode-session-${{ env.SESSION_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            opencode-session-${{ env.SESSION_KEY }}-
+
+      - name: Run opencode
+        id: run
+        shell: bash
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          set -uo pipefail
+
+          # Deterministic session id: same session key continues the restored
+          # session, or creates it on the first run. opencode requires the id
+          # to start with "ses".
+          args=(run --standalone --auto --model "opencode-go/${MODEL}" --session "ses_${SESSION_KEY}")
+
+          set +e
+          "$HOME/.local/bin/modot" open lazy --home --bin opencode opencode -- "${args[@]}" < "$RUNNER_TEMP/prompt.md" 2>&1 | tee "$RUNNER_TEMP/opencode.log"
+          status="${PIPESTATUS[0]}"
+          set -e
+
+          echo "status=${status}" >> "$GITHUB_OUTPUT"
+          echo "OPENCODE_STATUS=${status}" >> "$GITHUB_ENV"
+
+          if [ "$status" -ne 0 ]; then
+            echo "::warning::opencode exited with status ${status}; delivery step will still run"
+          fi
+
+      # Save even when opencode failed: the trace/state is exactly what the next
+      # dispatch (or a human) needs to debug the session.
+      - name: Save opencode session
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.local/share/opencode
+            ~/.cache/opencode
+          key: opencode-session-${{ env.SESSION_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # No GitHub write token in this job. The signed manifest is the only input;
+      # homepage turns it into commits, PR bodies and comments with its App token.
+      - name: Deliver through homepage
+        id: deliver
+        if: always() && steps.run.outcome != 'skipped'
+        shell: bash
+        env:
+          HOMEPAGE_AGENT_SECRET: ${{ secrets.HOMEPAGE_AGENT_SECRET }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SESSION_KEY: ${{ steps.prepare.outputs.session }}
+          TARGET_REPO: ${{ steps.prepare.outputs.owner }}/${{ steps.prepare.outputs.repo }}
+          START_SHA: ${{ steps.checkout_state.outputs.sha }}
+          BASE_BRANCH: ${{ steps.prepare.outputs.base }}
+          EXISTING_BRANCH: ${{ steps.prepare.outputs.branch }}
+          PR_NUMBER: ${{ steps.prepare.outputs.pr }}
+          PR_TITLE: ${{ steps.prepare.outputs.title }}
+          MODEL: ${{ steps.prepare.outputs.model }}
+          OPENCODE_STATUS: ${{ steps.run.outputs.status }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HOMEPAGE_AGENT_SECRET:-}" ]; then
+            echo "::error::HOMEPAGE_AGENT_SECRET secret is not configured"
+            exit 1
+          fi
+          if [ -z "${START_SHA:-}" ]; then
+            echo "::error::missing START_SHA (checkout state was not recorded)"
+            exit 1
+          fi
+
+          node --input-type=module - <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { createHmac } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const env = process.env;
+          const workspace = env.GITHUB_WORKSPACE;
+          const git = (args) => execFileSync('git', ['-C', workspace, ...args], { encoding: 'utf8' });
+
+          // Vendored agent trees and bootstrap scripts are not agent changes.
+          const EXCLUDE = /^(?:skills|\.agents|\.claude|\.jules|tmp)\/|^install-mise\.sh$/;
+
+          execFileSync('git', ['-C', workspace, 'add', '--all', '--', '.'], { stdio: 'inherit' });
+          const raw = execFileSync(
+            'git',
+            ['-C', workspace, 'diff', '--cached', '--name-status', '--no-renames', '-z', env.START_SHA, '--'],
+            { encoding: 'utf8' }
+          );
+
+          const files = [];
+          const parts = raw.split('\0');
+          for (let i = 0; i + 1 < parts.length; i += 2) {
+            const status = parts[i];
+            const path = parts[i + 1];
+            if (!status || !path || EXCLUDE.test(path)) continue;
+            if (status.startsWith('D')) {
+              files.push({ path, deleted: true });
+              continue;
+            }
+            const mode = (git(['ls-files', '-s', '--', path]).split(/\s+/)[0] || '100644');
+            const content_base64 = readFileSync(join(workspace, path)).toString('base64');
+            files.push({ path, mode, content_base64 });
+          }
+
+          let tail = '';
+          try {
+            tail = readFileSync(join(env.RUNNER_TEMP, 'opencode.log'), 'utf8').trim();
+          } catch {}
+          const status = env.OPENCODE_STATUS ?? 'unknown';
+          let summary = `opencode exited with status \`${status}\`.`;
+          if (tail) {
+            const clipped = tail.split('\n').slice(-80).join('\n').slice(-55_000);
+            summary += `\n\n<details><summary>opencode log (tail)</summary>\n\n\`\`\`\n${clipped}\n\`\`\`\n\n</details>`;
+          }
+
+          const manifest = {
+            session_key: env.SESSION_KEY || undefined,
+            repo: env.TARGET_REPO,
+            base_commit: env.START_SHA,
+            base: env.BASE_BRANCH,
+            branch: env.EXISTING_BRANCH || `agent/${env.SESSION_KEY}`,
+            pr_number: env.PR_NUMBER ? Number(env.PR_NUMBER) : undefined,
+            title: env.PR_TITLE,
+            summary,
+            model: env.MODEL,
+            run_url: env.RUN_URL,
+            files
+          };
+          const payload = JSON.stringify(manifest);
+          const signature = createHmac('sha256', env.HOMEPAGE_AGENT_SECRET)
+            .update(payload)
+            .digest('hex');
+          const url = `${env.HOMEPAGE_BASE_URL.replace(/\/+$/, '')}/api/opencode/callback`;
+
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Opencode-Signature': `sha256=${signature}`
+            },
+            body: payload
+          });
+          const text = await response.text();
+          if (!response.ok) {
+            console.error(`::error::homepage delivery failed (${response.status}): ${text}`);
+            process.exit(1);
+          }
+          console.log(`::notice::homepage delivery: ${text}`);
+          NODE
+
+          {
+            echo ""
+            echo "### Delivery"
+            echo ""
+            echo "- files reported: \`$(git -C "$GITHUB_WORKSPACE" diff --cached --name-only "${START_SHA}" | wc -l)\`"
+            echo "- base commit: \`${START_SHA}\`"
+            echo "- opencode exit: \`${OPENCODE_STATUS:-unknown}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${OPENCODE_STATUS:-0}" -ne 0 ]; then
+            echo "::warning::opencode exited with status ${OPENCODE_STATUS}; delivery still reported"
+          fi
+
