@@ -278,11 +278,11 @@
         "rust-overlay": "rust-overlay_2"
       },
       "locked": {
-        "lastModified": 1797110172,
-        "narHash": "sha256-hLCDO4Wboi2GxZS1bEhd1jEVcN1qHRF7XdhvmmH7/vo=",
+        "lastModified": 1797189408,
+        "narHash": "sha256-2y7qAYWmuzTmqDPpJfBGYqikGUZJ++zX+eHkRhBZBZo=",
         "owner": "JRMurr",
         "repo": "tix",
-        "rev": "ab3d71dad9e35f5274584c3ed38432d6a5618641",
+        "rev": "a675476c18d409fbe851aed7ad208a52b83d535c",
         "type": "github"
       },
       "original": {
