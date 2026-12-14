@@ -15,11 +15,11 @@
 assert lib.assertMsg (lib.versionAtLeast jre.version "21") "xjtu-dzhz requires Java 21 or later";
 stdenv.mkDerivation (finalAttrs: {
   pname = "xjtu-dzhz";
-  version = "6.2.2";
+  version = "6.5.0";
 
   src = fetchurl {
     url = "https://github.com/xjtu-dzhz/dzhz/releases/download/v${finalAttrs.version}/xjtu-dzhz_${finalAttrs.version}_amd64.deb";
-    hash = "sha256-xY96edXbaE/j9fIPwnZDES8hR0roFrIMdCl1WPt0sX4=";
+    hash = "sha256-cIgbIxdnoZ2rBCzPTE2fFhGwDv6/K9tCLDxxc8gjtNs=";
   };
 
   nativeBuildInputs = [

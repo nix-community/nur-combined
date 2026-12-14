@@ -8,11 +8,11 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "botmux";
-  version = "3.64.0";
+  version = "3.72.0";
 
   src = fetchurl {
     url = "https://github.com/deepcoldy/botmux/releases/download/v${finalAttrs.version}/botmux-linux-x64";
-    hash = "sha256-5ItbZxCOc39gM26/+gDN+sZYY+46w9kG97ZlD0RbyAA=";
+    hash = "sha256-93ewSjp/yZ9TlYPaCqGs+vCoEiOZOe55H7exz9G54nQ=";
   };
 
   dontUnpack = true;

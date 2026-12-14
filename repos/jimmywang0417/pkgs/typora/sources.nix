@@ -2,7 +2,7 @@
 # Typora and its plugin have independent version numbers.
 {
   typoraVersion = "0.11.18";
-  pluginVersion = "1.19.18";
+  pluginVersion = "1.19.19";
   typora = {
     x86_64-linux = {
       url = "https://github.com/wyf9661/typora-free/releases/download/v0.11.18/typora_0.11.18_amd64.deb";
@@ -14,7 +14,7 @@
     };
   };
   plugin = {
-    url = "https://github.com/obgnail/typora_plugin/releases/download/1.19.18/typora-plugin@v1.19.18.zip";
-    hash = "sha256-0BOSqml/H9vLZqj2Wl3sU61BrXoo8dab/eDfgZf45kA=";
+    url = "https://github.com/obgnail/typora_plugin/releases/download/1.19.19/typora-plugin@v1.19.19.zip";
+    hash = "sha256-44nRo6nBOKAVe1QvlvJ3pXeJCxRpONImUOQjq3yDG5M=";
   };
 }

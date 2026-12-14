@@ -7,10 +7,10 @@
 assert lib.assertMsg (lib.versionAtLeast jre.version "11") "hokit requires Java 11 or later for app signing";
 let
   pname = "hokit";
-  version = "1.8.10";
+  version = "2.1.1";
   src = fetchurl {
     url = "https://github.com/yabi-zzh/HoKit/releases/download/v${version}/HoKit-linux-x86_64-${version}.AppImage";
-    hash = "sha256-Wf7Le/B9oL63admSLtNuaErlQAuvOdddC+DziRDpvdk=";
+    hash = "sha256-c9mKuLglxn9EDEPsvDpTAR4JF48+9adHMTBt3rkHJtI=";
   };
   contents = appimageTools.extract {
     inherit pname version src;
