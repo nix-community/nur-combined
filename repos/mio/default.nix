@@ -35,23 +35,11 @@ else
     }
     // packages
     // rec {
-      __fetch =
-        builtins.warn
-          ''
-            YOU SHALL NOT OPERATE OR INTERACT WITH THIS WHICH IS NOT EXPECTED TO BE USED. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-            IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-            FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-            AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-            LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-            OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-            SOFTWARE.''
-          import
-          ./packages.nix
-          {
-            inherit pkgs inputs;
-            on-nur-search = false;
-            fetchMode = true;
-          };
+      __fetch = import ./packages.nix {
+        inherit pkgs inputs;
+        on-nur-search = false;
+        fetchMode = true;
+      };
       aria2_patched = packages.aria2_patched;
       aria2-wrapped = pkgs.callPackage ./by-name/ar/aria2-wrapped/package.nix {
         aria2 = aria2_patched;
