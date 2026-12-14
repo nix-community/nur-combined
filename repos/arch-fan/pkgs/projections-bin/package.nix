@@ -12,11 +12,11 @@
 # as is, with nothing to patch.
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "projections";
-  version = "0.4.0";
+  version = "0.6.0";
 
   src = fetchurl {
     url = "https://github.com/githubnext/projections/releases/download/v${finalAttrs.version}/gh-projections-linux-amd64";
-    hash = "sha256-Mo1wNhvxM2f3fLNkgHbRJE1tYKWp8Vv2teN20xJHkns=";
+    hash = "sha256-2KOFHLf/ixBvrDk5JwaZQaGc6SmUNwL5E5RcdoLn/Jc=";
   };
 
   dontUnpack = true;
