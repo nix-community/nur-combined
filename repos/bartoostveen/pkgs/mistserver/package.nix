@@ -21,7 +21,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "mistserver";
-  version = "3.13";
+  version = "3.13.1";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -30,7 +30,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "ddvtech";
     repo = "mistserver";
     tag = finalAttrs.version;
-    hash = "sha256-kFqEzWF6Ft+WCXNLXYM5g2GnQQC/MIr7+I+CbCmUZjI=";
+    hash = "sha256-fVkkwmLuIBns/S+ZvFtyb4WtoDNaWHaI01SrgjbevAI=";
 
     nativeBuildInputs = [
       cacert
