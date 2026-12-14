@@ -48,6 +48,9 @@ mzwing's [NUR](https://github.com/nix-community/NUR) packages.
 | `sing-box-alpha` | [Usage](https://sing-box.sagernet.org/) |
 | `sing-box-beta` | [Usage](https://sing-box.sagernet.org/) |
 | `sing-box-rc` | [Usage](https://sing-box.sagernet.org/) |
+| `stable-diffusion-cpp` | [Usage](https://github.com/leejet/stable-diffusion.cpp) |
+| `stable-diffusion-cpp-blas` | [Usage](https://github.com/leejet/stable-diffusion.cpp) |
+| `stable-diffusion-cpp-vulkan` | [Usage](https://github.com/leejet/stable-diffusion.cpp) |
 | `subs-check-pro` | [Usage](https://github.com/sinspired/subs-check-pro) |
 | `typenix` | [Usage](https://github.com/ryanrasti/typenix) |
 | `wsrx` | [Usage](https://github.com/xdsec/websocketreflectorx) |

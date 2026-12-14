@@ -1,0 +1,17 @@
+{
+  "cutlass": {
+    "rev": "ad7b2f5e84fcfa124cb02b91d5bd26d238c0459e",
+    "url": "https://codeload.github.com/NVIDIA/cutlass/tar.gz/ad7b2f5e84fcfa124cb02b91d5bd26d238c0459e",
+    "hash": "sha256-teziPNA9csYvhkG5t2ht8W8x5+1YGGbHm8VKx4JoxgI="
+  },
+  "frontend": {
+    "rev": "27431f9f2fce4b77cff3b53471812ae7610f8724",
+    "url": "https://codeload.github.com/leejet/sdcpp-webui/tar.gz/27431f9f2fce4b77cff3b53471812ae7610f8724",
+    "hash": "sha256-QlHLYV+rsLqn1zp/ogqWoeKlPYezjs0OyQgQgJEbUkg="
+  },
+  "ggml": {
+    "rev": "5db9ef67837ac4595b7d1470ef8070bf6c69b0f3",
+    "url": "https://codeload.github.com/leejet/ggml/tar.gz/5db9ef67837ac4595b7d1470ef8070bf6c69b0f3",
+    "hash": "sha256-pFOt+hUOwysgKxljl1kFftV7oP3hCfWV+RrzyNolTPM="
+  }
+}

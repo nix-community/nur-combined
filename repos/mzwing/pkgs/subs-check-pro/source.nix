@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  version = "3.6.3";
-  rev = "v3.6.3";
+  version = "3.6.4";
+  rev = "v3.6.4";
   src = fetchzip {
-    url = "https://codeload.github.com/sinspired/subs-check-pro/tar.gz/v3.6.3";
-    hash = "sha256-DRrpSI86jjVAasAfuW1AqgdAls/FR5L6b6aifQuKa1M=";
+    url = "https://codeload.github.com/sinspired/subs-check-pro/tar.gz/v3.6.4";
+    hash = "sha256-GZfqw7RW1U2Jh1vh2SDx87ZOl8G7xu6tSSS3xXapv+g=";
     extension = "tar.gz";
   };
 in
