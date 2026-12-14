@@ -20,3 +20,15 @@
      if (n < 0) n = 0;
      s_async_sh.threads = n;
      return n;
+
+@@ -736,7 +736,7 @@
+     SDL_mutex*    mu;
+     SDL_cond*     cv;
+-    SDL_Thread*   th[8];
++    SDL_Thread*   th[16];
+     u32*          queue;
+@@ -6359,7 +6359,7 @@
+     SDL_UnlockMutex(s_async_sh.mu);
+-    for (int i = 0; i < 8; i++) if (s_async_sh.th[i]) SDL_WaitThread(s_async_sh.th[i], NULL);
++    for (int i = 0; i < 16; i++) if (s_async_sh.th[i]) SDL_WaitThread(s_async_sh.th[i], NULL);
+     SDL_DestroyCond(s_async_sh.cv);
