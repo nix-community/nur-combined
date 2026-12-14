@@ -22,7 +22,7 @@
 
     brave
     postman
-    vscode
+    zed-editor
   ];
 
   system.defaults = {

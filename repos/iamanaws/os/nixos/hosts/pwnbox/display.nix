@@ -11,6 +11,6 @@
   # pwnbox-specific GUI tools on top of the shared display module
   environment.systemPackages = with pkgs; [
     networkmanagerapplet
-    vscode
+    zed-editor
   ];
 }

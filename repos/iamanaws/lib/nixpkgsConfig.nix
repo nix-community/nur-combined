@@ -56,7 +56,6 @@ let
     "nvidia-settings"
     "steam"
     "steam-unwrapped"
-    "vscode"
     "vscode-extension-bmewburn-vscode-intelephense-client"
   ];
 
