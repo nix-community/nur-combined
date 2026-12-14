@@ -9,7 +9,7 @@
 
 let
   pname = "gitpane";
-  version = "0.18.13";
+  version = "0.22.0";
 in
 rustPlatform.buildRustPackage rec {
   inherit pname version;
@@ -18,10 +18,14 @@ rustPlatform.buildRustPackage rec {
     owner = "affromero";
     repo = "gitpane";
     rev = "v${version}";
-    hash = "sha256-sYtzjmNy6MQhFCz40Ngf89vWdmjGiWh09yLqeUNVNPw=";
+    hash = "sha256-NDb0csLyBCJD6JXSxBJJMjb3gkO6RFD/2Z4+QjcdqUs=";
   };
 
-  cargoHash = "sha256-EJwjx0SNWFzyvuSxEL8z4Hf+BYngeFB8i9XmTTG9tYg=";
+  patches = [
+    ./0001-clean-disable-the-self-update-subcommand.patch
+  ];
+
+  cargoHash = "sha256-1Bjr4NIhtx0zjAnlSQhb8nOPVWwJQjeuCLZHYwp3ISw=";
 
   nativeBuildInputs = [
     pkg-config
