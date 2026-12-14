@@ -284,11 +284,18 @@ in
         "fortify3"
       ];
 
-      postPatch = optionalString webuiSupport ''
-        rm -rf examples/server/frontend
-        cp -r ${frontendSrc} examples/server/frontend
-        chmod -R u+w examples/server/frontend
-      '';
+      postPatch =
+        ''
+          substituteInPlace CMakeLists.txt \
+            --replace-fail \
+              "pkg_check_modules(WebM REQUIRED IMPORTED_TARGET GLOBAL libwebm)" \
+              "pkg_check_modules(WebM IMPORTED_TARGET GLOBAL libwebm)"
+        ''
+        + optionalString webuiSupport ''
+          rm -rf examples/server/frontend
+          cp -r ${frontendSrc} examples/server/frontend
+          chmod -R u+w examples/server/frontend
+        '';
 
       # Generate gen_index_html.h before cmakeConfigurePhase enters build/ and hide pnpm so CMake uses the prebuilt header instead of running online install
       preConfigure = optionalString webuiSupport ''
