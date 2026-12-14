@@ -49,9 +49,8 @@ rustPlatform.buildRustPackage {
 
   buildInputs = [
     sqlite
-    systemd
   ]
-  ++ lib.optionals stdenv.hostPlatform.isLinux linuxRuntimeLibs;
+  ++ lib.optionals stdenv.hostPlatform.isLinux ([ systemd ] ++ linuxRuntimeLibs);
 
   env = lib.optionalAttrs stdenv.hostPlatform.isLinux {
     LD_LIBRARY_PATH = lib.makeLibraryPath linuxRuntimeLibs;

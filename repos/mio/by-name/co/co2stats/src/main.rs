@@ -1,17 +1,19 @@
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use chrono::Local;
 use gpui::prelude::*;
 use gpui::*;
+use gpui_component::Disableable;
+use gpui_component::Root;
+use gpui_component::button::{Button, ButtonVariants};
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::scroll::ScrollableElement;
-use gpui_component::Root;
 use gpui_platform::application;
-use chrono::Local;
 use rusqlite::{Connection, params};
-use serialport::SerialPort;
 
 // ---------- data store ----------
 
@@ -37,35 +39,36 @@ impl ReadingStore {
         Self { conn }
     }
 
-    fn add_reading(&self, headers: &[String], values: &[String]) {
-        self.add_reading_at(now_secs(), headers, values);
+    fn add_reading_at(
+        &self,
+        ts: f64,
+        headers: &[String],
+        values: &[String],
+    ) -> rusqlite::Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for (header, value) in headers.iter().zip(values) {
+            if !header.is_empty() {
+                tx.execute(
+                    "INSERT INTO readings(timestamp, header, value) VALUES (?1, ?2, ?3)",
+                    params![ts, header, value],
+                )?;
+            }
+        }
+        tx.execute(
+            "DELETE FROM readings WHERE id IN (
+                SELECT id FROM readings ORDER BY timestamp, id LIMIT
+                MAX(0, (SELECT COUNT(*) FROM readings) - 100000)
+            )",
+            [],
+        )?;
+        tx.commit()
     }
 
-    fn add_reading_at(&self, ts: f64, headers: &[String], values: &[String]) {
-        let tx = self.conn.unchecked_transaction().unwrap();
-        for (i, h) in headers.iter().enumerate() {
-            let v = values.get(i).cloned();
-            tx.execute(
-                "INSERT INTO readings(timestamp, header, value) VALUES (?1, ?2, ?3)",
-                params![ts, h, v],
-            )
-            .ok();
-        }
-        tx.commit().ok();
-        // prune
-        let count: i64 = self
-            .conn
-            .query_row("SELECT COUNT(*) FROM readings", [], |r| r.get(0))
-            .unwrap_or(0);
-        if count > 100_000 {
-            let del = count - 100_000;
-            self.conn
-                .execute(
-                    "DELETE FROM readings WHERE id IN (SELECT id FROM readings ORDER BY timestamp ASC LIMIT ?1)",
-                    params![del],
-                )
-                .ok();
-        }
+    fn saved_headers(&self) -> rusqlite::Result<Vec<String>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT header FROM readings WHERE header != '' GROUP BY header ORDER BY MAX(id) DESC",
+        )?;
+        stmt.query_map([], |row| row.get(0))?.collect()
     }
 
     fn latest_timestamp(&self) -> Option<f64> {
@@ -86,7 +89,9 @@ impl ReadingStore {
             .unwrap();
         let mut out = Vec::new();
         for row in rows.flatten() {
-            if let Ok(v) = row.1.unwrap_or_default().parse::<f64>() {
+            if let Ok(v) = row.1.unwrap_or_default().parse::<f64>()
+                && v.is_finite()
+            {
                 out.push(ReadingPoint {
                     timestamp: row.0,
                     value: v,
@@ -96,32 +101,13 @@ impl ReadingStore {
         out
     }
 
-    fn read_previous(&self, header: &str, start: f64, max_age: i64) -> Option<ReadingPoint> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT timestamp, value FROM readings WHERE header=?1 AND timestamp<?2 AND timestamp>=?3 ORDER BY timestamp DESC")
-            .unwrap();
-        let mut rows = stmt
-            .query(params![header, start, start - max_age as f64])
-            .unwrap();
-        if let Ok(Some(r)) = rows.next() {
-            let ts: f64 = r.get(0).unwrap_or(0.0);
-            let raw: Option<String> = r.get(1).ok();
-            if let Some(v) = raw.and_then(|s| s.parse::<f64>().ok()) {
-                return Some(ReadingPoint {
-                    timestamp: ts,
-                    value: v,
-                });
-            }
-        }
-        None
-    }
-
     fn get_setting(&self, key: &str) -> Option<String> {
         self.conn
-            .query_row("SELECT value FROM settings WHERE key=?1", params![key], |r| {
-                r.get(0)
-            })
+            .query_row(
+                "SELECT value FROM settings WHERE key=?1",
+                params![key],
+                |r| r.get(0),
+            )
             .ok()
     }
 
@@ -134,29 +120,25 @@ impl ReadingStore {
             .ok();
     }
 
-    fn export_rows(&self) -> Vec<(f64, String, String)> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT timestamp, header, value FROM readings ORDER BY timestamp ASC, id ASC")
-            .unwrap();
-        let rows = stmt
-            .query_map([], |r| {
-                Ok((
-                    r.get::<_, f64>(0)?,
-                    r.get::<_, String>(1)?,
-                    r.get::<_, Option<String>>(2)?.unwrap_or_default(),
-                ))
-            })
-            .unwrap();
-        rows.flatten().collect()
+    fn export_rows(&self) -> rusqlite::Result<Vec<(f64, String, String)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT timestamp, header, value FROM readings ORDER BY timestamp ASC, id ASC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, f64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?.unwrap_or_default(),
+            ))
+        })?;
+        rows.collect()
     }
-
 }
 
 fn now_secs() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap()
+        .unwrap_or_default()
         .as_secs_f64()
 }
 
@@ -192,13 +174,102 @@ const CARD_COMMANDS: [(&str, &str); 9] = [
     ("AT+LED=ON", "Enable the CO2 status LEDs."),
     ("AT+LED=OFF", "Disable the CO2 status LEDs."),
     ("AT+RED=2000", "Set the red LED threshold to 2000 ppm."),
-    ("AT+YELLOW=1000", "Set the yellow LED threshold to 1000 ppm."),
-    ("AT+CHIRP=1200", "Sound two chirps each minute while CO2 is at least 1200 ppm."),
+    (
+        "AT+YELLOW=1000",
+        "Set the yellow LED threshold to 1000 ppm.",
+    ),
+    (
+        "AT+CHIRP=1200",
+        "Sound two chirps each minute while CO2 is at least 1200 ppm.",
+    ),
     ("AT+CHIRP=0", "Disable the CO2 sound alert."),
-    ("AT+FREQ=1000", "Set the alert-chirp frequency and play a preview immediately. Valid range: 100-10000 Hz; default: 1000 Hz."),
+    (
+        "AT+FREQ=1000",
+        "Set the alert-chirp frequency and play a preview immediately. Valid range: 100-10000 Hz; default: 1000 Hz.",
+    ),
     ("AT+TEMP=C", "Report temperatures in degrees Celsius."),
     ("AT+TEMP=F", "Report temperatures in degrees Fahrenheit."),
 ];
+
+enum SerialEvent {
+    Line(String),
+    Error(String),
+}
+
+#[derive(Default)]
+struct SerialFramer {
+    pending: Vec<u8>,
+    discarding: bool,
+}
+
+impl SerialFramer {
+    fn push(&mut self, bytes: &[u8]) -> Vec<String> {
+        let mut lines = Vec::new();
+        for &byte in bytes {
+            match byte {
+                b'\r' | b'\n' => {
+                    if !self.discarding && !self.pending.is_empty() {
+                        lines.push(String::from_utf8_lossy(&self.pending).into_owned());
+                    }
+                    self.pending.clear();
+                    self.discarding = false;
+                }
+                _ if self.discarding => {}
+                _ if self.pending.len() == 16384 => {
+                    self.pending.clear();
+                    self.discarding = true;
+                }
+                _ => self.pending.push(byte),
+            }
+        }
+        lines
+    }
+}
+
+fn run_serial(
+    mut port: Box<dyn serialport::SerialPort>,
+    stop: &AtomicBool,
+    tx: &mpsc::SyncSender<SerialEvent>,
+    command_rx: &mpsc::Receiver<String>,
+) {
+    let mut framer = SerialFramer::default();
+    let mut buf = [0; 4096];
+    while !stop.load(Ordering::Relaxed) {
+        for command in command_rx.try_iter() {
+            if let Err(error) = port.write_all(format!("{command}\n").as_bytes()) {
+                let _ = tx.send(SerialEvent::Error(error.to_string()));
+                return;
+            }
+        }
+        match port.read(&mut buf) {
+            Ok(0) => thread::sleep(Duration::from_millis(20)),
+            Ok(n) => {
+                for line in framer.push(&buf[..n]) {
+                    if tx.send(SerialEvent::Line(line)).is_err() {
+                        return;
+                    }
+                }
+            }
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::Interrupted
+                ) => {}
+            Err(error) => {
+                let _ = tx.send(SerialEvent::Error(error.to_string()));
+                return;
+            }
+        }
+    }
+}
+
+impl Drop for CharttyView {
+    fn drop(&mut self) {
+        self.serial_stop.store(true, Ordering::Relaxed);
+    }
+}
 
 // ---------- app ----------
 
@@ -211,13 +282,13 @@ struct CharttyView {
     active_header: Option<String>,
     active_range: String,
     // serial
-    serial_port: Arc<Mutex<Option<Box<dyn SerialPort + Send>>>>,
+    serial_tx: Option<mpsc::Sender<String>>,
     serial_stop: Arc<AtomicBool>,
-    serial_thread: Option<thread::JoinHandle<()>>,
-    serial_rx: Option<mpsc::Receiver<String>>,
+    serial_rx: Option<mpsc::Receiver<SerialEvent>>,
     available_ports: Vec<(String, String)>, // label, device
     selected_port_idx: usize,
     connected: bool,
+    serial_schema_ready: bool,
     saved_serial_autoconnect_paused: bool,
     last_autoconnect_attempt: f64,
     // input
@@ -236,11 +307,9 @@ struct CharttyView {
     debug_visible: bool,
     // commands
     commands_visible: bool,
-    // dialout
-    dialout_warning: bool,
-    dialout_message: Option<String>,
     // export
     export_status: Option<String>,
+    exporting: bool,
     // misc
     status_message: Option<String>,
 }
@@ -251,23 +320,28 @@ impl CharttyView {
             .map(|h| std::path::PathBuf::from(h).join(".local/share/co2stats"))
             .unwrap_or_else(|_| std::path::PathBuf::from("."));
         std::fs::create_dir_all(&app_dir).ok();
-        let store = Arc::new(ReadingStore::new(&app_dir.join("co2stats_readings.sqlite3")));
+        let store = Arc::new(ReadingStore::new(
+            &app_dir.join("co2stats_readings.sqlite3"),
+        ));
         let last_port = store.get_setting("last_serial_port").unwrap_or_default();
+        let mut headers = store.saved_headers().unwrap_or_default();
+        headers.reverse();
+        let active_header = headers.first().cloned();
         let mut v = Self {
             store,
-            headers: vec![],
+            raw_values: vec![String::new(); headers.len()],
+            headers,
             prefixes: vec![],
             suffixes: vec![],
-            raw_values: vec![],
-            active_header: None,
+            active_header,
             active_range: "10m".to_string(),
-            serial_port: Arc::new(Mutex::new(None)),
+            serial_tx: None,
             serial_stop: Arc::new(AtomicBool::new(false)),
-            serial_thread: None,
             serial_rx: None,
             available_ports: vec![],
             selected_port_idx: 0,
             connected: false,
+            serial_schema_ready: false,
             saved_serial_autoconnect_paused: false,
             last_autoconnect_attempt: 0.0,
             input_state: None,
@@ -282,9 +356,8 @@ impl CharttyView {
             debug_lines: vec![],
             debug_visible: false,
             commands_visible: false,
-            dialout_warning: false,
-            dialout_message: None,
             export_status: None,
+            exporting: false,
             status_message: None,
         };
         v.refresh_ports();
@@ -295,8 +368,6 @@ impl CharttyView {
                 }
             }
         }
-        // dialout check
-        v.check_dialout();
         v
     }
 
@@ -308,80 +379,8 @@ impl CharttyView {
         }
     }
 
-    fn check_dialout(&mut self) {
-        if !cfg!(target_os = "linux") {
-            return;
-        }
-        // check if in dialout group
-        let out = std::process::Command::new("id").arg("-Gn").output();
-        let groups = out
-            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-            .unwrap_or_default();
-        if groups.split_whitespace().any(|g| g == "dialout") {
-            return;
-        }
-        // only warn if serial support present
-        self.dialout_warning = true;
-    }
-
-    fn attempt_dialout(&mut self) {
-        let username = std::env::var("USER").unwrap_or_default();
-        if username.is_empty() {
-            self.dialout_message = Some("Could not determine username".to_string());
-            return;
-        }
-        // try pkexec
-        if which("pkexec") {
-            let r = std::process::Command::new("pkexec")
-                .args(["usermod", "-a", "-G", "dialout", &username])
-                .status();
-            if r.map(|s| s.success()).unwrap_or(false) {
-                self.dialout_message = Some("Added to dialout. Please reboot.".to_string());
-                self.dialout_warning = false;
-                return;
-            }
-        }
-        let cmd = format!("sudo usermod -a -G dialout {}", username);
-        // try to launch a terminal running the command
-        let terms = ["xterm", "gnome-terminal", "konsole", "alacritty", "kitty", "terminator", "tilix", "lxterminal"];
-        let mut launched = false;
-        for term in terms {
-            if !which(term) {
-                continue;
-            }
-            let variants: [&[&str]; 3] = [
-                &["-e", "sh", "-c", &cmd],
-                &["--", "sh", "-c", &cmd],
-                &["sh", "-c", &cmd],
-            ];
-            for v in variants {
-                if std::process::Command::new(term)
-                    .args(v)
-                    .spawn()
-                    .is_ok()
-                {
-                    launched = true;
-                    break;
-                }
-            }
-            if launched {
-                break;
-            }
-        }
-        if launched {
-            self.dialout_message = Some(format!(
-                "Opened a terminal. Run the command, then reboot. Command: {}",
-                cmd
-            ));
-        } else {
-            self.dialout_message = Some(format!(
-                "No terminal found. Run in a terminal then reboot: {}",
-                cmd
-            ));
-        }
-    }
-
     fn refresh_ports(&mut self) {
+        let selected = self.selected_port_device();
         self.available_ports.clear();
         if let Ok(ports) = serialport::available_ports() {
             for p in ports {
@@ -393,13 +392,17 @@ impl CharttyView {
             self.available_ports
                 .push(("No serial ports found".to_string(), String::new()));
         }
-        if self.selected_port_idx >= self.available_ports.len() {
-            self.selected_port_idx = 0;
-        }
+        self.selected_port_idx = selected
+            .and_then(|device| {
+                self.available_ports
+                    .iter()
+                    .position(|(_, dev)| *dev == device)
+            })
+            .unwrap_or(0);
     }
 
     fn selected_port_device(&self) -> Option<String> {
-        let (_, dev) = &self.available_ports[self.selected_port_idx];
+        let (_, dev) = self.available_ports.get(self.selected_port_idx)?;
         if dev.is_empty() {
             None
         } else {
@@ -415,64 +418,33 @@ impl CharttyView {
             Some(d) => d,
             None => return,
         };
-        let port = match serialport::new(&device, 9600).timeout(Duration::from_millis(200)).open() {
+        let port = match serialport::new(&device, 9600)
+            .timeout(Duration::from_millis(200))
+            .open()
+        {
             Ok(p) => p,
             Err(e) => {
-                self.log(&format!("! Connect failed: {}", e));
+                let message = format!("Could not open {device}: {e}");
+                self.log(&message);
+                self.status_message = Some(message);
+                cx.notify();
                 return;
             }
         };
         self.serial_stop.store(false, Ordering::SeqCst);
-        *self.serial_port.lock().unwrap() = Some(port);
         self.connected = true;
+        self.serial_schema_ready = false;
+        self.status_message = None;
+        self.pending_command = None;
         self.saved_serial_autoconnect_paused = false;
         self.store.set_setting("last_serial_port", &device);
 
-        let serial_port = self.serial_port.clone();
         let stop = self.serial_stop.clone();
-        let (tx, rx) = mpsc::channel::<String>();
+        let (tx, rx) = mpsc::sync_channel(256);
+        let (command_tx, command_rx) = mpsc::channel::<String>();
         self.serial_rx = Some(rx);
-        let handle = thread::spawn(move || {
-            loop {
-                if stop.load(Ordering::SeqCst) {
-                    break;
-                }
-                let mut buf = [0u8; 4096];
-                let read_res = {
-                    let mut guard = serial_port.lock().unwrap();
-                    if let Some(p) = guard.as_mut() {
-                        p.read(&mut buf)
-                    } else {
-                        break;
-                    }
-                };
-                match read_res {
-                    Ok(0) => {
-                        thread::sleep(Duration::from_millis(50));
-                        continue;
-                    }
-                    Ok(n) => {
-                        let text = String::from_utf8_lossy(&buf[..n]).to_string();
-                        for line in text.lines() {
-                            let l = line.trim_end_matches('\r').to_string();
-                            if !l.trim().is_empty() {
-                                let _ = tx.send(l);
-                            }
-                        }
-                    }
-                    Err(e) => {
-                        if !stop.load(Ordering::SeqCst) {
-                            let _ = tx.send(format!("__SERIAL_ERROR__ {}", e));
-                        }
-                        break;
-                    }
-                }
-            }
-            if !stop.load(Ordering::SeqCst) {
-                let _ = tx.send("__SERIAL_CLOSED__".to_string());
-            }
-        });
-        self.serial_thread = Some(handle);
+        self.serial_tx = Some(command_tx);
+        thread::spawn(move || run_serial(port, &stop, &tx, &command_rx));
 
         self.send_serial("?");
         let latest = self.store.latest_timestamp();
@@ -480,11 +452,7 @@ impl CharttyView {
             3 * 24 * 3600
         } else {
             let s = now_secs() - latest.unwrap();
-            if s <= 600.0 {
-                0
-            } else {
-                s as i64
-            }
+            if s <= 600.0 { 0 } else { s as i64 }
         };
         if secs > 0 {
             self.start_log_recovery(secs);
@@ -494,10 +462,11 @@ impl CharttyView {
 
     fn disconnect_serial(&mut self, cx: &mut Context<Self>) {
         self.serial_stop.store(true, Ordering::SeqCst);
-        if let Some(h) = self.serial_thread.take() {
-            let _ = h.join();
-        }
-        *self.serial_port.lock().unwrap() = None;
+        self.serial_rx = None;
+        self.serial_tx = None;
+        // Each worker owns its stop flag and port, so closing never blocks the UI.
+        self.serial_stop = Arc::new(AtomicBool::new(false));
+        self.pending_command = None;
         self.connected = false;
         self.expecting_log_dump = false;
         self.log_dump_active = false;
@@ -508,14 +477,15 @@ impl CharttyView {
     }
 
     fn send_serial(&mut self, cmd: &str) {
+        if self
+            .serial_tx
+            .as_ref()
+            .is_some_and(|tx| tx.send(cmd.to_owned()).is_ok())
         {
-            let mut guard = self.serial_port.lock().unwrap();
-            if let Some(p) = guard.as_mut() {
-                let _ = p.write_all(format!("{}\n", cmd).as_bytes());
-                let _ = p.flush();
-            }
+            self.log(&format!("> {cmd}"));
+        } else {
+            self.status_message = Some("Serial connection is unavailable.".into());
         }
-        self.log(&format!("> {}", cmd));
     }
 
     fn start_log_recovery(&mut self, secs: i64) {
@@ -542,15 +512,15 @@ impl CharttyView {
             return;
         }
         if cmd.starts_with("LOG:") {
-            let secs: i64 = cmd.split(':').nth(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+            let secs: i64 = cmd
+                .split(':')
+                .nth(1)
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0);
             self.expecting_log_dump = false;
             self.log_dump_active = true;
             self.log_dump_next_ts = Some(now_secs() - secs as f64);
             self.log_request_deadline = Some(now_secs() + 20.0);
-            return;
-        }
-        if self.log_dump_active {
-            self.store_log_dump_line(raw);
             return;
         }
         if cmd == "HEADER:" || cmd == "PREFIX:" || cmd == "SUFFIX:" {
@@ -562,22 +532,23 @@ impl CharttyView {
         let values: Vec<String> = if preserve {
             raw.split(',').map(|s| s.to_string()).collect()
         } else {
-            raw.split(',')
-                .map(|s| s.trim().to_string())
-                .collect::<Vec<_>>()
-                .into_iter()
-                .collect()
-        };
-        let values = if self.pending_command.as_deref() == Some("HEADER") {
-            values.into_iter().filter(|s| !s.is_empty()).collect()
-        } else {
-            values
+            raw.split(',').map(|s| s.trim().to_string()).collect()
         };
 
         match self.pending_command.as_deref() {
             Some("HEADER") => {
+                self.serial_schema_ready = values.iter().any(|header| !header.is_empty());
                 self.headers = values.clone();
+                self.prefixes.clear();
+                self.suffixes.clear();
                 self.raw_values = vec![String::new(); values.len()];
+                if self
+                    .active_header
+                    .as_ref()
+                    .is_none_or(|header| !values.contains(header))
+                {
+                    self.active_header = values.iter().find(|header| !header.is_empty()).cloned();
+                }
                 self.pending_command = None;
             }
             Some("PREFIX") => {
@@ -589,87 +560,96 @@ impl CharttyView {
                 self.pending_command = None;
             }
             _ => {
-                if self.recovery_pending || self.expecting_log_dump {
-                    self.log(&format!("! Suppressed live reading during log recovery: {}", raw));
-                } else if self.headers.is_empty() {
+                if self.log_dump_active {
+                    self.store_log_dump_line(&values);
+                } else if self.recovery_pending || self.expecting_log_dump {
+                    self.log(&format!(
+                        "! Suppressed live reading during log recovery: {}",
+                        raw
+                    ));
+                } else if self.headers.is_empty() || (self.connected && !self.serial_schema_ready) {
                     self.log(&format!("! Ignored reading before HEADER: {}", raw));
-                } else {
+                } else if values.len() == self.headers.len()
+                    && values.iter().any(|value| !value.is_empty())
+                {
                     for (i, v) in values.iter().enumerate() {
                         if i < self.raw_values.len() {
                             self.raw_values[i] = v.clone();
                         }
                     }
-                    self.store.add_reading(&self.headers, &values);
+                    self.record_reading(now_secs(), &values);
                 }
             }
         }
     }
 
-    fn store_log_dump_line(&mut self, raw: &str) {
-        if self.log_dump_next_ts.is_none() {
-            return;
+    fn record_reading(&mut self, timestamp: f64, values: &[String]) {
+        if let Err(error) = self.store.add_reading_at(timestamp, &self.headers, values) {
+            self.status_message = Some(format!("Could not save reading: {error}"));
         }
-        if self.headers.is_empty() {
-            self.log(&format!("! Ignored log reading before HEADER: {}", raw));
-            self.log_dump_next_ts = Some(self.log_dump_next_ts.unwrap() - 600.0);
+    }
+
+    fn store_log_dump_line(&mut self, values: &[String]) {
+        let Some(timestamp) = self.log_dump_next_ts else {
             return;
-        }
-        let values: Vec<String> = raw.split(',').map(|s| s.to_string()).collect();
-        self.store
-            .add_reading_at(self.log_dump_next_ts.unwrap(), &self.headers, &values);
-        self.log_dump_next_ts = Some(self.log_dump_next_ts.unwrap() - 600.0);
+        };
+        self.log_dump_next_ts = Some(timestamp - 600.0);
         self.log_request_deadline = Some(now_secs() + 20.0);
+        if self.serial_schema_ready && values.len() == self.headers.len() {
+            self.record_reading(timestamp, values);
+        }
     }
 
     fn poll_serial(&mut self, cx: &mut Context<Self>) {
         // autoconnect retry
         if !self.connected && !self.saved_serial_autoconnect_paused {
-            let last_port = self.store.get_setting("last_serial_port").unwrap_or_default();
+            let last_port = self
+                .store
+                .get_setting("last_serial_port")
+                .unwrap_or_default();
             if !last_port.is_empty() {
                 let now = now_secs();
                 if now - self.last_autoconnect_attempt > 5.0 {
                     self.last_autoconnect_attempt = now;
-                    // find index
-                    for (i, (_, dev)) in self.available_ports.iter().enumerate() {
-                        if dev == &last_port {
-                            self.selected_port_idx = i;
-                            break;
-                        }
-                    }
-                    if self.selected_port_device().is_some() {
+                    self.refresh_ports();
+                    if let Some(index) = self
+                        .available_ports
+                        .iter()
+                        .position(|(_, dev)| *dev == last_port)
+                    {
+                        self.selected_port_idx = index;
                         self.connect_serial(cx);
                     }
+                    cx.notify();
                 }
             }
         }
 
-        let mut lines = Vec::new();
-        if let Some(rx) = &self.serial_rx {
-            while let Ok(line) = rx.try_recv() {
-                lines.push(line);
-            }
-        }
-        for line in lines {
-            if line == "__SERIAL_CLOSED__" {
-                if !self.serial_stop.load(Ordering::SeqCst) && self.connected {
-                    self.log("! Serial closed");
-                    self.disconnect_serial(cx);
+        for _ in 0..256 {
+            let Some(event) = self.serial_rx.as_ref().and_then(|rx| rx.try_recv().ok()) else {
+                break;
+            };
+            match event {
+                SerialEvent::Line(line) => {
+                    self.log(&format!("< {line}"));
+                    self.process_line(&line);
                 }
-                continue;
-            }
-            if line.starts_with("__SERIAL_ERROR__") {
-                self.log(&format!("! Serial error: {}", line));
-                if self.connected {
+                SerialEvent::Error(error) => {
+                    let message = format!("Serial connection lost: {error}");
+                    self.log(&message);
+                    self.status_message = Some(message);
                     self.disconnect_serial(cx);
+                    break;
                 }
-                continue;
             }
-            self.log(&format!("< {}", line));
-            self.process_line(&line);
+            cx.notify();
         }
         // heartbeat
         let now = now_secs();
         let gap = now - self.last_heartbeat;
+        if self.active_header.is_some() && now as u64 / 5 != self.last_heartbeat as u64 / 5 {
+            cx.notify();
+        }
         self.last_heartbeat = now;
         if self.connected && gap > 60.0 {
             self.log(&format!("! Wake gap {}s", gap as i64));
@@ -707,7 +687,10 @@ impl CharttyView {
             return;
         }
         if t.to_uppercase().starts_with("AT+") && !self.connected {
-            self.status_message = Some("Connect your CO2 card first; card commands cannot be sent in keyboard mode.".to_string());
+            self.status_message = Some(
+                "Connect your CO2 card first; card commands cannot be sent in keyboard mode."
+                    .to_string(),
+            );
             if let Some(is) = &self.input_state {
                 is.update(cx, |s, cx| {
                     s.set_value("", window, cx);
@@ -716,6 +699,7 @@ impl CharttyView {
             cx.notify();
             return;
         }
+        self.status_message = None;
         if self.connected {
             self.send_serial(&t);
         } else {
@@ -729,104 +713,98 @@ impl CharttyView {
         cx.notify();
     }
 
-    fn show_detail(&mut self, header: String) {
-        self.active_header = Some(header);
-    }
-
-    fn hide_detail(&mut self) {
-        self.active_header = None;
-    }
-
-    fn set_range(&mut self, r: String) {
-        self.active_range = r;
-    }
-
-    fn do_export(&mut self) {
-        let rows = self.store.export_rows();
-        if rows.is_empty() {
-            self.export_status = Some("No readings found to export.".to_string());
+    fn do_export(&mut self, cx: &mut Context<Self>) {
+        if self.exporting {
             return;
         }
-        // group
-        let mut headers: Vec<String> = Vec::new();
-        let mut order: Vec<f64> = Vec::new();
-        let mut grouped: Vec<(f64, Vec<(String, String)>)> = Vec::new();
-        for (ts, header, value) in &rows {
-            if !headers.contains(header) {
-                headers.push(header.clone());
-            }
-            if !order.contains(ts) {
-                order.push(*ts);
-                grouped.push((*ts, Vec::new()));
-            }
-            let idx = order.iter().position(|x| *x == *ts).unwrap();
-            grouped[idx].1.push((header.clone(), value.clone()));
-        }
-        // convert grouped values to map-like lookup
-        let grouped: Vec<(f64, std::collections::HashMap<String, String>)> = grouped
-            .into_iter()
-            .map(|(ts, vals)| {
-                let mut m = std::collections::HashMap::new();
-                for (h, v) in vals {
-                    m.insert(h, v);
-                }
-                (ts, m)
-            })
-            .collect();
-        let timestamp = time_format_now();
-        let filename = format!("co2stats_export_{}.csv", timestamp);
-        let path = match rfd::FileDialog::new()
-            .set_file_name(&filename)
-            .add_filter("CSV files", &["csv"])
-            .save_file()
-        {
-            Some(p) => p,
-            None => {
-                self.export_status = Some("Export cancelled.".to_string());
+        let rows = match self.store.export_rows() {
+            Ok(rows) => rows,
+            Err(error) => {
+                self.export_status = Some(format!("Could not read saved data: {error}"));
                 return;
             }
         };
-        let mut out = String::new();
-        // header row
-        out.push_str("local_time");
-        for h in &headers {
-            out.push(',');
-            out.push_str(h);
+        if rows.is_empty() {
+            self.export_status = Some("No readings found to export.".into());
+            return;
         }
-        out.push('\n');
-        for (ts, vals) in &grouped {
-            let local = format_local_time(*ts);
-            out.push_str(&local);
-            for h in &headers {
-                out.push(',');
-                out.push_str(vals.get(h).cloned().unwrap_or_default().as_str());
-            }
-            out.push('\n');
-        }
-        match std::fs::write(&path, out) {
-            Ok(_) => {
-                self.export_status = Some(format!("CSV saved: {}", path.display()));
-            }
-            Err(e) => {
-                self.export_status = Some(format!("Export failed: {}", e));
-            }
-        }
+        self.exporting = true;
+        self.export_status = None;
+        cx.spawn(async move |view, cx| {
+            let path = rfd::AsyncFileDialog::new()
+                .set_file_name(format!("co2stats_export_{}.csv", time_format_now()))
+                .add_filter("CSV files", &["csv"])
+                .save_file()
+                .await;
+            let status = match path {
+                None => "Export cancelled.".into(),
+                Some(path) => {
+                    cx.background_executor()
+                        .spawn(async move {
+                            let path = path.path();
+                            match std::fs::write(path, readings_csv(rows)) {
+                                Ok(()) => format!("CSV saved: {}", path.display()),
+                                Err(error) => format!("Export failed: {error}"),
+                            }
+                        })
+                        .await
+                }
+            };
+            let _ = view.update(cx, |this, cx| {
+                this.exporting = false;
+                this.export_status = Some(status);
+                cx.notify();
+            });
+        })
+        .detach();
     }
+}
 
+fn readings_csv(rows: Vec<(f64, String, String)>) -> String {
+    let mut headers = Vec::new();
+    let mut columns = HashMap::new();
+    let mut grouped: Vec<(f64, HashMap<usize, String>)> = Vec::new();
+    for (timestamp, header, value) in rows {
+        let column = *columns.entry(header.clone()).or_insert_with(|| {
+            headers.push(header);
+            headers.len() - 1
+        });
+        if grouped.last().is_none_or(|(time, _)| *time != timestamp) {
+            grouped.push((timestamp, HashMap::new()));
+        }
+        grouped.last_mut().unwrap().1.insert(column, value);
+    }
+    let mut output = String::from("local_time");
+    for header in &headers {
+        output.push(',');
+        csv_field(&mut output, header);
+    }
+    output.push('\n');
+    for (timestamp, row) in grouped {
+        csv_field(&mut output, &format_local_time(timestamp));
+        for column in 0..headers.len() {
+            output.push(',');
+            if let Some(value) = row.get(&column) {
+                csv_field(&mut output, value);
+            }
+        }
+        output.push('\n');
+    }
+    output
+}
+
+fn csv_field(output: &mut String, value: &str) {
+    if value.contains([',', '"', '\r', '\n']) {
+        output.push('"');
+        output.push_str(&value.replace('"', "\"\""));
+        output.push('"');
+    } else {
+        output.push_str(value);
+    }
 }
 
 fn timestamp_now() -> String {
-    // simple HH:MM:SS
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_secs();
-    // convert to local-ish (UTC) time
-    let secs = now % 86400;
-    let h = secs / 3600;
-    let m = (secs % 3600) / 60;
-    let s = secs % 60;
-    format!("{:02}:{:02}:{:02}", h, m, s)
+    Local::now().format("%H:%M:%S").to_string()
 }
 
 fn time_format_now() -> String {
@@ -840,15 +818,6 @@ fn format_local_time(ts: f64) -> String {
     } else {
         format!("{}", ts as i64)
     }
-}
-
-fn which(cmd: &str) -> bool {
-    std::process::Command::new("sh")
-        .arg("-c")
-        .arg(format!("command -v {} >/dev/null 2>&1", cmd))
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
 }
 
 fn format_serial_port(p: &serialport::SerialPortInfo) -> String {
@@ -871,641 +840,484 @@ fn format_serial_port(p: &serialport::SerialPortInfo) -> String {
     parts.join(" - ")
 }
 
+const PAGE: u32 = 0xf1f5f9;
+const SURFACE: u32 = 0xffffff;
+const INK: u32 = 0x142538;
+const MUTED: u32 = 0x50647a;
+const BORDER: u32 = 0xd4dee8;
+const ACCENT: u32 = 0x087e74;
+const SELECTED: u32 = 0xe3f5f1;
+
+fn panel() -> Div {
+    div()
+        .w_full()
+        .bg(rgb(SURFACE))
+        .border_1()
+        .border_color(rgb(BORDER))
+        .rounded_lg()
+        .p_4()
+}
+
 impl Render for CharttyView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.poll_serial(cx);
-        let entity = cx.entity().clone();
-        if self.pending_submit {
-            self.pending_submit = false;
-            self.handle_input_submit(window, cx);
-        }
-
-        // input state
         if self.input_state.is_none() {
-            let is = cx.new(|cx| InputState::new(window, cx));
-            let entity_sub = entity.clone();
-            cx.subscribe(&is, move |_this, _input, event: &InputEvent, cx| {
+            let input = cx.new(|cx| InputState::new(window, cx));
+            cx.subscribe(&input, |this, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
-                    entity_sub.update(cx, |this, cx| {
-                        this.pending_submit = true;
-                        cx.notify();
-                    });
+                    this.pending_submit = true;
+                    cx.notify();
                 }
             })
             .detach();
-            self.input_state = Some(is);
+            self.input_state = Some(input);
+        }
+        if std::mem::take(&mut self.pending_submit) {
+            self.handle_input_submit(window, cx);
         }
 
-        let mut root = div()
-            .size_full()
+        let connected = self.connected;
+        let port_label = self
+            .available_ports
+            .get(self.selected_port_idx)
+            .map(|(label, _)| label.as_str())
+            .unwrap_or("No serial ports found");
+        let connection = panel()
             .flex()
             .flex_col()
-            .bg(rgb(0xd4d0c8))
-            .text_color(rgb(0x000000));
-
-        // dialout banner
-        if self.dialout_warning {
-            let entity_d = entity.clone();
-            root = root.child(
+            .gap_3()
+            .child(
                 div()
-                    .px_2()
-                    .py_1()
-                    .bg(rgb(0xffcccc))
-                    .text_color(rgb(0x000000))
                     .flex()
                     .items_center()
-                    .gap_2()
-                    .child("Not in dialout group; serial may fail.")
+                    .justify_between()
+                    .gap_3()
+                    .flex_wrap()
                     .child(
                         div()
-                            .px_2()
+                            .text_size(px(26.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("CO2Stats"),
+                    )
+                    .child(
+                        div()
+                            .rounded_full()
+                            .px_3()
                             .py_1()
-                            .border_1()
-                            .border_color(rgb(0x808080))
-                            .cursor_pointer()
-                            .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                                entity_d.update(cx, |this, _cx| this.attempt_dialout());
-                            })
-                            .child("Add to dialout"),
-                    ),
-            );
-        }
-        if let Some(msg) = self.dialout_message.clone() {
-            root = root.child(div().px_2().py_1().child(msg));
-        }
-
-        // tile grid
-        let mut tile_grid = div().flex().flex_wrap().gap_2().p_2();
-        for (i, h) in self.headers.iter().take(4).enumerate() {
-            let val = self.raw_values.get(i).cloned().unwrap_or_default();
-            let pref = self.prefixes.get(i).cloned().unwrap_or_default();
-            let suff = self.suffixes.get(i).cloned().unwrap_or_default();
-            let label = format!("{}{}{}", pref, val, suff);
-            let header = h.clone();
-            let entity2 = entity.clone();
-            // font size based on length
-            let font_size = if label.len() > 6 {
-                24.0
-            } else if label.len() > 4 {
-                32.0
-            } else if label.len() > 2 {
-                40.0
-            } else {
-                48.0
-            };
-            tile_grid = tile_grid.child(
-                div()
-                    .flex_1()
-                    .min_w(px(120.0))
-                    .h(px(120.0))
-                    .border_1()
-                    .border_color(rgb(0x808080))
-                    .bg(rgb(0xd4d0c8))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                        entity2.update(cx, |this, _cx| this.show_detail(header.clone()));
-                    })
-                    .child(div().text_size(px(18.0)).child(h.clone()))
-                    .child(
-                        div()
-                            .text_size(px(font_size))
-                            .text_color(rgb(0x0a246a))
-                            .child(label),
-                    ),
-            );
-        }
-        root = root.child(tile_grid);
-
-        // detail view
-        if let Some(active) = self.active_header.clone() {
-            let mut detail = div()
-                .absolute()
-                .top_0()
-                .left_0()
-                .size_full()
-                .flex()
-                .flex_col()
-                .bg(rgb(0xd4d0c8))
-                .p_4();
-            // title bar
-            let entity_back = entity.clone();
-            detail = detail.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .mb_2()
-                    .child(
-                        div()
-                            .px_3()
-                            .py_2()
-                            .border_1()
-                            .border_color(rgb(0x808080))
-                            .cursor_pointer()
-                            .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                                entity_back.update(cx, |this, _cx| this.hide_detail());
-                            })
-                            .child("< BACK"),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .px_3()
-                            .py_2()
-                            .bg(rgb(0x0a246a))
-                            .text_color(rgb(0xffffff))
-                            .text_size(px(24.0))
-                            .child(active.clone()),
-                    )
-                    .child({
-                        let entity_exp = entity.clone();
-                        div()
-                            .px_3()
-                            .py_2()
-                            .border_1()
-                            .border_color(rgb(0x808080))
-                            .cursor_pointer()
-                            .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                                entity_exp.update(cx, |this, _cx| this.do_export());
-                            })
-                            .child("Export")
-                    }),
-            );
-            if let Some(es) = self.export_status.clone() {
-                detail = detail.child(div().text_size(px(12.0)).mb_1().child(es));
-            }
-            // range buttons
-            let mut range_row = div().flex().gap_1().mb_2();
-            for r in RANGES.iter() {
-                let rstr = r.to_string();
-                let entity_r = entity.clone();
-                let active_r = self.active_range.clone();
-                let is_active = active_r == rstr;
-                range_row = range_row.child(
-                    div()
-                        .px_2()
-                        .py_1()
-                        .border_1()
-                        .border_color(rgb(0x808080))
-                        .bg(if is_active {
-                            rgb(0x0a246a)
-                        } else {
-                            rgb(0xd4d0c8)
-                        })
-                        .text_color(if is_active {
-                            rgb(0xffffff)
-                        } else {
-                            rgb(0x000000)
-                        })
-                        .cursor_pointer()
-                        .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                            entity_r.update(cx, |this, _cx| this.set_range(rstr.clone()));
-                        })
-                        .child(r.to_string()),
-                );
-            }
-            detail = detail.child(range_row);
-
-            // check data
-            let store = self.store.clone();
-            let active_header = active.clone();
-            let range = self.active_range.clone();
-            let range_end = now_secs();
-            let range_start = range_end - range_seconds(&range) as f64;
-            let points = store.read_points(&active_header, range_start, range_end);
-            let prev = store.read_previous(&active_header, range_start, 600);
-            let mut draw = Vec::new();
-            if let Some(p) = prev {
-                draw.push(p);
-            }
-            draw.extend(points.clone());
-
-            if draw.len() < 2 {
-                detail = detail.child(
-                    div()
-                        .w_full()
-                        .h(px(300.0))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .bg(rgb(0x000000))
-                        .text_color(rgb(0x00ff00))
-                        .child("No chart data"),
-                );
-            } else {
-                let canvas_el = canvas(
-                    |_bounds, _window, _cx| (),
-                    move |bounds, _state, window, cx| {
-                        window.paint_quad(PaintQuad {
-                            bounds,
-                            background: rgb(0x000000).into(),
-                            border_color: transparent_black(),
-                            corner_radii: Corners::all(px(0.0)),
-                            border_widths: Edges::all(px(0.0)),
-                            border_style: BorderStyle::Solid,
-                        });
-                        let w = bounds.size.width.as_f32();
-                        let h = bounds.size.height.as_f32();
-                        let pad_l = 82.0f32;
-                        let pad_r = 142.0f32;
-                        let pad_t = 20.0f32;
-                        let pad_b = 38.0f32;
-                        let pw = w - pad_l - pad_r;
-                        let ph = h - pad_t - pad_b;
-                        let data_min = draw.iter().map(|p| p.value).fold(f64::INFINITY, f64::min);
-                        let data_max = draw.iter().map(|p| p.value).fold(f64::NEG_INFINITY, f64::max);
-                        let (min_v, max_v) = if active_header.to_uppercase() == "CO2" {
-                            (400.0, data_max.max(1200.0))
-                        } else if active_header.to_uppercase() == "HUMIDITY" {
-                            (0.0, 100.0)
-                        } else {
-                            (data_min, data_max)
-                        };
-                        let vr = (max_v - min_v).max(1.0);
-                        let tr = (range_end - range_start).max(1.0);
-                        // horizontal grid + y labels
-                        for i in 0..=4 {
-                            let y = pad_t + (ph / 4.0) * i as f32;
-                            let mut pb = PathBuilder::stroke(px(1.0));
-                            pb.move_to(point(px(pad_l), px(y)));
-                            pb.line_to(point(px(w - pad_r), px(y)));
-                            if let Ok(path) = pb.build() {
-                                window.paint_path(path, rgb(0x008000));
-                            }
-                            let val = max_v - (max_v - min_v) * (i as f64 / 4.0);
-                            let label = format!("{:.0}", val);
-                            let shaped = window.text_system().shape_line(
-                                gpui::SharedString::from(label.clone()),
-                                px(10.0),
-                                &[gpui::TextRun {
-                                    len: label.len(),
-                                    font: gpui::Font::default(),
-                                    color: rgb(0x00ff00).into(),
-                                    background_color: None,
-                                    underline: None,
-                                    strikethrough: None,
-                                }],
-                                None,
-                            );
-                            let _ = shaped.paint(point(px(4.0), px(y - 6.0)), px(12.0), gpui::TextAlign::Left, None, window, cx);
-                        }
-                        // vertical grid + x labels
-                        let vdivs = (range_seconds(&range) / grid_step(&range)).max(1) as i32;
-                        for i in 0..=vdivs {
-                            let x = pad_l + (pw / vdivs as f32) * i as f32;
-                            let mut pb = PathBuilder::stroke(px(1.0));
-                            pb.move_to(point(px(x), px(pad_t)));
-                            pb.line_to(point(px(x), px(h - pad_b)));
-                            if let Ok(path) = pb.build() {
-                                window.paint_path(path, rgb(0x008000));
-                            }
-                            let ts = range_start + (range_end - range_start) * (i as f64 / vdivs as f64);
-                            let label = format_local_time(ts);
-                            let shaped = window.text_system().shape_line(
-                                gpui::SharedString::from(label.clone()),
-                                px(9.0),
-                                &[gpui::TextRun {
-                                    len: label.len(),
-                                    font: gpui::Font::default(),
-                                    color: rgb(0x00ff00).into(),
-                                    background_color: None,
-                                    underline: None,
-                                    strikethrough: None,
-                                }],
-                                None,
-                            );
-                            let _ = shaped.paint(point(px(x - 20.0), px(h - pad_b + 4.0)), px(11.0), gpui::TextAlign::Left, None, window, cx);
-                        }
-                        // polyline
-                        let mut pb = PathBuilder::stroke(px(2.0));
-                        let mut first = true;
-                        for p in &draw {
-                            let x = pad_l + (((p.timestamp - range_start) / tr) * pw as f64) as f32;
-                            let y = h - pad_b - (((p.value - min_v) / vr) * ph as f64) as f32;
-                            let x = x.clamp(pad_l, w - pad_r);
-                            let y = y.clamp(pad_t, h - pad_b);
-                            if first {
-                                pb.move_to(point(px(x), px(y)));
-                                first = false;
+                            .bg(rgb(if connected { SELECTED } else { PAGE }))
+                            .text_color(rgb(if connected { ACCENT } else { MUTED }))
+                            .child(if connected {
+                                "Serial connected"
                             } else {
-                                pb.line_to(point(px(x), px(y)));
-                            }
-                        }
-                        if let Ok(path) = pb.build() {
-                            window.paint_path(path, rgb(0x00ff00));
-                        }
-                        // last point marker
-                        if let Some(last) = draw.last() {
-                            let x = (pad_l + (((last.timestamp - range_start) / tr) * pw as f64) as f32)
-                                .clamp(pad_l, w - pad_r);
-                            let y = (h - pad_b - (((last.value - min_v) / vr) * ph as f64) as f32)
-                                .clamp(pad_t, h - pad_b);
-                            // oval approximated as small quad? Use path circle
-                            // draw a small cross-ish marker via rect quad
-                            window.paint_quad(PaintQuad {
-                                bounds: Bounds {
-                                    origin: point(px(x - 4.0), px(y - 4.0)),
-                                    size: size(px(8.0), px(8.0)),
-                                },
-                                background: rgb(0x000000).into(),
-                                border_color: rgb(0x00ff00).into(),
-                                corner_radii: Corners::all(px(4.0)),
-                                border_widths: Edges::all(px(2.0)),
-                                border_style: BorderStyle::Solid,
-                            });
-                        }
-                    },
-                )
-                .w_full()
-                .h(px(300.0));
-                detail = detail.child(canvas_el);
-            }
+                                "Keyboard mode"
+                            }),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(div().text_color(rgb(MUTED)).child(port_label.to_owned()))
+                    .child(
+                        Button::new("scan")
+                            .label("Refresh ports")
+                            .outline()
+                            .disabled(connected)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.refresh_ports();
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("next-port")
+                            .label("Next port")
+                            .outline()
+                            .disabled(connected || self.available_ports.len() < 2)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.selected_port_idx =
+                                    (this.selected_port_idx + 1) % this.available_ports.len();
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("connection")
+                            .label(if connected { "Disconnect" } else { "Connect" })
+                            .primary()
+                            .disabled(!connected && self.selected_port_device().is_none())
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.connected {
+                                    this.saved_serial_autoconnect_paused = true;
+                                    this.status_message = None;
+                                    this.disconnect_serial(cx);
+                                } else {
+                                    this.connect_serial(cx);
+                                }
+                            })),
+                    ),
+            );
 
-            root = root.child(detail);
+        let mut readings = div().flex().flex_wrap().gap_3();
+        for (i, header) in self
+            .headers
+            .iter()
+            .enumerate()
+            .filter(|(_, header)| !header.is_empty())
+        {
+            let header = header.clone();
+            let active = self.active_header.as_ref() == Some(&header);
+            let value = self.raw_values.get(i).map(String::as_str).unwrap_or("");
+            let label = if value.is_empty() {
+                "—".into()
+            } else {
+                let prefix = self.prefixes.get(i).map(String::as_str).unwrap_or("");
+                let suffix = self.suffixes.get(i).map(String::as_str).unwrap_or("");
+                format!("{prefix}{value}{suffix}")
+            };
+            readings = readings.child(
+                div()
+                    .id(("reading", i))
+                    .flex_1()
+                    .min_w(px(145.))
+                    .rounded_lg()
+                    .p_4()
+                    .border_1()
+                    .border_color(rgb(if active { ACCENT } else { BORDER }))
+                    .bg(rgb(if active { SELECTED } else { SURFACE }))
+                    .hover(|style| style.bg(rgb(SELECTED)))
+                    .cursor_pointer()
+                    .child(div().text_color(rgb(MUTED)).child(header.clone()))
+                    .child(
+                        div()
+                            .text_size(px(28.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(label),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.active_header = Some(header.clone());
+                        cx.notify();
+                    })),
+            );
         }
 
-        // commands window (overlay)
+        let mut history = panel().flex().flex_col().gap_3().child(
+            div()
+                .flex()
+                .justify_between()
+                .items_center()
+                .flex_wrap()
+                .gap_2()
+                .child(
+                    div()
+                        .text_size(px(18.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(self.active_header.as_ref().map_or_else(
+                            || "Readings".into(),
+                            |header| format!("{header} history"),
+                        )),
+                )
+                .child(
+                    Button::new("export")
+                        .label("Export CSV")
+                        .outline()
+                        .disabled(self.exporting)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.do_export(cx);
+                            cx.notify();
+                        })),
+                ),
+        );
+        if let Some(status) = &self.export_status {
+            history = history.child(div().text_color(rgb(MUTED)).child(status.clone()));
+        }
+        if let Some(header) = &self.active_header {
+            let mut ranges = div().flex().flex_wrap().gap_1();
+            for range in RANGES {
+                let button = Button::new(range).label(range);
+                let button = if self.active_range == range {
+                    button.primary()
+                } else {
+                    button.ghost()
+                };
+                ranges = ranges.child(button.on_click(cx.listener(move |this, _, _, cx| {
+                    this.active_range = range.to_owned();
+                    cx.notify();
+                })));
+            }
+            let end = now_secs();
+            let start = end - range_seconds(&self.active_range) as f64;
+            let points = self.store.read_points(header, start, end);
+            history = history.child(ranges);
+            if points.is_empty() {
+                history = history.child(empty_chart("No readings in this time range"));
+            } else {
+                history = history.child(reading_chart(
+                    header,
+                    &self.active_range,
+                    start,
+                    end,
+                    points,
+                ));
+            }
+        } else {
+            history = history.child(empty_chart(
+                "Connect your CO2 card to see readings, or enter sensor data in keyboard mode.",
+            ));
+        }
+
+        let input = self.input_state.as_ref().unwrap();
+        let mut console = panel().flex().flex_col().gap_3()
+            .child(div().text_size(px(18.)).font_weight(FontWeight::SEMIBOLD)
+                .child(if connected { "Serial console" } else { "Keyboard input" }))
+            .when(!connected, |console| console.child(div().text_color(rgb(MUTED))
+                .child("Enter HEADER:, then comma-separated sensor names and readings on separate lines.")))
+            .child(div().flex().items_center().gap_2()
+                .child(div().flex_1().min_w_0().child(Input::new(input).w_full()))
+                .child(Button::new("send").label("Send").primary()
+                    .on_click(cx.listener(|this, _, window, cx| this.handle_input_submit(window, cx)))))
+            .child(div().flex().flex_wrap().gap_2()
+                .child(Button::new("commands").label(if self.commands_visible { "Hide commands" } else { "Card commands" }).outline()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.commands_visible = !this.commands_visible;
+                        cx.notify();
+                    })))
+                .child(Button::new("debug").label(if self.debug_visible { "Hide activity" } else { "Serial activity" }).outline()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.debug_visible = !this.debug_visible;
+                        cx.notify();
+                    }))));
+        if let Some(message) = &self.status_message {
+            console = console.child(div().text_color(rgb(0x9b3527)).child(message.clone()));
+        }
         if self.commands_visible {
-            root = root.child(
-                div()
-                    .absolute()
-                    .top(px(60.0))
-                    .left(px(60.0))
-                    .w(px(500.0))
-                    .h(px(400.0))
-                    .flex()
-                    .flex_col()
-                    .bg(rgb(0xd4d0c8))
-                    .border_1()
-                    .border_color(rgb(0x808080))
-                    .p_2()
-                    .child(
+            let mut commands = div().flex().flex_col().gap_2();
+            for (command, description) in CARD_COMMANDS {
+                commands =
+                    commands.child(
                         div()
                             .flex()
-                            .justify_between()
-                            .mb_2()
-                            .child(div().text_size(px(16.0)).child("CO2 Card Commands"))
-                            .child({
-                                let e = entity.clone();
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x808080))
-                                    .cursor_pointer()
-                                    .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                                        e.update(cx, |this, _cx| this.commands_visible = false);
-                                    })
-                                    .child("Close")
-                            }),
-                    )
-                    .child(
-                        div().text_size(px(11.0)).mb_2().child(
-                            "Select a command to see what it does. Use Command places it in the textbox.",
-                        ),
-                    )
-                    .child({
-                        let mut list = div().flex().flex_col().gap_1().overflow_y_scrollbar();
-                        for (_idx, (cmd, desc)) in CARD_COMMANDS.iter().enumerate() {
-                            let cmd_s = cmd.to_string();
-                            let desc_s = desc.to_string();
-                            let e = entity.clone();
-                            let click_cmd = cmd_s.clone();
-                            list = list.child(
-                                div()
-                                    .flex()
-                                    .gap_2()
-                                    .p_1()
-                                    .border_1()
-                                    .border_color(rgb(0x808080))
-                                    .cursor_pointer()
-                                    .on_mouse_down(MouseButton::Left, move |_ev, w, cx| {
-                                        let cmd = click_cmd.clone();
-                                        e.update(cx, |this, cx2| {
-                                            if let Some(is) = &this.input_state {
-                                                is.update(cx2, |s, cx3| {
-                                                    s.set_value(cmd.clone(), w, cx3);
-                                                });
-                                            }
-                                            this.commands_visible = false;
+                            .items_center()
+                            .flex_wrap()
+                            .gap_2()
+                            .child(Button::new(command).label(command).outline().on_click(
+                                cx.listener(move |this, _, window, cx| {
+                                    if let Some(input) = &this.input_state {
+                                        input.update(cx, |state, cx| {
+                                            state.set_value(command, window, cx);
+                                            state.focus_handle(cx).focus(window, cx);
                                         });
-                                    })
-                                    .child(div().w(px(160.0)).text_size(px(12.0)).child(cmd_s.clone()))
-                                    .child(div().flex_1().text_size(px(11.0)).child(desc_s)),
-                            );
-                        }
-                        list
-                    })
-                    .child({
-                        let e = entity.clone();
-                        div()
-                            .mt_2()
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x808080))
-                            .cursor_pointer()
-                            .on_mouse_down(MouseButton::Left, move |_ev, w, cx| {
-                                // Use selected command? We'll just close.
-                                e.update(cx, |this, _cx| this.commands_visible = false);
-                                let _ = w;
-                            })
-                            .child("Close")
-                    }),
-            );
-        }
-
-        // debug window (overlay)
-        if self.debug_visible {
-            let mut dbg = div()
-                .absolute()
-                .bottom(px(80.0))
-                .left(px(20.0))
-                .w(px(600.0))
-                .h(px(260.0))
-                .flex()
-                .flex_col()
-                .bg(rgb(0xffffff))
-                .border_1()
-                .border_color(rgb(0x808080))
-                .p_2();
-            dbg = dbg.child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .mb_1()
-                    .child(div().text_size(px(14.0)).child("Serial Debug"))
-                    .child({
-                        let e = entity.clone();
-                        div()
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x808080))
-                            .cursor_pointer()
-                            .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                                e.update(cx, |this, _cx| this.debug_visible = false);
-                            })
-                            .child("Close")
-                    }),
-            );
-            let mut lines_box = div()
-                .flex_1()
-                .overflow_y_scrollbar()
-                .bg(rgb(0xffffff))
-                .text_color(rgb(0x000000))
-                .text_size(px(11.0));
-            for l in self.debug_lines.iter().rev().take(80).rev() {
-                lines_box = lines_box.child(div().child(l.clone()));
+                                    }
+                                    this.commands_visible = false;
+                                    cx.notify();
+                                }),
+                            ))
+                            .child(div().text_color(rgb(MUTED)).child(description)),
+                    );
             }
-            dbg = dbg.child(lines_box);
-            root = root.child(dbg);
+            console = console.child(commands);
+        }
+        if self.debug_visible {
+            let mut log = div()
+                .id("serial-log")
+                .max_h(px(200.))
+                .overflow_y_scrollbar()
+                .bg(rgb(PAGE))
+                .rounded_md()
+                .p_3()
+                .text_size(px(12.));
+            if self.debug_lines.is_empty() {
+                log = log.child("No serial activity yet");
+            }
+            for line in self.debug_lines.iter().rev().take(80) {
+                log = log.child(div().child(line.clone()));
+            }
+            console = console.child(log);
         }
 
-        // ensure input state (already created above)
-        if self.input_state.is_none() {
-            self.input_state = Some(cx.new(|cx| InputState::new(window, cx)));
-        }
-        // bottom bar
-        let mut bottom = div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .p_2()
-            .border_t_1()
-            .border_color(rgb(0x808080));
-        if let Some(is) = &self.input_state {
-            bottom = bottom.child(div().flex_1().child(Input::new(is).w_full()));
-        }
-        let entity_send = entity.clone();
-        bottom = bottom.child(
-            div()
-                .px_3()
-                .py_2()
-                .border_1()
-                .border_color(rgb(0x808080))
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |_ev, w, cx| {
-                    entity_send.update(cx, |this, cx| this.handle_input_submit(w, cx));
-                })
-                .child("Send"),
-        );
-        // commands button
-        let entity_cmd = entity.clone();
-        bottom = bottom.child(
-            div()
-                .px_3()
-                .py_2()
-                .border_1()
-                .border_color(rgb(0x808080))
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                    entity_cmd.update(cx, |this, _cx| this.commands_visible = !this.commands_visible);
-                })
-                .child("Commands"),
-        );
-        // debug button
-        let entity_dbg = entity.clone();
-        bottom = bottom.child(
-            div()
-                .px_3()
-                .py_2()
-                .border_1()
-                .border_color(rgb(0x808080))
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                    entity_dbg.update(cx, |this, _cx| this.debug_visible = !this.debug_visible);
-                })
-                .child("Debug"),
-        );
-        let port_label = if self.available_ports.is_empty() {
-            "No ports".to_string()
-        } else {
-            self.available_ports[self.selected_port_idx].0.clone()
-        };
-        bottom = bottom.child(div().text_size(px(11.0)).child(port_label));
-        let entity_ref = entity.clone();
-        bottom = bottom.child(
-            div()
-                .px_3()
-                .py_2()
-                .border_1()
-                .border_color(rgb(0x808080))
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                    entity_ref.update(cx, |this, _cx| this.refresh_ports());
-                })
-                .child("Refresh"),
-        );
-        let entity_conn = entity.clone();
-        let connected = self.connected;
-        bottom = bottom.child(
-            div()
-                .px_3()
-                .py_2()
-                .border_1()
-                .border_color(rgb(0x808080))
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                    entity_conn.update(cx, |this, cx| {
-                        if this.connected {
-                            this.saved_serial_autoconnect_paused = true;
-                            this.disconnect_serial(cx);
-                        } else {
-                            this.connect_serial(cx);
-                        }
-                    });
-                })
-                .child(if connected { "Disconnect" } else { "Connect" }),
-        );
-        let entity_cyc = entity.clone();
-        bottom = bottom.child(
-            div()
-                .px_3()
-                .py_2()
-                .border_1()
-                .border_color(rgb(0x808080))
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |_ev, _w, cx| {
-                    entity_cyc.update(cx, |this, _cx| {
-                        if !this.available_ports.is_empty() {
-                            this.selected_port_idx =
-                                (this.selected_port_idx + 1) % this.available_ports.len();
-                        }
-                    });
-                })
-                .child("Next port"),
-        );
-
-        if let Some(sm) = self.status_message.clone() {
-            bottom = bottom.child(div().text_size(px(11.0)).child(sm));
-        }
-
-        root = root.child(bottom);
-
-        root
+        div()
+            .id("dashboard")
+            .size_full()
+            .overflow_y_scrollbar()
+            .bg(rgb(PAGE))
+            .text_color(rgb(INK))
+            .text_size(px(14.))
+            .child(
+                div()
+                    .p_4()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .child(connection)
+                    .child(readings)
+                    .child(history)
+                    .child(console),
+            )
     }
 }
 
-// subscribe Enter handling: we subscribed but didn't call. The Send button works. 
-// To support Enter key, we rely on gpui Input's default? We'll leave button.
+fn empty_chart(message: &'static str) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .min_h(px(160.))
+        .bg(rgb(PAGE))
+        .rounded_md()
+        .p_4()
+        .text_color(rgb(MUTED))
+        .child(message)
+}
+
+fn reading_chart(
+    header: &str,
+    range: &str,
+    start: f64,
+    end: f64,
+    readings: Vec<ReadingPoint>,
+) -> impl IntoElement {
+    let data_min = readings
+        .iter()
+        .map(|point| point.value)
+        .fold(f64::INFINITY, f64::min);
+    let data_max = readings
+        .iter()
+        .map(|point| point.value)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let (min, max) = if header.eq_ignore_ascii_case("CO2") {
+        (data_min.min(400.), data_max.max(1200.))
+    } else if header.eq_ignore_ascii_case("humidity") {
+        (data_min.min(0.), data_max.max(100.))
+    } else {
+        let pad = ((data_max - data_min) * 0.1).max(0.5);
+        (data_min - pad, data_max + pad)
+    };
+    let ticks = range_seconds(range) / grid_step(range);
+    let long_range = range_seconds(range) >= 86400;
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, cx| {
+            let width = bounds.size.width.as_f32();
+            let height = bounds.size.height.as_f32();
+            let (left, right, top, bottom) = (58., width - 40., 14., height - 32.);
+            if right <= left || bottom <= top {
+                return;
+            }
+            let at = |x, y| bounds.origin + point(px(x), px(y));
+            let plot = |reading: &ReadingPoint| {
+                at(
+                    left + (right - left) * ((reading.timestamp - start) / (end - start)) as f32,
+                    bottom - (bottom - top) * ((reading.value - min) / (max - min)) as f32,
+                )
+            };
+            for index in 0..=4 {
+                let fraction = index as f32 / 4.;
+                let y = top + (bottom - top) * fraction;
+                let mut line = PathBuilder::stroke(px(1.));
+                line.move_to(at(left, y));
+                line.line_to(at(right, y));
+                if let Ok(line) = line.build() {
+                    window.paint_path(line, rgb(BORDER));
+                }
+                let value = max - (max - min) * f64::from(fraction);
+                let label = if max - min < 10. {
+                    format!("{value:.1}")
+                } else {
+                    format!("{value:.0}")
+                };
+                chart_label(label, at(0., y - 6.), window, cx);
+            }
+            let ticks = ticks.min(((right - left) / 90.) as i64).max(1);
+            for index in 0..=ticks {
+                use chrono::TimeZone;
+                let fraction = index as f64 / ticks as f64;
+                let x = left + (right - left) * fraction as f32;
+                let ts = start + (end - start) * fraction;
+                if let Some(time) = Local.timestamp_opt(ts as i64, 0).single() {
+                    let format = if long_range {
+                        "%d %b %H:%M"
+                    } else if end - start <= 60. {
+                        "%H:%M:%S"
+                    } else {
+                        "%H:%M"
+                    };
+                    chart_label(
+                        time.format(format).to_string(),
+                        at(x - if long_range { 33. } else { 21. }, bottom + 8.),
+                        window,
+                        cx,
+                    );
+                }
+            }
+            let mut line = PathBuilder::stroke(px(2.));
+            let mut previous = None;
+            for reading in &readings {
+                let position = plot(reading);
+                if previous.is_some_and(|time| reading.timestamp - time <= 900.) {
+                    line.line_to(position);
+                } else {
+                    line.move_to(position);
+                }
+                previous = Some(reading.timestamp);
+            }
+            if let Ok(line) = line.build() {
+                window.paint_path(line, rgb(ACCENT));
+            }
+            if let Some(last) = readings.last() {
+                let position = plot(last);
+                window.paint_quad(PaintQuad {
+                    bounds: Bounds {
+                        origin: position - point(px(4.), px(4.)),
+                        size: size(px(8.), px(8.)),
+                    },
+                    background: rgb(ACCENT).into(),
+                    border_color: transparent_black(),
+                    corner_radii: Corners::all(px(4.)),
+                    border_widths: Edges::all(px(0.)),
+                    border_style: BorderStyle::Solid,
+                });
+            }
+        },
+    )
+    .w_full()
+    .h(px(224.))
+}
+
+fn chart_label(label: String, origin: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    let len = label.len();
+    let shaped = window.text_system().shape_line(
+        label.into(),
+        px(11.),
+        &[TextRun {
+            len,
+            font: Font::default(),
+            color: rgb(MUTED).into(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        }],
+        None,
+    );
+    let _ = shaped.paint(origin, px(13.), TextAlign::Left, None, window, cx);
+}
 
 fn main() {
     application().run(|cx: &mut App| {
         gpui_component::init(cx);
         let view = cx.new(|cx| CharttyView::new(cx));
-        let view2 = view.clone();
+        let view2 = view.downgrade();
         cx.spawn(async move |cx| {
             loop {
-                cx.background_executor().timer(Duration::from_millis(100)).await;
-                let _ = view2.update(cx, |this, cx| {
-                    this.poll_serial(cx);
-                    cx.notify();
-                });
+                cx.background_executor()
+                    .timer(Duration::from_millis(100))
+                    .await;
+                if view2
+                    .update(cx, |this, cx| {
+                        this.poll_serial(cx);
+                    })
+                    .is_err()
+                {
+                    break;
+                }
             }
         })
         .detach();
@@ -1528,4 +1340,84 @@ fn main() {
         .unwrap();
         cx.activate(true);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SerialEvent, SerialFramer, format_local_time, readings_csv, run_serial};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, mpsc};
+    use std::thread;
+    use std::time::Duration;
+
+    #[test]
+    fn serial_frames_survive_partial_reads_and_split_delimiters() {
+        let mut framer = SerialFramer::default();
+        assert!(framer.push(b"HEA").is_empty());
+        assert_eq!(framer.push(b"DER:\r"), ["HEADER:"]);
+        assert_eq!(framer.push(b"\nCO2,Temp\r\n42"), ["CO2,Temp"]);
+        assert_eq!(framer.push(b"0,22\n"), ["420,22"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn serial_worker_survives_idle_periods_and_delivers_complete_lines() {
+        use serialport::SerialPort;
+        use std::io::{Read, Write};
+
+        let (mut device, port) = serialport::TTYPort::pair().unwrap();
+        device.set_timeout(Duration::from_secs(1)).unwrap();
+        let mut port = port;
+        port.set_timeout(Duration::from_millis(20)).unwrap();
+        let (tx, rx) = mpsc::sync_channel(16);
+        let (commands, command_rx) = mpsc::channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker_stop = stop.clone();
+        let worker =
+            thread::spawn(move || run_serial(Box::new(port), &worker_stop, &tx, &command_rx));
+
+        assert!(matches!(
+            rx.recv_timeout(Duration::from_millis(100)),
+            Err(mpsc::RecvTimeoutError::Timeout)
+        ));
+        commands.send("?".into()).unwrap();
+        let mut query = [0; 2];
+        device.read_exact(&mut query).unwrap();
+        assert_eq!(&query, b"?\n");
+        device.write_all(b"42").unwrap();
+        assert!(matches!(
+            rx.recv_timeout(Duration::from_millis(100)),
+            Err(mpsc::RecvTimeoutError::Timeout)
+        ));
+        device.write_all(b"0,22\r\n").unwrap();
+        assert!(
+            matches!(rx.recv_timeout(Duration::from_secs(1)), Ok(SerialEvent::Line(line)) if line == "420,22")
+        );
+        stop.store(true, Ordering::Relaxed);
+        worker.join().unwrap();
+    }
+
+    #[test]
+    fn oversized_serial_frame_does_not_corrupt_next_reading() {
+        let mut framer = SerialFramer::default();
+        assert!(framer.push(&[b'x'; 16385]).is_empty());
+        assert_eq!(framer.push(b"x\n420\n"), ["420"]);
+    }
+
+    #[test]
+    fn csv_export_preserves_sparse_columns_and_quotes_fields() {
+        let output = readings_csv(vec![
+            (10., "CO2".into(), "420".into()),
+            (10., "Name, unit".into(), "a\"b".into()),
+            (20., "Name, unit".into(), "second\nline".into()),
+        ]);
+        assert_eq!(
+            output,
+            format!(
+                "local_time,CO2,\"Name, unit\"\n{},420,\"a\"\"b\"\n{},,\"second\nline\"\n",
+                format_local_time(10.),
+                format_local_time(20.)
+            )
+        );
+    }
 }

@@ -1,0 +1,36 @@
+# Skip texture state work for units the draw does not sample.
+# This avoids guest texture lookups for unused units in sink_bind_textures and eng_pipeline_get.
+--- a/libs/video/rsx_draw_engine.c
++++ b/libs/video/rsx_draw_engine.c
+@@ -3439,6 +3439,7 @@
+     }
+     u8 gamma_masks[RSX_DSP_NUM_TEXTURES] = {0};
+     if (!fixed) for (u32 u = 0; u < RSX_DSP_NUM_TEXTURES; ++u) {
++        if (!(sampled_units & (1u << u))) continue;
+         rsx_dsp_texture t; rsx_dsp_get_texture(&g.rsx, u, &t);
+         if (t.enabled) gamma_masks[u] = rsx_texture_gamma_mask(t.format, t.remap, t.filter, t.wrap);
+     }
+@@ -3457,6 +3458,7 @@
+      * gamma: only units the program samples count. */
+     u8 expand_masks[RSX_DSP_NUM_TEXTURES] = {0};
+     if (!fixed) for (u32 u = 0; u < RSX_DSP_NUM_TEXTURES; ++u) {
++        if (!(sampled_units & (1u << u))) continue;
+         rsx_dsp_texture t; rsx_dsp_get_texture(&g.rsx, u, &t);
+         if (t.enabled) expand_masks[u] = rsx_texture_expand_mask(t.format, t.remap, t.filter, t.wrap);
+     }
+@@ -4657,12 +4659,11 @@
+     u32 feedback[RSX_BE_MAX_COLOR_TARGETS] = {0};
+     for (u32 u = 0; u < RSX_BE_MAX_TEXTURES; u++) {
+         s_bind_si[u] = -1;                   /* [scene] */
++        /* Units this program does not sample need no guest texture state. */
++        if (!((tex_used >> u) & 1u)) continue;
+         rsx_dsp_texture t;
+         rsx_dsp_get_texture(&g.rsx, u, &t);
+-        /* A unit left enabled by an earlier draw but not sampled by this
+-         * program is skipped: resolving it would cost a cache check, and an
+-         * aliased surface a store to guest memory, for nothing. */
+-        if (!t.enabled || !((tex_used >> u) & 1u)) continue;
++        if (!t.enabled) continue;
+         mask |= 1u << u;
+         eng_decode_sampler(t.filter, t.wrap, t.control0, &samplers[u]);
+         samplers[u].border = eng_border_class(t.format, t.border_color);
