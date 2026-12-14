@@ -10,7 +10,7 @@
   withCGO ? false,
 }:
 let
-  version = "1.14.6-extended-2.7.4";
+  version = "1.14.9-extended-2.7.5";
 in
 import ./common.nix {
   inherit
@@ -31,9 +31,9 @@ import ./common.nix {
     owner = "shtorm-7";
     repo = "sing-box-extended";
     tag = "v${version}";
-    hash = "sha256-0phPuEAJOG5n22Yg28udIKeiYgoOhwsYu51Sp5ZZgtc=";
+    hash = "sha256-oCA7fswep00LNh21IC55mU0LbzNswCuPthbaE32D+B0=";
   };
-  vendorHash = "sha256-MPPPgYDVIRayKkaBJ/ezFGDzCax4LdusTwXAhck4gCQ=";
+  vendorHash = "sha256-Un1/UDplYkJRKXAW6NgsivOUe3AhuUAx3/uhXpJ2qbQ=";
   updateExtraArgs = [
     "--version"
     "unstable"
