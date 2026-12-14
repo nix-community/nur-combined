@@ -18,7 +18,7 @@
 }:
 
 let
-  fullVersion = "1.7.4.1";
+  fullVersion = "1.7.4.3";
   versionNoHotfix = builtins.concatStringsSep "." (lib.take 4 (lib.splitVersion fullVersion));
   thextech = stdenv.mkDerivation rec {
     pname = "thextech";
@@ -26,7 +26,7 @@ let
 
     src = fetchzip {
       url = "https://github.com/TheXTech/TheXTech/releases/download/v${version}/thextech-full-src-v${versionNoHotfix}.tar.bz2";
-      hash = "sha256-cCvN0XAKMx4BCqGUothE3fpEGuUyW68MyNtvqK9mHFE=";
+      hash = "sha256-OYY0m5yfSkJQoXFT5ar1tCahcLo6Ae0b5Tdr9Fwj0j8=";
     };
     #src = fetchFromGitHub {
     #  owner = "TheXTech";

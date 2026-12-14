@@ -24,5 +24,7 @@ rustPlatform.buildRustPackage rec {
     license = licenses.gpl3Only;
     platforms = platforms.all;
     mainProgram = "gmodpatchtool";
+    # aws-lc-sys is unhappy
+    broken = true;
   };
 }

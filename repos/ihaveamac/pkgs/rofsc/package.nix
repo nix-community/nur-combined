@@ -2,6 +2,7 @@
   lib,
   fetchFromGitHub,
   buildDotnetModule,
+  dotnetCorePackages,
 }:
 
 buildDotnetModule rec {
@@ -20,6 +21,9 @@ buildDotnetModule rec {
   ];
 
   projectFile = "rofsc/rofsc.csproj";
+
+  dotnet-runtime = dotnetCorePackages.aspnetcore_8_0;
+  dotnet-sdk = dotnetCorePackages.sdk_8_0;
 
   meta = with lib; {
     description = "3DS ROFS packer";

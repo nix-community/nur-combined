@@ -11,13 +11,13 @@
 
 stdenv.mkDerivation rec {
   pname = "3beans";
-  version = "release-unstable-2026-08-05";
+  version = "release-unstable-2026-12-13";
 
   src = fetchFromGitHub {
     owner = "Hydr8gon";
     repo = "3Beans";
-    rev = "c5ce9ee29635ba229ba40a534842cf6675533bb1";
-    hash = "sha256-d+vAfNAPOqV0/9RAca25TIRjHWUYH3gM99AgAPLmpo0=";
+    rev = "0422c73faa9a398a029f76973fca94932133dc66";
+    hash = "sha256-UgOItJiAQRVUJ+DmqhgD7p8Dey0bmcPJ7jn0ZF7jPY0=";
   };
 
   buildInputs = [
