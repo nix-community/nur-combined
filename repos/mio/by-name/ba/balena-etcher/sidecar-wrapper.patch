@@ -1,15 +1,6 @@
 --- a/forge.sidecar.ts
 +++ b/forge.sidecar.ts
-@@ -12,8 +12,6 @@
- 
- import debug from 'debug';
- 
--import { preparePkgNode } from './forge.pkg-node';
--
- const log = debug('sidecar');
- 
- function isStartScrpt(): boolean {
-@@ -64,6 +62,17 @@
+@@ -62,6 +62,17 @@
  	const commands: Array<[string, string[], object?]> = [
  		['tsc', ['--project', 'tsconfig.sidecar.json', '--outDir', sourcesDir]],
  	];
@@ -27,7 +18,7 @@
  
  	buildForArchs.split(',').forEach((arch) => {
  		const binPath = isStartScrpt()
-@@ -80,29 +89,21 @@
+@@ -78,29 +89,21 @@
  		// It's coming from etcher-sdk, a fix has been upstreamed but to use
  		// the latest etcher-sdk we need to upgrade axios at the same time.
  		commands.push([
@@ -69,7 +60,7 @@
  	});
  
  	commands.forEach(([cmd, args, opt]) => {
-@@ -129,6 +130,11 @@
+@@ -127,6 +130,11 @@
  	const dest = path.resolve(resourcesPath, path.basename(binPath));
  	log(`copying '${binPath}' to '${dest}'`);
  	fs.copyFileSync(binPath, dest);
@@ -81,13 +72,3 @@
  }
  
  export class SidecarPlugin extends PluginBase<void> {
-@@ -154,9 +160,6 @@
- 			},
- 			generateAssets: async (_config, platform, arch) => {
- 				log('generateAssets', { platform, arch });
--				for (const buildArch of arch.split(',')) {
--					await preparePkgNode(buildArch);
--				}
- 				build(SRC_DIR, arch, BIN_DIR, BIN_NAME);
- 			},
- 			packageAfterCopy: async (

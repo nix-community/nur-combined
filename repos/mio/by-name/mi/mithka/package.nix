@@ -142,6 +142,12 @@ let
     else
       "0e0aee20b1c12cbc2e5b362ad028e556748a39ba9785a1065bed0dea1148a882";
 
+  # The upstream GitHub mirror can lag behind MDK's key-free playback window.
+  # Pin the verified nightly archive and let fvp validate its digest, API level,
+  # supported Apple slices, and build stamp before linking it.
+  mdkAppleSdkUrl = "https://sourceforge.net/projects/mdk-sdk/files/nightly/mdk-sdk-apple.tar.xz/download";
+  mdkAppleSdkSha256 = "41caa38064a8c175e931b80ef5493273ef64f000db9ed68a7df3838020f52889";
+
   mdkArchive = fetchurl {
     url = "https://github.com/iebb/f-videoplayer/releases/download/mdk-nightly-2026-08-14/${mdkArchiveName}";
     hash = builtins.convertHash {
@@ -415,7 +421,10 @@ lib.overrideDerivation
           mv .dart_tool/package_config.json.tmp .dart_tool/package_config.json
         ''
         + lib.optionalString isDarwin ''
-          MDK_FVP_ROOT="$PWD/fvp" sh scripts/refresh-apple-mdk.sh refresh
+          MDK_APPLE_SDK_SOURCE=url \
+            MDK_APPLE_SDK_URL=${lib.escapeShellArg mdkAppleSdkUrl} \
+            MDK_APPLE_SDK_SHA256=${mdkAppleSdkSha256} \
+            MDK_FVP_ROOT="$PWD/fvp" sh scripts/refresh-apple-mdk.sh refresh
         ''
         + lib.optionalString isLinux ''
           export CC=clang
