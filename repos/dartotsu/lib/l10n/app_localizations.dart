@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_am.dart';
@@ -118,7 +118,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -126,7 +127,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -3763,6 +3766,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Opens your apps on trakt.tv'**
   String get traktCreateAppDesc;
+
+  /// No description provided for @traktSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up Trakt'**
+  String get traktSetupTitle;
+
+  /// No description provided for @traktSetupHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Trakt needs your own app to sign in. Create one on trakt.tv and add these Redirect URIs, one per line:\n\n{uris}\n\nThen paste its Client ID below.'**
+  String traktSetupHelp(String uris);
+
+  /// No description provided for @traktClientIdMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your Trakt Client ID to sign in'**
+  String get traktClientIdMissing;
 
   /// No description provided for @traktRedirectHelp.
   ///
@@ -16123,6 +16144,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unsubscribe'**
   String get forumUnsubscribe;
+
+  /// No description provided for @markupBold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get markupBold;
+
+  /// No description provided for @markupItalic.
+  ///
+  /// In en, this message translates to:
+  /// **'Italic'**
+  String get markupItalic;
+
+  /// No description provided for @markupSpoiler.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoiler'**
+  String get markupSpoiler;
+
+  /// No description provided for @markupLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get markupLink;
+
+  /// No description provided for @markupImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get markupImage;
 }
 
 class _AppLocalizationsDelegate

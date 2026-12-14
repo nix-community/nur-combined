@@ -25,17 +25,16 @@ class ForumComposerState extends ScreenState {
 
   late final title = TextEditingController(text: edit?.title ?? '');
   late final body = TextEditingController(text: edit?.body ?? '');
+  late final choices = [
+    for (final c in view.forumCategories)
+      if (c.postable) c,
+  ];
   late final categories = <int>[
     for (final c in edit?.categories ?? const <ForumCategory>[])
-      if (c.id != forumAnnouncementsCategoryId) c.id,
+      if (choices.any((choice) => choice.id == c.id)) c.id,
   ].liveList;
   final busy = false.live;
   final preview = false.live;
-
-  List<ForumCategory> get choices => [
-    for (final c in view.forumCategories)
-      if (c.id != forumAnnouncementsCategoryId) c,
-  ];
 
   String get heading {
     if (reply) {
@@ -57,22 +56,6 @@ class ForumComposerState extends ScreenState {
     } else {
       categories.add(id);
     }
-  }
-
-  void wrap(String before, [String? after]) {
-    final value = body.value;
-    final selection = value.selection;
-    final start = selection.isValid ? selection.start : value.text.length;
-    final end = selection.isValid ? selection.end : value.text.length;
-    final text = value.text;
-    final inner = text.substring(start, end);
-    final closing = after ?? before;
-    body.value = TextEditingValue(
-      text: text.replaceRange(start, end, '$before$inner$closing'),
-      selection: TextSelection.collapsed(
-        offset: start + before.length + inner.length,
-      ),
-    );
   }
 
   Future<void> submit() async {
