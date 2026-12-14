@@ -685,11 +685,11 @@
     "nova-nix-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797193519,
-        "narHash": "sha256-Dn/Mr7ryXwUzgRuFDLw06Iyem99IDekZ3LBjSKvue3U=",
+        "lastModified": 1797286677,
+        "narHash": "sha256-tpRvmduT8j1PgtSuYdCRqyntkzoI9yZPp+/MSVxgNKA=",
         "owner": "Novavero-AI",
         "repo": "nova-nix",
-        "rev": "6e0d86e180006614e27085320216e375b3236ebc",
+        "rev": "fe14d38a1c49599082a5c284108bd8429b96d908",
         "type": "github"
       },
       "original": {
@@ -1251,11 +1251,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797154187,
-        "narHash": "sha256-BVqW90mJ2M/7y20ESBygzsmrlbCDmlXAe2D9tbREAAI=",
+        "lastModified": 1797252028,
+        "narHash": "sha256-/tFphnjHXdKjb6XLd2rfeewMJLj57N2/gJnGTYvIqwc=",
         "owner": "0xc000022070",
         "repo": "zen-browser-flake",
-        "rev": "93f08282261c237741f0e05127123e88e8c09443",
+        "rev": "f9329a75d21aa2437f3d5364342e0c6130981aa0",
         "type": "github"
       },
       "original": {
