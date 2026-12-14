@@ -192,23 +192,8 @@ let
       tdlib_hash="$(sri_hash "https://github.com/tdlib/td/archive/$tdlib_rev.tar.gz")"
       patches_hash="$(sri_hash "https://github.com/iebb/mithka-tdjson/archive/$patches_rev.tar.gz")"
 
-      python3 - "$package_dir/package.nix" "$tdlib_hash" "$patches_hash" <<'PY'
-      import re
-      import sys
-
-      path, tdlib_hash, patches_hash = sys.argv[1:4]
-      text = open(path).read()
-      for name, value in (("tdlibHash", tdlib_hash), ("patchesHash", patches_hash)):
-          text, count = re.subn(
-              r'^(\s*' + name + r' = ")sha256-[^"]*(";)$',
-              lambda match: match.group(1) + value + match.group(2),
-              text,
-              flags=re.MULTILINE,
-          )
-          if count != 1:
-              raise SystemExit(f"expected one {name} line in {path}, found {count}")
-      open(path, "w").write(text)
-      PY
+      python3 ${./update-hashes.py} \
+        "$package_dir/package.nix" "$tdlib_hash" "$patches_hash"
     '';
   };
 
@@ -299,18 +284,18 @@ lib.overrideDerivation
         tdlibRev = tdjsonManifest.upstream_sha;
         tdlibHash = "sha256-QLEKTD7JKczOOmFh93b31Wof929lWqFG+kvPGxZMt74=";
         patchesRev = tdjsonManifest.mithka_tdjson_sha;
-        patchesHash = "sha256-sotyoplS0mt9sYptxXGH5J/NvdF3L5gAxr9RYSN6zg4=";
+        patchesHash = "sha256-VFKXGDJhFsvhr8G8U3H3Jr+ubQfwpgLnqC8SgQl7nYk=";
       };
     in
     {
       pname = "mithka";
-      version = "1.14.4";
+      version = "1.15.9";
 
       src = fetchFromGitHub {
         owner = "iebb";
         repo = "mithka";
         tag = "v${finalAttrs.version}";
-        hash = "sha256-0zOBR4Hx7k1EkOuGkxsmHI4WJeIGZcbD/3Xs7pQNrpg=";
+        hash = "sha256-23Cl+BRKte4N8pc+f5yK7ICE+gKaU/8KZxYi5AWdb9I=";
       };
 
       patches = [
@@ -632,6 +617,10 @@ lib.overrideDerivation
             ''
               yq eval --output-format=json --prettyPrint "$src/pubspec.lock" > "$out"
             '';
+
+        # The combinator below only names this updater; expose the derivation
+        # too so it can be built and run on its own.
+        updateMithka = updateMithka;
 
         updateScript = _experimental-update-script-combinators.sequence [
           (
