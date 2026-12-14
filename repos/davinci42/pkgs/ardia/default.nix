@@ -157,14 +157,14 @@ stdenvNoCC.mkDerivation (
       assets = {
         x86_64-linux = {
           asset = "Ardia-${finalAttrs.version}-linux-x64.tar.xz";
-          hash = "sha256-5EJE0V28sL66nktWx2EpZMersTHIv8hc2+YkJQui8oM=";
+          hash = "sha256-+mrvpR/2urPtmVXJZDXZU2diLowMl0ZnX54V+/dlikg=";
         };
       };
     };
   in
   {
     pname = "ardia";
-    version = "0.2.50";
+    version = "0.2.51";
 
     inherit (release) src passthru;
 
@@ -198,18 +198,18 @@ stdenvNoCC.mkDerivation (
       rm "$out/lib/ardia/libvulkan.so.1"
       ln -s "${lib.getLib vulkan-loader}/lib/libvulkan.so.1" "$out/lib/ardia/libvulkan.so.1"
 
-      for elf in "$out"/lib/ardia/{chrome,chrome-sandbox,chrome_crashpad_handler}; do
+      for elf in "$out"/lib/ardia/{ardia,chrome-sandbox,chrome_crashpad_handler}; do
         patchelf --set-rpath "$out/lib/ardia:${rpath}" "$elf"
         patchelf --set-interpreter "${bintools.dynamicLinker}" "$elf"
       done
 
-      for so in "$out"/lib/ardia/{libEGL.so,libGLESv2.so,libvk_swiftshader.so}; do
+      for so in "$out"/lib/ardia/{libardia_app.so,libEGL.so,libGLESv2.so,libvk_swiftshader.so,libwayland-client.so.0}; do
         patchelf --set-rpath "$out/lib/ardia:${rpath}" "$so"
       done
 
       substituteInPlace "$out/lib/ardia/ardia-launch" \
-        --replace-fail 'exec "$chrome" "$@"' \
-        'exec "$chrome" ''${NIXOS_OZONE_WL:+''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}} ${commandLineArgs} "$@"'
+        --replace-fail 'exec "$browser" "$@"' \
+        'exec "$browser" ''${NIXOS_OZONE_WL:+''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}} ${commandLineArgs} "$@"'
 
       for entry in "$out"/share/applications/ardia*.desktop; do
         substituteInPlace "$entry" \
