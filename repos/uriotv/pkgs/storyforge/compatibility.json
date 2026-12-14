@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "inputSha256": {
     "bun.lock": "5243d512ced54d22915904c56b6374fc81e1fa72fde20c8a50a466e220825a17",
-    "package.json": "2875f0bad2ac510f1fab6668cf3946b69f6d7025214ccef235f25523ded60347"
+    "package.json": "71322e983bbf5156d0cce4939ad992b31b0b6001ced408dff3785d44ec14cb0f"
   },
   "lockfileVersion": {
     "from": 2,
