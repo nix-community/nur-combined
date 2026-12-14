@@ -28,8 +28,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "YANG301";
     repo = "Witch-Weapon-Godot-";
-    rev = "e32cd55b5eb98e1bf6ecbf4740fd3952fd8de6f2";
-    hash = "sha256-PWV8bBKuB3EBqeGB0rn6qBOf3bEgCXzZOXr+MDi6gZI=";
+    rev = "a97713b6e3e1bc4fb71f6cc8f8654f06445dee35";
+    hash = "sha256-sAX+Uny1CXy8NKSoL6WrlzuanjGnGYGStoFnTwjl8S4=";
   };
   __structuredAttrs = true;
   strictDeps = true;

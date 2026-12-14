@@ -10,8 +10,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "hack3ric";
     repo = "flow";
-    rev = "324fe74e60fddbf360599fd670eacb316f2dda10";
-    hash = "sha256-JaZdbss1tztYYv0yn4u5jQOJbIgjHkmCMhFUgKZ8gNM=";
+    rev = "a8bf9f3bcc24d880263d9724107067a1c7e42e92";
+    hash = "sha256-/Xo+aDkTSc2ITbC5mVWlZde1RGyhRhV95pqV/oiZPSs=";
   };
   __structuredAttrs = true;
   strictDeps = true;

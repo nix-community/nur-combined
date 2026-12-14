@@ -9,18 +9,18 @@ let
     {
       "aarch64-linux" = {
         archive = "arm64";
-        hash = "sha256-fGqGkgSc9otRFdhg70WPb0ldNiDDbfgDCW3xb46JYJ0=";
+        hash = "sha256-0mb/XUFE9nW+tBFhtvqagVG2yia3rimPiOGe1sUYEUs=";
       };
       "x86_64-linux" = {
         archive = "x86_64";
-        hash = "sha256-+pgpLfr+zXvT5quRy3RnSvgXGlr2RIEGpK//jX3k7Vk=";
+        hash = "sha256-K7Fv27FvIzaVsPkID/zx7tw4j+t5s/rR6rao58e5kII=";
       };
     }
     .${stdenv.hostPlatform.system} or (throw "ncmm is not available on ${stdenv.hostPlatform.system}");
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "ncmm";
-  version = "1.2.12";
+  version = "1.3.0";
   src = fetchurl {
     url = "https://github.com/3899/ncmm/releases/download/v${finalAttrs.version}/ncmm_Linux_${platform.archive}.tar.gz";
     inherit (platform) hash;

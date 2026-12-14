@@ -7,12 +7,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "i915-sriov";
-  version = "2026.11.26-unstable-2026-12-04";
+  version = "2026.11.26-unstable-2026-12-13";
   src = fetchFromGitHub {
     owner = "strongtz";
     repo = "i915-sriov-dkms";
-    rev = "b751f250bff4fa98af4b99a9958073d271f06b5d";
-    hash = "sha256-OeBcacVVVC5njKDowPT5SX43h4EmP5eiJ+wndd7XgSg=";
+    rev = "69c48d2743b03a5520ae5c4a7122eee0f5895756";
+    hash = "sha256-BUqJc4RS9QWd+43o1g85DFVeJ4gPY6LzgDAM9EqA0dg=";
   };
   __structuredAttrs = true;
   strictDeps = true;
