@@ -1,0 +1,14 @@
+diff --git a/scripts/embed-tdjson-macos.sh b/scripts/embed-tdjson-macos.sh
+--- a/scripts/embed-tdjson-macos.sh
++++ b/scripts/embed-tdjson-macos.sh
+@@ -5,7 +5,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+ SOURCE_LIBRARY="$REPO_ROOT/native-libs/libtdjson.dylib"
+ 
+-"$SCRIPT_DIR/build-tdjson-desktop.sh" macos "$SOURCE_LIBRARY"
++# Nix pre-seeds this file from a pinned TDLib source build, so the pinned
++# release artifact neither has to be downloaded nor digest-checked here.
++test -s "$SOURCE_LIBRARY"
+ 
+ : "${TARGET_BUILD_DIR:?TARGET_BUILD_DIR is required}"
+ : "${FRAMEWORKS_FOLDER_PATH:?FRAMEWORKS_FOLDER_PATH is required}"

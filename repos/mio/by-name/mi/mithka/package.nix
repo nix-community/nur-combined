@@ -27,7 +27,6 @@
   cmake,
   ninja,
   clang,
-  unzip,
   patchelf,
   gtk3,
   glib,
@@ -125,14 +124,6 @@ let
   secretsApiIdPlaceholder = "static const int apiId = 0;";
   secretsApiHashPlaceholder = "static const String apiHash = '';";
 
-  tdjsonAssetName =
-    if isDarwin then
-      "tdjson-macos-universal.zip"
-    else if stdenv.hostPlatform.isAarch64 then
-      "tdjson-linux-arm64.zip"
-    else
-      "tdjson-linux-x64.zip";
-
   mdkArchiveName =
     if stdenv.hostPlatform.isAarch64 then "mdk-sdk-linux.tar.xz" else "mdk-sdk-linux-x64.tar.xz";
 
@@ -180,6 +171,44 @@ let
       python3 ${dart.fetchGitHashesScript} \
         --input "$package_dir/pubspec.lock.json" \
         --output "$package_dir/git-hashes.json"
+
+      # The app manifest pins the TDLib revision and the Mithka patch set, so
+      # tdjson.nix builds that source. Only the two tarball hashes in
+      # package.nix depend on the app version; keep them in step with it.
+      app_src="$(nix build --no-link --print-out-paths ".#legacyPackages.''${system}.mithka.src")"
+      read -r tdlib_rev patches_rev < <(
+        python3 -c '
+      import json, sys
+      pins = json.load(open(sys.argv[1]))
+      print(pins["upstream_sha"], pins["mithka_tdjson_sha"])
+      ' "$app_src/scripts/tdjson-manifest.json"
+      )
+
+      sri_hash() {
+        nix hash convert --to sri --hash-algo sha256 \
+          "$(nix-prefetch-url --unpack "$1" 2>/dev/null | tail -n 1)"
+      }
+
+      tdlib_hash="$(sri_hash "https://github.com/tdlib/td/archive/$tdlib_rev.tar.gz")"
+      patches_hash="$(sri_hash "https://github.com/iebb/mithka-tdjson/archive/$patches_rev.tar.gz")"
+
+      python3 - "$package_dir/package.nix" "$tdlib_hash" "$patches_hash" <<'PY'
+      import re
+      import sys
+
+      path, tdlib_hash, patches_hash = sys.argv[1:4]
+      text = open(path).read()
+      for name, value in (("tdlibHash", tdlib_hash), ("patchesHash", patches_hash)):
+          text, count = re.subn(
+              r'^(\s*' + name + r' = ")sha256-[^"]*(";)$',
+              lambda match: match.group(1) + value + match.group(2),
+              text,
+              flags=re.MULTILINE,
+          )
+          if count != 1:
+              raise SystemExit(f"expected one {name} line in {path}, found {count}")
+      open(path, "w").write(text)
+      PY
     '';
   };
 
@@ -260,20 +289,18 @@ lib.overrideDerivation
   (buildFlutterApp (
     finalAttrs:
     let
+      # The app's manifest pins the TDLib revision and the Mithka patch set,
+      # so the library is built from that source here instead of being taken
+      # from the release artifacts. Only the two tarball hashes need updating
+      # when the app moves; updateMithka does that.
       tdjsonManifest = lib.importJSON (finalAttrs.src + "/scripts/tdjson-manifest.json");
-      tdjsonAsset = tdjsonManifest.assets.${tdjsonAssetName};
-      tdjson = fetchurl {
-        url = "https://github.com/iebb/mithka-tdjson/releases/download/${tdjsonManifest.release_tag}/${tdjsonAssetName}";
-        hash = builtins.convertHash {
-          hash = "sha256:${tdjsonAsset.sha256}";
-          toHashFormat = "sri";
-        };
+      tdjson = callPackage ./tdjson.nix {
+        version = tdjsonManifest.tdlib_version;
+        tdlibRev = tdjsonManifest.upstream_sha;
+        tdlibHash = "sha256-QLEKTD7JKczOOmFh93b31Wof929lWqFG+kvPGxZMt74=";
+        patchesRev = tdjsonManifest.mithka_tdjson_sha;
+        patchesHash = "sha256-VFKXGDJhFsvhr8G8U3H3Jr+ubQfwpgLnqC8SgQl7nYk=";
       };
-      libtdjson = runCommand "mithka-libtdjson" { nativeBuildInputs = [ unzip ]; } ''
-        mkdir -p $out
-        unzip -o -j ${tdjson} libtdjson.so -d $out
-        chmod +x $out/libtdjson.so
-      '';
     in
     {
       pname = "mithka";
@@ -290,6 +317,7 @@ lib.overrideDerivation
         ./linux-notifications.patch
         ./linux-wayland-csd.patch
         ./proxy-parameters.patch
+        ./source-tdjson.patch
       ];
 
       pubspecLock =
@@ -354,7 +382,6 @@ lib.overrideDerivation
         cmake
         ninja
         clang
-        unzip
         patchelf
         jdk
         wrapGAppsHook3
@@ -377,13 +404,13 @@ lib.overrideDerivation
             ${lib.escapeShellArg "static const String apiHash = '${resolvedApiHash}';"}
       ''
       + lib.optionalString isDarwin ''
-        # Upstream's Xcode phase verifies and embeds this file. Pre-seeding the
-        # manifest-pinned bytes keeps that phase from downloading during builds.
-        install -Dm755 ${tdjson} native-libs/libtdjson.dylib
+        # Upstream's Xcode phase only embeds this file (see
+        # source-tdjson.patch); it is our source build of the pinned revision.
+        install -Dm755 ${tdjson}/lib/libtdjson.dylib native-libs/libtdjson.dylib
       ''
       + lib.optionalString isLinux ''
         mkdir -p native-libs
-        cp ${libtdjson}/libtdjson.so native-libs/libtdjson.so
+        cp ${tdjson}/lib/libtdjson.so native-libs/libtdjson.so
         chmod +x native-libs/libtdjson.so
       '';
 
