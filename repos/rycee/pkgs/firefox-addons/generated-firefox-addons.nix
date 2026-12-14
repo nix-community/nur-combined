@@ -1175,10 +1175,10 @@
     };
     "betterttv" = buildMozillaXpiAddon {
       pname = "betterttv";
-      version = "7.7.35";
+      version = "7.7.36";
       addonId = "firefox@betterttv.net";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5322022/betterttv-7.7.35.xpi";
-      sha256 = "ffb929264ec23f1d22998b211f7d43888e39eaacec1adb89420bac7f3474352c";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5396914/betterttv-7.7.36.xpi";
+      sha256 = "ba3919e3ef0f62813bcc783e2a6c7e56e7ce045af07a8aac5723e239adacdfa1";
       meta = with lib;
       {
         homepage = "https://betterttv.com";
@@ -3250,10 +3250,10 @@
     };
     "dearrow" = buildMozillaXpiAddon {
       pname = "dearrow";
-      version = "2.3.10";
+      version = "2.3.11";
       addonId = "deArrow@ajay.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4897568/dearrow-2.3.10.xpi";
-      sha256 = "3151a51db8093746be646c041af3ead553e5de95fa4ebd5fae033e039e1056d1";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5397763/dearrow-2.3.11.xpi";
+      sha256 = "f3a644d54c0611118e2970aaee98530a408821a4f327a84d444806f0da158223";
       meta = with lib;
       {
         homepage = "https://dearrow.ajay.app";
@@ -3350,10 +3350,10 @@
     };
     "dictionaries" = buildMozillaXpiAddon {
       pname = "dictionaries";
-      version = "10.1.1";
+      version = "10.1.2";
       addonId = "revir.qing@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5371219/dictionaries-10.1.1.xpi";
-      sha256 = "732e414d68eb57d6af7f66c0e13a2c89293691934d7d2725f7bfee41c7415e33";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5398126/dictionaries-10.1.2.xpi";
+      sha256 = "f7d72bea5fce2ad32f3783d9ae4ac1a1dbf34305631550f7045eef0eb0aa1c60";
       meta = with lib;
       {
         homepage = "https://dictionariez.pnl.dev";
@@ -6563,10 +6563,10 @@
     };
     "kiss-translator" = buildMozillaXpiAddon {
       pname = "kiss-translator";
-      version = "2.2.8";
+      version = "2.2.9";
       addonId = "{fb25c100-22ce-4d5a-be7e-75f3d6f0fc13}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5363974/kiss_translator-2.2.8.xpi";
-      sha256 = "62ff95e2bbff9b9e983740f6f13eabd1d6af4ba1696898c0c1a579209f80a0ca";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5396322/kiss_translator-2.2.9.xpi";
+      sha256 = "86f18504c68b500c20b825c00982c248488a2cd8358e9eb17a01101cf8f5703f";
       meta = with lib;
       {
         homepage = "https://github.com/fishjar/kiss-translator";
@@ -7943,10 +7943,10 @@
     };
     "lockedin-yt" = buildMozillaXpiAddon {
       pname = "lockedin-yt";
-      version = "1.2.6";
+      version = "1.2.7";
       addonId = "kartik@lockedin.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5301868/lockedin_yt-1.2.6.xpi";
-      sha256 = "ac6ac5e2f04d163f1ebe4765aadd97e51a525480332383f0b64c0fc0863acbb0";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5398413/lockedin_yt-1.2.7.xpi";
+      sha256 = "08b353ad768ae301b48a5fd82be6820a183ad6d2572ec48297e1d50e86889746";
       meta = with lib;
       {
         homepage = "https://kartikrashmin.github.io/LockedIn-YT/";
@@ -9310,10 +9310,10 @@
     };
     "new-tab-override" = buildMozillaXpiAddon {
       pname = "new-tab-override";
-      version = "19.0.0";
+      version = "20.0.0";
       addonId = "newtaboverride@agenedia.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4907726/new_tab_override-19.0.0.xpi";
-      sha256 = "ec4a7fffe93982d646f4275fdb56886a5e364ebde65d817284ed7f427568b83c";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5397260/new_tab_override-20.0.0.xpi";
+      sha256 = "40dc598aeddcfd595dfeaed0ed964224680d2ec2e0762ee2c8f12f832797e0fa";
       meta = with lib;
       {
         homepage = "https://www.soeren-hentzschel.at/firefox-webextensions/new-tab-override/";
@@ -10193,10 +10193,10 @@
     };
     "page-assist" = buildMozillaXpiAddon {
       pname = "page-assist";
-      version = "1.5.95";
+      version = "1.5.96";
       addonId = "page-assist@nazeem";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5361517/page_assist-1.5.95.xpi";
-      sha256 = "cd4f35c388e9c49728c05219a2bc3793802690230465b301577cc52e93a62244";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5396953/page_assist-1.5.96.xpi";
+      sha256 = "8ed9c078f22ef179344f595f3c12c339063f6f41cc1fda06058ddc9cf713b492";
       meta = with lib;
       {
         homepage = "https://github.com/n4ze3m/page-assist";
@@ -12205,10 +12205,10 @@
     };
     "re-enable-right-click" = buildMozillaXpiAddon {
       pname = "re-enable-right-click";
-      version = "0.6.9";
+      version = "0.7.0";
       addonId = "{278b0ae0-da9d-4cc6-be81-5aa7f3202672}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4834120/re_enable_right_click-0.6.9.xpi";
-      sha256 = "2eb971911307a2bffcc7c4cc59b138fe44f5bfccd7496b2cb009af3d36c52e93";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5394692/re_enable_right_click-0.7.0.xpi";
+      sha256 = "a34cf298da123edbd99983eca0b4a1f671661b27563d838125e74ca792e2b4f1";
       meta = with lib;
       {
         homepage = "https://webextension.org/listing/allow-right-click.html";
@@ -16669,10 +16669,10 @@
     };
     "wappalyzer" = buildMozillaXpiAddon {
       pname = "wappalyzer";
-      version = "6.12.9";
+      version = "6.12.11";
       addonId = "wappalyzer@crunchlabz.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5312683/wappalyzer-6.12.9.xpi";
-      sha256 = "7b387d56c3ba60e9047890f323a1425ec8c4459c20f23e68b85fd7c492369654";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5398747/wappalyzer-6.12.11.xpi";
+      sha256 = "39e000334ec76b2a70321fcd247b90a9dbaacf05b51fb7f0d910a41588cecd40";
       meta = with lib;
       {
         homepage = "https://www.wappalyzer.com";
@@ -17743,10 +17743,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.8";
+      version = "18.12.13";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5379500/youtube_subscription_groups-18.12.8.xpi";
-      sha256 = "c7291ca3b6db1e8a469361ecd5f929a1fa3bf5ec3a74a63de0279a9416e602af";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5398602/youtube_subscription_groups-18.12.13.xpi";
+      sha256 = "5392c930a0e87bc46c5dd2c4dec6a405631a528b423e7007a904101f145cdc5f";
       meta = with lib;
       {
         homepage = "https://pockettube.io";

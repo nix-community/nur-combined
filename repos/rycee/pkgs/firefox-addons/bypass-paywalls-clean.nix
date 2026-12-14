@@ -6,10 +6,10 @@
 
 buildFirefoxXpiAddon {
   pname = "bypass-paywalls-clean";
-  version = "4.5.1.4";
+  version = "4.5.1.5";
   addonId = "magnolia@12.34";
-  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.1.4.xpi";
-  sha256 = "5fd8b5125f7c224af85ca8ffaf5f7e79ca982cdaa74aeae1d24b4d312ff45a65";
+  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.1.5.xpi";
+  sha256 = "3d5a3d6571711d406c4b86022fa69d2da0de5309c11784769070a17191bae5a5";
   meta = with lib; {
     homepage = "https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean";
     description = "Bypass Paywalls of (custom) news sites";
@@ -224,6 +224,7 @@ buildFirefoxXpiAddon {
       "*://*.eastwest.eu/*"
       "*://*.echo-online.de/*"
       "*://*.economictimes.com/*"
+      "*://*.economist.com/*"
       "*://*.editorialedomani.it/*"
       "*://*.edmontonjournal.com/*"
       "*://*.elcomercio.es/*"
@@ -846,6 +847,7 @@ buildFirefoxXpiAddon {
       "*://*.vn.nl/*"
       "*://*.vogue.co.uk/*"
       "*://*.vogue.com/*"
+      "*://*.vol.at/*"
       "*://*.volksfreund.de/*"
       "*://*.volkskrant.nl/*"
       "*://*.vosgesmatin.fr/*"
@@ -886,6 +888,7 @@ buildFirefoxXpiAddon {
       "*://*.yogajournal.com/*"
       "*://*.yorkshirepost.co.uk/*"
       "*://*.zeit.de/*"
+      "*://*.zerohedge.com/*"
       "*://*.amplitude.com/*"
       "*://*.ampproject.org/*"
       "*://*.arc-cdn.net/*"
