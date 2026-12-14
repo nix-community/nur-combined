@@ -143,15 +143,15 @@
   };
   rime-ice-unstable = {
     pname = "rime-ice-unstable";
-    version = "31ab2d1b4d0b12e94ec7346d9994998c4b02ff25";
+    version = "a324536f15d62f0f46315c4ee93f58d01d294342";
     src = fetchFromGitHub {
       owner = "iDvel";
       repo = "rime-ice";
-      rev = "31ab2d1b4d0b12e94ec7346d9994998c4b02ff25";
+      rev = "a324536f15d62f0f46315c4ee93f58d01d294342";
       fetchSubmodules = false;
-      sha256 = "sha256-55kA+UuFhgJZHZGk5ht9XjGyo48kTZ3qCaVsixOcLlg=";
+      sha256 = "sha256-OMnjYyg2Mi2wlTnSDJWrk4FnrtRiKGAxwzB0bWJepGo=";
     };
-    date = "2026-12-08";
+    date = "2026-12-14";
   };
   rime-moegirl = {
     pname = "rime-moegirl";
