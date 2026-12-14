@@ -102,3 +102,31 @@ assert (attribute.pixel_format, attribute.tiling_mode, attribute.aspect_ratio) =
 )
 assert (attribute.width, attribute.height, attribute.pitch_in_pixel) == (1920, 1080, 0)
 assert (attribute.option, attribute.reserved0, attribute.reserved1) == (0, 0, 0)
+
+# Audio3d uses the same AudioOut ports as the executable. Publish the real
+# AudioOut exports to the loader scope, as loading GT7's dependencies does.
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+audio_out = ctypes.CDLL(str(libraries / "libSceAudioOut.prx"), mode=ctypes.RTLD_GLOBAL)
+audio_3d = ctypes.CDLL(str(libraries / "libSceAudio3d.prx"))
+defaults = getattr(audio_3d, "Im+jOoa5WAI")
+defaults.argtypes = (ctypes.c_void_p,)
+parameters = (ctypes.c_uint64 * 4)()
+assert defaults(ctypes.byref(parameters)) == 0
+assert parameters[0] == 0x20
+
+initialize = getattr(audio_3d, "UmCvjSmuZIw")
+initialize.argtypes = (ctypes.c_int64,)
+assert initialize(1) < 0
+assert initialize(0) == 0
+port = ctypes.c_uint32()
+port_open = getattr(audio_3d, "XeDDK0xJWQA")
+port_open.argtypes = (ctypes.c_int32, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32))
+assert port_open(0xFF, ctypes.byref(parameters), ctypes.byref(port)) == 0
+
+output_open = getattr(audio_3d, "ucEsi62soTo")
+output_open.argtypes = (ctypes.c_uint32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
+                       ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32)
+handle = output_open(port.value, 0xFF, 0, 0, 256, 48000, 1)
+assert handle > 0, handle
+assert getattr(audio_3d, "pZlOm1aF3aA")(handle) == 0
+assert getattr(audio_3d, "WW1TS2iz5yc")() == 0

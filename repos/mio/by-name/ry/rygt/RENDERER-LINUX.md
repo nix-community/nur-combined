@@ -6,9 +6,8 @@ the Linux port changes, how to build it, and what is still missing.
 
 The port now **builds and links**: `nix build .#rygt` produces
 `lib/rygt/libSceVideoOut.prx` (a Linux shared object), and the library loads with all symbols
-resolved (`dlopen` with immediate binding). Nothing has run the renderer on a GPU: this host has
-no GPU and no game data, so boot, frame output, input and every patched game behaviour are
-unverified. See "What is not verified" below.
+resolved (`dlopen` with immediate binding). The ported GT7 1.71 starts: it prints its launch,
+memory and app0 lines, then crashes in the guest libc start-up code (see "What is not verified").
 
 ## Changes (`patches/renderer-linux.patch`)
 
@@ -59,8 +58,8 @@ Vulkan path, the shader translation and presentation do not go through any of th
 
 `renderer.nix` builds the library: `clangStdenv`, `cmake`, `ninja`, `pkg-config`, `python3`, and
 the system libraries (SDL3, Vulkan headers and loader, VMA, FFmpeg, boost, fmt, glslang, and the
-X11/audio set), with `-DENABLE_SYSTEM_LIBRARIES=ON -DSHADGT_RYTY_GPU=ON`. Only the `ryty_gpu`
-target is built: the other targets are the Windows executable and the audio libraries.
+X11/audio set), with `-DENABLE_SYSTEM_LIBRARIES=ON -DSHADGT_RYTY_GPU=ON`. It builds the
+`ryty_gpu` and `ryty_audio3d` targets.
 
 ```sh
 git add by-name/ry/rygt   # the flake ignores untracked files
@@ -70,12 +69,15 @@ nix build .#rygt
 `rygt` installs the library as `$out/lib/rygt/libSceVideoOut.prx`, over the placeholder that
 `core/libs` builds. The two must not be installed side by side. The build's own check loads the
 library and requires the GNM driver NIDs to be exported under their own names; the runtime checks
-in `test-linux-runtime.py` and `gt7/test-gt7-stubs.py` load it too.
+in `test-linux-runtime.py` and `gt7/test-gt7-stubs.py` load it too. The runtime check also
+opens an Audio3d port through `libSceAudio3d.prx` and verifies its forwarding to the native
+`libSceAudioOut.prx`.
 
 ## What is not verified
 
-- No GPU on this host: no Vulkan device, no frame, no pixel output.
-- No game data: `nix build .#rygt7` needs the 116 GB `gt7ps4` data, which is not here.
-- So: GT7 boot, shader compilation, presentation and every game-facing feature of the renderer
-  are unverified. What is verified is that the library builds and that all of its symbols resolve
-  when it is loaded.
+- GT7 boot, shader compilation, presentation and in-game renderer behavior remain unverified.
+- The loader no longer stops at NID `TjAutbrkr60` (`sceNpWebApi2SetRequestTimeout`):
+  `libSceNpWebApi2.prx` now exports it and the two push-event calls GT7 imports.
+  The port then reaches the guest libc start-up code and crashes at
+  `call *0x48(%rax)` with `rax = 0xc0` inside `libc.prx.guest.prx`. The cause is
+  not known yet.

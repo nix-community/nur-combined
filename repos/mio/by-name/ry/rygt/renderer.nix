@@ -166,8 +166,7 @@ clangStdenv.mkDerivation {
   ];
 
   # The renderer is its own CMake project inside the RyGT source tree, so the phases below run
-  # CMake on renderer/ from the source root. Only ryty_gpu is built: the other targets are the
-  # Windows executable and the audio libraries, which the Linux runtime does not use.
+  # CMake on renderer/ from the source root. The renderer and Audio3d are built from the upstream targets.
   dontUseCmakeConfigure = true;
   configurePhase = ''
     runHook preConfigure
@@ -177,13 +176,14 @@ clangStdenv.mkDerivation {
 
   buildPhase = ''
     runHook preBuild
-    cmake --build build --target ryty_gpu --parallel "''${NIX_BUILD_CORES:-1}"
+    cmake --build build --target ryty_gpu ryty_audio3d --parallel "''${NIX_BUILD_CORES:-1}"
     runHook postBuild
   '';
 
   installPhase = ''
     runHook preInstall
     install -Dm755 build/libSceVideoOut.prx "$out/lib/rygt/libSceVideoOut.prx"
+    install -Dm755 build/libSceAudio3d.prx "$out/lib/rygt/libSceAudio3d.prx"
     runHook postInstall
   '';
 

@@ -1,5 +1,25 @@
 # RyGT progress
 
+## 2026-12-15
+
+### Completed
+
+- GT7 no longer stops at the loader with `undefined symbol: TjAutbrkr60`.
+  `linux-npwebapi2.patch` adds `sceNpWebApi2SetRequestTimeout`,
+  `sceNpWebApi2PushEventAbortHandle` and
+  `sceNpWebApi2PushEventSetHandleTimeout` to the runtime's
+  `libSceNpWebApi2.prx`. `nid_patcher` exports them as the NIDs GT7 imports
+  (`TjAutbrkr60`, `1OLgvahaSco`, `KWkc6Q3tjXc`). The package's install check
+  now requires those three exports.
+
+### Remaining
+
+- The prepared GT7 now prints its launch, memory and app0 lines, then
+  segfaults in the guest libc start-up code: `call *0x48(%rax)` with
+  `rax = 0xc0` inside `libc.prx.guest.prx`. The cause (for example an
+  uninitialised thread pointer or TCB) is unknown. No GPU or display is
+  available on this host, so rendering stays unverified.
+
 ## 2026-12-13
 
 ### Renderer on Linux (builds, loads)

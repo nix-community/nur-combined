@@ -53,6 +53,7 @@ stdenv.mkDerivation {
     ./patches/linux-runtime.patch
     ./patches/linux-videoout-mode.patch
     ./patches/linux-prx-runpath.patch
+    ./patches/linux-npwebapi2.patch
   ];
 
   postPatch = lib.optionalString isLinux ''
@@ -113,6 +114,7 @@ stdenv.mkDerivation {
     # Replace the runtime's placeholder with the real renderer, which draws the game through
     # Vulkan and exports the GNM driver NIDs.
     install -Dm755 "${renderer}/lib/rygt/libSceVideoOut.prx" "$out/lib/rygt/libSceVideoOut.prx"
+    install -Dm755 "${renderer}/lib/rygt/libSceAudio3d.prx" "$out/lib/rygt/libSceAudio3d.prx"
   '';
 
   installPhase = ''
@@ -184,6 +186,10 @@ stdenv.mkDerivation {
     ''}
     ${lib.optionalString buildRuntimeLibs ''
       python ${./test-linux-runtime.py} "$out/lib/rygt"
+      # GT7 imports these Web API 2 exports, so the loader stops without them.
+      for nid in TjAutbrkr60 1OLgvahaSco KWkc6Q3tjXc; do
+        nm -D "$out/lib/rygt/libSceNpWebApi2.prx" | grep -q " $nid$"
+      done
     ''}
     runHook postInstallCheck
   '';

@@ -1,4 +1,18 @@
-# Native RyGT on Linux and macOS
+# RyGT on Linux and macOS
+
+## Windows build through Wine or Proton
+
+`nix run .#rygt-wine` opens the Windows launcher on x86-64 Linux or macOS.
+The package cross-compiles the x86-64 Windows converter, base guest runtime
+and wheel probe with MinGW. It uses the Windows launcher, renderer and
+renderer-provided libraries from the upstream 2026-12-03 release.
+
+On Linux, `nix run .#rygt-wine -- --prepare` prints the path to the writable
+copy of `RyGTLauncher.exe`. Add that executable to Steam as a non-Steam
+game, set its working directory to the folder containing it, and enable
+Proton 10 or newer. Point the launcher at your decrypted game and system files.
+
+## Native build
 
 `nix build .#rygt` builds the relinker and Qt frontend for Linux or macOS, plus
 the base Ryty runtime libraries on x86-64 Linux. Linux installs the GUI under
@@ -13,11 +27,11 @@ guest runtime still needs its Windows memory and exception paths ported.
 
 The repo's `gt7-ps4` package is the public magnet for the 116.3 GB CUSA24769
 1.71 PKG set, and `gt7-ps5` contains PS5 PKGs for PPSA01317. These packages
-materialize package files, not a directly runnable dump. `nix build .#rygt7`
+materialize package files, not a directly runnable dump. `nix build .#__fetch.rygt7 -L`
 prepares the PS4 game during its own build: it extracts the base PKG with
 `orbis`, merges the `Fix_9.00` update (0100 -> 01.71), and ports `eboot.bin`
 into the `GT7` executable, installing `GT7`, `libs/` and `app0/CUSA24769` under
-`share/rygt7/game`. No porting happens at run time; `nix run .#rygt7` starts
+`share/rygt7/game`. `nix run .#__fetch.rygt7` starts
 the prepared `GT7` from that folder. `sce_sys/license.info` is skipped because
 it is encrypted with a per-console key that the package does not carry.
 
@@ -26,16 +40,11 @@ supplemental module in `libs/` is available there (and only on x86-64 Darwin),
 because the base Ryty guest libraries are x86-64 Linux builds; a ported game
 needs those modules before it can run.
 
-The converted game and its `sce_module` game modules (SELF containers) are
-ported together, and the native Linux runtime installs the placeholder PRXs
-for the PS4 libraries it does not implement. `rygt7` then stubs every NID the
-ported `GT7` imports that no loaded runtime library exports, and preloads those
-stubs, so the loader no longer stops with `undefined symbol: <NID>`; each stub
-prints `[stub] <NID>` on its first call. Booting still stops at the exports GT7
-1.71 needs from shadGT's renderer (`libSceGnmDriver` and a few `libSceVideoOut`
-calls). That renderer now builds for Linux, and `rygt` installs it as
-`libSceVideoOut.prx` over the placeholder. `RENDERER-LINUX.md` has what the port
-changes and which modules stay Windows-only.
+The converter ports the game and its `sce_module` SELF containers together.
+The Linux runtime installs the upstream shadGT renderer as `libSceVideoOut.prx`
+and its mixer as `libSceAudio3d.prx`. Audio3d opens output ports through Ryty's
+native AudioOut library. Remaining missing imports surface as loader errors.
+`RENDERER-LINUX.md` documents the Windows-specific renderer features.
 
 For the generic `rygt` package, start with the decrypted `eboot.bin` and
 `sce_module` folder from your own dump. Keep `app0/CUSA24769` beside the
@@ -64,9 +73,14 @@ x86-64 POSIX builds also install GT7's supplemental
 the SSL and video-recording calls to the loaded Ryty modules through `dlopen`
 and `dlsym`, without the Windows import table used by upstream's PE build.
 
-On x86-64, the build checks the GT7 supplemental library's real NID exports and
-forwarding behavior. x86-64 Linux also checks the installed PRX socket bridge.
-GT7 boot remains unverified: no GPU and no game data are available on the build
-host. The GT-specific shadGT renderer builds for Linux, but its upscalers, video
-export, write-watch layer, game patches and camera runtime stay Windows-only and
-are switched off there (see `RENDERER-LINUX.md`). macOS has no renderer port yet.
+On x86-64, the build checks the GT7 supplemental library's NID exports and
+forwarding behavior. x86-64 Linux also checks the installed PRX socket bridge
+and the Audio3d path into AudioOut. The GT7 1.71 package builds. Its Linux
+startup now resolves the Web API exports `sceNpWebApi2SetRequestTimeout`,
+`sceNpWebApi2PushEventAbortHandle` and
+`sceNpWebApi2PushEventSetHandleTimeout` (added to the runtime's
+`libSceNpWebApi2.prx`), so the loader no longer stops there. The port then
+reaches the guest libc's start-up code and crashes at `call *0x48(%rax)` with
+`rax = 0xc0` inside `libc.prx.guest.prx`; the cause is not known yet. The
+upscalers, video export, write-watch layer, game patches and camera runtime are
+Windows-only. See `RENDERER-LINUX.md` for details.

@@ -71,7 +71,7 @@ index 12b48c4c..d1aeecaa 100644
  option(RYGT_PGO_TRAIN "Write the LLVM instrumentation profile before terminating the game" OFF)
  if (RYGT_PGO_TRAIN)
      if (NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR NOT CMAKE_CXX_FLAGS MATCHES "fprofile-generate")
-@@ -78,10 +87,41 @@ set(RYTY_COMMON_LIBRARIES spdlog::spdlog magic_enum::magic_enum fmt::fmt toml11:
+@@ -78,10 +87,42 @@ set(RYTY_COMMON_LIBRARIES spdlog::spdlog magic_enum::magic_enum fmt::fmt toml11:
      pugixml::pugixml stb::headers nlohmann_json::nlohmann_json ZLIB::ZLIB PNG::PNG Freetype::Freetype
      miniz::miniz res::embedded absl::flat_hash_map absl::flat_hash_set)
  
@@ -106,14 +106,15 @@ index 12b48c4c..d1aeecaa 100644
 +        foreach(pattern IN LISTS RYTY_WINDOWS_ONLY_SOURCES)
 +            list(FILTER RYTY_SOURCES EXCLUDE REGEX "${pattern}")
 +        endforeach()
-+        # The stubs for the switched-off modules, and this library's own copy of the kernel's
-+        # signal and errno conversions (ryty_gpu/ryty_linux_kernel.cpp).
-+        list(APPEND RYTY_SOURCES ryty_gpu/ryty_linux_stubs.cpp ryty_gpu/ryty_linux_kernel.cpp)
++        list(APPEND RYTY_SOURCES ryty_gpu/ryty_linux_kernel.cpp)
++        if (target STREQUAL "ryty_gpu")
++            list(APPEND RYTY_SOURCES ryty_gpu/ryty_linux_stubs.cpp)
++        endif()
 +    endif()
      set(generated "${CMAKE_CURRENT_BINARY_DIR}/ryty_gpu/${target}")
      execute_process(
          COMMAND "${Python3_EXECUTABLE}" "${RYTY_GPU_DIR}/gen_exports.py" "${CMAKE_CURRENT_SOURCE_DIR}/src"
-@@ -103,7 +143,7 @@ function(ryty_add_library target output)
+@@ -103,7 +144,7 @@ function(ryty_add_library target output)
      target_link_libraries(${target} PRIVATE ${RYTY_COMMON_LIBRARIES})
      target_compile_definitions(${target} PRIVATE IMGUI_USER_CONFIG="imgui/imgui_config.h" RYTY_GPU=1)
      target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}
@@ -122,7 +123,7 @@ index 12b48c4c..d1aeecaa 100644
      add_dependencies(${target} host_shaders ImGui_Resources)
      # DIAG-SGT-015: Nsight Systems ranges in the renderer libraries too (common/nvtx.h; builds
      # without NDEBUG). Only shadps4 got them, so -DSHADGT_NVTX_INCLUDE left the .prx without any.
-@@ -203,6 +243,12 @@ ryty_add_library(ryty_gpu libSceVideoOut
+@@ -203,6 +244,12 @@ ryty_add_library(ryty_gpu libSceVideoOut
          src/core/loader/dwarf.cpp
  )
  
@@ -135,7 +136,18 @@ index 12b48c4c..d1aeecaa 100644
  # Keep the dispatch/feature-test translation unit baseline-safe; xxHash selects
  # its AVX-512 implementation only after checking CPU and OS vector state.
  if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|i.86)$")
-@@ -319,7 +365,15 @@ foreach(target IN ITEMS ryty_ngs2 ryty_ajm ryty_audio3d ryty_zlib ryty_discmap r
+@@ -263,6 +310,10 @@
+     HLE_REGISTER Libraries::Audio3d::RegisterLib
+     LOG shadgt_audio3d.log
+ )
++if (NOT WIN32)
++    # Keep the HLE library's common runtime state and entry points local.
++    target_link_options(ryty_audio3d PRIVATE LINKER:-Bsymbolic)
++endif()
+
+ ryty_add_library(ryty_zlib libSceZlib
+     EXPORT_SOURCES core/libraries/zlib/zlib.cpp
+@@ -319,7 +370,15 @@ foreach(target IN ITEMS ryty_ngs2 ryty_ajm ryty_audio3d ryty_zlib ryty_discmap r
      target_sources(${target} PRIVATE ryty_gpu/ryty_hle_overlay_stub.cpp)
  endforeach()
  
@@ -3625,3 +3637,30 @@ index 77aca264..5a46aa1c 100644
          }
          return bytes;
      }();
+--- a/renderer/ryty_gpu/ryty_audio3d_shims.cpp
++++ b/renderer/ryty_gpu/ryty_audio3d_shims.cpp
+@@ -1,7 +1,11 @@
+ // shadGT's Audio3d mixes the game's 3D audio objects and beds into AudioOut ports. In the Ryty
+ // build the ports belong to Ryty's libSceAudioOut, so the AudioOut calls forward to it by NID.
+
++#ifdef _WIN32
+ #include <windows.h>
++#else
++#include <dlfcn.h>
++#endif
+
+ #include "common/logging/log.h"
+ #include "core/libraries/audio/audioout.h"
+@@ -11,8 +15,12 @@
+
+ template <typename T>
+ T RytyAudioOut(const char* nid) {
++#ifdef _WIN32
+     HMODULE handle = GetModuleHandleA("libSceAudioOut.prx");
+     auto* address = handle ? reinterpret_cast<void*>(GetProcAddress(handle, nid)) : nullptr;
++#else
++    auto* address = dlsym(RTLD_DEFAULT, nid);
++#endif
+     if (address == nullptr) {
+         LOG_CRITICAL(Lib_AudioOut, "Ryty export {} not found in libSceAudioOut.prx", nid);
+     }

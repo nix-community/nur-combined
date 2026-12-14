@@ -1,0 +1,26 @@
+--- a/core/libs/prx/libSceNpWebApi2/Export.cpp
++++ b/core/libs/prx/libSceNpWebApi2/Export.cpp
+@@ -153,4 +153,23 @@ int APS5_VABI sceNpWebApi2PushEventUnregisterPushContextCallback() {
+     return 0;
+ }
+ 
++int APS5_VABI sceNpWebApi2PushEventAbortHandle(int lib_ctx_id, int handle_id) {
++    (void)lib_ctx_id;
++    (void)handle_id;
++    return 0;
++}
++
++int APS5_VABI sceNpWebApi2PushEventSetHandleTimeout(int lib_ctx_id, int handle_id, unsigned int timeout) {
++    (void)lib_ctx_id;
++    (void)handle_id;
++    (void)timeout;
++    return 0;
++}
++
++int APS5_VABI sceNpWebApi2SetRequestTimeout(long long request_id, unsigned int timeout) {
++    (void)request_id;
++    (void)timeout;
++    return 0;
++}
++
+ }
