@@ -1,4 +1,4 @@
-{ stdenv, fetchurl, smarty3 }:
+{ stdenv, fetchurl, smarty4 }:
 
 stdenv.mkDerivation rec {
   pname = "self-service-password";
@@ -18,7 +18,7 @@ stdenv.mkDerivation rec {
     cp -ra . $out/share/self-service-password
 
     substituteInPlace $out/share/self-service-password/conf/config.inc.php \
-      --replace-fail "/usr/share/php/smarty3" "${smarty3}"
+      --replace-fail "/usr/share/php/smarty3" "${smarty4}"
 
     ln -sf /etc/self-service-password/config.inc.local.php \
       $out/share/self-service-password/conf/config.inc.local.php

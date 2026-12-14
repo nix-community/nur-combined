@@ -23,7 +23,10 @@ rec {
   # Expose the sslyze CLI as a regular application as well.
   sslyze = pkgs.python3Packages.toPythonApplication python3Packages.sslyze;
 
-  self-service-password = pkgs.callPackage ./pkgs/self-service-password { };
+  # Vendored copy of a package that nixpkgs dropped, kept for its dependents.
+  smarty4 = pkgs.callPackage ./pkgs/smarty4 { };
+
+  self-service-password = pkgs.callPackage ./pkgs/self-service-password { inherit smarty4; };
 
   unflac = pkgs.callPackage ./pkgs/unflac { };
 
