@@ -45,6 +45,7 @@ in
   workbuddy = pkgs.callPackage ./pkgs/workbuddy { };
   workbuddy-macos = pkgs.callPackage ./pkgs/workbuddy-macos { };
   orca = pkgs.callPackage ./pkgs/orca { };
+  computer-use-linux = pkgs.callPackage ./pkgs/computer-use-linux { };
   alma = pkgs.callPackage ./pkgs/alma { wrapBuddy = pkgs.callPackage ./pkgs/wrap-buddy { }; };
   rime-frost = pkgs.callPackage ./pkgs/rime-frost { };
   vortex = pkgs.callPackage ./pkgs/vortex { };
