@@ -15,14 +15,14 @@
 
 buildGoModule (finalAttrs: {
   pname = "pelagica";
-  version = "4.17.0";
+  version = "4.18.0";
 
   src = fetchFromGitHub {
     owner = "PelagicaApp";
     repo = "pelagica";
     # Upstream tags releases without a `v` prefix.
     tag = finalAttrs.version;
-    hash = "sha256-AyP0O0F/Tk+zinAZ+ocqMFsrUkQJo4xj1Rf6BG9hobE=";
+    hash = "sha256-Uj+SI5KVaDzJQCGcKLCQ+NJcfc0CJP+wUsLxXXg8vjU=";
   };
 
   # The Wails app lives in `desktop/`; the repo root is the pnpm workspace root.
@@ -59,7 +59,7 @@ buildGoModule (finalAttrs: {
       ;
     pnpm = pnpm_10;
     fetcherVersion = 4;
-    hash = "sha256-31CFDlNRcKEjYKwyOQzDKIxDrUhRg+3hbLRX4VcFuuI=";
+    hash = "sha256-wqONgFEU6ZfS3lKCaO2ccyVPZBsLp1QCBZKH3NNutiQ=";
   };
 
   nativeBuildInputs = [
