@@ -6,13 +6,13 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "dnsmasq-china-list";
-  version = "0-unstable-2026-12-06";
+  version = "0-unstable-2026-12-13";
 
   src = fetchFromGitHub {
     owner = "felixonmars";
     repo = finalAttrs.pname;
-    rev = "09ed32e2298f7850db57344dd4138e00a3829f8c";
-    hash = "sha256-1RvE/z96PEDNCIZZW9Ya1O1FPQsWPUPaMViyvUkZ0As=";
+    rev = "b44ef0e836079f8064f0ba2e2e23839659795c8a";
+    hash = "sha256-VPaqNx6Rr6NrxgjX/T5JQLdbAYFXvhit4tfOFsMrzms=";
   };
 
   buildPhase = ''
