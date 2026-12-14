@@ -51,6 +51,7 @@ lib.makeScope newScope (
     niri-taskbar = callPackage ./niri-taskbar { };
     nvfetcher-changes = callPackage ./nvfetcher-changes { };
     nvfetcher-changes-commit = callPackage ./nvfetcher-changes-commit { };
+    oidc-pam = callPackage ./oidc-pam { };
     otf2psf = callPackage ./otf2psf { };
     plangothic = callPackage ./plangothic { };
     rcon-cli = callPackage ./rcon-cli { };

@@ -104,6 +104,13 @@ let
       };
     }
     {
+      "oidc-pam" = {
+        "oidc-admin" = "oidc-admin";
+        "oidc-auth-broker" = "oidc-auth-broker";
+        "oidc-pam-helper" = "oidc-pam-helper";
+      };
+    }
+    {
       "rcon-cli" = {
         "gorcon" = "gorcon";
       };
