@@ -20,18 +20,18 @@ let
       })
     else
       weaver;
-  version = "0.1.4";
+  version = "0.1.6";
   src = fetchFromGitHub {
     owner = "signalfx";
     repo = "obstudio";
     tag = "v${version}";
-    hash = "sha256-kaa/ntPciyi4cehd1HGKmi99XAHv572mDnOooUb1zi4=";
+    hash = "sha256-1q6qVYJZRdqQKvFC6ek4avJmb8xrW+uGmbmTWV/aPAo=";
   };
   client = buildNpmPackage {
     pname = "obstudio-client";
     inherit version src;
     sourceRoot = "source/observer/client";
-    npmDepsHash = "sha256-e5ATjQxkI+/DST9q0D1MXPfgYVurPQWWRPLE8lwgVNc=";
+    npmDepsHash = "sha256-B5U4C2ifPOm7mp3Jbc6rj1s0qUcDrOr395VRnNRZt4s=";
     npmBuildFlags = [
       "--"
       "--outdir"
@@ -48,7 +48,7 @@ buildGoModule {
   pname = "obstudio";
   inherit version src;
   modRoot = "observer";
-  vendorHash = "sha256-qMkwIZla2X61jzM5gy/Yd6aM4evL4UKHSJOjq2glZNw=";
+  vendorHash = "sha256-EQ+K/Lv/kb+BISaWntxvlphbj0VIqvHeaw7PXhsmF3s=";
   subPackages = [ "cmd/obstudio" ];
 
   nativeBuildInputs = [ makeWrapper ];
