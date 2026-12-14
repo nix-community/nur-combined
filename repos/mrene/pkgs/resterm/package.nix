@@ -6,13 +6,13 @@
 
 buildGoModule rec {
   pname = "resterm";
-  version = "1.18.0";
+  version = "1.18.4";
 
   src = fetchFromGitHub {
     owner = "unkn0wn-root";
     repo = "resterm";
     rev = "v${version}";
-    hash = "sha256-INZAqyQXRYbc0O0+k6M1XHbiiEHK3Nn21+ONHSW6keA=";
+    hash = "sha256-RD07xxwjU4SHEDVjDJcsiLl3mpbVBcVyOqEk0odNnb0=";
   };
 
   vendorHash = "sha256-nFQEVLXeltpz6CDEpZ71uKKs+yrM+fphaX13N4qULAU=";

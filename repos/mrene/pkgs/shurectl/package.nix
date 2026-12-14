@@ -10,16 +10,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "shurectl";
-  version = "2.17.0";
+  version = "2.21.2";
 
   src = fetchFromGitHub {
     owner = "Humblemonk";
     repo = "shurectl";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-YlUljIJgpF1OLmMlleZm8r7d67GXkLPELxGm+xpfL1M=";
+    hash = "sha256-KxVPK5ffjRCk2S1f0TIgCluNbBIXGlwc4Jcn/HwKOrY=";
   };
 
-  cargoHash = "sha256-VwdM9YyE6TehckZdVk2RrPJhKId+54Uaa6fbtIs+aNg=";
+  cargoHash = "sha256-jnosZEMHUl+YqWQCc1wJVUXmxpqWKvG4dtrkvkkSqT4=";
 
   nativeBuildInputs = [ pkg-config ];
 

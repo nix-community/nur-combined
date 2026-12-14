@@ -21,14 +21,14 @@
 
 stdenv.mkDerivation rec {
   pname = "trunk-recorder";
-  version = "5.2.1";
+  version = "5.2.2";
 
   # src = ./trunk-recorder;
   src = fetchFromGitHub {
     owner = "robotastic";
     repo = "trunk-recorder";
     rev = "v${version}";
-    hash = "sha256-cLreyYLPIMPLYBcsj8QUukbeRnIMIEF3VSTTg9AOumM=";
+    hash = "sha256-89WH8KivfF+I10XoKTR79o9G+nXtKWT0vb2psEi1lT4=";
   };
 
   nativeBuildInputs = [

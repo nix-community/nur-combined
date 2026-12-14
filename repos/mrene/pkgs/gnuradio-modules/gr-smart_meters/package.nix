@@ -24,13 +24,13 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "gr-smart-meters";
-  version = "0-unstable-2026-11-08";
+  version = "0-unstable-2026-11-28";
 
   src = fetchFromGitHub {
     owner = "BitBangingBytes";
     repo = "gr-smart_meters";
-    rev = "eae80a64d64a59afb4ac642e45812a199c3d357f";
-    hash = "sha256-t69QR97osRxK5CMeioqDw3B1OEgmB9sUtcFBMVocavM=";
+    rev = "3559184bce7ddb57f3976a4b703f12c485f0c372";
+    hash = "sha256-i+QMhA09voAwnE1MMRIERcL1Y9RNPTGctpkPaBR8pcA=";
   };
 
   nativeBuildInputs = [

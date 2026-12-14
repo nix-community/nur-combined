@@ -8,13 +8,13 @@
 buildHomeAssistantComponent rec {
   owner = "TheFab21";
   domain = "denon_marantz_avr";
-  version = "1.10.2";
+  version = "1.11.0";
 
   src = fetchFromGitHub {
     owner = "TheFab21";
     repo = "ha-denon-marantz-avr";
     tag = "v${version}";
-    hash = "sha256-Lgcf8ne7vLZqxh63XWTWJgcc8HPLcnz6iorHvXQyPv4=";
+    hash = "sha256-JdC50MupDnBRI/9XWw9AMr4vzFZxiLOpkoFaZ9vB6mE=";
   };
 
   dependencies = with home-assistant.python3Packages; [

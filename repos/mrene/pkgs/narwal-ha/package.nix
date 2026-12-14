@@ -7,7 +7,7 @@
 
 let
   pname = "narwal-ha";
-  version = "1.0.11";
+  version = "1.0.12";
   owner = "sjmotew";
   domain = "narwal";
 
@@ -15,7 +15,7 @@ let
     inherit owner;
     repo = "NarwalIntegration";
     tag = "v${version}";
-    hash = "sha256-3tApVG0foVOF2jg5sQY/ERHv2e9KBE9ax9HeXbIJNZk=";
+    hash = "sha256-EVqtP17zRZt706i5Zvz1FB/xBgo0LtmTI/oURUW+yMM=";
   };
 
   bbpb = home-assistant.python3Packages.callPackage ./bbpb.nix { };

@@ -9,13 +9,13 @@
   python312,
 }:
 let
-  version = "0.13.3";
+  version = "0.14.0";
 
   src = fetchFromGitHub {
     owner = "open-webui";
     repo = "open-webui";
     tag = "v${version}";
-    hash = "sha256-cyMlCVgUd+zNsrmkL833lVjwfhF50IQsNjC1cWwu8bs=";
+    hash = "sha256-Gtih7/QOv5f1VcGNj+O7h1zygKoAI/qDtQWxBlH1xEs=";
   };
 
   python = python312;
@@ -49,7 +49,7 @@ let
     pname = "open-webui-frontend";
     inherit version src;
 
-    npmDepsHash = "sha256-uYXXyi6qN2269PLMQg6POqREdM1UCJc4cEzyGp6LkAQ=";
+    npmDepsHash = "sha256-7MdC5tZNR+29FgHeDbwPGKE97ZCUwhK/jKlZNSsM2bI=";
     npmFlags = [ "--force" ];
 
     # `pyodide:fetch` downloads wheels from PyPI during the build. Unpack the

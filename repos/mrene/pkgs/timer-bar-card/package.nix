@@ -7,7 +7,7 @@
 
 buildNpmPackage rec {
   pname = "timer-bar-card";
-  version = "1.31.1";
+  version = "1.32.0";
 
   src = fetchFromGitHub {
     owner = "rianadon";

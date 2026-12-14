@@ -6,7 +6,7 @@
 
 buildNpmPackage rec {
   pname = "mushroom";
-  version = "5.2.3";
+  version = "5.4.0";
 
   src = fetchFromGitHub {
     owner = "piitaya";

@@ -7,7 +7,7 @@
 
 let
   pname = "connectlife-ha";
-  version = "0.56.0";
+  version = "1.4.0";
   owner = "oyvindwe";
   domain = "connectlife";
 
@@ -15,7 +15,7 @@ let
     owner = "oyvindwe";
     repo = "connectlife-ha";
     rev = "v${version}";
-    hash = "sha256-WHYxywYHJpXlV69N8tdcsotXyxEzIhpqROXQJQconBs=";
+    hash = "sha256-zlpM0OQjbd8gYYSIAJDvfmg9AXzK/dLmY0tPztqewQs=";
   };
 
   connectlife = home-assistant.python3Packages.callPackage ./connectlife.nix { };

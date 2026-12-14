@@ -8,7 +8,7 @@
 
 buildHomeAssistantComponent rec {
   pname = "ha-bambulab";
-  version = "2.3.0";
+  version = "3.0.0";
 
   owner = "greghesp";
   domain = "bambu_lab";
@@ -17,7 +17,7 @@ buildHomeAssistantComponent rec {
     owner = "greghesp";
     repo = "ha-bambulab";
     rev = "v${version}";
-    hash = "sha256-FqN+CKS17fv3f3AoqUxEGhjLXvTIWRcDPmrOHWLEpiI=";
+    hash = "sha256-TG721ufE56FD8avqAmxz7fT02Wh9duf/WtE9o35K8ms=";
   };
 
   dependencies = with home-assistant.python3Packages; [

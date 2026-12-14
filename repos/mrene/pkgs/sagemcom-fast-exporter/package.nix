@@ -7,17 +7,17 @@
 
 buildGo127Module (finalAttrs: {
   pname = "sagemcom-fast-exporter";
-  version = "0.5.2";
+  version = "0.7.0";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "hairyhenderson";
     repo = "sagemcom_fast_exporter";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-jPRSB70XWVXZpslDOgNzITts7hpLzT0MP41ovINyuYc=";
+    hash = "sha256-5x1Mva9HtgJMVooxtW2VvgVvBq1OxHeWNQMgdQfLA3U=";
   };
 
-  vendorHash = "sha256-8FLLGuMVlnsX+L7VHptCef/AWN1CeDfj3MCIxPyea8E=";
+  vendorHash = "sha256-b3PEaSjh4x4b3+9xddxafkSyVbXvV6aLIsxmRNyYM9E=";
 
   ldflags = [
     "-s"
