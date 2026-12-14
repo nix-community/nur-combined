@@ -6,7 +6,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "kodama";
-  version = "1.4.0";
+  version = "1.4.1";
 
   __structuredAttrs = true;
 
@@ -14,10 +14,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "kodama-community";
     repo = "kodama";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-MgP43PiowHcvDimDlafJMUqnjGUgY3TZV7PzLJ3fKtw=";
+    hash = "sha256-fvKSzBzCN8N77FRTmwcBUdMpFwedCjd39X1rok9KGDc=";
   };
 
-  cargoHash = "sha256-PUh/pN1/doG/6+b/G4RPAH6p5iR9/qCnRwIijmNck8A=";
+  cargoHash = "sha256-uYp0424YFsjytDDwdhtf2xpSrgnGt3bIGiEYK7rURwg=";
 
   # flaky
   checkFlags = [

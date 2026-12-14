@@ -6,7 +6,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "tintinweb-pi-subagents";
-  version = "0.26.3";
+  version = "0.27.0";
 
   __structuredAttrs = true;
 
@@ -14,11 +14,11 @@ buildNpmPackage (finalAttrs: {
     owner = "tintinweb";
     repo = "pi-subagents";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-V1uLAXoAW5mg/yJL5cwPhStW8z3QynlTh3wZ2sGq9Ww=";
+    hash = "sha256-go/cMmSWcXmHA4kdDP5js1g/E9Qx3EiXZCCxxVzvseo=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-MP1QYQpro3QKva3dLuRbdevkN7voEBsrbekPOn2KQXU=";
+  npmDepsHash = "sha256-/SKpF0rrgePW8OJH5HFJFqVD7jDEs53WkjsV7CiWfuU=";
 
   npmInstallFlags = [ "--omit=dev" ];
 

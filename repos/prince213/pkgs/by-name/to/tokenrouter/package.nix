@@ -17,7 +17,7 @@ let
 in
 buildGo127Module (finalAttrs: {
   pname = "tokenrouter";
-  version = "0.9.0";
+  version = "0.9.1";
 
   __structuredAttrs = true;
 
@@ -25,7 +25,7 @@ buildGo127Module (finalAttrs: {
     owner = "TokenFlux";
     repo = "TokenRouter";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-MlYeDrYQMFpY3FZ9wMWMKTDPHOR9i26D+OVPloszY+M=";
+    hash = "sha256-Tu8oxHcD6p2+71ilfsk9BCybYUk745Yqs5A+iPWcgWs=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/backend";
