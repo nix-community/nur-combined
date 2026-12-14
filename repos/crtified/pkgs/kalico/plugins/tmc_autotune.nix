@@ -12,7 +12,7 @@ let
   # 2023 while the branch is hundreds of commits ahead), so this tracks the tip
   # of `main`. Update with:
   #   nix-update --flake --version branch=main kalico-plugins.tmc_autotune
-  version = "unstable-2026-11-26";
+  version = "0.2.0-unstable-2026-12-09";
 in
 mkPlugin {
   pname = "kalico-plugin-tmc_autotune";
@@ -21,8 +21,8 @@ mkPlugin {
   src = fetchFromGitHub {
     owner = "andrewmcgr";
     repo = "klipper_tmc_autotune";
-    rev = "72cb8e01393c571de828aa7124d9abb881a72b35";
-    hash = "sha256-iaqehwdRX/xnYY+kGxFlqgyOnKtdPEIzASz3ni142H4=";
+    rev = "9dfa141dc2e783760d0bcdf803bb3b09701ab063";
+    hash = "sha256-kNdqFMkubc+O5Md4kimvA5iicdzUixid8EjZ70RpGos=";
   };
 
   # autotune_tmc.py loads this database relative to its own location.

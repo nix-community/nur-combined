@@ -6,12 +6,12 @@
 
 rec {
   name = "kalico-${version}";
-  version = "2026.11.00";
+  version = "2026.12.00";
 
   src = fetchFromGitHub {
     owner = "KalicoCrew";
     repo = "kalico";
     rev = "v${version}";
-    hash = "sha256-idDVNr6fHMRbRtJIQYcFNiiSpTrMk7ccFMYmSnPQ0TQ=";
+    hash = "sha256-Q8SOrVlybwJ6q8fhRKLAjJ3ufhhBSKd34nRDwYqoqZk=";
   };
 }
