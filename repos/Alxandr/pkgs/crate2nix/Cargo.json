@@ -23,6 +23,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "ogham@bsago.me",
         "Ryan Scheel (Havvy) <ryan.havvy@gmail.com>",
@@ -43,7 +44,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "anyhow": {
       "crateName": "anyhow",
@@ -60,6 +62,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "David Tolnay <dtolnay@gmail.com>"
       ]
@@ -78,6 +81,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The Rust Project Developers"
       ]
@@ -102,6 +106,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Without Boats <saoirse@without.boats>",
         "Ashley Williams <ashley666ashley@gmail.com>",
@@ -130,7 +135,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "cargo_metadata": {
       "crateName": "cargo_metadata",
@@ -172,6 +178,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Oliver Schneider <git-spam-no-reply9815368754983@oli-obk.de>"
       ]
@@ -187,6 +194,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Alex Crichton <alex@alexcrichton.com>"
       ]
@@ -220,7 +228,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "clap_builder": {
       "crateName": "clap_builder",
@@ -258,7 +267,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "clap_complete": {
       "crateName": "clap_complete",
@@ -279,7 +289,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "clap_derive": {
       "crateName": "clap_derive",
@@ -310,7 +321,8 @@
       "resolvedDefaultFeatures": [
         "default"
       ],
-      "procMacro": true
+      "procMacro": true,
+      "readme": "README.md"
     },
     "clap_lex": {
       "crateName": "clap_lex",
@@ -322,7 +334,8 @@
       },
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "colored-diff": {
       "crateName": "colored-diff",
@@ -348,11 +361,12 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "crate2nix": {
       "crateName": "crate2nix",
-      "version": "0.15.0",
+      "version": "0.16.0-alpha.1",
       "edition": "2021",
       "source": {
         "type": "local",
@@ -447,6 +461,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "../README.md",
       "authors": [
         "Peter Kolloch <info@eigenvalue.net>"
       ]
@@ -474,6 +489,7 @@
         }
       ],
       "procMacro": true,
+      "readme": "README.md",
       "authors": [
         "Jane Lusby <jlusby@yaah.dev>"
       ]
@@ -489,6 +505,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "David Tolnay <dtolnay@gmail.com>"
       ]
@@ -507,6 +524,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README-crates.io.md",
       "authors": [
         "bluss"
       ]
@@ -521,7 +539,8 @@
       },
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "errno": {
       "crateName": "errno",
@@ -559,6 +578,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Chris Wong <lambda.fairy@gmail.com>",
         "Dan Gohman <dev@sunfishcode.online>"
@@ -580,6 +600,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Stjepan Glavina <stjepang@gmail.com>"
       ]
@@ -620,6 +641,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Denis Kurilenko <webdesus@gmail.com>"
       ]
@@ -686,6 +708,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The Rand Project Developers"
       ]
@@ -700,7 +723,8 @@
       },
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "heck": {
       "crateName": "heck",
@@ -712,7 +736,8 @@
       },
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "hex": {
       "crateName": "hex",
@@ -730,6 +755,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "KokaKiwi <kokakiwi@kokakiwi.net>"
       ]
@@ -767,6 +793,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -807,6 +834,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -847,6 +875,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -862,6 +891,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -906,6 +936,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -921,6 +952,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -969,6 +1001,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -1003,6 +1036,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The rust-url developers"
       ]
@@ -1031,6 +1065,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The rust-url developers"
       ]
@@ -1059,7 +1094,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "itertools 0.10.5": {
       "crateName": "itertools",
@@ -1078,6 +1114,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "bluss"
       ]
@@ -1104,6 +1141,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "bluss"
       ]
@@ -1119,6 +1157,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "David Tolnay <dtolnay@gmail.com>"
       ]
@@ -1134,6 +1173,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Marvin Löbel <loebel.marvin@gmail.com>"
       ]
@@ -1151,7 +1191,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "linux-raw-sys": {
       "crateName": "linux-raw-sys",
@@ -1172,6 +1213,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Dan Gohman <dev@sunfishcode.online>"
       ]
@@ -1187,6 +1229,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -1206,6 +1249,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Andrew Gallant <jamslam@gmail.com>",
         "bluss"
@@ -1222,6 +1266,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Peter Kolloch <info@eigenvalue.net>"
       ]
@@ -1242,6 +1287,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Aleksey Kladov <aleksey.kladov@gmail.com>"
       ]
@@ -1300,6 +1346,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -1325,6 +1372,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "David Tolnay <dtolnay@gmail.com>",
         "Alex Crichton <alex@alexcrichton.com>"
@@ -1351,6 +1399,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "David Tolnay <dtolnay@gmail.com>"
       ]
@@ -1365,7 +1414,8 @@
       },
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "rustix": {
       "crateName": "rustix",
@@ -1423,6 +1473,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Dan Gohman <dev@sunfishcode.online>",
         "Jakub Konka <kubkon@jakubkonka.com>"
@@ -1456,6 +1507,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "David Tolnay <dtolnay@gmail.com>"
       ]
@@ -1487,6 +1539,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "crates-io.md",
       "authors": [
         "Erick Tryzelaar <erick.tryzelaar@gmail.com>",
         "David Tolnay <dtolnay@gmail.com>"
@@ -1516,6 +1569,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Erick Tryzelaar <erick.tryzelaar@gmail.com>",
         "David Tolnay <dtolnay@gmail.com>"
@@ -1547,6 +1601,7 @@
         "default"
       ],
       "procMacro": true,
+      "readme": "crates-io.md",
       "authors": [
         "Erick Tryzelaar <erick.tryzelaar@gmail.com>",
         "David Tolnay <dtolnay@gmail.com>"
@@ -1590,7 +1645,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "serde_spanned": {
       "crateName": "serde_spanned",
@@ -1613,7 +1669,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "smallvec": {
       "crateName": "smallvec",
@@ -1629,6 +1686,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The Servo Project Developers"
       ]
@@ -1644,6 +1702,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Robert Grosse <n210241048576@gmail.com>"
       ]
@@ -1659,6 +1718,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Danny Guo <danny@dannyguo.com>",
         "maxbachmann <oss@maxbachmann.de>"
@@ -1700,6 +1760,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "David Tolnay <dtolnay@gmail.com>"
       ]
@@ -1738,6 +1799,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "David Tolnay <dtolnay@gmail.com>"
       ]
@@ -1771,6 +1833,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Nika Layzell <nika@thelayzells.com>"
       ]
@@ -1815,6 +1878,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Steven Allen <steven@stebalien.com>",
         "The Rust Project Developers",
@@ -1845,7 +1909,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "terminal_size": {
       "crateName": "terminal_size",
@@ -1870,6 +1935,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Andrew Chin <achin@eminence32.net>"
       ]
@@ -1895,6 +1961,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "David Tolnay <dtolnay@gmail.com>"
       ]
@@ -1950,6 +2017,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -1997,7 +2065,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "toml_datetime": {
       "crateName": "toml_datetime",
@@ -2020,7 +2089,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "toml_parser": {
       "crateName": "toml_parser",
@@ -2042,7 +2112,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "toml_writer": {
       "crateName": "toml_writer",
@@ -2058,7 +2129,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "unicode-ident": {
       "crateName": "unicode-ident",
@@ -2071,6 +2143,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "David Tolnay <dtolnay@gmail.com>"
       ]
@@ -2113,6 +2186,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The rust-url developers"
       ]
@@ -2134,6 +2208,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Henri Sivonen <hsivonen@hsivonen.fi>"
       ]
@@ -2149,6 +2224,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Henri Sivonen <hsivonen@hsivonen.fi>"
       ]
@@ -2183,6 +2259,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Peter Atashian <retep998@gmail.com>"
       ]
@@ -2227,7 +2304,8 @@
       },
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "readme.md"
     },
     "windows-sys": {
       "crateName": "windows-sys",
@@ -2258,7 +2336,8 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "readme.md"
     },
     "winnow": {
       "crateName": "winnow",
@@ -2270,7 +2349,8 @@
       },
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "readme": "README.md"
     },
     "writeable": {
       "crateName": "writeable",
@@ -2283,6 +2363,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -2316,6 +2397,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "Manish Goregaokar <manishsmail@gmail.com>"
       ]
@@ -2347,6 +2429,7 @@
         }
       ],
       "procMacro": true,
+      "readme": "README.md",
       "authors": [
         "Manish Goregaokar <manishsmail@gmail.com>"
       ]
@@ -2371,6 +2454,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -2402,6 +2486,7 @@
         }
       ],
       "procMacro": true,
+      "readme": "README.md",
       "authors": [
         "Manish Goregaokar <manishsmail@gmail.com>"
       ]
@@ -2435,6 +2520,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -2468,6 +2554,7 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "The ICU4X Project Developers"
       ]
@@ -2495,6 +2582,7 @@
         }
       ],
       "procMacro": true,
+      "readme": "README.md",
       "authors": [
         "Manish Goregaokar <manishsmail@gmail.com>"
       ]
@@ -2510,9 +2598,20 @@
       "libCrateTypes": [
         "lib"
       ],
+      "readme": "README.md",
       "authors": [
         "David Tolnay <dtolnay@gmail.com>"
       ]
+    }
+  },
+  "profiles": {
+    "bench": {
+      "inherits": "release"
+    },
+    "dev": {},
+    "release": {},
+    "test": {
+      "inherits": "dev"
     }
   }
 }
