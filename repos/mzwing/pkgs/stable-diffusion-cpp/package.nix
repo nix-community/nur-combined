@@ -398,7 +398,7 @@ in
         ++ extraCmakeFlags;
 
       postInstall = ''
-        install -Dm644 LICENSE README.md -t $out/share/doc/${pname}
+        install -Dm644 ../LICENSE ../README.md -t $out/share/doc/${pname}
       '';
 
       # GPU driver runtimes and oneAPI device runtimes are absent inside the build sandbox
