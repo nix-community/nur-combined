@@ -5,9 +5,6 @@
   ...
 }:
 let
-  # Pick the right upstream package per platform.
-  syncthingPackage =
-    if pkgs.stdenv.hostPlatform.isDarwin then pkgs.syncthing-macos else pkgs.syncthing;
   musicPath =
     if pkgs.stdenv.hostPlatform.isDarwin then
       "${config.home.homeDirectory}/Music/Library"
@@ -24,7 +21,7 @@ in
   config = lib.mkIf config.dots.syncthing.enable {
     services.syncthing = {
       enable = true;
-      package = syncthingPackage;
+      package = pkgs.syncthing;
       overrideDevices = true;
       overrideFolders = true;
       guiAddress = "0.0.0.0:8384";
