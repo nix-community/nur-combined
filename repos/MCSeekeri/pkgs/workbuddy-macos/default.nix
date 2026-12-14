@@ -6,6 +6,7 @@
   makeWrapper,
   makeDesktopItem,
   copyDesktopItems,
+  nix-update-script,
   alsa-lib,
   atk,
   at-spi2-atk,
@@ -144,6 +145,13 @@ stdenv.mkDerivation (finalAttrs: {
       startupWMClass = "workbuddy";
     })
   ];
+
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--version-regex"
+      "port-v(.*)-r[0-9]+"
+    ];
+  };
 
   meta = {
     description = "Tencent WorkBuddy desktop client (腾讯 WorkBuddy macOS 桌面端的 Linux 移植版本)";

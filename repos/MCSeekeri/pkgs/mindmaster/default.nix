@@ -145,12 +145,10 @@ stdenv.mkDerivation (finalAttrs: {
       --set QT_PLUGIN_PATH "${qt5.qtbase}/lib/qt-5.15.19/plugins" \
       --set LD_LIBRARY_PATH "${lib.placeholder "out"}/libexec/MindMaster/lib/:${systemdLibs}/lib"
 
-    install -Dm644 usr/share/icons/hicolor/*/apps/mindmaster.png \
-      -t $out/share/icons/hicolor/ 2>/dev/null || true
-    install -Dm644 usr/share/icons/hicolor/scalable/apps/mindmaster.svg \
-      $out/share/icons/hicolor/scalable/apps/mindmaster.svg 2>/dev/null || true
-    install -Dm644 usr/share/icons/hicolor/*/mimetypes/application-x-emmx.png \
-      -t $out/share/icons/hicolor/ 2>/dev/null || true
+    mkdir -p $out/share
+    if [ -d usr/share/icons ]; then
+      cp -r usr/share/icons $out/share/
+    fi
 
     runHook postInstall
   '';

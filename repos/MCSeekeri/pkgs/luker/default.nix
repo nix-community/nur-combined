@@ -2,6 +2,7 @@
   lib,
   buildNpmPackage,
   fetchFromGitHub,
+  nodejs_24,
   nix-update-script,
 }:
 
@@ -9,6 +10,8 @@ buildNpmPackage (finalAttrs: {
   pname = "luker";
   version = "2.10.0";
   __structuredAttrs = true;
+
+  nodejs = nodejs_24;
 
   src = fetchFromGitHub {
     owner = "funnycups";
@@ -52,6 +55,7 @@ buildNpmPackage (finalAttrs: {
     downloadPage = "https://github.com/funnycups/Luker/releases";
     license = lib.licenses.agpl3Plus;
     mainProgram = "luker";
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
     sourceProvenance = with lib.sourceTypes; [ fromSource ];
     maintainers = with lib.maintainers; [ MCSeekeri ];
   };

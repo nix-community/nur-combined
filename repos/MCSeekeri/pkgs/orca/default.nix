@@ -5,6 +5,7 @@
   dpkg,
   autoPatchelfHook,
   makeWrapper,
+  nix-update-script,
   wrapGAppsHook3,
   gobject-introspection,
   python3,
@@ -66,8 +67,6 @@
 }:
 
 let
-  version = "1.4.308";
-
   dlopenLibraries = [
     libGL
     libx11
@@ -91,12 +90,12 @@ let
     xvfb-run
   ];
 in
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "orca";
-  inherit version;
+  version = "1.4.308";
 
   src = fetchurl {
-    url = "https://github.com/stablyai/orca/releases/download/v${version}/orca-ide_${version}_${
+    url = "https://github.com/stablyai/orca/releases/download/v${finalAttrs.version}/orca-ide_${finalAttrs.version}_${
       if stdenv.hostPlatform.isAarch64 then "arm64" else "amd64"
     }.deb";
     hash =
@@ -253,7 +252,7 @@ stdenv.mkDerivation {
   doInstallCheck = true;
   installCheckPhase = ''
     export HOME="$TMPDIR"
-    "$out/bin/orca" --version | grep -F "${version}"
+    "$out/bin/orca" --version | grep -F "${finalAttrs.version}"
 
     makeWrapper "${lib.getExe computerUsePython}" "$TMPDIR/check-python" \
       "''${gappsWrapperArgs[@]}" \
@@ -272,10 +271,12 @@ stdenv.mkDerivation {
     EOF
   '';
 
+  passthru.updateScript = nix-update-script { };
+
   meta = {
     description = "ADE for working with a fleet of parallel coding agents";
     homepage = "https://onorca.dev";
-    changelog = "https://github.com/stablyai/orca/releases/tag/v${version}";
+    changelog = "https://github.com/stablyai/orca/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.mit;
     sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
     mainProgram = "orca-ide";
@@ -283,5 +284,6 @@ stdenv.mkDerivation {
       "x86_64-linux"
       "aarch64-linux"
     ];
+    maintainers = with lib.maintainers; [ MCSeekeri ];
   };
-}
+})

@@ -52,7 +52,7 @@ stdenv'.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "xfangfang";
     repo = "wiliwili";
-    rev = "v${finalAttrs.version}";
+    tag = "v${finalAttrs.version}";
     fetchSubmodules = true;
     hash = "sha256-J6oUMUzfogsIBj1GpwWmKhjphTV628rG+3w28Dc81Fw=";
   };
@@ -98,10 +98,10 @@ stdenv'.mkDerivation (finalAttrs: {
   ++ lib.optionals cudaSupport [ cudaPackages.cuda_cudart ];
 
   cmakeFlags = [
-    "-DPLATFORM_DESKTOP=ON"
-    "-DUSE_SYSTEM_CURL=ON"
-    "-DUSE_SYSTEM_FMT=ON"
-    "-DUSE_SYSTEM_SDL2=ON"
+    (lib.cmakeBool "PLATFORM_DESKTOP" true)
+    (lib.cmakeBool "USE_SYSTEM_CURL" true)
+    (lib.cmakeBool "USE_SYSTEM_FMT" true)
+    (lib.cmakeBool "USE_SYSTEM_SDL2" true)
   ];
 
   installPhase = ''
@@ -115,16 +115,25 @@ stdenv'.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  postFixup = ''
-    wrapProgram $out/bin/wiliwili \
-      --chdir $out/share
-  ''
-  + lib.optionalString cudaSupport ''
-    addDriverRunpath $out/libexec/wiliwili
-    wrapProgram $out/bin/wiliwili \
-      --prefix LD_LIBRARY_PATH : ${addDriverRunpath.driverLink}/lib \
-      --suffix VK_ADD_DRIVER_FILES : "${addDriverRunpath.driverLink}/share/vulkan/icd.d"
+  dontWrapGApps = true;
+
+  preFixup = ''
+    gappsWrapperArgs+=(--chdir "$out/share")
+    ${lib.optionalString cudaSupport ''
+      gappsWrapperArgs+=(
+        --prefix LD_LIBRARY_PATH : "${addDriverRunpath.driverLink}/lib"
+        --suffix VK_ADD_DRIVER_FILES : "${addDriverRunpath.driverLink}/share/vulkan/icd.d"
+      )
+    ''}
   '';
+
+  postFixup =
+    lib.optionalString cudaSupport ''
+      addDriverRunpath $out/libexec/wiliwili
+    ''
+    + ''
+      wrapProgram $out/libexec/wiliwili "''${gappsWrapperArgs[@]}"
+    '';
 
   desktopItems = [
     (makeDesktopItem {
@@ -145,7 +154,7 @@ stdenv'.mkDerivation (finalAttrs: {
   meta = with lib; {
     description = "A cross-platform bilibili client built with wlengine";
     homepage = "https://github.com/xfangfang/wiliwili";
-    license = licenses.mit;
+    license = licenses.gpl3Only;
     mainProgram = "wiliwili";
     platforms = platforms.linux;
     sourceProvenance = with lib.sourceTypes; [ fromSource ];

@@ -1,16 +1,11 @@
-# This file provides all the buildable and cacheable packages and
-# package outputs in your package set. These are what gets built by CI,
-# so if you correctly mark packages as
-#
-# - broken (using `meta.broken`),
-# - unfree (using `meta.license.free`), and
-# - locally built (using `preferLocalBuild`)
-#
-# then your CI will be able to build and cache only those packages for
-# which this is possible.
-
 {
-  pkgs ? import <nixpkgs> { },
+  pkgs ? import <nixpkgs> {
+    config = {
+      allowUnfree = true;
+      allowBroken = true;
+    };
+    overlays = [ ];
+  },
 }:
 
 with builtins;
@@ -24,15 +19,7 @@ let
     || n == "darwinModules"
     || n == "flakeModules";
   isDerivation = p: isAttrs p && p ? type && p.type == "derivation";
-  isBuildable =
-    p:
-    let
-      licenseFromMeta = p.meta.license or [ ];
-      licenseList = if builtins.isList licenseFromMeta then licenseFromMeta else [ licenseFromMeta ];
-    in
-    !(p.meta.broken or false)
-    && builtins.all (license: license.free or true) licenseList
-    && pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform p;
+  isBuildable = p: pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform p;
   isCacheable = p: !(p.preferLocalBuild or false);
   shouldRecurseForDerivations = p: isAttrs p && p.recurseForDerivations or false;
 

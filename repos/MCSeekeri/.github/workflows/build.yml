@@ -9,20 +9,42 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Check formatting
+        shell: bash
+        run: nix fmt -- --fail-on-change --no-cache
+
   build:
+    name: build (${{ matrix.label }})
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
             system: x86_64-linux
+            label: x86_64-linux / unstable
             nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
             extraConfig: |
               build-dir = /nix/build
@@ -30,6 +52,7 @@ jobs:
               cores = 2
           - os: ubuntu-latest
             system: x86_64-linux
+            label: x86_64-linux / 26.05
             nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.05.tar.gz
             extraConfig: |
               build-dir = /nix/build
@@ -37,11 +60,13 @@ jobs:
               cores = 2
           - os: macos-latest
             system: aarch64-darwin
+            label: aarch64-darwin / unstable
             nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz
             extraConfig: |
               max-jobs = 1
           - os: macos-latest
             system: aarch64-darwin
+            label: aarch64-darwin / 26.05
             nixPath: nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.05.tar.gz
             extraConfig: |
               max-jobs = 1
@@ -49,6 +74,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Enlarge swap for Rust LTO
         if: runner.os == 'Linux'
         shell: bash
@@ -60,7 +87,9 @@ jobs:
           sudo mkswap /mnt/swapfile 2>&1 | tail -n 5 || true
           sudo swapon /mnt/swapfile 2>&1 | grep -v "Permission denied" || true
           sudo swapon /swapfile 2>&1 | grep -v "Permission denied" || true
-          free -h 2>&1 | grep -v "Permission denied" || true; swapon --show 2>&1 | grep -v "Permission denied" || cat /proc/swaps 2>&1 | grep -v "Permission denied" || true; df -h 2>&1 | grep -v "Permission denied" | head -n 20 || true
+          free -h 2>&1 | grep -v "Permission denied" || true
+          swapon --show 2>&1 | grep -v "Permission denied" || cat /proc/swaps 2>&1 | grep -v "Permission denied" || true
+          df -h 2>&1 | grep -v "Permission denied" | head -n 20 || true
       - uses: wimpysworld/nothing-but-nix@main
         if: runner.os == 'Linux'
         with:
@@ -87,7 +116,7 @@ jobs:
           drain-timeout: 7200
       - name: Show nixpkgs version
         run: |
-          echo "target: ${{ matrix.system }} (${{ matrix.os }})"
+          echo "target: ${{ matrix.label }} (${{ matrix.os }})"
           nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
       - name: Check evaluation
         shell: bash
@@ -106,25 +135,11 @@ jobs:
           sysinfo() {
             while sleep 3m; do
               echo "::group::📊 System Info $(date -Iseconds)"
-              cat /proc/loadavg 2>&1 | grep -v "Permission denied" || true; uptime 2>&1 | grep -v "Permission denied" || true
-              lscpu 2>&1 | grep -v "Permission denied" | head -n 15 || true
-              if command -v mpstat >/dev/null 2>&1; then mpstat -P ALL 1 1 2>&1 | grep -v "Permission denied" | tail -n 15 || true; fi
-              echo "--- PSI Pressure (if available) ---"
-              cat /proc/pressure/cpu 2>&1 | grep -v "Permission denied" | head -n 10 || echo "no cpu pressure"; cat /proc/pressure/memory 2>&1 | grep -v "Permission denied" | head -n 10 || echo "no memory pressure"; cat /proc/pressure/io 2>&1 | grep -v "Permission denied" | head -n 10 || echo "no io pressure"
-              free -h 2>&1 | grep -v "Permission denied" || true; cat /proc/meminfo 2>&1 | grep -v "Permission denied" | head -n 30 || true
-              vmstat -w 1 2 2>&1 | grep -v "Permission denied" | tail -n 10 || true
-              df -h 2>&1 | grep -v "Permission denied" || true; df -i 2>&1 | grep -v "Permission denied" | head -n 10 || true; lsblk -f 2>&1 | grep -v "Permission denied" | head -n 15 || true
-              swapon --show 2>&1 | grep -v "Permission denied" || cat /proc/swaps 2>&1 | grep -v "Permission denied" || true
-              sudo btrfs filesystem usage /nix 2>&1 | grep -v "Permission denied" | head -n 50 || sudo btrfs filesystem show /nix 2>&1 | grep -v "Permission denied" | head -n 50 || sudo btrfs filesystem df /nix 2>&1 | grep -v "Permission denied" | head -n 50 || true
-              df -h /nix 2>&1 | grep -v "Permission denied" || true
-              ps aux --sort=-%cpu 2>&1 | grep -v "Permission denied" | head -n 30 || true; echo "--- Top MEM ---"; ps aux --sort=-%mem 2>&1 | grep -v "Permission denied" | head -n 15 || true
-              if command -v pidstat >/dev/null 2>&1; then echo "--- pidstat ---"; pidstat -rud 1 1 2>&1 | grep -v "Permission denied" | tail -n 20 || true; fi
-              ss -s 2>&1 | grep -v "Permission denied" | head -n 20 || ss -tuln 2>&1 | grep -v "Permission denied" | head -n 20 || true; cat /proc/net/dev 2>&1 | grep -v "Permission denied" | head -n 20 || true
-              cat /proc/sys/fs/file-nr 2>&1 | grep -v "Permission denied" | head -n 20 || true; ls -l /proc/self/fd 2>&1 | grep -v "Permission denied" | head -n 20 || true
-              sudo dmesg 2>&1 | grep -v "Permission denied" | grep -v "Operation not permitted" | tail -n 30 | grep -i -E "oom|killed|error|fail" | head -n 30 || sudo dmesg 2>&1 | grep -v "Permission denied" | grep -v "Operation not permitted" | tail -n 30 || true
-              journalctl -p 3 -n 20 --no-pager 2>&1 | grep -v "Permission denied" | head -n 30 || journalctl --no-pager -n 30 2>&1 | grep -v "Permission denied" | head -n 30 || true
-              if command -v iostat >/dev/null 2>&1; then iostat -x 1 2 2>&1 | grep -v "Permission denied" | tail -n 30 || true; else echo "iostat not found"; vmstat -D 2>&1 | grep -v "Permission denied" | head -n 20 || true; fi
-              if command -v sar >/dev/null 2>&1; then sar -u 1 1 2>&1 | grep -v "Permission denied" | tail -n 20 || true; fi
+              cat /proc/loadavg 2>&1 || true
+              free -h 2>&1 || true
+              df -h /nix / 2>&1 || true
+              swapon --show 2>&1 || true
+              ps aux --sort=-%mem 2>&1 | head -n 10 || true
               echo "::endgroup::"
             done
           }
@@ -143,9 +158,10 @@ jobs:
           nix-build ci.nix -A cacheOutputs --no-out-link --keep-going --show-trace
 
   update-nur:
-    needs: build
+    needs: [format, build]
     if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Trigger NUR update
-        run: curl -fsS -XPOST "https://nur-update.nix-community.org/update?repo=MCSeekeri"
+        run: curl -fsS -XPOST --retry 3 --retry-delay 5 --retry-all-errors --max-time 60 "https://nur-update.nix-community.org/update?repo=MCSeekeri"

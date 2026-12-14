@@ -82,13 +82,11 @@ stdenv.mkDerivation (finalAttrs: {
     cp -r build/usr/share/icons $out/share/
     cp build/usr/share/applications/*.desktop $out/share/applications/ 2>/dev/null || true
 
-    cat > $out/bin/super-productivity <<WRAPPER
-    #!${stdenv.shell}
-    export NODE_ENV=production
-    exec ${electron}/bin/electron "$out/opt/Super Productivity/resources/app.asar" \
-      --no-sandbox "\$@"
-    WRAPPER
-    chmod +x $out/bin/super-productivity
+    makeWrapper ${lib.getExe electron} $out/bin/super-productivity \
+      --set NODE_ENV production \
+      --add-flags "$out/opt/Super Productivity/resources/app.asar" \
+      --add-flags "--no-sandbox" \
+      --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}"
 
     runHook postInstall
   '';

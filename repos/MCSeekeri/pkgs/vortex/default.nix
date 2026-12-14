@@ -57,7 +57,7 @@ let
     prePnpmInstall = patchWorkspace + ''
       export ELECTRON_SKIP_BINARY_DOWNLOAD=1
       export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-      pnpm fetch --frozen-lockfile --ignore-scripts || true
+      pnpm fetch --frozen-lockfile --ignore-scripts
     '';
     nativeBuildInputs = [ yq-go ];
     hash = "sha256-ls6uL5coUSYMW39/Roi2siQs2R+UfwjiP9A41kdvKiw=";

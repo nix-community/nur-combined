@@ -144,7 +144,7 @@ in
           let
             f = x: name: lib.optional (x != null) "--${name}=${toString x}";
           in
-          lib.concatStringsSep " " (
+          lib.escapeShellArgs (
             [ "${lib.getExe cfg.package}" ]
             ++ f cfg.port "port"
             ++ f cfg.listen "listen"

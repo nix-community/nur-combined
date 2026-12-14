@@ -3,6 +3,7 @@
   fetchFromGitHub,
   rustPlatform,
   makeWrapper,
+  nix-update-script,
   pkg-config,
   zstd,
   postgresql_18,
@@ -40,11 +41,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     hash = "sha256-sgwgj9Wd4HqEToabWRDjbMc/RtOUaDO7QveuF8Jyu2U=";
   };
 
-  cargoDeps = rustPlatform.fetchCargoVendor {
-    inherit (finalAttrs) src;
-    name = "pg0-${finalAttrs.version}";
-    hash = "sha256-12VybnXDLcRxuTm5xQLl/1F0lILoy8qvVLYuykMO1DM=";
-  };
+  cargoHash = "sha256-12VybnXDLcRxuTm5xQLl/1F0lILoy8qvVLYuykMO1DM=";
 
   nativeBuildInputs = [
     makeWrapper
@@ -102,6 +99,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   '';
 
   doCheck = false;
+
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     description = "Zero-config embedded PostgreSQL with pgvector";

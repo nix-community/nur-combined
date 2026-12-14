@@ -120,12 +120,10 @@ stdenv.mkDerivation (finalAttrs: {
       --set QT_QPA_PLATFORM "" \
       --set LD_LIBRARY_PATH "${lib.placeholder "out"}/libexec/edrawmax/lib/:${udev}/lib"
 
-    install -Dm644 usr/share/icons/hicolor/*/apps/edrawmax.png \
-      -t $out/share/icons/hicolor/ 2>/dev/null || true
-    install -Dm644 usr/share/icons/hicolor/32x32/mimetypes/application-x-eddx.png \
-      $out/share/icons/hicolor/32x32/mimetypes/application-x-eddx.png 2>/dev/null || true
-    install -Dm644 usr/share/icons/hicolor/64x64/mimetypes/application-x-eddx.png \
-      $out/share/icons/hicolor/64x64/mimetypes/application-x-eddx.png 2>/dev/null || true
+    mkdir -p $out/share
+    if [ -d usr/share/icons ]; then
+      cp -r usr/share/icons $out/share/
+    fi
 
     runHook postInstall
   '';

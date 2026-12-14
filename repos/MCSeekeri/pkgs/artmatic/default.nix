@@ -3,6 +3,7 @@
   stdenv,
   fetchFromGitHub,
   fetchPnpmDeps,
+  pnpmBuildHook,
   pnpmConfigHook,
   pnpm_12,
   nodejs,
@@ -28,14 +29,15 @@ stdenv.mkDerivation (finalAttrs: {
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_12;
-    fetcherVersion = 4;
-    hash = "sha256-ZdyFNkqL2aAspV2qr/Fg3V4qUKuQij2u1ZhOmUkY/MM=";
+    fetcherVersion = 5;
+    hash = "sha256-mybrhkym4XlULhPKYMahY8NYDRvxN1bEamT9K8Ozh+c=";
   };
 
   strictDeps = true;
 
   nativeBuildInputs = [
     nodejs
+    pnpmBuildHook
     pnpmConfigHook
     pnpm_12
     makeWrapper
@@ -57,26 +59,36 @@ stdenv.mkDerivation (finalAttrs: {
       if (process.platform !== 'darwin') require('electron').Menu.setApplicationMenu(null)"
   '';
 
-  buildPhase = ''
-    runHook preBuild
-
-    pnpm run build
-
-    runHook postBuild
-  '';
-
   installPhase = ''
     runHook preInstall
 
     appDir=$out/share/artmatic
     install -d "$appDir/dist" "$appDir/scripts"
     cp -R dist/. "$appDir/dist/"
-    install -m644 desktop/main.mjs desktop/host.mjs desktop/preload.cjs "$appDir/"
-    install -m644 scripts/capacity.mjs "$appDir/scripts/"
+    install -m644 \
+      desktop/main.mjs \
+      desktop/host.mjs \
+      desktop/preload.cjs \
+      desktop/permit.mjs \
+      desktop/icon.ico \
+      "$appDir/"
+    install -m644 scripts/capacity.mjs scripts/llm-proxy.mjs "$appDir/scripts/"
+    install -m644 server/llm-routes.json LICENSE CREDITS.md "$appDir/"
+
+    appVersion=$(node -p "require('./package.json').version")
+    cat > "$appDir/package.json" <<EOF
+    {
+      "name": "artmatic",
+      "productName": "Artmatic",
+      "version": "$appVersion",
+      "type": "module",
+      "main": "main.mjs"
+    }
+    EOF
 
     makeWrapper ${lib.getExe electron} $out/bin/artmatic \
       ${lib.optionalString stdenv.hostPlatform.isLinux ''--add-flags "--class=artmatic"''} \
-      --add-flags "$appDir/main.mjs" \
+      --add-flags "$appDir" \
       --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}"
 
     install -Dm644 src/assets/brand/artmatic-small-light.svg \

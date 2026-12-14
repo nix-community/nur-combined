@@ -21,7 +21,10 @@ buildNpmPackage (finalAttrs: {
   };
 
   npmDepsHash = "sha256-Ja3IIEmgaI/K7MPwbASE2/ms+qS678SyyRIzn7U29B8=";
-  ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
+
+  env = {
+    ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
+  };
 
   nativeBuildInputs = [
     makeWrapper
@@ -41,7 +44,7 @@ buildNpmPackage (finalAttrs: {
     mkdir -p $out/lib/sabaki
     cp -r . $out/lib/sabaki/app
     install -Dm644 logo.png $out/share/icons/hicolor/512x512/apps/sabaki.png
-    makeWrapper ${electron}/bin/electron $out/bin/sabaki \
+    makeWrapper ${lib.getExe electron} $out/bin/sabaki \
       --set NODE_ENV production \
       --add-flags "--app=$out/lib/sabaki/app"
 

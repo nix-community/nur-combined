@@ -68,8 +68,8 @@ let
   pnpmDeps = fetchPnpmDeps {
     inherit pname version src;
     pnpm = pnpm_12;
-    fetcherVersion = 4;
-    hash = "sha256-Y0Cx+PiX3At8cOab5sYQfo2k2m9YrpnSGKfr8M9yTuw=";
+    fetcherVersion = 5;
+    hash = "sha256-DoRUQTb5fleZ93lS/gHpUnmf2C99RJ9Twk9W5Vyg3O8=";
   };
 
   patches = [

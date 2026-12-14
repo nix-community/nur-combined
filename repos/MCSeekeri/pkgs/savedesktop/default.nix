@@ -1,6 +1,6 @@
 {
   lib,
-  stdenv,
+  python3Packages,
   fetchFromGitHub,
   meson,
   ninja,
@@ -12,13 +12,12 @@
   glib,
   gtk4,
   libadwaita,
-  python3Packages,
   runCommand,
   writeText,
   nix-update-script,
 }:
 
-stdenv.mkDerivation (
+python3Packages.buildPythonApplication (
   finalAttrs:
   let
     mimeIts = writeText "mime-info.its" ''
@@ -47,6 +46,7 @@ stdenv.mkDerivation (
   {
     pname = "savedesktop";
     version = "4.2";
+    pyproject = false;
 
     src = fetchFromGitHub {
       owner = "vikdevelop";
@@ -63,25 +63,22 @@ stdenv.mkDerivation (
       desktop-file-utils
       appstream
       wrapGAppsHook4
-      python3Packages.wrapPython
     ];
 
     buildInputs = [
       glib
       gtk4
       libadwaita
-      python3Packages.pygobject3
     ];
+
+    env.GETTEXTDATADIRS = gettextDatadir;
 
     pythonPath = [ python3Packages.pygobject3 ];
 
-    preBuild = ''
-      export GETTEXTDATADIRS=${gettextDatadir}
-    '';
+    dontWrapGApps = true;
 
-    postFixup = ''
-      wrapProgram $out/bin/savedesktop \
-        --prefix PYTHONPATH : "${python3Packages.pygobject3}/${python3Packages.python.sitePackages}"
+    preFixup = ''
+      makeWrapperArgs+=("''${gappsWrapperArgs[@]}")
     '';
 
     passthru.updateScript = nix-update-script { };
