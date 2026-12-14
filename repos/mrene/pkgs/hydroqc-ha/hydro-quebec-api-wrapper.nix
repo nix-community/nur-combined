@@ -13,14 +13,14 @@
 
 buildPythonPackage rec {
   pname = "hydro-quebec-api-wrapper";
-  version = "4.3.1";
+  version = "4.5.1";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "hydroqc";
     repo = "hydroqc";
     tag = "v${version}";
-    hash = "sha256-oiF6oE6voT1J0SpOWZxnZltABAYWnkB/h0wfk9St3/Y=";
+    hash = "sha256-/t9BWvyrrv+P4hjB154C73dUov5lT2biJcXsLr/tUwk=";
   };
 
   # Version comes from setuptools_scm, which cannot see git metadata in the archive.

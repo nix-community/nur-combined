@@ -11,13 +11,13 @@ in
 buildHomeAssistantComponent rec {
   owner = "hydroqc";
   domain = "hydroqc";
-  version = "0.9.0";
+  version = "0.9.3";
 
   src = fetchFromGitHub {
     owner = "hydroqc";
     repo = "hydroqc-ha";
     tag = "v${version}";
-    hash = "sha256-kRLMLd17+gwbbpRyj8mJV7YwYYoOgidcoEVIATbOXQk=";
+    hash = "sha256-Cf6fZVPKyl9+pUI6cLtlHkG92QtV8OgEcRJlbYQi0Nw=";
   };
 
   dependencies = [ hydro-quebec-api-wrapper ];

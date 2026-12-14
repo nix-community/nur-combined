@@ -37,7 +37,9 @@ if [ $# -eq 0 ]; then
   fi
 fi
 
-plan=$(nix-instantiate --eval --strict --json ./update-plan.nix --argstr attrs "$*")
+# --eval defaults to read-only mode, where derivations evaluated for
+# import-from-derivation are never written to the store and cannot be built.
+plan=$(nix-instantiate --eval --read-write-mode --strict --json ./update-plan.nix --argstr attrs "$*")
 
 updated=()
 unchanged=()
