@@ -1,0 +1,38 @@
+--- a/packaging/gui/inhale_builder.py
++++ b/packaging/gui/inhale_builder.py
+@@ -129,7 +129,7 @@
+             except tk.TclError:
+                 pass
+         self.cfg = load_config()
+-        self.game = tk.StringVar(value=self.cfg.get("game", ""))
++        self.game = tk.StringVar(value="")
+         self.out = tk.StringVar(value=self.cfg.get("out") or default_out())
+         self.work = tk.StringVar(value=self.cfg.get("work") or default_work())
+         self.jobs = tk.StringVar(value=str(self.cfg.get("jobs", "")))
+@@ -148,7 +148,7 @@
+         self.protocol("WM_DELETE_WINDOW", self.quit_app)
+         self.body = ttk.Frame(self, padding=16)
+         self.body.pack(fill="both", expand=True)
+-        self.show_start()
++        self.show_game()
+ 
+     # ---- the screens ----
+     def clear(self):
+@@ -197,7 +197,7 @@
+         ttk.Button(row, text="Folder...", command=lambda: self.pick_dir(self.game, then=self.run_check)).pack(side="left")
+         self.check_label = ttk.Label(self.body, textvariable=self.check_text, wraplength=600, justify="left")
+         self.check_label.pack(anchor="w", pady=12)
+-        _, self.next_btn = self.buttons(("Back", self.show_start, "left"), ("Next", self.show_where, "right"))
++        _, self.next_btn = self.buttons(("Quit", self.quit_app, "left"), ("Next", self.show_where, "right"))
+         self.next_btn.state(["!disabled"] if self.check_ok else ["disabled"])
+         if self.game.get() and not self.check_ok:
+             self.run_check()
+@@ -243,7 +243,7 @@
+         for text, cmd in (("Play", lambda: self.play(folder)), ("Open folder", lambda: self.open_folder(folder)),
+                           ("Create shortcut", lambda: self.shortcut(folder)), ("Copy log", self.copy_log)):
+             ttk.Button(self.body, text=text, command=cmd).pack(fill="x", pady=3)
+-        self.buttons(("Quit", self.quit_app, "right"), ("Start over", self.show_start, "left"))
++        self.buttons(("Quit", self.quit_app, "right"), ("Start over", self.show_game, "left"))
+ 
+     # ---- choices ----
+     def pick_nup(self):

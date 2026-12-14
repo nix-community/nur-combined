@@ -1,0 +1,15 @@
+--- a/host/posix/win32_posix.c
++++ b/host/posix/win32_posix.c
+@@ -861,7 +861,11 @@
+     char path[PATH_MAX] = "";
+     Dl_info di;
+     if (!m) {
+-        exe_path(path, sizeof path);
++        const char *game_dir = getenv("INHALE_GAME_DIR");
++        if (game_dir && *game_dir)
++            snprintf(path, sizeof path, "%s/inhale", game_dir);
++        else
++            exe_path(path, sizeof path);
+     } else if (dladdr(m, &di) && di.dli_fname) {
+         Dl_info exe;
+         if (dladdr((void *)&exe_path, &exe) && exe.dli_fbase == di.dli_fbase && strcmp(exe.dli_fname, di.dli_fname) &&

@@ -3,7 +3,7 @@
   stdenvNoCC,
   fetchFromGitHub,
   python3,
-  makeWrapper,
+  makeBinaryWrapper,
   clang,
   lld,
   pkg-config,
@@ -67,18 +67,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     hash = "sha256-7Z83j201wr7rjFYmvhiJrSKjwWXlJf7qclKY08mZTAU=";
   };
 
-  nativeBuildInputs = [ makeWrapper ];
+  patches = [ ./0001-gui-start-at-game-screen.patch ];
+
+  nativeBuildInputs = [ makeBinaryWrapper ];
+  strictDeps = true;
   dontConfigure = true;
   dontBuild = true;
-
-  postPatch = ''
-    substituteInPlace packaging/gui/inhale_builder.py \
-      --replace-fail 'self.cfg.get("game", "")' '""' \
-      --replace-fail '        self.show_start()' '        self.show_game()' \
-      --replace-fail '("Start over", self.show_start, "left")' '("Start over", self.show_game, "left")' \
-      --replace-fail '("Back", self.show_start, "left"), ("Next", self.show_where, "right")' \
-                     '("Quit", self.quit_app, "left"), ("Next", self.show_where, "right")'
-  '';
 
   installPhase = ''
     runHook preInstall
@@ -89,11 +83,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     printf 'v%s\n' "${finalAttrs.version}" > "$sourceDir/VERSION"
     cp packaging/icons/inhale.png "$sourceDir/packaging/gui/inhale.png"
 
-    makeWrapper ${python}/bin/python3 "$out/bin/inhale-python" \
+    makeBinaryWrapper ${python}/bin/python3 "$out/bin/inhale-python" \
       --add-flags "-I" \
       ${buildWrapperArgs}
 
-    makeWrapper ${python}/bin/python3 "$out/bin/inhale-launcher" \
+    makeBinaryWrapper ${python}/bin/python3 "$out/bin/inhale-launcher" \
       --add-flags "-I $sourceDir/packaging/gui/inhale_builder.py" \
       --suffix PATH : "${lib.makeBinPath [ xdg-utils ]}" \
       ${buildWrapperArgs}

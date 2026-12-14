@@ -1,21 +1,22 @@
 {
   lib,
   stdenvNoCC,
-  makeWrapper,
+  makeBinaryWrapper,
   coreutils,
   inhale-launcher,
   kiblandnup,
   gameDump ? "${kiblandnup}/KirbySwitch2.nup",
 }:
 
-stdenvNoCC.mkDerivation {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "inhale";
-  inherit (inhale-launcher) version;
-  src = inhale-launcher.src;
+  inherit (inhale-launcher) version src;
+
+  patches = [ ./0001-game-dir-env.patch ];
 
   nativeBuildInputs = [
     inhale-launcher
-    makeWrapper
+    makeBinaryWrapper
   ];
 
   strictDeps = true;
@@ -25,22 +26,14 @@ stdenvNoCC.mkDerivation {
   dontStrip = true;
 
   postPatch = ''
-    printf 'v%s\n' "${inhale-launcher.version}" > VERSION
-    substituteInPlace host/posix/win32_posix.c \
-      --replace-fail '    if (!m) {
-            exe_path(path, sizeof path);' '    if (!m) {
-            const char *game_dir = getenv("INHALE_GAME_DIR");
-            if (game_dir && *game_dir)
-                snprintf(path, sizeof path, "%s/inhale", game_dir);
-            else
-                exe_path(path, sizeof path);'
+    printf 'v%s\n' "${finalAttrs.version}" > VERSION
   '';
 
   buildPhase = ''
     runHook preBuild
     export RX_MARCH=x86-64-v2
     export XDG_CACHE_HOME="$TMPDIR/cache"
-    inhale-python nx2/make_game.py --nup ${lib.escapeShellArg (toString gameDump)} \
+    inhale-python nx2/make_game.py --nup ${lib.escapeShellArg gameDump} \
       --out "$TMPDIR/game" --work "$TMPDIR/work" \
       --jobs "$NIX_BUILD_CORES" --no-prepare-shaders
     runHook postBuild
@@ -50,7 +43,7 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
     mkdir -p "$out/bin" "$out/share"
     mv "$TMPDIR/game" "$out/share/inhale"
-    install -m 755 ${./launch.sh} "$out/bin/inhale"
+    install -Dm755 ${./launch.sh} "$out/bin/inhale"
     substituteInPlace "$out/bin/inhale" --replace-fail '@game@' "$out/share/inhale"
     wrapProgram "$out/bin/inhale" \
       --prefix PATH : "${lib.makeBinPath [ coreutils ]}" \
@@ -64,4 +57,4 @@ stdenvNoCC.mkDerivation {
     description = "Native recompilation of Kirby and the Forgotten Land (Switch 2)";
     mainProgram = "inhale";
   };
-}
+})
