@@ -115,7 +115,6 @@ stdenv.mkDerivation {
     patch --directory=ps3recomp --strip=1 < ${./walker-phase-stats.patch}
     patch --directory=ps3recomp --strip=1 < ${./walker-2d-inline-run.patch}
     patch --directory=ps3recomp --strip=1 < ${./draw-engine-texture-skip.patch}
-    patch --directory=ps3recomp --strip=1 < ${./draw-engine-worker-pool.patch}
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
       patch --directory=ps3recomp --strip=1 < ${./linux-resizable-window.patch}
     ''}
@@ -247,9 +246,9 @@ stdenv.mkDerivation {
       export VK_DRAW_BATCH=1
       export VK_DRAW_BATCH_MAX="''${VK_DRAW_BATCH_MAX:-2048}"
       export VK_SHADER_ASSIST_MS="''${VK_SHADER_ASSIST_MS:-500}"
-      export VK_IMAGE_POOL_MB="''${VK_IMAGE_POOL_MB:-1024}"
+      export VK_IMAGE_POOL_MB="''${VK_IMAGE_POOL_MB:-512}"
       export PS3RECOMP_VK_NO_READBACK=1
-      export PS3RECOMP_VK_ASYNC_SHADERS=16
+      export PS3RECOMP_VK_ASYNC_SHADERS=1
       # A race makes and frees about 900 images a second. Upstream turns the
       # released-image pool on for Windows only, because one Linux player saw
       # brief glitches. Set VK_IMAGE_POOL=0 to get the old behaviour back.
