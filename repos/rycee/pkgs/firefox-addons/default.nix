@@ -236,12 +236,7 @@ let
         ;
     };
 
-    ubolite = import ./ubol.nix {
-      inherit
-        buildFirefoxXpiAddon
-        lib
-        ;
-    };
+    ubolite = packages.ublock-origin-lite;
 
     improved-intra =
       let

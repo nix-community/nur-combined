@@ -190,6 +190,9 @@
     }
   },
   {
+    "slug": "biliflashdrop"
+  },
+  {
     "slug": "bilisponsorblock"
   },
   {
@@ -1380,6 +1383,9 @@
     "slug": "monochromate"
   },
   {
+    "slug": "mouse-pinch-to-zoom"
+  },
+  {
     "slug": "move-unloaded-tabs-for-tst"
   },
   {
@@ -2345,6 +2351,9 @@
   },
   {
     "slug": "ublock-origin"
+  },
+  {
+    "slug": "ublock-origin-lite"
   },
   {
     "slug": "ubo-scope"

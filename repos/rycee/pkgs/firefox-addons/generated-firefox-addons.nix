@@ -1329,6 +1329,25 @@
         platforms = platforms.all;
       };
     };
+    "biliflashdrop" = buildMozillaXpiAddon {
+      pname = "biliflashdrop";
+      version = "0.25.1";
+      addonId = "biliflashdrop@nkbe.top";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5385155/biliflashdrop-0.25.1.xpi";
+      sha256 = "a99b737bcc9b71f697e988eb7b480124c67a72b80d6ab3a77a3442cef8f7bed7";
+      meta = with lib;
+      {
+        description = "Skip sponsors, intros, outros, and reminders on Bilibili videos automatically, or jump straight to highlights.";
+        license = licenses.gpl3;
+        mozPermissions = [
+          "storage"
+          "alarms"
+          "scripting"
+          "https://*.bilibili.com/*"
+        ];
+        platforms = platforms.all;
+      };
+    };
     "binnen-i-be-gone" = buildMozillaXpiAddon {
       pname = "binnen-i-be-gone";
       version = "3.1.1";
@@ -2578,10 +2597,10 @@
     };
     "control-panel-for-youtube" = buildMozillaXpiAddon {
       pname = "control-panel-for-youtube";
-      version = "1.38.1";
+      version = "1.39.0";
       addonId = "control-panel-for-youtube@jbscript.dev";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5210415/control_panel_for_youtube-1.38.1.xpi";
-      sha256 = "6a757ab4c6773c7e602b0edcff38c12a8c215ddd4301cf25c954209b9c4dca7b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5399897/control_panel_for_youtube-1.39.0.xpi";
+      sha256 = "9d9530988d3f8c068c0fc18b9ad96c29971fe6d27c3ad7655789328f6cdf5da8";
       meta = with lib;
       {
         homepage = "https://soitis.dev/control-panel-for-youtube";
@@ -9091,6 +9110,20 @@
           "commands"
           "<all_urls>"
         ];
+        platforms = platforms.all;
+      };
+    };
+    "mouse-pinch-to-zoom" = buildMozillaXpiAddon {
+      pname = "mouse-pinch-to-zoom";
+      version = "2.4.1";
+      addonId = "mouse-pinch-to-zoom@niziolek.dev";
+      url = "https://addons.mozilla.org/firefox/downloads/file/4123119/mouse_pinch_to_zoom-2.4.1.xpi";
+      sha256 = "628e930159cd16e41c91cd51422c629f6aba02689f14f12275c5f72499843f53";
+      meta = with lib;
+      {
+        description = "Zoom in on a specific part of the website, like you would with a touchpad gesture!";
+        license = licenses.mpl20;
+        mozPermissions = [ "storage" "notifications" "<all_urls>" ];
         platforms = platforms.all;
       };
     };
@@ -15724,6 +15757,28 @@
           "https://github.com/uBlockOrigin/*"
           "https://ublockorigin.github.io/*"
           "https://*.reddit.com/r/uBlockOrigin/*"
+        ];
+        platforms = platforms.all;
+      };
+    };
+    "ublock-origin-lite" = buildMozillaXpiAddon {
+      pname = "ublock-origin-lite";
+      version = "2026.1210.1510";
+      addonId = "uBOLiteRedux@raymondhill.net";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5381910/ublock_origin_lite-2026.1210.1510.xpi";
+      sha256 = "e57b8d6e6d939ab7dc4645a17721e23172c24e248dc0e4681767f4bff10c98db";
+      meta = with lib;
+      {
+        homepage = "https://github.com/uBlockOrigin/uBOL-home";
+        description = "An efficient content blocker. Blocks ads, trackers, miners, and more immediately upon installation.";
+        license = licenses.gpl3;
+        mozPermissions = [
+          "activeTab"
+          "alarms"
+          "declarativeNetRequest"
+          "scripting"
+          "storage"
+          "unlimitedStorage"
         ];
         platforms = platforms.all;
       };
