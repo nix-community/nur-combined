@@ -8,7 +8,7 @@
 
 { pkgs ? import <nixpkgs> { } }:
 
-{
+rec {
   # The `lib`, `modules`, and `overlays` names are special
   lib = import ./lib { inherit pkgs; }; # functions
   modules = import ./modules; # NixOS modules
@@ -19,6 +19,9 @@
 
   python3Packages = pkgs.lib.recurseIntoAttrs
     (pkgs.python3Packages.callPackage ./pkgs/python-pkgs { });
+
+  # Expose the sslyze CLI as a regular application as well.
+  sslyze = pkgs.python3Packages.toPythonApplication python3Packages.sslyze;
 
   self-service-password = pkgs.callPackage ./pkgs/self-service-password { };
 
