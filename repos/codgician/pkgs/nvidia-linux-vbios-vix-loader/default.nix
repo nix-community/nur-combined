@@ -12,14 +12,14 @@
 
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "nvidia-linux-vbios-vix-loader";
-  version = "0-unstable-2026-11-29";
+  version = "0-unstable-2026-12-13";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "Panchovix";
     repo = "nvidia-linux-vbios-vix-loader";
-    rev = "a73723602679dab27e9d9e6581ef51e549617664";
-    hash = "sha256-93k8Hjr7cYZWCMBn/jWGH6fGzre869GJ1fi5hz3IF+I=";
+    rev = "49fc9c7b3171ddc23e1eacdec9bc4f40bb9b3de4";
+    hash = "sha256-eI57HRXT4RISM0OlTQBqg+1qmY8aTEQvujuUj/0tXxM=";
   };
 
   build-system = [ python3Packages.setuptools ];
