@@ -299,7 +299,7 @@ lib.overrideDerivation
         tdlibRev = tdjsonManifest.upstream_sha;
         tdlibHash = "sha256-QLEKTD7JKczOOmFh93b31Wof929lWqFG+kvPGxZMt74=";
         patchesRev = tdjsonManifest.mithka_tdjson_sha;
-        patchesHash = "sha256-VFKXGDJhFsvhr8G8U3H3Jr+ubQfwpgLnqC8SgQl7nYk=";
+        patchesHash = "sha256-sotyoplS0mt9sYptxXGH5J/NvdF3L5gAxr9RYSN6zg4=";
       };
     in
     {

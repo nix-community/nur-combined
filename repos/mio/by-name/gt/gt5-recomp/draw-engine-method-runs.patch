@@ -1,3 +1,5 @@
+# Let the draw engine take FIFO method runs instead of decoding every word.
+# This reduces walker overhead for 3D draws.
 --- a/libs/video/cellGcmSys.c
 +++ b/libs/video/cellGcmSys.c
 @@ -2844,15 +2844,29 @@

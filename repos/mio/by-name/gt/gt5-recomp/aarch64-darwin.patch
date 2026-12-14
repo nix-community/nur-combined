@@ -1,3 +1,5 @@
+# Allow arm64/aarch64 hosts in the GT5 Linux CMake build.
+# Without this, the build only accepts x86-64 hosts.
 --- a/GT5/linux/CMakeLists.txt
 +++ b/GT5/linux/CMakeLists.txt
 @@ -22,8 +22,8 @@

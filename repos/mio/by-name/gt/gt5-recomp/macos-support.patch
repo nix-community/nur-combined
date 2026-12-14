@@ -1,3 +1,4 @@
+# Support the macOS build: project name, platform checks, and Metal settings.
 --- a/GT5/linux/CMakeLists.txt
 +++ b/GT5/linux/CMakeLists.txt
 @@ -16 +16 @@ cmake_minimum_required(VERSION 3.20)

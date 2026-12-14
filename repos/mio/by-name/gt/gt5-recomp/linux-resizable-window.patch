@@ -1,3 +1,4 @@
+# Make the Linux Vulkan window resizable.
 --- a/libs/video/rsx_vulkan_backend.c
 +++ b/libs/video/rsx_vulkan_backend.c
 @@ -2256,6 +2256,9 @@

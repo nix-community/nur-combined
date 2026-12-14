@@ -1,3 +1,4 @@
+# Add phase timing for the draw engine, 2D transfers, and walk.
 --- a/libs/video/cellGcmSys.c
 +++ b/libs/video/cellGcmSys.c
 @@ -2767,6 +2767,22 @@

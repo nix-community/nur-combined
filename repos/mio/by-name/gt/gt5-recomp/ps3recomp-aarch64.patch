@@ -1,3 +1,4 @@
+# Add arm64/aarch64 support to the ps3recomp runtime.
 --- a/runtime/spu/spu_jcap.c
 +++ b/runtime/spu/spu_jcap.c
 @@ -12,13 +12,20 @@

@@ -1,3 +1,5 @@
+# Run subchannels 4/5 inline writes as one FIFO pass.
+# Cache the destination base address for the whole transfer.
 --- a/libs/video/cellGcmSys.c	2026-12-14 19:04:28.040823153 +1100
 +++ b/libs/video/cellGcmSys.c	2026-12-14 19:04:28.025823203 +1100
 @@ -1781,7 +1781,24 @@
