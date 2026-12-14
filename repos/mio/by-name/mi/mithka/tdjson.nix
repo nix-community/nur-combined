@@ -56,7 +56,9 @@ let
   symbolPrefix = lib.optionalString isDarwin "_";
 
   # The target writes one library; its name differs per platform.
-  libraryGlob = if isDarwin then "libtdjson*.dylib" else "libtdjson.so";
+  # TDLib versions the Linux shared object (libtdjson.so.<version>), so
+  # match any versioned variant and install it under the unversioned name.
+  libraryGlob = if isDarwin then "libtdjson*.dylib" else "libtdjson.so*";
 in
 assert lib.assertMsg (availablePatches == expectedPatches) (
   "tdjson: the pinned Mithka patch series changed (found: "
