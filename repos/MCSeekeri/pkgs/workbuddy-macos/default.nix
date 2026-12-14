@@ -53,7 +53,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   src = fetchurl {
     url = "https://github.com/acgq/workbuddy-linux/releases/download/port-v${finalAttrs.version}-r3/workbuddy_${finalAttrs.version}-3_amd64.tar.gz";
-    hash = "sha256-4WljejVKOfnXAeV4DKc+S/cbbAnQsyMMpTNS9kJNPMk=";
+    hash = "sha256-Npe77HMxivKzmqbihpsZvQvACMbPyviGVZqXoFc6EXc=";
   };
 
   nativeBuildInputs = [

@@ -17,6 +17,8 @@
   libx11,
   libxkbcommon,
   libdecor,
+  sdl3,
+  sdl3-ttf,
   nix-update-script,
 }:
 
@@ -67,6 +69,8 @@ let
     libx11
     libxkbcommon
     libdecor
+    sdl3
+    sdl3-ttf
   ];
 in
 stdenv.mkDerivation (_finalAttrs: {
@@ -91,6 +95,8 @@ stdenv.mkDerivation (_finalAttrs: {
     libx11
     libxkbcommon
     libdecor
+    sdl3
+    sdl3-ttf
     stdenv.cc.cc
   ];
 
@@ -113,7 +119,8 @@ stdenv.mkDerivation (_finalAttrs: {
         rm -f $out/System/libmpg123.so* \
           $out/System/libopenal.so* \
           $out/System/libxmp.so* \
-          $out/System/libsndfile.so*
+          $out/System/libsndfile.so* \
+          $out/System/libSDL3*
 
         rm -f "$out/bin/unreal-gold"
         cat > "$out/bin/unreal-gold" << WRAPPER
