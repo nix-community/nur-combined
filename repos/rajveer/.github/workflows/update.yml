@@ -2,15 +2,34 @@ name: Update NixBox release
 on:
   schedule:
     - cron: '23 */6 * * *'
+    - cron: '43 */6 * * *'
+  pull_request:
+    paths:
+      - '.github/workflows/update.yml'
+      - 'scripts/update-nixbox.py'
+      - 'pkgs/nixbox/**'
+      - 'default.nix'
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel to update
+        type: choice
+        options: [stable, nightly]
+        default: stable
 permissions:
   contents: write
 concurrency:
-  group: nixbox-release-update
+  group: nixbox-release-update-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ${{ fromJSON(github.event_name == 'pull_request' && '["stable","nightly"]' || ((inputs.channel == 'nightly' || github.event.schedule == '43 */6 * * *') && '["nightly"]' || '["stable"]')) }}
+    env:
+      CHANNEL: ${{ matrix.channel }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,11 +43,11 @@ jobs:
       - name: Find the newest successfully published release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/update-nixbox.py
+        run: python scripts/update-nixbox.py --channel "$CHANNEL"
       - name: Check for an update
         id: changes
         run: |
-          if git diff --quiet -- pkgs/nixbox; then
+          if test -z "$(git status --porcelain --untracked-files=all -- pkgs/nixbox)"; then
             echo 'changed=false' >> "$GITHUB_OUTPUT"
           else
             echo 'changed=true' >> "$GITHUB_OUTPUT"
@@ -38,18 +57,25 @@ jobs:
         run: bash scripts/check-evaluation.sh
       - name: Build and test the new release
         if: steps.changes.outputs.changed == 'true'
-        run: nix-build default.nix -A nixbox -A nixbox-tui -A nixbox-cli --no-out-link
-      - name: Commit the validated release
-        if: steps.changes.outputs.changed == 'true'
         run: |
-          version="$(python -c 'import json; print(json.load(open("pkgs/nixbox/source.json"))["version"])')"
+          if test "$CHANNEL" = nightly; then
+            nix-build default.nix -A nixbox-nightly -A nixbox-tui-nightly -A nixbox-cli-nightly --no-out-link
+          else
+            nix-build default.nix -A nixbox -A nixbox-tui -A nixbox-cli --no-out-link
+          fi
+      - name: Commit the validated release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true'
+        run: |
+          pin_dir=pkgs/nixbox
+          if test "$CHANNEL" = nightly; then pin_dir="$pin_dir/nightly"; fi
+          version="$(python -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$pin_dir/source.json")"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add pkgs/nixbox/source.json pkgs/nixbox/Cargo.lock
+          git add "$pin_dir/source.json" "$pin_dir/Cargo.lock"
           git commit -m "nixbox: update to $version"
           git push origin HEAD:main
       # Commits made with GITHUB_TOKEN do not start another push workflow.
       # The new packages were built above; notify NUR here directly.
       - name: Notify NUR
-        if: steps.changes.outputs.changed == 'true'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true'
         run: curl --fail --show-error --retry 3 -X POST 'https://nur-update.nix-community.org/update?repo=rajveer'
