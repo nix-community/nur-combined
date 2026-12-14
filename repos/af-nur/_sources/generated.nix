@@ -180,22 +180,22 @@
   };
   qq-wayland-fix = {
     pname = "qq-wayland-fix";
-    version = "158ba1aa9e2aba2ee7b3de99ec2e472d46d6622d";
+    version = "6a502c24621e23ed4c70f1f29939d83351f92cf1";
     src = fetchFromGitHub {
       owner = "SHORiN-KiWATA";
       repo = "linuxqq-wayland-fix";
-      rev = "158ba1aa9e2aba2ee7b3de99ec2e472d46d6622d";
+      rev = "6a502c24621e23ed4c70f1f29939d83351f92cf1";
       fetchSubmodules = false;
-      sha256 = "sha256-ETQ4/4JP2LAyRpgL42kRsEzYDPzDnNKlLOUI6EvY0Eg=";
+      sha256 = "sha256-pk6QQH9UsfsN0U+u24r0PIxZrZw/Mg3BVrZdwQWT+zQ=";
     };
     date = "2026-12-13";
   };
   qq-wayland-fix-bin-x86_64 = {
     pname = "qq-wayland-fix-bin-x86_64";
-    version = "0.2.34";
+    version = "0.2.35";
     src = fetchurl {
-      url = "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.34/linuxqq-wayland-fix_0.2.34-1.debian12_amd64.deb";
-      sha256 = "sha256-qnBSNiwwyPY9L+/7OYP0OpqOQnx5zqi9g6XXL7IvrQc=";
+      url = "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.35/linuxqq-wayland-fix_0.2.35-1.debian12_amd64.deb";
+      sha256 = "sha256-9tEsU6GTNNadKyM0nsY6ERFwnlqS01WefBVpHf4x/50=";
     };
   };
   qq-x86_64 = {
