@@ -18,6 +18,25 @@ stdenv.mkDerivation {
   postPatch = ''
     substituteInPlace gpu/shadps4/video_core/renderer_vulkan/vk_swapchain.cpp \
       --replace-fail 'hdr_format = {};' 'hdr_format = vk::SurfaceFormatKHR{};'
+    # magic_enum 0.10 (nixpkgs) turns its range check into a hard error: PM4ItOpcode
+    # goes up to 0x9d, past the default -128..127 window that magic_enum scans for
+    # enum_name. Declare the range like upstream already does for the shader opcodes.
+    # Upstream bounds the IR opcode range with GroupAny, but Memtime was added
+    # after it, so the last enumerator now sits outside that range.
+    substituteInPlace gpu/shadps4/shader_recompiler/ir/opcodes.h \
+      --replace-fail 'static constexpr int max = static_cast<int>(Shader::IR::Opcode::GroupAny);' \
+        'static constexpr int max = static_cast<int>(Shader::IR::Opcode::Memtime);'
+    substituteInPlace gpu/shadps4/video_core/amdgpu/pm4_opcodes.h \
+      --replace-fail '#include "common/types.h"' '#include <magic_enum/magic_enum.hpp>
+
+#include "common/types.h"' \
+      --replace-fail '} // namespace AmdGpu' '} // namespace AmdGpu
+
+template <>
+struct magic_enum::customize::enum_range<AmdGpu::PM4ItOpcode> {
+    static constexpr int min = 0;
+    static constexpr int max = 0xFF;
+};'
     substituteInPlace gpu/CMakeLists.txt \
       --replace-fail '${"$"}{CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/' "$out/fonts/" \
       --replace-fail '${"$"}{CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui/misc/fonts/' "$out/fonts/"
