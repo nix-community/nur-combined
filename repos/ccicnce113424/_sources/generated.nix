@@ -359,10 +359,10 @@
   };
   waywallen-display-bin = {
     pname = "waywallen-display-bin";
-    version = "0.4.9";
+    version = "0.4.10";
     src = fetchurl {
-      url = "https://github.com/waywallen/waywallen-display/releases/download/v0.4.9/waywallen-kde-0.4.9-x86_64.zip";
-      sha256 = "sha256-Epy6SMrod03zB8Uh2lhi4UMPTDxxDgoACRIsu8/OYEk=";
+      url = "https://github.com/waywallen/waywallen-display/releases/download/v0.4.10/waywallen-kde-0.4.10-x86_64.zip";
+      sha256 = "sha256-3pUQ+z1mnIXKOR39VU8M+tPqU/X/MtN0hb64JyE50N8=";
     };
   };
 }
