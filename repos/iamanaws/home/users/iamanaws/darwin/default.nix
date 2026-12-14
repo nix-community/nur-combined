@@ -4,9 +4,4 @@
     ../.
     ../config/shell/zsh.nix
   ];
-
-  home = {
-    username = "iamanaws";
-    homeDirectory = "/Users/iamanaws";
-  };
 }

@@ -15,7 +15,6 @@ let
     hostConfig
     ;
   darwinModules = hostUtils.mkModuleTree (inputs.self + /os/darwin);
-  nixosModules = hostUtils.mkNixosModules (inputs.self + /os/nixos);
   homeUsersRoot = inputs.self + "/home/users";
 
   hmModuleFor =
@@ -110,7 +109,7 @@ inputs.nix-darwin.lib.darwinSystem {
     darwinRoot = inputs.self + /os/darwin;
     homeRoot = inputs.self + /home;
     inherit hostConfig;
-    inherit nixosModules;
+    inherit (hostUtils) nixosModules;
   }
   // specialArgs;
 }

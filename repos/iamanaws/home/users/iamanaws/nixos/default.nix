@@ -10,10 +10,5 @@
     ../config/shell/bash.nix
   ];
 
-  home = {
-    username = "iamanaws";
-    homeDirectory = "/home/iamanaws";
-  };
-
   home.packages = with pkgs; [ ];
 }

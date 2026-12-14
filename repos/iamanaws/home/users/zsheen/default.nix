@@ -1,11 +1,6 @@
 {
   imports = [ ../../shared/services/flatpak.nix ];
 
-  home = {
-    username = "zsheen";
-    homeDirectory = "/home/zsheen";
-  };
-
   programs.home-manager.enable = true;
 
   services.flatpak.packages = [

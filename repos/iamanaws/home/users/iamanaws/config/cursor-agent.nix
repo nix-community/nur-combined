@@ -32,29 +32,37 @@ let
     };
   };
 
-  jq = lib.getExe pkgs.jq;
+  staticSettings = (pkgs.formats.json { }).generate "cursor-agent-settings.json" settings;
+  merge = lib.hm.generators.mkImpureConfigMerger {
+    inherit pkgs staticSettings;
+    path = file;
+    format = "json";
+    empty = builtins.toJSON defaults;
+    jqOperation = "$dynamic * $static";
+    mode = "0600";
+    applyModeToExisting = true;
+  };
 in
 lib.optionalAttrs hostConfig.isGraphical {
   home.packages = [ inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.cursor-agent ];
 
-  # The agent keeps its login and state in this file, so merge into it
+  # Cursor also writes login state here. Leave invalid or already-current files alone.
   home.activation.cursorAgentConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    file=${lib.escapeShellArg file}
-    settings=${lib.escapeShellArg (builtins.toJSON settings)}
-
-    if [ ! -f "$file" ]; then
-      current=${lib.escapeShellArg (builtins.toJSON defaults)}
-    elif ! current=$(${jq} . "$file"); then
-      warnEcho "Skipping $file, it is not valid JSON"
-      current=
-    fi
-
-    if [ -n "$current" ]; then
-      merged=$(${jq} --argjson settings "$settings" '. * $settings' <<< "$current")
-      if [ ! -f "$file" ] || [ "$merged" != "$current" ]; then
-        run mkdir -p "$(dirname "$file")"
-        run tee "$file" <<< "$merged" > /dev/null
+    (
+      file=${lib.escapeShellArg file}
+      if [[ -e "$file" ]]; then
+        if [[ ! -f "$file" ]] || ! changed=$(${lib.getExe pkgs.jaq} -s --slurpfile settings ${staticSettings} '
+          if length != 1 or (.[0] | type != "object") then error("expected one object")
+          else .[0] != (.[0] * $settings[0]) end
+        ' "$file" 2>/dev/null); then
+          warnEcho "Skipping $file, expected a single JSON object"
+          exit 0
+        fi
+        if [[ "$changed" == false && "$(${lib.getExe' pkgs.coreutils "stat"} -Lc %a "$file")" == 600 ]]; then
+          exit 0
+        fi
       fi
-    fi
+      ${merge}
+    )
   '';
 }

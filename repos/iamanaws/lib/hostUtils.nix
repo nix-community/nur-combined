@@ -205,6 +205,7 @@ let
 in
 {
   modules = mkModuleTree ../os/modules;
+  nixosModules = mkNixosModules ../os/nixos;
   inherit
     dirNames
     discoverHostRegistry

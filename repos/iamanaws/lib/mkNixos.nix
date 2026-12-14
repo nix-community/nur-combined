@@ -20,7 +20,6 @@ let
     hostConfig
     ;
   homeUsersRoot = inputs.self + "/home/users";
-  nixosModules = hostUtils.mkNixosModules (inputs.self + /os/nixos);
 
   hasHardware = builtins.pathExists (path + "/hardware.nix");
   hasDisko = builtins.pathExists (path + "/disko.nix");
@@ -98,8 +97,7 @@ inputs.nixpkgs.lib.nixosSystem {
     homeRoot = inputs.self + /home;
     inherit homeUsersRoot;
     inherit hostConfig;
-    inherit nixosModules;
-    inherit (hostUtils) modules;
+    inherit (hostUtils) modules nixosModules;
   }
   // specialArgs;
 }

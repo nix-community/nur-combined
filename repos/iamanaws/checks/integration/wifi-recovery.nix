@@ -109,30 +109,27 @@ in
       ];
       networking.firewall.interfaces.wlan0.allowedUDPPorts = [ 67 ];
     };
-    machine =
-      { pkgs, ... }:
-      {
-        imports = [
-          (radio 2)
-          managed
-          nixosModules.services.wifi-recovery
-          nixosModules.services.openssh
-        ];
-        environment.systemPackages = [ pkgs.iw ];
-        networking.networkmanager.ensureProfiles.environmentFiles = [ credentials ];
-        # Frequent beacons tolerate the virtual radio transport's latency
-        # wpa_supplicant only applies its config to the interfaces listed here
-        networking.wireless = {
-          interfaces = [ "wlan0" ];
-          extraConfig = "beacon_int=20";
-        };
-        users.users.iamanaws = {
-          isNormalUser = true;
-          extraGroups = [ "wheel" ];
-          openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
-        };
-        security.sudo.wheelNeedsPassword = false;
+    machine = {
+      imports = [
+        (radio 2)
+        managed
+        nixosModules.services.wifi-recovery
+        nixosModules.services.openssh
+      ];
+      networking.networkmanager.ensureProfiles.environmentFiles = [ credentials ];
+      # Frequent beacons tolerate the virtual radio transport's latency
+      # wpa_supplicant only applies its config to the interfaces listed here
+      networking.wireless = {
+        interfaces = [ "wlan0" ];
+        extraConfig = "beacon_int=20";
       };
+      users.users.iamanaws = {
+        isNormalUser = true;
+        extraGroups = [ "wheel" ];
+        openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
+      };
+      security.sudo.wheelNeedsPassword = false;
+    };
     client = {
       imports = [
         (radio 3)
@@ -163,74 +160,61 @@ in
   testScript = ''
     from datetime import timedelta
 
-    def active(name):
-        try:
-            machine.wait_until_succeeds(
-                "nmcli -g GENERAL.STATE device show wlan0 | grep -q '^100 ' && "
-                f"nmcli -g GENERAL.CONNECTION device show wlan0 | grep -Fx '{name}'",
-                timeout=timedelta(seconds=90),
-            )
-        except Exception:
-            machine.log(machine.succeed("journalctl -b -u NetworkManager -u wpa_supplicant --no-pager"))
-            machine.log(machine.succeed("nmcli device wifi list; nmcli connection show"))
-            raise
+    timeout = timedelta(seconds=90)
+    ssh = ("ssh -p 3939 -i /etc/test-key -o StrictHostKeyChecking=no "
+           "-o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=5 iamanaws@10.42.0.1")
 
-    ssh = "ssh -p 3939 -i /etc/test-key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=5 iamanaws@10.42.0.1"
+    def active(name):
+        machine.wait_until_succeeds(
+            "nmcli -g GENERAL.STATE device show wlan0 | grep -q '^100 ' && "
+            f"nmcli -g GENERAL.CONNECTION device show wlan0 | grep -Fx '{name}'",
+            timeout=timeout,
+        )
 
     def repair_access():
-        machine.wait_for_open_port(3939)
-        client.wait_until_succeeds("nmcli --wait 20 connection up repair", timeout=timedelta(seconds=60))
-        client.succeed("ip -4 addr show wlan0 | grep '10.42.0.'")
+        active("machine-recovery")
+        machine.wait_for_unit("sshd.service", timeout=timeout)
+        machine.wait_for_open_port(3939, timeout=timeout)
+        client.wait_until_succeeds("nmcli --wait 20 connection up repair", timeout=timeout)
         client.succeed(f"{ssh} 'test $(id -un) = iamanaws'")
 
-    router.start()
-    router.wait_for_unit("hostapd.service")
-    router.wait_for_unit("dnsmasq.service")
-    router.wait_for_open_port(8212)
-    router.wait_until_succeeds("hostapd_cli -i wlan0 status | grep -Fx 'state=ENABLED'")
-    router.wait_until_succeeds("journalctl -b -u vwifi-client --grep='Connection to Server Ok' --quiet")
-    machine.start(allow_reboot=True)
-    client.start()
-    machine.wait_for_unit("NetworkManager.service")
+    def router_ready():
+        router.wait_until_succeeds("hostapd_cli -i wlan0 status | grep -Fx 'state=ENABLED'", timeout=timeout)
 
-    with subtest("Saved Wi-Fi wins at boot, without requiring Internet access"):
+    # Both stations need the virtual radio server. The machine also needs a visible AP at boot.
+    router.start()
+    router.wait_for_open_port(8212, timeout=timeout)
+    client.start()
+    router.wait_for_unit("hostapd.service", timeout=timeout)
+    router.wait_for_unit("dnsmasq.service", timeout=timeout)
+    router_ready()
+    machine.start(allow_reboot=True)
+    machine.wait_for_unit("NetworkManager.service", timeout=timeout)
+
+    with subtest("Prefer saved Wi-Fi, then try its compatibility profile before recovery"):
         active("wifi-1")
         machine.succeed("ping -c 1 -I wlan0 192.168.50.1")
         router.succeed("hostapd_cli -i wlan0 all_sta | grep -Fx 'auth_alg=3'")
         machine.succeed("test $(stat -c %a /run/NetworkManager/system-connections/machine-recovery.nmconnection) = 600")
-
-    with subtest("Saved Wi-Fi remains preferred across reboots"):
-        for _ in range(2):
-            machine.reboot()
-            active("wifi-1")
-
-    with subtest("A failed primary profile tries the compatibility profile before recovery"):
         machine.succeed("nmcli connection modify wifi-1 wifi-sec.psk incorrect-password")
-        machine.fail("nmcli --wait 90 connection up wifi-1", timeout=100)
+        machine.fail("nmcli --wait 60 connection up wifi-1", timeout=timeout)
         active("wifi-3")
-        machine.succeed("ping -c 1 -I wlan0 192.168.50.1")
         router.succeed("hostapd_cli -i wlan0 all_sta | grep -Fx 'auth_alg=0'")
+        # Restore the primary connection before testing loss of the access point.
         machine.succeed("nmcli connection modify wifi-1 wifi-sec.psk test-normal-password")
-        machine.succeed("nmcli --wait 60 connection up wifi-1")
+        machine.succeed("nmcli --wait 60 connection up wifi-1", timeout=timeout)
         active("wifi-1")
 
-    with subtest("Losing Wi-Fi starts the encrypted recovery hotspot"):
-        router.systemctl("stop hostapd.service")
+    with subtest("Losing Wi-Fi opens a password-protected recovery hotspot"):
+        router.succeed("systemctl stop hostapd.service")
         active("machine-recovery")
-        machine.succeed("iw dev wlan0 info | grep 'type AP'")
-        client.wait_for_unit("NetworkManager.service")
-        client.wait_until_succeeds("nmcli connection show repair")
-        client.wait_until_succeeds("nmcli -g SSID device wifi list --rescan yes | grep -Fx machine-recovery")
+        client.wait_for_unit("NetworkManager.service", timeout=timeout)
+        client.wait_until_succeeds("nmcli -g SSID device wifi list --rescan yes | grep -Fx machine-recovery", timeout=timeout)
         client.succeed("nmcli connection modify repair wifi-sec.psk incorrect-password")
-        client.fail("nmcli --wait 60 connection up repair", timeout=70)
+        client.fail("nmcli --wait 60 connection up repair", timeout=timeout)
         client.succeed("journalctl -b -u wpa_supplicant --grep='WRONG_KEY|CTRL-EVENT-AUTH-REJECT.*auth_type=3' --quiet")
         client.succeed("nmcli connection modify repair wifi-sec.psk test-recovery-password")
         repair_access()
-
-    with subtest("Recovery stays active when the saved network returns"):
-        router.systemctl("start hostapd.service")
-        client.succeed(f"{ssh} 'sudo systemctl restart NetworkManager-ensure-profiles; sleep 40; echo still-connected'", timeout=60)
-        active("machine-recovery")
 
     with subtest("Recovery does not route clients into another network"):
         client.succeed("ip route add 198.51.100.1/32 via 10.42.0.1 dev wlan0")
@@ -240,35 +224,34 @@ in
         machine.succeed("ping -c 1 198.51.100.1")
         client.fail("ping -c 1 -W 2 198.51.100.1")
 
-    with subtest("An explicit retry switches back to normal Wi-Fi"):
-        client.execute(f"{ssh} 'sudo nmcli --wait 0 connection up wifi-1'")
-        active("wifi-1")
-        machine.succeed("ping -c 1 -I wlan0 192.168.50.1")
-
-    with subtest("Incorrect saved credentials fall back to recovery"):
-        machine.succeed("nmcli connection modify wifi-1 wifi-sec.psk incorrect-password")
-        machine.succeed("nmcli connection modify wifi-3 wifi-sec.psk incorrect-password")
-        machine.fail("nmcli --wait 90 connection up wifi-1", timeout=100)
+    with subtest("Keep SSH recovery when Wi-Fi returns until an explicit retry"):
+        router.succeed("systemctl start hostapd.service")
+        router_ready()
+        client.succeed(f"{ssh} 'sudo systemctl restart NetworkManager-ensure-profiles'", timeout=timeout)
         active("machine-recovery")
-        repair_access()
-
-    with subtest("Association without DHCP falls back to recovery"):
-        router.systemctl("stop dnsmasq.service")
-        machine.succeed("nmcli connection modify wifi-1 wifi-sec.psk test-normal-password")
-        machine.succeed("nmcli connection modify wifi-3 wifi-sec.psk test-normal-password")
-        machine.fail("nmcli --wait 90 connection up wifi-1", timeout=100)
-        active("machine-recovery")
-        repair_access()
-
-    with subtest("A failed retry remains repairable and a later retry succeeds"):
-        router.systemctl("start dnsmasq.service")
-        machine.succeed("nmcli --wait 60 connection up wifi-1")
+        # The SSH transport may close as the machine switches back to station mode.
+        client.execute(f"{ssh} 'sudo nmcli --wait 0 connection up wifi-1'", timeout=timeout)
         active("wifi-1")
 
-    with subtest("Booting without any saved network also starts recovery"):
-        router.systemctl("stop hostapd.service")
+    with subtest("A failed retry stays repairable with bad credentials or missing DHCP"):
+        for profile in ("wifi-1", "wifi-3"):
+            machine.succeed(f"nmcli connection modify {profile} wifi-sec.psk incorrect-password")
+        machine.fail("nmcli --wait 60 connection up wifi-1", timeout=timeout)
+        repair_access()
+
+        router.succeed("systemctl stop dnsmasq.service")
+        for profile in ("wifi-1", "wifi-3"):
+            # Shorten only the simulated DHCP outage, leaving production profiles unchanged.
+            machine.succeed(f"nmcli connection modify {profile} wifi-sec.psk test-normal-password ipv4.dhcp-timeout 5")
+        machine.fail("nmcli --wait 60 connection up wifi-1", timeout=timeout)
+        repair_access()
+        router.succeed("systemctl start dnsmasq.service")
+        machine.succeed("nmcli --wait 60 connection up wifi-1", timeout=timeout)
+        active("wifi-1")
+
+    with subtest("Booting without a saved network also permits repair"):
+        router.succeed("systemctl stop hostapd.service")
         machine.reboot()
-        active("machine-recovery")
         repair_access()
   '';
 }

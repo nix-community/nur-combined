@@ -46,9 +46,9 @@ in
         global = {
           enable_posix_regex = true;
           width = "(200,350)";
-          height = 300;
+          height = "(0, 300)";
           origin = "top-right";
-          offset = "10x10";
+          offset = "(10, 10)";
           transparency = 10;
           frame_color = "#eceff1";
           font = "CaskaydiaCove NF";
@@ -62,6 +62,7 @@ in
         };
 
         osd = {
+          appname = "^osd$";
           set_stack_tag = "osd";
           timeout = 2;
         };
