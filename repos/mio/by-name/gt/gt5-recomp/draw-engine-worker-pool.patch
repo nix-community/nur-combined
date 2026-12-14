@@ -1,0 +1,22 @@
+# Allow more shader workers and a larger image pool on big machines.
+# This reduces pipeline-build backlog and image-pool eviction churn.
+--- a/libs/video/rsx_vulkan_backend.c
++++ b/libs/video/rsx_vulkan_backend.c
+@@ -527,7 +527,7 @@
+  * here, and one made with the same format, size, levels, usage and view takes it instead of a new
+  * one. VK_IMAGE_POOL_MB caps what is kept (default 256); the oldest goes first. GCM_DRAIN_STAT=1
+  * prints a [vkalloc] line every 5 s. PS3_AB_WHAT=vkpool alternates it (tests). */
+-#define VK_IPOOL_MAX 512
++#define VK_IPOOL_MAX 1024
+ static struct { vk_image im; u64 seq; } s_ipool[VK_IPOOL_MAX];
+ static u32 s_ipool_n;
+ static VkDeviceSize s_ipool_bytes, s_ipool_cap;
+@@ -6178,7 +6178,7 @@
+     const char* e = getenv("PS3RECOMP_VK_ASYNC_SHADERS");
+     int n = e ? atoi(e) : 0;
+     if (n == 1) n = vk_shader_threads_auto();
+-    if (n > 8) n = 8;
++    if (n > 16) n = 16;
+     if (n < 0) n = 0;
+     s_async_sh.threads = n;
+     return n;
