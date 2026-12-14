@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 gpui = { package = "gpui-pre", version = "=0.3.14" }
-gpui-platform = { package = "gpui-pre-platform", version = "=0.3.14" }
+gpui-platform = { package = "gpui-pre-platform", version = "=0.3.14", features = ["wayland", "x11"] }
 gpui-component = "0.11.0"
 serialport = "4"
 rusqlite = "0.31"

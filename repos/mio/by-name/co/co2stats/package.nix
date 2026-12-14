@@ -17,6 +17,18 @@
   makeDesktopItem,
 }:
 
+let
+  # Window system and GPU libraries that gpui loads with dlopen at runtime.
+  linuxRuntimeLibs = [
+    libxcb
+    libxkbcommon
+    wayland
+    vulkan-loader
+    libGL
+    fontconfig
+    freetype
+  ];
+in
 rustPlatform.buildRustPackage {
   pname = "co2stats";
   version = "0.1.0";
@@ -32,32 +44,25 @@ rustPlatform.buildRustPackage {
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux [
     copyDesktopItems
+    makeWrapper
   ];
 
   buildInputs = [
     sqlite
     systemd
   ]
-  ++ lib.optionals stdenv.hostPlatform.isLinux [
-    libxcb
-    libxkbcommon
-    wayland
-    vulkan-loader
-    libGL
-    fontconfig
-    freetype
-  ];
+  ++ lib.optionals stdenv.hostPlatform.isLinux linuxRuntimeLibs;
 
   env = lib.optionalAttrs stdenv.hostPlatform.isLinux {
-    LD_LIBRARY_PATH = lib.makeLibraryPath [
-      wayland
-      vulkan-loader
-      libGL
-      libxkbcommon
-      fontconfig
-      freetype
-    ];
+    LD_LIBRARY_PATH = lib.makeLibraryPath linuxRuntimeLibs;
   };
+
+  # The libraries above are opened at runtime, so they are not in the binary's
+  # RPATH and must be added to the loader path of the wrapper.
+  postFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
+    wrapProgram $out/bin/co2stats \
+      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath linuxRuntimeLibs}
+  '';
 
   desktopItems = lib.optionals stdenv.hostPlatform.isLinux [
     (makeDesktopItem {
