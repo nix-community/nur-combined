@@ -37,7 +37,7 @@
     },
     "emacs-plus": {
         "cargoLock": null,
-        "date": "2026-12-13",
+        "date": "2026-12-14",
         "extract": null,
         "name": "emacs-plus",
         "passthru": null,
@@ -49,12 +49,12 @@
             "name": null,
             "owner": "d12frosted",
             "repo": "homebrew-emacs-plus",
-            "rev": "26eadd36b2bf999600247ca88a2300ad813e3f77",
-            "sha256": "sha256-qoDFHIgUustsk+m+F6BKwNHdI9NhCoZL9Sp4hNdZ+GA=",
+            "rev": "3392e30fb20354333e54fe89d3cb3957c3e6d9ea",
+            "sha256": "sha256-pHglN5XR479J6hJPFMR+ZPORmDcj0gE9XLeXbd74kgY=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "26eadd36b2bf999600247ca88a2300ad813e3f77"
+        "version": "3392e30fb20354333e54fe89d3cb3957c3e6d9ea"
     },
     "hammerspoon": {
         "cargoLock": null,
