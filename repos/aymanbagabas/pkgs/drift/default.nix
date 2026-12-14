@@ -11,22 +11,22 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "17mkla4p7pvmvmawgixh8akjvdqn6h75jafwhj0l3kazzr3gyi30";
-    aarch64-linux = "0775lalcas2b1sz56l2s7akn8xfcilq3kwlnf28qwfbx9k7bmimn";
-    x86_64-darwin = "0zq22lm8w9xh99dn6in5z7w01182vhv8wasyrzph87rc0nknaj3m";
-    aarch64-darwin = "1ghaqcj1sxv8ijzv4mfrlzi54babivs9lbdhlzdsyfjdz9acjl2g";
+    x86_64-linux = "0k0p289ll6sqxydd3r1xgq5a7fxfxwnipcl0rsvkvkffaj83aksc";
+    aarch64-linux = "1h3qm2cmx6sbpbm5csy27x1c2q71bdn8fjig8fv663yhk5swyzgn";
+    x86_64-darwin = "03wdkpjik7yblbl9h6vps1hgx0pympbn1fsbzsm5z9kqs1jg7s52";
+    aarch64-darwin = "1625lj0h25nig4z6nmz24dbpyvb6j3709hkxj56phmpn0bqi1jqp";
   };
 
   urlMap = {
-    x86_64-linux = "https://github.com/aymanbagabas/drift/releases/download/v0.0.15/drift_0.0.15_linux_amd64.tar.gz";
-    aarch64-linux = "https://github.com/aymanbagabas/drift/releases/download/v0.0.15/drift_0.0.15_linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/aymanbagabas/drift/releases/download/v0.0.15/drift_0.0.15_darwin_amd64.tar.gz";
-    aarch64-darwin = "https://github.com/aymanbagabas/drift/releases/download/v0.0.15/drift_0.0.15_darwin_arm64.tar.gz";
+    x86_64-linux = "https://github.com/aymanbagabas/drift/releases/download/v0.0.16/drift_0.0.16_linux_amd64.tar.gz";
+    aarch64-linux = "https://github.com/aymanbagabas/drift/releases/download/v0.0.16/drift_0.0.16_linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/aymanbagabas/drift/releases/download/v0.0.16/drift_0.0.16_darwin_amd64.tar.gz";
+    aarch64-darwin = "https://github.com/aymanbagabas/drift/releases/download/v0.0.16/drift_0.0.16_darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "drift";
-  version = "0.0.15";
+  version = "0.0.16";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
