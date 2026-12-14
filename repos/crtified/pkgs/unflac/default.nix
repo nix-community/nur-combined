@@ -2,15 +2,17 @@
 
 buildGoModule rec {
   pname = "unflac";
-  version = "f7506edc9b820a727a18b358c7e42a16399a0958";
+  version = "1.4";
 
   src = fetchgit {
     url = "https://git.sr.ht/~ft/unflac";
-    rev = "${version}";
-    hash = "sha256-bkEExEQlDQEYRTlkagZffzXbDb9ehUrOHXFhf3Qu28s=";
+    # Tags on sr.ht are refs/tags/<version>; note that this repo also uses the
+    # `0.9`/`1.0`/... tag names without a `v` prefix.
+    rev = "refs/tags/${version}";
+    hash = "sha256-1Mpo1eBjfAudl7Lc6DUstEnWlY6G4ZFT9jm9JoWxPlk=";
   };
 
-  vendorSha256 = "sha256-rmPOYxKWwZGhl/NM7CaaYUpI6hK8zJ6L2+9ol9ke+Qc=";
+  vendorHash = "sha256-T/oI2V+c+TKbFtxSI3k5WsaOfkpFm1TKz1mGX4ZO2/E=";
   proxyVendor = true;
 
   doCheck = false;
@@ -19,6 +21,6 @@ buildGoModule rec {
     homepage = "https://sr.ht/~ft/unflac/";
     description =
       "A command line tool for fast frame accurate audio image + cue sheet splitting.";
-    license = licenses.unfree;
+    license = licenses.mit;
   };
 }

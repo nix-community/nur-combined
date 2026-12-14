@@ -7,15 +7,17 @@
 
 let
   inherit (import ./builders.nix { inherit lib stdenv python3 git; }) mkPlugin;
+
+  version = "0.0.19";
 in
 mkPlugin {
   pname = "kalico-plugin-led_effect";
-  version = "0.0.19";
+  inherit version;
 
   src = fetchFromGitHub {
     owner = "julianschill";
     repo = "klipper-led_effect";
-    rev = "v0.0.19";
+    rev = "v${version}";
     hash = "sha256-ZGYk1Qdm7GFEiS7xepjqIlo1L/AZZKEEIOWdG9UA+4I=";
   };
 

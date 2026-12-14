@@ -7,15 +7,17 @@
 
 let
   inherit (import ./builders.nix { inherit lib stdenv python3 git; }) mkPlugin;
+
+  version = "6.0.0";
 in
 mkPlugin {
   pname = "kalico-plugin-shake-tune";
-  version = "6.0.0";
+  inherit version;
 
   src = fetchFromGitHub {
     owner = "Frix-x";
     repo = "klippain-shaketune";
-    rev = "354ee4be6db218715239f7b9411c2c37fdea23dd";
+    rev = "v${version}";
     hash = "sha256-ztgLp8PUJafUBt/PdlGj5x7ER5vxw4uIfh3/3Cbl8Ps=";
   };
 

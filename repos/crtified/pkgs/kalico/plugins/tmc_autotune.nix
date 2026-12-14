@@ -7,10 +7,16 @@
 
 let
   inherit (import ./builders.nix { inherit lib stdenv python3 git; }) mkPlugin;
+
+  # Upstream does not tag releases regularly (the newest tag, v0.2.0, is from
+  # 2023 while the branch is hundreds of commits ahead), so this tracks the tip
+  # of `main`. Update with:
+  #   nix-update --flake --version branch=main kalico-plugins.tmc_autotune
+  version = "unstable-2026-11-26";
 in
 mkPlugin {
   pname = "kalico-plugin-tmc_autotune";
-  version = "unstable-2026-11-26";
+  inherit version;
 
   src = fetchFromGitHub {
     owner = "andrewmcgr";

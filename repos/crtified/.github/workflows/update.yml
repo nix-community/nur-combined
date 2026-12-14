@@ -1,0 +1,201 @@
+name: "Update flake.lock and packages"
+on:
+  schedule:
+    # weekly, deliberately offset from the daily cache build in build.yml
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      full_build:
+        description: "Build every package, not only the ones that changed"
+        type: boolean
+        default: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Install nix
+        uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+      - name: Setup cachix
+        uses: cachix/cachix-action@v18
+        with:
+          name: crtified
+          signingKey: '${{ secrets.CACHIX_SIGNING_KEY }}'
+          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Update flake.lock
+        run: nix flake update
+      - name: Update packages
+        run: |
+          set -uo pipefail
+          mkdir -p logs
+
+          # "attribute|extra arguments for nix-update"
+          #
+          #   --version skip      refresh the hash of a pin whose version cannot
+          #                       be discovered (the Brother drivers keep it in
+          #                       the .deb URL)
+          #   -vr ...             anchored on purpose: without the anchors
+          #                       nix-update strips the suffix off 1.12.0b2 and
+          #                       then asks for a tag that does not exist
+          #   --version branch=.. upstream tags too rarely to follow releases
+          packages=(
+            "kalico-src|--url https://github.com/KalicoCrew/kalico"
+            "kalico-plugins.cartographer|--version stable -vr ^v?([0-9]+\.[0-9]+\.[0-9]+)$"
+            "kalico-plugins.led_effect|--version stable -vr ^v?([0-9]+\.[0-9]+\.[0-9]+)$"
+            "kalico-plugins.shake-tune|--version stable -vr ^v?([0-9]+\.[0-9]+\.[0-9]+)$"
+            "kalico-plugins.tmc_autotune|--version branch=main"
+            "python3Packages.nassl|"
+            "sslyze|"
+            "self-service-password|--url https://github.com/LTB-Project/self-service-password"
+            "unflac|--version stable -vr ^([0-9]+\.[0-9]+)$"
+            "hl_l2370dn|--version skip"
+            "mfc_l2710dn|--version skip"
+          )
+
+          failed=()
+          for entry in "${packages[@]}"; do
+            attr=${entry%%|*}
+            args=${entry#*|}
+            echo "::group::nix-update ${attr}"
+            # Word splitting of $args is intentional.
+            # shellcheck disable=SC2086
+            if nix run nixpkgs#nix-update -- --flake $args "$attr" 2>&1 |
+              tee "logs/${attr}.log"; then
+              echo "::endgroup::"
+            else
+              echo "::error::nix-update failed for ${attr}"
+              echo "::endgroup::"
+              failed+=("$attr")
+            fi
+          done
+
+          if [ ${#failed[@]} -gt 0 ]; then
+            printf 'Failed: %s\n' "${failed[*]}"
+            exit 1
+          fi
+      - name: Format changed files
+        run: |
+          mapfile -t changed < <(git diff --name-only --diff-filter=d -- '*.nix')
+          if [ ${#changed[@]} -gt 0 ]; then
+            nix run nixpkgs#nixpkgs-fmt -- "${changed[@]}"
+          fi
+      - name: Check evaluation
+        run: |
+          for system in x86_64-linux i686-linux aarch64-linux armv6l-linux armv7l-linux; do
+            echo "::group::evaluating ${system}"
+            nix eval --json ".#legacyPackages.${system}" \
+              --apply 'x: builtins.attrNames x' > /dev/null
+            echo "::endgroup::"
+          done
+      - name: Build updated packages
+        run: |
+          set -euo pipefail
+
+          # Map each file nix-update may touch to the attribute it provides.
+          # Kept as an ordered list because associative arrays are unordered.
+          known=(
+            "pkgs/unflac/default.nix|unflac"
+            "pkgs/hl_l2370dn/default.nix|hl_l2370dn"
+            "pkgs/mfc_l2710dn/default.nix|mfc_l2710dn"
+            "pkgs/self-service-password/default.nix|self-service-password"
+            "pkgs/python-pkgs/nassl/default.nix|python3Packages.nassl"
+            "pkgs/python-pkgs/sslyze/default.nix|sslyze"
+            "pkgs/kalico/default.nix|kalico"
+            "pkgs/kalico/source.nix|kalico"
+            "pkgs/kalico/plugins/cartographer.nix|kalico-plugins.cartographer"
+            "pkgs/kalico/plugins/led_effect.nix|kalico-plugins.led_effect"
+            "pkgs/kalico/plugins/shake-tune.nix|kalico-plugins.shake-tune"
+            "pkgs/kalico/plugins/tmc_autotune.nix|kalico-plugins.tmc_autotune"
+          )
+
+          attrs=()
+          # A nixpkgs bump can break any package, so build everything then.
+          if [ "${{ inputs.full_build }}" = "true" ] ||
+            ! git diff --quiet -- flake.lock; then
+            for entry in "${known[@]}"; do
+              attrs+=("${entry#*|}")
+            done
+          else
+            changed=$(git diff --name-only)
+            for entry in "${known[@]}"; do
+              file=${entry%%|*}
+              if grep -qxF "$file" <<< "$changed"; then
+                attrs+=("${entry#*|}")
+              fi
+            done
+          fi
+
+          # several files can map to the same attribute
+          mapfile -t attrs < <(printf '%s\n' "${attrs[@]}" | awk 'NF && !seen[$0]++')
+
+          if [ ${#attrs[@]} -eq 0 ]; then
+            echo "Nothing to build"
+            exit 0
+          fi
+
+          printf 'Building: %s\n' "${attrs[@]}"
+          targets=()
+          for attr in "${attrs[@]}"; do
+            targets+=(".#${attr}")
+          done
+          NIXPKGS_ALLOW_UNFREE=1 nix build --impure --keep-going --no-link -L \
+            "${targets[@]}"
+      - name: Collect changes
+        id: diff
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "Package updates picked up by this run:"
+            echo
+            echo '| Attribute | Change |'
+            echo '| --- | --- |'
+            for log in logs/*.log; do
+              [ -e "$log" ] || continue
+              attr=$(basename "$log" .log)
+              change=$(sed -n 's/^Update \(.*\) -> \(.*\) in .*$/\1 → \2/p' "$log" |
+                tail -n 1)
+              [ -n "$change" ] || continue
+              # shellcheck disable=SC2016
+              printf '| `%s` | %s |\n' "$attr" "$change"
+            done
+            echo
+            echo 'Change summary:'
+            echo
+            echo '```'
+            git diff --stat
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-logs
+          path: logs/
+          if-no-files-found: ignore
+      - name: Create pull request
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: chore/update-all
+          delete-branch: true
+          title: 'chore: update flake.lock and packages'
+          body-path: ${{ runner.temp }}/body.md
+          labels: dependencies
+          add-paths: |
+            flake.lock
+            *.nix
+            **/*.nix

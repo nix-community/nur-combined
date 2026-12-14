@@ -7,15 +7,17 @@
 
 let
   inherit (import ./builders.nix { inherit lib stdenv python3 git; }) sp mkPythonPlugin;
+
+  version = "1.11.0";
 in
 mkPythonPlugin {
   pname = "kalico-plugin-cartographer";
-  version = "1.11.0";
+  inherit version;
 
   src = fetchFromGitHub {
     owner = "Cartographer3D";
     repo = "cartographer3d-plugin";
-    rev = "v1.11.0";
+    rev = "v${version}";
     hash = "sha256-1XZDAPLjYGAtYaLTv/JBLZJH2rcGqObOAFwRuWX28es=";
   };
 

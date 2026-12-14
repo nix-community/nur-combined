@@ -7,29 +7,25 @@
 , gcc
 , stdenv
 , stdenvNoCC
+  # Version and upstream source are supplied by ./source.nix, which is exposed as
+  # `kalico-src` for nix-update to bump (it follows the `src` attribute of the
+  # attribute it is given, so it cannot see through the prepared tree below).
+, version
+, src
 }:
 
 let
   py = python3;
   sp = py.sitePackages;
 
-  version = "0.12.1";
-
   # Kalico's firmware build expects src/extras/{Kconfig,Makefile} to already
   # exist. It normally generates them by running scripts/find-firmware-extras.sh
   # through a /bin/bash shebang, which does not work on NixOS and cannot write
   # to the read-only store source that klipper-genconf builds from. Generate
   # them once here and drop the make-time hook.
-  src = stdenvNoCC.mkDerivation {
+  preparedSrc = stdenvNoCC.mkDerivation {
     pname = "kalico-source";
-    inherit version;
-
-    src = fetchFromGitHub {
-      owner = "KalicoCrew";
-      repo = "kalico";
-      rev = "488b45d5511ef76826d0b0ba64da3793d2f2dc45"; # v2026.11.00
-      hash = "sha256-idDVNr6fHMRbRtJIQYcFNiiSpTrMk7ccFMYmSnPQ0TQ=";
-    };
+    inherit version src;
 
     dontConfigure = true;
     dontBuild = true;
@@ -53,7 +49,7 @@ let
   finalPackage = py.pkgs.buildPythonApplication (finalAttrs: {
     pname = "kalico";
     inherit version;
-    inherit src;
+    src = preparedSrc;
 
     format = "pyproject";
 
@@ -63,33 +59,33 @@ let
     ];
 
     postPatch = ''
-      # Remove version pinning from pyproject.toml to use nixpkgs versions
-      sed -i 's/"cffi==\([^"]*\)"/"cffi"/' pyproject.toml
-      sed -i 's/"greenlet==\([^"]*\)"/"greenlet"/' pyproject.toml
-      sed -i 's/"markupsafe==\([^"]*\)"/"markupsafe"/' pyproject.toml
-      sed -i 's/"numpy~=\([^"]*\)"/"numpy"/' pyproject.toml
-      sed -i 's/"pyserial==\([^"]*\)"/"pyserial"/' pyproject.toml
-      sed -i 's/"python-can~=\([^"]*\)"/"python-can"/' pyproject.toml
+            # Remove version pinning from pyproject.toml to use nixpkgs versions
+            sed -i 's/"cffi==\([^"]*\)"/"cffi"/' pyproject.toml
+            sed -i 's/"greenlet==\([^"]*\)"/"greenlet"/' pyproject.toml
+            sed -i 's/"markupsafe==\([^"]*\)"/"markupsafe"/' pyproject.toml
+            sed -i 's/"numpy~=\([^"]*\)"/"numpy"/' pyproject.toml
+            sed -i 's/"pyserial==\([^"]*\)"/"pyserial"/' pyproject.toml
+            sed -i 's/"python-can~=\([^"]*\)"/"python-can"/' pyproject.toml
 
-      # Kalico keeps klippy/ at the repository root, which setuptools'
-      # autodiscovery does not find, resulting in an (almost) empty wheel.
-      cat >> pyproject.toml <<'TOML'
+            # Kalico keeps klippy/ at the repository root, which setuptools'
+            # autodiscovery does not find, resulting in an (almost) empty wheel.
+            cat >> pyproject.toml <<'TOML'
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["klippy*"]
+      [tool.setuptools.packages.find]
+      where = ["."]
+      include = ["klippy*"]
 
-# klippy loads these data files from its package directory at runtime
-# (e.g. temperature_sensors.cfg), so they must be part of the wheel.
-[tool.setuptools.package-data]
-"klippy.chelper" = ["*.c", "*.h"]
-"klippy.extras" = ["*.cfg"]
-"klippy.extras.display" = ["*.cfg"]
-TOML
+      # klippy loads these data files from its package directory at runtime
+      # (e.g. temperature_sensors.cfg), so they must be part of the wheel.
+      [tool.setuptools.package-data]
+      "klippy.chelper" = ["*.c", "*.h"]
+      "klippy.extras" = ["*.cfg"]
+      "klippy.extras.display" = ["*.cfg"]
+      TOML
 
-      # Keep the prebuilt c_helper.so portable and reproducible instead of
-      # tuning it to the machine that happens to build the package.
-      sed -i 's/^NATIVE_FLAGS = .*/NATIVE_FLAGS = ""/' klippy/chelper/__init__.py
+            # Keep the prebuilt c_helper.so portable and reproducible instead of
+            # tuning it to the machine that happens to build the package.
+            sed -i 's/^NATIVE_FLAGS = .*/NATIVE_FLAGS = ""/' klippy/chelper/__init__.py
     '';
 
     # Core dependencies from pyproject.toml
@@ -98,6 +94,7 @@ TOML
       greenlet
       jinja2
       markupsafe
+      matplotlib
       numpy
       pyserial
       python-can
@@ -122,8 +119,8 @@ TOML
       # checkout. Since klippy is installed into site-packages, these have to
       # be placed next to it there; otherwise Moonraker warns that the paths
       # supplied for (config_examples) and (docs) are invalid.
-      cp -r ${src}/config $out/${sp}/config
-      cp -r ${src}/docs $out/${sp}/docs
+      cp -r ${preparedSrc}/config $out/${sp}/config
+      cp -r ${preparedSrc}/docs $out/${sp}/docs
 
       # Kalico declares no console script, but services.klipper runs
       # $package/bin/klippy. Ship a plain script; the wrapPythonPrograms hook
