@@ -77,6 +77,14 @@ let
           platforms = (old.meta.platforms or [ ]) ++ lib.platforms.darwin;
           badPlatforms = [ ];
         };
+
+        # KF6 frameworks install paired header dirs that differ only by case:
+        # `Foo/` (camelCase forwarding headers) and `foo/` (real headers). On a
+        # case-insensitive filesystem Nix renames one of them
+        # (e.g. `foo~nix~case~hack~1`), so `#include <foo/bar.h>` fails. Binary
+        # caches built on such a filesystem carry that renaming. Building these
+        # packages here, on the case-sensitive store, keeps both names.
+        preferLocalBuild = true;
       })
     else
       pkg;
