@@ -1,11 +1,11 @@
 # Packages
 
-Generated from 94 packages.
+Generated from 95 packages.
 
 ## `ambient-build-vm`
 
 - **Package name:** ambient-build-vm
-- **Version:** 0-unstable-2026-08-23
+- **Version:** 0-unstable-2026-11-22
 - **Description:** Build VM images for Ambient CI
 - **Homepage:** [https://ambient.liw.fi/](https://ambient.liw.fi/)
 - **License:** AGPL-3.0-or-later
@@ -77,7 +77,7 @@ Generated from 94 packages.
 ## `brush-HEAD`
 
 - **Package name:** brush
-- **Version:** 0.4.0-unstable-2026-11-15
+- **Version:** 0.5.0-unstable-2026-12-04
 - **Description:** Bash/POSIX-compatible shell implemented in Rust
 - **Homepage:** [https://github.com/reubeno/brush](https://github.com/reubeno/brush)
 - **License:** MIT
@@ -85,7 +85,7 @@ Generated from 94 packages.
 ## `buildgrid`
 
 - **Package name:** buildgrid
-- **Version:** 0.9.6
+- **Version:** 0.9.7
 - **Description:** Python remote execution service
 - **Homepage:** [https://buildgrid.build](https://buildgrid.build)
 - **License:** Apache-2.0
@@ -149,7 +149,7 @@ Generated from 94 packages.
 ## `dgit`
 
 - **Package name:** dgit
-- **Version:** 17.0
+- **Version:** 17.2
 - **Description:** git integration with the Debian archive
 - **Homepage:** [https://salsa.debian.org/dgit-team/dgit](https://salsa.debian.org/dgit-team/dgit)
 - **License:** GPL-3.0-or-later
@@ -165,10 +165,18 @@ Generated from 94 packages.
 ## `docker-sbx`
 
 - **Package name:** docker-sbx
-- **Version:** 0.51.0
+- **Version:** 0.55.1-rc1
 - **Description:** Safe environments for agents
 - **Homepage:** [https://docs.docker.com/reference/cli/sbx/](https://docs.docker.com/reference/cli/sbx/)
 - **License:** LicenseRef-nixos-unfree
+
+## `exec0`
+
+- **Package name:** exec0
+- **Version:** 0.2-unstable-2026-11-27
+- **Description:** Run commands as another user via systemd-ptybrokerd and polkit, without setuid
+- **Homepage:** [https://github.com/thkukuk/exec0](https://github.com/thkukuk/exec0)
+- **License:** GPL-2.0-or-later AND LGPL-2.1-or-later
 
 ## `filc-pizfix`
 
@@ -197,7 +205,7 @@ Generated from 94 packages.
 ## `grant`
 
 - **Package name:** grant
-- **Version:** 0.7.1
+- **Version:** 0.8.0
 - **Description:** CLI tool for checking licenses
 - **Homepage:** [https://github.com/anchore/grant](https://github.com/anchore/grant)
 - **License:** Apache-2.0
@@ -213,7 +221,7 @@ Generated from 94 packages.
 ## `image-builder`
 
 - **Package name:** image-builder
-- **Version:** 91.0.0
+- **Version:** 92.0.0
 - **Description:** Tools to build and deploy disk-images
 - **Homepage:** [https://osbuild.org](https://osbuild.org)
 - **License:** Apache-2.0
@@ -261,7 +269,7 @@ Generated from 94 packages.
 ## `landlock-policy`
 
 - **Package name:** landlock-policy
-- **Version:** 0-unstable-2026-11-05
+- **Version:** 0-unstable-2026-12-07
 - **Description:** Landlock configuration library
 - **Homepage:** [https://landlock.io](https://landlock.io)
 - **License:** MIT OR Apache-2.0
@@ -269,7 +277,7 @@ Generated from 94 packages.
 ## `landlock-sandboxer`
 
 - **Package name:** landlock-sandboxer
-- **Version:** 7.3.4
+- **Version:** 7.3.7
 - **Description:** Simple Landlock sandbox manager
 - **Homepage:** [https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/samples/landlock](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/samples/landlock)
 - **License:** BSD-3-Clause
@@ -277,7 +285,7 @@ Generated from 94 packages.
 ## `landstrip`
 
 - **Package name:** landstrip
-- **Version:** 0.20.29
+- **Version:** 0.22.14
 - **Description:** Run tools in OS-level sandboxes
 - **Homepage:** [https://github.com/landstrip/landstrip](https://github.com/landstrip/landstrip)
 - **License:** LGPL-3.0-or-later
@@ -285,7 +293,7 @@ Generated from 94 packages.
 ## `libpathrs`
 
 - **Package name:** libpathrs
-- **Version:** 0.2.6
+- **Version:** 0.2.7
 - **Description:** Safe path resolution within untrusted directories
 - **Homepage:** [https://github.com/cyphar/libpathrs](https://github.com/cyphar/libpathrs)
 - **License:** MPL-2.0 OR LGPL-3.0-or-later
@@ -317,7 +325,7 @@ Generated from 94 packages.
 ## `mkosi-HEAD`
 
 - **Package name:** mkosi-HEAD
-- **Version:** 27.1-unstable-2026-11-14
+- **Version:** 27.1-unstable-2026-12-04
 - **Description:** Build legacy-free OS images, built from git master
 - **Homepage:** [https://github.com/systemd/mkosi](https://github.com/systemd/mkosi)
 - **License:** LGPL-2.1-only
@@ -333,7 +341,7 @@ Generated from 94 packages.
 ## `mxc`
 
 - **Package name:** mxc
-- **Version:** 1.1.0
+- **Version:** 1.2.0
 - **Description:** Sandboxed code execution system for running untrusted code
 - **Homepage:** [https://github.com/microsoft/mxc](https://github.com/microsoft/mxc)
 - **License:** MIT
@@ -341,7 +349,7 @@ Generated from 94 packages.
 ## `nolibc`
 
 - **Package name:** nolibc
-- **Version:** 7.3.4
+- **Version:** 7.3.7
 - **Description:** Libc alternative for minimal programs
 - **Homepage:** [https://github.com/torvalds/linux/blob/master/tools/include/nolibc/nolibc.h](https://github.com/torvalds/linux/blob/master/tools/include/nolibc/nolibc.h)
 - **License:** GPL-2.0-only
@@ -397,7 +405,7 @@ Generated from 94 packages.
 ## `provenant`
 
 - **Package name:** provenant
-- **Version:** 1.0.17
+- **Version:** 1.0.19
 - **Description:** Fast Rust scanner for provenance data
 - **Homepage:** [https://getprovenant.dev/](https://getprovenant.dev/)
 - **License:** Apache-2.0
@@ -421,7 +429,7 @@ Generated from 94 packages.
 ## `python3Packages.cache-dit`
 
 - **Package name:** cache-dit
-- **Version:** 1.5.3
+- **Version:** 1.5.8
 - **Description:** Cache-DiT: Accelerating Diffusion Transformers with Dynamic Feature Caching
 - **Homepage:** [https://github.com/vipshop/cache-dit](https://github.com/vipshop/cache-dit)
 - **License:** Apache-2.0
@@ -501,7 +509,7 @@ Generated from 94 packages.
 ## `quarry`
 
 - **Package name:** quarry
-- **Version:** 0-unstable-2026-11-13
+- **Version:** 0-unstable-2026-11-30
 - **Description:** TUF-based software distribution toolchain
 - **Homepage:** [https://github.com/amutable/quarry](https://github.com/amutable/quarry)
 - **License:** Apache-2.0
@@ -533,7 +541,7 @@ Generated from 94 packages.
 ## `raven`
 
 - **Package name:** raven
-- **Version:** 0-unstable-2026-11-30
+- **Version:** 0-unstable-2026-12-05
 - **Description:** Runs Windows applications on Linux without a virtual machine
 - **Homepage:** [https://useraven.org/](https://useraven.org/)
 - **License:** GPL-3.0-or-later AND MIT AND Unicode-3.0 AND Zlib AND IJG AND libtiff AND X11 AND blessing AND ISC-Veillard
@@ -557,23 +565,15 @@ Generated from 94 packages.
 ## `rublk`
 
 - **Package name:** rublk
-- **Version:** 0.2.16
+- **Version:** 0.2.18
 - **Description:** Rust block device in userspace
 - **Homepage:** [https://github.com/ublk-org/rublk](https://github.com/ublk-org/rublk)
 - **License:** GPL-2.0-or-later
 
-## `run0-wrappers`
-
-- **Package name:** run0-wrappers
-- **Version:** 0.5.0
-- **Description:** Wrappers for systemd's run0 to replace pkexec, su, and sudo
-- **Homepage:** [https://github.com/thkukuk/run0-wrappers](https://github.com/thkukuk/run0-wrappers)
-- **License:** BSD-2-Clause
-
 ## `run0edit`
 
 - **Package name:** run0edit
-- **Version:** 0.7.1
+- **Version:** 0.7.2
 - **Description:** Allow a permitted user to edit a file as root using run0
 - **Homepage:** [https://github.com/HastD/run0edit](https://github.com/HastD/run0edit)
 - **License:** MIT OR Apache-2.0
@@ -581,7 +581,7 @@ Generated from 94 packages.
 ## `rune`
 
 - **Package name:** rune
-- **Version:** 0.2-unstable-2026-11-08
+- **Version:** 0.3-unstable-2026-12-06
 - **Description:** Compiler and runtime for Standard ML '97
 - **Homepage:** [https://github.com/ruudkoot/rune](https://github.com/ruudkoot/rune)
 - **License:** CC0-1.0
@@ -597,7 +597,7 @@ Generated from 94 packages.
 ## `rust-skia`
 
 - **Package name:** rust-skia
-- **Version:** 0.153.3
+- **Version:** 0.157.0
 - **Description:** Skia static libraries and Rust bindings built for the skia-bindings crate
 - **Homepage:** [https://github.com/rust-skia/rust-skia](https://github.com/rust-skia/rust-skia)
 - **License:** MIT AND BSD-3-Clause
@@ -613,7 +613,7 @@ Generated from 94 packages.
 ## `sequin`
 
 - **Package name:** sequin
-- **Version:** 0-unstable-2026-11-13
+- **Version:** 0-unstable-2026-12-07
 - **Description:** Contact-centric PGP certificate manager built on Sequoia
 - **Homepage:** [https://gitlab.com/sequoia-pgp/sequin](https://gitlab.com/sequoia-pgp/sequin)
 - **License:** GPL-3.0-only
@@ -661,7 +661,7 @@ Generated from 94 packages.
 ## `torchwood`
 
 - **Package name:** torchwood
-- **Version:** 0.10.0
+- **Version:** 0.11.0
 - **Description:** Collection of open source tlog tooling
 - **Homepage:** [https://github.com/FiloSottile/torchwood](https://github.com/FiloSottile/torchwood)
 - **License:** BSD-3-Clause
@@ -669,7 +669,7 @@ Generated from 94 packages.
 ## `tpm2sh`
 
 - **Package name:** tpm2sh
-- **Version:** 1.2.3
+- **Version:** 1.2.6
 - **Description:** CLI for accessing TPM 2.0 chips on Linux.
 - **Homepage:** [https://github.com/jarkkojs/tpm2-library](https://github.com/jarkkojs/tpm2-library)
 - **License:** GPL-3.0-or-later
@@ -693,10 +693,18 @@ Generated from 94 packages.
 ## `util-linux-HEAD`
 
 - **Package name:** util-linux-HEAD
-- **Version:** 2.43-devel-unstable-2026-11-11
+- **Version:** 2.43-devel-unstable-2026-12-07
 - **Description:** Set of system utilities for Linux, built from git master
 - **Homepage:** [https://github.com/util-linux/util-linux](https://github.com/util-linux/util-linux)
 - **License:** GPL-1.0-or-later AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSD-2-Clause AND BSD-3-Clause AND EUPL-1.2 AND LicenseRef-nixos-publicDomain
+
+## `vest`
+
+- **Package name:** vest
+- **Version:** 0.2.4
+- **Description:** High-assurance Rust-based parsing and serialization
+- **Homepage:** [https://github.com/secure-foundations/vest](https://github.com/secure-foundations/vest)
+- **License:** MIT
 
 ## `vmdb2`
 
@@ -709,15 +717,15 @@ Generated from 94 packages.
 ## `voice-studio`
 
 - **Package name:** voice-studio
-- **Version:** 0.5.8
+- **Version:** 0.5.9
 - **Description:** Open-source voice cloning, voice design, dubbing and transcription studio
-- **Homepage:** [https://github.com/debpalash/VoiceStudio](https://github.com/debpalash/VoiceStudio)
+- **Homepage:** [https://github.com/VoiceStudio-Labs/VoiceStudio](https://github.com/VoiceStudio-Labs/VoiceStudio)
 - **License:** AGPL-3.0-only
 
 ## `xdg-desktop-portal-HEAD`
 
 - **Package name:** xdg-desktop-portal-HEAD
-- **Version:** 1.22.1-unstable-2026-11-15
+- **Version:** 1.22.1-unstable-2026-12-03
 - **Description:** Desktop integration portals for sandboxed apps, built from git main
 - **Homepage:** [https://flatpak.github.io/xdg-desktop-portal](https://flatpak.github.io/xdg-desktop-portal)
 - **License:** LGPL-2.0-or-later
