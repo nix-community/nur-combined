@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  fetchurl,
   llvmPackages,
   ninja,
   git,
@@ -26,7 +27,12 @@
   coreutils,
   util-linux,
   patchelf,
-  nix-update-script,
+  nix,
+  nix-update,
+  writeShellApplication,
+  mkw,
+  launcherOnly ? false,
+  gameDump ? mkw,
 }:
 
 let
@@ -35,9 +41,21 @@ let
     ps.lz4
     ps.numpy
   ]);
+
+  # Refresh these archives from upstream's sm86/spec/spec.py through the updater.
+  cudaHost = if stdenv.hostPlatform.isAarch64 then "linux-aarch64" else "linux";
+  cudaPins = builtins.fromJSON (builtins.readFile ./cuda-pins.json);
+  cudaTools = lib.mapAttrsToList (
+    _:
+    { path, hash }:
+    fetchurl {
+      url = "https://developer.download.nvidia.com/compute/cuda/redist/${path}";
+      inherit hash;
+    }
+  ) cudaPins.${cudaHost};
 in
 llvmPackages.stdenv.mkDerivation (finalAttrs: {
-  pname = "mkw-recomp";
+  pname = if launcherOnly then "mkw-recomp-launcher" else "mkw-recomp";
   version = "0.1.25";
 
   src = fetchFromGitHub {
@@ -69,9 +87,9 @@ llvmPackages.stdenv.mkDerivation (finalAttrs: {
 
   desktopItems = [
     (makeDesktopItem {
-      name = "mkw-recomp";
-      desktopName = "mkw-recomp";
-      exec = "mkw-recomp";
+      name = finalAttrs.pname;
+      desktopName = finalAttrs.pname;
+      exec = finalAttrs.pname;
       categories = [ "Game" ];
     })
   ];
@@ -115,7 +133,9 @@ llvmPackages.stdenv.mkDerivation (finalAttrs: {
 
     runtime = Path(sys.argv[1])
     copy_sources(runtime / "setup/src")
-    (runtime / "AppRun").write_text(APPRUN)
+    (runtime / "AppRun").write_text(
+        APPRUN.replace("/mkw-recomp\n", "/${finalAttrs.pname}\n")
+    )
     PY
     chmod +x "$runtime/AppRun"
     patchShebangs "$runtime/AppRun"
@@ -132,19 +152,80 @@ llvmPackages.stdenv.mkDerivation (finalAttrs: {
           util-linux
         ]
       }
-    makeWrapper "$runtime/AppRun" "$out/bin/mkw-recomp" \
-      --prefix PATH : ${lib.makeBinPath [ coreutils ]}
     "$runtime/setup/python/bin/python3" -I "$runtime/setup/src/sm86/spec/spec.py" --help >/dev/null
+  ''
+  + lib.optionalString (!launcherOnly) ''
+    game="$out/share/mkw-recomp"
+    dump=( "${gameDump}" )
+    if [ -d "${gameDump}" ]; then
+      dump=( "${gameDump}"/*.nup )
+    fi
+    if [ "''${#dump[@]}" -ne 1 ] || [ ! -f "''${dump[0]}" ]; then
+      echo "Expected a .nup file or a directory containing one .nup in ${gameDump}" >&2
+      exit 1
+    fi
+
+    # Stage the exact archives upstream checks before unpacking the shader tools.
+    mkdir -p "$game/setup-work/nvidia"
+    ${lib.concatMapStringsSep "
+" (archive: ''
+      cp "${archive}" "$game/setup-work/nvidia/${archive.name}"
+    '') cudaTools}
+    if ! "$runtime/setup/python/bin/python3" -I "$runtime/setup/src/tools/prepare/prepare.py" \
+      --source "''${dump[0]}" --game "$game" --runtime "$runtime" \
+      --port "${finalAttrs.version}" --romfs link; then
+      cat "$game/logs/setup.log" >&2
+      exit 1
+    fi
+    test -s "$game/mkwgame.so"
+    test -s "$game/spirv/shaders.pack"
+    test -s "$game/pipeline-pairs.bin"
+    ln -s "''${dump[0]}" "$game/romfs.nup"
+    rm -r "$runtime/setup" "$game/setup-work" "$game/logs" "$game/sm86"
+    rm "$runtime/AppRun" "$game/setup.lock" "$game/mkw.ini" "$game/setup-state.json"
+
+    # Keep settings, saves and driver caches writable while sharing the prepared files.
+    makeWrapper "$runtime/mkw" "$out/bin/${finalAttrs.pname}" \
+      --prefix PATH : ${lib.makeBinPath [ coreutils ]} \
+      --set MKW_ROMFS "$game/romfs.nup" \
+      --run '
+        set -eu
+        prepared="${placeholder "out"}/share/mkw-recomp"
+        export MKW_GAME_DIR="''${XDG_DATA_HOME:-$HOME/.local/share}/mkw-recomp/game"
+        mkdir -p "$MKW_GAME_DIR"
+        for path in "$prepared"/{exefs,mkwgame.so,mkwgame.id,spirv,spirv-renodx,pipeline-pairs.bin,lang,seq_nodes-*.tsv}; do
+          if [ -e "$path" ]; then
+            ln -sfnT "$path" "$MKW_GAME_DIR/''${path##*/}"
+          fi
+        done
+      '
+  ''
+  + lib.optionalString launcherOnly ''
+    makeWrapper "$runtime/AppRun" "$out/bin/${finalAttrs.pname}" \
+      --prefix PATH : ${lib.makeBinPath [ coreutils ]}
+  ''
+  + ''
     runHook postInstall
   '';
 
-  passthru.updateScript = nix-update-script { };
+  passthru = lib.optionalAttrs (!launcherOnly) {
+    updateScript = writeShellApplication {
+      name = "update-mkw-recomp";
+      runtimeInputs = [
+        nix
+        nix-update
+      ];
+      text = ''
+        exec ${python314}/bin/python3 ${./update.py} "$@"
+      '';
+    };
+  };
 
   meta = {
     description = "Native runtime and local recompilation tools for Mario Kart World";
     homepage = "https://github.com/adriadam10/mkw-recomp";
     license = lib.licenses.mit;
-    mainProgram = "mkw-recomp";
+    mainProgram = finalAttrs.pname;
     platforms = [
       "x86_64-linux"
       "aarch64-linux"

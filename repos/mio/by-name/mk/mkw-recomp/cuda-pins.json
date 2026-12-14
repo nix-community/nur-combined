@@ -1,0 +1,22 @@
+{
+  "linux": {
+    "cuda_nvcc": {
+      "hash": "sha256-mWGzSEtrcTFAY3CaT5UpZU+WeCrTnnK/HgDwcNuCENM=",
+      "path": "cuda_nvcc/linux-x86_64/cuda_nvcc-linux-x86_64-12.8.93-archive.tar.xz"
+    },
+    "cuda_nvdisasm": {
+      "hash": "sha256-isY/QHnEdwfslYrzqXzusYGU4WgnonZgWPWHL2w0Eq4=",
+      "path": "cuda_nvdisasm/linux-x86_64/cuda_nvdisasm-linux-x86_64-12.8.90-archive.tar.xz"
+    }
+  },
+  "linux-aarch64": {
+    "cuda_nvcc": {
+      "hash": "sha256-3AtxPOaf2SGqU6xoYQcX0Sb8Jzo8VUsEZc9E1+N59Gc=",
+      "path": "cuda_nvcc/linux-sbsa/cuda_nvcc-linux-sbsa-12.8.93-archive.tar.xz"
+    },
+    "cuda_nvdisasm": {
+      "hash": "sha256-JQrjDoeLDEwVU+fH8owsdjkCyAe19JPrwW5uEMcSE/I=",
+      "path": "cuda_nvdisasm/linux-sbsa/cuda_nvdisasm-linux-sbsa-12.8.90-archive.tar.xz"
+    }
+  }
+}
