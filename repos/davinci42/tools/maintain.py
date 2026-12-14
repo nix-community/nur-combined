@@ -41,7 +41,7 @@ def run(
 
 
 def packages(root: Path) -> list[str]:
-    expr = 'let pkgs = (builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.${builtins.currentSystem}; packages = builtins.removeAttrs (import ./. { inherit pkgs; }) ["nixosModules" "darwinModules" "homeManagerModules"]; in builtins.attrNames (pkgs.lib.filterAttrs (_: pkgs.lib.meta.availableOn { inherit (pkgs.stdenv.hostPlatform) system; }) packages)'
+    expr = "builtins.attrNames (builtins.getFlake (toString ./.)).packages.${builtins.currentSystem}"
     return json.loads(
         run(root, ["nix", "eval", "--impure", "--json", "--expr", expr], capture=True)
     )
@@ -95,7 +95,9 @@ def execute_update(
             command.extend(["--src-only", "--no-src"])
         else:
             env["NUR_DETECT_VERSION"] = "1"
-    if any(arg.startswith("/nix/store/") for arg in command):
+    if any(
+        arg.startswith("/nix/store/") and not Path(arg).exists() for arg in command
+    ):
         run(
             root,
             [
@@ -162,11 +164,10 @@ def lint(root: Path) -> None:
         run(root, cmd)
 
 
-def check(root: Path, package: str, *, run_lint: bool = True) -> None:
+def check(root: Path, package: str) -> None:
     update_info(root, package)
     run(root, ["nix", "build", "-f", ".", package, "--no-link"])
-    if run_lint:
-        lint(root)
+    lint(root)
 
 
 def publish(
@@ -223,8 +224,11 @@ def main() -> None:
         if args.action == "lint":
             lint(ROOT)
         elif args.action == "check-all":
-            for package in packages(ROOT):
-                check(ROOT, package, run_lint=False)
+            names = packages(ROOT)
+            for package in names:
+                update_info(ROOT, package)
+            if names:
+                run(ROOT, ["nix", "build", "-f", ".", *names, "--no-link"])
             lint(ROOT)
         elif not args.package:
             parser.error("package is required")

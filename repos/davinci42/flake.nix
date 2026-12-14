@@ -15,15 +15,16 @@
         "aarch64-darwin"
       ];
       modules = import ./default.nix { pkgs = null; };
+      packagesFor =
+        pkgs:
+        removeAttrs (import ./default.nix { inherit pkgs; }) [
+          "nixosModules"
+          "darwinModules"
+          "homeManagerModules"
+        ];
       overlay = final: prev: {
         nur = prev.nur or { } // {
-          davinci42 =
-            removeAttrs (import ./default.nix { pkgs = final; }) [
-              "nixosModules"
-              "darwinModules"
-              "homeManagerModules"
-            ]
-            // prev.nur.davinci42 or { };
+          davinci42 = packagesFor final // prev.nur.davinci42 or { };
         };
       };
       wrapModules = lib.mapAttrs (
@@ -37,11 +38,7 @@
       packages = lib.genAttrs systems (
         system:
         lib.filterAttrs (_: lib.meta.availableOn { inherit system; }) (
-          removeAttrs (import ./default.nix { pkgs = nixpkgs.legacyPackages.${system}; }) [
-            "nixosModules"
-            "darwinModules"
-            "homeManagerModules"
-          ]
+          packagesFor nixpkgs.legacyPackages.${system}
         )
       );
 

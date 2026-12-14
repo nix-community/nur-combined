@@ -11,6 +11,7 @@
   assets,
   attrPath ? null,
   extraUpdateArgs ? [ ],
+  githubReleasesLimit ? 100,
   system ? stdenvNoCC.hostPlatform.system,
 }:
 let
@@ -41,6 +42,8 @@ in
           "-f"
           "."
           "--use-github-releases"
+          "--github-releases-limit"
+          (toString githubReleasesLimit)
           "--no-src"
         ]
         ++ customDepArgs

@@ -24,10 +24,6 @@ pythonPackages.buildPythonApplication (finalAttrs: {
     hash = "sha256-KBFZA2E5xlCkfU+eCP7/D+13/EtYdhh49mAxOMZjI9U=";
   };
 
-  patches = lib.optionals (lib.versionAtLeast "1.0.0" finalAttrs.version) [
-    ./drop-pybars3.patch
-  ];
-
   build-system = with pythonPackages; [
     hatchling
     uv-dynamic-versioning

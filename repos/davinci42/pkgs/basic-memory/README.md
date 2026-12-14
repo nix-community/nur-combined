@@ -42,9 +42,3 @@ overlay is changed.
 
 Neither builds nor this updater require GitHub login. Release discovery needs
 network access outside the sandbox and is subject to anonymous API rate limits.
-
-For release `1.0.0`, `default.nix` backports upstream commit `00d685993`
-([#2096](https://github.com/basicmachines-co/basic-memory/pull/2096)), replacing
-Handlebars prompt templates with plain Python and removing the insecure
-`pybars3` dependency (CVE-2026-119716) so consumers need no
-`permittedInsecurePackages` exception.

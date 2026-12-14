@@ -46,7 +46,8 @@ def main() -> None:
     detecting = os.environ.get("NUR_DETECT_VERSION") == "1"
     target = os.environ.get("NUR_TARGET_VERSION")
     command = [
-        "nix-update", "-f", ".", "basic-memory", "--use-github-releases",
+        "nix-update", "-f", ".", "basic-memory",
+        "--use-github-releases", "--github-releases-limit", "100",
         *([f"--version={target}"] if target else []),
         *sys.argv[1:],
         *(["--no-src", "--src-only"] if detecting else []),

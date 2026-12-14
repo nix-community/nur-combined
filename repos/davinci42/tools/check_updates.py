@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -68,7 +69,15 @@ def check_updates(
     failures: list[str] = []
 
     def handle(package: str) -> None:
-        candidate = detect(root, package)
+        candidate: tuple[str, str] | None = None
+        for attempt in range(1, 4):
+            try:
+                candidate = detect(root, package)
+                break
+            except subprocess.CalledProcessError:
+                if attempt == 3:
+                    raise
+                time.sleep(attempt * 2)
         if not candidate:
             report(f"{package}: no newer version")
             return
