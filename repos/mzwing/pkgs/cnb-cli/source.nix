@@ -3,11 +3,11 @@
 { fetchurl }:
 
 let
-  version = "1.25.42";
+  version = "1.25.43";
   src = fetchurl {
     curlOptsList = [ "--compressed" ];
-    url = "https://registry.npmjs.org/@cnbcool/cnb-cli/-/cnb-cli-1.25.42.tgz";
-    hash = "sha256-8VG/axGKHmRs4NLJQPOEPuztYtSUWkn8xbjNR89msyo=";
+    url = "https://registry.npmjs.org/@cnbcool/cnb-cli/-/cnb-cli-1.25.43.tgz";
+    hash = "sha256-nd0pp+OP5LfKqMvbRCLb7GXMOkY92I/suWjJazDF1JU=";
   };
 in
 {
