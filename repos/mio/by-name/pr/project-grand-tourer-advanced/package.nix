@@ -1,8 +1,7 @@
 {
   lib,
   clangStdenv,
-  fetchzip,
-  fetchFromGitHub,
+  fetchgit,
   cmake,
   ninja,
   pkg-config,
@@ -18,17 +17,11 @@
 
 let
   version = "0.1.0-unstable-2026-12-14";
-  rev = "7b35663a4baa33049ec5b023f3c02b0e0151f0a8";
-  src = fetchzip {
-    url = "https://github.com/PrimeTimerer/Project-Grand-Tourer-Advanced/archive/${rev}.tar.gz";
-    hash = "sha256-bswuKrQSoQEIZBKZYQA9tc8LXkZKYow4pLtXoV4My2I=";
-  };
-  # The submodule commit the release's .gitmodules pins (ps3recomp v0.18.0).
-  ps3recomp = fetchFromGitHub {
-    owner = "sp00nznet";
-    repo = "ps3recomp";
-    rev = "4e8f3ca87a3e1d87bb83b8b7e9348fe2685cd514";
-    hash = "sha256-Wkapb4/blCSu2bauwfBqb4UcQRHq3BJCvppO7xgsAyU=";
+  src = fetchgit {
+    url = "https://github.com/PrimeTimerer/Project-Grand-Tourer-Advanced.git";
+    tag = "v20261214-1244";
+    fetchSubmodules = true;
+    hash = "sha256-3qpjoy2lu59mtqWqiwiTN9X/ONgep5yE95cEzkA+Mxs=";
   };
 in
 clangStdenv.mkDerivation {
@@ -39,13 +32,6 @@ clangStdenv.mkDerivation {
   # host runner and the build to ps3recomp's Vulkan RSX backend instead; see the
   # patch header for the list of changes.
   patches = [ ./linux-port.patch ];
-
-  postUnpack = ''
-    # The archive carries an empty ps3recomp/ (the submodule) in its place.
-    rm -rf "$sourceRoot/ps3recomp"
-    cp -a ${ps3recomp} "$sourceRoot/ps3recomp"
-    chmod -R u+w "$sourceRoot/ps3recomp"
-  '';
 
   postPatch = ''
     # patches/*.patch in the release were generated on a Windows checkout
