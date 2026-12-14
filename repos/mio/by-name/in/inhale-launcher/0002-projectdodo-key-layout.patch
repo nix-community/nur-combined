@@ -1,0 +1,314 @@
+--- a/host/nn_hid.c
++++ b/host/nn_hid.c
+@@ -573,20 +573,23 @@
+ /* (a mouse button bound to a note row would be seen by nobody: oc_notes never reads the mouse) */
+ static int is_mouse_vk(int vk) { return vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON ||
+                                         vk == VK_XBUTTON1 || vk == VK_XBUTTON2; }
+-/* (inhale: this game's actions on the keys a player looks for them on. A jump on Space, and on Enter since A also
+-   confirms; B attack on E and the mouse's left button; X the stocked item on F; Y, held to drop the ability, on Q, away
+-   from the mouse; L guard on Shift and the mouse's right button. Upstream's table was totk-pc-recomp's
+-   docs/controls.md, github.com/valentderah/totk-pc-recomp, MIT, for another game's actions: Space was X, E was A, the
+-   left button Y. WASD the left stick, the arrows or IJKL the camera, Caps Lock walk, as upstream) */
++/* (inhale: Project Dodo's default keyboard layout (the ACNH recompilation's, github.com/Nycolazs/ProjectDodo:
++   runtime/src/platform_linux.cpp kKeyNames), so both games' controls fall under the same fingers: Space A, Shift B (the
++   mouse's left button still B in the second slot), X X, F Y, Q L (the mouse's right button still L in the second slot),
++   E R, Z ZL, C ZR, Enter Plus, Escape Minus, the arrows the D-pad, WASD the left stick and IJKL the camera. Caps Lock
++   Walk stays. (This fork had its own table before: Space or Enter A, E the left mouse button B, F X, Q Y, Shift the
++   right mouse button L, Tab Plus, M Minus, 1-4 the D-pad, the arrows or IJKL the camera; upstream's was
++   totk-pc-recomp's docs/controls.md, github.com/valentderah/totk-pc-recomp, MIT.) The right stick's own key (C) is
++   unset: C is ZR now, and a key pressing two controls at once is not a layout. */
+ static const unsigned char key_default[HOS_KEY_N][2] = {
+-    {VK_SPACE, VK_RETURN}, {'E', VK_LBUTTON}, {'F'}, {'Q'}, {VK_CONTROL}, {'C'}, {VK_SHIFT, VK_RBUTTON}, {'R'}, {'Z'}, {'X'},
+-    /* (Plus: Tab alone. Enter is the key Steam Input's Desktop layout sends for a pad's A when the game is started
+-       outside Steam (as on the Steam Deck in Desktop Mode), so every A press also opened the game's pause menu, and a
+-       pad's Back or View sends Tab the same way (#1992, #1563). Enter was the second key until options_version 8:
+-       binds_load moves a file's old default pair away, and a player's own choice is kept) */
+-    {VK_TAB}, {'M'}, {'1'}, {'2'}, {'3'}, {'4'}, {'W'}, {'S'}, {'A'}, {'D'}, {VK_UP, 'I'}, {VK_DOWN, 'K'},
+-    {VK_LEFT, 'J'}, {VK_RIGHT, 'L'}, {0}, {0}, {0}, {0}, {0}, {VK_CAPITAL}};   /* (the five note rows start unset: oc_pad_word; the HUD's
+-                                                                                  and Sprint too) */
++    {VK_SPACE}, {VK_SHIFT, VK_LBUTTON}, {'X'}, {'F'}, {VK_CONTROL}, {0}, {'Q', VK_RBUTTON}, {'E'}, {'Z'}, {'C'},
++    /* (Plus: Enter, as Project Dodo has it. A pad's A arrives as Enter through Steam Input's Desktop layout when the
++       game is started outside Steam (as on the Steam Deck in Desktop Mode), so Enter opens the pause menu too, as it
++       did upstream (#1992, #1563). binds_load still moves a file's old Tab-and-Enter pair away (options_version 8),
++       and a player's own choice is kept) */
++    {VK_RETURN}, {VK_ESCAPE}, {VK_LEFT}, {VK_UP}, {VK_RIGHT}, {VK_DOWN}, {'W'}, {'S'}, {'A'}, {'D'}, {'I'}, {'K'},
++    {'J'}, {'L'}, {0}, {0}, {0}, {0}, {0}, {VK_CAPITAL}};   /* (the five note rows start unset: oc_pad_word; the HUD's
++                                                               and Sprint too) */
+ static volatile LONG toggle_reset, sprint_reset_pending, hud_bind_generation;
+ static HoldToggle toggles;
+ void hos_input_clear_toggles(void) { InterlockedExchange(&toggle_reset, 1); }
+--- a/tests/test_bound_keys.py
++++ b/tests/test_bound_keys.py
+@@ -2,7 +2,8 @@
+ the Switch's buttons (host/nn_hid.c).
+ 
+ host/nn_hid.c's binding table and its bound_down are compiled alone, against fake key states and a fake
+-inhale_options.ini: the defaults (WASD, the arrows, the mouse's left button Y and right button ZL), a mouse button
++inhale_options.ini: the defaults (Project Dodo's layout: WASD, IJKL the camera, the arrows the D-pad, the mouse's
++left button B and right button L), a mouse button
+ only while the mouse is captured and only once the click that captured it was let go (the side buttons also while one
+ of the game's menus has the mouse, Inhale #1306), key_move_up from the file, a
+ pad_ line for a keys-only control ignored, a key taken from the control that had it, and Enter with Alt still no key.
+@@ -63,6 +64,7 @@
+ #define VK_XBUTTON1 0x05
+ #define VK_XBUTTON2 0x06
+ #define VK_TAB 0x09
++#define VK_ESCAPE 0x1B
+ #define VK_RETURN 0x0D
+ #define VK_SHIFT 0x10
+ #define VK_CONTROL 0x11
+@@ -118,10 +120,22 @@
+     CHECK(hos_binding(HOS_BIND_KEY, HOS_KEY_MOVE_UP, 0) == 'Z');   /* from the file */
+     CHECK(hos_binding(HOS_BIND_KEY, HOS_KEY_MOVE_LEFT, 0) == 'A');   /* the default */
+     CHECK(hos_binding(HOS_BIND_PAD, HOS_KEY_MOVE_UP, 0) == -1);   /* no gamepad input for a keys-only control */
++    /* (inhale) the defaults are Project Dodo's keyboard layout (host/nn_hid.c key_default) */
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_A, 0) == VK_SPACE && hos_binding(HOS_BIND_KEY, HOS_SW_B, 0) == VK_SHIFT);
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_X, 0) == 'X' && hos_binding(HOS_BIND_KEY, HOS_SW_Y, 0) == 'F');
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_L, 0) == 'Q' && hos_binding(HOS_BIND_KEY, HOS_SW_R, 0) == 'E');
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_ZL, 0) == 'Z' && hos_binding(HOS_BIND_KEY, HOS_SW_ZR, 0) == 'C');
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_PLUS, 0) == VK_RETURN && hos_binding(HOS_BIND_KEY, HOS_SW_MINUS, 0) == VK_ESCAPE);
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_LEFT, 0) == VK_LEFT && hos_binding(HOS_BIND_KEY, HOS_SW_UP, 0) == VK_UP);
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_RIGHT, 0) == VK_RIGHT && hos_binding(HOS_BIND_KEY, HOS_SW_DOWN, 0) == VK_DOWN);
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_KEY_CAM_UP, 0) == 'I' && hos_binding(HOS_BIND_KEY, HOS_KEY_CAM_DOWN, 0) == 'K');
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_KEY_CAM_LEFT, 0) == 'J' && hos_binding(HOS_BIND_KEY, HOS_KEY_CAM_RIGHT, 0) == 'L');
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_KEY_MOVE_DOWN, 0) == 'S' && hos_binding(HOS_BIND_KEY, HOS_KEY_MOVE_LEFT, 0) == 'A' &&
++          hos_binding(HOS_BIND_KEY, HOS_KEY_MOVE_RIGHT, 0) == 'D');
+     CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_B, 1) == VK_LBUTTON && hos_binding(HOS_BIND_KEY, HOS_SW_L, 1) == VK_RBUTTON);
+     release(), held['Z'] = 1;
+     CHECK(bound_down(HOS_KEY_MOVE_UP, 0));
+-    release(), held[VK_LEFT] = 1;
++    release(), held['J'] = 1;
+     CHECK(bound_down(HOS_KEY_CAM_LEFT, 0));
+     /* the mouse's left button: held when the capture begins, it counts only after it was let go */
+     release(), held[VK_LBUTTON] = 1;
+@@ -150,8 +164,8 @@
+     hos_bind(HOS_BIND_KEY, HOS_SW_X, 1, 0), hos_bind(HOS_BIND_KEY, HOS_SW_Y, 1, 0), hos_bind(HOS_BIND_KEY, HOS_SW_R, 1, 0);
+     release(), mouse_buttons_arm(0, 0);
+     /* a key bound to a keys-only control is taken from the button that had it */
+-    hos_bind(HOS_BIND_KEY, HOS_KEY_CAM_UP, 0, 'F');
+-    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_X, 0) == 0 && hos_binding(HOS_BIND_KEY, HOS_KEY_CAM_UP, 0) == 'F');
++    hos_bind(HOS_BIND_KEY, HOS_KEY_CAM_UP, 0, 'X');
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_X, 0) == 0 && hos_binding(HOS_BIND_KEY, HOS_KEY_CAM_UP, 0) == 'X');
+     hos_bind(HOS_BIND_PAD, HOS_KEY_CAM_UP, 0, HOS_PAD_SOUTH);   /* no gamepad input for it: ignored */
+     CHECK(hos_binding(HOS_BIND_PAD, HOS_SW_B, 0) == HOS_PAD_SOUTH);
+     /* Enter with Alt is fullscreen, not A */
+@@ -199,7 +213,7 @@
+     CHECK(hos_binding(HOS_BIND_PAD, HOS_SW_A, 1) == -1 && bound_pad_buttons(face) == a);
+     CHECK(toggle_reset);
+     /* A live shortcut may overlap the original key and both gamepad slots. It owns each physical press.
+-       ((inhale) from here on A's key is Space, X's F and L Shift with the mouse's right button: this fork's key_default) */
++       ((inhale) from here on A's key is Space, X's X and L Q with the mouse's right button: this fork's key_default) */
+     CHECK(hos_binding(HOS_BIND_KEY, HOS_KEY_TOGGLE_HUD, 0) == 0);
+     CHECK(hos_binding(HOS_BIND_PAD, HOS_KEY_TOGGLE_HUD, 0) == -1);
+     release(), hud_shortcut(1, 0);
+@@ -251,7 +265,7 @@
+     hos_bind(HOS_BIND_KEY, HOS_SW_L, 1, 0);
+     CHECK(!hos_binding_is_default(HOS_SW_L));
+     CHECK(hos_reset_binding(HOS_SW_L) && hos_binding_is_default(HOS_SW_L));
+-    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_L, 0) == VK_SHIFT && hos_binding(HOS_BIND_KEY, HOS_SW_L, 1) == VK_RBUTTON);
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_L, 0) == 'Q' && hos_binding(HOS_BIND_KEY, HOS_SW_L, 1) == VK_RBUTTON);
+     hos_bind(HOS_BIND_KEY, HOS_SW_A, 0, 'T');
+     hos_bind(HOS_BIND_KEY, HOS_SW_X, 1, VK_SPACE);
+     hos_bind(HOS_BIND_PAD, HOS_SW_A, 1, HOS_PAD_RPADDLE1);
+@@ -289,11 +303,11 @@
+     uint64_t conflicts;
+     const uint64_t a_row = UINT64_C(1) << HOS_SW_A;
+     CHECK(!hos_rebind_control(HOS_BIND_KEY, HOS_SW_X, 0, VK_SPACE, 0, &conflicts) && conflicts == a_row);
+-    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_X, 0) == 'F' && hos_binding(HOS_BIND_KEY, HOS_SW_A, 0) == VK_SPACE);
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_X, 0) == 'X' && hos_binding(HOS_BIND_KEY, HOS_SW_A, 0) == VK_SPACE);
+     hos_bind(HOS_BIND_KEY, HOS_SW_Y, 0, VK_SPACE);
+     CHECK(!hos_rebind_control(HOS_BIND_KEY, HOS_SW_X, 0, VK_SPACE, a_row, &conflicts) &&
+           conflicts == (UINT64_C(1) << HOS_SW_Y));
+-    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_Y, 0) == VK_SPACE && hos_binding(HOS_BIND_KEY, HOS_SW_X, 0) == 'F');
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_Y, 0) == VK_SPACE && hos_binding(HOS_BIND_KEY, HOS_SW_X, 0) == 'X');
+     CHECK(hos_rebind_control(HOS_BIND_KEY, HOS_SW_X, 0, VK_SPACE, conflicts, &conflicts));
+     CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_X, 0) == VK_SPACE && hos_binding(HOS_BIND_KEY, HOS_SW_Y, 0) == 0);
+     hos_bind(HOS_BIND_PAD, HOS_SW_A, 1, HOS_PAD_RPADDLE1);
+--- a/tests/test_ocarina_note_bindings.py
++++ b/tests/test_ocarina_note_bindings.py
+@@ -50,6 +50,7 @@
+ #define VK_RBUTTON 0x02
+ #define VK_MBUTTON 0x04
+ #define VK_TAB 0x09
++#define VK_ESCAPE 0x1B
+ #define VK_RETURN 0x0D
+ #define VK_SHIFT 0x10
+ #define VK_CONTROL 0x11
+@@ -128,8 +129,8 @@
+     hos_bind(HOS_BIND_KEY, HOS_KEY_OC_NOTE_A, 0, 'V');
+     CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_B, 0) == 'V' && hos_binding(HOS_BIND_KEY, HOS_KEY_OC_NOTE_A, 0) == 'V');
+     /* a normal row still takes its key from the other normal rows (not from note rows) */
+-    hos_bind(HOS_BIND_KEY, HOS_SW_A, 0, 'E');
+-    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_B, 0) != 'E');
++    hos_bind(HOS_BIND_KEY, HOS_SW_A, 0, 'Q');
++    CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_L, 0) != 'Q');
+     /* (e) pad inputs: a normal row's bind swaps among the Switch rows and leaves the note rows alone... */
+     hos_bind(HOS_BIND_PAD, HOS_KEY_OC_NOTE_R, 0, HOS_PAD_RSHOULDER);
+     hos_bind(HOS_BIND_PAD, HOS_SW_B, 0, HOS_PAD_RSHOULDER);
+--- a/tests/test_ocarina_notes.py
++++ b/tests/test_ocarina_notes.py
+@@ -52,6 +52,7 @@
+ #define VK_XBUTTON1 0x05
+ #define VK_XBUTTON2 0x06
+ #define VK_TAB 0x09
++#define VK_ESCAPE 0x1B
+ #define VK_RETURN 0x0D
+ #define VK_SHIFT 0x10
+ #define VK_CONTROL 0x11
+@@ -127,7 +128,7 @@
+     binds_load();
+     /* (unset) rows the player never bound change nothing: the game's own note buttons play on */
+     hos_oc_wait = 1, hos_oc_beat++;
+-    release(), held[VK_SHIFT] = held[VK_SPACE] = 1;   /* the l and a rows' own keys */
++    release(), held['Q'] = held[VK_SPACE] = 1;   /* the l and a rows' own keys */
+     oc_notes();
+     CHECK(hos_oc_note_bits == 0);
+     const uint64_t own = switch_bits();
+@@ -144,7 +145,7 @@
+     /* (a) NumPad 4 is the (A) note and also bound to D-pad down: during the wait it is only the note */
+     hos_bind(HOS_BIND_KEY, HOS_SW_DOWN, 0, VK_NUMPAD4);   /* shared: both rows hold it */
+     hos_oc_wait = 1;
+-    release(), held[VK_NUMPAD4] = held['2'] = 1;
++    release(), held[VK_NUMPAD4] = held[VK_UP] = 1;
+     oc_notes();
+     CHECK((hos_oc_note_bits & (1ULL << 2)) != 0);
+     CHECK(!(switch_bits() & (1ULL << HOS_SW_DOWN)));            /* consumed as the note */
+@@ -157,14 +158,14 @@
+     CHECK((hos_oc_note_bits & (1ULL << 1)) != 0);
+     CHECK(!bound_down(HOS_KEY_MOVE_LEFT, 0));
+     /* (c) the (L) note's pad input is the l row's (both HOS_PAD_LSHOULDER by default): during the wait the pad
+-       gives the note, not L, while l's own key (Shift) still gives L */
++       gives the note, not L, while l's own key (Q) still gives L */
+     hos_oc_wait = 1;
+     release();
+     pad_raw_now = 1 << HOS_PAD_LSHOULDER;
+     oc_notes();
+     CHECK((hos_oc_note_bits & 1ULL) != 0);
+     CHECK((pad_bits(1ULL << HOS_PAD_LSHOULDER) & (1ULL << HOS_SW_L)) == 0);
+-    held[VK_SHIFT] = 1;
++    held['Q'] = 1;
+     oc_notes();
+     CHECK((switch_bits() & (1ULL << HOS_SW_L)) != 0);
+     pad_raw_now = 0;
+@@ -183,7 +184,7 @@
+        else; native presses of A/X/Y/L/R cannot reach the game's note code */
+     hos_oc_wait = 1;
+     release();
+-    held[VK_NUMPAD2] = held[VK_SHIFT] = held[VK_SPACE] = 1;   /* the (R) note; keys of the l and a rows */
++    held[VK_NUMPAD2] = held['Q'] = held[VK_SPACE] = 1;   /* the (R) note; keys of the l and a rows */
+     oc_notes();
+     const uint64_t raww = switch_bits();
+     CHECK((raww & (1ULL << HOS_SW_L)) && (raww & (1ULL << HOS_SW_A)));   /* the physical presses are real */
+@@ -208,7 +209,7 @@
+     CHECK(hos_binding(HOS_BIND_KEY, HOS_SW_Y, 0) == VK_LBUTTON);
+     /* (j) the note window shares read_input's own gates: Insert menu open, or the game behind another window, and
+        the word the game reads is the player's own; a pad input still held since the menu plays no note */
+-    release(), held[VK_NUMPAD2] = held[VK_SHIFT] = held[VK_SPACE] = 1;
++    release(), held[VK_NUMPAD2] = held['Q'] = held[VK_SPACE] = 1;
+     hos_oc_wait = 1;
+     oc_notes();
+     const uint64_t raw2 = switch_bits();
+--- a/tests/test_pad_layout.py
++++ b/tests/test_pad_layout.py
+@@ -61,6 +61,7 @@
+ #define VK_XBUTTON1 0x05
+ #define VK_XBUTTON2 0x06
+ #define VK_TAB 0x09
++#define VK_ESCAPE 0x1B
+ #define VK_RETURN 0x0D
+ #define VK_SHIFT 0x10
+ #define VK_CONTROL 0x11
+--- a/tests/test_plus_binding.py
++++ b/tests/test_plus_binding.py
+@@ -1,14 +1,15 @@
+-"""Plus is not on the key a pad's A becomes, and a pad's A is the game's B, never its pause (#1992).
++"""Plus follows Project Dodo's default keyboard layout: Enter is Plus, and a pad's A is the game's B.
+ 
+ A game launched outside Steam keeps Steam Input's Desktop layout over its window: the pad's A arrives as Enter, B and
+-Menu as Escape and View as Tab, on top of the pad SDL reads. host/nn_hid.c binds the keyboard's Enter to Plus (the
+-game's pause) until options_version 8, so every A press opened the pause menu. The pad itself maps by position (an Xbox
+-pad's bottom button is the Switch's B) and its Start is Plus; nothing in host/pad_sdl.c or bound_pad_buttons can make A
+-Plus.
++Menu as Escape and View as Tab, on top of the pad SDL reads. Upstream bound the keyboard's Enter to Plus (the game's
++pause) until options_version 8, so every A press opened the pause menu (#1992); this fork puts Plus on Enter again, as
++Project Dodo has it, so that by choice returns, and binds_load still moves an old file's Tab-and-Enter pair to Tab
++alone. The pad itself maps by position (an Xbox pad's bottom button is the Switch's B) and its Start is Plus; nothing
++in host/pad_sdl.c or bound_pad_buttons can make A Plus.
+ 
+ host/nn_hid.c's binding table, binds_load and bound_down are compiled with fakes for the options file and the key states
+ (as tests/test_bound_keys.py compiles them), once per file: the reporter's inhale_options.ini, a file that chose
+-Enter for Plus, and no file.
++Enter for Plus first, and no file.
+ 
+ python -I -B tests/test_plus_binding.py [--cc gcc]
+ """
+@@ -69,6 +70,7 @@
+ #define VK_XBUTTON1 0x05
+ #define VK_XBUTTON2 0x06
+ #define VK_TAB 0x09
++#define VK_ESCAPE 0x1B
+ #define VK_RETURN 0x0D
+ #define VK_SHIFT 0x10
+ #define VK_CONTROL 0x11
+@@ -102,7 +104,9 @@
+ static void release(void) { memset(held, 0, sizeof held); }
+ int main(int argc, char **argv) {
+     ini_dir = argv[1];
+-    const int enter_chosen = argc > 2 && !strcmp(argv[2], "chosen");
++    const char *file = argc > 2 ? argv[2] : "fresh";
++    const int reporter = !strcmp(file, "reporter");   /* (the old Tab-and-Enter pair: moved to Tab alone) */
++    const int chosen = !strcmp(file, "chosen");       /* (Enter first: not the default pair, so it is the player's) */
+     binds_load();
+     /* the reporter's pad: the bottom face button is the Switch's B, Start is Plus, nothing else is Plus */
+     CHECK(hos_binding(HOS_BIND_PAD, HOS_SW_A, 0) == HOS_PAD_EAST);
+@@ -111,20 +115,21 @@
+     CHECK(bound_pad_buttons(1ULL << HOS_PAD_SOUTH) == (1ULL << HOS_SW_B));
+     CHECK(bound_pad_buttons(1ULL << HOS_PAD_START) == (1ULL << HOS_SW_PLUS));
+     CHECK(bound_pad_buttons(1ULL << HOS_PAD_BACK) == (1ULL << HOS_SW_MINUS));
+-    /* Enter is what Steam Input's Desktop layout sends for the pad's A: it presses Plus only where the player chose it */
++    /* Enter is what Steam Input's Desktop layout sends for the pad's A. Project Dodo's layout puts it on Plus, so it
++       presses Plus by default and for the player who chose it; the reporter's old Tab-and-Enter file lost it */
+     release(), held[VK_RETURN] = 1;
+-    CHECK(bound_down(HOS_SW_PLUS, 0) == enter_chosen);
++    CHECK(bound_down(HOS_SW_PLUS, 0) == !reporter);
+     CHECK((hos_binding(HOS_BIND_KEY, HOS_SW_PLUS, 0) == VK_RETURN ||
+-           hos_binding(HOS_BIND_KEY, HOS_SW_PLUS, 1) == VK_RETURN) == enter_chosen);
+-    /* Tab, the other key the Desktop layout sends for a pad's View, still presses Plus: the game keeps a pause key */
++           hos_binding(HOS_BIND_KEY, HOS_SW_PLUS, 1) == VK_RETURN) == !reporter);
++    /* Tab, the other key the Desktop layout sends for a pad's View, is Plus in the reporter's and the chosen file alone */
+     release(), held[VK_TAB] = 1;
+-    CHECK(bound_down(HOS_SW_PLUS, 0));
+-    /* and Enter is not another control's key either, so nothing else fires from it. (inhale) But A: this fork puts
+-       Enter on A by default (host/nn_hid.c's key_default), so the pad's A that Steam Input sends as Enter is A again */
++    CHECK(bound_down(HOS_SW_PLUS, 0) == (reporter || chosen));
++    /* and Enter is not another control's key either, so nothing else fires from it (A is Space in this layout) */
+     release(), held[VK_RETURN] = 1;
+     for (int i = 0; i < HOS_SW_N; i++)
+-        if (i != HOS_SW_PLUS && i != HOS_SW_A) CHECK(!bound_down(i, 0));
+-    if (!fails) printf("PASS: %s\n", enter_chosen ? "a chosen Enter is kept" : "Plus is not on the pad A's key");
++        if (i != HOS_SW_PLUS) CHECK(!bound_down(i, 0));
++    if (!fails) printf("PASS: %s\n", reporter ? "an old Tab-and-Enter file keeps Tab alone"
++        : chosen ? "a chosen Enter is kept" : "Plus is on Enter, Project Dodo's layout");
+     return fails != 0;
+ }
+ """
+@@ -157,15 +162,15 @@
+                                 "-I", str(ROOT / "gpu"), str(c), "-o", str(exe)], text=True, capture_output=True)
+         if build.returncode:
+             raise SystemExit("the fixture does not compile:\n" + build.stderr)
+-        for name, text, case in (("reporter", REPORTER, ""), ("chosen", CHOSEN, "chosen")):
++        for name, text in (("reporter", REPORTER), ("chosen", CHOSEN)):
+             folder = tmp / name
+             folder.mkdir()
+             (folder / "inhale_options.ini").write_text(text, encoding="utf-8")
+-            subprocess.run([str(exe), str(folder)] + ([case] if case else []), check=True)
+-        # a fresh install, no file: the defaults must not have Enter on Plus either
++            subprocess.run([str(exe), str(folder), name], check=True)
++        # a fresh install, no file: Plus is Enter, as Project Dodo has it
+         empty = tmp / "fresh"
+         empty.mkdir()
+-        subprocess.run([str(exe), str(empty)], check=True)
++        subprocess.run([str(exe), str(empty), "fresh"], check=True)
+ 
+ 
+ if __name__ == "__main__":

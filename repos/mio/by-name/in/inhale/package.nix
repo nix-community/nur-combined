@@ -12,7 +12,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "inhale";
   inherit (inhale-launcher) version src;
 
-  patches = [ ./0001-game-dir-env.patch ];
+  patches = [
+    ./0001-game-dir-env.patch
+    ../inhale-launcher/0002-projectdodo-key-layout.patch
+  ];
 
   nativeBuildInputs = [
     inhale-launcher

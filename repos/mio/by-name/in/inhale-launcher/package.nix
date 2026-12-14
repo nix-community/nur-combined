@@ -67,7 +67,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     hash = "sha256-7Z83j201wr7rjFYmvhiJrSKjwWXlJf7qclKY08mZTAU=";
   };
 
-  patches = [ ./0001-gui-start-at-game-screen.patch ];
+  patches = [
+    ./0001-gui-start-at-game-screen.patch
+    ./0002-projectdodo-key-layout.patch
+  ];
 
   nativeBuildInputs = [ makeBinaryWrapper ];
   strictDeps = true;
