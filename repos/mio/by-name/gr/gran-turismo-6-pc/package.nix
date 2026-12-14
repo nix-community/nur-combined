@@ -16,6 +16,7 @@
   SDL2,
   sdl3,
   vulkan-loader,
+  xdg-user-dirs,
 }:
 
 let
@@ -105,7 +106,10 @@ stdenv.mkDerivation {
   pname = "gran-turismo-6-pc";
   inherit version src;
 
-  patches = [ ./bundle-firmware.patch ];
+  patches = [
+    ./bundle-firmware.patch
+    ./shortcut-wrapper.patch
+  ];
 
   nativeBuildInputs = [
     copyDesktopItems
@@ -158,11 +162,40 @@ stdenv.mkDerivation {
       --add-flags "-m gt6launcher" \
       --prefix PYTHONPATH : "$out/share/gran-turismo-6-pc" \
       --prefix LD_LIBRARY_PATH : "${sdlLibPath}" \
+      --prefix PATH : "${lib.makeBinPath [ xdg-user-dirs ]}" \
       --set-default GT6L_RPCS3 "$out/bin/rpcs3-gt6" \
       --set-default SSL_CERT_FILE "${cacert}/etc/ssl/certs/ca-bundle.crt"
 
     # find_rpcs3 treats a binary whose name contains "gt6" as the patched build.
     makeWrapper ${rpcs3Gt6}/bin/rpcs3 $out/bin/rpcs3-gt6
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+
+    export HOME="$TMPDIR/gt6-home"
+    export XDG_DATA_HOME="$HOME/.local/share"
+    export XDG_CONFIG_HOME="$HOME/.config"
+    export PATH="$out/bin:$PATH"
+    PYTHONPATH="$out/share/gran-turismo-6-pc" ${python}/bin/python3 - <<'PY'
+    import os
+    import shlex
+    import subprocess
+    from pathlib import Path
+
+    from gt6launcher import shortcut
+
+    entry = Path(shortcut.create()).read_text()
+    command = next(line.removeprefix("Exec=") for line in entry.splitlines() if line.startswith("Exec="))
+    args = shlex.split(command)
+    assert args == ["gt6-launcher", "play"], args
+    env = os.environ.copy()
+    del env["PYTHONPATH"]
+    subprocess.run([*args, "--help"], cwd=Path.home(), env=env, check=True)
+    PY
+
+    runHook postInstallCheck
   '';
 
   passthru = {

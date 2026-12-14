@@ -236,7 +236,6 @@ exportedByName
   cider = pkgs.callPackage ./pkgs/cider {
     electron = electron_castlabs_38;
   };
-  mkw-recomp-launcher = mkw-recomp.override { launcherOnly = true; };
 
   local-ai-cuda = local-ai.override { with_cublas = true; };
   mdbook-generate-summary = v3overrideAttrs (pkgs.callPackage ./pkgs/mdbook-generate-summary { });

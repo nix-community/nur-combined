@@ -1,0 +1,11 @@
+--- a/gt6launcher/shortcut.py
++++ b/gt6launcher/shortcut.py
+@@ -23,7 +23,7 @@
+         return [os.path.abspath(os.environ["APPIMAGE"]), "play"]
+     if getattr(sys, "frozen", False):
+         return [os.path.abspath(sys.executable), "play"]
+-    return [sys.executable, "-m", "gt6launcher", "play"]
++    return ["gt6-launcher", "play"]
+
+
+ def desktop_dir() -> str:

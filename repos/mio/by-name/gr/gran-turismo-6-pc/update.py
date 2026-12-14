@@ -39,9 +39,10 @@ def replace_once(package: Path, text: str, pattern: str, replacement: str) -> st
     return updated
 
 
-def rpcs3_source_hash(revision: str) -> str:
+def rpcs3_source_hash(root: Path, revision: str) -> str:
     expression = (
-        'let p = import <nixpkgs> { config.allowUnfree = true; }; in '
+        f'let flake = builtins.getFlake {json.dumps(str(root))}; '
+        'p = import flake.inputs.nixpkgs {}; in '
         'p.fetchFromGitHub { owner = "RPCS3"; repo = "rpcs3"; '
         f' rev = "{revision}"; hash = p.lib.fakeHash; '
         f' postCheckout = "cd $out/3rdparty; git submodule update --init {RPCS3_SUBMODULES}"; }}'
@@ -121,7 +122,7 @@ def main() -> None:
         raise SystemExit("update.py: no full RPCS3_COMMIT in .github/workflows/linux.yml")
     rpcs3_revision = rpcs3_match.group(1)
     rpcs3_date = rpcs3_commit_date(rpcs3_revision)
-    rpcs3_hash = rpcs3_source_hash(rpcs3_revision)
+    rpcs3_hash = rpcs3_source_hash(root, rpcs3_revision)
     firmware_version, firmware_url, firmware_hash = latest_firmware()
 
     text = package.read_text(encoding="utf-8")
