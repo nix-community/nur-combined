@@ -3,15 +3,15 @@
 { fetchurl, stdenv }:
 
 let
-  version = "0.6.3";
+  version = "0.7.0";
   sources = {
     "aarch64-linux" = {
-      url = "https://github.com/waywallen/waywallen/releases/download/v0.6.3/waywallen-0.6.3-aarch64.AppImage";
-      hash = "sha256-Md8ijp/7iD3qEH0kaDmh12IbIurJxe++aYXXYZ2peEQ=";
+      url = "https://github.com/waywallen/waywallen/releases/download/v0.7.0/waywallen-0.7.0-aarch64.AppImage";
+      hash = "sha256-UcYiA04rQWdiAQ8Y5lcTlOBUFliMPuR7c/o8dqwZdn4=";
     };
     "x86_64-linux" = {
-      url = "https://github.com/waywallen/waywallen/releases/download/v0.6.3/waywallen-0.6.3-x86_64.AppImage";
-      hash = "sha256-FIz/rGp0Tnso59QhrJoGkoOicMpfVlI2WFUUmwDCojg=";
+      url = "https://github.com/waywallen/waywallen/releases/download/v0.7.0/waywallen-0.7.0-x86_64.AppImage";
+      hash = "sha256-TYEk9PnRetjG6yxz/9v97x30r58XGIzjvFMvXpejUdQ=";
     };
   };
   source =

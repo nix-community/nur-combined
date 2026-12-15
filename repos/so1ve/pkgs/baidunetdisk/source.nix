@@ -3,11 +3,11 @@
 { fetchurl }:
 
 let
-  version = "8.9.7";
+  version = "8.11.2";
   src = fetchurl {
     curlOptsList = [ "--compressed" ];
-    url = "https://pkg-ant.baidu.com/issue/netdisk/LinuxGuanjia/8.9.7/baidunetdisk_8.9.7_amd64.deb";
-    hash = "sha256-bApd9P6Q9/GqXgfppwROPk0bbMqnvqvcH3+cwl+jsxw=";
+    url = "https://pkg-ant.baidu.com/issue/netdisk/LinuxGuanjia/8.11.2/baidunetdisk_8.11.2_amd64.deb";
+    hash = "sha256-bA9Dj5jka+sJ797xj/c1hYqZVawS7zVKQQxPiU0LvDo=";
   };
 in
 {
