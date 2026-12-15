@@ -22,6 +22,11 @@ let
   ];
 in
 
+# The package is null when it isn't available for this platform. Failing the assertion
+# lets mkFlake's tryEval leave the image out, as it does for mkAppImage, instead of
+# claiming every platform for it and failing on package.pname.
+assert package != null;
+
 dockerTools.buildLayeredImage (
   (removeAttrs args [
     "src"

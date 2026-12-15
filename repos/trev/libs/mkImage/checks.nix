@@ -46,6 +46,13 @@ let
     passthruValue = "preserved";
   };
 
+  # mkFlake sets the platforms a package isn't available for to null
+  unavailable = mkImage {
+    src = package // {
+      ${target} = null;
+    };
+  };
+
   overrides = mkImage {
     src = package;
     name = "custom-name";
@@ -99,4 +106,8 @@ in
         "aarch64-linux"
       ];
     pkgs.runCommand "mkImage-overrides" { } "touch $out";
+
+  unavailable =
+    assert !(builtins.tryEval unavailable).success;
+    pkgs.runCommand "mkImage-unavailable" { } "touch $out";
 }
