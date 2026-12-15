@@ -8,12 +8,12 @@
 {
   ai-usagebar = {
     pname = "ai-usagebar";
-    version = "v1.58.0";
+    version = "v1.59.0";
     src = fetchFromGitHub {
       owner = "akitaonrails";
       repo = "ai-usagebar";
-      tag = "v1.58.0";
-      hash = "sha256-DDSVBmrhZzFrFn9YJReLhJ1p1FCDMSd4AW4zdIxUV6M=";
+      tag = "v1.59.0";
+      hash = "sha256-g3k/0mmsgBNwD0MotEWY43hxhEs0cunvo+jsYmAG4jc=";
     };
   };
   aioshutil = {
@@ -287,10 +287,10 @@
   };
   zcode = {
     pname = "zcode";
-    version = "4.2.0";
+    version = "4.2.1";
     src = fetchurl {
-      url = "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.0/linux-x64/ZCode-4.2.0-linux-x64.deb";
-      hash = "sha256-eJxYtatGXuOgiKJ8SaDw6bHuW994hhCi+2RUcGbXWNo=";
+      url = "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.1/linux-x64/ZCode-4.2.1-linux-x64.deb";
+      hash = "sha256-BFmrjTIa/6bfMCsoOZdjfAl6NDoX/43pvdjQCB5fsIc=";
     };
   };
   zhconv-rs = {

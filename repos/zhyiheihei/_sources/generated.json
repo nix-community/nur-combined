@@ -13,12 +13,12 @@
             "name": null,
             "owner": "akitaonrails",
             "repo": "ai-usagebar",
-            "rev": "v1.58.0",
-            "sha256": "sha256-DDSVBmrhZzFrFn9YJReLhJ1p1FCDMSd4AW4zdIxUV6M=",
+            "rev": "v1.59.0",
+            "sha256": "sha256-g3k/0mmsgBNwD0MotEWY43hxhEs0cunvo+jsYmAG4jc=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v1.58.0"
+        "version": "v1.59.0"
     },
     "aioshutil": {
         "cargoLock": null,
@@ -563,11 +563,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-eJxYtatGXuOgiKJ8SaDw6bHuW994hhCi+2RUcGbXWNo=",
+            "sha256": "sha256-BFmrjTIa/6bfMCsoOZdjfAl6NDoX/43pvdjQCB5fsIc=",
             "type": "url",
-            "url": "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.0/linux-x64/ZCode-4.2.0-linux-x64.deb"
+            "url": "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.1/linux-x64/ZCode-4.2.1-linux-x64.deb"
         },
-        "version": "4.2.0"
+        "version": "4.2.1"
     },
     "zhconv-rs": {
         "cargoLock": null,
