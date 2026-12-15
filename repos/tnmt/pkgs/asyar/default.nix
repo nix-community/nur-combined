@@ -3,7 +3,7 @@
   stdenv,
   fetchurl,
   appimageTools,
-  makeWrapper,
+  autoPatchelfHook,
 }:
 
 let
@@ -29,15 +29,31 @@ let
   };
 
   # Wayland ではアプリがグローバルショートカットを取れないため、WM のキー
-  # バインドから呼ぶ起動用コマンド。
-  summon = fetchurl {
-    url = "${base}/asyar-summon_${linuxArch}";
-    hash =
-      {
-        amd64 = "sha256-5EN+rQInRBIvVpmW7EY9CYxWelg6zHPhQO62aW2iQyA=";
-        aarch64 = "sha256-JQP0oZLTp6Orl+/0IV5YavOIeD5+W9IPVTwZekW8FTY=";
-      }
-      .${linuxArch};
+  # バインドから呼ぶ起動用コマンド。配布バイナリのインタープリタが
+  # /lib64/ld-linux-x86-64.so.2 固定で NixOS では実行できないため patchelf する。
+  summon = stdenv.mkDerivation {
+    pname = "asyar-summon";
+    inherit version;
+
+    src = fetchurl {
+      url = "${base}/asyar-summon_${linuxArch}";
+      hash =
+        {
+          amd64 = "sha256-5EN+rQInRBIvVpmW7EY9CYxWelg6zHPhQO62aW2iQyA=";
+          aarch64 = "sha256-JQP0oZLTp6Orl+/0IV5YavOIeD5+W9IPVTwZekW8FTY=";
+        }
+        .${linuxArch};
+    };
+
+    dontUnpack = true;
+    nativeBuildInputs = [ autoPatchelfHook ];
+    buildInputs = [ stdenv.cc.cc.lib ];
+
+    installPhase = ''
+      runHook preInstall
+      install -Dm755 $src $out/bin/asyar-summon
+      runHook postInstall
+    '';
   };
 
   meta = {
@@ -94,7 +110,7 @@ else
     src = appImage;
 
     extraInstallCommands = ''
-      install -Dm755 ${summon} $out/bin/asyar-summon
+      install -Dm755 ${summon}/bin/asyar-summon $out/bin/asyar-summon
       install -Dm644 ${contents}/asyar.desktop $out/share/applications/asyar.desktop
     '';
   }
