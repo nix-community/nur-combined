@@ -12,17 +12,17 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cascade";
-  version = "0.1.0-beta8";
+  version = "0.1.0-beta9";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "NLnetLabs";
     repo = "cascade";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-ElZsyriN/STm3zUaLA5iwi8ED5NmfEFHmvzm17I1ukA=";
+    hash = "sha256-EFkzSIOBYkrm8m5KEbZHuXNs7uUkY9prb3YDQMIVzVc=";
   };
 
-  cargoHash = "sha256-aMRvvJd5m8yDoylz1vdi0746u8Jx/9vfzhl3L0VHoiQ=";
+  cargoHash = "sha256-YGCR92CGCPxhCTSe/zfq8wc2wVOpphff2bJlJf4zJVQ=";
 
   nativeBuildInputs = [
     pkg-config

@@ -10,20 +10,20 @@
 }:
 (php.buildComposerProject2 (finalAttrs: {
   pname = "cdash";
-  version = "5.6.0";
+  version = "5.7.0";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "Kitware";
     repo = "CDash";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-WZtQV19ktTgxSI7konGs3fbMUtPRF1u3mchmpqMrhnA=";
+    hash = "sha256-cj87cpbpqDINtR3xSWCeofeCTx8jnuKzpnicDSMkjk0=";
   };
 
   npmDeps = fetchNpmDeps {
     name = "${finalAttrs.pname}-${finalAttrs.version}-npm-deps";
     inherit (finalAttrs) src;
-    hash = "sha256-GuhPOJk+TuUoyHIA9jf+N0N4Acy2HHchao5bS42+Isg=";
+    hash = "sha256-TJ8F0QA2AIUUN47aEhPEI8YTLGFkUz7choTYrpNX4zA=";
   };
 
   env = {
@@ -65,7 +65,7 @@
       }:
       enabled ++ [ all.xsl ];
   };
-  vendorHash = "sha256-Qt6RraeK9DL3GhN2LXxOrvWBFE49GWj/x4t35AGb7kA=";
+  vendorHash = "sha256-/uEOfb9ISIZKn32vbP6HvHSTagBF348yqL3e/erYAeQ=";
 
   passthru.updateScript = nix-update-script { };
 

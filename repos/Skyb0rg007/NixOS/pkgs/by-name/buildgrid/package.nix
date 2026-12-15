@@ -7,14 +7,14 @@
 
 python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "buildgrid";
-  version = "0.9.7";
+  version = "0.9.8";
   pyproject = true;
 
   src = fetchFromGitLab {
     owner = "BuildGrid";
     repo = "buildgrid";
     tag = finalAttrs.version;
-    hash = "sha256-4NNDzdduuvy79D4zVDIxpS9vdBMCSU01PegCsOtlLvc=";
+    hash = "sha256-3vp9pPkMGXEHdDdZNB3F7kS2CnGg2xgxAaO1VznuOX4=";
   };
 
   pythonRelaxDeps = [
