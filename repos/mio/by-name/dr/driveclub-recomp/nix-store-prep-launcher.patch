@@ -1,0 +1,197 @@
+--- a/tools/launcher_linux.cpp
++++ b/tools/launcher_linux.cpp
+@@ -75,7 +75,7 @@
+ // paths and state
+ // ------------------------------------------------------------------------------------------
+ struct Paths {
+-  fs::path appdir, share, data, data_pointer, default_data, patch_xml, font, probe, apprun,
++  fs::path appdir, share, data, prep, data_pointer, default_data, patch_xml, font, probe, apprun,
+       appimage, version;
+ };
+ 
+@@ -355,6 +355,7 @@
+ void SyncFolderBuffers();
+ void ValidateFolders();
+ bool FoldersOk();
++bool StorePrepared();
+ void EndSession();
+ void ApplyPreset(int preset);
+ void BeginSession();
+@@ -768,7 +769,14 @@
+   fs::create_directories(g_paths.data / "logs", ec);
+   fs::create_directories(g_paths.data / "user", ec);
+   fs::create_directories(g_paths.data / "mods", ec);
+-  fs::create_directories(g_paths.data / "prep", ec);
++  // Nix (and similar) ships a portable prep tree in the store: find it via
++  // DRIVECLUB_PREP_DIR instead of copying it into $HOME / XDG.
++  if (const char* prep_env = std::getenv("DRIVECLUB_PREP_DIR"); prep_env && *prep_env) {
++    g_paths.prep = prep_env;
++  } else {
++    g_paths.prep = g_paths.data / "prep";
++    fs::create_directories(g_paths.prep, ec);
++  }
+ 
+   g_version = Trim(ReadFile(g_paths.version));
+   if (g_version.empty()) g_version = "dev";
+@@ -849,6 +857,12 @@
+   return g_base_ok && g_update_ok;
+ }
+ 
++bool StorePrepared() {
++  return !g_paths.prep.empty() && IsFile(g_paths.prep / "boot-linked.bin") &&
++         IsFile(g_paths.prep / "content.bin") && IsFile(g_paths.prep / "patches.bin") &&
++         (std::getenv("DRIVECLUB_PREP_DIR") != nullptr);
++}
++
+ // ------------------------------------------------------------------------------------------
+ // patch XML
+ // ------------------------------------------------------------------------------------------
+@@ -968,8 +982,16 @@
+ void LoadSettings() {
+   const auto kv = ReadIni(LauncherIni());
+   const auto legacy = ReadIni(LegacyConfig());
+-  g.update = kv.count("update") ? kv.at("update") : (legacy.count("update") ? legacy.at("update") : std::string());
+-  g.base = kv.count("base") ? kv.at("base") : (legacy.count("base") ? legacy.at("base") : std::string());
++  if (const char* update_env = std::getenv("DRIVECLUB_UPDATE_DIR"); update_env && *update_env) {
++    g.update = update_env;
++  } else {
++    g.update = kv.count("update") ? kv.at("update") : (legacy.count("update") ? legacy.at("update") : std::string());
++  }
++  if (const char* base_env = std::getenv("DRIVECLUB_BASE_DIR"); base_env && *base_env) {
++    g.base = base_env;
++  } else {
++    g.base = kv.count("base") ? kv.at("base") : (legacy.count("base") ? legacy.at("base") : std::string());
++  }
+ 
+   g_patches = LoadPatches(g_paths.patch_xml);
+   g_has_selection = Exists(PatchesEnabled());
+@@ -1632,11 +1654,11 @@
+ bool LaunchGame(bool benchmark) {
+   std::vector<std::string> args = ParseLaunchOptions(g.launch_prefix, "").prefix;
+   args.push_back(g_paths.probe.string());
+-  args.push_back((g_paths.data / "prep/boot-linked.bin").string());
++  args.push_back((g_paths.prep / "boot-linked.bin").string());
+   args.push_back("--content-profile");
+-  args.push_back((g_paths.data / "prep/content.bin").string());
++  args.push_back((g_paths.prep / "content.bin").string());
+   args.push_back("--patches");
+-  args.push_back((g_paths.data / "prep/patches.bin").string());
++  args.push_back((g_paths.prep / "patches.bin").string());
+   args.push_back("--app0");
+   args.push_back(EffectiveUpdate());
+   if (g.base != EffectiveUpdate()) {
+@@ -1700,6 +1722,28 @@
+     SetStatus("Choose both game folders first.", true);
+     return;
+   }
++  // Prep already produced in the Nix build: launch the store image; do not re-prepare.
++  if (StorePrepared()) {
++    const bool unlock_dlc = g.dlc_unlock || g.unlock_all;
++    const bool unlock_all = g.unlock_all;
++    if (unlock_dlc) {
++      const std::string problem =
++          BuildUnlockFiles(EffectiveUpdate(), g.base, (g_paths.data / "unlock").string(), unlock_all);
++      g_unlock_ready = problem.empty();
++      g_unlock_error = problem;
++      if (!problem.empty()) AppendLog("add-on content: " + problem);
++    } else {
++      g_unlock_ready = false;
++      g_unlock_error.clear();
++    }
++    if (LaunchGame(g_bench_pending)) {
++      if (g_bench_pending)
++        g_bench_running = true;
++      else
++        g_quit = true;
++    }
++    return;
++  }
+   if (!IsFile(g_paths.patch_xml)) {
+     SetStatus("The patch file is missing from the AppImage: patches/DriveClub.xml", true);
+     return;
+@@ -2694,20 +2738,29 @@
+ // ------------------------------------------------------------------------------------------
+ void GamePage() {
+   if (BeginCard("GAME FILES")) {
+-    FolderRow(0, "Update folder (version 1.28)",
+-              "The DriveClub v1.28 update dump: the folder that contains eboot.bin.",
+-              g_update_buf, sizeof g_update_buf, g.update, g_update_ok, g_update_problem);
+-    ImGui::Spacing();
+-    FolderRow(1, "Base game folder", "The DriveClub base game dump: the folder that contains game000.dat.",
+-              g_base_buf, sizeof g_base_buf, g.base, g_base_ok, g_base_problem);
+-    if (g_merged) {
+-      ImGui::TextColored(kOk, "This is a merged 1.28 dump: the base folder is used for both.");
+-    } else if (g.update.empty() && g_base_ok) {
+-      ImGui::TextDisabled("If the base folder is a merged 1.28 dump, you can leave the update folder empty.");
++    if (StorePrepared()) {
++      ImGui::TextColored(kOk, "Game dump and preparation are provided by this package.");
++      ImGui::Spacing();
++      ImGui::TextWrapped("Prepared image: %s", g_paths.prep.string().c_str());
++      ImGui::TextWrapped("Game dump: %s", EffectiveUpdate().c_str());
++      ImGui::Spacing();
++      ImGui::TextWrapped("Settings, saves and logs go to %s.", g_paths.data.string().c_str());
++    } else {
++      FolderRow(0, "Update folder (version 1.28)",
++                "The DriveClub v1.28 update dump: the folder that contains eboot.bin.",
++                g_update_buf, sizeof g_update_buf, g.update, g_update_ok, g_update_problem);
++      ImGui::Spacing();
++      FolderRow(1, "Base game folder", "The DriveClub base game dump: the folder that contains game000.dat.",
++                g_base_buf, sizeof g_base_buf, g.base, g_base_ok, g_base_problem);
++      if (g_merged) {
++        ImGui::TextColored(kOk, "This is a merged 1.28 dump: the base folder is used for both.");
++      } else if (g.update.empty() && g_base_ok) {
++        ImGui::TextDisabled("If the base folder is a merged 1.28 dump, you can leave the update folder empty.");
++      }
++      ImGui::Spacing();
++      ImGui::TextWrapped("Your game folders are only read. The prepared image, settings, saves and logs go to %s.",
++                         g_paths.data.string().c_str());
+     }
+-    ImGui::Spacing();
+-    ImGui::TextWrapped("Your game folders are only read. The prepared image, settings, saves and logs go to %s.",
+-                       g_paths.data.string().c_str());
+   }
+   EndCard();
+ 
+@@ -2723,9 +2776,11 @@
+     if (ToggleRow("Show FPS counter", "Draws the frame rate in the top right corner while playing.", &g.show_fps)) g.dirty = true;
+     if (ToggleRow("Show pedal inputs", "Draws the clutch, brake and throttle travel in the bottom left while playing.",
+                   &g.show_pedals)) g.dirty = true;
+-    if (ToggleRow("Start the game when this window opens",
++    if (!StorePrepared() &&
++        ToggleRow("Start the game when this window opens",
+                   "Skip this launcher on the next start when both folders are already chosen.",
+-                  &g.autoplay)) g.dirty = true;
++                  &g.autoplay))
++      g.dirty = true;
+   }
+   EndCard();
+ 
+@@ -3198,7 +3253,8 @@
+ void LogsPage() {
+   if (BeginCard("LAST RUN")) {
+     if (g_log_text.empty()) {
+-      ImGui::TextDisabled("No run log yet. Press Play to prepare and start the game.");
++      ImGui::TextDisabled(StorePrepared() ? "No run log yet. Press Play to start the game."
++                                          : "No run log yet. Press Play to prepare and start the game.");
+     } else {
+       ImGui::PushStyleColor(ImGuiCol_ChildBg, kTrack);
+       ImGui::BeginChild("##last-run", ImVec2(ImGui::GetContentRegionAvail().x, 360), ImGuiChildFlags_Borders);
+@@ -3231,7 +3287,7 @@
+   if (BeginCard("LAUNCHER")) {
+     ImGui::TextWrapped("Launcher log: %s", (g_paths.data / "logs/launcher.log").string().c_str());
+     ImGui::TextWrapped("Game folders, settings and saves are never written to. The prepared image lives in %s.",
+-                       (g_paths.data / "prep").string().c_str());
++                       g_paths.prep.string().c_str());
+     ImGui::Spacing();
+     if (ImGui::Button("Join the Discord")) OpenPath("https://discord.gg/62b8jceumR");
+     ImGui::SameLine();
+@@ -3609,7 +3665,8 @@
+   } else if (!g_status.empty()) {
+     ImGui::TextColored(g_status_error ? kBad : kMuted, "%s", g_status.c_str());
+   } else if (FoldersOk()) {
+-    ImGui::TextDisabled("Ready. Press Play to prepare and start.");
++    ImGui::TextDisabled(StorePrepared() ? "Ready. Press Play to start."
++                                       : "Ready. Press Play to prepare and start.");
+   } else {
+     ImGui::TextDisabled("Choose both game folders, then press Play.");
+   }

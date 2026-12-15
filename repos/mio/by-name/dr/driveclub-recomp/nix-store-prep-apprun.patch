@@ -1,0 +1,72 @@
+--- a/packaging/appimage/AppRun
++++ b/packaging/appimage/AppRun
+@@ -123,11 +123,19 @@
+ export DRIVECLUB_DEFAULT_DATA_DIR="$default_data"
+ export DRIVECLUB_FONT="$share/fonts/001futura-webfont.ttf"
+ config=$data/config
+-if ! mkdir -p "$data/logs" "$data/prep" "$data/user" "$data/mods"; then
++# Readonly Nix prep stays in DRIVECLUB_PREP_DIR; only writable state uses $data.
++prep=${DRIVECLUB_PREP_DIR:-$data/prep}
++if ! mkdir -p "$data/logs" "$data/user" "$data/mods"; then
+     echo "DriveClub Recomp: cannot write to $data." >&2
+     echo "Put the AppImage in a writable folder, or set DRIVECLUB_DATA_DIR to one." >&2
+     exit 1
+ fi
++if [ -z "${DRIVECLUB_PREP_DIR:-}" ]; then
++    if ! mkdir -p "$data/prep"; then
++        echo "DriveClub Recomp: cannot write to $data/prep." >&2
++        exit 1
++    fi
++fi
+ 
+ read_config() {
+     local file key value
+@@ -208,9 +216,11 @@
+ 
+ Environment:
+   DRIVECLUB_UPDATE_DIR, DRIVECLUB_BASE_DIR  The two game folders, instead of the saved settings.
+-  DRIVECLUB_DATA_DIR                        Where the prepared game and settings live. Default:
++  DRIVECLUB_DATA_DIR                        Where settings, saves and logs live. Default:
+                                             data/ next to the AppImage when writable, otherwise
+                                             ~/.local/share/driveclub-recomp.
++  DRIVECLUB_PREP_DIR                        Readonly prepared image (boot-linked.bin, ...). When
++                                            set, preparation is skipped and that tree is used.
+   DRIVECLUB_PORTABLE=1                      Use data/ next to the AppImage when no folder has
+                                             been selected (or create a `portable` file there).
+   BB_*                                      Runtime options (see the project README).
+@@ -371,13 +381,20 @@
+ fi
+ 
+ stamp="$update_dir|$base_dir|$(stat -c '%s:%Y' "$update_dir/eboot.bin" 2>/dev/null || echo 0)"
+-prepared=$data/prep/boot-linked.bin
+-if [ "$repair" = 1 ] || [ ! -f "$prepared" ] || [ ! -f "$data/prep/content.bin" ] || \
+-   [ ! -f "$data/prep/patches.bin" ] || [ "$(cat "$data/prep/.source" 2>/dev/null || true)" != "$stamp" ]; then
++prepared=$prep/boot-linked.bin
++store_prepared=0
++if [ -n "${DRIVECLUB_PREP_DIR:-}" ] && [ -f "$prepared" ] && [ -f "$prep/content.bin" ] && \
++   [ -f "$prep/patches.bin" ]; then
++    store_prepared=1
++fi
++if [ "$store_prepared" = 1 ]; then
++    : # Nix (or similar) already prepared the portable image in the store.
++elif [ "$repair" = 1 ] || [ ! -f "$prepared" ] || [ ! -f "$prep/content.bin" ] || \
++   [ ! -f "$prep/patches.bin" ] || [ "$(cat "$prep/.source" 2>/dev/null || true)" != "$stamp" ]; then
+     echo "Preparing the game files (first start takes a moment) ..."
+     "$bindir/driveclub-prepare" --update "$update_dir" --base "$base_dir" --work "$data" \
+         --patches "$share/patches/DriveClub.xml"
+-    printf '%s' "$stamp" > "$data/prep/.source"
++    printf '%s' "$stamp" > "$prep/.source"
+ fi
+ 
+ export BB_GPU_USER_DIR=${BB_GPU_USER_DIR:-$data/user}
+@@ -399,8 +416,8 @@
+ 
+ # trophies.tsv is read from the working directory.
+ cd "$share"
+-args=("$data/prep/boot-linked.bin" --content-profile "$data/prep/content.bin"
+-      --patches "$data/prep/patches.bin" --app0 "$update_dir" --user "$data/user"
++args=("$prep/boot-linked.bin" --content-profile "$prep/content.bin"
++      --patches "$prep/patches.bin" --app0 "$update_dir" --user "$data/user"
+       --mods "$data/mods" --stub-unresolved --timeout 0)
+ if [ "$base_dir" != "$update_dir" ]; then args+=(--app0-base "$base_dir"); fi
+ args+=("${game_args[@]}")

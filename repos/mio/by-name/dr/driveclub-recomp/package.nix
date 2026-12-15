@@ -74,6 +74,11 @@ stdenv.mkDerivation {
   pname = "driveclub-recomp";
   inherit src version;
 
+  patches = [
+    ./nix-store-prep-launcher.patch
+    ./nix-store-prep-apprun.patch
+  ];
+
   nativeBuildInputs = [
     cmake
     ninja
@@ -92,6 +97,9 @@ stdenv.mkDerivation {
   ++ runtimeLibs;
 
   hardeningDisable = [ "all" ];
+
+  # Recomp games: portable x86-64-v3 (stdenv CC wrapper injects this into build-linux.sh).
+  NIX_CFLAGS_COMPILE = lib.optionalString stdenv.hostPlatform.isx86_64 "-march=x86-64-v3";
 
   # build-linux.sh runs its own CMake projects.
   dontUseCmakeConfigure = true;
@@ -176,16 +184,13 @@ stdenv.mkDerivation {
     substituteInPlace "$out/libexec/driveclub-recomp/AppRun" \
       --replace-fail 'DriveClub.AppImage' 'driveclub-recomp'
 
-    # The wrapper starts the launcher with the unpacked folders, keeps the prepared files in
-    # the user's data folder, and lets a caller use other dumps instead.
+    # Readonly dump + Nix-built prep stay in the store. XDG only holds writable state.
     cat > "$out/bin/driveclub-recomp" <<EOF
     #!${bash}/bin/bash
     set -eu
     share=$share
     data=\''${DRIVECLUB_DATA_DIR:-\''${XDG_DATA_HOME:-\$HOME/.local/share}/driveclub-recomp}
     mkdir -p "\$data"
-    # The build unpacked the dumps into $share/game/uroot. A caller can point at other folders
-    # with DRIVECLUB_GAME_DUMP (a dump tree) or the two folders directly.
     game=\''${DRIVECLUB_GAME_DUMP:-$game/uroot}
     find_dump_dir() {
       name=\$1
@@ -209,19 +214,11 @@ stdenv.mkDerivation {
       DRIVECLUB_BASE_DIR=\$(find_dump_dir game000.dat || true)
       export DRIVECLUB_BASE_DIR
     fi
-    # The prepared game files from the build are read-only; copy them into the data folder once
-    # and stamp them the way the launcher does, so it does not prepare the game again.
-    # They are only valid for the folders the build unpacked; other dumps are prepared by the
-    # launcher, which sees a stamp that does not match.
-    if [ ! -f "\$data/prep/.source" ] &&
+    # Bundled dump: use the Nix-built prep in the store (never copy it into XDG).
+    if [ -z "\''${DRIVECLUB_PREP_DIR:-}" ] &&
       [ "\''${DRIVECLUB_UPDATE_DIR:-}" = "$game/uroot" ] &&
       [ "\''${DRIVECLUB_BASE_DIR:-}" = "$game/uroot" ]; then
-      rm -rf "\$data/prep"
-      cp -r "\$share/data/prep" "\$data/prep"
-      chmod -R u+w "\$data/prep"
-      stamp="\$DRIVECLUB_UPDATE_DIR|\$DRIVECLUB_BASE_DIR|"
-      stamp="\$stamp\$(stat -c '%s:%Y' "\$DRIVECLUB_UPDATE_DIR/eboot.bin")"
-      printf '%s' "\$stamp" > "\$data/prep/.source"
+      export DRIVECLUB_PREP_DIR=$share/data/prep
     fi
     export DRIVECLUB_DATA_DIR="\$data"
     APPDIR=$out
@@ -261,10 +258,16 @@ stdenv.mkDerivation {
 
     DRIVECLUB_DATA_DIR=$(mktemp -d) "$out/bin/driveclub-recomp" --version | grep -qx '${version}'
     DRIVECLUB_DATA_DIR=$(mktemp -d) "$out/bin/driveclub-recomp" --selftest
-    # The game was prepared by the build: starting it must not prepare it again.
-    if DRIVECLUB_DATA_DIR=$(mktemp -d) "$out/bin/driveclub-recomp" --play 2>&1 |
+    # The game was prepared by the build: starting it must use the store prep, not re-prepare.
+    smoke=$(mktemp -d)
+    if DRIVECLUB_DATA_DIR="$smoke" "$out/bin/driveclub-recomp" --play 2>&1 |
       grep -q 'Preparing the game files'; then
       echo "install check: the prepared game files were not reused" >&2
+      exit 1
+    fi
+    # Readonly prep must stay in the store — never land under XDG/HOME.
+    if [ -e "$smoke/prep" ]; then
+      echo "install check: prep was written under DRIVECLUB_DATA_DIR" >&2
       exit 1
     fi
     for binary in "$out"/usr/bin/driveclub-probe "$out"/usr/bin/driveclub-prepare \
