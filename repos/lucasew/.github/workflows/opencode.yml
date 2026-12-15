@@ -5,11 +5,11 @@
 # the DO hosts OpenCode and the model key, while this job only provisions a
 # disposable sandbox that exposes platform tools over a session WebSocket.
 #
-# Triggered by the homepage orchestrator with a `repository_dispatch`:
+# Triggered by the homepage orchestrator with a `workflow_dispatch` (also
+# accepts the legacy `repository_dispatch` event):
 #
-#   POST /repos/lucasew/nixcfg/dispatches
-#   { "event_type": "opencode",
-#     "client_payload": { "payload": "<base16>" } }
+#   POST /repos/lucasew/nixcfg/actions/workflows/opencode.yml/dispatches
+#   { "ref": "master", "inputs": { "payload": "<base16>" } }
 #
 # The payload is the only thing in clear text; it decrypts to the whole sandbox
 # contract: session_key, repo, base_commit, base, branch, pr_number, title,
@@ -37,6 +37,12 @@ run-name: "opencode sandbox ${{ github.run_id }}"
 on:
   repository_dispatch:
     types: [opencode]
+  workflow_dispatch:
+    inputs:
+      payload:
+        description: Sealed opencode dispatch payload (base16)
+        required: true
+        type: string
 
 permissions: {}
 
@@ -67,7 +73,7 @@ jobs:
         shell: bash
         env:
           HOMEPAGE_AGENT_SECRET: ${{ secrets.HOMEPAGE_AGENT_SECRET }}
-          SEALED_PAYLOAD: ${{ github.event.client_payload.payload || '' }}
+          SEALED_PAYLOAD: ${{ inputs.payload || github.event.client_payload.payload || '' }}
         run: |
           set -euo pipefail
           if [ -z "${HOMEPAGE_AGENT_SECRET:-}" ]; then
