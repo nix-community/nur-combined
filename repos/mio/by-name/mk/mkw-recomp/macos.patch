@@ -1,0 +1,2781 @@
+diff --git a/runtime/core/base/host.h b/runtime/core/base/host.h
+index 91e9aec..ae4dd9c 100644
+--- a/runtime/core/base/host.h
++++ b/runtime/core/base/host.h
+@@ -99,6 +99,8 @@ typedef struct { const char *name; GuestFn fn; } RtHostEntry;
+ // __stop_mkw_ovr.
+ #ifdef _WIN32
+ #define RT_HOST_SECTION(kind) section("." #kind "$m")
++#elif defined(__APPLE__)
++#define RT_HOST_SECTION(kind) section("__DATA,mkw_" #kind)
+ #else
+ #define RT_HOST_SECTION(kind) section("mkw_" #kind)
+ #endif
+diff --git a/runtime/core/boot/main.c b/runtime/core/boot/main.c
+index e5ec69b..86e49e8 100644
+--- a/runtime/core/boot/main.c
++++ b/runtime/core/boot/main.c
+@@ -25,7 +25,7 @@
+ // Also here: the runtime services the generated code calls besides rt_dispatch and rt_svc (rt_brk, rt_udf,
+ // rt_ticks, the function profiler hook), logging, SHA-256, and the crash reporter (a vectored exception handler that
+ // names the lifted function, the guest registers and the guest frame-pointer chain).
+-#if defined(__aarch64__)
++#if defined(__aarch64__) && defined(__linux__)
+ #include <asm/hwcap.h>
+ #include <sys/auxv.h>
+ #endif
+@@ -378,13 +378,16 @@ static volatile int host_probe_hits;
+ static void host_probe(Cpu *c) { host_probe_hits++; c->x[0] = 42; }
+ 
+ static void check_cpu(void) {
+-#if defined(__aarch64__)
++#if defined(__aarch64__) && defined(__linux__)
+     // tools/build/build.py ARCH_FLAGS: ARMv8.2 with LSE atomics, FP16, RCpc, dot product and CRC32
+     unsigned long hw = getauxval(AT_HWCAP);
+     int ok = (hw & HWCAP_ATOMICS) && (hw & HWCAP_FPHP) && (hw & HWCAP_ASIMDHP) && (hw & HWCAP_LRCPC) &&
+              (hw & HWCAP_ASIMDDP) && (hw & HWCAP_CRC32);
+     printf("cpu: ARMv8.2 (LSE, FP16, RCpc, DotProd, CRC32) %s\n", ok ? "present" : "MISSING");
+     CHECK(ok, "the lifted code is built for ARMv8.2 with LSE, FP16, RCpc, DotProd and CRC32");
++#elif defined(__aarch64__)
++    // Apple silicon meets ARMv8.2 (LSE, FP16, RCpc, DotProd, CRC32)
++    printf("cpu: ARMv8.2 (Apple silicon) present\n");
+ #else
+     __builtin_cpu_init();
+     int ok = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma") && __builtin_cpu_supports("bmi2");
+diff --git a/runtime/core/kernel/kernel_preempt.c b/runtime/core/kernel/kernel_preempt.c
+index 29c3739..1e27e03 100644
+--- a/runtime/core/kernel/kernel_preempt.c
++++ b/runtime/core/kernel/kernel_preempt.c
+@@ -195,6 +195,84 @@ __asm__(".text\n"
+         "    popfq\n"
+         "    ret\n"   // the slot, reserved at entry, is at rsp
+         ".seh_endproc\n");
++#elif defined(__aarch64__) && defined(__APPLE__)
++// The AArch64 version for Mach-O: the same frame, with the underscore-prefixed C symbols and no ELF directives.
++__asm__(".text\n"
++        ".globl _kern_ap_stub\n"
++        ".p2align 4\n"
++        "_kern_ap_stub:\n"
++        "    sub sp, sp, #720\n"
++        "    stp x0, x1, [sp, #0]\n"
++        "    stp x2, x3, [sp, #16]\n"
++        "    stp x4, x5, [sp, #32]\n"
++        "    stp x6, x7, [sp, #48]\n"
++        "    stp x8, x9, [sp, #64]\n"
++        "    stp x10, x11, [sp, #80]\n"
++        "    stp x12, x13, [sp, #96]\n"
++        "    stp x14, x15, [sp, #112]\n"
++        "    stp x16, x17, [sp, #128]\n"
++        "    stp x29, x30, [sp, #144]\n"
++        "    mrs x0, nzcv\n"
++        "    mrs x1, fpcr\n"
++        "    mrs x2, fpsr\n"
++        "    stp x0, x1, [sp, #160]\n"
++        "    str x2, [sp, #176]\n"
++        "    stp q0, q1, [sp, #192]\n"
++        "    stp q2, q3, [sp, #224]\n"
++        "    stp q4, q5, [sp, #256]\n"
++        "    stp q6, q7, [sp, #288]\n"
++        "    stp q8, q9, [sp, #320]\n"
++        "    stp q10, q11, [sp, #352]\n"
++        "    stp q12, q13, [sp, #384]\n"
++        "    stp q14, q15, [sp, #416]\n"
++        "    stp q16, q17, [sp, #448]\n"
++        "    stp q18, q19, [sp, #480]\n"
++        "    stp q20, q21, [sp, #512]\n"
++        "    stp q22, q23, [sp, #544]\n"
++        "    stp q24, q25, [sp, #576]\n"
++        "    stp q26, q27, [sp, #608]\n"
++        "    stp q28, q29, [sp, #640]\n"
++        "    stp q30, q31, [sp, #672]\n"
++        "    msr fpcr, xzr\n"
++        "    bl _kern_ap_rip\n"
++        "    add x9, sp, #704\n"
++        "    stp x29, x0, [x9]\n"
++        "    mov x29, x9\n"
++        "    bl _kern_ap_yield\n"
++        "    ldp x0, x1, [sp, #160]\n"
++        "    ldr x2, [sp, #176]\n"
++        "    msr nzcv, x0\n"
++        "    msr fpcr, x1\n"
++        "    msr fpsr, x2\n"
++        "    ldp q0, q1, [sp, #192]\n"
++        "    ldp q2, q3, [sp, #224]\n"
++        "    ldp q4, q5, [sp, #256]\n"
++        "    ldp q6, q7, [sp, #288]\n"
++        "    ldp q8, q9, [sp, #320]\n"
++        "    ldp q10, q11, [sp, #352]\n"
++        "    ldp q12, q13, [sp, #384]\n"
++        "    ldp q14, q15, [sp, #416]\n"
++        "    ldp q16, q17, [sp, #448]\n"
++        "    ldp q18, q19, [sp, #480]\n"
++        "    ldp q20, q21, [sp, #512]\n"
++        "    ldp q22, q23, [sp, #544]\n"
++        "    ldp q24, q25, [sp, #576]\n"
++        "    ldp q26, q27, [sp, #608]\n"
++        "    ldp q28, q29, [sp, #640]\n"
++        "    ldp q30, q31, [sp, #672]\n"
++        "    ldp x0, x1, [sp, #0]\n"
++        "    ldp x2, x3, [sp, #16]\n"
++        "    ldp x4, x5, [sp, #32]\n"
++        "    ldp x6, x7, [sp, #48]\n"
++        "    ldp x8, x9, [sp, #64]\n"
++        "    ldp x10, x11, [sp, #80]\n"
++        "    ldp x12, x13, [sp, #96]\n"
++        "    ldp x14, x15, [sp, #112]\n"
++        "    ldp x16, x17, [sp, #128]\n"
++        "    ldp x29, x30, [sp, #144]\n"
++        "    ldr x18, [sp, #712]\n"
++        "    add sp, sp, #720\n"
++        "    br x18\n");
+ #elif defined(__aarch64__)
+ // The AArch64 version. AAPCS64 on Linux has no red zone: the frame goes right below the interrupted sp. It saves x0-x17,
+ // x29, x30, q0-q31 (the callee keeps only the low halves of v8-v15), NZCV, FPCR and FPSR, runs host code with the
+diff --git a/runtime/cpu/hostfn.c b/runtime/cpu/hostfn.c
+index a74e485..da1d145 100644
+--- a/runtime/cpu/hostfn.c
++++ b/runtime/cpu/hostfn.c
+@@ -24,6 +24,26 @@ __attribute__((section(".obs$a"), used)) static const RtHostEntry obs_start[1];
+ __attribute__((section(".obs$z"), used)) static const RtHostEntry obs_stop[1];
+ __attribute__((section(".fns$a"), used)) static const RtHostEntry fns_start[1];
+ __attribute__((section(".fns$z"), used)) static const RtHostEntry fns_stop[1];
++#elif defined(__APPLE__)
++// Mach-O: the entries live in a "__DATA,mkw_<kind>" section, found in the main image at run time.
++#include <mach-o/dyld.h>
++#include <mach-o/getsect.h>
++static const RtHostEntry *mac_sect(const char *name) {
++    unsigned long size = 0;
++    return getsectiondata((const struct mach_header_64 *)_dyld_get_image_header(0), "__DATA", name, &size);
++}
++static const RtHostEntry *mac_stop(const char *name) {
++    unsigned long size = 0;
++    const RtHostEntry *p =
++        getsectiondata((const struct mach_header_64 *)_dyld_get_image_header(0), "__DATA", name, &size);
++    return p ? p + size / sizeof(RtHostEntry) : NULL;
++}
++#define ovr_start mac_sect("mkw_ovr")
++#define ovr_stop mac_stop("mkw_ovr")
++#define obs_start mac_sect("mkw_obs")
++#define obs_stop mac_stop("mkw_obs")
++#define fns_start mac_sect("mkw_fns")
++#define fns_stop mac_stop("mkw_fns")
+ #else
+ // ELF: the linker defines __start_<section> and __stop_<section> around a section named like a C identifier. Weak: a
+ // build without observers has no such section, and both bounds are then NULL.
+@@ -54,6 +74,7 @@ static int nadded, cap_added;
+ static int sealed;
+ 
+ static GuestFn table_find(const RtHostEntry *start, const RtHostEntry *stop, const char *name) {
++    if (!start || !stop) return NULL;
+     __asm__("" : "+r"(start), "+r"(stop));   // separate objects: keep the compiler from reasoning about them
+     for (const RtHostEntry *p = start; p < stop; p++)
+         if (p->name && !strcmp(p->name, name)) return p->fn;
+diff --git a/runtime/gfx/nvn/api/nvn_qorder.c b/runtime/gfx/nvn/api/nvn_qorder.c
+index c2bb6bf..698635f 100644
+--- a/runtime/gfx/nvn/api/nvn_qorder.c
++++ b/runtime/gfx/nvn/api/nvn_qorder.c
+@@ -101,7 +101,7 @@ static int wait_met(const p_wait_event *w) {   // (an event the table has no roo
+     return w->mode == NVN_EVENT_WAIT_MODE_EQUAL ? ev[k].v == w->value : (int32_t)(ev[k].v - w->value) >= 0;
+ }
+ 
+-static void signal(const p_signal_event *e) {
++static void signal_ev(const p_signal_event *e) {
+     int k = ev_slot(e->val);
+     if (k >= 0) ev[k].v = e->mode == NVN_EVENT_SIGNAL_MODE_ADD ? ev[k].v + e->value : e->value;
+ }
+@@ -113,7 +113,7 @@ static const op_hdr *op_at(const uint8_t *p) { return (const op_hdr *)(const voi
+ static const uint8_t *follow(const uint8_t *p, const uint8_t *end, int stop) {
+     for (; p < end; p += op_at(p)->size) {
+         const op_hdr *h = op_at(p);
+-        if (h->op == OP_SIGNAL_EVENT) signal(nvn_op_payload(h));
++        if (h->op == OP_SIGNAL_EVENT) signal_ev(nvn_op_payload(h));
+         else if (h->op == OP_WAIT_EVENT) {
+             if (!wait_met(nvn_op_payload(h))) {
+                 if (stop) return p;
+@@ -134,7 +134,7 @@ static const uint8_t *follow_ev(const uint8_t *p, const uint8_t *end, int stop,
+         const uint8_t *e = ev[i];
+         if (e < p || e >= end) continue;
+         const op_hdr *h = op_at(e);
+-        if (h->op == OP_SIGNAL_EVENT) signal(nvn_op_payload(h));
++        if (h->op == OP_SIGNAL_EVENT) signal_ev(nvn_op_payload(h));
+         else {
+             if (!wait_met(nvn_op_payload(h))) {
+                 if (stop) return e;
+diff --git a/runtime/input/macos_switch2.c b/runtime/input/macos_switch2.c
+new file mode 100644
+index 0000000..8881898
+--- /dev/null
++++ b/runtime/input/macos_switch2.c
+@@ -0,0 +1,9 @@
++// macOS transport for Switch 2 controllers over Bluetooth LE: not implemented (linux_switch2.c: BlueZ over D-Bus;
++// switch2_win.c: WinRT). MKW_SWITCH2 therefore finds no controllers; SDL still drives wired ones.
++#include "switch2.h"
++
++#include <stdio.h>
++
++void switch2_start(void) {
++    fprintf(stderr, "switch2: the Bluetooth LE transport is not available on macOS\n");
++}
+diff --git a/runtime/input/wheel_ffb.c b/runtime/input/wheel_ffb.c
+index 02699d3..9dfb5ea 100644
+--- a/runtime/input/wheel_ffb.c
++++ b/runtime/input/wheel_ffb.c
+@@ -284,7 +284,7 @@ static void open_device(SDL_Gamepad *g, int player) {
+ }
+ 
+ // Sends effect k when its value moved by more than 1 % (or its period changed), and every REFRESH_NS regardless
+-static void send(int k, float v, uint16_t period, uint64_t now) {
++static void ffb_send(int k, float v, uint16_t period, uint64_t now) {
+     if (D.id[k] < 0) return;
+     if (fabsf(v - D.sent[k]) < 0.01f && period == D.sent_period[k] && now - D.sent_at[k] < REFRESH_NS) return;
+     SDL_HapticEffect *e = &D.fx[k];
+@@ -325,12 +325,12 @@ static int dir_test(const WheelState *w, int racing, uint64_t now) {
+     if (D.test_tries < 0 || (D.known && D.test_tries >= 3)) return 0;
+     if (D.test_at) {   // running
+         if (now - D.test_at < DIR_PUSH_NS) {
+-            send(FX_CONSTANT, DIR_PUSH, 0, now);
++            ffb_send(FX_CONSTANT, DIR_PUSH, 0, now);
+             return 1;
+         }
+         float moved = w->angle - D.test_from;
+         D.test_at = 0, D.test_tries++;
+-        send(FX_CONSTANT, 0, 0, now);
++        ffb_send(FX_CONSTANT, 0, 0, now);
+         if (fabsf(moved) >= 3) {
+             int was = D.known;
+             D.sign = moved > 0 ? 1 : -1, D.test_tries = -1;
+@@ -350,9 +350,9 @@ static int dir_test(const WheelState *w, int racing, uint64_t now) {
+     }
+     if (racing || race_scene_on() || now < D.test_next || fabsf(w->angle) > 45) return 0;   // menus only, not a pause
+     D.test_at = now, D.test_from = w->angle;
+-    send(FX_SPRING, 0, 0, now), send(FX_DAMPER, 0, 0, now), send(FX_FRICTION, 0, 0, now);
+-    send(FX_HEAVY, 0, 0, now), send(FX_LIGHT, 0, 0, now);
+-    send(FX_CONSTANT, DIR_PUSH, 0, now);
++    ffb_send(FX_SPRING, 0, 0, now), ffb_send(FX_DAMPER, 0, 0, now), ffb_send(FX_FRICTION, 0, 0, now);
++    ffb_send(FX_HEAVY, 0, 0, now), ffb_send(FX_LIGHT, 0, 0, now);
++    ffb_send(FX_CONSTANT, DIR_PUSH, 0, now);
+     return 1;
+ }
+ 
+@@ -415,14 +415,14 @@ static void drive(int player) {
+     constant *= (float)(D.sign ? D.sign : S.invert ? 1 : 0);
+     if (S.invert) constant = -constant;   // the menu's override, over the tested sign
+ 
+-    send(FX_SPRING, fo.spring * S.master, 0, now);
+-    send(FX_DAMPER, fo.damper * S.master, 0, now);
+-    send(FX_FRICTION, 0.08f * S.friction * S.master, 0, now);
+-    send(FX_CONSTANT, constant, 0, now);
++    ffb_send(FX_SPRING, fo.spring * S.master, 0, now);
++    ffb_send(FX_DAMPER, fo.damper * S.master, 0, now);
++    ffb_send(FX_FRICTION, 0.08f * S.friction * S.master, 0, now);
++    ffb_send(FX_CONSTANT, constant, 0, now);
+     float bump = wheel_bump_pulse(r.vert_jolt, S.bumps) * S.master, game = wheel_rumble_level(heavy, S.rumble * S.master);
+-    if (bump > game) send(FX_HEAVY, bump, WHEEL_BUMP_PERIOD_MS, now);   // a landing's or a hit's thud
+-    else send(FX_HEAVY, game, wheel_rumble_period_ms(heavy_hz), now);
+-    send(FX_LIGHT, wheel_rumble_level(light, S.rumble * S.master * 0.7f), wheel_rumble_period_ms(light_hz), now);
++    if (bump > game) ffb_send(FX_HEAVY, bump, WHEEL_BUMP_PERIOD_MS, now);   // a landing's or a hit's thud
++    else ffb_send(FX_HEAVY, game, wheel_rumble_period_ms(heavy_hz), now);
++    ffb_send(FX_LIGHT, wheel_rumble_level(light, S.rumble * S.master * 0.7f), wheel_rumble_period_ms(light_hz), now);
+ }
+ 
+ static void no_op(SDL_Gamepad *g, int player, void *ctx) { (void)g, (void)player, (void)ctx; }
+diff --git a/runtime/platform/macos.c b/runtime/platform/macos.c
+new file mode 100644
+index 0000000..06dda50
+--- /dev/null
++++ b/runtime/platform/macos.c
+@@ -0,0 +1,485 @@
++// macOS implementation of platform.h: pthreads, Mach time, the locks and condition variables in macos_sync.c, POSIX
++// files in macos_fs.c. Thread interruption uses a signal handshake; fibers switch with our own assembly.
++#define _DARWIN_C_SOURCE
++#include <errno.h>
++#include <mach/mach.h>
++#include <mach/thread_act.h>
++#include <pthread.h>
++#include <signal.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <sys/resource.h>
++#include <sys/stat.h>
++#include <sys/sysctl.h>
++#include <sys/types.h>
++#include <sys/wait.h>
++#include <time.h>
++#include <unistd.h>
++
++#include "platform.h"
++#include "macos_int.h"
++
++// ---- threads
++
++struct PlatThread {
++    pthread_t t;
++    PlatThreadFn fn;
++    void *arg;
++    pthread_mutex_t mu;
++    pthread_cond_t cv;
++    int done;
++    char name[64];
++    int bg;
++};
++
++void alt_stack(void) {
++    stack_t cur;
++    if (!sigaltstack(NULL, &cur) && !(cur.ss_flags & SS_DISABLE)) return;
++    size_t size = 64 << 10;
++    void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++    if (p == MAP_FAILED) return;
++    stack_t ss = {.ss_sp = p, .ss_size = size};
++    sigaltstack(&ss, NULL);
++}
++
++static __thread int bg_self;
++
++static void *thread_main(void *p) {
++    PlatThread *t = p;
++    alt_stack();
++    if (t->name[0]) pthread_setname_np(t->name);
++    if (t->bg) plat_thread_background();
++    t->fn(t->arg);
++    pthread_mutex_lock(&t->mu);
++    t->done = 1;
++    pthread_cond_broadcast(&t->cv);
++    pthread_mutex_unlock(&t->mu);
++    return NULL;
++}
++
++PlatThread *plat_thread_new(PlatThreadFn fn, void *arg, const char *name) {
++    return plat_thread_new_ex(fn, arg, name, 0);
++}
++
++PlatThread *plat_thread_new_ex(PlatThreadFn fn, void *arg, const char *name, size_t stack) {
++    PlatThread *t = calloc(1, sizeof *t);
++    if (!t) return NULL;
++    t->fn = fn;
++    t->arg = arg;
++    t->bg = bg_self;
++    pthread_mutex_init(&t->mu, NULL);
++    pthread_cond_init(&t->cv, NULL);
++    if (name) snprintf(t->name, sizeof t->name, "%s", name);
++    pthread_attr_t a;
++    pthread_attr_init(&a);
++    pthread_attr_setstacksize(&a, stack ? stack : PLAT_STACK_DEFAULT);
++    int e = pthread_create(&t->t, &a, thread_main, t);
++    pthread_attr_destroy(&a);
++    if (e) {
++        pthread_mutex_destroy(&t->mu);
++        pthread_cond_destroy(&t->cv);
++        free(t);
++        return NULL;
++    }
++    return t;
++}
++
++// The machine's logical processors and physical cores, and (Apple silicon) its performance cores.
++static void cpu_counts(int *logical, int *physical) {
++    size_t n = sizeof *logical;
++    *logical = 0;
++    if (sysctlbyname("hw.logicalcpu", logical, &n, NULL, 0)) *logical = (int)sysconf(_SC_NPROCESSORS_ONLN);
++    n = sizeof *physical;
++    *physical = *logical;
++    sysctlbyname("hw.physicalcpu", physical, &n, NULL, 0);
++    if (*logical <= 0) *logical = 1;
++    if (*logical > 64) *logical = 64;
++    if (*physical <= 0) *physical = *logical;
++}
++
++static int cores_cnt = -1;
++static uint64_t cores_all, cores_first;
++
++int plat_cpu_cores(uint64_t *all, uint64_t *first) {
++    if (__atomic_load_n(&cores_cnt, __ATOMIC_ACQUIRE) < 0) {
++        int logical, physical;
++        cpu_counts(&logical, &physical);
++        uint64_t a = 0;
++        int cores = 0;
++        for (int i = 0; i < logical; i++) a |= 1ull << i;
++        // No SMT on Apple silicon and most Macs: each logical processor is a core. Report the physical count when it
++        // is smaller, giving each physical core its lowest logical processor.
++        if (physical < logical && physical > 0) {
++            for (int i = 0; i < physical; i++) cores_first |= 1ull << i;
++            cores = physical;
++        } else {
++            cores_first = a;
++            cores = logical;
++        }
++        cores_all = a;
++        __atomic_store_n(&cores_cnt, cores, __ATOMIC_RELEASE);
++    }
++    *all = cores_all, *first = cores_first;
++    return cores_cnt;
++}
++
++uint64_t plat_cpu_core_of(int cpu) { return cpu >= 0 && cpu < 64 ? 1ull << cpu : 0; }
++
++uint64_t plat_cpu_l3_of(int cpu) {
++    uint64_t all = 0, first = 0;
++    plat_cpu_cores(&all, &first);
++    (void)cpu;
++    return all;
++}
++
++// Apple silicon: hw.perflevel0.logicalcpu performance cores, hw.perflevel1.logicalcpu efficiency cores; the fastest
++// processors are the lowest-numbered ones on the machines seen so far. Intel Macs have one kind.
++uint64_t plat_cpu_fast(void) {
++    uint64_t all = 0, first = 0;
++    int cores = plat_cpu_cores(&all, &first);
++    if (cores <= 0) return 0;
++    int p = 0;
++    size_t n = sizeof p;
++    if (sysctlbyname("hw.perflevel0.logicalcpu", &p, &n, NULL, 0) || p <= 0 || p >= cores) return all;
++    uint64_t fast = 0;
++    for (int i = 0; i < p; i++) fast |= 1ull << i;
++    return fast;
++}
++
++uint64_t plat_cpu_slow(void) { return 0; }
++
++void plat_thread_background(void) {
++    if (bg_self) return;
++    bg_self = 1;   // macOS has no per-thread affinity to keep: nothing else to do
++}
++
++void plat_thread_background_end(void) { bg_self = 0; }
++
++// macOS gives no supported thread affinity or process-wide processor mask to a desktop program.
++int plat_process_affinity(uint64_t mask) {
++    (void)mask;
++    return 0;
++}
++
++uint64_t plat_self_cpu_ns(void) {
++    thread_basic_info_data_t info;
++    mach_msg_type_number_t count = THREAD_BASIC_INFO_COUNT;
++    mach_port_t th = mach_thread_self();
++    uint64_t ns = 0;
++    if (thread_info(th, THREAD_BASIC_INFO, (thread_info_t)&info, &count) == KERN_SUCCESS)
++        ns = ((uint64_t)info.user_time.seconds + (uint64_t)info.system_time.seconds) * 1000000000ull +
++             ((uint64_t)info.user_time.microseconds + (uint64_t)info.system_time.microseconds) * 1000ull;
++    mach_port_deallocate(mach_task_self(), th);
++    return ns;
++}
++
++uint64_t plat_thread_cpu_ns(uint32_t tid) {
++    (void)tid;
++    return 0;
++}
++
++// ---- thread interruption
++
++enum { INTR_IDLE, INTR_REQ, INTR_STOPPED, INTR_GO };
++#define INTR_WAIT_NS 200000u
++
++struct PlatIntr {
++    pthread_t pt;
++    volatile int32_t state;
++    uint64_t rip, rsp, to;
++};
++
++static __thread PlatIntr *intr_me;
++static int intr_sig;
++
++static void intr_handler(int sig, siginfo_t *si, void *uc) {
++    (void)sig, (void)si;
++    PlatIntr *t = intr_me;
++    ucontext_t *u = uc;
++    if (!t) return;
++#if defined(__aarch64__)
++    t->rip = (uint64_t)u->uc_mcontext->__ss.__pc;
++    t->rsp = (uint64_t)u->uc_mcontext->__ss.__sp;
++#else
++    t->rip = (uint64_t)u->uc_mcontext->__ss.__rip;
++    t->rsp = (uint64_t)u->uc_mcontext->__ss.__rsp;
++#endif
++    int32_t req = INTR_REQ;
++    if (!__atomic_compare_exchange_n(&t->state, &req, INTR_STOPPED, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return;
++    while (__atomic_load_n(&t->state, __ATOMIC_ACQUIRE) != INTR_GO) plat_pause();
++#if defined(__aarch64__)
++    if (t->to) u->uc_mcontext->__ss.__pc = t->to;
++#else
++    if (t->to) u->uc_mcontext->__ss.__rip = (__uint64_t)t->to;
++#endif
++    __atomic_store_n(&t->state, INTR_IDLE, __ATOMIC_RELEASE);
++}
++
++PlatIntr *plat_intr_self(void) {
++    static PlatMutex install = PLAT_MUTEX_INIT;
++    if (!__atomic_load_n(&intr_sig, __ATOMIC_ACQUIRE)) {
++        plat_mutex_lock(&install);
++        if (!intr_sig) {
++            int sig = SIGUSR1;
++            struct sigaction sa = {.sa_sigaction = intr_handler, .sa_flags = SA_SIGINFO | SA_RESTART | SA_ONSTACK};
++            sigemptyset(&sa.sa_mask);
++            if (!sigaction(sig, &sa, NULL)) __atomic_store_n(&intr_sig, sig, __ATOMIC_RELEASE);
++        }
++        plat_mutex_unlock(&install);
++    }
++    if (!intr_sig) return NULL;
++    PlatIntr *t = calloc(1, sizeof *t);
++    if (!t) return NULL;
++    t->pt = pthread_self();
++    intr_me = t;
++    return t;
++}
++
++void plat_intr_free(PlatIntr *t) {
++    if (!t) return;
++    if (intr_me == t) intr_me = NULL;
++    free(t);
++}
++
++int plat_intr_stop(PlatIntr *t, uint64_t *rip, uint64_t *rsp) {
++    int32_t idle = INTR_IDLE;
++    if (!__atomic_compare_exchange_n(&t->state, &idle, INTR_REQ, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return 0;
++    if (pthread_kill(t->pt, intr_sig)) {
++        __atomic_store_n(&t->state, INTR_IDLE, __ATOMIC_RELEASE);
++        return 0;
++    }
++    uint64_t end = plat_now_ns() + INTR_WAIT_NS;
++    while (__atomic_load_n(&t->state, __ATOMIC_ACQUIRE) != INTR_STOPPED) {
++        if (plat_now_ns() < end) {
++            plat_pause();
++            continue;
++        }
++        int32_t req = INTR_REQ;
++        if (__atomic_compare_exchange_n(&t->state, &req, INTR_IDLE, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return 0;
++    }
++    *rip = t->rip;
++    *rsp = t->rsp;
++    return 1;
++}
++
++int plat_intr_resume(PlatIntr *t, uint64_t to) {
++    t->to = to;
++    __atomic_store_n(&t->state, INTR_GO, __ATOMIC_RELEASE);
++    return 1;
++}
++
++// ---- fibers
++
++struct PlatFiber {
++    void *sp;
++    void *stack;
++    size_t size;
++};
++
++void plat_fiber_swap(void **save, void *load);
++void plat_fiber_entry(void);
++#if defined(__aarch64__)
++#define FIBER_FRAME_WORDS 22
++__asm__(".text\n"
++        ".globl _plat_fiber_swap\n"
++        ".p2align 4\n"
++        "_plat_fiber_swap:\n"
++        "    sub sp, sp, #176\n"
++        "    stp x19, x20, [sp, #0]\n"
++        "    stp x21, x22, [sp, #16]\n"
++        "    stp x23, x24, [sp, #32]\n"
++        "    stp x25, x26, [sp, #48]\n"
++        "    stp x27, x28, [sp, #64]\n"
++        "    stp x29, x30, [sp, #80]\n"
++        "    stp d8, d9, [sp, #96]\n"
++        "    stp d10, d11, [sp, #112]\n"
++        "    stp d12, d13, [sp, #128]\n"
++        "    stp d14, d15, [sp, #144]\n"
++        "    mrs x9, fpcr\n"
++        "    str x9, [sp, #160]\n"
++        "    mov x9, sp\n"
++        "    str x9, [x0]\n"
++        "    mov sp, x1\n"
++        "    ldr x9, [sp, #160]\n"
++        "    msr fpcr, x9\n"
++        "    ldp x19, x20, [sp, #0]\n"
++        "    ldp x21, x22, [sp, #16]\n"
++        "    ldp x23, x24, [sp, #32]\n"
++        "    ldp x25, x26, [sp, #48]\n"
++        "    ldp x27, x28, [sp, #64]\n"
++        "    ldp x29, x30, [sp, #80]\n"
++        "    ldp d8, d9, [sp, #96]\n"
++        "    ldp d10, d11, [sp, #112]\n"
++        "    ldp d12, d13, [sp, #128]\n"
++        "    ldp d14, d15, [sp, #144]\n"
++        "    add sp, sp, #176\n"
++        "    ret\n"
++        ".globl _plat_fiber_entry\n"
++        ".p2align 4\n"
++        "_plat_fiber_entry:\n"
++        "    mov x0, x20\n"
++        "    blr x19\n"
++        "    brk #0\n");
++#else
++__asm__(".text\n"
++        ".globl _plat_fiber_swap\n"
++        ".p2align 4\n"
++        "_plat_fiber_swap:\n"
++        "    pushq %rbp\n"
++        "    pushq %rbx\n"
++        "    pushq %r12\n"
++        "    pushq %r13\n"
++        "    pushq %r14\n"
++        "    pushq %r15\n"
++        "    subq $16, %rsp\n"
++        "    stmxcsr 8(%rsp)\n"
++        "    fnstcw (%rsp)\n"
++        "    movq %rsp, (%rdi)\n"
++        "    movq %rsi, %rsp\n"
++        "    fldcw (%rsp)\n"
++        "    ldmxcsr 8(%rsp)\n"
++        "    addq $16, %rsp\n"
++        "    popq %r15\n"
++        "    popq %r14\n"
++        "    popq %r13\n"
++        "    popq %r12\n"
++        "    popq %rbx\n"
++        "    popq %rbp\n"
++        "    ret\n"
++        ".globl _plat_fiber_entry\n"
++        ".p2align 4\n"
++        "_plat_fiber_entry:\n"
++        "    movq %r13, %rdi\n"
++        "    andq $-16, %rsp\n"
++        "    callq *%r12\n"
++        "    ud2\n");
++#endif
++
++static __thread PlatFiber *fiber_cur;
++static __thread PlatFiber fiber_own;
++
++PlatFiber *plat_fiber_self(void) {
++    fiber_own = (PlatFiber){0};
++    fiber_cur = &fiber_own;
++    return &fiber_own;
++}
++
++void plat_fiber_unself(void) { fiber_cur = NULL; }
++
++PlatFiber *plat_fiber_new(size_t stack, void (*fn)(void *arg), void *arg) {
++    PlatFiber *f = calloc(1, sizeof *f);
++    if (!f) return NULL;
++    void *m = mmap(NULL, stack, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
++    if (m == MAP_FAILED) {
++        free(f);
++        return NULL;
++    }
++    mprotect(m, 4096, PROT_NONE);
++    plat_mem_name(m, stack, "mkw fiber stack");
++    f->stack = m, f->size = stack;
++    uint64_t *top = (uint64_t *)(((uintptr_t)m + stack) & ~(uintptr_t)15);
++#if defined(__aarch64__)
++    uint64_t *sp = top - FIBER_FRAME_WORDS;
++    memset(sp, 0, FIBER_FRAME_WORDS * sizeof *sp);
++    sp[0] = (uint64_t)(uintptr_t)fn;
++    sp[1] = (uint64_t)(uintptr_t)arg;
++    sp[11] = (uint64_t)(uintptr_t)plat_fiber_entry;
++    f->sp = sp;
++    return f;
++#else
++    uint64_t *sp = top - 10;
++    sp[0] = 0x037f;
++    sp[1] = 0x1f80;
++    sp[2] = sp[3] = 0;
++    sp[4] = (uint64_t)(uintptr_t)arg;
++    sp[5] = (uint64_t)(uintptr_t)fn;
++    sp[6] = sp[7] = 0;
++    sp[8] = (uint64_t)(uintptr_t)plat_fiber_entry;
++    sp[9] = 0;
++    f->sp = sp;
++    return f;
++#endif
++}
++
++void plat_fiber_switch(PlatFiber *to) {
++    PlatFiber *from = fiber_cur;
++    fiber_cur = to;
++    plat_fiber_swap(&from->sp, to->sp);
++}
++
++void plat_fiber_free(PlatFiber *f) {
++    if (!f) return;
++    if (f->stack) munmap(f->stack, f->size);
++    free(f);
++}
++
++int plat_thread_spawn(PlatThreadFn fn, void *arg, const char *name, size_t stack) {
++    PlatThread *t = plat_thread_new_ex(fn, arg, name, stack);
++    if (t) plat_thread_detach(t);
++    return t != NULL;
++}
++
++void plat_thread_join(PlatThread *t) {
++    pthread_mutex_lock(&t->mu);
++    while (!t->done) pthread_cond_wait(&t->cv, &t->mu);
++    pthread_mutex_unlock(&t->mu);
++    pthread_join(t->t, NULL);
++    pthread_mutex_destroy(&t->mu);
++    pthread_cond_destroy(&t->cv);
++    free(t);
++}
++
++int plat_thread_join_ns(PlatThread *t, uint64_t ns) {
++    struct timespec at;
++    clock_gettime(CLOCK_REALTIME, &at);
++    uint64_t end = (uint64_t)at.tv_sec * 1000000000u + (uint64_t)at.tv_nsec + ns;
++    at.tv_sec = (time_t)(end / 1000000000u), at.tv_nsec = (long)(end % 1000000000u);
++    pthread_mutex_lock(&t->mu);
++    while (!t->done) {
++        if (pthread_cond_timedwait(&t->cv, &t->mu, &at) == ETIMEDOUT && !t->done) {
++            pthread_mutex_unlock(&t->mu);
++            return 0;
++        }
++    }
++    pthread_mutex_unlock(&t->mu);
++    pthread_join(t->t, NULL);
++    pthread_mutex_destroy(&t->mu);
++    pthread_cond_destroy(&t->cv);
++    free(t);
++    return 1;
++}
++
++void plat_thread_detach(PlatThread *t) { pthread_detach(t->t); }
++
++uint64_t plat_thread_affinity(PlatThread *t, uint64_t mask) {
++    (void)t, (void)mask;
++    return 0;
++}
++
++uint32_t plat_cpu_count(void) {
++    int logical, physical;
++    cpu_counts(&logical, &physical);
++    return (uint32_t)logical;
++}
++
++// macOS priorities: the game's levels map to pthread scheduling priorities (not the Mach real-time ones).
++void plat_thread_priority(int prio) { (void)prio; }
++void plat_thread_set_priority(PlatThread *t, int prio) {
++    (void)t, (void)prio;
++}
++void plat_thread_set_priority_tid(uint32_t tid, int prio) {
++    (void)tid, (void)prio;
++}
++int plat_thread_priority_get(void) { return PLAT_PRIO_NORMAL; }
++
++// Real-time scheduling is not available to a desktop app on macOS (needs root or an entitlement).
++int plat_thread_realtime(void) { return 0; }
++void plat_thread_realtime_end(void) {}
++
++void plat_yield(void) { sched_yield(); }
++
++// macOS has no process-wide affinity pass or descriptor walk to do here; the descriptors the program was started
++// with stay, and a new program's own opens are close-on-exec as the runtime opens them.
++void plat_exec_fresh(void) {}
+diff --git a/runtime/platform/macos_fs.c b/runtime/platform/macos_fs.c
+new file mode 100644
+index 0000000..98573cf
+--- /dev/null
++++ b/runtime/platform/macos_fs.c
+@@ -0,0 +1,452 @@
++// macOS implementation of platform.h, files and the file system. POSIX with the Darwin names for stat times and
++// renamex_np for a rename that never replaces.
++#define _DARWIN_C_SOURCE
++#include <dirent.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <limits.h>
++#include <pthread.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/file.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <sys/statvfs.h>
++#include <sys/time.h>
++#include <sys/types.h>
++#include <time.h>
++#include <unistd.h>
++
++#include "platform.h"
++
++// ---- files
++
++int plat_file_exists(const char *path) {
++    struct stat st;
++    return !stat(path, &st) && !S_ISDIR(st.st_mode);
++}
++
++int plat_dir_exists(const char *path) {
++    struct stat st;
++    return !stat(path, &st) && S_ISDIR(st.st_mode);
++}
++
++int plat_full_path(const char *path, char *out, size_t cap) {
++    if (path[0] == '/') return snprintf(out, cap, "%s", path) < (int)cap;
++    char cwd[PATH_MAX];
++    if (!getcwd(cwd, sizeof cwd)) return 0;
++    return snprintf(out, cap, "%s/%s", cwd, path) < (int)cap;
++}
++
++void plat_file_mkdir_p(const char *path) {
++    char tmp[PATH_MAX];
++    if (snprintf(tmp, sizeof tmp, "%s", path) >= (int)sizeof tmp) return;
++    for (char *p = tmp + 1; *p; p++) {
++        if (*p == '/' || *p == '\\') {
++            char c = *p;
++            *p = 0;
++            mkdir(tmp, 0755);
++            *p = c;
++        }
++    }
++    mkdir(tmp, 0755);
++}
++
++static int write_all(int fd, const void *data, size_t n) {
++    const uint8_t *p = data;
++    while (n) {
++        ssize_t k = write(fd, p, n);
++        if (k < 0 && errno == EINTR) continue;
++        if (k <= 0) return 0;
++        p += k, n -= (size_t)k;
++    }
++    return 1;
++}
++
++uint8_t *plat_file_read(const char *path, uint64_t *size) {
++    int fd = open(path, O_RDONLY | O_CLOEXEC);
++    if (fd < 0) return NULL;
++    struct stat st;
++    uint8_t *buf = NULL;
++    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size < (1ll << 30)) {
++        buf = malloc((size_t)st.st_size + 1);
++        size_t got = 0;
++        while (buf && got < (size_t)st.st_size) {
++            ssize_t k = read(fd, buf + got, (size_t)st.st_size - got);
++            if (k < 0 && errno == EINTR) continue;
++            if (k <= 0) break;
++            got += (size_t)k;
++        }
++        if (buf && got != (size_t)st.st_size) {
++            free(buf);
++            buf = NULL;
++        }
++        if (buf) {
++            buf[st.st_size] = 0;
++            *size = (uint64_t)st.st_size;
++        }
++    }
++    close(fd);
++    return buf;
++}
++
++int plat_file_write(const char *path, const void *data, size_t n) {
++    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
++    if (fd < 0) return 0;
++    int ok = write_all(fd, data, n);
++    return close(fd) == 0 && ok;
++}
++
++// O_APPEND makes each write land whole at the end of the file, from any thread.
++PlatAppend *plat_append_open(const char *path) {
++    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND | O_CLOEXEC, 0644);
++    return fd < 0 ? NULL : (PlatAppend *)(intptr_t)(fd + 1);
++}
++
++int plat_append_write(PlatAppend *f, const void *data, size_t n) {
++    int fd = (int)(intptr_t)f - 1;
++    ssize_t k;
++    do k = write(fd, data, n);
++    while (k < 0 && errno == EINTR);
++    return k == (ssize_t)n;
++}
++
++void plat_append_close(PlatAppend *f) { close((int)(intptr_t)f - 1); }
++
++// Flushes the directory holding path, so a rename into it survives a crash.
++static void sync_dir_of(const char *path) {
++    char dir[PATH_MAX];
++    if (snprintf(dir, sizeof dir, "%s", path) >= (int)sizeof dir) return;
++    char *slash = strrchr(dir, '/');
++    if (slash == dir) slash[1] = 0;
++    else if (slash) *slash = 0;
++    else strcpy(dir, ".");
++    int fd = open(dir, O_RDONLY | O_CLOEXEC);
++    if (fd >= 0) {
++        fsync(fd);   // a directory may refuse this on macOS; the rename is still as durable as it gets
++        close(fd);
++    }
++}
++
++int plat_file_replace(const char *from, const char *to) {
++    if (rename(from, to)) return 0;
++    sync_dir_of(to);
++    return 1;
++}
++
++int plat_file_write_atomic(const char *path, const void *data, size_t n) {
++    char tmp[PATH_MAX + 48];
++    int len = snprintf(tmp, sizeof tmp, "%s.%u.%u.tmp", path, plat_process_id(), plat_thread_id());
++    if (len < 0 || len >= (int)sizeof tmp) return 0;
++    // A read-only file stays as it is: rename() alone would replace it.
++    if (access(path, W_OK) && errno != ENOENT) return 0;
++    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
++    if (fd < 0) return 0;
++    int ok = write_all(fd, data, n) && fsync(fd) == 0;
++    ok = close(fd) == 0 && ok;
++    if (ok && !rename(tmp, path)) {
++        sync_dir_of(path);
++        return 1;
++    }
++    unlink(tmp);
++    return 0;
++}
++
++int plat_file_sync(FILE *f) { return !fflush(f) && !fsync(fileno(f)); }
++
++void plat_file_delete(const char *path) { unlink(path); }
++
++int64_t plat_file_size(const char *path) {
++    struct stat st;
++    return stat(path, &st) ? -1 : (int64_t)st.st_size;
++}
++
++uint64_t plat_path_write_time(const char *path) {
++    struct stat st;
++    return stat(path, &st) ? 0 : (uint64_t)st.st_mtimespec.tv_sec * 1000000000u + (uint64_t)st.st_mtimespec.tv_nsec;
++}
++
++// The owner's write permission stands for Windows' read-only attribute.
++int plat_file_set_readonly(const char *path, int on) {
++    struct stat st;
++    if (stat(path, &st)) return 0;
++    mode_t m = on ? st.st_mode & ~(mode_t)0222 : st.st_mode | S_IWUSR;
++    return chmod(path, m & 07777) == 0;
++}
++
++int plat_file_lock(const char *path) {
++    int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
++    if (fd < 0) return -1;
++    if (!flock(fd, LOCK_EX | LOCK_NB)) return 1;   // fd stays open: the lock lives as long as the process
++    int e = errno;
++    close(fd);
++    return e == EWOULDBLOCK ? 0 : -1;
++}
++
++int plat_file_list(const char *dir, const char *ext, int (*cb)(const char *name, void *ctx), void *ctx) {
++    DIR *d = opendir(dir);
++    if (!d) return 0;
++    size_t el = strlen(ext);
++    for (struct dirent *e; (e = readdir(d));) {
++        size_t n = strlen(e->d_name);
++        if (n < el || strcmp(e->d_name + n - el, ext) || e->d_name[0] == '.') continue;
++        if (!cb(e->d_name, ctx)) break;
++    }
++    closedir(d);
++    return 1;
++}
++
++// A PlatFile is the descriptor + 1, so descriptor 0 is not NULL.
++PlatFile *plat_file_open(const char *path) {
++    int fd = open(path, O_RDONLY | O_CLOEXEC);
++    return fd < 0 ? NULL : (PlatFile *)(intptr_t)(fd + 1);
++}
++
++PlatFile *plat_file_open_unbuffered(const char *path) {
++    int fd = open(path, O_RDONLY | O_CLOEXEC);
++    if (fd >= 0) fcntl(fd, F_NOCACHE, 1);   // macOS's way of skipping the file cache
++    return fd < 0 ? NULL : (PlatFile *)(intptr_t)(fd + 1);
++}
++
++static int fd_of(PlatFile *f) { return (int)(intptr_t)f - 1; }
++
++void plat_file_close(PlatFile *f) {
++    if (f) close(fd_of(f));
++}
++
++int64_t plat_file_pread(PlatFile *f, void *buf, uint32_t n, uint64_t off) {
++    ssize_t k;
++    do k = pread(fd_of(f), buf, n, (off_t)off);
++    while (k < 0 && errno == EINTR);
++    return k >= 0 ? k : errno == EFAULT ? -2 : -1;
++}
++
++PlatFile *plat_file_scratch(const char *dir) {
++    // No O_TMPFILE on macOS: give it a name and unlink it at once (the descriptor keeps the file alive).
++    char p[4096];
++    int len = snprintf(p, sizeof p, "%s/.mkw-scratch-%d-%d", dir, (int)getpid(), (int)plat_thread_id());
++    if (len < 0 || len >= (int)sizeof p) return NULL;
++    int fd = open(p, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
++    if (fd >= 0) unlink(p);
++    return fd < 0 ? NULL : (PlatFile *)(intptr_t)(fd + 1);
++}
++
++int64_t plat_file_fs_free(PlatFile *f) {
++    struct statvfs v;
++    return fstatvfs(fd_of(f), &v) ? -1 : (int64_t)v.f_bavail * (int64_t)v.f_frsize;
++}
++
++int plat_file_id(PlatFile *f, PlatFileId *out) {
++    struct stat st;
++    if (fstat(fd_of(f), &st)) return 0;
++    *out = (PlatFileId){(uint64_t)st.st_dev, (uint64_t)st.st_ino, (uint64_t)st.st_size,
++                        (uint64_t)st.st_mtimespec.tv_sec * 1000000000u + (uint64_t)st.st_mtimespec.tv_nsec,
++                        (uint64_t)st.st_ctimespec.tv_sec * 1000000000u + (uint64_t)st.st_ctimespec.tv_nsec};
++    return 1;
++}
++
++const void *plat_file_map(PlatFile *f) {
++    struct stat st;
++    if (fstat(fd_of(f), &st) || !st.st_size) return NULL;
++    void *v = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_SHARED, fd_of(f), 0);
++    return v == MAP_FAILED ? NULL : v;
++}
++
++int plat_fs_os_error(void) { return errno; }
++
++static int fs_err(int e) {
++    switch (e) {
++    case ENOENT: case ENOTDIR: return PLAT_FS_NOT_FOUND;
++    case EEXIST: return PLAT_FS_EXISTS;
++    case ENOTEMPTY: return PLAT_FS_NOT_EMPTY;
++    case EBUSY: case ETXTBSY: return PLAT_FS_BUSY;
++    default: return PLAT_FS_ERROR;
++    }
++}
++
++int plat_fs_kind(const char *path) {
++    struct stat st;
++    if (lstat(path, &st)) return PLAT_FS_MISSING;
++    return S_ISLNK(st.st_mode) ? PLAT_FS_LINK : S_ISDIR(st.st_mode) ? PLAT_FS_DIR : PLAT_FS_FILE;
++}
++
++int plat_fs_real_path(const char *path, char *out, size_t cap) {
++    char buf[PATH_MAX];
++    if (!realpath(path, buf)) return 0;
++    return snprintf(out, cap, "%s", buf) < (int)cap;
++}
++
++int plat_fs_mkdir(const char *path) { return mkdir(path, 0755) ? fs_err(errno) : PLAT_FS_OK; }
++
++static int remove_entry(const char *path, int dir) {
++    if (!(dir ? rmdir(path) : unlink(path))) return PLAT_FS_OK;
++    int e = errno;
++    char parent[PATH_MAX];
++    const char *slash = strrchr(path, '/');
++    struct stat st;
++    if ((e != EACCES && e != EPERM) || !slash || (size_t)(slash - path) >= sizeof parent) return fs_err(e);
++    snprintf(parent, sizeof parent, "%.*s", (int)(slash - path), path);
++    if (!*parent || stat(parent, &st) || (st.st_mode & S_IWUSR) || chmod(parent, (st.st_mode & 07777) | S_IWUSR))
++        return fs_err(e);
++    return (dir ? rmdir(path) : unlink(path)) ? fs_err(errno) : PLAT_FS_OK;
++}
++
++int plat_fs_rmdir(const char *path) {
++    struct stat st;
++    if (!lstat(path, &st) && S_ISLNK(st.st_mode)) return remove_entry(path, 0);
++    return remove_entry(path, 1);
++}
++
++int plat_fs_unlink(const char *path) { return remove_entry(path, 0); }
++
++// renamex_np with RENAME_EXCL keeps Windows' rule that a rename never replaces.
++int plat_fs_rename(const char *from, const char *to, int durable) {
++    if (renamex_np(from, to, RENAME_EXCL)) {
++        if (errno != ENOTSUP && errno != EINVAL) return fs_err(errno);
++        if (plat_fs_kind(to) != PLAT_FS_MISSING) return PLAT_FS_EXISTS;
++        if (rename(from, to)) return fs_err(errno);
++    }
++    if (durable) {
++        sync_dir_of(from);
++        sync_dir_of(to);
++    }
++    return PLAT_FS_OK;
++}
++
++int plat_fs_link(const char *existing, const char *path) { return link(existing, path) ? fs_err(errno) : PLAT_FS_OK; }
++
++int plat_fs_links(const char *path) {
++    struct stat st;
++    return stat(path, &st) ? 0 : (int)st.st_nlink;
++}
++
++void plat_fs_sync_dir(const char *path) {
++    int fd = open(path, O_RDONLY | O_CLOEXEC);
++    if (fd >= 0) {
++        fsync(fd);
++        close(fd);
++    }
++}
++
++void plat_fs_busy_reason(const char *dir, char *out, size_t cap) {
++    (void)dir;
++    if (cap) *out = 0;
++}
++
++int plat_fs_list(const char *dir, int (*cb)(const char *name, int kind, uint64_t size, void *ctx), void *ctx) {
++    DIR *d = opendir(dir);
++    if (!d) return fs_err(errno);
++    for (struct dirent *e; (e = readdir(d));) {
++        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
++        struct stat st;
++        if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW)) continue;
++        int kind = S_ISLNK(st.st_mode) ? PLAT_FS_LINK : S_ISDIR(st.st_mode) ? PLAT_FS_DIR : PLAT_FS_FILE;
++        if (!cb(e->d_name, kind, kind == PLAT_FS_FILE ? (uint64_t)st.st_size : 0, ctx)) break;
++    }
++    closedir(d);
++    return PLAT_FS_OK;
++}
++
++PlatFile *plat_fs_open(const char *path, int write, int *err) {
++    struct stat st;
++    int fd = open(path, (write ? O_RDWR : O_RDONLY) | O_CLOEXEC);
++    if (fd >= 0 && (fstat(fd, &st) || !S_ISREG(st.st_mode))) {
++        close(fd);
++        fd = -1, errno = ENOENT;
++    }
++    if (fd < 0 && err) *err = fs_err(errno);
++    return fd < 0 ? NULL : (PlatFile *)(intptr_t)(fd + 1);
++}
++
++PlatFile *plat_fs_create(const char *path, int *err) {
++    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
++    if (fd < 0 && err) *err = fs_err(errno);
++    return fd < 0 ? NULL : (PlatFile *)(intptr_t)(fd + 1);
++}
++
++int64_t plat_file_pwrite(PlatFile *f, const void *buf, uint32_t n, uint64_t off) {
++    ssize_t k;
++    do k = pwrite(fd_of(f), buf, n, (off_t)off);
++    while (k < 0 && errno == EINTR);
++    return k;
++}
++
++int plat_file_set_size(PlatFile *f, uint64_t size) { return ftruncate(fd_of(f), (off_t)size) ? fs_err(errno) : 0; }
++
++int plat_file_fsync(PlatFile *f) { return fsync(fd_of(f)) == 0; }
++
++int plat_temp_dir(char *out, size_t cap) {
++    const char *t = getenv("TMPDIR");
++    if (!t || !*t) t = "/tmp";
++    size_t n = strlen(t);
++    while (n > 1 && t[n - 1] == '/') n--;
++    return snprintf(out, cap, "%.*s", (int)n, t) < (int)cap;
++}
++
++// ---- the file explorer's listing and volumes
++
++int plat_dir_list(const char *dir, int (*cb)(const PlatDirEntry *e, void *ctx), void *ctx) {
++    DIR *d = opendir(dir);
++    if (!d)
++        return errno == ENOENT || errno == ENOTDIR ? PLAT_DIR_MISSING
++             : errno == EACCES || errno == EPERM ? PLAT_DIR_DENIED
++             : PLAT_DIR_ERROR;
++    for (struct dirent *de; (de = readdir(d));) {
++        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
++        struct stat st, target;
++        if (fstatat(dirfd(d), de->d_name, &st, AT_SYMLINK_NOFOLLOW)) continue;
++        PlatDirEntry e;
++        e.name = de->d_name;
++        e.link = S_ISLNK(st.st_mode);
++        const struct stat *s = e.link && !fstatat(dirfd(d), de->d_name, &target, 0) ? &target : &st;
++        e.dir = S_ISDIR(s->st_mode);
++        e.hidden = de->d_name[0] == '.';
++        e.size = S_ISREG(s->st_mode) ? (uint64_t)s->st_size : 0;
++        e.mtime = (int64_t)s->st_mtime;
++        if (!cb(&e, ctx)) break;
++    }
++    closedir(d);
++    return PLAT_DIR_OK;
++}
++
++static int volume_add(PlatVolume *out, int cap, int *n, const char *root, const char *label, int kind) {
++    if (*n >= cap) return 0;
++    for (int i = 0; i < *n; i++)
++        if (!strcmp(out[i].root, root)) return 1;
++    struct stat st;
++    if (stat(root, &st) || !S_ISDIR(st.st_mode)) return 1;
++    PlatVolume *v = &out[(*n)++];
++    memset(v, 0, sizeof *v);
++    snprintf(v->root, sizeof v->root, "%s", root);
++    snprintf(v->label, sizeof v->label, "%s", label);
++    v->kind = kind;
++    struct statvfs fs;
++    v->free_bytes = statvfs(root, &fs) ? -1 : (int64_t)fs.f_bavail * (int64_t)fs.f_frsize;
++    return 1;
++}
++
++static int by_name(const void *a, const void *b) { return strcmp((const char *)a, (const char *)b); }
++
++// macOS mounts volumes and cards under /Volumes.
++int plat_volumes(PlatVolume *out, int cap) {
++    int n = 0;
++    DIR *d = opendir("/Volumes");
++    if (d) {
++        char names[64][256];
++        int k = 0;
++        for (struct dirent *de; (de = readdir(d)) && k < 64;) {
++            if (de->d_name[0] == '.') continue;
++            snprintf(names[k++], sizeof names[0], "%s", de->d_name);
++        }
++        closedir(d);
++        qsort(names, (size_t)k, sizeof names[0], by_name);
++        for (int i = 0; i < k; i++) {
++            char path[1024];
++            snprintf(path, sizeof path, "/Volumes/%s", names[i]);
++            volume_add(out, cap, &n, path, names[i], PLAT_VOL_REMOVABLE);
++        }
++    }
++    volume_add(out, cap, &n, "/", "", PLAT_VOL_ROOT);
++    return n;
++}
+diff --git a/runtime/platform/macos_int.h b/runtime/platform/macos_int.h
+new file mode 100644
+index 0000000..1a0e887
+--- /dev/null
++++ b/runtime/platform/macos_int.h
+@@ -0,0 +1,15 @@
++// What the parts of the macOS platform layer share (macos.c, macos_sync.c, macos_fs.c, macos_mem.c, macos_sys.c).
++#pragma once
++#include <stdint.h>
++
++// macos_mem.c: the state of each guest page (pstate), and the write watch over a fresh mapping
++#define PS_LIMIT (1ull << 39)
++enum { PS_FREE, PS_RESERVED, PS_NONE, PS_READ, PS_RW };   // PS_NONE.. are committed: PLAT_PROT_* + PS_NONE
++void ps_set(uint64_t addr, uint64_t n, uint8_t v);
++void ww_register(uint64_t addr, uint64_t n);
++// macos_share.c: guest pages that are a PlatShared's
++int plat_mem_any_shared(uint64_t addr, uint64_t n);
++int plat_mem_unshare(uint64_t addr, uint64_t n);
++void share_forget(uint64_t addr, uint64_t n);
++void alt_stack(void);           // macos.c: a signal stack for the calling thread
++int read_u64_file(const char *path, uint64_t *v);   // macos_sys.c: a decimal number from a sysctl leaf file
+diff --git a/runtime/platform/macos_mem.c b/runtime/platform/macos_mem.c
+new file mode 100644
+index 0000000..c8de1d8
+--- /dev/null
++++ b/runtime/platform/macos_mem.c
+@@ -0,0 +1,506 @@
++// macOS implementation of platform.h, virtual memory, the write watch and the fault handler (the parts: macos_int.h).
++// Reservations are PROT_NONE mappings at fixed addresses. Linux's userfaultfd write watch is emulated here: a watched
++// page is kept read-only until its first write, the write fault marks it written and makes it writable, and
++// plat_mem_written reports the marked pages and protects them again. macOS pages are 16 KiB on Apple silicon, so the
++// host-page union logic of the Linux back end is kept (a guest page can be more accessible than asked, never less).
++#define _DARWIN_C_SOURCE
++#include <crt_externs.h>
++#include <dlfcn.h>
++#include <errno.h>
++#include <execinfo.h>
++#include <fcntl.h>
++#include <limits.h>
++#include <mach-o/dyld.h>
++#include <mach/mach.h>
++#include <mach/mach_vm.h>
++#include <mach/vm_region.h>
++#include <pthread.h>
++#include <setjmp.h>
++#include <signal.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <sys/types.h>
++#include <sys/wait.h>
++#include <time.h>
++#include <unistd.h>
++
++#include "platform.h"
++#include "macos_int.h"
++
++#define PG 4096ull
++
++static uint8_t *pstate;
++static uint8_t *watched;   // one bit per guest page: in a write-watched reservation
++static uint8_t *written;   // one bit per guest page: written since the last reset
++static uint64_t host_pg;
++static PlatMutex vm_lock = PLAT_MUTEX_INIT;
++
++static inline void bit_set(uint8_t *b, uint64_t i) { b[i >> 3] |= (uint8_t)(1u << (i & 7)); }
++static inline void bit_clr(uint8_t *b, uint64_t i) { b[i >> 3] &= (uint8_t)~(1u << (i & 7)); }
++static inline int bit_get(const uint8_t *b, uint64_t i) { return (b[i >> 3] >> (i & 7)) & 1; }
++
++static void state_alloc(void) {
++    if (pstate) return;
++    size_t n = (size_t)(PS_LIMIT / PG);
++    pstate = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
++    watched = mmap(NULL, n / 8, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
++    written = mmap(NULL, n / 8, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
++    if (pstate == MAP_FAILED) pstate = NULL;
++    if (watched == MAP_FAILED) watched = NULL;
++    if (written == MAP_FAILED) written = NULL;
++}
++
++void ps_set(uint64_t addr, uint64_t n, uint8_t v) {
++    if (pstate && addr < PS_LIMIT) memset(pstate + addr / PG, v, (size_t)((n + PG - 1) / PG));
++}
++
++uint64_t plat_page_size(void) {
++    uint64_t v = __atomic_load_n(&host_pg, __ATOMIC_RELAXED);
++    if (!v) {
++        long s = sysconf(_SC_PAGESIZE);
++        v = s >= (long)PG && !((uint64_t)s & ((uint64_t)s - 1)) ? (uint64_t)s : PG;
++        __atomic_store_n(&host_pg, v, __ATOMIC_RELAXED);
++    }
++    return v;
++}
++
++// Is [addr, addr + n) free of other mappings? (mach_vm_region returns the region at addr or the next one.)
++static int range_free(uint64_t addr, uint64_t n) {
++    mach_vm_address_t a = addr;
++    mach_vm_size_t size = 0;
++    vm_region_basic_info_data_64_t info;
++    mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
++    mach_port_t obj = MACH_PORT_NULL;
++    kern_return_t kr = mach_vm_region(mach_task_self(), &a, &size, VM_REGION_BASIC_INFO_64,
++                                      (vm_region_info_t)&info, &count, &obj);
++    if (obj) mach_port_deallocate(mach_task_self(), obj);
++    if (kr == KERN_INVALID_ADDRESS) return 1;
++    if (kr != KERN_SUCCESS) return 0;
++    return a >= addr + n;
++}
++
++int plat_mem_reserve(uint64_t addr, uint64_t n, int watch) {
++    plat_mutex_lock(&vm_lock);
++    state_alloc();
++    int ok = pstate && range_free(addr, n);
++    if (ok) {
++        void *p = mmap((void *)(uintptr_t)addr, n, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE | MAP_FIXED, -1, 0);
++        ok = p == (void *)(uintptr_t)addr;
++        if (!ok && p != MAP_FAILED) munmap(p, n);
++    }
++    if (ok) {
++        ps_set(addr, n, PS_RESERVED);
++        if (watch && watched)
++            for (uint64_t g = addr; g < addr + n; g += PG) bit_set(watched, g / PG);
++    }
++    plat_mutex_unlock(&vm_lock);
++    return ok;
++}
++
++void plat_mem_name(const void *p, size_t n, const char *name) {
++    (void)p, (void)n, (void)name;
++}
++
++int64_t plat_mem_resident(const void *p, size_t n) {
++    const size_t hp = (size_t)sysconf(_SC_PAGESIZE);
++    size_t head = (uintptr_t)p & (hp - 1);
++    const char *base = (const char *)p - head;
++    size_t len = n + head;
++    unsigned char v[4096];
++    int64_t in = 0;
++    for (size_t off = 0; off < len; off += sizeof v * hp) {
++        size_t chunk = len - off < sizeof v * hp ? len - off : sizeof v * hp;
++        if (mincore((void *)(base + off), chunk, (char *)v)) return -1;
++        for (size_t i = 0; i < (chunk + hp - 1) / hp; i++) in += (int64_t)((v[i] & 1) * hp);
++    }
++    return in;
++}
++
++// A guest page's effective protection, with write watch: a watched writable page is kept read-only until its first
++// write.
++static int guest_prot(uint64_t g) {
++    uint8_t v = g < PS_LIMIT ? pstate[g / PG] : PS_FREE;
++    if (v == PS_RW) {
++        if (watched && written && bit_get(watched, g / PG) && !bit_get(written, g / PG)) return PROT_READ;
++        return PROT_READ | PROT_WRITE;
++    }
++    return v == PS_READ ? PROT_READ : PROT_NONE;
++}
++
++static int host_prot(uint64_t h, int *mixed) {
++    uint64_t hp = plat_page_size();
++    int best = PROT_NONE, first = -1;
++    *mixed = 0;
++    for (uint64_t g = h; g < h + hp; g += PG) {
++        int p = guest_prot(g);
++        if (first < 0) first = p;
++        else if (p != first) *mixed = 1;
++        if (p == (PROT_READ | PROT_WRITE)) best = p;
++        else if (p == PROT_READ && best == PROT_NONE) best = p;
++    }
++    return best;
++}
++
++static int host_apply(uint64_t addr, uint64_t n) {
++    uint64_t hp = plat_page_size(), lo = addr & ~(hp - 1), hi = (addr + n + hp - 1) & ~(hp - 1);
++    int mixed;
++    for (uint64_t x = lo, y; x < hi; x = y) {
++        int p = host_prot(x, &mixed);
++        for (y = x + hp; y < hi && host_prot(y, &mixed) == p;) y += hp;
++        if (mprotect((void *)(uintptr_t)x, y - x, p)) return 0;
++    }
++    return 1;
++}
++
++static int guest_large(uint64_t addr, uint64_t n) {
++    return plat_page_size() != PG && pstate && addr + n <= PS_LIMIT && pstate[addr / PG] != PS_FREE;
++}
++
++uint64_t plat_mem_loose_pages(uint64_t addr, uint64_t n) {
++    uint64_t hp = plat_page_size(), got = 0;
++    if (hp == PG || !pstate || !n) return 0;
++    int mixed;
++    for (uint64_t x = addr & ~(hp - 1); x < addr + n; x += hp) got += (host_prot(x, &mixed), mixed);
++    return got;
++}
++
++void *plat_mem_alloc(size_t n) {
++    void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
++    return p == MAP_FAILED ? NULL : p;
++}
++
++void *plat_mem_alloc_lazy(size_t n) { return plat_mem_alloc(n); }
++
++void ww_register(uint64_t addr, uint64_t n) {
++    if (watched)
++        for (uint64_t g = addr; g < addr + n; g += PG) bit_set(watched, g / PG);
++}
++
++int plat_mem_commit(uint64_t addr, size_t n) {
++    plat_mutex_lock(&vm_lock);
++    ps_set(addr, n, PS_RW);
++    if (written)
++        for (uint64_t g = addr; g < addr + n; g += PG) bit_clr(written, g / PG);
++    int ok = host_apply(addr, n);
++    plat_mutex_unlock(&vm_lock);
++    return ok;
++}
++
++static void decommit_clear(uint64_t addr, uint64_t n) {
++    // decommitted pages read zero when committed again: zero without leaving the mapping's protection writable
++    if (plat_page_size() == PG) {
++        mprotect((void *)(uintptr_t)addr, n, PROT_READ | PROT_WRITE);
++        memset((void *)(uintptr_t)addr, 0, n);
++    }
++}
++
++int plat_mem_decommit(uint64_t addr, uint64_t n) {
++    if (!plat_mem_unshare(addr, n)) return 0;
++    plat_mutex_lock(&vm_lock);
++    decommit_clear(addr, n);
++    ps_set(addr, n, PS_RESERVED);
++    if (written)
++        for (uint64_t g = addr; g < addr + n; g += PG) bit_clr(written, g / PG);
++    int ok = host_apply(addr, n);
++    plat_mutex_unlock(&vm_lock);
++    return ok;
++}
++
++int plat_mem_drop(uint64_t addr, uint64_t n) {
++    if (!plat_mem_unshare(addr, n)) return 0;
++    uint64_t hp = plat_page_size(), lo = (addr + hp - 1) & ~(hp - 1), hi = (addr + n) & ~(hp - 1);
++    if (hp == PG) lo = addr, hi = addr + n;
++    if (lo >= hi) return 1;
++    plat_mutex_lock(&vm_lock);
++    mprotect((void *)(uintptr_t)lo, hi - lo, PROT_READ | PROT_WRITE);
++    memset((void *)(uintptr_t)lo, 0, hi - lo);
++    int ok = host_apply(lo, hi - lo);
++    plat_mutex_unlock(&vm_lock);
++    return ok;
++}
++
++int plat_mem_protect(uint64_t addr, uint64_t n, int prot) {
++    plat_mutex_lock(&vm_lock);
++    ps_set(addr, n, (uint8_t)(PS_NONE + prot));
++    int ok = host_apply(addr, n);
++    plat_mutex_unlock(&vm_lock);
++    return ok;
++}
++
++// Writes through the page protection: make the range writable, copy, then restore. Held under vm_lock.
++int plat_mem_poke(uint64_t addr, const void *src, size_t n) {
++    plat_mutex_lock(&vm_lock);
++    uint64_t hp = plat_page_size(), lo = addr & ~(hp - 1), hi = (addr + n + hp - 1) & ~(hp - 1);
++    int ok = !mprotect((void *)(uintptr_t)lo, hi - lo, PROT_READ | PROT_WRITE);
++    if (ok) {
++        memcpy((void *)(uintptr_t)addr, src, n);
++        ok = host_apply(lo, hi - lo);
++    }
++    plat_mutex_unlock(&vm_lock);
++    return ok;
++}
++
++int plat_mem_peek(void *dst, uint64_t addr, size_t n) {
++    plat_mutex_lock(&vm_lock);
++    uint64_t hp = plat_page_size(), lo = addr & ~(hp - 1), hi = (addr + n + hp - 1) & ~(hp - 1);
++    int ok = !mprotect((void *)(uintptr_t)lo, hi - lo, PROT_READ);
++    if (ok) {
++        memcpy(dst, (void *)(uintptr_t)addr, n);
++        ok = host_apply(lo, hi - lo);
++    }
++    plat_mutex_unlock(&vm_lock);
++    return ok;
++}
++
++int plat_mem_state(uint64_t addr, uint64_t limit, uint64_t *end) {
++    if (!pstate || addr >= PS_LIMIT) {
++        *end = limit;
++        return PLAT_MEM_FREE;
++    }
++    uint64_t lim = limit < PS_LIMIT ? limit : PS_LIMIT, i = addr / PG;
++    uint8_t v = pstate[i];
++    while ((i + 1) * PG < lim && pstate[i + 1] == v) i++;
++    *end = (i + 1) * PG < lim ? (i + 1) * PG : lim;
++    return v == PS_FREE ? PLAT_MEM_FREE : v == PS_RESERVED ? PLAT_MEM_RESERVED : v - PS_NONE;
++}
++
++// Reported guest pages of the range, in address order, at most max; reset clears their marks and protects them again.
++uint64_t plat_mem_written(uint64_t addr, uint64_t n, uint64_t *pages, uint64_t max, int reset) {
++    if (!max || !n) return 0;
++    if (!watched || !written) return UINT64_MAX;
++    uint64_t got = 0;
++    plat_mutex_lock(&vm_lock);
++    for (uint64_t g = addr & ~(PG - 1); g < addr + n && got < max; g += PG) {
++        if (g >= addr && g < addr + n && g < PS_LIMIT && bit_get(written, g / PG)) pages[got++] = g;
++    }
++    if (reset) {
++        for (uint64_t g = addr & ~(PG - 1); g < addr + n; g += PG)
++            if (g < PS_LIMIT) bit_clr(written, g / PG);
++        host_apply(addr, n);
++    }
++    plat_mutex_unlock(&vm_lock);
++    return got;
++}
++
++uint64_t plat_mem_populated(uint64_t addr, uint64_t n, uint64_t (*runs)[2], uint64_t max) {
++    if (!max || !n) return 0;
++    uint64_t hp = (uint64_t)sysconf(_SC_PAGESIZE);
++    uint64_t got = 0, run_start = 0;
++    int in_run = 0;
++    for (uint64_t a = addr & ~(hp - 1); a < addr + n; a += hp) {
++        unsigned char v;
++        int resident = !mincore((void *)(uintptr_t)a, hp, (char *)&v) && (v & 1);
++        if (resident && !in_run) run_start = a < addr ? addr : a, in_run = 1;
++        if ((!resident || a + hp >= addr + n) && in_run) {
++            uint64_t end = resident ? (a + hp < addr + n ? a + hp : addr + n) : a;
++            if (got < max) runs[got][0] = run_start, runs[got][1] = end, got++;
++            in_run = 0;
++        }
++    }
++    return got;
++}
++
++// ---- fault handling
++
++static int (*fault_hook)(uint64_t addr);
++static int (*watch_fn)(uint64_t addr, uint64_t rip);
++static void (*crash_fn)(const PlatCrash *c);
++
++void plat_mem_watch_hook(int (*fn)(uint64_t addr, uint64_t rip)) { watch_fn = fn; }
++void plat_mem_lazy_hook(int (*fn)(uint64_t addr, int write)) { (void)fn; }
++
++_Thread_local int plat_fault_write;
++_Thread_local uint64_t plat_fault_pc, plat_fault_ret;
++
++static _Thread_local sigjmp_buf *guard_jb;
++static _Thread_local PlatCrash guard_why;
++
++#if defined(__aarch64__)
++#define UC_PC(u) ((u)->uc_mcontext->__ss.__pc)
++#define UC_SP(u) ((u)->uc_mcontext->__ss.__sp)
++#define UC_RET(u) ((u)->uc_mcontext->__ss.__lr)
++#else
++#define UC_PC(u) ((u)->uc_mcontext->__ss.__rip)
++#define UC_SP(u) ((u)->uc_mcontext->__ss.__rsp)
++#define UC_RET(u) (*(const uint64_t *)(uintptr_t)(u)->uc_mcontext->__ss.__rsp)
++#endif
++
++// A write fault to a watched page is handled here: mark it written and make its host page writable, then retry.
++static int watch_fault(uint64_t addr) {
++    if (!watched || !written || addr >= PS_LIMIT) return 0;
++    uint64_t g = addr & ~(PG - 1);
++    if (!bit_get(watched, g / PG) || pstate[g / PG] != PS_RW) return 0;
++    if (bit_get(written, g / PG)) return 0;   // already writable
++    plat_mutex_lock(&vm_lock);
++    bit_set(written, g / PG);
++    uint64_t hp = plat_page_size(), h = addr & ~(hp - 1);
++    mprotect((void *)(uintptr_t)h, hp, PROT_READ | PROT_WRITE);
++    plat_mutex_unlock(&vm_lock);
++    return 1;
++}
++
++static void fault_handler(int sig, siginfo_t *si, void *uc) {
++    ucontext_t *u = uc;
++    uintptr_t rip = (uintptr_t)UC_PC(u);
++    if ((sig == SIGSEGV || sig == SIGBUS) && watch_fault((uint64_t)(uintptr_t)si->si_addr)) return;
++    if (sig == SIGSEGV && watch_fn && watch_fn((uint64_t)(uintptr_t)si->si_addr, (uint64_t)rip)) return;
++    plat_fault_write = 0;
++    plat_fault_pc = (uint64_t)rip;
++    plat_fault_ret = (uint64_t)UC_RET(u);
++    if ((sig == SIGSEGV || sig == SIGBUS) && fault_hook && fault_hook((uint64_t)(uintptr_t)si->si_addr)) return;
++    if (guard_jb) {
++        sigjmp_buf *jb = guard_jb;
++        Dl_info in = {0}, exe = {0};
++        int known = dladdr((void *)rip, &in) != 0;
++        int mkw = known && dladdr((void *)plat_crash_hook, &exe) && in.dli_fbase == exe.dli_fbase;
++        guard_why = (PlatCrash){sig == SIGSEGV ? "access violation" : sig == SIGBUS ? "bus error"
++                                : sig == SIGILL ? "illegal instruction" : "arithmetic exception",
++                                (uint32_t)sig, rip, known ? rip - (uintptr_t)in.dli_fbase : rip, -1, 0,
++                                !known ? "no module" : mkw ? "mkw" : "plugin", 0};
++        if (sig == SIGSEGV || sig == SIGBUS) guard_why.access = 0, guard_why.addr = (uint64_t)(uintptr_t)si->si_addr;
++        guard_jb = NULL;
++        siglongjmp(*jb, 1);
++    }
++    Dl_info at = {0}, self = {0};
++    int in_module = dladdr((void *)rip, &at) != 0, ours_exe = 0, ours_game = 0;
++    if (in_module && dladdr((void *)plat_crash_hook, &self)) {
++        ours_exe = at.dli_fbase == self.dli_fbase;
++        const char *base = at.dli_fname ? strrchr(at.dli_fname, '/') : NULL;
++        ours_game = base && !strcmp(base + 1, "mkwgame.dylib");
++    }
++    if (crash_fn && (!in_module || ours_exe || ours_game)) {
++        PlatCrash c = {sig == SIGSEGV ? "access violation" : sig == SIGBUS ? "bus error"
++                       : sig == SIGILL ? "illegal instruction" : "arithmetic exception",
++                       (uint32_t)sig, rip, in_module ? rip - (uintptr_t)at.dli_fbase : rip, -1, 0,
++                       !in_module ? "no module" : ours_exe ? "mkw" : "mkwgame", 0};
++        if (!in_module) c.ret = (uintptr_t)UC_RET(u);
++        if (sig == SIGSEGV || sig == SIGBUS) c.access = 0, c.addr = (uint64_t)(uintptr_t)si->si_addr;
++        crash_fn(&c);
++    } else {
++        Dl_info lib = {0};
++        dladdr((void *)rip, &lib);
++        char line[512];
++        int n = snprintf(line, sizeof line, "[host] fatal signal %d at %#lx (%s+%#lx, %s) addr %p\n", sig,
++                         (unsigned long)rip, lib.dli_fname ? lib.dli_fname : "?",
++                         (unsigned long)(rip - (uintptr_t)lib.dli_fbase), lib.dli_sname ? lib.dli_sname : "?",
++                         si->si_addr);
++        if (n > 0) (void)!write(2, line, (size_t)n < sizeof line ? (size_t)n : sizeof line - 1);
++        void *frames[32];
++        backtrace_symbols_fd(frames, backtrace(frames, 32), 2);
++    }
++    signal(sig, SIG_DFL);
++}
++
++static void fault_install(void) {
++    static int done;
++    if (done) return;
++    done = 1;
++    alt_stack();
++    struct sigaction sa = {.sa_sigaction = fault_handler, .sa_flags = SA_SIGINFO | SA_ONSTACK | SA_NODEFER};
++    sigemptyset(&sa.sa_mask);
++    sigaction(SIGSEGV, &sa, NULL);
++    sigaction(SIGBUS, &sa, NULL);
++    sigaction(SIGILL, &sa, NULL);
++    sigaction(SIGFPE, &sa, NULL);
++}
++
++int plat_guard_run(void (*fn)(void *arg), void *arg, PlatCrash *why) {
++    sigjmp_buf jb;
++    sigjmp_buf *outer = guard_jb;
++    fault_install();
++    if (sigsetjmp(jb, 1)) {
++        guard_jb = outer;
++        if (why) *why = guard_why;
++        return 0;
++    }
++    guard_jb = &jb;
++    fn(arg);
++    guard_jb = outer;
++    return 1;
++}
++
++void plat_mem_fault_hook(int (*fn)(uint64_t addr)) {
++    fault_hook = fn;
++    fault_install();
++}
++
++void plat_crash_hook(void (*fn)(const PlatCrash *c)) {
++    crash_fn = fn;
++    fault_install();
++}
++
++int plat_shadow_stack(unsigned *flags) {
++    (void)flags;
++    return -1;
++}
++
++// Re-run this executable with the same arguments.
++int plat_start_again(void) {
++    char path[4096];
++    uint32_t size = sizeof path;
++    if (_NSGetExecutablePath(path, &size)) return -1;
++    int argc = *_NSGetArgc();
++    char **argv = *_NSGetArgv();
++    (void)argc;
++    fflush(stdout);
++    fflush(stderr);
++    execv(path, argv);
++    fprintf(stderr, "re-running the process failed (%s)\n", strerror(errno));
++    return -1;
++}
++
++void plat_wait_process(uint32_t pid, uint32_t timeout_ms) { (void)pid, (void)timeout_ms; }
++
++void plat_reexec(void) {
++    plat_start_again();
++    fprintf(stderr, "FATAL: re-running the process failed\n");
++    _exit(70);
++}
++
++int plat_run_again(void) { plat_reexec(); }
++
++int plat_mem_read(uint64_t addr, void *out, size_t n) {
++    mach_vm_size_t got = 0;
++    kern_return_t kr = mach_vm_read_overwrite(mach_task_self(), addr, n, (mach_vm_address_t)out, &got);
++    return kr == KERN_SUCCESS && got == n;
++}
++
++int plat_mem_readable(uint64_t addr, uint64_t n) {
++    uint64_t len = n ? n : 1;
++    if (len > UINT64_MAX - addr) return 0;
++    uint64_t end = addr + len;
++    for (uint64_t a = addr; a < end; a = (a | 4095) + 1) {
++        uint8_t chunk[16];
++        size_t step = end - a < sizeof chunk ? (size_t)(end - a) : sizeof chunk;
++        if (!plat_mem_read(a, chunk, step)) return 0;
++    }
++    return 1;
++}
++
++void *plat_aligned_alloc(size_t size, size_t align) {
++    void *p = NULL;
++    return posix_memalign(&p, align < sizeof(void *) ? sizeof(void *) : align, size) ? NULL : p;
++}
++
++void plat_aligned_free(void *p) { free(p); }
++
++int plat_mem_replace_anon(uint64_t addr, uint64_t n) {
++    if ((addr | n) & (plat_page_size() - 1)) return 0;
++    plat_mutex_lock(&vm_lock);
++    share_forget(addr, n);
++    void *p = mmap((void *)(uintptr_t)addr, n, PROT_READ | PROT_WRITE,
++                   MAP_PRIVATE | MAP_ANON | MAP_NORESERVE | MAP_FIXED, -1, 0);
++    int ok = p == (void *)(uintptr_t)addr;
++    if (ok) {
++        ww_register(addr, n);
++        ps_set(addr, n, PS_RW);
++        if (written)
++            for (uint64_t g = addr; g < addr + n; g += PG) bit_clr(written, g / PG);
++        ok = host_apply(addr, n);
++    }
++    plat_mutex_unlock(&vm_lock);
++    return ok;
++}
+diff --git a/runtime/platform/macos_power.c b/runtime/platform/macos_power.c
+new file mode 100644
+index 0000000..a287690
+--- /dev/null
++++ b/runtime/platform/macos_power.c
+@@ -0,0 +1,13 @@
++// macOS: no power-profiles-daemon. The system's own scheduler keeps the process on the performance cores, and there is
++// no supported user API to pin a "performance" profile for one process. The hold is declined; the menu says so.
++#include <stdio.h>
++
++#include "platform.h"
++
++int plat_power_hold(const char *profile, const char *reason, const char *app, char *why, size_t n) {
++    (void)profile, (void)reason, (void)app;
++    if (why && n) snprintf(why, n, "no power profile daemon on macOS");
++    return 0;
++}
++
++void plat_power_release(void) {}
+diff --git a/runtime/platform/macos_share.c b/runtime/platform/macos_share.c
+new file mode 100644
+index 0000000..397a482
+--- /dev/null
++++ b/runtime/platform/macos_share.c
+@@ -0,0 +1,17 @@
++#include "platform.h"
++
++int plat_shared_open(uint64_t size, PlatShared *s, const char **why) {
++    (void)size;
++    (void)s;
++    *why = "GPU page sharing is unavailable on macOS";
++    return 0;
++}
++
++void plat_shared_close(PlatShared *s) { (void)s; }
++uint8_t *plat_mem_shared_at(uint64_t addr) { (void)addr; return NULL; }
++int plat_mem_any_shared(uint64_t addr, uint64_t n) { (void)addr; (void)n; return 0; }
++void share_forget(uint64_t addr, uint64_t n) { (void)addr; (void)n; }
++int plat_mem_unshare(uint64_t addr, uint64_t n) { (void)addr; (void)n; return 1; }
++int plat_mem_share(uint64_t addr, uint64_t n, const PlatShared *s, uint64_t off) {
++    (void)addr; (void)n; (void)s; (void)off; return 0;
++}
+diff --git a/runtime/platform/macos_sync.c b/runtime/platform/macos_sync.c
+new file mode 100644
+index 0000000..be93cc3
+--- /dev/null
++++ b/runtime/platform/macos_sync.c
+@@ -0,0 +1,186 @@
++// macOS implementation of platform.h: time and the locks and condition variables (POSIX pthreads).
++// PlatMutex is a lazily created pthread reader-writer lock behind m->p (NULL is a valid unlocked lock); PlatCond is a
++// lazily created mutex + condition pair behind c->p. A condition variable belongs with the exclusive lock that
++// plat_cond_wait is given, as platform.h says.
++#include <errno.h>
++#include <pthread.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++
++#include "platform.h"
++
++// ---- time
++
++uint64_t plat_now_ns(void) {
++    struct timespec t;
++    clock_gettime(CLOCK_MONOTONIC, &t);
++    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
++}
++
++uint64_t plat_counter(void) { return plat_now_ns(); }
++uint64_t plat_counter_hz(void) { return 1000000000u; }
++
++void plat_timer_1ms(void) {}
++
++#define PLAT_SPIN_NS 100000u
++
++void plat_sleep_ns(uint64_t ns) {
++    uint64_t end = plat_now_ns() + ns;
++    if (ns > PLAT_SPIN_NS) {
++        uint64_t wait = ns - PLAT_SPIN_NS;
++        struct timespec ts = {(time_t)(wait / 1000000000u), (long)(wait % 1000000000u)};
++        while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {}
++    }
++    while (plat_now_ns() < end) sched_yield();
++}
++
++void plat_wait_ns(uint64_t ns) {
++    struct timespec ts = {(time_t)(ns / 1000000000u), (long)(ns % 1000000000u)};
++    while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {}
++}
++
++void plat_sleep_ms(uint32_t ms) {
++    struct timespec ts = {(time_t)(ms / 1000), (long)(ms % 1000) * 1000000};
++    while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {}
++}
++
++// ---- mutexes: a lazily created pthread_rwlock_t
++
++static pthread_rwlock_t *rw_of(PlatMutex *m) {
++    void *p = __atomic_load_n(&m->p, __ATOMIC_ACQUIRE);
++    if (p) return p;
++    pthread_rwlock_t *n = calloc(1, sizeof *n);
++    if (!n) return NULL;
++    pthread_rwlockattr_t a;
++    pthread_rwlockattr_init(&a);
++    pthread_rwlockattr_setpshared(&a, PTHREAD_PROCESS_PRIVATE);
++    pthread_rwlock_init(n, &a);
++    pthread_rwlockattr_destroy(&a);
++    void *expected = NULL;
++    if (!__atomic_compare_exchange_n(&m->p, &expected, n, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
++        pthread_rwlock_destroy(n);
++        free(n);
++        return expected;
++    }
++    return n;
++}
++
++void plat_mutex_init(PlatMutex *m) { m->p = 0; }
++
++void plat_mutex_lock(PlatMutex *m) {
++    pthread_rwlock_t *l = rw_of(m);
++    if (l) pthread_rwlock_wrlock(l);
++}
++void plat_mutex_lock_from(PlatMutex *m, uintptr_t ra) {
++    (void)ra;
++    plat_mutex_lock(m);
++}
++
++int plat_mutex_trylock(PlatMutex *m) {
++    pthread_rwlock_t *l = rw_of(m);
++    return l && pthread_rwlock_trywrlock(l) == 0;
++}
++
++void plat_mutex_unlock(PlatMutex *m) {
++    pthread_rwlock_t *l = rw_of(m);
++    if (l) pthread_rwlock_unlock(l);
++}
++
++void plat_mutex_lock_shared(PlatMutex *m) {
++    pthread_rwlock_t *l = rw_of(m);
++    if (l) pthread_rwlock_rdlock(l);
++}
++
++int plat_mutex_trylock_shared(PlatMutex *m) {
++    pthread_rwlock_t *l = rw_of(m);
++    return l && pthread_rwlock_tryrdlock(l) == 0;
++}
++
++void plat_mutex_unlock_shared(PlatMutex *m) {
++    pthread_rwlock_t *l = rw_of(m);
++    if (l) pthread_rwlock_unlock(l);
++}
++
++// Lock profiling is Linux-only (linux_sync.c says how); here it stays off.
++int plat_lock_report(int holds, char *buf, int size) {
++    (void)holds;
++    if (size) buf[0] = 0;
++    return 0;
++}
++uint64_t plat_lock_waited_ns(void) { return 0; }
++
++// ---- condition variables
++
++typedef struct {
++    pthread_mutex_t mu;
++    pthread_cond_t cv;
++    uint32_t seq;
++} MacCond;
++
++static MacCond *cond_of(PlatCond *c) {
++    void *p = __atomic_load_n(&c->p, __ATOMIC_ACQUIRE);
++    if (p) return p;
++    MacCond *n = calloc(1, sizeof *n);
++    if (!n) return NULL;
++    pthread_mutex_init(&n->mu, NULL);
++    pthread_cond_init(&n->cv, NULL);
++    void *expected = NULL;
++    if (!__atomic_compare_exchange_n(&c->p, &expected, n, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
++        pthread_mutex_destroy(&n->mu);
++        pthread_cond_destroy(&n->cv);
++        free(n);
++        return expected;
++    }
++    return n;
++}
++
++void plat_cond_init(PlatCond *c) { c->p = 0; }
++
++void plat_cond_wait(PlatCond *c, PlatMutex *m) {
++    MacCond *cv = cond_of(c);
++    if (!cv) return;
++    pthread_mutex_lock(&cv->mu);
++    uint32_t seq = __atomic_load_n(&cv->seq, __ATOMIC_RELAXED);
++    plat_mutex_unlock(m);
++    while (__atomic_load_n(&cv->seq, __ATOMIC_RELAXED) == seq) pthread_cond_wait(&cv->cv, &cv->mu);
++    pthread_mutex_unlock(&cv->mu);
++    plat_mutex_lock(m);
++}
++
++int plat_cond_wait_ns(PlatCond *c, PlatMutex *m, uint64_t ns) {
++    MacCond *cv = cond_of(c);
++    if (!cv) return 0;
++    struct timespec at;
++    clock_gettime(CLOCK_REALTIME, &at);
++    uint64_t end = (uint64_t)at.tv_sec * 1000000000u + (uint64_t)at.tv_nsec + ns;
++    at.tv_sec = (time_t)(end / 1000000000u), at.tv_nsec = (long)(end % 1000000000u);
++    pthread_mutex_lock(&cv->mu);
++    uint32_t seq = __atomic_load_n(&cv->seq, __ATOMIC_RELAXED);
++    plat_mutex_unlock(m);
++    int timed_out = 0;
++    while (__atomic_load_n(&cv->seq, __ATOMIC_RELAXED) == seq && !timed_out)
++        timed_out = pthread_cond_timedwait(&cv->cv, &cv->mu, &at) == ETIMEDOUT;
++    int signalled = __atomic_load_n(&cv->seq, __ATOMIC_RELAXED) != seq;
++    pthread_mutex_unlock(&cv->mu);
++    plat_mutex_lock(m);
++    return signalled;
++}
++
++void plat_cond_signal(PlatCond *c) {
++    MacCond *cv = cond_of(c);
++    if (!cv) return;
++    pthread_mutex_lock(&cv->mu);
++    __atomic_add_fetch(&cv->seq, 1, __ATOMIC_RELEASE);
++    pthread_cond_signal(&cv->cv);
++    pthread_mutex_unlock(&cv->mu);
++}
++
++void plat_cond_broadcast(PlatCond *c) {
++    MacCond *cv = cond_of(c);
++    if (!cv) return;
++    pthread_mutex_lock(&cv->mu);
++    __atomic_add_fetch(&cv->seq, 1, __ATOMIC_RELEASE);
++    pthread_cond_broadcast(&cv->cv);
++    pthread_mutex_unlock(&cv->mu);
++}
+diff --git a/runtime/platform/macos_sys.c b/runtime/platform/macos_sys.c
+new file mode 100644
+index 0000000..6d93aaa
+--- /dev/null
++++ b/runtime/platform/macos_sys.c
+@@ -0,0 +1,476 @@
++// macOS implementation of platform.h: process, desktop, libraries, machine load and the desktop shortcut (the parts:
++// macos_int.h). Mach host and task statistics replace /proc and sysfs.
++#define _DARWIN_C_SOURCE
++#include <crt_externs.h>
++#include <dirent.h>
++#include <dlfcn.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <limits.h>
++#include <mach-o/dyld.h>
++#include <mach/mach.h>
++#include <mach/mach_host.h>
++#include <mach/mach_types.h>
++#include <mach/task_info.h>
++#include <mach/vm_statistics.h>
++#include <malloc/malloc.h>
++#include <pthread.h>
++#include <signal.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <sys/resource.h>
++#include <sys/socket.h>
++#include <sys/stat.h>
++#include <sys/sysctl.h>
++#include <sys/types.h>
++#include <sys/un.h>
++#include <sys/wait.h>
++#include <time.h>
++#include <unistd.h>
++
++#include <SDL3/SDL_clipboard.h>
++
++#include "platform.h"
++#include "macos_int.h"
++#include "wheel.h"
++
++extern char **environ;
++
++uintptr_t plat_exe_base(void) {
++    Dl_info d;
++    return dladdr((void *)plat_exe_base, &d) ? (uintptr_t)d.dli_fbase : 0;
++}
++
++int plat_module_of(uintptr_t addr, char *name, size_t cap, uintptr_t *base) {
++    Dl_info d;
++    if (!dladdr((void *)addr, &d) || !d.dli_fname) return 0;
++    const char *n = strrchr(d.dli_fname, '/');
++    *base = (uintptr_t)d.dli_fbase;
++    return snprintf(name, cap, "%s", n ? n + 1 : d.dli_fname) < (int)cap;
++}
++
++int plat_exe_path(char *out, size_t cap) {
++    char buf[PATH_MAX * 2];
++    uint32_t size = sizeof buf;
++    if (_NSGetExecutablePath(buf, &size)) return 0;
++    char real[PATH_MAX * 2];
++    const char *p = realpath(buf, real) ? real : buf;
++    return snprintf(out, cap, "%s", p) < (int)cap;
++}
++
++size_t plat_getenv(const char *name, char *out, size_t cap) {
++    const char *v = getenv(name);
++    size_t n = v ? strlen(v) : 0;
++    if (!n || n >= cap) return 0;
++    memcpy(out, v, n + 1);
++    return n;
++}
++
++uint32_t plat_thread_id(void) {
++    static _Thread_local uint32_t id;
++    if (!id) {
++        uint64_t t = 0;
++        if (!pthread_threadid_np(NULL, &t)) id = (uint32_t)t;
++        if (!id) id = (uint32_t)(uintptr_t)pthread_self();
++    }
++    return id;
++}
++
++int plat_time_zone(char *out, size_t cap) {
++    char link[PATH_MAX];
++    ssize_t n = readlink("/etc/localtime", link, sizeof link - 1);
++    if (n <= 0) return 0;
++    link[n] = 0;
++    const char *z = strstr(link, "zoneinfo/");
++    if (!z || strlen(z + 9) >= cap) return 0;
++    strcpy(out, z + 9);
++    return 1;
++}
++
++static void locale_tag(const char *const *names, int n, char *tag, size_t cap) {
++    const char *v = NULL;
++    for (int i = 0; i < n && !(v && *v); i++) v = getenv(names[i]);
++    size_t k = 0;
++    if (v && strcmp(v, "C") && strncmp(v, "C.", 2) && strcmp(v, "POSIX"))
++        for (; v[k] && v[k] != '.' && v[k] != '@' && k < cap - 1; k++) tag[k] = v[k] == '_' ? '-' : v[k];
++    tag[k] = 0;
++}
++
++const char *plat_ui_language(void) {
++    static char tag[32];
++    static const char *const names[] = {"LC_ALL", "LC_MESSAGES", "LANG"};
++    if (!tag[0]) locale_tag(names, 3, tag, sizeof tag);
++    return tag;
++}
++
++const char *plat_user_locale(void) {
++    static char tag[32];
++    static const char *const names[] = {"LC_ALL", "LC_TIME", "LANG"};
++    if (!tag[0]) locale_tag(names, 3, tag, sizeof tag);
++    return tag;
++}
++
++// The system CJK fonts (macOS ships PingFang, Hiragino Sans, Apple SD Gothic Neo and Songti/Heiti).
++int plat_font_path(const char *lang, char *out, size_t cap) {
++    static const char *ja[] = {"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
++                               "/System/Library/Fonts/Hiragino Sans GB.ttc"};
++    static const char *ko[] = {"/System/Library/Fonts/AppleSDGothicNeo.ttc"};
++    static const char *zh[] = {"/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Light.ttc",
++                               "/System/Library/Fonts/Hiragino Sans GB.ttc"};
++    static const char *th[] = {"/System/Library/Fonts/Thonburi.ttc", "/System/Library/Fonts/Supplemental/Thonburi.ttc"};
++    if (!strcmp(lang, "th")) {
++        for (size_t i = 0; i < sizeof th / sizeof *th; i++)
++            if (plat_file_exists(th[i])) return snprintf(out, cap, "%s", th[i]) < (int)cap;
++        return 0;
++    }
++    const char *const *files = !strcmp(lang, "ja") ? ja : !strcmp(lang, "ko") ? ko
++                             : (!strcmp(lang, "zh-Hans") || !strcmp(lang, "zh-Hant")) ? zh
++                             : NULL;
++    if (!files) return 0;
++    size_t n = !strcmp(lang, "ja") ? sizeof ja / sizeof *ja : !strcmp(lang, "ko") ? sizeof ko / sizeof *ko : sizeof zh / sizeof *zh;
++    for (size_t i = 0; i < n; i++)
++        if (plat_file_exists(files[i])) return snprintf(out, cap, "%s", files[i]) < (int)cap;
++    return 0;
++}
++
++int plat_os_version(char *out, size_t cap) {
++    char ver[64] = "";
++    size_t n = sizeof ver;
++    sysctlbyname("kern.osproductversion", ver, &n, NULL, 0);
++    return snprintf(out, cap, "macOS %s", ver[0] ? ver : "?") < (int)cap;
++}
++
++int plat_stderr_path(char *out, size_t cap) {
++    struct stat st;
++    if (fstat(2, &st) || !S_ISREG(st.st_mode)) return 0;
++    char path[PATH_MAX];
++    if (fcntl(2, F_GETPATH, path) < 0) return 0;
++    return snprintf(out, cap, "%s", path) < (int)cap;
++}
++
++// ---- process
++
++// Mach-O has no undefined weak symbols: look the coverage writer up instead, so a build without -fprofile-instr-generate
++// still links and a profiling one still writes its file.
++void plat_exit(int code) {
++    wheel_ffb_shutdown();
++    int (*profile_write)(void) = (int (*)(void))dlsym(RTLD_DEFAULT, "__llvm_profile_write_file");
++    if (profile_write) profile_write();
++    fflush(stdout);
++    fflush(stderr);
++    _exit(code);
++}
++
++int plat_setenv(const char *name, const char *value) {
++    return (value && *value ? setenv(name, value, 1) : unsetenv(name)) == 0;
++}
++
++uint32_t plat_process_id(void) { return (uint32_t)getpid(); }
++
++int plat_process_alive(uint32_t pid) { return kill((pid_t)pid, 0) == 0 || errno == EPERM; }
++
++uint64_t plat_process_cpu_ns(void) {
++    struct rusage ru;
++    if (getrusage(RUSAGE_SELF, &ru)) return 0;
++    return ((uint64_t)ru.ru_utime.tv_sec + (uint64_t)ru.ru_stime.tv_sec) * 1000000000u +
++           ((uint64_t)ru.ru_utime.tv_usec + (uint64_t)ru.ru_stime.tv_usec) * 1000u;
++}
++
++uint64_t plat_process_uptime_ns(void) { return 0; }
++
++uint64_t plat_unix_time_ns(void) {
++    struct timespec t;
++    clock_gettime(CLOCK_REALTIME, &t);
++    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
++}
++
++void plat_local_time(struct tm *out) {
++    time_t t = time(NULL);
++    localtime_r(&t, out);
++}
++
++int plat_localtime(int64_t unix_s, struct tm *out) {
++    time_t t = (time_t)unix_s;
++    return unix_s >= 0 && unix_s <= PLAT_TIME_MAX && localtime_r(&t, out) != NULL;
++}
++
++int plat_gmtime(int64_t unix_s, struct tm *out) {
++    time_t t = (time_t)unix_s;
++    return unix_s >= 0 && unix_s <= PLAT_TIME_MAX && gmtime_r(&t, out) != NULL;
++}
++
++long plat_tz_west(void) {
++    tzset();
++    return timezone;
++}
++
++int plat_run_self(const char *env_name, const char *env_value, char *out, size_t cap, uint32_t timeout_ms) {
++    int argc = *_NSGetArgc();
++    char **argv = *_NSGetArgv();
++    (void)argc;
++    char exe[PATH_MAX];
++    if (!plat_exe_path(exe, sizeof exe)) return -1;
++    int p[2];
++    if (pipe(p)) return -1;
++    fcntl(p[0], F_SETFD, FD_CLOEXEC);
++    fcntl(p[1], F_SETFD, FD_CLOEXEC);
++    setenv(env_name, env_value, 1);
++    pid_t pid = fork();
++    if (pid == 0) {
++        dup2(p[1], 1);
++        dup2(p[1], 2);
++        close(p[0]);
++        close(p[1]);
++        execv(exe, argv);
++        _exit(127);
++    }
++    unsetenv(env_name);
++    close(p[1]);
++    if (pid < 0) {
++        close(p[0]);
++        return -1;
++    }
++    size_t len = 0;
++    char sink[512];
++    ssize_t k;
++    while (len + 1 < cap && (k = read(p[0], out + len, cap - 1 - len)) != 0)
++        if (k > 0) len += (size_t)k;
++        else if (errno != EINTR) break;
++    if (cap) out[len] = 0;
++    while ((k = read(p[0], sink, sizeof sink)) > 0 || (k < 0 && errno == EINTR)) {}
++    close(p[0]);
++    int status = 0;
++    uint64_t end = plat_now_ns() + (uint64_t)timeout_ms * 1000000u;
++    while (waitpid(pid, &status, timeout_ms ? WNOHANG : 0) == 0) {
++        if (plat_now_ns() >= end) {
++            kill(pid, SIGKILL);
++            waitpid(pid, &status, 0);
++            break;
++        }
++        plat_sleep_ms(10);
++    }
++    return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + (WIFSIGNALED(status) ? WTERMSIG(status) : 0);
++}
++
++int plat_random(void *out, size_t n) {
++    arc4random_buf(out, n);
++    return 1;
++}
++
++// ---- local IPC
++
++struct PlatIpc { int fd; };
++
++PlatIpc *plat_ipc_open(const char *name) {
++    const char *dirs[3] = {getenv("TMPDIR"), getenv("TMP"), "/tmp"};
++    static const char *const subs[] = {"", "app/com.discordapp.Discord/", "snap.discord/"};
++    for (size_t d = 0; d < 3; d++) {
++        if (!dirs[d] || !*dirs[d]) continue;
++        for (size_t s = 0; s < sizeof subs / sizeof *subs; s++) {
++            struct sockaddr_un a = {0};
++            a.sun_family = AF_UNIX;
++            snprintf(a.sun_path, sizeof a.sun_path, "%s/%s%s", dirs[d], subs[s], name);
++            int fd = socket(AF_UNIX, SOCK_STREAM, 0);
++            if (fd < 0) return NULL;
++            int one = 1;
++            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
++            if (!connect(fd, (struct sockaddr *)&a, sizeof a)) {
++                PlatIpc *c = malloc(sizeof *c);
++                if (!c) return close(fd), NULL;
++                c->fd = fd;
++                return c;
++            }
++            close(fd);
++        }
++    }
++    return NULL;
++}
++
++int plat_ipc_send(PlatIpc *c, const void *data, size_t n) {
++    for (const char *p = data; n;) {
++        ssize_t r = send(c->fd, p, n, 0);
++        if (r < 0 && errno == EINTR) continue;
++        if (r <= 0) return 0;
++        p += r, n -= (size_t)r;
++    }
++    return 1;
++}
++
++long plat_ipc_recv(PlatIpc *c, void *buf, size_t cap) {
++    for (;;) {
++        ssize_t r = recv(c->fd, buf, cap, MSG_DONTWAIT);
++        if (r > 0) return (long)r;
++        if (r == 0) return -1;
++        if (errno == EINTR) continue;
++        return errno == EAGAIN || errno == EWOULDBLOCK ? 0 : -1;
++    }
++}
++
++void plat_ipc_close(PlatIpc *c) {
++    if (!c) return;
++    close(c->fd);
++    free(c);
++}
++
++// ---- desktop
++
++int plat_clipboard_set(const char *utf8) { return SDL_SetClipboardText(utf8); }
++
++static void reap_main(void *arg) { waitpid((pid_t)(intptr_t)arg, NULL, 0); }
++
++// Hand a path or URL to the system's default handler: Launch Services' `open` does both.
++static int desktop_open(const char *what) {
++    pid_t pid = fork();
++    if (pid == 0) {
++        execl("/usr/bin/open", "open", what, (char *)NULL);
++        _exit(127);
++    }
++    if (pid < 0) return 0;
++    plat_thread_spawn(reap_main, (void *)(intptr_t)pid, "reap", 64 << 10);
++    return 1;
++}
++
++int plat_open_folder(const char *path) {
++    struct stat st;
++    if (stat(path, &st) || !S_ISDIR(st.st_mode)) return 0;
++    return desktop_open(path);
++}
++
++int plat_open_url(const char *url) {
++    if (strncmp(url, "http://", 7) && strncmp(url, "https://", 8) && strncmp(url, "steam://", 8)) return 0;
++    return desktop_open(url);
++}
++
++// ---- dynamic libraries
++
++void *plat_lib_open(const char *name) { return dlopen(name, RTLD_NOW | RTLD_LOCAL); }
++void *plat_lib_sym(void *lib, const char *name) { return lib ? dlsym(lib, name) : NULL; }
++
++// ---- machine load
++
++struct PlatLoad {
++    uint64_t busy, total, proc;
++    uint64_t proc_ns;
++};
++
++int read_u64_file(const char *path, uint64_t *v) {
++    FILE *f = fopen(path, "r");
++    if (!f) return 0;
++    unsigned long long x;
++    int ok = fscanf(f, "%llu", &x) == 1;
++    fclose(f);
++    if (ok) *v = x;
++    return ok;
++}
++
++uint64_t plat_gpu_process_vram_mib(void) { return 0; }
++uint64_t plat_gpu_vram_mib(uint32_t vendor, uint32_t device, const uint8_t *luid) {
++    (void)vendor, (void)device, (void)luid;
++    return 0;
++}
++
++static void host_cpu_jiffies(uint64_t *busy, uint64_t *total) {
++    host_cpu_load_info_data_t info;
++    mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
++    if (host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, (host_info_t)&info, &count) != KERN_SUCCESS) {
++        *busy = *total = 0;
++        return;
++    }
++    uint64_t user = info.cpu_ticks[CPU_STATE_USER], sys = info.cpu_ticks[CPU_STATE_SYSTEM];
++    uint64_t idle = info.cpu_ticks[CPU_STATE_IDLE], nice = info.cpu_ticks[CPU_STATE_NICE];
++    *busy = user + sys + nice;
++    *total = *busy + idle;
++}
++
++PlatLoad *plat_load_open(const uint8_t *gpu_luid) {
++    (void)gpu_luid;
++    PlatLoad *l = calloc(1, sizeof *l);
++    return l;
++}
++
++void plat_load_close(PlatLoad *l) { free(l); }
++
++void plat_cpu_load(PlatLoad *l, float *total_pct, float *proc_pct, float *temp_c) {
++    *total_pct = *proc_pct = *temp_c = -1;
++    if (!l) return;
++    uint64_t busy, total;
++    host_cpu_jiffies(&busy, &total);
++    uint64_t pns = plat_process_cpu_ns();
++    if (l->total && total > l->total) {
++        uint64_t dt = total - l->total;
++        *total_pct = 100.0f * (float)(busy - l->busy) / (float)dt;
++        double dt_ns = (double)dt * 1e9 / (double)100;   // Mach's cpu_ticks are in 10 ms units
++        if (dt_ns > 0) *proc_pct = (float)(100.0 * (double)(pns - l->proc_ns) / dt_ns);
++    }
++    l->busy = busy, l->total = total, l->proc_ns = pns;
++}
++
++void plat_gpu_load(PlatLoad *l, float *load_pct, float *vram_used_mb) {
++    (void)l;
++    *load_pct = *vram_used_mb = -1;
++}
++
++void plat_mem_info(float *used_mb, float *total_mb, float *proc_mb) {
++    *used_mb = *total_mb = *proc_mb = -1;
++    uint64_t memsize = 0;
++    size_t n = sizeof memsize;
++    if (!sysctlbyname("hw.memsize", &memsize, &n, NULL, 0)) *total_mb = (float)(memsize >> 20);
++    vm_statistics64_data_t vm;
++    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
++    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm, &count) == KERN_SUCCESS) {
++        uint64_t page = (uint64_t)sysconf(_SC_PAGESIZE);
++        uint64_t used = (uint64_t)(vm.active_count + vm.wire_count + vm.compressor_page_count) * page;
++        *used_mb = (float)(used >> 20);
++    }
++    struct mach_task_basic_info ti;
++    mach_msg_type_number_t tc = MACH_TASK_BASIC_INFO_COUNT;
++    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&ti, &tc) == KERN_SUCCESS)
++        *proc_mb = (float)(ti.resident_size >> 20);
++}
++
++void plat_commit_info(uint64_t *used_mib, uint64_t *limit_mib) { *used_mib = *limit_mib = 0; }
++
++void plat_process_memory(uint64_t *resident, uint64_t *private_bytes) {
++    *resident = *private_bytes = 0;
++    struct mach_task_basic_info ti;
++    mach_msg_type_number_t tc = MACH_TASK_BASIC_INFO_COUNT;
++    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&ti, &tc) == KERN_SUCCESS)
++        *resident = ti.resident_size;
++    task_vm_info_data_t vi;
++    mach_msg_type_number_t vc = TASK_VM_INFO_COUNT;
++    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vi, &vc) == KERN_SUCCESS)
++        *private_bytes = vi.phys_footprint;
++}
++
++void plat_heap_trim(void) { malloc_zone_pressure_relief(NULL, 0); }
++
++void plat_heap_stats(uint64_t *in_use, uint64_t *free_bytes, uint64_t *mapped) {
++    *in_use = *free_bytes = *mapped = 0;
++}
++
++size_t plat_private_census(char *out, size_t cap) { return (void)out, (void)cap, 0; }
++
++int64_t plat_threads_cpu_ns_named(const char *name) { (void)name; return -1; }
++
++// ---- desktop shortcut: a .command script on the Desktop that starts the app.
++int plat_desktop_shortcut(const char *name, const char *exe, const char *dir, char *out, size_t cap) {
++    const char *home = getenv("HOME");
++    if (!home) return 0;
++    char desk[PATH_MAX], path[PATH_MAX + 300];
++    snprintf(desk, sizeof desk, "%s/Desktop", home);
++    plat_file_mkdir_p(desk);
++    snprintf(path, sizeof path, "%s/%s.command", desk, name);
++    char body[PATH_MAX * 2 + 64];
++    snprintf(body, sizeof body, "#!/bin/sh\ncd \"%s\"\nexec \"%s\"\n", dir, exe);
++    if (!plat_file_write(path, body, strlen(body))) return 0;
++    chmod(path, 0755);
++    if (out && cap) snprintf(out, cap, "%s", path);
++    return 1;
++}
++
++int plat_url_scheme(const char *scheme, const char *label, const char *exe, const char *arg) {
++    (void)scheme, (void)label, (void)exe, (void)arg;
++    return 0;
++}
+diff --git a/runtime/sdk/ov/ov_socket.c b/runtime/sdk/ov/ov_socket.c
+index 6457747..6febca9 100644
+--- a/runtime/sdk/ov/ov_socket.c
++++ b/runtime/sdk/ov/ov_socket.c
+@@ -54,7 +54,9 @@ typedef SOCKET HostSock;
+ #include <netdb.h>
+ #include <netinet/in.h>
+ #include <poll.h>
++#ifdef __linux__
+ #include <sys/eventfd.h>
++#endif
+ #include <sys/socket.h>
+ #include <unistd.h>
+ typedef int HostSock;
+@@ -586,8 +588,8 @@ static void ov_poll(Cpu *c) {
+ // int EventFd(uint64_t initval, EventFdFlags flags)
+ static void ov_eventfd(Cpu *c) {
+     LAN_OR_DOWN(c);
+-#ifdef _WIN32
+-    // ponytail: no eventfd on Windows; only gRPC (online) calls it, see the top. A loopback socket pair if Pia ever does
++#if defined(_WIN32) || defined(__APPLE__)
++    // no eventfd on Windows or macOS; only gRPC (online) calls it, see the top. A loopback socket pair if Pia ever does
+     fail(G_ENOSYS);
+     ret_x(c, (uint64_t)-1);
+ #else
+@@ -607,7 +609,7 @@ static void ov_eventfd_read(Cpu *c) {
+     Slot sl;
+     LAN_OR_DOWN(c);
+     int ok = !slot_get((int)arg_x(c, 0), &sl), r = -1;
+-#ifndef _WIN32
++#if !defined(_WIN32) && !defined(__APPLE__)
+     if (ok && (sl.nonblock || wait_readable(sl.s, -1))) {
+         mem_io_begin(arg_x(c, 1), 8);   // the kernel writes the counter: a frozen page would fail it (EFAULT)
+         r = read(sl.s, arg_p(c, 1), 8) == 8 ? 0 : -1;
+@@ -623,7 +625,7 @@ static void ov_eventfd_write(Cpu *c) {
+     Slot sl;
+     LAN_OR_DOWN(c);
+     int ok = !slot_get((int)arg_x(c, 0), &sl), r = -1;
+-#ifndef _WIN32
++#if !defined(_WIN32) && !defined(__APPLE__)
+     uint64_t v = arg_x(c, 1);
+     if (ok) {
+         r = write(sl.s, &v, 8) == 8 ? 0 : -1;
+diff --git a/sm86/spec/spec.py b/sm86/spec/spec.py
+index efb9b5f..659c25d 100644
+--- a/sm86/spec/spec.py
++++ b/sm86/spec/spec.py
+@@ -152,6 +152,12 @@ def tool(name: str, cache: Path) -> Path:
+         with t.extractfile(member) as src, open(exe, "wb") as dst:
+             shutil.copyfileobj(src, dst)
+     exe.chmod(0o755)
++    if linker := os.environ.get("MKW_NIX_DYLINKER"):
++        subprocess.run(
++            [os.environ["MKW_NIX_PATCHELF"], "--set-interpreter", linker,
++             "--set-rpath", os.environ["MKW_NIX_RPATH"], str(exe)],
++            check=True,
++        )
+     return exe
+ 
+ 
+diff --git a/tools/build/build.py b/tools/build/build.py
+index 3b88a9f..a049d0c 100644
+--- a/tools/build/build.py
++++ b/tools/build/build.py
+@@ -22,7 +22,7 @@ file compiles it at -O2 with that profile (objects in build/obj-pgo, build/obj-w
+ On Windows "gen" builds build/mkw.exe only (not --dist: the game code DLL's counts are not written at exit); a profile
+ also builds --dist, being compile flags alone.
+ 
+-Usage: uv run tools/build/build.py [--target linux|windows] [--gen DIR] [--exefs DIR] [--romfs DIR]
++Usage: uv run tools/build/build.py [--target linux|windows|macos] [--gen DIR] [--exefs DIR] [--romfs DIR]
+        [--jobs N] [--frame-pointers] [--pgo gen|FILE.profdata] [--dry-run]
+ Heavy (all cores, several GB): our runs go through tools/run/job.sh. --gen defaults to the dump's version
+ (recomp/versions.py: build/generated, build/generated-180).
+@@ -152,6 +152,13 @@ WINDOWS = Target(
+     WIN / "deps/include/vma",
+     str(WIN / "llvm-mingw/bin/x86_64-w64-mingw32-windres"),
+ )  # fmt: skip
++MACOS = Target(
++    "clang", "clang++", "llvm-ar", ROOT / "build/mkw",
++    [],
++    ["-Wl,-map,$builddir/mkw.map", "-Wl,-export_dynamic"],
++    ["-lvulkan", "-lSDL3", "-lopus", "-lvpx", "-lzstd", "-lc++", "-framework", "AppKit", "-framework", "CoreFoundation"],
++    ROOT / "scratchpad/vma",
++)  # fmt: skip
+ 
+ 
+ def windows_memory_gb() -> tuple[float, float]:
+@@ -185,7 +192,10 @@ def runtime_sources(target: Target) -> list[Path]:
+     """Every runtime .c/.cpp of the target. Linux: no Win32 file (*_win.*, platform/win32*.c). Windows: no
+     platform/linux*.c."""
+     srcs = [*RUNTIME.rglob("*.c"), *RUNTIME.rglob("*.cpp")]
+-    if target is LINUX:
++    if target is LINUX or target is MACOS:
++        if target is MACOS:
++            return sorted(p for p in srcs if not p.stem.endswith("_win") and not p.stem.startswith("win32")
++                          and not p.stem.startswith("linux"))
+         return sorted(p for p in srcs if not p.stem.endswith("_win") and not p.stem.startswith("win32"))
+     return sorted(p for p in srcs if not p.stem.startswith("linux"))
+ 
+@@ -386,11 +396,11 @@ def ninja_file(target: Target, gen: Path | None, out: Path, rt_extra: list[str],
+     inc += "".join(f" -I{ffx / d}" for d in ("sdk/include", "sdk/src/shared", "sdk/src/backends/shared", "spirv"))
+     gen_inc = f"-I{gen}" if gen else ""  # --runtime-only has no generated C (it wrote -INone)
+     gid = f'-DRT_GAME_ID=\\"{game_id()}\\"'
+-    pic = ["-fPIC"] if dist and target is LINUX else []
++    pic = ["-fPIC"] if dist and target is not WINDOWS else []
+     link_flags = list(target.link_flags) + (ld_extra or [])
+     if dist and target is LINUX:
+         link_flags += [f"-Wl,--export-dynamic-symbol={s}" for s in RT_EXPORTS]
+-    elif dist:  # the exports (a .def file lld reads as an input) and the import library the game code links against
++    elif dist and target is WINDOWS:  # the exports (a .def file lld reads as an input) and the import library the game code links against
+         out.mkdir(parents=True, exist_ok=True)
+         (out / "mkw.def").write_text("EXPORTS\n" + "".join(f"    {s}\n" for s in RT_EXPORTS))
+         # GUI subsystem: started from Explorer or a shortcut, no console window opens (main() stays the entry)
+@@ -428,7 +438,8 @@ def ninja_file(target: Target, gen: Path | None, out: Path, rt_extra: list[str],
+             else [
+                 f"rule ar\n  command = rm -f $out && {target.ar} rcs $out $in\n  description = ar $out",
+                 (
+-                    f"rule solink\n  command = {' '.join([target.cc, *(sys_flags or [])])} -shared -fuse-ld=lld -o $out $in $solibs"
++                f"rule solink\n  command = {' '.join([target.cc, *(sys_flags or [])])} "
++                f"{'-dynamiclib -Wl,-undefined,dynamic_lookup' if target is MACOS else '-shared -fuse-ld=lld'} -o $out $in $solibs"
+                     "\n  description = link $out"
+                 ),
+                 (
+@@ -478,10 +489,12 @@ def ninja_file(target: Target, gen: Path | None, out: Path, rt_extra: list[str],
+         lines.append(f"build {exe}{f' | {out}/libmkw.dll.a' if target is WINDOWS else ''}: link {' '.join(rt_objs)}")
+         return "\n".join(lines) + "\n"
+     lines.append(f"build {tab}: tabcc {out / 'rt/modules.c'}")
+-    if target is LINUX:
++    if target is LINUX or target is MACOS:
+         lines.append(f"build {exe}: link {' '.join(rt_objs)}")
+-        lines.append(f"build {dist / 'mkwgame.so'}: solink {tab} {' '.join(libs)}")
+-        lines.append("  solibs = -Wl,-z,noexecstack")
++        library = "mkwgame.dylib" if target is MACOS else "mkwgame.so"
++        lines.append(f"build {dist / library}: solink {tab} {' '.join(libs)}")
++        if target is LINUX:
++            lines.append("  solibs = -Wl,-z,noexecstack")
+     else:
+         implib = out / "libmkw.dll.a"
+         lines.append(f"build {exe} | {implib}: link {' '.join(rt_objs)}")
+@@ -520,7 +533,8 @@ def main() -> None:
+     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+     ap.add_argument("--gen", type=Path, default=None,
+                     help="generated C dir (default: the dump's version: build/generated, build/generated-180)")
+-    ap.add_argument("--target", choices=("linux", "windows"), default="linux")
++    ap.add_argument("--target", choices=("linux", "windows", "macos"),
++                    default="macos" if sys.platform == "darwin" else "linux")
+     ap.add_argument("--arch", choices=tuple(ARCH_FLAGS), default=ARCH, help="Linux: the CPU (default: this machine's)")
+     ap.add_argument("--cpu", choices=("v3", "noavx2"), default="v3",
+                     help="x86-64: v3 (AVX2, the default) or noavx2 (x86-64-v2: the package for CPUs without AVX2, #82)")  # fmt: skip
+@@ -573,7 +587,9 @@ def main() -> None:
+         ap.error("--runtime-only needs --dist")
+     if HOST_WINDOWS and args.target != "windows":
+         ap.error("on Windows only --target windows builds (mkw.exe)")
+-    target = WINDOWS if args.target == "windows" else LINUX
++    if sys.platform == "darwin" and args.target != "macos":
++        ap.error("on macOS only --target macos builds")
++    target = {"linux": LINUX, "windows": WINDOWS, "macos": MACOS}[args.target]
+     if args.arch != "x86_64" and target is WINDOWS:
+         ap.error("--target windows is x86_64 only")
+     if args.cpu == "noavx2" and args.arch != "x86_64":
+diff --git a/tools/prepare/gamecode.py b/tools/prepare/gamecode.py
+index c2f4cf6..174f4ab 100644
+--- a/tools/prepare/gamecode.py
++++ b/tools/prepare/gamecode.py
+@@ -86,6 +86,7 @@ def compile_game(
+     dest = dest or game
+     gen, obj = work / "generated", work / "obj"
+     windows = target == "windows"
++    macos = target == "macos"
+     # -O1 without its module passes (build.LIGHT_PASSES: 27 % less compile CPU); in each object's key with the flags
+     flags = [*build.GEN_FLAGS, *build.light_flags(cc), *([] if windows else ["-fPIC"])]
+     v2 = cpu_level() == "v2"
+@@ -118,7 +119,7 @@ def compile_game(
+     cc1 = fastcc.setup(cc, package_dir(game), obj, [jobs_c[0][2], jobs_c[-1][2]])
+     jobs_c.sort(key=lambda j: -j[0].stat().st_size)  # the largest first: no 10 MB main_table.c alone at the end
+     total, done = len(jobs_c) + 1, 0  # the link is the last unit: a progress bar full before it hid it (issue #2)
+-    extra = [str(package_dir(game) / "lib/libmkw.dll.a")] if windows else ["-Wl,-z,noexecstack"]
++    extra = [str(package_dir(game) / "lib/libmkw.dll.a")] if windows else [] if macos else ["-Wl,-z,noexecstack"]
+     # The chunks see runtime/cpu and only the generated headers they name: a new patch set changes the generated
+     # patches.h, which no chunk includes, and recompiled all 359 of them (PR 450 on 16/11/2026, 9 min on the 6-thread
+     # Windows PC). modules.c sees every folder and keeps the whole list.
+@@ -150,7 +151,7 @@ def compile_game(
+         stamp.unlink(missing_ok=True)
+         return compile_one(cc, f, src, out, stamp, key, cc1.cmd(f, src, out) if cc1 else None)
+ 
+-    lib = dest / ("mkwgame.dll" if windows else "mkwgame.so")
++    lib = dest / ("mkwgame.dll" if windows else "mkwgame.dylib" if macos else "mkwgame.so")
+     part = lib.with_name(lib.name + ".part")
+     rsp = obj / "link.rsp"  # ~360 objects: past the Windows command line limit
+     link = crt_link(game, cc, lib, part, obj, [f"@{rsp}", *extra]) if windows else None
+@@ -173,7 +174,8 @@ def compile_game(
+     write_link_response(rsp, objs, windows or Path(cc[0]).stem == "zig")
+     t0 = time.monotonic()
+     try:
+-        r = subprocess.run(link or [*cc, "-shared", "-o", str(part), f"@{rsp}", *extra], capture_output=True,
++        link_mode = ["-dynamiclib", "-Wl,-undefined,dynamic_lookup"] if macos else ["-shared"]
++        r = subprocess.run(link or [*cc, *link_mode, "-o", str(part), f"@{rsp}", *extra], capture_output=True,
+                            **UTF8, check=False, timeout=LINK_TIMEOUT)  # fmt: skip
+     except subprocess.TimeoutExpired as e:
+         raise Failed(f"linking the game code took over {LINK_TIMEOUT // 60} min: {tail_of(e.stderr)}") from None
+@@ -281,7 +283,7 @@ def probe_link(cc: list[str], obj: Path, windows: bool) -> None:
+     src, lib = obj / "probe.c", obj / ("probe.dll" if windows else "probe.so")
+     src.write_text("int probe(void) { return 0; }\n")
+     t0 = time.monotonic()
+-    r = subprocess.run([*cc, "-shared", "-o", str(lib), str(src)], capture_output=True, **UTF8, check=False)
++    r = subprocess.run([*cc, "-dynamiclib" if sys.platform == "darwin" else "-shared", "-o", str(lib), str(src)], capture_output=True, **UTF8, check=False)
+     print(f"link probe: {time.monotonic() - t0:.1f} s, rc {r.returncode}\n{r.stderr}", file=sys.stderr)
+ 
+ 
+diff --git a/tools/prepare/libs.py b/tools/prepare/libs.py
+index ca787e6..f9179d2 100644
+--- a/tools/prepare/libs.py
++++ b/tools/prepare/libs.py
+@@ -112,7 +112,7 @@ def fetch(args: argparse.Namespace) -> None:
+ 
+ 
+ def this_os() -> str:
+-    return "windows" if platform.system() == "Windows" else "linux"
++    return "windows" if platform.system() == "Windows" else "macos" if platform.system() == "Darwin" else "linux"
+ 
+ 
+ def main() -> int:
+@@ -122,7 +122,7 @@ def main() -> int:
+         p = sub.add_parser(name)
+         p.add_argument("--features", required=True)
+         p.add_argument("--dir", type=Path, required=True)
+-        p.add_argument("--os", choices=("linux", "windows"), default=this_os())
++        p.add_argument("--os", choices=("linux", "windows", "macos"), default=this_os())
+     args = ap.parse_args()
+     try:
+         {"missing": missing, "fetch": fetch}[args.cmd](args)
+diff --git a/tools/prepare/machine.py b/tools/prepare/machine.py
+index 8819012..39136d4 100644
+--- a/tools/prepare/machine.py
++++ b/tools/prepare/machine.py
+@@ -72,7 +72,8 @@ def default_cc(game: Path, target: str) -> list[str]:
+             raise Failed(f"{lib} is incomplete: extract the release again")
+         os.environ["ZIG_LIB_DIR"] = str(lib)
+         use_own_zig_cache(game)
+-        return [str(zig), "cc", "-target", "x86_64-windows-gnu" if target == "windows" else f"{build.ARCH}-linux-gnu"]
++        triple = "x86_64-windows-gnu" if target == "windows" else f"{build.ARCH}-macos" if target == "macos" else f"{build.ARCH}-linux-gnu"
++        return [str(zig), "cc", "-target", triple]
+     return ["clang"]
+ 
+ 
+diff --git a/tools/prepare/prepare.py b/tools/prepare/prepare.py
+index b904714..7525fb8 100644
+--- a/tools/prepare/prepare.py
++++ b/tools/prepare/prepare.py
+@@ -31,7 +31,7 @@ gone: moved or renamed, #188; a copy's game folder stands in for it, #501), noga
+ (a tool's English message) and io (the system's); logs/setup.log gets the English message whole.
+ 
+ Usage: python prepare.py --source DIR|FILE.nup --game DIR [--runtime DIR] [--romfs copy|link] [--jobs N]
+-                         [--target linux|windows] [--next --port VER]
++                         [--target linux|windows|macos] [--next --port VER]
+ --recomplauncher with --romfs copy reports fractional progress and marks a completed Easy Setup.
+ Without --source (the launcher after an update, tools/prepare/update.py): the copy and the RomFS mode of the last
+ setup in --game, from its setup-state.json; only the steps whose key changed run again.
+@@ -289,7 +289,8 @@ def main() -> None:
+     ap.add_argument("--jobs", type=int, default=0, help="parallel jobs (default: from cores and memory)")
+     ap.add_argument("--cc", help="the C compiler command (default: the package's zig cc, else clang)")
+     ap.add_argument("--glslc", help="(default: the package's, else glslc on PATH)")
+-    ap.add_argument("--target", choices=("linux", "windows"), default="windows" if os.name == "nt" else "linux")
++    ap.add_argument("--target", choices=("linux", "windows", "macos"),
++                    default="windows" if os.name == "nt" else "macos" if sys.platform == "darwin" else "linux")
+     ap.add_argument(
+         "--next",
+         action="store_true",
+@@ -442,7 +443,7 @@ def main() -> None:
+             state["done"]["warm"] = keys["warm"]
+             save_state(dest, state)  # the step is skipped below, and the start screen reads the GPU from the record
+         if args.recomplauncher:
+-            library = "mkwgame.dll" if args.target == "windows" else "mkwgame.so"
++            library = "mkwgame.dll" if args.target == "windows" else "mkwgame.dylib" if args.target == "macos" else "mkwgame.so"
+             for output, step_name in (
+                 (library, "compile"),
+                 ("mkwgame.id", "compile"),
+diff --git a/tools/prepare/shaderstep.py b/tools/prepare/shaderstep.py
+index 2ac8916..078c236 100644
+--- a/tools/prepare/shaderstep.py
++++ b/tools/prepare/shaderstep.py
+@@ -6,6 +6,7 @@ Why apart: prepare.py holds the order of the steps and their keys; this step dri
+ 
+ import hashlib
+ import json
++import os
+ import sys
+ from collections.abc import Callable
+ from pathlib import Path
+@@ -96,6 +97,12 @@ def spec_loads(spec: Path) -> bool:
+ 
+ def sm86_spec(game: Path, work: Path, cc: list[str]) -> Path:
+     """The spec translate.py decodes with: a source checkout's own build/sm86, else built once into <game>/sm86."""
++    external = os.environ.get("MKW_SM86_SPEC")
++    if external:
++        spec = Path(external)
++        if not spec_loads(spec):
++            raise ValueError(f"MKW_SM86_SPEC is not a valid SM86 instruction table: {spec}")
++        return spec
+     for spec in (ROOT / "build/sm86/instructions.json", game / "sm86/instructions.json"):
+         if spec.is_file() and spec_loads(spec):
+             return spec

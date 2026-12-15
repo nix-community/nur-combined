@@ -3,6 +3,7 @@
   stdenv,
   fetchFromGitHub,
   fetchurl,
+  applyPatches,
   llvmPackages,
   ninja,
   git,
@@ -33,9 +34,12 @@
   mkw,
   launcherOnly ? false,
   gameDump ? mkw,
+  inputs ? { },
 }:
 
 let
+  version = "0.1.25";
+  isDarwin = stdenv.hostPlatform.isDarwin;
   python = python314.withPackages (ps: [
     ps.fonttools
     ps.lz4
@@ -43,27 +47,70 @@ let
   ]);
 
   # Refresh these archives from upstream's sm86/spec/spec.py through the updater.
-  cudaHost = if stdenv.hostPlatform.isAarch64 then "linux-aarch64" else "linux";
   cudaPins = builtins.fromJSON (builtins.readFile ./cuda-pins.json);
-  cudaTools = lib.mapAttrsToList (
-    _:
-    { path, hash }:
-    fetchurl {
-      url = "https://developer.download.nvidia.com/compute/cuda/redist/${path}";
-      inherit hash;
-    }
-  ) cudaPins.${cudaHost};
+  fetchCudaTools =
+    host:
+    lib.mapAttrsToList (
+      _:
+      { path, hash }:
+      fetchurl {
+        url = "https://developer.download.nvidia.com/compute/cuda/redist/${path}";
+        inherit hash;
+      }
+    ) cudaPins.${host};
+  cudaTools = lib.optionals (!isDarwin) (
+    fetchCudaTools (if stdenv.hostPlatform.isAarch64 then "linux-aarch64" else "linux")
+  );
+  linuxCudaTools = fetchCudaTools "linux";
+  source = fetchFromGitHub {
+    owner = "adriadam10";
+    repo = "mkw-recomp";
+    tag = "v${version}";
+    hash = "sha256-jPOoqWLXY+a43eWPPSE0R62y86EP9GfLA2OvvpEyT5c=";
+  };
+  macosSource = applyPatches {
+    name = "mkw-recomp-macos-source";
+    src = source;
+    patches = [ ./macos.patch ];
+  };
+  linuxPkgs = if isDarwin then inputs.nixpkgs.legacyPackages.x86_64-linux else null;
+  sm86Spec =
+    if isDarwin then
+      linuxPkgs.runCommand "mkw-recomp-sm86-spec-${version}"
+        {
+          nativeBuildInputs = [
+            linuxPkgs.python314
+            linuxPkgs.llvmPackages.clang
+            linuxPkgs.patchelf
+          ];
+        }
+        ''
+          mkdir -p "$TMPDIR/nvidia"
+          ${lib.concatMapStringsSep "\n" (archive: ''
+            cp "${archive}" "$TMPDIR/nvidia/${archive.name}"
+          '') linuxCudaTools}
+          export MKW_NIX_DYLINKER="${linuxPkgs.stdenv.cc.bintools.dynamicLinker}"
+          export MKW_NIX_PATCHELF="${linuxPkgs.patchelf}/bin/patchelf"
+          export MKW_NIX_RPATH="${
+            linuxPkgs.lib.makeLibraryPath [
+              linuxPkgs.stdenv.cc.cc
+              linuxPkgs.stdenv.cc.libc
+            ]
+          }"
+          ${linuxPkgs.python314}/bin/python ${macosSource}/sm86/spec/spec.py \
+            --out "$out" --cache "$TMPDIR/nvidia" --cc ${linuxPkgs.llvmPackages.clang}/bin/clang
+          test -s "$out/instructions.json"
+        ''
+    else
+      null;
 in
 llvmPackages.stdenv.mkDerivation (finalAttrs: {
   pname = if launcherOnly then "mkw-recomp-launcher" else "mkw-recomp";
-  version = "0.1.25";
+  inherit version;
 
-  src = fetchFromGitHub {
-    owner = "adriadam10";
-    repo = "mkw-recomp";
-    tag = "v${finalAttrs.version}";
-    hash = "sha256-jPOoqWLXY+a43eWPPSE0R62y86EP9GfLA2OvvpEyT5c=";
-  };
+  src = source;
+
+  patches = lib.optionals isDarwin [ ./macos.patch ];
 
   nativeBuildInputs = [
     llvmPackages.bintools
@@ -85,7 +132,7 @@ llvmPackages.stdenv.mkDerivation (finalAttrs: {
     xxhash
   ];
 
-  desktopItems = [
+  desktopItems = lib.optionals (!isDarwin) [
     (makeDesktopItem {
       name = finalAttrs.pname;
       desktopName = finalAttrs.pname;
@@ -98,6 +145,8 @@ llvmPackages.stdenv.mkDerivation (finalAttrs: {
     substituteInPlace tools/build/build.py \
       --replace-fail 'else "dev"' 'else "${finalAttrs.version}"' \
       --replace-fail '"-l:libstdc++.a", ' ""
+  ''
+  + lib.optionalString (!isDarwin) ''
     # The upstream setup downloads NVIDIA's redistributable shader tools.
     substituteInPlace sm86/spec/spec.py \
       --replace-fail '    exe.chmod(0o755)' \
@@ -116,14 +165,15 @@ llvmPackages.stdenv.mkDerivation (finalAttrs: {
     runHook preBuild
     mkdir -p scratchpad/vma
     ln -s ${lib.getDev vulkan-memory-allocator}/include/vk_mem_alloc.h scratchpad/vma/
-    python tools/build/build.py --dist --runtime-only --jobs "$NIX_BUILD_CORES"
+    python tools/build/build.py --target ${if isDarwin then "macos" else "linux"} \
+      --dist --runtime-only --jobs "$NIX_BUILD_CORES"
     runHook postBuild
   '';
 
   installPhase = ''
     runHook preInstall
     runtime="$out/libexec/mkw-recomp"
-    install -Dm755 build/dist/linux/mkw "$runtime/mkw"
+    install -Dm755 build/dist/${if isDarwin then "macos" else "linux"}/mkw "$runtime/mkw"
     mkdir -p "$runtime/setup/python/bin" "$runtime/setup/zig" "$runtime/setup/glslc/bin"
     PYTHONPATH=tools/build python - "$runtime" <<'PY'
     import sys
@@ -171,29 +221,37 @@ llvmPackages.stdenv.mkDerivation (finalAttrs: {
 " (archive: ''
       cp "${archive}" "$game/setup-work/nvidia/${archive.name}"
     '') cudaTools}
+    ${lib.optionalString isDarwin ''export MKW_SM86_SPEC="${sm86Spec}/instructions.json"''}
     if ! "$runtime/setup/python/bin/python3" -I "$runtime/setup/src/tools/prepare/prepare.py" \
       --source "''${dump[0]}" --game "$game" --runtime "$runtime" \
-      --port "${finalAttrs.version}" --romfs link; then
+      --port "${finalAttrs.version}" --romfs link --target ${
+        if isDarwin then "macos" else "linux"
+      }; then
       cat "$game/logs/setup.log" >&2
       exit 1
     fi
-    test -s "$game/mkwgame.so"
+    test -s "$game/mkwgame.${if isDarwin then "dylib" else "so"}"
     test -s "$game/spirv/shaders.pack"
     test -s "$game/pipeline-pairs.bin"
     ln -s "''${dump[0]}" "$game/romfs.nup"
-    rm -r "$runtime/setup" "$game/setup-work" "$game/logs" "$game/sm86"
+    rm -rf "$runtime/setup" "$game/setup-work" "$game/logs" "$game/sm86"
     rm "$runtime/AppRun" "$game/setup.lock" "$game/mkw.ini" "$game/setup-state.json"
 
     # Keep settings, saves and driver caches writable while sharing the prepared files.
     makeWrapper "$runtime/mkw" "$out/bin/${finalAttrs.pname}" \
       --prefix PATH : ${lib.makeBinPath [ coreutils ]} \
       --set MKW_ROMFS "$game/romfs.nup" \
+      ${lib.optionalString isDarwin "--set MKW_SM86_SPEC ${sm86Spec}/instructions.json"} \
       --run '
         set -eu
         prepared="${placeholder "out"}/share/mkw-recomp"
-        export MKW_GAME_DIR="''${XDG_DATA_HOME:-$HOME/.local/share}/mkw-recomp/game"
+        export MKW_GAME_DIR="''${XDG_DATA_HOME:-$HOME/${
+          if isDarwin then "Library/Application Support" else ".local/share"
+        }}/mkw-recomp/game"
         mkdir -p "$MKW_GAME_DIR"
-        for path in "$prepared"/{exefs,mkwgame.so,mkwgame.id,spirv,spirv-renodx,pipeline-pairs.bin,lang,seq_nodes-*.tsv}; do
+        for path in "$prepared"/{exefs,mkwgame.${
+          if isDarwin then "dylib" else "so"
+        },mkwgame.id,spirv,spirv-renodx,pipeline-pairs.bin,lang,seq_nodes-*.tsv}; do
           if [ -e "$path" ]; then
             ln -sfnT "$path" "$MKW_GAME_DIR/''${path##*/}"
           fi
@@ -201,8 +259,9 @@ llvmPackages.stdenv.mkDerivation (finalAttrs: {
       '
   ''
   + lib.optionalString launcherOnly ''
-    makeWrapper "$runtime/AppRun" "$out/bin/${finalAttrs.pname}" \
-      --prefix PATH : ${lib.makeBinPath [ coreutils ]}
+    makeWrapper "$runtime/${if isDarwin then "mkw" else "AppRun"}" "$out/bin/${finalAttrs.pname}" \
+      --prefix PATH : ${lib.makeBinPath [ coreutils ]} \
+      ${lib.optionalString isDarwin "--set MKW_SM86_SPEC ${sm86Spec}/instructions.json"}
   ''
   + ''
     runHook postInstall
@@ -229,6 +288,7 @@ llvmPackages.stdenv.mkDerivation (finalAttrs: {
     platforms = [
       "x86_64-linux"
       "aarch64-linux"
+      "aarch64-darwin"
     ];
   };
 })
