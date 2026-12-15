@@ -61,4 +61,17 @@ runCommandLocal "gt6bces01893"
       exit 1
     fi
     cp -f "$updSelf" "$out/PS3_GAME/USRDIR/EMAIN.SELF"
+
+    # FAT32 dumps split files over 4 GiB as .66600, .66601, ...; the port and
+    # RPCS3 open a single GT.VOL. Merge in place (same total size).
+    usrdir="$out/PS3_GAME/USRDIR"
+    if [ -f "$usrdir/GT.VOL.66600" ]; then
+      echo "gt6bces01893: merging GT.VOL.666xx -> GT.VOL"
+      cat "$usrdir"/GT.VOL.6660[0-9] > "$usrdir/GT.VOL"
+      rm -f "$usrdir"/GT.VOL.6660[0-9]
+    fi
+    test -f "$usrdir/GT.VOL" || {
+      echo "gt6bces01893: missing GT.VOL after merge" >&2
+      exit 1
+    }
   ''

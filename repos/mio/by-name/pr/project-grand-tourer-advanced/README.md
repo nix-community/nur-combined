@@ -74,9 +74,11 @@ instruction set is set by the recipe, not read from the build machine, so the
 result is the same on any x86-64 build host. It needs an x86-64-v3 CPU to run.
 
 `nix run` (and the `GT6Recomp` wrapper) decrypts `EMAIN.ELF` into the store,
-links the disc dump as `game/dev_bdvd`, and seeds a writable data dir under
-`$XDG_DATA_HOME/project-grand-tourer-advanced` (`hdd0` / `hdd1` / `dev_flash`,
-with `hdd0/game/BCES01893` → the dump's `PS3_GAME` on first launch):
+links the disc dump as `game/dev_bdvd` (with `GT.VOL` merged from FAT32
+`.666xx` parts in `gt6bces01893`), and seeds a writable data dir under
+`$XDG_DATA_HOME/project-grand-tourer-advanced` (`hdd0` / `hdd1` / `dev_flash`).
+On first launch, `hdd0/game/BCES01893` is a symlink tree over the disc
+`PS3_GAME` plus the 1.22 update's `PDIPFS`:
 
 ```sh
 nix run <flake>#project-grand-tourer-advanced
@@ -89,9 +91,9 @@ nix run <flake>#project-grand-tourer-advanced -- /path/to/game/EMAIN.ELF
 ```
 
 The `PS3_VFS_ROOT`, `PS3_HDD0_ROOT`, `PS3_HDD1_ROOT` and `PS3_DEV_FLASH`
-variables override each folder. Full official updates beyond the 1.22
-`EMAIN.SELF` overlay are not extracted into `hdd0` yet; add them under the
-XDG `hdd0` tree if the game asks for update data.
+variables override each folder. Earlier update PKGs (01.01–01.21) are not
+merged into `hdd0` yet—only the 1.22 `PDIPFS` tree. SPU job-module lifts that
+need an RPCS3 `entry_hints.json` are still skipped (interpreter / miss path).
 
 ## Updates
 
@@ -107,6 +109,8 @@ touched hunks, then `nix build .#project-grand-tourer-advanced`.
 
 The Linux host sources compile with clang against the release's pinned
 ps3recomp submodule plus `patches/*.patch`. The lift pipeline runs from
-`gt6bces01893` (1.22 SELF). `nix run` loads `EMAIN.ELF`, mounts the disc VFS,
-and reaches `cellGame` / GCM / SPU init. Full runtime (Vulkan output, input,
-audio) is unverified.
+`gt6bces01893` (1.22 SELF, merged `GT.VOL`). `nix run` loads `EMAIN.ELF`,
+opens disc `GT.VOL` and hdd0 `PDIPFS`, and reaches `cellGame` / GCM / SPU init.
+SPU job-module lifts that need RPCS3 `entry_hints.json` are still missing
+(dispatch MISS / DROPPED). Full runtime (Vulkan output, input, audio) is
+unverified.

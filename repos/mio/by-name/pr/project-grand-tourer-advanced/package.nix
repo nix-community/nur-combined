@@ -52,6 +52,19 @@ let
     hash = "sha256-IBiK8TLxVO1PqMA9AhuP3r5MOr/wEglWozrHr/+UaKs=";
   };
 
+  # Official 1.22 PKG: PDIPFS patch tree for /dev_hdd0/game/BCES01893/USRDIR.
+  updatePkg = fetchurl {
+    name = "gt6-01.22-update.pkg";
+    url = "https://archive.org/download/Gran_Turismo_6_Update_Files/EP9001-BCES01893_00-0000000000000000-A0122-V0100-PE.pkg";
+    hash = "sha256-7s4af1OMJzgq5nLho/PM6W5CNeOpWHf0f78b1pBXFxQ=";
+  };
+
+  pkgExtract = fetchurl {
+    name = "pkg_extract.py";
+    url = "https://raw.githubusercontent.com/sp00nznet/ps3recomp/master/tools/pkg_extract.py";
+    hash = "sha256-7PTBq8bgzn2Izv9XkqNMzNmyPKN2NNUElofYBc65EEo=";
+  };
+
   # Expensive lift + compile. Kept as its own derivation so the thin runtime
   # wrapper below can change without re-lifting.
   unwrapped = clangStdenv.mkDerivation {
@@ -226,6 +239,12 @@ let
         ${python}/bin/python3 tools/optimize_pdi_leaf.py || true
         ${python}/bin/python3 tools/optimize_pdi_leaves.py || true
 
+        # Job-manager policy module (optional but stops "PM NOT LIFTED").
+        ${python}/bin/python3 tools/lift_policy_module.py || {
+          echo "lift_policy_module failed" >&2
+          exit 1
+        }
+
         echo "=== Pipeline complete ==="
       ''}
     '';
@@ -247,6 +266,8 @@ let
       vulkan-loader
     ];
 
+    # Scan EMAIN for embedded SPU images (Windows build_release.bat does the
+    # same). Paths are filled in preConfigure once the source tree exists.
     cmakeFlags = [
       "-DPS3RECOMP_RSX_VULKAN=ON"
       "-DPS3RECOMP_VULKAN_INCLUDE_DIR=${lib.getDev vulkan-headers}/include"
@@ -258,6 +279,14 @@ let
       "-DGT6_PPU_ARCH=V3"
       "-DGT6_SPU_SIMD=AVX2"
     ];
+
+    preConfigure = lib.optionalString (generatedGameData == null) ''
+      if [ ! -f game/EMAIN.ELF ]; then
+        echo "preConfigure: game/EMAIN.ELF missing; cannot set PORT_SPU_INPUTS" >&2
+        exit 1
+      fi
+      cmakeFlags+=" -DPORT_SPU_INPUTS=$PWD/game/EMAIN.ELF"
+    '';
 
     postInstall = ''
       wrapProgram "$out/bin/GT6Recomp" \
@@ -312,13 +341,14 @@ stdenvNoCC.mkDerivation {
   nativeBuildInputs = [
     rpcs3
     p7zip
+    python
   ];
 
   installPhase = ''
         runHook preInstall
 
         share="$out/share/project-grand-tourer-advanced"
-        mkdir -p "$share/game" "$out/bin" "$out/libexec"
+        mkdir -p "$share/game" "$share/seed" "$out/bin" "$out/libexec"
 
         echo "=== Decrypt EMAIN.SELF for runtime ==="
         mkdir -p "$TMPDIR/gamedata"
@@ -353,9 +383,23 @@ stdenvNoCC.mkDerivation {
         fi
         cp "$TMPDIR/gamedata/EMAIN.elf" "$share/game/EMAIN.ELF"
 
-        # Disc root is /dev_bdvd; installed title lives under /dev_hdd0/game/BCES01893.
+        # Disc root is /dev_bdvd (gt6bces01893 merges GT.VOL.666xx -> GT.VOL).
         ln -s ${lib.escapeShellArg (toString gameFiles)} "$share/game/dev_bdvd"
         ln -s ${unwrapped}/bin/GT6Recomp "$out/libexec/GT6Recomp"
+
+        echo "=== Seed PDIPFS from official 1.22 update ==="
+        mkdir -p "$TMPDIR/gt6upd"
+        ${python}/bin/python3 ${pkgExtract} ${lib.escapeShellArg (toString updatePkg)} "$TMPDIR/gt6upd" >/dev/null
+        pdipfs="$(find "$TMPDIR/gt6upd" -type d -path '*/TPPS-01.22/PDIPFS' -print -quit)"
+        if [ -z "$pdipfs" ]; then
+          echo "1.22 update contains no TPPS-01.22/PDIPFS" >&2
+          exit 1
+        fi
+        cp -a "$pdipfs" "$share/seed/PDIPFS"
+        test -f "$share/seed/PDIPFS/K/4D" || {
+          echo "seed PDIPFS missing K/4D" >&2
+          exit 1
+        }
 
         # Shebang must start at column 0 (this launcher is not wrapProgram'd).
         cat > "$out/bin/GT6Recomp" <<'LAUNCHER'
@@ -364,8 +408,21 @@ stdenvNoCC.mkDerivation {
     data="''${XDG_DATA_HOME:-$HOME/.local/share}/project-grand-tourer-advanced"
     share="${placeholder "out"}/share/project-grand-tourer-advanced"
     mkdir -p "$data/hdd0/home/00000001/savedata" "$data/hdd1" "$data/dev_flash" "$data/hdd0/game"
-    if [ ! -e "$data/hdd0/game/BCES01893" ]; then
-      ln -s "$share/game/dev_bdvd/PS3_GAME" "$data/hdd0/game/BCES01893"
+    title="$data/hdd0/game/BCES01893"
+    # Old launches symlinked the whole disc PS3_GAME; rebuild so PDIPFS can overlay.
+    if [ -L "$title" ] || [ ! -e "$title/USRDIR/PDIPFS/K/4D" ]; then
+      rm -rf "$title"
+      mkdir -p "$title/USRDIR"
+      for f in "$share/game/dev_bdvd/PS3_GAME"/*; do
+        bn=$(basename "$f")
+        if [ "$bn" != USRDIR ]; then
+          ln -s "$f" "$title/$bn"
+        fi
+      done
+      for f in "$share/game/dev_bdvd/PS3_GAME/USRDIR"/*; do
+        ln -s "$f" "$title/USRDIR/$(basename "$f")"
+      done
+      ln -sfn "$share/seed/PDIPFS" "$title/USRDIR/PDIPFS"
     fi
     export PS3_VFS_ROOT="''${PS3_VFS_ROOT:-$share/game/dev_bdvd}"
     export PS3_HDD0_ROOT="''${PS3_HDD0_ROOT:-$data/hdd0}"
@@ -383,7 +440,12 @@ stdenvNoCC.mkDerivation {
   '';
 
   passthru = {
-    inherit gameFiles unwrapped updateScript;
+    inherit
+      gameFiles
+      unwrapped
+      updateScript
+      updatePkg
+      ;
   };
 
   meta = unwrapped.meta;
