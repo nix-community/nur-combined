@@ -5,9 +5,9 @@
 }:
 
 let
-  version = "202612132204";
+  version = "202612142204";
   geoipHash = "04qhnpsd2i57knznphgh4lfj91y0cdwlgq89bcik8ws2qrfxdwji";
-  geositeHash = "1q1qpd2f6kbrzphr70dbpd8mx53n0ys41zha7nvnjzxqp84z3yv1";
+  geositeHash = "15m1gdldhrhfisd79b2g29d68gxldc3y37p5ca6pwg32aaly73ik";
 
   repo = "https://github.com/Loyalsoldier/v2ray-rules-dat";
   geoip = fetchurl {
