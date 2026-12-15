@@ -1,7 +1,6 @@
 { fetchFromGitHub
 , lib
 , python3Packages
-, unstableGitUpdater
 }:
 
 let
@@ -17,7 +16,7 @@ python3Packages.buildPythonApplication (feedbin-tools: {
     mainProgram = "feedbin-tools";
   };
 
-  # passthru.updateScript = unstableGitUpdater { }; # TODO: Configure
+  passthru.updateScript = null; # Version is not discoverable via Git tags
 
   src = fetchFromGitHub {
     owner = "crossjam";

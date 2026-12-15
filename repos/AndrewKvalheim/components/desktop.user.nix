@@ -3,7 +3,7 @@
 let
   inherit (builtins) ceil readFile toFile;
   inherit (config) system;
-  inherit (config.programs) dux-shell kitty niri;
+  inherit (config.programs) dux-shell joplin-desktop kitty niri;
   inherit (lib) concatLines escapeShellArg genAttrs getExe mkOption trim;
   inherit (lib.hm.generators) toKDL;
   inherit (lib.types) attrs listOf str submodule;
@@ -101,6 +101,7 @@ in
     programs.niri = {
       autoStart = [
         [ (getExe aside) ]
+        [ (getExe joplin-desktop.package) ]
       ];
       settings = {
         binds = let dms = args: { spawn = [ "dms" "ipc" "call" ] ++ args; }; in {

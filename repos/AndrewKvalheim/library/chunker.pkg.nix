@@ -31,7 +31,7 @@ let
 in
 stdenvNoCC.mkDerivation (chunker: {
   pname = "chunker";
-  version = "1.21.0";
+  version = "1.22.1";
   meta = {
     description = "Convert Minecraft worlds between game versions";
     homepage = "https://www.chunker.app/";
@@ -46,7 +46,7 @@ stdenvNoCC.mkDerivation (chunker: {
     repo = "Chunker";
     rev = "refs/tags/${chunker.version}";
     postCheckout = fakeGitInit;
-    hash = "sha256-CPVbPSoeFM4yFZ37KPFpoxM/qNYLYyd+Utav6lHkVbQ=";
+    hash = "sha256-NYfvG80he46beQGbZOqOmaqOottV/kKENp84HrIyjK8=";
   });
 
   mitmCache =

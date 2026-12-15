@@ -73,6 +73,7 @@ in
         "timeFormat" = "HH:mm";
         "export.pdfPageSize" = "Letter";
         "showTrayIcon" = true;
+        "startMinimized" = true;
         "style.editor.fontFamily" = "Iosevka Custom Proportional";
         "style.editor.monospaceFontFamily" = "Iosevka Custom Mono";
         "editor.spellcheckBeta" = true; # laurent22/joplin#6453

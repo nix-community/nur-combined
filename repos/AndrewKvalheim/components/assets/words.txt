@@ -97,6 +97,7 @@ backfill
 backgrounded
 backlink
 backport
+backportability
 backported
 backporting
 backports
@@ -498,6 +499,7 @@ Fircrest
 Firefish
 FireHOL
 Firejail
+firewalled
 firewalling
 fixie
 FLAC
@@ -1289,6 +1291,7 @@ reimplementing
 reinstalls
 reinterpretable
 ReiserFS
+reloadable
 remanufactured
 remapper
 remdesivir

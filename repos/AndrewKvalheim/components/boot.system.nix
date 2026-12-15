@@ -60,5 +60,18 @@ in
         CONTACT_INFO_PHONE = phone;
       });
     });
+    settings.colors =
+      let
+        # Pending bootvine ≥0.3
+        console-palette = {
+          accent = "blue";
+          highlight = "magenta";
+        };
+      in
+      with console-palette; {
+        password.frame = highlight;
+        tree.current-stage = highlight;
+        tree.target = accent;
+      };
   };
 }

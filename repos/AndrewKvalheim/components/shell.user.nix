@@ -5,8 +5,7 @@ let
   inherit (config.home) homeDirectory;
   inherit (config.programs) delta;
   inherit (lib) concatLines concatStrings escapeShellArg genAttrs getExe getExe' init last mapAttrsToList mapAttrsToListRecursive mkMerge mkOrder toList;
-  inherit (pkgs) replaceVars runtimeShell starship-jj;
-  inherit (pkgs.writers) writeTOML;
+  inherit (pkgs) replaceVars runtimeShell;
   inherit (import ../library/utilities.lib.nix { inherit lib; }) mkSgr sgr tryEscapeShellArgs;
 
   identity = import ../library/identity.lib.nix { inherit lib; };
@@ -128,7 +127,6 @@ in
   programs.starship = {
     enable = true;
 
-    # TODO: Revisit Jujutsu support
     settings =
       let
         contextStyle = "bg:bright-black fg:white bold";
@@ -138,7 +136,7 @@ in
         format = concatStrings [
           "([ $username(@$hostname) ](${contextStyle})[](bg:${directoryBg} fg:prev_bg))"
           "[ $directory ](bg:${directoryBg} fg:black bold)"
-          "([](bg:blue fg:prev_bg)[( \${custom.git_commit})( \${custom.git_branch})( \${custom.git_tag})$git_status( \${custom.git_dirty})( $git_state)( \${custom.jj}) ](bg:blue fg:black bold))"
+          "([](bg:blue fg:prev_bg)[$vcs ](bg:blue fg:black bold))"
           "([](bg:green fg:prev_bg)[( \${env_var.DIRENV_USING_BWRAP})( $shell)( $nix_shell) ](bg:green fg:black bold))"
           "[](fg:prev_bg) "
         ];
@@ -158,12 +156,10 @@ in
           symbol = "󱩆 ";
         };
         git_branch = {
-          disabled = true;
           format = "$branch";
           only_attached = true;
         };
         git_commit = {
-          disabled = true;
           format = "$hash";
         };
         git_state = {
@@ -177,6 +173,23 @@ in
         hostname = {
           format = "$hostname";
           trim_at = "";
+        };
+        jj_bookmark = {
+          format = "$bookmark(@$remote)$diverged( \\(+$overflow_count others\\))";
+        };
+        jj_status = {
+          format = "( $description)( $hidden)( $immutable)( $renamed$modified$deleted$copied$added·)( $conflicted)";
+          conflicted = "❌︎";
+          description_empty = "WIP";
+          description_present = "§";
+          hidden = "[hidden]";
+
+          # Workaround for starship/starship#1192
+          added = "​";
+          copied = "​";
+          deleted = "​";
+          modified = "​";
+          renamed = "​";
         };
         jobs = {
           format = "$symbol";
@@ -203,24 +216,13 @@ in
           style_user = contextStyle;
           style_root = "${contextStyle} fg:red";
         };
+        vcs = {
+          order = [ "jj" "git" ];
+          git_modules = "( $git_commit)( $git_branch)( \${custom.git_tag})$git_status( \${custom.git_dirty})( $git_state)";
+          jj_modules = "( $jj_bookmark)$jj_status";
+        };
 
         custom = mapAttrs (_: c: { shell = [ runtimeShell "--noprofile" "--norc" ]; } // c) {
-          # Workaround for lanastara_foss/starship-jj#5
-          git_branch = {
-            require_repo = true;
-            when = "! jj --ignore-working-copy root";
-            command = "starship module git_branch";
-            format = "$output";
-          };
-
-          # Workaround for lanastara_foss/starship-jj#5
-          git_commit = {
-            require_repo = true;
-            when = "! jj --ignore-working-copy root";
-            command = "starship module git_commit";
-            format = "$output";
-          };
-
           # Workaround for starship/starship#1192
           git_dirty = {
             require_repo = true;
@@ -236,51 +238,6 @@ in
             command = "git describe --abbrev=0 --exact-match --tags HEAD";
             format = "$output";
           };
-
-          # Workaround for starship/starship#6076
-          jj =
-            let
-              config = writeTOML "starship-jj-config" {
-                reset_color = false;
-                module = [
-                  {
-                    type = "Bookmarks";
-                    max_bookmarks = 1;
-                    separator = " ";
-                    surround_with_quotes = false;
-                    behind_symbol = "⇡";
-                    bg_color = "Blue";
-                    color = "Black";
-                    bold = true;
-                  }
-                  {
-                    type = "Commit";
-                    max_length = 16;
-                    surround_with_quotes = true;
-                    empty_text = "WIP";
-                    bg_color = "Blue";
-                    color = "Black";
-                    bold = true;
-                  }
-                  {
-                    type = "State";
-                    separator = " ";
-                    conflict = { text = "[conflict]"; bg_color = "Blue"; color = "Black"; bold = true; };
-                    divergent = { text = "[divergent]"; bg_color = "Blue"; color = "Black"; bold = true; };
-                    empty = { text = "✓"; bg_color = "Blue"; color = "Black"; bold = true; };
-                    immutable = { text = "[immutable]"; bg_color = "Blue"; color = "Black"; bold = true; };
-                    hidden = { text = "[hidden]"; bg_color = "Blue"; color = "Black"; bold = true; };
-                  }
-                ];
-              };
-            in
-            {
-              require_repo = true;
-              when = true;
-              command = "${getExe starship-jj} --ignore-working-copy starship prompt --starship-config=${config}";
-              ignore_timeout = true;
-              format = "$output";
-            };
         };
       };
   };

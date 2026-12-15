@@ -17,7 +17,7 @@ let
 in
 python3Packages.buildPythonApplication (udon: {
   pname = "udon";
-  version = "0.066";
+  version = "0.067";
   meta = {
     description = "Network messaging library and tools";
     homepage = "https://github.com/treedavies/udon";
@@ -31,7 +31,7 @@ python3Packages.buildPythonApplication (udon: {
     owner = "treedavies";
     repo = "udon";
     rev = "refs/tags/udon-v${udon.version}";
-    hash = "sha256-1QRyDmRzmKcQxFwAtej+RXKRku9ESozV2GzO50mLJJg=";
+    hash = "sha256-31hSwmWihQyfW70zKt5OKgTsfdiOK3mVjKgEklH69nI=";
   };
 
   patches = [
@@ -110,12 +110,14 @@ python3Packages.buildPythonApplication (udon: {
           (writeScriptBin "udon-init-noninteractive" ''
             #!${getExe expect} -f
             spawn udon --init
-            expect "Create new TLS Certs? (y/n): "; send "y\r"
+            expect "Create Self-Signed TLS Certificates? (y/n): "; send "y\r"
             expect "Use this hostname for cert? (y/n): "; send "y\r"
             expect "Create TEST keys A and B? (y/n): "; send "y\r"
+            wait
+            spawn udon --create-key
             expect "Create a user key? (y/n): "; send "y\r"
             expect "Name of key: "; send "Example\r"
-            expect "Desired Key size? (default=4096): "; send "512\r"
+            expect "Desired Key size? (default=4096): "; send "1024\r"
           '')
         ];
       };
