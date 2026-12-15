@@ -1,0 +1,19 @@
+--- a/gt6launcher/updates.py
++++ b/gt6launcher/updates.py
+@@ -45,7 +45,14 @@
+         return os.path.basename(self.url)
+ 
+     @property
+     def local_path(self) -> str:
+-        return os.path.join(paths.downloads_dir(self.title_id), self.filename)
++        dest = os.path.join(paths.downloads_dir(self.title_id), self.filename)
++        if os.path.exists(dest):
++            return dest
++        # Nix build ships the EU update chain under data/updates/<TITLE>/.
++        bundled = os.path.join(paths.resource("updates"), self.title_id, self.filename)
++        if os.path.exists(bundled):
++            return bundled
++        return dest
+ 
+ 
+ def catalog() -> dict[str, list[UpdatePkg]]:

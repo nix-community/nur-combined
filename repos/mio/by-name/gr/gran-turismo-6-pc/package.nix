@@ -1,6 +1,7 @@
 {
   lib,
   stdenv,
+  stdenvNoCC,
   fetchFromGitHub,
   fetchurl,
   makeWrapper,
@@ -9,6 +10,8 @@
   writeShellApplication,
   python3,
   cacert,
+  curl,
+  jq,
   git,
   nix,
   nixfmt,
@@ -17,6 +20,11 @@
   sdl3,
   vulkan-loader,
   xdg-user-dirs,
+  gt6bces01893,
+  # Disc dump / folder used to install the EU update chain into the seed during
+  # the Nix build. Override with null to skip game-update installation (firmware
+  # + bundled PKG downloads + patches still run).
+  gameFiles ? gt6bces01893,
 }:
 
 let
@@ -91,6 +99,37 @@ let
     patches = gt6Patches;
   });
 
+  # Official RPCS3 patch database (API wraps the YAML). Content moves; the
+  # update script refreshes outputHash together with the launcher pin.
+  rpcs3OfficialPatches = stdenvNoCC.mkDerivation {
+    name = "rpcs3-patch.yml";
+    nativeBuildInputs = [
+      curl
+      jq
+      cacert
+    ];
+    outputHashMode = "flat";
+    outputHashAlgo = "sha256";
+    outputHash = "sha256-viD4KG3T7L9dW5cvum4efOY8s20F4aAwai6r9LNAS/o=";
+    SSL_CERT_FILE = "${cacert}/etc/ssl/certs/ca-bundle.crt";
+    buildCommand = ''
+      curl -fsSL -A 'GT6-Launcher' \
+        'https://rpcs3.net/compatibility?patch&api=v1&v=1.2' \
+        | jq -r .patch > "$out"
+    '';
+  };
+
+  importedPatches = fetchurl {
+    name = "imported_patch.yml";
+    url = "https://raw.githubusercontent.com/AlexHaust/granturismo-RPCS3-patches/main/imported_patch.yml";
+    hash = "sha256-9mCLQK6UZsAqSOLr5J+nFNAzs28Qwwx7Aa3mhKlpQak=";
+  };
+
+  # EU (BCES01893) 1.02→1.22 update chain (~10.5 GiB). Same architecture for
+  # every x86_64-linux build; installing them into the seed is done below when
+  # gameFiles is set.
+  bces01893Updates = import ./bces01893-updates.nix { inherit fetchurl; };
+
   python = python3.withPackages (ps: [
     ps.pyside6
     ps.pyyaml
@@ -108,6 +147,7 @@ stdenv.mkDerivation {
 
   patches = [
     ./bundle-firmware.patch
+    ./bundle-updates.patch
     ./shortcut-wrapper.patch
   ];
 
@@ -151,6 +191,15 @@ stdenv.mkDerivation {
     install -Dm644 ${ps3Firmware} \
       "$app/gt6launcher/data/firmware/PS3UPDAT.PUP"
 
+    mkdir -p "$app/gt6launcher/data/patches"
+    install -Dm644 ${rpcs3OfficialPatches} "$app/gt6launcher/data/patches/patch.yml"
+    install -Dm644 ${importedPatches} "$app/gt6launcher/data/patches/imported_patch.yml"
+
+    mkdir -p "$app/gt6launcher/data/updates/BCES01893"
+    ${lib.concatMapStrings (pkg: ''
+      ln -s ${pkg} "$app/gt6launcher/data/updates/BCES01893/${pkg.name}"
+    '') bces01893Updates}
+
     install -Dm644 gt6launcher/data/img/icon.png \
       "$out/share/icons/hicolor/256x256/apps/gt6-launcher.png"
 
@@ -158,16 +207,75 @@ stdenv.mkDerivation {
   '';
 
   postFixup = ''
+    seedHook=$(cat <<'SEED'
+    data="''${GT6L_HOME:-''${XDG_DATA_HOME:-$HOME/.local/share}/gt6-launcher}"
+    seed="@seed@"
+    if [ -d "$seed/config/rpcs3/dev_flash/vsh/module" ] && [ ! -d "$data/config/rpcs3/dev_flash/vsh/module" ]; then
+      mkdir -p "$data/config/rpcs3"
+      cp -a "$seed/config/rpcs3/dev_flash" "$data/config/rpcs3/"
+    fi
+    if [ -d "$seed/config/rpcs3/dev_hdd0/game" ] && [ ! -d "$data/config/rpcs3/dev_hdd0/game" ]; then
+      mkdir -p "$data/config/rpcs3/dev_hdd0"
+      cp -a "$seed/config/rpcs3/dev_hdd0/game" "$data/config/rpcs3/dev_hdd0/"
+    fi
+    if [ -f "$seed/launcher.json" ] && [ ! -f "$data/launcher.json" ]; then
+      mkdir -p "$data"
+      cp -a "$seed/launcher.json" "$data/"
+    fi
+    if [ -d "$seed/config/rpcs3" ]; then
+      for f in patches GuiConfigs custom_configs patch_config.yml config.yml; do
+        src="$seed/config/rpcs3/$f"
+        dst="$data/config/rpcs3/$f"
+        if [ -e "$src" ] && [ ! -e "$dst" ]; then
+          mkdir -p "$(dirname "$dst")"
+          cp -a "$src" "$dst"
+        fi
+      done
+    fi
+    SEED
+    )
+    seedHook=''${seedHook//@seed@/$out/share/gran-turismo-6-pc/seed}
+
     makeWrapper ${python}/bin/python3 $out/bin/gt6-launcher \
       --add-flags "-m gt6launcher" \
       --prefix PYTHONPATH : "$out/share/gran-turismo-6-pc" \
       --prefix LD_LIBRARY_PATH : "${sdlLibPath}" \
       --prefix PATH : "${lib.makeBinPath [ xdg-user-dirs ]}" \
       --set-default GT6L_RPCS3 "$out/bin/rpcs3-gt6" \
-      --set-default SSL_CERT_FILE "${cacert}/etc/ssl/certs/ca-bundle.crt"
+      --set-default SSL_CERT_FILE "${cacert}/etc/ssl/certs/ca-bundle.crt" \
+      --run "$seedHook"
 
     # find_rpcs3 treats a binary whose name contains "gt6" as the patched build.
     makeWrapper ${rpcs3Gt6}/bin/rpcs3 $out/bin/rpcs3-gt6
+
+    # Portable same-arch preparation: install firmware (and the EU update chain
+    # when gameFiles is available) into a seed tree that the wrapper copies on
+    # first launch. GPU shaders / PPU JIT caches stay per-machine.
+    seed=$out/share/gran-turismo-6-pc/seed
+    export GT6L_HOME="$seed"
+    export GT6L_RPCS3="$out/bin/rpcs3-gt6"
+    export QT_QPA_PLATFORM=offscreen
+    export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
+    mkdir -p "$seed"
+    echo "=== seed: install PS3 firmware ${ps3FirmwareVersion} ==="
+    "$out/bin/gt6-launcher" firmware \
+      "$out/share/gran-turismo-6-pc/gt6launcher/data/firmware/PS3UPDAT.PUP"
+    ${lib.optionalString (gameFiles != null) ''
+      echo "=== seed: register game dump and install BCES01893 → 01.22 ==="
+      # Stage bundled PKGs into the launcher download cache so install_chain
+      # never needs the network (the Nix sandbox has none).
+      mkdir -p "$seed/downloads/BCES01893"
+      cp -a "$out/share/gran-turismo-6-pc/gt6launcher/data/updates/BCES01893/." \
+        "$seed/downloads/BCES01893/"
+      "$out/bin/gt6-launcher" add-game ${lib.escapeShellArg (toString gameFiles)}
+      "$out/bin/gt6-launcher" updates BCES01893 --target 01.22
+      # Stage patch DBs into the launcher data dir so prepare() does not fetch.
+      mkdir -p "$seed/patches"
+      cp -a "$out/share/gran-turismo-6-pc/gt6launcher/data/patches/." "$seed/patches/"
+      "$out/bin/gt6-launcher" prepare BCES01893
+    ''}
+    # Drop download copies under the seed; the package already ships the PKGs.
+    rm -rf "$seed/downloads"
   '';
 
   doInstallCheck = true;
@@ -194,12 +302,19 @@ stdenv.mkDerivation {
     del env["PYTHONPATH"]
     subprocess.run([*args, "--help"], cwd=Path.home(), env=env, check=True)
     PY
+    test -d "$out/share/gran-turismo-6-pc/seed/config/rpcs3/dev_flash/vsh/module"
+    test -f "$out/share/gran-turismo-6-pc/gt6launcher/data/patches/patch.yml"
+    test -f "$out/share/gran-turismo-6-pc/gt6launcher/data/patches/imported_patch.yml"
+    test -e "$out/share/gran-turismo-6-pc/gt6launcher/data/updates/BCES01893/EP9001-BCES01893_00-0000000000000000-A0122-V0100-PE.pkg"
+    ${lib.optionalString (gameFiles != null) ''
+      test -d "$out/share/gran-turismo-6-pc/seed/config/rpcs3/dev_hdd0/game/BCES01893"
+    ''}
 
     runHook postInstallCheck
   '';
 
   passthru = {
-    inherit rpcs3Gt6;
+    inherit rpcs3Gt6 bces01893Updates;
     updateScript = writeShellApplication {
       name = "update-gran-turismo-6-pc";
       runtimeInputs = [
@@ -219,12 +334,13 @@ stdenv.mkDerivation {
   meta = {
     description = "Gran Turismo 6 launcher with a GT6-patched RPCS3 build";
     longDescription = ''
-      A PySide6 launcher and a GT6-tuned RPCS3 built from source. It installs
-      the official PS3 firmware, applies GT6's update chain, writes the
-      emulator configuration and patches, and starts the game. Sony PS3
-      firmware ${ps3FirmwareVersion} is bundled so first-run setup does not
-      need to download it. It includes no game data or keys: you need a disc
-      image made from your own Gran Turismo 6 copy before playing.
+      A PySide6 launcher and a GT6-tuned RPCS3 built from source. The Nix build
+      installs Sony PS3 firmware ${ps3FirmwareVersion}, bundles the official and
+      AlexHaust patch databases, and ships the EU (BCES01893) 1.02→1.22 update
+      packages. When gameFiles is set (gt6bces01893 by default) it also installs
+      that update chain into a seed RPCS3 data tree for x86_64-linux. First
+      launch copies the seed into the user data directory. It includes no game
+      disc image or keys of its own: point the launcher at your own dump/ISO.
     '';
     homepage = "https://github.com/Mabec-games/Gran-Turismo-6-PC";
     changelog = "https://github.com/Mabec-games/Gran-Turismo-6-PC/releases/tag/v${version}";
