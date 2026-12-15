@@ -28,12 +28,12 @@
 in
   buildGoModule (finalAttrs: {
     pname = "tg";
-    version = "0.11.0-unstable-2026-12-13";
+    version = "0.11.0-unstable-2026-12-14";
 
     src = fetchFromTangled {
       did = "did:plc:g5uweck3xar3m745g43giuhr";
-      rev = "0195f111fd752ec6ea13797c415f53dda73b10e5";
-      hash = "sha256-Gv+AmYxgPw+Y4dtGDnMcPYrwZnLfT17nOa3kPVYegDU=";
+      rev = "5d3bc42dd4c0cdeafa6c6004bf3b11ac99c6c751";
+      hash = "sha256-9EGUGVpaH77X4rMUJFuz4J6YZZ9JANi1lTLDsBSgAmc=";
     };
 
     vendorHash = "sha256-cZ+tNsyK/lkk35iQ5RWl7S+RqmNoBpcvx92naFe13Es=";
