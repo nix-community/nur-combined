@@ -55,8 +55,19 @@ file: home: {
 							// Only aperture-only models here: the whiterun-local ones come
 							// from the providers.whiterun entry below; the plugin drops
 							// the whiterun group so the local provider wins.
+							//
+							// deepseek_coding_flash is an alias aperture serves but does not
+							// advertise in /v1/models, so the plugin keeps this hand-written
+							// entry as-is. Without limit.context OpenCode falls back to the
+							// 200k default and auto-compacts around 170k (15% buffer).
 							for _, model in ["deepseek-v4.1-flash-1017", "deepseek_coding_flash"] {
-								"\(model)": { name: model }
+								"\(model)": {
+									name: model
+									limit: {
+										context: 1048576
+										output:  32000
+									}
+								}
 							}
 						}
 						
