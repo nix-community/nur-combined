@@ -23,6 +23,7 @@ in
 
     ./dlna.nix
     ./llama.nix
+    ./strata.nix
     ./zfs.nix
     # ./container-inet-rdp.nix
     ./container-nat.nix

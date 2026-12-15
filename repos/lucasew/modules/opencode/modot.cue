@@ -15,6 +15,19 @@ options: {}
 	}
 }
 
+// The Strata server (nix/nodes/whiterun/strata.nix) listens on 0.0.0.0:
+// loopback on whiterun itself, tailnet MagicDNS from anywhere else on the
+// tailnet. The port is networking.ports.strata, derived from the key
+// "strata" (nix/nodes/bootstrap/port-alloc.nix).
+#strata: {
+	if runtime.hostname == "whiterun" {
+		url: "http://127.0.0.1:30489/v1"
+	}
+	if runtime.hostname != "whiterun" {
+		url: "http://whiterun:30489/v1"
+	}
+}
+
 file: home: {
 		".config/opencode/opencode.json": {
 			type: "json"
@@ -119,6 +132,28 @@ file: home: {
 										context: m.ctx
 										output:  32000
 									}
+								}
+							}
+						}
+					}
+					// V2 native provider: the Strata server on whiterun, serving
+					// Qwen4-35B-A3B GSQ-RCO-IQ2_S with 262K context.
+					strata: {
+						name:    "Whiterun (Strata)"
+						package: "@opencode/ai/providers/openai-compatible"
+						settings: baseURL: #strata.url
+						models: {
+							"qwen4-35b-a3b-gsq-rco-iq2_s": {
+								name: "qwen4-35b-a3b-gsq-rco-iq2_s"
+								capabilities: {
+									tools: true
+									input:  ["text"]
+									output: ["text"]
+									reasoning: supported: true
+								}
+								limit: {
+									context: 262144
+									output:  32000
 								}
 							}
 						}

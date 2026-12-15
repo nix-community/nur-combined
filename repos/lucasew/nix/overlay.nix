@@ -111,6 +111,7 @@ in
     send2kindle = cp ./pkgs/custom/send2kindle.nix;
     retroarch = cp ./pkgs/custom/retroarch.nix;
     polybar = cp ./pkgs/custom/polybar.nix;
+    strata = cp ./pkgs/strata.nix;
     colors-lib-contrib = import "${flake.inputs.nix-colors}/lib/contrib" { pkgs = prev; };
     # wallpaper = ./wall.jpg;
     wallpaper = colors-lib-contrib.nixWallpaperFromScheme {
