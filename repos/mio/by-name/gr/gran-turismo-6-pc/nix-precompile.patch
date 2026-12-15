@@ -1,0 +1,90 @@
+--- a/gt6launcher/core.py
++++ b/gt6launcher/core.py
+@@ -363,6 +363,14 @@
+         problem = disc_problem(entry.image.path)
+         if problem:
+             raise RuntimeError(problem)
++        # Folder dumps: RPCS3 treats a directory boot as "compile LLVM caches and exit".
++        # Play must boot the disc EBOOT (Nix seeds the LLVM caches at build time).
++        boot_path = entry.image.path
++        if os.path.isdir(boot_path):
++            eboot = os.path.join(boot_path, "PS3_GAME", "USRDIR", "EBOOT.BIN")
++            if not os.path.isfile(eboot):
++                raise RuntimeError(f"{os.path.basename(boot_path)} has no PS3_GAME/USRDIR/EBOOT.BIN.")
++            boot_path = eboot
+         rp = self.rpcs3()
+         self.prepare(entry)
+         try:
+@@ -384,7 +392,7 @@
+             wrapper = ["gamemoderun"]
+         from . import diagnostics
+         diagnostics.preserve_last_session_rpcs3()
+-        return rp.boot(entry.image.path, fullscreen=self.settings.fullscreen, extra_env=env, wrapper=wrapper)
++        return rp.boot(boot_path, fullscreen=self.settings.fullscreen, extra_env=env, wrapper=wrapper)
+ 
+     def effective_settings(self, tid: str, ver: Optional[str]) -> Settings:
+         """Settings as they are applied for this game: LAN/online only where supported, and the
+--- a/gt6launcher/profile.py
++++ b/gt6launcher/profile.py
+@@ -601,6 +601,8 @@
+             "PPU Decoder": "Recompiler (LLVM)",
+             "SPU Decoder": "Recompiler (LLVM)",
+             "LLVM Precompilation": True,
++            # Portable baseline for Nix-seeded caches (not host znver*/skylake).
++            "Use LLVM CPU": "x86-64-v3",
+             "SPU Block Size": s.spu_block_size,
+             "Thread Scheduler Mode": s.thread_scheduler,
+             "Accurate RSX reservation access": s.accurate_rsx_reservation,
+--- a/gt6launcher/ui.py
++++ b/gt6launcher/ui.py
+@@ -926,16 +926,6 @@
+         f.addRow("Audio output", self.ctl["audio_format"])
+         self.ctl["render_path"] = self._combo(profile.RENDER_PATHS, "render_path")
+         f.addRow("Render path", self.ctl["render_path"])
+-        ram_gb = profile.detect_system_ram_gb()
+-        ram_hint = f"Detected {ram_gb:.0f} GB RAM ({'Mega' if ram_gb >= 7.0 else 'Safe'} recommended). Changing recompiles SPU cache."
+-        self.ctl["spu_block_size"] = self._combo(profile.SPU_BLOCK, "spu_block_size")
+-        self.ctl["spu_block_size"].setToolTip(
+-            "Mega provides optimal performance and frame pacing for GT6 on systems with >= 8 GB RAM.\n"
+-            "Safe uses less compiler memory for systems under 8 GB RAM.\n"
+-            "Giga can cause thread deadlocks and audio desyncs in GT6."
+-        )
+-        f.addRow("SPU block size", self.ctl["spu_block_size"])
+-        f.addRow("", label(ram_hint, 9, name="muted"))
+         self.ctl["thread_scheduler"] = self._combo(profile.SCHEDULERS, "thread_scheduler")
+         f.addRow("Thread scheduler", self.ctl["thread_scheduler"])
+         self.ctl["zcull_accuracy"] = self._combo(profile.ZCULL_ACCURACY, "zcull_accuracy")
+@@ -1144,8 +1134,7 @@
+                           "(RPCS3 -> Manage -> Save Data).\n"
+                           "- Black 3D world on 1.06+: Render path must use color buffers (Automatic does this).\n"
+                           "- Garage softlock while updating car pictures: keep 'Disable ZCull occlusion queries' on.\n"
+-                          "- Spiky black car bodies: turn Multithreaded RSX off.\n"
+-                          "- First start of a version takes minutes (PPU/SPU caches compile) - later starts are fast.", 9))
++                          "- Spiky black car bodies: turn Multithreaded RSX off.", 9))
+         v.addWidget(g)
+         g = QGroupBox("About")
+         f = QVBoxLayout(g)
+@@ -1612,8 +1601,6 @@
+             stack = mods.installed_stack(entry.title_id)
+             if stack:
+                 st += "  -  mods: " + ", ".join(mods.mod_by_id(m).name for m in stack)
+-            if self.core.needs_compile(entry):
+-                st += "\nNext start compiles the game for your PC (several minutes, once)."
+         self.status_lbl.setText(st)
+         ready = bool(entry) and fw_ok and bool(rp_path)
+         busy = self.job is not None
+@@ -2025,14 +2012,6 @@
+             return
+         if not self._confirm_hardware():
+             return
+-        if self.core.needs_compile(entry):
+-            box = QMessageBox(self)
+-            box.setWindowTitle("First start")
+-            box.setIcon(QMessageBox.Icon.Information)
+-            box.setText(self.core.startup_notice(entry))
+-            box.setStandardButtons(QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+-            if box.exec() != QMessageBox.StandardButton.Ok:
+-                return
+         try:
+             self._proc_log_start_line = len(self.log_view.toPlainText().splitlines())
+             self.proc = self.core.launch(entry)

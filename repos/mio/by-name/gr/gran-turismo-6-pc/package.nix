@@ -149,6 +149,7 @@ stdenv.mkDerivation {
     ./bundle-firmware.patch
     ./bundle-updates.patch
     ./shortcut-wrapper.patch
+    ./nix-precompile.patch
   ];
 
   nativeBuildInputs = [
@@ -210,26 +211,29 @@ stdenv.mkDerivation {
     seedHook=$(cat <<'SEED'
     data="''${GT6L_HOME:-''${XDG_DATA_HOME:-$HOME/.local/share}/gt6-launcher}"
     seed="@seed@"
+    # Nix store files are mode 0444/0555; cp -a would leave the user tree
+    # unwritable and every launcher save would fail with Errno 13.
+    copy_seed() {
+      src="$1"; dst="$2"
+      if [ -e "$src" ] && [ ! -e "$dst" ]; then
+        mkdir -p "$(dirname "$dst")"
+        cp -a "$src" "$dst"
+        chmod -R u+w "$dst"
+      fi
+    }
     if [ -d "$seed/config/rpcs3/dev_flash/vsh/module" ] && [ ! -d "$data/config/rpcs3/dev_flash/vsh/module" ]; then
       mkdir -p "$data/config/rpcs3"
-      cp -a "$seed/config/rpcs3/dev_flash" "$data/config/rpcs3/"
+      copy_seed "$seed/config/rpcs3/dev_flash" "$data/config/rpcs3/dev_flash"
     fi
     if [ -d "$seed/config/rpcs3/dev_hdd0/game" ] && [ ! -d "$data/config/rpcs3/dev_hdd0/game" ]; then
       mkdir -p "$data/config/rpcs3/dev_hdd0"
-      cp -a "$seed/config/rpcs3/dev_hdd0/game" "$data/config/rpcs3/dev_hdd0/"
+      copy_seed "$seed/config/rpcs3/dev_hdd0/game" "$data/config/rpcs3/dev_hdd0/game"
     fi
-    if [ -f "$seed/launcher.json" ] && [ ! -f "$data/launcher.json" ]; then
-      mkdir -p "$data"
-      cp -a "$seed/launcher.json" "$data/"
-    fi
+    copy_seed "$seed/launcher.json" "$data/launcher.json"
+    copy_seed "$seed/cache" "$data/cache"
     if [ -d "$seed/config/rpcs3" ]; then
-      for f in patches GuiConfigs custom_configs patch_config.yml config.yml; do
-        src="$seed/config/rpcs3/$f"
-        dst="$data/config/rpcs3/$f"
-        if [ -e "$src" ] && [ ! -e "$dst" ]; then
-          mkdir -p "$(dirname "$dst")"
-          cp -a "$src" "$dst"
-        fi
+      for f in patches GuiConfigs custom_configs patch_config.yml config.yml games.yml; do
+        copy_seed "$seed/config/rpcs3/$f" "$data/config/rpcs3/$f"
       done
     fi
     SEED
@@ -250,7 +254,7 @@ stdenv.mkDerivation {
 
     # Portable same-arch preparation: install firmware (and the EU update chain
     # when gameFiles is available) into a seed tree that the wrapper copies on
-    # first launch. GPU shaders / PPU JIT caches stay per-machine.
+    # first launch. PPU/SPU LLVM caches are precompiled below when gameFiles is set.
     seed=$out/share/gran-turismo-6-pc/seed
     export GT6L_HOME="$seed"
     export GT6L_RPCS3="$out/bin/rpcs3-gt6"
@@ -273,6 +277,100 @@ stdenv.mkDerivation {
       mkdir -p "$seed/patches"
       cp -a "$out/share/gran-turismo-6-pc/gt6launcher/data/patches/." "$seed/patches/"
       "$out/bin/gt6-launcher" prepare BCES01893
+      # Disc path for RPCS3 (PS3_GAME marker). Needed when booting the update EBOOT.
+      printf 'BCES01893: %s/./\n' ${lib.escapeShellArg (toString gameFiles + "/PS3_GAME")} \
+        > "$seed/config/rpcs3/games.yml"
+      # Pin LLVM target (directory-boot reads the global config; play uses custom).
+      for yml in "$seed/config/rpcs3/config.yml" \
+                 "$seed/config/rpcs3/custom_configs/config_BCES01893.yml"; do
+        sed -i 's/Use LLVM CPU:.*/Use LLVM CPU: "x86-64-v3"/' "$yml"
+        grep -q 'Use LLVM CPU: "x86-64-v3"' "$yml"
+        echo "pinned Use LLVM CPU in $yml"
+      done
+
+      # Directory boot compiles LLVM caches then stops. --headless forces Null
+      # video/audio (no host GPU). Caches are x86-64-v3 so any v3+ host can
+      # reuse them (not the builder's native znver*/skylake). Keep --headless
+      # last: RPCS3 misparses it as the first option.
+      echo "=== seed: LLVM PPU/SPU precompile (x86-64-v3, headless Null renderer) ==="
+      ulimit -l unlimited 2>/dev/null || true
+      # Point RPCS3 at the seed the same way the launcher does (not $HOME).
+      export XDG_CONFIG_HOME="$seed/config"
+      export XDG_CACHE_HOME="$seed/cache"
+      export GT6_LAUNCHER_TOOL=1
+      # Keep Pulse/Cubeb runtime state out of the seed (avoids /build dangling symlinks).
+      export XDG_RUNTIME_DIR="$TMPDIR/gt6-runtime"
+      mkdir -p "$XDG_RUNTIME_DIR"
+      chmod 700 "$XDG_RUNTIME_DIR"
+      export PULSE_RUNTIME_PATH="$XDG_RUNTIME_DIR/pulse"
+      "$out/bin/rpcs3-gt6" --no-gui ${lib.escapeShellArg (toString gameFiles)} --headless \
+        >"$seed/precompile.stdout" 2>&1 &
+      prePid=$!
+      ready=0
+      for i in $(seq 1 120); do
+        sleep 10
+        if ! kill -0 "$prePid" 2>/dev/null; then
+          wait "$prePid" || true
+          ready=1
+          break
+        fi
+        # Require a real SPU wave (not the early "Workers built 0 programs").
+        if [ -d "$seed/cache/rpcs3/cache/BCES01893" ] \
+          && grep -E -q 'SPU Runtime: Workers built [1-9][0-9]{3,} programs' \
+               "$seed/cache/rpcs3/RPCS3.log" 2>/dev/null; then
+          sleep 30
+          kill "$prePid" 2>/dev/null || true
+          sleep 5
+          kill -9 "$prePid" 2>/dev/null || true
+          wait "$prePid" 2>/dev/null || true
+          ready=1
+          break
+        fi
+        echo "  precompile still running ($((i * 10))s)..."
+      done
+      unset XDG_CONFIG_HOME XDG_CACHE_HOME GT6_LAUNCHER_TOOL XDG_RUNTIME_DIR PULSE_RUNTIME_PATH
+      if [ "$ready" != 1 ] || [ ! -d "$seed/cache/rpcs3/cache/BCES01893" ]; then
+        echo "LLVM precompile failed; last log:" >&2
+        tail -80 "$seed/cache/rpcs3/RPCS3.log" >&2 || true
+        tail -40 "$seed/precompile.stdout" >&2 || true
+        exit 1
+      fi
+      # Mark the compile fingerprint so the launcher skips first-start notices.
+      ${python}/bin/python3 - <<'PY'
+      import json
+      import os
+      from pathlib import Path
+
+      path = Path(os.environ["GT6L_HOME"]) / "launcher.json"
+      data = json.loads(path.read_text())
+      tid, ver, rp = "BCES01893", "01.22", "rpcs3-gt6"
+      spu = data.get("profile", {}).get("spu_block_size", "Mega")
+      fingerprint = f"{tid}|{ver}|{rp}|{spu}"
+      compiled = data.setdefault("compiled", [])
+      if fingerprint not in compiled:
+          compiled.append(fingerprint)
+      data.setdefault("installed_once", {})[f"{tid}|{ver}"] = True
+      path.write_text(json.dumps(data, indent=1) + "\n")
+      print("marked compiled:", fingerprint)
+      PY
+      # Drop bulky logs and any accidental Pulse client state from the seed.
+      rm -f "$seed/precompile.stdout"
+      rm -rf "$seed/config/pulse"
+      rm -f "$seed/cache/rpcs3/RPCS3.log" "$seed/cache/rpcs3/RPCS3.log.gz" \
+        "$seed/cache/rpcs3/RPCS3.buf" "$seed/cache/rpcs3/TTY.log"
+      find "$seed/cache/rpcs3" -type d -name shaderlog -exec rm -rf {} + 2>/dev/null || true
+      echo "=== seed: LLVM cache size ==="
+      du -sh "$seed/cache/rpcs3/cache"
+      # Avoid find|grep -q (pipefail + SIGPIPE looks like failure when matches exist).
+      if [ -z "$(find "$seed/cache/rpcs3/cache" -name '*x86-64-v3*' -print -quit)" ]; then
+        echo "expected x86-64-v3 LLVM objects in the seed cache" >&2
+        find "$seed/cache/rpcs3/cache" -name '*.obj.gz' | head -5 >&2 || true
+        exit 1
+      fi
+      if [ -n "$(find "$seed/cache/rpcs3/cache" -name '*znver*' -print -quit)" ]; then
+        echo "seed cache still contains host-CPU (znver*) objects" >&2
+        exit 1
+      fi
     ''}
     # Drop download copies under the seed; the package already ships the PKGs.
     rm -rf "$seed/downloads"
@@ -308,6 +406,9 @@ stdenv.mkDerivation {
     test -e "$out/share/gran-turismo-6-pc/gt6launcher/data/updates/BCES01893/EP9001-BCES01893_00-0000000000000000-A0122-V0100-PE.pkg"
     ${lib.optionalString (gameFiles != null) ''
       test -d "$out/share/gran-turismo-6-pc/seed/config/rpcs3/dev_hdd0/game/BCES01893"
+      test -d "$out/share/gran-turismo-6-pc/seed/cache/rpcs3/cache/BCES01893"
+      test -n "$(find "$out/share/gran-turismo-6-pc/seed/cache/rpcs3/cache" -name '*x86-64-v3*' -print -quit)"
+      ${python}/bin/python3 -c "import json; d=json.load(open('$out/share/gran-turismo-6-pc/seed/launcher.json')); assert any(x.startswith('BCES01893|01.22|') for x in d.get('compiled',[])), d.get('compiled')"
     ''}
 
     runHook postInstallCheck
@@ -338,9 +439,12 @@ stdenv.mkDerivation {
       installs Sony PS3 firmware ${ps3FirmwareVersion}, bundles the official and
       AlexHaust patch databases, and ships the EU (BCES01893) 1.02→1.22 update
       packages. When gameFiles is set (gt6bces01893 by default) it also installs
-      that update chain into a seed RPCS3 data tree for x86_64-linux. First
-      launch copies the seed into the user data directory. It includes no game
-      disc image or keys of its own: point the launcher at your own dump/ISO.
+      that update chain into a seed RPCS3 data tree for x86_64-linux and
+      headlessly precompiles PPU/SPU LLVM caches for x86-64-v3 (Null renderer,
+      no GPU). GPU shader caches still build at runtime.
+      First launch copies the seed into the user data directory. Recompilation
+      UI is hidden at runtime. It includes no game disc image or keys of its
+      own: point the launcher at your own dump/ISO.
     '';
     homepage = "https://github.com/Mabec-games/Gran-Turismo-6-PC";
     changelog = "https://github.com/Mabec-games/Gran-Turismo-6-PC/releases/tag/v${version}";
