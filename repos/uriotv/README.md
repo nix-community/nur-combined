@@ -47,7 +47,7 @@ redistribution.
 | `scopebuddy` | `1.5.1` | Gamescope manager | Yes |
 | `storyforge` | `2.0.16` | Story Forge desktop application, built independently of the upstream flake | Yes |
 | `wowup-cf` | `2.26.0` | World of Warcraft addon manager with CurseForge support | Yes |
-| `linux-cachyos-latest-x86_64-v3` | `7.3.8` | CachyOS kernel, x86-64-v3, non-LTO | Yes |
+| `linux-cachyos-latest-x86_64-v3` | `7.3.9` | CachyOS kernel, x86-64-v3, non-LTO | Yes |
 
 ## Using the packages
 
