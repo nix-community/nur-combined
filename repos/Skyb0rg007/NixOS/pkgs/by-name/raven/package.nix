@@ -4,7 +4,6 @@
   fetchFromGitHub,
   fetchurl,
   linkFarm,
-  nix-update-script,
   bison,
   cargo,
   cmake,
@@ -36,74 +35,30 @@
   wayland-protocols,
 }:
 let
-  # Pinned library releases the installer components are built from (UPSTREAM in scripts/provision-installer.py),
-  # named as the script expects to find them in its output directory
-  installerSources = [
-    (fetchurl {
-      url = "https://zlib.net/fossils/zlib-1.3.1.tar.gz";
-      name = "zlib-1.3.1-source.tar.gz";
-      hash = "sha256-mpOyt9/ax3zrpaVYpYDnRmfdb+3kWFuR7vtg8Dty3yM=";
-    })
-    (fetchurl {
-      url = "https://www.ijg.org/files/jpegsrc.v10.tar.gz";
-      name = "libjpeg-10-source.tar.gz";
-      hash = "sha256-i56qEyQmkOvQPhcoqx7fl6gaeO1ug2JNSTZV8xrJWrU=";
-    })
-    (fetchurl {
-      url = "https://download.osgeo.org/libtiff/tiff-4.7.1.tar.gz";
-      name = "libtiff-4.7.1-source.tar.gz";
-      hash = "sha256-9pjZTzED2oynQ42E4DRORT/gujt0huBMW/epo/q+m2k=";
-    })
-    (fetchurl {
-      url = "https://download.gnome.org/sources/libxml2/2.12/libxml2-2.12.8.tar.xz";
-      name = "libxml2-2.12.8-source.tar.xz";
-      hash = "sha256-Q62HewGLxj3rJGjXH5UhnC+sGWh27zbRvuUdImFz7JM=";
-    })
-    (fetchurl {
-      url = "https://download.gnome.org/sources/libxslt/1.1/libxslt-1.1.42.tar.xz";
-      name = "libxslt-1.1.42-source.tar.xz";
-      hash = "sha256-hcpiysDUH8d9P2Az2p32/XPSDqL8GLCjYJ/7QRDhuus=";
-    })
-    (fetchurl {
-      url = "https://github.com/google/wuffs/archive/refs/tags/v0.4.0-alpha.12.tar.gz";
-      name = "wuffs-0.4.0-alpha.12-source.tar.gz";
-      hash = "sha256-DByEqpP8rtpSPtUXhIsVVecuZ5w3eAqqLbjX5bj/ePE=";
-    })
-  ];
+  # Pinned downloads from scripts/provision-*.py, regenerated from the source by ./update.sh
+  pins = lib.importJSON ./pins.json;
 
-  # Pinned SQLite amalgamation winsqlite3.dll is built from (scripts/provision-sqlite.py)
-  sqliteAmalgamation = fetchurl {
-    url = "https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip";
-    hash = "sha256-CpyONDUtrUYAaqgoNtU4O/+dxryc5aYFU8Baow5q0fk=";
-  };
+  # Library releases the installer components are built from, named as provision-installer.py expects to find
+  # them in its output directory
+  installerSources = map fetchurl pins.installer;
 
-  # Code signing roots installer signatures are checked against (scripts/provision-roots.py)
+  # SQLite amalgamation winsqlite3.dll is built from
+  sqliteAmalgamation = fetchurl pins.sqlite;
+
+  # Code signing roots installer signatures are checked against
   rootCertificates = linkFarm "raven-root-certificates" (
-    lib.mapAttrs
-      (
-        name: hash:
-        fetchurl {
-          url = "http://www.microsoft.com/pki/certs/${name}";
-          inherit hash;
-        }
-      )
-      {
-        "MicrosoftRootAuthority.crt" = "sha256-84QG5UDXqdkMtKlHkplkD/tt+eIk7MegHA2VWNja130=";
-        "MicrosoftRootCert.crt" = "sha256-iF3mTDQOPqcGWPAeEUX5V/zaJ6q+6hq5+qn9sBAtQHc=";
-        "MicRooCerAut_2010-06-23.crt" = "sha256-31Rb+RmiQ5w2mDtUzfyQPfpPN9OZbY2EtMMe7G88Fj4=";
-        "MicRooCerAut2011_2011_03_22.crt" = "sha256-hH32p4SXlD8n/HLrk/mmNzIKArVh0KkbCeh6eAftfGE=";
-      }
+    lib.mapAttrs (name: pin: fetchurl (pin // { inherit name; })) pins.roots
   );
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "raven";
-  version = "0-unstable-2026-12-05";
+  version = "0-unstable-2026-12-13";
 
   src = fetchFromGitHub {
     owner = "mirkobrombin";
     repo = "raven";
-    rev = "fd1037f4e3440464943372921b125fc0308df255";
-    hash = "sha256-Hi7U8+PE6Uu+irBv8qgH750+tTkOEhTtssBrKHzI790=";
+    rev = "7c974c1713471ff8167ba6898e1f0102f2cd4a98";
+    hash = "sha256-WWqbi+t3xY9jpJJ0AtpC8drGJ/LooJdH+fL37bh7q8s=";
   };
 
   # The waits on kernel objects are a Rust static library, built by cargo from CMake
@@ -262,14 +217,7 @@ stdenv.mkDerivation (finalAttrs: {
       '';
     };
 
-    # The pinned library releases, SQLite release and certificates in scripts/provision-*.py must be bumped by hand
-    updateScript = nix-update-script {
-      extraArgs = [
-        "--version=branch"
-        # Upstream moves a `nightly` tag along main, which would otherwise become the version prefix
-        "--version-regex=(0-unstable-.*)"
-      ];
-    };
+    updateScript = [ ./update.sh ];
   };
 
   meta = {

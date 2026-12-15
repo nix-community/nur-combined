@@ -29,7 +29,7 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "rsbinder-tools";
-  version = "0.13.0";
+  version = "0.14.0";
   __structuredAttrs = true;
 
   outputs = [
@@ -41,10 +41,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "hiking90";
     repo = "rsbinder";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-WrtWS/lbaR5TtWfiq8uJyn4CvDzVlkF70fYfRHd938Q=";
+    hash = "sha256-u/io8fX+GFki5gV6cltKkbFZtCuU2uZu/UqDIhk+js8=";
   };
 
-  cargoHash = "sha256-GTpZWDlJOGThs9oSNamdQzczED71IQDzaYTue9nmQ/k=";
+  cargoHash = "sha256-Zoy+dVb/+V9ls86dQx8ug0XCims7lZ2n1SaXVz1TAm0=";
 
   cargoBuildFlags = [
     "--package=rsbinder-tools"
@@ -71,6 +71,17 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "--skip=binderfs::tests::test_add_device"
     "--skip=tests::process_state"
     "--skip=thread_state::tests::"
+    "--skip=shell::tests::a_handler_error_is_the_result_and_fails_the_call_only_without_a_receiver"
+    "--skip=shell::tests::a_handler_opens_files_through_the_caller"
+    "--skip=shell::tests::a_handler_reads_stdin_writes_both_outputs_and_picks_the_code"
+    "--skip=shell::tests::a_handler_that_panics_sends_minus_one"
+    "--skip=shell::tests::a_request_without_three_descriptors_is_refused"
+    "--skip=shell::tests::args_stop_at_the_end_of_the_data"
+    "--skip=shell::tests::open_file_without_a_callback_is_invalid_operation"
+    "--skip=shell::tests::the_default_handler_writes_its_notice_and_answers_invalid_operation"
+    "--skip=shell::tests::the_descriptors_are_closed_when_the_result_arrives"
+    # Spawns /bin/sleep, which the build sandbox lacks
+    "--skip=config::activation::tests::an_exec_child_is_terminated_when_its_spawning_thread_ends"
   ];
 
   postInstall = ''

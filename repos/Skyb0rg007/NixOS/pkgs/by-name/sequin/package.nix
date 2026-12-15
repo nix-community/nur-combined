@@ -14,6 +14,7 @@
   nettle,
   openssl,
   pcsclite,
+  pipewire,
   sqlite,
   wayland,
   libxkbcommon,
@@ -24,17 +25,17 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "sequin";
-  version = "0-unstable-2026-12-07";
+  version = "0-unstable-2026-12-13";
   __structuredAttrs = true;
 
   src = fetchFromGitLab {
     owner = "sequoia-pgp";
     repo = "Sequin";
-    rev = "3b23d5eb02eb34e31b179a7d37f93d30bdce28c7";
-    hash = "sha256-F5B3rwbdOnKOFaKbz5S2s8LLTVSRjPLsYFI001nZOto=";
+    rev = "d935084829429824c7e5a02d9b87033570e9760e";
+    hash = "sha256-oLGSsZV4+vuWQVwOjjHz7O2ljTM7WNl/AgytUVaavBM=";
   };
 
-  cargoHash = "sha256-eSH/+AlRHkHZTzrsLkeIjUCnnG4hUr6UqmmObsceIjY=";
+  cargoHash = "sha256-qPU+8BNBezQaQ4+T/TEoiYzQIiG7DB9cO+iVfBWwprw=";
 
   nativeBuildInputs = [
     autoPatchelfHook
@@ -52,6 +53,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
     nettle
     openssl
     pcsclite
+    # The camera, through the camera portal
+    pipewire
     sqlite
   ];
   # dlopen()ed: Slint's Skia renderer tries a wgpu (Vulkan) surface first.
