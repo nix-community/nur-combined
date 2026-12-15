@@ -178,8 +178,8 @@ stdenv.mkDerivation {
     "$app/bin/driveclub-prepare" --update "$game/uroot" --base "$game/uroot" \
       --work "$data" --patches "$share/patches/DriveClub.xml"
 
-    # The AppImage entry point is the same launcher driver: it picks the game folders, prepares
-    # the game and starts it. Its own directory is the install root, as for an AppDir.
+    # AppRun is the install-root entry (AppDir layout). With DRIVECLUB_PREP_DIR set it
+    # launches the store prep; without it (custom dumps) it can still prepare.
     install -m755 packaging/appimage/AppRun "$out/libexec/driveclub-recomp/AppRun"
     substituteInPlace "$out/libexec/driveclub-recomp/AppRun" \
       --replace-fail 'DriveClub.AppImage' 'driveclub-recomp'

@@ -115,6 +115,13 @@ rygt.overrideAttrs (old: {
     EOF
       chmod 755 "$out/bin/GT7"
 
+      # Porting already ran in this build: drop the recomp/port UI so users cannot
+      # pick another result. Keep `ryty` for install checks / advanced use.
+      rm -f "$out/bin/ryty-gui"
+      ${lib.optionalString isDarwin ''
+        rm -rf "$out/Applications/ryty-gui.app"
+      ''}
+
       ${lib.optionalString (!isDarwin) ''
         # Smoke with a throwaway writable root; /app0 must resolve via RYGT_APP0
         # to the store dump (not a HOME copy). Stderr is freopen'd into the log.
@@ -141,7 +148,9 @@ rygt.overrideAttrs (old: {
       done
       grep -q 'SHADGT_GAME=gt7' "$out/bin/GT7"
       grep -q 'RYGT_APP0=' "$out/bin/GT7"
+      test ! -e "$out/bin/ryty-gui"
     '';
+
   passthru = (old.passthru or { }) // {
     inherit gt7ps4;
   };
