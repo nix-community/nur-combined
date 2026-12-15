@@ -278,6 +278,29 @@ impl TerminalTabs {
         }
     }
 
+    pub(crate) fn refresh_appearance(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.last_appearance = None;
+        let appearance =
+            crate::palette::effective_appearance(self.appearance_mode, window.appearance());
+        self.sync_appearance(appearance, window, cx);
+    }
+
+    pub(crate) fn set_appearance_mode(
+        &mut self,
+        mode: crate::settings::AppearanceMode,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.appearance_mode = mode;
+        crate::settings::save_settings_from_tabs(self);
+        self.refresh_appearance(window, cx);
+        cx.notify();
+    }
+
     pub(crate) fn sync_appearance(
         &mut self,
         appearance: WindowAppearance,

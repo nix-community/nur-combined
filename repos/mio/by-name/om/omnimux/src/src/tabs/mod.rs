@@ -10,9 +10,11 @@ mod tab_bar;
 
 pub use colors::ChromeColors;
 
-use crate::palette::{is_dark_appearance, palette_for_appearance, DEFAULT_FONT_SIZE};
+use crate::palette::{
+    effective_appearance, is_dark_appearance, palette_for_appearance, DEFAULT_FONT_SIZE,
+};
 use crate::session::TerminalSession;
-use crate::settings::{load_session, load_settings, Osc52Setting};
+use crate::settings::{load_session, load_settings, AppearanceMode, Osc52Setting};
 use gpui::prelude::*;
 use gpui::*;
 use gpui_component::input::{InputEvent, InputState};
@@ -55,6 +57,8 @@ pub struct TerminalTabs {
     pub(crate) terminal_palette: ColorPalette,
     pub(crate) touchscreen_drag_scrolls: bool,
     pub(crate) confirm_link_open: bool,
+    /// Light / dark / follow OS appearance.
+    pub(crate) appearance_mode: AppearanceMode,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -145,6 +149,7 @@ impl TerminalTabs {
         let dynamic_tab_title = settings.dynamic_tab_title.unwrap_or(false);
         let touchscreen_drag_scrolls = settings.touchscreen_drag_scrolls.unwrap_or(true);
         let confirm_link_open = settings.confirm_link_open.unwrap_or(false);
+        let appearance_mode = settings.appearance.unwrap_or_default();
         let font_size = if remember_font_size {
             px(
                 settings
@@ -158,7 +163,9 @@ impl TerminalTabs {
 
         // Seed sessions with the current window appearance so OSC color queries
         // (e.g. OSC 11 background) are correct from the first prompt.
-        let terminal_palette = palette_for_appearance(window.appearance());
+        let effective = effective_appearance(appearance_mode, window.appearance());
+        gpui_component::theme::Theme::change(effective, Some(window), cx);
+        let terminal_palette = palette_for_appearance(effective);
         let tabs_weak = cx.entity().downgrade();
         let osc52_policy = osc52.into();
 
@@ -236,7 +243,8 @@ impl TerminalTabs {
                 // Prefer window.appearance() over cx.window_appearance(): the
                 // latter re-borrows the Wayland client RefCell while XDP still
                 // holds it (gpui-component Theme::sync_system_appearance note).
-                let appearance = window.appearance();
+                let appearance =
+                    effective_appearance(this.appearance_mode, window.appearance());
                 this.sync_appearance(appearance, window, cx);
             }),
             cx.observe_window_bounds(window, |this, window, cx| {
@@ -310,6 +318,7 @@ impl TerminalTabs {
             terminal_palette,
             touchscreen_drag_scrolls,
             confirm_link_open,
+            appearance_mode,
             _subscriptions: subscriptions,
         }
     }
@@ -324,7 +333,7 @@ impl Render for TerminalTabs {
         }
         self.apply_pending_focus(window, cx);
 
-        let appearance = cx.window_appearance();
+        let appearance = effective_appearance(self.appearance_mode, cx.window_appearance());
         let is_dark = is_dark_appearance(appearance);
         let colors = colors::chrome_colors(is_dark);
         let active_session = self.tabs.get(self.active_tab).cloned();

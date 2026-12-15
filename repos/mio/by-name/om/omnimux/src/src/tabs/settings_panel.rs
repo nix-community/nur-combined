@@ -235,8 +235,9 @@ pub fn render_settings_panel(
                         .cursor_pointer()
                         .flex()
                         .justify_center()
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .on_click(cx.listener(|this, _, window, cx| {
                             this.restore_defaults(cx);
+                            this.refresh_appearance(window, cx);
                             cx.notify();
                         }))
                         .child(div().child("Restore defaults").text_color(colors.text)),

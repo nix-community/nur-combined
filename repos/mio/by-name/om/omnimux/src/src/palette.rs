@@ -73,6 +73,18 @@ pub fn symbol_font_fallbacks() -> Vec<String> {
     ]
 }
 
+/// Resolve the effective appearance: manual light/dark overrides the OS.
+pub fn effective_appearance(
+    mode: crate::settings::AppearanceMode,
+    system: WindowAppearance,
+) -> WindowAppearance {
+    match mode {
+        crate::settings::AppearanceMode::Light => WindowAppearance::Light,
+        crate::settings::AppearanceMode::Dark => WindowAppearance::Dark,
+        crate::settings::AppearanceMode::Auto => system,
+    }
+}
+
 pub fn is_dark_appearance(appearance: WindowAppearance) -> bool {
     matches!(
         appearance,

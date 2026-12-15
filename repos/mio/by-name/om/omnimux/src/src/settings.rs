@@ -44,6 +44,26 @@ impl From<Osc52Policy> for Osc52Setting {
     }
 }
 
+/// Manual appearance override for window chrome and terminal palette.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum AppearanceMode {
+    Light,
+    Dark,
+    #[default]
+    Auto,
+}
+
+impl AppearanceMode {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Auto => Self::Light,
+            Self::Light => Self::Dark,
+            Self::Dark => Self::Auto,
+        }
+    }
+}
+
 impl Osc52Setting {
     pub fn label(self) -> &'static str {
         match self {
@@ -84,6 +104,8 @@ pub struct Settings {
     pub touchscreen_drag_scrolls: Option<bool>,
     /// Whether to prompt before opening a link.
     pub confirm_link_open: Option<bool>,
+    /// Appearance override (light / dark / follow OS). Default: auto.
+    pub appearance: Option<AppearanceMode>,
 }
 
 pub fn load_settings() -> Settings {
@@ -200,6 +222,7 @@ pub fn save_settings_from_tabs(tabs: &crate::tabs::TerminalTabs) {
         window_maximized: existing.window_maximized,
         touchscreen_drag_scrolls: existing.touchscreen_drag_scrolls,
         confirm_link_open: Some(tabs.confirm_link_open),
+        appearance: Some(tabs.appearance_mode),
     };
     write_settings(&settings);
 }

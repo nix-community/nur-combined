@@ -214,12 +214,23 @@ pub fn render_tab_bar(
                 this.open_host_prompt(window, cx);
             },
         )))
-        .child(action_button("search_btn", "\u{f002}").on_click(cx.listener(
-            |this, _, window, cx| {
+        // Search stays available on Ctrl/Cmd+F; the tab-bar button is hidden by
+        // default so the appearance toggle (light/dark/auto) takes its place.
+        .child(
+            action_button(
+                "appearance_btn",
+                match this.appearance_mode {
+                    crate::settings::AppearanceMode::Light => "\u{f185}", // sun
+                    crate::settings::AppearanceMode::Dark => "\u{f186}",  // moon
+                    crate::settings::AppearanceMode::Auto => "\u{f042}",  // half circle
+                },
+            )
+            .on_click(cx.listener(|this, _, window, cx| {
                 cx.stop_propagation();
-                this.find(window, cx);
-            },
-        )))
+                let next = this.appearance_mode.next();
+                this.set_appearance_mode(next, window, cx);
+            })),
+        )
         .child(action_button("settings_btn", "\u{f013}").on_click(cx.listener(
             |this, _, _, cx| {
                 cx.stop_propagation();
