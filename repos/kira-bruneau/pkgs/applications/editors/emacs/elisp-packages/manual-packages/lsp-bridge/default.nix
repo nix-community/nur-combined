@@ -33,13 +33,13 @@ let
 in
 melpaBuild {
   pname = "lsp-bridge";
-  version = "0-unstable-2026-11-06";
+  version = "0-unstable-2026-12-15";
 
   src = fetchFromGitHub {
     owner = "manateelazycat";
     repo = "lsp-bridge";
-    rev = "fa2addb4dd9fe81770ca6afa097830ab250093d7";
-    hash = "sha256-u3/uD36E2e1w5hAtw0fuI+AA+ZgKJTUJVBgNaKQmsM0=";
+    rev = "f8508a65075ccd7e00f4cbdcecf3756b37f2dcf4";
+    hash = "sha256-VWhKNEHIHvKefzQ069L6SxqGCZ3nO3hEIf/hjb0GXTc=";
   };
 
   patches = [
