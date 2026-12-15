@@ -10,13 +10,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "protoc-gen-connect-openapi";
-  version = "0.30.0";
+  version = "0.31.0";
 
   src = fetchFromGitHub {
     owner = "sudorandom";
     repo = "protoc-gen-connect-openapi";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-mBWG8KWaiV6ZleRktUTVuvS/+cOv6txsY+6oGDe1dHY=";
+    hash = "sha256-FRqg/izqKZ4NhkdRGyJH8U9mmHCiL1jo/Fud8NeapEM=";
   };
 
   # vacuum is upstream's linter, and its html-report embeds built files that
@@ -25,7 +25,7 @@ buildGoModule (finalAttrs: {
     go mod edit -droptool github.com/daveshanley/vacuum
   '';
 
-  vendorHash = "sha256-2PmJjvdCAJm3WrzI/VpjuykU93YW0sorxoK1uWxnVrs=";
+  vendorHash = "sha256-p45fOZcQnoKODai+HM/vpAlpnXK7EEXPJZKmCXWEOfk=";
 
   preCheck = ''
     cp ${finalAttrs.passthru.testdata} internal/converter/testdata/fileset.binpb
@@ -55,7 +55,7 @@ buildGoModule (finalAttrs: {
     dontFixup = true;
 
     outputHashMode = "flat";
-    outputHash = "sha256-FA3fCFoUrZ+1Omw6ZdyHeszYdE3Vkrf+38YOhZgb9RE=";
+    outputHash = "sha256-XOJVDVYR7UXB+dXRLzmOPVE8vGZLLMDHL2fWCbsotvQ=";
   };
 
   passthru.updateScript = nix-update-script {
