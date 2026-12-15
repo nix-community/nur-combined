@@ -46,7 +46,7 @@
         extraDomainNames = [ "*.${domain}" ];
         dnsProvider = "cloudflare";
         dnsResolver = "1.1.1.1:53";
-        dnsPropagationCheck = true;
+        dnsAuthoritativePropagationCheck = true;
         group = config.services.caddy.group;
         environmentFile = config.homelab.cloudflare.dnsCredentialsFile;
       });

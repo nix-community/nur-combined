@@ -196,6 +196,12 @@
       (mkNixos "nest" inputs.nixpkgs system.x86_64-linux [ ] [ ])
       (mkNixos "iso" inputs.nixpkgs system.x86_64-linux [ ] [ ])
       {
+        homeConfigurations."avy@pixel-Debian" = inputs.home-manager.lib.homeManagerConfiguration {
+          pkgs = inputs.nixpkgs.legacyPackages.${system.aarch64-linux};
+          modules = [ ./machines/home/pixel-debian ];
+        };
+      }
+      {
         overlays.default =
           final: prev:
           (import ./overlay.nix final prev)
