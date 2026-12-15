@@ -1005,7 +1005,7 @@ fn panel() -> Div {
         .border_1()
         .border_color(rgb(BORDER))
         .rounded_lg()
-        .p_4()
+        .p_3()
 }
 
 impl Render for CharttyView {
@@ -1125,9 +1125,9 @@ impl Render for CharttyView {
                 div()
                     .id(("reading", i))
                     .flex_1()
-                    .min_w(px(145.))
+                    .min_w(px(130.))
                     .rounded_lg()
-                    .p_4()
+                    .p_3()
                     .border_1()
                     .border_color(rgb(if active { ACCENT } else { BORDER }))
                     .bg(rgb(if active { SELECTED } else { SURFACE }))
@@ -1136,7 +1136,7 @@ impl Render for CharttyView {
                     .child(div().text_color(rgb(MUTED)).child(header.clone()))
                     .child(
                         div()
-                            .text_size(px(28.))
+                            .text_size(px(24.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(label),
                     )
@@ -1148,7 +1148,13 @@ impl Render for CharttyView {
         }
         connection = connection.child(readings);
 
-        let mut history = panel().flex().flex_col().gap_3().child(
+        let mut history = panel()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .flex_1()
+            .min_h(px(0.))
+            .child(
             div()
                 .flex()
                 .justify_between()
@@ -1179,7 +1185,7 @@ impl Render for CharttyView {
             history = history.child(div().text_color(rgb(MUTED)).child(status.clone()));
         }
         if let Some(header) = &self.active_header {
-            let mut ranges = div().flex().flex_wrap().gap_1();
+            let mut ranges = div().flex().flex_wrap().gap_1().flex_none();
             for range in RANGES {
                 let button = Button::new(range).label(range);
                 let button = if self.active_range == range {
@@ -1214,7 +1220,7 @@ impl Render for CharttyView {
         }
 
         let input = self.input_state.as_ref().unwrap();
-        let mut console = panel().flex().flex_col().gap_3()
+        let mut console = panel().flex().flex_col().gap_2().flex_none()
             .child(div().text_size(px(18.)).font_weight(FontWeight::SEMIBOLD)
                 .child(if connected { "Serial console" } else { "Keyboard input" }))
             .when(!connected, |console| console.child(div().text_color(rgb(MUTED))
@@ -1289,11 +1295,11 @@ impl Render for CharttyView {
                 self.log_snapshot = log_text;
             }
             let log_state = self.log_state.as_ref().unwrap();
-            let height = (shown.len().max(1) as f32 * 16. + 16.).clamp(40., 200.);
+            let height = (shown.len().max(1) as f32 * 16. + 16.).clamp(40., 140.);
             let log = div()
                 .bg(rgb(PAGE))
                 .rounded_md()
-                .p_3()
+                .p_2()
                 .text_size(px(12.))
                 .child(
                     Textarea::new(log_state)
@@ -1309,16 +1315,20 @@ impl Render for CharttyView {
         div()
             .id("dashboard")
             .size_full()
-            .overflow_y_scrollbar()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
             .bg(rgb(PAGE))
             .text_color(rgb(INK))
             .text_size(px(14.))
             .child(
                 div()
-                    .p_4()
+                    .p_3()
                     .flex()
                     .flex_col()
-                    .gap_3()
+                    .gap_2()
+                    .flex_1()
+                    .min_h(px(0.))
                     .child(connection)
                     .child(history)
                     .child(console),
@@ -1329,9 +1339,10 @@ impl Render for CharttyView {
 fn empty_chart(message: &'static str) -> Div {
     div()
         .flex()
+        .flex_1()
+        .min_h(px(100.))
         .items_center()
         .justify_center()
-        .min_h(px(160.))
         .bg(rgb(PAGE))
         .rounded_md()
         .p_4()
@@ -1465,7 +1476,8 @@ fn reading_chart(
         },
     )
     .w_full()
-    .h(px(224.))
+    .flex_1()
+    .min_h(px(120.))
 }
 
 fn chart_label(label: String, origin: Point<Pixels>, window: &mut Window, cx: &mut App) {
