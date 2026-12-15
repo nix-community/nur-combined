@@ -22,4 +22,8 @@ in
   inherit (import ./pkgs/litecoin { inherit pkgs; }) litecoin litecoin-cli;
   obsidian-plugins = pkgs.lib.recurseIntoAttrs obsidianPkgs.plugins;
   inherit (import ./pkgs/datamodeler { inherit pkgs; }) datamodeler;
+  inherit (import ./pkgs/debmirror { inherit pkgs; }) debmirror;
+  home-assistant-components = pkgs.lib.recurseIntoAttrs (
+    import ./pkgs/home-assistant-components { inherit pkgs; }
+  );
 }
