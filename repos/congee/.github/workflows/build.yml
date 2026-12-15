@@ -93,7 +93,7 @@ jobs:
       run: |
         echo "filter=$(nix-instantiate --eval --strict --json ci.nix -A unfreePushFilter | jq -r .)" >> "$GITHUB_OUTPUT"
     - name: Setup cachix
-      uses: cachix/cachix-action@v17
+      uses: cachix/cachix-action@v18
       # Don't replace <YOUR_CACHIX_NAME> here!
       if: ${{ matrix.cachixName != '<YOUR_CACHIX_NAME>' }}
       with:

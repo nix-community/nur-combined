@@ -65,7 +65,7 @@ jobs:
           nixpkgs=$(nix eval --impure --raw \
             --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath')
           echo "NIX_PATH=nixpkgs=$nixpkgs" >> "$GITHUB_ENV"
-      - uses: cachix/cachix-action@v17
+      - uses: cachix/cachix-action@v18
         if: ${{ !inputs.package || inputs.package == matrix.package }}
         with:
           name: congee
