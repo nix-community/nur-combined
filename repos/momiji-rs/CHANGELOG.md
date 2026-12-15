@@ -11,6 +11,13 @@ Conformance is tracked separately as a ratchet against the official
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-15
+
+This patch reduces memory use during parsing and evaluation. On macOS arm64,
+compiling a loop that emits 16,000 `@layer` statements took 15.6% less time
+and used 24.7% less peak RSS with the CLI allocator than in 0.23.0.
+[Measurements and reproduction](https://github.com/momiji-rs/sasso/blob/v0.23.1/bench/perf_audit_2026-12-15.md)
+
 ### Fixed
 
 - The scanner clamps line and column numbers at `u32::MAX` so extremely long
@@ -4565,7 +4572,8 @@ real-world SCSS byte-identically to dart-sass.
 - Distribution: CLI binary (prebuilt via cargo-dist), library crate, and a
   zero-dependency WebAssembly build published to npm as `@momiji-rs/sasso`.
 
-[Unreleased]: https://github.com/momiji-rs/sasso/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/momiji-rs/sasso/compare/v0.23.1...HEAD
+[0.23.1]: https://github.com/momiji-rs/sasso/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/momiji-rs/sasso/compare/v0.22.3...v0.23.0
 [0.22.3]: https://github.com/momiji-rs/sasso/compare/v0.22.2...v0.22.3
 [0.22.2]: https://github.com/momiji-rs/sasso/compare/v0.22.1...v0.22.2
