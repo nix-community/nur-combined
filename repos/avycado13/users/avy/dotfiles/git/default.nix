@@ -66,6 +66,7 @@
         color.ui = "auto";
         feature.manyfiles = true;
         core.fsmonitor = true;
+        credential."https://ampcode.com/".helper = "!amp git-credential-helper";
         init.defaultBranch = "main";
         push.autoSetupRemote = true;
         pull.rebase = false;
