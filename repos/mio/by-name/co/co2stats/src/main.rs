@@ -161,7 +161,7 @@ fn now_secs() -> f64 {
 
 // ---------- constants ----------
 
-const RANGES: [&str; 7] = ["1m", "10m", "30m", "1h", "8h", "1d", "3d"];
+const RANGES: [&str; 6] = ["10m", "30m", "1h", "8h", "1d", "3d"];
 fn range_seconds(r: &str) -> i64 {
     match r {
         "1m" => 60,
@@ -343,7 +343,7 @@ struct CharttyView {
     log_dump_times: Option<LogDumpTimes>,
     recovery_pending: bool,
     last_heartbeat: f64,
-    last_auto_refresh: f64,
+    last_refresh_check: f64,
     log_request_deadline: Option<f64>,
     // debug
     debug_lines: Vec<String>,
@@ -400,7 +400,7 @@ impl CharttyView {
             log_dump_times: None,
             recovery_pending: false,
             last_heartbeat: now_secs(),
-            last_auto_refresh: 0.0,
+            last_refresh_check: 0.0,
             log_request_deadline: None,
             debug_lines: vec![],
             debug_visible: false,
@@ -549,7 +549,7 @@ impl CharttyView {
 
     fn request_refresh(&mut self) {
         if self.connected {
-            self.last_auto_refresh = now_secs();
+            self.last_refresh_check = now_secs();
             self.send_serial("ATI");
         }
     }
@@ -568,12 +568,13 @@ impl CharttyView {
         if self.active_header.is_none() {
             return;
         }
-        if now - self.last_auto_refresh < 5.0 {
+        // Check the store at most once every 5 seconds, also when data exists.
+        if now - self.last_refresh_check < 5.0 {
             return;
         }
+        self.last_refresh_check = now;
         if !self.range_has_readings(now) {
             self.log("No readings in range; asking card with ATI");
-            self.last_auto_refresh = now;
             self.send_serial("ATI");
         }
     }
@@ -702,6 +703,7 @@ impl CharttyView {
                 } else if values.len() == self.headers.len()
                     && values.iter().any(|value| !value.is_empty())
                 {
+                    let values = self.clean_values(&values);
                     for (i, v) in values.iter().enumerate() {
                         if i < self.raw_values.len() {
                             self.raw_values[i] = v.clone();
@@ -719,6 +721,20 @@ impl CharttyView {
         }
     }
 
+    // Remove the card's configured prefix and suffix from each field so the
+    // saved value is just the number (for example "<636" becomes "636").
+    fn clean_values(&self, values: &[String]) -> Vec<String> {
+        values
+            .iter()
+            .enumerate()
+            .map(|(i, value)| {
+                let prefix = self.prefixes.get(i).map(String::as_str).unwrap_or("");
+                let suffix = self.suffixes.get(i).map(String::as_str).unwrap_or("");
+                strip_affixes(value, prefix, suffix).to_string()
+            })
+            .collect()
+    }
+
     fn store_log_dump_line(&mut self, values: &[String]) {
         let Some(times) = self.log_dump_times.as_mut() else {
             return;
@@ -726,7 +742,8 @@ impl CharttyView {
         let timestamp = times.take();
         self.log_request_deadline = Some(now_secs() + 20.0);
         if self.serial_schema_ready && values.len() == self.headers.len() {
-            self.record_reading(timestamp, values);
+            let values = self.clean_values(values);
+            self.record_reading(timestamp, &values);
         }
     }
 
@@ -951,6 +968,17 @@ const DEVICE_IDENTITY: &str = "CO2 CARD PROTOTYPE 1.0";
 
 fn is_card_identity(raw: &str) -> bool {
     raw.trim().to_uppercase().contains(DEVICE_IDENTITY)
+}
+
+fn strip_affixes<'a>(value: &'a str, prefix: &str, suffix: &str) -> &'a str {
+    let mut value = value.trim();
+    if !prefix.is_empty() && value.starts_with(prefix) {
+        value = &value[prefix.len()..];
+    }
+    if !suffix.is_empty() && value.ends_with(suffix) {
+        value = &value[..value.len() - suffix.len()];
+    }
+    value.trim()
 }
 
 fn timestamp_now() -> String {
@@ -1580,7 +1608,7 @@ mod tests {
             log_dump_times: None,
             recovery_pending: false,
             last_heartbeat: 0.0,
-            last_auto_refresh: 0.0,
+            last_refresh_check: 0.0,
             log_request_deadline: None,
             debug_lines: vec![],
             debug_visible: false,
@@ -1680,8 +1708,8 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         let mut view = view_with_schema(&store);
         view.serial_tx = Some(tx);
-        view.select_range("1m");
-        assert_eq!(view.active_range, "1m");
+        view.select_range("10m");
+        assert_eq!(view.active_range, "10m");
         assert_eq!(rx.try_recv().unwrap(), "ATI");
     }
 
@@ -1694,15 +1722,15 @@ mod tests {
         store
             .add_reading_at(now_secs() - 10.0, &["CO2".to_string()], &["500".to_string()])
             .unwrap();
-        view.select_range("1m");
-        assert_eq!(view.active_range, "1m");
+        view.select_range("10m");
+        assert_eq!(view.active_range, "10m");
         assert!(rx.try_recv().is_err());
         // A range with no data in it asks the card.
         let empty_store = Arc::new(ReadingStore::in_memory());
         let (empty_tx, empty_rx) = mpsc::channel();
         let mut empty_view = view_with_schema(&empty_store);
         empty_view.serial_tx = Some(empty_tx);
-        empty_view.select_range("1m");
+        empty_view.select_range("10m");
         assert_eq!(empty_rx.try_recv().unwrap(), "ATI");
     }
 
@@ -1712,7 +1740,7 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         let mut view = view_with_schema(&store);
         view.serial_tx = Some(tx);
-        view.active_range = "1m".to_string();
+        view.active_range = "10m".to_string();
         store
             .add_reading_at(100.0, &["CO2".to_string()], &["500".to_string()])
             .unwrap();
@@ -1772,6 +1800,26 @@ mod tests {
         store.add_reading_at(50., &headers, &values).unwrap();
         assert_eq!(store.read_points("CO2", 50., 50.)[0].value, 420.);
         assert_eq!(store.read_points("Temp", 50., 50.)[0].value, 21.5);
+    }
+
+    #[test]
+    fn card_readings_with_prefix_and_suffix_are_saved_as_numbers() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let mut view = test_view(store.clone());
+        view.identity_pending = true;
+        view.process_line("HEADER:");
+        view.process_line("CO2,HUMIDITY,TEMPERATURE");
+        view.process_line("PREFIX:");
+        view.process_line("<,,");
+        view.process_line("SUFFIX:");
+        view.process_line(",,>");
+        view.process_line_at("CO2 Card Prototype 1.0", 101.0);
+        view.process_line_at("<636,28.7,29.4>", 100.0);
+        let points = store.read_points("CO2", 0., 10_000.);
+        assert_eq!(points.len(), 1);
+        assert_eq!(points[0].value, 636.0);
+        assert_eq!(store.read_points("TEMPERATURE", 0., 10_000.)[0].value, 29.4);
+        assert_eq!(view.raw_values, ["636", "28.7", "29.4"]);
     }
 
     #[test]
