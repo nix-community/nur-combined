@@ -51,6 +51,7 @@ Nix 在 store 路径一致时直接下载构建产物。直接使用本仓库的
 | `crm` | 0.2.2 | [AUR crm](https://aur.archlinux.org/packages/crm)，上游 [wtklbm/crm](https://github.com/wtklbm/crm) | AUR 构建时 `cargo update -w`。这里用 `buildRustPackage` 和提交的 `Cargo.lock` | 可以，`pkgs.crm` |
 | `docker-easyconnect` | 7.6.7 | [hagb/docker-easyconnect](https://github.com/docker-easyconnect/docker-easyconnect) 的 GUI 镜像 | 不安装宿主机 Sangfor deb。`dockerTools.pullImage` 钉住 linux/amd64 的镜像 digest。上游 GUI 在 localhost 发布 `5901`、`1080`、`8888` | 可以，`pkgs.docker-easyconnect`。`updates.nix` 还不跟踪 OCI tag |
 | `animeko` | 6.4.0 | [open-ani/animeko](https://github.com/open-ani/animeko/releases/tag/v6.4.0) v6.4.0 官方 AppImage | 不采用 AUR `animeko-appimage` 的 PKGBUILD。`fetchurl` 固定哈希，`wrapType2` 提供 `animeko`，桌面项用 `makeDesktopItem`，图标取自 AppImage | 可以，`pkgs.animeko` |
+| `token-monitor` | 每周自动更新 | [官方 AppImage](https://github.com/Javis603/token-monitor/releases/latest) | 使用上游原版，仅适配 Nix 运行环境和桌面入口。 |
 | `botmux` | 3.59.15 | [deepcoldy/botmux](https://github.com/deepcoldy/botmux/releases/tag/v3.59.15) | `fetchurl` 安装官方 ELF，并把 `tmux` 放进 `PATH` | 可以，`pkgs.botmux` |
 | `claude-cage` | 0.1.8 | [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage/releases/tag/v0.1.8) 官方 `Cage-0.1.8-linux-amd64.deb` | AUR `claude-cage-bin` 仍是 0.1.7rc.1。这里 `fetchurl` 固定 0.1.8，解包官方 deb，并把 QEMU、OpenSSH、git 放进 `PATH` | 可以，`pkgs.claude-cage`。每周 `github-asset` 更新也在本仓库 |
 | `cc-switch` | 4.0.40 | [farion1231/cc-switch 源码](https://github.com/farion1231/cc-switch/tree/v4.0.40) | Linux 托盘快捷面板支持应用内开关和打包默认值 `enableLinuxQuickPanelByDefault` | `pkgs.cc-switch` |

@@ -14,6 +14,7 @@
   qoder = pkgs.callPackage ./qoder { };
   qoder-cn = pkgs.callPackage ./qoder-cn { };
   tela-icon-theme = pkgs.callPackage ./tela-icon-theme { };
+  token-monitor = pkgs.callPackage ./token-monitor { };
   trae-cn = pkgs.callPackage ./trae-cn { };
   typora = pkgs.callPackage ./typora { };
   whitesur-kde = pkgs.callPackage ./whitesur-kde { };

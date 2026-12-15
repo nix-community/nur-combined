@@ -1,5 +1,5 @@
 # The public chawyehsu/hdx repository publishes no Linux source and no Linux
-# binary. v0.1.2, the current release, is a Windows console program. This
+# binary. The official release is a Windows console program. This
 # package runs that binary through Wine as a fallback for the DevEco fetch
 # when the machine has no native hdx installed. The wrapper does not log in
 # and does not download DevEco.

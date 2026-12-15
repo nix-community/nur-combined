@@ -34,8 +34,12 @@ appimageTools.wrapAppImage {
     install -Dm644 ${contents}/ho-kit.desktop "$out/share/applications/hokit.desktop"
     substituteInPlace "$out/share/applications/hokit.desktop" \
       --replace-fail 'Exec=AppRun' 'Exec=hokit'
-    install -Dm644 ${contents}/usr/share/icons/hicolor/1024x1024/apps/ho-kit.png \
-      "$out/share/icons/hicolor/1024x1024/apps/ho-kit.png"
+    (
+      cd ${contents}/usr/share
+      for icon in icons/hicolor/*/apps/ho-kit.png; do
+        install -Dm644 "$icon" "$out/share/$icon"
+      done
+    )
   '';
 
   meta = {
