@@ -6,10 +6,11 @@ on:
       - main
       - master
   schedule:
-    # rebuild everyday at 2:51
-    # TIP: Choose a random time here so not all repositories are build at once:
-    # https://www.random.org/clock-times/?num=1&earliest=01%3A00&latest=08%3A00&interval=5&format=html&rnd=new
-    - cron:  '51 2 * * *'
+    # Every three hours, off the full hour. GitHub starts scheduled runs late
+    # under load, often by many hours, so how often the job runs decides how
+    # soon a new nixpkgs gets built and cached. A run with nothing new to build
+    # finishes in under a minute.
+    - cron:  '37 */3 * * *'
   workflow_dispatch:
 jobs:
   tests:
