@@ -83,6 +83,10 @@ rustPlatform.buildRustPackage {
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath linuxRuntimeLibs}
   '';
 
+  postInstall = lib.optionalString stdenv.hostPlatform.isLinux ''
+    install -Dm644 icon.svg "$out/share/icons/hicolor/scalable/apps/co2stats.svg"
+  '';
+
   desktopItems = lib.optionals stdenv.hostPlatform.isLinux [
     (makeDesktopItem {
       name = "co2stats";
@@ -90,6 +94,7 @@ rustPlatform.buildRustPackage {
       desktopName = "CO2Stats";
       genericName = "Serial terminal";
       comment = "Desktop serial and keyboard reader for the CO2Card prototype (gpui/Rust)";
+      icon = "co2stats";
       categories = [ "Utility" ];
     })
   ];
