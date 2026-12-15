@@ -6,9 +6,9 @@
     "version_path": ".archived_snapshots.closest.timestamp",
     "url_path": ".archived_snapshots.closest.url"
   },
-  "version": "20261103230933",
+  "version": "20261213123327",
   "asset": {
-    "url": "http://web.archive.org/web/20261103230933/https://anybox.ltd/folder-preview-pro/download/folder-preview-pro-latest.zip",
-    "hash": "sha256-jNZbfUMDI/Brzfz52eStlWpgtfA2cdNQ2j6eJfIy56c="
+    "url": "http://web.archive.org/web/20261213123327/https://anybox.ltd/folder-preview-pro/download/folder-preview-pro-latest.zip",
+    "hash": "sha256-ETtW74EF5+Dxe4y+D1E5jfpLGUHSVz6oo6VRHwIPGHk="
   }
 }

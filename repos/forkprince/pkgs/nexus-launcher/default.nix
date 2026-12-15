@@ -15,10 +15,10 @@ in
     src = fetchurl (lib.helper.getSingle ver);
 
     desktopName = "Nexus Launcher";
-    desktopId = "xodus-nexus";
-    exec = "${pname} --no-sandbox %U";
-    icon = "xodus-nexus";
-    startupWMClass = "Nexus Launcher";
+    desktopId = "org.xodusgaming.nexus";
+    exec = pname;
+    icon = "org.xodusgaming.nexus";
+    startupWMClass = "org.xodusgaming.nexus";
     categories = ["Game"];
 
     extraPkgs = [

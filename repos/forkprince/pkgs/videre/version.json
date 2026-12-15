@@ -6,9 +6,9 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.22.70-0ee8665",
+  "version": "1.22.70-6eee97d",
   "asset": {
     "file": "videre-linux-x64.tar.gz",
-    "hash": "sha256-T2GVwKnrTumQiCY1bO08Y86XZ9xqM6BTQDRzbTqW4rY="
+    "hash": "sha256-2MxaK0T5A46Jm/EDlDlHULEseexMBR/wHsZX62TVjA8="
   }
 }

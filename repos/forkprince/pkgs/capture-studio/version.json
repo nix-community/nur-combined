@@ -4,22 +4,22 @@
     "type": "redirect",
     "version_regex": "([0-9]+\\.[0-9]+\\.[0-9]+)"
   },
-  "version": "0.1.53",
+  "version": "0.1.54",
   "platforms": {
     "aarch64-darwin": {
       "redirect_url": "https://tenzen.studio/api/v1/desktop/download?platform=darwin&arch=arm64&kind=dmg",
-      "url": "https://downloads.tenzen.studio/desktop/stable/darwin/0.1.53/Capture-Studio-0.1.53-mac-arm64.dmg",
-      "hash": "sha256-F3a3ZXND56Y86fLoi4epvKrV5VCvVJoa3inwwZJesKE="
+      "url": "https://downloads.tenzen.studio/desktop/stable/darwin/0.1.54/Capture-Studio-0.1.54-mac-arm64.dmg",
+      "hash": "sha256-kIGBWsq+I12RpZWw1dKwB0zXwlAPI8sVqqHJnHObTzc="
     },
     "aarch64-linux": {
       "redirect_url": "https://tenzen.studio/api/v1/desktop/download?platform=linux&arch=arm64&kind=appimage",
-      "url": "https://downloads.tenzen.studio/desktop/stable/linux/0.1.53/Capture-Studio-0.1.53-linux-arm64.AppImage",
-      "hash": "sha256-X+Q3N2WflmykfpAepyOk27+YGo1sdmL2iB5sGFLTmsc="
+      "url": "https://downloads.tenzen.studio/desktop/stable/linux/0.1.54/Capture-Studio-0.1.54-linux-arm64.AppImage",
+      "hash": "sha256-vWHHQ6EB+MAEdL0tgCBxrkoyT6t8b0awfSU21DHbUEE="
     },
     "x86_64-linux": {
       "redirect_url": "https://tenzen.studio/api/v1/desktop/download?platform=linux&arch=x64&kind=appimage",
-      "url": "https://downloads.tenzen.studio/desktop/stable/linux/0.1.53/Capture-Studio-0.1.53-linux-x64.AppImage",
-      "hash": "sha256-RPjjB0g+EngZqGHvweSzNN3ydmPVKhWsV6bWPPw0nE4="
+      "url": "https://downloads.tenzen.studio/desktop/stable/linux/0.1.54/Capture-Studio-0.1.54-linux-x64.AppImage",
+      "hash": "sha256-Dp9yrQKFc34/TXpx7t/nf903plE736xr+2u7bTy4w20="
     }
   }
 }

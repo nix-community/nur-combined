@@ -4,12 +4,13 @@
     "type": "github-release",
     "repo": "domsvoboda/nexus-launcher",
     "skip_prerelease": true,
-    "tag_prefix": "v"
+    "tag_prefix": "native-v",
+    "tag_filter": "^native-v"
   },
-  "version": "0.5.1",
+  "version": "0.6.1",
   "asset": {
-    "file": "Nexus-Launcher-{version}-x86_64.AppImage",
-    "hash": "sha256-gsod5hcMZ6hSUT/DI8LMvNuBRiyrP8o/YUkEWUiMA8I=",
+    "file": "Nexus-x86_64.AppImage",
+    "hash": "sha256-i1pS5PVxrI1EOqM09c6y3kquv3qwj3s1Q63Yzx22nOQ=",
     "unpack": false
   }
 }

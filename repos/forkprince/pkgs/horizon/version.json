@@ -7,15 +7,15 @@
     "tag_prefix": "launcher@",
     "tag_filter": "^launcher@"
   },
-  "version": "0.2.109",
+  "version": "0.2.110",
   "platforms": {
     "x86_64-linux": {
       "file": "horizon-launcher-linux-x86_64.tar.gz",
-      "hash": "sha256-3vH+vY8aMPEI2BrjIbm2h9SXEVBInMm0q4//QxfYsUU="
+      "hash": "sha256-HVtCveX4vzYY4XnvcY9Qoe7qYRRFGdE8+M4OBjdQ0Ks="
     },
     "aarch64-darwin": {
       "file": "horizon-launcher-macos-arm64.zip",
-      "hash": "sha256-ZJvEJXJ8ovU8hdwGv8ZKIlaM3r/mSWD/9N/dJmRt/no="
+      "hash": "sha256-zLiDXxXmcTVxWOn3Zozyn6iX5zpvh7cflzQBTrLaY1M="
     }
   }
 }

@@ -5,13 +5,13 @@
   pnpm_11,
   ...
 }: let
-  version = "2026-12-05";
+  version = "2026-12-14";
 
   src = fetchFromGitHub {
     owner = "Equicord";
     repo = "Equicord";
     tag = version;
-    hash = "sha256-fxuS3yePPSBgyv/rgQ1k2DVN4egiCoaYPBrnH7/U4eQ=";
+    hash = "sha256-7atUv9xLVwEKstT3jKnNgaYGO9Ezd8WUBWnHk7KRIcQ=";
   };
 
   pnpmDeps = fetchPnpmDeps {
