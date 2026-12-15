@@ -13,13 +13,13 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "compositor";
-  version = "1.9.2";
+  version = "1.9.3";
 
   src = fetchFromGitHub {
     owner = "robbietilton";
     repo = "Compositor";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-bTAvjHEUStNjKHuj/E65GlK/Z3gy3zasYOu5HFKCVCQ=";
+    hash = "sha256-ssYxalTTyMmbxj9reDCQIFb2QdRl9wIQ8Lm1HxvZLJE=";
   };
 
   passthru = {

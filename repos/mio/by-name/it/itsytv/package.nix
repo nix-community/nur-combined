@@ -36,13 +36,13 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "itsytv";
-  version = "1.10.0";
+  version = "1.11.0";
 
   src = fetchFromGitHub {
     owner = "nickustinov";
     repo = "itsytv-macos";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-jvIpoy+wDBBlGzmQOKQr3KmKYZ+hpy0pNkDaQe6jNAM=";
+    hash = "sha256-FT4lNZPg9t5/H9IY7NNw+W0qphbxI8zkAEsldLO8UME=";
   };
 
   nativeBuildInputs = [
@@ -80,6 +80,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     mkdir -p build/swiftpm
     cp -a ${finalAttrs.passthru.spmDeps}/. build/swiftpm/
     chmod -R u+w build/swiftpm
+    substituteInPlace build/swiftpm/workspace-state.json \
+      --replace-fail "__SPM_DEPS_ROOT__" "$PWD/build/swiftpm"
 
     xcodebuild \
       -project itsytv.xcodeproj \
@@ -107,7 +109,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       'OTHER_SWIFT_FLAGS=$(inherited) -Xfrontend -disable-sandbox' \
       build
 
-    /usr/bin/codesign --force --timestamp=none --sign - --options runtime \
+    /usr/bin/codesign --force --deep --timestamp=none --sign - --options runtime \
       --entitlements "$PWD/itsytv/itsytv-direct.entitlements" \
       "$PWD/build/Build/Products/Release/Itsytv.app"
 
@@ -147,7 +149,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       inherit (finalAttrs) version src;
 
       outputHashMode = "recursive";
-      outputHash = "sha256-SHyaSg21h3huFQdm5REHwbkyI55+nCj1eVWCFOA66fY=";
+      outputHash = "sha256-KM27510C9f2tKv71vb4O0Gs7xVsBiObWDzgpV1oHU58=";
 
       nativeBuildInputs = [
         writableTmpDirAsHomeHook
@@ -194,6 +196,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           test -n "$state"
           cp "$state" "$out/workspace-state.json"
         fi
+
+        # Xcode records absolute paths under the store output. A fixed-output
+        # derivation must not reference itself, so replace the root with a
+        # placeholder that the app build expands after copying the cache.
+        substituteInPlace "$out/workspace-state.json" \
+          --replace-fail "$out" "__SPM_DEPS_ROOT__"
       '';
     };
 

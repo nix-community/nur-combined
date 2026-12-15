@@ -28,8 +28,8 @@
 }:
 
 let
-  version = "13.1.0-unstable-2026-12-03";
-  rev = "098396daad7ba81619a4bd64d920c0791a2c7dc3";
+  version = "13.1.0-unstable-2026-12-10";
+  rev = "46a3378ec05122a2adddd6ba32e0419f6c770a26";
   novaRev = "3401c7eb7bc228abc7bf28b555b790f35a01ec7a";
 
   arch = stdenvNoCC.hostPlatform.darwinArch;
@@ -59,7 +59,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     owner = "TelegramMessenger";
     repo = "telegram-macos";
     inherit rev;
-    hash = "sha256-Y86iN4qPsEoF8iaW9F1iO7nC45sG6JZLHr2mJ5LGjp8=";
+    hash = "sha256-HTOV6uq4m5fKEDf3uXam9BlGXaw45UJwdVH7o5+ebvM=";
     # The widget submodules are referenced from the SwiftPM manifests, so they
     # have to be resolved before fetchgit removes all Git metadata.
     postCheckout = ''

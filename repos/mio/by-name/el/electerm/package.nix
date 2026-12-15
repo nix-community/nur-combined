@@ -21,18 +21,18 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "electerm";
-  version = "6.3.6";
+  version = "6.5.8";
 
   src = fetchFromGitHub {
     owner = "electerm";
     repo = "electerm";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-kzxtV6eV86EaK4vBlPYEnT0qmUMyI8SYoOQoPzstenM=";
+    hash = "sha256-SA4F3Yf0RVTTjXvrw60sbzCrQl4m2t+1jPcO5A1a1mk=";
   };
 
   npmDepsFetcherVersion = 2;
 
-  npmDepsHash = "sha256-+S9oNODCexX1xqwI1OxexndUzdrt8hvQtavA5XK7zaE=";
+  npmDepsHash = "sha256-hRgB/RYPHF7N4t4CtgFZtSB9QUJpwBnyYKl6SQ91yks=";
 
   inherit nodejs;
 

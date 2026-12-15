@@ -1,9 +1,15 @@
 --- a/Scripts/bundle-app.sh
 +++ b/Scripts/bundle-app.sh
-@@ -213,0 +214,6 @@
+@@ -108,6 +108,12 @@
+ /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+     -f "$APP" 2>/dev/null || true
+ 
 +# Build and embed the Quick Look extensions using the upstream SwiftPM path.
 +mkdir -p "$TMPDIR/quicklook-home"
 +APP="$APP" CONFIGURATION="$CONFIGURATION" SCRATCH="$SCRATCH" \
 +    HOME="$TMPDIR/quicklook-home" CFFIXED_USER_HOME="$TMPDIR/quicklook-home" \
 +    "$ROOT/Scripts/bundle-quicklook.sh"
 +
+ echo
+ echo "==> Verifying bundle layout"
+ if [ "$PRODUCTION" = "1" ]; then

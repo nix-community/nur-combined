@@ -10,16 +10,16 @@
 
 rustPlatform.buildRustPackage {
   pname = "cocoa-way";
-  version = "2.1.3";
+  version = "2.1.4";
 
   src = fetchFromGitHub {
     owner = "J-x-Z";
     repo = "cocoa-way";
-    rev = "2ec48fad281c4e8185b0c268b3e751cce09e21f0";
-    hash = "sha256-Xa1cxtFWHv9WetD6QjOMKedNYgLxqgEnbmzUUDzYqZ8=";
+    rev = "v2.1.4";
+    hash = "sha256-fsv4NVTPmfUkYyefUkVlwCychZq013JlutGqrkmhhSU=";
   };
 
-  cargoHash = "sha256-zhRbswxhchLEe5bfacobnjS1QMW9PuZkjYsi1/OxI5U=";
+  cargoHash = "sha256-Lk0pnIKSOK5dhTg82/csWLy4BBy/JawaGzer/VQ3hQY=";
 
   nativeBuildInputs = [
     makeWrapper

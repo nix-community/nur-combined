@@ -9,6 +9,9 @@
   freetype,
   fontconfig,
   dejavu_fonts,
+  noto-fonts,
+  noto-fonts-cjk-sans,
+  liberation_ttf,
   llvmPackages,
   python3,
   bash,
@@ -75,7 +78,14 @@ let
     <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
     <fontconfig>
       <include>${fontconfig.out}/etc/fonts/fonts.conf</include>
+      <include ignore_missing="yes">${fontconfig.out}/etc/fonts/conf.d</include>
       <dir>${dejavu_fonts}/share/fonts/truetype</dir>
+      <dir>${noto-fonts}/share/fonts/noto</dir>
+      <dir>${noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk</dir>
+      <dir>${liberation_ttf}/share/fonts/truetype</dir>
+      <dir>/System/Library/Fonts</dir>
+      <dir>/System/Library/Fonts/Supplemental</dir>
+      <dir>/Library/Fonts</dir>
     </fontconfig>
   '';
 in
@@ -83,13 +93,13 @@ clangStdenv.mkDerivation (
   finalAttrs:
   {
     pname = "source-recomp";
-    version = "0.4.0";
+    version = "0.5.1";
 
     src = fetchFromGitHub {
       owner = "kanapitsas";
       repo = "source-recomp";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-p7Y9UWECMQ2nZC2z1C01p1ycPCD+vWtHO/vGoj4AmOA=";
+      hash = "sha256-bqHjKCW3SirzlC99GY2oZt05TKxAn4o+IxJSvyISDtg=";
     };
 
     patches = [ ./pe-fixture-clang.patch ];
@@ -105,6 +115,9 @@ clangStdenv.mkDerivation (
       freetype
       fontconfig
       dejavu_fonts
+      noto-fonts
+      noto-fonts-cjk-sans
+      liberation_ttf
     ];
 
     dontConfigure = true;

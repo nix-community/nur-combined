@@ -7,12 +7,12 @@
 }:
 
 let
-  version = "1.9.16";
+  version = "1.10.4";
   src = fetchFromGitHub {
     owner = "fxgl";
     repo = "steamac";
     rev = "v${version}";
-    hash = "sha256-+jtyX77jImfoiwnMTzvEG1EOlr3mERmF9bwrQoI3BJ4=";
+    hash = "sha256-8ugA4CKS0IFGe+Jwj/34MKXiwriHuXVDaCShgDE0ae4=";
   };
 
   libepoxy = callPackage ./libepoxy.nix { };
@@ -85,7 +85,7 @@ let
   # The signed release supplies the Linux guest images (see guest-images.nix).
   releaseDmg = fetchurl {
     url = "https://github.com/fxgl/steamac/releases/download/v${version}/FX-Steam-Launcher-${version}.dmg";
-    hash = "sha256-gbWbD2TlAY6zgIxKXKkfS6InSj7audFoGhRqLJsT5Wo=";
+    hash = "sha256-WRbFoBjLDOKdixX5+c9LrZ/WpFK4beuYnNygjpDowrM=";
   };
 
   guestImages = callPackage ./guest-images.nix { inherit version releaseDmg; };
