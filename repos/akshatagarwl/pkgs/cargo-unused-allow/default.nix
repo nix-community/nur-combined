@@ -17,7 +17,7 @@ rustPlatform.buildRustPackage rec {
     description = "Detect unused #[allow(...)] attributes in Rust projects";
     homepage = "https://github.com/lapla-cogito/cargo-unused-allow";
     license = lib.licenses.mit;
-    maintainers = [lib.maintainers.humancalico];
+    maintainers = [lib.maintainers.akshatagarwl];
     mainProgram = "cargo-unused-allow";
   };
 }

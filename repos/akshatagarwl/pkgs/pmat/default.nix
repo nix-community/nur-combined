@@ -28,7 +28,7 @@ rustPlatform.buildRustPackage rec {
     description = "Code quality and AI context toolkit (CLI, MCP, HTTP)";
     homepage = "https://github.com/paiml/paiml-mcp-agent-toolkit";
     license = with lib.licenses; [mit asl20];
-    maintainers = [lib.maintainers.humancalico];
+    maintainers = [lib.maintainers.akshatagarwl];
     mainProgram = "pmat";
   };
 }

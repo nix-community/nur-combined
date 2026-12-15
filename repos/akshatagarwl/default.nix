@@ -1,15 +1,34 @@
 # akshatagarwl's NUR packages. Takes pkgs; never imports <nixpkgs> itself.
-{pkgs ? import <nixpkgs> {}}: {
+{pkgs ? import <nixpkgs> {}}: let
+  # Packages name their maintainer as lib.maintainers.akshatagarwl, as they
+  # would in nixpkgs. Supply the entry until every nixpkgs NUR evaluates
+  # against has it (NixOS/nixpkgs#602956 renames humancalico to it).
+  lib = pkgs.lib.extend (_: prev: {
+    maintainers =
+      {
+        akshatagarwl = {
+          email = "hey@akshat.dev";
+          github = "akshatagarwl";
+          githubId = 51334444;
+          name = "Akshat Agarwal";
+        };
+      }
+      // prev.maintainers;
+  });
+  callPackage = path: pkgs.callPackage path {inherit lib;};
+in {
   lib = import ./lib {inherit pkgs;};
   nixosModules = import ./nixos-modules;
   overlays = import ./overlays;
 
-  benchstat = pkgs.callPackage ./pkgs/benchstat {};
-  cargo-dylint = pkgs.callPackage ./pkgs/cargo-dylint {};
-  cargo-hawk = pkgs.callPackage ./pkgs/cargo-hawk {};
-  cargo-unused-allow = pkgs.callPackage ./pkgs/cargo-unused-allow {};
-  cargo-workspace-unused-pub = pkgs.callPackage ./pkgs/cargo-workspace-unused-pub {};
-  pmat = pkgs.callPackage ./pkgs/pmat {};
-  telemetrygen = pkgs.callPackage ./pkgs/telemetrygen {};
-  warnalyzer = pkgs.callPackage ./pkgs/warnalyzer {};
+  agent-vault = callPackage ./pkgs/agent-vault;
+  benchstat = callPackage ./pkgs/benchstat;
+  cargo-dylint = callPackage ./pkgs/cargo-dylint;
+  cargo-hawk = callPackage ./pkgs/cargo-hawk;
+  cargo-unused-allow = callPackage ./pkgs/cargo-unused-allow;
+  cargo-workspace-unused-pub = callPackage ./pkgs/cargo-workspace-unused-pub;
+  pmat = callPackage ./pkgs/pmat;
+  rexboard = callPackage ./pkgs/rexboard;
+  telemetrygen = callPackage ./pkgs/telemetrygen;
+  warnalyzer = callPackage ./pkgs/warnalyzer;
 }

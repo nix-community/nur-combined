@@ -17,7 +17,7 @@ rustPlatform.buildRustPackage rec {
     description = "Show unused code across a multi-crate Rust project";
     homepage = "https://github.com/est31/warnalyzer";
     license = with lib.licenses; [mit asl20];
-    maintainers = [lib.maintainers.humancalico];
+    maintainers = [lib.maintainers.akshatagarwl];
     mainProgram = "warnalyzer";
   };
 }

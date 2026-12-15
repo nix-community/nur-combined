@@ -19,7 +19,7 @@ buildGoModule {
     description = "Compute statistical summaries and A/B comparisons of Go benchmarks";
     homepage = "https://pkg.go.dev/golang.org/x/perf/cmd/benchstat";
     license = lib.licenses.bsd3;
-    maintainers = [lib.maintainers.humancalico];
+    maintainers = [lib.maintainers.akshatagarwl];
     mainProgram = "benchstat";
   };
 }

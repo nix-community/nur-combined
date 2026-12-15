@@ -17,7 +17,7 @@ rustPlatform.buildRustPackage rec {
     description = "Detect unused pub items in a Rust workspace";
     homepage = "https://github.com/cpg314/cargo-workspace-unused-pub";
     license = with lib.licenses; [mit asl20];
-    maintainers = [lib.maintainers.humancalico];
+    maintainers = [lib.maintainers.akshatagarwl];
     mainProgram = "cargo-workspace-unused-pub";
   };
 }

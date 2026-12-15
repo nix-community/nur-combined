@@ -6,12 +6,14 @@ My [NUR](https://github.com/nix-community/NUR) repository: developer tools that 
 
 | Package | What it does |
 | --- | --- |
+| `agent-vault` | Credential proxy for AI agents: agents hold placeholders, the vault adds the secrets (built from source, telemetry off) |
 | `benchstat` | Statistical summaries and A/B comparisons of Go benchmarks |
 | `cargo-dylint` | Run Rust lints from dynamic libraries |
 | `cargo-hawk` | Workspace-aware public API lints (upstream release binaries) |
 | `cargo-unused-allow` | Find unused `#[allow(...)]` attributes |
 | `cargo-workspace-unused-pub` | Find unused `pub` items in a Rust workspace |
 | `pmat` | Code quality and AI context toolkit |
+| `rexboard` | Attention board for coding agents running in Rex panes |
 | `telemetrygen` | Generate OpenTelemetry traces, metrics and logs |
 | `warnalyzer` | Find unused code across a multi-crate Rust project |
 

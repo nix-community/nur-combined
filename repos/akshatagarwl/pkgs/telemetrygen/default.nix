@@ -23,7 +23,7 @@ in
       description = "Generate OpenTelemetry traces, metrics and logs for testing pipelines";
       homepage = "https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/cmd/telemetrygen";
       license = lib.licenses.asl20;
-      maintainers = [lib.maintainers.humancalico];
+      maintainers = [lib.maintainers.akshatagarwl];
       mainProgram = "telemetrygen";
     };
   }

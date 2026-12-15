@@ -25,7 +25,7 @@ rustPlatform.buildRustPackage rec {
     description = "Run Rust lints from dynamic libraries";
     homepage = "https://github.com/trailofbits/dylint";
     license = with lib.licenses; [mit asl20];
-    maintainers = [lib.maintainers.humancalico];
+    maintainers = [lib.maintainers.akshatagarwl];
     mainProgram = "cargo-dylint";
   };
 }

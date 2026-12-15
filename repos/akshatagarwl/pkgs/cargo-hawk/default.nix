@@ -42,7 +42,7 @@ in
       homepage = "https://github.com/astral-sh/hawk";
       license = with lib.licenses; [mit asl20];
       sourceProvenance = [lib.sourceTypes.binaryNativeCode];
-      maintainers = [lib.maintainers.humancalico];
+      maintainers = [lib.maintainers.akshatagarwl];
       mainProgram = "cargo-hawk";
       platforms = builtins.attrNames targets;
     };
