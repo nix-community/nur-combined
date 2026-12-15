@@ -1,0 +1,102 @@
+{
+  "dicts": [
+    {
+      "tag": "base-v1.0.1",
+      "id": "base",
+      "sha256": "7d687567dfe75130eb57108dd5e7585e9af87195098bb1709ed4d2542eeac3e9"
+    },
+    {
+      "tag": "domain-idioms-v1.0.0",
+      "id": "domain-idioms",
+      "sha256": "48d11037e135fd9657e51ad09cbfb3d141660bdb512375fb9485ba62e8a46798"
+    },
+    {
+      "tag": "english-v1.0.1",
+      "id": "english",
+      "sha256": "0f2ca693ea8cea4a5b60e9abaf0b0cd7f2ac836eb63a96643731e4323a9cd998"
+    },
+    {
+      "tag": "english-ipa-v1.0.0",
+      "id": "english-ipa",
+      "sha256": "bc92605944f113b85ecf5371f200441fb8e341e89c373bd7a75ecc2cafddae75"
+    },
+    {
+      "tag": "general-v1.0.1",
+      "id": "general",
+      "sha256": "d42ec2a20193396aaa967b1f2e05e31dfbc5bac790465b6464b975f4e439672b"
+    },
+    {
+      "tag": "glossary-en-v1.0.0",
+      "id": "glossary-en",
+      "sha256": "17f0b54d167736593373555686fa06a157e3af87d7b55b73e339a587cc70d80f"
+    },
+    {
+      "tag": "glossary-zh-v1.0.0",
+      "id": "glossary-zh",
+      "sha256": "d609ecb78ab1694d0f693b17e1a3e9a2b2b358957d1e165208d3edbc376c3a45"
+    },
+    {
+      "tag": "stroke-v1.0.0",
+      "id": "stroke",
+      "sha256": "537df23f82be8fae3f1f6a98f7617ec64c95b1dfb7fda67b4f2c8c891ae32d55"
+    },
+    {
+      "tag": "vietnamese-v1.0.0",
+      "id": "vietnamese",
+      "sha256": "d039c9c624ea0a62c0a9b5a0695e1bfca781387e41d585ce1a0bb20c8cd9488b"
+    },
+    {
+      "tag": "vietnamese-chinese-v1.0.0",
+      "id": "vietnamese-chinese",
+      "sha256": "d61771f05b30d1cdffe3737f13ea19ef058a960c195dbe5e3d938eaf7536340a"
+    },
+    {
+      "tag": "wubi86-v1.0.0",
+      "id": "wubi86",
+      "sha256": "eecfe77c298403f89c5cc01b093bd1967d066b8e12d9d668580a7fd402d6f005"
+    }
+  ],
+  "models": [
+    {
+      "tag": "hanzhang-tongbian-2026-11-20",
+      "sha256": "2c31255d84568d34731b3e79995345c9067da60ea6aac6e09308d2b5e437d83a",
+      "platforms": [
+        "linux"
+      ],
+      "parts": [
+        {
+          "name": "hanzhang-tongbian-2026-11-20.tar.gz.part1",
+          "sha256": "2c31255d84568d34731b3e79995345c9067da60ea6aac6e09308d2b5e437d83a"
+        }
+      ]
+    },
+    {
+      "tag": "hanzhang-zhangju-full-v1.0.0",
+      "sha256": "0f20216e7923a763928ef1e41d9796ea66d88551207ea8002b838b0752d9f8de",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "parts": [
+        {
+          "name": "hanzhang-zhangju-full-v1.0.0.tar.gz.part1",
+          "sha256": "0f20216e7923a763928ef1e41d9796ea66d88551207ea8002b838b0752d9f8de"
+        }
+      ]
+    },
+    {
+      "tag": "hanzhang-zhangju-lite-v1.0.0",
+      "sha256": "3470afaebb9ea70c16517cae88ab6553ef3251d5d87c75cc5851c1052af31ff0",
+      "platforms": [
+        "android"
+      ],
+      "parts": [
+        {
+          "name": "hanzhang-zhangju-lite-v1.0.0.tar.gz.part1",
+          "sha256": "3470afaebb9ea70c16517cae88ab6553ef3251d5d87c75cc5851c1052af31ff0"
+        }
+      ]
+    }
+  ]
+}

@@ -28,29 +28,42 @@
 }:
 
 let
-  # Product data release pinned by tools/release/data.lock at the source tag.
-  dataTag = "data-v10";
-  dataHash = "sha256-Ys8rQ+tJyGBlVEogCLISGwZcDTDkfBLQiTLIrDD1OrY=";
+  # Bundled dictionaries and models, as tools/release/{dicts,models}.lock pin
+  # them at the source tag (update.sh copies them here).
+  data = lib.importJSON ./data.json;
+  platform = if isDarwin then "macos" else "linux";
+  dicts = map (dict: {
+    path = "dicts/${dict.tag}.qjz";
+    src = fetchurl {
+      url = "https://github.com/qingjian-team/qingjian-dicts/releases/download/${dict.tag}/${dict.id}.qjz";
+      inherit (dict) sha256;
+    };
+  }) data.dicts;
+  models = map (model: {
+    path = "models/${model.tag}.tar.gz";
+    parts = map (
+      part:
+      fetchurl {
+        url = "https://github.com/qingjian-team/qingjian-models/releases/download/${model.tag}/${part.name}";
+        inherit (part) sha256;
+      }
+    ) model.parts;
+  }) (lib.filter (model: model.platforms == [ ] || lib.elem platform model.platforms) data.models);
 
   inherit (stdenv.hostPlatform) isDarwin isLinux;
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "qingjian";
-  version = "0.3.3";
+  version = "0.4.1";
 
   src = fetchFromGitHub {
     owner = "qingjian-team";
     repo = "qingjian";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-rsWvg/aAD8oIKQEh+4IFP7lNQBRiLGofHPEKUhXJtLc=";
+    hash = "sha256-tPyPmteBDXQ7ZqelRhRaPg4UVW/GdZy7OQ9h5IJd/HI=";
   };
 
-  data = fetchurl {
-    url = "https://github.com/qingjian-team/qingjian/releases/download/${dataTag}/qingjian-data.tar.gz";
-    hash = dataHash;
-  };
-
-  cargoHash = "sha256-czZijlOPaP9Kahq90dRkuRnkcwvXQbIaNpxPFMq2i/8=";
+  cargoHash = "sha256-/8KtI+xCEk4AHj13D8uhxUVtcJUq94FDFgtkPJXA0SA=";
 
   nativeBuildInputs = [
     pkg-config
@@ -82,6 +95,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   dontUseCmakeConfigure = true;
 
   cargoBuildFlags = [
+    # Upstream pins rustc 1.100 but builds on 1.99; drop once nixpkgs has 1.100.
+    "--ignore-rust-version"
     "-p"
     "qingjian-settings"
   ]
@@ -116,20 +131,18 @@ rustPlatform.buildRustPackage (finalAttrs: {
         '"/usr/local/share/fonts/noto/NotoColorEmoji.ttf", "${noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf",'
   '';
 
-  # Not postUnpack: the cargo vendor derivation inherits it but not `data`.
-  # macOS bundles only data/generated; Linux also ships the sentence model.
-  preBuild =
-    if isDarwin then
-      ''
-        tar -xzf ${finalAttrs.data} data/generated
-      ''
-    else
-      ''
-        tar -xzf ${finalAttrs.data} --exclude='._*'
-        # files.py checks the extracted data against the archive pinned in data.lock
-        mkdir -p target/release-data
-        ln -s ${finalAttrs.data} target/release-data/qingjian-data.tar.gz
-      '';
+  # Not postUnpack: the cargo vendor derivation inherits it.
+  # Upstream's fetch scripts find their download cache full, so they only
+  # verify it and unpack into data/; files.py checks the same cache.
+  preBuild = ''
+    mkdir -p target/release-data/{dicts,models}
+    ${lib.concatMapStrings (dict: "ln -s ${dict.src} target/release-data/${dict.path}\n") dicts}
+    ${lib.concatMapStrings (
+      model: "cat ${toString model.parts} > target/release-data/${model.path}\n"
+    ) models}
+    python3 tools/release/dicts-fetch.py
+    python3 tools/release/models-fetch.py --platform ${platform}
+  '';
 
   postBuild = lib.optionalString isLinux ''
     cmake -S apps/linux/fcitx5 -B build-fcitx5 \
@@ -169,20 +182,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
         for a in "$app" "$settings" "$clipboard"; do printf 'APPL????' > "$a/Contents/PkgInfo"; done
 
         cp -R apps/macos/resources/*.lproj "$res/"
-        cp assets/sample/*.tsv assets/emoji/*.tsv assets/levels/levels-*.tsv "$res/"
-        for scheme in assets/schemes/*/; do
-          mkdir -p "$res/schemes/$(basename $scheme)"
-          cp $scheme/scheme.toml $scheme/table.tsv "$res/schemes/$(basename $scheme)/"
-        done
-        cp data/generated/dict.qj data/generated/lm.qj data/generated/glossary-*.qj "$res/"
-        mkdir -p "$res/dicts" "$res/codes"
-        cp data/generated/dicts/*.qj "$res/dicts/"
-        cp data/generated/codes/*.qj assets/stroke/LICENSE-CNS11643.txt "$res/codes/"
-        for f in assets/lexicon/english.tsv data/generated/english.tsv; do
-          if [ -f $f ]; then cp $f "$res/"; fi
-        done
-        python3 tools/corpus/vietnamese_words.py assets/glossary/glossary-vi.tsv \
-          "$res/vietnamese.tsv" "$res/vietnamese-zh.tsv"
+        cp assets/emoji/*.tsv assets/levels/levels-*.tsv data/generated/zhangju-full.qjm "$res/"
+        # Every dictionary dicts.lock lists, at its installed path
+        while read -r _ _ _ installed; do
+          install -Dm644 "data/generated/$installed" "$res/$installed"
+        done < <(grep -v '^#' tools/release/dicts.lock)
+        cp assets/stroke/LICENSE-CNS11643.txt "$res/codes/"
         cp assets/icon/menu.pdf "$res/qingjian-menu.pdf"
 
         for size in 16 32 128 256 512; do
