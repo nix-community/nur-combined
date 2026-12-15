@@ -9,9 +9,9 @@ removeAttrs nur [ "overlays" ]
   # Codex needs AWS-LC itself on Darwin; OpenSSL is not a compatible substitute.
   codex =
     let
-      hasAwsLc = builtins.any (
-        input: prev.lib.getName input == prev.lib.getName prev.aws-lc
-      ) (prev.codex.buildInputs or [ ]);
+      hasAwsLc = builtins.any (input: prev.lib.getName input == prev.lib.getName prev.aws-lc) (
+        prev.codex.buildInputs or [ ]
+      );
     in
     # Pass through upstream unchanged once it includes AWS-LC on Darwin.
     if !prev.stdenv.hostPlatform.isDarwin || hasAwsLc then
