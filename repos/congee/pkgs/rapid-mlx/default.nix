@@ -38,14 +38,14 @@ let
 in
 python3Packages.buildPythonApplication rec {
   pname = "rapid-mlx";
-  version = "1.1.3";
+  version = "1.1.8";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "raullenchai";
     repo = "Rapid-MLX";
     rev = "v${version}";
-    hash = "sha256-6Xho3NuWedWBhE54OZFB7KE2rgvgfJa785As2JAKICU=";
+    hash = "sha256-8NZO2lHtijCjyKARpaY719PxThTTfwkm61J8Vk/+Nf8=";
   };
 
   build-system = with python3Packages; [
@@ -68,6 +68,8 @@ python3Packages.buildPythonApplication rec {
       mlx-lm
       numpy
       openai-harmony
+      opentelemetry-api
+      orjson
       pillow
       prompt-toolkit
       psutil
@@ -112,9 +114,12 @@ python3Packages.buildPythonApplication rec {
   # unvalidated minors; nixpkgs' 5.16+ imports fine.
   # pypdf <7 and pillow <13 are precautionary caps too: pypdf only extracts
   # text for local search (imported lazily) and pillow only encodes PNGs.
+  # opentelemetry-api >=1.44 <1.46 guards fastapi 0.162.7's telemetry, which
+  # breaks on 1.46; nixpkgs' older fastapi has none, so its 1.43 is fine.
   pythonRelaxDeps = [
     "huggingface-hub"
     "mcp"
+    "opentelemetry-api"
     "pillow"
     "pydantic-ai-slim"
     "pypdf"

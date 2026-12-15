@@ -19,7 +19,7 @@
 }:
 
 let
-  version = "0.32.2";
+  version = "0.32.5";
 
   # Wheels are published per macOS deployment target. 26_0 additionally
   # carries Metal-4 NAX kernels (M5-class GPUs); on M1-M4 the variants are
@@ -29,32 +29,32 @@ let
   wheels = {
     macosx_14_0_arm64 = {
       mlx = {
-        url = "https://files.pythonhosted.org/packages/35/c8/d4f7c648d6ea7baee986047ca30647a5733df5b9c77bb0a262dc5aca0843/mlx-${version}-cp314-cp314-macosx_14_0_arm64.whl";
-        hash = "sha256-yZ47ZFG7SlUHHPGVlPVkQ1vYjedwCPN35hGkCou/syg=";
+        url = "https://files.pythonhosted.org/packages/66/ec/6cedcbb4d73cf883318d19f364d77e01895b0c13f58fc6b039d77307fbb4/mlx-${version}-cp314-cp314-macosx_14_0_arm64.whl";
+        hash = "sha256-T7737aKfVojn3xI3jr9cFCjUAonYNI+Tq/Sbvurfy9k=";
       };
       mlx-metal = {
-        url = "https://files.pythonhosted.org/packages/f7/ab/ba1952908c5d2a5070cf1cfbfea0161c4751ea62299e2776819810917483/mlx_metal-${version}-py3-none-macosx_14_0_arm64.whl";
-        hash = "sha256-OCX/83nbwQfdNBPlZKBsrqokgZkQ7EnAQ55FTAahubg=";
+        url = "https://files.pythonhosted.org/packages/82/9f/de0f97f5f59cef6335c5a22ce9f262da0f1743f70e7ab080286f5fb3bdee/mlx_metal-${version}-py3-none-macosx_14_0_arm64.whl";
+        hash = "sha256-xmLDVDucXaLL4SEmnN8JnRREekjawtTT6Wll3zYpx4c=";
       };
     };
     macosx_15_0_arm64 = {
       mlx = {
-        url = "https://files.pythonhosted.org/packages/f8/c8/6928f4b9ca8f190c7c7a19c0a67920aa1742c62c6e66b05f7a1e21da728c/mlx-${version}-cp314-cp314-macosx_15_0_arm64.whl";
-        hash = "sha256-j8Qz41pwWOMPeiJcOfzga6QTlP6On9Zzg7cPCwbeOYw=";
+        url = "https://files.pythonhosted.org/packages/45/67/8f062c18612193611c88952724f588cb10c9fcbce59ff46a6b2b76b6b1d6/mlx-${version}-cp314-cp314-macosx_15_0_arm64.whl";
+        hash = "sha256-kCW9tp7dsmXmgdWyQuCkgqEIxudHEnbp1gyPaKHVJqE=";
       };
       mlx-metal = {
-        url = "https://files.pythonhosted.org/packages/79/ec/34f37376e26d537fadffb99af3a760d6545e37f5e1a30a552baadf237fc5/mlx_metal-${version}-py3-none-macosx_15_0_arm64.whl";
-        hash = "sha256-VaNpJQ0iCyzxAhOoeirBsaQgYIxbNbHfTnFHrI4y8SE=";
+        url = "https://files.pythonhosted.org/packages/28/1a/7c90ef75e831b9cc8ce01b8461d04b05ce9579318c77723131e1097ddfc6/mlx_metal-${version}-py3-none-macosx_15_0_arm64.whl";
+        hash = "sha256-TRgDCD0dBAkuuw/bweIEu8bEwd3ONzKiQJsz/zsE4mw=";
       };
     };
     macosx_26_0_arm64 = {
       mlx = {
-        url = "https://files.pythonhosted.org/packages/ce/f0/4cb126cdfffb6d976fedba1dc276cb714e1a37d6f47527dc5deeaa8a8668/mlx-${version}-cp314-cp314-macosx_26_0_arm64.whl";
-        hash = "sha256-NQNhfjqmqOQR31MjbVvKA5/MqXVW8a3hxOXMimTeUtI=";
+        url = "https://files.pythonhosted.org/packages/5b/8d/55c78da00de97fa857d1f7b3ecbd30a436a4f702537ef87d24a106048ae2/mlx-${version}-cp314-cp314-macosx_26_0_arm64.whl";
+        hash = "sha256-5srjRHzwsUTaGQYSYRgPi97ZWBh6pY6tVHIuLBbSABo=";
       };
       mlx-metal = {
-        url = "https://files.pythonhosted.org/packages/dd/cd/4e50bf325100e7165e13d025f264362bf0009196269f9eaf87f2c6e738a2/mlx_metal-${version}-py3-none-macosx_26_0_arm64.whl";
-        hash = "sha256-5qvqyaxSZYMMnBVBtvlum+N6hcJEZ2OkatRmxjo4N6s=";
+        url = "https://files.pythonhosted.org/packages/e7/a3/d8420d6f61fb704fd14be453eb1993baa01310155783c128739db3d7acd7/mlx_metal-${version}-py3-none-macosx_26_0_arm64.whl";
+        hash = "sha256-tjZXyGvNzmNFNnF7JBVGTae5RO8JE0y5bpCz3IrQQ+s=";
       };
     };
   };
