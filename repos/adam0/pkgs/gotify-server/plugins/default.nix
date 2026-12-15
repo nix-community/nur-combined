@@ -33,12 +33,14 @@
     meta ? {},
     pname,
     src,
+    version,
     # keep-sorted end
     ...
   }: let
     # go.mod capped to the server's dependency versions; tidying fetches modules.
+    # The server version in the name forces a rebuild, and a hash check, on server bumps.
     patchedSrc = stdenvNoCC.mkDerivation {
-      name = "${pname}-patched-src";
+      name = "${pname}-${version}-gotify-server-${gotify-server.version}-patched-src";
       inherit src;
 
       nativeBuildInputs = [go];
@@ -86,6 +88,11 @@
         '';
 
         proxyVendor = true;
+
+        # Same server-version key as patchedSrc, so a stale module cache cannot satisfy vendorHash.
+        overrideModAttrs = _: {
+          name = "${pname}-${version}-gotify-server-${gotify-server.version}-go-modules";
+        };
 
         # keep-sorted start
         doCheck = false;

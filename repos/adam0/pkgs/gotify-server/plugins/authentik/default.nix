@@ -17,8 +17,8 @@ mkGotifyPlugin rec {
     hash = "sha256-Y7x/PSLobsYecLVtSBcrbzhyxHCrTgekwKbvCi3/MTo=";
   };
 
-  dependencyHash = "sha256-Y7x/PSLobsYecLVtSBcrbzhyxHCrTgekwKbvCi3/MTo=";
-  vendorHash = "sha256-5WHVuElxpQpzPTugj+IWkghjJK7OOaWE9W4B6YsfrrA=";
+  dependencyHash = "sha256-PTgQx/NFsYHYFfbeWksWe7yrP7l409OtWsDLM9pHV/Y=";
+  vendorHash = "sha256-f+kFyu+BbRotZtpRsBB3RBwzbJrXpDECQXiL0aHrbsM=";
 
   meta = {
     # dependencyHash covers go.mod capped to gotify-server 3.x; 2.x (nixos-26.05) caps differently.
