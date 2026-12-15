@@ -6,12 +6,17 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    mbx = {
+      url = "github:jdx/mr-boxington";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
     inputs@{
       flake-parts,
       nixpkgs,
+      mbx,
       rust-overlay,
       ...
     }:
@@ -29,6 +34,7 @@
             inherit system;
             overlays = [ (import rust-overlay) ];
           };
+          mbxPackage = mbx.packages.${system}.mbx;
         in
         {
           formatter = pkgs.nixfmt-tree;
@@ -41,7 +47,12 @@
                   "rust-analyzer"
                 ];
               })
+              mbxPackage
             ];
+
+            shellHook = ''
+              export PATH="${mbxPackage}/libexec/mbx:$PATH"
+            '';
           };
         };
     };
