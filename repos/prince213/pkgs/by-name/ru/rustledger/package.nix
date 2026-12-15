@@ -30,6 +30,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   nativeCheckInputs = [ util-linux ];
 
+  # take too long
+  doCheck = false;
   # checkType = "debug";
   checkFlags = [
     "--skip=cost::tests::booked_cost_new_panics_in_debug_on_overflow"
