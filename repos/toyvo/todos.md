@@ -33,7 +33,7 @@
 - [x] `ttm.pages_limit`/`page_pool_size` raised 5242880 -> 6815744 (20 -> 26GiB GPU-addressable) in `systems/framework/configuration.nix`. Not deployed yet (`nixos-rebuild switch --flake .#framework` on the box; reboot needed for kernel params).
 - [x] Qwen4 `UD-IQ4_XS` fetch added to `llama-model-fetch` (subdir `Qwen4-35B-A3B-UD-IQ4_XS`, 2 shards, resumable). Not deployed; check disk space first (32GB).
 - [x] (written, untested on the box) Router `-c` was global (32768 today, shared with Inkling/Caveling): `services.llama-server.modelsPreset` + nullable `contextSize` (CLI `-c` beats presets) added; Qwen4 section has `-c 524288 -ctk q8_0 -ctv q8_0 --spec-type draft-mtp --spec-draft-n-max 2 -ot per_layer_token_embd=CPU --load-mode mmap --lazy-mode on`. Deployed build is llama-cpp 1.1.1 and already ran Qwen4 IQ2_XS (~66 tok/s tiny prompt, 2026-12-04).
-- [ ] Measure real KV size at 524288 (blog claims <1GiB at 131k q8_0, Unsloth publishes nothing) and k3s memory headroom with 26GiB GTT before settling on 500k vs smaller.
+- [ ] Measure real KV size at 524288 (blog claims \<1GiB at 131k q8_0, Unsloth publishes nothing) and k3s memory headroom with 26GiB GTT before settling on 500k vs smaller.
 
 ## herdr + fish login shell (2026-12-03)
 

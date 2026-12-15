@@ -91,6 +91,7 @@ let
   packages = {
     jellyfin-plugin-ldap-authentication = callPackage ./pkgs/jellyfin-plugin-ldap-authentication;
     kea-technitium-ddns = callPackage ./pkgs/kea-technitium-ddns;
+    libghostty-vt = callPackage ./pkgs/libghostty-vt;
     traefik-cert-sync = callPackage ./pkgs/traefik-cert-sync;
     libpcpnatpmp = callPackage ./pkgs/libpcpnatpmp;
     network-inventory = callPackage ./pkgs/network-inventory;

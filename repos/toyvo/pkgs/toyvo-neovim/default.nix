@@ -26,9 +26,13 @@ let
   # Track nightly neovim: override just neovim-unwrapped in the package
   # set handed to nvf. Bumped by ./update.ts (registered in
   # scripts/update-all.ts); drop the override to return to nixpkgs neovim.
+  # Neovim nightly >= 2026-12-11 links libghostty-vt unconditionally
+  # (find_package(Ghostty REQUIRED)); pinned nixpkgs predates it, so vendor
+  # the exact release neovim's cmake.deps/deps.txt pins (see ../libghostty-vt).
+  libghostty-vt = pkgs.callPackage ../libghostty-vt { };
   nightlyPkgs = pkgs.extend (
     final: prev: {
-      neovim-unwrapped = prev.neovim-unwrapped.overrideAttrs {
+      neovim-unwrapped = prev.neovim-unwrapped.overrideAttrs (old: {
         version = nightly.version;
         src = prev.fetchFromGitHub {
           owner = "neovim";
@@ -36,6 +40,7 @@ let
           rev = nightly.rev;
           hash = nightly.hash;
         };
+        buildInputs = (old.buildInputs or [ ]) ++ [ libghostty-vt ];
         # Nightly moves daily and its own test suite is occasionally red
         # (e.g. treesitter specs on the pinned commit); upstream CI gates
         # the release, so don't gate the packaging on it.
@@ -43,7 +48,7 @@ let
         # Our version label (nightly-<date>-g<sha>) never appears in
         # `nvim --version`, which prints upstream's own v0.13.0-dev tag.
         doInstallCheck = false;
-      };
+      });
     }
   );
   # `inputs.nvf` is the *evaluated* nvf flake: forcing it needs an

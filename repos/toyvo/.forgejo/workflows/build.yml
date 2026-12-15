@@ -177,16 +177,7 @@ jobs:
           ref: ${{ needs.update.outputs.branch }}
       - name: Show nixpkgs version
         timeout-minutes: 1
-        run: |
-          echo nixpkgs-unstable 
-          NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz" nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixpkgs-unstable.lib.version'
-          echo nixos-unstable 
-          NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz" nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
-          echo nixos-stable 
-          NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz" nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixos-stable.lib.version'
+        run: "echo nixpkgs-unstable \nNIX_PATH=\"nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz\" nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'\nnix-instantiate --eval -E '(import ./.tack).nixpkgs-unstable.lib.version'\necho nixos-unstable \nNIX_PATH=\"nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz\" nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'\nnix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'\necho nixos-stable \nNIX_PATH=\"nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz\" nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'\nnix-instantiate --eval -E '(import ./.tack).nixos-stable.lib.version'\n"
       - name: Check evaluation (NUR x86_64 nixpkgs-unstable)
         timeout-minutes: 1
         run: |
