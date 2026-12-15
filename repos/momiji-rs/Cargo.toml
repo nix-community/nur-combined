@@ -259,3 +259,8 @@ divan = { version = "5.0.0", package = "codspeed-divan-compat" }
 [[bench]]
 name = "compile"
 harness = false
+
+# Separate executable so library measurements use Rust's default allocator.
+[[bench]]
+name = "library"
+harness = false

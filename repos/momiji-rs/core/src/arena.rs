@@ -1271,3 +1271,8 @@ mod tests {
         assert_eq!(TL.with(|tl| tl.paused.get()), before, "unwinding drops the guard");
     }
 }
+
+// The unit-test binary uses System, including while a compile scope is active.
+// Measure only the calling thread of the opt-in parser profile.
+#[cfg(all(test, not(miri)))]
+mod profile;

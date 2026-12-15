@@ -2632,6 +2632,32 @@ fn at_mixin_include_content() {
     );
 }
 
+// Captured from dart-sass 1.104.1 on 2026-12-15. The shared content is
+// invoked twice, with a nested block and an empty sibling on the same stack.
+#[test]
+fn nested_content_blocks_preserve_their_surrounding_statements() {
+    let input = r#"@mixin twice { @content(1); @content(2); }
+@mixin wrap { @content; }
+.a { before: yes; @include twice using ($n) { @include wrap { x: $n; y: $n + 1; } } @include wrap {} after: yes; }"#;
+    assert_eq!(
+        css(input),
+        ".a {\n  before: yes;\n  x: 1;\n  y: 2;\n  x: 2;\n  y: 3;\n  after: yes;\n}\n"
+    );
+    assert_eq!(css_compressed(input), ".a{before:yes;x:1;y:2;x:2;y:3;after:yes}");
+}
+
+// dart-sass 1.104.1, 2026-12-15. An escape after interpolation occurs
+// mid-name. Nested identifiers must leave their outer template intact.
+#[test]
+fn interpolated_identifiers_share_the_scanner_across_contexts() {
+    let input = r#".a { a: #{foo}\31 x; b: foo#{bar}#{baz}-qux; c: #{a}b#{c}(12); d: pre#{#{a}b#{c}}post; e: if(m#{edia}(screen): one; else: two); }"#;
+    assert_eq!(css(input), ".a {\n  a: foo1x;\n  b: foobarbaz-qux;\n  c: abc(12);\n  d: preabcpost;\n  e: if(media(screen): one; else: two);\n}\n");
+    assert_eq!(
+        css_compressed(input),
+        ".a{a:foo1x;b:foobarbaz-qux;c:abc(12);d:preabcpost;e:if(media(screen): one; else: two)}"
+    );
+}
+
 #[test]
 fn a_reused_scope_table_is_empty_and_a_captured_one_is_untouched() {
     // A block's variable table is recycled when the block closes and nothing

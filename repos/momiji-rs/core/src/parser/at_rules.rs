@@ -2862,7 +2862,7 @@ impl Parser {
         // `@include name(args)` only. Neither covers the terminating `;`.
         let full_length;
         let content = if self.sc.peek() == Some('{') {
-            let body = self.parse_decl_body_lines()?.0;
+            let (body, _) = self.parse_decl_body_lines::<Rc<[Stmt]>>()?;
             // In the indented syntax the braces around a child block are
             // SYNTHETIC — the front end wrote them into the reconstruction —
             // so the text they enclose is not a source span to point at, and
@@ -2874,7 +2874,7 @@ impl Parser {
             } else {
                 self.sc.byte_len_from(start_mark)
             };
-            Some(Rc::from(body))
+            Some(body)
         } else if content_params.is_some() {
             // A `using (params)` clause requires a content block to bind into.
             return Err(Error::at("expected \"{\".", self.sc.position()));

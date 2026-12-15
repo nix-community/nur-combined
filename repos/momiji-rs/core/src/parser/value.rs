@@ -749,21 +749,9 @@ impl Parser {
                     || (self.sc.peek() == Some('#') && self.sc.peek_at(1) == Some('{'))
                     || self.sc.peek() == Some('\\')
                 {
-                    let mut pieces = vec![TplPiece::Interp(Box::new(e))];
-                    self.extend_ident_template_from(&mut pieces, 1)?;
-                    let tpl = Template::from_pieces(pieces);
-                    // `(` directly after makes this a dynamic plain-CSS call
-                    // (`#{1 + 1}foo(arg)` -> `2foo(arg)`).
-                    if self.sc.peek() == Some('(') {
-                        self.sc.bump();
-                        let args = self.parse_args_after_paren()?;
-                        return Ok(Expr::InterpFunc(Box::new(InterpFuncCall {
-                            name: tpl,
-                            args,
-                            pos: interp_pos,
-                        })));
-                    }
-                    return Ok(Expr::Ident(tpl));
+                    let (tpl_start, str_start) = self.scan_identifier::<true>(Some(Box::new(e)))?;
+                    let tpl = self.finish_tpl_scratch(tpl_start, str_start);
+                    return self.finish_interpolated_ident(tpl, interp_pos);
                 }
                 // A directly-following `(` makes the interpolation a dynamic
                 // plain-CSS function name (`#{foo}(arg)` -> `foo(arg)`).
@@ -1431,13 +1419,7 @@ impl Parser {
         // spans that must point at the name (e.g. `rgb(1, 2)` highlights `rgb`).
         let name_pos = self.sc.position();
         let name_mark = self.sc.mark();
-        let tpl_start = self.tpl_scratch.len();
-        let str_start = self.str_scratch.len();
-        if let Err(e) = self.scan_ident_into_scratch(str_start, 0) {
-            self.str_scratch.truncate(str_start);
-            self.tpl_scratch.truncate(tpl_start);
-            return Err(e);
-        }
+        let (tpl_start, str_start) = self.scan_identifier::<true>(None)?;
         if self.tpl_scratch.len() == tpl_start {
             // Plain (non-interpolated) identifier sits in `str_scratch[str_start..]`.
             // Fast paths for keywords, named colors, and bare identifiers allocate
@@ -1454,7 +1436,7 @@ impl Parser {
                 if let Some(expr) = self.try_parse_namespaced(&name, name_pos, name_mark)? {
                     return Ok(expr);
                 }
-                return self.finish_plain_ident_owned(name, name_pos, name_mark);
+                return Ok(self.plain_ident(&name));
             }
             if next == Some('(') {
                 let name = self.str_scratch[str_start..].to_owned();
@@ -1466,76 +1448,38 @@ impl Parser {
                 self.str_scratch.truncate(str_start);
                 return self.parse_progid(&name);
             }
-            let s = &self.str_scratch[str_start..];
-            // In plain CSS `true`/`false`/`null` have no special meaning;
-            // they stay plain identifiers (dart-sass `CssParser`).
-            if !self.plain_css {
-                let kw = match s {
-                    "true" => Some(Expr::Bool(true)),
-                    "false" => Some(Expr::Bool(false)),
-                    "null" => Some(Expr::Null),
-                    _ => None,
-                };
-                if let Some(expr) = kw {
-                    self.str_scratch.truncate(str_start);
-                    return Ok(expr);
-                }
-                // A colour KEYWORD is a Sass value, not a CSS one: dart's
-                // `CssParser` leaves `white` an identifier, so it passes
-                // through with its own spelling instead of compressing to
-                // `#fff` (and `TRANSPARENT` keeps its case).
-                if let Some(color) = named_color(s) {
-                    self.str_scratch.truncate(str_start);
-                    return Ok(Expr::Color(Box::new(color)));
-                }
-            }
-            let tpl = Template::lit(s);
+            let expr = self.plain_ident(&self.str_scratch[str_start..]);
             self.str_scratch.truncate(str_start);
-            return Ok(Expr::Ident(tpl));
+            return Ok(expr);
         }
-        // Interpolated identifier: flush trailing literal and build exact `Box<[TplPiece]>`.
         let tpl = self.finish_tpl_scratch(tpl_start, str_start);
-        // An interpolated identifier directly followed by `(` is a plain-CSS
-        // call with a dynamic name (`qu#{o}te(arg)` serializes as `quote(arg)`
-        // — never dispatched to a real function).
-        if self.sc.peek() == Some('(') && !self.plain_css {
-            self.sc.bump();
-            let args = self.parse_args_after_paren()?;
-            return Ok(Expr::InterpFunc(Box::new(InterpFuncCall {
-                name: tpl,
-                args,
-                pos: name_pos,
-            })));
-        }
-        Ok(Expr::Ident(tpl))
+        self.finish_interpolated_ident(tpl, name_pos)
     }
 
-    /// Fallback completion for a plain identifier after a non-namespaced `.`.
-    fn finish_plain_ident_owned(
-        &mut self,
-        name: String,
-        name_pos: Pos,
-        name_mark: Mark,
-    ) -> Result<Expr, Error> {
-        if self.sc.peek() == Some('(') {
-            return self.parse_call(name, name_pos, name_mark);
+    // An interpolated function name always produces a dynamic plain-CSS call.
+    fn finish_interpolated_ident(&mut self, name: Template, pos: Pos) -> Result<Expr, Error> {
+        if !self.plain_css && self.sc.eat('(') {
+            let args = self.parse_args_after_paren()?;
+            Ok(Expr::InterpFunc(Box::new(InterpFuncCall { name, args, pos })))
+        } else {
+            Ok(Expr::Ident(name))
         }
-        // IE `progid:` special function: `[-vendor-]progid:Name(...)`.
-        if self.sc.peek() == Some(':') && is_progid_name(&name) {
-            return self.parse_progid(&name);
-        }
+    }
+
+    // Plain CSS preserves the spelling of Sass keywords and named colors.
+    fn plain_ident(&self, name: &str) -> Expr {
         if !self.plain_css {
-            match name.as_str() {
-                "true" => return Ok(Expr::Bool(true)),
-                "false" => return Ok(Expr::Bool(false)),
-                "null" => return Ok(Expr::Null),
+            match name {
+                "true" => return Expr::Bool(true),
+                "false" => return Expr::Bool(false),
+                "null" => return Expr::Null,
                 _ => {}
             }
-            if let Some(color) = named_color(&name) {
-                return Ok(Expr::Color(Box::new(color)));
+            if let Some(color) = named_color(name) {
+                return Expr::Color(Box::new(color));
             }
         }
-        Ok(Expr::Ident(Template::lit(name)))
+        Expr::Ident(Template::lit(name))
     }
 
     /// Try to parse a `namespace.member` reference after the namespace
@@ -1616,10 +1560,33 @@ impl Parser {
         }
     }
 
-    /// Scan an identifier (possibly containing `#{…}` interpolation) into
-    /// `self.str_scratch[str_start..]` and `self.tpl_scratch`, with
-    /// `start_emitted` code points already consumed before this scan.
-    fn scan_ident_into_scratch(&mut self, str_start: usize, start_emitted: usize) -> Result<(), Error> {
+    /// Start a value identifier, optionally continuing a leading interpolation.
+    /// Raw CSS if() conditions stop before escapes. Value identifiers decode
+    /// them with the start-of-name rule, counting a leading interpolation once.
+    /// On failure, restore both buffers, including the optional first piece.
+    fn scan_identifier<const ESCAPES: bool>(
+        &mut self,
+        first: Option<Box<Expr>>,
+    ) -> Result<(usize, usize), Error> {
+        let tpl_start = self.tpl_scratch.len();
+        let str_start = self.str_scratch.len();
+        let emitted = usize::from(first.is_some());
+        if let Some(expr) = first {
+            scratch_push(&mut self.tpl_scratch, TplPiece::Interp(expr));
+        }
+        if let Err(e) = self.scan_ident_into_scratch::<ESCAPES>(str_start, emitted) {
+            self.str_scratch.truncate(str_start);
+            self.tpl_scratch.truncate(tpl_start);
+            return Err(e);
+        }
+        Ok((tpl_start, str_start))
+    }
+
+    fn scan_ident_into_scratch<const ESCAPES: bool>(
+        &mut self,
+        str_start: usize,
+        start_emitted: usize,
+    ) -> Result<(), Error> {
         // `emitted` counts code points written to the identifier so far (across
         // both literal and interpolation pieces) so the leading-digit / first
         // -char escaping rules can be applied. `first_hyphen` records whether
@@ -1642,7 +1609,7 @@ impl Parser {
                     scratch_push(&mut self.tpl_scratch, TplPiece::Interp(Box::new(e)));
                     emitted += 1;
                 }
-                Some('\\') => {
+                Some('\\') if ESCAPES => {
                     let c = self.consume_escape()?;
                     // The escape is at "identifier start" when it is the very
                     // first code point, or the code point right after a single
@@ -1662,58 +1629,6 @@ impl Parser {
                 }
                 _ => break,
             }
-        }
-        Ok(())
-    }
-
-    /// Continue an interpolated identifier into `pieces`, with `start_emitted`
-    /// pre-seeded — the continuation of `#{foo}\-` is MID-identifier, so its
-    /// escapes use the name-char rule, not the name-START rule.
-    fn extend_ident_template_from(
-        &mut self,
-        pieces: &mut Vec<TplPiece>,
-        start_emitted: usize,
-    ) -> Result<(), Error> {
-        let mut lit = String::new();
-        let mut emitted = start_emitted;
-        let mut first_hyphen = false;
-        loop {
-            match self.sc.peek() {
-                Some('#') if self.sc.peek_at(1) == Some('{') => {
-                    let interp_mark = self.sc.mark();
-                    if !lit.is_empty() {
-                        pieces.push(take_lit(&mut lit));
-                    }
-                    self.sc.bump();
-                    self.sc.bump();
-                    let e = self.parse_interp_value()?;
-                    self.skip_ws_inline();
-                    if !self.sc.eat('}') {
-                        return Err(Error::at("expected \"}\"", self.sc.position()));
-                    }
-                    self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(Box::new(e)));
-                    emitted += 1;
-                }
-                Some('\\') => {
-                    let c = self.consume_escape()?;
-                    let identifier_start = emitted == 0 || (emitted == 1 && first_hyphen);
-                    push_ident_escape(&mut lit, c, identifier_start);
-                    emitted += 1;
-                }
-                Some(c) if is_ident_char(c) => {
-                    lit.push(c);
-                    self.sc.bump();
-                    if emitted == 0 && c == '-' {
-                        first_hyphen = true;
-                    }
-                    emitted += 1;
-                }
-                _ => break,
-            }
-        }
-        if !lit.is_empty() {
-            pieces.push(TplPiece::Lit(Rc::from(lit)));
         }
         Ok(())
     }
@@ -2435,18 +2350,19 @@ impl Parser {
             }
             Some(c) if is_ident_char(c) => {
                 let mark = self.sc.mark();
-                let name_pieces = self.read_ident_template()?;
-                if self.sc.peek() != Some('(') {
-                    // Bare identifier — not a raw token unless it contained
-                    // interpolation (e.g. `#{"x"}`), which is a valid token.
-                    if name_pieces.iter().all(|p| matches!(p, TplPiece::Lit(_))) {
-                        self.sc.reset(mark);
-                        return Ok(false);
-                    }
-                    pieces.extend(name_pieces);
+                let (tpl_start, str_start) = self.scan_identifier::<false>(None)?;
+                let call = self.sc.peek() == Some('(');
+                // A bare name is a raw token only if it contains interpolation.
+                if !call && self.tpl_scratch.len() == tpl_start {
+                    self.str_scratch.truncate(str_start);
+                    self.sc.reset(mark);
+                    return Ok(false);
+                }
+                self.flush_str_to_tpl(str_start);
+                pieces.extend(self.tpl_scratch.drain(tpl_start..));
+                if !call {
                     return Ok(true);
                 }
-                pieces.extend(name_pieces);
                 self.read_if_raw_parens(pieces)?;
                 Ok(true)
             }
@@ -2500,44 +2416,6 @@ impl Parser {
             pieces.push(take_lit(&mut lit));
         }
         Ok(())
-    }
-
-    /// Read an identifier that may contain leading/embedded `#{...}`
-    /// interpolation (e.g. `#{css}`), as a template.
-    fn read_ident_template(&mut self) -> Result<Vec<TplPiece>, Error> {
-        let mut pieces: Vec<TplPiece> = Vec::new();
-        let mut lit = String::new();
-        loop {
-            match self.sc.peek() {
-                Some('#') if self.sc.peek_at(1) == Some('{') => {
-                    let interp_mark = self.sc.mark();
-                    if !lit.is_empty() {
-                        pieces.push(take_lit(&mut lit));
-                    }
-                    self.sc.bump();
-                    self.sc.bump();
-                    let e = self.parse_interp_value()?;
-                    self.skip_ws_inline();
-                    if !self.sc.eat('}') {
-                        return Err(Error::at("expected \"}\"", self.sc.position()));
-                    }
-                    self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(Box::new(e)));
-                }
-                Some(c) if is_ident_char(c) => {
-                    lit.push(c);
-                    self.sc.bump();
-                }
-                _ => break,
-            }
-        }
-        if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
-        }
-        if pieces.is_empty() {
-            return Err(Error::at("Expected identifier.", self.sc.position()));
-        }
-        Ok(pieces)
     }
 
     /// Peek whether the next word equals `kw` case-insensitively (followed

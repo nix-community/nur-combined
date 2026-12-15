@@ -20,6 +20,10 @@ Earlier runs include [0.22.3](releases/0.22.3/frameworks.md), [the three-way rep
 The [dynamic `@layer` measurements](perf_audit_2026-12-15.md) show how
 keeping childless at-rules inline and skipping temporary vectors affected
 compilation time and peak RSS with the CLI's allocator and Rust's default allocator.
+The [parser follow-up](perf_audit_2026-12-15.md#0231-之後的-parser-量測)
+compares allocation counts with end-to-end timings. The
+[small-input CLI study](startup_2026-12-15.md) compares grass and sasso
+under two launch orders and measures the cost of the compiler thread.
 
 A different axis, and the one a person actually feels: [`watch.md`](./watch.md)
 measures how long a SAVE takes to become CSS under `--watch`, across the three
@@ -35,9 +39,9 @@ merges on 2026-09-15, so today's tree is slower. The plan for recovering it and
 gating against a repeat is
 [`../docs/PERF_PLAN_2026-09-16.md`](../docs/PERF_PLAN_2026-09-16.md).
 
-The per-PR CI gate is a different harness: `../benches/compile.rs`, run by
-divan under `.github/workflows/codspeed.yml`. Two rules apply there and nowhere
-else in this directory. It **must** install `sasso::ScopedAlloc` as its
+The CLI benchmarks in [compile.rs](../benches/compile.rs) run under
+[CodSpeed](../.github/workflows/codspeed.yml). This executable **must**
+install `sasso::ScopedAlloc` as its
 `#[global_allocator]`, because without it every number measures sasso against
 the system malloc — an error that is not a constant offset but inverts the
 macOS/Linux ranking. And at least one workload **must** supply a display URL,
@@ -334,3 +338,38 @@ Then:
 
 Because every engine is just "argv in, CSS on stdout," nothing else in the harness
 has to change.
+
+## Library benchmarks with the default allocator
+
+[The library benchmark](../benches/library.rs) runs in its own executable
+without a custom global allocator. It measures the public API an embedder
+gets by default. Compare the two executables on the same machine and build.
+
+```sh
+cargo bench --bench library
+cargo bench --bench compile -- large_expanded large_map_literal_with_url_silent
+```
+
+The two shared cases use the same inputs, options and warning policy.
+The library suite also measures 16,000 childless at-rules from one loop
+and 1,024 distinct `@include` content blocks. It builds the source and
+checks the output before timing. Only the public compile call is timed.
+
+## SCSS parser allocation profile
+
+From the repository root, run the opt-in core unit test. The optional absolute
+path adds one SCSS input to two built-in cases with 1,024 content blocks and
+1,024 interpolated identifiers respectively.
+
+```sh
+SASSO_PROFILE_SCSS="$PWD/bench/corpus/generated/large.scss" \
+  cargo test --release -p sasso-core --lib ast_allocations -- --ignored --nocapture
+```
+
+The test binary counts successful System allocations on the parsing thread.
+Input construction, evaluation and emission are outside the measurement.
+Requested bytes include the full new size on each realloc. Peak bytes count
+simultaneously live layouts. AST bytes are the live layouts after the parser
+and its scratch buffers drop, before dropping the stylesheet. The test checks
+that dropping the tree returns the counter to zero. These counts exclude
+allocator overhead, fragmentation and any reserved arena regions.

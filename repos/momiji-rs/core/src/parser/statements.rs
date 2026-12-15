@@ -6,12 +6,15 @@
 use super::*;
 
 impl Parser {
-    pub(super) fn parse_statements(&mut self, top: bool) -> Result<Box<[Stmt]>, Error> {
+    /// Most bodies own a boxed slice. An `@include` content block is shared by
+    /// the evaluator, so collect its exact-length drain directly into `Rc<[Stmt]>`.
+    /// This keeps the scratch capacity and avoids an intermediate boxed body.
+    pub(super) fn parse_statements<B: StatementList>(&mut self, top: bool) -> Result<B, Error> {
         crate::stack::check_at(self.sc.position(), 0)?;
         let start = self.stmt_scratch.len();
         let res = self.parse_statements_into(top, start);
         match res {
-            Ok(()) => Ok(finish_scratch(&mut self.stmt_scratch, start)),
+            Ok(()) => Ok(B::take_from(&mut self.stmt_scratch, start)),
             Err(e) => {
                 self.stmt_scratch.truncate(start);
                 Err(e)
@@ -446,7 +449,7 @@ impl Parser {
         }
         self.sc.bump(); // '{'
         self.block_depth += 1;
-        let body = self.parse_statements(false);
+        let body = self.parse_statements::<Box<[Stmt]>>(false);
         self.block_depth -= 1;
         let body = body?;
         // Unknown at-rules aren't allowed in a nested property set.

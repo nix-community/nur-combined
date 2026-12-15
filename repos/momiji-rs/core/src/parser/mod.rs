@@ -310,6 +310,24 @@ fn finish_scratch<T>(buf: &mut Vec<T>, start: usize) -> Box<[T]> {
     }
 }
 
+// Preserve the split_off bulk copy for ordinary blocks. Only a shared
+// @include body needs a reference-counted slice with a separate header.
+trait StatementList {
+    fn take_from(buf: &mut Vec<Stmt>, start: usize) -> Self;
+}
+
+impl StatementList for Box<[Stmt]> {
+    fn take_from(buf: &mut Vec<Stmt>, start: usize) -> Self {
+        finish_scratch(buf, start)
+    }
+}
+
+impl StatementList for Rc<[Stmt]> {
+    fn take_from(buf: &mut Vec<Stmt>, start: usize) -> Self {
+        buf.drain(start..).collect()
+    }
+}
+
 /// Parse a complete stylesheet (SCSS).
 pub(crate) fn parse(src: &str) -> Result<Stylesheet, Error> {
     parse_inner(src, false, false)
@@ -823,7 +841,7 @@ impl Parser {
     }
 
     /// `parse_braced_body_lines` for a block where a declaration may stand.
-    fn parse_decl_body_lines(&mut self) -> Result<(Box<[Stmt]>, SrcLines), Error> {
+    fn parse_decl_body_lines<B: StatementList>(&mut self) -> Result<(B, SrcLines), Error> {
         let saved = std::mem::replace(&mut self.decl_context, true);
         let body = self.parse_braced_body_lines();
         self.decl_context = saved;
@@ -832,7 +850,7 @@ impl Parser {
 
     /// Parse a `{ … }` statement block, also reporting the `{`/`}` source
     /// lines (for the serializer's trailing-comment rule; `file` stays 0).
-    fn parse_braced_body_lines(&mut self) -> Result<(Box<[Stmt]>, SrcLines), Error> {
+    fn parse_braced_body_lines<B: StatementList>(&mut self) -> Result<(B, SrcLines), Error> {
         self.skip_ws_inline();
         let brace_line = self.sc.position().line;
         if !self.sc.eat('{') {
