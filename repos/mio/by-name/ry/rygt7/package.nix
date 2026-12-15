@@ -102,17 +102,39 @@ rygt.overrideAttrs (old: {
       cat > "$out/bin/GT7" <<EOF
     #!${stdenv.shell}
     cd "$game" || exit 1
+    # GameSerial on Linux used to always pick GT Sport unless this is set; keep
+    # it even after /proc/self/exe detection so a renamed binary still runs as GT7.
+    export SHADGT_GAME=gt7
     exec ./GT7 "\$@"
     EOF
       chmod 755 "$out/bin/GT7"
+
+      ${lib.optionalString (!isDarwin) ''
+        # Smoke while $out is still writable. The runtime freopens stderr onto
+        # logs/<serial>/stderr.log, so the shell redirect stays empty; read that
+        # log. Wrong serial used to map /app0 to the bare app0 folder.
+        set +e
+        timeout 30 "$out/bin/GT7" >/dev/null 2>/dev/null
+        status=$?
+        set -e
+        log="$game/logs/CUSA24769/stderr.log"
+        if ! grep -q 'app0/CUSA24769' "$log"; then
+          echo "GT7 smoke check did not report app0/CUSA24769 (exit $status):" >&2
+          cat "$log" >&2 || true
+          exit 1
+        fi
+        # Drop the writable layout the smoke created so the store stays clean.
+        rm -rf "$game/logs" "$game/temp0" "$game/user"
+      ''}
   '';
 
   preInstallCheck =
     (old.preInstallCheck or "")
     + lib.optionalString (!isDarwin) ''
       for prx in "$out"/share/rygt7/game/libs/*.prx; do
-        test -f "$prx"
+        test -e "$prx"
       done
+      grep -q 'SHADGT_GAME=gt7' "$out/bin/GT7"
     '';
 
   passthru = (old.passthru or { }) // {

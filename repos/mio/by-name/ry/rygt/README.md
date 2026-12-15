@@ -79,8 +79,9 @@ and the Audio3d path into AudioOut. The GT7 1.71 package builds. Its Linux
 startup now resolves the Web API exports `sceNpWebApi2SetRequestTimeout`,
 `sceNpWebApi2PushEventAbortHandle` and
 `sceNpWebApi2PushEventSetHandleTimeout` (added to the runtime's
-`libSceNpWebApi2.prx`), so the loader no longer stops there. The port then
-reaches the guest libc's start-up code and crashes at `call *0x48(%rax)` with
-`rax = 0xc0` inside `libc.prx.guest.prx`; the cause is not known yet. The
+`libSceNpWebApi2.prx`), so the loader no longer stops there. Linux also detects
+GT7 from `/proc/self/exe` (and `rygt7` sets `SHADGT_GAME=gt7`), so `/app0` is
+`app0/CUSA24769` instead of the bare `app0` folder. The port still aborts soon
+after that line (`terminate called without an active exception`). The
 upscalers, video export, write-watch layer, game patches and camera runtime are
 Windows-only. See `RENDERER-LINUX.md` for details.

@@ -1,7 +1,12 @@
-diff --git a/app/gui/MainWindow.cpp b/app/gui/MainWindow.cpp
 --- a/app/gui/MainWindow.cpp
 +++ b/app/gui/MainWindow.cpp
-@@ -600,1 +600,2 @@
+@@ -597,7 +597,8 @@
+     if (!output.isEmpty()) _outputPath->setText(output);
+     _reportPath->setText(_settings.value("reportPath").toString());
+     _targetSystem->setCurrentIndex(_settings.value("targetSystem", 0).toInt());
 -    _consolePlatform->setCurrentIndex(_settings.value("consolePlatform", 0).toInt());
 +    _consolePlatform->setCurrentIndex(2);
 +    _consolePlatform->setEnabled(false);
+     _unusedFilter->setCurrentIndex(_settings.value("unusedFilter", 1).toInt());
+     _entitlementsTemplate->setCurrentIndex(_settings.value("entitlementsTemplate", 0).toInt());
+     const QString rpath = _settings.value("rpath", "$ORIGIN/libs").toString();

@@ -78,6 +78,6 @@ opens an Audio3d port through `libSceAudio3d.prx` and verifies its forwarding to
 - GT7 boot, shader compilation, presentation and in-game renderer behavior remain unverified.
 - The loader no longer stops at NID `TjAutbrkr60` (`sceNpWebApi2SetRequestTimeout`):
   `libSceNpWebApi2.prx` now exports it and the two push-event calls GT7 imports.
-  The port then reaches the guest libc start-up code and crashes at
-  `call *0x48(%rax)` with `rax = 0xc0` inside `libc.prx.guest.prx`. The cause is
-  not known yet.
+  Linux game-serial detection and `SHADGT_GAME=gt7` now keep `/app0` on
+  `app0/CUSA24769`. The port still aborts soon after that
+  (`terminate called without an active exception`).

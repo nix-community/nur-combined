@@ -11,13 +11,17 @@
   `libSceNpWebApi2.prx`. `nid_patcher` exports them as the NIDs GT7 imports
   (`TjAutbrkr60`, `1OLgvahaSco`, `KWkc6Q3tjXc`). The package's install check
   now requires those three exports.
+- Linux `GameSerial::Detect()` always reported GT Sport (`CUSA03220`) unless
+  `SHADGT_GAME=gt7` was set, so a ported `GT7` mapped `/app0` to the bare
+  `app0` folder and then crashed in guest `sceLibcBacktraceSelf`. Detection
+  now reads `/proc/self/exe` (including the `GT7` stem without `.exe`), and
+  `rygt7`'s wrapper exports `SHADGT_GAME=gt7`. Its postInstall smoke reads
+  `logs/CUSA24769/stderr.log` and requires the `app0/CUSA24769` line.
 
 ### Remaining
 
-- The prepared GT7 now prints its launch, memory and app0 lines, then
-  segfaults in the guest libc start-up code: `call *0x48(%rax)` with
-  `rax = 0xc0` inside `libc.prx.guest.prx`. The cause (for example an
-  uninitialised thread pointer or TCB) is unknown. No GPU or display is
+- With the correct serial, GT7 still aborts soon after startup
+  (`terminate called without an active exception`). No GPU or display is
   available on this host, so rendering stays unverified.
 
 ## 2026-12-13

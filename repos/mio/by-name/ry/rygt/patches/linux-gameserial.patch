@@ -1,0 +1,37 @@
+--- a/core/libs/GameSerial.hpp
++++ b/core/libs/GameSerial.hpp
+@@ -20,6 +20,7 @@
+ #include <windows.h>
+ #else
+ #include <cstdio>
++#include <unistd.h>
+ #endif
+ 
+ namespace GameSerial {
+@@ -80,6 +81,26 @@
+     for (const wchar_t* c = path; *c; ++c) if (*c == L'\\' || *c == L'/') name = c + 1;
+     return IsGt7ExeName(name); // FEAT-RT-082: either name
+ #else
++    // Linux has no GetModuleFileName; read the executable path and match the same
++    // GT7 names Windows uses, also accepting the stem without ".exe" (ryty drops it).
++    char path[4096]{};
++    const ssize_t length = ::readlink("/proc/self/exe", path, sizeof(path) - 1);
++    if (length <= 0) return false;
++    path[static_cast<std::size_t>(length)] = '\0';
++    const char* name = path;
++    for (const char* c = path; *c; ++c) if (*c == '/') name = c + 1;
++    for (const char* exe : kGt7Exes) {
++        if (SameText(name, exe)) return true;
++        const char* end = exe;
++        while (*end) ++end;
++        if (end - exe >= 4 && SameText(end - 4, ".exe")) {
++            char stem[64]{};
++            const std::size_t stemLength = static_cast<std::size_t>(end - exe - 4);
++            if (stemLength >= sizeof(stem)) continue;
++            for (std::size_t i = 0; i < stemLength; ++i) stem[i] = exe[i];
++            if (SameText(name, stem)) return true;
++        }
++    }
+     return false;
+ #endif
+ }

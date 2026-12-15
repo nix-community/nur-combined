@@ -48,6 +48,7 @@ stdenv.mkDerivation {
   ++ lib.optionals buildRuntimeLibs [ ./patches/gt7-posix-stub.patch ]
   ++ lib.optionals isLinux [
     ./patches/linux-dynamic-linking.patch
+    ./patches/linux-gameserial.patch
     ./patches/linux-ps4-interp.patch
     ./patches/linux-socket.patch
     ./patches/linux-runtime.patch
