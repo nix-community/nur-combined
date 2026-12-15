@@ -100,12 +100,12 @@
             "name": null,
             "owner": "github",
             "repo": "spec-kit",
-            "rev": "v1.5.0",
-            "sha256": "sha256-J+ayRK6fXtz4M48NmbV3agXqhCGHPuXcWcL9UuIwmEk=",
+            "rev": "v1.5.1",
+            "sha256": "sha256-hsdNJrl3gxYY78MkG/kXNbifk38huUyDu+8oQXSDAm8=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v1.5.0"
+        "version": "v1.5.1"
     },
     "timew-sync-client": {
         "cargoLock": null,
