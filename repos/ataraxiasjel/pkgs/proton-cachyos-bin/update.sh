@@ -17,6 +17,17 @@ fi
 # The default package owns the x86_64 and arm64 sources; the v3 package
 # owns the x86_64-v3 source. update-source-version patches both the
 # version and the matching hash in this file.
-update-source-version "pkgsCross.gnu64.proton-cachyos-bin" "$version" --ignore-same-version
-update-source-version "pkgsCross.aarch64-multiplatform.proton-cachyos-bin" "$version" --ignore-same-version
-update-source-version "pkgsCross.gnu64.proton-cachyos-bin-v3" "$version" --ignore-same-version
+update-source-version "pkgsCross.gnu64.proton-cachyos-bin" "$version" \
+  --ignore-same-version --ignore-same-hash
+
+# nix-build refuses to build foreign fixed-output derivations, so
+# update-source-version cannot hash the aarch64 tarball on an x86_64 runner.
+# Prefetch it natively; --unpack produces fetchzip's hash and --name matches
+# the store path fetchzip expects.
+url="$(nix-instantiate --eval --strict --raw -E "with (import ./. {}); pkgsCross.aarch64-multiplatform.proton-cachyos-bin.src.url")"
+hash="$(nix store prefetch-file --unpack --name source --json "$url" | jq --raw-output .hash)"
+update-source-version "pkgsCross.aarch64-multiplatform.proton-cachyos-bin" "$version" "$hash" \
+  --ignore-same-version --ignore-same-hash
+
+update-source-version "pkgsCross.gnu64.proton-cachyos-bin-v3" "$version" \
+  --ignore-same-version --ignore-same-hash

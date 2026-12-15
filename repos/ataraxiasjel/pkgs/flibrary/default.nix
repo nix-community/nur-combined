@@ -22,7 +22,8 @@
   makeWrapper,
   buildNpmPackage,
   writeShellScriptBin,
-  nix-update-script,
+  writeShellApplication,
+  nix-update,
   coreutils,
 }:
 
@@ -181,12 +182,16 @@ stdenv.mkDerivation (finalAttrs: {
 
   passthru = {
     reactApp = mkReactApp finalAttrs.version finalAttrs.src;
-    updateScript = nix-update-script {
-      extraArgs = [
-        "--subpackage"
-        "reactApp"
-      ];
-    };
+    updateScript = "${
+      writeShellApplication {
+        name = "update-flibrary";
+        runtimeInputs = [ nix-update ];
+        text = ''
+          nix-update --version-regex 'Release/2/(.*)' "$@"
+          nix-update --version=skip --no-src --subpackage reactApp "$@"
+        '';
+      }
+    }/bin/update-flibrary";
   };
 
   meta = {

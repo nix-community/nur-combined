@@ -13,5 +13,14 @@ if [[ "$version" == "$oldVersion" ]]; then
   exit 0
 fi
 
-update-source-version "pkgsCross.gnu64.proton-ge-bin" "$version" --ignore-same-version
-update-source-version "pkgsCross.aarch64-multiplatform.proton-ge-bin" "$version" --ignore-same-version
+update-source-version "pkgsCross.gnu64.$attr" "$version" \
+  --ignore-same-version --ignore-same-hash
+
+# nix-build refuses to build foreign fixed-output derivations, so
+# update-source-version cannot hash the aarch64 tarball on an x86_64 runner.
+# Prefetch it natively; --unpack produces fetchzip's hash and --name matches
+# the store path fetchzip expects.
+url="$(nix-instantiate --eval --strict --raw -E "with (import ./. {}); pkgsCross.aarch64-multiplatform.$attr.src.url")"
+hash="$(nix store prefetch-file --unpack --name source --json "$url" | jq --raw-output .hash)"
+update-source-version "pkgsCross.aarch64-multiplatform.$attr" "$version" "$hash" \
+  --ignore-same-version --ignore-same-hash

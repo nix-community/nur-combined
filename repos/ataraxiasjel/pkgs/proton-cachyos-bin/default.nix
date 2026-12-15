@@ -4,6 +4,7 @@
   writeShellApplication,
   curl,
   jq,
+  nix,
   common-updater-scripts,
   mkProtonBinDerivation,
   # null installs the native build (x86_64 on x86_64, arm64 on aarch64);
@@ -18,7 +19,7 @@
 # the change.
 (mkProtonBinDerivation (finalAttrs: {
   pname = "proton-cachyos-bin" + lib.optionalString (variant == "x86_64_v3") "-v3";
-  version = "11.0-20261015";
+  version = "11.0-20261203";
 
   steamDisplayName = if variant == "x86_64_v3" then "Proton-CachyOS-v3" else "Proton-CachyOS";
 
@@ -28,17 +29,17 @@
         x86_64 = {
           system = "x86_64-linux";
           asset = "x86_64";
-          hash = "sha256-Vb1AvDQLIpgxr3ABPMstM3DFRN1tfUD+6OnhQirMnAQ=";
+          hash = "sha256-e+Kp7hejh741imop5Sc4I45NuVIye4tKWZnrMzfeXSQ=";
         };
         x86_64_v3 = {
           system = "x86_64-linux";
           asset = "x86_64_v3";
-          hash = "sha256-USZ7wVV069xmGJdtyg6b/pdv7qqLkUkSZEyHiiVIs1o=";
+          hash = "sha256-NvZqYRqNwcvPDdwfevQrm7tbOT4LxIO/9zAM8T+abro=";
         };
         arm64 = {
           system = "aarch64-linux";
           asset = "arm64";
-          hash = "sha256-xV683d43wjkDyERXknf4yDzQbWVlD3w+Wo4H6AxeIis=";
+          hash = "sha256-Mwi4hHaMpdaJRsZXNdJEaBqg66mL/gGd9ugymWk8iUI=";
         };
       };
 
@@ -78,6 +79,7 @@
         runtimeInputs = [
           curl
           jq
+          nix
           common-updater-scripts
         ];
 
