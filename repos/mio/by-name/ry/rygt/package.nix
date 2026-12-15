@@ -49,6 +49,7 @@ stdenv.mkDerivation {
   ++ lib.optionals isLinux [
     ./patches/linux-dynamic-linking.patch
     ./patches/linux-gameserial.patch
+    ./patches/linux-rygt-app0-env.patch
     ./patches/linux-ps4-interp.patch
     ./patches/linux-socket.patch
     ./patches/linux-runtime.patch
@@ -89,6 +90,11 @@ stdenv.mkDerivation {
     "-DBUILD_TESTING=OFF"
     "-DRTY_ENABLE_LTO=OFF"
     "-DFFMPEG_PREBUILT_DIR=${ffmpeg}"
+  ]
+  # Recomp/runtime: portable x86-64-v3 (not -march=native). Renderer CMake already sets this.
+  ++ lib.optionals stdenv.hostPlatform.isx86_64 [
+    "-DCMAKE_C_FLAGS=-march=x86-64-v3"
+    "-DCMAKE_CXX_FLAGS=-march=x86-64-v3"
   ]
   ++ lib.optionals buildRuntimeLibs [ "-DRYGT_GT7_STUB_SOURCE_DIR=${./gt7}" ]
   ++ lib.optionals isLinux [

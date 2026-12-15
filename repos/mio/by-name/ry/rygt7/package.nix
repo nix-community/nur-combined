@@ -101,30 +101,35 @@ rygt.overrideAttrs (old: {
       chmod 755 "$game/GT7"
       cat > "$out/bin/GT7" <<EOF
     #!${stdenv.shell}
-    cd "$game" || exit 1
+    # Readonly dump stays in the store (RYGT_APP0). Writable state is under
+    # XDG — never symlink or copy the store tree into HOME for discovery.
+    data="\''${XDG_DATA_HOME:-\$HOME/.local/share}/rygt7"
+    mkdir -p "\$data/logs/CUSA24769"
     # GameSerial on Linux used to always pick GT Sport unless this is set; keep
     # it even after /proc/self/exe detection so a renamed binary still runs as GT7.
     export SHADGT_GAME=gt7
-    exec ./GT7 "\$@"
+    export RYGT_APP0="$game/app0/CUSA24769"
+    export RYGT_LOG_DIRECTORY="\$data/logs/CUSA24769"
+    cd "\$data" || exit 1
+    exec "$game/GT7" "\$@"
     EOF
       chmod 755 "$out/bin/GT7"
 
       ${lib.optionalString (!isDarwin) ''
-        # Smoke while $out is still writable. The runtime freopens stderr onto
-        # logs/<serial>/stderr.log, so the shell redirect stays empty; read that
-        # log. Wrong serial used to map /app0 to the bare app0 folder.
+        # Smoke with a throwaway writable root; /app0 must resolve via RYGT_APP0
+        # to the store dump (not a HOME copy). Stderr is freopen'd into the log.
+        smoke="$TMPDIR/rygt7-smoke"
+        mkdir -p "$smoke"
         set +e
-        timeout 30 "$out/bin/GT7" >/dev/null 2>/dev/null
+        env XDG_DATA_HOME="$smoke" HOME="$smoke" timeout 30 "$out/bin/GT7" >/dev/null 2>/dev/null
         status=$?
         set -e
-        log="$game/logs/CUSA24769/stderr.log"
+        log="$smoke/rygt7/logs/CUSA24769/stderr.log"
         if ! grep -q 'app0/CUSA24769' "$log"; then
           echo "GT7 smoke check did not report app0/CUSA24769 (exit $status):" >&2
           cat "$log" >&2 || true
           exit 1
         fi
-        # Drop the writable layout the smoke created so the store stays clean.
-        rm -rf "$game/logs" "$game/temp0" "$game/user"
       ''}
   '';
 
@@ -135,8 +140,8 @@ rygt.overrideAttrs (old: {
         test -e "$prx"
       done
       grep -q 'SHADGT_GAME=gt7' "$out/bin/GT7"
+      grep -q 'RYGT_APP0=' "$out/bin/GT7"
     '';
-
   passthru = (old.passthru or { }) // {
     inherit gt7ps4;
   };

@@ -33,6 +33,9 @@
   - If there is a prior release/tag or known base version: `version = "<base-version>-unstable-<YYYY-MM-DD>";` (e.g. `"5.0-unstable-2026-04-21"` or `"6.0.0-unstable-2026-10-03"`).
   - If there are no prior releases: `version = "0-unstable-<YYYY-MM-DD>";`.
   - Put the git commit hash in a separate attribute or local binding (`rev = "...";` or `commit = "...";`) rather than in `version`.
+- Readonly game dumps, prepared/recompiled assets, and other store inputs must be found in `$out` (or another store path) via env vars, patches, or `$ORIGIN`/`rpath` — never by symlinking them into `$HOME`/`XDG_*`, and never by copying them into `$HOME`/`XDG_*` for the app to discover. Writable user state (saves, logs, caches, configs) may use `$HOME`/`XDG_*`; keep that separate from readonly store data.
+- Build-time recompilation and preparation must be portable across every machine of the same microarchitecture level (for example all `x86-64-v3` hosts). Do not bake host-CPU-native codegen (`-march=native` / equivalent), machine-specific paths, or prep outputs that only work on the builder. The derivation result for a given arch level must run on any other machine of that level.
+- Recompiled games and similar native recomp packages on `x86_64`: compile for **x86-64-v3** (`-march=x86-64-v3` and the package's matching SIMD/CPU knobs, e.g. AVX2). Do not target generic `x86-64` or the builder's native CPU unless the package is explicitly not a recomp game.
 
 ## Usual update workflow
 

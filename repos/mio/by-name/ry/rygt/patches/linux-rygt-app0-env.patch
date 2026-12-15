@@ -1,0 +1,15 @@
+--- a/core/libs/prx/libc/src/AppOverlay.cpp
++++ b/core/libs/prx/libc/src/AppOverlay.cpp
+@@ -210,6 +210,12 @@
+ }
+ 
+ std::filesystem::path App0Top(const std::filesystem::path& root, const std::string& serial) {
++    // Absolute /app0 tree (Nix store dump, etc.): find it there; do not copy or symlink into HOME.
++    if (const char* app0_env = std::getenv("RYGT_APP0"); app0_env && *app0_env) {
++        std::error_code error;
++        auto path = std::filesystem::weakly_canonical(app0_env, error);
++        return error ? std::filesystem::path(app0_env) : path;
++    }
+     const auto app0 = root / "app0";
+     std::error_code error;
+     if (!serial.empty() && std::filesystem::is_directory(app0 / serial, error)) return app0 / serial;
