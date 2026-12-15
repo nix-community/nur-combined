@@ -69,7 +69,7 @@ Update Mozilla Addons:
     - mozilla-addons-to-nix $FIREFOX_INPUT $FIREFOX_OUTPUT
     - |
       if [ "$(git status --porcelain --untracked-files=no)" ] ; then
-        git commit -m "Automatic update of Firefox addons" $FIREFOX_OUTPUT pkgs/firefox-addons/zotero.nix pkgs/firefox-addons/bypass-paywalls-clean.nix pkgs/firefox-addons/ubol.nix
+        git commit -m "Automatic update of Firefox addons" $FIREFOX_OUTPUT pkgs/firefox-addons/zotero.nix pkgs/firefox-addons/bypass-paywalls-clean.nix
       else
         echo No changes to commit
       fi
