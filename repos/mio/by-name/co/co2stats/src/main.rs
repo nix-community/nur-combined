@@ -329,6 +329,8 @@ struct CharttyView {
     // device identity check (ATI)
     identity_pending: bool,
     identity_deadline: Option<f64>,
+    // Readings that arrived before the device was verified: (received_at, raw).
+    pending_readings: Vec<(f64, String)>,
     saved_serial_autoconnect_paused: bool,
     last_autoconnect_attempt: f64,
     // input
@@ -386,6 +388,7 @@ impl CharttyView {
             serial_schema_ready: false,
             identity_pending: false,
             identity_deadline: None,
+            pending_readings: vec![],
             saved_serial_autoconnect_paused: false,
             last_autoconnect_attempt: 0.0,
             input_state: None,
@@ -495,6 +498,7 @@ impl CharttyView {
         // Ask the card to identify itself before we accept its readings.
         self.identity_pending = true;
         self.identity_deadline = Some(now_secs() + 5.0);
+        self.pending_readings.clear();
         self.send_serial("ATI");
         self.send_serial("?");
         let latest = self.store.latest_timestamp();
@@ -520,6 +524,7 @@ impl CharttyView {
         self.connected = false;
         self.identity_pending = false;
         self.identity_deadline = None;
+        self.pending_readings.clear();
         self.expecting_log_dump = false;
         self.log_dump_active = false;
         self.log_dump_times = None;
@@ -551,12 +556,20 @@ impl CharttyView {
     }
 
     fn process_line(&mut self, raw: &str) {
+        self.process_line_at(raw, now_secs());
+    }
+
+    fn process_line_at(&mut self, raw: &str, received_at: f64) {
         let cmd = raw.trim().to_uppercase();
         if is_card_identity(raw) {
             if self.identity_pending {
                 self.identity_pending = false;
                 self.identity_deadline = None;
                 self.log("Verified device: CO2 Card Prototype 1.0");
+                let pending = std::mem::take(&mut self.pending_readings);
+                for (ts, line) in pending {
+                    self.process_line_at(&line, ts);
+                }
             }
             return;
         }
@@ -630,8 +643,9 @@ impl CharttyView {
                         raw
                     ));
                 } else if self.identity_pending {
+                    self.pending_readings.push((received_at, raw.to_string()));
                     self.log(&format!(
-                        "! Ignored reading before device verification: {}",
+                        "! Saved reading before device verification: {}",
                         raw
                     ));
                 } else if self.headers.is_empty() || (self.connected && !self.serial_schema_ready) {
@@ -644,7 +658,7 @@ impl CharttyView {
                             self.raw_values[i] = v.clone();
                         }
                     }
-                    self.record_reading(now_secs(), &values);
+                    self.record_reading(received_at, &values);
                 }
             }
         }
@@ -727,6 +741,7 @@ impl CharttyView {
         {
             self.identity_pending = false;
             self.identity_deadline = None;
+            self.pending_readings.clear();
             let message =
                 "Device did not identify as CO2 Card Prototype 1.0; disconnected.".to_string();
             self.log(&message);
@@ -1470,13 +1485,135 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        LogDumpTimes, ReadingStore, SerialEvent, SerialFramer, format_local_time,
+        CharttyView, LogDumpTimes, ReadingStore, SerialEvent, SerialFramer, format_local_time,
         is_card_identity, readings_csv, run_serial, trim_readings,
     };
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, mpsc};
     use std::thread;
     use std::time::Duration;
+
+    fn test_view(store: Arc<ReadingStore>) -> CharttyView {
+        CharttyView {
+            store,
+            headers: vec![],
+            prefixes: vec![],
+            suffixes: vec![],
+            raw_values: vec![],
+            active_header: None,
+            active_range: "10m".to_string(),
+            serial_tx: None,
+            serial_stop: Arc::new(AtomicBool::new(false)),
+            serial_rx: None,
+            available_ports: vec![],
+            selected_port_idx: 0,
+            connected: true,
+            serial_schema_ready: false,
+            identity_pending: false,
+            identity_deadline: None,
+            pending_readings: vec![],
+            saved_serial_autoconnect_paused: false,
+            last_autoconnect_attempt: 0.0,
+            input_state: None,
+            pending_submit: false,
+            pending_command: None,
+            expecting_log_dump: false,
+            log_dump_active: false,
+            log_dump_times: None,
+            recovery_pending: false,
+            last_heartbeat: 0.0,
+            log_request_deadline: None,
+            debug_lines: vec![],
+            debug_visible: false,
+            log_state: None,
+            log_snapshot: String::new(),
+            commands_visible: false,
+            export_status: None,
+            exporting: false,
+            status_message: None,
+        }
+    }
+
+    fn view_with_schema(store: &Arc<ReadingStore>) -> CharttyView {
+        let mut view = test_view(store.clone());
+        view.process_line("HEADER:");
+        view.process_line("CO2,HUMIDITY,TEMPERATURE");
+        view.process_line("PREFIX:");
+        view.process_line("<");
+        view.process_line("SUFFIX:");
+        view.process_line(">");
+        view
+    }
+
+    #[test]
+    fn header_prefix_and_suffix_lines_set_the_serial_schema() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let view = view_with_schema(&store);
+        assert_eq!(view.headers, ["CO2", "HUMIDITY", "TEMPERATURE"]);
+        assert_eq!(view.prefixes, ["<"]);
+        assert_eq!(view.suffixes, [">"]);
+        assert_eq!(view.raw_values.len(), 3);
+        assert!(view.serial_schema_ready);
+        assert_eq!(view.active_header.as_deref(), Some("CO2"));
+    }
+
+    #[test]
+    fn reading_before_verification_is_saved_after_the_device_identifies() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let mut view = view_with_schema(&store);
+        view.identity_pending = true;
+        view.process_line_at("636,28.7,29.4", 100.0);
+        assert!(store.read_points("CO2", 0., 10_000.).is_empty());
+        assert_eq!(view.pending_readings.len(), 1);
+
+        view.process_line_at("CO2 Card Prototype 1.0", 101.0);
+        assert!(!view.identity_pending);
+        assert!(view.pending_readings.is_empty());
+        let points = store.read_points("CO2", 0., 10_000.);
+        assert_eq!(points.len(), 1);
+        assert_eq!(points[0].timestamp, 100.0);
+        assert_eq!(points[0].value, 636.0);
+        assert_eq!(store.read_points("TEMPERATURE", 0., 10_000.)[0].value, 29.4);
+        assert_eq!(view.raw_values, ["636", "28.7", "29.4"]);
+    }
+
+    #[test]
+    fn reading_before_header_and_verification_is_kept_until_both_arrive() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let mut view = test_view(store.clone());
+        view.identity_pending = true;
+        view.process_line_at("636,28.7,29.4", 100.0);
+        view.process_line("HEADER:");
+        view.process_line("CO2,HUMIDITY,TEMPERATURE");
+        view.process_line_at("CO2 Card Prototype 1.0", 101.0);
+        assert_eq!(store.read_points("CO2", 0., 10_000.).len(), 1);
+    }
+
+    #[test]
+    fn log_dump_readings_use_recovered_times_and_stop_at_logend() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let mut view = view_with_schema(&store);
+        view.log_dump_active = true;
+        view.log_dump_times = Some(LogDumpTimes::new(1_000.0, 600.0));
+        view.process_line_at("500,40,21", 1_000.0);
+        view.process_line_at("501,41,21.5", 1_001.0);
+        view.process_line("LOGEND");
+        assert!(!view.log_dump_active);
+        let points = store.read_points("CO2", 0., 10_000.);
+        assert_eq!(points.len(), 2);
+        assert_eq!(points[0].timestamp, 400.0);
+        assert_eq!(points[1].timestamp, 1_000.0);
+    }
+
+    #[test]
+    fn live_readings_are_suppressed_while_recovery_is_pending() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let mut view = view_with_schema(&store);
+        view.recovery_pending = true;
+        view.process_line_at("636,28.7,29.4", 100.0);
+        assert!(store.read_points("CO2", 0., 10_000.).is_empty());
+        assert!(view.pending_readings.is_empty());
+    }
 
     fn add(store: &ReadingStore, ts: f64, header: &str, value: &str) {
         store
