@@ -10,7 +10,7 @@ use gpui::*;
 use gpui_component::Disableable;
 use gpui_component::Root;
 use gpui_component::button::{Button, ButtonVariants};
-use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_component::scroll::ScrollableElement;
 use gpui_platform::application;
 use rusqlite::{Connection, params};
@@ -345,6 +345,8 @@ struct CharttyView {
     // debug
     debug_lines: Vec<String>,
     debug_visible: bool,
+    log_state: Option<Entity<TextareaState>>,
+    log_snapshot: String,
     // commands
     commands_visible: bool,
     // export
@@ -397,6 +399,8 @@ impl CharttyView {
             log_request_deadline: None,
             debug_lines: vec![],
             debug_visible: false,
+            log_state: None,
+            log_snapshot: String::new(),
             commands_visible: false,
             export_status: None,
             exporting: false,
@@ -1198,20 +1202,44 @@ impl Render for CharttyView {
             console = console.child(commands);
         }
         if self.debug_visible {
-            let mut log = div()
-                .id("serial-log")
-                .max_h(px(200.))
-                .overflow_y_scrollbar()
+            if self.log_state.is_none() {
+                let state = cx.new(|cx| TextareaState::new(window, cx));
+                self.log_state = Some(state);
+            }
+            let shown: Vec<&str> = self
+                .debug_lines
+                .iter()
+                .rev()
+                .take(80)
+                .map(String::as_str)
+                .collect();
+            let log_text = if shown.is_empty() {
+                "No serial activity yet".to_string()
+            } else {
+                shown.join("\n")
+            };
+            if log_text != self.log_snapshot {
+                let state = self.log_state.as_ref().unwrap();
+                state.update(cx, |state, cx| {
+                    state.set_value(log_text.clone(), window, cx);
+                });
+                self.log_snapshot = log_text;
+            }
+            let log_state = self.log_state.as_ref().unwrap();
+            let height = (shown.len().max(1) as f32 * 16. + 16.).clamp(40., 200.);
+            let log = div()
                 .bg(rgb(PAGE))
                 .rounded_md()
                 .p_3()
-                .text_size(px(12.));
-            if self.debug_lines.is_empty() {
-                log = log.child("No serial activity yet");
-            }
-            for line in self.debug_lines.iter().rev().take(80) {
-                log = log.child(div().child(line.clone()));
-            }
+                .text_size(px(12.))
+                .child(
+                    Textarea::new(log_state)
+                        .readonly(true)
+                        .appearance(false)
+                        .bordered(false)
+                        .w_full()
+                        .h(px(height)),
+                );
             console = console.child(log);
         }
 
