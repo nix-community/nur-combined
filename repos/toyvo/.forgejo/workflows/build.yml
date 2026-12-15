@@ -175,12 +175,22 @@ jobs:
           # Build the bot branch when the update job produced one,
           # otherwise the ref that triggered the workflow.
           ref: ${{ needs.update.outputs.branch }}
+      - name: Show nixpkgs version
+        timeout-minutes: 1
+        run: |
+          echo nixpkgs-unstable 
+          NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz" nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixpkgs-unstable.lib.version'
+          echo nixos-unstable 
+          NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz" nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
+          echo nixos-stable 
+          NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz" nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+          nix-instantiate --eval -E '(import ./.tack).nixos-stable.lib.version'
       - name: Check evaluation (NUR x86_64 nixpkgs-unstable)
         timeout-minutes: 1
         run: |
           export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz"
-          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
           nix-env -f ./.forgejo/workflows/nur-eval.nix -qa \* --meta --json \
             --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
             --option restrict-eval true \
@@ -192,8 +202,6 @@ jobs:
       - name: Check evaluation (flake x86_64 nixpkgs-unstable)
         run: |
           export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz"
-          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
           nix-env -f . -qa \* --meta --xml \
             --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
             --option restrict-eval true \
@@ -204,15 +212,11 @@ jobs:
       - name: Build nix packages (x86_64 nixpkgs-unstable)
         run: |
           export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixpkgs-unstable.tar.gz"
-          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
           nix shell -f '<nixpkgs>' nix-build-uncached -c nix-build-uncached ci.nix -A cacheOutputs
       - name: Check evaluation (NUR x86_64 nixos-unstable)
         timeout-minutes: 1
         run: |
           export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz"
-          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
           nix-env -f ./.forgejo/workflows/nur-eval.nix -qa \* --meta --json \
             --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
             --option restrict-eval true \
@@ -224,8 +228,6 @@ jobs:
       - name: Check evaluation (flake x86_64 nixos-unstable)
         run: |
           export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz"
-          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
           nix-env -f . -qa \* --meta --xml \
             --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
             --option restrict-eval true \
@@ -236,15 +238,11 @@ jobs:
       - name: Build nix packages (x86_64 nixos-unstable)
         run: |
           export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz"
-          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
           nix shell -f '<nixpkgs>' nix-build-uncached -c nix-build-uncached ci.nix -A cacheOutputs
       - name: Check evaluation (NUR x86_64 nixos-stable)
         timeout-minutes: 1
         run: |
           export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz"
-          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
           nix-env -f ./.forgejo/workflows/nur-eval.nix -qa \* --meta --json \
             --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
             --option restrict-eval true \
@@ -256,8 +254,6 @@ jobs:
       - name: Check evaluation (flake x86_64 nixos-stable)
         run: |
           export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz"
-          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
           nix-env -f . -qa \* --meta --xml \
             --allowed-uris 'https://static.rust-lang.org github: https://github.com https://api.github.com https://codeload.github.com' \
             --option restrict-eval true \
@@ -268,8 +264,6 @@ jobs:
       - name: Build nix packages (x86_64 nixos-stable)
         run: |
           export NIX_PATH="nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-26.11.tar.gz"
-          nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
-          nix-instantiate --eval -E '(import ./.tack).nixos-unstable.lib.version'
           nix shell -f '<nixpkgs>' nix-build-uncached -c nix-build-uncached ci.nix -A cacheOutputs
   merge:
     needs:

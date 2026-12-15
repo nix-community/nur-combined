@@ -52,9 +52,23 @@ in
     };
 
     contextSize = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 32768;
-      description = "Shared context size in tokens (-c). Lower if the box OOMs.";
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = 524288;
+      description = ''
+        Router-wide context size in tokens (-c). Lower if the box OOMs.
+        A command-line `-c` beats any `ctx-size` in a models preset, so set
+        this to null when per-model presets should own the context size.
+      '';
+    };
+
+    modelsPreset = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = ''
+        INI file passed as --models-preset: per-model overrides (context,
+        KV cache types, speculative decoding, sampling) keyed by model name
+        (the GGUF file or per-model subdirectory name in modelsDir).
+      '';
     };
 
     openFirewall = lib.mkEnableOption "opening the firewall for the llama-server port";
@@ -121,10 +135,16 @@ in
             "--models-dir"
             cfg.modelsDir
             "--no-models-autoload"
-            "-c"
-            (toString cfg.contextSize)
             "-ngl"
             (toString cfg.gpuLayers)
+          ]
+          ++ lib.optionals (cfg.contextSize != null) [
+            "-c"
+            (toString cfg.contextSize)
+          ]
+          ++ lib.optionals (cfg.modelsPreset != null) [
+            "--models-preset"
+            (toString cfg.modelsPreset)
           ]
           ++ cfg.extraArgs
         );

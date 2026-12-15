@@ -129,7 +129,33 @@
     port = 9931;
     # 32768 for real pi sessions: KV ~2GB fits VRAM with headroom now
     # (24GB UMA: K_M 14.4 + KV 2 + rs 0.6 + compute ~0.5 = ~17.5GB).
-    contextSize = 32768;
+    # null: context comes from the presets below (a CLI -c would override
+    # them). [*] keeps 32768 for the other models; Qwen4 sets 524288.
+    contextSize = null;
+    modelsPreset = pkgs.writeText "llama-models.ini" ''
+      version = 1
+
+      [*]
+      ctx-size = 524288
+
+      ; Qwen4-35B-A3B UD-IQ4_XS for pi at ~500k. Weights ~20.5GB on GPU,
+      ; 11.5GB engram table stays mmapped on NVMe (lazy). Only 10 of 40
+      ; layers carry a regular KV cache, so q8_0 KV at 512k is est. ~4GB
+      ; (unverified; measure). MTP head ships inside the GGUF.
+      [Qwen4-35B-A3B-UD-IQ4_XS]
+      ctx-size = 524288
+      cache-type-k = q8_0
+      cache-type-v = q8_0
+      spec-type = draft-mtp
+      spec-draft-n-max = 2
+      load-mode = mmap
+      lazy-mode = on
+      override-tensor = per_layer_token_embd=CPU
+      temp = 1.0
+      top-p = 0.95
+      top-k = 20
+      min-p = 0.0
+    '';
     # Full offload retry now that BIOS UMA is 16GB (was 512MB when the
     # 15.4GB ROCm buffer failed to place). Falls back to 32 on OOM.
     gpuLayers = "all";
@@ -161,8 +187,11 @@
   };
 
   boot.kernelParams = [
-    "ttm.pages_limit=5242880"
-    "ttm.page_pool_size=5242880"
+    # 26GiB GPU-addressable (of 30GiB): Qwen4-35B-A3B UD-IQ4_XS (~20.5GB
+    # on-GPU weights) + q8_0 KV at 500k ctx (~4GB est.). Limit only, not a
+    # reservation; was 5242880 (20GiB).
+    "ttm.pages_limit=6815744"
+    "ttm.page_pool_size=6815744"
     "amd_iommu=off"
   ];
   zramSwap.enable = true;
@@ -206,6 +235,20 @@
         ${pkgs.curl}/bin/curl "''${args[@]}"
         mv "$q.tmp" "$q"
       fi
+      # Qwen4-35B-A3B UD-IQ4_XS (32GB, 2 shards): router wants sharded GGUFs
+      # in a per-model subdir named like the preset section. Shard 2 is the
+      # 11.5GB engram table (mmapped, not GPU-resident). -C - resumes.
+      d=/var/lib/llama-models/Qwen4-35B-A3B-UD-IQ4_XS
+      mkdir -p "$d"
+      for n in 1 2; do
+        s=Qwen4-35B-A3B-UD-IQ4_XS-0000$n-of-00002.gguf
+        if [ ! -f "$d/$s" ]; then
+          args=(-L -C - -o "$d/$s.tmp" "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ4_XS/$s")
+          if [ -n "''${HF_TOKEN:-}" ]; then args=(-H "Authorization: Bearer $HF_TOKEN" "''${args[@]}"); fi
+          ${pkgs.curl}/bin/curl "''${args[@]}"
+          mv "$d/$s.tmp" "$d/$s"
+        fi
+      done
       chown -R llama:llama /var/lib/llama-models
     '';
     serviceConfig = {
