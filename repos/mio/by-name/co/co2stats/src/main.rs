@@ -343,6 +343,7 @@ struct CharttyView {
     log_dump_times: Option<LogDumpTimes>,
     recovery_pending: bool,
     last_heartbeat: f64,
+    last_auto_refresh: f64,
     log_request_deadline: Option<f64>,
     // debug
     debug_lines: Vec<String>,
@@ -399,6 +400,7 @@ impl CharttyView {
             log_dump_times: None,
             recovery_pending: false,
             last_heartbeat: now_secs(),
+            last_auto_refresh: 0.0,
             log_request_deadline: None,
             debug_lines: vec![],
             debug_visible: false,
@@ -547,6 +549,32 @@ impl CharttyView {
 
     fn request_refresh(&mut self) {
         if self.connected {
+            self.last_auto_refresh = now_secs();
+            self.send_serial("ATI");
+        }
+    }
+
+    // Ask the card for a reading when the picked range has no data, for example
+    // because time passed. Limit the request rate so the card is not flooded.
+    fn maybe_request_missing_readings(&mut self, now: f64) {
+        if !self.connected
+            || self.identity_pending
+            || self.recovery_pending
+            || self.expecting_log_dump
+            || self.log_dump_active
+        {
+            return;
+        }
+        let Some(header) = self.active_header.clone() else {
+            return;
+        };
+        if now - self.last_auto_refresh < 5.0 {
+            return;
+        }
+        let start = now - range_seconds(&self.active_range) as f64;
+        if self.store.read_points(&header, start, now).is_empty() {
+            self.log("No readings in range; asking card with ATI");
+            self.last_auto_refresh = now;
             self.send_serial("ATI");
         }
     }
@@ -739,6 +767,7 @@ impl CharttyView {
         }
         // heartbeat
         let now = now_secs();
+        self.maybe_request_missing_readings(now);
         let gap = now - self.last_heartbeat;
         if self.active_header.is_some() && now as u64 / 5 != self.last_heartbeat as u64 / 5 {
             cx.notify();
@@ -993,93 +1022,80 @@ impl Render for CharttyView {
             .get(self.selected_port_idx)
             .map(|(label, _)| label.as_str())
             .unwrap_or("No serial ports found");
-        let connection = panel()
+        let mut connection = panel()
             .flex()
-            .flex_col()
-            .gap_3()
+            .flex_row()
+            .items_center()
+            .flex_wrap()
+            .gap_2()
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_3()
-                    .flex_wrap()
-                    .child(
-                        div()
-                            .text_size(px(26.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("CO2Stats"),
-                    )
-                    .child(
-                        div()
-                            .rounded_full()
-                            .px_3()
-                            .py_1()
-                            .bg(rgb(if connected { SELECTED } else { PAGE }))
-                            .text_color(rgb(if connected { ACCENT } else { MUTED }))
-                            .child(if connected {
-                                "Serial connected"
-                            } else {
-                                "Keyboard mode"
-                            }),
-                    ),
+                    .text_size(px(22.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("CO2Stats"),
             )
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .flex_wrap()
-                    .gap_2()
-                    .child(div().text_color(rgb(MUTED)).child(port_label.to_owned()))
-                    .child(
-                        Button::new("scan")
-                            .label("Refresh ports")
-                            .outline()
-                            .disabled(connected)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.refresh_ports();
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("next-port")
-                            .label("Next port")
-                            .outline()
-                            .disabled(connected || self.available_ports.len() < 2)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.selected_port_idx =
-                                    (this.selected_port_idx + 1) % this.available_ports.len();
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("refresh-card")
-                            .label("Refresh card")
-                            .outline()
-                            .disabled(!connected)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.request_refresh();
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("connection")
-                            .label(if connected { "Disconnect" } else { "Connect" })
-                            .primary()
-                            .disabled(!connected && self.selected_port_device().is_none())
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if this.connected {
-                                    this.saved_serial_autoconnect_paused = true;
-                                    this.status_message = None;
-                                    this.disconnect_serial(cx);
-                                } else {
-                                    this.connect_serial(cx);
-                                }
-                            })),
-                    ),
+                    .rounded_full()
+                    .px_3()
+                    .py_1()
+                    .bg(rgb(if connected { SELECTED } else { PAGE }))
+                    .text_color(rgb(if connected { ACCENT } else { MUTED }))
+                    .child(if connected {
+                        "Serial connected"
+                    } else {
+                        "Keyboard mode"
+                    }),
+            )
+            .child(div().text_color(rgb(MUTED)).child(port_label.to_owned()))
+            .child(
+                Button::new("scan")
+                    .label("Refresh ports")
+                    .outline()
+                    .disabled(connected)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.refresh_ports();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("next-port")
+                    .label("Next port")
+                    .outline()
+                    .disabled(connected || self.available_ports.len() < 2)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.selected_port_idx =
+                            (this.selected_port_idx + 1) % this.available_ports.len();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("refresh-card")
+                    .label("Refresh card")
+                    .outline()
+                    .disabled(!connected)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.request_refresh();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("connection")
+                    .label(if connected { "Disconnect" } else { "Connect" })
+                    .primary()
+                    .disabled(!connected && self.selected_port_device().is_none())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if this.connected {
+                            this.saved_serial_autoconnect_paused = true;
+                            this.status_message = None;
+                            this.disconnect_serial(cx);
+                        } else {
+                            this.connect_serial(cx);
+                        }
+                    })),
             );
 
-        let mut readings = div().flex().flex_wrap().gap_3();
+        let mut readings = div().flex().flex_wrap().gap_2().flex_1().min_w(px(420.));
         for (i, header) in self
             .headers
             .iter()
@@ -1121,6 +1137,7 @@ impl Render for CharttyView {
                     })),
             );
         }
+        connection = connection.child(readings);
 
         let mut history = panel().flex().flex_col().gap_3().child(
             div()
@@ -1294,7 +1311,6 @@ impl Render for CharttyView {
                     .flex_col()
                     .gap_3()
                     .child(connection)
-                    .child(readings)
                     .child(history)
                     .child(console),
             )
@@ -1543,6 +1559,7 @@ mod tests {
             log_dump_times: None,
             recovery_pending: false,
             last_heartbeat: 0.0,
+            last_auto_refresh: 0.0,
             log_request_deadline: None,
             debug_lines: vec![],
             debug_visible: false,
@@ -1645,6 +1662,29 @@ mod tests {
         view.select_range("1m");
         assert_eq!(view.active_range, "1m");
         assert_eq!(rx.try_recv().unwrap(), "ATI");
+    }
+
+    #[test]
+    fn missing_readings_in_range_ask_the_card_for_a_reading() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let (tx, rx) = mpsc::channel();
+        let mut view = view_with_schema(&store);
+        view.serial_tx = Some(tx);
+        view.active_range = "1m".to_string();
+        store
+            .add_reading_at(100.0, &["CO2".to_string()], &["500".to_string()])
+            .unwrap();
+        view.maybe_request_missing_readings(10_000.0);
+        assert_eq!(rx.try_recv().unwrap(), "ATI");
+        // Do not flood the card with requests.
+        view.maybe_request_missing_readings(10_001.0);
+        assert!(rx.try_recv().is_err());
+        // A reading inside the range stops the request.
+        store
+            .add_reading_at(10_010.0, &["CO2".to_string()], &["500".to_string()])
+            .unwrap();
+        view.maybe_request_missing_readings(10_010.0);
+        assert!(rx.try_recv().is_err());
     }
 
     #[test]
