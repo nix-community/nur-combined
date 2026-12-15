@@ -545,6 +545,12 @@ impl CharttyView {
         }
     }
 
+    fn request_refresh(&mut self) {
+        if self.connected {
+            self.send_serial("ATI");
+        }
+    }
+
     fn start_log_recovery(&mut self, secs: i64) {
         if !self.connected {
             return;
@@ -1037,6 +1043,16 @@ impl Render for CharttyView {
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.selected_port_idx =
                                     (this.selected_port_idx + 1) % this.available_ports.len();
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("refresh-card")
+                            .label("Refresh card")
+                            .outline()
+                            .disabled(!connected)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.request_refresh();
                                 cx.notify();
                             })),
                     )
@@ -1613,6 +1629,21 @@ mod tests {
         view.process_line_at("636,28.7,29.4", 100.0);
         assert!(store.read_points("CO2", 0., 10_000.).is_empty());
         assert!(view.pending_readings.is_empty());
+    }
+
+    #[test]
+    fn refresh_sends_ati_only_while_connected() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let (tx, rx) = mpsc::channel();
+        let mut view = view_with_schema(&store);
+        view.serial_tx = Some(tx);
+        view.request_refresh();
+        assert_eq!(rx.try_recv().unwrap(), "ATI");
+        assert!(rx.try_recv().is_err());
+
+        view.connected = false;
+        view.request_refresh();
+        assert!(rx.try_recv().is_err());
     }
 
     fn add(store: &ReadingStore, ts: f64, header: &str, value: &str) {
