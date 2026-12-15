@@ -73,6 +73,7 @@ in
       self.tmuxPlugins.yank
       self.tree
       self.unzip
+      self.watchman
       self.wget
       self.xev
       self.xeyes
