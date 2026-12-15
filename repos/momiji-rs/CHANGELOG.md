@@ -11,11 +11,27 @@ Conformance is tracked separately as a ratchet against the official
 
 ## [Unreleased]
 
+## [0.23.2] - 2026-12-15
+
 ### Fixed
 
 - The npm CLI's watch poller now detects edits that land during a directory
   scan, even when an unrelated change such as removing an output also
   updates a directory timestamp in the same sweep.
+- With multiple watch inputs, rebuilding one entry no longer hides changes
+  needed by another entry or repeatedly reports an unchanged error. Jobs
+  that share a dependency and write to the same output also stop rebuilding
+  on idle notifications.
+
+### Performance
+
+- The parser collects `@include` content directly into a shared slice.
+  With 1,024 two-declaration blocks, this saved 1,024 allocations and
+  160 KiB of cumulative allocation requests on macOS arm64.
+- Identifier parsing reuses scratch buffers across interpolations. The
+  dense interpolation test made 1,024 fewer reallocations, though the
+  full compile took 3.1% longer on Linux x86-64.
+  [Measurements and reproduction](https://github.com/momiji-rs/sasso/blob/v0.23.2/bench/perf_audit_2026-12-15.md)
 
 ## [0.23.1] - 2026-12-15
 
@@ -4578,7 +4594,8 @@ real-world SCSS byte-identically to dart-sass.
 - Distribution: CLI binary (prebuilt via cargo-dist), library crate, and a
   zero-dependency WebAssembly build published to npm as `@momiji-rs/sasso`.
 
-[Unreleased]: https://github.com/momiji-rs/sasso/compare/v0.23.1...HEAD
+[Unreleased]: https://github.com/momiji-rs/sasso/compare/v0.23.2...HEAD
+[0.23.2]: https://github.com/momiji-rs/sasso/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/momiji-rs/sasso/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/momiji-rs/sasso/compare/v0.22.3...v0.23.0
 [0.22.3]: https://github.com/momiji-rs/sasso/compare/v0.22.2...v0.22.3
