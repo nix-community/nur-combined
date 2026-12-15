@@ -353,7 +353,7 @@
     },
     "pipewire-bluez5-lhdc-git": {
         "cargoLock": null,
-        "date": "2026-12-14",
+        "date": "2026-12-15",
         "extract": null,
         "name": "pipewire-bluez5-lhdc-git",
         "passthru": null,
@@ -363,13 +363,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "9c8f9fe6b53613a95a0239e57fdb7fdda507d485",
-            "sha256": "sha256-fAbp6sYdenwjhLQ5n1a9+NbN1pLc2bmT0xXjDK8Esi8=",
+            "rev": "82ef15831a20cf553112b4685b0cd56b288177f8",
+            "sha256": "sha256-xzzPYIQzZFZrs54Gm7U+F2ys+l+ThUul6y2Ml2q43rc=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://gitlab.freedesktop.org/pipewire/pipewire.git"
         },
-        "version": "9c8f9fe6b53613a95a0239e57fdb7fdda507d485"
+        "version": "82ef15831a20cf553112b4685b0cd56b288177f8"
     },
     "pwasio": {
         "cargoLock": null,

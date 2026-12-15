@@ -224,17 +224,17 @@
   };
   pipewire-bluez5-lhdc-git = {
     pname = "pipewire-bluez5-lhdc-git";
-    version = "9c8f9fe6b53613a95a0239e57fdb7fdda507d485";
+    version = "82ef15831a20cf553112b4685b0cd56b288177f8";
     src = fetchgit {
       url = "https://gitlab.freedesktop.org/pipewire/pipewire.git";
-      rev = "9c8f9fe6b53613a95a0239e57fdb7fdda507d485";
+      rev = "82ef15831a20cf553112b4685b0cd56b288177f8";
       fetchSubmodules = false;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-fAbp6sYdenwjhLQ5n1a9+NbN1pLc2bmT0xXjDK8Esi8=";
+      sha256 = "sha256-xzzPYIQzZFZrs54Gm7U+F2ys+l+ThUul6y2Ml2q43rc=";
     };
-    date = "2026-12-14";
+    date = "2026-12-15";
   };
   pwasio = {
     pname = "pwasio";
