@@ -30,14 +30,14 @@ impl Parser {
         self.skip_ws_inline();
         let to = self.additive()?;
         let body = self.parse_braced_body()?;
-        Ok(Stmt::For {
+        Ok(Stmt::For(Box::new(ForStmt {
             var,
             from,
             to,
             inclusive,
             body,
             from_pos,
-        })
+        })))
     }
 
     /// `@each $v[, $k…] in <list> { … }`.
@@ -63,12 +63,12 @@ impl Parser {
         let list_pos = self.sc.position();
         let list = self.parse_value()?;
         let body = self.parse_braced_body()?;
-        Ok(Stmt::Each {
+        Ok(Stmt::Each(Box::new(EachStmt {
             vars,
             list,
             body,
             list_pos,
-        })
+        })))
     }
 
     /// `@while <cond> { … }`.
@@ -91,8 +91,7 @@ impl Parser {
         });
         loop {
             let mark = self.sc.mark();
-            let mut discard = Vec::new();
-            self.skip_trivia(&mut discard)?;
+            self.skip_trivia(false)?;
             if self.sc.peek() != Some('@') {
                 self.sc.reset(mark);
                 break;
@@ -129,6 +128,6 @@ impl Parser {
                 break;
             }
         }
-        Ok(Stmt::If(branches))
+        Ok(Stmt::If(branches.into_boxed_slice()))
     }
 }

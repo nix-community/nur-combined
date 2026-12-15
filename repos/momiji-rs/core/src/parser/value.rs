@@ -5,6 +5,17 @@
 
 use super::*;
 
+/// Intern a numeric literal's unit string into `unit_names` (kept on the
+/// system allocator via [`scratch_push`]), returning a shared `Rc<str>`.
+fn intern_unit(unit_names: &mut Vec<Rc<str>>, unit: &str) -> Rc<str> {
+    if let Some(u) = unit_names.iter().find(|u| u.as_ref() == unit) {
+        return Rc::clone(u);
+    }
+    let interned: Rc<str> = Rc::from(unit);
+    scratch_push(unit_names, Rc::clone(&interned));
+    interned
+}
+
 impl Parser {
     // ---- value expressions -------------------------------------------
 
@@ -70,7 +81,36 @@ impl Parser {
     fn comma_list(&mut self) -> Result<Expr, Error> {
         crate::stack::check_at(self.sc.position(), 0)?;
         let first = self.space_list()?;
-        let mut rest = Vec::new();
+        let mark = self.sc.mark();
+        self.skip_ws_inline();
+        if self.sc.peek() != Some(',') {
+            self.sc.reset(mark);
+            return Ok(first);
+        }
+        self.sc.bump();
+        self.skip_ws_inline();
+        if self.at_value_terminator() {
+            return Ok(first);
+        }
+        let start = self.expr_scratch.len();
+        scratch_push(&mut self.expr_scratch, first);
+        let res = self.comma_list_rest();
+        match res {
+            Ok(()) => Ok(Expr::List {
+                items: finish_scratch(&mut self.expr_scratch, start),
+                sep: ListSep::Comma,
+                bracketed: false,
+            }),
+            Err(e) => {
+                self.expr_scratch.truncate(start);
+                Err(e)
+            }
+        }
+    }
+
+    fn comma_list_rest(&mut self) -> Result<(), Error> {
+        let second = self.space_list()?;
+        scratch_push(&mut self.expr_scratch, second);
         loop {
             let mark = self.sc.mark();
             self.skip_ws_inline();
@@ -80,105 +120,111 @@ impl Parser {
                 if self.at_value_terminator() {
                     break;
                 }
-                rest.push(self.space_list()?);
+                let e = self.space_list()?;
+                scratch_push(&mut self.expr_scratch, e);
             } else {
                 self.sc.reset(mark);
                 break;
             }
         }
-        if rest.is_empty() {
-            Ok(first)
+        Ok(())
+    }
+
+    /// Check whether another item follows in a space-separated list. Consumes
+    /// the separating whitespace (if any) when returning `true`, or rewinds the
+    /// scanner when returning `false`.
+    fn has_next_space_item(&mut self, prev_was_string: bool) -> bool {
+        // A `?`-wildcard unicode-range token immediately followed by an
+        // identifier inserts an implicit space separator (`U+A?BCDE` ->
+        // `U+A? BCDE`), so continue without consuming whitespace.
+        if std::mem::take(&mut self.pending_unicode_split) {
+            return true;
+        }
+        let mark = self.sc.mark();
+        let had_ws = self.skip_ws_inline();
+        // Two atoms that touch with no whitespace normally end the list, but
+        // dart-sass forms an implicit space-separated list when a quoted
+        // string abuts an adjacent atom: `"["'foo'"]"` -> `"[" "foo" "]"`,
+        // `gamme "'"delta` -> `gamme "'" delta`. This applies when the
+        // previous atom was a quoted string, or the next atom begins one
+        // (any binary operator was already consumed by `or_expr`, so a
+        // remaining non-terminator atom here is a genuine list element).
+        let adjacent_string = !had_ws
+            && self.at_value_atom_start()
+            && (prev_was_string || matches!(self.sc.peek(), Some('"') | Some('\'')));
+        // dart-sass's space list doesn't require whitespace between atoms
+        // at all (`_spaceListOrValue` loops while `lookingAtExpression`):
+        // `(x)y` is `x y`, `5px(3)` is `5px 3`. A touching atom start
+        // begins a new term. (Operators were already consumed by
+        // `or_expr`, and an ident followed by `(` was consumed as a
+        // call, so what reaches here is a genuine new atom.)
+        let adjacent_atom = !had_ws && self.at_value_atom_start();
+        // An interpolation directly after a complete atom begins a new
+        // term with an implicit separator (`1#{0}` is the list `1 0`), as
+        // does a `-#{…}` interpolated identifier (`10-#{10}` → `10 -10`);
+        // an interpolation that continues an identifier was already
+        // consumed by the identifier template, so a `#{` seen here is a
+        // fresh atom.
+        let adjacent_interp = !had_ws
+            && ((self.sc.peek() == Some('#') && self.sc.peek_at(1) == Some('{'))
+                || (self.sc.peek() == Some('-')
+                    && self.sc.peek_at(1) == Some('#')
+                    && self.sc.peek_at(2) == Some('{')));
+        // A lone `=` (not `==`) ends the space-list so an enclosing
+        // argument list can apply the single-`=` Microsoft-filter operator
+        // (`foo(a = b)`); `==` stays the equality operator, parsed above.
+        // A `:` likewise ends it — a map key may be separated from its
+        // colon by whitespace (`(b \n : c)`), which the paren handler
+        // then resolves as a map.
+        // A `...` splat ends the list too — the value may be separated
+        // from its `...` by whitespace (`a($d ...)`, `a($d\n  ...)`).
+        if (!had_ws && !adjacent_string && !adjacent_interp && !adjacent_atom)
+            || self.at_value_terminator()
+            || (self.sc.peek() == Some('=') && self.sc.peek_at(1) != Some('='))
+            || (self.sc.peek() == Some(':') && self.sc.peek_at(1) != Some(':'))
+            || (self.sc.peek() == Some('.')
+                && self.sc.peek_at(1) == Some('.')
+                && self.sc.peek_at(2) == Some('.'))
+        {
+            self.sc.reset(mark);
+            false
         } else {
-            let mut items = Vec::with_capacity(rest.len() + 1);
-            items.push(first);
-            items.extend(rest);
-            Ok(Expr::List {
-                items,
-                sep: ListSep::Comma,
-                bracketed: false,
-            })
+            true
         }
     }
 
     pub(super) fn space_list(&mut self) -> Result<Expr, Error> {
         let first = self.or_expr()?;
-        let mut prev_was_string = expr_is_quoted_string(&first);
-        let mut rest = Vec::new();
-        loop {
-            // A `?`-wildcard unicode-range token immediately followed by an
-            // identifier inserts an implicit space separator (`U+A?BCDE` ->
-            // `U+A? BCDE`), so continue without consuming whitespace.
-            if std::mem::take(&mut self.pending_unicode_split) {
-                let e = self.or_expr()?;
-                prev_was_string = expr_is_quoted_string(&e);
-                rest.push(e);
-                continue;
-            }
-            let mark = self.sc.mark();
-            let had_ws = self.skip_ws_inline();
-            // Two atoms that touch with no whitespace normally end the list, but
-            // dart-sass forms an implicit space-separated list when a quoted
-            // string abuts an adjacent atom: `"["'foo'"]"` -> `"[" "foo" "]"`,
-            // `gamme "'"delta` -> `gamme "'" delta`. This applies when the
-            // previous atom was a quoted string, or the next atom begins one
-            // (any binary operator was already consumed by `or_expr`, so a
-            // remaining non-terminator atom here is a genuine list element).
-            let adjacent_string = !had_ws
-                && self.at_value_atom_start()
-                && (prev_was_string || matches!(self.sc.peek(), Some('"') | Some('\'')));
-            // dart-sass's space list doesn't require whitespace between atoms
-            // at all (`_spaceListOrValue` loops while `lookingAtExpression`):
-            // `(x)y` is `x y`, `5px(3)` is `5px 3`. A touching atom start
-            // begins a new term. (Operators were already consumed by
-            // `or_expr`, and an ident followed by `(` was consumed as a
-            // call, so what reaches here is a genuine new atom.)
-            let adjacent_atom = !had_ws && self.at_value_atom_start();
-            // An interpolation directly after a complete atom begins a new
-            // term with an implicit separator (`1#{0}` is the list `1 0`), as
-            // does a `-#{…}` interpolated identifier (`10-#{10}` → `10 -10`);
-            // an interpolation that continues an identifier was already
-            // consumed by the identifier template, so a `#{` seen here is a
-            // fresh atom.
-            let adjacent_interp = !had_ws
-                && ((self.sc.peek() == Some('#') && self.sc.peek_at(1) == Some('{'))
-                    || (self.sc.peek() == Some('-')
-                        && self.sc.peek_at(1) == Some('#')
-                        && self.sc.peek_at(2) == Some('{')));
-            // A lone `=` (not `==`) ends the space-list so an enclosing
-            // argument list can apply the single-`=` Microsoft-filter operator
-            // (`foo(a = b)`); `==` stays the equality operator, parsed above.
-            // A `:` likewise ends it — a map key may be separated from its
-            // colon by whitespace (`(b \n : c)`), which the paren handler
-            // then resolves as a map.
-            // A `...` splat ends the list too — the value may be separated
-            // from its `...` by whitespace (`a($d ...)`, `a($d\n  ...)`).
-            if (!had_ws && !adjacent_string && !adjacent_interp && !adjacent_atom)
-                || self.at_value_terminator()
-                || (self.sc.peek() == Some('=') && self.sc.peek_at(1) != Some('='))
-                || (self.sc.peek() == Some(':') && self.sc.peek_at(1) != Some(':'))
-                || (self.sc.peek() == Some('.')
-                    && self.sc.peek_at(1) == Some('.')
-                    && self.sc.peek_at(2) == Some('.'))
-            {
-                self.sc.reset(mark);
-                break;
-            }
-            let e = self.or_expr()?;
-            prev_was_string = expr_is_quoted_string(&e);
-            rest.push(e);
+        let prev_was_string = expr_is_quoted_string(&first);
+        if !self.has_next_space_item(prev_was_string) {
+            return Ok(first);
         }
-        if rest.is_empty() {
-            Ok(first)
-        } else {
-            let mut items = Vec::with_capacity(rest.len() + 1);
-            items.push(first);
-            items.extend(rest);
-            Ok(Expr::List {
-                items,
+        let start = self.expr_scratch.len();
+        scratch_push(&mut self.expr_scratch, first);
+        let res = self.space_list_rest();
+        match res {
+            Ok(()) => Ok(Expr::List {
+                items: finish_scratch(&mut self.expr_scratch, start),
                 sep: ListSep::Space,
                 bracketed: false,
-            })
+            }),
+            Err(e) => {
+                self.expr_scratch.truncate(start);
+                Err(e)
+            }
         }
+    }
+
+    fn space_list_rest(&mut self) -> Result<(), Error> {
+        loop {
+            let e = self.or_expr()?;
+            let prev_was_string = expr_is_quoted_string(&e);
+            scratch_push(&mut self.expr_scratch, e);
+            if !self.has_next_space_item(prev_was_string) {
+                break;
+            }
+        }
+        Ok(())
     }
 
     // Operator precedence, lowest to highest: `or`, `and`, `not`, equality
@@ -670,7 +716,7 @@ impl Parser {
                 self.sc.bump();
                 self.skip_ws_inline();
                 let _ = self.read_ident_name()?;
-                Ok(Expr::Ident(vec![TplPiece::Lit("!important".into())]))
+                Ok(Expr::Ident(Template::lit("!important")))
             }
             Some('$') => {
                 let pos = self.sc.position();
@@ -678,7 +724,7 @@ impl Parser {
                     return Err(Error::at("Sass variables aren't allowed in plain CSS.", pos));
                 }
                 self.sc.bump();
-                let name = self.read_variable_name()?;
+                let name = self.read_variable_name_boxed()?;
                 Ok(Expr::Var { name, pos })
             }
             Some('#') if self.sc.peek_at(1) == Some('{') => {
@@ -703,31 +749,32 @@ impl Parser {
                     || (self.sc.peek() == Some('#') && self.sc.peek_at(1) == Some('{'))
                     || self.sc.peek() == Some('\\')
                 {
-                    let mut pieces = vec![TplPiece::Interp(e)];
-                    pieces.extend(self.parse_ident_template_from(1)?);
+                    let mut pieces = vec![TplPiece::Interp(Box::new(e))];
+                    self.extend_ident_template_from(&mut pieces, 1)?;
+                    let tpl = Template::from_pieces(pieces);
                     // `(` directly after makes this a dynamic plain-CSS call
                     // (`#{1 + 1}foo(arg)` -> `2foo(arg)`).
                     if self.sc.peek() == Some('(') {
                         self.sc.bump();
                         let args = self.parse_args_after_paren()?;
-                        return Ok(Expr::InterpFunc {
-                            name: pieces,
+                        return Ok(Expr::InterpFunc(Box::new(InterpFuncCall {
+                            name: tpl,
                             args,
                             pos: interp_pos,
-                        });
+                        })));
                     }
-                    return Ok(Expr::Ident(pieces));
+                    return Ok(Expr::Ident(tpl));
                 }
                 // A directly-following `(` makes the interpolation a dynamic
                 // plain-CSS function name (`#{foo}(arg)` -> `foo(arg)`).
                 if self.sc.peek() == Some('(') {
                     self.sc.bump();
                     let args = self.parse_args_after_paren()?;
-                    return Ok(Expr::InterpFunc {
-                        name: vec![TplPiece::Interp(e)],
+                    return Ok(Expr::InterpFunc(Box::new(InterpFuncCall {
+                        name: Template::single_interp(e),
                         args,
                         pos: interp_pos,
-                    });
+                    })));
                 }
                 Ok(Expr::Interp(Box::new(e)))
             }
@@ -741,7 +788,7 @@ impl Parser {
                 self.skip_ws_inline();
                 let rhs = self.binary_expr(Self::finish_multiplicative)?;
                 Ok(Expr::Div {
-                    lhs: Box::new(Expr::Ident(vec![TplPiece::Lit("".into())])),
+                    lhs: Box::new(Expr::Ident(Template::empty())),
                     rhs: Box::new(rhs),
                     slash: true,
                     pos,
@@ -765,7 +812,7 @@ impl Parser {
                 if self.sc.peek() == Some(')') {
                     self.sc.bump();
                     return Ok(Expr::List {
-                        items: Vec::new(),
+                        items: Box::new([]),
                         sep: ListSep::Undecided,
                         bracketed: false,
                     });
@@ -815,7 +862,7 @@ impl Parser {
             // consumed here.
             Some('%') => {
                 self.sc.bump();
-                Ok(Expr::Ident(vec![TplPiece::Lit("%".into())]))
+                Ok(Expr::Ident(Template::lit("%")))
             }
             // dart names what it WANTED here, whatever it found — a character
             // that cannot start one, or the end of the file.
@@ -881,7 +928,7 @@ impl Parser {
         if count == 6 && matches!(self.sc.peek(), Some(c) if c.is_ascii_hexdigit() || c == '?') {
             return Err(Error::at("Expected at most 6 digits.", start));
         }
-        let token = Expr::Ident(vec![TplPiece::Lit(s.into())]);
+        let token = Expr::Ident(Template::lit(s));
         if !saw_question {
             // A plain or `-end` range is terminal: any directly-following
             // identifier char (a stray `-name` chain like `U+123-456-ABC`, or
@@ -923,72 +970,69 @@ impl Parser {
     }
 
     /// Continue a comma list whose first element (`first`) has already been
-    /// parsed at the space-list level, stopping before the closing `)`. Used
-    /// when the leading element of a parenthesised group turned out not to be
-    /// a map key. With no following commas this is just `first`.
-    /// Like [`finish_paren_list`], but the list ends at `]`.
-    fn finish_bracket_list(&mut self, first: Expr) -> Result<Expr, Error> {
-        let mut rest = Vec::new();
-        let mut trailing = false;
+    /// parsed at the space-list level, stopping before `close` (`')'` or `']'`).
+    /// With no following commas this is just `first`; a trailing comma after
+    /// one item preserves a 1-element comma list (`(1,)`, `[1,]`).
+    fn finish_delimited_list(&mut self, first: Expr, close: char) -> Result<Expr, Error> {
+        let mark = self.sc.mark();
+        self.skip_ws_inline();
+        if self.sc.peek() != Some(',') {
+            self.sc.reset(mark);
+            return Ok(first);
+        }
+        self.sc.bump();
+        self.skip_ws_inline();
+        if self.sc.peek() == Some(close) {
+            return Ok(Expr::List {
+                items: Box::new([first]),
+                sep: ListSep::Comma,
+                bracketed: false,
+            });
+        }
+        let start = self.expr_scratch.len();
+        scratch_push(&mut self.expr_scratch, first);
+        let res = self.delimited_list_rest(close);
+        match res {
+            Ok(()) => Ok(Expr::List {
+                items: finish_scratch(&mut self.expr_scratch, start),
+                sep: ListSep::Comma,
+                bracketed: false,
+            }),
+            Err(e) => {
+                self.expr_scratch.truncate(start);
+                Err(e)
+            }
+        }
+    }
+
+    fn delimited_list_rest(&mut self, close: char) -> Result<(), Error> {
+        let second = self.space_list()?;
+        scratch_push(&mut self.expr_scratch, second);
         loop {
             let mark = self.sc.mark();
             self.skip_ws_inline();
             if self.sc.peek() == Some(',') {
                 self.sc.bump();
                 self.skip_ws_inline();
-                if self.sc.peek() == Some(']') {
-                    trailing = true;
+                if self.sc.peek() == Some(close) {
                     break;
                 }
-                rest.push(self.space_list()?);
+                let e = self.space_list()?;
+                scratch_push(&mut self.expr_scratch, e);
             } else {
                 self.sc.reset(mark);
                 break;
             }
         }
-        if rest.is_empty() && !trailing {
-            return Ok(first);
-        }
-        let mut items = Vec::with_capacity(rest.len() + 1);
-        items.push(first);
-        items.extend(rest);
-        Ok(Expr::List {
-            items,
-            sep: ListSep::Comma,
-            bracketed: false,
-        })
+        Ok(())
+    }
+
+    fn finish_bracket_list(&mut self, first: Expr) -> Result<Expr, Error> {
+        self.finish_delimited_list(first, ']')
     }
 
     fn finish_paren_list(&mut self, first: Expr) -> Result<Expr, Error> {
-        let mut rest = Vec::new();
-        let mut trailing = false;
-        loop {
-            let mark = self.sc.mark();
-            self.skip_ws_inline();
-            if self.sc.peek() == Some(',') {
-                self.sc.bump();
-                self.skip_ws_inline();
-                if self.sc.peek() == Some(')') {
-                    trailing = true;
-                    break;
-                }
-                rest.push(self.space_list()?);
-            } else {
-                self.sc.reset(mark);
-                break;
-            }
-        }
-        if rest.is_empty() && !trailing {
-            return Ok(first);
-        }
-        let mut items = Vec::with_capacity(rest.len() + 1);
-        items.push(first);
-        items.extend(rest);
-        Ok(Expr::List {
-            items,
-            sep: ListSep::Comma,
-            bracketed: false,
-        })
+        self.finish_delimited_list(first, ')')
     }
 
     /// Parse the remaining entries of a map literal after the first key was
@@ -996,12 +1040,23 @@ impl Parser {
     /// entry is `key: value` at the space-list level, comma-separated, with an
     /// optional trailing comma before `)`.
     fn parse_map_after_first_key(&mut self, first_key: Expr) -> Result<Expr, Error> {
-        let mut entries = Vec::new();
+        let start = self.map_scratch.len();
+        let res = self.parse_map_entries_into(first_key);
+        match res {
+            Ok(()) => Ok(Expr::Map(finish_scratch(&mut self.map_scratch, start))),
+            Err(e) => {
+                self.map_scratch.truncate(start);
+                Err(e)
+            }
+        }
+    }
+
+    fn parse_map_entries_into(&mut self, first_key: Expr) -> Result<(), Error> {
         // Consume the `:` for the first entry and read its value.
         self.sc.bump();
         self.skip_ws_inline();
         let first_val = self.space_list()?;
-        entries.push((first_key, first_val));
+        scratch_push(&mut self.map_scratch, (first_key, first_val));
         loop {
             self.skip_ws_inline();
             if !self.sc.eat(',') {
@@ -1019,13 +1074,13 @@ impl Parser {
             self.sc.bump();
             self.skip_ws_inline();
             let val = self.space_list()?;
-            entries.push((key, val));
+            scratch_push(&mut self.map_scratch, (key, val));
         }
         self.skip_ws_inline();
         if !self.sc.eat(')') {
             return Err(Error::at("expected \")\"", self.sc.position()));
         }
-        Ok(Expr::Map(entries))
+        Ok(())
     }
 
     /// Parse a bracketed list literal `[ ... ]`. An empty `[]` is a bracketed
@@ -1037,7 +1092,7 @@ impl Parser {
         if self.sc.peek() == Some(']') {
             self.sc.bump();
             return Ok(Expr::List {
-                items: Vec::new(),
+                items: Box::new([]),
                 sep: ListSep::Undecided,
                 bracketed: true,
             });
@@ -1068,37 +1123,27 @@ impl Parser {
             // A single-element bracketed list (`[1]`, `[[c]]`) has no decided
             // separator yet, so it stays undecided like a bare value would.
             other => Ok(Expr::List {
-                items: vec![other],
+                items: Box::new([other]),
                 sep: ListSep::Undecided,
                 bracketed: true,
             }),
         }
     }
 
-    /// The interned `Rc<str>` for a numeric literal's unit (`""` included).
-    fn unit_name(&mut self, unit: &str) -> Rc<str> {
-        if let Some(u) = self.unit_names.iter().find(|u| u.as_ref() == unit) {
-            return Rc::clone(u);
-        }
-        let interned: Rc<str> = Rc::from(unit);
-        self.unit_names.push(Rc::clone(&interned));
-        interned
-    }
-
     fn parse_number(&mut self) -> Result<Expr, Error> {
-        let mut s = String::new();
+        let start = self.str_scratch.len();
         while matches!(self.sc.peek(), Some(c) if c.is_ascii_digit()) {
             if let Some(c) = self.sc.bump() {
-                s.push(c);
+                scratch_push_char(&mut self.str_scratch, c);
             }
         }
         if self.sc.peek() == Some('.') && matches!(self.sc.peek_at(1), Some(c) if c.is_ascii_digit()) {
             if let Some(c) = self.sc.bump() {
-                s.push(c);
+                scratch_push_char(&mut self.str_scratch, c);
             }
             while matches!(self.sc.peek(), Some(c) if c.is_ascii_digit()) {
                 if let Some(c) = self.sc.bump() {
-                    s.push(c);
+                    scratch_push_char(&mut self.str_scratch, c);
                 }
             }
         }
@@ -1112,73 +1157,87 @@ impl Parser {
             let is_exp = matches!(after, Some(c) if c.is_ascii_digit() || c == '+' || c == '-');
             if is_exp {
                 if let Some(c) = self.sc.bump() {
-                    s.push(c);
+                    scratch_push_char(&mut self.str_scratch, c);
                 }
                 if matches!(self.sc.peek(), Some('+' | '-')) {
                     if let Some(c) = self.sc.bump() {
-                        s.push(c);
+                        scratch_push_char(&mut self.str_scratch, c);
                     }
                 }
                 if !matches!(self.sc.peek(), Some(c) if c.is_ascii_digit()) {
+                    self.str_scratch.truncate(start);
                     return Err(Error::at("Expected digit.", self.sc.position()));
                 }
                 while matches!(self.sc.peek(), Some(c) if c.is_ascii_digit()) {
                     if let Some(c) = self.sc.bump() {
-                        s.push(c);
+                        scratch_push_char(&mut self.str_scratch, c);
                     }
                 }
             }
         }
-        let value: f64 = s
-            .parse()
-            .map_err(|_| Error::at(format!("invalid number {s:?}"), self.sc.position()))?;
-        let mut unit = String::new();
+        let parsed = self.str_scratch[start..].parse::<f64>();
+        let value = match parsed {
+            Ok(v) => {
+                self.str_scratch.truncate(start);
+                v
+            }
+            Err(_) => {
+                let msg = format!("invalid number {:?}", &self.str_scratch[start..]);
+                self.str_scratch.truncate(start);
+                return Err(Error::at(msg, self.sc.position()));
+            }
+        };
         if self.sc.peek() == Some('%') {
             self.sc.bump();
-            unit.push('%');
-        } else {
-            loop {
-                match self.sc.peek() {
+            return Ok(Expr::Number(value, intern_unit(&mut self.unit_names, "%")));
+        }
+        loop {
+            match self.sc.peek() {
+                Some(c) if is_name_start_codepoint(c) => {
+                    self.sc.bump();
+                    scratch_push_char(&mut self.str_scratch, c);
+                }
+                // An identifier BODY may contain digits (`1a2b3c` is the
+                // single unit `a2b3c`), just not start with one.
+                Some(c) if c.is_ascii_digit() && self.str_scratch.len() > start => {
+                    self.sc.bump();
+                    scratch_push_char(&mut self.str_scratch, c);
+                }
+                // dart `identifier(unit: true)`: a `-` joins the unit
+                // unless a digit or dot follows (so `10px-10px` still
+                // subtracts but `10px- 10px` is the unit `px-`).
+                Some('-') if self.str_scratch.len() > start => match self.sc.peek_at(1) {
+                    Some(c) if c.is_ascii_digit() || c == '.' => break,
+                    _ => {
+                        self.sc.bump();
+                        scratch_push_char(&mut self.str_scratch, '-');
+                    }
+                },
+                // A unit may START with `-` only when an identifier
+                // follows (`1-em` is 1 with unit `-em`; `1--em` is the
+                // list `1 --em`, `1- 2` subtracts).
+                Some('-') if self.str_scratch.len() == start => match self.sc.peek_at(1) {
                     Some(c) if is_name_start_codepoint(c) => {
                         self.sc.bump();
-                        unit.push(c);
-                    }
-                    // An identifier BODY may contain digits (`1a2b3c` is the
-                    // single unit `a2b3c`), just not start with one.
-                    Some(c) if c.is_ascii_digit() && !unit.is_empty() => {
-                        self.sc.bump();
-                        unit.push(c);
-                    }
-                    // dart `identifier(unit: true)`: a `-` joins the unit
-                    // unless a digit or dot follows (so `10px-10px` still
-                    // subtracts but `10px- 10px` is the unit `px-`).
-                    Some('-') if !unit.is_empty() => match self.sc.peek_at(1) {
-                        Some(c) if c.is_ascii_digit() || c == '.' => break,
-                        _ => {
-                            self.sc.bump();
-                            unit.push('-');
-                        }
-                    },
-                    // A unit may START with `-` only when an identifier
-                    // follows (`1-em` is 1 with unit `-em`; `1--em` is the
-                    // list `1 --em`, `1- 2` subtracts).
-                    Some('-') if unit.is_empty() => match self.sc.peek_at(1) {
-                        Some(c) if is_name_start_codepoint(c) => {
-                            self.sc.bump();
-                            unit.push('-');
-                        }
-                        _ => break,
-                    },
-                    // A CSS escape is part of the unit, decoded like any
-                    // identifier (`1\65 m` is the unit `em`).
-                    Some('\\') => {
-                        unit.push(self.read_escape_char()?);
+                        scratch_push_char(&mut self.str_scratch, '-');
                     }
                     _ => break,
-                }
+                },
+                // A CSS escape is part of the unit, decoded like any
+                // identifier (`1\65 m` is the unit `em`).
+                Some('\\') => match self.read_escape_char() {
+                    Ok(c) => scratch_push_char(&mut self.str_scratch, c),
+                    Err(e) => {
+                        self.str_scratch.truncate(start);
+                        return Err(e);
+                    }
+                },
+                _ => break,
             }
         }
-        Ok(Expr::Number(value, self.unit_name(&unit)))
+        let unit = intern_unit(&mut self.unit_names, &self.str_scratch[start..]);
+        self.str_scratch.truncate(start);
+        Ok(Expr::Number(value, unit))
     }
 
     fn parse_hex(&mut self) -> Result<Expr, Error> {
@@ -1207,7 +1266,7 @@ impl Parser {
         let continues = matches!(self.sc.peek(), Some(c) if is_ident_char(c) || c == '\\');
         if !continues {
             if let Some(c) = Color::from_hex(&hex) {
-                return Ok(Expr::Color(c));
+                return Ok(Expr::Color(Box::new(c)));
             }
         }
         let mut ident = hex;
@@ -1230,7 +1289,7 @@ impl Parser {
         if ident.is_empty() {
             return Err(Error::at("Expected identifier.", pos));
         }
-        Ok(Expr::Ident(vec![TplPiece::Lit(format!("#{ident}").into())]))
+        Ok(Expr::Ident(Template::lit(format!("#{ident}"))))
     }
 
     /// dart-sass `_hexColorContents`: the character after `#` was a digit, so
@@ -1239,54 +1298,75 @@ impl Parser {
     /// and leave any trailing token for the caller (`#000g` -> `#000` color +
     /// `g`; `#0000g` -> 4-digit color + `g`).
     fn parse_hex_color_contents(&mut self) -> Result<Expr, Error> {
-        let mut hex = String::new();
+        let mut buf = [0u8; 8];
+        let mut len = 0usize;
         // digit1..3 are mandatory (`#0`, `#00`, `#0g` error here).
-        self.read_hex_digit(&mut hex)?;
-        self.read_hex_digit(&mut hex)?;
-        self.read_hex_digit(&mut hex)?;
+        buf[len] = self.read_hex_digit_byte()?;
+        len += 1;
+        buf[len] = self.read_hex_digit_byte()?;
+        len += 1;
+        buf[len] = self.read_hex_digit_byte()?;
+        len += 1;
         if matches!(self.sc.peek(), Some(c) if c.is_ascii_hexdigit()) {
             // a 4th digit -> #RGBA, unless a 5th follows...
-            self.read_hex_digit(&mut hex)?;
+            buf[len] = self.read_hex_digit_byte()?;
+            len += 1;
             if matches!(self.sc.peek(), Some(c) if c.is_ascii_hexdigit()) {
                 // ...which commits to #RRGGBB — digit5, digit6 are mandatory
                 // (`#00000`, `#0000000` error here).
-                self.read_hex_digit(&mut hex)?;
-                self.read_hex_digit(&mut hex)?;
+                buf[len] = self.read_hex_digit_byte()?;
+                len += 1;
+                buf[len] = self.read_hex_digit_byte()?;
+                len += 1;
                 if matches!(self.sc.peek(), Some(c) if c.is_ascii_hexdigit()) {
                     // ...and a 7th commits to #RRGGBBAA — digit7, digit8 too.
-                    self.read_hex_digit(&mut hex)?;
-                    self.read_hex_digit(&mut hex)?;
+                    buf[len] = self.read_hex_digit_byte()?;
+                    len += 1;
+                    buf[len] = self.read_hex_digit_byte()?;
+                    len += 1;
                 }
             }
         }
+        let hex = std::str::from_utf8(&buf[..len]).unwrap_or("");
         // The staged read only ever accumulates 3/4/6/8 digits, so `from_hex`
         // always succeeds; the error arm is unreachable defence (no panic).
-        match Color::from_hex(&hex) {
-            Some(c) => Ok(Expr::Color(c)),
+        match Color::from_hex(hex) {
+            Some(c) => Ok(Expr::Color(Box::new(c))),
             None => Err(Error::at("Expected hex digit.", self.sc.position())),
         }
     }
 
-    /// Read one required hex digit into `out`, or raise dart's
+    /// Read one required ASCII hex digit byte, or raise dart's
     /// "Expected hex digit." at the offending position.
-    fn read_hex_digit(&mut self, out: &mut String) -> Result<(), Error> {
+    fn read_hex_digit_byte(&mut self) -> Result<u8, Error> {
         match self.sc.peek() {
             Some(c) if c.is_ascii_hexdigit() => {
                 self.sc.bump();
-                out.push(c);
-                Ok(())
+                Ok(c as u8)
             }
             _ => Err(Error::at("Expected hex digit.", self.sc.position())),
         }
     }
 
-    pub(super) fn parse_quoted_string(&mut self) -> Result<Vec<TplPiece>, Error> {
+    pub(super) fn parse_quoted_string(&mut self) -> Result<Template, Error> {
         let q = match self.sc.bump() {
             Some(c) => c,
             None => return Err(Error::at("expected a string", self.sc.position())),
         };
-        let mut pieces = Vec::new();
-        let mut lit = String::new();
+        let tpl_start = self.tpl_scratch.len();
+        let str_start = self.str_scratch.len();
+        let res = self.parse_quoted_string_into(q, str_start);
+        match res {
+            Ok(()) => Ok(self.finish_tpl_scratch(tpl_start, str_start)),
+            Err(e) => {
+                self.str_scratch.truncate(str_start);
+                self.tpl_scratch.truncate(tpl_start);
+                Err(e)
+            }
+        }
+    }
+
+    fn parse_quoted_string_into(&mut self, q: char, str_start: usize) -> Result<(), Error> {
         loop {
             match self.sc.peek() {
                 None => return Err(Error::at("unterminated string", self.sc.position())),
@@ -1296,9 +1376,7 @@ impl Parser {
                 }
                 Some('#') if self.sc.peek_at(1) == Some('{') => {
                     let interp_mark = self.sc.mark();
-                    if !lit.is_empty() {
-                        pieces.push(take_lit(&mut lit));
-                    }
+                    self.flush_str_to_tpl(str_start);
                     self.sc.bump();
                     self.sc.bump();
                     let e = self.parse_interp_value()?;
@@ -1307,7 +1385,7 @@ impl Parser {
                         return Err(Error::at("expected \"}\"", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    scratch_push(&mut self.tpl_scratch, TplPiece::Interp(Box::new(e)));
                 }
                 // A `\` before a newline is a CSS line continuation: dart's
                 // `string()` drops the pair itself, before the escape reader —
@@ -1331,7 +1409,7 @@ impl Parser {
                     // replacement character (unlike an identifier, where it
                     // serializes as `\0 `).
                     let c = self.consume_escape()?;
-                    lit.push(if c == '\0' { '\u{FFFD}' } else { c });
+                    scratch_push_char(&mut self.str_scratch, if c == '\0' { '\u{FFFD}' } else { c });
                 }
                 // A literal newline cannot appear inside a quoted string; it must
                 // be written as a `\` line continuation or a `\a` escape. dart-sass
@@ -1340,15 +1418,12 @@ impl Parser {
                     return Err(Error::at(format!("Expected {q}."), self.sc.position()));
                 }
                 Some(c) => {
-                    lit.push(c);
+                    scratch_push_char(&mut self.str_scratch, c);
                     self.sc.bump();
                 }
             }
         }
-        if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
-        }
-        Ok(pieces)
+        Ok(())
     }
 
     fn parse_ident_or_call(&mut self) -> Result<Expr, Error> {
@@ -1356,68 +1431,111 @@ impl Parser {
         // spans that must point at the name (e.g. `rgb(1, 2)` highlights `rgb`).
         let name_pos = self.sc.position();
         let name_mark = self.sc.mark();
-        let pieces = self.parse_ident_template()?;
-        if pieces.len() == 1 {
-            if let Some(TplPiece::Lit(name)) = pieces.first() {
-                let name = name.clone();
+        let tpl_start = self.tpl_scratch.len();
+        let str_start = self.str_scratch.len();
+        if let Err(e) = self.scan_ident_into_scratch(str_start, 0) {
+            self.str_scratch.truncate(str_start);
+            self.tpl_scratch.truncate(tpl_start);
+            return Err(e);
+        }
+        if self.tpl_scratch.len() == tpl_start {
+            // Plain (non-interpolated) identifier sits in `str_scratch[str_start..]`.
+            // Fast paths for keywords, named colors, and bare identifiers allocate
+            // zero intermediate `String`s (and zero heap at all for `true`/`false`/`null`).
+            let next = self.sc.peek();
+            if next == Some('.') {
+                let name = self.str_scratch[str_start..].to_owned();
+                self.str_scratch.truncate(str_start);
                 // A `namespace.member` reference: a plain identifier followed by
                 // `.` and either `member(...)` (a namespaced function call) or
                 // `$var` (a namespaced variable). Only recognised when the `.`
                 // is directly followed by an identifier start or `$`; otherwise
                 // it is left for ordinary parsing.
-                if self.sc.peek() == Some('.') {
-                    if let Some(expr) = self.try_parse_namespaced(&name, name_pos, name_mark)? {
-                        return Ok(expr);
-                    }
+                if let Some(expr) = self.try_parse_namespaced(&name, name_pos, name_mark)? {
+                    return Ok(expr);
                 }
-                if self.sc.peek() == Some('(') {
-                    return self.parse_call(name.to_string(), name_pos, name_mark);
-                }
-                // IE `progid:` special function: `[-vendor-]progid:Name(...)`.
-                // The identifier `progid` (or a vendor-prefixed `-x-progid`) is
-                // recognised only when immediately followed by a `:`. The
-                // argument list (and any further `.Name` chain) is preserved
-                // verbatim with only `#{...}` interpolation resolved.
-                if self.sc.peek() == Some(':') && is_progid_name(&name) {
-                    return self.parse_progid(&name);
-                }
-                // In plain CSS `true`/`false`/`null` have no special meaning;
-                // they stay plain identifiers (dart-sass `CssParser`).
-                if !self.plain_css {
-                    match &*name {
-                        "true" => return Ok(Expr::Bool(true)),
-                        "false" => return Ok(Expr::Bool(false)),
-                        "null" => return Ok(Expr::Null),
-                        _ => {}
-                    }
+                return self.finish_plain_ident_owned(name, name_pos, name_mark);
+            }
+            if next == Some('(') {
+                let name = self.str_scratch[str_start..].to_owned();
+                self.str_scratch.truncate(str_start);
+                return self.parse_call(name, name_pos, name_mark);
+            }
+            if next == Some(':') && is_progid_name(&self.str_scratch[str_start..]) {
+                let name = self.str_scratch[str_start..].to_owned();
+                self.str_scratch.truncate(str_start);
+                return self.parse_progid(&name);
+            }
+            let s = &self.str_scratch[str_start..];
+            // In plain CSS `true`/`false`/`null` have no special meaning;
+            // they stay plain identifiers (dart-sass `CssParser`).
+            if !self.plain_css {
+                let kw = match s {
+                    "true" => Some(Expr::Bool(true)),
+                    "false" => Some(Expr::Bool(false)),
+                    "null" => Some(Expr::Null),
+                    _ => None,
+                };
+                if let Some(expr) = kw {
+                    self.str_scratch.truncate(str_start);
+                    return Ok(expr);
                 }
                 // A colour KEYWORD is a Sass value, not a CSS one: dart's
                 // `CssParser` leaves `white` an identifier, so it passes
                 // through with its own spelling instead of compressing to
                 // `#fff` (and `TRANSPARENT` keeps its case).
-                if !self.plain_css {
-                    if let Some(color) = named_color(&name) {
-                        return Ok(Expr::Color(color));
-                    }
+                if let Some(color) = named_color(s) {
+                    self.str_scratch.truncate(str_start);
+                    return Ok(Expr::Color(Box::new(color)));
                 }
             }
+            let tpl = Template::lit(s);
+            self.str_scratch.truncate(str_start);
+            return Ok(Expr::Ident(tpl));
         }
+        // Interpolated identifier: flush trailing literal and build exact `Box<[TplPiece]>`.
+        let tpl = self.finish_tpl_scratch(tpl_start, str_start);
         // An interpolated identifier directly followed by `(` is a plain-CSS
         // call with a dynamic name (`qu#{o}te(arg)` serializes as `quote(arg)`
         // — never dispatched to a real function).
-        if self.sc.peek() == Some('(')
-            && pieces.iter().any(|p| matches!(p, TplPiece::Interp(_)))
-            && !self.plain_css
-        {
+        if self.sc.peek() == Some('(') && !self.plain_css {
             self.sc.bump();
             let args = self.parse_args_after_paren()?;
-            return Ok(Expr::InterpFunc {
-                name: pieces,
+            return Ok(Expr::InterpFunc(Box::new(InterpFuncCall {
+                name: tpl,
                 args,
                 pos: name_pos,
-            });
+            })));
         }
-        Ok(Expr::Ident(pieces))
+        Ok(Expr::Ident(tpl))
+    }
+
+    /// Fallback completion for a plain identifier after a non-namespaced `.`.
+    fn finish_plain_ident_owned(
+        &mut self,
+        name: String,
+        name_pos: Pos,
+        name_mark: Mark,
+    ) -> Result<Expr, Error> {
+        if self.sc.peek() == Some('(') {
+            return self.parse_call(name, name_pos, name_mark);
+        }
+        // IE `progid:` special function: `[-vendor-]progid:Name(...)`.
+        if self.sc.peek() == Some(':') && is_progid_name(&name) {
+            return self.parse_progid(&name);
+        }
+        if !self.plain_css {
+            match name.as_str() {
+                "true" => return Ok(Expr::Bool(true)),
+                "false" => return Ok(Expr::Bool(false)),
+                "null" => return Ok(Expr::Null),
+                _ => {}
+            }
+            if let Some(color) = named_color(&name) {
+                return Ok(Expr::Color(Box::new(color)));
+            }
+        }
+        Ok(Expr::Ident(Template::lit(name)))
     }
 
     /// Try to parse a `namespace.member` reference after the namespace
@@ -1449,12 +1567,12 @@ impl Parser {
                     .with_length(self.sc.byte_len_from(name_mark)));
                 }
                 let length = self.sc.byte_len_from(name_mark);
-                Ok(Some(Expr::NsVar {
+                Ok(Some(Expr::NsVar(Box::new(NsVarExpr {
                     module: ns.to_string(),
                     name,
                     pos: name_pos,
                     length,
-                }))
+                }))))
             }
             // `ns.member(...)` — the member must be an identifier immediately
             // followed by `(`.
@@ -1475,14 +1593,14 @@ impl Parser {
                     }
                     self.sc.bump(); // '('
                     let args = self.parse_args_after_paren()?;
-                    Ok(Some(Expr::Func {
+                    Ok(Some(Expr::Func(Box::new(FuncCall {
                         facts: std::cell::OnceCell::new(),
                         name: member,
                         args,
                         pos: name_pos,
                         length: self.sc.byte_len_from(name_mark),
                         module: Some(ns.to_string()),
-                    }))
+                    }))))
                 } else {
                     // A namespaced reference that is not a call is not a value
                     // (dart-sass only allows `ns.$var` and `ns.fn(...)`); back
@@ -1498,20 +1616,65 @@ impl Parser {
         }
     }
 
-    fn parse_ident_template(&mut self) -> Result<Vec<TplPiece>, Error> {
-        self.parse_ident_template_from(0)
-    }
-
-    /// As [`parse_ident_template`], with `emitted` pre-seeded — the
-    /// continuation of `#{foo}\-` is MID-identifier, so its escapes use the
-    /// name-char rule, not the name-START rule.
-    fn parse_ident_template_from(&mut self, start_emitted: usize) -> Result<Vec<TplPiece>, Error> {
-        let mut pieces = Vec::new();
-        let mut lit = String::new();
+    /// Scan an identifier (possibly containing `#{…}` interpolation) into
+    /// `self.str_scratch[str_start..]` and `self.tpl_scratch`, with
+    /// `start_emitted` code points already consumed before this scan.
+    fn scan_ident_into_scratch(&mut self, str_start: usize, start_emitted: usize) -> Result<(), Error> {
         // `emitted` counts code points written to the identifier so far (across
         // both literal and interpolation pieces) so the leading-digit / first
         // -char escaping rules can be applied. `first_hyphen` records whether
         // the identifier begins with `-` (a digit right after it is escaped).
+        let mut emitted = start_emitted;
+        let mut first_hyphen = false;
+        loop {
+            match self.sc.peek() {
+                Some('#') if self.sc.peek_at(1) == Some('{') => {
+                    let interp_mark = self.sc.mark();
+                    self.flush_str_to_tpl(str_start);
+                    self.sc.bump();
+                    self.sc.bump();
+                    let e = self.parse_interp_value()?;
+                    self.skip_ws_inline();
+                    if !self.sc.eat('}') {
+                        return Err(Error::at("expected \"}\"", self.sc.position()));
+                    }
+                    self.reject_plain_css_interp(interp_mark)?;
+                    scratch_push(&mut self.tpl_scratch, TplPiece::Interp(Box::new(e)));
+                    emitted += 1;
+                }
+                Some('\\') => {
+                    let c = self.consume_escape()?;
+                    // The escape is at "identifier start" when it is the very
+                    // first code point, or the code point right after a single
+                    // leading literal/escaped `-`.
+                    let identifier_start = emitted == 0 || (emitted == 1 && first_hyphen);
+                    let _paused = crate::arena::pause();
+                    push_ident_escape(&mut self.str_scratch, c, identifier_start);
+                    emitted += 1;
+                }
+                Some(c) if is_ident_char(c) => {
+                    scratch_push_char(&mut self.str_scratch, c);
+                    self.sc.bump();
+                    if emitted == 0 && c == '-' {
+                        first_hyphen = true;
+                    }
+                    emitted += 1;
+                }
+                _ => break,
+            }
+        }
+        Ok(())
+    }
+
+    /// Continue an interpolated identifier into `pieces`, with `start_emitted`
+    /// pre-seeded — the continuation of `#{foo}\-` is MID-identifier, so its
+    /// escapes use the name-char rule, not the name-START rule.
+    fn extend_ident_template_from(
+        &mut self,
+        pieces: &mut Vec<TplPiece>,
+        start_emitted: usize,
+    ) -> Result<(), Error> {
+        let mut lit = String::new();
         let mut emitted = start_emitted;
         let mut first_hyphen = false;
         loop {
@@ -1529,14 +1692,11 @@ impl Parser {
                         return Err(Error::at("expected \"}\"", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    pieces.push(TplPiece::Interp(Box::new(e)));
                     emitted += 1;
                 }
                 Some('\\') => {
                     let c = self.consume_escape()?;
-                    // The escape is at "identifier start" when it is the very
-                    // first code point, or the code point right after a single
-                    // leading literal/escaped `-`.
                     let identifier_start = emitted == 0 || (emitted == 1 && first_hyphen);
                     push_ident_escape(&mut lit, c, identifier_start);
                     emitted += 1;
@@ -1553,9 +1713,9 @@ impl Parser {
             }
         }
         if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
+            pieces.push(TplPiece::Lit(Rc::from(lit)));
         }
-        Ok(pieces)
+        Ok(())
     }
 
     fn parse_call(&mut self, name: String, name_pos: Pos, name_mark: Mark) -> Result<Expr, Error> {
@@ -1578,14 +1738,14 @@ impl Parser {
                 // function call, so a user `@function calc()` can be invoked
                 // (dart-sass).
                 let args = self.parse_args_after_paren()?;
-                return Ok(Expr::Func {
+                return Ok(Expr::Func(Box::new(FuncCall {
                     facts: std::cell::OnceCell::new(),
                     name,
                     args,
                     pos: name_pos,
                     length: self.sc.byte_len_from(name_mark),
                     module: None,
-                });
+                })));
             }
             self.calc_depth += 1;
             let inner = self.parse_value();
@@ -1620,14 +1780,14 @@ impl Parser {
             }
             self.sc.reset(mark);
             let args = self.parse_args_after_paren()?;
-            return Ok(Expr::Func {
+            return Ok(Expr::Func(Box::new(FuncCall {
                 facts: std::cell::OnceCell::new(),
                 name,
                 args,
                 pos: name_pos,
                 length: self.sc.byte_len_from(name_mark),
                 module: None,
-            });
+            })));
         }
         // `var()` and `env()` are plain CSS functions whose arguments are
         // ordinary SassScript: dart-sass evaluates the fallback/value
@@ -1642,14 +1802,14 @@ impl Parser {
             let lower = name.to_ascii_lowercase();
             if lower == "var" || lower == "env" {
                 let args = self.parse_args_after_paren_opt_empty_second(lower == "var")?;
-                return Ok(Expr::Func {
+                return Ok(Expr::Func(Box::new(FuncCall {
                     facts: std::cell::OnceCell::new(),
                     name,
                     args,
                     pos: name_pos,
                     length: self.sc.byte_len_from(name_mark),
                     module: None,
-                });
+                })));
             }
         }
         // Special CSS functions (`calc()`, `element()`, `expression()` with or
@@ -1680,14 +1840,14 @@ impl Parser {
             }
         }
         let args = self.parse_args_after_paren()?;
-        Ok(Expr::Func {
+        Ok(Expr::Func(Box::new(FuncCall {
             facts: std::cell::OnceCell::new(),
             name,
             args,
             pos: name_pos,
             length: self.sc.byte_len_from(name_mark),
             module: None,
-        })
+        })))
     }
 
     /// Capture the argument list of a special CSS function verbatim after the
@@ -1759,7 +1919,7 @@ impl Parser {
                         return Err(Error::at("expected \"}\"", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    pieces.push(TplPiece::Interp(Box::new(e)));
                 }
                 // Quoted strings: copy verbatim (parens inside do not
                 // nest), but `#{…}` interpolation INSIDE still resolves
@@ -1783,7 +1943,7 @@ impl Parser {
                                     return Err(Error::at("expected \"}\"", self.sc.position()));
                                 }
                                 self.reject_plain_css_interp(interp_mark)?;
-                                pieces.push(TplPiece::Interp(e));
+                                pieces.push(TplPiece::Interp(Box::new(e)));
                             }
                             Some('\\') => {
                                 lit.push('\\');
@@ -1877,10 +2037,7 @@ impl Parser {
         if depth != 0 {
             return Err(Error::at("expected \")\"", self.sc.position()));
         }
-        if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
-        }
-        Ok(Expr::Ident(pieces))
+        Ok(Expr::Ident(finish_template(pieces, lit)))
     }
 
     /// Try to read the contents of a `url(` as a plain unquoted URL (the `(`
@@ -1891,7 +2048,7 @@ impl Parser {
     /// (without committing the cursor — the caller resets) when a top-level
     /// `$variable` appears, signalling that the call must instead be parsed as
     /// an ordinary function so its arguments evaluate.
-    pub(super) fn try_plain_url_contents(&mut self) -> Result<Option<Vec<TplPiece>>, Error> {
+    pub(super) fn try_plain_url_contents(&mut self) -> Result<Option<Template>, Error> {
         let mut pieces: Vec<TplPiece> = Vec::new();
         let mut lit = String::from("url(");
         let mut depth = 1i32;
@@ -1918,7 +2075,7 @@ impl Parser {
                         return Err(Error::at("expected \"}\"", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    pieces.push(TplPiece::Interp(Box::new(e)));
                 }
                 // A quoted string makes this a NORMAL function call, not a
                 // plain-URL token (dart-sass): the string argument then
@@ -1967,10 +2124,7 @@ impl Parser {
         if depth != 0 {
             return Ok(None);
         }
-        if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
-        }
-        Ok(Some(pieces))
+        Ok(Some(finish_template(pieces, lit)))
     }
 
     /// Attempt to parse the modern `if()` grammar after the opening `(` was
@@ -1979,7 +2133,7 @@ impl Parser {
     /// is clearly the legacy comma-arg form, or `Err` on a genuine modern
     /// syntax error (which surfaces to the caller as a hard error after the
     /// trial succeeds in committing to modern).
-    fn try_parse_modern_if(&mut self) -> Result<Option<Vec<IfClause>>, Error> {
+    fn try_parse_modern_if(&mut self) -> Result<Option<Box<[IfClause]>>, Error> {
         self.skip_ws_inline();
         // Recognise the first clause to decide between modern and legacy.
         // A modern clause starts with `else` or a condition atom; if the
@@ -2008,7 +2162,7 @@ impl Parser {
         if !self.sc.eat(')') {
             return Err(Error::at("expected \")\".", self.sc.position()));
         }
-        Ok(Some(clauses))
+        Ok(Some(clauses.into_boxed_slice()))
     }
 
     /// Parse one `if()` clause: `<condition>: <value>` or `else: <value>`.
@@ -2213,7 +2367,7 @@ impl Parser {
             }
         }
         Ok(Some(IfCond::Raw {
-            pieces,
+            pieces: Template::from_pieces(pieces),
             multi: token_count > 1,
         }))
     }
@@ -2247,7 +2401,7 @@ impl Parser {
                     return Err(Error::at("expected \"}\"", self.sc.position()));
                 }
                 self.reject_plain_css_interp(interp_mark)?;
-                pieces.push(TplPiece::Interp(e));
+                pieces.push(TplPiece::Interp(Box::new(e)));
                 // An interpolation followed immediately by `(` is a function.
                 if self.sc.peek() == Some('(') {
                     self.read_if_raw_parens(pieces)?;
@@ -2321,7 +2475,7 @@ impl Parser {
                         return Err(Error::at("expected \"}\"", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    pieces.push(TplPiece::Interp(Box::new(e)));
                 }
                 Some('(') => {
                     depth += 1;
@@ -2368,7 +2522,7 @@ impl Parser {
                         return Err(Error::at("expected \"}\"", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    pieces.push(TplPiece::Interp(Box::new(e)));
                 }
                 Some(c) if is_ident_char(c) => {
                     lit.push(c);
@@ -2494,7 +2648,7 @@ impl Parser {
         Ok(lhs)
     }
 
-    pub(super) fn parse_args_after_paren(&mut self) -> Result<Vec<CallArg>, Error> {
+    pub(super) fn parse_args_after_paren(&mut self) -> Result<Box<[CallArg]>, Error> {
         self.parse_args_after_paren_opt_empty_second(false)
     }
 
@@ -2507,91 +2661,114 @@ impl Parser {
     fn parse_args_after_paren_opt_empty_second(
         &mut self,
         allow_empty_second_arg: bool,
-    ) -> Result<Vec<CallArg>, Error> {
-        let mut args = Vec::new();
+    ) -> Result<Box<[CallArg]>, Error> {
         self.skip_ws_inline();
-        if self.sc.peek() != Some(')') {
-            loop {
+        if self.sc.peek() == Some(')') {
+            self.sc.bump();
+            return Ok(Box::new([]));
+        }
+        let start = self.arg_scratch.len();
+        let res = self.parse_args_into(start, allow_empty_second_arg);
+        match res {
+            Ok(()) => Ok(finish_scratch(&mut self.arg_scratch, start)),
+            Err(e) => {
+                self.arg_scratch.truncate(start);
+                Err(e)
+            }
+        }
+    }
+
+    fn parse_args_into(&mut self, start: usize, allow_empty_second_arg: bool) -> Result<(), Error> {
+        loop {
+            self.skip_ws_inline();
+            let mut name_opt: Option<Box<str>> = None;
+            if self.sc.peek() == Some('$') {
+                if self.plain_css {
+                    return Err(Error::at(
+                        "Sass variables aren't allowed in plain CSS.",
+                        self.sc.position(),
+                    ));
+                }
+                let mark = self.sc.mark();
+                self.sc.bump();
+                let str_start = self.str_scratch.len();
+                self.scan_ident_to_scratch(str_start, true)?;
                 self.skip_ws_inline();
-                let mut name_opt = None;
-                if self.sc.peek() == Some('$') {
-                    if self.plain_css {
-                        return Err(Error::at(
-                            "Sass variables aren't allowed in plain CSS.",
-                            self.sc.position(),
-                        ));
-                    }
-                    let mark = self.sc.mark();
+                if self.sc.peek() == Some(':') && self.sc.peek_at(1) != Some(':') {
                     self.sc.bump();
-                    let argname = self.read_variable_name()?;
                     self.skip_ws_inline();
-                    if self.sc.peek() == Some(':') && self.sc.peek_at(1) != Some(':') {
-                        self.sc.bump();
-                        self.skip_ws_inline();
-                        name_opt = Some(argname);
-                    } else {
-                        self.sc.reset(mark);
-                    }
+                    let argname: Box<str> = self.str_scratch[str_start..].into();
+                    self.str_scratch.truncate(str_start);
+                    name_opt = Some(argname);
+                } else {
+                    self.str_scratch.truncate(str_start);
+                    self.sc.reset(mark);
                 }
-                // Source-map: where this argument's value text begins — the
-                // span a bound parameter inherits as its definition node.
-                let value_pos = self.sc.position();
-                let value = self.arg_value()?;
-                // A trailing `...` marks a splat argument: a list spreads into
-                // positional args and a map into keyword args. A named arg may
-                // not be a splat. Whitespace (including newlines) may separate
-                // the value from its `...` (`a($d\n  ...)`).
-                self.skip_ws_inline();
-                let splat = name_opt.is_none()
-                    && self.sc.peek() == Some('.')
-                    && self.sc.peek_at(1) == Some('.')
-                    && self.sc.peek_at(2) == Some('.');
-                if splat {
-                    if self.plain_css {
-                        return Err(Error::at("expected \")\".", self.sc.position()));
-                    }
-                    self.sc.bump();
-                    self.sc.bump();
-                    self.sc.bump();
+            }
+            // Source-map: where this argument's value text begins — the
+            // span a bound parameter inherits as its definition node.
+            let value_pos = self.sc.position();
+            let value = self.arg_value()?;
+            // A trailing `...` marks a splat argument: a list spreads into
+            // positional args and a map into keyword args. A named arg may
+            // not be a splat. Whitespace (including newlines) may separate
+            // the value from its `...` (`a($d\n  ...)`).
+            self.skip_ws_inline();
+            let splat = name_opt.is_none()
+                && self.sc.peek() == Some('.')
+                && self.sc.peek_at(1) == Some('.')
+                && self.sc.peek_at(2) == Some('.');
+            if splat {
+                if self.plain_css {
+                    return Err(Error::at("expected \")\".", self.sc.position()));
                 }
-                let is_first = args.is_empty();
-                let is_named = name_opt.is_some();
-                args.push(CallArg {
+                self.sc.bump();
+                self.sc.bump();
+                self.sc.bump();
+            }
+            let is_first = self.arg_scratch.len() == start;
+            let is_named = name_opt.is_some();
+            scratch_push(
+                &mut self.arg_scratch,
+                CallArg {
                     name: name_opt,
                     value,
                     splat,
                     value_pos,
-                });
+                },
+            );
+            self.skip_ws_inline();
+            if self.sc.eat(',') {
                 self.skip_ws_inline();
-                if self.sc.eat(',') {
-                    self.skip_ws_inline();
-                    if self.sc.peek() == Some(')') {
-                        // `var(<first>,)`: the trailing comma after exactly the
-                        // first POSITIONAL (non-splat, non-named) argument
-                        // introduces an empty second argument rather than being
-                        // ignored (dart: `positional.length == 1 &&
-                        // named.isEmpty`) — `var($arg: --c, )` keeps the
-                        // ordinary trailing-comma behavior.
-                        if allow_empty_second_arg && is_first && !splat && !is_named {
-                            args.push(CallArg {
+                if self.sc.peek() == Some(')') {
+                    // `var(<first>,)`: the trailing comma after exactly the
+                    // first POSITIONAL (non-splat, non-named) argument
+                    // introduces an empty second argument rather than being
+                    // ignored (dart: `positional.length == 1 &&
+                    // named.isEmpty`) — `var($arg: --c, )` keeps the
+                    // ordinary trailing-comma behavior.
+                    if allow_empty_second_arg && is_first && !splat && !is_named {
+                        scratch_push(
+                            &mut self.arg_scratch,
+                            CallArg {
                                 name: None,
-                                value: Expr::Ident(Vec::new()),
+                                value: Expr::Ident(Template::empty()),
                                 splat: false,
                                 // Synthesized, not written in the source.
                                 value_pos: crate::scanner::Pos::NONE,
-                            });
-                        }
-                        break;
+                            },
+                        );
                     }
-                    continue;
+                    break;
                 }
-                break;
+                continue;
             }
+            break;
         }
         self.skip_ws_inline();
         if !self.sc.eat(')') {
             return Err(Error::at("expected \")\"", self.sc.position()));
         }
-        Ok(args)
+        Ok(())
     }
 }

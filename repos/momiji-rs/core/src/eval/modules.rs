@@ -77,10 +77,7 @@ impl<'a> Evaluator<'a> {
         }
         secondaries.sort_by_key(|(s, _)| (files.iter().position(|&f| f == s.file), s.span.line, s.span.col));
         let at = primary.span.span;
-        let primary_pos = Pos {
-            line: at.line,
-            col: at.col,
-        };
+        let primary_pos = Pos::from_usize(at.line, at.col);
         // Raised as a SELECTOR registered, the stack is that rule's, which
         // nothing kept: dart's innermost line still names the extension's
         // span, so draw that, in the root stylesheet.
@@ -128,7 +125,7 @@ impl<'a> Evaluator<'a> {
 
     pub(super) fn register_extend(
         &mut self,
-        selector: &[TplPiece],
+        selector: &Template,
         optional: bool,
         pos: Pos,
         length: usize,
@@ -168,8 +165,8 @@ impl<'a> Evaluator<'a> {
                 span: super::SourceSpan {
                     file,
                     span: crate::diag::Span {
-                        line: pos.line,
-                        col: pos.col,
+                        line: pos.line as usize,
+                        col: pos.col as usize,
                         length,
                     },
                 },
@@ -569,7 +566,7 @@ impl<'a> Evaluator<'a> {
     pub(super) fn exec_load_css(
         &mut self,
         args: &[CallArg],
-        content: Option<Rc<Vec<Stmt>>>,
+        content: Option<Rc<[Stmt]>>,
         pos: Pos,
         parents: &[String],
         sink: &mut Sink<'_>,
@@ -585,7 +582,7 @@ impl<'a> Evaluator<'a> {
         &mut self,
         pos_args: Vec<Value>,
         named: Vec<(String, Value)>,
-        content: Option<Rc<Vec<Stmt>>>,
+        content: Option<Rc<[Stmt]>>,
         pos: Pos,
         parents: &[String],
         sink: &mut Sink<'_>,
@@ -984,24 +981,22 @@ impl<'a> Evaluator<'a> {
                         });
                     }
                 }
-                OutNode::AtRule {
-                    name,
-                    prelude,
-                    body,
-                    has_block,
-                    kind,
-                    lines,
-                } => {
-                    let body =
-                        self.reclone_nodes(body, subtree_root, is_import, false, created, recloned_sources);
-                    out.push(OutNode::AtRule {
-                        name: name.clone(),
-                        prelude: prelude.clone(),
+                OutNode::AtRule(ar) => {
+                    let body = self.reclone_nodes(
+                        &ar.body,
+                        subtree_root,
+                        is_import,
+                        false,
+                        created,
+                        recloned_sources,
+                    );
+                    out.push(OutNode::at_rule(
+                        ar.name.clone(),
+                        ar.prelude.clone(),
                         body,
-                        has_block: *has_block,
-                        kind: *kind,
-                        lines: *lines,
-                    });
+                        ar.kind,
+                        ar.lines,
+                    ));
                 }
                 other => out.push(other.clone()),
             }

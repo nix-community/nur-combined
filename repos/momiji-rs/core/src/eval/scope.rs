@@ -51,7 +51,7 @@ impl<'a> Evaluator<'a> {
         }
         let resolved = match expr {
             Expr::Var { name, .. } => self.lookup_var_span(name),
-            Expr::NsVar { module, name, .. } => self.module_var_span(module, name),
+            Expr::NsVar(nv) => self.module_var_span(&nv.module, &nv.name),
             _ => None,
         };
         match resolved {
@@ -76,8 +76,8 @@ impl<'a> Evaluator<'a> {
         }
         VarSpan {
             file: self.intern_current_file(),
-            line: pos.line as u32 - 1,
-            col: pos.col as u32 - 1,
+            line: pos.line - 1,
+            col: pos.col - 1,
         }
     }
 

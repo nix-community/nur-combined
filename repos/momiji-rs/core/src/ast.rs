@@ -10,7 +10,7 @@ use crate::value::{Color, ListSep};
 
 /// A parsed stylesheet: an ordered list of top-level statements.
 pub(crate) struct Stylesheet {
-    pub stmts: Vec<Stmt>,
+    pub stmts: Box<[Stmt]>,
 }
 
 /// 1-based source-line metadata for the serializer's trailing-comment rule
@@ -64,16 +64,35 @@ impl SrcLines {
 /// A statement, valid at the top level or inside a rule body.
 pub(crate) enum Stmt {
     /// `$name: value [!default] [!global];`
-    VarDecl(VarDecl),
+    VarDecl(Box<VarDecl>),
     /// `selector { ... }`
     Rule(Rule),
     /// `property: value [!important];`
-    Decl(Declaration),
+    ///
+    /// Fields are stored inline rather than in a wrapper struct so `Stmt`'s
+    /// discriminant shares their trailing padding, keeping `Stmt` at 80 bytes
+    /// instead of 88.
+    Decl {
+        property: Template,
+        value: Expr,
+        important: bool,
+        pos: Pos,
+        /// 1-based line where the declaration's value ends (0 when unavailable),
+        /// for the serializer's trailing-comment rule.
+        end_line: u32,
+        /// 1-based position where `value`'s text starts. Source-map only: dart
+        /// wraps the serialized value in `forSpan(valueSpanForMap)`
+        /// (serialize.dart:389), which defaults to the value expression's own
+        /// span and becomes the *variable definition's* span when the value is
+        /// a bare `$name` (evaluate.dart:1414 -> `_expressionNode`,
+        /// evaluate.dart:4538).
+        value_pos: Pos,
+    },
     /// A nested property set: `property: [value] { children }`. The optional
     /// value is emitted as `property: value;` first, then each child
     /// declaration is namespaced as `property-<child>` and emitted in source
     /// order (dart-sass property-set / namespaced-declaration form).
-    PropertySet(PropertySet),
+    PropertySet(Box<PropertySet>),
     /// A custom-property declaration (`--name: value`) whose name *literally*
     /// begins with `--`. Its value is captured verbatim (a template) — only
     /// `#{…}` interpolation is resolved, never SassScript — matching dart-sass
@@ -94,58 +113,23 @@ pub(crate) enum Stmt {
     /// to the final URL segment (or the part after `sass:`), `as ns` overrides
     /// it, and `as *` exposes the members unprefixed. `with (...)` overrides the
     /// loaded module's `!default` variables before it is evaluated.
-    Use {
-        url: String,
-        namespace: Option<String>,
-        star: bool,
-        config: Vec<ConfigEntry>,
-        pos: Pos,
-        /// Byte length of the rule (`@use "x" as y`, excluding the `;`) — the
-        /// span dart reports a load failure or a misplaced rule against.
-        length: usize,
-    },
+    Use(Box<UseStmt>),
     /// `@forward "<url>" [as <prefix>-*] [show ...|hide ...] [with (...)];` —
     /// re-export another module's members from the current module.
-    Forward {
-        url: String,
-        prefix: Option<String>,
-        show: Option<Vec<ForwardMember>>,
-        hide: Option<Vec<ForwardMember>>,
-        config: Vec<ConfigEntry>,
-        /// Byte length of the rule, as for [`Stmt::Use`].
-        length: usize,
-        pos: Pos,
-    },
+    Forward(Box<ForwardStmt>),
     /// `/* ... */` loud comment (inner text, without the delimiters). The body
     /// is a template so `#{…}` interpolation is resolved at eval time. The
     /// [`SrcLines`] carry the comment's source lines (parser fills start/end,
     /// `file` stays 0 until the evaluator stamps it).
-    Comment(Vec<TplPiece>, SrcLines),
+    Comment(Template, SrcLines),
     /// `@if`/`@else if`/`@else` — evaluated top to bottom, first match wins.
-    If(Vec<IfBranch>),
+    If(Box<[IfBranch]>),
     /// `@for $i from A through|to B { … }`.
-    For {
-        var: String,
-        from: Expr,
-        to: Expr,
-        inclusive: bool,
-        body: Vec<Stmt>,
-        /// 1-based start of `from`'s text. Source-map only: the loop variable's
-        /// definition node is `_expressionNode(node.from)` (evaluate.dart:1666).
-        from_pos: Pos,
-    },
+    For(Box<ForStmt>),
     /// `@each $v[, $k…] in <list> { … }`.
-    Each {
-        vars: Vec<String>,
-        list: Expr,
-        body: Vec<Stmt>,
-        /// 1-based start of `list`'s text. Source-map only: every `@each`
-        /// variable's definition node is `_expressionNode(node.list)`
-        /// (evaluate.dart:1441).
-        list_pos: Pos,
-    },
+    Each(Box<EachStmt>),
     /// `@while <cond> { … }`.
-    While { cond: Expr, body: Vec<Stmt> },
+    While { cond: Expr, body: Box<[Stmt]> },
     /// `@function name(params) { … @return … }`. Shared in an `Rc` so the
     /// definition survives in the environment after its source drops.
     FunctionDef(Rc<Callable>),
@@ -155,113 +139,50 @@ pub(crate) enum Stmt {
     MixinDef(Rc<Callable>),
     /// `@include name(args) [{ content }];`. `module` is the namespace of a
     /// `@include ns.mixin(...)` reference; `None` for an unqualified include.
-    Include {
-        name: String,
-        args: Vec<CallArg>,
-        content: Option<Rc<Vec<Stmt>>>,
-        /// The `using (params)` clause's parameters, if any — the content block
-        /// declares these and they're bound from the `@content(args)` call.
-        content_params: Option<Rc<ParamList>>,
-        module: Option<String>,
-        /// 1-based position of the `@include` keyword (the `@`), used as the
-        /// call-site span for diagnostic stack frames.
-        pos: Pos,
-        /// Byte length of the CALL (`@include name(args)`, excluding the
-        /// trailing `;`, a `using` clause and a content block) — dart's
-        /// `spanWithoutContent`, which sizes the caret of an error about the
-        /// call itself: a content block the mixin does not take, a missing
-        /// argument.
-        length: usize,
-        /// Byte length of the WHOLE statement, `using` clause and content block
-        /// included — dart's `span`, which sizes the caret of an error about
-        /// the rule: an undefined mixin, a namespace that is not there.
-        full_length: usize,
-        /// `name()`, the member the diagnostic frame this include pushes
-        /// names: dart prints the bare mixin name with empty parens, without
-        /// the `ns.` namespace. Made once when the rule is parsed, not on every
-        /// execution:
-        /// the frame is pushed before the mixin is resolved, so the
-        /// definition's own `frame_name` is not available yet.
-        frame_name: Rc<str>,
-    },
+    Include(Box<IncludeStmt>),
     /// `@content;` or `@content(args)` — runs the `@include`'s content block,
     /// passing any arguments to its `using (params)`.
-    Content { args: Vec<CallArg>, pos: Pos },
+    Content { args: Box<[CallArg]>, pos: Pos },
     /// A generic at-rule: `@name <prelude> { body }` or `@name <prelude>;`.
     /// `body == None` is the statement (`;`) form. Used for `@font-face`,
     /// `@page`, `@charset`, `@supports`, vendor `@foo`, and unknown
     /// directives alike.
-    AtRule {
-        name: String,
-        prelude: Vec<TplPiece>,
-        body: Option<Vec<Stmt>>,
-        /// Source lines: `start` = the `{` line (or the rule's own line for the
-        /// `;` form), `end` = the `}` line (or the same line).
-        lines: SrcLines,
-    },
+    AtRule(Box<AtRuleStmt>),
     /// A generic at-rule whose NAME contains interpolation
     /// (`@#{"media"} … {}`): always treated as unknown — no Sass parse-time
     /// behavior — except `@keyframes`, whose frame handling happens at eval
     /// time once the name resolves.
-    InterpAtRule {
-        name: Vec<TplPiece>,
-        prelude: Vec<TplPiece>,
-        body: Option<Vec<Stmt>>,
-        /// Source lines, as for [`Stmt::AtRule`]: `start` = the `{` line (or
-        /// the rule's own line for the `;` form), `end` = the `}` line.
-        lines: SrcLines,
-    },
+    InterpAtRule(Box<InterpAtRuleStmt>),
     /// A plain-CSS custom `@function`/`@mixin` whose name begins with `--`.
     /// dart-sass does not treat these as Sass definitions: the whole construct
     /// is emitted verbatim as a generic at-rule. `name` is the keyword exactly
     /// as written (`function`/`FUNCTION`/`mixin`). The prelude (`--a(...)
     /// [returns ...]`) and each body declaration value are preserved literally;
     /// only `#{...}` interpolation is resolved.
-    CssCustomAtRule {
-        name: String,
-        prelude: Vec<TplPiece>,
-        body: Vec<CssCustomItem>,
-    },
+    CssCustomAtRule(Box<CssCustomAtRuleStmt>),
     /// `@media <media-query-list> { body }`. The query is parsed into a
     /// structured form so SassScript inside feature values is resolved and the
     /// query is re-serialized (and bubbled/merged) exactly like dart-sass.
-    Media {
-        query: MediaQueryList,
-        body: Vec<Stmt>,
-        /// `{`/`}` source lines for the serializer's trailing-comment rule.
-        lines: SrcLines,
-    },
+    Media(Box<MediaStmt>),
     /// `@supports <condition> { body }`. The condition is parsed into a
     /// structured form (`SupportsCondition`) so it serializes canonically and
     /// malformed conditions are rejected; the body bubbles like any at-rule.
-    Supports {
-        condition: SupportsCondition,
-        body: Vec<Stmt>,
-        /// `{`/`}` source lines (+ the `@` keyword column in `start_col`) for
-        /// the serializer's trailing-comment rule and source-map output.
-        lines: SrcLines,
-    },
+    Supports(Box<SupportsStmt>),
     /// `@at-root [query] { body }` — runs the body with the parent selector
     /// reset to the document root.
     AtRoot {
-        query: Option<Vec<TplPiece>>,
-        body: Vec<Stmt>,
+        query: Option<Template>,
+        body: Box<[Stmt]>,
     },
     /// `@keyframes <name> { from {…} 50% {…} … }`. The inner block selectors
     /// are keyframe selectors, not CSS selectors (no `&`/parent resolution),
     /// so the body is run with the parent context reset to root.
-    Keyframes {
-        name: String,
-        prelude: Vec<TplPiece>,
-        body: Vec<Stmt>,
-        /// Source lines: `start` = the `{` line, `end` = the `}` line.
-        lines: SrcLines,
-    },
+    Keyframes(Box<KeyframesStmt>),
     /// `@extend <selector> [!optional];` — registers an extension of the
     /// enclosing rule onto the target selector. The selector is a template
     /// so `#{...}` interpolation resolves at eval time.
     Extend {
-        selector: Vec<TplPiece>,
+        selector: Template,
         optional: bool,
         pos: Pos,
         /// Byte length of `@extend <selector> [!optional]` and the blanks after
@@ -279,6 +200,137 @@ pub(crate) enum Stmt {
     /// the `@error <expr>` span (used as the snippet span only at the document
     /// root; inside a call the innermost call site is used instead).
     Error { value: Expr, pos: Pos, length: usize },
+}
+
+/// Boxed payload of [`Stmt::Use`].
+pub(crate) struct UseStmt {
+    pub url: String,
+    pub namespace: Option<String>,
+    pub star: bool,
+    pub config: Vec<ConfigEntry>,
+    pub pos: Pos,
+    /// Byte length of the rule (`@use "x" as y`, excluding the `;`) — the
+    /// span dart reports a load failure or a misplaced rule against.
+    pub length: usize,
+}
+
+/// Boxed payload of [`Stmt::Forward`].
+pub(crate) struct ForwardStmt {
+    pub url: String,
+    pub prefix: Option<String>,
+    pub show: Option<Vec<ForwardMember>>,
+    pub hide: Option<Vec<ForwardMember>>,
+    pub config: Vec<ConfigEntry>,
+    /// Byte length of the rule, as for [`UseStmt`].
+    pub length: usize,
+    pub pos: Pos,
+}
+
+/// Boxed payload of [`Stmt::For`].
+pub(crate) struct ForStmt {
+    pub var: String,
+    pub from: Expr,
+    pub to: Expr,
+    pub inclusive: bool,
+    pub body: Box<[Stmt]>,
+    /// 1-based start of `from`'s text. Source-map only: the loop variable's
+    /// definition node is `_expressionNode(node.from)` (evaluate.dart:1666).
+    pub from_pos: Pos,
+}
+
+/// Boxed payload of [`Stmt::Each`].
+pub(crate) struct EachStmt {
+    pub vars: Vec<String>,
+    pub list: Expr,
+    pub body: Box<[Stmt]>,
+    /// 1-based start of `list`'s text. Source-map only: every `@each`
+    /// variable's definition node is `_expressionNode(node.list)`
+    /// (evaluate.dart:1441).
+    pub list_pos: Pos,
+}
+
+/// Boxed payload of [`Stmt::Include`].
+pub(crate) struct IncludeStmt {
+    pub name: String,
+    pub args: Box<[CallArg]>,
+    pub content: Option<Rc<[Stmt]>>,
+    /// The `using (params)` clause's parameters, if any — the content block
+    /// declares these and they're bound from the `@content(args)` call.
+    pub content_params: Option<Rc<ParamList>>,
+    pub module: Option<String>,
+    /// 1-based position of the `@include` keyword (the `@`), used as the
+    /// call-site span for diagnostic stack frames.
+    pub pos: Pos,
+    /// Byte length of the CALL (`@include name(args)`, excluding the
+    /// trailing `;`, a `using` clause and a content block) — dart's
+    /// `spanWithoutContent`, which sizes the caret of an error about the
+    /// call itself: a content block the mixin does not take, a missing
+    /// argument.
+    pub length: usize,
+    /// Byte length of the WHOLE statement, `using` clause and content block
+    /// included — dart's `span`, which sizes the caret of an error about
+    /// the rule: an undefined mixin, a namespace that is not there.
+    pub full_length: usize,
+    /// `name()`, the member the diagnostic frame this include pushes
+    /// names: dart prints the bare mixin name with empty parens, without
+    /// the `ns.` namespace. Made once when the rule is parsed, not on every
+    /// execution:
+    /// the frame is pushed before the mixin is resolved, so the
+    /// definition's own `frame_name` is not available yet.
+    pub frame_name: Rc<str>,
+}
+
+/// Boxed payload of [`Stmt::AtRule`].
+pub(crate) struct AtRuleStmt {
+    pub name: String,
+    pub prelude: Template,
+    pub body: Option<Box<[Stmt]>>,
+    /// Source lines: `start` = the `{` line (or the rule's own line for the
+    /// `;` form), `end` = the `}` line (or the same line).
+    pub lines: SrcLines,
+}
+
+/// Boxed payload of [`Stmt::InterpAtRule`].
+pub(crate) struct InterpAtRuleStmt {
+    pub name: Template,
+    pub prelude: Template,
+    pub body: Option<Box<[Stmt]>>,
+    /// Source lines, as for [`AtRuleStmt`]: `start` = the `{` line (or
+    /// the rule's own line for the `;` form), `end` = the `}` line.
+    pub lines: SrcLines,
+}
+
+/// Boxed payload of [`Stmt::CssCustomAtRule`].
+pub(crate) struct CssCustomAtRuleStmt {
+    pub name: String,
+    pub prelude: Template,
+    pub body: Vec<CssCustomItem>,
+}
+
+/// Boxed payload of [`Stmt::Media`].
+pub(crate) struct MediaStmt {
+    pub query: MediaQueryList,
+    pub body: Box<[Stmt]>,
+    /// `{`/`}` source lines for the serializer's trailing-comment rule.
+    pub lines: SrcLines,
+}
+
+/// Boxed payload of [`Stmt::Supports`].
+pub(crate) struct SupportsStmt {
+    pub condition: SupportsCondition,
+    pub body: Box<[Stmt]>,
+    /// `{`/`}` source lines (+ the `@` keyword column in `start_col`) for
+    /// the serializer's trailing-comment rule and source-map output.
+    pub lines: SrcLines,
+}
+
+/// Boxed payload of [`Stmt::Keyframes`].
+pub(crate) struct KeyframesStmt {
+    pub name: String,
+    pub prelude: Template,
+    pub body: Box<[Stmt]>,
+    /// Source lines: `start` = the `{` line, `end` = the `}` line.
+    pub lines: SrcLines,
 }
 
 /// One `$name: value [!default]` entry in a `@use`/`@forward` `with (...)`
@@ -313,7 +365,7 @@ pub(crate) enum ImportArg {
     /// position of the URL token (`url(` or the opening quote): a source map
     /// maps the emitted rule there, as dart's `visitCssImport` does.
     Css {
-        url: Vec<TplPiece>,
+        url: Template,
         modifiers: Vec<ImportModifier>,
         pos: Pos,
     },
@@ -323,7 +375,7 @@ pub(crate) enum ImportArg {
 pub(crate) enum ImportModifier {
     /// A run of bare identifiers and unknown functions (`b`, `c(d)`), joined
     /// by single spaces; captured as a template (only `#{…}` resolves).
-    Raw(Vec<TplPiece>),
+    Raw(Template),
     /// `supports(<query>)`. `declaration` is true for a bare `supports(a: b)`
     /// query, whose `Declaration` serialization already carries its own parens
     /// (`supports((a: b))` also unwraps to this); every other condition gets
@@ -344,14 +396,14 @@ pub(crate) enum ImportModifier {
 /// One arm of an `@if` chain. `cond == None` is the trailing `@else`.
 pub(crate) struct IfBranch {
     pub cond: Option<Expr>,
-    pub body: Vec<Stmt>,
+    pub body: Box<[Stmt]>,
 }
 
 /// A `@function` or `@mixin` definition (same shape).
 pub(crate) struct Callable {
     pub name: String,
     pub params: ParamList,
-    pub body: Vec<Stmt>,
+    pub body: Box<[Stmt]>,
     /// 1-based start of the declaration's `name(params)` text, and its byte
     /// length. dart underlines exactly that as the `declaration` half of an
     /// argument-binding error — `m($x)` for `@mixin m($x)`, and just `m` when
@@ -363,13 +415,13 @@ pub(crate) struct Callable {
 /// A declared parameter list: positional/defaulted params plus an optional
 /// trailing rest parameter (`$args...`).
 pub(crate) struct ParamList {
-    pub params: Vec<Param>,
+    pub params: Box<[Param]>,
     pub rest: Option<String>,
 }
 
 /// One declared parameter, with an optional default expression.
 pub(crate) struct Param {
-    pub name: String,
+    pub name: Box<str>,
     pub default: Option<Expr>,
     /// 1-based position where `default`'s text starts ([`Pos::NONE`] when there
     /// is no default). Source-map only: a parameter bound from its declared
@@ -397,20 +449,24 @@ pub(crate) struct VarDecl {
 }
 
 pub(crate) struct Rule {
-    pub selector: Vec<TplPiece>,
+    pub selector: Template,
     /// Whether the rule stands where a declaration may (see the parser's
     /// `decl_context`): dart's declaration-or-rule lookahead then replaces the
     /// whitespace after a leading identifier with one space, so a newline
     /// there does not break the selector list's line (`a\nb, c`).
     pub in_decl_context: bool,
-    pub body: Vec<Stmt>,
+    pub body: Box<[Stmt]>,
     /// 1-based position where the selector text starts, for mapping a
     /// resolved-selector error column back to the source.
     pub selector_pos: crate::scanner::Pos,
     /// Expression spans (line, start col, col of `}`) of the selector's
     /// top-level `#{…}` interpolations, parallel to its `Interp` pieces —
-    /// for the dual-span "error in interpolated output" diagnostic.
-    pub selector_interp_spans: Vec<(u32, u32, u32)>,
+    /// for the dual-span "error in interpolated output" diagnostic. `None`
+    /// (8 bytes, zero allocation) when the selector has no interpolation;
+    /// `Option<Box<Vec<_>>>` stays 8 bytes inline (vs 16 for `Box<[_]>` or 24
+    /// for `Vec`), keeping `Rule <= 72` and `Stmt <= 80`.
+    #[allow(clippy::box_collection)]
+    pub selector_interp_spans: Option<Box<Vec<(u32, u32, u32)>>>,
     /// 1-based line of the rule's opening `{` (0 when unavailable), for the
     /// serializer's trailing-comment rule.
     pub brace_line: u32,
@@ -424,7 +480,7 @@ pub(crate) struct Rule {
 /// or as a SassScript expression when the property contains interpolation —
 /// matching dart-sass's declaration parsing inside these constructs.
 pub(crate) struct CssCustomItem {
-    pub property: Vec<TplPiece>,
+    pub property: Template,
     /// `Err` holds the verbatim value template; `Ok` holds a SassScript value.
     pub value: CssCustomValue,
 }
@@ -432,36 +488,20 @@ pub(crate) struct CssCustomItem {
 pub(crate) enum CssCustomValue {
     /// Verbatim value template (literal property): whitespace runs collapse to
     /// single spaces and `#{...}` resolves, otherwise emitted exactly.
-    Raw(Vec<TplPiece>),
+    Raw(Template),
     /// SassScript value (interpolated property): evaluated normally.
     Script(Expr),
     /// A nested property set on an interpolated property (`#{re}sult: {b: c}`):
     /// each `(suffix, value)` child emits as `property-suffix: value`.
-    Set(Vec<(Vec<TplPiece>, Expr)>),
-}
-
-pub(crate) struct Declaration {
-    pub property: Vec<TplPiece>,
-    pub value: Expr,
-    pub important: bool,
-    pub pos: Pos,
-    /// 1-based line where the declaration's value ends (0 when unavailable),
-    /// for the serializer's trailing-comment rule.
-    pub end_line: u32,
-    /// 1-based position where `value`'s text starts. Source-map only: dart
-    /// wraps the serialized value in `forSpan(valueSpanForMap)`
-    /// (serialize.dart:389), which defaults to the value expression's own span
-    /// and becomes the *variable definition's* span when the value is a bare
-    /// `$name` (evaluate.dart:1414 -> `_expressionNode`, evaluate.dart:4538).
-    pub value_pos: Pos,
+    Set(Vec<(Template, Expr)>),
 }
 
 /// A custom-property declaration (`--name: value`). The name and the value
 /// are both templates so `#{…}` interpolation resolves at eval time; the value
 /// is otherwise emitted verbatim (no SassScript evaluation).
 pub(crate) struct CustomDecl {
-    pub property: Vec<TplPiece>,
-    pub value: Vec<TplPiece>,
+    pub property: Template,
+    pub value: Template,
     pub pos: Pos,
     /// 1-based line where the declaration's value ends (0 when unavailable),
     /// for the serializer's trailing-comment rule.
@@ -478,12 +518,12 @@ pub(crate) struct CustomDecl {
 /// followed by a `{ … }` block whose children are namespaced with the parent
 /// property name joined by `-`.
 pub(crate) struct PropertySet {
-    pub property: Vec<TplPiece>,
+    pub property: Template,
     /// The optional leading value (`b: c { … }` keeps `c`; `b: { … }` is
     /// `None`). When present it is emitted as `<property>: <value>;` first.
     pub value: Option<Expr>,
     pub important: bool,
-    pub body: Vec<Stmt>,
+    pub body: Box<[Stmt]>,
     pub pos: Pos,
 }
 
@@ -495,7 +535,188 @@ pub(crate) enum TplPiece {
     /// keyword is — hands this buffer straight to the string it evaluates to
     /// rather than copying it. The parser builds it once and never edits it.
     Lit(Rc<str>),
-    Interp(Expr),
+    /// Boxed so `TplPiece` stays 16 bytes (reusing `Rc<str>`'s non-null niche)
+    /// instead of inflating every literal piece to `size_of::<Expr>()`.
+    Interp(Box<Expr>),
+}
+
+/// An interpolated template: either a single plain literal (kept inline with
+/// zero slice allocation for the overwhelming non-interpolated case: property
+/// names, selectors, identifiers, quoted strings) or a multi-piece /
+/// interpolated sequence stored at exact length.
+pub(crate) enum Template {
+    /// A single plain literal piece — no `Vec` or slice heap allocation.
+    Lit(Rc<str>),
+    /// Zero pieces (empty, zero allocation) or a multi-piece / interpolated
+    /// sequence stored at exact length.
+    Parts(Box<[TplPiece]>),
+}
+
+impl Template {
+    /// An empty template (zero heap allocation).
+    #[inline]
+    pub(crate) fn empty() -> Self {
+        Template::Parts(Box::new([]))
+    }
+
+    /// A single plain literal template (zero slice allocation; empty text
+    /// allocates nothing at all).
+    #[inline]
+    pub(crate) fn lit(s: impl AsRef<str> + Into<Rc<str>>) -> Self {
+        if s.as_ref().is_empty() {
+            Template::empty()
+        } else {
+            Template::Lit(s.into())
+        }
+    }
+
+    /// Build a template from collected pieces, collapsing 0 or 1 literal piece
+    /// without retaining a slice.
+    pub(crate) fn from_pieces(mut pieces: Vec<TplPiece>) -> Self {
+        match pieces.len() {
+            0 => Template::empty(),
+            1 => match pieces.pop() {
+                Some(TplPiece::Lit(s)) => {
+                    if s.is_empty() {
+                        Template::empty()
+                    } else {
+                        Template::Lit(s)
+                    }
+                }
+                Some(interp) => Template::Parts(Box::new([interp])),
+                None => Template::empty(),
+            },
+            _ => Template::Parts(pieces.into_boxed_slice()),
+        }
+    }
+
+    /// Build a template from a single `#{...}` interpolation.
+    #[inline]
+    pub(crate) fn single_interp(e: Expr) -> Self {
+        Template::Parts(Box::new([TplPiece::Interp(Box::new(e))]))
+    }
+
+    /// Whether the template has no content.
+    #[inline]
+    pub(crate) fn is_empty(&self) -> bool {
+        match self {
+            Template::Lit(s) => s.is_empty(),
+            Template::Parts(ps) => ps.is_empty(),
+        }
+    }
+
+    /// The literal text if this template is plain (empty or a single literal).
+    #[inline]
+    pub(crate) fn as_plain(&self) -> Option<&str> {
+        match self {
+            Template::Lit(s) => Some(s),
+            Template::Parts(ps) => match &**ps {
+                [] => Some(""),
+                [TplPiece::Lit(s)] => Some(s),
+                _ => None,
+            },
+        }
+    }
+
+    /// The text of the leading literal piece, if the template starts with one.
+    #[inline]
+    pub(crate) fn first_lit(&self) -> Option<&str> {
+        match self {
+            Template::Lit(s) => Some(s),
+            Template::Parts(ps) => match ps.first() {
+                Some(TplPiece::Lit(s)) => Some(s),
+                _ => None,
+            },
+        }
+    }
+
+    /// The text of the trailing literal piece, if the template ends with one.
+    #[inline]
+    pub(crate) fn last_lit(&self) -> Option<&str> {
+        match self {
+            Template::Lit(s) => Some(s),
+            Template::Parts(ps) => match ps.last() {
+                Some(TplPiece::Lit(s)) => Some(s),
+                _ => None,
+            },
+        }
+    }
+
+    /// Whether any piece is an `#{...}` interpolation.
+    #[inline]
+    pub(crate) fn has_interp(&self) -> bool {
+        match self {
+            Template::Lit(_) => false,
+            Template::Parts(ps) => ps.iter().any(|p| matches!(p, TplPiece::Interp(_))),
+        }
+    }
+
+    /// If the template is plain (contains no `#{...}`), return its concatenated
+    /// literal text.
+    pub(crate) fn plain_string(&self) -> Option<String> {
+        match self {
+            Template::Lit(s) => Some(s.as_ref().to_owned()),
+            Template::Parts(ps) => {
+                let mut s = String::new();
+                for p in ps.iter() {
+                    match p {
+                        TplPiece::Lit(t) => s.push_str(t),
+                        TplPiece::Interp(_) => return None,
+                    }
+                }
+                Some(s)
+            }
+        }
+    }
+
+    /// Whether all pieces are whitespace-only literals (or the template is empty).
+    pub(crate) fn is_blank_literal(&self, is_ws: fn(char) -> bool) -> bool {
+        match self {
+            Template::Lit(s) => s.trim_matches(is_ws).is_empty(),
+            Template::Parts(ps) => ps
+                .iter()
+                .all(|p| matches!(p, TplPiece::Lit(s) if s.trim_matches(is_ws).is_empty())),
+        }
+    }
+
+    /// If the template is a single `#{...}` interpolation, unpack its
+    /// expression; otherwise return `Err(self)` untouched.
+    pub(crate) fn take_single_interp(self) -> Result<Expr, Self> {
+        let is_single = matches!(&self, Template::Parts(ps) if matches!(&**ps, [TplPiece::Interp(_)]));
+        if is_single {
+            if let Template::Parts(ps) = self {
+                if let Some(TplPiece::Interp(e)) = Vec::from(ps).into_iter().next() {
+                    return Ok(*e);
+                }
+            }
+            unreachable!()
+        }
+        Err(self)
+    }
+
+    /// Prepend `:` to a property name template (the IE `:x: y` hack).
+    pub(crate) fn prepend_colon(&mut self) {
+        match self {
+            Template::Lit(lit) => *lit = Rc::from(format!(":{lit}")),
+            Template::Parts(ps) => {
+                let mut v = Vec::from(std::mem::replace(ps, Box::new([])));
+                match v.first_mut() {
+                    Some(TplPiece::Lit(lit)) => *lit = Rc::from(format!(":{lit}")),
+                    _ => v.insert(0, TplPiece::Lit(":".into())),
+                }
+                *self = Template::from_pieces(v);
+            }
+        }
+    }
+
+    /// Convert into owned pieces (used when an at-rule wraps a parsed template
+    /// with surrounding literal delimiters).
+    pub(crate) fn into_pieces(self) -> Vec<TplPiece> {
+        match self {
+            Template::Lit(s) => vec![TplPiece::Lit(s)],
+            Template::Parts(ps) => Vec::from(ps),
+        }
+    }
 }
 
 /// Everything about a function call that follows from its NAME alone, and so
@@ -550,35 +771,63 @@ pub(crate) struct CallFacts {
     pub dispatch: crate::builtins::Dispatch,
 }
 
+/// Boxed payload of [`Expr::NsVar`].
+pub(crate) struct NsVarExpr {
+    pub module: String,
+    pub name: String,
+    /// The `ns` identifier's position, and the byte length of the whole
+    /// `ns.$name` reference — the span dart reports against.
+    pub pos: Pos,
+    pub length: usize,
+}
+
+/// Boxed payload of [`Expr::Func`].
+pub(crate) struct FuncCall {
+    pub name: String,
+    pub args: Box<[CallArg]>,
+    /// 1-based position of the function-name start (the call's primary span
+    /// origin for diagnostics — `rgb(…)` points at `rgb`).
+    pub pos: Pos,
+    /// Byte length of the whole call `name(args)`, for the diagnostic caret.
+    pub length: usize,
+    pub module: Option<String>,
+    /// What the name alone decides, worked out the first time this call
+    /// is evaluated rather than re-derived on every evaluation. Lazily,
+    /// not by the parser: working it out for a call that never runs, or
+    /// runs once, costs more than the checks it replaces.
+    pub facts: std::cell::OnceCell<Box<CallFacts>>,
+}
+
+/// Boxed payload of [`Expr::InterpFunc`].
+pub(crate) struct InterpFuncCall {
+    pub name: Template,
+    pub args: Box<[CallArg]>,
+    pub pos: Pos,
+}
+
 /// A value expression.
 pub(crate) enum Expr {
     /// Numeric literal: value + unit (`""` for unitless). The unit is spelled
     /// out once, here, and every evaluation of the literal shares it — a
     /// `1px` inside a loop body allocates no unit at all.
     Number(f64, Rc<str>),
-    /// Color literal (hex or named), parsed eagerly.
-    Color(Color),
+    /// Color literal (hex or named), parsed eagerly. Boxed so the 56-byte
+    /// [`Color`] does not inflate every `Expr`.
+    Color(Box<Color>),
     /// Quoted string, possibly with interpolation.
-    QuotedString(Vec<TplPiece>),
+    QuotedString(Template),
     /// Unquoted identifier/string, possibly with interpolation
     /// (e.g. `solid`, `sans-serif`, `col-#{$n}`).
-    Ident(Vec<TplPiece>),
+    Ident(Template),
     /// `true` / `false`.
     Bool(bool),
     /// `null`.
     Null,
     /// `$name` variable reference.
-    Var { name: String, pos: Pos },
+    Var { name: Box<str>, pos: Pos },
     /// `ns.$name` — a module variable reference (e.g. `math.$pi`). Resolved by
     /// the evaluator against the used module bound to `module`.
-    NsVar {
-        module: String,
-        name: String,
-        /// The `ns` identifier's position, and the byte length of the whole
-        /// `ns.$name` reference — the span dart reports against.
-        pos: Pos,
-        length: usize,
-    },
+    NsVar(Box<NsVarExpr>),
     /// The parent selector `&` used in value position. Resolves to the current
     /// resolved selector as a comma-separated list of space-separated
     /// compound-selector strings, or `null` at the document root.
@@ -608,34 +857,16 @@ pub(crate) enum Expr {
     Unary { op: UnOp, operand: Box<Expr> },
     /// Function call. `module` is the namespace of a `ns.fn(...)` call (the
     /// part before the dot); `None` for an ordinary unqualified call.
-    Func {
-        name: String,
-        args: Vec<CallArg>,
-        /// 1-based position of the function-name start (the call's primary span
-        /// origin for diagnostics — `rgb(…)` points at `rgb`).
-        pos: Pos,
-        /// Byte length of the whole call `name(args)`, for the diagnostic caret.
-        length: usize,
-        module: Option<String>,
-        /// What the name alone decides, worked out the first time this call
-        /// is evaluated rather than re-derived on every evaluation. Lazily,
-        /// not by the parser: working it out for a call that never runs, or
-        /// runs once, costs more than the checks it replaces.
-        facts: std::cell::OnceCell<Box<CallFacts>>,
-    },
+    Func(Box<FuncCall>),
     /// A function call whose name contains interpolation (`qu#{o}te(arg)`).
     /// dart-sass treats these as *plain CSS* calls: the name resolves at
     /// eval time, the arguments are evaluated, and the call serializes
     /// verbatim — never dispatched to a built-in or user function.
-    InterpFunc {
-        name: Vec<TplPiece>,
-        args: Vec<CallArg>,
-        pos: Pos,
-    },
+    InterpFunc(Box<InterpFuncCall>),
     /// A space- or comma-separated list. `bracketed` marks `[a b]`/`[a, b]`
     /// literals, which serialize wrapped in square brackets.
     List {
-        items: Vec<Expr>,
+        items: Box<[Expr]>,
         sep: ListSep,
         bracketed: bool,
     },
@@ -645,7 +876,7 @@ pub(crate) enum Expr {
     /// expression / list by the `:` after the first key. An empty map is
     /// written `()` but parses as the empty list; only a non-empty
     /// `(k: v, …)` produces this node.
-    Map(Vec<(Expr, Expr)>),
+    Map(Box<[(Expr, Expr)]>),
     /// `#{ expr }` used in value position — always yields an unquoted
     /// string.
     Interp(Box<Expr>),
@@ -654,7 +885,7 @@ pub(crate) enum Expr {
     /// `sass(<expr>)` (evaluated) and `css(...)`/other "arbitrary
     /// substitution" pieces (kept verbatim). Distinct from the legacy
     /// `if($cond, $t, $f)` builtin, which routes through [`Expr::Func`].
-    ModernIf(Vec<IfClause>),
+    ModernIf(Box<[IfClause]>),
 }
 
 /// One clause of a modern `if()`: an optional condition (absent for the
@@ -677,7 +908,7 @@ pub(crate) enum IfCond {
     /// `#{...}` resolves at eval time). `multi` is true when the sequence has
     /// more than one token (an "arbitrary substitution", which may not
     /// coexist with `sass()` in the same condition).
-    Raw { pieces: Vec<TplPiece>, multi: bool },
+    Raw { pieces: Template, multi: bool },
     /// `not <cond>`.
     Not(Box<IfCond>),
     /// `<cond> and <cond>` (one or more, left-associative chain).
@@ -694,7 +925,7 @@ pub(crate) enum IfCond {
 /// into positional arguments and a map spreads into keyword arguments. A
 /// splat argument never carries a `name`.
 pub(crate) struct CallArg {
-    pub name: Option<String>,
+    pub name: Option<Box<str>>,
     pub value: Expr,
     pub splat: bool,
     /// 1-based position where `value`'s text starts. Source-map only: binding a
@@ -752,8 +983,8 @@ pub(crate) enum MediaQuery {
     /// `[modifier]? <type> [and <cond>]*`. The modifier (`not`/`only`,
     /// already lowercased) and type may contain interpolation.
     Type {
-        modifier: Option<Vec<TplPiece>>,
-        mtype: Vec<TplPiece>,
+        modifier: Option<Template>,
+        mtype: Template,
         conditions: Vec<MediaInParens>,
     },
     /// `<cond> [<and|or> <cond>]*`.
@@ -827,13 +1058,10 @@ pub(crate) enum SupportsCondition {
     Interpolation(Expr),
     /// `<name>(<arguments>)` — a `supports()`-style function call. Both the
     /// name and the arguments are templates captured verbatim.
-    Function {
-        name: Vec<TplPiece>,
-        arguments: Vec<TplPiece>,
-    },
+    Function { name: Template, arguments: Template },
     /// `(<anything>)` — an arbitrary parenthesised value captured verbatim
     /// (the declaration grammar didn't match, e.g. `(a b)` or `(a !&$)`).
-    Anything(Vec<TplPiece>),
+    Anything(Template),
 }
 
 /// The right-hand side of a `@supports` declaration condition.
@@ -842,5 +1070,25 @@ pub(crate) enum SupportsValue {
     Expr(Expr),
     /// A custom-property value captured verbatim as a template (only `#{…}`
     /// interpolation resolves); serialized with no space after the colon.
-    Raw(Vec<TplPiece>),
+    Raw(Template),
 }
+
+// Compile-time layout guards for the hot AST types (64-bit upper bounds).
+// Bump a bound only with a deliberate measurement.
+const _: () = {
+    use std::mem::size_of;
+    assert!(size_of::<Pos>() <= 8);
+    assert!(size_of::<TplPiece>() <= 16);
+    assert!(size_of::<Template>() <= 24);
+    assert!(size_of::<Expr>() <= 32);
+    assert!(size_of::<Param>() <= 56);
+    assert!(size_of::<CallArg>() <= 64);
+    assert!(size_of::<IfBranch>() <= 48);
+    assert!(size_of::<IfClause>() <= 64);
+    assert!(size_of::<MediaInParens>() <= 40);
+    assert!(size_of::<MediaQuery>() <= 72);
+    assert!(size_of::<SupportsCondition>() <= 56);
+    assert!(size_of::<CustomDecl>() <= 72);
+    assert!(size_of::<Rule>() <= 72);
+    assert!(size_of::<Stmt>() <= 80);
+};

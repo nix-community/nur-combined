@@ -5,19 +5,30 @@
 //! characters directly rather than over a fixed token stream. This
 //! cursor is the shared primitive it builds on.
 
-/// A 1-based source position.
+/// A 1-based source position. Stored as `u32` (matching `SrcLines` and
+/// `VarSpan`) so `Pos` is 8 bytes rather than 16 inside AST nodes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Pos {
     /// 1-based line.
-    pub line: usize,
+    pub line: u32,
     /// 1-based column.
-    pub col: usize,
+    pub col: u32,
 }
 
 impl Pos {
     /// The "no position" sentinel. `line == 0` can never be a real 1-based
     /// line, so it reads unambiguously as "unknown" (the source map drops it).
     pub(crate) const NONE: Pos = Pos { line: 0, col: 0 };
+
+    /// Clamp each 1-based coordinate to the largest representable position,
+    /// just as [`Scanner::bump`] does when advancing the cursor.
+    #[inline]
+    pub(crate) fn from_usize(line: usize, col: usize) -> Pos {
+        Pos {
+            line: line.min(u32::MAX as usize) as u32,
+            col: col.min(u32::MAX as usize) as u32,
+        }
+    }
 
     /// Whether this is a real recorded position rather than [`Pos::NONE`].
     pub(crate) fn is_known(self) -> bool {
@@ -29,8 +40,8 @@ impl Pos {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Mark {
     pos: usize,
-    line: usize,
-    col: usize,
+    line: u32,
+    col: u32,
 }
 
 impl Mark {
@@ -49,8 +60,8 @@ pub(crate) struct Scanner {
     chars: Vec<char>,
     ascii: bool,
     pos: usize,
-    line: usize,
-    col: usize,
+    line: u32,
+    col: u32,
 }
 
 impl Scanner {
@@ -153,11 +164,13 @@ impl Scanner {
         let c = self.chars.get(self.pos).copied();
         if let Some(ch) = c {
             self.pos += 1;
+            // Keep the character index exact even when a coordinate reaches
+            // its limit. Wrapping a line to zero would alias Pos::NONE.
             if ch == '\n' {
-                self.line += 1;
+                self.line = self.line.saturating_add(1);
                 self.col = 1;
             } else {
-                self.col += 1;
+                self.col = self.col.saturating_add(1);
             }
         }
         c
@@ -179,5 +192,38 @@ impl Scanner {
         } else {
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn coordinates_saturate_without_stalling_or_losing_marks() {
+        // Start near the limit so the test needs only five characters.
+        let mut sc = Scanner::new("ab\n\nc");
+        sc.line = u32::MAX - 1;
+        sc.col = u32::MAX - 1;
+        sc.bump();
+        let mark = sc.mark();
+        assert_eq!(mark.pos().col, u32::MAX);
+        sc.bump();
+        assert_eq!(sc.position(), mark.pos());
+        assert_eq!(sc.byte_len_from(mark), 1);
+
+        sc.bump();
+        sc.bump();
+        assert_eq!(
+            sc.position(),
+            Pos {
+                line: u32::MAX,
+                col: 1
+            }
+        );
+        assert_eq!(sc.peek(), Some('c'));
+        sc.reset(mark);
+        assert_eq!(sc.position(), mark.pos());
+        assert_eq!(sc.peek(), Some('b'));
     }
 }

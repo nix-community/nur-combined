@@ -263,7 +263,7 @@ impl<'a> Evaluator<'a> {
                 }
                 let mut parts = Vec::with_capacity(items.len());
                 let mut any_str = false;
-                for it in items {
+                for it in items.iter() {
                     let node = self.eval_calc(it)?;
                     if matches!(node, CalcNode::Str(_)) {
                         any_str = true;

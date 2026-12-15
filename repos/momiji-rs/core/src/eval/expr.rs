@@ -54,7 +54,14 @@ fn template_capacity(pieces: &[TplPiece]) -> usize {
 impl<'a> Evaluator<'a> {
     // ---- templates & expressions ------------------------------------
 
-    pub(super) fn eval_template(&mut self, pieces: &[TplPiece]) -> Result<String, Error> {
+    pub(super) fn eval_template(&mut self, tpl: &Template) -> Result<String, Error> {
+        match tpl {
+            Template::Lit(s) => Ok(s.as_ref().to_owned()),
+            Template::Parts(pieces) => self.eval_template_parts(pieces),
+        }
+    }
+
+    fn eval_template_parts(&mut self, pieces: &[TplPiece]) -> Result<String, Error> {
         let mut s = String::with_capacity(template_capacity(pieces));
         for piece in pieces {
             match piece {
@@ -74,11 +81,15 @@ impl<'a> Evaluator<'a> {
     /// it, so the string it becomes costs a refcount bump. Anything with
     /// interpolation in it has to be built, and pays one buffer for the result
     /// exactly as before.
-    pub(super) fn eval_template_shared(&mut self, pieces: &[TplPiece]) -> Result<Rc<str>, Error> {
-        if let [TplPiece::Lit(t)] = pieces {
-            return Ok(Rc::clone(t));
+    pub(super) fn eval_template_shared(&mut self, tpl: &Template) -> Result<Rc<str>, Error> {
+        match tpl {
+            Template::Lit(t) => Ok(Rc::clone(t)),
+            Template::Parts(pieces) => match &**pieces {
+                [] => Ok(Rc::clone(&self.empty_rc)),
+                [TplPiece::Lit(t)] => Ok(Rc::clone(t)),
+                _ => Ok(Rc::from(self.eval_template_parts(pieces)?)),
+            },
         }
-        Ok(Rc::from(self.eval_template(pieces)?))
     }
 
     /// Like [`Self::eval_template`], additionally returning each `Interp`
@@ -92,11 +103,16 @@ impl<'a> Evaluator<'a> {
     /// neither the buffer nor the bounds vector.
     pub(super) fn eval_template_bounds<'p>(
         &mut self,
-        pieces: &'p [TplPiece],
+        tpl: &'p Template,
     ) -> Result<(Cow<'p, str>, InterpBounds), Error> {
-        if let [TplPiece::Lit(t)] = pieces {
-            return Ok((Cow::Borrowed(t), InterpBounds::None));
-        }
+        let pieces: &[TplPiece] = match tpl {
+            Template::Lit(t) => return Ok((Cow::Borrowed(t), InterpBounds::None)),
+            Template::Parts(pieces) => match &**pieces {
+                [] => return Ok((Cow::Borrowed(""), InterpBounds::None)),
+                [TplPiece::Lit(t)] => return Ok((Cow::Borrowed(t), InterpBounds::None)),
+                other => other,
+            },
+        };
         // One walk sizes both buffers up front, so neither the text nor the
         // ranges reallocate: a generated selector can carry a dozen
         // interpolations. See [`template_capacity`] for the text estimate.
@@ -196,7 +212,7 @@ impl<'a> Evaluator<'a> {
         crate::stack::check()?;
         match expr {
             Expr::Number(v, unit) => Ok(Value::Number(Number::with_shared_unit(*v, unit))),
-            Expr::Color(c) => Ok(Value::Color(c.clone())),
+            Expr::Color(c) => Ok(Value::Color((**c).clone())),
             Expr::Bool(b) => Ok(Value::Bool(*b)),
             Expr::Null => Ok(Value::Null),
             Expr::Parent => Ok(self.parent_selector_value()),
@@ -215,14 +231,9 @@ impl<'a> Evaluator<'a> {
                     Err(Error::at("Undefined variable.", *pos).with_length(1 + name.len()))
                 }
             },
-            Expr::NsVar {
-                module,
-                name,
-                pos,
-                length,
-            } => self
-                .eval_module_var(module, name, *pos)
-                .map_err(|e| e.with_length(*length)),
+            Expr::NsVar(nv) => self
+                .eval_module_var(&nv.module, &nv.name, nv.pos)
+                .map_err(|e| e.with_length(nv.length)),
             // A string expression (quoted/unquoted/lone-interpolation) resolves
             // its interpolation in a context where the `@supports`-declaration
             // no-simplify flag is OFF, so `(a: #{calc(1 + 2)})` -> `(a: 3)`
@@ -268,7 +279,7 @@ impl<'a> Evaluator<'a> {
                 bracketed,
             } => {
                 let mut vals = Vec::with_capacity(items.len());
-                for it in items {
+                for it in items.iter() {
                     vals.push(self.eval_expr(it)?);
                 }
                 Ok(Value::List(List {
@@ -287,7 +298,7 @@ impl<'a> Evaluator<'a> {
                 const STRING_INDEX_THRESHOLD: usize = 32;
                 let mut resolved: Vec<(Value, Value)> = Vec::with_capacity(entries.len());
                 let mut string_keys = crate::fxhash::FxHashSet::default();
-                for (k, v) in entries {
+                for (k, v) in entries.iter() {
                     let key = self.eval_expr(k)?.without_slash();
                     let val = self.eval_expr(v)?;
                     let duplicate = match &key {
@@ -447,16 +458,16 @@ impl<'a> Evaluator<'a> {
             // `PlainCssCallable`): the resolved name is never dispatched to a
             // built-in or user function; the arguments evaluate and the call
             // serializes verbatim. Keyword arguments are rejected.
-            Expr::InterpFunc { name, args, pos } => {
-                let fname = self.eval_template(name)?;
-                if args.iter().any(|a| a.name.is_some()) {
+            Expr::InterpFunc(f) => {
+                let fname = self.eval_template(&f.name)?;
+                if f.args.iter().any(|a| a.name.is_some()) {
                     return Err(Error::at(
                         "Plain CSS functions don't support keyword arguments.",
-                        *pos,
+                        f.pos,
                     ));
                 }
-                let mut parts: Vec<String> = Vec::with_capacity(args.len());
-                for a in args {
+                let mut parts: Vec<String> = Vec::with_capacity(f.args.len());
+                for a in f.args.iter() {
                     // As on the ordinary plain-CSS call path: the result is a
                     // STRING, and dart builds one with the default style
                     // whatever the output style is.
@@ -464,7 +475,7 @@ impl<'a> Evaluator<'a> {
                     // As on the direct plain-CSS call path, a value with no
                     // CSS form is rejected rather than written into the call.
                     if let Some(msg) = css_value_error_msg(&v) {
-                        return Err(Error::at(msg, *pos));
+                        return Err(Error::at(msg, f.pos));
                     }
                     parts.push(v.to_css(false));
                 }
@@ -473,14 +484,15 @@ impl<'a> Evaluator<'a> {
                     quoted: false,
                 }))
             }
-            Expr::Func {
-                name,
-                args,
-                pos,
-                length,
-                module,
-                facts,
-            } => {
+            Expr::Func(f) => {
+                let crate::ast::FuncCall {
+                    name,
+                    args,
+                    pos,
+                    length,
+                    module,
+                    facts,
+                } = &**f;
                 // A namespaced call `ns.fn(...)` resolves only against the used
                 // built-in module bound to `ns`.
                 if let Some(ns) = module {
@@ -508,7 +520,7 @@ impl<'a> Evaluator<'a> {
                     && !args.iter().any(|a| a.splat || a.name.is_some())
                 {
                     let mut parts: Vec<String> = Vec::with_capacity(args.len());
-                    for a in args {
+                    for a in args.iter() {
                         // The call becomes a STRING here, and dart builds that
                         // string with the default style whatever the output
                         // style is — so `rgb(0.5, 2, 3)` keeps its zero and its
@@ -886,7 +898,10 @@ impl<'a> Evaluator<'a> {
                         let (param_names, rest_name): (Vec<String>, Option<String>) = {
                             let hf = &self.options.functions[idx];
                             match &hf.params {
-                                Ok(p) => (p.params.iter().map(|x| x.name.clone()).collect(), p.rest.clone()),
+                                Ok(p) => (
+                                    p.params.iter().map(|x| x.name.as_ref().to_owned()).collect(),
+                                    p.rest.clone(),
+                                ),
                                 Err(e) => return Err(Error::at(e.clone(), *pos)),
                             }
                         };

@@ -208,6 +208,102 @@ fn interpolation_in_selectors_and_values() {
     );
 }
 
+// Parser scratch buffers. Both styles captured with dart-sass 1.104.1 on 2026-12-15.
+#[test]
+fn parser_scratch_nested_lists_maps_and_interpolations() {
+    // The inner map and call grow their buffers while outer entries are live.
+    let input = r#"@use "sass:map";
+$m: (first: 1, inner: (a: 2, b: 3, c: 4, d: 5, e: 6), last: 7);
+.a-#{"pre-#{map.get($m, inner, e)}-post"} {
+  x: start outer(one, inner(a, b, c, d, e), [a b, c d], end) finish;
+  y: map.get($m, first) map.get($m, inner, b) map.get($m, last);
+  z: "left-#{"mid-#{1 + 2}-end"}-right";
+}"#;
+    assert_eq!(
+        css(input),
+        r#".a-pre-6-post {
+  x: start outer(one, inner(a, b, c, d, e), [a b, c d], end) finish;
+  y: 1 3 7;
+  z: "left-mid-3-end-right";
+}
+"#
+    );
+    assert_eq!(
+        css_compressed(input),
+        concat!(
+            ".a-pre-6-post{x:start outer(one, inner(a, b, c, d, e), [a b, c d], end) finish;",
+            r#"y:1 3 7;z:"left-mid-3-end-right"}"#
+        )
+    );
+}
+
+#[test]
+fn parser_scratch_modern_if_backtracks_inside_calls_and_strings() {
+    // The comma in sass(one, two) aborts the modern probe inside an outer call.
+    let input = r#".a {
+  x: outer(before, if(sass(one, two), yes, no), after);
+  y: if(sass(true): ok; else: bad);
+  z: "pre-#{if(#{1 + 2}, "x#{4}", bad)}-post";
+}"#;
+    assert_eq!(
+        css(input),
+        r#".a {
+  x: outer(before, yes, after);
+  y: ok;
+  z: "pre-x4-post";
+}
+"#
+    );
+    assert_eq!(
+        css_compressed(input),
+        r#".a{x:outer(before, yes, after);y:ok;z:"pre-x4-post"}"#
+    );
+}
+
+#[test]
+fn parser_scratch_supports_retries_after_partial_arguments() {
+    // The * fails the declaration probe with an argument, map and list in progress.
+    let input = r#"@supports (future(1, (a: b, c: [d, e, *]))) {
+  .b { x: after(a, b); }
+}"#;
+    assert_eq!(
+        css(input),
+        r#"@supports (future(1, (a: b, c: [d, e, *]))) {
+  .b {
+    x: after(a, b);
+  }
+}
+"#
+    );
+    assert_eq!(
+        css_compressed(input),
+        r#"@supports(future(1, (a: b, c: [d, e, *]))){.b{x:after(a, b)}}"#
+    );
+}
+
+#[test]
+fn parser_scratch_identifier_escapes_and_empty_templates() {
+    // Escapes after a leading literal and a leading interpolation share the same spelling.
+    let input = r#".a {
+  x: foo\31 bar #{foo}\31 bar;
+  y: "" "a#{null}b" "" var(--x,);
+  z: f(before, "p#{""}q", after);
+}"#;
+    assert_eq!(
+        css(input),
+        r#".a {
+  x: foo1bar foo1bar;
+  y: "" "ab" "" var(--x, );
+  z: f(before, "pq", after);
+}
+"#
+    );
+    assert_eq!(
+        css_compressed(input),
+        r#".a{x:foo1bar foo1bar;y:"" "ab" "" var(--x, );z:f(before, "pq", after)}"#
+    );
+}
+
 #[test]
 fn unit_arithmetic() {
     assert_eq!(css(".a { width: 8px * 2; }"), ".a {\n  width: 16px;\n}\n");
@@ -2115,6 +2211,55 @@ fn compressed_preserved_calculations_drop_the_argument_space() {
     assert_eq!(
         css_compressed("@supports (width: clamp(1px, var(--y), 2px)) { .a { b: 1; } }"),
         "@supports(width: clamp(1px, var(--y), 2px)){.a{b:1}}"
+    );
+}
+
+/// A top-level comment and a hoisted statement observe the same group
+/// boundaries as a multi-node group. dart-sass 1.104.1, 2026-12-15.
+#[test]
+fn single_node_groups_preserve_at_root_spacing() {
+    let input = ".a { x: 1; }
+/* note */
+@layer base;
+.b {
+  x: 2;
+  @at-root { @layer lifted; }
+}
+@layer last;";
+    assert_eq!(
+        css(input),
+        ".a {\n  x: 1;\n}\n\n/* note */\n@layer base;\n.b {\n  x: 2;\n}\n@layer lifted;\n\n@layer last;\n"
+    );
+    assert_eq!(
+        css_compressed(input),
+        ".a{x:1}@layer base;.b{x:2}@layer lifted;@layer last"
+    );
+}
+
+/// Generated statements keep their separators and remain distinct from an
+/// empty block. Both styles captured with dart-sass 1.104.1 on 2026-12-15.
+#[test]
+fn generated_childless_at_rules_keep_their_terminators() {
+    let input = r#"@for $i from 1 through 3 { @layer item-#{$i}; }
+@layer empty {}
+@media screen { @layer a; @layer b; }
+@layer tail; /* quiet */"#;
+    assert_eq!(
+        css(input),
+        "@layer item-1;
+@layer item-2;
+@layer item-3;
+@layer empty {}
+@media screen {
+  @layer a;
+  @layer b;
+}
+@layer tail; /* quiet */
+"
+    );
+    assert_eq!(
+        css_compressed(input),
+        "@layer item-1;@layer item-2;@layer item-3;@layer empty{}@media screen{@layer a;@layer b}@layer tail"
     );
 }
 

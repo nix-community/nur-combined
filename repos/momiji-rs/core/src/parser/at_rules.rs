@@ -11,15 +11,16 @@ use super::*;
 /// start). Purely additive: `start_col`/`map_line` are read only by source-map
 /// generation, never by the serializer.
 fn stamp_at_keyword(stmt: &mut Stmt, pos: Pos) {
-    if let Stmt::AtRule { lines, .. }
-    | Stmt::InterpAtRule { lines, .. }
-    | Stmt::Media { lines, .. }
-    | Stmt::Supports { lines, .. }
-    | Stmt::Keyframes { lines, .. } = stmt
-    {
-        lines.start_col = (pos.col as u32).saturating_sub(1);
-        lines.map_line = pos.line as u32;
-    }
+    let lines = match stmt {
+        Stmt::AtRule(ar) => &mut ar.lines,
+        Stmt::InterpAtRule(ar) => &mut ar.lines,
+        Stmt::Media(m) => &mut m.lines,
+        Stmt::Supports(s) => &mut s.lines,
+        Stmt::Keyframes(k) => &mut k.lines,
+        _ => return,
+    };
+    lines.start_col = pos.col.saturating_sub(1);
+    lines.map_line = pos.line;
 }
 
 impl Parser {
@@ -103,7 +104,7 @@ impl Parser {
                     self.sc.bump();
                     self.parse_args_after_paren()?
                 } else {
-                    Vec::new()
+                    Box::new([])
                 };
                 self.skip_ws_inline();
                 self.sc.eat(';');
@@ -126,16 +127,17 @@ impl Parser {
             // the output's own non-ASCII content.
             "charset" => {
                 self.skip_ws_inline();
-                let line = self.sc.position().line as u32;
+                let line = self.sc.position().line;
                 if !matches!(self.sc.peek(), Some('"' | '\'')) {
                     return Err(Error::at("Expected string.", self.sc.position()));
                 }
                 let mut prelude = vec![TplPiece::Lit("\"".into())];
-                prelude.extend(self.parse_quoted_string()?);
+                prelude.extend(self.parse_quoted_string()?.into_pieces());
                 prelude.push(TplPiece::Lit("\"".into()));
+                let prelude = Template::from_pieces(prelude);
                 self.skip_ws_inline();
                 self.sc.eat(';');
-                Ok(Stmt::AtRule {
+                Ok(Stmt::AtRule(Box::new(AtRuleStmt {
                     name,
                     prelude,
                     body: None,
@@ -148,7 +150,7 @@ impl Parser {
                         map_file: 0,
                         map_line: 0,
                     },
-                })
+                })))
             }
             "supports" => self.parse_supports(),
             "use" => self.parse_use(pos, start_mark),
@@ -247,14 +249,14 @@ impl Parser {
                 Error::at("@use rules must be written before any other rules.", pos).with_length(length),
             );
         }
-        Ok(Stmt::Use {
+        Ok(Stmt::Use(Box::new(UseStmt {
             url,
             namespace,
             star,
             config,
             pos,
             length,
-        })
+        })))
     }
 
     /// Parse `@forward "<url>" [as <prefix>-*] [show ...|hide ...] [with (...)];`.
@@ -297,7 +299,7 @@ impl Parser {
                 Error::at("@forward rules must be written before any other rules.", pos).with_length(length),
             );
         }
-        Ok(Stmt::Forward {
+        Ok(Stmt::Forward(Box::new(ForwardStmt {
             url,
             prefix,
             show,
@@ -305,7 +307,7 @@ impl Parser {
             config,
             pos,
             length,
-        })
+        })))
     }
 
     /// Parse a `with ( $name: value [!default], ... )` configuration clause.
@@ -394,17 +396,11 @@ impl Parser {
     fn parse_module_url(&mut self, pos: Pos) -> Result<String, Error> {
         match self.sc.peek() {
             Some('"') | Some('\'') => {
-                let pieces = self.parse_quoted_string()?;
-                let mut url = String::new();
-                for p in &pieces {
-                    match p {
-                        TplPiece::Lit(s) => url.push_str(s),
-                        TplPiece::Interp(_) => {
-                            return Err(Error::at("dynamic module URLs are not supported", pos));
-                        }
-                    }
+                let tpl = self.parse_quoted_string()?;
+                match tpl.plain_string() {
+                    Some(url) => Ok(url),
+                    None => Err(Error::at("dynamic module URLs are not supported", pos)),
                 }
-                Ok(url)
             }
             _ => Err(Error::at("expected a string.", pos)),
         }
@@ -522,9 +518,9 @@ impl Parser {
             // A `.css`/protocol url is a plain-CSS import, emitted QUOTED with
             // its text verbatim — dart writes `@import "#{$x}o.css";`, leaving
             // even an interpolation unresolved.
-            if import_url_is_css(&[TplPiece::Lit(path.as_str().into())]) {
+            if import_url_is_css(&Template::lit(path.as_str())) {
                 return Ok(ImportArg::Css {
-                    url: vec![TplPiece::Lit(crate::value::serialize_quoted(&path).into())],
+                    url: Template::lit(crate::value::serialize_quoted(&path)),
                     modifiers: Vec::new(),
                     pos: url_pos,
                 });
@@ -553,15 +549,9 @@ impl Parser {
                 let css_url = import_url_is_css(&pieces);
                 if modifiers.is_empty() && !css_url {
                     // A bare Sass path. Reject interpolation (dynamic paths).
-                    let mut path = String::new();
-                    for p in &pieces {
-                        match p {
-                            TplPiece::Lit(s) => path.push_str(s),
-                            TplPiece::Interp(_) => {
-                                return Err(Error::at("dynamic @import paths are not supported", pos));
-                            }
-                        }
-                    }
+                    let Some(path) = pieces.plain_string() else {
+                        return Err(Error::at("dynamic @import paths are not supported", pos));
+                    };
                     Ok(ImportArg::Sass {
                         path,
                         pos: url_pos,
@@ -569,7 +559,7 @@ impl Parser {
                     })
                 } else {
                     Ok(ImportArg::Css {
-                        url: vec![TplPiece::Lit(raw_url.into())],
+                        url: Template::lit(raw_url),
                         modifiers,
                         pos: url_pos,
                     })
@@ -598,7 +588,7 @@ impl Parser {
     /// token) the call is parsed as an ordinary function whose arguments
     /// evaluate, so `@import url($base + "x.css")` imports the computed url
     /// rather than emitting the SassScript verbatim.
-    fn parse_import_url(&mut self) -> Result<Vec<TplPiece>, Error> {
+    fn parse_import_url(&mut self) -> Result<Template, Error> {
         let url_pos = self.sc.position();
         let name_mark = self.sc.mark();
         // The name is whatever spells `url` (`URL(`, `u\72l(`); step past it
@@ -615,7 +605,7 @@ impl Parser {
             self.sc.bump();
         }
         let args = self.parse_args_after_paren()?;
-        Ok(vec![TplPiece::Interp(Expr::Func {
+        Ok(Template::single_interp(Expr::Func(Box::new(FuncCall {
             // dart writes the canonical spelling, not the one in the source.
             facts: std::cell::OnceCell::new(),
             name: "url".to_string(),
@@ -623,7 +613,7 @@ impl Parser {
             pos: url_pos,
             length: self.sc.byte_len_from(name_mark),
             module: None,
-        })])
+        }))))
     }
 
     /// Parse the optional modifiers that follow an `@import` URL, mirroring
@@ -640,7 +630,7 @@ impl Parser {
         let mut raw: Vec<TplPiece> = Vec::new();
         let flush = |raw: &mut Vec<TplPiece>, mods: &mut Vec<ImportModifier>| {
             if !raw.is_empty() {
-                mods.push(ImportModifier::Raw(std::mem::take(raw)));
+                mods.push(ImportModifier::Raw(Template::from_pieces(std::mem::take(raw))));
             }
         };
         let space = |raw: &mut Vec<TplPiece>| {
@@ -673,10 +663,10 @@ impl Parser {
                         // Unknown function: `name(<declaration-value>)` verbatim.
                         self.sc.bump(); // '('
                         space(&mut raw);
-                        raw.extend(identifier);
+                        raw.extend(identifier.into_pieces());
                         push_lit(&mut raw, '(');
                         let args = self.parse_supports_decl_value(true, true, true)?;
-                        raw.extend(args);
+                        raw.extend(args.into_pieces());
                         if !self.sc.eat(')') {
                             return Err(Error::at("expected \")\"", self.sc.position()));
                         }
@@ -686,7 +676,7 @@ impl Parser {
                 }
                 // A bare identifier (or `and`).
                 space(&mut raw);
-                raw.extend(identifier);
+                raw.extend(identifier.into_pieces());
                 self.skip_ws_trivia();
                 if self.sc.peek() == Some(',') {
                     // The identifier was a media type; the comma continues its
@@ -831,11 +821,11 @@ impl Parser {
         self.skip_ws_inline();
         let condition = self.parse_supports_condition()?;
         let (body, lines) = self.parse_braced_body_lines()?;
-        Ok(Stmt::Supports {
+        Ok(Stmt::Supports(Box::new(SupportsStmt {
             condition,
             body,
             lines,
-        })
+        })))
     }
 
     /// dart-sass `_supportsCondition`: an optional leading `not`, otherwise a
@@ -971,12 +961,18 @@ impl Parser {
                         }
                         Ok(op)
                     }
-                    Err(mut contents) => {
+                    Err(contents) => {
                         // Otherwise parse an `<anything>` value (forbidding a
                         // top-level colon: a colon there means this was meant to
                         // be a declaration, so we report the missing-`:` error).
                         let rest = self.parse_supports_decl_value(true, true, false)?;
-                        contents.extend(rest);
+                        let contents = if rest.is_empty() {
+                            contents
+                        } else {
+                            let mut combined = contents.into_pieces();
+                            combined.extend(rest.into_pieces());
+                            Template::from_pieces(combined)
+                        };
                         if self.sc.peek() == Some(':') {
                             return Err(Error::at("expected \":\".", self.sc.position()));
                         }
@@ -1014,7 +1010,7 @@ impl Parser {
                 spaces.pop().unwrap_or(Expr::Null)
             } else {
                 Expr::List {
-                    items: spaces,
+                    items: spaces.into_boxed_slice(),
                     sep: ListSep::Space,
                     bracketed: false,
                 }
@@ -1038,7 +1034,7 @@ impl Parser {
             commas.pop().unwrap_or(Expr::Null)
         } else {
             Expr::List {
-                items: commas,
+                items: commas.into_boxed_slice(),
                 sep: ListSep::Comma,
                 bracketed: false,
             }
@@ -1050,25 +1046,15 @@ impl Parser {
     /// restore the scanner position and return the identifier for reuse (`Err`).
     fn try_supports_operation(
         &mut self,
-        mut identifier: Vec<TplPiece>,
-    ) -> Result<Result<SupportsCondition, Vec<TplPiece>>, Error> {
+        identifier: Template,
+    ) -> Result<Result<SupportsCondition, Template>, Error> {
         let mut chain = crate::stack::Chain::new();
         // Only a single-interpolation identifier can form an operation. Pull
         // the lone interpolation expression out; if it isn't one, give back the
         // identifier untouched.
-        let expr = if matches!(identifier.as_slice(), [TplPiece::Interp(_)]) {
-            match identifier.pop() {
-                Some(TplPiece::Interp(e)) => e,
-                other => {
-                    // Unreachable given the guard above, but stay panic-free.
-                    if let Some(p) = other {
-                        identifier.push(p);
-                    }
-                    return Ok(Err(identifier));
-                }
-            }
-        } else {
-            return Ok(Err(identifier));
+        let expr = match identifier.take_single_interp() {
+            Ok(e) => e,
+            Err(identifier) => return Ok(Err(identifier)),
         };
 
         let before_ws = self.sc.mark();
@@ -1089,7 +1075,7 @@ impl Parser {
                         self.sc.reset(before_ws);
                         // Reconstruct the single-interpolation identifier.
                         let e = left_expr.take().unwrap_or(Expr::Null);
-                        return Ok(Err(vec![TplPiece::Interp(e)]));
+                        return Ok(Err(Template::single_interp(e)));
                     }
                 }
             }
@@ -1111,7 +1097,7 @@ impl Parser {
             Some(op) => Ok(Ok(op)),
             None => {
                 let e = left_expr.take().unwrap_or(Expr::Null);
-                Ok(Err(vec![TplPiece::Interp(e)]))
+                Ok(Err(Template::single_interp(e)))
             }
         }
     }
@@ -1127,7 +1113,7 @@ impl Parser {
         allow_empty: bool,
         allow_semicolon: bool,
         allow_colon: bool,
-    ) -> Result<Vec<TplPiece>, Error> {
+    ) -> Result<Template, Error> {
         let start = self.sc.position();
         let mut pieces: Vec<TplPiece> = Vec::new();
         let mut lit = String::new();
@@ -1176,7 +1162,7 @@ impl Parser {
                                     return Err(Error::at("expected \"}\"", self.sc.position()));
                                 }
                                 self.reject_plain_css_interp(interp_mark)?;
-                                pieces.push(TplPiece::Interp(e));
+                                pieces.push(TplPiece::Interp(Box::new(e)));
                             }
                             Some('\n' | '\r' | '\u{c}') => {
                                 return Err(Error::at(format!("Expected {c}."), self.sc.position()));
@@ -1215,7 +1201,7 @@ impl Parser {
                         return Err(Error::at("expected \"}\"", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    pieces.push(TplPiece::Interp(Box::new(e)));
                     prev_newline = false;
                     wrote_anything = true;
                 }
@@ -1298,13 +1284,10 @@ impl Parser {
         if let Some(expected) = brackets.last() {
             return Err(Error::at(format!("expected \"{expected}\""), self.sc.position()));
         }
-        if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
-        }
         if !allow_empty && !wrote_anything {
             return Err(Error::at("Expected token.", start));
         }
-        Ok(pieces)
+        Ok(finish_template(pieces, lit))
     }
 
     /// dart-sass `_lookingAtInterpolatedIdentifier`: whether the cursor begins
@@ -1341,7 +1324,7 @@ impl Parser {
     /// `*/` — into template pieces so `#{…}` interpolation resolves at eval
     /// time. Literal text (including newlines) is preserved verbatim. An
     /// unterminated comment ends at EOF, matching dart-sass.
-    pub(super) fn parse_loud_comment_body(&mut self) -> Result<Vec<TplPiece>, Error> {
+    pub(super) fn parse_loud_comment_body(&mut self) -> Result<Template, Error> {
         let mut pieces = Vec::new();
         let mut lit = String::new();
         loop {
@@ -1365,7 +1348,7 @@ impl Parser {
                         return Err(Error::at("expected \"}\".", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    pieces.push(TplPiece::Interp(Box::new(e)));
                 }
                 // CSS treats CR, FF, and CRLF as newlines inside a comment;
                 // dart-sass normalizes them all to LF in the comment contents.
@@ -1382,15 +1365,12 @@ impl Parser {
                 }
             }
         }
-        if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
-        }
-        Ok(pieces)
+        Ok(finish_template(pieces, lit))
     }
 
     /// dart-sass `interpolatedIdentifier`: an identifier with optional `#{…}`
     /// interpolation, returned as template pieces. Errors if no identifier.
-    fn parse_interpolated_identifier(&mut self) -> Result<Vec<TplPiece>, Error> {
+    fn parse_interpolated_identifier(&mut self) -> Result<Template, Error> {
         let mut pieces: Vec<TplPiece> = Vec::new();
         let mut lit = String::new();
         // A leading `--` (custom-property-style) is always a valid start.
@@ -1401,10 +1381,7 @@ impl Parser {
                 lit.push('-');
                 self.sc.bump();
                 self.interpolated_identifier_body(&mut pieces, &mut lit)?;
-                if !lit.is_empty() {
-                    pieces.push(take_lit(&mut lit));
-                }
-                return Ok(pieces);
+                return Ok(finish_template(pieces, lit));
             }
         }
         match self.sc.peek() {
@@ -1426,7 +1403,7 @@ impl Parser {
                 if !lit.is_empty() {
                     pieces.push(take_lit(&mut lit));
                 }
-                pieces.push(TplPiece::Interp(e));
+                pieces.push(TplPiece::Interp(Box::new(e)));
             }
             Some(c) if is_name_start_codepoint(c) => {
                 lit.push(c);
@@ -1435,10 +1412,7 @@ impl Parser {
             _ => return Err(Error::at("Expected identifier.", self.sc.position())),
         }
         self.interpolated_identifier_body(&mut pieces, &mut lit)?;
-        if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
-        }
-        Ok(pieces)
+        Ok(finish_template(pieces, lit))
     }
 
     /// Consume the body of an interpolated identifier (name chars, escapes,
@@ -1471,7 +1445,7 @@ impl Parser {
                     if !lit.is_empty() {
                         pieces.push(take_lit(lit));
                     }
-                    pieces.push(TplPiece::Interp(e));
+                    pieces.push(TplPiece::Interp(Box::new(e)));
                 }
                 _ => break,
             }
@@ -1531,15 +1505,15 @@ impl Parser {
             let (body, lines) = self.parse_braced_body_lines()?;
             return Ok(Stmt::AtRoot {
                 query: None,
-                body: vec![Stmt::Rule(Rule {
+                body: Box::new([Stmt::Rule(Rule {
                     selector,
                     in_decl_context: false,
                     body,
                     selector_pos,
-                    selector_interp_spans: Vec::new(),
+                    selector_interp_spans: None,
                     brace_line: lines.start,
                     end_line: lines.end,
-                })],
+                })]),
             });
         };
         // Whitespace / comments / newlines may sit between a `(…)` query (or
@@ -1556,7 +1530,7 @@ impl Parser {
     /// `expected ":".`, an empty value `Expected expression.`, and a stray
     /// token (e.g. a comma in the value, or junk after `)`) errors in turn
     /// (`expected ")".` / `expected "{".`) — none are silently accepted.
-    fn parse_at_root_query(&mut self) -> Result<Vec<TplPiece>, Error> {
+    fn parse_at_root_query(&mut self) -> Result<Template, Error> {
         self.sc.bump(); // '('
         self.skip_ws_inline();
         let kw_pos = self.sc.position();
@@ -1573,19 +1547,20 @@ impl Parser {
         // The value is a space-separated expression; a top-level comma ends it
         // and then dart expects `)` (`(with: rule, media)` → `expected ")".`).
         let value = self.parse_template(&[')', ','])?;
-        if value
-            .iter()
-            .all(|p| matches!(p, TplPiece::Lit(s) if s.trim_matches(is_css_whitespace).is_empty()))
-        {
+        if value.is_blank_literal(is_css_whitespace) {
             return Err(Error::at("Expected expression.", value_pos));
         }
         if !self.sc.eat(')') {
             return Err(Error::at("expected \")\".", self.sc.position()));
         }
+        let trimmed = trim_prelude(value);
+        if let Some(plain) = trimmed.as_plain() {
+            return Ok(Template::lit(format!("({kw}: {plain})")));
+        }
         let mut pieces = vec![TplPiece::Lit(format!("({kw}: ").into())];
-        pieces.extend(trim_prelude(value));
+        pieces.extend(trimmed.into_pieces());
         pieces.push(TplPiece::Lit(")".into()));
-        Ok(pieces)
+        Ok(Template::from_pieces(pieces))
     }
 
     /// Parse `@keyframes <name> { from {…} 50% {…} … }`. The body is parsed as
@@ -1596,12 +1571,12 @@ impl Parser {
         self.skip_ws_inline();
         let prelude = trim_prelude(self.parse_template(&['{'])?);
         let (body, lines) = self.parse_braced_body_lines()?;
-        Ok(Stmt::Keyframes {
+        Ok(Stmt::Keyframes(Box::new(KeyframesStmt {
             name,
             prelude,
             body,
             lines,
-        })
+        })))
     }
 
     /// Parse a generic/unknown at-rule: `@name <prelude up to { ; or }>` then
@@ -1623,7 +1598,7 @@ impl Parser {
                     return Err(Error::at("expected \"}\"", self.sc.position()));
                 }
                 self.reject_plain_css_interp(interp_mark)?;
-                name.push(TplPiece::Interp(e));
+                name.push(TplPiece::Interp(Box::new(e)));
                 continue;
             }
             match self.sc.peek() {
@@ -1643,7 +1618,7 @@ impl Parser {
         } else {
             self.sc.eat(';');
             // The `;` form: the statement starts and ends on the `;` line.
-            let line = self.sc.position().line as u32;
+            let line = self.sc.position().line;
             (
                 None,
                 SrcLines {
@@ -1657,12 +1632,12 @@ impl Parser {
                 },
             )
         };
-        Ok(Stmt::InterpAtRule {
-            name,
+        Ok(Stmt::InterpAtRule(Box::new(InterpAtRuleStmt {
+            name: Template::from_pieces(name),
             prelude,
             body,
             lines,
-        })
+        })))
     }
 
     fn parse_generic_at_rule(&mut self, name: String) -> Result<Stmt, Error> {
@@ -1689,7 +1664,7 @@ impl Parser {
         } else {
             self.sc.eat(';');
             // The `;` form: the statement starts and ends on the `;` line.
-            let line = self.sc.position().line as u32;
+            let line = self.sc.position().line;
             (
                 None,
                 SrcLines {
@@ -1703,12 +1678,12 @@ impl Parser {
                 },
             )
         };
-        Ok(Stmt::AtRule {
+        Ok(Stmt::AtRule(Box::new(AtRuleStmt {
             name,
             prelude,
             body,
             lines,
-        })
+        })))
     }
 
     // ---- @media -----------------------------------------------------
@@ -1722,7 +1697,7 @@ impl Parser {
     fn parse_media(&mut self) -> Result<Stmt, Error> {
         let query = self.parse_media_query_list()?;
         let (body, lines) = self.parse_braced_body_lines()?;
-        Ok(Stmt::Media { query, body, lines })
+        Ok(Stmt::Media(Box::new(MediaStmt { query, body, lines })))
     }
 
     /// Skip whitespace and `/* */` / `//` comments (allowed between media
@@ -2142,7 +2117,7 @@ impl Parser {
 
     /// Parse an identifier/template that may include interpolation, used for a
     /// media modifier or type. Stops at whitespace, `,`, `(`, `{`, or `;`.
-    fn parse_media_identifier(&mut self) -> Result<Vec<TplPiece>, Error> {
+    fn parse_media_identifier(&mut self) -> Result<Template, Error> {
         let mut pieces = Vec::new();
         let mut lit = String::new();
         loop {
@@ -2160,7 +2135,7 @@ impl Parser {
                         return Err(Error::at("expected \"}\"", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    pieces.push(TplPiece::Interp(Box::new(e)));
                 }
                 Some(c) if is_ident_char(c) => {
                     lit.push(c);
@@ -2177,13 +2152,10 @@ impl Parser {
                 _ => break,
             }
         }
-        if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
-        }
-        if pieces.is_empty() {
+        if pieces.is_empty() && lit.is_empty() {
             return Err(Error::at("Expected identifier.", self.sc.position()));
         }
-        Ok(pieces)
+        Ok(finish_template(pieces, lit))
     }
 
     /// Whether the cursor is positioned at the start of a media identifier
@@ -2308,11 +2280,11 @@ impl Parser {
         }
         self.sc.bump(); // '{'
         let body = self.parse_css_custom_body()?;
-        Ok(Stmt::CssCustomAtRule {
+        Ok(Stmt::CssCustomAtRule(Box::new(CssCustomAtRuleStmt {
             name: keyword,
             prelude,
             body,
-        })
+        })))
     }
 
     /// Parse the `{ … }` body of a plain CSS custom `@function`/`@mixin` after
@@ -2341,7 +2313,7 @@ impl Parser {
             if !self.sc.eat(':') {
                 return Err(Error::at("expected \":\".", self.sc.position()));
             }
-            let has_interp = property.iter().any(|p| matches!(p, TplPiece::Interp(_)));
+            let has_interp = property.has_interp();
             if has_interp {
                 self.skip_ws_inline();
                 // An interpolated property name follows the ordinary nested-
@@ -2351,7 +2323,7 @@ impl Parser {
                 // captured verbatim (braces and all).
                 if self.sc.peek() == Some('{') {
                     self.sc.bump();
-                    let mut children: Vec<(Vec<TplPiece>, Expr)> = Vec::new();
+                    let mut children: Vec<(Template, Expr)> = Vec::new();
                     loop {
                         self.skip_ws_inline();
                         match self.sc.peek() {
@@ -2413,7 +2385,7 @@ impl Parser {
     /// resolved; each closer is matched against the bracket it opened, so a
     /// braced value such as `{b: c}` is captured whole and `(]` is an error.
     /// The terminating `;` is consumed; a `}` is left for the body loop.
-    fn parse_css_custom_value(&mut self) -> Result<Vec<TplPiece>, Error> {
+    fn parse_css_custom_value(&mut self) -> Result<Template, Error> {
         let mut pieces: Vec<TplPiece> = Vec::new();
         let mut lit = String::new();
         let mut brackets: Vec<char> = Vec::new();
@@ -2443,7 +2415,7 @@ impl Parser {
                         return Err(Error::at("expected \"}\"", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    pieces.push(TplPiece::Interp(Box::new(e)));
                 }
                 Some(q @ ('"' | '\'')) => {
                     lit.push(q);
@@ -2474,7 +2446,7 @@ impl Parser {
                                     return Err(Error::at("expected \"}\"", self.sc.position()));
                                 }
                                 self.reject_plain_css_interp(interp_mark)?;
-                                pieces.push(TplPiece::Interp(e));
+                                pieces.push(TplPiece::Interp(Box::new(e)));
                             }
                             Some('\n' | '\r' | '\u{c}') => {
                                 return Err(Error::at(format!("Expected {q}."), self.sc.position()));
@@ -2528,10 +2500,7 @@ impl Parser {
         if let Some(expected) = brackets.last() {
             return Err(Error::at(format!("expected \"{expected}\"."), self.sc.position()));
         }
-        if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
-        }
-        Ok(pieces)
+        Ok(finish_template(pieces, lit))
     }
 
     /// Capture a custom-property (`--name`) declaration value verbatim, from
@@ -2542,7 +2511,7 @@ impl Parser {
     /// their delimiters, and whitespace runs collapse to a single space. The
     /// captured pieces are trimmed of surrounding whitespace; the terminating
     /// `;` is left for the caller.
-    pub(super) fn parse_custom_property_value(&mut self) -> Result<Vec<TplPiece>, Error> {
+    pub(super) fn parse_custom_property_value(&mut self) -> Result<Template, Error> {
         let mut pieces: Vec<TplPiece> = Vec::new();
         let mut lit = String::new();
         // dart-sass matches each closer against the bracket it opened, so `(]`
@@ -2585,7 +2554,7 @@ impl Parser {
                         return Err(Error::at("expected \"}\"", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    pieces.push(TplPiece::Interp(Box::new(e)));
                     wrote_newline = false;
                 }
                 Some(q @ ('"' | '\'')) => {
@@ -2617,7 +2586,7 @@ impl Parser {
                                     return Err(Error::at("expected \"}\"", self.sc.position()));
                                 }
                                 self.reject_plain_css_interp(interp_mark)?;
-                                pieces.push(TplPiece::Interp(e));
+                                pieces.push(TplPiece::Interp(Box::new(e)));
                             }
                             // As in any other string, dart's
                             // `_interpolatedString` fails on an unescaped
@@ -2689,50 +2658,68 @@ impl Parser {
         if let Some(expected) = brackets.last() {
             return Err(Error::at(format!("expected \"{expected}\"."), self.sc.position()));
         }
-        if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
-        }
-        // A trailing newline-run collapses to a single space (dart-sass emits a
-        // trailing newline before the terminator as a space, not a line break).
-        if let Some(TplPiece::Lit(s)) = pieces.last_mut() {
-            if s.ends_with('\n') {
-                *s = Rc::from(format!("{} ", s.trim_end_matches([' ', '\t', '\n'])));
+        if lit.ends_with('\n') {
+            let trimmed = lit.trim_end_matches([' ', '\t', '\n']).len();
+            lit.truncate(trimmed);
+            lit.push(' ');
+        } else if lit.is_empty() {
+            if let Some(TplPiece::Lit(s)) = pieces.last_mut() {
+                if s.ends_with('\n') {
+                    *s = Rc::from(format!("{} ", s.trim_end_matches([' ', '\t', '\n'])));
+                }
             }
         }
-        Ok(pieces)
+        Ok(finish_template(pieces, lit))
     }
 
     /// Parse a declared parameter list `($a, $b: default, $rest...)`.
     /// Missing parentheses means no parameters.
     fn parse_param_list(&mut self) -> Result<ParamList, Error> {
-        let mut params = Vec::new();
-        let mut rest = None;
-        // dart-sass forbids two parameters with the same name, treating `-` and
-        // `_` as identical (`$a-b` and `$a_b` collide) — track the normalized
-        // names seen so far and reject a repeat with "Duplicate parameter.".
-        let mut seen: Vec<String> = Vec::new();
         self.skip_ws_inline();
         if self.sc.peek() != Some('(') {
-            return Ok(ParamList { params, rest });
+            return Ok(ParamList {
+                params: Box::new([]),
+                rest: None,
+            });
         }
         self.sc.bump(); // '('
         self.skip_ws_inline();
         if self.sc.peek() == Some(')') {
             self.sc.bump();
-            return Ok(ParamList { params, rest });
+            return Ok(ParamList {
+                params: Box::new([]),
+                rest: None,
+            });
         }
+        let start = self.param_scratch.len();
+        let res = self.parse_param_list_into(start);
+        match res {
+            Ok(rest) => Ok(ParamList {
+                params: finish_scratch(&mut self.param_scratch, start),
+                rest,
+            }),
+            Err(e) => {
+                self.param_scratch.truncate(start);
+                Err(e)
+            }
+        }
+    }
+
+    fn parse_param_list_into(&mut self, start: usize) -> Result<Option<String>, Error> {
+        let mut rest = None;
         loop {
             self.skip_ws_inline();
             let name_pos = self.sc.position();
             if !self.sc.eat('$') {
                 return Err(Error::at("expected a parameter", self.sc.position()));
             }
-            let name = self.read_variable_name()?;
-            let norm = name.replace('_', "-");
-            if seen.contains(&norm) {
+            // `read_variable_name_boxed` already normalizes `_` to `-`, so
+            // comparing against earlier params checks dart's duplicate rule
+            // without allocating a separate `seen` list.
+            let name = self.read_variable_name_boxed()?;
+            if self.param_scratch[start..].iter().any(|p| p.name == name) {
                 return Err(Error::at("Duplicate parameter.", name_pos));
             }
-            seen.push(norm);
             self.skip_ws_inline();
             if self.sc.peek() == Some('.')
                 && self.sc.peek_at(1) == Some('.')
@@ -2741,7 +2728,7 @@ impl Parser {
                 self.sc.bump();
                 self.sc.bump();
                 self.sc.bump();
-                rest = Some(name);
+                rest = Some(name.into_string());
                 self.skip_ws_inline();
                 // An optional trailing comma is allowed after `$rest...`.
                 self.sc.eat(',');
@@ -2760,11 +2747,14 @@ impl Parser {
             } else {
                 None
             };
-            params.push(Param {
-                name,
-                default,
-                default_pos,
-            });
+            scratch_push(
+                &mut self.param_scratch,
+                Param {
+                    name,
+                    default,
+                    default_pos,
+                },
+            );
             self.skip_ws_inline();
             if self.sc.eat(',') {
                 self.skip_ws_inline();
@@ -2780,7 +2770,7 @@ impl Parser {
         if !self.sc.eat(')') {
             return Err(Error::at("expected \")\"", self.sc.position()));
         }
-        Ok(ParamList { params, rest })
+        Ok(rest)
     }
 
     /// Parse `@return <expr>;`.
@@ -2831,13 +2821,13 @@ impl Parser {
         // separates the name from a content block (`@include m {`).
         let name_length = self.sc.byte_len_from(start_mark);
         self.skip_ws_inline();
-        let (args, length) = if self.sc.peek() == Some('(') {
+        let (args, length): (Box<[CallArg]>, usize) = if self.sc.peek() == Some('(') {
             self.sc.bump();
             let args = self.parse_args_after_paren()?;
             // Byte length of `@include name(args)` through the closing `)`.
             (args, self.sc.byte_len_from(start_mark))
         } else {
-            (Vec::new(), name_length)
+            (Box::new([]), name_length)
         };
         // How much of the statement is WRITTEN in the source: the call, plus a
         // `using (…)` clause if there is one. Whitespace and braces after that
@@ -2884,7 +2874,7 @@ impl Parser {
             } else {
                 self.sc.byte_len_from(start_mark)
             };
-            Some(Rc::new(body))
+            Some(Rc::from(body))
         } else if content_params.is_some() {
             // A `using (params)` clause requires a content block to bind into.
             return Err(Error::at("expected \"{\".", self.sc.position()));
@@ -2893,7 +2883,7 @@ impl Parser {
             self.sc.eat(';');
             None
         };
-        Ok(Stmt::Include {
+        Ok(Stmt::Include(Box::new(IncludeStmt {
             frame_name: format!("{name}()").into(),
             name,
             args,
@@ -2903,6 +2893,6 @@ impl Parser {
             pos,
             length,
             full_length,
-        })
+        })))
     }
 }

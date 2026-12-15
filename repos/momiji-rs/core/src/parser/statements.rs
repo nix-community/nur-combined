@@ -6,12 +6,23 @@
 use super::*;
 
 impl Parser {
-    pub(super) fn parse_statements(&mut self, top: bool) -> Result<Vec<Stmt>, Error> {
+    pub(super) fn parse_statements(&mut self, top: bool) -> Result<Box<[Stmt]>, Error> {
         crate::stack::check_at(self.sc.position(), 0)?;
-        let mut stmts = Vec::new();
+        let start = self.stmt_scratch.len();
+        let res = self.parse_statements_into(top, start);
+        match res {
+            Ok(()) => Ok(finish_scratch(&mut self.stmt_scratch, start)),
+            Err(e) => {
+                self.stmt_scratch.truncate(start);
+                Err(e)
+            }
+        }
+    }
+
+    fn parse_statements_into(&mut self, top: bool, start: usize) -> Result<(), Error> {
         loop {
-            self.skip_trivia(&mut stmts)?;
-            match self.sc.peek() {
+            self.skip_trivia(true)?;
+            let stmt = match self.sc.peek() {
                 None => {
                     if top {
                         break;
@@ -32,8 +43,8 @@ impl Parser {
                     self.sc.bump();
                     continue;
                 }
-                Some('$') => stmts.push(self.parse_var_decl()?),
-                Some('@') => stmts.push(self.parse_at_rule()?),
+                Some('$') => self.parse_var_decl()?,
+                Some('@') => self.parse_at_rule()?,
                 // The indented syntax's mixin shorthands, read in place so
                 // every column after the keyword stays a `.sass` column:
                 // `=name(params)` defines a mixin (dart `SassParser`'s `=`),
@@ -52,7 +63,7 @@ impl Parser {
                             self.sc.position(),
                         ));
                     }
-                    stmts.push(self.parse_callable_def(false)?);
+                    self.parse_callable_def(false)?
                 }
                 Some('+')
                     if self.indented
@@ -64,7 +75,7 @@ impl Parser {
                     let pos = self.sc.position();
                     let start_mark = self.sc.mark();
                     self.sc.bump();
-                    stmts.push(self.parse_include(pos, start_mark)?);
+                    self.parse_include(pos, start_mark)?
                 }
                 // The legacy escaped-selector form: a leading `\` marks the
                 // line as a SELECTOR rather than the old `:prop value`
@@ -73,33 +84,35 @@ impl Parser {
                 // the `:`), not upstream where dropping it shifted the line.
                 Some('\\') if self.indented => {
                     self.sc.bump();
-                    stmts.push(self.parse_rule()?);
+                    self.parse_rule()?
                 }
                 // A namespaced variable assignment `ns.$name: value`.
-                _ if self.peek_namespaced_var_decl() => stmts.push(self.parse_var_decl()?),
+                _ if self.peek_namespaced_var_decl() => self.parse_var_decl()?,
                 _ => match self.classify() {
-                    NextKind::Rule => stmts.push(self.parse_rule()?),
-                    NextKind::Declaration => stmts.push(self.parse_declaration()?),
+                    NextKind::Rule => self.parse_rule()?,
+                    NextKind::Declaration => self.parse_declaration()?,
                 },
-            }
+            };
+            scratch_push(&mut self.stmt_scratch, stmt);
             // Track, at the top level, whether anything that must follow `@use`
             // has been seen. A variable declaration, `@charset`, `@use`, and
             // `@forward` (and comments, which `skip_trivia` collects) are
             // permitted before `@use`; anything else "uses up" the position.
-            if top {
-                if let Some(last) = stmts.last() {
+            if top && self.stmt_scratch.len() > start {
+                if let Some(last) = self.stmt_scratch.last() {
                     if !stmt_allowed_before_use(last) {
                         self.seen_non_module_stmt = true;
                     }
                 }
             }
         }
-        Ok(stmts)
+        Ok(())
     }
 
     /// Skip whitespace and comments, collecting loud `/* */` comments into
-    /// the statement stream so they emit in source order.
-    pub(super) fn skip_trivia(&mut self, out: &mut Vec<Stmt>) -> Result<(), Error> {
+    /// `self.stmt_scratch` when `collect_comments` is set so they emit in
+    /// source order.
+    pub(super) fn skip_trivia(&mut self, collect_comments: bool) -> Result<(), Error> {
         loop {
             match self.sc.peek() {
                 Some(c) if is_css_whitespace(c) => {
@@ -125,20 +138,25 @@ impl Parser {
                     self.sc.bump();
                     self.sc.bump();
                     let pieces = self.parse_loud_comment_body()?;
-                    let end_line = self.sc.position().line as u32;
-                    out.push(Stmt::Comment(
-                        pieces,
-                        SrcLines {
-                            file: 0,
-                            start: start.line as u32,
-                            end: end_line,
-                            col: start.col as u32,
-                            // The `/*`'s 0-based column, for source-map output.
-                            start_col: col0 as u32,
-                            map_file: 0,
-                            map_line: 0,
-                        },
-                    ));
+                    let end_line = self.sc.position().line;
+                    if collect_comments {
+                        scratch_push(
+                            &mut self.stmt_scratch,
+                            Stmt::Comment(
+                                pieces,
+                                SrcLines {
+                                    file: 0,
+                                    start: start.line,
+                                    end: end_line,
+                                    col: start.col,
+                                    // The `/*`'s 0-based column, for source-map output.
+                                    start_col: col0,
+                                    map_file: 0,
+                                    map_line: 0,
+                                },
+                            ),
+                        );
+                    }
                 }
                 _ => break,
             }
@@ -277,7 +295,7 @@ impl Parser {
         self.collect_interp_spans = saved_collect;
         let selector_interp_spans = std::mem::replace(&mut self.interp_spans, saved_spans);
         let selector = selector?;
-        let brace_line = self.sc.position().line as u32;
+        let brace_line = self.sc.position().line;
         if !self.sc.eat('{') {
             return Err(Error::at("expected \"{\".", self.sc.position()));
         }
@@ -291,13 +309,14 @@ impl Parser {
         if !self.sc.eat('}') {
             return Err(Error::at("expected \"}\"", self.sc.position()));
         }
-        let end_line = self.sc.position().line as u32;
+        let end_line = self.sc.position().line;
         Ok(Stmt::Rule(Rule {
             selector,
             in_decl_context,
             body,
             selector_pos,
-            selector_interp_spans,
+            selector_interp_spans: (!selector_interp_spans.is_empty())
+                .then(|| Box::new(selector_interp_spans)),
             brace_line,
             end_line,
         }))
@@ -317,10 +336,7 @@ impl Parser {
         }
         let mut property = self.parse_template_mode(&[':'], CommentMode::DeclName)?;
         if colon_hack {
-            match property.first_mut() {
-                Some(TplPiece::Lit(lit)) => *lit = Rc::from(format!(":{lit}")),
-                _ => property.insert(0, TplPiece::Lit(":".into())),
-            }
+            property.prepend_colon();
         }
         if !self.sc.eat(':') {
             return Err(Error::at("expected \":\" in declaration", self.sc.position()));
@@ -334,7 +350,7 @@ impl Parser {
             // leading whitespace included (dart's `node.value.span`).
             let value_pos = self.sc.position();
             let value = self.parse_custom_property_value()?;
-            let end_line = self.sc.position().line as u32;
+            let end_line = self.sc.position().line;
             // The value reader stops at `;`, `}`, the end of the file — or at a
             // closer with no opener, which dart reports as a missing separator
             // (`--x: ];` fails at the `]`, not at the end of the file).
@@ -354,13 +370,13 @@ impl Parser {
         // Bare nested property set: `prop: { … }` / `prop:{ … }` (no value).
         if self.sc.peek() == Some('{') {
             let body = self.parse_property_set_body()?;
-            return Ok(Stmt::PropertySet(PropertySet {
+            return Ok(Stmt::PropertySet(Box::new(PropertySet {
                 property,
                 value: None,
                 important: false,
                 body,
                 pos,
-            }));
+            })));
         }
         // Source-map: where the value's own text begins (dart's
         // `CssValue.span.start` for a declaration value). Captured before
@@ -370,7 +386,7 @@ impl Parser {
         // The line where the declaration's span ends, for the serializer's
         // trailing-comment rule — captured before whitespace is skipped (an
         // `!important` flag extends the span).
-        let mut end_line = self.sc.position().line as u32;
+        let mut end_line = self.sc.position().line;
         let mut important = false;
         self.skip_ws_inline();
         if self.sc.peek() == Some('!') {
@@ -386,7 +402,7 @@ impl Parser {
             self.skip_ws_inline();
             let _ = self.read_ident_name();
             important = true;
-            end_line = self.sc.position().line as u32;
+            end_line = self.sc.position().line;
         }
         // Value-plus-block nested property set: `prop: value [!important] { … }`.
         // Only a value separated from the colon by whitespace (or comment)
@@ -396,32 +412,32 @@ impl Parser {
             self.skip_ws_inline();
             if self.sc.peek() == Some('{') {
                 let body = self.parse_property_set_body()?;
-                return Ok(Stmt::PropertySet(PropertySet {
+                return Ok(Stmt::PropertySet(Box::new(PropertySet {
                     property,
                     value: Some(value),
                     important,
                     body,
                     pos,
-                }));
+                })));
             }
             self.sc.reset(mark);
         }
         self.skip_ws_inline();
         self.sc.eat(';');
-        Ok(Stmt::Decl(Declaration {
+        Ok(Stmt::Decl {
             property,
             value,
             important,
             pos,
             end_line,
             value_pos,
-        }))
+        })
     }
 
     /// Parse the `{ … }` block of a nested property set (the cursor is at `{`),
     /// consuming an optional trailing `;` so a following sibling parses cleanly
     /// (`b: { c: { d: e }; f: g }`).
-    fn parse_property_set_body(&mut self) -> Result<Vec<Stmt>, Error> {
+    fn parse_property_set_body(&mut self) -> Result<Box<[Stmt]>, Error> {
         if self.plain_css {
             return Err(Error::at(
                 "Nested declarations aren't allowed in plain CSS.",
@@ -445,11 +461,13 @@ impl Parser {
                         return Err(Error::unpositioned("expected \":\"."));
                     }
                     Stmt::If(branches) => {
-                        for b in branches {
+                        for b in branches.iter() {
                             reject_rules_in(&b.body)?;
                         }
                     }
-                    Stmt::For { body, .. } | Stmt::Each { body, .. } | Stmt::While { body, .. } => {
+                    Stmt::For(f) => reject_rules_in(&f.body)?,
+                    Stmt::Each(e) => reject_rules_in(&e.body)?,
+                    Stmt::While { body, .. } => {
                         reject_rules_in(body)?;
                     }
                     _ => {}
@@ -516,7 +534,7 @@ impl Parser {
         self.skip_ws_inline();
         let length = self.sc.trimmed_byte_len_from(start);
         self.sc.eat(';');
-        Ok(Stmt::VarDecl(VarDecl {
+        Ok(Stmt::VarDecl(Box::new(VarDecl {
             span: (pos, length),
             name,
             value,
@@ -524,7 +542,7 @@ impl Parser {
             is_global,
             namespace,
             value_pos,
-        }))
+        })))
     }
 
     /// Whether the scanner is at the start of a namespaced variable assignment

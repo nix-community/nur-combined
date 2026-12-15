@@ -10,8 +10,8 @@
 
 use crate::ast::{
     BinOp, CallArg, CssCustomValue, Expr, IfClause, IfCond, ImportArg, ImportModifier, MediaFeature,
-    MediaInParens, MediaQuery, MediaQueryList, ParamList, Stmt, SupportsCondition, SupportsValue, TplPiece,
-    UnOp,
+    MediaInParens, MediaQuery, MediaQueryList, ParamList, Stmt, SupportsCondition, SupportsValue, Template,
+    TplPiece, UnOp,
 };
 use crate::scanner::Pos;
 use crate::value::{ListSep, Number, Value};
@@ -24,7 +24,7 @@ fn write_into(out: &mut String, e: &Expr) {
             out.push_str(&Value::Number(Number::with_unit(*v, unit)).to_css(false));
         }
         // A colour keeps the spelling it was authored with (`#ABCDEF`, `red`).
-        Expr::Color(c) => out.push_str(&Value::Color(c.clone()).to_css(false)),
+        Expr::Color(c) => out.push_str(&Value::Color((**c).clone()).to_css(false)),
         Expr::QuotedString(pieces) => write_quoted(out, pieces),
         Expr::Ident(pieces) => write_template(out, pieces),
         Expr::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
@@ -33,10 +33,10 @@ fn write_into(out: &mut String, e: &Expr) {
             out.push('$');
             out.push_str(name);
         }
-        Expr::NsVar { module, name, .. } => {
-            out.push_str(module);
+        Expr::NsVar(nv) => {
+            out.push_str(&nv.module);
             out.push_str(".$");
-            out.push_str(name);
+            out.push_str(&nv.name);
         }
         Expr::Parent => out.push('&'),
         Expr::Binary { op, lhs, rhs, .. } => {
@@ -57,19 +57,17 @@ fn write_into(out: &mut String, e: &Expr) {
             out.push(')');
         }
         Expr::Unary { op, operand } => write_unary(out, *op, operand),
-        Expr::Func {
-            name, args, module, ..
-        } => {
-            if let Some(m) = module {
+        Expr::Func(f) => {
+            if let Some(m) = &f.module {
                 out.push_str(m);
                 out.push('.');
             }
-            out.push_str(name);
-            write_args(out, args);
+            out.push_str(&f.name);
+            write_args(out, &f.args);
         }
-        Expr::InterpFunc { name, args, .. } => {
-            write_template(out, name);
-            write_args(out, args);
+        Expr::InterpFunc(f) => {
+            write_template(out, &f.name);
+            write_args(out, &f.args);
         }
         Expr::List {
             items,
@@ -180,55 +178,70 @@ fn write_args(out: &mut String, args: &[CallArg]) {
 /// (escapes decoded, best quote chosen), which is why `"a\41 b"` comes back as
 /// `"aAb"` and `"he said \"hi\""` as `'he said "hi"'`. With interpolation the
 /// pieces are written between quotes chosen the same way.
-fn write_quoted(out: &mut String, pieces: &[TplPiece]) {
-    let literal: String = pieces
-        .iter()
-        .map(|p| match p {
-            TplPiece::Lit(s) => s,
-            TplPiece::Interp(_) => "",
-        })
-        .collect();
-    if pieces.iter().all(|p| matches!(p, TplPiece::Lit(_))) {
-        out.push_str(&crate::value::serialize_quoted(&literal));
-        return;
-    }
-    // `serialize_quoted` picks the quote from the literal text alone; an
-    // interpolation cannot change it, since its value is not known here.
-    let quote = if literal.contains('"') && !literal.contains('\'') {
-        '\''
-    } else {
-        '"'
-    };
-    out.push(quote);
-    for p in pieces {
-        match p {
-            // Escaped exactly as a quote-less string would be — a literal
-            // newline in the source is `\a` in the suggestion, not a newline
-            // in the middle of the diagnostic.
-            TplPiece::Lit(s) => {
-                let quoted = crate::value::serialize_quoted_with(s, quote);
-                out.push_str(&quoted[1..quoted.len() - 1]);
+fn write_quoted(out: &mut String, tpl: &Template) {
+    match tpl {
+        Template::Lit(s) => {
+            out.push_str(&crate::value::serialize_quoted(s));
+        }
+        Template::Parts(pieces) if pieces.is_empty() => {
+            out.push_str("\"\"");
+        }
+        Template::Parts(pieces) => {
+            let literal: String = pieces
+                .iter()
+                .map(|p| match p {
+                    TplPiece::Lit(s) => &**s,
+                    TplPiece::Interp(_) => "",
+                })
+                .collect();
+            if pieces.iter().all(|p| matches!(p, TplPiece::Lit(_))) {
+                out.push_str(&crate::value::serialize_quoted(&literal));
+                return;
             }
-            TplPiece::Interp(e) => {
-                out.push_str("#{");
-                write_into(out, e);
-                out.push('}');
+            // `serialize_quoted` picks the quote from the literal text alone; an
+            // interpolation cannot change it, since its value is not known here.
+            let quote = if literal.contains('"') && !literal.contains('\'') {
+                '\''
+            } else {
+                '"'
+            };
+            out.push(quote);
+            for p in pieces.iter() {
+                match p {
+                    // Escaped exactly as a quote-less string would be — a literal
+                    // newline in the source is `\a` in the suggestion, not a newline
+                    // in the middle of the diagnostic.
+                    TplPiece::Lit(s) => {
+                        let quoted = crate::value::serialize_quoted_with(s, quote);
+                        out.push_str(&quoted[1..quoted.len() - 1]);
+                    }
+                    TplPiece::Interp(e) => {
+                        out.push_str("#{");
+                        write_into(out, e);
+                        out.push('}');
+                    }
+                }
             }
+            out.push(quote);
         }
     }
-    out.push(quote);
 }
 
 /// An unquoted identifier or a raw interpolated sequence: literal text
 /// verbatim, interpolations as `#{…}`.
-fn write_template(out: &mut String, pieces: &[TplPiece]) {
-    for p in pieces {
-        match p {
-            TplPiece::Lit(s) => out.push_str(s),
-            TplPiece::Interp(e) => {
-                out.push_str("#{");
-                write_into(out, e);
-                out.push('}');
+fn write_template(out: &mut String, tpl: &Template) {
+    match tpl {
+        Template::Lit(s) => out.push_str(s),
+        Template::Parts(pieces) => {
+            for p in pieces.iter() {
+                match p {
+                    TplPiece::Lit(s) => out.push_str(s),
+                    TplPiece::Interp(e) => {
+                        out.push_str("#{");
+                        write_into(out, e);
+                        out.push('}');
+                    }
+                }
             }
         }
     }
@@ -382,9 +395,9 @@ fn walk_stmt(stmt: &Stmt, out: &mut Found) {
             walk_template(&r.selector, out);
             walk_stmts(&r.body, out);
         }
-        Stmt::Decl(d) => {
-            walk_template(&d.property, out);
-            walk_expr(&d.value, out);
+        Stmt::Decl { property, value, .. } => {
+            walk_template(property, out);
+            walk_expr(value, out);
         }
         Stmt::PropertySet(p) => {
             walk_template(&p.property, out);
@@ -426,28 +439,33 @@ fn walk_stmt(stmt: &Stmt, out: &mut Found) {
         }
         Stmt::Content { args, .. } => walk_args(args, out),
         Stmt::Extend { selector, .. } => walk_template(selector, out),
-        Stmt::Use { config, .. } | Stmt::Forward { config, .. } => {
-            for entry in config {
+        Stmt::Use(u) => {
+            for entry in &u.config {
+                walk_expr(&entry.value, out);
+            }
+        }
+        Stmt::Forward(f) => {
+            for entry in &f.config {
                 walk_expr(&entry.value, out);
             }
         }
         Stmt::Comment(pieces, _) => walk_template(pieces, out),
         Stmt::If(branches) => {
-            for b in branches {
+            for b in branches.iter() {
                 if let Some(c) = &b.cond {
                     walk_expr(c, out);
                 }
                 walk_stmts(&b.body, out);
             }
         }
-        Stmt::For { from, to, body, .. } => {
-            walk_expr(from, out);
-            walk_expr(to, out);
-            walk_stmts(body, out);
+        Stmt::For(f) => {
+            walk_expr(&f.from, out);
+            walk_expr(&f.to, out);
+            walk_stmts(&f.body, out);
         }
-        Stmt::Each { list, body, .. } => {
-            walk_expr(list, out);
-            walk_stmts(body, out);
+        Stmt::Each(e) => {
+            walk_expr(&e.list, out);
+            walk_stmts(&e.body, out);
         }
         Stmt::While { cond, body } => {
             walk_expr(cond, out);
@@ -458,38 +476,31 @@ fn walk_stmt(stmt: &Stmt, out: &mut Found) {
             walk_stmts(&c.body, out);
         }
         Stmt::Return(e) => walk_expr(e, out),
-        Stmt::Include {
-            args,
-            content,
-            content_params,
-            ..
-        } => {
-            walk_args(args, out);
-            if let Some(p) = content_params {
+        Stmt::Include(inc) => {
+            walk_args(&inc.args, out);
+            if let Some(p) = &inc.content_params {
                 walk_params(p, out);
             }
-            if let Some(body) = content {
+            if let Some(body) = &inc.content {
                 walk_stmts(body, out);
             }
         }
-        Stmt::AtRule { prelude, body, .. } => {
-            walk_template(prelude, out);
-            if let Some(b) = body {
+        Stmt::AtRule(ar) => {
+            walk_template(&ar.prelude, out);
+            if let Some(b) = &ar.body {
                 walk_stmts(b, out);
             }
         }
-        Stmt::InterpAtRule {
-            name, prelude, body, ..
-        } => {
-            walk_template(name, out);
-            walk_template(prelude, out);
-            if let Some(b) = body {
+        Stmt::InterpAtRule(ar) => {
+            walk_template(&ar.name, out);
+            walk_template(&ar.prelude, out);
+            if let Some(b) = &ar.body {
                 walk_stmts(b, out);
             }
         }
-        Stmt::CssCustomAtRule { prelude, body, .. } => {
-            walk_template(prelude, out);
-            for item in body {
+        Stmt::CssCustomAtRule(ar) => {
+            walk_template(&ar.prelude, out);
+            for item in &ar.body {
                 walk_template(&item.property, out);
                 match &item.value {
                     CssCustomValue::Raw(pieces) => walk_template(pieces, out),
@@ -503,17 +514,17 @@ fn walk_stmt(stmt: &Stmt, out: &mut Found) {
                 }
             }
         }
-        Stmt::Media { query, body, .. } => {
-            walk_media(query, out);
-            walk_stmts(body, out);
+        Stmt::Media(m) => {
+            walk_media(&m.query, out);
+            walk_stmts(&m.body, out);
         }
-        Stmt::Supports { condition, body, .. } => {
-            walk_supports(condition, out);
-            walk_stmts(body, out);
+        Stmt::Supports(s) => {
+            walk_supports(&s.condition, out);
+            walk_stmts(&s.body, out);
         }
-        Stmt::Keyframes { prelude, body, .. } => {
-            walk_template(prelude, out);
-            walk_stmts(body, out);
+        Stmt::Keyframes(k) => {
+            walk_template(&k.prelude, out);
+            walk_stmts(&k.body, out);
         }
         Stmt::AtRoot { query, body } => {
             if let Some(q) = query {
@@ -528,7 +539,7 @@ fn walk_stmt(stmt: &Stmt, out: &mut Found) {
 }
 
 fn walk_params(params: &ParamList, out: &mut Found) {
-    for p in &params.params {
+    for p in params.params.iter() {
         if let Some(d) = &p.default {
             walk_expr(d, out);
         }
@@ -541,10 +552,12 @@ fn walk_args(args: &[CallArg], out: &mut Found) {
     }
 }
 
-fn walk_template(pieces: &[TplPiece], out: &mut Found) {
-    for p in pieces {
-        if let TplPiece::Interp(e) = p {
-            walk_expr(e, out);
+fn walk_template(tpl: &Template, out: &mut Found) {
+    if let Template::Parts(pieces) = tpl {
+        for p in pieces.iter() {
+            if let TplPiece::Interp(e) = p {
+                walk_expr(e, out);
+            }
         }
     }
 }
@@ -565,42 +578,35 @@ fn walk_expr(e: &Expr, out: &mut Found) {
         }
         Expr::Calc { inner } | Expr::Paren(inner) | Expr::Interp(inner) => walk_expr(inner, out),
         Expr::Unary { operand, .. } => walk_expr(operand, out),
-        Expr::Func {
-            name,
-            args,
-            pos,
-            length,
-            module,
-            ..
-        } => {
+        Expr::Func(f) => {
             // The arguments first: dart builds the expression bottom up, so a
             // nested `if()` is reported before the one holding it.
-            walk_args(args, out);
-            if module.is_none() && name == "if" {
+            walk_args(&f.args, out);
+            if f.module.is_none() && f.name == "if" {
                 out.push(ParseTimeDeprecation::LegacyIf {
-                    pos: *pos,
-                    length: *length,
-                    suggestion: legacy_if_suggestion(args),
+                    pos: f.pos,
+                    length: f.length,
+                    suggestion: legacy_if_suggestion(&f.args),
                 });
             }
         }
-        Expr::InterpFunc { name, args, .. } => {
-            walk_template(name, out);
-            walk_args(args, out);
+        Expr::InterpFunc(f) => {
+            walk_template(&f.name, out);
+            walk_args(&f.args, out);
         }
         Expr::List { items, .. } => {
-            for item in items {
+            for item in items.iter() {
                 walk_expr(item, out);
             }
         }
         Expr::Map(pairs) => {
-            for (k, v) in pairs {
+            for (k, v) in pairs.iter() {
                 walk_expr(k, out);
                 walk_expr(v, out);
             }
         }
         Expr::ModernIf(clauses) => {
-            for c in clauses {
+            for c in clauses.iter() {
                 if let Some(cond) = &c.condition {
                     walk_cond(cond, out);
                 }

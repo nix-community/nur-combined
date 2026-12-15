@@ -18,9 +18,9 @@ use std::rc::Rc;
 use crate::fxhash::FxHashMap as HashMap;
 
 use crate::ast::{
-    BinOp, CallArg, Callable, Conjunction, CssCustomItem, CssCustomValue, CustomDecl, Declaration, Expr,
-    IfClause, IfCond, ImportArg, ImportModifier, MediaFeature, MediaInParens, MediaQuery, MediaQueryList,
-    ParamList, PropertySet, Rule, SrcLines, Stmt, Stylesheet, SupportsCondition, SupportsValue, TplPiece,
+    BinOp, CallArg, Callable, Conjunction, CssCustomItem, CssCustomValue, CustomDecl, Expr, IfClause, IfCond,
+    ImportArg, ImportModifier, MediaFeature, MediaInParens, MediaQuery, MediaQueryList, ParamList,
+    PropertySet, Rule, SrcLines, Stmt, Stylesheet, SupportsCondition, SupportsValue, Template, TplPiece,
     UnOp, VarDecl,
 };
 use crate::error::Error;
@@ -349,15 +349,89 @@ impl AtRuleKind {
     }
 }
 
+/// Boxed payload for [`OutNode::AtRule`] so at-rules do not inflate every
+/// [`OutNode::Rule`] and marker in `Vec<OutNode>`.
+#[derive(Clone)]
+pub(crate) struct OutAtRule {
+    pub name: String,
+    pub prelude: String,
+    pub body: Vec<OutNode>,
+    /// Which dart node class this is (see [`AtRuleKind`]), which `name`
+    /// cannot be asked: an interpolated `@#{"media"}` arrives here spelling
+    /// `media` and is generic.
+    pub kind: AtRuleKind,
+    /// Opening and closing brace lines for the trailing-comment rule.
+    pub lines: SrcLines,
+}
+
+/// Boxed payload for [`OutItem::NestedRule`] (plain-CSS nesting only), so it
+/// does not inflate every [`OutItem::Decl`] in `Vec<OutItem>`.
+#[derive(Clone)]
+pub(crate) struct NestedRuleItem {
+    pub selectors: Vec<String>,
+    /// Per selector, whether it started on its own line in the source:
+    /// dart keeps a nested plain-CSS rule's selector list as written
+    /// (`e,\n  f {`), like a top-level rule's (`OutNode::Rule`).
+    pub linebreaks: Vec<bool>,
+    pub items: Vec<OutItem>,
+    /// Source-map position of the selector's first character (dart maps
+    /// `node.selector.span.start`), in the map-override fields only.
+    pub lines: SrcLines,
+}
+
+/// Boxed payload for [`OutItem::NestedAtRule`] (plain-CSS nesting and
+/// keyframe-nested `@media` only), so it does not inflate [`OutItem::Decl`].
+#[derive(Clone)]
+pub(crate) struct NestedAtRuleItem {
+    pub name: String,
+    pub prelude: String,
+    pub items: Vec<OutItem>,
+    /// Which dart node class this is, as for [`OutNode::AtRule`].
+    pub kind: AtRuleKind,
+    /// Source lines of the at-rule, as for [`OutNode::AtRule`]: its `@`
+    /// keyword's line and column drive the source-map entry.
+    pub lines: SrcLines,
+}
+
+/// Compact optional per-complex line-break flags on [`OutNode::Rule`]: `None`
+/// (8 bytes, zero allocation) for single-line selectors — the overwhelming
+/// common case — keeping `OutNode` at 88 bytes instead of 104 (`Option<Box<[_]>>`
+/// would be 16 bytes, pushing `OutNode` to 96).
+#[allow(clippy::box_collection)]
+pub(crate) type OptLinebreaks = Option<Box<Vec<bool>>>;
+
+#[inline]
+pub(super) fn opt_linebreaks(v: Vec<bool>) -> OptLinebreaks {
+    if v.is_empty() {
+        None
+    } else {
+        Some(Box::new(v))
+    }
+}
+
+#[inline]
+fn opt_linebreaks_slice(s: &[bool]) -> OptLinebreaks {
+    if s.is_empty() {
+        None
+    } else {
+        Some(Box::new(s.to_vec()))
+    }
+}
+
+#[inline]
+pub(crate) fn linebreaks_slice(lb: &OptLinebreaks) -> &[bool] {
+    lb.as_deref().map_or(&[], Vec::as_slice)
+}
+
 /// A flattened output node.
 #[derive(Clone)]
 pub(crate) enum OutNode {
     Rule {
         selectors: RuleSelectors,
         /// Per-complex "line break before" flags from the source selector list
-        /// (`a,\nb` keeps the newline). Empty means none (all comma-joined with
-        /// a space); otherwise parallel to `selectors`.
-        linebreaks: Vec<bool>,
+        /// (`a,\nb` keeps the newline). `None` means none (all comma-joined
+        /// with a space); otherwise parallel to `selectors`.
+        linebreaks: OptLinebreaks,
         items: Vec<OutItem>,
         /// Source lines (`start` = the `{` line, `end` = the `}` line) for the
         /// serializer's trailing-comment rule; default = disabled.
@@ -381,23 +455,16 @@ pub(crate) enum OutNode {
     Raw(String, SrcLines),
     /// A blank-line separator between top-level groups (expanded only).
     Blank,
-    /// An at-rule: `@name prelude { body }` (when `has_block`) or
-    /// `@name prelude;` (when not). The body holds the bubbled-out child
-    /// nodes; bare declarations appear as [`OutNode::AtDecl`].
-    AtRule {
+    /// `@name prelude;` fits inline. A loop can emit thousands of these
+    /// from one statement, so avoid allocating a box per iteration.
+    ChildlessAtRule {
         name: String,
         prelude: String,
-        body: Vec<OutNode>,
-        has_block: bool,
-        /// Which dart node class this is (see [`AtRuleKind`]), which `name`
-        /// cannot be asked: an interpolated `@#{"media"}` arrives here spelling
-        /// `media` and is generic.
-        kind: AtRuleKind,
-        /// Source lines (`start` = the `{` line or the statement's own line
-        /// for the `;` form, `end` = the `}` line or the same) for the
-        /// serializer's trailing-comment rule; default = disabled.
         lines: SrcLines,
     },
+    /// `@name prelude { body }`, including an explicitly empty block.
+    /// Bare declarations in the body appear as [`OutNode::AtDecl`].
+    AtRule(Box<OutAtRule>),
     /// A module's spliced CSS, tagged with its canonical key so the extend
     /// pass can scope extensions (dart-sass: an `@extend` affects the module's
     /// own CSS and its transitive upstreams, never siblings or downstream).
@@ -468,28 +535,32 @@ impl OutNode {
     pub(crate) fn plain_rule(selectors: Vec<String>, items: Vec<OutItem>, lines: SrcLines) -> OutNode {
         OutNode::Rule {
             selectors: RuleSelectors::Raw(Rc::new(selectors)),
-            linebreaks: Vec::new(),
+            linebreaks: None,
             items,
             lines,
             extend_base: usize::MAX,
         }
     }
 
-    /// A childless at-rule (`@name prelude;`) — no body, no block.
-    pub(crate) fn childless_at_rule(name: String, prelude: String, lines: SrcLines) -> OutNode {
-        OutNode::AtRule {
+    /// An at-rule with a block.
+    pub(crate) fn at_rule(
+        name: String,
+        prelude: String,
+        body: Vec<OutNode>,
+        kind: AtRuleKind,
+        lines: SrcLines,
+    ) -> OutNode {
+        OutNode::AtRule(Box::new(OutAtRule {
             name,
             prelude,
-            body: Vec::new(),
-            has_block: false,
-            // A conditional group rule always has a block, so a childless
-            // at-rule is generic whatever it is called: `@#{"media"} (a: 1);`
-            // keeps the compressed space a real `@media` would drop.
-            kind: AtRuleKind::Generic,
+            body,
+            kind,
             lines,
-        }
+        }))
     }
 }
+
+const _: () = assert!(std::mem::size_of::<OutNode>() <= 88);
 
 /// A media query resolved to its final string components, ready to serialize
 /// and to merge with nested queries (dart-sass `CssMediaQuery`).
@@ -617,34 +688,49 @@ pub(crate) enum OutItem {
     },
     /// A style rule nested directly inside another, kept verbatim instead of
     /// flattened. Only produced in plain-CSS mode (a loaded `.css` file).
-    NestedRule {
-        selectors: Vec<String>,
-        /// Per selector, whether it started on its own line in the source:
-        /// dart keeps a nested plain-CSS rule's selector list as written
-        /// (`e,\n  f {`), like a top-level rule's (`OutNode::Rule`).
-        linebreaks: Vec<bool>,
-        items: Vec<OutItem>,
-        /// Source-map position of the selector's first character (dart maps
-        /// `node.selector.span.start`), in the map-override fields only.
-        lines: SrcLines,
-    },
+    NestedRule(Box<NestedRuleItem>),
     /// A block at-rule (`@media`, `@supports`, unknown) nested inside an
     /// already-nested plain-CSS rule, kept in place instead of bubbled —
     /// dart-sass `_hasCssNesting`: once the user opts into native CSS nesting,
     /// at-rules stay where they are. Produced in plain-CSS mode, and for a
     /// `@media` inside a keyframe block, which nests verbatim because a frame is
     /// not a style rule.
-    NestedAtRule {
+    NestedAtRule(Box<NestedAtRuleItem>),
+}
+
+impl OutItem {
+    pub(crate) fn nested_rule(
+        selectors: Vec<String>,
+        linebreaks: Vec<bool>,
+        items: Vec<OutItem>,
+        lines: SrcLines,
+    ) -> OutItem {
+        OutItem::NestedRule(Box::new(NestedRuleItem {
+            selectors,
+            linebreaks,
+            items,
+            lines,
+        }))
+    }
+
+    pub(crate) fn nested_at_rule(
         name: String,
         prelude: String,
         items: Vec<OutItem>,
-        /// Which dart node class this is, as for [`OutNode::AtRule`].
         kind: AtRuleKind,
-        /// Source lines of the at-rule, as for [`OutNode::AtRule`]: its `@`
-        /// keyword's line and column drive the source-map entry.
         lines: SrcLines,
-    },
+    ) -> OutItem {
+        OutItem::NestedAtRule(Box::new(NestedAtRuleItem {
+            name,
+            prelude,
+            items,
+            kind,
+            lines,
+        }))
+    }
 }
+
+const _: () = assert!(std::mem::size_of::<OutItem>() <= 88);
 
 /// Which kind of module member an existence predicate (`function-exists`,
 /// `mixin-exists`, `global-variable-exists` with a `$module`) queries.
@@ -753,7 +839,7 @@ impl Sink<'_> {
                 css_import: false,
                 lines,
             }),
-            _ => self.push_at_rule(OutNode::childless_at_rule(name, prelude, lines)),
+            _ => self.push_at_rule(OutNode::ChildlessAtRule { name, prelude, lines }),
         }
     }
 
@@ -774,10 +860,7 @@ impl Sink<'_> {
             return;
         }
         match self {
-            Sink::Top(out) => {
-                let out = &mut **out;
-                push_group(out, vec![OutNode::Comment(text, lines)]);
-            }
+            Sink::Top(out) => push_single_group(out, OutNode::Comment(text, lines)),
             Sink::Rule { items, .. } => items.push(OutItem::Comment(text, lines)),
             Sink::AtRoot { body, .. } => body.push(OutNode::Comment(text, lines)),
         }
@@ -805,33 +888,22 @@ impl Sink<'_> {
                 OutItem::Comment(text, lines) => body.push(OutNode::Comment(text, lines)),
                 OutItem::ChildlessAtRule {
                     name, prelude, lines, ..
-                } => body.push(OutNode::childless_at_rule(name, prelude, lines)),
+                } => body.push(OutNode::ChildlessAtRule { name, prelude, lines }),
                 // A plain-CSS nested rule reaching an at-root sink becomes a
                 // top-level rule carrying its items.
-                OutItem::NestedRule {
-                    selectors,
-                    linebreaks,
-                    items,
-                    lines,
-                } => body.push(OutNode::Rule {
-                    selectors: RuleSelectors::Raw(Rc::new(selectors)),
-                    linebreaks,
-                    items,
-                    lines,
+                OutItem::NestedRule(nr) => body.push(OutNode::Rule {
+                    selectors: RuleSelectors::Raw(Rc::new(nr.selectors)),
+                    linebreaks: opt_linebreaks(nr.linebreaks),
+                    items: nr.items,
+                    lines: nr.lines,
                     extend_base: usize::MAX,
                 }),
                 // Likewise a plain-CSS nested at-rule becomes a top-level one,
                 // its items wrapped as bare at-rule children.
-                OutItem::NestedAtRule {
-                    name,
-                    prelude,
-                    items,
-                    kind,
-                    lines,
-                } => body.push(OutNode::AtRule {
-                    name,
-                    prelude,
-                    body: items
+                OutItem::NestedAtRule(na) => body.push(OutNode::at_rule(
+                    na.name,
+                    na.prelude,
+                    na.items
                         .into_iter()
                         .map(|it| match it {
                             OutItem::Decl {
@@ -850,41 +922,28 @@ impl Sink<'_> {
                                 value_span,
                             },
                             OutItem::Comment(text, lines) => OutNode::Comment(text, lines),
-                            OutItem::NestedRule {
-                                selectors,
-                                linebreaks,
-                                items,
-                                lines,
-                            } => OutNode::Rule {
-                                selectors: RuleSelectors::Raw(Rc::new(selectors)),
-                                linebreaks,
-                                items,
-                                lines,
+                            OutItem::NestedRule(nr) => OutNode::Rule {
+                                selectors: RuleSelectors::Raw(Rc::new(nr.selectors)),
+                                linebreaks: opt_linebreaks(nr.linebreaks),
+                                items: nr.items,
+                                lines: nr.lines,
                                 extend_base: usize::MAX,
                             },
                             OutItem::ChildlessAtRule {
                                 name, prelude, lines, ..
-                            } => OutNode::childless_at_rule(name, prelude, lines),
-                            OutItem::NestedAtRule {
-                                name,
-                                prelude,
-                                items,
-                                kind,
-                                lines,
-                            } => OutNode::AtRule {
-                                name,
-                                prelude,
-                                body: vec![OutNode::plain_rule(Vec::new(), items, SrcLines::default())],
-                                has_block: true,
-                                kind,
-                                lines,
-                            },
+                            } => OutNode::ChildlessAtRule { name, prelude, lines },
+                            OutItem::NestedAtRule(inner) => OutNode::at_rule(
+                                inner.name,
+                                inner.prelude,
+                                vec![OutNode::plain_rule(Vec::new(), inner.items, SrcLines::default())],
+                                inner.kind,
+                                inner.lines,
+                            ),
                         })
                         .collect(),
-                    has_block: true,
-                    kind,
-                    lines,
-                }),
+                    na.kind,
+                    na.lines,
+                )),
             },
             Sink::Top(_) => {}
         }
@@ -936,7 +995,7 @@ impl Sink<'_> {
                     }
                     let rule = OutNode::Rule {
                         selectors: RuleSelectors::Raw(selectors.to_shared()),
-                        linebreaks: linebreaks.to_vec(),
+                        linebreaks: opt_linebreaks_slice(linebreaks),
                         items: std::mem::take(*items),
                         lines: *lines,
                         extend_base: *extend_base,
@@ -1021,10 +1080,7 @@ impl Sink<'_> {
     /// inside another at-rule's body it nests.
     fn push_at_rule(&mut self, node: OutNode) {
         match self {
-            Sink::Top(out) => {
-                let out = &mut **out;
-                push_group(out, vec![node]);
-            }
+            Sink::Top(out) => push_single_group(out, node),
             Sink::Rule { .. } => {
                 // A hoist marker whose batch ESCAPES this body only matters to
                 // an OUTER at-rule's segmenting: the batch leaves this style
@@ -1128,6 +1184,9 @@ pub(crate) struct Evaluator<'a> {
     /// evaluator; the values it does NOT serve are the ones that build an owned
     /// string anyway — see [`Evaluator::declared_css`].
     css_buf: String,
+    /// Shared empty string for zero-allocation evaluation of empty templates
+    /// (`""`, absent identifiers).
+    empty_rc: Rc<str>,
     options: EvalOptions<'a>,
     /// Import paths currently being loaded, deepest last. Re-entering one is a
     /// load cycle (dart-sass "This file is already being loaded."); a path that
@@ -1382,7 +1441,7 @@ pub(crate) struct Evaluator<'a> {
     /// identity because one span can carry two different warnings of the same
     /// id: `call(get-function("percentage"))` is `[global-builtin]` twice, once
     /// naming `meta.call` and once `math.percentage`, and dart prints both.
-    deprecations_seen: crate::fxhash::FxHashSet<(&'static str, String, Rc<str>, usize, usize)>,
+    deprecations_seen: crate::fxhash::FxHashSet<(&'static str, String, Rc<str>, u32, u32)>,
     /// Memo over deprecation PROBES: the material a call site would build a
     /// `Deprecation` from, so a repeat can skip the whole path. Sound only
     /// because the dedup insert at [`Self::emit_deprecation`] precedes the
@@ -1708,7 +1767,7 @@ impl Module {
 
 /// A `@content` block closes over the environment and file of the include site.
 struct ContentBlock {
-    stmts: Rc<Vec<Stmt>>,
+    stmts: Rc<[Stmt]>,
     /// The `using (params)` clause's parameters; `@content(args)` binds its
     /// arguments to these before the block runs.
     params: Option<Rc<ParamList>>,
@@ -1947,6 +2006,7 @@ impl<'a> Evaluator<'a> {
             positional_bufs: Default::default(),
             span_pool: Vec::new(),
             css_buf: String::new(),
+            empty_rc: Rc::from(""),
             options,
             loading: Vec::new(),
             outside_main: Vec::new(),
@@ -2027,8 +2087,8 @@ impl<'a> Evaluator<'a> {
     fn map_only_lines(&mut self, pos: Pos) -> SrcLines {
         SrcLines {
             map_file: self.intern_current_file(),
-            map_line: pos.line as u32,
-            start_col: (pos.col as u32).saturating_sub(1),
+            map_line: pos.line,
+            start_col: pos.col.saturating_sub(1),
             ..SrcLines::default()
         }
     }
@@ -2243,10 +2303,7 @@ impl<'a> Evaluator<'a> {
         );
         e.line = trimmed.line;
         e.col = trimmed.col;
-        let frames = self.frames_for(Pos {
-            line: e.line,
-            col: e.col,
-        });
+        let frames = self.frames_for(Pos::from_usize(e.line, e.col));
         e.rendered = Some(self.render_error_with_frames(&e, &frames));
         e
     }
@@ -2264,7 +2321,7 @@ impl<'a> Evaluator<'a> {
         at_idx: usize,
         msg: &str,
     ) -> Error {
-        let spans = &rule.selector_interp_spans;
+        let spans: &[(u32, u32, u32)] = rule.selector_interp_spans.as_deref().map_or(&[], Vec::as_slice);
         let single_line = !sel_str.contains('\n');
         // Inside an interpolation's output -> dual-span rendering, positioned
         // at the interpolation expression's start.
@@ -2273,10 +2330,7 @@ impl<'a> Evaluator<'a> {
             for (k, &(start, len)) in interp_bounds.iter().enumerate() {
                 if at_idx >= start && at_idx < start + len {
                     let (line, col_start, col_end) = spans[k];
-                    let pos = Pos {
-                        line: line as usize,
-                        col: col_start as usize,
-                    };
+                    let pos = Pos { line, col: col_start };
                     let mut e = Error::at(msg, pos);
                     if self.diag_enabled() {
                         let source = Rc::clone(&self.current_source);
@@ -2309,9 +2363,7 @@ impl<'a> Evaluator<'a> {
         // interpolations that precede the offending index.
         if single_line
             && spans.len() == interp_bounds.len()
-            && spans
-                .iter()
-                .all(|&(l, _, _)| l as usize == rule.selector_pos.line)
+            && spans.iter().all(|&(l, _, _)| l == rule.selector_pos.line)
         {
             let mut shift: i64 = 0;
             for (k, &(start, len)) in interp_bounds.iter().enumerate() {
@@ -2323,7 +2375,7 @@ impl<'a> Evaluator<'a> {
                     shift += src_total - len as i64;
                 }
             }
-            let col = (rule.selector_pos.col as i64 + at_idx as i64 + shift).max(1) as usize;
+            let col = (rule.selector_pos.col as i64 + at_idx as i64 + shift).max(1) as u32;
             return Error::at(
                 msg,
                 Pos {
@@ -2372,8 +2424,8 @@ impl<'a> Evaluator<'a> {
             e.length
         };
         let span = crate::diag::Span {
-            line: primary.pos.line,
-            col: primary.pos.col,
+            line: primary.pos.line as usize,
+            col: primary.pos.col as usize,
             length,
         };
         let mut out = format!("Error: {}\n", e.message);
@@ -2460,7 +2512,7 @@ impl<'a> Evaluator<'a> {
             }
             None => h.write_u8(0),
         }
-        let key = (url, pos.line as u32, pos.col as u32, h.finish());
+        let key = (url, pos.line, pos.col, h.finish());
         if let Some(prev) = self.call_dep_memo.get(&key) {
             return prev.name == name && prev.module.as_deref() == module;
         }
@@ -2536,7 +2588,7 @@ impl<'a> Evaluator<'a> {
             h.write(n.as_bytes());
             Self::fingerprint_value(&mut h, v);
         }
-        let key = (probe as u32, pos.line as u32, pos.col as u32, h.finish());
+        let key = (probe as u32, pos.line, pos.col, h.finish());
         if let Some(prev) = self.dep_memo.get(&key) {
             return prev.url == self.current_url
                 && prev.name == name
@@ -2913,8 +2965,8 @@ impl<'a> Evaluator<'a> {
 
         let frames = self.frames_for(pos);
         let span = crate::diag::Span {
-            line: pos.line,
-            col: pos.col,
+            line: pos.line as usize,
+            col: pos.col as usize,
             length: len,
         };
         let source = Rc::clone(&self.current_source);
@@ -2935,7 +2987,7 @@ impl<'a> Evaluator<'a> {
             message: &dep.message,
             formatted: &formatted,
             url: &self.current_url,
-            line: pos.line,
+            line: pos.line as usize,
             path: self.current_path(),
         });
     }
@@ -3019,8 +3071,8 @@ impl<'a> Evaluator<'a> {
                 block.push_str(&crate::diag::render_snippet(
                     &frames[0].source,
                     crate::diag::Span {
-                        line: pos.line,
-                        col: pos.col,
+                        line: pos.line as usize,
+                        col: pos.col as usize,
                         length,
                     },
                     &[],
@@ -3056,13 +3108,13 @@ impl<'a> Evaluator<'a> {
             None => (Rc::clone(&frames[0].url), Rc::clone(&frames[0].source)),
         };
         let decl_span = crate::diag::Span {
-            line: decl.pos.line,
-            col: decl.pos.col,
+            line: decl.pos.line as usize,
+            col: decl.pos.col as usize,
             length: decl.length,
         };
         let call_span = crate::diag::Span {
-            line: pos.line,
-            col: pos.col,
+            line: pos.line as usize,
+            col: pos.col as usize,
             length,
         };
         if !Self::spans_share_a_block(
@@ -3119,13 +3171,13 @@ impl<'a> Evaluator<'a> {
             None => (Rc::clone(&frame.url), Rc::clone(&frame.source)),
         };
         let decl_span = crate::diag::Span {
-            line: decl.pos.line,
-            col: decl.pos.col,
+            line: decl.pos.line as usize,
+            col: decl.pos.col as usize,
             length: decl.length,
         };
         let call_span = crate::diag::Span {
-            line: frame.pos.line,
-            col: frame.pos.col,
+            line: frame.pos.line as usize,
+            col: frame.pos.col as usize,
             length: frame.length,
         };
         if !Self::spans_share_a_block(
@@ -3293,7 +3345,7 @@ impl<'a> Evaluator<'a> {
             message: &msg,
             formatted: &formatted,
             url: &self.current_url,
-            line: pos.line,
+            line: pos.line as usize,
             path: self.current_path(),
         });
         Ok(())
@@ -3325,7 +3377,7 @@ impl<'a> Evaluator<'a> {
             message: &msg,
             formatted: &formatted,
             url: &url,
-            line: pos.line,
+            line: pos.line as usize,
             path: self.current_path(),
         });
         Ok(())
@@ -3395,11 +3447,20 @@ impl<'a> Evaluator<'a> {
                     sink.push_comment(text, lines);
                     self.last_child_invisible = false;
                 }
-                Stmt::Decl(d) => {
+                Stmt::Decl {
+                    property,
+                    value,
+                    important,
+                    pos,
+                    end_line,
+                    value_pos,
+                } => {
                     if sink.is_top() {
-                        return Err(Error::at("top-level declarations aren't allowed", d.pos));
+                        return Err(Error::at("top-level declarations aren't allowed", *pos));
                     }
-                    if let Some(oi) = self.eval_decl(d)? {
+                    if let Some(oi) =
+                        self.eval_decl(property, value, *important, *pos, *end_line, *value_pos)?
+                    {
                         sink.push_item(oi);
                         self.last_child_invisible = false;
                     }
@@ -3436,7 +3497,7 @@ impl<'a> Evaluator<'a> {
                     // global scope when every enclosing scope is semi-global),
                     // while a freshly declared variable stays local to the
                     // branch (dart-sass `visitIf`).
-                    for branch in branches {
+                    for branch in branches.iter() {
                         let take = match &branch.cond {
                             None => true,
                             Some(c) => self.eval_expr(c)?.is_truthy(),
@@ -3450,26 +3511,19 @@ impl<'a> Evaluator<'a> {
                         }
                     }
                 }
-                Stmt::For {
-                    var,
-                    from,
-                    to,
-                    inclusive,
-                    body,
-                    from_pos,
-                } => {
-                    let (start_i, end_i, unit) = self.for_bounds(from, to)?;
+                Stmt::For(f) => {
+                    let (start_i, end_i, unit) = self.for_bounds(&f.from, &f.to)?;
                     // The loop body runs in its own semi-global scope: the loop
                     // variable and any fresh assignments live there and vanish
                     // when the loop ends (dart-sass `visitForRule`).
                     self.push_scope(true);
                     // Source-map: the loop variable is defined by `from`
                     // (evaluate.dart:1666); resolved inside the scope like dart.
-                    let span = self.expression_node(from, *from_pos);
+                    let span = self.expression_node(&f.from, f.from_pos);
                     let mut result = Ok(());
-                    for i in for_indices(start_i, end_i, *inclusive) {
-                        self.set_local(var, Value::Number(Number::with_unit(i as f64, &unit)), span);
-                        result = self.exec(body, parents, sink);
+                    for i in for_indices(start_i, end_i, f.inclusive) {
+                        self.set_local(&f.var, Value::Number(Number::with_unit(i as f64, &unit)), span);
+                        result = self.exec(&f.body, parents, sink);
                         if result.is_err() {
                             break;
                         }
@@ -3477,22 +3531,17 @@ impl<'a> Evaluator<'a> {
                     self.pop_scope();
                     result?;
                 }
-                Stmt::Each {
-                    vars,
-                    list,
-                    body,
-                    list_pos,
-                } => {
-                    let items = self.eval_expr(list)?;
+                Stmt::Each(e) => {
+                    let items = self.eval_expr(&e.list)?;
                     // Source-map: every bound variable is defined by the list
                     // expression, resolved before the scope is pushed
                     // (evaluate.dart:1441).
-                    let span = self.expression_node(list, *list_pos);
+                    let span = self.expression_node(&e.list, e.list_pos);
                     self.push_scope(true);
                     let mut result = Ok(());
                     for i in 0..control_flow::each_len(&items) {
-                        self.bind_each(vars, &items, i, span);
-                        result = self.exec(body, parents, sink);
+                        self.bind_each(&e.vars, &items, i, span);
+                        result = self.exec(&e.body, parents, sink);
                         if result.is_err() {
                             break;
                         }
@@ -3537,30 +3586,20 @@ impl<'a> Evaluator<'a> {
                 Stmt::Return(_) => {
                     return Err(Error::unpositioned("@return is only allowed inside a function."));
                 }
-                Stmt::Include {
-                    name,
-                    args,
-                    content,
-                    content_params,
-                    module,
-                    pos,
-                    length,
-                    full_length,
-                    frame_name,
-                } => {
-                    crate::stack::check_at(*pos, *length).map_err(|e| self.finalize_error(e))?;
+                Stmt::Include(inc) => {
+                    crate::stack::check_at(inc.pos, inc.length).map_err(|e| self.finalize_error(e))?;
                     // Push a diagnostic call frame so an error/warning raised in
                     // the mixin body unwinds through this `@include` call site.
-                    let saved = self.enter_call(*pos, *length, Rc::clone(frame_name));
+                    let saved = self.enter_call(inc.pos, inc.length, Rc::clone(&inc.frame_name));
                     let r = self.exec_include(
-                        name,
-                        args,
-                        content.clone(),
-                        content_params.clone(),
-                        module.as_deref(),
-                        *pos,
-                        *length,
-                        *full_length,
+                        &inc.name,
+                        &inc.args,
+                        inc.content.clone(),
+                        inc.content_params.clone(),
+                        inc.module.as_deref(),
+                        inc.pos,
+                        inc.length,
+                        inc.full_length,
                         parents,
                         sink,
                     );
@@ -3572,29 +3611,31 @@ impl<'a> Evaluator<'a> {
                     // (dart reports it against the failing construct), and an
                     // argument error is already anchored to this call by
                     // `error_at_call`.
-                    r.map_err(|e| e.with_length_at(*pos, *length))?;
+                    r.map_err(|e| e.with_length_at(inc.pos, inc.length))?;
                 }
-                Stmt::Use {
-                    url,
-                    namespace,
-                    star,
-                    config,
-                    pos,
-                    length,
-                } => self
-                    .exec_use(url, namespace.as_deref(), *star, config, *pos, parents, sink)
-                    .map_err(|e| e.with_length_at(*pos, *length))?,
-                Stmt::Forward {
-                    url,
-                    prefix,
-                    show,
-                    hide,
-                    config,
-                    pos,
-                    length,
-                } => self
-                    .exec_forward(url, prefix.as_deref(), show, hide, config, *pos, parents, sink)
-                    .map_err(|e| e.with_length_at(*pos, *length))?,
+                Stmt::Use(u) => self
+                    .exec_use(
+                        &u.url,
+                        u.namespace.as_deref(),
+                        u.star,
+                        &u.config,
+                        u.pos,
+                        parents,
+                        sink,
+                    )
+                    .map_err(|e| e.with_length_at(u.pos, u.length))?,
+                Stmt::Forward(f) => self
+                    .exec_forward(
+                        &f.url,
+                        f.prefix.as_deref(),
+                        &f.show,
+                        &f.hide,
+                        &f.config,
+                        f.pos,
+                        parents,
+                        sink,
+                    )
+                    .map_err(|e| e.with_length_at(f.pos, f.length))?,
                 Stmt::Content {
                     args: content_args,
                     pos: content_pos,
@@ -3608,68 +3649,56 @@ impl<'a> Evaluator<'a> {
                     result?;
                 }
                 Stmt::Import { args, .. } => self.eval_imports(args, parents, sink)?,
-                Stmt::AtRule {
-                    name,
-                    prelude,
-                    body,
-                    lines,
-                } => {
-                    let lines = self.stamp(*lines);
-                    self.eval_at_rule(name, prelude, body.as_deref(), lines, parents, sink)?;
+                Stmt::AtRule(ar) => {
+                    let lines = self.stamp(ar.lines);
+                    self.eval_at_rule(&ar.name, &ar.prelude, ar.body.as_deref(), lines, parents, sink)?;
                     self.last_child_invisible = false;
                 }
-                Stmt::InterpAtRule {
-                    name,
-                    prelude,
-                    body,
-                    lines,
-                } => {
+                Stmt::InterpAtRule(ar) => {
                     // The name resolves at eval time; `@keyframes` is the one
                     // rule whose special handling happens here (frame stops).
-                    let resolved = self.eval_template(name)?;
+                    let resolved = self.eval_template(&ar.name)?;
                     // An interpolated name changes nothing about the RULE: it
                     // carries its own span, so it maps like any other at-rule
                     // and joins a trailing comment the same way (dart parity).
-                    let stamped = self.stamp(*lines);
-                    if is_keyframes_name(&resolved) && body.is_some() {
-                        if let Some(b) = body {
-                            self.eval_keyframes(&resolved, prelude, b, stamped, sink)?;
+                    let stamped = self.stamp(ar.lines);
+                    if is_keyframes_name(&resolved) && ar.body.is_some() {
+                        if let Some(b) = &ar.body {
+                            self.eval_keyframes(&resolved, &ar.prelude, b, stamped, sink)?;
                         }
                     } else {
-                        self.eval_at_rule(&resolved, prelude, body.as_deref(), stamped, parents, sink)?;
+                        self.eval_at_rule(
+                            &resolved,
+                            &ar.prelude,
+                            ar.body.as_deref(),
+                            stamped,
+                            parents,
+                            sink,
+                        )?;
                     }
                     self.last_child_invisible = false;
                 }
-                Stmt::CssCustomAtRule { name, prelude, body } => {
-                    self.eval_css_custom_at_rule(name, prelude, body, sink)?;
+                Stmt::CssCustomAtRule(ar) => {
+                    self.eval_css_custom_at_rule(&ar.name, &ar.prelude, &ar.body, sink)?;
                     self.last_child_invisible = false;
                 }
-                Stmt::Media { query, body, lines } => {
-                    let stamped = self.stamp(*lines);
-                    self.eval_media(query, body, stamped, parents, sink)?;
+                Stmt::Media(m) => {
+                    let stamped = self.stamp(m.lines);
+                    self.eval_media(&m.query, &m.body, stamped, parents, sink)?;
                     self.last_child_invisible = false;
                 }
-                Stmt::Supports {
-                    condition,
-                    body,
-                    lines,
-                } => {
-                    let stamped = self.stamp(*lines);
-                    self.eval_supports(condition, body, stamped, parents, sink)?;
+                Stmt::Supports(s) => {
+                    let stamped = self.stamp(s.lines);
+                    self.eval_supports(&s.condition, &s.body, stamped, parents, sink)?;
                     self.last_child_invisible = false;
                 }
                 Stmt::AtRoot { query, body } => {
-                    self.eval_at_root(query.as_deref(), body, parents, sink)?;
+                    self.eval_at_root(query.as_ref(), body, parents, sink)?;
                     self.last_child_invisible = false;
                 }
-                Stmt::Keyframes {
-                    name,
-                    prelude,
-                    body,
-                    lines,
-                } => {
-                    let lines = self.stamp(*lines);
-                    self.eval_keyframes(name, prelude, body, lines, sink)?;
+                Stmt::Keyframes(k) => {
+                    let lines = self.stamp(k.lines);
+                    self.eval_keyframes(&k.name, &k.prelude, &k.body, lines, sink)?;
                     self.last_child_invisible = false;
                 }
                 Stmt::Extend {
@@ -3937,9 +3966,9 @@ impl<'a> Evaluator<'a> {
             // 0-based column, which differ from the brace line when the
             // selector list spans several lines (dart maps
             // `node.selector.span.start`).
-            start_col: (rule.selector_pos.col as u32).saturating_sub(1),
+            start_col: rule.selector_pos.col.saturating_sub(1),
             map_file: 0,
-            map_line: rule.selector_pos.line as u32,
+            map_line: rule.selector_pos.line,
         });
         // A `@media`/`@at-root` nested in this rule's body bubbles a copy of the
         // selector out; that copy maps back to THIS selector's source position
@@ -4044,13 +4073,21 @@ impl<'a> Evaluator<'a> {
         text
     }
 
-    fn eval_decl(&mut self, d: &Declaration) -> Result<Option<OutItem>, Error> {
-        let name = trim_shared(self.eval_template_shared(&d.property)?);
+    fn eval_decl(
+        &mut self,
+        property: &Template,
+        val_expr: &Expr,
+        important: bool,
+        pos: Pos,
+        end_line: u32,
+        value_pos: Pos,
+    ) -> Result<Option<OutItem>, Error> {
+        let name = trim_shared(self.eval_template_shared(property)?);
         let prop = match &self.decl_prefix {
             Some(prefix) => Rc::from(format!("{prefix}-{name}")),
             None => name,
         };
-        let value = self.eval_expr(&d.value)?;
+        let value = self.eval_expr(val_expr)?;
         if matches!(value, Value::Null) {
             return Ok(None);
         }
@@ -4058,14 +4095,14 @@ impl<'a> Evaluator<'a> {
         // CSS value, nested inside a list too. The message is built out of
         // line, where it costs `eval_decl` nothing.
         if let Some(bad) = find_not_css(&value) {
-            return Err(not_a_css_value(bad, d.pos));
+            return Err(not_a_css_value(bad, pos));
         }
         // An empty unbracketed list (`()`, or e.g. `list.join((), ())`) cannot
         // serialize as a CSS value; a bracketed `[]` is fine, as is any list
         // with at least one element.
         if let Value::List(l) = &value {
             if l.items.is_empty() && !l.bracketed {
-                return Err(Error::at("() isn't a valid CSS value.", d.pos));
+                return Err(Error::at("() isn't a valid CSS value.", pos));
             }
         }
         let vstr = self.declared_css(&value);
@@ -4077,19 +4114,19 @@ impl<'a> Evaluator<'a> {
         // dart computes `valueSpanForMap` as `_expressionNode(node.value).span`
         // (evaluate.dart:1414): a BARE `$name` value resolves to wherever that
         // variable was declared; any other expression shape keeps its own span.
-        let value_span = self.expression_node(&d.value, d.value_pos);
+        let value_span = self.expression_node(val_expr, value_pos);
         Ok(Some(OutItem::Decl {
             prop,
             value: vstr,
-            important: d.important,
+            important,
             custom: false,
             lines: self.stamp(SrcLines {
                 file: 0,
-                start: d.pos.line as u32,
-                end: d.end_line,
+                start: pos.line,
+                end: end_line,
                 col: 0,
                 // Source-map: the property name's 0-based start column.
-                start_col: (d.pos.col as u32).saturating_sub(1),
+                start_col: pos.col.saturating_sub(1),
                 map_file: 0,
                 map_line: 0,
             }),
@@ -4115,13 +4152,13 @@ impl<'a> Evaluator<'a> {
             custom: true,
             lines: self.stamp(SrcLines {
                 file: 0,
-                start: d.pos.line as u32,
+                start: d.pos.line,
                 end: d.end_line,
                 // The name's 0-based source column caps the re-indentation
                 // strip for a multi-line value (dart _writeReindentedValue).
-                col: d.pos.col.saturating_sub(1) as u32,
+                col: d.pos.col.saturating_sub(1),
                 // Source-map: the property name's 0-based start column.
-                start_col: (d.pos.col as u32).saturating_sub(1),
+                start_col: d.pos.col.saturating_sub(1),
                 map_file: 0,
                 map_line: 0,
             }),
@@ -4481,11 +4518,11 @@ impl<'a> Evaluator<'a> {
                             // @import sitting inside a rule (issue_2295).
                             fn has_top_decl(stmts: &[Stmt]) -> bool {
                                 stmts.iter().any(|s| match s {
-                                    Stmt::Decl(_) | Stmt::PropertySet(_) | Stmt::CustomDecl(_) => true,
+                                    Stmt::Decl { .. } | Stmt::PropertySet(_) | Stmt::CustomDecl(_) => true,
                                     Stmt::If(branches) => branches.iter().any(|b| has_top_decl(&b.body)),
-                                    Stmt::For { body, .. }
-                                    | Stmt::Each { body, .. }
-                                    | Stmt::While { body, .. } => has_top_decl(body),
+                                    Stmt::For(f) => has_top_decl(&f.body),
+                                    Stmt::Each(e) => has_top_decl(&e.body),
+                                    Stmt::While { body, .. } => has_top_decl(body),
                                     _ => false,
                                 })
                             }
@@ -4623,25 +4660,27 @@ impl<'a> Evaluator<'a> {
 /// property). A name whose first piece is `#{…}` interpolation is not literal,
 /// so `#{--b}` is allowed to namespace inside a property set while a written
 /// `--b` is not.
-fn literal_name_is_custom_property(property: &[TplPiece]) -> bool {
-    match property.first() {
-        Some(TplPiece::Lit(s)) => s.trim_start_matches(is_css_whitespace).starts_with("--"),
-        _ => false,
+fn literal_name_is_custom_property(property: &Template) -> bool {
+    match property.first_lit() {
+        Some(s) => s.trim_start_matches(is_css_whitespace).starts_with("--"),
+        None => false,
     }
 }
 
 fn expr_has_substitution(e: &Expr) -> bool {
+    let lit_has_sub = |s: &str| {
+        let lower = s.trim_start_matches(is_css_whitespace).to_ascii_lowercase();
+        lower.starts_with("var(") || lower.starts_with("env(")
+    };
     match e {
         Expr::Interp(_) => true,
         // `var()`/`env()` are parsed as plain function calls; inside a calc
         // space-list they are legal substitutions (`calc(var(--c) 1)`).
-        Expr::Func { name, .. } => name.eq_ignore_ascii_case("var") || name.eq_ignore_ascii_case("env"),
-        Expr::Ident(pieces) => pieces.iter().any(|p| match p {
+        Expr::Func(f) => f.name.eq_ignore_ascii_case("var") || f.name.eq_ignore_ascii_case("env"),
+        Expr::Ident(Template::Lit(s)) => lit_has_sub(s),
+        Expr::Ident(Template::Parts(pieces)) => pieces.iter().any(|p| match p {
             TplPiece::Interp(_) => true,
-            TplPiece::Lit(s) => {
-                let lower = s.trim_start_matches(is_css_whitespace).to_ascii_lowercase();
-                lower.starts_with("var(") || lower.starts_with("env(")
-            }
+            TplPiece::Lit(s) => lit_has_sub(s),
         }),
         _ => false,
     }
@@ -4683,18 +4722,21 @@ fn collect_global_var_decls(stmts: &[Stmt], out: &mut Vec<String>) {
             Stmt::VarDecl(v) if v.is_global && v.namespace.is_none() => out.push(v.name.clone()),
             Stmt::Rule(r) => collect_global_var_decls(&r.body, out),
             Stmt::If(branches) => {
-                for b in branches {
+                for b in branches.iter() {
                     collect_global_var_decls(&b.body, out);
                 }
             }
-            Stmt::For { body, .. }
-            | Stmt::Each { body, .. }
-            | Stmt::While { body, .. }
-            | Stmt::Media { body, .. }
-            | Stmt::Supports { body, .. }
-            | Stmt::AtRoot { body, .. }
-            | Stmt::Keyframes { body, .. } => collect_global_var_decls(body, out),
-            Stmt::AtRule { body: Some(b), .. } => collect_global_var_decls(b, out),
+            Stmt::For(f) => collect_global_var_decls(&f.body, out),
+            Stmt::Each(e) => collect_global_var_decls(&e.body, out),
+            Stmt::While { body, .. } | Stmt::AtRoot { body, .. } => collect_global_var_decls(body, out),
+            Stmt::Media(m) => collect_global_var_decls(&m.body, out),
+            Stmt::Supports(s) => collect_global_var_decls(&s.body, out),
+            Stmt::Keyframes(k) => collect_global_var_decls(&k.body, out),
+            Stmt::AtRule(ar) => {
+                if let Some(b) = &ar.body {
+                    collect_global_var_decls(b, out);
+                }
+            }
             _ => {}
         }
     }
@@ -4725,12 +4767,12 @@ fn reparent_nodes(nodes: Vec<OutNode>, parents: &[String]) -> Vec<OutNode> {
             } => {
                 let selectors = selectors.into_strings();
                 if selectors.iter().any(|s| part_has_parent_ref(s)) {
-                    preserved.push(OutItem::NestedRule {
+                    preserved.push(OutItem::nested_rule(
                         selectors,
-                        linebreaks,
+                        linebreaks.map_or_else(Vec::new, |b| *b),
                         items,
                         lines,
-                    });
+                    ));
                 } else {
                     rest.push(OutNode::Rule {
                         selectors: RuleSelectors::Raw(Rc::new(
@@ -4739,28 +4781,17 @@ fn reparent_nodes(nodes: Vec<OutNode>, parents: &[String]) -> Vec<OutNode> {
                                 .flat_map(|p| selectors.iter().map(move |s| format!("{p} {s}")))
                                 .collect(),
                         )),
-                        linebreaks: Vec::new(),
+                        linebreaks: None,
                         items,
                         lines,
                         extend_base,
                     });
                 }
             }
-            OutNode::AtRule {
-                name,
-                prelude,
-                body,
-                has_block,
-                kind,
-                lines,
-            } => rest.push(OutNode::AtRule {
-                name,
-                prelude,
-                body: reparent_nodes(body, parents),
-                has_block,
-                kind,
-                lines,
-            }),
+            OutNode::AtRule(mut ar) => {
+                ar.body = reparent_nodes(ar.body, parents);
+                rest.push(OutNode::AtRule(ar));
+            }
             OutNode::ModuleScope { key, nodes } => rest.push(OutNode::ModuleScope {
                 key,
                 nodes: reparent_nodes(nodes, parents),
@@ -5165,7 +5196,7 @@ fn validate_decl_scope(stmts: &[Stmt], ctx: ScopeCtx) -> Result<(), Error> {
                         "@function rules may not contain style rules.".to_string(),
                     ));
                 }
-                Stmt::Decl(_) | Stmt::CustomDecl(_) | Stmt::PropertySet(_) => {
+                Stmt::Decl { .. } | Stmt::CustomDecl(_) | Stmt::PropertySet(_) => {
                     return Err(Error::unpositioned(
                         "@function rules may not contain declarations.".to_string(),
                     ));
@@ -5242,11 +5273,13 @@ fn validate_decl_scope(stmts: &[Stmt], ctx: ScopeCtx) -> Result<(), Error> {
             // They preserve the enclosing `in_style_rule` flag.
             Stmt::If(branches) => {
                 let inner = ctx.with(enter_control(scope));
-                for b in branches {
+                for b in branches.iter() {
                     validate_decl_scope(&b.body, inner)?;
                 }
             }
-            Stmt::For { body, .. } | Stmt::Each { body, .. } | Stmt::While { body, .. } => {
+            Stmt::For(f) => validate_decl_scope(&f.body, ctx.with(enter_control(scope)))?,
+            Stmt::Each(e) => validate_decl_scope(&e.body, ctx.with(enter_control(scope)))?,
+            Stmt::While { body, .. } => {
                 validate_decl_scope(body, ctx.with(enter_control(scope)))?;
             }
             // A style rule establishes the style-rule context for `@extend`.
@@ -5275,25 +5308,34 @@ fn validate_decl_scope(stmts: &[Stmt], ctx: ScopeCtx) -> Result<(), Error> {
             }
             // Plain at-rules / `@media` / `@supports` / `@keyframes` preserve
             // both the declaration scope and the style-rule context.
-            Stmt::AtRule { body: Some(body), .. }
-            | Stmt::InterpAtRule { body: Some(body), .. }
-            | Stmt::Media { body, .. }
-            | Stmt::Supports { body, .. }
-            | Stmt::Keyframes { body, .. } => validate_decl_scope(body, ctx)?,
+            Stmt::AtRule(ar) => {
+                if let Some(body) = &ar.body {
+                    validate_decl_scope(body, ctx)?;
+                }
+            }
+            Stmt::InterpAtRule(ar) => {
+                if let Some(body) = &ar.body {
+                    validate_decl_scope(body, ctx)?;
+                }
+            }
+            Stmt::Media(m) => validate_decl_scope(&m.body, ctx)?,
+            Stmt::Supports(s) => validate_decl_scope(&s.body, ctx)?,
+            Stmt::Keyframes(k) => validate_decl_scope(&k.body, ctx)?,
             // An `@include`'s content block resolves at the include site, so its
             // `@extend` placement is only knowable at runtime — defer it. The
             // block is still mixin-body-like for declaration validation, so the
             // other checks keep running with the surrounding scope.
-            Stmt::Include {
-                content: Some(content),
-                ..
-            } => validate_decl_scope(
-                content,
-                ScopeCtx {
-                    defer_extend: true,
-                    ..ctx
-                },
-            )?,
+            Stmt::Include(inc) => {
+                if let Some(content) = &inc.content {
+                    validate_decl_scope(
+                        content,
+                        ScopeCtx {
+                            defer_extend: true,
+                            ..ctx
+                        },
+                    )?;
+                }
+            }
             // A Sass `@import` (one that inlines a partial) is forbidden inside
             // a control directive or a function/mixin body; a plain-CSS
             // `@import` is always allowed (passed through verbatim).
@@ -5330,10 +5372,10 @@ fn validate_decl_scope(stmts: &[Stmt], ctx: ScopeCtx) -> Result<(), Error> {
 /// parser emits for a `@function` header whose parameter list spills onto a
 /// continuation line. dart-sass treats `()` there as the parameter list, never
 /// a selector, so it must not count as a style rule inside a `@function` body.
-fn is_empty_parens_selector(selector: &[TplPiece]) -> bool {
-    match selector {
-        [TplPiece::Lit(s)] => s.trim_matches(is_css_whitespace) == "()",
-        _ => false,
+fn is_empty_parens_selector(selector: &Template) -> bool {
+    match selector.as_plain() {
+        Some(s) => s.trim_matches(is_css_whitespace) == "()",
+        None => false,
     }
 }
 
@@ -5347,9 +5389,9 @@ fn first_import_rule(stmts: &[Stmt]) -> Option<(Pos, usize)> {
         let found = match stmt {
             Stmt::Import { pos, length, .. } => Some((*pos, *length)),
             Stmt::If(branches) => branches.iter().find_map(|b| first_import_rule(&b.body)),
-            Stmt::For { body, .. } | Stmt::Each { body, .. } | Stmt::While { body, .. } => {
-                first_import_rule(body)
-            }
+            Stmt::For(f) => first_import_rule(&f.body),
+            Stmt::Each(e) => first_import_rule(&e.body),
+            Stmt::While { body, .. } => first_import_rule(body),
             Stmt::PropertySet(ps) => first_import_rule(&ps.body),
             _ => None,
         };
@@ -5634,14 +5676,22 @@ pub(super) fn materialize_interior_group_ends(nodes: Vec<OutNode>) -> Vec<OutNod
 }
 
 fn push_group(out: &mut Vec<OutNode>, mut group: Vec<OutNode>) {
-    if group.is_empty() {
-        return;
-    }
+    separate_group(out, &group);
+    out.append(&mut group);
+}
+
+/// An at-rule or comment already forms a whole group. Avoid allocating a
+/// one-element Vec each time a loop emits one at the top level.
+fn push_single_group(out: &mut Vec<OutNode>, node: OutNode) {
+    separate_group(out, std::slice::from_ref(&node));
+    out.push(node);
+}
+
+fn separate_group(out: &mut Vec<OutNode>, group: &[OutNode]) {
     // A pack-tight or group-end sentinel attaches to the previous group
     // verbatim — no separator logic now; the NEXT group packs tight against
     // a pack-tight sentinel and blank-separates after a group-end one.
-    if group.len() == 1 && matches!(&group[0], OutNode::AtRootPackTight | OutNode::GroupEnd) {
-        out.append(&mut group);
+    if matches!(group, [] | [OutNode::AtRootPackTight | OutNode::GroupEnd]) {
         return;
     }
     // The last EFFECTIVE node before this group: module-scope wrappers are
@@ -5679,7 +5729,7 @@ fn push_group(out: &mut Vec<OutNode>, mut group: Vec<OutNode>) {
     // tight against them. A blank line is only inserted after a style rule (or
     // top-level declaration) that already emitted CSS.
     let prev_packs_tight = match last_eff {
-        Some(OutNode::AtRule { .. } | OutNode::Comment(..)) => true,
+        Some(OutNode::AtRule(_) | OutNode::ChildlessAtRule { .. } | OutNode::Comment(..)) => true,
         // A passed-through CSS `@import` and the remaining hoist markers (which a
         // module wrapper's last child can be) pack tight; only a group-end marker
         // forces the separator.
@@ -5694,7 +5744,6 @@ fn push_group(out: &mut Vec<OutNode>, mut group: Vec<OutNode>) {
     if (top_marker || !out.is_empty()) && (prev_group_end || !prev_packs_tight) {
         out.push(OutNode::Blank);
     }
-    out.append(&mut group);
 }
 
 /// The integer indices a `@for` iterates: ascending or descending, with the
@@ -5976,18 +6025,14 @@ fn stmt_uses_content(stmt: &Stmt) -> bool {
         Stmt::Content { .. } => true,
         Stmt::Rule(r) => body_uses_content(&r.body),
         Stmt::If(branches) => branches.iter().any(|b| body_uses_content(&b.body)),
-        Stmt::For { body, .. }
-        | Stmt::Each { body, .. }
-        | Stmt::While { body, .. }
-        | Stmt::Media { body, .. }
-        | Stmt::Supports { body, .. }
-        | Stmt::AtRoot { body, .. }
-        | Stmt::Keyframes { body, .. } => body_uses_content(body),
-        Stmt::AtRule { body: Some(body), .. } => body_uses_content(body),
-        Stmt::Include {
-            content: Some(content),
-            ..
-        } => body_uses_content(content),
+        Stmt::For(f) => body_uses_content(&f.body),
+        Stmt::Each(e) => body_uses_content(&e.body),
+        Stmt::While { body, .. } | Stmt::AtRoot { body, .. } => body_uses_content(body),
+        Stmt::Media(m) => body_uses_content(&m.body),
+        Stmt::Supports(s) => body_uses_content(&s.body),
+        Stmt::Keyframes(k) => body_uses_content(&k.body),
+        Stmt::AtRule(ar) => ar.body.as_deref().is_some_and(body_uses_content),
+        Stmt::Include(inc) => inc.content.as_deref().is_some_and(body_uses_content),
         _ => false,
     }
 }
@@ -6067,30 +6112,27 @@ impl AtCtx {
     /// Wrap `body` in this layer's at-rule node.
     fn wrap(&self, body: Vec<OutNode>) -> OutNode {
         match self {
-            AtCtx::Media { prelude } => OutNode::AtRule {
-                name: "media".to_string(),
-                prelude: prelude.clone(),
+            AtCtx::Media { prelude } => OutNode::at_rule(
+                "media".to_string(),
+                prelude.clone(),
                 body,
-                has_block: true,
-                kind: AtRuleKind::Conditional,
-                lines: SrcLines::default(),
-            },
-            AtCtx::Supports { prelude } => OutNode::AtRule {
-                name: "supports".to_string(),
-                prelude: prelude.clone(),
+                AtRuleKind::Conditional,
+                SrcLines::default(),
+            ),
+            AtCtx::Supports { prelude } => OutNode::at_rule(
+                "supports".to_string(),
+                prelude.clone(),
                 body,
-                has_block: true,
-                kind: AtRuleKind::Conditional,
-                lines: SrcLines::default(),
-            },
-            AtCtx::Keyframes { name, prelude } => OutNode::AtRule {
-                name: name.clone(),
-                prelude: prelude.clone(),
+                AtRuleKind::Conditional,
+                SrcLines::default(),
+            ),
+            AtCtx::Keyframes { name, prelude } => OutNode::at_rule(
+                name.clone(),
+                prelude.clone(),
                 body,
-                has_block: true,
-                kind: AtRuleKind::Generic,
-                lines: SrcLines::default(),
-            },
+                AtRuleKind::Generic,
+                SrcLines::default(),
+            ),
         }
     }
 }
@@ -6323,37 +6365,25 @@ fn at_body_to_items(nodes: Vec<OutNode>) -> Vec<OutItem> {
                 items: ri,
                 lines,
                 ..
-            } => items.push(OutItem::NestedRule {
-                selectors: selectors.into_strings(),
-                linebreaks,
-                items: ri,
+            } => items.push(OutItem::nested_rule(
+                selectors.into_strings(),
+                linebreaks.map_or_else(Vec::new, |b| *b),
+                ri,
                 lines,
-            }),
-            OutNode::AtRule {
+            )),
+            OutNode::ChildlessAtRule { name, prelude, lines } => items.push(OutItem::ChildlessAtRule {
                 name,
                 prelude,
-                body,
-                has_block,
-                kind,
+                css_import: false,
                 lines,
-            } => {
-                if has_block {
-                    items.push(OutItem::NestedAtRule {
-                        name,
-                        prelude,
-                        items: at_body_to_items(body),
-                        kind,
-                        lines,
-                    });
-                } else {
-                    items.push(OutItem::ChildlessAtRule {
-                        name,
-                        prelude,
-                        css_import: false,
-                        lines,
-                    });
-                }
-            }
+            }),
+            OutNode::AtRule(ar) => items.push(OutItem::nested_at_rule(
+                ar.name,
+                ar.prelude,
+                at_body_to_items(ar.body),
+                ar.kind,
+                ar.lines,
+            )),
             OutNode::ModuleScope { nodes, .. } => items.extend(at_body_to_items(nodes)),
             // Raw passthroughs, blanks, and the control-only hoist markers carry
             // no rule-block item.
@@ -7558,27 +7588,24 @@ impl MediaWalk<'_> {
                     };
                     visit(scope, &candidate);
                 }
-                OutNode::AtRule {
-                    name,
-                    prelude,
-                    body,
-                    kind,
-                    lines,
-                    ..
-                } => {
-                    if is_keyframes_name(name) {
+                OutNode::AtRule(ar) => {
+                    if is_keyframes_name(&ar.name) {
                         continue;
                     }
-                    if kind.is_conditional() && name == "media" {
-                        let inner = Some(self.aliases.get(prelude).map_or(prelude.as_str(), String::as_str));
+                    if ar.kind.is_conditional() && ar.name == "media" {
+                        let inner = Some(
+                            self.aliases
+                                .get(&ar.prelude)
+                                .map_or(ar.prelude.as_str(), String::as_str),
+                        );
                         let span = self
                             .media_node_spans
-                            .get(&src_lines_key(lines))
-                            .and_then(|v| v.iter().find(|(p, _)| p == prelude))
+                            .get(&src_lines_key(&ar.lines))
+                            .and_then(|v| v.iter().find(|(p, _)| *p == ar.prelude))
                             .map(|(_, s)| *s);
-                        self.nodes(body, scope, inner, span, visit);
+                        self.nodes(&ar.body, scope, inner, span, visit);
                     } else {
-                        self.nodes(body, scope, context, media_span, visit);
+                        self.nodes(&ar.body, scope, context, media_span, visit);
                     }
                 }
                 OutNode::ModuleScope { key, nodes } => self.nodes(nodes, key, context, media_span, visit),
@@ -7629,10 +7656,12 @@ fn rewrite_nodes_scoped(
     // target inside a pseudo, even when no CSS is emitted. Derive the first
     // occurrence of each run. Identical registrations in the same order
     // would only set the same shared matched cells to true again.
-    let visible: Vec<_> = if nodes
-        .iter()
-        .any(|n| matches!(n, OutNode::Rule { .. } | OutNode::AtRule { .. }))
-    {
+    let visible: Vec<_> = if nodes.iter().any(|n| {
+        matches!(
+            n,
+            OutNode::Rule { .. } | OutNode::AtRule(_) | OutNode::ChildlessAtRule { .. }
+        )
+    }) {
         visible.cloned().collect()
     } else {
         let previous = &mut order.last_rule_free;
@@ -7741,8 +7770,17 @@ fn rewrite_with_scopes(
                 let key = key.clone();
                 rewrite_nodes_scoped(nodes, &key, all, origins, closures, private_scopes, order);
             }
-            OutNode::AtRule { name, body, .. } if !is_keyframes_name(name) => {
-                rewrite_with_scopes(body, plan, scope, all, origins, closures, private_scopes, order);
+            OutNode::AtRule(ar) if !is_keyframes_name(&ar.name) => {
+                rewrite_with_scopes(
+                    &mut ar.body,
+                    plan,
+                    scope,
+                    all,
+                    origins,
+                    closures,
+                    private_scopes,
+                    order,
+                );
             }
             _ => {}
         }
@@ -7778,14 +7816,20 @@ fn rewrite_nodes(nodes: &mut Vec<OutNode>, plan: &crate::selector::ExtendPlan, s
                 ..
             } => {
                 {
-                    match extend_selector_list(selectors, linebreaks, plan, scope, *extend_base) {
+                    match extend_selector_list(
+                        selectors,
+                        linebreaks_slice(linebreaks),
+                        plan,
+                        scope,
+                        *extend_base,
+                    ) {
                         // No change → skip the clone + write-back entirely.
                         SelectorRewrite::Unchanged => false,
                         SelectorRewrite::Changed(s, b) => {
                             // Line-break flags travel with their selectors (dart's
                             // ComplexSelector.lineBreak): an original keeps its
                             // flag, an extend product takes its extender's.
-                            *linebreaks = b;
+                            *linebreaks = opt_linebreaks(b);
                             *selectors = s;
                             false
                         }
@@ -7794,12 +7838,7 @@ fn rewrite_nodes(nodes: &mut Vec<OutNode>, plan: &crate::selector::ExtendPlan, s
                     }
                 }
             }
-            OutNode::AtRule {
-                body,
-                has_block,
-                kind,
-                ..
-            } => {
+            OutNode::AtRule(ar) => {
                 // Body rules were already rewritten by rewrite_with_scopes
                 // (which knows the per-module scopes); only the empty-group
                 // drop remains here. A conditional group rule
@@ -7807,7 +7846,7 @@ fn rewrite_nodes(nodes: &mut Vec<OutNode>, plan: &crate::selector::ExtendPlan, s
                 // removal produces no CSS, so drop it. A GENERIC at-rule
                 // survives an empty body, whatever its name spells
                 // (`@#{"media"} screen {}` is `@media screen {}` in dart).
-                *has_block && body.is_empty() && kind.is_conditional()
+                ar.body.is_empty() && ar.kind.is_conditional()
             }
             _ => false,
         };
@@ -9606,7 +9645,7 @@ fn selector_part_span(
         return fallback;
     };
 
-    let spans = &rule.selector_interp_spans;
+    let spans: &[(u32, u32, u32)] = rule.selector_interp_spans.as_deref().map_or(&[], Vec::as_slice);
     let interp = interp_bounds.as_slice();
     if spans.len() != interp.len() {
         return fallback;
@@ -9647,11 +9686,11 @@ fn selector_part_span(
         1 + (start - line_start) as i64 + shift
     };
     let col = col.max(1) as usize;
-    let line = rule.selector_pos.line + newlines;
+    let line = rule.selector_pos.line as usize + newlines;
     // The caret length is SOURCE BYTES; everything above is characters.
     let authored_chars = (part_chars as i64 + inner).max(1) as usize;
     let len = source_byte_len(src, line, col, authored_chars).unwrap_or(sel_str.len());
-    (Pos { line, col }, len)
+    (Pos::from_usize(line, col), len)
 }
 
 /// Byte length of `chars` characters of `src` starting at 1-based `line`/`col`,
@@ -10017,8 +10056,8 @@ impl ResolvedQuery {
 /// Serialize a comma list of media queries.
 /// Whether a parsed media query contains `#{}` interpolation anywhere.
 fn media_query_has_interp(q: &MediaQuery) -> bool {
-    fn tpl(t: &[TplPiece]) -> bool {
-        t.iter().any(|p| matches!(p, TplPiece::Interp(_)))
+    fn tpl(t: &Template) -> bool {
+        t.has_interp()
     }
     fn expr(e: &Expr) -> bool {
         match e {

@@ -8,10 +8,12 @@
 use std::rc::Rc;
 
 use crate::ast::{
-    BinOp, CallArg, Callable, ConfigEntry, Conjunction, CssCustomItem, CssCustomValue, CustomDecl,
-    Declaration, Expr, ForwardMember, IfBranch, IfClause, IfCond, ImportArg, ImportModifier, MediaFeature,
-    MediaInParens, MediaQuery, MediaQueryList, Param, ParamList, PropertySet, Rule, SrcLines, Stmt,
-    Stylesheet, SupportsCondition, SupportsValue, TplPiece, UnOp, VarDecl,
+    AtRuleStmt, BinOp, CallArg, Callable, ConfigEntry, Conjunction, CssCustomAtRuleStmt, CssCustomItem,
+    CssCustomValue, CustomDecl, EachStmt, Expr, ForStmt, ForwardMember, ForwardStmt, FuncCall, IfBranch,
+    IfClause, IfCond, ImportArg, ImportModifier, IncludeStmt, InterpAtRuleStmt, InterpFuncCall,
+    KeyframesStmt, MediaFeature, MediaInParens, MediaQuery, MediaQueryList, MediaStmt, NsVarExpr, Param,
+    ParamList, PropertySet, Rule, SrcLines, Stmt, Stylesheet, SupportsCondition, SupportsStmt, SupportsValue,
+    Template, TplPiece, UnOp, UseStmt, VarDecl,
 };
 use crate::error::Error;
 use crate::scanner::{Mark, Pos, Scanner};
@@ -77,70 +79,65 @@ fn trimmed_lit(piece: &Rc<str>, trim: fn(&str) -> &str) -> Option<Rc<str>> {
 
 /// Trim leading/trailing whitespace from a parsed prelude template, dropping
 /// any whitespace-only literals at the ends. Interior interpolation is kept.
-fn trim_prelude(pieces: Vec<TplPiece>) -> Vec<TplPiece> {
-    let mut pieces = pieces;
-    if let Some(TplPiece::Lit(first)) = pieces.first_mut() {
-        // A prelude written without leading padding — the usual one — has
-        // nothing to trim, and keeps the buffer it was parsed into.
-        if let Some(trimmed) = trimmed_lit(first, |s| s.trim_start_matches(is_css_whitespace)) {
-            *first = trimmed;
+fn trim_prelude(tpl: Template) -> Template {
+    match tpl {
+        Template::Lit(first) => {
+            let trimmed = first.trim_matches(is_css_whitespace);
+            if trimmed.is_empty() {
+                Template::empty()
+            } else if trimmed.len() == first.len() {
+                Template::Lit(first)
+            } else {
+                Template::Lit(Rc::from(trimmed))
+            }
         }
-        if first.is_empty() {
-            pieces.remove(0);
+        Template::Parts(ps) => {
+            if ps.is_empty() {
+                return Template::Parts(ps);
+            }
+            let mut pieces = Vec::from(ps);
+            if let Some(TplPiece::Lit(first)) = pieces.first_mut() {
+                // A prelude written without leading padding — the usual one — has
+                // nothing to trim, and keeps the buffer it was parsed into.
+                if let Some(trimmed) = trimmed_lit(first, |s| s.trim_start_matches(is_css_whitespace)) {
+                    *first = trimmed;
+                }
+                if first.is_empty() {
+                    pieces.remove(0);
+                }
+            }
+            if let Some(TplPiece::Lit(last)) = pieces.last_mut() {
+                if let Some(trimmed) = trimmed_lit(last, |s| s.trim_end_matches(is_css_whitespace)) {
+                    *last = trimmed;
+                }
+                if last.is_empty() {
+                    pieces.pop();
+                }
+            }
+            Template::from_pieces(pieces)
         }
     }
-    if let Some(TplPiece::Lit(last)) = pieces.last_mut() {
-        if let Some(trimmed) = trimmed_lit(last, |s| s.trim_end_matches(is_css_whitespace)) {
-            *last = trimmed;
-        }
-        if last.is_empty() {
-            pieces.pop();
-        }
-    }
-    pieces
 }
 
 /// Whether a parsed media identifier template is exactly the plain keyword
 /// `kw` (case-insensitively). Interpolation never matches a keyword.
-fn media_ident_is(pieces: &[TplPiece], kw: &str) -> bool {
-    match media_ident_plain(pieces) {
+fn media_ident_is(tpl: &Template, kw: &str) -> bool {
+    match tpl.as_plain() {
         Some(s) => s.eq_ignore_ascii_case(kw),
         None => false,
     }
 }
 
-/// The plain text of a media identifier template, or `None` if it contains
-/// interpolation.
-fn media_ident_plain(pieces: &[TplPiece]) -> Option<&str> {
-    match pieces {
-        [TplPiece::Lit(s)] => Some(s),
-        [] => Some(""),
-        _ => None,
-    }
-}
-
 /// The plain (non-interpolated) text of a template, or `None` if it contains
 /// any `#{…}` interpolation (dart-sass `Interpolation.asPlain`).
-fn tpl_plain(pieces: &[TplPiece]) -> Option<String> {
-    let mut s = String::new();
-    for p in pieces {
-        match p {
-            TplPiece::Lit(t) => s.push_str(t),
-            TplPiece::Interp(_) => return None,
-        }
-    }
-    Some(s)
+fn tpl_plain(tpl: &Template) -> Option<String> {
+    tpl.plain_string()
 }
 
-/// If `pieces` is exactly one `#{…}` interpolation (no surrounding literal),
+/// If `tpl` is exactly one `#{…}` interpolation (no surrounding literal),
 /// return its expression; otherwise `None`.
-fn tpl_single_interp(pieces: Vec<TplPiece>) -> Option<Expr> {
-    if pieces.len() == 1 {
-        if let Some(TplPiece::Interp(e)) = pieces.into_iter().next() {
-            return Some(e);
-        }
-    }
-    None
+fn tpl_single_interp(tpl: Template) -> Option<Expr> {
+    tpl.take_single_interp().ok()
 }
 
 /// Whether a `@supports` declaration name is a CSS custom property: an unquoted
@@ -148,9 +145,9 @@ fn tpl_single_interp(pieces: Vec<TplPiece>) -> Option<Expr> {
 /// `SupportsDeclaration.isCustomProperty`).
 fn expr_is_custom_property(name: &Expr) -> bool {
     match name {
-        Expr::Ident(pieces) => match pieces.first() {
-            Some(TplPiece::Lit(s)) => s.starts_with("--"),
-            _ => false,
+        Expr::Ident(tpl) => match tpl.first_lit() {
+            Some(s) => s.starts_with("--"),
+            None => false,
         },
         _ => false,
     }
@@ -228,6 +225,89 @@ struct Parser {
     /// which rewrites the whitespace after a leading identifier (see
     /// `Rule::squashed_lead_ws`).
     decl_context: bool,
+    /// Reusable scratch stacks backing nested list/block/template parses.
+    /// Growth always pauses the bump arena (see [`scratch_push`]), so doubling
+    /// buffers stay on the system allocator and never leak abandoned slabs into
+    /// the arena. Finishing a list calls `split_off(start).into_boxed_slice()`
+    /// inside the active arena scope, allocating one exact-length slice via a
+    /// single bulk copy. On error, truncating to the saved length restores
+    /// the outer parse's entries for backtracking (e.g. `try_parse_modern_if`).
+    /// Dropping discarded entries leaves their arena allocations in place
+    /// until the compile scope resets the arena.
+    stmt_scratch: Vec<Stmt>,
+    expr_scratch: Vec<Expr>,
+    map_scratch: Vec<(Expr, Expr)>,
+    arg_scratch: Vec<CallArg>,
+    param_scratch: Vec<Param>,
+    tpl_scratch: Vec<TplPiece>,
+    str_scratch: String,
+}
+
+/// Push onto a reusable parser scratch `Vec`, pausing the bump arena only on
+/// reallocation so the scratch buffer stays on the system allocator.
+#[inline]
+fn scratch_push<T>(buf: &mut Vec<T>, val: T) {
+    if buf.len() == buf.capacity() {
+        scratch_grow_vec(buf, val);
+    } else {
+        buf.push(val);
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn scratch_grow_vec<T>(buf: &mut Vec<T>, val: T) {
+    let _paused = crate::arena::pause();
+    buf.push(val);
+}
+
+/// Push a `char` onto `Parser::str_scratch`, pausing the bump arena only on
+/// reallocation.
+#[inline]
+fn scratch_push_char(buf: &mut String, c: char) {
+    if buf.capacity() - buf.len() < c.len_utf8() {
+        scratch_grow_char(buf, c);
+    } else {
+        buf.push(c);
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn scratch_grow_char(buf: &mut String, c: char) {
+    let _paused = crate::arena::pause();
+    buf.push(c);
+}
+
+/// Append `&str` onto `Parser::str_scratch`, pausing the bump arena only on
+/// reallocation.
+#[inline]
+fn scratch_push_str(buf: &mut String, s: &str) {
+    if buf.capacity() - buf.len() < s.len() {
+        scratch_grow_str(buf, s);
+    } else {
+        buf.push_str(s);
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn scratch_grow_str(buf: &mut String, s: &str) {
+    let _paused = crate::arena::pause();
+    buf.push_str(s);
+}
+
+/// Finalize the elements pushed into `buf` since `start` into an exact-length
+/// `Box<[T]>` in the active bump arena via one allocation and one bulk copy.
+#[inline]
+fn finish_scratch<T>(buf: &mut Vec<T>, start: usize) -> Box<[T]> {
+    if buf.len() == start {
+        Box::new([])
+    } else {
+        // `Vec::split_off` allocates with exact capacity `len - start` and bulk
+        // copies, so `into_boxed_slice` performs zero reallocation.
+        buf.split_off(start).into_boxed_slice()
+    }
 }
 
 /// Parse a complete stylesheet (SCSS).
@@ -260,8 +340,24 @@ fn parse_inner(src: &str, plain_css: bool, indented: bool) -> Result<Stylesheet,
         plain_css_interp: false,
         indented,
         decl_context: false,
+        stmt_scratch: Vec::new(),
+        expr_scratch: Vec::new(),
+        map_scratch: Vec::new(),
+        arg_scratch: Vec::new(),
+        param_scratch: Vec::new(),
+        tpl_scratch: Vec::new(),
+        str_scratch: String::new(),
     };
     let stmts = p.parse_statements(true)?;
+    // A failed speculative parse can leave entries below the next scratch
+    // mark without changing the CSS. Check for them after the outermost parse.
+    debug_assert!(p.stmt_scratch.is_empty());
+    debug_assert!(p.expr_scratch.is_empty());
+    debug_assert!(p.map_scratch.is_empty());
+    debug_assert!(p.arg_scratch.is_empty());
+    debug_assert!(p.param_scratch.is_empty());
+    debug_assert!(p.tpl_scratch.is_empty());
+    debug_assert!(p.str_scratch.is_empty());
     Ok(Stylesheet { stmts })
 }
 
@@ -280,11 +376,13 @@ fn reject_at_rules_in(stmts: &[Stmt]) -> Result<(), Error> {
                 return Err(Error::unpositioned("This at-rule is not allowed here."));
             }
             Stmt::If(branches) => {
-                for b in branches {
+                for b in branches.iter() {
                     reject_at_rules_in(&b.body)?;
                 }
             }
-            Stmt::For { body, .. } | Stmt::Each { body, .. } | Stmt::While { body, .. } => {
+            Stmt::For(f) => reject_at_rules_in(&f.body)?,
+            Stmt::Each(e) => reject_at_rules_in(&e.body)?,
+            Stmt::While { body, .. } => {
                 reject_at_rules_in(body)?;
             }
             _ => {}
@@ -328,7 +426,7 @@ fn is_sass_only_function(name: &str) -> bool {
 fn stmt_allowed_before_use(stmt: &Stmt) -> bool {
     match stmt {
         Stmt::VarDecl(_) | Stmt::Comment(..) | Stmt::Use { .. } | Stmt::Forward { .. } => true,
-        Stmt::AtRule { name, .. } => name.eq_ignore_ascii_case("charset"),
+        Stmt::AtRule(ar) => ar.name.eq_ignore_ascii_case("charset"),
         _ => false,
     }
 }
@@ -530,15 +628,9 @@ fn validate_if_cond(cond: &IfCond) -> Result<(bool, bool), Error> {
 /// URLs are emitted verbatim rather than inlined as Sass partials. Only the
 /// leading/trailing literal text is inspected (interpolated URLs are dynamic
 /// Sass paths and handled elsewhere).
-fn import_url_is_css(pieces: &[TplPiece]) -> bool {
-    let mut head = "";
-    if let Some(TplPiece::Lit(s)) = pieces.first() {
-        head = s;
-    }
-    let mut tail = "";
-    if let Some(TplPiece::Lit(s)) = pieces.last() {
-        tail = s;
-    }
+fn import_url_is_css(tpl: &Template) -> bool {
+    let head = tpl.first_lit().unwrap_or("");
+    let tail = tpl.last_lit().unwrap_or("");
     tail.ends_with(".css")
         || head.starts_with("http://")
         || head.starts_with("https://")
@@ -571,6 +663,20 @@ fn take_lit(lit: &mut String) -> TplPiece {
     let piece = TplPiece::Lit(Rc::from(lit.as_str()));
     lit.clear();
     piece
+}
+
+/// Build a [`Template`] from an accumulated piece vector + trailing literal
+/// buffer. When no interpolation was seen (`pieces` stayed empty), no `Vec`
+/// allocation ever happens and `lit` turns directly into `Template::Lit`.
+#[inline]
+fn finish_template(mut pieces: Vec<TplPiece>, lit: String) -> Template {
+    if pieces.is_empty() {
+        return Template::lit(lit);
+    }
+    if !lit.is_empty() {
+        pieces.push(TplPiece::Lit(Rc::from(lit)));
+    }
+    Template::from_pieces(pieces)
 }
 
 /// Whether `expr` is eligible to keep the deprecated `/` slash spelling.
@@ -636,10 +742,10 @@ fn is_reserved_function_name(name: &str) -> bool {
 /// Whether a property-name template begins, *literally*, with `--` (a custom
 /// property). A name whose first piece is `#{…}` interpolation is not literal,
 /// so `#{--b}` namespaces normally while a written `--b` is a custom property.
-fn property_is_literal_custom(property: &[TplPiece]) -> bool {
-    match property.first() {
-        Some(TplPiece::Lit(s)) => s.trim_start_matches(is_css_whitespace).starts_with("--"),
-        _ => false,
+fn property_is_literal_custom(property: &Template) -> bool {
+    match property.first_lit() {
+        Some(s) => s.trim_start_matches(is_css_whitespace).starts_with("--"),
+        None => false,
     }
 }
 
@@ -712,12 +818,12 @@ impl Parser {
     }
 
     /// Parse a `{ … }` statement block.
-    fn parse_braced_body(&mut self) -> Result<Vec<Stmt>, Error> {
+    fn parse_braced_body(&mut self) -> Result<Box<[Stmt]>, Error> {
         Ok(self.parse_braced_body_lines()?.0)
     }
 
     /// `parse_braced_body_lines` for a block where a declaration may stand.
-    fn parse_decl_body_lines(&mut self) -> Result<(Vec<Stmt>, SrcLines), Error> {
+    fn parse_decl_body_lines(&mut self) -> Result<(Box<[Stmt]>, SrcLines), Error> {
         let saved = std::mem::replace(&mut self.decl_context, true);
         let body = self.parse_braced_body_lines();
         self.decl_context = saved;
@@ -726,9 +832,9 @@ impl Parser {
 
     /// Parse a `{ … }` statement block, also reporting the `{`/`}` source
     /// lines (for the serializer's trailing-comment rule; `file` stays 0).
-    fn parse_braced_body_lines(&mut self) -> Result<(Vec<Stmt>, SrcLines), Error> {
+    fn parse_braced_body_lines(&mut self) -> Result<(Box<[Stmt]>, SrcLines), Error> {
         self.skip_ws_inline();
-        let brace_line = self.sc.position().line as u32;
+        let brace_line = self.sc.position().line;
         if !self.sc.eat('{') {
             return Err(Error::at("expected \"{\".", self.sc.position()));
         }
@@ -742,7 +848,7 @@ impl Parser {
         let lines = SrcLines {
             file: 0,
             start: brace_line,
-            end: self.sc.position().line as u32,
+            end: self.sc.position().line,
             col: 0,
             start_col: 0,
             map_file: 0,
@@ -753,8 +859,81 @@ impl Parser {
 
     /// Parse an interpolated template (selector or property name) up to,
     /// but not including, one of `stops` at bracket depth 0.
-    fn parse_template(&mut self, stops: &[char]) -> Result<Vec<TplPiece>, Error> {
+    fn parse_template(&mut self, stops: &[char]) -> Result<Template, Error> {
         self.parse_template_mode(stops, CommentMode::Keep)
+    }
+
+    /// Skip a `/* ... */` loud comment at the cursor without allocating.
+    fn skip_loud_comment(&mut self) {
+        self.sc.bump();
+        self.sc.bump();
+        loop {
+            match self.sc.peek() {
+                None => break,
+                Some('*') if self.sc.peek_at(1) == Some('/') => {
+                    self.sc.bump();
+                    self.sc.bump();
+                    break;
+                }
+                Some(_) => {
+                    self.sc.bump();
+                }
+            }
+        }
+    }
+
+    /// Consume the `/* ... */` loud comment at the cursor directly into
+    /// `self.str_scratch` (including the surrounding `/*` and `*/`).
+    fn consume_loud_comment_into_scratch(&mut self) {
+        scratch_push_str(&mut self.str_scratch, "/*");
+        self.sc.bump();
+        self.sc.bump();
+        loop {
+            match self.sc.peek() {
+                None => break,
+                Some('*') if self.sc.peek_at(1) == Some('/') => {
+                    self.sc.bump();
+                    self.sc.bump();
+                    scratch_push_str(&mut self.str_scratch, "*/");
+                    break;
+                }
+                Some(c) => {
+                    scratch_push_char(&mut self.str_scratch, c);
+                    self.sc.bump();
+                }
+            }
+        }
+    }
+
+    /// Flush any literal bytes accumulated in `self.str_scratch[str_start..]`
+    /// onto `self.tpl_scratch` and truncate `str_scratch` back to `str_start`.
+    #[inline]
+    fn flush_str_to_tpl(&mut self, str_start: usize) {
+        if self.str_scratch.len() > str_start {
+            let piece = TplPiece::Lit(Rc::from(&self.str_scratch[str_start..]));
+            self.str_scratch.truncate(str_start);
+            scratch_push(&mut self.tpl_scratch, piece);
+        }
+    }
+
+    /// Finalize a template built in `tpl_scratch[tpl_start..]` and
+    /// `str_scratch[str_start..]`, restoring both scratch buffers to their
+    /// marks. Plain literals allocate one exact `Rc<str>` and touch no slice.
+    #[inline]
+    fn finish_tpl_scratch(&mut self, tpl_start: usize, str_start: usize) -> Template {
+        if self.tpl_scratch.len() == tpl_start {
+            let s = &self.str_scratch[str_start..];
+            let tpl = if s.is_empty() {
+                Template::empty()
+            } else {
+                Template::Lit(Rc::from(s))
+            };
+            self.str_scratch.truncate(str_start);
+            tpl
+        } else {
+            self.flush_str_to_tpl(str_start);
+            Template::Parts(finish_scratch(&mut self.tpl_scratch, tpl_start))
+        }
     }
 
     /// Consume the `/* ... */` loud comment at the cursor (the leading `/*`
@@ -823,9 +1002,27 @@ impl Parser {
         e
     }
 
-    fn parse_template_mode(&mut self, stops: &[char], comments: CommentMode) -> Result<Vec<TplPiece>, Error> {
-        let mut pieces = Vec::new();
-        let mut lit = String::new();
+    fn parse_template_mode(&mut self, stops: &[char], comments: CommentMode) -> Result<Template, Error> {
+        let tpl_start = self.tpl_scratch.len();
+        let str_start = self.str_scratch.len();
+        let res = self.parse_template_mode_into(stops, comments, tpl_start, str_start);
+        match res {
+            Ok(()) => Ok(self.finish_tpl_scratch(tpl_start, str_start)),
+            Err(e) => {
+                self.str_scratch.truncate(str_start);
+                self.tpl_scratch.truncate(tpl_start);
+                Err(e)
+            }
+        }
+    }
+
+    fn parse_template_mode_into(
+        &mut self,
+        stops: &[char],
+        comments: CommentMode,
+        tpl_start: usize,
+        str_start: usize,
+    ) -> Result<(), Error> {
         let mut paren = 0i32;
         let mut bracket = 0i32;
         // Whether a glued loud comment already joined a DeclName template
@@ -843,10 +1040,10 @@ impl Parser {
                     self.sc.bump();
                     return Err(Error::at("Expected escape sequence.", self.sc.position()));
                 }
-                lit.push(c);
+                scratch_push_char(&mut self.str_scratch, c);
                 self.sc.bump();
                 if let Some(n) = self.sc.bump() {
-                    lit.push(n);
+                    scratch_push_char(&mut self.str_scratch, n);
                 }
                 continue;
             }
@@ -870,17 +1067,16 @@ impl Parser {
                             // otherwise it collapses to whitespace.
                             let glue_to_name = comments == CommentMode::DeclName
                                 && !glued
-                                && lit
+                                && self.str_scratch[str_start..]
                                     .chars()
                                     .last()
-                                    .map_or(!pieces.is_empty(), |p| !is_css_whitespace(p));
+                                    .map_or(self.tpl_scratch.len() > tpl_start, |p| !is_css_whitespace(p));
                             if comments == CommentMode::UnknownPrelude || glue_to_name {
-                                let text = self.consume_loud_comment();
-                                lit.push_str(&text);
+                                self.consume_loud_comment_into_scratch();
                                 glued = true;
                             } else {
-                                let _ = self.consume_loud_comment();
-                                lit.push(' ');
+                                self.skip_loud_comment();
+                                scratch_push_char(&mut self.str_scratch, ' ');
                             }
                             continue;
                         }
@@ -891,7 +1087,7 @@ impl Parser {
                             // edges are trimmed); otherwise a single space.
                             self.consume_silent_comment();
                             if comments != CommentMode::UnknownPrelude {
-                                lit.push(' ');
+                                scratch_push_char(&mut self.str_scratch, ' ');
                             }
                             continue;
                         }
@@ -905,24 +1101,26 @@ impl Parser {
             // `c\n   d`). Comments terminate a run, so `foo //\n  bar`
             // keeps foo's trailing space AND the newline indent.
             if comments == CommentMode::UnknownPrelude && is_css_whitespace(c) {
-                let mut run = String::new();
+                let mut seen_nl = false;
                 while matches!(self.sc.peek(), Some(w) if is_css_whitespace(w)) {
                     if let Some(w) = self.sc.bump() {
-                        run.push(w);
+                        if w == '\n' {
+                            seen_nl = true;
+                        }
+                        if seen_nl {
+                            scratch_push_char(&mut self.str_scratch, w);
+                        }
                     }
                 }
-                match run.find('\n') {
-                    Some(nl) => lit.push_str(&run[nl..]),
-                    None => lit.push(' '),
+                if !seen_nl {
+                    scratch_push_char(&mut self.str_scratch, ' ');
                 }
                 continue;
             }
             match c {
                 '#' if self.sc.peek_at(1) == Some('{') => {
                     let interp_mark = self.sc.mark();
-                    if !lit.is_empty() {
-                        pieces.push(take_lit(&mut lit));
-                    }
+                    self.flush_str_to_tpl(str_start);
                     self.sc.bump();
                     self.sc.bump();
                     // Record the expression span for a rule selector's
@@ -935,23 +1133,19 @@ impl Parser {
                     self.collect_interp_spans = collect;
                     if collect {
                         let end = self.sc.position();
-                        self.interp_spans.push((
-                            span_start.line as u32,
-                            span_start.col as u32,
-                            end.col as u32,
-                        ));
+                        self.interp_spans.push((span_start.line, span_start.col, end.col));
                     }
                     if !self.sc.eat('}') {
                         return Err(Error::at("expected \"}\"", self.sc.position()));
                     }
                     self.reject_plain_css_interp(interp_mark)?;
-                    pieces.push(TplPiece::Interp(e));
+                    scratch_push(&mut self.tpl_scratch, TplPiece::Interp(Box::new(e)));
                 }
                 '"' | '\'' => {
                     // The quote characters are literal prelude text, but `#{…}`
                     // inside the string is still interpolation (dart-sass resolves
                     // `"foo#{x}baz"` in an at-rule prelude to `"foo<x>baz"`).
-                    lit.push(c);
+                    scratch_push_char(&mut self.str_scratch, c);
                     self.sc.bump();
                     while let Some(ch) = self.sc.peek() {
                         if ch == '\\' {
@@ -969,18 +1163,16 @@ impl Parser {
                                 }
                                 continue;
                             }
-                            lit.push(ch);
+                            scratch_push_char(&mut self.str_scratch, ch);
                             self.sc.bump();
                             if let Some(n) = self.sc.bump() {
-                                lit.push(n);
+                                scratch_push_char(&mut self.str_scratch, n);
                             }
                             continue;
                         }
                         if ch == '#' && self.sc.peek_at(1) == Some('{') {
                             let interp_mark = self.sc.mark();
-                            if !lit.is_empty() {
-                                pieces.push(take_lit(&mut lit));
-                            }
+                            self.flush_str_to_tpl(str_start);
                             self.sc.bump();
                             self.sc.bump();
                             let e = self.parse_value()?;
@@ -989,7 +1181,7 @@ impl Parser {
                                 return Err(Error::at("expected \"}\"", self.sc.position()));
                             }
                             self.reject_plain_css_interp(interp_mark)?;
-                            pieces.push(TplPiece::Interp(e));
+                            scratch_push(&mut self.tpl_scratch, TplPiece::Interp(Box::new(e)));
                             continue;
                         }
                         // An unescaped line break ends no string: dart's
@@ -998,7 +1190,7 @@ impl Parser {
                         if matches!(ch, '\n' | '\r' | '\u{c}') {
                             return Err(Error::at(format!("Expected {c}."), self.sc.position()));
                         }
-                        lit.push(ch);
+                        scratch_push_char(&mut self.str_scratch, ch);
                         self.sc.bump();
                         if ch == c {
                             break;
@@ -1007,34 +1199,31 @@ impl Parser {
                 }
                 '(' => {
                     paren += 1;
-                    lit.push(c);
+                    scratch_push_char(&mut self.str_scratch, c);
                     self.sc.bump();
                 }
                 ')' => {
                     paren -= 1;
-                    lit.push(c);
+                    scratch_push_char(&mut self.str_scratch, c);
                     self.sc.bump();
                 }
                 '[' => {
                     bracket += 1;
-                    lit.push(c);
+                    scratch_push_char(&mut self.str_scratch, c);
                     self.sc.bump();
                 }
                 ']' => {
                     bracket -= 1;
-                    lit.push(c);
+                    scratch_push_char(&mut self.str_scratch, c);
                     self.sc.bump();
                 }
                 _ => {
-                    lit.push(c);
+                    scratch_push_char(&mut self.str_scratch, c);
                     self.sc.bump();
                 }
             }
         }
-        if !lit.is_empty() {
-            pieces.push(take_lit(&mut lit));
-        }
-        Ok(pieces)
+        Ok(())
     }
 
     /// Consume a CSS escape sequence and return the code point it stands for.
@@ -1087,37 +1276,65 @@ impl Parser {
         }
     }
 
+    /// Scan an identifier (decoding `\` escapes, optionally normalizing `_` to
+    /// `-`) into `self.str_scratch` starting at `str_start`. Truncates on `Err`.
+    fn scan_ident_to_scratch(&mut self, str_start: usize, normalize_underscores: bool) -> Result<(), Error> {
+        loop {
+            match self.sc.peek() {
+                Some(c) if is_ident_char(c) => {
+                    self.sc.bump();
+                    let out = if normalize_underscores && c == '_' { '-' } else { c };
+                    scratch_push_char(&mut self.str_scratch, out);
+                }
+                // dart decodes identifier escapes at the lexer level —
+                // `@w\61rn` IS `@warn` and `f\6Fo-bar` defines `foo-bar` —
+                // so the stored name is the decoded spelling.
+                Some('\\') => match self.read_escape_char() {
+                    Ok(c) => {
+                        let out = if normalize_underscores && c == '_' { '-' } else { c };
+                        scratch_push_char(&mut self.str_scratch, out);
+                    }
+                    Err(e) => {
+                        self.str_scratch.truncate(str_start);
+                        return Err(e);
+                    }
+                },
+                _ => break,
+            }
+        }
+        if self.str_scratch.len() == str_start {
+            return Err(Error::at("expected an identifier", self.sc.position()));
+        }
+        Ok(())
+    }
+
     /// Read a variable name (after `$`), normalizing `_` to `-` like dart's
     /// `variableName()` — `$a_b` and `$a-b` are the SAME variable. Function /
     /// mixin and CSS identifiers keep their spelling (normalization for those
     /// happens at definition/lookup, so plain-CSS output preserves `_`).
     fn read_variable_name(&mut self) -> Result<String, Error> {
-        let name = self.read_ident_name()?;
-        if name.contains('_') {
-            Ok(name.replace('_', "-"))
-        } else {
-            Ok(name)
-        }
+        let start = self.str_scratch.len();
+        self.scan_ident_to_scratch(start, true)?;
+        let s = self.str_scratch[start..].to_owned();
+        self.str_scratch.truncate(start);
+        Ok(s)
+    }
+
+    /// Like [`Self::read_variable_name`], returning an exact-length `Box<str>`
+    /// directly without an intermediate `String` or shrinking realloc.
+    fn read_variable_name_boxed(&mut self) -> Result<Box<str>, Error> {
+        let start = self.str_scratch.len();
+        self.scan_ident_to_scratch(start, true)?;
+        let s: Box<str> = self.str_scratch[start..].into();
+        self.str_scratch.truncate(start);
+        Ok(s)
     }
 
     fn read_ident_name(&mut self) -> Result<String, Error> {
-        let mut s = String::new();
-        loop {
-            match self.sc.peek() {
-                Some(c) if is_ident_char(c) => {
-                    self.sc.bump();
-                    s.push(c);
-                }
-                // dart decodes identifier escapes at the lexer level —
-                // `@w\61rn` IS `@warn` and `f\6Fo-bar` defines `foo-bar` —
-                // so the stored name is the decoded spelling.
-                Some('\\') => s.push(self.read_escape_char()?),
-                _ => break,
-            }
-        }
-        if s.is_empty() {
-            return Err(Error::at("expected an identifier", self.sc.position()));
-        }
+        let start = self.str_scratch.len();
+        self.scan_ident_to_scratch(start, false)?;
+        let s = self.str_scratch[start..].to_owned();
+        self.str_scratch.truncate(start);
         Ok(s)
     }
 

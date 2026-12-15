@@ -166,7 +166,7 @@ impl Transpiler {
     /// `self.out`.
     fn parse_block(&mut self, block_indent: usize, _parent_indent: usize) -> Result<(), Error> {
         let line = self.lines.get(self.idx).map_or(1, |l| l.line);
-        crate::stack::check_at(Pos { line, col: 1 }, 0)?;
+        crate::stack::check_at(Pos::from_usize(line, 1), 0)?;
         loop {
             // Skip blank lines.
             let Some(i) = self.next_nonblank(self.idx) else {
@@ -183,10 +183,7 @@ impl Transpiler {
                 // A deeper indent with no statement to attach to is an error.
                 return Err(Error::at(
                     "This line was indented unexpectedly.".to_string(),
-                    Pos {
-                        line: self.lines[i].line,
-                        col: indent + 1,
-                    },
+                    Pos::from_usize(self.lines[i].line, indent + 1),
                 ));
             }
             self.parse_statement(block_indent)?;
@@ -290,10 +287,7 @@ impl Transpiler {
             if !after.is_empty() && !after.starts_with("//") && !after.starts_with("/*") {
                 return Err(Error::at(
                     "expected expression.".to_string(),
-                    Pos {
-                        line: line_no,
-                        col: indent + end + 3,
-                    },
+                    Pos::from_usize(line_no, indent + end + 3),
                 ));
             }
             self.out.push_str(&self.lines[start].indent_str);
@@ -305,10 +299,7 @@ impl Transpiler {
                 if self.lines[i].indent > indent {
                     return Err(Error::at(
                         "This line was indented unexpectedly.".to_string(),
-                        Pos {
-                            line: self.lines[i].line,
-                            col: self.lines[i].indent + 1,
-                        },
+                        Pos::from_usize(self.lines[i].line, self.lines[i].indent + 1),
                     ));
                 }
             }
@@ -633,7 +624,7 @@ impl Transpiler {
                 };
                 return Err(Error::at(
                     "multiple statements on one line are not supported in the indented syntax.".to_string(),
-                    Pos { line, col },
+                    Pos::from_usize(line, col),
                 ));
             }
             // Drop the harmless trailing `;` (the transform re-adds the right
@@ -649,10 +640,7 @@ impl Transpiler {
                 if self.lines[i].indent > indent {
                     return Err(Error::at(
                         format!("Nothing may be indented beneath a @{name} rule."),
-                        Pos {
-                            line: self.lines[i].line,
-                            col: self.lines[i].indent + 1,
-                        },
+                        Pos::from_usize(self.lines[i].line, self.lines[i].indent + 1),
                     ));
                 }
             }
@@ -693,10 +681,7 @@ impl Transpiler {
                             if !t.starts_with("//") && !t.starts_with("/*") && find_decl_colon(t).is_none() {
                                 return Err(Error::at(
                                     "expected \":\".".to_string(),
-                                    Pos {
-                                        line: l.line,
-                                        col: l.content.trim_end().chars().count() + 1,
-                                    },
+                                    Pos::from_usize(l.line, l.content.trim_end().chars().count() + 1),
                                 ));
                             }
                         }
@@ -715,10 +700,7 @@ impl Transpiler {
                         if self.lines[i].indent > indent {
                             return Err(Error::at(
                                 "Nothing may be indented beneath a @function result.".to_string(),
-                                Pos {
-                                    line: self.lines[i].line,
-                                    col: self.lines[i].indent + 1,
-                                },
+                                Pos::from_usize(self.lines[i].line, self.lines[i].indent + 1),
                             ));
                         }
                     }
@@ -810,10 +792,7 @@ impl Transpiler {
             if self.lines[i].indent > indent {
                 return Err(Error::at(
                     "Nothing may be indented beneath a custom property.".to_string(),
-                    Pos {
-                        line: self.lines[i].line,
-                        col: self.lines[i].indent + 1,
-                    },
+                    Pos::from_usize(self.lines[i].line, self.lines[i].indent + 1),
                 ));
             }
         }

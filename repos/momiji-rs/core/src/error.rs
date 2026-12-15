@@ -37,8 +37,8 @@ impl Error {
     pub(crate) fn at(message: impl Into<String>, pos: Pos) -> Self {
         Error {
             message: message.into(),
-            line: pos.line,
-            col: pos.col,
+            line: pos.line as usize,
+            col: pos.col as usize,
             length: 0,
             rendered: None,
         }
@@ -67,7 +67,7 @@ impl Error {
     /// the caret of a failure it reported itself, without touching one that
     /// came from somewhere else (a nested file, a member's own span).
     pub(crate) fn with_length_at(mut self, pos: Pos, length: usize) -> Self {
-        if self.length == 0 && self.line == pos.line && self.col == pos.col {
+        if self.length == 0 && self.line == pos.line as usize && self.col == pos.col as usize {
             self.length = length;
         }
         self

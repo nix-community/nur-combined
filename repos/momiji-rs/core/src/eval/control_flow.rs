@@ -257,7 +257,7 @@ impl<'a> Evaluator<'a> {
             }
             match &a.name {
                 Some(n) => {
-                    push_named(&mut keyword, &mut keyword_spans, n.clone(), v, sp)?;
+                    push_named(&mut keyword, &mut keyword_spans, n.as_ref().to_owned(), v, sp)?;
                     seen_named = true;
                 }
                 None => {
@@ -323,7 +323,7 @@ impl<'a> Evaluator<'a> {
             None
         } else {
             crate::builtins::argument_passed_twice(
-                params.params.iter().map(|p| p.name.as_str()),
+                params.params.iter().map(|p| &*p.name),
                 positional_count,
                 |name| keyword.contains_key(name),
             )
@@ -338,7 +338,7 @@ impl<'a> Evaluator<'a> {
             return Err(self.error_at_call(msg));
         }
         let mut pos_iter = positional.drain(..).enumerate();
-        for param in &params.params {
+        for param in params.params.iter() {
             let (val, span) = if let Some((i, v)) = pos_iter.next() {
                 (v, spans.positional(i))
             } else if let Some(v) = keyword.remove(normalize_arg_name(&param.name).as_ref()) {
@@ -359,10 +359,10 @@ impl<'a> Evaluator<'a> {
                 );
             };
             if let Some(sc) = self.scopes.last() {
-                sc.borrow_mut().insert(param.name.clone(), val);
+                sc.borrow_mut().insert(param.name.as_ref().to_owned(), val);
             }
             if let Some(frame) = self.var_spans.last() {
-                frame.borrow_mut().insert(param.name.clone(), span);
+                frame.borrow_mut().insert(param.name.as_ref().to_owned(), span);
             }
         }
         if let Some(rest) = &params.rest {
@@ -513,7 +513,7 @@ impl<'a> Evaluator<'a> {
                     self.define_function(&c.name, captured);
                 }
                 Stmt::If(branches) => {
-                    for branch in branches {
+                    for branch in branches.iter() {
                         let take = match &branch.cond {
                             None => true,
                             Some(c) => self.eval_expr(c)?.is_truthy(),
@@ -529,24 +529,17 @@ impl<'a> Evaluator<'a> {
                         }
                     }
                 }
-                Stmt::For {
-                    var,
-                    from,
-                    to,
-                    inclusive,
-                    body,
-                    from_pos,
-                } => {
-                    let (start_i, end_i, unit) = self.for_bounds(from, to)?;
+                Stmt::For(f) => {
+                    let (start_i, end_i, unit) = self.for_bounds(&f.from, &f.to)?;
                     self.push_scope(true);
                     // dart resolves the loop variable's node INSIDE the loop
                     // scope (evaluate.dart:1666) — but `@for` pushes a fresh
                     // frame, so the lookup still sees the outer bindings.
-                    let span = self.expression_node(from, *from_pos);
+                    let span = self.expression_node(&f.from, f.from_pos);
                     let mut result = Ok(None);
-                    for i in for_indices(start_i, end_i, *inclusive) {
-                        self.set_local(var, Value::Number(Number::with_unit(i as f64, &unit)), span);
-                        result = self.run_fn_body(body);
+                    for i in for_indices(start_i, end_i, f.inclusive) {
+                        self.set_local(&f.var, Value::Number(Number::with_unit(i as f64, &unit)), span);
+                        result = self.run_fn_body(&f.body);
                         if matches!(result, Ok(None)) {
                             continue;
                         }
@@ -557,21 +550,16 @@ impl<'a> Evaluator<'a> {
                         return Ok(Some(v));
                     }
                 }
-                Stmt::Each {
-                    vars,
-                    list,
-                    body,
-                    list_pos,
-                } => {
-                    let items = self.eval_expr(list)?;
+                Stmt::Each(e) => {
+                    let items = self.eval_expr(&e.list)?;
                     // Resolved BEFORE the loop scope is pushed, like dart
                     // (evaluate.dart:1441 precedes `_environment.scope`).
-                    let span = self.expression_node(list, *list_pos);
+                    let span = self.expression_node(&e.list, e.list_pos);
                     self.push_scope(true);
                     let mut result = Ok(None);
                     for i in 0..each_len(&items) {
-                        self.bind_each(vars, &items, i, span);
-                        result = self.run_fn_body(body);
+                        self.bind_each(&e.vars, &items, i, span);
+                        result = self.run_fn_body(&e.body);
                         if matches!(result, Ok(None)) {
                             continue;
                         }
@@ -632,7 +620,7 @@ impl<'a> Evaluator<'a> {
         &mut self,
         name: &str,
         args: &[CallArg],
-        content: Option<Rc<Vec<Stmt>>>,
+        content: Option<Rc<[Stmt]>>,
         content_params: Option<Rc<ParamList>>,
         module: Option<&str>,
         pos: Pos,
@@ -741,7 +729,7 @@ impl<'a> Evaluator<'a> {
         &mut self,
         mixin: &Rc<UserCallable>,
         args: &[CallArg],
-        content: Option<Rc<Vec<Stmt>>>,
+        content: Option<Rc<[Stmt]>>,
         content_params: Option<Rc<ParamList>>,
         pos: Pos,
         length: usize,
@@ -799,7 +787,7 @@ impl<'a> Evaluator<'a> {
     fn exec_apply(
         &mut self,
         args: &[CallArg],
-        content: Option<Rc<Vec<Stmt>>>,
+        content: Option<Rc<[Stmt]>>,
         content_params: Option<Rc<ParamList>>,
         pos: Pos,
         // The CALL's byte length, content block excluded — what an error about
@@ -837,7 +825,7 @@ impl<'a> Evaluator<'a> {
         &mut self,
         pos_args: Vec<Value>,
         mut named: Vec<(String, Value)>,
-        content: Option<Rc<Vec<Stmt>>>,
+        content: Option<Rc<[Stmt]>>,
         content_params: Option<Rc<ParamList>>,
         // The `@include` this invocation came from — what an error inside the
         // mixin carets, exactly as a direct `@include meta.load-css(…)` does.
@@ -886,7 +874,7 @@ impl<'a> Evaluator<'a> {
         mixin: &SassMixin,
         pos_args: Vec<Value>,
         named: Vec<(String, Value)>,
-        content: Option<Rc<Vec<Stmt>>>,
+        content: Option<Rc<[Stmt]>>,
         content_params: Option<Rc<ParamList>>,
         pos: Pos,
         length: usize,

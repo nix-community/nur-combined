@@ -800,6 +800,14 @@ pub(crate) struct Complex {
     pub trailing: Vec<Combinator>,
 }
 
+const _: () = {
+    use std::mem::size_of;
+    assert!(size_of::<Simple>() <= 32);
+    assert!(size_of::<Compound>() <= 24);
+    assert!(size_of::<ComplexComponent>() <= 48);
+    assert!(size_of::<Complex>() <= 48);
+};
+
 impl Complex {
     pub(crate) fn render(&self) -> String {
         let mut out = String::new();

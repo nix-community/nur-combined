@@ -39,12 +39,7 @@ impl<'a> Evaluator<'a> {
                         let inner = self.css_body(&r.body)?;
                         if !inner.is_empty() {
                             let lines = self.map_only_lines(r.selector_pos);
-                            preserved.push(OutItem::NestedRule {
-                                selectors: own,
-                                linebreaks: own_lbs,
-                                items: inner,
-                                lines,
-                            });
+                            preserved.push(OutItem::nested_rule(own, own_lbs, inner, lines));
                         }
                     }
                 }
@@ -90,17 +85,17 @@ impl<'a> Evaluator<'a> {
                     if !items.is_empty() {
                         sink.push_at_rule(OutNode::Rule {
                             selectors: RuleSelectors::Raw(Rc::new(selectors)),
-                            linebreaks,
+                            linebreaks: opt_linebreaks(linebreaks),
                             items,
                             lines: self.stamp(SrcLines {
                                 file: 0,
                                 start: r.brace_line,
                                 end: r.end_line,
                                 col: 0,
-                                start_col: (r.selector_pos.col as u32).saturating_sub(1),
+                                start_col: r.selector_pos.col.saturating_sub(1),
                                 map_file: 0,
                                 // Source-map: the selector's own line.
-                                map_line: r.selector_pos.line as u32,
+                                map_line: r.selector_pos.line,
                             }),
                             extend_base: usize::MAX,
                         });
@@ -133,105 +128,84 @@ impl<'a> Evaluator<'a> {
                         ));
                     }
                 }
-                Stmt::Media { query, body, lines } => {
-                    let queries = self.resolve_media_queries(query)?;
+                Stmt::Media(m) => {
+                    let queries = self.resolve_media_queries(&m.query)?;
                     let prelude = serialize_media_queries(&queries, self.compressed());
-                    let out_body = self.css_at_body(body, false)?;
+                    let out_body = self.css_at_body(&m.body, false)?;
                     if !out_body.is_empty() {
-                        let lines = self.stamp(*lines);
-                        sink.push_at_rule(OutNode::AtRule {
-                            name: "media".to_string(),
+                        let lines = self.stamp(m.lines);
+                        sink.push_at_rule(OutNode::at_rule(
+                            "media".to_string(),
                             prelude,
-                            body: out_body,
-                            has_block: true,
-                            kind: AtRuleKind::Conditional,
+                            out_body,
+                            AtRuleKind::Conditional,
                             lines,
-                        });
+                        ));
                     }
                 }
-                Stmt::Supports {
-                    condition,
-                    body,
-                    lines,
-                } => {
-                    let prelude = self.serialize_supports_condition(condition)?;
-                    let out_body = self.css_at_body(body, false)?;
+                Stmt::Supports(s) => {
+                    let prelude = self.serialize_supports_condition(&s.condition)?;
+                    let out_body = self.css_at_body(&s.body, false)?;
                     if !out_body.is_empty() {
-                        sink.push_at_rule(OutNode::AtRule {
-                            name: "supports".to_string(),
+                        sink.push_at_rule(OutNode::at_rule(
+                            "supports".to_string(),
                             prelude,
-                            body: out_body,
-                            has_block: true,
-                            kind: AtRuleKind::Conditional,
-                            lines: self.stamp(*lines),
-                        });
+                            out_body,
+                            AtRuleKind::Conditional,
+                            self.stamp(s.lines),
+                        ));
                     }
                 }
-                Stmt::AtRule {
-                    name,
-                    prelude,
-                    body,
-                    lines,
-                } => {
+                Stmt::AtRule(ar) => {
                     // dart-sass never copies a loaded file's top-level
                     // `@charset`: the output's own is re-derived from its
                     // content. One nested in an at-rule or a style rule is
                     // kept verbatim, as dart keeps it.
-                    if body.is_none() && name.eq_ignore_ascii_case("charset") {
+                    if ar.body.is_none() && ar.name.eq_ignore_ascii_case("charset") {
                         continue;
                     }
                     let prelude_s = self
-                        .eval_template(prelude)?
+                        .eval_template(&ar.prelude)?
                         .trim_matches(is_css_whitespace)
                         .to_string();
-                    let lines = self.stamp(*lines);
-                    match body {
-                        None => sink.push_at_rule(OutNode::AtRule {
-                            name: name.clone(),
+                    let lines = self.stamp(ar.lines);
+                    match &ar.body {
+                        None => sink.push_at_rule(OutNode::ChildlessAtRule {
+                            name: ar.name.clone(),
                             prelude: prelude_s,
-                            body: Vec::new(),
-                            has_block: false,
-                            kind: AtRuleKind::Generic,
                             lines,
                         }),
                         Some(b) => {
                             let out_body = self.css_at_body(b, false)?;
-                            sink.push_at_rule(OutNode::AtRule {
-                                name: name.clone(),
-                                prelude: prelude_s,
-                                body: out_body,
-                                has_block: true,
-                                kind: AtRuleKind::Generic,
+                            sink.push_at_rule(OutNode::at_rule(
+                                ar.name.clone(),
+                                prelude_s,
+                                out_body,
+                                AtRuleKind::Generic,
                                 lines,
-                            });
+                            ));
                         }
                     }
                 }
-                Stmt::Keyframes {
-                    name,
-                    prelude,
-                    body,
-                    lines,
-                } => {
+                Stmt::Keyframes(k) => {
                     let prelude_s = self
-                        .eval_template(prelude)?
+                        .eval_template(&k.prelude)?
                         .trim_matches(is_css_whitespace)
                         .to_string();
-                    let out_body = self.css_at_body(body, true)?;
-                    let lines = self.stamp(*lines);
-                    sink.push_at_rule(OutNode::AtRule {
-                        name: name.clone(),
-                        prelude: prelude_s,
-                        body: out_body,
-                        has_block: true,
-                        kind: AtRuleKind::Generic,
+                    let out_body = self.css_at_body(&k.body, true)?;
+                    let lines = self.stamp(k.lines);
+                    sink.push_at_rule(OutNode::at_rule(
+                        k.name.clone(),
+                        prelude_s,
+                        out_body,
+                        AtRuleKind::Generic,
                         lines,
-                    });
+                    ));
                 }
                 // A plain-CSS custom `@function --x` is emitted verbatim, same
                 // as in an SCSS sheet.
-                Stmt::CssCustomAtRule { name, prelude, body } => {
-                    self.eval_css_custom_at_rule(name, prelude, body, sink)?;
+                Stmt::CssCustomAtRule(ar) => {
+                    self.eval_css_custom_at_rule(&ar.name, &ar.prelude, &ar.body, sink)?;
                 }
                 _ => {}
             }
@@ -270,40 +244,47 @@ impl<'a> Evaluator<'a> {
                     if !items.is_empty() {
                         out.push(OutNode::Rule {
                             selectors: RuleSelectors::Raw(Rc::new(selectors)),
-                            linebreaks,
+                            linebreaks: opt_linebreaks(linebreaks),
                             items,
                             lines: self.stamp(SrcLines {
                                 file: 0,
                                 start: r.brace_line,
                                 end: r.end_line,
                                 col: 0,
-                                start_col: (r.selector_pos.col as u32).saturating_sub(1),
+                                start_col: r.selector_pos.col.saturating_sub(1),
                                 map_file: 0,
                                 // Source-map: the selector's own line.
-                                map_line: r.selector_pos.line as u32,
+                                map_line: r.selector_pos.line,
                             }),
                             extend_base: usize::MAX,
                         });
                     }
                     out.extend(bubbled);
                 }
-                Stmt::Decl(d) => {
-                    let prop = trim_shared(self.eval_template_shared(&d.property)?);
-                    let value = self.eval_expr(&d.value)?.to_css(self.compressed());
+                Stmt::Decl {
+                    property,
+                    value,
+                    important,
+                    pos,
+                    end_line,
+                    value_pos,
+                } => {
+                    let prop = trim_shared(self.eval_template_shared(property)?);
+                    let value = self.eval_expr(value)?.to_css(self.compressed());
                     // Plain CSS has no variables, so the value node is always
                     // the value's own text (dart's `_expressionNode` fallback).
-                    let value_span = self.span_at(d.value_pos);
+                    let value_span = self.span_at(*value_pos);
                     out.push(OutNode::AtDecl {
                         prop,
                         value,
-                        important: d.important,
+                        important: *important,
                         custom: false,
                         lines: self.stamp(SrcLines {
                             file: 0,
-                            start: d.pos.line as u32,
-                            end: d.end_line,
+                            start: pos.line,
+                            end: *end_line,
                             col: 0,
-                            start_col: (d.pos.col as u32).saturating_sub(1),
+                            start_col: pos.col.saturating_sub(1),
                             map_file: 0,
                             map_line: 0,
                         }),
@@ -321,10 +302,10 @@ impl<'a> Evaluator<'a> {
                         custom: true,
                         lines: self.stamp(SrcLines {
                             file: 0,
-                            start: d.pos.line as u32,
+                            start: d.pos.line,
                             end: d.end_line,
                             col: 0,
-                            start_col: (d.pos.col as u32).saturating_sub(1),
+                            start_col: d.pos.col.saturating_sub(1),
                             map_file: 0,
                             map_line: 0,
                         }),
@@ -336,70 +317,55 @@ impl<'a> Evaluator<'a> {
                     let lines = self.stamp(*lines);
                     out.push(OutNode::Comment(text, lines));
                 }
-                Stmt::Media { query, body, lines } => {
-                    let queries = self.resolve_media_queries(query)?;
+                Stmt::Media(m) => {
+                    let queries = self.resolve_media_queries(&m.query)?;
                     let prelude = serialize_media_queries(&queries, self.compressed());
-                    let inner = self.css_at_body(body, false)?;
+                    let inner = self.css_at_body(&m.body, false)?;
                     if !inner.is_empty() {
-                        let lines = self.stamp(*lines);
-                        out.push(OutNode::AtRule {
-                            name: "media".to_string(),
+                        let lines = self.stamp(m.lines);
+                        out.push(OutNode::at_rule(
+                            "media".to_string(),
                             prelude,
-                            body: inner,
-                            has_block: true,
-                            kind: AtRuleKind::Conditional,
+                            inner,
+                            AtRuleKind::Conditional,
                             lines,
-                        });
+                        ));
                     }
                 }
-                Stmt::Supports {
-                    condition,
-                    body,
-                    lines,
-                } => {
-                    let prelude = self.serialize_supports_condition(condition)?;
-                    let inner = self.css_at_body(body, false)?;
+                Stmt::Supports(s) => {
+                    let prelude = self.serialize_supports_condition(&s.condition)?;
+                    let inner = self.css_at_body(&s.body, false)?;
                     if !inner.is_empty() {
-                        out.push(OutNode::AtRule {
-                            name: "supports".to_string(),
+                        out.push(OutNode::at_rule(
+                            "supports".to_string(),
                             prelude,
-                            body: inner,
-                            has_block: true,
-                            kind: AtRuleKind::Conditional,
-                            lines: self.stamp(*lines),
-                        });
+                            inner,
+                            AtRuleKind::Conditional,
+                            self.stamp(s.lines),
+                        ));
                     }
                 }
-                Stmt::AtRule {
-                    name,
-                    prelude,
-                    body,
-                    lines,
-                } => {
+                Stmt::AtRule(ar) => {
                     let prelude_s = self
-                        .eval_template(prelude)?
+                        .eval_template(&ar.prelude)?
                         .trim_matches(is_css_whitespace)
                         .to_string();
-                    let lines = self.stamp(*lines);
-                    match body {
-                        None => out.push(OutNode::AtRule {
-                            name: name.clone(),
+                    let lines = self.stamp(ar.lines);
+                    match &ar.body {
+                        None => out.push(OutNode::ChildlessAtRule {
+                            name: ar.name.clone(),
                             prelude: prelude_s,
-                            body: Vec::new(),
-                            has_block: false,
-                            kind: AtRuleKind::Generic,
                             lines,
                         }),
                         Some(b) => {
                             let inner = self.css_at_body(b, false)?;
-                            out.push(OutNode::AtRule {
-                                name: name.clone(),
-                                prelude: prelude_s,
-                                body: inner,
-                                has_block: true,
-                                kind: AtRuleKind::Generic,
+                            out.push(OutNode::at_rule(
+                                ar.name.clone(),
+                                prelude_s,
+                                inner,
+                                AtRuleKind::Generic,
                                 lines,
-                            });
+                            ));
                         }
                     }
                 }
@@ -423,33 +389,27 @@ impl<'a> Evaluator<'a> {
                 // falling through to `_` dropped them, and with them everything
                 // they held (`@media screen {@keyframes k {from {a: b}}}` came
                 // out empty, which then took the `@media` with it).
-                Stmt::Keyframes {
-                    name,
-                    prelude,
-                    body,
-                    lines,
-                } => {
+                Stmt::Keyframes(k) => {
                     let prelude_s = self
-                        .eval_template(prelude)?
+                        .eval_template(&k.prelude)?
                         .trim_matches(is_css_whitespace)
                         .to_string();
-                    let out_body = self.css_at_body(body, true)?;
-                    let lines = self.stamp(*lines);
-                    out.push(OutNode::AtRule {
-                        name: name.clone(),
-                        prelude: prelude_s,
-                        body: out_body,
-                        has_block: true,
-                        kind: AtRuleKind::Generic,
+                    let out_body = self.css_at_body(&k.body, true)?;
+                    let lines = self.stamp(k.lines);
+                    out.push(OutNode::at_rule(
+                        k.name.clone(),
+                        prelude_s,
+                        out_body,
+                        AtRuleKind::Generic,
                         lines,
-                    });
+                    ));
                 }
-                Stmt::CssCustomAtRule { name, prelude, body } => {
+                Stmt::CssCustomAtRule(ar) => {
                     let mut sink = Sink::AtRoot {
                         body: &mut out,
                         group_ends: false,
                     };
-                    self.eval_css_custom_at_rule(name, prelude, body, &mut sink)?;
+                    self.eval_css_custom_at_rule(&ar.name, &ar.prelude, &ar.body, &mut sink)?;
                 }
                 _ => {}
             }
@@ -491,79 +451,64 @@ impl<'a> Evaluator<'a> {
                     SrcLines::default(),
                 )]
             };
-            bubbled.push(OutNode::AtRule {
-                name: name.to_string(),
+            bubbled.push(OutNode::at_rule(
+                name.to_string(),
                 prelude,
                 body,
-                has_block: true,
                 kind,
-                lines: SrcLines::default(),
-            });
+                SrcLines::default(),
+            ));
         };
         for stmt in stmts {
             match stmt {
-                Stmt::Media {
-                    query,
-                    body,
-                    lines: _,
-                } => {
-                    let queries = self.resolve_media_queries(query)?;
+                Stmt::Media(m) => {
+                    let queries = self.resolve_media_queries(&m.query)?;
                     let prelude = serialize_media_queries(&queries, self.compressed());
-                    let inner = self.css_body(body)?;
+                    let inner = self.css_body(&m.body)?;
                     bubble("media", AtRuleKind::Conditional, prelude, inner, &mut bubbled);
                 }
-                Stmt::Supports { condition, body, .. } => {
-                    let prelude = self.serialize_supports_condition(condition)?;
-                    let inner = self.css_body(body)?;
+                Stmt::Supports(s) => {
+                    let prelude = self.serialize_supports_condition(&s.condition)?;
+                    let inner = self.css_body(&s.body)?;
                     bubble("supports", AtRuleKind::Conditional, prelude, inner, &mut bubbled);
                 }
-                Stmt::AtRule {
-                    name,
-                    prelude,
-                    body: Some(b),
-                    ..
-                } => {
+                Stmt::AtRule(ar) if ar.body.is_some() => {
+                    let b = ar.body.as_deref().unwrap();
                     let prelude_s = self
-                        .eval_template(prelude)?
+                        .eval_template(&ar.prelude)?
                         .trim_matches(is_css_whitespace)
                         .to_string();
                     let inner = self.css_body(b)?;
-                    bubble(name, AtRuleKind::Generic, prelude_s, inner, &mut bubbled);
+                    bubble(&ar.name, AtRuleKind::Generic, prelude_s, inner, &mut bubbled);
                 }
                 // `@keyframes` hoists out like any other block at-rule, but
                 // takes no copy of the parent selectors with it: its block holds
                 // keyframe selectors, not declarations. Dropping it here lost
                 // the whole rule.
-                Stmt::Keyframes {
-                    name,
-                    prelude,
-                    body,
-                    lines,
-                } => {
+                Stmt::Keyframes(k) => {
                     let prelude_s = self
-                        .eval_template(prelude)?
+                        .eval_template(&k.prelude)?
                         .trim_matches(is_css_whitespace)
                         .to_string();
-                    let out_body = self.css_at_body(body, true)?;
-                    let lines = self.stamp(*lines);
-                    bubbled.push(OutNode::AtRule {
-                        name: name.clone(),
-                        prelude: prelude_s,
-                        body: out_body,
-                        has_block: true,
-                        kind: AtRuleKind::Generic,
+                    let out_body = self.css_at_body(&k.body, true)?;
+                    let lines = self.stamp(k.lines);
+                    bubbled.push(OutNode::at_rule(
+                        k.name.clone(),
+                        prelude_s,
+                        out_body,
+                        AtRuleKind::Generic,
                         lines,
-                    });
+                    ));
                 }
                 // A custom `@function` bubbles like the at-rules above, parent
                 // copy included: `.a {@function --f(--a) {result: 1}}` is
                 // `@function --f(--a) {.a {result: 1 }}`. Its body holds
                 // declarations rather than statements, so it is built here from
                 // the same `(property, value)` pairs the at-root path uses.
-                Stmt::CssCustomAtRule { name, prelude, body } => {
-                    let prelude_s = self.eval_template(prelude)?;
-                    let inner = self.css_custom_decl_items(body)?;
-                    bubble(name, AtRuleKind::Generic, prelude_s, inner, &mut bubbled);
+                Stmt::CssCustomAtRule(ar) => {
+                    let prelude_s = self.eval_template(&ar.prelude)?;
+                    let inner = self.css_custom_decl_items(&ar.body)?;
+                    bubble(&ar.name, AtRuleKind::Generic, prelude_s, inner, &mut bubbled);
                 }
                 other => self.css_body_stmt(other, &mut items)?,
             }
@@ -628,7 +573,7 @@ impl<'a> Evaluator<'a> {
     /// stop, not a sibling combinator), and `from`/`to` and a percentage's
     /// exponent marker come back lowercased. Anything else in a frame is the
     /// stop parser's error, as in dart: no CSS-selector check runs first.
-    fn css_frame_selectors(&mut self, sel: &[crate::ast::TplPiece]) -> Result<Vec<String>, Error> {
+    fn css_frame_selectors(&mut self, sel: &crate::ast::Template) -> Result<Vec<String>, Error> {
         parse_keyframe_selector(&self.eval_template(sel)?)
     }
 
@@ -646,12 +591,7 @@ impl<'a> Evaluator<'a> {
                     // An (recursively) empty frame is invisible, like any rule.
                     if !inner.is_empty() {
                         let lines = self.map_only_lines(r.selector_pos);
-                        items.push(OutItem::NestedRule {
-                            selectors,
-                            linebreaks: Vec::new(),
-                            items: inner,
-                            lines,
-                        });
+                        items.push(OutItem::nested_rule(selectors, Vec::new(), inner, lines));
                     }
                 }
                 other => self.css_body_stmt(other, &mut items)?,
@@ -678,23 +618,30 @@ impl<'a> Evaluator<'a> {
     fn css_body_stmt(&mut self, stmt: &Stmt, items: &mut Vec<OutItem>) -> Result<(), Error> {
         crate::stack::check()?;
         match stmt {
-            Stmt::Decl(d) => {
-                let prop = trim_shared(self.eval_template_shared(&d.property)?);
-                let value = self.eval_expr(&d.value)?.to_css(self.compressed());
+            Stmt::Decl {
+                property,
+                value,
+                important,
+                pos,
+                end_line,
+                value_pos,
+            } => {
+                let prop = trim_shared(self.eval_template_shared(property)?);
+                let value = self.eval_expr(value)?.to_css(self.compressed());
                 // Plain CSS has no variables, so the value node is always the
                 // value's own text (dart's `_expressionNode` fallback).
-                let value_span = self.span_at(d.value_pos);
+                let value_span = self.span_at(*value_pos);
                 items.push(OutItem::Decl {
                     prop,
                     value,
-                    important: d.important,
+                    important: *important,
                     custom: false,
                     lines: self.stamp(SrcLines {
                         file: 0,
-                        start: d.pos.line as u32,
-                        end: d.end_line,
+                        start: pos.line,
+                        end: *end_line,
                         col: 0,
-                        start_col: (d.pos.col as u32).saturating_sub(1),
+                        start_col: pos.col.saturating_sub(1),
                         map_file: 0,
                         map_line: 0,
                     }),
@@ -712,10 +659,10 @@ impl<'a> Evaluator<'a> {
                     custom: true,
                     lines: self.stamp(SrcLines {
                         file: 0,
-                        start: d.pos.line as u32,
+                        start: d.pos.line,
                         end: d.end_line,
                         col: 0,
-                        start_col: (d.pos.col as u32).saturating_sub(1),
+                        start_col: d.pos.col.saturating_sub(1),
                         map_file: 0,
                         map_line: 0,
                     }),
@@ -729,12 +676,7 @@ impl<'a> Evaluator<'a> {
                 // skips childless rules when serializing).
                 if !inner.is_empty() {
                     let lines = self.map_only_lines(r.selector_pos);
-                    items.push(OutItem::NestedRule {
-                        selectors,
-                        linebreaks,
-                        items: inner,
-                        lines,
-                    });
+                    items.push(OutItem::nested_rule(selectors, linebreaks, inner, lines));
                 }
             }
             Stmt::Comment(c, lines) => {
@@ -763,56 +705,46 @@ impl<'a> Evaluator<'a> {
                     });
                 }
             }
-            Stmt::Media { query, body, lines } => {
-                let queries = self.resolve_media_queries(query)?;
+            Stmt::Media(m) => {
+                let queries = self.resolve_media_queries(&m.query)?;
                 let prelude = serialize_media_queries(&queries, self.compressed());
-                let inner = self.css_body(body)?;
+                let inner = self.css_body(&m.body)?;
                 if !inner.is_empty() {
-                    let lines = self.stamp(*lines);
-                    items.push(OutItem::NestedAtRule {
-                        name: "media".to_string(),
+                    let lines = self.stamp(m.lines);
+                    items.push(OutItem::nested_at_rule(
+                        "media".to_string(),
                         prelude,
-                        items: inner,
-                        kind: AtRuleKind::Conditional,
+                        inner,
+                        AtRuleKind::Conditional,
                         lines,
-                    });
+                    ));
                 }
             }
-            Stmt::Supports {
-                condition,
-                body,
-                lines,
-                ..
-            } => {
-                let prelude = self.serialize_supports_condition(condition)?;
-                let inner = self.css_body(body)?;
+            Stmt::Supports(s) => {
+                let prelude = self.serialize_supports_condition(&s.condition)?;
+                let inner = self.css_body(&s.body)?;
                 if !inner.is_empty() {
-                    let lines = self.stamp(*lines);
-                    items.push(OutItem::NestedAtRule {
-                        name: "supports".to_string(),
+                    let lines = self.stamp(s.lines);
+                    items.push(OutItem::nested_at_rule(
+                        "supports".to_string(),
                         prelude,
-                        items: inner,
-                        kind: AtRuleKind::Conditional,
+                        inner,
+                        AtRuleKind::Conditional,
                         lines,
-                    });
+                    ));
                 }
             }
-            Stmt::AtRule {
-                name,
-                prelude,
-                body,
-                lines,
-            } => {
+            Stmt::AtRule(ar) => {
                 let prelude_s = self
-                    .eval_template(prelude)?
+                    .eval_template(&ar.prelude)?
                     .trim_matches(is_css_whitespace)
                     .to_string();
-                match body {
+                match &ar.body {
                     None => {
-                        let lines = self.stamp(*lines);
+                        let lines = self.stamp(ar.lines);
                         items.push(OutItem::ChildlessAtRule {
                             css_import: false,
-                            name: name.clone(),
+                            name: ar.name.clone(),
                             prelude: prelude_s,
                             lines,
                         });
@@ -822,51 +754,46 @@ impl<'a> Evaluator<'a> {
                         // An empty block below the bubbling level stays where it
                         // is, on the same terms as above: this is a generic
                         // at-rule, and only a conditional group rule goes away.
-                        let lines = self.stamp(*lines);
-                        items.push(OutItem::NestedAtRule {
-                            name: name.clone(),
-                            prelude: prelude_s,
-                            items: inner,
-                            kind: AtRuleKind::Generic,
+                        let lines = self.stamp(ar.lines);
+                        items.push(OutItem::nested_at_rule(
+                            ar.name.clone(),
+                            prelude_s,
+                            inner,
+                            AtRuleKind::Generic,
                             lines,
-                        });
+                        ));
                     }
                 }
             }
             // Below the bubbling level it stays put, like any other at-rule.
-            Stmt::Keyframes {
-                name,
-                prelude,
-                body,
-                lines,
-            } => {
+            Stmt::Keyframes(k) => {
                 let prelude_s = self
-                    .eval_template(prelude)?
+                    .eval_template(&k.prelude)?
                     .trim_matches(is_css_whitespace)
                     .to_string();
-                let inner = self.css_frames_body(body)?;
-                let lines = self.stamp(*lines);
-                items.push(OutItem::NestedAtRule {
-                    name: name.clone(),
-                    prelude: prelude_s,
-                    items: inner,
-                    kind: AtRuleKind::Generic,
+                let inner = self.css_frames_body(&k.body)?;
+                let lines = self.stamp(k.lines);
+                items.push(OutItem::nested_at_rule(
+                    k.name.clone(),
+                    prelude_s,
+                    inner,
+                    AtRuleKind::Generic,
                     lines,
-                });
+                ));
             }
             // Below the bubbling level it stays put, with no copy of the
             // parent selectors: `.a {.b {@function --f(--a) {result: 1}}}` is
             // `.a {.b {@function --f(--a) {result: 1 }}}`.
-            Stmt::CssCustomAtRule { name, prelude, body } => {
-                let prelude_s = self.eval_template(prelude)?;
-                let inner = self.css_custom_decl_items(body)?;
-                items.push(OutItem::NestedAtRule {
-                    name: name.clone(),
-                    prelude: prelude_s,
-                    items: inner,
-                    kind: AtRuleKind::Generic,
-                    lines: SrcLines::default(),
-                });
+            Stmt::CssCustomAtRule(ar) => {
+                let prelude_s = self.eval_template(&ar.prelude)?;
+                let inner = self.css_custom_decl_items(&ar.body)?;
+                items.push(OutItem::nested_at_rule(
+                    ar.name.clone(),
+                    prelude_s,
+                    inner,
+                    AtRuleKind::Generic,
+                    SrcLines::default(),
+                ));
             }
             _ => {}
         }
@@ -882,7 +809,7 @@ impl<'a> Evaluator<'a> {
 pub(super) fn check_keyframes_body(body: &[Stmt]) -> Result<(), Error> {
     for stmt in body {
         if let Stmt::Rule(frame) = stmt {
-            for inner in &frame.body {
+            for inner in frame.body.iter() {
                 if let Stmt::Rule(inner) = inner {
                     return Err(Error::at(
                         "Style rules may not be used within keyframe blocks.",

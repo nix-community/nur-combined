@@ -224,7 +224,7 @@ impl<'a> Evaluator<'a> {
                     *out = self.eval_expr(&arg.value)?.without_slash();
                 }
                 if let Some((name, value)) = trailing {
-                    single_named = (name.clone(), self.eval_expr(value)?.without_slash());
+                    single_named = (name.as_ref().to_owned(), self.eval_expr(value)?.without_slash());
                     (values, std::slice::from_ref(&single_named))
                 } else {
                     (values, &[])

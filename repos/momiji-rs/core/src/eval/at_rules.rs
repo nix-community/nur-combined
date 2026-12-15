@@ -8,7 +8,7 @@ impl<'a> Evaluator<'a> {
     pub(super) fn eval_at_rule(
         &mut self,
         name: &str,
-        prelude: &[TplPiece],
+        prelude: &Template,
         body: Option<&[Stmt]>,
         lines: SrcLines,
         parents: &[String],
@@ -45,17 +45,16 @@ impl<'a> Evaluator<'a> {
         let out_body = self.eval_at_body(stmts, body_parents);
         self.in_unknown_at_rule = saved_unknown;
         let out_body = out_body?;
-        sink.push_at_rule(OutNode::AtRule {
-            name: name.to_string(),
+        // The generic path: every at-rule without a visitor of its own
+        // comes through here, and so does every INTERPOLATED name, which is
+        // why a `@#{"media"}` node is generic however its name reads.
+        sink.push_at_rule(OutNode::at_rule(
+            name.to_string(),
             prelude,
-            body: out_body,
-            has_block: true,
-            // The generic path: every at-rule without a visitor of its own
-            // comes through here, and so does every INTERPOLATED name, which is
-            // why a `@#{"media"}` node is generic however its name reads.
-            kind: AtRuleKind::Generic,
+            out_body,
+            AtRuleKind::Generic,
             lines,
-        });
+        ));
         Ok(())
     }
 
@@ -66,7 +65,7 @@ impl<'a> Evaluator<'a> {
     pub(super) fn eval_css_custom_at_rule(
         &mut self,
         name: &str,
-        prelude: &[TplPiece],
+        prelude: &Template,
         body: &[CssCustomItem],
         sink: &mut Sink<'_>,
     ) -> Result<(), Error> {
@@ -76,14 +75,13 @@ impl<'a> Evaluator<'a> {
             .into_iter()
             .map(|(prop, value)| OutNode::Raw(format!("{prop}:{value};"), SrcLines::default()))
             .collect();
-        sink.push_at_rule(OutNode::AtRule {
-            name: name.to_string(),
+        sink.push_at_rule(OutNode::at_rule(
+            name.to_string(),
             prelude,
-            body: out_body,
-            has_block: true,
-            kind: AtRuleKind::Generic,
-            lines: SrcLines::default(),
-        });
+            out_body,
+            AtRuleKind::Generic,
+            SrcLines::default(),
+        ));
         Ok(())
     }
 
@@ -237,7 +235,7 @@ impl<'a> Evaluator<'a> {
         // (`@utility x { @media (…) { max-width: …; } }`, Tailwind v4).
         if parents.is_empty() && !self.in_unknown_at_rule {
             for stmt in body {
-                if matches!(stmt, Stmt::Decl(_)) {
+                if matches!(stmt, Stmt::Decl { .. }) {
                     return Err(Error::unpositioned("expected \"{\"."));
                 }
             }
@@ -250,13 +248,13 @@ impl<'a> Evaluator<'a> {
         if self.in_keyframes && sink.is_rule() {
             let prelude = serialize_media_queries(&queries, self.compressed());
             let out_body = self.eval_at_body(body, &[])?;
-            sink.push_item(OutItem::NestedAtRule {
-                name: "media".to_string(),
+            sink.push_item(OutItem::nested_at_rule(
+                "media".to_string(),
                 prelude,
-                items: at_body_to_items(out_body),
-                kind: AtRuleKind::Conditional,
+                at_body_to_items(out_body),
+                AtRuleKind::Conditional,
                 lines,
-            });
+            ));
             return Ok(());
         }
 
@@ -311,14 +309,13 @@ impl<'a> Evaluator<'a> {
         let mut hoist_iter = hoisted.drain(..);
         let flush = |segment: &mut Vec<OutNode>, result: &mut Vec<OutNode>, prelude: &str| {
             if !segment.is_empty() {
-                result.push(OutNode::AtRule {
-                    name: "media".to_string(),
-                    prelude: prelude.to_string(),
-                    body: std::mem::take(segment),
-                    has_block: true,
-                    kind: AtRuleKind::Conditional,
+                result.push(OutNode::at_rule(
+                    "media".to_string(),
+                    prelude.to_string(),
+                    std::mem::take(segment),
+                    AtRuleKind::Conditional,
                     lines,
-                });
+                ));
             }
         };
         for n in out_body {
@@ -417,8 +414,8 @@ impl<'a> Evaluator<'a> {
         let span_at = |(pos, length): (crate::scanner::Pos, usize)| SourceSpan {
             file,
             span: crate::diag::Span {
-                line: pos.line,
-                col: pos.col,
+                line: pos.line as usize,
+                col: pos.col as usize,
                 length,
             },
         };
@@ -429,7 +426,9 @@ impl<'a> Evaluator<'a> {
             return;
         }
         let (first, last) = (list.spans[0], list.spans[list.spans.len() - 1]);
-        let at = |p: crate::scanner::Pos| crate::diag::byte_offset_at(&self.current_source, p.line, p.col);
+        let at = |p: crate::scanner::Pos| {
+            crate::diag::byte_offset_at(&self.current_source, p.line as usize, p.col as usize)
+        };
         let whole = at(last.0)
             .zip(at(first.0))
             .map_or(first.1, |(end, start)| end + last.1 - start);
@@ -569,14 +568,13 @@ impl<'a> Evaluator<'a> {
         let mut segment: Vec<OutNode> = Vec::new();
         let flush = |segment: &mut Vec<OutNode>, result: &mut Vec<OutNode>| {
             if !segment.is_empty() {
-                result.push(OutNode::AtRule {
-                    name: "supports".to_string(),
-                    prelude: prelude.clone(),
-                    body: std::mem::take(segment),
-                    has_block: true,
-                    kind: AtRuleKind::Conditional,
+                result.push(OutNode::at_rule(
+                    "supports".to_string(),
+                    prelude.clone(),
+                    std::mem::take(segment),
+                    AtRuleKind::Conditional,
                     lines,
-                });
+                ));
             }
         };
         for n in out_body {
@@ -679,7 +677,7 @@ impl<'a> Evaluator<'a> {
     /// query list joins with `, ` when it continued a bare-identifier query.
     pub(super) fn serialize_css_import(
         &mut self,
-        url: &[TplPiece],
+        url: &Template,
         modifiers: &[ImportModifier],
     ) -> Result<String, Error> {
         let url_text = self.eval_template(url)?;
@@ -796,7 +794,7 @@ impl<'a> Evaluator<'a> {
     pub(super) fn eval_keyframes(
         &mut self,
         name: &str,
-        prelude: &[TplPiece],
+        prelude: &Template,
         body: &[Stmt],
         lines: SrcLines,
         sink: &mut Sink<'_>,
@@ -847,14 +845,13 @@ impl<'a> Evaluator<'a> {
                 shell.push(n);
             }
         }
-        sink.push_at_rule(OutNode::AtRule {
-            name: name.to_string(),
+        sink.push_at_rule(OutNode::at_rule(
+            name.to_string(),
             prelude,
-            body: shell,
-            has_block: true,
-            kind: AtRuleKind::Generic,
+            shell,
+            AtRuleKind::Generic,
             lines,
-        });
+        ));
         for n in after {
             sink.push_at_rule(n);
         }
@@ -870,7 +867,7 @@ impl<'a> Evaluator<'a> {
     /// no-query case is supported).
     pub(super) fn eval_at_root(
         &mut self,
-        query: Option<&[TplPiece]>,
+        query: Option<&Template>,
         body: &[Stmt],
         parents: &[String],
         sink: &mut Sink<'_>,
