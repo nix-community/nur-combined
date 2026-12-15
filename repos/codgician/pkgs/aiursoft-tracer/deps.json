@@ -76,8 +76,8 @@
   },
   {
     "pname": "Aiursoft.DbTools.MySql",
-    "version": "10.0.47",
-    "hash": "sha256-xP0r37chkrJlL7Cdr+neglXsWJVfwYCBRsjTSXAg/nc="
+    "version": "10.0.48",
+    "hash": "sha256-Q0SK01Ln1oE/xBpoEM5QwXybmQ/kCpvCBCktnnN0DQI="
   },
   {
     "pname": "Aiursoft.DbTools.Sqlite",
@@ -278,11 +278,6 @@
     "pname": "Microsoft.EntityFrameworkCore.Relational",
     "version": "10.0.0",
     "hash": "sha256-vOP2CE5YA551BlpbOuIy6RuAiAEPEpCVS1cEE33/zN4="
-  },
-  {
-    "pname": "Microsoft.EntityFrameworkCore.Relational",
-    "version": "10.0.14",
-    "hash": "sha256-Ra56SY6M7ANJtS07ND72T4rQRWgEEkIJdD9Oow4YY70="
   },
   {
     "pname": "Microsoft.EntityFrameworkCore.Relational",
@@ -556,8 +551,8 @@
   },
   {
     "pname": "Microting.EntityFrameworkCore.MySql",
-    "version": "10.0.14",
-    "hash": "sha256-MWhJe9gq1vkxcN4+Of3/kSyYkIlGnJfmUcIw2EStkA4="
+    "version": "10.0.16",
+    "hash": "sha256-KT4ywm3Lc/G4mxmNb7ZGc0WGyfqrnocq16++DvjO5pc="
   },
   {
     "pname": "Mono.TextTemplating",
