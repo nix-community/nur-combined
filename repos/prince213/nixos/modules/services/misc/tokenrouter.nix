@@ -49,8 +49,8 @@ in
         freeformType = format.type;
         options = {
           config_version = lib.mkOption {
-            type = lib.types.enum [ 2 ];
-            default = 2;
+            type = lib.types.enum [ 3 ];
+            default = 3;
             description = "Version of the configuration.";
           };
           timezone = lib.mkOption {
