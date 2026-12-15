@@ -40,6 +40,10 @@ rec {
     kernel = pkgs.linuxPackages_6_18.kernel;
     kernelModuleMakeFlags = pkgs.linuxPackages_6_18.kernelModuleMakeFlags;
   };
+  oh-my-agentic-coder = pkgs.callPackage ./pkgs/oh-my-agentic-coder { };
+  oh-my-agentic-coder-allowUDP = pkgs.callPackage ./pkgs/oh-my-agentic-coder {
+    allowUDP = true;
+  };
   openscad-snapshot = pkgs.callPackage ./pkgs/openscad-snapshot { };
   sddm-theme-utah = pkgs.callPackage ./pkgs/sddm-theme-utah { };
   thumbs = pkgs.callPackage ./pkgs/thumbs { };
