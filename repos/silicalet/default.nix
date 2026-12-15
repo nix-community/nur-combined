@@ -50,6 +50,7 @@
     rea = pkgs.callPackage ./pkgs/ctf/rea { };
     reaDependencies = (import ./lib { inherit pkgs; }).reaDependencies;
   };
+  repkg-bin = pkgs.callPackage ./pkgs/tools/repkg/binary.nix { };
   seekey = pkgs.callPackage ./pkgs/apps/seekey { };
   uipro-cli = pkgs.callPackage ./pkgs/tools/uipro-cli { };
   winpodx-bin = pkgs.callPackage ./pkgs/apps/winpodx/binary.nix { };

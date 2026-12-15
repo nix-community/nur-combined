@@ -285,6 +285,26 @@ native API or interface changes require a restart.
 
 `honk-bin` full and native-api release hashes update together per architecture.
 
+## RePKG
+
+`repkg-bin` packages the official self-contained .NET releases of
+[repkg-ng](https://github.com/addallno/repkg-ng), a Wallpaper Engine PKG/TEX
+packer, extractor and converter for `x86_64-linux` and `aarch64-linux`.
+
+```console
+nix run .#repkg-bin -- --help
+nix run .#repkg-bin -- info ./wallpaper.pkg
+nix run .#repkg-bin -- extract ./wallpaper.pkg
+nix run .#update -- repkg-bin
+```
+
+The self-contained .NET runtime stays beside `RePKG.dll`; Nix supplies ICU,
+OpenSSL and zlib. Video texture repacking probes dimensions with `ffprobe` when
+it is available on `PATH`; otherwise pass `--video-width` and
+`--video-height`. The package is included in the default update set, and CI
+builds both architectures. Update ARM64 pins with
+`nix run .#update -- --arch aarch64-linux repkg-bin`.
+
 ## Update packages
 
 Update selected packages:
@@ -342,7 +362,7 @@ Package updates run in independent category workflows, daily at 03:17 UTC
 | Workflow | Category | ARM64 binary updates |
 | --- | --- | --- |
 | `update-apps.yml` | `pkgs/apps` | craft-suite, meatshell, neomacs, nyaterm |
-| `update-tools.yml` | `pkgs/tools` | honk-bin, qrypt |
+| `update-tools.yml` | `pkgs/tools` | honk-bin, qrypt, repkg-bin |
 | `update-ctf.yml` | `pkgs/ctf` (REA) | Frida bindings for both architectures are handled by the REA updater |
 
 These workflows call `update-packages.yml`, which is reusable rather than a

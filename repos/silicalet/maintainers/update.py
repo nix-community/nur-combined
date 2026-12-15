@@ -88,6 +88,13 @@ BINARY_PACKAGES = {
             f"qrypt_{version}_linux_{'arm64' if system == 'aarch64-linux' else 'amd64'}.tar.gz"
         ),
     },
+    "repkg-bin": {
+        "repo": "addallno/repkg-ng",
+        "source": "pkgs/tools/repkg/sources/{system}.nix",
+        "asset": lambda version, system: (
+            f"repkg-linux-{'arm64' if system == 'aarch64-linux' else 'x64'}.tar.gz"
+        ),
+    },
 }
 
 CRAFT_APPS = (
@@ -128,6 +135,7 @@ DEFAULT_PACKAGES = [
     "quarkpan",
     "quien",
     "rea",
+    "repkg-bin",
     "seekey",
     "uipro-cli",
     "winpodx-bin",
