@@ -5,17 +5,17 @@
 }:
 pkgs.buildNpmPackage rec {
   pname = "folder-notes";
-  version = "1.8.27";
+  version = "1.8.28";
 
   src = pkgs.fetchFromGitHub {
     owner = "LostPaul";
     repo = "obsidian-folder-notes";
     rev = version;
-    sha256 = "sha256-JOsVr/s+kPBbMSMC1pv/J09sbPip07omm+oxhbqnoUI=";
+    sha256 = "sha256-IdxcIcCFKJSc1R4ykKiDFOOvoLzAOykHB2Inw0jVjJU=";
     fetchSubmodules = true;
   };
 
-  npmDepsHash = "sha256-BdOYMi6cT3CMo2R2LNaJpNn51ySBzAPG3YJr73kmk4Y=";
+  npmDepsHash = "sha256-JDBj8vzVu11BFjczP8bp2dy+DB2cKOvZb3I5utemUWg=";
 
   npmFlags = [
     "--ignore-scripts"

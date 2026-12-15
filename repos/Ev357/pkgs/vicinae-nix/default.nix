@@ -10,7 +10,7 @@ buildNpmPackage rec {
 
   src = fetchgit {
     url = "https://github.com/vicinaehq/extensions";
-    rev = "181904331f5289b53ee3443f98cfa5441d399f35";
+    rev = "c27cc657ec6a16f24c8b202bfbd3d9c600fdf632";
     sha256 = "sha256-OPxgKOoUBw9GVshdSF27QJFFaR8fVLGqDljIj8mZHow=";
     sparseCheckout = [
       "/extensions/${pname}"
