@@ -29,7 +29,7 @@
             shared-modules
             users
             sudo
-            empheral-root-full
+            ephemeral-root-full
             gui
             base
             dev

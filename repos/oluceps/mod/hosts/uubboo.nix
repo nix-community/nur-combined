@@ -27,7 +27,7 @@
             shared-modules
             users
             sudo
-            empheral-root
+            ephemeral-root
             base
             vxlan-mesh
             yggdrasil

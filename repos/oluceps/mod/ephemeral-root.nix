@@ -1,6 +1,6 @@
 { self, inputs, ... }:
 {
-  flake.modules.nixos.empheral-root =
+  flake.modules.nixos.ephemeral-root =
     { pkgs, config, ... }:
     {
       imports = [ inputs.preservation.nixosModules.default ];
@@ -66,10 +66,10 @@
 
       ];
     };
-  flake.modules.nixos.empheral-root-full =
+  flake.modules.nixos.ephemeral-root-full =
     { config, ... }:
     {
-      imports = [ self.modules.nixos.empheral-root ];
+      imports = [ self.modules.nixos.ephemeral-root ];
       preservation.preserveAt."/persist".users.${config.identity.user} = {
         files = [
           ".npmrc"

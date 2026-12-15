@@ -14,7 +14,7 @@ Nix packaging of ARTEX, its frontend, or its browser stack.
 Build from the repository root:
 
 ```sh
-nix build .#artex-image -L --option sandbox relaxed --builders ""
+nix build .#artex-image -L
 podman load -i result/artex.tar
 ```
 
@@ -22,9 +22,14 @@ New files must be tracked for Git flake evaluation. `git add --intent-to-add
 pkgs/by-name/artex-image.nix docs/artex-image.md` makes the new files visible to
 Git flakes without staging their contents.
 
-The helper sets `__noChroot = true` and needs `sandbox = relaxed`, because image
-pulls and the Dockerfile's `RUN` commands access the network. The Nix daemon must
-permit that setting. A Linux builder with KVM support is required. By default,
+The helper sets `__noChroot = true` because image pulls and the Dockerfile's
+`RUN` commands access the network. That requires `sandbox = relaxed`. The
+package instead overrides the helper's derivation as a fixed-output derivation.
+Nix gives fixed-output builds network access inside the normal sandbox, so the
+image builds with `sandbox = true`. A Linux builder with KVM support is required.
+containerfile-nix writes a v1 `registries.conf`, which current Podman rejects.
+The package's Podman wrapper sets `CONTAINERS_REGISTRIES_CONF` to a v2 file
+instead. That file resolves the Dockerfile's short image names on Docker Hub. By default,
 the build VM has 4 GiB RAM and a 20 GiB sparse storage disk; these can be changed
 with the package's `vmMemorySize` and `vmDiskSize` arguments. For ARTEX, plan for
 at least 25 GiB of real free disk space for base images, intermediate storage,
@@ -42,8 +47,22 @@ arguments before the first `FROM` without redeclaring them in the runtime stage.
 Those variables are out of scope for that stage's `RUN npm install`, so npm can
 resolve current versions; the verified build installed Playwright 1.65.1 despite
 the global argument's 1.65.0 value. This wrapper leaves that Dockerfile unchanged.
-A normal build reuses the Nix store result; changing the source revision
-invalidates it.
+
+## Fixed output hash
+
+The store path depends only on `outputHash` and the derivation name. The name
+includes a key derived from the ARTEX and helper source hashes, the image tag and
+the Podman build flags. When nixpkgs updates QEMU, Podman or other build tools,
+the stored image is reused, not rebuilt. When the source, tag or build flags
+change, the name changes too, so a stale hash cannot select the previous image.
+
+The Dockerfile build is not reproducible, so the hash records one particular
+build. After changing those inputs, build the package once. The build fails with
+`hash mismatch`. Copy the reported `got:` value into `outputHash` in
+`pkgs/by-name/artex-image.nix` and build again. Lix registers the mismatched
+output under the reported hash, so the second build does not repeat the image
+build. The same procedure applies if the stored image is lost and a rebuild
+produces different bytes.
 
 `mod/artex.nix` loads the archive with `imageFile` and keeps the existing realm
 PostgreSQL connection and host networking. It also retains editable skills and

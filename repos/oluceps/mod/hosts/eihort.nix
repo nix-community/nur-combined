@@ -85,7 +85,7 @@
             shared-modules
             users
             sudo
-            empheral-root-full
+            ephemeral-root-full
             base
             dev
             plugIn

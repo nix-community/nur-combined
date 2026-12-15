@@ -355,7 +355,8 @@
                     "L+ /root/.config/containers/containers.conf - - - - ${rootPodmanConf}"
                   ];
                 microvm = {
-                  mem = 2048;
+                  # QEMU microvm can overwrite ACPI tables with the initrd at exactly 2048 MiB.
+                  mem = 2049;
                   interfaces = [
                     {
                       id = "vm${toString index}";

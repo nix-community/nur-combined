@@ -28,7 +28,7 @@
             vaultix
             shared-modules
             users
-            empheral-root
+            ephemeral-root
             # base
             nix
             cut

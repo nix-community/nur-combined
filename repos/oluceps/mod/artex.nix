@@ -17,7 +17,8 @@
     {
       # containerfile-nix executes the pinned upstream Dockerfile.safe in a VM.
       # The image retains upstream's Debian base, tools and startup defaults.
-      # Build with: nix build .#artex-image -L --option sandbox relaxed --builders ""
+      # Build with: nix build .#artex-image -L (fixed output, so it builds with
+      # sandbox = true; see docs/artex-image.md for updating outputHash).
       # Output: result/artex.tar (loaded automatically through imageFile).
       #
       # First deploy:

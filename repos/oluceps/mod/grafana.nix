@@ -1,6 +1,6 @@
 {
   flake.modules.nixos.grafana =
-    { config, ... }:
+    { config, pkgs, ... }:
     {
       services.grafana = {
         enable = true;
@@ -81,6 +81,10 @@
         ];
       };
       systemd.services.grafana = {
+        # Keep Grafana's other managed plugins available alongside Prometheus.
+        serviceConfig.BindReadOnlyPaths = [
+          "${pkgs.grafanaPlugins.prometheus}:${config.services.grafana.settings.paths.plugins}/prometheus"
+        ];
         requires = [ "postgresql.service" ];
         after = [ "postgresql.service" ];
         serviceConfig.LoadCredential = [

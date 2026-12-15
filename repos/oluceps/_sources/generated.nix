@@ -33,17 +33,6 @@
       sha256 = "sha256-pZv2vmJK1+JS189KsMD+UR1FQZx5Xgbit++dMMq6BWQ=";
     };
   };
-  cliproxyapi = {
-    pname = "cliproxyapi";
-    version = "v8.0.43";
-    src = fetchFromGitHub {
-      owner = "router-for-me";
-      repo = "CLIProxyAPI";
-      rev = "v8.0.43";
-      fetchSubmodules = false;
-      sha256 = "sha256-83xdrC7HkqKJjUTODhAvGk33FQwIxXCI5NQBr2w3sWU=";
-    };
-  };
   dnsproxy = {
     pname = "dnsproxy";
     version = "v0.86.0";

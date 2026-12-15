@@ -28,7 +28,7 @@
             shared-modules
             users
             sudo
-            empheral-root
+            ephemeral-root
             base
             plugIn
             vxlan-mesh
