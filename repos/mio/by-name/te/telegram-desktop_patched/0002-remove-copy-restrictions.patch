@@ -1,14 +1,29 @@
-diff -Naur a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
---- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp	2026-11-10 19:08:43.971402136 +1100
-+++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp	2026-11-10 19:09:45.490152695 +1100
-@@ -2339,5 +2339,3 @@
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -2474,22 +2474,6 @@
+ }
  
  bool ListWidget::hasCopyRestrictionForSelected() const {
 -	if (hasCopyRestriction()) {
 -		return true;
 -	}
-+	return false;
-@@ -7148,43 +7133,18 @@
+-	if (_selected.empty()) {
+-		if ((_selectedTextItem && _selectedTextItem->forbidsForward())
+-			|| _widgetSelection->copyRestricted()) {
+-			return true;
+-		}
+-	}
+-	for (const auto &[itemId, selection] : _selected) {
+-		if (const auto item = session().data().message(itemId)) {
+-			if (item->forbidsForward()) {
+-				return true;
+-			}
+-		}
+-	}
+ 	return false;
+ }
+ 
+@@ -7539,43 +7523,18 @@
  CopyRestrictionType CopyRestrictionTypeFor(
  		not_null<PeerData*> peer,
  		HistoryItem *item) {
@@ -55,16 +70,15 @@ diff -Naur a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Te
  }
  
  PeerData *FirstRevealWaitPeer(not_null<HistoryItem*> item) {
-diff -Naur a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
---- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp	2026-11-10 19:08:43.982402092 +1100
-+++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp	2026-11-10 19:09:45.491152691 +1100
-@@ -1482,9 +1482,7 @@
+--- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
++++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+@@ -1481,9 +1481,7 @@
  			? !story->canDownloadIfPremium()
  			: !story->canDownloadChecked();
  	}
 -	return (_history && !_history->peer->allowsForwarding())
 -		|| (_message && _message->forbidsSaving())
--		|| (_history && _screenshotProtected);
+-		|| _screenshotProtected;
 +	return false;
  }
  
