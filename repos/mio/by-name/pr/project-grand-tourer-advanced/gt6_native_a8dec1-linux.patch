@@ -1,0 +1,22 @@
+--- a/gt6_native_a8dec1.c
++++ b/gt6_native_a8dec1.c
+@@ -29,7 +29,19 @@
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
++#if defined(_MSC_VER)
+ #include <intrin.h>
++#else
++/* MSVC atomic exchange; Clang/GCC use the same ABI-shaped helpers. */
++static inline long _InterlockedExchange(volatile long* target, long value)
++{
++    return __atomic_exchange_n(target, value, __ATOMIC_SEQ_CST);
++}
++static inline long long _InterlockedExchange64(volatile long long* target, long long value)
++{
++    return __atomic_exchange_n(target, value, __ATOMIC_SEQ_CST);
++}
++#endif
+ #include "spu_context.h"
+ #include "spu_helpers.h"
+ #include "ps3emu/ps3_ab.h"

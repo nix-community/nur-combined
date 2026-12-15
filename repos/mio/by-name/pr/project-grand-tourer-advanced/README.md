@@ -103,8 +103,14 @@ nix run <flake>#project-grand-tourer-advanced -- /path/to/game/EMAIN.ELF
 
 `PS3_VFS_ROOT`, `PS3_HDD0_ROOT`, `PS3_HDD1_ROOT`, `PS3_DEV_FLASH`, and
 `PS3_USRDIR_OVERLAY` override each root. Earlier update PKGs (01.01–01.21) are
-not merged yet—only the 1.22 `PDIPFS` tree. SPU job-module lifts that need an
-RPCS3 `entry_hints.json` are still skipped (interpreter / miss path).
+not merged yet—only the 1.22 `PDIPFS` tree. SPU job modules are lifted from
+`EMAIN.ELF` during the build (`lift_jobmods.py --engine-zero-base`). Optional
+RPCS3-cache `spu_jobs/entry_hints.json` (via `tools/spu_cache_hints.py`) improves
+coverage of indirect-only entries; without it those entries stay interpreted.
+The job-manager policy module is fingerprint-registered for the HLE SPURS kernel
+(without that, every workload logs `PM NOT LIFTED` and never runs). SGX audio
+jobs lift from `EMAIN.ELF`; the audio JobChain policy still needs
+`game/firmware/libsre.prx` when you have PS3 firmware.
 
 ## Updates
 
@@ -121,8 +127,10 @@ Rebase `linux-port.patch` / `main-posix-paths.patch` /
 
 The Linux host sources compile with clang against the release's pinned
 ps3recomp submodule plus `patches/*.patch`. The lift pipeline runs from
-`gt6bces01893` (1.22 SELF, merged `GT.VOL`). `nix run` loads `EMAIN.ELF`,
-opens disc `GT.VOL` and hdd0 `PDIPFS`, and reaches `cellGame` / GCM / SPU init.
-SPU job-module lifts that need RPCS3 `entry_hints.json` are still missing
-(dispatch MISS / DROPPED). Full runtime (Vulkan output, input, audio) is
-unverified.
+`gt6bces01893` (1.22 SELF, merged `GT.VOL`) and links 56 WWS job modules,
+the job-manager policy (overlay + fingerprint `0x5510DCB89C1E98C2`), and
+36 SGX audio load variants. A short `nix run` smoke reaches `cellGame` /
+PPU entry / GCM-SPU init. Optional `entry_hints.json` extends jobmod
+coverage (and unlocks pinned PDI leaf opts); `libsre.prx` unlocks the
+audio JobChain policy. Full runtime (Vulkan frames, input, audio output,
+in-race SPU) is unverified on this host.

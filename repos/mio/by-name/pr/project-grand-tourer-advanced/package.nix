@@ -105,6 +105,9 @@ let
       # Prefer disc PARAM.SFO under PS3_VFS_ROOT so HDD0 can be saves-only.
       patch -p1 --forward --silent < ${./stubs-param-sfo-vfs.patch}
 
+      # Jobmod lifts pull in gt6_native_a8dec1.c (MSVC <intrin.h> / Interlocked*).
+      patch -p1 --forward --silent < ${./gt6_native_a8dec1-linux.patch}
+
       # The movie-post path uses a Windows-only D3D11 converter; on Linux use a
       # no-op stub so the SPU fallback is always taken.
       cp ${./gt6_movie_gpu.h} gt6_movie_gpu.h
@@ -239,14 +242,142 @@ let
           echo "trainer_post_lift failed" >&2
           exit 1
         }
-        ${python}/bin/python3 tools/optimize_pdi_leaf.py || true
-        ${python}/bin/python3 tools/optimize_pdi_leaves.py || true
 
-        # Job-manager policy module (optional but stops "PM NOT LIFTED").
+        # WWS SPU job modules (C0DEC0DE images in EMAIN). Without these, SPURS
+        # overlay residency never matches and graphics jobs stall with
+        # "dispatch MISS" / draws=0. entry_hints.json (from an RPCS3 SPU cache via
+        # tools/spu_cache_hints.py) is optional: indirect-only entries stay
+        # interpreted until that file is supplied beside spu_jobs/.
+        echo "--- Lift SPU job modules ---"
+        jobmod_args=(
+          --engine-elf game/EMAIN.ELF
+          --engine-zero-base
+          --out spu_jobs
+          --symbol-prefix gt6
+        )
+        if [ -f spu_jobs/entry_hints.json ]; then
+          jobmod_args+=(--entry-hints spu_jobs/entry_hints.json)
+        fi
+        ${python}/bin/python3 ps3recomp/tools/lift_jobmods.py "''${jobmod_args[@]}" || {
+          echo "lift_jobmods failed" >&2
+          exit 1
+        }
+        test -f spu_jobs/jobmods_register.c -a -f spu_jobs/jobmods_manifest.json || {
+          echo "lift_jobmods produced no jobmods_register.c / jobmods_manifest.json" >&2
+          exit 1
+        }
+
+        # Job-manager policy module. Overlay registration alone is not enough:
+        # cellSpurs's HLE kernel resolves PMs by FNV-1a fingerprint and skips
+        # every workload with "PM NOT LIFTED" when the fingerprint is absent.
+        echo "--- Lift SPU policy module ---"
         ${python}/bin/python3 tools/lift_policy_module.py || {
           echo "lift_policy_module failed" >&2
           exit 1
         }
+        ${python}/bin/python3 - <<'PY'
+        # cellSpurs resolves PMs by FNV-1a of the full 0x2F80-byte image; overlay
+        # registration alone leaves every workload as "PM NOT LIFTED".
+        import struct
+        from pathlib import Path
+
+        root = Path(".").resolve()
+        elf = (root / "game/EMAIN.ELF").read_bytes()
+        ea, size, entry, image_id = 0x014EAA80, 0x2F80, 0x2BC8, 300
+        phoff = struct.unpack_from(">Q", elf, 0x20)[0]
+        phentsize, phnum = struct.unpack_from(">HH", elf, 0x36)
+        off = None
+        for i in range(phnum):
+            p = phoff + i * phentsize
+            if struct.unpack_from(">I", elf, p)[0] != 1:
+                continue
+            p_offset, p_vaddr = struct.unpack_from(">QQ", elf, p + 8)
+            p_filesz = struct.unpack_from(">Q", elf, p + 0x20)[0]
+            if p_vaddr <= ea < p_vaddr + p_filesz:
+                off = p_offset + (ea - p_vaddr)
+                break
+        if off is None:
+            raise SystemExit("PM EA 0x%08X not in any PT_LOAD" % ea)
+        pm = elf[off : off + size]
+        if len(pm) != size:
+            raise SystemExit("short PM read")
+        h = 1469598103934665603
+        for b in pm:
+            h ^= b
+            h = (h * 1099511628211) & 0xFFFFFFFFFFFFFFFF
+        fn = "gt6_pm_spu_func_%08X" % entry
+        reg = root / "spu_policy/policy_register.c"
+        text = reg.read_text()
+        marker = "spu_workload_register_img(0x%016XULL" % h
+        if marker not in text:
+            if '#include "spu_workload.h"' not in text:
+                text = text.replace(
+                    '#include "spu_overlay_residency.h"\n',
+                    '#include "spu_overlay_residency.h"\n#include "spu_workload.h"\n',
+                    1,
+                )
+            if ("extern void %s(spu_context*);" % fn) not in text:
+                text = text.replace(
+                    "extern void gt6_pm_spu_recomp_register(void);",
+                    "extern void gt6_pm_spu_recomp_register(void);\n"
+                    "extern void %s(spu_context*);" % fn,
+                    1,
+                )
+            needle = "    if (!spu_overlay_register_verified_subregion("
+            insert = (
+                "    /* HLE kernel looks up PMs by fingerprint, not overlay EA. */\n"
+                "    spu_workload_register_img(0x%016XULL, %s, %d, \"gt6_pm\");\n"
+                % (h, fn, image_id)
+            )
+            if needle not in text:
+                raise SystemExit("policy_register.c: cannot find overlay registration site")
+            text = text.replace(needle, insert + needle, 1)
+            reg.write_text(text)
+        print("PM fingerprint 0x%016X registered as %s (image %d)" % (h, fn, image_id))
+        PY
+
+        # SGX audio codec/DSP jobs (from EMAIN). The independent JobChain policy
+        # needs game/firmware/libsre.prx; stub that piece when firmware is absent.
+        echo "--- Lift SGX audio modules ---"
+        ${python}/bin/python3 - <<'PY'
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, "tools")
+        sys.path.insert(0, "ps3recomp/tools")
+        import lift_audio_module as A
+        if not Path("game/firmware/libsre.prx").is_file():
+            A.lift_audio_pm = lambda: print(
+                "lift_audio_pm skipped: game/firmware/libsre.prx not present",
+                flush=True,
+            )
+        sys.argv = ["lift_audio_module.py"]
+        A.main()
+        PY
+        test -f spu_audio/audio_register.c || {
+          echo "lift_audio_module produced no audio_register.c" >&2
+          exit 1
+        }
+
+        # Optional AVX2/FMA PDI leaf transforms. They pin code_end=89744 for
+        # jobmod_9039b3cc346b; that bound only appears once entry_hints.json
+        # extends the static reachability scan. Gate on the pin, then fail hard.
+        if ${python}/bin/python3 -c '
+        import json, sys
+        m = next(x for x in json.load(open("spu_jobs/jobmods_manifest.json"))
+                 if x["name"] == "jobmod_9039b3cc346b_e0030")
+        sys.exit(0 if m.get("code_end") == 89744 else 1)
+        '; then
+          ${python}/bin/python3 tools/optimize_pdi_leaf.py || {
+            echo "optimize_pdi_leaf failed" >&2
+            exit 1
+          }
+          ${python}/bin/python3 tools/optimize_pdi_leaves.py || {
+            echo "optimize_pdi_leaves failed" >&2
+            exit 1
+          }
+        else
+          echo "PDI leaf opts skipped: jobmod_9039b3cc346b code_end pin needs entry_hints.json" >&2
+        fi
 
         echo "=== Pipeline complete ==="
       ''}
