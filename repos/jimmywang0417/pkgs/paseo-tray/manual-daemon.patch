@@ -1,0 +1,81 @@
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -31,6 +31,6 @@
+             cli_path: None,
+             home: None,
+-            auto_start_daemon: true,
+-            auto_stop_daemon: true,
++            auto_start_daemon: false,
++            auto_stop_daemon: false,
+             poll_interval_secs: 5,
+         }
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -349,7 +349,24 @@
+     }
+
++    fn managed() -> Settings {
++        Settings {
++            auto_start_daemon: true,
++            auto_stop_daemon: true,
++            ..Settings::default()
++        }
++    }
++
++    #[test]
++    fn lifecycle_is_opt_in() {
++        let settings: Settings = toml::from_str("").unwrap();
++        assert!(!settings.auto_start_daemon && !settings.auto_stop_daemon);
++        let explicit: Settings =
++            toml::from_str("auto_start_daemon=true\nauto_stop_daemon=true").unwrap();
++        assert_eq!(explicit, managed());
++    }
++
+     #[test]
+     fn first_poll_autostarts_a_stopped_daemon_once() {
+-        let (s, fx) = update(&state(Settings::default()), polled(Status::Stopped));
++        let (s, fx) = update(&state(managed()), polled(Status::Stopped));
+         assert_eq!(fx, [Effect::Spawn(Action::Start)]);
+         assert_eq!(s.status(), Status::Starting);
+@@ -368,5 +385,5 @@
+     #[test]
+     fn first_poll_leaves_running_daemon_alone_or_respects_setting() {
+-        let (_, fx) = update(&state(Settings::default()), polled(Status::Running));
++        let (_, fx) = update(&state(managed()), polled(Status::Running));
+         assert!(fx.is_empty());
+         let off = Settings {
+@@ -380,5 +397,5 @@
+     #[test]
+     fn quit_stops_daemon_then_exits_when_configured() {
+-        let (s, _) = update(&state(Settings::default()), polled(Status::Running));
++        let (s, _) = update(&state(managed()), polled(Status::Running));
+         let (s, fx) = update(&s, Event::Chose(Action::Quit));
+         assert_eq!(fx, [Effect::Spawn(Action::Stop)]);
+@@ -573,5 +590,5 @@
+     fn quit_before_the_first_poll_does_not_start_the_daemon() {
+         use LaunchAtLogin::*;
+-        let s = AppState::new(Settings::default(), Some(User));
++        let s = AppState::new(managed(), Some(User));
+         let (s, _) = saved(&s, Admin);
+         let (s, fx) = update(&s, Event::Terminate);
+@@ -592,5 +609,5 @@
+             error: None,
+         };
+-        let (s, _) = update(&state(Settings::default()), polled(Status::Running));
++        let (s, _) = update(&state(managed()), polled(Status::Running));
+         let (s, _) = saved(&s, User);
+         let (s, fx) = update(&s, Event::Terminate);
+@@ -672,5 +689,5 @@
+     #[test]
+     fn quit_while_busy_waits_for_the_command_before_stopping() {
+-        let (s, _) = update(&state(Settings::default()), polled(Status::Running));
++        let (s, _) = update(&state(managed()), polled(Status::Running));
+         let (s, _) = update(&s, Event::Chose(Action::Restart));
+         let (s, fx) = update(&s, Event::Chose(Action::Quit));
+@@ -696,5 +713,5 @@
+     #[test]
+     fn quit_while_stopping_exits_without_a_second_stop() {
+-        let (s, _) = update(&state(Settings::default()), polled(Status::Running));
++        let (s, _) = update(&state(managed()), polled(Status::Running));
+         let (s, _) = update(&s, Event::Chose(Action::Stop));
+         let (s, _) = update(&s, Event::Chose(Action::Quit));

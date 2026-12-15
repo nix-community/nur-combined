@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   schedule:
     # Monday 04:17 UTC updates every allow-listed package.
-    # 16:00 UTC every day updates github-rev, http-version, and github-version.
+    # Daily version checks also include individual entries marked daily.
     # Changed files are committed and pushed to main. Nothing is pushed when
     # nothing changed.
     - cron: "17 4 * * 1"
@@ -25,13 +25,23 @@ jobs:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
       - name: Bump packages listed in updates.nix
         env:
-          UPDATE_KINDS: ${{ github.event.schedule == '0 16 * * *' && 'github-rev,http-version,github-version' || '' }}
+          UPDATE_KINDS: ${{ github.event.schedule == '0 16 * * *' && 'github-rev,http-version,github-version,daily' || '' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 ./scripts/update.py
+      - name: Build changed AI packages before committing
+        shell: bash
+        run: |
+          rules=$(nix --extra-experimental-features 'nix-command flakes' eval --json --file ./updates.nix)
+          names=$(jq -r '.[] | select(has("tagPrefix") or .cargoLock) | .attribute' <<< "$rules")
+          for name in $names; do
+            if ! git diff --quiet -- "pkgs/$name"; then
+              nix --extra-experimental-features 'nix-command flakes' build --fallback --no-link ".#$name"
+            fi
+          done
       - name: Validate changed Typora plugin before committing
         run: |
           if ! git diff --quiet -- pkgs/typora/sources.nix; then
-            nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths \
+            nix --extra-experimental-features 'nix-command flakes' build --fallback --no-link --print-out-paths \
               .#typora .#typora.tests.layout .#typora.tests.runtime .#typora.tests.gui
           fi
       - name: Commit and push to main

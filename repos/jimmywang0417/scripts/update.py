@@ -14,6 +14,12 @@ Inputs:
     `nix store prefetch-file --name source --hash-type sha256 --json` supplies
     the hash.
 
+  Opt-in github-asset rules set tagPrefix (possibly empty), versionPattern
+  and optionally findAsset to select a stable platform build. The release
+  digest must match the download. sourceArchive pins a second archive of
+  the same tag for notices or resources. github-archive tracks only the
+  flat GitHub source tarball, with no Cargo regeneration.
+
   kind = "github-source":
     same version rule. The fetchFromGitHub hash is taken from
     `nix flake prefetch github:<owner>/<repo>/v<version>`.
@@ -49,9 +55,11 @@ Inputs:
     fileUrl, with "{version}" replaced. The nix expression keeps the
     version in the download URL, so that line is not edited separately.
 
+  --check reports available versions without downloading or writing packages.
+  Optional positional attributes restrict both checks and updates to listed items.
   UPDATE_KINDS, if set, is a comma-separated subset of kinds to process.
-  The daily cron sets it to github-rev,http-version,github-version. An empty
-  value updates every entry.
+  The daily cron selects github-rev,http-version,github-version,daily.
+  'daily' includes individual entries marked daily. An empty value selects all.
   GitHub API calls send Authorization: Bearer $GITHUB_TOKEN when that
   variable is set. Actions otherwise shares the unauthenticated rate limit.
 
@@ -65,6 +73,8 @@ Outputs:
 
 from __future__ import annotations
 
+import argparse
+import base64
 import json
 import os
 import re
@@ -95,7 +105,7 @@ def load_updates():
     return json.loads(raw)
 
 
-def github_json(url: str) -> dict:
+def github_json(url: str) -> dict | list:
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "nur-packages-update",
@@ -163,7 +173,7 @@ def prefetch_url(url: str) -> str:
     return json.loads(raw)["hash"]
 
 
-def prefetch_github_ref(owner: str, repo: str, ref: str) -> str:
+def prefetch_tree(owner: str, repo: str, ref: str) -> dict:
     raw = run(
         [
             "nix",
@@ -175,7 +185,11 @@ def prefetch_github_ref(owner: str, repo: str, ref: str) -> str:
             f"github:{owner}/{repo}/{ref}",
         ]
     )
-    return json.loads(raw)["hash"]
+    return json.loads(raw)
+
+
+def prefetch_github_ref(owner: str, repo: str, ref: str) -> str:
+    return prefetch_tree(owner, repo, ref)["hash"]
 
 
 def prefetch_github(owner: str, repo: str, version: str) -> str:
@@ -206,22 +220,83 @@ def regenerate_cargo_lock(owner: str, repo: str, version: str, dest: Path) -> No
         dest.write_bytes((src / "Cargo.lock").read_bytes())
 
 
+def version_key(version: str) -> tuple[int, ...]:
+    # All opted-in versions consist of numeric components (including bun.N).
+    return tuple(map(int, re.findall(r"[0-9]+", version)))
+
+
+def checked_release(item: dict) -> tuple[str, str, str | None]:
+    """Select a stable release with the exact platform asset and its GitHub digest."""
+    owner, repo = item["owner"], item["repo"]
+    if item.get("findAsset"):
+        releases = github_json(f"https://api.github.com/repos/{owner}/{repo}/releases?per_page=100")
+    else:
+        releases = [latest_release(owner, repo)]
+
+    prefix = item["tagPrefix"]
+    pattern = item.get("versionPattern", r"[0-9]+\.[0-9]+\.[0-9]+")
+    candidates = []
+    for release in releases:
+        tag = release["tag_name"]
+        if release.get("draft") or release.get("prerelease") or not tag.startswith(prefix):
+            continue
+        version = tag[len(prefix):]
+        if not re.fullmatch(pattern, version):
+            continue
+        if item["kind"] == "github-archive":
+            return version, f"https://github.com/{owner}/{repo}/archive/{tag}.tar.gz", None
+        name = item["asset"].format(version=version)
+        for asset in release["assets"]:
+            if asset["name"] == name:
+                url = f"https://github.com/{owner}/{repo}/releases/download/{tag}/{name}"
+                candidates.append((version, url, asset.get("digest")))
+    if not candidates:
+        raise SystemExit(f"{item['attribute']}: no stable release matching tag and Linux asset")
+    version, url, digest = max(candidates, key=lambda row: version_key(row[0]))
+    if not re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest or ""):
+        raise SystemExit(f"{item['attribute']}: missing or invalid release SHA-256")
+    sri = "sha256-" + base64.b64encode(bytes.fromhex(digest[7:])).decode()
+    return version, url, sri
+
+
 def update_asset(item: dict) -> bool:
     path = ROOT / item["file"]
     text = path.read_text()
     current = current_version(text)
-    version = latest_version(item["owner"], item["repo"])
+    owner, repo = item["owner"], item["repo"]
+    if "tagPrefix" in item:
+        version, url, expected = checked_release(item)
+        if version_key(version) < version_key(current):
+            print(f"{item['attribute']}: keeping {current}, release {version} is older")
+            return False
+    else:
+        # Existing recipes use v-prefixed URLs even if the API tag omits the v.
+        version = latest_version(owner, repo)
+        asset = item["asset"].format(version=version)
+        url = f"https://github.com/{owner}/{repo}/releases/download/v{version}/{asset}"
+        expected = None
     print(f"{item['attribute']}: {current} -> {version}")
     if version == current:
+        if expected and f'hash = "{expected}";' not in text:
+            raise SystemExit(f"{item['attribute']}: digest changed without a version bump")
         return False
-    asset = item["asset"].replace("{version}", version)
-    url = (
-        f"https://github.com/{item['owner']}/{item['repo']}"
-        f"/releases/download/v{version}/{asset}"
-    )
+
     sri = prefetch_url(url)
-    text = replace_once(text, r'version = "[^"]+";', f'version = "{version}";', "version")
-    text = replace_once(text, r'hash = "sha256-[^"]+";', f'hash = "{sri}";', "hash")
+    if expected is not None and sri != expected:
+        raise SystemExit(f"{item['attribute']}: release SHA-256 mismatch")
+    pins = {"version": version, "hash": sri}
+    if item.get("sourceArchive"):
+        tag = item["tagPrefix"] + version
+        pins["sourceHash"] = prefetch_url(
+            f"https://codeload.github.com/{owner}/{repo}/tar.gz/refs/tags/{tag}"
+        )
+    for key, value in pins.items():
+        if key != "version" and not re.fullmatch(r"sha256-[A-Za-z0-9+/]{43}=", value):
+            raise SystemExit(f"{item['attribute']}: invalid {key}")
+        text, count = re.subn(rf'(?m)^(\s*){key} = "[^"]+";',
+                              lambda m: f'{m[1]}{key} = "{value}";', text)
+        if count != 1:
+            raise SystemExit(f"{item['attribute']}: expected one {key}, found {count}")
     path.write_text(text)
     return True
 
@@ -252,7 +327,24 @@ def update_rev(item: dict) -> bool:
     print(f"{item['attribute']}: {', '.join(current)} -> {rev}")
     if all(item_rev == rev for item_rev in current):
         return False
-    sri = prefetch_github_ref(item["owner"], item["repo"], rev)
+    if not re.fullmatch(r"[0-9a-fA-F]{40}", rev) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise SystemExit(f"{item['attribute']}: invalid commit or date")
+    if item.get("cargoLock"):
+        import tomllib
+
+        tree = prefetch_tree(item["owner"], item["repo"], rev)
+        sri = tree["hash"]
+        source = Path(tree["storePath"]) / "Cargo.lock"
+        if source.is_symlink():
+            raise SystemExit("refusing symlinked Cargo.lock")
+        lock = source.read_bytes()
+        packages = tomllib.loads(lock.decode()).get("package")
+        if not isinstance(packages, list) or not packages:
+            raise SystemExit("missing Cargo packages in pinned source")
+    else:
+        sri = prefetch_github_ref(item["owner"], item["repo"], rev)
+    if not re.fullmatch(r"sha256-[A-Za-z0-9+/]{43}=", sri):
+        raise SystemExit(f"{item['attribute']}: invalid source SHA-256")
     text, rev_count = re.subn(r'rev = "[0-9a-fA-F]+";', f'rev = "{rev}";', text)
     text, hash_count = re.subn(r'hash = "sha256-[^"]+";', f'hash = "{sri}";', text)
     if rev_count < 1 or hash_count != rev_count:
@@ -267,7 +359,17 @@ def update_rev(item: dict) -> bool:
             f'version = "0-unstable-{day}";',
             "version",
         )
-    path.write_text(text)
+    if item.get("cargoLock"):
+        lock_path = path.with_name("Cargo.lock")
+        previous = lock_path.read_bytes()
+        lock_path.write_bytes(lock)
+        try:
+            path.write_text(text)
+        except OSError:
+            lock_path.write_bytes(previous)
+            raise
+    else:
+        path.write_text(text)
     return True
 
 
@@ -390,18 +492,61 @@ def update_release_version(item: dict) -> bool:
     return True
 
 
+def check_version(item: dict) -> None:
+    """Compare only metadata. Never regenerate a lock file or write a pin."""
+    text = (ROOT / item["file"]).read_text()
+    kind = item["kind"]
+    owner, repo = item["owner"], item["repo"]
+    if kind == "github-rev":
+        current = ", ".join(dict.fromkeys(current_revs(text)))
+        latest, _ = latest_commit(owner, repo)
+    elif kind == "typora-plugin":
+        current = re.search(r'pluginVersion = "([^"]+)";', text)[1]
+        latest = latest_version(owner, repo)
+    else:
+        current = current_version(text)
+        if "tagPrefix" in item:
+            latest, _, expected = checked_release(item)
+            if latest == current and expected and f'hash = "{expected}";' not in text:
+                raise SystemExit(f"{item['attribute']}: digest changed without a version bump")
+        elif kind == "http-version":
+            latest = latest_http_version(item)
+        elif kind == "github-version":
+            latest = release_version(owner, repo)
+        else:
+            latest = latest_version(owner, repo)
+    print(f"{item['attribute']}: {current} -> {latest}")
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Check or update packages listed in updates.nix.")
+    parser.add_argument("--check", action="store_true", help="only compare upstream metadata")
+    parser.add_argument("attributes", nargs="*", help="limit the run to these allow-listed attributes")
+    args = parser.parse_args()
+    items = load_updates()
+    unknown = set(args.attributes) - {item["attribute"] for item in items}
+    if unknown:
+        parser.error("unknown attributes: " + ", ".join(sorted(unknown)))
     changed = False
     allowed = {
         part.strip()
         for part in os.environ.get("UPDATE_KINDS", "").split(",")
         if part.strip()
     }
-    for item in load_updates():
-        kind = item["kind"]
-        if allowed and kind not in allowed:
+    errors = []
+    for item in items:
+        if args.attributes and item["attribute"] not in args.attributes:
             continue
-        if kind == "github-asset":
+        kind = item["kind"]
+        if allowed and kind not in allowed and not ("daily" in allowed and item.get("daily")):
+            continue
+        if args.check:
+            try:
+                check_version(item)
+            except (OSError, ValueError, KeyError, SystemExit) as error:
+                errors.append(f"{item['attribute']}: {error}")
+            continue
+        if kind in ("github-asset", "github-archive"):
             changed = update_asset(item) or changed
         elif kind == "github-source":
             changed = update_source(item) or changed
@@ -415,7 +560,9 @@ def main() -> None:
             changed = update_release_version(item) or changed
         else:
             raise SystemExit(f"unknown kind {kind} for {item['attribute']}")
-    if not changed:
+    if errors:
+        raise SystemExit("\n".join(errors))
+    if not args.check and not changed:
         print("no upstream changes")
 
 

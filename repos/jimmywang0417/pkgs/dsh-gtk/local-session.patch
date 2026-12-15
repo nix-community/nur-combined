@@ -1,0 +1,46 @@
+--- a/dsh-gtk.c
++++ b/dsh-gtk.c
+@@ -85,6 +85,8 @@
+ }
+
+ static void load_with_token(void) {
++    /* Never forward a local session token to a user-supplied server. */
++    if (g_strcmp0(base_url, DEFAULT_URL) != 0) return;
+     const char *tok = g_getenv("DSH_WEB_TOKEN");
+     char *owned = NULL;
+     if (!tok || !*tok) {
+@@ -561,7 +563,11 @@
+                                   APP_INDICATOR_CATEGORY_APPLICATION_STATUS);
+     app_indicator_set_status(indicator, APP_INDICATOR_STATUS_PASSIVE);
+     app_indicator_set_menu(indicator, GTK_MENU(menu));
+-    g_signal_connect(indicator, "activate", G_CALLBACK(on_indicator_activate), NULL);
++    /* Older Ayatana versions only expose a secondary activation target. */
++    if (g_signal_lookup("activate", G_OBJECT_TYPE(indicator)) != 0)
++        g_signal_connect(indicator, "activate", G_CALLBACK(on_indicator_activate), NULL);
++    else
++        app_indicator_set_secondary_activate_target(indicator, mi_show);
+
+     /* register once the watcher is present; poll until then (magpie pattern) */
+     g_timeout_add(1000, watcher_poll, NULL);
+@@ -593,7 +599,7 @@
+     int owner;
+
+     /* GTK consumes its own options; ours stay in argv. */
+-    gtk_init(&argc, &argv);
++    gboolean has_display = gtk_init_check(&argc, &argv);
+
+     base_url = g_strdup(DEFAULT_URL);
+     for (int i = 1; i < argc; i++) {
+@@ -613,6 +619,12 @@
+         }
+     }
+
++    if (!has_display) {
++        g_printerr("dsh-gtk: cannot open display\n");
++        g_free(base_url);
++        return 1;
++    }
++
+     /* Single instance: whoever owns BUS_NAME is the running window. A second
+      * process forwards Toggle/Activate there and exits before touching GTK. */
+     bus = get_session_bus();

@@ -1,0 +1,3 @@
+{"timestamp":"2026-12-15T11:00:00.000Z","type":"session_meta","payload":{"id":"12345678-1234-5678-9123-456789012345","cwd":"/workspace/demo","timestamp":"2026-12-15T11:00:00.000Z"}}
+{"timestamp":"2026-12-15T11:00:01.000Z","type":"turn_context","payload":{"cwd":"/workspace/demo","model":"gpt-5"}}
+{"timestamp":"2026-12-15T11:00:02.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":41,"cached_input_tokens":0,"output_tokens":17,"reasoning_output_tokens":0,"total_tokens":58},"last_token_usage":{"input_tokens":41,"cached_input_tokens":0,"output_tokens":17,"reasoning_output_tokens":0,"total_tokens":58}}}}

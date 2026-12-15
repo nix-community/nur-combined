@@ -2,6 +2,134 @@
 # read this file with `nix eval --file ./updates.nix --json`.
 # A package is updated only when it appears here.
 [
+  # AI tools. Only accept the selected stable tag family and Linux artifact.
+  {
+    attribute = "paseo-bun";
+    file = "pkgs/paseo-bun/default.nix";
+    owner = "maci0";
+    repo = "paseo-bun";
+    kind = "github-asset";
+    asset = "paseo-bun-desktop-{version}-linux-x64-aot.tar.gz";
+    tagPrefix = "bun-aot-v";
+    versionPattern = "[0-9]+[.][0-9]+[.][0-9]+-bun[.][0-9]+";
+  }
+  {
+    attribute = "codexhub";
+    file = "pkgs/codexhub/default.nix";
+    owner = "happy-loki";
+    repo = "codexhub";
+    kind = "github-asset";
+    asset = "CodexHub.Linux.x86_64.AppImage";
+    tagPrefix = "v";
+  }
+  {
+    attribute = "dsh-gtk";
+    file = "pkgs/dsh-gtk/default.nix";
+    owner = "abcabc0330";
+    repo = "dsh-gtk";
+    kind = "github-archive";
+    asset = "";
+    tagPrefix = "v";
+  }
+  {
+    attribute = "paseo-tray";
+    file = "pkgs/paseo-tray/default.nix";
+    owner = "ArcticLampyrid";
+    repo = "paseo-tray";
+    kind = "github-rev";
+    asset = "";
+    cargoLock = true;
+  }
+  {
+    attribute = "herdr-corral";
+    file = "pkgs/herdr-corral/default.nix";
+    owner = "xifan2333";
+    repo = "herdr-corral";
+    kind = "github-asset";
+    asset = "herdr-corral-{version}-x86_64.tar.xz";
+    tagPrefix = "v";
+    sourceArchive = true;
+  }
+  {
+    attribute = "thyra";
+    file = "pkgs/thyra/default.nix";
+    owner = "Yubo-Cao";
+    repo = "thyra";
+    kind = "github-asset";
+    asset = "thyra-linux-x64.tar.xz";
+    tagPrefix = "v";
+    sourceArchive = true;
+  }
+  {
+    attribute = "deepseek-harness-eac";
+    file = "pkgs/deepseek-harness-eac/default.nix";
+    owner = "Ebony-Vinyl";
+    repo = "EAC-Desktop";
+    kind = "github-asset";
+    asset = "Deepseek.Harness.EAC_{version}_amd64.deb";
+    tagPrefix = "v";
+    findAsset = true;
+  }
+  {
+    attribute = "autohand-cli";
+    file = "pkgs/autohand-cli/default.nix";
+    owner = "autohandai";
+    repo = "code-cli";
+    kind = "github-asset";
+    asset = "autohand-linux-x64";
+    tagPrefix = "v";
+    sourceArchive = true;
+  }
+  {
+    attribute = "stakpak";
+    file = "pkgs/stakpak/default.nix";
+    owner = "stakpak";
+    repo = "agent";
+    kind = "github-asset";
+    asset = "stakpak-linux-x86_64.tar.gz";
+    tagPrefix = "v";
+    sourceArchive = true;
+  }
+  {
+    attribute = "hc-tui";
+    file = "pkgs/hc-tui/default.nix";
+    owner = "followcat";
+    repo = "hc-tui";
+    kind = "github-asset";
+    asset = "hc-tui-{version}-x86_64-unknown-linux-musl.tar.gz";
+    tagPrefix = "v";
+  }
+  {
+    attribute = "hapi";
+    file = "pkgs/hapi/default.nix";
+    owner = "tiann";
+    repo = "hapi";
+    kind = "github-asset";
+    asset = "hapi-linux-x64-baseline.tar.gz";
+    tagPrefix = "v";
+    sourceArchive = true;
+  }
+  {
+    attribute = "vtcode";
+    file = "pkgs/vtcode/default.nix";
+    owner = "vinhnx";
+    repo = "VTCode";
+    kind = "github-asset";
+    asset = "vtcode-{version}-x86_64-unknown-linux-musl.tar.gz";
+    tagPrefix = "";
+    sourceArchive = true;
+  }
+  {
+    attribute = "token-monitor";
+    daily = true;
+    file = "pkgs/token-monitor/sources.nix";
+    owner = "Javis603";
+    repo = "token-monitor";
+    kind = "github-asset";
+    asset = "Token-Monitor-{version}.AppImage";
+    tagPrefix = "v";
+  }
+
   {
     attribute = "qoder-cn";
     file = "pkgs/qoder-cn/default.nix";
@@ -52,14 +180,6 @@
     repo = "animeko";
     kind = "github-asset";
     asset = "ani-{version}-linux-x86_64.appimage";
-  }
-  {
-    attribute = "token-monitor";
-    file = "pkgs/token-monitor/sources.nix";
-    owner = "Javis603";
-    repo = "token-monitor";
-    kind = "github-asset";
-    asset = "Token-Monitor-{version}.AppImage";
   }
   {
     attribute = "claude-cage";

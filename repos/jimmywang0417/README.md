@@ -1,33 +1,127 @@
 # nur-packages
 
-[![Cachix 发布状态](https://github.com/JimmyWang0417/nur-packages/actions/workflows/cachix.yml/badge.svg?branch=main)](https://github.com/JimmyWang0417/nur-packages/actions/workflows/cachix.yml)
+**English** · [简体中文](README.zh-CN.md)
 
-JimmyWang0417 的 NUR 仓库。nixpkgs 固定在 `github:NixOS/nixpkgs/nixos-26.05`。完整调用约定在 [docs/接口.md](docs/接口.md)。
+[![Cachix builds](https://github.com/JimmyWang0417/nur-packages/actions/workflows/cachix.yml/badge.svg?branch=main)](https://github.com/JimmyWang0417/nur-packages/actions/workflows/cachix.yml)
 
-主题包和每日更新都在本仓库。调用方只引用输出。
+JimmyWang0417’s NUR repository provides coding agents, desktop applications, developer tools and themes for `x86_64-linux`. The [flake](flake.nix) pins `github:NixOS/nixpkgs/nixos-26.05`. Each package name below links to its recipe, including the current version and source hash.
 
-可通过 flake 的 `packages`、`overlays.default` 或 NUR 的 `default.nix` 引用软件包。使用调用方的 nixpkgs 时，安装 Typora、Qoder 等专有包需要配置 `allowUnfree`。
+[AI tools](#ai-coding-tools) · [Other packages](#other-packages) · [Wallpapers](#wallpapers) · [Cachix](#cachix) · [Package interfaces in Chinese](docs/接口.md)
 
-DedSec 可用 `nixosModules.grub-theme-dedsec` 配置，Qoder 和 Trae CN 支持通过 `override` 设置启动参数，WhiteSur 暴露了可直接引用的资源路径。用法见 [包级接口](docs/接口.md#2-公共软件包)。
+## Build and install
 
-## 使用 Cachix 二进制缓存
+From a checkout with `nix-command` and `flakes` enabled, build the complete Paseo Bun suite and check both commands without installing it.
 
-公开缓存 `jimmywang0417` 提供可再分发的 `x86_64-linux` 构建。 [打开 Cachix 缓存](https://app.cachix.org/cache/jimmywang0417)
+```bash
+out=$(nix build --no-link --print-out-paths .#paseo-bun)
+"$out/bin/paseo-bun" --version
+"$out/bin/paseo-bun-desktop" --version
+```
 
-安装 Cachix CLI 后，可以启用缓存并试构建 `breath-wallpapers`。 [Cachix 使用文档](https://docs.cachix.org/using-a-cache)
+To install the local package in your user profile, run `nix profile add .#paseo-bun`. For a published package, replace `.#` with `github:JimmyWang0417/nur-packages#`. Local changes are only available from the checkout.
+
+- **Flake** — Use `packages.x86_64-linux.paseo-bun`.
+- **Overlay** — Add `overlays.default` to your overlays and use `pkgs.paseo-bun`, for example in `environment.systemPackages`.
+- **NUR** — Use `pkgs.nur.repos.jimmywang0417.paseo-bun` or use `import ./default.nix { inherit pkgs; }` from this repository.
+
+When you supply nixpkgs, allow unfree packages such as Typora and Qoder through `allowUnfree` or a suitable `allowUnfreePredicate`. The flake also exposes the local-only DevEco tools `hdx` and `deveco-studio` separately from the public NUR package set.
+
+## AI coding tools
+
+Installation does not register services, enable remote access or configure chat accounts. Starting an application may create its data directory or start a local process. See the [command and configuration reference](docs/接口.md#ai-编程工具) and [AUR coverage and reuse decisions](docs/AI补包TODO.md) in Chinese.
+
+| Package | Upstream | Commands and requirements |
+| --- | --- | --- |
+| [`paseo-bun`](pkgs/paseo-bun/default.nix) | [Paseo Bun](https://github.com/maci0/paseo-bun) | `paseo-bun` provides the Bun AOT CLI and Elysia daemon. Run `paseo-bun-desktop` for the Tauri v2 desktop. |
+| [`paseo-tray`](pkgs/paseo-tray/default.nix) | [Paseo Tray](https://github.com/ArcticLampyrid/paseo-tray) | `paseo-tray` is a Rust tray app for KDE. Provide `paseo` on PATH or set `cli_path` in `~/.config/paseo-tray/config.toml`. Automatic daemon start and stop default to off. |
+| [`codexhub`](pkgs/codexhub/default.nix) | [CodexHub](https://github.com/happy-loki/codexhub) | `codexhub` bridges Codex and Feishu. Requires X11 or XWayland. Supply Codex and account credentials separately. Use `--help` to check the launcher. |
+| [`hapi`](pkgs/hapi/default.nix) | [HAPI](https://github.com/tiann/hapi) | `hapi` includes `hapi hub` and `hapi runner`. Use `hapi --version` to inspect the package. In 0.37.3, `hapi hub --help` starts the Hub. Set `HAPI_HOME` to isolate data. |
+| [`herdr-corral`](pkgs/herdr-corral/default.nix) | [Corral](https://github.com/xifan2333/herdr-corral) | `corral` and `corral-github` provide file, source control and GitHub panels. Plugin mode needs Herdr ≥0.7.0. Sign in to `gh` separately for GitHub. |
+| [`thyra`](pkgs/thyra/default.nix) | [Thyra](https://github.com/Yubo-Cao/thyra) | `thyra --host 127.0.0.1 --open` serves the embedded PWA. Use a separate Herdr with protocol 22. The tested build is `0.9.1-thyra.4`. The package includes font and artwork notices. |
+| [`hc-tui`](pkgs/hc-tui/default.nix) | [HC TUI](https://github.com/followcat/hc-tui) | `hc-tui` is a terminal frontend for Herdr Core. Provide `hc` on PATH. It may start the backend when no session exists. |
+| [`dsh-gtk`](pkgs/dsh-gtk/default.nix) | [DSH GTK](https://github.com/abcabc0330/dsh-gtk) | Start `dsh web` from DeepSeek Harness, then run `dsh-gtk`. This GTK 3 and WebKitGTK 4.1 tray frontend defaults to `127.0.0.1:3080`. |
+| [`deepseek-harness-eac`](pkgs/deepseek-harness-eac/default.nix) | [EAC Desktop](https://github.com/Ebony-Vinyl/EAC-Desktop) | `deepseek-harness-eac` runs the DSH workbench with Node.js 24, npm, ripgrep and libvips from nixpkgs. Only releases with a Linux amd64 deb qualify. |
+| [`autohand-cli`](pkgs/autohand-cli/default.nix) | [Autohand](https://github.com/autohandai/code-cli) | `autohand` and `autohand --acp` use the standalone CLI without ahtraces. [Commercial terms](https://github.com/autohandai/code-cli/blob/v0.9.15/COMMERCIAL.md) restrict use and redistribution, so this package is marked unfree and excluded from Cachix. |
+| [`stakpak`](pkgs/stakpak/default.nix) | [Stakpak](https://github.com/stakpak/agent) | `stakpak` and `stakpak acp` share one static binary for both AUR names (`stakpak-bin` and `agent-tui-bin`). Offline update checks can print a warning. |
+| [`vtcode`](pkgs/vtcode/default.nix) | [VT Code](https://github.com/vinhnx/VTCode) | Run `vtcode` for the CLI or `VT_ACP_ENABLED=1 vtcode acp` for ACP. Includes the manual page. |
+| [`token-monitor`](pkgs/token-monitor/default.nix) | [Token Monitor](https://github.com/Javis603/token-monitor) | `token-monitor` shows live token usage, costs and account limits. Run `token-monitor --version` to check the application version. |
+
+### Using Paseo Bun alongside Paseo
+
+This repository packages a [third-party Apache-2.0 fork](https://github.com/maci0/paseo-bun). It covers the [AUR source](https://aur.archlinux.org/packages/paseo-bun) and [binary](https://aur.archlinux.org/packages/paseo-bun-bin) channels with one Nix package. It uses the complete upstream Linux x64 desktop archive, keeps the `-bun.N` revision and installs the matching daemon beside the desktop executable. It leaves `paseo` and `paseo-server` available to standard Paseo.
+
+Both variants use `~/.paseo` by default. To try the fork separately, export the same distinct `PASEO_HOME` for both commands before launch. Opening the desktop may start or reuse a daemon that stays running after the window closes. Avoid running two daemons against one data directory.
+
+The fork lacks some Electron IPC, embedded Chromium automation and updater features. No same-machine comparison has established memory or token savings.
+
+### Token Monitor
+
+The Linux desktop app reads local session records for the tools you enable. You can use it on one machine without setting up a sync hub. The package extracts the app from the upstream AppImage and runs it with nixpkgs Electron. It keeps the [custom tokscale build](https://github.com/Javis603/token-monitor/blob/v0.109.0/scripts/vendor/tokscale.json) private to the app because it groups usage by workspace and session. The package leaves the `tokscale` command on your PATH untouched.
+
+Check the pinned version from the checkout, then start the desktop app. The first command works without a graphical session. The repository checks for stable Linux releases daily.
+
+```bash
+nix eval --raw .#token-monitor.version
+nix run .#token-monitor
+```
+
+## Other packages
+
+The examples use the [overlay](overlay.nix). The [package interfaces](docs/接口.md#2-公共软件包) show how to set launch flags with `override` for Qoder and Trae CN and reference WhiteSur resources directly.
+
+| Package | Upstream | Packaging and usage |
+| --- | --- | --- |
+| [`pkgs.crm`](pkgs/crm/default.nix) | [crm](https://github.com/wtklbm/crm) | Uses `buildRustPackage` with a checked-in `Cargo.lock`. The [AUR recipe](https://aur.archlinux.org/packages/crm) runs `cargo update -w` during builds. |
+| [`pkgs.docker-easyconnect`](pkgs/docker-easyconnect/default.nix) | [hagb/docker-easyconnect](https://github.com/docker-easyconnect/docker-easyconnect) | `dockerTools.pullImage` pins the linux/amd64 GUI image by digest. No host deb is installed. Upstream maps localhost ports `5901`, `1080` and `8888`. OCI tags are updated manually. |
+| [`pkgs.animeko`](pkgs/animeko/default.nix) | [Animeko](https://github.com/open-ani/animeko) | Pins the official AppImage with `fetchurl`, wraps `animeko` with `wrapType2` and uses its icon with `makeDesktopItem`. The `animeko-appimage` PKGBUILD is unnecessary. |
+| [`pkgs.botmux`](pkgs/botmux/default.nix) | [Botmux](https://github.com/deepcoldy/botmux) | Uses `fetchurl` for the official ELF and adds `tmux` to PATH. |
+| [`pkgs.claude-cage`](pkgs/claude-cage/default.nix) | [Claude Cage](https://github.com/Lee-xeo/Claude-Cage) | Unpacks the official amd64 deb and adds QEMU, OpenSSH and Git to PATH. Tracks weekly GitHub releases independently of `claude-cage-bin`. |
+| [`pkgs.cc-switch`](pkgs/cc-switch/default.nix) | [CC Switch](https://github.com/farion1231/cc-switch) | Builds from source. Configure the Linux tray quick panel in the app or set `enableLinuxQuickPanelByDefault`. |
+| [`pkgs.qoder-cn`](pkgs/qoder-cn/default.nix) | [Qoder CN](https://qoder.com.cn) | Shared recipe for the China deb `Qoder-CN-linux-amd64.deb`. Supports `extraFlags` and requires unfree packages. |
+| [`pkgs.qoder`](pkgs/qoder/default.nix) | [Qoder](https://qoder.com) | Shared recipe for the international deb `Qoder-linux-amd64.deb`. Supports `extraFlags` and requires unfree packages. |
+| [`pkgs.trae-cn`](pkgs/trae-cn/default.nix) | [Trae CN](https://www.trae.com.cn/) | Unfree `TRAE_CN-linux-x64.deb` with `extraFlags`. Daily checks use the CDN build number. The international edition is available as `nur.repos.lonerOrz.trae`. |
+| [`pkgs.xjtutoolbox`](pkgs/xjtutoolbox/default.nix) | [XJTUToolBox](https://github.com/yan-xiaoo/XJTUToolBox) | Uses the upstream AppImage directly, skipping the AUR pacman archive. |
+| [`pkgs.xjtu-course-genius`](pkgs/xjtu-course-genius/default.nix) | [XJTU Course Genius](https://github.com/Hz162/XJTU-Course-Genius) | Fetches the deb from GitHub releases independently of the AUR repository. |
+| [`pkgs.xjtu-dzhz`](pkgs/xjtu-dzhz/default.nix) | [Dai Zong He Zi](https://github.com/xjtu-dzhz/dzhz) | Keeps the amd64 deb launcher and menu entry and uses Java and libraries from nixpkgs. |
+| [`pkgs.hokit`](pkgs/hokit/default.nix) | [HoKit](https://github.com/yabi-zzh/HoKit) | Wraps the x86_64 AppImage with nixpkgs libraries and prefers `hdc` on PATH. Requires unfree packages. |
+| [`pkgs.grub-theme-dedsec`](pkgs/grub-theme-dedsec/default.nix) | [DedSec](https://github.com/VandalByte/dedsec-grub2-theme) | Also available through `nixosModules.grub-theme-dedsec`. Defaults to the `fuckery` background, 1440p and color icons. All three are configurable. |
+| [`pkgs.tela-icon-theme`](pkgs/tela-icon-theme/default.nix) | [Tela](https://github.com/vinceliuice/Tela-icon-theme) | Installs the standard-color `Tela` directory only, without recoloring or the dark and light variants. |
+| [`pkgs.typora`](pkgs/typora/default.nix) | [Typora with plugins](https://aur.archlinux.org/packages/typora-free-with-plugin) | Pins the free beta and [plugin sources](pkgs/typora/sources.nix), keeps settings in the user’s home and supports source, plugin and launch overrides. Requires unfree packages. [Tests and usage](docs/typora.md). |
+
+```bash
+nix --extra-experimental-features 'nix-command flakes' build --no-link .#animeko
+nix --extra-experimental-features 'nix-command flakes' build --no-link .#typora
+```
+
+## Wallpapers
+
+| Package | Upstream | Contents |
+| --- | --- | --- |
+| [`pkgs.breath-wallpapers`](pkgs/breath-wallpapers/default.nix) | [Breath](https://github.com/manjaro-contrib/artwork-themes-breath) | Installs Bamboo, Bamboo at Night, North and Foreland under `share/wallpapers`. [Manjaro mirror](https://code.manjaro.org/artwork/breath) |
+| [`pkgs.endeavouros-wallpapers`](pkgs/endeavouros-wallpapers/default.nix) | [EndeavourOS Branding](https://github.com/endeavouros-team/Branding) | Installs the official default and light wallpapers under `share/wallpapers`. |
+| [`pkgs.endeavouros-community-wallpapers`](pkgs/endeavouros-community-wallpapers/default.nix) | [Community wallpapers](https://github.com/EndeavourOS-Community-Editions/Community-wallpapers) | Installs both the classic and community collections under `share/wallpapers`. |
+| [`pkgs.whitesur-kde`](pkgs/whitesur-kde/default.nix) | [WhiteSur KDE](https://github.com/vinceliuice/WhiteSur-kde) | Installs light and dark `3840x2160.jpg` files from `wallpaper/WhiteSur` and the `WhiteSur` decoration from `aurorae/main/WhiteSur/`. |
+
+## Cachix
+
+The [public cache](https://app.cachix.org/cache/jimmywang0417) serves redistributable `x86_64-linux` builds. With the [Cachix CLI](https://docs.cachix.org/using-a-cache) installed, enable the cache for all eligible packages.
 
 ```bash
 cachix use jimmywang0417
-nix --extra-experimental-features 'nix-command flakes' build --no-link \
-  'github:JimmyWang0417/nur-packages#breath-wallpapers'
 ```
 
-Nix 在 store 路径一致时直接下载构建产物。直接使用本仓库的 flake 会采用仓库锁定的 nixpkgs。通过 NUR 使用时，调用方的 nixpkgs 版本和软件包参数也会影响缓存命中。
+Nix reuses an output when its store path matches. The flake uses this repository’s locked nixpkgs. Different nixpkgs revisions or package arguments in a NUR consumer can change the resulting path.
+
+On a cache miss, Nix checks its other substituters and can build the package locally. Use [`--fallback`](https://nix.dev/manual/nix/latest/command-ref/conf-file.html#conf-fallback) if a cache advertises a path but the download fails. The build still needs its sources and dependencies.
+
+```bash
+nix build --fallback --no-link .#paseo-tray
+```
 
 <details>
-<summary>NixOS 声明式配置</summary>
+<summary>Declarative NixOS configuration</summary>
 
-把以下设置加入 NixOS 配置，再重建系统。
+Add these settings to your NixOS configuration and rebuild.
 
 ```nix
 {
@@ -42,35 +136,8 @@ Nix 在 store 路径一致时直接下载构建产物。直接使用本仓库的
 
 </details>
 
-推送到 `main` 或自动更新成功后，GitHub Actions 会发布构建。仓库变量 `CACHIX_CACHE_NAME` 指向 `jimmywang0417`，上传凭据保存在仓库密钥 `CACHIX_AUTH_TOKEN`。 [查看发布工作流](.github/workflows/cachix.yml)
+The [Cachix workflow](.github/workflows/cachix.yml) publishes eligible builds after pushes to `main` or a manual run. When the updater finishes successfully, Cachix builds run only if `main` has advanced since the update started. The repository variable `CACHIX_CACHE_NAME` selects `jimmywang0417`. The upload token is stored in the repository secret `CACHIX_AUTH_TOKEN`.
 
-## 已打包
+## Updates
 
-| 属性 | 版本 | 来源 | 相对 AUR 改了什么 | 如何引用 |
-| --- | --- | --- | --- | --- |
-| `crm` | 0.2.2 | [AUR crm](https://aur.archlinux.org/packages/crm)，上游 [wtklbm/crm](https://github.com/wtklbm/crm) | AUR 构建时 `cargo update -w`。这里用 `buildRustPackage` 和提交的 `Cargo.lock` | 可以，`pkgs.crm` |
-| `docker-easyconnect` | 7.6.7 | [hagb/docker-easyconnect](https://github.com/docker-easyconnect/docker-easyconnect) 的 GUI 镜像 | 不安装宿主机 Sangfor deb。`dockerTools.pullImage` 钉住 linux/amd64 的镜像 digest。上游 GUI 在 localhost 发布 `5901`、`1080`、`8888` | 可以，`pkgs.docker-easyconnect`。`updates.nix` 还不跟踪 OCI tag |
-| `animeko` | 6.4.0 | [open-ani/animeko](https://github.com/open-ani/animeko/releases/tag/v6.4.0) v6.4.0 官方 AppImage | 不采用 AUR `animeko-appimage` 的 PKGBUILD。`fetchurl` 固定哈希，`wrapType2` 提供 `animeko`，桌面项用 `makeDesktopItem`，图标取自 AppImage | 可以，`pkgs.animeko` |
-| `token-monitor` | 每周自动更新 | [官方 AppImage](https://github.com/Javis603/token-monitor/releases/latest) | 使用上游原版，仅适配 Nix 运行环境和桌面入口。 |
-| `botmux` | 3.59.15 | [deepcoldy/botmux](https://github.com/deepcoldy/botmux/releases/tag/v3.59.15) | `fetchurl` 安装官方 ELF，并把 `tmux` 放进 `PATH` | 可以，`pkgs.botmux` |
-| `claude-cage` | 0.1.8 | [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage/releases/tag/v0.1.8) 官方 `Cage-0.1.8-linux-amd64.deb` | AUR `claude-cage-bin` 仍是 0.1.7rc.1。这里 `fetchurl` 固定 0.1.8，解包官方 deb，并把 QEMU、OpenSSH、git 放进 `PATH` | 可以，`pkgs.claude-cage`。每周 `github-asset` 更新也在本仓库 |
-| `cc-switch` | 4.0.40 | [farion1231/cc-switch 源码](https://github.com/farion1231/cc-switch/tree/v4.0.40) | Linux 托盘快捷面板支持应用内开关和打包默认值 `enableLinuxQuickPanelByDefault` | `pkgs.cc-switch` |
-| `qoder-cn` | 0.6.2 | [Qoder CN](https://qoder.com.cn) 官方 `Qoder-CN-linux-amd64.deb` | 用共用配方解包中国版 deb | `pkgs.qoder-cn`，需要 `allowUnfree`。支持 `extraFlags` |
-| `qoder` | 0.6.2 | [Qoder](https://qoder.com) 官方 `Qoder-linux-amd64.deb` | 用共用配方解包国际版 deb | `pkgs.qoder`，需要 `allowUnfree`。支持 `extraFlags` |
-| `trae-cn` | 2.3.105403 | [Trae CN](https://www.trae.com.cn/) 官方 `TRAE_CN-linux-x64.deb`，应用版本 3.4.22 | 国际版继续用 NUR `lonerOrz.trae`，这里不复制。版本号是 CDN 构建号 | 可以，需要 `allowUnfree`。系统安装这个。每日 `http-version` 读中国版清单 |
-| `xjtutoolbox` | 1.4.1 | [yan-xiaoo/XJTUToolBox](https://github.com/yan-xiaoo/XJTUToolBox/releases/tag/v1.4.1) 的 AppImage | 不再拆 AUR 用的 pacman `.pkg.tar.zst` | 可以，`pkgs.xjtutoolbox` |
-| `xjtu-course-genius` | 4.6.1 | [Hz162/XJTU-Course-Genius](https://github.com/Hz162/XJTU-Course-Genius/releases/tag/v4.6.1) 的 deb | AUR 仓库是空的，直接取 GitHub release | 可以，`pkgs.xjtu-course-genius` |
-| `xjtu-dzhz` | 6.2.2 | [岱宗盒子 Linux amd64 deb](https://github.com/xjtu-dzhz/dzhz/releases/tag/v6.2.2) | 保留上游启动器和桌面入口，复用 nixpkgs 的 Java 和系统库 | `pkgs.xjtu-dzhz` |
-| `hokit` | 1.8.10 | [HoKit Linux x86_64 AppImage](https://github.com/yabi-zzh/HoKit/releases/tag/v1.8.10) | 使用 nixpkgs 的 AppImage 封装和系统库，优先使用 PATH 中已有的 `hdc` | `pkgs.hokit`，需要 `allowUnfree` |
-| `grub-theme-dedsec` | 0-unstable-2025-10-24 | [VandalByte/dedsec-grub2-theme](https://github.com/VandalByte/dedsec-grub2-theme) `bbfe078386545688727f44897a7fede8af2c6dda` | 背景、分辨率和图标可配置，默认安装 fuckery、1440p 和彩色图标 | `pkgs.grub-theme-dedsec` 或 `nixosModules.grub-theme-dedsec` |
-| `whitesur-kde` | 0-unstable-2026-08-07 | [vinceliuice/WhiteSur-kde](https://github.com/vinceliuice/WhiteSur-kde) `cf4df59ce91004f7ea39358b1b8ff917d5c329f7` | 壁纸是 `wallpaper/WhiteSur` 的浅色与深色 `3840x2160.jpg`。装饰由 `aurorae/main/WhiteSur/` 装成 `WhiteSur`。没有 AUR 包 | 可以，`pkgs.whitesur-kde`。每日 `github-rev` 更新也在本仓库 |
-| `breath-wallpapers` | 0-unstable-2024-06-07 | [manjaro-contrib/artwork-themes-breath](https://github.com/manjaro-contrib/artwork-themes-breath) `1b708941f52be6f36ed61635659ad1d26c5719d7`，镜像 [code.manjaro.org/artwork/breath](https://code.manjaro.org/artwork/breath) | 装 Bamboo、Bamboo at Night、North、Foreland 到 `share/wallpapers`。没有 AUR 包 | 可以，`pkgs.breath-wallpapers`。每日 `github-rev` 更新也在本仓库 |
-| `endeavouros-wallpapers` | 0-unstable-2026-07-21 | [endeavouros-team/Branding](https://github.com/endeavouros-team/Branding) `b0b0b3453216d2e1daacd0dd20ecdbe697ae098a` | 装当前官方默认壁纸和浅色壁纸到 `share/wallpapers`。没有 AUR 包 | 可以，`pkgs.endeavouros-wallpapers`。每日 `github-rev` 更新也在本仓库 |
-| `endeavouros-community-wallpapers` | 0-unstable-2026-11-16 | [EndeavourOS-Community-Editions/Community-wallpapers](https://github.com/EndeavourOS-Community-Editions/Community-wallpapers) `358c0cee2f628c3c582c5a4e531b9ef2c79abc77` | 装 classic 与 community 目录里的壁纸到 `share/wallpapers`。没有 AUR 包 | 可以，`pkgs.endeavouros-community-wallpapers`。每日 `github-rev` 更新也在本仓库 |
-| `tela-icon-theme` | 0-unstable-2026-08-10 | [vinceliuice/Tela-icon-theme](https://github.com/vinceliuice/Tela-icon-theme) `a1fffc5bfab716bd022dd228ee96fe3965cdb33d` | 只装标准色、目录名 `Tela`。不装 `Tela-dark` / `Tela-light`，也不改色 | 可以，`pkgs.tela-icon-theme`。每日 `github-rev` 更新也在本仓库 |
-| `typora` | 0.11.18 + 插件 1.19.16 | [AUR typora-free-with-plugin](https://aur.archlinux.org/packages/typora-free-with-plugin)；固定 GitHub release | 免费 beta 搭配插件；用户配置保存在 home；保留来源、插件和启动参数覆盖接口；接入构建、GUI 检查和每周插件更新。详见 [Typora 文档](docs/typora.md) | 可以，需要 `allowUnfree` |
-
-```bash
-nix --extra-experimental-features 'nix-command flakes' build --no-link .#animeko
-nix --extra-experimental-features 'nix-command flakes' build --no-link .#typora
-```
+The [update workflow](.github/workflows/update.yml) checks every package in [updates.nix](updates.nix) weekly. Daily checks cover Token Monitor, Git revisions, HTTP versions and GitHub version fields. This covers themes and wallpapers here, so consumers only need to reference the outputs. The workflow builds changed AI packages before committing. Weekly Typora plugin changes also run layout, runtime and GUI tests.

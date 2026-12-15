@@ -18,11 +18,14 @@ concurrency:
 
 jobs:
   packages:
+    # A scheduled check may finish without committing. In that case main
+    # still points to the SHA that started update, so skip the entire matrix.
     if: >-
       github.ref == 'refs/heads/main' &&
       vars.CACHIX_CACHE_NAME != '' &&
       (github.event_name != 'workflow_run' ||
-      github.event.workflow_run.conclusion == 'success')
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_sha != github.sha))
     runs-on: ubuntu-latest
     outputs:
       names: ${{ steps.select.outputs.names }}
@@ -91,7 +94,7 @@ jobs:
         env:
           PACKAGE: ${{ matrix.package }}
         run: |
-          nix --extra-experimental-features 'nix-command flakes' build --no-link \
+          nix --extra-experimental-features 'nix-command flakes' build --fallback --no-link \
             --print-build-logs --print-out-paths ".#$PACKAGE" > "$RUNNER_TEMP/cachix-paths"
       - name: Upload package
         env:

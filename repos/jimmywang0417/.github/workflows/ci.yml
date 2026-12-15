@@ -14,12 +14,6 @@ jobs:
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
       - name: Build packages and run flake checks
-        run: nix --extra-experimental-features 'nix-command flakes' flake check --print-build-logs
-      - name: Test Typora plugin update handling
-        run: python3 -m unittest discover -s scripts -p 'test_update_typora.py' -v
-      - name: Test github-rev update handling
-        run: python3 -m unittest discover -s scripts -p 'test_update_rev.py' -v
-      - name: Test http-version update handling
-        run: python3 -m unittest discover -s scripts -p 'test_update_http_version.py' -v
-      - name: Test github-version update handling
-        run: python3 -m unittest discover -s scripts -p 'test_update_github_version.py' -v
+        run: nix --extra-experimental-features 'nix-command flakes' flake check --fallback --print-build-logs
+      - name: Test package updaters
+        run: python3 -m unittest discover -s scripts -p 'test_update_*.py' -v
