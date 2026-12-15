@@ -27,6 +27,7 @@ let
 
   # Repositories
   defaultExtra = genAttrs resolvedSearch.right (name: mkRepo name (findFile nixPath name));
+  fork = owner: rev: hash: mkRepo "pin ${rev}" (fetchFromGitHub { inherit hash owner rev; name = "nixpkgs-${owner}-${rev}"; repo = "nixpkgs"; });
   mkNur = repo: (import nur { pkgs = repo; }) // { _local = true; _used = repoName repo; _name = "NUR packages${optionalString (! repoEq repo stable) " using ${repoName repo}"}"; };
   pin = rev: hash: mkRepo "pin ${rev}" (fetchFromGitHub { inherit hash rev; name = "nixpkgs-pin-${rev}"; owner = "NixOS"; repo = "nixpkgs"; });
   pr = id: hash: mkRepo "PR #${toString id}" (fetchFromGitHub { inherit hash; name = "nixpkgs-pr-${toString id}"; owner = "NixOS"; repo = "nixpkgs"; rev = "refs/pull/${toString id}/head"; });
@@ -206,7 +207,7 @@ let
   ;
 in
 defaultExtra // {
-  inherit pin pr;
+  inherit fork pin pr;
 
   any = { };
 

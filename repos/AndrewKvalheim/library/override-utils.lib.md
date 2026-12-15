@@ -95,6 +95,14 @@ specify {
 }
 ```
 
+Extend search to a nixpkgs fork:
+
+```nix
+specify {
+  hello.search = fork "AndrewKvalheim" "hello/3.0.0" "sha256-DkGuGy4XBqIDXvtnVZIuYdUHd+UQGWQv0DQRw5Iwtvs=";
+}
+```
+
 ### Modification
 
 Configure package parameters:
