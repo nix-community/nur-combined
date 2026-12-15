@@ -9,12 +9,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "lightpanda";
-  version = "1.0.8";
+  version = "1.0.9";
   src =
     if stdenv.hostPlatform.isx86_64 then
       fetchurl {
         url = "https://github.com/lightpanda-io/browser/releases/download/${finalAttrs.version}/lightpanda-x86_64-linux";
-        hash = "sha256-c1LlOaoeL4Y1Wh4p8HyT85VnMC8YPwvC7Db/xvF5Lqo=";
+        hash = "sha256-U5QXsIcwcFbzKRsHkr/E5QvsPLQIQVsfvJr4rWbViwY=";
       }
     else if stdenv.hostPlatform.isAarch64 then
       fetchurl {

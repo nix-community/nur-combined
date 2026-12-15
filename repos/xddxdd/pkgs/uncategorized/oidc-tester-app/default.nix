@@ -6,12 +6,12 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "oidc-tester-app";
-  version = "0-unstable-2026-12-09";
+  version = "0-unstable-2026-12-15";
   src = fetchFromGitHub {
     owner = "authelia";
     repo = "oidc-tester-app";
-    rev = "fb9aae3bd1a67a84dae6660b4e42a872d7875efe";
-    hash = "sha256-uYNWEo8Mpj9emf2rMCJn93Aro38fqIi502PIPu4pUpo=";
+    rev = "2be47a04f5497d480f1bd3e8a797d2252a0c0f21";
+    hash = "sha256-7jREARjG7n8OlrYrxvuOPZbaYQj5stcSGuQxlnxXSkA=";
   };
   __structuredAttrs = true;
   strictDeps = true;

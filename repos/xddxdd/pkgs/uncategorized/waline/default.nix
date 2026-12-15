@@ -7,16 +7,16 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "waline";
-  version = "1.43.9";
+  version = "1.44.1";
   src = fetchurl {
     url = "https://registry.npmjs.org/@waline/vercel/-/vercel-${finalAttrs.version}.tgz";
-    hash = "sha256-muFw/f6YNvatMZ3NkE6MvRIppq3ZJg8/pZsr4EXjHks=";
+    hash = "sha256-VgxKF3kmV6OSMdo9EKBSqgKUA3w69rZjJbkOOSqUTbg=";
   };
   __structuredAttrs = true;
   strictDeps = true;
   sourceRoot = "package";
 
-  npmDepsHash = "sha256-cMz5mxGYKM/tiMqmBnh7t5MShkOo+NK8ZunIbubaodg=";
+  npmDepsHash = "sha256-GZyKO11ZDaeiYqRVwwuj8jDgX7wcXTY45zbMu+Yzl2g=";
 
   patches = [ ./runtime-path.patch ];
 

@@ -7,13 +7,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "liboqs";
-  version = "0-unstable-2026-12-11";
+  version = "0-unstable-2026-12-14";
 
   src = fetchFromGitHub {
     owner = "open-quantum-safe";
     repo = "liboqs";
-    rev = "b1cbbb105ca2e1822ccbf8e981cd7a966ec23244";
-    hash = "sha256-FbZaCEtpm9P9kR4/bRKglxvKTclXJOwY8va9PS5hqoI=";
+    rev = "f555bd2b075660cd4699fcadce738ad4d543bb7d";
+    hash = "sha256-3XPYLDNiA0wGnb4jcLnhWnDoruP4+MrLsy/ITxS74yQ=";
   };
   __structuredAttrs = true;
   strictDeps = true;
