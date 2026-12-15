@@ -102,6 +102,9 @@ let
       # and look in the launch directory first (the store path is read-only).
       patch -p1 --forward --silent < ${./main-posix-paths.patch}
 
+      # Prefer disc PARAM.SFO under PS3_VFS_ROOT so HDD0 can be saves-only.
+      patch -p1 --forward --silent < ${./stubs-param-sfo-vfs.patch}
+
       # The movie-post path uses a Windows-only D3D11 converter; on Linux use a
       # no-op stub so the SPU fallback is always taken.
       cp ${./gt6_movie_gpu.h} gt6_movie_gpu.h
@@ -345,98 +348,83 @@ stdenvNoCC.mkDerivation {
   ];
 
   installPhase = ''
-        runHook preInstall
+    runHook preInstall
 
-        share="$out/share/project-grand-tourer-advanced"
-        mkdir -p "$share/game" "$share/seed" "$out/bin" "$out/libexec"
+    share="$out/share/project-grand-tourer-advanced"
+    mkdir -p "$share/game" "$share/seed" "$out/bin"
 
-        echo "=== Decrypt EMAIN.SELF for runtime ==="
-        mkdir -p "$TMPDIR/gamedata"
-        if [ -d ${lib.escapeShellArg (toString gameFiles)} ]; then
-          EMAIN_SELF="$(find ${lib.escapeShellArg (toString gameFiles)} -type f -name EMAIN.SELF -print -quit)"
-          if [ -z "$EMAIN_SELF" ]; then
-            echo "EMAIN.SELF not found in game dump" >&2
-            exit 1
-          fi
-          cp "$EMAIN_SELF" "$TMPDIR/gamedata/EMAIN.SELF"
-        else
-          ISO_FILE=${lib.escapeShellArg (toString gameFiles)}
-          ${lib.getExe p7zip} x "$ISO_FILE" \
-            "PS3_GAME/USRDIR/EMAIN.SELF" -o"$TMPDIR/gamedata" || {
-            echo "7z extraction failed" >&2
-            exit 1
-          }
-          if [ ! -f "$TMPDIR/gamedata/PS3_GAME/USRDIR/EMAIN.SELF" ]; then
-            echo "EMAIN.SELF not found after extraction" >&2
-            exit 1
-          fi
-          mv "$TMPDIR/gamedata/PS3_GAME/USRDIR/EMAIN.SELF" "$TMPDIR/gamedata/EMAIN.SELF"
-        fi
+    echo "=== Decrypt EMAIN.SELF for runtime ==="
+    mkdir -p "$TMPDIR/gamedata"
+    if [ -d ${lib.escapeShellArg (toString gameFiles)} ]; then
+      EMAIN_SELF="$(find ${lib.escapeShellArg (toString gameFiles)} -type f -name EMAIN.SELF -print -quit)"
+      if [ -z "$EMAIN_SELF" ]; then
+        echo "EMAIN.SELF not found in game dump" >&2
+        exit 1
+      fi
+      cp "$EMAIN_SELF" "$TMPDIR/gamedata/EMAIN.SELF"
+    else
+      ISO_FILE=${lib.escapeShellArg (toString gameFiles)}
+      ${lib.getExe p7zip} x "$ISO_FILE" \
+        "PS3_GAME/USRDIR/EMAIN.SELF" -o"$TMPDIR/gamedata" || {
+        echo "7z extraction failed" >&2
+        exit 1
+      }
+      if [ ! -f "$TMPDIR/gamedata/PS3_GAME/USRDIR/EMAIN.SELF" ]; then
+        echo "EMAIN.SELF not found after extraction" >&2
+        exit 1
+      fi
+      mv "$TMPDIR/gamedata/PS3_GAME/USRDIR/EMAIN.SELF" "$TMPDIR/gamedata/EMAIN.SELF"
+    fi
 
-        export HOME="$TMPDIR/rpcs3home"
-        mkdir -p "$HOME"
-        printf '9FF234B190B48AFE5AD0D89BBC864724\n' | env TMPDIR=/tmp ${lib.getExe rpcs3} --decrypt \
-          "$TMPDIR/gamedata/EMAIN.SELF" || true
-        if [ ! -f "$TMPDIR/gamedata/EMAIN.elf" ]; then
-          echo "RPCS3 SELF decryption failed: EMAIN.elf not produced" >&2
-          exit 1
-        fi
-        cp "$TMPDIR/gamedata/EMAIN.elf" "$share/game/EMAIN.ELF"
+    export HOME="$TMPDIR/rpcs3home"
+    mkdir -p "$HOME"
+    printf '9FF234B190B48AFE5AD0D89BBC864724\n' | env TMPDIR=/tmp ${lib.getExe rpcs3} --decrypt \
+      "$TMPDIR/gamedata/EMAIN.SELF" || true
+    if [ ! -f "$TMPDIR/gamedata/EMAIN.elf" ]; then
+      echo "RPCS3 SELF decryption failed: EMAIN.elf not produced" >&2
+      exit 1
+    fi
+    cp "$TMPDIR/gamedata/EMAIN.elf" "$share/game/EMAIN.ELF"
 
-        # Disc root is /dev_bdvd (gt6bces01893 merges GT.VOL.666xx -> GT.VOL).
-        ln -s ${lib.escapeShellArg (toString gameFiles)} "$share/game/dev_bdvd"
-        ln -s ${unwrapped}/bin/GT6Recomp "$out/libexec/GT6Recomp"
+    echo "=== Seed PDIPFS from official 1.22 update ==="
+    mkdir -p "$TMPDIR/gt6upd"
+    ${python}/bin/python3 ${pkgExtract} ${lib.escapeShellArg (toString updatePkg)} "$TMPDIR/gt6upd" >/dev/null
+    pdipfs="$(find "$TMPDIR/gt6upd" -type d -path '*/TPPS-01.22/PDIPFS' -print -quit)"
+    if [ -z "$pdipfs" ]; then
+      echo "1.22 update contains no TPPS-01.22/PDIPFS" >&2
+      exit 1
+    fi
+    cp -a "$pdipfs" "$share/seed/PDIPFS"
+    test -f "$share/seed/PDIPFS/K/4D" || {
+      echo "seed PDIPFS missing K/4D" >&2
+      exit 1
+    }
 
-        echo "=== Seed PDIPFS from official 1.22 update ==="
-        mkdir -p "$TMPDIR/gt6upd"
-        ${python}/bin/python3 ${pkgExtract} ${lib.escapeShellArg (toString updatePkg)} "$TMPDIR/gt6upd" >/dev/null
-        pdipfs="$(find "$TMPDIR/gt6upd" -type d -path '*/TPPS-01.22/PDIPFS' -print -quit)"
-        if [ -z "$pdipfs" ]; then
-          echo "1.22 update contains no TPPS-01.22/PDIPFS" >&2
-          exit 1
-        fi
-        cp -a "$pdipfs" "$share/seed/PDIPFS"
-        test -f "$share/seed/PDIPFS/K/4D" || {
-          echo "seed PDIPFS missing K/4D" >&2
-          exit 1
-        }
-
-        # Shebang must start at column 0 (this launcher is not wrapProgram'd).
-        cat > "$out/bin/GT6Recomp" <<'LAUNCHER'
+    # Shebang must start at column 0 (this launcher is not wrapProgram'd).
+    # Readonly game bytes stay in the nix store (VFS dump + PS3_USRDIR_OVERLAY
+    # for PDIPFS). HOME only holds writable saves — no copies or symlinks of
+    # PARAM.SFO / PDIPFS / GT.VOL.
+    cat > "$out/bin/GT6Recomp" <<'LAUNCHER'
     #!${stdenvNoCC.shell}
     set -eu
     data="''${XDG_DATA_HOME:-$HOME/.local/share}/project-grand-tourer-advanced"
     share="${placeholder "out"}/share/project-grand-tourer-advanced"
-    mkdir -p "$data/hdd0/home/00000001/savedata" "$data/hdd1" "$data/dev_flash" "$data/hdd0/game"
-    title="$data/hdd0/game/BCES01893"
-    # Old launches symlinked the whole disc PS3_GAME; rebuild so PDIPFS can overlay.
-    if [ -L "$title" ] || [ ! -e "$title/USRDIR/PDIPFS/K/4D" ]; then
-      rm -rf "$title"
-      mkdir -p "$title/USRDIR"
-      for f in "$share/game/dev_bdvd/PS3_GAME"/*; do
-        bn=$(basename "$f")
-        if [ "$bn" != USRDIR ]; then
-          ln -s "$f" "$title/$bn"
-        fi
-      done
-      for f in "$share/game/dev_bdvd/PS3_GAME/USRDIR"/*; do
-        ln -s "$f" "$title/USRDIR/$(basename "$f")"
-      done
-      ln -sfn "$share/seed/PDIPFS" "$title/USRDIR/PDIPFS"
-    fi
-    export PS3_VFS_ROOT="''${PS3_VFS_ROOT:-$share/game/dev_bdvd}"
+    dump=${lib.escapeShellArg (toString gameFiles)}
+    mkdir -p "$data/hdd0/home/00000001/savedata" "$data/hdd1" "$data/dev_flash"
+    export PS3_VFS_ROOT="''${PS3_VFS_ROOT:-$dump}"
     export PS3_HDD0_ROOT="''${PS3_HDD0_ROOT:-$data/hdd0}"
     export PS3_HDD1_ROOT="''${PS3_HDD1_ROOT:-$data/hdd1}"
     export PS3_DEV_FLASH="''${PS3_DEV_FLASH:-$data/dev_flash}"
+    export PS3_USRDIR_OVERLAY="''${PS3_USRDIR_OVERLAY:-$share/seed}"
     cd "$data"
     if [ "$#" -eq 0 ] || { [ "$#" -gt 0 ] && [ ! -f "$1" ]; }; then
       set -- "$share/game/EMAIN.ELF" "$@"
     fi
-    exec "${placeholder "out"}/libexec/GT6Recomp" "$@"
+    exec ${lib.escapeShellArg "${unwrapped}/bin/GT6Recomp"} "$@"
     LAUNCHER
-        chmod +x "$out/bin/GT6Recomp"
+    chmod +x "$out/bin/GT6Recomp"
 
-        runHook postInstall
+    runHook postInstall
   '';
 
   passthru = {

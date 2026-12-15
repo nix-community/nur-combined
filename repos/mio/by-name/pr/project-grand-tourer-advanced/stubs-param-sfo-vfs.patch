@@ -1,0 +1,27 @@
+--- a/stubs.cpp	2026-12-15 21:58:32.478965172 +1100
++++ b/stubs.cpp	2026-12-15 21:58:32.499965130 +1100
+@@ -74,11 +74,21 @@
+ static void gt6_register_patch_boot(void)
+ {
+     ps3_hle_register_ctx(0xFAA275A4u, "cellVideoOutGetScreenSize", gt6_cellVideoOutGetScreenSize);
+-    /* Title id, title and version come from the update's PARAM.SFO (GD boot). */
++    /* Title id, title and version come from PARAM.SFO (GD boot). Prefer the disc
++     * dump under PS3_VFS_ROOT so HDD0 can stay saves-only (Nix: no HOME copy). */
+     char sfo[1024];
++    const char* vfs = getenv("PS3_VFS_ROOT");
+     const char* hdd0 = getenv("PS3_HDD0_ROOT");
+-    snprintf(sfo, sizeof sfo, "%s/game/%s/PARAM.SFO",
+-             (hdd0 && hdd0[0]) ? hdd0 : "game/dev_hdd0", kTitleId);
++    int have = 0;
++    if (vfs && vfs[0]) {
++        snprintf(sfo, sizeof sfo, "%s/PS3_GAME/PARAM.SFO", vfs);
++        FILE* f = fopen(sfo, "rb");
++        if (f) { fclose(f); have = 1; }
++    }
++    if (!have) {
++        snprintf(sfo, sizeof sfo, "%s/game/%s/PARAM.SFO",
++                 (hdd0 && hdd0[0]) ? hdd0 : "game/dev_hdd0", kTitleId);
++    }
+     cellGame_init_from_paramsfo(sfo);
+     ps3_hle_register_ctx(kNidBootCheck, "cellGameBootCheck", gt6_cellGameBootCheck);
+ }

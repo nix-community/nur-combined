@@ -28,6 +28,8 @@ build on ps3recomp's Vulkan RSX backend.
   `game/EMAIN.ELF` in the launch directory first, because the exe's own folder
   is a read-only store path under Nix. An ELF path as first argument still
   selects that file's folder.
+- `stubs-param-sfo-vfs.patch` reads `PARAM.SFO` from `PS3_VFS_ROOT/PS3_GAME`
+  when present so HDD0 can be saves-only.
 
 ## Game data: full pipeline from disc dump (default)
 
@@ -73,15 +75,24 @@ F16C) for the port's sources, the runtime and the lifted PPU and SPU code. The
 instruction set is set by the recipe, not read from the build machine, so the
 result is the same on any x86-64 build host. It needs an x86-64-v3 CPU to run.
 
-`nix run` (and the `GT6Recomp` wrapper) decrypts `EMAIN.ELF` into the store,
-links the disc dump as `game/dev_bdvd` (with `GT.VOL` merged from FAT32
-`.666xx` parts in `gt6bces01893`), and seeds a writable data dir under
-`$XDG_DATA_HOME/project-grand-tourer-advanced` (`hdd0` / `hdd1` / `dev_flash`).
-On first launch, `hdd0/game/BCES01893` is a symlink tree over the disc
-`PS3_GAME` plus the 1.22 update's `PDIPFS`:
+`nix run` (and the `GT6Recomp` wrapper) ships decrypted `EMAIN.ELF` in the store
+and points env roots at store paths — no HOME copies or symlinks of game data:
+
+- `PS3_VFS_ROOT` → disc dump (`gt6bces01893`, `GT.VOL` already merged)
+- `PS3_USRDIR_OVERLAY` → store-seeded 1.22 `PDIPFS` (upstream overlay)
+- `PS3_HDD0_ROOT` → `$XDG_DATA_HOME/project-grand-tourer-advanced/hdd0` (saves only)
+
+`PARAM.SFO` is read from the dump via `stubs-param-sfo-vfs.patch`.
 
 ```sh
 nix run <flake>#project-grand-tourer-advanced
+```
+
+If an older launch left a copied/symlink title under hdd0, you can remove it
+(optional; saves under `hdd0/home/` are unrelated):
+
+```sh
+rm -rf ~/.local/share/project-grand-tourer-advanced/hdd0/game/BCES01893
 ```
 
 Or name another ELF directly (its folder is then the game folder):
@@ -90,10 +101,10 @@ Or name another ELF directly (its folder is then the game folder):
 nix run <flake>#project-grand-tourer-advanced -- /path/to/game/EMAIN.ELF
 ```
 
-The `PS3_VFS_ROOT`, `PS3_HDD0_ROOT`, `PS3_HDD1_ROOT` and `PS3_DEV_FLASH`
-variables override each folder. Earlier update PKGs (01.01–01.21) are not
-merged into `hdd0` yet—only the 1.22 `PDIPFS` tree. SPU job-module lifts that
-need an RPCS3 `entry_hints.json` are still skipped (interpreter / miss path).
+`PS3_VFS_ROOT`, `PS3_HDD0_ROOT`, `PS3_HDD1_ROOT`, `PS3_DEV_FLASH`, and
+`PS3_USRDIR_OVERLAY` override each root. Earlier update PKGs (01.01–01.21) are
+not merged yet—only the 1.22 `PDIPFS` tree. SPU job-module lifts that need an
+RPCS3 `entry_hints.json` are still skipped (interpreter / miss path).
 
 ## Updates
 
@@ -102,8 +113,9 @@ out=$(nix build .#legacyPackages.$(nix eval --raw --impure --expr 'builtins.curr
 "$out"/bin/update-project-grand-tourer-advanced
 ```
 
-Rebase `linux-port.patch` / `main-posix-paths.patch` if the new tag moves the
-touched hunks, then `nix build .#project-grand-tourer-advanced`.
+Rebase `linux-port.patch` / `main-posix-paths.patch` /
+`stubs-param-sfo-vfs.patch` if the new tag moves the touched hunks, then
+`nix build .#project-grand-tourer-advanced`.
 
 ## What is verified
 
