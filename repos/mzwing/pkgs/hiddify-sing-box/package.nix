@@ -1,0 +1,171 @@
+{
+  lib,
+  stdenv,
+  buildGoApplication,
+  buildPackages,
+  coreutils,
+  installShellFiles,
+  pname,
+  source,
+  modules,
+}: let
+  isStatic = stdenv.hostPlatform.isStatic;
+  isMusl = stdenv.hostPlatform.isMusl;
+  # pkgsStatic.buildPackages.rustc.llvmPackages.bintools misses cache.nixos.org, while lld hits
+  staticLld = "${buildPackages.llvmPackages_latest.lld}/bin/ld.lld";
+in
+  buildGoApplication (
+    {
+      inherit pname modules;
+      inherit (source) src version;
+
+      subPackages = ["cmd/sing-box"];
+
+      # with_naive_outbound links prebuilt cronet-go libcronet.a archives that carry ThinLTO bitcode
+      CGO_ENABLED = "1";
+      CGO_LDFLAGS =
+        if isStatic
+        then "-fuse-ld=${staticLld}"
+        else "-fuse-ld=lld";
+
+      tags =
+        [
+          "with_gvisor"
+          "with_quic"
+          "with_dhcp"
+          "with_wireguard"
+          "with_utls"
+          "with_acme"
+          "with_clash_api"
+          "with_tailscale"
+          "with_ccm"
+          "with_ocm"
+          "with_naive_outbound"
+          "with_grpc"
+          "with_awg"
+          "with_openvpn"
+          "with_openconnect"
+          "with_masque"
+          "with_kcp"
+          "with_sudoku"
+          "with_shadowquic"
+          "with_bond"
+          "with_call"
+          "with_xdrive"
+          "with_ikev2"
+          "with_v2ray_api"
+          "with_conntrack"
+          "badlinkname"
+          "tfogo_checklinkname0"
+        ]
+        ++ lib.optional isMusl "with_musl";
+
+      ldflags =
+        [
+          "-s"
+          "-w"
+          "-X=github.com/sagernet/sing-box/constant.Version=${source.version}"
+          "-X=runtime.godebugDefault=multipathtcp=0,tlssha1=1"
+          "-checklinkname=0"
+        ]
+        ++ lib.optionals isStatic [
+          "-linkmode=external"
+          "-extldflags=-static"
+        ];
+
+      nativeBuildInputs =
+        if isStatic
+        then [buildPackages.llvmPackages_latest.lld]
+        else [
+          installShellFiles
+          buildPackages.rustc.llvmPackages.bintools
+        ];
+
+      # Omitting pwd avoids cross-platform IFD; wire local ./replace/* submodules after goConfigHook and patch v6.0.0's tailscale mismatch
+      preBuild = ''
+        if grep -qF 'b[0] == device.MessageInitiationType' replace/tailscale/wgengine/magicsock/magicsock.go 2>/dev/null; then
+          substituteInPlace replace/tailscale/wgengine/magicsock/magicsock.go \
+            --replace-fail 'b[0] == device.MessageInitiationType' 'binary.LittleEndian.Uint32(b) == device.DefaultMessageInitiationType'
+        fi
+        localReplaceRegex='^[[:space:]]*(replace[[:space:]]+)?([^[:space:]]+)([[:space:]]+[^[:space:]]+)?[[:space:]]*=>[[:space:]]*\./([^[:space:]]+)'
+        while IFS= read -r line; do
+          line="''${line%%//*}"
+          if [[ "$line" =~ $localReplaceRegex ]]; then
+            module="''${BASH_REMATCH[2]}"
+            rel="''${BASH_REMATCH[4]}"
+            mkdir -p "vendor/$(dirname "$module")"
+            rm -rf "vendor/$module"
+            ln -s "$PWD/$rel" "vendor/$module"
+          fi
+        done < go.mod
+      '';
+
+      doCheck = true;
+
+      postInstall =
+        lib.optionalString (!isStatic) ''
+          installShellCompletion release/completions/sing-box.{bash,fish,zsh}
+
+          substituteInPlace release/config/sing-box{,@}.service \
+            --replace-fail "/usr/bin/sing-box" "$out/bin/sing-box" \
+            --replace-fail "/bin/kill" "${coreutils}/bin/kill"
+          install -Dm444 -t "$out/lib/systemd/system/" release/config/sing-box{,@}.service
+
+          install -Dm444 release/config/sing-box-split-dns.xml $out/share/dbus-1/system.d/sing-box-split-dns.conf
+        ''
+        + ''
+          install -Dm644 LICENSE README.md -t $out/share/doc/${pname}
+        '';
+
+      doInstallCheck = true;
+      installCheckPhase =
+        ''
+          runHook preInstallCheck
+
+          singBoxVersion="$($out/bin/sing-box version)"
+          echo "$singBoxVersion"
+
+          echo "$singBoxVersion" | grep -F 'sing-box version ${source.version}'
+          echo "$singBoxVersion" | grep -F 'with_naive_outbound'
+          echo "$singBoxVersion" | grep -F 'CGO: enabled'
+        ''
+        + lib.optionalString isMusl ''
+          echo "$singBoxVersion" | grep -F 'with_musl'
+        ''
+        + ''
+          $out/bin/sing-box --help >/dev/null
+
+          test -f $out/share/doc/${pname}/LICENSE
+          test -f $out/share/doc/${pname}/README.md
+
+          runHook postInstallCheck
+        '';
+
+      meta = {
+        description = "Hiddify fork of the universal proxy platform sing-box";
+        homepage = "https://github.com/hiddify/hiddify-sing-box";
+        changelog = "https://github.com/hiddify/hiddify-sing-box/commits/${source.rev}";
+        license = lib.licenses.gpl3Plus;
+        mainProgram = "sing-box";
+        maintainers = [
+          {
+            name = "mzwing";
+          }
+        ];
+        platforms =
+          if isStatic
+          then [
+            "x86_64-linux"
+            "aarch64-linux"
+          ]
+          else [
+            "x86_64-linux"
+            "aarch64-linux"
+            "aarch64-darwin"
+          ];
+      };
+    }
+    // lib.optionalAttrs isStatic {
+      allowedReferences = [];
+    }
+  )

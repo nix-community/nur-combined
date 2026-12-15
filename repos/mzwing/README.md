@@ -31,6 +31,10 @@ mzwing's [NUR](https://github.com/nix-community/NUR) packages.
 | `gryph` | [Usage](https://github.com/safedep/gryph) |
 | `haru` | [Usage](https://github.com/HyacinthHaru/haru) |
 | `hfd` | [Usage](https://gist.github.com/padeoe/697678ab8e528b85a2a7bddafea1fa4f) |
+| `hiddify-sing-box` | [Usage](https://github.com/hiddify/hiddify-sing-box) |
+| `hiddify-sing-box-alpha` | [Usage](https://github.com/hiddify/hiddify-sing-box) |
+| `hiddify-sing-box-alpha-musl` | [Usage](https://github.com/hiddify/hiddify-sing-box) |
+| `hiddify-sing-box-beta` | [Usage](https://github.com/hiddify/hiddify-sing-box) |
 | `icalingua++` | [Usage](https://github.com/Icalingua-plus-plus/Icalingua-plus-plus) |
 | `jplag` | [Usage](https://github.com/jplag/JPlag) |
 | `kelivo` | [Usage](https://github.com/Chevey339/kelivo) |

@@ -1,0 +1,2736 @@
+schema = 4
+
+[mod]
+  [mod.'filippo.io/bigmod']
+    version = 'v0.0.1'
+    hash = 'sha256-UrcBKudyAw3DikzGcDwx7c2gpEjjloZN5wQzWQlf40g='
+
+  [mod.'filippo.io/edwards25519']
+    version = 'v1.2.0'
+    hash = 'sha256-VOgoreEdslftsR/MyEnZAlutqvph4T57NR1mT9+APfg='
+
+  [mod.'filippo.io/keygen']
+    version = 'v0.0.0-20230306160926-5201437acf8e'
+    hash = 'sha256-iHKlg3n/AVLw6ZxaBHY69+NgDzUU+W1epIBlTTUFkpo='
+
+  [mod.'github.com/AdguardTeam/golibs']
+    version = 'v0.32.7'
+    hash = 'sha256-tPnkqlkE0bM1enubxE6otxtTM/OeOWIfYpXwzIz3MCc='
+
+  [mod.'github.com/AndreasBriese/bbloom']
+    version = 'v0.0.0-20190825152654-46b345b51c96'
+    hash = 'sha256-ydIJ4QKvQsDSAook9y0doDaTeXpyQUy1T+ySfOgFLAg='
+
+  [mod.'github.com/BurntSushi/toml']
+    version = 'v1.4.1-0.20240526193622-a339e1f7089c'
+    hash = 'sha256-ixpMR6uwjREWWfY9rStfd5AB7UGkE3EqlR7JocUK+JE='
+
+  [mod.'github.com/Diniboy1123/connect-ip-go']
+    version = 'v1.0.0-extended-1.1.1'
+    hash = 'sha256-rLtQr/WOAICrwcwBCYDR6eKu6VV/aEeus34BwF+KFGo='
+    replaced = 'github.com/shtorm-7/connect-ip-go'
+
+  [mod.'github.com/Jigsaw-Code/outline-sdk']
+    version = 'v0.0.20'
+    hash = 'sha256-uN/oykrVUyrcNMq0xxBKE5zaX0wWFLTKxrxvsvoGzPQ='
+
+  [mod.'github.com/PoriyaVali/mirage']
+    version = 'v0.2.1-0.20261024195444-7c21af6f60d8'
+    hash = 'sha256-cXbtCZRsvtR9x1wFxmlfY96FA2evIaybiSv1vqB+Tag='
+
+  [mod.'github.com/Psiphon-Labs/bolt']
+    version = 'v0.0.0-20200624191537-23cedaef7ad7'
+    hash = 'sha256-ZmSHnZ0J/Hh/iiKF4zRxHVOrQtse8PqtF0GMJUK+Oak='
+
+  [mod.'github.com/Psiphon-Labs/consistent']
+    version = 'v0.0.0-20240322131436-20aaa4e05737'
+    hash = 'sha256-kt0BGf09w8tVeX2HKWNKJ4sPMTtmBUSpThcisIiHizE='
+
+  [mod.'github.com/Psiphon-Labs/covert-dtls']
+    version = 'v0.0.0-20260423180104-2d3b15cbc8be'
+    hash = 'sha256-c56w5e7A0V5pMmEagSBacCJqqawR2iYDxc0+fe/CXG4='
+
+  [mod.'github.com/Psiphon-Labs/pion-ice/v4']
+    version = 'v4.0.0-20260423180031-37d6e92d021f'
+    hash = 'sha256-7Z8YmptgstflYPaYkQaoIugpwTwCQFXMJEQ6/l3g/Kw='
+
+  [mod.'github.com/Psiphon-Labs/pion-webrtc/v4']
+    version = 'v4.0.0-20260423180049-7ff453f9681a'
+    hash = 'sha256-3OHJ4RZAZX/wXGt815xV64fTAII3tdK1tCnQ95FA4W4='
+
+  [mod.'github.com/Psiphon-Labs/psiphon-tunnel-core']
+    version = 'v0.0.0-20260828000332-83aa73b9b982'
+    hash = 'sha256-zFsmgXA2348irhT6EDNAkRKO3U1H0aRV+yOTximH9kY='
+    replaced = 'github.com/CluvexStudio/psiphon-tunnel-core'
+
+  [mod.'github.com/Psiphon-Labs/utls']
+    version = 'v1.1.1-0.20260423193914-69eb96d02588'
+    hash = 'sha256-MK9gNBkswNwAJeB5qDs5zn4uu5BaYCl5IbYQesRj71g='
+
+  [mod.'github.com/RyuaNerin/go-krypto']
+    version = 'v1.3.0'
+    hash = 'sha256-45W4M2elRA7niZ9gxGWR3Sr9SmR7Oado1WRNlgpS6/c='
+
+  [mod.'github.com/ajg/form']
+    version = 'v1.5.1'
+    hash = 'sha256-wHKZnoL8gW3YL8frdMIbs703ZX/NruuW5dV13PhxlG8='
+
+  [mod.'github.com/akutz/memconn']
+    version = 'v0.1.0'
+    hash = 'sha256-WOs/RQYjQbn41ui8ztHgWSd4jxydE+fvIrl/0dmHD9Y='
+
+  [mod.'github.com/alexbrainman/sspi']
+    version = 'v0.0.0-20231016080023-1a75b4708caa'
+    hash = 'sha256-Joa/NfBofK7lRlknQ5LVYD4M/dpd9xaCqsvYUBhKW0I='
+
+  [mod.'github.com/ameshkov/dnscrypt/v2']
+    version = 'v2.4.0-extended-1.0.0'
+    hash = 'sha256-pJIKwrSn+6AeaU22MT4szZGY5F21eqW//g/QgN50CYc='
+    replaced = 'github.com/shtorm-7/dnscrypt/v2'
+
+  [mod.'github.com/ameshkov/dnsstamps']
+    version = 'v1.0.3'
+    hash = 'sha256-0Ukds28l3S5e/JQFIrg0Jc6UqE0B2LYmEGbS/U4g/Gs='
+
+  [mod.'github.com/anchore/go-lzo']
+    version = 'v0.1.0'
+    hash = 'sha256-HoJCLPXbKEdSbD9jz7OGNk1NsT33KXKM1sbJRSoclXw='
+
+  [mod.'github.com/andybalholm/brotli']
+    version = 'v1.2.3'
+    hash = 'sha256-KGEXtlCC4FQrsEKd3n99Cf0DpJ3ls0amnlVboSk/5Yo='
+
+  [mod.'github.com/anmitsu/go-shlex']
+    version = 'v0.0.0-20200514113438-38f4b401e2be'
+    hash = 'sha256-L3Ak4X2z7WXq7vMKuiHCOJ29nlpajUQ08Sfb9T0yP54='
+
+  [mod.'github.com/anthropics/anthropic-sdk-go']
+    version = 'v1.26.0'
+    hash = 'sha256-umO0tqRJNdRDJojBDbYOXlGPpSBj2aoOt7oNu3z+dyk='
+
+  [mod.'github.com/apernet/quic-go']
+    version = 'v0.61.1-0.20260806010916-184d081eef3e'
+    hash = 'sha256-Z6YdQdyv1+Yjtp0/WBzROpusJPQjbedlA+kRP32/Cwk='
+
+  [mod.'github.com/armon/go-proxyproto']
+    version = 'v0.0.0-20180202201750-5b7edb60ff5f'
+    hash = 'sha256-vrAzixmZx/xEYoqYE/JeyEpCrPj4z9sL1ST+RLFst8o='
+
+  [mod.'github.com/axiomhq/hyperloglog']
+    version = 'v0.2.6'
+    hash = 'sha256-yf07yWSTw4Y95FoTviyHNwKUr8BzWoEuC+KcYi0CFL8='
+
+  [mod.'github.com/bifurcation/mint']
+    version = 'v0.0.0-20180306135233-198357931e61'
+    hash = 'sha256-yjerYJBgT+Cg0RrZk61TLGB4eDeNh+Ki4KMCtDSVSus='
+
+  [mod.'github.com/biter777/countries']
+    version = 'v1.7.5'
+    hash = 'sha256-WjaH9B5yD7NYfhICZQxd/GonOQ5Hj+4inkADbCQEsKQ='
+
+  [mod.'github.com/bits-and-blooms/bitset']
+    version = 'v1.10.0'
+    hash = 'sha256-/Kkx33umYGS1keFnkmJ+DHgIAtkEDNI42nVpKYfUOTs='
+
+  [mod.'github.com/bits-and-blooms/bloom/v3']
+    version = 'v3.6.0'
+    hash = 'sha256-eJ3Di67cM7YpvnNztMaZFL+vegplampxKWfMQx+VNws='
+
+  [mod.'github.com/caddyserver/certmagic']
+    version = 'v0.25.3-0.20260421143802-60d9d8b415d6'
+    hash = 'sha256-kZ5fCzU8kOkEFOK5DTwYdcyoKoDA0zPYtvdTP7sR7VY='
+
+  [mod.'github.com/caddyserver/zerossl']
+    version = 'v0.1.5'
+    hash = 'sha256-raDOIHZ7y8GSFCYXMRUWyclajbBaCAyj6FHSE0QSNkM='
+
+  [mod.'github.com/cenkalti/backoff/v4']
+    version = 'v4.3.0'
+    hash = 'sha256-wfVjNZsGG1WoNC5aL+kdcy6QXPgZo4THAevZ1787md8='
+
+  [mod.'github.com/cespare/xxhash']
+    version = 'v1.1.0'
+    hash = 'sha256-nVDTtXH9PC3yJ0THaQZEN243UP9xgLi/clt5xRqj3+M='
+
+  [mod.'github.com/cheekybits/genny']
+    version = 'v0.0.0-20170328200008-9127e812e1e9'
+    hash = 'sha256-vWRytmQiJ+wnhNSsRMgaHAvdntgT0atl0gBDpyrLc6A='
+
+  [mod.'github.com/clipperhouse/uax29/v2']
+    version = 'v2.2.0'
+    hash = 'sha256-BtyMi0Ul1CGY8miZDbsUWT9iW81UAn7CH/vAR4/S5vE='
+
+  [mod.'github.com/coder/websocket']
+    version = 'v1.8.14'
+    hash = 'sha256-3lTpVWweJJ+VjIIwcK9Ca+mWrbAYPxi4tx7anP1sFYw='
+
+  [mod.'github.com/cognusion/go-cache-lru']
+    version = 'v0.0.0-20170419142635-f73e2280ecea'
+    hash = 'sha256-U9KrlvGNhPNrQ/1k7TDG6agSnsgIMhDyXkp85NgspHM='
+
+  [mod.'github.com/coreos/go-iptables']
+    version = 'v0.7.1-0.20240112124308-65c67c9f46e6'
+    hash = 'sha256-kjnry8ld5Keew5q+tX7GSdGVZaXlehs2Lt+z8Rokhns='
+
+  [mod.'github.com/coreos/go-oidc/v3']
+    version = 'v3.17.0'
+    hash = 'sha256-b9dCq5GN5ac64UG23Rijv1qcmUZNcxb8DJQycAa96EQ='
+
+  [mod.'github.com/creack/pty']
+    version = 'v1.1.24'
+    hash = 'sha256-6oSurN/ZYr/KHxKKU6Qbw9w8CDKmPa8yL00pZ24H0AM='
+
+  [mod.'github.com/cretz/bine']
+    version = 'v0.2.0'
+    hash = 'sha256-09sd7KxvuXUZeE1V+DgehJ1Oc5eIin8jfo4q3PBrcc4='
+
+  [mod.'github.com/database64128/netx-go']
+    version = 'v0.1.1'
+    hash = 'sha256-IDHJRFe/stX8k4dfxcByfC+qUOtPR9eTeIVpI8MMKzo='
+
+  [mod.'github.com/database64128/tfo-go/v2']
+    version = 'v2.3.2'
+    hash = 'sha256-va5vRnwqkNDwwdl+INIisSp1vuCT+Ngn8KAVIwQe9x8='
+
+  [mod.'github.com/dblohm7/wingoes']
+    version = 'v0.0.0-20240119213807-a09d6be7affa'
+    hash = 'sha256-zUj7jSZQiX53+4OyRq7LaQXp8nx8+JRpyT6IFdktyw0='
+
+  [mod.'github.com/dchest/siphash']
+    version = 'v1.2.3'
+    hash = 'sha256-TKgi4jHcOXdojWK2E/Kjx8gmgVAjwT2me9fkEstb27Q='
+
+  [mod.'github.com/dgraph-io/badger']
+    version = 'v1.5.4-0.20180815194500-3a87f6d9c273'
+    hash = 'sha256-1D/QfqqXunK3/5Nw5YLZcziL2fMRjRBScGlBq3Pk+GE='
+
+  [mod.'github.com/dgrijalva/jwt-go/v4']
+    version = 'v4.0.0-preview1'
+    hash = 'sha256-q+0zNFxkjEk3aaDKHTu8xGUhgiHKOYWR1nSRvvMX6tc='
+
+  [mod.'github.com/dgryski/go-camellia']
+    version = 'v0.0.0-20191119043421-69a8a13fb23d'
+    hash = 'sha256-vyZ6a7OXtMs5BMZY8bEsjg+eXsYSngvE+D8EalQDfrU='
+
+  [mod.'github.com/dgryski/go-farm']
+    version = 'v0.0.0-20240924180020-3414d57e47da'
+    hash = 'sha256-R9KPvd7GDIW27Ih+QEulrbz1PT6Q+GXLMzyfJsNOzXU='
+
+  [mod.'github.com/dgryski/go-metro']
+    version = 'v0.0.0-20250106013310-edb8663e5e33'
+    hash = 'sha256-3ziItOtz/jpfspjOW8NMBFM7jmSN7FJXHhk+CBcnTUE='
+
+  [mod.'github.com/dunglas/httpsfv']
+    version = 'v1.0.2'
+    hash = 'sha256-rNZCumYx8XyftQcA+vUMxJTyL+NGWz8X236ZqTz4FLA='
+
+  [mod.'github.com/ebitengine/purego']
+    version = 'v0.10.0'
+    hash = 'sha256-NPS88SNvsm4QEAx1zVmNGzMwtR1EBhdQYywQU1JdRqM='
+
+  [mod.'github.com/enfein/mieru/v3']
+    version = 'v3.38.2'
+    hash = 'sha256-JnywAzHKr7QSzq6eguuoaRTjgkR9cnyVWBf4LvA1F/M='
+
+  [mod.'github.com/florianl/go-nfqueue/v2']
+    version = 'v2.1.0'
+    hash = 'sha256-6YVjY7Sppu1AmG3yHIpz66NmwYfv23Ko3L48MHe8Mu4='
+
+  [mod.'github.com/flynn/noise']
+    version = 'v1.1.0'
+    hash = 'sha256-gHCdm9oJTKO+aUGWCw9LM/WHrZT2K6C5+j7VLXpqK48='
+
+  [mod.'github.com/fsnotify/fsnotify']
+    version = 'v1.9.0'
+    hash = 'sha256-WtpE1N6dpHwEvIub7Xp/CrWm0fd6PX7MKA4PV44rp2g='
+
+  [mod.'github.com/fxamacker/cbor/v2']
+    version = 'v2.9.0'
+    hash = 'sha256-/IZK76MRCrz9XCiilieH5tKaLnIWyPJhwxDoVKB8dFc='
+
+  [mod.'github.com/gaissmai/bart']
+    version = 'v0.26.1'
+    hash = 'sha256-XJ3XoxnJcd2vwwzWO+PVZVx1VUaDOcBdqDxLcrckoJQ='
+
+  [mod.'github.com/go-chi/chi/v5']
+    version = 'v5.2.5'
+    hash = 'sha256-Y1+17ky94849aqk3iKf30F1u+G6K3nzZzLOBSeqIUow='
+
+  [mod.'github.com/go-chi/render']
+    version = 'v1.0.3'
+    hash = 'sha256-BnnoCszIVvL2Y7+sD+jR4ZePlscAtQfvLTdbGRWvi1k='
+
+  [mod.'github.com/go-jose/go-jose/v4']
+    version = 'v4.1.4'
+    hash = 'sha256-MKoJKXup1jfwOyN8mHXu1CQ8fvFJTaEf3K2LVtNSRhc='
+
+  [mod.'github.com/go-ole/go-ole']
+    version = 'v1.3.0'
+    hash = 'sha256-tF8t3VcV71jQ4jbPL91BwR59AKDpUAFV1waIKzkXJu8='
+
+  [mod.'github.com/go4org/hashtriemap']
+    version = 'v0.0.0-20251130024219-545ba229f689'
+    hash = 'sha256-PKeI/N85YurN8qszKVVsw24CB08tSGduL9q/qgdFlVk='
+
+  [mod.'github.com/gobwas/httphead']
+    version = 'v0.1.0'
+    hash = 'sha256-6wFni/JkK2GqtVs3IW+GxHRNoSu4EJfzaBRGX2hF1IA='
+
+  [mod.'github.com/gobwas/pool']
+    version = 'v0.2.1'
+    hash = 'sha256-py8/+Wo5Q83EbYMUKK5U/4scRcyMo2MjOoxqi5y+sUY='
+
+  [mod.'github.com/gobwas/ws']
+    version = 'v1.4.0'
+    hash = 'sha256-I3BWBluCakfFuTKkwi5Dh+DlzpdcizOAxa4lKOUo8Ak='
+
+  [mod.'github.com/godbus/dbus/v5']
+    version = 'v5.2.2'
+    hash = 'sha256-j+LicPlXcB1R3oVFPa8cd4yVJLpBx+ca5gXmHqOJSN8='
+
+  [mod.'github.com/gofrs/uuid/v5']
+    version = 'v5.5.1'
+    hash = 'sha256-wcOn9U8dpU97TjjSCzR5PJE0z4GUPp9IJw5FmyVQ2X4='
+
+  [mod.'github.com/golang/groupcache']
+    version = 'v0.0.0-20241129210726-2c02b8208cf8'
+    hash = 'sha256-AdLZ3dJLe/yduoNvZiXugZxNfmwJjNQyQGsIdzYzH74='
+
+  [mod.'github.com/golang/protobuf']
+    version = 'v1.5.4'
+    hash = 'sha256-N3+Lv9lEZjrdOWdQhFj6Y3Iap4rVLEQeI8/eFFyAMZ0='
+
+  [mod.'github.com/google/btree']
+    version = 'v1.1.3'
+    hash = 'sha256-/6Us2eNRFi2IIp7p5uPUXLridilAdk4SmZhcTYR0csw='
+
+  [mod.'github.com/google/certificate-transparency-go']
+    version = 'v1.3.2'
+    hash = 'sha256-vLSg3gkLRZ3FuuK08ADRnhQ+0JO6JtqwsABrjfrHmaE='
+
+  [mod.'github.com/google/go-cmp']
+    version = 'v0.7.0'
+    hash = 'sha256-JbxZFBFGCh/Rj5XZ1vG94V2x7c18L8XKB0N9ZD5F2rM='
+
+  [mod.'github.com/google/go-querystring']
+    version = 'v1.1.0'
+    hash = 'sha256-itsKgKghuX26czU79cK6C2n+lc27jm5Dw1XbIRgwZJY='
+
+  [mod.'github.com/google/gopacket']
+    version = 'v1.1.19'
+    hash = 'sha256-EueA6b+c7SWJjII3HiFnMMKj3mIbAdzboJo6HBZnkkc='
+
+  [mod.'github.com/google/nftables']
+    version = 'v0.2.1-0.20240414091927-5e242ec57806'
+    hash = 'sha256-OXMzx4Exf++E4UzCUE1gw3TOrfyI187cFu3cDZ9ifKU='
+
+  [mod.'github.com/google/uuid']
+    version = 'v1.6.0'
+    hash = 'sha256-VWl9sqUzdOuhW0KzQlv0gwwUQClYkmZwSydHG2sALYw='
+
+  [mod.'github.com/gorilla/websocket']
+    version = 'v1.5.3'
+    hash = 'sha256-vTIGEFMEi+30ZdO6ffMNJ/kId6pZs5bbyqov8xe9BM0='
+
+  [mod.'github.com/grafov/m3u8']
+    version = 'v0.0.0-20171211212457-6ab8f28ed427'
+    hash = 'sha256-iDsrNhMDYWpZAZ/I+/QYobZz2DAW2LpXzb/OUlj7+RA='
+
+  [mod.'github.com/hashicorp/yamux']
+    version = 'v0.1.2'
+    hash = 'sha256-JvpgwhqKAaS0PSlU/obe4tDJ2LcR1pyWRmJTkmT7hrA='
+
+  [mod.'github.com/hdevalence/ed25519consensus']
+    version = 'v0.2.0'
+    hash = 'sha256-KTbeKMOT/HCJjDHqyciQjJPPgpNk6H0VyQCCbeGgs7Y='
+
+  [mod.'github.com/hiddify/hmrd_multi_resolver_dns']
+    version = 'v0.0.0-20261102140835-72045bdb2631'
+    hash = 'sha256-u2jxm64BuDJUhbljedPuAatYr7jy/O2AvSL4GYtmXlo='
+
+  [mod.'github.com/huin/goupnp']
+    version = 'v1.3.0'
+    hash = 'sha256-/VTfjUhHLGuXymYBC1vQJv1N8O1AjYwC/xTGd6h3Uw0='
+
+  [mod.'github.com/inconshreveable/mousetrap']
+    version = 'v1.1.0'
+    hash = 'sha256-XWlYH0c8IcxAwQTnIi6WYqq44nOKUylSWxWO/vi+8pE='
+
+  [mod.'github.com/insomniacslk/dhcp']
+    version = 'v0.0.0-20260220084031-5adc3eb26f91'
+    hash = 'sha256-AzghV1wRf+38TntDEpy0+KUAjt5M+kP7d5PJosnrT2Y='
+
+  [mod.'github.com/jackpal/go-nat-pmp']
+    version = 'v1.0.2'
+    hash = 'sha256-L1D4Yoxnzihs795GZ+Q3AZsFP5c4iqyjTeyrudzPXtw='
+
+  [mod.'github.com/josharian/native']
+    version = 'v1.1.1-0.20230202152459-5c7d0dd6ab86'
+    hash = 'sha256-dgyrLXuM55z8FAoUjyt5TDlzim6HfphWo5wx1/DHLwE='
+
+  [mod.'github.com/jsimonetti/rtnetlink']
+    version = 'v1.4.1'
+    hash = 'sha256-rxLKFESoIyZNJril34W93nDhqH0FUdlk2WRlLc1jCz0='
+
+  [mod.'github.com/juju/ratelimit']
+    version = 'v1.0.2'
+    hash = 'sha256-ObDjMcu8LInBsJXAuwlh1LceWKo2rH4rnlyN4kllcuE='
+
+  [mod.'github.com/kamstrup/intmap']
+    version = 'v0.5.2'
+    hash = 'sha256-axT2QsDvSa8dp+kzH2HkfK8qWlRUB4yR/eDlra52ko8='
+
+  [mod.'github.com/keybase/go-keychain']
+    version = 'v0.0.1'
+    hash = 'sha256-sIR5kxwDi1dzhA2vaaqG29bgN83KWl5KJ1LRSTcmF/w='
+
+  [mod.'github.com/kianmhz/GooseRelayVPN']
+    version = 'v0.0.0-20260429125124-0e68c2a3ae4c'
+    hash = 'sha256-aw+0dsiucku18gLNAtPvrC8seoOiPZ/Xw6enCZ2Y1H4='
+    replaced = 'github.com/hiddify/GooseRelayVPN'
+
+  [mod.'github.com/klauspost/compress']
+    version = 'v1.20.1'
+    hash = 'sha256-saWVNlxTAS7/lNaGght51onyIDaAFV1Kx11g3+vPuX4='
+
+  [mod.'github.com/klauspost/cpuid/v2']
+    version = 'v2.4.2'
+    hash = 'sha256-VkA5WnObZcmbiQCCGLSsRSNXx5WdPwlgIIA74oW9WCk='
+
+  [mod.'github.com/klauspost/reedsolomon']
+    version = 'v1.13.0'
+    hash = 'sha256-tvQd6z2Eqb465wugUxno6kQt5EHH5B5gjdhW/Al+Nls='
+
+  [mod.'github.com/koron/go-ssdp']
+    version = 'v0.0.4'
+    hash = 'sha256-jjh1CnkjEgFju//kJwAFrsIX9sGS667N5A/azenv/yk='
+
+  [mod.'github.com/kr/fs']
+    version = 'v0.1.0'
+    hash = 'sha256-+Cjz0rGmdNIV1QL4z8h7JAjHATa5pKndwSnD1M0J74c='
+
+  [mod.'github.com/kulikov0/headless-client']
+    version = 'v0.1.0'
+    hash = 'sha256-7Nka+k9vYSFyJZW5zdltqTaSdL1zzckPgSDyAS/6QRY='
+
+  [mod.'github.com/libdns/acmedns']
+    version = 'v0.5.0'
+    hash = 'sha256-9vGNdEJzaaYA26ZK7w1hsyaTujRllHy+fAlXTMU4DTs='
+
+  [mod.'github.com/libdns/alidns']
+    version = 'v1.0.6'
+    hash = 'sha256-O1udzMvzflaefZAwPlxYsVfGYHndHou/vH2mBDa2y78='
+
+  [mod.'github.com/libdns/cloudflare']
+    version = 'v0.2.2'
+    hash = 'sha256-S7CVVegBZuNYDNlhO3rhJSugYUhR7/TUdjdMBUlkGsw='
+
+  [mod.'github.com/libdns/libdns']
+    version = 'v1.1.1'
+    hash = 'sha256-U0RoxuE9xDkhbOCNUkep8JPuL15GolBzHR+ITaajSKU='
+
+  [mod.'github.com/libp2p/go-nat']
+    version = 'v1.0.1-0.20250821073202-01afc089f138'
+    hash = 'sha256-KUcsx7+sxtOFdWChOC1sUoyGNpLFhDwJpDwk2Suk0Lg='
+
+  [mod.'github.com/libp2p/go-netroute']
+    version = 'v0.2.1'
+    hash = 'sha256-D4mSx3t5l7Cg3Xddrss4u7aqp73iu+CecLY0N4xE5ho='
+
+  [mod.'github.com/libp2p/go-reuseport']
+    version = 'v0.4.0'
+    hash = 'sha256-RenBCRxyp43IKCFWBuByriZLhifOmXkVcJCtwGN+UwQ='
+
+  [mod.'github.com/logrusorgru/aurora']
+    version = 'v2.0.3+incompatible'
+    hash = 'sha256-7o5Fh4jscdYKgXfnNMbcD68Kjw8Z4LcPgHcr4ZyQYrI='
+
+  [mod.'github.com/marusama/semaphore']
+    version = 'v0.0.0-20171214154724-565ffd8e868a'
+    hash = 'sha256-8Tc8YH+TeOrxlNyaApM11oXaqLwc6hhYEvPz1/Q5rw4='
+
+  [mod.'github.com/mattn/go-runewidth']
+    version = 'v0.0.27'
+    hash = 'sha256-TQd0ek+jjvxgN9YA6N/ctOyrADIAg9bBcClJCDltIWc='
+
+  [mod.'github.com/mdlayher/netlink']
+    version = 'v1.11.2'
+    hash = 'sha256-I4Dnd0QJ0MPLEOSV2ly4CYkWpTu2W8gyjQevtJCxHys='
+
+  [mod.'github.com/mdlayher/socket']
+    version = 'v0.6.0'
+    hash = 'sha256-Qpwu6m0PqySAGxSkHfME00YLO+lhBc825EGqASDpob8='
+
+  [mod.'github.com/metacubex/utls']
+    version = 'v1.8.8-0.20261011005638-ad69b191e2f8'
+    hash = 'sha256-ZJstn5yjt80p3OXba35yD19JmPzkIfRhiucwS7LV0wU='
+    replaced = 'github.com/Leadaxe/utls-lx'
+
+  [mod.'github.com/mholt/acmez/v3']
+    version = 'v3.1.6'
+    hash = 'sha256-9wLGXzdFww0vlmIEJnu0fb1SrhEzVglgZH8VfELYTRI='
+
+  [mod.'github.com/miekg/dns']
+    version = 'v1.1.73'
+    hash = 'sha256-Rje1mN5DEdfsFIYb21bvXvEZZTPgKLrkM+As07Klk6c='
+
+  [mod.'github.com/mitchellh/go-ps']
+    version = 'v1.0.0'
+    hash = 'sha256-HzxVHNLHZpnsBuPcub0G+9jjDcDOsxM/6wifbsxf7EY='
+
+  [mod.'github.com/molecule-man/go-brrr']
+    version = 'v1.2.0'
+    hash = 'sha256-/xQyKj8QqIM1a528dSxU5JKpuWU+VS4IPaIz+rA6Kgg='
+
+  [mod.'github.com/mroth/weightedrand']
+    version = 'v1.0.0'
+    hash = 'sha256-bP+yIaBUY5+oI455mNM8zh14z/SNPaQg44L3RJ0/v/c='
+
+  [mod.'github.com/net2share/vaydns']
+    version = 'v0.0.0-20260401180616-890dc987a6a9'
+    hash = 'sha256-jzphxLE/P68OeywGSolWf3hhN5tSxj2TbYly4sJuQO4='
+    replaced = 'github.com/hiddify/vaydns'
+
+  [mod.'github.com/openai/openai-go/v3']
+    version = 'v3.26.0'
+    hash = 'sha256-xrkyDHbIG7IL0JHPHoqRKS2eZ2XSawug62/aRtXWGh4='
+
+  [mod.'github.com/oschwald/geoip2-golang']
+    version = 'v1.13.0'
+    hash = 'sha256-ErEA9C7lsGBTX1cp+8WTk+IJTVwnU3SqRZogjjZ4DAI='
+
+  [mod.'github.com/oschwald/maxminddb-golang']
+    version = 'v1.13.1'
+    hash = 'sha256-vvgJJJYUz5X7h2vjbh9vf2QiPKcStLUePKRQbKjlnok='
+
+  [mod.'github.com/pelletier/go-toml']
+    version = 'v1.9.5'
+    hash = 'sha256-RJ9K1BTId0Mled7S66iGgxHkZ5JKEIsrrNaEfM8aImc='
+
+  [mod.'github.com/philhofer/fwd']
+    version = 'v1.2.0'
+    hash = 'sha256-cGx2/0QQay46MYGZuamFmU0TzNaFyaO+J7Ddzlr/3dI='
+
+  [mod.'github.com/pierrec/lz4/v4']
+    version = 'v4.1.26'
+    hash = 'sha256-fAdBNvKrB6vc9eYjGijgY0AxTE8sx4KIr+zDxKsHOws='
+
+  [mod.'github.com/pion/datachannel']
+    version = 'v1.6.0'
+    hash = 'sha256-OmLcEuTipeNzQ/0jlE8FGWN3qEw4BPrewF7XtnmUuq4='
+
+  [mod.'github.com/pion/dtls/v2']
+    version = 'v2.2.7'
+    hash = 'sha256-57RnGRwM1QMWkN5NJ5qr/ueb1EBNrgM0oQ8xs/5340s='
+
+  [mod.'github.com/pion/dtls/v3']
+    version = 'v3.1.5'
+    hash = 'sha256-BMbA7sx4Aqve9sHqGO7MzB0JX72aWFSpmC+5PEb8vQM='
+
+  [mod.'github.com/pion/interceptor']
+    version = 'v0.1.44'
+    hash = 'sha256-DI+DxT/fz311v/P6kXrzk8TbBau8fA4oVw7GOlQu9jw='
+
+  [mod.'github.com/pion/logging']
+    version = 'v0.2.4'
+    hash = 'sha256-S3bPblOkgYbRnbuC0YVTGUh3aCdaIHEQyoK+suhwYxk='
+
+  [mod.'github.com/pion/mdns/v2']
+    version = 'v2.1.0'
+    hash = 'sha256-eBnhv1uCXVouZF2ztfkCLqDOojrc8Hsnk84P4fJSSQk='
+
+  [mod.'github.com/pion/randutil']
+    version = 'v0.1.0'
+    hash = 'sha256-jl6WfLPH7RV5MQhQtqwSDzhIL0D0eCnDT2L9uButveI='
+
+  [mod.'github.com/pion/rtcp']
+    version = 'v1.2.16'
+    hash = 'sha256-Ix+zFe8E9TbuAS/oiacIcVOm8DVmauLPyYac5I9UC6U='
+
+  [mod.'github.com/pion/rtp']
+    version = 'v1.10.1'
+    hash = 'sha256-ALAopoUYHwc411LNZy1R3jZ7k42sfNQ1qFCkfT6ndU8='
+
+  [mod.'github.com/pion/sctp']
+    version = 'v1.9.4'
+    hash = 'sha256-6+JeVZ+5BcFVPbacljU2XuFKkuP6IvcFb6KXt2KvaUs='
+
+  [mod.'github.com/pion/sdp/v3']
+    version = 'v3.0.18'
+    hash = 'sha256-xY20o+lpAq3CS4V/OKpgkCGrkZtF7Uz+3KnLuMh4Lzk='
+
+  [mod.'github.com/pion/srtp/v3']
+    version = 'v3.0.10'
+    hash = 'sha256-QFO2Jnm2qaOC5HfmoEK74krncLdBzEbApH4TELskN+U='
+
+  [mod.'github.com/pion/stun']
+    version = 'v0.6.1'
+    hash = 'sha256-jgEt6Z/wkI+LmsGHBdc8rl3OU2eV8VYnYwml5kWywmA='
+
+  [mod.'github.com/pion/stun/v3']
+    version = 'v3.1.7'
+    hash = 'sha256-8DIhB8lnrfhxShjbSkYYVe4cHaoDqUFJ1ulVVtOzqHU='
+
+  [mod.'github.com/pion/transport/v2']
+    version = 'v2.2.4'
+    hash = 'sha256-ve8ffTtqVa0UjRR6PirvTQ+LgW0v7rtnGjNsDEXITbM='
+
+  [mod.'github.com/pion/transport/v4']
+    version = 'v4.1.0'
+    hash = 'sha256-4eoa8T07MpSL4OpSV3U0LjzOj0zt6N0IHtUu1fNXo0M='
+
+  [mod.'github.com/pion/turn/v4']
+    version = 'v4.1.4'
+    hash = 'sha256-S7QpWX9WnVarnfyzHp+YYtPbfPyav3YhQ6sa6nAlm/Q='
+
+  [mod.'github.com/pires/go-proxyproto']
+    version = 'v0.16.0'
+    hash = 'sha256-KQE9Xje5Ki/SBjlYIW6mkMeROKloUGW8s0d1CA8yEho='
+
+  [mod.'github.com/pkg/errors']
+    version = 'v0.9.1'
+    hash = 'sha256-mNfQtcrQmu3sNg/7IwiieKWOgFQOVVe2yXgKBpe/wZw='
+
+  [mod.'github.com/pkg/sftp']
+    version = 'v1.13.10'
+    hash = 'sha256-YKjTWim2Qa6z3FA1dUFaKXSRxB4fsHDAG0GL17ZDE4U='
+
+  [mod.'github.com/quic-go/qpack']
+    version = 'v0.6.0'
+    hash = 'sha256-xaxHnTKIZt1cHK5ZqTuSTOt5RNSjQB37GlrIgEGBskM='
+
+  [mod.'github.com/quic-go/quic-go']
+    version = 'v0.59.0'
+    hash = 'sha256-PCXo4SV8kZ/aXXVaeRvkcJW42GO75P5/1O7UhtXS3Pk='
+
+  [mod.'github.com/refraction-networking/conjure']
+    version = 'v0.7.11-0.20240130155008-c8df96195ab2'
+    hash = 'sha256-sE4cAk4EK/qOGBTSXbgUQPW0hOA4/TArLhscIMGKdog='
+
+  [mod.'github.com/refraction-networking/ed25519']
+    version = 'v0.1.2'
+    hash = 'sha256-wb/nAXPh7f9QykfgMaf3T6kVROQdPMKQrBqABDA+t4w='
+
+  [mod.'github.com/refraction-networking/gotapdance']
+    version = 'v1.7.10'
+    hash = 'sha256-8d3G01JUgu+g1a2r+PCCzS8XtRAHH4vVhtUYnY0PR58='
+
+  [mod.'github.com/refraction-networking/obfs4']
+    version = 'v0.1.2'
+    hash = 'sha256-RYUY8vrjMZSlm+M0Y73F8FV+PsOwiOtFjKIfsxy/T0c='
+
+  [mod.'github.com/refraction-networking/utls']
+    version = 'v1.8.3-0.20261108164504-a13c59ffe98b'
+    hash = 'sha256-YjALjxk9ODoKfpZoVoEBK8xlbmRRoDyZ1rMgN8pOW0Q='
+
+  [mod.'github.com/safchain/ethtool']
+    version = 'v0.3.0'
+    hash = 'sha256-q5bQGHB7cyEejA9tQkrhpvzpfYRvXcmClbWBgfs3Ymc='
+
+  [mod.'github.com/sagernet/asc-go']
+    version = 'v0.0.0-20260914163356-9e3d45a797c1'
+    hash = 'sha256-8giIWrrJ88GxMr5AdXwDajDVFxjJJhncFtgv7KLRqRU='
+
+  [mod.'github.com/sagernet/bbolt']
+    version = 'v0.0.0-20260915102804-500ee1e84832'
+    hash = 'sha256-Wd8ICHzRiACi04bkpsIYLvQLPOL2FDyENfKstlEf/O4='
+
+  [mod.'github.com/sagernet/cors']
+    version = 'v1.2.1'
+    hash = 'sha256-DcWWmHlCiZFv876Ay05UbcMZhQkiAmuChXcCrOd7pqQ='
+
+  [mod.'github.com/sagernet/cronet-go']
+    version = 'v0.0.0-20261023060337-b3c2ed82ac97'
+    hash = 'sha256-8ZtIaWEbZZsCPZ4Wmr3DHzjIj7+JOXh1lKjl+qOZQXM='
+
+  [mod.'github.com/sagernet/cronet-go/all']
+    version = 'v0.0.0-20261023060337-b3c2ed82ac97'
+    hash = 'sha256-7RE1S6WHk5k4Vj+ppjJbLTbVLa9VmlB2BChiZUyTgnI='
+
+  [mod.'github.com/sagernet/cronet-go/lib/android_386']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-1dUNGPw7aWI6nDt/i+tOhpqiLhMWiSkZcOwFvToqL7U='
+
+  [mod.'github.com/sagernet/cronet-go/lib/android_amd64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-e6Sp18c6MHpvaqZ24mBlK5ODkHYFkkKuk1huUhJPeWc='
+
+  [mod.'github.com/sagernet/cronet-go/lib/android_arm']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-hLXr/euUxKUyBnLIA36tht6crFe8mZosYCfxG+6U6kw='
+
+  [mod.'github.com/sagernet/cronet-go/lib/android_arm64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-eC3AXFOSmxHifIp2fCcmcsmYfR2srBEp2ukJMsaxhG4='
+
+  [mod.'github.com/sagernet/cronet-go/lib/darwin_amd64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-gKNL/PbE5gHlo1j2B2jib/6iZzbaEc850XES/1VyDW0='
+
+  [mod.'github.com/sagernet/cronet-go/lib/darwin_arm64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-+8YbWEpLrXZQOGEaurpvEM0jWp1Nde0CQLqYNKeWeXY='
+
+  [mod.'github.com/sagernet/cronet-go/lib/ios_amd64_simulator']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-kAD1tqDKefFx/IB1748LetkxQRDmHe6IwlrS5xUcurU='
+
+  [mod.'github.com/sagernet/cronet-go/lib/ios_arm64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-f9Q1FBtAU8dk+f/y49lEbOH6tpIhNwPJbNjWQBkyNLM='
+
+  [mod.'github.com/sagernet/cronet-go/lib/ios_arm64_simulator']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-qbArNZuYe0XKaPzn6tJqj6b0L4aj8WCrAN++CN0chh0='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_386']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-hMZ1aFymcfDZD1Ehth6JRlrHd3h5Nx5VB6fD87EUFP0='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_386_musl']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-MDjwbrKMgBr7kq4ikxel50TxdT7Mp8dmCW6QtwwRZ6o='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_amd64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-bLEBqOioH7Ghmo5em51FIc00HUGl98Qp7+Gu2qOhpds='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_amd64_musl']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-1KICod6trQsuB7S4yAoqkXGdA9QKdfrkprFo2TUXfis='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_arm']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-918iqdQpP2CMz6X6AW5jwh6ud1L31As4/J+RbhmR1X8='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_arm64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-JE+dmrj/BxJC6ZTIXtuuJ6HN1lfU2LWlXZEM8HcW63Q='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_arm64_musl']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-Y9PThEMITTT4JY0oG5rmoWkICJROnu70ZxI2SbSyekc='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_arm_musl']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-6tIvha+lA4aMv1OzDz+9jvcjno0Q2N4RwuGy4/eoS4Y='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_loong64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-BQNgeZCWHdMose7LTEgS23zlFU2MwB5gKG3UJBuF0aQ='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_loong64_musl']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-lVvO5LyUTk2rKeofgtFY6E9Oe8Vu6qGal2mYJEsLzcM='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_mips64le']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-mJ5HoLCihZ4VbW0dGUAq5pZXuQakpsQeyR04PlXMx3Y='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_mipsle']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-ENXbuIYXFN4l1qqQSYdmjNSX0YKtHp2xr3OXwEwAklU='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_mipsle_musl']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-oMKljQ6DwlWRhWjfQLnBod0cNVPJhXXqLl++Hc28v3U='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_riscv64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-i0on5p9m8G5kcmxRuxd6r6egCWPu/fZsF2UCKi7BOcM='
+
+  [mod.'github.com/sagernet/cronet-go/lib/linux_riscv64_musl']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-8EhaxAiBUSU5GC4/4gEui7fl2N2FKa0UYC1IOs0HVAc='
+
+  [mod.'github.com/sagernet/cronet-go/lib/tvos_amd64_simulator']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-UdwToyn5ttdCMGaJe1LNDflkOEtCyouKsfucpbC6gO8='
+
+  [mod.'github.com/sagernet/cronet-go/lib/tvos_arm64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-yvAd3AxTSuSoOv45PQGprwtVPCgLT+pIe1nBxwIQRUY='
+
+  [mod.'github.com/sagernet/cronet-go/lib/tvos_arm64_simulator']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-7yfsQUHwaVl6P3INRQtYOvVnqCYJs4qgwwRDsHZmYI8='
+
+  [mod.'github.com/sagernet/cronet-go/lib/windows_amd64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-LLgNgXSRhOCYrWHp+YYXSiz+Mkvcmw/om46VtplrnSE='
+
+  [mod.'github.com/sagernet/cronet-go/lib/windows_arm64']
+    version = 'v0.0.0-20261023055542-d5437a0df01a'
+    hash = 'sha256-HjSdw5ODDtENF64w9daqfiybFZJkbg1lucF9jGKEcHk='
+
+  [mod.'github.com/sagernet/fswatch']
+    version = 'v0.1.2'
+    hash = 'sha256-DgoXlpNtx7xBs3AMjRF/0+u8mK7eLXD6lwd4asaU8G4='
+
+  [mod.'github.com/sagernet/gliderssh']
+    version = 'v0.3.4-0.20261023092853-e0cad6d28647'
+    hash = 'sha256-Y/lIbAASW3dv0TEKm5C67Wl4RS6b4o31zwPOQslHgMU='
+
+  [mod.'github.com/sagernet/gomobile']
+    version = 'v0.1.12'
+    hash = 'sha256-FkozGZ7pLSQbVa9kOXiiYfqdRaoYo27E6w0tOuh9Atw='
+
+  [mod.'github.com/sagernet/netlink']
+    version = 'v0.0.0-20260814022025-64455d367bbf'
+    hash = 'sha256-lTZxWYenngphfZPvW81V0yf++rDNCTzbKYMAmHgPSj4='
+
+  [mod.'github.com/sagernet/nftables']
+    version = 'v0.3.0-mod.4'
+    hash = 'sha256-AQLWANb2o7TWzqmARPo57FXzPbdIdyO297OAkF47KHQ='
+
+  [mod.'github.com/sagernet/quic-go']
+    version = 'v0.61.0-sing-box-mod.12'
+    hash = 'sha256-mon8ORWlS+iS+KYkJJOFSuU8wUKsprmV5XQ65vpf228='
+
+  [mod.'github.com/sagernet/sing-anytls']
+    version = 'v0.0.0-20260928104022-580984e4d8cb'
+    hash = 'sha256-Td8sEkWEcKkXjJH0Td8+5mB31jE9RCqBpfFAOOmfyA8='
+
+  [mod.'github.com/sagernet/sing-cloudflared']
+    version = 'v0.1.4-0.20261021152903-2d40d788fcf6'
+    hash = 'sha256-0m/7bxdgm/oYzxKTe1+ZUALyQLT93Fpf+ZyQccd07vc='
+
+  [mod.'github.com/sagernet/sing-openconnect']
+    version = 'v0.1.1-0.20260929151226-29757281a247'
+    hash = 'sha256-3lfssiiIZL28gdo4O29zFdHN5PjytA/wsC4civXSzUo='
+
+  [mod.'github.com/sagernet/sing-openvpn']
+    version = 'v0.1.1-0.20261020061844-7d24ecd92837'
+    hash = 'sha256-GlbKqza6EgbjUvHnV4DyD7B4A9StHqRKVCB401/4U18='
+
+  [mod.'github.com/sagernet/sing-quic']
+    version = 'v0.7.2-0.20261020082049-7e0a5869a5f4'
+    hash = 'sha256-ZYfFWbQZjZMdV66z/EbstJChxhYDvZ4kXcK1G4yCiBQ='
+
+  [mod.'github.com/sagernet/sing-shadowsocks']
+    version = 'v0.2.9-0.20260929204512-65740e0f0e3e'
+    hash = 'sha256-88GGePHJRbbwPAgGXsdMoFmiimcLmEJBQcJc3iBE8Ws='
+
+  [mod.'github.com/sagernet/sing-shadowsocks2']
+    version = 'v0.2.2-0.20260929152114-a69d1086332b'
+    hash = 'sha256-Jf1UPLNsHAAVH3lsO5Vx7D+zlZftHQSoRhgBY2QasN0='
+
+  [mod.'github.com/sagernet/sing-shadowtls']
+    version = 'v0.2.2-0.20260928201441-a9c0127d5c99'
+    hash = 'sha256-taFJXE8Dd692xbyxs6MTmvEUyk+DhKNJ0b1oZOMqIBQ='
+
+  [mod.'github.com/sagernet/sing-snell']
+    version = 'v0.0.0-20260904135315-bc5a12ac736f'
+    hash = 'sha256-JkrVd6e/FEfdf3GiKCWe6xDJHxzk7CWQxVAz23Vmn0U='
+
+  [mod.'github.com/sagernet/sing-usbip']
+    version = 'v0.0.0-20260817040617-28bd42667eca'
+    hash = 'sha256-bCGkCOCWVvlQN8jz357YrmkNp1lrIUwrWGmQgWVUI+U='
+
+  [mod.'github.com/sagernet/smux']
+    version = 'v1.5.50-sing-box-mod.1'
+    hash = 'sha256-8qcsBtXTuvDGuEbZmzqxDWEaNniBhstcZq2w8fRyISk='
+
+  [mod.'github.com/sagernet/ws']
+    version = 'v0.0.0-20231204124109-acfe8907c854'
+    hash = 'sha256-uFHtIhqh1UYrf41xJjAtvQIQkqjWb7kc17Q5ghDR3WE='
+
+  [mod.'github.com/sergeyfrolov/bsbuffer']
+    version = 'v0.0.0-20180903213811-94e85abb8507'
+    hash = 'sha256-jrCRrQJS0jJhehv/qy9qxOnBaexaXG9ebUk8U3fmsKE='
+
+  [mod.'github.com/shadowsocks/go-shadowsocks2']
+    version = 'v0.1.5'
+    hash = 'sha256-z2+5q8XlxMN7x86IOMJ0qbrW4Wrm1gp8GWew51yBRFg='
+
+  [mod.'github.com/shtorm-7/rmux']
+    version = 'v1.0.1'
+    hash = 'sha256-D3a79+3xJG1sqG2Ie5UZL/dt3n07igeTyAIERbKmRTw='
+
+  [mod.'github.com/sirupsen/logrus']
+    version = 'v1.9.4'
+    hash = 'sha256-ltRvmtM3XTCAFwY0IesfRqYIivyXPPuvkFjL4ARh1wg='
+
+  [mod.'github.com/smallstep/pkcs7']
+    version = 'v0.1.1'
+    hash = 'sha256-dBPCGEVajpc/1EqFAaevOPT3PEtgHTkAJKl8OYGH9OE='
+
+  [mod.'github.com/songgao/water']
+    version = 'v0.0.0-20200317203138-2b4b6d7c09d8'
+    hash = 'sha256-dMbYuF0D77ujchAIUNaUEbFIzfAkqy+N6eZ+7RqNqsw='
+
+  [mod.'github.com/spf13/cobra']
+    version = 'v1.10.2'
+    hash = 'sha256-nbRCTFiDCC2jKK7AHi79n7urYCMP5yDZnWtNVJrDi+k='
+
+  [mod.'github.com/spf13/pflag']
+    version = 'v1.0.10'
+    hash = 'sha256-uDPnWjHpSrzXr17KEYEA1yAbizfcsfo5AyztY2tS6ZU='
+
+  [mod.'github.com/stretchr/testify']
+    version = 'v1.12.1'
+    hash = 'sha256-9MTDdVjZMh1MJ5EH3HmAFrm24YqZayeMBgKwtaURZCc='
+
+  [mod.'github.com/syndtr/gocapability']
+    version = 'v0.0.0-20200815063812-42c35b437635'
+    hash = 'sha256-RHMcScrjBlzXDSdzVFDtyjhGbpLbKZtbqrR5kMIE8QM='
+
+  [mod.'github.com/tailscale/certstore']
+    version = 'v0.1.1-0.20260409135935-3638fb84b77d'
+    hash = 'sha256-f7KVP0a/WmVgjSAcNnbSb8PfUkaRZ+EMksVrTHRADrY='
+
+  [mod.'github.com/tailscale/go-winio']
+    version = 'v0.0.0-20231025203758-c4f33415bf55'
+    hash = 'sha256-WFW20c02gIk2MhafeVVNydmSfszPZegshDd2Y5abGgY='
+
+  [mod.'github.com/tailscale/goupnp']
+    version = 'v1.0.1-0.20210804011211-c64d0f06ea05'
+    hash = 'sha256-PRMJcYY+wjpbHkC9dQWTPErh2ID29UnFxehxmYR704I='
+
+  [mod.'github.com/tailscale/hujson']
+    version = 'v0.0.0-20260302212456-ecc657c15afd'
+    hash = 'sha256-oot7UxdkYH5Axwt0aPgbtxME5oUQkNfD4uYqIpTuYsw='
+
+  [mod.'github.com/tailscale/netlink']
+    version = 'v1.1.1-0.20240822203006-4d49adab4de7'
+    hash = 'sha256-ldPNC6TF8kY2OIHZvOPHcJLJrepTXZGP4wnxOq0rxH0='
+
+  [mod.'github.com/tailscale/peercred']
+    version = 'v0.0.0-20250107143737-35a0c7bd7edc'
+    hash = 'sha256-m8Avdt5Y0G9xSf68Bznzc+lV5VOrdACBQaYF17vRk1E='
+
+  [mod.'github.com/tailscale/web-client-prebuilt']
+    version = 'v0.0.0-20250124233751-d4cd19a26976'
+    hash = 'sha256-hcBR5fpJyukPgiDgRA9tItBAM/Y+iyRlrY2EW60kb3E='
+
+  [mod.'github.com/tevino/abool']
+    version = 'v1.2.0'
+    hash = 'sha256-rmsOhWdU9huKJd0YEvxo4gZhCgZgUy5slFAhYvAXvXA='
+
+  [mod.'github.com/things-go/go-socks5']
+    version = 'v0.1.1'
+    hash = 'sha256-+aIIqUz3I/7DTTtshM6IzpO8RziyaW2Vqw5oUyT+S+M='
+
+  [mod.'github.com/tidwall/gjson']
+    version = 'v1.18.0'
+    hash = 'sha256-CO6hqDu8Y58Po6A01e5iTpwiUBQ5khUZsw7czaJHw0I='
+
+  [mod.'github.com/tidwall/match']
+    version = 'v1.1.1'
+    hash = 'sha256-M2klhPId3Q3T3VGkSbOkYl/2nLHnsG+yMbXkPkyrRdg='
+
+  [mod.'github.com/tidwall/pretty']
+    version = 'v1.2.1'
+    hash = 'sha256-S0uTDDGD8qr415Ut7QinyXljCp0TkL4zOIrlJ+9OMl8='
+
+  [mod.'github.com/tidwall/sjson']
+    version = 'v1.2.5'
+    hash = 'sha256-OYGNolkmL7E1Qs2qrQ3IVpQp5gkcHNU/AB/z2O+Myps='
+
+  [mod.'github.com/tjfoc/gmsm']
+    version = 'v1.4.1'
+    hash = 'sha256-8cD7h2dGxgbTtrgBRDrcB8khDTSq0yxnNigOVUp5oaM='
+
+  [mod.'github.com/u-root/uio']
+    version = 'v0.0.0-20240224005618-d2acac8f3701'
+    hash = 'sha256-2Y+tlxJdQ1aIzvz69d6BqvkUFIYVJh+rq3I+ucnNPY4='
+
+  [mod.'github.com/vishvananda/netns']
+    version = 'v0.0.5'
+    hash = 'sha256-wYDmrmqdv9R8dAL5nuWJ+1Nh7fWWxdpd03UkLOtyJrk='
+
+  [mod.'github.com/wader/filtertransport']
+    version = 'v0.0.0-20200316221534-bdd9e61eee78'
+    hash = 'sha256-jT8pZ9gd/uHItasU2vGusMrvAUiRfZCMOWmGEqyzOC0='
+
+  [mod.'github.com/wlynxg/anet']
+    version = 'v0.0.5'
+    hash = 'sha256-F4JBxnY/O08YIwtjaMqEm0AV/fx42SeS7uGUhZHoQyc='
+
+  [mod.'github.com/x448/float16']
+    version = 'v0.8.4'
+    hash = 'sha256-VKzMTMS9pIB/cwe17xPftCSK9Mf4Y6EuBEJlB4by5mE='
+
+  [mod.'github.com/xchacha20-poly1305/sing-trusttunnel']
+    version = 'v0.3.2'
+    hash = 'sha256-H6OvalQMC5O3ojyiNLe7MnNFsREUFQ5tu/m+AYYDiuI='
+
+  [mod.'github.com/xtaci/kcp-go/v5']
+    version = 'v5.6.70'
+    hash = 'sha256-aRzapRKkvVDq6NqZrI2C6RJhBTDg/SW5S2cEKsbGT4g='
+
+  [mod.'github.com/xtaci/smux']
+    version = 'v1.5.50'
+    hash = 'sha256-wVMbqPACcfu77OdAaoGZZC8h+LajgH9LqQ9r5/LmuyA='
+
+  [mod.'github.com/xtls/reality']
+    version = 'v0.0.0-20261108101329-4bb46b2afd8b'
+    hash = 'sha256-p96ftlrHt3oVspIQ1AW2YpnAu/oDV3h+Rctmn6i1Qg0='
+
+  [mod.'github.com/xtls/xray-core']
+    version = 'v1.260327.1-0.20261109052709-676eaf66f8f0'
+    hash = 'sha256-1XxY2RnbDY2WrCPpsr/jfx1cFIxcBdx2IDGM3ow9MXc='
+
+  [mod.'github.com/yosida95/uritemplate/v3']
+    version = 'v3.0.2'
+    hash = 'sha256-znUsCrfogPwAUNsdxBL93jIW/joercUm7RxKSExuWTM='
+
+  [mod.'github.com/youmark/pkcs8']
+    version = 'v0.0.0-20240726163527-a2c0da244d78'
+    hash = 'sha256-7ETUt8onE9mdUlvHT5xxzfh8mK0qw15ZSYXQCtah9p4='
+
+  [mod.'github.com/yuin/gopher-lua']
+    version = 'v1.1.2'
+    hash = 'sha256-2YMCxv7RO3uqq6OTjvE0kR9nTt+n2cF+MrLtGEW68po='
+
+  [mod.'github.com/zeebo/blake3']
+    version = 'v0.2.4'
+    hash = 'sha256-Q8KSVhnSR1cwfTp4LkPdfI1UWWkDDHa9fslNsa3Qfo8='
+
+  [mod.'gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/goptlib']
+    version = 'v1.5.0'
+    hash = 'sha256-QJhk/NbjcWRcxr3zsciRXu4CwC9ovtlO1Nd2u3K/rc4='
+
+  [mod.'go.uber.org/atomic']
+    version = 'v1.11.0'
+    hash = 'sha256-TyYws/cSPVqYNffFX0gbDml1bD4bBGcysrUWU7mHPIY='
+
+  [mod.'go.uber.org/multierr']
+    version = 'v1.11.0'
+    hash = 'sha256-Lb6rHHfR62Ozg2j2JZy3MKOMKdsfzd1IYTR57r3Mhp0='
+
+  [mod.'go.uber.org/zap']
+    version = 'v1.27.1'
+    hash = 'sha256-bn/MMu7X3GkUuW12Xwn9JYbOJeEu9+yoQtkmO+36xlQ='
+
+  [mod.'go.uber.org/zap/exp']
+    version = 'v0.3.0'
+    hash = 'sha256-ZGCV0TCXUBxIqEOJL6LtQJJB36U4e6VMnZ2k0kY8r5g='
+
+  [mod.'go.yaml.in/yaml/v3']
+    version = 'v3.0.5'
+    hash = 'sha256-ygho+GU5kE7vPMx+dZYyNfCaeMjNxj66XmrcVf3afFE='
+
+  [mod.'go4.org/mem']
+    version = 'v0.0.0-20240501181205-ae6ca9944745'
+    hash = 'sha256-GuSI6u7KRA6zHr/ZnWA2a24k2naETKBTpyB2A0NVS8A='
+
+  [mod.'go4.org/netipx']
+    version = 'v0.0.0-20231129151722-fdeea329fbba'
+    hash = 'sha256-qFrVlacz5R3Lpkzqeg1/1MYew3DJzY9hG0Uh/ua+SOU='
+
+  [mod.'golang.org/x/crypto']
+    version = 'v0.58.0'
+    hash = 'sha256-33ioL7suoYfgBIEQDAeqy+lwhbCgy885BkcXavowffo='
+
+  [mod.'golang.org/x/crypto/x509roots/fallback']
+    version = 'v0.0.0-20261020153306-9f2b28d4331a'
+    hash = 'sha256-a5QN9z7QpLs7wkmZXfZNPOke9pX+ek5Gd0HFjhXfCGA='
+
+  [mod.'golang.org/x/exp']
+    version = 'v0.0.0-20260410095643-746e56fc9e2f'
+    hash = 'sha256-JaDJGLIRoJjjvsg3dgfFuo7XApEJO2V4kUDmd58qTLI='
+
+  [mod.'golang.org/x/mod']
+    version = 'v0.41.0'
+    hash = 'sha256-euzxa6DC2qmU+LgEwjOM71nc/lRrU9XRC9nESAaDw6Q='
+
+  [mod.'golang.org/x/net']
+    version = 'v0.62.0'
+    hash = 'sha256-BX+i/MyhVigz/sDRJNGydfkimaeAHAFtrRN//eXuZFY='
+
+  [mod.'golang.org/x/oauth2']
+    version = 'v0.36.0'
+    hash = 'sha256-evS7WkMrpgonmTcqtWFpC5rSKZN8O+vnAhNUs1MS9kw='
+
+  [mod.'golang.org/x/sync']
+    version = 'v0.24.0'
+    hash = 'sha256-gViyLpsZFBKTEUtK6Li3m6plz5J/VCAcpTLymQVRpj4='
+
+  [mod.'golang.org/x/sys']
+    version = 'v0.49.0'
+    hash = 'sha256-/1S3yy3in72ygZT1CKymvOzJZqCMYiGSqZDfvSyB3LI='
+
+  [mod.'golang.org/x/term']
+    version = 'v0.47.0'
+    hash = 'sha256-XtEeyv5y3g9nWfzB7vevm5KwNR8hW+LVsBNEectqIhA='
+
+  [mod.'golang.org/x/text']
+    version = 'v0.43.0'
+    hash = 'sha256-gykmMKFe61Tc4tblLPd3IyMKCqL0MSTQpgb6yE5EnDA='
+
+  [mod.'golang.org/x/time']
+    version = 'v0.15.0'
+    hash = 'sha256-5D24A65wn7k93Jj3+918UKjB9ccmGHPBEqjD2XDB92E='
+
+  [mod.'golang.org/x/tools']
+    version = 'v0.51.0'
+    hash = 'sha256-WeEH4D7+d5RHq5oSb4cCxxYOtKooq+JTNlEYz2Y4YrA='
+
+  [mod.'golang.org/x/xerrors']
+    version = 'v0.0.0-20220907171357-04be3eba64a2'
+    hash = 'sha256-6+zueutgefIYmgXinOflz8qGDDDj0Zhv+2OkGhBTKno='
+
+  [mod.'golang.zx2c4.com/wintun']
+    version = 'v0.0.0-20230126152724-0fa3db229ce2'
+    hash = 'sha256-cjMLNjKnnupVROWmeASORVieAL9ieYdzX3cFzG8bCpo='
+
+  [mod.'golang.zx2c4.com/wireguard']
+    version = 'v0.0.0-20250521234502-f333402bd9cb'
+    hash = 'sha256-ro/hkx8UYMYDBrnAqNtyVTxDgnrqnSl0b45PfPBclro='
+
+  [mod.'golang.zx2c4.com/wireguard/wgctrl']
+    version = 'v0.0.0-20241231184526-a9ab2273dd10'
+    hash = 'sha256-d1HXF2hP5phUImwA9LILzKr9IUJUx1r77S1xLJGNT0o='
+
+  [mod.'golang.zx2c4.com/wireguard/windows']
+    version = 'v1.1.1'
+    hash = 'sha256-qS6Pi4Fokka6Oe4i4rPV3IRLHGGSMh7KiASs/iQ7WT8='
+
+  [mod.'google.golang.org/genproto/googleapis/rpc']
+    version = 'v0.0.0-20260817212433-ac3dfec99bb1'
+    hash = 'sha256-ldJTTb7hhj1mdmzTn9IEkQVwCoj3KRlENZtUSEKHABU='
+
+  [mod.'google.golang.org/grpc']
+    version = 'v1.85.0'
+    hash = 'sha256-sxkCMSO1ZctKJ2W4vmNJtchvqRzO4dJergLqmP0SbA8='
+
+  [mod.'google.golang.org/protobuf']
+    version = 'v1.36.12'
+    hash = 'sha256-MKd0AdkWEe2A79mGPzOY5I76nMqTsGJKQNPJOKyOwkQ='
+
+  [mod.'howett.net/plist']
+    version = 'v1.0.1'
+    hash = 'sha256-aXTwU+4m3JBjdX81Tw6MM8u4d39aoUICwP0g2ersmb0='
+
+  [mod.'layeh.com/gopher-luar']
+    version = 'v1.0.11'
+    hash = 'sha256-CdUycPeFVbaSp4wzqvcCq8cI7I4CDvpAzlVyKTx2yn0='
+
+  [mod.'lukechampine.com/blake3']
+    version = 'v1.4.1'
+    hash = 'sha256-HaZGo9L44ptPsgxIhvKy3+0KZZm1+xt+cZC1rDQA9Yc='
+
+  [mod.'tailscale.com']
+    version = 'v1.58.2'
+    hash = 'sha256-ok+xgZRbFkQcH9VR75bhHx+bRn8ymoYQeBYsMpvfGss='
+
+  [mod.'zombiezen.com/go/capnproto2']
+    version = 'v2.18.2+incompatible'
+    hash = 'sha256-yIBRDKYF9lqp2akesdB6eE6Oo5iAlGAp0fjq7kKIUfM='
+
+[cacheModules]
+  [cacheModules.'filippo.io/edwards25519']
+    packages = [
+      'filippo.io/edwards25519',
+      'filippo.io/edwards25519/field'
+    ]
+
+  [cacheModules.'github.com/AdguardTeam/golibs']
+    packages = [
+      'github.com/AdguardTeam/golibs/errors',
+      'github.com/AdguardTeam/golibs/log',
+      'github.com/AdguardTeam/golibs/logutil/slogutil',
+      'github.com/AdguardTeam/golibs/mathutil',
+      'github.com/AdguardTeam/golibs/osutil',
+      'github.com/AdguardTeam/golibs/syncutil'
+    ]
+    deps = [
+      'golang.org/x/exp',
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/BurntSushi/toml']
+    packages = [
+      'github.com/BurntSushi/toml'
+    ]
+
+  [cacheModules.'github.com/Diniboy1123/connect-ip-go']
+    packages = [
+      'github.com/Diniboy1123/connect-ip-go'
+    ]
+    deps = [
+      'github.com/dunglas/httpsfv',
+      'github.com/quic-go/quic-go',
+      'github.com/sagernet/quic-go',
+      'github.com/yosida95/uritemplate/v3',
+      'golang.org/x/net'
+    ]
+
+  [cacheModules.'github.com/Jigsaw-Code/outline-sdk']
+    packages = [
+      'github.com/Jigsaw-Code/outline-sdk/transport',
+      'github.com/Jigsaw-Code/outline-sdk/transport/shadowsocks'
+    ]
+    deps = [
+      'github.com/shadowsocks/go-shadowsocks2',
+      'golang.org/x/crypto'
+    ]
+
+  [cacheModules.'github.com/PoriyaVali/mirage']
+    packages = [
+      'github.com/PoriyaVali/mirage'
+    ]
+
+  [cacheModules.'github.com/Psiphon-Labs/bolt']
+    packages = [
+      'github.com/Psiphon-Labs/bolt'
+    ]
+
+  [cacheModules.'github.com/Psiphon-Labs/consistent']
+    packages = [
+      'github.com/Psiphon-Labs/consistent'
+    ]
+
+  [cacheModules.'github.com/Psiphon-Labs/pion-ice/v4']
+    packages = [
+      'github.com/Psiphon-Labs/pion-ice/v4'
+    ]
+    deps = [
+      'github.com/google/uuid',
+      'github.com/pion/dtls/v3',
+      'github.com/pion/logging',
+      'github.com/pion/mdns/v2',
+      'github.com/pion/randutil',
+      'github.com/pion/stun/v3',
+      'github.com/pion/transport/v4',
+      'github.com/pion/turn/v4',
+      'golang.org/x/net'
+    ]
+
+  [cacheModules.'github.com/Psiphon-Labs/pion-webrtc/v4']
+    packages = [
+      'github.com/Psiphon-Labs/pion-webrtc/v4',
+      'github.com/Psiphon-Labs/pion-webrtc/v4/pkg/media',
+      'github.com/Psiphon-Labs/pion-webrtc/v4/pkg/rtcerr'
+    ]
+    deps = [
+      'github.com/Psiphon-Labs/pion-ice/v4',
+      'github.com/pion/datachannel',
+      'github.com/pion/dtls/v3',
+      'github.com/pion/interceptor',
+      'github.com/pion/logging',
+      'github.com/pion/randutil',
+      'github.com/pion/rtcp',
+      'github.com/pion/rtp',
+      'github.com/pion/sctp',
+      'github.com/pion/sdp/v3',
+      'github.com/pion/srtp/v3',
+      'github.com/pion/stun/v3',
+      'github.com/pion/transport/v4',
+      'golang.org/x/net'
+    ]
+
+  [cacheModules.'github.com/Psiphon-Labs/utls']
+    packages = [
+      'github.com/Psiphon-Labs/utls',
+      'github.com/Psiphon-Labs/utls/dicttls'
+    ]
+    deps = [
+      'github.com/andybalholm/brotli',
+      'github.com/klauspost/compress',
+      'golang.org/x/crypto',
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/RyuaNerin/go-krypto']
+    packages = [
+      'github.com/RyuaNerin/go-krypto/aria',
+      'github.com/RyuaNerin/go-krypto/seed'
+    ]
+
+  [cacheModules.'github.com/ajg/form']
+    packages = [
+      'github.com/ajg/form'
+    ]
+
+  [cacheModules.'github.com/ameshkov/dnscrypt/v2']
+    packages = [
+      'github.com/ameshkov/dnscrypt/v2',
+      'github.com/ameshkov/dnscrypt/v2/xsecretbox'
+    ]
+    deps = [
+      'github.com/AdguardTeam/golibs',
+      'github.com/ameshkov/dnsstamps',
+      'github.com/miekg/dns',
+      'golang.org/x/crypto',
+      'golang.org/x/net'
+    ]
+
+  [cacheModules.'github.com/ameshkov/dnsstamps']
+    packages = [
+      'github.com/ameshkov/dnsstamps'
+    ]
+
+  [cacheModules.'github.com/anchore/go-lzo']
+    packages = [
+      'github.com/anchore/go-lzo'
+    ]
+
+  [cacheModules.'github.com/andybalholm/brotli']
+    packages = [
+      'github.com/andybalholm/brotli',
+      'github.com/andybalholm/brotli/matchfinder'
+    ]
+
+  [cacheModules.'github.com/anthropics/anthropic-sdk-go']
+    packages = [
+      'github.com/anthropics/anthropic-sdk-go',
+      'github.com/anthropics/anthropic-sdk-go/option',
+      'github.com/anthropics/anthropic-sdk-go/packages/jsonl',
+      'github.com/anthropics/anthropic-sdk-go/packages/pagination',
+      'github.com/anthropics/anthropic-sdk-go/packages/param',
+      'github.com/anthropics/anthropic-sdk-go/packages/respjson',
+      'github.com/anthropics/anthropic-sdk-go/packages/ssestream',
+      'github.com/anthropics/anthropic-sdk-go/shared',
+      'github.com/anthropics/anthropic-sdk-go/shared/constant'
+    ]
+    deps = [
+      'github.com/tidwall/gjson',
+      'github.com/tidwall/sjson',
+      'golang.org/x/sync'
+    ]
+
+  [cacheModules.'github.com/apernet/quic-go']
+    packages = [
+      'github.com/apernet/quic-go',
+      'github.com/apernet/quic-go/congestion',
+      'github.com/apernet/quic-go/http3',
+      'github.com/apernet/quic-go/http3/qlog',
+      'github.com/apernet/quic-go/monotime',
+      'github.com/apernet/quic-go/qlog',
+      'github.com/apernet/quic-go/qlogwriter',
+      'github.com/apernet/quic-go/qlogwriter/jsontext',
+      'github.com/apernet/quic-go/quicvarint'
+    ]
+    deps = [
+      'github.com/quic-go/qpack',
+      'golang.org/x/net',
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/axiomhq/hyperloglog']
+    packages = [
+      'github.com/axiomhq/hyperloglog'
+    ]
+    deps = [
+      'github.com/dgryski/go-metro',
+      'github.com/kamstrup/intmap'
+    ]
+
+  [cacheModules.'github.com/bifurcation/mint']
+    packages = [
+      'github.com/bifurcation/mint',
+      'github.com/bifurcation/mint/syntax'
+    ]
+    deps = [
+      'golang.org/x/crypto'
+    ]
+
+  [cacheModules.'github.com/biter777/countries']
+    packages = [
+      'github.com/biter777/countries'
+    ]
+
+  [cacheModules.'github.com/bits-and-blooms/bitset']
+    packages = [
+      'github.com/bits-and-blooms/bitset'
+    ]
+
+  [cacheModules.'github.com/bits-and-blooms/bloom/v3']
+    packages = [
+      'github.com/bits-and-blooms/bloom/v3'
+    ]
+    deps = [
+      'github.com/bits-and-blooms/bitset'
+    ]
+
+  [cacheModules.'github.com/caddyserver/certmagic']
+    packages = [
+      'github.com/caddyserver/certmagic'
+    ]
+    deps = [
+      'github.com/caddyserver/zerossl',
+      'github.com/klauspost/cpuid/v2',
+      'github.com/libdns/libdns',
+      'github.com/mholt/acmez/v3',
+      'github.com/miekg/dns',
+      'github.com/zeebo/blake3',
+      'go.uber.org/zap',
+      'go.uber.org/zap/exp',
+      'golang.org/x/crypto',
+      'golang.org/x/net'
+    ]
+
+  [cacheModules.'github.com/caddyserver/zerossl']
+    packages = [
+      'github.com/caddyserver/zerossl'
+    ]
+
+  [cacheModules.'github.com/cenkalti/backoff/v4']
+    packages = [
+      'github.com/cenkalti/backoff/v4'
+    ]
+
+  [cacheModules.'github.com/cespare/xxhash']
+    packages = [
+      'github.com/cespare/xxhash'
+    ]
+
+  [cacheModules.'github.com/cheekybits/genny']
+    packages = [
+      'github.com/cheekybits/genny/generic'
+    ]
+
+  [cacheModules.'github.com/clipperhouse/uax29/v2']
+    packages = [
+      'github.com/clipperhouse/uax29/v2/graphemes'
+    ]
+
+  [cacheModules.'github.com/coder/websocket']
+    packages = [
+      'github.com/coder/websocket'
+    ]
+
+  [cacheModules.'github.com/cognusion/go-cache-lru']
+    packages = [
+      'github.com/cognusion/go-cache-lru'
+    ]
+
+  [cacheModules.'github.com/creack/pty']
+    packages = [
+      'github.com/creack/pty'
+    ]
+
+  [cacheModules.'github.com/cretz/bine']
+    packages = [
+      'github.com/cretz/bine/control',
+      'github.com/cretz/bine/process',
+      'github.com/cretz/bine/tor',
+      'github.com/cretz/bine/torutil',
+      'github.com/cretz/bine/torutil/ed25519'
+    ]
+    deps = [
+      'golang.org/x/crypto',
+      'golang.org/x/net'
+    ]
+
+  [cacheModules.'github.com/database64128/netx-go']
+    packages = [
+      'github.com/database64128/netx-go'
+    ]
+    deps = [
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/database64128/tfo-go/v2']
+    packages = [
+      'github.com/database64128/tfo-go/v2'
+    ]
+    deps = [
+      'github.com/database64128/netx-go',
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/dgrijalva/jwt-go/v4']
+    packages = [
+      'github.com/dgrijalva/jwt-go/v4'
+    ]
+
+  [cacheModules.'github.com/dgryski/go-camellia']
+    packages = [
+      'github.com/dgryski/go-camellia'
+    ]
+
+  [cacheModules.'github.com/dgryski/go-metro']
+    packages = [
+      'github.com/dgryski/go-metro'
+    ]
+
+  [cacheModules.'github.com/dunglas/httpsfv']
+    packages = [
+      'github.com/dunglas/httpsfv'
+    ]
+
+  [cacheModules.'github.com/enfein/mieru/v3']
+    packages = [
+      'github.com/enfein/mieru/v3/apis/client',
+      'github.com/enfein/mieru/v3/apis/common',
+      'github.com/enfein/mieru/v3/apis/constant',
+      'github.com/enfein/mieru/v3/apis/model',
+      'github.com/enfein/mieru/v3/apis/server',
+      'github.com/enfein/mieru/v3/apis/trafficpattern',
+      'github.com/enfein/mieru/v3/pkg/appctl/appctlcommon',
+      'github.com/enfein/mieru/v3/pkg/appctl/appctlpb',
+      'github.com/enfein/mieru/v3/pkg/cipher',
+      'github.com/enfein/mieru/v3/pkg/common',
+      'github.com/enfein/mieru/v3/pkg/congestion',
+      'github.com/enfein/mieru/v3/pkg/egress',
+      'github.com/enfein/mieru/v3/pkg/log',
+      'github.com/enfein/mieru/v3/pkg/mathext',
+      'github.com/enfein/mieru/v3/pkg/metrics',
+      'github.com/enfein/mieru/v3/pkg/metrics/metricspb',
+      'github.com/enfein/mieru/v3/pkg/protocol',
+      'github.com/enfein/mieru/v3/pkg/protocol/serveruser',
+      'github.com/enfein/mieru/v3/pkg/replay',
+      'github.com/enfein/mieru/v3/pkg/rng',
+      'github.com/enfein/mieru/v3/pkg/sockopts',
+      'github.com/enfein/mieru/v3/pkg/socks5',
+      'github.com/enfein/mieru/v3/pkg/stderror',
+      'github.com/enfein/mieru/v3/pkg/version'
+    ]
+    deps = [
+      'github.com/google/btree',
+      'golang.org/x/crypto',
+      'golang.org/x/sys',
+      'google.golang.org/protobuf'
+    ]
+
+  [cacheModules.'github.com/flynn/noise']
+    packages = [
+      'github.com/flynn/noise'
+    ]
+    deps = [
+      'golang.org/x/crypto'
+    ]
+
+  [cacheModules.'github.com/fsnotify/fsnotify']
+    packages = [
+      'github.com/fsnotify/fsnotify'
+    ]
+    deps = [
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/fxamacker/cbor/v2']
+    packages = [
+      'github.com/fxamacker/cbor/v2'
+    ]
+    deps = [
+      'github.com/x448/float16'
+    ]
+
+  [cacheModules.'github.com/go-chi/chi/v5']
+    packages = [
+      'github.com/go-chi/chi/v5',
+      'github.com/go-chi/chi/v5/middleware'
+    ]
+
+  [cacheModules.'github.com/go-chi/render']
+    packages = [
+      'github.com/go-chi/render'
+    ]
+    deps = [
+      'github.com/ajg/form'
+    ]
+
+  [cacheModules.'github.com/gobwas/httphead']
+    packages = [
+      'github.com/gobwas/httphead'
+    ]
+
+  [cacheModules.'github.com/gobwas/pool']
+    packages = [
+      'github.com/gobwas/pool',
+      'github.com/gobwas/pool/pbufio',
+      'github.com/gobwas/pool/pbytes'
+    ]
+
+  [cacheModules.'github.com/gobwas/ws']
+    packages = [
+      'github.com/gobwas/ws',
+      'github.com/gobwas/ws/wsutil'
+    ]
+    deps = [
+      'github.com/gobwas/httphead',
+      'github.com/gobwas/pool'
+    ]
+
+  [cacheModules.'github.com/gofrs/uuid/v5']
+    packages = [
+      'github.com/gofrs/uuid/v5'
+    ]
+
+  [cacheModules.'github.com/golang/groupcache']
+    packages = [
+      'github.com/golang/groupcache/lru'
+    ]
+
+  [cacheModules.'github.com/google/btree']
+    packages = [
+      'github.com/google/btree'
+    ]
+
+  [cacheModules.'github.com/google/certificate-transparency-go']
+    packages = [
+      'github.com/google/certificate-transparency-go/asn1',
+      'github.com/google/certificate-transparency-go/tls',
+      'github.com/google/certificate-transparency-go/x509',
+      'github.com/google/certificate-transparency-go/x509/pkix'
+    ]
+    deps = [
+      'golang.org/x/crypto'
+    ]
+
+  [cacheModules.'github.com/google/go-cmp']
+    packages = [
+      'github.com/google/go-cmp/cmp',
+      'github.com/google/go-cmp/cmp/cmpopts'
+    ]
+
+  [cacheModules.'github.com/google/go-querystring']
+    packages = [
+      'github.com/google/go-querystring/query'
+    ]
+
+  [cacheModules.'github.com/google/gopacket']
+    packages = [
+      'github.com/google/gopacket/routing'
+    ]
+
+  [cacheModules.'github.com/google/uuid']
+    packages = [
+      'github.com/google/uuid'
+    ]
+
+  [cacheModules.'github.com/gorilla/websocket']
+    packages = [
+      'github.com/gorilla/websocket'
+    ]
+
+  [cacheModules.'github.com/grafov/m3u8']
+    packages = [
+      'github.com/grafov/m3u8'
+    ]
+
+  [cacheModules.'github.com/hashicorp/yamux']
+    packages = [
+      'github.com/hashicorp/yamux'
+    ]
+
+  [cacheModules.'github.com/hiddify/hmrd_multi_resolver_dns']
+    packages = [
+      'github.com/hiddify/hmrd_multi_resolver_dns'
+    ]
+    deps = [
+      'github.com/miekg/dns'
+    ]
+
+  [cacheModules.'github.com/huin/goupnp']
+    packages = [
+      'github.com/huin/goupnp',
+      'github.com/huin/goupnp/dcps/internetgateway1',
+      'github.com/huin/goupnp/dcps/internetgateway2',
+      'github.com/huin/goupnp/httpu',
+      'github.com/huin/goupnp/scpd',
+      'github.com/huin/goupnp/soap',
+      'github.com/huin/goupnp/ssdp'
+    ]
+    deps = [
+      'golang.org/x/sync'
+    ]
+
+  [cacheModules.'github.com/insomniacslk/dhcp']
+    packages = [
+      'github.com/insomniacslk/dhcp/dhcpv4',
+      'github.com/insomniacslk/dhcp/iana',
+      'github.com/insomniacslk/dhcp/interfaces',
+      'github.com/insomniacslk/dhcp/rfc1035label'
+    ]
+    deps = [
+      'github.com/u-root/uio',
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/jackpal/go-nat-pmp']
+    packages = [
+      'github.com/jackpal/go-nat-pmp'
+    ]
+
+  [cacheModules.'github.com/juju/ratelimit']
+    packages = [
+      'github.com/juju/ratelimit'
+    ]
+
+  [cacheModules.'github.com/kamstrup/intmap']
+    packages = [
+      'github.com/kamstrup/intmap'
+    ]
+
+  [cacheModules.'github.com/keybase/go-keychain']
+    packages = [
+      'github.com/keybase/go-keychain'
+    ]
+
+  [cacheModules.'github.com/kianmhz/GooseRelayVPN']
+    packages = [
+      'github.com/kianmhz/GooseRelayVPN/goose'
+    ]
+
+  [cacheModules.'github.com/klauspost/compress']
+    packages = [
+      'github.com/klauspost/compress',
+      'github.com/klauspost/compress/flate',
+      'github.com/klauspost/compress/fse',
+      'github.com/klauspost/compress/huff0',
+      'github.com/klauspost/compress/zstd'
+    ]
+
+  [cacheModules.'github.com/klauspost/cpuid/v2']
+    packages = [
+      'github.com/klauspost/cpuid/v2',
+      'github.com/klauspost/cpuid/v2/topology'
+    ]
+    deps = [
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/klauspost/reedsolomon']
+    packages = [
+      'github.com/klauspost/reedsolomon'
+    ]
+    deps = [
+      'github.com/klauspost/cpuid/v2'
+    ]
+
+  [cacheModules.'github.com/koron/go-ssdp']
+    packages = [
+      'github.com/koron/go-ssdp'
+    ]
+
+  [cacheModules.'github.com/kulikov0/headless-client']
+    packages = [
+      'github.com/kulikov0/headless-client',
+      'github.com/kulikov0/headless-client/quic',
+      'github.com/kulikov0/headless-client/quic/http3',
+      'github.com/kulikov0/headless-client/quic/http3/qlog',
+      'github.com/kulikov0/headless-client/quic/qlog',
+      'github.com/kulikov0/headless-client/quic/qlogwriter',
+      'github.com/kulikov0/headless-client/quic/qlogwriter/jsontext',
+      'github.com/kulikov0/headless-client/quic/qpack',
+      'github.com/kulikov0/headless-client/quic/quicvarint',
+      'github.com/kulikov0/headless-client/webrtc',
+      'github.com/kulikov0/headless-client/webrtc/pkg/media',
+      'github.com/kulikov0/headless-client/webrtc/pkg/rtcerr',
+      'github.com/kulikov0/headless-client/websocket'
+    ]
+    deps = [
+      'github.com/andybalholm/brotli',
+      'github.com/google/uuid',
+      'github.com/klauspost/compress',
+      'github.com/pion/datachannel',
+      'github.com/pion/interceptor',
+      'github.com/pion/logging',
+      'github.com/pion/randutil',
+      'github.com/pion/rtcp',
+      'github.com/pion/rtp',
+      'github.com/pion/sctp',
+      'github.com/pion/sdp/v3',
+      'github.com/pion/srtp/v3',
+      'github.com/pion/stun/v3',
+      'github.com/pion/transport/v4',
+      'github.com/refraction-networking/utls',
+      'golang.org/x/net',
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/libdns/libdns']
+    packages = [
+      'github.com/libdns/libdns'
+    ]
+
+  [cacheModules.'github.com/libp2p/go-nat']
+    packages = [
+      'github.com/libp2p/go-nat'
+    ]
+    deps = [
+      'github.com/huin/goupnp',
+      'github.com/jackpal/go-nat-pmp',
+      'github.com/koron/go-ssdp',
+      'github.com/libp2p/go-netroute'
+    ]
+
+  [cacheModules.'github.com/libp2p/go-netroute']
+    packages = [
+      'github.com/libp2p/go-netroute'
+    ]
+    deps = [
+      'github.com/google/gopacket',
+      'golang.org/x/net'
+    ]
+
+  [cacheModules.'github.com/logrusorgru/aurora']
+    packages = [
+      'github.com/logrusorgru/aurora'
+    ]
+
+  [cacheModules.'github.com/marusama/semaphore']
+    packages = [
+      'github.com/marusama/semaphore'
+    ]
+
+  [cacheModules.'github.com/mattn/go-runewidth']
+    packages = [
+      'github.com/mattn/go-runewidth'
+    ]
+    deps = [
+      'github.com/clipperhouse/uax29/v2'
+    ]
+
+  [cacheModules.'github.com/metacubex/utls']
+    packages = [
+      'github.com/metacubex/utls',
+      'github.com/metacubex/utls/dicttls'
+    ]
+    deps = [
+      'github.com/andybalholm/brotli',
+      'github.com/klauspost/compress',
+      'golang.org/x/crypto',
+      'golang.org/x/exp'
+    ]
+
+  [cacheModules.'github.com/mholt/acmez/v3']
+    packages = [
+      'github.com/mholt/acmez/v3',
+      'github.com/mholt/acmez/v3/acme'
+    ]
+    deps = [
+      'golang.org/x/crypto',
+      'golang.org/x/net'
+    ]
+
+  [cacheModules.'github.com/miekg/dns']
+    packages = [
+      'github.com/miekg/dns'
+    ]
+    deps = [
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/molecule-man/go-brrr']
+    packages = [
+      'github.com/molecule-man/go-brrr'
+    ]
+
+  [cacheModules.'github.com/net2share/vaydns']
+    packages = [
+      'github.com/net2share/vaydns/client',
+      'github.com/net2share/vaydns/dns',
+      'github.com/net2share/vaydns/noise',
+      'github.com/net2share/vaydns/turbotunnel'
+    ]
+    deps = [
+      'github.com/flynn/noise',
+      'github.com/refraction-networking/utls',
+      'github.com/sirupsen/logrus',
+      'github.com/xtaci/kcp-go/v5',
+      'github.com/xtaci/smux',
+      'golang.org/x/crypto',
+      'golang.org/x/net'
+    ]
+
+  [cacheModules.'github.com/openai/openai-go/v3']
+    packages = [
+      'github.com/openai/openai-go/v3',
+      'github.com/openai/openai-go/v3/conversations',
+      'github.com/openai/openai-go/v3/option',
+      'github.com/openai/openai-go/v3/packages/pagination',
+      'github.com/openai/openai-go/v3/packages/param',
+      'github.com/openai/openai-go/v3/packages/respjson',
+      'github.com/openai/openai-go/v3/packages/ssestream',
+      'github.com/openai/openai-go/v3/realtime',
+      'github.com/openai/openai-go/v3/responses',
+      'github.com/openai/openai-go/v3/shared',
+      'github.com/openai/openai-go/v3/shared/constant',
+      'github.com/openai/openai-go/v3/webhooks'
+    ]
+    deps = [
+      'github.com/tidwall/gjson',
+      'github.com/tidwall/sjson'
+    ]
+
+  [cacheModules.'github.com/oschwald/geoip2-golang']
+    packages = [
+      'github.com/oschwald/geoip2-golang'
+    ]
+    deps = [
+      'github.com/oschwald/maxminddb-golang'
+    ]
+
+  [cacheModules.'github.com/oschwald/maxminddb-golang']
+    packages = [
+      'github.com/oschwald/maxminddb-golang'
+    ]
+    deps = [
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/pierrec/lz4/v4']
+    packages = [
+      'github.com/pierrec/lz4/v4'
+    ]
+
+  [cacheModules.'github.com/pion/datachannel']
+    packages = [
+      'github.com/pion/datachannel'
+    ]
+    deps = [
+      'github.com/pion/logging',
+      'github.com/pion/sctp'
+    ]
+
+  [cacheModules.'github.com/pion/dtls/v3']
+    packages = [
+      'github.com/pion/dtls/v3',
+      'github.com/pion/dtls/v3/pkg/crypto/ccm',
+      'github.com/pion/dtls/v3/pkg/crypto/ciphersuite',
+      'github.com/pion/dtls/v3/pkg/crypto/clientcertificate',
+      'github.com/pion/dtls/v3/pkg/crypto/elliptic',
+      'github.com/pion/dtls/v3/pkg/crypto/fingerprint',
+      'github.com/pion/dtls/v3/pkg/crypto/hash',
+      'github.com/pion/dtls/v3/pkg/crypto/prf',
+      'github.com/pion/dtls/v3/pkg/crypto/signature',
+      'github.com/pion/dtls/v3/pkg/crypto/signaturehash',
+      'github.com/pion/dtls/v3/pkg/net',
+      'github.com/pion/dtls/v3/pkg/protocol',
+      'github.com/pion/dtls/v3/pkg/protocol/alert',
+      'github.com/pion/dtls/v3/pkg/protocol/extension',
+      'github.com/pion/dtls/v3/pkg/protocol/handshake',
+      'github.com/pion/dtls/v3/pkg/protocol/recordlayer'
+    ]
+    deps = [
+      'github.com/pion/logging',
+      'github.com/pion/transport/v4',
+      'golang.org/x/crypto'
+    ]
+
+  [cacheModules.'github.com/pion/interceptor']
+    packages = [
+      'github.com/pion/interceptor',
+      'github.com/pion/interceptor/pkg/flexfec',
+      'github.com/pion/interceptor/pkg/flexfec/util',
+      'github.com/pion/interceptor/pkg/nack',
+      'github.com/pion/interceptor/pkg/report',
+      'github.com/pion/interceptor/pkg/rfc8888',
+      'github.com/pion/interceptor/pkg/stats',
+      'github.com/pion/interceptor/pkg/twcc'
+    ]
+    deps = [
+      'github.com/pion/logging',
+      'github.com/pion/rtcp',
+      'github.com/pion/rtp'
+    ]
+
+  [cacheModules.'github.com/pion/logging']
+    packages = [
+      'github.com/pion/logging'
+    ]
+
+  [cacheModules.'github.com/pion/mdns/v2']
+    packages = [
+      'github.com/pion/mdns/v2'
+    ]
+    deps = [
+      'github.com/pion/logging',
+      'golang.org/x/net'
+    ]
+
+  [cacheModules.'github.com/pion/randutil']
+    packages = [
+      'github.com/pion/randutil'
+    ]
+
+  [cacheModules.'github.com/pion/rtcp']
+    packages = [
+      'github.com/pion/rtcp'
+    ]
+
+  [cacheModules.'github.com/pion/rtp']
+    packages = [
+      'github.com/pion/rtp',
+      'github.com/pion/rtp/codecs',
+      'github.com/pion/rtp/codecs/av1/obu',
+      'github.com/pion/rtp/codecs/vp9'
+    ]
+    deps = [
+      'github.com/pion/randutil'
+    ]
+
+  [cacheModules.'github.com/pion/sctp']
+    packages = [
+      'github.com/pion/sctp'
+    ]
+    deps = [
+      'github.com/pion/logging',
+      'github.com/pion/randutil',
+      'github.com/pion/transport/v4'
+    ]
+
+  [cacheModules.'github.com/pion/sdp/v3']
+    packages = [
+      'github.com/pion/sdp/v3'
+    ]
+    deps = [
+      'github.com/pion/randutil'
+    ]
+
+  [cacheModules.'github.com/pion/srtp/v3']
+    packages = [
+      'github.com/pion/srtp/v3'
+    ]
+    deps = [
+      'github.com/pion/logging',
+      'github.com/pion/rtcp',
+      'github.com/pion/rtp',
+      'github.com/pion/transport/v4'
+    ]
+
+  [cacheModules.'github.com/pion/stun/v3']
+    packages = [
+      'github.com/pion/stun/v3'
+    ]
+    deps = [
+      'github.com/pion/dtls/v3',
+      'github.com/pion/logging',
+      'github.com/pion/transport/v4'
+    ]
+
+  [cacheModules.'github.com/pion/transport/v4']
+    packages = [
+      'github.com/pion/transport/v4',
+      'github.com/pion/transport/v4/deadline',
+      'github.com/pion/transport/v4/netctx',
+      'github.com/pion/transport/v4/packetio',
+      'github.com/pion/transport/v4/replaydetector',
+      'github.com/pion/transport/v4/stdnet',
+      'github.com/pion/transport/v4/utils/xor',
+      'github.com/pion/transport/v4/vnet'
+    ]
+    deps = [
+      'github.com/pion/logging',
+      'github.com/wlynxg/anet',
+      'golang.org/x/time'
+    ]
+
+  [cacheModules.'github.com/pion/turn/v4']
+    packages = [
+      'github.com/pion/turn/v4'
+    ]
+    deps = [
+      'github.com/pion/logging',
+      'github.com/pion/randutil',
+      'github.com/pion/stun/v3',
+      'github.com/pion/transport/v4'
+    ]
+
+  [cacheModules.'github.com/pires/go-proxyproto']
+    packages = [
+      'github.com/pires/go-proxyproto'
+    ]
+
+  [cacheModules.'github.com/pkg/errors']
+    packages = [
+      'github.com/pkg/errors'
+    ]
+
+  [cacheModules.'github.com/quic-go/qpack']
+    packages = [
+      'github.com/quic-go/qpack'
+    ]
+    deps = [
+      'golang.org/x/net'
+    ]
+
+  [cacheModules.'github.com/quic-go/quic-go']
+    packages = [
+      'github.com/quic-go/quic-go',
+      'github.com/quic-go/quic-go/http3',
+      'github.com/quic-go/quic-go/http3/qlog',
+      'github.com/quic-go/quic-go/qlog',
+      'github.com/quic-go/quic-go/qlogwriter',
+      'github.com/quic-go/quic-go/qlogwriter/jsontext',
+      'github.com/quic-go/quic-go/quicvarint'
+    ]
+    deps = [
+      'github.com/quic-go/qpack',
+      'golang.org/x/net',
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/refraction-networking/utls']
+    packages = [
+      'github.com/refraction-networking/utls',
+      'github.com/refraction-networking/utls/dicttls'
+    ]
+    deps = [
+      'github.com/klauspost/compress',
+      'github.com/molecule-man/go-brrr',
+      'golang.org/x/crypto',
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/sagernet/asc-go']
+    packages = [
+      'github.com/sagernet/asc-go/asc'
+    ]
+    deps = [
+      'github.com/cenkalti/backoff/v4',
+      'github.com/dgrijalva/jwt-go/v4',
+      'github.com/google/go-querystring'
+    ]
+
+  [cacheModules.'github.com/sagernet/bbolt']
+    packages = [
+      'github.com/sagernet/bbolt',
+      'github.com/sagernet/bbolt/errors'
+    ]
+    deps = [
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/sagernet/cors']
+    packages = [
+      'github.com/sagernet/cors'
+    ]
+
+  [cacheModules.'github.com/sagernet/gomobile']
+    packages = [
+      'github.com/sagernet/gomobile'
+    ]
+
+  [cacheModules.'github.com/sagernet/quic-go']
+    packages = [
+      'github.com/sagernet/quic-go',
+      'github.com/sagernet/quic-go/congestion',
+      'github.com/sagernet/quic-go/http3',
+      'github.com/sagernet/quic-go/http3/qlog',
+      'github.com/sagernet/quic-go/monotime',
+      'github.com/sagernet/quic-go/qlog',
+      'github.com/sagernet/quic-go/qlogwriter',
+      'github.com/sagernet/quic-go/qlogwriter/jsontext',
+      'github.com/sagernet/quic-go/quicvarint'
+    ]
+    deps = [
+      'github.com/quic-go/qpack',
+      'golang.org/x/net',
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/sagernet/sing-usbip']
+    packages = [
+      'github.com/sagernet/sing-usbip/driverassets'
+    ]
+
+  [cacheModules.'github.com/sagernet/ws']
+    packages = [
+      'github.com/sagernet/ws',
+      'github.com/sagernet/ws/wsutil'
+    ]
+    deps = [
+      'github.com/gobwas/httphead',
+      'github.com/gobwas/pool'
+    ]
+
+  [cacheModules.'github.com/shadowsocks/go-shadowsocks2']
+    packages = [
+      'github.com/shadowsocks/go-shadowsocks2/socks'
+    ]
+
+  [cacheModules.'github.com/sirupsen/logrus']
+    packages = [
+      'github.com/sirupsen/logrus'
+    ]
+    deps = [
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/smallstep/pkcs7']
+    packages = [
+      'github.com/smallstep/pkcs7'
+    ]
+
+  [cacheModules.'github.com/songgao/water']
+    packages = [
+      'github.com/songgao/water'
+    ]
+
+  [cacheModules.'github.com/spf13/cobra']
+    packages = [
+      'github.com/spf13/cobra'
+    ]
+    deps = [
+      'github.com/spf13/pflag'
+    ]
+
+  [cacheModules.'github.com/spf13/pflag']
+    packages = [
+      'github.com/spf13/pflag'
+    ]
+
+  [cacheModules.'github.com/stretchr/testify']
+    packages = [
+      'github.com/stretchr/testify/assert',
+      'github.com/stretchr/testify/assert/yaml',
+      'github.com/stretchr/testify/require'
+    ]
+    deps = [
+      'go.yaml.in/yaml/v3'
+    ]
+
+  [cacheModules.'github.com/tailscale/goupnp']
+    packages = [
+      'github.com/tailscale/goupnp',
+      'github.com/tailscale/goupnp/dcps/internetgateway2',
+      'github.com/tailscale/goupnp/httpu',
+      'github.com/tailscale/goupnp/scpd',
+      'github.com/tailscale/goupnp/soap',
+      'github.com/tailscale/goupnp/ssdp'
+    ]
+    deps = [
+      'golang.org/x/sync'
+    ]
+
+  [cacheModules.'github.com/tevino/abool']
+    packages = [
+      'github.com/tevino/abool'
+    ]
+
+  [cacheModules.'github.com/things-go/go-socks5']
+    packages = [
+      'github.com/things-go/go-socks5',
+      'github.com/things-go/go-socks5/bufferpool',
+      'github.com/things-go/go-socks5/statute'
+    ]
+
+  [cacheModules.'github.com/tidwall/gjson']
+    packages = [
+      'github.com/tidwall/gjson'
+    ]
+    deps = [
+      'github.com/tidwall/match',
+      'github.com/tidwall/pretty'
+    ]
+
+  [cacheModules.'github.com/tidwall/match']
+    packages = [
+      'github.com/tidwall/match'
+    ]
+
+  [cacheModules.'github.com/tidwall/pretty']
+    packages = [
+      'github.com/tidwall/pretty'
+    ]
+
+  [cacheModules.'github.com/tidwall/sjson']
+    packages = [
+      'github.com/tidwall/sjson'
+    ]
+    deps = [
+      'github.com/tidwall/gjson'
+    ]
+
+  [cacheModules.'github.com/tjfoc/gmsm']
+    packages = [
+      'github.com/tjfoc/gmsm/sm4'
+    ]
+
+  [cacheModules.'github.com/u-root/uio']
+    packages = [
+      'github.com/u-root/uio/rand',
+      'github.com/u-root/uio/uio'
+    ]
+    deps = [
+      'github.com/pierrec/lz4/v4',
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/vishvananda/netns']
+    packages = [
+      'github.com/vishvananda/netns'
+    ]
+
+  [cacheModules.'github.com/wader/filtertransport']
+    packages = [
+      'github.com/wader/filtertransport'
+    ]
+
+  [cacheModules.'github.com/wlynxg/anet']
+    packages = [
+      'github.com/wlynxg/anet'
+    ]
+
+  [cacheModules.'github.com/x448/float16']
+    packages = [
+      'github.com/x448/float16'
+    ]
+
+  [cacheModules.'github.com/xtaci/kcp-go/v5']
+    packages = [
+      'github.com/xtaci/kcp-go/v5'
+    ]
+    deps = [
+      'github.com/klauspost/reedsolomon',
+      'github.com/pkg/errors',
+      'github.com/tjfoc/gmsm',
+      'golang.org/x/crypto',
+      'golang.org/x/net',
+      'golang.org/x/sys',
+      'golang.org/x/time'
+    ]
+
+  [cacheModules.'github.com/xtaci/smux']
+    packages = [
+      'github.com/xtaci/smux'
+    ]
+
+  [cacheModules.'github.com/xtls/reality']
+    packages = [
+      'github.com/xtls/reality',
+      'github.com/xtls/reality/fips140tls',
+      'github.com/xtls/reality/tls12',
+      'github.com/xtls/reality/tls13'
+    ]
+    deps = [
+      'github.com/juju/ratelimit',
+      'github.com/pires/go-proxyproto',
+      'github.com/refraction-networking/utls',
+      'golang.org/x/crypto',
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'github.com/xtls/xray-core']
+    packages = [
+      'github.com/xtls/xray-core/common',
+      'github.com/xtls/xray-core/common/base64',
+      'github.com/xtls/xray-core/common/bitmask',
+      'github.com/xtls/xray-core/common/buf',
+      'github.com/xtls/xray-core/common/bytespool',
+      'github.com/xtls/xray-core/common/cmdarg',
+      'github.com/xtls/xray-core/common/crypto',
+      'github.com/xtls/xray-core/common/ctx',
+      'github.com/xtls/xray-core/common/dice',
+      'github.com/xtls/xray-core/common/errors',
+      'github.com/xtls/xray-core/common/geodata',
+      'github.com/xtls/xray-core/common/geodata/strmatcher',
+      'github.com/xtls/xray-core/common/log',
+      'github.com/xtls/xray-core/common/lua',
+      'github.com/xtls/xray-core/common/net',
+      'github.com/xtls/xray-core/common/net/cnc',
+      'github.com/xtls/xray-core/common/ocsp',
+      'github.com/xtls/xray-core/common/platform',
+      'github.com/xtls/xray-core/common/platform/filesystem',
+      'github.com/xtls/xray-core/common/protocol',
+      'github.com/xtls/xray-core/common/protocol/http',
+      'github.com/xtls/xray-core/common/protocol/tls/cert',
+      'github.com/xtls/xray-core/common/protocol/udp',
+      'github.com/xtls/xray-core/common/retry',
+      'github.com/xtls/xray-core/common/serial',
+      'github.com/xtls/xray-core/common/session',
+      'github.com/xtls/xray-core/common/signal',
+      'github.com/xtls/xray-core/common/signal/done',
+      'github.com/xtls/xray-core/common/signal/semaphore',
+      'github.com/xtls/xray-core/common/task',
+      'github.com/xtls/xray-core/common/utils',
+      'github.com/xtls/xray-core/common/uuid',
+      'github.com/xtls/xray-core/core',
+      'github.com/xtls/xray-core/features',
+      'github.com/xtls/xray-core/features/dns',
+      'github.com/xtls/xray-core/features/dns/localdns',
+      'github.com/xtls/xray-core/features/inbound',
+      'github.com/xtls/xray-core/features/outbound',
+      'github.com/xtls/xray-core/features/policy',
+      'github.com/xtls/xray-core/features/routing',
+      'github.com/xtls/xray-core/features/stats',
+      'github.com/xtls/xray-core/main/confloader',
+      'github.com/xtls/xray-core/transport',
+      'github.com/xtls/xray-core/transport/internet',
+      'github.com/xtls/xray-core/transport/internet/browser_dialer',
+      'github.com/xtls/xray-core/transport/internet/finalmask',
+      'github.com/xtls/xray-core/transport/internet/finalmask/fragment',
+      'github.com/xtls/xray-core/transport/internet/finalmask/header/custom',
+      'github.com/xtls/xray-core/transport/internet/finalmask/mkcp/aes128gcm',
+      'github.com/xtls/xray-core/transport/internet/finalmask/mkcp/header',
+      'github.com/xtls/xray-core/transport/internet/finalmask/mkcp/original',
+      'github.com/xtls/xray-core/transport/internet/finalmask/noise',
+      'github.com/xtls/xray-core/transport/internet/finalmask/realm',
+      'github.com/xtls/xray-core/transport/internet/finalmask/salamander',
+      'github.com/xtls/xray-core/transport/internet/finalmask/sudoku',
+      'github.com/xtls/xray-core/transport/internet/finalmask/udphop',
+      'github.com/xtls/xray-core/transport/internet/finalmask/xdns',
+      'github.com/xtls/xray-core/transport/internet/finalmask/xicmp',
+      'github.com/xtls/xray-core/transport/internet/finalmask/xmc',
+      'github.com/xtls/xray-core/transport/internet/hysteria/congestion',
+      'github.com/xtls/xray-core/transport/internet/hysteria/congestion/bbr',
+      'github.com/xtls/xray-core/transport/internet/hysteria/congestion/brutal',
+      'github.com/xtls/xray-core/transport/internet/hysteria/congestion/common',
+      'github.com/xtls/xray-core/transport/internet/reality',
+      'github.com/xtls/xray-core/transport/internet/splithttp',
+      'github.com/xtls/xray-core/transport/internet/stat',
+      'github.com/xtls/xray-core/transport/internet/tls',
+      'github.com/xtls/xray-core/transport/internet/udp',
+      'github.com/xtls/xray-core/transport/internet/websocket',
+      'github.com/xtls/xray-core/transport/internet/xdrive',
+      'github.com/xtls/xray-core/transport/pipe'
+    ]
+    deps = [
+      'github.com/apernet/quic-go',
+      'github.com/gorilla/websocket',
+      'github.com/klauspost/cpuid/v2',
+      'github.com/libp2p/go-nat',
+      'github.com/miekg/dns',
+      'github.com/pion/stun/v3',
+      'github.com/pires/go-proxyproto',
+      'github.com/refraction-networking/utls',
+      'github.com/xtls/reality',
+      'github.com/yuin/gopher-lua',
+      'go4.org/netipx',
+      'golang.org/x/crypto',
+      'golang.org/x/crypto/x509roots/fallback',
+      'golang.org/x/exp',
+      'golang.org/x/net',
+      'golang.org/x/sync',
+      'golang.org/x/sys',
+      'google.golang.org/grpc',
+      'google.golang.org/protobuf',
+      'layeh.com/gopher-luar'
+    ]
+
+  [cacheModules.'github.com/yosida95/uritemplate/v3']
+    packages = [
+      'github.com/yosida95/uritemplate/v3'
+    ]
+
+  [cacheModules.'github.com/youmark/pkcs8']
+    packages = [
+      'github.com/youmark/pkcs8'
+    ]
+    deps = [
+      'golang.org/x/crypto'
+    ]
+
+  [cacheModules.'github.com/yuin/gopher-lua']
+    packages = [
+      'github.com/yuin/gopher-lua',
+      'github.com/yuin/gopher-lua/ast',
+      'github.com/yuin/gopher-lua/parse',
+      'github.com/yuin/gopher-lua/pm'
+    ]
+
+  [cacheModules.'github.com/zeebo/blake3']
+    packages = [
+      'github.com/zeebo/blake3'
+    ]
+
+  [cacheModules.'go.uber.org/atomic']
+    packages = [
+      'go.uber.org/atomic'
+    ]
+
+  [cacheModules.'go.uber.org/multierr']
+    packages = [
+      'go.uber.org/multierr'
+    ]
+
+  [cacheModules.'go.uber.org/zap']
+    packages = [
+      'go.uber.org/zap',
+      'go.uber.org/zap/buffer',
+      'go.uber.org/zap/zapcore'
+    ]
+    deps = [
+      'go.uber.org/multierr'
+    ]
+
+  [cacheModules.'go.uber.org/zap/exp']
+    packages = [
+      'go.uber.org/zap/exp/zapslog'
+    ]
+    deps = [
+      'go.uber.org/zap'
+    ]
+
+  [cacheModules.'go.yaml.in/yaml/v3']
+    packages = [
+      'go.yaml.in/yaml/v3'
+    ]
+
+  [cacheModules.'go4.org/mem']
+    packages = [
+      'go4.org/mem'
+    ]
+
+  [cacheModules.'go4.org/netipx']
+    packages = [
+      'go4.org/netipx'
+    ]
+
+  [cacheModules.'golang.org/x/crypto']
+    packages = [
+      'golang.org/x/crypto/argon2',
+      'golang.org/x/crypto/blake2b',
+      'golang.org/x/crypto/blake2s',
+      'golang.org/x/crypto/blowfish',
+      'golang.org/x/crypto/cast5',
+      'golang.org/x/crypto/chacha20',
+      'golang.org/x/crypto/chacha20poly1305',
+      'golang.org/x/crypto/cryptobyte',
+      'golang.org/x/crypto/cryptobyte/asn1',
+      'golang.org/x/crypto/curve25519',
+      'golang.org/x/crypto/ed25519',
+      'golang.org/x/crypto/hkdf',
+      'golang.org/x/crypto/nacl/box',
+      'golang.org/x/crypto/nacl/secretbox',
+      'golang.org/x/crypto/ocsp',
+      'golang.org/x/crypto/pbkdf2',
+      'golang.org/x/crypto/poly1305',
+      'golang.org/x/crypto/ripemd160',
+      'golang.org/x/crypto/salsa20',
+      'golang.org/x/crypto/salsa20/salsa',
+      'golang.org/x/crypto/scrypt',
+      'golang.org/x/crypto/sha3',
+      'golang.org/x/crypto/ssh',
+      'golang.org/x/crypto/ssh/agent',
+      'golang.org/x/crypto/tea',
+      'golang.org/x/crypto/twofish',
+      'golang.org/x/crypto/xtea'
+    ]
+    deps = [
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'golang.org/x/crypto/x509roots/fallback']
+    packages = [
+      'golang.org/x/crypto/x509roots/fallback/bundle'
+    ]
+
+  [cacheModules.'golang.org/x/exp']
+    packages = [
+      'golang.org/x/exp/constraints',
+      'golang.org/x/exp/rand',
+      'golang.org/x/exp/slices'
+    ]
+
+  [cacheModules.'golang.org/x/mod']
+    packages = [
+      'golang.org/x/mod/semver'
+    ]
+
+  [cacheModules.'golang.org/x/net']
+    packages = [
+      'golang.org/x/net/bpf',
+      'golang.org/x/net/dns/dnsmessage',
+      'golang.org/x/net/html',
+      'golang.org/x/net/html/atom',
+      'golang.org/x/net/http/httpguts',
+      'golang.org/x/net/http/httpproxy',
+      'golang.org/x/net/http2',
+      'golang.org/x/net/http2/h2c',
+      'golang.org/x/net/http2/hpack',
+      'golang.org/x/net/icmp',
+      'golang.org/x/net/idna',
+      'golang.org/x/net/ipv4',
+      'golang.org/x/net/ipv6',
+      'golang.org/x/net/proxy',
+      'golang.org/x/net/publicsuffix',
+      'golang.org/x/net/route',
+      'golang.org/x/net/trace'
+    ]
+    deps = [
+      'golang.org/x/sys',
+      'golang.org/x/text'
+    ]
+
+  [cacheModules.'golang.org/x/sync']
+    packages = [
+      'golang.org/x/sync/errgroup',
+      'golang.org/x/sync/semaphore',
+      'golang.org/x/sync/singleflight'
+    ]
+
+  [cacheModules.'golang.org/x/sys']
+    packages = [
+      'golang.org/x/sys/cpu',
+      'golang.org/x/sys/unix'
+    ]
+
+  [cacheModules.'golang.org/x/term']
+    packages = [
+      'golang.org/x/term'
+    ]
+    deps = [
+      'golang.org/x/sys'
+    ]
+
+  [cacheModules.'golang.org/x/text']
+    packages = [
+      'golang.org/x/text/language',
+      'golang.org/x/text/secure/bidirule',
+      'golang.org/x/text/transform',
+      'golang.org/x/text/unicode/bidi',
+      'golang.org/x/text/unicode/norm'
+    ]
+
+  [cacheModules.'golang.org/x/time']
+    packages = [
+      'golang.org/x/time/rate'
+    ]
+
+  [cacheModules.'golang.zx2c4.com/wireguard']
+    packages = [
+      'golang.zx2c4.com/wireguard/replay'
+    ]
+
+  [cacheModules.'golang.zx2c4.com/wireguard/wgctrl']
+    packages = [
+      'golang.zx2c4.com/wireguard/wgctrl/wgtypes'
+    ]
+    deps = [
+      'golang.org/x/crypto'
+    ]
+
+  [cacheModules.'google.golang.org/genproto/googleapis/rpc']
+    packages = [
+      'google.golang.org/genproto/googleapis/rpc/status'
+    ]
+    deps = [
+      'google.golang.org/protobuf'
+    ]
+
+  [cacheModules.'google.golang.org/grpc']
+    packages = [
+      'google.golang.org/grpc',
+      'google.golang.org/grpc/attributes',
+      'google.golang.org/grpc/backoff',
+      'google.golang.org/grpc/balancer',
+      'google.golang.org/grpc/balancer/base',
+      'google.golang.org/grpc/balancer/endpointsharding',
+      'google.golang.org/grpc/balancer/grpclb/state',
+      'google.golang.org/grpc/balancer/pickfirst',
+      'google.golang.org/grpc/balancer/roundrobin',
+      'google.golang.org/grpc/binarylog/grpc_binarylog_v1',
+      'google.golang.org/grpc/channelz',
+      'google.golang.org/grpc/codes',
+      'google.golang.org/grpc/connectivity',
+      'google.golang.org/grpc/credentials',
+      'google.golang.org/grpc/credentials/insecure',
+      'google.golang.org/grpc/encoding',
+      'google.golang.org/grpc/encoding/proto',
+      'google.golang.org/grpc/experimental/balancer/weight',
+      'google.golang.org/grpc/experimental/stats',
+      'google.golang.org/grpc/grpclog',
+      'google.golang.org/grpc/health',
+      'google.golang.org/grpc/health/grpc_health_v1',
+      'google.golang.org/grpc/keepalive',
+      'google.golang.org/grpc/mem',
+      'google.golang.org/grpc/metadata',
+      'google.golang.org/grpc/peer',
+      'google.golang.org/grpc/reflection',
+      'google.golang.org/grpc/reflection/grpc_reflection_v1',
+      'google.golang.org/grpc/reflection/grpc_reflection_v1alpha',
+      'google.golang.org/grpc/resolver',
+      'google.golang.org/grpc/resolver/dns',
+      'google.golang.org/grpc/serviceconfig',
+      'google.golang.org/grpc/stats',
+      'google.golang.org/grpc/status',
+      'google.golang.org/grpc/tap'
+    ]
+    deps = [
+      'golang.org/x/net',
+      'google.golang.org/genproto/googleapis/rpc',
+      'google.golang.org/protobuf'
+    ]
+
+  [cacheModules.'google.golang.org/protobuf']
+    packages = [
+      'google.golang.org/protobuf/encoding/protojson',
+      'google.golang.org/protobuf/encoding/prototext',
+      'google.golang.org/protobuf/encoding/protowire',
+      'google.golang.org/protobuf/proto',
+      'google.golang.org/protobuf/protoadapt',
+      'google.golang.org/protobuf/reflect/protodesc',
+      'google.golang.org/protobuf/reflect/protoreflect',
+      'google.golang.org/protobuf/reflect/protoregistry',
+      'google.golang.org/protobuf/runtime/protoiface',
+      'google.golang.org/protobuf/runtime/protoimpl',
+      'google.golang.org/protobuf/types/descriptorpb',
+      'google.golang.org/protobuf/types/gofeaturespb',
+      'google.golang.org/protobuf/types/known/anypb',
+      'google.golang.org/protobuf/types/known/durationpb',
+      'google.golang.org/protobuf/types/known/emptypb',
+      'google.golang.org/protobuf/types/known/timestamppb'
+    ]
+
+  [cacheModules.'howett.net/plist']
+    packages = [
+      'howett.net/plist'
+    ]
+
+  [cacheModules.'layeh.com/gopher-luar']
+    packages = [
+      'layeh.com/gopher-luar'
+    ]
+    deps = [
+      'github.com/yuin/gopher-lua'
+    ]
+
+  [cacheModules.'lukechampine.com/blake3']
+    packages = [
+      'lukechampine.com/blake3',
+      'lukechampine.com/blake3/bao',
+      'lukechampine.com/blake3/guts'
+    ]
+    deps = [
+      'github.com/klauspost/cpuid/v2'
+    ]
+
+  [cacheModules.'tailscale.com']
+    packages = [
+      'tailscale.com',
+      'tailscale.com/control/controlknobs',
+      'tailscale.com/envknob',
+      'tailscale.com/hostinfo',
+      'tailscale.com/net/interfaces',
+      'tailscale.com/net/netaddr',
+      'tailscale.com/net/neterror',
+      'tailscale.com/net/netknob',
+      'tailscale.com/net/netmon',
+      'tailscale.com/net/netns',
+      'tailscale.com/net/portmapper',
+      'tailscale.com/net/sockstats',
+      'tailscale.com/net/tsaddr',
+      'tailscale.com/net/tshttpproxy',
+      'tailscale.com/syncs',
+      'tailscale.com/tailcfg',
+      'tailscale.com/types/dnstype',
+      'tailscale.com/types/ipproto',
+      'tailscale.com/types/key',
+      'tailscale.com/types/lazy',
+      'tailscale.com/types/logger',
+      'tailscale.com/types/nettype',
+      'tailscale.com/types/opt',
+      'tailscale.com/types/ptr',
+      'tailscale.com/types/structs',
+      'tailscale.com/types/tkatype',
+      'tailscale.com/types/views',
+      'tailscale.com/util/clientmetric',
+      'tailscale.com/util/cloudenv',
+      'tailscale.com/util/cmpx',
+      'tailscale.com/util/ctxkey',
+      'tailscale.com/util/dnsname',
+      'tailscale.com/util/lineread',
+      'tailscale.com/util/mak',
+      'tailscale.com/util/nocasemaps',
+      'tailscale.com/util/set',
+      'tailscale.com/util/slicesx',
+      'tailscale.com/util/vizerror',
+      'tailscale.com/version',
+      'tailscale.com/version/distro'
+    ]
+    deps = [
+      'github.com/tailscale/goupnp',
+      'go4.org/mem',
+      'go4.org/netipx',
+      'golang.org/x/crypto',
+      'golang.org/x/net',
+      'golang.org/x/sys'
+    ]
