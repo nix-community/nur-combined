@@ -1,8 +1,10 @@
 {
   fetchFromGitHub,
   fetchPnpmDeps,
+  callPackage,
   equicord,
-  pnpm_11,
+  path,
+  zstd,
   ...
 }: let
   version = "2026-12-14";
@@ -14,12 +16,21 @@
     hash = "sha256-7atUv9xLVwEKstT3jKnNgaYGO9Ezd8WUBWnHk7KRIcQ=";
   };
 
+  pnpm =
+    (callPackage "${path}/pkgs/development/tools/pnpm/generic-rust.nix" {
+      version = "12.28.0";
+      srcHash = "sha256-EgKdmqkT0LPXb5rN8NGMTZiWjwNFoT88OBIyYFcVaWU=";
+      cargoHash = "sha256-kETnyord1O/8WZS09HP40FamYSJGJxBmY7uGIBfHJaU=";
+    })
+    .overrideAttrs (old: {
+      buildInputs = old.buildInputs ++ [zstd];
+    });
+
   pnpmDeps = fetchPnpmDeps {
     inherit (equicord) pname;
-    inherit version src;
-    pnpm = pnpm_11;
+    inherit version src pnpm;
     fetcherVersion = 5;
-    hash = "sha256-jxkWfcF9gWXD8PzLXq2O5bmHQUi99AB0f99IP3WktYU=";
+    hash = "sha256-WZckIKBIhAQTpFTp3lusb/9CWpy1yiA5HEy7QFq11qU=";
   };
 in
   equicord.overrideAttrs (old: {
@@ -27,7 +38,7 @@ in
 
     nativeBuildInputs = map (input:
       if builtins.isAttrs input && builtins.match "pnpm(_[0-9]+)?" (input.pname or "") != null
-      then pnpm_11
+      then pnpm
       else input)
     (old.nativeBuildInputs or []);
 
