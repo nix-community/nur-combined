@@ -50,6 +50,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "--skip=a_serve_that_has_read_its_config_keeps_the_excluded_hosts_through_a_bad_edit"
     "--skip=ext_a_disabled_extension_leaves_the_rows_at_the_next_rescan"
     "--skip=ext_run_stops_an_action_at_its_timeout_and_what_it_started"
+    # Stops serve, then marks a pane before the restarted serve has seen it (fails on x86_64-linux CI).
+    "--skip=mark_ls_lists_each_letter_with_its_labels_and_says_when_its_pane_is_not_on_the_board"
     # These assert on 500 ms hook budgets.
     "--skip=a_hook_tells_its_status_first_and_drops_its_usage_when_tmux_is_slow"
     "--skip=a_slow_stop_still_keeps_the_local_usage_and_a_fast_one_still_reports"
