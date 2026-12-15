@@ -1,9 +1,10 @@
 {
-  "version": "0.5.3",
-  "rev": "9e15766f786a527ce2eeca7d92387e9bfb87a11a",
-  "hash": "sha256-VRGqo+XKeFFnsMUicOq2o7yJ4gmRgnBld+C79DtqjtE=",
-  "license": "Apache-2.0",
+  "version": "0.5.5",
+  "rev": "f2ca122d54a73faef3779f78b7c218ceb0bbd6ba",
+  "hash": "sha256-Qu49MUl0W0Xx5J0qndqo+cQQzlE99H7NsNyZRaMmVC0=",
+  "license": "GPL-3.0-or-later",
   "cliBins": [
+    "nixbox-cli",
     "nb"
   ]
 }
