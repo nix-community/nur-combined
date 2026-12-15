@@ -57,6 +57,10 @@ jobs:
           printf '{"name":"opencode-sandbox-runtime","private":true}\n' > "$sandbox_dir/package.json"
           chmod 600 "$sandbox_dir/package.json"
           npm install --prefix "$sandbox_dir" --no-package-lock --no-save --no-audit --no-fund --omit=dev --ignore-scripts ws@8.23.2
+          if ! command -v tsp >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends task-spooler
+          fi
 
       - name: Decrypt dispatch payload
         id: payload
