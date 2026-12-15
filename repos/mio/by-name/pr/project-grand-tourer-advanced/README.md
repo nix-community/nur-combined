@@ -29,33 +29,30 @@ build on ps3recomp's Vulkan RSX backend.
   is a read-only store path under Nix. An ELF path as first argument still
   selects that file's folder.
 
-## Game data: full pipeline from disc ISO (default)
+## Game data: full pipeline from disc dump (default)
 
-By default the build takes the GT6 EU disc ISO (requireFile) and runs the full
-recompilation pipeline during the Nix build:
+By default the build takes `gt6bces01893` (EU disc dump with official update
+1.22 overlaid onto `EMAIN.SELF`) and runs the lift pipeline during the Nix
+build:
 
-1. **Disc decryption** — `ps3dec` decrypts the ISO with the BCES01893 disc key
-   (`F06F68C49FE3A3245FC2316138F8E523`).
-2. **SELF extraction** — `7z` extracts `PS3_GAME/USRDIR/EMAIN.SELF` from the
-   decrypted ISO.
-3. **SELF → ELF** — RPCS3's CLI (`rpcs3 --allow-any-location --decrypt`) decrypts
+1. **Locate `EMAIN.SELF`** — from the dump directory, or (if `gameFiles` is an
+   ISO) extract it with `7z`.
+2. **SELF → ELF** — RPCS3's CLI (`rpcs3 --allow-any-location --decrypt`) decrypts
    the APP-type SELF to `EMAIN.ELF`. RPCS3 carries the SELF decryption keys, so
    no firmware is needed for this step (it prints "Missing Firmware" but succeeds).
-4. **Game lift** — `ppu_loader` → `ppu_lifter` → `post_lift` →
+3. **Game lift** — `ppu_loader` → `ppu_lifter` → `post_lift` →
    `trainer_post_lift` → `optimize_pdi_leaf` / `optimize_pdi_leaves` produce
    `recompiled/`.
-5. **PRX lift** (libsre) is skipped — the build works without it (SPURS tasks
+4. **PRX lift** (libsre) is skipped — the build works without it (SPURS tasks
    run in the interpreter). Provide `prx_src/` via `generatedGameData` if you
-   want the lifted firmware module.
+   want the lifted firmware module; otherwise empty libsre tables are linked.
 
-The pipeline requires a redump-matching ISO. The nix-store ISO (MD5
-`b90f58e24f72e460d8c543623cb9247a`) differs from the redump (MD5
-`5e871429fa7284de1131d039616d74bb`); the build fails early with a clear message
-if the SELF has no valid SCE header.
+The dump's `EMAIN.SELF` must carry a valid SCE header (`0x53434500`); the build
+fails early with a clear message if it does not.
 
 ## Game data: pre-lifted (override)
 
-Pass a directory that holds `recompiled/` and `prx_src/`:
+Pass a directory that holds `recompiled/` (and optionally `prx_src/`):
 
 ```sh
 nix build --impure --expr '
@@ -67,10 +64,9 @@ nix build --impure --expr '
 
 ## Running
 
-The default `gameFiles` is `gt6bces01893` (the EU disc dump with update 1.22),
-so every lift step runs during `nix build`: locate and decrypt `EMAIN.SELF`,
-lift the PPU code, apply the RPCS3 patches and the post-lift passes. Nothing is
-lifted at run time.
+The default `gameFiles` is `gt6bces01893`, so every lift step runs during
+`nix build`: locate and decrypt `EMAIN.SELF`, lift the PPU code, apply the
+RPCS3 patches and the post-lift passes. Nothing is lifted at run time.
 
 The build targets **x86-64-v3** (AVX2, FMA, BMI1/2, LZCNT, MOVBE, POPCNT,
 F16C) for the port's sources, the runtime and the lifted PPU and SPU code. The
@@ -94,11 +90,18 @@ nix run <flake>#project-grand-tourer-advanced -- /path/to/game/EMAIN.ELF
 The `PS3_VFS_ROOT`, `PS3_HDD0_ROOT`, `PS3_HDD1_ROOT` and `PS3_DEV_FLASH`
 variables override each folder.
 
+## Updates
+
+```sh
+out=$(nix build .#legacyPackages.$(nix eval --raw --impure --expr 'builtins.currentSystem').project-grand-tourer-advanced.updateScript --no-link --print-out-paths)
+"$out"/bin/update-project-grand-tourer-advanced
+```
+
+Rebase `linux-port.patch` / `main-posix-paths.patch` if the new tag moves the
+touched hunks, then `nix build .#project-grand-tourer-advanced`.
+
 ## What is verified
 
-The Linux host sources compile with clang against ps3recomp v0.18.0 plus the
-release's `patches/*.patch`. The full pipeline is wired but could not be
-completed end-to-end on the build host: the available ISO pressing does not
-match the redump (wrong disc key). RPCS3's `--decrypt` CLI was verified to
-work on Linux (it decrypts APP-type SELFs without firmware). Runtime (Vulkan
-output, input, audio) is unverified.
+The Linux host sources compile with clang against the release's pinned
+ps3recomp submodule plus `patches/*.patch`. The lift pipeline runs from
+`gt6bces01893` (1.22 SELF). Runtime (Vulkan output, input, audio) is unverified.

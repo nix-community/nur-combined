@@ -1,23 +1,19 @@
---- gt6_movie_post.h	2026-12-14 20:21:00.260202087 +1100
-+++ gt6_movie_post.h	2026-12-14 20:21:00.277202028 +1100
-@@ -114,12 +114,13 @@
+--- gt6_movie_post.h
++++ gt6_movie_post.h
+@@ -114,9 +114,12 @@
      static std::mutex mutex;
      std::lock_guard<std::mutex> guard(mutex);
      static gt6_movie_gpu::Converter converter;
--    LARGE_INTEGER begin{},end{},frequency{};
--    QueryPerformanceCounter(&begin);
-     const bool complete=converter.convert(vm_base+src,vm_base+dst,w,h);
--    QueryPerformanceCounter(&end); QueryPerformanceFrequency(&frequency);
 +#ifdef _WIN32
+     LARGE_INTEGER begin{},end{},frequency{};
+     QueryPerformanceCounter(&begin);
++#endif
+     const bool complete=converter.convert(vm_base+src,vm_base+dst,w,h);
++#ifdef _WIN32
+     QueryPerformanceCounter(&end); QueryPerformanceFrequency(&frequency);
      static uint64_t count=0,total_us=0,last_ms=0;
      if (complete) {
-+        LARGE_INTEGER begin{},end{},frequency{};
-+        QueryPerformanceCounter(&begin);
-+        QueryPerformanceCounter(&end); QueryPerformanceFrequency(&frequency);
-         ++count; total_us+=uint64_t(end.QuadPart-begin.QuadPart)*1000000/uint64_t(frequency.QuadPart);
-         const uint64_t now=GetTickCount64();
-         if (count<=3 || now-last_ms>=5000) {
-@@ -128,6 +129,7 @@
+@@ -128,6 +131,7 @@
                  (unsigned long long)count,w,h,(unsigned long long)(total_us/count));
          }
      }
