@@ -6,7 +6,7 @@ let
 
   src = fetchurl {
     url = "https://github.com/zen-browser/desktop/releases/download/${version}/zen-x86_64.AppImage";
-    hash = "sha256-lsYhOJlevF8T/XyXvsighxhIvHjdcy3MiImOQBBAVkQ=";
+    hash = "sha256-tniCEXAaTZNDDgwWVK1EEAJYvrZxNrGAR8UOSk8j70Y=";
   };
 
   appimageContents = appimageTools.extract {
