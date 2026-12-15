@@ -15,3 +15,8 @@ rfd = { version = "0.16", default-features = false, features = ["xdg-portal", "a
 [[bin]]
 name = "co2stats"
 path = "src/main.rs"
+
+# Touchscreens need the input patch in patches/gpui-pre-linux-touch.patch;
+# package.nix copies the patched crate into vendor/ before the build.
+[patch.crates-io]
+gpui-pre-linux = { path = "vendor/gpui-pre-linux" }

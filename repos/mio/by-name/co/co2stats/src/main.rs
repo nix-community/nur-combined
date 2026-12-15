@@ -23,13 +23,24 @@ struct ReadingPoint {
     value: f64,
 }
 
+/// Oldest rows are deleted when the table grows past this size.
+const MAX_READING_ROWS: i64 = 100_000;
+
 struct ReadingStore {
     conn: Connection,
 }
 
 impl ReadingStore {
     fn new(path: &std::path::Path) -> Self {
-        let conn = Connection::open(path).expect("open db");
+        Self::from_connection(Connection::open(path).expect("open db"))
+    }
+
+    #[cfg(test)]
+    fn in_memory() -> Self {
+        Self::from_connection(Connection::open_in_memory().expect("open db"))
+    }
+
+    fn from_connection(conn: Connection) -> Self {
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS readings (id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp REAL NOT NULL, header TEXT NOT NULL, value TEXT);
              CREATE INDEX IF NOT EXISTS idx_readings_header_time ON readings(header, timestamp);
@@ -54,13 +65,7 @@ impl ReadingStore {
                 )?;
             }
         }
-        tx.execute(
-            "DELETE FROM readings WHERE id IN (
-                SELECT id FROM readings ORDER BY timestamp, id LIMIT
-                MAX(0, (SELECT COUNT(*) FROM readings) - 100000)
-            )",
-            [],
-        )?;
+        trim_readings(&tx, MAX_READING_ROWS)?;
         tx.commit()
     }
 
@@ -80,7 +85,7 @@ impl ReadingStore {
     fn read_points(&self, header: &str, start: f64, end: f64) -> Vec<ReadingPoint> {
         let mut stmt = self
             .conn
-            .prepare("SELECT timestamp, value FROM readings WHERE header=?1 AND timestamp>=?2 AND timestamp<=?3 ORDER BY timestamp ASC")
+            .prepare("SELECT timestamp, value FROM readings WHERE header=?1 AND timestamp>=?2 AND timestamp<=?3 ORDER BY timestamp ASC, id ASC")
             .unwrap();
         let rows = stmt
             .query_map(params![header, start, end], |r| {
@@ -133,6 +138,18 @@ impl ReadingStore {
         })?;
         rows.collect()
     }
+}
+
+/// Delete the oldest rows until no more than `keep` rows remain.
+fn trim_readings(conn: &Connection, keep: i64) -> rusqlite::Result<()> {
+    conn.execute(
+        "DELETE FROM readings WHERE id IN (
+            SELECT id FROM readings ORDER BY timestamp, id LIMIT
+            MAX(0, (SELECT COUNT(*) FROM readings) - ?1)
+        )",
+        params![keep],
+    )?;
+    Ok(())
 }
 
 fn now_secs() -> f64 {
@@ -190,6 +207,26 @@ const CARD_COMMANDS: [(&str, &str); 9] = [
     ("AT+TEMP=C", "Report temperatures in degrees Celsius."),
     ("AT+TEMP=F", "Report temperatures in degrees Fahrenheit."),
 ];
+
+/// The card stores one sample every 10 minutes.
+const LOG_DUMP_STEP_SECS: f64 = 600.0;
+
+/// Times for one log dump: oldest sample first, 10 minutes apart.
+struct LogDumpTimes {
+    next: f64,
+}
+
+impl LogDumpTimes {
+    fn new(end: f64, secs: f64) -> Self {
+        Self { next: end - secs }
+    }
+
+    fn take(&mut self) -> f64 {
+        let timestamp = self.next;
+        self.next += LOG_DUMP_STEP_SECS;
+        timestamp
+    }
+}
 
 enum SerialEvent {
     Line(String),
@@ -289,6 +326,9 @@ struct CharttyView {
     selected_port_idx: usize,
     connected: bool,
     serial_schema_ready: bool,
+    // device identity check (ATI)
+    identity_pending: bool,
+    identity_deadline: Option<f64>,
     saved_serial_autoconnect_paused: bool,
     last_autoconnect_attempt: f64,
     // input
@@ -298,7 +338,7 @@ struct CharttyView {
     pending_command: Option<String>,
     expecting_log_dump: bool,
     log_dump_active: bool,
-    log_dump_next_ts: Option<f64>,
+    log_dump_times: Option<LogDumpTimes>,
     recovery_pending: bool,
     last_heartbeat: f64,
     log_request_deadline: Option<f64>,
@@ -342,6 +382,8 @@ impl CharttyView {
             selected_port_idx: 0,
             connected: false,
             serial_schema_ready: false,
+            identity_pending: false,
+            identity_deadline: None,
             saved_serial_autoconnect_paused: false,
             last_autoconnect_attempt: 0.0,
             input_state: None,
@@ -349,7 +391,7 @@ impl CharttyView {
             pending_command: None,
             expecting_log_dump: false,
             log_dump_active: false,
-            log_dump_next_ts: None,
+            log_dump_times: None,
             recovery_pending: false,
             last_heartbeat: now_secs(),
             log_request_deadline: None,
@@ -446,6 +488,10 @@ impl CharttyView {
         self.serial_tx = Some(command_tx);
         thread::spawn(move || run_serial(port, &stop, &tx, &command_rx));
 
+        // Ask the card to identify itself before we accept its readings.
+        self.identity_pending = true;
+        self.identity_deadline = Some(now_secs() + 5.0);
+        self.send_serial("ATI");
         self.send_serial("?");
         let latest = self.store.latest_timestamp();
         let secs = if latest.is_none() {
@@ -468,9 +514,11 @@ impl CharttyView {
         self.serial_stop = Arc::new(AtomicBool::new(false));
         self.pending_command = None;
         self.connected = false;
+        self.identity_pending = false;
+        self.identity_deadline = None;
         self.expecting_log_dump = false;
         self.log_dump_active = false;
-        self.log_dump_next_ts = None;
+        self.log_dump_times = None;
         self.recovery_pending = false;
         self.log_request_deadline = None;
         cx.notify();
@@ -500,13 +548,21 @@ impl CharttyView {
 
     fn process_line(&mut self, raw: &str) {
         let cmd = raw.trim().to_uppercase();
+        if is_card_identity(raw) {
+            if self.identity_pending {
+                self.identity_pending = false;
+                self.identity_deadline = None;
+                self.log("Verified device: CO2 Card Prototype 1.0");
+            }
+            return;
+        }
         if cmd == "OK" {
             return;
         }
         if cmd == "LOGEND" || cmd == "ENDLOG" {
             self.expecting_log_dump = false;
             self.log_dump_active = false;
-            self.log_dump_next_ts = None;
+            self.log_dump_times = None;
             self.recovery_pending = false;
             self.log_request_deadline = None;
             return;
@@ -519,7 +575,9 @@ impl CharttyView {
                 .unwrap_or(0);
             self.expecting_log_dump = false;
             self.log_dump_active = true;
-            self.log_dump_next_ts = Some(now_secs() - secs as f64);
+            // A dump lists the oldest stored sample first; host time is used,
+            // so a wrong card clock or a timezone change cannot shift the data.
+            self.log_dump_times = Some(LogDumpTimes::new(now_secs(), secs as f64));
             self.log_request_deadline = Some(now_secs() + 20.0);
             return;
         }
@@ -567,6 +625,11 @@ impl CharttyView {
                         "! Suppressed live reading during log recovery: {}",
                         raw
                     ));
+                } else if self.identity_pending {
+                    self.log(&format!(
+                        "! Ignored reading before device verification: {}",
+                        raw
+                    ));
                 } else if self.headers.is_empty() || (self.connected && !self.serial_schema_ready) {
                     self.log(&format!("! Ignored reading before HEADER: {}", raw));
                 } else if values.len() == self.headers.len()
@@ -590,10 +653,10 @@ impl CharttyView {
     }
 
     fn store_log_dump_line(&mut self, values: &[String]) {
-        let Some(timestamp) = self.log_dump_next_ts else {
+        let Some(times) = self.log_dump_times.as_mut() else {
             return;
         };
-        self.log_dump_next_ts = Some(timestamp - 600.0);
+        let timestamp = times.take();
         self.log_request_deadline = Some(now_secs() + 20.0);
         if self.serial_schema_ready && values.len() == self.headers.len() {
             self.record_reading(timestamp, values);
@@ -655,12 +718,23 @@ impl CharttyView {
             self.log(&format!("! Wake gap {}s", gap as i64));
             self.start_log_recovery(gap as i64);
         }
+        if self.identity_pending
+            && self.identity_deadline.map(|d| now > d).unwrap_or(false)
+        {
+            self.identity_pending = false;
+            self.identity_deadline = None;
+            let message =
+                "Device did not identify as CO2 Card Prototype 1.0; disconnected.".to_string();
+            self.log(&message);
+            self.status_message = Some(message);
+            self.disconnect_serial(cx);
+        }
         if (self.expecting_log_dump || self.log_dump_active || self.recovery_pending)
             && self.log_request_deadline.map(|d| now > d).unwrap_or(false)
         {
             self.expecting_log_dump = false;
             self.log_dump_active = false;
-            self.log_dump_next_ts = None;
+            self.log_dump_times = None;
             self.recovery_pending = false;
             self.log_request_deadline = None;
         }
@@ -801,6 +875,13 @@ fn csv_field(output: &mut String, value: &str) {
     } else {
         output.push_str(value);
     }
+}
+
+/// Reply the CO2 Card gives to `ATI`; we only accept readings from this model.
+const DEVICE_IDENTITY: &str = "CO2 CARD PROTOTYPE 1.0";
+
+fn is_card_identity(raw: &str) -> bool {
+    raw.trim().to_uppercase().contains(DEVICE_IDENTITY)
 }
 
 fn timestamp_now() -> String {
@@ -1262,6 +1343,22 @@ fn reading_chart(
             if let Ok(line) = line.build() {
                 window.paint_path(line, rgb(ACCENT));
             }
+            // Paint every recorded reading as a dot, so real samples are
+            // visible apart from the straight lines that connect them.
+            for reading in &readings {
+                let position = plot(reading);
+                window.paint_quad(PaintQuad {
+                    bounds: Bounds {
+                        origin: position - point(px(2.5), px(2.5)),
+                        size: size(px(5.), px(5.)),
+                    },
+                    background: rgb(ACCENT).into(),
+                    border_color: transparent_black(),
+                    corner_radii: Corners::all(px(2.5)),
+                    border_widths: Edges::all(px(0.)),
+                    border_style: BorderStyle::Solid,
+                });
+            }
             if let Some(last) = readings.last() {
                 let position = plot(last);
                 window.paint_quad(PaintQuad {
@@ -1344,11 +1441,145 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{SerialEvent, SerialFramer, format_local_time, readings_csv, run_serial};
+    use super::{
+        LogDumpTimes, ReadingStore, SerialEvent, SerialFramer, format_local_time,
+        is_card_identity, readings_csv, run_serial, trim_readings,
+    };
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, mpsc};
     use std::thread;
     use std::time::Duration;
+
+    fn add(store: &ReadingStore, ts: f64, header: &str, value: &str) {
+        store
+            .add_reading_at(ts, &[header.to_string()], &[value.to_string()])
+            .unwrap();
+    }
+
+    #[test]
+    fn readings_are_stored_with_their_times_in_order() {
+        let store = ReadingStore::in_memory();
+        add(&store, 30., "CO2", "500");
+        add(&store, 10., "CO2", "400");
+        add(&store, 20., "CO2", "450");
+        let points = store.read_points("CO2", 0., 100.);
+        let times: Vec<f64> = points.iter().map(|p| p.timestamp).collect();
+        let values: Vec<f64> = points.iter().map(|p| p.value).collect();
+        assert_eq!(times, [10., 20., 30.]);
+        assert_eq!(values, [400., 450., 500.]);
+        assert_eq!(store.latest_timestamp(), Some(30.));
+    }
+
+    #[test]
+    fn every_header_of_one_reading_is_stored_under_the_same_time() {
+        let store = ReadingStore::in_memory();
+        let headers = ["CO2".to_string(), "Temp".to_string()];
+        let values = ["420".to_string(), "21.5".to_string()];
+        store.add_reading_at(50., &headers, &values).unwrap();
+        assert_eq!(store.read_points("CO2", 50., 50.)[0].value, 420.);
+        assert_eq!(store.read_points("Temp", 50., 50.)[0].value, 21.5);
+    }
+
+    #[test]
+    fn read_points_include_both_bounds_and_skip_values_that_are_not_numbers() {
+        let store = ReadingStore::in_memory();
+        add(&store, 10., "CO2", "400");
+        add(&store, 20., "CO2", "oops");
+        add(&store, 30., "CO2", "500");
+        let points = store.read_points("CO2", 10., 30.);
+        let times: Vec<f64> = points.iter().map(|p| p.timestamp).collect();
+        assert_eq!(times, [10., 30.]);
+        assert!(store.read_points("CO2", 21., 29.).is_empty());
+    }
+
+    #[test]
+    fn saved_headers_list_the_most_recently_used_first() {
+        let store = ReadingStore::in_memory();
+        add(&store, 10., "Temp", "21");
+        add(&store, 20., "CO2", "400");
+        add(&store, 30., "Temp", "22");
+        assert_eq!(store.saved_headers().unwrap(), ["Temp", "CO2"]);
+    }
+
+    #[test]
+    fn settings_round_trip_and_overwrite() {
+        let store = ReadingStore::in_memory();
+        assert_eq!(store.get_setting("last_serial_port"), None);
+        store.set_setting("last_serial_port", "/dev/ttyACM0");
+        store.set_setting("last_serial_port", "/dev/ttyACM1");
+        assert_eq!(
+            store.get_setting("last_serial_port").as_deref(),
+            Some("/dev/ttyACM1")
+        );
+    }
+
+    #[test]
+    fn trim_keeps_only_the_newest_rows() {
+        let store = ReadingStore::in_memory();
+        for second in [5., 1., 3., 2., 4.] {
+            add(&store, second, "CO2", "400");
+        }
+        trim_readings(&store.conn, 2).unwrap();
+        let times: Vec<f64> = store
+            .read_points("CO2", 0., 10.)
+            .iter()
+            .map(|p| p.timestamp)
+            .collect();
+        assert_eq!(times, [4., 5.]);
+    }
+
+    #[test]
+    fn export_lists_every_value_in_time_order() {
+        let store = ReadingStore::in_memory();
+        add(&store, 20., "CO2", "450");
+        add(&store, 10., "CO2", "400");
+        add(&store, 20., "Temp", "21");
+        assert_eq!(
+            store.export_rows().unwrap(),
+            [
+                (10., "CO2".to_string(), "400".to_string()),
+                (20., "CO2".to_string(), "450".to_string()),
+                (20., "Temp".to_string(), "21".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn stored_times_are_absolute_utc_seconds() {
+        // Times are Unix seconds, not local wall-clock text. A timezone or DST
+        // change only changes labels; it never moves or merges saved readings.
+        let store = ReadingStore::in_memory();
+        let first = 1_766_000_000.;
+        let second = first + 3600.;
+        add(&store, first, "CO2", "420");
+        add(&store, second, "CO2", "430");
+        let points = store.read_points("CO2", first, second);
+        assert_eq!(points[0].timestamp, first);
+        assert_eq!(points[1].timestamp, second);
+        // The range query compares absolute time, never local wall-clock text.
+        assert_eq!(store.read_points("CO2", first, first).len(), 1);
+        assert_eq!(format_local_time(second).len(), 19);
+    }
+
+    #[test]
+    fn log_dump_times_step_forward_from_oldest_to_newest() {
+        let now = 1_000_000.;
+        let mut times = LogDumpTimes::new(now, 1800.);
+        assert_eq!(times.take(), now - 1800.);
+        assert_eq!(times.take(), now - 1200.);
+        assert_eq!(times.take(), now - 600.);
+        assert_eq!(times.take(), now);
+    }
+
+    #[test]
+    fn card_identity_is_only_this_model() {
+        assert!(is_card_identity("CO2 Card Prototype 1.0"));
+        assert!(is_card_identity("  co2 card prototype 1.0\r"));
+        assert!(!is_card_identity("CO2 Card Prototype 2.0"));
+        assert!(!is_card_identity("CO2 Card Prototype"));
+        assert!(!is_card_identity("OK"));
+        assert!(!is_card_identity("420,22"));
+    }
 
     #[test]
     fn serial_frames_survive_partial_reads_and_split_delimiters() {

@@ -15,9 +15,22 @@
   makeWrapper,
   copyDesktopItems,
   makeDesktopItem,
+  fetchzip,
+  applyPatches,
 }:
 
 let
+  # Upstream gpui-pre 0.3.14 ignores touchscreen input on Wayland. Our patch
+  # (same touch hunks as omnimux) turns wl_touch into mouse and scroll events.
+  patchedGpuiPreLinux = applyPatches {
+    name = "gpui-pre-linux-0.3.14-patched";
+    src = fetchzip {
+      url = "https://static.crates.io/crates/gpui-pre-linux/gpui-pre-linux-0.3.14.crate";
+      hash = "sha256-O2MZWsvkGtey5VUZGJFSWWHaeyGFVfUePiNJcHPIJYU=";
+      extension = "tar.gz";
+    };
+    patches = [ ./patches/gpui-pre-linux-touch.patch ];
+  };
   # Window system and GPU libraries that gpui loads with dlopen at runtime.
   linuxRuntimeLibs = [
     libxcb
@@ -38,6 +51,13 @@ rustPlatform.buildRustPackage {
   cargoLock = {
     lockFile = ./Cargo.lock;
   };
+
+  # Cargo.toml patches gpui-pre-linux to vendor/gpui-pre-linux.
+  postUnpack = ''
+    mkdir -p $sourceRoot/vendor
+    cp -r ${patchedGpuiPreLinux} $sourceRoot/vendor/gpui-pre-linux
+    chmod -R u+w $sourceRoot/vendor/gpui-pre-linux
+  '';
 
   nativeBuildInputs = [
     pkg-config
