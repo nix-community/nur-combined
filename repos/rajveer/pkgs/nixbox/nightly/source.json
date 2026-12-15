@@ -1,0 +1,10 @@
+{
+  "version": "0.5.5-nightly.20261215T074952Z.174",
+  "rev": "2f85dca97744f2a979d040d86040a837983e37f7",
+  "hash": "sha256-Ah45BiR1T5HpzFAO7LmU400TQDedWXM9r+2Z69MWFK0=",
+  "license": "GPL-3.0-or-later",
+  "cliBins": [
+    "nixbox-cli",
+    "nb"
+  ]
+}
