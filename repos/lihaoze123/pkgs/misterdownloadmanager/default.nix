@@ -35,7 +35,7 @@
 
 let
   pname = "misterdownloadmanager";
-  version = "0.5.2";
+  version = "0.6.0";
 
   # MDM on Linux queries `fc-match -f "%{file}"` and loads raw font bytes at TTC index 0
   # without OpenType variable-font axis coordinates. Multi-weight VF/TTC collections such as
@@ -96,7 +96,7 @@ stdenv.mkDerivation {
 
   src = fetchurl {
     url = "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v${version}/MisterDownloadManager-${version}-linux-x86_64.deb";
-    hash = "sha256-nTMNloSggZzqmHyudgGxxQePx3Uglepuay8v7wNakuE=";
+    hash = "sha256-v6Ad2oSV73aYlK1RTyvFOXSXMvIDIxLTev+G0JiFP2U=";
   };
 
   nativeBuildInputs = [
