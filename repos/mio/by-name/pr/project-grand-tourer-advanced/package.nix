@@ -21,12 +21,17 @@
   nix-prefetch-git,
   rpcs3,
   p7zip,
+  openssl,
   gt6bces01893,
   gameFiles ? gt6bces01893,
   generatedGameData ? null,
 }:
 
 let
+  isLinux = stdenvNoCC.hostPlatform.isLinux;
+  isDarwin = stdenvNoCC.hostPlatform.isDarwin;
+  isx86_64 = stdenvNoCC.hostPlatform.isx86_64;
+
   version = "0.1.0-unstable-2026-12-14";
   src = fetchgit {
     url = "https://github.com/PrimeTimerer/Project-Grand-Tourer-Advanced.git";
@@ -65,6 +70,74 @@ let
     hash = "sha256-7PTBq8bgzn2Izv9XkqNMzNmyPKN2NNUElofYBc65EEo=";
   };
 
+  # RPCS3 is Linux-only in nixpkgs. On Darwin its SELF decryption is done by
+  # GT5's ps3_unlock.py with the pinned RPCS3 key sources. The GT6 1.22 SELF is
+  # NPDRM type 3, and GT6 uses the fixed klicensee 9FF234B1... rather than
+  # NP_KLIC_FREE, so the script copy below uses that key.
+  ps3UnlockSrc = fetchurl {
+    name = "ps3_unlock.py";
+    url = "https://raw.githubusercontent.com/MormonFTP-hub/gt5-recomp/1ed1abf1c95f4aa2fc27085a63c52a618ad3236e/GT5/scripts/ps3_unlock.py";
+    hash = "sha256-qYxUxzgIwWBuvmqMqMadwU+SQU/GXyVrjECUe21VpC8=";
+  };
+
+  ps3KeyVaultCpp = fetchurl {
+    name = "key_vault.cpp";
+    url = "https://raw.githubusercontent.com/RPCS3/rpcs3/29108e1cb4dc884ff88295831aed790278b7e75b/rpcs3/Crypto/key_vault.cpp";
+    hash = "sha256-BIsDrd5vedVk1QAq+qMvackLy27FuNxTW2MdylQX6NE=";
+  };
+
+  ps3KeyVaultH = fetchurl {
+    name = "key_vault.h";
+    url = "https://raw.githubusercontent.com/RPCS3/rpcs3/29108e1cb4dc884ff88295831aed790278b7e75b/rpcs3/Crypto/key_vault.h";
+    hash = "sha256-figwqTASeriwKR4+lA31AynPSGt/t1Zv24Q4ZIlI9Uo=";
+  };
+
+  ps3Keys = stdenvNoCC.mkDerivation {
+    name = "ps3-unlock-keys";
+    dontUnpack = true;
+    dontConfigure = true;
+    dontBuild = true;
+    dontFixup = true;
+    installPhase = ''
+      mkdir -p "$out"
+      ln -s ${ps3KeyVaultCpp} "$out/key_vault.cpp"
+      ln -s ${ps3KeyVaultH} "$out/key_vault.h"
+    '';
+  };
+
+  ps3Unlock = stdenvNoCC.mkDerivation {
+    name = "ps3-unlock-gt6.py";
+    dontUnpack = true;
+    dontConfigure = true;
+    dontBuild = true;
+    dontFixup = true;
+    nativeBuildInputs = [ python3 ];
+    installPhase = ''
+      cp ${ps3UnlockSrc} "$out"
+      chmod 755 "$out"
+      ${python3}/bin/python3 - "$out" "${lib.getLib openssl}/lib/libcrypto.dylib" <<'PY'
+      import sys
+      from pathlib import Path
+      path, libcrypto = sys.argv[1], sys.argv[2]
+      p = Path(path)
+      s = p.read_text()
+      s = s.replace(
+          'names = [path] if path else []',
+          'names = [%r] + ([path] if path and not path.startswith("/usr/lib/") else [])' % libcrypto,
+      )
+      s = s.replace(
+          'names += ["libcrypto.so.3", "libcrypto.so.1.1", "libcrypto.dylib"]',
+          'names += ["libcrypto.so.3", "libcrypto.so.1.1"]',
+      )
+      s = s.replace(
+          'klic = aes.ecb_decrypt(keys.arrays["NP_KLIC_KEY"], keys.arrays["NP_KLIC_FREE"])',
+          'klic = aes.ecb_decrypt(keys.arrays["NP_KLIC_KEY"], bytes.fromhex("9FF234B190B48AFE5AD0D89BBC864724"))',
+      )
+      p.write_text(s)
+      PY
+    '';
+  };
+
   # Expensive lift + compile. Kept as its own derivation so the thin runtime
   # wrapper below can change without re-lifting.
   unwrapped = clangStdenv.mkDerivation {
@@ -76,7 +149,7 @@ let
     # Upstream's source tree is the Windows/D3D12 port. linux-port.patch wires the
     # host runner and the build to ps3recomp's Vulkan RSX backend instead; see the
     # patch header for the list of changes.
-    patches = [ ./linux-port.patch ];
+    patches = [ ./linux-port.patch ] ++ lib.optional isDarwin ./darwin-port.patch;
 
     postPatch = ''
       # patches/*.patch in the release were generated on a Windows checkout
@@ -96,6 +169,13 @@ let
       done
       patch -d ps3recomp -p1 --forward --silent \
         < ${./ps3recomp-linux-live-draw-stubs.patch}
+
+      ${lib.optionalString isDarwin ''
+        # The SPU gate globals live inside the AVX2 float path; arm64 builds
+        # need them outside the per-arch branch too.
+        patch -d ps3recomp -p1 --forward --silent \
+          < ${./ps3recomp-arm64-spu-globals.patch}
+      ''}
 
       # The runner builds its folder paths with the Windows separator; a POSIX
       # start then asks for a file named "game\EMAIN.ELF". Use the host separator
@@ -166,16 +246,25 @@ let
           exit 1
         fi
 
-        # 2. Decrypt EMAIN.SELF -> EMAIN.elf with RPCS3's CLI.
-        # RPCS3 carries the SELF decryption keys; no firmware is needed for
-        # APP-type SELFs (it prints "Missing Firmware" but succeeds).
-        echo "--- Step 2: Decrypt EMAIN.SELF with RPCS3 ---"
-        export HOME="$TMPDIR/rpcs3home"
-        mkdir -p "$HOME"
-        printf '9FF234B190B48AFE5AD0D89BBC864724\n' | env TMPDIR=/tmp ${lib.getExe rpcs3} --decrypt \
-          "$TMPDIR/gamedata/EMAIN.SELF" || true
+        # 2. Decrypt EMAIN.SELF -> EMAIN.elf.
+        echo "--- Step 2: Decrypt EMAIN.SELF ---"
+        ${lib.optionalString isLinux ''
+          # RPCS3 carries the SELF decryption keys; no firmware is needed for
+          # APP-type SELFs (it prints "Missing Firmware" but succeeds).
+          export HOME="$TMPDIR/rpcs3home"
+          mkdir -p "$HOME"
+          printf '9FF234B190B48AFE5AD0D89BBC864724\n' | env TMPDIR=/tmp ${lib.getExe rpcs3} --decrypt \
+            "$TMPDIR/gamedata/EMAIN.SELF" || true
+        ''}
+        ${lib.optionalString isDarwin ''
+          ${python}/bin/python3 ${ps3Unlock} eboot "$TMPDIR/gamedata/EMAIN.SELF" \
+            "$TMPDIR/gamedata/EMAIN.elf" --keys-dir ${ps3Keys} --offline || {
+            echo "SELF decryption failed: EMAIN.elf not produced" >&2
+            exit 1
+          }
+        ''}
         if [ ! -f "$TMPDIR/gamedata/EMAIN.elf" ]; then
-          echo "RPCS3 SELF decryption failed: EMAIN.elf not produced" >&2
+          echo "SELF decryption failed: EMAIN.elf not produced" >&2
           exit 1
         fi
         mkdir -p game
@@ -389,27 +478,29 @@ let
       pkg-config
       python
       makeWrapper
-      rpcs3
       p7zip
-    ];
+    ]
+    ++ lib.optional isLinux rpcs3;
     buildInputs = [
       SDL2
       glslang
       spirv-cross
-      vulkan-headers
-      vulkan-loader
-    ];
+    ]
+    ++ lib.optional isLinux vulkan-headers
+    ++ lib.optional isLinux vulkan-loader;
 
     # Scan EMAIN for embedded SPU images (Windows build_release.bat does the
     # same). Paths are filled in preConfigure once the source tree exists.
     cmakeFlags = [
-      "-DPS3RECOMP_RSX_VULKAN=ON"
-      "-DPS3RECOMP_VULKAN_INCLUDE_DIR=${lib.getDev vulkan-headers}/include"
       "-DCMAKE_BUILD_TYPE=Release"
-      # The result targets x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, MOVBE, POPCNT,
-      # F16C) for both the lifted PPU code and the lifted SPU code. Set them here
-      # so the instruction set is fixed by the recipe and never follows the
-      # machine that runs the build.
+    ]
+    ++ lib.optional isLinux "-DPS3RECOMP_RSX_VULKAN=ON"
+    ++ lib.optional isLinux "-DPS3RECOMP_VULKAN_INCLUDE_DIR=${lib.getDev vulkan-headers}/include"
+    # The result targets x86-64-v3 (AVX2, FMA, BMI1/2, LZCNT, MOVBE, POPCNT,
+    # F16C) for both the lifted PPU code and the lifted SPU code. Set them here
+    # so the instruction set is fixed by the recipe and never follows the
+    # machine that runs the build. arm64 uses the portable NEON/scalar paths.
+    ++ lib.optionals isx86_64 [
       "-DGT6_PPU_ARCH=V3"
       "-DGT6_SPU_SIMD=AVX2"
     ];
@@ -424,19 +515,32 @@ let
 
     postInstall = ''
       wrapProgram "$out/bin/GT6Recomp" \
-        --prefix LD_LIBRARY_PATH : ${
-          lib.makeLibraryPath [
-            vulkan-loader
-            SDL2
-          ]
-        }
+        ${lib.optionalString isLinux ''
+          --prefix LD_LIBRARY_PATH : ${
+            lib.makeLibraryPath [
+              vulkan-loader
+              SDL2
+            ]
+          }
+        ''} \
+        ${lib.optionalString isDarwin ''
+          --prefix DYLD_LIBRARY_PATH : ${
+            lib.makeLibraryPath [
+              SDL2
+            ]
+          }
+        ''}
     '';
 
     meta = {
-      description = "WIP Linux Vulkan build of Project Grand Tourer Advanced (GT6 static recompilation)";
+      description = "WIP Vulkan/Metal build of Project Grand Tourer Advanced (GT6 static recompilation)";
       homepage = "https://github.com/PrimeTimerer/Project-Grand-Tourer-Advanced";
       license = lib.licenses.unfree;
-      platforms = [ "x86_64-linux" ];
+      platforms = [
+        "x86_64-linux"
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
       mainProgram = "GT6Recomp";
     };
   };
@@ -468,15 +572,17 @@ stdenvNoCC.mkDerivation {
   dontUnpack = true;
   dontConfigure = true;
   dontBuild = true;
-  # EMAIN.ELF is a PS3 binary; host fixup must not patchelf/strip it.
+  # EMAIN.ELF is a PS3 binary and the launcher already has a store shebang;
+  # host fixup must not try to patchelf/strip anything here.
   dontPatchELF = true;
   dontStrip = true;
+  dontFixup = true;
 
   nativeBuildInputs = [
-    rpcs3
     p7zip
     python
-  ];
+  ]
+  ++ lib.optional isLinux rpcs3;
 
   installPhase = ''
     runHook preInstall
@@ -507,12 +613,21 @@ stdenvNoCC.mkDerivation {
       mv "$TMPDIR/gamedata/PS3_GAME/USRDIR/EMAIN.SELF" "$TMPDIR/gamedata/EMAIN.SELF"
     fi
 
-    export HOME="$TMPDIR/rpcs3home"
-    mkdir -p "$HOME"
-    printf '9FF234B190B48AFE5AD0D89BBC864724\n' | env TMPDIR=/tmp ${lib.getExe rpcs3} --decrypt \
-      "$TMPDIR/gamedata/EMAIN.SELF" || true
+    ${lib.optionalString isLinux ''
+      export HOME="$TMPDIR/rpcs3home"
+      mkdir -p "$HOME"
+      printf '9FF234B190B48AFE5AD0D89BBC864724\n' | env TMPDIR=/tmp ${lib.getExe rpcs3} --decrypt \
+        "$TMPDIR/gamedata/EMAIN.SELF" || true
+    ''}
+    ${lib.optionalString isDarwin ''
+      ${python}/bin/python3 ${ps3Unlock} eboot "$TMPDIR/gamedata/EMAIN.SELF" \
+        "$TMPDIR/gamedata/EMAIN.elf" --keys-dir ${ps3Keys} --offline || {
+        echo "SELF decryption failed: EMAIN.elf not produced" >&2
+        exit 1
+      }
+    ''}
     if [ ! -f "$TMPDIR/gamedata/EMAIN.elf" ]; then
-      echo "RPCS3 SELF decryption failed: EMAIN.elf not produced" >&2
+      echo "SELF decryption failed: EMAIN.elf not produced" >&2
       exit 1
     fi
     cp "$TMPDIR/gamedata/EMAIN.elf" "$share/game/EMAIN.ELF"

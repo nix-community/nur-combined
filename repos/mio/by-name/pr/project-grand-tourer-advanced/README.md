@@ -1,9 +1,10 @@
 # project-grand-tourer-advanced
 
-The Linux build of [PrimeTimerer/Project-Grand-Tourer-Advanced][upstream], a
+The Linux and macOS build of [PrimeTimerer/Project-Grand-Tourer-Advanced][upstream], a
 native PC port of Gran Turismo 6 (PS3, EU disc BCES01893, update 1.22). The
 upstream project is Windows/Direct3D 12 only; `linux-port.patch` adds a Linux
-build on ps3recomp's Vulkan RSX backend.
+build on ps3recomp's Vulkan RSX backend, and `darwin-port.patch` adds the macOS
+build on ps3recomp's Metal RSX backend.
 
 [upstream]: https://github.com/PrimeTimerer/Project-Grand-Tourer-Advanced
 
@@ -14,10 +15,18 @@ build on ps3recomp's Vulkan RSX backend.
   the `/ENTRY` CPU check.
 - `<windows.h>` resolves to ps3recomp's POSIX Win32 shim, and
   `gt6_posix_compat.h` supplies the few names the shim does not have.
-- The runner's D3D12 backend calls are mapped to the Vulkan backend.
+- The runner's D3D12 backend calls are mapped to the Vulkan backend on Linux
+  and the Metal backend on macOS (`darwin-port.patch`).
 - Windows-only diagnostics (PE image and TEB walks, the foreground-window F12
   capture gate, waitable-timer pacing) are compiled out or answer "not
   available".
+- On arm64 the x86 SIMD flags are left out: `CMakeLists.txt` uses the portable
+  SPU paths, the native audio sources guard `<immintrin.h>`, and
+  `ps3recomp-arm64-spu-globals.patch` moves the shared SPU gate globals out of
+  the AVX2 branch so arm64 job modules link against them. `gt6_host.cpp` and
+  `gt6_watch_write.h` use the POSIX/arm64 `CONTEXT` fields, and
+  `gt6_posix_compat.h` implements `GetModuleFileNameA` with
+  `_NSGetExecutablePath` on macOS.
 - The in-game F2 menu is Dear ImGui on the D3D12 renderer. It is left out on
   Linux and `gt6_linux_menu_stubs.cpp` keeps its settings at their defaults, so
   credit lock, career unlock and PP lock are **not available yet**.
@@ -39,9 +48,12 @@ build:
 
 1. **Locate `EMAIN.SELF`** — from the dump directory, or (if `gameFiles` is an
    ISO) extract it with `7z`.
-2. **SELF → ELF** — RPCS3's CLI (`rpcs3 --decrypt`) decrypts the APP-type SELF
-   to `EMAIN.ELF`. RPCS3 carries the SELF decryption keys, so no firmware is
-   needed for this step (it prints "Missing Firmware" but succeeds).
+2. **SELF → ELF** — on Linux, RPCS3's CLI (`rpcs3 --decrypt`) decrypts the
+   APP-type SELF to `EMAIN.ELF`. RPCS3 carries the SELF decryption keys, so no
+   firmware is needed for this step (it prints "Missing Firmware" but succeeds).
+   RPCS3 is Linux-only in nixpkgs, so on macOS the build uses GT5's
+   `ps3_unlock.py` with the same pinned RPCS3 key vault and Nix's libcrypto,
+   passing the GT6 klicensee (`9FF234B190B48AFE5AD0D89BBC864724`).
 3. **Game lift** — `ppu_loader` → `ppu_lifter` → `post_lift` →
    `trainer_post_lift` → `optimize_pdi_leaf` / `optimize_pdi_leaves` produce
    `recompiled/`.
@@ -70,10 +82,12 @@ The default `gameFiles` is `gt6bces01893`, so every lift step runs during
 `nix build`: locate and decrypt `EMAIN.SELF`, lift the PPU code, apply the
 RPCS3 patches and the post-lift passes. Nothing is lifted at run time.
 
-The build targets **x86-64-v3** (AVX2, FMA, BMI1/2, LZCNT, MOVBE, POPCNT,
-F16C) for the port's sources, the runtime and the lifted PPU and SPU code. The
-instruction set is set by the recipe, not read from the build machine, so the
-result is the same on any x86-64 build host. It needs an x86-64-v3 CPU to run.
+On x86-64 the build targets **x86-64-v3** (AVX2, FMA, BMI1/2, LZCNT, MOVBE,
+POPCNT, F16C) for the port's sources, the runtime and the lifted PPU and SPU
+code. The instruction set is set by the recipe, not read from the build machine,
+so the result is the same on any x86-64 build host. It needs an x86-64-v3 CPU to
+run. On aarch64 (including `aarch64-darwin`) the portable NEON/scalar paths are
+used instead.
 
 `nix run` (and the `GT6Recomp` wrapper) ships decrypted `EMAIN.ELF` in the store
 and points env roots at store paths — no HOME copies or symlinks of game data:
@@ -119,18 +133,18 @@ out=$(nix build .#legacyPackages.$(nix eval --raw --impure --expr 'builtins.curr
 "$out"/bin/update-project-grand-tourer-advanced
 ```
 
-Rebase `linux-port.patch` / `main-posix-paths.patch` /
+Rebase `linux-port.patch` / `darwin-port.patch` / `main-posix-paths.patch` /
 `stubs-param-sfo-vfs.patch` if the new tag moves the touched hunks, then
 `nix build .#project-grand-tourer-advanced`.
 
 ## What is verified
 
-The Linux host sources compile with clang against the release's pinned
-ps3recomp submodule plus `patches/*.patch`. The lift pipeline runs from
-`gt6bces01893` (1.22 SELF, merged `GT.VOL`) and links 56 WWS job modules,
-the job-manager policy (overlay + fingerprint `0x5510DCB89C1E98C2`), and
-36 SGX audio load variants. A short `nix run` smoke reaches `cellGame` /
+The Linux and macOS (aarch64) host sources compile with clang against the
+release's pinned ps3recomp submodule plus `patches/*.patch`. The lift pipeline
+runs from `gt6bces01893` (1.22 SELF, merged `GT.VOL`) and links 56 WWS job
+modules, the job-manager policy (overlay + fingerprint `0x5510DCB89C1E98C2`),
+and 36 SGX audio load variants. A short `nix run` smoke reaches `cellGame` /
 PPU entry / GCM-SPU init. Optional `entry_hints.json` extends jobmod
 coverage (and unlocks pinned PDI leaf opts); `libsre.prx` unlocks the
-audio JobChain policy. Full runtime (Vulkan frames, input, audio output,
+audio JobChain policy. Full runtime (Vulkan/Metal frames, input, audio output,
 in-race SPU) is unverified on this host.

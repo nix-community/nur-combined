@@ -1,0 +1,48 @@
+--- a/runtime/spu/spu_helpers.h
++++ b/runtime/spu/spu_helpers.h
+@@ -856,6 +856,14 @@
+ }
+ #endif
+ #endif
++/* Gate globals set by the port's main.cpp and read by the lifted SPU code on
++ * every host architecture, so they live outside the per-arch float fast paths. */
++SPU_GATE int g_spu_fix_count = 0;
++SPU_GATE volatile long long g_spu_fix_lanes[9] = {0};
++SPU_GATE volatile uintptr_t g_spu_fix_ring[4096] = {0};
++SPU_GATE volatile unsigned g_spu_fix_ring_n = 0;
++SPU_GATE int g_spu_fix_vec = 0;
++SPU_GATE int g_spu_intsw = 0;
+ #if defined(__ARM_NEON) && !defined(SPU_SCALAR_HELPERS)
+ /* Four lanes at a time, every lane exact, with no FPCR change. The host rounds to nearest (the
+  * thread's default FPCR: RN, no flush-to-zero -- writing FPCR per op serializes, ~17 ns on an
+@@ -1153,8 +1161,6 @@
+  * to the host), an operand of exponent 0 with a fraction (an SPU zero the host reads as a denormal), or neither (a
+  * result outside the normal range, an exponent gap, an fma that rounds onto a boundary). Counted only here, on the
+  * slow path; plain increments - a diagnostic, approximate under contention. */
+-SPU_GATE int g_spu_fix_count = 0;
+-SPU_GATE volatile long long g_spu_fix_lanes[9] = {0};
+ static inline void spu__fix_note(int op, uint32_t x, uint32_t y, uint32_t z) {
+     const uint32_t ex = (x >> 23) & 0xFFu, ey = (y >> 23) & 0xFFu, ez = (z >> 23) & 0xFFu;
+     const int why = (ex == 255u || ey == 255u || ez == 255u) ? 0
+@@ -1164,8 +1170,6 @@
+ /* [GT6 0180] SPU_FIX_COUNT=2: also where - the return address of every fix-up call (in the lifted function that made
+  * the op) into a ring of the last 4096; main.cpp prints the busiest ones with the "[fix]" line, as offsets in the exe
+  * (the build's .map names the lifted functions). */
+-SPU_GATE volatile uintptr_t g_spu_fix_ring[4096] = {0};
+-SPU_GATE volatile unsigned g_spu_fix_ring_n = 0;
+ #define SPU__FIX_SITE() do { if (g_spu_fix_count >= 2) \
+     g_spu_fix_ring[g_spu_fix_ring_n++ & 4095u] = (uintptr_t)__builtin_return_address(0); } while (0)
+ /* [GT6 0176] GT6_SPU_FIX_VEC=1 (main.cpp sets g_spu_fix_vec; A/B "fixvec"): on a thread in the SPU float mode the
+@@ -1181,12 +1185,10 @@
+  *  - Packing takes the top 24 bits, saturates at biased exponent 255 (sign | 0x7FFFFFFF) and flushes below 1 to +0 -
+  *    the SPU's range, as spu__sf_pack does.
+  * A thread not in the mode (spu__xv_rz) keeps the per-lane forms. Bit-identical with them: tools/tests/test_spu_fix_vec.c. */
+-SPU_GATE int g_spu_fix_vec = 0;
+ /* [GT6 0186] g_spu_intsw (GT6: main.cpp sets it at start - on unless SPU_INTSW=0; A/B "intsw"): the lifted
+  * interrupt-switch idiom (`brsl $rT, .+4; ai $rT, $rT, 8; bid/bie $rT` - turn interrupts off or on, go on at the next
+  * instruction) branches there directly when $rT holds that address, instead of through spu_indirect_branch
+  * (tools/spu_lifter.py compute_intsw_sites). 0 here, so a program that never sets it keeps the generic dispatch. */
+-SPU_GATE int g_spu_intsw = 0;
+ /* [GT6 0272, Phase 6B-1] SPU_ASSUME_RZ: this translation unit runs only on threads inside spu_run_with_halt() with MXCSR in
+  * the SPU mode (the runtime is then built with SPU_FLOAT_RZ_LOCKED, which makes that mode unconditional): no per-op mode test. */
+ #if defined(__FMA__) && defined(SPU_ASSUME_RZ) && SPU_ASSUME_RZ
