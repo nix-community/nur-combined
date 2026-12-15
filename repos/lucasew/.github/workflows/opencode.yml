@@ -1,9 +1,9 @@
-# OpenCode agent executor.
+# OpenCode agent sandbox executor.
 #
 # Lives in nixcfg, but works on whichever repository the sealed dispatch names.
-# The job provisions everything it needs: it clones nixcfg into ~/.dotfiles,
-# bootstraps modot from there, and runs opencode through modot's own lazy tool
-# resolver. No caller dotfiles checkout is reused.
+# The homepage Worker owns the session ledger and the per-session Durable Object:
+# the DO hosts OpenCode and the model key, while this job only provisions a
+# disposable sandbox that exposes platform tools over a session WebSocket.
 #
 # Triggered by the homepage orchestrator with a `repository_dispatch`:
 #
@@ -11,93 +11,68 @@
 #   { "event_type": "opencode",
 #     "client_payload": { "payload": "<base16>" } }
 #
-# The payload is the only thing in clear text; it decrypts to the whole job
-# contract: session_key, repo, prompt, title, base, branch, pr_number, model,
-# agent and a short-lived read-only checkout token (`read_token`). The homepage
-# seals gzipped JSON with AES-256-GCM and HKDF-SHA256 from the shared secret:
+# The payload is the only thing in clear text; it decrypts to the whole sandbox
+# contract: session_key, repo, base_commit, base, branch, pr_number, title,
+# agent, model, a short-lived read-only tarball token (`read_token`), a
+# session-scoped sandbox socket token (`sandbox_token`), `session_url`, and the
+# daemon source. There is no prompt and no shared secret in the payload; the
+# homepage seals gzipped JSON with AES-256-GCM and HKDF-SHA256:
 #
 #   key = HKDF-SHA256(secret, salt="lewtec-homepage-opencode-v1",
 #                     info="opencode-dispatch-v1", len=32)
 #   payload = hex(iv(12) || ciphertext || tag(16))
 #
 # Required repository secrets:
-#   OPENCODE_API_KEY       OpenCode Go/Console API key (oc_sk_...).
-#   HOMEPAGE_AGENT_SECRET  Shared secret: opens dispatch payloads (AES-256-GCM)
-#                          and signs delivery manifests (HMAC-SHA256, separate
-#                          HKDF info "opencode-callback-v1").
-# Optional repository variables:
-#   HOMEPAGE_BASE_URL default https://lew.tec.br
-#   OPENCODE_MODEL    default deepseek-v4-pro
+#   HOMEPAGE_AGENT_SECRET  Shared secret: opens dispatch payloads (AES-256-GCM).
 #
-# Delivery: the job never creates commits/PRs/comments. It reports the worktree
-# diff (base commit + base64 files + deletions) to homepage, which uses its
-# GitHub App token to commit, comment on the session PR, or open an agent PR.
-#
-# The opencode version is modot's business: the job invokes
-# `modot open lazy`, which reads modot.cue + modot.lock.json.
+# The sandbox holds no GitHub write token and no model key. It seeds an empty
+# workspace from the pinned base_commit tarball, keeps the real base SHA in
+# memory, and reports commits through the DO socket. The Worker commits and
+# opens PRs/comments with its GitHub App token.
 
-name: OpenCode Agent
+name: OpenCode Sandbox
 
-run-name: "opencode ${{ github.run_id }}"
+run-name: "opencode sandbox ${{ github.run_id }}"
 
 on:
   repository_dispatch:
     types: [opencode]
-  workflow_dispatch:
-    inputs:
-      prompt:
-        description: "Prompt sent to opencode (runs on this nixcfg checkout)"
-        required: true
-      title:
-        description: "Agent PR title"
-        required: false
-      base:
-        description: "Base branch"
-        required: false
-        default: main
-      branch:
-        description: "Existing branch (agent/* for new work; empty = agent/<session>)"
-        required: false
-      pr_number:
-        description: "PR number to comment on"
-        required: false
-      model:
-        description: "opencode-go model id"
-        required: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   run:
-    name: "opencode ${{ github.event.repository.full_name }}"
+    name: "opencode sandbox ${{ github.event.repository.full_name }}"
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
-    env:
-      HOMEPAGE_BASE_URL: ${{ vars.HOMEPAGE_BASE_URL || 'https://lew.tec.br' }}
-      OPENCODE_DEFAULT_MODEL: ${{ vars.OPENCODE_MODEL || 'deepseek-v4-pro' }}
-
     steps:
+      - name: Install sandbox runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          sandbox_dir="$RUNNER_TEMP/opencode-sandbox"
+          mkdir -p "$sandbox_dir"
+          chmod 700 "$sandbox_dir"
+          printf '{"name":"opencode-sandbox-runtime","private":true}\n' > "$sandbox_dir/package.json"
+          chmod 600 "$sandbox_dir/package.json"
+          npm install --prefix "$sandbox_dir" --no-package-lock --no-save --no-audit --no-fund --omit=dev --ignore-scripts ws@8.23.2
+
       - name: Decrypt dispatch payload
         id: payload
         shell: bash
         env:
           HOMEPAGE_AGENT_SECRET: ${{ secrets.HOMEPAGE_AGENT_SECRET }}
           SEALED_PAYLOAD: ${{ github.event.client_payload.payload || '' }}
-          EVENT_NAME: ${{ github.event_name }}
-          MANUAL_PROMPT: ${{ inputs.prompt }}
-          MANUAL_TITLE: ${{ inputs.title }}
-          MANUAL_BASE: ${{ inputs.base }}
-          MANUAL_BRANCH: ${{ inputs.branch }}
-          MANUAL_PR: ${{ inputs.pr_number }}
-          MANUAL_MODEL: ${{ inputs.model }}
-          MANUAL_READ_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          if [ -z "${HOMEPAGE_AGENT_SECRET:-}" ]; then
+            echo "::error::HOMEPAGE_AGENT_SECRET secret is not configured"
+            exit 1
+          fi
           node --input-type=module - <<'NODE'
           import { createDecipheriv, hkdfSync } from 'node:crypto';
-          import { appendFileSync, writeFileSync } from 'node:fs';
+          import { appendFileSync, chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
           import { gunzipSync } from 'node:zlib';
           import { join } from 'node:path';
 
@@ -106,78 +81,65 @@ jobs:
             console.error(`::error::${message}`);
             process.exit(1);
           };
-
           const clean = (value) => String(value).replace(/[\r\n]+/g, ' ').trim();
+          const validBranch = (value) =>
+            /^[A-Za-z0-9._/-]+$/.test(value) &&
+            !value.startsWith('/') &&
+            !value.endsWith('/') &&
+            !value.includes('..') &&
+            !value.endsWith('.lock') &&
+            !value.includes('@{') &&
+            value !== '@';
+
+          const secret = env.HOMEPAGE_AGENT_SECRET ?? '';
+          if (!secret) fail('HOMEPAGE_AGENT_SECRET secret is not configured');
+          const sealed = env.SEALED_PAYLOAD ?? '';
+          if (!/^[0-9a-f]+$/i.test(sealed) || sealed.length % 2 !== 0) {
+            fail('dispatch payload is not base16');
+          }
+          const bytes = Buffer.from(sealed, 'hex');
+          if (bytes.length < 12 + 16) fail('dispatch payload is too short');
+
+          const iv = bytes.subarray(0, 12);
+          const tag = bytes.subarray(bytes.length - 16);
+          const ciphertext = bytes.subarray(12, bytes.length - 16);
+          const key = Buffer.from(
+            hkdfSync('sha256', secret, 'lewtec-homepage-opencode-v1', 'opencode-dispatch-v1', 32)
+          );
 
           let dispatch;
-          if (env.EVENT_NAME === 'repository_dispatch') {
-            const secret = env.HOMEPAGE_AGENT_SECRET ?? '';
-            if (!secret) fail('HOMEPAGE_AGENT_SECRET secret is not configured');
-            const sealed = env.SEALED_PAYLOAD ?? '';
-            if (!/^[0-9a-f]+$/i.test(sealed) || sealed.length % 2 !== 0) {
-              fail('dispatch payload is not base16');
-            }
-            const bytes = Buffer.from(sealed, 'hex');
-            if (bytes.length < 12 + 16) fail('dispatch payload is too short');
-            const iv = bytes.subarray(0, 12);
-            const tag = bytes.subarray(bytes.length - 16);
-            const ciphertext = bytes.subarray(12, bytes.length - 16);
-            const key = Buffer.from(
-              hkdfSync('sha256', secret, 'lewtec-homepage-opencode-v1', 'opencode-dispatch-v1', 32)
-            );
-            try {
-              const decipher = createDecipheriv('aes-256-gcm', key, iv);
-              decipher.setAuthTag(tag);
-              const compressed = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-              dispatch = JSON.parse(gunzipSync(compressed).toString('utf8'));
-            } catch (error) {
-              fail(
-                `failed to open dispatch payload: ${error instanceof Error ? error.message : String(error)}`
-              );
-            }
-          } else if (env.EVENT_NAME === 'workflow_dispatch') {
-            const prompt = env.MANUAL_PROMPT ?? '';
-            if (!prompt.trim()) fail('empty prompt');
-            const pr = env.MANUAL_PR ? Number(env.MANUAL_PR) : undefined;
-            dispatch = {
-              session_key: `oc-manual-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}`,
-              repo: env.GITHUB_REPOSITORY,
-              prompt,
-              title: env.MANUAL_TITLE || undefined,
-              base: env.MANUAL_BASE || 'main',
-              branch: env.MANUAL_BRANCH || undefined,
-              pr_number: pr,
-              model: env.MANUAL_MODEL || undefined,
-              read_token: env.MANUAL_READ_TOKEN
-            };
-          } else {
-            fail(`unsupported event: ${env.EVENT_NAME}`);
+          try {
+            const decipher = createDecipheriv('aes-256-gcm', key, iv);
+            decipher.setAuthTag(tag);
+            const compressed = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+            dispatch = JSON.parse(gunzipSync(compressed).toString('utf8'));
+          } catch (error) {
+            fail(`failed to open dispatch payload: ${error instanceof Error ? error.message : String(error)}`);
           }
 
-          const repo = typeof dispatch.repo === 'string' ? dispatch.repo.trim() : '';
+          const repo = typeof dispatch?.repo === 'string' ? dispatch.repo.trim() : '';
           if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
             fail(`invalid target repo: ${repo || '<empty>'}`);
           }
-          const prompt = typeof dispatch.prompt === 'string' ? dispatch.prompt : '';
-          if (!prompt.trim()) fail('empty prompt');
-          const readToken = typeof dispatch.read_token === 'string' ? dispatch.read_token : '';
-          if (!readToken) fail('dispatch payload has no read_token');
-
-          const session = (
-            typeof dispatch.session_key === 'string' && dispatch.session_key
-              ? dispatch.session_key
-              : `oc-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}`
-          ).replace(/[^A-Za-z0-9._-]/g, '-');
-          const base = typeof dispatch.base === 'string' && dispatch.base ? dispatch.base : 'main';
-          const branch = typeof dispatch.branch === 'string' ? dispatch.branch : '';
-          if (!/^[A-Za-z0-9._/-]+$/.test(base)) fail(`invalid base branch: ${base}`);
-          if (branch && !/^[A-Za-z0-9._/-]+$/.test(branch)) fail(`invalid branch: ${branch}`);
+          const session = typeof dispatch?.session_key === 'string' ? dispatch.session_key : '';
+          if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(session)) {
+            fail('dispatch payload has an invalid session_key');
+          }
+          const baseCommit = String(dispatch?.base_commit ?? '').trim().toLowerCase();
+          if (!/^[0-9a-f]{40}$/.test(baseCommit)) {
+            fail('dispatch payload has an invalid base_commit');
+          }
+          const base = typeof dispatch?.base === 'string' && dispatch.base ? dispatch.base : 'main';
+          if (!validBranch(base)) fail(`invalid base branch: ${base}`);
+          const branch = typeof dispatch?.branch === 'string' ? dispatch.branch : '';
+          if (branch && !validBranch(branch)) fail(`invalid branch: ${branch}`);
+          if (branch === base) fail('refusing to run on the base branch');
 
           let pr = '';
           if (
-            dispatch.pr_number !== undefined &&
-            dispatch.pr_number !== null &&
-            dispatch.pr_number !== ''
+            dispatch?.pr_number !== undefined &&
+            dispatch?.pr_number !== null &&
+            dispatch?.pr_number !== ''
           ) {
             const number = Number(dispatch.pr_number);
             if (!Number.isInteger(number) || number <= 0) fail('invalid pr_number');
@@ -185,322 +147,127 @@ jobs:
           }
 
           const model =
-            typeof dispatch.model === 'string' && dispatch.model
+            typeof dispatch?.model === 'string' && dispatch.model
               ? dispatch.model
-              : env.OPENCODE_DEFAULT_MODEL || 'deepseek-v4-pro';
+              : 'deepseek-v4.1-flash';
           if (!/^[A-Za-z0-9._-]+$/.test(model)) fail(`invalid model id: ${model}`);
           const title = clean(
-            typeof dispatch.title === 'string' && dispatch.title.trim()
+            typeof dispatch?.title === 'string' && dispatch.title.trim()
               ? dispatch.title.trim()
               : `opencode: ${repo}`
           ).slice(0, 300);
-          const [owner, name] = repo.split('/');
 
-          process.stdout.write(`::add-mask::${readToken}\n`);
-          writeFileSync(join(env.RUNNER_TEMP, 'prompt.md'), prompt);
-
-          appendFileSync(
-            env.GITHUB_ENV,
-            [
-              `TARGET_REPO=${repo}`,
-              `TARGET_OWNER=${owner}`,
-              `TARGET_NAME=${name}`,
-              `SESSION_KEY=${session}`,
-              `BASE_BRANCH=${base}`,
-              `EXISTING_BRANCH=${branch}`,
-              `CHECKOUT_REF=${branch || base}`,
-              `PR_NUMBER=${pr}`,
-              `MODEL=${model}`,
-              `PR_TITLE=${title}`,
-              ''
-            ].join('\n')
-          );
-
-          // Immutable copy for delivery: GITHUB_ENV can be appended to by the
-          // agent process, step outputs cannot. Manual runs use github.token
-          // directly in checkout, never via an output.
-          const outputs = [
-            `target=${repo}`,
-            `owner=${owner}`,
-            `name=${name}`,
-            `session=${session}`,
-            `base=${base}`,
-            `branch=${branch}`,
-            `pr=${pr}`,
-            `title=${title}`,
-            `model=${model}`
-          ];
-          if (env.EVENT_NAME !== 'workflow_dispatch') {
-            outputs.push(`read_token=${readToken}`);
+          const readToken = typeof dispatch?.read_token === 'string' ? dispatch.read_token : '';
+          if (!readToken) fail('dispatch payload has no read_token');
+          const sandboxToken =
+            typeof dispatch?.sandbox_token === 'string' ? dispatch.sandbox_token : '';
+          if (!sandboxToken) fail('dispatch payload has no sandbox_token');
+          const sandboxUrl = typeof dispatch?.session_url === 'string' ? dispatch.session_url : '';
+          let parsedUrl;
+          try {
+            parsedUrl = new URL(sandboxUrl);
+          } catch {
+            fail('dispatch payload has an invalid session_url');
           }
-          appendFileSync(env.GITHUB_OUTPUT, `${outputs.join('\n')}\n`);
+          if (parsedUrl.protocol !== 'wss:' && parsedUrl.protocol !== 'ws:') {
+            fail('session_url must use ws(s)');
+          }
+          const daemonSource =
+            typeof dispatch?.daemon_source === 'string' ? dispatch.daemon_source : '';
+          if (!daemonSource.includes('x-opencode-role')) {
+            fail('dispatch payload has no sandbox daemon source');
+          }
 
+          const sandboxDir = join(env.RUNNER_TEMP, 'opencode-sandbox');
+          mkdirSync(sandboxDir, { recursive: true, mode: 0o700 });
+          chmodSync(sandboxDir, 0o700);
+
+          const writePrivate = (name, content) => {
+            const file = join(sandboxDir, name);
+            rmSync(file, { force: true });
+            writeFileSync(file, content, { mode: 0o600 });
+            chmodSync(file, 0o600);
+            return file;
+          };
+
+          writePrivate('daemon.mjs', daemonSource);
+          writePrivate('read-token', readToken);
+          writePrivate('sandbox-token', sandboxToken);
+
+          const [owner, name] = repo.split('/');
+          const outputs = [
+            ['target', repo],
+            ['owner', owner],
+            ['name', name],
+            ['session', session],
+            ['base', base],
+            ['base_commit', baseCommit],
+            ['branch', branch],
+            ['pr', pr],
+            ['title', title],
+            ['model', model],
+            ['sandbox_url', sandboxUrl]
+          ];
+          appendFileSync(
+            env.GITHUB_OUTPUT,
+            outputs.map(([key, value]) => `${key}=${clean(value)}`).join('\n') + '\n'
+          );
           appendFileSync(
             env.GITHUB_STEP_SUMMARY,
-            `### opencode dispatch\n\n- repo: \`${repo}\`\n- session: \`${session}\`\n- branch: \`${branch || '<new agent branch>'}\`\n- model: \`opencode-go/${model}\`\n`
+            `### opencode sandbox\n\n- repo: \`${repo}\`\n- session: \`${session}\`\n- base commit: \`${baseCommit}\`\n- branch: \`${branch || `<new agent branch>`}\`\n- model: \`opencode-go/${model}\`\n`
           );
           NODE
 
-      - name: Checkout target repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ steps.payload.outputs.target }}
-          token: ${{ steps.payload.outputs.read_token || github.token }}
-          ref: ${{ env.CHECKOUT_REF }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Record checkout state
-        id: checkout_state
-        shell: bash
-        run: |
-          set -euo pipefail
-          sha="$(git rev-parse HEAD)"
-          {
-            echo "START_SHA=${sha}"
-            echo "START_BRANCH=$(git branch --show-current || true)"
-          } >> "$GITHUB_ENV"
-          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-
-      - name: Install mise (best effort)
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
-        continue-on-error: true
-
-      # The executor lives in nixcfg, but the checkout above is the target
-      # repository. Keep a throwaway nixcfg clone in $HOME (never in the
-      # workspace) and pin it to the commit that defines this workflow, so the
-      # tooling always matches the workflow that is running.
-      - name: Clone nixcfg as ~/.dotfiles
+      - name: Download base commit tarball
         shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          dotfiles="$HOME/.dotfiles"
-          remote="https://github.com/${GITHUB_REPOSITORY}.git"
-
-          if [ -e "$dotfiles" ]; then
-            echo "::error::$dotfiles already exists; refusing to overwrite it"
-            exit 1
-          fi
-
-          git init -q "$dotfiles"
-          git -C "$dotfiles" remote add origin "$remote"
-          git -C "$dotfiles" -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)" \
-            fetch -q --depth 1 origin "${GITHUB_SHA}"
-          git -C "$dotfiles" checkout -q --detach FETCH_HEAD
-
-          echo "DOTFILES=$dotfiles" >> "$GITHUB_ENV"
-
-      - name: Bootstrap modot
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          cd "$DOTFILES"
-
-          # Installs modot into ~/.local/{bin,share/modot} via its release
-          # installer; no Nix, home-manager or pre-existing dotfiles needed.
-          bash ./setup
-
-          if [ ! -x "$HOME/.local/bin/modot" ]; then
-            echo "::error::modot bootstrap did not produce ~/.local/bin/modot"
-            exit 1
-          fi
-
-      - name: Configure opencode
-        shell: bash
-        run: |
-          set -euo pipefail
-          install -d "$HOME/.config/opencode"
-          # Direct OpenCode Go endpoint. The key stays in the environment: the
-          # provider reads OPENCODE_API_KEY listed in `env`, never the file.
-          cat > "$HOME/.config/opencode/opencode.json" <<JSON
-          {
-            "\$schema": "https://opencode.ai/config.json",
-            "model": "opencode-go/${MODEL}",
-            "providers": {
-              "opencode-go": {
-                "name": "OpenCode Go",
-                "env": ["OPENCODE_API_KEY"],
-                "package": "@opencode/ai/providers/openai-compatible",
-                "settings": {
-                  "baseURL": "https://opencode.ai/zen/go/v1"
-                }
-              }
-            }
-          }
-          JSON
-
-      - name: Restore opencode session
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.local/share/opencode
-            ~/.cache/opencode
-          key: opencode-session-${{ env.SESSION_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            opencode-session-${{ env.SESSION_KEY }}-
-
-      - name: Run opencode
-        id: run
-        shell: bash
-        env:
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-        run: |
-          set -uo pipefail
-
-          # Deterministic session id: same session key continues the restored
-          # session, or creates it on the first run. opencode requires the id
-          # to start with "ses".
-          args=(run --standalone --auto --model "opencode-go/${MODEL}" --session "ses_${SESSION_KEY}")
-
-          set +e
-          "$HOME/.local/bin/modot" open lazy --home --bin opencode opencode -- "${args[@]}" < "$RUNNER_TEMP/prompt.md" 2>&1 | tee "$RUNNER_TEMP/opencode.log"
-          status="${PIPESTATUS[0]}"
-          set -e
-
-          echo "status=${status}" >> "$GITHUB_OUTPUT"
-          echo "OPENCODE_STATUS=${status}" >> "$GITHUB_ENV"
-
-          if [ "$status" -ne 0 ]; then
-            echo "::warning::opencode exited with status ${status}; delivery step will still run"
-          fi
-
-      # Save even when opencode failed: the trace/state is exactly what the next
-      # dispatch (or a human) needs to debug the session.
-      - name: Save opencode session
-        if: always()
-        continue-on-error: true
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.local/share/opencode
-            ~/.cache/opencode
-          key: opencode-session-${{ env.SESSION_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-      # No GitHub write token in this job. The signed manifest is the only input;
-      # homepage turns it into commits, PR bodies and comments with its App token.
-      - name: Deliver through homepage
-        id: deliver
-        if: always() && steps.run.outcome != 'skipped'
-        shell: bash
-        env:
-          HOMEPAGE_AGENT_SECRET: ${{ secrets.HOMEPAGE_AGENT_SECRET }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          SESSION_KEY: ${{ steps.payload.outputs.session }}
           TARGET_REPO: ${{ steps.payload.outputs.target }}
-          START_SHA: ${{ steps.checkout_state.outputs.sha }}
-          BASE_BRANCH: ${{ steps.payload.outputs.base }}
-          EXISTING_BRANCH: ${{ steps.payload.outputs.branch }}
-          PR_NUMBER: ${{ steps.payload.outputs.pr }}
-          PR_TITLE: ${{ steps.payload.outputs.title }}
-          MODEL: ${{ steps.payload.outputs.model }}
-          OPENCODE_STATUS: ${{ steps.run.outputs.status }}
+          BASE_COMMIT: ${{ steps.payload.outputs.base_commit }}
         run: |
           set -euo pipefail
-          if [ -z "${HOMEPAGE_AGENT_SECRET:-}" ]; then
-            echo "::error::HOMEPAGE_AGENT_SECRET secret is not configured"
-            exit 1
-          fi
-          if [ -z "${START_SHA:-}" ]; then
-            echo "::error::missing START_SHA (checkout state was not recorded)"
-            exit 1
-          fi
+          sandbox_dir="$RUNNER_TEMP/opencode-sandbox"
+          token_file="$sandbox_dir/read-token"
+          tarball="$sandbox_dir/workspace.tar.gz"
+          test -s "$token_file"
+          token="$(cat "$token_file")"
+          rm -f "$token_file"
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors \
+            --proto '=https' --tlsv1.2 \
+            --header "Authorization: Bearer ${token}" \
+            --header "Accept: application/vnd.github+json" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${TARGET_REPO}/tarball/${BASE_COMMIT}" \
+            --output "$tarball"
+          unset token
+          test -s "$tarball"
 
-          node --input-type=module - <<'NODE'
-          import { execFileSync } from 'node:child_process';
-          import { createHmac, hkdfSync } from 'node:crypto';
-          import { readFileSync } from 'node:fs';
-          import { join } from 'node:path';
+      - name: Extract base commit workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          sandbox_dir="$RUNNER_TEMP/opencode-sandbox"
+          tarball="$sandbox_dir/workspace.tar.gz"
+          test -s "$tarball"
+          mkdir -p "$GITHUB_WORKSPACE"
+          tar -xzf "$tarball" --strip-components=1 --no-same-owner --directory "$GITHUB_WORKSPACE"
+          rm -f "$tarball"
 
-          const env = process.env;
-          const workspace = env.GITHUB_WORKSPACE;
-          const git = (args) => execFileSync('git', ['-C', workspace, ...args], { encoding: 'utf8' });
-
-          // Vendored agent trees and bootstrap scripts are not agent changes.
-          const EXCLUDE = /^(?:skills|\.agents|\.claude|\.jules|tmp)\/|^install-mise\.sh$/;
-
-          execFileSync('git', ['-C', workspace, 'add', '--all', '--', '.'], { stdio: 'inherit' });
-          const raw = execFileSync(
-            'git',
-            ['-C', workspace, 'diff', '--cached', '--name-status', '--no-renames', '-z', env.START_SHA, '--'],
-            { encoding: 'utf8' }
-          );
-
-          const files = [];
-          const parts = raw.split('\0');
-          for (let i = 0; i + 1 < parts.length; i += 2) {
-            const status = parts[i];
-            const path = parts[i + 1];
-            if (!status || !path || EXCLUDE.test(path)) continue;
-            if (status.startsWith('D')) {
-              files.push({ path, deleted: true });
-              continue;
-            }
-            const mode = (git(['ls-files', '-s', '--', path]).split(/\s+/)[0] || '100644');
-            const content_base64 = readFileSync(join(workspace, path)).toString('base64');
-            files.push({ path, mode, content_base64 });
-          }
-
-          let tail = '';
-          try {
-            tail = readFileSync(join(env.RUNNER_TEMP, 'opencode.log'), 'utf8').trim();
-          } catch {}
-          const status = env.OPENCODE_STATUS ?? 'unknown';
-          let summary = `opencode exited with status \`${status}\`.`;
-          if (tail) {
-            const clipped = tail.split('\n').slice(-80).join('\n').slice(-55_000);
-            summary += `\n\n<details><summary>opencode log (tail)</summary>\n\n\`\`\`\n${clipped}\n\`\`\`\n\n</details>`;
-          }
-
-          const manifest = {
-            session_key: env.SESSION_KEY || undefined,
-            repo: env.TARGET_REPO,
-            base_commit: env.START_SHA,
-            base: env.BASE_BRANCH,
-            branch: env.EXISTING_BRANCH || `agent/${env.SESSION_KEY}`,
-            pr_number: env.PR_NUMBER ? Number(env.PR_NUMBER) : undefined,
-            title: env.PR_TITLE,
-            summary,
-            model: env.MODEL,
-            run_url: env.RUN_URL,
-            files
-          };
-          const payload = JSON.stringify(manifest);
-          const key = Buffer.from(
-            hkdfSync('sha256', env.HOMEPAGE_AGENT_SECRET, 'lewtec-homepage-opencode-v1', 'opencode-callback-v1', 32)
-          );
-          const signature = createHmac('sha256', key).update(payload).digest('hex');
-          const url = `${env.HOMEPAGE_BASE_URL.replace(/\/+$/, '')}/api/opencode/callback`;
-
-          const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Opencode-Signature': `sha256=${signature}`
-            },
-            body: payload
-          });
-          const text = await response.text();
-          if (!response.ok) {
-            console.error(`::error::homepage delivery failed (${response.status}): ${text}`);
-            process.exit(1);
-          }
-          console.log(`::notice::homepage delivery: ${text}`);
-          NODE
-
-          {
-            echo ""
-            echo "### Delivery"
-            echo ""
-            echo "- files reported: \`$(git -C "$GITHUB_WORKSPACE" diff --cached --name-only "${START_SHA}" | wc -l)\`"
-            echo "- base commit: \`${START_SHA}\`"
-            echo "- opencode exit: \`${OPENCODE_STATUS:-unknown}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          if [ "${OPENCODE_STATUS:-0}" -ne 0 ]; then
-            echo "::warning::opencode exited with status ${OPENCODE_STATUS}; delivery still reported"
-          fi
+      - name: Run sandbox daemon
+        shell: bash
+        env:
+          SANDBOX_URL: ${{ steps.payload.outputs.sandbox_url }}
+          BASE_COMMIT: ${{ steps.payload.outputs.base_commit }}
+        run: |
+          set -euo pipefail
+          sandbox_dir="$RUNNER_TEMP/opencode-sandbox"
+          token_file="$sandbox_dir/sandbox-token"
+          test -s "$token_file"
+          sandbox_token="$(cat "$token_file")"
+          rm -f "$token_file" "$sandbox_dir/read-token"
+          export WORKDIR="$GITHUB_WORKSPACE"
+          export SANDBOX_TOKEN="$sandbox_token"
+          unset sandbox_token
+          exec node "$sandbox_dir/daemon.mjs" \
+            --url "$SANDBOX_URL" \
+            --base-commit "$BASE_COMMIT" \
+            --workdir "$WORKDIR"
