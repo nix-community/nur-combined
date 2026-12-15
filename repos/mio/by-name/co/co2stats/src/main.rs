@@ -1181,7 +1181,7 @@ impl Render for CharttyView {
             .flex_col()
             .gap_2()
             .flex_1()
-            .min_h(px(0.))
+            .min_h(px(220.))
             .child(
             div()
                 .flex()
@@ -1271,6 +1271,15 @@ impl Render for CharttyView {
         if let Some(message) = &self.status_message {
             console = console.child(div().text_color(rgb(0x9b3527)).child(message.clone()));
         }
+        let show_details = self.commands_visible || self.debug_visible;
+        let mut details = div()
+            .id("console-details")
+            .flex()
+            .flex_col()
+            .gap_2()
+            .max_h(px(180.))
+            .overflow_y_scroll()
+            .pr_1();
         if self.commands_visible {
             let mut commands = div().flex().flex_col().gap_2();
             for (command, description) in CARD_COMMANDS {
@@ -1296,7 +1305,7 @@ impl Render for CharttyView {
                             .child(div().text_color(rgb(MUTED)).child(description)),
                     );
             }
-            console = console.child(commands);
+            details = details.child(commands);
         }
         if self.debug_visible {
             if self.log_state.is_none() {
@@ -1337,7 +1346,10 @@ impl Render for CharttyView {
                         .w_full()
                         .h(px(height)),
                 );
-            console = console.child(log);
+            details = details.child(log);
+        }
+        if show_details {
+            console = console.child(details);
         }
 
         div()
@@ -1345,7 +1357,7 @@ impl Render for CharttyView {
             .size_full()
             .flex()
             .flex_col()
-            .overflow_hidden()
+            .overflow_y_scroll()
             .bg(rgb(PAGE))
             .text_color(rgb(INK))
             .text_size(px(14.))
