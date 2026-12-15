@@ -7,15 +7,15 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "bald-unwrapped";
-  version = "1.0.1";
+  version = "1.1.0";
   src = fetchFromGitHub {
     owner = "kevinheavey";
     repo = "bald";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-BXS4JcXGGmA37QLnVcUUM4SOORWAVUMxcQ+Cg9hTHtc=";
+    hash = "sha256-7zlQ/iJN14VYiC5rBHlQwnzTzozH8QlJZ9O3P+4mMvI=";
   };
 
-  cargoHash = "sha256-RGErHS6mF1wQMQXCVgaCZ4OS/PUMkELbKB4fJ+m1SIo=";
+  cargoHash = "sha256-nPfL+F8t9KNKSPqUcZyeCtf8u3hShy5Gu/U0WSAUvVY=";
 
   nativeBuildInputs = [ llvmPackages.llvm.dev ];
 
