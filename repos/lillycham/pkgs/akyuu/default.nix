@@ -33,6 +33,7 @@ let
       optparse-applicative,
       process,
       sqlite-simple,
+      stm,
       streaming-commons,
       tasty,
       tasty-hunit,
@@ -48,12 +49,12 @@ let
     }:
     mkDerivation {
       pname = "akyuu";
-      version = "0.5.0.0-unstable-2026-12-12";
+      version = "0.5.1.0";
       src = fetchFromGitHub {
         owner = "lillycham";
         repo = "akyuu";
-        rev = "a4efef309285de2510530a7791a608c0d1bae63a"; # main, audit fixes and refactors
-        hash = "sha256-y0oihNnxqBSHngsQ7eybXh1COOx/grCseTYu9iYkcIY=";
+        rev = "d014e58034d823a6546d1ef9643058c8a8702919"; # v0.5.1.0
+        hash = "sha256-7RkxSI7j9LOyoumRvQHAX/5wzPn9eWDanV+DTXnnTDY=";
       };
       isLibrary = true;
       isExecutable = true;
@@ -73,6 +74,7 @@ let
         optparse-applicative
         process
         sqlite-simple
+        stm
         streaming-commons
         text
         time
