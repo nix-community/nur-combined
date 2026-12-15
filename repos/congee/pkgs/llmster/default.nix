@@ -11,7 +11,7 @@ stdenv.mkDerivation (finalAttrs: {
   pname = "llmster";
   # upstream versions look like "0.0.15-2" (version-build); use "+" as the
   # separator so that versionCheckHook matches `llmster --version` output
-  version = "0.1.2+1";
+  version = "0.1.5+1";
 
   # Updated by ./update.sh (called from .github/workflows/update.yml);
   # nix-update cannot detect versions for llmster.lmstudio.ai.
@@ -19,7 +19,7 @@ stdenv.mkDerivation (finalAttrs: {
     url = "https://llmster.lmstudio.ai/download/${
       lib.replaceStrings [ "+" ] [ "-" ] finalAttrs.version
     }-darwin-arm64.full.tar.gz";
-    hash = "sha512-NWecSKsNbTZn306s7HX3XEoRz/eJL2tZKvVBnhwYi6012Gwa30Y23JhakhxaiXrFTY1vCw7Xpr7LVqNs6Sl3Aw==";
+    hash = "sha512-+oo0PDh9bbP2XfQsxrbvL24FDSZQYTjjTg1CZmZXWYU6abEDwQKENe09FaPzUmK9gNE9QTBgYrj+I+k4YoceLg==";
   };
 
   # The tarball extracts llmster, .bundle/, and llmster.zip into the top level
