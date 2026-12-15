@@ -37,9 +37,9 @@ build:
 
 1. **Locate `EMAIN.SELF`** — from the dump directory, or (if `gameFiles` is an
    ISO) extract it with `7z`.
-2. **SELF → ELF** — RPCS3's CLI (`rpcs3 --allow-any-location --decrypt`) decrypts
-   the APP-type SELF to `EMAIN.ELF`. RPCS3 carries the SELF decryption keys, so
-   no firmware is needed for this step (it prints "Missing Firmware" but succeeds).
+2. **SELF → ELF** — RPCS3's CLI (`rpcs3 --decrypt`) decrypts the APP-type SELF
+   to `EMAIN.ELF`. RPCS3 carries the SELF decryption keys, so no firmware is
+   needed for this step (it prints "Missing Firmware" but succeeds).
 3. **Game lift** — `ppu_loader` → `ppu_lifter` → `post_lift` →
    `trainer_post_lift` → `optimize_pdi_leaf` / `optimize_pdi_leaves` produce
    `recompiled/`.
@@ -57,7 +57,7 @@ Pass a directory that holds `recompiled/` (and optionally `prx_src/`):
 ```sh
 nix build --impure --expr '
   let f = builtins.getFlake (toString ./.);
-  in (f.packages.x86_64-linux.project-grand-tourer-advanced.override {
+  in (f.legacyPackages.x86_64-linux.project-grand-tourer-advanced.override {
     generatedGameData = /path/to/lift;
   })'
 ```
@@ -73,22 +73,25 @@ F16C) for the port's sources, the runtime and the lifted PPU and SPU code. The
 instruction set is set by the recipe, not read from the build machine, so the
 result is the same on any x86-64 build host. It needs an x86-64-v3 CPU to run.
 
-The package ships the executable only; the game data stays outside the store.
-Put `EMAIN.ELF` with the game's `dev_bdvd`, `dev_hdd0`, `dev_hdd1` and
-`dev_flash` folders in `game/` under the directory you start the port from:
+`nix run` (and the `GT6Recomp` wrapper) decrypts `EMAIN.ELF` into the store,
+links the disc dump as `game/dev_bdvd`, and seeds a writable data dir under
+`$XDG_DATA_HOME/project-grand-tourer-advanced` (`hdd0` / `hdd1` / `dev_flash`,
+with `hdd0/game/BCES01893` → the dump's `PS3_GAME` on first launch):
 
 ```sh
-cd /path/to/port-install && nix run <flake>#project-grand-tourer-advanced
+nix run <flake>#project-grand-tourer-advanced
 ```
 
-Or name the ELF directly:
+Or name another ELF directly (its folder is then the game folder):
 
 ```sh
 nix run <flake>#project-grand-tourer-advanced -- /path/to/game/EMAIN.ELF
 ```
 
 The `PS3_VFS_ROOT`, `PS3_HDD0_ROOT`, `PS3_HDD1_ROOT` and `PS3_DEV_FLASH`
-variables override each folder.
+variables override each folder. Full official updates beyond the 1.22
+`EMAIN.SELF` overlay are not extracted into `hdd0` yet; add them under the
+XDG `hdd0` tree if the game asks for update data.
 
 ## Updates
 
@@ -104,4 +107,6 @@ touched hunks, then `nix build .#project-grand-tourer-advanced`.
 
 The Linux host sources compile with clang against the release's pinned
 ps3recomp submodule plus `patches/*.patch`. The lift pipeline runs from
-`gt6bces01893` (1.22 SELF). Runtime (Vulkan output, input, audio) is unverified.
+`gt6bces01893` (1.22 SELF). `nix run` loads `EMAIN.ELF`, mounts the disc VFS,
+and reaches `cellGame` / GCM / SPU init. Full runtime (Vulkan output, input,
+audio) is unverified.
