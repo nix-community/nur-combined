@@ -12,10 +12,11 @@
 
 let
   modules = import ./modules;
+  lib' = import ./lib.nix { inherit (pkgs) lib; };
 in
 {
   # The `lib`, `modules`, and `overlays` names are special
-  lib = import ./lib.nix { inherit (pkgs) lib; };
+  lib = lib'.ilkecan;
   inherit modules; # modules
   overlays = import ./overlays; # nixpkgs overlays
 

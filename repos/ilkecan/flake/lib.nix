@@ -4,5 +4,5 @@
 }:
 
 {
-  flake.lib = lib';
+  flake.lib = lib'.ilkecan;
 }

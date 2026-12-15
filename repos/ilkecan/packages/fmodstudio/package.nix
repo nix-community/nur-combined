@@ -1,34 +1,24 @@
 {
   lib,
   stdenv,
-  callPackage,
   autoPatchelfHook,
   dpkg,
-  kdePackages,
-  libgcc,
   qt6,
   wrapGAppsHook3,
   requireFile,
+  runCommand,
   icu56,
+  libopus,
 }:
 
-let
-  debSystem =
-    {
-      x86_64-linux = "linux64";
-    }
-    .${stdenv.hostPlatform.system} or (throw "Unsupported system ${stdenv.hostPlatform.system}");
-
-  deepbindShimHook = callPackage ./deepbind-shim-hook.nix { };
-in
 stdenv.mkDerivation (finalAttrs: {
   pname = "fmodstudio";
-  version = "2.03.14";
+  version = "2.03.16";
 
   src = requireFile {
     url = "https://www.fmod.com/download#fmodstudio";
-    name = "fmodstudio${lib.replaceString "." "" finalAttrs.version}${debSystem}-installer.deb";
-    hash = "sha256-nmqJMxQj0/ups9bGWpGDYYoXIo2MRw//t3jm1QKcTTw=";
+    name = "fmodstudio${lib.replaceString "." "" finalAttrs.version}linux64-installer.deb";
+    hash = "sha256-ZOowNGS9Tp+Zr/alj3Gvu2TmqATSgyC7YkGXGzUFhiM=";
   };
 
   __structuredAttrs = true;
@@ -36,16 +26,15 @@ stdenv.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [
     autoPatchelfHook
-    deepbindShimHook
     dpkg
     qt6.wrapQtAppsHook
-    wrapGAppsHook3
+    wrapGAppsHook3 # GSettings schemas for GTK file dialogs (Qt's GTK theme)
   ];
 
   buildInputs = [
-    kdePackages.qtbase
-    kdePackages.qtwebengine
-    libgcc.lib
+    qt6.qtbase
+    qt6.qtwebengine
+    (lib.getLib stdenv.cc.cc)
     icu56
   ];
 
@@ -69,21 +58,46 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  dontWrapGApps = true;
-  deepbindShimLibraries = [
-    "libfsbvorbis"
+  # libstudio.so dlopen()s its bank encoders by bare name.
+  appendRunpaths = [
+    "${placeholder "out"}/lib" # libfsbvorbis.so
+    (lib.makeLibraryPath [ libopus ]) # libopus.so
   ];
 
+  dontWrapGApps = true;
+
   preFixup = ''
-    qtWrapperArgs+=(
-      "''${gappsWrapperArgs[@]}"
-      --prefix LD_LIBRARY_PATH : "$out/lib"
-    )
+    qtWrapperArgs+=("''${gappsWrapperArgs[@]}")
   '';
+
+  passthru = {
+    # A fresh project has no encoding cache, so the build logs a harmless
+    # "FSBank error (7)" for every cache lookup in .cache/fsbcache.
+    tests.build-example-banks =
+      runCommand "fmodstudio-build-example-banks"
+        {
+          nativeBuildInputs = [ finalAttrs.finalPackage ];
+        }
+        ''
+          export HOME=$(mktemp -d) QT_QPA_PLATFORM=minimal
+          fmodstudiocl -unpack examples ${finalAttrs.finalPackage}/share/fmodstudio/examples/Examples.fspackage
+          fmodstudiocl -build -ignore-warnings examples/Examples/Examples.fspro
+
+          # Switch the encoding format from Vorbis (3) to Opus (5).
+          substituteInPlace examples/Examples/Metadata/EncodingSetting/*.xml \
+            --replace-fail '<value>3</value>' '<value>5</value>'
+          fmodstudiocl -build -ignore-warnings examples/Examples/Examples.fspro
+
+          touch $out
+        '';
+
+    # nixpkgs-update: no auto update
+    updateScript = ./update.nu;
+  };
 
   meta = {
     description = "Desktop application for creation of adaptive audio";
-    homepage = "https://www.fmod.com";
+    homepage = "https://www.fmod.com/studio";
     changelog = "https://www.fmod.com/docs/${lib.versions.majorMinor finalAttrs.version}/studio/welcome-to-fmod-studio-revision-history.html";
     license = lib.licenses.unfree;
     platforms = [ "x86_64-linux" ];

@@ -8,7 +8,7 @@
 let
   cfg = config.services.byedpi;
   lib' = import ../../lib.nix { inherit lib; };
-  nixosUtils = lib'.mkNixosUtils pkgs.path;
+  nixosUtils = lib'.ilkecan.mkNixosUtils pkgs.path;
 in
 {
   meta.maintainers = with lib.maintainers; [ ilkecan ];

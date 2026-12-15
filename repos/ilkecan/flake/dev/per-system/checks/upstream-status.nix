@@ -25,7 +25,8 @@ let
   ) tomlNames;
 
   overdueRemovals = lib.filter (
-    name: lib.trivial.oldestSupportedRelease > upstreamStatus.${name}.removeAfter or lib'.INFINITY
+    name:
+    lib.trivial.oldestSupportedRelease > upstreamStatus.${name}.removeAfter or lib'.ilkecan.INFINITY
   ) tomlNames;
 in
 {

@@ -117,7 +117,7 @@ in
 
     package = lib.mkOption {
       type = lib.types.nullOr lib.types.package;
-      default = lib'.nurPackage pkgs "scopebuddy";
+      default = lib'.repo.nurPackage pkgs "scopebuddy";
       defaultText = lib.literalMD "`pkgs.nur.repos.ilkecan.scopebuddy` if it exists, otherwise the `scopebuddy` package from this repository, built with `pkgs`";
       description = ''
         The ScopeBuddy package to install, or `null` to not install it.

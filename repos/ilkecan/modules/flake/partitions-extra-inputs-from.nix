@@ -17,11 +17,11 @@ let
       lock = lib.importJSON (flake + "/flake.lock");
 
       nodes = lib.mapAttrs loadNode lock.nodes;
-      root = nodes.${lock.root};
+      rootNode = nodes.${lock.root};
 
-      # `lib'.resolveFlakeLockNodeName` can't be used here. It returns the name
-      # of a lock node, so an override would have to replace a node. That fails
-      # in two cases:
+      # `lib'.ilkecan.resolveFlakeLockNodeName` can't be used here. It returns
+      # the name of a lock node, so an override would have to replace a node.
+      # That fails in two cases:
       # - With `b.follows = "a"`, `a` and `b` share a node. Overriding `b`
       #   would change `a` too.
       # - With `x.inputs.bar.follows = "a/bar"` and `a` overridden, `x` would
@@ -31,7 +31,7 @@ let
         if lib.isString inputSpec then
           nodes.${inputSpec}
         else
-          lib.foldl' (node: name: node.inputNodes.${name}) root inputSpec;
+          lib.foldl' (node: name: node.inputNodes.${name}) rootNode inputSpec;
 
       # Gives an override the minimal shape of a loaded node, so that
       # `resolveInput` can follow a path through it.
@@ -45,45 +45,45 @@ let
       loadNode =
         name: node:
         let
-          isRoot = name == lock.root;
+          root = name == lock.root;
           # A relative path is relative to the flake that declares the input.
-          isRelative = node.locked.type or null == "path" && !lib.hasPrefix "/" node.locked.path;
+          relative = node.locked.type or null == "path" && !lib.hasPrefix "/" node.locked.path;
           # Only relative inputs have a parent.
           parent = resolveInput node.parent;
 
           sourceInfo =
-            if isRoot then
+            if root then
               self.sourceInfo
-            else if isRelative then
+            else if relative then
               parent.sourceInfo
             else
               # `fetchTree` rejects `dir`.
               fetchTree (removeAttrs node.locked [ "dir" ]);
           directories = lib.filter (directory: directory != "") [
             # `dir` is a subdirectory of the relative path, so it comes second.
-            (lib.optionalString isRelative node.locked.path)
+            (lib.optionalString relative node.locked.path)
             (node.locked.dir or "")
           ];
           outPath =
-            if isRoot then
+            if root then
               # `"${flake}"` would copy only this directory to the store, which
               # breaks relative inputs that lead outside it. `toString` doesn't
               # copy but drops the context.
               lib.addContextFrom self.outPath (toString flake)
             else
-              (if isRelative then parent else sourceInfo).outPath
+              (if relative then parent else sourceInfo).outPath
               + lib.concatMapStrings (directory: "/${directory}") directories;
 
           inputNodes =
             lib.mapAttrs (_: resolveInput) (node.inputs or { })
-            // lib.optionalAttrs isRoot (lib.mapAttrs (_: toNode) overrides);
+            // lib.optionalAttrs root (lib.mapAttrs (_: toNode) overrides);
           inputs = lib.mapAttrs (_: input: input.result) inputNodes;
         in
         {
           inherit inputNodes;
           result =
             if node.flake or true then
-              lib'.callFlake { inherit inputs outPath sourceInfo; }
+              lib'.ilkecan.callFlake { inherit inputs outPath sourceInfo; }
             else
               sourceInfo // { inherit outPath sourceInfo; };
 
@@ -102,7 +102,7 @@ let
     in
     assert lib.assertMsg (unknownOverrides == [ ])
       "`partitions.${partitionName}.extraInputsFrom.overrides` has names that are not in the `flake.lock` of `extraInputsFrom.flake`: ${lib.concatStringsSep ", " unknownOverrides}";
-    root.inputs;
+    rootNode.inputs;
 
   partitionSubmodule =
     {
