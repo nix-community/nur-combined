@@ -51,6 +51,7 @@ jobs:
     - name: Run nix-update
       env:
         NIXPKGS_ALLOW_UNFREE: "1"
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         nix shell nixpkgs#nix-update -c \
           nix-update --system x86_64-linux --build -f ./default.nix ${{ matrix.package }} ${{ matrix.nix-update-extra-args }}
