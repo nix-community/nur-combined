@@ -14,7 +14,12 @@ stdenv.mkDerivation rec {
   };
 
   nativeBuildInputs = [ cmake ];
-  buildInputs = [ fmt ];
+  propagatedBuildInputs = [ fmt ];
+
+  postPatch = ''
+    substituteInPlace cmake/cpp-lazyConfig.cmake.in \
+      --replace-fail 'if (CPP_LAZY_USE_INSTALLED_FMT)' 'if (@CPP_LAZY_USE_INSTALLED_FMT@)'
+  '';
 
   cmakeFlags = [
     "-DCPP_LAZY_INSTALL=ON"
