@@ -565,24 +565,33 @@ impl CharttyView {
         {
             return;
         }
-        let Some(header) = self.active_header.clone() else {
+        if self.active_header.is_none() {
             return;
-        };
+        }
         if now - self.last_auto_refresh < 5.0 {
             return;
         }
-        let start = now - range_seconds(&self.active_range) as f64;
-        if self.store.read_points(&header, start, now).is_empty() {
+        if !self.range_has_readings(now) {
             self.log("No readings in range; asking card with ATI");
             self.last_auto_refresh = now;
             self.send_serial("ATI");
         }
     }
 
+    fn range_has_readings(&self, now: f64) -> bool {
+        let Some(header) = self.active_header.clone() else {
+            return false;
+        };
+        let start = now - range_seconds(&self.active_range) as f64;
+        !self.store.read_points(&header, start, now).is_empty()
+    }
+
     fn select_range(&mut self, range: &str) {
         self.active_range = range.to_owned();
-        // Ask the card for a fresh reading so a newly picked range can show data.
-        self.request_refresh();
+        // Ask the card for a fresh reading only when the picked range is empty.
+        if !self.range_has_readings(now_secs()) {
+            self.request_refresh();
+        }
     }
 
     fn start_log_recovery(&mut self, secs: i64) {
@@ -1523,7 +1532,7 @@ fn main() {
 mod tests {
     use super::{
         CharttyView, LogDumpTimes, ReadingStore, SerialEvent, SerialFramer, format_local_time,
-        is_card_identity, readings_csv, run_serial, trim_readings,
+        is_card_identity, now_secs, readings_csv, run_serial, trim_readings,
     };
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, mpsc};
@@ -1662,6 +1671,27 @@ mod tests {
         view.select_range("1m");
         assert_eq!(view.active_range, "1m");
         assert_eq!(rx.try_recv().unwrap(), "ATI");
+    }
+
+    #[test]
+    fn selecting_a_range_with_data_asks_nothing() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let (tx, rx) = mpsc::channel();
+        let mut view = view_with_schema(&store);
+        view.serial_tx = Some(tx);
+        store
+            .add_reading_at(now_secs() - 10.0, &["CO2".to_string()], &["500".to_string()])
+            .unwrap();
+        view.select_range("1m");
+        assert_eq!(view.active_range, "1m");
+        assert!(rx.try_recv().is_err());
+        // A range with no data in it asks the card.
+        let empty_store = Arc::new(ReadingStore::in_memory());
+        let (empty_tx, empty_rx) = mpsc::channel();
+        let mut empty_view = view_with_schema(&empty_store);
+        empty_view.serial_tx = Some(empty_tx);
+        empty_view.select_range("1m");
+        assert_eq!(empty_rx.try_recv().unwrap(), "ATI");
     }
 
     #[test]
