@@ -1765,8 +1765,7 @@ function runWatch(jobs, common, opts) {
    * anything may be the fix. A file somebody DID load reaches its readers
    * through `stamps` as well as here.
    */
-  const neighbourChanges = () => {
-    const now = surveyNeighbours(everyDir);
+  const neighbourChanges = (now = surveyNeighbours(everyDir)) => {
     const moved = [];
     for (const [f, m] of now) {
       if (!neighbours.has(f)) moved.push([f, true]);
@@ -1831,18 +1830,53 @@ function runWatch(jobs, common, opts) {
     }
   };
   /** What the sweep would have seen just before a compile started. */
-  const snapshotBefore = () => {
+  const snapshotBefore = (remaining) => {
     const dirs = new Set(everyDir);
     // Read before anything else here: a file whose mtime is at or past it
     // moved after this compile began, so what the compile read cannot be
     // assumed to be what is on disk now.
     const startedAt = Date.now();
-    return {
-      startedAt,
-      stamps: new Map([...everyKnown].map((f) => [f, mtime(f)])),
-      neighbours: surveyNeighbours(dirs),
-      dirs,
-    };
+    // A partial rebuild can only acknowledge changes for its own readers.
+    // An edit to B just after the sweep checked it must survive both A's
+    // provisional run and its catch-up. Keep shared directories too: a new
+    // partial there can change B's resolution without touching a known file.
+    const keepFiles = new Set();
+    const keepDirs = new Set();
+    const failingDirs = new Set();
+    if (remaining.size < units.length && stamps.size) {
+      for (const u of units) {
+        if (remaining.has(u)) continue;
+        for (const f of u.known) keepFiles.add(f);
+        // Only a sweep can advance the preserved directory listing. With
+        // --no-poll stale entries would retrigger every nameless event.
+        if (!polling) continue;
+        for (const d of u.dirs) {
+          keepDirs.add(d);
+          if (u.failing) failingDirs.add(d);
+        }
+      }
+    }
+    const files = new Map();
+    for (const f of everyKnown) files.set(f, keepFiles.has(f) ? stamps.get(f) : mtime(f));
+    const survey = surveyNeighbours(keepDirs.size ? [...dirs].filter((d) => !keepDirs.has(pathKey(d))) : dirs);
+    if (keepDirs.size) {
+      for (const [f, stamp] of neighbours) {
+        const dir = dirname(f);
+        if (!keepDirs.has(dir)) continue;
+        // Match readersOf(f, false). A failed compile has no loaded URLs,
+        // so even a file known only to A can be the fix B is waiting for.
+        if (keepFiles.has(f) || failingDirs.has(dir)) {
+          survey.set(f, stamp);
+          continue;
+        }
+        // A selected failing job may itself have read an untracked
+        // partial. Acknowledge its edit too, without adding or dropping
+        // names: the next sweep still needs to see arrivals and removals.
+        const current = files.has(f) ? files.get(f) : mtime(f);
+        survey.set(f, current ?? stamp);
+      }
+    }
+    return { startedAt, stamps: files, neighbours: survey, dirs };
   };
   const mtime = (f) => {
     try {
@@ -2122,16 +2156,21 @@ function runWatch(jobs, common, opts) {
     // compiled and written one at a time, in command-line order, as
     // one-shot mode does: `a.scss:b.scss b.scss:out.css` must read the
     // b.scss the first pair has just written, not the one before it.
+    // A shared input can advance before its FIRST reader runs. Later
+    // batches must preserve that reading in case it changes mid-round.
+    // Treating each batch as the whole selection made two readers keep
+    // each other's old stamp forever under --no-poll.
+    const remaining = polling || sawNameless ? new Set(chosen) : null;
     let ok = true;
     for (const batch of collides ? chosen.map((u) => [u]) : [chosen]) {
-      if (!compileAndSettle(batch, provisional)) ok = false;
+      const before = remaining ? snapshotBefore(remaining) : undefined;
+      if (!compileAndSettle(batch, provisional, before)) ok = false;
+      if (remaining && collides) for (const u of batch) remaining.delete(u);
     }
     wakeReaders(provisional);
     return ok;
   };
-  const compileAndSettle = (chosen, provisional) => {
-    // BEFORE the compiles read a single file — see `takeSnapshots`.
-    const before = polling || sawNameless ? snapshotBefore() : undefined;
+  const compileAndSettle = (chosen, provisional, before) => {
     const ran = compileAll(chosen, provisional);
     for (const r of ran) if (r.result) setKnown(r.u, r.result.loadedUrls);
     rewatch(before);
@@ -2226,17 +2265,23 @@ function runWatch(jobs, common, opts) {
   const poller = makePoller({
     sweep: () => {
       const hit = new Set();
-      let moved = false;
+      // Commit only readings used in this comparison. A directory mtime
+      // can move without waking a reader (e.g. deleting an output). Taking
+      // a second snapshot then can absorb a concurrent edit to an input
+      // that was unchanged when we checked it, losing the edit forever.
+      const changes = [];
       for (const f of everyKnown) {
-        if (stamps.get(f) === mtime(f)) continue;
-        moved = true;
+        const stamp = mtime(f);
+        if (stamps.get(f) === stamp) continue;
+        changes.push([f, stamp]);
         for (const u of units) if (u.known.has(f)) hit.add(u);
       }
-      for (const [f, arrivedOrLeft] of neighbourChanges()) {
-        moved = true;
+      const now = surveyNeighbours(everyDir);
+      for (const [f, arrivedOrLeft] of neighbourChanges(now)) {
         for (const u of readersOf(f, arrivedOrLeft)) hit.add(u);
       }
-      if (moved) takeSnapshots();
+      for (const [f, stamp] of changes) stamps.set(f, stamp);
+      neighbours = now;
       return reach([...hit]);
     },
     onChange: () => schedule(),

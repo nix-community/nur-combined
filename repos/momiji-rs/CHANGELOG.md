@@ -11,6 +11,12 @@ Conformance is tracked separately as a ratchet against the official
 
 ## [Unreleased]
 
+### Fixed
+
+- The npm CLI's watch poller now detects edits that land during a directory
+  scan, even when an unrelated change such as removing an output also
+  updates a directory timestamp in the same sweep.
+
 ## [0.23.1] - 2026-12-15
 
 This patch reduces memory use during parsing and evaluation. On macOS arm64,

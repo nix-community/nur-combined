@@ -323,6 +323,7 @@ programs; only what it prints differs.
 
 | input | dart-sass 1.104.1 | sasso |
 |---|---|---|
+| `@use "dep"` beside both `_dep.scss` and `_dep.sass` | Reports an ambiguous import and lists both candidates | Reports a missing stylesheet. Measured on 2026-12-15 with Dart Sass 1.104.1 `compile()` and the Rust and Wasm CLIs. Removing either candidate resolves the import. |
 | Two distinct starred variables are ambiguous on read, write, or inspection | Labels the use site and both imports | Reports the ambiguity at the use site. Measured in both CLI output styles on 2026-12-11. |
 | `ns.$member: value !global` with an unknown namespace | Rejects the flag at parse time | Reports the unknown namespace during evaluation. Measured with Dart Sass 1.104.1 on 2026-12-11. |
 | a stray `}` after a complete rule | `unmatched "}".` | `unexpected "}"` |

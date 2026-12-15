@@ -4658,6 +4658,150 @@ const watchPairs = (wdir, args, env = {}) => {
   return { proc, log, read, until, banner };
 };
 
+// The first non-survey stat of A after startup is the sweep. The next is
+// A's pre-compile snapshot. Inject the second edit there, after the full
+// directory survey and before the partial rebuild can acknowledge it.
+const watchBetween = (wdir, a, out, first, second) => {
+  writeFileSync(join(wdir, "save.cjs"), `
+    const fs = require("node:fs");
+    const { basename } = require("node:path");
+    const stat = fs.statSync;
+    const edits = ${JSON.stringify([first, second])};
+    fs.statSync = (file, options) => {
+      if (edits.length && !options && basename(file) === "a.scss" && fs.existsSync("${out}a.css")) {
+        const [name, source] = edits.shift();
+        if (name === "_dep.sass" && !fs.readFileSync("b.css", "utf8").includes(".before")) {
+          throw new Error("missing initial B");
+        }
+        fs.writeFileSync(name, source);
+        fs.utimesSync(name, 2, 2);
+      }
+      return stat(file, options);
+    };
+  `);
+  const pairs = [`${a}:${out}a.css`, `b.scss:${out}b.css`];
+  return watchPairs(wdir, ["--poll", "--no-error-css", "-j", "1", ...pairs], {
+    NODE_OPTIONS: "--require=./save.cjs",
+  });
+};
+
+// The next sweep needs both B's old stamp and the old directory listing.
+for (const arrival of [false, true]) {
+  const wdir = mkdtempSync(join(tmpdir(), "sasso-watch-between-"));
+  writeFileSync(join(wdir, "a.scss"), ".before { x: 1; }");
+  writeFileSync(join(wdir, "b.scss"), arrival ? '@use "dep"; .before { x: dep.$x; }' : ".before { x: 1; }");
+  if (arrival) writeFileSync(join(wdir, "_dep.scss"), "$x: 1;");
+  const w = watchBetween(wdir, "a.scss", "", ["a.scss", ".after { x: 2; }"],
+    arrival ? ["_dep.sass", "$x: 2"] : ["b.scss", ".after { x: 2; }"]);
+  try {
+    assert.ok(await w.until(() => w.read("a.css").includes(".after")), `A never recompiled: ${w.log.stderr}`);
+    if (arrival) {
+      // Both compilers reject the ambiguity, with different diagnostics
+      // (docs/dart-sass-divergences.md). Removing the new candidate fixes B.
+      const rejected = () => w.log.stderr.includes("Error:") && !existsSync(join(wdir, "b.css"));
+      assert.ok(await w.until(rejected), `A swallowed the new partial: ${w.log.stderr}`);
+      rmSync(join(wdir, "_dep.sass"));
+      assert.ok(await w.until(() => w.read("b.css").includes(".before")), `B failed to recover: ${w.log.stderr}`);
+    } else {
+      assert.ok(await w.until(() => w.read("b.css").includes(".after")), `A swallowed B's save: ${w.log.stderr}`);
+    }
+  } finally {
+    w.proc.kill();
+  }
+}
+
+// B failed at startup, so its dependency is absent from B's loaded URLs.
+// The sweep selects only A (an edit outside B's directory). Fix the
+// shared dependency just after the sweep saw its old timestamp. A's
+// rebuild reads the fix, but the next sweep must still tell B about it.
+{
+  const wdir = mkdtempSync(join(tmpdir(), "sasso-watch-recover-"));
+  mkdirSync(join(wdir, "sub"));
+  mkdirSync(join(wdir, "sub", "out"));
+  writeFileSync(join(wdir, "sub", "a.scss"), '@use "../dep"; .before { x: dep.$y; }');
+  writeFileSync(join(wdir, "b.scss"), '@use "dep"; .recovered { x: dep.$x; }');
+  writeFileSync(join(wdir, "_dep.scss"), "$y: 1;");
+  // Keep A's output away from B. Creating a neighbour of a failing job
+  // would itself wake it, masking the missing dependency notification.
+  const w = watchBetween(wdir, "sub/a.scss", "sub/out/",
+    ["sub/a.scss", '@use "../dep"; .after { x: dep.$y; }'],
+    ["_dep.scss", "$y: 1; $x: 2;"]);
+  try {
+    assert.ok(await w.until(() => w.log.stderr.includes("Error:")), `B never failed: ${w.log.stderr}`);
+    assert.ok(await w.until(() => w.read("sub/out/a.css").includes(".after")), w.log.stderr);
+    assert.ok(await w.until(() => w.read("sub/out/b.css").includes(".recovered")), `B missed its fix: ${w.log.stderr}`);
+  } finally {
+    w.proc.kill();
+  }
+}
+
+// A native event followed by an idle notification. Drive the burst timers
+// so the nameless event (--no-poll) or sweep (default) always comes after
+// the authoritative catch-up and its cooldown.
+async function checkIdleWatch(wdir, mode, pairs, edit, source) {
+  writeFileSync(join(wdir, "events.cjs"), `
+    const fs = require("node:fs");
+    const timers = [];
+    const timeout = global.setTimeout;
+    global.setTimeout = (fn, ms, ...args) => ms === 50 ? timers.push(fn) : timeout(fn, ms, ...args);
+    fs.watch = (dir, notify) => {
+      setImmediate(() => {
+        // The default watcher armed its first sweep at startup. In native
+        // mode the first nameless event starts tracking directory contents.
+        const nativeOnly = process.argv.includes("--no-poll");
+        const sweep = nativeOnly ? null : timers.shift();
+        function burst(file) {
+          notify("change", file);
+          timers.shift()(); // authoritative catch-up
+          timers.shift()(); // end of its cooldown
+        }
+        if (nativeOnly) burst(null);
+        const edit = ${JSON.stringify(edit)};
+        fs.writeFileSync(edit, ${JSON.stringify(source)});
+        fs.utimesSync(edit, 2, 2);
+        burst(edit);
+        process.stderr.write("checking idle watcher\\n");
+        if (nativeOnly) notify("change", null);
+        else sweep();
+        process.stderr.write("idle check complete\\n");
+      });
+      return new (require("node:events").EventEmitter)();
+    };
+  `);
+  const w = watchPairs(wdir, [...mode, "-j", "1", ...pairs], { NODE_OPTIONS: "--require=./events.cjs" });
+  try {
+    assert.ok(await w.until(() => w.log.stderr.includes("idle check complete")), w.log.stderr);
+    const [before, idle] = w.log.stderr.split("checking idle watcher");
+    assert.doesNotMatch(idle, /sasso: compiling/, `idle rebuild (${mode[0] ?? "default"}): ${w.log.stderr}`);
+    return before;
+  } finally {
+    w.proc.kill();
+  }
+}
+
+// A native event rebuilds only A. Its error CSS must not retrigger A,
+// even for a partial that failed to load and is absent from A's known files.
+for (const [mode, edit] of [[[], "a.scss"], [["--no-poll"], "a.scss"], [[], "_dep.scss"]]) {
+  const wdir = mkdtempSync(join(tmpdir(), "sasso-watch-ack-"));
+  writeFileSync(join(wdir, "b.scss"), ".before { x: 1; }");
+  writeFileSync(join(wdir, "a.scss"), edit === "a.scss" ? ".before { x: 1; }" : '@use "dep";');
+  if (edit === "_dep.scss") writeFileSync(join(wdir, edit), ".initial { x: ; }");
+  const log = await checkIdleWatch(wdir, mode, ["a.scss:a.css", "b.scss:b.css"], edit, ".broken { x: ; }");
+  assert.match(log, /Error:/);
+}
+
+// Sharing a destination forces two single-job batches. Both jobs read
+// the changed partial, so neither should keep the pre-edit stamp alive.
+for (const mode of [[], ["--no-poll"]]) {
+  const wdir = mkdtempSync(join(tmpdir(), "sasso-watch-serial-"));
+  for (const name of ["a", "b"]) writeFileSync(join(wdir, name + ".scss"), '@use "dep";');
+  writeFileSync(join(wdir, "_dep.scss"), ".before { x: 1; }");
+  const pairs = ["a.scss:out.css", "b.scss:out.css"];
+  const log = await checkIdleWatch(wdir, mode, pairs, "_dep.scss", ".after { x: 2; }");
+  assert.doesNotMatch(log, /Error:/);
+  assert.match(readFileSync(join(wdir, "out.css"), "utf8"), /\.after/);
+}
+
 // A pair that writes another pair's INPUT: `a.scss:b.scss b.scss:out.css`.
 // One-shot mode compiles such a batch one job at a time, write included, so
 // b reads what a has just written. The watch compiled the whole round before
@@ -5221,7 +5365,31 @@ for (const how of ["fails-to-start", "dies"]) {
     mkdirSync(join(wdir, "dist"));
     const target = join(wdir, "dist", "out.css");
     symlinkSync(target, join(wdir, "out.css"));
-    const proc = spawn(process.execPath, [cliPath, "--no-source-map", "--no-error-css", "--poll", "--watch", "main.scss", "out.css"], {
+    // Force the save between the survey and the end of the first poll.
+    // Writing through out.css moves dist's mtime, so the old sweep took a
+    // second snapshot even though no input had changed in the first one.
+    // A wall-clock delay here hit this window only intermittently (#334).
+    const hook = join(wdir, "save.cjs");
+    writeFileSync(hook, `
+      const fs = require("node:fs");
+      const { basename } = require("node:path");
+      const stat = fs.statSync;
+      fs.utimesSync("dist", 1, 1);
+      let saved = false;
+      fs.statSync = (file, options) => {
+        const result = stat(file, options);
+        if (!saved && options?.throwIfNoEntry === false && basename(file) === "main.scss" && fs.existsSync("out.css")) {
+          saved = true;
+          if (!fs.readFileSync("dist/out.css", "utf8").includes("red")) throw new Error("missing initial CSS");
+          fs.rmSync("dist/out.css");
+          fs.writeFileSync("main.scss", ".a { color: ; }\\n");
+          fs.utimesSync("main.scss", 2, 2);
+          process.stderr.write("injected edit after initial CSS\\n");
+        }
+        return result;
+      };
+    `);
+    const proc = spawn(process.execPath, ["--require", hook, cliPath, "--no-source-map", "--no-error-css", "--poll", "--watch", "main.scss", "out.css"], {
       cwd: wdir,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -5237,28 +5405,11 @@ for (const how of ["fails-to-start", "dies"]) {
       return false;
     };
     try {
-      assert.ok(
-        await until(() => {
-          try {
-            return readFileSync(target, "utf8").includes("red");
-          } catch {
-            return false;
-          }
-        }, 20000),
-        "unlink: the first compile never landed",
-      );
-      await new Promise((r) => setTimeout(r, 400));
-      rmSync(target); // the link now dangles
-      writeFileSync(join(wdir, "main.scss"), ".a { color: ; }\n");
-      assert.ok(await until(() => /error/i.test(log), 20000), `unlink: the break was never reported: ${JSON.stringify(log)}`);
-      await new Promise((r) => setTimeout(r, 400));
-      let stillThere = true;
-      try {
-        lstatSync(join(wdir, "out.css"));
-      } catch {
-        stillThere = false;
-      }
-      assert.ok(!stillThere, "--no-error-css left a dangling output link in place");
+      assert.ok(await until(() => log.includes("watching for changes"), 20000), `unlink: watcher never started: ${log}`);
+      assert.ok(await until(() => log.includes("injected edit after initial CSS"), 20000), `unlink: save never ran: ${log}`);
+      assert.ok(await until(() => log.includes("Error:"), 20000), `unlink: the break was never reported: ${log}`);
+      const removed = () => !lstatSync(join(wdir, "out.css"), { throwIfNoEntry: false });
+      assert.ok(await until(removed, 20000), "--no-error-css left a dangling output link in place");
     } finally {
       proc.kill();
     }
