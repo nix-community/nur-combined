@@ -7,6 +7,7 @@
   lib,
   rustPlatform,
   fetchFromGitHub,
+  coreutils,
   jq,
   lua5_4,
   nodejs,
@@ -31,6 +32,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
   postPatch = ''
     substituteInPlace src/state.rs \
       --replace-fail 'Command::new("/bin/ps")' 'Command::new("${lib.getExe' ps "ps"}")'
+    # Tests run commands such as cat with PATH=/usr/bin:/bin, which is empty in the
+    # Linux sandbox. Add coreutils; it holds no rexboard, so the not-on-PATH cases still hold.
+    substituteInPlace tests/hooks.rs tests/lua.rs src/hook/install.rs \
+      --replace-fail '/usr/bin:/bin' '/usr/bin:/bin:${coreutils}/bin'
   '';
 
   # Tests run jq and python3 (example extensions, fake adapters), perl (lock holders)
