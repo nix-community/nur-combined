@@ -41,4 +41,5 @@
   symbol-desktop-wallet = pkgs.callPackage ./pkgs/symbol-desktop-wallet { };
   proton-drive-cli = pkgs.callPackage ./pkgs/proton-drive-cli { };
   plannotator = pkgs.callPackage ./pkgs/plannotator { };
+  asyar = pkgs.callPackage ./pkgs/asyar { };
 }

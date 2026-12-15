@@ -10,13 +10,13 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "sozoro-bridge";
-  version = "1.145.0";
+  version = "1.156.1";
 
   src = fetchFromGitHub {
     owner = "K9i-0";
     repo = "sozoro";
     rev = "bridge/v${finalAttrs.version}";
-    hash = "sha256-gSjYhBwMbZOJNixtlYmEG4UTtAZeOU/IW1drOTQ74+w=";
+    hash = "sha256-YtpV/GmoijclbzzzIkSn0CH3+o1JoY3PYAbAKQHKo2k=";
   };
 
   # Let the wrapper pin the Claude Code binary; upstream offers no option for
@@ -30,7 +30,7 @@ buildNpmPackage (finalAttrs: {
   '';
 
   npmWorkspace = "packages/bridge";
-  npmDepsHash = "sha256-1GJ7t6Ge9+klCWw1aiGdZobEUAmnlG8pf/WWaH5+Hv0=";
+  npmDepsHash = "sha256-RjPOynPFV9vixmcqSJJUzmIIMzzDKsRxY5vy2xDhqRU=";
 
   nodejs = nodejs_22;
 
