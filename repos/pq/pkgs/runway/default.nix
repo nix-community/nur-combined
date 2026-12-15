@@ -9,19 +9,19 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    i686-linux = "0581j4cwhz72rlrcfywy1v8mbcj8fjf4ywnblj91q00c5p07ld2w";
-    x86_64-linux = "04isl958nilhyyz3n2drkphyij7hay7ibpymv3xaizfq08ckd06n";
-    aarch64-linux = "1fyxqf1vqbf0zrfd6gr1f2xvx2x5b3545kv1rhgvhhr4gqdvrxd7";
-    x86_64-darwin = "1d3dy0b6ixzhivjpksyqfydfj7fij4s44ja7nysrlp93kz24qlq6";
-    aarch64-darwin = "1cgcxmharxi5shipd6mn98zxb9d4y4fgzrhlhrf94n21pslh2wnp";
+    i686-linux = "09cby8976xjvdz0b4qjskk60ivjs8dxxx6ggviifrg28yv6bqpzr";
+    x86_64-linux = "0ka7l01hn9rjm31qm4jgiwaykwjjma36lij10dkpifvs7yfh8ra2";
+    aarch64-linux = "1mq11g7mfi241gs6qvmcq0pdyl2pna45c0zh654s2r3878b9b86j";
+    x86_64-darwin = "0w319i70dfb8n5l6j2nlg8v52a2l4zc47sq09g6pys0zig6w2c6f";
+    aarch64-darwin = "0026fxmzji883mm29apk67i6nvkmh6mlkiv3mc9qzp9k2fmy40pn";
   };
 
   urlMap = {
-    i686-linux = "https://download.runway.horse/runway/1.50.0/runway_Linux_i386.tar.gz";
-    x86_64-linux = "https://download.runway.horse/runway/1.50.0/runway_Linux_x86_64.tar.gz";
-    aarch64-linux = "https://download.runway.horse/runway/1.50.0/runway_Linux_arm64.tar.gz";
-    x86_64-darwin = "https://download.runway.horse/runway/1.50.0/runway_Darwin_x86_64.tar.gz";
-    aarch64-darwin = "https://download.runway.horse/runway/1.50.0/runway_Darwin_arm64.tar.gz";
+    i686-linux = "https://download.runway.horse/runway/1.51.0/runway_Linux_i386.tar.gz";
+    x86_64-linux = "https://download.runway.horse/runway/1.51.0/runway_Linux_x86_64.tar.gz";
+    aarch64-linux = "https://download.runway.horse/runway/1.51.0/runway_Linux_arm64.tar.gz";
+    x86_64-darwin = "https://download.runway.horse/runway/1.51.0/runway_Darwin_x86_64.tar.gz";
+    aarch64-darwin = "https://download.runway.horse/runway/1.51.0/runway_Darwin_arm64.tar.gz";
   };
   sourceRootMap = {
     i686-linux = "runway_Linux_i386";
@@ -33,7 +33,7 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "runway";
-  version = "1.50.0";
+  version = "1.51.0";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
