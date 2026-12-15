@@ -551,6 +551,12 @@ impl CharttyView {
         }
     }
 
+    fn select_range(&mut self, range: &str) {
+        self.active_range = range.to_owned();
+        // Ask the card for a fresh reading so a newly picked range can show data.
+        self.request_refresh();
+    }
+
     fn start_log_recovery(&mut self, secs: i64) {
         if !self.connected {
             return;
@@ -1156,7 +1162,7 @@ impl Render for CharttyView {
                     button.ghost()
                 };
                 ranges = ranges.child(button.on_click(cx.listener(move |this, _, _, cx| {
-                    this.active_range = range.to_owned();
+                    this.select_range(range);
                     cx.notify();
                 })));
             }
@@ -1389,15 +1395,14 @@ fn reading_chart(
                 }
             }
             let mut line = PathBuilder::stroke(px(2.));
-            let mut previous = None;
-            for reading in &readings {
+            for (index, reading) in readings.iter().enumerate() {
                 let position = plot(reading);
-                if previous.is_some_and(|time| reading.timestamp - time <= 900.) {
-                    line.line_to(position);
-                } else {
+                // Join all readings into one line, even across long gaps.
+                if index == 0 {
                     line.move_to(position);
+                } else {
+                    line.line_to(position);
                 }
-                previous = Some(reading.timestamp);
             }
             if let Ok(line) = line.build() {
                 window.paint_path(line, rgb(ACCENT));
@@ -1629,6 +1634,17 @@ mod tests {
         view.process_line_at("636,28.7,29.4", 100.0);
         assert!(store.read_points("CO2", 0., 10_000.).is_empty());
         assert!(view.pending_readings.is_empty());
+    }
+
+    #[test]
+    fn selecting_a_range_asks_the_card_for_a_fresh_reading() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let (tx, rx) = mpsc::channel();
+        let mut view = view_with_schema(&store);
+        view.serial_tx = Some(tx);
+        view.select_range("1m");
+        assert_eq!(view.active_range, "1m");
+        assert_eq!(rx.try_recv().unwrap(), "ATI");
     }
 
     #[test]
