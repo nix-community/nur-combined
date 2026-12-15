@@ -1,10 +1,12 @@
 {
+  autoPatchelfHook,
   fetchFromGitHub,
   fetchPnpmDeps,
-  callPackage,
+  nodejs-slim,
+  stdenvNoCC,
   equicord,
-  path,
-  zstd,
+  fetchzip,
+  libgcc,
   ...
 }: let
   version = "2026-12-14";
@@ -16,15 +18,52 @@
     hash = "sha256-7atUv9xLVwEKstT3jKnNgaYGO9Ezd8WUBWnHk7KRIcQ=";
   };
 
-  pnpm =
-    (callPackage "${path}/pkgs/development/tools/pnpm/generic-rust.nix" {
-      version = "12.28.0";
-      srcHash = "sha256-EgKdmqkT0LPXb5rN8NGMTZiWjwNFoT88OBIyYFcVaWU=";
-      cargoHash = "sha256-kETnyord1O/8WZS09HP40FamYSJGJxBmY7uGIBfHJaU=";
-    })
-    .overrideAttrs (old: {
-      buildInputs = old.buildInputs ++ [zstd];
-    });
+  pnpmVersion = "12.28.0";
+
+  pnpmPlatforms = {
+    x86_64-linux = {
+      asset = "linux-x64";
+      hash = "sha256-3csPIV1DL5WhNjTvZaNbsbhsKHPGjW+CwaRDbPZQmXs=";
+    };
+    aarch64-linux = {
+      asset = "linux-arm64";
+      hash = "sha256-fKzVWVlIkeWVM3vC0DW5r10PwNt2KRITSfJRMa21qmU=";
+    };
+    aarch64-darwin = {
+      asset = "darwin-arm64";
+      hash = "sha256-grL+B58DZMe9j6OqZQcX7Suu8YYWnudCNmLeUz/P+h4=";
+    };
+  };
+
+  pnpmInfo = pnpmPlatforms.${stdenvNoCC.hostPlatform.system} or (throw "equicord: pnpm ${pnpmVersion} is not available for ${stdenvNoCC.hostPlatform.system}");
+
+  pnpm = stdenvNoCC.mkDerivation {
+    name = "pnpm-${pnpmVersion}";
+    version = pnpmVersion;
+
+    src = fetchzip {
+      url = "https://github.com/pnpm/pnpm/releases/download/v${pnpmVersion}/pnpm-${pnpmInfo.asset}.tar.gz";
+      inherit (pnpmInfo) hash;
+      stripRoot = false;
+    };
+
+    nativeBuildInputs = [autoPatchelfHook];
+
+    buildInputs = [libgcc];
+
+    dontBuild = true;
+
+    installPhase = ''
+      runHook preInstall
+
+      mkdir -p $out/bin
+      cp -a pnpm dist $out/bin/
+
+      runHook postInstall
+    '';
+
+    passthru = {inherit nodejs-slim;};
+  };
 
   pnpmDeps = fetchPnpmDeps {
     inherit (equicord) pname;
