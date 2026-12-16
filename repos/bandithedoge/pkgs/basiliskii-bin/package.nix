@@ -6,10 +6,10 @@
 }:
 appimageTools.wrapType2 (finalAttrs: {
   pname = "basiliskii-bin";
-  version = "2026-11-11";
+  version = "2026-12-12";
   src = fetchurl {
     url = "https://github.com/Korkman/macemu-appimage-builder/releases/download/${finalAttrs.version}/BasiliskII-x86_64.AppImage";
-    sha256 = "sha256-AbyDQGpst+5sI1UX4/6yTDu24UXAaZ/VW0wZeruX0Pg=";
+    sha256 = "sha256-iOXXlsVWHmBx3qZiRKkOxzdX5Jbu+cHyL/l9DvP8yU4=";
   };
 
   extraPkgs =

@@ -7,14 +7,14 @@
 }:
 rustPlatform.buildRustPackage.override { stdenv = clangStdenv; } (finalAttrs: {
   pname = "nixtopsy";
-  version = "0.1.1";
+  version = "0.2.0";
   src = fetchFromGitHub {
     owner = "manic-systems";
     repo = "nixtopsy";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-9bRgcG72LFGjlD5HyODxUd5Fo9YrnUdbIrixc90DZjU=";
+    hash = "sha256-zwe/5C0WkPVClAliR+HmKQOLiNAkjjEB/Cfr4fJORsw=";
   };
-  cargoHash = "sha256-OL5Hrz9tpf0iwbcxavoydw6ImoIf5Aiu9B7ARc9vRnw=";
+  cargoHash = "sha256-0r6KVGnFUvqdqp/wh3OcuSw1mRhheqXSTSXGGFF3hF4=";
 
   env.RUSTFLAGS = "-Clinker=clang";
 

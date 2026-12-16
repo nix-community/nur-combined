@@ -4,13 +4,11 @@
   nix-update-script,
   stdenv,
 
-  SDL2,
-  SDL2_image,
-  SDL2_mixer,
   cmake,
   discord-rpc,
   fluidsynth,
   libGLU,
+  libebur128,
   libmad,
   libopenmpt,
   libsndfile,
@@ -18,18 +16,20 @@
   libvorbis,
   libzip,
   ninja,
+  openal,
   portmidi,
   rapidjson,
+  sdl3,
   zlib,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "nyan-doom";
-  version = "1.6.2";
+  version = "1.6.5";
   src = fetchFromGitHub {
     owner = "andrikpowell";
     repo = "nyan-doom";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-t1gkaCz3fMlVIo4WKFZaT3PRBJo4DCZMFz935LPxubw=";
+    hash = "sha256-9mo5TAnOb1MaMLO3XeaP/eRxn2pmFN3V5Zcg6pxTetU=";
   };
   sourceRoot = "source/prboom2";
 
@@ -39,20 +39,20 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   buildInputs = [
-    SDL2
-    SDL2_image
-    SDL2_mixer
     discord-rpc
     fluidsynth
     libGLU
+    libebur128
     libmad
     libopenmpt
     libsndfile
     libspng
     libvorbis
     libzip
+    openal
     portmidi
     rapidjson
+    sdl3
     zlib
   ];
 

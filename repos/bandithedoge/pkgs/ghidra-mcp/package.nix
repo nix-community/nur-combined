@@ -9,14 +9,14 @@
   symlinkJoin,
 }:
 let
-  version = "7.1.0-unstable-2026-11-28";
+  version = "7.2.0-unstable-2026-12-15";
 
   src = fetchFromGitHub {
     owner = "bethington";
     repo = "ghidra-mcp";
-    rev = "41fffd6ce3fefc5832975d012ec023afc135124c";
+    rev = "19c36f19df7175efed0c190f25ca6d7921809886";
     fetchSubmodules = false;
-    sha256 = "sha256-2ZPxB5ld0ULczFsK/7h3WWudoEz9bapK7zzQFEKDnRI=";
+    sha256 = "sha256-1hhJi8t5QJoI3SwMTdWoxKfnobthrMdrGBx8+Fwflus=";
   };
 in
 symlinkJoin {
@@ -31,37 +31,8 @@ symlinkJoin {
 
       build-system = with python3Packages; [ hatchling ];
 
-      dependencies = [
-        (
-          (python3Packages.mcp.overrideAttrs (
-            _:
-            let
-              version = "1.29.0";
-            in
-            {
-              inherit version;
-              src = fetchFromGitHub {
-                owner = "modelcontextprotocol";
-                repo = "python-sdk";
-                rev = "v${version}";
-                hash = "sha256-lRlj5RT/R5zrYL5XpdQR2l9t99G94WTsubN0gSQekMc=";
-              };
-            }
-          )).overridePythonAttrs
-            (_: {
-              dependencies = with python3Packages; [
-                httpx-sse
-                jsonschema
-                pydantic-settings
-                pyjwt
-                python-multipart
-                sse-starlette
-                starlette
-                uvicorn
-              ];
-              dontUsePytestCheck = true;
-            })
-        )
+      dependencies = with python3Packages; [
+        mcp
       ];
     })
 

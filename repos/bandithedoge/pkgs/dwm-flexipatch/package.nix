@@ -10,12 +10,12 @@
 }:
 stdenv.mkDerivation {
   pname = "dwm-flexipatch";
-  version = "0-unstable-2026-11-25";
+  version = "0-unstable-2026-12-14";
   src = fetchFromGitHub {
     owner = "bakkeby";
     repo = "dwm-flexipatch";
-    rev = "2b8821250921c798a0287a5a238f497dbf455a42";
-    hash = "sha256-hgvBLU0mS+InaqMbCpk7lRDJ2KBKs3rMfbmuNNRrsYo=";
+    rev = "5c0239cbaa5cd282098fa61e20fbc767b8652378";
+    hash = "sha256-30LIkQ5UqggBHh7gzTVBo/l1ZyVt0TBOuaNCmRTeens=";
   };
 
   buildInputs = [

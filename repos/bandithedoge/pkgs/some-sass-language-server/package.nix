@@ -9,15 +9,15 @@
 }:
 buildNpmPackage (finalAttrs: {
   pname = "some-sass-language-server";
-  version = "2.3.9";
+  version = "2.3.10";
   src = fetchFromGitHub {
     owner = "wkillerud";
     repo = "some-sass";
     rev = "some-sass-language-server@${finalAttrs.version}";
-    hash = "sha256-m4lDB0/Kp/08XzWNOzTHnGibgX8vlyJeFCCVK2mrF/I=";
+    hash = "sha256-fOFotKFAqmFoIf8Ro1jEj6R6NuBDSCo1g4fUW4joqsU=";
   };
 
-  npmDepsHash = "sha256-2/18p9X+BXYDw8x9fYpEf8dlXUDPwAFt3g6XMa6H/Fo=";
+  npmDepsHash = "sha256-24CcnrYRxyVnAANlhkfg5t7EybTK61mY3jnRRMV5B6c=";
 
   npmBuildScript = "build:production";
   npmRebuildFlags = [ "--ignore-scripts" ];

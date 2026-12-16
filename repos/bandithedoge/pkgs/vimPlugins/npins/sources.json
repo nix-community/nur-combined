@@ -48,9 +48,9 @@
       },
       "branch": "master",
       "submodules": false,
-      "revision": "0abc8f390b278c3b4aabc4c004ac8a088b65cf24",
-      "url": "https://github.com/L3MON4D3/LuaSnip/archive/0abc8f390b278c3b4aabc4c004ac8a088b65cf24.tar.gz",
-      "hash": "sha256-5Dm5maKjGcduew/cUZTWeyyVEgpZ0OpoVdMRYEw8Li0="
+      "revision": "8f449f085441b134cc7c14f7b4cb55b881f6871a",
+      "url": "https://github.com/L3MON4D3/LuaSnip/archive/8f449f085441b134cc7c14f7b4cb55b881f6871a.tar.gz",
+      "hash": "sha256-j4Y8VweQeHlj4XvnR5gcbYkJDD6kE4CvPQbb82gFegM="
     },
     "agentic.nvim": {
       "type": "Git",
@@ -412,9 +412,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "8a873f76027acd559ad645a83e510bd2d2b7c706",
-      "url": "https://github.com/sudo-tee/opencode.nvim/archive/8a873f76027acd559ad645a83e510bd2d2b7c706.tar.gz",
-      "hash": "sha256-PuaLe1Pv+MbrtKjCK/C6FPjji2sSOCiv5P3YoNYikBA="
+      "revision": "963e3af7e4ea205891637740ae42f4efa7dbd52b",
+      "url": "https://github.com/sudo-tee/opencode.nvim/archive/963e3af7e4ea205891637740ae42f4efa7dbd52b.tar.gz",
+      "hash": "sha256-K+2nN8+jc/sD1vVvqBAwbV5HYXV13VU2IQVFGOUQt+M="
     },
     "org-bullets.nvim": {
       "type": "Git",
@@ -581,9 +581,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "a864d1e260f9f53b6ed7d239ba0d37d2fe399a5e",
-      "url": "https://github.com/Aetf/ucw.nvim/archive/a864d1e260f9f53b6ed7d239ba0d37d2fe399a5e.tar.gz",
-      "hash": "sha256-l4j3fuFEqAXYXZqWDxrBUShl7fl37xQ+cVpEaHLvXek="
+      "revision": "ef7efac63c490b91972007c14ebc790f639e5c98",
+      "url": "https://github.com/Aetf/ucw.nvim/archive/ef7efac63c490b91972007c14ebc790f639e5c98.tar.gz",
+      "hash": "sha256-u2CfSo2w1DQAY4rr+CoI0TeLSJeef1R/cvlquBrX7kw="
     },
     "vim-faust": {
       "type": "Git",

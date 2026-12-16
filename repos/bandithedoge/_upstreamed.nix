@@ -49,6 +49,7 @@
   ob-xf = [ "ob-xf" ];
   onagre = [ "onagre" ];
   pedantix = [ "pedantix" ];
+  pi-acp = [ "pi-acp" ];
   powertab = [ "powertab-editor" ];
   ripplerx = [ "ripplerx" ];
   rnnoise-plugin = [ "rnnoise-plugin" ];

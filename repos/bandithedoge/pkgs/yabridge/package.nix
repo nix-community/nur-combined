@@ -22,12 +22,12 @@
 let
   wine = wineWow64Packages.staging;
 
-  version = "5.1.1-unstable-2026-11-07";
+  version = "5.1.1-unstable-2026-11-08";
   src = fetchFromGitHub {
     owner = "robbert-vdh";
     repo = "yabridge";
-    rev = "9bf41b6098647064534a633e85f0d2eda6ea89e1";
-    hash = "sha256-Jk/ZQZjzFE/Fc9gLTZg4x+edzO6LrmaPeOyyW/Lzb8M=";
+    rev = "7529c2d67330f7507649e903ce90782b58153a95";
+    hash = "sha256-uJ3fLmmp1X4jUmNkYUWpS5jhNxJZLJsFMWXd918XHTY=";
   };
 
   yabridge = stdenv.mkDerivation {
@@ -137,7 +137,6 @@ let
   yabridgectl = rustPlatform.buildRustPackage {
     pname = "yabridgectl";
     inherit version src;
-    sourceRoot = "source/tools/yabridgectl";
 
     patches = [
       (fetchpatch {
@@ -150,9 +149,7 @@ let
       })
     ];
 
-    cargoHash = "sha256-VcBQxKjjs9ESJrE4F1kxEp4ah3j9jiNPq/Kdz/qPvro=";
-
-    patchFlags = [ "-p3" ];
+    cargoHash = "sha256-WQ90IAyoUEDRf/N3XQPSSwZ/Lrtne1Tk6otFPKpA7Ik=";
 
     nativeBuildInputs = [ makeWrapper ];
 

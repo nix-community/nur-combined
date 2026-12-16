@@ -32,15 +32,15 @@
   commandLineArgs ? "",
 }:
 let
-  version = "0.22.7.1";
+  version = "0.23.1.1";
   sources = {
     x86_64-linux = fetchzip {
       url = "https://github.com/imputnet/helium-linux/releases/download/${version}/helium-${version}-x86_64_linux.tar.xz";
-      sha256 = "sha256-7gATZSSNhfSJJMohpmB9t61g/T2hxeZBAkxzFwQg4v8=";
+      sha256 = "sha256-su2QQE53r+c9Ba9lj4UC+o15gN281MnRdmVk9orKTjI=";
     };
     aarch64-linux = fetchzip {
       url = "https://github.com/imputnet/helium-linux/releases/download/${version}/helium-${version}-arm64_linux.tar.xz";
-      sha256 = "sha256-KTinIah0YkG6FKWznAwfQZ+HoW1MpF87137JmgAjigM=";
+      sha256 = "sha256-wRyJpAbyruVe+H0uPnkXkF3TNc6pVkLHgbdlWyDAzQ8=";
     };
   };
 in

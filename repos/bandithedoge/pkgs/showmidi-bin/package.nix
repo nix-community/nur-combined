@@ -9,10 +9,10 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "showmidi-bin";
-  version = "1.0.1";
+  version = "1.0.4";
   src = fetchzip {
-    url = "https://github.com/gbevin/ShowMIDI/releases/download/${finalAttrs.version}/ShowMIDI-Linux-Ubuntu-23.10-x64-${finalAttrs.version}.tar.bz2";
-    sha256 = "sha256-AcchQe2UAzDc9Ov3NswdpLzuZM+QVYI4AfmQSFdxDSM=";
+    url = "https://github.com/gbevin/ShowMIDI/releases/download/${finalAttrs.version}/ShowMIDI-Linux-Ubuntu-x64-${finalAttrs.version}.tar.bz2";
+    sha256 = "sha256-pF1EEFRmzUFzKV41UDwgx8G9/8VkFF24yHvA09Ey39g=";
   };
 
   nativeBuildInputs = [
