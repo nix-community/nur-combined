@@ -497,7 +497,8 @@ struct Co2StatsView {
     // device identity check (ATI)
     identity_pending: bool,
     identity_deadline: Option<f64>,
-    // Readings that arrived before the device was verified: (received_at, raw).
+    // Readings that arrived before identity and/or HEADER were ready.
+    // Replayed once both are available so they still update the top row and graph.
     pending_readings: Vec<(f64, String)>,
     saved_serial_autoconnect_paused: bool,
     last_autoconnect_attempt: f64,
@@ -816,10 +817,7 @@ impl Co2StatsView {
                 self.identity_pending = false;
                 self.identity_deadline = None;
                 self.log("Verified device: CO2 Card Prototype 1.0");
-                let pending = std::mem::take(&mut self.pending_readings);
-                for (ts, line) in pending {
-                    self.process_line_at(&line, ts);
-                }
+                self.flush_pending_readings();
                 self.maybe_request_full_card_log();
             }
             return;
@@ -888,6 +886,7 @@ impl Co2StatsView {
                     self.active_header = values.iter().find(|header| !header.is_empty()).cloned();
                 }
                 self.pending_command = None;
+                self.flush_pending_readings();
                 self.maybe_request_full_card_log();
             }
             Some("PREFIX") => {
@@ -906,14 +905,16 @@ impl Co2StatsView {
                         "! Suppressed live reading during log recovery: {}",
                         raw
                     ));
-                } else if self.identity_pending {
+                } else if !self.can_accept_live_readings() {
                     self.pending_readings.push((received_at, raw.to_string()));
-                    self.log(&format!(
-                        "! Saved reading before device verification: {}",
-                        raw
-                    ));
-                } else if self.headers.is_empty() || (self.connected && !self.serial_schema_ready) {
-                    self.log(&format!("! Ignored reading before HEADER: {}", raw));
+                    if self.identity_pending {
+                        self.log(&format!(
+                            "! Saved reading before device verification: {}",
+                            raw
+                        ));
+                    } else {
+                        self.log(&format!("! Saved reading before HEADER: {}", raw));
+                    }
                 } else if values.len() == self.headers.len()
                     && values.iter().any(|value| !value.is_empty())
                 {
@@ -933,6 +934,24 @@ impl Co2StatsView {
                     self.record_reading(received_at, &values);
                 }
             }
+        }
+    }
+
+    /// Live CSV readings need a verified device (when connecting) and HEADER columns.
+    fn can_accept_live_readings(&self) -> bool {
+        !self.identity_pending
+            && self.serial_schema_ready
+            && !self.headers.is_empty()
+    }
+
+    /// Apply buffered early readings once identity and HEADER are both ready.
+    fn flush_pending_readings(&mut self) {
+        if !self.can_accept_live_readings() || self.pending_readings.is_empty() {
+            return;
+        }
+        let pending = std::mem::take(&mut self.pending_readings);
+        for (ts, line) in pending {
+            self.process_line_at(&line, ts);
         }
     }
 
@@ -1713,10 +1732,10 @@ fn reading_chart(
                 }
             }
             let mut line = PathBuilder::stroke(px(2.));
-            if line_points.len() == 1 {
-                // One sample has no line of its own: draw a flat line across
-                // the chart at its value so the dot sits on a visible line.
-                let y = bottom - (bottom - top) * ((line_points[0].value - min) / span) as f32;
+            if readings.len() == 1 {
+                // A single in-range sample has no segment to neighbors: draw a
+                // flat line across the chart at its value so the dot sits on it.
+                let y = bottom - (bottom - top) * ((readings[0].value - min) / span) as f32;
                 line.move_to(at(left, y));
                 line.line_to(at(right, y));
             } else {
@@ -1933,10 +1952,59 @@ mod tests {
         let mut view = test_view(store.clone());
         view.identity_pending = true;
         view.process_line_at("636,28.7,29.4", 100.0);
+        assert_eq!(view.pending_readings.len(), 1);
         view.process_line("HEADER:");
         view.process_line("CO2,HUMIDITY,TEMPERATURE");
+        // HEADER alone must not flush while identity is still pending.
+        assert!(store.read_points("CO2", 0., 10_000.).is_empty());
+        assert_eq!(view.pending_readings.len(), 1);
         view.process_line_at("CO2 Card Prototype 1.0", 101.0);
-        assert_eq!(store.read_points("CO2", 0., 10_000.).len(), 1);
+        assert!(view.pending_readings.is_empty());
+        let points = store.read_points("CO2", 0., 10_000.);
+        assert_eq!(points.len(), 1);
+        assert_eq!(points[0].timestamp, 100.0);
+        assert_eq!(points[0].value, 636.0);
+        assert_eq!(view.raw_values, ["636", "28.7", "29.4"]);
+    }
+
+    #[test]
+    fn reading_before_header_is_saved_and_applied_after_header() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let mut view = test_view(store.clone());
+        // Device already verified; reading arrives with the ATI reply before `?`.
+        view.process_line_at("636,28.7,29.4", 100.0);
+        assert_eq!(view.pending_readings.len(), 1);
+        assert!(store.read_points("CO2", 0., 10_000.).is_empty());
+
+        view.process_line("HEADER:");
+        view.process_line("CO2,HUMIDITY,TEMPERATURE");
+        assert!(view.pending_readings.is_empty());
+        let points = store.read_points("CO2", 0., 10_000.);
+        assert_eq!(points.len(), 1);
+        assert_eq!(points[0].timestamp, 100.0);
+        assert_eq!(points[0].value, 636.0);
+        assert_eq!(
+            store.read_points("TEMPERATURE", 0., 10_000.)[0].value,
+            29.4
+        );
+        assert_eq!(view.raw_values, ["636", "28.7", "29.4"]);
+    }
+
+    #[test]
+    fn reading_after_identity_before_header_updates_graph_and_top_row() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let mut view = test_view(store.clone());
+        view.identity_pending = true;
+        view.process_line_at("CO2 Card Prototype 1.0", 99.0);
+        assert!(!view.identity_pending);
+        view.process_line_at("700,30.0,22.5", 100.0);
+        assert_eq!(view.pending_readings.len(), 1);
+
+        view.process_line("HEADER:");
+        view.process_line("CO2,HUMIDITY,TEMPERATURE");
+        assert!(view.pending_readings.is_empty());
+        assert_eq!(store.read_points("CO2", 0., 10_000.)[0].value, 700.0);
+        assert_eq!(view.raw_values, ["700", "30.0", "22.5"]);
     }
 
     #[test]
