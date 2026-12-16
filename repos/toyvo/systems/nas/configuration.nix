@@ -475,7 +475,7 @@ in
     settings = {
       model = {
         # see https://models.dev/?search=opencode&sort=output-costper&order=asc if considering different models, same api key, but url is different https://opencode.ai/zen/v1 vs https://opencode.ai/zen/go/v1
-        default = "muse-spark-1.3-contributor";
+        default = "muse-ember-1.1";
         provider = "opencode-go";
         base_url = "https://opencode.ai/zen/go/v1";
         api_mode = "chat_completions";

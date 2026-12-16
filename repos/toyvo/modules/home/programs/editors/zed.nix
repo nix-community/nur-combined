@@ -33,7 +33,7 @@ in
           default_model = {
             effort = "xhigh";
             enable_thinking = true;
-            model = "go/muse-spark-1.3-contributor";
+            model = "go/muse-ember-1.1";
             provider = "opencode";
           };
           default_profile = "write";
@@ -41,7 +41,7 @@ in
         agent_servers = {
           "pi-acp" = {
             default_config_options = {
-              model = "opencode-go/muse-spark-1.3-contributor";
+              model = "opencode-go/muse-ember-1.1";
             };
             type = "registry";
           };
@@ -54,7 +54,7 @@ in
           };
           opencode = {
             default_config_options = {
-              model = "opencode-go/muse-spark-1.3-contributor";
+              model = "opencode-go/muse-ember-1.1";
             };
             type = "registry";
           };
@@ -92,7 +92,7 @@ in
           provider = "zed";
           open_ai_compatible_api = {
             api_url = "https://opencode.ai/zen/v1/completions";
-            model = "muse-spark-1.3-free";
+            model = "muse-ember-1.1";
             prompt_format = "infer";
             max_output_tokens = 512;
           };

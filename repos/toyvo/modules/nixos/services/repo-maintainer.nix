@@ -37,7 +37,7 @@ in
 
     model = lib.mkOption {
       type = lib.types.str;
-      default = "opencode-go/muse-spark-1.3-contributor";
+      default = "opencode-go/muse-ember-1.1";
       description = "Model used when writing fixes";
     };
 

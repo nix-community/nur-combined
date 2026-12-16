@@ -45,7 +45,7 @@ in
       };
 
       settings = {
-        defaultModel = "muse-spark-1.3-contributor";
+        defaultModel = "muse-ember-1.1";
         defaultProvider = "opencode-go";
         packages = [
           "git:github.com/obra/superpowers"

@@ -74,7 +74,7 @@ in
     defaultModel = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      example = "opencode-go/muse-spark-1.3-contributor";
+      example = "opencode-go/muse-ember-1.1";
       description = ''
         Full `<backend>/<model>` id advertised first by
         infinity-provider-models-dev, making it the default model for
