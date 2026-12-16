@@ -1,7 +1,8 @@
 # ardia-cli
 
 [Ardia](https://ardia.dev/cli/) command-line interface (`ardia`) packaged from
-official GitHub release tarballs for `x86_64-linux` and `aarch64-darwin`.
+official GitHub release tarballs for `x86_64-linux`, `aarch64-linux`, and
+`aarch64-darwin`.
 
 On macOS, `dontFixup` preserves upstream Developer ID code signing so Ardia's
 control socket recognizes the binary without falling back to unsigned caller

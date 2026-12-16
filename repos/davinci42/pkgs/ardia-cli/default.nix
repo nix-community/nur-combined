@@ -15,12 +15,16 @@ stdenvNoCC.mkDerivation (
       attrPath = "ardia-cli";
       extraUpdateArgs = [
         "--version-regex"
-        "cli-v(.*)"
+        "cli-v([0-9]+\\.[0-9]+\\.[0-9]+)"
       ];
       assets = {
         x86_64-linux = {
           asset = "ardia-cli-${finalAttrs.version}-linux-x64.tar.gz";
           hash = "sha256-Kx2SgW7i9v5QdlzJjqqXE8J/cJdcoU1ifvw9YpBaVLs=";
+        };
+        aarch64-linux = {
+          asset = "ardia-cli-${finalAttrs.version}-linux-arm64.tar.gz";
+          hash = "sha256-vUHU8/VqIFDj1IQVIS/SaUEEmOkWpEtt+W6XsA2Yw+c=";
         };
         aarch64-darwin = {
           asset = "ardia-cli-${finalAttrs.version}-macos-arm64.tar.gz";
