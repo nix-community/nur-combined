@@ -13,11 +13,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "matrix-rat-web";
-  version = "1.6.2";
+  version = "1.7.0";
 
   src = fetchurl {
     url = "https://git.tergelius.de/tylerstyle/matrix-rat/releases/download/v${finalAttrs.version}/matrix-rat-web-${finalAttrs.version}.tar.gz";
-    hash = "sha256-9cFLKIoAWp8xd1ihFCm7ZqXunu/dQW4GS6zcy6cLgCo=";
+    hash = "sha256-jv2aD6YgkX0Mzp0iP8UVTkk8mHd5yqiJIG+M1nRBAtA=";
   };
 
   dontConfigure = true;

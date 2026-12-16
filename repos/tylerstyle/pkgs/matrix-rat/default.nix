@@ -12,7 +12,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "matrix-rat";
-  version = "1.6.2";
+  version = "1.7.0";
 
   __structuredAttrs = true;
 
@@ -20,10 +20,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "tylerstyle";
     repo = "matrix-rat";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-K45zUvR7Tn7s5UJrHwOqQb5jQ9F2U6Ks2t//exWb8rc=";
+    hash = "sha256-GajiqqyTmD9pzgXSGeBmpQVM2xjjQxJ2SSBpoOIYLuw=";
   };
 
-  cargoHash = "sha256-crOSmpk0d+XhYB7ksv9xtCZtV4Twa9B+chfs4a+AUb0=";
+  cargoHash = "sha256-6k8o74Zvb7j/GYo3Mn89QdEb50RiiOjjK27XMFBdwI4=";
 
   nativeBuildInputs = [
     pkg-config
@@ -41,6 +41,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   # The test suite runs in the project's own CI script; skipping it here halves the build
   doCheck = false;
+
+  # Symbols and debug info out of the binary (86 to 71 MiB at 1.7.0), as matrix-rat's own
+  # default.nix does
+  stripAllList = [ "bin" ];
 
   # A launcher entry (it also offers matrix-rat for `matrix:` links) and the icon: in
   # colour, and as a line drawing for places that want a symbolic one
