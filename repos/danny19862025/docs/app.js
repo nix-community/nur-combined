@@ -1,68 +1,68 @@
-// Spotlight Interactive Showcase & Reveal Engine
+// Spotlight site: launcher preview, screenshot stage, filters, command search
 
 const SIM_DATA = {
   calc: {
     query: '10 km to mi',
     rows: [
-      { icon: '≈', title: '6.21371 mi', desc: '10 km → miles · Press Enter to copy', tag: 'Units' },
-      { icon: 'ƒ', title: 'Calculator & Percentages', desc: 'Try: 25 * 48, sqrt(256), sin(pi/2), 100 USD to EUR', tag: 'Math' },
-      { icon: '💱', title: 'Live Daily Currency (Frankfurter)', desc: 'Only currency codes sent · Amounts stay 100% local', tag: 'Currency' },
+      { icon: 'convert', title: '6.21371 mi', desc: '10 km → miles · Enter copies the result', tag: 'Units' },
+      { icon: 'calc', title: 'Calculator and percentages', desc: 'Try 25 * 48, sqrt(256), sin(pi/2), 100 USD to EUR', tag: 'Math' },
+      { icon: 'globe', title: 'Daily currency rates (Frankfurter)', desc: 'Only currency codes are sent · amounts stay local', tag: 'Currency' },
     ],
   },
   vault: {
     query: 'clip vault',
     rows: [
-      { icon: '🔒', title: 'PROD_STRIPE_KEY=sk_live_••••••••8a9f', desc: 'Argon2id + XChaCha20-Poly1305 · Expires in 54m', tag: 'Encrypted' },
-      { icon: '🖼', title: 'architecture-diagram-v2.png (412 KiB)', desc: 'Encrypted image pin · In-memory Paste Queue ready', tag: '41m left' },
-      { icon: '📋', title: 'Start Paste Queue (3 pins)', desc: 'Press Ctrl+V repeatedly · Zero plaintext temp files', tag: 'Queue' },
+      { icon: 'lock', title: 'PROD_STRIPE_KEY=sk_live_••••••••8a9f', desc: 'Argon2id + XChaCha20-Poly1305 · expires in 54m', tag: 'Encrypted' },
+      { icon: 'image', title: 'architecture-diagram-v2.png (412 KiB)', desc: 'Encrypted image pin · ready in the Paste Queue', tag: '41m left' },
+      { icon: 'clipboard', title: 'Start Paste Queue (3 pins)', desc: 'Press Ctrl+V repeatedly · no plaintext temp files', tag: 'Queue' },
     ],
   },
   workflow: {
     query: 'workflow run snap-translate',
     rows: [
-      { icon: '⚡', title: '1. Screenshot → 2. OCR → 3. Translate → 4. Save Note', desc: 'Compiled binary .wasm · 0 host imports · 10k fuel budget', tag: 'WASM' },
-      { icon: '🧩', title: 'Workflow Builder (No-Code Editor)', desc: 'Chain 1–12 typed actions visually · Save & Run', tag: 'Builder' },
-      { icon: '📦', title: 'Extension Store (store)', desc: 'Install SHA-256 verified community WASM plugins', tag: 'Store' },
+      { icon: 'workflow', title: 'Screenshot → OCR → Translate → Save Note', desc: 'Compiled .wasm · 0 host imports · 10k fuel budget', tag: 'WASM' },
+      { icon: 'blocks', title: 'Workflow builder', desc: 'Chain 1–12 typed actions visually, then save and run', tag: 'Builder' },
+      { icon: 'box', title: 'Extension store', desc: 'Install SHA-256 verified community WASM plugins', tag: 'Store' },
     ],
   },
   ai: {
     query: 'ai ask what should I work on next?',
     rows: [
-      { icon: '🧠', title: 'Context-Aware Local AI (127.0.0.1 · NO_CLOUD=1)', desc: 'Includes Project: spotlight, 4 open windows, 3 todos', tag: 'Local Only' },
-      { icon: '📝', title: 'ai summarize clipboard', desc: 'Summarizes clipboard text locally via verified Ollama', tag: 'Summary' },
-      { icon: '👁', title: 'Review Exact Context Snapshot', desc: 'Nothing sent until you click Send locally', tag: 'Privacy' },
+      { icon: 'chip', title: 'Ask local Ollama (127.0.0.1 · NO_CLOUD=1)', desc: 'Context: project spotlight, 4 open windows, 3 todos', tag: 'Local only' },
+      { icon: 'note', title: 'ai summarize clipboard', desc: 'Summarizes clipboard text through local Ollama', tag: 'Summary' },
+      { icon: 'eye', title: 'Review the exact context snapshot', desc: 'Nothing is sent until you press Send locally', tag: 'Privacy' },
     ],
   },
   git: {
     query: 'git status',
     rows: [
-      { icon: '🌿', title: 'spotlight (main) — 4 changes', desc: '~/Projects/spotlight · 2 modified, 1 staged, 1 untracked', tag: 'Dirty Repo' },
-      { icon: '🐳', title: 'docker logs nginx-proxy', desc: 'Live-tail 200 lines + stream inside Spotlight', tag: 'Container' },
-      { icon: '🌐', title: 'get https://api.github.com/user', desc: 'HTTP Scratch REST client · Pretty JSON · In-memory', tag: 'HTTP' },
+      { icon: 'git', title: 'spotlight (main) — 4 changes', desc: '~/Projects/spotlight · 2 modified, 1 staged, 1 untracked', tag: 'Dirty repo' },
+      { icon: 'box', title: 'docker logs nginx-proxy', desc: 'Tail the last 200 lines and keep streaming', tag: 'Container' },
+      { icon: 'globe', title: 'get https://api.github.com/user', desc: 'HTTP Scratch REST client · formatted JSON', tag: 'HTTP' },
     ],
   },
   pomodoro: {
     query: 'pomodoro 25m',
     rows: [
-      { icon: '🍅', title: 'Start 25m Pomodoro Focus Session', desc: 'Auto-enables Caffeinate (Awake) · Survives restarts', tag: 'Focus' },
-      { icon: '⏰', title: 'timer 5m  ·  alarm 7:30 am', desc: 'Persistent local timers and alarms with test sound', tag: 'Reminder' },
-      { icon: '🪟', title: 'layout restore work', desc: 'Restores saved KDE KWin window positions across monitors', tag: 'KDE Layout' },
+      { icon: 'clock', title: 'Start a 25 minute Pomodoro', desc: 'Keeps the screen awake · survives restarts', tag: 'Focus' },
+      { icon: 'clock', title: 'timer 5m  ·  alarm 7:30 am', desc: 'Persistent local timers and alarms', tag: 'Reminder' },
+      { icon: 'layout', title: 'layout restore work', desc: 'Restores saved KWin window positions across monitors', tag: 'KDE layout' },
     ],
   },
   palette: {
     query: 'palette ~/Pictures/aurora-wallpaper.png',
     rows: [
-      { icon: '🎨', title: '#62A0EA · #1E2436 · #38BDF8 · #A78BFA · #34D399', desc: '5 dominant colors extracted locally · Click to copy', tag: 'Palette' },
-      { icon: '🗜', title: 'compress image 50%  ·  resize 1080p', desc: 'Saves quality-50 WebP while keeping original intact', tag: 'Image' },
-      { icon: '🎵', title: 'music · pause · next track · play lofi', desc: 'Direct MPRIS player control over session D-Bus', tag: 'Music' },
+      { icon: 'palette', title: '#62A0EA · #1E2436 · #38BDF8 · #A78BFA · #34D399', desc: '5 dominant colors, extracted locally · click to copy', tag: 'Palette' },
+      { icon: 'image', title: 'compress image 50%  ·  resize 1080p', desc: 'Writes a quality-50 WebP and keeps the original', tag: 'Image' },
+      { icon: 'music', title: 'music · pause · next track · play lofi', desc: 'MPRIS player control over the session D-Bus', tag: 'Music' },
     ],
   },
   event: {
     query: 'add event Dinner on July 13 2027 at 6pm',
     rows: [
-      { icon: '📅', title: 'Dinner — Jul 13, 2027 at 18:00 (60m)', desc: 'Review form · Save to GNOME/Evolution or local iCal', tag: 'Calendar' },
-      { icon: '🕒', title: 'meet in 2h  ·  meet in 30m for 45m', desc: 'Finds free slots from cached Akonadi calendars', tag: 'Free/Busy' },
-      { icon: '📖', title: 'Built-in 103-Topic Guide (Press F1)', desc: 'Searchable walkthroughs, shortcuts, and live examples', tag: 'Guide' },
+      { icon: 'calendar', title: 'Dinner — Jul 13, 2027 at 18:00 (60m)', desc: 'Review, then save to GNOME/Evolution or local iCal', tag: 'Calendar' },
+      { icon: 'clock', title: 'meet in 2h  ·  meet in 30m for 45m', desc: 'Finds free slots from cached Akonadi calendars', tag: 'Free/busy' },
+      { icon: 'book', title: 'Built-in guide, 103 topics (F1)', desc: 'Searchable walkthroughs, shortcuts and examples', tag: 'Guide' },
     ],
   },
 };
@@ -71,21 +71,21 @@ const SCREENSHOTS = [
   {
     id: 'launcher',
     tab: 'Main Launcher',
-    badge: 'Real GTK 4 Capture',
+    badge: 'Real GTK 4 capture',
     img: 'images/spotlight.png',
-    title: 'Instant, Clutter-Free Main Launcher',
-    desc: 'Apps and commands stay front and center, while Search File and Recent stay pinned neatly below the search box. Hover or arrow-select with smooth accent-colored button glow.',
+    title: 'Main launcher',
+    desc: 'Apps and commands stay front and center, while Search File and Recent stay pinned neatly below the search box. Arrow keys move the selection; the accent marks the active row.',
     bullets: [
       'Fuzzy app ranking with favorites (Ctrl+F) and usage memory',
       'Persistent Tab / Ctrl+K actions hint in the footer',
-      'Zero Electron or GPU context overhead — native Rust + GTK 4 Cairo',
+      'Native Rust + GTK 4 drawing, no Electron runtime',
     ],
     cmds: ['Meta+Space', 'Tab / Ctrl+K', 'F1 Guide', 'Ctrl+, Settings'],
   },
   {
     id: 'files',
     tab: 'File Search',
-    badge: 'Real GTK 4 Capture',
+    badge: 'Real GTK 4 capture',
     img: 'images/spotlight-files.png',
     title: 'Dedicated File Search & Quick Actions',
     desc: 'Search File carries over text already typed in main search and indexes up to 25,000 home files lazily in a background thread with image thumbnails and ~/.spotlightignore support.',
@@ -129,7 +129,7 @@ const SCREENSHOTS = [
     tab: 'Local AI',
     badge: '100% Loopback Ollama',
     img: 'images/spotlight-ai.png',
-    title: 'Context-Aware Local AI (Zero Cloud)',
+    title: 'Context-aware local AI',
     desc: 'Ask questions about your active project, open KDE windows, and todos.md using verified local-only Ollama — with an exact context preview before anything is sent.',
     bullets: [
       'Requires OLLAMA_NO_CLOUD=1 on 127.0.0.1 and refuses redirects or cloud endpoints',
@@ -141,7 +141,7 @@ const SCREENSHOTS = [
   {
     id: 'dev',
     tab: 'Dev & Git/Docker',
-    badge: 'Developer Power Suite',
+    badge: 'Developer tools',
     img: 'images/spotlight-dev.png',
     title: 'Git Dashboard, Docker Logs & HTTP Scratch',
     desc: 'Jump into VS Code/JetBrains projects, inspect all dirty Git repos under ~/Projects, tail live Docker/Podman logs, test REST APIs, and diff .env files without leaving the keyboard.',
@@ -239,150 +239,94 @@ const DISTROS = {
     deps: `sudo zypper refresh\nsudo zypper install gcc git curl ca-certificates pkgconf-pkg-config gtk4-devel sqlite3-devel`,
   },
   nix: {
-    label: 'Nix / NixOS (1-Command)',
+    label: 'Nix / NixOS',
     deps: `nix profile install github:danny19862025/spotlight`,
   },
 };
 
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+document.documentElement.classList.add('js');
+
 document.addEventListener('DOMContentLoaded', () => {
-  // 1. Cursor-tracking Spotlight Beam
-  const root = document.documentElement;
-  window.addEventListener('pointermove', (e) => {
-    root.style.setProperty('--mx', `${e.clientX}px`);
-    root.style.setProperty('--my', `${e.clientY}px`);
-  }, { passive: true });
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Card hover glow coordinates
-  document.querySelectorAll('.feature-card').forEach((card) => {
-    card.addEventListener('pointermove', (e) => {
-      const r = card.getBoundingClientRect();
-      card.style.setProperty('--cx', `${e.clientX - r.left}px`);
-      card.style.setProperty('--cy', `${e.clientY - r.top}px`);
-    });
-  });
+  // Reveal on scroll (opacity + short rise). Everything shows immediately if IO is missing or motion is reduced.
+  const reveal = (el) => el.classList.add('is-visible');
+  const revealObserver = 'IntersectionObserver' in window && !reduceMotion
+    ? new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            reveal(entry.target);
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      }, { rootMargin: '0px 0px -6% 0px' })
+    : null;
+  const watch = (el) => (revealObserver ? revealObserver.observe(el) : reveal(el));
+  document.querySelectorAll('.reveal').forEach(watch);
 
-  // 2. Scroll Progress Beam
-  const scrollBeam = document.getElementById('scrollBeam');
-  window.addEventListener('scroll', () => {
-    const h = document.documentElement;
-    const pct = (h.scrollTop / (h.scrollHeight - h.clientHeight || 1)) * 100;
-    scrollBeam.style.width = `${Math.min(100, Math.max(0, pct))}%`;
-  }, { passive: true });
-
-  // 3. IntersectionObserver Reveal Animations
-  const revealObserver = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          const delay = entry.target.dataset.delay || '0';
-          entry.target.style.transitionDelay = `${delay}ms`;
-          entry.target.classList.add('is-visible');
-          revealObserver.unobserve(entry.target);
-        }
-      });
-    },
-    { threshold: 0.02, rootMargin: '0px 0px -10px 0px' }
-  );
-  document.querySelectorAll('.reveal').forEach((el) => revealObserver.observe(el));
-
-  // Safety check on scroll so no revealed section ever stays hidden
-  function checkVisibleReveals() {
-    const vh = window.innerHeight || 900;
+  // Fallback: anything at or above the viewport bottom is shown, even if the observer skipped it (fast scroll, anchor jumps).
+  let revealQueued = false;
+  const revealPassed = () => {
+    revealQueued = false;
+    const limit = window.innerHeight;
     document.querySelectorAll('.reveal:not(.is-visible)').forEach((el) => {
-      const rect = el.getBoundingClientRect();
-      if (rect.top < vh * 0.98 && rect.bottom > 0) {
-        el.classList.add('is-visible');
-        revealObserver.unobserve(el);
+      if (el.getBoundingClientRect().top < limit) {
+        reveal(el);
+        revealObserver?.unobserve(el);
       }
     });
-  }
-  window.addEventListener('scroll', checkVisibleReveals, { passive: true });
-  setTimeout(checkVisibleReveals, 350);
+  };
+  window.addEventListener('scroll', () => {
+    if (!revealQueued) { revealQueued = true; requestAnimationFrame(revealPassed); }
+  }, { passive: true });
+  window.addEventListener('load', revealPassed);
 
-  // 4. Interactive Hero Launcher Simulator
+  // Launcher preview
   const simInput = document.getElementById('simInput');
   const simResults = document.getElementById('simResults');
   const simChips = document.querySelectorAll('.sim-chip');
 
-  function renderSim(key) {
-    const data = SIM_DATA[key] || SIM_DATA.calc;
-    simInput.value = data.query;
-    simChips.forEach((c) => c.classList.toggle('active', c.dataset.sim === key));
-    simResults.innerHTML = data.rows
-      .map(
-        (r) => `
-      <div class="sim-row">
-        <div class="sim-row-left">
-          <div class="sim-icon">${r.icon}</div>
-          <div>
-            <div class="sim-title">${r.title}</div>
-            <div class="sim-desc">${r.desc}</div>
-          </div>
+  const rowHTML = (r) => `
+    <div class="sim-row">
+      <div class="sim-row-left">
+        <span class="sim-icon">${icon(r.icon)}</span>
+        <div>
+          <div class="sim-title">${esc(r.title)}</div>
+          <div class="sim-desc">${esc(r.desc)}</div>
         </div>
-        <span class="sim-tag">${r.tag}</span>
-      </div>`
-      )
-      .join('');
+      </div>
+      <span class="sim-tag">${esc(r.tag)}</span>
+    </div>`;
+
+  const setActiveChip = (key) => simChips.forEach((c) => c.classList.toggle('active', c.dataset.sim === key));
+
+  function renderSim(key, setQuery = true) {
+    const data = SIM_DATA[key] || SIM_DATA.calc;
+    if (setQuery) simInput.value = data.query;
+    setActiveChip(key);
+    simResults.innerHTML = data.rows.map(rowHTML).join('');
   }
 
-  simChips.forEach((chip) => {
-    chip.addEventListener('click', () => renderSim(chip.dataset.sim));
-  });
+  simChips.forEach((chip) => chip.addEventListener('click', () => renderSim(chip.dataset.sim)));
 
   simInput.addEventListener('input', () => {
     const q = simInput.value.trim().toLowerCase();
-    if (!q) return renderSim('calc');
-    const matchedKey =
-      Object.keys(SIM_DATA).find(
-        (k) =>
-          q.includes(k) ||
-          SIM_DATA[k].query.toLowerCase().includes(q)
-      ) || null;
-    if (matchedKey) {
-      const data = SIM_DATA[matchedKey];
-      simChips.forEach((c) => c.classList.toggle('active', c.dataset.sim === matchedKey));
-      simResults.innerHTML = data.rows
-        .map(
-          (r) => `
-        <div class="sim-row">
-          <div class="sim-row-left">
-            <div class="sim-icon">${r.icon}</div>
-            <div>
-              <div class="sim-title">${r.title}</div>
-              <div class="sim-desc">${r.desc}</div>
-            </div>
-          </div>
-          <span class="sim-tag">${r.tag}</span>
-        </div>`
-        )
-        .join('');
-    } else {
-      const filtered = COMMANDS.filter(
-        (c) => c.cmd.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q)
-      ).slice(0, 3);
-      simResults.innerHTML = filtered.length
-        ? filtered
-            .map(
-              (c) => `
-          <div class="sim-row">
-            <div class="sim-row-left">
-              <div class="sim-icon">⌘</div>
-              <div>
-                <div class="sim-title">${c.cmd}</div>
-                <div class="sim-desc">${c.desc}</div>
-              </div>
-            </div>
-            <span class="sim-tag">${c.cat}</span>
-          </div>`
-            )
-            .join('')
-        : `<div class="sim-row"><div class="sim-row-left"><div class="sim-icon">🔎</div><div><div class="sim-title">Search Web for "${simInput.value}"</div><div class="sim-desc">Press Ctrl+Enter to open in your default browser</div></div></div><span class="sim-tag">Web</span></div>`;
-    }
+    if (!q) return renderSim('vault', false);
+    const key = Object.keys(SIM_DATA).find((k) => q.includes(k) || SIM_DATA[k].query.toLowerCase().includes(q));
+    if (key) return renderSim(key, false);
+    setActiveChip(null);
+    const matches = COMMANDS.filter((c) => c.cmd.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q)).slice(0, 3);
+    simResults.innerHTML = matches.length
+      ? matches.map((c) => rowHTML({ icon: 'terminal', title: c.cmd, desc: c.desc, tag: c.cat })).join('')
+      : rowHTML({ icon: 'search', title: `Search the web for “${simInput.value.trim()}”`, desc: 'Ctrl+Enter opens it in your default browser', tag: 'Web' });
   });
   renderSim('vault');
 
-  // 5. 8-Screenshot Interactive Stage + Bento Gallery + Lightbox
-  let activeShotIndex = 0;
+  // Screenshot stage, gallery and lightbox
+  let activeShot = 0;
   const stageTabs = document.getElementById('stageTabs');
   const stageFrame = document.getElementById('stageFrame');
   const stageImg = document.getElementById('stageImg');
@@ -394,34 +338,33 @@ document.addEventListener('DOMContentLoaded', () => {
   const galleryGrid = document.getElementById('galleryGrid');
 
   SCREENSHOTS.forEach((shot, idx) => {
-    const btn = document.createElement('button');
-    btn.className = `stage-tab${idx === 0 ? ' active' : ''}`;
-    btn.textContent = shot.tab;
-    btn.addEventListener('click', () => selectShot(idx));
-    stageTabs.appendChild(btn);
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = `tab${idx === 0 ? ' active' : ''}`;
+    tab.setAttribute('role', 'tab');
+    tab.textContent = shot.tab;
+    tab.addEventListener('click', () => selectShot(idx));
+    stageTabs.appendChild(tab);
 
-    const card = document.createElement('div');
-    card.className = 'gallery-card reveal reveal-tilt';
-    card.dataset.delay = String((idx % 4) * 70);
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'gallery-card reveal';
     card.innerHTML = `
-      <img src="${shot.img}" alt="${shot.title}" loading="lazy" />
-      <div class="gallery-card-body">
-        <div class="gallery-card-title">${shot.tab}</div>
-        <div class="gallery-card-sub">${shot.badge}</div>
-      </div>
-    `;
-    card.addEventListener('click', () => {
-      selectShot(idx);
-      openLightbox(idx);
-    });
+      <img src="${shot.img}" alt="${esc(shot.title)}" loading="lazy" width="760" height="530" />
+      <div class="gallery-card-title">${esc(shot.tab)}</div>
+      <div class="gallery-card-sub">${esc(shot.badge)}</div>`;
+    card.addEventListener('click', () => { selectShot(idx); openLightbox(idx); });
     galleryGrid.appendChild(card);
-    revealObserver.observe(card);
+    watch(card);
   });
 
   function selectShot(idx) {
-    activeShotIndex = idx;
+    activeShot = idx;
     const shot = SCREENSHOTS[idx];
-    stageTabs.querySelectorAll('.stage-tab').forEach((b, i) => b.classList.toggle('active', i === idx));
+    stageTabs.querySelectorAll('.tab').forEach((b, i) => {
+      b.classList.toggle('active', i === idx);
+      b.setAttribute('aria-selected', String(i === idx));
+    });
     stageFrame.classList.remove('switching');
     void stageFrame.offsetWidth;
     stageImg.src = shot.img;
@@ -430,54 +373,62 @@ document.addEventListener('DOMContentLoaded', () => {
     stageBadge.textContent = shot.badge;
     stageTitle.textContent = shot.title;
     stageDesc.textContent = shot.desc;
-    stageBullets.innerHTML = shot.bullets.map((b) => `<li>${b}</li>`).join('');
-    stageCmds.innerHTML = shot.cmds.map((c) => `<span class="cmd-pill">${c}</span>`).join('');
+    stageBullets.innerHTML = shot.bullets.map((b) => `<li>${esc(b)}</li>`).join('');
+    stageCmds.innerHTML = shot.cmds.map((c) => `<span class="cmd-pill">${esc(c)}</span>`).join('');
   }
   selectShot(0);
 
-  // Lightbox
   const lightbox = document.getElementById('lightbox');
   const lightboxImg = document.getElementById('lightboxImg');
   const lightboxCaption = document.getElementById('lightboxCaption');
+  const closeBtn = document.getElementById('lbClose');
+  let lastFocus = null;
 
   function openLightbox(idx) {
-    activeShotIndex = (idx + SCREENSHOTS.length) % SCREENSHOTS.length;
-    const shot = SCREENSHOTS[activeShotIndex];
+    activeShot = (idx + SCREENSHOTS.length) % SCREENSHOTS.length;
+    const shot = SCREENSHOTS[activeShot];
     lightboxImg.src = shot.img;
     lightboxImg.alt = shot.title;
     lightboxCaption.textContent = `${shot.title} — ${shot.badge}`;
-    lightbox.classList.add('open');
+    if (!lightbox.classList.contains('open')) {
+      lastFocus = document.activeElement;
+      lightbox.classList.add('open');
+      closeBtn.focus();
+    }
+  }
+  function closeLightbox() {
+    lightbox.classList.remove('open');
+    lastFocus?.focus?.();
   }
 
-  stageFrame.addEventListener('click', () => openLightbox(activeShotIndex));
-  document.getElementById('lbClose').addEventListener('click', () => lightbox.classList.remove('open'));
-  document.getElementById('lbPrev').addEventListener('click', () => openLightbox(activeShotIndex - 1));
-  document.getElementById('lbNext').addEventListener('click', () => openLightbox(activeShotIndex + 1));
-  lightbox.addEventListener('click', (e) => {
-    if (e.target === lightbox) lightbox.classList.remove('open');
-  });
+  stageFrame.addEventListener('click', () => openLightbox(activeShot));
+  closeBtn.addEventListener('click', closeLightbox);
+  document.getElementById('lbPrev').addEventListener('click', () => openLightbox(activeShot - 1));
+  document.getElementById('lbNext').addEventListener('click', () => openLightbox(activeShot + 1));
+  lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
   window.addEventListener('keydown', (e) => {
     if (!lightbox.classList.contains('open')) return;
-    if (e.key === 'Escape') lightbox.classList.remove('open');
-    if (e.key === 'ArrowLeft') openLightbox(activeShotIndex - 1);
-    if (e.key === 'ArrowRight') openLightbox(activeShotIndex + 1);
+    if (e.key === 'Escape') closeLightbox();
+    if (e.key === 'ArrowLeft') openLightbox(activeShot - 1);
+    if (e.key === 'ArrowRight') openLightbox(activeShot + 1);
   });
 
-  // 6. Feature Category Filters
-  const featureFilters = document.querySelectorAll('#featureFilters .stage-tab');
-  const featureCards = document.querySelectorAll('.feature-card');
+  // Feature filters
+  const featureFilters = document.querySelectorAll('#featureFilters .tab');
+  const features = document.querySelectorAll('.feature');
   featureFilters.forEach((btn) => {
     btn.addEventListener('click', () => {
       const cat = btn.dataset.cat;
       featureFilters.forEach((b) => b.classList.toggle('active', b === btn));
-      featureCards.forEach((card) => {
-        const show = cat === 'all' || card.dataset.cat === cat;
-        card.classList.toggle('hidden', !show);
+      features.forEach((f) => {
+        const show = cat === 'all' || f.dataset.cat === cat;
+        f.classList.toggle('hidden', !show);
+        if (show) reveal(f);
       });
     });
   });
 
-  // 7. Interactive Command Cheat Sheet
+  // Command search
   const cheatGrid = document.getElementById('cheatGrid');
   const cheatSearch = document.getElementById('cheatSearch');
   const toast = document.getElementById('toast');
@@ -487,7 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
     toast.textContent = msg;
     toast.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('show'), 2100);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
   }
 
   function renderCommands(filter = '') {
@@ -495,39 +446,37 @@ document.addEventListener('DOMContentLoaded', () => {
     const list = COMMANDS.filter(
       (c) => !q || c.cmd.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q) || c.cat.toLowerCase().includes(q)
     );
-    cheatGrid.innerHTML = list
-      .map(
-        (c) => `
-      <div class="cheat-item" data-copy="${c.cmd.split('/')[0].trim()}">
-        <span class="cheat-cmd">${c.cmd}</span>
-        <span class="cheat-desc">${c.desc}</span>
-      </div>`
-      )
-      .join('');
-    cheatGrid.querySelectorAll('.cheat-item').forEach((item) => {
-      item.addEventListener('click', () => {
-        navigator.clipboard?.writeText(item.dataset.copy).catch(() => {});
-        showToast(`Copied: ${item.dataset.copy}`);
-      });
-    });
+    cheatGrid.innerHTML = list.length
+      ? list.map((c) => `
+        <button type="button" class="cheat-item" data-copy="${esc(c.cmd.split('/')[0].trim())}">
+          <span class="cheat-cmd">${esc(c.cmd)}</span>
+          <span class="cheat-desc">${esc(c.desc)}</span>
+        </button>`).join('')
+      : `<div class="cheat-empty">No command matches “${esc(filter.trim())}”.</div>`;
   }
+  cheatGrid.addEventListener('click', (e) => {
+    const item = e.target.closest('.cheat-item');
+    if (!item) return;
+    navigator.clipboard?.writeText(item.dataset.copy).catch(() => {});
+    showToast(`Copied ${item.dataset.copy}`);
+  });
   renderCommands();
   cheatSearch.addEventListener('input', () => renderCommands(cheatSearch.value));
 
-  // 8. Distro Quick Start Tabs & Copy Buttons
+  // Distro tabs and copy buttons
   const distroTabs = document.getElementById('distroTabs');
   const depsCode = document.getElementById('depsCode');
   const buildStep = document.getElementById('buildStep');
 
   Object.entries(DISTROS).forEach(([key, info], idx) => {
     const btn = document.createElement('button');
-    btn.className = `stage-tab${idx === 0 ? ' active' : ''}`;
+    btn.type = 'button';
+    btn.className = `tab${idx === 0 ? ' active' : ''}`;
     btn.textContent = info.label;
     btn.addEventListener('click', () => {
-      distroTabs.querySelectorAll('.stage-tab').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
+      distroTabs.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b === btn));
       depsCode.textContent = info.deps;
-      buildStep.style.display = key === 'nix' ? 'none' : 'block';
+      buildStep.hidden = key === 'nix';
     });
     distroTabs.appendChild(btn);
   });
@@ -538,8 +487,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const target = document.getElementById(btn.dataset.target);
       if (!target) return;
       navigator.clipboard?.writeText(target.textContent.trim()).catch(() => {});
-      btn.textContent = 'Copied!';
-      showToast('Command copied to clipboard');
+      btn.textContent = 'Copied';
+      showToast('Command copied');
       setTimeout(() => (btn.textContent = 'Copy'), 1600);
     });
   });
