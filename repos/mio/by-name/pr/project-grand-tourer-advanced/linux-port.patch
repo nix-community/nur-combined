@@ -158,16 +158,16 @@ diff -ruN a/gt6_linux_menu_stubs.cpp b/gt6_linux_menu_stubs.cpp
 + * The F2 menu (gt6_menu_engine.cpp / gt6_menu_ui.cpp) is Dear ImGui on the
 + * Direct3D 12 renderer and a Win32 window; neither exists on the Linux port
 + * yet, so CMakeLists.txt leaves both sources out and this file answers the
-+ * settings every other part of the port asks the menu for. The defaults are
-+ * the ones the menu's settings start with ("off"), so the port behaves like a
-+ * fresh Windows install with the menu untouched. The in-game menu itself
-+ * (credit lock, career unlock, PP lock) does not exist here yet.
++ * settings every other part of the port asks the menu for. Defaults match a
++ * fresh Windows install (off, except SmoothMesh LOD = showroom). The in-game
++ * menu itself (credit lock, career unlock, PP lock) does not exist here yet.
 + */
 +#include <cstdint>
 +
 +extern "C" int  gt6_menu_setting_full_hd(void) { return 0; }
 +extern "C" int  gt6_menu_setting_real_res(void) { return 0; }
 +extern "C" int  gt6_menu_setting_mirror_half(void) { return 0; }
++extern "C" int  gt6_menu_setting_smooth_lod(void) { return 1; } /* showroom [GT6 0277] */
 +extern "C" int  gt6_menu_setting_lan_mode(void) { return 0; }
 +extern "C" int  gt6_menu_setting_game_language(char* out, int n)
 +{

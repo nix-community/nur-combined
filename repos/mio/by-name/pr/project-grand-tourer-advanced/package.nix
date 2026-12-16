@@ -32,12 +32,12 @@ let
   isDarwin = stdenvNoCC.hostPlatform.isDarwin;
   isx86_64 = stdenvNoCC.hostPlatform.isx86_64;
 
-  version = "0.1.0-unstable-2026-12-14";
+  version = "0.1.0-unstable-2026-12-15";
   src = fetchgit {
     url = "https://github.com/PrimeTimerer/Project-Grand-Tourer-Advanced.git";
-    tag = "v20261215-0146";
+    tag = "v20261216-0126";
     fetchSubmodules = true;
-    hash = "sha256-rSB/RRHpYjIpZtx7Bi2efKwlH3VEGuewtRleAV2PqHw=";
+    hash = "sha256-qEB6KkaGFF+crlpcWrP0wqAA20+upGJD/UHwhnYqlDU=";
   };
 
   # Python with ps3recomp tool dependencies for the lift pipeline.
@@ -280,10 +280,10 @@ let
         }
 
         # Turn RPCS3's GT6 1.22 patches into the port's run-time switches and
-        # insn-patches (tools/rpcs3_patches.py). The scene-interval entries are
-        # port-specific and not part of the RPCS3 patch file, so append them by
-        # hand: they only need the lifter to emit the /* insn patch 0x... */
-        # marker that post_lift.py keys on.
+        # insn-patches (tools/rpcs3_patches.py). Unlock FPS is not in the
+        # BCES01893 01.22 patch.yml, but post_lift.py still keys on the lifter's
+        # g_gt6p_unlock_fps form of the two scene-interval immediates
+        # (li r0,1 / li r0,2 -> li r0,0), so append those entries by hand.
         ${python}/bin/python3 tools/rpcs3_patches.py ${lib.escapeShellArg (toString rpcs3PatchYml)} --emit || {
           echo "rpcs3_patches failed" >&2
           exit 1
@@ -294,17 +294,17 @@ let
         d = json.load(open(p))
         entries = d.setdefault('patches', [])
         for addr, orig in (('0x001F9468', '0x38000001'), ('0x001F9470', '0x38000002')):
-            entries.append({'addr': addr, 'orig': orig, 'new': orig,
-                            'guard': 'g_gt6p_scene_interval',
+            entries.append({'addr': addr, 'orig': orig, 'new': '0x38000000',
+                            'guard': 'g_gt6p_unlock_fps',
                             'note': 'GT6 scene interval routing (post_lift)'});
         json.dump(d, open(p, 'w'), indent=1)
         PY
-        # Declare the guard used by the appended scene-interval entries.
+        # Declare WANT guards that the current patch.yml may not emit yet.
         ${python}/bin/python3 - <<'PY'
         import re
         p = 'gt6_patches.inc'
         s = open(p).read()
-        for _g in ('g_gt6p_scene_interval', 'g_gt6p_exposure_scale_fix', 'g_gt6p_no_dof',
+        for _g in ('g_gt6p_exposure_scale_fix', 'g_gt6p_no_dof',
                    'g_gt6p_bloom_all_cameras', 'g_gt6p_no_motion_blur', 'g_gt6p_unlock_fps',
                    'g_gt6p_no_driver', 'g_gt6p_sharper_mlaa', 'g_gt6p_sharper_mlaa_strong'):
             if _g not in s:
