@@ -44,6 +44,7 @@ in
     ];
 
     buildInputs = [
+      kdePackages.kwindowsystem
       llvmPackages_22.libllvm
       kdePackages.kirigami
       qt6.qtdeclarative
