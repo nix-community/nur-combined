@@ -21,6 +21,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-jnosZEMHUl+YqWQCc1wJVUXmxpqWKvG4dtrkvkkSqT4=";
 
+  # This test adds the wall-clock time of two 60 ms fake writes to its fake
+  # clock and expects the next poll within 300 ms, so it fails on loaded builders.
+  checkFlags = [ "--skip=tests::a_write_pushes_the_next_live_poll_back" ];
+
   nativeBuildInputs = [ pkg-config ];
 
   buildInputs = lib.optionals stdenv.hostPlatform.isLinux [

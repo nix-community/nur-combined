@@ -117,6 +117,12 @@ stdenvNoCC.mkDerivation {
   # attributes, but monkeypatch.setattr(..., raising=False) in other tests
   # leaves ENABLE_INTERNAL_SHARING behind as one; it fails whenever xdist puts
   # those in the same worker first, so it runs in its own process.
+  # Two tests race the clock and fail on a loaded builder:
+  # test_three_concurrent_boots_clear_the_text_once gives app-importing
+  # subprocesses 100 s, which take ~7 s idle but ~98 s with the CPU 8x
+  # oversubscribed; test_a_long_computation_answers_202_and_runs_once checks
+  # for the .lock file as soon as the peaks file appears, but the worker
+  # thread removes the lock after writing the peaks file.
   checkPhase = ''
     runHook preCheck
     unset SSL_CERT_FILE
@@ -127,7 +133,9 @@ stdenvNoCC.mkDerivation {
       --ignore=tests/test_hot_settings_registration.py \
       --deselect tests/test_webhooks.py::test_is_url_safe_accepts_https_public \
       --deselect tests/test_webhooks.py::test_create_webhook_returns_secret_once_and_omits_thereafter \
-      --deselect tests/test_webhooks.py::test_per_user_cap_enforced
+      --deselect tests/test_webhooks.py::test_per_user_cap_enforced \
+      --deselect tests/test_session_text_cleanup.py::test_three_concurrent_boots_clear_the_text_once \
+      --deselect tests/test_waveform_peaks.py::test_a_long_computation_answers_202_and_runs_once
     runHook postCheck
   '';
 
