@@ -15,6 +15,9 @@
   makeWrapper,
   copyDesktopItems,
   makeDesktopItem,
+  desktopToDarwinBundle,
+  apple-sdk_14,
+  libiconv,
   fetchzip,
   applyPatches,
 }:
@@ -61,16 +64,27 @@ rustPlatform.buildRustPackage {
 
   nativeBuildInputs = [
     pkg-config
+    copyDesktopItems
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux [
-    copyDesktopItems
     makeWrapper
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    desktopToDarwinBundle
   ];
 
   buildInputs = [
     sqlite
   ]
-  ++ lib.optionals stdenv.hostPlatform.isLinux ([ systemd ] ++ linuxRuntimeLibs);
+  ++ lib.optionals stdenv.hostPlatform.isLinux ([ systemd ] ++ linuxRuntimeLibs)
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    apple-sdk_14
+    libiconv
+  ];
+
+  buildFeatures = lib.optionals stdenv.hostPlatform.isDarwin [
+    "gpui-platform/runtime_shaders"
+  ];
 
   env = lib.optionalAttrs stdenv.hostPlatform.isLinux {
     LD_LIBRARY_PATH = lib.makeLibraryPath linuxRuntimeLibs;
@@ -83,11 +97,11 @@ rustPlatform.buildRustPackage {
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath linuxRuntimeLibs}
   '';
 
-  postInstall = lib.optionalString stdenv.hostPlatform.isLinux ''
+  postInstall = ''
     install -Dm644 icon.svg "$out/share/icons/hicolor/scalable/apps/co2stats.svg"
   '';
 
-  desktopItems = lib.optionals stdenv.hostPlatform.isLinux [
+  desktopItems = [
     (makeDesktopItem {
       name = "co2stats";
       exec = "co2stats";
@@ -103,8 +117,7 @@ rustPlatform.buildRustPackage {
     description = "Desktop serial and keyboard reader for the CO2Card prototype (gpui/Rust)";
     homepage = "https://pcdoodle.com/co2";
     license = lib.licenses.unfree;
-    # gpui is built with Wayland/X11 backends and the Linux touch patch.
-    platforms = lib.platforms.linux;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
     mainProgram = "co2stats";
   };
 }
