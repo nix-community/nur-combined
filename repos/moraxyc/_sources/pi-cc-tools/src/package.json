@@ -1,6 +1,6 @@
 {
   "name": "pi-claude-code-ui",
-  "version": "1.0.115",
+  "version": "1.0.116",
   "description": "Claude Code style UI for pi: one-line tool groups, syntax-highlighted diffs, an activity spinner, and colors from your terminal theme",
   "keywords": [
     "pi-package",
@@ -46,9 +46,10 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "node --experimental-strip-types --test scripts/*.test.ts scripts/*.test.mts",
-    "test:fullscreen": "node scripts/fullscreen-mouse.test.mjs",
-    "test:fullscreen-copy": "node scripts/fullscreen-copy.test.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "test:modern": "node scripts/run-tests.mjs modern",
+    "test:fullscreen": "node scripts/run-tests.mjs fullscreen-mouse",
+    "test:fullscreen-copy": "node scripts/run-tests.mjs fullscreen-copy",
     "typecheck": "tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --skipLibCheck extensions/index.ts extensions/spinner.ts",
     "pack:dry-run": "npm pack --dry-run",
     "publish:dry-run": "npm publish --dry-run",

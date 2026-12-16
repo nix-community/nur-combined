@@ -1,9 +1,9 @@
 {
   "magpie": {
-    "hash": "sha256-24eUGtC6NtIi4Nj4elBllOHdmWNr8mLMD27PVoeTZYo=",
+    "hash": "sha256-l0XVcg/EdUYv6ButoGXadjdPIfkMwMyKXo36KRrATD0=",
     "owner": "yetone",
     "repo": "magpie",
-    "rev": "dd466e33be0a7097e6557bf89687497d503ef4e0",
-    "version": "0.1.5849"
+    "rev": "46f0cd31aa83440aaa0ca9f3cd50f7044b7745ec",
+    "version": "0.1.6367"
   }
 }
