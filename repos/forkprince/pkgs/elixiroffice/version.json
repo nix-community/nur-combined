@@ -4,7 +4,9 @@
     "type": "github-release",
     "repo": "leag1234/ElixirOffice",
     "skip_prerelease": true,
-    "tag_prefix": "v"
+    "tag_prefix": "v",
+    "tag_filter": "^v",
+    "query": ".find(r => r.assets.some(a => /\\.(AppImage|dmg)$/.test(a.name)))?.tag_name"
   },
   "version": "0.9.8",
   "platforms": {
