@@ -77,7 +77,8 @@ in
         typer
         typing-extensions
         websocket-client
-      ]);
+      ])
+      ++ python3Packages.requests.optional-dependencies.socks;
 
     postPatch = ''
       substituteInPlace src/colab_cli/state.py \
