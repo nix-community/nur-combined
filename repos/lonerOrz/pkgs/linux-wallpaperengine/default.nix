@@ -77,7 +77,7 @@ in
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "linux-wallpaperengine";
-  version = "0-unstable-2026-12-14";
+  version = "0-unstable-2026-12-15";
 
   src = fetchFromGitHub {
     owner = "Almamu";
