@@ -1,0 +1,895 @@
+From: nurpkgs
+Subject: [PATCH] Build and run Project Tourline 5 on Linux with the Vulkan RSX backend
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -34,6 +34,19 @@
+     set(PS3RECOMP_FFMPEG_INCLUDE "${GT5P_FFMPEG_DIR}/include")
+ endif()
+ 
++# Linux Vulkan port: enable the runtime's Vulkan RSX backend and system FFmpeg
++# before configuring ps3recomp (mirrors MormonFTP GT5/linux and PGTA).
++if(NOT WIN32)
++    set(PS3RECOMP_RSX_VULKAN ON CACHE BOOL "" FORCE)
++    find_package(PkgConfig REQUIRED)
++    find_package(SDL2 REQUIRED)
++    find_path(GT5P_FFMPEG_INCLUDE_DIR libavcodec/avcodec.h PATH_SUFFIXES ffmpeg)
++    if(NOT GT5P_FFMPEG_INCLUDE_DIR)
++        message(FATAL_ERROR "FFmpeg headers not found (libavcodec/avcodec.h)")
++    endif()
++    set(PS3RECOMP_FFMPEG_INCLUDE "${GT5P_FFMPEG_INCLUDE_DIR}" CACHE PATH "" FORCE)
++endif()
++
+ add_subdirectory(${PS3RECOMP_DIR} ps3recomp EXCLUDE_FROM_ALL)
+ 
+ # =============================================================================
+@@ -169,11 +182,30 @@
+ # =============================================================================
+ set(GENERATED_DIR "${CMAKE_SOURCE_DIR}/generated")
+ 
+-file(GLOB GENERATED_SOURCES CONFIGURE_DEPENDS "${GENERATED_DIR}/ppu_recomp_*.cpp")
+-if(NOT GENERATED_SOURCES)
+-    message(FATAL_ERROR
+-        "No lifted sources in ${GENERATED_DIR}/.\n"
+-        "Run the pipeline first -- see the Building section of README.md.")
++# GT5P_CHECK_ONLY: link the host + runtime against ps3recomp's smoke title so
++# the Linux port can be compiled without a game dump (nix packaging gate).
++option(GT5P_CHECK_ONLY "Compile host sources against the smoke title (no game lift)" OFF)
++if(GT5P_CHECK_ONLY)
++    find_package(Python3 COMPONENTS Interpreter REQUIRED)
++    set(GENERATED_DIR "${CMAKE_BINARY_DIR}/check_recomp")
++    file(MAKE_DIRECTORY "${GENERATED_DIR}")
++    execute_process(COMMAND "${Python3_EXECUTABLE}" "${PS3RECOMP_DIR}/tools/make_smoke_elf.py"
++        --out "${GENERATED_DIR}/smoke.elf" --header "${GENERATED_DIR}/ppu_recomp.h"
++        RESULT_VARIABLE _chk_rc)
++    if(NOT _chk_rc EQUAL 0 OR NOT EXISTS "${GENERATED_DIR}/ppu_recomp.h")
++        message(FATAL_ERROR "GT5P_CHECK_ONLY: make_smoke_elf.py failed")
++    endif()
++    set(GENERATED_SOURCES "${PS3RECOMP_DIR}/runtime/ppu/tests/smoke/smoke_recomp.c")
++    set(GT5P_ENABLE_SPU OFF CACHE BOOL "" FORCE)
++    set(GT5P_VM_INLINE OFF CACHE BOOL "" FORCE)
++    message(STATUS "Check only: smoke title stands in for lifted PPU/SPU")
++else()
++    file(GLOB GENERATED_SOURCES CONFIGURE_DEPENDS "${GENERATED_DIR}/ppu_recomp_*.cpp")
++    if(NOT GENERATED_SOURCES)
++        message(FATAL_ERROR
++            "No lifted sources in ${GENERATED_DIR}/.\n"
++            "Run the pipeline first -- see the Building section of README.md.")
++    endif()
+ endif()
+ list(LENGTH GENERATED_SOURCES N_CHUNKS)
+ message(STATUS "lifted PPU chunks: ${N_CHUNKS}")
+@@ -196,7 +228,7 @@
+             COMPILE_OPTIONS "/FI${GT5P_VM_INLINE_H}")
+     else()
+         set_source_files_properties(${GENERATED_SOURCES} PROPERTIES
+-            COMPILE_OPTIONS "SHELL:-include ${GT5P_VM_INLINE_H}")
++            COMPILE_OPTIONS "-include;${GT5P_VM_INLINE_H}")
+     endif()
+     message(STATUS "lifted PPU chunks: guest memory access inline")
+ endif()
+@@ -373,13 +405,17 @@
+ 
+ target_include_directories(gt5p PRIVATE
+     ${CMAKE_SOURCE_DIR}/src
+-    ${CMAKE_SOURCE_DIR}/src/compat      # <dirent.h>/<unistd.h> shims for ppu_fs.cpp
+-    ${CMAKE_SOURCE_DIR}/generated       # ppu_recomp.h
++    ${GENERATED_DIR}                    # ppu_recomp.h (source/generated or check_recomp)
+     ${PS3RECOMP_DIR}/include
+     ${PS3RECOMP_DIR}/runtime/ppu
+     ${PS3RECOMP_DIR}/runtime/memory
+     ${PS3RECOMP_DIR}/runtime/syscalls
+ )
++# MSVC shims for <dirent.h>/<unistd.h> (ppu_fs.cpp). On Linux the system
++# headers must win — leaving src/compat on the path shadows <unistd.h>.
++if(WIN32)
++    target_include_directories(gt5p PRIVATE ${CMAKE_SOURCE_DIR}/src/compat)
++endif()
+ 
+ # Report identity only belongs to the export TU; never invalidate lifted code.
+ # The release is named by the project version, with the commit beside it:
+@@ -780,7 +816,73 @@
+             COMMAND ${CMAKE_COMMAND} -E copy_if_different "${dll}" "$<TARGET_FILE_DIR:gt5p>/${dll_name}")
+     endforeach()
+ else()
+-    target_link_libraries(gt5p PRIVATE pthread m)
++    # Linux: Vulkan backend, SDL2 (pad/audio via runtime), POSIX Win32 shim.
++    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/gt5p_posix")
++    file(WRITE "${CMAKE_BINARY_DIR}/gt5p_posix/windows.h"
++        "#pragma once\n"
++        "#include \"win32_compat.h\"\n"
++        "#include \"win32_backtrace.h\"\n"
++        "#include \"gt5p_posix_compat.h\"\n")
++    target_include_directories(gt5p PRIVATE
++        "${CMAKE_SOURCE_DIR}/src/linux_compat"
++        "${CMAKE_BINARY_DIR}/gt5p_posix"
++        "${PS3RECOMP_DIR}/runtime/platform"
++        "${PS3RECOMP_DIR}/runtime/spu"
++        "${PS3RECOMP_DIR}/libs/video"
++        ${SDL2_INCLUDE_DIRS})
++    target_compile_options(gt5p PRIVATE -fdeclspec -fms-extensions -fwrapv)
++    target_compile_definitions(gt5p PRIVATE _GNU_SOURCE)
++    # Always drop Win32 GDI/D3D12/WIC/shellapi overlay TUs on Linux.
++    set(GT5P_LINUX_DROP
++        src/gt5p_settings_ui.cpp
++        src/gt5p_fpshud.cpp
++        src/gt5p_shaderbusy.cpp
++        src/gt5p_profview.cpp
++        src/gt5p_mouse.cpp
++        src/gt5p_garage_repair.cpp
++        src/gt5p_glyphs.cpp
++        src/gt5p_debug_export.cpp)
++    # CHECK_ONLY: also drop SPU-native / diagnostic TUs (stubs answer main.cpp).
++    # Full lifts keep natives; linux_compat + runtime/spu includes cover them.
++    if(GT5P_CHECK_ONLY)
++        list(APPEND GT5P_LINUX_DROP
++            src/gt5p_spu_native.c
++            src/gt5p_native_cull.c
++            src/gt5p_native_eiger.c
++            src/gt5p_native_scene.c
++            src/gt5p_native_w4_unpack.c
++            src/gt5p_native_w4_pack.c
++            src/gt5p_native_w4_vm.c
++            src/gt5p_native_w4_op2a.c
++            src/gt5p_native_w4_geom.c
++            src/gt5p_audio_native.cpp
++            src/gt5p_framerec.cpp
++            src/gt5p_w4_pub_shadow.cpp
++            src/gt5p_w6_fixture.cpp
++            src/gt5p_pprof.cpp
++            src/gt5p_chainrec.cpp
++            src/gt5p_geotrace.cpp
++            src/gt5p_spin.cpp
++            src/gt5p_allocwatch.cpp)
++    endif()
++    foreach(_s ${GT5P_LINUX_DROP})
++        get_target_property(_srcs gt5p SOURCES)
++        list(REMOVE_ITEM _srcs "${CMAKE_CURRENT_SOURCE_DIR}/${_s}" "${_s}")
++        set_property(TARGET gt5p PROPERTY SOURCES ${_srcs})
++    endforeach()
++    target_sources(gt5p PRIVATE src/gt5p_linux_ui_stubs.cpp src/gt5p_linux_link_stubs.c)
++    if(GT5P_CHECK_ONLY)
++        target_sources(gt5p PRIVATE src/gt5p_linux_check_stubs.cpp)
++    endif()
++    find_package(Threads REQUIRED)
++    target_link_libraries(gt5p PRIVATE
++        pthread m
++        Threads::Threads
++        ${SDL2_LIBRARIES}
++        ${CMAKE_DL_LIBS})
++    if(TARGET SDL2::SDL2)
++        target_link_libraries(gt5p PRIVATE SDL2::SDL2)
++    endif()
+ endif()
+ 
+ # =============================================================================
+diff --git a/src/gt5p_linux_check_stubs.cpp b/src/gt5p_linux_check_stubs.cpp
+--- a/src/gt5p_linux_check_stubs.cpp
++++ b/src/gt5p_linux_check_stubs.cpp
+@@ -0,0 +1,25 @@
++/*
++ * GT5P_CHECK_ONLY stubs for SPU-native / diagnostic TUs dropped from the
++ * smoke build. Full Linux lifts compile those sources instead.
++ */
++#include <cstdint>
++
++extern "C" void gt5p_spu_register_all(void) {}
++extern "C" void gt5p_audio_select_native(void) {}
++extern "C" void gt5p_geotrace_start(void) {}
++extern "C" void gt5p_pprof_start(void) {}
++extern "C" void gt5p_framerec_start(void) {}
++extern "C" void gt5p_chainrec_start(void) {}
++extern "C" void gt5p_w4_pub_shadow_start(void) {}
++
++extern "C" void gt5p_spin_pause(uint32_t* n)
++{
++    if (n) ++(*n);
++#if defined(__x86_64__) || defined(__i386__)
++    __builtin_ia32_pause();
++#endif
++}
++
++extern "C" uint32_t gt5p_alloc_pre(const char*, uint32_t, uint32_t, uint32_t) { return 0; }
++extern "C" void gt5p_alloc_note(const char*, uint32_t, uint32_t, uint32_t, uint32_t) {}
++extern "C" void gt5p_alloc_call_note(const char*, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t) {}
+diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
+--- a/src/gt5p_linux_link_stubs.c
++++ b/src/gt5p_linux_link_stubs.c
+@@ -0,0 +1,77 @@
++/*
++ * Linux CHECK_ONLY / Vulkan link stubs for symbols Tourline's Windows patch
++ * expects from the D3D12 backend and host diagnostics (see step2b_diag.h).
++ */
++#define _GNU_SOURCE
++#include <stdint.h>
++#include <stdio.h>
++#include <time.h>
++
++__attribute__((weak)) void pad_milestone_mark(const char* name) { (void)name; }
++__attribute__((weak)) void pad_milestone_seen(const char* path) { (void)path; }
++__attribute__((weak)) int pad_milestone_reached(const char* name) { (void)name; return 0; }
++__attribute__((weak)) long long pad_milestone_age_ms(const char* name) { (void)name; return -1; }
++__attribute__((weak)) void pad_debug_milestones_to(FILE* out) { (void)out; }
++__attribute__((weak)) void pad_keyboard_set_vk(int button, int vk) { (void)button; (void)vk; }
++
++volatile unsigned long g_s2b_gfkse_tid = 0;
++volatile long g_s2b_frame_epoch = 0;
++volatile int g_s2b_frame_csv_on = 0;
++volatile int g_s2b_spin_id = 0;
++volatile int g_s2b_w6_diag_on = 0;
++volatile int g_s2b_tmap_on = 0;
++volatile int g_s2b_stepi_on = 0;
++__thread int g_s2b_tls_wid = -1;
++
++void s2b_init_once(void) {}
++void s2b_maybe_spin(int target_id, int lane_idx) { (void)target_id; (void)lane_idx; }
++void s2b_note_ppu_syscall(const char* thread_name, uint32_t num, uint64_t a0, uint64_t dur_us)
++{ (void)thread_name; (void)num; (void)a0; (void)dur_us; }
++void s2b_note_walker_wait(int is_spu_ring, uint64_t dur_us) { (void)is_spu_ring; (void)dur_us; }
++void s2b_chain_note_u0(void) {}
++void s2b_chain_note_U0(void) {}
++void s2b_chain_note_w65_done(uint32_t wid) { (void)wid; }
++void s2b_chain_note_w4_disp(void) {}
++void s2b_chain_note_w4_wake(void) {}
++void s2b_w6_pass_begin(uint32_t wid, uint32_t lane, uint32_t dispatch_n, uint64_t dispatch_qpc)
++{ (void)wid; (void)lane; (void)dispatch_n; (void)dispatch_qpc; }
++void s2b_w6_pass_end(uint32_t wid, uint32_t lane, uint32_t dispatch_n, uint64_t run_us)
++{ (void)wid; (void)lane; (void)dispatch_n; (void)run_us; }
++void s2b_w5_note_done(void) {}
++void s2b_w6_note_dma(uint32_t wid, int is_put, uint32_t ea, uint32_t size, uint64_t dur_tsc)
++{ (void)wid; (void)is_put; (void)ea; (void)size; (void)dur_tsc; }
++void s2b_w6_note_atomic(uint32_t wid, uint32_t ea, uint64_t wait_tsc, uint64_t total_tsc)
++{ (void)wid; (void)ea; (void)wait_tsc; (void)total_tsc; }
++void s2b_w6_note_chan(uint32_t wid, int is_write, uint32_t ch, uint64_t dur_tsc)
++{ (void)wid; (void)is_write; (void)ch; (void)dur_tsc; }
++void s2b_stepi_note_method(int kind, uint32_t count, uint64_t dur_tsc)
++{ (void)kind; (void)count; (void)dur_tsc; }
++void s2b_stepi_note_srv(int skipped_a4, int wrote_srv, uint64_t dur_tsc)
++{ (void)skipped_a4; (void)wrote_srv; (void)dur_tsc; }
++void s2b_stepi_note_res(int kind, uint64_t val) { (void)kind; (void)val; }
++void s2b_tmap_sample_core(const char* tag, uint32_t sub_id) { (void)tag; (void)sub_id; }
++
++void rsx_d3d12_zpass_method(uint32_t method, uint32_t data) { (void)method; (void)data; }
++void rsx_d3d12_zpass_report(void) {}
++void rsx_d3d12_before_guest_copy(void) {}
++void rsx_d3d12_note_blit_read(void) {}
++void rsx_d3d12_note_blit_copy(void) {}
++void rsx_d3d12_on_close(void) {}
++
++volatile long g_rsx_shader_busy = 0, g_rsx_shaders_pending = 0;
++volatile long g_rsx_shaders_compiled = 0, g_rsx_pipelines_built = 0;
++volatile long g_rsx_shader_demand_total = 0, g_rsx_shader_preload_busy = 0;
++volatile long g_rsx_shader_preload_total = 0;
++volatile double g_rsx_gpu_ms_last = 0, g_rsx_gpu_ms_sum = 0, g_rsx_gpu_ms_max = 0;
++volatile long g_rsx_gpu_n = 0;
++volatile unsigned g_rsx_replay_allowed_mask = 0;
++
++unsigned ppu_boot_frames_presented = 0;
++void* spu_lockline_holder = 0;
++
++unsigned long long GetTickCount64(void)
++{
++    struct timespec ts;
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    return (unsigned long long)ts.tv_sec * 1000ull + (unsigned long long)ts.tv_nsec / 1000000ull;
++}
+diff --git a/src/gt5p_linux_ui_stubs.cpp b/src/gt5p_linux_ui_stubs.cpp
+--- a/src/gt5p_linux_ui_stubs.cpp
++++ b/src/gt5p_linux_ui_stubs.cpp
+@@ -0,0 +1,45 @@
++/*
++ * Linux port stubs for Win32 GDI / D3D12 / WIC / shellapi overlay UI always
++ * dropped from the Vulkan build.
++ */
++#include <cstdio>
++#include <cstdint>
++#include <vector>
++
++extern "C" void gt5p_start_settings_ui(void) {}
++extern "C" void gt5p_memsnap_write(void) {}
++extern "C" void gt5p_start_shader_indicator(void) {}
++extern "C" void gt5p_shader_indicator_enable(int on) { (void)on; }
++extern "C" void gt5p_preload_indicator_enable(int on) { (void)on; }
++extern "C" void gt5p_start_fpshud(void) {}
++extern "C" void gt5p_fpshud_frame(void) {}
++extern "C" void gt5p_fpshud_set_mode(int mode) { (void)mode; }
++extern "C" void gt5p_fpshud_set_fg_request(int mode) { (void)mode; }
++extern "C" void gt5p_start_profview(void) {}
++extern "C" void gt5p_pv_frame(double, double, double, double, double, double, double, double, double) {}
++extern "C" void gt5p_pv_export(FILE* out) { (void)out; }
++extern "C" void gt5p_mouse_set_enabled(int on) { (void)on; }
++extern "C" void gt5p_mouse_poll(void* game, int in_race, int page_up)
++{ (void)game; (void)in_race; (void)page_up; }
++
++void gt5p_glyphs_init() {}
++void gt5p_glyphs_set_style(int style) { (void)style; }
++void gt5p_glyphs_keys_changed() {}
++int gt5p_glyphs_select_icon(int, int, std::vector<unsigned char>&) { return 0; }
++int gt5p_glyphs_select_id() { return 0; }
++int gt5p_glyphs_effective() { return 0; }
++
++void gt5p_debug_init() {}
++void gt5p_debug_enable(int on) { (void)on; }
++bool gt5p_debug_enabled() { return false; }
++bool gt5p_debug_logs_active() { return false; }
++void gt5p_debug_shutdown() {}
++void gt5p_debug_watchdog(unsigned, double) {}
++void gt5p_debug_request(void*) {}
++void gt5p_debug_open_folder() {}
++int gt5p_debug_status(char* text, size_t size)
++{
++    if (text && size) text[0] = 0;
++    return 0;
++}
++void gt5p_heap_summary(FILE* f) { (void)f; }
+diff --git a/src/gt5p_posix_compat.h b/src/gt5p_posix_compat.h
+--- a/src/gt5p_posix_compat.h
++++ b/src/gt5p_posix_compat.h
+@@ -0,0 +1,297 @@
++/*
++ * Project Tourline 5 -- Linux port: Win32 names beyond ps3recomp's win32_compat.h.
++ */
++#ifndef GT5P_POSIX_COMPAT_H
++#define GT5P_POSIX_COMPAT_H
++
++#ifndef _WIN32
++
++#include <stdint.h>
++#include <string.h>
++#include <strings.h>
++#include <stdlib.h>
++#include <ctype.h>
++#include <unistd.h>
++#include <limits.h>
++#include <stdio.h>
++#include <errno.h>
++#include <sys/types.h>
++#include <sys/stat.h>
++#include <fcntl.h>
++#include <time.h>
++
++#define _byteswap_ulong(x) __builtin_bswap32((uint32_t)(x))
++#define _byteswap_ushort(x) __builtin_bswap16((uint16_t)(x))
++#define _byteswap_uint64(x) __builtin_bswap64((uint64_t)(x))
++#define _stricmp           strcasecmp
++#define _strnicmp          strncasecmp
++#define _putenv_s(n, v)    setenv((n), (v), 1)
++#define _strdup            strdup
++#define _getcwd            getcwd
++#define _mkdir(p)          mkdir((p), 0755)
++#define sprintf_s          snprintf
++#define strcpy_s(d, n, s)  snprintf((d), (n), "%s", (s))
++#define strcat_s(d, n, s)  strncat((d), (s), (n) - strlen(d) - 1)
++#define fopen_s(p, f, m)   ((*(p) = fopen((f), (m))) ? 0 : errno)
++#define localtime_s(t, tm) (!localtime_r((tm), (t)))
++
++#ifndef TIMER_ALL_ACCESS
++#  define TIMER_ALL_ACCESS 0x1F0003u
++#endif
++#ifndef MEM_WRITE_WATCH
++#  define MEM_WRITE_WATCH 0x00200000u
++#endif
++#ifndef MAX_PATH
++#  define MAX_PATH 260
++#endif
++#ifndef MB_OK
++#  define MB_OK 0x00000000u
++#endif
++#ifndef MB_ICONERROR
++#  define MB_ICONERROR 0x00000010u
++#endif
++#ifndef STD_OUTPUT_HANDLE
++#  define STD_OUTPUT_HANDLE ((DWORD)-11)
++#endif
++#ifndef STD_ERROR_HANDLE
++#  define STD_ERROR_HANDLE ((DWORD)-12)
++#endif
++#ifndef FILE_TYPE_CHAR
++#  define FILE_TYPE_CHAR 0x0002u
++#endif
++#ifndef FILE_TYPE_DISK
++#  define FILE_TYPE_DISK 0x0001u
++#endif
++#ifndef INT_PTR
++typedef intptr_t INT_PTR;
++#endif
++
++#ifndef LPARAM
++typedef intptr_t LPARAM;
++#endif
++#ifndef WPARAM
++typedef uintptr_t WPARAM;
++#endif
++#ifndef LONG_PTR
++typedef intptr_t LONG_PTR;
++#endif
++
++#ifndef SYSTEMTIME_DEFINED
++#define SYSTEMTIME_DEFINED
++typedef struct {
++    WORD wYear, wMonth, wDayOfWeek, wDay;
++    WORD wHour, wMinute, wSecond, wMilliseconds;
++} SYSTEMTIME;
++#endif
++static inline void GetLocalTime(SYSTEMTIME* st)
++{
++    time_t now = time(NULL);
++    struct tm tm;
++    localtime_r(&now, &tm);
++    if (!st) return;
++    st->wYear = (WORD)(tm.tm_year + 1900);
++    st->wMonth = (WORD)(tm.tm_mon + 1);
++    st->wDayOfWeek = (WORD)tm.tm_wday;
++    st->wDay = (WORD)tm.tm_mday;
++    st->wHour = (WORD)tm.tm_hour;
++    st->wMinute = (WORD)tm.tm_min;
++    st->wSecond = (WORD)tm.tm_sec;
++    st->wMilliseconds = 0;
++}
++
++/* Virtual-key codes used by gt5p_keymap.cpp (Winuser.h subset). */
++#ifndef VK_BACK
++#  define VK_BACK 0x08
++#  define VK_TAB 0x09
++#  define VK_RETURN 0x0D
++#  define VK_SHIFT 0x10
++#  define VK_CONTROL 0x11
++#  define VK_MENU 0x12
++#  define VK_PAUSE 0x13
++#  define VK_ESCAPE 0x1B
++#  define VK_SPACE 0x20
++#  define VK_PRIOR 0x21
++#  define VK_NEXT 0x22
++#  define VK_END 0x23
++#  define VK_HOME 0x24
++#  define VK_LEFT 0x25
++#  define VK_UP 0x26
++#  define VK_RIGHT 0x27
++#  define VK_DOWN 0x28
++#  define VK_INSERT 0x2D
++#  define VK_DELETE 0x2E
++#  define VK_LSHIFT 0xA0
++#  define VK_RSHIFT 0xA1
++#  define VK_LCONTROL 0xA2
++#  define VK_RCONTROL 0xA3
++#  define VK_LMENU 0xA4
++#  define VK_RMENU 0xA5
++#  define VK_OEM_1 0xBA
++#  define VK_OEM_PLUS 0xBB
++#  define VK_OEM_COMMA 0xBC
++#  define VK_OEM_MINUS 0xBD
++#  define VK_OEM_PERIOD 0xBE
++#  define VK_OEM_2 0xBF
++#  define VK_OEM_3 0xC0
++#  define VK_OEM_4 0xDB
++#  define VK_OEM_5 0xDC
++#  define VK_OEM_6 0xDD
++#  define VK_OEM_7 0xDE
++#  define VK_F1 0x70
++#  define VK_F2 0x71
++#  define VK_F3 0x72
++#  define VK_F4 0x73
++#  define VK_F5 0x74
++#  define VK_F6 0x75
++#  define VK_F7 0x76
++#  define VK_F8 0x77
++#  define VK_F9 0x78
++#  define VK_F10 0x79
++#  define VK_F11 0x7A
++#  define VK_F12 0x7B
++#endif
++
++typedef void* HWND;
++typedef void* HDC;
++typedef void* HBITMAP;
++typedef void* HFONT;
++typedef void* HMODULE;
++typedef void* HINSTANCE;
++typedef void* HGDIOBJ;
++typedef void* HMONITOR;
++typedef void* HICON;
++typedef void* HCURSOR;
++typedef void* HBRUSH;
++typedef void* HPEN;
++/* HANDLE / UINT / BOOL / POINT / RECT come from win32_compat.h */
++
++static inline unsigned char _BitScanReverse(unsigned long* index, unsigned long mask)
++{
++    if (!mask) return 0;
++    *index = (unsigned long)(63 - __builtin_clzl(mask));
++    return 1;
++}
++
++static inline HWND  GetForegroundWindow(void) { return NULL; }
++static inline short GetAsyncKeyState(int vk) { (void)vk; return 0; }
++static inline void* GetProcAddress(HMODULE mod, const char* name) { (void)mod; (void)name; return NULL; }
++static inline int   DeleteFileA(const char* path) { return unlink(path) == 0; }
++static inline int   SetWindowTextA(HWND w, const char* text) { (void)w; (void)text; return 0; }
++static inline int   GetProcessTimes(void* process, void* create, void* exit, void* kernel, void* user)
++{ (void)process; (void)create; (void)exit; (void)kernel; (void)user; return 0; }
++static inline void* CreateWaitableTimerExW(void* attr, const wchar_t* name, unsigned long flags, unsigned long access)
++{ (void)attr; (void)name; (void)flags; (void)access; return NULL; }
++static inline int   SetWaitableTimerEx(void* timer, const void* due, long period, void* routine, void* arg,
++                                       void* wake, unsigned long flags)
++{ (void)timer; (void)due; (void)period; (void)routine; (void)arg; (void)wake; (void)flags; return 0; }
++static inline unsigned long GetWindowThreadProcessId(HWND w, DWORD* pid)
++{ (void)w; if (pid) *pid = (DWORD)getpid(); return 0; }
++static inline void TerminateProcess(void* process, unsigned code)
++{ (void)process; _exit((int)code); }
++static inline int MessageBoxA(HWND w, const char* text, const char* caption, unsigned type)
++{ (void)w; (void)type; fprintf(stderr, "%s: %s\n", caption ? caption : "Tourline5", text ? text : ""); return 0; }
++static inline unsigned long GetModuleFileNameA(HMODULE mod, char* buf, unsigned long n)
++{
++    (void)mod;
++    if (!buf || !n) return 0;
++    const ssize_t r = readlink("/proc/self/exe", buf, (size_t)n - 1);
++    if (r <= 0) return 0;
++    buf[r] = 0;
++    return (unsigned long)r;
++}
++static inline unsigned long GetFullPathNameA(const char* name, unsigned long n, char* buf, char** part)
++{
++    if (part) *part = NULL;
++    if (!name || !buf || !n) return 0;
++    if (name[0] == '/') {
++        snprintf(buf, n, "%s", name);
++    } else {
++        char cwd[PATH_MAX];
++        if (!getcwd(cwd, sizeof cwd)) return 0;
++        snprintf(buf, n, "%s/%s", cwd, name);
++    }
++    return (unsigned long)strlen(buf);
++}
++static inline int PathFileExistsA(const char* path)
++{
++    struct stat st;
++    return path && stat(path, &st) == 0;
++}
++static inline int SetCurrentDirectoryA(const char* dir) { return chdir(dir) == 0; }
++static inline BOOL SetProcessAffinityMask(HANDLE process, DWORD_PTR mask)
++{
++    (void)process; (void)mask;
++    return TRUE;
++}
++#ifndef GetStdHandle
++static inline HANDLE GetStdHandle(DWORD which)
++{
++    if (which == STD_OUTPUT_HANDLE) return (HANDLE)(intptr_t)1;
++    if (which == STD_ERROR_HANDLE) return (HANDLE)(intptr_t)2;
++    return NULL;
++}
++#endif
++#ifndef GetFileType
++static inline DWORD GetFileType(HANDLE h)
++{
++    int fd = (int)(intptr_t)h;
++    if (fd == 1 || fd == 2) return isatty(fd) ? FILE_TYPE_CHAR : FILE_TYPE_DISK;
++    return FILE_TYPE_DISK;
++}
++#endif
++
++
++#define _strtoui64(s, e, b) strtoull((s), (e), (b))
++#ifndef THREAD_QUERY_LIMITED_INFORMATION
++#  define THREAD_QUERY_LIMITED_INFORMATION 0x0800
++#endif
++#ifndef GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
++#  define GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS 0x00000004u
++#  define GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT 0x00000002u
++#endif
++#ifndef UNW_FLAG_NHANDLER
++#  define UNW_FLAG_NHANDLER 0
++#endif
++#ifndef CpuSetInformation
++#  define CpuSetInformation 0
++#endif
++
++typedef ULONG* PULONG;
++typedef struct SYSTEM_CPU_SET_INFORMATION {
++    ULONG Size;
++    int Type;
++    struct {
++        USHORT Group;
++        UCHAR LogicalProcessorIndex;
++        UCHAR padding;
++        ULONG Id;
++    } CpuSet;
++} SYSTEM_CPU_SET_INFORMATION;
++typedef SYSTEM_CPU_SET_INFORMATION* PSYSTEM_CPU_SET_INFORMATION;
++
++typedef void* PRUNTIME_FUNCTION;
++static inline PRUNTIME_FUNCTION RtlLookupFunctionEntry(DWORD64 pc, DWORD64* image, void* hist)
++{ (void)pc; (void)image; (void)hist; return NULL; }
++static inline void RtlVirtualUnwind(ULONG, DWORD64, DWORD64, PRUNTIME_FUNCTION, CONTEXT*, void**, DWORD64*, void*)
++{}
++
++static inline DWORD GetThreadId(HANDLE h) { (void)h; return 0; }
++static inline BOOL EnumWindows(BOOL (CALLBACK *cb)(HWND, LPARAM), LPARAM lp)
++{ (void)cb; (void)lp; return TRUE; }
++
++static inline void ExitProcess(UINT code) { _exit((int)code); }
++static inline DWORD GetModuleBaseNameA(HANDLE process, HMODULE mod, char* name, DWORD size)
++{ (void)process; (void)mod; if (name && size) { name[0] = 0; } return 0; }
++#ifndef _O_WRONLY
++#  define _O_RDONLY 0
++#  define _O_WRONLY 1
++#  define _O_RDWR 2
++#  define _O_CREAT 0x0100
++#  define _O_APPEND 0x0008
++#  define _O_BINARY 0
++#  define _S_IREAD 0444
++#  define _S_IWRITE 0220
++#endif
++
++#endif /* !_WIN32 */
++#endif /* GT5P_POSIX_COMPAT_H */
+diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
+--- a/src/gt5p_present.cpp
++++ b/src/gt5p_present.cpp
+@@ -44,6 +44,7 @@
+ #define GT5P_DEFAULT_WINDOW_TITLE "Gran Turismo 5 Prologue (ps3recomp)"
+ #endif
+ 
++#ifdef _WIN32
+ /* Apply the executable's branding after the backend has created its window.
+  * Keep this in the port so a shared runtime never needs project-specific art.
+  * GT5P_WINDOW_ICON=0 retains the backend's default window icon. */
+@@ -71,6 +72,10 @@
+     return FALSE;
+ }
+ 
++#else
++static BOOL CALLBACK apply_project_icon(HWND, LPARAM) { return FALSE; }
++#endif
++
+ /* GT5P_THREADS=1: every 2 s, print each PPU thread's state and the guest
+  * address of its last syscall/HLE call. "Runs its job loop but never loads
+  * anything" is exactly the shape a wedged worker produces, and nothing else
+@@ -115,7 +120,8 @@
+          * calls shows what it is comparing (func_00BA97B0: r9 = the job
+          * queue's row of per-SPU counters, r5 = the target). */
+         if (t->state == PPU_THREAD_STATE_RUNNING && regs) {
+-          __try {
++          {
++
+             const ppu_context* c = i + 1 < 64 && g_sc_context[i + 1] ? g_sc_context[i + 1] : &t->ctx;
+             uint32_t r9 = (uint32_t)c->gpr[9];
+             fprintf(stderr, "      r3=%08X r4=%08X r5=%08X r9=%08X r31=%08X lr=%08X",
+@@ -128,7 +134,8 @@
+             }
+             fprintf(stderr, "\n");
+             if (getenv("GT5P_STALL_STACKS")) {
+-                __try {
++                {
++
+                     uint32_t sp = (uint32_t)c->gpr[1];
+                     fprintf(stderr, "      callers:");
+                     for (int k = 0; k < 12; ++k) {
+@@ -138,9 +145,11 @@
+                         sp = back;
+                     }
+                     fprintf(stderr, "\n");
+-                } __except(EXCEPTION_EXECUTE_HANDLER) { fprintf(stderr, " unavailable\n"); }
++                
++} /* seh-except omitted on Linux: EXCEPTION_EXECUTE_HANDLER */
+             }
+-          } __except(EXCEPTION_EXECUTE_HANDLER) { fprintf(stderr, "      registers unavailable\n"); }
++          
++} /* seh-except omitted on Linux: EXCEPTION_EXECUTE_HANDLER */
+         }
+     }
+     /* GT5P_PEEK=<ea>[,<ea>...] (hex): with each dump, follow the pointer
+@@ -171,6 +180,22 @@
+ unsigned long long rsx_d3d12_backend_present_count(void);
+ int rsx_d3d12_backend_present_suspended(void);
+ int  rsx_d3d12_backend_pump_messages(void);
++
++#if !defined(_WIN32)
++/* Linux: Vulkan RSX backend under the D3D12 names the rest of this file uses. */
++extern "C" int  rsx_vulkan_backend_init(unsigned width, unsigned height, const char* title);
++extern "C" void rsx_vulkan_backend_present(void);
++extern "C" int  rsx_vulkan_backend_pump_messages(void);
++#define rsx_d3d12_backend_init          rsx_vulkan_backend_init
++#define rsx_d3d12_backend_present       rsx_vulkan_backend_present
++#define rsx_d3d12_backend_pump_messages rsx_vulkan_backend_pump_messages
++static inline unsigned rsx_d3d12_backend_failure(void) { return 0; }
++static inline unsigned long long rsx_d3d12_backend_present_count(void) { return 0; }
++static inline int rsx_d3d12_backend_present_suspended(void) { return 0; }
++static inline void rsx_d3d12_backend_prewarm(void) {}
++static inline void rsx_d3d12_backend_prepare_library(void) {}
++static inline void rsx_d3d12_debug_dump_to(FILE*) {}
++#endif
+ void cellGcmTickVBlank(void);
+ void cellGcmTickFlip(void);
+ void cellGcm_rsx_process_fifo(void);
+@@ -777,7 +802,9 @@
+ extern "C" void cellSpurs_debug_dump_to(FILE*);
+ extern "C" void cellGcm_debug_dump_to(FILE*);
+ extern "C" void spurs_pm_debug_dump_to(FILE*);
++#ifdef _WIN32
+ extern "C" void rsx_d3d12_debug_dump_to(FILE*);
++#endif
+ extern "C" void pad_debug_milestones_to(FILE*);
+ extern "C" void gt5p_debug_main(FILE*);
+ extern "C" volatile LONG g_rsx_shader_busy, g_rsx_shaders_pending, g_rsx_shaders_compiled, g_rsx_pipelines_built;
+@@ -790,16 +817,25 @@
+     fprintf(out, "Shaders: busy=%ld pending=%ld compiled=%ld pipelines=%ld preload_busy=%ld preload_total=%ld demand_total=%ld\n",
+         g_rsx_shader_busy, g_rsx_shaders_pending, g_rsx_shaders_compiled, g_rsx_pipelines_built,
+         g_rsx_shader_preload_busy, g_rsx_shader_preload_total, g_rsx_shader_demand_total);
+-    __try { pad_debug_milestones_to(out); }
+-    __except(EXCEPTION_EXECUTE_HANDLER) { fprintf(out, "Milestones unavailable\n"); }
+-    __try { gt5p_debug_main(out); }
+-    __except(EXCEPTION_EXECUTE_HANDLER) { fprintf(out, "Main context unavailable\n"); }
++    {
++ pad_debug_milestones_to(out); 
++} /* seh-except omitted on Linux: EXCEPTION_EXECUTE_HANDLER */
++    {
++ gt5p_debug_main(out); 
++} /* seh-except omitted on Linux: EXCEPTION_EXECUTE_HANDLER */
+     for (int i = 0; i < PPU_THREAD_MAX; i++) {
+-        __try {
++        {
++
+             const ppu_thread_info* t = &g_ppu_threads[i];
+             if (t->state == PPU_THREAD_STATE_FREE) continue;
+             fprintf(out, "PPU tid=%d host=%lu state=%d name=%.63s entry=%08llX pc=%08X hle=%s syscall=%u\n",
+-                i + 1, t->host_tid, t->state, t->name, (unsigned long long)t->entry_addr,
++                i + 1,
++#ifdef _WIN32
++                t->host_tid,
++#else
++                0u,
++#endif
++                t->state, t->name, (unsigned long long)t->entry_addr,
+                 ppu_thread_prof_pc(i + 1), i + 1 < 64 && g_hle_inflight[i + 1] ? g_hle_inflight[i + 1] : "-",
+                 i + 1 < 64 ? g_sc_inflight[i + 1] : 0);
+             if (i == 0) { fprintf(out, "Main registers are listed above (not stored in the thread table)\n"); continue; }
+@@ -808,16 +844,21 @@
+                 (unsigned long long)c->lr, (unsigned long long)c->ctr, t->stack_addr, t->stack_size, c != &t->ctx);
+             for (int r = 0; r < 32; r++) fprintf(out, "r%d=%016llX%s", r,
+                 (unsigned long long)c->gpr[r], r % 4 == 3 ? "\n" : " ");
+-        } __except(EXCEPTION_EXECUTE_HANDLER) { fprintf(out, "PPU slot %d unavailable\n", i); }
++        
++} /* seh-except omitted on Linux: EXCEPTION_EXECUTE_HANDLER */
+     }
+-    __try { cellGcm_debug_dump_to(out); }
+-    __except(EXCEPTION_EXECUTE_HANDLER) { fprintf(out, "FIFO snapshot unavailable\n"); }
+-    __try { cellSpurs_debug_dump_to(out); }
+-    __except(EXCEPTION_EXECUTE_HANDLER) { fprintf(out, "SPURS workload snapshot incomplete\n"); }
+-    __try { spurs_pm_debug_dump_to(out); }
+-    __except(EXCEPTION_EXECUTE_HANDLER) { fprintf(out, "SPU lane snapshot incomplete\n"); }
+-    __try { rsx_d3d12_debug_dump_to(out); }
+-    __except(EXCEPTION_EXECUTE_HANDLER) { fprintf(out, "Renderer snapshot unavailable\n"); }
++    {
++ cellGcm_debug_dump_to(out); 
++} /* seh-except omitted on Linux: EXCEPTION_EXECUTE_HANDLER */
++    {
++ cellSpurs_debug_dump_to(out); 
++} /* seh-except omitted on Linux: EXCEPTION_EXECUTE_HANDLER */
++    {
++ spurs_pm_debug_dump_to(out); 
++} /* seh-except omitted on Linux: EXCEPTION_EXECUTE_HANDLER */
++    {
++ rsx_d3d12_debug_dump_to(out); 
++} /* seh-except omitted on Linux: EXCEPTION_EXECUTE_HANDLER */
+ }
+ extern "C" volatile unsigned long g_spurs_lane_tid[16][8];   /* cellSpurs.c: pool lane host threads */
+ extern "C" void gt5p_memsnap_write(void);   /* gt5p_settings_ui.cpp */
+@@ -973,8 +1014,10 @@
+ extern "C" volatile double g_rsx_gpu_ms_last, g_rsx_gpu_ms_sum, g_rsx_gpu_ms_max;
+ extern "C" volatile long g_rsx_gpu_n;
+ 
++#ifdef _WIN32
+ extern "C" void rsx_d3d12_backend_prewarm(void);
+ extern "C" void rsx_d3d12_backend_prepare_library(void);
++#endif
+ static HANDLE s_startup_ready;
+ 
+ /* GT5P_VBLANK_THREAD (on; =0 off): the vblank and flip clock on its own
+@@ -1079,7 +1122,11 @@
+             const ppu_thread_info* t = &g_ppu_threads[i];
+             if (t->state != PPU_THREAD_STATE_FREE && t->host_thread &&
+                 strcmp(t->name, "9qstY") == 0) {
++#if defined(_WIN32)
+                 sim_h = t->host_thread;
++#else
++                sim_h = (HANDLE)(uintptr_t)t->host_thread;
++#endif
+                 sim_tid = (uint32_t)(i + 1);
+                 break;
+             }
+diff --git a/src/gt5p_settings.cpp b/src/gt5p_settings.cpp
+--- a/src/gt5p_settings.cpp
++++ b/src/gt5p_settings.cpp
+@@ -14,10 +14,8 @@
+ #include <string_view>
+ #include <system_error>
+ 
+-#ifdef _WIN32
+ #define WIN32_LEAN_AND_MEAN
+ #include <windows.h>
+-#endif
+ 
+ /* toml++ reports parse errors through its result type instead of throwing,
+  * so a broken file can never take the game down with it. */
+diff --git a/src/linux_compat/intrin.h b/src/linux_compat/intrin.h
+--- a/src/linux_compat/intrin.h
++++ b/src/linux_compat/intrin.h
+@@ -0,0 +1,18 @@
++#pragma once
++/* Tourline host TUs include MSVC <intrin.h>; map to GCC/Clang x86 intrinsics. */
++#include <x86intrin.h>
++#include <stdint.h>
++static inline long _InterlockedExchange(volatile long* t, long v)
++{ return __atomic_exchange_n(t, v, __ATOMIC_SEQ_CST); }
++static inline long _InterlockedCompareExchange(volatile long* d, long e, long c)
++{ __atomic_compare_exchange_n(d, &c, e, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); return c; }
++static inline long _InterlockedIncrement(volatile long* t)
++{ return __atomic_add_fetch(t, 1, __ATOMIC_SEQ_CST); }
++static inline long _InterlockedDecrement(volatile long* t)
++{ return __atomic_sub_fetch(t, 1, __ATOMIC_SEQ_CST); }
++static inline long _InterlockedOr(volatile long* t, long v)
++{ return __atomic_fetch_or(t, v, __ATOMIC_SEQ_CST); }
++static inline long _InterlockedAnd(volatile long* t, long v)
++{ return __atomic_fetch_and(t, v, __ATOMIC_SEQ_CST); }
++static inline long long _InterlockedExchange64(volatile long long* t, long long v)
++{ return __atomic_exchange_n(t, v, __ATOMIC_SEQ_CST); }
+diff --git a/src/linux_compat/io.h b/src/linux_compat/io.h
+--- a/src/linux_compat/io.h
++++ b/src/linux_compat/io.h
+@@ -0,0 +1,24 @@
++#pragma once
++/* MSVC <io.h> spellings used by present.cpp stall-dump redirect. */
++#include <unistd.h>
++#include <fcntl.h>
++#define _dup  dup
++#define _dup2 dup2
++#define _close close
++#define _open open
++#define _read read
++#define _write write
++#define _lseek lseek
++
++#ifndef _O_WRONLY
++#  define _O_RDONLY O_RDONLY
++#  define _O_WRONLY O_WRONLY
++#  define _O_RDWR O_RDWR
++#  define _O_CREAT O_CREAT
++#  define _O_APPEND O_APPEND
++#  define _O_BINARY 0
++#endif
++#ifndef _S_IREAD
++#  define _S_IREAD 0444
++#  define _S_IWRITE 0220
++#endif
+diff --git a/src/linux_compat/psapi.h b/src/linux_compat/psapi.h
+--- a/src/linux_compat/psapi.h
++++ b/src/linux_compat/psapi.h
+@@ -0,0 +1,20 @@
++#pragma once
++/* Minimal psapi.h: Tourline present.cpp includes it; stall dumps do not need
++ * process working-set queries on Linux. */
++#include <stdint.h>
++typedef struct {
++    size_t cb;
++    size_t PageFaultCount;
++    size_t PeakWorkingSetSize;
++    size_t WorkingSetSize;
++    size_t QuotaPeakPagedPoolUsage;
++    size_t QuotaPagedPoolUsage;
++    size_t QuotaPeakNonPagedPoolUsage;
++    size_t QuotaNonPagedPoolUsage;
++    size_t PagefileUsage;
++    size_t PeakPagefileUsage;
++} PROCESS_MEMORY_COUNTERS;
++static inline int GetProcessMemoryInfo(void* process, PROCESS_MEMORY_COUNTERS* ppsmemCounters, unsigned cb)
++{
++    (void)process; (void)ppsmemCounters; (void)cb; return 0;
++}
+diff --git a/src/linux_compat/tlhelp32.h b/src/linux_compat/tlhelp32.h
+--- a/src/linux_compat/tlhelp32.h
++++ b/src/linux_compat/tlhelp32.h
+@@ -0,0 +1,2 @@
++#pragma once
++/* CreateToolhelp32Snapshot / THREADENTRY32 live in win32_compat.h (via windows.h). */

@@ -1,0 +1,248 @@
+From: nurpkgs
+Subject: [PATCH] ps3recomp Linux: exclude D3D12, -fdeclspec, Win32 stubs
+
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-16 19:40:17.516594439 +1100
++++ b/CMakeLists.txt	2026-12-16 19:41:30.103311519 +1100
+@@ -49,6 +49,11 @@
+ # no target-architecture libvulkan, which keeps cross-compiling simple.
+ option(PS3RECOMP_RSX_VULKAN "Build the Vulkan RSX backend (Linux)" OFF)
+ list(FILTER HLE_SOURCES EXCLUDE REGEX "rsx_vulkan_backend\\.c$")
++if(NOT WIN32)
++    # Tourline's D3D12 TU's !_WIN32 stubs reference undeclared helpers; Vulkan
++    # is the Linux backend, so leave the Windows renderer out of the link.
++    list(FILTER HLE_SOURCES EXCLUDE REGEX "rsx_d3d12_backend\\.c$")
++endif()
+ if(PS3RECOMP_RSX_VULKAN)
+     if(WIN32 OR APPLE)
+         message(FATAL_ERROR "PS3RECOMP_RSX_VULKAN is Linux-only for now")
+@@ -356,6 +361,11 @@
+ endif()
+ 
+ if(NOT MSVC AND NOT WIN32)
++    # Tourline's patched sources use __declspec(thread) / selectany spellings.
++    target_compile_options(ps3recomp_runtime PRIVATE
++        -fdeclspec
++        -fms-extensions
++    )
+     # dladdr/Dl_info (runtime/platform/win32_backtrace.h) are GNU extensions
+     # that glibc hides unless _GNU_SOURCE is set. g++ defines it implicitly,
+     # so the C++ boot scaffold never noticed; a C file including the same
+diff -ruN a/include/ps3emu/thread_name.h b/include/ps3emu/thread_name.h
+--- a/include/ps3emu/thread_name.h	2026-12-16 19:40:17.517594435 +1100
++++ b/include/ps3emu/thread_name.h	2026-12-16 19:41:50.338232650 +1100
+@@ -13,5 +13,6 @@
+     if (set) set(GetCurrentThread(), name);
+ }
+ #else
++#include <wchar.h>
+ static inline void ps3_name_thread(const wchar_t* name) { (void)name; }
+ #endif
+diff -ruN a/libs/filesystem/cellFs.c b/libs/filesystem/cellFs.c
+--- a/libs/filesystem/cellFs.c	2026-12-16 19:40:17.521594419 +1100
++++ b/libs/filesystem/cellFs.c	2026-12-16 19:40:16.910596801 +1100
+@@ -1128,7 +1128,7 @@
+       if (hi && b < hi && b + nbytes > lo) {
+           extern unsigned long long ps3_ms_now(void);
+           const unsigned char* g = (const unsigned char*)gptr(buf);
+-          long long pos = s_files[fd].host_fp ? (long long)_ftelli64(s_files[fd].host_fp) - (long long)bytes_read : -1;
++          long long pos = s_files[fd].host_fp ? (long long)ftello(s_files[fd].host_fp) - (long long)bytes_read : -1;
+           fprintf(stderr, "[fs-read] t=%llu fd=%d buf=0x%08X n=0x%llX pos=0x%llX first=%02X%02X%02X%02X%02X%02X%02X%02X\n",
+                   ps3_ms_now(), fd, b, (unsigned long long)bytes_read, pos,
+                   g[0], g[1], g[2], g[3], g[4], g[5], g[6], g[7]);
+diff -ruN a/libs/video/cellGcmSys.c b/libs/video/cellGcmSys.c
+--- a/libs/video/cellGcmSys.c	2026-12-16 19:40:17.533594373 +1100
++++ b/libs/video/cellGcmSys.c	2026-12-16 19:41:15.893366905 +1100
+@@ -2071,7 +2071,11 @@
+     fprintf(out, "[stall]   fifo get io=%08X (ea %08X) put=%08X call=%08X park_ea=%08X word=%08X mapped=%d/%d\n",
+             s_fifo_getoff, gea, put, s_fifo_calloff, s_walk_park_ea, word, have_put, have_word);
+     fprintf(out, "[stall]   callbacks pending=%ld user=%016llX pumping=%ld; user commands raised %lu (last %X), delivered %lu (last %X)\n",
++#ifdef _WIN32
+             (long)s_gcm_pending, (unsigned long long)s_user_pending, (long)s_gcm_pumping,
++#else
++            (long)atomic_load(&s_gcm_pending), (unsigned long long)s_user_pending, (long)0,
++#endif
+             (unsigned long)s_user_raised_n, (unsigned)s_user_raised_last,
+             (unsigned long)s_user_deliv_n, (unsigned)s_user_deliv_last);
+     if (gcm_report_ring_on()) {
+diff -ruN a/libs/video/rsx_commands.c b/libs/video/rsx_commands.c
+--- a/libs/video/rsx_commands.c	2026-12-16 19:40:17.536594361 +1100
++++ b/libs/video/rsx_commands.c	2026-12-16 19:41:30.103311519 +1100
+@@ -15,6 +15,7 @@
+  */
+ 
+ #include "rsx_commands.h"
++#include "../../runtime/platform/win32_compat.h"
+ #include "rsx_replay_cap.h"
+ #include "../../include/ps3emu/geotrace.h"
+ #include "../../include/ps3emu/framerec.h"   /* GT5P_FRAMEREC drain-point counts */
+diff -ruN a/runtime/platform/win32_compat.h b/runtime/platform/win32_compat.h
+--- a/runtime/platform/win32_compat.h	1970-01-01 10:00:01.000000000 +1000
++++ b/runtime/platform/win32_compat.h	2026-12-16 19:46:03.449307993 +1100
+@@ -431,9 +431,13 @@
+  * to a compiler fence is exactly what x86-TSO lets you get away with and arm64
+  * does not. */
+ static inline void MemoryBarrier(void)     { __atomic_thread_fence(__ATOMIC_SEQ_CST); }
+-static inline void _ReadWriteBarrier(void) { __asm__ __volatile__("" ::: "memory"); }
+-static inline void _ReadBarrier(void)      { __asm__ __volatile__("" ::: "memory"); }
+-static inline void _WriteBarrier(void)     { __asm__ __volatile__("" ::: "memory"); }
++/* Clang may expose these as builtins once <intrin.h> is visible; use macros. */
++#undef _ReadWriteBarrier
++#undef _ReadBarrier
++#undef _WriteBarrier
++#define _ReadWriteBarrier() __asm__ __volatile__("" ::: "memory")
++#define _ReadBarrier()      __asm__ __volatile__("" ::: "memory")
++#define _WriteBarrier()     __asm__ __volatile__("" ::: "memory")
+ 
+ /* Spin hint: tells the core this is a wait loop, so it can back off rather
+  * than burn the pipeline. Purely advisory -- doing nothing is correct, just
+@@ -745,6 +749,54 @@
+ static inline HANDLE GetCurrentProcess(void)   { return (HANDLE)(intptr_t)-1; }   /* pseudo-handle */
+ static inline HANDLE GetCurrentThread(void)    { return (HANDLE)(intptr_t)-2; }   /* pseudo-handle */
+ 
++/* Tourline affinity / cycle-time helpers: no-ops that keep the call sites
++ * compiling. Pinning and precise CPU cycle counts stay Windows-only. */
++static inline BOOL QueryThreadCycleTime(HANDLE thread, ULONG64* cycles)
++{
++    (void)thread;
++    if (cycles) *cycles = ps3__mono_ns();
++    return TRUE;
++}
++static inline BOOL GetProcessAffinityMask(HANDLE process, DWORD_PTR* process_mask, DWORD_PTR* system_mask)
++{
++    (void)process;
++    if (process_mask) *process_mask = ~(DWORD_PTR)0;
++    if (system_mask) *system_mask = ~(DWORD_PTR)0;
++    return TRUE;
++}
++#ifndef RelationProcessorCore
++#  define RelationProcessorCore 0
++#endif
++#ifndef MAXIMUM_PROCESSORS
++#  define MAXIMUM_PROCESSORS 64
++#endif
++typedef ULONG_PTR KAFFINITY;
++typedef struct {
++    int Relationship;
++    DWORD Size;
++    struct {
++        struct { USHORT Group; KAFFINITY Mask; } GroupMask[1];
++    } Processor;
++} SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX;
++typedef SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX* PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX;
++static inline BOOL GetLogicalProcessorInformationEx(int relationship, void* buffer, DWORD* returned_length)
++{
++    (void)relationship;
++    (void)buffer;
++    if (returned_length) *returned_length = 0;
++    return FALSE;
++}
++
++#include <stdlib.h>
++static inline void* _aligned_malloc(size_t size, size_t align)
++{
++    void* p = NULL;
++    if (posix_memalign(&p, align < sizeof(void*) ? sizeof(void*) : align, size) != 0)
++        return NULL;
++    return p;
++}
++static inline void _aligned_free(void* p) { free(p); }
++
+ /* ---------------------------------------------------------------------------
+  * Waitable handles: events, semaphores, threads, waitable timers
+  *
+diff -ruN a/runtime/ppu/ppu_loader.cpp b/runtime/ppu/ppu_loader.cpp
+--- a/runtime/ppu/ppu_loader.cpp	2026-12-16 19:40:17.563594256 +1100
++++ b/runtime/ppu/ppu_loader.cpp	2026-12-16 19:51:44.024083702 +1100
+@@ -40,7 +40,10 @@
+ extern "C" int  ps3_user_mem_accounting(void);              /* sys_memory.c */
+ extern "C" void ps3_user_mem_info(uint32_t* total, uint32_t* avail);
+ extern "C" int  ps3_mmapper_is_mapped(uint32_t addr);       /* ppu_sysprx.cpp */
+-#include "../platform/win32_compat.h"      /* Win32 types, interlocked ops, Sleep/QPC on POSIX */
++#include "../platform/win32_compat.h"
++/* nurpkgs: pad_milestone forward decl */
++extern "C" int pad_milestone_reached(const char* name);
++      /* Win32 types, interlocked ops, Sleep/QPC on POSIX */
+ #include "../platform/win32_backtrace.h"   /* RtlCaptureStackBackTrace / GetModuleHandleA on POSIX */
+ #ifndef _WIN32
+ #include <sys/mman.h>   /* the guest-pointer trap reserves the low 4 GB */
+diff -ruN a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
+--- a/runtime/ppu/ppu_sysprx.cpp	2026-12-16 19:40:17.564594252 +1100
++++ b/runtime/ppu/ppu_sysprx.cpp	2026-12-16 19:51:20.577167988 +1100
+@@ -529,12 +529,16 @@
+     uint32_t rc = lwm_recur(lwm);
+     if (rc > 1) {                       /* recursive hold: count down, keep the lock */
+         lwm_stamp(lwm, lwm_owner(lwm), rc - 1);
++#ifdef _WIN32
+         lwm_order(lwm, LWM_SELF(ctx), "recursive-release");
++#endif
+         ctx->gpr[3] = 0;
+         return;
+     }
+     lwm_stamp(lwm, 0, 0);
++#ifdef _WIN32
+     lwm_order(lwm, LWM_SELF(ctx), "release");
++#endif
+ #ifdef _WIN32
+     if (lwm_check()) lwm_chk_leave(lwm, LWM_SELF(ctx));
+     if (lwm_trace()) { struct LwmSlot* sl = lwm_find(lwm);
+diff -ruN a/runtime/spu/spurs_job.c b/runtime/spu/spurs_job.c
+--- a/runtime/spu/spurs_job.c	2026-12-16 19:40:17.573594217 +1100
++++ b/runtime/spu/spurs_job.c	2026-12-16 19:41:50.338232650 +1100
+@@ -39,6 +39,7 @@
+ #include "spu_workload.h"
+ #include "spu_context.h"
+ 
++#include "../../runtime/platform/win32_compat.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+diff -ruN a/runtime/spu/spurs_policy.c b/runtime/spu/spurs_policy.c
+--- a/runtime/spu/spurs_policy.c	2026-12-16 19:40:17.573594217 +1100
++++ b/runtime/spu/spurs_policy.c	2026-12-16 19:52:38.926886338 +1100
+@@ -24,6 +24,7 @@
+  */
+ #include "spu_context.h"
+ #include "spu_workload.h"
++#include "../../runtime/platform/win32_compat.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -364,7 +365,6 @@
+     static int s_endlog = -2;
+     if (s_endlog == -2) { const char* e = getenv("SPURS_PM_ENDLOG"); s_endlog = e ? atoi(e) : -1; }
+     extern volatile unsigned g_spu_putllc_count; extern uint8_t* vm_base;
+-    extern unsigned long long __stdcall GetTickCount64(void);
+     unsigned el_putllc = g_spu_putllc_count;
+     unsigned long long el_t0 = (s_endlog == (int)wid) ? GetTickCount64() : 0;
+     const int pm_halted = spu_run_with_halt(entry, ctx);
+diff -ruN a/runtime/syscalls/sys_ppu_thread.c b/runtime/syscalls/sys_ppu_thread.c
+--- a/runtime/syscalls/sys_ppu_thread.c	2026-12-16 19:40:17.577594201 +1100
++++ b/runtime/syscalls/sys_ppu_thread.c	2026-12-16 19:52:38.971886176 +1100
+@@ -20,6 +20,10 @@
+ #include <stddef.h>
+ #include "sys_ppu_thread.h"
+ #include "../platform/win32_compat.h"   /* GetCurrentThreadId on POSIX */
++#if !defined(_WIN32)
++DWORD_PTR ppu_sched_mask(void) { return 0; }
++#endif
++
+ #include <string.h>
+ #include <stdio.h>
+ #include <stdlib.h>   /* getenv (else return value truncated to int on x64) */
+@@ -145,6 +149,7 @@
+         if (strcmp(info->name, "gFKsE") == 0) {
+             g_s2b_gfkse_tid = (unsigned long)GetCurrentThreadId();
+         }
++#ifdef _WIN32
+         wchar_t wn[64];
+         int n = MultiByteToWideChar(CP_UTF8, 0, info->name, -1, wn, 64);
+         if (n > 0) {
+@@ -153,6 +158,7 @@
+             if (set == (SetDesc)-1) set = (SetDesc)(void*)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetThreadDescription");
+             if (set) set(GetCurrentThread(), wn);
+         }
++#endif
+     }
+ 
+     /* Invoke the recompiled entry point */

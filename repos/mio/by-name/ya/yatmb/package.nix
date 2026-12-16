@@ -27,13 +27,7 @@
   writeShellApplication,
   yoshimb,
   gameDump ? yoshimb,
-  cpu ? "v3",
 }:
-
-assert lib.assertOneOf "cpu" cpu [
-  "v3"
-  "v2"
-];
 
 let
   version = "0.6.2";
@@ -154,7 +148,9 @@ stdenv.mkDerivation (finalAttrs: {
   buildPhase = ''
     runHook preBuild
 
-    export ST_CPU_ARCH=${cpu}
+    # Portable x86-64-v3 codegen for every host of that microarch level.
+    # The Nix patch hardcodes -march=x86-64-v3 (no host autodetection / -march=native).
+    export ST_CPU_ARCH=v3
     export HOME="$TMPDIR/home"
     mkdir -p "$HOME" toolchain/vma
 
@@ -172,7 +168,13 @@ stdenv.mkDerivation (finalAttrs: {
     nup="''${dump[0]}"
 
     echo "Using game dump: $nup"
+    echo "Portable ISA target: -march=x86-64-v3"
 
+    share="$out/share/yatmb"
+
+    # All portable prep during nix build: ExeFS extract+verify, ARM64→C lift,
+    # TOTKRFS2 direct-.nup RomFS index, and the native x86-64-v3 link.
+    # GPU shader prewarm stays runtime-only (driver/GPU-specific, not arch-portable).
     st-recomp extract-nup "$nup" \
       --out build/extracted/yoshi102 \
       --only exefs \
@@ -188,7 +190,7 @@ stdenv.mkDerivation (finalAttrs: {
       --patches recomp/patches-yoshi102.txt \
       --jobs "$NIX_BUILD_CORES"
 
-    mkdir -p build/yoshi102 build/profile-yoshi102
+    mkdir -p build/yoshi102
     st-recomp romfs-index \
       --romfs "$nup" \
       --out build/yoshi102 \
@@ -199,17 +201,23 @@ stdenv.mkDerivation (finalAttrs: {
     # Direct-NUP index must be TOTKRFS2 (zero RomFS duplication).
     test "$(head -c 8 build/yoshi102/romfs-index.bin)" = "TOTKRFS2"
 
+    # Bake final store paths into modules.c (not /build sandbox paths).
     python3 tools/build_game.py \
       --version yoshi102 \
       --gen generated/yoshi102 \
       --out build/yoshi102 \
-      --exefs "$PWD/build/extracted/yoshi102/exefs" \
-      --romfs "$nup" \
-      --profile "$PWD/build/profile-yoshi102" \
+      --exefs "$share/exefs" \
+      --romfs "$share/romfs.nup" \
+      --profile "$share/profile" \
       --expected tools/data/expected-yoshi102.json \
       --jobs "$NIX_BUILD_CORES"
 
     test -x build/yoshi102/yatmb
+    grep -F -- '-march=x86-64-v3' build/yoshi102/build.ninja
+    if grep -F -- '-march=native' build/yoshi102/build.ninja; then
+      echo "refusing host-native codegen in build.ninja" >&2
+      exit 1
+    fi
 
     install -Dm755 ${rustTools}/bin/st-sm86-spirv build/yoshi102/ns2_xlate
     sha256sum build/yoshi102/ns2_xlate | cut -d' ' -f1 > build/yoshi102/ns2_xlate.id

@@ -1,6 +1,21 @@
 --- a/tools/build_game.py
 +++ b/tools/build_game.py
-@@ -921,7 +921,9 @@
+@@ -118,12 +118,8 @@
+     return False
+ 
+ 
+-_CPU_ENV = os.environ.get('ST_CPU_ARCH', '').strip().lower()
+-_DEFAULT_MARCH = 'x86-64-v2' if _CPU_ENV in ('v2', 'sse', 'sse4.2', 'x86-64-v2') else (
+-    'x86-64-v3' if _CPU_ENV in ('v3', 'avx2', 'x86-64-v3') else (
+-        'x86-64-v2' if '--make-runtime-lib' in sys.argv else ('x86-64-v3' if _host_has_x86_v3() else 'x86-64-v2')
+-    )
+-)
++# Nix package always targets portable x86-64-v3 (no host autodetection / -march=native).
++_DEFAULT_MARCH = 'x86-64-v3'
+ GEN_FLAGS = ['-O1', '-fno-strict-aliasing', '-Wno-return-type', '-Wno-unused-label', '-fvisibility=hidden',
+              f'-march={_DEFAULT_MARCH}']
+ RT_FLAGS = ['-O2', '-g', '-Wall', '-fno-strict-aliasing', f'-march={_DEFAULT_MARCH}']
+@@ -921,7 +917,9 @@
              sys.exit(f'{expected}: no exefs_sha256 for {missing}')
          write_if_changed(out / 'modules.c', module_glue(layout, linked, hashes, paths, args.version, title_id, short_name,
                           display_name, port_ver=exp_data.get('port_version'), display_ver=exp_data.get('display_version')))
