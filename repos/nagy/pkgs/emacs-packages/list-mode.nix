@@ -6,7 +6,7 @@
   ...
 }:
 let
-  upstream = builtins.getFlake "github:nagy/emacs-list-mode/21c836d6d0f0e95599f6990b815091830b0ba44d";
+  upstream = builtins.getFlake "github:nagy/emacs-list-mode/aebd12dd71caa26d5da769f1f3035efdd8cff6bb";
 in
 (mkEmacsPackage {
   inherit emacs;

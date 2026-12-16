@@ -5,7 +5,7 @@
   ...
 }:
 let
-  upstream = builtins.getFlake "github:nagy/emacs-pictl/9118d19aaad4944fa5b7209770ca96e762702d49";
+  upstream = builtins.getFlake "github:nagy/emacs-pictl/6ddb8177a0baebf4b0b0a2a613c872cf424d77ac";
   # `pictl-show-event' prints payloads in `json-ts-mode', whose suite needs
   # the parser.  An individual `tree-sitter-*' derivation is invisible to a
   # batch Emacs.

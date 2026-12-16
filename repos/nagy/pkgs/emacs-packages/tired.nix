@@ -6,7 +6,7 @@
   ...
 }:
 let
-  upstream = builtins.getFlake "github:nagy/tired/b7c9156179c9d98a672ee1458c6e870b4bdaa55c";
+  upstream = builtins.getFlake "github:nagy/tired/17a2df075e8a38ce417aa7c70c8afe44f4745300";
 in
 (mkEmacsPackage {
   inherit emacs;

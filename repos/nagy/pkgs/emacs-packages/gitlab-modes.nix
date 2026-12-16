@@ -4,10 +4,11 @@
   pkgs,
   evil,
   buffer-url,
+  list-mode,
   ...
 }:
 let
-  upstream = builtins.getFlake "github:nagy/emacs-gitlab-modes/a01fc1d06d2590c073765febec28ad11ff594231";
+  upstream = builtins.getFlake "github:nagy/emacs-gitlab-modes/5e254c5eb91689a0d4a23e5e6604cd4489b772e0";
 in
 (mkEmacsPackage {
   inherit emacs;
@@ -17,6 +18,7 @@ in
   buildRequires = [
     evil
     buffer-url
+    list-mode
   ];
   checkInputs = [
     pkgs.git

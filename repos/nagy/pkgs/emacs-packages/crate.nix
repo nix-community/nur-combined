@@ -5,7 +5,7 @@
   ...
 }:
 let
-  upstream = builtins.getFlake "github:nagy/crate.el/a24c06daaaa8b59908f86bb36d7fd9a7bf2c36e9";
+  upstream = builtins.getFlake "github:nagy/crate.el/5192ad8d7bc9a081af7610277c93307baa70ebaf";
 in
 # Built here rather than taken from the flake: the flake's `Package-Requires'
 # name its own pinned `list-mode', and a prebuilt package propagates that copy
