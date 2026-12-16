@@ -143,16 +143,6 @@ rec {
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "temari" = rec {
-      packageId = "temari";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "temari";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
   };
 
 
@@ -845,9 +835,9 @@ rec {
       };
       "baka-ac4-core" = rec {
         crateName = "baka-ac4-core";
-        version = "0.2.2";
+        version = "0.2.3";
         edition = "2024";
-        sha256 = "0525w4vzyabw82n122dxdj53c879a0pbqbiv588j7hs0q66j2wpl";
+        sha256 = "15b01jcnsdsmlw7f8c5ag5i9mi067yqj4shi43z8rv5187v47s10";
         libName = "baka_ac4_core";
         dependencies = [
           {
@@ -891,6 +881,10 @@ rec {
           {
             name = "baka-eac3";
             packageId = "baka-eac3";
+          }
+          {
+            name = "lewton";
+            packageId = "lewton";
           }
           {
             name = "oxideav-wavpack";
@@ -942,9 +936,9 @@ rec {
       };
       "baka-av3a-container" = rec {
         crateName = "baka-av3a-container";
-        version = "0.1.2";
+        version = "0.1.5";
         edition = "2024";
-        sha256 = "1w3llvn9hjiy5az7jkq3fxxv9r01b19fm23g95n0wx4p2ir2anwj";
+        sha256 = "1ss2gg4sk9lzqnygi00xld7anabx1banv5fxx7w0n3jda4dqpggh";
         libName = "baka_av3a_container";
         dependencies = [
           {
@@ -956,9 +950,9 @@ rec {
       };
       "baka-av3a-core" = rec {
         crateName = "baka-av3a-core";
-        version = "0.1.2";
+        version = "0.1.5";
         edition = "2024";
-        sha256 = "0q0mpdqglmbkk489gjblg8fqbkrpqhxjgx6w8h5mkna774y6ic2r";
+        sha256 = "1cspj0hpgxpk29ljcwsx5lxrv8d054kw7qvnr1kcj34f7ksq89ww";
         libName = "baka_av3a_core";
 
       };
@@ -1493,6 +1487,10 @@ rec {
         libName = "baka_proxy";
         dependencies = [
           {
+            name = "aes";
+            packageId = "aes";
+          }
+          {
             name = "axum";
             packageId = "axum";
           }
@@ -1503,6 +1501,10 @@ rec {
           {
             name = "base64";
             packageId = "base64 0.23.1";
+          }
+          {
+            name = "cbc";
+            packageId = "cbc";
           }
           {
             name = "futures-util";
@@ -1530,10 +1532,6 @@ rec {
           {
             name = "serde_json";
             packageId = "serde_json";
-          }
-          {
-            name = "temari";
-            packageId = "temari";
           }
           {
             name = "tokio";
@@ -5614,6 +5612,45 @@ rec {
           "spin_no_std" = [ "spin" ];
         };
       };
+      "lewton" = rec {
+        crateName = "lewton";
+        version = "0.10.2";
+        edition = "2015";
+        sha256 = "0c60fn004awg5c3cvx82d6na2pirf0qdz9w3b93mbcdakbglhyvp";
+        authors = [
+          "est31 <MTest31@outlook.com>"
+        ];
+        dependencies = [
+          {
+            name = "byteorder";
+            packageId = "byteorder";
+          }
+          {
+            name = "ogg";
+            packageId = "ogg";
+            optional = true;
+          }
+          {
+            name = "tinyvec";
+            packageId = "tinyvec";
+            features = [ "alloc" ];
+          }
+        ];
+        devDependencies = [
+          {
+            name = "ogg";
+            packageId = "ogg";
+          }
+        ];
+        features = {
+          "async_ogg" = [ "ogg" "ogg/async" "futures" "tokio-io" ];
+          "default" = [ "ogg" ];
+          "futures" = [ "dep:futures" ];
+          "ogg" = [ "dep:ogg" ];
+          "tokio-io" = [ "dep:tokio-io" ];
+        };
+        resolvedDefaultFeatures = [ "default" "ogg" ];
+      };
       "libc" = rec {
         crateName = "libc";
         version = "0.2.191";
@@ -6424,6 +6461,27 @@ rec {
         features = {
           "exception" = [ "objc_exception" ];
           "objc_exception" = [ "dep:objc_exception" ];
+        };
+      };
+      "ogg" = rec {
+        crateName = "ogg";
+        version = "0.8.0";
+        edition = "2015";
+        sha256 = "0vjxmqcv9252aj8byy70iy2krqfjknfcxg11lcyikj11pzlb8lb9";
+        authors = [
+          "est31 <MTest31@outlook.com>"
+        ];
+        dependencies = [
+          {
+            name = "byteorder";
+            packageId = "byteorder";
+          }
+        ];
+        features = {
+          "async" = [ "tokio-io" "futures" "bytes" ];
+          "bytes" = [ "dep:bytes" ];
+          "futures" = [ "dep:futures" ];
+          "tokio-io" = [ "dep:tokio-io" ];
         };
       };
       "ogg_pager" = rec {
@@ -10209,13 +10267,6 @@ rec {
           "proc-macro" = [ "proc-macro2/proc-macro" "syn/proc-macro" "quote/proc-macro" ];
         };
         resolvedDefaultFeatures = [ "default" "proc-macro" ];
-      };
-      "temari" = rec {
-        crateName = "temari";
-        version = "0.3.1";
-        edition = "2021";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./src/rust/vendor/temari; };type = [ "rlib" ];
-
       };
       "tempfile" = rec {
         crateName = "tempfile";
