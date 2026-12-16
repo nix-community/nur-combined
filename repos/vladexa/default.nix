@@ -37,6 +37,11 @@
   proton-cachyos-arm64 = pkgs.callPackage ./pkgs/proton-cachyos/package.nix {
     archVersion = "arm64";
   };
+  proton-cachyos-llvm = pkgs.callPackage ./pkgs/proton-cachyos/package.nix { withLLVM = true; };
+  proton-cachyos-v3-llvm = pkgs.callPackage ./pkgs/proton-cachyos/package.nix {
+    archVersion = "x86_64_v3";
+    withLLVM = true;
+  };
   # some-qt5-package = pkgs.libsForQt5.callPackage ./pkgs/some-qt5-package { };
   # ...
 }

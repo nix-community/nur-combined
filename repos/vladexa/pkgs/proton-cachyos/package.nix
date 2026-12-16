@@ -11,25 +11,33 @@
   # Can be overriden to x86_64_v3, and possibly arm64 but I can't test the last one.
   # I'm probably using v3
   archVersion ? "x86_64",
+  withLLVM ? false,
   gitUpdater,
 }:
+assert lib.assertMsg (!(archVersion == "arm64" && withLLVM)) "There are no LLVM builds for arm64";
 stdenvNoCC.mkDerivation (
   finalAttrs:
   let
-    fullname = "proton-cachyos-${finalAttrs.version}-slr-${archVersion}";
+    fullname = "proton-cachyos-${finalAttrs.version}-slr-${archVersion}${lib.optionalString withLLVM "-llvm"}";
     hashes = {
-      x86_64 = "sha256-U2p6IaV8oX824j2lVS1gv3V2vTn0OmrxgxSj5HFbWBU=";
-      x86_64_v3 = "sha256-xmBPlvACMk1KS+REzPStORjRsPl7E+BKz7dWAZDRnSI=";
-      arm64 = "sha256-QpIDYpiW4C6814MfkJ7J8S+vJ13Lcm+r5FeFj50uHZE=";
+      gcc = {
+        x86_64 = "sha256-V9x+cu+J+YquCt8lbNoPIQQ3IT8e9cTdveFdOq0BjNQ=";
+        x86_64_v3 = "sha256-Ju4kGiUWVXOV152xVSaIC5XpzS8Eqav5DTOFB71/Y0E=";
+        arm64 = "sha256-QpIDYpiW4C6814MfkJ7J8S+vJ13Lcm+r5FeFj50uHZE=";
+      };
+      llvm = {
+        x86_64 = "sha256-V9x+cu+J+YquCt8lbNoPIQQ3IT8e9cTdveFdOq0BjNQ=";
+        x86_64_v3 = "sha256-Ju4kGiUWVXOV152xVSaIC5XpzS8Eqav5DTOFB71/Y0E=";
+      };
     };
   in
   {
-    pname = "proton-cachyos-bin-${archVersion}";
+    pname = "proton-cachyos-bin-${archVersion}${lib.optionalString withLLVM "-llvm"}";
     version = "11.0-20261204";
 
     src = fetchzip {
       url = "https://github.com/CachyOS/proton-cachyos/releases/download/cachyos-${finalAttrs.version}-slr/${fullname}.tar.xz";
-      hash = hashes.${archVersion};
+      hash = hashes.${if withLLVM then "llvm" else "gcc"}.${archVersion};
     };
 
     dontUnpack = true;
