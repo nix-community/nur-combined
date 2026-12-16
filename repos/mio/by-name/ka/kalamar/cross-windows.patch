@@ -1,0 +1,54 @@
+--- a/tools/build_game.py	2026-12-17 09:30:26.952988731 +1100
++++ b/tools/build_game.py	2026-12-17 09:38:15.302192383 +1100
+@@ -77,7 +77,14 @@
+ from check_content import GENERATED_MARKER
+ 
+ WIN = os.name == 'nt'
+-if not WIN:
++# Nix (kalamar-windows): cross-compile a Windows PE from Linux with llvm-mingw. Set
++# KLM_CROSS_WINDOWS=1 before starting this script so WIN-gated sources, flags and the
++# .exe name are selected at import time; --toolchain then points at a Linux-hosted
++# llvm-mingw tree (bin/x86_64-w64-mingw32-clang), and --deps at the staged mingw libs.
++CROSS_WINDOWS = (not WIN) and os.environ.get('KLM_CROSS_WINDOWS') == '1'
++if CROSS_WINDOWS:
++    WIN = True
++if os.name != 'nt':
+     import resource
+ ROOT = Path(__file__).resolve().parent.parent
+ sys.path.insert(1, str(ROOT / 'recomp'))
+@@ -568,7 +575,8 @@
+             pairs[o] = theirs
+     # Ninja runs in the main checkout: the main build.ninja is relative to it, and the second checkout's runtime/ files carry newer
+     # mtimes that would make every object look stale. Header equality is checked byte for byte below.
+-    env = dict(os.environ, PATH=str(UCRT) + os.pathsep + os.environ.get('PATH', '')) if WIN else dict(os.environ)
++    env = dict(os.environ, PATH=str(UCRT) + os.pathsep + os.environ.get('PATH', '')) \
++        if WIN and not CROSS_WINDOWS else dict(os.environ)
+     targets = [ninja_path(t) for t in pairs.values()]
+     for i in range(0, len(targets), 200):
+         r = subprocess.run([str(NINJA), '-f', str(main_ninja), '-n', '-d', 'explain'] + targets[i:i + 200], cwd=MAIN_ROOT,
+@@ -933,9 +941,22 @@
+     suffix = '.exe' if WIN else ''
+     if args.toolchain:
+         TOOLCHAIN_BIN = (args.toolchain / 'bin').resolve()
+-        CLANG = TOOLCHAIN_BIN / f'clang{suffix}'
+-        AR = TOOLCHAIN_BIN / f'llvm-ar{suffix}'
+-        WINDRES = TOOLCHAIN_BIN / 'llvm-windres.exe'
++        if CROSS_WINDOWS:
++            for cand in (TOOLCHAIN_BIN / 'x86_64-w64-mingw32-clang', TOOLCHAIN_BIN / 'clang'):
++                if cand.is_file():
++                    CLANG = cand
++                    break
++            else:
++                sys.exit(f'no mingw clang in {TOOLCHAIN_BIN}')
++            AR = TOOLCHAIN_BIN / 'llvm-ar'
++            windres = TOOLCHAIN_BIN / 'llvm-windres'
++            WINDRES = windres if windres.is_file() else TOOLCHAIN_BIN / 'x86_64-w64-mingw32-windres'
++            if not NINJA.is_file():
++                NINJA = Path(shutil.which('ninja') or 'ninja')
++        else:
++            CLANG = TOOLCHAIN_BIN / f'clang{suffix}'
++            AR = TOOLCHAIN_BIN / f'llvm-ar{suffix}'
++            WINDRES = TOOLCHAIN_BIN / 'llvm-windres.exe'
+     if args.toolchain and WIN or args.deps and (args.toolchain or not WIN):   # Linux: --deps only, never deps-mingw
+         DEPS = (args.deps or DEFAULT_DEPS).resolve()
+         dlls = sorted((DEPS / 'bin').glob('*.dll')) if WIN else []
