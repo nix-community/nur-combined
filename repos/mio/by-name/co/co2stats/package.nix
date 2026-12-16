@@ -103,7 +103,8 @@ rustPlatform.buildRustPackage {
     description = "Desktop serial and keyboard reader for the CO2Card prototype (gpui/Rust)";
     homepage = "https://pcdoodle.com/co2";
     license = lib.licenses.unfree;
-    platforms = lib.platforms.linux ++ lib.platforms.darwin;
+    # gpui is built with Wayland/X11 backends and the Linux touch patch.
+    platforms = lib.platforms.linux;
     mainProgram = "co2stats";
   };
 }

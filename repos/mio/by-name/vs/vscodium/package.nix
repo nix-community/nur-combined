@@ -529,6 +529,7 @@ in
   };
 }).overrideAttrs
   (old: {
+    __noChroot = hostPlatform.isDarwin;
     postFixup =
       (old.postFixup or "")
       + ''

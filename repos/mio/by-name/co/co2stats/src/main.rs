@@ -11,7 +11,6 @@ use gpui_component::Disableable;
 use gpui_component::Root;
 use gpui_component::button::{Button, ButtonVariants};
 use gpui_component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
-use gpui_component::scroll::ScrollableElement;
 use gpui_platform::application;
 use rusqlite::{Connection, params};
 
@@ -142,6 +141,41 @@ impl ReadingStore {
         out
     }
 
+    /// Newest point strictly before `start`, but not older than `max_age` seconds.
+    /// Used so the chart line continues from the left edge of the visible range.
+    fn read_previous_point(
+        &self,
+        header: &str,
+        start: f64,
+        max_age: f64,
+    ) -> Option<ReadingPoint> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT timestamp, value FROM readings \
+                 WHERE header=?1 AND timestamp < ?2 AND timestamp >= ?3 \
+                 ORDER BY timestamp DESC, id DESC",
+            )
+            .unwrap();
+        let rows = stmt
+            .query_map(params![header, start, start - max_age], |r| {
+                Ok((r.get::<_, f64>(0)?, r.get::<_, Option<String>>(1)?))
+            })
+            .unwrap();
+        for row in rows.flatten() {
+            let value = row.1.unwrap_or_default();
+            if is_valid_value(header, &value)
+                && let Ok(v) = value.trim().parse::<f64>()
+            {
+                return Some(ReadingPoint {
+                    timestamp: row.0,
+                    value: v,
+                });
+            }
+        }
+        None
+    }
+
     /// Newest saved numeric value for one header, used to fill the top row
     /// when the app starts before any new reading arrives.
     fn latest_value(&self, header: &str) -> Option<String> {
@@ -246,7 +280,6 @@ fn now_secs() -> f64 {
 const RANGES: [&str; 6] = ["10m", "30m", "1h", "8h", "1d", "3d"];
 fn range_seconds(r: &str) -> i64 {
     match r {
-        "1m" => 60,
         "10m" => 600,
         "30m" => 1800,
         "1h" => 3600,
@@ -258,7 +291,6 @@ fn range_seconds(r: &str) -> i64 {
 }
 fn grid_step(r: &str) -> i64 {
     match r {
-        "1m" => 15,
         "10m" => 120,
         "30m" => 300,
         "1h" => 900,
@@ -266,6 +298,29 @@ fn grid_step(r: &str) -> i64 {
         "1d" => 21600,
         "3d" => 43200,
         _ => 120,
+    }
+}
+
+fn app_data_dir() -> std::path::PathBuf {
+    app_data_dir_from(
+        std::env::var_os("XDG_DATA_HOME").as_deref(),
+        std::env::var_os("HOME").as_deref(),
+    )
+}
+
+fn app_data_dir_from(
+    xdg_data_home: Option<&std::ffi::OsStr>,
+    home: Option<&std::ffi::OsStr>,
+) -> std::path::PathBuf {
+    if let Some(xdg) = xdg_data_home {
+        let xdg = std::path::Path::new(xdg);
+        if !xdg.as_os_str().is_empty() {
+            return xdg.join("co2stats");
+        }
+    }
+    match home {
+        Some(home) => std::path::Path::new(home).join(".local/share/co2stats"),
+        None => std::path::PathBuf::from("co2stats"),
     }
 }
 
@@ -394,7 +449,7 @@ fn run_serial(
     }
 }
 
-impl Drop for CharttyView {
+impl Drop for Co2StatsView {
     fn drop(&mut self) {
         self.serial_stop.store(true, Ordering::Relaxed);
     }
@@ -402,7 +457,7 @@ impl Drop for CharttyView {
 
 // ---------- app ----------
 
-struct CharttyView {
+struct Co2StatsView {
     store: Arc<ReadingStore>,
     headers: Vec<String>,
     prefixes: Vec<String>,
@@ -451,11 +506,9 @@ struct CharttyView {
     status_message: Option<String>,
 }
 
-impl CharttyView {
+impl Co2StatsView {
     fn new(_cx: &mut Context<Self>) -> Self {
-        let app_dir = std::env::var("HOME")
-            .map(|h| std::path::PathBuf::from(h).join(".local/share/co2stats"))
-            .unwrap_or_else(|_| std::path::PathBuf::from("."));
+        let app_dir = app_data_dir();
         std::fs::create_dir_all(&app_dir).ok();
         let store = Arc::new(ReadingStore::new(
             &app_dir.join("co2stats_readings.sqlite3"),
@@ -648,10 +701,12 @@ impl CharttyView {
         }
     }
 
+    /// Ask the card for its current schema and reading. `ATI` only returns the
+    /// identity string; `?` is what CharTTY uses to pull live values.
     fn request_refresh(&mut self) {
         if self.connected {
             self.last_refresh_check = now_secs();
-            self.send_serial("ATI");
+            self.send_serial("?");
         }
     }
 
@@ -675,8 +730,8 @@ impl CharttyView {
         }
         self.last_refresh_check = now;
         if !self.range_has_readings(now) {
-            self.log("No readings in range; asking card with ATI");
-            self.send_serial("ATI");
+            self.log("No readings in range; asking card with ?");
+            self.send_serial("?");
         }
     }
 
@@ -1122,20 +1177,18 @@ fn format_local_time(ts: f64) -> String {
 
 fn format_serial_port(p: &serialport::SerialPortInfo) -> String {
     let mut parts = vec![p.port_name.clone()];
-    match &p.port_type {
-        serialport::SerialPortType::UsbPort(info) => {
-            if let Some(m) = &info.manufacturer {
-                if !m.is_empty() {
-                    parts.push(m.clone());
-                }
-            }
-            if let Some(prod) = &info.product {
-                if !prod.is_empty() && !parts.contains(prod) {
-                    parts.push(prod.clone());
-                }
-            }
+    if let serialport::SerialPortType::UsbPort(info) = &p.port_type {
+        if let Some(m) = &info.manufacturer
+            && !m.is_empty()
+        {
+            parts.push(m.clone());
         }
-        _ => {}
+        if let Some(prod) = &info.product
+            && !prod.is_empty()
+            && !parts.contains(prod)
+        {
+            parts.push(prod.clone());
+        }
     }
     parts.join(" - ")
 }
@@ -1158,7 +1211,7 @@ fn panel() -> Div {
         .p_3()
 }
 
-impl Render for CharttyView {
+impl Render for Co2StatsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.input_state.is_none() {
             let input = cx.new(|cx| InputState::new(window, cx));
@@ -1351,6 +1404,9 @@ impl Render for CharttyView {
             let end = now_secs();
             let start = end - range_seconds(&self.active_range) as f64;
             let points = self.store.read_points(header, start, end);
+            let previous =
+                self.store
+                    .read_previous_point(header, start, LOG_DUMP_STEP_SECS);
             history = history.child(ranges);
             if points.is_empty() {
                 history = history.child(empty_chart("No readings in this time range"));
@@ -1361,6 +1417,7 @@ impl Render for CharttyView {
                     start,
                     end,
                     points,
+                    previous,
                 ));
             }
         } else {
@@ -1518,19 +1575,26 @@ fn reading_chart(
     start: f64,
     end: f64,
     readings: Vec<ReadingPoint>,
+    previous: Option<ReadingPoint>,
 ) -> impl IntoElement {
-    let data_min = readings
+    let mut line_points = Vec::with_capacity(readings.len() + usize::from(previous.is_some()));
+    if let Some(point) = previous {
+        line_points.push(point);
+    }
+    line_points.extend(readings.iter().cloned());
+    let data_min = line_points
         .iter()
         .map(|point| point.value)
         .fold(f64::INFINITY, f64::min);
-    let data_max = readings
+    let data_max = line_points
         .iter()
         .map(|point| point.value)
         .fold(f64::NEG_INFINITY, f64::max);
+    // Match CharTTY's fixed CO2 / humidity scales so short windows stay readable.
     let (min, max) = if header.eq_ignore_ascii_case("CO2") {
-        (data_min.min(400.), data_max.max(1200.))
+        (400., data_max.max(1200.))
     } else if header.eq_ignore_ascii_case("humidity") {
-        (data_min.min(0.), data_max.max(100.))
+        (0., 100.)
     } else {
         let pad = ((data_max - data_min) * 0.1).max(0.5);
         (data_min - pad, data_max + pad)
@@ -1546,11 +1610,13 @@ fn reading_chart(
             if right <= left || bottom <= top {
                 return;
             }
+            let span = (max - min).max(1e-9);
             let at = |x, y| bounds.origin + point(px(x), px(y));
             let plot = |reading: &ReadingPoint| {
+                let x_fraction = ((reading.timestamp - start) / (end - start)).clamp(0., 1.);
                 at(
-                    left + (right - left) * ((reading.timestamp - start) / (end - start)) as f32,
-                    bottom - (bottom - top) * ((reading.value - min) / (max - min)) as f32,
+                    left + (right - left) * x_fraction as f32,
+                    bottom - (bottom - top) * ((reading.value - min) / span) as f32,
                 )
             };
             for index in 0..=4 {
@@ -1593,14 +1659,14 @@ fn reading_chart(
                 }
             }
             let mut line = PathBuilder::stroke(px(2.));
-            if readings.len() == 1 {
+            if line_points.len() == 1 {
                 // One sample has no line of its own: draw a flat line across
                 // the chart at its value so the dot sits on a visible line.
-                let y = bottom - (bottom - top) * ((readings[0].value - min) / (max - min)) as f32;
+                let y = bottom - (bottom - top) * ((line_points[0].value - min) / span) as f32;
                 line.move_to(at(left, y));
                 line.line_to(at(right, y));
             } else {
-                for (index, reading) in readings.iter().enumerate() {
+                for (index, reading) in line_points.iter().enumerate() {
                     let position = plot(reading);
                     // Join all readings into one line, even across long gaps.
                     if index == 0 {
@@ -1613,8 +1679,7 @@ fn reading_chart(
             if let Ok(line) = line.build() {
                 window.paint_path(line, rgb(ACCENT));
             }
-            // Paint every recorded reading as a dot, so real samples are
-            // visible apart from the straight lines that connect them.
+            // Dots mark in-range samples only; the lead-in point is line continuity.
             for reading in &readings {
                 let position = plot(reading);
                 window.paint_quad(PaintQuad {
@@ -1671,7 +1736,7 @@ fn chart_label(label: String, origin: Point<Pixels>, window: &mut Window, cx: &m
 fn main() {
     application().run(|cx: &mut App| {
         gpui_component::init(cx);
-        let view = cx.new(|cx| CharttyView::new(cx));
+        let view = cx.new(|cx| Co2StatsView::new(cx));
         let view2 = view.downgrade();
         cx.spawn(async move |cx| {
             loop {
@@ -1713,17 +1778,17 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        CARD_LOG_WINDOW_SECS, CharttyView, LogDumpTimes, ReadingStore, SerialEvent, SerialFramer,
-        aligned_log_dump_end, format_local_time, is_card_identity, now_secs, readings_csv,
-        run_serial, trim_readings,
+        CARD_LOG_WINDOW_SECS, Co2StatsView, LOG_DUMP_STEP_SECS, LogDumpTimes, ReadingStore,
+        SerialEvent, SerialFramer, aligned_log_dump_end, app_data_dir_from, format_local_time,
+        is_card_identity, now_secs, readings_csv, run_serial, trim_readings,
     };
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, mpsc};
     use std::thread;
     use std::time::Duration;
 
-    fn test_view(store: Arc<ReadingStore>) -> CharttyView {
-        CharttyView {
+    fn test_view(store: Arc<ReadingStore>) -> Co2StatsView {
+        Co2StatsView {
             store,
             headers: vec![],
             prefixes: vec![],
@@ -1764,7 +1829,7 @@ mod tests {
         }
     }
 
-    fn view_with_schema(store: &Arc<ReadingStore>) -> CharttyView {
+    fn view_with_schema(store: &Arc<ReadingStore>) -> Co2StatsView {
         let mut view = test_view(store.clone());
         view.process_line("HEADER:");
         view.process_line("CO2,HUMIDITY,TEMPERATURE");
@@ -1853,7 +1918,7 @@ mod tests {
         view.serial_tx = Some(tx);
         view.select_range("10m");
         assert_eq!(view.active_range, "10m");
-        assert_eq!(rx.try_recv().unwrap(), "ATI");
+        assert_eq!(rx.try_recv().unwrap(), "?");
     }
 
     #[test]
@@ -1874,7 +1939,7 @@ mod tests {
         let mut empty_view = view_with_schema(&empty_store);
         empty_view.serial_tx = Some(empty_tx);
         empty_view.select_range("10m");
-        assert_eq!(empty_rx.try_recv().unwrap(), "ATI");
+        assert_eq!(empty_rx.try_recv().unwrap(), "?");
     }
 
     #[test]
@@ -1888,7 +1953,7 @@ mod tests {
             .add_reading_at(100.0, &["CO2".to_string()], &["500".to_string()])
             .unwrap();
         view.maybe_request_missing_readings(10_000.0);
-        assert_eq!(rx.try_recv().unwrap(), "ATI");
+        assert_eq!(rx.try_recv().unwrap(), "?");
         // Do not flood the card with requests.
         view.maybe_request_missing_readings(10_001.0);
         assert!(rx.try_recv().is_err());
@@ -1901,13 +1966,13 @@ mod tests {
     }
 
     #[test]
-    fn refresh_sends_ati_only_while_connected() {
+    fn refresh_sends_query_only_while_connected() {
         let store = Arc::new(ReadingStore::in_memory());
         let (tx, rx) = mpsc::channel();
         let mut view = view_with_schema(&store);
         view.serial_tx = Some(tx);
         view.request_refresh();
-        assert_eq!(rx.try_recv().unwrap(), "ATI");
+        assert_eq!(rx.try_recv().unwrap(), "?");
         assert!(rx.try_recv().is_err());
 
         view.connected = false;
@@ -1919,6 +1984,38 @@ mod tests {
         store
             .add_reading_at(ts, &[header.to_string()], &[value.to_string()])
             .unwrap();
+    }
+
+    #[test]
+    fn app_data_dir_prefers_xdg_data_home() {
+        assert_eq!(
+            app_data_dir_from(Some("/tmp/co2stats-xdg-test".as_ref()), Some("/home/dev".as_ref())),
+            std::path::PathBuf::from("/tmp/co2stats-xdg-test/co2stats")
+        );
+        assert_eq!(
+            app_data_dir_from(None, Some("/home/dev".as_ref())),
+            std::path::PathBuf::from("/home/dev/.local/share/co2stats")
+        );
+        assert_eq!(
+            app_data_dir_from(Some("".as_ref()), Some("/home/dev".as_ref())),
+            std::path::PathBuf::from("/home/dev/.local/share/co2stats")
+        );
+    }
+
+    #[test]
+    fn previous_point_is_the_newest_sample_just_before_the_range() {
+        let store = ReadingStore::in_memory();
+        add(&store, 100., "CO2", "400");
+        add(&store, 500., "CO2", "450");
+        add(&store, 900., "CO2", "500");
+        let previous = store
+            .read_previous_point("CO2", 800., LOG_DUMP_STEP_SECS)
+            .unwrap();
+        assert_eq!(previous.timestamp, 500.);
+        assert_eq!(previous.value, 450.);
+        assert!(store
+            .read_previous_point("CO2", 800., 100.)
+            .is_none());
     }
 
     #[test]
@@ -2102,7 +2199,7 @@ mod tests {
         let store = Arc::new(ReadingStore::in_memory());
         let mut view = view_with_schema(&store);
         let start = 1_200_000.0;
-        let dump = |view: &mut CharttyView, at: f64, values: [&str; 4]| {
+        let dump = |view: &mut Co2StatsView, at: f64, values: [&str; 4]| {
             view.process_line_at("LOG:1800", at);
             for value in values {
                 view.process_line_at(&format!("{value},40,20"), at + 1.0);
