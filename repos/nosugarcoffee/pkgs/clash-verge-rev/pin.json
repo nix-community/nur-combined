@@ -3,14 +3,14 @@
     "type": "github",
     "repo": "clash-verge-rev/clash-verge-rev"
   },
-  "version": "2.5.10",
+  "version": "2.6.0",
   "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v{version}/Clash.Verge_{version}_{arch}.dmg",
   "arch": {
     "aarch64-darwin": "aarch64",
     "x86_64-darwin": "x64"
   },
   "hash": {
-    "aarch64-darwin": "sha256-QNSn2kVD119XOlz8wxVDsLS/fgLKoSKpylBlSFlYWDk=",
-    "x86_64-darwin": "sha256-sdaThoDz5BG1lh5WWR+qqSyV6WdvVOv9+pi36rN0Aj4="
+    "aarch64-darwin": "sha256-4DYIMwJRA7A2vZsvNIApD5dwRhOel/gpJmAtqUPBO9Q=",
+    "x86_64-darwin": "sha256-uuVtwS7jcPXtGHH+hNyfugp3sT7fdarzZ/C5gRuvV7U="
   }
 }
