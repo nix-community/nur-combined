@@ -1,0 +1,33 @@
+--- a/runtime/nvn/vulkan/textures.c
++++ b/runtime/nvn/vulkan/textures.c
+@@ -553,8 +553,12 @@
+     if (ndead == cap_dead) { cap_dead = cap_dead ? cap_dead * 2 : 256; dead = realloc(dead, cap_dead * sizeof *dead); }
+     d.seq = vk_pending_seq();
+     if (d.view && view_trace())
++#ifdef _WIN32
+         { extern char __ImageBase; LOG("[vtrace] defer view %p seq %llu from +%llx\n", (void *)d.view, (unsigned long long)d.seq,
+               (unsigned long long)((char *)__builtin_return_address(0) - &__ImageBase)); }
++#else
++        { LOG("[vtrace] defer view %p seq %llu from %p\n", (void *)d.view, (unsigned long long)d.seq, __builtin_return_address(0)); }
++#endif
+     dead[ndead++] = d;
+ }
+ 
+@@ -994,8 +998,15 @@
+         if (nfail++ < 20) LOG("[vk] view failed: type %d fmt %d (image fmt %d) levels %u+%u layers %u+%u\n", type, fmt, b->format, lv0, nlv, ly0, nly);
+         return VK_NULL_HANDLE;
+     }
+-    if (view_trace()) { extern char __ImageBase; LOG("[vtrace] create view %p tex %p %ux%u type %d fmt %d lv %u+%u ly %u+%u seq %llu from +%llx\n", (void *)v, (void *)b, b->width, b->height, type, fmt, lv0, nlv, ly0, nly,
+-        (unsigned long long)vk_pending_seq(), (unsigned long long)((char *)__builtin_return_address(0) - &__ImageBase)); }
++    if (view_trace()) {
++#ifdef _WIN32
++        extern char __ImageBase; LOG("[vtrace] create view %p tex %p %ux%u type %d fmt %d lv %u+%u ly %u+%u seq %llu from +%llx\n", (void *)v, (void *)b, b->width, b->height, type, fmt, lv0, nlv, ly0, nly,
++        (unsigned long long)vk_pending_seq(), (unsigned long long)((char *)__builtin_return_address(0) - &__ImageBase));
++#else
++        LOG("[vtrace] create view %p tex %p %ux%u type %d fmt %d lv %u+%u ly %u+%u seq %llu from %p\n", (void *)v, (void *)b, b->width, b->height, type, fmt, lv0, nlv, ly0, nly,
++        (unsigned long long)vk_pending_seq(), __builtin_return_address(0));
++#endif
++    }
+     ViewEnt *e = &view_tab[slot];
+     if (e->b) { defer((Dead){.view = e->view}); vk_view_gen++; }  // evict (16 probes taken)
+     *e = (ViewEnt){b, k1, k2, v};

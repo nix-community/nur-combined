@@ -1,0 +1,15 @@
+--- a/runtime/ui/menu.mm
++++ b/runtime/ui/menu.mm
+@@ -625,8 +625,12 @@
+     char baloo[1024];
+     if (const char *f = getenv("LARECOMP_MENU_FONT")) strlcpy(baloo, f, sizeof baloo);  // (test) another weight / face
+     // FAST RMX: its launcher's face (Bahnschrift, Windows' own) in place of the rounded Baloo
++#ifdef _WIN32
+     bool fast_face = !game_is_las() && !getenv("LARECOMP_MENU_FONT") && access("C:/Windows/Fonts/bahnschrift.ttf", R_OK) == 0;
+     if (fast_face) strlcpy(baloo, "C:/Windows/Fonts/bahnschrift.ttf", sizeof baloo);
++#else
++    bool fast_face = false;
++#endif
+     if (fast_face || getenv("LARECOMP_MENU_FONT") || rt_resource("Baloo2-SemiBold.ttf", "third_party/fonts/Baloo2/Baloo2-SemiBold.ttf", baloo, sizeof baloo)) {
+         g_menu_font = io.Fonts->AddFontFromFileTTF(baloo, 39, &cfg, i18n_glyph_ranges());
+         i18n_merge_fonts(io.Fonts, 39, 0.8f);

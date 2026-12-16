@@ -1,0 +1,34 @@
+--- a/Makefile
++++ b/Makefile
+@@ -98,7 +98,9 @@
+ MINIZ    := build/miniz
+ EXPORTFLAG := -DLARECOMP_IOSEXPORT=$(IOSEXPORT)
+ ifeq ($(IOSEXPORT),1)
++ifeq ($(MINIZ_LIBS),)
+ MINIZ_OBJ := $(B)/third_party/miniz.o
++endif
+ else
+ RT_SRC   := $(filter-out runtime/zipfile.c runtime/iosexport.c,$(RT_SRC))
+ UI_SRC   := $(filter-out runtime/ui/ios_export_ui.mm,$(UI_SRC))
+@@ -157,7 +159,7 @@
+ # -rdynamic: crash backtraces name host functions (runtime/platform/linux.c). DEPS: an rpath to its lib/ too, so the
+ # game finds those libraries when run (the AppImage's own is set by tools/linux/package.sh)
+ LDFLAGS  := -fuse-ld=lld -rdynamic $(if $(DEPS),-L$(DEPS)/lib -Wl$(comma)-rpath$(comma)$(abspath $(DEPS))/lib) \
+-            -lSDL3 -lavformat -lavcodec -lavutil -lswscale -lvulkan $(SHADERC) -lpthread -ldl -lm
++            -lSDL3 -lavformat -lavcodec -lavutil -lswscale -lvulkan $(SHADERC) $(MINIZ_LIBS) -lopus -lz -lpthread -ldl -lm $(LINUX_LDFLAGS)
+ BACKEND_SRC := $(wildcard runtime/nvn/vulkan/*.c) $(wildcard runtime/nvn/vulkan/*.cpp)
+ BACKEND_OBJ := $(patsubst runtime/%.cpp,$(B)/rt/%.o,$(patsubst runtime/%.c,$(B)/rt/%.o,$(BACKEND_SRC)))
+ IMGUI_OBJ += $(B)/imgui/imgui_impl_vulkan.o
+@@ -328,8 +330,12 @@
+ $(B)/third_party/miniz.o: $(MINIZ)/.fetched
+ 	@mkdir -p $(dir $@)
+ 	$(CC) -O2 -g -fno-strict-aliasing -Wno-everything $(OSFLAGS) -c $(MINIZ)/miniz.c -o $@
++ifeq ($(MINIZ_LIBS),)
+ $(B)/rt/zipfile.o: $(MINIZ)/.fetched
+ $(B)/rt/zipfile.o: RTFLAGS += -I$(MINIZ)
++else
++$(B)/rt/zipfile.o: RTFLAGS += $(shell pkg-config --cflags miniz)
++endif
+ 
+ # Python: tools/venv (macOS, Linux: bin/python, Windows: Scripts/python.exe)
+ PY := $(firstword $(wildcard tools/venv/bin/python) $(wildcard tools/venv/Scripts/python.exe))

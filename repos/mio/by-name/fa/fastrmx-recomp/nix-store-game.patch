@@ -1,0 +1,61 @@
+--- a/runtime/ui/fast_game_files.inc
++++ b/runtime/ui/fast_game_files.inc
+@@ -31,6 +31,11 @@
+ std::thread g_build_thread;
+ bool g_code_ready;  // the game code for g_root is there (checked when the folder changes and when a build ends)
+ 
++// Nix (and similar) ships extracted game files + lasgame.so in the store. Never offer dump pickers or a rebuild.
++static bool store_game() {
++    const char *e = getenv("LARECOMP_STORE_GAME");
++    return e && *e && strcmp(e, "0");
++}
+ void code_check() { g_code_ready = g_game_state == G_OK && gamelib_present(g_root.c_str()); }
+ void build_progress_cb(double f, const char *step) {
+     g_build_pct = (int)(f * 100);
+@@ -494,6 +499,12 @@
+ 
+ // the rows of the PLAY page
+ void rows_game_files(SDL_Window *win, float cw) {
++    if (store_game()) {
++        const ImU32 good = IM_COL32(110, 230, 150, 255);
++        info_row("Game", g_game_state == G_OK ? g_game_msg.c_str() : "Bundled (Nix store)", good);
++        info_row("Game code", g_code_ready ? "Ready" : "Missing from this package", good);
++        return;
++    }
+     const ImU32 good = IM_COL32(110, 230, 150, 255), bad = IM_COL32(255, 110, 110, 255), busy = IM_COL32(255, 200, 90, 255);
+     int imp = g_import_state;
+     if (imp == IMP_RUNNING) info_row("Game", import_msg().c_str(), busy);
+@@ -551,6 +562,7 @@
+ // used until both steps are done (user 2026-12-08). Step 1 the player's game file, step 2 unpacking it and building
+ // the game code, with one progress bar.
+ void setup_popup(SDL_Window *win, bool ready) {
++    if (store_game()) return;
+     const char *id = "##setup";
+     if (ready) return;
+     if (!ImGui::IsPopupOpen(id)) ImGui::OpenPopup(id);
+--- a/runtime/ui/fast_launcher.mm
++++ b/runtime/ui/fast_launcher.mm
+@@ -961,7 +961,15 @@
+     return 0;
+ }
+ 
++static const char *store_game_root(const char *root) {
++    const char *store = getenv("LARECOMP_GAME_DIR");
++    if (!store || !*store) return root;
++    set_game_folder(store);
++    return g_game_state == G_OK ? g_root.c_str() : root;
++}
++
+ extern "C" const char *fast_direct_root(const char *root) {
++    root = store_game_root(root);
+     std::string saved;
+     game_path_load(&saved, &g_keys);
+     g_root = slashes(root ? root : "");
+@@ -971,6 +979,7 @@
+ }
+ 
+ extern "C" const char *fast_launcher_run(const char *root) {
++    root = store_game_root(root);
+     gamebuild_tidy();  // (an unpacked builder left over, or an older release's builder folders after an update)
+     {   // the folder chosen before, else the one given on the command line
+         std::string saved;
