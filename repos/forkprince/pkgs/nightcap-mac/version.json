@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.2.2",
+  "version": "0.2.3",
   "asset": {
     "file": "nightcap-mac_{version}-1_amd64.deb",
-    "hash": "sha256-knmn62B4YeWkBfz4SL/FQ8I+Y/SfoRZB2YELKlpsiBI=",
+    "hash": "sha256-rKY+gPALv1ofX8tvkkTBTxlL2fdA/FlayZpGdFOCuXU=",
     "unpack": false
   }
 }

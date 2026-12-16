@@ -10,13 +10,13 @@
   lib,
   ...
 }: let
-  version = "2026-12-14";
+  version = "2026-12-15";
 
   src = fetchFromGitHub {
     owner = "Equicord";
     repo = "Equicord";
     tag = version;
-    hash = "sha256-7atUv9xLVwEKstT3jKnNgaYGO9Ezd8WUBWnHk7KRIcQ=";
+    hash = "sha256-dBSvk46GObPtsRsseoXfJOEOr6PFDPdy7Rs2tRpb7Pw=";
   };
 
   pnpmVersion = "12.28.0";
