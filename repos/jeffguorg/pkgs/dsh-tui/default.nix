@@ -38,7 +38,7 @@ buildNpmPackage rec {
     '';
   };
 
-  npmDepsHash = "sha256-Me063EaGd1aLdNfd3mCqQeiINdItt9c6njqY6t7UZAw=";
+  npmDepsHash = "sha256-7dmqgRb5MG/wDGaSyfTqpKRUZAMnOl17sPpm7BWvKfA=";
 
   nativeBuildInputs = [
     makeBinaryWrapper

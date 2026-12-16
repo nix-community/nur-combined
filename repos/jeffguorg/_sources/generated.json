@@ -48,11 +48,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-Oc9WPhFL2Z8f3dpuEs0HMuLKYIrOr740Xs/UhEnb6kg=",
+            "sha256": "sha256-Re1pZ5MNsFVK+XDddoW0ibjjRivIGaEZGmDvoFDEldk=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.347/darwin-x64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.348/darwin-x64/claude"
         },
-        "version": "2.1.347"
+        "version": "2.1.348"
     },
     "claude-code-bin-amd64-linux": {
         "cargoLock": null,
@@ -63,11 +63,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-Tk7qmUym62hKwWG4l+GHGqKG2QC1fNegqBPJbNw5T7k=",
+            "sha256": "sha256-S52RxDn+YTZ9BseXqJSlmDi4K4s4FCVmA2HPBM/MUlc=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.347/linux-x64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.348/linux-x64/claude"
         },
-        "version": "2.1.347"
+        "version": "2.1.348"
     },
     "claude-code-bin-arm64-darwin": {
         "cargoLock": null,
@@ -78,11 +78,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-Xcnaxd7eUmuMn8e4zO68PItzHwv3BbpZtWmJdBKJTlc=",
+            "sha256": "sha256-qV2x54xryMhVT1uI89uIdrCZD2CUe/w5S/1qqyN97fw=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.347/darwin-arm64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.348/darwin-arm64/claude"
         },
-        "version": "2.1.347"
+        "version": "2.1.348"
     },
     "claude-code-bin-arm64-linux": {
         "cargoLock": null,
@@ -93,22 +93,22 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-3kvDXbmLT+Cev7Iu9AWqL3E7b7UXiVQLgq+Q12XDSHQ=",
+            "sha256": "sha256-45rF3LV0oLsgVcLhsZL57IHkornUL9B+f6EZ0E8G+O4=",
             "type": "url",
-            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.347/linux-arm64/claude"
+            "url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.348/linux-arm64/claude"
         },
-        "version": "2.1.347"
+        "version": "2.1.348"
     },
     "codex": {
         "cargoLock": {
             "codex-rs/Cargo.lock": [
-                "sha256-KPYgvk+sJ68urq3E+J_HlvAhv18s21kSCJ0f+z62ABA=/codex-rs/Cargo.lock",
+                "sha256-ls_Hb3jtxm2XpWPpIh3cDmAgs0PDv65oMxF1vXmSkLQ=/codex-rs/Cargo.lock",
                 {
                     "crossterm-0.29.0": "sha256-XI1HM9xpS152Fx49TEvnnXNOJ7ikKWVQaYDxg+/ngOg=",
                     "h3-0.0.8": "sha256-fgE0AMj5d4iattTC/yQwnACV8uEu+KR7wD29xfEm8M0=",
                     "mxc-sdk-1.1.0": "sha256-74e6KZTaErXycDIB5LxQduNvLhv1ULHlHmjmEW7sNmk=",
                     "nucleo-0.5.0": "sha256-Hm4SxtTSBrcWpXrtSqeO0TACbUxq3gizg1zD/6Yw/sI=",
-                    "rmcp-3.6.0": "sha256-yuWdAHp7ow5RkhQfnjot3Zxy17iGnkGdGYRB3T0kUgQ=",
+                    "rmcp-3.12.1": "sha256-KvrwZaTuDlPDLlHNCqg7fZeLUIKISkzsPSQOD5Dit8E=",
                     "runfiles-0.1.0": "sha256-uJpVLcQh8wWZA3GPv9D8Nt43EOirajfDJ7eq/FB+tek=",
                     "sqlx-core-0.9.0": "sha256-kLvUfUy6vmL9LYU7nzHv+iB6cIJm2CjDf9Yo6wpWrWg=",
                     "tokio-tungstenite-0.28.0": "sha256-fTNFTRNKyV6gwpoYzqKfBG1VKbF5Foh3OLwj9gkf44M=",
@@ -129,12 +129,12 @@
             "name": null,
             "owner": "openai",
             "repo": "codex",
-            "rev": "rust-v0.177.4",
-            "sha256": "sha256-KPYgvk+sJ68urq3E+J/HlvAhv18s21kSCJ0f+z62ABA=",
+            "rev": "rust-v0.178.0",
+            "sha256": "sha256-ls/Hb3jtxm2XpWPpIh3cDmAgs0PDv65oMxF1vXmSkLQ=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "rust-v0.177.4"
+        "version": "rust-v0.178.0"
     },
     "codex-bin-amd64-darwin": {
         "cargoLock": null,
@@ -145,11 +145,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-YReW94O4xm7UZ61CW4r8SCmy/dQb6PngjS9bocp8cHo=",
+            "sha256": "sha256-yjilmcxse2VDrZxgbsAeThAxgnnoRJnoQuweG9x/9Fw=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.4-darwin-x64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-darwin-x64.tgz"
         },
-        "version": "0.177.4"
+        "version": "0.178.0"
     },
     "codex-bin-amd64-linux": {
         "cargoLock": null,
@@ -160,11 +160,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-WeGjnCb++nncdXqqoL3LVBbWiwyyfw+BC2P2U8NwkYI=",
+            "sha256": "sha256-jlvcFaMxsUPhw1hjr4VfKcHUINl9VUiQaqQSoLowWO8=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.4-linux-x64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-linux-x64.tgz"
         },
-        "version": "0.177.4"
+        "version": "0.178.0"
     },
     "codex-bin-arm64-darwin": {
         "cargoLock": null,
@@ -175,11 +175,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-OOv+DXdKV8naog2wWSkTSfCO2O9wNJcUBVG9El2lkTE=",
+            "sha256": "sha256-43PSpXtEyXLcgIPZ1yLlOgJ2Uox+ApHztE3mygGdvPk=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.4-darwin-arm64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-darwin-arm64.tgz"
         },
-        "version": "0.177.4"
+        "version": "0.178.0"
     },
     "codex-bin-arm64-linux": {
         "cargoLock": null,
@@ -190,11 +190,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-vcfp9WRbrfqsWvJvFH58iFurlemGYsTU1J/M/7D5Cxw=",
+            "sha256": "sha256-Y0sjXO1PIXNEujo6PW7SHezfQch+mg9ZR3rofJM1lQ0=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.177.4-linux-arm64.tgz"
+            "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-linux-arm64.tgz"
         },
-        "version": "0.177.4"
+        "version": "0.178.0"
     },
     "create-tauri-app": {
         "cargoLock": {
@@ -336,11 +336,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-+o/8lolzHBQBnUzqlEK/V2JOga+Q+mBBvuGA9GUTWw0=",
+            "sha256": "sha256-rud7ggWBPOsphvclTxnDlACyfXgit5ovJbBLfsYVb7Q=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.21.2.tgz"
+            "url": "https://registry.npmjs.org/@deepseek-harness-tui/dsh-tui/-/dsh-tui-0.21.3.tgz"
         },
-        "version": "0.21.2"
+        "version": "0.21.3"
     },
     "garble": {
         "cargoLock": null,
@@ -432,11 +432,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-rtmPbywSwL2kbncnxDC0ODXFhd3jEugFihKl0uuaFxA=",
+            "sha256": "sha256-rXXe1k3Vlcb6Nc5ts8LMzS9Dq/EM40hg0TlxgXsn/pA=",
             "type": "url",
-            "url": "https://registry.npmjs.org/@moonshot-ai/kimi-code/-/kimi-code-2.10.0.tgz"
+            "url": "https://registry.npmjs.org/@moonshot-ai/kimi-code/-/kimi-code-2.10.1.tgz"
         },
-        "version": "2.10.0"
+        "version": "2.10.1"
     },
     "kwok": {
         "cargoLock": null,
@@ -468,11 +468,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-IIpqvhli6GFXr68TbEAFauQFO76LcjHDFu7hVSw8bz4=",
+            "sha256": "sha256-mR7zCS9QEAzPnXD0LwGlLNX1tvM+DLXK8LOlRR2rvio=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.6.1/omp-darwin-x64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.7.0/omp-darwin-x64"
         },
-        "version": "v19.6.1"
+        "version": "v19.7.0"
     },
     "oh-my-pi-bin-amd64-linux": {
         "cargoLock": null,
@@ -483,11 +483,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-zhhM7VrzhILSC+euXavoCA7xdeMMG+/nzWZniHvSVaM=",
+            "sha256": "sha256-EFmJWDIR3dsTqcVsDmcfOA4z8Vq39+SgQlDn6qRBohY=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.6.1/omp-linux-x64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.7.0/omp-linux-x64"
         },
-        "version": "v19.6.1"
+        "version": "v19.7.0"
     },
     "oh-my-pi-bin-arm64-darwin": {
         "cargoLock": null,
@@ -498,11 +498,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-PCmFellP1eu8VlIMqV5tPubyJlczs9VXcG5/GeBHoZA=",
+            "sha256": "sha256-85IUfvg23hmCN12Ds0Sb85T8re8PW4ScAI5mDheupqs=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.6.1/omp-darwin-arm64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.7.0/omp-darwin-arm64"
         },
-        "version": "v19.6.1"
+        "version": "v19.7.0"
     },
     "oh-my-pi-bin-arm64-linux": {
         "cargoLock": null,
@@ -513,11 +513,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-wMXEwku/uRNOYA9FFOUu2RvV6G0vRcsiWurFJy3FRKc=",
+            "sha256": "sha256-APMF5MHyM/+WiT7Qwkg6AMqitzJ32gh+PWKExMk3JDU=",
             "type": "url",
-            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.6.1/omp-linux-arm64"
+            "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.7.0/omp-linux-arm64"
         },
-        "version": "v19.6.1"
+        "version": "v19.7.0"
     },
     "pi-agent": {
         "cargoLock": null,
