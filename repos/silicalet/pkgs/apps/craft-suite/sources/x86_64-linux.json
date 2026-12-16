@@ -25,9 +25,9 @@
     "version": "0.26.0"
   },
   "figcraft": {
-    "hash": "sha256-+UrJTUQV7VPYgHIH2cxFBhYv7H3VeAnEoZkERX8q+CY=",
-    "url": "https://github.com/storytold/figcraft/releases/download/v0.20.0/figcraft-0.20.0-linux-x86_64.tar.gz",
-    "version": "0.20.0"
+    "hash": "sha256-ie/h7jz90duZr+MZQoBFBBUJod7B5krdzdPgZmLlZ7c=",
+    "url": "https://github.com/storytold/figcraft/releases/download/v0.21.0/figcraft-0.21.0-linux-x86_64.tar.gz",
+    "version": "0.21.0"
   },
   "filmcraft": {
     "hash": "sha256-iZ6ILgsJ7Lt/OQOzurxh53T7nFFwdOPwxHr7G5G5oXI=",
