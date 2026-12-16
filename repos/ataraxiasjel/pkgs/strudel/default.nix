@@ -19,7 +19,7 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "strudel";
-  version = "0-unstable-2026-12-15";
+  version = "0-unstable-2026-12-16";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -28,8 +28,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     domain = "codeberg.org";
     owner = "uzu";
     repo = "strudel";
-    rev = "507c85a9a1220dbd11574ce44e5c33785e6cb224";
-    hash = "sha256-2/iVLCfmoWa6yDhtePUO2qRkuVZ1/Ajez43lCUqO6yY=";
+    rev = "263ce7c61d78ec2aae76fa4efb4960b08d1e5bbb";
+    hash = "sha256-j37oU3Gn3UkH63Lnhd+avGFSpIw1bL6g1SClgigbeBw=";
   };
 
   pnpmDeps = fetchPnpmDeps {
