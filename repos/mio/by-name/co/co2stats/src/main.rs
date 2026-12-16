@@ -60,7 +60,7 @@ impl ReadingStore {
     ) -> rusqlite::Result<()> {
         let tx = self.conn.unchecked_transaction()?;
         for (header, value) in headers.iter().zip(values) {
-            if !header.is_empty() {
+            if !header.is_empty() && is_valid_value(header, value) {
                 tx.execute(
                     "INSERT OR IGNORE INTO readings(timestamp, header, value) VALUES (?1, ?2, ?3)",
                     params![ts, header, value],
@@ -83,7 +83,7 @@ impl ReadingStore {
     ) -> rusqlite::Result<()> {
         let tx = self.conn.unchecked_transaction()?;
         for (header, value) in headers.iter().zip(values) {
-            if header.is_empty() {
+            if header.is_empty() || !is_valid_value(header, value) {
                 continue;
             }
             let duplicate: bool = tx.query_row(
@@ -129,8 +129,9 @@ impl ReadingStore {
             .unwrap();
         let mut out = Vec::new();
         for row in rows.flatten() {
-            if let Ok(v) = row.1.unwrap_or_default().parse::<f64>()
-                && v.is_finite()
+            let value = row.1.unwrap_or_default();
+            if is_valid_value(header, &value)
+                && let Ok(v) = value.trim().parse::<f64>()
             {
                 out.push(ReadingPoint {
                     timestamp: row.0,
@@ -139,6 +140,27 @@ impl ReadingStore {
             }
         }
         out
+    }
+
+    /// Newest saved numeric value for one header, used to fill the top row
+    /// when the app starts before any new reading arrives.
+    fn latest_value(&self, header: &str) -> Option<String> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT value FROM readings WHERE header=?1 ORDER BY timestamp DESC, id DESC")
+            .unwrap();
+        let rows = stmt
+            .query_map(params![header], |r| r.get::<_, Option<String>>(0))
+            .unwrap();
+        for row in rows.flatten() {
+            if let Some(value) = row {
+                let value = value.trim();
+                if is_valid_value(header, value) {
+                    return Some(value.to_string());
+                }
+            }
+        }
+        None
     }
 
     fn get_setting(&self, key: &str) -> Option<String> {
@@ -171,8 +193,33 @@ impl ReadingStore {
                 r.get::<_, Option<String>>(2)?.unwrap_or_default(),
             ))
         })?;
-        rows.collect()
+        let mut out = Vec::new();
+        for row in rows {
+            let (ts, header, value) = row?;
+            if !header.is_empty() && is_valid_value(&header, &value) {
+                out.push((ts, header, value));
+            }
+        }
+        Ok(out)
     }
+}
+
+/// Reject values a CO2 card sensor cannot really produce, such as 0 ppm CO2
+/// or humidity outside 0-100 %.
+fn is_valid_value(header: &str, value: &str) -> bool {
+    let Ok(value) = value.trim().parse::<f64>() else {
+        return false;
+    };
+    if !value.is_finite() {
+        return false;
+    }
+    if header.eq_ignore_ascii_case("CO2") {
+        return value > 0.0;
+    }
+    if header.eq_ignore_ascii_case("HUMIDITY") {
+        return (0.0..=100.0).contains(&value);
+    }
+    true
 }
 
 /// Delete the oldest rows until no more than `keep` rows remain.
@@ -456,6 +503,7 @@ impl CharttyView {
             exporting: false,
             status_message: None,
         };
+        v.load_latest_values();
         v.refresh_ports();
         if !last_port.is_empty() {
             for (i, (_, dev)) in v.available_ports.iter().enumerate() {
@@ -465,6 +513,16 @@ impl CharttyView {
             }
         }
         v
+    }
+
+    fn load_latest_values(&mut self) {
+        for (i, header) in self.headers.iter().enumerate() {
+            if let Some(value) = self.store.latest_value(header)
+                && let Some(slot) = self.raw_values.get_mut(i)
+            {
+                *slot = value;
+            }
+        }
     }
 
     fn log(&mut self, line: &str) {
@@ -644,6 +702,8 @@ impl CharttyView {
         }
         self.expecting_log_dump = true;
         self.recovery_pending = true;
+        self.log_dump_active = false;
+        self.log_dump_times = None;
         self.log_request_deadline = Some(now_secs() + 20.0);
         self.send_serial(&format!("AT+LOG={}", secs));
     }
@@ -751,9 +811,16 @@ impl CharttyView {
                 } else if values.len() == self.headers.len()
                     && values.iter().any(|value| !value.is_empty())
                 {
-                    let values = self.clean_values(&values);
+                    let mut values = self.clean_values(&values);
+                    for (i, v) in values.iter_mut().enumerate() {
+                        let header = self.headers.get(i).cloned().unwrap_or_default();
+                        if !v.is_empty() && !is_valid_value(&header, v) {
+                            self.log(&format!("! Ignored invalid {header} reading: {v}"));
+                            *v = String::new();
+                        }
+                    }
                     for (i, v) in values.iter().enumerate() {
-                        if i < self.raw_values.len() {
+                        if i < self.raw_values.len() && !v.is_empty() {
                             self.raw_values[i] = v.clone();
                         }
                     }
@@ -1526,13 +1593,21 @@ fn reading_chart(
                 }
             }
             let mut line = PathBuilder::stroke(px(2.));
-            for (index, reading) in readings.iter().enumerate() {
-                let position = plot(reading);
-                // Join all readings into one line, even across long gaps.
-                if index == 0 {
-                    line.move_to(position);
-                } else {
-                    line.line_to(position);
+            if readings.len() == 1 {
+                // One sample has no line of its own: draw a flat line across
+                // the chart at its value so the dot sits on a visible line.
+                let y = bottom - (bottom - top) * ((readings[0].value - min) / (max - min)) as f32;
+                line.move_to(at(left, y));
+                line.line_to(at(right, y));
+            } else {
+                for (index, reading) in readings.iter().enumerate() {
+                    let position = plot(reading);
+                    // Join all readings into one line, even across long gaps.
+                    if index == 0 {
+                        line.move_to(position);
+                    } else {
+                        line.line_to(position);
+                    }
                 }
             }
             if let Ok(line) = line.build() {
@@ -1900,6 +1975,41 @@ mod tests {
         let times: Vec<f64> = points.iter().map(|p| p.timestamp).collect();
         assert_eq!(times, [10., 30.]);
         assert!(store.read_points("CO2", 21., 29.).is_empty());
+    }
+
+    #[test]
+    fn startup_shows_the_latest_saved_value_for_each_header() {
+        let store = Arc::new(ReadingStore::in_memory());
+        add(&store, 10., "CO2", "400");
+        add(&store, 20., "CO2", "520");
+        add(&store, 15., "Temp", "21.5");
+        let mut view = test_view(store.clone());
+        view.headers = vec!["Temp".to_string(), "CO2".to_string(), "Empty".to_string()];
+        view.raw_values = vec![String::new(); 3];
+        view.load_latest_values();
+        assert_eq!(view.raw_values, ["21.5", "520", ""]);
+    }
+
+    #[test]
+    fn erroneous_readings_are_filtered_out() {
+        let store = ReadingStore::in_memory();
+        add(&store, 10., "CO2", "0");
+        add(&store, 20., "CO2", "520");
+        add(&store, 30., "HUMIDITY", "150");
+        add(&store, 40., "TEMPERATURE", "-5");
+        assert_eq!(store.read_points("CO2", 0., 100.).len(), 1);
+        assert_eq!(store.latest_value("CO2").as_deref(), Some("520"));
+        assert!(store.read_points("HUMIDITY", 0., 100.).is_empty());
+        assert_eq!(store.read_points("TEMPERATURE", 0., 100.)[0].value, -5.);
+
+        // A live CO2 reading of 0 does not replace the top row value.
+        let store = Arc::new(ReadingStore::in_memory());
+        let mut view = view_with_schema(&store);
+        view.process_line_at("500,40,21", 100.0);
+        assert_eq!(view.raw_values[0], "500");
+        view.process_line_at("0,40,21", 200.0);
+        assert_eq!(view.raw_values[0], "500");
+        assert_eq!(store.read_points("CO2", 0., 1_000.).len(), 1);
     }
 
     #[test]
