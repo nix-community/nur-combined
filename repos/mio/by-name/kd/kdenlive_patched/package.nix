@@ -141,6 +141,8 @@ base.overrideAttrs (old: {
     platforms = (old.meta.platforms or [ ]) ++ lib.platforms.darwin;
   };
 
+  __noChroot = isDarwin;
+
   preFixup =
     (old.preFixup or "")
     + lib.optionalString isDarwin ''

@@ -87,6 +87,7 @@ stdenv.mkDerivation (finalAttrs: {
   # Gradle MITM + daemon need loopback IPC. Darwin sandbox treats Java
   # dual-stack ::ffff:127.0.0.1 as remote (NixOS/nix#11270). Unused on Linux.
   __darwinAllowLocalNetworking = true;
+  __noChroot = stdenv.hostPlatform.isDarwin;
   sandboxProfile = lib.optionalString stdenv.hostPlatform.isDarwin ''
     (allow network-inbound (local ip "*:*"))
     (allow network-outbound (local ip "*:*"))

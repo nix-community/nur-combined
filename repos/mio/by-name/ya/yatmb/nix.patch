@@ -1,0 +1,28 @@
+--- a/tools/build_game.py
++++ b/tools/build_game.py
+@@ -921,7 +921,9 @@
+             sys.exit(f'{expected}: no exefs_sha256 for {missing}')
+         write_if_changed(out / 'modules.c', module_glue(layout, linked, hashes, paths, args.version, title_id, short_name,
+                          display_name, port_ver=exp_data.get('port_version'), display_ver=exp_data.get('display_version')))
+-        if (paths['romfs'] / 'index.json').is_file():
++        if (out / 'romfs-index.bin').is_file() and (out / 'romfs_config.h').is_file():
++            print(f'romfs index: reusing {out / "romfs-index.bin"}')
++        elif (paths['romfs'] / 'index.json').is_file():
+             count, size, dt = romfs_index.write(paths['romfs'], out)
+             print(f'romfs index: {count} files, {mib(size)}, {dt:.1f} s')
+         else:
+--- a/runtime/cfg.c
++++ b/runtime/cfg.c
+@@ -760,6 +760,12 @@
+ 
+ static int find_ini(void) {
+     if (ini_path[0]) return 1;
++    const char *env_ini = getenv("NS2_INI");
++    if (!env_ini || !*env_ini) env_ini = getenv("YATMB_INI");
++    if (env_ini && *env_ini && strlen(env_ini) < sizeof ini_path) {
++        snprintf(ini_path, sizeof ini_path, "%s", env_ini);
++        return 1;
++    }
+     char path[1024];
+     if (!plat_exe_path(path, sizeof path)) return 0;
+     char *cut = plat_last_sep(path);
