@@ -5,7 +5,7 @@ with import ./library/override-utils.lib.nix { inherit stable; nur = ./nur.nix; 
 let
   inherit (builtins) head match;
   inherit (lib) escapeShellArg makeBinPath versionAtLeast;
-  inherit (stable) lib;
+  inherit (stable) fetchpatch2 lib;
 
   community-vscode-extensions = (import <community-vscode-extensions>).extensions.${stable.stdenv.hostPlatform.system}.forVSCodeVersion resolved.vscodium.vscodeVersion;
   open-vsx = { _name = "open-vsx"; vscode-extensions = community-vscode-extensions.open-vsx; };
@@ -85,6 +85,7 @@ specify {
   meshtastic-url = any;
   minemap = any;
   mozjpeg-simple = any;
+  nftables.patch = fetchpatch2 { url = "https://raw.githubusercontent.com/openwrt/openwrt/57522cbddc4ab9d46b58e30d4e34bd3acef95637/package/network/utils/nftables/patches/100-cache-filter-set-elements.patch"; hash = "sha256-utYsXY/YOtw19HUP0RY0mP5BSKgIAFYglOyxK1A3ay4="; }; # Workaround to https://bugzilla.netfilter.org/show_bug.cgi?id=1735
   nix-preview = any;
   nom-wrappers = any;
   off = any;
