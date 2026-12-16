@@ -191,10 +191,10 @@
   };
   dsh = {
     pname = "dsh";
-    version = "0.3.0-rc.2";
+    version = "0.3.0-rc.3";
     src = fetchurl {
-      url = "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.3.0-rc.2.tgz";
-      sha256 = "sha256-6nYyzlDeVy1Vq9JMo0coegTRHIswJRQKPmUoHtK89Dk=";
+      url = "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.3.0-rc.3.tgz";
+      sha256 = "sha256-GitSXViSoaXHZVjRXRzFmbLa48T+UmbicXLD0V3ce40=";
     };
   };
   dsh-tui = {
