@@ -5,37 +5,42 @@
   ...
 }:
 let
-  inherit (builtins)
-    any
-    concatLists
-    filter
-    head
-    map
-    match
-    readFile
-    ;
-  inherit (lib)
-    concatStringsSep
-    hasPrefix
-    hasSuffix
-    removePrefix
-    sort
-    splitString
-    ;
-
   cfg = config.networking.adblock;
-  recipes = map (list: "${cfg.blocklistPackage.${list}}/hosts") cfg.recipe;
-  recipeLines = concatLists (map (f: splitString "\n" (readFile f)) recipes);
-  shouldBlock = a: !(any (b: a == b || (hasSuffix ".${b}" a)) cfg.allowedHosts);
-  stripComments = s: head (match "^([^# ]*)( *#.*)?$" s);
-  blocked = sort (a: b: a <= b) (
-    filter (a: a != "0.0.0.0" && (shouldBlock a)) (
-      map (a: stripComments (removePrefix "0.0.0.0 " a)) (filter (hasPrefix "0.0.0.0 ") recipeLines)
-    )
-  );
 
-  extraHosts = concatStringsSep "\n" (map (a: "0.0.0.0 ${a}") blocked);
-  unboundCfg = concatStringsSep "\n" (map (a: ''local-zone: "${a}." always_refuse'') blocked);
+  # The blocklist is filtered when this derivation is built, not during evaluation. Reading the
+  # lists with builtins.readFile would be import-from-derivation, and processing hundreds of
+  # thousands of lines in Nix is slow.
+  blocklist =
+    pkgs.runCommandLocal "adblock"
+      {
+        recipes = map (list: "${cfg.blocklistPackage.${list}}/hosts") cfg.recipe;
+        allowedHosts = lib.concatStringsSep " " cfg.allowedHosts;
+        nativeBuildInputs = [ pkgs.gawk ];
+      }
+      ''
+        mkdir -p $out
+        # Keep "0.0.0.0 <host>" entries, strip trailing comments, and drop hosts that are
+        # allowed, either exactly or as a subdomain of an allowed host.
+        awk -v allowed="$allowedHosts" '
+          BEGIN { n = split(allowed, allow, " ") }
+          /^0\.0\.0\.0 / {
+            host = substr($0, 9)
+            sub(/ *#.*$/, "", host)
+            if (host == "0.0.0.0") next
+            for (i = 1; i <= n; i++) {
+              b = allow[i]
+              if (host == b) next
+              if (length(host) > length(b) && substr(host, length(host) - length(b)) == "." b) next
+            }
+            print host
+          }
+        ' $recipes | LC_ALL=C sort > blocked
+
+        # Start with a newline: /etc/hosts is a plain concatenation of networking.hostFiles, and
+        # the file before this one may not end with a newline.
+        { echo; sed 's/^/0.0.0.0 /' blocked; } > $out/hosts
+        sed 's/.*/local-zone: "&." always_refuse/' blocked > $out/unbound.conf
+      '';
 in
 {
   options.networking.adblock = {
@@ -87,9 +92,9 @@ in
     };
   };
   config = lib.mkIf config.networking.adblock.enable {
-    networking.extraHosts = lib.mkIf cfg.extraHosts.enable extraHosts;
+    networking.hostFiles = lib.mkIf cfg.extraHosts.enable [ "${blocklist}/hosts" ];
     services.unbound.settings.server.include = lib.mkIf cfg.unbound.enable [
-      "${pkgs.writeText "unbound-adblock.conf" unboundCfg}"
+      "${blocklist}/unbound.conf"
     ];
   };
 }
