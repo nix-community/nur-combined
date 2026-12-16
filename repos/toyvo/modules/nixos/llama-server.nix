@@ -53,7 +53,7 @@ in
 
     contextSize = lib.mkOption {
       type = lib.types.nullOr lib.types.ints.positive;
-      default = 524288;
+      default = 200000;
       description = ''
         Router-wide context size in tokens (-c). Lower if the box OOMs.
         A command-line `-c` beats any `ctx-size` in a models preset, so set

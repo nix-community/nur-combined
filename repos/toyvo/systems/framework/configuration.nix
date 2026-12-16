@@ -131,19 +131,19 @@
     # (24GB UMA: K_M 14.4 + KV 2 + rs 0.6 + compute ~0.5 = ~17.5GB).
     # null: context comes from the presets below (a CLI -c would override
     # them). [*] keeps 32768 for the other models; Qwen4 sets 524288.
-    contextSize = null;
+    contextSize = 200000;
     modelsPreset = pkgs.writeText "llama-models.ini" ''
       version = 1
 
       [*]
-      ctx-size = 524288
+      ctx-size = 200000
 
       ; Qwen4-35B-A3B UD-IQ4_XS for pi at ~500k. Weights ~20.5GB on GPU,
       ; 11.5GB engram table stays mmapped on NVMe (lazy). Only 10 of 40
       ; layers carry a regular KV cache, so q8_0 KV at 512k is est. ~4GB
       ; (unverified; measure). MTP head ships inside the GGUF.
       [Qwen4-35B-A3B-UD-IQ4_XS]
-      ctx-size = 524288
+      ctx-size = 200000
       cache-type-k = q8_0
       cache-type-v = q8_0
       spec-type = draft-mtp
