@@ -1,10 +1,10 @@
 {
   "hashes": {
-    "aarch64-darwin": "sha256-E7BI/epu/fNNsanDGEFUTTL5Djb/oGIlJcaWybtP9Tg=",
-    "aarch64-linux": "sha256-ohq7Vsj4Io3vUuCBo9LVQeMBTWlfZX0Vwyql1i9bXXM=",
-    "x86_64-darwin": "sha256-JSeuTKiodjZ/dSSmZrp9XvMx0+OKNfQNS47i+HwUS+4=",
-    "x86_64-linux": "sha256-nRoTPGGku2m0g3217SLixxfEzayO1oe07hb1OM77V6c="
+    "aarch64-darwin": "sha256-ByQU7KAVSJYFjGE02sm4pxn37aZ78NIt26gQffGxMBY=",
+    "aarch64-linux": "sha256-s49UvGIoK80041qY1zmTAhKe87e0pzsEcewsU2sCvZo=",
+    "x86_64-darwin": "sha256-LSKnMGrBy2+RW460Cq61AvehbyWTwMebZ9wFfGjLDjs=",
+    "x86_64-linux": "sha256-4+ByDFYmdGShZg4xZ2s7tTABtbX5DREbgb73aKUSxWY="
   },
-  "rexPlugin": "sha256-mQCpFijr8LUz4S0lFG0yeVIzhxmKWmczNENV7GcqVsg=",
-  "version": "0.21.2"
+  "rexPlugin": "sha256-WXvWsBJDuZuxsxXsnmuq9u8Cu58lfOL+JxO6IbnkWA0=",
+  "version": "0.21.3"
 }
