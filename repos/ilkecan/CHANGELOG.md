@@ -2,6 +2,10 @@
 
 Backwards-incompatible changes, by commit date. Later changes that make an entry outdated are listed too.
 
+## 2026-12-16
+
+- The Home Manager option `programs.scopebuddy.commandPrefix` and its counterparts in `profiles` and `apps` have been removed because ScopeBuddy has no such setting. Prepend the command to `$command` in `extraConfig` instead. For example, replace `commandPrefix = [ "gamemoderun" ];` with `extraConfig = ''command="gamemoderun $command"'';`.
+
 ## 2026-12-14
 
 - `lib.writeNushellScript` has been removed. Use `pkgs.writers.writeNu`, which checks the script with `nu-check` since https://github.com/NixOS/nixpkgs/commit/772d673fc0f701bc1eda79ef9a3f79c78041ae33. For example, replace `lib.writeNushellScript pkgs name text` with `pkgs.writers.writeNu name text`.

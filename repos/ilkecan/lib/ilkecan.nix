@@ -48,6 +48,8 @@ in
 
   INFINITY = 1.0e308 * 2;
 
+  INT_MAX = 9223372036854775807;
+
   callExpression =
     pkgs: fn:
     let
