@@ -1,7 +1,7 @@
 {
   lib,
   stdenv,
-  buildGoModule,
+  buildGoLatestModule,
   copyDesktopItems,
   desktop-file-utils,
   imagemagick,
@@ -12,6 +12,7 @@
   cairo,
   gdk-pixbuf,
   glib,
+  go_latest,
   gtk3,
   pango,
   poppler,
@@ -20,7 +21,7 @@
   source ? sources.arcmd,
 }:
 
-buildGoModule (finalAttrs: {
+buildGoLatestModule (finalAttrs: {
   inherit (source)
     pname
     version
@@ -31,6 +32,10 @@ buildGoModule (finalAttrs: {
   __structuredAttrs = true;
 
   subPackages = [ "cmd/arcmd" ];
+
+  postPatch = ''
+    sed -i -E "s/^go [0-9.]+$/go ${go_latest.version}/" go.mod
+  '';
 
   # Upstream builds with cgo disabled; purego loads GTK + poppler at runtime.
   env.CGO_ENABLED = 0;
