@@ -363,13 +363,13 @@
             "fetchSubmodules": false,
             "leaveDotGit": false,
             "name": null,
-            "rev": "91a21b28a128eebb7c5c2570aa38124fe831bda1",
-            "sha256": "sha256-PoCkvJzZy+Aa4qPtHtQcDLPFXrVdD0R6eCrlvNe7gRk=",
+            "rev": "ed64a0e3b476bfdbf2ff5b5fb9812c70c6846330",
+            "sha256": "sha256-Szja5NVUSwC93KjXyL7rSFfod0vz9BpH9ZSA26P8JSc=",
             "sparseCheckout": [],
             "type": "git",
             "url": "https://gitlab.freedesktop.org/pipewire/pipewire.git"
         },
-        "version": "91a21b28a128eebb7c5c2570aa38124fe831bda1"
+        "version": "ed64a0e3b476bfdbf2ff5b5fb9812c70c6846330"
     },
     "pwasio": {
         "cargoLock": null,
