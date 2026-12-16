@@ -177,6 +177,15 @@
               quibble = packages.quibble;
               zfs-uefi = packages.zfs-uefi;
             };
+          # zfs-uefi-windows-boot: install Windows 11 unattended, provision an
+          # encrypted ZFS dataset with the Windows tree, and boot the pool
+          # through quibble + zfs.efi (see windows-boot-test.nix).
+          zfs-uefi-windows-boot =
+            nixpkgs.legacyPackages.x86_64-linux.callPackage ./by-name/zf/zfs-uefi/windows-boot-test.nix
+              {
+                quibble = packages.quibble;
+                zfs-uefi = packages.zfs-uefi;
+              };
         };
       cached-cuda = forAllSystems (
         system:
