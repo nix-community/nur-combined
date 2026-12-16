@@ -98,39 +98,30 @@ rec {
   kwin-move-window = callPackage ./pkgs/kwin-move-window/package.nix { };
 
   mediawiki_1_43 = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.43.13";
-    hash = "sha256-UQ637/WO2194WBjSz/mUvY4OpqHfjATlhI1sEBIyPjg=";
+    version = "1.43.14";
+    hash = "sha256-W9JGKrOSzScNtUKC3U8t52ynHk5eXogwNF6jaFzXmOc=";
   };
   mediawiki_1_43_core = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.43.13";
-    hash = "sha256-GQX6NJhSOKt/0f/jHVD81aSaOSo5Hs3r7zmE7c2IPnI=";
-    core = true;
-  };
-  mediawiki_1_45 = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.45.8";
-    hash = "sha256-fVy/oml75Ipb+izabGKTqWVAbdD76Tq8uFDF4eFWgWQ=";
-  };
-  mediawiki_1_45_core = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.45.8";
-    hash = "sha256-s3L7ghlagxFKh0E7TRhCytCZiXOZwHHsOagA5ilLVvM=";
+    version = "1.43.14";
+    hash = "sha256-3MvK2DCJuBdGtrjgjS8Owtu6kgoC6N4PNfB6i1x9CtY=";
     core = true;
   };
   mediawiki_1_46 = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.46.4";
-    hash = "sha256-1qFwGyNgHCL3WsFHjMZTp/MsZ8POE+oiPUF2d2V0J4w=";
+    version = "1.46.5";
+    hash = "sha256-F4kGH3k8loPOD1DOCKR9M0TIwQWRuFZEleUzWfRKWPA=";
   };
   mediawiki_1_46_core = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.46.4";
-    hash = "sha256-oB3v190EfbNBQ0HeGVpcuez4Eta7vqxGVR0f/mWxMFw=";
+    version = "1.46.5";
+    hash = "sha256-3s3EF9dOG6D3WL9D/25JAk0YTM44CDJ4Sxs1DD2FQp4=";
     core = true;
   };
   mediawiki_1_47 = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.47.0";
-    hash = "sha256-KLSyIyTjEEvwZt681ZyoHH1IZkTJqojnRpNqdQlyKHk=";
+    version = "1.47.1";
+    hash = "sha256-cMXR+HfajaONdybhIJGKis73y7ls08MUzJ/16Y616m4=";
   };
   mediawiki_1_47_core = callPackage ./pkgs/mediawiki/package.nix {
-    version = "1.47.0";
-    hash = "sha256-pKRxsS4pCQYL1xzc4A6YDIBnQ2gMMZ5r0zHQ9gNJkSo=";
+    version = "1.47.1";
+    hash = "sha256-5UNsYO0MfIq+BtBhF6ygGapRCsiCbRuHCSvuvyUN12Q=";
     core = true;
   };
 
@@ -156,6 +147,17 @@ rec {
     hash = "sha256-qSWs/KypR5D/HcfRO5PwaJReEgB2gi20QI84k9xvbNg=";
     knownVulnerabilities = [ "MediaWiki 1.44 has been end-of-life since 2026-07-31." ];
     core = true;
+  };
+  mediawiki_1_45 = callPackage ./pkgs/mediawiki/package.nix {
+    version = "1.45.9";
+    hash = "sha256-9PtqR1ePHG5smVgoYIm4G/jqfvmNGjb5HoM4h5yiozg=";
+    knownVulnerabilities = [ "MediaWiki 1.45 has been end-of-life since 2026-12." ];
+  };
+  mediawiki_1_45_core = callPackage ./pkgs/mediawiki/package.nix {
+    version = "1.45.9";
+    hash = "sha256-hr979+K7C1TKq9aSoDTi5SZxypX4jQsKkOUVhT6RWu0=";
+    core = true;
+    knownVulnerabilities = [ "MediaWiki 1.45 has been end-of-life since 2026-12." ];
   };
 
   # compatibility
