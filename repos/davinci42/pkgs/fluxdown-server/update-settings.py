@@ -7,8 +7,6 @@ import sys
 from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parent
-sys.path.insert(0, str(FOLDER.parents[1]))
-from tools.maintain import Pipe
 
 SOURCES = ["native/protocol/src/daemon_config.rs", "native/protocol/src/rpc.rs"]
 FIELD_RE = re.compile(
@@ -37,11 +35,7 @@ def parse_fields(source: str) -> dict[str, dict[str, object]]:
             return integers[const.group(1)]
         return 9223372036854775807 if value == "i64::MAX" else json.loads(value.replace("_", ""))
 
-    catalog = (
-        Pipe(clean)
-        | (lambda s: s.split("pub const DAEMON_CONFIG_FIELDS:", 1)[1])
-        | (lambda s: s.split("= &[", 1)[1].split("];", 1)[0])
-    ).value
+    catalog = clean.split("pub const DAEMON_CONFIG_FIELDS:", 1)[1].split("= &[", 1)[1].split("];", 1)[0]
     fields: dict[str, dict[str, object]] = {}
     while catalog.strip():
         match = FIELD_RE.match(catalog)

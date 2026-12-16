@@ -77,7 +77,7 @@ stdenvNoCC.mkDerivation (
       runHook postInstallCheck
     '';
 
-    passthru = {
+    passthru = release.passthru // {
       updateScript = lib.getExe (writeShellApplication {
         name = "update-fluxdown-server";
         runtimeInputs = [

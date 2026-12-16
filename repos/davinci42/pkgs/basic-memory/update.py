@@ -1,17 +1,20 @@
 import json
 import os
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parent
 ROOT = FOLDER.parents[1]
-sys.path.insert(0, str(ROOT))
-from tools import maintain
-from tools.maintain import Pipe
 
 NAMES = {"fastapi", "fastapi-redis-sdk", "fastmcp", "fastmcp-slim", "mcp", "mcp-types"}
+
+
+def run(command: list[str], capture: bool = False) -> str:
+    result = subprocess.run(command, cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE if capture else None)
+    return result.stdout.strip() if capture else ""
 
 
 def dependency_manifest(content: str) -> dict[str, dict[str, str]]:
@@ -41,31 +44,26 @@ def dependency_manifest(content: str) -> dict[str, dict[str, str]]:
 
 
 def main() -> None:
-    paths = [FOLDER / "default.nix", FOLDER / "dependencies.json"]
-    saved = {path: path.read_bytes() for path in paths}
     detecting = os.environ.get("NUR_DETECT_VERSION") == "1"
     target = os.environ.get("NUR_TARGET_VERSION")
-    command = [
-        "nix-update", "-f", ".", "basic-memory",
-        "--use-github-releases", "--github-releases-limit", "100",
-        *([f"--version={target}"] if target else []),
-        *sys.argv[1:],
-        *(["--no-src", "--src-only"] if detecting else []),
-    ]
-    try:
-        maintain.run(ROOT, command)
-        if not detecting:
-            (
-                Pipe(maintain.run(ROOT, ["nix-build", "-A", "basic-memory.src", "--no-out-link"], capture=True))
-                | (lambda src: (Path(src) / "uv.lock").read_text())
-                | dependency_manifest
-                | (lambda manifest: json.dumps(manifest, indent=2) + "\n")
-                | paths[1].write_text
-            )
-    except BaseException:
-        for path, content in saved.items():
-            path.write_bytes(content)
-        raise
+    run(
+        [
+            "nix-update",
+            "-f",
+            ".",
+            "basic-memory",
+            "--use-github-releases",
+            "--github-releases-limit",
+            "100",
+            *([f"--version={target}"] if target else []),
+            *sys.argv[1:],
+            *(["--no-src", "--src-only"] if detecting else []),
+        ],
+    )
+    if not detecting:
+        src = run(["nix-build", "-A", "basic-memory.src", "--no-out-link"], capture=True)
+        manifest = dependency_manifest((Path(src) / "uv.lock").read_text())
+        (FOLDER / "dependencies.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
 if __name__ == "__main__":

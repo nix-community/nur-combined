@@ -5,8 +5,7 @@
 - Prefer concise code, early errors and existing workflows. Avoid speculative
   fallbacks, redundant checks and function splits made only to reduce complexity
   metrics. Preserve security and data-integrity checks.
-- In Python scripts, prefer functional pipelines (`tools.maintain.Pipe`,
-  `lambda`, `reduce`, dispatch tables) and push filtering/streaming to CLI tools
+- In Python scripts, keep code concise and push filtering/streaming to CLI tools
   (`gh api --jq`, `--output -`) over temp files or intermediate boilerplate.
   Avoid type-checker scaffolding (`cast`, `_ =`, wrapper `Protocol`/`TypedDict`);
   tune noisy rules in `pyrightconfig.json` rather than per-file comments.

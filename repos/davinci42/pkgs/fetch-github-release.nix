@@ -31,7 +31,7 @@ let
   ]) platforms;
 in
 {
-  src = srcs.${system};
+  src = srcs.${system} or (builtins.head (builtins.attrValues srcs));
   inherit srcs platforms;
   passthru =
     customDepPassthru

@@ -4,6 +4,7 @@
 pkgs.mkShell {
   packages = with pkgs; [
     (python3.withPackages (packages: [ packages.websocket-client ]))
+    jq
     just
     nix-update
     nixfmt
@@ -11,6 +12,7 @@ pkgs.mkShell {
     deadnix
     ruff
     basedpyright
+    shellcheck
     git
     gh
   ];
