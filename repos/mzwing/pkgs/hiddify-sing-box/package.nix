@@ -11,8 +11,6 @@
 }: let
   isStatic = stdenv.hostPlatform.isStatic;
   isMusl = stdenv.hostPlatform.isMusl;
-  # pkgsStatic.buildPackages.rustc.llvmPackages.bintools misses cache.nixos.org, while lld hits
-  staticLld = "${buildPackages.llvmPackages_latest.lld}/bin/ld.lld";
 in
   buildGoApplication (
     {
@@ -23,10 +21,9 @@ in
 
       # with_naive_outbound links prebuilt cronet-go libcronet.a archives that carry ThinLTO bitcode
       CGO_ENABLED = "1";
-      CGO_LDFLAGS =
-        if isStatic
-        then "-fuse-ld=${staticLld}"
-        else "-fuse-ld=lld";
+      CGO_LDFLAGS = "-fuse-ld=lld";
+      # Older cronet-go releases pass -l:libcronet.a, which Go 1.27.4+ rejects unless allowlisted
+      CGO_LDFLAGS_ALLOW = "-l:libcronet\\.a";
 
       tags =
         [
@@ -73,6 +70,7 @@ in
           "-extldflags=-static"
         ];
 
+      # pkgsStatic cross bintools misses cache.nixos.org and prefixes ld.lld, while GCC -fuse-ld=lld looks up unprefixed ld.lld
       nativeBuildInputs =
         if isStatic
         then [buildPackages.llvmPackages_latest.lld]
