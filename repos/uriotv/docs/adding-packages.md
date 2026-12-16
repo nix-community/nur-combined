@@ -89,7 +89,11 @@ wrappers, license files and install checks arrive without a copy that drifts.
 the package owns a small updater. `builtins.fetchTarball` fetches the pinned
 recipe during evaluation without import-from-derivation, which can otherwise
 break unrelated updaters on a cold runner. Use
-`nix store prefetch-file --unpack --json` for the unpacked tree hash.
+`nix store prefetch-file --unpack --json` for the unpacked tree hash. When the
+imported recipe carries its own `vendorHash`, keep one here and pass it into the
+recipe: upstream's copy can lag behind its own `go.mod` bumps, and the updater
+can read ours by building once with a placeholder and taking the hash from the
+mismatch report.
 
 That package follows upstream's default branch rather than its releases: the pin
 is a commit, the date that commit carries and the source hash, and the version is

@@ -5,15 +5,20 @@ let
   # fast and the daily update run picks up every new commit. Only the pin lives
   # here; the build recipe comes from upstream's own nix/package.nix, evaluated
   # against our nixpkgs (see docs/adding-packages.md).
-  rev = "2b17baeeddf06d3069504123cc9702b609b3ae62";
-  date = "2026-12-10";
+  rev = "5eb3d10d355d52f1293ecca4aa676362623fffb2";
+  date = "2026-12-12";
+
+  # Upstream's nix/package.nix keeps its own vendorHash, but it lags behind
+  # their go.mod/go.sum bumps (main was unbuildable for days in December 2026).
+  # The updater asks Nix for the module cache hash of this commit instead.
+  vendorHash = "sha256-C8QKRuiiBvadAuOVci8BszQChH9BirfncfKesJPVQE8=";
 
   # The recipe is imported during evaluation, so fetching it must not require
   # building a derivation. Otherwise even nix-update of another package can fail
   # on a cold runner when evaluating the flake's package list.
   src = builtins.fetchTarball {
     url = "https://github.com/MichaelKinsy/PiG/archive/${rev}.tar.gz";
-    sha256 = "sha256-7ONz/FHNHlrcHb51CQepo9xdelbMn1cXRt1g2lheL6U=";
+    sha256 = "sha256-sA4J4cVpilOMo6Cj17ksU7BI3W/TOnNYWPDltXjaY20=";
   };
 
   # `make set-version` writes this constant on a release; on a development commit
@@ -31,7 +36,7 @@ in
 (pkgs.callPackage "${src}/nix/package.nix" {
   # Upstream asks for buildGo127Module. nixpkgs exposes that attribute only while
   # 1.27 is not the default Go; when it is, buildGoModule *is* 1.27.
-  buildGo127Module = pkgs.buildGo127Module or pkgs.buildGoModule;
+  buildGo127Module = args: (pkgs.buildGo127Module or pkgs.buildGoModule) (args // { inherit vendorHash; });
 
   # Stamped into `pig version` by upstream's ldflags.
   inherit rev;

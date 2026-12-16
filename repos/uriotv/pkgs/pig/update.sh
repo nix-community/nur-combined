@@ -56,7 +56,8 @@ if [[ ! "$hash" =~ ^sha256-[A-Za-z0-9+/]{43}=$ ]]; then
   exit 1
 fi
 
-REVISION="$revision" DATE="$date" HASH="$hash" TARGET="$nix_file" python3 - <<'PYEOF'
+rewrite_pin() { # rev date sourceHash vendorHash
+  REVISION=$1 DATE=$2 HASH=$3 VENDORHASH=$4 TARGET="$nix_file" python3 - <<'PYEOF'
 import os
 import re
 from pathlib import Path
@@ -67,6 +68,7 @@ text = target.read_text()
 replacements = (
     (r"(?m)^  rev = \"[^\"]+\";$", f'  rev = "{os.environ["REVISION"]}";'),
     (r"(?m)^  date = \"[^\"]+\";$", f'  date = "{os.environ["DATE"]}";'),
+    (r"(?m)^  vendorHash = \"[^\"]+\";$", f'  vendorHash = "{os.environ["VENDORHASH"]}";'),
     (r"(?m)^    sha256 = \"[^\"]+\";$", f'    sha256 = "{os.environ["HASH"]}";'),
 )
 for pattern, replacement in replacements:
@@ -76,5 +78,34 @@ for pattern, replacement in replacements:
 
 target.write_text(text)
 PYEOF
+}
+
+# Upstream's own nix/package.nix carries a vendorHash that lags behind their
+# go.mod/go.sum bumps, so ask Nix for the module cache hash of this commit: build
+# with a placeholder and read the hash from the mismatch report.
+fake_hash="sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+rewrite_pin "$revision" "$date" "$hash" "$fake_hash"
+
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+if nix build --no-link --no-write-lock-file .#pig >"$log" 2>&1; then
+  echo "pig: build with a placeholder vendorHash succeeded unexpectedly" >&2
+  exit 1
+fi
+vendor="$(python3 - "$log" <<'PYEOF'
+import re
+import sys
+
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+found = set(re.findall(r"got:\s+(sha256-[A-Za-z0-9+/]{43}=)", text))
+print(found.pop() if len(found) == 1 else "")
+PYEOF
+)"
+if [[ ! "$vendor" =~ ^sha256-[A-Za-z0-9+/]{43}=$ ]]; then
+  echo "pig: could not determine the Go module hash for $revision" >&2
+  tail -20 "$log" >&2
+  exit 1
+fi
+rewrite_pin "$revision" "$date" "$hash" "$vendor"
 
 echo "Updated pig to ${revision:0:7} ($date)"
