@@ -17,12 +17,12 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Install nix
-      uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+      uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
       with:
         nix_conf: |
           experimental-features = nix-command flakes
     - name: Setup cachix
-      uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+      uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
       with:
         name: natsukium
         authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'

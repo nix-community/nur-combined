@@ -2,10 +2,10 @@
   {
     "adguard-adblocker" = buildMozillaXpiAddon {
       pname = "adguard-adblocker";
-      version = "5.6.2.9";
+      version = "5.6.3.12";
       addonId = "adguardadblocker@adguard.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5340686/adguard_adblocker-5.6.2.9.xpi";
-      sha256 = "a6c8b3af10ea295a57cd0c39c4f3b4a465ef89af34e7e5c7f2539e0b67ede6b4";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5401430/adguard_adblocker-5.6.3.12.xpi";
+      sha256 = "c649a62e0ee01dae12d26db42b8e4bd19eb9ffed975050a1cd19a6bd737dc652";
       meta = with lib;
       {
         homepage = "https://adguard.com/";
@@ -54,6 +54,20 @@
           "https://www.amazon.co.jp/*"
           "https://bookmeter.com/*"
         ];
+        platforms = platforms.all;
+      };
+    };
+    "in-situ-translator" = buildMozillaXpiAddon {
+      pname = "in-situ-translator";
+      version = "0.3.0";
+      addonId = "in-situ-translator@natsukium";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5391821/in_situ_translator-0.3.0.xpi";
+      sha256 = "ccba81046e1d5b24a2c44acd7573244bd0ccb91f98eec6db72302c3509cb0d21";
+      meta = with lib;
+      {
+        homepage = "https://github.com/natsukium/in-situ-translator";
+        description = "Translate web pages in place while keeping layout and links intact. Runs privately in your browser or with your own server.";
+        mozPermissions = [ "storage" "contextMenus" "<all_urls>" ];
         platforms = platforms.all;
       };
     };
