@@ -1,9 +1,9 @@
 {
-  "version": "0.29.34",
+  "version": "0.29.36",
   "hashes": {
-    "darwin-arm64": "01856ee21b69ada31fc9c05a8b5d42b79dec31b89e1a45ea77131ae6022d4749",
-    "darwin-x64": "b5bde8114faa61029656576b9ddbbed436b75683910e426bf09760f5765d90c5",
-    "linux-arm64": "be900bfe3b233d090e36e000dccbb0b74b64b4f270581850411b674b933ee790",
-    "linux-x64": "3d7fcf22b97b2aec5670de1df8276e7683e46aff84ec33f90c1e5b1a1a608543"
+    "darwin-arm64": "7b0b1c336ad53fff8ea5d93eea29401ff5e2d5589d5e941dcaaa3639faffe19b",
+    "darwin-x64": "3a350af3a57e24ef3a7fa1b471783e8f27c6d0f1c0fb3ddc2e623cb5433981d8",
+    "linux-arm64": "f9993d8ebad55a63209d0c02caf5553c6299efd697f45f02bf0f4d17ac50188e",
+    "linux-x64": "a97f021871d96eaeb43549e1d40ad79f9e07affbd1184727ebe656486da31534"
   }
 }
