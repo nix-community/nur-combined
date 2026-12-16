@@ -60,6 +60,13 @@ to the lifted code on arm64, so it works but some hot functions may be slower
 than on x86-64. Linux uses Vulkan; macOS uses the Metal backend. On Apple
 Silicon the build is a native arm64 binary and runs without Rosetta.
 
+The build turns on upstream's `GT5_LINUX_FULL` flags (`GT5_PPU_NATIVE` and
+`GT5_LINUX_DETAIL`) so Windows-parity race/detail hooks work on Linux.
+
 The launcher always applies race-oriented fast defaults (diag logging off,
-`PS3_NO_MIRROR`, `PS3_RACE_CARS=6`, `PS3_NO_INTERIOR`, `GT5_AUTO_DETAIL`). Each
-can be overridden via the environment.
+`PS3_NO_MIRROR`, `PS3_RACE_CARS=6`, `PS3_NO_INTERIOR`) and, on Linux Vulkan,
+the Windows-default renderer opts that upstream leaves opt-in here:
+`VK_IMAGE_POOL`, `VK_RB_ASYNC`, `VK_PIPELINE_PREBUILD`, `VK_CONST_DIRECT`.
+Each can be overridden via the environment (`=0` restores stock Linux play.sh
+behaviour for that switch). `GT5_AUTO_DETAIL` and `VK_VCACHE` stay Windows-only
+upstream (no Linux governor / no guest write-watch).

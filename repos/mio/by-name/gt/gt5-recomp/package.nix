@@ -206,11 +206,15 @@ stdenv.mkDerivation {
       cd "$root/GT5"
       bash scripts/relift.sh
       # -march=x86-64-v3 only applies to x86-64 hosts; on arm64 the CMake picks its own arm64 level.
+      # GT5_PPU_NATIVE (+ DETAIL) is what setup.sh's GT5_LINUX_FULL turns on: Windows build-time
+      # hooks so PS3_NO_MIRROR / PS3_NO_INTERIOR / PS3_RACE_CARS and the Detail rows actually act.
       arch_flags="${lib.optionalString stdenv.hostPlatform.isx86_64 "-DCMAKE_C_FLAGS=-march=x86-64-v3 -DCMAKE_CXX_FLAGS=-march=x86-64-v3 -DGT5_CPU=avx2"}"
       cmake -S linux -B build-native -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_C_COMPILER=${clang}/bin/clang \
         -DCMAKE_CXX_COMPILER=${clang}/bin/clang++ \
+        -DGT5_LINUX_DETAIL=ON \
+        -DGT5_PPU_NATIVE=ON \
         $arch_flags \
         -DPS3RECOMP_DIR="$root/ps3recomp"
       cmake --build build-native --target gt5 --parallel "$NIX_BUILD_CORES"
@@ -234,7 +238,7 @@ stdenv.mkDerivation {
     #   - no rear-view / bumper mirror pass: PS3_NO_MIRROR
     #   - fewer AI cars: PS3_RACE_CARS=6
     #   - no cockpit interiors: PS3_NO_INTERIOR
-    #   - auto detail governor: GT5_AUTO_DETAIL
+    # (GT5_AUTO_DETAIL stays Windows-only upstream; not set here.)
     cat > "$out/bin/gt5-recomp" <<'LAUNCHER'
     #!${stdenv.shell}
     set -eu
@@ -255,7 +259,6 @@ stdenv.mkDerivation {
     export PS3_NO_MIRROR="''${PS3_NO_MIRROR:-1}"
     export PS3_RACE_CARS="''${PS3_RACE_CARS:-6}"
     export PS3_NO_INTERIOR="''${PS3_NO_INTERIOR:-1}"
-    export GT5_AUTO_DETAIL="''${GT5_AUTO_DETAIL:-1}"
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
       export PS3RECOMP_VK_WINDOW="''${PS3RECOMP_VK_WINDOW:-1}"
       export PS3RECOMP_VK_GUEST_PROGRAMS="''${PS3RECOMP_VK_GUEST_PROGRAMS:-1}"
@@ -266,10 +269,17 @@ stdenv.mkDerivation {
       export VK_IMAGE_POOL_MB="''${VK_IMAGE_POOL_MB:-512}"
       export PS3RECOMP_VK_NO_READBACK="''${PS3RECOMP_VK_NO_READBACK:-1}"
       export PS3RECOMP_VK_ASYNC_SHADERS="''${PS3RECOMP_VK_ASYNC_SHADERS:-1}"
-      # A race makes and frees about 900 images a second. Upstream turns the
-      # released-image pool on for Windows only, because one Linux player saw
-      # brief glitches. Set VK_IMAGE_POOL=0 to get the old behaviour back.
+      # Windows-default Vulkan opts that upstream leaves opt-in on Linux
+      # (#ifdef _WIN32 defaults). Set =0 to match stock Linux play.sh.
+      #   VK_IMAGE_POOL: reuse released images (~900 create/free per race sec);
+      #     one Linux report saw brief glitches with it on
+      #   VK_RB_ASYNC: small readbacks without stalling (DX12-parity; +~12% busy)
+      #   VK_PIPELINE_PREBUILD: rebuild last session's pipelines at start
+      #   VK_CONST_DIRECT: one copy of transform constants into the ring
       export VK_IMAGE_POOL="''${VK_IMAGE_POOL:-1}"
+      export VK_RB_ASYNC="''${VK_RB_ASYNC:-1}"
+      export VK_PIPELINE_PREBUILD="''${VK_PIPELINE_PREBUILD:-1}"
+      export VK_CONST_DIRECT="''${VK_CONST_DIRECT:-1}"
     ''}
     cd "$data"
     exec "${placeholder "out"}/libexec/gt5" "${placeholder "out"}/share/gt5-recomp/EBOOT.elf" "$@"
