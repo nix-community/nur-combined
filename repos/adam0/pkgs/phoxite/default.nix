@@ -16,16 +16,16 @@
 in
   rustPlatform.buildRustPackage rec {
     pname = "phoxite";
-    version = "0.16.1";
+    version = "0.16.2";
 
     src = fetchFromGitHub {
       owner = "samehelhawary";
       repo = "phoxite";
       tag = "v${version}";
-      hash = "sha256-r2VOpKi9mgSsFEacdUFgNDMxVVP8+IKcADZdLcDra1c=";
+      hash = "sha256-YrLoNmQK7DA84T2ened6y0SBXVvuVRGw4gNwBE4FqVE=";
     };
 
-    cargoHash = "sha256-taWy/vRkp7lytYwkBExwE0Rg3EU590afyKxXzsgpmF8=";
+    cargoHash = "sha256-geIXZiwVW54p01w0pPqSQ/npOwnBA/qoamepuLinbJs=";
     cargoBuildFlags = ["-p" "phoxite-lsp"];
     # These query a second indexed file without waiting for the index, so they
     # race the indexer on slower builders such as CI runners.
