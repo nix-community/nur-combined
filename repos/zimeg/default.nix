@@ -24,5 +24,6 @@
   proximity-nvim = pkgs.callPackage ./pkgs/proximity-nvim { };
   quill = pkgs.callPackage ./pkgs/quill { };
   recon = pkgs.callPackage ./pkgs/recon { };
+  xurl = pkgs.callPackage ./pkgs/xurl { };
   zsh-wd = pkgs.callPackage ./pkgs/zsh-wd { };
 }

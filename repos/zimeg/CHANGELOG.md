@@ -8,6 +8,7 @@ and are noted with a `!` in the message.
 
 ## Changes
 
+- feat(pkgs/xurl): package the official cli for requests to the x api 2026-12-16
 - build(pkgs/recon): parse process trees with changes of test branchs 2026-06-25
 - feat(pkgs/recon): find wrapped claude programs from our own forking 2026-06-24
 - fix(pkgs/recon): use a forked development branch to finding session 2026-06-24
