@@ -8,15 +8,15 @@
 {
   claudecode-nvim = {
     pname = "claudecode-nvim";
-    version = "15e37a55c12f98e0f9e8a064192b8db513643457";
+    version = "d9ab81b9e21e15f26c6f31bb6b9dae37757a0efe";
     src = fetchFromGitHub {
       owner = "coder";
       repo = "claudecode.nvim";
-      rev = "15e37a55c12f98e0f9e8a064192b8db513643457";
+      rev = "d9ab81b9e21e15f26c6f31bb6b9dae37757a0efe";
       fetchSubmodules = false;
-      sha256 = "sha256-Xp+lv/Ff8I2Kpluk+W1Rew3/cxVYXUmXZrI0YIlwX0M=";
+      sha256 = "sha256-7DDF4bmzf3Y57GMiU4eSG8K4Gj9Tgnpks26zwBkxZjU=";
     };
-    date = "2026-12-12";
+    date = "2026-12-14";
   };
   copyq-darwin = {
     pname = "copyq-darwin";
@@ -28,15 +28,15 @@
   };
   emacs-plus = {
     pname = "emacs-plus";
-    version = "3392e30fb20354333e54fe89d3cb3957c3e6d9ea";
+    version = "9a56c32db56b8c4021ae619666e9674bd46c0d9e";
     src = fetchFromGitHub {
       owner = "d12frosted";
       repo = "homebrew-emacs-plus";
-      rev = "3392e30fb20354333e54fe89d3cb3957c3e6d9ea";
+      rev = "9a56c32db56b8c4021ae619666e9674bd46c0d9e";
       fetchSubmodules = false;
-      sha256 = "sha256-pHglN5XR479J6hJPFMR+ZPORmDcj0gE9XLeXbd74kgY=";
+      sha256 = "sha256-2MXQCHrZRyJZ/QOJGSN6YgvFwwFGxCsHXK0MKO3PQo4=";
     };
-    date = "2026-12-14";
+    date = "2026-12-16";
   };
   hammerspoon = {
     pname = "hammerspoon";
