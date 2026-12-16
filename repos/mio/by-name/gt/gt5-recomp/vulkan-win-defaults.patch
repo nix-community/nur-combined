@@ -1,0 +1,67 @@
+# Use Windows-default Vulkan opts on Linux/macOS (on unless NAME=0).
+# VK_VCACHE stays Windows-only (needs MEM_WRITE_WATCH).
+--- a/libs/video/rsx_draw_engine.c
++++ b/libs/video/rsx_draw_engine.c
+@@ -1411,11 +1411,8 @@
+ static int eng_rb_async_on(void)
+ {
+     static int on = -1;
+-#ifdef _WIN32
+-    if (on < 0) { const char* e = getenv("VK_RB_ASYNC"); on = !e || atoi(e) != 0; }   /* =0 off */
+-#else
+-    if (on < 0) { const char* e = getenv("VK_RB_ASYNC"); on = e && atoi(e) != 0; }
+-#endif
++    /* On unless VK_RB_ASYNC=0 (Windows default; also on Linux/macOS). */
++    if (on < 0) { const char* e = getenv("VK_RB_ASYNC"); on = !e || atoi(e) != 0; }
+     if (!on) return 0;
+     extern int ps3_ab_on(const char* what);
+     return ps3_ab_on("vkrb") != 0;
+@@ -3919,11 +3916,8 @@
+     static int on = -1;
+     if (on < 0) {
+         const char* e = getenv("VK_CONST_DIRECT");
+-#ifdef _WIN32
+-        on = !e || atoi(e) != 0;        /* on unless VK_CONST_DIRECT=0 (measured on Windows) */
+-#else
+-        on = e && atoi(e) != 0;
+-#endif
++        /* On unless VK_CONST_DIRECT=0 (Windows default; also on Linux/macOS). */
++        on = !e || atoi(e) != 0;
+     }
+     if (!on) return 0;
+     extern int ps3_ab_on(const char* what);
+--- a/libs/video/rsx_vulkan_backend.c
++++ b/libs/video/rsx_vulkan_backend.c
+@@ -539,14 +539,10 @@
+     static int on = -1;
+     if (on < 0) {
+         const char* e = getenv("VK_IMAGE_POOL");
+-#ifdef _WIN32
+-        on = !e || atoi(e) != 0;        /* on unless VK_IMAGE_POOL=0 (measured on Windows) */
+-#else
+-        on = e && atoi(e) != 0;
+-        /* Off unless asked here: one Linux player measured 31.9 against 25.3 frames a second with it (#99,
+-         * RX 5700 XT), with brief glitches not yet tied to it or not. Said once, so a report shows which. */
+-        VK_LOG("[vkalloc] image pool %s\n", on ? "on (VK_IMAGE_POOL=1)" : "off (VK_IMAGE_POOL=1 turns it on)");
+-#endif
++        /* On unless VK_IMAGE_POOL=0 (Windows default; also on Linux/macOS). One Linux report
++         * saw brief glitches with it (#99); set =0 to turn it off. */
++        on = !e || atoi(e) != 0;
++        VK_LOG("[vkalloc] image pool %s\n", on ? "on (VK_IMAGE_POOL=0 turns it off)" : "off (VK_IMAGE_POOL=1 turns it on)");
+         const char* m = getenv("VK_IMAGE_POOL_MB");
+         s_ipool_cap = (VkDeviceSize)(m && atoi(m) > 0 ? atoi(m) : 256) << 20;
+     }
+@@ -6673,11 +6669,8 @@
+     s_pb.decided = 1;
+     const char* dir = getenv("PS3RECOMP_SPIRV_CACHE");
+     const char* pe = getenv("VK_PIPELINE_PREBUILD");
+-#ifdef _WIN32
+-    const int want = !pe || atoi(pe) != 0;   /* on unless VK_PIPELINE_PREBUILD=0 (measured on Windows) */
+-#else
+-    const int want = pe && atoi(pe) != 0;
+-#endif
++    /* On unless VK_PIPELINE_PREBUILD=0 (Windows default; also on Linux/macOS). */
++    const int want = !pe || atoi(pe) != 0;
+     if (!want || !dir || !*dir || !vk_async_shaders()) return 0;
+     snprintf(s_pb.list, sizeof s_pb.list, "%s/vk_pipelines.lst", dir);
+     const char* me = getenv("VK_PB_MRU");

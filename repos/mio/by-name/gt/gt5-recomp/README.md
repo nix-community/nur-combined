@@ -63,10 +63,17 @@ Silicon the build is a native arm64 binary and runs without Rosetta.
 The build turns on upstream's `GT5_LINUX_FULL` flags (`GT5_PPU_NATIVE` and
 `GT5_LINUX_DETAIL`) so Windows-parity race/detail hooks work on Linux.
 
+Code patches (not just env) bring more Windows opts across:
+
+- `linux-auto-detail.patch` — builds `gt5_ticks` + `gt5_governor` and wires
+  telemetry so `GT5_AUTO_DETAIL` works on Linux/macOS.
+- `vulkan-win-defaults.patch` — makes `VK_IMAGE_POOL`, `VK_RB_ASYNC`,
+  `VK_PIPELINE_PREBUILD`, and `VK_CONST_DIRECT` default on (unless `=0`),
+  matching Windows.
+
+Still Windows-only: `VK_VCACHE` (needs guest write-watch / `MEM_WRITE_WATCH`;
+Linux would need soft-dirty or equivalent).
+
 The launcher always applies race-oriented fast defaults (diag logging off,
-`PS3_NO_MIRROR`, `PS3_RACE_CARS=6`, `PS3_NO_INTERIOR`) and, on Linux Vulkan,
-the Windows-default renderer opts that upstream leaves opt-in here:
-`VK_IMAGE_POOL`, `VK_RB_ASYNC`, `VK_PIPELINE_PREBUILD`, `VK_CONST_DIRECT`.
-Each can be overridden via the environment (`=0` restores stock Linux play.sh
-behaviour for that switch). `GT5_AUTO_DETAIL` and `VK_VCACHE` stay Windows-only
-upstream (no Linux governor / no guest write-watch).
+`PS3_NO_MIRROR`, `PS3_RACE_CARS=6`, `PS3_NO_INTERIOR`, `GT5_AUTO_DETAIL`) and
+the Vulkan knobs above. Each can be overridden via the environment.

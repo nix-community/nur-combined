@@ -1,0 +1,150 @@
+# Build gt5_ticks + gt5_governor on Linux/macOS and wire telemetry to AUTO_DETAIL.
+--- a/GT5/linux/CMakeLists.txt
++++ b/GT5/linux/CMakeLists.txt
+@@ -69,7 +69,7 @@
+     endif()
+     # The sources the Windows build compiles that this list leaves out on purpose (ship.ps1's $notOnLinux, less the
+     # three GT5_LINUX_DETAIL brings): any other src/gt5_*.cpp of GT5/CMakeLists.txt missing here stops the check.
+-    set(GT5_WINDOWS_ONLY gt5_governor.cpp gt5_threadstats.cpp gt5_ticks.cpp gt5_volread.cpp gt5_rigstate.cpp)
++    set(GT5_WINDOWS_ONLY gt5_threadstats.cpp gt5_volread.cpp gt5_rigstate.cpp)
+     if(EXISTS "${GT5_DIR}/CMakeLists.txt")
+         file(READ "${GT5_DIR}/CMakeLists.txt" _chk_win)
+         file(READ "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt" _chk_lin)
+@@ -188,6 +188,10 @@
+     "${GT5_DIR}/src/gt5_savever.cpp"
+     "${GT5_DIR}/src/gt5_framerate.cpp"
+     "${GT5_DIR}/src/gt5_cpus.cpp"
++    # Automatic detail (GT5_AUTO_DETAIL) and Organizer tick wrap: Windows build always has these;
++    # Linux/macOS need them for the governor and for telemetry's Organizer hand-off.
++    "${GT5_DIR}/src/gt5_ticks.cpp"
++    "${GT5_DIR}/src/gt5_governor.cpp"
+     "${GT5_DIR}/src/gt5_glyph_art.c"
+     # pthread_create with a second try at a bigger stack: SDL 2.30.0's PulseAudio thread asks for less than
+     # this program's smallest and the game hung on a black screen (GitHub #20, 24 Nov 2026)
+@@ -219,7 +223,7 @@
+ # GT5_LINUX_DETAIL: the Detail settings of GT5/settings.sh (PS3_CAR_DETAIL, PS3_WORLD_DETAIL, PS3_CAR_NO_SHADOW,
+ #   PS3_CAR_NO_REFLECT, PS3_SHADOW_DIST / CASCADES / RATE, PS3_LIGHT_SHADOWS, PS3_NO_CROWD, PS3_NO_WINDOW_FX ...):
+ #   src/gt5_carlod.cpp, gt5_carshadow.cpp and gt5_envshadow.cpp. With their settings unset they change nothing.
+-#   Without them those settings do nothing on Linux. (Automatic detail, gt5_governor.cpp, stays Windows-only.)
++#   Without them those settings do nothing on Linux. Automatic detail (gt5_governor.cpp + gt5_ticks.cpp) is built in.
+ # GT5_PPU_NATIVE: the build-time hooks and native PPU functions of src/native/ppu_natives.txt (the block near the end).
+ #   Without it these do nothing on Linux: mod files that replace a game file, car-stats mods, Cars in a race and No car
+ #   interiors (PS3_RACE_CARS, PS3_NO_INTERIOR), No rear-view mirror, the music rows (*_KEEP, POSTRACE), the chase
+--- a/GT5/src/gt5_governor.cpp
++++ b/GT5/src/gt5_governor.cpp
+@@ -12,7 +12,7 @@
+ // number of cars (PS3_RACE_CARS) or anything the race simulation reads: replays, lap times, ghosts and LAN races see
+ // the same race.
+ //
+-// GT5_AUTO_DETAIL=1        on (default off). Windows only, like gt5_ticks.cpp, gt5_carlod.cpp and gt5_envshadow.cpp.
++// GT5_AUTO_DETAIL=1        on (default off). Needs gt5_ticks.cpp and the Detail hooks (GT5_LINUX_DETAIL).
+ // GT5_AUTO_DETAIL_FLOOR=N  the deepest step it may take, 1..12 (default 12: all of kSteps).
+ // GT5_AUTO_DETAIL_CEIL=N   the most detail it gives back, 0..11 (default 0: all the way back to the player's own).
+ // GT5_AUTO_DETAIL_START=N  the step the first race of a session starts at (default on 4 logical processors or fewer:
+@@ -39,6 +39,10 @@
+ #define NOMINMAX
+ #endif
+ #include <windows.h>   // GetProcessTimes, GetProcessAffinityMask: the processor figure in the log; GetCurrentThreadId
++#else
++#include <pthread.h>
++#include <sys/resource.h>
++#include <unistd.h>
+ #endif
+ 
+ #include "gt5_telemetry.h"   // gt5_telemetry_found, gt5_car_state_fresh, gt5_car_state_read
+@@ -250,7 +254,10 @@
+     uu.LowPart = u.dwLowDateTime; uu.HighPart = u.dwHighDateTime;
+     return (double)(kk.QuadPart + uu.QuadPart) * 1e-7;
+ #else
+-    return -1.0;
++    struct rusage ru;
++    if (getrusage(RUSAGE_SELF, &ru) != 0) return -1.0;
++    return (double)ru.ru_utime.tv_sec + (double)ru.ru_utime.tv_usec * 1e-6
++         + (double)ru.ru_stime.tv_sec + (double)ru.ru_stime.tv_usec * 1e-6;
+ #endif
+ }
+ 
+@@ -265,7 +272,8 @@
+     }
+     return (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+ #else
+-    return 0;
++    long n = sysconf(_SC_NPROCESSORS_ONLN);
++    return n > 0 ? (int)n : 0;
+ #endif
+ }
+ 
+@@ -872,12 +880,18 @@
+ // Switched off again: the thread id (a TEB read), two loads, a return.
+ extern "C" void gt5_governor_pass(double now_us, double beat_us, int held)
+ {
+-#ifdef _WIN32
+     // One thread only: the first one seen. tick_prio_apply in gt5_ticks.cpp logs it if the update ever runs on another.
++#ifdef _WIN32
+     static DWORD s_tid;
+     const DWORD me = GetCurrentThreadId();
+     if (!s_tid) s_tid = me;
+     if (me != s_tid) return;
++#else
++    static pthread_t s_tid;
++    static int s_have;
++    const pthread_t me = pthread_self();
++    if (!s_have) { s_tid = me; s_have = 1; }
++    if (!pthread_equal(me, s_tid)) return;
+ #endif
+     if (g_gt5_settings_gen != s_gen) {
+         read_settings();
+--- a/GT5/src/gt5_ticks.cpp
++++ b/GT5/src/gt5_ticks.cpp
+@@ -83,8 +83,14 @@
+ // [freeze] runtime boot_main.cpp (freeze_report.inc): a counter the freeze watch reads as "the game moved on"
+ extern "C" void ps3_freeze_progress(const char* name, const volatile unsigned* counter);
+ static volatile unsigned s_fz_passes;
++#ifdef _WIN32
+ extern "C" void gt5_rig_loaded(void);    // gt5_rigstate.cpp: the test rig's state feed (GT5_RIG=1) [rig]
+ extern "C" void gt5_rig_pass(int held);  // gt5_rigstate.cpp: one vblank pass of the Organizer [rig]
++#else
++// gt5_rigstate.cpp stays Windows-only; empty stubs so the Organizer wrap still builds.
++extern "C" void gt5_rig_loaded(void) {}
++extern "C" void gt5_rig_pass(int) {}
++#endif
+ 
+ struct gt5_func_entry {
+     uint64_t addr;
+--- a/GT5/src/gt5_telemetry.cpp
++++ b/GT5/src/gt5_telemetry.cpp
+@@ -89,11 +89,11 @@
+ extern "C" int gt5_discord_wanted(void);
+ // gt5_music.cpp: 1 when your own music has a folder for the race finish, which wants the lap record's finished flag.
+ extern "C" int gt5_music_wanted(void);
+-#ifdef _WIN32
+ // gt5_ticks.cpp: keep the Organizer's per-vblank update wrapped (it then calls gt5_telemetry_org_seen). [radar-org]
+ extern "C" void gt5_ticks_wrap_for_telemetry(void);
+ // gt5_governor.cpp: 1 when automatic detail is on, which wants to know when the player drives. [gov]
+ extern "C" int gt5_governor_wanted(void);
++#ifdef _WIN32
+ // gt5_rigstate.cpp: 1 when the test rig's state feed is on (GT5_RIG=1), which wants the car and the radar. [rig]
+ extern "C" int gt5_rig_wanted(void);
+ #endif
+@@ -1382,8 +1382,8 @@
+     // [/radar]
+     const bool want = fmt != FMT_OFF || hud || (radar && s_radar_ok) || gt5_discord_wanted() != 0 ||   // [radar] + radar
+                       gt5_music_wanted() != 0
+-#ifdef _WIN32
+                       || gt5_governor_wanted() != 0   // [gov]
++#ifdef _WIN32
+                       || rig                          // [rig]
+ #endif
+                       ;
+@@ -1404,11 +1404,7 @@
+         if (s_race_ok) {
+             wr32(s_org_opd, s_org_opd);
+             wr32(s_thk_opd, s_thk_opd);
+-#ifdef _WIN32
+             gt5_ticks_wrap_for_telemetry();                // [radar-org] its Organizer update hands us the Organizer
+-#else
+-            if (s_upd_orig) wr32(s_upd_opd, s_upd_opd);
+-#endif
+         }
+         s_wrapped = true;
+         fprintf(stderr, "[telemetry] reading the car's data from now on\n");

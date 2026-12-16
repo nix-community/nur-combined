@@ -75,16 +75,17 @@ stdenv.mkDerivation {
   patches = [
     ./macos-support.patch
     ./aarch64-darwin.patch
+    ./linux-auto-detail.patch
   ];
   patchFlags = [
     "-p1"
     "--ignore-whitespace"
   ];
 
-  # Upstream's GT5/linux/CMakeLists.txt uses CRLF line endings while the patch
-  # is LF, and patch refuses hunks whose context line endings differ.
+  # Upstream's GT5/linux/CMakeLists.txt (and gt5_ticks.cpp) use CRLF while our
+  # patches are LF; patch refuses hunks whose context line endings differ.
   prePatch = ''
-    sed -i 's/\r$//' GT5/linux/CMakeLists.txt
+    sed -i 's/\r$//' GT5/linux/CMakeLists.txt GT5/src/gt5_ticks.cpp
   '';
 
   nativeBuildInputs = [
@@ -115,6 +116,7 @@ stdenv.mkDerivation {
     patch --directory=ps3recomp --strip=1 < ${./walker-phase-stats.patch}
     patch --directory=ps3recomp --strip=1 < ${./walker-2d-inline-run.patch}
     patch --directory=ps3recomp --strip=1 < ${./draw-engine-texture-skip.patch}
+    patch --directory=ps3recomp --strip=1 < ${./vulkan-win-defaults.patch}
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
       patch --directory=ps3recomp --strip=1 < ${./linux-resizable-window.patch}
     ''}
@@ -238,7 +240,7 @@ stdenv.mkDerivation {
     #   - no rear-view / bumper mirror pass: PS3_NO_MIRROR
     #   - fewer AI cars: PS3_RACE_CARS=6
     #   - no cockpit interiors: PS3_NO_INTERIOR
-    # (GT5_AUTO_DETAIL stays Windows-only upstream; not set here.)
+    #   - auto detail governor: GT5_AUTO_DETAIL (ported via linux-auto-detail.patch)
     cat > "$out/bin/gt5-recomp" <<'LAUNCHER'
     #!${stdenv.shell}
     set -eu
@@ -259,6 +261,7 @@ stdenv.mkDerivation {
     export PS3_NO_MIRROR="''${PS3_NO_MIRROR:-1}"
     export PS3_RACE_CARS="''${PS3_RACE_CARS:-6}"
     export PS3_NO_INTERIOR="''${PS3_NO_INTERIOR:-1}"
+    export GT5_AUTO_DETAIL="''${GT5_AUTO_DETAIL:-1}"
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
       export PS3RECOMP_VK_WINDOW="''${PS3RECOMP_VK_WINDOW:-1}"
       export PS3RECOMP_VK_GUEST_PROGRAMS="''${PS3RECOMP_VK_GUEST_PROGRAMS:-1}"
@@ -269,13 +272,11 @@ stdenv.mkDerivation {
       export VK_IMAGE_POOL_MB="''${VK_IMAGE_POOL_MB:-512}"
       export PS3RECOMP_VK_NO_READBACK="''${PS3RECOMP_VK_NO_READBACK:-1}"
       export PS3RECOMP_VK_ASYNC_SHADERS="''${PS3RECOMP_VK_ASYNC_SHADERS:-1}"
-      # Windows-default Vulkan opts that upstream leaves opt-in on Linux
-      # (#ifdef _WIN32 defaults). Set =0 to match stock Linux play.sh.
+      # Vulkan opts default on in code now (vulkan-win-defaults.patch); keep the
+      # same knobs overridable here. Set =0 to turn one off.
       #   VK_IMAGE_POOL: reuse released images (~900 create/free per race sec);
       #     one Linux report saw brief glitches with it on
-      #   VK_RB_ASYNC: small readbacks without stalling (DX12-parity; +~12% busy)
-      #   VK_PIPELINE_PREBUILD: rebuild last session's pipelines at start
-      #   VK_CONST_DIRECT: one copy of transform constants into the ring
+      #   VK_RB_ASYNC / VK_PIPELINE_PREBUILD / VK_CONST_DIRECT: Windows defaults
       export VK_IMAGE_POOL="''${VK_IMAGE_POOL:-1}"
       export VK_RB_ASYNC="''${VK_RB_ASYNC:-1}"
       export VK_PIPELINE_PREBUILD="''${VK_PIPELINE_PREBUILD:-1}"
