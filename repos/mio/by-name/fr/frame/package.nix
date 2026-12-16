@@ -9,6 +9,7 @@
   patchelf,
   writeShellApplication,
   desktopToDarwinBundle,
+  llvmPackages,
   apple-sdk_14,
   alsa-lib,
   ffmpeg,
@@ -57,8 +58,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     pkg-config
     makeWrapper
     patchelf
+    llvmPackages.libclang
   ]
   ++ lib.optional stdenv.hostPlatform.isDarwin desktopToDarwinBundle;
+
+  LIBCLANG_PATH = "${llvmPackages.libclang.lib}/lib";
 
   buildInputs =
     lib.optionals stdenv.hostPlatform.isDarwin [ apple-sdk_14 ]
