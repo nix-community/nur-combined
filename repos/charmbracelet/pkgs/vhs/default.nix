@@ -11,34 +11,34 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    i686-linux = "1s81ppxmvj8aadad340cmacjsnlmb32wcbfhg537lbdvsk5242lr";
-    x86_64-linux = "0fr94i4nzjy8iv9jh06nq10q9p4jqq5z8hn0ji0k4kjgh9kskjfn";
-    armv7l-linux = "0rf4h42r1fr1g27hqzjrrdkjzj84n7gkf1gagi12brlznzgb810f";
-    aarch64-linux = "013wixy1nafqmsrq1l1jss28mn52l2wgm046sbc5lwky59k5q4gz";
-    x86_64-darwin = "06kyi67v9wxsj0ajn1d0chcw77dma1kmc5l21y1wd06ynrzn3a1g";
-    aarch64-darwin = "19sagjpr7kn7kmvd37nq4gd1hb2m784zb2zv97y8l783cmfvaqx9";
+    i686-linux = "0bly80jl56qqzi69c4x1q3y3q7xiyhj0pjvmvk47p56va3sx043q";
+    x86_64-linux = "1wp97bbipjkdqb8xjph2jar256hk7nyc8x8l2w24gs4szklx691r";
+    armv7l-linux = "10phgp3vf70vml3nq74mq0spz217wz3zlk9jysz9sl8090xn0wvs";
+    aarch64-linux = "183pdw1qidc3kk6f30x87131c74x11v9pv5vjc0w558y8s8kzpa0";
+    x86_64-darwin = "1cfsjzn96yjm9lvkaa3ap9p736qqgf07w81m0sh0nmpcraw30c7q";
+    aarch64-darwin = "0f04bl68vfxmpifibk9b29xx8r5i78ndbwgaqqk4k0jdkk5bsvpx";
   };
 
   urlMap = {
-    i686-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Linux_i386.tar.gz";
-    x86_64-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Linux_x86_64.tar.gz";
-    armv7l-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Linux_arm.tar.gz";
-    aarch64-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Darwin_x86_64.tar.gz";
-    aarch64-darwin = "https://github.com/charmbracelet/vhs/releases/download/v2.0.0/vhs_2.0.0_Darwin_arm64.tar.gz";
+    i686-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Linux_i386.tar.gz";
+    x86_64-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Linux_x86_64.tar.gz";
+    armv7l-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Linux_arm.tar.gz";
+    aarch64-linux = "https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Darwin_x86_64.tar.gz";
+    aarch64-darwin = "https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Darwin_arm64.tar.gz";
   };
   sourceRootMap = {
-    i686-linux = "vhs_2.0.0_Linux_i386";
-    x86_64-linux = "vhs_2.0.0_Linux_x86_64";
-    armv7l-linux = "vhs_2.0.0_Linux_arm";
-    aarch64-linux = "vhs_2.0.0_Linux_arm64";
-    x86_64-darwin = "vhs_2.0.0_Darwin_x86_64";
-    aarch64-darwin = "vhs_2.0.0_Darwin_arm64";
+    i686-linux = "vhs_2.0.1_Linux_i386";
+    x86_64-linux = "vhs_2.0.1_Linux_x86_64";
+    armv7l-linux = "vhs_2.0.1_Linux_arm";
+    aarch64-linux = "vhs_2.0.1_Linux_arm64";
+    x86_64-darwin = "vhs_2.0.1_Darwin_x86_64";
+    aarch64-darwin = "vhs_2.0.1_Darwin_arm64";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "vhs";
-  version = "2.0.0";
+  version = "2.0.1";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
