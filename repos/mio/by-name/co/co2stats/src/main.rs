@@ -43,7 +43,9 @@ impl ReadingStore {
     fn from_connection(conn: Connection) -> Self {
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS readings (id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp REAL NOT NULL, header TEXT NOT NULL, value TEXT);
-             CREATE INDEX IF NOT EXISTS idx_readings_header_time ON readings(header, timestamp);
+             DELETE FROM readings WHERE id NOT IN (SELECT MIN(id) FROM readings GROUP BY timestamp, header);
+             DROP INDEX IF EXISTS idx_readings_header_time;
+             CREATE UNIQUE INDEX IF NOT EXISTS idx_readings_header_time ON readings(header, timestamp);
              CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);",
         )
         .expect("schema");
@@ -60,10 +62,42 @@ impl ReadingStore {
         for (header, value) in headers.iter().zip(values) {
             if !header.is_empty() {
                 tx.execute(
-                    "INSERT INTO readings(timestamp, header, value) VALUES (?1, ?2, ?3)",
+                    "INSERT OR IGNORE INTO readings(timestamp, header, value) VALUES (?1, ?2, ?3)",
                     params![ts, header, value],
                 )?;
             }
+        }
+        trim_readings(&tx, MAX_READING_ROWS)?;
+        tx.commit()
+    }
+
+    /// Store a batch of card log points. Rows with the same value for the same
+    /// header within `window` seconds of an existing row are skipped, so a
+    /// repeated dump with slightly shifted times does not add duplicates.
+    fn add_dumped_readings(
+        &self,
+        ts: f64,
+        headers: &[String],
+        values: &[String],
+        window: f64,
+    ) -> rusqlite::Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for (header, value) in headers.iter().zip(values) {
+            if header.is_empty() {
+                continue;
+            }
+            let duplicate: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM readings WHERE header=?1 AND value=?2 AND ABS(timestamp-?3) < ?4)",
+                params![header, value, ts, window],
+                |row| row.get(0),
+            )?;
+            if duplicate {
+                continue;
+            }
+            tx.execute(
+                "INSERT OR IGNORE INTO readings(timestamp, header, value) VALUES (?1, ?2, ?3)",
+                params![ts, header, value],
+            )?;
         }
         trim_readings(&tx, MAX_READING_ROWS)?;
         tx.commit()
@@ -76,6 +110,7 @@ impl ReadingStore {
         stmt.query_map([], |row| row.get(0))?.collect()
     }
 
+    #[cfg(test)]
     fn latest_timestamp(&self) -> Option<f64> {
         self.conn
             .query_row("SELECT MAX(timestamp) FROM readings", [], |r| r.get(0))
@@ -210,6 +245,16 @@ const CARD_COMMANDS: [(&str, &str); 9] = [
 
 /// The card stores one sample every 10 minutes.
 const LOG_DUMP_STEP_SECS: f64 = 600.0;
+
+/// Ask the card for its whole retained log on startup. The card returns only
+/// the points it still keeps when the requested span is longer.
+const CARD_LOG_WINDOW_SECS: i64 = 3 * 24 * 3600;
+
+/// Snap dump times to the 10-minute grid so a repeated dump produces the same
+/// timestamps for the same card samples and duplicates can be ignored.
+fn aligned_log_dump_end(now: f64) -> f64 {
+    (now / LOG_DUMP_STEP_SECS).floor() * LOG_DUMP_STEP_SECS
+}
 
 /// Times for one log dump: oldest sample first, 10 minutes apart.
 struct LogDumpTimes {
@@ -503,17 +548,15 @@ impl CharttyView {
         self.pending_readings.clear();
         self.send_serial("ATI");
         self.send_serial("?");
-        let latest = self.store.latest_timestamp();
-        let secs = if latest.is_none() {
-            3 * 24 * 3600
-        } else {
-            let s = now_secs() - latest.unwrap();
-            if s <= 600.0 { 0 } else { s as i64 }
-        };
-        if secs > 0 {
-            self.start_log_recovery(secs);
-        }
+        self.request_card_log_on_connect();
         cx.notify();
+    }
+
+    fn request_card_log_on_connect(&mut self) {
+        if !self.connected {
+            return;
+        }
+        self.start_log_recovery(CARD_LOG_WINDOW_SECS);
     }
 
     fn disconnect_serial(&mut self, cx: &mut Context<Self>) {
@@ -644,7 +687,12 @@ impl CharttyView {
             self.log_dump_active = true;
             // A dump lists the oldest stored sample first; host time is used,
             // so a wrong card clock or a timezone change cannot shift the data.
-            self.log_dump_times = Some(LogDumpTimes::new(now_secs(), secs as f64));
+            // The end is snapped to the 10-minute grid so repeated dumps of the
+            // same card samples use the same timestamps.
+            self.log_dump_times = Some(LogDumpTimes::new(
+                aligned_log_dump_end(received_at),
+                secs as f64,
+            ));
             self.log_request_deadline = Some(now_secs() + 20.0);
             return;
         }
@@ -743,7 +791,14 @@ impl CharttyView {
         self.log_request_deadline = Some(now_secs() + 20.0);
         if self.serial_schema_ready && values.len() == self.headers.len() {
             let values = self.clean_values(values);
-            self.record_reading(timestamp, &values);
+            if let Err(error) = self.store.add_dumped_readings(
+                timestamp,
+                &self.headers,
+                &values,
+                LOG_DUMP_STEP_SECS,
+            ) {
+                self.status_message = Some(format!("Could not save reading: {error}"));
+            }
         }
     }
 
@@ -1583,8 +1638,9 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        CharttyView, LogDumpTimes, ReadingStore, SerialEvent, SerialFramer, format_local_time,
-        is_card_identity, now_secs, readings_csv, run_serial, trim_readings,
+        CARD_LOG_WINDOW_SECS, CharttyView, LogDumpTimes, ReadingStore, SerialEvent, SerialFramer,
+        aligned_log_dump_end, format_local_time, is_card_identity, now_secs, readings_csv,
+        run_serial, trim_readings,
     };
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, mpsc};
@@ -1913,6 +1969,86 @@ mod tests {
         // The range query compares absolute time, never local wall-clock text.
         assert_eq!(store.read_points("CO2", first, first).len(), 1);
         assert_eq!(format_local_time(second).len(), 19);
+    }
+
+    #[test]
+    fn startup_requests_the_whole_card_log_even_with_recent_data() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let (tx, rx) = mpsc::channel();
+        let mut view = view_with_schema(&store);
+        view.serial_tx = Some(tx);
+        add(&store, now_secs(), "CO2", "500");
+        view.request_card_log_on_connect();
+        assert_eq!(
+            rx.try_recv().unwrap(),
+            format!("AT+LOG={CARD_LOG_WINDOW_SECS}")
+        );
+        assert!(view.expecting_log_dump);
+        assert!(view.recovery_pending);
+    }
+
+    #[test]
+    fn repeated_log_dumps_do_not_store_the_same_points_twice() {
+        let store = Arc::new(ReadingStore::in_memory());
+        let mut view = view_with_schema(&store);
+        let start = 1_200_000.0;
+        let dump = |view: &mut CharttyView, at: f64, values: [&str; 4]| {
+            view.process_line_at("LOG:1800", at);
+            for value in values {
+                view.process_line_at(&format!("{value},40,20"), at + 1.0);
+            }
+            view.process_line("LOGEND");
+        };
+        dump(&mut view, start, ["400", "410", "420", "430"]);
+        assert_eq!(store.read_points("CO2", 0., 2_000_000.).len(), 4);
+        // A second startup 70 s later snaps to the same 10-minute grid.
+        dump(&mut view, start + 70.0, ["400", "410", "420", "430"]);
+        assert_eq!(store.read_points("CO2", 0., 2_000_000.).len(), 4);
+        // A later dump overlaps three stored points and adds only the new one.
+        dump(&mut view, start + 600.0, ["410", "420", "430", "440"]);
+        let points = store.read_points("CO2", 0., 2_000_000.);
+        assert_eq!(points.len(), 5);
+        assert_eq!(points.last().unwrap().timestamp, start + 600.0);
+        assert_eq!(points.last().unwrap().value, 440.0);
+    }
+
+    #[test]
+    fn duplicate_readings_at_the_same_time_are_ignored() {
+        let store = ReadingStore::in_memory();
+        add(&store, 50., "CO2", "500");
+        add(&store, 50., "CO2", "500");
+        assert_eq!(store.read_points("CO2", 0., 100.).len(), 1);
+    }
+
+    #[test]
+    fn dumped_reading_with_same_value_within_ten_minutes_is_skipped() {
+        let store = ReadingStore::in_memory();
+        add(&store, 1_000., "CO2", "500");
+        let headers = ["CO2".to_string()];
+        // 9 minutes later: same value is a duplicate of the nearby row.
+        store
+            .add_dumped_readings(1_540., &headers, &["500".to_string()], 600.)
+            .unwrap();
+        assert_eq!(store.read_points("CO2", 0., 2_000.).len(), 1);
+        // A different value is kept.
+        store
+            .add_dumped_readings(1_540., &headers, &["520".to_string()], 600.)
+            .unwrap();
+        // The same value exactly 10 minutes later is a new sample and is kept.
+        store
+            .add_dumped_readings(1_600., &headers, &["500".to_string()], 600.)
+            .unwrap();
+        let points = store.read_points("CO2", 0., 2_000.);
+        assert_eq!(points.len(), 3);
+        assert_eq!(points[0].timestamp, 1_000.);
+        assert_eq!(points[1].timestamp, 1_540.);
+        assert_eq!(points[2].timestamp, 1_600.);
+    }
+
+    #[test]
+    fn log_dump_end_is_snapped_to_the_ten_minute_grid() {
+        assert_eq!(aligned_log_dump_end(1_200_059.9), 1_200_000.0);
+        assert_eq!(aligned_log_dump_end(1_200_600.0), 1_200_600.0);
     }
 
     #[test]
