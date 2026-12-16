@@ -105,10 +105,10 @@
     };
     "filtaquilla" = buildMozillaXpiAddon {
       pname = "filtaquilla";
-      version = "6.3.3";
+      version = "6.3.4";
       addonId = "filtaquilla@mesquilla.com";
-      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1056237/filtaquilla-6.3.3-tb.xpi?src=";
-      sha256 = "513e2499003147f6fe8c2b88619fdd095a332d7761791b9d0df9e07a0f6149f7";
+      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1057284/filtaquilla-6.3.4-tb.xpi?src=";
+      sha256 = "7534655eb4ccfceb511037a1146df7999a6d9293a05fbaae20eecc6285f093c5";
       meta = with lib;
       {
         homepage = "http://quickfilters.mozdev.org/filtaquilla.html";
@@ -368,10 +368,10 @@
     };
     "tb-langpack-de" = buildMozillaXpiAddon {
       pname = "tb-langpack-de";
-      version = "153.9.20261207.181813";
+      version = "163.0.20261210.213337";
       addonId = "langpack-de@thunderbird.mozilla.org";
-      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1056990/deutsch_de_language_pack-153.9.20261207.181813-tb.xpi?src=";
-      sha256 = "879d0713dd144166271469ef8f647918ceb0f66d6ccba0c42e841306ead61794";
+      url = "https://addons.thunderbird.net/thunderbird/downloads/file/1057334/deutsch_de_language_pack-163.0.20261210.213337-tb.xpi?src=";
+      sha256 = "2959df6842bad71db0fc2f22e6cce8831b1f26deb541146cb69a71ae9e169079";
       meta = with lib;
       {
         description = "Deutsch (de) Language Pack";
