@@ -118,6 +118,7 @@ stdenv.mkDerivation {
     patch --directory=ps3recomp --strip=1 < ${./draw-engine-texture-skip.patch}
     patch --directory=ps3recomp --strip=1 < ${./vulkan-win-defaults.patch}
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      patch --directory=ps3recomp --strip=1 < ${./linux-vk-vcache.patch}
       patch --directory=ps3recomp --strip=1 < ${./linux-resizable-window.patch}
     ''}
     ${lib.optionalString stdenv.hostPlatform.isAarch64 ''
@@ -272,15 +273,19 @@ stdenv.mkDerivation {
       export VK_IMAGE_POOL_MB="''${VK_IMAGE_POOL_MB:-512}"
       export PS3RECOMP_VK_NO_READBACK="''${PS3RECOMP_VK_NO_READBACK:-1}"
       export PS3RECOMP_VK_ASYNC_SHADERS="''${PS3RECOMP_VK_ASYNC_SHADERS:-1}"
-      # Vulkan opts default on in code now (vulkan-win-defaults.patch); keep the
-      # same knobs overridable here. Set =0 to turn one off.
+      # Vulkan opts default on in code now (vulkan-win-defaults.patch /
+      # linux-vk-vcache.patch); keep the same knobs overridable here. Set =0
+      # to turn one off.
       #   VK_IMAGE_POOL: reuse released images (~900 create/free per race sec);
       #     one Linux report saw brief glitches with it on
       #   VK_RB_ASYNC / VK_PIPELINE_PREBUILD / VK_CONST_DIRECT: Windows defaults
+      #   VK_VCACHE: keep converted draws while guest pages stay unwritten
+      #     (Linux soft-dirty; PS3_NO_WRITE_WATCH=1 disables)
       export VK_IMAGE_POOL="''${VK_IMAGE_POOL:-1}"
       export VK_RB_ASYNC="''${VK_RB_ASYNC:-1}"
       export VK_PIPELINE_PREBUILD="''${VK_PIPELINE_PREBUILD:-1}"
       export VK_CONST_DIRECT="''${VK_CONST_DIRECT:-1}"
+      export VK_VCACHE="''${VK_VCACHE:-1}"
     ''}
     cd "$data"
     exec "${placeholder "out"}/libexec/gt5" "${placeholder "out"}/share/gt5-recomp/EBOOT.elf" "$@"

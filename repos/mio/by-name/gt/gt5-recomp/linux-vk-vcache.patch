@@ -1,0 +1,142 @@
+# Linux VK_VCACHE via soft-dirty (/proc/self/pagemap + clear_refs), matching Windows GetWriteWatch.
+--- a/libs/video/rsx_draw_engine.c
++++ b/libs/video/rsx_draw_engine.c
+@@ -3926,22 +3926,79 @@
+     return ps3_ab_on("vkconst") != 0;
+ }
+ 
+-/* ---- VK_VCACHE: converted draws kept across frames (Windows; on unless VK_VCACHE=0) ------------
++/* ---- VK_VCACHE: converted draws kept across frames (on unless VK_VCACHE=0) --------------------
+  * The D3D12 renderer's LD_VCACHE (rsx_live_draw.c, where the reasoning is), for this engine. GT5
+  * draws the same car and track meshes every frame from memory nothing rewrites, and each draw
+  * gathered its indices, de-duplicated them, converted every vertex and copied it all into the
+  * backend's ring again. Here a draw's result -- its float vertices and its index list -- is kept in
+  * the backend's arena (rsx_draw_backend.arena_alloc), keyed by everything that decides it, and
+- * drawn from there while the guest pages it was read from are unwritten: Windows' write tracking
+- * on the guest reservation (MEM_WRITE_WATCH, boot_main.cpp) says whether they were. A key is
+- * recorded the second time it is seen, stored the third (its pages still clean), drawn from the
+- * arena after that; a key whose pages keep being written is left to the ordinary path after two
+- * strikes. VK_VCACHE_MB sizes the arena (the backend's); PS3_AB_WHAT=vcache alternates it (tests). */
+-#if defined(_WIN32)
++ * drawn from there while the guest pages it was read from are unwritten. Write tracking:
++ *   Windows: MEM_WRITE_WATCH on the guest reservation (boot_main.cpp) + GetWriteWatch.
++ *   Linux:   soft-dirty bits via /proc/self/pagemap + clear_refs (see eng_vc_soft_* below).
++ * A key is recorded the second time it is seen, stored the third (its pages still clean), drawn
++ * from the arena after that; a key whose pages keep being written is left to the ordinary path
++ * after two strikes. VK_VCACHE_MB sizes the arena (the backend's); PS3_AB_WHAT=vcache alternates
++ * it (tests). PS3_NO_WRITE_WATCH=1 disables tracking (and so this cache) on both.
++ */
++#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+ #include <stdint.h>
++#if defined(_WIN32)
+ __declspec(dllimport) unsigned int __stdcall GetWriteWatch(unsigned long flags, void* base, size_t size,
+                                                           void** addrs, unsigned long long* count,
+                                                           unsigned long* granularity);
++#else
++#include <fcntl.h>
++#include <unistd.h>
++/* Soft-dirty write watch (Linux). clear_refs(4) clears soft-dirty for the WHOLE process, so
++ * eng_vc_harvest first copies every live span's dirty bits into s_vc_page_gen, then resets. */
++#define PM_SOFT_DIRTY (1ULL << 55)
++#define WRITE_WATCH_FLAG_RESET 1u
++static int eng_vc_soft_pm = -2;   /* -2 unset, -1 failed, >=0 fd */
++static int eng_vc_soft_open(void)
++{
++    if (eng_vc_soft_pm >= -1) return eng_vc_soft_pm;
++    if (getenv("PS3_NO_WRITE_WATCH")) { eng_vc_soft_pm = -1; return -1; }
++    if (sysconf(_SC_PAGESIZE) != 4096) { eng_vc_soft_pm = -1; return -1; } /* engine assumes 4 KB */
++    int fd = open("/proc/self/pagemap", O_RDONLY);
++    if (fd < 0) { eng_vc_soft_pm = -1; return -1; }
++    eng_vc_soft_pm = fd;
++    return fd;
++}
++static int eng_vc_soft_clear(void)
++{
++    int fd = open("/proc/self/clear_refs", O_WRONLY);
++    if (fd < 0) return -1;
++    const int n = (int)write(fd, "4", 1);
++    close(fd);
++    return n == 1 ? 0 : -1;
++}
++/* Fill addrs[0..*count) with host addresses of soft-dirty pages in [base, base+size). */
++static unsigned int eng_vc_soft_read(void* base, size_t size, void** addrs, unsigned long long* count)
++{
++    const int pm = eng_vc_soft_open();
++    if (pm < 0 || !base || !size || !addrs || !count || !*count) return 1;
++    const uintptr_t lo = (uintptr_t)base & ~(uintptr_t)4095;
++    const uintptr_t hi = ((uintptr_t)base + size + 4095u) & ~(uintptr_t)4095;
++    unsigned long long out = 0, cap = *count;
++    for (uintptr_t a = lo; a < hi && out < cap; a += 4096u) {
++        uint64_t e = 0;
++        const off_t off = (off_t)((a / 4096u) * 8u);
++        if (lseek(pm, off, SEEK_SET) < 0 || read(pm, &e, 8) != 8) return 1;
++        if (e & PM_SOFT_DIRTY) addrs[out++] = (void*)a;
++    }
++    *count = out;
++    return 0;
++}
++static unsigned int GetWriteWatch(unsigned long flags, void* base, size_t size,
++                                  void** addrs, unsigned long long* count,
++                                  unsigned long* granularity)
++{
++    if (granularity) *granularity = 4096;
++    if (eng_vc_soft_read(base, size, addrs, count) != 0) return 1;
++    if ((flags & WRITE_WATCH_FLAG_RESET) && eng_vc_soft_clear() != 0) return 1;
++    return 0;
++}
++#endif
+ extern unsigned long long cellPad_now_ms(void);
+ #define ENG_VC_SLOTS 16384u
+ #define ENG_VC_SPANS 4u
+@@ -3982,8 +4039,11 @@
+ static int eng_vc_enabled(void)
+ {
+     if (s_vc_on < 0) {
+-        const char* e = getenv("VK_VCACHE");   /* on unless VK_VCACHE=0 (this part is Windows only) */
++        const char* e = getenv("VK_VCACHE");   /* on unless VK_VCACHE=0 */
+         s_vc_on = (!e || atoi(e) != 0) && g.be && g.be->arena_alloc && g.be->arena_reset && g.be->draw_arena && vm_base;
++#if defined(__linux__) && !defined(__ANDROID__)
++        if (s_vc_on && eng_vc_soft_open() < 0) s_vc_on = 0;   /* no soft-dirty / 4 KB pages / PS3_NO_WRITE_WATCH */
++#endif
+         if (s_vc_on) {
+             s_vc = (eng_vc_entry*)calloc(ENG_VC_SLOTS, sizeof(eng_vc_entry));
+             s_vc_page_gen = (u32*)calloc(1u << 20, sizeof(u32));
+@@ -4025,11 +4085,38 @@
+ 
+ /* The pages' write bits harvested into a generation per guest page (pages are shared between
+  * draws, so one entry resetting a bit must not hide the write from another). */
++#if defined(__linux__) && !defined(__ANDROID__)
++/* clear_refs resets soft-dirty for the whole process. Copy every live span's dirty bits into
++ * s_vc_page_gen first so a harvest of one span cannot hide writes from another. */
++static void eng_vc_soft_preserve_all(void)
++{
++    if (!s_vc) return;
++    int bumped = 0;
++    u32 gen = 0;
++    for (u32 i = 0; i < ENG_VC_SLOTS; i++) {
++        eng_vc_entry* e = &s_vc[i];
++        if (!e->state || !e->n_spans) continue;
++        for (u32 s = 0; s < e->n_spans; s++) {
++            unsigned long long n = ENG_VC_SPAN_PAGES;
++            if (eng_vc_soft_read((void*)e->lo[s], (size_t)(e->hi[s] - e->lo[s]), s_vc_addr, &n) != 0)
++                continue;
++            if (!n) continue;
++            if (!bumped) { gen = ++s_vc_gen; bumped = 1; }
++            for (unsigned long long j = 0; j < n; j++)
++                s_vc_page_gen[(u32)(((const u8*)s_vc_addr[j] - vm_base) >> 12)] = gen;
++        }
++    }
++}
++#endif
++
+ static int eng_vc_harvest(const u8* lo, const u8* hi)
+ {
+     if ((u64)(hi - lo) > (u64)ENG_VC_SPAN_PAGES * 4096u || lo < vm_base || hi > vm_base + 0x100000000ull) return 0;
+     unsigned long long n = ENG_VC_SPAN_PAGES;
+     unsigned long gran = 0;
++#if defined(__linux__) && !defined(__ANDROID__)
++    eng_vc_soft_preserve_all();   /* before clear_refs inside GetWriteWatch(RESET) */
++#endif
+     if (GetWriteWatch(1u /* WRITE_WATCH_FLAG_RESET */, (void*)lo, (size_t)(hi - lo), s_vc_addr, &n, &gran) != 0) return 0;
+     if (n) {
+         const u32 gen = ++s_vc_gen;
