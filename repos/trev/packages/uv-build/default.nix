@@ -11,14 +11,14 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "uv-build";
-  version = "0.13.15";
+  version = "0.13.16";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "astral-sh";
     repo = "uv";
     tag = finalAttrs.version;
-    hash = "sha256-j1YJwtoTtJAsz6DnIe1gMJl2rNIMUEY0MOKyM7pexKg=";
+    hash = "sha256-NoBqi1sGnnrKKC8KReD+ehT+Ypc7Fw8rcj5m6pVAJZM=";
   };
 
   nativeBuildInputs = [
@@ -28,7 +28,7 @@ buildPythonPackage (finalAttrs: {
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) pname version src;
-    hash = "sha256-YyUlc4EgHJu3c6e2I/TYT3r7h3JMlKEsdKwJaenLRUs=";
+    hash = "sha256-g2jzDLzYZj4ukdVBmYKPHtLJvxyKC8W0IPgjvx1gLB0=";
   };
 
   buildAndTestSubdir = "crates/uv-build";
