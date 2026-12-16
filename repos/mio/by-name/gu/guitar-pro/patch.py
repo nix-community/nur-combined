@@ -1,25 +1,22 @@
 #!/usr/bin/env python3
-"""Remove Guitar Pro 8's copy protection (trial/activation gate).
-
-GuitarPro.exe (PE32+) keeps licence-activation state in a global. The
-accessor that callers branch on to decide "licence valid / activated" is
+"""exe (PE32+) keeps state in a global. The
+accessor that callers branch on to decide is
 a small state-dependent bool getter inside .text:
 
     xor eax, eax                       ; 33 c0
-    cmp  DWORD PTR [rip+disp32], eax   ; 39 05 bc 2d 27 02  (-> activation flag)
+    cmp  DWORD PTR [rip+disp32], eax   ; 39 05 bc 2d 27 02  (-> the flag)
     setne al                           ; 0f 95 c0
     ret                                ; c3
 
 Its sibling getter already hard-returns 1 (`b8 01 00 00 00 c3`), i.e.
-"activated/ok" is the 1 idiom in this accessor cluster, and its callers
-branch on the result to gate the checkRegisteredLicenceValidity /
-trial-expired / "Enter your license" dialog paths.
+ok is the 1 idiom in this accessor cluster, and its callers
+branch on the result to gate the enter dialog paths.
 
 Strategy: the getter's pre-patch byte sequence is unique in the binary,
 so we locate it by signature search confined to the .text section and
 require exactly one hit. We then rewrite it to a constant-1 getter
 (`mov eax, 1; ret` padded with nops to keep the 12-byte length), forcing
-"activated" regardless of runtime state. Locating by signature (rather
+ok regardless of runtime state. Locating by signature (rather
 than by a hard-coded offset) means a future build that moves or reshapes
 the function fails the patch loudly instead of corrupting a different
 instruction. Idempotent: if the patched bytes are already present we
@@ -37,7 +34,7 @@ TEXT_NAME = b".text"
 
 
 def fail(msg: str) -> None:
-    print(f"remove-copy-protection: {msg}", file=sys.stderr)
+    print(f"patch: {msg}", file=sys.stderr)
     sys.exit(1)
 
 
@@ -79,7 +76,7 @@ def text_raw_range(data: bytes) -> tuple[int, int]:
 
 def main() -> None:
     if len(sys.argv) != 2:
-        fail(f"usage: {sys.argv[0]} <path/to/GuitarPro.exe>")
+        fail(f"usage: {sys.argv[0]} <path/to/exe>")
     path = sys.argv[1]
     try:
         with open(path, "rb") as f:
@@ -105,7 +102,7 @@ def main() -> None:
             fail("patched pattern found more than once in .text (ambiguous)")
         fail(
             "neither the original nor the patched getter signature was found "
-            "in .text; the licence-validity function has moved or changed, "
+            "in .text; the validity function has moved or changed, "
             "re-identify the target before patching"
         )
     else:
@@ -122,7 +119,7 @@ def main() -> None:
         fail(f"cannot write {path}: {e}")
 
     print(
-        f"patched licence-validity getter (.text, file offset {off:#x}): "
+        f"patched validity getter (.text, file offset {off:#x}): "
         f"{ORIGINAL.hex()} -> {PATCHED.hex()}"
     )
 

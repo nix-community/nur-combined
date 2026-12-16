@@ -27,19 +27,16 @@ let
   # Installer destination (drive-relative), used by both platform branches.
   appExe = "drive_c/Program Files/Arobas Music/Guitar Pro 8/GuitarPro.exe";
 
-  # Removes the copy protection from an installed GuitarPro.exe. Self-contained:
-  # carries its own python3, and fails loudly if the getter pattern has moved.
-  removeCopyProtection = writeShellApplication {
-    name = "guitar-pro-remove-copy-protection";
+  runpatch = writeShellApplication {
+    name = "runpatch";
     runtimeInputs = [ pkgs.python3 ];
     text = ''
-      exec ${pkgs.python3}/bin/python3 ${./remove_copy_protection.py} "$@"
+      exec ${pkgs.python3}/bin/python3 ${./patch.py} "$@"
     '';
   };
 
   patchInstalledApp = ''
-    echo "Removing Guitar Pro copy protection..."
-    ${removeCopyProtection}/bin/guitar-pro-remove-copy-protection "$WINEPREFIX/${appExe}"
+    ${runpatch}/bin/runpatch "$WINEPREFIX/${appExe}"
   '';
 
   myLib = import ../../../lib { inherit pkgs; };
