@@ -228,6 +228,13 @@ stdenv.mkDerivation {
     mkdir -p "$out/share/gt5-recomp/vfs"
     ln -s "$(cat "$TMPDIR/ps3game-path")" "$out/share/gt5-recomp/vfs/PS3_GAME"
 
+    # Race-oriented defaults that cut CPU work on the RSX walker (the usual
+    # bottleneck on Linux Vulkan). Overridable via the environment:
+    #   - diag off: GCM_DRAIN_STAT, PAD_TRACE
+    #   - no rear-view / bumper mirror pass: PS3_NO_MIRROR
+    #   - fewer AI cars: PS3_RACE_CARS=6
+    #   - no cockpit interiors: PS3_NO_INTERIOR
+    #   - auto detail governor: GT5_AUTO_DETAIL
     cat > "$out/bin/gt5-recomp" <<'LAUNCHER'
     #!${stdenv.shell}
     set -eu
@@ -238,23 +245,27 @@ stdenv.mkDerivation {
     export PS3_HDD1_ROOT="$data/hdd1"
     export PS3_DEV_FLASH="$data/dev_flash"
     export PS3_TITLE="Gran Turismo 5 (recomp ${version})"
-    export PS3_VERBOSE=0
-    export SPU_DMA_REPEAT_SECS=100000
-    export SPURS_EXTRA_SPUS=2
-    export GCM_PARK_GRACE_MS=600000
-    export GCM_DRAIN_STAT=1
-    export PAD_TRACE=1
-    export PAD_BACKGROUND=1
+    export PS3_VERBOSE="''${PS3_VERBOSE:-0}"
+    export SPU_DMA_REPEAT_SECS="''${SPU_DMA_REPEAT_SECS:-100000}"
+    export SPURS_EXTRA_SPUS="''${SPURS_EXTRA_SPUS:-2}"
+    export GCM_PARK_GRACE_MS="''${GCM_PARK_GRACE_MS:-600000}"
+    export GCM_DRAIN_STAT="''${GCM_DRAIN_STAT:-0}"
+    export PAD_TRACE="''${PAD_TRACE:-0}"
+    export PAD_BACKGROUND="''${PAD_BACKGROUND:-1}"
+    export PS3_NO_MIRROR="''${PS3_NO_MIRROR:-1}"
+    export PS3_RACE_CARS="''${PS3_RACE_CARS:-6}"
+    export PS3_NO_INTERIOR="''${PS3_NO_INTERIOR:-1}"
+    export GT5_AUTO_DETAIL="''${GT5_AUTO_DETAIL:-1}"
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
-      export PS3RECOMP_VK_WINDOW=1
-      export PS3RECOMP_VK_GUEST_PROGRAMS=1
-      export PS3RECOMP_SPIRV_CACHE="$data/shadercache"
-      export VK_DRAW_BATCH=1
+      export PS3RECOMP_VK_WINDOW="''${PS3RECOMP_VK_WINDOW:-1}"
+      export PS3RECOMP_VK_GUEST_PROGRAMS="''${PS3RECOMP_VK_GUEST_PROGRAMS:-1}"
+      export PS3RECOMP_SPIRV_CACHE="''${PS3RECOMP_SPIRV_CACHE:-$data/shadercache}"
+      export VK_DRAW_BATCH="''${VK_DRAW_BATCH:-1}"
       export VK_DRAW_BATCH_MAX="''${VK_DRAW_BATCH_MAX:-2048}"
       export VK_SHADER_ASSIST_MS="''${VK_SHADER_ASSIST_MS:-500}"
       export VK_IMAGE_POOL_MB="''${VK_IMAGE_POOL_MB:-512}"
-      export PS3RECOMP_VK_NO_READBACK=1
-      export PS3RECOMP_VK_ASYNC_SHADERS=1
+      export PS3RECOMP_VK_NO_READBACK="''${PS3RECOMP_VK_NO_READBACK:-1}"
+      export PS3RECOMP_VK_ASYNC_SHADERS="''${PS3RECOMP_VK_ASYNC_SHADERS:-1}"
       # A race makes and frees about 900 images a second. Upstream turns the
       # released-image pool on for Windows only, because one Linux player saw
       # brief glitches. Set VK_IMAGE_POOL=0 to get the old behaviour back.
@@ -291,7 +302,7 @@ stdenv.mkDerivation {
   };
 
   meta = {
-    description = "Gran Turismo 5 static recompilation for Linux and macOS (x86-64 and arm64)";
+    description = "Gran Turismo 5 static recompilation for Linux and macOS (x86-64 and arm64), with race-oriented fast defaults";
     homepage = "https://github.com/MormonFTP-hub/gt5-recomp";
     license = with lib.licenses; mit;
     mainProgram = "gt5-recomp";

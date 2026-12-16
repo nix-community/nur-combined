@@ -60,6 +60,6 @@ to the lifted code on arm64, so it works but some hot functions may be slower
 than on x86-64. Linux uses Vulkan; macOS uses the Metal backend. On Apple
 Silicon the build is a native arm64 binary and runs without Rosetta.
 
-`gt5-recomp_fast` is the same binary with race-oriented defaults (diag logging
-off, `PS3_NO_MIRROR`, `PS3_RACE_CARS=6`, `PS3_NO_INTERIOR`, `GT5_AUTO_DETAIL`).
-It shares `~/.local/share/gt5-recomp` with this package.
+The launcher always applies race-oriented fast defaults (diag logging off,
+`PS3_NO_MIRROR`, `PS3_RACE_CARS=6`, `PS3_NO_INTERIOR`, `GT5_AUTO_DETAIL`). Each
+can be overridden via the environment.
