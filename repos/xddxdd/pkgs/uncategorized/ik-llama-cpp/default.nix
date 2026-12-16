@@ -13,9 +13,9 @@
 }:
 
 let
-  version = "0-unstable-2026-12-15";
-  rev = "7e9aba180116403d4c893e8e512dea89095fa3a6";
-  hash = "sha256-rayFoGOoyIO9q8cjMQ2gJYkszCazbaQQhs5Mw4gwqGg=";
+  version = "0-unstable-2026-12-16";
+  rev = "30df28a3fac15821d256edd118c9f9b1352394aa";
+  hash = "sha256-bLwX2ZuTDtqP+COunb3Oyoo1ghr71sKHvVgP+/p5n0I=";
 
   effectiveStdenv = if cudaSupport then cudaPackages.backendStdenv else stdenv;
 in
