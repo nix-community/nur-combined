@@ -121,6 +121,12 @@ stdenv.mkDerivation {
     ${lib.optionalString stdenv.hostPlatform.isAarch64 ''
       patch --directory=ps3recomp --strip=1 < ${./ps3recomp-aarch64.patch}
     ''}
+    ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+      # AppKit and the Metal backend need the run loop on the main thread,
+      # while boot_main ran the guest there and never serviced the main
+      # queue. Run the guest on its own thread on macOS.
+      patch --directory=ps3recomp --strip=1 < ${./darwin-main-thread.patch}
+    ''}
 
     # macOS's /usr/lib/libcrypto.dylib aborts on load ("loading libcrypto in
     # an unsafe way") and both find_library() and a bare "libcrypto.dylib"

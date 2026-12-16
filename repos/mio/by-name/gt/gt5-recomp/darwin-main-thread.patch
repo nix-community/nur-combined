@@ -1,0 +1,66 @@
+--- a/runtime/ppu/tests/boot_main.cpp
++++ b/runtime/ppu/tests/boot_main.cpp
+@@ -1607,7 +1607,54 @@
+     return EXCEPTION_CONTINUE_SEARCH;
+ }
+ #endif
++
++#if defined(__APPLE__)
++/* AppKit only runs on the process's main thread. The Metal backend creates
++ * its window and pumps its events with dispatch_sync onto the main queue
++ * when it is called from any other thread, as it is from the frame clock.
++ * With the guest on the main thread nothing services that queue: the frame
++ * clock blocks in rsx_metal_backend_pump_messages, the FIFO never drains,
++ * no flip is delivered and a title that waits for one hangs. So the guest
++ * runs on a thread of its own (with the same 256 MB host stack every guest
++ * thread gets), and the main thread runs the run loop until ppu_run
++ * returns. */
++#include <CoreFoundation/CoreFoundation.h>
++#include <pthread.h>
++struct guest_run { uint32_t entry, stack_top; int rc; volatile int done; };
+ 
++static void* guest_thread(void* arg)
++{
++    guest_run* g = (guest_run*)arg;
++    g->rc = ppu_run(g->entry, g->stack_top);
++    __atomic_store_n(&g->done, 1, __ATOMIC_RELEASE);
++    CFRunLoopStop(CFRunLoopGetMain());
++    return nullptr;
++}
++
++static int run_guest(uint32_t entry, uint32_t stack_top)
++{
++    static guest_run g;
++    g.entry = entry; g.stack_top = stack_top; g.rc = 0; g.done = 0;
++    pthread_attr_t attr;
++    pthread_attr_init(&attr);
++    pthread_attr_setstacksize(&attr, 256u * 1024u * 1024u);
++    pthread_t th;
++    int err = pthread_create(&th, &attr, guest_thread, &g);
++    pthread_attr_destroy(&attr);
++    if (err != 0) {
++        fprintf(stderr, "[boot] could not start the guest thread (%d)\n", err);
++        return -1;
++    }
++    /* Short slices: CFRunLoopStop only ends a run that is already going. */
++    while (!__atomic_load_n(&g.done, __ATOMIC_ACQUIRE))
++        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, false);
++    pthread_join(th, nullptr);
++    return g.rc;
++}
++#else
++static int run_guest(uint32_t entry, uint32_t stack_top) { return ppu_run(entry, stack_top); }
++#endif
++
+ int main(int argc, char** argv)
+ {
+     /* [prep] gt5.exe --prepare-shaders [--force] [--threads=N]: the installer's / update's / launcher's
+@@ -1893,7 +1940,7 @@
+ #ifdef _WIN32
+     fprintf(stderr, "[boot] MAIN guest thread tid=%lu\n", (unsigned long)GetCurrentThreadId());
+ #endif
+-    int rc = ppu_run(entry, stack_top);
++    int rc = run_guest(entry, stack_top);
+     printf("\n[boot] ppu_run returned %d (entry function unwound)\n", rc);
+     /* A guest that called sys_process_exit never reaches this line: that path
+      * ends in the host exit(). Getting here means the entry function returned
