@@ -1,0 +1,272 @@
+# Unified sandbox executor for the homepage Worker.
+#
+# Runs two sealed-dispatch modes with the same disposable GitHub Actions
+# sandbox daemon:
+#   - checkout: workspace seeded from a pinned commit tarball.
+#   - sandbox: empty workspace with idle and max-lifetime watchdogs.
+#
+# Triggered by the homepage orchestrator via workflow_dispatch:
+#
+#   POST /repos/lucasew/nixcfg/actions/workflows/sandbox.yml/dispatches
+#   { "ref": "master", "inputs": { "payload": "<base16>" } }
+#
+# The sealed payload is encrypted with AES-256-GCM using HKDF-SHA256 with
+# salt "lewtec-homepage-opencode-v1" and info "opencode-dispatch-v1".
+# Required secret: HOMEPAGE_AGENT_SECRET.
+
+name: Sandbox
+
+run-name: "sandbox ${{ github.run_id }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload:
+        description: Sealed sandbox dispatch payload (base16)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  run:
+    name: "sandbox ${{ github.event.repository.full_name }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Install sandbox runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          sandbox_dir="$RUNNER_TEMP/sandbox-runtime"
+          mkdir -p "$sandbox_dir"
+          chmod 700 "$sandbox_dir"
+          printf '{"name":"sandbox-runtime","private":true}\n' > "$sandbox_dir/package.json"
+          chmod 600 "$sandbox_dir/package.json"
+          npm install --prefix "$sandbox_dir" --no-package-lock --no-save --no-audit --no-fund --omit=dev --ignore-scripts ws@8.23.2
+
+      - name: Decrypt dispatch payload
+        id: payload
+        shell: bash
+        env:
+          HOMEPAGE_AGENT_SECRET: ${{ secrets.HOMEPAGE_AGENT_SECRET }}
+          SEALED_PAYLOAD: ${{ inputs.payload }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HOMEPAGE_AGENT_SECRET:-}" ]; then
+            echo "::error::HOMEPAGE_AGENT_SECRET secret is not configured"
+            exit 1
+          fi
+          node --input-type=module - <<'NODE'
+          import { createDecipheriv, hkdfSync } from 'node:crypto';
+          import { appendFileSync, chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+          import { gunzipSync } from 'node:zlib';
+          import { join } from 'node:path';
+
+          const env = process.env;
+          const fail = (message) => {
+            console.error(`::error::${message}`);
+            process.exit(1);
+          };
+          const clean = (value) => String(value).replace(/[\r\n]+/g, ' ').trim();
+
+          const secret = env.HOMEPAGE_AGENT_SECRET ?? '';
+          if (!secret) fail('HOMEPAGE_AGENT_SECRET secret is not configured');
+          const sealed = env.SEALED_PAYLOAD ?? '';
+          if (!/^[0-9a-f]+$/i.test(sealed) || sealed.length % 2 !== 0) {
+            fail('dispatch payload is not base16');
+          }
+          const bytes = Buffer.from(sealed, 'hex');
+          if (bytes.length < 12 + 16) fail('dispatch payload is too short');
+
+          const iv = bytes.subarray(0, 12);
+          const tag = bytes.subarray(bytes.length - 16);
+          const ciphertext = bytes.subarray(12, bytes.length - 16);
+          const key = Buffer.from(
+            hkdfSync('sha256', secret, 'lewtec-homepage-opencode-v1', 'opencode-dispatch-v1', 32)
+          );
+
+          let dispatch;
+          try {
+            const decipher = createDecipheriv('aes-256-gcm', key, iv);
+            decipher.setAuthTag(tag);
+            const compressed = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+            dispatch = JSON.parse(gunzipSync(compressed).toString('utf8'));
+          } catch (error) {
+            fail(`failed to open dispatch payload: ${error instanceof Error ? error.message : String(error)}`);
+          }
+
+          const kind = dispatch?.kind;
+          if (kind !== 'sandbox' && kind !== 'checkout') {
+            fail(`invalid dispatch kind: ${String(kind)}`);
+          }
+          const sandboxToken =
+            typeof dispatch?.sandbox_token === 'string' ? dispatch.sandbox_token : '';
+          if (!sandboxToken) fail('dispatch payload has no sandbox_token');
+          const sandboxUrl = typeof dispatch?.session_url === 'string' ? dispatch.session_url : '';
+          let parsedUrl;
+          try {
+            parsedUrl = new URL(sandboxUrl);
+          } catch {
+            fail('dispatch payload has an invalid session_url');
+          }
+          if (parsedUrl.protocol !== 'wss:' && parsedUrl.protocol !== 'ws:') {
+            fail('session_url must use ws(s)');
+          }
+          const daemonSource =
+            typeof dispatch?.daemon_source === 'string' ? dispatch.daemon_source : '';
+          if (!daemonSource.includes('x-opencode-role')) {
+            fail('dispatch payload has no sandbox daemon source');
+          }
+
+          const sandboxDir = join(env.RUNNER_TEMP, 'sandbox-runtime');
+          mkdirSync(sandboxDir, { recursive: true, mode: 0o700 });
+          chmodSync(sandboxDir, 0o700);
+
+          const writePrivate = (name, content) => {
+            const file = join(sandboxDir, name);
+            rmSync(file, { force: true });
+            writeFileSync(file, content, { mode: 0o600 });
+            chmodSync(file, 0o600);
+            return file;
+          };
+
+          writePrivate('daemon.mjs', daemonSource);
+          writePrivate('sandbox-token', sandboxToken);
+
+          if (kind === 'checkout') {
+            const repo = typeof dispatch?.repo === 'string' ? dispatch.repo.trim() : '';
+            if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+              fail(`invalid target repo: ${repo || '<empty>'}`);
+            }
+            const baseCommit = String(dispatch?.base_commit ?? '').trim().toLowerCase();
+            if (!/^[0-9a-f]{40}$/.test(baseCommit)) {
+              fail('dispatch payload has an invalid base_commit');
+            }
+            const readToken =
+              typeof dispatch?.read_token === 'string' ? dispatch.read_token : '';
+            if (!readToken) fail('dispatch payload has no read_token');
+            writePrivate('read-token', readToken);
+
+            const outputs = [
+              ['kind', kind],
+              ['target', repo],
+              ['base_commit', baseCommit],
+              ['sandbox_url', sandboxUrl]
+            ];
+            appendFileSync(
+              env.GITHUB_OUTPUT,
+              outputs.map(([key, value]) => `${key}=${clean(value)}`).join('\n') + '\n'
+            );
+            appendFileSync(
+              env.GITHUB_STEP_SUMMARY,
+              `### sandbox checkout\n\n- repo: \`${repo}\`\n- base commit: \`${baseCommit}\`\n`
+            );
+          } else {
+            const sandboxId =
+              typeof dispatch?.sandbox_id === 'string' ? dispatch.sandbox_id : '';
+            if (!/^sb-[A-Za-z0-9._-]{1,120}$/.test(sandboxId)) fail('invalid sandbox_id');
+            const idleTimeoutMs = Number(dispatch?.idle_timeout_ms);
+            const maxLifetimeMs = Number(dispatch?.max_lifetime_ms);
+            if (!Number.isInteger(idleTimeoutMs) || idleTimeoutMs <= 0) {
+              fail('invalid idle_timeout_ms');
+            }
+            if (!Number.isInteger(maxLifetimeMs) || maxLifetimeMs <= 0) {
+              fail('invalid max_lifetime_ms');
+            }
+            const outputs = [
+              ['kind', kind],
+              ['sandbox_id', sandboxId],
+              ['sandbox_url', sandboxUrl],
+              ['idle_timeout_ms', String(idleTimeoutMs)],
+              ['max_lifetime_ms', String(maxLifetimeMs)]
+            ];
+            appendFileSync(
+              env.GITHUB_OUTPUT,
+              outputs.map(([key, value]) => `${key}=${clean(value)}`).join('\n') + '\n'
+            );
+            appendFileSync(
+              env.GITHUB_STEP_SUMMARY,
+              `### sandbox\n\n- sandbox: \`${sandboxId}\`\n- idle timeout: ${idleTimeoutMs} ms\n- max lifetime: ${maxLifetimeMs} ms\n`
+            );
+          }
+          NODE
+
+      - name: Install Task Spooler
+        if: steps.payload.outputs.kind == 'checkout'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v tsp >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends task-spooler
+          fi
+
+      - name: Download base commit tarball
+        if: steps.payload.outputs.kind == 'checkout'
+        shell: bash
+        env:
+          TARGET_REPO: ${{ steps.payload.outputs.target }}
+          BASE_COMMIT: ${{ steps.payload.outputs.base_commit }}
+        run: |
+          set -euo pipefail
+          sandbox_dir="$RUNNER_TEMP/sandbox-runtime"
+          token_file="$sandbox_dir/read-token"
+          tarball="$sandbox_dir/workspace.tar.gz"
+          test -s "$token_file"
+          token="$(cat "$token_file")"
+          rm -f "$token_file"
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors \
+            --proto '=https' --tlsv1.2 \
+            --header "Authorization: Bearer ${token}" \
+            --header "Accept: application/vnd.github+json" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${TARGET_REPO}/tarball/${BASE_COMMIT}" \
+            --output "$tarball"
+          unset token
+          test -s "$tarball"
+
+      - name: Extract base commit workspace
+        if: steps.payload.outputs.kind == 'checkout'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sandbox_dir="$RUNNER_TEMP/sandbox-runtime"
+          tarball="$sandbox_dir/workspace.tar.gz"
+          test -s "$tarball"
+          mkdir -p "$GITHUB_WORKSPACE"
+          tar -xzf "$tarball" --strip-components=1 --no-same-owner --directory "$GITHUB_WORKSPACE"
+          rm -f "$tarball"
+
+      - name: Run sandbox daemon
+        shell: bash
+        env:
+          SANDBOX_URL: ${{ steps.payload.outputs.sandbox_url }}
+          SANDBOX_ID: ${{ steps.payload.outputs.sandbox_id }}
+          KIND: ${{ steps.payload.outputs.kind }}
+          BASE_COMMIT: ${{ steps.payload.outputs.base_commit }}
+          IDLE_TIMEOUT_MS: ${{ steps.payload.outputs.idle_timeout_ms }}
+          MAX_LIFETIME_MS: ${{ steps.payload.outputs.max_lifetime_ms }}
+        run: |
+          set -euo pipefail
+          sandbox_dir="$RUNNER_TEMP/sandbox-runtime"
+          token_file="$sandbox_dir/sandbox-token"
+          test -s "$token_file"
+          sandbox_token="$(cat "$token_file")"
+          rm -f "$token_file" "$sandbox_dir/read-token"
+          export SANDBOX_TOKEN="$sandbox_token"
+          unset sandbox_token
+          mkdir -p "$GITHUB_WORKSPACE"
+          if [ "$KIND" = "checkout" ]; then
+            exec node "$sandbox_dir/daemon.mjs" \
+              --url "$SANDBOX_URL" \
+              --base-commit "$BASE_COMMIT" \
+              --workdir "$GITHUB_WORKSPACE"
+          else
+            exec node "$sandbox_dir/daemon.mjs" \
+              --url "$SANDBOX_URL" \
+              --workdir "$GITHUB_WORKSPACE" \
+              --idle-timeout-ms "$IDLE_TIMEOUT_MS" \
+              --max-lifetime-ms "$MAX_LIFETIME_MS"
+          fi
