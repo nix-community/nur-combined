@@ -38,7 +38,7 @@ stdenv.mkDerivation {
     inherit (source) url hash;
   };
 
-  sourceRoot = ".";
+  dontUnpack = true;
 
   nativeBuildInputs = [
     autoPatchelfHook
@@ -54,18 +54,16 @@ stdenv.mkDerivation {
   dontBuild = true;
   dontStrip = true;
 
-  postPatch = ''
-    # .NET links its optional tracing provider against the old LTTng SONAME.
-    patchelf --replace-needed liblttng-ust.so.0 liblttng-ust.so.1 \
-      libcoreclrtraceptprovider.so
-  '';
-
   installPhase = ''
     runHook preInstall
 
     mkdir -p "$out/lib/repkg" "$out/bin"
-    cp -a ./. "$out/lib/repkg/"
+    tar -xzf "$src" -C "$out/lib/repkg"
     chmod +x "$out/lib/repkg/${binary}"
+
+    # .NET links its optional tracing provider against the old LTTng SONAME.
+    patchelf --replace-needed liblttng-ust.so.0 liblttng-ust.so.1 \
+      "$out/lib/repkg/libcoreclrtraceptprovider.so"
 
     # Keep the self-contained .NET runtime and RePKG.dll beside the apphost.
     makeWrapper "$out/lib/repkg/${binary}" "$out/bin/repkg" \
@@ -81,8 +79,9 @@ stdenv.mkDerivation {
   doInstallCheck = stdenv.buildPlatform.canExecute stdenv.hostPlatform;
   installCheckPhase = ''
     runHook preInstallCheck
-    "$out/bin/repkg" --version | grep -F 'RePKG ${version}'
-    "$out/bin/repkg" --help > /dev/null
+    # RePKG prints both version and help to stderr.
+    "$out/bin/repkg" --version 2>&1 | grep -F 'RePKG ${version}'
+    "$out/bin/repkg" --help 2>&1 | grep -F 'extract'
     runHook postInstallCheck
   '';
 
