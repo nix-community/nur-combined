@@ -7,6 +7,8 @@
   cmake,
   ninja,
   pkg-config,
+  python3,
+  pandoc,
   wayland-scanner,
 
   dbus,
@@ -14,12 +16,10 @@
   glfw,
   onetbb,
 
-  md4c,
   pugixml,
   curl,
   zstd,
   nlohmann_json,
-  nativefiledialog-extended,
   html-tidy,
 
   withWayland ? stdenv.hostPlatform.isLinux,
@@ -31,18 +31,24 @@
 }:
 
 let
-  version = "0.13.1";
+  version = "0.15.0";
 
   cpmSrcs = [
     (fetchFromGitHub {
       name = "ImGui";
       owner = "ocornut";
       repo = "imgui";
-      rev = "v1.92.5-docking";
-      hash = "sha256-/jVT7+874LCeSF/pdNVTFoSOfRisSqxCJnt5/SGCXPQ=";
+      rev = "v1.93.0-docking";
+      hash = "sha256-NCD0li4ECPSFhhU0egSWMiYNBKSJDoB80rSOUiRAQ6c=";
     })
-    # Use nixpkgs source but let CPM build with tracy's options (NFD_PORTAL)
-    (nativefiledialog-extended.src // { name = "nfd"; })
+    (fetchFromGitHub {
+      name = "nfd";
+      owner = "btzy";
+      repo = "nativefiledialog-extended";
+      rev = "v1.4.1";
+      fetchSubmodules = true;
+      hash = "sha256-zyVosxjbW4lHT/SNFr0PbeY5conpn9hTfZkxn2kxDQE=";
+    })
     (fetchFromGitHub {
       name = "PPQSort";
       owner = "GabTux";
@@ -62,8 +68,8 @@ let
       name = "capstone";
       owner = "capstone-engine";
       repo = "capstone";
-      rev = "6.0.0-Alpha5";
-      hash = "sha256-18PTj4hvBw8RTgzaFGeaDbBfkxmotxSoGtprIjcEuVg=";
+      rev = "6.0.0-Alpha11";
+      hash = "sha256-ShiRgCDhzJB3/t/jeiWWa1IQgj254S7/8MGXjD+TUiM=";
     })
     (fetchFromGitHub {
       name = "base64";
@@ -73,12 +79,19 @@ let
       hash = "sha256-dIaNfQ/znpAdg0/vhVNTfoaG7c8eFrdDTI0QDHcghXU=";
     })
     (fetchFromGitHub {
+      name = "md4c";
+      owner = "mity";
+      repo = "md4c";
+      rev = "60e8065cfccd5d7ac561115f9a9bfbdf811f5cc9";
+      hash = "sha256-rYZQlk25Gken1Ba2m0l50UEXEdQKIZ93Bb8L2FV4tzU=";
+    })
+    (fetchFromGitHub {
       name = "usearch";
       owner = "unum-cloud";
       repo = "usearch";
-      rev = "v2.21.3";
+      rev = "v2.26.4";
       fetchSubmodules = true;
-      hash = "sha256-7IylunAkVNceKSXzCkcpp/kAsI3XoqniHe10u3teUVA=";
+      hash = "sha256-yKVe/LktTLxRvMHGKHw9Qr2EhYTlw440AT0rehUl9zU=";
     })
   ];
 in
@@ -91,16 +104,14 @@ stdenv.mkDerivation {
     owner = "wolfpld";
     repo = "tracy";
     rev = "v${version}";
-    hash = "sha256-D4aQ5kSfWH9qEUaithR0W/E5pN5on0n9YoBHeMggMSE=";
+    hash = "sha256-Jzlw1wXNQ/pYhIK+jN47SGCMPftdH4QoDrmh36++VXE=";
   };
 
-  # GCC 16 stopped pulling in <cstdint> transitively, so UINT64_C is no
-  # longer defined. Upstream added the include in v0.14.0; the header is
-  # otherwise identical in this release.
+  # 0.15 pins the manual to pandoc 3.12.1 and downloads it when missing.
+  # Builds in the sandbox need the nixpkgs version instead.
   postPatch = ''
-        substituteInPlace server/tracy_robin_hood.h \
-          --replace-fail '#include <algorithm>' '#include <algorithm>
-    #include <cstdint>'
+    substituteInPlace cmake/manual.cmake \
+      --replace-fail 'set(PANDOC_VERSION 3.12.1)' 'set(PANDOC_VERSION ${pandoc.version})'
   '';
 
   postUnpack = lib.strings.concatLines (
@@ -120,7 +131,9 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     cmake
     ninja
+    pandoc
     pkg-config
+    python3
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux [ wayland-scanner ]
   ++ lib.optionals stdenv.cc.isClang [ stdenv.cc.cc.libllvm ];
@@ -128,7 +141,6 @@ stdenv.mkDerivation {
   buildInputs = [
     freetype
     onetbb
-    md4c
     pugixml
     curl
     zstd
@@ -191,7 +203,7 @@ stdenv.mkDerivation {
   ''
   + lib.optionalString stdenv.hostPlatform.isLinux ''
     substituteInPlace extra/desktop/tracy.desktop \
-      --replace-fail Exec=/usr/bin/tracy Exec=tracy
+      --replace-fail 'Exec=tracy-profiler %f' 'Exec=tracy %f'
 
     install -D -m 0444 extra/desktop/application-tracy.xml $out/share/mime/packages/application-tracy.xml
     install -D -m 0444 extra/desktop/tracy.desktop $out/share/applications/tracy.desktop
