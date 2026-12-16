@@ -2,13 +2,13 @@
 
 stdenvNoCC.mkDerivation {
   pname = "darkly-gtk";
-  version = "3de7ec4";
+  version = "60836b";
 
   src = fetchFromGitHub {
     owner = "wrymt";
     repo = "darkly-gtk";
-    rev = "3de7ec457dd3855e32a9760910f4f4430679eb98";
-    hash = "sha256-E+1WcheJjTprzLRQGNcn0j8IJfmMgtudkzBCvuTz/Zg=";
+    rev = "60836b8b3729537fecd2508bbb9c7251b8de0a43";
+    hash = "sha256-wZYB+/3/rw19MofIHETQ6iew8SizPbOQeGkSlsXEzmw=";
   };
 
   nativeBuildInputs = [ sassc ];

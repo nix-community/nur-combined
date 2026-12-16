@@ -18,7 +18,7 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "proton-wineland";
-  version = "11.0-20261024";
+  version = "11.0-20261211-hf1";
 
   inherit (finalAttrs.passthru.variants.${variant}) src toolName;
 
@@ -57,7 +57,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         toolName = "proton-wineland-${finalAttrs.version}-x86_64";
         src = fetchzip {
           url = "https://github.com/nanomatters/proton-salkim/releases/download/wineland-${finalAttrs.version}/proton-wineland-${finalAttrs.version}-x86_64.tar.xz";
-          hash = "sha256-A6tVDll8DN2lJJKhhiBAF5MSsjxFgm1z4CXrHXOQgVs=";
+          hash = "sha256-l7YCHLLmiym+VlLHQoY0+QA2vNnaZHUFg/E6BqPIzx8=";
         } // {
           tag = "refs/tags/wineland-${finalAttrs.version}";
         };
@@ -66,7 +66,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         toolName = "proton-wineland-${finalAttrs.version}-x86_64_v3";
         src = fetchzip {
           url = "https://github.com/nanomatters/proton-salkim/releases/download/wineland-${finalAttrs.version}/proton-wineland-${finalAttrs.version}-x86_64_v3.tar.xz";
-          hash = "sha256-Q/HzmHBZplWg/1JMvkxgxNXkDMsG0U3QjCRSisV2Qu0=";
+          hash = "sha256-jPFE9tRZtNf3SNGouhM85JAbDL43SH/4nOng3dw38vQ=";
         } // {
           tag = "refs/tags/wineland-${finalAttrs.version}";
         };

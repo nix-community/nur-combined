@@ -9,6 +9,7 @@
 , glibcLocales
 , gnugrep
 , which
+, writeScript
 , alsa-lib
 , at-spi2-atk
 , at-spi2-core
@@ -49,16 +50,16 @@
 
 let
   pname = "openide";
-  version = "262.10968.63.2";
+  version = "263.7307.200.5";
 
   sources = {
-    x86_64-linux = {
+    x86_64-linux = fetchurl {
       url = "https://download.openide.ru/${version}/openIDE-${version}.tar.gz";
-      hash = "sha256-6B9Y4v8mC3uad4Sm6xelO2jF51vS/WjlrZ9QDl8J+JQ=";
+      hash = "sha256-oL6xcNcIpeGsDVNP2PtFlrws6cUa1lmbhk3etguvwt8=";
     };
-    aarch64-linux = {
+    aarch64-linux = fetchurl {
       url = "https://download.openide.ru/${version}/openIDE-${version}-aarch64.tar.gz";
-      hash = "sha256-4v/U83Qvi1xodILU77cbJPfIkXDB6nzuKLYnk+LLbR4=";
+      hash = "sha256-PQm7Efta/pcFl+fpnkmiRWT2bBFuQyjDUHXTqWjLqOs=";
     };
   };
 
@@ -78,11 +79,7 @@ let
   };
 in
 stdenv.mkDerivation {
-  inherit pname version;
-
-  src = fetchurl {
-    inherit (src) url hash;
-  };
+  inherit pname version src;
 
   nativeBuildInputs = [
     autoPatchelfHook
@@ -161,6 +158,42 @@ stdenv.mkDerivation {
 
     runHook postInstall
   '';
+
+  passthru = {
+    inherit sources;
+
+    updateScript = writeScript "update-openide" ''
+      #!/usr/bin/env nix-shell
+      #!nix-shell -i bash -p curl jq common-updater-scripts
+      set -euo pipefail
+
+      version="$(
+        curl -fsSL https://openide.ru/download/_payload.json | jq -er '
+          . as $r
+          | [ $r[]
+              | objects
+              | select(has("build") and has("pro") and has("stable"))
+              | . as $o
+              | {
+                  build: ($o.build | if type == "number" then $r[.] else . end),
+                  pro: ($o.pro | if type == "number" then $r[.] else . end),
+                  stable: ($o.stable | if type == "number" then $r[.] else . end)
+                }
+              | select(.pro == false and .stable == true)
+            ]
+          | sort_by(.build | split(".") | map(tonumber))
+          | last
+          | .build
+        '
+      )"
+
+      for system in x86_64-linux aarch64-linux; do
+        update-source-version openide "$version" \
+          --ignore-same-version \
+          --source-key="passthru.sources.$system"
+      done
+    '';
+  };
 
   meta = with lib; {
     description = "Java IDE based on IntelliJ IDEA (openIDE)";

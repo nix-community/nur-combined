@@ -2,11 +2,11 @@
 
 let
   pname = "horizon-launcher";
-  version = "launcher@0.2.109";
+  version = "launcher@0.2.110";
 
   src = fetchurl {
     url = "https://github.com/horizon-rust/horizon/releases/download/${version}/horizon-launcher-linux-x86_64.AppImage";
-    hash = "sha256-tDVyl/C3IZK5pS+VvYPFgPShxr8adqRSIPEccx84JWU=";
+    hash = "sha256-y5enPGBP2uHdKQB6moO+FC+OJSNuYML1HruaxbVWI3k=";
   };
 
   appimageContents = appimageTools.extract {

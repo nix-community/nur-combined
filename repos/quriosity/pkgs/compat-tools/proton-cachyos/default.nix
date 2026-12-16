@@ -21,7 +21,7 @@ stdenvNoCC.mkDerivation (finalAttrs: let
   releaseVersion = lib.removePrefix "cachyos-" (lib.removeSuffix "-slr" finalAttrs.version);
 in {
   pname = "proton-cachyos";
-  version = "cachyos-11.0-20261015-slr";
+  version = "cachyos-11.0-20261203-slr";
 
   inherit (finalAttrs.passthru.variants.${variant}) src toolName;
 
@@ -60,21 +60,21 @@ in {
         toolName = "proton-cachyos-${releaseVersion}-slr-x86_64";
         src = fetchzip {
           url = "https://github.com/CachyOS/proton-cachyos/releases/download/${finalAttrs.version}/proton-cachyos-${releaseVersion}-slr-x86_64.tar.xz";
-          hash = "sha256-Vb1AvDQLIpgxr3ABPMstM3DFRN1tfUD+6OnhQirMnAQ=";
+          hash = "sha256-e+Kp7hejh741imop5Sc4I45NuVIye4tKWZnrMzfeXSQ=";
         };
       };
       "x86_64-v3" = {
         toolName = "proton-cachyos-${releaseVersion}-slr-x86_64_v3";
         src = fetchzip {
           url = "https://github.com/CachyOS/proton-cachyos/releases/download/${finalAttrs.version}/proton-cachyos-${releaseVersion}-slr-x86_64_v3.tar.xz";
-          hash = "sha256-USZ7wVV069xmGJdtyg6b/pdv7qqLkUkSZEyHiiVIs1o=";
+          hash = "sha256-NvZqYRqNwcvPDdwfevQrm7tbOT4LxIO/9zAM8T+abro=";
         };
       };
       "aarch64" = {
         toolName = "proton-cachyos-${releaseVersion}-slr-arm64";
         src = fetchzip {
           url = "https://github.com/CachyOS/proton-cachyos/releases/download/${finalAttrs.version}/proton-cachyos-${releaseVersion}-slr-arm64.tar.xz";
-          hash = "sha256-xV683d43wjkDyERXknf4yDzQbWVlD3w+Wo4H6AxeIis=";
+          hash = "sha256-Mwi4hHaMpdaJRsZXNdJEaBqg66mL/gGd9ugymWk8iUI=";
         };
       };
     };
