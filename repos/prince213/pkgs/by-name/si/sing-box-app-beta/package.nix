@@ -16,7 +16,7 @@
   cpio,
   makeBinaryWrapper,
   pbzx,
-  pnpm_11,
+  pnpm_12,
   pnpmConfigHook,
   xar,
 
@@ -71,7 +71,7 @@ else
       buf
       copyDesktopItems
       makeBinaryWrapper
-      pnpm_11
+      pnpm_12
       pnpmConfigHook
       electron_43
       ;

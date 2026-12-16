@@ -4,15 +4,15 @@
 
 sing-box-dashboard.overrideAttrs (previousAttrs: {
   pname = previousAttrs.pname + "-beta";
-  version = "0-unstable-2026-12-14";
+  version = "0-unstable-2026-12-15";
 
   src = previousAttrs.src.override {
-    rev = "5e8cb5aa97eff0d79cf94a913291d02f81890ed9";
-    hash = "sha256-fuwEyn2QpJRnEA13FsTaFRw72N41Ayj/iDezv8AseYI=";
+    rev = "09483aae20603d692cb86a33a7f5043b59a9ee16";
+    hash = "sha256-Kb1L6WVTGA/KB/+WL4gxUbtQk1H9A/Z23syWgSaNjlI=";
   };
 
   pnpmDeps = previousAttrs.pnpmDeps.override {
-    hash = "sha256-MCld/J2LBtAz2bS00ICjCQN/QPXlLDKwzEGtFwlEl8c=";
+    hash = "sha256-EyDvEKjeXA31r28TmdCI0tiCEDTSCi2FG7l2igitecY=";
   };
 
   meta = previousAttrs.meta // {

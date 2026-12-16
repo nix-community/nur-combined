@@ -16,14 +16,14 @@
   buf,
   copyDesktopItems,
   makeBinaryWrapper,
-  pnpm_11,
+  pnpm_12,
   pnpmConfigHook,
 
   # buildInputs
   electron_43,
 }:
 let
-  pnpm = pnpm_11;
+  pnpm = pnpm_12;
   sing-box = sing-box-beta;
   electron = electron_43;
 
@@ -51,8 +51,8 @@ buildNpmPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "SagerNet";
     repo = "sing-box-for-desktop";
-    rev = "bdc7449c84781ba05245e08100330672fe5dc326";
-    hash = "sha256-Zugpfhf/U6lfYkamwUodPkzsc53gic8uA+7dOYJmjWo=";
+    rev = "ba4cebb340de1f9cb56ee79d7e7078e128eb3571";
+    hash = "sha256-/P4+F8aCnRaw6lB7nr+1JSqsu1HSpxnksqw+RVwhkoc=";
   };
 
   postPatch = ''
@@ -81,8 +81,8 @@ buildNpmPackage (finalAttrs: {
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     inherit pnpm;
-    fetcherVersion = 4;
-    hash = "sha256-m46qCgo5u5l1J3D4iLbJBJ0ruk/dRvNLBKTzyE6NHZo=";
+    fetcherVersion = 5;
+    hash = "sha256-R4J6Zix65nQQqOyXHMALCZAqkNXRQCoJdvML+Xgk0oc=";
   };
 
   nativeBuildInputs = [
@@ -162,7 +162,7 @@ buildNpmPackage (finalAttrs: {
     inherit (finalAttrs) version src;
     __structuredAttrs = true;
     sourceRoot = "${finalAttrs.src.name}/native/wayland-menu";
-    cargoHash = "sha256-9nD8v9IjSPyWXL4cGodqGNwYg5SVt2NGf2E8dwh6Nc8=";
+    cargoHash = "sha256-qMH3FoK0jEAR/1ZP7nv3BIt9wcFoCwbISRMg1FJ+3wQ=";
   };
 
   meta = meta // {

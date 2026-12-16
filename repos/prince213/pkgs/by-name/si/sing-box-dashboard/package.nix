@@ -5,32 +5,32 @@
   fetchPnpmDeps,
 
   # nativeBuildInputs
-  pnpm_11,
+  pnpm_12,
   pnpmConfigHook,
 }:
 let
-  pnpm = pnpm_11;
+  pnpm = pnpm_12;
 in
 buildNpmPackage (finalAttrs: {
   pname = "sing-box-dashboard";
-  version = "0-unstable-2026-12-13";
+  version = "0-unstable-2026-12-15";
 
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "SagerNet";
     repo = "sing-box-dashboard";
-    rev = "e994369842809b7c465a945a55e2f1b6631642b8";
+    rev = "df56a68bc9f19fbff02ec6001a69aeac2a750a83";
     fetchSubmodules = true;
-    hash = "sha256-t6mA7WHYCbZKMAGqw4EWI0BR6yJrrEf8giYniaYH6X0=";
+    hash = "sha256-pMGEjfK+Q86c0X7f1EiH30KIGul7zkJahaobjqd+to4=";
   };
 
   npmDeps = null;
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     inherit pnpm;
-    fetcherVersion = 4;
-    hash = "sha256-MCld/J2LBtAz2bS00ICjCQN/QPXlLDKwzEGtFwlEl8c=";
+    fetcherVersion = 5;
+    hash = "sha256-EyDvEKjeXA31r28TmdCI0tiCEDTSCi2FG7l2igitecY=";
   };
 
   nativeBuildInputs = [ pnpm ];

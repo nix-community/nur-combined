@@ -6,7 +6,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "pi-cc-extensions";
-  version = "1.0.26";
+  version = "1.0.27";
 
   __structuredAttrs = true;
 
@@ -14,13 +14,13 @@ buildNpmPackage (finalAttrs: {
     owner = "minuque";
     repo = "pi-cc-extensions";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-k0yESPao8AIMVxaUNMAHZ6EUpd2xF0o73MK+pwXbmmA=";
+    hash = "sha256-AnFV05CxYHJ6MR4WkLagJTT/h552pDMYCoizr1r8nMs=";
   };
 
   patches = [ ./displayPath.patch ];
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-wlCBSK7ZsY0uYg54Nj4zXRJcXdgUlwr8Ve6VXaaKDaA=";
+  npmDepsHash = "sha256-msvhrIOAvnFMYVvalEF0AsAis06T7CwCWkcvKAWNUio=";
 
   dontNpmBuild = true;
 
