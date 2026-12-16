@@ -66,18 +66,18 @@
   };
   chatgpt-aarch64 = {
     pname = "chatgpt-aarch64";
-    version = "26.1209.41427";
+    version = "26.1212.42035";
     src = fetchurl {
-      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.41427_arm64.deb";
-      sha256 = "sha256-XslMM752bREAX/e3koqalHwIrMcsR7t//wjHO3nDm5s=";
+      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1212.42035_arm64.deb";
+      sha256 = "sha256-i8C6m+WWdrI5O+OrkmHik6GvY5dtuso6TQDZqTATO6E=";
     };
   };
   chatgpt-x86_64 = {
     pname = "chatgpt-x86_64";
-    version = "26.1209.41427";
+    version = "26.1212.42035";
     src = fetchurl {
-      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.41427_amd64.deb";
-      sha256 = "sha256-9bFkk/bZ5cVVPviJazPfDib4EBFiZgt1mCgL5cn4KVA=";
+      url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1212.42035_amd64.deb";
+      sha256 = "sha256-/SRKXQyk2htFG3jvMQhx5Elg0V5cBbS6Eqat/Agclk8=";
     };
   };
   classin-aarch64 = {
@@ -142,32 +142,32 @@
   };
   pixivbiu = {
     pname = "pixivbiu";
-    version = "v3.2.2";
+    version = "v3.2.3";
     src = fetchFromGitHub {
       owner = "txperl";
       repo = "PixivBiu";
-      rev = "v3.2.2";
+      rev = "v3.2.3";
       fetchSubmodules = false;
-      sha256 = "sha256-p5wwZLkloAKot91J6MeNa96+j6ru74dqgrgJ71RWeGs=";
+      sha256 = "sha256-ZdYPdrqDAHHNPI6meoXrEfrnj0+0Kw2LGgY7OgXnUDg=";
     };
     extract = {
-      "frontend/bun.lock" = ./. + "/sha256-p5wwZLkloAKot91J6MeNa96+j6ru74dqgrgJ71RWeGs=/frontend/bun.lock";
+      "frontend/bun.lock" = ./. + "/sha256-ZdYPdrqDAHHNPI6meoXrEfrnj0+0Kw2LGgY7OgXnUDg=/frontend/bun.lock";
     };
   };
   pixivbiu-bin-aarch64 = {
     pname = "pixivbiu-bin-aarch64";
-    version = "3.2.2";
+    version = "3.2.3";
     src = fetchurl {
-      url = "https://github.com/txperl/PixivBiu/releases/download/v3.2.2/PixivBiu_3.2.2_linux_arm64.tar.gz";
-      sha256 = "sha256-UCye7uGaZQJEwFvqttkLHoHmEShaImj5Ex/L+YOQkxo=";
+      url = "https://github.com/txperl/PixivBiu/releases/download/v3.2.3/PixivBiu_3.2.3_linux_arm64.tar.gz";
+      sha256 = "sha256-VctJdXDNsc3we41pUC5aP4YEI0oveTQkQZMCyVVSXq4=";
     };
   };
   pixivbiu-bin-x86_64 = {
     pname = "pixivbiu-bin-x86_64";
-    version = "3.2.2";
+    version = "3.2.3";
     src = fetchurl {
-      url = "https://github.com/txperl/PixivBiu/releases/download/v3.2.2/PixivBiu_3.2.2_linux_amd64.tar.gz";
-      sha256 = "sha256-DlGmltrgIgGQbd1qH68Jxzw/FC2e5QbyIwFrrOo5tTU=";
+      url = "https://github.com/txperl/PixivBiu/releases/download/v3.2.3/PixivBiu_3.2.3_linux_amd64.tar.gz";
+      sha256 = "sha256-pB6193b3Jbya+247kK4hK5DQgNMArTU5GHkhlrj2scs=";
     };
   };
   qq-aarch64 = {
@@ -180,22 +180,22 @@
   };
   qq-wayland-fix = {
     pname = "qq-wayland-fix";
-    version = "6a502c24621e23ed4c70f1f29939d83351f92cf1";
+    version = "af7df487ca2c31850c3a9b6e5da9f99ed50b0553";
     src = fetchFromGitHub {
       owner = "SHORiN-KiWATA";
       repo = "linuxqq-wayland-fix";
-      rev = "6a502c24621e23ed4c70f1f29939d83351f92cf1";
+      rev = "af7df487ca2c31850c3a9b6e5da9f99ed50b0553";
       fetchSubmodules = false;
-      sha256 = "sha256-pk6QQH9UsfsN0U+u24r0PIxZrZw/Mg3BVrZdwQWT+zQ=";
+      sha256 = "sha256-cTVKmBOvF1OCVHmrzyO07SF9spRgq2PA5MAFFHXT/dk=";
     };
-    date = "2026-12-13";
+    date = "2026-12-15";
   };
   qq-wayland-fix-bin-x86_64 = {
     pname = "qq-wayland-fix-bin-x86_64";
-    version = "0.2.35";
+    version = "0.2.36";
     src = fetchurl {
-      url = "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.35/linuxqq-wayland-fix_0.2.35-1.debian12_amd64.deb";
-      sha256 = "sha256-9tEsU6GTNNadKyM0nsY6ERFwnlqS01WefBVpHf4x/50=";
+      url = "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/download/v0.2.36/linuxqq-wayland-fix_0.2.36-1.debian12_amd64.deb";
+      sha256 = "sha256-hk/c55GlHvcZ/dXD1MO1P9D3yRn+8/kiistUqv1bsqM=";
     };
   };
   qq-x86_64 = {
