@@ -74,7 +74,7 @@ let
   nodeVersion = "22.16.0";
   electronVersion = "36.6.0";
   compilerVersion = "0.2.0";
-  devtoolsVersion = "2.02.2609250";
+  devtoolsVersion = "2.02.2612010";
 
   # node 运行时不再打进 electron/：上游 bin/node 现在以 ELECTRON_RUN_AS_NODE
   # 复用 electron 二进制（CHANGELOG 2.02.2608070-2 "refactor: 移除node依赖"）。
@@ -98,7 +98,7 @@ let
       "https://devtools.wxqcloud.qq.com.cn/WechatWebDev/release/be1ec64cf6184b0fa64091919793f068/wechat_devtools_${devtoolsVersion}_win32_x64.exe"
       "https://dldir1.qq.com/WechatWebDev/release/be1ec64cf6184b0fa64091919793f068/wechat_devtools_${devtoolsVersion}_win32_x64.exe"
     ];
-    hash = "sha256-avSstIeIP0M1IGFx4TubQqJ7orhDTuP+g6X0PV1J+bg=";
+    hash = "sha256-9NCVcZXyE7Dhw/w552FPp+2pyrIGmzMAtp9wLohmRGU=";
   };
   ripgrepTarball = fetchurl {
     url = "https://github.com/microsoft/ripgrep-prebuilt/releases/download/v15.0.0/ripgrep-v15.0.0-x86_64-unknown-linux-musl.tar.gz";
@@ -146,13 +146,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "wechat-web-devtools-linux";
-  version = "0-unstable-e53797b";
+  version = "0-unstable-4dd2088";
 
   src = fetchFromGitHub {
     owner = "msojocs";
     repo = "wechat-web-devtools-linux";
-    rev = "e53797ba2ebec5a6e7c087dc7c638759177f8a25";
-    hash = "sha256-JqXKzC5QBTIz9LQ0UzjNThEj+RwvY6GPUfNKunnBzso=";
+    rev = "4dd2088681ce0c3bb61a60fe531a15537a3bc09f";
+    hash = "sha256-08PF/GRZU6v3tDoDNN+gj+ez/eNPW9neQpEnEuPNu9Q=";
   };
 
   nativeBuildInputs = [

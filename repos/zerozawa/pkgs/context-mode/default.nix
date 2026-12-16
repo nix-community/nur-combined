@@ -12,20 +12,20 @@
 # and must be regenerated when `version` moves, so `npm ci` stays reproducible.
 buildNpmPackage rec {
   pname = "context-mode";
-  version = "2.2.12";
+  version = "2.2.21";
 
   src = fetchFromGitHub {
     owner = "mksglu";
     repo = "context-mode";
     rev = "v${version}";
-    hash = "sha256-dOYioXf12phVVp4FBq7g7GjcUNaxhcjxclU+k5PC2K8=";
+    hash = "sha256-uF4YU5CS6CGl/vtMa1s0HmTa863jGcgbe1gnjB4ircw=";
   };
 
   postPatch = ''
     cp ${./package-lock.json} package-lock.json
   '';
 
-  npmDepsHash = "sha256-KBCNfJDgk3hZ9n42igoQsMWm7X9KtiLd8Uy3e2UGG/w=";
+  npmDepsHash = "sha256-DD7TGkWOLkFxXX3zLsQMKMHzYqJV2xIvGlYU+/1s5L4=";
 
   nativeBuildInputs = [ makeBinaryWrapper ];
 

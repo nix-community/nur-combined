@@ -12,11 +12,11 @@
 # entry when neither has a suitable JVM (nixpkgs `jdk22`/`jdk` satisfy it).
 vscode-utils.buildVscodeExtension rec {
   pname = "pkl-vscode";
-  version = "0.24.0";
+  version = "0.25.1";
 
   src = fetchurl {
     url = "https://github.com/apple/pkl-vscode/releases/download/${version}/pkl-vscode-${version}.vsix";
-    hash = "sha256-jIoGG+zxiH7EHMT1ohQQapg7czdY4vOTg0BVo5g0XgI=";
+    hash = "sha256-1I3BKbUbYQ0t4xor0RzFr7BHWwMWmiLl4lmsgeUOtd0=";
   };
 
   vscodeExtPublisher = "Pkl";
