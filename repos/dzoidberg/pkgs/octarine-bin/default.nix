@@ -2,11 +2,11 @@ pkgs@{ stdenv, lib, wrapGAppsHook3, zstd, autoPatchelfHook, makeWrapper, desktop
 
 stdenv.mkDerivation rec {
   pname = "octarine";
-  version = "0.60.1";
+  version = "0.61.0";
 
   src = fetchurl {
     url = "https://downloads.octarine.app/${version}/linux/Octarine-bin-${version}-1-x86_64.pkg.tar.zst";
-    hash = "sha256-PLJ4t8cQOIZJFzJMALf9Ujgwqqo/tSsFo/bZl/zCpH0=";
+    hash = "sha256-C/fXnFNdQp4PPnqqhHgChihY7JKEwdFtao/RUKiD2fo=";
   };
 
   nativeBuildInputs = [ zstd autoPatchelfHook wrapGAppsHook3 makeWrapper ];
@@ -27,7 +27,7 @@ stdenv.mkDerivation rec {
 
   installPhase = ''
     runHook preInstall
-    install -Dm755 usr/bin/octarine "$out/bin/octarine"
+    install -Dm755 usr/bin/octarine "$out/bin/octarine-app"
     
     install -Dm644 usr/share/icons/hicolor/128x128/apps/octarine.png "$out/share/icons/hicolor/128x128/apps/octarine.png"
     install -Dm644 usr/share/icons/hicolor/256x256@2/apps/octarine.png "$out/share/icons/hicolor/256x265/apps/octarine.png"
@@ -39,7 +39,7 @@ stdenv.mkDerivation rec {
     runHook postInstall
   '';
   postFixup = ''
-    wrapProgram $out/bin/octarine $wrapperfile \
+    wrapProgram $out/bin/octarine-app $wrapperfile \
      --prefix PATH : ${lib.makeBinPath [ desktop-file-utils ]}
   ''; # https://github.com/tauri-apps/plugins-workspace/issues/2922 
   meta = with lib; {
@@ -51,3 +51,4 @@ stdenv.mkDerivation rec {
     license = licenses.unfreeRedistributable;
   };
 }
+
