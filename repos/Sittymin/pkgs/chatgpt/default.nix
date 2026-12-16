@@ -52,7 +52,7 @@
   libxscrnsaver,
 }:
 let
-  version = "26.1212.32238";
+  version = "26.1212.42035";
 
   libPath = lib.makeLibraryPath [
     alsa-lib
@@ -106,7 +106,7 @@ stdenv.mkDerivation {
 
   src = fetchurl {
     url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb";
-    hash = "sha256-iQ31Tcs4WJBr051w4V3yrzG3XsDw2RPO3DUMtPT40+s=";
+    hash = "sha256-/SRKXQyk2htFG3jvMQhx5Elg0V5cBbS6Eqat/Agclk8=";
   };
 
   dontBuild = true;
