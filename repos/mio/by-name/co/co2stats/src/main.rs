@@ -701,12 +701,12 @@ impl Co2StatsView {
         }
     }
 
-    /// Ask the card for its current schema and reading. `ATI` only returns the
-    /// identity string; `?` is what CharTTY uses to pull live values.
+    /// Ask the card for a fresh reading. On this hardware `ATI` returns the
+    /// identity line and a current reading sample.
     fn request_refresh(&mut self) {
         if self.connected {
             self.last_refresh_check = now_secs();
-            self.send_serial("?");
+            self.send_serial("ATI");
         }
     }
 
@@ -730,8 +730,8 @@ impl Co2StatsView {
         }
         self.last_refresh_check = now;
         if !self.range_has_readings(now) {
-            self.log("No readings in range; asking card with ?");
-            self.send_serial("?");
+            self.log("No readings in range; asking card with ATI");
+            self.send_serial("ATI");
         }
     }
 
@@ -1140,7 +1140,8 @@ fn csv_field(output: &mut String, value: &str) {
     }
 }
 
-/// Reply the CO2 Card gives to `ATI`; we only accept readings from this model.
+/// Identity text included in the card's `ATI` reply. `ATI` also returns a
+/// live reading; we only accept readings after this model string is seen.
 const DEVICE_IDENTITY: &str = "CO2 CARD PROTOTYPE 1.0";
 
 fn is_card_identity(raw: &str) -> bool {
@@ -1918,7 +1919,7 @@ mod tests {
         view.serial_tx = Some(tx);
         view.select_range("10m");
         assert_eq!(view.active_range, "10m");
-        assert_eq!(rx.try_recv().unwrap(), "?");
+        assert_eq!(rx.try_recv().unwrap(), "ATI");
     }
 
     #[test]
@@ -1939,7 +1940,7 @@ mod tests {
         let mut empty_view = view_with_schema(&empty_store);
         empty_view.serial_tx = Some(empty_tx);
         empty_view.select_range("10m");
-        assert_eq!(empty_rx.try_recv().unwrap(), "?");
+        assert_eq!(empty_rx.try_recv().unwrap(), "ATI");
     }
 
     #[test]
@@ -1953,7 +1954,7 @@ mod tests {
             .add_reading_at(100.0, &["CO2".to_string()], &["500".to_string()])
             .unwrap();
         view.maybe_request_missing_readings(10_000.0);
-        assert_eq!(rx.try_recv().unwrap(), "?");
+        assert_eq!(rx.try_recv().unwrap(), "ATI");
         // Do not flood the card with requests.
         view.maybe_request_missing_readings(10_001.0);
         assert!(rx.try_recv().is_err());
@@ -1966,13 +1967,13 @@ mod tests {
     }
 
     #[test]
-    fn refresh_sends_query_only_while_connected() {
+    fn refresh_sends_ati_only_while_connected() {
         let store = Arc::new(ReadingStore::in_memory());
         let (tx, rx) = mpsc::channel();
         let mut view = view_with_schema(&store);
         view.serial_tx = Some(tx);
         view.request_refresh();
-        assert_eq!(rx.try_recv().unwrap(), "?");
+        assert_eq!(rx.try_recv().unwrap(), "ATI");
         assert!(rx.try_recv().is_err());
 
         view.connected = false;
