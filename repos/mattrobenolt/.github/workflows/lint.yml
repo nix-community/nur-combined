@@ -30,6 +30,8 @@ jobs:
           nix develop -c just check
 
       - name: Check GitHub Actions security
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           nix develop -c just check-ci-security
 
