@@ -7,6 +7,7 @@
   equicord,
   fetchzip,
   libgcc,
+  lib,
   ...
 }: let
   version = "2026-12-14";
@@ -47,9 +48,9 @@
       stripRoot = false;
     };
 
-    nativeBuildInputs = [autoPatchelfHook];
+    nativeBuildInputs = lib.optionals stdenvNoCC.hostPlatform.isLinux [autoPatchelfHook];
 
-    buildInputs = [libgcc];
+    buildInputs = lib.optionals stdenvNoCC.hostPlatform.isLinux [libgcc];
 
     dontBuild = true;
 
