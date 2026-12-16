@@ -18,18 +18,18 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "zapfast";
-  version = "0.22.0";
+  version = "0.22.1";
 
   src = fetchFromGitHub {
     owner = "crmne";
     repo = "zapfast";
     tag = "v${version}";
-    hash = "sha256-/wfit1WGcPruCcWzogRw9c3SYb/6FPFWBqEQWaWOLCo=";
+    hash = "sha256-GA9QSy29+A/u3WLThqxdho9PXUhh98iuIBEv6TYP+KE=";
   };
 
   # The tree carries several git dependencies (wacore, a patched egui/winit),
   # which cargoLock cannot vendor in pure evaluation; cargoHash covers them.
-  cargoHash = "sha256-JbQCDL6pceUhM0cjRvZFH7qlwnEbCpGQ6T7Lfebuz4c=";
+  cargoHash = "sha256-EzY1wE6pRH1Q18vw0F4s/UGsnZ7m6qHSEsWxtMhZZKg=";
 
   buildInputs = [
     openssl

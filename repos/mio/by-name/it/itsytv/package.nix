@@ -25,24 +25,24 @@ let
   # There are no core tags after 1.0.0, so pin the newest core commit at the
   # time the app tag was cut; update.py moves this together with the app
   # version.
-  coreRev = "0a09f06f5bd52287ae415d7a210eea7e181bbf27";
+  coreRev = "20800dbab7b9a096fbb916e9e61fccca096468f0";
 
   coreSrc = fetchFromGitHub {
     owner = "nickustinov";
     repo = "itsytv-core";
     rev = coreRev;
-    hash = "sha256-I4XcMPBgFg6mGXd140b8LPfl006CE+pnpuDcq/V3lpI=";
+    hash = "sha256-vb2/Y6lrCRvGClFozeSys4NShHR8ZTivqZHJSXrdRDc=";
   };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "itsytv";
-  version = "1.11.0";
+  version = "1.11.1";
 
   src = fetchFromGitHub {
     owner = "nickustinov";
     repo = "itsytv-macos";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-FT4lNZPg9t5/H9IY7NNw+W0qphbxI8zkAEsldLO8UME=";
+    hash = "sha256-kd4xsaTnYBEN1mhAvFvn0m6nNRM/5aTK29S94fVXvdI=";
   };
 
   nativeBuildInputs = [
@@ -149,7 +149,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       inherit (finalAttrs) version src;
 
       outputHashMode = "recursive";
-      outputHash = "sha256-KM27510C9f2tKv71vb4O0Gs7xVsBiObWDzgpV1oHU58=";
+      outputHash = "sha256-zpODkC9eOSJELOgO2lLT9exY0rYmja3n2Qz9B5qo9sI=";
 
       nativeBuildInputs = [
         writableTmpDirAsHomeHook

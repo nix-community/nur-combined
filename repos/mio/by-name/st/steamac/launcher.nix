@@ -6,6 +6,7 @@
   launcherSources,
   swiftpmDeps,
   libepoxy,
+  virglrendererSrc,
   virglrenderer,
   moltenvk,
   libkrun,
@@ -14,6 +15,10 @@
   guestImages,
   gnused,
   python3,
+  writeShellApplication,
+  git,
+  nix,
+  cacert,
 }:
 
 # Build the Swift launcher with upstream's own build.sh/bundle.sh. The scripts
@@ -61,11 +66,31 @@ stdenv.mkDerivation (finalAttrs: {
       --replace-fail 'python3 "$ROOT/scripts/guest-artifacts.py" check-bundle "$TMP/Contents/Resources"' \
         '# guest images are pinned by the Nix package (package.nix)'
 
-    # The complete third-party license inventory, including the guest-side GPL
-    # notices, is part of the release (and of the pinned DMG).
+    # This package does not build the optional Intel Neptune render worker or the
+    # D3DMetal adapter, so make bundle.sh tolerate their absence.
     substituteInPlace host/launcher/bundle.sh \
-      --replace-fail '"$HERE/licenses.sh"  # fail before modifying the existing app if a notice is unavailable' \
-        '[[ -f "$OUT/licenses/THIRD-PARTY-NOTICES.txt" ]] || "$HERE/licenses.sh"'
+      --replace-fail '[[ -f "$WORKER" && -x "$WORKER" ]] || die "missing render worker: $WORKER (run host/virglrenderer/build.sh --neptune)"' \
+        ': # render worker is not built by this package' \
+      --replace-fail '[[ -f "$ADAPTER" ]] || die "missing D3DMetal adapter: $ADAPTER (run host/virglrenderer/build-neptune-d3dmetal.sh)"' \
+        ': # D3DMetal adapter is not built by this package' \
+      --replace-fail 'install -m 755 "$WORKER" "$worker"' \
+        ': # render worker is not built by this package' \
+      --replace-fail 'install -m 755 "$ADAPTER" "$adapter"' \
+        ': # D3DMetal adapter is not built by this package' \
+      --replace-fail 'for f in "$worker" "$adapter"; do' \
+        'for f in; do' \
+      --replace-fail '"$FW"/*.dylib "$worker" "$TMP/Contents/Resources/gvproxy"' \
+        '"$FW"/*.dylib "$TMP/Contents/Resources/gvproxy"'
+
+    # Drop the D3DMetal adapter install_name check; the adapter is not built here.
+    sed -i '/otool -D "\$adapter"/,/unexpected install name for \$ADAPTER/d' host/launcher/bundle.sh
+
+    # The complete third-party license inventory, including the guest-side GPL
+    # notices, is part of the release (and of the pinned DMG). Use that
+    # verified copy instead of regenerating it with network access.
+    substituteInPlace host/launcher/bundle.sh \
+      --replace-fail '"$HERE/licenses.sh" "$TMP/Contents/Resources"' \
+        'cp -R "$OUT/licenses" "$TMP/Contents/Resources/licenses"'
   '';
 
   buildPhase = ''
@@ -92,7 +117,9 @@ stdenv.mkDerivation (finalAttrs: {
     cp ${desync}/bin/desync "$host/bin/desync"
 
     cp -R ${guestImages}/Image ${guestImages}/initramfs.cpio.gz ${guestImages}/steamac-layer.img \
-      ${guestImages}/*.inputs.json work/out/
+      ${guestImages}/*.inputs.json ${guestImages}/initramfs.cpio.gz.busybox-version \
+      ${guestImages}/initramfs.cpio.gz.busybox-copyright \
+      ${guestImages}/steamac-layer.img.rustc-version work/out/
     cp -R ${guestImages}/licenses work/out/licenses
 
     cp -R ${launcherSources}/CZstd/. host/launcher/Sources/CZstd/
@@ -139,6 +166,22 @@ stdenv.mkDerivation (finalAttrs: {
   dontFixup = true;
 
   passthru.moltenvk = moltenvk;
+  passthru.virglrendererSrc = virglrendererSrc;
+  passthru.swiftpmDeps = swiftpmDeps;
+
+  passthru.updateScript = writeShellApplication {
+    name = "update-steamac";
+    runtimeInputs = [
+      python3
+      git
+      nix
+      cacert
+    ];
+    text = ''
+      export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
+      exec ${python3}/bin/python3 ${./update.py} "$@"
+    '';
+  };
 
   meta = {
     description = "Run Valve's ARM64 SteamOS in a lightweight VM on Apple Silicon";

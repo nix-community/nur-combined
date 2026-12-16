@@ -33,7 +33,9 @@ stdenv.mkDerivation {
 
     res="$mnt/FX Steam Launcher.app/Contents/Resources"
     for f in Image initramfs.cpio.gz steamac-layer.img \
-             Image.inputs.json initramfs.cpio.gz.inputs.json steamac-layer.img.inputs.json; do
+             Image.inputs.json initramfs.cpio.gz.inputs.json steamac-layer.img.inputs.json \
+             initramfs.cpio.gz.busybox-version initramfs.cpio.gz.busybox-copyright \
+             steamac-layer.img.rustc-version; do
       cp "$res/$f" "$out/$f"
     done
     cp -R "$res/licenses" "$out/licenses"

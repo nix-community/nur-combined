@@ -74,7 +74,7 @@ stdenv.mkDerivation {
   '';
 
   outputHashMode = "recursive";
-  outputHash = "sha256-4V/E+EqjkwAVc6qozCd0Hu0pAUiuoXYYPlPU5qQy5Dw=";
+  outputHash = "sha256-KmAvRQ7kYK3VReCtuX6DG9u0NYBOAr6aXyeixQb59Nc=";
 
   meta = {
     description = "Steamac's merged virglrenderer source tree";

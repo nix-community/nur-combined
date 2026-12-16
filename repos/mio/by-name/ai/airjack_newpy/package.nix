@@ -81,13 +81,13 @@ let
 in
 stdenv.mkDerivation {
   pname = "airjack-newpy";
-  version = "0-unstable-2026-12-05";
+  version = "0-unstable-2026-12-13";
 
   src = fetchFromGitHub {
     owner = "rtulke";
     repo = "AirJack";
-    rev = "ec68ba1e789b1a49d5f0f3cab03d537d7c0d232a";
-    hash = "sha256-LiDQk8gcKiKD49fRZVRVi3xfHPV6HA3B+fmkvL1A9jY=";
+    rev = "347f7114ad0d126d7875f146d1959679d3e32b53";
+    hash = "sha256-UGGo1F5VNh+s1FSr+ummp/woJK7RNuOYGyA6ShShVoM=";
   };
 
   nativeBuildInputs = [ makeWrapper ];

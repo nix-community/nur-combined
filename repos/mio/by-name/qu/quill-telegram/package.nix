@@ -21,7 +21,7 @@
 }:
 
 let
-  version = "2026.1213.7270";
+  version = "2026.1213.7284";
 
   rustVersion = "1.100.1";
   rustToolchainHash = "sha256-0++GucJ1h0l0hYJNjUhRRsZ1kEHG80PoH5YiE7PqZ1I=";
@@ -30,7 +30,7 @@ let
     owner = "shinycake";
     repo = "quill";
     rev = "v${version}";
-    hash = "sha256-VN1GpI+lVlEQvKPs7ocUDrDGNkF8DN3U6Bly4chnKK8=";
+    hash = "sha256-04XA+80IToOK2sVN0pcF5u08+m6sEt5jd3pYEpVc6O0=";
   };
 
   # Quill requires Rust 1.100, which is newer than nixpkgs-unstable's toolchain.
