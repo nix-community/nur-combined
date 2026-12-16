@@ -329,11 +329,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1797248735,
-        "narHash": "sha256-xFMUcFWw6/xXDm/dyQC8O4rmwR3Tddk/3I8jWvPQAMM=",
+        "lastModified": 1797454462,
+        "narHash": "sha256-C91ImTT/aX/WJ9G6PB16bVj7hlWJ9MQcukZtarKw3yY=",
         "owner": "ijohanne",
         "repo": "hrafnsyn",
-        "rev": "db64f3c6e547504f1c0037b87c18e7502129c40e",
+        "rev": "1cf17ef23c8d783665691793c9b354397ac8885b",
         "type": "github"
       },
       "original": {
