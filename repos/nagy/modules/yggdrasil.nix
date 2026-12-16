@@ -70,10 +70,10 @@ in
       package = lib.mkDefault (
         pkgs.yggdrasil.overrideAttrs {
           src = pkgs.fetchurl {
-            url = "https://github.com/nagy/yggdrasil-go/archive/9f1eaa532ec306c51427263f9732cb501222b352.tar.gz";
-            hash = "sha256-TeBnOet82EwQZV1rPvQ4LPS2Ta6CsRHAJAUm6OaQdqc=";
+            url = "https://github.com/nagy/yggdrasil-go/archive/bcea83e1a4b0669f3079304519c29ca94deb8978.tar.gz";
+            hash = "sha256-a7yihbHxTlbv65NJ5OTWRvZpLTpoJeloJs8VgqvUGx0=";
           };
-          vendorHash = "sha256-0WE6cqWqjl+aACn5fWYwAg7Xzp60TM2rPkQiCn4aDaM=";
+          vendorHash = "sha256-dDzen/BCDkKYOsO+ToZqjd3DtV4uJyukKKAwf8lBnLA=";
         }
       );
       settings = {
