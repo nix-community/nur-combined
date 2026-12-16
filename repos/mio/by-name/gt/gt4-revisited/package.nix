@@ -63,6 +63,10 @@ stdenv.mkDerivation {
     ./0001-print-fixed-text-with-fputs.patch
     # Nix owns package updates; the app must not offer the upstream download.
     ./0002-disable-update-download.patch
+    # Camera look also on I / J / K / L, as Project Dodo has it.
+    ./0003-keyboard-camera-ijkl.patch
+    # Backspace works like Minus, as in Project Dodo.
+    ./0004-backspace-minus.patch
   ];
 
   nativeBuildInputs = [

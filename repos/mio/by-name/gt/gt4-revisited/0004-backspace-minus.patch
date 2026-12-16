@@ -1,0 +1,46 @@
+diff --git a/docs/PLAYING.md b/docs/PLAYING.md
+index 73bd217..09e4e0b 100644
+--- a/docs/PLAYING.md
++++ b/docs/PLAYING.md
+@@ -94,7 +94,7 @@ Triangle and Square go back). In races, unless you change it:
+ | Look around (in-car and chase views) | right stick | Home, End, Page Up, Page Down (or I, J, K, L) | a finger dragged sideways on a touch screen, clear of the buttons |
+ | Nitrous | R1, direction buttons' Down | F | R2 button (Controls: *Nitrous*); a touch screen's NOS |
+ | The driving line (the B and A license tests, Prologue's lessons 1 to 25) | direction buttons' Down (*Gran Turismo 4* controls: R3) | | R3; a touch screen's racing line button |
+-| Pause | Start | Escape, P | Start |
++| Pause | Start | Escape, P, Backspace | Start |
+ 
+ Menus on a keyboard: arrows move, Enter (or W) is Cross, Escape and Backspace Triangle, Space Circle, S Square,
+ Q and E L1 and R1, Z and C L2 and R2, P Start, Tab Select. On the name entry a keyboard types: each letter presses the
+diff --git a/engine/gt3r/src/input/bindings.cpp b/engine/gt3r/src/input/bindings.cpp
+index eebd4a4..f13f434 100644
+--- a/engine/gt3r/src/input/bindings.cpp
++++ b/engine/gt3r/src/input/bindings.cpp
+@@ -557,7 +557,7 @@ void add_modern_race_keyboard(Profile& p) {
+     p.add("Triangle", "key.R");
+     p.add("R1", "key.C");
+     p.add("L1", "key.X");
+-    p.add("Start", "key.Escape | key.P | key.Pause | key.AC_Back");
++    p.add("Start", "key.Escape | key.P | key.Backspace | key.Pause | key.AC_Back"); // Backspace like Minus in Project Dodo
+     p.add("RX-", "key.Home | key.J"); // the right stick (camera look): Home / End / Page Up / Page Down, or I / J / K / L as Project Dodo has them (shared with player 2)
+     p.add("RX+", "key.End | key.L");
+     p.add("RY-", "key.PageUp | key.I");
+diff --git a/tests/test_input.cpp b/tests/test_input.cpp
+index 442ca2a..d8b9011 100644
+--- a/tests/test_input.cpp
++++ b/tests/test_input.cpp
+@@ -773,3 +773,15 @@ TEST(input_keyboard_camera_keys) {
+     CHECK(look(SDL_SCANCODE_PAGEUP, PadAxis::RY, false) && look(SDL_SCANCODE_PAGEDOWN, PadAxis::RY, true));
+     CHECK(look(SDL_SCANCODE_HOME, PadAxis::RX, false) && look(SDL_SCANCODE_END, PadAxis::RX, true));
+ }
++
++TEST(input_keyboard_backspace_minus) {
++    // Backspace brings the menus' Triangle (as Escape does) and a race's Pause, like Minus in Project Dodo.
++    gt3r::InputManager in;
++    in.load(gt3r::IniDocument{});
++    SDL_Event e{};
++    e.type = SDL_EVENT_KEY_DOWN;
++    e.key.scancode = SDL_SCANCODE_BACKSPACE;
++    in.handle_event(e);
++    in.update(1 / 60.0);
++    CHECK(in.pad(0).down(PadButton::Triangle) && in.race_pad(0).down(PadButton::Start));
++}

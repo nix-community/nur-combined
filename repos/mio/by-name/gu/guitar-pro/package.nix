@@ -8,11 +8,7 @@
   fetchurl,
   makeDesktopItem,
   writeShellApplication,
-  # When true (default), the licence-validity getter in GuitarPro.exe is
-  # rewritten after installation so the app always reports "activated",
-  # removing the trial/copy-protection gate.
-  patched ? true,
-  ...
+  patched ? false,
 }:
 
 let
