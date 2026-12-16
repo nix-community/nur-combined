@@ -9,25 +9,25 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "0ybz51hbwpc62l8bck7hap8zb4bqs9nq2ygls0dh7327fcd7pald";
-    aarch64-linux = "1xilxk67k2x0m1niw7rmhygjddsvjpd27igixjbjdnp7p1zcc4y4";
-    aarch64-darwin = "1wbrjqh6pwc4vp38szhp6yjhzaakjsag2wpydj5hvavn8l87gfp3";
+    x86_64-linux = "0m6mf36039k7rfkr9i23j01k11w2hhc93kp52gvsbmkgzm6393j5";
+    aarch64-linux = "044a2rxzhdd261s9b5i8sqjasjky2s2kk8z3nkhy4y3lpimk707r";
+    aarch64-darwin = "02q6f1ngy2j14y6srv475vf0418z5azdx54pv6l2g9m5vrf9v874";
   };
 
   urlMap = {
-    x86_64-linux = "https://github.com/sylr/golangci-lint/releases/download/v2.15.0+sylr.3/golangci-lint-2.15.0+sylr.3-linux-amd64.tar.gz";
-    aarch64-linux = "https://github.com/sylr/golangci-lint/releases/download/v2.15.0+sylr.3/golangci-lint-2.15.0+sylr.3-linux-arm64.tar.gz";
-    aarch64-darwin = "https://github.com/sylr/golangci-lint/releases/download/v2.15.0+sylr.3/golangci-lint-2.15.0+sylr.3-darwin-arm64.tar.gz";
+    x86_64-linux = "https://github.com/sylr/golangci-lint/releases/download/v2.16.0+sylr.1/golangci-lint-2.16.0+sylr.1-linux-amd64.tar.gz";
+    aarch64-linux = "https://github.com/sylr/golangci-lint/releases/download/v2.16.0+sylr.1/golangci-lint-2.16.0+sylr.1-linux-arm64.tar.gz";
+    aarch64-darwin = "https://github.com/sylr/golangci-lint/releases/download/v2.16.0+sylr.1/golangci-lint-2.16.0+sylr.1-darwin-arm64.tar.gz";
   };
   sourceRootMap = {
-    x86_64-linux = "golangci-lint-2.15.0+sylr.3-linux-amd64";
-    aarch64-linux = "golangci-lint-2.15.0+sylr.3-linux-arm64";
-    aarch64-darwin = "golangci-lint-2.15.0+sylr.3-darwin-arm64";
+    x86_64-linux = "golangci-lint-2.16.0+sylr.1-linux-amd64";
+    aarch64-linux = "golangci-lint-2.16.0+sylr.1-linux-arm64";
+    aarch64-darwin = "golangci-lint-2.16.0+sylr.1-darwin-arm64";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "golangci-lint";
-  version = "2.15.0+sylr.3";
+  version = "2.16.0+sylr.1";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
