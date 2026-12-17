@@ -178,6 +178,7 @@ stdenv.mkDerivation {
     ./snipperclips-v110-and-aoc.patch
     ./loader-weak-interpose.patch
     ./nix-store-game.patch
+    ./launcher-ui-scale.patch
     ./aoc-startup.patch
   ];
 

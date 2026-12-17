@@ -1,0 +1,16 @@
+--- a/runtime/ui/launcher.cpp
++++ b/runtime/ui/launcher.cpp
+@@ -723,9 +723,10 @@
+     io.IniFilename = nullptr;
+     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+ 
+-    float scale = SDL_GetWindowDisplayScale(win);
+-    if (scale <= 0.0f) scale = 1.0f;
+-    paper_theme_apply(scale);
++    // ImGui coordinates are in window points; the Vulkan backend maps them to
++    // framebuffer pixels with io.DisplayFramebufferScale. Scaling the theme by
++    // the display scale as well would double-scale on HiDPI displays.
++    paper_theme_apply(1.0f);
+ 
+     ImGui_ImplVulkan_InitInfo ii{};
+     ii.ApiVersion = VK_API_VERSION_1_1;
