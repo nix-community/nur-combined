@@ -7,7 +7,7 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "opengrep";
-  version = "2.1.0";
+  version = "2.2.0";
 
   # since 2.0.0 opengrep is a single binary, statically linked on linux
   src =
@@ -15,15 +15,15 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       sources = {
         x86_64-linux = fetchurl {
           url = "https://github.com/opengrep/opengrep/releases/download/v${finalAttrs.version}/opengrep_linux_x86";
-          hash = "sha256-1qaKhMAaPY7pM/YIR97PG00P13kaJoM7MrlZIrryiXQ=";
+          hash = "sha256-xcTqoSX7hjSBB+kPrt7k+4381psC7t49A1p915jnOnQ=";
         };
         aarch64-linux = fetchurl {
           url = "https://github.com/opengrep/opengrep/releases/download/v${finalAttrs.version}/opengrep_linux_aarch64";
-          hash = "sha256-Or/IfWbyCO/RQ6G0CNSJr5NM6n2ZaKsfN9ygAfmIYJI=";
+          hash = "sha256-E1o5mlRuVV84bexJ/WbM1KVpJF0OMEsBCZdMmNl0cMo=";
         };
         aarch64-darwin = fetchurl {
           url = "https://github.com/opengrep/opengrep/releases/download/v${finalAttrs.version}/opengrep_osx_arm64";
-          hash = "sha256-C+tgEhw/FwLAruNMCnygJZmQLxZnb1TkqV8xeDjxm90=";
+          hash = "sha256-14g8qH4/Y3DPPIZxmsR4xoi7yRpqlZtS7VE7TlXyZhg=";
         };
       };
     in
