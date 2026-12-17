@@ -737,7 +737,9 @@ Builds a [Swift](https://www.swift.org/) package with `swiftPackages.stdenv` and
 
 Only git dependencies are supported. Dependencies with binary targets (XCFrameworks and artifact bundles) fail during evaluation, as their checksums are in the dependency's manifest rather than in `Package.resolved`. `swiftpmDepsHash` fetches the dependencies with nixpkgs' `fetchSwiftPMDeps` instead, which supports binary targets and reads nothing from `src` during evaluation. Set it to `""` to get the hash from the mismatch, or generate it with `prefetch-swiftpm-deps Package.resolved`.
 
-Checks are enabled by default (`doCheck`), running `swift test` when the package has a test target. Executables are installed to `$out/bin`.
+Checks are enabled by default (`doCheck`), running `swift test` when the package has a test target. It runs in its own scratch path (`.build-test`), since it rebuilds every module with testing enabled, so the executables installed to `$out/bin` are the build phase's.
+
+On Linux, the dependencies are compiled in a separate derivation (`swiftpmArtifacts`) and its `.build` directory is restored before the build, so source changes and version bumps only rebuild the package's own targets. It builds a copy of the source with only the manifests (`Package.swift` and its `Package@swift-*.swift` variants, of the package and local packages) and module maps, and writes an empty stub for every target, so it only changes with the manifests and the pins. The check phase runs there too, against the stubs, so the dependencies of the tests are cached as well. It can't rely on other source files then, override it with `swiftpmArtifactsArgs.checkPhase` if it does. SwiftPM records absolute paths, so on Darwin, where every build runs in a different directory, and with `swiftpmDepsHash`, which reads nothing from `src` during evaluation, the dependencies are compiled with the package instead. Set `swiftpmArtifacts = null` to do that everywhere.
 
 ```nix
 pkgs.mkSwiftPackage (finalAttrs: {

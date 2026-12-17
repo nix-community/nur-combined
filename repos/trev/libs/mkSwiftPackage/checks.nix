@@ -11,12 +11,15 @@ let
     path = ./fixture;
   };
 
-  # without Package.resolved, which is passed as `resolved`
+  # without Package.resolved, which is passed as `resolved`, and with a new
+  # directory, which isn't a package
   bumpedSrc = pkgs.runCommand "source" { } ''
     cp -r ${src} $out
     chmod -R u+w $out
     rm $out/Package.resolved
     substituteInPlace $out/Sources/Fixture/Fixture.swift --replace-fail 'var name = "swift"' 'var name = "bumped swift"'
+    mkdir $out/Sources/Fixture/Extra
+    echo '// bumped' > $out/Sources/Fixture/Extra/Extra.swift
   '';
 
   mkFixture =
@@ -27,14 +30,39 @@ let
         version = "1.0.0";
         inherit src;
         meta.mainProgram = "fixture";
+
+        # runs after the artifacts are restored
+        preBuild = ''
+          touch "$NIX_BUILD_TOP/restored"
+        '';
+
+        # after both the build and check phases, only the package's own targets
+        # were compiled
+        preInstall = ''
+          if [ -n "$swiftpmArtifacts" ]; then
+            changed() {
+              find .build $(if [ -d .build-test ]; then echo .build-test; fi) \
+                -newer "$NIX_BUILD_TOP/restored" -ipath "$1" -print
+            }
+            if ! changed '*fixture*.o' | grep --quiet .; then
+              echo "the package wasn't built" >&2
+              exit 1
+            fi
+            if changed '*ArgumentParser*' | grep .; then
+              echo "the dependency was rebuilt" >&2
+              exit 1
+            fi
+          fi
+        '';
       }
       // args
     );
 
   fixture = mkFixture {
-    # the tests were built and ran
-    postCheck = ''
-      test -e .build/release/FixtureTests.swiftmodule
+    # the tests were built. Not in postCheck, which would change the artifacts,
+    # as the check phase runs there too
+    postInstall = ''
+      test -e .build-test/release/FixtureTests.swiftmodule
     '';
   };
 
@@ -104,10 +132,19 @@ let
       ];
     }
   );
+
+  inherit (pkgs.stdenv.buildPlatform) isLinux;
 in
 # the dependencies don't change with the version or the sources
 assert fixture.swiftpmDeps.outPath == bumped.swiftpmDeps.outPath;
 assert fixture.outPath != bumped.outPath;
+# the artifacts neither, only on Linux and without a hash
+assert
+  if isLinux then
+    fixture.swiftpmArtifacts.outPath == bumped.swiftpmArtifacts.outPath
+  else
+    fixture.swiftpmArtifacts == null;
+assert hashed.swiftpmArtifacts == null;
 assert fixture.swiftpmDeps.outPath == resolvedV1.swiftpmDeps.outPath;
 assert nodeps.swiftpmDeps == null;
 assert !(builtins.tryEval registry.drvPath).success;

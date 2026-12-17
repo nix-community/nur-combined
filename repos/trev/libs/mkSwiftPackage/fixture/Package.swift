@@ -1,7 +1,8 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// argument-parser from git, greeting from a local path
+// argument-parser from git, greeting from a local path. The plugin and the
+// resource need stubs in the artifacts derivation
 let package = Package(
   name: "fixture",
   products: [
@@ -17,11 +18,16 @@ let package = Package(
       dependencies: [
         .product(name: "ArgumentParser", package: "swift-argument-parser"),
         .product(name: "Greeting", package: "greeting"),
-      ]
+      ],
+      resources: [.copy("Resources")]
     ),
     .testTarget(
       name: "FixtureTests",
       dependencies: ["Fixture"]
+    ),
+    .plugin(
+      name: "Hello",
+      capability: .command(intent: .custom(verb: "hello", description: "say hello"))
     ),
   ]
 )
