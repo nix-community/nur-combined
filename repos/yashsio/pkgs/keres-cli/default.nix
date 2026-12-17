@@ -6,14 +6,14 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "keres-cli";
-  version = "0.7.0";
+  version = "0.9.0";
 
   src = fetchCrate {
     inherit pname version;
-    hash = "sha256-7cIZ/BYUghhYw6gAZ/D1++HS5acEPqpHXIOWs0fC0tk=";
+    hash = "sha256-QTUSJUu80UsqhQ4GHv0RrzXzVvvCs/9P8qHYJvbB8BA=";
   };
 
-  cargoHash = "sha256-QUQH5AfypgQKKRLcOAcUFuV+44vVIq2albD4bLvP8wc=";  
+  cargoHash = "sha256-7BL8I4QQeUOd+JIlqkuStmYB2yYZxhbnCe48RlNWRnE=";
 
   meta = {
     description = "Command-line interface for the Keres";
