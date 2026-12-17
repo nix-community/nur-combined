@@ -36,7 +36,7 @@ in
 
     services.nginx = mkIf cfg.configureNginx {
       enable = true;
-      upstreams.uppies.servers."127.0.0.1${toString cfg.port}" = { };
+      upstreams.uppies.servers."127.0.0.1:${toString cfg.port}" = { };
       virtualHosts.${cfg.domain} = {
         forceSSL = true;
         locations = {
