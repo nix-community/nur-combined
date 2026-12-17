@@ -9,16 +9,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "rustic-exporter";
-  version = "0.1.0-rc.13";
+  version = "0.1.0-rc.14";
 
   src = fetchFromGitHub {
     owner = "timtorChen";
     repo = "rustic-exporter";
     rev = "v${finalAttrs.version}";
-    sha256 = "sha256-Aon6KQUMNsHlTz/yEMqxAkcDi1g34zX/NQr4cF70buY=";
+    sha256 = "sha256-T+KXmQ5Q1hcUAhZbGCP1M21MJ8UA/wUy2otOFhidNnY=";
   };
 
-  cargoHash = "sha256-RmRbO54su4xu9vx4PMnBY7OQm1jhYrENNrzzgeKbLUs=";
+  cargoHash = "sha256-+qxD1nG5f8SSd4nZy6S9XIP1BHbL1CdlQkDgu3aLTZk=";
 
   nativeBuildInputs = [ pkg-config ];
 
