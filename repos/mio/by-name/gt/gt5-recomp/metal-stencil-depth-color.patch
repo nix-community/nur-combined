@@ -1,0 +1,120 @@
+--- a/libs/video/rsx_metal_backend.m
++++ b/libs/video/rsx_metal_backend.m
+@@ -2593,6 +2593,12 @@
+ /* depth_as_color's passes: [0] A8R8G8B8 bytes into RGBA8, [1] DEPTH16 into R16. */
+ static id<MTLRenderPipelineState> s_eng_depth_color_pso[2];
+ static int                        s_eng_depth_color_failed;
++/* depth_as_color also copies the stencil byte into B for A8R8G8B8: Metal
++ * cannot sample a stencil aspect, so a fullscreen pass runs once per stencil
++ * bit and adds (1 << bit) into B when that bit is set. */
++static id<MTLRenderPipelineState> s_eng_stencil_pso;
++static id<MTLDepthStencilState>   s_eng_stencil_ds[8];
++static int                        s_eng_stencil_failed;
+ static id<MTLSamplerState>        s_eng_point_sampler;
+ static id<MTLSamplerState>        s_eng_linear_sampler;   /* FXAA's taps */
+ /* Rectangle clears (eng_encode_clear_rect): a colour pipeline per target
+@@ -2821,6 +2827,10 @@
+ "fragment float4 eng_depth_d16_fs(AOut i [[stage_in]],\n"
+ "                                 depth2d<float> src [[texture(0)]]) {\n"
+ "    return float4(float(eng_depth_round(src.read(uint2(i.pos.xy)), 16u)) / 65535.0, 0.0, 0.0, 1.0);\n"
++"}\n"
++"fragment float4 eng_stencil_bit_fs(AOut i [[stage_in]],\n"
++"                              constant float& bit [[buffer(0)]]) {\n"
++"    return float4(0.0, 0.0, bit, 0.0);\n"
+ "}\n";
+ 
+ static u32 eng_obj_add(id<MTLTexture> t)
+@@ -3279,6 +3289,50 @@
+             return 0;
+         }
+     }
++    if (k == 0 && !s_eng_stencil_pso && !s_eng_stencil_failed) {
++        NSError* err = nil;
++        id<MTLLibrary> lib = [s_dev newLibraryWithSource:
++                                 [NSString stringWithUTF8String:kEngDepthColorMSL]
++                                                 options:nil error:&err];
++        if (lib) {
++            MTLRenderPipelineDescriptor* sd = [MTLRenderPipelineDescriptor new];
++            sd.vertexFunction   = [lib newFunctionWithName:@"eng_depth_color_vs"];
++            sd.fragmentFunction = [lib newFunctionWithName:@"eng_stencil_bit_fs"];
++            sd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
++            sd.colorAttachments[0].blendingEnabled = YES;
++            sd.colorAttachments[0].sourceRGBBlendFactor = MTLBlendFactorOne;
++            sd.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorOne;
++            sd.colorAttachments[0].rgbBlendOperation = MTLBlendOperationAdd;
++            sd.colorAttachments[0].sourceAlphaBlendFactor = MTLBlendFactorOne;
++            sd.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorOne;
++            sd.colorAttachments[0].alphaBlendOperation = MTLBlendOperationAdd;
++            sd.colorAttachments[0].writeMask = MTLColorWriteMaskBlue;
++            sd.depthAttachmentPixelFormat   = MTL_DEPTH_FORMAT;
++            sd.stencilAttachmentPixelFormat = MTL_DEPTH_FORMAT;
++            s_eng_stencil_pso = [s_dev newRenderPipelineStateWithDescriptor:sd error:&err];
++            if (!s_eng_stencil_pso) {
++                fprintf(stderr, "[rsx engine/metal] stencil-as-colour pipeline failed: %s\n",
++                        [[err localizedDescription] UTF8String]);
++            }
++        }
++        for (u32 b = 0; b < 8 && s_eng_stencil_pso; b++) {
++            MTLDepthStencilDescriptor* dd = [MTLDepthStencilDescriptor new];
++            dd.depthCompareFunction = MTLCompareFunctionAlways;
++            dd.depthWriteEnabled    = NO;
++            MTLStencilDescriptor* fsd = [MTLStencilDescriptor new];
++            fsd.stencilCompareFunction    = MTLCompareFunctionEqual;
++            fsd.stencilFailureOperation   = MTLStencilOperationKeep;
++            fsd.depthFailureOperation     = MTLStencilOperationKeep;
++            fsd.depthStencilPassOperation = MTLStencilOperationKeep;
++            fsd.readMask                  = (u32)(1u << b);
++            fsd.writeMask                 = 0;
++            dd.frontFaceStencil = fsd;
++            dd.backFaceStencil  = fsd;
++            s_eng_stencil_ds[b] = [s_dev newDepthStencilStateWithDescriptor:dd];
++            if (!s_eng_stencil_ds[b]) s_eng_stencil_pso = nil;
++        }
++        if (!s_eng_stencil_pso) s_eng_stencil_failed = 1;
++    }
+     MTLTextureDescriptor* td =
+         [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:formats[k]
+                                                            width:w height:h
+@@ -3736,6 +3790,9 @@
+     [enc setDepthStencilState:p->ds];
+     [enc setCullMode:p->cull];
+     [enc setFrontFacingWinding:p->winding];
++    /* Clamp depth instead of clipping: GT5 draws its text into the stencil
++     * with z outside the clip range, and a clipped glyph never reaches it. */
++    [enc setDepthClipMode:MTLDepthClipModeClamp];
+     [enc setStencilReferenceValue:r->stencil_ref];
+     [enc setDepthBias:r->depth_bias slopeScale:r->depth_slope clamp:0.0f];
+     [enc setBlendColorRed:r->blend_color[0] green:r->blend_color[1]
+@@ -3976,6 +4033,32 @@
+             [e setFragmentTexture:src atIndex:0];
+             [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+             [e endEncoding];
++            if ([dst pixelFormat] == MTLPixelFormatRGBA8Unorm &&
++                s_eng_stencil_pso && [src pixelFormat] == MTL_DEPTH_FORMAT) {
++                MTLRenderPassDescriptor* sp = [MTLRenderPassDescriptor renderPassDescriptor];
++                sp.colorAttachments[0].texture     = dst;
++                sp.colorAttachments[0].loadAction  = MTLLoadActionLoad;
++                sp.colorAttachments[0].storeAction = MTLStoreActionStore;
++                sp.depthAttachment.texture     = src;
++                sp.depthAttachment.loadAction  = MTLLoadActionLoad;
++                sp.depthAttachment.storeAction = MTLStoreActionDontCare;
++                sp.stencilAttachment.texture     = src;
++                sp.stencilAttachment.loadAction  = MTLLoadActionLoad;
++                sp.stencilAttachment.storeAction = MTLStoreActionDontCare;
++                id<MTLRenderCommandEncoder> se = [cb renderCommandEncoderWithDescriptor:sp];
++                if (se) {
++                    [se setRenderPipelineState:s_eng_stencil_pso];
++                    for (u32 b = 0; b < 8; b++) {
++                        if (!s_eng_stencil_ds[b]) continue;
++                        const float bit = (float)(1u << b) / 255.0f;
++                        [se setDepthStencilState:s_eng_stencil_ds[b]];
++                        [se setStencilReferenceValue:(u32)(1u << b)];
++                        [se setFragmentBytes:&bit length:sizeof bit atIndex:0];
++                        [se drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
++                    }
++                    [se endEncoding];
++                }
++            }
+             continue;
+         }
+         if (s_eng_rec[i].kind == ENG_REC_DEPTH_RESOLVE) {

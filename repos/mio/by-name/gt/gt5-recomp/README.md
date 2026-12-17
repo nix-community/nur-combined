@@ -75,6 +75,11 @@ Code patches (not just env) bring more Windows opts across:
 - `metal-blend-constant.patch` — adds the blend constant factors
   (`0x8001`..`0x8004`) and `set_blend_color` to the Metal backend, matching
   Vulkan. Without it the macOS menu text does not draw.
+- `metal-stencil-depth-color.patch` — copies the stencil byte into channel B
+  of Metal's depth-as-colour output (GT5's text cover reads glyph coverage
+  from B) and clamps depth instead of clipping, so glyph stencil geometry
+  outside the clip range still reaches the stencil buffer. Without it the
+  macOS dialog text is blank.
 
 The launcher always applies race-oriented fast defaults (diag logging off,
 `PS3_NO_MIRROR`, `PS3_RACE_CARS=6`, `PS3_NO_INTERIOR`, `GT5_AUTO_DETAIL`) and
