@@ -2,6 +2,7 @@
 
 let
   cfg = config.services.uppies;
+  pkgs-set = pkgs.callPackage ./../.. { };
   user = config.users.users.uppies.name;
   group = config.users.groups.uppies.name;
 
@@ -10,7 +11,7 @@ in
 {
   options.services.uppies = {
     enable = lib.mkEnableOption "uppies";
-    package = lib.mkPackageOption pkgs "uppies" { nullable = true; };
+    package = lib.mkPackageOption pkgs-set "uppies" { nullable = true; };
 
     configureNginx = lib.mkOption {
       type = lib.types.bool;
