@@ -215,6 +215,11 @@ lazy_tools: {
 		global: true
 		bins: ["adb", "fastboot"]
 	}
+	zlib: {
+		ref: "github:heartleo/zlib"
+		global: true
+		bins: ["zlib"]
+	}
 }
 
 modules: {

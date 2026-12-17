@@ -158,6 +158,13 @@
     },
     {
       "kind": "tool",
+      "ref": "github:heartleo/zlib",
+      "depName": "heartleo/zlib",
+      "currentValue": "v0.0.17",
+      "datasource": "github-releases"
+    },
+    {
+      "kind": "tool",
       "ref": "github:helix-editor/helix",
       "depName": "helix-editor/helix",
       "currentValue": "25.07.1",
