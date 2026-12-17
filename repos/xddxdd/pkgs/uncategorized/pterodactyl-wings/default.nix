@@ -6,16 +6,16 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "pterodactyl-wings";
-  version = "1.13.6-unstable-2026-12-01";
+  version = "1.13.6-unstable-2026-12-16";
   src = fetchFromGitHub {
     owner = "pterodactyl";
     repo = "wings";
-    rev = "4ff4cae99a0c84c3823013ec91d381701d232a2d";
-    hash = "sha256-keyViWbPIcfcZi56xo53FrwXsAOsOSN8j2ziWKuzNpI=";
+    rev = "48247d7845c221c36f9fc4679b1efd4eedab90a3";
+    hash = "sha256-2Ag7LNc60v51KfS4MLF9JgwgVCl9lCKbBiSK0G5XV8M=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  vendorHash = "sha256-98hvLcpcsZqC0DQ8JQ+xQ/OmvQ2fvO7neSBf3NHLlZw=";
+  vendorHash = "sha256-6qlfwmXoVFvgI4mTEqDAOgotOFUXnWoX9Pqp6xYEH7w=";
 
   doCheck = false;
 

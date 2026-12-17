@@ -13,12 +13,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "yym68686";
     repo = "uni-api";
-    rev = "1a85c05c1b3c0f8f782d74383c0fcdf6e1c017b1";
-    hash = "sha256-/8PeF/TS/lXMbvmezyVaNc2U2UlZCmJ+E++e9AWq06c=";
+    rev = "4c5c70d1c016fdac62029810735f3105988f90c8";
+    hash = "sha256-DF7VY/31YGyVlNVAEf9X7PqAy2TrF/O61MulMOpMI48=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  cargoHash = "sha256-adkvvvqsAmkFnfbe+7OdS2Zf0TNR/IIL/nK5aNMwEP8=";
+  cargoHash = "sha256-n+aO0ccjhKBZeYuf6UzJ5Pj0FMCL+6G56PXxHWhOabI=";
 
   nativeBuildInputs = [ pkg-config ];
 

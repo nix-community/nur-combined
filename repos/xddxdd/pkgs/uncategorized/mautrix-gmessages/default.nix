@@ -14,16 +14,16 @@
 
 buildGoModule (finalAttrs: {
   pname = "mautrix-gmessages";
-  version = "0.2611.0";
+  version = "0.2612.0";
   src = fetchFromGitHub {
     owner = "mautrix";
     repo = "gmessages";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Z7Hv8OkQ1qbOLvQ11Vp9ssDXMT/V9Gva+S4eoDh7NgE=";
+    hash = "sha256-MZkPllaHRn/mg7jhYAYAOs450SyzVA8ZtGGTAZCZhm8=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  vendorHash = "sha256-y2RHc948wDe+LTi8J+Nc7v43kIWsMO9mFVkDSOFKImU=";
+  vendorHash = "sha256-AhaFI0sYuShUsZx+PhDiemUiAo1ZCexZMABUiA9Kuk0=";
 
   buildInputs = lib.optional (!withGoolm) olm;
   tags = lib.optional withGoolm "goolm";
