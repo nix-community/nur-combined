@@ -5,6 +5,7 @@
   maubot-exporter = ./maubot-exporter.nix;
   meshcoretomqtt = ./meshcoretomqtt.nix;
   mistserver = ./mistserver.nix;
+  rustypaste = ./rustypaste.nix;
   sable = ./sable.nix;
   ssacli = ./ssacli.nix;
   timedout-registry = ./timedout-registry.nix;
