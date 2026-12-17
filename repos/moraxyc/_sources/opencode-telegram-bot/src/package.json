@@ -1,6 +1,6 @@
 {
   "name": "@grinev/opencode-telegram-bot",
-  "version": "0.30.2",
+  "version": "0.31.0",
   "description": "Telegram bot client for OpenCode to run and monitor coding tasks from chat.",
   "type": "module",
   "main": "./dist/index.js",
@@ -52,6 +52,7 @@
   },
   "homepage": "https://github.com/grinev/opencode-telegram-bot#readme",
   "dependencies": {
+    "@breezystack/lamejs": "1.2.7",
     "@google-cloud/text-to-speech": "^6.4.0",
     "@grammyjs/menu": "^1.3.1",
     "@opencode-ai/sdk": "^1.18.8",
@@ -69,6 +70,9 @@
     "ws": "^8.21.1"
   },
   "overrides": {
+    "@opencode-ai/sdk": {
+      "cross-spawn": "7.1.1"
+    },
     "google-gax": {
       "rimraf": "^6.1.4"
     },

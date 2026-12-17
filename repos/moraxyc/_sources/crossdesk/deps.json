@@ -3,10 +3,6 @@
     "hash": "sha256-MkhlDme6ZwKPuRINhfpv7cxliI2GU3RmTfC6O0ke/IQ=",
     "version": "1.0.4"
   },
-  "httplib": {
-    "hash": "sha256-+VPebnFMGNyChM20q4Z+kVOyI/qDLQjRsaGS0vo8kDM=",
-    "version": "0.26.0"
-  },
   "slint": {
     "hash": "sha256-HmJDDkG3PN2/vr4ws0751jDyC3gIuzSXE7AD7+l0s9M=",
     "version": "1.19.1"
