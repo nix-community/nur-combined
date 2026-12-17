@@ -68,6 +68,32 @@ in
       default = null;
       example = "/run/secrets/rustypaste.env";
     };
+    authTokensFile = mkOption {
+      description = ''
+        File that contains auth tokens, one per line, should not be world-readable!
+
+        ::: {.note}
+        When specifying `AUTH_TOKENS_FILE` in {option}`services.rustypaste.environmentFile`,
+        this option does not have any effect anymore.
+        :::
+      '';
+      type = nullOr path;
+      default = null;
+      example = "/run/secrets/rustypaste.auth.txt";
+    };
+    deleteTokensFile = mkOption {
+      description = ''
+        File that contains delete tokens, one per line, should not be world-readable!
+
+        ::: {.note}
+        When specifying `DELETE_TOKENS_FILE` in {option}`services.rustypaste.environmentFile`,
+        this option does not have any effect anymore.
+        :::
+      '';
+      type = nullOr path;
+      default = null;
+      example = "/run/secrets/rustypaste.delete.txt";
+    };
     settings = mkOption {
       description = ''
         rustypaste server config
@@ -160,7 +186,8 @@ in
 
                 ::: {.warning}
                 These tokens will be world-readable! Never use this in production!
-                Instead, specify them in {option}`services.rustypaste.environmentFile` via `AUTH_TOKENS_FILE`.
+                Instead, specify them in {option}`services.rustypaste.environmentFile` via `AUTH_TOKENS_FILE`,
+                or using {option}`services.rustypaste.authTokensFile`.
                 :::
               '';
               type = nullOr (listOf str);
@@ -172,7 +199,8 @@ in
 
                 ::: {.warning}
                 These tokens will be world-readable! Never use this in production!
-                Instead, specify them in {option}`services.rustypaste.environmentFile` via `DELETE_TOKENS_FILE`.
+                Instead, specify them in {option}`services.rustypaste.environmentFile` via `DELETE_TOKENS_FILE`,
+                or using {option}`services.rustypaste.deleteTokensFile`.
                 :::
               '';
               type = nullOr (listOf str);
@@ -370,6 +398,8 @@ in
       after = [ "network.target" ];
       wantedBy = [ "multi-user.target" ];
       environment = {
+        AUTH_TOKENS_FILE = cfg.authTokensFile;
+        DELETE_TOKENS_FILE = cfg.deleteTokensFile;
         CONFIG = cfg.configFile;
       };
       restartTriggers = [ cfg.configFile ];
