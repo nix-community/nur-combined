@@ -47,6 +47,7 @@
   jq,
 
   studioVariant ? false,
+  patched ? false,
 
   common-updater-scripts,
   writeShellApplication,
@@ -56,7 +57,7 @@ let
   davinci = (
     stdenv.mkDerivation rec {
       pname = "davinci-resolve${lib.optionalString studioVariant "-studio"}";
-      version = "21.1";
+      version = "21.2";
 
       nativeBuildInputs = [
         appimageTools.appimage-exec
@@ -78,9 +79,9 @@ let
             outputHashAlgo = "sha256";
             outputHash =
               if studioVariant then
-                "sha256-P+zu8/OuFcDcIkwV3UMq0qg9U2JEGRkKDP+VLQesZjw="
+                "sha256-t4vrDa2LmDoBd0NVV+jQkg68X9KmQbuUXquRgjVLYGM="
               else
-                "sha256-+3SB32EHpH9/0hM3h8CrO6f7V4ZAmxUFh3P8m6QDeO0=";
+                "sha256-H4LJV9J0tI1XE3yTd2n2r6eIM2VWQGQrPerEkKlHMtU=";
 
             impureEnvVars = lib.fetchers.proxyImpureEnvVars;
 
@@ -193,6 +194,68 @@ let
         '';
 
       dontStrip = true;
+
+      # Site in $out/bin/resolve, located from the "No activations left. Clearing all existing
+      # activations." / "Activated successfully" strings:
+      #
+      #   test %edx,%edx         85 d2            # 85 db (%ebx) in 20.3.x
+      #   je  <activated path>   0f 84 60 01 ...  # <- the branch, patched to 0f 85 (jne)
+      #   cmp $0x2,%r14d         41 83 fe 02
+      #
+      # To re-derive the site after a version bump:
+      #   readelf -lW bin/resolve            # map the string's file offset to a vaddr
+      #   objdump -d --start-address=... bin/resolve | grep <that vaddr>
+      #     -> each `lea rdx,[rip+...] # <vaddr>` is one of the message blocks; the branch to
+      #        flip is the `test <status>,<status>; je <activated path>` after the second one
+      #
+      # Two things to keep in mind when editing this file:
+      #  - the pattern has to stay inside the '' string below: Nix eats the backslash of \xNN
+      #    in a double quoted string ("\x85" evaluates to the three characters x, 8, 5 and not
+      #    to byte 0x85)
+      #  - stdenv runs the phases with `set -eu`, so every variable is initialised before use
+      preFixup = lib.optionalString patched ''
+        file="$out/bin/resolve"
+        pattern="\x85\xd2\x0f\x84....\x41\x83\xfe\x02"
+        patchedPattern="\x85\xd2\x0f\x85....\x41\x83\xfe\x02"
+        branchOffset=3 # offset of the 0x84 (je) opcode-modrm byte inside pattern
+
+        if [[ ! -f $file ]]; then
+          echo "davinci-resolve: $file is missing" >&2
+          exit 1
+        fi
+
+        # exit status 1 is "no match", the rest is grep itself failing (no -P support,
+        # unreadable file, ...) and would otherwise be reported as a moved patch site.
+        # LC_ALL=C: gnugrep silently reports no matches on this binary under a UTF-8 locale.
+        grepStatus=0
+        matches=$(LC_ALL=C grep -obUaP "$pattern" "$file") || grepStatus=$?
+        if [[ $grepStatus -eq 1 ]]; then
+          echo "davinci-resolve: pattern $pattern not found in $file" >&2
+          echo "the activation check moved (new Resolve version?) or this is the free build;" >&2
+          echo "re-derive the patch site with the steps above" >&2
+          exit 1
+        elif [[ $grepStatus -ne 0 ]]; then
+          echo "davinci-resolve: grep -obUaP failed with status $grepStatus" >&2
+          exit 1
+        fi
+
+        matchcount=$(echo "$matches" | wc -l)
+        if [[ $matchcount -ne 1 ]]; then
+          echo "davinci-resolve: pattern $pattern matched $matchcount times in $file, expected exactly 1:" >&2
+          echo "$matches" >&2
+          exit 1
+        fi
+
+        patternOffset=$(echo "$matches" | cut -d: -f1)
+        instructionOffset=$((patternOffset + branchOffset))
+        printf '\x85' | dd conv=notrunc of="$file" bs=1 seek=$instructionOffset count=1 status=none
+
+        if ! LC_ALL=C grep -qUaP "$patchedPattern" "$file"; then
+          echo "davinci-resolve: expected the patched pattern at offset $instructionOffset in $file" >&2
+          exit 1
+        fi
+        echo "davinci-resolve: $file: je -> jne (license check inverted) at offset $instructionOffset"
+      '';
 
       postFixup = ''
         for program in $out/bin/*; do
@@ -430,7 +493,7 @@ buildFHSEnv {
       ];
       text = ''
         set -o errexit
-        drv=pkgs/by-name/da/davinci-resolve/package.nix
+        drv=by-name/da/davinci-resolve212/package.nix
         currentVersion=${lib.escapeShellArg davinci.version}
         downloadsJSON="$(curl --fail --silent https://www.blackmagicdesign.com/api/support/us/downloads.json)"
 
