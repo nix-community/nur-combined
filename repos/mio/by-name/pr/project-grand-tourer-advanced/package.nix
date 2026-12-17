@@ -662,6 +662,15 @@ stdenvNoCC.mkDerivation {
     export PS3_HDD1_ROOT="''${PS3_HDD1_ROOT:-$data/hdd1}"
     export PS3_DEV_FLASH="''${PS3_DEV_FLASH:-$data/dev_flash}"
     export PS3_USRDIR_OVERLAY="''${PS3_USRDIR_OVERLAY:-$share/seed}"
+    ${lib.optionalString isLinux ''
+      # ps3recomp's Vulkan backend renders offscreen and only opens an SDL
+      # window when asked; guest programs make the register-file draw engine
+      # the path (without them it is the flat-colour fixed-function path).
+      mkdir -p "$data/shadercache"
+      export PS3RECOMP_VK_WINDOW="''${PS3RECOMP_VK_WINDOW:-1}"
+      export PS3RECOMP_VK_GUEST_PROGRAMS="''${PS3RECOMP_VK_GUEST_PROGRAMS:-1}"
+      export PS3RECOMP_SPIRV_CACHE="''${PS3RECOMP_SPIRV_CACHE:-$data/shadercache}"
+    ''}
     cd "$data"
     if [ "$#" -eq 0 ] || { [ "$#" -gt 0 ] && [ ! -f "$1" ]; }; then
       set -- "$share/game/EMAIN.ELF" "$@"
