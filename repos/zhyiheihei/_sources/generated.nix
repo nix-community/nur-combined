@@ -126,38 +126,38 @@
   };
   nexttodo-linux-arm64 = {
     pname = "nexttodo-linux-arm64";
-    version = "1.0.822";
+    version = "1.1.1010";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.0.822/nexttodo-linux-arm64";
-      hash = "sha256-rwA5+ntjEL5zKO8nbsFUfyFI3TAFrP9k7T7Weheyj5M=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.1.1010/nexttodo-linux-arm64";
+      hash = "sha256-6jICRRx2zuxM0frmGrdOff+K+e7H/+oXynl1ha8spKw=";
     };
   };
   nexttodo-linux-x64 = {
     pname = "nexttodo-linux-x64";
-    version = "1.0.822";
+    version = "1.1.1010";
     src = fetchurl {
-      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.0.822/nexttodo-linux-x64";
-      hash = "sha256-f3iAuKdX5Xf5aFPbQUiYddSxOcjSLJ7kWIQotAoLfdo=";
+      url = "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.1.1010/nexttodo-linux-x64";
+      hash = "sha256-wz8EHaPUNfVobTZBTVQjcL7UX9IvJCK4KzG2Gkw6GFM=";
     };
   };
   nexus-media = {
     pname = "nexus-media";
-    version = "v5.15.2";
+    version = "v5.15.3";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media";
-      tag = "v5.15.2";
-      hash = "sha256-yKmw8a7mzXhlvtSFyCzjbWK9wXIjtCJt/idkp0DM85I=";
+      tag = "v5.15.3";
+      hash = "sha256-XJdd1HxQG8vLvFH3cDwJ3I8PNxvynOQ2yfl36agukqE=";
     };
   };
   nexus-media-web = {
     pname = "nexus-media-web";
-    version = "v5.15.2";
+    version = "v5.15.3";
     src = fetchFromGitHub {
       owner = "linyuan0213";
       repo = "nexus-media-web";
-      tag = "v5.15.2";
-      hash = "sha256-hs3vauyKR7zJ/l7n22K8y0NFTIa3uvRyVcaetd71b2U=";
+      tag = "v5.15.3";
+      hash = "sha256-Er1PI4btIFgLAj5FEQ7i2vj3jSSDpGy+gL1pEG3tTSM=";
     };
   };
   pinyin2hanzi = {
@@ -178,12 +178,12 @@
   };
   pyromark = {
     pname = "pyromark";
-    version = "v0.10.9";
+    version = "v0.10.11";
     src = fetchFromGitHub {
       owner = "monosans";
       repo = "pyromark";
-      tag = "v0.10.9";
-      hash = "sha256-MHjyK4+nNKl2jhtr83zhaDAdyD6cH0omQ33WjR+koz4=";
+      tag = "v0.10.11";
+      hash = "sha256-ubPNIhp6dt6V+VKi7KosbyGHP6r60OL+CdNQ5IuBZ0c=";
     };
   };
   qingjian = {

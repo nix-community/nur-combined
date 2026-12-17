@@ -246,11 +246,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-rwA5+ntjEL5zKO8nbsFUfyFI3TAFrP9k7T7Weheyj5M=",
+            "sha256": "sha256-6jICRRx2zuxM0frmGrdOff+K+e7H/+oXynl1ha8spKw=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.0.822/nexttodo-linux-arm64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.1.1010/nexttodo-linux-arm64"
         },
-        "version": "1.0.822"
+        "version": "1.1.1010"
     },
     "nexttodo-linux-x64": {
         "cargoLock": null,
@@ -261,11 +261,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-f3iAuKdX5Xf5aFPbQUiYddSxOcjSLJ7kWIQotAoLfdo=",
+            "sha256": "sha256-wz8EHaPUNfVobTZBTVQjcL7UX9IvJCK4KzG2Gkw6GFM=",
             "type": "url",
-            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.0.822/nexttodo-linux-x64"
+            "url": "https://gh-proxy.com/https://github.com/JunieXD/NextTodo/releases/download/v1.1.1010/nexttodo-linux-x64"
         },
-        "version": "1.0.822"
+        "version": "1.1.1010"
     },
     "nexus-media": {
         "cargoLock": null,
@@ -281,12 +281,12 @@
             "name": null,
             "owner": "linyuan0213",
             "repo": "nexus-media",
-            "rev": "v5.15.2",
-            "sha256": "sha256-yKmw8a7mzXhlvtSFyCzjbWK9wXIjtCJt/idkp0DM85I=",
+            "rev": "v5.15.3",
+            "sha256": "sha256-XJdd1HxQG8vLvFH3cDwJ3I8PNxvynOQ2yfl36agukqE=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v5.15.2"
+        "version": "v5.15.3"
     },
     "nexus-media-web": {
         "cargoLock": null,
@@ -302,12 +302,12 @@
             "name": null,
             "owner": "linyuan0213",
             "repo": "nexus-media-web",
-            "rev": "v5.15.2",
-            "sha256": "sha256-hs3vauyKR7zJ/l7n22K8y0NFTIa3uvRyVcaetd71b2U=",
+            "rev": "v5.15.3",
+            "sha256": "sha256-Er1PI4btIFgLAj5FEQ7i2vj3jSSDpGy+gL1pEG3tTSM=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v5.15.2"
+        "version": "v5.15.3"
     },
     "pinyin2hanzi": {
         "cargoLock": null,
@@ -353,12 +353,12 @@
             "name": null,
             "owner": "monosans",
             "repo": "pyromark",
-            "rev": "v0.10.9",
-            "sha256": "sha256-MHjyK4+nNKl2jhtr83zhaDAdyD6cH0omQ33WjR+koz4=",
+            "rev": "v0.10.11",
+            "sha256": "sha256-ubPNIhp6dt6V+VKi7KosbyGHP6r60OL+CdNQ5IuBZ0c=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v0.10.9"
+        "version": "v0.10.11"
     },
     "qingjian": {
         "cargoLock": null,
