@@ -331,6 +331,17 @@ withLoadableExtensions (
 
     postPatch = mkPostPatch true (inTreeExtensions ++ linkedExtensions) linkedExtensions;
 
+    # each -O3 unity build object can take gigabytes to compile, so a job per core runs
+    # out of memory on small builders, especially next to other builds
+    preBuild = lib.optionalString stdenv.buildPlatform.isLinux ''
+      # one job per 2 GiB of available memory
+      jobs=$(awk '/^MemAvailable:/ { j = int($2 / 2097152); print (j < 1 ? 1 : j) }' /proc/meminfo || true)
+      if [[ -n $jobs ]] && ((NIX_BUILD_CORES > jobs)); then
+        echo "limiting the build to $jobs jobs for the available memory"
+        NIX_BUILD_CORES=$jobs
+      fi
+    '';
+
     # programs linking libduckdb_static.a register its extensions through a generated loader, see passthru.link.static
     postInstall = ''
       python3 ../scripts/generate_static_extension_loader.py -o static_extension_loader.c \
@@ -417,6 +428,7 @@ withLoadableExtensions (
             "test/sql/table_function/read_text_and_blob.test"
             # fails with Out of Memory Error
             "test/sql/copy/parquet/batched_write/batch_memory_usage.test"
+            "test/sql/aggregate/grouping_sets/grouping_sets_many_sets.test"
             # fails on x86_64-linux as well as aarch64
             "test/sql/settings/operator_memory_limit.test"
             "test/sql/storage/test_eviction_queue_dead_nodes_underflow.test"
