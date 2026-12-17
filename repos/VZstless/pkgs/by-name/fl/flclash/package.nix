@@ -57,6 +57,13 @@ let
     modRoot = "concord/crates/tsnet/go";
     proxyVendor = true;
     vendorHash = "sha256-SySLluvWbjzAybolUmPajVyBl/F9pY9f4w5VORhJxjo=";
+
+    # concord-tsnet's build script requires the Go toolchain to match the
+    # `toolchain` directive in go.mod exactly. Pin it to the Go Nixpkgs
+    # provides so package updates do not break the build.
+    postPatch = ''
+      sed --in-place --regexp-extended "s/^toolchain go[0-9].*/toolchain go${go.version}/" concord/crates/tsnet/go/go.mod
+    '';
   };
 
   core = rustPlatform.buildRustPackage {
@@ -94,6 +101,11 @@ let
       # declares its MSRV as 1.100. Drop the MSRV check so Cargo can try the
       # newer source with the available compiler.
       sed --in-place 's/^rust-version = "1\.100"/rust-version = "1.99"/' Cargo.toml
+
+      # concord-tsnet's build script refuses to build unless the Go toolchain
+      # matches go.mod's `toolchain` directive exactly, and Nixpkgs' Go version
+      # moves independently of FlClash's pin. Point it at the provided Go.
+      sed --in-place --regexp-extended "s/^toolchain go[0-9].*/toolchain go${go.version}/" crates/tsnet/go/go.mod
     '';
 
     buildPhase = ''
