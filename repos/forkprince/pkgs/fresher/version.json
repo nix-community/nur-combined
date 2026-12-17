@@ -1,0 +1,14 @@
+{
+  "name": "Fresher",
+  "source": {
+    "type": "github-release",
+    "repo": "AlexSergey/fresher",
+    "skip_prerelease": true,
+    "tag_prefix": "v"
+  },
+  "version": "0.4.0",
+  "asset": {
+    "file": "Fresher_{version}_universal.dmg",
+    "hash": "sha256-DbkiU38UscHJh6jv0/SvOMivHrrzotLeFvI7IthNr7E="
+  }
+}

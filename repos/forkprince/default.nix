@@ -130,6 +130,7 @@
     puremac = lib.callPackage ./pkgs/puremac {};
     steamac = lib.callPackage ./pkgs/steamac {};
     maclean = lib.callPackage ./pkgs/maclean {};
+    fresher = lib.callPackage ./pkgs/fresher {};
     macusb = lib.callPackage ./pkgs/macusb {};
     roblox = lib.callPackage ./pkgs/roblox {};
     figura = lib.callPackage ./pkgs/figura {};
