@@ -1,0 +1,67 @@
+--- a/libs/video/rsx_metal_backend.m	2026-12-16 20:00:30
++++ b/libs/video/rsx_metal_backend.m	2026-12-16 20:00:30
+@@ -2157,6 +2157,10 @@
+     case 0x0306: return MTLBlendFactorDestinationColor;
+     case 0x0307: return MTLBlendFactorOneMinusDestinationColor;
+     case 0x0308: return MTLBlendFactorSourceAlphaSaturated;
++    case 0x8001: return MTLBlendFactorBlendColor;
++    case 0x8002: return MTLBlendFactorOneMinusBlendColor;
++    case 0x8003: return MTLBlendFactorBlendAlpha;
++    case 0x8004: return MTLBlendFactorOneMinusBlendAlpha;
+     default:     return MTLBlendFactorOne;
+     }
+ }
+@@ -2643,6 +2647,7 @@
+     /* Polygon offset in Metal's terms (setDepthBias:slopeScale:clamp:),
+      * dynamic encoder state like the stencil reference. */
+     float depth_bias, depth_slope;
++    float blend_color[4];
+ } EngRecord;
+ 
+ static EngRecord s_eng_rec[ENG_MAX_RECORDS];
+@@ -2662,6 +2667,7 @@
+ 
+ /* What the bind_* calls have accumulated for the next draw. */
+ static EngRecord s_eng_pending;
++static float s_eng_blend_color[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+ 
+ /* The blit and depth-resolve helpers, and their sampler. */
+ static id<MTLLibrary>             s_eng_helper_lib;
+@@ -3849,6 +3855,12 @@
+     s_eng_pending.depth_bias  = depth_bits == 16u ? units * 256.0f : units;
+ }
+ 
++static void eng_set_blend_color(void* user, const float rgba[4])
++{
++    (void)user;
++    if (rgba) memcpy(s_eng_blend_color, rgba, sizeof s_eng_blend_color);
++}
++
+ static void eng_draw(void* user, rsx_topology topology, const void* vertices,
+                      u32 vertex_count, u32 stride, const u32* indices,
+                      u32 index_count)
+@@ -3877,6 +3889,7 @@
+     r->vertex_count = vertex_count;
+     r->ib_off       = ib_off;
+     r->index_count  = indices ? index_count : 0;
++    memcpy(r->blend_color, s_eng_blend_color, sizeof r->blend_color);
+ }
+ 
+ static void eng_clear_color(void* user, u32 surface, const float rgba[4])
+@@ -3956,6 +3969,8 @@
+     [enc setDepthClipMode:p->clip];
+     [enc setStencilReferenceValue:r->stencil_ref];
+     [enc setDepthBias:r->depth_bias slopeScale:r->depth_slope clamp:0.0f];
++    [enc setBlendColorRed:r->blend_color[0] green:r->blend_color[1]
++                     blue:r->blend_color[2] alpha:r->blend_color[3]];
+     MTLViewport vp = { r->vp[0], r->vp[1], r->vp[2], r->vp[3], 0.0, 1.0 };
+     [enc setViewport:vp];
+     if (r->sc[2] && r->sc[3])
+@@ -5167,6 +5182,7 @@
+     .set_scissor          = eng_set_scissor,
+     .set_stencil_ref      = eng_set_stencil_ref,
+     .set_depth_bias       = eng_set_depth_bias,
++    .set_blend_color      = eng_set_blend_color,
+     .draw                 = eng_draw,
+     .clear_color          = eng_clear_color,
+     .clear_depth_stencil  = eng_clear_depth_stencil,

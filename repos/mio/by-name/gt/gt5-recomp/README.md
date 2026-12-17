@@ -73,6 +73,9 @@ Code patches (not just env) bring more Windows opts across:
 - `linux-vk-vcache.patch` — `VK_VCACHE` on Linux via soft-dirty write tracking
   (`/proc/self/pagemap` + `clear_refs`), matching Windows `GetWriteWatch`.
   Needs 4 KB pages; `PS3_NO_WRITE_WATCH=1` or `VK_VCACHE=0` turns it off.
+- `metal-blend-constant.patch` — adds the blend constant factors
+  (`0x8001`..`0x8004`) and `set_blend_color` to the Metal backend, matching
+  Vulkan. Without it the macOS menu text does not draw.
 
 The launcher always applies race-oriented fast defaults (diag logging off,
 `PS3_NO_MIRROR`, `PS3_RACE_CARS=6`, `PS3_NO_INTERIOR`, `GT5_AUTO_DETAIL`) and

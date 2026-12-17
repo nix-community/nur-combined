@@ -117,6 +117,7 @@ stdenv.mkDerivation {
     patch --directory=ps3recomp --strip=1 < ${./walker-2d-inline-run.patch}
     patch --directory=ps3recomp --strip=1 < ${./draw-engine-texture-skip.patch}
     patch --directory=ps3recomp --strip=1 < ${./vulkan-win-defaults.patch}
+    patch --directory=ps3recomp --strip=1 < ${./metal-blend-constant.patch}
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
       patch --directory=ps3recomp --strip=1 < ${./linux-vk-vcache.patch}
       patch --directory=ps3recomp --strip=1 < ${./linux-resizable-window.patch}
