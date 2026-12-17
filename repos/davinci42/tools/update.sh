@@ -54,13 +54,17 @@ cmd_update() {
 }
 
 detect_one() {
-  local pkg="$1" ws="$2" before after cur tgt snap cmp
+  local pkg="$1" ws="$2" before after cur tgt snap cmp err
   (
     set -euo pipefail
     cd "$ws"
     git checkout -- .
     before=$(info_json "$pkg")
-    run_updater "$pkg" "" 1 >/dev/null
+    if ! err=$(run_updater "$pkg" "" 1 2>&1 >/dev/null); then
+      [[ "$err" == *"No version matched the regex"* ]] && exit 0
+      printf '%s\n' "$err" >&2
+      exit 1
+    fi
     after=$(info_json "$pkg")
     cur=$(jq -r '.identity' <<<"$before")
     tgt=$(jq -r '.identity' <<<"$after")
