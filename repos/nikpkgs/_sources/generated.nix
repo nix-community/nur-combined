@@ -3,10 +3,10 @@
 {
   cockpit-podman = {
     pname = "cockpit-podman";
-    version = "134";
+    version = "135";
     src = fetchurl {
-      url = "https://github.com/cockpit-project/cockpit-podman/releases/download/134/cockpit-podman-134.tar.xz";
-      sha256 = "sha256-gc5HOxrk1Xd56iXiiWOc3Cs416+jBPbogROe69XrJ7g=";
+      url = "https://github.com/cockpit-project/cockpit-podman/releases/download/135/cockpit-podman-135.tar.xz";
+      sha256 = "sha256-8rKI7O7Ikh9QS/uJt8wRZM0Eodb4oF8AMGM+g6btM20=";
     };
   };
 }
