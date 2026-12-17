@@ -51,6 +51,13 @@ let
   # dumps are fake PKGs, which open with an all-zero passcode.
   passcode = "00000000000000000000000000000000";
 
+  # PkgTool reads each compressed PFS sector with a single DeflateStream.Read, which on .NET 6+
+  # may return only part of the sector: the rest stays zero and the game files come out corrupt
+  # (game.ndx loses its record table and the game faults right after looking up global.rpk).
+  pkgtool = liborbispkg-pkgtool.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./liborbispkg-pfsc-full-sector-read.patch ];
+  });
+
   # Libraries the runtime and the GPU library load at run time.
   runtimeLibs = [
     vulkan-loader
@@ -86,7 +93,7 @@ stdenv.mkDerivation {
     patchelf
     makeWrapper
     glslang
-    liborbispkg-pkgtool
+    pkgtool
   ];
 
   buildInputs = [
@@ -255,6 +262,19 @@ stdenv.mkDerivation {
     test -f "$out/usr/share/driveclub-recomp/game/uroot/eboot.bin"
     test -f "$out/usr/share/driveclub-recomp/game/uroot/sce_sys/param.sfo"
     test -f "$out/usr/share/driveclub-recomp/data/prep/boot-linked.bin"
+    # The archive index must be whole: the record table follows the name table and starts with
+    # the 0x12345678 marker (same walk as tools/unlock_linux.cpp). A partly inflated PKG sector
+    # leaves zeros there.
+    ndx="$out/usr/share/driveclub-recomp/game/uroot/game.ndx"
+    u8() { od -An -tu1 -j "$1" -N1 "$ndx" | tr -d ' '; }
+    u32() { od -An -tu4 -j "$1" -N4 "$ndx" | tr -d ' '; }
+    p=$((0x3C))
+    p=$((p + 1 + 2 * $(u8 $p)))
+    p=$((p + 4 + $(u32 $p)))
+    if [ "$(u32 $p)" != $((0x12345678)) ]; then
+      echo "install check: game.ndx is corrupt (no record marker at $p)" >&2
+      exit 1
+    fi
 
     DRIVECLUB_DATA_DIR=$(mktemp -d) "$out/bin/driveclub-recomp" --version | grep -qx '${version}'
     DRIVECLUB_DATA_DIR=$(mktemp -d) "$out/bin/driveclub-recomp" --selftest

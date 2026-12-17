@@ -1,0 +1,20 @@
+--- a/LibOrbisPkg/PFS/PFSCReader.cs
++++ b/LibOrbisPkg/PFS/PFSCReader.cs
+@@ -84,7 +84,16 @@
+         using (var bufStream = new MemoryStream(sectorBuf))
+         using (var ds = new DeflateStream(bufStream, CompressionMode.Decompress))
+         {
+-          ds.Read(output, 0, hdr.BlockSz);
++          // DeflateStream.Read may return fewer bytes than requested (.NET 6+),
++          // so keep reading until the whole sector is filled.
++          int filled = 0;
++          while (filled < hdr.BlockSz)
++          {
++            int n = ds.Read(output, filled, hdr.BlockSz - filled);
++            if (n == 0)
++              throw new InvalidDataException($"PFSC sector {idx}: inflated {filled} of {hdr.BlockSz} bytes");
++            filled += n;
++          }
+         }
+       }
+     }
