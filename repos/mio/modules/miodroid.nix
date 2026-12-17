@@ -16,6 +16,46 @@ let
   miodroidPackage = if rootlessCfg.enable then rootlessCfg.package else cfg.package;
   imagePackage = if rootlessCfg.enable then rootlessCfg.imagePackage else cfg.imagePackage;
   kCfg = config.lib.kernelConfig;
+  lxcUnpriv = config.virtualisation.lxc.unprivilegedContainers;
+  pipewireSystemWide =
+    config.services.pipewire.enable
+    && config.services.pipewire.pulse.enable
+    && config.services.pipewire.systemWide;
+  pulseSystemWide =
+    pipewireSystemWide || (config.services.pulseaudio.enable && config.services.pulseaudio.systemWide);
+
+  rootlessUsers = lib.filterAttrs (_: u: lib.elem rootlessCfg.group u.extraGroups) config.users.users;
+  hasEnoughSubIds = ranges: lib.any (r: r.count >= 131072) ranges;
+  usersMissingLxcGroup = lib.attrNames (
+    lib.filterAttrs (_: u: !(lib.elem "lxc-user" u.extraGroups)) rootlessUsers
+  );
+  usersMissingSubUids = lib.attrNames (
+    lib.filterAttrs (_: u: !(hasEnoughSubIds u.subUidRanges)) rootlessUsers
+  );
+  usersMissingSubGids = lib.attrNames (
+    lib.filterAttrs (_: u: !(hasEnoughSubIds u.subGidRanges)) rootlessUsers
+  );
+  flattenRanges =
+    startAttr:
+    lib.concatLists (
+      lib.mapAttrsToList (
+        name: u:
+        map (r: {
+          user = name;
+          start = r.${startAttr};
+          end = r.${startAttr} + r.count - 1;
+        }) (if startAttr == "startUid" then u.subUidRanges else u.subGidRanges)
+      ) rootlessUsers
+    );
+  findOverlap =
+    ranges:
+    let
+      sorted = lib.sort (a: b: a.start < b.start) ranges;
+      pairs = lib.zipLists sorted (lib.drop 1 sorted);
+    in
+    lib.findFirst (p: p.fst.end >= p.snd.start) null pairs;
+  uidOverlap = findOverlap (flattenRanges "startUid");
+  gidOverlap = findOverlap (flattenRanges "startGid");
 
   defaultImagePackageFor =
     withNvidia:
@@ -231,9 +271,55 @@ in
       description = ''
         Unix group allowed to run rootless Miodroid containers. Add each
         account to this group and to lxc-user, and enable
-        at least 131072 subordinate UIDs and GIDs for every account. Android
+        at least 131072 subordinate UIDs and GIDs for every account (or set
+        {option}`users` / {option}`enableForAllNormalUsers`). Android
         isolated processes use IDs near 100000, so the usual 65536-ID range
         is too small. Allocate larger ranges for Android work profiles.
+      '';
+    };
+    users = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [
+        "alice"
+        "bob"
+      ];
+      description = ''
+        Users to grant rootless Miodroid access. Each listed user is added to
+        {option}`group` and `lxc-user`, and given a deterministic,
+        non-overlapping subordinate UID/GID range of size {option}`subIdCount`
+        derived from their UID (via `mkDefault`, so explicit user ranges take
+        precedence).
+      '';
+    };
+    enableForAllNormalUsers = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Automatically grant rootless Miodroid access (group membership and
+        deterministic, non-overlapping subordinate UID/GID ranges of size
+        {option}`subIdCount`) to every normal user (`isNormalUser = true`).
+        Every normal user must have an explicit `uid >= 1000` (or explicit
+        `subUidRanges` and `subGidRanges` of at least 131072 IDs).
+      '';
+    };
+    subIdStart = lib.mkOption {
+      type = lib.types.ints.unsigned;
+      default = 10000000;
+      description = ''
+        Base subordinate UID/GID start used when automatically allocating
+        per-user ranges (`subIdStart + (uid - 1000) * subIdCount`). Defaults to
+        10000000 so it stays well above NixOS's default `autoSubUidGidRange`
+        allocations (which start at 100000 in 65536-ID steps).
+      '';
+    };
+    subIdCount = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 2097152;
+      description = ''
+        Number of subordinate UIDs and GIDs allocated per rootless Miodroid
+        user. Must be at least 131072 (Android isolated processes use IDs near
+        100000); 2097152 leaves headroom for multiple Android work profiles.
       '';
     };
     hostBinderfs = lib.mkOption {
@@ -278,6 +364,45 @@ in
     };
   };
 
+  options.users.users = lib.mkOption {
+    type = lib.types.attrsOf (
+      lib.types.submodule (
+        { name, config, ... }:
+        let
+          userCfg = config;
+          managed =
+            rootlessCfg.enable
+            && (
+              (rootlessCfg.enableForAllNormalUsers && userCfg.isNormalUser) || lib.elem name rootlessCfg.users
+            );
+          canAutoRange = userCfg.uid != null && userCfg.uid >= 1000;
+          rangeStart = rootlessCfg.subIdStart + (userCfg.uid - 1000) * rootlessCfg.subIdCount;
+        in
+        {
+          config = lib.mkIf managed {
+            extraGroups = [ rootlessCfg.group ] ++ lib.optional lxcUnpriv "lxc-user";
+            subUidRanges = lib.mkIf canAutoRange (
+              lib.mkDefault [
+                {
+                  startUid = rangeStart;
+                  count = rootlessCfg.subIdCount;
+                }
+              ]
+            );
+            subGidRanges = lib.mkIf canAutoRange (
+              lib.mkDefault [
+                {
+                  startGid = rangeStart;
+                  count = rootlessCfg.subIdCount;
+                }
+              ]
+            );
+          };
+        }
+      )
+    );
+  };
+
   config = lib.mkIf miodroidEnabled {
     assertions = [
       {
@@ -304,6 +429,38 @@ in
       {
         assertion = !(nvidiaEnabled && nvidiaCfg.mode == "venus" && nvidiaCfg.nativeGl == "on");
         message = "Miodroid NVIDIA `venus` mode uses ANGLE on Venus and has no native GLES driver; set `nvidia.nativeGl = \"off\"` or `null`.";
+      }
+      {
+        assertion = !rootlessCfg.enable || rootlessCfg.subIdCount >= 131072;
+        message = "virtualisation.miodroid-rootless.subIdCount must be at least 131072 (Android isolated processes use IDs near 100000).";
+      }
+      {
+        assertion = !rootlessCfg.enable || !lxcUnpriv || usersMissingLxcGroup == [ ];
+        message = "Rootless Miodroid users in group '${rootlessCfg.group}' must also be in group 'lxc-user': ${lib.concatStringsSep ", " usersMissingLxcGroup}";
+      }
+      {
+        assertion = !rootlessCfg.enable || usersMissingSubUids == [ ];
+        message = "Rootless Miodroid users require a subUidRanges entry with count >= 131072 (NixOS autoSubUidGidRange only allocates 65536). Missing/undersized for: ${lib.concatStringsSep ", " usersMissingSubUids}. Set an explicit uid >= 1000 with virtualisation.miodroid-rootless.users/enableForAllNormalUsers or configure users.users.<name>.subUidRanges.";
+      }
+      {
+        assertion = !rootlessCfg.enable || usersMissingSubGids == [ ];
+        message = "Rootless Miodroid users require a subGidRanges entry with count >= 131072 (NixOS autoSubUidGidRange only allocates 65536). Missing/undersized for: ${lib.concatStringsSep ", " usersMissingSubGids}. Set an explicit uid >= 1000 with virtualisation.miodroid-rootless.users/enableForAllNormalUsers or configure users.users.<name>.subGidRanges.";
+      }
+      {
+        assertion = !rootlessCfg.enable || uidOverlap == null;
+        message =
+          if uidOverlap == null then
+            ""
+          else
+            "Overlapping subordinate UID ranges for rootless Miodroid users: ${uidOverlap.fst.user} (${toString uidOverlap.fst.start}..${toString uidOverlap.fst.end}) overlaps ${uidOverlap.snd.user} (${toString uidOverlap.snd.start}..${toString uidOverlap.snd.end}).";
+      }
+      {
+        assertion = !rootlessCfg.enable || gidOverlap == null;
+        message =
+          if gidOverlap == null then
+            ""
+          else
+            "Overlapping subordinate GID ranges for rootless Miodroid users: ${gidOverlap.fst.user} (${toString gidOverlap.fst.start}..${toString gidOverlap.fst.end}) overlaps ${gidOverlap.snd.user} (${toString gidOverlap.snd.start}..${toString gidOverlap.snd.end}).";
       }
     ];
 
@@ -342,11 +499,39 @@ in
 
     environment.etc."gbinder.d/miodroid.conf".source = miodroidGbinderConf;
 
-    environment.sessionVariables = lib.mkIf rootlessCfg.enable {
-      MIODROID_ROOTLESS = lib.mkDefault "1";
-      MIODROID_ROOTLESS_OVERLAY = lib.mkDefault (
-        if rootlessCfg.imageStrategy == "overlay" then "1" else "0"
-      );
+    environment.sessionVariables =
+      lib.optionalAttrs rootlessCfg.enable {
+        MIODROID_ROOTLESS = lib.mkDefault "1";
+        MIODROID_ROOTLESS_OVERLAY = lib.mkDefault (
+          if rootlessCfg.imageStrategy == "overlay" then "1" else "0"
+        );
+      }
+      // lib.optionalAttrs pulseSystemWide {
+        PULSE_RUNTIME_PATH = lib.mkDefault "/run/pulse";
+      };
+
+    systemd.sockets.pipewire-pulse = lib.mkIf pipewireSystemWide {
+      socketConfig.SocketMode = lib.mkDefault "0666";
+    };
+
+    security.pam.loginLimits = lib.mkIf rootlessCfg.enable [
+      {
+        domain = "@${rootlessCfg.group}";
+        item = "nice";
+        type = "-";
+        value = "-20";
+      }
+      {
+        domain = "@${rootlessCfg.group}";
+        item = "rtprio";
+        type = "-";
+        value = "40";
+      }
+    ];
+
+    systemd.user.settings.Manager = lib.mkIf rootlessCfg.enable {
+      DefaultLimitNICE = lib.mkDefault "-20";
+      DefaultLimitRTPRIO = lib.mkDefault "40";
     };
 
     # Rootless mode mounts the images and the overlays with fuse2fs and
@@ -425,7 +610,9 @@ in
       # dnsmasq) and the setuid lxc-user-nic helper that rootless Miodroid
       # needs. mkDefault so a user can still turn them off deliberately.
       unprivilegedContainers = lib.mkIf rootlessCfg.enable (lib.mkDefault true);
-      usernetConfig = lib.mkIf rootlessCfg.enable "@${rootlessCfg.group} veth lxcbr0 10\n";
+      usernetConfig = lib.mkIf rootlessCfg.enable (
+        lib.mkDefault "@${rootlessCfg.group} veth lxcbr0 64\n"
+      );
     };
 
     users.groups.${rootlessCfg.group} = lib.mkIf rootlessCfg.enable { };

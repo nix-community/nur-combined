@@ -30,10 +30,14 @@ and use separate filenames.
 ## Rootless
 
 Enable `virtualisation.miodroid-rootless.enable` on the host and
-`programs.miodroid-rootless.enable` in Home Manager. Add the account to the
-configured Miodroid group and `lxc-user`, and allocate subordinate UID/GID ranges
-(at least 131072 IDs each for the primary Android user, including isolated
-processes). The usual automatic 65536-ID allocation is too small. The kernel
+`programs.miodroid-rootless.enable` in Home Manager. Either set
+`virtualisation.miodroid-rootless.enableForAllNormalUsers = true` (or
+`virtualisation.miodroid-rootless.users = [ "alice" "bob" ]`) so the NixOS
+module adds each account to the configured Miodroid group and `lxc-user` and
+allocates deterministic, non-overlapping subordinate UID/GID ranges (2097152
+IDs per user derived from `uid`), or configure group membership and
+`subUidRanges`/`subGidRanges` (at least 131072 IDs each) manually. The usual
+automatic 65536-ID allocation is too small. The kernel
 needs Binderfs, user namespaces, and FUSE. NixOS prepares the LXC network bridge
 and the normal LXC/FUSE mapping helpers; the container manager itself runs as
 the desktop user, with cgroup delegation. The Home Manager package supplies a

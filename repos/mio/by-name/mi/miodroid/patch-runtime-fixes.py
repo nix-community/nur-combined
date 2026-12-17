@@ -351,6 +351,86 @@ def stop(args):
 
 
 def patch_rootless() -> None:
+    # M15: Never fall back to shared /tmp/tools.log in rootless mode (breaks multi-user
+    # setups with PermissionError when another user already created /tmp/tools.log).
+    replace_exact(
+        "tools/__init__.py",
+        """        if os.geteuid() == 0:
+            if not os.path.exists(args.work):
+                os.mkdir(args.work)
+        elif not os.path.exists(args.log):
+            args.log = "/tmp/tools.log"
+
+        if os.environ.get("MIODROID_ROOTLESS"):
+            os.makedirs(args.work, mode=0o700, exist_ok=True)
+            if os.stat(args.work).st_uid != os.getuid():
+                raise RuntimeError("Rootless work directory must belong to the current user")
+            os.chmod(args.work, 0o700)""",
+        """        if os.environ.get("MIODROID_ROOTLESS"):
+            os.makedirs(args.work, mode=0o700, exist_ok=True)
+            if os.stat(args.work).st_uid != os.getuid():
+                raise RuntimeError("Rootless work directory must belong to the current user")
+            os.chmod(args.work, 0o700)
+        elif os.geteuid() == 0:
+            if not os.path.exists(args.work):
+                os.mkdir(args.work)
+        elif not os.path.exists(args.log):
+            args.log = "/tmp/tools.log\"""",
+    )
+    replace_exact(
+        "tools/__init__.py",
+        'log_hint = "Run \'waydroid log\' for details."',
+        'log_hint = "Run \'miodroid log\' for details."',
+    )
+    # M16: Fall back to system-wide /run/pulse when PULSE_RUNTIME_PATH is unset and no
+    # per-user PulseAudio/PipeWire socket exists (e.g. NixOS services.pipewire.systemWide).
+    replace_exact(
+        "tools/config/__init__.py",
+        """if session_defaults["pulse_runtime_path"] == "None":
+    session_defaults["pulse_runtime_path"] = session_defaults["xdg_runtime_dir"] + "/pulse\"""",
+        """if session_defaults["pulse_runtime_path"] == "None":
+    user_pulse = session_defaults["xdg_runtime_dir"] + "/pulse"
+    if not os.path.exists(os.path.join(user_pulse, "native")) and os.path.exists("/run/pulse/native"):
+        session_defaults["pulse_runtime_path"] = "/run/pulse"
+    else:
+        session_defaults["pulse_runtime_path"] = user_pulse""",
+    )
+    # M17: Pick the largest subordinate ID range for a user when /etc/subuid or
+    # /etc/subgid contains multiple entries (e.g. a 65536 auto range plus a larger range).
+    replace_exact(
+        "tools/helpers/rootless.py",
+        """def _subid_range(path, uid, name):
+    \"\"\"First subordinate id range for the user in an /etc/subuid
+    style file, as (start, count). NixOS writes the account name,
+    other systems may write the numeric id.\"\"\"
+    try:
+        with open(path) as subids:
+            for line in subids:
+                fields = line.split(":")
+                if len(fields) == 3 and fields[0] in (name, str(uid)):
+                    return int(fields[1]), int(fields[2])
+    except (OSError, ValueError):
+        pass
+    raise RuntimeError("Missing subordinate ID range in " + path + " for " + name)""",
+        """def _subid_range(path, uid, name):
+    \"\"\"Largest subordinate id range for the user in an /etc/subuid
+    style file, as (start, count). NixOS writes the account name,
+    other systems may write the numeric id.\"\"\"
+    best = None
+    try:
+        with open(path) as subids:
+            for line in subids:
+                fields = line.strip().split(":")
+                if len(fields) == 3 and fields[0] in (name, str(uid)):
+                    start, count = int(fields[1]), int(fields[2])
+                    if best is None or count > best[1]:
+                        best = (start, count)
+    except (OSError, ValueError):
+        pass
+    if best is not None:
+        return best
+    raise RuntimeError("Missing subordinate ID range in " + path + " for " + name)""",
+    )
     # M10 & N9: Always store raw images under args.work/raw-images (never /tmp!),
     # include realpath(source) + grow flag in the cache key so /nix/store symlink
     # rebuilds invalidate properly, write atomically via temp file + os.replace(),
@@ -765,6 +845,50 @@ def patch_initializer() -> None:
     text = text.replace("Waiting for waydroid container service...", "Waiting for miodroid container service...")
     text = text.replace('GLib.set_prgname("Waydroid")', 'GLib.set_prgname("Miodroid")')
     init_path.write_text(text)
+
+    # M18: Honor an explicit `-i <dir>` bundle that already contains system.img and
+    # vendor.img as preinstalled images instead of overwriting it with
+    # /etc/miodroid-extra/images or attempting OTA download into a read-only store path.
+    replace_exact(
+        "tools/actions/initializer.py",
+        """    has_preinstalled_images = False
+    preinstalled_images_paths = tools.config.defaults["preinstalled_images_paths"]
+    for preinstalled_images in preinstalled_images_paths:
+        if os.path.isdir(preinstalled_images):
+            system_path = preinstalled_images + "/system.img"
+            vendor_path = preinstalled_images + "/vendor.img"
+            system_exists = os.path.isfile(system_path) or stat.S_ISBLK(os.stat(system_path).st_mode)
+            vendor_exists = os.path.isfile(vendor_path) or stat.S_ISBLK(os.stat(vendor_path).st_mode)
+            if system_exists and vendor_exists:
+                has_preinstalled_images = True
+                args.images_path = preinstalled_images
+                break
+            else:
+                logging.warning("Found directory {} but missing system or vendor image, ignoring...".format(preinstalled_images))""",
+        """    has_preinstalled_images = False
+    preinstalled_images_paths = list(tools.config.defaults["preinstalled_images_paths"])
+    candidate_paths = ([args.images_path] if args.images_path else []) + preinstalled_images_paths
+    for preinstalled_images in candidate_paths:
+        if os.path.isdir(preinstalled_images):
+            system_path = preinstalled_images + "/system.img"
+            vendor_path = preinstalled_images + "/vendor.img"
+            system_exists = os.path.exists(system_path) and (os.path.isfile(system_path) or stat.S_ISBLK(os.stat(system_path).st_mode))
+            vendor_exists = os.path.exists(vendor_path) and (os.path.isfile(vendor_path) or stat.S_ISBLK(os.stat(vendor_path).st_mode))
+            if system_exists and vendor_exists:
+                has_preinstalled_images = True
+                args.images_path = preinstalled_images
+                if preinstalled_images not in tools.config.defaults["preinstalled_images_paths"]:
+                    tools.config.defaults["preinstalled_images_paths"].append(preinstalled_images)
+                break
+            elif preinstalled_images in preinstalled_images_paths:
+                logging.warning("Found directory {} but missing system or vendor image, ignoring...".format(preinstalled_images))""",
+    )
+    replace_exact(
+        "tools/actions/initializer.py",
+        "    os.makedirs(args.images_path, exist_ok=True)",
+        """    if not os.path.isdir(args.images_path):
+        os.makedirs(args.images_path, exist_ok=True)""",
+    )
 
     # N5: Optional nvidia_native init hooks (only auto-selects NVIDIA defaults when
     # nvidia_native is installed AND an NVIDIA render node exists on the host).

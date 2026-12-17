@@ -82,7 +82,9 @@ let
             inherit package;
             imagePackage = images;
             imageStrategy = strategy;
+            enableForAllNormalUsers = true;
           };
+          security.apparmor.enable = lib.mkIf rootless true;
           boot.kernelPackages = binderKernel;
           boot.kernelModules = [ "binder_linux" ];
           virtualisation.memorySize = 6144;
@@ -90,13 +92,10 @@ let
           virtualisation.diskSize = 24576;
           users.users.alice = {
             isNormalUser = true;
+            uid = 1000;
             extraGroups = [
               "video"
               "render"
-            ]
-            ++ lib.optionals rootless [
-              "miodroid"
-              "lxc-user"
             ];
             subUidRanges = [
               {
@@ -109,6 +108,14 @@ let
                 startGid = 100000;
                 count = 2097152;
               }
+            ];
+          };
+          users.users.bob = lib.mkIf rootless {
+            isNormalUser = true;
+            uid = 1001;
+            extraGroups = [
+              "video"
+              "render"
             ];
           };
           # Android asks for best-effort scheduling priorities. Give the test
@@ -152,13 +159,12 @@ let
           ];
           systemd.user.services.miodroid-test-container = lib.mkIf rootless {
             serviceConfig = {
-              ExecStart = "${package}/bin/miodroid --details-to-stdout container start";
+              ExecStart = "${package}/bin/miodroid container start";
               Delegate = true;
               Type = "dbus";
               BusName = "id.miodro.Container";
               Environment = [
                 "MIODROID_ROOTLESS=1"
-                "MIODROID_WORK=/home/alice/.local/share/miodroid"
                 "MIODROID_ROOTLESS_OVERLAY=${if strategy == "overlay" then "1" else ""}"
               ];
             };
@@ -272,13 +278,40 @@ let
                 machine.succeed(user("test $(stat -c %a /run/user/1000) = 700"))
                 if rootless:
                     # A rootless launch must not chmod host devices, write raw
-                    # images into /tmp, or require global Binder nodes. Its
-                    # Binder mount is per manager.
+                    # images into /tmp, create /tmp/tools.log, or require global
+                    # Binder nodes. Its Binder mount is per manager.
                     machine.succeed("test ! -e /tmp/raw-images")
+                    machine.succeed("test ! -e /tmp/tools.log")
+                    machine.succeed(user("test -f $MIODROID_WORK/miodroid.log"))
                     machine.succeed(user("test -d $MIODROID_WORK/raw-images"))
                     machine.succeed("test ! -e /dev/binder")
                     machine.succeed(android("test $(id -u) = 0"))
                     machine.succeed(user("grep -q '2147483647' $MIODROID_WORK/lxc/miodroid/config"))
+
+                    # Second user provisioned solely via enableForAllNormalUsers:
+                    # verify non-overlapping subuid range, explicit -i store bundle,
+                    # and per-user container manager log without /tmp/tools.log clashes.
+                    machine.succeed("loginctl enable-linger bob")
+                    machine.wait_for_unit("user@1001.service")
+                    machine.wait_until_succeeds("test -S /run/user/1001/bus")
+                    bob_env = {
+                        "XDG_RUNTIME_DIR": "/run/user/1001",
+                        "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1001/bus",
+                        "MIODROID_ROOTLESS": "1",
+                        "MIODROID_WORK": "/home/bob/.local/share/miodroid",
+                        "MIODROID_ROOTLESS_OVERLAY": "${if strategy == "overlay" then "1" else ""}",
+                    }
+                    bob_prefix = "runuser -u bob -- env " + " ".join(shlex.quote(k + "=" + v) for k, v in bob_env.items()) + " "
+                    def bob(command):
+                        return bob_prefix + "sh -c " + shlex.quote(command)
+                    machine.succeed(bob("miodroid --details-to-stdout init -f -i ${images}"), timeout=300)
+                    machine.succeed(bob("grep -q 'images_path = ${images}' $MIODROID_WORK/miodroid.cfg"))
+                    machine.succeed(bob("grep -q 'lxc.idmap = u 1 12097152 2097151' $MIODROID_WORK/lxc/miodroid/config"))
+                    machine.succeed(bob("grep -q 'lxc.idmap = u 2147483647 14194303 1' $MIODROID_WORK/lxc/miodroid/config"))
+                    machine.succeed(bob("systemctl --user start miodroid-test-container.service"))
+                    machine.succeed(bob("test -f $MIODROID_WORK/miodroid.log"))
+                    machine.succeed("test ! -e /tmp/tools.log")
+                    machine.succeed(bob("systemctl --user stop miodroid-test-container.service"))
 
             with subtest("Android package install and removal results"):
                 machine.fail(user("miodroid app install /etc/hostname"), timeout=180)

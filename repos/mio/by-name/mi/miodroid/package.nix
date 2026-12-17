@@ -4,9 +4,11 @@
   python3Packages,
   dnsmasq,
   android-tools,
+  coreutils,
   e2fsprogs,
   gawk,
   getent,
+  gnused,
   gobject-introspection,
   fuse2fs,
   fuse-overlayfs,
@@ -435,6 +437,7 @@ python3Packages.buildPythonApplication (finalAttrs: {
           # Apply runtime fixes against the fully rebranded source tree.
           patch -p1 --fuzz=0 < ${./patches/0008-rootless-runtime.patch}
           patch -p1 --fuzz=0 < ${./patches/0009-package-operation-results.patch}
+          find . -name "*.orig" -delete
           ${python3}/bin/python3 ${./patch-runtime-fixes.py}
 
           # A failed command before initialization must fail to its caller.
@@ -551,7 +554,9 @@ python3Packages.buildPythonApplication (finalAttrs: {
         ]
         ++ finalAttrs.propagatedBuildInputs
         ++ [
+          coreutils
           gawk
+          gnused
           kmod
           lxc
           fuse2fs
