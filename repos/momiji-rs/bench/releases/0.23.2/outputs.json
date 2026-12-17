@@ -1,0 +1,130 @@
+{
+  "startup": {
+    "sasso": {
+      "files": 1,
+      "bytes": 15,
+      "framed_sha256": "c0c7c77e7e1f9f1414402a99dbbbfdac814cb72dde051b5a38eaeb8c4229dd1a"
+    },
+    "grass": {
+      "files": 1,
+      "bytes": 15,
+      "framed_sha256": "c0c7c77e7e1f9f1414402a99dbbbfdac814cb72dde051b5a38eaeb8c4229dd1a"
+    },
+    "dart-native": {
+      "files": 1,
+      "bytes": 15,
+      "framed_sha256": "c0c7c77e7e1f9f1414402a99dbbbfdac814cb72dde051b5a38eaeb8c4229dd1a"
+    },
+    "sass-js": {
+      "files": 1,
+      "bytes": 15,
+      "framed_sha256": "c0c7c77e7e1f9f1414402a99dbbbfdac814cb72dde051b5a38eaeb8c4229dd1a"
+    },
+    "npx-sass": {
+      "files": 1,
+      "bytes": 15,
+      "framed_sha256": "c0c7c77e7e1f9f1414402a99dbbbfdac814cb72dde051b5a38eaeb8c4229dd1a"
+    },
+    "dart-native-1.109.0": {
+      "files": 1,
+      "bytes": 15,
+      "framed_sha256": "c0c7c77e7e1f9f1414402a99dbbbfdac814cb72dde051b5a38eaeb8c4229dd1a"
+    }
+  },
+  "cold-large": {
+    "sasso": {
+      "files": 1,
+      "bytes": 521029,
+      "framed_sha256": "f13adf8498af686e6a7db74b644e0399c11cfeacb915e5ba17379927d6fd9cc8"
+    },
+    "grass": {
+      "files": 1,
+      "bytes": 442254,
+      "framed_sha256": "460df9dbe8f4e5e05b9a8103d99542b4c23f13b1beae2cce8ea3fa2e5b1b0fb1"
+    },
+    "dart-native": {
+      "files": 1,
+      "bytes": 521029,
+      "framed_sha256": "f13adf8498af686e6a7db74b644e0399c11cfeacb915e5ba17379927d6fd9cc8"
+    },
+    "sass-js": {
+      "files": 1,
+      "bytes": 521029,
+      "framed_sha256": "f13adf8498af686e6a7db74b644e0399c11cfeacb915e5ba17379927d6fd9cc8"
+    },
+    "npx-sass": {
+      "files": 1,
+      "bytes": 521029,
+      "framed_sha256": "f13adf8498af686e6a7db74b644e0399c11cfeacb915e5ba17379927d6fd9cc8"
+    },
+    "dart-native-1.109.0": {
+      "files": 1,
+      "bytes": 521029,
+      "framed_sha256": "f13adf8498af686e6a7db74b644e0399c11cfeacb915e5ba17379927d6fd9cc8"
+    }
+  },
+  "cold-handwritten": {
+    "sasso": {
+      "files": 1,
+      "bytes": 6859,
+      "framed_sha256": "eacb7ca97bc3594db143394f0239940fb95aac5f9f4b57897ced35583844ea01"
+    },
+    "grass": {
+      "files": 1,
+      "bytes": 5065,
+      "framed_sha256": "dfec9ebb14826dd578d05913c0b47d06e32ca9cd08dd471272d194d11d1cfad3"
+    },
+    "dart-native": {
+      "files": 1,
+      "bytes": 6859,
+      "framed_sha256": "eacb7ca97bc3594db143394f0239940fb95aac5f9f4b57897ced35583844ea01"
+    },
+    "sass-js": {
+      "files": 1,
+      "bytes": 6859,
+      "framed_sha256": "eacb7ca97bc3594db143394f0239940fb95aac5f9f4b57897ced35583844ea01"
+    },
+    "npx-sass": {
+      "files": 1,
+      "bytes": 6859,
+      "framed_sha256": "eacb7ca97bc3594db143394f0239940fb95aac5f9f4b57897ced35583844ea01"
+    },
+    "dart-native-1.109.0": {
+      "files": 1,
+      "bytes": 6859,
+      "framed_sha256": "eacb7ca97bc3594db143394f0239940fb95aac5f9f4b57897ced35583844ea01"
+    }
+  },
+  "batch": {
+    "sasso": {
+      "files": 40,
+      "bytes": 3094840,
+      "framed_sha256": "0e218d8f178653bbd89f01b98506a1a9375dcb7cf3f15cef71675dc88b35fe59"
+    },
+    "grass": {
+      "files": 40,
+      "bytes": 2617120,
+      "framed_sha256": "b3fbc14dc9377beebc0cbfca3acaad2334f4697776612218442ce7c47c5fe200"
+    },
+    "dart-native": {
+      "files": 40,
+      "bytes": 3094840,
+      "framed_sha256": "0e218d8f178653bbd89f01b98506a1a9375dcb7cf3f15cef71675dc88b35fe59"
+    },
+    "sass-js": {
+      "files": 40,
+      "bytes": 3094840,
+      "framed_sha256": "0e218d8f178653bbd89f01b98506a1a9375dcb7cf3f15cef71675dc88b35fe59"
+    },
+    "npx-sass": {
+      "files": 40,
+      "bytes": 3094840,
+      "framed_sha256": "0e218d8f178653bbd89f01b98506a1a9375dcb7cf3f15cef71675dc88b35fe59"
+    },
+    "dart-native-1.109.0": {
+      "files": 40,
+      "bytes": 3094840,
+      "framed_sha256": "0e218d8f178653bbd89f01b98506a1a9375dcb7cf3f15cef71675dc88b35fe59"
+    }
+  }
+}

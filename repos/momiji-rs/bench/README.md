@@ -11,10 +11,11 @@ Current engines: **sasso** (this repo's real CLI, in-process throughput via its
 own `--loop`/`--no-css` flags), **dart-sass** (`npx sass` + the cached binary),
 and **grass** (Rust, in-process via `grass_runner`).
 
-For the 0.23.1 release, see the [native CLI and library timings](releases/0.23.1/native.md),
-[20-project time, memory and correctness comparison](releases/0.23.1/frameworks.md),
-and [Node, Wasm and watch measurements](releases/0.23.1/bindings.md).
-Earlier runs include [0.22.3](releases/0.22.3/frameworks.md), [the three-way report](three_way.md) and
+For the 0.23.2 release, see the [native CLI and library timings](releases/0.23.2/native.md),
+[20-project time, memory and correctness comparison](releases/0.23.2/frameworks.md),
+and [Node, Wasm and watch measurements](releases/0.23.2/bindings.md).
+Earlier runs include [0.23.1](releases/0.23.1/frameworks.md),
+[0.22.3](releases/0.22.3/frameworks.md), [the three-way report](three_way.md) and
 [the Dart Sass and grass comparison](dart_vs_grass.md).
 
 The [dynamic `@layer` measurements](perf_audit_2026-12-15.md) show how
