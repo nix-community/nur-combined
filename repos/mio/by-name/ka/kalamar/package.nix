@@ -74,8 +74,8 @@ let
     libvpx
     vulkan-loader
     zstd
-    gcc.cc.lib
-  ];
+  ]
+  ++ lib.optionals (!stdenv.hostPlatform.isDarwin) [ gcc.cc.lib ];
   runtimeLibPath = lib.makeLibraryPath (map lib.getLib runtimeLibraries);
 
   hactool = clangStdenv.mkDerivation {
@@ -197,6 +197,7 @@ let
       runHook preBuild
       cp -a --reflink=auto ${src}/engine "$PWD/engine"
       chmod -R u+w engine
+      ${lib.optionalString stdenv.hostPlatform.isDarwin "patch -p1 < ${./darwin-support.patch}"}
       cd engine
       ${pythonEnv}/bin/python recomp/gen.py --target ${target} \
         --exefs ${gameData}/exefs --out "$PWD/lift" --jobs "$NIX_BUILD_CORES"
@@ -216,6 +217,10 @@ let
   xlate = clangStdenv.mkDerivation {
     pname = "${pname}-xlate";
     inherit version;
+
+    __noChroot = stdenv.hostPlatform.isDarwin;
+    dontPatchShebangs = true;
+    dontFixup = true;
 
     nativeBuildInputs = [
       pythonEnv
@@ -237,8 +242,20 @@ let
       mkdir -p "$HOME"
       cp -a --reflink=auto ${src}/engine "$PWD/engine"
       chmod -R u+w engine
+      ${lib.optionalString stdenv.hostPlatform.isDarwin "patch -p1 < ${./darwin-support.patch}"}
       cd engine
-      ${pythonEnv}/bin/python tools/build_xlate.py --out "$PWD/xlate-out"
+      ${lib.optionalString stdenv.hostPlatform.isDarwin "export PATH=\"/usr/bin:$PATH\""}
+      ${lib.optionalString stdenv.hostPlatform.isDarwin "export LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib:/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/swift:/usr/lib\${LIBRARY_PATH:+:$LIBRARY_PATH}\""}
+      cat > nuget.config <<'NUGET'
+      <?xml version="1.0" encoding="utf-8"?>
+      <configuration>
+        <packageSources>
+          <clear />
+          <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+        </packageSources>
+      </configuration>
+      NUGET
+      ${pythonEnv}/bin/python tools/build_xlate.py --out "$PWD/xlate-out" ${lib.optionalString stdenv.hostPlatform.isDarwin "--llvm /usr"}
       test -x xlate-out/totk_xlate
       test -f xlate-out/totk_xlate.id
       runHook postBuild
@@ -247,8 +264,10 @@ let
     installPhase = ''
       runHook preInstall
       mkdir -p "$out"
-      install -Dm755 engine/xlate-out/totk_xlate "$out/totk_xlate"
-      install -Dm644 engine/xlate-out/totk_xlate.id "$out/totk_xlate.id"
+      xl=$(find . -path '*/xlate-out/totk_xlate' -type f | head -1)
+      xi=$(find . -path '*/xlate-out/totk_xlate.id' -type f | head -1)
+      install -Dm755 "$xl" "$out/totk_xlate"
+      install -Dm644 "$xi" "$out/totk_xlate.id"
       runHook postInstall
     '';
   };
@@ -286,7 +305,9 @@ let
 
       cp -a --reflink=auto ${src}/engine "$PWD/engine"
       chmod -R u+w engine
+      ${lib.optionalString stdenv.hostPlatform.isDarwin "patch -p1 < ${./darwin-support.patch}"}
       cd engine
+      rm -f VERSION
 
       # Avoid the sandbox network fetch of VMA: seed the fallback path build_game.py uses.
       mkdir -p toolchain/vma
@@ -304,7 +325,12 @@ let
         --jobs "$NIX_BUILD_CORES"
 
       test -x build/splat3
-      ${file}/bin/file build/splat3 | grep -q 'ELF 64-bit'
+      ${
+        if stdenv.hostPlatform.isDarwin then
+          "${file}/bin/file build/splat3 | grep -q 'Mach-O 64-bit'"
+        else
+          "${file}/bin/file build/splat3 | grep -q 'ELF 64-bit'"
+      }
 
       runHook postBuild
     '';
@@ -380,6 +406,7 @@ stdenv.mkDerivation {
     export KLM_XLATE="\''${KLM_XLATE:-\$app/bin/totk_xlate}"
     export KLM_SHADER_CACHE="\''${KLM_SHADER_CACHE:-\$data/cache}"
     export LD_LIBRARY_PATH="${runtimeLibPath}\''${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+    export DYLD_LIBRARY_PATH="${runtimeLibPath}\''${DYLD_LIBRARY_PATH:+:\$DYLD_LIBRARY_PATH}"
     exec "\$app/bin/splat3" \
       --exefs "\''${KLM_EXEFS:-\$app/game/exefs}" \
       --romfs "\''${KLM_ROMFS:-\$app/game/romfs}" \
@@ -451,7 +478,10 @@ stdenv.mkDerivation {
     homepage = "https://github.com/CyriacFR/Kalamar";
     license = lib.licenses.mit;
     mainProgram = "kalamar";
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-darwin"
+    ];
     sourceProvenance = [ lib.sourceTypes.fromSource ];
   };
 }

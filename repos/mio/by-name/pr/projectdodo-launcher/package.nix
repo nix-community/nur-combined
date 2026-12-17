@@ -48,7 +48,7 @@
   runCommand,
 }:
 let
-  version = "0.12.1";
+  version = "0.13.0";
   llpeForZig = pkgs.callPackage ../../ll/llpe-llvm22/package.nix { };
   zigTarget =
     if stdenv.hostPlatform.isDarwin then
@@ -62,7 +62,7 @@ let
     owner = "Nycolazs";
     repo = "ProjectDodo";
     tag = "v${version}";
-    hash = "sha256-knPrJjdQmYws6ATbd59aSB2duirfY+9ckcOu+gXx/oI=";
+    hash = "sha256-SIcg4MAnz8pETHNjmplZAQowl/xqgrB/DSKYlCx6628=";
   };
 
   # tools/setup_acnh.py's tools stage pip-installs capstone 5.0.7 exactly (the
@@ -175,6 +175,11 @@ let
     hash = "sha256-tNFWIT9ydfozB8dWcmTMuZLCQmQudTFJIkSr0aG7S44=";
   };
 
+  luau = fetchzip {
+    url = "https://github.com/luau-lang/luau/archive/refs/tags/0.748.tar.gz";
+    hash = "sha256-5pG5zyl42TJAW9+dyCb9h3VrOnDFQ114ZAUZ3wU+vdQ=";
+  };
+
   # macOS configures the native Metal backend, whose SPIRV-Cross is fetched at
   # configure time. Pin it and point FetchContent at the local checkout.
   spirv-cross = fetchFromGitHub {
@@ -226,6 +231,7 @@ let
           "-DNX_IMGUI_DIR=${imgui}"
           "-DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls}"
           "-DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd}"
+          "-DFETCHCONTENT_SOURCE_DIR_LUAU=${luau}"
           "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross}"
           "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
           "-DCMAKE_BUILD_TYPE=Release"
@@ -338,6 +344,7 @@ stdenv.mkDerivation (
       "-DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls}"
       # FetchContent looks for build/cmake (SOURCE_SUBDIR) inside this.
       "-DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd}"
+      "-DFETCHCONTENT_SOURCE_DIR_LUAU=${luau}"
       "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross}"
       "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
       "-DCMAKE_BUILD_TYPE=Release"
@@ -358,12 +365,17 @@ stdenv.mkDerivation (
       runHook preBuild
       cmake --build . --target \
         acnhrecomp_launcher acnh_prepare ${lib.optionalString withPlayer "acnh"} \
-        gpu_pick_test pacing_test pad_keys_test pad_choice_test nextendo_test \
-        driver_trial_test config_test launcher_ini_test save_profiles_test guest_path_test \
-        hostnet_test mod_import_test update_url_test shortcut_test tiling_test \
-        amiibo_import_test astc_test shader_cache_test ldn_net_test touch_layout_test finger_queue_test \
-        prepare_io_test recomp_test recomp_source_test prepare_e2e_test prepare_launcher_test fake_shader_tool \
-        ${lib.optionalString stdenv.hostPlatform.isLinux "save_kill_test"} \
+        gpu_pick_test pacing_test memory_test pad_keys_test input_device_test pad_choice_test \
+        budget_test rustendo_test nex_watch_test driver_trial_test users_read_test config_test \
+        users_test launcher_ini_test save_profiles_test guest_path_test modkit_test detours_test \
+        hostnet_test mod_import_test mod_store_test update_url_test shortcut_test discord_url_test \
+        nookkit_test hd_haptics_test polygon_offset_test byml_test online_flows_test \
+        online_join_test discord_join_test uw_layout_test tiling_test amiibo_import_test \
+        astc_test pipeline_cache_blob_test shader_cache_test ldn_net_test touch_layout_test \
+        second_screen_test finger_queue_test \
+        prepare_io_test prepare_textures_test recomp_test recomp_source_test prepare_e2e_test \
+        prepare_launcher_test fake_shader_tool \
+        ${lib.optionalString stdenv.hostPlatform.isLinux "save_kill_test write_watch_linux_test"} \
         ${lib.optionalString (
           stdenv.hostPlatform.isLinux && stdenv.hostPlatform.isx86_64
         ) "soft_fma_test"}
@@ -565,6 +577,7 @@ stdenv.mkDerivation (
               -DNX_IMGUI_DIR=${imgui} \
               -DFETCHCONTENT_SOURCE_DIR_MBEDTLS=${mbedtls} \
               -DFETCHCONTENT_SOURCE_DIR_ZSTD=${zstd} \
+              -DFETCHCONTENT_SOURCE_DIR_LUAU=${luau} \
               -DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross} \
               -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
               -DCMAKE_BUILD_TYPE=Release

@@ -63,6 +63,13 @@ old = "prepare_library_stale(g_build.data)"
 if old not in source:
     raise SystemExit("prepared library check target missing")
 source = source.replace(old, "prepare_library_stale(g_build.game_root)", 1)
+source = swap(
+    source,
+    "    if (refresh || for_data != g_build.data) for_data = g_build.data, c = build_contents(g_build.data);",
+    "    const std::string& content_root = g_build.game_root.empty() ? g_build.data : g_build.game_root;\n"
+    "    if (refresh || for_data != content_root) for_data = content_root, c = build_contents(content_root);",
+    "build contents root",
+)
 old = 'settings().set("launcher.build", folder);'
 if old not in source:
     raise SystemExit("launcher.build patch target missing")
@@ -89,14 +96,33 @@ source = swap(
     '//   home      later starts, with a valid build remembered: Play, Settings, Desktop, Credits\n',
     "home page map comment",
 )
-# Rebuild, Prepare again and Change build folder, with what only fed them: no
-# player/folder/again flags are left behind unused.
+# Rebuild, Prepare again, Change build folder, Rebuild game and Start over,
+# plus the rebuild_from_home helper that drives the rebuild notice/popup.
+source = swap(
+    source,
+    """bool rebuild_from_home(bool start) {
+    const std::string folder = settings().get("launcher.build");
+    if (!player_beside().empty()) {
+        if (!prepare_built() || !is_prepared_folder(folder)) return false;
+        if (start) g_prep_back = Page::Home, prep_open({folder}, folder, false), prep_start();
+        return true;
+    }
+    if (*g_build_problem != 0 || !setup_supported() || g_build.exe.rfind(g_build.data, 0) != 0 ||
+        g_build.exe.find("build") == std::string::npos)
+        return false;
+    if (start) start_setup(true);
+    return true;
+}""",
+    "bool rebuild_from_home(bool) { return false; }",
+    "rebuild_from_home helper",
+)
 source = drop(
     source,
     """    const bool player = !player_beside().empty();  // a release: the folder is played as it is, nothing to rebuild
     if (setup_supported() && !player)
         acts.push_back({"##rebuild", kIconHammer, kOrange, tr("launcher.home.rebuild"),
-                        tr(can_rebuild ? "launcher.home.rebuild.desc" : "launcher.home.rebuild.unavailable"), can_rebuild, 1});
+                        tr(can_rebuild ? "launcher.home.rebuild.desc" : "launcher.home.rebuild.unavailable"),
+                        can_rebuild && !update_pending(), 1});
     // The game folder's code built for another ACNHRecomp, or not for this computer: prepared again here, keeping the
     // rest (prepare/README.md: run again on the same folder).
     const std::string folder = settings().get("launcher.build");
@@ -105,7 +131,8 @@ source = drop(
                         std::strcmp(g_build_problem, "launcher.reason.cpu_game_lib") == 0);
     if (again)
         acts.push_back({"##again", kIconRefresh, kGreen, tr("launcher.home.prepare_again"),
-                        tr(valid ? "launcher.home.prepare_again.stale" : "launcher.home.prepare_again.desc"), true, 5});
+                        tr(valid ? "launcher.home.prepare_again.stale" : "launcher.home.prepare_again.desc"),
+                        !update_pending(), 5});
 """,
     "home rebuild and prepare-again actions",
 )
@@ -113,8 +140,21 @@ source = drop(
     source,
     """    acts.push_back({"##change", nx::ui::kIconFolder, kBlue, tr(player ? "launcher.home.change_game" : "launcher.home.change"),
                     tr(player ? "launcher.home.change_game.desc" : "launcher.home.change.desc"), true, 2});
+    // The folder prepared again by this launcher's version, without the preparation's pages: what it brings (new game
+    // code, shader lists) is made, the rest kept. The stale folder's own row above says the same.
+    if (player && !again && prepare_built() && is_prepared_folder(folder))
+        acts.push_back({"##rebuild_game", kIconRefresh, kBlue, tr("launcher.home.rebuild_game"),
+                        tr("launcher.home.rebuild_game.desc"), !update_pending(), 9});
 """,
-    "home change-folder action",
+    "home change-folder and rebuild-game actions",
+)
+source = drop(
+    source,
+    """    if (player_beside().empty())  // a release has no setup to start over
+        acts.push_back({"##start_over", nx::ui::kIconFolder, kBrown, tr("launcher.home.start_over"),
+                        tr("launcher.home.start_over.desc"), true, 7});
+""",
+    "home start-over action",
 )
 source = drop(source, '    const bool can_rebuild = valid && setup_supported() &&\n'
                       '                             g_build.exe.rfind(g_build.data, 0) == 0 && g_build.exe.find("build") != std::string::npos;\n',
@@ -123,15 +163,10 @@ source = drop(source, "            if (a.action == 1) start_setup(true);\n", "ho
 source = drop(source, "            if (a.action == 2) pick(kPickBuild);\n", "home change-folder dispatch")
 source = drop(source, "            if (a.action == 5) g_prep_back = Page::Home, prep_open({folder}, folder, false);\n",
               "home prepare-again dispatch")
-source = swap(
-    source,
-    """void footer_home() {
-    if (!player_beside().empty()) return;  // a release has no setup to start over
-    if (button(tr("launcher.home.start_over"), kWhite)) g_banner.clear(), g_page = Page::Welcome;
-}""",
-    "void footer_home() {}",
-    "home start-over footer",
-)
+source = drop(source, "            if (a.action == 9) g_prep_back = Page::Home, prep_open({folder}, folder, false), prep_start();\n",
+              "home rebuild-game dispatch")
+source = drop(source, "            if (a.action == 7) g_banner.clear(), g_page = Page::Welcome;\n",
+              "home start-over dispatch")
 pages.write_text(source)
 
 # Pass the distinct roots to the player. Keep normal non-Nix launcher behavior
@@ -196,7 +231,7 @@ s = s.replace(
 hle.write_text(s)
 
 replace(
-    "runtime/src/nextendo.cpp",
+    "runtime/src/rustendo_client.cpp",
     '    std::ifstream in(data_root() + "/game.ini");',
     '    const char* root = std::getenv("NX_GAME_ROOT");\n    std::ifstream in((root ? std::string(root) : data_root()) + "/game.ini");',
 )

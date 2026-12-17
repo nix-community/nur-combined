@@ -110,6 +110,7 @@ def main():
         "vulkan": find(r'vulkanHeaders = fetchFromGitHub \{.*?tag = "v?([^"]+)";', text, "Vulkan-Headers"),
         "zig": find(r'"https://ziglang\.org/download/([^/]+)/', text, "zig"),
         "ryubing": find(r"projects/Ryubing/archive/([0-9a-f]+)\.tar\.gz", text, "Ryubing"),
+        "luau_url": find(r'luau = fetchzip \{.*?url = "([^"]+)";', text, "Luau"),
     }
 
     with tempfile.TemporaryDirectory(prefix="projectdodo-update-") as temporary:
@@ -140,6 +141,13 @@ def main():
         mbedtls_hash = sri_for_url(mbedtls_url)
         zstd_url = re.search(r"URL (https://github.com/facebook/zstd/releases/download/[^\s]+)", cmake).group(1)
         zstd_hash = sri_for_url(zstd_url)
+        modkit_cmake = (source / "modkit/CMakeLists.txt").read_text()
+        luau_url = re.search(r"URL (https://github.com/luau-lang/luau/archive/[^\s]+)", modkit_cmake).group(1)
+        luau_hash = (
+            find(r'luau = fetchzip \{.*?hash = "([^"]+)";', text, "Luau")
+            if luau_url == current["luau_url"]
+            else sri_for_url(luau_url)
+        )
         spirv_tag = re.search(r"GIT_TAG (vulkan-sdk-[^\s]+)", cmake).group(1)
         spirv_hash = sri_for_url(
             f"https://github.com/KhronosGroup/SPIRV-Cross/archive/refs/tags/{spirv_tag}.tar.gz"
@@ -198,6 +206,16 @@ def main():
             (r'hash = "[^"]+";', f'hash = "{zstd_hash}";', "hash"),
         ],
         "zstd",
+    )
+    text = replace_block(
+        text,
+        r"luau = fetchzip \{",
+        r"\n  };",
+        [
+            (r'url = "[^"]+";', f'url = "{luau_url}";', "URL"),
+            (r'hash = "[^"]+";', f'hash = "{luau_hash}";', "hash"),
+        ],
+        "luau",
     )
     text = replace_block(
         text,

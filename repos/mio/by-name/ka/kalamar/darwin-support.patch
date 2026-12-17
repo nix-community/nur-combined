@@ -1,0 +1,2613 @@
+diff -ruN a/engine/recomp/gen.py b/engine/recomp/gen.py
+--- a/engine/recomp/gen.py	1970-01-01 10:00:01
++++ b/engine/recomp/gen.py	2026-12-17 15:07:01
+@@ -34,6 +34,7 @@
+ import json
+ import multiprocessing as mp
+ import os
++import platform
+ import re
+ import sys
+ import time
+@@ -54,7 +55,7 @@
+ import targets  # noqa: E402
+ from check_content import GENERATED_MARKER  # noqa: E402
+ from layout import layout, write as write_layout  # noqa: E402
+-from lifter import hx  # noqa: E402
++from lifter import emit_asm_batch, hx  # noqa: E402
+ from module import Module  # noqa: E402
+ 
+ TERMINATORS = ('b', 'br', 'ret', 'trap')
+@@ -217,9 +218,10 @@
+ class Emitter:
+     """C for the functions of one module. starts is the set of every function start of the module."""
+ 
+-    def __init__(self, mod, starts, patched=None, reg_locals=regs.LOCALS, callee_saved=True, spins=None):
++    def __init__(self, mod, starts, patched=None, reg_locals=regs.LOCALS, callee_saved=True, spins=None, simd='c'):
+         self.mod = mod
+         self.starts = starts
++        self.simd = simd
+         self.patched = patched or {}   # {address: [(set index, [replacement words])]} (recomp/patches.py)
+         self.spins = spins or {}       # {spin wait back-edge: its head} (recomp/patches.py `spin`)
+         self.reg_locals = reg_locals   # recomp/regs.py: registers per function in C locals
+@@ -237,6 +239,8 @@
+             if k in ('b', 'bcond'):
+                 if entry <= ins.target < end:
+                     labels.add(ins.target)
++            elif k == 'asm':
++                continue
+             elif k == 'br':
+                 a = entry + 4 * i
+                 jt = jumptables.resolve(mod, a, entry, end)
+@@ -257,8 +261,6 @@
+                     self.stats['unsupported'] += 1
+                     msg = c[c.index('/*') + 2:c.rindex('*/')].strip()
+                     self.unsupported[re.sub(r'\b[0-9a-f]{8}\b', '', msg).strip()] += 1
+-            elif k == 'asm':
+-                raise ValueError(f'{entry + 4 * i:#x}: asm instruction from the portable lifter')
+         for a in self.patched:   # a replacement's branch into the function needs its label
+             if entry <= a < end:
+                 for words in self.replacements(a):
+@@ -275,7 +277,7 @@
+             lifted = [self.mod.lifter.lift(w, a) for w in words]
+             for j, r in enumerate(lifted):
+                 last = j == len(lifted) - 1
+-                if r.kind != 'op' and not (last and r.kind in ('bl', 'b', 'bcond', 'ret')):
++                if r.kind not in ('op', 'asm') and not (last and r.kind in ('bl', 'b', 'bcond', 'ret')):
+                     raise patches.PatchError(f'{a:#x}: replacement word {words[j]:08x} is a {r.kind}')
+             out.append(lifted)
+         return out
+@@ -288,7 +290,7 @@
+ 
+         def of(ins, i):
+             k = ins.kind
+-            if k in ('op', 'bl', 'blr'):
++            if k in ('op', 'asm', 'bl', 'blr'):
+                 return [i + 1]
+             if k == 'b':
+                 return idx(ins.target)
+@@ -330,6 +332,8 @@
+                         calls.add(i)
+                     elif r.kind in ('b', 'bcond') and not entry <= r.target < end:
+                         exits.add(i)
++            elif k == 'asm':
++                effects.append((True, 'nz') if ins.asm.flags else (False, None))
+             else:
+                 effects.append(flags.effect(ins.cond if k == 'bcond' else ins.code or ''))
+         effects.append((False, None))
+@@ -342,6 +346,9 @@
+         for words in [[ins]] + self.replacements(a):
+             fx = [flags.effect(w.code or '') if w.kind == 'op' else flags.effect(w.cond) for w in words
+                   if w.kind in ('op', 'bcond')]
++            for w in words:
++                if w.kind == 'asm' and w.asm.flags:
++                    fx.append((True, 'nz'))
+             fx = [e for e in fx if e[0] or e[1]]
+             if len(fx) > 1:
+                 raise patches.PatchError(f'{a:#x}: several flag-using words in one alternative')
+@@ -365,7 +372,15 @@
+         # An unresolved computed br re-enters the function through fb_<entry>, a C function of its own, which local
+         # flags would not survive; such functions keep NZCV in c->nzcv.
+         # The same holds for registers in locals (recomp/regs.py): fb_<entry> keeps them in the Cpu too.
+-        local = not all_labels
++        # Inline assembly reads and writes the guest registers in c->x and the V registers in c->v, so a function
++        # that contains an asm instruction keeps everything in the Cpu (no locals).
++        has_asm = any(ins.kind == 'asm' for ins in insns)
++        if not has_asm and self.patched:
++            for a in range(entry, end, 4):
++                if a in self.patched and any(w.kind == 'asm' for words in self.replacements(a) for w in words):
++                    has_asm = True
++                    break
++        local = not all_labels and not has_asm
+         spill, reload, reload_call = (regs.SPILL, regs.RELOAD, regs.RELOAD_CALL) if local else ('', '', '')
+         succ = self.flow(insns, entry, end, tables) if local else None
+         fp = self.flag_plan(insns, entry, end, tables, succ) if local else None
+@@ -426,6 +441,8 @@
+             """C of one lifted word of a patched site."""
+             if r.kind == 'op':
+                 return op(i, r.code)
++            if r.kind == 'asm':
++                return emit_asm_batch([r.asm])
+             if r.kind == 'bl':
+                 return call(r.target, a)
+             if r.kind == 'b':
+@@ -438,7 +455,7 @@
+ 
+         def patch(i, ins, a):
+             """if (switch) { replacement } else if ... else { original } for a patched site (recomp/patches.py)."""
+-            if ins.kind not in ('op', 'bl', 'b', 'bcond'):
++            if ins.kind not in ('op', 'asm', 'bl', 'b', 'bcond'):
+                 raise patches.PatchError(f'{a:#x}: patched instruction is a {ins.kind}')
+             line = '   '
+             for (k, _), words in zip(self.patched[a], self.replacements(a)):
+@@ -462,6 +479,8 @@
+                 emit(i, patch(i, ins, a))
+             elif k == 'op':
+                 emit(i, '    ' + op(i, ins.code))
++            elif k == 'asm':
++                emit(i, '    ' + emit_asm_batch([ins.asm]))
+             elif k == 'trap':
+                 emit(i, f'    {spill}{fx(i, ins.code)}')
+             elif k in ('b', 'bcond'):
+@@ -527,7 +546,8 @@
+     protos = ''.join(f'void {fname(r)}(Cpu *c);\n' for r in sorted(refs))
+     if emitter.uses_patches:
+         protos += 'extern uint8_t rt_patch_on[];\n'
+-    return (header(f'{name} chunk {number:04d}') + '#include "cpu.h"\n#include "simd.h"\n\n' + protos + '\n'
++    includes = '#include "cpu.h"\n' + ('#include "simd.h"\n' if emitter.simd == 'c' else '')
++    return (header(f'{name} chunk {number:04d}') + includes + '\n' + protos + '\n'
+             + '\n\n'.join(body) + '\n')
+ 
+ 
+@@ -582,7 +602,7 @@
+     e = _W['emitters'].get(name)
+     if e is None:
+         path, base = _W['mods'][name]
+-        mod = Module(name, path, base, 'c')
++        mod = Module(name, path, base, _W['opts'].get('simd', 'c'))
+         # Module.read is how the jump tables (recomp/jumptables.py _eval) read .text and .rodata at lift time: the
+         # bytes it returns become part of the generated code, so <mod>/folded.txt lists them
+         read, reads = mod.read, _W['reads'].setdefault(name, [])
+@@ -713,8 +733,11 @@
+     ap.add_argument('--no-callee-saved-trust', action='store_true',
+                     help='reload X19-X29 and SP after every call too, instead of trusting AAPCS64 (slower; for '
+                          'telling a broken callee from a generator bug)')
++    ap.add_argument('--simd', choices=('auto', 'asm', 'c'), default='auto',
++                    help='FP/SIMD lowering: auto (asm on AArch64 hosts, c elsewhere), asm, or c')
+     args = ap.parse_args()
+-    opts = {'reg_locals': args.reg_locals, 'callee_saved': not args.no_callee_saved_trust}
++    simd = args.simd if args.simd != 'auto' else ('asm' if platform.machine().lower() in ('aarch64', 'arm64') else 'c')
++    opts = {'reg_locals': args.reg_locals, 'callee_saved': not args.no_callee_saved_trust, 'simd': simd}
+ 
+     t0 = time.perf_counter()
+     target = targets.get(args.target) if args.target else None
+@@ -750,7 +773,7 @@
+             continue
+         t = time.perf_counter()
+         path = args.exefs / name
+-        mod = Module(name, path, base, 'c')
++        mod = Module(name, path, base, simd)
+         patches.check(table, mod, name)
+         starts, dstats = discover(mod)
+         est = estimate_sizes(mod, starts)
+diff -ruN a/engine/runtime/host.h b/engine/runtime/host.h
+--- a/engine/runtime/host.h	1970-01-01 10:00:01
++++ b/engine/runtime/host.h	2026-12-17 15:54:15
+@@ -104,6 +104,8 @@
+ // __stop_totk_ovr.
+ #ifdef _WIN32
+ #define RT_HOST_SECTION(kind) section("." #kind "$m")
++#elif defined(__APPLE__)
++#define RT_HOST_SECTION(kind) section("__DATA,totk_" #kind)
+ #else
+ #define RT_HOST_SECTION(kind) section("totk_" #kind)
+ #endif
+diff -ruN a/engine/runtime/hostfn.c b/engine/runtime/hostfn.c
+--- a/engine/runtime/hostfn.c	1970-01-01 10:00:01
++++ b/engine/runtime/hostfn.c	2026-12-17 15:54:25
+@@ -20,6 +20,19 @@
+ __attribute__((section(".ovr$z"), used)) static const RtHostEntry ovr_stop[1];
+ __attribute__((section(".obs$a"), used)) static const RtHostEntry obs_start[1];
+ __attribute__((section(".obs$z"), used)) static const RtHostEntry obs_stop[1];
++#elif defined(__APPLE__)
++// Mach-O: the linker does not define __start_ / __stop_ symbols; read the sections at runtime.
++#include <mach-o/getsect.h>
++static const RtHostEntry *ovr_start, *ovr_stop, *obs_start, *obs_stop;
++static void hostfn_sections_init(void) __attribute__((constructor));
++static void hostfn_sections_init(void) {
++    unsigned long sz = 0;
++    ovr_start = (const RtHostEntry *)getsectdata("__DATA", "totk_ovr", &sz);
++    ovr_stop = ovr_start ? ovr_start + sz / sizeof(RtHostEntry) : NULL;
++    sz = 0;
++    obs_start = (const RtHostEntry *)getsectdata("__DATA", "totk_obs", &sz);
++    obs_stop = obs_start ? obs_start + sz / sizeof(RtHostEntry) : NULL;
++}
+ #else
+ // ELF: the linker defines __start_<section> and __stop_<section> around a section named like a C identifier. Weak: a
+ // build without observers has no such section, and both bounds are then NULL.
+diff -ruN a/engine/runtime/kernel.c b/engine/runtime/kernel.c
+--- a/engine/runtime/kernel.c	1970-01-01 10:00:01
++++ b/engine/runtime/kernel.c	2026-12-17 15:13:20
+@@ -400,7 +400,11 @@
+     if (g_ap >= 0) return;
+     const char *e = cfg_value("TOTK_ASYNC_PREEMPT");
+     g_ap = strcmp(e, "0") != 0;
++#if defined(__x86_64__) || defined(_M_X64)
+     g_ap_int = g_ap && strcmp(e, "2") != 0;
++#else
++    g_ap_int = 0;   // the register save/restore stub is x86-64; scheduling still uses checkpoints
++#endif
+     if (g_ap) {
+         RtModule m[16];
+         int n = rt_linked_modules(m, 16);
+@@ -553,7 +557,7 @@
+         "    leaq 8(%rsp), %rsp\n"
+         "    jmpq *-8(%rsp)\n"
+         ".seh_endproc\n");
+-#else
++#elif defined(__x86_64__)
+ // The System V version: rsi and rdi are volatile there too, and the interrupted code may keep data in the 128 bytes
+ // below its stack pointer (the red zone), so the return slot and the saves go below that. Without a red zone in the
+ // way the slot is at entry - 136; the exit restores rsp to the entry value and jumps through the slot.
+@@ -635,6 +639,8 @@
+         "    jmpq *-136(%rsp)\n"
+         "    .cfi_endproc\n"
+         ".size kern_ap_stub, .-kern_ap_stub\n");
++#else
++void kern_ap_stub(void) {}   // never entered: g_ap_int is 0 without the x86-64 register stub
+ #endif
+ 
+ enum { AP_NONE, AP_RETRY, AP_SENT };
+diff -ruN a/engine/runtime/kernel_probe.c b/engine/runtime/kernel_probe.c
+--- a/engine/runtime/kernel_probe.c	1970-01-01 10:00:01
++++ b/engine/runtime/kernel_probe.c	2026-12-17 15:54:39
+@@ -777,7 +777,11 @@
+     if (mode && !strcmp(mode, "shape")) crash_shape_fill(c);
+     c->x[19] = (uint64_t)(uintptr_t)&crash_guest_words[2];
+     c->sp -= 0x100;   // a frame on the guest stack, as a crashing function has
++#if defined(__x86_64__) || defined(_M_X64)
+     __asm__ volatile("movq %0, %%rbx\n\tmovq 0x10, %%rax" : : "r"(&crash_host_words[2]) : "rax", "rbx", "memory");
++#elif defined(__aarch64__) || defined(__arm64__)
++    __asm__ volatile("mov x19, %0\n\tmov x0, #0x10\n\tldr x0, [x0]" : : "r"(&crash_host_words[2]) : "x0", "x19", "memory");
++#endif
+ }
+ 
+ // The report line that holds needle, NULL when none does
+diff -ruN a/engine/runtime/main.c b/engine/runtime/main.c
+--- a/engine/runtime/main.c	1970-01-01 10:00:01
++++ b/engine/runtime/main.c	2026-12-17 15:12:45
+@@ -428,6 +428,7 @@
+ #endif
+ 
+ static void check_cpu(void) {
++#if defined(__x86_64__) || defined(_M_X64)
+     __builtin_cpu_init();
+ #if RT_CPU_LEVEL >= 3
+     int ok = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma") && __builtin_cpu_supports("bmi2");
+@@ -438,6 +439,11 @@
+     printf("cpu: x86-64-v2 (SSE4.2, POPCNT) %s\n", ok ? "present" : "MISSING");
+     CHECK(ok, "the lifted code is built for x86-64-v2");
+ #endif
++#elif defined(__aarch64__) || defined(__arm64__)
++    printf("cpu: native AArch64 (asm FP/SIMD path)\n");
++#else
++    printf("cpu: unknown architecture\n");
++#endif
+ }
+ 
+ // Layout: ascending, no overlap, below 2^39, and inside the window mem_init reserved.
+@@ -464,7 +470,17 @@
+            (unsigned long long)g->aslr.base, (unsigned long long)g->aslr.size, (unsigned long long)g->stack.base,
+            (unsigned long long)g->heap.base, (unsigned long long)g->alias.base, (unsigned long long)g->alias.size,
+            (unsigned long long)g->kernel.base, (unsigned long long)g->hostfn.base);
+-    CHECK(g->alias.base + g->alias.size <= lay[0].base && g->heap.base + g->heap.size <= g->alias.base,
++    uint64_t mods_end = lay[0].base;
++    for (int i = 0; i < n; i++)
++        if (lay[i].base + lay[i].size > mods_end) mods_end = lay[i].base + lay[i].size;
++    int alias_mods = g->alias.base < mods_end && mods_end - g->alias.base < g->alias.size;
++    int alias_kern = g->alias.base < g->kernel.base + g->kernel.size &&
++                     g->kernel.base < g->alias.base + g->alias.size;
++    int alias_host = g->alias.base < g->hostfn.base + g->hostfn.size &&
++                     g->hostfn.base < g->alias.base + g->alias.size;
++    int heap_alias = g->heap.base < g->alias.base + g->alias.size &&
++                     g->alias.base < g->heap.base + g->heap.size;
++    CHECK(g->alias.size >= (8ull << 30) && !alias_mods && !alias_kern && !alias_host && !heap_alias,
+           "guest regions overlap");
+ }
+ 
+diff -ruN a/engine/runtime/memory.c b/engine/runtime/memory.c
+--- a/engine/runtime/memory.c	1970-01-01 10:00:01
++++ b/engine/runtime/memory.c	2026-12-17 15:12:01
+@@ -51,6 +51,7 @@
+ // The stack and heap block: LOW_BASE, plus the texture heap extra (tex_heap_extra_mb or a mod's HeapDef,
+ // res_tex_heap_extra_bytes) rounded up to a GiB, so only a player who grows the texture heap reserves more (mem_init).
+ static uint64_t low_size = LOW_BASE;
++static uint64_t low_base;   // the stack and heap block's base (L.aslr is the lower of it and the alias region)
+ static PlatMutex lock = PLAT_MUTEX_INIT;
+ static uint64_t heap_size, alias_bytes;
+ static uint8_t *alias_pages;        // 1 per mapped 4 KiB page of the alias region
+@@ -81,8 +82,8 @@
+ 
+ static int watched(uint64_t addr, uint64_t size) {
+     const RtGuestLayout *g = &L;
+-    return (addr >= g->aslr.base && size <= low_size && addr - g->aslr.base <= low_size - size) ||
+-           (addr >= g->alias.base && size <= ALIAS_SIZE && addr - g->alias.base <= ALIAS_SIZE - size);
++    return (addr >= low_base && size <= low_size && addr - low_base <= low_size - size) ||
++           (addr >= g->alias.base && size <= g->alias.size && addr - g->alias.base <= g->alias.size - size);
+ }
+ 
+ // frz_lock held exclusively. why: 1 a write fault, 2 mem_thaw (holds the region thawed), 3 a mapping change here.
+@@ -325,8 +326,56 @@
+     if (!reserve_at(RT_HOSTFN_BASE, RT_HOSTFN_SIZE, 0)) reexec_or_fail("the host-function window");
+ 
+     // Stack and heap block, then the alias region above it, both searched below the module window.
+-    uint64_t low = 0, alias = 0;
++    uint64_t low = 0, alias = 0, alias_len = ALIAS_SIZE;
+     low_size = LOW_BASE + align_up(res_tex_heap_extra_bytes(), GiB);
++#ifdef __APPLE__
++    // Darwin arm64 blocks large fixed mappings in much of the address space below 2^39: the shared cache fills
++    // 0x180000000..0xfc0000000 and the system reserves 0x1000000000..0x7000000000, plus a random region in
++    // 0x7000000000..2^39 on newer macOS. Put the stack and heap block and the alias region in the gaps of the Mach
++    // VM map, shrinking the alias region from 64 GiB down to 8 GiB in 4 GiB steps (as MacNativeGames does).
++    int placed = 0;
++    for (uint64_t g = ALIAS_SIZE; g >= 8 * GiB && !placed; g -= 4 * GiB) {
++        uint64_t pad = align_up(low_size, ALIAS_ALIGN) - low_size;
++        uint64_t from = LOW_SEARCH_FROM;
++        for (;;) {
++            uint64_t at;
++            if (!plat_mem_find_gap(&from, low_size + pad + g, ALIAS_ALIGN, RT_ADDRESS_LIMIT, &at)) break;
++            uint64_t al = align_up(at + low_size, ALIAS_ALIGN);
++            if (reserve_at(at, low_size, 1) && reserve_at(al, g, 1)) {
++                low = at, alias = al, alias_len = g, placed = 1;
++                break;
++            }
++            from = at + ALIAS_ALIGN;
++        }
++    }
++    if (!placed) {
++        // Separate gaps for the stack/heap block and the alias region; the alias region shrinks to 8 GiB.
++        uint64_t from = LOW_SEARCH_FROM;
++        while (!low) {
++            uint64_t at;
++            if (!plat_mem_find_gap(&from, low_size, 0x200000, RT_ADDRESS_LIMIT, &at)) break;
++            if (reserve_at(at, low_size, 1)) low = at;
++            else from = at + 0x200000;
++        }
++        for (uint64_t g = ALIAS_SIZE; g >= 8 * GiB && !alias; g -= 4 * GiB) {
++            from = LOW_SEARCH_FROM;
++            while (!alias) {
++                uint64_t at;
++                if (!plat_mem_find_gap(&from, g, ALIAS_ALIGN, RT_ADDRESS_LIMIT, &at)) break;
++                if (reserve_at(at, g, 1)) alias = at, alias_len = g;
++                else from = at + ALIAS_ALIGN;
++            }
++        }
++    }
++    if (!low || !alias) {
++        char what[96];
++        snprintf(what, sizeof what, "a %llu GiB stack and heap block and an alias region below 2^39",
++                 (unsigned long long)(low_size / GiB));
++        reexec_or_fail(what);
++    }
++    rt_log("memory: guest regions: stack/heap %#llx+%#llx, alias %#llx+%#llx", (unsigned long long)low,
++           (unsigned long long)low_size, (unsigned long long)alias, (unsigned long long)alias_len);
++#else
+     for (uint64_t at = LOW_SEARCH_FROM; at + low_size <= mods_lo && !low; at += GiB)
+         if (reserve_at(at, low_size, 1)) low = at;
+     if (!low) {
+@@ -337,19 +386,22 @@
+     for (uint64_t at = align_up(low + low_size, ALIAS_ALIGN); at + ALIAS_SIZE <= mods_lo && !alias; at += ALIAS_ALIGN)
+         if (reserve_at(at, ALIAS_SIZE, 1)) alias = at;
+     if (!alias) reexec_or_fail("a 64 GiB alias region below 2^39");
++#endif
+ 
+     plat_mem_fault_hook(mem_fault);   // before the crash handler
+-    alias_pages = calloc(ALIAS_PAGES, 1);
++    alias_pages = calloc((size_t)(alias_len / PAGE), 1);
+     if (!alias_pages) rt_fatal("memory: cannot allocate the alias page map");
+     // totk.ini is read here, once the address space is claimed and before the first setting: the pool size below
+     // depends on TOTK_APP_POOL and on the resolution settings (resolution.c decides them once, on this first call).
+     cfg_init();
+     const char *pool = cfg_get("TOTK_APP_POOL");
++    low_base = low;
++    uint64_t aslr_base = low < alias ? low : alias;
+     L = (RtGuestLayout){
+-        .aslr = {low, RT_ADDRESS_LIMIT - low},
++        .aslr = {aslr_base, RT_ADDRESS_LIMIT - aslr_base},
+         .stack = {low + STACK_OFF, STACK_SIZE},
+         .heap = {low + HEAP_OFF, HEAP_CAP + res_tex_heap_extra_bytes()},
+-        .alias = {alias, ALIAS_SIZE},
++        .alias = {alias, alias_len},
+         .kernel = {RT_KERNEL_BASE, RT_KERNEL_SIZE},
+         .hostfn = {RT_HOSTFN_BASE, RT_HOSTFN_SIZE},
+         .pool = pool ? strtoull(pool, NULL, 0) : DEFAULT_POOL + res_heap_extra_bytes() + res_tex_heap_extra_bytes(),
+@@ -632,7 +684,7 @@
+     uint64_t lo = 0, hi = RT_ADDRESS_LIMIT;
+     RtRange known[3 + MOD_COUNT + 2];
+     int n = 0;
+-    known[n++] = (RtRange){L.aslr.base, low_size};
++    known[n++] = (RtRange){low_base, low_size};
+     known[n++] = L.alias;
+     known[n++] = L.kernel;
+     known[n++] = L.hostfn;
+@@ -664,30 +716,18 @@
+ 
+ uint32_t mem_query(uint64_t a, RtMemoryInfo *out) {
+     RtMemoryInfo r = {.base = a & ~(PAGE - 1), .size = PAGE};
+-    uint64_t low = L.aslr.base;
++    uint64_t low = low_base;
+     plat_mutex_lock_shared(&lock);
+     int mi;
+     if (a >= RT_ADDRESS_LIMIT) {
+         r.base = RT_ADDRESS_LIMIT;
+         r.size = 0 - RT_ADDRESS_LIMIT;
+         r.state = ST_INACCESSIBLE;
+-    } else if (a < low) {
+-        r.base = 0;
+-        r.size = low;
+-        r.state = ST_FREE;
+-    } else if (a < low + low_size) {
+-        uint64_t heap = L.heap.base;
+-        if (a >= heap && a < heap + heap_size) {
+-            r = (RtMemoryInfo){.base = heap, .size = heap_size, .state = ST_NORMAL, .perm = PERM_RW};
+-        } else if (a < heap) {
+-            r = (RtMemoryInfo){.base = low, .size = heap - low, .state = ST_FREE};
+-        } else {
+-            r = (RtMemoryInfo){.base = heap + heap_size, .size = low + low_size - heap - heap_size, .state = ST_FREE};
+-        }
+     } else if (a - L.alias.base < L.alias.size) {
+         uint64_t p = (a - L.alias.base) / PAGE;
+         uint8_t v = alias_pages[p];
+-        uint64_t s = run_start(alias_pages, p, v), e = run_end(alias_pages, p, ALIAS_PAGES, v);
++        uint64_t n = L.alias.size / PAGE;
++        uint64_t s = run_start(alias_pages, p, v), e = run_end(alias_pages, p, n, v);
+         r = (RtMemoryInfo){.base = L.alias.base + s * PAGE, .size = (e - s) * PAGE, .state = v ? ST_NORMAL : ST_FREE,
+                            .perm = v ? PERM_RW : PERM_NONE};
+     } else if ((mi = module_index(a)) >= 0) {
+@@ -704,6 +744,15 @@
+         r = (RtMemoryInfo){.base = L.kernel.base, .size = L.kernel.size, .state = ST_THREADLOCAL, .perm = PERM_RW};
+     } else if (a - L.hostfn.base < L.hostfn.size) {
+         r = (RtMemoryInfo){.base = L.hostfn.base, .size = L.hostfn.size, .state = ST_INACCESSIBLE};
++    } else if (a >= low && a < low + low_size) {
++        uint64_t heap = L.heap.base;
++        if (a >= heap && a < heap + heap_size) {
++            r = (RtMemoryInfo){.base = heap, .size = heap_size, .state = ST_NORMAL, .perm = PERM_RW};
++        } else if (a < heap) {
++            r = (RtMemoryInfo){.base = low, .size = heap - low, .state = ST_FREE};
++        } else {
++            r = (RtMemoryInfo){.base = heap + heap_size, .size = low + low_size - heap - heap_size, .state = ST_FREE};
++        }
+     } else {
+         taken_gap(a, &r.base, &r.size);
+         r.state = ST_CODE;
+@@ -755,7 +804,7 @@
+     case 14: v = L.stack.base; break;
+     case 15: v = L.stack.size; break;
+     case 16: v = SYSTEM_RESOURCE_BUDGET; break;
+-    case 17: v = sizeof stack_maps + ALIAS_PAGES; break;   // system resource in use: our bookkeeping
++    case 17: v = sizeof stack_maps + L.alias.size / PAGE; break;   // system resource in use: our bookkeeping
+     case 28: v = 0; break;   // AliasRegionExtraSize: no kernel-owned extension
+     default: return 0;
+     }
+diff -ruN a/engine/runtime/ov_movie.c b/engine/runtime/ov_movie.c
+--- a/engine/runtime/ov_movie.c	1970-01-01 10:00:01
++++ b/engine/runtime/ov_movie.c	2026-12-17 15:14:08
+@@ -23,7 +23,9 @@
+ // periods late is dropped if the next one is due too, so the picture keeps time with the movie's sound.
+ // TOTK_MOVIE_PACE=0 hands every decoded frame over at the next present; TOTK_MOVIE_HOST=0 leaves every decoder to the
+ // library (which aborts at the first movie).
++#if defined(__x86_64__) || defined(_M_X64)
+ #include <emmintrin.h>
++#endif
+ #include <stdint.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -197,9 +199,16 @@
+         uint8_t *o = uv + (size_t)y * w;
+         int x = 0;
+         for (; x + 16 <= cw; x += 16) {
++#if defined(__x86_64__) || defined(_M_X64)
+             __m128i a = _mm_loadu_si128((const __m128i *)(u + x)), b = _mm_loadu_si128((const __m128i *)(v + x));
+             _mm_storeu_si128((__m128i *)(o + 2 * x), _mm_unpacklo_epi8(a, b));
+             _mm_storeu_si128((__m128i *)(o + 2 * x + 16), _mm_unpackhi_epi8(a, b));
++#else
++            for (int k = 0; k < 16; k++) {
++                o[2 * (x + k)] = u[x + k];
++                o[2 * (x + k) + 1] = v[x + k];
++            }
++#endif
+         }
+         for (; x < cw; x++) {
+             o[2 * x] = u[x];
+diff -ruN a/engine/runtime/platform/darwin.c b/engine/runtime/platform/darwin.c
+--- a/engine/runtime/platform/darwin.c	1970-01-01 10:00:00
++++ b/engine/runtime/platform/darwin.c	2026-12-17 15:53:18
+@@ -0,0 +1,1831 @@
++// macOS (aarch64) implementation of platform.h: pthreads, Mach VM with 4 KiB guest page bookkeeping over 16 KiB host
++// pages, AArch64 fiber switching, POSIX files and processes. Parts adapted from the Linux backend in this tree.
++#define _DARWIN_C_SOURCE
++#include <dirent.h>
++#include <dlfcn.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <limits.h>
++#include <mach/mach.h>
++#include <mach/mach_time.h>
++#include <mach/mach_vm.h>
++#include <mach/vm_region.h>
++#include <mach-o/dyld.h>
++#include <crt_externs.h>
++#include <malloc/malloc.h>
++#include <poll.h>
++#include <pthread.h>
++#include <sched.h>
++#include <signal.h>
++#include <spawn.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/file.h>
++#include <sys/mman.h>
++#include <sys/resource.h>
++#include <sys/socket.h>
++#include <sys/stat.h>
++#include <sys/sysctl.h>
++#include <sys/time.h>
++#include <sys/ucontext.h>
++#include <sys/un.h>
++#include <sys/utsname.h>
++#include <sys/wait.h>
++#include <time.h>
++#include <unistd.h>
++
++#include <SDL3/SDL_clipboard.h>
++
++#include "platform.h"
++
++extern char **environ;
++
++#ifndef MSG_NOSIGNAL
++#define MSG_NOSIGNAL 0
++#endif
++#ifndef O_CLOEXEC
++#define O_CLOEXEC 0
++#endif
++
++// ---- threads
++
++struct PlatThread {
++    pthread_t t;
++    PlatThreadFn fn;
++    void *arg;
++    volatile int32_t tid;   // kernel thread id once the thread runs
++    char name[32];
++    pthread_mutex_t mu;
++    pthread_cond_t cv;
++    int done;
++    int detached;
++    int refs;               // wrapper + handle
++};
++
++static void alt_stack(void) {
++    stack_t cur;
++    if (!sigaltstack(NULL, &cur) && !(cur.ss_flags & SS_DISABLE)) return;
++    size_t size = 64 << 10;
++    void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++    if (p == MAP_FAILED) return;
++    stack_t ss = {.ss_sp = p, .ss_size = size};
++    sigaltstack(&ss, NULL);
++}
++
++static void thread_release(PlatThread *t) {
++    if (__atomic_sub_fetch(&t->refs, 1, __ATOMIC_ACQ_REL) == 0) {
++        pthread_mutex_destroy(&t->mu);
++        pthread_cond_destroy(&t->cv);
++        free(t);
++    }
++}
++
++static void *thread_main(void *p) {
++    PlatThread *t = p;
++    alt_stack();
++    uint64_t id = 0;
++    pthread_threadid_np(NULL, &id);
++    __atomic_store_n(&t->tid, (int32_t)id, __ATOMIC_RELEASE);
++    if (t->name[0]) pthread_setname_np(t->name);
++    t->fn(t->arg);
++    pthread_mutex_lock(&t->mu);
++    t->done = 1;
++    pthread_cond_broadcast(&t->cv);
++    pthread_mutex_unlock(&t->mu);
++    thread_release(t);
++    return NULL;
++}
++
++PlatThread *plat_thread_new(PlatThreadFn fn, void *arg, const char *name) {
++    return plat_thread_new_ex(fn, arg, name, 0);
++}
++
++PlatThread *plat_thread_new_ex(PlatThreadFn fn, void *arg, const char *name, size_t stack) {
++    PlatThread *t = calloc(1, sizeof *t);
++    if (!t) return NULL;
++    t->fn = fn;
++    t->arg = arg;
++    t->refs = 2;
++    pthread_mutex_init(&t->mu, NULL);
++    pthread_cond_init(&t->cv, NULL);
++    if (name) snprintf(t->name, sizeof t->name, "%s", name);
++    pthread_attr_t a;
++    pthread_attr_init(&a);
++    if (stack) pthread_attr_setstacksize(&a, stack < PTHREAD_STACK_MIN ? PTHREAD_STACK_MIN : stack);
++    int e = pthread_create(&t->t, &a, thread_main, t);
++    pthread_attr_destroy(&a);
++    if (e) {
++        pthread_mutex_destroy(&t->mu);
++        pthread_cond_destroy(&t->cv);
++        free(t);
++        return NULL;
++    }
++    return t;
++}
++
++void plat_thread_detach(PlatThread *t) {
++    if (!t) return;
++    pthread_mutex_lock(&t->mu);
++    t->detached = 1;
++    pthread_mutex_unlock(&t->mu);
++    pthread_detach(t->t);
++    thread_release(t);
++}
++
++void plat_thread_join(PlatThread *t) {
++    if (!t) return;
++    pthread_mutex_lock(&t->mu);
++    while (!t->done) pthread_cond_wait(&t->cv, &t->mu);
++    pthread_mutex_unlock(&t->mu);
++    pthread_join(t->t, NULL);
++    thread_release(t);
++}
++
++int plat_thread_join_ns(PlatThread *t, uint64_t ns) {
++    if (!t) return 1;
++    struct timespec at;
++    clock_gettime(CLOCK_REALTIME, &at);
++    uint64_t end = (uint64_t)at.tv_sec * 1000000000u + (uint64_t)at.tv_nsec + ns;
++    at.tv_sec = (time_t)(end / 1000000000u);
++    at.tv_nsec = (long)(end % 1000000000u);
++    pthread_mutex_lock(&t->mu);
++    while (!t->done) {
++        if (pthread_cond_timedwait(&t->cv, &t->mu, &at) == ETIMEDOUT && !t->done) {
++            pthread_mutex_unlock(&t->mu);
++            return 0;
++        }
++    }
++    pthread_mutex_unlock(&t->mu);
++    pthread_join(t->t, NULL);
++    thread_release(t);
++    return 1;
++}
++
++int plat_thread_spawn(PlatThreadFn fn, void *arg, const char *name, size_t stack) {
++    PlatThread *t = plat_thread_new_ex(fn, arg, name, stack);
++    if (t) plat_thread_detach(t);
++    return t != NULL;
++}
++
++static uint32_t logical_cpus(void) {
++    int n = 0;
++    size_t sz = sizeof n;
++    if (sysctlbyname("hw.logicalcpu", &n, &sz, NULL, 0) || n <= 0) {
++        long l = sysconf(_SC_NPROCESSORS_ONLN);
++        n = l > 0 ? (int)l : 1;
++    }
++    return (uint32_t)n > 64 ? 64 : (uint32_t)n;
++}
++
++uint32_t plat_cpu_count(void) { return logical_cpus(); }
++uint32_t plat_cpu_usable(void) { return logical_cpus(); }
++
++int plat_cpu_cores(uint64_t *all, uint64_t *first) {
++    uint32_t n = logical_cpus();
++    *all = n >= 64 ? UINT64_MAX : ((1ull << n) - 1);
++    int phys = 0;
++    size_t sz = sizeof phys;
++    if (sysctlbyname("hw.physicalcpu", &phys, &sz, NULL, 0) || phys <= 0) phys = (int)n;
++    if (phys > 64) phys = 64;
++    *first = phys >= 64 ? UINT64_MAX : ((1ull << phys) - 1);
++    return phys;
++}
++
++// Darwin has no processor affinity; the calls are accepted and remembered by the callers only.
++int plat_process_affinity(uint64_t mask) { (void)mask; return 1; }
++uint64_t plat_thread_affinity(PlatThread *t, uint64_t mask) {
++    (void)t;
++    uint32_t n = logical_cpus();
++    uint64_t all = n >= 64 ? UINT64_MAX : ((1ull << n) - 1);
++    return mask & all;
++}
++uint64_t plat_thread_cpu_ns(uint32_t tid) { (void)tid; return 0; }
++
++void plat_thread_priority(int prio) { (void)prio; }
++void plat_thread_set_priority(PlatThread *t, int prio) { (void)t; (void)prio; }
++void plat_thread_background(int on) { (void)on; }
++int plat_thread_priority_get(void) { return PLAT_PRIO_NORMAL; }
++void plat_yield(void) { sched_yield(); }
++
++// ---- thread interruption: the x86-64 signal handshake is not used on arm64 (kernel.c disables it)
++
++struct PlatIntr { int unused; };
++
++PlatIntr *plat_intr_self(void) {
++    return calloc(1, sizeof(PlatIntr));
++}
++void plat_intr_free(PlatIntr *t) { free(t); }
++int plat_intr_stop(PlatIntr *t, uint64_t *rip, uint64_t *rsp) {
++    (void)t; (void)rip; (void)rsp;
++    return 0;
++}
++int plat_intr_resume(PlatIntr *t, uint64_t to) { (void)t; (void)to; return 0; }
++
++// ---- fibers: callee-saved registers, FP control/status and stack pointer live on the fiber stack
++
++struct PlatFiber {
++    void *sp;
++    void *stack;
++    size_t size;
++};
++
++void plat_fiber_swap(void **save, void *load);
++void plat_fiber_entry(void);
++#ifdef __APPLE__
++#define FIBER_SYM(s) "_" s
++#else
++#define FIBER_SYM(s) s
++#endif
++__asm__(".text\n"
++        ".globl " FIBER_SYM("plat_fiber_swap") "\n"
++        ".p2align 4\n"
++        FIBER_SYM("plat_fiber_swap") ":\n"
++        "    sub sp, sp, #176\n"
++        "    stp x19, x20, [sp, #0]\n"
++        "    stp x21, x22, [sp, #16]\n"
++        "    stp x23, x24, [sp, #32]\n"
++        "    stp x25, x26, [sp, #48]\n"
++        "    stp x27, x28, [sp, #64]\n"
++        "    stp x29, x30, [sp, #80]\n"
++        "    stp d8, d9, [sp, #96]\n"
++        "    stp d10, d11, [sp, #112]\n"
++        "    stp d12, d13, [sp, #128]\n"
++        "    stp d14, d15, [sp, #144]\n"
++        "    mrs x9, fpcr\n"
++        "    mrs x10, fpsr\n"
++        "    stp x9, x10, [sp, #160]\n"
++        "    mov x9, sp\n"
++        "    str x9, [x0]\n"
++        "    mov sp, x1\n"
++        "    ldp x9, x10, [sp, #160]\n"
++        "    msr fpcr, x9\n"
++        "    msr fpsr, x10\n"
++        "    ldp d8, d9, [sp, #96]\n"
++        "    ldp d10, d11, [sp, #112]\n"
++        "    ldp d12, d13, [sp, #128]\n"
++        "    ldp d14, d15, [sp, #144]\n"
++        "    ldp x29, x30, [sp, #80]\n"
++        "    ldp x27, x28, [sp, #64]\n"
++        "    ldp x25, x26, [sp, #48]\n"
++        "    ldp x23, x24, [sp, #32]\n"
++        "    ldp x21, x22, [sp, #16]\n"
++        "    ldp x19, x20, [sp, #0]\n"
++        "    add sp, sp, #176\n"
++        "    ret\n"
++        ".globl " FIBER_SYM("plat_fiber_entry") "\n"
++        ".p2align 4\n"
++        FIBER_SYM("plat_fiber_entry") ":\n"
++        "    mov x0, x20\n"
++        "    blr x19\n"
++        "    brk #1\n");
++
++static __thread PlatFiber *fiber_cur;
++static __thread PlatFiber fiber_own;
++
++PlatFiber *plat_fiber_self(void) {
++    fiber_own = (PlatFiber){0};
++    fiber_cur = &fiber_own;
++    return &fiber_own;
++}
++
++void plat_fiber_unself(void) { fiber_cur = NULL; }
++
++PlatFiber *plat_fiber_new(size_t stack, void (*fn)(void *arg), void *arg) {
++    if (stack < 64 << 10) stack = 64 << 10;
++    PlatFiber *f = calloc(1, sizeof *f);
++    if (!f) return NULL;
++    void *m = mmap(NULL, stack, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++    if (m == MAP_FAILED) {
++        free(f);
++        return NULL;
++    }
++    long hp = sysconf(_SC_PAGESIZE);
++    if (hp <= 0) hp = 16384;
++    mprotect(m, (size_t)hp, PROT_NONE);   // guard against stack overflow faults
++    f->stack = m;
++    f->size = stack;
++    uint64_t *top = (uint64_t *)(((uintptr_t)m + stack) & ~(uintptr_t)15);
++    uint64_t *sp = top - 22;   // 176 bytes = 22 words
++    memset(sp, 0, 176);
++    sp[0] = (uint64_t)(uintptr_t)fn;      // x19
++    sp[1] = (uint64_t)(uintptr_t)arg;     // x20
++    sp[11] = (uint64_t)(uintptr_t)plat_fiber_entry;   // x30 (lr)
++    sp[20] = 0;   // fpcr
++    sp[21] = 0;   // fpsr
++    f->sp = sp;
++    return f;
++}
++
++void plat_fiber_switch(PlatFiber *to) {
++    PlatFiber *from = fiber_cur;
++    fiber_cur = to;
++    plat_fiber_swap(&from->sp, to->sp);
++}
++
++void plat_fiber_free(PlatFiber *f) {
++    if (!f) return;
++    if (f->stack) munmap(f->stack, f->size);
++    free(f);
++}
++
++// ---- time
++
++uint64_t plat_now_ns(void) {
++    static mach_timebase_info_data_t tb;
++    if (!tb.denom) mach_timebase_info(&tb);
++    uint64_t t = mach_absolute_time();
++    // avoid overflow for long uptimes by splitting
++    uint64_t sec = t / 1000000000ull * tb.numer / tb.denom;
++    uint64_t rem = t % 1000000000ull * tb.numer / tb.denom;
++    return sec * 1000000000ull + rem;
++}
++
++uint64_t plat_counter(void) { return mach_absolute_time(); }
++uint64_t plat_counter_hz(void) {
++    static mach_timebase_info_data_t tb;
++    if (!tb.denom) mach_timebase_info(&tb);
++    return 1000000000ull * tb.denom / tb.numer;
++}
++
++void plat_timer_1ms(void) {}
++int plat_power_full(void) { return -1; }
++
++int plat_perf_core_setup(char *why, size_t n) {
++    snprintf(why, n, "not done on macOS");
++    return 0;
++}
++int plat_thread_perf_core(void) { return -1; }
++
++#define PLAT_SPIN_NS 100000u
++
++void plat_sleep_ns(uint64_t ns) {
++    uint64_t end = plat_now_ns() + ns;
++    if (ns > PLAT_SPIN_NS) {
++        uint64_t at = end - PLAT_SPIN_NS;
++        for (;;) {
++            uint64_t now = plat_now_ns();
++            if (now >= at) break;
++            uint64_t rem = at - now;
++            struct timespec ts = {(time_t)(rem / 1000000000u), (long)(rem % 1000000000u)};
++            if (nanosleep(&ts, NULL) == 0) break;
++            if (errno != EINTR) break;
++        }
++    }
++    while (plat_now_ns() < end) sched_yield();
++}
++
++void plat_wait_ns(uint64_t ns) {
++    struct timespec ts = {(time_t)(ns / 1000000000u), (long)(ns % 1000000000u)};
++    while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {}
++}
++
++void plat_sleep_ms(uint32_t ms) {
++    struct timespec ts = {(time_t)(ms / 1000), (long)(ms % 1000) * 1000000};
++    while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {}
++}
++
++// ---- locks: pthread rwlocks, lazily allocated behind the zero-initialised handle
++
++static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
++
++static pthread_rwlock_t *rw_of(PlatMutex *m) {
++    pthread_rwlock_t *p = __atomic_load_n((pthread_rwlock_t **)&m->p, __ATOMIC_ACQUIRE);
++    if (p) return p;
++    pthread_mutex_lock(&init_lock);
++    p = (pthread_rwlock_t *)m->p;
++    if (!p) {
++        p = calloc(1, sizeof *p);
++        if (p) {
++            pthread_rwlock_init(p, NULL);
++            __atomic_store_n((pthread_rwlock_t **)&m->p, p, __ATOMIC_RELEASE);
++        }
++    }
++    pthread_mutex_unlock(&init_lock);
++    return p;
++}
++
++void plat_mutex_init(PlatMutex *m) {
++    if (m->p) {
++        pthread_rwlock_destroy((pthread_rwlock_t *)m->p);
++        free(m->p);
++    }
++    m->p = NULL;
++}
++void plat_mutex_lock(PlatMutex *m) { pthread_rwlock_wrlock(rw_of(m)); }
++int plat_mutex_trylock(PlatMutex *m) { return pthread_rwlock_trywrlock(rw_of(m)) == 0; }
++void plat_mutex_unlock(PlatMutex *m) { pthread_rwlock_unlock(rw_of(m)); }
++void plat_mutex_lock_shared(PlatMutex *m) { pthread_rwlock_rdlock(rw_of(m)); }
++int plat_mutex_trylock_shared(PlatMutex *m) { return pthread_rwlock_tryrdlock(rw_of(m)) == 0; }
++void plat_mutex_unlock_shared(PlatMutex *m) { pthread_rwlock_unlock(rw_of(m)); }
++
++// condition variables are built on an internal mutex, condition and a generation counter so they can wait on the
++// rwlock above (pthread_cond_wait only takes a plain mutex)
++typedef struct CondImpl CondImpl;
++struct CondImpl {
++    pthread_mutex_t mu;
++    pthread_cond_t cv;
++    uint64_t seq;
++};
++
++static CondImpl *cond_of(PlatCond *c) {
++    CondImpl *p = __atomic_load_n((CondImpl **)&c->p, __ATOMIC_ACQUIRE);
++    if (p) return p;
++    pthread_mutex_lock(&init_lock);
++    p = (CondImpl *)c->p;
++    if (!p) {
++        p = calloc(1, sizeof *p);
++        if (p) {
++            pthread_mutex_init(&p->mu, NULL);
++            pthread_cond_init(&p->cv, NULL);
++            __atomic_store_n((CondImpl **)&c->p, p, __ATOMIC_RELEASE);
++        }
++    }
++    pthread_mutex_unlock(&init_lock);
++    return p;
++}
++
++void plat_cond_init(PlatCond *c) {
++    if (c->p) {
++        CondImpl *p = c->p;
++        pthread_mutex_destroy(&p->mu);
++        pthread_cond_destroy(&p->cv);
++        free(p);
++    }
++    c->p = NULL;
++}
++
++void plat_cond_wait(PlatCond *c, PlatMutex *m) {
++    CondImpl *ci = cond_of(c);
++    pthread_rwlock_t *lk = rw_of(m);
++    pthread_mutex_lock(&ci->mu);
++    uint64_t seq = ci->seq;
++    pthread_mutex_unlock(&ci->mu);
++    pthread_rwlock_unlock(lk);
++    pthread_mutex_lock(&ci->mu);
++    while (ci->seq == seq) pthread_cond_wait(&ci->cv, &ci->mu);
++    pthread_mutex_unlock(&ci->mu);
++    pthread_rwlock_wrlock(lk);
++}
++
++int plat_cond_wait_ns(PlatCond *c, PlatMutex *m, uint64_t ns) {
++    CondImpl *ci = cond_of(c);
++    pthread_rwlock_t *lk = rw_of(m);
++    struct timespec at;
++    clock_gettime(CLOCK_REALTIME, &at);
++    uint64_t end = (uint64_t)at.tv_sec * 1000000000u + (uint64_t)at.tv_nsec + ns;
++    at.tv_sec = (time_t)(end / 1000000000u);
++    at.tv_nsec = (long)(end % 1000000000u);
++    pthread_mutex_lock(&ci->mu);
++    uint64_t seq = ci->seq;
++    pthread_mutex_unlock(&ci->mu);
++    pthread_rwlock_unlock(lk);
++    int signaled = 1;
++    pthread_mutex_lock(&ci->mu);
++    while (ci->seq == seq) {
++        int r = pthread_cond_timedwait(&ci->cv, &ci->mu, &at);
++        if (r == ETIMEDOUT) {
++            if (ci->seq == seq) signaled = 0;
++            break;
++        }
++    }
++    pthread_mutex_unlock(&ci->mu);
++    pthread_rwlock_wrlock(lk);
++    return signaled;
++}
++
++void plat_cond_signal(PlatCond *c) {
++    CondImpl *ci = cond_of(c);
++    pthread_mutex_lock(&ci->mu);
++    ci->seq++;
++    pthread_cond_signal(&ci->cv);
++    pthread_mutex_unlock(&ci->mu);
++}
++
++void plat_cond_broadcast(PlatCond *c) {
++    CondImpl *ci = cond_of(c);
++    pthread_mutex_lock(&ci->mu);
++    ci->seq++;
++    pthread_cond_broadcast(&ci->cv);
++    pthread_mutex_unlock(&ci->mu);
++}
++// ---- virtual memory: Mach VM reservations tracked per 4 KiB guest page, acting on 16 KiB host pages
++
++#define GP 4096ull
++enum { ST_RESERVED = 0, ST_NONE = 1, ST_READ = 2, ST_RW = 3 };   // ST_NONE.. = PLAT_PROT_* + 1
++
++typedef struct Region {
++    uint64_t base, size;        // requested byte range
++    uint64_t npages;            // ceil(size / GP)
++    uint8_t *state;             // one per guest page
++    uint8_t *stale;             // contents must be dropped before use
++    uint8_t *hprot;             // VM_PROT_* of each host page
++    uint64_t nhpages;
++    struct Region *next;
++} Region;
++
++static Region *regions;
++static PlatMutex vm_lock = PLAT_MUTEX_INIT;
++
++static long host_page_bytes(void) {
++    static long hp;
++    if (!hp) {
++        hp = sysconf(_SC_PAGESIZE);
++        if (hp <= 0) hp = 16384;
++    }
++    return hp;
++}
++static uint64_t host_pages_per_region_page(void) {
++    long hp = host_page_bytes();
++    if (hp < (long)GP) hp = (long)GP;
++    return (uint64_t)hp / GP ? (uint64_t)hp / GP : 1;
++}
++
++static Region *region_of(uint64_t addr) {
++    for (Region *r = regions; r; r = r->next)
++        if (addr >= r->base && addr < r->base + r->size) return r;
++    return NULL;
++}
++
++static Region *region_of_page(uint64_t page) {
++    for (Region *r = regions; r; r = r->next)
++        if (page >= r->base && page < r->base + r->size) return r;
++    return NULL;
++}
++
++static int vm_prot_of(uint8_t st) {
++    if (st == ST_RW) return VM_PROT_READ | VM_PROT_WRITE;
++    if (st == ST_READ) return VM_PROT_READ;
++    return VM_PROT_NONE;
++}
++
++// Recomputes the one host-page protection from the states of its four guest pages, zeroing any decommitted stale
++// guest page while the host page is writable.
++static int sync_host_page(Region *r, uint64_t hp) {
++    long hps = host_page_bytes();
++    uint64_t hg = host_pages_per_region_page();
++    uint64_t hbase = r->base + hp * (uint64_t)hps;
++    int any_stale = 0;
++    for (uint64_t k = 0; k < hg; k++) {
++        uint64_t a = hbase + k * GP;
++        if (a < r->base || a >= r->base + r->size) continue;
++        uint64_t idx = (a - r->base) / GP;
++        if (idx < r->npages && r->stale[idx]) any_stale = 1;
++    }
++    if (any_stale) {
++        if (mach_vm_protect(mach_task_self(), hbase, (mach_vm_size_t)hps, FALSE,
++                            VM_PROT_READ | VM_PROT_WRITE) != KERN_SUCCESS)
++            return 0;
++        for (uint64_t k = 0; k < hg; k++) {
++            uint64_t a = hbase + k * GP;
++            if (a < r->base || a >= r->base + r->size) continue;
++            uint64_t idx = (a - r->base) / GP;
++            if (idx < r->npages && r->stale[idx]) {
++                memset((void *)(uintptr_t)a, 0, GP);
++                r->stale[idx] = 0;
++            }
++        }
++    }
++    uint8_t best = ST_RESERVED;
++    for (uint64_t k = 0; k < hg; k++) {
++        uint64_t a = hbase + k * GP;
++        if (a < r->base || a >= r->base + r->size) continue;
++        uint64_t idx = (a - r->base) / GP;
++        if (idx < r->npages && r->state[idx] > best) best = r->state[idx];
++    }
++    uint8_t prot = (uint8_t)vm_prot_of(best);
++    if (prot == r->hprot[hp] && !any_stale) return 1;
++    if (mach_vm_protect(mach_task_self(), hbase, (mach_vm_size_t)hps, FALSE, vm_prot_of(best)) != KERN_SUCCESS)
++        return 0;
++    r->hprot[hp] = prot;
++    return 1;
++}
++
++int plat_mem_reserve(uint64_t addr, uint64_t n, int watch) {
++    (void)watch;
++    if (!n) return 1;
++    if (addr > UINT64_MAX - n) return 0;
++    long hps = host_page_bytes();
++    if (addr % (uint64_t)hps) return 0;
++    uint64_t end = addr + n;
++    plat_mutex_lock(&vm_lock);
++    for (Region *r = regions; r; r = r->next)
++        if (addr < r->base + r->size && end > r->base) {
++            plat_mutex_unlock(&vm_lock);
++            return 0;
++        }
++    uint64_t map_size = (n + (uint64_t)hps - 1) & ~((uint64_t)hps - 1);
++    mach_vm_address_t at = addr;
++    kern_return_t kr = mach_vm_map(mach_task_self(), &at, (mach_vm_size_t)map_size, 0,
++                                   VM_FLAGS_FIXED, MEMORY_OBJECT_NULL, 0, FALSE,
++                                   VM_PROT_NONE, VM_PROT_ALL, VM_INHERIT_DEFAULT);
++    if (kr != KERN_SUCCESS) {
++        plat_mutex_unlock(&vm_lock);
++        return 0;
++    }
++    Region *r = calloc(1, sizeof *r);
++    if (!r) {
++        mach_vm_deallocate(mach_task_self(), at, (mach_vm_size_t)map_size);
++        plat_mutex_unlock(&vm_lock);
++        return 0;
++    }
++    r->base = addr;
++    r->size = n;
++    r->npages = (n + GP - 1) / GP;
++    r->state = calloc(r->npages, 1);
++    r->stale = calloc(r->npages, 1);
++    r->nhpages = (r->npages + host_pages_per_region_page() - 1) / host_pages_per_region_page();
++    r->hprot = calloc(r->nhpages ? r->nhpages : 1, 1);
++    if (!r->state || !r->stale || !r->hprot) {
++        free(r->state);
++        free(r->stale);
++        free(r->hprot);
++        free(r);
++        mach_vm_deallocate(mach_task_self(), at, (mach_vm_size_t)map_size);
++        plat_mutex_unlock(&vm_lock);
++        return 0;
++    }
++    memset(r->state, ST_RESERVED, (size_t)r->npages);
++    r->next = regions;
++    regions = r;
++    plat_mutex_unlock(&vm_lock);
++    return 1;
++}
++
++void *plat_mem_alloc(size_t n) {
++    if (!n) n = 1;
++    void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++    return p == MAP_FAILED ? NULL : p;
++}
++
++int plat_mem_commit(uint64_t addr, size_t n) {
++    if (!n) return 1;
++    uint64_t start = addr & ~(GP - 1);
++    uint64_t end = (addr + n + GP - 1) & ~(GP - 1);
++    if (end < start) return 0;
++    plat_mutex_lock(&vm_lock);
++    // validate every guest page is inside a reservation
++    for (uint64_t a = start; a < end; a += GP) {
++        if (!region_of_page(a)) {
++            plat_mutex_unlock(&vm_lock);
++            return 0;
++        }
++    }
++    int ok = 1;
++    Region *prev_r = NULL;
++    uint64_t prev_hp = UINT64_MAX;
++    for (uint64_t a = start; a < end; a += GP) {
++        Region *r = region_of_page(a);
++        uint64_t idx = (a - r->base) / GP;
++        r->state[idx] = ST_RW;
++    }
++    // sync host pages, once each, in order
++    prev_r = NULL;
++    prev_hp = UINT64_MAX;
++    for (uint64_t a = start; a < end; a += GP) {
++        Region *r = region_of_page(a);
++        long hps = host_page_bytes();
++        uint64_t hp = (a - r->base) / (uint64_t)hps;
++        if (r == prev_r && hp == prev_hp) continue;
++        if (!sync_host_page(r, hp)) ok = 0;
++        prev_r = r;
++        prev_hp = hp;
++    }
++    plat_mutex_unlock(&vm_lock);
++    return ok;
++}
++
++static void decommit_host_page(Region *r, uint64_t hp) {
++    long hps = host_page_bytes();
++    uint64_t hg = host_pages_per_region_page();
++    uint64_t hbase = r->base + hp * (uint64_t)hps;
++    int full = hbase >= r->base && hbase + (uint64_t)hps <= r->base + r->size;
++    int all_reserved = full;
++    if (full) {
++        for (uint64_t k = 0; k < hg; k++) {
++            uint64_t a = hbase + k * GP;
++            uint64_t idx = (a - r->base) / GP;
++            if (idx >= r->npages || r->state[idx] != ST_RESERVED) {
++                all_reserved = 0;
++                break;
++            }
++        }
++    }
++    if (all_reserved) {
++        mach_vm_address_t at = hbase;
++        kern_return_t kr = mach_vm_map(mach_task_self(), &at, (mach_vm_size_t)hps, 0,
++                                       VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, MEMORY_OBJECT_NULL, 0, FALSE,
++                                       VM_PROT_NONE, VM_PROT_ALL, VM_INHERIT_DEFAULT);
++        if (kr == KERN_SUCCESS) {
++            for (uint64_t k = 0; k < hg; k++) {
++                uint64_t a = hbase + k * GP;
++                uint64_t idx = (a - r->base) / GP;
++                if (idx < r->npages) r->stale[idx] = 0;
++            }
++            r->hprot[hp] = VM_PROT_NONE;
++            return;
++        }
++    }
++    sync_host_page(r, hp);
++}
++
++int plat_mem_decommit(uint64_t addr, uint64_t n) {
++    if (!n) return 1;
++    if (addr + n < addr) return 0;
++    uint64_t start = addr & ~(GP - 1);
++    uint64_t end = (addr + n + GP - 1) & ~(GP - 1);
++    plat_mutex_lock(&vm_lock);
++    for (uint64_t a = start; a < end; a += GP) {
++        Region *r = region_of_page(a);
++        if (!r) continue;
++        uint64_t idx = (a - r->base) / GP;
++        r->state[idx] = ST_RESERVED;
++        r->stale[idx] = 1;
++    }
++    Region *prev_r = NULL;
++    uint64_t prev_hp = UINT64_MAX;
++    for (uint64_t a = start; a < end; a += GP) {
++        Region *r = region_of_page(a);
++        if (!r) continue;
++        long hps = host_page_bytes();
++        uint64_t hp = (a - r->base) / (uint64_t)hps;
++        if (r == prev_r && hp == prev_hp) continue;
++        if (prev_r) decommit_host_page(prev_r, prev_hp);
++        prev_r = r;
++        prev_hp = hp;
++    }
++    if (prev_r) decommit_host_page(prev_r, prev_hp);
++    plat_mutex_unlock(&vm_lock);
++    return 1;
++}
++
++int plat_mem_protect(uint64_t addr, uint64_t n, int prot) {
++    if (!n) return 1;
++    if (prot != PLAT_PROT_NONE && prot != PLAT_PROT_READ && prot != PLAT_PROT_RW) return 0;
++    if (addr + n < addr) return 0;
++    uint64_t start = addr & ~(GP - 1);
++    uint64_t end = (addr + n + GP - 1) & ~(GP - 1);
++    long hps = host_page_bytes();
++    plat_mutex_lock(&vm_lock);
++    int ok = 1;
++    Region *prev_r = NULL;
++    uint64_t prev_hp = UINT64_MAX;
++    for (uint64_t a = start; a < end; a += GP) {
++        Region *r = region_of_page(a);
++        if (!r) {
++            // untracked mmap allocation (for example the sealed dispatch table)
++            uint64_t hb = a & ~((uint64_t)hps - 1);
++            if (prev_r) {
++                if (!sync_host_page(prev_r, prev_hp)) ok = 0;
++                prev_r = NULL;
++                prev_hp = UINT64_MAX;
++            }
++            int p = prot == PLAT_PROT_RW ? VM_PROT_READ | VM_PROT_WRITE
++                    : prot == PLAT_PROT_READ ? VM_PROT_READ : VM_PROT_NONE;
++            if (mach_vm_protect(mach_task_self(), hb, (mach_vm_size_t)hps, FALSE, p) != KERN_SUCCESS) ok = 0;
++            continue;
++        }
++        uint64_t idx = (a - r->base) / GP;
++        r->state[idx] = (uint8_t)(ST_NONE + prot);
++        uint64_t hp = (a - r->base) / (uint64_t)hps;
++        if (r == prev_r && hp == prev_hp) continue;
++        if (prev_r) {
++            if (!sync_host_page(prev_r, prev_hp)) ok = 0;
++            prev_r = NULL;
++        }
++        prev_r = r;
++        prev_hp = hp;
++    }
++    if (prev_r) {
++        if (!sync_host_page(prev_r, prev_hp)) ok = 0;
++    }
++    plat_mutex_unlock(&vm_lock);
++    return ok;
++}
++
++int plat_mem_state(uint64_t addr, uint64_t limit, uint64_t *end) {
++    uint64_t page = addr & ~(GP - 1);
++    plat_mutex_lock(&vm_lock);
++    Region *r = region_of_page(page);
++    if (!r) {
++        *end = limit;
++        plat_mutex_unlock(&vm_lock);
++        return PLAT_MEM_FREE;
++    }
++    uint64_t idx = (page - r->base) / GP;
++    uint8_t st = r->state[idx];
++    uint64_t rend = r->base + r->size;
++    uint64_t stop = limit < rend ? limit : rend;
++    uint64_t a = page + GP;
++    while (a < stop && idx + 1 < r->npages && r->state[idx + 1] == st) {
++        idx++;
++        a += GP;
++    }
++    uint64_t e = a < stop ? a : stop;
++    if (e <= page) e = page + GP < limit ? page + GP : limit;
++    *end = e;
++    int ret = st == ST_RESERVED ? PLAT_MEM_RESERVED : (int)st - (int)ST_NONE;
++    plat_mutex_unlock(&vm_lock);
++    return ret;
++}
++
++int plat_mem_find_gap(uint64_t *from, uint64_t size, uint64_t align, uint64_t limit, uint64_t *out) {
++    if (!size || !from || !out) return 0;
++    long hps = host_page_bytes();
++    if (align < (uint64_t)hps) align = (uint64_t)hps;
++    if (align & (align - 1)) {   // round a non-power-of-two alignment up to a power of two
++        uint64_t a = 1;
++        while (a < align) a <<= 1;
++        align = a;
++    }
++    uint64_t at = *from;
++    if (at % align) at += align - (at % align);
++    if (at >= limit || size > limit - at) return 0;
++    while (at < limit && size <= limit - at) {
++        mach_vm_address_t addr = at;
++        mach_vm_size_t rsize = 0;
++        vm_region_basic_info_data_64_t info;
++        mach_port_t object_name = MACH_PORT_NULL;
++        mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
++        kern_return_t kr = mach_vm_region(mach_task_self(), &addr, &rsize, VM_REGION_BASIC_INFO_64,
++                                          (vm_region_info_t)&info, &count, &object_name);
++        if (kr == KERN_INVALID_ADDRESS) {
++            if (size <= limit - at) {
++                *out = at;
++                *from = at + size;
++                return 1;
++            }
++            return 0;
++        }
++        if (kr != KERN_SUCCESS) return 0;
++        if (addr > at) {
++            uint64_t gap_end = (uint64_t)addr < limit ? (uint64_t)addr : limit;
++            if (gap_end > at && gap_end - at >= size) {
++                *out = at;
++                *from = at + size;
++                return 1;
++            }
++        }
++        uint64_t next = (uint64_t)addr + (uint64_t)rsize;
++        if (next < at) next = at + (uint64_t)hps;
++        uint64_t aligned = next % align ? next + align - (next % align) : next;
++        if (aligned <= at) aligned = at + align;
++        at = aligned;
++    }
++    return 0;
++}
++
++uint64_t plat_mem_written(uint64_t addr, uint64_t n, uint64_t *pages, uint64_t max, int reset) {
++    (void)addr; (void)n; (void)pages; (void)max; (void)reset;
++    return UINT64_MAX;
++}
++
++int plat_mem_commit_charged(void) { return 0; }
++
++// ---- faults and crash reporting
++
++static int (*fault_hook)(uint64_t addr, int write);
++static void (*crash_fn)(const PlatCrash *c);
++
++static int signal_is_write(ucontext_t *u) {
++#if defined(__arm64__) || defined(__aarch64__)
++    uint32_t esr = u->uc_mcontext->__es.__esr;
++    uint32_t ec = (esr >> 26) & 0x3f;
++    if (ec == 0x24 || ec == 0x25) return (int)((esr >> 6) & 1);
++    return 0;
++#else
++    (void)u;
++    return 0;
++#endif
++}
++
++static void fault_handler(int sig, siginfo_t *si, void *uc) {
++    ucontext_t *u = uc;
++    int write = signal_is_write(u);
++    if (sig == SIGSEGV && fault_hook && write && fault_hook((uint64_t)(uintptr_t)si->si_addr, 1)) return;
++    uintptr_t rip = 0, rsp = 0;
++#if defined(__arm64__) || defined(__aarch64__)
++    rip = (uintptr_t)u->uc_mcontext->__ss.__pc;
++    rsp = (uintptr_t)u->uc_mcontext->__ss.__sp;
++#else
++    rip = (uintptr_t)u->uc_mcontext->__ss.__rip;
++    rsp = (uintptr_t)u->uc_mcontext->__ss.__rsp;
++#endif
++    if (crash_fn) {
++        Dl_info at, self;
++        int found = dladdr((void *)rip, &at) && at.dli_fname;
++        PlatCrash c;
++        memset(&c, 0, sizeof c);
++        c.what = sig == SIGSEGV ? "access violation" : sig == SIGBUS ? "bus error"
++               : sig == SIGILL ? "illegal instruction" : "arithmetic exception";
++        c.code = (uint32_t)sig;
++        c.rip = rip;
++        c.offset = found ? rip - (uintptr_t)at.dli_fbase : rip;
++        c.access = -1;
++        if (!found) c.module = "";
++        else if (!dladdr((void *)plat_crash_hook, &self) || at.dli_fbase != self.dli_fbase) {
++            const char *n = strrchr(at.dli_fname, '/');
++            c.module = n ? n + 1 : at.dli_fname;
++        }
++        if (sig == SIGSEGV || sig == SIGBUS) {
++            c.access = write ? 1 : 0;
++            c.addr = (uint64_t)(uintptr_t)si->si_addr;
++        }
++        c.has_regs = 1;
++#if defined(__arm64__) || defined(__aarch64__)
++        for (int i = 0; i < 16; i++) c.gpr[i] = (uint64_t)u->uc_mcontext->__ss.__x[i];
++        c.gpr[4] = (uint64_t)rsp;
++#else
++        (void)rsp;
++#endif
++        crash_fn(&c);
++    }
++    signal(sig, SIG_DFL);
++}
++
++static void fault_install(void) {
++    static int done;
++    if (__atomic_exchange_n(&done, 1, __ATOMIC_ACQ_REL)) return;
++    alt_stack();
++    struct sigaction sa;
++    memset(&sa, 0, sizeof sa);
++    sa.sa_sigaction = fault_handler;
++    sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_NODEFER;
++    sigemptyset(&sa.sa_mask);
++    sigaction(SIGSEGV, &sa, NULL);
++    sigaction(SIGBUS, &sa, NULL);
++    sigaction(SIGILL, &sa, NULL);
++    sigaction(SIGFPE, &sa, NULL);
++}
++
++void plat_mem_fault_hook(int (*fn)(uint64_t addr, int write)) {
++    fault_hook = fn;
++    fault_install();
++}
++
++void plat_crash_hook(void (*fn)(const PlatCrash *c)) {
++    crash_fn = fn;
++    fault_install();
++}
++
++int plat_mem_read(uint64_t addr, void *out, size_t n) {
++    if (n > ~(mach_vm_size_t)0) return 0;
++    mach_vm_address_t src = (mach_vm_address_t)addr;
++    mach_vm_size_t got = 0;
++    kern_return_t kr = mach_vm_read_overwrite(mach_task_self(), src, (mach_vm_size_t)n,
++                                              (mach_vm_address_t)(uintptr_t)out, &got);
++    return kr == KERN_SUCCESS && got == (mach_vm_size_t)n;
++}
++
++int plat_mem_readable(uint64_t addr, uint64_t n) {
++    uint8_t b;
++    uint64_t end = addr + (n ? n : 1);
++    for (uint64_t a = addr; a < end; a = (a | (GP - 1)) + 1)
++        if (!plat_mem_read(a, &b, 1)) return 0;
++    return 1;
++}
++
++void *plat_aligned_alloc(size_t size, size_t align) {
++    void *p = NULL;
++    if (align < sizeof(void *)) align = sizeof(void *);
++    return posix_memalign(&p, align, size) ? NULL : p;
++}
++void plat_aligned_free(void *p) { free(p); }
++
++int plat_screen_size(int *w, int *h) {
++    (void)w; (void)h;
++    return 0;
++}
++// ---- files
++
++int plat_file_exists(const char *path) {
++    struct stat st;
++    return !stat(path, &st) && !S_ISDIR(st.st_mode);
++}
++int plat_dir_exists(const char *path) {
++    struct stat st;
++    return !stat(path, &st) && S_ISDIR(st.st_mode);
++}
++int plat_full_path(const char *path, char *out, size_t cap) {
++    if (path[0] == '/') return snprintf(out, cap, "%s", path) < (int)cap;
++    char cwd[PATH_MAX];
++    if (!getcwd(cwd, sizeof cwd)) return 0;
++    return snprintf(out, cap, "%s/%s", cwd, path) < (int)cap;
++}
++void plat_file_mkdir_p(const char *path) {
++    char tmp[PATH_MAX];
++    if (snprintf(tmp, sizeof tmp, "%s", path) >= (int)sizeof tmp) return;
++    for (char *p = tmp + 1; *p; p++) {
++        if (*p == '/' || *p == '\\') {
++            char c = *p;
++            *p = 0;
++            mkdir(tmp, 0755);
++            *p = c;
++        }
++    }
++    mkdir(tmp, 0755);
++}
++static int write_all(int fd, const void *data, size_t n) {
++    const uint8_t *p = data;
++    while (n) {
++        ssize_t k = write(fd, p, n);
++        if (k < 0 && errno == EINTR) continue;
++        if (k <= 0) return 0;
++        p += k, n -= (size_t)k;
++    }
++    return 1;
++}
++uint8_t *plat_file_read(const char *path, uint64_t *size) {
++    int fd = open(path, O_RDONLY | O_CLOEXEC);
++    if (fd < 0) return NULL;
++    struct stat st;
++    uint8_t *buf = NULL;
++    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size < (1ll << 30)) {
++        buf = malloc((size_t)st.st_size + 1);
++        size_t got = 0;
++        while (buf && got < (size_t)st.st_size) {
++            ssize_t k = read(fd, buf + got, (size_t)st.st_size - got);
++            if (k < 0 && errno == EINTR) continue;
++            if (k <= 0) break;
++            got += (size_t)k;
++        }
++        if (buf && got != (size_t)st.st_size) {
++            free(buf);
++            buf = NULL;
++        }
++        if (buf) {
++            buf[st.st_size] = 0;
++            *size = (uint64_t)st.st_size;
++        }
++    }
++    close(fd);
++    return buf;
++}
++int plat_file_write(const char *path, const void *data, size_t n) {
++    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
++    if (fd < 0) return 0;
++    int ok = write_all(fd, data, n);
++    return close(fd) == 0 && ok;
++}
++PlatAppend *plat_append_open(const char *path) {
++    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND | O_CLOEXEC, 0644);
++    return fd < 0 ? NULL : (PlatAppend *)(intptr_t)(fd + 1);
++}
++int plat_append_write(PlatAppend *f, const void *data, size_t n) {
++    int fd = (int)(intptr_t)f - 1;
++    ssize_t k;
++    do k = write(fd, data, n);
++    while (k < 0 && errno == EINTR);
++    return k == (ssize_t)n;
++}
++static void sync_dir_of(const char *path) {
++    char dir[PATH_MAX];
++    if (snprintf(dir, sizeof dir, "%s", path) >= (int)sizeof dir) return;
++    char *slash = strrchr(dir, '/');
++    if (slash == dir) slash[1] = 0;
++    else if (slash) *slash = 0;
++    else strcpy(dir, ".");
++    int fd = open(dir, O_RDONLY | O_CLOEXEC);
++    if (fd >= 0) {
++        fsync(fd);
++        close(fd);
++    }
++}
++int plat_file_replace(const char *from, const char *to) {
++    if (rename(from, to)) return 0;
++    sync_dir_of(to);
++    return 1;
++}
++int plat_file_write_atomic(const char *path, const void *data, size_t n) {
++    if (access(path, W_OK) && errno != ENOENT) return 0;
++    char tmp[PATH_MAX + 48];
++    int len = snprintf(tmp, sizeof tmp, "%s.%u.%u.tmp", path, plat_process_id(), plat_thread_id());
++    if (len < 0 || len >= (int)sizeof tmp) return 0;
++    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
++    if (fd < 0) return 0;
++    int ok = write_all(fd, data, n) && fsync(fd) == 0;
++    ok = close(fd) == 0 && ok;
++    if (ok && !rename(tmp, path)) {
++        sync_dir_of(path);
++        return 1;
++    }
++    unlink(tmp);
++    return 0;
++}
++int plat_file_flush(const char *path) {
++    int fd = open(path, O_WRONLY | O_CLOEXEC);
++    if (fd < 0) return 0;
++    int ok = fsync(fd) == 0;
++    close(fd);
++    return ok;
++}
++int plat_file_sync(FILE *f) { return !fflush(f) && !fsync(fileno(f)); }
++void plat_file_delete(const char *path) { unlink(path); }
++int plat_file_truncate(const char *path, uint64_t size) { return truncate(path, (off_t)size) == 0; }
++int64_t plat_file_size(const char *path) {
++    struct stat st;
++    return stat(path, &st) ? -1 : (int64_t)st.st_size;
++}
++int plat_file_set_readonly(const char *path, int on) {
++    struct stat st;
++    if (stat(path, &st)) return 0;
++    mode_t m = on ? st.st_mode & ~(mode_t)0222 : st.st_mode | S_IWUSR;
++    return chmod(path, m & 07777) == 0;
++}
++int plat_file_list(const char *dir, const char *ext, int (*cb)(const char *name, void *ctx), void *ctx) {
++    DIR *d = opendir(dir);
++    if (!d) return 0;
++    size_t el = strlen(ext);
++    for (struct dirent *e; (e = readdir(d));) {
++        size_t n = strlen(e->d_name);
++        if (n < el || strcmp(e->d_name + n - el, ext) || e->d_name[0] == '.') continue;
++        if (!cb(e->d_name, ctx)) break;
++    }
++    closedir(d);
++    return 1;
++}
++PlatFile *plat_file_open(const char *path) {
++    int fd = open(path, O_RDONLY | O_CLOEXEC);
++    return fd < 0 ? NULL : (PlatFile *)(intptr_t)(fd + 1);
++}
++PlatFile *plat_file_open_unbuffered(const char *path) {
++    int fd = open(path, O_RDONLY | O_CLOEXEC);
++    if (fd >= 0) {
++        int nocache = 1;
++        fcntl(fd, F_NOCACHE, nocache);
++    }
++    return fd < 0 ? NULL : (PlatFile *)(intptr_t)(fd + 1);
++}
++static int fd_of(PlatFile *f) { return (int)(intptr_t)f - 1; }
++void plat_file_close(PlatFile *f) { if (f) close(fd_of(f)); }
++int64_t plat_file_pread(PlatFile *f, void *buf, uint32_t n, uint64_t off) {
++    ssize_t k;
++    do k = pread(fd_of(f), buf, n, (off_t)off);
++    while (k < 0 && errno == EINTR);
++    return k >= 0 ? k : errno == EFAULT ? -2 : -1;
++}
++int plat_file_id(PlatFile *f, PlatFileId *out) {
++    struct stat st;
++    if (fstat(fd_of(f), &st)) return 0;
++    *out = (PlatFileId){(uint64_t)st.st_dev, (uint64_t)st.st_ino, (uint64_t)st.st_size,
++                        (uint64_t)st.st_mtimespec.tv_sec * 1000000000u + (uint64_t)st.st_mtimespec.tv_nsec,
++                        (uint64_t)st.st_ctimespec.tv_sec * 1000000000u + (uint64_t)st.st_ctimespec.tv_nsec};
++    return 1;
++}
++const void *plat_file_map(PlatFile *f) {
++    struct stat st;
++    if (fstat(fd_of(f), &st) || !st.st_size) return NULL;
++    void *v = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_SHARED, fd_of(f), 0);
++    return v == MAP_FAILED ? NULL : v;
++}
++int plat_fs_os_error(void) { return errno; }
++static int fs_err(int e) {
++    switch (e) {
++    case ENOENT: case ENOTDIR: return PLAT_FS_NOT_FOUND;
++    case EEXIST: return PLAT_FS_EXISTS;
++    case ENOTEMPTY: return PLAT_FS_NOT_EMPTY;
++    case EBUSY: case ETXTBSY: return PLAT_FS_BUSY;
++    default: return PLAT_FS_ERROR;
++    }
++}
++int plat_fs_kind(const char *path) {
++    struct stat st;
++    if (lstat(path, &st)) return PLAT_FS_MISSING;
++    return S_ISLNK(st.st_mode) ? PLAT_FS_LINK : S_ISDIR(st.st_mode) ? PLAT_FS_DIR : PLAT_FS_FILE;
++}
++int plat_fs_mkdir(const char *path) { return mkdir(path, 0755) ? fs_err(errno) : PLAT_FS_OK; }
++int plat_fs_rmdir(const char *path) {
++    struct stat st;
++    if (!lstat(path, &st) && S_ISLNK(st.st_mode)) return unlink(path) ? fs_err(errno) : PLAT_FS_OK;
++    return rmdir(path) ? fs_err(errno) : PLAT_FS_OK;
++}
++int plat_fs_unlink(const char *path) { return unlink(path) ? fs_err(errno) : PLAT_FS_OK; }
++int plat_fs_rename(const char *from, const char *to, int durable) {
++#ifdef RENAME_EXCL
++    if (renamex_np(from, to, RENAME_EXCL)) {
++        if (errno != EINVAL && errno != ENOSYS) return fs_err(errno);
++        if (plat_fs_kind(to) != PLAT_FS_MISSING) return PLAT_FS_EXISTS;
++        if (rename(from, to)) return fs_err(errno);
++    }
++#else
++    if (plat_fs_kind(to) != PLAT_FS_MISSING) return PLAT_FS_EXISTS;
++    if (rename(from, to)) return fs_err(errno);
++#endif
++    if (durable) {
++        sync_dir_of(from);
++        sync_dir_of(to);
++    }
++    return PLAT_FS_OK;
++}
++int plat_fs_link(const char *existing, const char *path) { return link(existing, path) ? fs_err(errno) : PLAT_FS_OK; }
++int plat_fs_links(const char *path) {
++    struct stat st;
++    return stat(path, &st) ? 0 : (int)st.st_nlink;
++}
++void plat_fs_sync_dir(const char *path) {
++    int fd = open(path, O_RDONLY | O_CLOEXEC);
++    if (fd >= 0) {
++        fsync(fd);
++        close(fd);
++    }
++}
++void plat_fs_busy_reason(const char *dir, char *out, size_t cap) {
++    (void)dir;
++    if (cap) *out = 0;
++}
++int plat_fs_list(const char *dir, int (*cb)(const char *name, int kind, uint64_t size, void *ctx), void *ctx) {
++    DIR *d = opendir(dir);
++    if (!d) return fs_err(errno);
++    for (struct dirent *e; (e = readdir(d));) {
++        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
++        struct stat st;
++        if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW)) continue;
++        int kind = S_ISLNK(st.st_mode) ? PLAT_FS_LINK : S_ISDIR(st.st_mode) ? PLAT_FS_DIR : PLAT_FS_FILE;
++        if (!cb(e->d_name, kind, kind == PLAT_FS_FILE ? (uint64_t)st.st_size : 0, ctx)) break;
++    }
++    closedir(d);
++    return PLAT_FS_OK;
++}
++PlatFile *plat_fs_open(const char *path, int write, int *err) {
++    struct stat st;
++    int fd = open(path, (write ? O_RDWR : O_RDONLY) | O_CLOEXEC);
++    if (fd >= 0 && (fstat(fd, &st) || !S_ISREG(st.st_mode))) {
++        close(fd);
++        fd = -1, errno = ENOENT;
++    }
++    if (fd < 0 && err) *err = fs_err(errno);
++    return fd < 0 ? NULL : (PlatFile *)(intptr_t)(fd + 1);
++}
++PlatFile *plat_fs_create(const char *path, int *err) {
++    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
++    if (fd < 0 && err) *err = fs_err(errno);
++    return fd < 0 ? NULL : (PlatFile *)(intptr_t)(fd + 1);
++}
++int64_t plat_file_pwrite(PlatFile *f, const void *buf, uint32_t n, uint64_t off) {
++    ssize_t k;
++    do k = pwrite(fd_of(f), buf, n, (off_t)off);
++    while (k < 0 && errno == EINTR);
++    return k;
++}
++int plat_file_set_size(PlatFile *f, uint64_t size) { return ftruncate(fd_of(f), (off_t)size) ? fs_err(errno) : 0; }
++int plat_file_fsync(PlatFile *f) { return fsync(fd_of(f)) == 0; }
++int plat_temp_dir(char *out, size_t cap) {
++    const char *t = getenv("TMPDIR");
++    if (!t || !*t) t = "/tmp";
++    size_t n = strlen(t);
++    while (n > 1 && t[n - 1] == '/') n--;
++    return snprintf(out, cap, "%.*s", (int)n, t) < (int)cap;
++}
++uintptr_t plat_exe_base(void) {
++    Dl_info d;
++    return dladdr((void *)plat_exe_base, &d) ? (uintptr_t)d.dli_fbase : 0;
++}
++int plat_module_of(uintptr_t addr, char *name, size_t cap, uintptr_t *base) {
++    Dl_info d;
++    if (!dladdr((void *)addr, &d) || !d.dli_fname) return 0;
++    const char *n = strrchr(d.dli_fname, '/');
++    *base = (uintptr_t)d.dli_fbase;
++    return snprintf(name, cap, "%s", n ? n + 1 : d.dli_fname) < (int)cap;
++}
++int plat_exe_path(char *out, size_t cap) {
++    char buf[4096];
++    uint32_t sz = sizeof buf;
++    if (_NSGetExecutablePath(buf, &sz)) return 0;
++    char *r = realpath(buf, NULL);
++    if (r) {
++        int ok = snprintf(out, cap, "%s", r) < (int)cap;
++        free(r);
++        return ok;
++    }
++    return snprintf(out, cap, "%s", buf) < (int)cap;
++}
++size_t plat_getenv(const char *name, char *out, size_t cap) {
++    const char *v = getenv(name);
++    size_t n = v ? strlen(v) : 0;
++    if (!n || n >= cap) return 0;
++    memcpy(out, v, n + 1);
++    return n;
++}
++__attribute__((noinline)) uint32_t plat_thread_id(void) {
++    static __thread uint32_t tid;
++    if (!tid) {
++        uint64_t id = 0;
++        pthread_threadid_np(NULL, &id);
++        tid = (uint32_t)id;
++    }
++    return tid;
++}
++static void locale_tag(const char *const *names, int n, char *tag, size_t cap) {
++    const char *v = NULL;
++    for (int i = 0; i < n && !(v && *v); i++) v = getenv(names[i]);
++    size_t k = 0;
++    if (v && strcmp(v, "C") && strncmp(v, "C.", 2) && strcmp(v, "POSIX"))
++        for (; v[k] && v[k] != '.' && v[k] != '@' && k < cap - 1; k++) tag[k] = v[k] == '_' ? '-' : v[k];
++    tag[k] = 0;
++}
++const char *plat_ui_language(void) {
++    static char tag[32];
++    static const char *const names[] = {"LC_ALL", "LC_MESSAGES", "LANG"};
++    if (!tag[0]) locale_tag(names, 3, tag, sizeof tag);
++    return tag;
++}
++const char *plat_user_locale(void) {
++    static char tag[32];
++    static const char *const names[] = {"LC_ALL", "LC_TIME", "LANG"};
++    if (!tag[0]) locale_tag(names, 3, tag, sizeof tag);
++    return tag;
++}
++int plat_font_path(const char *lang, char *out, size_t cap) {
++    static const char *latin[] = {"/System/Library/Fonts/Supplemental/Arial.ttf",
++                                  "/System/Library/Fonts/Helvetica.ttc",
++                                  "/System/Library/Fonts/SFNS.ttf"};
++    if (!strcmp(lang, "latin")) {
++        for (size_t i = 0; i < sizeof latin / sizeof *latin; i++)
++            if (plat_file_exists(latin[i])) return snprintf(out, cap, "%s", latin[i]) < (int)cap;
++        return 0;
++    }
++    if (strcmp(lang, "ja") && strcmp(lang, "ko") && strcmp(lang, "zh-Hans") && strcmp(lang, "zh-Hant")) return 0;
++    static const char *cjk[] = {"/System/Library/Fonts/PingFang.ttc",
++                                "/System/Library/Fonts/STHeiti Light.ttc",
++                                "/System/Library/Fonts/Hiragino Sans GB.ttc",
++                                "/System/Library/Fonts/Hiragino Sans.ttc",
++                                "/System/Library/Fonts/AppleSDGothicNeo.ttc",
++                                "/System/Library/Fonts/Supplemental/Songti.ttc"};
++    for (size_t i = 0; i < sizeof cjk / sizeof *cjk; i++)
++        if (plat_file_exists(cjk[i])) return snprintf(out, cap, "%s", cjk[i]) < (int)cap;
++    return 0;
++}
++int plat_os_version(char *out, size_t cap) {
++    char name[128] = "macOS";
++    char ver[64] = "";
++    size_t sz = sizeof ver;
++    if (sysctlbyname("kern.osproductversion", ver, &sz, NULL, 0) == 0 && ver[0]) {}
++    struct utsname u;
++    if (uname(&u)) return snprintf(out, cap, "%s %s", name, ver) < (int)cap;
++    return snprintf(out, cap, "%s %s (Darwin %s)", name, ver, u.release) < (int)cap;
++}
++int plat_is_wine(void) { return 0; }
++int plat_stderr_path(char *out, size_t cap) {
++    struct stat st;
++    if (fstat(2, &st) || !S_ISREG(st.st_mode)) return 0;
++    char buf[PATH_MAX];
++    if (fcntl(2, F_GETPATH, buf) < 0) return 0;
++    return snprintf(out, cap, "%s", buf) < (int)cap;
++}
++void plat_exit(int code) {
++#ifdef TOTK_PGO_GEN
++    int __llvm_profile_dump(void);
++    __llvm_profile_dump();
++#endif
++    fflush(stdout);
++    fflush(stderr);
++    _exit(code);
++}
++int plat_setenv(const char *name, const char *value) {
++    return (value ? setenv(name, value, 1) : unsetenv(name)) == 0;
++}
++uint32_t plat_process_id(void) { return (uint32_t)getpid(); }
++uint64_t plat_process_cpu_ns(void) {
++    struct rusage r;
++    if (getrusage(RUSAGE_SELF, &r)) return 0;
++    return (uint64_t)r.ru_utime.tv_sec * 1000000000u + (uint64_t)r.ru_utime.tv_usec * 1000u +
++           (uint64_t)r.ru_stime.tv_sec * 1000000000u + (uint64_t)r.ru_stime.tv_usec * 1000u;
++}
++static uint64_t process_start_ns(int pid) {
++    struct kinfo_proc kp;
++    size_t sz = sizeof kp;
++    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
++    if (sysctl(mib, 4, &kp, &sz, NULL, 0)) return 0;
++    return (uint64_t)kp.kp_proc.p_starttime.tv_sec * 1000000000u + (uint64_t)kp.kp_proc.p_starttime.tv_usec * 1000u;
++}
++uint64_t plat_process_uptime_ns(void) {
++    uint64_t start = process_start_ns((int)getpid());
++    struct timeval tv;
++    if (gettimeofday(&tv, NULL)) return 0;
++    uint64_t now = (uint64_t)tv.tv_sec * 1000000000u + (uint64_t)tv.tv_usec * 1000u;
++    return now > start ? now - start : 0;
++}
++int plat_io_counters(uint64_t *reads, uint64_t *read_bytes) {
++    (void)reads; (void)read_bytes;
++    return 0;
++}
++uint64_t plat_unix_time_ns(void) {
++    struct timespec t;
++    clock_gettime(CLOCK_REALTIME, &t);
++    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
++}
++void plat_local_time(struct tm *out) {
++    time_t t = time(NULL);
++    localtime_r(&t, out);
++}
++#define PLAT_TIME_MAX 32535215999ll
++int plat_localtime(int64_t unix_s, struct tm *out) {
++    time_t t = (time_t)unix_s;
++    return unix_s >= 0 && unix_s <= PLAT_TIME_MAX && localtime_r(&t, out) != NULL;
++}
++int plat_gmtime(int64_t unix_s, struct tm *out) {
++    time_t t = (time_t)unix_s;
++    return unix_s >= 0 && unix_s <= PLAT_TIME_MAX && gmtime_r(&t, out) != NULL;
++}
++long plat_tz_west(void) {
++    time_t t = time(NULL);
++    struct tm tm;
++    localtime_r(&t, &tm);
++    long w = -(long)tm.tm_gmtoff;
++    if (tm.tm_isdst > 0) w += 3600;
++    return w;
++}
++int plat_run_self(const char *env_name, const char *env_value, char *out, size_t cap, uint32_t timeout_ms) {
++    char **argv = *_NSGetArgv();
++    char exe[PATH_MAX];
++    if (!argv || !argv[0] || !plat_exe_path(exe, sizeof exe)) return -1;
++    int p[2];
++    if (pipe(p)) return -1;
++    fcntl(p[0], F_SETFD, FD_CLOEXEC);
++    fcntl(p[1], F_SETFD, FD_CLOEXEC);
++    posix_spawn_file_actions_t fa;
++    posix_spawn_file_actions_init(&fa);
++    posix_spawn_file_actions_adddup2(&fa, p[1], 1);
++    posix_spawn_file_actions_adddup2(&fa, p[1], 2);
++    posix_spawn_file_actions_addclose(&fa, p[0]);
++    posix_spawn_file_actions_addclose(&fa, p[1]);
++    setenv(env_name, env_value, 1);
++    pid_t pid;
++    int e = posix_spawn(&pid, exe, &fa, NULL, argv, environ);
++    unsetenv(env_name);
++    posix_spawn_file_actions_destroy(&fa);
++    close(p[1]);
++    if (e) {
++        close(p[0]);
++        return -1;
++    }
++    size_t len = 0;
++    char sink[512];
++    ssize_t k;
++    while (len + 1 < cap && (k = read(p[0], out + len, cap - 1 - len)) != 0) {
++        if (k > 0) len += (size_t)k;
++        else if (errno != EINTR) break;
++    }
++    if (cap) out[len] = 0;
++    while ((k = read(p[0], sink, sizeof sink)) > 0 || (k < 0 && errno == EINTR)) {}
++    close(p[0]);
++    int status = 0;
++    uint64_t end = plat_now_ns() + (uint64_t)timeout_ms * 1000000u;
++    while (waitpid(pid, &status, timeout_ms ? WNOHANG : 0) == 0) {
++        if (timeout_ms && plat_now_ns() >= end) {
++            kill(pid, SIGKILL);
++            waitpid(pid, &status, 0);
++            break;
++        }
++        plat_sleep_ms(10);
++    }
++    return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + (WIFSIGNALED(status) ? WTERMSIG(status) : 0);
++}
++int plat_random(void *out, size_t n) {
++    arc4random_buf(out, n);
++    return 1;
++}
++int plat_clipboard_set(const char *utf8) { return SDL_SetClipboardText(utf8); }
++static void reap_main(void *arg) { waitpid((pid_t)(intptr_t)arg, NULL, 0); }
++int plat_open_folder(const char *path) {
++    struct stat st;
++    if (stat(path, &st) || !S_ISDIR(st.st_mode)) return 0;
++    posix_spawnattr_t a;
++    posix_spawnattr_init(&a);
++    posix_spawnattr_setflags(&a, POSIX_SPAWN_SETSID);
++    char *argv[] = {"/usr/bin/open", (char *)path, NULL};
++    pid_t pid;
++    int e = posix_spawnp(&pid, "/usr/bin/open", NULL, &a, argv, environ);
++    posix_spawnattr_destroy(&a);
++    if (e) return 0;
++    plat_thread_spawn(reap_main, (void *)(intptr_t)pid, "reap", 64 << 10);
++    return 1;
++}
++void *plat_lib_open(const char *name) { return dlopen(name, RTLD_NOW | RTLD_LOCAL); }
++int plat_dll_search_safe(void) { return 1; }
++void *plat_lib_sym(void *lib, const char *name) { return lib ? dlsym(lib, name) : NULL; }
++void *plat_lib_loaded(const char *name) { return dlopen(name, RTLD_NOW | RTLD_NOLOAD); }
++void plat_lib_error(char *out, size_t cap) {
++    const char *e = dlerror();
++    snprintf(out, cap, "%s", e ? e : "unknown error");
++}
++int plat_ngx_core_path(char *out, size_t cap) { (void)out; (void)cap; return 0; }
++static int utf8_to_wide(const char *in, wchar_t *out, size_t cap) {
++    const unsigned char *u = (const unsigned char *)in;
++    size_t n = 0;
++    while (*u) {
++        unsigned c = *u++, more = c < 0x80 ? 0 : c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 4;
++        if (more == 4) return 0;
++        if (more) c &= 0x3F >> more;
++        for (unsigned k = 0; k < more; k++, u++) {
++            if ((*u & 0xC0) != 0x80) return 0;
++            c = c << 6 | (*u & 0x3F);
++        }
++        if (n + 1 >= cap) return 0;
++        out[n++] = (wchar_t)c;
++    }
++    out[n] = 0;
++    return 1;
++}
++int plat_exe_dir_wide(wchar_t *out, size_t cap) {
++    char dir[PLAT_PATH_MAX];
++    char *cut = plat_exe_path(dir, sizeof dir) ? plat_last_sep(dir) : NULL;
++    if (!cut) return 0;
++    cut[1] = 0;
++    return utf8_to_wide(dir, out, cap);
++}
++struct PlatLoad { uint64_t dummy; };
++PlatLoad *plat_load_open(const uint8_t *gpu_luid, int pci_bus) {
++    (void)gpu_luid; (void)pci_bus;
++    return calloc(1, sizeof(PlatLoad));
++}
++void plat_load_close(PlatLoad *l) { free(l); }
++void plat_cpu_load(PlatLoad *l, float *total_pct, float *proc_pct, float *temp_c) {
++    (void)l;
++    *total_pct = *proc_pct = *temp_c = -1;
++}
++void plat_gpu_load(PlatLoad *l, float *load_pct, float *vram_used_mb) {
++    (void)l;
++    *load_pct = *vram_used_mb = -1;
++}
++void plat_mem_info(float *used_mb, float *total_mb, float *proc_mb) {
++    *used_mb = *total_mb = *proc_mb = -1;
++    int64_t memsize = 0;
++    size_t sz = sizeof memsize;
++    if (sysctlbyname("hw.memsize", &memsize, &sz, NULL, 0) == 0 && memsize > 0) *total_mb = (float)(memsize >> 20);
++    vm_statistics64_data_t vm;
++    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
++    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm, &count) == KERN_SUCCESS) {
++        uint64_t used = (uint64_t)(vm.active_count + vm.wire_count + vm.compressor_page_count) * (uint64_t)sysconf(_SC_PAGESIZE);
++        if (*total_mb >= 0) *used_mb = (float)(used >> 20);
++    }
++    task_basic_info_data_t ti;
++    mach_msg_type_number_t tc = TASK_BASIC_INFO_COUNT;
++    if (task_info(mach_task_self(), TASK_BASIC_INFO, (task_info_t)&ti, &tc) == KERN_SUCCESS)
++        *proc_mb = (float)(ti.resident_size >> 20);
++}
++void plat_commit_info(double *proc_mb, double *used_mb, double *limit_mb) {
++    *proc_mb = *used_mb = *limit_mb = -1;
++    uint64_t resident = 0, private_bytes = 0;
++    plat_process_memory(&resident, &private_bytes);
++    if (private_bytes) *proc_mb = (double)(private_bytes >> 20);
++    float u, t, p;
++    plat_mem_info(&u, &t, &p);
++    if (t >= 0) *used_mb = u, *limit_mb = t;
++}
++void plat_mem_room(uint64_t *commit_room, uint64_t *phys_room) {
++    *commit_room = UINT64_MAX;
++    *phys_room = UINT64_MAX;
++    vm_statistics64_data_t vm;
++    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
++    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm, &count) == KERN_SUCCESS) {
++        uint64_t free = (uint64_t)(vm.free_count + vm.inactive_count) * (uint64_t)sysconf(_SC_PAGESIZE);
++        *phys_room = free;
++    }
++}
++void plat_process_memory(uint64_t *resident, uint64_t *private_bytes) {
++    *resident = *private_bytes = 0;
++    task_basic_info_data_t ti;
++    mach_msg_type_number_t tc = TASK_BASIC_INFO_COUNT;
++    if (task_info(mach_task_self(), TASK_BASIC_INFO, (task_info_t)&ti, &tc) == KERN_SUCCESS) {
++        *resident = ti.resident_size;
++        *private_bytes = ti.resident_size;
++    }
++}
++void plat_heap_usage(uint64_t *allocated, uint64_t *committed, int *heaps) {
++    malloc_statistics_t st;
++    memset(&st, 0, sizeof st);
++    malloc_zone_statistics(malloc_default_zone(), &st);
++    *allocated = st.size_in_use;
++    *committed = st.size_allocated;
++    *heaps = 1;
++}
++struct PlatChild {
++    pid_t pid;
++    int in, out;
++};
++static int make_pipe(int p[2]) {
++    if (pipe(p)) return -1;
++    fcntl(p[0], F_SETFD, FD_CLOEXEC);
++    fcntl(p[1], F_SETFD, FD_CLOEXEC);
++    return 0;
++}
++PlatChild *plat_child_start(const char *exe, const char *arg, uint32_t *err) {
++    if (err) *err = 0;
++    int in[2], out[2];
++    if (make_pipe(in)) return NULL;
++    if (make_pipe(out)) {
++        close(in[0]); close(in[1]);
++        return NULL;
++    }
++    posix_spawn_file_actions_t fa;
++    posix_spawn_file_actions_init(&fa);
++    posix_spawn_file_actions_adddup2(&fa, in[0], 0);
++    posix_spawn_file_actions_adddup2(&fa, out[1], 1);
++    posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
++    char *argv[] = {(char *)exe, (char *)arg, NULL};
++    pid_t pid;
++    int e = posix_spawn(&pid, exe, &fa, NULL, argv, environ);
++    posix_spawn_file_actions_destroy(&fa);
++    close(in[0]);
++    close(out[1]);
++    if (e) {
++        close(in[1]); close(out[0]);
++        if (err) *err = (uint32_t)e;
++        return NULL;
++    }
++    PlatChild *c = malloc(sizeof *c);
++    if (!c) {
++        kill(pid, SIGKILL);
++        waitpid(pid, NULL, 0);
++        close(in[1]); close(out[0]);
++        return NULL;
++    }
++    c->pid = pid; c->in = in[1]; c->out = out[0];
++    return c;
++}
++void plat_child_stop(PlatChild *c) {
++    if (!c) return;
++    close(c->in);
++    close(c->out);
++    kill(c->pid, SIGKILL);
++    waitpid(c->pid, NULL, 0);
++    free(c);
++}
++int plat_child_write(PlatChild *c, const void *data, size_t n) {
++    const uint8_t *p = data;
++    while (n) {
++        ssize_t k = write(c->in, p, n);
++        if (k < 0 && errno == EINTR) continue;
++        if (k <= 0) return 0;
++        p += k; n -= (size_t)k;
++    }
++    return 1;
++}
++long plat_child_read(PlatChild *c, void *buf, size_t cap) {
++    ssize_t k;
++    do k = read(c->out, buf, cap);
++    while (k < 0 && errno == EINTR);
++    return (long)k;
++}
++struct PlatIpc { int fd; };
++PlatIpc *plat_ipc_connect(const char *name) {
++    const char *dirs[] = {getenv("DISCORD_IPC_PATH"), getenv("XDG_RUNTIME_DIR"), getenv("TMPDIR"), "/tmp"};
++    for (size_t d = 0; d < sizeof dirs / sizeof *dirs; d++) {
++        if (!dirs[d] || !*dirs[d]) continue;
++        char path[sizeof ((struct sockaddr_un *)0)->sun_path];
++        if ((size_t)snprintf(path, sizeof path, "%s/%s", dirs[d], name) >= sizeof path) continue;
++        int fd = socket(AF_UNIX, SOCK_STREAM, 0);
++        if (fd < 0) return NULL;
++        fcntl(fd, F_SETFD, FD_CLOEXEC);
++        int one = 1;
++        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
++        struct sockaddr_un sa = {0};
++        sa.sun_family = AF_UNIX;
++        strcpy(sa.sun_path, path);
++        if (connect(fd, (struct sockaddr *)&sa, sizeof sa) == 0) {
++            PlatIpc *p = malloc(sizeof *p);
++            if (!p) { close(fd); return NULL; }
++            p->fd = fd;
++            return p;
++        }
++        close(fd);
++    }
++    return NULL;
++}
++int plat_ipc_read(PlatIpc *p, void *buf, size_t n, uint32_t ms) {
++    struct pollfd pf = {.fd = p->fd, .events = POLLIN};
++    int r = poll(&pf, 1, (int)ms);
++    if (r <= 0) return r < 0 && errno != EINTR ? -1 : 0;
++    ssize_t got = recv(p->fd, buf, n, 0);
++    return got > 0 ? (int)got : -1;
++}
++int plat_ipc_write(PlatIpc *p, const void *buf, size_t n) {
++    const uint8_t *at = buf;
++    while (n) {
++        ssize_t put = send(p->fd, at, n, 0);
++        if (put <= 0) {
++            if (put < 0 && errno == EINTR) continue;
++            return 0;
++        }
++        at += put, n -= put;
++    }
++    return 1;
++}
++void plat_ipc_close(PlatIpc *p) {
++    if (!p) return;
++    close(p->fd);
++    free(p);
++}
++struct PlatNamedLock { int fd; };
++PlatNamedLock *plat_named_lock_try(const char *name) {
++    static PlatNamedLock none = {-1};
++    const char *dirs[] = {getenv("XDG_RUNTIME_DIR"), getenv("TMPDIR"), "/tmp"};
++    for (size_t d = 0; d < sizeof dirs / sizeof *dirs; d++) {
++        if (!dirs[d] || !*dirs[d]) continue;
++        char path[512];
++        if ((size_t)snprintf(path, sizeof path, "%s/%s.lock", dirs[d], name) >= sizeof path) continue;
++        int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
++        if (fd < 0) continue;
++        if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
++            int busy = errno == EWOULDBLOCK || errno == EAGAIN;
++            close(fd);
++            if (busy) return NULL;
++            continue;
++        }
++        PlatNamedLock *l = malloc(sizeof *l);
++        if (!l) { close(fd); return &none; }
++        l->fd = fd;
++        return l;
++    }
++    return &none;
++}
++void plat_named_lock_release(PlatNamedLock *l) {
++    if (!l || l->fd < 0) return;
++    close(l->fd);
++    free(l);
++}
++#define RESTART_WAIT "KLM_RESTART_WAIT"
++#define RESTART_WAIT_OLDER "TOTK_RESTART_WAIT"
++static uint64_t process_start_ns64(int pid) {
++    return process_start_ns(pid);
++}
++int plat_restart(void) {
++    char **argv = *_NSGetArgv();
++    char exe[PATH_MAX];
++    if (!argv || !argv[0] || !plat_exe_path(exe, sizeof exe)) return 0;
++    char wait[64];
++    snprintf(wait, sizeof wait, "%d.%llu", (int)getpid(), process_start_ns64((int)getpid()));
++    posix_spawn_file_actions_t fa;
++    posix_spawn_file_actions_init(&fa);
++    // close descriptors above stderr
++    for (int i = 3; i < 64; i++) posix_spawn_file_actions_addclose(&fa, i);
++    posix_spawnattr_t at;
++    posix_spawnattr_init(&at);
++    sigset_t none, all;
++    sigemptyset(&none);
++    sigfillset(&all);
++    posix_spawnattr_setsigmask(&at, &none);
++    posix_spawnattr_setsigdefault(&at, &all);
++    posix_spawnattr_setflags(&at, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
++    setenv(RESTART_WAIT, wait, 1);
++    pid_t pid;
++    int e = posix_spawn(&pid, exe, &fa, &at, argv, environ);
++    unsetenv(RESTART_WAIT);
++    posix_spawnattr_destroy(&at);
++    posix_spawn_file_actions_destroy(&fa);
++    return e == 0;
++}
++int plat_spawn(const char *const *argv, const char *cwd) {
++    posix_spawn_file_actions_t fa;
++    posix_spawn_file_actions_init(&fa);
++    for (int i = 3; i < 64; i++) posix_spawn_file_actions_addclose(&fa, i);
++    if (cwd) {
++        int r = posix_spawn_file_actions_addchdir_np(&fa, cwd);
++        (void)r;
++    }
++    posix_spawnattr_t at;
++    posix_spawnattr_init(&at);
++    sigset_t none, all;
++    sigemptyset(&none);
++    sigfillset(&all);
++    posix_spawnattr_setsigmask(&at, &none);
++    posix_spawnattr_setsigdefault(&at, &all);
++    posix_spawnattr_setflags(&at, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSID);
++    pid_t pid;
++    int e = posix_spawn(&pid, argv[0], &fa, &at, (char *const *)argv, environ);
++    posix_spawnattr_destroy(&at);
++    posix_spawn_file_actions_destroy(&fa);
++    return e == 0;
++}
++int plat_restart_wait(uint32_t timeout_ms) {
++    const char *v = getenv(RESTART_WAIT);
++    if (!v) v = getenv(RESTART_WAIT_OLDER);
++    if (!v) return 0;
++    int pid = 0;
++    unsigned long long start = 0;
++    int ok = sscanf(v, "%d.%llu", &pid, &start) == 2 && pid > 0 && start;
++    unsetenv(RESTART_WAIT);
++    unsetenv(RESTART_WAIT_OLDER);
++    if (!ok) return 0;
++    uint64_t deadline = plat_now_ns() + (uint64_t)timeout_ms * 1000000u;
++    for (;;) {
++        if (kill(pid, 0) != 0 && errno == ESRCH) return 1;
++        if (process_start_ns64(pid) != start) return 1;
++        if (timeout_ms && plat_now_ns() >= deadline) return -1;
++        plat_sleep_ms(5);
++    }
++}
++_Noreturn void plat_reexec(void) {
++    char **argv = *_NSGetArgv();
++    char exe[PATH_MAX];
++    if (!argv || !argv[0] || !plat_exe_path(exe, sizeof exe)) {
++        fprintf(stderr, "FATAL: re-running the process failed\n");
++        _exit(70);
++    }
++    fflush(stdout);
++    fflush(stderr);
++    execv(exe, argv);
++    fprintf(stderr, "FATAL: re-running the process failed (%s)\n", strerror(errno));
++    _exit(70);
++}
+diff -ruN a/engine/runtime/platform/platform.h b/engine/runtime/platform/platform.h
+--- a/engine/runtime/platform/platform.h	1970-01-01 10:00:01
++++ b/engine/runtime/platform/platform.h	2026-12-17 15:12:01
+@@ -95,6 +95,8 @@
+ static inline void plat_pause(void) {     // spin-wait hint
+ #if defined(__x86_64__) || defined(_M_X64)
+     _mm_pause();
++#elif defined(__aarch64__) || defined(__arm64__)
++    __asm__ volatile("yield" ::: "memory");
+ #endif
+ }
+ 
+@@ -218,6 +220,11 @@
+ // The page at addr: PLAT_PROT_* when committed, else PLAT_MEM_RESERVED or PLAT_MEM_FREE (not reserved by us). *end
+ // gets the end of the run of pages in the same state, at most limit.
+ int plat_mem_state(uint64_t addr, uint64_t limit, uint64_t *end);
++#if defined(__APPLE__)
++// Finds a free gap in the process's Mach VM map for size bytes, aligned to align, in [*from, limit).
++// On success *out is the aligned base, *from is advanced past it and 1 is returned.
++int plat_mem_find_gap(uint64_t *from, uint64_t size, uint64_t align, uint64_t limit, uint64_t *out);
++#endif
+ // The pages of a watched reservation written since the last reset, up to max page addresses into pages, in address
+ // order; reset: those reported start over as unwritten. UINT64_MAX when writes to the range are not tracked.
+ uint64_t plat_mem_written(uint64_t addr, uint64_t n, uint64_t *pages, uint64_t max, int reset);
+@@ -262,8 +269,13 @@
+     int has_regs;              // gpr holds the faulting thread's registers (a fault; not abort or invalid parameter)
+     uint64_t gpr[16];          // rax rcx rdx rbx rsp rbp rsi rdi r8..r15, in the x86 encoding order
+ } PlatCrash;
++#if defined(__aarch64__) || defined(__arm64__)
++#define PLAT_GPR_NAMES {"x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", \
++                       "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15"}
++#else
+ #define PLAT_GPR_NAMES {"rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", \
+                         "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"}
++#endif
+ void plat_crash_hook(void (*fn)(const PlatCrash *c));
+ int plat_mem_read(uint64_t addr, void *out, size_t n);    // copies n bytes, 0 instead of faulting on unmapped memory
+ int plat_screen_size(int *w, int *h);                    // the primary display's current mode in pixels; 0 unknown
+diff -ruN a/engine/runtime/vk_exec_draw.c b/engine/runtime/vk_exec_draw.c
+--- a/engine/runtime/vk_exec_draw.c	1970-01-01 10:00:01
++++ b/engine/runtime/vk_exec_draw.c	2026-12-17 16:22:13
+@@ -21,6 +21,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <math.h>
+ 
+ #include "cfg.h"
+ #include "host.h"
+@@ -3132,6 +3133,14 @@
+ // Last frame's copy of a block, accepted when it is this frame's block a little changed (mo_similar,
+ // which see): a block of another object the address rule found would make motion up. 1 and *out: found (the block itself
+ // when it is unchanged, *changed 0); 0: none, the draw keeps this frame's block there.
++static inline uint64_t mo_now(void) {
++#if defined(__x86_64__) || defined(_M_X64)
++    return __builtin_ia32_rdtsc();
++#else
++    return plat_counter();
++#endif
++}
++
+ static int mo_prev_block(int index, const p_bind_buf *u, VkDescriptorBufferInfo *out, int *changed) {
+     uint64_t max = LIM.ubo_max, n = u->size < max ? u->size : max, pa;
+     int how;
+@@ -3150,15 +3159,15 @@
+         skip = e && *e ? strtol(e, NULL, 16) : 1L << 9 | 1L << 11;
+     }
+     if (skip >> (index + 3) & 1) return 0;
+-    uint64_t c0 = __builtin_ia32_rdtsc();
++    uint64_t c0 = mo_now();
+     int found = vk_mvprev_find(index, u->addr, u->size, &pa, &how);
+-    uint64_t c1 = __builtin_ia32_rdtsc();
++    uint64_t c1 = mo_now();
+     MO.cyc[0] += c1 - c0, MO.ncyc++, MO.big += n;
+     if (index >= 0 && index < 14) MO.lk[index][found ? how : MVPREV_NONE]++;
+     if (!found || !vk_usnap_find(pa, n, UINT32_MAX, LIM.ubo_align, out)) return 0;
+     if (how == MVPREV_SELF) return 1;   // bound at the same address last frame: not written again
+     const uint8_t *map = vk_usnap_map(), *cur = vk_usnap_bytes(u->addr, n);
+-    uint64_t c2 = __builtin_ia32_rdtsc();
++    uint64_t c2 = mo_now();
+     MO.cyc[1] += c2 - c1;
+     if (!cur) return 0;
+     const uint8_t *old = map + out->offset;
+@@ -3172,7 +3181,7 @@
+         return 1;
+     }
+     int r = mo_similar(cur, old, n, changed);
+-    MO.cyc[2] += __builtin_ia32_rdtsc() - c2;
++    MO.cyc[2] += mo_now() - c2;
+     if (!r && index >= 0 && index < 14) MO.lk[index][4]++;
+     return r;
+ }
+diff -ruN a/engine/runtime/vk_hdr.c b/engine/runtime/vk_hdr.c
+--- a/engine/runtime/vk_hdr.c	1970-01-01 10:00:01
++++ b/engine/runtime/vk_hdr.c	2026-12-17 16:22:13
+@@ -24,6 +24,7 @@
+ 
+ #include <math.h>
+ #include <string.h>
++#include <stdlib.h>
+ 
+ #include "cfg.h"
+ #include "gfx.h"
+diff -ruN a/engine/runtime/vk_rec.c b/engine/runtime/vk_rec.c
+--- a/engine/runtime/vk_rec.c	1970-01-01 10:00:01
++++ b/engine/runtime/vk_rec.c	2026-12-17 15:14:08
+@@ -8,7 +8,9 @@
+ // Design: Savage Wind Recomp #189 and LAS Recomp runtime/nvn/vulkan/record.c (https://github.com/peiikai/LASRecomp
+ // @ a4b53a3, MIT, Copyright (c) 2026 Peiikai); the code is ours.
+ #define VK_REC_IMPL
++#if defined(__x86_64__) || defined(_M_X64)
+ #include <immintrin.h>
++#endif
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -93,12 +95,12 @@
+             if (rec_spin_ns && (!rec_spin_ab || rt_ab())) {
+                 uint64_t t0 = now_ns();
+                 for (unsigned i = 1; t == h; i++) {
+-                    _mm_pause();
++                    plat_pause();
+                     h = __atomic_load_n(&Q.head, __ATOMIC_ACQUIRE);
+                     if (!(i & 31) && now_ns() - t0 >= rec_spin_ns) break;
+                 }
+             } else {
+-                for (int i = 0; i < 4096 && t == h; i++) _mm_pause(), h = __atomic_load_n(&Q.head, __ATOMIC_ACQUIRE);
++                for (int i = 0; i < 4096 && t == h; i++) plat_pause(), h = __atomic_load_n(&Q.head, __ATOMIC_ACQUIRE);
+             }
+             if (t == h) {
+                 __atomic_store_n(&Q.sleeping, 1, __ATOMIC_SEQ_CST);
+@@ -142,7 +144,7 @@
+     Q.pub_h = Q.put_h;
+     __atomic_store_n(&Q.head, Q.put_h, __ATOMIC_RELEASE);
+     wake();
+-    while (Q.put_h + need - (Q.tail_seen = __atomic_load_n(&Q.tail, __ATOMIC_ACQUIRE)) > RING_WORDS) _mm_pause();
++    while (Q.put_h + need - (Q.tail_seen = __atomic_load_n(&Q.tail, __ATOMIC_ACQUIRE)) > RING_WORDS) plat_pause();
+ }
+ 
+ // Room for a packet of bytes of arguments; the caller fills it and calls pub().
+@@ -194,7 +196,7 @@
+     __atomic_store_n(&Q.head, Q.put_h, __ATOMIC_RELEASE);
+     wake();
+     for (int i = 0; __atomic_load_n(&Q.tail, __ATOMIC_ACQUIRE) != Q.put_h; i++)
+-        if (i < 20000) _mm_pause();
++        if (i < 20000) plat_pause();
+         else plat_yield();
+     RS_.drains++, RS_.drain_ns += now_ns() - t0;
+ }
+@@ -387,7 +389,7 @@
+     if (__atomic_load_n(&r_subs, __ATOMIC_ACQUIRE) >= want) return;
+     uint64_t t0 = now_ns();
+     for (int i = 0; __atomic_load_n(&r_subs, __ATOMIC_ACQUIRE) < want; i++)
+-        if (i < 20000) _mm_pause();
++        if (i < 20000) plat_pause();
+         else plat_yield();
+     __atomic_add_fetch(&RQ_.n, 1, __ATOMIC_RELAXED);
+     __atomic_add_fetch(&RQ_.ns, now_ns() - t0, __ATOMIC_RELAXED);
+diff -ruN a/engine/tools/build_game.py b/engine/tools/build_game.py
+--- a/engine/tools/build_game.py	1970-01-01 10:00:01
++++ b/engine/tools/build_game.py	2026-12-17 16:22:13
+@@ -77,6 +77,7 @@
+ from check_content import GENERATED_MARKER
+ 
+ WIN = os.name == 'nt'
++DARWIN = sys.platform == 'darwin'
+ if not WIN:
+     import resource
+ ROOT = Path(__file__).resolve().parent.parent
+@@ -124,6 +125,11 @@
+ def set_cpu(cpu):
+     """Target x86-64-v3 (the default) or x86-64-v2. RT_CPU_LEVEL lets runtime/main.c's self-test check the same
+     instruction set the build was compiled for."""
++    if DARWIN:
++        for flags in (GEN_FLAGS, RT_FLAGS):
++            while '-march=x86-64-v3' in flags:
++                flags.remove('-march=x86-64-v3')
++        return
+     march = f'-march=x86-64-{cpu}'
+     GEN_FLAGS[GEN_FLAGS.index('-march=x86-64-v3')] = march
+     RT_FLAGS[RT_FLAGS.index('-march=x86-64-v3')] = march
+@@ -166,6 +172,11 @@
+     LINK_FLAGS = ['-fuse-ld=lld', '-Wl,--stack,16777216', '-Xlinker', '"--Map=$builddir/totk.map"']   # the map feeds tools/prof_report.py
+     LINK_LIBS = ['-lpsapi', '-lbcrypt', '-lvulkan-1', '-luser32', '-lgdi32', '-ldwmapi', '-limm32', '-lwinmm', '-lole32', '-lshell32', '-luuid', '-lSDL3', '-lopus', '-l:libvpx.a', '-l:libzstd.a', '-l:libstdc++.a', '-l:libwinpthread.a']   # Vulkan back end; libvpx static (movies); libzstd static (resolution.c)
+     VMA_INCLUDE = UCRT.parent / 'include' / 'vma'   # vk_mem_alloc.h; MSYS2 package vulkan-memory-allocator
++elif DARWIN:
++    RT_FLAGS.append('-D__APPLE__')
++    LINK_FLAGS = ["'-Wl,-rpath,@executable_path'"]
++    LINK_LIBS = ['-lvulkan', '-lSDL3', '-lopus', '-lvpx', '-lzstd', '-lm', '-lpthread']
++    VMA_INCLUDE = Path('/usr/include')   # vk_mem_alloc.h
+ else:
+     # -no-pie: the lifted modules' function tables (hundreds of thousands of pointers) need no load-time relocation.
+     # $ORIGIN: a libSDL3.so.0 next to totk comes before the system's (the release's portable folder).
+@@ -336,11 +347,13 @@
+ 
+ def other_os(name):
+     """A runtime file for another OS: Win32 ones (*_win.*, platform/win32.c, totk.rc) off Windows, the SDL window's
+-    (*_sdl.*) and platform/linux.c on Windows."""
++    (*_sdl.*) and platform/linux.c on Windows; on macOS the Darwin platform replaces Linux's."""
+     stem = name.rsplit('.', 1)[0]
+     if WIN:
+-        return stem.endswith('_sdl') or name == 'linux.c'
+-    return stem.endswith('_win') or name in ('win32.c', 'totk.rc', 'kalamar.rc')
++        return stem.endswith('_sdl') or name == 'linux.c' or name == 'darwin.c'
++    if DARWIN:
++        return stem.endswith('_win') or name in ('win32.c', 'totk.rc', 'kalamar.rc', 'linux.c')
++    return stem.endswith('_win') or name in ('win32.c', 'totk.rc', 'kalamar.rc', 'darwin.c')
+ 
+ 
+ FAMILY = 'totk'   # the target's game family (main): totk.rc is the upstream game's resources, kalamar.rc the others'
+@@ -446,6 +459,7 @@
+         f'cc = {cache}{cmd_arg(CLANG.as_posix())}',
+         f'genflags = {" ".join(GEN_FLAGS)} {inc}',
+         f'rtflags = {" ".join(RT_FLAGS)} {rt_inc}',
++        f'rtcppflags = {" ".join(RT_FLAGS + ["-std=gnu++17"])} {rt_inc}',
+         f'ldflags = {" ".join(LINK_FLAGS)}',
+         f'libs = {" ".join(libs)}',
+         '',
+@@ -466,6 +480,8 @@
+         '',
+         'rule cc_rt',
+         '  command = $cc $rtflags -MD -MF $out.d -c $in -o $out',
++        'rule cc_rt_cpp',
++        '  command = $cc $rtcppflags -MD -MF $out.d -c $in -o $out',
+         '  deps = gcc',
+         '  depfile = $out.d',
+         '  description = CC $in',
+@@ -516,6 +532,9 @@
+             stem = src.stem   # totk.rc embeds totk.manifest and totk.ico, kalamar.rc kalamar.*
+             lines.append(f'build {ninja_path(o)}: rc {ninja_path(src)} | {ninja_path(RUNTIME / (stem + ".manifest"))} '
+                          f'{ninja_path(RUNTIME / (stem + ".ico"))}')
++        elif src.suffix == '.cpp':
++            stamp_dep = (' | ' if not pgo_dep else ' ') + ninja_path(stamp) if stamp else ''
++            lines.append(f'build {ninja_path(o)}: cc_rt_cpp {ninja_path(src)}{pgo_dep}{stamp_dep}')
+         else:
+             stamp_dep = (' | ' if not pgo_dep else ' ') + ninja_path(stamp) if stamp else ''
+             lines.append(f'build {ninja_path(o)}: cc_rt {ninja_path(src)}{pgo_dep}{stamp_dep}')
+diff -ruN a/engine/tools/build_xlate.py b/engine/tools/build_xlate.py
+--- a/engine/tools/build_xlate.py	1970-01-01 10:00:01
++++ b/engine/tools/build_xlate.py	2026-12-17 15:55:25
+@@ -18,6 +18,7 @@
+ import argparse
+ import hashlib
+ import os
++import platform
+ import shutil
+ import subprocess
+ import sys
+@@ -165,14 +166,25 @@
+         shutil.copy2(XLATE / name, work / name)
+     out = BUILD / "publish"
+     shutil.rmtree(out, ignore_errors=True)
++    if WIN:
++        rid = "win-x64"
++    elif sys.platform == "darwin":
++        rid = "osx-arm64" if platform.machine() in ("arm64", "aarch64") else "osx-x64"
++    elif platform.machine() in ("aarch64", "arm64"):
++        rid = "linux-arm64"
++    else:
++        rid = "linux-x64"
+     cmd = [
+-        dotnet, "publish", str(work / "totk_xlate.csproj"), "-c", "Release", "-r", "win-x64" if WIN else "linux-x64",
++        dotnet, "publish", str(work / "totk_xlate.csproj"), "-c", "Release", "-r", rid,
+         "-p:PublishAot=true", "-p:InvariantGlobalization=true", f"-p:RyuSrc={src}", "-o", str(out),
+     ]
+     if a.llvm:
+         env["PATH"] = str(a.llvm.resolve() / "bin") + os.pathsep + env["PATH"]
+-        cmd += ["-p:CppCompilerAndLinker=clang", "-p:LinkerFlavor=lld"]
+-    if a.sysroot:
++        if sys.platform == "darwin":
++            cmd += ["-p:CppCompilerAndLinker=clang"]
++        else:
++            cmd += ["-p:CppCompilerAndLinker=clang", "-p:LinkerFlavor=lld"]
++    if a.sysroot and not sys.platform.startswith("darwin"):
+         cmd.append(f"-p:SysRoot={a.sysroot.resolve()}")
+     if subprocess.run(cmd, env=env).returncode != 0:
+         sys.exit("dotnet publish failed")
