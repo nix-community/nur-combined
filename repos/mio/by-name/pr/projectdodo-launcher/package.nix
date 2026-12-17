@@ -235,6 +235,9 @@ let
           "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross}"
           "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
           "-DCMAKE_BUILD_TYPE=Release"
+        ]
+        ++ lib.optionals stdenv.hostPlatform.isx86_64 [
+          "-DNX_X86_LEVEL=v3"
         ];
 
         buildPhase = ''
@@ -256,9 +259,12 @@ let
           # Written into $out: the preparation refuses game data anywhere in the
           # repository tree except private/ (tools/maxwell/containers.py:
           # output_allowed), and an install folder is a legitimate destination.
+          # Pin --x86-level v3 on x86_64 so preparation never depends on the
+          # builder's host CPU features and stays portable across x86-64-v3 hosts.
           ./acnh_prepare dumps \
             --out "$out" \
             --platforms this \
+            ${lib.optionalString stdenv.hostPlatform.isx86_64 "--x86-level v3"} \
             --zig ${tools}/tools/zig/zig \
             --shader-tool ${tools}/tools/shaders/spirv_harness
           rm -rf dumps
@@ -348,6 +354,9 @@ stdenv.mkDerivation (
       "-DFETCHCONTENT_SOURCE_DIR_SPIRV_CROSS=${spirv-cross}"
       "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
       "-DCMAKE_BUILD_TYPE=Release"
+    ]
+    ++ lib.optionals stdenv.hostPlatform.isx86_64 [
+      "-DNX_X86_LEVEL=v3"
     ]
     ++ lib.optional zigStaged "-DNX_PREPARE_ZIG_DIR=${tools}/tools/zig"
     ++ lib.optionals withPlayer [
@@ -440,11 +449,7 @@ stdenv.mkDerivation (
     installPhase = ''
       runHook preInstall
 
-      # The launcher runs tools/setup_acnh.py from its checkout, so ship the
-      # repository tree with it (no game files exist in it).
-      mkdir -p "$out/share/acnhrecomp" "$out/libexec"
-      cp -R ${finalAttrs.src}/. "$out/share/acnhrecomp/"
-      chmod -R u+w "$out/share/acnhrecomp"
+      mkdir -p "$out/libexec"
 
       # desktopToDarwinBundle uses the hicolor icon named by the desktop entry
       # when it builds the macOS app bundle. Keep the upstream artwork available
@@ -452,29 +457,36 @@ stdenv.mkDerivation (
       install -Dm644 ${finalAttrs.src}/assets/acnhrecomp.png \
         "$out/share/icons/hicolor/512x512/apps/projectdodo.png"
 
-      # The setup's tools stage, pre-staged: its venv and Python packages, the
-      # third-party archives it fetches, the built shader translator and zig. The
-      # setup skips a stage whose output is already there, so the first run needs
-      # no network for these.
-      cp -R ${tools}/private "$out/share/acnhrecomp/"
-      ${lib.optionalString zigStaged ''
-        cp -R ${tools}/tools/zig "$out/share/acnhrecomp/tools/zig"
-      ''}
-
       install -Dm755 acnhrecomp_launcher "$out/libexec/acnhrecomp_launcher"
-      # The command line preparation looks for its tools beside itself (the
-      # launcher's copy is in libexec/tools); point it at the same ones.
-      install -Dm755 acnh_prepare "$out/libexec/acnh_prepare"
-      makeWrapper "$out/libexec/acnh_prepare" "$out/bin/acnh_prepare" \
-        --add-flags "--shader-tool ${tools}/tools/shaders/spirv_harness ${lib.optionalString zigStaged "--zig ${tools}/tools/zig/zig"}"
 
-      # The preparation looks for its tools beside the launcher executable
-      # (launcher/prepare_job.cpp: prepare_tools), which is libexec here.
-      mkdir -p "$out/libexec/tools"
-      ${lib.optionalString zigStaged ''
-        ln -s ${tools}/tools/zig "$out/libexec/tools/zig"
+      ${lib.optionalString (game == null) ''
+        # The standalone launcher runs tools/setup_acnh.py and acnh_prepare on
+        # user-supplied dumps, so ship the repository tree and staged tools.
+        mkdir -p "$out/share/acnhrecomp"
+        cp -R ${finalAttrs.src}/. "$out/share/acnhrecomp/"
+        chmod -R u+w "$out/share/acnhrecomp"
+
+        # The setup's tools stage, pre-staged: its venv and Python packages, the
+        # third-party archives it fetches, the built shader translator and zig.
+        cp -R ${tools}/private "$out/share/acnhrecomp/"
+        ${lib.optionalString zigStaged ''
+          cp -R ${tools}/tools/zig "$out/share/acnhrecomp/tools/zig"
+        ''}
+
+        # The command line preparation looks for its tools beside itself (the
+        # launcher's copy is in libexec/tools); point it at the same ones.
+        install -Dm755 acnh_prepare "$out/libexec/acnh_prepare"
+        makeWrapper "$out/libexec/acnh_prepare" "$out/bin/acnh_prepare" \
+          --add-flags "--shader-tool ${tools}/tools/shaders/spirv_harness ${lib.optionalString zigStaged "--zig ${tools}/tools/zig/zig"}"
+
+        # The preparation looks for its tools beside the launcher executable
+        # (launcher/prepare_job.cpp: prepare_tools), which is libexec here.
+        mkdir -p "$out/libexec/tools"
+        ${lib.optionalString zigStaged ''
+          ln -s ${tools}/tools/zig "$out/libexec/tools/zig"
+        ''}
+        ln -s ${tools}/tools/shaders "$out/libexec/tools/shaders"
       ''}
-      ln -s ${tools}/tools/shaders "$out/libexec/tools/shaders"
       ${lib.optionalString withPlayer ''
         # The player beside the launcher (launcher/files.cpp: player_beside): with
         # one there, a prepared game folder is played as it is, and the setup's
@@ -485,15 +497,15 @@ stdenv.mkDerivation (
         ${lib.escapeShellArgs finalAttrs.wrapperFlags} \
         --run '
           state="''${ACNH_RECOMP_STATE:-''${XDG_DATA_HOME:-$HOME/.local/share}/acnhrecomp/src}"
-          mkdir -p "$state"
-          cp -Rf "${placeholder "out"}/share/acnhrecomp/." "$state"/
-          chmod -R u+w "$state"
-          export ACNH_RECOMP_SOURCE_DIR="$state"
-          # The preparation finds its tools beside the launcher executable
-          # (libexec/tools, installed above): no NX_LAUNCHER_ZIG or
-          # NX_LAUNCHER_SHADER_TOOL needed, and setting them here would point
-          # them away from it.
           ${lib.optionalString (game == null) ''
+            mkdir -p "$state"
+            cp -Rf "${placeholder "out"}/share/acnhrecomp/." "$state"/
+            chmod -R u+w "$state"
+            export ACNH_RECOMP_SOURCE_DIR="$state"
+            # The preparation finds its tools beside the launcher executable
+            # (libexec/tools, installed above): no NX_LAUNCHER_ZIG or
+            # NX_LAUNCHER_SHADER_TOOL needed, and setting them here would point
+            # them away from it.
             if [[ -n "''${PROJECTDODO_BASE_NSP:-}" ]]; then
               : "''${PROJECTDODO_KEYS:?Set PROJECTDODO_KEYS to prod.keys or its containing directory}"
               extracted="$state/nsp-extracted"
@@ -507,41 +519,75 @@ stdenv.mkDerivation (
             fi
           ''}
           ${lib.optionalString (game != null) ''
-            # Read immutable game files directly from the prepared derivation.
-            # Saves, config, mods, and runtime data use this writable root.
+            # Read immutable prepared game files directly from the Nix store
+            # derivation without copying or symlinking store data into $HOME.
+            # Writable user state (saves, config, mods, pipeline caches, logs)
+            # stays under $state/game.
             prepared="${preparedGame}"
             game_data="$state/game"
             mkdir -p "$game_data/user"
             export PROJECTDODO_PREPARED_GAME="$prepared"
             export PROJECTDODO_STATE_ROOT="$game_data"
-            # The launcher keeps its configured game path fixed to the derivation.
-            for setting in launcher.build files.game; do
-              grep -q "^$setting=" "$state/launcher.ini" 2>/dev/null \
-                || printf "%s=%s\n" "$setting" "$prepared" >> "$state/launcher.ini"
-            done
             export NX_LAUNCHER_INI="$state/launcher.ini"
           ''}
         ' \
         --prefix PATH : ${
-          lib.makeBinPath [
-            python
-            clang
-            dotnetCorePackages.sdk_10_0
-            curl
-            git
-            gnutar
-            gzip
-            zstd
-            unzip
-            which
-            cmake
-            ninja
-            pkg-config
-            nstool
-          ]
+          lib.makeBinPath (
+            if game != null then
+              [
+                curl
+                gnutar
+                gzip
+                unzip
+              ]
+            else
+              [
+                python
+                clang
+                dotnetCorePackages.sdk_10_0
+                curl
+                git
+                gnutar
+                gzip
+                zstd
+                unzip
+                which
+                cmake
+                ninja
+                pkg-config
+                nstool
+              ]
+          )
         }
 
       runHook postInstall
+    '';
+
+    doInstallCheck = game != null && withPlayer;
+    installCheckPhase = lib.optionalString (game != null && withPlayer) ''
+      runHook preInstallCheck
+
+      # Verify preparedGame targets the portable microarchitecture level and
+      # that the player loads the prepared library from NX_GAME_ROOT (including
+      # during NX_BUILD_PIPELINES=1) with an empty writable NX_DATA_ROOT.
+      ${lib.optionalString stdenv.hostPlatform.isx86_64 ''
+        grep -qx "x86-64-v3" "${preparedGame}/game/linux-x64/cpu.txt"
+      ''}
+      state="$TMPDIR/install-check-state"
+      mkdir -p "$state"
+      SDL_VIDEO_DRIVER=dummy \
+        SDL_AUDIO_DRIVER=dummy \
+        NX_BUILD_PIPELINES=1 \
+        NX_DATA_ROOT="$state" \
+        NX_GAME_ROOT="${preparedGame}" \
+        NX_LOG="$state/nx_pipelines.log" \
+        "$out/libexec/acnh" || true
+      cat "$state/nx_pipelines.log"
+      grep -q "pipeline builder:" "$state/nx_pipelines.log"
+      ! grep -q "^platform:" "$state/nx_pipelines.log"
+      test -f "$state/pipelines_build.txt"
+
+      runHook postInstallCheck
     '';
 
     # The prepared folder on its own: `nix build .#projectdodo.preparedGame`

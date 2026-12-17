@@ -4,9 +4,23 @@ from pathlib import Path
 def replace(path, old, new, count=1):
     p = Path(path)
     text = p.read_text()
-    if old not in text:
-        raise SystemExit(f"patch target missing in {path}: {old[:80]!r}")
+    found = text.count(old)
+    if found < count:
+        raise SystemExit(
+            f"patch target count mismatch in {path}: expected at least {count}, found {found}: {old[:80]!r}"
+        )
     p.write_text(text.replace(old, new, count))
+
+
+def replace_exact(path, old, new, expected):
+    p = Path(path)
+    text = p.read_text()
+    found = text.count(old)
+    if found != expected:
+        raise SystemExit(
+            f"patch target count mismatch in {path}: expected {expected}, found {found}: {old[:80]!r}"
+        )
+    p.write_text(text.replace(old, new))
 
 
 def swap(text, old, new, label):
@@ -167,14 +181,63 @@ source = drop(source, "            if (a.action == 9) g_prep_back = Page::Home, 
               "home rebuild-game dispatch")
 source = drop(source, "            if (a.action == 7) g_banner.clear(), g_page = Page::Welcome;\n",
               "home start-over dispatch")
+source = swap(
+    source,
+    """    std::string build = s.get("launcher.build");
+    // A version other than the last one that ran: updated, here or by hand. Without one stored, a launcher from before
+    // this check ran if a game folder is set.
+    if (const std::string last = s.get("launcher.last_version"); last != current_version()) {
+        if (!last.empty() || !build.empty()) s.set("launcher.rebuild_notice", "1");
+        s.set("launcher.last_version", current_version());
+        s.save();
+        g_rebuild_popup = s.get("launcher.rebuild_notice") == "1";
+    }
+    g_rebuild_notice = s.get("launcher.rebuild_notice") == "1";""",
+    """    std::string build = s.get("launcher.build");
+    if (const char* fixed = std::getenv("PROJECTDODO_PREPARED_GAME"); fixed && *fixed) {
+        build = fixed;
+        if (s.get("launcher.build") != build || s.get("launcher.rebuild_notice") != "0" ||
+            s.get("launcher.last_version") != current_version()) {
+            s.set("launcher.build", build);
+            s.set("launcher.rebuild_notice", "0");
+            s.set("launcher.last_version", current_version());
+            s.save();
+        }
+        g_rebuild_popup = g_rebuild_notice = false;
+    } else {
+        // A version other than the last one that ran: updated, here or by hand. Without one stored, a launcher from before
+        // this check ran if a game folder is set.
+        if (const std::string last = s.get("launcher.last_version"); last != current_version()) {
+            if (!last.empty() || !build.empty()) s.set("launcher.rebuild_notice", "1");
+            s.set("launcher.last_version", current_version());
+            s.save();
+            g_rebuild_popup = s.get("launcher.rebuild_notice") == "1";
+        }
+        g_rebuild_notice = s.get("launcher.rebuild_notice") == "1";
+    }""",
+    "pages_init fixed prepared game",
+)
+source = swap(
+    source,
+    """void pages_drop(const std::string& path, float x, float y) {
+    g_dragging = false;
+    if (g_page == Page::Build || g_page == Page::Preparing) return;""",
+    """void pages_drop(const std::string& path, float x, float y) {
+    g_dragging = false;
+    if (std::getenv("PROJECTDODO_PREPARED_GAME")) return;
+    if (g_page == Page::Build || g_page == Page::Preparing) return;""",
+    "pages_drop fixed prepared game",
+)
 pages.write_text(source)
 
-# Pass the distinct roots to the player. Keep normal non-Nix launcher behavior
-# unchanged: NX_GAME_ROOT falls back to NX_DATA_ROOT when it is unset.
-replace(
+# Pass the distinct roots to the player in BOTH launch_game() and
+# shader_build_start(). Keep normal non-Nix launcher behavior unchanged:
+# NX_GAME_ROOT falls back to NX_DATA_ROOT when it is unset.
+replace_exact(
     "launcher/pipeline.cpp",
     '    SDL_SetEnvironmentVariable(env, "NX_DATA_ROOT", b.data.c_str(), true);',
     '    SDL_SetEnvironmentVariable(env, "NX_DATA_ROOT", b.data.c_str(), true);\n    if (!b.game_root.empty()) SDL_SetEnvironmentVariable(env, "NX_GAME_ROOT", b.game_root.c_str(), true);',
+    2,
 )
 replace(
     "runtime/src/game_folder.cpp",
@@ -228,6 +291,18 @@ s = s.replace(
     'const char* game_root = std::getenv("NX_GAME_ROOT");\n    std::string full = utf8(p), root = utf8(game_root ? fs::u8path(game_root) : data_root());',
     1,
 )
+s = swap(
+    s,
+    '    const fs::path aoc = data_root() / "aoc", p = aoc / std::to_string(index);',
+    '    const char* game_root = std::getenv("NX_GAME_ROOT");\n    const fs::path aoc = (game_root ? fs::u8path(game_root) : data_root()) / "aoc", p = aoc / std::to_string(index);',
+    "aoc_dir root",
+)
+s = swap(
+    s,
+    '    for (auto& e : fs::directory_iterator(data_root() / "aoc", ec)) {',
+    '    const char* game_root = std::getenv("NX_GAME_ROOT");\n    for (auto& e : fs::directory_iterator((game_root ? fs::u8path(game_root) : data_root()) / "aoc", ec)) {',
+    "aoc_indexes root",
+)
 hle.write_text(s)
 
 replace(
@@ -236,8 +311,9 @@ replace(
     '    const char* root = std::getenv("NX_GAME_ROOT");\n    std::ifstream in((root ? std::string(root) : data_root()) + "/game.ini");',
 )
 
-# Read packaged shader translations from the immutable derivation; diagnostic
-# and generated files continue to use NX_DATA_ROOT.
+# Read packaged shader translations and shader metadata from the immutable
+# derivation; diagnostic outputs, pipeline caches, and progress files continue
+# to use NX_DATA_ROOT.
 shaders = Path("runtime/src/nvn/nvn_shaders.cpp")
 s = shaders.read_text()
 old = 'const std::string path = plat::data_root() + "/spirv.pak";'
@@ -255,4 +331,40 @@ if old not in s:
     raise SystemExit("SPIR-V path patch target missing")
 s = s.replace(old,
               'read_whole((std::getenv("NX_GAME_ROOT") ? std::string(std::getenv("NX_GAME_ROOT")) : plat::data_root()) + "/spirv/" + hash + ".spv", out)', 1)
+s = swap(
+    s,
+    '    std::string dir = plat::data_root() + "/spirv/", text;',
+    '    const char* root = std::getenv("NX_GAME_ROOT");\n    std::string dir = (root ? std::string(root) : plat::data_root()) + "/spirv/", text;',
+    "SPIR-V results.tsv dir",
+)
+s = swap(
+    s,
+    '    std::string dir = plat::data_root() + "/spirv/";',
+    '    const char* root = std::getenv("NX_GAME_ROOT");\n    std::string dir = (root ? std::string(root) : plat::data_root()) + "/spirv/";',
+    "SPIR-V lookup dir",
+)
 shaders.write_text(s)
+
+builder = Path("runtime/src/nvn/nvn_pipeline_builder.cpp")
+s = builder.read_text()
+s = swap(
+    s,
+    '    const std::string root = plat::data_root(), progress_path = root + "/pipelines_build.txt";',
+    '    const std::string root = plat::data_root(), progress_path = root + "/pipelines_build.txt";\n'
+    '    const char* env_game_root = std::getenv("NX_GAME_ROOT");\n'
+    '    const std::string game_root = env_game_root ? std::string(env_game_root) : root;',
+    "pipeline builder game_root",
+)
+s = swap(
+    s,
+    '    const std::string programs_path = root + "/spirv/programs.tsv", compute_path = root + "/spirv/compute.tsv";',
+    '    const std::string programs_path = game_root + "/spirv/programs.tsv", compute_path = game_root + "/spirv/compute.tsv";',
+    "pipeline builder programs/compute paths",
+)
+s = swap(
+    s,
+    '        for (const auto& r : read_tsv(root + "/spirv/results.tsv")) {',
+    '        for (const auto& r : read_tsv(game_root + "/spirv/results.tsv")) {',
+    "pipeline builder results.tsv path",
+)
+builder.write_text(s)
