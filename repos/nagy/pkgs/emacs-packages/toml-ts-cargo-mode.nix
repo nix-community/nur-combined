@@ -5,7 +5,7 @@
   ...
 }:
 let
-  upstream = builtins.getFlake "github:nagy/toml-ts-cargo-mode/ce8e40ee38be540fa73f747329ad42bf4a2f1861";
+  upstream = builtins.getFlake "github:nagy/toml-ts-cargo-mode/fada7fa3f630b8ca7f23203988b54cdc5dc55cc9";
 in
 (mkEmacsPackage {
   inherit emacs;
