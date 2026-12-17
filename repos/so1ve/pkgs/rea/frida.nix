@@ -3,15 +3,15 @@
 { fetchurl, stdenv }:
 
 let
-  version = "17.23.2";
+  version = "17.31.1";
   sources = {
     "x86_64-linux" = {
-      url = "https://github.com/frida/frida/releases/download/17.23.2/frida-v17.23.2-napi-v8-linux-x64.tar.gz";
-      hash = "sha256-n6j2aM6R6wNxPoVk3k+PveIyIz7pHXKcFnc/3hHbrpU=";
+      url = "https://github.com/frida/frida/releases/download/17.31.1/frida-v17.31.1-napi-v8-linux-x64.tar.gz";
+      hash = "sha256-MN8Npde7MPnSUvPc9an9jvCbajiXJTA2jWbI+lnvTw8=";
     };
     "aarch64-linux" = {
-      url = "https://github.com/frida/frida/releases/download/17.23.2/frida-v17.23.2-napi-v8-linux-arm64.tar.gz";
-      hash = "sha256-EQg/AWpCnodQbNaBZr0URdqP69UGok7fP2xKmno+qf4=";
+      url = "https://github.com/frida/frida/releases/download/17.31.1/frida-v17.31.1-napi-v8-linux-arm64.tar.gz";
+      hash = "sha256-wi5luM79dVz3xvYNGN5y/4AGWcETXWx8pCiUXLATeQw=";
     };
   };
   source =
