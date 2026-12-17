@@ -34,7 +34,7 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "rea";
-  version = "7.1.0";
+  version = "7.2.0";
 
   src = fetchFromGitHub {
     owner = "morluto";
@@ -42,10 +42,10 @@ buildNpmPackage (finalAttrs: {
     # Keep the revision identical to the release tag returned by nix-update.
     # Using `tag` adds refs/tags/ and makes prefixed releases look changed daily.
     rev = "rea-agents-${finalAttrs.version}";
-    hash = "sha256-z2vRwBQ5mYwGiCGNWqPXWOKd2KtoQuRBqfk5CVEopaU=";
+    hash = "sha256-nwvTyF9j/Hpo4H+F8xwiWxJoEsqwXTzWeMs17fr4VmU=";
   };
 
-  npmDepsHash = "sha256-j/9FPLiyrpq2ztrVIsyx3rjGds2c/hygSYfLvmSiyoY=";
+  npmDepsHash = "sha256-XxeR0aO5B4ADtqOnBKIIGjxDKYliR6fbGDpkKAUGqTs=";
   # REA's source build uses Node 24 (.nvmrc), including TypeScript transforms.
   nodejs = nodejs_24;
   # Install the matching, hash-pinned Frida binding ourselves instead of letting
