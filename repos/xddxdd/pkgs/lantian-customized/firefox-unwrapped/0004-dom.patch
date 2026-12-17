@@ -1375,7 +1375,7 @@ new file mode 100644
 index 000000000000..ac1a3d778923
 --- /dev/null
 +++ b/dom/base/StealthSessionDeclaration.cpp
-@@ -0,0 +1,350 @@
+@@ -0,0 +1,352 @@
 +/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -1496,7 +1496,9 @@ index 000000000000..ac1a3d778923
 +    nsAutoCString language;
 +    intl::OrSessionLanguage(language);
 +    if (!language.IsEmpty()) {
-+      (void)aContext->SetLanguageOverride(language);
++      ErrorResult rv;
++      aContext->SetLanguageOverride(language, rv);
++      rv.SuppressException();
 +    }
 +  }
 +}
