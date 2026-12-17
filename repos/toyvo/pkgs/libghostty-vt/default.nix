@@ -14,6 +14,7 @@
   fetchurl,
   zig_0_17,
   pkg-config,
+  cctools,
   ...
 }:
 let
@@ -54,7 +55,10 @@ stdenv.mkDerivation (finalAttrs: {
   nativeBuildInputs = [
     pkg-config
     zig_0_17
-  ];
+  ]
+  # Zig spawns Apple's `libtool`/`nmedit` by name when linking the fat
+  # static lib on darwin; neither is in the default build PATH.
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ cctools ];
 
   dontSetZigDefaultFlags = true;
 
@@ -70,11 +74,19 @@ stdenv.mkDerivation (finalAttrs: {
 
   doCheck = false;
 
+  # Upstream ships the dylib with an `@rpath/...` install name; in the
+  # store nothing adds an rpath for consumers, so dyld can't find it at
+  # runtime (neovim's build runs the freshly linked binary for helptags).
+  postInstall = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    install_name_tool -id $out/lib/libghostty-vt.${version}.dylib $out/lib/libghostty-vt.${version}.dylib
+  '';
+
   meta = {
     description = "Portable terminal-emulation C library (Ghostty VT)";
     homepage = "https://ghostty.org";
     license = lib.licenses.mit;
-    platforms = lib.platforms.linux;
+    # Neovim links this unconditionally on every OS, so darwin needs it too.
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
     pkgConfigModules = [
       "libghostty-vt"
       "libghostty-vt-static"
