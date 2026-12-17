@@ -13,7 +13,7 @@ let
 in
 stdenv.mkDerivation {
   pname = "doh";
-  version = "0.1-unstable-2026-11-23";
+  version = "0.1-unstable-2026-12-16";
   meta = {
     description = "Stand-alone application for DoH (DNS-over-HTTPS) name resolves and lookups";
     homepage = "https://github.com/curl/doh";
@@ -26,8 +26,8 @@ stdenv.mkDerivation {
   src = fetchFromGitHub {
     owner = "curl";
     repo = "doh";
-    rev = "3e00e915a54e4f9cae1ce1068bc3cb55b47ff5d9";
-    hash = "sha256-zZMHxXik8fRpxwTQdO9F33JLs7YTNb4vBYS80RKZgwA=";
+    rev = "0f89b7e198f8cad1aec38ca77c1ae60113c0d582";
+    hash = "sha256-OTkoLpaLVxa14L0jxX78LkXU8IqPyFcCWUr4BL+88NI=";
   };
 
   nativeBuildInputs = [ curl ];
