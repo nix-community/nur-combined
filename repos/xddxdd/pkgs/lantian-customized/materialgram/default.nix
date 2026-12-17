@@ -15,6 +15,8 @@ let
       ./0005-Option-to-disable-stories.patch
     ];
 
+    stripExclude = old.stripExclude or [ ];
+
     meta = old.meta // {
       description = "${old.meta.description} (Without anti-features)";
       maintainers = with lib.maintainers; [ xddxdd ];

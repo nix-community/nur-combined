@@ -22,7 +22,7 @@ buildGo127Module (finalAttrs: {
   vendorHash = "sha256-59Gyma8dIyt3yum3HOmKHRVLMaJRCAKaNTqjeWqFdQI=";
 
   postPatch = ''
-    substituteInPlace go.mod --replace-fail "go 1.27.5" "go 1.27.4"
+    find . \( -name go.mod -or -name "go.work" \) -type f -exec sed -i -e 's/^go .*/go ${finalAttrs.passthru.go.version}/g' {} \;
   '';
 
   buildInputs = [ olm ];

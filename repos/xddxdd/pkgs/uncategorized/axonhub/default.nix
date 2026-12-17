@@ -67,10 +67,7 @@ buildGoModule (finalAttrs: {
   proxyVendor = true;
 
   postPatch = ''
-    for f in go.mod llm/go.mod; do
-      sed -i 's/^go 1\.27\.5$/go 1.27.4/' "$f"
-      grep -qx 'go 1\.27\.4' "$f"
-    done
+    find . \( -name go.mod -or -name "go.work" \) -type f -exec sed -i -e 's/^go .*/go ${finalAttrs.passthru.go.version}/g' {} \;
   '';
 
   preBuild = ''

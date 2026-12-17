@@ -23,7 +23,7 @@ buildGoModule (finalAttrs: {
   vendorHash = "sha256-R+sRSt5JygU1JTfGW96Yw7eu0x5IJxDbfpbNmuIPXZ4=";
 
   postPatch = ''
-    substituteInPlace go.mod --replace-fail "go 1.27.5" "go 1.27.4"
+    find . \( -name go.mod -or -name "go.work" \) -type f -exec sed -i -e 's/^go .*/go ${finalAttrs.passthru.go.version}/g' {} \;
   '';
 
   ldflags = [

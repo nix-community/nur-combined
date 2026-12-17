@@ -18,10 +18,10 @@ buildGo127Module (finalAttrs: {
   sourceRoot = "bifrost-transports-v${finalAttrs.version}/transports";
 
   postPatch = ''
-    substituteInPlace go.mod --replace-fail "go 1.27.4" "go 1.27.3"
+    sed -i -e 's/^go .*/go ${finalAttrs.passthru.go.version}/' go.mod
     grep -oP '^\t\Kgithub\.com/maximhq/bifrost/\S+' go.mod | sort -u | while read -r mod; do
       printf 'replace %s => ../%s\n' "$mod" "''${mod#github.com/maximhq/bifrost/}" >> go.mod
-      substituteInPlace "../''${mod#github.com/maximhq/bifrost/}/go.mod" --replace-fail "go 1.27.4" "go 1.27.3"
+      sed -i -e 's/^go .*/go ${finalAttrs.passthru.go.version}/' "../''${mod#github.com/maximhq/bifrost/}/go.mod"
     done
   '';
 
