@@ -27,6 +27,9 @@
       nixosModules.xsetwall = ./modules/xsetwall.nix;
       homeManagerModules.xsetwall = ./modules/xsetwall.nix;
 
+      nixosModules.tailremote = ./modules/tailremote.nix;
+      homeManagerModules.tailremote = ./modules/tailremote.nix;
+
       devShells = forAllSystems (system:
         let pkgs = import nixpkgs { inherit system; };
         in {

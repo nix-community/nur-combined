@@ -41,6 +41,7 @@
   grimoire = pkgs.callPackage ./pkgs/grimoire { };
   therapist = pkgs.callPackage ./pkgs/therapist { };
   multi-scrobbler = pkgs.callPackage ./pkgs/multi-scrobbler { };
+  tailremote = pkgs.callPackage ./pkgs/tailremote { };
   hylo = pkgs.callPackage ./pkgs/hylo {
     inherit (pkgs.swiftPackages)
       swift-corelibs-foundation
