@@ -13,7 +13,7 @@
 }:
 
 let
-  version = "1.2.21";
+  version = "1.2.22";
   cudaCapabilities = cudaPackages.backendStdenv.cudaCapabilities;
   cudaArchitectures = lib.concatMapStringsSep ";" (lib.replaceStrings
     [ "." ]
@@ -65,7 +65,7 @@ let
       owner = "mw00";
       repo = "project-maya";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-3C30/my7PWPqBaleOQbvffPn+psS/8POKs/sQVHJons=";
+      hash = "sha256-xp70Ph6S7hVRLSHV/ufwMeRdh7sH2EHxEFsED2m+gj0=";
     };
 
     __structuredAttrs = true;

@@ -9,7 +9,7 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "bilibili";
-  version = "1.21.1-1";
+  version = "1.21.2-1";
 
   bilibiliSrc = fetchFromGitHub {
     owner = "msojocs";
@@ -20,7 +20,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   src = fetchurl {
     url = "https://github.com/msojocs/bilibili-linux/releases/download/v${finalAttrs.version}/bilibili-asar-v${finalAttrs.version}.tar.gz";
-    hash = "sha256-+GPSQNXBVIwoPk/v6eWs51EMVaAf/wWEF7DKdpgBl24=";
+    hash = "sha256-M3rN91dGs19cKS6l5k+vmw4Uqho9AHpwFiYlSRvGjeI=";
   };
   __structuredAttrs = true;
   strictDeps = true;

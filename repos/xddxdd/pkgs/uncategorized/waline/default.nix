@@ -16,7 +16,7 @@ buildNpmPackage (finalAttrs: {
   strictDeps = true;
   sourceRoot = "package";
 
-  npmDepsHash = "sha256-xIGk5v7ZSLUMMDPhn8wDWNizIimVMJzlCR/UrMCyd0I=";
+  npmDepsHash = "sha256-VI/iLrayvNImgWliPTzUJ2zmwqq9jKyUkMFmc96K3XQ=";
 
   patches = [ ./runtime-path.patch ];
 

@@ -6,12 +6,12 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "hack3ric-flow";
-  version = "0.2.0-unstable-2026-12-14";
+  version = "0.3.0-unstable-2026-12-17";
   src = fetchFromGitHub {
     owner = "hack3ric";
     repo = "flow";
-    rev = "92f1b00d0753351ecdab55022d1f9594ff6b7fdc";
-    hash = "sha256-518DuyNoh1sieV7WMYnZRrpRykk9O3ZyUVce7gczUf0=";
+    rev = "293e63e33283db78fc188eceafb2963759dab5b5";
+    hash = "sha256-t/vomgyIor7VmDi1cfCg0Norm5czWstnoD3/oO++JsY=";
   };
   __structuredAttrs = true;
   strictDeps = true;
