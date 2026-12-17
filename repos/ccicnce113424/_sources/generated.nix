@@ -351,10 +351,10 @@
   };
   waywallen-bin = {
     pname = "waywallen-bin";
-    version = "0.7.0";
+    version = "0.7.1";
     src = fetchurl {
-      url = "https://github.com/waywallen/waywallen/releases/download/v0.7.0/waywallen-0.7.0-x86_64.AppImage";
-      sha256 = "sha256-TYEk9PnRetjG6yxz/9v97x30r58XGIzjvFMvXpejUdQ=";
+      url = "https://github.com/waywallen/waywallen/releases/download/v0.7.1/waywallen-0.7.1-x86_64.AppImage";
+      sha256 = "sha256-eoLy3gOCcofwp5GAQVA31LZyTj7SoXfVBC4ZCs+U+hk=";
     };
   };
   waywallen-display-bin = {
