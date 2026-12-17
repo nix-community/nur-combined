@@ -114,27 +114,13 @@ in
           };
           server = {
             address = mkOption {
-              description = ''
-                Address and port to bind to.
-
-                ::: {.note}
-                At least one of {option}`services.rustypaste.settings.server.address` and
-                {option}`services.rustypaste.settings.server.socket` needs to be set.
-                :::
-              '';
-              type = nullOr str;
-              default = null;
-              example = "127.0.0.1:8000";
+              description = "Address and port to bind to";
+              type = str;
+              default = "0.0.0.0:42206";
+              example = "127.0.0.1:42206";
             };
             socket = mkOption {
-              description = ''
-                Unix domain socket to additionally bind to.
-
-                ::: {.note}
-                At least one of {option}`services.rustypaste.settings.server.address` and
-                {option}`services.rustypaste.settings.server.socket` needs to be set.
-                :::
-              '';
+              description = "Unix domain socket to additionally bind to";
               type = nullOr path;
               default = "/run/rustypaste/rustypaste.sock";
             };
