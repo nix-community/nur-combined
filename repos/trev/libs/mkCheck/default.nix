@@ -95,6 +95,9 @@ else
   in
 
   if check ? src && lib.isDerivation check.src then
+    let
+      installCheck = check.src.doInstallCheck or false;
+    in
     check.src.overrideAttrs (
       _: prev:
       # extraAttrs still holds the package itself as src
@@ -102,10 +105,19 @@ else
       // {
         inherit name;
         # nixpkgs forces doCheck off and drops check inputs when the build platform can't run the package (cross),
-        # so promote the check inputs to build inputs and run the check from the build phase instead
-        buildInputs = (prev.buildInputs or [ ]) ++ (prev.checkInputs or [ ]);
+        # so promote the check inputs to build inputs and run the check from the build phase instead.
+        # The install check's inputs are kept too, where the package has them (the derivation's
+        # doInstallCheck is off when it can't run), after the check inputs as in stdenv, so the build
+        # sees the same inputs as the package (mkSwiftPackage's artifacts are built with them)
+        buildInputs =
+          (prev.buildInputs or [ ])
+          ++ (prev.checkInputs or [ ])
+          ++ lib.optionals installCheck (prev.installCheckInputs or [ ]);
         nativeBuildInputs =
-          (prev.nativeBuildInputs or [ ]) ++ (prev.nativeCheckInputs or [ ]) ++ nativeCheckInputs;
+          (prev.nativeBuildInputs or [ ])
+          ++ (prev.nativeCheckInputs or [ ])
+          ++ lib.optionals installCheck (prev.nativeInstallCheckInputs or [ ])
+          ++ nativeCheckInputs;
         env = (prev.env or { }) // (extraAttrs.env or { });
         # keep the build hooks (mkRustPackage restores target/ in preBuild), skip the build itself
         dontBuild = false;

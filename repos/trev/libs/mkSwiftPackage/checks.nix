@@ -23,6 +23,25 @@ let
     echo '// bumped' > $out/Sources/Fixture/Extra/Extra.swift
   '';
 
+  # fails if the build (after the artifacts were restored) didn't compile the
+  # package's own targets, or compiled a dependency again
+  assertOnlyPackageBuilt = ''
+    if [ -n "$swiftpmArtifacts" ]; then
+      changed() {
+        find .build $(if [ -d .build-test ]; then echo .build-test; fi) \
+          -newer "$NIX_BUILD_TOP/restored" -ipath "$1" -print
+      }
+      if ! changed '*fixture*.o' | grep --quiet .; then
+        echo "the package wasn't built" >&2
+        exit 1
+      fi
+      if changed '*ArgumentParser*' | grep . || changed '*Numerics*' | grep . || changed '*RealModule*' | grep .; then
+        echo "the dependency was rebuilt" >&2
+        exit 1
+      fi
+    fi
+  '';
+
   mkFixture =
     args:
     pkgs.mkSwiftPackage (
@@ -50,22 +69,7 @@ let
 
         # after both the build and check phases, only the package's own targets
         # were compiled
-        preInstall = ''
-          if [ -n "$swiftpmArtifacts" ]; then
-            changed() {
-              find .build $(if [ -d .build-test ]; then echo .build-test; fi) \
-                -newer "$NIX_BUILD_TOP/restored" -ipath "$1" -print
-            }
-            if ! changed '*fixture*.o' | grep --quiet .; then
-              echo "the package wasn't built" >&2
-              exit 1
-            fi
-            if changed '*ArgumentParser*' | grep . || changed '*Numerics*' | grep . || changed '*RealModule*' | grep .; then
-              echo "the dependency was rebuilt" >&2
-              exit 1
-            fi
-          fi
-        '';
+        preInstall = assertOnlyPackageBuilt;
       }
       // args
     );
@@ -75,6 +79,20 @@ let
     # as the check phase runs there too
     postInstall = ''
       test -e .build-test/release/FixtureTests.swiftmodule
+    '';
+  };
+
+  # a check built from the package restores the artifacts too, with the same
+  # inputs, including the install check's, so it doesn't compile the
+  # dependencies again
+  fromPackage = pkgs.mkCheck "mkSwiftPackage-check-from-package" {
+    src = fixture;
+    script = ''
+      flagsArray=(-c release)
+      concatTo flagsArray swiftpmFlags swiftpmFlagsArray
+      TERM=dumb swift build --disable-sandbox "''${flagsArray[@]}"
+
+      ${assertOnlyPackageBuilt}
     '';
   };
 
@@ -172,4 +190,6 @@ assert !(builtins.tryEval hashedWithResolved.drvPath).success;
     test "$(${lib.getExe hashed})" = "hello from swift"
     touch $out
   '';
+
+  check-from-package = fromPackage;
 }

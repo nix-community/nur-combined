@@ -12,12 +12,15 @@ let
 
   existingInput = command "mkchecks-existing-input";
   addedInput = command "mkchecks-added-input";
+  installCheckInput = command "mkchecks-install-check-input";
 
   source = pkgs.stdenvNoCC.mkDerivation {
     pname = "mkchecks-source";
     version = "1";
     src = pkgs.writeTextDir "fixture.txt" "fixture";
     nativeCheckInputs = [ existingInput ];
+    doInstallCheck = true;
+    nativeInstallCheckInputs = [ installCheckInput ];
 
     dontBuild = true;
 
@@ -59,6 +62,9 @@ let
     version = "1";
     src = pkgs.writeTextDir "fixture.txt" "fixture";
     nativeCheckInputs = [ existingInput ];
+    # nixpkgs forces doInstallCheck off too, and the package doesn't get these
+    doInstallCheck = true;
+    nativeInstallCheckInputs = [ installCheckInput ];
 
     dontBuild = true;
 
@@ -130,6 +136,7 @@ let
       packages = [ addedInput ];
       script = ''
         test "$(mkchecks-existing-input)" = mkchecks-existing-input
+        test "$(mkchecks-install-check-input)" = mkchecks-install-check-input
         test "$(mkchecks-added-input)" = mkchecks-added-input
         test "$(cat fixture.txt)" = fixture
       '';
@@ -153,6 +160,7 @@ let
       packages = [ addedInput ];
       script = ''
         test "$(mkchecks-existing-input)" = mkchecks-existing-input
+        test -z "$(command -v mkchecks-install-check-input)"
         test "$(mkchecks-added-input)" = mkchecks-added-input
         test "$(cat fixture.txt)" = fixture
         touch "$TMPDIR/cross-checked"
