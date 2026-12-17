@@ -15,6 +15,6 @@ jobs:
     with:
       category: tools
       packages: >-
-        amber-lsp code996 dnspick honk-bin ipgw kuake-cli neu-cli nodecode-bin
-        qrypt-bin quarkpan quien repkg-bin uipro-cli zlib-cli
+        amber-lsp anneal-bin cargo-anneal code996 dnspick honk-bin ipgw kuake-cli
+        neu-cli nodecode-bin qrypt-bin quarkpan quien repkg-bin uipro-cli zlib-cli
       arm-packages: honk-bin qrypt-bin repkg-bin

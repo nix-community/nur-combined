@@ -116,6 +116,8 @@ CRAFT_APPS = (
 
 DEFAULT_PACKAGES = [
     "amber-lsp",
+    "anneal-bin",
+    "cargo-anneal",
     "code996",
     "craft-suite-bin",
     "dnspick",
@@ -262,6 +264,17 @@ def sri_hash(digest, url):
         raise UpdateError(f"nix prefetch returned no hash for {url}") from error
 
 
+def sri_hash_unpacked(url):
+    result = run(
+        ["nix", "store", "prefetch-file", "--unpack", "--json", url],
+        capture_output=True,
+    )
+    try:
+        return json.loads(result.stdout)["hash"]
+    except (json.JSONDecodeError, KeyError) as error:
+        raise UpdateError(f"nix prefetch returned no unpacked hash for {url}") from error
+
+
 def replace_nix_string(path, name, value):
     if NIX_STRING_RE.fullmatch(value) is None:
         raise UpdateError(f"refusing to write unsafe {name}: {value}")
@@ -354,6 +367,97 @@ def update_honk_bin(system):
         replace_nix_string(path, field, value)
     print(f"Updated honk-bin for {system} to {version}", flush=True)
     validate_package("honk-bin", system)
+
+
+ANNEAL_TOOLCHAIN_ASSET = "anneal-toolchain-linux-x86_64.tar.zst"
+ANNEAL_TOOLCHAIN_LINK_RE = re.compile(
+    r"/releases/tag/(anneal-toolchain-[0-9a-f]{12}-[0-9a-f]{16})"
+)
+
+
+def anneal_release():
+    # The semver prereleases (anneal-v*) carry no assets; their notes link
+    # to the matching per-commit toolchain prerelease.
+    page = 1
+    while True:
+        releases = github_json(
+            "https://api.github.com/repos/google/anneal/releases"
+            f"?per_page=100&page={page}"
+        )
+        for release in releases:
+            tag = release.get("tag_name", "")
+            if release.get("draft") or not tag.startswith("anneal-v"):
+                continue
+            version = tag.removeprefix("anneal-v")
+            if VERSION_RE.fullmatch(version) is None:
+                continue
+            if ANNEAL_TOOLCHAIN_LINK_RE.search(release.get("body") or ""):
+                return release
+        if len(releases) < 100:
+            raise UpdateError("no published anneal-v* release with toolchain link found")
+        page += 1
+
+
+def read_nix_strings(path, names):
+    text = path.read_text()
+    values = {}
+    for name in names:
+        match = re.search(rf'^  {re.escape(name)} = "(.*)";$', text, re.MULTILINE)
+        if match is None:
+            raise UpdateError(f"{name} assignment not found in {path}")
+        values[name] = match.group(1)
+    return values
+
+
+def update_anneal_bin(system):
+    if system != "x86_64-linux":
+        raise UpdateError("anneal-bin is only available for x86_64-linux")
+    release = anneal_release()
+    version = release["tag_name"].removeprefix("anneal-v")
+    match = ANNEAL_TOOLCHAIN_LINK_RE.search(release.get("body") or "")
+    if match is None:
+        raise UpdateError("anneal release notes do not link a toolchain prerelease")
+    toolchain_release = github_json(
+        "https://api.github.com/repos/google/anneal/releases/tags/"
+        + match.group(1)
+    )
+    asset = asset_record(toolchain_release, ANNEAL_TOOLCHAIN_ASSET)
+    url = asset.get("browser_download_url")
+    if not url:
+        raise UpdateError("anneal toolchain asset has no download URL")
+    pins = {
+        "version": version,
+        "url": url,
+        "hash": sri_hash(asset.get("digest") or "", url),
+    }
+    path = REPO_ROOT / "pkgs/tools/anneal/sources" / f"{system}.nix"
+    if read_nix_strings(path, pins) == pins:
+        print(f"anneal-bin is already up to date ({version})", flush=True)
+        return
+    for field, value in pins.items():
+        replace_nix_string(path, field, value)
+    print(f"Updated anneal-bin for {system} to {version}", flush=True)
+    validate_package("anneal-bin", system)
+
+
+def update_cargo_anneal(system):
+    if system != "x86_64-linux":
+        raise UpdateError("cargo-anneal is only available for x86_64-linux")
+    release = anneal_release()
+    version = release["tag_name"].removeprefix("anneal-v")
+    crate_url = f"https://static.crates.io/crates/cargo-anneal/{version}/download"
+    pins = {
+        "version": version,
+        "hash": sri_hash_unpacked(crate_url),
+    }
+    path = REPO_ROOT / "pkgs/tools/anneal/sources/cargo-anneal.nix"
+    if read_nix_strings(path, pins) == pins:
+        print(f"cargo-anneal is already up to date ({version})", flush=True)
+        return
+    for field, value in pins.items():
+        replace_nix_string(path, field, value)
+    print(f"Updated cargo-anneal for {system} to {version}", flush=True)
+    validate_package("cargo-anneal", system)
 
 
 def update_binary_package(package, system):
@@ -464,6 +568,12 @@ def update_rea():
 
 
 def update_package(package, system):
+    if package == "anneal-bin":
+        update_anneal_bin(system)
+        return
+    if package == "cargo-anneal":
+        update_cargo_anneal(system)
+        return
     if package == "honk-bin":
         update_honk_bin(system)
         return

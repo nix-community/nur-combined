@@ -24,8 +24,10 @@
   overlays = import ./overlays; # nixpkgs overlays
 
   amber-lsp = pkgs.callPackage ./pkgs/tools/amber-lsp { };
+  anneal-bin = pkgs.callPackage ./pkgs/tools/anneal/binary.nix { };
   cangjie = pkgs.callPackage ./pkgs/lang/cangjie { inherit cangjieBuildPkgs; };
   cangjie-bin = pkgs.callPackage ./pkgs/lang/cangjie/binary.nix { };
+  cargo-anneal = pkgs.callPackage ./pkgs/tools/anneal/default.nix { };
   code996 = pkgs.callPackage ./pkgs/tools/code996 { };
   dnspick = pkgs.callPackage ./pkgs/tools/dnspick { };
   folia-major-bin = pkgs.callPackage ./pkgs/apps/folia-major/binary.nix { };

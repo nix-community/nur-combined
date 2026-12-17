@@ -9,6 +9,43 @@ Package expressions live under `pkgs/apps`, `pkgs/tools`, and `pkgs/lang`.
 Those directories are only for organization: exported attribute names, update
 commands, and NUR consumers stay flat.
 
+Packages that cannot be cross-platform because upstream ships only Linux
+artifacts or because they depend on Linux-specific facilities are listed under
+[Platform limitations](#platform-limitations).
+
+## Platform limitations
+
+Most packages are built from source and follow their `meta.platforms`
+declaration. Packages that are inherently tied to Linux, or to a single Linux
+architecture, are listed here:
+
+| Package(s) | Supported platforms | Limitation |
+| --- | --- | --- |
+| `anneal-bin`, `cargo-anneal` | `x86_64-linux` | Upstream publishes the Anneal toolchain only as an x86_64 Linux archive; `cargo-anneal` is packaged against that toolchain. |
+| `cangjie`, `cangjie-bin` | `x86_64-linux` | The Cangjie SDK and runtime hardcode `linux_x86_64_cjnative` library paths and the x86_64 dynamic linker. |
+| `folia-major-bin` | `x86_64-linux` | This package uses upstream's Linux x86_64 release; upstream does not publish a Linux ARM64 build, and the wallpaper helper requires Wayland. |
+| `ghost-downloader-3` | `x86_64-linux` | This package wraps only the upstream Linux x86_64 AppImage; it is not cross-platform. |
+| `netviz-bin` | `x86_64-linux` | The upstream release bundle contains only Linux x86_64 binaries. |
+| `nodecode-bin` | `x86_64-linux` | Upstream's published release is Linux x86_64 only; there is no ARM64 Linux binary. |
+| `oh-dsh-bin` | `x86_64-linux` | Upstream provides only an x86_64 Linux AppImage and the packaged runtime uses an FHS wrapper. |
+| `winpodx-bin` | `x86_64-linux` | Upstream provides only an x86_64 Linux AppImage for integrating Windows applications into the Linux desktop. |
+| `craft-suite-bin`, `artcraft-launcher-bin`, `cadcraft-bin`, `deckcraft-bin`, `designcraft-bin`, `effectcraft-bin`, `figcraft-bin`, `filmcraft-bin`, `gridcraft-bin`, `lightcraft-bin`, `pdfcraft-bin`, `photocraft-bin`, `soundcraft-bin`, `vectorcraft-bin`, `wordcraft-bin` | `x86_64-linux`, `aarch64-linux` | Only Linux releases are packaged; macOS and Windows are not supported. |
+| `honk-bin` | `x86_64-linux`, `aarch64-linux` | Honk is a Linux eBPF transparent proxy requiring Linux 6.12+, cgroup v2, bpffs, and NFQUEUE; it cannot run on macOS or Windows. |
+| `meatshell`, `meatshell-bin` | Linux (`meatshell`); `x86_64-linux`, `aarch64-linux` (`meatshell-bin`) | MeatShell is a Linux desktop SSH/terminal client using Wayland/X11/GTK libraries; upstream binaries cover only the two listed architectures. |
+| `neomacs-bin` | `x86_64-linux`, `aarch64-linux` | Upstream publishes only Linux binaries for these architectures. |
+| `nyaterm-bin` | `x86_64-linux`, `aarch64-linux` | Upstream publishes only Linux AppImages for these architectures; the source package is not exported. |
+| `qrypt-bin` | `x86_64-linux`, `aarch64-linux` | Upstream publishes only Linux binaries; FUSE mounting also depends on Linux `/dev/fuse`. |
+| `rea`, `rea-full` | `x86_64-linux`, `aarch64-linux` | REA relies on Linux process utilities and Linux Frida bindings; no macOS or Windows build is packaged. |
+| `repkg-bin` | `x86_64-linux`, `aarch64-linux` | Upstream self-contained .NET releases are published only for these Linux architectures. |
+| `seekey` | Linux | Seekey is a Wayland keyboard visualizer using libinput, udev, systemd, and Wayland; it cannot run on macOS or Windows. |
+| `attic-cache-image` | Linux (OCI image) | This is a Linux container image built with `dockerTools.buildLayeredImage`. |
+
+Source packages with `meta.platforms = lib.platforms.unix` (`amber-lsp`,
+`dnspick`, `kuake-cli`, `neu-cli`, `quarkpan`) are limited to Unix-like
+platforms (including Cygwin, not native Windows), but they are not restricted
+to Linux or to a single architecture. Other source packages (`code996`, `ipgw`,
+`quien`, `uipro-cli`, `zlib-cli`) declare `lib.platforms.all`.
+
 ## REA
 
 `rea` packages [REA](https://github.com/morluto/rea), a reverse engineering CLI
@@ -114,6 +151,13 @@ not use upstream's `current`-link layout, so automatic self-updates default to
 off; the upstream installer is not included. Keep `update.mode` set to `off`
 if reusing an existing configuration that enabled it. Updating this checkout
 does not upgrade your installed profile or NixOS/Home Manager generation.
+
+If `nodecode` still reports an older version or a missing `nodecode-context`
+dependency, check `type -a nodecode` and `readlink -f "$(command -v nodecode)"`.
+An older source-built package can remain active until its Home Manager or NixOS
+generation is rebuilt. Select `nodecode-bin` in that configuration, then update
+its NUR input and rebuild. `nix run .#nodecode-bin` runs this package directly
+without switching your installed generation.
 
 Upstream may enable its background gateway automatically on first launch in
 your account's home. Install persistently before using it. After a Nix upgrade,
@@ -304,6 +348,35 @@ it is available on `PATH`; otherwise pass `--video-width` and
 `--video-height`. The package is included in the default update set, and CI
 builds both architectures. Update ARM64 pins with
 `nix run .#update -- --arch aarch64-linux repkg-bin`.
+
+## Anneal
+
+Anneal is packaged in two parts:
+
+- `anneal-bin` packages the official prebuilt x86_64 Linux toolchain archive.
+  It contains only the toolchain archive and **does not include the
+  `cargo-anneal` CLI**.
+- `cargo-anneal` builds the CLI from the published crates.io release; it does
+  not bundle the toolchain archive.
+
+Use the CLI with the pinned toolchain archive:
+
+```console
+archive="$(nix build --no-link --print-out-paths .#anneal-bin)/share/anneal/anneal-toolchain-linux-x86_64.tar.zst"
+nix run .#cargo-anneal -- setup --local-archive "$archive"
+nix run .#cargo-anneal -- verify --request request.json
+nix run .#update -- anneal-bin cargo-anneal
+```
+
+Installing `cargo-anneal` also makes `cargo anneal` available as a Cargo
+subcommand. Without `--local-archive`, `cargo anneal setup` downloads the
+upstream archive pinned in the crate; both packages follow the same
+`anneal-v*` release.
+
+Both packages are x86_64 Linux only. The archive binaries use
+`/lib64/ld-linux-x86-64.so.2` and `$ORIGIN` RPATHs, so on NixOS they require a
+standard glibc loader path (such as `programs.nix-ld` or an FHS environment).
+Both packages are included in daily tools updates.
 
 ## Update packages
 
