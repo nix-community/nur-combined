@@ -256,6 +256,16 @@ fonts.packages = with pkgs.trev; [
 ];
 ```
 
+### [pnpm-latest](https://github.com/pnpm/pnpm)
+
+Fast, disk space efficient package manager for JavaScript; latest release, built from source ahead of nixpkgs' `pnpm_12`
+
+```nix
+packages = with pkgs.trev; [
+  pnpm
+];
+```
+
 ### [protoc-gen-connect-openapi](https://github.com/sudorandom/protoc-gen-connect-openapi)
 
 Protobuf plugin for generating OpenAPI specs matching the Connect RPC interface

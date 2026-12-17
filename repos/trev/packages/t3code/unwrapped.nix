@@ -22,7 +22,8 @@
   writeDarwinBundle,
   xcbuild,
   fetchPnpmDeps,
-  pnpm_12,
+  # nixpkgs' pnpm_12 is too old for upstream's lockfile, see ../pnpm
+  pnpm-latest ? callPackage ../pnpm { },
   pnpmConfigHook,
   pnpmBuildHook,
   cacert,
@@ -35,7 +36,7 @@ stdenv.mkDerivation (
     electron = electron_44;
     # Upstream package.json requires Node.js 26; the nixpkgs default is still 24.
     nodejs = nodejs_26;
-    pnpm = pnpm_12;
+    pnpm = pnpm-latest;
     desktopIcon =
       if stdenv.hostPlatform.isDarwin then
         "assets/prod/black-macos-1024.png"
@@ -45,7 +46,7 @@ stdenv.mkDerivation (
   in
   {
     pname = "t3code-unwrapped";
-    version = "0.1.14";
+    version = "0.1.16";
     strictDeps = true;
     __structuredAttrs = true;
 
@@ -53,7 +54,7 @@ stdenv.mkDerivation (
       owner = "pingdotgg";
       repo = "t3code";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-sR8dtnMN4GgSDIxpHf184n5LmclPPLGXsw+twSI/IlE=";
+      hash = "sha256-g7iwYrCBnxcIZ/oOC7JmHyY3Z32dVq6R5j0+1MJtw8M=";
     };
 
     postPatch = ''
@@ -117,7 +118,7 @@ stdenv.mkDerivation (
         ;
 
       fetcherVersion = 5;
-      hash = "sha256-OOWOuXgI5fEcdAF+SjJnJW5waKB9vMxHHYk1JtesL1o=";
+      hash = "sha256-knQiHSpNtu9qI3Ac52SGrejLsU7AXlQuZpyKH/a18Yg=";
     };
 
     preBuild = ''

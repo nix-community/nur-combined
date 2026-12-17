@@ -32,6 +32,7 @@ in
   nix-scan = pkgs.callPackage ./nix-scan { };
   opengrep = pkgs.callPackage ./opengrep { };
   paper-mono = pkgs.callPackage ./paper-mono { };
+  pnpm-latest = pkgs.callPackage ./pnpm { };
   protoc-gen-connect-openapi = pkgs.callPackage ./protoc-gen-connect-openapi { };
   pysentry = pkgs.callPackage ./pysentry { };
   qsvenc = pkgs.callPackage ./qsvenc { };
