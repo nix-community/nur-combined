@@ -69,10 +69,9 @@ Code patches (not just env) bring more Windows opts across:
   telemetry so `GT5_AUTO_DETAIL` works on Linux/macOS.
 - `vulkan-win-defaults.patch` — makes `VK_IMAGE_POOL`, `VK_RB_ASYNC`,
   `VK_PIPELINE_PREBUILD`, and `VK_CONST_DIRECT` default on (unless `=0`),
-  matching Windows.
-- `linux-vk-vcache.patch` — `VK_VCACHE` on Linux via soft-dirty write tracking
-  (`/proc/self/pagemap` + `clear_refs`), matching Windows `GetWriteWatch`.
-  Needs 4 KB pages; `PS3_NO_WRITE_WATCH=1` or `VK_VCACHE=0` turns it off.
+  matching Windows. (`VK_VCACHE` stays Windows-only: Linux has no unprivileged
+  per-range equivalent to `GetWriteWatch` without process-wide `clear_refs`
+  TLB shootdowns.)
 - `metal-blend-constant.patch` — adds the blend constant factors
   (`0x8001`..`0x8004`) and `set_blend_color` to the Metal backend, matching
   Vulkan. Without it the macOS menu text does not draw.

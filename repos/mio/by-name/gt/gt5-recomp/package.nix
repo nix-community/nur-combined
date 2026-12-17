@@ -119,7 +119,6 @@ stdenv.mkDerivation {
     patch --directory=ps3recomp --strip=1 < ${./vulkan-win-defaults.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-blend-constant.patch}
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
-      patch --directory=ps3recomp --strip=1 < ${./linux-vk-vcache.patch}
       patch --directory=ps3recomp --strip=1 < ${./linux-resizable-window.patch}
     ''}
     ${lib.optionalString stdenv.hostPlatform.isAarch64 ''
@@ -238,7 +237,8 @@ stdenv.mkDerivation {
 
     # Race-oriented defaults that cut CPU work on the RSX walker (the usual
     # bottleneck on Linux Vulkan). Overridable via the environment:
-    #   - diag off: GCM_DRAIN_STAT, PAD_TRACE
+    #   - diag off: leave GCM_DRAIN_STAT and PAD_TRACE unset (ps3recomp checks
+    #     getenv() != NULL, so setting them to 0 would turn them on)
     #   - no rear-view / bumper mirror pass: PS3_NO_MIRROR
     #   - fewer AI cars: PS3_RACE_CARS=6
     #   - no cockpit interiors: PS3_NO_INTERIOR
@@ -257,8 +257,6 @@ stdenv.mkDerivation {
     export SPU_DMA_REPEAT_SECS="''${SPU_DMA_REPEAT_SECS:-100000}"
     export SPURS_EXTRA_SPUS="''${SPURS_EXTRA_SPUS:-2}"
     export GCM_PARK_GRACE_MS="''${GCM_PARK_GRACE_MS:-600000}"
-    export GCM_DRAIN_STAT="''${GCM_DRAIN_STAT:-0}"
-    export PAD_TRACE="''${PAD_TRACE:-0}"
     export PAD_BACKGROUND="''${PAD_BACKGROUND:-1}"
     export PS3_NO_MIRROR="''${PS3_NO_MIRROR:-1}"
     export PS3_RACE_CARS="''${PS3_RACE_CARS:-6}"
@@ -274,19 +272,15 @@ stdenv.mkDerivation {
       export VK_IMAGE_POOL_MB="''${VK_IMAGE_POOL_MB:-512}"
       export PS3RECOMP_VK_NO_READBACK="''${PS3RECOMP_VK_NO_READBACK:-1}"
       export PS3RECOMP_VK_ASYNC_SHADERS="''${PS3RECOMP_VK_ASYNC_SHADERS:-1}"
-      # Vulkan opts default on in code now (vulkan-win-defaults.patch /
-      # linux-vk-vcache.patch); keep the same knobs overridable here. Set =0
-      # to turn one off.
+      # Vulkan opts default on in code now (vulkan-win-defaults.patch); keep the
+      # same knobs overridable here. Set =0 to turn one off.
       #   VK_IMAGE_POOL: reuse released images (~900 create/free per race sec);
       #     one Linux report saw brief glitches with it on
       #   VK_RB_ASYNC / VK_PIPELINE_PREBUILD / VK_CONST_DIRECT: Windows defaults
-      #   VK_VCACHE: keep converted draws while guest pages stay unwritten
-      #     (Linux soft-dirty; PS3_NO_WRITE_WATCH=1 disables)
       export VK_IMAGE_POOL="''${VK_IMAGE_POOL:-1}"
       export VK_RB_ASYNC="''${VK_RB_ASYNC:-1}"
       export VK_PIPELINE_PREBUILD="''${VK_PIPELINE_PREBUILD:-1}"
       export VK_CONST_DIRECT="''${VK_CONST_DIRECT:-1}"
-      export VK_VCACHE="''${VK_VCACHE:-1}"
     ''}
     cd "$data"
     exec "${placeholder "out"}/libexec/gt5" "${placeholder "out"}/share/gt5-recomp/EBOOT.elf" "$@"
