@@ -117,6 +117,7 @@ let
       darwinModules.darwin = { };
       homeConfigurations.home = { };
       homeModules.module = { };
+      lib.hello = name: "Hello, ${name}!";
       nixosConfigurations.laptop = { };
     }
   );
@@ -224,6 +225,8 @@ pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
     assert builtins.attrNames globalAttrsFixture.darwinModules == [ "darwin" ];
     assert builtins.attrNames globalAttrsFixture.homeConfigurations == [ "home" ];
     assert builtins.attrNames globalAttrsFixture.homeModules == [ "module" ];
+    assert builtins.attrNames globalAttrsFixture.lib == [ "hello" ];
+    assert globalAttrsFixture.lib.hello "world" == "Hello, world!";
     assert builtins.attrNames globalAttrsFixture.nixosConfigurations == [ "laptop" ];
     pkgs.runCommand "mkFlake-global-attrs" { } ''
       touch $out

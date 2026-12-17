@@ -26,6 +26,7 @@ let
     "homeConfigurations"
     "homeModules"
     "hydraJobs"
+    "lib"
     "libs"
     "nixosConfigurations"
     "nixosModules"
