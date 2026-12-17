@@ -119,6 +119,7 @@ stdenv.mkDerivation {
     patch --directory=ps3recomp --strip=1 < ${./vulkan-win-defaults.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-blend-constant.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-stencil-depth-color.patch}
+    patch --directory=ps3recomp --strip=1 < ${./metal-present-region.patch}
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
       patch --directory=ps3recomp --strip=1 < ${./linux-resizable-window.patch}
     ''}
@@ -130,6 +131,7 @@ stdenv.mkDerivation {
       # while boot_main ran the guest there and never serviced the main
       # queue. Run the guest on its own thread on macOS.
       patch --directory=ps3recomp --strip=1 < ${./darwin-main-thread.patch}
+      patch --directory=ps3recomp --strip=1 < ${./macos-keyboard.patch}
     ''}
 
     # macOS's /usr/lib/libcrypto.dylib aborts on load ("loading libcrypto in

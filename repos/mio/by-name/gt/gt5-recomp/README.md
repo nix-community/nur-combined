@@ -80,6 +80,14 @@ Code patches (not just env) bring more Windows opts across:
   from B) and clamps depth instead of clipping, so glyph stencil geometry
   outside the clip range still reaches the stencil buffer. Without it the
   macOS dialog text is blank.
+- `metal-present-region.patch` — implements `present_region` and `present_frame`
+  in the Metal backend so the window shows only the display buffer's top-left
+  region. GT5 renders 1280x720 into a 2048x1080 surface; without it the picture
+  stays in the top-left corner of the window.
+- `macos-keyboard.patch` — reads the macOS keyboard through CoreGraphics
+  (`CGEventSourceKeyState`) and checks focus with `NSApp.isActive`, because the
+  Metal backend never initialises or pumps SDL video. Without it the keyboard
+  fallback never sees focus or keys on macOS.
 
 The launcher always applies race-oriented fast defaults (diag logging off,
 `PS3_NO_MIRROR`, `PS3_RACE_CARS=6`, `PS3_NO_INTERIOR`, `GT5_AUTO_DETAIL`) and

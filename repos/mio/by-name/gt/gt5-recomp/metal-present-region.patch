@@ -1,0 +1,241 @@
+--- a/libs/video/rsx_metal_backend.m
++++ b/libs/video/rsx_metal_backend.m
+@@ -2672,23 +2672,24 @@
+  * the non-scaling form: a cross whose negative weight grows where the 3x3
+  * neighbourhood has headroom), at the source's texel spacing, then the video
+  * out's gamma. sharp = 0 is the plain sample. */
+-"struct PresentP { float gamma; float sharp; float2 px; };\n"
++"struct PresentP { float gamma; float sharp; float2 px; float2 uvscale; };\n"
+ "fragment float4 eng_present_fs(BOut i [[stage_in]],\n"
+ "                               texture2d<float> src [[texture(0)]],\n"
+ "                               sampler s [[sampler(0)]],\n"
+ "                               constant PresentP& p [[buffer(0)]]) {\n"
+-"    float4 c = src.sample(s, i.uv);\n"
++"    float2 uv = i.uv * p.uvscale;\n"
++"    float4 c = src.sample(s, uv);\n"
+ "    if (p.sharp > 0.0) {\n"
+ "        float2 d = p.px;\n"
+-"        float3 a  = saturate(src.sample(s, i.uv + float2(-d.x, -d.y)).rgb);\n"
+-"        float3 b  = saturate(src.sample(s, i.uv + float2( 0.0, -d.y)).rgb);\n"
+-"        float3 cc = saturate(src.sample(s, i.uv + float2( d.x, -d.y)).rgb);\n"
+-"        float3 l  = saturate(src.sample(s, i.uv + float2(-d.x,  0.0)).rgb);\n"
++"        float3 a  = saturate(src.sample(s, uv + float2(-d.x, -d.y)).rgb);\n"
++"        float3 b  = saturate(src.sample(s, uv + float2( 0.0, -d.y)).rgb);\n"
++"        float3 cc = saturate(src.sample(s, uv + float2( d.x, -d.y)).rgb);\n"
++"        float3 l  = saturate(src.sample(s, uv + float2(-d.x,  0.0)).rgb);\n"
+ "        float3 e  = saturate(c.rgb);\n"
+-"        float3 r  = saturate(src.sample(s, i.uv + float2( d.x,  0.0)).rgb);\n"
+-"        float3 g  = saturate(src.sample(s, i.uv + float2(-d.x,  d.y)).rgb);\n"
+-"        float3 h  = saturate(src.sample(s, i.uv + float2( 0.0,  d.y)).rgb);\n"
+-"        float3 k  = saturate(src.sample(s, i.uv + float2( d.x,  d.y)).rgb);\n"
++"        float3 r  = saturate(src.sample(s, uv + float2( d.x,  0.0)).rgb);\n"
++"        float3 g  = saturate(src.sample(s, uv + float2(-d.x,  d.y)).rgb);\n"
++"        float3 h  = saturate(src.sample(s, uv + float2( 0.0,  d.y)).rgb);\n"
++"        float3 k  = saturate(src.sample(s, uv + float2( d.x,  d.y)).rgb);\n"
+ "        float3 mn = min(min(min(l, e), min(r, b)), h);\n"
+ "        mn += min(mn, min(min(a, cc), min(g, k)));\n"
+ "        float3 mx = max(max(max(l, e), max(r, b)), h);\n"
+@@ -2903,7 +2904,7 @@
+ 
+ /* ---- staging ------------------------------------------------------------- */
+ 
+-static void eng_encode_and_commit(id<MTLTexture> present_dst);
++static void eng_encode_and_commit(id<MTLTexture> present_dst, u32 crop_w, u32 crop_h);
+ 
+ static id<MTLBuffer> eng_stage_buffer_acquire(u32 cap)
+ {
+@@ -2949,7 +2950,7 @@
+     if ((u64)start + bytes > ENG_STAGE_MAX) {
+         /* Submit and wait rather than drop the rest of the frame; everything
+          * already recorded has been encoded, so the arena is free again. */
+-        eng_encode_and_commit(nil);
++        eng_encode_and_commit(nil, 0, 0);
+         return eng_stage_reserve(bytes, out_off);
+     }
+     if (start + bytes > s_eng_stage_cap) {
+@@ -3058,7 +3059,7 @@
+ {
+     (void)user;
+     s_ft_flush_reason = reason;
+-    eng_encode_and_commit(nil);
++    eng_encode_and_commit(nil, 0, 0);
+ }
+ 
+ /* ---- resources ----------------------------------------------------------- */
+@@ -4296,11 +4297,18 @@
+  * PS3_SHARPEN this pass sharpens it as it samples. Either one that is off or
+  * fails is skipped. */
+ static void eng_blit_to_display(id<MTLCommandBuffer> cb, id<MTLTexture> src,
+-                                id<MTLTexture> dst)
++                                id<MTLTexture> dst, u32 crop_w, u32 crop_h)
+ {
+     if (!src || !dst || !s_eng_helper_lib) return;
+     eng_post_options();
+     if (s_eng_fxaa) { id<MTLTexture> t = eng_fxaa(cb, src); if (t) src = t; }
++    const u32 src_w = (u32)[src width], src_h = (u32)[src height];
++    if (crop_w && crop_h) {
++        if (crop_w > src_w) crop_w = src_w;
++        if (crop_h > src_h) crop_h = src_h;
++    } else {
++        crop_w = src_w; crop_h = src_h;
++    }
+     if (!s_eng_blit_pso || s_eng_blit_pso_fmt != [dst pixelFormat]) {
+         MTLRenderPipelineDescriptor* pd = [MTLRenderPipelineDescriptor new];
+         pd.vertexFunction   = [s_eng_helper_lib newFunctionWithName:@"eng_fullscreen_vs"];
+@@ -4323,14 +4331,16 @@
+     if (!e) return;
+     [e setRenderPipelineState:s_eng_blit_pso];
+     [e setFragmentTexture:src atIndex:0];
+-    [e setFragmentSamplerState:s_eng_point_sampler atIndex:0];
++    const int scaled = crop_w != (u32)[dst width] || crop_h != (u32)[dst height];
++    [e setFragmentSamplerState:(scaled ? s_eng_linear_sampler : s_eng_point_sampler) atIndex:0];
+     /* The video out's gamma (cellVideoOutSetGamma, the title's brightness
+      * setting): out = in^gamma, as RPCS3's calibration pass applies it. The
+      * sharpening taps are one source texel apart. */
+     { extern float cellAvconfExt_display_gamma(void);
+-      const struct { float gamma, sharp, px[2]; } p = {
++      const struct { float gamma, sharp, px[2], uvscale[2]; } p = {
+           cellAvconfExt_display_gamma(), s_eng_sharpen,
+-          { 1.0f / (float)[src width], 1.0f / (float)[src height] } };
++          { 1.0f / (float)src_w, 1.0f / (float)src_h },
++          { (float)crop_w / (float)src_w, (float)crop_h / (float)src_h } };
+       [e setFragmentBytes:&p length:sizeof p atIndex:0]; }
+     [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+     [e endEncoding];
+@@ -4346,7 +4356,7 @@
+  * in-flight semaphore instead, the same bound the vtable path uses, because
+  * waiting on every frame is the one pattern where a driver cannot hide its
+  * encoding work. */
+-static void eng_encode_and_commit(id<MTLTexture> present_dst)
++static void eng_encode_and_commit(id<MTLTexture> present_dst, u32 crop_w, u32 crop_h)
+ {
+     s_eng_checked_completed = 0;
+     @autoreleasepool {
+@@ -4390,7 +4400,7 @@
+         const uint64_t ft_e0 = PS3_FT_ON() ? ps3_ft_now() : 0;
+         const u32 ft_nrec = s_eng_rec_count;
+         eng_encode_records(cb, stage);
+-        if (present_dst && dst) eng_blit_to_display(cb, present_dst, dst);
++        if (present_dst && dst) eng_blit_to_display(cb, present_dst, dst, crop_w, crop_h);
+         if (drawable) { fps_track_drawable(drawable); [cb presentDrawable:drawable]; }
+         if (ft_e0) ps3_ft_span(PS3_FT_GPU_ENCODE, 0, present_dst ? 1u : 0u, ft_nrec, ft_e0, ps3_ft_now());
+         if (windowed_present) {
+@@ -4485,11 +4495,36 @@
+      * PS3RECOMP_METAL_FPS "guest" figure (and the launcher's title). */
+     rsx_metal_backend_note_guest_frame();
+     id<MTLTexture> src = eng_obj(surface);
+-    if (!src) { eng_encode_and_commit(nil); return; }
+-    eng_encode_and_commit(src);
++    if (!src) { eng_encode_and_commit(nil, 0, 0); return; }
++    eng_encode_and_commit(src, 0, 0);
++    eng_dump_frame(src);
++}
++
++/* The draw engine presents only the top-left w x h texels of a larger
++ * surface (the display buffer's part of it): GT5 renders 1280x720 into a
++ * 2048x1080 target, so the rest is not part of the frame. */
++static void eng_present_region(void* user, u32 surface, u32 w, u32 h)
++{
++    (void)user;
++    rsx_metal_backend_note_guest_frame();
++    id<MTLTexture> src = eng_obj(surface);
++    if (!src) { eng_encode_and_commit(nil, 0, 0); return; }
++    eng_encode_and_commit(src, w, h);
+     eng_dump_frame(src);
+ }
+ 
++/* A display buffer drawn at a scale (rsx_draw_backend.present_frame): the
++ * top-left w x h texels are the frame, shown as they are. */
++static void eng_present_frame(void* user, u32 surface, u32 w, u32 h)
++{
++    (void)user;
++    rsx_metal_backend_note_guest_frame();
++    id<MTLTexture> src = eng_obj(surface);
++    if (!src) { eng_encode_and_commit(nil, 0, 0); return; }
++    eng_encode_and_commit(src, w, h);
++    eng_dump_frame(src);
++}
++
+ static void eng_readback(void* user, u32 surface, u32 x, u32 y, u32 w, u32 h,
+                          void* out, u32 out_pitch)
+ {
+@@ -4534,7 +4569,7 @@
+         const u32 snap = eng_depth_snapshot(user, depth, (u32)[src width],
+                                                         (u32)[src height]);
+         if (!snap) return -1;
+-        eng_encode_and_commit(nil);
++        eng_encode_and_commit(nil, 0, 0);
+         if (!s_eng_checked_completed) { eng_obj_release(user, snap); return -1; }
+         id<MTLTexture> resolved = eng_obj(snap);
+         id<MTLCommandBuffer> cb = [s_queue commandBuffer];
+@@ -4598,6 +4633,8 @@
+     .clear_color_rect     = eng_clear_color_rect,
+     .clear_depth_stencil_rect = eng_clear_depth_stencil_rect,
+     .present              = eng_present,
++    .present_region       = eng_present_region,
++    .present_frame        = eng_present_frame,
+     .readback             = eng_readback,
+ };
+ 
+--- a/libs/video/tests/test_metal_present_post.m
++++ b/libs/video/tests/test_metal_present_post.m
+@@ -14,10 +14,10 @@
+ enum { W = 32, H = 32 };
+ typedef unsigned char px4[4];          /* BGRA8 */
+ 
+-static id<MTLTexture> tex(MTLTextureUsage usage)
++static id<MTLTexture> tex(MTLTextureUsage usage, unsigned w, unsigned h)
+ {
+     MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+-                                                                                  width:W height:H mipmapped:NO];
++                                                                                  width:w height:h mipmapped:NO];
+     d.usage = usage;
+     d.storageMode = MTLStorageModeShared;
+     id<MTLTexture> t = [s_dev newTextureWithDescriptor:d];
+@@ -28,13 +28,13 @@
+ /* One present of `in` with the given options; the result in `out`. */
+ static void present(const px4* in, px4* out, int fxaa, float sharpen)
+ {
+-    id<MTLTexture> src = tex(MTLTextureUsageShaderRead);
+-    id<MTLTexture> dst = tex(MTLTextureUsageRenderTarget);
++    id<MTLTexture> src = tex(MTLTextureUsageShaderRead, W, H);
++    id<MTLTexture> dst = tex(MTLTextureUsageRenderTarget, W, H);
+     [src replaceRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0 withBytes:in bytesPerRow:W * 4];
+     s_eng_fxaa = fxaa;
+     s_eng_sharpen = sharpen;
+     id<MTLCommandBuffer> cb = [s_queue commandBuffer];
+-    eng_blit_to_display(cb, src, dst);
++    eng_blit_to_display(cb, src, dst, 0, 0);
+     [cb commit];
+     [cb waitUntilCompleted];
+     assert(cb.status == MTLCommandBufferStatusCompleted);
+@@ -110,6 +110,29 @@
+         present(in, out, 1, 1.0f);
+         assert(!memcmp(out[row + 5], in[row + 5], 4) && !memcmp(out[row + 26], in[row + 26], 4));
+ 
++        /* present_region: only the top-left 16x16 of the surface is the
++         * frame. The right half is a different shade, so presenting the whole
++         * surface would show it. */
++        for (int y = 0; y < H; y++)
++            for (int x = 0; x < W; x++)
++                grey(in[y * W + x], x < 16 ? 0x40 : 0xC0, 0xFF);
++        {
++            enum { CW = 16, CH = 16 };
++            id<MTLTexture> src = tex(MTLTextureUsageShaderRead, W, H);
++            id<MTLTexture> dst = tex(MTLTextureUsageRenderTarget, CW, CH);
++            [src replaceRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0 withBytes:in bytesPerRow:W * 4];
++            s_eng_fxaa = 0;
++            s_eng_sharpen = 0.0f;
++            id<MTLCommandBuffer> cb = [s_queue commandBuffer];
++            eng_blit_to_display(cb, src, dst, CW, CH);
++            [cb commit];
++            [cb waitUntilCompleted];
++            assert(cb.status == MTLCommandBufferStatusCompleted);
++            px4 crop[CW * CH];
++            [dst getBytes:crop bytesPerRow:CW * 4 fromRegion:MTLRegionMake2D(0, 0, CW, CH) mipmapLevel:0];
++            for (int i = 0; i < CW * CH; i++) assert(crop[i][0] == 0x40);
++        }
++
+         puts("test_metal_present_post: ok");
+     }
+     return 0;
