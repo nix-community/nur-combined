@@ -1,6 +1,6 @@
---- a/src-tauri/src/core_runtime.rs	2026-09-22 00:24:37.198690379 -0700
-+++ b/src-tauri/src/core_runtime.rs	2026-09-22 00:24:40.350943763 -0700
-@@ -1684,6 +1684,22 @@
+--- a/src-tauri/crates/ecpa-runtime/src/fs_utils.rs
++++ b/src-tauri/crates/ecpa-runtime/src/fs_utils.rs
+@@ -243,6 +243,22 @@
              .join("Application Support")
              .join("com.cpa.gui"));
      }
@@ -9,7 +9,7 @@
 +        if let Some(dir) = env::var_os("EASYCLIPROXYAPI_DATA_DIR") {
 +            return Ok(PathBuf::from(dir));
 +        }
-+        if !executable_dir.join(PORTABLE_APP_MANIFEST_FILE).is_file() {
++        if !executable_dir.join("portable-app.json").is_file() {
 +            let data_home = env::var_os("XDG_DATA_HOME")
 +                .map(PathBuf::from)
 +                .or_else(|| {

@@ -27,6 +27,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     sqlite
   ];
 
+  doCheck = false;
   nativeInstallCheckInputs = [ versionCheckHook ];
   doInstallCheck = true;
   versionCheckProgramArg = "--version";

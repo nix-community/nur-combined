@@ -7,12 +7,16 @@
   aiohttp-retry,
   backoff,
   boto3,
+  certifi,
   click,
   colorama,
+  cryptography,
   fastapi,
   filelock,
   inquirerpy,
   nix-update-script,
+  opentelemetry-api,
+  packaging,
   paramiko,
   pathspec,
   prettytable,
@@ -52,11 +56,15 @@ buildPythonPackage (finalAttrs: {
     aiohttp-retry
     backoff
     boto3
+    certifi
     click
     colorama
+    cryptography
     fastapi
     filelock
     inquirerpy
+    opentelemetry-api
+    packaging
     paramiko
     pathspec
     prettytable
