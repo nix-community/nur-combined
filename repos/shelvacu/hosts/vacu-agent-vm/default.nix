@@ -66,6 +66,7 @@
     - `scanitall`
     - `toyota-navdisc`
     - `funcache`
+    - `DepotDownloader` (our fork at https://git.uninsane.org/shelvacu/DepotDownloader/, not upstream)
 
     push to your fork and PR (that is, assume asking for a change is also asking for a PR), I can always just close it if that's not what I wanted:
     - `gallery-dl`
