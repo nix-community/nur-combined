@@ -2578,10 +2578,10 @@
     };
     "control-panel-for-twitter" = buildMozillaXpiAddon {
       pname = "control-panel-for-twitter";
-      version = "4.99.8";
+      version = "4.99.9";
       addonId = "{5cce4ab5-3d47-41b9-af5e-8203eea05245}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5374060/control_panel_for_twitter-4.99.8.xpi";
-      sha256 = "91abb31d2d42ecc37f59d56a98d2434041e7c2843dfb3e9b0c4226a99d09e8f5";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5413028/control_panel_for_twitter-4.99.9.xpi";
+      sha256 = "ea8771a5cc7f7940cb1f8bbdbf4b7079de7895ffbd842c013dbd9932583df93d";
       meta = with lib;
       {
         homepage = "https://soitis.dev/control-panel-for-twitter";
@@ -2597,10 +2597,10 @@
     };
     "control-panel-for-youtube" = buildMozillaXpiAddon {
       pname = "control-panel-for-youtube";
-      version = "1.39.0";
+      version = "1.40.0";
       addonId = "control-panel-for-youtube@jbscript.dev";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5399897/control_panel_for_youtube-1.39.0.xpi";
-      sha256 = "9d9530988d3f8c068c0fc18b9ad96c29971fe6d27c3ad7655789328f6cdf5da8";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5413991/control_panel_for_youtube-1.40.0.xpi";
+      sha256 = "f873cf632693a02e752433fbf408d4a3bd4d030620dbbec816848192f0e42f82";
       meta = with lib;
       {
         homepage = "https://soitis.dev/control-panel-for-youtube";
@@ -3115,10 +3115,10 @@
     };
     "danish-language-pack" = buildMozillaXpiAddon {
       pname = "danish-language-pack";
-      version = "162.0.20261214.154921";
+      version = "163.0.20261216.90508";
       addonId = "langpack-da@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5404099/dansk_da_language_pack-162.0.20261214.154921.xpi";
-      sha256 = "5c09b324391509474fddb7992570cb9ef705f3943069ee03193ef2af1700c23b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5415071/dansk_da_language_pack-163.0.20261216.90508.xpi";
+      sha256 = "0bd348aab3e8188c27010b207f269197bf4acdf50d0cd67a014848773789b691";
       meta = with lib;
       {
         description = "Firefox Language Pack for Dansk (da) – Danish";
@@ -3233,10 +3233,10 @@
     };
     "dashlane" = buildMozillaXpiAddon {
       pname = "dashlane";
-      version = "6.2651.1";
+      version = "6.2651.2";
       addonId = "jetpack-extension@dashlane.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5402960/dashlane-6.2651.1.xpi";
-      sha256 = "a405695c432f4ae530727df7e36cf3b45bf11057f8b52eb4a2be3b0ea9d39250";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5415764/dashlane-6.2651.2.xpi";
+      sha256 = "cbd352fa9b4cbac002ff13e35694f3c689e49d6f0f0c74b19f12c06d2daae857";
       meta = with lib;
       {
         homepage = "https://www.dashlane.com";
@@ -3333,10 +3333,10 @@
     };
     "deutsch-de-language-pack" = buildMozillaXpiAddon {
       pname = "deutsch-de-language-pack";
-      version = "162.0.20261214.154921";
+      version = "163.0.20261216.90508";
       addonId = "langpack-de@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5404103/deutsch_de_language_pack-162.0.20261214.154921.xpi";
-      sha256 = "e485ff1b657c8648082ba4e34cecee36058a169f818a217067a16b9065a56444";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5415070/deutsch_de_language_pack-163.0.20261216.90508.xpi";
+      sha256 = "ff3b193d82543bbe34f8c76b39f3855a6a3da38734e0e14f8efac3b98a54c1d6";
       meta = with lib;
       {
         description = "Firefox Language Pack for Deutsch (de) – German";
@@ -3994,10 +3994,10 @@
     };
     "elasticvue" = buildMozillaXpiAddon {
       pname = "elasticvue";
-      version = "2.0.1";
+      version = "2.0.2";
       addonId = "{2879bc11-6e9e-4d73-82c9-1ed8b78df296}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5340682/elasticvue-2.0.1.xpi";
-      sha256 = "caa09908a7cba978a04c3ff9dff7a445fb3d9f06b8a55b8dc5bf3e708f775b0a";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5413095/elasticvue-2.0.2.xpi";
+      sha256 = "301f915e37964f53c5e2511f200a5efd49d58a9d56256d598f02dfc03192e8c7";
       meta = with lib;
       {
         homepage = "https://elasticvue.com/";
@@ -4829,10 +4829,10 @@
     };
     "french-language-pack" = buildMozillaXpiAddon {
       pname = "french-language-pack";
-      version = "162.0.20261214.154921";
+      version = "163.0.20261216.90508";
       addonId = "langpack-fr@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5404006/francais_language_pack-162.0.20261214.154921.xpi";
-      sha256 = "42fbd36124ddc5ad0f5432c139d4aa4ff3b145271931f953a46dea4f6277193b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5414969/francais_language_pack-163.0.20261216.90508.xpi";
+      sha256 = "c5bad998054efe3065ae7a301ad09795125d86cbb6d59111f69276169a410393";
       meta = with lib;
       {
         description = "Firefox Language Pack for Français (fr) – French";
@@ -4866,10 +4866,10 @@
     };
     "gaidhlig-language-pack" = buildMozillaXpiAddon {
       pname = "gaidhlig-language-pack";
-      version = "162.0.20261214.154921";
+      version = "163.0.20261216.90508";
       addonId = "langpack-gd@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5404060/gaidhlig_language_pack-162.0.20261214.154921.xpi";
-      sha256 = "d2a1b371211ca869a5735bb84475b71f13277c4fb9588f3421d5c8a6eb185171";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5414963/gaidhlig_language_pack-163.0.20261216.90508.xpi";
+      sha256 = "6e5327ee16945c9860e5cebae86606f865c9cd5d30f8be48cebc086c533338da";
       meta = with lib;
       {
         description = "Firefox Language Pack for Gàidhlig (gd) – Scottish Gaelic";
@@ -4972,10 +4972,10 @@
     };
     "ghostery" = buildMozillaXpiAddon {
       pname = "ghostery";
-      version = "10.6.17";
+      version = "10.6.18";
       addonId = "firefox@ghostery.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5382043/ghostery-10.6.17.xpi";
-      sha256 = "10287acac3eeb65a8653ce2ddda9a1c47f7805f126262bacea2e07ee2c75d571";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5415930/ghostery-10.6.18.xpi";
+      sha256 = "cfa5d9d47156675385c444d0ccf9a6a4e619234e4cb40e80448e67247b049d45";
       meta = with lib;
       {
         homepage = "http://www.ghostery.com/";
@@ -7173,10 +7173,10 @@
     };
     "javascript-restrictor" = buildMozillaXpiAddon {
       pname = "javascript-restrictor";
-      version = "0.25.3";
+      version = "0.26";
       addonId = "jsr@javascriptrestrictor";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5387891/javascript_restrictor-0.25.3.xpi";
-      sha256 = "0bd2bb6a419b1af65e9e0fa60e177f335c8ebfd1472d6b1c773e28c993eedb12";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5416506/javascript_restrictor-0.26.xpi";
+      sha256 = "c5384c4a2f69b5c226c08d0b106e01d998136cd342f394f498d3bda994fd993e";
       meta = with lib;
       {
         homepage = "https://jshelter.org";
@@ -8819,10 +8819,10 @@
     };
     "load-reddit-images-directly" = buildMozillaXpiAddon {
       pname = "load-reddit-images-directly";
-      version = "1.9";
+      version = "2.0";
       addonId = "{4c421bb7-c1de-4dc6-80c7-ce8625e34d24}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4769138/load_reddit_images_directly-1.9.xpi";
-      sha256 = "7242551ae0ce95a09111256caecb492db2e36f4cff3721d8cb7f7bf3369bd819";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5413107/load_reddit_images_directly-2.0.xpi";
+      sha256 = "84399276e805ca0ec6353c8a4eb3f1412c5442ce8adf3be4b64bb2357848a609";
       meta = with lib;
       {
         homepage = "https://github.com/nopperl/load-reddit-images-directly";
@@ -8837,6 +8837,7 @@
           "*://external-preview.redd.it/*"
           "*://preview.redd.it/*"
           "*://cf.preview.redd.it/*"
+          "*://media.redd.it/*"
           "*://www.reddit.com/*"
           "*://www.reddit.com/r/*"
         ];
@@ -10330,10 +10331,10 @@
     };
     "news-feed-eradicator" = buildMozillaXpiAddon {
       pname = "news-feed-eradicator";
-      version = "3.0.6";
+      version = "3.1.0";
       addonId = "@news-feed-eradicator";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5243143/news_feed_eradicator-3.0.6.xpi";
-      sha256 = "856169a225cab22b0b60ce73efadea7a7fe25404f8a2bfcf054b6ed2f459a4dd";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5413265/news_feed_eradicator-3.1.0.xpi";
+      sha256 = "4cef83d08710cbecfc6bdcf768c4fb4e6748fb1d6201c659f0390ad94703fea3";
       meta = with lib;
       {
         homepage = "https://west.io/news-feed-eradicator";
@@ -11184,10 +11185,10 @@
     };
     "paperpile" = buildMozillaXpiAddon {
       pname = "paperpile";
-      version = "1.0.135";
+      version = "1.0.141";
       addonId = "firefox-production@paperpile.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5242354/paperpile_addon-1.0.135.xpi";
-      sha256 = "663fcb0a8329275e20e6f8258e9603b05e94dff02c960e2349e1a309d1ff161f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5414055/paperpile_addon-1.0.141.xpi";
+      sha256 = "f833cf9de4e46755dcccfd2eb8ac3c09c1310ee91919d9c47f8764f28afd77ac";
       meta = with lib;
       {
         homepage = "https://paperpile.com/?welcome";
@@ -12537,10 +12538,10 @@
     };
     "raindropio" = buildMozillaXpiAddon {
       pname = "raindropio";
-      version = "6.6.91";
+      version = "6.8.9";
       addonId = "jid0-adyhmvsP91nUO8pRv0Mn2VKeB84@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4570192/raindropio-6.6.91.xpi";
-      sha256 = "643aa5fff66f0c41e648003127f44253b6eadf997d2632fb76ad390d2eaed1e4";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5407149/raindropio-6.8.9.xpi";
+      sha256 = "f252c384ea7a45aa6d1df746907dfb86991ba4f53fabdedd055edddc7d3809a6";
       meta = with lib;
       {
         homepage = "https://raindrop.io";
@@ -13262,10 +13263,10 @@
     };
     "readwise-highlighter" = buildMozillaXpiAddon {
       pname = "readwise-highlighter";
-      version = "0.18.3";
+      version = "0.18.4";
       addonId = "team@readwise.io";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5055403/readwise_highlighter-0.18.3.xpi";
-      sha256 = "16917743ac16f651d0944b0d472876fe8040bec978e29446a134c6e8e828131f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5415540/readwise_highlighter-0.18.4.xpi";
+      sha256 = "c48bf3d820609ccf76588beca29ef496adffe034cd685eb5304aa3c7ca3e8b25";
       meta = with lib;
       {
         homepage = "https://read.readwise.io";
@@ -13290,10 +13291,10 @@
     };
     "recap" = buildMozillaXpiAddon {
       pname = "recap";
-      version = "2.8.9";
+      version = "2.8.10";
       addonId = "info@recapthelaw.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4938599/recap_195534-2.8.9.xpi";
-      sha256 = "12384ad7d9f76548163c56982866f1d5375e71210d70f6d60d8ee7af88beb24d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5419127/recap_195534-2.8.10.xpi";
+      sha256 = "f10093bbcd0a0dda42b7ee08dcfc9e590d201aefe2fde2028ea7895e416864c7";
       meta = with lib;
       {
         homepage = "https://free.law/recap/";
@@ -14046,10 +14047,10 @@
     };
     "scots-language-pack" = buildMozillaXpiAddon {
       pname = "scots-language-pack";
-      version = "162.0.20261214.154921";
+      version = "163.0.20261216.90508";
       addonId = "langpack-sco@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5404109/scots_language_pack-162.0.20261214.154921.xpi";
-      sha256 = "243db409d88db12c6a4c3f5ba0070a4439d5fced9fcd1eea789daab91cf521a0";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5415054/scots_language_pack-163.0.20261216.90508.xpi";
+      sha256 = "7acb2b090ed3f2ed127864081143567be4a873a2eb25aa6b4a68654a2c2a3dcf";
       meta = with lib;
       {
         description = "Firefox Language Pack for Scots (sco)";
@@ -15626,10 +15627,10 @@
     };
     "tft-trade-extension" = buildMozillaXpiAddon {
       pname = "tft-trade-extension";
-      version = "3.0.64";
+      version = "3.0.66";
       addonId = "{3df9c1b1-fddd-4c8f-9b79-13d23f33aa48}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5408725/tft_trade_extension-3.0.64.xpi";
-      sha256 = "576b790be42478e0ad6feee7e0994d8506eaf598b8aba2541b87a2e56bee066e";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5418273/tft_trade_extension-3.0.66.xpi";
+      sha256 = "a3efb5b2ef54354fed0ef8f83884471d7ba4eb2019379aad723a0ac5ac719391";
       meta = with lib;
       {
         description = "An extension which integrates Discord branded tools into your browser. It provides safer and easier trading in Path of Exile.";
@@ -15660,13 +15661,16 @@
           "https://www.pathofexile.com/guild/*"
           "https://www.pathofexile.com/my-guild/*"
           "https://*.pathofexile.com/trade*"
+          "https://*.pathofexile2.com/*/trade*"
           "https://*.pathofexile2.com/trade*"
+          "https://pathofexile2.com/*/trade*"
           "https://pathofexile2.com/trade*"
           "https://pathofexile2.kakaogames.com/trade*"
           "https://poe.game.daum.net/trade*"
           "https://poe.game.qq.com/trade*"
           "https://poe.kakaogames.com/trade*"
           "https://www.pathofexile.com/trade*"
+          "https://www.pathofexile2.com/*/trade*"
           "https://www.pathofexile2.com/trade*"
         ];
         platforms = platforms.all;
@@ -15822,10 +15826,10 @@
     };
     "toggl-button-time-tracker" = buildMozillaXpiAddon {
       pname = "toggl-button-time-tracker";
-      version = "4.11.31";
+      version = "4.11.32";
       addonId = "toggl-button@toggl.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5382807/toggl_button_time_tracker-4.11.31.xpi";
-      sha256 = "99a9b8986c05f878d5fd27efb6594711c49d372e1182c19b1b9b346feb0be5e0";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5415200/toggl_button_time_tracker-4.11.32.xpi";
+      sha256 = "228dffa419d91f33321c0694a71b2f5b3c368ddea32abab96c0d53c6c74c4444";
       meta = with lib;
       {
         homepage = "https://toggl.com/track/";
@@ -16321,10 +16325,10 @@
     };
     "tunnelbear-vpn-firefox" = buildMozillaXpiAddon {
       pname = "tunnelbear-vpn-firefox";
-      version = "4.5.0";
+      version = "4.6.0";
       addonId = "browser@tunnelbear.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4970889/tunnelbear_vpn_firefox-4.5.0.xpi";
-      sha256 = "bfa5ee24dba2549ab8b3c07bf7e00471e406bcdca330711a4f7fb48091796efa";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5416542/tunnelbear_vpn_firefox-4.6.0.xpi";
+      sha256 = "54c858843736ac8ecaac668fde20a000ff2a1c93ff57df3fb3c81c07f78dacc8";
       meta = with lib;
       {
         homepage = "https://tunnelbear.com";
