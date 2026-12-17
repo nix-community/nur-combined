@@ -6,12 +6,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "route-chain";
-  version = "1.1.0-unstable-2026-01-08";
+  version = "1.1.0-unstable-2026-12-17";
   src = fetchFromGitHub {
     owner = "xddxdd";
     repo = "route-chain";
-    rev = "19cb38b50ab74074c7159c72f77ca7401a0a04e6";
-    hash = "sha256-lYYdu2sQhf/AYR9j88IGXIg8S5ApMyAYJH4RTGu3h78=";
+    rev = "b3e12ed6eb3be1f60b146a299bca62784ce6abbf";
+    hash = "sha256-BFOA6C2YsXEz2pI3mSTktMHL1XSexwlOhJN9diu57uk=";
   };
   __structuredAttrs = true;
   strictDeps = true;
