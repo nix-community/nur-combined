@@ -1,0 +1,45 @@
+--- a/ps3recomp/libs/video/rsx_vulkan_backend.c
++++ b/ps3recomp/libs/video/rsx_vulkan_backend.c
+@@ -1785,14 +1785,26 @@
+         VK_LOG("swapchain images cannot be blit destinations\n"); return -1;
+     }
+ 
+-    u32 nf = 0;
+-    VK_CHECK(pvkGetPhysicalDeviceSurfaceFormatsKHR(s_vk.phys, s_vk.surface, &nf, NULL),
+-             "vkGetPhysicalDeviceSurfaceFormatsKHR");
+-    if (nf == 0) { VK_LOG("surface reports no formats\n"); return -1; }
+-    if (nf > 64) nf = 64;
+-    VkSurfaceFormatKHR fmts[64];
+-    VK_CHECK(pvkGetPhysicalDeviceSurfaceFormatsKHR(s_vk.phys, s_vk.surface, &nf, fmts),
+-             "vkGetPhysicalDeviceSurfaceFormatsKHR");
++    u32 nf;
++    VkSurfaceFormatKHR *fmts;
++    VkResult formats_result;
++    do {
++        nf = 0;
++        VK_CHECK(pvkGetPhysicalDeviceSurfaceFormatsKHR(s_vk.phys, s_vk.surface, &nf, NULL),
++                 "vkGetPhysicalDeviceSurfaceFormatsKHR");
++        if (nf == 0) { VK_LOG("surface reports no formats\n"); return -1; }
++
++        fmts = calloc(nf, sizeof *fmts);
++        if (!fmts) { VK_LOG("could not allocate surface formats\n"); return -1; }
++        formats_result = pvkGetPhysicalDeviceSurfaceFormatsKHR(s_vk.phys, s_vk.surface, &nf, fmts);
++        if (formats_result == VK_INCOMPLETE) free(fmts);
++    } while (formats_result == VK_INCOMPLETE);
++    if (formats_result != VK_SUCCESS || nf == 0) {
++        VK_LOG("surface format enumeration failed (VkResult %d, count %u)\n",
++               (int)formats_result, nf);
++        free(fmts);
++        return -1;
++    }
+     /* UNORM, not SRGB: the offscreen target holds the guest's values as-is. */
+     VkSurfaceFormatKHR fmt = fmts[0];
+     if (nf == 1 && fmts[0].format == VK_FORMAT_UNDEFINED) {
+@@ -1804,6 +1816,7 @@
+             for (u32 i = 0; i < nf; i++)
+                 if (fmts[i].format == pref[k]) { fmt = fmts[i]; found = 1; break; }
+     }
++    free(fmts);
+     VkFormatProperties fp;
+     pvkGetPhysicalDeviceFormatProperties(s_vk.phys, fmt.format, &fp);
+     if (!(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT)) {

@@ -137,6 +137,16 @@ Rebase `linux-port.patch` / `darwin-port.patch` / `main-posix-paths.patch` /
 `stubs-param-sfo-vfs.patch` if the new tag moves the touched hunks, then
 `nix build .#project-grand-tourer-advanced`.
 
+## Linux window regression test
+
+Run `./by-name/pr/project-grand-tourer-advanced/test-vulkan-window.sh ./result/bin/GT6Recomp`
+from an x86-64 Linux Wayland session with glibc, Vulkan, a C compiler, and
+Vulkan headers available.
+The test makes the first format enumeration report more than 64 formats and
+return `VK_INCOMPLETE`. It checks that the game retries and creates a swapchain.
+A Weston smoke run submitted a Wayland buffer, then stalled before reaching the
+menu. The run reported 16 missing SPURS job images.
+
 ## What is verified
 
 The Linux and macOS (aarch64) host sources compile with clang against the

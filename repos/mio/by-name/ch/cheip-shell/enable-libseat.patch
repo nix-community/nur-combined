@@ -1,0 +1,52 @@
+diff --git a/shell/Cargo.lock b/shell/Cargo.lock
+index 31c7bce..04533cc 100644
+--- a/shell/Cargo.lock
++++ b/shell/Cargo.lock
+@@ -2509,6 +2509,7 @@ dependencies = [
+  "i-slint-renderer-skia",
+  "i-slint-renderer-software",
+  "input",
++ "libseat",
+  "libudev-sys",
+  "memmap2",
+  "nix",
+@@ -3428,6 +3429,26 @@ dependencies = [
+  "redox_syscall 0.9.5",
+ ]
+ 
++[[package]]
++name = "libseat"
++version = "0.2.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6656c69b6e0366ffb83faa232f3e4fda5fc91161722d140f2c95ce2e90b1ef31"
++dependencies = [
++ "errno",
++ "libseat-sys",
++ "log",
++]
++
++[[package]]
++name = "libseat-sys"
++version = "0.2.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e8a484fa48be5f62a8d3ffed767779d0ab808cfead91de98ef4362d469097dfb"
++dependencies = [
++ "pkg-config",
++]
++
+ [[package]]
+ name = "libudev-sys"
+ version = "0.1.4"
+diff --git a/shell/Cargo.toml b/shell/Cargo.toml
+index 07bcb70..4aba81f 100644
+--- a/shell/Cargo.toml
++++ b/shell/Cargo.toml
+@@ -37,7 +37,7 @@ device = [
+     "native",
+     "slint/backend-linuxkms",
+     "slint/backend-linuxkms-libinput",
+-    "slint/backend-linuxkms-noseat",
++    "slint/backend-linuxkms-libseat",
+     "dep:i-slint-backend-linuxkms",
+     "slint/renderer-femtovg",
+     "slint/renderer-software",

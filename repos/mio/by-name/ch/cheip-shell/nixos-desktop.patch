@@ -1,0 +1,329 @@
+diff --git a/shell/src/controller.rs b/shell/src/controller.rs
+index e201fcc..825a9b5 100644
+--- a/shell/src/controller.rs
++++ b/shell/src/controller.rs
+@@ -792,6 +792,7 @@ pub fn on_key(k: crate::keys::Key) {
+             }
+             if s.screen_off {
+                 s.screen_off = false;
++                crate::keys::SCREEN_OFF.store(false, std::sync::atomic::Ordering::Relaxed);
+                 ui.global::<Shell>().set_screen_off(false);
+                 crate::ctl_bright::screen_on();
+                 if s.live { sys::set_screen(true); }
+@@ -826,6 +827,7 @@ pub fn on_key(k: crate::keys::Key) {
+             if quick && !target.is_empty() && s.call.is_none() {
+                 LAST_POWER.with(|l| l.set(0));
+                 s.screen_off = false;
++                crate::keys::SCREEN_OFF.store(false, std::sync::atomic::Ordering::Relaxed);
+                 crate::keys::touch_activity();
+                 let g = ui.global::<Shell>();
+                 g.set_screen_off(false);
+@@ -857,6 +859,7 @@ pub fn on_key(k: crate::keys::Key) {
+                 return;
+             }
+             s.screen_off = !s.screen_off;
++            crate::keys::SCREEN_OFF.store(s.screen_off, std::sync::atomic::Ordering::Relaxed);
+             if !s.screen_off {
+                 crate::keys::touch_activity();
+             }
+@@ -2642,7 +2645,7 @@ fn install_update(ui: &AppWindow, live: bool) {
+     let weak = ui.as_weak();
+     std::thread::spawn(move || {
+         let _ = std::fs::remove_file("/run/cheip-update-progress");
+-        let child = std::process::Command::new("doas").args(["/usr/libexec/cheip/cheip-helper", "update"]).spawn();
++        let child = std::process::Command::new("/usr/libexec/cheip/cheip-helper").args(["update"]).spawn();
+         let ok = match child {
+             Ok(mut c) => loop {
+                 // apk progress: the last "done/total" line
+diff --git a/shell/src/ctl_settings.rs b/shell/src/ctl_settings.rs
+index bd5d68d..3aa05cc 100644
+--- a/shell/src/ctl_settings.rs
++++ b/shell/src/ctl_settings.rs
+@@ -1191,7 +1191,7 @@ fn app_perms(ui: &AppWindow, id: &str, android: bool) {
+         set.set_info_perm_note(crate::i18n::tr("Reading from Android…").into());
+         let pkg = id.to_string();
+         std::thread::spawn(move || {
+-            let out = std::process::Command::new("doas").args(["-n", "/usr/libexec/cheip/cheip-helper", "android", "perms", &pkg]).output();
++            let out = std::process::Command::new("/usr/libexec/cheip/cheip-helper").args(["android", "perms", &pkg]).output();
+             let text = out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).to_string());
+             let _ = slint::invoke_from_event_loop(move || {
+                 let Some(ui) = crate::controller::ui_handle() else { return };
+diff --git a/shell/src/ctl_wl.rs b/shell/src/ctl_wl.rs
+index 448b73d..c634427 100644
+--- a/shell/src/ctl_wl.rs
++++ b/shell/src/ctl_wl.rs
+@@ -339,6 +339,21 @@ pub fn start(ui: &AppWindow) {
+     PACED.store(installed, Ordering::Relaxed);
+     if let (Some(h), Ok(mut s)) = (&h, SOCKET.lock()) {
+         *s = Some(h.socket.clone());
++        std::env::set_var("WAYLAND_DISPLAY", &h.socket);
++        let sock = h.socket.clone();
++        std::thread::spawn(move || {
++            let _ = std::process::Command::new("dbus-update-activation-environment")
++                .args(["--systemd", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION", "XDG_SESSION_TYPE"])
++                .env("WAYLAND_DISPLAY", &sock)
++                .status();
++            let _ = std::process::Command::new("systemctl")
++                .args(["--user", "import-environment", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION", "XDG_SESSION_TYPE"])
++                .env("WAYLAND_DISPLAY", &sock)
++                .status();
++            let _ = std::process::Command::new("systemctl")
++                .args(["--user", "start", "cheip-graphical-session.service"])
++                .status();
++        });
+     }
+     let socket_now = h.as_ref().map(|h| h.socket.clone());
+     WL.with(|w| w.borrow_mut().handle = h);
+diff --git a/shell/src/keys.rs b/shell/src/keys.rs
+index 91a3245..70bfdc9 100644
+--- a/shell/src/keys.rs
++++ b/shell/src/keys.rs
+@@ -29,6 +29,9 @@ static POWER_HELD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::
+ /// Seconds since the epoch of the last touch or key (screen timeout)
+ pub static LAST_ACTIVITY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+ 
++/// Mirrors controller::State::screen_off for lock-free checks from the libinput hook.
++pub static SCREEN_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
+ /// Seconds since the shell started, on a monotonic clock: setting the date or
+ /// time must not look like hours of inactivity and turn the screen off
+ pub fn mono_secs() -> u64 {
+@@ -46,6 +49,22 @@ pub fn touch_activity() {
+     LAST_ACTIVITY.store(mono_secs(), std::sync::atomic::Ordering::Relaxed);
+ }
+ 
++/// Called from the linuxkms libinput loop so touch/pointer/keyboard activity
++/// resets screen timeout and wakes the screen even without direct /dev/input access.
++pub fn on_libinput_activity() {
++    use slint::ComponentHandle;
++    touch_activity();
++    if SCREEN_OFF.swap(false, std::sync::atomic::Ordering::Relaxed) {
++        let _ = slint::invoke_from_event_loop(|| {
++            if let Some(ui) = crate::controller::ui_handle() {
++                if ui.global::<crate::Shell>().get_screen_off() {
++                    crate::controller::on_key(Key::Power);
++                }
++            }
++        });
++    }
++}
++
+ #[cfg(feature = "native")]
+ pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(on_key: F) {
+     use crate::evdev_lite::{enumerate, EV_KEY, KEY_APPSELECT, KEY_BACK, KEY_HOME, KEY_MENU, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP};
+diff --git a/shell/src/linux_apps.rs b/shell/src/linux_apps.rs
+index 10e939b..fcac67a 100644
+--- a/shell/src/linux_apps.rs
++++ b/shell/src/linux_apps.rs
+@@ -47,8 +47,43 @@ pub fn by_id(id: &str) -> Option<&'static Curated> {
+     CURATED.iter().find(|c| c.pkg == pkg)
+ }
+ 
++fn data_dirs() -> Vec<PathBuf> {
++    let mut dirs = Vec::new();
++    if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
++        if !xdg.is_empty() {
++            dirs.push(PathBuf::from(xdg));
++        }
++    } else if let Ok(home) = std::env::var("HOME") {
++        if !home.is_empty() {
++            dirs.push(PathBuf::from(home).join(".local/share"));
++        }
++    }
++    if let Ok(xdg) = std::env::var("XDG_DATA_DIRS") {
++        for d in xdg.split(':').filter(|s| !s.is_empty()) {
++            let p = PathBuf::from(d);
++            if !dirs.contains(&p) {
++                dirs.push(p);
++            }
++        }
++    }
++    for fallback in ["/run/current-system/sw/share", "/usr/local/share", "/usr/share"] {
++        let p = PathBuf::from(fallback);
++        if !dirs.contains(&p) {
++            dirs.push(p);
++        }
++    }
++    dirs
++}
++
+ fn desktop_path(c: &Curated) -> PathBuf {
+-    PathBuf::from(format!("/usr/share/applications/{}.desktop", c.desktop))
++    let rel = format!("applications/{}.desktop", c.desktop);
++    for dir in data_dirs() {
++        let p = dir.join(&rel);
++        if p.exists() {
++            return p;
++        }
++    }
++    PathBuf::from("/usr/share").join(rel)
+ }
+ 
+ pub fn installed(c: &Curated) -> bool {
+@@ -87,18 +122,23 @@ pub fn icon(c: &Curated) -> Option<PathBuf> {
+     if name.starts_with('/') {
+         return Some(PathBuf::from(name)).filter(|p| p.exists());
+     }
+-    for size in ["256x256", "128x128", "96x96", "64x64", "48x48"] {
+-        let p = PathBuf::from(format!("/usr/share/icons/hicolor/{size}/apps/{name}.png"));
+-        if p.exists() {
+-            return Some(p);
++    for dir in data_dirs() {
++        for size in ["256x256", "128x128", "96x96", "64x64", "48x48"] {
++            let p = dir.join(format!("icons/hicolor/{size}/apps/{name}.png"));
++            if p.exists() {
++                return Some(p);
++            }
++        }
++        let svg = dir.join(format!("icons/hicolor/scalable/apps/{name}.svg"));
++        if svg.exists() {
++            return Some(svg);
++        }
++        let pix = dir.join(format!("pixmaps/{name}.png"));
++        if pix.exists() {
++            return Some(pix);
+         }
+     }
+-    let svg = PathBuf::from(format!("/usr/share/icons/hicolor/scalable/apps/{name}.svg"));
+-    if svg.exists() {
+-        return Some(svg);
+-    }
+-    let pix = PathBuf::from(format!("/usr/share/pixmaps/{name}.png"));
+-    pix.exists().then_some(pix)
++    None
+ }
+ 
+ /// Installed Linux apps: (package, name), for Settings > Storage
+diff --git a/shell/src/main.rs b/shell/src/main.rs
+index 763036d..3546ffc 100644
+--- a/shell/src/main.rs
++++ b/shell/src/main.rs
+@@ -62,5 +62,7 @@ fn main() -> Result<(), slint::PlatformError> {
+     cheip_shell::keys::listen(|k| {
+         let _ = slint::invoke_from_event_loop(move || controller::on_key(k));
+     });
++    #[cfg(feature = "device")]
++    i_slint_backend_linuxkms::set_activity_hook(cheip_shell::keys::on_libinput_activity);
+     ui.run()
+ }
+diff --git a/shell/src/system.rs b/shell/src/system.rs
+index dc13540..c35c66e 100644
+--- a/shell/src/system.rs
++++ b/shell/src/system.rs
+@@ -735,11 +735,9 @@ pub fn run(cmd: &str, args: &[&str]) -> bool {
+     Command::new(cmd).args(args).status().map(|s| s.success()).unwrap_or(false)
+ }
+ 
+-/// Azioni che richiedono root: passano dall'helper con regola doas
++/// Azioni privilegiate o di sistema: delegate allo script cheip-helper
+ pub fn helper(args: &[&str]) -> bool {
+-    let mut full = vec!["/usr/libexec/cheip/cheip-helper"];
+-    full.extend_from_slice(args);
+-    run("doas", &full)
++    run("/usr/libexec/cheip/cheip-helper", args)
+ }
+ 
+ /// A marker file of Cheip OS in /var/lib/cheip, set or cleared. The shell
+@@ -809,9 +807,7 @@ pub fn has_windows_boot() -> bool {
+ 
+ /// The helper's output (Android queries): None when it failed
+ pub fn helper_out(args: &[&str]) -> Option<String> {
+-    let mut full = vec!["/usr/libexec/cheip/cheip-helper"];
+-    full.extend_from_slice(args);
+-    let o = Command::new("doas").args(&full).output().ok()?;
++    let o = Command::new("/usr/libexec/cheip/cheip-helper").args(args).output().ok()?;
+     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
+ }
+ 
+@@ -1323,8 +1319,8 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
+     if unsafe { libc::geteuid() } != 0 {
+         use std::io::Write;
+         let ssid_line = ssid.replace(['\n', '\r'], " ");
+-        let mut child = Command::new("doas")
+-            .args(["-n", "/usr/libexec/cheip/cheip-helper", "wifi-connect"])
++        let mut child = Command::new("/usr/libexec/cheip/cheip-helper")
++            .args(["wifi-connect"])
+             .stdin(std::process::Stdio::piped())
+             .stdout(std::process::Stdio::null())
+             .stderr(std::process::Stdio::piped())
+@@ -1479,11 +1475,9 @@ pub struct BtDev {
+ }
+ 
+ fn btctl(args: &[&str]) -> String {
+-    // through the helper (root): as the user, scan and pair were refused by
+-    // BlueZ and the device list stayed empty
+-    let mut full = vec!["-n", "/usr/libexec/cheip/cheip-helper", "btctl"];
++    let mut full = vec!["btctl"];
+     full.extend_from_slice(args);
+-    let out = Command::new("doas").args(&full).output();
++    let out = Command::new("/usr/libexec/cheip/cheip-helper").args(&full).output();
+     match out {
+         Ok(o) if o.status.success() || !o.stdout.is_empty() => String::from_utf8_lossy(&o.stdout).to_string(),
+         _ => Command::new("bluetoothctl").args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default(),
+diff --git a/shell/vendor/i-slint-backend-linuxkms-1.19.1/calloop_backend.rs b/shell/vendor/i-slint-backend-linuxkms-1.19.1/calloop_backend.rs
+index 7bbfa4b..18b1c94 100644
+--- a/shell/vendor/i-slint-backend-linuxkms-1.19.1/calloop_backend.rs
++++ b/shell/vendor/i-slint-backend-linuxkms-1.19.1/calloop_backend.rs
+@@ -29,7 +29,7 @@ mod input;
+     feature = "libinput",
+     not(any(target_family = "windows", target_vendor = "apple", target_arch = "wasm32"))
+ ))]
+-pub use input::set_touch_hook;
++pub use input::{set_activity_hook, set_touch_hook};
+ /// Cheip OS: every text copied in the shell, for the keyboard's clipboard
+ static CLIP_HOOK: std::sync::OnceLock<fn(&str)> = std::sync::OnceLock::new();
+ 
+@@ -44,6 +44,12 @@ pub fn set_clipboard_hook(f: fn(&str)) {
+ )))]
+ pub fn set_touch_hook(_f: fn(i32, i32, f32, f32)) {}
+ 
++#[cfg(not(all(
++    feature = "libinput",
++    not(any(target_family = "windows", target_vendor = "apple", target_arch = "wasm32"))
++)))]
++pub fn set_activity_hook(_f: fn()) {}
++
+ #[cfg(not(feature = "libseat"))]
+ pub(crate) mod console;
+ 
+diff --git a/shell/vendor/i-slint-backend-linuxkms-1.19.1/calloop_backend/input.rs b/shell/vendor/i-slint-backend-linuxkms-1.19.1/calloop_backend/input.rs
+index 7237387..2d0e437 100644
+--- a/shell/vendor/i-slint-backend-linuxkms-1.19.1/calloop_backend/input.rs
++++ b/shell/vendor/i-slint-backend-linuxkms-1.19.1/calloop_backend/input.rs
+@@ -273,6 +273,7 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
+             // Cheip OS: frame pacing goes to the full rate on any input
+             if matches!(event, input::Event::Touch(_) | input::Event::Pointer(_) | input::Event::Keyboard(_)) {
+                 crate::display::note_input();
++                activity_hook();
+             }
+             if self.libinput_event_hook.as_ref().is_some_and(|hook| hook(&event)) {
+                 continue;
+@@ -602,3 +603,15 @@ fn touch_hook(kind: i32, slot: i32, x: f32, y: f32) {
+         f(kind, slot, x, y);
+     }
+ }
++
++static ACTIVITY_HOOK: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
++
++pub fn set_activity_hook(f: fn()) {
++    let _ = ACTIVITY_HOOK.set(f);
++}
++
++fn activity_hook() {
++    if let Some(f) = ACTIVITY_HOOK.get() {
++        f();
++    }
++}
+diff --git a/shell/vendor/i-slint-backend-linuxkms-1.19.1/lib.rs b/shell/vendor/i-slint-backend-linuxkms-1.19.1/lib.rs
+index 5539ef2..a3906b1 100644
+--- a/shell/vendor/i-slint-backend-linuxkms-1.19.1/lib.rs
++++ b/shell/vendor/i-slint-backend-linuxkms-1.19.1/lib.rs
+@@ -68,7 +68,7 @@ mod display;
+ pub use display::set_runtime_rotation;
+ pub use display::{frame_rate, hold_full_rate, note_input, panel_refresh_hz, set_frame_rate};
+ #[cfg(target_os = "linux")]
+-pub use calloop_backend::{set_clipboard_hook, set_touch_hook};
++pub use calloop_backend::{set_activity_hook, set_clipboard_hook, set_touch_hook};
+ 
+ #[cfg(target_os = "linux")]
+ mod renderer {

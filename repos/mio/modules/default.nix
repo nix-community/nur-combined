@@ -21,6 +21,7 @@ rec {
         local-ai
         toshy
         cutefish
+        cheip
       ];
     }
   );
@@ -34,4 +35,6 @@ rec {
   local-ai = ../by-name/lo/local-ai/module.nix;
   toshy = ../by-name/to/toshy/nixos-module.nix;
   cutefish = ./cutefish.nix;
+  cheip = ./cheip.nix;
+  cheip-os = ./cheip.nix;
 }

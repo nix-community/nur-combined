@@ -149,7 +149,11 @@ let
     # Upstream's source tree is the Windows/D3D12 port. linux-port.patch wires the
     # host runner and the build to ps3recomp's Vulkan RSX backend instead; see the
     # patch header for the list of changes.
-    patches = [ ./linux-port.patch ] ++ lib.optional isDarwin ./darwin-port.patch;
+    patches = [
+      ./linux-port.patch
+    ]
+    ++ lib.optional isLinux ./vulkan-surface-formats.patch
+    ++ lib.optional isDarwin ./darwin-port.patch;
 
     postPatch = ''
       # patches/*.patch in the release were generated on a Windows checkout

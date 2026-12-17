@@ -106,6 +106,13 @@ exportedByName
   wireguird = goV3OverrideAttrs (pkgs.callPackage ./pkgs/wireguird { });
   graphene-hardened-malloc = v3overrideAttrs pkgs.graphene-hardened-malloc;
 
+  cheip-os = cheip-shell.overrideAttrs (old: {
+    passthru = builtins.removeAttrs (old.passthru or { }) [
+      "updateScript"
+      "tests"
+    ];
+  });
+
   miodroid-nftables = (miodroid.override { withNftables = true; }).overrideAttrs (old: {
     passthru = builtins.removeAttrs (old.passthru or { }) [
       "updateScript"
