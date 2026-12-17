@@ -1,7 +1,7 @@
 {
   nixpkgs ? <nixpkgs>,
 }:
-_: prev:
+final: prev:
 let
   inherit (prev) lib;
 
@@ -12,6 +12,13 @@ let
     includeFlakePackages = true;
   };
 
+  # built from final, so callChecks resolves check files against the final package
+  # set like callPackage, with trev and anything later overlays add
+  libs = import ../libs {
+    system = prev.stdenv.buildPlatform.system;
+    pkgs = final;
+  };
+
   # the -latest suffix keeps the packages overlay from replacing nixpkgs' versions,
   # under trev there's nothing to replace, so they're also available without it
   unsuffixed = lib.mapAttrs' (name: lib.nameValuePair (lib.removeSuffix "-latest" name)) (
@@ -19,5 +26,5 @@ let
   );
 in
 {
-  trev = unsuffixed // nur;
+  trev = unsuffixed // nur // { inherit libs; };
 }
