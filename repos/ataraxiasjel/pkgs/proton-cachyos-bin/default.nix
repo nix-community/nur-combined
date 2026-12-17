@@ -19,7 +19,7 @@
 # the change.
 (mkProtonBinDerivation (finalAttrs: {
   pname = "proton-cachyos-bin" + lib.optionalString (variant == "x86_64_v3") "-v3";
-  version = "11.0-20261203";
+  version = "11.0-20261204";
 
   steamDisplayName = if variant == "x86_64_v3" then "Proton-CachyOS-v3" else "Proton-CachyOS";
 
@@ -29,17 +29,17 @@
         x86_64 = {
           system = "x86_64-linux";
           asset = "x86_64";
-          hash = "sha256-e+Kp7hejh741imop5Sc4I45NuVIye4tKWZnrMzfeXSQ=";
+          hash = "sha256-U2p6IaV8oX824j2lVS1gv3V2vTn0OmrxgxSj5HFbWBU=";
         };
         x86_64_v3 = {
           system = "x86_64-linux";
           asset = "x86_64_v3";
-          hash = "sha256-NvZqYRqNwcvPDdwfevQrm7tbOT4LxIO/9zAM8T+abro=";
+          hash = "sha256-xmBPlvACMk1KS+REzPStORjRsPl7E+BKz7dWAZDRnSI=";
         };
         arm64 = {
           system = "aarch64-linux";
           asset = "arm64";
-          hash = "sha256-Mwi4hHaMpdaJRsZXNdJEaBqg66mL/gGd9ugymWk8iUI=";
+          hash = "sha256-QpIDYpiW4C6814MfkJ7J8S+vJ13Lcm+r5FeFj50uHZE=";
         };
       };
 
