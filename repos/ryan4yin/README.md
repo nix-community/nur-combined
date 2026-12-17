@@ -1,6 +1,6 @@
 # Ryan Yin's Nix User Repository
 
-[![Build Status](https://github.com/ryan4yin/nur-packages/workflows/Build%20and%20populate%20cache/badge.svg)](https://github.com/ryan4yin/nur-packages)
+[![Build Status](https://github.com/ryan4yin/nur-packages/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ryan4yin/nur-packages/actions/workflows/build.yml)
 [![Ryan Yin's Cachix Cache](https://img.shields.io/badge/cachix-ryan4yin-blue.svg)](https://ryan4yin.cachix.org)
 
 **My personal [NUR](https://github.com/nix-community/NUR) repository**, use it at your own risk.

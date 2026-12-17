@@ -25,6 +25,7 @@ stdenv.mkDerivation {
     stdenv.cc.cc.lib
     xorg.libX11
     xorg.libXi
+    xorg.libXtst
     libxkbcommon
   ];
 
