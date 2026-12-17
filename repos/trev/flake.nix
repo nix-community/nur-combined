@@ -145,7 +145,7 @@
 
           update = pkgs.mkShell {
             packages = with pkgs; [
-              (pkgs.callPackage ./utils/update/nix-update.nix { })
+              nix-update
               python3
               unzip
               (pkgs.callPackage ./packages/fix-hash { })
