@@ -47,8 +47,9 @@ jobs:
       - name: Select redistributable packages
         id: select
         run: |
+          # Start from the public set. A free CLI may depend on a local SDK.
           names=$(nix --extra-experimental-features 'nix-command flakes' eval --json \
-            .#packages.x86_64-linux --apply '
+            .#legacyPackages.x86_64-linux --apply '
               packages:
               let
                 redistributable = license:
@@ -61,7 +62,8 @@ jobs:
                     license = package.meta.license or [];
                     licenses = if builtins.isList license then license else [ license ];
                   in
-                  !(package.meta.broken or false)
+                  (package.type or "") == "derivation"
+                  && !(package.meta.broken or false)
                   && licenses != []
                   && builtins.all redistributable licenses;
               in

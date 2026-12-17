@@ -18,6 +18,7 @@
   hc-tui = pkgs.callPackage ./hc-tui { };
   herdr-corral = pkgs.callPackage ./herdr-corral { };
   hokit = pkgs.callPackage ./hokit { };
+  ohos-sdk = pkgs.callPackage ./ohos-sdk { };
   paseo-bun = pkgs.callPackage ./paseo-bun { };
   paseo-tray = pkgs.callPackage ./paseo-tray { };
   qoder = pkgs.callPackage ./qoder { };

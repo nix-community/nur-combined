@@ -1,5 +1,5 @@
 # User timer. nixos-config does not install or enable this.
-# It runs deveco-fetch.service once a week: refresh hdx, record hashes,
+# It runs deveco-fetch.service once a week: refresh hdx, verify the archives,
 # then build .#deveco-studio. Copy both units to ~/.config/systemd/user/.
 
 [Unit]

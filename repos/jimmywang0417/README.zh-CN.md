@@ -6,7 +6,7 @@
 
 JimmyWang0417 的 NUR 仓库提供 `x86_64-linux` 上的编程助手、桌面应用、开发工具和主题。[Flake](flake.nix) 锁定 `github:NixOS/nixpkgs/nixos-26.05`。点击下文的包名可查看配方、当前版本和来源哈希。
 
-[AI 编程工具](#ai-编程工具) · [其他软件包](#其他软件包) · [壁纸](#壁纸) · [Cachix](#cachix) · [完整接口文档](docs/接口.md)
+[AI 编程工具](#ai-编程工具) · [HarmonyOS 开发工具](#harmonyos-开发工具) · [其他软件包](#其他软件包) · [壁纸](#壁纸) · [Cachix](#cachix) · [完整接口文档](docs/接口.md)
 
 ## 构建与安装
 
@@ -24,7 +24,7 @@ out=$(nix build --no-link --print-out-paths .#paseo-bun)
 - **Overlay** — 把 `overlays.default` 加入覆盖层，即可在 `environment.systemPackages` 等位置引用 `pkgs.paseo-bun`。
 - **NUR** — 使用 `pkgs.nur.repos.jimmywang0417.paseo-bun`，或在仓库根目录使用 `import ./default.nix { inherit pkgs; }`。
 
-使用自己的 nixpkgs 时，Typora、Qoder 等非自由包需要通过 `allowUnfree` 或 `allowUnfreePredicate` 放行。Flake 另提供本地使用的 DevEco 工具 `hdx` 和 `deveco-studio`，它们不属于公共 NUR 包集。
+使用自己的 nixpkgs 时，Typora、Qoder 等非自由包需要通过 `allowUnfree` 或 `allowUnfreePredicate` 放行。
 
 ## AI 编程工具
 
@@ -65,6 +65,40 @@ nix eval --raw .#token-monitor.version
 nix run .#token-monitor
 ```
 
+## HarmonyOS 开发工具
+
+只用命令行时，准备 [华为下载中心](https://developer.huawei.com/consumer/cn/download/) 的 **Command Line Tools for Linux (x86)** 压缩包（表中简称 CLT）即可。仅 Studio 还需要 Mac x86 版的 IDE 资源。包和命令都不会修改 shell 启动文件，Node、Java、SDK 环境只在工具进程中设置。
+
+所有条目都可通过 flake 和 overlay 使用。其中 `ohos-sdk`、`hokit` 也对公共 NUR 开放。先核对[固定的归档名和 SHA-256](pkgs/deveco-studio/versions.json)，将所需 ZIP 以原名导入 Nix store。已有 `hdx` 登录时可用下面的命令下载 CLT 和 Studio。私有仓库和插件的 ZIP 需单独导入。
+
+| 软件包或输出 | 需导入的华为 ZIP | 用途 |
+| --- | --- | --- |
+| [`deveco-studio`](pkgs/deveco-studio/default.nix) | CLT + Studio (Mac x86) | 用 `devecostudio` 或桌面入口启动 Linux 移植版。与下列工具共用一份 SDK。 |
+| [`deveco-command-line-tools`](pkgs/deveco-command-line-tools/default.nix) | CLT | 提供 `hvigorw`、`ohpm`、`hdc`、`hstack`、`codelinter` 和 `arkts-lsp`。 |
+| [`deveco-command-line-tools^extras`](pkgs/deveco-command-line-tools/default.nix) | CLT | 按需启用 `api-compat`、`appanalyzer`、`codescanner` 和 `arktsdoc`。 |
+| [`deveco-cli`](pkgs/deveco-cli/default.nix) | CLT | 用 `devecocli` 创建和构建工程。跟踪 npm 稳定版。 |
+| [`hdc`](pkgs/deveco-command-line-tools/hdc.nix) | CLT | 只提取设备调试工具及所需库。用 `hdc list targets` 查看设备。 |
+| [`deveco-sdk`](pkgs/deveco-command-line-tools/sdk.nix) | CLT | 在 `share/sdk/default` 下提供含 OpenHarmony 和 HMS 的 HarmonyOS SDK。 |
+| [`deveco-emulator`](pkgs/deveco-command-line-tools/emulator.nix) | CLT | 用 `hemulator -license` 查看协议。设备镜像需另行获取。 |
+| [`deveco-testing-hypium`](pkgs/deveco-testing-hypium/default.nix) | CLT | 用 `hypium-python` 执行 UI 测试。内含独立 Python 环境和 `hdc`。 |
+| [`deveco-code-plugin`](pkgs/deveco-plugins/default.nix) | DevEco Code Plugin | 在 Studio 中显示为 CodeGenie。补齐 Linux x86_64 的 LanceDB 模块。 |
+| [`deveco-ascf-plugin`](pkgs/deveco-plugins/default.nix) | ASCF Plugin | 在 Studio 中显示为 ASCF Support。提供元服务工程模板和小程序转换工具。 |
+| [`ohpm-repo`](pkgs/ohpm-repo/default.nix) | ohpm-repo | 用 `ohpm-repo install` 初始化私有仓库。服务需显式启动。 |
+| [`hdx`](pkgs/hdx/default.nix) | — | 可选下载助手。仓库使用 Wine 运行 Windows 客户端。 |
+| [`ohos-sdk`](pkgs/ohos-sdk/default.nix) | — | NUR 公共 OpenHarmony SDK，无需华为登录。见[交叉编译示例](docs/接口.md#ohos-sdk)。 |
+| [`hokit`](pkgs/hokit/default.nix) | — | NUR 桌面工具，运行 `hokit`，优先使用 PATH 中的 `hdc`，需允许非自由包。 |
+
+Linux 版移除了 Mac 安装包内置的 CodeGenie。两个插件按需启用。启用 ASCF 时，Studio 使用独立的插件目录，以便写入模板配置。详见[安装 Studio 插件](docs/接口.md#安装-studio-插件)。
+
+```bash
+nix run .#fetch-deveco -- --component cli
+nix run .#hdc -- -v
+nix shell .#deveco-command-line-tools -c hvigorw --version
+nix run .#deveco-cli -- create --app-name Hello
+```
+
+手动导入使用 `nix store add --mode flat /path/to/file.zip`。同时安装基础工具和扩展命令可运行 `nix profile add '.#deveco-command-line-tools^out,extras'`，其中已包含 `hdc`。工程构建和测试示例见 [DevEco 安装与接口](docs/接口.md#deveco-studio)。
+
 ## 其他软件包
 
 以下示例使用 [overlay](overlay.nix)。Qoder 和 Trae CN 支持通过 `override` 设置启动参数，WhiteSur 暴露了可直接引用的资源路径。用法见[包级接口](docs/接口.md#2-公共软件包)。
@@ -83,7 +117,6 @@ nix run .#token-monitor
 | [`pkgs.xjtutoolbox`](pkgs/xjtutoolbox/default.nix) | [XJTUToolBox](https://github.com/yan-xiaoo/XJTUToolBox) | 直接使用上游 AppImage，省去拆解 AUR 使用的 pacman 包。 |
 | [`pkgs.xjtu-course-genius`](pkgs/xjtu-course-genius/default.nix) | [XJTU Course Genius](https://github.com/Hz162/XJTU-Course-Genius) | 直接获取 GitHub 发行版的 deb，无需依赖 AUR 仓库。 |
 | [`pkgs.xjtu-dzhz`](pkgs/xjtu-dzhz/default.nix) | [岱宗盒子](https://github.com/xjtu-dzhz/dzhz) | 保留岱宗盒子 amd64 deb 的启动器与桌面入口，复用 nixpkgs 的 Java 和系统库。 |
-| [`pkgs.hokit`](pkgs/hokit/default.nix) | [HoKit](https://github.com/yabi-zzh/HoKit) | 用 nixpkgs 的系统库封装 x86_64 AppImage，优先使用 PATH 中已有的 `hdc`。需允许非自由包。 |
 | [`pkgs.grub-theme-dedsec`](pkgs/grub-theme-dedsec/default.nix) | [DedSec](https://github.com/VandalByte/dedsec-grub2-theme) | 也可使用 `nixosModules.grub-theme-dedsec`。背景、分辨率和图标可配置，默认采用 `fuckery`、1440p 和彩色图标。 |
 | [`pkgs.tela-icon-theme`](pkgs/tela-icon-theme/default.nix) | [Tela](https://github.com/vinceliuice/Tela-icon-theme) | 只安装标准色 `Tela` 目录，不改色，也不安装 `Tela-dark` 或 `Tela-light`。 |
 | [`pkgs.typora`](pkgs/typora/default.nix) | [Typora with plugins](https://aur.archlinux.org/packages/typora-free-with-plugin) | 固定免费 beta 和[插件来源](pkgs/typora/sources.nix)，用户配置保存在主目录。支持覆盖来源、插件和启动参数，需允许非自由包。见[测试与用法](docs/typora.md)。 |
@@ -142,4 +175,6 @@ nix build --fallback --no-link .#paseo-tray
 
 ## 自动更新
 
-[更新工作流](.github/workflows/update.yml) 每周检查 [updates.nix](updates.nix) 中的全部条目，每日另查 Token Monitor、Git 提交、HTTP 版本和 GitHub 版本字段。主题与壁纸由本仓库跟踪，调用方只需引用输出。工作流在提交前构建变更的 AI 软件包。每周的 Typora 插件更新还会运行布局、运行时和图形测试。
+[更新工作流](.github/workflows/update.yml) 每周检查 [updates.nix](updates.nix) 中的全部条目，每日另查 Token Monitor、Git 提交、HTTP 版本和 GitHub 版本字段。主题与壁纸由本仓库跟踪，调用方只需引用输出。
+
+提交前，工作流会构建有改动的 `ohos-sdk` 和设置了 `tagPrefix` 或 `cargoLock` 的包。DevEco CLI 和 Hypium 更新会运行无需华为登录的测试。[受限 ZIP 更新](docs/接口.md#deveco-studio)需在本地准备归档和华为公布的 SHA-256。每周的 Typora 插件更新还会运行布局、运行时和图形测试。

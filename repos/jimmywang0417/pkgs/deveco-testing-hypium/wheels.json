@@ -1,0 +1,9 @@
+{
+  "version": "26.0.0.500",
+  "hashes": {
+    "hypium": "sha256-m6xZ75y5Prqm4Kc337lO4YiEWpbMmRGftFgzwS3owt0=",
+    "xdevice": "sha256-lvR9jIGHaOxVXOJy70sZq0HJ5h5pcHYlPww4Ln7pxQc=",
+    "xdevice-devicetest": "sha256-gQstM7uGpv6RxfJP6bwzzDk346+Ezh12DjJXu2SPnAY=",
+    "xdevice-ohos": "sha256-Fd592k6Pk2UG40D4ExsAWa2wv0GvHf2nwEt/wQZe6YY="
+  }
+}

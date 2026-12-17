@@ -1,0 +1,31 @@
+{
+  "deveco-command-line-tools": {
+    "version": "26.0.1.450",
+    "name": "commandline-tools-linux-x64-26.0.1.450.zip",
+    "hash": "sha256-qIS6ZxYtFnijUvvk7dsjMEKVNCm1vZOAIjLg/usgIsM="
+  },
+  "ohpm-repo": {
+    "version": "6.1.4.0",
+    "name": "ohpm-repo-6.1.4.0.zip",
+    "hash": "sha256-2au+6bQe5AIMesJY2Yu9LJNRiPuY5Cvj8+YIvvCQG9E="
+  },
+  "deveco-studio": {
+    "version": "26.0.1.450",
+    "name": "devecostudio-mac-26.0.1.450.zip",
+    "hash": "sha256-FNEFhJzxFSOJBGWaMgck/fWkC5qt6La/4A0CDneTp3c="
+  },
+  "deveco-ascf-plugin": {
+    "version": "1.0.4.306",
+    "name": "ascf-plugin-1.0.4.306.zip",
+    "hash": "sha256-weDqmyQPR7GPavzuiuHSfJUpRg1gGpxM+zapUl0KgzA="
+  },
+  "deveco-code-plugin": {
+    "version": "26.0.1.450",
+    "name": "deveco-code-plugin-26.0.1.450.zip",
+    "hash": "sha256-utClVVsj/GiqkY6XkL0LiVSy1xo8jlMeDoW/w2ZHdAk=",
+    "lancedb": {
+      "version": "0.19.1",
+      "hash": "sha512-WYzZdHPIBvEEdm5gfZZ/NVMOPWMaEHEUKBaDxZ1wARNWXUXAX82bTYhFO/F0IbAP20uN+pFW+rfuCTclMTOllg=="
+    }
+  }
+}

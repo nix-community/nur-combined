@@ -1,0 +1,148 @@
+--- a/PKGBUILD
++++ b/PKGBUILD
+@@ -159,43 +159,16 @@
+   cp -a "$_mac/modules/"* "$_pkg/modules/"
+
+-  # hvigor/ohpm/hstack/codelinter/emulator/node from CLI tools
+-  cp -a "$_cli/hvigor/" "$_pkg/tools/hvigor"
+-  cp -a "$_cli/ohpm/" "$_pkg/tools/ohpm"
+-  cp -a "$_cli/hstack/" "$_pkg/tools/hstack"
+-  cp -a "$_cli/codelinter/" "$_pkg/tools/codelinter"
+-  cp -a "$_cli/emulator/" "$_pkg/tools/emulator"
+-  # arktsdoc (new in 26.0.0.821): ArkTS doc generator, Linux node wrapper.
+-  # arktsdoc-deveco resolves ARKTSDOC_HOME/../.. = /opt/devecostudio, so its
+-  # tools/node + sdk paths are already correct; arktsdoc (main wrapper)
+-  # resolves SHELLDIR/../.. = /opt/devecostudio/tools and references
+-  # tool/node + sdk relative to that, so rewrite them like codelinter's.
+-  cp -a "$_cli/arktsdoc/" "$_pkg/tools/arktsdoc"
+-  sed -i 's|\$ROOT_DIR/tool/node|\$ROOT_DIR/node|; s|\$ROOT_DIR/sdk|\$ROOT_DIR/../sdk|' "$_pkg/tools/arktsdoc/bin/arktsdoc"
+-  # Huawei's code only distinguishes Mac vs non-Mac; the non-Mac branch
+-  # hardcodes the "Emulator.exe" name. Symlink it to the real binary so
+-  # Device Manager and debugging work on Linux.
+-  ln -sf Emulator "$_pkg/tools/emulator/Emulator.exe"
+-  # The emulator and its libavformat.so ask for the Debian bzip2 soname
+-  # libbz2.so.1.0; Fedora/RHEL/openEuler ship libbz2.so.1 only, so the
+-  # emulator dies there and the IDE's device list stays empty. libbz2.so.1
+-  # exists on Debian, Fedora and Arch alike, so retarget it at build time —
+-  # an install hook could not cover the tarball. See DETAILS.md.
+-  for _e in Emulator libavformat.so; do
+-    patchelf --replace-needed libbz2.so.1.0 libbz2.so.1 "$_pkg/tools/emulator/$_e"
+-    patchelf --print-needed "$_pkg/tools/emulator/$_e" | grep -qx 'libbz2\.so\.1' \
+-      || { error "patchelf did not retarget libbz2 in $_e"; exit 1; }
+-  done
+-  cp -a "$_cli/tool/node/" "$_pkg/tools/node/"
+-  # node symlinks (IDE expects node/npm/npx/corepack alongside bin/)
+-  (cd "$_pkg/tools/node" && ln -sf bin/* .)
+-  # The IDE's node version check (getNpmVersionFast) looks for npm's
+-  # package.json at <parentDir>/lib/node_modules/npm/package.json where
+-  # parentDir = <nodeDir>/.. — i.e. tools/lib/node_modules — but the CLI
+-  # ships npm under <nodeDir>/lib/node_modules (upstream node layout).
+-  # Without these symlinks, project sync reports "Invalid project Node.js
+-  # path" even though node itself is fine.
+-  ln -sfn lib/node_modules "$_pkg/tools/node/node_modules"
++  # Link the tested Linux tools and their runtimes, preserving IDE paths.
++  for _tool in hvigor ohpm hstack codelinter arkts-lsp; do
++    ln -s "$cltRoot/$_tool" "$_pkg/tools/$_tool"
++  done
++  for _tool in arktsdoc apicompat codescanner appanalyzer; do
++    ln -s "$cltExtra/$_tool" "$_pkg/tools/$_tool"
++  done
++  ln -s "$cltEmulator" "$_pkg/tools/emulator"
++  ln -s "$cltRoot/tool/node" "$_pkg/tools/node"
++  ln -s "$cltRoot/tool" "$_pkg/tools/tool"
+   mkdir -p "$_pkg/tools/lib"
+-  ln -sfn ../node/lib/node_modules "$_pkg/tools/lib/node_modules"
++  ln -s ../node/lib/node_modules "$_pkg/tools/lib/node_modules"
+   # UxTestService from Mac DMG (Python, cross-platform)
+   mkdir -p "$_pkg/tools/UxTestService"
+@@ -227,14 +200,4 @@
+   chmod +x "$_pkg/bin/patch-extra-sdk.sh"
+
+-  msg2 "Patching the local unit-test driver (fail fast instead of hanging)..."
+-  # Huawei's driver resolves the test task only on a stdout completion
+-  # marker: the child's exit code and stderr are ignored and there is no
+-  # timeout. On Linux the SDK Previewer can never complete a run (its -d
+-  # entry point is a compile-time stub that reports "Linux is not
+-  # supported"), so `hvigorw test` hung forever with no output at all.
+-  # The success path is left untouched.
+-  python3 "$startdir/scripts/patch-previewer.py" \
+-    "$_pkg/tools/hvigor/hvigor-ohos-plugin/node_modules/@ohos/coverage/lib/src/commandLine/localTest/previewer.js"
+-
+   msg2 "Making the IDE report osType windows (cloud emulator images)..."
+   # Huawei's remote SDK manager returns no emulator images for osType
+@@ -277,50 +240,14 @@
+   msg2 "Replacing platform-specific components from CLI tools (SDK, wrappers)..."
+
+-  # SDK
+-  rm -rf "$_pkg/sdk"
+-  cp -a "$_cli/sdk/" "$_pkg/sdk/"
+-
+-  # CLI terminal wrappers (bin/hvigorw, bin/ohpm, bin/hstack, bin/codelinter, bin/Emulator)
+-  # stay under tools/bin/ for the IDE; optionally expose them via /usr/bin
+-  # (sed-fix their relative ../tool/node and ../sdk references first)
++  rmdir "$_pkg/sdk"
++  ln -s "$cltSdk" "$_pkg/sdk"
+   mkdir -p "$_pkg/tools/bin"
+-  cp -a "$_cli/bin/"* "$_pkg/tools/bin/"
+-  # Resolve $0 through readlink so the wrappers also work when invoked via
+-  # the /usr/bin symlinks (dirname "$0" would resolve to /usr/bin)
+-  sed -i 's|cd "$(dirname "$0")"|cd "$(dirname "$(readlink -f "$0")")"|' "$_pkg/tools/bin/"*
+-  sed -i 's|\$all_tool_dir/tool/node|\$all_tool_dir/node|g; s|\$all_tool_dir/sdk|\$all_tool_dir/../sdk|g' "$_pkg/tools/bin/"*
+-  chmod +x "$_pkg/tools/bin/"*
+-  # codelinter's launcher hardcodes <tools>/tool/node and <tools>/sdk;
+-  # rewrite them to our actual layout instead of adding symlinks that
+-  # could confuse the IDE's node discovery.
+-  sed -i 's|\$ROOT_PATH/tool/node|\$ROOT_PATH/node|; s|\$ROOT_PATH/sdk|\$ROOT_PATH/../sdk|' "$_pkg/tools/codelinter/bin/codelinter"
+-  # Emulator wrapper additions: bridge the macOS-style image path symlink,
+-  # and auto-accept the software agreements on first use so the IDE never
+-  # hangs silently waiting for a 'y' (the IDE launches the emulator binary
+-  # directly, bypassing this wrapper, so the agreements must already be
+-  # accepted). When .emu_config is missing we run `-license accept` only
+-  # (the requested command is not forwarded) and print how to opt out.
+-  sed -i '/"$all_tool_dir\/emulator\/Emulator" "\$@"/r '"$startdir/scripts/emulator-wrapper-patch.sh" "$_pkg/tools/bin/Emulator"
+-  if [[ "$_expose_cli_tools" == "true" ]]; then
+-    mkdir -p "$pkgdir/usr/bin"
+-    # Huawei-specific names: expose as-is
+-    for _w in hvigorw ohpm hstack; do
+-      ln -sf /opt/devecostudio/tools/bin/$_w "$pkgdir/usr/bin/$_w"
+-    done
+-    # Generic names: prefix with "h" by default to avoid collisions
+-    if [[ "$_hprefix_generic_tools" == "true" ]]; then
+-      ln -sf /opt/devecostudio/tools/bin/codelinter "$pkgdir/usr/bin/hcodelinter"
+-      ln -sf /opt/devecostudio/tools/bin/Emulator "$pkgdir/usr/bin/hemulator"
+-      ln -sf /opt/devecostudio/tools/bin/arktsdoc "$pkgdir/usr/bin/harktsdoc"
+-    else
+-      ln -sf /opt/devecostudio/tools/bin/codelinter "$pkgdir/usr/bin/codelinter"
+-      ln -sf /opt/devecostudio/tools/bin/Emulator "$pkgdir/usr/bin/Emulator"
+-      ln -sf /opt/devecostudio/tools/bin/arktsdoc "$pkgdir/usr/bin/arktsdoc"
+-    fi
+-  fi
+-
+-  # hdc (device debug tool) lives in the SDK toolchains; expose it as-is
+-  mkdir -p "$pkgdir/usr/bin"
+-  ln -sf /opt/devecostudio/sdk/default/openharmony/toolchains/hdc "$pkgdir/usr/bin/hdc"
++  for _tool in hvigorw ohpm hstack codelinter arkts-lsp; do
++    ln -s "$cltRoot/../../bin/$_tool" "$_pkg/tools/bin/$_tool"
++  done
++  for _tool in arktsdoc api-compat codescanner appanalyzer; do
++    ln -s "$cltExtra/../../bin/$_tool" "$_pkg/tools/bin/$_tool"
++  done
++  ln -s "$cltRoot/emulator/Emulator" "$_pkg/tools/bin/Emulator"
+
+   # ── Sign path fix (some Huawei plugins expect macOS-style path) ──
+@@ -384,4 +311,6 @@
+     for fn in filenames:
+         p = os.path.join(dirpath, fn)
++        if os.path.islink(p):
++            continue
+         try:
+             with open(p, 'rb') as f:
+@@ -425,8 +354,4 @@
+   cat "$startdir/scripts/python3-wrapper" > "$_pybase/bin/python3"
+   chmod +x "$_pybase/bin/python3"
+-  # codelinter (and the IDE's appanalyzer) writes logs and temp files
+-  # under tools/codelinter/linter/result/ — make it world-writable so
+-  # running without sudo works.
+-  chmod 777 "$_pkg/tools/codelinter/linter/result"
+   # macOS code-signature xattr sidecar files ("<file>:com.apple.cs.*") ship
+   # in plugins' node_modules etc.; they are useless on Linux

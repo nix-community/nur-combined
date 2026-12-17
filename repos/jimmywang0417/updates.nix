@@ -287,6 +287,15 @@
     asset = "";
   }
   {
+    attribute = "ohos-sdk";
+    file = "pkgs/ohos-sdk/default.nix";
+    owner = "";
+    repo = "";
+    kind = "ohos-sdk";
+    asset = "";
+    versionUrl = "https://aur.archlinux.org/cgit/aur.git/plain/.SRCINFO?h=ohos-sdk";
+  }
+  {
     attribute = "hdx";
     file = "pkgs/hdx/default.nix";
     owner = "chawyehsu";
@@ -296,10 +305,43 @@
   }
   {
     attribute = "deveco-studio";
-    file = "pkgs/deveco-studio/default.nix";
+    file = "pkgs/deveco-studio/versions.json";
     owner = "alex3236";
     repo = "devecostudio-linux";
-    kind = "github-version";
-    asset = "";
+    kind = "huawei-archive";
+    daily = true;
+  }
+  {
+    attribute = "deveco-command-line-tools";
+    file = "pkgs/deveco-studio/versions.json";
+    owner = "alex3236";
+    repo = "devecostudio-linux";
+    kind = "huawei-archive";
+  }
+  {
+    attribute = "deveco-ascf-plugin";
+    file = "pkgs/deveco-studio/versions.json";
+    kind = "huawei-archive";
+  }
+  {
+    attribute = "deveco-code-plugin";
+    file = "pkgs/deveco-studio/versions.json";
+    kind = "huawei-archive";
+  }
+  {
+    attribute = "ohpm-repo";
+    file = "pkgs/deveco-studio/versions.json";
+    kind = "huawei-archive";
+  }
+  {
+    attribute = "deveco-cli";
+    file = "pkgs/deveco-cli/package-lock.json";
+    versionUrl = "https://registry.npmjs.org/@deveco%2fdeveco-cli/stable";
+    kind = "deveco-cli";
+  }
+  {
+    attribute = "deveco-testing-hypium";
+    file = "pkgs/deveco-testing-hypium/wheels.json";
+    kind = "deveco-hypium";
   }
 ]

@@ -1,21 +1,12 @@
-# DevEco Studio for Linux, assembled the way alex3236/devecostudio-linux
-# tag v26.0.0 does (IDEA 2026.1.3). The version below is the Huawei version
-# from that project's latest GitHub release, without the Arch package
-# release. scripts/update.py kind github-version rewrites only this string.
-#
-# The two DevEco archives are not fetched by URL. When this package is
-# evaluated impurely and this machine already has an hdx login, the build
-# runs hdx, refreshes that login, and downloads the archives.
-# Signed URLs stay in that process. A pure evaluation does not call hdx.
+# Studio consumes the Linux toolchain. Building the toolchain never requires
+# the Mac IDE, IntelliJ IDEA, a GUI launcher or a Studio login.
 {
   lib,
   stdenv,
-  stdenvNoCC,
   fetchurl,
-  fetchFromGitHub,
-  requireFile,
   callPackage,
   runCommand,
+  makeWrapper,
   bash,
   coreutils,
   findutils,
@@ -26,60 +17,73 @@
   gzip,
   unzip,
   libarchive,
-  p7zip,
+  _7zz,
   python3,
   jq,
   patchelf,
   binutils,
+  autoPatchelfHook,
+  alsa-lib,
+  at-spi2-core,
+  cairo,
+  cups,
+  dbus,
+  expat,
+  fontconfig,
+  freetype,
+  glib,
+  libGL,
+  libdrm,
+  libgbm,
+  libice,
+  libpng,
+  libpulseaudio,
+  libsm,
+  libx11,
+  libxcb,
+  libxcb-image,
+  libxcb-keysyms,
+  libxcb-render-util,
+  libxcb-wm,
+  libxcomposite,
+  libxcursor,
+  libxdamage,
+  libxext,
+  libxfixes,
+  libxi,
+  libxkbcommon,
+  libxrandr,
+  libxrender,
+  libxtst,
+  libxxf86vm,
+  nspr,
+  nss,
+  pango,
+  udev,
+  wayland,
+  zlib,
   hdx,
-  # sudo nixos-rebuild often clears HOME. A normal login keeps it.
-  # Reading the NixOS user option from the installing module loops.
-  home ? let
-    envHome = builtins.getEnv "HOME";
-  in if envHome != "" && envHome != "/root" then envHome else "/home/jimmywang0417",
+  home ? builtins.getEnv "HOME",
+  archives ? callPackage ./archives.nix { inherit hdx home; },
+  deveco-command-line-tools ? callPackage ../deveco-command-line-tools {
+    inherit (archives) version;
+    src = archives.cliZip;
+  },
   macZip ? null,
   cliZip ? null,
 }:
 let
-  version = "26.0.1.450";
+  inherit (archives) version;
   ideaVersion = "2026.1.3";
-  upstreamRev = "f7afbf391f5ea96fce6a1034d835274d6327bfe3"; # tag v26.0.0
-  givenMac = macZip;
-  givenCli = cliZip;
-  direct = givenMac != null && givenCli != null;
-
-  credentials =
-    if home == "" then "" else "${home}/.config/hdx/credentials.json";
-  impure = builtins.pathExists /etc/hostname;
-  haveCreds = credentials != "" && builtins.pathExists credentials;
-  liveFetch = !direct && impure && haveCreds;
-
-  sources = if direct || liveFetch then null else import ./sources.nix;
-  hashOk = value: builtins.match "sha256-[A-Za-z0-9+/]{43}=" value != null;
-  nameOk = value: builtins.match "[A-Za-z0-9._+-]+" value != null;
-  entryOk = entry: entry ? name && entry ? hash && nameOk entry.name && hashOk entry.hash;
-  sourcesOk = sources != null && sources ? mac && sources ? cli
-    && entryOk sources.mac && entryOk sources.cli;
-
-  loginMessage = "run `hdx auth login` on this machine";
-  skipMessage = ''
-    DevEco Studio was not downloaded. Re-run `nixos-rebuild switch --impure` after `hdx auth login` on this machine.
-  '';
-
-  fetchTool = callPackage ./fetch.nix { inherit hdx; };
-
-  archive = entry: requireFile {
-    name = entry.name;
-    hash = entry.hash;
-    hashMode = "flat";
-    message = ''
-      ${entry.name} is not in the Nix store.
-      ${loginMessage}
-      Then run `nix build --impure .#deveco-studio`.
-    '';
-  };
+  clt = if cliZip == null then deveco-command-line-tools
+        else deveco-command-line-tools.override { src = cliZip; };
+  ready = macZip != null || archives.ready;
+  mac = if macZip != null then macZip else archives.macZip;
+  loginMessage = "Import the DevEco Studio and Command Line Tools ZIPs or run hdx auth login.";
+  skipMessage = "DevEco Studio requires the local archives. Rebuild with --impure to use them.";
 
   tools = [
+    autoPatchelfHook
     bash
     coreutils
     findutils
@@ -90,19 +94,14 @@ let
     gzip
     unzip
     libarchive
-    p7zip
+    _7zz
     python3
     jq
     patchelf
     binutils
   ];
 
-  upstream = fetchFromGitHub {
-    owner = "alex3236";
-    repo = "devecostudio-linux";
-    rev = upstreamRev;
-    hash = "sha256-KQ6DCwurkFOSr/Fkboraiw/6EIGQG2PZS3DmKLJlhOU=";
-  };
+  upstream = callPackage ./linux.nix { };
   idea = fetchurl {
     url = "https://download.jetbrains.com/idea/idea-${ideaVersion}.tar.gz";
     sha256 = "a6f049716da1d09d9e0ec1500c60bf01a5ff8a0fe2419178dd1ff2fdb2b77563";
@@ -113,40 +112,125 @@ let
     sha256 = "e9cf6f7da499a4400ba30ae1da8f7ef25ce97827bd8c1084717aa05438035186";
   };
 
-  stub = mode: message: stdenvNoCC.mkDerivation {
-    pname = "deveco-studio";
-    inherit version;
-    dontUnpack = true;
-    dontBuild = true;
-    installPhase = ''
-      echo ${lib.escapeShellArg message} >&2
-      exit 1
-    '';
-    passthru = {
-      installMode = mode;
-      installMessage = message;
-      archivesReady = false;
-    };
-    meta = {
-      description = "Huawei DevEco Studio assembled for Linux";
-      homepage = "https://github.com/alex3236/devecostudio-linux";
-      license = lib.licenses.unfree;
-      platforms = [ "x86_64-linux" ];
-      mainProgram = "devecostudio";
-    };
+  pname = "deveco-studio";
+  outputs = [ "out" "cli" ];
+  meta = {
+    description = "Huawei DevEco Studio assembled for Linux";
+    homepage = "https://github.com/alex3236/devecostudio-linux";
+    license = lib.licenses.unfree;
+    platforms = [ "x86_64-linux" ];
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    mainProgram = "devecostudio";
+    outputsToInstall = [ "out" ];
+    # Give standalone tools precedence over the legacy ^cli links.
+    priority = 6;
   };
 
-  assemble = mac: cli: stdenv.mkDerivation {
-    pname = "deveco-studio";
-    inherit version;
+  # Keep plugin selection out of the IDE derivation.
+  withPlugins = plugins:
+    let
+      selected = lib.unique plugins;
+      ascf = lib.findFirst (p: p.pname == "deveco-ascf-plugin") null selected;
+      paths = lib.concatMapStringsSep ":" (p: "${p}/${p.pluginDir}") (lib.remove ascf selected);
+      # ASCF rewrites template icons using PathManager.getPluginsPath().
+      # Only its template files need to be writable. Stage them atomically
+      # outside the regular plugin directory and never replace user files.
+      setup = lib.optionalString (ascf != null) ''
+        root="''${XDG_DATA_HOME:-$HOME/.local/share}/nur-packages/deveco-studio/${builtins.baseNameOf ascf.outPath}"
+        if [[ ! -d "$root/ascf-support-plugin" ]]; then
+          (
+            umask 077
+            export PATH=${lib.makeBinPath [ coreutils ]}
+            mkdir -p "$root"
+            tmp=$(mktemp -d "$root.tmp.XXXXXXXX")
+            trap 'rm -rf "$tmp"' EXIT
+            src=${ascf}/${ascf.pluginDir}/lib
+            mkdir "$tmp/lib"
+            ln -s "$src"/*.jar "$tmp/lib/"
+            cp -R "$src/templates" "$tmp/lib/"
+            chmod -R u+rwX "$tmp/lib/templates"
+            mv -Tn "$tmp" "$root/ascf-support-plugin"
+          )
+        fi
+        set -- "-Didea.plugins.path=$root" "$@"
+      '';
+    in
+    if plugins == [ ] then assemble else
+    runCommand "deveco-studio-with-plugins-${version}" {
+      inherit meta version;
+      nativeBuildInputs = [ makeWrapper ];
+      passthru = assemble.passthru // { inherit plugins; };
+    } ''
+      mkdir -p "$out/bin" "$out/share/applications"
+      makeWrapper ${assemble}/bin/devecostudio "$out/bin/devecostudio" \
+        --run ${lib.escapeShellArg setup} \
+        ${lib.optionalString (paths != "") "--add-flag ${lib.escapeShellArg "-Dplugin.path=${paths}"}"}
+      substitute ${assemble}/share/applications/devecostudio.desktop \
+        "$out/share/applications/devecostudio.desktop" \
+        --replace-fail 'Exec=${assemble}/opt/devecostudio/bin/devecostudio.sh' "Exec=$out/bin/devecostudio"
+    '';
+
+  assemble = stdenv.mkDerivation {
+    inherit pname version outputs meta;
 
     dontUnpack = true;
     dontStrip = true;
 
     nativeBuildInputs = tools;
+    buildInputs = [
+      stdenv.cc.cc.lib
+      alsa-lib
+      fontconfig
+      freetype
+      glib
+      libGL
+      libdrm
+      libgbm
+      libice
+      libpng
+      libpulseaudio
+      libsm
+      libx11
+      libxcb
+      libxcb-image
+      libxcb-keysyms
+      libxcb-render-util
+      libxcb-wm
+      libxext
+      libxi
+      libxkbcommon
+      libxrender
+      libxtst
+      libxxf86vm
+      wayland
+      zlib
+      # The IDEA runtime can also contain the JCEF browser.
+      at-spi2-core
+      cairo
+      cups
+      dbus
+      expat
+      libxcomposite
+      libxcursor
+      libxdamage
+      libxfixes
+      libxrandr
+      nspr
+      nss
+      pango
+      udev
+    ];
+    dontPatchELF = true;
+    dontAutoPatchelf = true;
+    # Some native libraries have relative search paths. Scanning them
+    # recursively can pick up IDEA's temporary remote-dev-server libraries.
+    autoPatchelfFlags = [ "--ignore-existing" ];
 
     macZip = mac;
-    cliZip = cli;
+    cltRoot = "${clt}/opt/command-line-tools";
+    cltExtra = "${clt.extras}/opt/command-line-tools-extras";
+    cltEmulator = "${clt.emulator}/opt/emulator";
+    cltSdk = "${clt.sdk}/share/sdk";
     inherit upstream idea cpython;
 
     buildPhase = ''
@@ -155,11 +239,25 @@ let
       rm -rf "$work"
       mkdir -p "$work/build/downloads" "$TMPDIR/home"
       cp -a "$upstream"/. "$work"/
+      chmod -R u+w "$work"
       chmod +x "$work/build.sh"
-      cp -a "$macZip" "$work/devecostudio-mac.zip"
-      cp -a "$cliZip" "$work/commandline-tools-linux-x64.zip"
-      cp -a "$idea" "$work/build/downloads/idea-${ideaVersion}.tar.gz"
-      cp -a "$cpython" "$work/build/downloads/cpython-3.12.10+20250409-x86_64-unknown-linux-gnu-install_only.tar.gz"
+      # Let Device Manager manage image locations. Never create or replace
+      # ~/Library/Huawei/Sdk, or accept the emulator agreement on first run.
+      substituteInPlace "$work/scripts/devecostudio.sh" \
+        --replace-fail 'awk ' '${lib.getExe gawk} ' \
+        --replace-fail 'unzip -p' '${lib.getExe unzip} -p' \
+        --replace-fail 'mkdir -p "$HOME/Library/Huawei"' "" \
+        --replace-fail 'ln -sfn "$HOME/.Huawei/Sdk" "$HOME/Library/Huawei/Sdk"' ""
+      : > "$work/scripts/emulator-wrapper-patch.sh"
+      # p7zip reports a spurious HFS headers error for the signed DMG.
+      # Use current 7-Zip and retain the upstream pipefail check.
+      substituteInPlace "$work/PKGBUILD" --replace-fail '7z x -y' '7zz x -y'
+      ln -s "$macZip" "$work/devecostudio-mac.zip"
+      mkdir -p "$work/build/src"
+      ln -s "$cltRoot" "$work/build/src/command-line-tools"
+      patch -d "$work" -p1 < ${./reuse-tools.patch}
+      ln -s "$idea" "$work/build/downloads/idea-${ideaVersion}.tar.gz"
+      ln -s "$cpython" "$work/build/downloads/cpython-3.12.10+20250409-x86_64-unknown-linux-gnu-install_only.tar.gz"
       (
         cd "$work"
         export HOME=$TMPDIR/home
@@ -170,69 +268,93 @@ let
 
     installPhase = ''
       runHook preInstall
-      mkdir -p "$out"
-      cp -a "$TMPDIR/deveco-src/build/pkg/." "$out"/
-      test -d "$out/opt/devecostudio"
-      while IFS= read -r -d "" link; do
-        target=$(readlink "$link")
-        case "$target" in
-          /opt/devecostudio*)
-            ln -sfn "$out/opt/devecostudio''${target#/opt/devecostudio}" "$link"
-            ;;
-        esac
-      done < <(find "$out" -type l -print0)
-      while IFS= read -r file; do
-        sed -i "s|/opt/devecostudio|$out/opt/devecostudio|g" "$file"
-      done < <(grep -RIlF /opt/devecostudio "$out" || true)
-      mkdir -p "$out/bin"
-      ln -sfn "$out/opt/devecostudio/bin/devecostudio.sh" "$out/bin/devecostudio"
-      for tool in hvigorw ohpm hstack; do
-        ln -sfn "$out/opt/devecostudio/tools/bin/$tool" "$out/bin/$tool"
+      stage="$TMPDIR/deveco-src/build/pkg"
+      app="$out/opt/devecostudio"
+      desktop="$out/share/applications/devecostudio.desktop"
+      # Ignore the Arch /usr/bin links, including the unconditional hdc.
+      mkdir -p "$out/opt" "$out/bin" "$cli/bin"
+      mv "$stage/opt/devecostudio" "$app"
+      # The Mac bundle's CodeGenie has the same plugin ID as the optional
+      # Linux package but only ships a Darwin LanceDB binding.
+      rm -rf "$app/plugins/deveco-code-plugin"
+      install -Dm644 "$stage/usr/share/applications/devecostudio.desktop" "$desktop"
+      substituteInPlace "$desktop" "$app/bin/"{devecostudio,install-extra-sdk,patch-extra-sdk}.sh \
+        "$app/plugins/app-analyzer/lib/python/bin/python3" \
+        --replace-fail /opt/devecostudio "$app"
+      ln -s "$app/bin/devecostudio.sh" "$out/bin/devecostudio"
+
+      # Keep the original ^cli output for consumers of older flakes.
+      for tool in hvigorw ohpm hstack hcodelinter hdc; do
+        ln -s "${clt}/bin/$tool" "$cli/bin/$tool"
       done
-      ln -sfn "$out/opt/devecostudio/tools/bin/codelinter" "$out/bin/hcodelinter"
-      ln -sfn "$out/opt/devecostudio/tools/bin/Emulator" "$out/bin/hemulator"
-      ln -sfn "$out/opt/devecostudio/tools/bin/arktsdoc" "$out/bin/harktsdoc"
-      ln -sfn "$out/opt/devecostudio/sdk/default/openharmony/toolchains/hdc" "$out/bin/hdc"
+      ln -s "${clt.emulator}/bin/hemulator" "$cli/bin/hemulator"
+      ln -s "${clt.extras}/bin/harktsdoc" "$cli/bin/harktsdoc"
       runHook postInstall
     '';
 
+    # Fix Linux host binaries without touching the SDK's target sysroots
+    # or relying on a system-wide nix-ld / LD_LIBRARY_PATH configuration.
+    postFixup = ''
+      app="$out/opt/devecostudio"
+      py="$app/plugins/app-analyzer/lib/python"
+      addAutoPatchelfSearchPath --no-recurse "$app/jbr/lib" "$app/jbr/lib/server" "$py/lib"
+      autoPatchelf "$app/bin/devecostudio" "$app/bin/fsnotifier" "$app/lib" "$app/jbr" "$py/bin/python3."*
+      # AWT loads fontconfig dynamically, so java -version alone succeeds
+      # even if creating the first IDE window would fail.
+      patchelf --add-rpath "${lib.makeLibraryPath [ fontconfig dbus glib ]}" "$app/jbr/lib/libawt.so"
+      patchelf --add-rpath "${lib.makeLibraryPath [ freetype ]}" "$app/jbr/lib/libfontmanager.so"
+      patchelf --add-rpath "${lib.makeLibraryPath [ libGL libxcomposite libxrandr cups glib ]}" \
+        "$app/jbr/lib/libawt_xawt.so"
+    '';
+
+    doInstallCheck = true;
+    installCheckPhase = ''
+      runHook preInstallCheck
+      export HOME="$TMPDIR/check-home"
+      mkdir -p "$HOME"
+      test "$(ls -A "$out/bin")" = devecostudio
+      test -x "$out/bin/devecostudio"
+      test ! -e "$out/usr"
+      test ! -e "$out/etc"
+      app="$out/opt/devecostudio"
+      test ! -e "$app/plugins/deveco-code-plugin"
+      grep -Fx "Exec=$app/bin/devecostudio.sh" "$out/share/applications/devecostudio.desktop"
+      if grep -E '^[^#]*(Library/Huawei/Sdk|-license accept)' \
+        "$app/bin/devecostudio.sh" "$app/tools/bin/Emulator"; then
+        echo "Unexpected emulator setup in a launcher" >&2
+        exit 1
+      fi
+      test "$(readlink -f "$app/sdk")" = "$cltSdk"
+      test "$(readlink -f "$app/tools/hvigor")" = "$cltRoot/hvigor"
+      test -x "$app/jbr/Contents/Home/bin/java"
+      patchelf --print-rpath "$app/jbr/lib/libawt.so" | grep -F "${lib.getLib fontconfig}/lib"
+      if find "$app/jbr" "$app/lib" "$py/bin" -type f -name '*.so*' \
+        -exec grep -alF "$TMPDIR/" {} + | grep .; then
+        echo "A native library refers to the temporary build directory" >&2
+        exit 1
+      fi
+      for tool in hvigorw ohpm hstack hcodelinter hemulator harktsdoc hdc; do
+        test -x "$cli/bin/$tool"
+      done
+      for tool in diff node npm java clang; do
+        test ! -e "$cli/bin/$tool"
+      done
+      "$app/jbr/bin/java" -version
+      "$app/plugins/app-analyzer/lib/python/bin/python3" --version
+      "$cli/bin/hdc" -v
+      "$cli/bin/ohpm" -v
+      "$cli/bin/hvigorw" --version
+      runHook postInstallCheck
+    '';
+
     passthru = {
-      installMode = "install";
-      installMessage = "";
-      archivesReady = true;
-    };
-    meta = {
-      description = "Huawei DevEco Studio assembled for Linux";
-      homepage = "https://github.com/alex3236/devecostudio-linux";
-      license = lib.licenses.unfree;
-      platforms = [ "x86_64-linux" ];
-      sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
-      mainProgram = "devecostudio";
+      inherit withPlugins;
+      installMode = if ready then "install" else if archives.impure then "login" else "skip";
+      installMessage = if ready then "" else if archives.impure then loginMessage else skipMessage;
+      archivesReady = ready;
+      commandLineTools = clt;
     };
   };
 
-  fetched = runCommand "deveco-archives-${version}-${toString builtins.currentTime}" {
-    nativeBuildInputs = [ fetchTool ];
-    preferLocalBuild = true;
-    allowSubstitutes = "0";
-    __noChroot = true;
-    HOME = home;
-    XDG_CONFIG_HOME = "${home}/.config";
-  } ''
-    if [ ! -s "$HOME/.config/hdx/credentials.json" ]; then
-      echo ${lib.escapeShellArg loginMessage} >&2
-      exit 1
-    fi
-    mkdir -p "$out"
-    fetch-deveco --output-dir "$out"
-    if grep -q '://' "$out/.hashes"; then
-      echo "refusing a download URL" >&2
-      exit 1
-    fi
-  '';
 in
-if direct then assemble givenMac givenCli
-else if liveFetch then assemble "${fetched}/mac.zip" "${fetched}/cli.zip"
-else if sourcesOk then assemble (archive sources.mac) (archive sources.cli)
-else if impure then stub "login" loginMessage
-else stub "skip" skipMessage
+assemble

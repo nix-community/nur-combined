@@ -28,14 +28,19 @@ jobs:
           UPDATE_KINDS: ${{ github.event.schedule == '0 16 * * *' && 'github-rev,http-version,github-version,daily' || '' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 ./scripts/update.py
-      - name: Build changed AI packages before committing
+      - name: Validate changed packages before committing
         shell: bash
         run: |
           rules=$(nix --extra-experimental-features 'nix-command flakes' eval --json --file ./updates.nix)
-          names=$(jq -r '.[] | select(has("tagPrefix") or .cargoLock) | .attribute' <<< "$rules")
+          names=$(jq -r '.[] | select(has("tagPrefix") or .cargoLock or .kind == "ohos-sdk") | .attribute' <<< "$rules")
           for name in $names; do
             if ! git diff --quiet -- "pkgs/$name"; then
               nix --extra-experimental-features 'nix-command flakes' build --fallback --no-link ".#$name"
+            fi
+          done
+          for name in deveco-cli deveco-testing-hypium; do
+            if ! git diff --quiet -- "pkgs/$name"; then
+              nix --extra-experimental-features 'nix-command flakes' build --fallback --no-link ".#$name.tests.runtime"
             fi
           done
       - name: Validate changed Typora plugin before committing

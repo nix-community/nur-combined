@@ -6,7 +6,7 @@
 
 JimmyWang0417’s NUR repository provides coding agents, desktop applications, developer tools and themes for `x86_64-linux`. The [flake](flake.nix) pins `github:NixOS/nixpkgs/nixos-26.05`. Each package name below links to its recipe, including the current version and source hash.
 
-[AI tools](#ai-coding-tools) · [Other packages](#other-packages) · [Wallpapers](#wallpapers) · [Cachix](#cachix) · [Package interfaces in Chinese](docs/接口.md)
+[AI tools](#ai-coding-tools) · [HarmonyOS development tools](#harmonyos-development-tools) · [Other packages](#other-packages) · [Wallpapers](#wallpapers) · [Cachix](#cachix) · [Package interfaces in Chinese](docs/接口.md)
 
 ## Build and install
 
@@ -24,7 +24,7 @@ To install the local package in your user profile, run `nix profile add .#paseo-
 - **Overlay** — Add `overlays.default` to your overlays and use `pkgs.paseo-bun`, for example in `environment.systemPackages`.
 - **NUR** — Use `pkgs.nur.repos.jimmywang0417.paseo-bun` or use `import ./default.nix { inherit pkgs; }` from this repository.
 
-When you supply nixpkgs, allow unfree packages such as Typora and Qoder through `allowUnfree` or a suitable `allowUnfreePredicate`. The flake also exposes the local-only DevEco tools `hdx` and `deveco-studio` separately from the public NUR package set.
+When you supply nixpkgs, allow unfree packages such as Typora and Qoder through `allowUnfree` or a suitable `allowUnfreePredicate`.
 
 ## AI coding tools
 
@@ -65,6 +65,40 @@ nix eval --raw .#token-monitor.version
 nix run .#token-monitor
 ```
 
+## HarmonyOS development tools
+
+For command-line development, get **Command Line Tools for Linux (x86)** (CLT) from the [Huawei Download Center](https://developer.huawei.com/consumer/cn/download/). Only Studio also needs IDE resources from the Mac x86 archive. The launchers set Node, Java and SDK paths for their child processes and leave shell startup files alone.
+
+All entries are available through the flake and overlay. The public NUR set also contains `ohos-sdk` and `hokit`. Check the [pinned filenames and SHA-256 hashes](pkgs/deveco-studio/versions.json) and import the required ZIPs into the Nix store with their original names. With an existing `hdx` login you can download CLT and Studio using the command below. Import the registry and plugin ZIPs separately.
+
+| Package or output | Huawei ZIP needed | Usage |
+| --- | --- | --- |
+| [`deveco-studio`](pkgs/deveco-studio/default.nix) | CLT + Studio (Mac x86) | `devecostudio` and a desktop entry. The Linux port shares the SDK and tools below. |
+| [`deveco-command-line-tools`](pkgs/deveco-command-line-tools/default.nix) | CLT | Build and lint with `hvigorw`, `ohpm`, `hdc`, `hstack`, `codelinter` and `arkts-lsp`. |
+| [`deveco-command-line-tools^extras`](pkgs/deveco-command-line-tools/default.nix) | CLT | Optional `api-compat`, `appanalyzer`, `codescanner` and `arktsdoc` commands. |
+| [`deveco-cli`](pkgs/deveco-cli/default.nix) | CLT | Run `devecocli` to create and build projects. Tracks the stable npm release. |
+| [`hdc`](pkgs/deveco-command-line-tools/hdc.nix) | CLT | Extract only the device connector and its libraries. Try `hdc list targets`. |
+| [`deveco-sdk`](pkgs/deveco-command-line-tools/sdk.nix) | CLT | HarmonyOS SDK with OpenHarmony and HMS under `share/sdk/default`. |
+| [`deveco-emulator`](pkgs/deveco-command-line-tools/emulator.nix) | CLT | Use `hemulator -license` to review terms. Device images are separate. |
+| [`deveco-testing-hypium`](pkgs/deveco-testing-hypium/default.nix) | CLT | Run UI tests with `hypium-python`. Includes an isolated Python environment and `hdc`. |
+| [`deveco-code-plugin`](pkgs/deveco-plugins/default.nix) | DevEco Code Plugin | Appears as CodeGenie in Studio. Includes the Linux x86_64 LanceDB binding. |
+| [`deveco-ascf-plugin`](pkgs/deveco-plugins/default.nix) | ASCF Plugin | ASCF Support in Studio provides atomic service templates and converts mini programs. |
+| [`ohpm-repo`](pkgs/ohpm-repo/default.nix) | ohpm-repo | Set up a private registry with `ohpm-repo install`. The service starts only on request. |
+| [`hdx`](pkgs/hdx/default.nix) | — | Optional download helper. The packaged Windows client runs through Wine. |
+| [`ohos-sdk`](pkgs/ohos-sdk/default.nix) | — | Public OpenHarmony SDK from NUR. Try `ohos-sdk clang --version` without a Huawei login. |
+| [`hokit`](pkgs/hokit/default.nix) | — | Launch `hokit` from NUR. It prefers `hdc` on PATH and requires unfree packages. |
+
+Both plugins are optional. The Linux port omits the Mac bundle’s copy of CodeGenie. Selecting ASCF uses a separate plugin directory so Studio can update its templates. See the [plugin installation guide](docs/接口.md#安装-studio-插件).
+
+```bash
+nix run .#fetch-deveco -- --component cli
+nix run .#hdc -- -v
+nix shell .#deveco-command-line-tools -c hvigorw --version
+nix run .#deveco-cli -- create --app-name Hello
+```
+
+For manual imports use `nix store add --mode flat /path/to/file.zip`. To install the core tools and extensions together, run `nix profile add '.#deveco-command-line-tools^out,extras'`. This already includes `hdc`. See the [DevEco reference in Chinese](docs/接口.md#deveco-studio) for build and test examples.
+
 ## Other packages
 
 The examples use the [overlay](overlay.nix). The [package interfaces](docs/接口.md#2-公共软件包) show how to set launch flags with `override` for Qoder and Trae CN and reference WhiteSur resources directly.
@@ -83,7 +117,6 @@ The examples use the [overlay](overlay.nix). The [package interfaces](docs/接�
 | [`pkgs.xjtutoolbox`](pkgs/xjtutoolbox/default.nix) | [XJTUToolBox](https://github.com/yan-xiaoo/XJTUToolBox) | Uses the upstream AppImage directly, skipping the AUR pacman archive. |
 | [`pkgs.xjtu-course-genius`](pkgs/xjtu-course-genius/default.nix) | [XJTU Course Genius](https://github.com/Hz162/XJTU-Course-Genius) | Fetches the deb from GitHub releases independently of the AUR repository. |
 | [`pkgs.xjtu-dzhz`](pkgs/xjtu-dzhz/default.nix) | [Dai Zong He Zi](https://github.com/xjtu-dzhz/dzhz) | Keeps the amd64 deb launcher and menu entry and uses Java and libraries from nixpkgs. |
-| [`pkgs.hokit`](pkgs/hokit/default.nix) | [HoKit](https://github.com/yabi-zzh/HoKit) | Wraps the x86_64 AppImage with nixpkgs libraries and prefers `hdc` on PATH. Requires unfree packages. |
 | [`pkgs.grub-theme-dedsec`](pkgs/grub-theme-dedsec/default.nix) | [DedSec](https://github.com/VandalByte/dedsec-grub2-theme) | Also available through `nixosModules.grub-theme-dedsec`. Defaults to the `fuckery` background, 1440p and color icons. All three are configurable. |
 | [`pkgs.tela-icon-theme`](pkgs/tela-icon-theme/default.nix) | [Tela](https://github.com/vinceliuice/Tela-icon-theme) | Installs the standard-color `Tela` directory only, without recoloring or the dark and light variants. |
 | [`pkgs.typora`](pkgs/typora/default.nix) | [Typora with plugins](https://aur.archlinux.org/packages/typora-free-with-plugin) | Pins the free beta and [plugin sources](pkgs/typora/sources.nix), keeps settings in the user’s home and supports source, plugin and launch overrides. Requires unfree packages. [Tests and usage](docs/typora.md). |
@@ -140,4 +173,6 @@ The [Cachix workflow](.github/workflows/cachix.yml) publishes eligible builds af
 
 ## Updates
 
-The [update workflow](.github/workflows/update.yml) checks every package in [updates.nix](updates.nix) weekly. Daily checks cover Token Monitor, Git revisions, HTTP versions and GitHub version fields. This covers themes and wallpapers here, so consumers only need to reference the outputs. The workflow builds changed AI packages before committing. Weekly Typora plugin changes also run layout, runtime and GUI tests.
+The [update workflow](.github/workflows/update.yml) checks every rule in [updates.nix](updates.nix) weekly. Daily checks cover Token Monitor, Git revisions, HTTP versions and GitHub version fields. This covers themes and wallpapers here, so consumers only need to reference the outputs.
+
+Before committing changes, CI builds `ohos-sdk` and packages with `tagPrefix` or `cargoLock` when their inputs change. DevEco CLI and Hypium updates run tests that need no Huawei login. [Licensed ZIP updates](docs/接口.md#deveco-studio) require local archives and Huawei's SHA-256 checksums. Weekly Typora plugin changes also run layout, runtime and GUI tests.

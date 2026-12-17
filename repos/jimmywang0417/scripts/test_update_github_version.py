@@ -1,5 +1,6 @@
 """Offline checks for version-only GitHub release updates."""
 
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -8,22 +9,13 @@ from unittest.mock import patch
 import update
 
 ITEM = {
-    "attribute": "deveco-studio",
+    "attribute": "example",
     "file": "default.nix",
-    "owner": "alex3236",
-    "repo": "devecostudio-linux",
+    "owner": "example",
+    "repo": "example",
     "kind": "github-version",
     "asset": "",
 }
-SOURCE = r"""{
-  version = "26.0.0.851";
-  ideaVersion = "2026.1.3";
-  idea = fetchurl {
-    url = "https://download.jetbrains.com/idea/idea-2026.1.3.tar.gz";
-    sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-  };
-}
-"""
 
 
 class ReleaseVersionUpdateTests(unittest.TestCase):
@@ -32,27 +24,32 @@ class ReleaseVersionUpdateTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.path = self.root / "default.nix"
-        self.path.write_text(SOURCE)
+        # Exercise the generic rule with a four-part version, without
+        # treating the licensed archives as version-only updates.
+        pins = json.loads((update.ROOT / "pkgs/deveco-studio/versions.json").read_text())
+        self.current = pins["deveco-studio"]["version"]
+        prefix, build = self.current.rsplit(".", 1)
+        self.next_version = f"{prefix}.{int(build) + 1}"
+        self.source = (f'  version = "{self.current}";\n'
+                       f'  dependencyVersion = "{self.current}";\n'
+                       f'  hash = "{pins["deveco-studio"]["hash"]}";\n')
+        self.path.write_text(self.source)
         root_patch = patch.object(update, "ROOT", self.root)
         root_patch.start()
         self.addCleanup(root_patch.stop)
 
     def test_pkgrel_of_the_same_version_is_left_alone(self):
-        with patch.object(update, "latest_release", return_value={"tag_name": "26.0.0.851-3"}), \
+        with patch.object(update, "latest_release", return_value={"tag_name": f"{self.current}-3"}), \
              patch.object(update, "prefetch_url") as prefetch:
             self.assertFalse(update.update_release_version(ITEM))
         prefetch.assert_not_called()
-        self.assertEqual(self.path.read_text(), SOURCE)
+        self.assertEqual(self.path.read_text(), self.source)
 
     def test_rewrites_only_the_version_string(self):
-        with patch.object(update, "latest_release", return_value={"tag_name": "v26.0.1.100-1"}), \
+        with patch.object(update, "latest_release", return_value={"tag_name": f"v{self.next_version}-1"}), \
              patch.object(update, "prefetch_url") as prefetch:
             self.assertTrue(update.update_release_version(ITEM))
-        text = self.path.read_text()
-        self.assertIn('version = "26.0.1.100";', text)
-        self.assertIn('ideaVersion = "2026.1.3";', text)
-        self.assertIn("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", text)
-        self.assertNotIn("26.0.0.851", text)
+        self.assertEqual(self.path.read_text(), self.source.replace(self.current, self.next_version, 1))
         prefetch.assert_not_called()
 
     def test_a_url_tag_is_refused(self):
@@ -61,7 +58,7 @@ class ReleaseVersionUpdateTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 update.update_release_version(ITEM)
         prefetch.assert_not_called()
-        self.assertEqual(self.path.read_text(), SOURCE)
+        self.assertEqual(self.path.read_text(), self.source)
 
 
 if __name__ == "__main__":

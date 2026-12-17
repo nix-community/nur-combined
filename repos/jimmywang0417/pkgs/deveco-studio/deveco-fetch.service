@@ -12,7 +12,6 @@ Description=Refresh DevEco Studio archives and rebuild the package
 [Service]
 Type=oneshot
 WorkingDirectory=%h/Git Repositories/nur-packages
-Environment=DEVECO_SOURCES=%h/Git Repositories/nur-packages/pkgs/deveco-studio/sources.local.nix
 Environment=PATH=%h/.local/bin:%h/.cargo/bin:%h/.nix-profile/bin:/run/current-system/sw/bin:/usr/bin:/bin
 TimeoutStartSec=infinity
 ExecStart=%h/.local/bin/nix --extra-experimental-features "nix-command flakes" run .#fetch-deveco

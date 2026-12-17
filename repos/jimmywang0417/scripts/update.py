@@ -55,6 +55,14 @@ Inputs:
     fileUrl, with "{version}" replaced. The nix expression keeps the
     version in the download URL, so that line is not edited separately.
 
+  kind = "ohos-sdk":
+    Read AUR .SRCINFO as data. Check the public SDK archive against the
+    Huawei Cloud checksum and prefetch it before changing version, URL and hash.
+
+  kind = "huawei-archive", "deveco-cli", "deveco-hypium":
+    Verify operator-provided ZIPs in DEVECO_ARCHIVE_DIR with Huawei's
+    .sha256 files, resolve the stable npm lock, or pin matching Python wheels.
+
   --check reports available versions without downloading or writing packages.
   Optional positional attributes restrict both checks and updates to listed items.
   UPDATE_KINDS, if set, is a comma-separated subset of kinds to process.
@@ -66,7 +74,7 @@ Inputs:
 A package that is not listed is never modified.
 
 Outputs:
-  rewritten nix files and, for github-source, a new Cargo.lock.
+  rewritten Nix files and associated lock files and JSON manifests.
   The workflow commits those files and pushes them to main only when the
   worktree changed. It does not open a pull request and does not force-push.
 """
@@ -82,6 +90,10 @@ import subprocess
 import tempfile
 import urllib.request
 from pathlib import Path
+
+from deveco_archives import update_archives
+from deveco_cli import update_deveco_cli
+from deveco_hypium import update_hypium
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -423,6 +435,58 @@ def update_http_version(item: dict) -> bool:
     return True
 
 
+def read_sdk_metadata(url: str) -> str:
+    request = urllib.request.Request(url, headers={"User-Agent": "nur-packages-update"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        data = response.read(65537)
+    if len(data) > 65536:
+        raise SystemExit("ohos-sdk: unexpectedly large metadata")
+    return data.decode()
+
+
+def update_ohos_sdk(item: dict, *, check: bool = False) -> bool:
+    """Track the public Linux SDK without evaluating any AUR shell code."""
+    path = ROOT / item["file"]
+    text = path.read_text()
+    current = current_version(text)
+    metadata = read_sdk_metadata(item["versionUrl"])
+
+    def field(name: str) -> str:
+        values = re.findall(rf"(?m)^[ \t]*{name} = (.*)$", metadata)
+        if len(values) != 1:
+            raise SystemExit(f"ohos-sdk: expected one {name} in .SRCINFO")
+        return values[0].strip()
+
+    version = field("pkgver")
+    if field("pkgname") != "ohos-sdk" or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){3}", version):
+        raise SystemExit("ohos-sdk: unexpected package or version")
+    if version_key(version) < version_key(current):
+        raise SystemExit("ohos-sdk: refusing a downgrade")
+    url = field("source").split("::")[-1]
+    if not re.fullmatch(
+        r"https://mirrors\.huaweicloud\.com/openharmony/os/[0-9]+(?:\.[0-9]+)+-Release/"
+        r"ohos-sdk-windows_linux-public(?:_[0-9]{8})?\.tar\.gz", url
+    ):
+        raise SystemExit("ohos-sdk: unexpected public SDK source")
+    digest = field("sha256sums")
+    if not re.fullmatch(r"[a-f0-9]{64}", digest) or read_sdk_metadata(url + ".sha256").strip() != digest:
+        raise SystemExit("ohos-sdk: AUR and Huawei Cloud checksums disagree")
+    sri = "sha256-" + base64.b64encode(bytes.fromhex(digest)).decode()
+    print(f"ohos-sdk: {current} -> {version}")
+    if current == version:
+        if f'url = "{url}";' not in text or f'hash = "{sri}";' not in text:
+            raise SystemExit("ohos-sdk: source changed without a version bump")
+        return False
+    if check:
+        return False
+    if prefetch_url(url) != sri:
+        raise SystemExit("ohos-sdk: downloaded archive failed SHA-256 verification")
+    for key, value in (("version", version), ("url", url), ("hash", sri)):
+        text = replace_once(text, rf'{key} = "[^"]+";', f'{key} = "{value}";', key)
+    path.write_text(text)
+    return True
+
+
 def update_typora_plugin(item: dict) -> bool:
     """Update only the plugin release; the historical free editor stays pinned."""
     path = ROOT / item["file"]
@@ -492,8 +556,23 @@ def update_release_version(item: dict) -> bool:
     return True
 
 
+def update_tools(item: dict, *, check: bool = False) -> bool | None:
+    kind = item["kind"]
+    if kind == "huawei-archive":
+        return update_archives(item, ROOT / item["file"], release_version, check=check)
+    if kind == "deveco-cli":
+        return update_deveco_cli(item, ROOT, check=check)
+    if kind == "deveco-hypium":
+        return update_hypium(ROOT / item["file"], prefetch_url, check=check)
+    if kind == "ohos-sdk":
+        return update_ohos_sdk(item, check=check)
+    return None
+
+
 def check_version(item: dict) -> None:
     """Compare only metadata. Never regenerate a lock file or write a pin."""
+    if update_tools(item, check=True) is not None:
+        return
     text = (ROOT / item["file"]).read_text()
     kind = item["kind"]
     owner, repo = item["owner"], item["repo"]
@@ -546,7 +625,10 @@ def main() -> None:
             except (OSError, ValueError, KeyError, SystemExit) as error:
                 errors.append(f"{item['attribute']}: {error}")
             continue
-        if kind in ("github-asset", "github-archive"):
+        tool_update = update_tools(item)
+        if tool_update is not None:
+            changed = tool_update or changed
+        elif kind in ("github-asset", "github-archive"):
             changed = update_asset(item) or changed
         elif kind == "github-source":
             changed = update_source(item) or changed
