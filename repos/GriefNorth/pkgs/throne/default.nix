@@ -26,13 +26,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "throne";
-  version = "1.4.6";
+  version = "1.4.7";
 
   src = fetchFromGitHub {
     owner = "throneproj";
     repo = "Throne";
     tag = finalAttrs.version;
-    hash = "sha256-lLGVMRjVBwutjhV21X419ewYOh/RmMlgfOqRrbcitkY=";
+    hash = "sha256-1a/CtwUQacpw2hBVDUfOjriyBY5pucBjHog6QlGGeJQ=";
   };
 
   strictDeps = true;
@@ -111,7 +111,7 @@ stdenv.mkDerivation (finalAttrs: {
     ];
 
     proxyVendor = true;
-    vendorHash = "sha256-qm1wSC3jOQTuA2Qn2kY48vTJBXKwmYKvhfuu6dCHCZg=";
+    vendorHash = "sha256-yxxFd0nuotwRC8AXuBjcc3X8/Q8gdd9BCpSQqX6b4PE=";
 
     nativeBuildInputs = [
       protobuf
