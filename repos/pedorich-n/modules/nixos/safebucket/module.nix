@@ -238,7 +238,7 @@ in
         "${cfg.dataDir}".d = {
           user = "-";
           group = "-";
-          argument = "0700";
+          mode = "0700";
         };
       };
     };
