@@ -116,8 +116,8 @@ in
             address = mkOption {
               description = "Address and port to bind to";
               type = str;
-              default = "0.0.0.0:42206";
-              example = "127.0.0.1:42206";
+              default = "127.0.0.1:42206";
+              example = "0.0.0.0:42206";
             };
             socket = mkOption {
               description = "Unix domain socket to additionally bind to";
