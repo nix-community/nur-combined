@@ -152,8 +152,10 @@ stdenv.mkDerivation (finalAttrs: {
   env = {
     SLINT_COMPILER = lib.getExe' finalAttrs.passthru.slint-cpp "slint-compiler";
     CONCURRENTQUEUE_DIR = finalAttrs.passthru.concurrentqueue;
-    HTTPLIB_DIR = finalAttrs.passthru.httplib;
     TINYFILEDIALOGS_DIR = finalAttrs.passthru.tinyfiledialogs;
+  }
+  // lib.optionalAttrs (finalAttrs.passthru.pins ? httplib) {
+    HTTPLIB_DIR = finalAttrs.passthru.httplib;
   };
 
   configurePhase = ''

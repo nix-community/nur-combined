@@ -1,11 +1,9 @@
 diff --git a/apps/desktop/src/platform/linux/clipboard_file_offer.cpp b/apps/desktop/src/platform/linux/clipboard_file_offer.cpp
-index 2b2dbf9..66554a4 100644
 --- a/apps/desktop/src/platform/linux/clipboard_file_offer.cpp
 +++ b/apps/desktop/src/platform/linux/clipboard_file_offer.cpp
-@@ -29,13 +29,12 @@ class FileMount : public clipboard_detail::FileSystem {
-     std::string path = (std::filesystem::temp_directory_path() / "crossdesk-paste-XXXXXX").string();
-     if (!mkdtemp(path.data())) return false;
-     directory_ = path;
+@@ -53,11 +53,10 @@
+       if (!entry.parent) paths_.push_back(directory_ + node);
+     }
 -    bool fuse3_available = false, fuse2_available = false;
 +    bool fuse3_available = false;
      mount_ = clipboard_detail::MountFuse3(*this, directory_, fuse3_available);
@@ -19,7 +17,6 @@ index 2b2dbf9..66554a4 100644
 +      LOG_WARN("Clipboard file paste requires a working FUSE 3 runtime and mount permissions");
        return false;
      }
-     for (size_t i = 0; i < offer_->entries().size(); ++i)
 diff --git a/apps/desktop/src/platform/linux/clipboard_fuse_mount.h b/apps/desktop/src/platform/linux/clipboard_fuse_mount.h
 index acb4bfc..bbc57e0 100644
 --- a/apps/desktop/src/platform/linux/clipboard_fuse_mount.h

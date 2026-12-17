@@ -175,12 +175,16 @@
   };
 
   # Header-only, newer releases changed the TLS error API
-  httplib = fetchFromGitHub {
-    owner = "yhirose";
-    repo = "cpp-httplib";
-    tag = "v${finalAttrs.passthru.pins.httplib.version}";
-    inherit (finalAttrs.passthru.pins.httplib) hash;
-  };
+  httplib =
+    if finalAttrs.passthru.pins ? httplib then
+      fetchFromGitHub {
+        owner = "yhirose";
+        repo = "cpp-httplib";
+        tag = "v${finalAttrs.passthru.pins.httplib.version}";
+        inherit (finalAttrs.passthru.pins.httplib) hash;
+      }
+    else
+      null;
 
   tinyfiledialogs = fetchgit {
     url = "https://git.code.sf.net/p/tinyfiledialogs/code";

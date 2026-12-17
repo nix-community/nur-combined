@@ -44,7 +44,14 @@ minirtc = "deps/submodules/minirtc/xmake.lua"
 slint_xmake = "deps/thirdparty/slint/xmake.lua"
 
 slint = pin(options, r'add_requires\("slint ([0-9.]+)"')
-httplib = pin(options, r'httplib_version\s*=.*\bor\s+"v([0-9.]+)"')
+# Newer CrossDesk sources use libcurl instead. Still require a valid pin
+# whenever the desktop build declares or links cpp-httplib.
+desktop_xmake = (options, "apps/desktop/xmake/targets.lua")
+uses_httplib = any(
+    re.search(r"\b(?:cpp-httplib|httplib_version)\b", (root / path).read_text())
+    for path in desktop_xmake
+)
+httplib = pin(options, r'httplib_version\s*=.*\bor\s+"v([0-9.]+)"') if uses_httplib else None
 tinyfiledialogs = pin(options, r'add_requires\("tinyfiledialogs ([0-9.]+)"')
 svt_av1 = pin(minirtc, r'"svt-av1 v([0-9.]+)"')
 concurrentqueue = pin(minirtc, r'"concurrentqueue ([0-9.]+)"')
@@ -68,10 +75,6 @@ pins = {
         "version": concurrentqueue,
         "hash": prefetch(f"github:cameron314/concurrentqueue/v{concurrentqueue}"),
     },
-    "httplib": {
-        "version": httplib,
-        "hash": prefetch(f"github:yhirose/cpp-httplib/v{httplib}"),
-    },
     "slint": {
         "version": slint,
         "hash": prefetch(f"github:slint-ui/slint/v{slint}"),
@@ -90,4 +93,9 @@ pins = {
         "hash": winit_hash,
     },
 }
-(root / "deps.json").write_text(json.dumps(pins, indent=2) + "\n")
+if httplib is not None:
+    pins["httplib"] = {
+        "version": httplib,
+        "hash": prefetch(f"github:yhirose/cpp-httplib/v{httplib}"),
+    }
+(root / "deps.json").write_text(json.dumps(dict(sorted(pins.items())), indent=2) + "\n")
