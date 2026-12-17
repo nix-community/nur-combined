@@ -73,7 +73,10 @@ in
       # pkgsStatic cross bintools misses cache.nixos.org and prefixes ld.lld, while GCC -fuse-ld=lld looks up unprefixed ld.lld
       nativeBuildInputs =
         if isStatic
-        then [buildPackages.llvmPackages_latest.lld]
+        then [
+          buildPackages.llvmPackages_latest.lld
+          buildPackages.removeReferencesTo
+        ]
         else [
           installShellFiles
           buildPackages.rustc.llvmPackages.bintools
@@ -101,16 +104,27 @@ in
       doCheck = true;
 
       postInstall =
-        lib.optionalString (!isStatic) ''
-          installShellCompletion release/completions/sing-box.{bash,fish,zsh}
+        (
+          if isStatic
+          then ''
+            # buildPackages.go patches stdlib time/mime/net with build-platform store paths; scrubbing them preserves /usr and /etc or built-in fallbacks
+            remove-references-to \
+              -t ${buildPackages.tzdata} \
+              -t ${buildPackages.mailcap} \
+              -t ${buildPackages.iana-etc} \
+              $out/bin/sing-box
+          ''
+          else ''
+            installShellCompletion release/completions/sing-box.{bash,fish,zsh}
 
-          substituteInPlace release/config/sing-box{,@}.service \
-            --replace-fail "/usr/bin/sing-box" "$out/bin/sing-box" \
-            --replace-fail "/bin/kill" "${coreutils}/bin/kill"
-          install -Dm444 -t "$out/lib/systemd/system/" release/config/sing-box{,@}.service
+            substituteInPlace release/config/sing-box{,@}.service \
+              --replace-fail "/usr/bin/sing-box" "$out/bin/sing-box" \
+              --replace-fail "/bin/kill" "${coreutils}/bin/kill"
+            install -Dm444 -t "$out/lib/systemd/system/" release/config/sing-box{,@}.service
 
-          install -Dm444 release/config/sing-box-split-dns.xml $out/share/dbus-1/system.d/sing-box-split-dns.conf
-        ''
+            install -Dm444 release/config/sing-box-split-dns.xml $out/share/dbus-1/system.d/sing-box-split-dns.conf
+          ''
+        )
         + ''
           install -Dm644 LICENSE README.md -t $out/share/doc/${pname}
         '';
