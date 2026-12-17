@@ -55,10 +55,10 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "rpcs3-git";
-  version = "0.0.44-unstable-2026-12-16";
+  version = "0.0.44-unstable-2026-12-17";
 
   src = fetchFromGitHub {
-    hash = "sha256-N+Z2YOr6SpwVSx/d2orQFq7wnku2MExlNbu9gzwfBMY=";
+    hash = "sha256-Q62bzfVNGYV/Kgrm5t1b10x2Ot0uQSqiogO1ITDCTzo=";
     owner = "RPCS3";
     # Independent archive fetches retain successful downloads when another fails.
     # Check gitlinks so an upstream update cannot silently reuse stale dependencies.
@@ -72,7 +72,7 @@ stdenv.mkDerivation (finalAttrs: {
       '') submodules
     );
     repo = "rpcs3";
-    rev = "5a56107830e2331ec1907661adea9be0ec016ac5";
+    rev = "a3ec620b30e7f5302efd9fff9b222a3c16ac83ff";
   };
 
   nativeBuildInputs = [
