@@ -1,6 +1,7 @@
-{ lib
-, fetchFromGitHub
-, rustPlatform
+{
+  lib,
+  fetchFromGitHub,
+  rustPlatform,
 }:
 
 let
@@ -22,7 +23,6 @@ rustPlatform.buildRustPackage rec {
 
   # There are no tests
   doCheck = false;
-
 
   postInstall = ''
     install -Dm644 ${./typepper.desktop} \

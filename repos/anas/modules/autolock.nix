@@ -1,25 +1,31 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.services.autolock;
 
-  optionalArg = flag: value:
+  optionalArg =
+    flag: value:
     lib.optionals (value != null && value != "") [
       flag
       value
     ];
 
-  args =
-    lib.concatLists [
-      (optionalArg "-t" cfg.timeout)
-      (optionalArg "-i" cfg.interval)
-      (optionalArg "-c" cfg.lockCommand)
-      (optionalArg "-C" cfg.altLockCommand)
-      (optionalArg "-f" cfg.fullscreenTimeout)
-      (lib.optional cfg.ignoreSleep "--ignore-sleep")
-      cfg.extraArgs
-    ];
-in {
+  args = lib.concatLists [
+    (optionalArg "-t" cfg.timeout)
+    (optionalArg "-i" cfg.interval)
+    (optionalArg "-c" cfg.lockCommand)
+    (optionalArg "-C" cfg.altLockCommand)
+    (optionalArg "-f" cfg.fullscreenTimeout)
+    (lib.optional cfg.ignoreSleep "--ignore-sleep")
+    cfg.extraArgs
+  ];
+in
+{
   options.services.autolock = {
     enable = lib.mkEnableOption "autolock";
 
@@ -71,13 +77,13 @@ in {
 
     extraArgs = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [];
+      default = [ ];
     };
   };
 
   config = lib.mkIf cfg.enable {
     systemd.user.services.autolock = {
-    #systemd.services.autolock = {
+      #systemd.services.autolock = {
       Unit = {
         Description = "A minimal X11 idle-watcher";
         After = [ "graphical-session.target" ];
@@ -85,17 +91,12 @@ in {
       };
 
       Service = {
-        ExecStart = lib.escapeShellArgs (
-          [ "${cfg.package}/bin/autolock" ] ++ args
-        );
+        ExecStart = lib.escapeShellArgs ([ "${cfg.package}/bin/autolock" ] ++ args);
 
         Restart = "on-failure";
-        
-        Environment = lib.optional (
-          cfg.display != ""
-        ) "DISPLAY=${cfg.display}";
+
+        Environment = lib.optional (cfg.display != "") "DISPLAY=${cfg.display}";
       };
-        
 
       Install = {
         WantedBy = [ "graphical-session.target" ];

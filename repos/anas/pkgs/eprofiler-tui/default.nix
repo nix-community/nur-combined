@@ -1,12 +1,13 @@
-{ lib
-, fetchgit
-, rustPlatform
-, pkg-config
-, cmake
-, protobuf
-, clang
-, lld
-, zstd
+{
+  lib,
+  fetchgit,
+  rustPlatform,
+  pkg-config,
+  cmake,
+  protobuf,
+  clang,
+  lld,
+  zstd,
 }:
 
 let

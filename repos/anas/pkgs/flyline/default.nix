@@ -1,8 +1,8 @@
-{ lib
-, fetchFromGitHub
-, rustPlatform
-, bash
-,
+{
+  lib,
+  fetchFromGitHub,
+  rustPlatform,
+  bash,
 }:
 let
   pname = "flyline";

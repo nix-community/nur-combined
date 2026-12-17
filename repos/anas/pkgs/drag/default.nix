@@ -1,7 +1,8 @@
-{ lib
-, fetchFromCodeberg
-, stdenv
-, libX11
+{
+  lib,
+  fetchFromCodeberg,
+  stdenv,
+  libX11,
 }:
 
 let

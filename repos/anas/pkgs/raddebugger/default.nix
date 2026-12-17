@@ -1,24 +1,24 @@
-{ lib
-, fetchFromGitHub
-, stdenv
-, bash
-, coreutils
-, gnugrep
-, gnused
-, clang
-, makeWrapper
-, copyDesktopItems
-, makeDesktopItem
-, imagemagick
-, freetype
-, libX11
-, libxext
-, libxfixes
-, libGL
-, libglvnd
-, pkg-config
-, llvm
-,
+{
+  lib,
+  fetchFromGitHub,
+  stdenv,
+  bash,
+  coreutils,
+  gnugrep,
+  gnused,
+  clang,
+  makeWrapper,
+  copyDesktopItems,
+  makeDesktopItem,
+  imagemagick,
+  freetype,
+  libX11,
+  libxext,
+  libxfixes,
+  libGL,
+  libglvnd,
+  pkg-config,
+  llvm,
 }:
 
 let

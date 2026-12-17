@@ -1,27 +1,28 @@
-{ lib
-, stdenv
-, fetchFromGitHub
-, cmake
-, ninja
-, pkg-config
-, python3
-, coreutils
-, makeWrapper
-, wayland
-, wayland-protocols
-, wayland-scanner
-, pipewire
-, openssl
-, libffi
-, curl
-, wl-clipboard
-, libnotify
-, libxkbcommon
-, mesa
-, libva
-, cairo
-, pango
-, glib
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+  cmake,
+  ninja,
+  pkg-config,
+  python3,
+  coreutils,
+  makeWrapper,
+  wayland,
+  wayland-protocols,
+  wayland-scanner,
+  pipewire,
+  openssl,
+  libffi,
+  curl,
+  wl-clipboard,
+  libnotify,
+  libxkbcommon,
+  mesa,
+  libva,
+  cairo,
+  pango,
+  glib,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
@@ -115,17 +116,25 @@ stdenv.mkDerivation (finalAttrs: {
   # libraries must be reachable by their SONAME at runtime.
   postFixup = ''
     wrapProgram $out/bin/tailremote \
-      --prefix PATH : ${lib.makeBinPath [ curl wl-clipboard libnotify ]} \
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [
-        curl
-        libxkbcommon
-        mesa
-        libva
-        cairo
-        pango
-        glib
-        wayland
-      ]}
+      --prefix PATH : ${
+        lib.makeBinPath [
+          curl
+          wl-clipboard
+          libnotify
+        ]
+      } \
+      --prefix LD_LIBRARY_PATH : ${
+        lib.makeLibraryPath [
+          curl
+          libxkbcommon
+          mesa
+          libva
+          cairo
+          pango
+          glib
+          wayland
+        ]
+      }
   '';
 
   meta = {

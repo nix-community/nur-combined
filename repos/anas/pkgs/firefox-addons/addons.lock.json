@@ -20,7 +20,7 @@
   },
   {
     "addonId": "{a8cf72f7-09b7-4cd4-9aaa-7a023bf09916}",
-    "hash": "sha256:2ecdcaf52897480f6653cbc091aa0e5f7fe8addb69cf02ef9bd4740056da1d4b",
+    "hash": "sha256:3baf91d3a75a1fe5f0ce4c0d86ab52a40ef0e0c459bfd79bd2065b92486ce22b",
     "homepage": "https://time-tracker-4-browser.app/en/",
     "licenseId": 22,
     "permissions": [
@@ -32,8 +32,8 @@
     ],
     "slug": "besttimetracker",
     "summary": "Track time, analyze your habits and block addictive sites",
-    "url": "https://addons.mozilla.org/firefox/downloads/file/5295604/besttimetracker-4.7.1.xpi",
-    "version": "4.7.1"
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5396963/besttimetracker-4.8.1.xpi",
+    "version": "4.8.1"
   },
   {
     "addonId": "{74145f27-f039-47ce-a470-a662b129930a}",
@@ -254,7 +254,7 @@
   },
   {
     "addonId": "{5cce4ab5-3d47-41b9-af5e-8203eea05245}",
-    "hash": "sha256:da1a5b6ba9715dc104b156d03f58b8b0e2534a1183cb15c98fc9183575e2d89c",
+    "hash": "sha256:ea8771a5cc7f7940cb1f8bbdbf4b7079de7895ffbd842c013dbd9932583df93d",
     "homepage": "https://soitis.dev/control-panel-for-twitter",
     "licenseId": 22,
     "permissions": [
@@ -264,8 +264,8 @@
     ],
     "slug": "control-panel-for-twitter",
     "summary": "Gives you more control over Twitter and adds missing features and UI improvements",
-    "url": "https://addons.mozilla.org/firefox/downloads/file/5297310/control_panel_for_twitter-4.99.4.xpi",
-    "version": "4.99.4"
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5413028/control_panel_for_twitter-4.99.9.xpi",
+    "version": "4.99.9"
   },
   {
     "addonId": "crxviewer-firefox@robwu.nl",
@@ -290,7 +290,7 @@
   },
   {
     "addonId": "addon@darkreader.org",
-    "hash": "sha256:bfed4591d6cc69857f5ed33a2d3cbfbc5811d5b92c4323d0735d2f1757e2dce4",
+    "hash": "sha256:3706da506ffde8c9f1d4da6bf75b63652d2a2745a597675a598a2e01c397fe3d",
     "homepage": "https://darkreader.org/",
     "licenseId": 22,
     "permissions": [
@@ -303,8 +303,8 @@
     ],
     "slug": "darkreader",
     "summary": "Dark mode for every website. Take care of your eyes, use dark theme for night and daily browsing.",
-    "url": "https://addons.mozilla.org/firefox/downloads/file/5216111/darkreader-4.9.135.xpi",
-    "version": "4.9.135"
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5370005/darkreader-4.9.137.xpi",
+    "version": "4.9.137"
   },
   {
     "addonId": "floccus@handmadeideas.org",
@@ -431,7 +431,7 @@
   },
   {
     "addonId": "{eac6e624-97fa-4f28-9d24-c06c9b8aa713}",
-    "hash": "sha256:487a7e9848076c6fdc85a0a76c8e3aa85e6092f9c2d3b5ca1455da535c7ef363",
+    "hash": "sha256:e34b63cf4e991b4416dbe5f752d16263332cc9391f0777ad68aaa7ad0073e1e0",
     "homepage": "https://github.com/material-extensions/material-icons-browser-extension",
     "licenseId": 22,
     "permissions": [
@@ -445,14 +445,15 @@
       "*://gitea.com/*",
       "*://gitlab.com/*",
       "*://gitee.com/*",
+      "*://cnb.cool/*",
       "*://sourceforge.net/*",
       "*://codeberg.org/*",
       "*://tangled.org/*"
     ],
     "slug": "material-icons-for-github",
     "summary": "Replace the file/folder icons on github file browsers with icons representing the file's type and which tool it is used by.",
-    "url": "https://addons.mozilla.org/firefox/downloads/file/5172134/material_icons_for_github-1.18.0.xpi",
-    "version": "1.18.0"
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5372002/material_icons_for_github-1.19.0.xpi",
+    "version": "1.19.0"
   },
   {
     "addonId": "@testpilot-containers",
@@ -481,7 +482,7 @@
   },
   {
     "addonId": "newtaboverride@agenedia.com",
-    "hash": "sha256:ec4a7fffe93982d646f4275fdb56886a5e364ebde65d817284ed7f427568b83c",
+    "hash": "sha256:40dc598aeddcfd595dfeaed0ed964224680d2ec2e0762ee2c8f12f832797e0fa",
     "homepage": "https://www.soeren-hentzschel.at/firefox-webextensions/new-tab-override/",
     "licenseId": 3338,
     "permissions": [
@@ -497,8 +498,8 @@
     ],
     "slug": "new-tab-override",
     "summary": "New Tab Override allows you to set the page that shows whenever you open a new tab.",
-    "url": "https://addons.mozilla.org/firefox/downloads/file/4907726/new_tab_override-19.0.0.xpi",
-    "version": "19.0.0"
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5397260/new_tab_override-20.0.0.xpi",
+    "version": "20.0.0"
   },
   {
     "addonId": "{6706d386-2d33-4e1e-bbf1-51b9e1ce47e1}",
@@ -979,12 +980,13 @@
   },
   {
     "addonId": "{3c078156-979c-498b-8990-85f7987dd929}",
-    "hash": "sha256:e8a0a4b556ab7dd536897c1816af9d0918030223068ea6683a04376103a6caf2",
+    "hash": "sha256:a06f234d80eb7fde584b148ae084f8aea84f1655d46cbba34271c13f10f44fa5",
     "homepage": "https://github.com/mbnuqw/sidebery",
     "licenseId": 22,
     "permissions": [
       "activeTab",
       "tabs",
+      "publicSuffix",
       "contextualIdentities",
       "cookies",
       "storage",
@@ -998,12 +1000,12 @@
     ],
     "slug": "sidebery",
     "summary": "Vertical tabs tree and bookmarks in sidebar with advanced containers configuration, grouping and many other features.",
-    "url": "https://addons.mozilla.org/firefox/downloads/file/4903712/sidebery-5.6.1.xpi",
-    "version": "5.6.1"
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5326602/sidebery-5.7.0.xpi",
+    "version": "5.7.0"
   },
   {
     "addonId": "{531906d3-e22f-4a6c-a102-8057b88a1a63}",
-    "hash": "sha256:15bf2a1ea115b89cf94415d5d8a7d6ef2979f5b3d3410aa9de7fbf70a80bc269",
+    "hash": "sha256:49c63b0774cacaec887df850a9a2fd261eb29e7f5d4947888a35c814d2e80b44",
     "homepage": "https://www.getsinglefile.com",
     "licenseId": 7714,
     "permissions": [
@@ -1016,8 +1018,8 @@
     ],
     "slug": "single-file",
     "summary": "Save an entire web page—including images and styling—as a single HTML file.",
-    "url": "https://addons.mozilla.org/firefox/downloads/file/5284257/single_file-1.40.0.xpi",
-    "version": "1.40.0"
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5388880/single_file-1.47.1.xpi",
+    "version": "1.47.1"
   },
   {
     "addonId": "sponsorBlocker@ajay.app",
@@ -1039,7 +1041,7 @@
   },
   {
     "addonId": "{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}",
-    "hash": "sha256:4c8e1b0f63457dd9092e6148631fbaddb71edc24d3acfc39b53ea8f78f0d2254",
+    "hash": "sha256:3261b7482ff352783138221387ad9495b3d8d3ddb90ccb99454a0fcd3f47941f",
     "homepage": "https://add0n.com/stylus.html",
     "licenseId": 6,
     "permissions": [
@@ -1056,8 +1058,8 @@
     ],
     "slug": "styl-us",
     "summary": "Redesign your favorite websites with Stylus, an actively developed and community driven userstyles manager. Easily install custom themes from popular online repositories, or create, edit, and manage your own personalized CSS stylesheets.",
-    "url": "https://addons.mozilla.org/firefox/downloads/file/5257053/styl_us-2.4.18.xpi",
-    "version": "2.4.18"
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5307848/styl_us-2.4.19.xpi",
+    "version": "2.4.19"
   },
   {
     "addonId": "Tab-Session-Manager@sienori",
@@ -1120,7 +1122,7 @@
   },
   {
     "addonId": "uBlock0@raymondhill.net",
-    "hash": "sha256:894ea48dedd26a637ab98ba627ae70b7ed94798eabfd4b089f5e5e73524a24eb",
+    "hash": "sha256:5ffd52b863d5a02a639423e90252f7a7f8866c5599e360970f4d1f69dfc4b74a",
     "homepage": "https://github.com/gorhill/uBlock#ublock-origin",
     "licenseId": 6,
     "permissions": [
@@ -1151,8 +1153,8 @@
     ],
     "slug": "ublock-origin",
     "summary": "Finally, an efficient wide-spectrum content blocker. Easy on CPU and memory.",
-    "url": "https://addons.mozilla.org/firefox/downloads/file/5290541/ublock_origin-1.77.0.xpi",
-    "version": "1.77.0"
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5316374/ublock_origin-1.77.4.xpi",
+    "version": "1.77.4"
   },
   {
     "addonId": "{aecec67f-0d10-4fa7-b7c7-609a2db280cf}",

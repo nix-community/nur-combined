@@ -1,20 +1,20 @@
-{ lib
-, stdenv
-, fetchFromGitHub
-, fetchSwiftPMDeps
-, swift
-, swiftpm
-, makeWrapper
-, pkg-config
-, writeTextDir
-, clang
-, llvmPackages_23
-, swift-corelibs-foundation
-, swift-corelibs-libdispatch
-, swift-foundation
-, swift-foundation-icu
-, nix-update-script
-,
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+  fetchSwiftPMDeps,
+  swift,
+  swiftpm,
+  makeWrapper,
+  pkg-config,
+  writeTextDir,
+  clang,
+  llvmPackages_23,
+  swift-corelibs-foundation,
+  swift-corelibs-libdispatch,
+  swift-foundation,
+  swift-foundation-icu,
+  nix-update-script,
 }:
 
 let

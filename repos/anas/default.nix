@@ -6,7 +6,9 @@
 # commands such as:
 #     nix-build -A mypackage
 
-{ pkgs ? import <nixpkgs> { } }:
+{
+  pkgs ? import <nixpkgs> { },
+}:
 
 {
   # The `lib`, `modules`, and `overlays` names are special
@@ -18,7 +20,9 @@
 
   ducker = pkgs.callPackage ./pkgs/ducker { };
   lpl = pkgs.callPackage ./pkgs/lpl { };
-  tokei-pie = pkgs.callPackage ./pkgs/tokie-pie { buildPythonApplication = pkgs.python3Packages.buildPythonApplication; };
+  tokei-pie = pkgs.callPackage ./pkgs/tokie-pie {
+    buildPythonApplication = pkgs.python3Packages.buildPythonApplication;
+  };
   autolock = pkgs.callPackage ./pkgs/autolock { };
   guitar = pkgs.callPackage ./pkgs/guitar { };
   patent = pkgs.callPackage ./pkgs/patent { };

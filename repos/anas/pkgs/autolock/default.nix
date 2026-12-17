@@ -1,9 +1,10 @@
-{ lib
-, fetchFromCodeberg
-, stdenv
-, libX11
-, libXScrnSaver
-, systemdLibs
+{
+  lib,
+  fetchFromCodeberg,
+  stdenv,
+  libX11,
+  libXScrnSaver,
+  systemdLibs,
 }:
 
 let

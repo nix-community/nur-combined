@@ -1,9 +1,16 @@
-{ config, lib, options, pkgs, ... }:
+{
+  config,
+  lib,
+  options,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.services.xsetwall;
 
-  optionalArg = flag: value:
+  optionalArg =
+    flag: value:
     lib.optionals (value != null && value != "") [
       flag
       value
@@ -15,8 +22,7 @@ let
   # NixOS uses named options (`script`, `wantedBy`, `path`, ...) while Home Manager
   # uses raw systemd sections (`Unit`, `Service`, `Install`).
   isHomeManager = options.systemd.user.services.type.getSubOptions [ ] ? Unit;
-  useHomeManager = cfg.unitStyle == "home-manager"
-    || (cfg.unitStyle == "auto" && isHomeManager);
+  useHomeManager = cfg.unitStyle == "home-manager" || (cfg.unitStyle == "auto" && isHomeManager);
 
   # The xsetwall options that are applied in every mode, without the image
   globalArgs = lib.concatLists [
@@ -33,174 +39,183 @@ let
 
   # Picks a wallpaper for the current mode and hands it to xsetwall, retrying
   # with another image until `tries` attempts are used up.
-  setWallpaper = pkgs.writeShellScriptBin "xsetwall-pick" (lib.removeSuffix "\n" ''
-    set -euo pipefail
-    export LC_ALL=C
+  setWallpaper = pkgs.writeShellScriptBin "xsetwall-pick" (
+    lib.removeSuffix "\n" ''
+      set -euo pipefail
+      export LC_ALL=C
 
-    xsetwall=${lib.escapeShellArg (lib.getExe cfg.package)}
-    xsetwall_args=(${lib.concatMapStringsSep " " lib.escapeShellArg globalArgs})
-    extensions=(${lib.concatMapStringsSep " " lib.escapeShellArg cfg.extensions})
-    mode=${lib.escapeShellArg cfg.mode}
-    directory=${lib.escapeShellArg (strOrEmpty cfg.directory)}
-    static_wallpaper=${lib.escapeShellArg (strOrEmpty cfg.staticWallpaper)}
-    avoid_repeat=${if cfg.avoidRepeat then "true" else "false"}
-    tries=${toString cfg.tries}
+      xsetwall=${lib.escapeShellArg (lib.getExe cfg.package)}
+      xsetwall_args=(${lib.concatMapStringsSep " " lib.escapeShellArg globalArgs})
+      extensions=(${lib.concatMapStringsSep " " lib.escapeShellArg cfg.extensions})
+      mode=${lib.escapeShellArg cfg.mode}
+      directory=${lib.escapeShellArg (strOrEmpty cfg.directory)}
+      static_wallpaper=${lib.escapeShellArg (strOrEmpty cfg.staticWallpaper)}
+      avoid_repeat=${if cfg.avoidRepeat then "true" else "false"}
+      tries=${toString cfg.tries}
 
-    state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/xsetwall"
+      state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/xsetwall"
 
-    list_images() {
-      local dir=$1 ext image
-      shopt -s nocaseglob
-      for ext in "''${extensions[@]}"; do
-        for image in "$dir"/*."$ext"; do
-          [ -f "$image" ] && printf '%s\n' "$image"
+      list_images() {
+        local dir=$1 ext image
+        shopt -s nocaseglob
+        for ext in "''${extensions[@]}"; do
+          for image in "$dir"/*."$ext"; do
+            [ -f "$image" ] && printf '%s\n' "$image"
+          done
         done
-      done
-      shopt -u nocaseglob
-    }
+        shopt -u nocaseglob
+      }
 
-    pick_image() {
-      local dir=$1
-      local -a images=() pool=()
-      local image next=""
+      pick_image() {
+        local dir=$1
+        local -a images=() pool=()
+        local image next=""
 
-      mapfile -t images < <(list_images "$dir" | ${pkgs.coreutils}/bin/sort)
-      [ "''${#images[@]}" -gt 0 ] || return 1
+        mapfile -t images < <(list_images "$dir" | ${pkgs.coreutils}/bin/sort)
+        [ "''${#images[@]}" -gt 0 ] || return 1
 
-      if [ "$mode" = random ]; then
-        # A retry never offers an image an earlier attempt already failed on.
-        local -a exclude=("''${tried[@]}")
-        if [ "$avoid_repeat" = true ] && [ -r "$state_dir/current" ]; then
-          exclude+=("$(<"$state_dir/current")")
+        if [ "$mode" = random ]; then
+          # A retry never offers an image an earlier attempt already failed on.
+          local -a exclude=("''${tried[@]}")
+          if [ "$avoid_repeat" = true ] && [ -r "$state_dir/current" ]; then
+            exclude+=("$(<"$state_dir/current")")
+          fi
+
+          for image in "''${images[@]}"; do
+            local skip=false seen
+            for seen in "''${exclude[@]}"; do
+              if [ "$image" = "$seen" ]; then
+                skip=true
+                break
+              fi
+            done
+            [ "$skip" = true ] || pool+=("$image")
+          done
+
+          [ "''${#pool[@]}" -gt 0 ] || pool=("''${images[@]}")
+          printf '%s\n' "''${pool[RANDOM % ''${#pool[@]}]}"
+          return 0
         fi
 
-        for image in "''${images[@]}"; do
-          local skip=false seen
-          for seen in "''${exclude[@]}"; do
-            if [ "$image" = "$seen" ]; then
-              skip=true
+        if [ -r "$state_dir/current" ]; then
+          local last
+          last=$(<"$state_dir/current")
+          for image in "''${images[@]}"; do
+            if [[ "$image" > "$last" ]]; then
+              next=$image
               break
             fi
           done
-          [ "$skip" = true ] || pool+=("$image")
-        done
-
-        [ "''${#pool[@]}" -gt 0 ] || pool=("''${images[@]}")
-        printf '%s\n' "''${pool[RANDOM % ''${#pool[@]}]}"
-        return 0
-      fi
-
-      if [ -r "$state_dir/current" ]; then
-        local last
-        last=$(<"$state_dir/current")
-        for image in "''${images[@]}"; do
-          if [[ "$image" > "$last" ]]; then
-            next=$image
-            break
-          fi
-        done
-      fi
-
-      printf '%s\n' "''${next:-''${images[0]}}"
-    }
-
-    image=""
-    status=0
-    attempt=1
-    tried=()
-
-    while [ "$attempt" -le "$tries" ]; do
-      image=""
-
-      if [ "$mode" = static ]; then
-        image=$static_wallpaper
-      else
-        image=$(pick_image "$directory") || image=""
-        if [ -z "$image" ]; then
-          echo "xsetwall: no images found in $directory, using the static wallpaper" >&2
-          image=$static_wallpaper
         fi
-        ${pkgs.coreutils}/bin/mkdir -p "$state_dir"
-        printf '%s\n' "$image" >"$state_dir/current"
-      fi
 
-      if [ -z "$image" ]; then
-        echo "xsetwall: no wallpaper to set" >&2
-        exit 1
-      fi
+        printf '%s\n' "''${next:-''${images[0]}}"
+      }
 
-      echo "xsetwall: attempt $attempt of $tries, setting $image"
+      image=""
       status=0
-      "$xsetwall" "''${xsetwall_args[@]}" "$image" || status=$?
+      attempt=1
+      tried=()
 
-      if [ "$status" -eq 0 ]; then
-        break
+      while [ "$attempt" -le "$tries" ]; do
+        image=""
+
+        if [ "$mode" = static ]; then
+          image=$static_wallpaper
+        else
+          image=$(pick_image "$directory") || image=""
+          if [ -z "$image" ]; then
+            echo "xsetwall: no images found in $directory, using the static wallpaper" >&2
+            image=$static_wallpaper
+          fi
+          ${pkgs.coreutils}/bin/mkdir -p "$state_dir"
+          printf '%s\n' "$image" >"$state_dir/current"
+        fi
+
+        if [ -z "$image" ]; then
+          echo "xsetwall: no wallpaper to set" >&2
+          exit 1
+        fi
+
+        echo "xsetwall: attempt $attempt of $tries, setting $image"
+        status=0
+        "$xsetwall" "''${xsetwall_args[@]}" "$image" || status=$?
+
+        if [ "$status" -eq 0 ]; then
+          break
+        fi
+
+        echo "xsetwall: failed to set $image, xsetwall exited with $status" >&2
+        tried+=("$image")
+        attempt=$((attempt + 1))
+      done
+
+      if [ "$status" -ne 0 ]; then
+        echo "xsetwall: giving up after $tries attempts, last exit status $status" >&2
       fi
 
-      echo "xsetwall: failed to set $image, xsetwall exited with $status" >&2
-      tried+=("$image")
-      attempt=$((attempt + 1))
-    done
-
-    if [ "$status" -ne 0 ]; then
-      echo "xsetwall: giving up after $tries attempts, last exit status $status" >&2
-    fi
-
-    exit $status
-  '');
+      exit $status
+    ''
+  );
 
   serviceUnit =
-    if useHomeManager then {
-      Unit = {
-        Description = "Set the X11 wallpaper with xsetwall";
-        After = [ "graphical-session.target" ];
-        PartOf = [ "graphical-session.target" ];
+    if useHomeManager then
+      {
+        Unit = {
+          Description = "Set the X11 wallpaper with xsetwall";
+          After = [ "graphical-session.target" ];
+          PartOf = [ "graphical-session.target" ];
+        };
+
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${setWallpaper}/bin/xsetwall-pick";
+        }
+        // lib.optionalAttrs (cfg.display != "") {
+          Environment = [ "DISPLAY=${cfg.display}" ];
+        };
+
+        Install.WantedBy = [ "graphical-session.target" ];
+      }
+    else
+      {
+        description = "Set the X11 wallpaper with xsetwall";
+
+        after = [ "graphical-session.target" ];
+        partOf = [ "graphical-session.target" ];
+        wantedBy = [ "graphical-session.target" ];
+
+        environment = lib.optionalAttrs (cfg.display != "") { DISPLAY = cfg.display; };
+
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${setWallpaper}/bin/xsetwall-pick";
+        };
       };
-
-      Service = {
-        Type = "oneshot";
-        ExecStart = "${setWallpaper}/bin/xsetwall-pick";
-      } // lib.optionalAttrs (cfg.display != "") {
-        Environment = [ "DISPLAY=${cfg.display}" ];
-      };
-
-      Install.WantedBy = [ "graphical-session.target" ];
-    } else {
-      description = "Set the X11 wallpaper with xsetwall";
-
-      after = [ "graphical-session.target" ];
-      partOf = [ "graphical-session.target" ];
-      wantedBy = [ "graphical-session.target" ];
-
-      environment = lib.optionalAttrs (cfg.display != "") { DISPLAY = cfg.display; };
-
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = "${setWallpaper}/bin/xsetwall-pick";
-      };
-    };
 
   timerUnit =
-    if useHomeManager then {
-      Unit.Description = "Rotate the X11 wallpaper with xsetwall";
+    if useHomeManager then
+      {
+        Unit.Description = "Rotate the X11 wallpaper with xsetwall";
 
-      Timer = {
-        OnUnitActiveSec = "${toString cfg.interval}s";
-        AccuracySec = "1s";
+        Timer = {
+          OnUnitActiveSec = "${toString cfg.interval}s";
+          AccuracySec = "1s";
+        };
+
+        Install.WantedBy = [ "timers.target" ];
+      }
+    else
+      {
+        description = "Rotate the X11 wallpaper with xsetwall";
+
+        wantedBy = [ "timers.target" ];
+
+        timerConfig = {
+          OnUnitActiveSec = "${toString cfg.interval}s";
+          AccuracySec = "1s";
+          Unit = "xsetwall.service";
+        };
       };
-
-      Install.WantedBy = [ "timers.target" ];
-    } else {
-      description = "Rotate the X11 wallpaper with xsetwall";
-
-      wantedBy = [ "timers.target" ];
-
-      timerConfig = {
-        OnUnitActiveSec = "${toString cfg.interval}s";
-        AccuracySec = "1s";
-        Unit = "xsetwall.service";
-      };
-    };
 in
 {
   options.services.xsetwall = {
@@ -222,7 +237,11 @@ in
     };
 
     unitStyle = lib.mkOption {
-      type = lib.types.enum [ "auto" "nixos" "home-manager" ];
+      type = lib.types.enum [
+        "auto"
+        "nixos"
+        "home-manager"
+      ];
       default = "auto";
       description = ''
         The systemd user unit schema to emit. NixOS and Home Manager declare
@@ -283,7 +302,11 @@ in
 
     # Image selection.
     mode = lib.mkOption {
-      type = lib.types.enum [ "static" "alphabetical" "random" ];
+      type = lib.types.enum [
+        "static"
+        "alphabetical"
+        "random"
+      ];
       default = "static";
       description = ''
         How the wallpaper is chosen.

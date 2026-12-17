@@ -1,15 +1,16 @@
-{ lib
-, fetchFromGitHub
-, rustPlatform
-, pkg-config
-, addDriverRunpath
-, git
-, fontconfig
-, libX11
-, libxcb
-, libxkbcommon
-, vulkan-loader
-, libGL
+{
+  lib,
+  fetchFromGitHub,
+  rustPlatform,
+  pkg-config,
+  addDriverRunpath,
+  git,
+  fontconfig,
+  libX11,
+  libxcb,
+  libxkbcommon,
+  vulkan-loader,
+  libGL,
 }:
 
 let
@@ -48,7 +49,12 @@ rustPlatform.buildRustPackage rec {
   # The loaders come from the closure, the drivers from the session.
   postFixup = ''
     patchelf --set-rpath \
-      "${lib.makeLibraryPath [ libGL vulkan-loader ]}:$(patchelf --print-rpath "$out/bin/disktree")" \
+      "${
+        lib.makeLibraryPath [
+          libGL
+          vulkan-loader
+        ]
+      }:$(patchelf --print-rpath "$out/bin/disktree")" \
       "$out/bin/disktree"
     addDriverRunpath "$out/bin/disktree"
   '';

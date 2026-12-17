@@ -1,8 +1,9 @@
-{ lib
-, fetchFromGitHub
-, buildPythonApplication
-, python3Packages
-, poetry
+{
+  lib,
+  fetchFromGitHub,
+  buildPythonApplication,
+  python3Packages,
+  poetry,
 }:
 let
   pname = "tokei-pie";
@@ -29,7 +30,6 @@ buildPythonApplication {
     plotly
     packaging
   ];
-
 
   nativeBuildInputs = with python3Packages; [
     poetry-core

@@ -105,4 +105,3 @@ buildNpmPackage (finalAttrs: {
     platforms = lib.platforms.unix;
   };
 })
-

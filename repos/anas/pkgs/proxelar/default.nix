@@ -1,13 +1,14 @@
-{ lib
-, fetchFromGitHub
-, rustPlatform
-, pkg-config
-, openssl
-, lua
-, git
-, cmake
-, gnumake
-, perl
+{
+  lib,
+  fetchFromGitHub,
+  rustPlatform,
+  pkg-config,
+  openssl,
+  lua,
+  git,
+  cmake,
+  gnumake,
+  perl,
 }:
 let
   pname = "proxelar";
@@ -26,9 +27,19 @@ rustPlatform.buildRustPackage rec {
 
   cargoHash = "sha256-KMEHI+ZchY9C1PF/AqBVbyUu2QkKf8QgJQ/g/RioSxA=";
 
-  nativeBuildInputs = [ pkg-config git cmake gnumake perl rustPlatform.bindgenHook ];
+  nativeBuildInputs = [
+    pkg-config
+    git
+    cmake
+    gnumake
+    perl
+    rustPlatform.bindgenHook
+  ];
 
-  buildInputs = [ openssl lua ];
+  buildInputs = [
+    openssl
+    lua
+  ];
 
   # There is no tests
   doCheck = false;

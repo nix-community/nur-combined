@@ -53,13 +53,12 @@ let
     "7770" = "agpl3Only";
   };
 
-  customLicense =
-    l: {
-      shortName = l.shortName;
-      fullName = l.fullName or l.shortName;
-      url = l.url or "";
-      free = l.free or false;
-    };
+  customLicense = l: {
+    shortName = l.shortName;
+    fullName = l.fullName or l.shortName;
+    url = l.url or "";
+    free = l.free or false;
+  };
 
   licenseFor =
     entry: req:
@@ -133,23 +132,17 @@ let
     };
 
   addons = lib.listToAttrs (
-    map
-      (entry: {
-        name = reqsBySlug.${entry.slug}.pname or entry.slug;
-        value = fromLock entry reqsBySlug.${entry.slug};
-      })
-      lock
+    map (entry: {
+      name = reqsBySlug.${entry.slug}.pname or entry.slug;
+      value = fromLock entry reqsBySlug.${entry.slug};
+    }) lock
   );
 
-  checkedAddons =
-    if checkLock == null then
-      addons
-    else
-      throw checkLock;
+  checkedAddons = if checkLock == null then addons else throw checkLock;
 
 in
 # The add-on derivations are merged in last so that the convenience
-  # attributes below cannot be shadowed by an add-on.
+# attributes below cannot be shadowed by an add-on.
 rec {
   recurseForDerivations = true;
 
@@ -162,11 +155,10 @@ rec {
   # Convenience policies, e.g. on NixOS
   #   programs.firefox.policies = nur...firefox-addons.policies;
   policies = {
-    ExtensionSettings = lib.mapAttrs
-      (_: addon: {
-        installation_mode = "force_installed";
-        install_url = "file://${addon.outPath}/${policyDir}/${addon.addonId}.xpi";
-      })
-      checkedAddons;
+    ExtensionSettings = lib.mapAttrs (_: addon: {
+      installation_mode = "force_installed";
+      install_url = "file://${addon.outPath}/${policyDir}/${addon.addonId}.xpi";
+    }) checkedAddons;
   };
-} // checkedAddons
+}
+// checkedAddons

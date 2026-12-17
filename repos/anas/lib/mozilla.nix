@@ -20,7 +20,15 @@
   mkBuildMozillaXpiAddon =
     { stdenv, fetchurl }:
     lib.makeOverridable (
-      { pname, version, addonId, url, sha256, meta ? { }, ... }:
+      {
+        pname,
+        version,
+        addonId,
+        url,
+        sha256,
+        meta ? { },
+        ...
+      }:
       stdenv.mkDerivation {
         name = "${pname}-${version}";
         inherit meta;

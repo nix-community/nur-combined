@@ -1,11 +1,12 @@
-{ lib
-, fetchFromGitHub
-, rustPlatform
-, pkg-config
-, alsa-lib
-, playerctl
-, copyDesktopItems
-, makeDesktopItem
+{
+  lib,
+  fetchFromGitHub,
+  rustPlatform,
+  pkg-config,
+  alsa-lib,
+  playerctl,
+  copyDesktopItems,
+  makeDesktopItem,
 }:
 
 let
@@ -34,7 +35,6 @@ rustPlatform.buildRustPackage rec {
     playerctl
   ];
 
-
   postInstall = ''
     install -Dm644 apps/mobile/src-tauri/icons/128x128.png \
       $out/share/icons/hicolor/128x128/apps/grimoire.png
@@ -53,7 +53,10 @@ rustPlatform.buildRustPackage rec {
       comment = "A terminal writing desk for novels";
       exec = "grimoire";
       icon = "grimoire";
-      categories = [ "Office" "Utility" ];
+      categories = [
+        "Office"
+        "Utility"
+      ];
     })
   ];
 
