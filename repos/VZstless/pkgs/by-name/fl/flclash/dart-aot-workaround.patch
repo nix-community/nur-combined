@@ -1,0 +1,48 @@
+--- a/lib/providers/actions/setup_apply.dart
++++ b/lib/providers/actions/setup_apply.dart
+@@ -283,13 +283,11 @@
+   }) async {
+     final profile = await _refreshCurrentProfile();
+     commonPrint.log('setup ===> ${profile?.realLabel}');
+-    final DesktopCoreSession? session;
+-    switch (await _admit(restart)) {
+-      case _Refused(:final result):
+-        return result;
+-      case _Admitted(session: final admitted):
+-        session = admitted;
++    final admission = await _admit(restart);
++    if (admission is _Refused) {
++      return admission.result;
+     }
++    final DesktopCoreSession? session = (admission as _Admitted).session;
+     final pushWatch = Stopwatch()..start();
+     final inputs = _effectiveInputs(session);
+     // Recaptured so _start's catch can roll back after safeRun swallows it.
+@@ -316,16 +314,19 @@
+           setupParams = _ref
+               .read(setupParamsProvider)
+               .copyWith(base: realProfile?.base);
+-          onceApplied = switch ((setupState, realProfile)) {
+-            (final state?, final built?) => AppliedRunning(built.md5, (
++          final state = setupState;
++          final built = realProfile;
++          if (state != null && built != null) {
++            onceApplied = AppliedRunning(built.md5, (
+               counts: built.counts,
+               inputs: (state, inputs, _appliedParams),
+-            ), built.via),
+-            _ => const AppliedFallback(),
+-          };
+-          if (onceApplied case AppliedRunning(
+-            :final md5,
+-          ) when md5 == globalState.lastConfigMd5 && !force) {
++            ), built.via);
++          } else {
++            onceApplied = const AppliedFallback();
++          }
++          if (onceApplied is AppliedRunning &&
++              onceApplied.md5 == globalState.lastConfigMd5 &&
++              !force) {
+             unchanged = onceApplied;
+             return;
+           }
