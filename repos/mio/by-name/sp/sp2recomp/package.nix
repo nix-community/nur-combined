@@ -176,6 +176,7 @@ let
 
       cp -r --reflink=auto ${src}/v552 "$PWD/source"
       chmod -R u+w "$PWD/source"
+      ${pythonEnv}/bin/python ${./native/patch-macos-layout.py} "$PWD/source"
       cp -a --reflink=auto "${generated}/gen" "$PWD/source/gen"
       ${lib.optionalString buildIsLinux ''
         # Upstream's platform_linux.cpp is an unfinished headless experiment from an earlier port attempt; replace it
