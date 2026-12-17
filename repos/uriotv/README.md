@@ -45,7 +45,7 @@ redistribution.
 | `pig` | `0.9.5-unstable-2026-12-12` | Pi coding agent rebuilt in Go as a native binary | Yes |
 | `rimsort-appimage` | `1.17.4` | RimWorld mod manager | Yes |
 | `scopebuddy` | `1.5.1` | Gamescope manager | Yes |
-| `storyforge` | `2.0.16` | Story Forge desktop application, built independently of the upstream flake | Yes |
+| `storyforge` | `2.0.17` | Story Forge desktop application, built independently of the upstream flake | Yes |
 | `wowup-cf` | `2.26.0` | World of Warcraft addon manager with CurseForge support | Yes |
 | `linux-cachyos-latest-x86_64-v3` | `7.3.9` | CachyOS kernel, x86-64-v3, non-LTO | Yes |
 

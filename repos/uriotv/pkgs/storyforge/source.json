@@ -1,7 +1,7 @@
 {
-  "version": "2.0.16",
-  "rev": "a0d67a62ffd5152de4927b05896ed552965b776d",
+  "version": "2.0.17",
+  "rev": "a33fe58788c17c3bc4d45f1dafa3a3181993903f",
   "mode": "release",
-  "releaseTag": "storyforge-v2.0.16",
-  "hash": "sha256-HpZy13/EEXwKfcbRRr499j70kUHO1MSwJjUDuqGE8sM="
+  "releaseTag": "storyforge-v2.0.17",
+  "hash": "sha256-vqAw/v+02QJ97pltwJlqnyUUYV02TyNcrddedC1TdPc="
 }
