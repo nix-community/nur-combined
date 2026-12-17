@@ -29,18 +29,18 @@ in
       type = lib.types.submodule {
         freeformType = (pkgs.formats.json { }).type;
         options = {
-          socket_path = lib.mkOption {
+          socketPath = lib.mkOption {
             type = lib.types.str;
             default = "/run/clamav/clamd.ctl";
             description = "Path to the ClamAV daemon socket.";
           };
-          pid_path = lib.mkOption {
+          pidPath = lib.mkOption {
             type = lib.types.str;
             default = "/run/clamav/clamd.pid";
             description = "Path to the ClamAV daemon PID file.";
           };
-          max_connection = lib.mkOption {
-            type = lib.types.ints.unsigned;
+          maxConnection = lib.mkOption {
+            type = lib.types.ints.positive;
             default = 20;
             description = "Maximum number of connections to the ClamAV daemon.";
           };
@@ -49,15 +49,25 @@ in
             default = [ ];
             description = "List of directories to monitor in real-time.";
           };
-          deny_on_error = lib.mkOption {
+          excludeDirectories = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+            description = "List of directories to exclude from real-time scanning.";
+          };
+          denyOnError = lib.mkOption {
             type = lib.types.bool;
             default = false;
             description = "Whether to deny file access when scanning fails or errors.";
           };
-          pids = lib.mkOption {
+          excludeUids = lib.mkOption {
             type = lib.types.listOf lib.types.ints.unsigned;
             default = [ ];
-            description = "List of PIDs to exclude from scanning.";
+            description = "List of UIDs to exclude from scanning.";
+          };
+          timeoutMs = lib.mkOption {
+            type = lib.types.ints.positive;
+            default = 5000;
+            description = "Timeout in milliseconds for ClamAV scans.";
           };
         };
       };
