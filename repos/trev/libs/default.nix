@@ -30,6 +30,7 @@ let
     mkUvPackage = pkgs.callPackage ./mkUvPackage { };
     mkImage = pkgs.callPackage ./mkImage { };
     mkRustPackage = pkgs.callPackage ./mkRustPackage { };
+    mkSwiftPackage = pkgs.callPackage ./mkSwiftPackage { };
   };
 in
 libs

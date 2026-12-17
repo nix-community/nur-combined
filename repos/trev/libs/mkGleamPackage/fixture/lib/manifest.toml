@@ -9,12 +9,10 @@
 packages = [
   { name = "dep", version = "1.0.0", build_tools = [
     "gleam",
-  ], requirements = [
-  ], source = "local", path = "../dep" },
+  ], requirements = [], source = "local", path = "../dep" },
   { name = "telemetry", version = "1.4.2", build_tools = [
     "rebar3",
-  ], requirements = [
-  ], otp_app = "telemetry", source = "hex", outer_checksum = "928F6495066506077862C0D1646609EED891A4326BEE3126BA54B60AF61FEBB1" },
+  ], requirements = [], otp_app = "telemetry", source = "hex", outer_checksum = "928F6495066506077862C0D1646609EED891A4326BEE3126BA54B60AF61FEBB1" },
 ]
 
 [requirements]

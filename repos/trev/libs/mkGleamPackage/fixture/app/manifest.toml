@@ -9,15 +9,11 @@
 packages = [
   { name = "dep", version = "1.0.0", build_tools = [
     "gleam",
-  ], requirements = [
-  ], source = "local", path = "../dep" },
+  ], requirements = [], source = "local", path = "../dep" },
   { name = "gleam_stdlib", version = "0.71.0", build_tools = [
     "gleam",
-  ], requirements = [
-  ], otp_app = "gleam_stdlib", source = "hex", outer_checksum = "702F3BC2A14793906880B1078B19A6165F87323AEE8D0C4A34085846336FCAAE" },
-  { name = "justin", version = "1.0.1", build_tools = [
-    "gleam",
-  ], requirements = [
+  ], requirements = [], otp_app = "gleam_stdlib", source = "hex", outer_checksum = "702F3BC2A14793906880B1078B19A6165F87323AEE8D0C4A34085846336FCAAE" },
+  { name = "justin", version = "1.0.1", build_tools = ["gleam"], requirements = [
     "gleam_stdlib",
   ], source = "git", repo = "https://github.com/lpil/justin", commit = "4c5b3c61a1d0f79ab2f29c1f122aa80d5d171b6d" },
 ]

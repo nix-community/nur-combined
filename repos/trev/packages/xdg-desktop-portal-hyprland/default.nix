@@ -8,6 +8,7 @@
   nix-update-script,
   aquamarine,
   cairo,
+  gtest,
   hyprgraphics,
   hyprland-protocols,
   hyprlang,
@@ -32,7 +33,7 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "xdg-desktop-portal-hyprland";
-  version = "1.5.0-unstable-2026-10-28";
+  version = "1.5.0-unstable-2026-12-15";
 
   # upstream with the RemoteDesktop and Clipboard portals: #428, its keyboard
   # fixes, screen casts in remote desktop sessions, and the portal's own input
@@ -40,8 +41,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "spotdemo4";
     repo = "xdg-desktop-portal-hyprland";
-    rev = "f2ca40b21c004d38d47f9cc0bbd11a54869f2e44";
-    hash = "sha256-O2H/J6fC4aH/Zpkug4iwONVnn6LXmu1w1v6AOd4imEY=";
+    rev = "415cc247a34923a8c104612156fc34c5b83ae33b";
+    hash = "sha256-/oO+w1bVWA+A6VxkJaNq0KG+SxeHRZ7INQFr45nbtxI=";
   };
 
   depsBuildBuild = [
@@ -78,6 +79,10 @@ stdenv.mkDerivation (finalAttrs: {
     wayland
     wayland-protocols
     wayland-scanner
+  ];
+
+  checkInputs = [
+    gtest
   ];
 
   cmakeBuildType = if debug then "Debug" else "RelWithDebInfo";

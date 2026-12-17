@@ -259,6 +259,7 @@
           mkGoModule = callChecks ./libs/mkGoModule { inherit self; };
           mkImage = ./libs/mkImage;
           mkRustPackage = ./libs/mkRustPackage;
+          mkSwiftPackage = ./libs/mkSwiftPackage;
           mkUvEnv = ./libs/mkUvEnv;
           mkUvPackage = ./libs/mkUvPackage;
           duckdb = ./packages/duckdb;

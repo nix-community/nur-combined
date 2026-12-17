@@ -150,6 +150,15 @@ let
             compiler-rt-libc = fixCompilerRt (
               llvmPrev.compiler-rt-libc.overrideAttrs (old: {
                 buildInputs = (old.buildInputs or [ ]) ++ [ crossLibunwind ];
+                # nixpkgs only sets these when the compiler's libcxx is LLVM's,
+                # but darwin cross compilers use the SDK's. Without the builtins
+                # library, compiler-rt links gcc_s and other libraries that its
+                # static library probes always "find", which ld64 can't.
+                cmakeFlags = old.cmakeFlags ++ [
+                  (lib.cmakeFeature "SANITIZER_CXX_ABI" "libcxxabi")
+                  (lib.cmakeFeature "SANITIZER_CXX_ABI_LIBNAME" "libcxxabi")
+                  (lib.cmakeBool "COMPILER_RT_USE_BUILTINS_LIBRARY" true)
+                ];
                 # The inherited hook assumes ELF libatomic libraries and also
                 # attempts to link Darwin's platform directory into itself.
                 postInstall = ''

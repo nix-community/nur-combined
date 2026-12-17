@@ -731,6 +731,30 @@ pkgs.mkUvEnv {
 };
 ```
 
+### mkSwiftPackage
+
+Builds a [Swift](https://www.swift.org/) package with `swiftPackages.stdenv` and nixpkgs' SwiftPM hooks, fetching the dependencies from `Package.resolved`, so a hash isn't needed. `Package.resolved` doesn't record content hashes, but it pins every dependency to a git commit, so each one is fetched with `builtins.fetchGit` during evaluation (only that commit). The binary cache can't serve fetches made during evaluation. The lock is read from `src` during evaluation, `resolved` can point to it elsewhere, e.g. to avoid import from derivation. The dependency derivation is named without the version, and only changes with the pins. Packages without dependencies (no `Package.resolved`) are supported.
+
+Only git dependencies are supported. Dependencies with binary targets (XCFrameworks and artifact bundles) fail during evaluation, as their checksums are in the dependency's manifest rather than in `Package.resolved`. `swiftpmDepsHash` fetches the dependencies with nixpkgs' `fetchSwiftPMDeps` instead, which supports binary targets and reads nothing from `src` during evaluation. Set it to `""` to get the hash from the mismatch, or generate it with `prefetch-swiftpm-deps Package.resolved`.
+
+Checks are enabled by default (`doCheck`), running `swift test` when the package has a test target. Executables are installed to `$out/bin`.
+
+```nix
+pkgs.mkSwiftPackage (finalAttrs: {
+  pname = "swift-pkg";
+  version = "1.0.0";
+  src = ./.;
+  meta.mainProgram = "swift-pkg";
+});
+
+pkgs.mkSwiftPackage (finalAttrs: {
+  pname = "swift-pkg";
+  version = "1.0.0";
+  src = fetchFromGitHub { ... };
+  swiftpmDepsHash = "sha256-...";
+});
+```
+
 ### bufFetchDeps & bufHook
 
 Creates a fixed-output derivation for [buf](https://buf.build/) dependencies
