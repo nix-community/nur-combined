@@ -33,13 +33,13 @@
 }:
 
 let
-  version = "1.0.2-beta.10-unstable-2026-12-01";
+  version = "1.0.2-beta.15-unstable-2026-12-17";
 
   src = fetchFromGitHub {
-    owner = "undefined-moe";
+    owner = "DoyoDia";
     repo = "openuuyc-linux";
-    rev = "2a487fd404f3ddf5ba9480e67f91c75f06df6051";
-    hash = "sha256-AkTeDtiO/QPeCkLPmhLrHDcUR6ofx15buccaKxK390c=";
+    rev = "3d9614dbf336080872e923f8c9a3029aa23136ac";
+    hash = "sha256-H++IbnCJ89V3wCXNbrm2Flc+ZoNIUiI4STPfsWNUJmg=";
   };
 
   vkms = rustPlatform.buildRustPackage {
@@ -56,7 +56,7 @@ let
     meta = {
       inherit version;
       description = "Privileged VKMS helper of OpenUUYC";
-      homepage = "https://github.com/undefined-moe/openuuyc-linux";
+      homepage = "https://github.com/DoyoDia/openuuyc-linux";
       license = lib.licenses.unfree;
       platforms = [ "x86_64-linux" ];
     };
@@ -95,7 +95,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   pname = "openuuyc-unstable";
   inherit version src;
 
-  cargoHash = "sha256-3px9Zf0jemtE8ltaih0FTKN+dTrxlDXHLOyruuFqdT0=";
+  cargoHash = "sha256-E+1GnrgjbULFIAtKKuWfrkR5BMWw9xKnjW007lBtxfQ=";
 
   nativeBuildInputs = [
     pkg-config
@@ -127,6 +127,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     install -Dm644 packaging/linux/openuuyc.service $out/lib/systemd/user/openuuyc.service
     install -Dm644 packaging/linux/openuuyc-vkms.socket $out/lib/systemd/system/openuuyc-vkms.socket
     install -Dm644 packaging/linux/openuuyc-vkms.service $out/lib/systemd/system/openuuyc-vkms.service
+    install -Dm644 packaging/linux/openuuyc-host.service $out/lib/systemd/system/openuuyc-host.service
+    install -Dm644 packaging/linux/openuuyc-sysusers.conf $out/lib/sysusers.d/openuuyc-sysusers.conf
+    install -Dm644 packaging/linux/openuuyc-greeter.desktop $out/share/gdm/greeter/autostart/openuuyc-greeter.desktop
     install -Dm755 ${vkms}/bin/openuuyc-vkms $out/bin/openuuyc-vkms
 
     substituteInPlace $out/lib/systemd/user/app-openuuyc.service \
@@ -135,6 +138,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
       --replace-fail /usr/bin/systemctl ${lib.getExe' systemd "systemctl"}
     substituteInPlace $out/lib/systemd/system/openuuyc-vkms.service \
       --replace-fail /usr/bin/openuuyc-vkms $out/bin/openuuyc-vkms
+    substituteInPlace $out/lib/systemd/system/openuuyc-host.service \
+      --replace-fail /usr/bin/OpenUUYC $out/bin/OpenUUYC
+    substituteInPlace $out/share/gdm/greeter/autostart/openuuyc-greeter.desktop \
+      --replace-fail /usr/bin/OpenUUYC $out/bin/OpenUUYC
 
     install -Dm644 LICENSE $out/share/licenses/${finalAttrs.pname}/LICENSE
     install -Dm644 THIRD_PARTY_NOTICES $out/share/licenses/${finalAttrs.pname}/THIRD_PARTY_NOTICES
@@ -153,9 +160,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   meta = {
     description = "Third-party UU Remote client (Linux port, X11 and Wayland)";
-    homepage = "https://github.com/undefined-moe/openuuyc-linux";
-    downloadPage = "https://github.com/undefined-moe/openuuyc-linux/releases";
-    changelog = "https://github.com/undefined-moe/openuuyc-linux/commits/linux-port";
+    homepage = "https://github.com/DoyoDia/openuuyc-linux";
+    downloadPage = "https://github.com/DoyoDia/openuuyc-linux/releases";
+    changelog = "https://github.com/DoyoDia/openuuyc-linux/commits/linux-port";
     license = lib.licenses.unfree;
     maintainers = with lib.maintainers; [ VZstless ];
     mainProgram = "OpenUUYC";
