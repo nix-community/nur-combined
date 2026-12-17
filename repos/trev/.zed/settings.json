@@ -6,11 +6,12 @@
   "file_types": {
     "Shell Script": [".envrc*"]
   },
+  "read_only_files": ["flake.lock", "..."],
   "lsp": {
     "nixd": {
       "settings": {
         "nixpkgs": {
-          "expr": "(builtins.getFlake (builtins.toString ./.)).outputs.nixpkgs.${builtins.currentSystem}"
+          "expr": "(builtins.getFlake \"git+file://${builtins.toString ./.}\").outputs.nixpkgs.${builtins.currentSystem}"
         },
         "formatting": {
           "command": ["nixfmt"]
@@ -18,91 +19,47 @@
       }
     },
     "oxfmt": {
-      "initialization_options": {
-        "settings": {
-          "fmt.configPath": null,
-          "run": "onSave"
-        }
+      "binary": {
+        "path": "oxfmt",
+        "arguments": ["--lsp"]
       }
     }
   },
   "languages": {
-    "Nix": {
-      "format_on_save": "on",
-      "language_servers": ["nixd"],
-      "formatter": [
-        {
-          "language_server": {
-            "name": "nixd"
-          }
-        }
-      ]
-    },
-    "Python": {
-      "format_on_save": "on",
-      "language_servers": ["pyright", "ruff"],
-      "formatter": [
-        {
-          "language_server": {
-            "name": "ruff"
-          }
-        }
-      ]
-    },
     "JSON": {
       "format_on_save": "on",
       "language_servers": ["json-language-server", "oxfmt"],
-      "formatter": [
-        {
-          "language_server": {
-            "name": "oxfmt"
-          }
-        }
-      ]
+      "formatter": [{ "language_server": { "name": "oxfmt" } }]
     },
     "JSONC": {
       "format_on_save": "on",
       "language_servers": ["json-language-server", "oxfmt"],
-      "formatter": [
-        {
-          "language_server": {
-            "name": "oxfmt"
-          }
-        }
-      ]
+      "formatter": [{ "language_server": { "name": "oxfmt" } }]
     },
     "Markdown": {
       "format_on_save": "on",
       "language_servers": ["oxfmt"],
-      "formatter": [
-        {
-          "language_server": {
-            "name": "oxfmt"
-          }
-        }
-      ]
+      "formatter": [{ "language_server": { "name": "oxfmt" } }]
     },
     "YAML": {
       "format_on_save": "on",
       "language_servers": ["yaml-language-server", "oxfmt"],
-      "formatter": [
-        {
-          "language_server": {
-            "name": "oxfmt"
-          }
-        }
-      ]
+      "formatter": [{ "language_server": { "name": "oxfmt" } }]
     },
     "TOML": {
       "format_on_save": "on",
       "language_servers": ["tombi", "oxfmt"],
-      "formatter": [
-        {
-          "language_server": {
-            "name": "oxfmt"
-          }
-        }
-      ]
+      "formatter": [{ "language_server": { "name": "oxfmt" } }]
+    },
+    "Nix": {
+      "format_on_save": "on",
+      "language_servers": ["nixd"],
+      "formatter": [{ "language_server": { "name": "nixd" } }]
+    },
+    "Python": {
+      "format_on_save": "on",
+      "language_servers": ["pyright", "ruff"],
+      "formatter": [{ "language_server": { "name": "ruff" } }]
     }
   }
 }

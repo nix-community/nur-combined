@@ -1,3 +1,9 @@
 {
-  "recommendations": ["oxc.oxc-vscode", "jnoortheen.nix-ide"]
+  "recommendations": [
+    "mkhl.direnv",
+    "jnoortheen.nix-ide",
+    "oxc.oxc-vscode",
+    "redhat.vscode-yaml",
+    "tombi-toml.tombi"
+  ]
 }

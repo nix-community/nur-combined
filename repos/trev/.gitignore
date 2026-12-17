@@ -1,14 +1,16 @@
 /.env
-/.envrc
+/.envrc.local
+/docker-compose*
 
 # agents
-.agents/
-.claude/
+/.agents/*
+!/.agents/skills/
+/.claude/*
+!/.claude/skills
 .codex/
-.cache/
 
 # nix
-result*
+/result*
 /.direnv/
 
 # python

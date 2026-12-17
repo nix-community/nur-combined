@@ -5,7 +5,8 @@
 let
   inherit (pkgs) lib;
 
-  # depends on swift-argument-parser from git, and on greeting/ by path
+  # depends on swift-argument-parser and swift-numerics (with a C target) from
+  # git, and on greeting/ by path
   src = builtins.path {
     name = "source";
     path = ./fixture;
@@ -31,6 +32,17 @@ let
         inherit src;
         meta.mainProgram = "fixture";
 
+        # an input with headers, which the SwiftPM hook passes to the C targets.
+        # The artifacts need it too, or the package compiles numerics' C target
+        # again
+        doInstallCheck = true;
+        nativeInstallCheckInputs = [ pkgs.zlib ];
+        installCheckPhase = ''
+          runHook preInstallCheck
+          $out/bin/fixture > /dev/null
+          runHook postInstallCheck
+        '';
+
         # runs after the artifacts are restored
         preBuild = ''
           touch "$NIX_BUILD_TOP/restored"
@@ -48,7 +60,7 @@ let
               echo "the package wasn't built" >&2
               exit 1
             fi
-            if changed '*ArgumentParser*' | grep .; then
+            if changed '*ArgumentParser*' | grep . || changed '*Numerics*' | grep . || changed '*RealModule*' | grep .; then
               echo "the dependency was rebuilt" >&2
               exit 1
             fi
@@ -81,18 +93,18 @@ let
 
   # fetched with fetchSwiftPMDeps
   hashed = mkFixture {
-    swiftpmDepsHash = "sha256-Dy5m0Nrb0qML8ITbgyhO7ea8/kuAnh31lzfTWlsv7QM=";
+    swiftpmDepsHash = "sha256-+KuaDfmSUHjT9zr0g1A5qcZgygf5OFbnPLSsksAXSBA=";
     doCheck = false;
   };
 
   # the source isn't read during evaluation, so it's never built
   hashedUnbuildable = mkFixture {
     src = pkgs.runCommand "source" { } "exit 1";
-    swiftpmDepsHash = "sha256-Dy5m0Nrb0qML8ITbgyhO7ea8/kuAnh31lzfTWlsv7QM=";
+    swiftpmDepsHash = "sha256-+KuaDfmSUHjT9zr0g1A5qcZgygf5OFbnPLSsksAXSBA=";
   };
 
   hashedWithResolved = mkFixture {
-    swiftpmDepsHash = "sha256-Dy5m0Nrb0qML8ITbgyhO7ea8/kuAnh31lzfTWlsv7QM=";
+    swiftpmDepsHash = "sha256-+KuaDfmSUHjT9zr0g1A5qcZgygf5OFbnPLSsksAXSBA=";
     resolved = ./fixture/Package.resolved;
   };
 

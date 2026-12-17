@@ -1,0 +1,12 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "Set up new worktree",
+      "command": "{ test -e .env || ! test -e \"$T3CODE_PROJECT_ROOT/.env\" || cp -P \"$T3CODE_PROJECT_ROOT/.env\" .; } && { test -e .envrc.local || ! test -e \"$T3CODE_PROJECT_ROOT/.envrc.local\" || cp -P \"$T3CODE_PROJECT_ROOT/.envrc.local\" .; } && direnv allow && direnv exec . true",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    }
+  ]
+}

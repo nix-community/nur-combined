@@ -18,6 +18,3 @@ in
       src = drv;
     };
 }
-// import ./deno/all.nix {
-  inherit pkgs;
-}

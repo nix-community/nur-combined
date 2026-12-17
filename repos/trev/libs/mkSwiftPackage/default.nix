@@ -44,6 +44,8 @@ let
   # is kept, so the dependencies of the tests are built too. It runs against the
   # stubs, so it can't rely on other source files, override it with
   # `swiftpmArtifactsArgs.checkPhase` if it does.
+  #
+  # The install check's inputs are kept, but not its phase (see below).
   artifactsExcludedArgs = [
     "src"
     "srcs"
@@ -67,12 +69,9 @@ let
     "preInstall"
     "installPhase"
     "postInstall"
-    "doInstallCheck"
     "preInstallCheck"
     "installCheckPhase"
     "postInstallCheck"
-    "nativeInstallCheckInputs"
-    "installCheckInputs"
     "outputs"
     "separateDebugInfo"
     "preFixup"
@@ -202,6 +201,15 @@ let
             '';
 
             dontFixup = true;
+          }
+          # stdenv adds the install check's inputs to the build's with
+          # `doInstallCheck`, and the SwiftPM hook passes the include
+          # directories of every input to the C targets. Without them, the
+          # dependencies' C targets would be compiled with different flags,
+          # and the package would compile them again. `doInstallCheck` is kept
+          # so they're added in the same way, and the phase does nothing
+          // lib.optionalAttrs (args.doInstallCheck or false) {
+            installCheckPhase = "true";
           }
           // swiftpmArtifactsArgs
         );

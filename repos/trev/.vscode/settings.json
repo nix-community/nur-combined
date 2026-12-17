@@ -1,27 +1,62 @@
 {
-  "editor.defaultFormatter": "oxc.oxc-vscode",
-  "editor.formatOnSave": true,
   "files.associations": {
-    "renovate.json": "jsonc",
-    ".envrc.project": "dotenv",
-    ".envrc": "dotenv"
+    ".envrc*": "shellscript"
   },
+
+  "files.readonlyInclude": {
+    "flake.lock": true
+  },
+
+  "editor.semanticHighlighting.enabled": true,
+
   "explorer.fileNesting.patterns": {
-    ".envrc.project": ".envrc",
     "flake.nix": "flake.lock,treefmt.toml",
     "README.md": "*.md,LICENSE"
   },
+
   "json.schemaDownload.trustedDomains": {
-    "https://docs.renovatebot.com/": true
+    "https://raw.githubusercontent.com/": true,
+    "https://docs.renovatebot.com/": true,
+    "https://opencode.ai/": true,
+    "https://models.dev/": true
   },
 
-  // nix
+  // esbenp.prettier-vscode
+  "prettier.enable": false,
+
+  // oxc.oxc-vscode
+  "oxc.enable.oxfmt": true,
+  "editor.formatOnSave": true,
+  "editor.formatOnSaveMode": "file",
+  "[json]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode"
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode"
+  },
+  "[yaml]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode"
+  },
+  "[toml]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode"
+  },
+  "[markdown]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode"
+  },
+
+  // redhat.vscode-yaml
+  "yaml.format.enable": false,
+
+  // jnoortheen.nix-ide
   "nix.enableLanguageServer": true,
   "nix.serverPath": "nixd",
   "nix.serverSettings": {
     "nixd": {
       "nixpkgs": {
-        "expr": "(builtins.getFlake (builtins.toString ./.)).outputs.nixpkgs.${builtins.currentSystem}"
+        "expr": "(builtins.getFlake \"git+file://${builtins.toString ./.}\").outputs.nixpkgs.${builtins.currentSystem}"
+      },
+      "formatting": {
+        "command": ["nixfmt"]
       }
     }
   },

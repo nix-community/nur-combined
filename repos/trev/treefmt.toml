@@ -1,6 +1,6 @@
 #:schema https://www.schemastore.org/treefmt.json
 
-[formatter.nix]
+[formatter.nixfmt]
 command = "nixfmt"
 includes = ["*.nix"]
 
@@ -12,4 +12,4 @@ includes = ["*.py"]
 [formatter.oxfmt]
 command = "oxfmt"
 options = ["--write"]
-includes = ["*.json", "*.yaml", "*.toml", "*.md"]
+includes = ["*.json", "*.jsonc", "*.yaml", "*.toml", "*.md"]

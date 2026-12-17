@@ -8,7 +8,6 @@ let
     bufHook = pkgs.callPackage ./bufHook { };
     # check files can ask for the libs too
     callChecks = pkgs.callPackage ./callChecks { pkgs = pkgs // libs; };
-    denoCompile = pkgs.callPackage ./denoCompile { };
     gleamErlangHook = pkgs.callPackage ./gleamErlangHook { };
     gleamFetchDeps = pkgs.callPackage ./gleamFetchDeps { };
     gleamJavascriptHook = pkgs.callPackage ./gleamJavascriptHook { };

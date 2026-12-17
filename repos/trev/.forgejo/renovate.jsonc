@@ -15,6 +15,8 @@
 
   // repository
   "extends": ["config:recommended"],
+  "addLabels": ["dep"],
+  "prHourlyLimit": 0,
   // a self-hosted config's extends are resolved as repository config and
   // merged over this file, so :ignoreModulesAndTests would replace the
   // ignorePaths below; skip it and carry its defaults here instead
@@ -81,11 +83,18 @@
     },
     {
       "matchManagers": ["nix"],
-      "groupName": "nix inputs"
+      "groupName": "nix inputs",
+      "addLabels": ["nix"]
+    },
+    {
+      "matchManagers": ["nix"],
+      "matchUpdateTypes": ["digest"],
+      "enabled": false
     },
     {
       "matchManagers": ["github-actions"],
-      "groupName": "github actions"
+      "groupName": "github actions",
+      "addLabels": ["actions"]
     },
     {
       "matchManagers": ["custom.regex"],

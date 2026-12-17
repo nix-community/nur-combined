@@ -1,0 +1,6 @@
+{
+  "$schema": "https://trev.zip/template/nix/raw/branch/main/template.schema.json",
+  "url": "https://trev.zip/template/nix",
+  "commit": "46a30bf5844f9c738267c58624792fa97a54d6b4",
+  "library": true
+}
