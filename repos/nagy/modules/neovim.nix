@@ -1,7 +1,7 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 {
-  environment.sessionVariables.NVIM_LOG_FILE = "/dev/null";
+  imports = [ ./ai.nix ];
 
   programs.neovim = {
     enable = true;
@@ -65,5 +65,8 @@
       '';
     };
   };
+
+  environment.sessionVariables.NVIM_LOG_FILE = "/dev/null";
+  nagy.ai.agent.inheritEnvs = lib.mkAfter [ "NVIM_LOG_FILE" ];
 
 }

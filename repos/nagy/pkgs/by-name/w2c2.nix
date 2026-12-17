@@ -8,7 +8,7 @@
 
 stdenv.mkDerivation {
   pname = "w2c2";
-  version = "0-unstable-2026-11-08";
+  version = "0-unstable-2026-12-09";
 
   strictDeps = true;
   __structuredAttrs = true;
@@ -16,8 +16,8 @@ stdenv.mkDerivation {
   src = fetchFromGitHub {
     owner = "turbolent";
     repo = "w2c2";
-    rev = "8b05ef3d60788642d3dad348781e18942232c3c9";
-    hash = "sha256-VCzfo30xmZsEnpNBpKTHOVMVH5LZuxKOZPDTyc8thnA=";
+    rev = "b0df88f5f877aed16eae32b1699c55cd0b4d2027";
+    hash = "sha256-s3xdjKQScIgP5LNYl0J8tvlT72uNNiHizv2G9sWdiac=";
   };
 
   nativeBuildInputs = [ cmake ];

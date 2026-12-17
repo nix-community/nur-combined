@@ -94,6 +94,8 @@ in
     pkgs.csvkit
   ]);
 
+  environment.sessionVariables.AGE_PQC_WARNINGS = "SILENCE_I_KNOW_ITS_NOT_SAFE";
+
   services.xserver = {
     dpi = lib.mkDefault 192;
     # Configure X11 window manager
