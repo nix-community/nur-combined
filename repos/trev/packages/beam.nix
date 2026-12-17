@@ -14,7 +14,6 @@ rec {
 
   finch = beamPackages.callPackage ./finch {
     inherit
-      hpax
       mime
       mint
       nimble_options

@@ -1,7 +1,6 @@
 {
   beamPackages,
   fetchFromGitHub,
-  hpax,
   lib,
   mime,
   mint,

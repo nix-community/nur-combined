@@ -30,7 +30,7 @@ in
     helpers.mkChildren (
       builtins.mapAttrs (system: apps: {
         forSystems = [ system ];
-        children = builtins.mapAttrs (appName: app: mkApp system app) apps;
+        children = builtins.mapAttrs (_: app: mkApp system app) apps;
       }) output
     );
 }

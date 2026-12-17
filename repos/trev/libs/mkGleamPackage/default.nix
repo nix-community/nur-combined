@@ -140,7 +140,7 @@ lib.extendMkDerivation {
   ];
 
   extendDrvArgs =
-    finalAttrs:
+    _finalAttrs:
     {
       src,
       sourceRoot ? null,

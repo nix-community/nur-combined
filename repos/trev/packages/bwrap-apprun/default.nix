@@ -5,7 +5,7 @@
   rustPlatform,
 }:
 
-buildRustPackage (finalAttrs: {
+buildRustPackage {
   pname = "bwrap-apprun";
   version = "0.0.1";
 
@@ -30,4 +30,4 @@ buildRustPackage (finalAttrs: {
     platforms = lib.platforms.linux;
     homepage = "https://trev.zip/llc/trevpkgs/src/branch/main/packages/bwrap-apprun";
   };
-})
+}

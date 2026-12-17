@@ -1,5 +1,4 @@
-{ }:
-_: prev:
+_: _: prev:
 let
   packages = import ../packages {
     system = prev.stdenv.buildPlatform.system;
@@ -11,8 +10,7 @@ let
     (pythonPackages: _: import ../packages/python.nix { inherit pythonPackages; })
   ];
 
-  beamPackages =
-    prev.beamPackages // import ../packages/beam.nix { beamPackages = prev.beamPackages; };
+  beamPackages = prev.beamPackages // import ../packages/beam.nix { inherit (prev) beamPackages; };
 in
 prev
 // packages

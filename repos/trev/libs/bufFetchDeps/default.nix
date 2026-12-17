@@ -32,7 +32,7 @@ lib.makeOverridable (
   in
 
   stdenvNoCC.mkDerivation (
-    finalAttrs:
+    _finalAttrs:
     (
       args'
       // {

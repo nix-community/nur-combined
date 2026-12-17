@@ -110,6 +110,8 @@
               # nix
               nixd
               nixfmt
+              statix
+              deadnix
 
               # python
               ruff
@@ -216,6 +218,19 @@
             '';
           };
 
+          nix-lint = {
+            root = ./.;
+            filter = file: file.hasExt "nix";
+            packages = with pkgs; [
+              statix
+              deadnix
+            ];
+            script = ''
+              statix check .
+              deadnix --fail .
+            '';
+          };
+
           nix = {
             root = ./.;
             filter = file: file.hasExt "nix";
@@ -287,7 +302,7 @@
       );
 
       formatter = forEachSystem (
-        system: pkgs:
+        _system: pkgs:
         pkgs.treefmt.withConfig {
           configFile = ./treefmt.toml;
           runtimeInputs = with pkgs; [

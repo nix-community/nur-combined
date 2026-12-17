@@ -17,7 +17,7 @@
         in
         {
           inherit forSystems;
-          children = builtins.mapAttrs (bundlerName: bundler: {
+          children = builtins.mapAttrs (_: bundler: {
             inherit forSystems;
             evalChecks.isValidBundler = builtins.isFunction bundler;
             what = "Bundler";

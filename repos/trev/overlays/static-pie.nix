@@ -1,4 +1,4 @@
-{ }:
+_:
 # Makes gcc link static executables as static PIE for ASLR, like
 # https://github.com/NixOS/nixpkgs/pull/515233. Remove once that lands.
 final: prev:

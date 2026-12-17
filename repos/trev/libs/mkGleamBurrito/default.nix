@@ -61,7 +61,7 @@ let
       ...
     }:
     let
-      version = erlangPackage.version;
+      inherit (erlangPackage) version;
     in
     runCommand "otp-${version}-${os}-${cpu}.tar.gz" { } ''
       mkdir -p otp-${version}-${os}-${cpu}
@@ -167,7 +167,7 @@ lib.makeOverridable (
     ertsPackage = makeErtsPackage (
       currentTarget
       // {
-        erlangPackage = erlangPackage;
+        inherit erlangPackage;
       }
     );
 
@@ -176,10 +176,10 @@ lib.makeOverridable (
     # Fetch Gleam dependencies via Hex (mirrors nix-gleam-burrito)
     gleamDeps = builtins.listToAttrs (
       map (pkg: {
-        name = pkg.name;
+        inherit (pkg) name;
         value = beamPackages.fetchHex {
           pkg = pkg.name;
-          version = pkg.version;
+          inherit (pkg) version;
           sha256 = pkg.outer_checksum;
         };
       }) (manifestToml.packages or [ ])
@@ -187,13 +187,13 @@ lib.makeOverridable (
 
     gleamDepsString = builtins.concatStringsSep "\n      " (
       builtins.attrValues (
-        builtins.mapAttrs (name: path: ''{:${name}, path: "deps/${name}", override: true},'') gleamDeps
+        builtins.mapAttrs (name: _: ''{:${name}, path: "deps/${name}", override: true},'') gleamDeps
       )
     );
 
     mixDepsString = builtins.concatStringsSep "\n      " (
       builtins.attrValues (
-        builtins.mapAttrs (name: drv: ''{:${name}, path: "deps/${name}", override: true},'') mixDeps
+        builtins.mapAttrs (name: _: ''{:${name}, path: "deps/${name}", override: true},'') mixDeps
       )
     );
 

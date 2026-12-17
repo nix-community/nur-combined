@@ -21,9 +21,7 @@ let
       helpers.mkChildren (
         builtins.mapAttrs (systemType: packagesForSystem: {
           forSystems = [ systemType ];
-          children = builtins.mapAttrs (
-            packageName: helpers.mkPackage isFlakeCheck what systemType
-          ) packagesForSystem;
+          children = builtins.mapAttrs (_: helpers.mkPackage isFlakeCheck what systemType) packagesForSystem;
         }) output
       );
 

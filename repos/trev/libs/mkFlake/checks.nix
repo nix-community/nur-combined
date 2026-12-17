@@ -33,8 +33,12 @@ let
     in
     {
       packages = {
-        inherit (fixturePkgs) fmt hello libiconv;
-        fix-hash = fixturePkgs.fix-hash;
+        inherit (fixturePkgs)
+          fmt
+          hello
+          libiconv
+          fix-hash
+          ;
         go-cgo = goCgo;
         go-pure = goPure;
         go-versioned = goVersioned;

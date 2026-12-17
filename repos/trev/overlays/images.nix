@@ -1,5 +1,4 @@
-{ }:
-_: prev:
+_: _: prev:
 let
   images = import ../images {
     system = prev.stdenv.buildPlatform.system;

@@ -28,6 +28,13 @@ nix fmt
 nix flake check
 ```
 
+with [statix](https://github.com/oppiliappan/statix) and [deadnix](https://github.com/astro/deadnix):
+
+```sh
+statix check
+deadnix --fail
+```
+
 ### build
 
 ```sh

@@ -56,7 +56,7 @@ else
       if check ? root then
         {
           src = lib.fileset.toSource {
-            root = check.root;
+            inherit (check) root;
             fileset =
               let
                 start = check.files or check.fileset or check.root;

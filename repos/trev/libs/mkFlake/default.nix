@@ -16,7 +16,7 @@
 }:
 
 let
-  lib = nixpkgs.lib;
+  inherit (nixpkgs) lib;
   darwinCross = import ./darwin-cross.nix { inherit lib; };
 
   # Flake output attributes that are not per-system

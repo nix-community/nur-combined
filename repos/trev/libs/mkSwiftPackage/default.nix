@@ -111,7 +111,7 @@ let
     ];
 
     extendDrvArgs =
-      finalAttrs:
+      _finalAttrs:
       {
         src,
         sourceRoot ? null,

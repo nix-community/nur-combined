@@ -17,9 +17,9 @@ let
   ) images;
 
   containers = map (i: {
-    name = i.name;
+    inherit (i) name;
     path = pkgs.dockerTools.buildImage {
-      name = i.name;
+      inherit (i) name;
       fromImage = i.value;
     };
   }) (pkgs.lib.attrsToList all);

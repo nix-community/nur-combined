@@ -163,9 +163,8 @@ let
           # path to a gomod2nix.toml, to fetch the dependencies without vendorHash
           modules ? null,
           sourceRoot ? null,
-          modRoot ? "./",
           nativeBuildInputs ? [ ],
-          overrideModAttrs ? (finalAttrs: previousAttrs: { }),
+          overrideModAttrs ? (_: _: { }),
           # extra arguments for the dependency derivation
           goCacheArgs ? { },
           # position-independent executables, only used with cgo. gcc's link spec for
