@@ -2,8 +2,8 @@
   pkgs ? import <nixpkgs> { },
 }:
 let
-  libslimbook = pkgs.callPackage ./pkgs/libslimbook { };
+  nur = import ./default.nix { inherit pkgs; };
 in
 pkgs.mkShell {
-  packages = [ python-slimbook ];
+  packages = [ nur.python-slimbook ];
 }

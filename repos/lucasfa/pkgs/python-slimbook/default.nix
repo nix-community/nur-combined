@@ -28,7 +28,7 @@ python3Packages.buildPythonPackage rec {
       slimbook/kbd/__init__.py \
       slimbook/smbios/__init__.py \
       slimbook/qc71/__init__.py \
-        --replace-fail '_libslimbook = ctypes.CDLL("libslimbook.so.1")' '_libslimbook = ctypes.CDLL("${libslimbook}/lib/slimbook.so.1")'
+        --replace-fail '_libslimbook = ctypes.CDLL("libslimbook.so.1")' '_libslimbook = ctypes.CDLL("${libslimbook}/lib/libslimbook.so.1")'
   '';
 
   build-system = [
