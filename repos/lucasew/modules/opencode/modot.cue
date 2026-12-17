@@ -57,6 +57,11 @@ file: home: {
 								OPENCODE_BROWSER_AUTO_UPDATE: "off"
 							}
 						}
+						// Streamable HTTP MCP endpoint exposed by the Aperture gateway.
+						aperture: {
+							type: "remote"
+							url:  "https://ai.stargazer-shark.ts.net/v1/mcp"
+						}
 					}
 				}
 				provider: {
