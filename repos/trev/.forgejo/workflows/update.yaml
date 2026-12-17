@@ -39,6 +39,10 @@ jobs:
 
       - name: Update packages
         run: ./utils/update/update.sh
+        env:
+          # The runner sets GITHUB_TOKEN to this job's Forgejo token, which nix-update
+          # sends to api.github.com for --use-github-releases, and GitHub rejects it
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
 
   pkgs-pr:
     # zizmor: ignore[excessive-permissions]
