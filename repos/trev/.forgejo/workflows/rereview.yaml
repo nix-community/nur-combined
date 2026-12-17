@@ -1,0 +1,43 @@
+name: rereview
+
+on:
+  pull_request:
+    # Branch protection dismisses approvals when a push changes the pull
+    # request, and pi only reviews when its review is requested. Automated
+    # pushes have no one to re-request it, so request it here: the fix job's
+    # commits as pi, the update workflow's as doctor, and Renovate's.
+    types: [synchronize]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+
+jobs:
+  rereview:
+    # zizmor: ignore[excessive-permissions]
+    if: contains(fromJSON('["pi", "doctor", "renovate"]'), github.actor)
+    runs-on: ubuntu-26.04
+    # Requesting a review takes seconds, so fail a hung job well before
+    # Forgejo's 3-hour limit.
+    timeout-minutes: 15
+    steps:
+      - name: Re-request pi's review
+        env:
+          TOKEN: ${{ secrets.DOCTOR_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          pull="${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}/pulls/${PR}"
+          reviewers='{"reviewers": ["pi"]}'
+
+          # Requesting a review that's already pending, such as while pi is
+          # still reviewing an earlier commit, doesn't start another review.
+          # Remove the pending request so the new one does.
+          if curl -sSf -H "Authorization: token ${TOKEN}" "${pull}" |
+            jq -e '(.requested_reviewers // []) | any(.login == "pi")' > /dev/null; then
+            curl -sSf -X DELETE -H "Authorization: token ${TOKEN}" -H "Content-Type: application/json" \
+              -d "${reviewers}" "${pull}/requested_reviewers" > /dev/null
+          fi
+
+          curl -sSf -X POST -H "Authorization: token ${TOKEN}" -H "Content-Type: application/json" \
+            -d "${reviewers}" "${pull}/requested_reviewers" > /dev/null

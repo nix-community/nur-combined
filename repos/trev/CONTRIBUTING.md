@@ -47,3 +47,7 @@ packages that also exist in nixpkgs, but are maintained here to track newer upst
 ### update
 
 packages are updated automatically every day by the `update` workflow, which runs [`utils/update`](utils/update)
+
+### review
+
+pull requests need an approval from pi or a maintainer to merge. pi reviews a pull request when it opens, and a push that changes it dismisses the approval. pi is asked again automatically after pushes by the `fix` job, the `update` workflow and Renovate; after your own pushes, re-request pi's review once the pull request is ready
