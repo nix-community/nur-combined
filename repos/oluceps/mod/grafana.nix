@@ -24,6 +24,8 @@
             oauth_allow_insecure_email_lookup = true;
           };
           security.secret_key = "$__file{/run/credentials/grafana.service/grafana-secretkey}";
+          # Don't let the background installer unload the read-only Nix plugin.
+          plugins.preinstall = "prometheus@${pkgs.grafanaPlugins.prometheus.version}";
           feature_toggles.dashboardNewLayouts = true;
         };
       };

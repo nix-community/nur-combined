@@ -92,7 +92,7 @@ sslmode = "disable"
 # sslrootcert = "/path/to/ca.crt"     # CA certificate file
 # sslcrl = "/path/to/client.crl"      # Certificate Revocation List (CRL) (optional)
 connection_max_idle = 10
-connection_max_open = 50
+connection_max_open = 20
 connection_max_lifetime_seconds = 300
 # Set to true when using PgBouncer connection pooler
 pgbouncer_compatible = false

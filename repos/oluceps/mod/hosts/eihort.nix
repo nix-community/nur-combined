@@ -60,14 +60,23 @@
         unitConfig.RequiresMountsFor = [ "/pool0/pg-pii" ];
         serviceConfig.ReadWritePaths = [ "/pool0/pg-pii" ];
       };
+      # Apply on existing databases as well as on first boot.
+      services.postgresql.ensureUsers = [ { name = "pocket-id"; } ];
+      systemd.services.postgresql-setup.script = lib.mkAfter ''
+        psql -X -d postgres -v ON_ERROR_STOP=1 -c 'GRANT pg_use_reserved_connections TO "pocket-id"'
+      '';
       systemd.services.pocket-id = {
         requires = [ "postgresql.target" ];
         after = [ "postgresql.target" ];
         serviceConfig = {
           PrivateNetwork = lib.mkForce true;
           RuntimeDirectory = "pocket-id";
+          RestartSec = lib.mkForce "15s";
         };
       };
+      # Run GC and filesystem scrubbing on separate nights after the database dump.
+      nix.gc.dates = lib.mkForce "Mon *-*-* 02:20:00";
+      systemd.timers."btrfs-scrub@".timerConfig.AccuracySec = lib.mkForce "1min";
       imports =
         with self.modules;
         (
@@ -379,7 +388,7 @@
 
         btrfs.autoScrub = {
           enable = true;
-          interval = "weekly";
+          interval = "Tue *-*-* 04:20:00";
           fileSystems = [
             "/persist"
           ];

@@ -176,6 +176,29 @@
                   comm = "sudo",
               }
           }
+          ${lib.optionalString config.services.pocket-id.enable ''
+            loki.source.journal "database_errors" {
+              max_age = "12h0m0s"
+              matches = "_SYSTEMD_UNIT=pocket-id.service _SYSTEMD_UNIT=postgresql.service"
+              relabel_rules = discovery.relabel.journal.rules
+              forward_to = [loki.process.database_errors.receiver]
+              labels = {
+                host = "${config.networking.hostName}",
+                job = "systemd-journal",
+              }
+            }
+            loki.process "database_errors" {
+              stage.match {
+                selector = `{unit="postgresql.service"} !~ "FATAL:.*(remaining connection slots|too many clients already|too many connections)"`
+                action = "drop"
+              }
+              stage.match {
+                selector = `{unit="pocket-id.service"} !~ "(?i)(ERR|FTL|fatal|panic|failed)"`
+                action = "drop"
+              }
+              forward_to = [loki.write.default.receiver]
+            }
+          ''}
           loki.source.journal "kernel" {
               max_age       = "12h0m0s"
               relabel_rules = discovery.relabel.journal.rules

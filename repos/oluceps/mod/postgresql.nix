@@ -50,6 +50,45 @@
         listenAddress = "127.0.0.1";
         runAsLocalSuperUser = true;
       };
+      # Failed logins never reach pg_stat_activity. Count the server's slot
+      # errors even when the exporter cannot open a database connection.
+      # DynamicUser with RuntimeDirectoryPreserve puts files behind /run/private,
+      # which node_exporter cannot traverse between runs.
+      users.groups.postgresql-metrics = { };
+      users.users.postgresql-metrics = {
+        isSystemUser = true;
+        group = "postgresql-metrics";
+      };
+      services.prometheus.exporters.node.extraFlags = [
+        "--collector.textfile.directory=/run/postgresql-rejections"
+      ];
+      systemd.timers.postgresql-rejections = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnCalendar = "minutely";
+          AccuracySec = "5s";
+        };
+      };
+      systemd.services.postgresql-rejections = {
+        serviceConfig = {
+          Type = "oneshot";
+          User = "postgresql-metrics";
+          SupplementaryGroups = [ "systemd-journal" ];
+          RuntimeDirectory = "postgresql-rejections";
+          RuntimeDirectoryMode = "0755";
+          UMask = "0022";
+          RuntimeDirectoryPreserve = "yes";
+          PrivateNetwork = true;
+        };
+        script = ''
+          set -o pipefail
+          cd "$RUNTIME_DIRECTORY"
+          ${pkgs.systemd}/bin/journalctl -q -u postgresql.service --since '5 minutes ago' -o cat --no-pager |
+            ${pkgs.gawk}/bin/awk '/FATAL:.*(remaining connection slots|too many clients already|too many connections for (role|database))/ { n++ }
+              END { print "postgresql_connection_rejections_last_5m", n+0 }' > rejections.tmp
+          mv rejections.tmp rejections.prom
+        '';
+      };
       systemd.services.postgresql = {
         # PostgreSQL reads these file paths only at startup.
         restartTriggers = [
@@ -86,16 +125,20 @@
           allow_alter_system = false;
           port = 5432;
           wal_buffers = "16MB";
-          work_mem = "38836kB";
+          work_mem = "12MB";
+          idle_in_transaction_session_timeout = "5min";
           huge_pages = "try";
           max_worker_processes = 8;
-          max_parallel_workers_per_gather = 4;
-          max_parallel_workers = 8;
-          max_parallel_maintenance_workers = 4;
-          max_connections = 100;
+          max_parallel_workers_per_gather = 2;
+          max_parallel_workers = 6;
+          max_parallel_maintenance_workers = 2;
+          max_connections = 200;
+          superuser_reserved_connections = 5;
+          reserved_connections = 5;
           shared_buffers = "8GB";
-          effective_cache_size = "24GB";
-          maintenance_work_mem = "2GB";
+          effective_cache_size = "20GB";
+          maintenance_work_mem = "1GB";
+          autovacuum_work_mem = "256MB";
           checkpoint_completion_target = 0.9;
           default_statistics_target = 100;
           random_page_cost = 1.1;

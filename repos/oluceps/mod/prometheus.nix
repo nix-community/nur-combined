@@ -560,6 +560,32 @@
                   };
                 }
                 {
+                  alert = "PostgreSQLConnectionsHigh";
+                  expr = ''
+                    sum by (instance) (pg_stat_database_numbackends{job="centre_psql_metrics"})
+                    / on (instance) (
+                      pg_settings_max_connections{job="centre_psql_metrics"}
+                      - pg_settings_superuser_reserved_connections{job="centre_psql_metrics"}
+                      - pg_settings_reserved_connections{job="centre_psql_metrics"}
+                    ) > 0.8
+                  '';
+                  for = "1m";
+                  labels = {
+                    board = "nodes";
+                    severity = "warning";
+                  };
+                  annotations.summary = "PostgreSQL on {{ $labels.instance }} is using over 80% of ordinary connection slots";
+                }
+                {
+                  alert = "PostgreSQLConnectionsRejected";
+                  expr = ''postgresql_connection_rejections_last_5m{job="metrics"} > 0'';
+                  labels = {
+                    board = "nodes";
+                    severity = "critical";
+                  };
+                  annotations.summary = "PostgreSQL on {{ $labels.instance }} rejected {{ $value }} connections in the last 5 minutes";
+                }
+                {
                   alert = "BtrfsDevErr";
                   expr = "sum(rate(node_btrfs_device_errors_total[2m])) > 0";
                   labels = {

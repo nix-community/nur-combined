@@ -101,7 +101,9 @@
 
         # No password: the egress proxy authenticates the workload with its
         # SPIFFE identity and the ingress peer-maps it to the artex role.
-        environment.ARTEX_PG_DSN = "postgres://artex@/artex?host=/realm/egress&port=5432&sslmode=disable";
+        # Artex keeps up to 32 idle connections for five minutes. Reclaim idle
+        # sessions sooner only for this client, without interrupting transactions.
+        environment.ARTEX_PG_DSN = "postgres://artex@/artex?host=/realm/egress&port=5432&sslmode=disable&idle_session_timeout=120000";
       };
 
       # Knowledge-base MCP for the agent. The port is published on IPv4
