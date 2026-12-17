@@ -1,6 +1,6 @@
 {
   lib,
-  buildGo126Module,
+  buildGo127Module,
   fetchFromGitHub,
   stdenv,
   nix-update-script,
@@ -8,17 +8,22 @@
   installShellFiles,
   versionCheckHook,
 }:
-buildGo126Module (finalAttrs: {
+buildGo127Module (finalAttrs: {
   pname = "usque";
-  version = "4.2.1";
+  version = "5.0.0";
   src = fetchFromGitHub {
     owner = "Diniboy1123";
     repo = "usque";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-aUAji41gVsRs47IDtLAinxUZsZjTQvO/SMWe5GdmJLw=";
+    hash = "sha256-aeqNfYKSKlQbwcZUEdzsl8u6vFHBOe5QNh/FIS0D+DM=";
   };
 
-  vendorHash = "sha256-XvbH6w0po2piUwuHTRxGbqwoKEOl2nLp0VnXONOvA14=";
+  vendorHash = "sha256-R+sRSt5JygU1JTfGW96Yw7eu0x5IJxDbfpbNmuIPXZ4=";
+
+  postPatch = ''
+    substituteInPlace go.mod \
+      --replace-fail "go 1.27.5" "go 1.27.0"
+  '';
 
   ldflags = [
     "-s"
