@@ -5,6 +5,9 @@
 #   - checkout: workspace seeded from a pinned commit tarball.
 #   - sandbox: empty workspace with idle and max-lifetime watchdogs.
 #
+# Every sandbox applies nixcfg (the commit that defines this workflow) and
+# installs the complete LEWTEC skills tree before starting the daemon.
+#
 # Triggered by the homepage orchestrator via workflow_dispatch:
 #
 #   POST /repos/lucasew/nixcfg/actions/workflows/sandbox.yml/dispatches
@@ -13,6 +16,8 @@
 # The sealed payload is encrypted with AES-256-GCM using HKDF-SHA256 with
 # salt "lewtec-homepage-opencode-v1" and info "opencode-dispatch-v1".
 # Required secret: HOMEPAGE_AGENT_SECRET.
+# Optional payload field: skills_tarball_url (short-lived purpose URL for the
+# complete lewtec/skills archive).
 
 name: Sandbox
 
@@ -26,7 +31,8 @@ on:
         required: true
         type: string
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   run:
@@ -135,6 +141,24 @@ jobs:
           writePrivate('daemon.mjs', daemonSource);
           writePrivate('sandbox-token', sandboxToken);
 
+          const skillsUrl =
+            typeof dispatch?.skills_tarball_url === 'string'
+              ? dispatch.skills_tarball_url.trim()
+              : '';
+          if (skillsUrl) {
+            let parsedSkillsUrl;
+            try {
+              parsedSkillsUrl = new URL(skillsUrl);
+            } catch {
+              fail('dispatch payload has an invalid skills_tarball_url');
+            }
+            if (parsedSkillsUrl.protocol !== 'https:' && parsedSkillsUrl.protocol !== 'http:') {
+              fail('skills_tarball_url must use http(s)');
+            }
+            writePrivate('skills-url', skillsUrl);
+          }
+          const hasSkillsUrl = skillsUrl ? 'true' : 'false';
+
           if (kind === 'checkout') {
             const repo = typeof dispatch?.repo === 'string' ? dispatch.repo.trim() : '';
             if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
@@ -153,7 +177,8 @@ jobs:
               ['kind', kind],
               ['target', repo],
               ['base_commit', baseCommit],
-              ['sandbox_url', sandboxUrl]
+              ['sandbox_url', sandboxUrl],
+              ['has_skills_url', hasSkillsUrl]
             ];
             appendFileSync(
               env.GITHUB_OUTPUT,
@@ -180,7 +205,8 @@ jobs:
               ['sandbox_id', sandboxId],
               ['sandbox_url', sandboxUrl],
               ['idle_timeout_ms', String(idleTimeoutMs)],
-              ['max_lifetime_ms', String(maxLifetimeMs)]
+              ['max_lifetime_ms', String(maxLifetimeMs)],
+              ['has_skills_url', hasSkillsUrl]
             ];
             appendFileSync(
               env.GITHUB_OUTPUT,
@@ -192,6 +218,73 @@ jobs:
             );
           }
           NODE
+
+      - name: Clone nixcfg as ~/.dotfiles
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dotfiles="$HOME/.dotfiles"
+          remote="https://github.com/${GITHUB_REPOSITORY}.git"
+          if [ -e "$dotfiles" ]; then
+            echo "::error::$dotfiles already exists; refusing to overwrite it"
+            exit 1
+          fi
+          git init -q "$dotfiles"
+          git -C "$dotfiles" remote add origin "$remote"
+          git -C "$dotfiles" -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)" \
+            fetch -q --depth 1 origin "${GITHUB_SHA}"
+          git -C "$dotfiles" checkout -q --detach FETCH_HEAD
+          echo "DOTFILES=$dotfiles" >> "$GITHUB_ENV"
+
+      - name: Install dconf
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends dconf-cli dbus
+
+      - name: Apply nixcfg
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$HOME/.dotfiles"
+          dbus-run-session -- bash ./setup home apply
+
+      - name: Install complete skills
+        if: steps.payload.outputs.has_skills_url == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sandbox_dir="$RUNNER_TEMP/sandbox-runtime"
+          url_file="$sandbox_dir/skills-url"
+          tarball="$sandbox_dir/lewtec-skills.tar.gz"
+          extract="$sandbox_dir/lewtec-skills"
+          test -s "$url_file"
+          url="$(cat "$url_file")"
+          rm -f "$url_file"
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors \
+            --proto '=https' --tlsv1.2 \
+            "$url" --output "$tarball"
+          unset url
+          rm -rf "$extract"
+          mkdir -p "$extract" "$HOME/.agents/skills" "$HOME/.grok/agents"
+          tar -xzf "$tarball" --no-same-owner -C "$extract"
+          rm -f "$tarball"
+          skills_src="$(find "$extract" -maxdepth 2 -type d -name skills -print -quit)"
+          test -n "$skills_src"
+          cp -a "$skills_src"/. "$HOME/.agents/skills"/
+          agents_src="$(find "$extract" -maxdepth 2 -type d -name agents -print -quit)"
+          if [ -n "$agents_src" ]; then
+            cp -a "$agents_src"/. "$HOME/.grok/agents"/
+          fi
+          rm -rf "$extract"
+          for skill in agent-defaults karpathy-guidelines deslopify modot notify-me; do
+            test -f "$HOME/.agents/skills/$skill/SKILL.md"
+          done
 
       - name: Install Task Spooler
         if: steps.payload.outputs.kind == 'checkout'
@@ -254,7 +347,7 @@ jobs:
           token_file="$sandbox_dir/sandbox-token"
           test -s "$token_file"
           sandbox_token="$(cat "$token_file")"
-          rm -f "$token_file" "$sandbox_dir/read-token"
+          rm -f "$token_file" "$sandbox_dir/read-token" "$sandbox_dir/skills-url"
           export SANDBOX_TOKEN="$sandbox_token"
           unset sandbox_token
           mkdir -p "$GITHUB_WORKSPACE"
