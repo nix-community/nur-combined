@@ -7,13 +7,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "engram";
-  version = "3.7.2";
+  version = "3.8.0";
 
   src = fetchFromGitHub {
     owner = "Gentleman-Programming";
     repo = "engram";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-8vychLARVy7Ry+7hXx+NxnUR0KIUC5nJA+1XFduDB/M=";
+    hash = "sha256-Zr/5NEMMXgpwVTosjTBnyyEoa61tn8JAj4BJc5x9dHY=";
   };
 
   # The repository also carries unrelated tooling (release helpers, contract
@@ -23,7 +23,7 @@ buildGoModule (finalAttrs: {
 
   subPackages = [ "cmd/engram" ];
   proxyVendor = true;
-  vendorHash = "sha256-uNoFAUJfu3SFU9OqT1AJvHKKN6t6oPo6nC6GEbYhYJs=";
+  vendorHash = "sha256-nWYwLLVns/KDBxvklj7YCHOBKLNAc7LvDHq4blkKA7g=";
 
   # The command tests drive a real repository (project detection), so they need
   # git in PATH like upstream's CI.
