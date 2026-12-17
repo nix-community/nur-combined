@@ -28,13 +28,13 @@
   };
   emacs-plus = {
     pname = "emacs-plus";
-    version = "9a56c32db56b8c4021ae619666e9674bd46c0d9e";
+    version = "543485c5d09201f263a34e4358c92a0cace42b91";
     src = fetchFromGitHub {
       owner = "d12frosted";
       repo = "homebrew-emacs-plus";
-      rev = "9a56c32db56b8c4021ae619666e9674bd46c0d9e";
+      rev = "543485c5d09201f263a34e4358c92a0cace42b91";
       fetchSubmodules = false;
-      sha256 = "sha256-2MXQCHrZRyJZ/QOJGSN6YgvFwwFGxCsHXK0MKO3PQo4=";
+      sha256 = "sha256-dZFOBlfxnRUOlaWlguvStnnLRA9scMPOGQr8hXGWHx0=";
     };
     date = "2026-12-16";
   };
@@ -100,10 +100,10 @@
   };
   vivaldi-darwin = {
     pname = "vivaldi-darwin";
-    version = "8.3.4191.57";
+    version = "8.3.4191.59";
     src = fetchurl {
-      url = "https://downloads.vivaldi.com/stable/Vivaldi.8.3.4191.57.universal.dmg";
-      sha256 = "sha256-JXsjjf8NPh79AhR4YkfrJ6DP2eoKjsUTtUcFRtFkjaM=";
+      url = "https://downloads.vivaldi.com/stable/Vivaldi.8.3.4191.59.universal.dmg";
+      sha256 = "sha256-4JeqR0riQrPNz0WmeeBT740cSthUCmm7VlPL2wdK+qM=";
     };
   };
   zen-browser = {
