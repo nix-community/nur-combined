@@ -14,16 +14,16 @@ rustPlatform.buildRustPackage (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "omnidiff";
-  version = "0.7.0";
+  version = "0.8.0";
 
   src = fetchFromGitHub {
     owner = "ivankovic";
     repo = "omnidiff";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-u/7t9zkhHOg07xUkatB2gfw1D40XlTpeVNICRZ/E8jQ=";
+    hash = "sha256-eaPFPDBaYGijU5z4QQL+UGz+8gSRU26wJKb/Ex0fems=";
   };
 
-  cargoHash = "sha256-aFaJof0p4YRRTLzz7cPfG4I29Jzie47YxkDk1jAWcIc=";
+  cargoHash = "sha256-Mhja7RJtgXTqlwGdJGbFZQs1PNmmZ0+TS/yTKdTp8/c=";
 
   nativeBuildInputs = [
     pkg-config
