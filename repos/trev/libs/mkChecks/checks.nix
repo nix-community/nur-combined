@@ -18,6 +18,7 @@ let
     pname = "mkchecks-source";
     version = "1";
     src = pkgs.writeTextDir "fixture.txt" "fixture";
+    doCheck = true;
     nativeCheckInputs = [ existingInput ];
     doInstallCheck = true;
     nativeInstallCheckInputs = [ installCheckInput ];
@@ -28,6 +29,12 @@ let
       mkdir -p $out
       cp fixture.txt $out/
     '';
+  };
+
+  # the package doesn't have its check and install check inputs, so the check doesn't either
+  unchecked = source.overrideAttrs {
+    doCheck = false;
+    doInstallCheck = false;
   };
 
   # build and install would fail if they ran, and dontBuild/dontInstall would skip the hooks and $out
@@ -61,6 +68,8 @@ let
     pname = "mkchecks-cross";
     version = "1";
     src = pkgs.writeTextDir "fixture.txt" "fixture";
+    # nixpkgs forces doCheck off, but the check inputs are kept for the check
+    doCheck = true;
     nativeCheckInputs = [ existingInput ];
     # nixpkgs forces doInstallCheck off too, and the package doesn't get these
     doInstallCheck = true;
@@ -139,6 +148,16 @@ let
         test "$(mkchecks-install-check-input)" = mkchecks-install-check-input
         test "$(mkchecks-added-input)" = mkchecks-added-input
         test "$(cat fixture.txt)" = fixture
+      '';
+    };
+
+    src-derivation-unchecked = {
+      src = unchecked;
+      packages = [ addedInput ];
+      script = ''
+        test -z "$(command -v mkchecks-existing-input)"
+        test -z "$(command -v mkchecks-install-check-input)"
+        test "$(mkchecks-added-input)" = mkchecks-added-input
       '';
     };
 
@@ -239,6 +258,7 @@ assert
     "src-derivation"
     "src-derivation-cross"
     "src-derivation-skipped"
+    "src-derivation-unchecked"
   ];
 # checks built by mkChecks are named after their prefixed name, derivations keep theirs
 assert checks.group-file-script.name == "group-file-script";

@@ -95,28 +95,38 @@ else
   in
 
   if check ? src && lib.isDerivation check.src then
-    let
-      installCheck = check.src.doInstallCheck or false;
-    in
     check.src.overrideAttrs (
       _: prev:
+      let
+        # the package's check and install check inputs are kept where the package has them, in the
+        # same order as in stdenv, so the build sees the same inputs as the package. nixpkgs forces
+        # doCheck off and drops the check inputs when the build platform can't run the package
+        # (cross), so they're kept where the package asked for its check, and the check runs from
+        # the build phase instead. The install check's are only kept where it runs (the derivation's
+        # doInstallCheck is off when it can't).
+        #
+        # mkSwiftPackage's artifacts, which preBuild restores, are matched instead, as inputs with
+        # headers change the C flags of the dependencies, which would be compiled again. They can
+        # run their check without the package (swiftpmArtifactsArgs.doCheck). The inputs themselves
+        # are the package's, as stdenv doesn't keep them on the derivation, so swiftpmArtifactsArgs
+        # shouldn't change them
+        artifacts = check.src.swiftpmArtifacts or null;
+        withCheckInputs = if artifacts != null then artifacts.doCheck or false else prev.doCheck or false;
+        withInstallCheckInputs =
+          (if artifacts != null then artifacts else check.src).doInstallCheck or false;
+      in
       # extraAttrs still holds the package itself as src
       removeAttrs extraAttrs [ "src" ]
       // {
         inherit name;
-        # nixpkgs forces doCheck off and drops check inputs when the build platform can't run the package (cross),
-        # so promote the check inputs to build inputs and run the check from the build phase instead.
-        # The install check's inputs are kept too, where the package has them (the derivation's
-        # doInstallCheck is off when it can't run), after the check inputs as in stdenv, so the build
-        # sees the same inputs as the package (mkSwiftPackage's artifacts are built with them)
         buildInputs =
           (prev.buildInputs or [ ])
-          ++ (prev.checkInputs or [ ])
-          ++ lib.optionals installCheck (prev.installCheckInputs or [ ]);
+          ++ lib.optionals withCheckInputs (prev.checkInputs or [ ])
+          ++ lib.optionals withInstallCheckInputs (prev.installCheckInputs or [ ]);
         nativeBuildInputs =
           (prev.nativeBuildInputs or [ ])
-          ++ (prev.nativeCheckInputs or [ ])
-          ++ lib.optionals installCheck (prev.nativeInstallCheckInputs or [ ])
+          ++ lib.optionals withCheckInputs (prev.nativeCheckInputs or [ ])
+          ++ lib.optionals withInstallCheckInputs (prev.nativeInstallCheckInputs or [ ])
           ++ nativeCheckInputs;
         env = (prev.env or { }) // (extraAttrs.env or { });
         # keep the build hooks (mkRustPackage restores target/ in preBuild), skip the build itself

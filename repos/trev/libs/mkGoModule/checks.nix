@@ -233,7 +233,21 @@ let
     modules = ./fixture-nodeps/gomod2nix.toml;
     doCheck = false;
   };
+
+  # a check built from the package keeps the check's inputs where the package
+  # runs its check
+  checkInput = testPkgs.writeShellScriptBin "mkgomodule-check-input" "true";
+  checkInputsOf =
+    args:
+    (testPkgs.mkCheck "mkGoModule-check-inputs" {
+      src = mkFixture ({ nativeCheckInputs = [ checkInput ]; } // args);
+    }).nativeBuildInputs;
 in
+assert builtins.elem checkInput (checkInputsOf { });
+assert
+  !builtins.elem checkInput (checkInputsOf {
+    doCheck = false;
+  });
 # the dependencies don't change with the version or the main module's sources
 assert fixture.goCache.outPath == bumped.goCache.outPath;
 assert fixture.goModules.outPath == bumped.goModules.outPath;

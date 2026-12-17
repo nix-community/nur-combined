@@ -83,18 +83,38 @@ let
   };
 
   # a check built from the package restores the artifacts too, with the same
-  # inputs, including the install check's, so it doesn't compile the
-  # dependencies again
-  fromPackage = pkgs.mkCheck "mkSwiftPackage-check-from-package" {
-    src = fixture;
-    script = ''
-      flagsArray=(-c release)
-      concatTo flagsArray swiftpmFlags swiftpmFlagsArray
-      TERM=dumb swift build --disable-sandbox "''${flagsArray[@]}"
+  # inputs, so it doesn't compile the dependencies again
+  mkCheckFrom =
+    name: package:
+    pkgs.mkCheck name {
+      src = package;
+      script = ''
+        flagsArray=(-c release)
+        concatTo flagsArray swiftpmFlags swiftpmFlagsArray
+        TERM=dumb swift build --disable-sandbox "''${flagsArray[@]}"
 
-      ${assertOnlyPackageBuilt}
-    '';
-  };
+        ${assertOnlyPackageBuilt}
+      '';
+    };
+
+  # with the install check's inputs
+  fromPackage = mkCheckFrom "mkSwiftPackage-check-from-package" fixture;
+
+  # without the check's inputs (with headers), which the package and its
+  # artifacts don't have
+  fromUnchecked = mkCheckFrom "mkSwiftPackage-check-from-unchecked" (mkFixture {
+    doCheck = false;
+    nativeCheckInputs = [ pkgs.bzip2 ];
+  });
+
+  # with the check's inputs, which only the artifacts have. The package itself
+  # compiles the dependencies again
+  fromCheckedArtifacts = mkCheckFrom "mkSwiftPackage-check-from-checked-artifacts" (mkFixture {
+    doCheck = false;
+    nativeCheckInputs = [ pkgs.bzip2 ];
+    swiftpmArtifactsArgs.doCheck = true;
+    preInstall = "";
+  });
 
   bumped = mkFixture {
     version = "1.1.0";
@@ -192,4 +212,6 @@ assert !(builtins.tryEval hashedWithResolved.drvPath).success;
   '';
 
   check-from-package = fromPackage;
+  check-from-unchecked = fromUnchecked;
+  check-from-checked-artifacts = fromCheckedArtifacts;
 }

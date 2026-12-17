@@ -125,7 +125,14 @@ let
   # lints, which isn't checked again, nor are the registry crates built against
   # it. Only on Linux, where the build directory doesn't change between builds
   patchedWithClippy = mkFixture (clippyArgs // { src = patchedSrc; });
+
+  # a check built from the package keeps the check's inputs where the package
+  # runs its check
+  checkInputsOf =
+    package: (pkgs.mkCheck "mkRustPackage-check-inputs" { src = package; }).nativeBuildInputs;
 in
+assert builtins.elem pkgs.clippy (checkInputsOf withClippy);
+assert !builtins.elem pkgs.clippy (checkInputsOf (mkFixture (clippyArgs // { doCheck = false; })));
 # the dependencies don't change with the version or the workspace's sources
 assert fixture.cargoArtifacts.outPath == bumped.cargoArtifacts.outPath;
 assert fixture.outPath != bumped.outPath;
