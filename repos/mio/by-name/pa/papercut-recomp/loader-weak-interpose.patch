@@ -1,0 +1,41 @@
+diff --git a/runtime/loader.c b/runtime/loader.c
+index f3327e2..99d98f1 100644
+--- a/runtime/loader.c
++++ b/runtime/loader.c
+@@ -128,14 +128,17 @@ uint64_t loader_find_symbol_in(const char *module, const char *name) {
+ }
+ 
+ uint64_t loader_find_symbol(const char *name) {
++    uint64_t weak = 0;
+     for (int mi = 0; mi < g_nmodules; mi++) {
+         Module *m = &g_modules[mi];
+         for (uint64_t i = 1; i < m->nsyms; i++) {
+             Elf64Sym *s = sym(m, i);
+-            if (s->shndx && !strcmp(symname(m, s), name)) return m->base + s->value;
++            if (!s->shndx || strcmp(symname(m, s), name)) continue;
++            if ((s->info >> 4) != 2) return m->base + s->value;  // strong definition wins
++            if (!weak) weak = m->base + s->value;
+         }
+     }
+-    return 0;
++    return weak;
+ }
+ 
+ const char *loader_symbol_at(uint64_t addr, uint64_t *offset) {
+@@ -160,7 +163,15 @@ const char *loader_symbol_at(uint64_t addr, uint64_t *offset) {
+ static uint64_t resolve(Module *m, uint32_t symidx) {
+     Elf64Sym *s = sym(m, symidx);
+     const char *name = symname(m, s);
+-    if (s->shndx) return m->base + s->value;
++    if (s->shndx) {
++        // ELF/rtld weak-symbol interposition: strong definitions in another module (e.g. Unity's
++        // operator new/delete in main) must override weak fallbacks in sdk.
++        if ((s->info >> 4) == 2) {
++            uint64_t a = loader_find_symbol(name);
++            if (a) return a;
++        }
++        return m->base + s->value;
++    }
+     HostFn impl = hle_lookup_impl(name);
+     if (impl) return hle_register(name, impl);  // host implementation wins over the guest SDK's
+     uint64_t a = loader_find_symbol(name);

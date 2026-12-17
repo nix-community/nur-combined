@@ -1,0 +1,15 @@
+diff --git a/runtime/main.c b/runtime/main.c
+--- a/runtime/main.c
++++ b/runtime/main.c
+@@ -73,5 +73,11 @@ static void papercut_start(Cpu *c) {
+     module_init(c, loader_module("sdk"));
+     if ((f = loader_find_symbol("nninitStartup"))) { LOG("call nninitStartup\n"); guest_call(c, f); }
++    // This SDK leaves the public AOC initializer empty. Set up its HIPC client
++    // before the game queries the add-on list.
++    if ((f = loader_find_symbol_in("sdk", "_ZN2nn3aoc6detail17InitializeForHipcEv"))) {
++        LOG("call nn::aoc::detail::InitializeForHipc\n");
++        guest_call(c, f);
++    }
+     for (int i = g_nmodules - 1; i >= 0; i--)
+         if (strcmp(g_modules[i].name, "sdk")) module_init(c, &g_modules[i]);
+     if ((f = loader_find_symbol("nnMain"))) { LOG("call nnMain\n"); guest_call(c, f); }

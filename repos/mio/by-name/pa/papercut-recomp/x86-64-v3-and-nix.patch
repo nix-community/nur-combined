@@ -1,0 +1,115 @@
+diff --git a/Makefile b/Makefile
+index bd4bbce..c0d899f 100644
+--- a/Makefile
++++ b/Makefile
+@@ -39,17 +39,18 @@ PCGAME_LIB = build/pcgame$(SHLIB_EXT)
+ 
+ PYTHON ?= $(if $(wildcard tools/venv/bin/python),tools/venv/bin/python,python3)
+ GEN ?= generated
+-CC = clang
+-CFLAGS ?= -O2 -g
++CC ?= clang
++CXX ?= clang++
+ NATIVE ?= 0
+ UNAME_M := $(shell uname -m)
+ ifeq ($(NATIVE),1)
+ ARCH_FLAGS := -march=native
+ else ifeq ($(UNAME_M),x86_64)
+-ARCH_FLAGS := -march=x86-64-v2
++ARCH_FLAGS := -march=x86-64-v3
+ else
+ ARCH_FLAGS :=
+ endif
++CFLAGS ?= -O2 -g $(ARCH_FLAGS)
+ GAME_CFLAGS ?= -O2 $(ARCH_FLAGS) -fPIC -fno-strict-aliasing -fwrapv
+ # Unit tests link individual runtime files: compile probe hooks out so they need no runtime-wide stubs.
+ TRACE_OFF = -DPAPERCUT_TRACE=0
+@@ -78,7 +79,7 @@ SHADERC_LIBS := $(shell pkg-config --libs shaderc 2>/dev/null)
+ ifeq ($(strip $(SHADERC_LIBS)),)
+ SHADERC_LIBS := -lshaderc_shared
+ endif
+-RUNTIME_LIBS = $(DL_LIB) -lpthread -lm $(SDL3_LIBS) $(VULKAN_LIB) $(SHADERC_LIBS) -lz -lstdc++
++RUNTIME_LIBS = $(DL_LIB) -lpthread -lm $(SDL3_LIBS) $(VULKAN_LIB) $(SHADERC_LIBS) -lz -lstdc++ $(LINUX_LDFLAGS)
+ GAME_C_SOURCES := $(shell find $(GEN) -type f -name '*.c' 2>/dev/null | sort)
+ GAME_OBJECTS := $(patsubst $(GEN)/%.c,build/pcgame/%.o,$(GAME_C_SOURCES)) build/pcgame/gamelib_entry.o
+ 
+@@ -205,7 +206,7 @@ build/nvn/controller_icons.o: runtime/nvn/controller_atlas_map.h runtime/nvn/con
+ 
+ build/nvn/vulkan/vma.o: runtime/nvn/vulkan/vma.cpp
+ 	@mkdir -p $(dir $@)
+-	clang++ -std=c++17 -Wno-nullability-completeness $(NVN_INCLUDES) -D_GNU_SOURCE $(CFLAGS) -I. -Iruntime -c $< -o $@
++	$(CXX) -std=c++17 -Wno-nullability-completeness $(NVN_INCLUDES) -D_GNU_SOURCE $(CFLAGS) -I. -Iruntime -c $< -o $@
+ 
+ FFX := third_party/FidelityFX
+ FFX_SRC := $(FFX)/sdk/src/components/fsr3upscaler/ffx_fsr3upscaler.cpp $(FFX)/sdk/src/backends/vk/ffx_vk.cpp \
+@@ -215,18 +216,18 @@ FFX_INC := -I$(FFX)/sdk/include -I$(FFX)/sdk/src/components -I$(FFX)/sdk/src/sha
+ 
+ build/ffx/%.o: $(FFX)/sdk/src/%.cpp $(FFX)/ffx_compat.h
+ 	@mkdir -p $(dir $@)
+-	clang++ -O2 -g -std=c++17 -w -include $(FFX)/ffx_compat.h $(FFX_INC) -I$(FFX)/sdk/include/FidelityFX/gpu -c $< -o $@
++	$(CXX) -O2 -g $(ARCH_FLAGS) -std=c++17 -w -include $(FFX)/ffx_compat.h $(FFX_INC) -I$(FFX)/sdk/include/FidelityFX/gpu -c $< -o $@
+ 
+ ifneq ($(PLATFORM),macos)
+ PAPERCUT_FSR3 := 1
+ build/nvn/vulkan/fsr3.o: runtime/nvn/vulkan/fsr3.cpp $(FFX)/ffx_compat.h
+ 	@mkdir -p $(dir $@)
+-	clang++ -std=c++17 -DPAPERCUT_FSR3=1 -include $(FFX)/ffx_compat.h $(FFX_INC) -I$(FFX)/spirv $(NVN_INCLUDES) -D_GNU_SOURCE $(CFLAGS) -I. -Iruntime -c $< -o $@
++	$(CXX) -std=c++17 -DPAPERCUT_FSR3=1 -include $(FFX)/ffx_compat.h $(FFX_INC) -I$(FFX)/spirv $(NVN_INCLUDES) -D_GNU_SOURCE $(CFLAGS) -I. -Iruntime -c $< -o $@
+ NVN_OBJECTS := $(patsubst runtime/nvn/%.c,build/nvn/%.o,$(filter %.c,$(NVN_SOURCES))) build/nvn/vulkan/vma.o build/nvn/vulkan/fsr3.o $(FFX_OBJ)
+ else
+ build/nvn/vulkan/fsr3.o: runtime/nvn/vulkan/fsr3.cpp
+ 	@mkdir -p $(dir $@)
+-	clang++ -std=c++17 $(NVN_INCLUDES) -D_GNU_SOURCE $(CFLAGS) -I. -Iruntime -c $< -o $@
++	$(CXX) -std=c++17 $(NVN_INCLUDES) -D_GNU_SOURCE $(CFLAGS) -I. -Iruntime -c $< -o $@
+ NVN_OBJECTS := $(patsubst runtime/nvn/%.c,build/nvn/%.o,$(filter %.c,$(NVN_SOURCES))) build/nvn/vulkan/vma.o build/nvn/vulkan/fsr3.o
+ endif
+ 
+@@ -239,7 +240,7 @@ UI_CXX_OBJECTS = $(patsubst %.cpp,build/ui/%.o,$(UI_CXX_SOURCES))
+ 
+ build/ui/%.o: %.cpp
+ 	@mkdir -p $(dir $@)
+-	clang++ -std=c++17 $(CFLAGS) $(SDL3_CFLAGS) $(NVN_INCLUDES) -I. -Iruntime -Ithird_party/imgui -Ithird_party/imgui/backends -c $< -o $@
++	$(CXX) -std=c++17 $(CFLAGS) $(SDL3_CFLAGS) $(NVN_INCLUDES) -I. -Iruntime -Ithird_party/imgui -Ithird_party/imgui/backends -c $< -o $@
+ 
+ papercut: $(PAPERCUT_BIN)
+ 
+diff --git a/runtime/ui/paper_theme.cpp b/runtime/ui/paper_theme.cpp
+index 85d88e8..382e39a 100644
+--- a/runtime/ui/paper_theme.cpp
++++ b/runtime/ui/paper_theme.cpp
+@@ -2,6 +2,8 @@
+ 
+ #include <cmath>
+ #include <cstdio>
++#include <cstdlib>
++#include <string>
+ 
+ static bool file_exists(const char *path) {
+     FILE *f = std::fopen(path, "rb");
+@@ -115,19 +117,26 @@ void paper_theme_apply(float scale) {
+     ImGuiIO &io = ImGui::GetIO();
+     io.Fonts->Clear();
+     const float font_px = 17.5f * scale;
++    const char *font_dir = std::getenv("PAPERCUT_FONT_DIR");
++    std::string env_reg = (font_dir && *font_dir) ? std::string(font_dir) + "/DejaVuSans.ttf" : "";
++    std::string env_bold = (font_dir && *font_dir) ? std::string(font_dir) + "/DejaVuSans-Bold.ttf" : "";
++    std::string env_mono = (font_dir && *font_dir) ? std::string(font_dir) + "/DejaVuSansMono.ttf" : "";
+     const char *regular_paths[] = {
++        env_reg.c_str(),
+         "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+         "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+         "/usr/share/fonts/TTF/DejaVuSans.ttf",
+     };
+     const char *bold_paths[] = {
++        env_bold.c_str(),
+         "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+         "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+         "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+     };
+     const char *mono_paths[] = {
++        env_mono.c_str(),
+         "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+         "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+         "/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf",

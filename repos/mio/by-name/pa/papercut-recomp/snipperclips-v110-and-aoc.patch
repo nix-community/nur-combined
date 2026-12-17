@@ -1,0 +1,349 @@
+diff --git a/runtime/game_versions.h b/runtime/game_versions.h
+index 42083c5..537f822 100644
+--- a/runtime/game_versions.h
++++ b/runtime/game_versions.h
+@@ -1,3 +1,5 @@
+ #pragma once
+ // Known main-module build ids (first 16 hex digits) and the subsdk modules they ship.
+-#define GAME_VERSIONS(X) X("1.0.0", "93a98177f8bc854f", true, 5, 0)
++#define GAME_VERSIONS(X) \
++    X("1.0.0", "93a98177f8bc854f", true, 5, 0) \
++    X("1.1.0", "f8bd16f83b79b9de", true, 5, 0)
+diff --git a/runtime/hle/binder.c b/runtime/hle/binder.c
+index 320bc53..a000d18 100644
+--- a/runtime/hle/binder.c
++++ b/runtime/hle/binder.c
+@@ -9,6 +9,7 @@
+ #include <sys/stat.h>
+ 
+ #include "dispatch.h"
++#include "gamelib.h"
+ #include "hle.h"
+ #include "../platform.h"
+ #include "rt.h"
+@@ -369,6 +370,21 @@ void hle_binder_transact(Cpu *c) {
+ 
+ static GuestFn g_layout_update_orig;
+ static GuestFn g_selector_entry_orig;
++static uint64_t g_layout_singleton_addr = 0x7001c1e000ull + 0x7a0ull;
++
++__attribute__((weak)) const PcGameTables *gamelib_tables(void) { return NULL; }
++
++static bool main_is_v110(void) {
++    const PcGameTables *g = gamelib_tables();
++    if (!g || !g->modules) return false;
++    for (size_t i = 0; i < g->module_count; i++) {
++        if (g->modules[i].name && !strcmp(g->modules[i].name, "main") && g->modules[i].build_id) {
++            return strncmp(g->modules[i].build_id, "f8bd16f83b79b9de", 16) == 0;
++        }
++    }
++    return false;
++}
++
+ static void hle_layout_update(Cpu *c) {
+     uint64_t derived = c->x[0];
+     if (g_layout_update_orig) g_layout_update_orig(c);
+@@ -377,20 +393,28 @@ static void hle_layout_update(Cpu *c) {
+ }
+ 
+ static void hle_selector_entry(Cpu *c) {
+-    // f_70007e8ab8 is an indirect UI update that calls the title/menu selector when idx == -1.
+-    // The selector's gate requires the derived layout object's b70 flag, which the game never sets
+-    // at the fixed 1280x720 render size. Set it from the global singleton before running the
++    // f_70007e8ab8 (v1.0.0 Plus) / f_70007e8fc0 (v1.1.0) is an indirect UI update that calls the title/menu
++    // selector when idx == -1. The selector's gate requires the derived layout object's b70 flag, which the
++    // game never sets at the fixed 1280x720 render size. Set it from the global singleton before running the
+     // original update; this is a layout-state compatibility fix, not a synthetic frame.
+-    uint64_t singleton = *(const volatile uint64_t *)(uintptr_t)(0x7001c1e000ull + 0x7a0ull);
++    uint64_t singleton = *(const volatile uint64_t *)(uintptr_t)g_layout_singleton_addr;
+     if (singleton >= GUEST_LO && singleton < GUEST_HI - 0x80)
+         *(volatile uint8_t *)(uintptr_t)(singleton + 0x70) = 1;
+     if (g_selector_entry_orig) g_selector_entry_orig(c);
+ }
+ 
+ void binder_hle_init(void) {
+-    g_layout_update_orig = dispatch_lookup(0x70007f8cc4ull);
+-    g_selector_entry_orig = dispatch_lookup(0x70007e8ab8ull);
++    uint64_t layout_update_addr = 0x70007f8cc4ull;
++    uint64_t selector_entry_addr = 0x70007e8ab8ull;
++    g_layout_singleton_addr = 0x7001c1e000ull + 0x7a0ull;
++    if (main_is_v110()) {
++        layout_update_addr = 0x70007f91ccull;
++        selector_entry_addr = 0x70007e8fc0ull;
++        g_layout_singleton_addr = 0x7001c1e000ull + 0x810ull;
++    }
++    g_layout_update_orig = dispatch_lookup(layout_update_addr);
++    g_selector_entry_orig = dispatch_lookup(selector_entry_addr);
+     dispatch_override(BINDER_TRANSACT_ADDR, hle_binder_transact);
+-    dispatch_override(0x70007f8cc4ull, hle_layout_update);
+-    dispatch_override(0x70007e8ab8ull, hle_selector_entry);
++    dispatch_override(layout_update_addr, hle_layout_update);
++    dispatch_override(selector_entry_addr, hle_selector_entry);
+ }
+diff --git a/runtime/main.c b/runtime/main.c
+index b05de40..0bb3ce3 100644
+--- a/runtime/main.c
++++ b/runtime/main.c
+@@ -161,9 +161,10 @@ int main(int argc, char **argv) {
+         }
+         audio_volume_set(g_settings.volume);
+     }
+-    char exefs[1024], romfs[1024], npdm_path[1024], why[512];
++    char exefs[1024], romfs[1024], aoc[1024], npdm_path[1024], why[512];
+     snprintf(exefs, sizeof exefs, "%s/exefs", root);
+     snprintf(romfs, sizeof romfs, "%s/romfs", root);
++    snprintf(aoc, sizeof aoc, "%s/aoc", root);
+     snprintf(npdm_path, sizeof npdm_path, "%s/main.npdm", exefs);
+ 
+     plat_init();
+@@ -177,6 +178,13 @@ int main(int argc, char **argv) {
+     if (!plat_reserve_guest(GUEST_LO, GUEST_HI)) FATAL("cannot reserve guest address range\n");
+     if (!gamelib_load(NULL, why, sizeof why)) FATAL("%s\n", why);
+     if (!fs_service_init(romfs, why, sizeof why)) FATAL("cannot open %s: %s\n", romfs, why);
++    {
++        const char *aoc_base_env = getenv("PAPERCUT_AOC_BASE_ID");
++        uint64_t aoc_base = (aoc_base_env && *aoc_base_env)
++            ? strtoull(aoc_base_env, NULL, 0)
++            : 0x0100704000B3B000ull;
++        fs_aoc_init(aoc, aoc_base);
++    }
+     loader_load(exefs);
+     trace_set_symbolizer(loader_symbol_at);
+     trace_milestone("loader_done");
+diff --git a/runtime/services/fs.c b/runtime/services/fs.c
+index 4abc154..9114edf 100644
+--- a/runtime/services/fs.c
++++ b/runtime/services/fs.c
+@@ -28,7 +28,12 @@ typedef struct {
+     uint64_t size;
+ } RomfsStorage;
+ 
++#define FS_MAX_AOC 64
++
+ static RomfsImage *g_romfs;
++static RomfsImage *g_aoc_images[FS_MAX_AOC];
++static uint64_t g_aoc_base_id;
++static int g_aoc_count;
+ 
+ bool fs_service_init(const char *romfs_root, char *error, size_t error_size) {
+     RomfsImage *image = romfs_image_open(romfs_root, error, error_size);
+@@ -38,6 +43,41 @@ bool fs_service_init(const char *romfs_root, char *error, size_t error_size) {
+     return true;
+ }
+ 
++bool fs_aoc_init(const char *aoc_root, uint64_t base_id) {
++    for (int i = 0; i < FS_MAX_AOC; i++) {
++        romfs_image_close(g_aoc_images[i]);
++        g_aoc_images[i] = NULL;
++    }
++    g_aoc_base_id = base_id;
++    g_aoc_count = 0;
++    if (!aoc_root || !*aoc_root) return false;
++    struct stat st;
++    if (stat(aoc_root, &st) != 0 || !S_ISDIR(st.st_mode)) return false;
++
++    for (int idx = 1; idx < FS_MAX_AOC; idx++) {
++        char path[SAVEFS_PATH_MAX];
++        if (snprintf(path, sizeof path, "%s/%d", aoc_root, idx) >= (int)sizeof path) continue;
++        if (stat(path, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
++        char err[256] = {0};
++        RomfsImage *img = romfs_image_open(path, err, sizeof err);
++        if (!img) {
++            LOG("[fs] failed to open AOC %d at %s: %s\n", idx, path, err);
++            continue;
++        }
++        g_aoc_images[idx] = img;
++        g_aoc_count++;
++        LOG("[fs] mounted AOC index %d from %s (%llu bytes)\n", idx, path,
++            (unsigned long long)romfs_image_size(img));
++    }
++    return g_aoc_count > 0;
++}
++
++uint64_t fs_aoc_base_id(void) { return g_aoc_base_id; }
++
++bool fs_aoc_present(int index) {
++    return index > 0 && index < FS_MAX_AOC && g_aoc_images[index] != NULL;
++}
++
+ static void storage_handler(Service *s, IpcReq *req, IpcResp *resp) {
+     RomfsStorage *storage = s->state;
+     switch (req->cmd) {
+@@ -495,6 +535,32 @@ static void fsp_srv_impl(Service *s, IpcReq *req, IpcResp *resp) {
+         ipc_return_object(resp, object);
+         break;
+     }
++    case 202: {  // OpenDataStorageByDataId(u8 storage_id, pad[7], u64 data_id)
++        if (req->data_size < 16) { resp->result = FS_INVALID_ARGUMENT; break; }
++        uint64_t data_id = 0;
++        memcpy(&data_id, req->data + 8, sizeof data_id);
++        int idx = -1;
++        if (g_aoc_base_id && data_id > g_aoc_base_id && data_id - g_aoc_base_id < FS_MAX_AOC) {
++            idx = (int)(data_id - g_aoc_base_id);
++        } else if (data_id > 0 && data_id < FS_MAX_AOC) {
++            idx = (int)data_id;
++        }
++        if (idx <= 0 || idx >= FS_MAX_AOC || !g_aoc_images[idx]) {
++            LOG("[fs] OpenDataStorageByDataId: unknown data_id 0x%016llx\n", (unsigned long long)data_id);
++            resp->result = FS_PATH_NOT_FOUND;
++            break;
++        }
++        RomfsStorage *storage = calloc(1, sizeof *storage);
++        if (!storage) { resp->result = FS_OUT_OF_RESOURCES; break; }
++        storage->image = g_aoc_images[idx];
++        storage->size = romfs_image_size(g_aoc_images[idx]);
++        Service *object = service_new("IStorage(aoc)", storage_handler, storage);
++        if (!object) { free(storage); resp->result = FS_OUT_OF_RESOURCES; break; }
++        LOG("[fs] opened AOC storage index %d (0x%016llx, %llu bytes)\n", idx,
++            (unsigned long long)data_id, (unsigned long long)storage->size);
++        ipc_return_object(resp, object);
++        break;
++    }
+     default:
+         LOG("[fs] fsp-srv cmd %u (unsupported)\n", req->cmd);
+         resp->result = FS_INVALID_ARGUMENT;
+@@ -502,8 +568,52 @@ static void fsp_srv_impl(Service *s, IpcReq *req, IpcResp *resp) {
+     }
+ }
+ 
++static void aoc_u_impl(Service *s, IpcReq *req, IpcResp *resp) {
++    (void)s;
++    switch (req->cmd) {
++    case 2:  // CountAddOnContent
++        OUT(int32_t, 0) = g_aoc_count;
++        resp_size(resp, sizeof(int32_t));
++        break;
++    case 3: {  // ListAddOnContent(int32 offset, int32 count) -> int32 written + OutArray<int32>
++        int32_t offset = req->data_size >= 4 ? IN(int32_t, 0) : 0;
++        int32_t req_count = req->data_size >= 8 ? IN(int32_t, 4) : FS_MAX_AOC;
++        if (offset < 0) offset = 0;
++        if (req_count < 0) req_count = 0;
++        IpcBuf *out = out_buf(req, 0);
++        int32_t cap = out ? (int32_t)(out->size / sizeof(int32_t)) : 0;
++        if (req_count > cap) req_count = cap;
++        int32_t seen = 0, written = 0;
++        int32_t *dst = out ? (int32_t *)(uintptr_t)out->addr : NULL;
++        for (int idx = 1; idx < FS_MAX_AOC && written < req_count; idx++) {
++            if (!g_aoc_images[idx]) continue;
++            if (seen++ < offset) continue;
++            if (dst) dst[written] = idx;
++            written++;
++        }
++        OUT(int32_t, 0) = written;
++        resp_size(resp, sizeof(int32_t));
++        break;
++    }
++    case 5:  // GetAddOnContentBaseId
++        OUT(uint64_t, 0) = g_aoc_base_id;
++        resp_size(resp, sizeof(uint64_t));
++        break;
++    case 7:  // PrepareAddOnContent
++        break;
++    default:
++        LOG("[aoc] aoc:u cmd %u (unsupported)\n", req->cmd);
++        break;
++    }
++}
++
+ Service *fs_service_new(void) { return service_new("fsp-srv", fsp_srv_impl, NULL); }
++Service *aoc_service_new(void) { return service_new("aoc:u", aoc_u_impl, NULL); }
+ 
+ SERVICE("fsp-srv", fsp_srv_handler) {
+     fsp_srv_impl(s, req, resp);
+ }
++
++SERVICE("aoc:u", aoc_u_handler) {
++    aoc_u_impl(s, req, resp);
++}
+diff --git a/runtime/services/fs.h b/runtime/services/fs.h
+index e7719ba..92cc032 100644
+--- a/runtime/services/fs.h
++++ b/runtime/services/fs.h
+@@ -4,4 +4,6 @@
+ #include "../ipc.h"
+ 
+ bool fs_service_init(const char *romfs_root, char *error, size_t error_size);
++bool fs_aoc_init(const char *aoc_root, uint64_t base_id);
+ Service *fs_service_new(void);
++Service *aoc_service_new(void);
+diff --git a/tests/test_fs_service.c b/tests/test_fs_service.c
+index a0c33ae..9a1c130 100644
+--- a/tests/test_fs_service.c
++++ b/tests/test_fs_service.c
+@@ -88,6 +88,55 @@ int main(void) {
+     assert(resp.result == 0);
+     assert(memcmp(actual, expected, sizeof expected) == 0);
+ 
++    // Exercise AOC mounting (aoc:u cmds 2/3/5/7 + fsp-srv cmd 202 OpenDataStorageByDataId).
++    char aoc_root[] = "build/test/aoc-fixture-XXXXXX";
++    assert(mkdtemp(aoc_root));
++    char aoc_idx1[512], aoc_file[600];
++    snprintf(aoc_idx1, sizeof aoc_idx1, "%s/1", aoc_root);
++    assert(mkdir(aoc_idx1, 0755) == 0);
++    snprintf(aoc_file, sizeof aoc_file, "%s/dlc.bin", aoc_idx1);
++    static const uint8_t dlc_expected[] = {0x50, 0x4c, 0x55, 0x53, 0x44, 0x4c, 0x43};
++    write_file(aoc_file, dlc_expected, sizeof dlc_expected);
++
++    const uint64_t base_id = 0x0100704000B3B000ull;
++    assert(fs_aoc_init(aoc_root, base_id));
++    Service *aoc = aoc_service_new();
++    assert(aoc && !strcmp(aoc->name, "aoc:u"));
++
++    req = (IpcReq){.cmd = 2};
++    resp = (IpcResp){0};
++    aoc->handler(aoc, &req, &resp);
++    assert(resp.result == 0 && *(int32_t *)resp.data == 1);
++
++    int32_t listed[4] = {0};
++    int32_t list_args[2] = {0, 4};
++    IpcBuf list_out = {.addr = (uint64_t)(uintptr_t)listed, .size = sizeof listed};
++    req = (IpcReq){.cmd = 3, .data = (const uint8_t *)list_args, .data_size = sizeof list_args, .b = {list_out}, .nb = 1};
++    resp = (IpcResp){0};
++    aoc->handler(aoc, &req, &resp);
++    assert(resp.result == 0 && *(int32_t *)resp.data == 1 && listed[0] == 1);
++
++    req = (IpcReq){.cmd = 5};
++    resp = (IpcResp){0};
++    aoc->handler(aoc, &req, &resp);
++    assert(resp.result == 0 && *(uint64_t *)resp.data == base_id);
++
++    uint8_t open_args[16] = {0};
++    open_args[0] = 3;  // BuiltInUser
++    uint64_t data_id = base_id + 1;
++    memcpy(open_args + 8, &data_id, sizeof data_id);
++    req = (IpcReq){.cmd = 202, .data = open_args, .data_size = sizeof open_args};
++    resp = (IpcResp){0};
++    fsp->handler(fsp, &req, &resp);
++    assert(resp.result == 0 && resp.nobjects == 1);
++    Service *aoc_storage = resp.objects[0];
++    assert(aoc_storage && !strcmp(aoc_storage->name, "IStorage(aoc)"));
++
++    req = (IpcReq){.cmd = 4};
++    resp = (IpcResp){0};
++    aoc_storage->handler(aoc_storage, &req, &resp);
++    assert(resp.result == 0 && *(uint64_t *)resp.data > 0x200);
++
+     printf("test_fs_service: OK\n");
+     return 0;
+ }
+diff --git a/tools/layout.py b/tools/layout.py
+index fa03cc8..87b5d1a 100644
+--- a/tools/layout.py
++++ b/tools/layout.py
+@@ -14,8 +14,14 @@ MODULES_LO = 0x7000000000
+ MODULES_HI = 0x7080000000
+ PAGE = 0x1000
+ LOAD_ORDER = ["main"] + [f"subsdk{i}" for i in range(10)] + ["sdk"]
+-GAME_SUBSDKS = {"93a98177f8bc854f": [f"subsdk{i}" for i in range(5)]}
+-GAME_VERSIONS = {"93a98177f8bc854f": "1.0.0"}
++GAME_SUBSDKS = {
++    "93a98177f8bc854f": [f"subsdk{i}" for i in range(5)],
++    "f8bd16f83b79b9de": [f"subsdk{i}" for i in range(5)],
++}
++GAME_VERSIONS = {
++    "93a98177f8bc854f": "1.0.0",
++    "f8bd16f83b79b9de": "1.1.0",
++}
+ 
+ 
+ class LayoutError(Exception):
