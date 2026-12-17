@@ -18,6 +18,11 @@ buildGoModule (finalAttrs: {
 
   vendorHash = "sha256-erB1eTWkTCbWiMBn6yAeEiLMqaeKyJKfw49sa932y8U=";
 
+  # The releases feed mixes app tags (vX.Y.Z) with extension tags
+  # (ext-vX.Y.Z); only match the app tags so nix-update doesn't try to
+  # prefetch a nonexistent "vext-X.Y.Z" tarball.
+  passthru.updateArgs = [ "--version-regex=^v([0-9].*)" ];
+
   ldflags = [
     "-s"
     "-w"
