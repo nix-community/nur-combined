@@ -436,13 +436,21 @@ impl SoftBody {
     pub fn apply_tire_load(&mut self, grounded: bool, speed: f32, kit_stiffness: i32) {
         let stiff = kit_stiffness.clamp(0, 100) as f32 / 100.0;
         let pressure = self.tire_pressure;
+        let safe_speed = if speed.is_finite() { speed.max(0.0) } else { 0.0 };
+        let load = (80.0 + safe_speed * 3.5) * (1.1 - stiff * 0.45);
         for part in &self.parts {
             if !part.tire || part.node_indices.len() < 2 {
                 continue;
             }
             let hub = part.node_indices[0];
+            if hub >= self.nodes.len() {
+                continue;
+            }
             let hub_pos = self.nodes[hub].position;
             for &rim in &part.node_indices[1..] {
+                if rim >= self.nodes.len() {
+                    continue;
+                }
                 let p = self.nodes[rim].position;
                 let dx = p[0] - hub_pos[0];
                 let dy = p[1] - hub_pos[1];
@@ -453,97 +461,97 @@ impl SoftBody {
                 self.nodes[rim].velocity[0] += (dx / len) * pressure * inv * 0.002;
                 self.nodes[rim].velocity[1] += (dy / len) * pressure * inv * 0.002;
                 self.nodes[rim].velocity[2] += (dz / len) * pressure * inv * 0.002;
-            }
-        }
-        if !grounded {
-            return;
-        }
-        let load = (80.0 + speed.max(0.0) * 3.5) * (1.1 - stiff * 0.45);
-        for node in &mut self.nodes {
-            if node.kind != SoftNodeKind::Tire || node.pinned {
-                continue;
-            }
-            // Ground reaction on the lower half of the tire ring.
-            if node.position[1] < -0.15 {
-                let inv = 1.0 / node.mass.max(1e-3);
-                node.velocity[1] += load * inv * 0.02;
+                // Ground reaction on the lower half of the tire ring relative to its hub.
+                if grounded && !self.nodes[rim].pinned && dy < -0.05 {
+                    self.nodes[rim].velocity[1] += load * inv * 0.02;
+                }
             }
         }
     }
 
     /// One integration step in the vehicle's local frame (no world gravity).
     pub fn tick(&mut self, dt: f32) {
-        let dt = dt.clamp(0.0, 0.05);
-        if dt <= 0.0 || self.nodes.is_empty() {
+        if !(dt > 0.0 && dt.is_finite()) || self.nodes.is_empty() {
             return;
         }
+        let dt = dt.clamp(0.0, 0.05);
+        const MAX_SUBSTEP: f32 = 1.0 / 240.0;
+        let substeps = (dt / MAX_SUBSTEP).ceil().max(1.0) as usize;
+        let sub_dt = dt / substeps as f32;
+        let vel_damp = 0.991f32.powf(sub_dt * 60.0);
         let n = self.nodes.len();
         let mut force = vec![[0.0f32; 3]; n];
 
-        for beam in &mut self.beams {
-            if beam.broken || beam.a >= n || beam.b >= n || beam.a == beam.b {
-                continue;
+        for _ in 0..substeps {
+            force.fill([0.0; 3]);
+            for beam in &mut self.beams {
+                if beam.broken || beam.a >= n || beam.b >= n || beam.a == beam.b {
+                    continue;
+                }
+                let a = &self.nodes[beam.a];
+                let b = &self.nodes[beam.b];
+                let dx = b.position[0] - a.position[0];
+                let dy = b.position[1] - a.position[1];
+                let dz = b.position[2] - a.position[2];
+                let dist = (dx * dx + dy * dy + dz * dz).sqrt().max(1e-4);
+                let mut stretch = dist - beam.rest_length;
+
+                // Plastic yield (BeamNG beamDeform).
+                if stretch < -beam.deform {
+                    let give = (stretch + beam.deform) * 0.5 * sub_dt;
+                    beam.rest_length = (beam.rest_length + give).clamp(0.04, 14.0);
+                    stretch = dist - beam.rest_length;
+                } else if stretch > beam.deform {
+                    let give = (stretch - beam.deform) * 0.18 * sub_dt;
+                    beam.rest_length = (beam.rest_length + give).clamp(0.04, 14.0);
+                    stretch = dist - beam.rest_length;
+                }
+
+                // Snap (BeamNG beamStrength).
+                if !(stretch.abs() <= beam.strength) {
+                    beam.broken = true;
+                    continue;
+                }
+
+                let spring = beam_effective_spring(beam, stretch);
+
+                let ux = dx / dist;
+                let uy = dy / dist;
+                let uz = dz / dist;
+                let rel = (b.velocity[0] - a.velocity[0]) * ux
+                    + (b.velocity[1] - a.velocity[1]) * uy
+                    + (b.velocity[2] - a.velocity[2]) * uz;
+                let mag = stretch * spring + rel * beam.damp;
+                if !mag.is_finite() {
+                    continue;
+                }
+                let fx = ux * mag;
+                let fy = uy * mag;
+                let fz = uz * mag;
+                force[beam.a][0] += fx;
+                force[beam.a][1] += fy;
+                force[beam.a][2] += fz;
+                force[beam.b][0] -= fx;
+                force[beam.b][1] -= fy;
+                force[beam.b][2] -= fz;
             }
-            let a = &self.nodes[beam.a];
-            let b = &self.nodes[beam.b];
-            let dx = b.position[0] - a.position[0];
-            let dy = b.position[1] - a.position[1];
-            let dz = b.position[2] - a.position[2];
-            let dist = (dx * dx + dy * dy + dz * dz).sqrt().max(1e-4);
-            let mut stretch = dist - beam.rest_length;
 
-            // Plastic yield (BeamNG beamDeform).
-            if stretch < -beam.deform {
-                let give = (stretch + beam.deform) * 0.5 * dt;
-                beam.rest_length = (beam.rest_length + give).clamp(0.04, 14.0);
-                stretch = dist - beam.rest_length;
-            } else if stretch > beam.deform {
-                let give = (stretch - beam.deform) * 0.18 * dt;
-                beam.rest_length = (beam.rest_length + give).clamp(0.04, 14.0);
-                stretch = dist - beam.rest_length;
+            for (i, node) in self.nodes.iter_mut().enumerate() {
+                if node.pinned {
+                    node.velocity = [0.0, 0.0, 0.0];
+                    continue;
+                }
+                let inv = 1.0 / node.mass.max(1e-3);
+                node.velocity[0] += force[i][0] * inv * sub_dt;
+                node.velocity[1] += force[i][1] * inv * sub_dt;
+                node.velocity[2] += force[i][2] * inv * sub_dt;
+                node.velocity[0] *= vel_damp;
+                node.velocity[1] *= vel_damp;
+                node.velocity[2] *= vel_damp;
+                node.position[0] += node.velocity[0] * sub_dt;
+                node.position[1] += node.velocity[1] * sub_dt;
+                node.position[2] += node.velocity[2] * sub_dt;
             }
-
-            // Snap (BeamNG beamStrength).
-            if stretch.abs() > beam.strength {
-                beam.broken = true;
-                continue;
-            }
-
-            let spring = beam_effective_spring(beam, stretch);
-
-            let ux = dx / dist;
-            let uy = dy / dist;
-            let uz = dz / dist;
-            let rel = (b.velocity[0] - a.velocity[0]) * ux
-                + (b.velocity[1] - a.velocity[1]) * uy
-                + (b.velocity[2] - a.velocity[2]) * uz;
-            let mag = stretch * spring + rel * beam.damp;
-            let fx = ux * mag;
-            let fy = uy * mag;
-            let fz = uz * mag;
-            force[beam.a][0] += fx;
-            force[beam.a][1] += fy;
-            force[beam.a][2] += fz;
-            force[beam.b][0] -= fx;
-            force[beam.b][1] -= fy;
-            force[beam.b][2] -= fz;
-        }
-
-        for (i, node) in self.nodes.iter_mut().enumerate() {
-            if node.pinned {
-                node.velocity = [0.0, 0.0, 0.0];
-                continue;
-            }
-            let inv = 1.0 / node.mass.max(1e-3);
-            node.velocity[0] += force[i][0] * inv * dt;
-            node.velocity[1] += force[i][1] * inv * dt;
-            node.velocity[2] += force[i][2] * inv * dt;
-            node.velocity[0] *= 0.991;
-            node.velocity[1] *= 0.991;
-            node.velocity[2] *= 0.991;
-            node.position[0] += node.velocity[0] * dt;
-            node.position[1] += node.velocity[1] * dt;
-            node.position[2] += node.velocity[2] * dt;
         }
     }
 
@@ -555,7 +563,7 @@ impl SoftBody {
         }
         let stiff = kit_stiffness.clamp(0, 100) as f32 / 100.0;
         let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
-        let (ux, uy, uz) = if len < 1e-4 {
+        let (ux, uy, uz) = if !(len >= 1e-4 && len.is_finite()) {
             (0.0, 0.0, 1.0)
         } else {
             (dir[0] / len, dir[1] / len, dir[2] / len)
@@ -574,6 +582,7 @@ impl SoftBody {
             node.velocity[2] += uz * scale * 48.0;
         }
         let soften = (severity / 100.0) * (1.0 - stiff) * 0.4;
+        let n = self.nodes.len();
         for beam in &mut self.beams {
             if beam.broken {
                 continue;
@@ -582,14 +591,14 @@ impl SoftBody {
             beam.deform = (beam.deform * (1.0 - soften * 0.5)).max(0.015);
             beam.strength = (beam.strength * (1.0 - soften * 0.35)).max(0.04);
             // Hard hits snap the softest braces on the impact side.
-            if severity >= 50.0 && !beam.anisotropic {
+            if severity >= 70.0 && !beam.anisotropic && beam.a < n && beam.b < n {
                 let mid = [
                     (self.nodes[beam.a].position[0] + self.nodes[beam.b].position[0]) * 0.5,
                     (self.nodes[beam.a].position[1] + self.nodes[beam.b].position[1]) * 0.5,
                     (self.nodes[beam.a].position[2] + self.nodes[beam.b].position[2]) * 0.5,
                 ];
                 let align = mid[0] * ux + mid[1] * uy + mid[2] * uz;
-                if align > 0.2 && beam.spring < 2_500.0 && severity >= 70.0 {
+                if align > 0.2 && beam.spring < 2_500.0 {
                     beam.broken = true;
                 }
             }
@@ -597,7 +606,11 @@ impl SoftBody {
     }
 
     pub fn part_pose(&self, part_index: usize) -> Option<SoftPartPose> {
-        let part = self.parts.iter().find(|p| p.part_index == part_index)?;
+        let part = self
+            .parts
+            .get(part_index)
+            .filter(|p| p.part_index == part_index)
+            .or_else(|| self.parts.iter().find(|p| p.part_index == part_index))?;
         if part.node_indices.is_empty() {
             return None;
         }
@@ -691,6 +704,9 @@ fn aabb(nodes: &[SoftNode], indices: &[usize]) -> ([f32; 3], [f32; 3]) {
 
 /// Visual scale from deformed span vs rest half-extent (clamped).
 pub fn soft_part_scale_axis(span: f32, rest_half: f32) -> f32 {
+    if !span.is_finite() || !rest_half.is_finite() {
+        return 1.0;
+    }
     let rest = (rest_half * 2.0).max(0.05);
     (span / rest).clamp(0.35, 1.45)
 }

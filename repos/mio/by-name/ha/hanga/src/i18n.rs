@@ -45,18 +45,20 @@ impl Locale {
 
     pub fn parse(input: &str) -> Option<Self> {
         let raw = input.trim();
-        let no_dot = raw.split('.').next().unwrap_or(raw);
+        let no_mod = raw.split('@').next().unwrap_or(raw);
+        let no_dot = no_mod.split('.').next().unwrap_or(no_mod);
         let folded = no_dot.replace('_', "-").to_lowercase();
         let primary = folded.split('-').next().unwrap_or(&folded);
         match folded.as_str() {
             "en" | "eng" | "english" | "en-us" | "en-gb" | "en-nz" | "en-au" => Some(Locale::English),
-            "mi" | "mao" | "mri" | "maori" | "māori" | "te-reo" | "te reo" | "mi-nz" => {
+            "mi" | "mao" | "mri" | "maori" | "māori" | "te-reo" | "te reo"
+            | "te reo māori" | "te reo maori" | "te-reo-māori" | "te-reo-maori" | "mi-nz" => {
                 Some(Locale::Maori)
             }
             "fr" | "fra" | "fre" | "french" | "francais" | "français" | "fr-fr" | "fr-ca"
             | "fr-be" => Some(Locale::French),
             "zh-tw" | "zh-hant" | "zh-hant-tw" | "zh-taiwan" | "taiwan" | "taiwanese"
-            | "tw" => Some(Locale::TaiwanChinese),
+            | "tw" | "台灣中文" | "繁體中文" | "中文" => Some(Locale::TaiwanChinese),
             _ => match primary {
                 "en" => Some(Locale::English),
                 "mi" | "mao" | "mri" => Some(Locale::Maori),
@@ -217,7 +219,7 @@ fn ui_en(key: &str) -> Option<&'static str> {
         "menu_hint" => "Click a row, or use the keys shown",
         "play_hint" => "Mouse look  |  I inventory  |  see Controls  |  Esc pause",
         "p2p_off" => "Single-player",
-        "p2p_room_off" => "off",
+        "p2p_room_off" => "désactivé",
         "p2p_wait" => "Room {room}: waiting for peers (hanga-signal)",
         "p2p_live" => "Room {room}: {n} peer(s)",
         "p2p_dead" => "Room {room}: dropped — Multiplayer to reconnect",
@@ -381,7 +383,7 @@ fn ui_fr(key: &str) -> Option<&'static str> {
         "menu_hint" => "Cliquez une ligne, ou utilisez les touches indiquées",
         "play_hint" => "Souris  |  I inventaire  |  voir Commandes  |  Échap pause par défaut",
         "p2p_off" => "Solo",
-        "p2p_room_off" => "off",
+        "p2p_room_off" => "désactivé",
         "p2p_wait" => "Salle {room} : en attente (hanga-signal)",
         "p2p_live" => "Salle {room} : {n} pair(s)",
         "p2p_dead" => "Salle {room} : coupé — Multijoueur pour reconnecter",
@@ -527,10 +529,27 @@ pub fn t(locale: Locale, key: &str) -> &'static str {
 }
 
 fn fill(template: &str, pairs: &[(&str, &str)]) -> String {
-    let mut out = template.to_string();
-    for (name, value) in pairs {
-        out = out.replace(&format!("{{{name}}}"), value);
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        rest = &rest[open + 1..];
+        if let Some(close) = rest.find('}') {
+            let key = &rest[..close];
+            if let Some((_, value)) = pairs.iter().find(|(name, _)| *name == key) {
+                out.push_str(value);
+            } else {
+                out.push('{');
+                out.push_str(key);
+                out.push('}');
+            }
+            rest = &rest[close + 1..];
+        } else {
+            out.push('{');
+            break;
+        }
     }
+    out.push_str(rest);
     out
 }
 
@@ -677,6 +696,7 @@ const COMMAND_ALIASES: &[(TextCommand, &[&str])] = &[
         &[
             "place block",
             "whakatū poraka",
+            "whakatu poraka",
             "poser un bloc",
             "poser bloc",
             "放置方塊",
@@ -690,6 +710,7 @@ const COMMAND_ALIASES: &[(TextCommand, &[&str])] = &[
             "entrer dans un véhicule",
             "entrer vehicule",
             "進入載具",
+            "上車",
         ],
     ),
     (
@@ -724,16 +745,18 @@ const COMMAND_ALIASES: &[(TextCommand, &[&str])] = &[
     ),
     (
         TextCommand::Look,
-        &["look", "status", "titiro", "tūnga", "regarder", "statut", "查看", "狀態"],
+        &["look", "status", "titiro", "tūnga", "tunga", "regarder", "statut", "查看", "狀態"],
     ),
 ];
 
 fn strip_lang_prefix(folded: &str) -> Option<&str> {
-    for prefix in ["lang ", "locale ", "reo ", "langue ", "語言 ", "語言"] {
+    for prefix in ["lang", "locale", "reo", "langue", "語言"] {
         if let Some(rest) = folded.strip_prefix(prefix) {
-            let rest = rest.trim();
-            if !rest.is_empty() {
-                return Some(rest);
+            if prefix == "語言" || rest.starts_with(char::is_whitespace) {
+                let rest = rest.trim();
+                if !rest.is_empty() {
+                    return Some(rest);
+                }
             }
         }
     }
@@ -741,19 +764,25 @@ fn strip_lang_prefix(folded: &str) -> Option<&str> {
 }
 
 pub fn parse_text_command(line: &str) -> TextCommand {
-    let folded = line.trim().to_lowercase();
-    if folded.is_empty() {
+    let normalized: String = line
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    if normalized.is_empty() {
         return TextCommand::Unknown;
     }
-    if let Some(code) = strip_lang_prefix(&folded) {
+    if let Some(code) = strip_lang_prefix(&normalized) {
         return Locale::parse(code)
             .map(TextCommand::SetLang)
             .unwrap_or(TextCommand::Unknown);
     }
     for (command, aliases) in COMMAND_ALIASES {
         for alias in *aliases {
-            if folded == *alias || folded.starts_with(&format!("{alias} ")) {
-                return *command;
+            if let Some(rest) = normalized.strip_prefix(alias) {
+                if rest.is_empty() || rest.starts_with(' ') {
+                    return *command;
+                }
             }
         }
     }

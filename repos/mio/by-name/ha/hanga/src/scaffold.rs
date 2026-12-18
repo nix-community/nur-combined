@@ -107,7 +107,8 @@ impl exports::hanga::engine::guest::Guest for Mod {{
     /// Named methods. Answer the ones you own; `empty` means "not mine".
     fn invoke(_caller: String, method: String, _args: Value) -> Value {{
         match method.as_str() {{
-            "name" => text("{name}"),
+            "methods" => text("name,ping,catalog"),
+            "name" => text({name:?}),
             "ping" => text("pong"),
             "catalog" => text("air,stone"),
             _ => empty(),
@@ -178,22 +179,66 @@ the `.wasm`.
 - Player hooks: answer `invoke` methods the host asks for — `gravity`,
   `player-spawn`, `evaluate-action`, `loot-item`, `craft-result`, `fracture-kit`,
   `vehicle-kit`, `steer`, `fire-kit`, `on-step`, `before-dig`, …
-- Mod-to-mod: `host::invoke`, `host::send`, `host::emit`, `host::has_mod`.
+- Mod-to-mod: `hanga::engine::host::invoke`, `send`, `emit`, `has_mod`.
 - The full sandbox ABI is in `wit/world.wit`.
 "#,
         crate = crate_name(name),
     )
 }
 
+fn validate_mod_name(name: &str) -> io::Result<()> {
+    let valid = !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.contains('/')
+        && !name.contains('\\')
+        && !name.contains('\0')
+        && !name.contains('\n')
+        && !name.contains('\r')
+        && !name.contains('"')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if !valid {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "invalid mod name {name:?}: use ASCII letters, digits, '-' or '_'"
+            ),
+        ));
+    }
+    Ok(())
+}
+
 /// Write a starter mod into `root/<name>`. Returns the directory it created.
 ///
 /// `wit_dir` is copied to `<dir>/wit` so the crate builds without the host tree.
 pub fn write_starter_mod(root: &Path, name: &str, wit_dir: &Path) -> io::Result<PathBuf> {
+    validate_mod_name(name)?;
     let dir = root.join(name);
     if dir.exists() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
             format!("{} already exists", dir.display()),
+        ));
+    }
+    let mut wit_files = Vec::new();
+    if wit_dir.is_dir() {
+        for entry in fs::read_dir(wit_dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            if path.extension().is_some_and(|ext| ext == "wit") {
+                wit_files.push((path, entry.file_name()));
+            }
+        }
+    }
+    if wit_files.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!(
+                "no .wit files in {} (set HANGA_WIT to the host sandbox ABI)",
+                wit_dir.display()
+            ),
         ));
     }
     fs::create_dir_all(dir.join("src"))?;
@@ -204,25 +249,8 @@ pub fn write_starter_mod(root: &Path, name: &str, wit_dir: &Path) -> io::Result<
     fs::write(dir.join(format!("{name}.game")), game_file(name))?;
     fs::write(dir.join("README.md"), readme(name))?;
 
-    let mut copied = 0usize;
-    if wit_dir.is_dir() {
-        for entry in fs::read_dir(wit_dir)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path.extension().is_some_and(|ext| ext == "wit") {
-                fs::copy(&path, dir.join("wit").join(entry.file_name()))?;
-                copied += 1;
-            }
-        }
-    }
-    if copied == 0 {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            format!(
-                "no .wit files in {} (set HANGA_WIT to the host sandbox ABI)",
-                wit_dir.display()
-            ),
-        ));
+    for (src_path, file_name) in wit_files {
+        fs::copy(&src_path, dir.join("wit").join(file_name))?;
     }
     Ok(dir)
 }

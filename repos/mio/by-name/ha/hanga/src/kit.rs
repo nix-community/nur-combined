@@ -32,9 +32,9 @@ impl Atom {
 
     pub fn as_f32(&self) -> Option<f32> {
         match self {
-            Atom::Float(value) => Some(*value as f32),
+            Atom::Float(value) => value.is_finite().then_some(*value as f32),
             Atom::Int(value) => Some(*value as f32),
-            Atom::Text(text) => text.parse().ok(),
+            Atom::Text(text) => text.trim().parse::<f32>().ok().filter(|v| v.is_finite()),
             Atom::Flag(true) => Some(1.0),
             Atom::Flag(false) => Some(0.0),
         }
@@ -42,9 +42,11 @@ impl Atom {
 
     pub fn as_i32(&self) -> Option<i32> {
         match self {
-            Atom::Int(value) => Some(*value as i32),
-            Atom::Float(value) => Some(*value as i32),
-            Atom::Text(text) => text.parse().ok(),
+            Atom::Int(value) => Some((*value).clamp(i32::MIN as i64, i32::MAX as i64) as i32),
+            Atom::Float(value) => value
+                .is_finite()
+                .then_some(value.clamp(i32::MIN as f64, i32::MAX as f64) as i32),
+            Atom::Text(text) => text.trim().parse().ok(),
             Atom::Flag(true) => Some(1),
             Atom::Flag(false) => Some(0),
         }
@@ -54,7 +56,7 @@ impl Atom {
         match self {
             Atom::Flag(value) => *value,
             Atom::Int(value) => *value != 0,
-            Atom::Float(value) => *value != 0.0,
+            Atom::Float(value) => value.is_finite() && *value != 0.0,
             Atom::Text(text) => flag(text),
         }
     }
@@ -114,9 +116,9 @@ impl Node {
 
     pub fn as_f32(&self) -> Option<f32> {
         match self {
-            Node::Float(value) => Some(*value as f32),
+            Node::Float(value) => value.is_finite().then_some(*value as f32),
             Node::Int(value) => Some(*value as f32),
-            Node::Text(text) => text.parse().ok(),
+            Node::Text(text) => text.trim().parse::<f32>().ok().filter(|v| v.is_finite()),
             Node::Flag(true) => Some(1.0),
             Node::Flag(false) => Some(0.0),
             _ => None,
@@ -125,9 +127,11 @@ impl Node {
 
     pub fn as_i32(&self) -> Option<i32> {
         match self {
-            Node::Int(value) => Some(*value as i32),
-            Node::Float(value) => Some(*value as i32),
-            Node::Text(text) => text.parse().ok(),
+            Node::Int(value) => Some((*value).clamp(i32::MIN as i64, i32::MAX as i64) as i32),
+            Node::Float(value) => value
+                .is_finite()
+                .then_some(value.clamp(i32::MIN as f64, i32::MAX as f64) as i32),
+            Node::Text(text) => text.trim().parse().ok(),
             Node::Flag(true) => Some(1),
             Node::Flag(false) => Some(0),
             _ => None,
@@ -138,7 +142,7 @@ impl Node {
         match self {
             Node::Flag(value) => *value,
             Node::Int(value) => *value != 0,
-            Node::Float(value) => *value != 0.0,
+            Node::Float(value) => value.is_finite() && *value != 0.0,
             Node::Text(text) => flag(text),
             _ => false,
         }
@@ -261,6 +265,7 @@ pub fn fields(text: &str) -> impl Iterator<Item = (&str, &str)> {
         }
         rec.split_once('=')
             .map(|(key, value)| (key.trim(), value.trim()))
+            .filter(|(key, _)| !key.is_empty())
     })
 }
 

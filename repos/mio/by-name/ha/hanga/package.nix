@@ -61,6 +61,11 @@ rustPlatform.buildRustPackage {
     LD_LIBRARY_PATH = lib.makeLibraryPath linuxGraphics;
   };
 
+  cargoBuildFlags = [
+    "-p"
+    "hanga"
+  ];
+
   # Development / CI tests live on `hanga-dev`. This rustPlatform wrap skips
   # the long cargo checkPhase.
   doCheck = false;
@@ -71,9 +76,9 @@ rustPlatform.buildRustPackage {
     cp -r ${mods}/share/hanga/games $out/share/hanga/games
     cp -r ./wit $out/share/hanga/wit
     wrapProgram $out/bin/hanga \
-      --set HANGA_MODS $out/share/hanga/mods \
-      --set HANGA_GAMES $out/share/hanga/games \
-      --set HANGA_WIT $out/share/hanga/wit \
+      --set-default HANGA_MODS $out/share/hanga/mods \
+      --set-default HANGA_GAMES $out/share/hanga/games \
+      --set-default HANGA_WIT $out/share/hanga/wit \
       --prefix PATH : ${lib.makeBinPath [ hanga-signal ]} \
       ${lib.optionalString stdenv.hostPlatform.isLinux ''
         --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath linuxGraphics}

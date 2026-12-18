@@ -43,7 +43,14 @@ fn host_bus_reply(
             payload_i64(payload, "extra") as i32,
         ) as i64),
         "contract-mark" => crate::contract_mark(payload_str(payload, "kind")),
-        "action-range" => wire_float(crate::mod_get_action_range(payload_str(payload, "action")) as f64),
+        "action-range" => {
+            let range = crate::mod_get_action_range(payload_str(payload, "action"));
+            if range > 0.0 {
+                wire_float(range as f64)
+            } else {
+                wire_empty()
+            }
+        }
         "loot-item" => wire_text(crate::loot_item(payload_str(payload, "voxel"))),
         "craft-result" => wire_text(crate::craft_result(
             payload_str(payload, "a"),

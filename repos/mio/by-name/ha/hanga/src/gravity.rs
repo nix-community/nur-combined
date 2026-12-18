@@ -146,6 +146,7 @@ pub fn parse_gravity_node(node: &crate::kit::Node) -> GravityKit {
             _ => {}
         }
     }
+    kit.up = unit(kit.up, [0.0, 1.0, 0.0]);
     kit.kind = match kind.as_str() {
         "none" | "zero" | "off" => GravityKind::None,
         "point" | "attractor" | "planet" => GravityKind::Point {
@@ -153,17 +154,7 @@ pub fn parse_gravity_node(node: &crate::kit::Node) -> GravityKit {
             strength,
             inv_sq,
         },
-        "down" | "earth" => {
-            let accel = if saw_axis {
-                [x, y, z]
-            } else if saw_g {
-                [0.0, -g, 0.0]
-            } else {
-                [0.0, 0.0, 0.0]
-            };
-            GravityKind::Constant { accel }
-        }
-        "constant" | "linear" | "uniform" => {
+        "down" | "earth" | "constant" | "linear" | "uniform" => {
             let accel = if saw_axis {
                 [x, y, z]
             } else if saw_g {
@@ -189,12 +180,13 @@ pub fn avian_accel(kit: &GravityKit) -> [f32; 3] {
 
 /// Unit axis to walk on / jump along (anti-gravity, or `up` for none).
 pub fn walk_up(kit: &GravityKit, pos: [f32; 3]) -> [f32; 3] {
+    let fallback = unit(kit.up, [0.0, 1.0, 0.0]);
     match kit.kind {
-        GravityKind::None => kit.up,
-        GravityKind::Constant { accel } => unit([-accel[0], -accel[1], -accel[2]], kit.up),
+        GravityKind::None => fallback,
+        GravityKind::Constant { accel } => unit([-accel[0], -accel[1], -accel[2]], fallback),
         GravityKind::Point { center, .. } => unit(
             [pos[0] - center[0], pos[1] - center[1], pos[2] - center[2]],
-            kit.up,
+            fallback,
         ),
     }
 }
@@ -209,16 +201,21 @@ pub fn point_accel(kit: &GravityKit, pos: [f32; 3]) -> [f32; 3] {
     else {
         return [0.0, 0.0, 0.0];
     };
+    if !strength.is_finite() {
+        return [0.0, 0.0, 0.0];
+    }
     let delta = [center[0] - pos[0], center[1] - pos[1], center[2] - pos[2]];
     let dist2 = delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2];
-    if dist2 < 1e-8 {
+    if !(dist2 >= 1e-8 && dist2.is_finite()) {
         return [0.0, 0.0, 0.0];
     }
     let dist = dist2.sqrt();
+    // Soften inverse-square singularity inside 1m core radius and cap acceleration.
+    const MAX_POINT_ACCEL: f32 = 500.0;
     let mag = if inv_sq {
-        strength / dist2
+        (strength / dist2.max(1.0)).clamp(-MAX_POINT_ACCEL, MAX_POINT_ACCEL)
     } else {
-        strength
+        strength.clamp(-MAX_POINT_ACCEL, MAX_POINT_ACCEL)
     };
     [
         delta[0] / dist * mag,
@@ -331,7 +328,7 @@ fn scale(v: [f32; 3], s: f32) -> [f32; 3] {
 
 fn unit(v: [f32; 3], fallback: [f32; 3]) -> [f32; 3] {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    if len < 1e-6 {
+    if !(len >= 1e-6 && len.is_finite()) {
         fallback
     } else {
         [v[0] / len, v[1] / len, v[2] / len]

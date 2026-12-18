@@ -56,14 +56,15 @@ pub fn figure_palette(kind: &str, salt: u32) -> FigurePalette {
 }
 
 pub fn figure_salt(x: f32, z: f32) -> u32 {
-    let xi = x.to_bits().wrapping_mul(0x9E37_79B9);
-    let zi = z.to_bits().wrapping_mul(0x85EB_CA6B);
+    let xi = (x + 0.0).to_bits().wrapping_mul(0x9E37_79B9);
+    let zi = (z + 0.0).to_bits().wrapping_mul(0x85EB_CA6B);
     xi ^ zi.rotate_left(16)
 }
 
 /// Yaw so a Bevy mesh that faces `-Z` looks along XZ velocity.
 pub fn yaw_toward(vx: f32, vz: f32) -> Option<f32> {
-    if vx * vx + vz * vz < 1e-6 {
+    let sq = vx * vx + vz * vz;
+    if !(sq >= 1e-6 && sq.is_finite()) {
         return None;
     }
     Some((-vx).atan2(-vz))

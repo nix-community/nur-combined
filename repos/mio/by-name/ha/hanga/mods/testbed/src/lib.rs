@@ -33,7 +33,7 @@ pub const ACTION_BREAK: &str = "break";
 pub const ACTION_EXPLODE: &str = "explode";
 
 pub fn voxel_catalog() -> String {
-    "air,concrete,glass".into()
+    "air,concrete,glass,platform".into()
 }
 
 pub fn query_voxel(x: i32, y: i32, z: i32) -> i32 {
@@ -88,14 +88,19 @@ fn lab_agent_planar(agent: &str, cx: f32, cz: f32, px: f32, pz: f32) -> (f32, f3
 }
 
 pub fn compute_economy_price(base_price: i32, supply: i32, demand: i32) -> i32 {
-    if supply == 0 {
-        return base_price;
+    if supply <= 0 {
+        return base_price.max(1);
     }
-    (base_price * demand / supply).max(1)
+    ((i64::from(base_price) * i64::from(demand)) / i64::from(supply))
+        .clamp(1, i32::MAX as i64) as i32
 }
 
 pub fn mod_get_action_range(_action: &str) -> f32 {
-    20.0
+    if beside_peer("urban_chaos") {
+        0.0
+    } else {
+        20.0
+    }
 }
 
 pub fn compute_traffic_vx(forward_x: f32, _forward_z: f32, blocked: bool) -> f32 {
@@ -138,13 +143,20 @@ pub fn vehicle_spawn_count() -> i32 {
     }
 }
 
+fn probe_surface_y(x: i32, z: i32) -> i32 {
+    for y in (-32..=36).rev() {
+        let v = host_voxel_at(x, y, z);
+        if !v.is_empty() && v != "air" {
+            return y + 2;
+        }
+    }
+    2
+}
+
 pub fn vehicle_spawn(index: i32) -> (i32, i32, i32) {
     if beside_peer("urban_chaos") {
-        if index <= 0 {
-            (518, 2, 508)
-        } else {
-            (522, 2, 500)
-        }
+        let (x, z) = if index <= 0 { (518, 501) } else { (526, 501) };
+        (x, probe_surface_y(x, z), z)
     } else {
         (4, 2, 0)
     }
@@ -222,6 +234,9 @@ pub fn debris_impulse(_action: &str) -> f32 {
 }
 
 pub fn fracture_kit(voxel: &str, action: &str) -> hanga::engine::host::Value {
+    if beside_peer("urban_chaos") && voxel != "platform" {
+        return wire_empty();
+    }
     wire_dict(vec![
         field("can", atom_flag(can_fracture(voxel) != 0)),
         field("spread", atom_int(fracture_spread(voxel) as i64)),
@@ -279,7 +294,11 @@ pub fn should_despawn_agent(_agent: &str, _current_state: i32) -> i32 {
 }
 
 pub fn ambient_agent_count() -> i32 {
-    2
+    if beside_peer("urban_chaos") {
+        0
+    } else {
+        2
+    }
 }
 
 /// Lab drones that drift toward the player (see `lab_agent_planar`).
@@ -384,6 +403,9 @@ pub fn item_label_for(locale: &str, item: &str) -> String {
 }
 
 pub fn craft_result(item_a: &str, item_b: &str) -> String {
+    if beside_peer("urban_chaos") {
+        return String::new();
+    }
     let (a, b) = if item_a <= item_b {
         (item_a, item_b)
     } else {
@@ -651,7 +673,7 @@ mod tests {
         assert_eq!(voxel_name(query_voxel(1, 0, 0)), "glass");
         assert_eq!(voxel_name(query_voxel(0, 1, 0)), "air");
         assert_eq!(voxel_name(query_voxel(0, -1, 0)), "concrete");
-        assert_eq!(voxel_catalog(), "air,concrete,glass");
+        assert_eq!(voxel_catalog(), "air,concrete,glass,platform");
     }
 
     #[test]

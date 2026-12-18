@@ -63,6 +63,7 @@ pub fn prepare_asset_dir(game: &GameSpec, search: &[PathBuf]) -> PathBuf {
     } else {
         let _ = std::fs::remove_file(&cloud_path);
     }
+    let _ = std::fs::remove_dir_all(dir.join("sounds"));
     dir
 }
 
@@ -213,6 +214,11 @@ fn write_chunk(out: &mut Vec<u8>, tag: &[u8; 4], data: &[u8]) {
 
 fn zlib_store(data: &[u8]) -> Vec<u8> {
     let mut out = vec![0x78, 0x01];
+    if data.is_empty() {
+        out.extend_from_slice(&[0x01, 0x00, 0x00, 0xff, 0xff]);
+        out.extend_from_slice(&adler32(data).to_be_bytes());
+        return out;
+    }
     let mut i = 0;
     while i < data.len() {
         let end = (i + 65535).min(data.len());

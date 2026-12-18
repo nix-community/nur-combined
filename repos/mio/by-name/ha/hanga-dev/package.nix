@@ -16,9 +16,9 @@ let
   wit = ../hanga/wit;
   wrapHanga = ''
     wrapProgram $out/bin/hanga \
-      --set HANGA_MODS ${mods}/share/hanga/mods \
-      --set HANGA_GAMES ${mods}/share/hanga/games \
-      --set HANGA_WIT ${wit} \
+      --set-default HANGA_MODS ${mods}/share/hanga/mods \
+      --set-default HANGA_GAMES ${mods}/share/hanga/games \
+      --set-default HANGA_WIT ${wit} \
       --prefix PATH : ${lib.makeBinPath [ hanga-signal ]}
   '';
 in
@@ -48,9 +48,9 @@ if stdenv.hostPlatform.isLinux then
         buildInputs = (attrs.buildInputs or [ ]) ++ linuxGraphics;
         postInstall = ''
           wrapProgram $out/bin/hanga \
-            --set HANGA_MODS ${mods}/share/hanga/mods \
-            --set HANGA_GAMES ${mods}/share/hanga/games \
-            --set HANGA_WIT ${wit} \
+            --set-default HANGA_MODS ${mods}/share/hanga/mods \
+            --set-default HANGA_GAMES ${mods}/share/hanga/games \
+            --set-default HANGA_WIT ${wit} \
             --prefix PATH : ${lib.makeBinPath [ hanga-signal ]} \
             --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath linuxGraphics}
         '';
@@ -80,9 +80,9 @@ if stdenv.hostPlatform.isLinux then
       mkdir -p "$HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
       export HANGA_MODS=${mods}/share/hanga/mods
       export HANGA_GAMES=${mods}/share/hanga/games
-      export HANGA_GAMES=${mods}/share/hanga/games
+      export HANGA_WIT=${wit}
       export WGPU_BACKEND=vulkan
-      export VK_ICD_FILENAMES=${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json
+      export VK_ICD_FILENAMES=${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.${stdenv.hostPlatform.parsed.cpu.name}.json
       export LIBGL_ALWAYS_SOFTWARE=1
       export LD_LIBRARY_PATH=${lib.makeLibraryPath linuxGraphics}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
       orig="$f"

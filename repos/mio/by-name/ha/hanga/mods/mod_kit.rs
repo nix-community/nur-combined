@@ -38,13 +38,19 @@ fn push_cell(cells: &mut Vec<Cell>, cell: Cell) -> u32 {
 
 fn shift_cell(cell: Cell, base: u32) -> Cell {
     match cell {
-        Cell::Items(idx) => Cell::Items(idx.into_iter().map(|at| at + base).collect()),
+        Cell::Items(idx) => Cell::Items(
+            idx.into_iter()
+                .filter_map(|at| at.checked_add(base))
+                .collect(),
+        ),
         Cell::Dict(fields) => Cell::Dict(
             fields
                 .into_iter()
-                .map(|field| Field {
-                    key: field.key,
-                    at: field.at + base,
+                .filter_map(|field| {
+                    Some(Field {
+                        key: field.key,
+                        at: field.at.checked_add(base)?,
+                    })
                 })
                 .collect(),
         ),
@@ -53,14 +59,19 @@ fn shift_cell(cell: Cell, base: u32) -> Cell {
 }
 
 fn append_tree(cells: &mut Vec<Cell>, child: Value) -> u32 {
-    if child.cells.is_empty() {
+    if child.cells.is_empty() || (child.root as usize) >= child.cells.len() {
         return push_cell(cells, Cell::Empty);
     }
-    let base = cells.len() as u32;
+    let Ok(base) = u32::try_from(cells.len()) else {
+        return push_cell(cells, Cell::Empty);
+    };
+    let Some(root) = base.checked_add(child.root) else {
+        return push_cell(cells, Cell::Empty);
+    };
     for cell in child.cells {
         cells.push(shift_cell(cell, base));
     }
-    base + child.root
+    root
 }
 
 fn leaf(cell: Cell) -> Value {
@@ -211,23 +222,26 @@ fn catalog_names(csv: &str) -> Vec<String> {
 }
 
 fn bus_has(methods: &str, payload: &Value) -> Value {
-    let name = match root_cell(payload) {
-        Cell::Text(text) => text,
-        Cell::Dict(fields) => fields
+    let name = match payload.cells.get(payload.root as usize) {
+        Some(Cell::Text(text)) => text.as_str(),
+        Some(Cell::Dict(fields)) => fields
             .iter()
             .find(|field| field.key == "name" || field.key == "method")
-            .and_then(|field| match at_tree(payload, field.at).cells.get(field.at as usize) {
-                Some(Cell::Text(text)) => Some(text.clone()),
+            .and_then(|field| match payload.cells.get(field.at as usize) {
+                Some(Cell::Text(text)) => Some(text.as_str()),
                 _ => None,
             })
-            .unwrap_or_default(),
-        _ => String::new(),
+            .unwrap_or(""),
+        _ => "",
     };
+    if name.is_empty() {
+        return wire_flag(false);
+    }
     wire_flag(
         methods
             .split(',')
             .map(str::trim)
-            .any(|method| method == name),
+            .any(|method| !method.is_empty() && method == name),
     )
 }
 
@@ -465,15 +479,10 @@ fn payload_as_i32(payload: &Value) -> i32 {
     match root_cell(payload) {
         Cell::Int(value) => value as i32,
         Cell::Float(value) => value as i32,
-        Cell::Text(text) => text.parse().unwrap_or(0),
-        Cell::Dict(_) => {
-            let index = payload_i64(payload, "index");
-            if index != 0 || payload_text(payload, "index").is_some() {
-                index as i32
-            } else {
-                payload_i64(payload, "state") as i32
-            }
-        }
+        Cell::Text(text) => text.trim().parse().unwrap_or(0),
+        Cell::Dict(_) => payload_i64_opt(payload, "index")
+            .or_else(|| payload_i64_opt(payload, "state"))
+            .unwrap_or(0) as i32,
         _ => 0,
     }
 }
@@ -482,13 +491,14 @@ fn payload_f32(payload: &Value, key: &str) -> f32 {
     match root_cell(payload) {
         Cell::Float(value) => value as f32,
         Cell::Int(value) => value as f32,
+        Cell::Text(text) => text.trim().parse().unwrap_or(0.0),
         Cell::Dict(fields) => fields
             .iter()
             .find(|field| field.key == key)
             .and_then(|field| match payload.cells.get(field.at as usize) {
                 Some(Cell::Float(value)) => Some(*value as f32),
                 Some(Cell::Int(value)) => Some(*value as f32),
-                Some(Cell::Text(text)) => text.parse().ok(),
+                Some(Cell::Text(text)) => text.trim().parse().ok(),
                 _ => None,
             })
             .unwrap_or(0.0),
@@ -496,26 +506,34 @@ fn payload_f32(payload: &Value, key: &str) -> f32 {
     }
 }
 
-fn payload_i64(payload: &Value, key: &str) -> i64 {
-    match root_cell(payload) {
-        Cell::Dict(fields) => fields
+fn payload_i64_opt(payload: &Value, key: &str) -> Option<i64> {
+    match payload.cells.get(payload.root as usize) {
+        Some(Cell::Dict(fields)) => fields
             .iter()
             .find(|field| field.key == key)
             .and_then(|field| match payload.cells.get(field.at as usize) {
                 Some(Cell::Int(v)) => Some(*v),
-                Some(Cell::Text(t)) => t.parse().ok(),
+                Some(Cell::Float(v)) if v.is_finite() => Some(*v as i64),
+                Some(Cell::Text(t)) => t.trim().parse().ok(),
                 _ => None,
-            })
-            .unwrap_or(0),
-        _ => 0,
+            }),
+        _ => None,
     }
+}
+
+fn payload_i64(payload: &Value, key: &str) -> i64 {
+    payload_i64_opt(payload, key).unwrap_or(0)
 }
 
 #[allow(dead_code)]
 fn wire_is_null(payload: &Value) -> bool {
-    matches!(root_cell(payload), Cell::Empty)
-        || matches!(root_cell(payload), Cell::Text(text) if text.is_empty())
-        || matches!(root_cell(payload), Cell::Dict(fields) if fields.is_empty())
+    match payload.cells.get(payload.root as usize) {
+        None | Some(Cell::Empty) => true,
+        Some(Cell::Text(text)) => text.is_empty(),
+        Some(Cell::Dict(fields)) => fields.is_empty(),
+        Some(Cell::Items(items)) => items.is_empty(),
+        _ => false,
+    }
 }
 
 #[allow(dead_code)]

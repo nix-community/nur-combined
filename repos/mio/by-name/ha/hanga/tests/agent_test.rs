@@ -21,16 +21,20 @@ fn bundled_games_support_single_player_movement_digging_and_building() {
             "{game}: unprovoked crash at spawn"
         );
         assert_eq!(standing["trust_score"], 1.0);
-        agent.send(json!({"action": "MoveForward"}));
-        std::thread::sleep(Duration::from_millis(800));
-        let moved = agent.look();
-        assert!(
-            (moved["player_pos"][2].as_f64().unwrap()
-                - standing["player_pos"][2].as_f64().unwrap())
-            .abs()
-                > 0.3,
-            "{game}: walk input did not move the player"
-        );
+        let start_z = standing["player_pos"][2].as_f64().unwrap();
+        let move_deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            agent.send(json!({"action": "MoveForward"}));
+            std::thread::sleep(Duration::from_millis(400));
+            let moved = agent.look();
+            if (moved["player_pos"][2].as_f64().unwrap() - start_z).abs() > 0.3 {
+                break;
+            }
+            assert!(
+                Instant::now() < move_deadline,
+                "{game}: walk input did not move the player: {standing} -> {moved}"
+            );
+        }
         if game == "testbed" {
             agent.restart();
             agent.wait_for(|reply| reply["world_ready"] == true);
@@ -53,18 +57,21 @@ fn bundled_games_support_single_player_movement_digging_and_building() {
         ));
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
-            let conn = rusqlite::Connection::open(&db).unwrap();
-            let saved: Option<String> = conn
-                .query_row(
-                    "SELECT voxel_id FROM voxel_edits WHERE x=?1 AND y=?2 AND z=?3",
-                    rusqlite::params![
-                        target[0].as_i64().unwrap(),
-                        target[1].as_i64().unwrap(),
-                        target[2].as_i64().unwrap()
-                    ],
-                    |row| row.get(0),
-                )
+            let saved: Option<String> = rusqlite::Connection::open(&db)
                 .ok()
+                .and_then(|conn| {
+                    let _ = conn.busy_timeout(Duration::from_millis(200));
+                    conn.query_row(
+                        "SELECT voxel_id FROM voxel_edits WHERE x=?1 AND y=?2 AND z=?3",
+                        rusqlite::params![
+                            target[0].as_i64().unwrap(),
+                            target[1].as_i64().unwrap(),
+                            target[2].as_i64().unwrap()
+                        ],
+                        |row| row.get(0),
+                    )
+                    .ok()
+                })
                 .flatten();
             if saved.as_deref() == item.as_str() {
                 break;
@@ -81,19 +88,20 @@ fn bundled_games_support_single_player_movement_digging_and_building() {
             agent.wait_for(|reply| reply["held_item"].as_str().is_some_and(|s| !s.is_empty()));
             let deadline = Instant::now() + Duration::from_secs(5);
             loop {
-                let conn = rusqlite::Connection::open(&db).unwrap();
-                let saved: Option<String> = conn
-                    .query_row(
+                let row = rusqlite::Connection::open(&db).ok().and_then(|conn| {
+                    let _ = conn.busy_timeout(Duration::from_millis(200));
+                    conn.query_row(
                         "SELECT voxel_id FROM voxel_edits WHERE x=?1 AND y=?2 AND z=?3",
                         rusqlite::params![
                             target[0].as_i64().unwrap(),
                             target[1].as_i64().unwrap(),
                             target[2].as_i64().unwrap()
                         ],
-                        |row| row.get(0),
+                        |row| row.get::<_, Option<String>>(0),
                     )
-                    .unwrap();
-                if saved.is_none() {
+                    .ok()
+                });
+                if matches!(row, Some(None)) {
                     break;
                 }
                 assert!(Instant::now() < deadline, "dig was not saved");

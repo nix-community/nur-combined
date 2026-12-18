@@ -1,27 +1,68 @@
+use crossbeam_channel::{Sender, unbounded};
 use rusqlite::{Connection, params};
 use std::path::PathBuf;
-use crossbeam_channel::{Sender, unbounded};
 use std::sync::{LazyLock, RwLock};
+use std::time::Duration;
 
-use crate::{VoxelOverlay, VOXEL_OVERLAY};
+use crate::{VOXEL_OVERLAY, VoxelOverlay};
 
-static PERSIST_TX: LazyLock<RwLock<Option<Sender<(i32, i32, i32, VoxelOverlay)>>>> = LazyLock::new(|| RwLock::new(None));
+static PERSIST_TX: LazyLock<RwLock<Option<Sender<(i32, i32, i32, VoxelOverlay)>>>> =
+    LazyLock::new(|| RwLock::new(None));
 
 pub fn resolve_data_path() -> PathBuf {
     let base = std::env::var("XDG_DATA_HOME")
         .map(PathBuf::from)
-        .or_else(|_| std::env::var("HOME").map(|home| PathBuf::from(home).join(".local").join("share")))
+        .or_else(|_| {
+            std::env::var("HOME").map(|home| PathBuf::from(home).join(".local").join("share"))
+        })
         .unwrap_or_else(|_| PathBuf::from("."));
     base.join("hanga").join("worlds")
 }
 
+/// Sanitize a collection key into a safe single filename component while
+/// preserving existing `game:mod1+mod2` naming.
+fn sanitize_db_stem(collection_key: &str) -> String {
+    let clean: String = collection_key
+        .chars()
+        .map(|c| match c {
+            'a'..='z' | 'A'..='Z' | '0'..='9' | '_' | '-' | ':' | '+' => c,
+            _ => '_',
+        })
+        .collect();
+    if clean.is_empty() {
+        "world".to_string()
+    } else {
+        clean
+    }
+}
+
+fn configure_conn(conn: &Connection) {
+    let _ = conn.busy_timeout(Duration::from_secs(5));
+    let _ = conn.pragma_update(None, "journal_mode", "WAL");
+    let _ = conn.pragma_update(None, "synchronous", "NORMAL");
+}
+
 pub fn init_world_db(collection_key: &str) {
     let data_dir = resolve_data_path();
-    std::fs::create_dir_all(&data_dir).unwrap_or_else(|e| eprintln!("Failed to create worlds dir: {}", e));
-    let db_path = data_dir.join(format!("{}.db", collection_key));
-    
-    let conn = Connection::open(&db_path).expect("Failed to open world database");
-    conn.execute(
+    if let Err(e) = std::fs::create_dir_all(&data_dir) {
+        eprintln!("Failed to create worlds dir {}: {}", data_dir.display(), e);
+    }
+    let db_path = data_dir.join(format!("{}.db", sanitize_db_stem(collection_key)));
+
+    crate::overlay_clear();
+
+    let conn = match Connection::open(&db_path) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("Failed to open world database {}: {}", db_path.display(), e);
+            if let Ok(mut w) = PERSIST_TX.write() {
+                *w = None;
+            }
+            return;
+        }
+    };
+    configure_conn(&conn);
+    if let Err(e) = conn.execute(
         "CREATE TABLE IF NOT EXISTS voxel_edits (
             x INTEGER,
             y INTEGER,
@@ -30,14 +71,16 @@ pub fn init_world_db(collection_key: &str) {
             PRIMARY KEY (x, y, z)
         )",
         [],
-    ).expect("Failed to create voxel_edits table");
+    ) {
+        eprintln!("Failed to create voxel_edits table: {}", e);
+        if let Ok(mut w) = PERSIST_TX.write() {
+            *w = None;
+        }
+        return;
+    }
 
-    crate::overlay_clear();
-    
-    {
-        let mut map = VOXEL_OVERLAY.write().unwrap();
-        let mut stmt = conn.prepare("SELECT x, y, z, voxel_id FROM voxel_edits").unwrap();
-        let rows = stmt.query_map([], |row| {
+    if let Ok(mut stmt) = conn.prepare("SELECT x, y, z, voxel_id FROM voxel_edits") {
+        if let Ok(rows) = stmt.query_map([], |row| {
             let x: i32 = row.get(0)?;
             let y: i32 = row.get(1)?;
             let z: i32 = row.get(2)?;
@@ -47,10 +90,12 @@ pub fn init_world_db(collection_key: &str) {
                 None => VoxelOverlay::Air,
             };
             Ok(((x, y, z), voxel))
-        }).unwrap();
-        for row in rows {
-            if let Ok((pos, voxel)) = row {
-                map.insert(pos, voxel);
+        }) {
+            let mut map = VOXEL_OVERLAY
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
+            for row in rows.flatten() {
+                map.insert(row.0, row.1);
             }
         }
     }
@@ -59,30 +104,65 @@ pub fn init_world_db(collection_key: &str) {
     if let Ok(mut w) = PERSIST_TX.write() {
         *w = Some(tx);
     }
-    
+
     std::thread::spawn(move || {
-        let mut conn = Connection::open(&db_path).expect("Failed to open world database in writer thread");
+        let mut conn = match Connection::open(&db_path) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!(
+                    "Failed to open world database {} in writer thread: {}",
+                    db_path.display(),
+                    e
+                );
+                return;
+            }
+        };
+        configure_conn(&conn);
         while let Ok((x, y, z, voxel)) = rx.recv() {
             let mut batch = vec![(x, y, z, voxel)];
             while let Ok(msg) = rx.try_recv() {
                 batch.push(msg);
             }
-            
-            let tx = conn.transaction().unwrap();
-            {
-                let mut stmt_ins = tx.prepare("INSERT INTO voxel_edits (x, y, z, voxel_id) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(x, y, z) DO UPDATE SET voxel_id=excluded.voxel_id").unwrap();
-                for (x, y, z, voxel) in batch {
-                    match voxel {
-                        VoxelOverlay::Air => {
-                            stmt_ins.execute(params![x, y, z, rusqlite::types::Null]).unwrap();
+
+            let tx = match conn.transaction() {
+                Ok(tx) => tx,
+                Err(e) => {
+                    eprintln!("Failed to begin world DB transaction: {}", e);
+                    continue;
+                }
+            };
+            let ok = {
+                match tx.prepare(
+                    "INSERT INTO voxel_edits (x, y, z, voxel_id) VALUES (?1, ?2, ?3, ?4) \
+                     ON CONFLICT(x, y, z) DO UPDATE SET voxel_id=excluded.voxel_id",
+                ) {
+                    Ok(mut stmt_ins) => {
+                        let mut all_ok = true;
+                        for (x, y, z, voxel) in batch {
+                            let res = match voxel {
+                                VoxelOverlay::Air => {
+                                    stmt_ins.execute(params![x, y, z, rusqlite::types::Null])
+                                }
+                                VoxelOverlay::Solid(vid) => stmt_ins.execute(params![x, y, z, vid]),
+                            };
+                            if let Err(e) = res {
+                                eprintln!("Failed to persist voxel edit ({x},{y},{z}): {e}");
+                                all_ok = false;
+                            }
                         }
-                        VoxelOverlay::Solid(vid) => {
-                            stmt_ins.execute(params![x, y, z, vid]).unwrap();
-                        }
+                        all_ok
+                    }
+                    Err(e) => {
+                        eprintln!("Failed to prepare voxel_edits statement: {}", e);
+                        false
                     }
                 }
+            };
+            if ok {
+                if let Err(e) = tx.commit() {
+                    eprintln!("Failed to commit world DB transaction: {}", e);
+                }
             }
-            tx.commit().unwrap();
         }
     });
 }

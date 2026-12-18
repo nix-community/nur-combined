@@ -194,8 +194,8 @@ impl CityLayout {
 
     /// Queries the 3D voxel at a specific coordinate based on the 2D layout.
     pub fn get_voxel_at(&self, x: i32, y: i32, z: i32) -> Voxel {
-        let mod_x = (x % 100).abs();
-        let mod_z = (z % 100).abs();
+        let mod_x = x.rem_euclid(100);
+        let mod_z = z.rem_euclid(100);
 
         let is_road_x = mod_x < 3;
         let is_road_z = mod_z < 3;
@@ -273,12 +273,16 @@ impl CityLayout {
             }
         }
 
-        let building_noise = perlin.get([(x as f64 + 1000.0) * 0.01, (z as f64 + 1000.0) * 0.01]);
-        
-        let cell_x = x - mod_x + 50;
-        let cell_z = z - mod_z + 50;
-        let prng = (cell_x.abs() * 73 + cell_z.abs() * 37) % 100;
-        
+        let cell_x = i64::from(x) - i64::from(mod_x) + 50;
+        let cell_z = i64::from(z) - i64::from(mod_z) + 50;
+        let building_noise =
+            perlin.get([(cell_x as f64 + 1000.0) * 0.01, (cell_z as f64 + 1000.0) * 0.01]);
+        let prng = (cell_x
+            .unsigned_abs()
+            .wrapping_mul(73)
+            .wrapping_add(cell_z.unsigned_abs().wrapping_mul(37))
+            % 100) as i32;
+
         let max_height = if building_noise > 0.3 {
             60 + (prng % 60)
         } else if building_noise > -0.2 {
@@ -287,10 +291,10 @@ impl CityLayout {
             10 + (prng % 10)
         };
 
-        let local_x = (x - cell_x).abs();
-        let local_z = (z - cell_z).abs();
+        let local_x = (i64::from(x) - cell_x).abs();
+        let local_z = (i64::from(z) - cell_z).abs();
 
-        let mut footprint = 20;
+        let mut footprint = 20i64;
         if prng % 3 == 0 && local_x > 10 && local_z < 10 {
             footprint = 0;
         }
@@ -302,7 +306,7 @@ impl CityLayout {
                 }
                 
                 if local_x == footprint - 1 || local_z == footprint - 1 {
-                    if relative_y % 4 > 0 && (x + y + z) % 2 == 0 {
+                    if relative_y % 4 > 0 && (x.wrapping_add(y).wrapping_add(z) & 1) == 0 {
                         return Voxel::Glass;
                     }
                     if prng % 2 == 0 {
@@ -382,10 +386,13 @@ fn verify_economy_price_bounds() {
 }
 
 pub fn compute_economy_price(base_price: i32, supply: i32, demand: i32) -> i32 {
-    if supply == 0 {
-        return base_price * 10;
+    if supply <= 0 {
+        return i64::from(base_price)
+            .saturating_mul(10)
+            .clamp(1, i32::MAX as i64) as i32;
     }
-    ((base_price * demand) / supply).max(1)
+    ((i64::from(base_price) * i64::from(demand)) / i64::from(supply))
+        .clamp(1, i32::MAX as i64) as i32
 }
 
 pub fn mod_get_action_range(action: &str) -> f32 {
@@ -448,7 +455,7 @@ pub fn vehicle_spawn(index: i32) -> (i32, i32, i32) {
     let (x, z) = if index <= 0 {
         (500, 495)
     } else {
-        (510 + (index - 1) * 10, 495)
+        (510 + (index - 1) * 10, 501)
     };
     let y = crate::surface_elevation(x, z) + 2;
     (x, y, z)
@@ -667,6 +674,7 @@ pub fn voxel_label_for(locale: &str, voxel: &str) -> String {
         (1, "rail") => "rerewē",
         (1, "workbench") => "pae mahi",
         (1, "brick") => "pereki",
+        (1, "drill") => "wiri",
         (1, _) => "tē mōhiotia",
         (2, "air") => "air",
         (2, "concrete") => "béton",
@@ -678,6 +686,7 @@ pub fn voxel_label_for(locale: &str, voxel: &str) -> String {
         (2, "rail") => "rail",
         (2, "workbench") => "établi",
         (2, "brick") => "brique",
+        (2, "drill") => "perceuse",
         (2, _) => "inconnu",
         (3, "air") => "空氣",
         (3, "concrete") => "混凝土",
@@ -689,6 +698,7 @@ pub fn voxel_label_for(locale: &str, voxel: &str) -> String {
         (3, "rail") => "鐵軌",
         (3, "workbench") => "工作台",
         (3, "brick") => "磚塊",
+        (3, "drill") => "電鑽",
         (3, _) => "未知",
         (_, "air") => "air",
         (_, "concrete") => "concrete",
@@ -700,6 +710,7 @@ pub fn voxel_label_for(locale: &str, voxel: &str) -> String {
         (_, "rail") => "rail",
         (_, "workbench") => "workbench",
         (_, "brick") => "brick",
+        (_, "drill") => "drill",
         _ => "unknown",
     }
     .into()
@@ -1684,13 +1695,56 @@ mod tests {
     #[test]
     fn vehicle_spawns_are_near_player() {
         assert_eq!(vehicle_spawn_count(), 6);
-        let (x, y, z) = vehicle_spawn(0);
-        let elev = crate::surface_elevation(x, z);
-        assert_eq!(y, elev + 2, "cars sit on the road");
         let layout = empty_layout();
-        assert_eq!(layout.get_voxel_at(x, elev, z), Voxel::Asphalt);
+        for idx in 0..vehicle_spawn_count() {
+            let (x, y, z) = vehicle_spawn(idx);
+            let elev = crate::surface_elevation(x, z);
+            assert_eq!(y, elev + 2, "car {idx} sits on the road");
+            assert_eq!(
+                layout.get_voxel_at(x, elev, z),
+                Voxel::Asphalt,
+                "car {idx} at ({x}, {elev}, {z}) must spawn on asphalt"
+            );
+        }
         let (x2, _, _) = vehicle_spawn(1);
         assert_eq!(x2, 510);
+    }
+
+    #[test]
+    fn city_worldgen_handles_extreme_and_negative_coords() {
+        let layout = empty_layout();
+        for (x, y, z) in [
+            (i32::MAX, 10, 0),
+            (i32::MIN, 10, 0),
+            (0, 10, i32::MAX),
+            (0, 10, i32::MIN),
+            (-10, 10, -10),
+            (-1, 0, -1),
+        ] {
+            let _ = layout.get_voxel_at(x, y, z);
+        }
+        // Negative-side roads should have the same 3-block width as positive-side roads.
+        let elev_neg = crate::surface_elevation(-1, 50);
+        assert_ne!(layout.get_voxel_at(-1, elev_neg, 50), Voxel::Asphalt);
+        let elev_zero = crate::surface_elevation(0, 50);
+        assert_eq!(layout.get_voxel_at(0, elev_zero, 50), Voxel::Asphalt);
+    }
+
+    #[test]
+    fn every_catalog_voxel_has_localized_labels() {
+        for locale in ["en", "mi", "fr", "zh-TW"] {
+            for name in Voxel::CATALOG {
+                let label = voxel_label_for(locale, name);
+                assert!(
+                    !label.is_empty()
+                        && label != "unknown"
+                        && label != "tē mōhiotia"
+                        && label != "inconnu"
+                        && label != "未知",
+                    "missing label for voxel {name:?} in locale {locale:?}: got {label:?}"
+                );
+            }
+        }
     }
 
     #[test]

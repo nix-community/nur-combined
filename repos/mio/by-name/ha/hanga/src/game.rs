@@ -325,7 +325,7 @@ pub fn parse_game_file(text: &str) -> Result<GameSpec, String> {
 }
 
 fn parse_one(value: &str) -> Option<f32> {
-    value.trim().parse().ok()
+    value.trim().parse::<f32>().ok().filter(|n| n.is_finite())
 }
 
 /// Look up a texture the game named, next to the `.game` file or under `games/<id>/`.
@@ -356,7 +356,7 @@ fn parse_channels(value: &str) -> Vec<f32> {
     value
         .split(|c: char| c == ',' || c.is_whitespace())
         .filter(|part| !part.is_empty())
-        .filter_map(|part| part.parse::<f32>().ok())
+        .filter_map(|part| part.parse::<f32>().ok().filter(|n| n.is_finite()))
         .collect()
 }
 

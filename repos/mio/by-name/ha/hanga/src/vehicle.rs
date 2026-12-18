@@ -401,9 +401,13 @@ fn parse_part(value: &str) -> Option<VehiclePartSpec> {
     let g: f32 = bits.next()?.parse().ok()?;
     let b: f32 = bits.next()?.parse().ok()?;
     let rgb = if r > 1.0 || g > 1.0 || b > 1.0 {
-        [r / 255.0, g / 255.0, b / 255.0]
+        [
+            (r / 255.0).clamp(0.0, 1.0),
+            (g / 255.0).clamp(0.0, 1.0),
+            (b / 255.0).clamp(0.0, 1.0),
+        ]
     } else {
-        [r, g, b]
+        [r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0)]
     };
     Some(VehiclePartSpec {
         name,
@@ -429,13 +433,19 @@ pub fn traffic_ahead_blocks(
     if dy.abs() > 3.0 {
         return false;
     }
+    let len = fwd[0].hypot(fwd[2]);
+    if !(len >= 1e-4 && len.is_finite()) {
+        return false;
+    }
+    let fx = fwd[0] / len;
+    let fz = fwd[2] / len;
     let dx = other[0] - origin[0];
     let dz = other[2] - origin[2];
-    let along = dx * fwd[0] + dz * fwd[2];
+    let along = dx * fx + dz * fz;
     if along < 1.0 || along > reach {
         return false;
     }
-    let side = dx * -fwd[2] + dz * fwd[0];
+    let side = dx * -fz + dz * fx;
     side.abs() < half_width
 }
 

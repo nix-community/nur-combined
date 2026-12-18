@@ -14,7 +14,7 @@ pub fn crumple_scale(crumple: i32) -> f32 {
 
 fn unit3(dir: [f32; 3]) -> [f32; 3] {
     let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
-    if len < 1e-4 {
+    if !(len >= 1e-4 && len.is_finite()) {
         [0.0, 0.0, 0.0]
     } else {
         [dir[0] / len, dir[1] / len, dir[2] / len]

@@ -84,10 +84,16 @@ impl Agent {
 
     fn request(&mut self, command: Value) -> Value {
         self.send(command);
-        let reply = self
-            .replies
-            .recv_timeout(Duration::from_secs(60))
-            .expect("Hanga must answer within a bounded time");
+        let reply = match self.replies.recv_timeout(Duration::from_secs(60)) {
+            Ok(reply) => reply,
+            Err(err) => {
+                let status = self.child.try_wait().ok().flatten();
+                panic!(
+                    "Hanga ({}) failed to answer ({err}); child exit status: {status:?}",
+                    self.game
+                );
+            }
+        };
         assert_eq!(reply["status"], "ok");
         reply
     }

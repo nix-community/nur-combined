@@ -1,4 +1,4 @@
-use wasmtime::{Engine, Config, Store};
+use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 use wasmtime::component::{Component, HasSelf, Linker};
 use bevy::prelude::*;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -35,11 +35,30 @@ pub fn host_now_ms() -> i64 {
         .min(i64::MAX as u128) as i64
 }
 
+const MAX_WIRE_DEPTH: usize = 64;
+const MAX_WIRE_NODES: usize = 16_384;
+pub const MOD_CALL_FUEL: u64 = 10_000_000;
+const MOD_MEMORY_LIMIT_BYTES: usize = 64 * 1024 * 1024;
+const MOD_TABLE_LIMIT: usize = 65_536;
+
+pub fn default_store_limits() -> StoreLimits {
+    StoreLimitsBuilder::new()
+        .memory_size(MOD_MEMORY_LIMIT_BYTES)
+        .table_elements(MOD_TABLE_LIMIT)
+        .instances(32)
+        .build()
+}
+
+pub fn refuel_store(store: &mut Store<HostData>) {
+    let _ = store.set_fuel(MOD_CALL_FUEL);
+}
+
 pub fn noop_host(name: impl Into<String>) -> HostData {
     HostData {
         name: name.into(),
         bus: Arc::new(NoopBus),
         topics: HashSet::new(),
+        limits: default_store_limits(),
     }
 }
 
@@ -47,6 +66,7 @@ pub struct HostData {
     pub name: String,
     pub bus: Arc<dyn EngineBus>,
     pub topics: HashSet<String>,
+    pub limits: StoreLimits,
 }
 
 struct AfterJob {
@@ -122,11 +142,22 @@ type AbiValue = hanga::engine::host::Value;
 type AbiCell = hanga::engine::host::Cell;
 type AbiField = hanga::engine::host::Field;
 
-pub fn lift_wire(value: &AbiValue) -> Wire {
-    lift_cell(value, value.root).unwrap_or_else(|| wire_fail("cell"))
+pub fn clear_after_jobs() {
+    if let Ok(mut jobs) = AFTER_JOBS.lock() {
+        jobs.clear();
+    }
 }
 
-fn lift_cell(value: &AbiValue, at: u32) -> Option<Wire> {
+pub fn lift_wire(value: &AbiValue) -> Wire {
+    let mut budget = MAX_WIRE_NODES;
+    lift_cell(value, value.root, 0, &mut budget).unwrap_or_else(|| wire_fail("cell"))
+}
+
+fn lift_cell(value: &AbiValue, at: u32, depth: usize, budget: &mut usize) -> Option<Wire> {
+    if depth >= MAX_WIRE_DEPTH || *budget == 0 {
+        return None;
+    }
+    *budget -= 1;
     let cell = value.cells.get(at as usize)?;
     Some(match cell {
         AbiCell::Empty => Wire::Empty,
@@ -135,18 +166,24 @@ fn lift_cell(value: &AbiValue, at: u32) -> Option<Wire> {
         AbiCell::Float(n) => Wire::Float(*n),
         AbiCell::Text(text) => Wire::Text(text.clone()),
         AbiCell::Items(idx) => {
+            if idx.len() > *budget {
+                return None;
+            }
             let mut items = Vec::with_capacity(idx.len());
             for child in idx {
-                items.push(lift_cell(value, *child)?);
+                items.push(lift_cell(value, *child, depth + 1, budget)?);
             }
             Wire::Items(items)
         }
         AbiCell::Dict(fields) => {
+            if fields.len() > *budget {
+                return None;
+            }
             let mut bag = Vec::with_capacity(fields.len());
             for field in fields {
                 bag.push(WireField {
                     key: field.key.clone(),
-                    value: lift_cell(value, field.at)?,
+                    value: lift_cell(value, field.at, depth + 1, budget)?,
                 });
             }
             Wire::Dict(bag)
@@ -219,8 +256,6 @@ fn with_host_stack<T>(bus: &dyn EngineBus, f: impl FnOnce() -> T) -> T {
 
 thread_local! {
     static ASK_DEPTH: Cell<u32> = const { Cell::new(0) };
-    static SAMPLE_WORLDGEN: RefCell<Option<(u64, Store<HostData>, Plugin, Vec<String>)>> =
-        RefCell::new(None);
 }
 
 pub fn wire_empty() -> Wire {
@@ -612,7 +647,7 @@ struct LiveBus {
 impl EngineBus for LiveBus {
     fn log(&self, from: &str, level: &str, message: &str) {
         NoopBus.log(from, level, message);
-        let mut logs = self.logs.lock().unwrap();
+        let mut logs = self.logs.lock().unwrap_or_else(|e| e.into_inner());
         if logs.len() >= 32 {
             logs.remove(0);
         }
@@ -735,11 +770,13 @@ impl EngineBus for LiveBus {
                 std::mem::take(&mut *pending)
             };
             let mut stuck = Vec::new();
+            let mut made_progress = false;
             for queued in batch {
                 let Ok(mut guard) = queued.slot.try_lock() else {
                     stuck.push(queued);
                     continue;
                 };
+                made_progress = true;
                 if let Some(ctx) = guard.as_mut() {
                     let _ = ctx.call(&queued.from, &queued.topic, &queued.payload);
                 }
@@ -747,8 +784,15 @@ impl EngineBus for LiveBus {
             if !stuck.is_empty() {
                 if let Ok(mut pending) = self.pending.lock() {
                     stuck.append(&mut *pending);
+                    if stuck.len() > MAILBOX_CAP {
+                        let excess = stuck.len() - MAILBOX_CAP;
+                        stuck.drain(0..excess);
+                    }
                     *pending = stuck;
                 }
+            }
+            if !made_progress {
+                return;
             }
         }
         if let Ok(pending) = self.pending.lock() {
@@ -873,10 +917,14 @@ fn sample_lead_worldgen(x: i32, y: i32, z: i32) -> String {
         let stale = match (slot.as_ref(), wanted) {
             (Some((rev, _)), Some(want)) => *rev != want,
             (None, Some(_)) => true,
-            _ => false,
+            (Some(_), None) => true,
+            (None, None) => false,
         };
         if stale {
             *slot = None;
+            if wanted.is_none() {
+                return "air".into();
+            }
             let Ok(shared) = SHARED_WASM.read() else {
                 return "air".into();
             };
@@ -886,9 +934,12 @@ fn sample_lead_worldgen(x: i32, y: i32, z: i32) -> String {
                 last_rev = *rev;
                 if let ModFormat::Component(component) = format {
                     let mut store = Store::new(engine, noop_host(name.clone()));
+                    store.limiter(|data| &mut data.limits);
+                    refuel_store(&mut store);
                     let mut linker = Linker::new(engine);
                     if Plugin::add_to_linker::<HostData, HasSelf<_>>(&mut linker, |data| data).is_err() { continue; }
                     if let Ok(bindings) = Plugin::instantiate(&mut store, component, &linker) {
+                        refuel_store(&mut store);
                         if let Ok(names) = bindings.hanga_engine_guest().call_voxel_catalog(&mut store) {
                             instances.push((store, ModBindings::Component(bindings), names));
                         }
@@ -904,6 +955,7 @@ fn sample_lead_worldgen(x: i32, y: i32, z: i32) -> String {
         
         for (store, bindings, names) in instances.iter_mut().rev() {
             if let ModBindings::Component(plugin) = bindings {
+                refuel_store(store);
                 if let Ok(index) = plugin.hanga_engine_guest().call_query_voxel(store, x, y, z) {
                     if index != 0 {
                         return ::hanga::catalog_name(names, index).unwrap_or("air").to_string();
@@ -1009,12 +1061,15 @@ impl MainModContext {
         match &self.bindings {
             ModBindings::Component(plugin) => {
                 let gp = plugin.hanga_engine_guest();
+                refuel_store(&mut self.store);
                 if gp.call_ready(&mut self.store).is_err() {
                     warn!(
                         "mod {} ready trapped; next invoke will restart",
                         self.store.data().name
                     );
+                    return;
                 }
+                refuel_store(&mut self.store);
                 match gp.call_invoke(&mut self.store, "host", "methods", &lower_wire(&wire_empty()))
                 {
                     Ok(value) => {
@@ -1043,6 +1098,7 @@ impl MainModContext {
         }
         match &self.bindings {
             ModBindings::Component(plugin) => {
+                refuel_store(&mut self.store);
                 match plugin
                     .hanga_engine_guest()
                     .call_invoke(&mut self.store, from, topic, &lower_wire(payload))
@@ -1154,6 +1210,7 @@ impl MainModContext {
     pub fn query_voxel(&mut self, x: i32, y: i32, z: i32) -> i32 {
         match &self.bindings {
             ModBindings::Component(plugin) => {
+                refuel_store(&mut self.store);
                 match plugin
                     .hanga_engine_guest()
                     .call_query_voxel(&mut self.store, x, y, z)
@@ -1171,6 +1228,7 @@ impl MainModContext {
     pub fn voxel_catalog(&mut self) -> Vec<String> {
         match &self.bindings {
             ModBindings::Component(plugin) => {
+                refuel_store(&mut self.store);
                 match plugin
                     .hanga_engine_guest()
                     .call_voxel_catalog(&mut self.store)
@@ -1212,27 +1270,41 @@ impl ModRuntime {
     }
 
     /// Later packs first, then lead. First real reply wins (Luanti override_item).
-    /// `fail` stops the walk (OTP `{error, Reason}` is not a missing method).
     /// A locked pack is `fail("busy")`, not a blocking wait.
     pub fn ask_any(&self, method: &str, args: &Wire) -> Wire {
-        let mut replies = Vec::new();
+        let mut first_fail: Option<Wire> = None;
         for pack in self.packs.iter().rev() {
-            replies.push(match pack.context.try_lock() {
+            let reply = match pack.context.try_lock() {
                 Ok(mut guard) => guard
                     .as_mut()
                     .map(|ctx| ctx.call("host", method, args))
                     .unwrap_or_else(wire_empty),
                 Err(_) => wire_fail("busy"),
-            });
+            };
+            if wire_is_fail(&reply) {
+                if first_fail.is_none() {
+                    first_fail = Some(reply);
+                }
+            } else if !wire_is_empty(&reply) {
+                self.bus.flush_deferred();
+                return reply;
+            }
         }
-        replies.push(match self.context.try_lock() {
+        let lead_reply = match self.context.try_lock() {
             Ok(mut guard) => guard
                 .as_mut()
                 .map(|ctx| ctx.call("host", method, args))
                 .unwrap_or_else(wire_empty),
             Err(_) => wire_fail("busy"),
-        });
-        first_override(replies)
+        };
+        self.bus.flush_deferred();
+        if wire_is_fail(&lead_reply) {
+            first_fail.unwrap_or(lead_reply)
+        } else if !wire_is_empty(&lead_reply) {
+            lead_reply
+        } else {
+            first_fail.unwrap_or_else(wire_empty)
+        }
     }
 
     pub fn ask_any_text(&self, method: &str, args: &Wire) -> String {
@@ -1272,6 +1344,16 @@ impl ModRuntime {
     }
 
     fn try_reload_from_disk(&mut self) -> bool {
+        let Ok(mut lead) = self.context.try_lock() else {
+            return false;
+        };
+        let mut pack_locks = Vec::new();
+        for pack in &self.packs {
+            let Ok(guard) = pack.context.try_lock() else {
+                return false;
+            };
+            pack_locks.push(guard);
+        }
         let bus = Arc::clone(&self.bus);
         let new_lead = Self::instantiate(
             &self.watch_path,
@@ -1284,16 +1366,6 @@ impl ModRuntime {
             .iter()
             .map(|pack| Self::instantiate(&pack.path, &pack.name, Arc::clone(&bus), false))
             .collect();
-        let Ok(mut lead) = self.context.try_lock() else {
-            return false;
-        };
-        let mut pack_locks = Vec::new();
-        for pack in &self.packs {
-            let Ok(guard) = pack.context.try_lock() else {
-                return false;
-            };
-            pack_locks.push(guard);
-        }
         let lead_ok = keep_fresh(&mut *lead, new_lead);
         if !lead_ok {
             error!("Failed to reload lead WASM mod");
@@ -1308,6 +1380,7 @@ impl ModRuntime {
         }
         drop(lead);
         drop(pack_locks);
+        clear_after_jobs();
         if lead_ok {
             if let Ok(mut guard) = self.context.try_lock() {
                 if let Some(ctx) = guard.as_mut() {
@@ -1329,16 +1402,19 @@ impl ModRuntime {
             self.notify_all("on-mods-loaded", &wire_empty());
             self.woken = true;
         }
+        self.bus.flush_deferred();
         true
     }
 
     pub fn flush_after(&self) {
         flush_after_bus(&*self.bus);
+        self.bus.flush_deferred();
     }
 
     /// OTP `gen_event:notify`. No reply, no veto. Mailbox if a pack is in a call.
     pub fn notify_all(&self, method: &str, args: &Wire) {
         self.bus.send("host", "", method, args.clone());
+        self.bus.flush_deferred();
     }
 
     /// OTP `gen_event:call` to every pack. Veto flag, `fail`, or a busy listener
@@ -1353,7 +1429,7 @@ impl ModRuntime {
                     }
                 }
             }
-            Err(_) => {} // Do not veto if busy
+            Err(_) => veto = true,
         }
         for pack in &self.packs {
             match pack.context.try_lock() {
@@ -1364,9 +1440,10 @@ impl ModRuntime {
                         }
                     }
                 }
-                Err(_) => {} // Do not veto if busy
+                Err(_) => veto = true,
             }
         }
+        self.bus.flush_deferred();
         veto
     }
 
@@ -1426,6 +1503,7 @@ impl ModRuntime {
             return None;
         }
         let mut config = Config::new();
+        config.consume_fuel(true);
         config.wasm_multi_memory(true);
         config.wasm_component_model(true);
         // Kotlin/Wasm guests (hanga-contrib) use WasmGC and funcrefs.
@@ -1434,8 +1512,20 @@ impl ModRuntime {
         config.wasm_gc(true);
         let _ = config.wasm_tail_call(true);
         let _ = config.wasm_exceptions(true);
-        let engine = Engine::new(&config).ok()?;
-        let bytes = std::fs::read(path).ok()?;
+        let engine = match Engine::new(&config) {
+            Ok(e) => e,
+            Err(err) => {
+                error!("Failed to initialize Wasmtime engine: {err}");
+                return None;
+            }
+        };
+        let bytes = match std::fs::read(path) {
+            Ok(b) => b,
+            Err(err) => {
+                error!("Failed to read WASM mod {}: {err}", path.display());
+                return None;
+            }
+        };
         let mut is_component = false;
         for payload in wasmparser::Parser::new(0).parse_all(&bytes) {
             if let Ok(wasmparser::Payload::Version { encoding, .. }) = payload {
@@ -1447,7 +1537,7 @@ impl ModRuntime {
         }
 
         let format = if is_component {
-            match Component::from_file(&engine, path) {
+            match Component::new(&engine, &bytes) {
                 Ok(component) => ModFormat::Component(component),
                 Err(err) => {
                     error!("Failed to load WASM component {}: {err}", path.display());
@@ -1468,23 +1558,45 @@ impl ModRuntime {
                 name: name.to_string(),
                 bus,
                 topics: HashSet::new(),
+                limits: default_store_limits(),
             },
         );
+        store.limiter(|data| &mut data.limits);
+        refuel_store(&mut store);
 
         match &format {
             ModFormat::Component(component) => {
                 let mut linker = Linker::new(&engine);
-                Plugin::add_to_linker::<HostData, HasSelf<_>>(&mut linker, |data| data).ok()?;
-                
-                let bindings = Plugin::instantiate(&mut store, component, &linker).ok()?;
+                if let Err(err) =
+                    Plugin::add_to_linker::<HostData, HasSelf<_>>(&mut linker, |data| data)
+                {
+                    error!("Failed to link host imports for {name}: {err}");
+                    return None;
+                }
+
+                let bindings = match Plugin::instantiate(&mut store, component, &linker) {
+                    Ok(b) => b,
+                    Err(err) => {
+                        error!("Failed to instantiate WASM mod {name}: {err}");
+                        return None;
+                    }
+                };
                 let gp = bindings.hanga_engine_guest();
-                let abi = gp.call_abi(&mut store).unwrap_or(0);
+                refuel_store(&mut store);
+                let abi = match gp.call_abi(&mut store) {
+                    Ok(v) => v,
+                    Err(err) => {
+                        error!("Refusing {name}: abi trapped: {err}");
+                        return None;
+                    }
+                };
                 if abi != ABI_MAJOR {
                     error!(
                         "Refusing {name}: ABI {abi} (host wants {ABI_MAJOR})"
                     );
                     return None;
                 }
+                refuel_store(&mut store);
                 let methods = match gp.call_invoke(
                     &mut store,
                     "host",
@@ -1492,8 +1604,8 @@ impl ModRuntime {
                     &lower_wire(&wire_empty()),
                 ) {
                     Ok(value) => lift_wire(&value),
-                    Err(_) => {
-                        error!("Refusing {name}: methods trapped");
+                    Err(err) => {
+                        error!("Refusing {name}: methods trapped: {err}");
                         return None;
                     }
                 };
@@ -1574,6 +1686,15 @@ impl ModRuntime {
         ));
         self.bus = Arc::clone(&bus);
 
+        clear_after_jobs();
+        let mut watched_dirs = HashSet::new();
+        for (_, path) in mods {
+            if let Some(dir) = path.parent() {
+                if watched_dirs.insert(dir.to_path_buf()) {
+                    let _ = self._watcher.watch(dir, RecursiveMode::NonRecursive);
+                }
+            }
+        }
         let lead = Self::instantiate(lead_path, &lead_name, Arc::clone(&bus), true);
         if let Ok(mut ctx) = self.context.lock() {
             *ctx = lead;
@@ -1582,8 +1703,10 @@ impl ModRuntime {
             .into_iter()
             .map(|(name, path, context)| {
                 info!("Loading pack '{name}' from {}", path.display());
-                *context.lock().unwrap() =
-                    Self::instantiate(&path, &name, Arc::clone(&bus), false);
+                let inst = Self::instantiate(&path, &name, Arc::clone(&bus), false);
+                if let Ok(mut guard) = context.lock() {
+                    *guard = inst;
+                }
                 PackMod {
                     name,
                     path,
@@ -2447,7 +2570,7 @@ mod tests {
         {
             let _hold = runtime.packs[0].context.lock().unwrap();
             assert_eq!(runtime.ask_any_text("ping", &wire_empty()), "pong");
-            assert!(!runtime.emit_all("ping", &wire_empty()));
+            assert!(runtime.emit_all("ping", &wire_empty()));
         }
         assert_eq!(runtime.ask_any_text("ping", &wire_empty()), "pong");
         assert!(!runtime.emit_all("ping", &wire_empty()));
@@ -2833,5 +2956,25 @@ mod tests {
         std::fs::write(&wasm, [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]).unwrap();
         assert!(ModRuntime::instantiate(&wasm, "stub", Arc::new(NoopBus), true).is_none());
         let _ = std::fs::remove_file(&wasm);
+    }
+
+    #[test]
+    fn lift_wire_rejects_cycles_and_dag_bombs() {
+        let cyclic = AbiValue {
+            cells: vec![AbiCell::Items(vec![0])],
+            root: 0,
+        };
+        assert!(wire_is_fail(&lift_wire(&cyclic)));
+
+        // 25-level binary DAG bomb (2^25 nodes if expanded naively)
+        let mut cells = vec![AbiCell::Int(1)];
+        for i in 0..25u32 {
+            cells.push(AbiCell::Items(vec![i, i]));
+        }
+        let dag = AbiValue {
+            root: (cells.len() - 1) as u32,
+            cells,
+        };
+        assert!(wire_is_fail(&lift_wire(&dag)));
     }
 }

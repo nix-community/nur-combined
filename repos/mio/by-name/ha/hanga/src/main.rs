@@ -148,16 +148,21 @@ fn query_lead_voxel(pos: IVec3) -> WorldVoxel<u8> {
         let stale = match (instance_opt.as_ref(), wanted_gen) {
             (Some((rev, _)), Some(want)) => *rev != want,
             (None, Some(_)) => true,
-            _ => false,
+            (Some(_), None) => true,
+            (None, None) => false,
         };
         if stale {
-            if let Ok(shared) = SHARED_WASM.read() {
+            if wanted_gen.is_none() {
+                *instance_opt = None;
+            } else if let Ok(shared) = SHARED_WASM.read() {
                 let mut instances = Vec::new();
                 let mut last_rev = 0;
                 for (rev, name, engine, format) in shared.iter() {
                     last_rev = *rev;
                     if let mod_manager::ModFormat::Component(component) = format {
                         let mut store = Store::new(engine, mod_manager::noop_host(name.clone()));
+                        store.limiter(|data| &mut data.limits);
+                        mod_manager::refuel_store(&mut store);
                         let mut linker = Linker::new(engine);
                         if mod_manager::Plugin::add_to_linker::<
                             mod_manager::HostData,
@@ -174,6 +179,7 @@ fn query_lead_voxel(pos: IVec3) -> WorldVoxel<u8> {
 
         if let Some((_, instances)) = instance_opt.as_mut() {
             for (store, func) in instances.iter_mut().rev() {
+                mod_manager::refuel_store(store);
                 if let Ok(voxel_type) = func.hanga_engine_guest().call_query_voxel(store, pos.x, pos.y, pos.z) {
                     return if voxel_type > 0 && voxel_type <= u8::MAX as i32 {
                         WorldVoxel::Solid(voxel_type as u8)
@@ -316,7 +322,63 @@ struct SignedPacket {
 #[derive(Serialize, Deserialize)]
 struct ActionEnvelope {
     collection: String,
+    seq: u64,
     action: ProposedAction,
+}
+
+#[derive(Resource, Default)]
+struct P2pPeerSecurity {
+    peer_keys: HashMap<matchbox_socket::PeerId, Vec<u8>>,
+    peer_last_seq: HashMap<matchbox_socket::PeerId, u64>,
+    next_seq: u64,
+}
+
+const MAX_EXPLOSION_RADIUS: f32 = 12.0;
+const MAX_DEBRIS_ENTITIES: usize = 256;
+
+#[derive(Resource, Default)]
+struct DebrisCache {
+    cube: Option<Handle<Mesh>>,
+    grey: Option<Handle<StandardMaterial>>,
+    brown: Option<Handle<StandardMaterial>>,
+    spawned: std::collections::VecDeque<Entity>,
+}
+
+impl DebrisCache {
+    fn cube(&mut self, meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
+        self.cube
+            .get_or_insert_with(|| meshes.add(Cuboid::from_size(Vec3::splat(1.0))))
+            .clone()
+    }
+
+    fn material(
+        &mut self,
+        materials: &mut Assets<StandardMaterial>,
+        brown: bool,
+    ) -> Handle<StandardMaterial> {
+        if brown {
+            self.brown
+                .get_or_insert_with(|| materials.add(Color::srgb(0.6, 0.45, 0.3)))
+                .clone()
+        } else {
+            self.grey
+                .get_or_insert_with(|| materials.add(Color::srgb(0.5, 0.5, 0.5)))
+                .clone()
+        }
+    }
+
+    fn track(&mut self, commands: &mut Commands, entity: Entity) {
+        self.spawned.push_back(entity);
+        while self.spawned.len() > MAX_DEBRIS_ENTITIES {
+            if let Some(old) = self.spawned.pop_front() {
+                commands.entity(old).try_despawn();
+            }
+        }
+    }
+
+    fn clear_tracked(&mut self) {
+        self.spawned.clear();
+    }
 }
 
 #[derive(Component)]
@@ -435,6 +497,10 @@ impl TrustLedger {
         let score = self.peer_scores.entry(peer).or_insert(1.0);
         *score -= penalty;
         warn!("Peer {:?} penalized by {}. New trust score: {}", peer, penalty, score);
+    }
+
+    fn is_trusted(&self, peer: Entity) -> bool {
+        self.peer_scores.get(&peer).copied().unwrap_or(1.0) >= 0.0
     }
 }
 
@@ -588,13 +654,17 @@ fn main() {
             }
         }
     }
-    let catalog = load_game_catalog(&game_dirs);
+    let mut catalog = load_game_catalog(&game_dirs);
     let game_id = selected_game_id(&args, DEFAULT_GAME);
     let mut game = resolve_game(&catalog, &game_id);
     // `--mod` with no matching `.game`: adopt the sibling `.game` if present
     // (real menu chrome), otherwise keep the neutral implicit game.
     if parse_game_spec(&args).is_none() {
-        if let Some(spec) = args.windows(2).find(|w| w[0] == "--mod").map(|w| &w[1]) {
+        if let Some(spec) = args
+            .windows(2)
+            .find(|w| w[0] == "--mod" && !w[1].starts_with('-'))
+            .map(|w| &w[1])
+        {
             let local = load_local_game(spec, &cwd);
             match local {
                 Some(mut local) => {
@@ -609,6 +679,11 @@ fn main() {
                     game = hanga::game::implicit_game(spec);
                 }
                 None => {}
+            }
+            if let Some(slot) = catalog.iter_mut().find(|entry| entry.id == game.id) {
+                *slot = game.clone();
+            } else {
+                catalog.push(game.clone());
             }
         }
     }
@@ -744,6 +819,8 @@ fn main() {
         .init_resource::<BindCapture>()
         .init_resource::<InventoryUi>()
         .init_resource::<WorldContainers>()
+        .init_resource::<P2pPeerSecurity>()
+        .init_resource::<DebrisCache>()
         .add_systems(
             OnEnter(GameMode::Menu),
             (apply_menu_clear, spawn_menu_sky, order_menu_sky, spawn_main_menu).chain(),
@@ -754,6 +831,7 @@ fn main() {
         .add_systems(
             OnEnter(GameMode::Playing),
             (
+                sync_selected_game,
                 apply_play_sky,
                 ensure_play_world,
                 ensure_clouds,
@@ -1409,6 +1487,8 @@ fn ensure_play_world(
     commands.insert_resource(WorldReady(false));
     commands.insert_resource(MovePulse::default());
     commands.insert_resource(WorldContainers::default());
+    commands.insert_resource(VoxelEdits::default());
+    commands.insert_resource(DebrisCache::default());
     let paths = game_mod_paths(&game, &search);
     if paths.is_empty() {
         warn!(
@@ -1885,25 +1965,42 @@ fn voxel_is_solid(voxel_world: &VoxelWorld<DefaultWorld>, cell: [i32; 3]) -> boo
     voxel_type_of(voxel_world.get_voxel(IVec3::new(cell[0], cell[1], cell[2]))).is_some()
 }
 
+fn drop_container_at(
+    containers: &mut WorldContainers,
+    inv_ui: &mut InventoryUi,
+    pos: IVec3,
+) {
+    containers.by_pos.remove(&(pos.x, pos.y, pos.z));
+    if inv_ui.container_pos == Some(pos) {
+        inv_ui.container_pos = None;
+    }
+}
+
 fn spawn_debris(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    debris_cache: &mut DebrisCache,
     pos: IVec3,
     velocity: Vec3,
-    color: Color,
+    brown: bool,
 ) {
     let target = Vec3::new(pos.x as f32, pos.y as f32, pos.z as f32);
-    commands.spawn((
-        PlayWorld,
-        Debris,
-        Mesh3d(meshes.add(Cuboid::from_size(Vec3::splat(1.0)))),
-        MeshMaterial3d(materials.add(color)),
-        Transform::from_translation(target),
-        RigidBody::Dynamic,
-        Collider::cuboid(1.0, 1.0, 1.0),
-        LinearVelocity(velocity),
-    ));
+    let mesh = debris_cache.cube(meshes);
+    let mat = debris_cache.material(materials, brown);
+    let entity = commands
+        .spawn((
+            PlayWorld,
+            Debris,
+            Mesh3d(mesh),
+            MeshMaterial3d(mat),
+            Transform::from_translation(target),
+            RigidBody::Dynamic,
+            Collider::cuboid(1.0, 1.0, 1.0),
+            LinearVelocity(velocity),
+        ))
+        .id();
+    debris_cache.track(commands, entity);
 }
 
 /// Teardown: unset a voxel and let the mod decide debris + collapse of unsupported neighbors.
@@ -1912,6 +2009,9 @@ fn teardown_fracture(
     voxel_world: &mut VoxelWorld<DefaultWorld>,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    debris_cache: &mut DebrisCache,
+    containers: &mut WorldContainers,
+    inv_ui: &mut InventoryUi,
     origin: IVec3,
     outward: Vec3,
     action: &str,
@@ -1934,18 +2034,20 @@ fn teardown_fracture(
     let origin_kit = match mod_runtime.ask_any_node_ok("fracture-kit", &payload) {
         Some(node) => parse_fracture_kit_node(&node),
         None => {
+            overlay_set(origin.x, origin.y, origin.z, VoxelOverlay::Air);
             voxel_world.set_voxel(origin, WorldVoxel::Unset);
             note_voxel_edit(edits, origin);
-            overlay_set(origin.x, origin.y, origin.z, VoxelOverlay::Air);
+            drop_container_at(containers, inv_ui, origin);
             return;
         }
     };
     let impulse = origin_kit.impulse;
     let spread = origin_kit.spread;
 
+    overlay_set(origin.x, origin.y, origin.z, VoxelOverlay::Air);
     voxel_world.set_voxel(origin, WorldVoxel::Unset);
     note_voxel_edit(edits, origin);
-    overlay_set(origin.x, origin.y, origin.z, VoxelOverlay::Air);
+    drop_container_at(containers, inv_ui, origin);
     if emit_origin_sound {
         sounds.push(SpatialSoundEvent {
             position: Vec3::new(origin.x as f32, origin.y as f32, origin.z as f32),
@@ -1957,9 +2059,10 @@ fn teardown_fracture(
             commands,
             meshes,
             materials,
+            debris_cache,
             origin,
             outward * impulse,
-            Color::srgb(0.5, 0.5, 0.5),
+            false,
         );
     }
 
@@ -1991,17 +2094,19 @@ fn teardown_fracture(
             continue;
         }
         shattered.insert(npos);
+        overlay_set(npos.x, npos.y, npos.z, VoxelOverlay::Air);
         voxel_world.set_voxel(npos, WorldVoxel::Unset);
         note_voxel_edit(edits, npos);
-        overlay_set(npos.x, npos.y, npos.z, VoxelOverlay::Air);
+        drop_container_at(containers, inv_ui, npos);
         let n_out = Vec3::new(dx as f32, dy as f32 + 1.0, dz as f32).normalize_or_zero() * impulse;
         spawn_debris(
             commands,
             meshes,
             materials,
+            debris_cache,
             npos,
             n_out,
-            Color::srgb(0.6, 0.45, 0.3),
+            true,
         );
     }
 
@@ -2020,9 +2125,10 @@ fn teardown_fracture(
                     let ipos = IVec3::new(ix, iy, iz);
                     island_data.push(ipos);
                     already_collapsed.insert(ipos);
+                    overlay_set(ix, iy, iz, VoxelOverlay::Air);
                     voxel_world.set_voxel(ipos, WorldVoxel::Unset);
                     note_voxel_edit(edits, ipos);
-                    overlay_set(ix, iy, iz, VoxelOverlay::Air);
+                    drop_container_at(containers, inv_ui, ipos);
                 }
                 components_to_fall.push(island_data);
             }
@@ -2047,23 +2153,28 @@ fn teardown_fracture(
             action: "fracture".into(),
         });
 
-        commands.spawn((
-            PlayWorld,
-            Debris,
-            Transform::from_translation(center),
-            RigidBody::Dynamic,
-            Collider::compound(colliders),
-        )).with_children(|parent| {
-            for &ipos in &island {
-                let offset = Vec3::new(ipos.x as f32, ipos.y as f32, ipos.z as f32) - center;
-                let color = Color::srgb(0.5, 0.5, 0.5);
-                parent.spawn((
-                    Mesh3d(meshes.add(Cuboid::from_size(Vec3::splat(1.0)))),
-                    MeshMaterial3d(materials.add(color)),
-                    Transform::from_translation(offset),
-                ));
-            }
-        });
+        let cube_mesh = debris_cache.cube(meshes);
+        let grey_mat = debris_cache.material(materials, false);
+        let entity = commands
+            .spawn((
+                PlayWorld,
+                Debris,
+                Transform::from_translation(center),
+                RigidBody::Dynamic,
+                Collider::compound(colliders),
+            ))
+            .with_children(|parent| {
+                for &ipos in &island {
+                    let offset = Vec3::new(ipos.x as f32, ipos.y as f32, ipos.z as f32) - center;
+                    parent.spawn((
+                        Mesh3d(cube_mesh.clone()),
+                        MeshMaterial3d(grey_mat.clone()),
+                        Transform::from_translation(offset),
+                    ));
+                }
+            })
+            .id();
+        debris_cache.track(commands, entity);
     }
 
 }
@@ -2230,6 +2341,14 @@ fn consume_selected(inv: &mut ModInventory, voxel: &str) -> bool {
     inventory_take(&mut inv.items, &mut inv.counts, inv.selected).is_some()
 }
 
+#[derive(bevy::ecs::system::SystemParam)]
+struct FractureState<'w> {
+    debris_cache: ResMut<'w, DebrisCache>,
+    containers: ResMut<'w, WorldContainers>,
+    inv_ui: ResMut<'w, InventoryUi>,
+    edits: ResMut<'w, VoxelEdits>,
+}
+
 fn validate_incoming_actions(
     mut commands: Commands,
     mut events: MessageReader<ProposedAction>,
@@ -2250,14 +2369,25 @@ fn validate_incoming_actions(
     mut voxel_world: VoxelWorld<DefaultWorld>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut fracture: FractureState,
     mut trust_ledger: ResMut<TrustLedger>,
     mut offer: ResMut<ModOffer>,
     catalog: Res<VoxelCatalog>,
     mod_runtime: Res<ModRuntime>,
-    mut edits: ResMut<VoxelEdits>,
 ) {
     let mut pending_sounds = Vec::new();
     for action in events.read() {
+        let actor = match action {
+            ProposedAction::BreakBlock { player_entity, .. }
+            | ProposedAction::Explosion { player_entity, .. }
+            | ProposedAction::PlaceBlock { player_entity, .. }
+            | ProposedAction::EnterVehicle { player_entity, .. }
+            | ProposedAction::Verb { player_entity, .. } => *player_entity,
+        };
+        if !trust_ledger.is_trusted(actor) {
+            warn!("Action rejected: peer {:?} is untrusted", actor);
+            continue;
+        }
         match action {
             ProposedAction::BreakBlock { player_entity, voxel_pos, fingerprint } => {
                 let player_entity = *player_entity;
@@ -2319,12 +2449,15 @@ fn validate_incoming_actions(
                     &mut voxel_world,
                     &mut meshes,
                     &mut materials,
+                    &mut fracture.debris_cache,
+                    &mut fracture.containers,
+                    &mut fracture.inv_ui,
                     voxel_pos,
                     outward,
                     ACTION_BREAK,
                     &catalog,
                     &mod_runtime,
-                    &mut edits,
+                    &mut fracture.edits,
                     &mut pending_sounds,
                     true,
                 );
@@ -2346,6 +2479,14 @@ fn validate_incoming_actions(
                 let center_pos = *center_pos;
                 let radius = *radius;
                 let fingerprint = *fingerprint;
+                if !radius.is_finite() || radius <= 0.0 || radius > MAX_EXPLOSION_RADIUS {
+                    trust_ledger.penalize(player_entity, 0.5);
+                    warn!(
+                        "FRAUD DETECTED: Explosion radius {} out of bounds (max {})",
+                        radius, MAX_EXPLOSION_RADIUS
+                    );
+                    continue;
+                }
                 let extra = (radius as i32).to_string();
                 if !verify_action_signature(ACTION_EXPLODE, center_pos.x, center_pos.y, center_pos.z, &extra, fingerprint) {
                     trust_ledger.penalize(player_entity, 0.4);
@@ -2382,12 +2523,15 @@ fn validate_incoming_actions(
                                     &mut voxel_world,
                                     &mut meshes,
                                     &mut materials,
+                                    &mut fracture.debris_cache,
+                                    &mut fracture.containers,
+                                    &mut fracture.inv_ui,
                                     center_pos + offset,
                                     offset.as_vec3().normalize_or_zero(),
                                     ACTION_EXPLODE,
                                     &catalog,
                                     &mod_runtime,
-                                    &mut edits,
+                                    &mut fracture.edits,
                                     &mut pending_sounds,
                                     false,
                                 );
@@ -2454,14 +2598,14 @@ fn validate_incoming_actions(
                     continue;
                 }
                 info!("Action Verified! Placing {voxel} at {:?}", voxel_pos);
-                voxel_world.set_voxel(voxel_pos, WorldVoxel::Solid(clamp_voxel_type(index as i32)));
-                note_voxel_edit(&mut edits, voxel_pos);
                 overlay_set(
                     voxel_pos.x,
                     voxel_pos.y,
                     voxel_pos.z,
                     VoxelOverlay::Solid(voxel.clone()),
                 );
+                voxel_world.set_voxel(voxel_pos, WorldVoxel::Solid(clamp_voxel_type(index as i32)));
+                note_voxel_edit(&mut fracture.edits, voxel_pos);
                 pending_sounds.push(SpatialSoundEvent {
                     position: target_pos,
                     action: ACTION_PLACE.into(),
@@ -2764,6 +2908,7 @@ fn player_look(
     pitch.0 = next_pitch;
     body.rotation = Quat::from_rotation_y(yaw.0);
     angular.x = 0.0;
+    angular.y = 0.0;
     angular.z = 0.0;
     cam.rotation = Quat::from_euler(EulerRot::YXZ, 0.0, pitch.0, 0.0);
 }
@@ -2812,6 +2957,7 @@ fn apply_point_gravity(
 /// so those clients move for a short window instead of the single physics frame
 /// a lone velocity write would survive.
 fn player_physics(
+    mut commands: Commands,
     inv_ui: Res<InventoryUi>,
     keyboard_input: Res<ButtonInput<KeyCode>>,
     mouse_input: Res<ButtonInput<MouseButton>>,
@@ -2820,7 +2966,7 @@ fn player_physics(
     time: Res<Time>,
     mut pulse: ResMut<MovePulse>,
     voxel_world: VoxelWorld<DefaultWorld>,
-    mut players: Query<(&mut Transform, &mut LinearVelocity, Option<&InVehicle>), (With<Player>, Without<AwaitingTerrain>)>,
+    mut players: Query<(Entity, &mut Transform, &mut LinearVelocity, Option<&InVehicle>), (With<Player>, Without<AwaitingTerrain>)>,
     mut vehicles: Query<
         (
             &Transform,
@@ -2834,7 +2980,7 @@ fn player_physics(
 ) {
     let dt_ms = time.delta_secs() * 1000.0;
     pulse.remaining_ms = (pulse.remaining_ms - dt_ms).max(0.0);
-    if let Some((mut player_transform, mut player_velocity, in_vehicle)) = players.iter_mut().next() {
+    if let Some((player_entity, mut player_transform, mut player_velocity, in_vehicle)) = players.iter_mut().next() {
         let mut direction = Vec3::ZERO;
         let mut rotation_y = 0.0;
         
@@ -2853,6 +2999,11 @@ fn player_physics(
                 ));
                 fwd
             } else {
+                // Vehicle was despawned while player was riding it: recover cleanly.
+                commands
+                    .entity(player_entity)
+                    .remove::<(InVehicle, Sensor)>()
+                    .insert(RigidBody::Dynamic);
                 player_transform.forward()
             }
         } else {
@@ -2864,8 +3015,8 @@ fn player_physics(
         if !inv_ui.open && action_pressed(&keyboard_input, &mouse_input, &bindings.0, ACTION_FORWARD) {
             direction += *forward;
         }
-        // A one-shot pulse from a text/agent command walks on its own.
-        let pulse_active = pulse.remaining_ms > 0.0 && in_vehicle.is_none() && !inv_ui.open;
+        // A one-shot pulse from a text/agent command walks or drives on its own.
+        let pulse_active = pulse.remaining_ms > 0.0 && !inv_ui.open;
         if !inv_ui.open && action_pressed(&keyboard_input, &mouse_input, &bindings.0, ACTION_BACK) {
             direction -= *forward;
         }
@@ -2886,7 +3037,12 @@ fn player_physics(
 
         if let Some((v_vel, v_ang, v_pos, wrecked, speed)) = target_vehicle {
             if !wrecked {
-                apply_wish(v_vel, direction, speed, &gravity.0, v_pos);
+                let drive_dir = if direction == Vec3::ZERO && pulse_active {
+                    *forward
+                } else {
+                    direction
+                };
+                apply_wish(v_vel, drive_dir, speed, &gravity.0, v_pos);
                 v_ang.y = rotation_y * 2.0;
             }
             player_transform.translation = v_pos + Vec3::Y * 1.3;
@@ -3395,7 +3551,8 @@ fn vehicle_crash_system(
         } else {
             events.write(signed_verb(player_entity, &action, "crash"));
             if into_solid {
-                events.write(signed_break(player_entity, pos + IVec3::new(0, 0, -2)));
+                let ahead = (*transform.forward() * 2.0).round().as_ivec3();
+                events.write(signed_break(player_entity, pos + ahead));
             }
         }
     }
@@ -3514,11 +3671,16 @@ fn fire_spread_system(
     mut burning: Query<(Entity, &Transform, &mut Ignited, &Children, &VehicleMod), With<Vehicle>>,
     cold: Query<(Entity, &Transform), (With<Vehicle>, Without<Ignited>)>,
     mut lights: Query<&mut PointLight, With<IgnitionLight>>,
-    voxel_world: VoxelWorld<DefaultWorld>,
+    mut voxel_world: VoxelWorld<DefaultWorld>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut debris_cache: ResMut<DebrisCache>,
+    mut containers: ResMut<WorldContainers>,
+    mut inv_ui: ResMut<InventoryUi>,
+    mut edits: ResMut<VoxelEdits>,
     catalog: Res<VoxelCatalog>,
     mod_runtime: Res<ModRuntime>,
-    players: Query<Entity, With<Player>>,
-    mut events: MessageWriter<ProposedAction>,
+    mut sound_events: MessageWriter<SpatialSoundEvent>,
 ) {
     *timer += time.delta_secs();
     if *timer < 0.2 {
@@ -3526,7 +3688,7 @@ fn fire_spread_system(
     }
     let dt_ms = (*timer * 1000.0) as i32;
     *timer = 0.0;
-    let player = players.iter().next();
+    let mut pending_sounds = Vec::new();
     let cold_spots: Vec<(Entity, Vec3)> = cold
         .iter()
         .map(|(entity, transform)| (entity, transform.translation))
@@ -3577,14 +3739,57 @@ fn fire_spread_system(
             }
         }
         if kit.consume {
-            if let Some(player_entity) = player {
-                events.write(signed_break(player_entity, pos));
-            }
+            teardown_fracture(
+                &mut commands,
+                &mut voxel_world,
+                &mut meshes,
+                &mut materials,
+                &mut debris_cache,
+                &mut containers,
+                &mut inv_ui,
+                pos,
+                Vec3::Y,
+                ACTION_BREAK,
+                &catalog,
+                &mod_runtime,
+                &mut edits,
+                &mut pending_sounds,
+                true,
+            );
         }
         if kit.burst && !fire.bursted {
             fire.bursted = true;
-            if let Some(player_entity) = player {
-                events.write(signed_explosion(player_entity, pos, 3.0));
+            let radius = 3.0f32;
+            let iradius = radius.ceil() as i32;
+            pending_sounds.push(SpatialSoundEvent {
+                position: Vec3::new(pos.x as f32, pos.y as f32, pos.z as f32),
+                action: ACTION_EXPLODE.into(),
+            });
+            for x in -iradius..=iradius {
+                for y in -iradius..=iradius {
+                    for z in -iradius..=iradius {
+                        let offset = IVec3::new(x, y, z);
+                        if offset.as_vec3().length() <= radius {
+                            teardown_fracture(
+                                &mut commands,
+                                &mut voxel_world,
+                                &mut meshes,
+                                &mut materials,
+                                &mut debris_cache,
+                                &mut containers,
+                                &mut inv_ui,
+                                pos + offset,
+                                offset.as_vec3().normalize_or_zero(),
+                                ACTION_EXPLODE,
+                                &catalog,
+                                &mod_runtime,
+                                &mut edits,
+                                &mut pending_sounds,
+                                false,
+                            );
+                        }
+                    }
+                }
             }
         }
         if kit.jump {
@@ -3596,6 +3801,9 @@ fn fire_spread_system(
                 }
             }
         }
+    }
+    for sound in pending_sounds {
+        sound_events.write(sound);
     }
     jump_to.sort();
     jump_to.dedup();
@@ -3709,7 +3917,7 @@ fn wanted_decay(
             }
         })
         .flatten()
-        .unwrap_or(0);
+        .unwrap_or(state.0 as i32);
         
         let clamped = clamp_mod_state(new_state, 0, 5) as u32;
         if clamped != state.0 {
@@ -3810,9 +4018,16 @@ fn reap_dead_p2p(
     let mut drop = false;
     if let Some(watch) = watch {
         if let Ok(rx) = watch.0.lock() {
-            if let Ok(err) = rx.try_recv() {
-                warn!("P2P signaling ended ({err}). Staying in single-player.");
-                drop = true;
+            match rx.try_recv() {
+                Ok(err) => {
+                    warn!("P2P signaling ended ({err}). Staying in single-player.");
+                    drop = true;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    warn!("P2P signaling thread disconnected. Staying in single-player.");
+                    drop = true;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
         }
     }
@@ -3831,6 +4046,7 @@ fn handle_p2p_receive(
     collection: Res<CollectionId>,
     network_mode: Res<NetworkMode>,
     mut server_peer: ResMut<ServerPeer>,
+    mut p2p_sec: ResMut<P2pPeerSecurity>,
 ) {
     let Some(mut socket) = socket else {
         return;
@@ -3855,6 +4071,8 @@ fn handle_p2p_receive(
             },
             matchbox_socket::PeerState::Disconnected => {
                 info!("P2P Peer {:?} disconnected!", peer);
+                p2p_sec.peer_keys.remove(&peer);
+                p2p_sec.peer_last_seq.remove(&peer);
                 if *network_mode == NetworkMode::Client && server_peer.0 == Some(peer) {
                     warn!("Authoritative Server disconnected!");
                     server_peer.0 = None;
@@ -3881,6 +4099,14 @@ fn handle_p2p_receive(
                 warn!("P2P packet failed Ed25519 verify; dropping");
                 continue;
             }
+            if let Some(pinned) = p2p_sec.peer_keys.get(&peer_id) {
+                if pinned.as_slice() != signed.public.as_slice() {
+                    warn!("P2P peer {:?} changed public key mid-session; dropping", peer_id);
+                    continue;
+                }
+            } else {
+                p2p_sec.peer_keys.insert(peer_id, signed.public.clone());
+            }
             if let Ok(envelope) = bincode::deserialize::<ActionEnvelope>(&signed.payload) {
                 if envelope.collection != collection.0 {
                     warn!(
@@ -3889,7 +4115,15 @@ fn handle_p2p_receive(
                     );
                     continue;
                 }
-                
+                let last_seq = p2p_sec.peer_last_seq.get(&peer_id).copied().unwrap_or(0);
+                if envelope.seq <= last_seq {
+                    warn!(
+                        "P2P replayed/out-of-order action seq {} <= {} from {:?}; dropping",
+                        envelope.seq, last_seq, peer_id
+                    );
+                    continue;
+                }
+                p2p_sec.peer_last_seq.insert(peer_id, envelope.seq);
                 event_writer.write(envelope.action);
             }
         }
@@ -3908,6 +4142,7 @@ fn handle_p2p_broadcast(
     collection: Res<CollectionId>,
     network_mode: Res<NetworkMode>,
     server_peer: Res<ServerPeer>,
+    mut p2p_sec: ResMut<P2pPeerSecurity>,
 ) {
     let local_player = players.iter().next();
     if let Some(mut socket) = socket {
@@ -3927,8 +4162,10 @@ fn handle_p2p_broadcast(
             };
 
             if should_broadcast {
+                p2p_sec.next_seq = p2p_sec.next_seq.saturating_add(1);
                 let Ok(payload) = bincode::serialize(&ActionEnvelope {
                     collection: collection.0.clone(),
+                    seq: p2p_sec.next_seq,
                     action: action.clone(),
                 }) else {
                     continue;
@@ -5879,7 +6116,7 @@ fn say(locale: Locale, body: &str) {
 /// Polls the standard input channel non-blockingly and parses text commands.
 fn read_terminal_input(
     receiver: Res<StdinReceiver>,
-    mut query: Query<(Entity, &Transform, &mut LinearVelocity, &ModState, &ModWallet, &ModContract, &ModInventory), With<Player>>,
+    mut query: Query<(Entity, &Transform, &mut LinearVelocity, &ModState, &ModWallet, &ModContract, &ModInventory, Option<&InVehicle>), With<Player>>,
     vehicles: Query<(Entity, &Transform), (With<Vehicle>, Without<Player>, Without<Wrecked>)>,
     voxel_world: VoxelWorld<DefaultWorld>,
     catalog: Res<VoxelCatalog>,
@@ -5894,7 +6131,7 @@ fn read_terminal_input(
         while let Ok(line) = rx.try_recv() {
             match i18n::parse_text_command(&line) {
                 TextCommand::MoveForward => {
-                    if let Some((_, transform, mut velocity, _, _, _, _)) = query.iter_mut().next() {
+                    if let Some((_, transform, mut velocity, _, _, _, _, _)) = query.iter_mut().next() {
                         apply_wish(
                             &mut velocity,
                             *transform.forward(),
@@ -5907,7 +6144,7 @@ fn read_terminal_input(
                     }
                 }
                 TextCommand::Jump => {
-                    if let Some((_, transform, mut velocity, _, _, _, _)) = query.iter_mut().next() {
+                    if let Some((_, transform, mut velocity, _, _, _, _, _)) = query.iter_mut().next() {
                         if gravity.0.jump > 0.0 {
                             let pos = transform.translation;
                             let up = walk_up(&gravity.0, pos.to_array());
@@ -5927,7 +6164,7 @@ fn read_terminal_input(
                     }
                 }
                 TextCommand::BreakBlock => {
-                    if let Some((player_entity, transform, _, _, _, _, _)) = query.iter_mut().next() {
+                    if let Some((player_entity, transform, _, _, _, _, _, _)) = query.iter_mut().next() {
                         let (voxel_pos, _) = aim_voxel(transform, &voxel_world);
                         events.write(signed_break(player_entity, voxel_pos));
                         say(
@@ -5937,7 +6174,7 @@ fn read_terminal_input(
                     }
                 }
                 TextCommand::PlaceBlock => {
-                    if let Some((player_entity, transform, _, _, _, _, inventory)) = query.iter_mut().next() {
+                    if let Some((player_entity, transform, _, _, _, _, inventory, _)) = query.iter_mut().next() {
                         let (hit, normal) = aim_voxel(transform, &voxel_world);
                         let voxel_pos = normal.map(|n| hit + n).unwrap_or(hit);
                         if let Some(item) =
@@ -5954,8 +6191,11 @@ fn read_terminal_input(
                     }
                 }
                 TextCommand::EnterVehicle => {
-                    if let Some((player_entity, transform, _, _, _, _, _)) = query.iter().next() {
-                        if let Some(vehicle_entity) = nearest_vehicle(transform.translation, &vehicles, action_range(&mod_runtime, ACTION_ENTER, 5.0)) {
+                    if let Some((player_entity, transform, _, _, _, _, _, in_vehicle)) = query.iter().next() {
+                        if let Some(InVehicle(current)) = in_vehicle {
+                            events.write(signed_enter(player_entity, *current));
+                            say(locale.0, i18n::t(locale.0, "entering"));
+                        } else if let Some(vehicle_entity) = nearest_vehicle(transform.translation, &vehicles, action_range(&mod_runtime, ACTION_ENTER, 5.0)) {
                             events.write(signed_enter(player_entity, vehicle_entity));
                             say(locale.0, i18n::t(locale.0, "entering"));
                         } else {
@@ -5964,25 +6204,25 @@ fn read_terminal_input(
                     }
                 }
                 TextCommand::AcceptJob => {
-                    if let Some((player_entity, _, _, _, _, _, _)) = query.iter().next() {
+                    if let Some((player_entity, _, _, _, _, _, _, _)) = query.iter().next() {
                         events.write(signed_verb(player_entity, ACTION_ACCEPT, ""));
                         say(locale.0, i18n::t(locale.0, "accepting"));
                     }
                 }
                 TextCommand::CompleteJob => {
-                    if let Some((player_entity, _, _, _, _, _, _)) = query.iter().next() {
+                    if let Some((player_entity, _, _, _, _, _, _, _)) = query.iter().next() {
                         events.write(signed_verb(player_entity, ACTION_COMPLETE, ""));
                         say(locale.0, i18n::t(locale.0, "completing"));
                     }
                 }
                 TextCommand::Fence => {
-                    if let Some((player_entity, _, _, _, _, _, _)) = query.iter().next() {
+                    if let Some((player_entity, _, _, _, _, _, _, _)) = query.iter().next() {
                         events.write(signed_verb(player_entity, ACTION_FENCE, ""));
                         say(locale.0, i18n::t(locale.0, "fencing"));
                     }
                 }
                 TextCommand::Craft => {
-                    if let Some((player_entity, _, _, _, _, _, inventory)) = query.iter().next() {
+                    if let Some((player_entity, _, _, _, _, _, inventory, _)) = query.iter().next() {
                         if let Some((a, b)) = pick_craft_pair(inventory, &mod_runtime) {
                             events.write(signed_verb(player_entity, ACTION_CRAFT, &format!("{a}+{b}")));
                             let la = mod_item_label(&mod_runtime, locale.0, &a);
@@ -6002,7 +6242,7 @@ fn read_terminal_input(
                     }
                 }
                 TextCommand::Look => {
-                    if let Some((_, transform, _, state, wallet, contract, inventory)) = query.iter().next() {
+                    if let Some((_, transform, _, state, wallet, contract, inventory, _)) = query.iter().next() {
                         let (pos, _name, label) =
                             look_voxel_ahead(transform, &voxel_world, &catalog, &mod_runtime, locale.0);
                         let status = job_status_line(
@@ -6107,8 +6347,10 @@ fn read_agent_input(
                         }
                     }
                     AgentCommand::EnterVehicle => {
-                        if let Some((player_entity, transform, _, _, _, _, _, _)) = query.iter_mut().next() {
-                            if let Some(vehicle_entity) =
+                        if let Some((player_entity, transform, _, _, _, _, _, in_vehicle)) = query.iter_mut().next() {
+                            if let Some(InVehicle(current)) = in_vehicle {
+                                events.write(signed_enter(player_entity, *current));
+                            } else if let Some(vehicle_entity) =
                                 nearest_vehicle(transform.translation, &vehicles, action_range(&mod_runtime, ACTION_ENTER, 5.0))
                             {
                                 events.write(signed_enter(player_entity, vehicle_entity));

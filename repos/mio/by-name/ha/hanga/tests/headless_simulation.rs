@@ -43,34 +43,43 @@ fn test_pure_engine_inventory_and_crafting() {
     assert_eq!(items[1], "glass");
     assert_eq!(counts[1], 1);
 
-    // Craft them into platform
+    // Craft them into platform (replaces freed slot 0, slot 1 is now empty)
     assert!(inventory_craft_pair(&mut items, &mut counts, "concrete", "glass", "platform"));
-    assert_eq!(counts[0], 0);
+    assert_eq!(items[0], "platform");
+    assert_eq!(counts[0], 1);
     assert_eq!(counts[1], 0);
-    // Platform was inserted
-    assert_eq!(items[2], "platform");
-    assert_eq!(counts[2], 1);
 
-    // Taking platform
-    assert_eq!(inventory_take(&mut items, &mut counts, "platform"), Some(2));
-    assert_eq!(counts[2], 0);
+    // Taking platform from slot 0
+    assert_eq!(inventory_take(&mut items, &mut counts, 0), Some("platform".to_string()));
+    assert_eq!(counts[0], 0);
 }
 
 #[test]
 fn test_pure_engine_voxel_overlay_and_ground_support() {
-    use hanga::{overlay_set, overlay_get, take_voxel_writes, is_connected_to_ground, VoxelOverlay};
-    let mut overlay = VoxelOverlay::default();
-    overlay_set(&mut overlay, 10, 20, 30, "workbench");
-    assert_eq!(overlay_get(&overlay, 10, 20, 30), Some("workbench"));
+    use hanga::{
+        VoxelOverlay, is_connected_to_ground, overlay_clear, overlay_get, queue_voxel_write,
+        take_voxel_writes,
+    };
+    overlay_clear();
+    let _ = take_voxel_writes();
+    queue_voxel_write(10, 20, 30, "workbench");
+    assert_eq!(
+        overlay_get(10, 20, 30),
+        Some(VoxelOverlay::Solid("workbench".to_string()))
+    );
 
-    let writes = take_voxel_writes(&mut overlay);
+    let writes = take_voxel_writes();
     assert_eq!(writes.len(), 1);
-    assert_eq!(writes[0], (10, 20, 30, "workbench".to_string()));
-    assert_eq!(overlay_get(&overlay, 10, 20, 30), None);
+    assert_eq!(
+        (writes[0].x, writes[0].y, writes[0].z, writes[0].name.as_str()),
+        (10, 20, 30, "workbench")
+    );
+    overlay_clear();
+    assert_eq!(overlay_get(10, 20, 30), None);
 
     // Bedrock and column ground support
-    assert!(is_connected_to_ground(0, 0, 0, |_| true));
-    assert!(!is_connected_to_ground(0, 5, 0, |_| false));
+    assert!(is_connected_to_ground((0, 0, 0), 32, |_, _, _| true));
+    assert!(!is_connected_to_ground((0, 5, 0), 32, |_, _, _| false));
 }
 
 #[test]

@@ -323,6 +323,10 @@ pub const FACE_NEIGHBORS: [(i32, i32, i32); 6] = [
     (0, 0, -1),
 ];
 
+/// Maximum number of solid cells returned by `find_floating_component` before
+/// treating the structure as too large to collapse on the main thread.
+pub const MAX_FLOATING_COMPONENT_CELLS: usize = 2048;
+
 /// 6-connected flood fill: can `start` walk through solid cells to bedrock (`y < 0`)
 /// within `max_hops`? Used so cantilevers stay up if they still touch the ground.
 pub fn find_floating_component(
@@ -336,9 +340,11 @@ pub fn find_floating_component(
     if !is_solid(start.0, start.1, start.2) {
         return None;
     }
-    let mut seen = std::collections::HashSet::new();
+    let mut visited = std::collections::HashSet::new();
+    let mut solid = std::collections::HashSet::new();
     let mut queue = std::collections::VecDeque::new();
-    seen.insert(start);
+    visited.insert(start);
+    solid.insert(start);
     queue.push_back((start, 0u32));
     while let Some(((x, y, z), hops)) = queue.pop_front() {
         if y < 0 {
@@ -349,18 +355,22 @@ pub fn find_floating_component(
         }
         for (dx, dy, dz) in FACE_NEIGHBORS {
             let n = (x + dx, y + dy, z + dz);
-            if !seen.insert(n) {
+            if !visited.insert(n) {
                 continue;
             }
             if n.1 < 0 {
                 return None;
             }
             if is_solid(n.0, n.1, n.2) {
+                if solid.len() >= MAX_FLOATING_COMPONENT_CELLS {
+                    return None;
+                }
+                solid.insert(n);
                 queue.push_back((n, hops + 1));
             }
         }
     }
-    Some(seen)
+    Some(solid)
 }
 
 pub fn is_connected_to_ground(
@@ -651,9 +661,15 @@ pub fn inventory_place_stack(
     }
     let dest_empty = items[dest].is_empty() || counts[dest] == 0;
     if dest_empty {
+        let moved = count.min(999);
         items[dest] = item.to_string();
-        counts[dest] = count.min(999);
-        return (String::new(), 0);
+        counts[dest] = moved;
+        let left = count - moved;
+        return if left == 0 {
+            (String::new(), 0)
+        } else {
+            (item.to_string(), left)
+        };
     }
     if items[dest] == item {
         let space = 999u32.saturating_sub(counts[dest]);
@@ -791,8 +807,11 @@ pub fn move_pulse_speed(walk: f32, remaining_ms: f32) -> f32 {
 ///
 /// Repeated commands while already moving extend the pulse instead of stacking
 /// speed, and a higher `walk` from a gravity kit never shortens a live pulse.
-pub fn pulse_remaining(remaining_ms: f32, wired_walk: f32) -> f32 {
-    remaining_ms.max(wired_walk).max(MOVE_PULSE_MS)
+pub fn pulse_remaining(remaining_ms: f32, _wired_walk: f32) -> f32 {
+    if !remaining_ms.is_finite() {
+        return MOVE_PULSE_MS;
+    }
+    remaining_ms.max(MOVE_PULSE_MS)
 }
 pub const LOOK_PITCH_LIMIT: f32 = std::f32::consts::FRAC_PI_2 - 0.02;
 
@@ -1555,6 +1574,27 @@ mod tests {
             let clamped = clamp_mod_state(v, min, max);
             assert!(clamped >= min && clamped <= max);
         }
+    }
+
+    #[test]
+    fn find_floating_component_excludes_air_shell() {
+        let island = find_floating_component((5, 5, 5), 100, |x, y, z| {
+            (x, y, z) == (5, 5, 5) || (x, y, z) == (5, 6, 5)
+        })
+        .expect("floating 2-block island should be detected");
+        assert_eq!(island.len(), 2);
+        assert!(island.contains(&(5, 5, 5)));
+        assert!(island.contains(&(5, 6, 5)));
+    }
+
+    #[test]
+    fn inventory_place_stack_preserves_excess_over_999() {
+        let mut items = vec![String::new(); 2];
+        let mut counts = vec![0u32; 2];
+        let left = inventory_place_stack(&mut items, &mut counts, 0, "brick", 1200);
+        assert_eq!(items[0], "brick");
+        assert_eq!(counts[0], 999);
+        assert_eq!(left, ("brick".to_string(), 201));
     }
 }
 

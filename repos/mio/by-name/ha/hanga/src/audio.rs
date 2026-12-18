@@ -59,13 +59,9 @@ pub fn procedural_wav(freq_hz: f32, duration_ms: u32, amplitude: f32) -> Vec<u8>
     let mut pcm = Vec::with_capacity(n * 2);
     for i in 0..n {
         let t = i as f32 / sample_rate as f32;
-        let env = if i < 64 {
-            i as f32 / 64.0
-        } else if i + 128 >= n {
-            ((n - i) as f32 / 128.0).clamp(0.0, 1.0)
-        } else {
-            1.0
-        };
+        let env = (i as f32 / 64.0)
+            .min((n - i) as f32 / 128.0)
+            .clamp(0.0, 1.0);
         let sample = (t * freq_hz * std::f32::consts::TAU).sin() * amp * env;
         let q = (sample * i16::MAX as f32) as i16;
         pcm.extend_from_slice(&q.to_le_bytes());
@@ -129,8 +125,10 @@ pub fn resolve_mod_sound(search: &[PathBuf], file: &str) -> Option<Vec<u8>> {
         let Ok(entries) = std::fs::read_dir(root) else {
             continue;
         };
-        for entry in entries.flatten() {
-            let path = entry.path().join("assets/sounds").join(&file);
+        let mut subdirs: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+        subdirs.sort();
+        for subdir in subdirs {
+            let path = subdir.join("assets/sounds").join(&file);
             if let Ok(bytes) = std::fs::read(&path) {
                 if !bytes.is_empty() {
                     return Some(bytes);
@@ -146,16 +144,13 @@ pub fn ensure_sound_asset(asset_dir: &Path, search: &[PathBuf], file: &str) -> O
     let file = sanitize_sound_file(file)?;
     let sounds_dir = asset_dir.join("sounds");
     let dest = sounds_dir.join(&file);
-    if !dest.is_file() {
+    let already_valid = std::fs::metadata(&dest).is_ok_and(|m| m.is_file() && m.len() > 0);
+    if !already_valid {
         let bytes = resolve_mod_sound(search, &file).or_else(|| default_sound_bytes(&file))?;
         let _ = std::fs::create_dir_all(&sounds_dir);
-        let _ = std::fs::write(&dest, bytes);
+        std::fs::write(&dest, bytes).ok()?;
     }
-    if dest.is_file() {
-        Some(format!("sounds/{file}"))
-    } else {
-        None
-    }
+    Some(format!("sounds/{file}"))
 }
 
 pub fn sound_search_dirs(env_mods: Option<&Path>, cwd: &Path) -> Vec<PathBuf> {
