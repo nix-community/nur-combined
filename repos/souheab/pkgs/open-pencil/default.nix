@@ -48,7 +48,7 @@ let
     aarch64-linux = "sha256-8X6lixi4d9NsXEekWF4czFFvQPxKSCe2utUAdZvlVv0=";
     x86_64-linux =
       if lib.versionAtLeast bun.version "1.4.0" then
-        "sha256-GCazJjAsCbQxs1MlVOaQiIfxVgSDTVG2eDk+OMb45bc="
+        "sha256-b5dPEwaXYAEI8J4eY7Qfv5uSUVQpOSu6n5iWNzn5ptk="
       else
         "sha256-naUtALrvDNwic52+gBBUD+5uT3RhJcYQDQL5PGPHcuU=";
   };

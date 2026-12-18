@@ -9,6 +9,7 @@
   libxi,
   libxkbcommon,
   libxrandr,
+  rustc,
   vulkan-loader,
   wayland,
 }:
@@ -90,6 +91,13 @@ rustPlatform.buildRustPackage (finalAttrs: {
     CRAFT_FONTS_REQUIRED = "1";
   };
 
+  # nixpkgs' cargo setup hook asks aws-lc-sys for a system AWS-LC, but pdfcraft
+  # needs the bundled build: the system library aborts before main.
+  # https://github.com/storytold/pdfcraft/issues/2916
+  preBuild = ''
+    unset AWS_LC_SYS_USE_SYSTEM
+  '';
+
   doCheck = false;
 
   postInstall = ''
@@ -134,5 +142,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
       }
     ];
     platforms = lib.platforms.linux;
+    # The workspace declares `rust-version = "1.95"`.
+    broken = lib.versionOlder rustc.version "1.95";
   };
 })
