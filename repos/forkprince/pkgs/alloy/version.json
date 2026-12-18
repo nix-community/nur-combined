@@ -1,0 +1,15 @@
+{
+  "name": "Alloy",
+  "source": {
+    "type": "github-release",
+    "repo": "FlakeIdea/alloy",
+    "skip_prerelease": true,
+    "tag_prefix": "v"
+  },
+  "version": "3.0.2",
+  "asset": {
+    "file": "Alloy-{version}.zip",
+    "hash": "sha256-PPM8w5uZapy929cqNL+WBMfZ1uZu0fSwKQeWA/Xa/gU=",
+    "unpack": false
+  }
+}

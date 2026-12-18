@@ -22,6 +22,7 @@ This repository contains three types of packages:
 |---|---|
 | [`ab-download-manager`](pkgs/abdm/default.nix) | [ab-download-manager](https://abdownloadmanager.com/), a Download Manager that speeds up your downloads |
 | [`achico`](pkgs/achico/default.nix) | [achico](https://github.com/nuance-dev/achico/), minimal free macOS local file compressor app |
+| [`alloy`](pkgs/alloy/default.nix) | [alloy](https://flake.co.in/alloy/), run Windows games on your Mac |
 | [`altersend`](pkgs/altersend/default.nix) | [altersend](https://altersend.com), send files directly between devices over the internet - no cloud storage, no size limits |
 | [`anicraft`](pkgs/anicraft/default.nix) | [anicraft](https://getartcraft.com/apps/anicraft), 2D animation editor |
 | [`app-librescore`](pkgs/app-librescore/default.nix) | [app-librescore](https://github.com/LibreScore/app-librescore), app to download sheet music |
