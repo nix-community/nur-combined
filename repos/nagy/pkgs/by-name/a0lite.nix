@@ -21,6 +21,12 @@ python3.pkgs.buildPythonApplication (finalAttrs: {
     python3.pkgs.hatchling
   ];
 
+  postPatch = ''
+    substituteInPlace a0lite/extensions/commands.py \
+      --replace-fail 'os.execve(sys.executable, [sys.executable, sys.argv[0], *argv], config.started)' \
+        'os.execve(sys.executable, [sys.executable, str(paths.ROOT / "__main__.py"), *argv], config.started)'
+  '';
+
   pythonImportsCheck = [
     "a0lite"
   ];

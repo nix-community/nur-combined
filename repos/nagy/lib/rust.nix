@@ -135,6 +135,120 @@ rec {
     }:
     let
       name = lib.removeSuffix ".rs" (lib.baseNameOf file);
+      scriptFile = "${name}.rs";
+
+      # Program pinning, declared next to the constant it affects:
+      #
+      #   // NIX-RUST-PROGRAM: BWRAP bubblewrap bwrap
+      #   const BWRAP: &str = "bwrap";
+      #
+      # The line names a `const ...: &str` and the nixpkgs attribute of the
+      # program, then optionally the binary. Any other line carrying the marker
+      # is an error, because a line the scan misses ships a bare program name.
+      annotationMarker = "NIX-RUST-PROGRAM";
+      annotationPattern = "[[:space:]]*//+[[:space:]]*NIX-RUST-PROGRAM:[[:space:]]+(.*)";
+
+      sourceText = builtins.readFile file;
+
+      programAnnotations =
+        if lib.length (lib.splitString annotationMarker sourceText) < 2 then
+          [ ]
+        else
+          lib.concatLists (
+            lib.imap0 (
+              index: line:
+              let
+                where = "${scriptFile}:${toString (index + 1)}";
+                rest = builtins.match annotationPattern line;
+                fields =
+                  if rest == null then
+                    [ ]
+                  else
+                    lib.filter (field: field != "") (
+                      lib.splitString " " (builtins.replaceStrings [ "\t" ] [ " " ] (lib.trim (lib.head rest)))
+                    );
+                count = lib.length fields;
+              in
+              if rest == null then
+                if builtins.match ".*${annotationMarker}.*" line != null then
+                  throw "${where}: an annotation must read exactly `// NIX-RUST-PROGRAM: <const> <nixpkgs attribute> [<binary>]', got `${lib.trim line}'"
+                else
+                  [ ]
+              else if count != 2 && count != 3 then
+                throw "${where}: expected a constant name, a nixpkgs attribute and optionally a binary after `NIX-RUST-PROGRAM:', got `${lib.trim line}'"
+              else if builtins.match "[A-Za-z_][A-Za-z0-9_]*" (lib.elemAt fields 0) == null then
+                throw "${where}: expected a Rust constant name after `NIX-RUST-PROGRAM:', got `${lib.elemAt fields 0}'"
+              else
+                [
+                  {
+                    inherit where;
+                    symbol = lib.elemAt fields 0;
+                    package = lib.elemAt fields 1;
+                    binary = if count == 3 then lib.elemAt fields 2 else null;
+                  }
+                ]
+            ) (lib.splitString "\n" sourceText)
+          );
+
+      programPackage =
+        {
+          where,
+          symbol,
+          package,
+          ...
+        }:
+        if pkgs ? ${package} then
+          pkgs.${package}
+        else
+          throw "${where}: `NIX-RUST-PROGRAM: ${symbol}' names `${package}', which is not an attribute of pkgs";
+
+      programPatch =
+        {
+          where,
+          symbol,
+          package,
+          binary,
+        }:
+        let
+          pkg = programPackage { inherit where symbol package; };
+
+          exe =
+            if binary != null then
+              lib.getExe' pkg binary
+            else if (pkg.meta.mainProgram or null) != null then
+              lib.getExe pkg
+            else
+              throw "${where}: `${package}' declares no meta.mainProgram; name the binary as the third field of `NIX-RUST-PROGRAM: ${symbol}'";
+
+          declaration = builtins.match ".*(const[[:space:]]+${lib.escapeRegex symbol}[[:space:]]*:[[:space:]]*&str[[:space:]]*=[[:space:]]*)\"([^\"]*)\"([[:space:]]*;).*" sourceText;
+        in
+        if declaration == null then
+          throw "${where}: `NIX-RUST-PROGRAM: ${symbol}' needs a single-line `const ${symbol}: &str = \"...\";' whose default is a plain string literal"
+        else
+          let
+            prefix = lib.elemAt declaration 0;
+            literal = lib.elemAt declaration 1;
+            suffix = lib.elemAt declaration 2;
+          in
+          if
+            literal == ""
+            || lib.hasInfix "\\" literal
+            || lib.hasInfix "\n" prefix
+            || lib.hasInfix "\n" literal
+            || lib.hasInfix "\n" suffix
+          then
+            throw "${where}: `NIX-RUST-PROGRAM: ${symbol}' needs a single-line `const ${symbol}: &str = \"...\";' whose default is a plain string literal"
+          else
+            ''
+              if [ ! -x ${lib.escapeShellArg exe} ]; then
+                # No backticks: the shell would read them as command substitution.
+                echo "${where}: ${exe} is not an executable; check the binary field of the NIX-RUST-PROGRAM annotation for ${symbol}" >&2
+                exit 1
+              fi
+              substituteInPlace ${lib.escapeShellArg scriptFile} \
+                --replace-fail ${lib.escapeShellArg "${prefix}\"${literal}\"${suffix}"} \
+                ${lib.escapeShellArg "${prefix}\"${exe}\"${suffix}"}
+            '';
 
       cargoDir =
         pkgs.runCommandLocal "rust-script-${name}"
@@ -150,12 +264,12 @@ rec {
           }
           ''
             mkdir -p "$out"
-            cp -- "${file}" "$out/${name}.rs"
+            cp -- "${file}" "$out/${scriptFile}"
             cd "$out"
-            rust-script -p --pkg-path . "${name}.rs"
+            rust-script -p --pkg-path . "${scriptFile}"
             sed -i Cargo.toml \
               -e 's,^name = .*,name = "${name}",' \
-              -e 's,^path = .*,path = "${name}.rs",'
+              -e 's,^path = .*,path = "${scriptFile}",'
             cargo generate-lockfile
           '';
     in
@@ -166,6 +280,7 @@ rec {
         lockFile = "${cargoDir}/Cargo.lock";
       };
       nativeBuildInputs = [ pkgs.installShellFiles ];
+      postPatch = lib.concatMapStrings programPatch programAnnotations;
       postInstall = lib.optionalString withCompletions ''
         installShellCompletion --cmd ${name} \
           --bash <($out/bin/${name} completions bash) \
