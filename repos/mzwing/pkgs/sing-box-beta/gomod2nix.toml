@@ -46,10 +46,6 @@ go = '1.26.11'
     version = 'v0.0.0-20200514113438-38f4b401e2be'
     hash = 'sha256-L3Ak4X2z7WXq7vMKuiHCOJ29nlpajUQ08Sfb9T0yP54='
 
-  [mod.'github.com/anthropics/anthropic-sdk-go']
-    version = 'v1.26.0'
-    hash = 'sha256-umO0tqRJNdRDJojBDbYOXlGPpSBj2aoOt7oNu3z+dyk='
-
   [mod.'github.com/axiomhq/hyperloglog']
     version = 'v0.2.6'
     hash = 'sha256-yf07yWSTw4Y95FoTviyHNwKUr8BzWoEuC+KcYi0CFL8='
@@ -238,10 +234,6 @@ go = '1.26.11'
     version = 'v0.5.2'
     hash = 'sha256-axT2QsDvSa8dp+kzH2HkfK8qWlRUB4yR/eDlra52ko8='
 
-  [mod.'github.com/keybase/go-keychain']
-    version = 'v0.0.1'
-    hash = 'sha256-sIR5kxwDi1dzhA2vaaqG29bgN83KWl5KJ1LRSTcmF/w='
-
   [mod.'github.com/klauspost/compress']
     version = 'v1.20.2'
     hash = 'sha256-orccoWJf9iHg2y3NdiMDB90VLYXUk1GQwyJ9xz99jMs='
@@ -314,10 +306,6 @@ go = '1.26.11'
     version = 'v1.0.0'
     hash = 'sha256-HzxVHNLHZpnsBuPcub0G+9jjDcDOsxM/6wifbsxf7EY='
 
-  [mod.'github.com/openai/openai-go/v3']
-    version = 'v3.26.0'
-    hash = 'sha256-xrkyDHbIG7IL0JHPHoqRKS2eZ2XSawug62/aRtXWGh4='
-
   [mod.'github.com/oschwald/maxminddb-golang']
     version = 'v1.13.1'
     hash = 'sha256-vvgJJJYUz5X7h2vjbh9vf2QiPKcStLUePKRQbKjlnok='
@@ -371,128 +359,128 @@ go = '1.26.11'
     hash = 'sha256-DcWWmHlCiZFv876Ay05UbcMZhQkiAmuChXcCrOd7pqQ='
 
   [mod.'github.com/sagernet/cronet-go']
-    version = 'v0.0.0-20261126083600-ccefd17767e7'
-    hash = 'sha256-rkvDC62CbuIQjeT3BBTYDr/GgyDfn90I2blwM9R/+jg='
+    version = 'v0.0.0-20261213053525-e6cf7d3dc950'
+    hash = 'sha256-gSBgON0y83uK5mv+/9fVB1svqXHZJWKPOxQbQxVEQ/o='
 
   [mod.'github.com/sagernet/cronet-go/all']
-    version = 'v0.0.0-20261126083600-ccefd17767e7'
-    hash = 'sha256-xLvx9XlDaB5k1rU9Q+v+/Bz5veZhDVYevmcC50DCcds='
+    version = 'v0.0.0-20261213053525-e6cf7d3dc950'
+    hash = 'sha256-GnzBS48XN0c2q0LG8jRCqijTzIFGd7G1233PwjOZhBY='
 
   [mod.'github.com/sagernet/cronet-go/lib/android_386']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-CT15kQ3aVE4+hYbBFuj7qLRUq6/Q+kxIp64PFhmZFCo='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-cfx2LuxCzdwMsn3XxP/JTAIDg+Pz3fgQe7t8+gv6kow='
 
   [mod.'github.com/sagernet/cronet-go/lib/android_amd64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-oGYq17Dhw78uMLpzSlQuut9U+eZdLGJRDyJH0x0eiYY='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-wAU0eqXccpLl78M8vBWKnvrCguawHJDW4QD97wcJ5+c='
 
   [mod.'github.com/sagernet/cronet-go/lib/android_arm']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-0lPl1H3ABiSwOsSURAnzJtX2TAWjuKw0tUx7pJlzQhM='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-CsOfj1Xx1G6mQDo1uRVXBmaLAwfgkBPzZS5Z/CIXzeU='
 
   [mod.'github.com/sagernet/cronet-go/lib/android_arm64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-kE08k6JDwfRtqP+gcht8KvrXzyjfLnA9yXmUSdOdBE4='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-Ofe6ZXmFVMUwq8Obh3r/GRN1Z1xH2LN+gdxOLvHvT4E='
 
   [mod.'github.com/sagernet/cronet-go/lib/darwin_amd64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-ZzAQ/1oG2POSaYuZyMkqBVAD8Yth6OaHn/xCyp8XMCo='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-/gQ+f40Rge81/WgKbqs38yv+5vg/n3DqhiWRK9GYhzc='
 
   [mod.'github.com/sagernet/cronet-go/lib/darwin_arm64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-VdDuAZ4UwEbPJgzhFZt1EkSbHWsVaaskd8ykZ2EoH7U='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-zdxIeejzgE1jRy/uLNC78gkJ8ayJ0k38NDO02/iZqI8='
 
   [mod.'github.com/sagernet/cronet-go/lib/ios_amd64_simulator']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-wF4hdBba+iabiHRX8hdE4JqV/J0wYY35R1WrXIioIIo='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-wNFTLIhm7w0CpDE5Sxpv0PrKqn83MC+vJkw5MueZhG8='
 
   [mod.'github.com/sagernet/cronet-go/lib/ios_arm64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-pkik2L58WIGfqcwPEjyl3o4b4Bnj4J2wTpYvmM+/kH4='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-nE45AQS9RExVZTxrMTqB+sesM8mJaH6pW8GrRoKYHoo='
 
   [mod.'github.com/sagernet/cronet-go/lib/ios_arm64_simulator']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-p7n9/2qZNb7on/Q2NAHDtp/xKvUucdvq3AqKG7/Ir4Y='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-RVSktcrP48OEKJV2FS4e/XQPeUID2chgjDho7OwcBL8='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_386']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-Hq2rwlinQY/lSgaZpJm3rnWE0DS+Fi1j40yACEcP64o='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-qok2xXTqKA42dGASoJkEVUf8eVoMVFd9pOUtBjDyOCc='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_386_musl']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-tPImJu2jyhg1lqHXmRNdDZFVPpHVgBj6k+OUO3ajaCs='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-BNbEi8SsPW4aKm0GiQPQMssCPzMl4cIDpmrEw5p3OKU='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_amd64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-ephiR7Vl2TDo4VODs6t/d9z8yjaf9u22oazc9htGvrw='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-p6VOzbTira7gAbQ32kkciOrw+bW0HZo44XBOmODtNms='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_amd64_musl']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-DKuOfd5ayUL5snsP7FCwDW0Sor7+jykIeQxeu6lddmk='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-It4IPrjLJDUg3POkuteAqF4Rg5aS3yAAHtTaVzCNujI='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_arm']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-Ith8GufThEW4i5uw1/1ogDRshFYXlagcUlHktSVip0s='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-yZHxg62JbOvE4Eww3Gm/ambVGpt9GQOUxvodv72oFpQ='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_arm64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-L8A3PrHWsFCxTbp0NdR55I9L1rUFm/gWkuFg8w+d7A8='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-fH0qzKmdzhXyVO5c1IWl+7ek8sMzpPo3tRMXUTosLfo='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_arm64_musl']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-dFO+imDea7yiZn6Zcy8ij5FjBrzEMPyuTXNQQj1I6xA='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-1sC4GxcSRvDEPemwjIWQzyZGlyb2dnkpTvE0YFV9Hgc='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_arm_musl']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-o2D/XRqS9d5OYOcgugf1/ScZXoX67UClwEKBJNISpR8='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-zjQroeSKRdHnF4gqYnKLHWx2PULFw61vLs9kROvzeKo='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_loong64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-IknbRGnSW0rnriO6rUOCz3fVL0nGUt7b8OD+0DkjaN8='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-xhVww/03PB4CUkJytmzsVW7LMHEoMeEHk2vD9jJbyXQ='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_loong64_musl']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-2AIGCqtqHmQN7Jd8bTv7o2+tg3I94h8IZOg8iEROovs='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-Zop8WjGxYZpSjAe31SJlSE6TPmLFkED267cd1X/jH5M='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_mips64le']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-YfsM0YK/YS/rIwn0BsN6jUQIuv0DJUtttNSCWFQwDYs='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-mXe24n5YVuIEzA26tKcb4FPG4DDCf4UDMpQKJpLGxIo='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_mipsle']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-6o9IxBy7TvwOGck9Swuy0n7mZw0CEZFTvuP57yXU/rc='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-3Pf8yXKIlc9/YY+XbO6rP2g+tPE77/3/KGycSo2uy4I='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_mipsle_musl']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-duwL/zkFo1amx3f1sOBrE8lv8ztUFaL8SzioM2zqcnM='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-wxXKmB7A/d8SYbRM3uJi12sV5QJoc9ViC7jr0bbn5dg='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_riscv64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-m6xT7f9u54eLOmZv6rsgfikQRAHDDhd1BcshiWi4Bms='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-JMSshtSb7Lny3SNgX4NwI1BkfIKXKXDHWokwt91qEpQ='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_riscv64_musl']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-E9KZTVmNhhxECwrE4NEEzX37JVA+DH50xs2roszrJ8g='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-daY0z2wzWoIXDXaHxnjNF/JXydY5TVOn0S215IJzgfM='
 
   [mod.'github.com/sagernet/cronet-go/lib/tvos_amd64_simulator']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-XvLvVffkO9Q3kLJT8Rw7trkC0WmjfhoxzMPaX0EeAs8='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-X0/5fWkE288L9TweE0lWOKDLe7HWOFoyu385gfgv+uU='
 
   [mod.'github.com/sagernet/cronet-go/lib/tvos_arm64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-AUx3/lS1XmSdG3wrzRvcNv4hsbsiVksmTuOOZ2iTFsY='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-rupYAdcYkkfYHkJFCH5wEF+P6CMUOc3k6XhxPOtpZHk='
 
   [mod.'github.com/sagernet/cronet-go/lib/tvos_arm64_simulator']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-en/tElcFh3GJn5x2a0xuSJSxb0XOVaxCwU29gxEO24Q='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-lXWj527Vv8ouyIO8cZjjfrCxPgpaQD45bpiVShKSg3Y='
 
   [mod.'github.com/sagernet/cronet-go/lib/windows_amd64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-4FFAPak5ICiGzPVzp10uZ1AGKOxSKVwBVVCnffCEEOU='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-LbCahAmJK6nUhkcneaOadgcgtQyB83q5DID5WKAih3U='
 
   [mod.'github.com/sagernet/cronet-go/lib/windows_arm64']
-    version = 'v0.0.0-20261126082848-2767273ce7ab'
-    hash = 'sha256-NyVVPqTsvmvJ5IZFI2fsjgXzZjJ36GSw9G2gqkCeRCc='
+    version = 'v0.0.0-20261213052827-e565c81beeef'
+    hash = 'sha256-Zvv9a1mAjq8pMPSjRBfUuXDR+EzV3t4oC4YsSqwsrO8='
 
   [mod.'github.com/sagernet/fswatch']
     version = 'v0.1.3-0.20261206004412-0f3da2cc8c36'
@@ -501,10 +489,6 @@ go = '1.26.11'
   [mod.'github.com/sagernet/gliderssh']
     version = 'v0.3.4-0.20261023092853-e0cad6d28647'
     hash = 'sha256-Y/lIbAASW3dv0TEKm5C67Wl4RS6b4o31zwPOQslHgMU='
-
-  [mod.'github.com/sagernet/gomobile']
-    version = 'v0.1.12'
-    hash = 'sha256-FkozGZ7pLSQbVa9kOXiiYfqdRaoYo27E6w0tOuh9Atw='
 
   [mod.'github.com/sagernet/gvisor']
     version = 'v0.0.0-20260727.0-sing-box-mod.1'
@@ -523,40 +507,44 @@ go = '1.26.11'
     hash = 'sha256-NpU3j07Sp3hMPPxfKuQbR6SCdFd7Hjuo3OML9gysBYU='
 
   [mod.'github.com/sagernet/sing']
-    version = 'v0.9.7-0.20261206004715-de294b3b5cc2'
-    hash = 'sha256-Vh1RgzmpOze5txBRuaXgyEO8qntqNxbvztByQrYRW0U='
+    version = 'v0.9.7-0.20261215065026-5380e42d66c5'
+    hash = 'sha256-MqGJmeYKsD6etMAOR1e0lEx+4pFWct2CIxOJ0y7GGd8='
 
   [mod.'github.com/sagernet/sing-anytls']
     version = 'v0.0.0-20261130041010-3d7db6ab4eb1'
     hash = 'sha256-pcvf7CnQ6ukS4rDC6fVTZD2nMGO3s6zoseXfOVA5Hz4='
 
   [mod.'github.com/sagernet/sing-cloudflared']
-    version = 'v0.1.4-0.20261130041832-2a193a6e353e'
-    hash = 'sha256-GjRGqjMuSz3voZgzCJtcmvK8daLQFaESgL04jxg/43M='
+    version = 'v0.1.4-0.20261215151234-52a3a5dde868'
+    hash = 'sha256-mjyhHZOAwqPpwC5vB/VO3n2qGqLMCK9ahfJ5adWeLaQ='
+
+  [mod.'github.com/sagernet/sing-ffi']
+    version = 'v0.1.0-beta.5'
+    hash = 'sha256-aPQ4gRxS1/NmuLU80HQ83LKVjn2hAjVPy95s8siuLhk='
 
   [mod.'github.com/sagernet/sing-ikev2']
-    version = 'v0.0.0-20261212033313-16fa337ebd5d'
-    hash = 'sha256-CvfcK8j4RQBW0wvqECFNVkHa8HNTDlRxk4dFvpIut3w='
+    version = 'v0.0.0-20261217042009-10b5bf01520b'
+    hash = 'sha256-kMUJrfWb1MMgtDA0V4IbHUgHm24ctDWwMkDcRJkaqZg='
 
   [mod.'github.com/sagernet/sing-mux']
     version = 'v0.3.10-0.20261130041448-9cdc0254e52b'
     hash = 'sha256-bzvhm7SUqthUK/hMxbPAyxXWtuNFT+ohFoDtti2cF+U='
 
   [mod.'github.com/sagernet/sing-openconnect']
-    version = 'v0.1.1-0.20261212042432-a68be7bbf3dd'
-    hash = 'sha256-cXmlSQz9+7HFKsyi9ExMWaRI1np9ePVIgq9jiQ5Qe9M='
+    version = 'v0.1.1-0.20261217090410-af1e0fb9e9c7'
+    hash = 'sha256-eoCJOyy7Tkl2ELS8TBXeuukb9PuIHlCklHzOkrV+bVE='
 
   [mod.'github.com/sagernet/sing-openvpn']
-    version = 'v0.1.1-0.20261212042432-d665e5f26dc0'
-    hash = 'sha256-cNeZITU6Nkxzib/zinoNACBK8CyUWHqaRxA/BQTHYkg='
+    version = 'v0.1.1-0.20261217042010-ab47cee6201b'
+    hash = 'sha256-f8vdbw/kI5q5EhI/jXoEJsu4oTl/K7HE1OeGijRs6VQ='
 
   [mod.'github.com/sagernet/sing-quic']
     version = 'v0.7.2-0.20261207120018-5d931954bd65'
     hash = 'sha256-ZollnPWjiMGvmyaqWHI6DZ4qN4cR0/CZSv0ZKZCfLQI='
 
   [mod.'github.com/sagernet/sing-shadowsocks']
-    version = 'v0.2.9-0.20260929204512-65740e0f0e3e'
-    hash = 'sha256-88GGePHJRbbwPAgGXsdMoFmiimcLmEJBQcJc3iBE8Ws='
+    version = 'v0.2.9-0.20261213145502-4f499931b16e'
+    hash = 'sha256-77Me5lh8uxdUT/fvJeFp9ktnWa2lvscuouv/SiKysfE='
 
   [mod.'github.com/sagernet/sing-shadowsocks2']
     version = 'v0.2.2-0.20261130040933-46f0d2cda3d6'
@@ -570,17 +558,21 @@ go = '1.26.11'
     version = 'v0.0.0-20261130040758-408285b2f496'
     hash = 'sha256-aLARElcePHNvaYvzQkxWpKMKkcnsVThbreFyELVHlA4='
 
+  [mod.'github.com/sagernet/sing-sstp']
+    version = 'v0.0.0-20261217042009-7984c15784a9'
+    hash = 'sha256-K6lZ2OX6I5SLA/JSX49Vwg3mh6E5vVZ9AvRFRm1wzY8='
+
   [mod.'github.com/sagernet/sing-tun']
-    version = 'v0.9.7-0.20261210153315-5f062b671157'
-    hash = 'sha256-A1R2aSz5pBtzwv4Y+V+T3GznF4W9KFmhSknVElnUzd4='
+    version = 'v0.9.7-0.20261217104837-1f4fbb5fdec8'
+    hash = 'sha256-QxIy7iy/MrSyU2sq0xxRLaA5MGXUuw26Bq+jv7ZLzTo='
 
   [mod.'github.com/sagernet/sing-usbip']
-    version = 'v0.0.0-20261207105222-acdb2783a594'
-    hash = 'sha256-PpxVThd1Y9v7fIfci3DzQNzq1tQ3TdkrBPaoipXOOpc='
+    version = 'v0.0.0-20261215065319-9b98aa2e5327'
+    hash = 'sha256-PN3fBTMccVmewb0uulihhnldc/LWaMqkZW2l9LafaSk='
 
   [mod.'github.com/sagernet/sing-vmess']
-    version = 'v0.2.9-0.20261130040717-f97239c0f17e'
-    hash = 'sha256-ttzUJ3+mKvqy6eUI4n1crUAmysVRxETLc6+UM6M5WDg='
+    version = 'v0.2.9-0.20261215040148-b26a184b5b73'
+    hash = 'sha256-2vTEWi2ZlEp7I3+JboH/0yNL+XSB9Xn88LFy9irTT1I='
 
   [mod.'github.com/sagernet/smux']
     version = 'v1.5.50-sing-box-mod.1'
@@ -591,8 +583,8 @@ go = '1.26.11'
     hash = 'sha256-hYXrnOB+w4upFZIJ6ngPXC3SPv6gvVKKFN9S3DA9w7E='
 
   [mod.'github.com/sagernet/wireguard-go']
-    version = 'v0.0.8-0.20261126003404-5825d8004736'
-    hash = 'sha256-QmsIp2FsitfM0YWkNfYRg8aTFIDHsM1V19sKmVbPdoY='
+    version = 'v0.0.8-0.20261213132850-1f513125c8ed'
+    hash = 'sha256-itmzTA3WYwJ7o5GdjYUmGnF81M8M7IRgGVSL7kv+rsw='
 
   [mod.'github.com/sagernet/ws']
     version = 'v0.0.0-20231204124109-acfe8907c854'
@@ -637,22 +629,6 @@ go = '1.26.11'
   [mod.'github.com/tailscale/web-client-prebuilt']
     version = 'v0.0.0-20260917222731-e0ed2d0d0fea'
     hash = 'sha256-uFqwOGMyJyZL2oJb+UA3aQGzp/sR0u1H21PpXOmx86s='
-
-  [mod.'github.com/tidwall/gjson']
-    version = 'v1.18.0'
-    hash = 'sha256-CO6hqDu8Y58Po6A01e5iTpwiUBQ5khUZsw7czaJHw0I='
-
-  [mod.'github.com/tidwall/match']
-    version = 'v1.1.1'
-    hash = 'sha256-M2klhPId3Q3T3VGkSbOkYl/2nLHnsG+yMbXkPkyrRdg='
-
-  [mod.'github.com/tidwall/pretty']
-    version = 'v1.2.1'
-    hash = 'sha256-S0uTDDGD8qr415Ut7QinyXljCp0TkL4zOIrlJ+9OMl8='
-
-  [mod.'github.com/tidwall/sjson']
-    version = 'v1.2.5'
-    hash = 'sha256-OYGNolkmL7E1Qs2qrQ3IVpQp5gkcHNU/AB/z2O+Myps='
 
   [mod.'github.com/tjfoc/gmsm']
     version = 'v1.4.1'
@@ -830,24 +806,6 @@ go = '1.26.11'
     packages = [
       'github.com/andybalholm/brotli',
       'github.com/andybalholm/brotli/matchfinder'
-    ]
-
-  [cacheModules.'github.com/anthropics/anthropic-sdk-go']
-    packages = [
-      'github.com/anthropics/anthropic-sdk-go',
-      'github.com/anthropics/anthropic-sdk-go/option',
-      'github.com/anthropics/anthropic-sdk-go/packages/jsonl',
-      'github.com/anthropics/anthropic-sdk-go/packages/pagination',
-      'github.com/anthropics/anthropic-sdk-go/packages/param',
-      'github.com/anthropics/anthropic-sdk-go/packages/respjson',
-      'github.com/anthropics/anthropic-sdk-go/packages/ssestream',
-      'github.com/anthropics/anthropic-sdk-go/shared',
-      'github.com/anthropics/anthropic-sdk-go/shared/constant'
-    ]
-    deps = [
-      'github.com/tidwall/gjson',
-      'github.com/tidwall/sjson',
-      'golang.org/x/sync'
     ]
 
   [cacheModules.'github.com/caddyserver/certmagic']
@@ -1032,6 +990,7 @@ go = '1.26.11'
   [cacheModules.'github.com/insomniacslk/dhcp']
     packages = [
       'github.com/insomniacslk/dhcp/dhcpv4',
+      'github.com/insomniacslk/dhcp/dhcpv6',
       'github.com/insomniacslk/dhcp/iana',
       'github.com/insomniacslk/dhcp/interfaces',
       'github.com/insomniacslk/dhcp/rfc1035label'
@@ -1166,26 +1125,6 @@ go = '1.26.11'
       'golang.org/x/sys'
     ]
 
-  [cacheModules.'github.com/openai/openai-go/v3']
-    packages = [
-      'github.com/openai/openai-go/v3',
-      'github.com/openai/openai-go/v3/conversations',
-      'github.com/openai/openai-go/v3/option',
-      'github.com/openai/openai-go/v3/packages/pagination',
-      'github.com/openai/openai-go/v3/packages/param',
-      'github.com/openai/openai-go/v3/packages/respjson',
-      'github.com/openai/openai-go/v3/packages/ssestream',
-      'github.com/openai/openai-go/v3/realtime',
-      'github.com/openai/openai-go/v3/responses',
-      'github.com/openai/openai-go/v3/shared',
-      'github.com/openai/openai-go/v3/shared/constant',
-      'github.com/openai/openai-go/v3/webhooks'
-    ]
-    deps = [
-      'github.com/tidwall/gjson',
-      'github.com/tidwall/sjson'
-    ]
-
   [cacheModules.'github.com/oschwald/maxminddb-golang']
     packages = [
       'github.com/oschwald/maxminddb-golang'
@@ -1274,11 +1213,6 @@ go = '1.26.11'
     deps = [
       'github.com/fsnotify/fsnotify',
       'github.com/sagernet/sing'
-    ]
-
-  [cacheModules.'github.com/sagernet/gomobile']
-    packages = [
-      'github.com/sagernet/gomobile'
     ]
 
   [cacheModules.'github.com/sagernet/netlink']
@@ -1388,6 +1322,15 @@ go = '1.26.11'
       'github.com/sagernet/sing'
     ]
 
+  [cacheModules.'github.com/sagernet/sing-ffi']
+    packages = [
+      'github.com/sagernet/sing-ffi/cmd/sing-ffi'
+    ]
+    deps = [
+      'github.com/sagernet/sing',
+      'github.com/spf13/cobra'
+    ]
+
   [cacheModules.'github.com/sagernet/sing-ikev2']
     packages = [
       'github.com/sagernet/sing-ikev2'
@@ -1395,6 +1338,8 @@ go = '1.26.11'
     deps = [
       'filippo.io/bigmod',
       'github.com/sagernet/sing',
+      'github.com/sagernet/sing-tun',
+      'go4.org/netipx',
       'golang.org/x/crypto',
       'golang.org/x/sys'
     ]
@@ -1422,6 +1367,7 @@ go = '1.26.11'
       'github.com/pierrec/lz4/v4',
       'github.com/pion/dtls/v3',
       'github.com/sagernet/sing',
+      'github.com/sagernet/sing-tun',
       'github.com/smallstep/pkcs7',
       'github.com/youmark/pkcs8',
       'golang.org/x/crypto',
@@ -1441,7 +1387,9 @@ go = '1.26.11'
       'github.com/google/certificate-transparency-go',
       'github.com/pierrec/lz4/v4',
       'github.com/sagernet/sing',
+      'github.com/sagernet/sing-tun',
       'github.com/tjfoc/gmsm',
+      'go4.org/netipx',
       'golang.org/x/crypto'
     ]
 
@@ -1512,6 +1460,15 @@ go = '1.26.11'
     deps = [
       'github.com/sagernet/sing',
       'golang.org/x/crypto'
+    ]
+
+  [cacheModules.'github.com/sagernet/sing-sstp']
+    packages = [
+      'github.com/sagernet/sing-sstp'
+    ]
+    deps = [
+      'github.com/sagernet/sing',
+      'github.com/sagernet/sing-tun'
     ]
 
   [cacheModules.'github.com/sagernet/sing-tun']
@@ -1620,33 +1577,6 @@ go = '1.26.11'
     ]
     deps = [
       'go.yaml.in/yaml/v3'
-    ]
-
-  [cacheModules.'github.com/tidwall/gjson']
-    packages = [
-      'github.com/tidwall/gjson'
-    ]
-    deps = [
-      'github.com/tidwall/match',
-      'github.com/tidwall/pretty'
-    ]
-
-  [cacheModules.'github.com/tidwall/match']
-    packages = [
-      'github.com/tidwall/match'
-    ]
-
-  [cacheModules.'github.com/tidwall/pretty']
-    packages = [
-      'github.com/tidwall/pretty'
-    ]
-
-  [cacheModules.'github.com/tidwall/sjson']
-    packages = [
-      'github.com/tidwall/sjson'
-    ]
-    deps = [
-      'github.com/tidwall/gjson'
     ]
 
   [cacheModules.'github.com/tjfoc/gmsm']
@@ -1764,7 +1694,6 @@ go = '1.26.11'
       'golang.org/x/net/html/atom',
       'golang.org/x/net/http/httpguts',
       'golang.org/x/net/http2',
-      'golang.org/x/net/http2/h2c',
       'golang.org/x/net/http2/hpack',
       'golang.org/x/net/idna',
       'golang.org/x/net/ipv4',
@@ -1806,6 +1735,18 @@ go = '1.26.11'
       'golang.org/x/text/transform',
       'golang.org/x/text/unicode/bidi',
       'golang.org/x/text/unicode/norm'
+    ]
+
+  [cacheModules.'golang.org/x/tools']
+    packages = [
+      'golang.org/x/tools/go/ast/edge',
+      'golang.org/x/tools/go/ast/inspector',
+      'golang.org/x/tools/go/gcexportdata',
+      'golang.org/x/tools/go/packages',
+      'golang.org/x/tools/go/types/objectpath'
+    ]
+    deps = [
+      'golang.org/x/sync'
     ]
 
   [cacheModules.'golang.zx2c4.com/wireguard/wgctrl']
@@ -1885,7 +1826,8 @@ go = '1.26.11'
       'google.golang.org/protobuf/types/known/anypb',
       'google.golang.org/protobuf/types/known/durationpb',
       'google.golang.org/protobuf/types/known/emptypb',
-      'google.golang.org/protobuf/types/known/timestamppb'
+      'google.golang.org/protobuf/types/known/timestamppb',
+      'google.golang.org/protobuf/types/known/wrapperspb'
     ]
 
   [cacheModules.'howett.net/plist']

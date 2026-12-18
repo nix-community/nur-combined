@@ -42,10 +42,6 @@ go = '1.26.0'
     version = 'v0.0.0-20200514113438-38f4b401e2be'
     hash = 'sha256-L3Ak4X2z7WXq7vMKuiHCOJ29nlpajUQ08Sfb9T0yP54='
 
-  [mod.'github.com/anthropics/anthropic-sdk-go']
-    version = 'v1.26.0'
-    hash = 'sha256-umO0tqRJNdRDJojBDbYOXlGPpSBj2aoOt7oNu3z+dyk='
-
   [mod.'github.com/anytls/sing-anytls']
     version = 'v0.0.11'
     hash = 'sha256-h4hlzewMHiSl+quM3kT84X/f0fCbjht066lySTYYMwE='
@@ -230,10 +226,6 @@ go = '1.26.0'
     version = 'v1.4.1'
     hash = 'sha256-rxLKFESoIyZNJril34W93nDhqH0FUdlk2WRlLc1jCz0='
 
-  [mod.'github.com/keybase/go-keychain']
-    version = 'v0.0.1'
-    hash = 'sha256-sIR5kxwDi1dzhA2vaaqG29bgN83KWl5KJ1LRSTcmF/w='
-
   [mod.'github.com/klauspost/compress']
     version = 'v1.19.1'
     hash = 'sha256-7aDl/b+nSvtpJDsi69itGEut75PiYekrkVxz1IqnzPk='
@@ -305,10 +297,6 @@ go = '1.26.0'
   [mod.'github.com/mitchellh/go-ps']
     version = 'v1.0.0'
     hash = 'sha256-HzxVHNLHZpnsBuPcub0G+9jjDcDOsxM/6wifbsxf7EY='
-
-  [mod.'github.com/openai/openai-go/v3']
-    version = 'v3.26.0'
-    hash = 'sha256-xrkyDHbIG7IL0JHPHoqRKS2eZ2XSawug62/aRtXWGh4='
 
   [mod.'github.com/oschwald/maxminddb-golang']
     version = 'v1.13.1'
@@ -515,32 +503,32 @@ go = '1.26.0'
     hash = 'sha256-SGrd4g7e1ADB/BsdXxchW+/pe7QhCpa+XH5OBal4IFo='
 
   [mod.'github.com/sagernet/sing']
-    version = 'v0.9.7-0.20261206004712-46da6330808e'
-    hash = 'sha256-HUHHSXn5YgR9xXAns7a3BvSZN2CbJzbTDQ7tZT/wbSk='
+    version = 'v0.9.7-0.20261215065025-7151e5119da6'
+    hash = 'sha256-oUrqD6r3DkCyOk8FdhiHAhbde6FQcARxNIryrId+QEg='
 
   [mod.'github.com/sagernet/sing-cloudflared']
-    version = 'v0.1.4-0.20261130041832-2a193a6e353e'
-    hash = 'sha256-GjRGqjMuSz3voZgzCJtcmvK8daLQFaESgL04jxg/43M='
+    version = 'v0.1.4-0.20261215151234-52a3a5dde868'
+    hash = 'sha256-mjyhHZOAwqPpwC5vB/VO3n2qGqLMCK9ahfJ5adWeLaQ='
 
   [mod.'github.com/sagernet/sing-mux']
     version = 'v0.3.10-0.20261130041420-bc4e03cf6f04'
     hash = 'sha256-pJBxUrQXdyGZK+Zp0Wh4wiAINEcEEHmV0AljhtXtSY8='
 
   [mod.'github.com/sagernet/sing-openconnect']
-    version = 'v0.1.1-0.20261203142749-a72ef1dd4ddf'
-    hash = 'sha256-IFiZB2fnCqHyavDSEDHmBacnZDs4Sq53wVFwogAdqFk='
+    version = 'v0.1.1-0.20261217090357-61861c9f342a'
+    hash = 'sha256-VMaDC6SFq2wjdIDi2QrcciNhrfu2PfXthdb8CkIkjog='
 
   [mod.'github.com/sagernet/sing-openvpn']
-    version = 'v0.1.1-0.20261125120933-494cce526aab'
-    hash = 'sha256-1bUOq5ubMFSAeElr6XChLwX9qUQJY5OM9ZiKUcCY0GA='
+    version = 'v0.1.1-0.20261215040643-541f0c235023'
+    hash = 'sha256-Nr9CpPbc16UkmxEwEQ7JdlOPa5senztQFgP4TlUlkO0='
 
   [mod.'github.com/sagernet/sing-quic']
     version = 'v0.7.2-0.20261207120018-a512d1004402'
     hash = 'sha256-zfCphn6bKzLh+lG6fWvxyVbn20Bywuu8ukqysHxnspA='
 
   [mod.'github.com/sagernet/sing-shadowsocks']
-    version = 'v0.2.9-0.20260929204512-65740e0f0e3e'
-    hash = 'sha256-88GGePHJRbbwPAgGXsdMoFmiimcLmEJBQcJc3iBE8Ws='
+    version = 'v0.2.9-0.20261213143948-b7c69cd26154'
+    hash = 'sha256-35uIL0Q/5e24OnowNdoBGKtDnLHamRqKjQXK1PAghGo='
 
   [mod.'github.com/sagernet/sing-shadowsocks2']
     version = 'v0.2.2-0.20261130040933-46f0d2cda3d6'
@@ -555,12 +543,12 @@ go = '1.26.0'
     hash = 'sha256-aLARElcePHNvaYvzQkxWpKMKkcnsVThbreFyELVHlA4='
 
   [mod.'github.com/sagernet/sing-tun']
-    version = 'v0.9.7-0.20261210153310-9920e8469dfc'
-    hash = 'sha256-c1LEF/rs9IJ7/FBl/PbZHFvaQGNvKoTaTkAbj3SRl9w='
+    version = 'v0.9.7-0.20261215065133-72d5a0b1f096'
+    hash = 'sha256-uh448M4kZggqWuxAfpz+Pw81mfbs/HoYqJJHaurbND8='
 
   [mod.'github.com/sagernet/sing-usbip']
-    version = 'v0.0.0-20261207105222-acdb2783a594'
-    hash = 'sha256-PpxVThd1Y9v7fIfci3DzQNzq1tQ3TdkrBPaoipXOOpc='
+    version = 'v0.0.0-20261215065319-9b98aa2e5327'
+    hash = 'sha256-PN3fBTMccVmewb0uulihhnldc/LWaMqkZW2l9LafaSk='
 
   [mod.'github.com/sagernet/sing-vmess']
     version = 'v0.2.9-0.20261130040717-f97239c0f17e'
@@ -571,12 +559,12 @@ go = '1.26.0'
     hash = 'sha256-8qcsBtXTuvDGuEbZmzqxDWEaNniBhstcZq2w8fRyISk='
 
   [mod.'github.com/sagernet/tailscale']
-    version = 'v1.102.1-sing-box-1.14-mod.5.0.20261019070639-79c1732442a9'
-    hash = 'sha256-Gk59oIoskhGnHNwcWhWLmPR9ghoBsjF9dG3lHp/TO7c='
+    version = 'v1.102.1-sing-box-1.14-mod.5.0.20261213132550-c303525bc0f0'
+    hash = 'sha256-wXh1j5iqJHcgwHTjKX2TgoxparWkeAoHYq7jsHP8FEg='
 
   [mod.'github.com/sagernet/wireguard-go']
-    version = 'v0.0.8-0.20261125120826-afd160a056dc'
-    hash = 'sha256-ZbpWQr1Ce922+zEom11A+DLIAxGJDhg+62+BvC5WWyc='
+    version = 'v0.0.8-0.20261213132849-e688beddfd07'
+    hash = 'sha256-YlDAd3x/MU/jAYxTDve/QkhFdYSsQsa3SAKfXn4jwLI='
 
   [mod.'github.com/sagernet/ws']
     version = 'v0.0.0-20231204124109-acfe8907c854'
@@ -621,22 +609,6 @@ go = '1.26.0'
   [mod.'github.com/tailscale/web-client-prebuilt']
     version = 'v0.0.0-20250124233751-d4cd19a26976'
     hash = 'sha256-hcBR5fpJyukPgiDgRA9tItBAM/Y+iyRlrY2EW60kb3E='
-
-  [mod.'github.com/tidwall/gjson']
-    version = 'v1.18.0'
-    hash = 'sha256-CO6hqDu8Y58Po6A01e5iTpwiUBQ5khUZsw7czaJHw0I='
-
-  [mod.'github.com/tidwall/match']
-    version = 'v1.1.1'
-    hash = 'sha256-M2klhPId3Q3T3VGkSbOkYl/2nLHnsG+yMbXkPkyrRdg='
-
-  [mod.'github.com/tidwall/pretty']
-    version = 'v1.2.1'
-    hash = 'sha256-S0uTDDGD8qr415Ut7QinyXljCp0TkL4zOIrlJ+9OMl8='
-
-  [mod.'github.com/tidwall/sjson']
-    version = 'v1.2.5'
-    hash = 'sha256-OYGNolkmL7E1Qs2qrQ3IVpQp5gkcHNU/AB/z2O+Myps='
 
   [mod.'github.com/tjfoc/gmsm']
     version = 'v1.4.1'
@@ -806,24 +778,6 @@ go = '1.26.0'
     packages = [
       'github.com/andybalholm/brotli',
       'github.com/andybalholm/brotli/matchfinder'
-    ]
-
-  [cacheModules.'github.com/anthropics/anthropic-sdk-go']
-    packages = [
-      'github.com/anthropics/anthropic-sdk-go',
-      'github.com/anthropics/anthropic-sdk-go/option',
-      'github.com/anthropics/anthropic-sdk-go/packages/jsonl',
-      'github.com/anthropics/anthropic-sdk-go/packages/pagination',
-      'github.com/anthropics/anthropic-sdk-go/packages/param',
-      'github.com/anthropics/anthropic-sdk-go/packages/respjson',
-      'github.com/anthropics/anthropic-sdk-go/packages/ssestream',
-      'github.com/anthropics/anthropic-sdk-go/shared',
-      'github.com/anthropics/anthropic-sdk-go/shared/constant'
-    ]
-    deps = [
-      'github.com/tidwall/gjson',
-      'github.com/tidwall/sjson',
-      'golang.org/x/sync'
     ]
 
   [cacheModules.'github.com/anytls/sing-anytls']
@@ -1153,26 +1107,6 @@ go = '1.26.0'
     deps = [
       'golang.org/x/net',
       'golang.org/x/sys'
-    ]
-
-  [cacheModules.'github.com/openai/openai-go/v3']
-    packages = [
-      'github.com/openai/openai-go/v3',
-      'github.com/openai/openai-go/v3/conversations',
-      'github.com/openai/openai-go/v3/option',
-      'github.com/openai/openai-go/v3/packages/pagination',
-      'github.com/openai/openai-go/v3/packages/param',
-      'github.com/openai/openai-go/v3/packages/respjson',
-      'github.com/openai/openai-go/v3/packages/ssestream',
-      'github.com/openai/openai-go/v3/realtime',
-      'github.com/openai/openai-go/v3/responses',
-      'github.com/openai/openai-go/v3/shared',
-      'github.com/openai/openai-go/v3/shared/constant',
-      'github.com/openai/openai-go/v3/webhooks'
-    ]
-    deps = [
-      'github.com/tidwall/gjson',
-      'github.com/tidwall/sjson'
     ]
 
   [cacheModules.'github.com/oschwald/maxminddb-golang']
@@ -1592,33 +1526,6 @@ go = '1.26.0'
     ]
     deps = [
       'go.yaml.in/yaml/v3'
-    ]
-
-  [cacheModules.'github.com/tidwall/gjson']
-    packages = [
-      'github.com/tidwall/gjson'
-    ]
-    deps = [
-      'github.com/tidwall/match',
-      'github.com/tidwall/pretty'
-    ]
-
-  [cacheModules.'github.com/tidwall/match']
-    packages = [
-      'github.com/tidwall/match'
-    ]
-
-  [cacheModules.'github.com/tidwall/pretty']
-    packages = [
-      'github.com/tidwall/pretty'
-    ]
-
-  [cacheModules.'github.com/tidwall/sjson']
-    packages = [
-      'github.com/tidwall/sjson'
-    ]
-    deps = [
-      'github.com/tidwall/gjson'
     ]
 
   [cacheModules.'github.com/tjfoc/gmsm']
