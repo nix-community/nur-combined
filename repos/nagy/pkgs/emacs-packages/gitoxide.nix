@@ -5,8 +5,8 @@
   ...
 }:
 let
-  # updated 2026-12-18
-  upstream = builtins.getFlake "github:nagy/emacs-gitoxide/13c72c139211092429ca0afea3b3117f7a94c89d";
+  # updated 2026-12-19
+  upstream = builtins.getFlake "github:nagy/emacs-gitoxide/f85ceafb5850ef2553d456b16a42df213b6e1229";
   upstreamPackage = upstream.packages.${pkgs.stdenv.hostPlatform.system}.gitoxide;
 in
 (mkEmacsPackage {
