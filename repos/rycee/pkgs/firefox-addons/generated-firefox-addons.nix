@@ -53,10 +53,10 @@
     };
     "7tv-new" = buildMozillaXpiAddon {
       pname = "7tv-new";
-      version = "1.11.4";
+      version = "1.11.5";
       addonId = "seventv-next@7tv.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5376541/7tv_new-1.11.4.xpi";
-      sha256 = "ea343d1f3dd2b97b8fbd69854208a85cbf44db1bb9ad62173f353b343eb7e752";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5420952/7tv_new-1.11.5.xpi";
+      sha256 = "ea255ddb07eea3294c7860dd37a37c1c927080ad9f985ea61a89474bad78b1d7";
       meta = with lib;
       {
         description = "Improve your viewing experience with 7TV on Twitch and YouTube with new features, emotes, vanity and performance.";
@@ -929,10 +929,10 @@
     };
     "aw-watcher-web" = buildMozillaXpiAddon {
       pname = "aw-watcher-web";
-      version = "0.6.0";
+      version = "0.6.1";
       addonId = "{ef87d84c-2127-493f-b952-5b4e744245bc}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5014296/aw_watcher_web-0.6.0.xpi";
-      sha256 = "dc0979bb513a251c607ee0721b87d4c9d914a4f2ac2bf02ff6b39056f65a8568";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5424805/aw_watcher_web-0.6.1.xpi";
+      sha256 = "010cc4a4f9c4126ffc767b10428ed824473537483a8e6762cbac46c0020abe44";
       meta = with lib;
       {
         homepage = "https://github.com/ActivityWatch/aw-watcher-web";
@@ -1016,10 +1016,10 @@
     };
     "batchcamp" = buildMozillaXpiAddon {
       pname = "batchcamp";
-      version = "2.2.0";
+      version = "2.2.1";
       addonId = "{d44fa1f9-1400-401d-a79e-650d466ec6d6}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5054838/batchcamp-2.2.0.xpi";
-      sha256 = "32a16510fed691f086bf28e1384b167367616782c92c34cfdc29b20b2acaf382";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5423152/batchcamp-2.2.1.xpi";
+      sha256 = "fe7c5e9a8d7de399acdbc6d3e3ed65b756bddee73aed084263ee8da6ae8f4ace";
       meta = with lib;
       {
         homepage = "https://deejay.tools";
@@ -1378,10 +1378,10 @@
     };
     "bitwarden" = buildMozillaXpiAddon {
       pname = "bitwarden";
-      version = "2026.11.1";
+      version = "2026.11.2";
       addonId = "{446900e4-71c2-419f-a6a7-df9c091e268b}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5382183/bitwarden_password_manager-2026.11.1.xpi";
-      sha256 = "ef8bf79f0deb003ff4b1a888327e4dc5122d4e6f8cc14e4920e8246266c815ee";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5423211/bitwarden_password_manager-2026.11.2.xpi";
+      sha256 = "c14295d6e4f72220ad9123eb4ea79e081292c8573b7cb35aaa08febdbb843448";
       meta = with lib;
       {
         homepage = "https://bitwarden.com";
@@ -1553,10 +1553,10 @@
     };
     "bramble" = buildMozillaXpiAddon {
       pname = "bramble";
-      version = "1.46.0";
+      version = "1.47.0";
       addonId = "firefox@bramble.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5405403/bramble-1.46.0.xpi";
-      sha256 = "2a0b379b5663dc0e47d2a6e73bc4eff0a1cb4a74e459ac7a982c962af7d8bb93";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5424836/bramble-1.47.0.xpi";
+      sha256 = "2f78d3e74f4b2e88e697d864a1a351af66e12dc13635eb34645ff56cd31a2723";
       meta = with lib;
       {
         homepage = "https://bramble.sh";
@@ -3376,7 +3376,7 @@
       meta = with lib;
       {
         homepage = "https://dictionariez.pnl.dev";
-        description = "A customizable dictionary extension that supports double-click lookups in 20+ languages, 1000+ dictionaries, select any text to speech and Flashcards/Anki integration.";
+        description = "A customizable popup dictionary extension that supports double-click lookups in 20+ languages, 1000+ dictionaries, select any text to speech, flashcards creation and study,  text translation and export to Anki.";
         license = licenses.gpl2;
         mozPermissions = [
           "activeTab"
@@ -7597,10 +7597,10 @@
     };
     "lastpass-password-manager" = buildMozillaXpiAddon {
       pname = "lastpass-password-manager";
-      version = "4.157.0";
+      version = "4.159.1";
       addonId = "support@lastpass.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5210227/lastpass_password_manager-4.157.0.xpi";
-      sha256 = "8a5a1ca5f8c6b5a86f0fe19b069c9f373441cff5f13a48036dc6dc5cf4798ba1";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5413118/lastpass_password_manager-4.159.1.xpi";
+      sha256 = "f09ff9bb4de6710fa7a479df5205b88eda5925230b4af516fc3eaa0f49f4da6e";
       meta = with lib;
       {
         homepage = "https://lastpass.com/";
@@ -8356,10 +8356,10 @@
     };
     "lichess-tools-by-siderite" = buildMozillaXpiAddon {
       pname = "lichess-tools-by-siderite";
-      version = "2.5.18";
+      version = "2.5.19";
       addonId = "{052ad9f9-a99a-483b-bd8b-67e1a7065548}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5404044/lichess_tools_by_siderite-2.5.18.xpi";
-      sha256 = "2d1df272a81d7d00ad7f7b70244437b136cf30110badfc56b8c9097801c7f70e";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5421927/lichess_tools_by_siderite-2.5.19.xpi";
+      sha256 = "db21d7f08dea9630800cf1739ec0606a8ef0d6b3f60a89d11cefa9ea0bfebbd7";
       meta = with lib;
       {
         homepage = "https://siderite.dev/LiChessTools/";
@@ -9809,10 +9809,10 @@
     };
     "mergify" = buildMozillaXpiAddon {
       pname = "mergify";
-      version = "1.12.1";
+      version = "1.12.2";
       addonId = "d1b33d6a57c463f0daef4abfb625edddd1c2d5d9@mergify.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5400822/mergify-1.12.1.xpi";
-      sha256 = "797f7f472e9a6b16c0c303142dff1f652c324e8fdeae57583dcb47f406dcb096";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5420709/mergify-1.12.2.xpi";
+      sha256 = "32de2dafac3638f92f9c829e12fda5babca7474074d47a8a4bb2087805eac57c";
       meta = with lib;
       {
         description = "Mergify extension for GitHub";
@@ -9826,10 +9826,10 @@
     };
     "metager-suche" = buildMozillaXpiAddon {
       pname = "metager-suche";
-      version = "1.35";
+      version = "1.36";
       addonId = "firefoxextension@metager.de";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5262082/metager_suche-1.35.xpi";
-      sha256 = "4eff9fa6692014d63e8c5c8eb631f33cdc3054806264470031b2e64bf108b194";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5420572/metager_suche-1.36.xpi";
+      sha256 = "416a0b3324e96ffba7ca540a360f1fb6c84ac6b117dee83605dbe21f9af33868";
       meta = with lib;
       {
         homepage = "https://metager.org/kontakt";
@@ -10806,10 +10806,10 @@
     };
     "onepassword-password-manager" = buildMozillaXpiAddon {
       pname = "onepassword-password-manager";
-      version = "8.12.48.25";
+      version = "8.12.50.20";
       addonId = "{d634138d-c276-4fc8-924b-40a0ea21d284}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5337231/1password_x_password_manager-8.12.48.25.xpi";
-      sha256 = "1f488daaf66b75400ba13682b61fa72d56e054a6cc4c1f8bdae2a9538ae2237d";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5408630/1password_x_password_manager-8.12.50.20.xpi";
+      sha256 = "a080d672b921509edcfa99320dc7607125d73d2c03c8ed627295f29df28d498d";
       meta = with lib;
       {
         homepage = "https://1password.com";
@@ -11516,10 +11516,10 @@
     };
     "print-friendly-pdf" = buildMozillaXpiAddon {
       pname = "print-friendly-pdf";
-      version = "7.13.0";
+      version = "7.14.0";
       addonId = "jid0-YQz0l1jthOIz179ehuitYAOdBEs@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5389963/print_friendly_pdf-7.13.0.xpi";
-      sha256 = "0e6476af0c2866dcfd75886be76de93b7703c7cc52cf8af48e51028d627519fa";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5422759/print_friendly_pdf-7.14.0.xpi";
+      sha256 = "98bafb816dc6e6c81209c13d0d7867236d828466448a069bb0a86aea0a142601";
       meta = with lib;
       {
         homepage = "https://www.printfriendly.com/";
@@ -12217,10 +12217,10 @@
     };
     "proton-vpn" = buildMozillaXpiAddon {
       pname = "proton-vpn";
-      version = "1.3.16";
+      version = "1.3.17";
       addonId = "vpn@proton.ch";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5385345/proton_vpn_firefox_extension-1.3.16.xpi";
-      sha256 = "e8976352c879e4336446595233d3f4818a916765f2a75d49b65d2d6b4c127104";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5422965/proton_vpn_firefox_extension-1.3.17.xpi";
+      sha256 = "81461f835738e94c2c4e8baf916486f6ced197d16150b18a61a11c23e9f8d7f1";
       meta = with lib;
       {
         homepage = "https://protonvpn.com/";
@@ -18452,10 +18452,10 @@
     };
     "yomitan" = buildMozillaXpiAddon {
       pname = "yomitan";
-      version = "26.11.25.0";
+      version = "26.12.8.0";
       addonId = "{6b733b82-9261-47ee-a595-2dda294a4d08}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5332239/yomitan-26.11.25.0.xpi";
-      sha256 = "a04b0d24ae1392ba1d0a9d15f3e3ebbac19388d33ca4add605d49c3b445a6886";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5424583/yomitan-26.12.8.0.xpi";
+      sha256 = "3094fcfbeb49763c68ad3d3db63fdcdb5a9f49938f03ce45348f312d77ef233a";
       meta = with lib;
       {
         homepage = "https://github.com/themoeway/yomitan";
@@ -18511,10 +18511,10 @@
     };
     "youtube-auto-hd-fps" = buildMozillaXpiAddon {
       pname = "youtube-auto-hd-fps";
-      version = "1.21.1";
+      version = "1.21.2";
       addonId = "avi6106@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5366597/youtube_auto_hd_fps-1.21.1.xpi";
-      sha256 = "5fba3866de39fb255879ed09baa05a6e406b063746225fee0a466051afa2b018";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5422576/youtube_auto_hd_fps-1.21.2.xpi";
+      sha256 = "f9d65e2868a4698ffb216114f8154dc4e55f7ac251de6a78de14d6992ec82f2e";
       meta = with lib;
       {
         homepage = "https://avi12.com/youtube-auto-hd";
@@ -18713,10 +18713,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.13";
+      version = "18.12.15";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5398602/youtube_subscription_groups-18.12.13.xpi";
-      sha256 = "5392c930a0e87bc46c5dd2c4dec6a405631a528b423e7007a904101f145cdc5f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5420759/youtube_subscription_groups-18.12.15.xpi";
+      sha256 = "65ed15e22ecb576fbb51cb895e0d6a4cb916137d040b3db3bd48b0a881407254";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
