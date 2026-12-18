@@ -3,17 +3,17 @@
 { fetchurl, stdenv }:
 
 let
-  version = "0.0.162";
+  version = "0.0.245";
   sources = {
     "x86_64-linux" = {
-      name = "JetBrains.kotlin-server-0.0.162-linux-x64.zip";
-      url = "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/JetBrains/vsextensions/kotlin-server/0.0.162/vspackage?targetPlatform=linux-x64";
-      hash = "sha256-hFt/6xz0pZrzjv2AT2gwstCcZooKBlt4MrVeH/IfH/g=";
+      name = "JetBrains.kotlin-server-0.0.245-linux-x64.zip";
+      url = "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/JetBrains/vsextensions/kotlin-server/0.0.245/vspackage?targetPlatform=linux-x64";
+      hash = "sha256-QSA9PceSyGPMfPaczngF8hzauDloBISTO3iQNQUE9pk=";
     };
     "aarch64-linux" = {
-      name = "JetBrains.kotlin-server-0.0.162-linux-arm64.zip";
-      url = "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/JetBrains/vsextensions/kotlin-server/0.0.162/vspackage?targetPlatform=linux-arm64";
-      hash = "sha256-nknkLhVUUwRTILn7pwFXs7BHYQJFd7AYyDsFX/oWge0=";
+      name = "JetBrains.kotlin-server-0.0.245-linux-arm64.zip";
+      url = "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/JetBrains/vsextensions/kotlin-server/0.0.245/vspackage?targetPlatform=linux-arm64";
+      hash = "sha256-hcAFeX0dFv4hT1lVKSl/Tpr1V1MqssT3E1SI2JnyObA=";
     };
   };
   source =
