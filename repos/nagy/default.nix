@@ -36,6 +36,7 @@ let
               # of it; the header's `Package-Requires` resolve in the merged set.
               mkEmacsPackage =
                 args:
+                # updated 2026-12-13
                 (builtins.getFlake "github:nagy/common/2634c23eaab6279462b74ad396b3f127f7137937").lib.mkEmacsPackage
                   (
                     args

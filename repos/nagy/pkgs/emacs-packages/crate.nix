@@ -5,6 +5,7 @@
   ...
 }:
 let
+  # updated 2026-12-17
   upstream = builtins.getFlake "github:nagy/crate.el/072784b1efb07d276d79e11e92bf33cba31538ae";
 in
 # Built here rather than taken from the flake: the flake's `Package-Requires'

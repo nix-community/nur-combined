@@ -7,6 +7,7 @@ let
   self = import ../. { inherit pkgs; };
   # Upstream maintains the package and its meta; the locked flake reference is
   # pure-eval safe, so flake.nix needs no input for it.
+  # updated 2026-11-21
   jsonrpc-httpproxy =
     (builtins.getFlake "github:nagy/jsonrpc-httpproxy/36be7e06b01e66305fe30b99053a1b8133b8a7d0")
     .packages.${pkgs.stdenv.hostPlatform.system}.jsonrpc-httpproxy;

@@ -6,6 +6,7 @@
   ...
 }:
 let
+  # updated 2026-12-02
   upstream = builtins.getFlake "github:nagy/emacs-bruvtab/6baebf55bc2080e7b55d76d27c1ead1d546e0e45";
   # `bruvtab' is not a nixpkgs attribute, so the CLI cannot be a
   # `;; NIX-EMACS-PROGRAM:' annotation; pin its store path here instead.  Same

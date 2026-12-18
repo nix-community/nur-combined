@@ -8,6 +8,7 @@
   ...
 }:
 let
+  # updated 2026-12-17
   upstream = builtins.getFlake "github:nagy/emacs-gitlab-modes/16338067aa7a9da8e00f9caa2c7ad8365635afa2";
 in
 (mkEmacsPackage {

@@ -5,6 +5,7 @@
   ...
 }:
 let
+  # updated 2026-12-16
   upstream = builtins.getFlake "github:nagy/emacs-map-extras/b40de7b04f80885b9d3c15a9b87312e7595ace4b";
 in
 (mkEmacsPackage {

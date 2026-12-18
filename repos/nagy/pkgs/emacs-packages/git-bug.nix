@@ -5,6 +5,7 @@
   ...
 }:
 let
+  # updated 2026-12-11
   upstream = builtins.getFlake "github:nagy/emacs-git-bug/5eb5ebbc8ac4a6172920426aacc7a683a53de60a";
 in
 (mkEmacsPackage {
