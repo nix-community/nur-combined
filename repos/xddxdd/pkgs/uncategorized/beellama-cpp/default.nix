@@ -16,8 +16,8 @@
 }:
 
 let
-  version = "0.5.1";
-  hash = "sha256-yozdbP+9w7Y5ZdsZzX2OAf2qOLh+sslpUJr4ubRY34M=";
+  version = "0.5.2";
+  hash = "sha256-/hGA3YgpPt0Adc7IMfX5HTMIBaX3j6TPN8evnDq1z08=";
 
   effectiveStdenv = if cudaSupport then cudaPackages.backendStdenv else stdenv;
 in
