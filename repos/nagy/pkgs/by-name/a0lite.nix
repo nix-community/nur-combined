@@ -1,0 +1,38 @@
+{
+  lib,
+  python3,
+  fetchFromGitHub,
+  nix-update-script,
+}:
+
+python3.pkgs.buildPythonApplication (finalAttrs: {
+  pname = "a0lite";
+  version = "0.16.0";
+  pyproject = true;
+
+  src = fetchFromGitHub {
+    owner = "agent0ai";
+    repo = "a0lite";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-Nx3GRPryEXfPS/E1T0DLNSw2YNz//k6iLFKGQBsXBKQ=";
+  };
+
+  build-system = [
+    python3.pkgs.hatchling
+  ];
+
+  pythonImportsCheck = [
+    "a0lite"
+  ];
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
+    description = "Agent Zero Lite - a simple, extensible, reliable agent";
+    homepage = "https://github.com/agent0ai/a0lite";
+    changelog = "https://github.com/agent0ai/a0lite/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ nagy ];
+    mainProgram = "a0lite";
+  };
+})
