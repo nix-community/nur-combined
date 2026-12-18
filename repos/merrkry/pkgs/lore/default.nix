@@ -15,16 +15,16 @@ rustPlatform.buildRustPackage (finalAttrs: {
   __structuredAttrs = true;
 
   pname = "lore";
-  version = "0.16.0";
+  version = "0.16.1";
 
   src = fetchFromGitHub {
     owner = "EpicGames";
     repo = "lore";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-1yXHCmL35t2HrssFvQNA8F36NCUy6oFFbsD7W67MneA=";
+    hash = "sha256-a10opSwSHyknimJ0ozfl7Mcytj5iJguf0S81s4LUl/E=";
   };
 
-  cargoHash = "sha256-GB59nkvGk3B87ax9QSQx3y43U3Qpj7EKTx7/efSFDok=";
+  cargoHash = "sha256-NGR/UX2OUNhuYFPYlA6W/343xFq1mx+moAMjvH1IfJs=";
 
   outputs = [
     "out"
