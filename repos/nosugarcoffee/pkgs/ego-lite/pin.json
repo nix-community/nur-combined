@@ -9,7 +9,7 @@
     "x86_64-darwin": "x64"
   },
   "hash": {
-    "aarch64-darwin": "sha256-2F2nWNv7KaL8GyhEAeXBp7sXWrfz6q6ViC5JAkzEeuY=",
-    "x86_64-darwin": "sha256-VjjzPSzzyl0QwZ0rwq4QeDrBStB8d0qqayEGX287fFs="
+    "aarch64-darwin": "sha256-3scrw136adxbHpSZwR6S145CLB1xAbtNpLCKAR2Exis=",
+    "x86_64-darwin": "sha256-t6M6oIVWCxb3HrwHLBvI/IKT+x5sxeJyqTqmIcBBoCM="
   }
 }
