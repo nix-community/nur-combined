@@ -31,7 +31,22 @@ let
   available = p: names: map (n: builtins.getAttr n p)
     (builtins.filter (n: builtins.hasAttr n p) names);
 
-  version = "2.23.1";
+  # Some libraries live in a non-default nixpkgs output and cannot be named in
+  # `clientLibs` above: lame and krb5 keep the .so files in `.lib`, while
+  # libidn2's default output is its `bin` output.  The guards keep evaluation
+  # working on older channels where one of the attributes may be absent.
+  #
+  # These became necessary with 2.34.1: the vendor stopped bundling
+  # libmp3lame.so.0 and its ZTE libcurl links libidn2.so.0, while the
+  # libclipboard/libwinpr3 helper (dlopen'ed for clipboard redirection) needs
+  # krb5.  libXv covers the vendor libavdevice which links libXv.so.1.
+  extraClientLibs = p:
+    lib.optional (p ? lame) (p.lame.lib or p.lame)
+    ++ lib.optional (p ? krb5) (p.krb5.lib or p.krb5)
+    ++ lib.optional (p ? libidn2) (p.libidn2.out or p.libidn2)
+    ++ lib.optional (p ? libXv) p.libXv;
+
+  version = "2.34.1";
 
   deps = import ./deps.nix { inherit lib stdenv fetchurl dpkg perl version; };
   inherit (deps) openssl11 debianLibs;
@@ -39,14 +54,16 @@ let
   shims = import ./shims.nix { inherit pkgs stdenv version; };
   inherit (shims) keyboardFix displayFix;
 
-  # The download endpoint is a "latest" short link maintained by the vendor; the
-  # hash pins the exact build.  If the vendor publishes a new version the hash
-  # mismatch fails the build on purpose — bump `version` and `hash` together.
+  # The download page hands out a version-specific short link; after the
+  # 2.34.1 release the old link (ad2bcdde85d84d6a) kept serving 2.23.1, so the
+  # URL has to be bumped together with `version` and `hash`.  The current
+  # UOS x86_64 link is the `subUrl` returned by the page's API:
+  #   https://soho.komect.com/cube/h5/user/download/urls/v2/1
   # Human-readable download page: https://soho.komect.com/clientDownload
   src = fetchurl {
     name = "CMCC-JTYDN-UOSx86-${version}.deb";
-    url = "https://dl.soho.komect.com/upgrade/download/app/ad2bcdde85d84d6a";
-    hash = "sha256-ZfpaCT1zv+9AcwSzLtRaHHYdSxBevc+i/+pn6d51EgI=";
+    url = "https://dl.soho.komect.com/upgrade/download/app/30da850f4d54377a";
+    hash = "sha256-S4p+LNuobRDcyeALJcfxN3ne4M+iCZIFzuTbV2mLzPQ=";
   };
 
   # Small helper: render a bash script with an explicit interpreter path, so it
@@ -160,6 +177,8 @@ SCRIPT_EOF
 
       state="''${XDG_DATA_HOME:-$HOME/.local/share}/cmcc-jtydn/${version}/app"
       addon="$state/resources/app.asar.unpacked/node_modules/chuanyunAddOn/ccsdk/uos"
+      # netdetectAddOn is no longer shipped in 2.34.1 (the vendor postinst still
+      # mentions it); the conditionals below tolerate it being absent.
       netdetect="$state/resources/app.asar.unpacked/node_modules/netdetectAddOn/ntsdk"
       qoe_dir="$state/resources/app.asar.unpacked/node_modules/chuanyunAddOn-zte/ccsdk"
 
@@ -168,7 +187,7 @@ SCRIPT_EOF
       #   1. the FHS sandbox (nixpkgs: current glibc, gtk3, X11, our OpenSSL 1.1)
       #   2. Debian 10 libraries for the sonames nixpkgs dropped long ago
       #      (libjpeg.so.8, libx264.so.155, libaom.so.0, ...)
-      #   3. the vendor bundle (Qt 5.12, FFmpeg 58, GStreamer, ICU)
+      #   3. the vendor bundle (Qt 5.11.3, FFmpeg 58, GStreamer, ICU)
       #
       # The vendor directory used to come first.  That is what made the client
       # die with "version `GLIBC_2.x' not found": its libm/libmount/libpcre2
@@ -186,6 +205,13 @@ SCRIPT_EOF
       fi
       if [ -d "$netdetect/lib" ]; then
         libpath="$libpath:$netdetect/lib"
+      fi
+      # The ZTE branch's own libraries (uSmartView / QoEAgent / bootCypc).
+      # bootCypc still carries a stale build-machine RUNPATH
+      # (/home/chuanyunAddon-zte/ccsdk/lib), so libvdconn.so.1 is only found
+      # when this vendor layer is on LD_LIBRARY_PATH.
+      if [ -d "$qoe_dir/lib" ]; then
+        libpath="$libpath:$qoe_dir/lib"
       fi
       export LD_LIBRARY_PATH="$libpath''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
@@ -249,7 +275,7 @@ SCRIPT_EOF
         export LD_PRELOAD="$preload''${LD_PRELOAD:+:$LD_PRELOAD}"
       fi
 
-      # Qt 5.12 here is not scale-aware: on a HiDPI screen it sees the physical
+      # Qt 5.11.3 here is not scale-aware: on a HiDPI screen it sees the physical
       # size (e.g. 3840x2160) and asks the guest for it, which some cloud PCs
       # cannot drive (black screen).  A scale-aware client would ask for the
       # *logical* size, so cap the request at physical * 96 / Xft.dpi.  Only the
@@ -415,7 +441,8 @@ SCRIPT_EOF
       "libXdmcp"
       "libXxf86vm"
 
-      # The netdetect addon shells out to `iw` to look at the wireless link.
+      # The (older) netdetect addon shells out to `iw` to look at the wireless
+      # link; kept in case the addon is present again.
       "iw"
 
       # Tools the launcher and the app expect in a normal distro PATH, plus
@@ -427,7 +454,7 @@ SCRIPT_EOF
   fhs = buildFHSEnv {
     name = "cmcc-jtydn-fhs";
 
-    targetPkgs = p: available p clientLibs
+    targetPkgs = p: available p clientLibs ++ extraClientLibs p
     # Not plain attribute names: the locally built OpenSSL 1.1, the Debian 10
     # library set, and `glibc.bin` (ldd for the --check-libs self-check).
     ++ [ debianLibs openssl11 p.glibc.bin ];
@@ -490,7 +517,7 @@ SCRIPT_EOF
   redirectFhs = buildFHSEnv {
     name = "cmcc-jtydn-redirect-fhs";
 
-    targetPkgs = p: available p clientLibs ++ [ debianLibs ];
+    targetPkgs = p: available p clientLibs ++ extraClientLibs p ++ [ debianLibs ];
 
     # the vendor tree is read-only, so give the daemon writable state instead
     extraBwrapArgs = [
@@ -523,12 +550,12 @@ SCRIPT_EOF
 
       if [ ! -f "$state/.complete" ]; then
         # Two clients started at once must not rm -rf each other's copy, and an
-        # interrupted copy must not leave a 1.1 GB directory behind.
+        # interrupted copy must not leave a ~915 MiB directory behind.
         ${coreutils}/bin/mkdir -p "''${state%/*}"
         exec 9>"$state.lock"
         ${util-linux}/bin/flock 9
         if [ ! -f "$state/.complete" ]; then
-          echo "cmcc-jtydn: preparing a writable copy of the client in $state (about 1.1 GB, first run only)" >&2
+          echo "cmcc-jtydn: preparing a writable copy of the client in $state (about 915 MiB, first run only)" >&2
           tmp="$state.tmp.$$"
           cleanup_tmp() {
             if [ -n "''${tmp:-}" ]; then

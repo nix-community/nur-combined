@@ -7,11 +7,11 @@
 | 属性 | 说明 | 平台 | 许可 |
 | --- | --- | --- | --- |
 | `font-sarasa-nerd` | Sarasa Term SC Nerd 字体 | 全平台 | OFL |
-| `cmcc-jtydn` | 中国移动云电脑客户端（家庭云电脑 / 川云 VDI，2.23.1） | `x86_64-linux` | 专有（unfree） |
+| `cmcc-jtydn` | 中国移动云电脑客户端（家庭云电脑 / 川云 VDI，2.34.1） | `x86_64-linux` | 专有（unfree） |
 | `baidunetdisk` | 百度网盘 Linux 客户端（8.9.7） | `x86_64-linux` | 专有（unfree） |
 
-`cmcc-jtydn` 是打包好的厂商二进制：`nix build` 会下载厂商 `.deb`（约 235 MB）并组装一个
-`buildFHSEnv`，第一次运行再把客户端复制成 1.1 GB 的可写副本。细节、依赖和已知限制见
+`cmcc-jtydn` 是打包好的厂商二进制：`nix build` 会下载厂商 `.deb`（约 195 MiB）并组装一个
+`buildFHSEnv`，第一次运行再把客户端复制成约 915 MiB 的可写副本。细节、依赖和已知限制见
 [`pkgs/cmcc-jtydn/README.md`](./pkgs/cmcc-jtydn/README.md) 与
 [`pkgs/cmcc-jtydn/ANALYSIS.md`](./pkgs/cmcc-jtydn/ANALYSIS.md)。
 

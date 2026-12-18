@@ -5,7 +5,7 @@
 包装”，不分发二进制，构建时由 `fetchurl` 从官方地址下载。
 
 - 上游：<https://soho.komect.com/clientDownload>
-- 安装包：`CMCC-JTYDN-UOSx86-2.23.1.deb`（x86_64，Electron 22.3.27 + 川云 VDI）
+- 安装包：`CMCC-JTYDN-UOSx86-2.34.1.deb`（x86_64，Electron 22.3.27 + 川云 VDI）
 - 本仓库只做“解包 + 包装”：不分发二进制，构建时由 `fetchurl` 从官方地址下载
 
 ## 用法
@@ -31,10 +31,10 @@ nix-build -A cmcc-jtydn --arg pkgs 'import <nixpkgs> {}'
 
 ## 首次运行
 
-第一次启动会把解包后的客户端复制到可写目录（约 1.1 GB）：
+第一次启动会把解包后的客户端复制到可写目录（约 915 MiB）：
 
 ```
-${XDG_DATA_HOME:-~/.local/share}/cmcc-jtydn/2.23.1/app
+${XDG_DATA_HOME:-~/.local/share}/cmcc-jtydn/2.34.1/app
 ```
 
 原因：`.deb` 的 postinst 会给 `resources/app.asar.unpacked/.../ccsdk` 下的
@@ -53,13 +53,21 @@ ${XDG_DATA_HOME:-~/.local/share}/cmcc-jtydn/2.23.1/app
      （`libjpeg.so.8`、`libx264.so.155`、`libaom.so.0`、`libwebp.so.6` 等）；
      它们挂载在 `/debian-libs`，与 FHS 同名的库会被跳过——否则 buster 的
      `libharfbuzz.so.0` 会顶掉 nix 那份，再连带要求 `libgraphite2`、`libicu63`；
-  3. 厂商自带的 `ccsdk/uos/lib`（Qt 5.12、FFmpeg 58、GStreamer、ICU）。
+  3. 厂商自带的 `ccsdk/uos/lib`（Qt 5.11.3、FFmpeg 58、GStreamer、ICU）。
   厂商目录**不能放最前**：那个目录是给 UOS（glibc 2.31 时代）打的补丁层，自带
   `libm.so.6`、`libmount.so.1`、`libpcre2-8.so.0` 等旧版本，前置会把 FHS 的新库
   顶掉，于是新库反过来报 `version 'GLIBC_2.38' not found`、`'MOUNT_2_40' not found`。
 - 缺库自检：`cmcc-jtydn --check-libs` 会对主程序和 `ccsdk` 里的 helper（Qt5 的
-  `chuanyun-view` 等）逐个跑 `ldd`，只打印 `not found` 的项。缺什么就往
-  `targetPkgs` 里补对应 nixpkgs 包，比一个个试快得多。
+  `chuanyun-view`、ZTE 分支的 `QoEAgent`/`uSmartView_VDI_Client` 等）逐个跑 `ldd`，
+  只打印 `not found` 的项。缺什么就往 `targetPkgs` 里补对应 nixpkgs 包，比一个个试快得多。
+- 2.34.1 起上游不再随包提供 `netdetectAddOn`、`zqoe.service`/`monitor_qoe.sh`、
+  `net_ping` 和 `99-usb-permissions.rules`；启动器对 `netdetectAddOn` 保持存在才加载，
+  QoE 则由启动器直接运行 `chuanyunAddOn-zte/ccsdk/bin/QoEAgent`。
+- 2.34.1 的厂商包漏带了它仍链接的库：`libmp3lame.so.0`、`libQt5Concurrent.so.5`、
+  `libQt5PrintSupport.so.5`、`libidn2.so.0`、`libcrypt.so.1` 由本包补齐
+  （Qt 5.11.3 取自 Debian 10 的 `libqt5concurrent5`/`libqt5printsupport5`，
+  `libcrypt.so.1` 取自 Debian 11 的 `libcrypt1`）；另外补了
+  `libclipboard.so` 的 `libwinpr3` 需要的 krb5 和厂商 `libavdevice.so` 的 libXv。
 - 默认附加 `--no-sandbox --disable-setuid-sandbox`：`.deb` 依赖 setuid 的
   `chrome-sandbox`，而 setuid 程序不能放在 Nix store。NixOS 开启
   unprivileged user namespaces 时仍会走 Chromium 的 namespace sandbox。
@@ -190,7 +198,7 @@ __libc_msgsnd ← MessageQueue::send ← DeviceRedirectManager::StartCdpUSB
 顶部悬浮菜单里能看出分辨率和本地不一致。时有时无。
 
 根因：本地是 4K 屏 + 200% 缩放（`kwinoutputconfig.json` 里 `eDP-1` 的 `scale: 2`，
-X 侧 `Xft.dpi: 192`），但 `buildFHSEnv` 里的 Qt 5.12 没有拿到这个缩放，看到的仍是
+X 侧 `Xft.dpi: 192`），但 `buildFHSEnv` 里的 Qt 5.11.3 没有拿到这个缩放，看到的仍是
 物理的 3840×2160：
 
 ```
@@ -316,7 +324,7 @@ services.udev.extraRules = ''
   「停止」。所以守护进程必须在客户端连接之前就已经在跑（开机自启正好满足）。如果
   你在会话中间 `systemctl restart cmcc-jtydn-redirect`，新的守护进程收不到那次启动
   消息，列表会是空的——断开重连一次即可。
-- 实测（2.23.1 + 一个 SanDisk U 盘）：
+- 实测（2.23.1 时验证，2.34.1 沿用同一守护进程路径 + 一个 SanDisk U 盘）：
 
   ```
   # journalctl -u cmcc-jtydn-redirect
@@ -346,9 +354,9 @@ services.udev.extraRules = ''
 | --- | --- | --- |
 | Chromium SUID sandbox | `chmod 4755 chrome-sandbox` | 关闭 sandbox |
 | USB 重定向（chuanyun-redirect） | systemd 服务（root）+ udev 规则 | **已提供**：`bin/cmcc-jtydn-redirect` + `lib/systemd/system/cmcc-jtydn-redirect.service`，用 NixOS 模块 `services.cmcc-jtydn-usb` 启用（见上一节） |
-| 网络探测 `net_ping` | postinst 里 `setcap cap_net_raw+ep` | 2.23.1 根本没带这个二进制，属于空操作，无需处理 |
-| udev 规则 `99-usb-permissions.rules` | 复制到 `/etc/udev/rules.d` | 2.23.1 里没有这个文件；守护进程运行时自己往里追加 VID:PID，沙箱里该路径被 bind 到 `/run/cmcc-jtydn/udev`；用户态访问由模块里的 `TAG+="uaccess"` 规则提供 |
-| QoE 测速（zqoe.service） | 安装并启动 systemd 服务 | 由启动器代为启动：`monitor_qoe.sh` 里硬编码的 `/opt/...` 会在运行时改写到可写副本，客户端退出时一并停掉；`CMCC_NO_QOE=1` 可关闭 |
+| 网络探测 `netdetectAddOn` / `net_ping` | postinst 里 `setcap cap_net_raw+ep` | 2.34.1 两条都没有：`netdetectAddOn` 目录和 `net_ping` 都不在包里（postinst 仍会引用它们，属空操作），启动器对缺失的 addon 做了容错 |
+| udev 规则 `99-usb-permissions.rules` | 复制到 `/etc/udev/rules.d` | 2.34.1 里没有这个文件；守护进程运行时自己往里追加 VID:PID，沙箱里该路径被 bind 到 `/run/cmcc-jtydn/udev`；用户态访问由模块里的 `TAG+="uaccess"` 规则提供 |
+| QoE 测速（zqoe.service） | 安装并启动 systemd 服务 | 2.34.1 不再带 `zqoe.service`/`monitor_qoe.sh`；启动器直接运行 `chuanyunAddOn-zte/ccsdk/bin/QoEAgent`，客户端退出时一并停掉；`CMCC_NO_QOE=1` 可关闭 |
 | `cmcc-jtydn` 命令 | `update-alternatives` 链接到 `/usr/bin` | 由 `$out/bin/cmcc-jtydn` 提供 |
 | 桌面快捷方式 | 复制到用户桌面 | 提供 `.desktop`，不复制到桌面 |
 
@@ -375,9 +383,14 @@ USB 重定向现在由 `bin/cmcc-jtydn-redirect`（自带 FHS 沙箱）+ NixOS �
 
 ## 更新
 
-1. 在 <https://soho.komect.com/clientDownload> 查看新版本；
-2. 修改 `pkgs/cmcc-jtydn/default.nix` 里的 `version`；
-3. `nix build`，用报错里的新 hash 替换 `hash =`（或用 `nix-prefetch-url` 取）。
+1. 在 <https://soho.komect.com/clientDownload> 查看新版本；页面实际从
+   <https://soho.komect.com/cube/h5/user/download/urls/v2/1> 取各平台的下载地址，
+   UOS AMD64 的 `subUrl` 就是 `default.nix` 里的 `url`；
+2. 修改 `pkgs/cmcc-jtydn/default.nix` 里的 `version` 与 `url`（厂商每次发版会换短链
+   ID，旧短链如 `ad2bcdde85d84d6a` 在 2.34.1 发布后仍继续返回 2.23.1）；
+3. `nix build`，用报错里的新 hash 替换 `hash =`（或用 `nix-prefetch-url` 取）；
+4. 运行新版 `cmcc-jtydn --check-libs`，以及按需检查厂商目录里被 dlopen 的库（例如
+   `libclipboard.so`、`libavdevice.so`）是否缺依赖。
 
 ## 许可证
 

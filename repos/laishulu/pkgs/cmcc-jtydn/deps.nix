@@ -9,6 +9,9 @@
   # nixpkgs removed `openssl_1_1` (end of life) — the attribute still exists but
   # merely throws, so probing it is useless.  Build the last 1.1.1 release
   # locally instead: shared libraries only, no tests.
+  #
+  # 2.34.1 now also bundles its own libssl/libcrypto.so.3, but the bundled
+  # libspice-client-glib-2.0 still links the 1.1 sonames, so this stays.
   openssl11 = stdenv.mkDerivation {
     pname = "openssl-1.1.1-shared";
     version = "1.1.1w";
@@ -61,6 +64,21 @@
       # One fetchurl per package; the table keeps the (name, url, hash)
       # triple readable when a soname has to be added or bumped.
       debDepts = [
+        # 2.34.1 stopped bundling Qt5Concurrent/Qt5PrintSupport even though its
+        # ZTE client (uSmartView_VDI_Client) still links them.  The vendor Qt
+        # in this release is 5.11.3, which is exactly what Debian 10 shipped.
+        { name = "libqt5concurrent5.deb";
+          url = "http://archive.debian.org/debian/pool/main/q/qtbase-opensource-src/libqt5concurrent5_5.11.3+dfsg1-1+deb10u5_amd64.deb";
+          hash = "sha256-p9LLmNDEgfF7Ou18b3qzBIL8iS+XCmiLp8Nd5OgeAfI="; }
+        { name = "libqt5printsupport5.deb";
+          url = "http://archive.debian.org/debian/pool/main/q/qtbase-opensource-src/libqt5printsupport5_5.11.3+dfsg1-1+deb10u5_amd64.deb";
+          hash = "sha256-wZ6+54eLOTN6z6MAg4FjSmzIm5MkuHdYofgmAWHOk2g="; }
+        # Debian 10's glibc still provided libcrypt.so.1; current nixpkgs
+        # libxcrypt only ships libcrypt.so.2.  The ZTE usbredirect binary wants
+        # the old soname, so take Debian 11's standalone libcrypt1 package.
+        { name = "libcrypt1.deb";
+          url = "http://deb.debian.org/debian/pool/main/libx/libxcrypt/libcrypt1_4.4.18-4_amd64.deb";
+          hash = "sha256-9heVLfDFe07gOUSOOUG8zT+Xv/9x6bD4fKba4Vyz9e8="; }
         { name = "libwebp6.deb";
           url = "http://archive.debian.org/debian/pool/main/libw/libwebp/libwebp6_0.6.1-2+deb10u1_amd64.deb";
           hash = "sha256-9Njoj4f0FTC76K1F9gq4fjE+8evJA1+f8kZJ/J3XRqk="; }
