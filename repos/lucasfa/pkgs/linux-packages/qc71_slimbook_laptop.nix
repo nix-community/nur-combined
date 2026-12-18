@@ -9,13 +9,13 @@
 
 stdenv.mkDerivation rec {
   pname = "qc71_slimbook_laptop";
-  version = "1.3.1-unstable-2026-10-08";
+  version = "1.3.3";
 
   src = fetchFromGitHub {
     owner = "Slimbook-Team";
     repo = "qc71_laptop";
-    rev = "dfa11f6cc6093103d89ab029381a5fb6c886301e";
-    hash = "sha256-9UCE/m8c4iCUAe1ftHXdg8uTwDowU82CWensSJ1o5yA=";
+    tag = version;
+    hash = "sha256-kT0DushlZtDv016aWl1WA8gVe+uv08qWRIZeYkpdvAw=";
   };
 
   nativeBuildInputs = kernel.moduleBuildDependencies;
@@ -33,9 +33,8 @@ stdenv.mkDerivation rec {
     runHook postInstall
   '';
 
-  passthru.updateScript = nix-update-script {
-    extraArgs = [ "--version=branch=generic_slimbook" ];
-  };
+  # Upstream tags releases on the generic_slimbook branch
+  passthru.updateScript = nix-update-script { };
 
   meta = with lib; {
     description = "Linux driver for QC71 laptop, with Slimbook patches";

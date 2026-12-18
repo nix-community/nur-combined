@@ -12,13 +12,13 @@
 
 python3Packages.buildPythonPackage rec {
   pname = "python-slimbook";
-  version = "1.19.0";
+  version = "1.27.0";
   pyproject = true;
   src = fetchFromGitHub {
     owner = "Slimbook-Team";
     repo = pname;
     tag = version;
-    hash = "sha256-J2bk2kDuhhRrwnhyTcA0jkCU8VcEfw5njL7FlNBOij4=";
+    hash = "sha256-sKpsIF1SQtKO0HC5uqyOohkJa1FzxN+uKPCCTBl0ORM=";
   };
 
   postPatch = ''

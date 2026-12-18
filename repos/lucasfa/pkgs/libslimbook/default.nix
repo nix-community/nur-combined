@@ -1,12 +1,18 @@
 {
   stdenv,
   lib,
-  pkgs,
   fetchFromGitHub,
-  gcc,
   pkg-config,
   meson,
   ninja,
+  coreutils,
+  util-linux,
+  dmidecode,
+  gnused,
+  gnutar,
+  gzip,
+  iproute2,
+  procps,
   libinputSupport ? true,
   libinput,
   efibootmgrSupport ? true,
@@ -15,75 +21,69 @@
   usbutils,
   pciutilsSupport ? true,
   pciutils,
-  flatpakSupport ? true,
-  flatpak,
 }:
 
+let
+  # Tools used by the `slimbookctl report` scripts. Tools tied to the running
+  # system (journalctl, nmcli, xinput, flatpak, apt...) are deliberately left
+  # out: they are looked up on the system PATH, and skipped if missing.
+  reportDeps = [
+    coreutils
+    util-linux
+    dmidecode
+    gnused
+    gnutar
+    gzip
+    iproute2
+    procps
+  ]
+  ++ lib.optional libinputSupport libinput
+  ++ lib.optional efibootmgrSupport efibootmgr
+  ++ lib.optional usbutilsSupport usbutils
+  ++ lib.optional pciutilsSupport pciutils;
+in
 stdenv.mkDerivation rec {
   pname = "libslimbook";
-  version = "1.19.0";
+  version = "1.29.0";
 
   src = fetchFromGitHub {
     owner = "Slimbook-Team";
     repo = pname;
     tag = version;
-    hash = "sha256-FNzUzNZ3otNZnCqvr3V9uOREnKAwxSejBEBH3nLBedY=";
+    hash = "sha256-79VQLLTDxeU5wPCY7HzScoNkChi/ZT62C7aqMyWT+UQ=";
   };
   enableParallelBuilding = true;
 
   nativeBuildInputs = [
-    gcc
     pkg-config
     meson
     ninja
   ];
 
-  buildInputs =
-    [ ]
-    ++ lib.optional libinputSupport libinput
-    ++ lib.optional efibootmgrSupport efibootmgr
-    ++ lib.optional usbutilsSupport usbutils
-    ++ lib.optional pciutilsSupport pciutils
-    ++ lib.optional flatpakSupport flatpak;
-
-  patches = [
-    ./flatpak.diff
-    ./efi_and_lib.diff
-  ];
   postPatch = ''
-    substituteInPlace \
-      src/slimbookctl.cpp \
-        --replace-fail "/usr/libexec" "$out/libexec"
-  ''
-  + ''
-    substituteInPlace \
-      slimbook-settings.service \
-      slimbook-sleep \
-        --replace-fail "/usr/bin" "$out/bin"
-  ''
-  + ''
-    substituteInPlace \
-      report.d/libinput \
-        --replace-fail "libinput" "${pkgs.libinput}/bin/libinput"
-  ''
-  + ''
-    substituteInPlace \
-      report.d/efiboot \
-        --replace-fail "efibootmgr" "${pkgs.efibootmgr}/bin/efibootmgr"
-  ''
-  + ''
-    substituteInPlace \
-      report.d/pci \
-        --replace-fail "lspci" "${pkgs.pciutils}/bin/lspci"
-  ''
-  + ''
-    substituteInPlace \
-      report.d/usb \
-        --replace-fail "lsusb" "${pkgs.usbutils}/bin/lsusb"
+    substituteInPlace src/slimbookctl.cpp \
+      --replace-fail "/usr/libexec" "$out/libexec"
+    substituteInPlace slimbook-settings.service slimbook-sleep \
+      --replace-fail "/usr/bin" "$out/bin"
+
+    # The report scripts hardcode /usr/bin and /usr/sbin. Call the tools
+    # through PATH instead, with reportDeps first, and turn the
+    # "[ -f /usr/bin/foo ]" installed checks into PATH lookups.
+    for f in report.d/* report-pack; do
+      sed -i \
+        -e 's|\[ -f /usr/s\?bin/\([a-z-]*\) \]|command -v \1 >/dev/null|' \
+        -e 's|/usr/s\?bin/||g' \
+        -e "2i export PATH=\"${lib.makeBinPath reportDeps}:\$PATH\"" \
+        "$f"
+      if grep -q /usr/ "$f"; then
+        echo "error: $f still references /usr" >&2
+        exit 1
+      fi
+    done
   '';
 
   meta = {
-    description = "";
+    description = "Core functionality for Slimbook apps";
     homepage = "https://github.com/Slimbook-Team/${pname}";
     license = lib.licenses.lgpl3Plus;
     mainProgram = "slimbookctl";
