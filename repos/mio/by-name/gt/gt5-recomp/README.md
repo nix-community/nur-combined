@@ -89,6 +89,12 @@ Code patches (not just env) bring more Windows opts across:
   target's top-left corner. GT5 renders its race scene as a smaller texture over
   a larger target; without it the track and cars fill only the upper half of
   the screen. Adds `libs/video/tests/test_metal_color_region.m` to cover it.
+- `metal-readback-async.patch` — implements `readback_async` in the Metal
+  backend so the draw engine's small streaming readbacks (GT5's 16x8
+  auto-exposure sample and its brightness chain) copy into a shared staging
+  buffer in command order and land when the GPU is done, instead of stopping
+  the walker with a full GPU wait on every read. Adds
+  `libs/video/tests/test_metal_readback_async.m` to cover it.
 - `macos-keyboard.patch` — reads the macOS keyboard through CoreGraphics
   (`CGEventSourceKeyState`) and checks focus with `NSApp.isActive`, because the
   Metal backend never initialises or pumps SDL video. Without it the keyboard

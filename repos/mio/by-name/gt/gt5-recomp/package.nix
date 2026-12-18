@@ -121,6 +121,7 @@ stdenv.mkDerivation {
     patch --directory=ps3recomp --strip=1 < ${./metal-stencil-depth-color.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-present-region.patch}
     patch --directory=ps3recomp --strip=1 < ${./metal-color-region.patch}
+    patch --directory=ps3recomp --strip=1 < ${./metal-readback-async.patch}
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
       patch --directory=ps3recomp --strip=1 < ${./linux-resizable-window.patch}
     ''}

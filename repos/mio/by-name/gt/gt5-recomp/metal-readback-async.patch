@@ -1,0 +1,397 @@
+diff --git a/libs/video/rsx_metal_backend.m b/libs/video/rsx_metal_backend.m
+index 82271fe..bb23120 100644
+--- a/libs/video/rsx_metal_backend.m
++++ b/libs/video/rsx_metal_backend.m
+@@ -2532,7 +2532,8 @@ static u32 s_eng_view_count;
+ 
+ typedef enum {
+     ENG_REC_DRAW, ENG_REC_CLEAR_COLOR, ENG_REC_CLEAR_DS, ENG_REC_DEPTH_RESOLVE,
+-    ENG_REC_COLOR_SNAPSHOT, ENG_REC_DEPTH_COLOR, ENG_REC_COLOR_REGION
++    ENG_REC_COLOR_SNAPSHOT, ENG_REC_DEPTH_COLOR, ENG_REC_COLOR_REGION,
++    ENG_REC_READBACK
+ } EngRecKind;
+ 
+ typedef struct {
+@@ -2560,7 +2561,8 @@ typedef struct {
+     float clear_depth;
+     u8    clear_stencil;
+     u32   resolve_dst;          /* snapshot/resolve destination texture */
+-    u32   copy_rect[4];         /* colour_region source x, y, w, h */
++    u32   copy_rect[4];         /* colour_region / readback source x, y, w, h */
++    void* rb;                   /* ENG_REC_READBACK: EngAsyncReadback* */
+     /* Polygon offset in Metal's terms (setDepthBias:slopeScale:clamp:),
+      * dynamic encoder state like the stencil reference. */
+     float depth_bias, depth_slope;
+@@ -2582,6 +2584,101 @@ static NSMutableArray<id<MTLBuffer>>* s_eng_stage_pool;
+ static pthread_mutex_t s_eng_stage_pool_lock = PTHREAD_MUTEX_INITIALIZER;
+ enum { ENG_STAGE_POOL_KEEP = 8 };
+ 
++/* VK_RB_ASYNC for the draw engine: a small streaming readback (GT5's 16x8
++ * auto-exposure sample and its brightness chain) is copied into a shared
++ * staging buffer in command order and delivered on this engine thread when
++ * the command buffer completes, instead of stopping the walker until the GPU
++ * is idle on every read. */
++@interface EngAsyncReadback : NSObject {
++@public
++    id<MTLBuffer> buf;
++    u32 h, row_pitch, row_bytes;
++    void (*done)(void* ctx, u8* rows);
++    void* ctx;
++    int state;              /* 0 pending, 1 complete, 2 failed */
++}
++@end
++@implementation EngAsyncReadback
++@end
++
++static NSMutableArray<EngAsyncReadback*>* s_eng_rb_pending;
++static int s_eng_rb_draining;
++
++static u32 eng_mtl_bpp(MTLPixelFormat fmt)
++{
++    switch (fmt) {
++    case MTLPixelFormatR8Unorm:        return 1;
++    case MTLPixelFormatRG8Unorm:       return 2;
++    case MTLPixelFormatRGBA8Unorm:     return 4;
++    case MTLPixelFormatBGRA8Unorm:     return 4;
++    case MTLPixelFormatR16Unorm:       return 2;
++    case MTLPixelFormatRG16Unorm:      return 4;
++    case MTLPixelFormatRG16Float:      return 4;
++    case MTLPixelFormatR32Float:       return 4;
++    case MTLPixelFormatRGBA16Float:    return 8;
++    case MTLPixelFormatRGBA32Float:    return 16;
++    default:                           return 0;
++    }
++}
++
++static void eng_rb_finish_batch(NSMutableArray<EngAsyncReadback*>* batch, int ok)
++{
++    for (EngAsyncReadback* rb in batch) {
++        if (__atomic_load_n(&rb->state, __ATOMIC_ACQUIRE) == 0)
++            __atomic_store_n(&rb->state, ok ? 1 : 2, __ATOMIC_RELEASE);
++    }
++}
++
++/* Deliver finished readbacks on the engine's thread. */
++static void eng_rb_drain(void)
++{
++    if (s_eng_rb_draining || !s_eng_rb_pending || ![s_eng_rb_pending count]) return;
++    s_eng_rb_draining = 1;
++    @autoreleasepool {
++        NSUInteger i = 0;
++        while (i < [s_eng_rb_pending count]) {
++            EngAsyncReadback* rb = s_eng_rb_pending[i];
++            const int st = __atomic_load_n(&rb->state, __ATOMIC_ACQUIRE);
++            if (st == 0) { i++; continue; }
++            [s_eng_rb_pending removeObjectAtIndex:i];
++            u8* rows = NULL;
++            if (st == 1) {
++                rows = (u8*)malloc((size_t)rb->row_bytes * rb->h);
++                if (rows) {
++                    const u8* src = (const u8*)[rb->buf contents];
++                    for (u32 y = 0; y < rb->h; y++)
++                        memcpy(rows + (size_t)y * rb->row_bytes,
++                               src + (size_t)y * rb->row_pitch, rb->row_bytes);
++                }
++            }
++            void (*done)(void*, u8*) = rb->done;
++            void* ctx = rb->ctx;
++            rb->done = NULL;
++            rb->ctx = NULL;
++            if (done) done(ctx, rows);
++            free(rows);
++        }
++    }
++    s_eng_rb_draining = 0;
++}
++
++/* Shutdown: no readback that never ran may stay pending. */
++static void eng_rb_cancel(void)
++{
++    if (!s_eng_rb_pending) return;
++    @autoreleasepool {
++        for (EngAsyncReadback* rb in s_eng_rb_pending) {
++            void (*done)(void*, u8*) = rb->done;
++            void* ctx = rb->ctx;
++            rb->done = NULL;
++            rb->ctx = NULL;
++            __atomic_store_n(&rb->state, 2, __ATOMIC_RELEASE);
++            if (done) done(ctx, NULL);
++        }
++        [s_eng_rb_pending removeAllObjects];
++    }
++}
++
+ /* What the bind_* calls have accumulated for the next draw. */
+ static EngRecord s_eng_pending;
+ static float s_eng_blend_color[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+@@ -3020,6 +3117,7 @@ static id<MTLBuffer> s_eng_depth_staging;
+ static void eng_shutdown(void* user)
+ {
+     (void)user;
++    eng_rb_cancel();
+     for (u32 i = 0; i < s_eng_obj_count; i++) s_eng_obj[i] = nil;
+     for (u32 i = 0; i < s_eng_pipe_count; i++) {
+         s_eng_pipe[i].pso = nil;
+@@ -4023,7 +4121,8 @@ static int eng_record_is_rect_clear(const EngRecord* r)
+  * targets the following draw does not share becomes a pass of its own, which
+  * is what keeps a mid-frame clear ordered against the draws around it. */
+ static u32 s_ft_passes, s_ft_resolves, s_ft_copies;   /* PS3_FTRACE: per command buffer */
+-static void eng_encode_records(id<MTLCommandBuffer> cb, id<MTLBuffer> stage)
++static void eng_encode_records(id<MTLCommandBuffer> cb, id<MTLBuffer> stage,
++                               NSMutableArray<EngAsyncReadback*>* rb_batch)
+ {
+     u32 i = 0;
+     s_ft_passes = s_ft_resolves = s_ft_copies = 0;
+@@ -4063,6 +4162,30 @@ static void eng_encode_records(id<MTLCommandBuffer> cb, id<MTLBuffer> stage)
+             [copy endEncoding];
+             continue;
+         }
++        if (s_eng_rec[i].kind == ENG_REC_READBACK) {
++            const EngRecord* r = &s_eng_rec[i++];
++            EngAsyncReadback* rb = (__bridge EngAsyncReadback*)r->rb;
++            id<MTLTexture> src = eng_obj(r->rt[0]);
++            if (!rb || !src) {
++                if (rb) __atomic_store_n(&rb->state, 2, __ATOMIC_RELEASE);
++                s_eng_dropped++; continue;
++            }
++            id<MTLBlitCommandEncoder> copy = [cb blitCommandEncoder];
++            if (!copy) {
++                __atomic_store_n(&rb->state, 2, __ATOMIC_RELEASE);
++                s_eng_dropped++; continue;
++            }
++            s_ft_copies++;
++            [copy copyFromTexture:src sourceSlice:0 sourceLevel:0
++                   sourceOrigin:MTLOriginMake(r->copy_rect[0], r->copy_rect[1], 0)
++                     sourceSize:MTLSizeMake(r->copy_rect[2], r->copy_rect[3], 1)
++                       toBuffer:rb->buf destinationOffset:0
++         destinationBytesPerRow:rb->row_pitch
++        destinationBytesPerImage:rb->row_pitch * r->copy_rect[3]];
++            [copy endEncoding];
++            [rb_batch addObject:rb];
++            continue;
++        }
+         if (s_eng_rec[i].kind == ENG_REC_DEPTH_COLOR) {
+             const EngRecord* r = &s_eng_rec[i++];
+             id<MTLTexture> src = eng_obj(r->depth);
+@@ -4156,6 +4279,7 @@ static void eng_encode_records(id<MTLCommandBuffer> cb, id<MTLBuffer> stage)
+                s_eng_rec[i].kind != ENG_REC_DEPTH_COLOR &&
+                s_eng_rec[i].kind != ENG_REC_COLOR_SNAPSHOT &&
+                s_eng_rec[i].kind != ENG_REC_COLOR_REGION &&
++               s_eng_rec[i].kind != ENG_REC_READBACK &&
+                !eng_record_is_rect_clear(&s_eng_rec[i])) {
+             const EngRecord* r = &s_eng_rec[i];
+             if (r->kind == ENG_REC_CLEAR_COLOR) {
+@@ -4407,6 +4531,7 @@ static void eng_blit_to_display(id<MTLCommandBuffer> cb, id<MTLTexture> src,
+  * encoding work. */
+ static void eng_encode_and_commit(id<MTLTexture> present_dst, u32 crop_w, u32 crop_h)
+ {
++    eng_rb_drain();
+     s_eng_checked_completed = 0;
+     @autoreleasepool {
+         id<CAMetalDrawable> drawable = nil;
+@@ -4448,16 +4573,18 @@ static void eng_encode_and_commit(id<MTLTexture> present_dst, u32 crop_w, u32 cr
+         }
+         const uint64_t ft_e0 = PS3_FT_ON() ? ps3_ft_now() : 0;
+         const u32 ft_nrec = s_eng_rec_count;
+-        eng_encode_records(cb, stage);
++        NSMutableArray<EngAsyncReadback*>* rb_batch = [NSMutableArray new];
++        eng_encode_records(cb, stage, rb_batch);
+         if (present_dst && dst) eng_blit_to_display(cb, present_dst, dst, crop_w, crop_h);
+         if (drawable) { fps_track_drawable(drawable); [cb presentDrawable:drawable]; }
+         if (ft_e0) ps3_ft_span(PS3_FT_GPU_ENCODE, 0, present_dst ? 1u : 0u, ft_nrec, ft_e0, ps3_ft_now());
+         if (windowed_present) {
+             dispatch_semaphore_t sem = s_inflight;
+             [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
++                const int ok = [done status] == MTLCommandBufferStatusCompleted && ![done error];
++                eng_rb_finish_batch(rb_batch, ok);
+                 if (host_slot >= 0)
+-                    host_frame_done(host_slot, host_gen,
+-                                    [done status] == MTLCommandBufferStatusCompleted);
++                    host_frame_done(host_slot, host_gen, ok);
+                 dispatch_semaphore_signal(sem);
+             }];
+             eng_stage_hand_off(cb, stage);
+@@ -4467,6 +4594,8 @@ static void eng_encode_and_commit(id<MTLTexture> present_dst, u32 crop_w, u32 cr
+             eng_stage_hand_off(cb, stage);
+             [cb commit];
+             [cb waitUntilCompleted];
++            eng_rb_finish_batch(rb_batch, [cb status] == MTLCommandBufferStatusCompleted &&
++                                           ![cb error]);
+             if (ft_w0) {
+                 const uint64_t w1 = ps3_ft_now();
+                 ps3_ft_span(PS3_FT_GPU_WAIT, 0, present_dst ? 1u : 0u,
+@@ -4499,6 +4628,7 @@ static void eng_encode_and_commit(id<MTLTexture> present_dst, u32 crop_w, u32 cr
+         s_eng_stage_used = 0;
+         eng_collect_retired_objects();
+     }
++    eng_rb_drain();
+ }
+ 
+ /* Opt-in readback of the game surface, useful on a locked Mac or in CI.
+@@ -4540,6 +4670,7 @@ static void eng_dump_frame(id<MTLTexture> src)
+ static void eng_present(void* user, u32 surface)
+ {
+     (void)user;
++    eng_rb_drain();
+     /* The draw engine presents once per guest flip: count it for the
+      * PS3RECOMP_METAL_FPS "guest" figure (and the launcher's title). */
+     rsx_metal_backend_note_guest_frame();
+@@ -4555,6 +4686,7 @@ static void eng_present(void* user, u32 surface)
+ static void eng_present_region(void* user, u32 surface, u32 w, u32 h)
+ {
+     (void)user;
++    eng_rb_drain();
+     rsx_metal_backend_note_guest_frame();
+     id<MTLTexture> src = eng_obj(surface);
+     if (!src) { eng_encode_and_commit(nil, 0, 0); return; }
+@@ -4567,6 +4699,7 @@ static void eng_present_region(void* user, u32 surface, u32 w, u32 h)
+ static void eng_present_frame(void* user, u32 surface, u32 w, u32 h)
+ {
+     (void)user;
++    eng_rb_drain();
+     rsx_metal_backend_note_guest_frame();
+     id<MTLTexture> src = eng_obj(surface);
+     if (!src) { eng_encode_and_commit(nil, 0, 0); return; }
+@@ -4574,10 +4707,48 @@ static void eng_present_frame(void* user, u32 surface, u32 w, u32 h)
+     eng_dump_frame(src);
+ }
+ 
++static int eng_readback_async(void* user, u32 surface, u32 x, u32 y, u32 w, u32 h,
++                              void (*done)(void* ctx, u8* rows), void* ctx)
++{
++    (void)user;
++    eng_rb_drain();
++    id<MTLTexture> t = eng_obj(surface);
++    if (!s_dev || !t || !done || !w || !h || s_eng_rec_count >= ENG_MAX_RECORDS) return 0;
++    const u32 bpp = eng_mtl_bpp([t pixelFormat]);
++    if (!bpp) return 0;
++    const u32 tw = (u32)[t width], th = (u32)[t height];
++    if (x >= tw || y >= th || w > tw - x || h > th - y) return 0;
++    const u64 row_bytes = (u64)w * bpp;
++    if (row_bytes > UINT32_MAX - 255u) return 0;
++    const u32 row_pitch = (u32)((row_bytes + 255u) & ~(u64)255u);
++    const u64 total = (u64)row_pitch * h;
++    if (total > UINT32_MAX) return 0;
++    @autoreleasepool {
++        EngAsyncReadback* rb = [EngAsyncReadback new];
++        rb->buf = [s_dev newBufferWithLength:(NSUInteger)total
++                                     options:MTLResourceStorageModeShared];
++        if (!rb->buf) return 0;
++        rb->h = h; rb->row_pitch = row_pitch; rb->row_bytes = (u32)row_bytes;
++        rb->done = done; rb->ctx = ctx;
++        rb->state = 0;
++        if (!s_eng_rb_pending) s_eng_rb_pending = [NSMutableArray new];
++        [s_eng_rb_pending addObject:rb];
++        EngRecord* r = &s_eng_rec[s_eng_rec_count++];
++        memset(r, 0, sizeof *r);
++        r->kind = ENG_REC_READBACK;
++        r->rt[0] = surface;
++        r->copy_rect[0] = x; r->copy_rect[1] = y;
++        r->copy_rect[2] = w; r->copy_rect[3] = h;
++        r->rb = (__bridge void*)rb;
++    }
++    return 1;
++}
++
+ static void eng_readback(void* user, u32 surface, u32 x, u32 y, u32 w, u32 h,
+                          void* out, u32 out_pitch)
+ {
+     (void)user;
++    eng_rb_drain();
+     id<MTLTexture> t = eng_obj(surface);
+     if (!t || !out || !out_pitch || !w || !h) return;
+     if (x + w > [t width] || y + h > [t height]) return;
+@@ -4686,6 +4857,7 @@ static const rsx_draw_backend s_engine_backend = {
+     .present_region       = eng_present_region,
+     .present_frame        = eng_present_frame,
+     .readback             = eng_readback,
++    .readback_async       = eng_readback_async,
+ };
+ 
+ /* ---- public API ---------------------------------------------------------- */
+diff --git a/libs/video/tests/test_metal_readback_async.m b/libs/video/tests/test_metal_readback_async.m
+new file mode 100644
+index 0000000..4ccfed2
+--- /dev/null
++++ b/libs/video/tests/test_metal_readback_async.m
+@@ -0,0 +1,80 @@
++/* Check the Metal backend's async readback through its real vtable entry.
++ * The call must return before the GPU does the copy; the data lands through
++ * the completion path when the frame is submitted. Needs a Metal device. */
++#include "rsx_metal_backend.m"
++#include <assert.h>
++#include <stdio.h>
++
++float cellAvconfExt_display_gamma(void) { return 1.0f; }
++int rsx_hlsl_to_msl_available(void) { return 0; }
++int rsx_hlsl_to_msl(const char* hlsl, int stage, char* out, u32 out_size,
++                    char* log, u32 log_size)
++{
++    (void)hlsl; (void)stage; (void)out; (void)out_size; (void)log; (void)log_size;
++    return -1;
++}
++void rsx_texture_component_remap(u32 control1, u32 rsx_fmt, u8 out[4])
++{
++    (void)control1; (void)rsx_fmt;
++    out[0] = out[1] = out[2] = out[3] = 0;
++}
++
++enum { W = 64, H = 32, RW = 16, RH = 8 };
++struct Ctx { int calls; int ok; u8 rows[RW * RH * 4]; };
++static void done_cb(void* p, u8* rows)
++{
++    struct Ctx* c = (struct Ctx*)p;
++    c->calls++;
++    if (!rows) return;
++    memcpy(c->rows, rows, sizeof c->rows);
++    c->ok = 1;
++}
++
++int main(void)
++{
++    @autoreleasepool {
++        s_dev = MTLCreateSystemDefaultDevice();
++        if (!s_dev) { puts("no Metal device: skipped"); return 0; }
++        s_queue = [s_dev newCommandQueue];
++        assert(s_queue);
++        s_headless = 0;
++
++        const u32 handle = eng_color_target_create(NULL, RSX_BE_FMT_R8G8B8A8, W, H, NULL, 0);
++        assert(handle);
++        id<MTLTexture> t = eng_obj(handle);
++        assert(t);
++        u8 img[W * H * 4];
++        for (u32 y = 0; y < H; y++)
++            for (u32 x = 0; x < W; x++) {
++                u8* p = img + (y * W + x) * 4;
++                p[0] = (u8)(x * 3 + y); p[1] = (u8)(x); p[2] = (u8)(y); p[3] = 255;
++            }
++        [t replaceRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0 withBytes:img bytesPerRow:W * 4];
++
++        struct Ctx c1 = {0}, c2 = {0};
++        assert(s_engine_backend.readback_async(NULL, handle, 5, 7, RW, RH, done_cb, &c1) == 1);
++        assert(s_engine_backend.readback_async(NULL, handle, 1, 2, 8, 4, done_cb, &c2) == 1);
++        assert(s_engine_backend.readback_async(NULL, handle, 60, 30, 8, 8, done_cb, &c1) == 0);
++        assert(c1.calls == 0 && c2.calls == 0);   /* no GPU wait at call time */
++
++        eng_encode_and_commit(nil, 0, 0);
++        assert(c1.calls == 1 && c1.ok);
++        assert(c2.calls == 1 && c2.ok);
++        for (u32 y = 0; y < RH; y++)
++            for (u32 x = 0; x < RW; x++) {
++                const u8* want = img + ((7 + y) * W + (5 + x)) * 4;
++                const u8* got = c1.rows + (y * RW + x) * 4;
++                assert(!memcmp(want, got, 4));
++            }
++
++        /* Shutdown before the copy is committed must deliver NULL, once. */
++        struct Ctx c3 = {0};
++        assert(s_engine_backend.readback_async(NULL, handle, 0, 0, 4, 4, done_cb, &c3) == 1);
++        eng_shutdown(NULL);
++        assert(c3.calls == 1 && !c3.ok);
++        eng_shutdown(NULL);
++        assert(c3.calls == 1);
++        puts("test_metal_readback_async: ok");
++    }
++    return 0;
++}
