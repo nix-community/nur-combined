@@ -140,3 +140,26 @@
      u16 btns = 0;
      unsigned dirs = 0;      /* stick directions, 1 << (b - KBS_LS_UP) */
      for (int b = 0; b < KBS_COUNT; b++)
+--- a/libs/video/rsx_metal_backend.m
++++ b/libs/video/rsx_metal_backend.m
+@@ -4673,15 +4673,20 @@ static int pump_messages_impl(void)
+             /* Cmd+Q quits. The host turns a plain run loop with no app menu,
+              * so AppKit has no Quit item to send it to and nothing happened.
+              * It ends the game the way the console's Quit Game does
+              * (cellSysutil.c ps3_host_quit: REQUEST_EXITGAME, then exit 0). */
+             if ([ev type] == NSEventTypeKeyDown && ([ev keyCode] & 127u) == 0x0C /* Q */ &&
+                 ([ev modifierFlags] & NSEventModifierFlagCommand)) {
+                 if (![ev isARepeat]) {
+                     extern void ps3_host_quit(const char* why);
+                     ps3_host_quit("Cmd+Q");
+                 }
+                 continue;
+             }
++            /* The game polls the keyboard through CGEventSourceKeyState
++             * (cellPad.c). AppKit beeps for a key event that no responder
++             * handles, so drop key events here after the Cmd+Q check. */
++            if ([ev type] == NSEventTypeKeyDown || [ev type] == NSEventTypeKeyUp)
++                continue;
+             [NSApp sendEvent:ev];
+         }
+     }

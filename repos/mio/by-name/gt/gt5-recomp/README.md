@@ -87,7 +87,9 @@ Code patches (not just env) bring more Windows opts across:
 - `macos-keyboard.patch` — reads the macOS keyboard through CoreGraphics
   (`CGEventSourceKeyState`) and checks focus with `NSApp.isActive`, because the
   Metal backend never initialises or pumps SDL video. Without it the keyboard
-  fallback never sees focus or keys on macOS.
+  fallback never sees focus or keys on macOS. It also drops key events in the
+  Metal backend's event pump after the Cmd+Q check, because AppKit beeps for a
+  key event that no responder handles.
 
 The launcher always applies race-oriented fast defaults (diag logging off,
 `PS3_NO_MIRROR`, `PS3_RACE_CARS=6`, `PS3_NO_INTERIOR`, `GT5_AUTO_DETAIL`) and
