@@ -128,13 +128,19 @@ rygt.overrideAttrs (old: {
         smoke="$TMPDIR/rygt7-smoke"
         mkdir -p "$smoke"
         set +e
-        env XDG_DATA_HOME="$smoke" HOME="$smoke" timeout 30 "$out/bin/GT7" >/dev/null 2>/dev/null
+        timeout 30 env XDG_DATA_HOME="$smoke" HOME="$smoke" \
+          LD_DEBUG=bindings LD_DEBUG_OUTPUT="$smoke/bindings" "$out/bin/GT7" >/dev/null 2>/dev/null
         status=$?
         set -e
         log="$smoke/rygt7/logs/CUSA24769/stderr.log"
         if ! grep -q 'app0/CUSA24769' "$log"; then
           echo "GT7 smoke check did not report app0/CUSA24769 (exit $status):" >&2
           cat "$log" >&2 || true
+          exit 1
+        fi
+        if ! grep -Eq 'libSceVideoOut\.prx .* to .*libSDL3\.so.*symbol .SDL_Init. ' "$smoke"/bindings.*; then
+          echo "GT7 did not bind the renderer's SDL_Init to SDL3 (exit $status):" >&2
+          cat "$log" >&2
           exit 1
         fi
       ''}

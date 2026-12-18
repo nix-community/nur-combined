@@ -96,7 +96,11 @@ stdenv.mkDerivation {
     "-DCMAKE_C_FLAGS=-march=x86-64-v3"
     "-DCMAKE_CXX_FLAGS=-march=x86-64-v3"
   ]
-  ++ lib.optionals buildRuntimeLibs [ "-DRYGT_GT7_STUB_SOURCE_DIR=${./gt7}" ]
+  ++ lib.optionals buildRuntimeLibs [
+    "-DRYGT_GT7_STUB_SOURCE_DIR=${./gt7}"
+    # Keep bundled SDL2 symbols private so they cannot satisfy SDL3 imports.
+    "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--exclude-libs,libSDL2.a"
+  ]
   ++ lib.optionals isLinux [
     "-DSDL_ALSA_SHARED=OFF"
     "-DSDL_X11_SHARED=OFF"
