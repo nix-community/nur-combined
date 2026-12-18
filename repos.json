@@ -915,10 +915,6 @@
         "jkorinth": {
             "url": "https://github.com/jkorinth/nur-packages"
         },
-        "jleightcap": {
-            "type": "sourcehut",
-            "url": "https://git.sr.ht/~jleightcap/nur-packages"
-        },
         "jo1gi": {
             "url": "https://github.com/jo1gi/nur-packages"
         },
