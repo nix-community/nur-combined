@@ -3,15 +3,15 @@
 { fetchurl, stdenv }:
 
 let
-  version = "1.6.0";
+  version = "1.6.1";
   sources = {
     "x86_64-linux" = {
-      url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.0-5837180283781120/linux-x64/cli_linux_x64.tar.gz";
-      hash = "sha256-3ogGqa3NTvNt/ga4q1Rj6GgNzNPVQRh6ZJgi5dL+E8Q=";
+      url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-6741038971355136/linux-x64/cli_linux_x64.tar.gz";
+      hash = "sha256-4dDVCQq7YNwJmcgDckoibJFcHvPoQw6MBhDER75tNG4=";
     };
     "aarch64-linux" = {
-      url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.0-5837180283781120/linux-arm/cli_linux_arm64.tar.gz";
-      hash = "sha256-k/5Tg8px+Rlh0YCG8VxFslxTvJjUD84LXylsf7TABOE=";
+      url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-6741038971355136/linux-arm/cli_linux_arm64.tar.gz";
+      hash = "sha256-VSpOPOJ8Sbozxnq0epArVxwwfAy1KoeLZDFD+OO3t2Q=";
     };
   };
   source =
