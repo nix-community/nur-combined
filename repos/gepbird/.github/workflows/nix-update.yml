@@ -1,0 +1,23 @@
+name: "Update Flake Packages ❄️"
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 10 * * 0" # https://crontab.guru/#0_10_*_*_0
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  updateFlakePackages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          nix_path: "nixpkgs=https://github.com/NixOS/nixpkgs/archive/refs/heads/nixos-unstable.tar.gz"
+      - name: Update flake packages
+        uses: gepbird/nix-update-action@d0236643762fa0048a812329d579c3adc306d238 # v3.1.4
+        with:
+          token: ${{ secrets.NIX_UPDATE_TOKEN }}
+          blacklist: "orb-forge-gui,xfce4-terminal-sixel"
