@@ -6,13 +6,13 @@
 
 buildGoLatestModule (finalAttrs: {
   pname = "dgop";
-  version = "2.2.0";
+  version = "2.2.1";
 
   src = fetchFromGitHub {
     owner = "AvengeMedia";
     repo = "dgop";
     tag = "v${finalAttrs.version}";
-    sha256 = "sha256-FsI+MP2f8vUqWQs0xyXk32J/IZGBGBPsNX85eEsr/WY=";
+    sha256 = "sha256-pwh1Fcah3Gq1psM6cVHwZWsX65VoIcjVRHQc22TchDY=";
   };
 
   vendorHash = "sha256-ajtmBCQ4OdIpjOQeiL+hj3e6PL2Np4NLnMAcA1AsW/w=";
