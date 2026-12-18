@@ -22,5 +22,11 @@
     "darwin-arm64": "sha256-/D5CrSUzFso4C4x5ZQ5ZSaIHADUkC8uhQCBADu8Z0rA=",
     "linux-amd64": "sha256-F0so6u2rBO+YvxTuctJBItFPZvzeYYx2Aoth2fiP/5E=",
     "linux-arm64": "sha256-Zkbw/KQfiAkK7z67/CuTqAszwynxb4oUAwKAnuoOu9s="
+  },
+  "1.28rc1": {
+    "darwin-amd64": "sha256-Zx215dRcHTTIMaYQ/Z10YPr6j+AZnsK2Bz5wIw7sN1g=",
+    "darwin-arm64": "sha256-ljPSOZj3A8aTJjgJuFWwb7VDfNRKSAwJQwZ4Q4PUvYk=",
+    "linux-amd64": "sha256-XJLjofMC3hHeYKd7jOeUf1rJrzubQpArEF6kgMzGJmU=",
+    "linux-arm64": "sha256-dUmEGO8z65vDcu3G2ihEqwbms+iN3sW/CVFo75mOHno="
   }
 }
