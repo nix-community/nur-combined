@@ -18,7 +18,6 @@
 
   environment.plasma6.excludePackages = with pkgs.kdePackages; [
     konsole
-    kate # ships KWrite too; it is a symlink-style frontend of Kate now
     elisa
     okular # replaced by pdfcraft-bin (productivity.nix)
   ];
@@ -38,6 +37,16 @@
       lib,
       ...
     }: {
+      # KWrite ships inside the kate package, so excluding kate would remove Kate too.
+      # Keep both installed and hide only the KWrite launcher.
+      xdg.dataFile."applications/org.kde.kwrite.desktop".text = ''
+        [Desktop Entry]
+        Type=Application
+        Name=KWrite
+        Exec=kwrite %U
+        NoDisplay=true
+      '';
+
       xdg.configFile = {
         "kservices6/OpenTerminalHere.desktop".text = ''
           [Desktop Entry]

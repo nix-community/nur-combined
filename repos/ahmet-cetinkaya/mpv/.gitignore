@@ -1,0 +1,3 @@
+# Third-party scripts and fonts are downloaded by install-scripts.sh, not stored in git.
+scripts/
+fonts/

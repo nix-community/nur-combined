@@ -3,10 +3,6 @@ name: godot-genre-roguelike
 description: "Expert blueprint for roguelikes including procedural generation (Walker method, BSP rooms), permadeath with meta-progression (unlock persistence), run state vs meta state separation, seeded RNG (shareable runs), loot/relic systems (hook-based modifiers), and difficulty scaling (floor-based progression). Use for dungeon crawlers, action roguelikes, or roguelites. Trigger keywords: roguelike, procedural_generation, permadeath, meta_progression, seeded_RNG, relic_system, run_state."
 ---
 
-# Genre: Roguelike
-
-Expert blueprint for roguelikes balancing challenge, progression, and replayability.
-
 ## NEVER Do (Expert Anti-Patterns)
 
 ### Generation & RNG
@@ -19,6 +15,9 @@ Expert blueprint for roguelikes balancing challenge, progression, and replayabil
 
 ### Data & State
 - NEVER allow **Save Scumming**; strictly delete mid-run save files immediately upon loading to enforce permadeath.
+- NEVER allow the player to see the "Edge of the World"; strictly use **Fog of War** or limited vision cones to maintain the mystery of the unknown.
+- NEVER evaluate complex "Director" heuristics every frame; strictly use **Frame-Slicing (`Engine.get_process_frames()`)** to run heavy pacing logic only once every 60-120 frames for CPU efficiency.
+- NEVER move rooms individually by pixel values during procedural generation; strictly use **`Marker2D` Connection Points** in pre-authored scenes to calculate exact offsets for seamless room stitching.
 - NEVER allow Run State to leak into Meta State; strictly use separate singletons or Resources for `RunManager` and `MetaManager`.
 - NEVER scale meta-progression to be overpowered (+100% damage); strictly keep upgrades subtle (+5-15%) to maintain skill-based play.
 - NEVER forget to call `duplicate(true)` on base stat Resources; failing to deep-duplicate causes all entities to share a single health instance.
@@ -38,6 +37,13 @@ Expert blueprint for roguelikes balancing challenge, progression, and replayabil
 
 ## 🛠 Expert Components (scripts/)
 
+> **MANDATORY** before implementing generation, seed sharing, or meta unlocks — read these first (do not reinvent from inline samples):
+> - [dungeon_generator_walker.gd](../scripts/genre_roguelike_dungeon_generator_walker.gd) — Drunkard's Walk with **local** `RandomNumberGenerator` (`rng.randi() % n`, never `Array.pick_random()`).
+> - [seeded_rng_resource.gd](../scripts/genre_roguelike_seeded_rng_resource.gd) — seed persistence for shareable / daily runs.
+> - [meta_progression_manager.gd](../scripts/genre_roguelike_meta_progression_manager.gd) — permanent unlock currency + save boundaries vs run state.
+>
+> **Do NOT Load** the full scripts/ folder for a single task. Open only the script that matches the phase below.
+
 ### Original Expert Patterns
 - [meta_progression_manager.gd](../scripts/genre_roguelike_meta_progression_manager.gd) - Foundational meta-progression logic with secure data persistence and currency unlocks.
 - [roguelike_patterns.gd](../scripts/genre_roguelike_roguelike_patterns.gd) - 10 Essential Roguelike Expert Snippets (AStar, BSP, WorkerThreadPool, ShuffleBag, etc.).
@@ -54,6 +60,11 @@ Expert blueprint for roguelikes balancing challenge, progression, and replayabil
 - [meta_progression_resource.gd](../scripts/genre_roguelike_meta_progression_resource.gd) - Data separation for permanent game unlocks and skill trees.
 - [move_command_object.gd](../scripts/genre_roguelike_move_command_object.gd) - Command pattern implementation for reversible turn-based actions.
 - [dungeon_generator.gd](../scripts/genre_roguelike_dungeon_generator.gd) - High-level procedural orchestrator for room-and-hallway layout generation.
+- [run_manager.gd](../scripts/genre_roguelike_run_manager.gd) - Autoload run seed/floor/inventory lifecycle (`start_run` / `end_run`).
+- [director_ai.gd](../scripts/genre_roguelike_director_ai.gd) - Pacing manager — spawn intensity from player power + time-in-run.
+- [room_assembler.gd](../scripts/genre_roguelike_room_assembler.gd) - Marker-based procedural room stitching from prefab scenes.
+- [synergy_manager.gd](../scripts/genre_roguelike_synergy_manager.gd) - Relic tag synergy detection and stacked modifier application.
+- [example_relic_vampirism.gd](../scripts/genre_roguelike_example_relic_vampirism.gd) - Sample `Relic` Resource hook (`on_damage_dealt`).
 
 ## Core Loop
 1.  **Preparation**: Select character, equip meta-upgrades (see `meta_progression_resource.gd`).
@@ -67,157 +78,34 @@ Expert blueprint for roguelikes balancing challenge, progression, and replayabil
 
 | Phase | Skills | Purpose |
 |-------|--------|---------|
-| 1. Architecture | `state-machines`, `autoloads` | Managing Run State vs Meta State |
-| 2. World Gen | `godot-procedural-generation`, `tilemap`, `noise` | Creating unique levels every run |
-| 3. Combat | `godot-combat-system`, `enemy-ai` | Fast-paced, high-stakes encounters |
-| 4. Progression | `loot-tables`, `godot-inventory-system` | Managing run-specific items/relics |
-| 5. Persistence | `save-system`, `resources` | Saving meta-progress between runs |
+| 1. Architecture | `godot-autoload-architecture`, `godot-state-machine-advanced` | Run State vs Meta State boundaries |
+| 2. World Gen | `godot-procedural-generation`, `godot-tilemap-mastery` | Unique levels every run (walker/BSP/noise) |
+| 3. Combat | `godot-combat-system`, `godot-ai-navigation` | High-stakes encounters + FOV/pathing |
+| 4. Progression | `godot-inventory-system`, `godot-resource-data-patterns` | Run items/relics + typed Resources |
+| 5. Persistence | `godot-save-load-systems` | Meta unlocks + anti-scum mid-run deletes |
+| 6. Balance | `godot-monte-carlo-balancer` | Win% vs meta level; dead-item detection |
 
 ## Architecture Overview
 
 Roguelikes require a strict separation between **Run State** (temporary) and **Meta State** (persistent).
 
-### 1. Run Manager (AutoLoad)
-Handles the lifespan of a single run. Resets completely on death.
+- **Run lifespan / seed**: Own an AutoLoad that resets on death; seed via **MANDATORY** [seeded_rng_resource.gd](../scripts/genre_roguelike_seeded_rng_resource.gd). Never leak run HP/gold into meta saves.
+- **Meta unlocks**: **MANDATORY** [meta_progression_manager.gd](../scripts/genre_roguelike_meta_progression_manager.gd) + [meta_progression_resource.gd](../scripts/genre_roguelike_meta_progression_resource.gd) — subtle permanent bonuses only (+5–15%).
+- **Serialize**: Prefer [json_state_serializer.gd](../scripts/genre_roguelike_json_state_serializer.gd) / `user://` JSON-binary; never treat `.tscn` as a run save.
 
-```gdscript
-# run_manager.gd
-extends Node
-
-signal run_started
-signal run_ended(victory: bool)
-signal floor_changed(new_floor: int)
-
-var current_seed: int
-var current_floor: int = 1
-var player_stats: Dictionary = {}
-var inventory: Array[Resource] = []
-var rng: RandomNumberGenerator
-
-func start_run(seed_val: int = -1) -> void:
-    rng = RandomNumberGenerator.new()
-    if seed_val == -1:
-        rng.randomize()
-        current_seed = rng.seed
-    else:
-        current_seed = seed_val
-        rng.seed = current_seed
-        
-    current_floor = 1
-    _reset_run_state()
-    run_started.emit()
-
-func _reset_run_state() -> void:
-    player_stats = { "hp": 100, "gold": 0 }
-    inventory.clear()
-
-func next_floor() -> void:
-    current_floor += 1
-    floor_changed.emit(current_floor)
-    
-func end_run(victory: bool) -> void:
-    run_ended.emit(victory)
-    # Trigger meta-progression save here
-```
-
-### 2. Meta-Progression (Resource)
-Stores permanent unlocks.
-
-```gdscript
-# meta_progression.gd
-class_name MetaProgression
-extends Resource
-
-@export var total_runs: int = 0
-@export var unlocked_weapons: Array[String] = ["sword_basic"]
-@export var currency: int = 0
-@export var skill_tree_nodes: Dictionary = {} # node_id: level
-
-func save() -> void:
-    ResourceSaver.save(self, "user://meta_progression.tres")
-
-static func load_or_create() -> MetaProgression:
-    if ResourceLoader.exists("user://meta_progression.tres"):
-        return ResourceLoader.load("user://meta_progression.tres")
-    return MetaProgression.new()
-```
-
-## Key Mechanics implementation
+## Key Mechanics (route to scripts/)
 
 ### Procedural Dungeon Generation
-- **Drunkard's Walk (Walker)**: Ideal for organic, cave-like or connected room layouts.
-- **Binary Space Partitioning (BSP)**: Best for rectangular, connected room-and-hallway dungeons.
-- **Wave Function Collapse (WFC)**: For highly detailed, rule-based tile environments and modular room assembly.
+- **Drunkard's Walk**: **MANDATORY** [dungeon_generator_walker.gd](../scripts/genre_roguelike_dungeon_generator_walker.gd) — pass a local seeded `RandomNumberGenerator`; directions via `rng.randi() % directions.size()` (never `Array.pick_random()`).
+- **Critical drops / fairness**: Use Shuffle Bag patterns in [roguelike_patterns.gd](../scripts/genre_roguelike_roguelike_patterns.gd) or weights in [weighted_loot_table.gd](../scripts/genre_roguelike_weighted_loot_table.gd).
+- **BSP / room orchestrator**: [dungeon_generator.gd](../scripts/genre_roguelike_dungeon_generator.gd); deeper WFC/noise → peer `godot-procedural-generation`.
+- **Pathing after gen**: [astar_grid_handler.gd](../scripts/genre_roguelike_astar_grid_handler.gd) — call `update()` after solid-cell edits; rebake `NavigationRegion2D` if using nav meshes.
 
-```gdscript
-# dungeon_generator.gd
-extends Node
-
-@export var map_width: int = 50
-@export var map_height: int = 50
-@export var max_walkers: int = 5
-@export var max_steps: int = 500
-
-func generate_dungeon(tilemap: TileMapLayer, rng: RandomNumberGenerator) -> void:
-    tilemap.clear()
-    var walkers: Array[Vector2i] = [Vector2i(map_width/2, map_height/2)]
-    var floor_tiles: Array[Vector2i] = []
-    
-    for step in max_steps:
-        var new_walkers: Array[Vector2i] = []
-        for walker in walkers:
-            floor_tiles.append(walker)
-            # 25% chance to destroy walker, 25% to spawn new one
-            if rng.randf() < 0.25 and walkers.size() > 1:
-                continue # Destroy
-            if rng.randf() < 0.25 and walkers.size() < max_walkers:
-                new_walkers.append(walker) # Spawn
-            
-            # Move walker
-            var direction = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].pick_random()
-            new_walkers.append(walker + direction)
-        
-        walkers = new_walkers
-    
-    # Set tiles
-    for pos in floor_tiles:
-        tilemap.set_cell(pos, 0, Vector2i(0,0)) # Assuming source_id 0 is floor
-    
-    # Post-process: Add walls, spawn points, etc.
-```
-
-### Item/Relic System (Resource-based)
-Relics modify stats or add behavior.
-
-```gdscript
-# relic.gd
-class_name Relic
-extends Resource
-
-@export var id: String
-@export var name: String
-@export var icon: Texture2D
-@export_multiline var description: String
-
-# Hook system for complex interactions
-func on_pickup(player: Node) -> void:
-    pass
-
-func on_damage_dealt(player: Node, target: Node, damage: int) -> int:
-    return damage # Return modified damage
-
-func on_kill(player: Node, target: Node) -> void:
-    pass
-```
-
-```gdscript
-# example_relic_vampirism.gd
-extends Relic
-
-func on_kill(player: Node, target: Node) -> void:
-    player.heal(5)
-    print("Vampirism triggered!")
-```
+### Relics, turns, fog, pacing
+- Relic hooks / synergy tags: Resource subclasses + [weighted_loot_table.gd](../scripts/genre_roguelike_weighted_loot_table.gd); inventory peer `godot-inventory-system`.
+- Turns: [turn_manager_decoupled.gd](../scripts/genre_roguelike_turn_manager_decoupled.gd) + [move_command_object.gd](../scripts/genre_roguelike_move_command_object.gd).
+- Fog / LOS: [fog_of_war_masker.gd](../scripts/genre_roguelike_fog_of_war_masker.gd), [fov_raycast_calculator.gd](../scripts/genre_roguelike_fov_raycast_calculator.gd).
+- Director pacing: frame-slice with `Engine.get_process_frames() % N` (see NEVER); keep heuristics out of every-frame `_process` work.
 
 ## Common Pitfalls
 
@@ -238,6 +126,46 @@ func on_kill(player: Node, target: Node) -> void:
 -   **Synergy System**: Tag items (`fire`, `projectile`, `companion`) and check for tag combinations to create emergent power-ups.
 -   **Director AI**: An invisible "Director" system that tracks player health/stress and adjusts spawn rates dynamically (like *Left 4 Dead*).
 
+> **MANDATORY** for depth beyond decision trees and script catalog: [roguelike-meta-systems-deep.md](genre-roguelike-roguelike-meta-systems-deep.md). **Do NOT Load** on first-pass wiring — use bundled `scripts/` first.
 
 ## Reference
-- Master Skill: [godot-master](../SKILL.md)
+
+> Progressive disclosure: open Official Documentation links only when researching a specific API; load Related Skills when routing to a peer domain — do not preload the whole lattice.
+
+### Official Documentation
+- [Using TileMaps](https://docs.godotengine.org/en/stable/tutorials/2d/using_tilemaps.html) — TileMapLayer cells, sources, and runtime placement for procedural floors/walls.
+- [TileMapLayer](https://docs.godotengine.org/en/stable/classes/class_tilemaplayer.html) — `set_cell` / `get_used_cells` APIs used after walker/BSP generation and fog clears.
+- [AStarGrid2D](https://docs.godotengine.org/en/stable/classes/class_astargrid2d.html) — grid pathfinding with heuristics, diagonal modes, and `update()` after solid-cell edits.
+- [RandomNumberGenerator](https://docs.godotengine.org/en/stable/classes/class_randomnumbergenerator.html) — seeded PCG32 for shareable runs; prefer local instances over global `randi()`.
+- [WorkerThreadPool](https://docs.godotengine.org/en/stable/classes/class_workerthreadpool.html) — offload heavy dungeon generation without freezing the main thread.
+- [Using multiple threads](https://docs.godotengine.org/en/stable/tutorials/performance/using_multiple_threads.html) — when WorkerThreadPool/tasks are safe versus SceneTree ownership rules.
+- [Thread-safe APIs](https://docs.godotengine.org/en/stable/tutorials/performance/thread_safe_apis.html) — generate data off-thread, then apply tiles/nodes on the main thread only.
+- [Saving games](https://docs.godotengine.org/en/stable/tutorials/io/saving_games.html) — `user://` persistence patterns for meta unlocks and anti-scum mid-run deletes.
+- [Resources](https://docs.godotengine.org/en/stable/tutorials/scripting/resources.html) — Resource-backed meta/run data, `duplicate(true)`, and save/load of `.tres`/custom resources.
+- [Singletons (AutoLoad)](https://docs.godotengine.org/en/stable/tutorials/scripting/singletons_autoload.html) — isolate RunManager vs MetaManager so run death cannot wipe permanent progress.
+- [Ray-casting](https://docs.godotengine.org/en/stable/tutorials/physics/ray-casting.html) — PhysicsDirectSpaceState queries for FOV / line-of-sight without Area2D spam.
+- [FastNoiseLite](https://docs.godotengine.org/en/stable/classes/class_fastnoiselite.html) — noise fields for cave-style maps before connectivity validation with AStarGrid2D.
+
+### Related Skills
+
+#### Prerequisites
+- [godot-project-foundations](project-foundations.md) — project layout, Autoloads, and Resource basics before run/meta split.
+- [godot-tilemap-mastery](tilemap-mastery.md) — TileMapLayer authorship and runtime cell edits that procedural generators write into.
+- [godot-resource-data-patterns](resource-data-patterns.md) — Resource duplication, typed data, and save-friendly schemas for relics/meta stats.
+- [godot-autoload-architecture](autoload-architecture.md) — singleton boundaries so Run state resets cleanly without touching Meta state.
+
+#### Complements
+- [godot-procedural-generation](procedural-generation.md) — deeper Walker/BSP/WFC generators that feed this genre's dungeon loop.
+- [godot-navigation-pathfinding](navigation-pathfinding.md) — NavigationRegion rebake and agent pathing when not using pure AStarGrid2D.
+- [godot-combat-system](combat-system.md) — hit/hurt pipelines and turn-paced encounters inside generated floors.
+- [godot-inventory-system](inventory-system.md) — run bags, relic slots, and item Resources consumed by loot tables.
+- [godot-save-load-systems](save-load-systems.md) — JSON/binary persistence, floor-transition saves, and permadeath delete-on-load.
+- [godot-signal-architecture](signal-architecture.md) — decoupled turn/floor/run signals without SceneTree as grid source of truth.
+- [godot-performance-optimization](performance-optimization.md) — thread pools, fog GPU masks, and frame-sliced director heuristics at scale.
+
+#### Downstream / consumers
+- [godot-monte-carlo-balancer](monte-carlo-balancer.md) — simulate win% vs meta level, pity timers, and dead-item detection across seeded runs.
+- [godot-genre-action-rpg](genre-action-rpg.md) — action-RPG combat/progression layers that often consume roguelike run/meta patterns.
+
+#### Master
+- [godot-master](../SKILL.md) — library router and mirrored module entry for cross-skill discovery.

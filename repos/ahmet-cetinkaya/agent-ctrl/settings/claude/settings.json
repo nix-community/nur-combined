@@ -2,6 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "showThinkingSummaries": true,
   "askUserQuestionTimeout": "10m",
+  "autoCompactWindow": 600000,
   "preferredNotifChannel": "notifications_disabled",
   "agent": "lead",
   "attribution": {
@@ -10,41 +11,39 @@
     "sessionUrl": false
   },
   "disableRemoteControl": true,
-
   "env": {
     "DISABLE_AUTOUPDATER": "1",
     "PYTHONSAFEPATH": "1",
     "CLAUDE_CODE_NEW_INIT": "1",
-
     "ASPIRE_CLI_START_TIMEOUT": "600",
-
     "GIT_ALLOW_PROTOCOL": "https:ssh",
-
     "ANTHROPIC_BASE_URL": "${OMNIROUTE_BASE_URL}",
     "ANTHROPIC_AUTH_TOKEN": "${OMNIROUTE_AUTH_TOKEN}",
-
     "ANTHROPIC_DEFAULT_FABLE_MODEL": "cc/claude-fable-5-1[1m]",
     "ANTHROPIC_DEFAULT_OPUS_MODEL": "cc/claude-opus-5-5[1m]",
     "ANTHROPIC_DEFAULT_SONNET_MODEL": "cc/claude-sonnet-5-5[1m]",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL": "cc/claude-haiku-5-5",
-
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
-
+    "CLAUDE_CODE_AUTO_MODE_MODEL": "cc/claude-sonnet-5[1m]",
     "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"
   },
-
   "modelPicker": {
     "replaceBuiltInOptions": true,
     "options": [
       {
-        "model": "cc/claude-fable-5-1[1m]",
-        "label": "Claude Fable 5.1",
-        "behavesAs": "claude-fable-5-1"
+        "model": "cc/claude-fable-5-2[1m]",
+        "label": "Claude Fable 5.2",
+        "behavesAs": "claude-fable-5-2"
       },
       {
         "model": "cc/claude-opus-5-5[1m]",
         "label": "Claude Opus 5.5",
         "behavesAs": "claude-opus-5-5"
+      },
+      {
+        "model": "cc/claude-opus-4-8[1m]",
+        "label": "Claude Opus 4.8",
+        "behavesAs": "claude-opus-4-8"
       },
       {
         "model": "cc/claude-sonnet-5-5[1m]",
@@ -60,16 +59,6 @@
         "model": "cx/gpt-6-luna[1m]",
         "label": "GPT-6 Luna",
         "behavesAs": "claude-haiku-5-5"
-      },
-      {
-        "model": "glm/glm-5.3[1m]",
-        "label": "GLM 5.3",
-        "behavesAs": "claude-opus-5-5"
-      },
-      {
-        "model": "glm/glm-5.3-flash[1m]",
-        "label": "GLM 5.3 Flash",
-        "behavesAs": "claude-sonnet-5-5"
       },
       {
         "model": "combo/max-models",
@@ -98,7 +87,6 @@
       }
     ]
   },
-
   "modelSettings": {
     "cx/gpt-6-luna[1m]": {
       "autoCompactWindow": 800000
@@ -116,7 +104,6 @@
       "autoCompactWindow": 800000
     }
   },
-
   "hooks": {
     "Notification": [
       {
@@ -124,7 +111,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$HOME/.agent-ctrl/settings/claude/notify.sh\" \"ℹ️ Girdi bekliyor\""
+            "command": "sh \"$HOME/.agent-ctrl/settings/claude/notify.sh\" \"\u2139\ufe0f Girdi bekliyor\""
           }
         ]
       }
@@ -134,7 +121,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$HOME/.agent-ctrl/settings/claude/notify.sh\" \"✅ Tamamlandı\""
+            "command": "sh \"$HOME/.agent-ctrl/settings/claude/notify.sh\" \"\u2705 Tamamland\u0131\""
           }
         ]
       }
@@ -166,29 +153,28 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/_system/scripts/hooks/session-summary.mjs\"; [ -f \"$f\" ] && exec bun \"$f\"; exit 0",
+            "command": "f=\"${SECOND_BRAIN_DIR}/_system/scripts/hooks/session-summary.mjs\"; [ -f \"$f\" ] && exec bun \"$f\"; exit 0",
             "timeout": 10
           }
         ]
       }
     ]
   },
-
   "enabledPlugins": {
     "keep-awake@claude-community": true,
     "cc-plugin-you-should-know@builtin": true
   },
-
   "statusLine": {
     "type": "command",
-    "command": "bunx -y ccstatusline@2.2.30",
+    "command": "bunx -y ccstatusline@2.2.34",
     "padding": 0,
-    "refreshInterval": 10
+    "refreshInterval": 60
   },
-
   "permissions": {
     "defaultMode": "auto",
-    "additionalDirectories": ["${SECOND_BRAIN_DIR}"],
+    "additionalDirectories": [
+      "${SECOND_BRAIN_DIR}"
+    ],
     "deny": [
       "Read(~/.ssh/**)",
       "Read(~/.gnupg/**)",
@@ -237,18 +223,15 @@
       "Bash(gh auth token*)",
       "Bash(gh repo delete *)",
       "Bash(gh release delete *)",
-      "Bash(gh pr merge *)",
       "Bash(agent-ctrl apply *)",
       "Edit(~/Configs/agent-ctrl/settings/claude/**)",
       "Edit(~/Configs/zsh/**)",
       "Edit(~/Configs/nixos/modules/apps/ai/**)"
     ]
   },
-
   "sandbox": {
     "enabled": false
   },
-
   "autoMode": {
     "classifyAllShell": true,
     "environment": [

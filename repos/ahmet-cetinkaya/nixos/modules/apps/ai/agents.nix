@@ -4,6 +4,8 @@
     claude-code
     mempalace
     munder-difflin-bin
+    herdr-desktop
+    pkgs.nur.repos.mzwing.codegraph
   ];
 
   # LITE MODE: managed settings disabled entirely while sandbox hardening is rolled back.
@@ -16,7 +18,7 @@
   environment.etc."claude-code/managed-settings.json".text = builtins.toJSON {
     statusLine = {
       type = "command";
-      command = "bunx -y ccstatusline@2.2.30";
+      command = "bunx -y ccstatusline@2.2.34";
       padding = 0;
       refreshInterval = 10;
     };
@@ -26,6 +28,17 @@
   home-manager.sharedModules = [
     ({config, ...}: {
       home.file.".agent-ctrl".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/Configs/agent-ctrl";
+
+      # KDE launches Munder Difflin as a transient `app-munder\x2ddifflin@<id>.service`.
+      # With the default OOMPolicy=stop, the kernel killing one runaway agent child
+      # (e.g. `flutter_tester` at 13 GB) stops the whole app, so keep it alive when a
+      # child is killed. No MemoryHigh/MemorySwapMax: with swap capped, reaching
+      # MemoryHigh throttles every process in the unit and the app freezes at 100% CPU.
+      xdg.configFile."systemd/user/app-munder\\x2ddifflin@.service.d/memory.conf".text = ''
+        [Service]
+        OOMPolicy=continue
+        MemoryMax=20G
+      '';
     })
   ];
 }

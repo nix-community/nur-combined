@@ -1,4 +1,5 @@
 {
+  "window_decorations": "client",
   "markdown_preview": {
     "code_font_family": "FiraCode Nerd Font Mono",
     "font_family": "FreeSans",
@@ -27,7 +28,7 @@
     "mode": "subtle",
     "provider": "codestral"
   },
-  "diff_view_style": "unified",
+  "diff_view_style": "split",
   "language_models": {
     "openai_compatible": {
       "OmniRoute": {

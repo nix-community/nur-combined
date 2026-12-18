@@ -11,13 +11,13 @@ This directory holds the Claude Code configuration that `agent-ctrl apply claude
 
 ### ACBrain hooks
 
-`SessionStart`, `UserPromptSubmit`, and `SessionEnd` run the ACBrain vault scripts in `<project>/_system/scripts/hooks/` with Bun. The settings are global, so each command first checks that the script exists in `$CLAUDE_PROJECT_DIR` and otherwise exits 0. In every other project the hooks do nothing.
+`SessionStart`, `UserPromptSubmit`, and `SessionEnd` run the ACBrain vault scripts in `_system/scripts/hooks/` with Bun. `SessionStart` and `UserPromptSubmit` check that the script exists in `$CLAUDE_PROJECT_DIR` and otherwise exit 0, so they act only inside the vault. `SessionEnd` runs the script from `${SECOND_BRAIN_DIR}` in every project. `agent-ctrl apply` fills the variable from `.env` when it writes `~/.claude/settings.json`; it is not a runtime environment variable, so write it with braces. If the script is not found, the hook exits 0 and records nothing.
 
 | Hook | Script | Effect |
 | --- | --- | --- |
 | `SessionStart` | `session-context.mjs` | Prints the session ID, the vault companion files (`_system/Core.md`, `Kurallar.md`, open `Threads.md` items), and the newest session note from `_system/Oturumlar/` into the session context. Starts a background search index sync. |
 | `UserPromptSubmit` | `prompt-context.mjs` | Searches the vault FTS5 index (`~/.cache/acbrain/`) for the prompt. Adds at most 3 strongly matching passages (2,000 characters). A passage is added once per session. |
-| `SessionEnd` | `session-summary.mjs` | Detaches a worker that writes a pending session note to `_system/Oturumlar/` with `claude -p`, then starts the daily concept compile. It skips short sessions and sessions that already have a note with the same `session:` ID. |
+| `SessionEnd` | `session-summary.mjs` | Detaches a worker that writes a pending session note with `claude -p`, then starts the daily concept compile. Vault sessions go to `_system/Oturumlar/`. Sessions in other projects go to `_system/Oturumlar/Projeler/<project>/`: the summary keeps only portable knowledge and the user's working preferences, and omits company, customer, and person names, hosts, paths, and code. Emails and private IPs are masked before the model sees the transcript. It skips short sessions and sessions that already have a note with the same `session:` ID. |
 
 The `claude -p` child runs outside the vault with `ACBRAIN_CHILD=1`, `--setting-sources local`, `--strict-mcp-config`, and `--no-session-persistence`. The child therefore loads none of these hooks, and the notification hooks do not fire for it. Events are logged without content to `~/.cache/acbrain/agent.log`.
 

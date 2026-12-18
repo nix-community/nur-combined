@@ -9,10 +9,13 @@ source "$HOME/Configs/zsh/common.zshrc"
 ## Plugins (Managed by Home Manager)
 # - zsh-autosuggestions
 # - zsh-syntax-highlighting
-# - zaw
 # - Starship
 # - Zoxide
 # These are loaded via Home Manager programs.zsh.enable and related options
+
+# zaw (vendored submodule, not provided by Home Manager)
+[ -f "$HOME/Configs/zsh/zaw/zaw.zsh" ] && \
+  source "$HOME/Configs/zsh/zaw/zaw.zsh"
 
 ## Plugin Keybindings
 bindkey '^ ' autosuggest-accept    # Accept autosuggestion

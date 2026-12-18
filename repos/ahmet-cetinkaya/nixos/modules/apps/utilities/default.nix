@@ -16,6 +16,7 @@
     direnv
     areofyl-fetch
     jq
+    just
     killall
     nano
     tmux
@@ -51,6 +52,9 @@
     gparted
     openrgb-with-all-plugins
     scrcpy
+
+    # Wayland Tools
+    wl-clipboard
 
     # Media Tools
     ffmpeg

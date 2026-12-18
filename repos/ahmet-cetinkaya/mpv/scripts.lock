@@ -1,0 +1,22 @@
+# Pinned third-party mpv scripts. Sourced by install-scripts.sh and rewritten by update-scripts.sh.
+# Keep one VAR="value" per line: update-scripts.sh edits the VERSION, COMMIT and SHA256 lines with sed.
+
+UOSC_VERSION="5.13.0"
+UOSC_SHA256="4be9da3289285300fa374496c3f1bfd7bb20ac08e890d25bd5a06b28eebe4882"
+UOSC_URL="https://github.com/tomasklaen/uosc/releases/download/${UOSC_VERSION}/uosc.zip"
+
+THUMBFAST_COMMIT="330d25ff55c749046051370a2afe5cd045e8f9fe"
+THUMBFAST_SHA256="ff7ce48f324044af84d3e351bdba3b26507260d0057368e532175db142b99d99"
+THUMBFAST_URL="https://raw.githubusercontent.com/po5/thumbfast/${THUMBFAST_COMMIT}/thumbfast.lua"
+
+SKIPSILENCE_COMMIT="75e1334e513682f0ece6790c614c1fcbd82257cc"
+SKIPSILENCE_SHA256="ffa9def01e4623543b78079e11e3ed79339fa7816265384fdf7c859b41761c86"
+SKIPSILENCE_URL="https://codeberg.org/ferreum/mpv-skipsilence/raw/commit/${SKIPSILENCE_COMMIT}/skipsilence.lua"
+
+MEMO_COMMIT="e0624611438b2e19ef4b7e24f53461c9d0304b07"
+MEMO_SHA256="8670f52375a8d6602d46716734e65f0189048f99d40854f95bd043be9386309e"
+MEMO_URL="https://raw.githubusercontent.com/po5/memo/${MEMO_COMMIT}/memo.lua"
+
+SMARTSKIP_COMMIT="b9e63743a858766c9cc7a801d77313b0cecdb049"
+SMARTSKIP_SHA256="3dfe175606168cb6b5f1bd6df32dcc449a6cc582379dee17eb9f347243fe65b9"
+SMARTSKIP_URL="https://raw.githubusercontent.com/Eisa01/mpv-scripts/${SMARTSKIP_COMMIT}/scripts/SmartSkip.lua"

@@ -4,5 +4,6 @@
     # Platforms
     "com.valvesoftware.Steam"
     "net.lutris.Lutris"
+    "com.heroicgameslauncher.hgl"
   ];
 }

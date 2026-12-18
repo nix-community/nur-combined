@@ -7,10 +7,21 @@ A durable plan under `.agents/work/<slug>/plan.md` contains frontmatter followed
 status: draft
 spec: # optional: specs/changes/<NNNN>-<slug>/SPEC.md this plan implements
 commits: none # none | per-task | per-phase; see Commit strategy
+approved_by: # written on approval
+approved_at: # written on approval: <YYYY-MM-DD>
 ---
 ```
 
-Valid lifecycle values are `draft`, `approved`, `in_progress`, `blocked`, and `completed`. `/ac:plan` writes `draft`. Only explicit user approval changes it to `approved`; approval does not authorize risky operations described inside the plan, except the local commits its commit strategy names. The session running `/ac:run` changes `approved → in_progress` before the first implementation task, `in_progress → blocked` when progress cannot continue, `blocked → in_progress` only after the blocker is resolved, and `in_progress → completed` only after final verification passes. An interrupted `in_progress` plan is resumed from its task states and evidence; it is not restarted blindly.
+Valid lifecycle values are `draft`, `approved`, `in_progress`, `blocked`, and `completed`. `/ac:plan` writes `draft`. Only explicit user approval changes it to `approved`, and the main session then writes `approved_by` and `approved_at` as the [spec contract](spec-contract.md#frontmatter) defines them; approval does not authorize risky operations described inside the plan, except the local commits its commit strategy names. The session running `/ac:implement` changes `approved → in_progress` before the first implementation task, `in_progress → blocked` when progress cannot continue (a park of the linked spec sets the same, in the session that parks it), `blocked → in_progress` only after the blocker is resolved, and `in_progress → completed` only after final verification passes. An interrupted `in_progress` plan is resumed from its task states and evidence; it is not restarted blindly.
+
+Until its work item has [merged](spec-contract.md#frontmatter), the session running `/ac:implement` reopens a completed plan, `completed → in_progress`, when `/ac:verify` records a `missing` or `partial` gap, the user routes a `contradicts` gap or a code review or PR finding to the plan, or the user amends the linked spec. The reopen appends tasks under `## Convergence <n>`: numbering continues, nothing is renumbered, and each task cites its gap, finding, or amendment. A plan that is still `in_progress` or `blocked` is not reopened: a verify gap that no unfinished task of the plan covers, or a code review or PR finding that the user routes to it, becomes tasks under `## Convergence <n>` in the same way. The session running `/ac:implement` appends them when it resumes the plan (a `blocked` plan only after its blocker is resolved), within the same limit and with the same Commit strategy rows. Before a fourth `## Convergence` section that a verify gap or a routed finding opens on one plan, the session stops before it reopens the plan or its linked spec, or before it appends that section to a plan that is still running: it reports whether the cause is in the code, the plan, or the spec, recommends one of continue, re-plan, or amend, and waits for the user's decision. A section that an amendment opens does not count, because the user already decided it. A plan already under `.agents/archive/` is never reopened: `/ac:implement` rejects it as `completed`, and the work takes the after-merge route, `/ac:spec` for new behavior or `/ac:fix` for a defect. When the spec contract refuses its linked spec's reopen, the plan is not reopened either. Under `per-task` or `per-phase`, a reopen or an amendment also adds Commit strategy rows for the new tasks, placed before the ship step's row when the ship step has not run, and a re-ship row when it already ran; those commits need the user's approval like the first ones, and until then the changes stay uncommitted.
+
+When the user [amends](spec-contract.md#amending-after-approval) the linked spec, the plan follows by its status:
+
+- `draft`: `/ac:plan <spec>` revises it.
+- `approved`, not started: it returns to `draft` and its approval fields are cleared, because the approval covered the old spec; `/ac:plan <spec>` then revises it.
+- `in_progress` or `blocked`: the new work is appended under `## Convergence <n>`, each task citing the amendment, and the Traceability rows follow the amended entries. A task that the amendment makes obsolete and that has not run is struck through and is not run: it keeps its number and is recorded `completed`, and its `task_completed` event cites the spec's Deviations entry instead of evidence; under a commit strategy its row is struck through with it, and it gets no commit. A task that the amendment makes obsolete and that already ran gets a Convergence task that removes or adapts what it delivered; a task that is `in_progress` at that moment is stopped first and then counts as one that already ran.
+- `completed`, not merged: it is reopened as above.
 
 The plan body contains:
 
@@ -23,14 +34,16 @@ The plan body contains:
 7. **Dependencies** — predecessor tasks and safe parallel groups.
 8. **Per-task acceptance criteria** — observable proof for each task.
 9. **QA and evidence** — project-defined checks, real-surface scenarios, risk gates, rollback evidence, and expected observables.
-10. **Final verification** — checks over the complete delivered state, covering four dimensions: plan and spec compliance (every criterion has evidence), code quality, real-surface QA, and scope fidelity (nothing unrequested added, nothing requested missing).
-11. **Traceability** — required when `spec:` is set: a table with one row per `FR-###`, `SC-###`, and `PB-<n>` from the spec, naming the task(s) that satisfy it and the evidence source that proves it. A criterion with no task is a planning gap, unless it is struck through as descoped and its row cites the move; a task with no criterion is unrequested work and needs a stated reason.
+10. **Final verification** — checks over the complete delivered state, covering four dimensions: plan and spec compliance (every criterion has evidence, or is struck through as descoped and cites its move), code quality, real-surface QA, and scope fidelity (nothing unrequested added, nothing requested missing). A spec-linked plan ends it with the spec contract's [ship step](spec-contract.md#ship-step).
+11. **Traceability** — required when `spec:` is set: a table with one row per `FR-###`, `SC-###`, `US<n>/S<k>`, and `PB-<n>` from the spec (IDs written as the spec contract's [Requirement IDs](spec-contract.md#requirement-ids) section says), naming the task(s) that satisfy it and the evidence source that proves it. A criterion with no task is a planning gap, unless it is struck through as descoped and its row cites the move; a task with no criterion is unrequested work and needs a stated reason.
 
 Plans are working documents that age with their run: recommend git-ignoring `.agents/work/` together with `.agents/archive/`, and keep durable design in the spec directory. Do not edit `.gitignore` unasked.
 
 A plan derived from a spec writes its durable design beside the spec as [design artifacts](design-artifacts.md) — `research.md`, `data-model.md`, and `contracts/`, each only when its condition holds — and its Context names the ones written. It starts only from a spec with `status: approved` and no `[NEEDS CLARIFICATION]` marker; the plan's Decisions section records the Constitution Check — whether the design honors the project's instruction files (`AGENTS.md`, `CLAUDE.md`, or equivalent) and, for each conflict, the justification or the owner-decision it raises.
 
-Task status is exactly `pending`, `in_progress`, `blocked`, or `completed`. Keep only genuinely executing work `in_progress`; mark completion only after its acceptance evidence passes. An unresolved user-owned decision keeps the plan `draft` and must appear under Decisions as a blocker.
+A plan that makes a real design tradeoff writes an [architecture decision record](design-artifacts.md#architecture-decision-records) and cites it under Decisions. When the change adds, removes, renames, or moves a module, package, process, service boundary, data store, or external integration, and `docs/ARCHITECTURE.md` (or the project's equivalent) exists, one task updates it to match the delivered structure, with acceptance criteria naming the sections changed; the plan does not create that file unasked.
+
+Task status is exactly `pending`, `in_progress`, `blocked`, or `completed`. Keep only genuinely executing work `in_progress`; mark completion only after its acceptance evidence passes; the one exception is a task struck through by an amendment, as above. An unresolved user-owned decision keeps the plan `draft` and must appear under Decisions as a blocker.
 
 ## Phased delivery (when chosen)
 
@@ -59,13 +72,13 @@ The `commits` field decides whether execution commits. It defaults to `none`: ex
 - `per-task` — one commit per verified task.
 - `per-phase` — one commit per phase in phased delivery, after every task in the phase is verified.
 
-Small single-PR work keeps `none` without a question. For a multi-task or phased plan, `/ac:plan` recommends a value and asks it together with the other surviving questions. A plan with `per-task` or `per-phase` carries a `## Commit strategy` section listing each commit's tasks, the files it stages, and a proposed message in the repository's own style.
+Small single-PR work keeps `none` without a question. For a multi-task or phased plan, `/ac:plan` recommends a value and asks it together with the other surviving questions. A plan with `per-task` or `per-phase` carries a `## Commit strategy` section listing each commit's tasks, the files it stages, and a proposed message in the repository's own style; a spec-linked plan lists the ship step's files as its last commit.
 
 Approving a plan with `per-task` or `per-phase` authorizes exactly those local commits on the current branch. It never authorizes branch creation, push, PR, merge, history rewrite, or amend; those stay separate user actions.
 
 Execution rules:
 
-- Only the session running `/ac:run` commits, and only after the task's or phase's checks pass. Workers never commit. Commits are serialized because parallel tasks share one git index.
+- Only the session running `/ac:implement` commits, and only after the task's or phase's checks pass. Workers never commit. Commits are serialized because parallel tasks share one git index.
 - Stage by path the declared write set of the committed tasks only; never `git add -A` or `git add .`. Unrelated working-tree changes and the work directory under `.agents/work/` stay out of every commit. When a write-set file also holds unrelated changes that predate the run, stage only the task's hunks; when they cannot be separated, skip that commit and report it.
 - Write the message with the `git-workflow` commit guidance: local style, no co-author or AI trailers. Use the plan's proposed message unless the delivered change makes it inaccurate.
 - Never bypass hooks. A failing hook means the task is not complete: fix the cause, rerun the checks, and commit again.

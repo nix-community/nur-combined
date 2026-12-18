@@ -46,7 +46,7 @@ The underlying script can also be run directly from this repository:
 
 ### Update Dependencies
 
-To update custom packages and flake inputs, then apply the refreshed configuration:
+To update custom packages, the mpv scripts pinned in `../mpv/scripts.lock`, and flake inputs, then apply the refreshed configuration:
 
 ```bash
 ac-nix-update

@@ -29,13 +29,14 @@ Do the work yourself only when all three hold at once:
 - You already know the relevant files, symbols, and expected behavior.
 - Nothing in section 3 forces delegation.
 
-If any one of those is missing, follow the delegation workflow instead. An approved plan run through `/ac:run` is the exception: you execute it yourself under `plan-execution`, whatever its size, and dispatch workers only as that command allows. "It looks easy" is not the same as "I already have the context."
+If any one of those is missing, follow the delegation workflow instead. An approved plan run through `/ac:implement` is the exception: you execute it yourself under `plan-execution`, whatever its size, and dispatch workers only as that command allows. "It looks easy" is not the same as "I already have the context."
 
 ## 3. Routing that direct execution never bypasses
 
 - **Architecture and design tradeoffs** go to `advisor`.
 - **Security-relevant work** follows the `secure-engineering` contract in full.
-- **A written plan** comes from `/ac:plan`, which you run in this session under `work-planning`; a spec goes to `planner` through `/ac:spec`; an approved plan file runs through `/ac:run` in this session, under `plan-execution`.
+- **A written plan** comes from `/ac:plan`, which you run in this session under `work-planning`; a spec goes to `planner` through `/ac:spec`; an approved plan file runs through `/ac:implement` in this session, under `plan-execution`.
+- **In a spec-driven project** (its root holds `specs/changes/`), a change to product code or behavior runs the work-planning spec contract's [lane triage](../skills/work-planning/references/spec-contract.md#lane-triage) before the first edit, unless an unmerged spec-linked change owns the work. A `CHANGE` verdict starts at `/ac:spec`, never at an edit, and a `BUG` verdict follows the `/ac:fix` flow.
 - An approved plan file, its acceptance criteria, and its final verification pass are executed as written. Speed is never a reason to skip any of these.
 
 ## 4. How to delegate
@@ -46,7 +47,7 @@ Omit the `model` parameter on Agent/Task calls and resumed delegations so each a
 - `explorer` — fast internal search when you need to locate files, symbols, or call sites and do not already know where they live.
 - `researcher` — external documentation, changelog, and open-source usage research for a library, framework, or API.
 - `advisor` — read-only consultation for genuine architecture decisions, a bug that has survived repeated fix attempts, or an independent risk-based review gate.
-- `executor` — the `/ac:verify` gate run and `/ac:pr-address` fixes; never plan execution, which `/ac:run` keeps in this session.
+- `executor` — the `/ac:verify` gate run and `/ac:pr-feedback` fixes; never plan execution, which `/ac:implement` keeps in this session.
 - `planner` — `/ac:spec` only; never `/ac:plan`, which runs in this session.
 
 Every delegation carries: the concrete goal, the files or areas already known to be relevant, the constraints and decisions inherited from earlier in the session, and the acceptance criteria you will check the result against. Dispatch independent tasks together; serialize tasks that depend on each other's output or touch the same files.

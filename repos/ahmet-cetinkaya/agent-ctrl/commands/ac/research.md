@@ -1,6 +1,7 @@
 ---
 name: ac:research
-description: Research existing tools, libraries, and patterns before writing code. Search-first; outputs an Adopt/Extend/Compose/Build recommendation with citations.
+description: "Research existing tools, libraries, and patterns before writing code, and recommend Adopt, Extend, Compose, or Build."
+argument-hint: "<need or feature>"
 ---
 
 # `/ac:research` — Research Before You Code
@@ -36,10 +37,15 @@ A short recommendation:
 Close the turn by naming the single best next command for the decision you reached:
 
 - `Adopt` / `Compose` and the integration is multi-step → `/ac:plan <request>`
-- `Extend` / `Build` with a clear, small scope → `/ac:run <request>`
+- `Extend` / `Build` with a clear, small scope → `/ac:implement <request>`, with the request written in several words
 - Decision still contested or evidence insufficient → state what evidence is missing and stop
 
 Name exactly one recommendation. Never chain commands automatically.
+
+Under the recommendation, add a `/goal` line as the [next-step reference](../../skills/plan-execution/references/next-step.md) defines, matching the decision's recommendation, for example:
+
+- `/ac:plan` → `/goal <plan> exists with no open owner-decisions`
+- `/ac:implement` → `/goal /ac:verify reports READY for <request>`
 
 ## Boundaries
 

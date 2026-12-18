@@ -9,7 +9,7 @@
 
   home-manager.sharedModules = [
     ({pkgs, ...}: {
-      home.packages = [pkgs.eza];
+      home.packages = [pkgs.eza pkgs.bat];
 
       programs = {
         zoxide = {

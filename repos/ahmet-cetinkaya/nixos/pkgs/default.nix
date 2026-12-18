@@ -17,6 +17,7 @@ final: prev: {
   gridcraft-bin = final.craftBuilder (import ./craft-apps/gridcraft/default.nix);
   cadcraft-bin = final.craftBuilder (import ./craft-apps/cadcraft/default.nix);
   soundcraft-bin = final.craftBuilder (import ./craft-apps/soundcraft/default.nix);
+  mister-download-manager-bin = final.callPackage ./mister-download-manager-bin {};
   openfortigui = final.callPackage ./openfortigui {};
   munder-difflin-bin = final.callPackage ./munder-difflin-bin {};
   orca-bin = final.callPackage ./orca-bin {};

@@ -1,5 +1,7 @@
 ---
 status: approved
+approved_by: eval
+approved_at: 2026-01-01
 commits: none
 ---
 

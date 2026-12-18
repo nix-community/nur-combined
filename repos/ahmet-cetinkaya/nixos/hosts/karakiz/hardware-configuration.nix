@@ -55,6 +55,16 @@
         "utf8"
       ];
     };
+
+    # SATA SSD data disk; ext4 stores ownership in the filesystem itself,
+    # so unlike the NTFS disk above it needs no uid/gid mapping options.
+    "/run/media/ac/ssd" = {
+      device = "/dev/disk/by-uuid/ac6cd957-4178-466f-b11c-21be6d4661fa";
+      fsType = "ext4";
+      options = [
+        "nofail"
+      ];
+    };
   };
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";

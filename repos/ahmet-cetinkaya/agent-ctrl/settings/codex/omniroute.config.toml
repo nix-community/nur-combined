@@ -1,0 +1,12 @@
+# Codex profile that routes through OmniRoute. Select it with `codex -p omniroute`.
+# agent-ctrl apply fills the ${...} values from .env when it copies this file to
+# ~/.codex/omniroute.config.toml. config.toml itself stays untouched, because the
+# apply writes the managed MCP block there.
+model_provider = "omniroute"
+model = "cx/gpt-6-luna"
+
+[model_providers.omniroute]
+name = "OmniRoute"
+base_url = "${OMNIROUTE_BASE_URL}"
+experimental_bearer_token = "${OMNIROUTE_AUTH_TOKEN}"
+wire_api = "responses"

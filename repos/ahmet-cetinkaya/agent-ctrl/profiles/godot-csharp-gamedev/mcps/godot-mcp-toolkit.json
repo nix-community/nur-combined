@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "godot-mcp-toolkit": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "dir=\"$HOME/.cache/agent-ctrl/godot-mcp-toolkit-1.1.2-ws8.23.1\"; entry=\"$dir/node_modules/@npgamedev/godot-mcp-server/dist/index.js\"; ready() { [ -f \"$dir/.ready\" ] && [ -f \"$entry\" ]; }; if ! ready; then mkdir -p \"$dir\" && exec 9>\"$dir.lock\" && { ! command -v flock >/dev/null 2>&1 || flock 9; } && { ready || { printf '%s' '{\"private\":true,\"dependencies\":{\"@npgamedev/godot-mcp-server\":\"1.1.2\"},\"overrides\":{\"ws\":\"8.23.1\"}}' > \"$dir/package.json\" && npm install --prefix \"$dir\" --ignore-scripts --omit=dev --no-audit --no-fund --before=2026-12-03 >&2 && touch \"$dir/.ready\"; }; } || { echo \"godot-mcp-toolkit: install into $dir failed\" >&2; exit 1; }; exec 9>&-; fi; exec node \"$entry\""
+      ],
+      "env": {
+        "GODOT_MCP_CONFIG_VERSION": "1"
+      },
+      "enabled": true,
+      "description": "Godot 4 editor and runtime bridge (@npgamedev/godot-mcp-server@1.1.2); needs the godot_mcp_toolkit editor addon (v1.1.2) in the project; the addon is not installed by this profile. Installed with ws overridden to 8.23.1 (GHSA-37g9-w4hg-h9qr) and every dependency resolved to a release published before 2026-12-03."
+    }
+  }
+}

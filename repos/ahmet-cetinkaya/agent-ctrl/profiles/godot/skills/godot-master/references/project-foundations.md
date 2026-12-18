@@ -9,54 +9,34 @@ Feature-based organization, consistent naming, and version control hygiene defin
 
 ## Available Scripts
 
-> **MANDATORY - For New Projects**: Before scaffolding, read [`project_bootstrapper.gd`](../scripts/project_foundations_project_bootstrapper.gd) - Auto-generates feature folders and .gitignore.
+### Core Scaffolding (Stateful / Persistent)
+- **[project_bootstrapper.gd](../scripts/project_foundations_project_bootstrapper.gd)**: Auto-generates feature folders and .gitignore.
+- **[runtime_configurator.gd](../scripts/project_foundations_runtime_configurator.gd)**: Applies high-performance profiles and saves `override.cfg`.
+- **[managed_autoload.gd](../scripts/project_foundations_managed_autoload.gd)**: Advanced Singleton pattern with `RefCounted` delegation.
+- **[global_event_bus.gd](../scripts/project_foundations_global_event_bus.gd)**: **MANDATORY** for decoupled global signals — do not re-inline EventBus samples in chat.
+- **[node_pooling_system.gd](../scripts/project_foundations_node_pooling_system.gd)**: Thread-safe Object Pool for high-frequency scene instantiation.
+- **[async_resource_loader.gd](../scripts/project_foundations_async_resource_loader.gd)**: **MANDATORY** for threaded scene transitions — do not re-inline SceneManager samples.
 
-### [project_bootstrapper.gd](../scripts/project_foundations_project_bootstrapper.gd)
-Expert project scaffolding tool for auto-generating feature folders and .gitignore.
+### Runtime Utilities (Stateless / Lightweight)
+- **[base_data_resource.gd](../scripts/project_foundations_base_data_resource.gd)**: Reactive Resource foundation using `emit_changed()`.
+- **[advanced_telemetry_logger.gd](../scripts/project_foundations_advanced_telemetry_logger.gd)**: Custom OS-level `Logger` for crash reporting.
+- **[threaded_task_worker.gd](../scripts/project_foundations_threaded_task_worker.gd)**: Robust `WorkerThreadPool` implementation.
+- **[action_buffer_input.gd](../scripts/project_foundations_action_buffer_input.gd)**: Foundational `_unhandled_input` buffer.
+- **[build_metadata_provider.gd](../scripts/project_foundations_build_metadata_provider.gd)**: Native extraction of version and build metadata.
+- **[feature_scaffolder.gd](../scripts/project_foundations_feature_scaffolder.gd)** / **[scene_naming_validator.gd](../scripts/project_foundations_scene_naming_validator.gd)**: Feature folder + naming gates.
 
-### [runtime_configurator.gd](../scripts/project_foundations_runtime_configurator.gd)
-Expert pattern for applying high-performance profiles (ticks, FPS) and saving `override.cfg`.
-
-### [managed_autoload.gd](../scripts/project_foundations_managed_autoload.gd)
-Advanced Singleton pattern with `RefCounted` delegation to avoid SceneTree bloat.
-
-### [base_data_resource.gd](../scripts/project_foundations_base_data_resource.gd)
-Reactive Resource foundation using `emit_changed()` for data-driven pipelines.
-
-### [advanced_telemetry_logger.gd](../scripts/project_foundations_advanced_telemetry_logger.gd)
-Custom OS-level `Logger` implementation to capture engine output for crash reporting.
-
-### [threaded_task_worker.gd](../scripts/project_foundations_threaded_task_worker.gd)
-Robust `WorkerThreadPool` implementation with `Mutex` synchronization.
-
-### [async_resource_loader.gd](../scripts/project_foundations_async_resource_loader.gd)
-Threaded non-blocking scene loading with progress status.
-
-### [action_buffer_input.gd](../scripts/project_foundations_action_buffer_input.gd)
-Foundational `_unhandled_input` buffer to decouple hardware events from frame-rate.
-
-### [global_event_bus.gd](../scripts/project_foundations_global_event_bus.gd)
-Strongly-typed global Signal Bus for system decoupling.
-
-### [build_metadata_provider.gd](../scripts/project_foundations_build_metadata_provider.gd)
-Native extraction of project version and CI/CD build metadata.
-
-### [node_pooling_system.gd](../scripts/project_foundations_node_pooling_system.gd)
-Thread-safe Object Pool for high-frequency scene instantiation.
-
-> **Do NOT Load** dependency_auditor.gd unless troubleshooting loading errors.
-
+> **Do NOT Load** `dependency_auditor.gd` unless troubleshooting loading errors.
 
 ## NEVER Do (Expert Anti-Patterns)
 
 ### Global Architecture
-- **NEVER group by file type** —  `/scripts`, `/sprites` folders. Nightmare maintainability. Use feature-based: `/player`, `/ui`.
+- **NEVER group by file type** — `/scripts`, `/sprites` folders. Nightmare maintainability. Use feature-based: `/player`, `/ui`.
 - **NEVER mix snake_case and PascalCase in files** — Standard: snake_case for files, PascalCase for nodes.
 - **NEVER use hardcoded get_node() paths** — Brittle on reparenting. Use `%SceneUniqueNames` for stable references.
 - **NEVER use monolithic Autoloads** — Avoid managers that hold visual node references; keep singletons focused on pure data or RefCounted delegation.
 
 ### Resource Management
-- **NEVER forget .gitignore**  — Committing `.godot/` folder = 100MB+ bloat + conflicts.
+- **NEVER forget .gitignore** — Committing `.godot/` folder = 100MB+ bloat + conflicts.
 - **NEVER skip .gdignore for raw assets** — Design source files (`.psd`, `.blend`) in root will be imported unless ignored.
 - **NEVER modify globally shared Resources directly** — Strictly call `duplicate(true)` for unique instances with independent state.
 
@@ -68,52 +48,94 @@ Thread-safe Object Pool for high-frequency scene instantiation.
 
 ---
 
+## Ownership decision tree
+
+| Need | Prefer | Avoid |
+|------|--------|-------|
+| Everything for one feature (player, HUD panel) | **Feature folder** scene module | Type folders (`/scripts`, `/sprites`) |
+| Cross-scene service with lifecycle (save, audio bus) | **Autoload** via `managed_autoload.gd` | Stuffing UI nodes into singletons |
+| Many publishers/subscribers, no ownership | **EventBus** → **MANDATORY** `global_event_bus.gd` | Autoload that imports half the game |
+| One scene's private wiring | **Scene-local node** + `%UniqueName` | Global bus for parent→child calls |
+
+---
+
 ### 1. Naming Conventions
-- **Files & Folders**: Always use `snake_case`. (e.g., `player_controller.gd`, `main_menu.tscn`).
-    - *Exception*: C# scripts should use `PascalCase` to match class names.
-- **Node Names**: Always use `PascalCase` (e.g., `PlayerSprite`, `CollisionShape2D`).
-- **Unique Names**: Use `%SceneUniqueNames` for frequently accessed nodes to avoid brittle `get_node()` paths.
+- **Files & Folders**: `snake_case` (C# exception: PascalCase class-match).
+- **Node Names**: `PascalCase`.
+- **Exports**: `snake_case`; Inspector Title-Cases them.
+- **Private**: leading `_` on members and virtuals (`_ready`, `_process`).
+- **Signals**: past-tense `snake_case` (`health_changed`).
+- **Unique Names**: `%SceneUniqueNames` over brittle `get_node()` paths.
 
 ### 2. Feature-Based Organization
-Instead of grouping by *type* (e.g., `/scripts`, `/sprites`), group by *feature* (the "What", not the "How").
-
-**Correct Structure:**
-```
-/project.godot
-/common/           # Global resources, themes, shared scripts
-/entities/
-    /player/       # Everything related to player
-        player.tscn
-        player.gd
-        player_sprite.png
-    /enemy/
-/ui/
-    /main_menu/
-/levels/
-/addons/           # Third-party plugins
-```
+Group by feature (`/entities/player`, `/ui/main_menu`), not by file type. Keep `/common`, `/levels`, `/addons`.
 
 ### 3. Version Control
-- Always include a `.gitignore` tailored for Godot (ignoring `.godot/` folder and import artifacts).
-- Use `.gdignore` in folders that Godot should not scan/import (e.g., raw design source files).
+Godot-aware `.gitignore` (ignore `.godot/`) + `.gdignore` on raw design sources.
 
 ## Workflow: Scaffolding a New Project
 
-When asked to "Setup a project" or "Start a new game":
+1. Ensure `project.godot` exists → run `project_bootstrapper.gd` / create `entities/`, `ui/`, `levels/`, `common/`.
+2. Setup Git `.gitignore` + document feature-based layout in `README.md`.
+3. Register lean Autoloads only after the ownership decision tree says so.
 
-1. **Initialize Root**: Ensure `project.godot` exists.
-2. **Create Core Folders**:
-   - `entities/`
-   - `ui/`
-   - `levels/`
-   - `common/`
-3. **Setup Git**: Create a comprehensive `.gitignore`.
-4. **Documentation**: Create a `README.md` explaining the feature-based structure.
+## Typed GDScript strictness (foundations-only)
+
+Full typed-GDScript migration lives in [godot-gdscript-mastery](gdscript-mastery.md).
+For new foundations projects: **Project Settings → Debug → GDScript → Untyped Declaration** = `Warn` or `Error`.
+
+## Expert Foundation Architectures
+
+### Scene transitions
+**MANDATORY** load [`async_resource_loader.gd`](../scripts/project_foundations_async_resource_loader.gd) — threaded `ResourceLoader` with progress. Do not paste SceneManager samples here.
+
+### Global Event Bus
+**MANDATORY** load [`global_event_bus.gd`](../scripts/project_foundations_global_event_bus.gd) for typed global signals. Do not paste EventBus samples here.
+
+### Project Metadata
+Use [`build_metadata_provider.gd`](../scripts/project_foundations_build_metadata_provider.gd) / [`base_data_resource.gd`](../scripts/project_foundations_base_data_resource.gd) for version/build flags instead of ad-hoc JSON.
+
+## Deep dive (load on demand)
+
+Full naming table, typed-GDScript migration, EventBus/SceneManager/metadata samples — [references/foundations-deep.md](project-foundations-foundations-deep.md).
 
 ## Reference
-- Official Docs: `tutorials/best_practices/project_organization.rst`
-- Official Docs: `tutorials/best_practices/scene_organization.rst`
 
+> Progressive disclosure: open Official Documentation links only when researching a specific API; load Related Skills when routing to a peer domain — do not preload the whole lattice.
 
-### Related
-- Master Skill: [godot-master](../SKILL.md)
+### Official Documentation
+- [Project organization](https://docs.godotengine.org/en/stable/tutorials/best_practices/project_organization.html) — Feature-based folders, `.gdignore`, and VCS hygiene that keep imports and repos maintainable.
+- [Scene organization](https://docs.godotengine.org/en/stable/tutorials/best_practices/scene_organization.html) — Ownership boundaries and why `%SceneUniqueNames` beat brittle `get_node()` paths.
+- [GDScript style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html) — Canonical snake_case files / PascalCase nodes / past-tense signals used by this skill’s validators.
+- [GDScript warning system](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/warning_system.html) — Enforce typed declarations (`Untyped Declaration` → Warn/Error) when migrating foundations to GDScript 2.0.
+- [Singletons (Autoload)](https://docs.godotengine.org/en/stable/tutorials/scripting/singletons_autoload.html) — How to register lean global services that survive scene changes.
+- [Autoloads versus regular nodes](https://docs.godotengine.org/en/stable/tutorials/best_practices/autoloads_versus_regular_nodes.html) — When a Managed Autoload / EventBus is justified vs scene-local ownership.
+- [Background loading](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html) — `ResourceLoader.load_threaded_*` patterns for non-blocking scene transitions.
+- [Resources](https://docs.godotengine.org/en/stable/tutorials/scripting/resources.html) — Shared vs duplicated Resource instances and why global mutation breaks feature modules.
+- [Nodes and scene instances](https://docs.godotengine.org/en/stable/tutorials/scripting/nodes_and_scene_instances.html) — Instantiation, pooling, and scene-as-module boundaries for feature folders.
+- [Using SceneTree](https://docs.godotengine.org/en/stable/tutorials/scripting/scene_tree.html) — Tree lifetime, deferred calls, and thread→main synchronization rules.
+- [File paths in Godot projects](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html) — `res://` / `user://` conventions for scaffolded folders and saved `override.cfg` / metadata.
+- [ProjectSettings](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html) — Runtime profiles, version strings, and settings keys used by configurators and build metadata.
+
+### Related Skills
+
+#### Prerequisites
+- [godot-gdscript-mastery](gdscript-mastery.md) — Typed GDScript, style, and warning-system fluency before enforcing naming and scaffold conventions.
+
+#### Complements
+- [godot-version-migration](https://github.com/thedivergentai/gd-agentic-skills/blob/main/skills/godot-version-migration/SKILL.md) — When opening or scaffolding a project on an older engine version, hop to the library target before enforcing current foundations.
+- [godot-autoload-architecture](autoload-architecture.md) — Boot order and ownership rules for Managed Autoload / EventBus singletons registered from a clean project root.
+- [godot-composition](composition.md) — Feature folders become composable scene modules; parents wire children instead of growing monolithic managers.
+- [godot-resource-data-patterns](resource-data-patterns.md) — Extends `BaseDataResource`-style reactive Resources into full data-driven catalogs without shared mutation.
+- [godot-signal-architecture](signal-architecture.md) — Typed EventBus signals and connect lifetime once Autoloads and scene ownership are in place.
+- [godot-scene-management](scene-management.md) — Threaded loaders and scene swaps build on this skill’s async ResourceLoader boilerplate.
+- [godot-input-handling](input-handling.md) — Deepens `_unhandled_input` buffering into full action maps and device routing.
+
+#### Downstream / consumers
+- [godot-export-builds](export-builds.md) — Export presets and feature tags assume a clean folder layout, `.gitignore`, and build metadata hooks.
+- [godot-testing-patterns](testing-patterns-expert-testing-patterns.md) — Feature-based scenes and deterministic Autoloads make unit/integration harnesses easier to mount.
+- [godot-debugging-profiling](debugging-profiling.md) — Custom Logger telemetry and dependency audits feed editor-time diagnostics once structure is stable.
+- [godot-performance-optimization](performance-optimization.md) — Node pools, WorkerThreadPool, and runtime profiles escalate here when foundations hit CPU/memory ceilings.
+
+#### Master
+- [godot-master](../SKILL.md) — Library router and mirrored module entry; open when discovering which Domain Skill owns a cross-cutting architecture concern.

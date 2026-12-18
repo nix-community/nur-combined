@@ -1,11 +1,17 @@
 ---
 name: godot-master
-description: "Consolidated expert library for professional Godot 4.x game and application development. Orchestrates 94 specialized blueprints through architectural workflows, anti-pattern catalogs, performance budgets, and Server API patterns. Use when: (1) starting a new Godot project, (2) designing game or app architecture, (3) building entity/component systems, (4) debugging performance or physics issues, (5) choosing between 2D/3D approaches, (6) implementing multiplayer, (7) optimizing draw calls or script time, (8) porting between platforms. Primary entry point for ALL Godot development tasks."
+description: "Consolidated expert library for professional Godot 4.7+ game and application development. Orchestrates 92 Domain Skills through architectural workflows, anti-pattern catalogs, performance budgets, and Server API patterns. Use when: (1) starting a new Godot project, (2) designing game or app architecture, (3) building entity/component systems, (4) debugging performance or physics issues, (5) choosing between 2D/3D approaches, (6) implementing multiplayer, (7) optimizing draw calls or script time, (8) porting between platforms, (9) migrating from 4.6 to 4.7. Primary entry point for ALL Godot development tasks. Keywords: Godot 4.7, AreaLight3D, HDR, Asset Store, godot-master."
 ---
 
 # Godot Master: Lead Architect Knowledge Hub
 
-Every section earns its tokens by focusing on **Knowledge Delta** — the gap between what Claude already knows and what a senior Godot engineer knows from shipping real products.
+Every section earns its tokens by focusing on **Knowledge Delta** — the gap between what the base model already knows and what a senior Godot engineer knows from shipping real products.
+
+## Library target — Godot 4.7+
+
+All Domain Skill mirrors target **Godot 4.7+** (stable). For **any engine version upgrade** (1.x/2.x legacy → 3→4 → hop-by-hop 4.x), use **[godot-version-migration](https://github.com/thedivergentai/gd-agentic-skills/blob/main/skills/godot-version-migration/SKILL.md)** — do not treat this hub as a migration changelog.
+
+Cross-cutting 4.7 reminders while routing: **AreaLight3D** / HDR → [3D Lighting](references/3d-lighting.md); Asset Store vs Asset Library → export/platform modules; RichTextLabel ImageUnit, input device ID constants, Jolt behavior → migration hub module notes.
 
 ---
 
@@ -41,12 +47,15 @@ Organize every feature into four layers. Signals travel UP, never down:
 
 ### 🔗 The "Smart Interconnect" Mandate
 Expert systems are defined not by their isolation, but by their **Payload Synthesis**.
-- **Stats → Combat**: The `CombatSystem` doesn't just subtract numbers; it requests a `DamageData` object from the `StatsComponent`. The Stats component applies "Critical High-Ground" logic *before* returning the payload.
-- **Physics → Ability**: A "Dash" ability doesn't just change velocity; it queries the `PhysicsDirectSpaceState2D` via raycast to find the nearest wall, then adjusts its "End-of-Dash" state to trigger a `WallSlide`.
-- **Director AI → Pacing**: In Horror/Stealth, the `DirectorAutoload` keeps a `StressResource`. When Stress > 80%, it sends a signal to the `EnemySpawner` to "Simulate Footsteps" rather than "Spawn Entity."
+- **Physics → Performance**: `PhysicsServer2D` and `RenderingServer` bypass `SceneTree` node overhead. Use for 1,000+ bullets or particles to achieve O(1) processing.
+- **Animation → Physics**: `AnimationTree.get_root_motion_position()` converts animation displacement into physics `velocity`, preventing "foot sliding" in complex movement.
+- **Data → Reactivity**: Serialized `Resource` objects (like `Stats`) emit signals when modified, allowing UI to update automatically without tight coupling.
+- **Asset → Spawning**: An O(1) Dictionary-based cache (preloaded during `ResourceLoader` async phases) prevents I/O hitches when spawning items or enemies.
+- **Mobile → Visuals**: Prevent runtime frame-hitches by instantiating hidden effects during loading screens to force GPU shader pipeline compilation.
+- **Networking → Bandwidth**: Use bit-packing into `PackedByteArray` for synchronization instead of JSON/Strings to keep packets under 100 bytes.
 - **Genre Synthesis**:
+    - `Shooter`: strictly use `intersect_ray()` (direct space state) over `RayCast3D` nodes for 100x performance.
     - `RPG`: Damage follows `base * pow(scaling, level)` to sustain end-game progression.
-    - `FPS`: Uses `Decal` for impacts and `intersect_ray` for server-auth ballistics.
     - `RTS`: Moves groups based on their Center of Mass with `Relative Offset` to preserve formation integrity.
     - `Metroidvania`: Uses `ResourceLoader.load_threaded_request()` for seamless room swaps.
     - `Platformer`: Mandatory `Jump Buffering` (~0.15s) and `Coyote Time` for professional feel.
@@ -74,8 +83,18 @@ Expert systems are defined not by their isolation, but by their **Payload Synthe
 | **Seasonal Event** | Runtime Injection | **READ**: [Easter Theming](references/theme-easter.md) → [Material Swapping](references/3d-materials.md). | Fast branding, no asset pollution |
 | **Souls-like Mortality** | Risk-Reward Revival | **READ**: [Revival/Corpse Run](references/mechanic-revival.md) → [Physics 3D](references/physics-3d.md). | High tension, player frustration risk |
 | **Wave-based Action** | Combat Pacing Loop | **READ**: [Waves](references/game-loop-waves.md) → [Combat](references/combat-system.md). | Escalating tension, encounter design |
+| **Balance / Difficulty / Economy Pacing** | Monte Carlo Balance Lab | **READ**: [Resources](references/resource-data-patterns.md) → [Economy](references/economy-system.md) → [Combat](references/combat-system.md) / [RPG Stats](references/rpg-stats.md) / [Waves](references/game-loop-waves.md) (as needed) → [Monte Carlo Balancer](references/monte-carlo-balancer.md) → [Testing](references/testing-patterns-expert-testing-patterns.md) → [Builder](references/builder.md). | Statistical rigor; abstract sim must calibrate vs headless Godot |
 | **Survival Economy** | Harvesting Loop | **READ**: [Harvesting](references/game-loop-harvest.md) → [Inventory](references/inventory-system.md). | Resource scarcity, loop persistence |
-| **Racing / Speedrun** | Validation Loop | **READ**: [Time Trials](references/game-loop-time-trial.md) → [Input Buffer](references/input-handling.md). | High precision, ghost record drive |
+| **Racing / Speedrun** | Validation Loop | **READ**: [Time Trials](references/game-loop-time-trial.md) → [Input Buffer](references/input-handling.md) → [Genre Racing](references/genre-racing.md). | High precision, ghost record drive |
+| **Horror / Stealth** | Tension Management | **READ**: [Genre Horror](references/genre-horror.md) → [Genre Stealth](references/genre-stealth.md) → [Audio](references/audio-systems.md). | Atmosphere, player vulnerability |
+| **Card / Board Game** | Rule Enforcement | **READ**: [Genre Card Game](references/genre-card-game.md) → [Turn System](references/turn-system.md). | Deterministic state, UI heavy |
+| **Simulation / RTS** | Batch Processing | **READ**: [Genre Simulation](references/genre-simulation.md) → [Genre RTS](references/genre-rts.md) → [Performance](references/performance-optimization.md). | High unit counts, O(1) logic |
+| **HDR / Cinematic Visuals** | Display Pipeline | **READ**: [3D Lighting](references/3d-lighting.md) → [Platform Desktop](references/platform-desktop.md) → [Shaders](references/shaders-basics.md). Enable viewport HDR in Project Settings. | Platform-specific tonemapping tuning |
+| **Rectangular Area Lights** | AreaLight3D | **READ**: [3D Lighting](references/3d-lighting.md) → [3D Materials](references/3d-materials.md). Prefer AreaLight3D over emissive+GI hacks. | Forward+ renderer required for full quality |
+| **Mobile Touch Controls** | Native Joystick | **READ**: [Platform Mobile](references/platform-mobile.md) → [Adapt Desk→Mobile](references/adapt-desktop-to-mobile.md). Use built-in virtual joystick (4.7+). | Less plugin dependency |
+| **Addon / Asset Discovery** | Asset Store | **READ**: [Project Foundations](references/project-foundations.md) → [Export Builds](references/export-builds.md). Asset Store replaces Asset Library. | Beta store UI — verify licensing per addon |
+| **Agent Eyes / Visual QA** | Capture → WebP → Rubric | **READ**: [Agent Vision](references/agent-vision.md). Screenshot assets, window/region/screen, or TEMP editor bridge — then structured review. **Do NOT load** genre refs. | Host-side only; never Autoload / never leave staged addon |
+| **Artifact → Godot project** | Ledger then stubs | **READ**: [GDAS-reader](references/gdas-reader.md) → [REA](references/rea.md). **Do NOT load** genre refs until a stub names one. | Stubs only; unknown behavior stays `pass` |
 
 ### The "When NOT to Use a Node" Decision
 One of the most impactful expert-only decisions. The Godot docs explicitly say "avoid using nodes for everything":
@@ -101,7 +120,7 @@ One of the most impactful expert-only decisions. The Godot docs explicitly say "
 2. **READ**: [Signal Architecture](references/signal-architecture.md) — Create `GlobalSignalBus` autoload with < 15 events.
 3. **READ**: [GDScript Mastery](references/gdscript-mastery.md) — Enable `untyped_declaration` warning in Project Settings → GDScript → Debugging.
 4. Apply **[Project Templates](references/project-templates.md)** for base `.gitignore`, export presets, and input map.
-5. Use **[MCP Scene Builder](references/mcp-scene-builder.md)** if available to generate scene hierarchies programmatically.
+5. Use **[Builder](references/builder.md)** (`builder_create_scene.py`, `builder_add_node.py`, `builder_save_scene.py`) to generate scene hierarchies programmatically via the Godot CLI.
 
 > [!CAUTION] **Workflow 1 NEVER List**
 > - **NEVER** use `res://` paths in logic scripts. Use `@export_file` or `@export_dir` to ensure resources remain valid when moved.
@@ -183,6 +202,7 @@ One of the most impactful expert-only decisions. The Godot docs explicitly say "
 > - **NEVER** assume a specific aspect ratio. Always use `Expand` or `Keep Aspect` in combinations with `Anchor` nodes.
 > - **NEVER** use desktop-only shaders (e.g., complex depth sampling) on Mobile/Web without a GLES3/Compatibility secondary path.
 > - **NEVER** ignore `physical_keycode` for desktop builds; it ensures keyboard layouts (AZERTY/QWERTY) don't break movement.
+- **NEVER** pass unsanitized strings to `JavaScriptBridge.eval()` — Prevents script injection in web builds. Use a `sanitize_js_string()` helper.
 
 ### Workflow 7: Procedural Generation
 **MANDATORY**: [Procedural Gen](references/procedural-generation.md) → [Tilemap Mastery](references/tilemap-mastery.md) or [3D World Building](references/3d-world-building.md) → [Navigation](references/navigation-pathfinding.md)
@@ -218,7 +238,7 @@ One of the most impactful expert-only decisions. The Godot docs explicitly say "
 
 1. **The F6 Principle**: Every UI scene must be testable in isolation. Use `MOUSE_FILTER_STOP` only on the background, `PASS` on children.
 2. **Breathing Room**: Use `add_theme_constant_override("separation", X)` over manual padding.
-3. **Adaptive Scaling**: Use `responsive_layout_builder.gd` for breakpoint-aware mobile/desktop switching.
+3. **Adaptive Scaling**: Use `ui_containers_responsive_layout_builder.gd` for breakpoint-aware mobile/desktop switching.
 4. **Lifecycle Safety**: Never scroll to a new child on the same frame. `await get_tree().process_frame` before modifying `scroll_vertical`.
 5. **Data Integration**: Use `Resource-to-UI` binding; UI nodes MUST be stateless projection layers.
 
@@ -228,12 +248,13 @@ One of the most impactful expert-only decisions. The Godot docs explicitly say "
 > - **NEVER** connect UI buttons to gameplay logic directly. UI sends "Signal", `PlayerController` listens. This prevents UI-deletion crashes.
 > - **NEVER** use `_process()` to move a UI element to a target. Use a `Tween` to avoid stuttering and frame-rate dependence.
 > - **NEVER** leave `mouse_filter` as `STOP` on transparent containers; it "eats" clicks for everything behind it.
+- **NEVER** use dynamic `load()` on paths without validating the `res://` prefix and safe extension (`.tres`, `.res`, `.theme`) — Prevents arbitrary code/resource execution.
 
 ### Workflow 10: Cinematic Lighting & VFX (Audit Verified)
 **MANDATORY Chain**: [3D Lighting](references/3d-lighting.md) → [Particles](references/particles.md) → [3D Materials](references/3d-materials.md) → [Shaders](references/shaders-basics.md)
 
 1. **The GI Choice**: VoxelGI for interiors, SDFGI for open world. Never ship with both overlapping.
-2. **Shadow Budget**: Max 2 Shadow-casting DirectionalLights. Use `fake_gi_bounce.gd` for mobile fills.
+2. **Shadow Budget**: Max 2 Shadow-casting DirectionalLights. Use `3d_lighting_fake_gi_bounce.gd` for mobile fills.
 3. **VFX Lifecycle**: Use `finished` signal over Timers. Re-run with `restart()` to avoid async GPU stalls.
 4. **Optimization**: Use `ORM Texture` packing (AO/Rough/Metal) to save GPU cache and texture slots.
 5. **Batching**: Use `Instance Uniforms` for material variations across thousands of instances without draw call penalties.
@@ -245,20 +266,27 @@ One of the most impactful expert-only decisions. The Godot docs explicitly say "
 > - **NEVER** use real-time Global Illumination (SDFGI/VoxelGI) for a 2D-looking game. Stick to `DirectionalLight2D` and `CanvasModulate`.
 > - **NEVER** ignore `Camera3D` near/far planes; improper settings cause Z-fighting in large worlds.
 
-### Workflow 11: Programmatic Scene Building (MCP)
-**MANDATORY**: [MCP Setup](references/mcp-setup.md) → [MCP Scene Builder](references/mcp-scene-builder.md)
-**Use ONLY for batch operations or complex procedural scaffolds.**
+### Workflow 11: Programmatic Scene Building (Builder)
+**MANDATORY**: [Builder](references/builder.md)
+**Use ONLY for batch operations or complex procedural scaffolds.** Prefer the standalone `godot-builder` skill when doing heavy CLI automation.
 
-1. **Step 1**: Ensure Godot MCP server is configured in `claude_desktop_config.json`.
-2. **Step 2**: Use `mcp_godot_create_scene` to define the root node.
-3. **Step 3**: Use `mcp_godot_add_node` for children. DO NOT skip the design phase.
-4. **Step 4**: ALWAYS call `mcp_godot_run_project` to verify the scene renders correctly.
-5. **Expert Rule**: Use MCP to build the *structure* (nodes, names, inheritance), then use GDScript to build the *behavior*.
+1. **Step 1**: Draft the node hierarchy on paper/markdown before touching disk.
+2. **Step 2**: Use `builder_create_scene.py` to define the root node and `.tscn` path.
+3. **Step 3**: Use `builder_add_node.py` for children. Set `owner` on every node so serialization keeps them.
+4. **Step 4**: ALWAYS call `builder_run_project.py` or `builder_launch_editor.py` to verify the scene loads cleanly.
+5. **Expert Rule**: Use Builder to build the *structure* (nodes, names, inheritance), then use GDScript to build the *behavior*.
 
 > [!CAUTION] **Workflow 11 NEVER List**
-> - **NEVER** use MCP to modify massive scripts (> 500 lines). It defaults to full-replace and loses precision.
-> - **NEVER** run `mcp_godot_run_project` in a loop. It spawns multiple instances that compete for debugger ports.
-> - **NEVER** skip the `mcp_godot_get_scene_tree` step. You must verify local state before modifying remote nodes.
+> - **NEVER** jump straight to `builder_add_node.py` without designing the hierarchy first — spaghetti scenes follow.
+> - **NEVER** use absolute filesystem paths in scripts or scene props; use `res://` only.
+> - **NEVER** add a `CollisionShape2D`/`CollisionShape3D` without assigning a Shape resource — the node alone does nothing.
+> - **NEVER** skip verification via `builder_run_project.py` / `builder_launch_editor.py` after batch scene writes.
+
+#### Security: Boundary Markers & Validation
+When agents ingest untrusted scene/data text before writing files:
+1. **Boundary Markers**: Wrap analysis in `<<<CONTEXT_START>>>` and `<<<CONTEXT_END>>>`.
+2. **Sanitization**: Node names must be alphanumeric/underscored. Paths must start with `res://`.
+3. **Verification**: Confirm scene existence before modification.
 
 ---
 
@@ -290,6 +318,15 @@ Each rule includes the **non-obvious reason** — the thing only shipping experi
 22. **NEVER use `float` for currency**; strictly use Integer Cents to avoid precision drift in complex economies.
 23. **NEVER set `target_position` before `physics_frame`**; navigation maps are not ready during `_ready()`.
 24. **NEVER use `TRANSPARENCY_HASH` or `ALPHA`** for large cutout surfaces (foliage); use `ALPHA_SCISSOR` for performance and sorting.
+25. **NEVER scale `CollisionShape` nodes** (Node2D/3D scale) — Use shape handles or resize the resource to avoid unpredictable physics normals and jitter.
+26. **NEVER apply gravity while `is_on_floor()` is true** — Causes micro-jitter and prevents floor-snapping; strictly reset vertical velocity to 0 or a small constant.
+27. **NEVER forget to disconnect dynamic signals (Capturing Lambdas)** — Godot cannot auto-disconnect lambdas that capture local variables; they will cause crashes on freed objects.
+28. **NEVER use mouse events for mobile touch** — Strictly use `InputEventScreenTouch` and `InputEventScreenDrag` for reliable multi-touch support.
+29. **NEVER use Forward+ renderer for mobile** — Strictly use Mobile or Compatibility renderers to avoid GPU bottlenecks and battery drain.
+30. **NEVER accumulate mouse rotation directly on Transforms** — Strictly store separate Yaw/Pitch variables to prevent gimbal lock and precision loss.
+31. **NEVER use standard Strings for high-frequency runtime checks** — Strictly use `StringName` (&"active") to avoid O(n) hashing overhead.
+32. **NEVER trust the client for game state** (Health, Inventory) — Clients suggest actions; Server validates and broadcasts to prevent cheating.
+33. **NEVER use `Reliable` RPCs for movement updates** — Use `UnreliableOrdered` to prevent Head-of-Line blocking in high-latency scenarios.
 
 ---
 
@@ -318,6 +355,20 @@ This is knowledge most Godot developers never learn. When the scene tree becomes
 - **Bullet-hell / particle systems** with script interaction: Use `PhysicsServer2D` body creation instead of `Area2D` nodes.
 - **Mass physics simulation**: Use `PhysicsServer3D` directly for ragdoll fields, debris, or fluid-like simulations.
 
+### 📊 Performance Comparison: SceneTree vs. Server APIs
+
+Bypassing the SceneTree eliminates the heavy CPU overhead of node lifecycle management, signal propagation, and virtual function overhead (like `_process`).
+
+| Metric | SceneTree (Nodes) | Server APIs (RIDs) | Expert Rationale |
+| :--- | :--- | :--- | :--- |
+| **Object Limit** | ~1,000 - 5,000 | 50,000+ | SceneTree has O(n) traversal costs; Servers use O(1) direct RID handles. |
+| **Memory Overhead** | ~2KB - 10KB per Node | < 200 bytes per RID | Nodes carry tree state, signals, and inspector metadata. RIDs are opaque 24-byte handles. |
+| **CPU Time** | High (Virtual calls) | Minimal (Direct API) | Nodes must call `_process` for every instance. Servers batch operations in C++. |
+| **Threading** | Main Thread Only | Inherently Thread-Safe | Most Server APIs are thread-safe (must be enabled in Project Settings). |
+| **Garbage Collection** | Automatic (RefCounted) | Manual (Alloc/Free) | Servers require manual lifecycle management (RID creation/deletion). |
+
+**Expert Note**: Using RIDs allows managing raw data and interacting directly with engine core logic. This is the primary "escape hatch" for bullet-hells, massive foliage, or complex procedural simulations where SceneTree housekeeping becomes the bottleneck.
+
 ### The RID Pattern (Expert)
 Server APIs communicate through **RID** (Resource ID) — opaque handles to server-side objects. Critical rules:
 ```gdscript
@@ -340,57 +391,16 @@ RenderingServer.canvas_item_add_texture_rect(ci_rid, Rect2(-texture.get_size() /
 ---
 
 ## 🧩 Part 7: Expert Code Patterns
+Expert implementations of common architectural and gameplay systems.
 
-### The Component Registry
-```gdscript
-class_name Entity extends CharacterBody2D
-
-var _components: Dictionary = {}
-
-func _ready() -> void:
-    for child in get_children():
-        if child.has_method("get_component_name"):
-            _components[child.get_component_name()] = child
-
-func get_component(component_name: StringName) -> Node:
-    return _components.get(component_name)
-```
-
-### Dead Instance Safe Signal Handler
-```gdscript
-func _on_damage_dealt(target: Node, amount: int) -> void:
-    if not is_instance_valid(target): return
-    if target.is_queued_for_deletion(): return
-    target.get_component(&"health").apply_damage(amount)
-```
-
-### The Async Resource Loader
-```gdscript
-func _load_level_async(path: String) -> void:
-    ResourceLoader.load_threaded_request(path)
-    while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-        await get_tree().process_frame
-    var scene: PackedScene = ResourceLoader.load_threaded_get(path)
-    add_child(scene.instantiate())
-```
-
-### State Machine Transition Guard
-```gdscript
-func can_transition_to(new_state: StringName) -> bool:
-    match name:
-        &"Dead": return false  # Terminal state
-        &"Stunned": return new_state == &"Idle"  # Can only recover to Idle
-        _: return true
-```
-
-### Thread-Safe Chunk Loader (Server API Pattern)
-```gdscript
-func _load_chunk_threaded(chunk_pos: Vector2i) -> void:
-    # Build scene chunk OFF the active tree (thread-safe)
-    var chunk := _generate_chunk(chunk_pos)
-    # Attach to live tree from main thread ONLY
-    _world_root.add_child.call_deferred(chunk)
-```
+- **[Component Registry](references/patterns/component_registry.md)**: Centralized dictionary-based component retrieval.
+- **[Safe Signal Handler](references/patterns/safe_signal_handler.md)**: Preventing crashes on freed object references.
+- **[Async Resource Loader](references/patterns/async_resource_loader.md)**: Threaded asset ingestion.
+- **[State Machine Transition Guard](references/patterns/state_machine_transition_guard.md)**: Validating state changes.
+- **[Thread-Safe Chunk Loader](references/patterns/thread_safe_chunk_loader.md)**: Low-level server-api construction.
+- **[Vision Cone Detection](references/patterns/vision_cone_detection.md)**: Expert NPC vision with dot products and raycasts.
+- **[Sound Propagation System](references/patterns/sound_propagation_system.md)**: Acoustic occlusion logic.
+- **[Stealth Hiding Logic](references/patterns/stealth_hiding_logic.md)**: Global visibility and concealment management.
 
 ---
 
@@ -407,16 +417,18 @@ func _load_chunk_threaded(chunk_pos: Vector2i) -> void:
 
 ---
 
-## 📂 Part 9: Module Directory (93 Blueprints)
+## 📂 Part 9: Module Directory (100 Blueprints)
 
 > [!IMPORTANT]
 > Load ONLY the modules needed for your current workflow. Use the Decision Matrix in Part 2 to determine which chain to follow.
 
 ### Architecture & Foundation
-[Foundations](references/project-foundations.md) | [Composition](references/composition.md) | [App Composition](references/composition-apps.md) | [Signals](references/signal-architecture.md) | [Autoloads](references/autoload-architecture.md) | [States](references/state-machine-advanced.md) | [Resources](references/resource-data-patterns.md) | [Templates](references/project-templates.md) | [MCP Setup](references/mcp-setup.md) | [MCP Scene Builder](references/mcp-scene-builder.md)
+[Foundations](references/project-foundations.md) | [Composition](references/composition.md) | [App Composition](references/composition-apps.md) | [Signals](references/signal-architecture.md) | [Autoloads](references/autoload-architecture.md) | [States](references/state-machine-advanced.md) | [Resources](references/resource-data-patterns.md) | [Templates](references/project-templates.md) | [Analyst](references/analyst.md) | [Auditor](references/auditor.md) | [Builder](references/builder.md) | [GDAS-reader](references/gdas-reader.md) | [REA](references/rea.md)
+
+**Version upgrades (external hub):** [godot-version-migration](https://github.com/thedivergentai/gd-agentic-skills/blob/main/skills/godot-version-migration/SKILL.md) — full-history router (legacy eras, 3→4 bridge, 4.0→4.7 hops); not mirrored here.
 
 ### GDScript & Testing
-[GDScript Mastery](references/gdscript-mastery.md) | [Testing Patterns](references/testing-patterns.md) | [Debugging/Profiling](references/debugging-profiling.md) | [Performance Optimization](references/performance-optimization.md)
+[GDScript Mastery](references/gdscript-mastery.md) | [Testing Patterns](references/testing-patterns-expert-testing-patterns.md) | [Debugging/Profiling](references/debugging-profiling.md) | [Performance Optimization](references/performance-optimization.md)
 
 ### 2D Systems
 [2D Animation](references/2d-animation.md) | [2D Physics](references/2d-physics.md) | [Tilemaps](references/tilemap-mastery.md) | [Animation Player](references/animation-player.md) | [Animation Tree](references/animation-tree-mastery.md) | [CharacterBody2D](references/characterbody-2d.md) | [Particles](references/particles.md) | [Tweening](references/tweening.md) | [Shader Basics](references/shaders-basics.md) | [Camera Systems](references/camera-systems.md)
@@ -425,10 +437,10 @@ func _load_chunk_threaded(chunk_pos: Vector2i) -> void:
 [3D Lighting](references/3d-lighting.md) | [3D Materials](references/3d-materials.md) | [3D World Building](references/3d-world-building.md) | [Physics 3D](references/physics-3d.md) | [Navigation/Pathfinding](references/navigation-pathfinding.md) | [Procedural Generation](references/procedural-generation.md) | [Raycasting](references/raycasting-queries.md)
 
 ### Gameplay Mechanics
-[Abilities](references/ability-system.md) | [Combat](references/combat-system.md) | [Dialogue](references/dialogue-system.md) | [Economy](references/economy-system.md) | [Inventory](references/inventory-system.md) | [Questing](references/quest-system.md) | [RPG Stats](references/rpg-stats.md) | [Turn System](references/turn-system.md) | [Audio](references/audio-systems.md) | [Scene Transitions](references/scene-management.md) | [Save/Load](references/save-load-systems.md) | [Secrets](references/mechanic-secrets.md) | [Collections](references/game-loop-collection.md) | [Waves](references/game-loop-waves.md) | [Harvesting](references/game-loop-harvest.md) | [Time Trials](references/game-loop-time-trial.md) | [Revival](references/mechanic-revival.md)
+[Abilities](references/ability-system.md) | [Combat](references/combat-system.md) | [Dialogue](references/dialogue-system.md) | [Economy](references/economy-system.md) | [Inventory](references/inventory-system.md) | [Questing](references/quest-system.md) | [RPG Stats](references/rpg-stats.md) | [Turn System](references/turn-system.md) | [Audio](references/audio-systems.md) | [Scene Transitions](references/scene-management.md) | [Save/Load](references/save-load-systems.md) | [Secrets](references/mechanic-secrets.md) | [Collections](references/game-loop-collection.md) | [Waves](references/game-loop-waves.md) | [Harvesting](references/game-loop-harvest.md) | [Time Trials](references/game-loop-time-trial.md) | [Revival](references/mechanic-revival.md) | [Monte Carlo Balancer](references/monte-carlo-balancer.md)
 
 ### UI & UX
-[UI Containers](references/ui-containers.md) | [Rich Text](references/ui-rich-text.md) | [Theming](references/ui-theming.md) | [Input Handling](references/input-handling.md) | [Seasonal Theming](references/theme-easter.md)
+[UI Containers](references/ui-containers.md) | [Rich Text](references/ui-rich-text.md) | [Theming](references/ui-theming.md) | [Input Handling](references/input-handling.md) | [Seasonal Theming](references/theme-easter.md) | [Agent Vision](references/agent-vision.md)
 
 ### Connectivity & Platforms
 [Multiplayer](references/multiplayer-networking.md) | [Server Logic](references/server-architecture.md) | [Export Builds](references/export-builds.md) | [Desktop](references/platform-desktop.md) | [Mobile](references/platform-mobile.md) | [Web](references/platform-web.md) | [Console](references/platform-console.md) | [VR](references/platform-vr.md)
@@ -442,9 +454,6 @@ func _load_chunk_threaded(chunk_pos: Vector2i) -> void:
 
 ### Genre Blueprints (Exhaustive)
 [Action RPG](references/genre-action-rpg.md) | [Shooter](references/genre-shooter.md) | [Shooter FPS](references/genre-shooter-fps.md) | [RTS](references/genre-rts.md) | [MOBA](references/genre-moba.md) | [Rogue-like](references/genre-roguelike.md) | [Survival](references/genre-survival.md) | [Open World](references/genre-open-world.md) | [Metroidvania](references/genre-metroidvania.md) | [Platformer](references/genre-platformer.md) | [Fighting](references/genre-fighting.md) | [Stealth](references/genre-stealth.md) | [Sandbox](references/genre-sandbox.md) | [Horror](references/genre-horror.md) | [Puzzle](references/genre-puzzle.md) | [Racing](references/genre-racing.md) | [Rhythm](references/genre-rhythm.md) | [Sports](references/genre-sports.md) | [Battle Royale](references/genre-battle-royale.md) | [Card Game](references/genre-card-game.md) | [Visual Novel](references/genre-visual-novel.md) | [Romance](references/genre-romance.md) | [Simulation](references/genre-simulation.md) | [Tower Defense](references/genre-tower-defense.md) | [Idle Clicker](references/genre-idle-clicker.md) | [Party](references/genre-party.md) | [Educational](references/genre-educational.md)
-
-### MCP Tooling
-[MCP Scene Builder](references/mcp-scene-builder.md)
 
 ---
 
@@ -472,6 +481,44 @@ func _load_chunk_threaded(chunk_pos: Vector2i) -> void:
 
 ---
 
+## 🚀 Part 11: Quick Start — Unity (C#) to Godot (GDScript)
+
+Mental model shifts for senior engineers transitioning from the Unity ecosystem.
+
+### 1. Nodes vs. GameObjects & Components
+In Unity, a `GameObject` is a container for `Components`. In Godot, **everything is a Node**.
+- **Unity**: `GameObject` + `Transform` + `MeshFilter` + `Script`.
+- **Godot**: A `MeshInstance3D` node (which *is* a Transform and a Mesh) with a script attached.
+- **Expert Shift**: Use Node composition. If you need a "Health Component", add a `Node` or `Area3D` as a child called "Health". Use `RefCounted` for logic-only components to save memory.
+
+### 2. Scenes are Nested Prefabs
+Godot doesn't have "Prefabs" because **every scene is a prefab**.
+- You can instantiate a scene inside another scene, infinitely.
+- **Expert Shift**: Every reusable system (Player, Enemy, UI Button) should be its own `.tscn` file. This promotes "Post-Order Traversal" (children are ready before parents).
+
+### 3. Signals vs. Events/Actions
+Godot's `Signal` system is a native implementation of the Observer pattern.
+- **Unity**: `event Action OnDeath;`.
+- **Godot**: `signal died`.
+- **Expert Shift**: Signals are first-class citizens. They are visible in the Inspector and can be connected dynamically or via the editor. Use the "Signal Bus" pattern (Autoload) for global events to mimic Unity's Singleton managers.
+
+### 4. Scripts as Class Extensions
+When you attach a script to a node, that script **is** the node.
+- **Unity**: `GetComponent<MyScript>()`.
+- **Godot**: The script *extends* the node's class (e.g., `extends CharacterBody3D`).
+- **Expert Shift**: Use **Typed GDScript** (`var x: int = 5`) to gain compilation speedups and editor completion. Typed GDScript uses optimized opcodes when types are known at compile time.
+
+### 5. Memory Management: No Garbage Collection stalls
+Unlike Unity's C# which can have "GC spikes", GDScript uses Reference Counting.
+- **Expert Shift**: Objects are freed the moment they are no longer referenced. This provides deterministic performance and avoids the intermittent "stutters" common in large Unity projects.
+
+### 6. StringNames & Performance
+Unity uses `int` or `Enum` for performance. Godot uses `StringName`.
+- **Expert Shift**: Use `&"name"` for constant-time (O(1)) pointer comparisons in dictionaries and signal lookups.
+
+---
+
 ## Reference
-- [Godot 4.x Official Documentation](https://docs.godotengine.org/en/stable/)
+- [Godot 4.7 Official Documentation](https://docs.godotengine.org/en/4.7/)
+- [Godot 4.7 Migration Guide](https://docs.godotengine.org/en/4.7/tutorials/migrating/upgrading_to_godot_4.7.html)
 - [Godot Engine GitHub Discussions](https://github.com/godotengine/godot/discussions)

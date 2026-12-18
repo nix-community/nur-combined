@@ -3,53 +3,22 @@ name: godot-scene-management
 description: "Expert blueprint for scene loading, transitions, async (background) loading, instance management, and caching. Covers fade transitions, loading screens, dynamic spawning, and scene persistence. Use when implementing level changes OR dynamic content loading. Keywords scene, loading, transition, async, ResourceLoader, change_scene, preload, PackedScene, fade."
 ---
 
-# Scene Management
-
-Async loading, transitions, instance pooling, and caching define smooth scene workflows.
-
 ## Available Scripts
 
-### [background_resource_loader.gd](../scripts/scene_management_background_resource_loader.gd)
-Expert asynchronous scene loading with progress tracking and thread-safe transition.
+> **MANDATORY triggers below** — read the matching script; do not paste incomplete Autoload loaders.
 
-### [scene_transition_manager.gd](../scripts/scene_management_scene_transition_manager.gd)
-Clean implementation of scene fades and transitions using Tweens and Shaders.
-
-### [additive_ui_layering.gd](../scripts/scene_management_additive_ui_layering.gd)
-Managing UI overlays and menus without destroying the current world scene.
-
-### [node_unparent_reparent.gd](../scripts/scene_management_node_unparent_reparent.gd)
-Safe, transform-preserving reparenting of nodes between different scene trees.
-
-### [persistent_data_preservation.gd](../scripts/scene_management_persistent_data_preservation.gd)
-Pattern for using Autoloads to maintain player state and game data across scene changes.
-
-### [scene_instancing_pooling.gd](../scripts/scene_management_scene_instancing_pooling.gd)
-High-performance object pooling to eliminate the cost of frequent instantiation and freeing.
-
-### [subviewport_scene_layering.gd](../scripts/scene_management_subviewport_scene_layering.gd)
-Running parallel worlds or specialized rendering layers using `SubViewport` nodes.
-
-### [node_path_safe_retrieval.gd](../scripts/scene_management_node_path_safe_retrieval.gd)
-Robust node reference architecture using Unique Names and error-guarded @onready.
-
-### [dynamic_script_attachment.gd](../scripts/scene_management_dynamic_script_attachment.gd)
-Runtime script manipulation for modding systems or highly dynamic entity behavior.
-
-### [recursive_scene_cleanup.gd](../scripts/scene_management_recursive_scene_cleanup.gd)
-Pattern for ensuring zero-leak cleanup and orphan node detection in huge scene graphs.
-
-### [async_scene_manager.gd](../scripts/scene_management_async_scene_manager.gd)
-Expert async scene loader with progress tracking, error handling, and transition callbacks.
-
-### [scene_pool.gd](../scripts/scene_management_scene_pool.gd)
-Object pooling for frequently spawned scenes (bullets, godot-particles, enemies).
-
-### [scene_state_manager.gd](../scripts/scene_management_scene_state_manager.gd)
-Preserves and restores scene state across transitions using "persist" group pattern.
-
-> **MANDATORY - For Smooth Transitions**: Read async_scene_manager.gd before implementing loading screens.
-
+- [async_scene_manager.gd](../scripts/scene_management_async_scene_manager.gd) — **MANDATORY** before loading screens / threaded level swaps (`THREAD_LOAD_FAILED` included).
+- [background_resource_loader.gd](../scripts/scene_management_background_resource_loader.gd) — **MANDATORY** when preloading the *next* level during gameplay (hitch avoidance).
+- [scene_transition_manager.gd](../scripts/scene_management_scene_transition_manager.gd) — Fade/wipe Tweens wrapping a safe change.
+- [scene_pool.gd](../scripts/scene_management_scene_pool.gd) — **MANDATORY** before frequent spawn/despawn (bullets, enemies, VFX).
+- [scene_instancing_pooling.gd](../scripts/scene_management_scene_instancing_pooling.gd) — Pool fill / reclaim patterns.
+- [additive_ui_layering.gd](../scripts/scene_management_additive_ui_layering.gd) — Menus/overlays without destroying the world scene.
+- [subviewport_scene_layering.gd](../scripts/scene_management_subviewport_scene_layering.gd) — Parallel worlds / minimaps (`SubViewport` input plan required).
+- [persistent_data_preservation.gd](../scripts/scene_management_persistent_data_preservation.gd) — Autoload / root holders across swaps.
+- [scene_state_manager.gd](../scripts/scene_management_scene_state_manager.gd) — Persist-group save/restore across transitions.
+- [node_unparent_reparent.gd](../scripts/scene_management_node_unparent_reparent.gd) — Transform-preserving reparent (never mid-physics blindly).
+- [node_path_safe_retrieval.gd](../scripts/scene_management_node_path_safe_retrieval.gd) — `%UniqueName` / guarded `@onready`.
+- [dynamic_script_attachment.gd](../scripts/scene_management_dynamic_script_attachment.gd) — Runtime script attach for mods/dynamic entities.
 
 ## NEVER Do in Scene Management
 
@@ -60,240 +29,78 @@ Preserves and restores scene state across transitions using "persist" group patt
 - **NEVER reparent nodes mid-physics-step without care** — Reparenting can cause one-frame transform "teleports". Always store the `global_transform` and re-apply it after the `add_child()` call.
 - **NEVER rely on the SceneTree for 10,000+ objects** — If you don't need SceneTree features (signals, per-node scripts), use `PhysicsServer` and `RenderingServer` directly for raw performance.
 - **NEVER forget to handle `NOTIFICATION_WM_CLOSE_REQUEST`** — On desktop, if you don't handle the close request in a persistent node, the game may close during a critical save operation.
-- **NEVER use deep recursion for node cleanup** — If a scene has thousands of nodes, `queue_free()` on the root is efficient. Don't try to manually free every child in a loop unless you have specific memory leaks to debug.
+- **NEVER use deep recursion for node cleanup** — `queue_free()` is natively recursive in Godot 4. Freeing the root node automatically cleans up all children. Manual loops are redundant and inefficient.
 - **NEVER mix `SubViewport` and main world inputs without a plan** — By default, input events bubble up. Use `set_input_as_handled()` to prevent UI clicks in a subviewport from triggering gameplay in the main world.
 - **NEVER use `change_scene` to "Reset" a level** — It reloads everything from disk. For a quick respawn, just reset the variables and move the player to the start position.
 
 ---
 
-```gdscript
-# Instant scene change
-get_tree().change_scene_to_file("res://levels/level_2.tscn")
+## Decision Tree: How to Change Content
 
-# Or with packed scene
-var next_scene := load("res://levels/level_2.tscn")
-get_tree().change_scene_to_packed(next_scene)
-```
+| Goal | Prefer | MANDATORY script |
+|------|--------|------------------|
+| Full level swap with progress UI | Threaded load → swap when `THREAD_LOAD_LOADED` | [async_scene_manager.gd](../scripts/scene_management_async_scene_manager.gd) |
+| Hide hitch before a door/trigger | Start threaded request early during play | [background_resource_loader.gd](../scripts/scene_management_background_resource_loader.gd) |
+| Fade / wipe around a swap | Transition Autoload wraps the manager | [scene_transition_manager.gd](../scripts/scene_management_scene_transition_manager.gd) |
+| Keep world; show pause/map/inventory | Additive UI layer (do not `change_scene`) | [additive_ui_layering.gd](../scripts/scene_management_additive_ui_layering.gd) |
+| Manual root swap / deferred free | Own current_scene lifecycle | Peer docs + `safe` patterns in `godot-autoload-architecture` |
+| Spawn many identical actors | Pool, never raw instantiate/free storms | [scene_pool.gd](../scripts/scene_management_scene_pool.gd) / [scene_instancing_pooling.gd](../scripts/scene_management_scene_instancing_pooling.gd) |
+| Minimap / split render | `SubViewport` + update mode + input isolation | [subviewport_scene_layering.gd](../scripts/scene_management_subviewport_scene_layering.gd) |
+| Survive scene purge | Autoload / persist group — not locals | [persistent_data_preservation.gd](../scripts/scene_management_persistent_data_preservation.gd) / [scene_state_manager.gd](../scripts/scene_management_scene_state_manager.gd) |
+| Quick respawn | Reset state + teleport — **not** `change_scene` | — |
+| DLC / hot patch scenes | `ProjectSettings.load_resource_pack` then load path | (PCK) see Official Docs |
 
-## Scene Transition with Fade
+## Expert WHY (staging / integrity)
 
-```gdscript
-# scene_transitioner.gd (AutoLoad)
-extends CanvasLayer
+- **Pool pre-fill** during loading screens (`PROCESS_MODE_DISABLED` + hide) — absorb instantiate cost up front via [scene_pool.gd](../scripts/scene_management_scene_pool.gd).
+- **Background staging** — `load_threaded_request` mid-gameplay; transition only when loaded ([background_resource_loader.gd](../scripts/scene_management_background_resource_loader.gd)).
+- **PCK overrides** — mount pack, then `change_scene`/`load` the same `res://` path for patched content.
+- **Orphan audit** — after swaps, `Performance.OBJECT_ORPHAN_NODE_COUNT > 0` means leaked refs still hold freed nodes.
+- **Cleanup** — `queue_free()` on a root is recursive in Godot 4; no manual child loops.
+- **Quick respawn** — reset state + teleport; **NEVER** `change_scene` just to restart a level.
 
-signal transition_finished
+## Deep dive (load on demand)
 
-func change_scene(scene_path: String) -> void:
-    # Fade out
-    $AnimationPlayer.play("fade_out")
-    await $AnimationPlayer.animation_finished
-    
-    # Change scene
-    get_tree().change_scene_to_file(scene_path)
-    
-    # Fade in
-    $AnimationPlayer.play("fade_in")
-    await $AnimationPlayer.animation_finished
-    
-    transition_finished.emit()
-
-# Usage:
-SceneTransitioner.change_scene("res://levels/level_2.tscn")
-await SceneTransitioner.transition_finished
-```
-
-## Async (Background) Loading
-
-```gdscript
-extends Node
-
-var loading_status: int = 0
-var progress := []
-
-func load_scene_async(path: String) -> void:
-    ResourceLoader.load_threaded_request(path)
-    
-    while true:
-        loading_status = ResourceLoader.load_threaded_get_status(
-            path,
-            progress
-        )
-        
-        if loading_status == ResourceLoader.THREAD_LOAD_LOADED:
-            var scene := ResourceLoader.load_threaded_get(path)
-            get_tree().change_scene_to_packed(scene)
-            break
-        
-        # Update loading bar
-        print("Loading: ", progress[0] * 100, "%")
-        await get_tree().process_frame
-```
-
-## Loading Screen Pattern
-
-```gdscript
-# loading_screen.gd
-extends Control
-
-@onready var progress_bar: ProgressBar = $ProgressBar
-
-func load_scene(path: String) -> void:
-    show()
-    ResourceLoader.load_threaded_request(path)
-    
-    var progress := []
-    var status: int
-    
-    while true:
-        status = ResourceLoader.load_threaded_get_status(path, progress)
-        
-        if status == ResourceLoader.THREAD_LOAD_LOADED:
-            var scene := ResourceLoader.load_threaded_get(path)
-            get_tree().change_scene_to_packed(scene)
-            break
-        elif status == ResourceLoader.THREAD_LOAD_FAILED:
-            push_error("Failed to load scene: " + path)
-            break
-        
-        progress_bar.value = progress[0] * 100
-        await get_tree().process_frame
-    
-    hide()
-```
-
-## Dynamic Scene Instances
-
-### Add Scene as Child
-
-```gdscript
-# Spawn enemy at runtime
-const ENEMY_SCENE := preload("res://enemies/goblin.tscn")
-
-func spawn_enemy(position: Vector2) -> void:
-    var enemy := ENEMY_SCENE.instantiate()
-    enemy.global_position = position
-    add_child(enemy)
-```
-
-### Instance Management
-
-```gdscript
-# Keep track of spawned enemies
-var active_enemies: Array[Node] = []
-
-func spawn_enemy(pos: Vector2) -> void:
-    var enemy := ENEMY_SCENE.instantiate()
-    enemy.global_position = pos
-    add_child(enemy)
-    active_enemies.append(enemy)
-    
-    # Clean up when enemy dies
-    enemy.tree_exited.connect(
-        func(): active_enemies.erase(enemy)
-    )
-
-func clear_all_enemies() -> void:
-    for enemy in active_enemies:
-        enemy.queue_free()
-    active_enemies.clear()
-```
-
-## Sub-Scenes
-
-```gdscript
-# Load UI as sub-scene
-@onready var ui := preload("res://ui/game_ui.tscn").instantiate()
-
-func _ready() -> void:
-    add_child(ui)
-```
-
-## Scene Persistence
-
-```gdscript
-# Keep scene loaded when changing scenes
-var persistent_scene: Node
-
-func make_persistent(scene: Node) -> void:
-    persistent_scene = scene
-    scene.get_parent().remove_child(scene)
-    get_tree().root.add_child(scene)
-
-func restore_persistent() -> void:
-    if persistent_scene:
-        get_tree().root.remove_child(persistent_scene)
-        add_child(persistent_scene)
-```
-
-## Reload Current Scene
-
-```gdscript
-# Restart level
-get_tree().reload_current_scene()
-```
-
-## Scene Caching
-
-```gdscript
-# Cache frequently used scenes
-var scene_cache: Dictionary = {}
-
-func get_cached_scene(path: String) -> PackedScene:
-    if not scene_cache.has(path):
-        scene_cache[path] = load(path)
-    return scene_cache[path]
-
-# Usage:
-var enemy := get_cached_scene("res://enemies/goblin.tscn").instantiate()
-```
-
-## Best Practices
-
-### 1. Use SceneTransitioner AutoLoad
-
-```gdscript
-# Centralized scene management
-# All transitions go through one system
-# Consistent fade effects
-```
-
-### 2. Preload Common Scenes
-
-```gdscript
-# ✅ Good - preload at compile time
-const BULLET := preload("res://projectiles/bullet.tscn")
-
-# ❌ Bad - load at runtime
-var bullet := load("res://projectiles/bullet.tscn")
-```
-
-### 3. Clean Up Before Transition
-
-```gdscript
-func change_level() -> void:
-    # Clear timers, tweens, etc.
-    for timer in get_tree().get_nodes_in_group("timers"):
-        timer.stop()
-    
-    SceneTransitioner.change_scene("res://levels/next.tscn")
-```
-
-### 4. Error Handling
-
-```gdscript
-func load_scene_safe(path: String) -> bool:
-    if not ResourceLoader.exists(path):
-        push_error("Scene not found: " + path)
-        return false
-    
-    get_tree().change_scene_to_file(path)
-    return true
-```
+Fade Autoloads, loading screens, spawn tracking, persistence holders, PCK patch — [references/scene-patterns-deep.md](scene-management-scene-patterns-deep.md).
 
 ## Reference
-- [Godot Docs: SceneTree](https://docs.godotengine.org/en/stable/classes/class_scenetree.html)
-- [Godot Docs: Background Loading](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html)
 
+> Progressive disclosure: open Official Documentation links only when researching a specific API; load Related Skills when routing to a peer domain — do not preload the whole lattice.
 
-### Related
-- Master Skill: [godot-master](../SKILL.md)
+### Official Documentation
+- [Background loading](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html) — `ResourceLoader.load_threaded_request` / status polling for hitch-free level loads and progress bars.
+- [Change scenes manually](https://docs.godotengine.org/en/stable/tutorials/scripting/change_scenes_manually.html) — Deferred free + root reparent patterns behind safe switchers (prefer over blind `change_scene_to_file` for staged transitions).
+- [Using SceneTree](https://docs.godotengine.org/en/stable/tutorials/scripting/scene_tree.html) — `current_scene`, pause, groups, and how the tree relates to Autoload root children across swaps.
+- [Scene organization](https://docs.godotengine.org/en/stable/tutorials/best_practices/scene_organization.html) — Ownership edges so loaders/UI layers do not become God Objects when nesting sub-scenes.
+- [Nodes and scene instances](https://docs.godotengine.org/en/stable/tutorials/scripting/nodes_and_scene_instances.html) — `PackedScene.instantiate()`, ownership, and when to preload vs load at runtime.
+- [Scene unique nodes](https://docs.godotengine.org/en/stable/tutorials/scripting/scene_unique_nodes.html) — `%Name` references that survive hierarchy edits better than brittle `get_node("../../…")` paths.
+- [Autoloads versus regular nodes](https://docs.godotengine.org/en/stable/tutorials/best_practices/autoloads_versus_regular_nodes.html) — Keep cross-scene state in singletons; keep level content in scenes the tree can unload.
+- [Using Viewports](https://docs.godotengine.org/en/stable/tutorials/rendering/viewports.html) — `SubViewport` worlds for minimaps, split-screen, and layered rendering without swapping the main scene.
+- [Groups](https://docs.godotengine.org/en/stable/tutorials/scripting/groups.html) — Persist-group save/restore and bulk cleanup across scene transitions.
+- [Exporting packs, patches, and mods](https://docs.godotengine.org/en/stable/tutorials/export/exporting_pcks.html) — `ProjectSettings.load_resource_pack` for DLC/mod scene overrides on `res://` paths.
+- [ResourceLoader](https://docs.godotengine.org/en/stable/classes/class_resourceloader.html) — Threaded load API surface (`load_threaded_*`, `exists`) used by async managers.
+- [PackedScene](https://docs.godotengine.org/en/stable/classes/class_packedscene.html) — Scene resource type for pooling, `change_scene_to_packed`, and instance caches.
+
+### Related Skills
+
+#### Prerequisites
+- [godot-project-foundations](project-foundations.md) — Project layout, scene tree basics, and import paths loaders and Autoload registries assume.
+- [godot-gdscript-mastery](gdscript-mastery.md) — Typed signals, `await`, and process-frame polling required by threaded load loops and transition staging.
+- [godot-autoload-architecture](autoload-architecture.md) — Singleton boot order and ownership so Game/state holders survive `change_scene` without becoming God Objects.
+
+#### Complements
+- [godot-signal-architecture](signal-architecture.md) — Reconnect or bus-emit after swaps so loaders do not leave ghost listeners on freed scenes.
+- [godot-resource-data-patterns](resource-data-patterns.md) — Level registries and payload Resources that map IDs to `.tscn` paths instead of hardcoded strings.
+- [godot-save-load-systems](save-load-systems.md) — Serialize persist-group / Autoload state; scene swaps must not invent a second save path.
+- [godot-tweening](tweening.md) — Fade and wipe Tweens that wrap scene changes without blocking the load thread.
+- [godot-ui-containers](ui-containers.md) — Loading screens and additive menu layers parented under persistent UI roots.
+- [godot-performance-optimization](performance-optimization.md) — Pool budgets, orphan-node monitors, and when SceneTree should yield to servers for dense spawns.
+- [godot-composition](composition.md) — Component scenes and ownership edges that keep instanced gameplay pieces swappable without path coupling.
+
+#### Downstream / consumers
+- [godot-genre-open-world](genre-open-world.md) — Chunk streaming and background preloads built on threaded `ResourceLoader` queues from this skill.
+- [godot-export-builds](export-builds.md) — PCK/patch packaging that supplies the runtime packs scene patchers mount.
+- [godot-multiplayer-networking](multiplayer-networking.md) — Authority-aware scene spawns and late-join sync that reuse pooling and safe change patterns.
+
+#### Master
+- [godot-master](../SKILL.md) — Library router and mirrored module entry; open when discovering which Domain Skill owns loading vs persistence vs UI.

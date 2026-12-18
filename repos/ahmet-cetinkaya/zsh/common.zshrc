@@ -16,6 +16,21 @@ if [[ -f "$HOME/Configs/zsh/.env" ]]; then
   set +a
 fi
 
+## OmniRoute gateway: the two values come from agent-ctrl's .env, so there is one source.
+# The omniroute-image skill reads them. Other keys in that file stay out of the environment.
+if [[ -r "$HOME/.agent-ctrl/.env" ]]; then
+  while IFS='=' read -r env_key env_value; do
+    case $env_key in
+      OMNIROUTE_BASE_URL | OMNIROUTE_AUTH_TOKEN)
+        env_value=${env_value#[\"\']}
+        env_value=${env_value%[\"\']}
+        export "$env_key=$env_value"
+        ;;
+    esac
+  done <"$HOME/.agent-ctrl/.env"
+  unset env_key env_value
+fi
+
 ## Global Tools
 export GPG_TTY=$(tty)
 export PATH="$PATH:$HOME/.bun/bin"
@@ -33,6 +48,8 @@ SAVEHIST=10000
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DOTNET_SVCUTIL_TELEMETRY_OPTOUT=1
 export OMO_DISABLE_POSTHOG=1
+export OMO_DISABLE_TELEMETRY=1
+export DO_NOT_TRACK=1
 if command -v dotnet >/dev/null 2>&1; then
   export DOTNET_ROOT="$(dirname "$(readlink -f "$(command -v dotnet)")")"
 fi
@@ -151,10 +168,42 @@ bindkey '\C-x\C-e' edit-command-line
 bindkey "^[m" copy-prev-shell-word
 
 ## Aliases
-alias ls='exa -lah --color=always --group-directories-first --icons=always --hyperlink=always'
-alias lls='exa -lah -T --color=always --group-directories-first --icons=always --hyperlink=always'
+# Show the real command before an alias or replacement runs, dimmed on stderr.
+print_real_command() { print -ru2 -- $'\e[2m'"→ $*"$'\e[0m' }
+
+# preexec gets the typed line in $1 and the alias-expanded line in $3; zsh also
+# collapses whitespace in $3, so both sides are compared as shell words to avoid
+# echoing commands that only differ in spacing.
+print_expanded_alias() {
+  local typed_words="${(j: :)${(z)1}}"
+  local expanded_words="${(j: :)${(z)3}}"
+  [[ "$typed_words" == "$expanded_words" ]] && return
+  print_real_command "$3"
+}
+autoload -Uz add-zsh-hook
+add-zsh-hook preexec print_expanded_alias
+
+# exa reads stdin when it gets no path and stdin is not a tty (hangs in agent shells),
+# so close stdin and pass "." explicitly when only options are given.
+# Without exa the original ls runs unchanged.
+# Home Manager defines an `ls` alias; zsh refuses to define a function over an alias.
+unalias ls 2>/dev/null
+ls() {
+  (( $+commands[exa] )) || { command ls "$@"; return }
+  local -a ls_paths=("${(@)argv:#-*}")
+  (( ${#ls_paths} )) || set -- "$@" .
+  local -a exa_command=(exa -lah --color=always --group-directories-first --icons=always --hyperlink=always "$@")
+  # preexec cannot see inside functions, and agent shells must stay quiet.
+  [[ -o interactive ]] && print_real_command "${(q-)exa_command[@]}"
+  "${exa_command[@]}" </dev/null
+}
+lls() { ls -T "$@" }
 
 alias vim='NVIM_APPNAME=nvim-ac nvim'
+
+# Paging off keeps cat semantics; bat prints plain output when piped.
+# Guarded because generic.zshrc hosts may not have bat installed.
+(( $+commands[bat] )) && alias cat='bat --paging=never'
 
 alias oc='opencode'
 alias cc='claude'
@@ -162,6 +211,13 @@ alias cc='claude'
 claude() { bash "$HOME/.agent-ctrl/settings/claude/launcher.sh" "$@"; }
 # Same, with the Bash sandbox on.
 claude-strict() { bash "$HOME/.agent-ctrl/settings/claude/strict/launcher.sh" "$@"; }
+# Antigravity CLI always runs through OmniRoute: apply copies the launcher, with the gateway values filled in, to ~/.gemini.
+agy() {
+  [[ -t 2 ]] && print -u2 "agy: routing through OmniRoute (agy-google starts the original with Google sign-in)"
+  bash "$HOME/.gemini/omniroute-agy.sh" "$@"
+}
+# The original Antigravity CLI with the Google sign-in, bypassing OmniRoute.
+agy-google() { command agy "$@"; }
 
 ## Startup
 #inshellisense

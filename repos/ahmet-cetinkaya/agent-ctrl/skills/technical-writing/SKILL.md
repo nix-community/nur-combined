@@ -20,4 +20,5 @@ Do not activate for code, identifiers, commit subjects that follow the repositor
 3. The repository's existing prose style wins: match neighboring documents, headings, terminology, and link style before applying any default.
 4. Where the repository sets no style and the text is English, write to [the STE rules](references/ste.md).
 5. Code identifiers, commands, paths, and product names are technical names: keep the repository's exact spelling and formatting.
-6. Read the result once as the named reader; cut every sentence they do not need.
+6. Cite an ID defined in another section or file with its short title in parentheses, inline: `FR-004 (Export a report as CSV)`, `R2 (Which cache store to use)`, never a bare `FR-004` or `R2`, so the reader does not leave the sentence to follow the reference.
+7. Read the result once as the named reader; cut every sentence they do not need.

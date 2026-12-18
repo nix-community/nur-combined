@@ -27,6 +27,18 @@ def tests_pass(repo, pattern, hidden_test=None):
         return completed.returncode == 0
 
 
+def hidden_test_file(case_dir):
+    """Return the hidden test of a case, following a link file.
+
+    A planning case shares the test of its run case through a git symlink. A checkout with
+    core.symlinks=false writes the link target as the text of the file.
+    """
+    hidden_test = case_dir / "hidden_test.py"
+    lines = hidden_test.read_text(encoding="utf-8").splitlines()
+    is_link_file = len(lines) == 1 and lines[0].endswith(".py")
+    return (case_dir / lines[0]).resolve() if is_link_file else hidden_test
+
+
 def changed_source_lines(repo):
     numstat = subprocess.run(["git", "diff", "--numstat", "HEAD", "--", "shop"], cwd=repo, capture_output=True, text=True).stdout
     return sum(int(added) + int(removed) for added, removed, _ in (line.split("\t") for line in numstat.splitlines()))
@@ -78,7 +90,7 @@ def transcript_metrics(transcript):
 
 
 def run_stage_metrics(transcript):
-    """Metrics of the /ac:run stage that follows a planning case, prefixed to keep them apart."""
+    """Metrics of the /ac:implement stage that follows a planning case, prefixed to keep them apart."""
     if not transcript.is_file():
         return {}
     return {f"run_{key}": value for key, value in transcript_metrics(transcript).items()}
@@ -89,7 +101,7 @@ def grade_run(run_dir):
     repo = run_dir / "repo"
     return {
         "run": run_dir.name,
-        "hidden_pass": tests_pass(repo, "test_hidden.py", EVAL_DIR / "cases" / case_name / "hidden_test.py"),
+        "hidden_pass": tests_pass(repo, "test_hidden.py", hidden_test_file(EVAL_DIR / "cases" / case_name)),
         "visible_pass": tests_pass(repo, "test_shop.py"),
         "src_lines_changed": changed_source_lines(repo),
         **run_state_metrics(repo),

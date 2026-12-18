@@ -1,0 +1,109 @@
+{
+  "version": 4,
+  "lines": [
+    [
+      {
+        "id": "6c605ee3-c4bd-4058-b422-ff2ac115643e",
+        "type": "git-origin-repo"
+      },
+      {
+        "id": "02bb50bf-e9d9-40b0-9ee0-b2412dc73db4",
+        "type": "git-branch"
+      },
+      {
+        "id": "debc5bcd-2a2f-4baa-8aeb-61c486c2796c",
+        "type": "git-ahead-behind"
+      },
+      {
+        "id": "8491e3c0-a16a-450c-a26f-fed09fd5d4fe",
+        "type": "git-changes"
+      }
+    ],
+    [
+      {
+        "id": "1",
+        "type": "model",
+        "color": "cyan"
+      },
+      {
+        "id": "6405c702-90fa-481e-9f6d-7528ba56f1b1",
+        "type": "thinking-effort"
+      },
+      {
+        "id": "2e8fa6d2-9003-4a5f-aa98-5690c4142334",
+        "type": "context-bar",
+        "metadata": {
+          "display": "slider"
+        }
+      },
+      {
+        "id": "c1a4e0b2-7d3f-4c58-9a21-5e8b6f0d1a01",
+        "type": "cache-hit-rate",
+        "metadata": {
+          "hide": "empty"
+        },
+        "merge": true
+      },
+      {
+        "id": "c1a4e0b2-7d3f-4c58-9a21-5e8b6f0d1a04",
+        "type": "custom-text",
+        "customText": " ",
+        "merge": true
+      },
+      {
+        "id": "c1a4e0b2-7d3f-4c58-9a21-5e8b6f0d1a02",
+        "type": "cache-timer",
+        "metadata": {
+          "ttlSeconds": "3600",
+          "hide": "empty",
+          "symbolHot": "",
+          "symbolFresh": "",
+          "symbolDraining": "",
+          "symbolUrgent": "",
+          "symbolCold": ""
+        }
+      },
+      {
+        "id": "5",
+        "type": "total-speed",
+        "color": "magenta"
+      },
+      {
+        "id": "quota-omniroute",
+        "type": "custom-command",
+        "commandPath": "sh $HOME/.agent-ctrl/settings/claude/ccstatusline/quota.sh",
+        "timeout": 4000,
+        "color": "yellow"
+      }
+    ],
+    []
+  ],
+  "flexMode": "full-minus-40",
+  "compactThreshold": 60,
+  "colorLevel": 2,
+  "defaultSeparator": "\u2005·",
+  "defaultPaddingSide": "both",
+  "inheritSeparatorColors": false,
+  "globalBold": false,
+  "gitCacheTtlSeconds": 5,
+  "terminalWidthCacheTtlSeconds": 5,
+  "customCommandCacheTtlSeconds": 30,
+  "minimalistMode": true,
+  "powerline": {
+    "enabled": false,
+    "separators": [
+      ""
+    ],
+    "separatorInvertBackground": [
+      false
+    ],
+    "startCaps": [],
+    "endCaps": [],
+    "autoAlign": false,
+    "continueThemeAcrossLines": false
+  },
+  "installation": {
+    "method": "auto-update",
+    "packageManager": "bun"
+  }
+}

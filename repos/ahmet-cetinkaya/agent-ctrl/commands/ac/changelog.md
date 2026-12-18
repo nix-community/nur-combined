@@ -1,6 +1,7 @@
 ---
 name: ac:changelog
-description: Produce evidence-based, user-facing release notes from a selected Git range and synchronize them across the repository's existing changelog targets without releasing or publishing.
+description: "Write user-facing release notes from a Git range and sync them across the repository's changelog targets, without releasing."
+argument-hint: "[from..to | version]"
 ---
 
 # `/ac:changelog` — User-Facing Release Notes
@@ -73,6 +74,8 @@ Close the turn by naming the delivery step, without performing it:
 - Release requires tagging or publishing → state that this needs explicit authorization
 
 Name exactly one recommendation. Never tag, publish, or release from this command.
+
+Under the recommendation, add a `/goal` line as the [next-step reference](../../skills/plan-execution/references/next-step.md) defines, for example `/goal /ac:verify reports READY` after `/ac:verify`. The tagging and publishing step needs the user's authorization, so it gets no `/goal` line.
 
 ## Boundaries
 

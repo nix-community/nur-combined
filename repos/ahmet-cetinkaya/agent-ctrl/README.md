@@ -5,27 +5,27 @@ This is the source catalog applied by [agent-ctrl](https://github.com/ahmet-ceti
 ## Inventory
 
 - `agents/`: 7 coordinated `ac-*` agents.
-- `commands/ac/`: 12 explicit workflow commands: `spec`, `plan`, `plan-review`, `run`, `fix`, `research`, `review`, `verify`, `doc`, `changelog`, `pr`, and `pr-address`.
-- `skills/`: 10 skills, each with a short routing contract and focused references.
-- `rules/`: 2 shared rules, `safety.md` and `clean-code.md`.
+- `commands/ac/`: 12 explicit workflow commands: `spec`, `plan`, `plan-review`, `implement`, `verify`, `review`, `fix`, `research`, `doc`, `changelog`, `pr`, and `pr-feedback`.
+- `skills/`: 12 skills — eleven with a short routing contract and focused references, plus `skill-creator` vendored verbatim from anthropics/skills (see `docs/skills/skill-creator.md`).
+- `rules/`: 3 shared rules, `safety.md`, `clean-code.md` and `shell.md`.
 - `profiles/`: 38 optional language, framework, platform, and domain profiles, applied per project; see `docs/profiles/README.md`.
 - `mcps/`: existing MCP definitions, applied globally. The AFFiNE servers are not here: they are local-scoped to the ACBrain project (`projects["/home/ac/Documents/ACBrain"].mcpServers` in `~/.claude.json`) so only sessions in that vault load them.
-- `settings/claude/` and `settings/opencode/`: platform-specific settings copied by apply. `settings/omo/`: the standalone `oh-my-openagent` config, symlinked (not apply-copied) into `~/.config/opencode/.omo/`.
+- `settings/claude/`, `settings/opencode/`, `settings/codex/`, and `settings/antigravity/`: platform-specific settings copied by apply. `settings/omonative/`: the standalone `oh-my-openagent` config, symlinked (not apply-copied) into `~/.config/opencode/.omo/`.
 - `docs/`: composition indexes and one provenance record per executable artifact. Documentation is kept outside scanned artifact directories.
 
 ## Entry points
 
-Ordinary natural-language sessions start with `lead`. It handles small, known work directly and routes specialized work only when needed. Explicit checkpoints are available as `/ac:spec`, `/ac:plan`, `/ac:plan-review`, `/ac:run`, `/ac:fix`, `/ac:research`, `/ac:review`, `/ac:verify`, `/ac:doc`, `/ac:changelog`, `/ac:pr`, and `/ac:pr-address`.
+Ordinary natural-language sessions start with `lead`. It handles small, known work directly and routes specialized work only when needed. Explicit checkpoints are available as `/ac:spec`, `/ac:plan`, `/ac:plan-review`, `/ac:implement`, `/ac:fix`, `/ac:research`, `/ac:review`, `/ac:verify`, `/ac:doc`, `/ac:changelog`, `/ac:pr`, and `/ac:pr-feedback`.
 
-Durable plans live at `.agents/work/<slug>/plan.md`, independent of either provider's private state directories. `/ac:plan` writes `status: draft` but never implements it; only explicit approval changes it to `status: approved`. `/ac:run` starts approved plans, resumes recorded in-progress or resolved-blocked plans, rejects draft/completed/ambiguous plans, and executes clear scoped requests without committing or pushing. Runtime state — resume pointer, notepad, ledger, and captured evidence — lives in the same work folder, and plan-less work uses `.agents/work/<YYYYMMDD>-<scope-slug>/`. Finished work is archived to `.agents/archive/<YYYY>/<id>/` by the start-of-run sweep of `/ac:pr` once its PR is merged. Keep `.agents/work/` and `.agents/archive/` git-ignored: durable design (`research.md`, `data-model.md`, `contracts/`) lives beside the spec under `specs/changes/`. Projects on the earlier layout must be migrated by hand first, as described in [Migrating from the legacy layout](skills/plan-execution/references/run-state.md#migrating-from-the-legacy-layout).
+Durable plans live at `.agents/work/<slug>/plan.md`, independent of either provider's private state directories. `/ac:plan` writes `status: draft` but never implements it; only explicit approval changes it to `status: approved`. `/ac:implement` starts approved plans, resumes recorded in-progress or resolved-blocked plans, rejects draft/completed/ambiguous plans, and executes clear scoped requests without committing or pushing. Runtime state — resume pointer, notepad, ledger, and captured evidence — lives in the same work folder, and plan-less work uses `.agents/work/<YYYYMMDD>-<scope-slug>/`. Finished work is archived to `.agents/archive/<YYYY>/<id>/` by the start-of-run sweep of `/ac:pr` once its PR is merged. Keep `.agents/work/` and `.agents/archive/` git-ignored: durable design (`research.md`, `data-model.md`, `contracts/`) lives beside the spec under `specs/changes/`. Projects on the earlier layout must be migrated by hand first, as described in [Migrating from the legacy layout](skills/plan-execution/references/run-state.md#migrating-from-the-legacy-layout).
 
-Spec-driven work is optional and adds one artifact upstream of the plan. `/ac:spec` writes a behavior spec (EARS requirements, Given/When/Then scenarios, measurable success criteria) to `specs/changes/<NNNN>-<slug>/SPEC.md`; re-running it on the draft asks targeted clarifying questions. After explicit approval, `/ac:plan <spec-path>` derives the plan with a traceability table, `/ac:plan-review` checks spec coverage, `/ac:run` records deviations in the spec instead of silently changing requirements, and `/ac:verify` demands evidence per criterion. On ship the change's deltas merge into the living spec at `specs/<capability>/SPEC.md` and the change directory is archived unchanged.
+Spec-driven work is optional and adds one artifact upstream of the plan. `/ac:spec` writes a behavior spec (EARS requirements, Given/When/Then scenarios, measurable success criteria) to `specs/changes/<NNNN>-<slug>/SPEC.md`; re-running it on the draft asks targeted clarifying questions. After explicit approval, `/ac:plan <spec>` derives the plan with a traceability table, `/ac:plan-review` checks spec coverage, `/ac:implement` records deviations in the spec instead of silently changing requirements, and `/ac:verify` demands evidence per criterion. On ship the change's deltas merge into the living spec at `specs/<capability>/SPEC.md` and the change directory is archived unchanged.
 
 ## Delegation graph
 
-- `lead` may call planner, executor, worker, explorer, researcher, or advisor. It writes `/ac:plan` plans, runs `/ac:run` plans, and runs the `/ac:fix` loop itself, dispatching workers only for parallel task batches.
+- `lead` may call planner, executor, worker, explorer, researcher, or advisor. It writes `/ac:plan` plans, runs `/ac:implement` plans, and runs the `/ac:fix` loop itself, dispatching workers only for parallel task batches.
 - `planner` writes `/ac:spec` specs and may call explorer, researcher, or advisor only.
-- `executor` serves the `/ac:verify` gate and `/ac:pr-address` fixes, and may call worker, explorer, researcher, or advisor only.
+- `executor` serves the `/ac:verify` gate and `/ac:pr-feedback` fixes, and may call worker, explorer, researcher, or advisor only.
 - `worker`, `explorer`, `researcher`, and `advisor` are leaves and never delegate.
 - No child calls back to `lead`; the graph has no cycle.
 
@@ -57,9 +57,18 @@ agent-ctrl apply opencode --path /tmp/agent-ctrl-opencode --override --no-prompt
 
 Then apply to the live target without `--path`, for example `agent-ctrl apply claude --override --no-prompt`. The Claude apply replaces `~/.claude/settings.json` with `settings/claude/settings.json`, dropping preferences Claude Code saved there, and merges only `mcpServers` into `~/.claude.json`. Applying to real home configuration is a separate user-authorized action.
 
+After a command, skill, or agent is renamed or removed in the catalog, a plain apply leaves the old rendered file in place. Apply with `--override`, or remove the old file from the target by hand, for example `~/.claude/commands/ac/<old-name>.md`.
+
 ## Claude settings
 
 The Claude settings and the auto mode guard model are described in [settings/claude/README.md](settings/claude/README.md).
+
+## Codex and Antigravity through OmniRoute
+
+Both read the gateway address and token from `.env` (`OMNIROUTE_BASE_URL`, `OMNIROUTE_AUTH_TOKEN`). The copied files hold the token, like `~/.claude/settings.json`. `zsh/common.zshrc` also exports these two values from `.env` into every new shell, for the `omniroute-image` skill; every process started from that shell inherits the token.
+
+- **Codex**: `settings/codex/omniroute.config.toml` becomes `~/.codex/omniroute.config.toml`, a profile. Start it with `codex -p omniroute`. `~/.codex/config.toml` stays untouched, because the Codex apply writes its managed MCP block there. The provider uses `wire_api = "responses"` and `OMNIROUTE_BASE_URL` already ends in `/v1`, so it is used as is.
+- **Antigravity**: `agy` has no base URL setting. Its enterprise gateway mode reads `AGY_LLM_GATEWAY_URL`, `AGY_LLM_GATEWAY_API_KEY`, and `AGY_LLM_GATEWAY_WIRE_PROTOCOL` from the environment, so `settings/antigravity/omniroute-agy.sh` exports them and starts `agy`. Apply copies it to `~/.gemini/omniroute-agy.sh`; the `agy` function in `zsh/common.zshrc` runs it, so `agy` always uses the gateway. It prints a notice that it routes through OmniRoute. `agy-google` starts the original binary with the Google sign-in. Tools do not work in `agy` through any gateway: `agy` sends no tool declarations with wire protocol `openai` ([antigravity-cli #1332](https://github.com/google-antigravity/antigravity-cli/issues/1332)), and OmniRoute's Gemini-native `/v1beta` route also loses them. The model can chat but cannot read files, run commands, or call the image subagent; use `agy-google` for agent work. The wire protocol is `openai`: the Gemini-native `/v1beta` route of OmniRoute forwards OpenAI-format bodies upstream and fails. The `openai` protocol works in `agy` itself, not in `agy acp` (JetBrains, Zed). Both stay on each tool's own models, served by the OmniRoute account pool: `cx/*` for Codex and `agy/*` for Antigravity. The launcher defaults to `agy/gemini-4-hydrogen-sonar` and lists the allowed models in `AGY_LLM_GATEWAY_MODELS`; `--model` overrides the default. List what the pool serves with `curl -s "$OMNIROUTE_BASE_URL/v1/models" -H "Authorization: Bearer $OMNIROUTE_AUTH_TOKEN" | jq -r '.data[].id' | grep '^agy/'`.
 
 ## Claude and OpenCode coexistence
 

@@ -1,75 +1,93 @@
 ---
 name: godot-platform-web
-description: "Expert blueprint for web/browser platforms (HTML5 export) covering WebGL/WebGPU rendering, custom loading screens, JavaScriptBridge integration, LocalStorage saves, and size optimization. Use when exporting to web or implementing browser-specific features. Keywords web, HTML5, WebGL, WebGPU, JavaScriptBridge, localStorage, canvas, browser API."
+description: "Expert blueprint for HTML5/web export on Compatibility (WebGL 2.0): JavaScriptBridge, localStorage wrapper, custom loading shells, COOP/COEP hosts, relative paths, beforeunload, visibility pause, and size optimization. WebGPU is out of scope. Keywords: web, HTML5, WebGL, Compatibility, JavaScriptBridge, localStorage, COOP, COEP, canvas, browser API."
 ---
-
-# Platform: Web
-
-Browser API integration, LocalStorage persistence, and size optimization define web deployment.
 
 ## NEVER Do (Expert Web Rules)
 
 ### Persistence & Storage
-- **NEVER use FileAccess for persistent saves** — Browsers sandbox the filesystem. Standard `FileAccess` to `user://` is unreliable. Always use `JavaScriptBridge` for `localStorage` or `IndexedDB`.
-- **NEVER assume localStorage is permanent** — Browsers may purge local storage if space is low. Always implement a cloud-save fallback for production titles.
+- **NEVER use FileAccess alone for persistent web saves** — Prefer [web_local_storage_wrapper.gd](../scripts/platform_web_web_local_storage_wrapper.gd) (`localStorage` / IndexedDB via `JavaScriptBridge`).
+- **NEVER assume localStorage is permanent** — Implement cloud-save fallback for production.
 
 ### Rendering & Logic
-- **NEVER use the Forward+ renderer** — Forward+ requires Vulkan features that are unstable in browsers. Use the **Compatibility** (WebGL 2.0) renderer for consistent 60 FPS.
-- **NEVER block the browser event loop** — Long-running sync logic will cause the browser to prompt the user to "Kill the Page." Use `await` and background tasks.
-- **NEVER ignore the COOP/COEP header requirement** — Multi-threading and `SharedArrayBuffer` will fail on many hosts unless cross-origin isolation is configured server-side.
+- **NEVER use the Forward+ renderer for web** — Use **Compatibility** (WebGL 2.0).
+- **NEVER block the browser event loop** — Long sync work → "Kill the Page." Use `await` / threaded workers where available.
+- **NEVER ignore COOP/COEP** — Threads/`SharedArrayBuffer` need cross-origin isolation.
 
 ### UX & Security
-- **NEVER forget to handle tab focus loss** — Audio playing in a hidden background tab is poor UX. Use `visibilitychange` to pause audio.
-- **NEVER trigger Fullscreen/Mouse Lock without click** — Browsers block security-sensitive requests unless they are inside a direct user interaction event.
-- **NEVER use absolute paths in HTML shells** — Use relative paths to ensure the game works when hosted in sub-directories.
+- **NEVER forget tab focus loss** — Pause audio on `visibilitychange`.
+- **NEVER trigger Fullscreen/Mouse Lock without a click** — Must be inside a user gesture.
+- **NEVER use absolute paths in HTML shells** — Relative paths for subdirectory hosting.
 
 ---
+
+## Host checklist (procedure)
+
+1. **HTTPS** — Required for many browser APIs (clipboard, some storage policies, secure contexts).
+2. **COOP / COEP** — Serve isolation headers when enabling threads / `SharedArrayBuffer` (see exporting-for-web docs).
+3. **Relative shell paths** — Custom `index.html` / PCK/WASM URLs must be relative so `/game/` subpaths work.
+4. **`beforeunload`** — Wire [web_navigation_guard.gd](../scripts/platform_web_web_navigation_guard.gd) when unsaved progress exists.
+5. **Compatibility renderer + texture compression** — Desktop browsers: S3TC/BPTC as appropriate; keep particle/draw budgets low.
 
 ## Available Scripts
 
-> **MANDATORY**: Read the appropriate script before implementing the corresponding pattern.
-
-### [web_javascript_bridge_callback.gd](../scripts/platform_web_web_javascript_bridge_callback.gd)
-Expert two-way JS-to-GD communication using `create_callback`.
+> **MANDATORY**: For saves, load [web_local_storage_wrapper.gd](../scripts/platform_web_web_local_storage_wrapper.gd) — **do not** paste `JavaScriptBridge.eval("localStorage.setItem...")` string recipes.
 
 ### [web_local_storage_wrapper.gd](../scripts/platform_web_web_local_storage_wrapper.gd)
-Robust `localStorage` handler with JSON serialization and quota error prevention.
+Quota-safe `localStorage` via `get_interface` + JSON (no eval string interpolation).
+
+### [web_javascript_bridge_callback.gd](../scripts/platform_web_web_javascript_bridge_callback.gd)
+Two-way JS↔GD with `create_callback` (keep callback refs alive).
 
 ### [web_responsive_canvas_adaptor.gd](../scripts/platform_web_web_responsive_canvas_adaptor.gd)
-Dynamic canvas resizing to match browser window dimensions via JS.
+Canvas resize to browser viewport.
 
 ### [web_browser_input_guard.gd](../scripts/platform_web_web_browser_input_guard.gd)
-Preventing browser default behaviors (Right-click menu, Spacebar scroll).
+Suppress context menu / spacebar scroll defaults.
 
 ### [web_resource_lazy_loader.gd](../scripts/platform_web_web_resource_lazy_loader.gd)
-Lazy loading of remote PCKs and resources using browser-fetch logic.
+Remote PCK/resource fetch patterns.
 
 ### [web_clipboard_interface.gd](../scripts/platform_web_web_clipboard_interface.gd)
-Asynchronous clipboard (Copy/Paste) integration via the `Navigator` API.
+Async clipboard via Navigator API.
 
 ### [web_visibility_auto_pause.gd](../scripts/platform_web_web_visibility_auto_pause.gd)
-Visibility API integration to auto-pause engine and audio on tab hide.
+Pause engine/audio on tab hide.
 
 ### [web_navigation_guard.gd](../scripts/platform_web_web_navigation_guard.gd)
-Navigation guard using `beforeunload` to prevent closing on unsaved progress.
+`beforeunload` unsaved-progress guard.
 
 ### [web_external_url_opener.gd](../scripts/platform_web_web_external_url_opener.gd)
-Expert URL opening using `window.open` with `noopener` security flags.
+`window.open` with `noopener`.
 
 ### [web_performance_profiler.gd](../scripts/platform_web_web_performance_profiler.gd)
-Browser performance tracking (VRAM, Draw calls) logged to JS console.
+VRAM/draw stats to JS console.
 
----
+### Also in `scripts/`
+- [platform_web_patterns.gd](../scripts/platform_web_platform_web_patterns.gd) — Misc web feature gates.
+- [web_bridge_sync.gd](../scripts/platform_web_web_bridge_sync.gd) — Structured bridge sync helper.
+- [web_json_rpc_bridge.gd](../scripts/platform_web_web_json_rpc_bridge.gd) — JSON-RPC `create_callback` bridge (keep refs alive).
+
+## Expert WHY (critical)
+
+> **CAUTION:** Never persist via `JavaScriptBridge.eval("localStorage.setItem('%s')" % data)` — injection/escaping bugs. Use [web_local_storage_wrapper.gd](../scripts/platform_web_web_local_storage_wrapper.gd).
+
+- **PWA updates** — `pwa_update_available` → `pwa_update()` when `pwa_needs_update()`.
+- **WebGPU** — not a Godot 4.x web renderer; ship Compatibility (WebGL 2.0).
+- **JSON-RPC host page** — structured bidirectional bridge: [web_json_rpc_bridge.gd](../scripts/platform_web_web_json_rpc_bridge.gd).
+
+## Deep dive (load on demand)
+
+PWA lifecycle, JSON-RPC bridge, localStorage anti-patterns, size knobs — [references/web-elite-patterns.md](platform-web-web-elite-patterns.md).
+
+## Loading shell (custom HTML)
 
 ```html
-<!-- index.html custom loading -->
+<!-- index.html custom loading — keep asset URLs relative -->
 <div id="loading-screen">
-    <div class="progress-bar">
-        <div id="progress" style="width: 0%"></div>
-    </div>
+    <div class="progress-bar"><div id="progress" style="width: 0%"></div></div>
     <p id="status-text">Loading...</p>
 </div>
-
 <script>
 const engine = new Engine(CONFIG);
 engine.startGame({
@@ -84,65 +102,75 @@ engine.startGame({
 </script>
 ```
 
-## Browser Integration
+## Feature gate
 
 ```gdscript
-# Check if running in browser
 if OS.has_feature("web"):
-    # Web-specific code
-    JavaScriptBridge.eval("console.log('Running in browser')")
+    # Web-only: storage wrapper, visibility pause, navigation guard
+    pass
 ```
 
-## LocalStorage Save
-
-```gdscript
-func save_to_browser() -> void:
-    if not OS.has_feature("web"):
-        return
-    
-    var data := JSON.stringify(get_save_data())
-    JavaScriptBridge.eval("localStorage.setItem('savegame', '%s')" % data)
-
-func load_from_browser() -> Dictionary:
-    if not OS.has_feature("web"):
-        return {}
-    
-    var data_str := JavaScriptBridge.eval("localStorage.getItem('savegame')")
-    if data_str:
-        return JSON.parse_string(data_str)
-    return {}
-```
-
-## Size Optimization
+## Size / perf knobs
 
 ```ini
-# Minimize build size
 [rendering]
-textures/vram_compression/import_s3tc_bptc=false
+textures/vram_compression/import_s3tc_bptc=true
 textures/vram_compression/import_etc2_astc=true
-
-# Exclude unnecessary exports
-[export_preset]
-exclude_filter="*.md,*.txt,docs/*"
 ```
 
-## Performance
+- Target ~60 FPS mid-range browsers; cut particles, draw calls, huge textures.
+- Keep download under a practical budget (~50MB) via exclude filters on docs/source.
 
-- **Target 60 FPS** on mid-range browsers
-- **Limit godot-particles** - WebGL has lower limits
-- **Reduce draw calls**
-- **Avoid large textures**
+## PWA update hook
 
-## Best Practices
+```gdscript
+func _ready() -> void:
+    if OS.has_feature("web"):
+        JavaScriptBridge.pwa_update_available.connect(_on_pwa_update)
 
-1. **Loading Screen** - Users expect feedback
-2. **File Size** - Keep under 50MB
-3. **Mobile Web** - Test on phones
-4. **HTTPS** - Required for many APIs
+func _on_pwa_update() -> void:
+    if JavaScriptBridge.pwa_needs_update():
+        JavaScriptBridge.pwa_update()
+```
 
 ## Reference
-- Related: `godot-export-builds`, `godot-platform-mobile`
 
+> Progressive disclosure: open Official Documentation links only when researching a specific API;
+> load Related Skills when routing work to a peer domain — do not preload the whole lattice.
 
-### Related
-- Master Skill: [godot-master](../SKILL.md)
+### Official Documentation
+- [Exporting for the Web](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html) — Export presets, Compatibility/WebGL limits, and why COOP/COEP isolation is required for threads/`SharedArrayBuffer`.
+- [Web export](https://docs.godotengine.org/en/stable/tutorials/platform/web/index.html) — Platform overview for HTML5 hosting constraints before wiring browser-only APIs.
+- [The JavaScriptBridge singleton](https://docs.godotengine.org/en/stable/tutorials/platform/web/javascript_bridge.html) — `eval`, `get_interface`, and `create_callback` contracts for two-way GD↔JS bridges.
+- [Custom HTML page for Web export](https://docs.godotengine.org/en/stable/tutorials/platform/web/customizing_html5_shell.html) — Relative asset paths and custom loading shells so builds work under subdirectories.
+- [HTML5 shell class reference](https://docs.godotengine.org/en/stable/tutorials/platform/web/html5_shell_classref.html) — `Engine`/`startGame` progress callbacks used by custom loading screens.
+- [JavaScriptBridge](https://docs.godotengine.org/en/stable/classes/class_javascriptbridge.html) — PWA update signals plus clipboard/download helpers that must keep JS callback refs alive.
+- [Introduction to the 3 rendering methods](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html) — Why web exports should ship **Compatibility** (WebGL 2.0) instead of Forward+.
+- [File paths in Godot projects](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html) — Why `user://`/`FileAccess` persistence is unreliable in browser sandboxes versus `localStorage`/`IndexedDB`.
+- [Saving games](https://docs.godotengine.org/en/stable/tutorials/io/saving_games.html) — Serialize/version save payloads before wrapping them in browser storage APIs.
+- [Multiple resolutions](https://docs.godotengine.org/en/stable/tutorials/rendering/multiple_resolutions.html) — Stretch/aspect/content scale paired with HTML canvas resize policy for responsive web viewports.
+- [Handling quit requests](https://docs.godotengine.org/en/stable/tutorials/inputs/handling_quit_requests.html) — Pause/resume lifecycle that maps to tab `visibilitychange` and `beforeunload` guards.
+- [GPU optimization](https://docs.godotengine.org/en/stable/tutorials/performance/gpu_optimization.html) — Draw-call, texture, and particle budgets that dominate WebGL frame time.
+
+### Related Skills
+
+#### Prerequisites
+- [godot-project-foundations](project-foundations.md) — Feature tags (`web`), Compatibility renderer defaults, and display stretch settings every HTML5 export branch depends on.
+- [godot-input-handling](input-handling.md) — InputEvent ownership before suppressing browser defaults (context menu, spacebar scroll) or remapping canvas focus.
+- [godot-save-load-systems](save-load-systems.md) — Versioned save ownership and cloud-fallback hooks that `localStorage` wrappers must not invent ad hoc.
+
+#### Complements
+- [godot-platform-mobile](platform-mobile.md) — Touch/lifecycle patterns that overlap when the same build is played in mobile browsers.
+- [godot-platform-desktop](platform-desktop.md) — Keep native desktop paths healthy when one project dual-targets desktop + web.
+- [godot-audio-systems](audio-systems.md) — Bus/voice control used when tab visibility must pause playback to avoid background audio.
+- [godot-performance-optimization](performance-optimization.md) — Profiling and CPU/GPU cuts when WebGL budgets still miss 60 FPS after Compatibility + compression.
+- [godot-ui-containers](ui-containers.md) — Control layout that stays readable as the browser canvas resizes across desktop and phone web.
+- [godot-autoload-architecture](autoload-architecture.md) — Singleton homes for JavaScriptBridge managers, storage wrappers, and always-on visibility guards.
+- [godot-multiplayer-networking](multiplayer-networking.md) — WebSocket/WebRTC peers that replace LAN assumptions once the game is browser-hosted.
+- [godot-resource-data-patterns](resource-data-patterns.md) — PCK/resource packing contracts consumed by remote lazy-load fetch flows on web.
+
+#### Downstream / consumers
+- [godot-export-builds](export-builds.md) — CI presets, artifact hosting, and size gates after browser APIs and Compatibility settings are locked in.
+
+#### Master
+- [godot-master](../SKILL.md) — Library router and mirrored module entry for discovering this platform skill beside sibling domains.

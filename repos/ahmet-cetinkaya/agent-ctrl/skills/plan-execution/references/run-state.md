@@ -15,13 +15,13 @@ Runtime state makes a plan run resumable after compaction or a new session and k
 └── reports/        # verification and code-review records that cite evidence/
 ```
 
-Every `.agents/` path in this contract, including the legacy check, resolves against the project root: the directory that holds `.agents/` and `specs/`.
+Every `.agents/` path in this contract, including the legacy check, resolves against the project root: the directory that holds `.agents/`, and `specs/` when the project has specs.
 
-`<id>` is the plan slug (`<slug>`) for planned work, so the plan is `.agents/work/<slug>/plan.md`. Work without a plan file (a direct request, `/ac:fix`, or a plan-less `/ac:verify` or `/ac:review`) uses `<YYYYMMDD>-<scope-slug>`, so the item is `.agents/work/<YYYYMMDD>-<scope-slug>/`. An item is planned if and only if it contains `plan.md`. A plan slug must not start with an eight-digit date followed by `-`, and must not already exist under `.agents/work/` or `.agents/archive/*/`; the planner picks another slug on a collision. Same-day plan-less reruns reuse their directory.
+`<id>` is the plan slug (`<slug>`) for planned work, so the plan is `.agents/work/<slug>/plan.md`. Work without a plan file (a direct request, `/ac:fix`, `/ac:pr-feedback`, or a plan-less `/ac:verify` or `/ac:review`) uses `<YYYYMMDD>-<scope-slug>`, so the item is `.agents/work/<YYYYMMDD>-<scope-slug>/`. An item is planned if and only if it contains `plan.md`. A plan slug must not start with an eight-digit date followed by `-`, and must not already exist under `.agents/work/` or `.agents/archive/*/`; the session running `/ac:plan` picks another slug on a collision. `<YYYYMMDD>` is the UTC date. `<scope-slug>` is a short kebab-case name of the scope; a `/ac:verify` of the working state, without an argument or with the scope `.`, uses `working-state`, and work on an archived plan uses the slug of that plan. Same-day plan-less reruns of the same scope on the same branch reuse their directory: the branch of an existing directory is the `branch` of its `state.json`, and a missing `branch` counts as a detached HEAD. A run on another branch writes to `<YYYYMMDD>-<scope-slug>-<branch-slug>`, where `<branch-slug>` is the branch name in lower case with every run of characters outside `[a-z0-9]` replaced by one `-`; a detached HEAD has the branch slug `detached`.
 
 `<stamp>` is the UTC write time in `YYYYMMDDTHHMMSSZ` form. Report names carry the full time so a second run on the same day never overwrites the first, and the form has no colons so it is a safe file name on every platform.
 
-Only the orchestrating agent writes state: the session running `/ac:plan` when it creates a work item, the main session during a `/ac:run` run, the executor during a verification, the main session during a plan review, a code review, a user-requested migration, or when the user approves a plan, the `/ac:doc` session when it writes `plan.explain.html`, and the `/ac:pr` session during its archive sweep. Workers never write it; they return findings and evidence, and the orchestrator records them. This keeps parallel workers from conflicting on shared files.
+Only the orchestrating agent writes state: the session running `/ac:plan` when it creates a work item, the main session during a `/ac:implement` run or a `/ac:fix` run, the executor during a verification or a `/ac:pr-feedback` run, the main session when it records an owner waiver, during a plan review, a code review, a user-requested migration, or when the user approves a plan, the `/ac:doc` session when it writes `plan.explain.html`, and the `/ac:pr` session during its archive sweep. Workers never write it; they return findings and evidence, and the orchestrator records them. This keeps parallel workers from conflicting on shared files.
 
 Runtime state is local and never committed. Before the first write to a work item, check `git check-ignore -q .agents/work/`; when it is not ignored, say so once and recommend adding `.agents/work/` and `.agents/archive/` to `.gitignore`, not `.agents/`, because `.agents/skills/` is committed in some runtimes. Do not edit `.gitignore` unasked.
 
@@ -36,7 +36,7 @@ Runtime state is local and never committed. Before the first write to a work ite
   "active_tasks": ["<task id>"],
   "review": {
     "round": 1,
-    "plan_sha256": "<sha256 of the reviewed plan bytes>",
+    "plan_sha256": "<plan body digest of the reviewed plan>",
     "lanes": {
       "executability": { "verdict": "<verdict>", "at": "<ISO-8601>" },
       "adversarial": { "verdict": "<verdict>", "at": "<ISO-8601>" }
@@ -45,13 +45,50 @@ Runtime state is local and never committed. Before the first write to a work ite
 }
 ```
 
-`plan` is omitted for plan-less work, except an item that plan-reviews, verifies, or code-reviews archived work, which records `.agents/archive/<YYYY>/<id>/plan.md`. `branch` is omitted on a detached HEAD.
+### Plan body digest
 
-Whoever creates a work item's directory writes its initial `state.json` at that moment, with `started_at`, `updated_at`, `branch`, `active_tasks`, and (for planned work) `plan`: the session running `/ac:plan` beside `plan.md`, the orchestrating session for plan-less work. An orchestrator that finds a work item without `state.json` creates it with the current branch. At run start and resume, the session running `/ac:run` sets `branch` to the current branch when it is missing or different, with no ledger event. Every write to a work item, other than the archive move, also sets its `state.json` `updated_at` to the write time. A plan-less item lists its in-flight work in `active_tasks` from creation and empties it when that work ends; a missing `active_tasks` counts as not finished.
+A review receipt's `plan_sha256` covers the plan body: the text after the frontmatter's closing `---` line when the file starts with `---`, otherwise the whole file, so status and approval writes do not change it. The main session computes it, never an agent without a shell:
 
-A recorded `.agents/work/<id>/plan.md` that no longer exists resolves to `.agents/archive/*/<id>/plan.md`. Archive moves never rewrite file contents.
+```text
+python3 -I -c "import hashlib,sys;t=open(sys.argv[1],encoding='utf-8').read();p=t.split('\n---\n',1) if t.startswith('---\n') else ['',t];print(hashlib.sha256(p[-1].encode()).hexdigest())" <path to plan.md>
+```
 
-On start, an existing `state.json` for an `in_progress` or resolved `blocked` plan is a resume: read it, the plan's task states, the notepad, and the ledger tail, then continue from the first unfinished task. Never replay completed tasks. When state and plan disagree, the plan wins and the disagreement is recorded as a ledger event.
+`/ac:plan-review` records it, and `/ac:implement` compares it with the latest receipt, when one exists, only on `approved → in_progress`.
+
+`plan` is omitted for plan-less work, except an item that plan-reviews, verifies, or code-reviews archived work, which records `.agents/archive/<YYYY>/<id>/plan.md`. `branch` is omitted when the item is created on a detached HEAD.
+
+Whoever creates a work item's directory writes its initial `state.json` at that moment, with `started_at`, `updated_at`, `branch`, `active_tasks`, and (for planned work) `plan`: the session running `/ac:plan` beside `plan.md`, the orchestrating session for plan-less work. An orchestrator that starts or resumes work on an item without `state.json` creates it with the current branch; the search of [Naming a plan](#naming-a-plan) never does. At run start and resume, the session running `/ac:implement` sets `branch` to the current branch when it is missing or different, with no ledger event, and leaves `branch` as it is on a detached HEAD; a plan with phased delivery records its umbrella branch, never a phase branch. Every write to a work item, other than the archive move, also sets its `state.json` `updated_at` to the write time. A plan-less item lists its in-flight work in `active_tasks` from creation and empties it when that work ends; a missing `active_tasks` counts as not finished.
+
+A recorded `.agents/work/<id>/plan.md` that no longer exists resolves to `.agents/archive/*/<id>/plan.md`. A recorded spec path resolves per the work-planning spec contract. Archive moves never rewrite file contents.
+
+On start, an existing `state.json` for an `in_progress` or resolved `blocked` plan is a resume: read it, the plan's task states, the notepad, the ledger tail, and the latest `reports/*-verify.md` when one exists, then continue from the first unfinished task. Never replay completed tasks. When state and plan disagree, the plan wins and the disagreement is recorded as a ledger event.
+
+## Naming a plan
+
+A command that takes a plan writes the argument `<plan>`.
+
+- `<plan>` is a slug with `.agents/work/<slug>/plan.md`, or a path to such a file.
+- A slug or a path that resolves to `.agents/archive/*/<slug>/plan.md` names an archived plan. It is never picked, and each command keeps its rule for it: `/ac:implement` rejects it as `completed`; `/ac:verify` and `/ac:plan-review` record into a new plan-less item.
+- For `/ac:implement` and `/ac:plan-review`, a one-word argument that names no plan is an error that lists the plans of the current branch; it is never taken as a direct request or a pasted plan. For `/ac:verify` the order is: a plan, then a [`<spec>`](../../work-planning/references/spec-contract.md#naming-a-spec), then an existing path as a free scope, and a spec lookup that finds no match goes on to the path test instead of ending in its own error; a one-word argument that is none of these is the same error, which also says that a one-word scope must be an existing path. An argument of several words, after a flag sentence is taken out of it ([Flags](#flags)), is a request, a scope, or a pasted plan.
+
+When the command gets no argument, it picks the plan:
+
+- The candidates are the work items whose `state.json` `branch` equals the current branch. An item without `state.json` or without `branch` is not a candidate, and the search writes nothing. On a detached HEAD there is no candidate.
+- Each command applies its own eligibility rule to the candidates: `/ac:implement`, a plan that is `approved`, `in_progress`, or `blocked` with its blocker resolved; `/ac:verify`, a plan that is `completed` or `in_progress`; `/ac:plan-review`, a plan that is `draft` or `approved`.
+- Exactly one eligible plan: the command uses it and says which, with its status.
+- More than one: the command asks. `/ac:verify` adds the choice "no plan: verify the working state".
+- None: `/ac:implement` asks for a plan or a scoped request; `/ac:verify` verifies the working state as plan-less work; `/ac:plan-review` asks for a plan.
+
+A run that picked a plan is scoped to that plan, exactly as if the plan had been named. A bare `/ac:verify` therefore means "verify this branch"; a verification that must not use the plan gives a scope.
+
+## Flags
+
+A flag of an `/ac:*` command is a shortcut for one choice. These rules hold for every flag:
+
+1. Every flag is optional. Without it, the command infers the choice from the argument and the request, and its output says what it chose. A command whose own text says that it always asks for a choice asks, in the form that its text gives.
+2. When the command cannot infer a choice that changes the outcome, it asks one question through the question tool of the runtime (in Claude Code, `AskUserQuestion`), with the recommended option first. When the runtime cannot ask, as in a run without a user, the command takes the default that its own text names and says so.
+3. A sentence in the argument that states the meaning of a flag, in any language, has the effect of the flag. A sentence here is two or more words, such as "only the plan", "sadece planla", or "derin incele". The command takes it out of the argument before it reads the rest, so what is left names the plan, the spec, the target, or the request as before, and nothing left means no argument. A bare word is never read as a flag: one word alone, such as `deep`, keeps its meaning as a plan, a target, or a request.
+4. A `--name` that is addressed to the command and is not in its Usage block is an error: the command lists its flags, edits nothing, and writes no run state. A `--name` inside the described issue, request, or target is text, not a flag. When the session cannot tell which of the two a `--name` is, it asks before it does anything, and in a run that cannot ask it treats the `--name` as an error.
 
 ## `notepad.md`
 
@@ -65,16 +102,18 @@ One JSON object per line, appended as events happen:
 {"at": "<ISO-8601>", "event": "check", "task": "3", "check": "unit tests", "status": "PASS", "command": "<exact command>", "observable": "<what proved it>", "artifact": "evidence/<file>"}
 ```
 
-Events: `run_started`, `run_resumed`, `task_started`, `check`, `task_completed`, `task_blocked`, `plan_review`, `code_review`, `final_verification`, `run_completed`. Ledgers written before this split use `review` for a plan review; read it as `plan_review`. Statuses follow the evidence contract. A task is `completed` in the plan only after its `task_completed` event cites passing checks; under a commit strategy that event also carries `commit` (hash) and `message`.
+Events: `run_started`, `run_resumed`, `run_reopened`, `task_started`, `check`, `task_completed`, `task_blocked`, `plan_review`, `code_review`, `final_verification`, `run_completed`. Ledgers written before this split use `review` for a plan review; read it as `plan_review`. Statuses follow the evidence contract. A task is `completed` in the plan only after its `task_completed` event cites passing checks, except a task struck through by an amendment, whose event cites the spec's Deviations entry instead (work-planning plan contract); under a commit strategy that event also carries `commit` (hash) and `message`, except for a struck-through task.
 
 ## Evidence records
 
-Capture real output — command logs, HTTP responses, screenshots, data readbacks — under `evidence/`. Records that summarize a verification or a code review go under `reports/` and cite the raw files in `evidence/`. A verification writes `reports/<stamp>-verify.md` with one section per gate or criterion:
+Capture real output — command logs, HTTP responses, screenshots, data readbacks — under `evidence/`. Records that summarize a verification or a code review go under `reports/` and cite the raw files in `evidence/`. A `/ac:verify` run that is scoped to a plan, named or picked, also writes or removes the committed [verification summary](../../work-planning/references/spec-contract.md#verification-summary), only under the conditions of that section; the summary holds pointers and no raw output. A verification writes `reports/<stamp>-verify.md`, which opens with the line `Verdict: <READY | NOT_READY | INCONCLUSIVE>` and has one section per gate or criterion:
 
 - **Tested** — the exact command or action and the surface it drove.
 - **Observed** — the actual observable and the artifact path holding the raw output.
 - **Why enough** — how this covers the intended behavior and what regression risk remains.
 - **Omitted** — anything redacted or summarized.
+
+A `WAIVED` check gets its own section naming the criterion, the check, the owner, the date, the reason, and its ledger event.
 
 A code review writes `reports/<stamp>-code-review.md`: the target and reviewed revision, the verdict, areas reviewed, findings in the report format, and evidence gaps.
 
@@ -86,7 +125,7 @@ Finished work moves from `.agents/work/<id>/` to `.agents/archive/<YYYY>/<id>/`,
 
 - Only finished items are archived: a planned item whose plan is `completed`, or a plan-less item whose `state.json` `active_tasks` is empty. A `draft`, `approved`, `in_progress`, or `blocked` plan is never archived.
 - The automatic sweep also requires that the item's work PR is merged. It never archives an item whose PR is open or closed without merge, or that has no `branch` or no PR; those are archived only by hand, on user request.
-- [`/ac:pr`](../../../commands/ac/pr.md) owns the sweep and runs it at its start. For each distinct `branch` among finished items it runs one standalone call, `gh pr list --head '<branch>' --author '@me' --state merged --json number,mergedAt`. An item is archived only if a returned PR has `mergedAt` later than the item's `updated_at`, compared as UTC instants; this guards against a reused branch name. The executor refreshes `updated_at` at the end of the run. `--author '@me'` guards against another author's PR with the same head branch name; such an item is archived by hand.
+- [`/ac:pr`](../../../commands/ac/pr.md) owns the sweep and runs it at its start. For each distinct `branch` among finished items it runs one standalone call, `gh pr list --head '<branch>' --author '@me' --state merged --json number,mergedAt`. An item is archived only if a returned PR has `mergedAt` later than the item's `updated_at`, compared as UTC instants; this guards against a reused branch name. The session running `/ac:implement` refreshes `updated_at` at the end of the run. `--author '@me'` guards against another author's PR with the same head branch name; such an item is archived by hand.
 - Use a `branch` value only if it matches `^[A-Za-z0-9._/-]+$`, and pass it single-quoted. Otherwise skip the item and report it as `unsafe branch name`.
 - The orchestrating agent performs the move. Skip and report it when `git check-ignore -q .agents/archive/` fails or when `.agents/archive/<YYYY>/<id>/` already exists. Never merge into or overwrite an archive.
 - Archived items are never edited. A later plan review, verification, or code review of archived work starts a new plan-less item, whose `plan` points at the archived plan.

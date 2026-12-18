@@ -3,10 +3,6 @@ name: godot-genre-party
 description: "Expert blueprint for party games including minigame resource system (define via .tres files), local multiplayer input (4-player controller management), asymmetric gameplay (1v3 balance), scene management (clean minigame loading/unloading), persistent scoring (track wins across rounds), and split-screen rendering (SubViewport per player). Use for Mario Party-style games or WarioWare collections. Trigger keywords: party_game, minigame_collection, local_multiplayer, asymmetric_gameplay, split_screen, dynamic_input_mapping."
 ---
 
-# Genre: Party / Minigame Collection
-
-Expert blueprint for party games balancing accessibility, variety, and social fun.
-
 ## NEVER Do (Expert Anti-Patterns)
 
 ### Multiplayer & Input
@@ -35,32 +31,79 @@ Expert blueprint for party games balancing accessibility, variety, and social fu
 
 ## 🛠 Expert Components (scripts/)
 
+> **MANDATORY reads** before implementing the matching system:
+> 1. [party_input_router.gd](../scripts/genre_party_party_input_router.gd) — lobby join + device→player routing (golden path)
+> 2. [minigame_orchestrator.gd](../scripts/genre_party_minigame_orchestrator.gd) — hub ↔ minigame scene cycle
+> 3. [connection_monitor.gd](../scripts/genre_party_connection_monitor.gd) — joy disconnect pause / reconnect
+
 ### Original Expert Patterns
-- [party_input_router.gd](../scripts/genre_party_party_input_router.gd) - Professional local multiplayer solution mapping `device_id` to `player_id`.
+- [party_input_router.gd](../scripts/genre_party_party_input_router.gd) - Device-ID join + `pN_*` InputMap routing (complete, not a stub).
 
 ### Modular Components
-- [player_join_manager.gd](../scripts/genre_party_player_join_manager.gd) - Slot mapping logic using raw JoypadButton event parsing.
-- [split_screen_manager.gd](../scripts/genre_party_split_screen_manager.gd) - SubViewport synchronization for shared physics worlds.
-- [tournament_state.gd](../scripts/genre_party_tournament_state.gd) - Persistent Autoload singleton for cross-scene state.
+- [minigame_orchestrator.gd](../scripts/genre_party_minigame_orchestrator.gd) - Autoload-style minigame sequencing.
+- [minigame_async_loader.gd](../scripts/genre_party_minigame_async_loader.gd) - Threaded PackedScene load during instruction screens.
+- [split_screen_setup.gd](../scripts/genre_party_split_screen_setup.gd) - 2–4 SubViewportContainer grid.
+- [split_screen_manager.gd](../scripts/genre_party_split_screen_manager.gd) - Viewport sync / shared world helpers.
+- [local_input_manager.gd](../scripts/genre_party_local_input_manager.gd) - Runtime InputMap remaps for 4+ pads.
+- [connection_monitor.gd](../scripts/genre_party_connection_monitor.gd) - `joy_connection_changed` pause + reconnect UI group.
+- [player_join_manager.gd](../scripts/genre_party_player_join_manager.gd) - Slot mapping from raw JoypadButton events.
+- [deferred_scene_switcher.gd](../scripts/genre_party_deferred_scene_switcher.gd) - Safe deferred free/instantiate.
+- [tournament_state.gd](../scripts/genre_party_tournament_state.gd) - Persistent scores / roster Autoload.
+- [character_select_grid.gd](../scripts/genre_party_character_select_grid.gd) - Focus-safe character select.
+- [minigame_player_controller.gd](../scripts/genre_party_minigame_player_controller.gd) - Per-player pawn bound to routed actions.
+- [player_haptic_feedback.gd](../scripts/genre_party_player_haptic_feedback.gd) - Per-device rumble.
+- [shared_party_camera.gd](../scripts/genre_party_shared_party_camera.gd) - Shared-camera minigames (non-split).
+- [minigame_data.gd](../scripts/genre_party_minigame_data.gd) - `MinigameData` Resource (scene path, rules, duration).
+- [party_manager.gd](../scripts/genre_party_party_manager.gd) - Round/score orchestration + minigame scene handoff.
+- [impact_camera_shake.gd](../scripts/genre_party_impact_camera_shake.gd) - Global screen-shake observer for party impacts.
 
 ---
 
 ## Core Loop
-1.  **Lobby**: Players join and select characters/colors.
-2.  **Meta**: Players move on a board or vote for the next game.
-3.  **Play**: Short, intense minigame (30s - 2m).
-4.  **Score**: Winners get points/coins.
-5.  **Repeat**: Cycle continues until a turn limit or score limit.
+1. **Lobby join** → 2. **Meta/board** → 3. **Minigame** → 4. **Score** → 5. **Repeat**
+
+## Decision Trees
+
+### Input & dropout
+| Need | Action |
+|------|--------|
+| Lobby join + route | **MANDATORY** [party_input_router.gd](../scripts/genre_party_party_input_router.gd) |
+| Runtime `pN_*` remaps | [local_input_manager.gd](../scripts/genre_party_local_input_manager.gd) |
+| Pad battery death mid-game | **MANDATORY** [connection_monitor.gd](../scripts/genre_party_connection_monitor.gd) — pause tree + reconnect overlay |
+
+### Scenes & viewports
+| Need | Action |
+|------|--------|
+| Cycle minigames | **MANDATORY** [minigame_orchestrator.gd](../scripts/genre_party_minigame_orchestrator.gd) (+ [deferred_scene_switcher.gd](../scripts/genre_party_deferred_scene_switcher.gd)) |
+| Prefetch during how-to | [minigame_async_loader.gd](../scripts/genre_party_minigame_async_loader.gd) |
+| 2–4 split | [split_screen_setup.gd](../scripts/genre_party_split_screen_setup.gd) — per-viewport CanvasLayer; `mouse_filter` on containers |
+| Shared camera party | [shared_party_camera.gd](../scripts/genre_party_shared_party_camera.gd) |
 
 ## Skill Chain
 
 | Phase | Skills | Purpose |
 |-------|--------|---------|
-| 1. Input | `input-mapping` | Handling 2-4 local controllers dynamically |
-| 2. Scene | `godot-scene-management` | Loading/Unloading minigames cleanly |
-| 3. Data | `godot-resource-data-patterns` | Defining minigames via Resource files |
-| 4. UI | `godot-ui-containers` | Scoreboards, instructions screens |
-| 5. Logic | `godot-turn-system` | Managing the "Board Game" phase |
+| 1. Input | `godot-input-handling` | 2–4 local controllers |
+| 2. Scene | `godot-scene-management` | Load/unload minigames |
+| 3. Data | `godot-resource-data-patterns` | Minigame `.tres` defs |
+| 4. UI | `godot-ui-containers` | Lobby / score / reconnect |
+| 5. Balance | `godot-monte-carlo-balancer` | Asymmetric 1v3 power |
+
+## Common Pitfalls
+
+| Pitfall | Solution |
+|---------|----------|
+| Shared `jump` action | Device-bound `pN_*` via router / local_input_manager |
+| Global CanvasLayer in split | Per-SubViewport UI layers |
+| Generic screen-shake Elite | Prefer split + reconnect procedures above |
+
+## Split-screen + reconnect procedure
+1. Build viewports with [split_screen_setup.gd](../scripts/genre_party_split_screen_setup.gd).
+2. Bind devices through [party_input_router.gd](../scripts/genre_party_party_input_router.gd) before the minigame starts.
+3. Keep [connection_monitor.gd](../scripts/genre_party_connection_monitor.gd) alive as Autoload; on disconnect pause and `call_group("ui_overlays", "show_reconnect", device)`.
+4. On reconnect, re-bind the same `player_id` → new `device_id` then unpause — do not remap other players.
+
+> **MANDATORY** for depth beyond decision trees and script catalog: [party-elite-implementations.md](genre-party-party-elite-implementations.md). **Do NOT Load** on first-pass wiring — use bundled `scripts/` first.
 
 ## Architecture Overview
 
@@ -68,75 +111,6 @@ Expert blueprint for party games balancing accessibility, variety, and social fu
 Using Resources to define what a minigame is.
 
 ```gdscript
-# minigame_data.gd
-class_name MinigameData extends Resource
-
-@export var title: String
-@export var scene_path: String
-@export var instructions: String
-@export var is_1v3: bool = false
-@export var thumbnail: Texture2D
-```
-
-### 2. The Party Manager
-Singleton that persists between minigames.
-
-```gdscript
-# party_manager.gd
-extends Node
-
-var players: Array[PlayerData] = [] # Tracks score, input_device_id, color
-var current_round: int = 1
-var max_rounds: int = 10
-
-func start_minigame(minigame: MinigameData) -> void:
-    # 1. Show instructions scene
-    await show_instructions(minigame)
-    # 2. Transition to actual game
-    get_tree().change_scene_to_file(minigame.scene_path)
-    # 3. Pass player data to the new scene
-    # (The minigame scene must look up PartyManager in _ready)
-```
-
-### 3. Minigame Base Class
-Every minigame inherits from this to ensure compatibility.
-
-```gdscript
-# minigame_base.gd
-class_name Minigame extends Node
-
-signal game_ended(results: Dictionary)
-
-func _ready() -> void:
-    setup_players(PartyManager.players)
-    start_countdown()
-
-func end_game() -> void:
-    # Calculate winner
-    game_ended.emit(results)
-    PartyManager.handle_minigame_end(results)
-```
-
-## Key Mechanics Implementation
-
-### Local Multiplayer Input
-Handling dynamic device assignment.
-
-```gdscript
-# player_controller.gd
-@export var player_id: int = 0 # 0, 1, 2, 3
-
-func _physics_process(delta: float) -> void:
-    var device = PartyManager.players[player_id].device_id
-    # Use the specific device ID for input
-    var direction = Input.get_vector("p%s_left" % player_id, ...) 
-    # Better approach: Remap InputMap actions at runtime explicitly
-```
-
-### Asymmetric Gameplay (1v3)
-Balancing the "One" vs the "Many".
-*   **The One**: Powerful, high HP, unique abilities (e.g., Bowser suit).
-*   **The Many**: Weak individually, must cooperate to survive/win.
 
 ## Godot-Specific Tips
 
@@ -144,12 +118,42 @@ Balancing the "One" vs the "Many".
 *   **InputEventJoypadButton**: Use `Input.get_connected_joypads()` to auto-detect controllers on the Lobby screen.
 *   **Remapping**: Godot's `InputMap` system can be modified at runtime using `InputMap.action_add_event()`. Creating "p1_jump", "p2_jump" dynamically is a common pattern.
 
-## Common Pitfalls
-
-1.  **Long Tutorials**: Players just want to play. **Fix**: 3-second looping GIF + 1 sentence instruction overlay before the game starts.
-2.  **Downtime**: Loading times between 10-second minigames. **Fix**: Keep minigame assets light. Use a "Board" scene that stays loaded in the background if possible, or use creating `Thread` loading.
-3.  **Confusing Controls**: Minigame A uses "A" to jump, Minigame B uses "B". **Fix**: Standardize. "A" is always Accept/Action. "B" is always Back/Cancel.
-
-
 ## Reference
-- Master Skill: [godot-master](../SKILL.md)
+
+> Progressive disclosure: open Official Documentation links only when researching a specific API;
+> load Related Skills when routing work to a peer domain — do not preload the whole lattice.
+
+### Official Documentation
+- [Controllers, gamepads, and joysticks](https://docs.godotengine.org/en/stable/tutorials/inputs/controllers_gamepads_joysticks.html) — Joypad connect/disconnect, device IDs, and multi-pad mapping for lobby join and local isolation.
+- [Using InputEvent](https://docs.godotengine.org/en/stable/tutorials/inputs/inputevent.html) — Event order and `_unhandled_input` so join presses and per-device routing run after UI focus.
+- [Controller vibration and features](https://docs.godotengine.org/en/stable/tutorials/inputs/controller_features.html) — Per-device rumble APIs used for localized hit/eliminate feedback.
+- [Using Viewports](https://docs.godotengine.org/en/stable/tutorials/rendering/viewports.html) — SubViewport worlds, cameras, and UI layers required for 2–4 player split-screen.
+- [Background loading](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html) — `ResourceLoader` threaded load while the instructions screen stays interactive.
+- [Change scenes manually](https://docs.godotengine.org/en/stable/tutorials/scripting/change_scenes_manually.html) — Deferred free/instantiate patterns for hub ↔ minigame swaps without mid-frame crashes.
+- [Singletons (Autoload)](https://docs.godotengine.org/en/stable/tutorials/scripting/singletons_autoload.html) — Persistent tournament scores, device maps, and party roster across scene changes.
+- [GUI navigation](https://docs.godotengine.org/en/stable/tutorials/ui/gui_navigation.html) — Focus neighbors and gamepad menu traversal for character select and lobby UI.
+- [Pausing games](https://docs.godotengine.org/en/stable/tutorials/scripting/pausing_games.html) — Tree pause + reconnect overlays when a joypad drops mid-minigame.
+- [Resources](https://docs.godotengine.org/en/stable/tutorials/scripting/resources.html) — `.tres` minigame definitions (title, scene path, 1v3 flags) without hardcoding catalogs.
+- [InputMap](https://docs.godotengine.org/en/stable/classes/class_inputmap.html) — Runtime `action_add_event` for per-player device-bound actions (`pN_*`).
+
+### Related Skills
+
+#### Prerequisites
+- [godot-input-handling](input-handling.md) — Device IDs, `InputMap` remaps, deadzones, and `_unhandled_input` ownership before party routing.
+- [godot-scene-management](scene-management.md) — Clean load/unload and deferred scene swaps between hub, instructions, and minigames.
+- [godot-resource-data-patterns](resource-data-patterns.md) — Typed `Resource` / `.tres` catalogs that define each minigame's scene and metadata.
+- [godot-autoload-architecture](autoload-architecture.md) — Singleton placement for tournament state that must outlive every minigame scene.
+
+#### Complements
+- [godot-ui-containers](ui-containers.md) — Scoreboards, instruction overlays, and `GridContainer` split-screen / character-select layouts with focus.
+- [godot-camera-systems](camera-systems.md) — Shared-room framing and per-viewport cameras that zoom/pan to keep all players on screen.
+- [godot-signal-architecture](signal-architecture.md) — `player_joined`, `game_ended`, and reconnect prompts without hard refs across lobby and minigames.
+- [godot-turn-system](turn-system.md) — Board / meta round phases between short competitive minigames.
+- [godot-audio-systems](audio-systems.md) — Short stingers, countdown cues, and per-player SFX buses that survive rapid scene cycling.
+
+#### Downstream / consumers
+- [godot-monte-carlo-balancer](monte-carlo-balancer.md) — Simulate asymmetric 1v3 / handicap power offsets so party roles stay socially fair across rounds.
+- [godot-characterbody-2d](characterbody-2d.md) — Typical consumer of per-device move vectors inside shared-screen 2D party arenas.
+
+#### Master
+- [godot-master](../SKILL.md) — Library router and mirrored module entry; open when discovering which Domain Skill owns input, scenes, or UI pieces of a party stack.

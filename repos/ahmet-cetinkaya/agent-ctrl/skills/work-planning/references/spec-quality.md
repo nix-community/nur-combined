@@ -33,7 +33,7 @@ Each `SC-###` is measurable (time, percentage, count, or rate), technology-agnos
 
 ## Requirements checklist
 
-Write the result to `checklists/requirements.md` beside the spec on every creation and refinement, so the quality state is reviewable. Mark each item `[x]` or `[ ]`; under `## Notes`, quote the spec text behind every failing item.
+Write the result to `checklists/requirements.md` beside the spec on every creation and refinement, so the quality state is reviewable. Mark each item `[x]` or `[ ]`; under `## Notes`, quote the spec text behind every failing item. For a `shape: small` spec, mark the items for sections the small shape omits `[x] omitted (small)`, and check that the spec meets the small shape's limits instead of the Size rule.
 
 Content quality:
 
@@ -44,7 +44,7 @@ Content quality:
 Requirement completeness:
 
 - [ ] Every `FR-###` uses an EARS pattern with `SHALL` and one observable behavior.
-- [ ] Every `FR-###` traces to a user story; every story has a priority reason, an independent test, and at least one scenario.
+- [ ] Every `FR-###` traces to a user story (or the Intent, for `shape: small`); every story has a priority reason, an independent test, and at least one scenario.
 - [ ] Every `SC-###` meets the success-criteria rules above.
 - [ ] User experience lists the flow, states, a fixed design link when a design exists, and accessibility, with every state covered by a scenario or `FR-###`; or it states `none — no user interface`.
 - [ ] Edge cases cover empty, invalid, boundary, concurrent, unauthorized, and failure inputs.
@@ -82,12 +82,12 @@ When refining, rate each area `Clear`, `Partial`, or `Missing`; only `Partial` o
 
 ## Refinement protocol
 
-1. Build a private queue of at most five questions, ordered by impact × uncertainty; cover the highest-impact unresolved area before two low-impact ones. If nothing qualifies, say "No critical ambiguities worth clarifying", show a compact coverage summary, and stop.
+1. Build a private queue of at most five questions, ordered by impact × uncertainty, starting from the open `- Deferred:` lines of earlier sessions; cover the highest-impact unresolved area before two low-impact ones. If nothing qualifies, say "No critical ambiguities worth clarifying", show a compact coverage summary, and stop.
 2. Ask exactly one question at a time and never reveal the queued ones. Stop early when the remaining questions became unnecessary or the user says done, stop, or proceed.
 3. After each accepted answer, write it immediately:
    - Append `- Q: <question> → A: <answer>` under `## Clarifications` → `### Session <YYYY-MM-DD>`, one bullet per answer.
    - Apply it to the owning section: a functional answer to Requirements, an actor or flow to User stories, a data answer to Key entities, a non-functional target to Success criteria as a measurable value, a negative flow to Edge cases.
-   - Replace any statement the answer invalidates rather than adding beside it, and remove the marker it resolves. Normalize a renamed term everywhere, noting `(formerly "X")` once.
+   - Replace any statement the answer invalidates rather than adding beside it, and remove the marker or the `- Deferred:` line it resolves. Normalize a renamed term everywhere, noting `(formerly "X")` once.
    - Save the spec after each answer.
-4. When the five questions are spent and high-impact areas remain `Partial` or `Missing`, list them under Deferred with the reason.
+4. When the five questions are spent and high-impact areas remain `Partial` or `Missing`, write each one into the spec under the session heading of `## Clarifications` as `- Deferred: <area> — <reason>`, and list them in the report. A Deferred line does not block approval; only a `[NEEDS CLARIFICATION]` marker does.
 5. Re-evaluate `checklists/requirements.md` against the updated spec, toggling only the items whose state changed, and report the newly passing items, regressions, still-failing items, and the before → after pass count.

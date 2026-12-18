@@ -40,7 +40,8 @@
     ../../modules/apps/games.nix
     # AI/ML
     ../../modules/apps/ai/default.nix
-    ../../modules/apps/ai/ollama.nix
+    (import ../../modules/apps/ai/ollama.nix {cudaSupport = true;})
+    (import ../../modules/apps/ai/llama-cpp.nix {cudaSupport = true;}) # CUDA backend for the RTX 4080 SUPER.
     ../../modules/apps/ai/whisper.nix
     # Document Conversion
     ../../modules/apps/document-conversion.nix
@@ -75,6 +76,7 @@
   # into CUDA rebuilds that miss cache.nixos.org and compile from source.
   # Instead, only the packages that actually need the GPU opt in:
   #   - ollama:      via pkgs.ollama-cuda        (modules/apps/ai/ollama.nix)
+  #   - llama-cpp:   via pkgs.llama-cpp.override (cudaSupport arg in the import above)
   #   - whisper-gui-cuda: via pkgs.pkgsCuda.python3 (pkgs/default.nix)
   # Do NOT set cudaCapabilities anywhere: pinning to ["8.9"] changes the
   # derivation hash so nothing matches the community cache and everything

@@ -2,15 +2,23 @@
 
 set -euo pipefail
 
+# Print each command before running it, so the exact invocation stays on screen.
+run_shown() {
+	printf '$'
+	printf ' %q' "$@"
+	printf '\n'
+	"$@"
+}
+
 echo "🧹 Starting Nix cleanup..."
 
 echo "🗑️  Collecting user garbage..."
-nix-collect-garbage -d
+run_shown nix-collect-garbage -d
 
 echo "🖥️  Collecting system garbage..."
-sudo nix-collect-garbage -d
+run_shown sudo nix-collect-garbage -d
 
 echo "⚡ Optimising the Nix store (this may take a while)..."
-nix-store --optimise
+run_shown nix-store --optimise
 
 echo "✅ Cleanup complete!"

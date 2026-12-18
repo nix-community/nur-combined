@@ -12,6 +12,14 @@ else
     NIXOS_DIR="$(dirname "$SCRIPT_DIR")"
 fi
 
+# Print each command before running it, so the exact invocation stays on screen.
+run_shown() {
+	printf '$'
+	printf ' %q' "$@"
+	printf '\n'
+	"$@"
+}
+
 # Function to display usage
 usage() {
 	echo "Usage: $0 <host>"
@@ -37,7 +45,7 @@ echo "🔧 Applying NixOS flake for ${HOST}..."
 
 # --impure: modules/apps/work/insurup.nix loads a gitignored, machine-local
 # module by absolute path, which pure flake evaluation forbids.
-sudo nixos-rebuild switch \
+run_shown sudo nixos-rebuild switch \
 	--impure \
 	--option extra-substituters "https://cache.nixos-cuda.org https://cache.lantian.pub/lantian" \
 	--option extra-trusted-public-keys "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M= lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=" \
