@@ -6,19 +6,19 @@
     "tag_prefix": "v",
     "skip_prerelease": true
   },
-  "version": "0.9.8",
+  "version": "0.9.9",
   "platforms": {
     "aarch64-darwin": {
       "file": "opensidian-{version}-macos-aarch64-unsigned.app.zip",
-      "hash": "sha256-BNGII8KBsMyfDS2loVL/Fm3bnnD/EPStyC3ZUf9OEek="
+      "hash": "sha256-4LSw+Lhs73aIQhJmPR0HUgbeMm0f1OqpxyZZJBlKAU4="
     },
     "aarch64-linux": {
       "file": "opensidian-{version}-aarch64-portable.AppImage",
-      "hash": "sha256-bx3uou40eYcTylKZmQPqYFPD3d8qdqOz5HR9BpAXHvc="
+      "hash": "sha256-ZrDumY6IM02vVi4yQRLaesk69vFu1ioaDhoE0Nh8Sl0="
     },
     "x86_64-linux": {
       "file": "opensidian-{version}-x86_64-portable.AppImage",
-      "hash": "sha256-4j9hjoLWXIbS8JdmzV5+q0ooC947bQDoAgO+31vcrdY="
+      "hash": "sha256-rpKUCzCR4wjHNTP0lG76NHMKgpZlrNuJ3Axl1MxLI6I="
     }
   }
 }

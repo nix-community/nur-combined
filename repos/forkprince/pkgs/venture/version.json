@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.2.5.1",
+  "version": "0.2.5.2",
   "asset": {
     "file": "Venture-{version}-linux-x86_64.AppImage",
-    "hash": "sha256-ivM0qyyogrszgmACAfodwXKVgmITbxfeN6VaLRIFX74=",
+    "hash": "sha256-RS/YzYY1dLZ8NmmW1Vt50OmT0+fQL9Ou2dmfwWXObAI=",
     "unpack": false
   }
 }

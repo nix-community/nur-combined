@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.9.11",
+  "version": "0.9.12",
   "platforms": {
     "aarch64-darwin": {
       "file": "WiiCompiled-Setup-macos.run",
-      "hash": "sha256-u7MePx3e1YlZIUCyEFlhj1Z3CI+uFH/CC24k+4cxzUs="
+      "hash": "sha256-7mHJjNJtkpr5eWfY6BVRniUKpG5fLA0d2ExQc3p+vCA="
     },
     "aarch64-linux": {
       "file": "WiiCompiled-Setup-aarch64.AppImage",
-      "hash": "sha256-G2FyikBxAmnPs9xQi6cZxusOhOefE3WLl2ARdAbeVBA="
+      "hash": "sha256-c2p1rYssBQl6HJqsIM9m0u8Aw+XnQwWSFRK51LLovUE="
     },
     "x86_64-linux": {
       "file": "WiiCompiled-Setup-x86_64.AppImage",
-      "hash": "sha256-qIxTi+2/0goh2t1hzf8NDl59ys2pCk3KIAxQZmbOduY="
+      "hash": "sha256-jfDNuxbmCvpcyDkwNzSvPppzR0NBM675VorV8gy9GY0="
     }
   }
 }
