@@ -24,5 +24,8 @@
         mainProgram = "impluse";
         maintainers = [maintainers.Rhys-T];
     };
-    passthru.updateScript = unstableGitUpdater {};
+    passthru.updateScript = unstableGitUpdater {
+        # Currently gets `fatal: shallow file has changed since we read it` without this:
+        hardcodeZeroVersion = true;
+    };
 }
