@@ -19,19 +19,27 @@ let
   craftFonts = fetchFromGitHub {
     owner = "storytold";
     repo = "craft-fonts";
-    rev = "3d9ab3a132ed0eff457e424226a435a901da30d3";
-    hash = "sha256-mNnDzBcOp1X10dzmiW0iBAkb74QjuzMO4slWudxXCTE=";
+    rev = "b076417b5880bd4154bd22f00695b1d28c6bea83";
+    hash = "sha256-jZ3VBAJDofB6RvsS7GGV5lLT4xiShIjpz5XHBCD2oUc=";
+  };
+
+  # Interface translations, pinned by craft-i18n.rev and embedded by crates/ui-egui/build.rs.
+  craftI18n = fetchFromGitHub {
+    owner = "storytold";
+    repo = "craft-i18n";
+    rev = "866aff71dd63d8369eb100b9c432b5af1400c22a";
+    hash = "sha256-QJOvvvch76mGULeU9SDe9MA31TKH3DiiwfzOaDLZK3E=";
   };
 
   # OCR models listed in ATTRIBUTION.toml, normally fetched by `cargo xtask models`.
   ocrModels = {
-    "text-detection.rten" = fetchurl {
-      url = "https://ocrs-models.s3-accelerate.amazonaws.com/text-detection.rten";
-      sha256 = "f15cfb56bd02c4bf478a20343986504a1f01e1665c2b3a0ad66340f054b1b5ca";
+    "text-detection.onnx" = fetchurl {
+      url = "https://ocrs-models.s3-accelerate.amazonaws.com/text-detection.onnx";
+      sha256 = "a917b23dbd9524b465df7e922641b3ff2981623df4ded5a0234004ef2fee7cfe";
     };
-    "text-recognition.rten" = fetchurl {
-      url = "https://ocrs-models.s3-accelerate.amazonaws.com/text-recognition.rten";
-      sha256 = "e484866d4cce403175bd8d00b128feb08ab42e208de30e42cd9889d8f1735a6e";
+    "text-recognition.onnx" = fetchurl {
+      url = "https://ocrs-models.s3-accelerate.amazonaws.com/text-recognition.onnx";
+      sha256 = "86c145c2edb96c8caed5b1ebb8f44d706408922211451c309c625157dd6061c5";
     };
   };
 
@@ -49,20 +57,24 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "pdfcraft";
-  version = "0.14.0";
+  version = "0.23.2";
 
   src = fetchFromGitHub {
     owner = "storytold";
     repo = "pdfcraft";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-UCTQr6j4TqPXQWH410cF6DZC0vK59QFv1FAWzxdDjwA=";
+    hash = "sha256-vtTyfe4I65pcPxSBg9jaXex8LF9s23sFitPBT3/GXOw=";
   };
 
-  cargoHash = "sha256-L0fC96fLlwTq0Gu0CSL9swKzZe4lcgLFsMsaIk3CxuY=";
+  cargoHash = "sha256-XmJ1BXzxoIokmqZmYdVOMMfn2XkcVBwjH9N8ZlraGOs=";
 
-  # nixpkgs' rustc links LLVM 21, which rejects stdarch's `_mm512_dpbusd_epi32`.
-  # Emit the instruction with inline asm, as rten-gemm's x86_64 kernel already does.
   postPatch = ''
+    # Cargo.lock records these [patch.crates-io] entries as unused, so they are not
+    # vendored and offline resolution would fail to find them.
+    sed -i -E '/^(krilla|egui_demo_lib|egui_inspection|egui_system_font_provider) = /d' Cargo.toml
+
+    # nixpkgs' rustc links LLVM 21, which rejects stdarch's `_mm512_dpbusd_epi32`.
+    # Emit the instruction with inline asm, as rten-gemm's x86_64 kernel already does.
     i8dot="$(find "$cargoDepsCopy" -type f -path '*/rten-gemm-*/src/i8dot.rs' -print -quit)"
 
     if [[ -z "$i8dot" ]]; then
@@ -89,6 +101,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   env = {
     CRAFT_FONTS_DIR = craftFonts;
     CRAFT_FONTS_REQUIRED = "1";
+    CRAFT_I18N_DIR = craftI18n;
+    CRAFT_I18N_REQUIRED = "1";
   };
 
   # nixpkgs' cargo setup hook asks aws-lc-sys for a system AWS-LC, but pdfcraft
@@ -119,7 +133,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     patchelf --add-rpath ${lib.makeLibraryPath runtimeLibs} $out/bin/pdfcraft
   '';
 
-  passthru = { inherit craftFonts ocrModels; };
+  passthru = { inherit craftFonts craftI18n ocrModels; };
 
   meta = {
     description = "Open-source PDF reader and editor written in pure Rust";
