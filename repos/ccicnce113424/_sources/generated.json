@@ -470,13 +470,13 @@
     "splayer-next-dev": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-txCGveBi+GrH6cfl2yPptvxC_py1G+tCG6K37Y3LTB4=/Cargo.lock",
+                "sha256-bOeNjmY_ot87JgAtoExmndullFK+eFbyC_r6ADIgPnk=/Cargo.lock",
                 {
                     "ffmpeg_audio-0.4.0": "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc="
                 }
             ]
         },
-        "date": "2026-12-12",
+        "date": "2026-12-17",
         "extract": null,
         "name": "splayer-next-dev",
         "passthru": null,
@@ -488,12 +488,12 @@
             "name": null,
             "owner": "SPlayer-Dev",
             "repo": "SPlayer-Next",
-            "rev": "7ac1d8224d82de54b675f3ee155be12f47ce6372",
-            "sha256": "sha256-txCGveBi+GrH6cfl2yPptvxC/py1G+tCG6K37Y3LTB4=",
+            "rev": "3983c94b20269ad4dd4eede5e39da00341571d8d",
+            "sha256": "sha256-bOeNjmY/ot87JgAtoExmndullFK+eFbyC/r6ADIgPnk=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "7ac1d8224d82de54b675f3ee155be12f47ce6372"
+        "version": "3983c94b20269ad4dd4eede5e39da00341571d8d"
     },
     "svt-av1-essential": {
         "cargoLock": null,
