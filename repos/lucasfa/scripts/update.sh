@@ -14,7 +14,12 @@ updatePackages() {
   # update packages
   for PACKAGE in ${PACKAGES//,/ }; do
     echo "Updating package '$PACKAGE'."
-    nix-update --flake "$PACKAGE" 1>/dev/null
+    args=()
+    # Packages without (recent enough) releases follow their default branch
+    if [[ "$(nix eval --raw ".#$PACKAGE.version")" == *-unstable-* ]]; then
+      args+=(--version=branch)
+    fi
+    nix-update --flake "$PACKAGE" "${args[@]}" 1>/dev/null
   done
 }
 

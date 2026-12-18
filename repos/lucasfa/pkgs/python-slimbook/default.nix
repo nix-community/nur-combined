@@ -1,27 +1,28 @@
 {
-  stdenv,
   lib,
   fetchFromGitHub,
-  python3,
   python3Packages,
-  pkg-config,
-  meson,
-  ninja,
   libslimbook,
 }:
 
 python3Packages.buildPythonPackage rec {
-  pname = "python-slimbook";
+  # The Python project is called "slimbook" (setup.py); the metadata check
+  # requires pname to match it
+  pname = "slimbook";
   version = "1.27.0";
   pyproject = true;
   src = fetchFromGitHub {
     owner = "Slimbook-Team";
-    repo = pname;
+    repo = "python-slimbook";
     tag = version;
     hash = "sha256-sKpsIF1SQtKO0HC5uqyOohkJa1FzxN+uKPCCTBl0ORM=";
   };
 
   postPatch = ''
+    # setup.py never bumps its version
+    substituteInPlace setup.py \
+      --replace-fail "version='1.0'" "version='${version}'"
+
     substituteInPlace \
       slimbook/info/__init__.py \
       slimbook/config/__init__.py \
@@ -33,7 +34,6 @@ python3Packages.buildPythonPackage rec {
 
   build-system = [
     python3Packages.setuptools
-    # python3
   ];
   nativeBuildInputs = with python3Packages; [
     setuptools

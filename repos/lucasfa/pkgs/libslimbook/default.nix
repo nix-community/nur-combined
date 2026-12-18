@@ -26,7 +26,12 @@
 let
   # Tools used by the `slimbookctl report` scripts. Tools tied to the running
   # system (journalctl, nmcli, xinput, flatpak, apt...) are deliberately left
-  # out: they are looked up on the system PATH, and skipped if missing.
+  # out: they are looked up in systemPath, and skipped if missing.
+  #
+  # Never append the caller's $PATH: upstream installs slimbookctl setuid
+  # root and it runs these scripts as root, so a user-controlled PATH
+  # would let any user run their own `journalctl` as root.
+  systemPath = "/run/current-system/sw/bin:/usr/bin:/usr/sbin:/bin";
   reportDeps = [
     coreutils
     util-linux
@@ -67,18 +72,18 @@ stdenv.mkDerivation rec {
       --replace-fail "/usr/bin" "$out/bin"
 
     # The report scripts hardcode /usr/bin and /usr/sbin. Call the tools
-    # through PATH instead, with reportDeps first, and turn the
-    # "[ -f /usr/bin/foo ]" installed checks into PATH lookups.
+    # through a fixed PATH instead (reportDeps, then the system's), and turn
+    # the "[ -f /usr/bin/foo ]" installed checks into PATH lookups.
     for f in report.d/* report-pack; do
       sed -i \
         -e 's|\[ -f /usr/s\?bin/\([a-z-]*\) \]|command -v \1 >/dev/null|' \
         -e 's|/usr/s\?bin/||g' \
-        -e "2i export PATH=\"${lib.makeBinPath reportDeps}:\$PATH\"" \
         "$f"
       if grep -q /usr/ "$f"; then
         echo "error: $f still references /usr" >&2
         exit 1
       fi
+      sed -i "2i export PATH=\"${lib.makeBinPath reportDeps}:${systemPath}\"" "$f"
     done
   '';
 

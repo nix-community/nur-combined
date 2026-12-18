@@ -36,11 +36,11 @@ stdenv.mkDerivation rec {
   # Upstream tags releases on the generic_slimbook branch
   passthru.updateScript = nix-update-script { };
 
-  meta = with lib; {
+  meta = {
     description = "Linux driver for QC71 laptop, with Slimbook patches";
     homepage = "https://github.com/Slimbook-Team/qc71_laptop/";
-    license = licenses.gpl2Only;
-    maintainers = with maintainers; [ lucasfa ];
-    platforms = platforms.linux;
+    license = lib.licenses.gpl2Only;
+    maintainers = with lib.maintainers; [ lucasfa ];
+    platforms = lib.platforms.linux;
   };
 }

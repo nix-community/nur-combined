@@ -1,0 +1,19 @@
+name: Check
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - name: Formatting
+        run: nix fmt -- --ci
+      # Evaluates every package and builds `checks` (qc71, the NixOS module)
+      - name: Flake check
+        run: nix flake check --print-build-logs
