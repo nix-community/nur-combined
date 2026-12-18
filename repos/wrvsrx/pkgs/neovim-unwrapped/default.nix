@@ -7,16 +7,16 @@
 neovim-unwrapped.overrideAttrs (
   finalAttrs: oldAttrs:
   let
-    versionSuffix = lib.removePrefix "0.12.6" finalAttrs.version;
+    versionSuffix = lib.removePrefix "0.13.0" finalAttrs.version;
   in
   {
-    version = "0.12.6+editor-fixes.8";
+    version = "0.13.0+editor-fixes.9";
     __intentionallyOverridingVersion = true;
     src = fetchFromGitHub {
       owner = "wrvsrx";
       repo = "neovim";
       tag = finalAttrs.version;
-      hash = "sha256-afbNYEwImEXdwJNmvM33GzRHVNVg6RJVq1fWLyoIa7g=";
+      hash = "sha256-TK59+xjn/zbW02mAbRbak+poRkfsrcsdu4Y6BvLEmaU=";
     };
 
     postPatch = (oldAttrs.postPatch or "") + ''

@@ -41,11 +41,11 @@
     "linyinfeng": {
       "flake": false,
       "locked": {
-        "lastModified": 1796914502,
-        "narHash": "sha256-r5EDCjKNbKaaBYUnj8B/2Nnq4jlzEWQvFEmpArvbrig=",
+        "lastModified": 1797234411,
+        "narHash": "sha256-I1pSyelGUQmOcDfSSVG19eMCS5q9/E00jv0/UFKXRCE=",
         "owner": "linyinfeng",
         "repo": "nur-packages",
-        "rev": "faa4758574053c083a8d202d113a2f182bbe4d43",
+        "rev": "6283ba93826313bcfb7403d6f6fd7fb1ccd76ab1",
         "type": "github"
       },
       "original": {
@@ -56,11 +56,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1797329732,
-        "narHash": "sha256-vuRCqP4A2FNwqWZ2T3KoC+IX5392G2Zk78S9pQp7OnU=",
+        "lastModified": 1797570536,
+        "narHash": "sha256-TT1Kf/OP21ZhBXn19997p+yWM2rMU4MvIPBKKiynnNg=",
         "owner": "wrvsrx",
         "repo": "nixpkgs",
-        "rev": "d56d11dfe90a52058cf748e129d1c26402201425",
+        "rev": "3910c9c3884bc4f2e2be93dacb80ec29267a8173",
         "type": "github"
       },
       "original": {
