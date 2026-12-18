@@ -3,7 +3,124 @@
   meta.timeout = 300;
 
   nodes.machine =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      python = pkgs.python3.withPackages (ps: [
+        ps.dbus-python
+        ps.pygobject3
+      ]);
+
+      # The camera portal is only offered when there is an Access backend.
+      # Access is allowed through the permission store below, so this one
+      # is never asked.
+      accessBackend = pkgs.symlinkJoin {
+        name = "test-access-portal";
+        paths = [
+          (pkgs.writeTextDir "share/xdg-desktop-portal/portals/testaccess.portal" ''
+            [portal]
+            DBusName=org.freedesktop.impl.portal.desktop.testaccess
+            Interfaces=org.freedesktop.impl.portal.Access
+          '')
+          (pkgs.writeTextDir "share/dbus-1/services/org.freedesktop.impl.portal.desktop.testaccess.service" ''
+            [D-BUS Service]
+            Name=org.freedesktop.impl.portal.desktop.testaccess
+            Exec=${python}/bin/python3 ${pkgs.writeText "test-access-portal.py" ''
+              import dbus
+              import dbus.service
+              from dbus.mainloop.glib import DBusGMainLoop
+              from gi.repository import GLib
+
+              DBusGMainLoop(set_as_default=True)
+              bus = dbus.SessionBus()
+              name = dbus.service.BusName("org.freedesktop.impl.portal.desktop.testaccess", bus)
+
+              class Access(dbus.service.Object):
+                  @dbus.service.method(
+                      "org.freedesktop.impl.portal.Access",
+                      in_signature="osssssa{sv}",
+                      out_signature="ua{sv}",
+                  )
+                  def AccessDialog(self, handle, app_id, parent, title, subtitle, body, options):
+                      return 0, {}
+
+              Access(bus, "/org/freedesktop/portal/desktop")
+              GLib.MainLoop().run()
+            ''}
+          '')
+        ];
+      };
+
+      # Opens the camera through the camera portal, as an unsandboxed app,
+      # and reads frames from it over the PipeWire remote the portal gives.
+      cameraClient = pkgs.writeScriptBin "camera-portal-client" ''
+        #!${python}/bin/python3
+        import os
+        import subprocess
+        import dbus
+
+        bus = dbus.SessionBus()
+
+        store = dbus.Interface(
+            bus.get_object(
+                "org.freedesktop.impl.portal.PermissionStore",
+                "/org/freedesktop/impl/portal/PermissionStore",
+            ),
+            "org.freedesktop.impl.portal.PermissionStore",
+        )
+        store.SetPermission("devices", True, "camera", "", ["yes"])
+
+        camera = dbus.Interface(
+            bus.get_object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop"),
+            "org.freedesktop.portal.Camera",
+        )
+        fd = camera.OpenPipeWireRemote(dbus.Dictionary({}, signature="sv")).take()
+
+        env = dict(
+            os.environ,
+            GST_PLUGIN_SYSTEM_PATH_1_0="${pkgs.gst_all_1.gstreamer.out}/lib/gstreamer-1.0:${config.services.pipewire.package}/lib/gstreamer-1.0",
+        )
+        subprocess.run(
+            [
+                "${pkgs.gst_all_1.gstreamer.bin}/bin/gst-launch-1.0",
+                "pipewiresrc",
+                f"fd={fd}",
+                "target-object=test-camera",
+                # As an app's camera stream says, so that it's linked to a
+                # video source.
+                "stream-properties=props,media.type=Video,media.category=Capture,media.role=Camera",
+                "num-buffers=5",
+                "!",
+                "fakesink",
+            ],
+            pass_fds=[fd],
+            env=env,
+            check=True,
+            timeout=60,
+        )
+
+        # The remote, still open, shows the camera and nothing else.
+        import json, re
+        clients = [
+            o["id"]
+            for o in json.loads(subprocess.run(["pw-dump"], capture_output=True, check=True).stdout)
+            if o["type"].endswith("Client")
+            and "xdg-desktop-portal.app_id" in o["info"]["props"]
+        ]
+        assert len(clients) == 1, clients
+        perms = subprocess.run(
+            ["pw-cli", "get-permissions", str(clients[0])],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        print(perms)
+        assert re.search(r"default: -+$", perms, re.M), "the portal's remote shows every object"
+        os.close(fd)
+      '';
+    in
     {
       services.credentialsd = {
         enable = true;
@@ -11,6 +128,34 @@
           "chrome-extension://abcdefghijklmnopabcdefghijklmnop/"
         ];
       };
+
+      services.pipewire = {
+        enable = true;
+        # A camera for the camera portal to hand out.
+        extraConfig.pipewire."90-test-camera"."context.objects" = [
+          {
+            factory = "spa-node-factory";
+            args = {
+              "factory.name" = "videotestsrc";
+              "library.name" = "videotestsrc/libspa-videotestsrc";
+              "node.name" = "test-camera";
+              "node.description" = "Test camera";
+              "media.class" = "Video/Source";
+              "media.role" = "Camera";
+            };
+          }
+        ];
+      };
+
+      xdg.portal = {
+        extraPortals = [ accessBackend ];
+        config.common."org.freedesktop.impl.portal.Access" = "testaccess";
+      };
+
+      environment.systemPackages = [
+        cameraClient
+        config.services.pipewire.package
+      ];
 
       users.users.alice = {
         isNormalUser = true;
@@ -77,6 +222,24 @@
           ),
           timeout=60,
       )
+
+    with subtest("PipeWire and WirePlumber load the portal's camera access control"):
+      machine.wait_until_succeeds(alice("systemctl --user is-active wireplumber.service"), timeout=60)
+      machine.succeed(alice("pw-cli ls Module | grep -F libxdg-desktop-portal"))
+      machine.fail(alice("pw-cli ls Module | grep -F libpipewire-module-portal"))
+      pid = machine.succeed(alice("systemctl --user show -P MainPID wireplumber.service")).strip()
+      machine.succeed(f"grep -F lib/wireplumber-0.5/libxdg-desktop-portal.so /proc/{pid}/maps")
+
+    with subtest("an app gets frames from the camera through the camera portal"):
+      machine.wait_until_succeeds(
+          alice(
+              "busctl --user get-property org.freedesktop.portal.Desktop "
+              "/org/freedesktop/portal/desktop org.freedesktop.portal.Camera IsCameraPresent "
+              "| grep -Fx \"b true\""
+          ),
+          timeout=60,
+      )
+      print(machine.succeed(alice("camera-portal-client")))
 
     with subtest("services keep the session PATH"):
       for unit in [

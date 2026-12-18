@@ -33,10 +33,17 @@ in
       pkgsText = "skyenet";
       extraDescription = ''
         It must provide the experimental Credential portal, which no
-        xdg-desktop-portal release has yet. Only the xdg-desktop-portal
-        service runs from this package; everything else, including
-        xdg-document-portal and xdg-permission-store, stays on
-        `pkgs.xdg-desktop-portal`.
+        xdg-desktop-portal release has yet. The xdg-desktop-portal service
+        runs from this package; xdg-document-portal and
+        xdg-permission-store stay on `pkgs.xdg-desktop-portal`.
+
+        When PipeWire is enabled, this package's PipeWire module and
+        WirePlumber plugin are loaded too. After 1.22.1 the portal decides
+        camera access through them rather than PipeWire's and
+        WirePlumber's own portal support, and without them no app sees a
+        camera through the camera portal. They are built against
+        `pkgs.pipewire` and `pkgs.wireplumber`, so the PipeWire and
+        WirePlumber packages in use must match those.
       '';
     };
 
@@ -74,120 +81,169 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    environment.systemPackages = [ cfg.package ];
-
-    services.dbus.packages = [ cfg.package ];
-    systemd.packages = [ cfg.package ];
-    systemd.user.services = {
-      xdg-desktop-portal = {
-        environment.XDG_DESKTOP_PORTAL_ENABLE_EXPERIMENTAL = "Credential";
-        serviceConfig.ExecStart = [
-          ""
-          "${cfg.portalPackage}/libexec/xdg-desktop-portal"
-        ];
-        # Stops NixOS from replacing the session PATH.
-        # GLib uses that PATH to resolve desktop files among other things.
-        path = lib.mkForce [ ];
-      };
-      "xyz.iinuwa.credentialsd.Credentials" = {
-        wantedBy = [ "default.target" ];
-        path = lib.mkForce [ ];
-        serviceConfig = {
-          MemoryDenyWriteExecute = true;
-          NoNewPrivileges = true;
-          ProtectClock = true;
-          ProtectControlGroups = true;
-          ProtectKernelLogs = true;
-          ProtectKernelModules = true;
-          ProtectKernelTunables = true;
-          RestrictSUIDSGID = true;
-          SystemCallArchitecture = "native";
-          SystemCallErrorNumber = "EPERM";
-          ProtectHostname = true;
-          PrivateMounts = true;
-          PrivateTmp = true;
-          ProtectProc = "invisible";
-          ProtectSystem = "strict";
-          RestrictNamespaces = true;
-          RestrictRealtime = true;
-          UMask = "0077";
-          ProtectHome = "tmpfs";
-          BindReadOnlyPaths = [ "%t/bus" ];
-          PrivateIPC = true;
-          RestrictAddressFamilies = [
-            "AF_UNIX"
-            "AF_NETLINK"
-            "AF_INET"
-            "AF_INET6"
+  config = lib.mkIf cfg.enable (
+    lib.mkMerge [
+      (lib.mkIf config.services.pipewire.enable {
+        # The portal's PipeWire module replaces PipeWire's own portal module,
+        # which its drop-in disables, and loads only if it is found, so the
+        # drop-in and the module path go together. Setting the module path
+        # replaces PipeWire's default, so it lists PipeWire's modules too.
+        services.pipewire.configPackages = [ cfg.portalPackage ];
+        systemd.user.services.pipewire.environment.PIPEWIRE_MODULE_DIR =
+          lib.makeSearchPath "lib/pipewire-0.3"
+            [
+              config.services.pipewire.package
+              cfg.portalPackage
+            ];
+      })
+      (lib.mkIf (config.services.pipewire.enable && config.services.pipewire.wireplumber.enable) {
+        # The same for WirePlumber, whose drop-in makes the portal's plugin
+        # required: WirePlumber doesn't start without it.
+        services.pipewire.wireplumber.configPackages = [ cfg.portalPackage ];
+        systemd.user.services.wireplumber.environment.WIREPLUMBER_MODULE_DIR =
+          lib.makeSearchPath "lib/wireplumber-0.5"
+            [
+              config.services.pipewire.wireplumber.package
+              cfg.portalPackage
+            ];
+        # The portal marks the PipeWire remotes it hands to apps with
+        # `pipewire.access = "xdg-desktop-portal"` and hides every object
+        # on them; its plugin then shows the cameras. WirePlumber doesn't
+        # know that access, so would give these clients its default
+        # permission manager, which shows them everything. This one leaves
+        # the portal's permissions alone (default_permissions is
+        # PW_PERM_INVALID), as WirePlumber's own portal support did.
+        services.pipewire.wireplumber.extraConfig."90-xdg-desktop-portal-access" = {
+          "access.permission-managers" = [
+            {
+              name = "xdg-desktop-portal";
+              default_permissions = 4294967295;
+            }
           ];
-          SystemCallFilter = [ "@system-service" ];
-        };
-      };
-      "xyz.iinuwa.credentialsd.UiControl" = {
-        wantedBy = [ "default.target" ];
-        path = lib.mkForce [ ];
-        serviceConfig = {
-          MemoryDenyWriteExecute = false; # for dconf (?)
-          NoNewPrivileges = true;
-          ProtectClock = true;
-          ProtectControlGroups = true;
-          ProtectKernelLogs = true;
-          ProtectKernelModules = true;
-          ProtectKernelTunables = true;
-          RestrictSUIDSGID = true;
-          SystemCallArchitecture = "native";
-          SystemCallErrorNumber = "EPERM";
-          ProtectHostname = true;
-          PrivateMounts = true;
-          PrivateTmp = true;
-          ProtectProc = "invisible";
-          ProtectSystem = "strict";
-          RestrictNamespaces = true;
-          RestrictRealtime = true;
-          UMask = "0077";
-          ProtectHome = "read-only";
-          BindWritePaths = [ "%t/dconf" ];
-          PrivateIPC = true;
-          PrivateNetwork = true;
-          RestrictAddressFamilies = [
-            "AF_UNIX"
-            "AF_NETLINK"
+          "access.rules" = [
+            {
+              matches = [ { "pipewire.access" = "xdg-desktop-portal"; } ];
+              actions.update-props.permission_manager_name = "xdg-desktop-portal";
+            }
           ];
-          SystemCallFilter = [ "@system-service" ];
         };
-      };
-    };
+      })
+      {
+        environment.systemPackages = [ cfg.package ];
 
-    xdg.portal = {
-      enable = true;
-      extraPortals = [ cfg.package ];
-      config.common."org.freedesktop.impl.portal.experimental.Credential" = "credentialsd";
-    };
-
-    programs.firefox = lib.mkIf cfg.browserIntegration.firefox.enable {
-      nativeMessagingHosts.packages = [ cfg.package ];
-      policies.ExtensionSettings.${firefoxExtensionId} = {
-        installation_mode = "force_installed";
-        install_url = "file://${cfg.package}/share/credentialsd/credentialsd-firefox-helper.xpi";
-      };
-    };
-
-    environment.etc =
-      lib.mkIf
-        (cfg.browserIntegration.chrome.enable && cfg.browserIntegration.chrome.allowedOrigins != [ ])
-        {
-          "chromium/native-messaging-hosts/${nativeMessagingHostFile}".source = chromiumNativeMessagingHost;
-          "opt/chrome/native-messaging-hosts/${nativeMessagingHostFile}".source = chromiumNativeMessagingHost;
+        services.dbus.packages = [ cfg.package ];
+        systemd.packages = [ cfg.package ];
+        systemd.user.services = {
+          xdg-desktop-portal = {
+            environment.XDG_DESKTOP_PORTAL_ENABLE_EXPERIMENTAL = "Credential";
+            serviceConfig.ExecStart = [
+              ""
+              "${cfg.portalPackage}/libexec/xdg-desktop-portal"
+            ];
+            # Stops NixOS from replacing the session PATH.
+            # GLib uses that PATH to resolve desktop files among other things.
+            path = lib.mkForce [ ];
+          };
+          "xyz.iinuwa.credentialsd.Credentials" = {
+            wantedBy = [ "default.target" ];
+            path = lib.mkForce [ ];
+            serviceConfig = {
+              MemoryDenyWriteExecute = true;
+              NoNewPrivileges = true;
+              ProtectClock = true;
+              ProtectControlGroups = true;
+              ProtectKernelLogs = true;
+              ProtectKernelModules = true;
+              ProtectKernelTunables = true;
+              RestrictSUIDSGID = true;
+              SystemCallArchitecture = "native";
+              SystemCallErrorNumber = "EPERM";
+              ProtectHostname = true;
+              PrivateMounts = true;
+              PrivateTmp = true;
+              ProtectProc = "invisible";
+              ProtectSystem = "strict";
+              RestrictNamespaces = true;
+              RestrictRealtime = true;
+              UMask = "0077";
+              ProtectHome = "tmpfs";
+              BindReadOnlyPaths = [ "%t/bus" ];
+              PrivateIPC = true;
+              RestrictAddressFamilies = [
+                "AF_UNIX"
+                "AF_NETLINK"
+                "AF_INET"
+                "AF_INET6"
+              ];
+              SystemCallFilter = [ "@system-service" ];
+            };
+          };
+          "xyz.iinuwa.credentialsd.UiControl" = {
+            wantedBy = [ "default.target" ];
+            path = lib.mkForce [ ];
+            serviceConfig = {
+              MemoryDenyWriteExecute = false; # for dconf (?)
+              NoNewPrivileges = true;
+              ProtectClock = true;
+              ProtectControlGroups = true;
+              ProtectKernelLogs = true;
+              ProtectKernelModules = true;
+              ProtectKernelTunables = true;
+              RestrictSUIDSGID = true;
+              SystemCallArchitecture = "native";
+              SystemCallErrorNumber = "EPERM";
+              ProtectHostname = true;
+              PrivateMounts = true;
+              PrivateTmp = true;
+              ProtectProc = "invisible";
+              ProtectSystem = "strict";
+              RestrictNamespaces = true;
+              RestrictRealtime = true;
+              UMask = "0077";
+              ProtectHome = "read-only";
+              BindWritePaths = [ "%t/dconf" ];
+              PrivateIPC = true;
+              PrivateNetwork = true;
+              RestrictAddressFamilies = [
+                "AF_UNIX"
+                "AF_NETLINK"
+              ];
+              SystemCallFilter = [ "@system-service" ];
+            };
+          };
         };
 
-    warnings =
-      lib.optional
-        (cfg.browserIntegration.chrome.enable && cfg.browserIntegration.chrome.allowedOrigins == [ ])
-        ''
-          services.credentialsd.browserIntegration.chrome.enable is true, but
-          services.credentialsd.browserIntegration.chrome.allowedOrigins is empty.
-          Chrome and Chromium require explicit extension origins for native messaging.
-        '';
-  };
+        xdg.portal = {
+          enable = true;
+          extraPortals = [ cfg.package ];
+          config.common."org.freedesktop.impl.portal.experimental.Credential" = "credentialsd";
+        };
+
+        programs.firefox = lib.mkIf cfg.browserIntegration.firefox.enable {
+          nativeMessagingHosts.packages = [ cfg.package ];
+          policies.ExtensionSettings.${firefoxExtensionId} = {
+            installation_mode = "force_installed";
+            install_url = "file://${cfg.package}/share/credentialsd/credentialsd-firefox-helper.xpi";
+          };
+        };
+
+        environment.etc =
+          lib.mkIf
+            (cfg.browserIntegration.chrome.enable && cfg.browserIntegration.chrome.allowedOrigins != [ ])
+            {
+              "chromium/native-messaging-hosts/${nativeMessagingHostFile}".source = chromiumNativeMessagingHost;
+              "opt/chrome/native-messaging-hosts/${nativeMessagingHostFile}".source = chromiumNativeMessagingHost;
+            };
+
+        warnings =
+          lib.optional
+            (cfg.browserIntegration.chrome.enable && cfg.browserIntegration.chrome.allowedOrigins == [ ])
+            ''
+              services.credentialsd.browserIntegration.chrome.enable is true, but
+              services.credentialsd.browserIntegration.chrome.allowedOrigins is empty.
+              Chrome and Chromium require explicit extension origins for native messaging.
+            '';
+      }
+    ]
+  );
 }
