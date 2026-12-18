@@ -22,6 +22,7 @@ in {
   soundcraft-bin = craftBuilder (import ./craft-apps/soundcraft/default.nix);
 
   mempalace = pkgs.python3.pkgs.callPackage ./mempalace {};
+  mister-download-manager-bin = pkgs.callPackage ./mister-download-manager-bin {};
   munder-difflin-bin = pkgs.callPackage ./munder-difflin-bin {};
   orca-bin = pkgs.callPackage ./orca-bin {};
   openfortigui = pkgs.callPackage ./openfortigui {};
