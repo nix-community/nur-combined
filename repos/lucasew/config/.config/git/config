@@ -18,6 +18,9 @@
 [maintenance]
 	auto = false
 
+[safe]
+	directory = /storage/emulated/0/Documents/Obsidian
+
 [alias]
 	checkpoint = commit -m "checkpoint"
     # Difftastic aliases, so `git dlog -p` is `git log -p`
