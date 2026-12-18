@@ -13,12 +13,12 @@
             "name": null,
             "owner": "akitaonrails",
             "repo": "ai-usagebar",
-            "rev": "v1.59.0",
-            "sha256": "sha256-g3k/0mmsgBNwD0MotEWY43hxhEs0cunvo+jsYmAG4jc=",
+            "rev": "v1.60.0",
+            "sha256": "sha256-1je2OJIBNgi5Rp0/pvicF8U9936DxmGRploaL6pepvo=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v1.59.0"
+        "version": "v1.60.0"
     },
     "aioshutil": {
         "cargoLock": null,
@@ -384,11 +384,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-Yl2dZIUN1dpCJLtgOywEdtxa8jM+RxgqKZpC3nsG38o=",
+            "sha256": "sha256-qnLBr9botB3HRzji2aq1TtY0gU7K9hNZkqTup3grris=",
             "type": "url",
-            "url": "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.2/sublinkPro-linux-amd64"
+            "url": "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.3/sublinkPro-linux-amd64"
         },
-        "version": "1.3.2"
+        "version": "1.3.3"
     },
     "sublinkpro-linux-arm64": {
         "cargoLock": null,
@@ -399,11 +399,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-nEOaNaBVb9JaiM9sAfyfg3WlgbCiBQh1/5Y2nA22Z6A=",
+            "sha256": "sha256-ehudM5Z+tQv1wYLkdABBO2rCBdcvLGp//A4XwhNrA4s=",
             "type": "url",
-            "url": "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.2/sublinkPro-linux-arm64"
+            "url": "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.3/sublinkPro-linux-arm64"
         },
-        "version": "1.3.2"
+        "version": "1.3.3"
     },
     "sun-panel": {
         "cargoLock": null,

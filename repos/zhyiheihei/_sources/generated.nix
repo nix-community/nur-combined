@@ -8,12 +8,12 @@
 {
   ai-usagebar = {
     pname = "ai-usagebar";
-    version = "v1.59.0";
+    version = "v1.60.0";
     src = fetchFromGitHub {
       owner = "akitaonrails";
       repo = "ai-usagebar";
-      tag = "v1.59.0";
-      hash = "sha256-g3k/0mmsgBNwD0MotEWY43hxhEs0cunvo+jsYmAG4jc=";
+      tag = "v1.60.0";
+      hash = "sha256-1je2OJIBNgi5Rp0/pvicF8U9936DxmGRploaL6pepvo=";
     };
   };
   aioshutil = {
@@ -196,18 +196,18 @@
   };
   sublinkpro-linux-amd64 = {
     pname = "sublinkpro-linux-amd64";
-    version = "1.3.2";
+    version = "1.3.3";
     src = fetchurl {
-      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.2/sublinkPro-linux-amd64";
-      hash = "sha256-Yl2dZIUN1dpCJLtgOywEdtxa8jM+RxgqKZpC3nsG38o=";
+      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.3/sublinkPro-linux-amd64";
+      hash = "sha256-qnLBr9botB3HRzji2aq1TtY0gU7K9hNZkqTup3grris=";
     };
   };
   sublinkpro-linux-arm64 = {
     pname = "sublinkpro-linux-arm64";
-    version = "1.3.2";
+    version = "1.3.3";
     src = fetchurl {
-      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.2/sublinkPro-linux-arm64";
-      hash = "sha256-nEOaNaBVb9JaiM9sAfyfg3WlgbCiBQh1/5Y2nA22Z6A=";
+      url = "https://github.com/ZeroDeng01/sublinkPro/releases/download/v1.3.3/sublinkPro-linux-arm64";
+      hash = "sha256-ehudM5Z+tQv1wYLkdABBO2rCBdcvLGp//A4XwhNrA4s=";
     };
   };
   sun-panel = {
