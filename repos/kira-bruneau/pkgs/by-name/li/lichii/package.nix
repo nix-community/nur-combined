@@ -18,6 +18,7 @@
   glslang,
   httplib,
   kdePackages,
+  libarchive,
   libopus,
   libusb1,
   lz4,
@@ -40,6 +41,7 @@
   vulkan-memory-allocator,
   vulkan-utility-libraries,
   xbyak,
+  xxhash,
   zlib,
   zstd,
   tzdb_to_nx,
@@ -48,13 +50,6 @@
 }:
 
 let
-  xxhash = fetchFromGitHub {
-    owner = "Cyan4973";
-    repo = "xxHash";
-    tag = "v0.8.3";
-    hash = "sha256-h6kohM+NxvQ89R9NEXZcYBG2wPOuB4mcyPfofKrx9wQ=";
-  };
-
   zbic = fetchFromGitHub {
     owner = "kinnay";
     repo = "zbic";
@@ -65,13 +60,13 @@ in
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "lichii";
-  version = "457";
+  version = "715";
 
   src = fetchFromGitHub {
     owner = "zortos293";
     repo = "Lichii";
     tag = "build-${finalAttrs.version}";
-    hash = "sha256-g38sD4iqXDbW8xKevLyWxox1yoSdci1qlGK2AH1dK8U=";
+    hash = "sha256-D36vXwcvu13KvbZGhQQ1nG56qfP5Bv06OV49sZft6gY=";
   };
 
   strictDeps = true;
@@ -99,6 +94,7 @@ stdenv.mkDerivation (finalAttrs: {
     gamemode
     httplib
     kdePackages.quazip
+    libarchive
     libopus
     libusb1
     # intentionally omitted: LLVM - heavy, only used for stack traces in the debugger
@@ -110,7 +106,6 @@ stdenv.mkDerivation (finalAttrs: {
     qt6.qtmultimedia
     qt6.qtwayland
     qt6.qtwebengine
-    qt6.qtcharts
     # intentionally omitted: renderdoc - heavy, developer only
     rt
     sdl3
@@ -122,6 +117,7 @@ stdenv.mkDerivation (finalAttrs: {
     vulkan-utility-libraries
     sirit
     unordered_dense
+    xxhash
     zlib
     zstd
   ]
@@ -134,11 +130,34 @@ stdenv.mkDerivation (finalAttrs: {
 
   postPatch = ''
     substituteInPlace CMakeLists.txt \
-      --replace-fail 'set(zstd_FORCE_BUNDLED ON)' ""
+      --replace-fail 'set(zstd_FORCE_BUNDLED ON)' "" \
+      --replace-fail 'AddJsonPackage(xz)
+        if (NOT TARGET LibLZMA::LibLZMA)
+            add_library(LibLZMA::LibLZMA INTERFACE IMPORTED)
+            set_target_properties(LibLZMA::LibLZMA PROPERTIES INTERFACE_LINK_LIBRARIES liblzma)
+        endif()
+        set(LIBLZMA_INCLUDE_DIR "''${xz_SOURCE_DIR}/src/liblzma/api" CACHE PATH "" FORCE)
+        set(LIBLZMA_LIBRARY liblzma CACHE STRING "" FORCE)
+        set(LIBLZMA_HAS_AUTO_DECODER ON CACHE INTERNAL "")
+        set(LIBLZMA_HAS_EASY_ENCODER ON CACHE INTERNAL "")
+        set(LIBLZMA_HAS_LZMA_PRESET ON CACHE INTERNAL "")
+        AddJsonPackage(libarchive)
+        target_compile_definitions(archive_static INTERFACE LIBARCHIVE_STATIC)
+        add_library(LibArchive::LibArchive ALIAS archive_static)' \
+        '
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(LIBARCHIVE REQUIRED libarchive)
+        if (NOT TARGET LibArchive::LibArchive)
+            add_library(LibArchive::LibArchive INTERFACE IMPORTED)
+            set_target_properties(LibArchive::LibArchive PROPERTIES
+                INTERFACE_INCLUDE_DIRECTORIES "''${LIBARCHIVE_INCLUDE_DIRS}"
+                INTERFACE_LINK_LIBRARIES "''${LIBARCHIVE_LINK_LIBRARIES}")
+        endif()
+        '
 
     substituteInPlace externals/CMakeLists.txt \
       --replace-fail 'AddJsonPackage(NAME xxhash DOWNLOAD_ONLY)' "" \
-      --replace-fail ''\'''${xxhash_SOURCE_DIR}' ${xxhash} \
+      --replace-fail ''\'''${xxhash_SOURCE_DIR}' ${xxhash}/include \
       --replace-fail 'AddJsonPackage(NAME zbic DOWNLOAD_ONLY)' "" \
       --replace-fail ''\'''${zbic_SOURCE_DIR}' ${zbic}
   '';
