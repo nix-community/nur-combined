@@ -130,6 +130,7 @@ stdenv.mkDerivation {
       # AppKit and the Metal backend need the run loop on the main thread,
       # while boot_main ran the guest there and never serviced the main
       # queue. Run the guest on its own thread on macOS.
+      patch --directory=ps3recomp --strip=1 < ${./darwin-stack-guard.patch}
       patch --directory=ps3recomp --strip=1 < ${./darwin-main-thread.patch}
       patch --directory=ps3recomp --strip=1 < ${./macos-keyboard.patch}
     ''}

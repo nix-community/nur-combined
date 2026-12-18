@@ -1,0 +1,32 @@
+--- a/runtime/ppu/tests/boot_main.cpp
++++ b/runtime/ppu/tests/boot_main.cpp
+@@ -91,12 +91,12 @@
+ #include <string.h>
+ #include <stdlib.h>
+ #include <signal.h>
+-#if defined(__linux__)   /* Android and desktop Linux */
++#if defined(__linux__) || defined(__APPLE__)
+ #include <sys/mman.h>   /* the guest's 4 GB, see main() */
+ #endif
+ 
+-#if defined(__linux__)
+-/* The Windows build's vm_commit_veh, for Android: an access to a no-access page inside the guest's
++#if defined(__linux__) || defined(__APPLE__)
++/* The Windows build's vm_commit_veh, for Android (and macOS): an access to a no-access page inside the guest's
+  * 4 GB -- the guard page vm_stack_allocate() leaves below every guest thread's stack -- makes that
+  * 64 KB block read-write and lets the access run again. On Windows the same handler commits the
+  * block, so a title that runs a little past a small stack (GT5's 24 KB "MtiFn" thread, right after
+@@ -1770,7 +1770,13 @@
+ #else
+     vm_base = (uint8_t*)calloc(1, 0xE0000000u);
+     ppu_vm_size = 0xE0000000u;
++#if defined(__APPLE__)
++    /* GT5's MtiFn thread runs a little past its small guest stack; open the
++     * guard page on macOS as the Linux handler above does, instead of dying
++     * with SIGBUS (the guard is PROT_NONE and Darwin reports that as SIGBUS). */
++    if (vm_base) vm_commit_sig_install();
+ #endif
++#endif
+     if (!vm_base) { printf("vm alloc failed\n"); return 1; }
+ 
+     uint32_t entry = ppu_load_elf(elf);
