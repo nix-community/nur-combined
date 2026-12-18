@@ -4,6 +4,7 @@
   stdenvNoCC,
   fetchgit,
   fetchurl,
+  fetchurlAria2,
   cmake,
   ninja,
   pkg-config,
@@ -20,11 +21,17 @@
   nix,
   nix-prefetch-git,
   rpcs3,
+  xvfb-run,
+  xdotool,
+  mesa,
   p7zip,
   openssl,
   gt6bces01893,
   gameFiles ? gt6bces01893,
   generatedGameData ? null,
+  firmwarePrx ? null,
+  mergedUsrdir ? null,
+  buildMergedUsrdir ? false,
 }:
 
 let
@@ -138,6 +145,84 @@ let
     '';
   };
 
+  firmware =
+    if firmwarePrx != null then
+      firmwarePrx
+    else if isLinux && generatedGameData == null then
+      linuxFirmwarePrx
+    else
+      null;
+
+  firmwarePup = fetchurl {
+    url = "http://dus01.ps3.update.playstation.net/update/ps3/image/us/2026_0318_a2b60b6ac1d2e49e230144345616927c/PS3UPDAT.PUP";
+    hash = "sha256-FYRx/YNPjqgDYTa2qrQ82Gx7pz15yjDgrzwP4AAc82U=";
+  };
+  installFirmware = ''
+    export XDG_CONFIG_HOME="$PWD/config" XDG_CACHE_HOME="$PWD/cache" XDG_DATA_HOME="$PWD/data"
+    export LC_ALL=C.UTF-8 TMPDIR=/tmp
+    mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
+    # RPCS3 requires its installer dialog even with an explicit --installfw.
+    xvfb-run -a bash -eu -s -- "$src" <<'INSTALL_FIRMWARE'
+      rpcs3 --installfw "$1" &
+      installer=$!
+      trap 'kill "$installer" 2>/dev/null || true; wait "$installer" 2>/dev/null || true' EXIT
+      dialog=$(timeout 45 xdotool search --sync --onlyvisible --limit 1 --name "^RPCS3 Firmware Installer$")
+      xdotool windowfocus "$dialog" key alt+y
+      for ((attempt = 0; attempt < 90; attempt++)); do
+        if grep -aq "Successfully installed PS3 firmware" "$XDG_CACHE_HOME/rpcs3/RPCS3.log"; then
+          exit 0
+        fi
+        kill -0 "$installer"
+        sleep 1
+      done
+      echo "RPCS3 did not finish installing firmware 4.93" >&2
+      exit 1
+    INSTALL_FIRMWARE
+  '';
+
+  linuxFirmwarePrx = stdenvNoCC.mkDerivation {
+    name = "gt6-libsre-4.93.prx";
+    src = firmwarePup;
+    dontUnpack = true;
+    dontConfigure = true;
+    dontBuild = true;
+    dontFixup = true;
+    nativeBuildInputs = [
+      rpcs3
+      xvfb-run
+      xdotool
+    ];
+    installPhase = ''
+      runHook preInstall
+      ${lib.removeSuffix "\n" installFirmware}
+      cp "$XDG_CONFIG_HOME/rpcs3/dev_flash/sys/external/libsre.sprx" .
+      rpcs3 --decrypt "$PWD/libsre.sprx"
+      cp libsre.prx "$out"
+      runHook postInstall
+    '';
+  };
+
+  firmwareImage =
+    if firmware == null then
+      null
+    else
+      stdenvNoCC.mkDerivation {
+        name = "gt6-libsre-4.93-image";
+        dontUnpack = true;
+        dontConfigure = true;
+        dontBuild = true;
+        nativeBuildInputs = [ python ];
+        installPhase = ''
+          runHook preInstall
+          cp ${firmware} libsre.prx
+          echo "9e7ee6edc99b1d372686cf927b883b18f19ed4d32d1faf35e214cca4ae0737b6  libsre.prx" | sha256sum -c
+          python3 ${src}/ps3recomp/tools/lift_prx.py libsre.prx --base 0x30000000 --output "$out"
+          echo "088bd13689c4980d063c7188631a5904be4bfa510620ef539ffb987985e660ba  $out/libsre_image.bin" | sha256sum -c
+          cp libsre.prx "$out"
+          runHook postInstall
+        '';
+      };
+
   # Expensive lift + compile. Kept as its own derivation so the thin runtime
   # wrapper below can change without re-lifting.
   unwrapped = clangStdenv.mkDerivation {
@@ -174,6 +259,12 @@ let
       patch -d ps3recomp -p1 --forward --silent \
         < ${./ps3recomp-linux-live-draw-stubs.patch}
 
+      # Real sys_lwcond wait/signal (GT6 uses lwcond to gate a worker thread
+      # on a stack-allocated object; the old poll-style wait let the caller
+      # reuse that stack and deadlock). Also hardens lwmutex unlock.
+      patch -d ps3recomp -p1 --forward --silent \
+        < ${./ps3recomp-lwcond-enable-linux.patch}
+
       ${lib.optionalString isDarwin ''
         # The SPU gate globals live inside the AVX2 float path; arm64 builds
         # need them outside the per-arch branch too.
@@ -204,6 +295,28 @@ let
         if [ -d ${generatedGameData}/prx_src ]; then
           cp -a ${generatedGameData}/prx_src/. prx_src/
         fi
+      ''}
+
+      ${lib.optionalString (firmwareImage != null) ''
+        mkdir -p game/firmware prx_src/libsre
+        cp ${firmwareImage}/libsre.prx game/firmware/
+        python3 - ${firmwareImage}/libsre_imports.json > libsre-hle-stubs.json <<'PY'
+        import json
+        import sys
+
+        with open(sys.argv[1]) as imports:
+            libraries = json.load(imports)
+        json.dump([
+            {"nid": nid, "stub": stub}
+            for library in libraries.values()
+            for nid, stub in library.items()
+        ], sys.stdout)
+        PY
+        python3 ps3recomp/tools/ppu_lifter.py ${firmwareImage}/libsre_image.bin \
+          --raw --base 0x30000000 --functions ${firmwareImage}/libsre_functions.json \
+          --symbol-prefix libsre_ --hle-stubs libsre-hle-stubs.json --output prx_src/libsre/
+        python3 ps3recomp/tools/prx_exports.py game/firmware/libsre.prx \
+          --symbol libsre --out prx_src/libsre/libsre_exports.c
       ''}
 
       # Sampler stubs are always required on Linux (ppu_loader nests them under
@@ -514,7 +627,9 @@ let
         echo "preConfigure: game/EMAIN.ELF missing; cannot set PORT_SPU_INPUTS" >&2
         exit 1
       fi
-      cmakeFlags+=" -DPORT_SPU_INPUTS=$PWD/game/EMAIN.ELF"
+      cmakeFlagsArray+=("-DPORT_SPU_INPUTS=$PWD/game/EMAIN.ELF${
+        lib.optionalString (firmwareImage != null) ";$PWD/game/firmware/libsre.prx"
+      }")
     '';
 
     postInstall = ''
@@ -563,6 +678,63 @@ let
       exec ${python3}/bin/python3 ${./update.py} "$@"
     '';
   };
+
+  preparedUsrdir =
+    if mergedUsrdir != null then
+      mergedUsrdir
+    else if isLinux && buildMergedUsrdir then
+      stdenvNoCC.mkDerivation {
+        name = "gt6-bces01893-01.22-merged-usrdir";
+        src = firmwarePup;
+        dontUnpack = true;
+        dontConfigure = true;
+        dontBuild = true;
+        dontFixup = true;
+        nativeBuildInputs = [
+          python
+          rpcs3
+          xvfb-run
+          xdotool
+        ];
+        installPhase = ''
+          runHook preInstall
+          disc=${lib.escapeShellArg (toString gameFiles)}
+          test -f "$disc/PS3_GAME/USRDIR/EBOOT.BIN"
+          hdd="$PWD/hdd0"
+          title="$hdd/game/BCES01893"
+          mkdir -p "$title" "$hdd/home/00000001"
+          cp ${pkgExtract} extract-pkg.py
+          for pkg in ${
+            lib.concatStringsSep " " (
+              map fetchurlAria2 (builtins.fromJSON (builtins.readFile ./update-packages.json)) ++ [ updatePkg ]
+            )
+          }; do
+            echo "Staging $(basename "$pkg")"
+            python3 extract-pkg.py "$pkg" "$title" >/dev/null
+          done
+
+          ${installFirmware}
+          config="$XDG_CONFIG_HOME/rpcs3"
+          test -s "$config/dev_flash/vsh/etc/version.txt"
+          printf '/dev_hdd0/: %s/\n/dev_flash/: %s/dev_flash/\n' "$hdd" "$config" > "$config/vfs.yml"
+          printf 'BCES01893: %s/\n' "$disc" > "$config/games.yml"
+          # GT6 can desynchronize the RSX FIFO during installation.
+          sed -i \
+            -e '/^Video:/,/^[^ ]/s/^  Renderer:.*/  Renderer: Vulkan/' \
+            -e 's/Renderer: Cubeb/Renderer: "Null"/' \
+            -e 's/RSX FIFO Fetch Accuracy:.*/RSX FIFO Fetch Accuracy: Ordered \& Atomic/' \
+            -e 's/Driver Wake-Up Delay: 0/Driver Wake-Up Delay: 200/' \
+            "$config/config.yml"
+          export VK_DRIVER_FILES="${mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json"
+          xvfb-run -a -s '-screen 0 1280x720x24' \
+            python3 ${./merge-updates.py} "$disc" "$title/USRDIR" merge.log
+          mkdir -p "$out"
+          mv "$title/USRDIR/PDIPFS" "$out/"
+          runHook postInstall
+        '';
+      }
+    else
+      null;
 
   # Runtime package: decrypt EMAIN for the store (separate from the lift so
   # launcher tweaks do not recompile), link the disc as game/dev_bdvd, and
@@ -636,18 +808,40 @@ stdenvNoCC.mkDerivation {
     fi
     cp "$TMPDIR/gamedata/EMAIN.elf" "$share/game/EMAIN.ELF"
 
-    echo "=== Seed PDIPFS from official 1.22 update ==="
-    mkdir -p "$TMPDIR/gt6upd"
-    ${python}/bin/python3 ${pkgExtract} ${lib.escapeShellArg (toString updatePkg)} "$TMPDIR/gt6upd" >/dev/null
-    pdipfs="$(find "$TMPDIR/gt6upd" -type d -path '*/TPPS-01.22/PDIPFS' -print -quit)"
-    if [ -z "$pdipfs" ]; then
-      echo "1.22 update contains no TPPS-01.22/PDIPFS" >&2
-      exit 1
-    fi
-    cp -a "$pdipfs" "$share/seed/PDIPFS"
-    test -f "$share/seed/PDIPFS/K/4D" || {
-      echo "seed PDIPFS missing K/4D" >&2
-      exit 1
+    ${
+      if preparedUsrdir != null then
+        ''
+          test -f ${preparedUsrdir}/PDIPFS/K/4D
+          test ! -e ${preparedUsrdir}/UPDATING
+          test ! -e ${preparedUsrdir}/update.txt
+          if compgen -G '${preparedUsrdir}/TPPS-*' >/dev/null; then
+            echo "mergedUsrdir still contains pending GT6 updates" >&2
+            exit 1
+          fi
+          # A raw 1.22 PKG also has K/4D, but its startup script is a delta.
+          startupScript=${preparedUsrdir}/PDIPFS/9/7L/90
+          if [ ! -s "$startupScript" ] || cmp -s -n 8 <(printf BSDIFF40) "$startupScript"; then
+            echo "prepared GT6 data is missing the merged 1.22 startup script" >&2
+            exit 1
+          fi
+          ln -s ${preparedUsrdir}/PDIPFS "$share/seed/PDIPFS"
+        ''
+      else
+        ''
+          echo "=== Seed PDIPFS from official 1.22 update ==="
+          mkdir -p "$TMPDIR/gt6upd"
+          ${python}/bin/python3 ${pkgExtract} ${lib.escapeShellArg (toString updatePkg)} "$TMPDIR/gt6upd" >/dev/null
+          pdipfs="$(find "$TMPDIR/gt6upd" -type d -path '*/TPPS-01.22/PDIPFS' -print -quit)"
+          if [ -z "$pdipfs" ]; then
+            echo "1.22 update contains no TPPS-01.22/PDIPFS" >&2
+            exit 1
+          fi
+          cp -a "$pdipfs" "$share/seed/PDIPFS"
+          test -f "$share/seed/PDIPFS/K/4D" || {
+            echo "seed PDIPFS missing K/4D" >&2
+            exit 1
+          }
+        ''
     }
 
     # Shebang must start at column 0 (this launcher is not wrapProgram'd).
@@ -660,11 +854,15 @@ stdenvNoCC.mkDerivation {
     data="''${XDG_DATA_HOME:-$HOME/.local/share}/project-grand-tourer-advanced"
     share="${placeholder "out"}/share/project-grand-tourer-advanced"
     dump=${lib.escapeShellArg (toString gameFiles)}
-    mkdir -p "$data/hdd0/home/00000001/savedata" "$data/hdd1" "$data/dev_flash"
+    mkdir -p "$data/hdd0/home/00000001/savedata" "$data/hdd0/game/BCES01893/USRDIR" \
+      "$data/hdd1" "$data/dev_flash"
     export PS3_VFS_ROOT="''${PS3_VFS_ROOT:-$dump}"
     export PS3_HDD0_ROOT="''${PS3_HDD0_ROOT:-$data/hdd0}"
     export PS3_HDD1_ROOT="''${PS3_HDD1_ROOT:-$data/hdd1}"
     export PS3_DEV_FLASH="''${PS3_DEV_FLASH:-$data/dev_flash}"
+    ${lib.optionalString (firmwareImage != null) ''
+      export GT6_PRX_DIR="''${GT6_PRX_DIR:-${firmwareImage}}"
+    ''}
     export PS3_USRDIR_OVERLAY="''${PS3_USRDIR_OVERLAY:-$share/seed}"
     ${lib.optionalString isLinux ''
       # ps3recomp's Vulkan backend renders offscreen and only opens an SDL
@@ -689,6 +887,8 @@ stdenvNoCC.mkDerivation {
   passthru = {
     inherit
       gameFiles
+      firmwareImage
+      preparedUsrdir
       unwrapped
       updateScript
       updatePkg

@@ -57,9 +57,12 @@ build:
 3. **Game lift** — `ppu_loader` → `ppu_lifter` → `post_lift` →
    `trainer_post_lift` → `optimize_pdi_leaf` / `optimize_pdi_leaves` produce
    `recompiled/`.
-4. **PRX lift** (libsre) is skipped — the build works without it (SPURS tasks
-   run in the interpreter). Provide `prx_src/` via `generatedGameData` if you
-   want the lifted firmware module; otherwise empty libsre tables are linked.
+4. **Firmware lift** — Linux extracts `libsre.prx` from the pinned Sony PS3
+   firmware 4.93 using RPCS3. The build lifts the firmware's PPU code, scans
+   its SPU images, and supplies the relocated image from the Nix store. On
+   macOS, pass a decrypted 4.93 `libsre.prx` as the `firmwarePrx` package
+   override to enable this path. Without it, macOS uses HLE for SPURS, which
+   can drop the game's JobChain workloads during startup.
 
 The dump's `EMAIN.SELF` must carry a valid SCE header (`0x53434500`); the build
 fails early with a clear message if it does not.
@@ -93,7 +96,7 @@ used instead.
 and points env roots at store paths — no HOME copies or symlinks of game data:
 
 - `PS3_VFS_ROOT` → disc dump (`gt6bces01893`, `GT.VOL` already merged)
-- `PS3_USRDIR_OVERLAY` → store-seeded 1.22 `PDIPFS` (upstream overlay)
+- `PS3_USRDIR_OVERLAY` → store-built 1.22 `PDIPFS` on Linux
 - `PS3_HDD0_ROOT` → `$XDG_DATA_HOME/project-grand-tourer-advanced/hdd0` (saves only)
 
 `PARAM.SFO` is read from the dump via `stubs-param-sfo-vfs.patch`.
@@ -116,15 +119,20 @@ nix run <flake>#project-grand-tourer-advanced -- /path/to/game/EMAIN.ELF
 ```
 
 `PS3_VFS_ROOT`, `PS3_HDD0_ROOT`, `PS3_HDD1_ROOT`, `PS3_DEV_FLASH`, and
-`PS3_USRDIR_OVERLAY` override each root. Earlier update PKGs (01.01–01.21) are
-not merged yet—only the 1.22 `PDIPFS` tree. SPU job modules are lifted from
+`PS3_USRDIR_OVERLAY` override each root. Pass a previously merged `USRDIR`
+as the `mergedUsrdir` build override to package its `PDIPFS`. The default
+build still uses the unmerged 1.22 seed. The experimental Linux
+`buildMergedUsrdir` override stages updates 01.01 through 01.22 and runs the
+original installer in RPCS3. The standalone installer wrote patched assets,
+but the build sandbox crashed in RPCS3 before the merge could complete.
+SPU job modules are lifted from
 `EMAIN.ELF` during the build (`lift_jobmods.py --engine-zero-base`). Optional
 RPCS3-cache `spu_jobs/entry_hints.json` (via `tools/spu_cache_hints.py`) improves
 coverage of indirect-only entries; without it those entries stay interpreted.
 The job-manager policy module is fingerprint-registered for the HLE SPURS kernel
 (without that, every workload logs `PM NOT LIFTED` and never runs). SGX audio
-jobs lift from `EMAIN.ELF`; the audio JobChain policy still needs
-`game/firmware/libsre.prx` when you have PS3 firmware.
+jobs lift from `EMAIN.ELF`. The audio JobChain policy lifts from `libsre.prx`
+when the firmware input is available.
 
 ## Updates
 
@@ -144,17 +152,18 @@ from an x86-64 Linux Wayland session with glibc, Vulkan, a C compiler, and
 Vulkan headers available.
 The test makes the first format enumeration report more than 64 formats and
 return `VK_INCOMPLETE`. It checks that the game retries and creates a swapchain.
-A Weston smoke run submitted a Wayland buffer, then stalled before reaching the
-menu. The run reported 16 missing SPURS job images.
+The original package opened the window but dropped 16 SPURS JobChain images
+during startup. With the 4.93 firmware lift, Linux loads 440 libsre functions
+and no longer reports those dispatch misses in the startup smoke test. The window stayed black across 16 captures taken three seconds apart under
+Xvfb before the real sys_lwcond wait was enabled on Linux (the upstream
+implementation was guarded by _WIN32, so Linux fell back to a poll-style
+wait that let the game reuse a stack-allocated event object). That guard
+is now removed; visual verification on the Framework 13 Intel Arc B390 is
+still pending.
 
 ## What is verified
 
-The Linux and macOS (aarch64) host sources compile with clang against the
-release's pinned ps3recomp submodule plus `patches/*.patch`. The lift pipeline
-runs from `gt6bces01893` (1.22 SELF, merged `GT.VOL`) and links 56 WWS job
-modules, the job-manager policy (overlay + fingerprint `0x5510DCB89C1E98C2`),
-and 36 SGX audio load variants. A short `nix run` smoke reaches `cellGame` /
-PPU entry / GCM-SPU init. Optional `entry_hints.json` extends jobmod
-coverage (and unlocks pinned PDI leaf opts); `libsre.prx` unlocks the
-audio JobChain policy. Full runtime (Vulkan/Metal frames, input, audio output,
-in-race SPU) is unverified on this host.
+The packaged EMAIN.ELF and GT.VOL match upstream's expected SHA-256 values.
+The firmware-only startup test reached the Vulkan swapchain and guest flips
+with the incomplete 1.22 seed. The merged-data build and the Framework 13's
+Intel Arc B390 still need rendering verification.

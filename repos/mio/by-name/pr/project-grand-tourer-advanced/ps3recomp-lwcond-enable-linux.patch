@@ -1,0 +1,61 @@
+--- a/runtime/ppu/ppu_sysprx.cpp
++++ b/runtime/ppu/ppu_sysprx.cpp
+@@ -176,7 +176,7 @@
+     volatile unsigned long long acq_cpu_us;
+     struct LwcWaiter* handoff;   /* signalled lwcond waiters this lock goes to next, in order (s_lwc_lock) */
+     } g_lwm[LWM_HASH];
+-#ifdef _WIN32
++#if 1
+ /* One record per thread inside sys_lwcond_wait (see "REAL waits" below). */
+ static SRWLOCK s_lwc_lock = SRWLOCK_INIT;
+ struct LwcWaiter { uint32_t lwcond; uint32_t tid; int signalled; int granted; struct LwmSlot* sl;
+@@ -288,7 +288,7 @@
+     }
+     return 1;
+ }
+-#ifdef _WIN32
++#if 1
+ /* lv2 hands an lwmutex over directly: a thread that sys_lwcond_signal woke is
+  * moved onto the mutex's queue and owns the mutex the moment the signaller
+  * lets go of it -- nobody else can take it in between. Titles lean on that
+@@ -318,11 +318,11 @@
+ #endif
+ static void lwm_release(struct LwmSlot* sl)
+ {
+-#ifdef _WIN32
++#if 1
+     if (sl->handoff && sl->state != 0 && lwm_handoff(sl, 1)) return;
+ #endif
+     if (InterlockedExchange(&sl->state, 0) == 2) ReleaseSemaphore(sl->sem, 1, NULL);
+-#ifdef _WIN32
++#if 1
+     /* A waiter queued itself between the check above and the release (the
+      * signaller found the lock held and re-checks after queueing, we re-check
+      * after releasing: one of the two sees the other). */
+@@ -508,7 +508,7 @@
+  * still a possible spurious wakeup the guest loop re-checks, as before. The
+  * vblank beat calls ppu_lwcond_wake_all so a waiter runs the vblank handler at
+  * once. PS3_LWCOND_POLL=1 = the old fixed sleep. */
+-#ifdef _WIN32
++#if 1
+ static CONDITION_VARIABLE s_lwc_cv = CONDITION_VARIABLE_INIT;
+ static LONG s_lwc_seq = 0;
+ static thread_local LONG t_lwc_seen = -1;
+@@ -617,7 +617,7 @@
+ static void sys_lwcond_signal_all(ppu_context* ctx) { lwc_wake_all(); ctx->gpr[3] = 0; }
+ static void sys_lwcond_signal_to(ppu_context* ctx)  { lwc_wake_all(); ctx->gpr[3] = 0; }
+ #endif
+-#ifdef _WIN32
++#if 1
+ /* PS3_LWCOND_TOP=<seconds>: who waits on lwconds, and for how long.
+  *
+  * A sampling profile of Gran Turismo 6's game logic thread (PS3_SAMPLE_NAME)
+@@ -688,7 +688,7 @@
+     uint32_t lwmutex = vm_read32(lwcond + 0x00);
+     LwmUse use(lwmutex);
+     struct LwmSlot* sl = use.sl;
+-#ifdef _WIN32
++#if 1
+     if (sl && !lwc_poll_mode()) {
+         /* r4 = timeout in microseconds, 0 = wait for the signal however long it takes. */
+         const uint64_t timeout_us = ctx->gpr[4];
