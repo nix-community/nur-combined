@@ -40,14 +40,14 @@
 in
   buildPythonApplication rec {
     pname = "hypruse";
-    version = "0.16.1";
+    version = "0.17.0";
     pyproject = true;
 
     src = fetchFromGitHub {
       owner = "IlyasKhallouki";
       repo = "hypruse";
       tag = "v${version}";
-      hash = "sha256-1MibWLJKheeOmVlkqXqH0+aeuRCIM1EELwzWt9cvI9w=";
+      hash = "sha256-/NBmdeyPFbVmmiuazikX0EZUEumNHF8y+B7J+avmPQQ=";
     };
 
     build-system = [hatchling];

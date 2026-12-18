@@ -7,16 +7,16 @@
 }:
 buildGoModule rec {
   pname = "qq-jfryy";
-  version = "0.5.0";
+  version = "0.6.0";
 
   src = fetchFromGitHub {
     owner = "JFryy";
     repo = "qq";
     rev = "v${version}";
-    hash = "sha256-q3DZFAGwg/mBrokwVH58v074ifdh0WOOHYiqP3kwFhc=";
+    hash = "sha256-qen0p5fA3ISOwsqMDCDL7GEb7hgIcczPCvnI6rRdsBE=";
   };
 
-  vendorHash = "sha256-KVqWgcC0NBGyTkDBl+whkk9c5gETrk71FR8NkUXo7OM=";
+  vendorHash = "sha256-WhLp+/uitxC8Vjt7r0mlBHYVMuz0u5J4oA//9hVg1PI=";
 
   meta = with lib; {
     # keep-sorted start
