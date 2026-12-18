@@ -14,7 +14,7 @@
   libX11,
 }: let
   pname = "antigravity-tools-bin";
-  version = "5.0.6-beta.6";
+  version = "5.0.7";
   runtimeLibs = [
     gtk3
     webkitgtk_4_1
@@ -26,7 +26,7 @@
   ];
   src = fetchurl {
     url = "https://github.com/lbjlaq/Antigravity-Manager/releases/download/v${version}/Antigravity.Tools_${version}_amd64.deb";
-    sha256 = "83d732707c028872dd475e765f4d6d6be19f8ab22cbd5ebcb1f1734af263ac14";
+    sha256 = "afdfd00e379f7e6a41ab5d511312788ccb06aa20dbdbb5669b92ee6b59de3397";
   };
 in
   stdenvNoCC.mkDerivation {
