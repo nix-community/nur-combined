@@ -3132,6 +3132,7 @@ dependencies = [
  "codex-rollout-trace",
  "codex-runtime-agent-instance",
  "codex-sandboxing",
+ "codex-secrets",
  "codex-shell-command",
  "codex-skills",
  "codex-skills-extension",
@@ -3258,6 +3259,7 @@ name = "codex-core-plugin-common"
 version = "0.0.0"
 dependencies = [
  "codex-utils-absolute-path",
+ "codex-utils-path",
  "semver",
  "serde",
  "serde_json",
@@ -3447,6 +3449,7 @@ dependencies = [
  "codex-utils-absolute-path",
  "codex-utils-cargo-bin",
  "codex-utils-home-dir",
+ "codex-utils-path",
  "codex-utils-path-uri",
  "codex-utils-process",
  "codex-utils-pty",
@@ -4188,7 +4191,6 @@ dependencies = [
  "hickory-proto 0.26.3",
  "ignore",
  "indexmap 2.14.0",
- "landlock",
  "libc",
  "pretty_assertions",
  "rand 0.9.3",
@@ -4301,6 +4303,7 @@ dependencies = [
  "codex-utils-path-uri",
  "codex-utils-plugins",
  "codex-utils-process",
+ "codex-utils-redacted-string",
  "futures",
  "http 1.4.0",
  "insta",
@@ -4759,6 +4762,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
+ "tokio-rustls",
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
@@ -4929,7 +4933,6 @@ dependencies = [
  "icu_decimal",
  "icu_locale_core",
  "icu_provider",
- "landlock",
  "libc",
  "pretty_assertions",
  "quick-xml",
@@ -5190,8 +5193,10 @@ dependencies = [
  "dunce",
  "libc",
  "lru",
+ "once_cell",
  "pretty_assertions",
  "regex-lite",
+ "rustix 1.1.4",
  "serde_json",
  "tempfile",
  "tokio",
@@ -5521,6 +5526,7 @@ dependencies = [
  "codex-context-fragments",
  "codex-core-plugins",
  "codex-exec-server",
+ "codex-extension-items",
  "codex-features",
  "codex-feedback",
  "codex-file-search",
@@ -5547,6 +5553,7 @@ dependencies = [
  "codex-state",
  "codex-statsig",
  "codex-terminal-detection",
+ "codex-thread-store",
  "codex-uds",
  "codex-user-input",
  "codex-utils-absolute-path",
@@ -5570,6 +5577,7 @@ dependencies = [
  "color-eyre",
  "core-foundation 0.10.1",
  "core_test_support",
+ "cpal",
  "crossterm",
  "derive_more 2.1.1",
  "diffy",
@@ -5665,9 +5673,12 @@ name = "codex-user-input"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "codex-file-system",
  "codex-protocol",
  "codex-utils-image",
+ "codex-utils-path-uri",
  "derive_more 2.1.1",
+ "futures",
  "pretty_assertions",
  "serde",
  "serde_json",
@@ -5886,6 +5897,7 @@ version = "0.0.0"
 dependencies = [
  "codex-utils-absolute-path",
  "dunce",
+ "libc",
  "pretty_assertions",
  "tempfile",
  "windows-sys 0.61.2",
@@ -6186,6 +6198,7 @@ dependencies = [
  "codex-git-utils",
  "codex-protocol",
  "codex-utils-cargo-bin",
+ "codex-utils-process",
  "dunce",
  "pretty_assertions",
  "serde",
@@ -10698,17 +10711,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bf36173d4167ed999940f804952e6b08197cae5ad5d572eb4db150ce8ad5d58f"
 
 [[package]]
-name = "landlock"
-version = "0.4.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "49fefd6652c57d68aaa32544a4c0e642929725bdc1fd929367cdeb673ab81088"
-dependencies = [
- "enumflags2",
- "libc",
- "thiserror 2.0.18",
-]
-
-[[package]]
 name = "lazy_static"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -14014,8 +14016,8 @@ dependencies = [
 
 [[package]]
 name = "rmcp"
-version = "3.12.1"
-source = "git+https://github.com/modelcontextprotocol/rust-sdk?rev=f68d901718a0df0d05ac8d205bc883d93f09aa3e#f68d901718a0df0d05ac8d205bc883d93f09aa3e"
+version = "3.14.0"
+source = "git+https://github.com/modelcontextprotocol/rust-sdk?rev=3a03a8418e431cea9329c0956e4f680c99e6047b#3a03a8418e431cea9329c0956e4f680c99e6047b"
 dependencies = [
  "async-trait",
  "base64 0.23.0",
@@ -14038,6 +14040,7 @@ dependencies = [
  "schemars 1.2.1",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "sha2 0.11.0",
  "sse-stream",
  "thiserror 2.0.18",
@@ -14054,8 +14057,8 @@ dependencies = [
 
 [[package]]
 name = "rmcp-macros"
-version = "3.12.1"
-source = "git+https://github.com/modelcontextprotocol/rust-sdk?rev=f68d901718a0df0d05ac8d205bc883d93f09aa3e#f68d901718a0df0d05ac8d205bc883d93f09aa3e"
+version = "3.14.0"
+source = "git+https://github.com/modelcontextprotocol/rust-sdk?rev=3a03a8418e431cea9329c0956e4f680c99e6047b#3a03a8418e431cea9329c0956e4f680c99e6047b"
 dependencies = [
  "darling 0.24.0",
  "proc-macro2",
