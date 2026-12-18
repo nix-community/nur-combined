@@ -1,5 +1,3 @@
 {
-  # Add your NixOS modules here
-  #
-  # my-module = ./my-module;
+  garlic-transfer = ./garlic-transfer.nix;
 }

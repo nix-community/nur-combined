@@ -23,6 +23,7 @@
 
   anything-llm = pkgs.callPackage ./pkgs/anything-llm { };
   claude-desktop = pkgs.callPackage ./pkgs/claude-desktop { };
+  garlic-transfer = pkgs.callPackage ./pkgs/garlic-transfer { };
   koharu = pkgs.callPackage ./pkgs/koharu { };
   open-pencil = pkgs.callPackage ./pkgs/open-pencil { };
   pdfcraft = pkgs.callPackage ./pkgs/pdfcraft { };
