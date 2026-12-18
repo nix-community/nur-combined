@@ -84,6 +84,11 @@ Code patches (not just env) bring more Windows opts across:
   in the Metal backend so the window shows only the display buffer's top-left
   region. GT5 renders 1280x720 into a 2048x1080 surface; without it the picture
   stays in the top-left corner of the window.
+- `metal-color-region.patch` — implements `color_region` in the Metal backend so
+  a draw that samples a larger colour target as a smaller texture reads the
+  target's top-left corner. GT5 renders its race scene as a smaller texture over
+  a larger target; without it the track and cars fill only the upper half of
+  the screen. Adds `libs/video/tests/test_metal_color_region.m` to cover it.
 - `macos-keyboard.patch` — reads the macOS keyboard through CoreGraphics
   (`CGEventSourceKeyState`) and checks focus with `NSApp.isActive`, because the
   Metal backend never initialises or pumps SDL video. Without it the keyboard

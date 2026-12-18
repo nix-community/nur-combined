@@ -1,0 +1,251 @@
+--- a/libs/video/rsx_metal_backend.m
++++ b/libs/video/rsx_metal_backend.m
+@@ -2532,7 +2532,7 @@
+ 
+ typedef enum {
+     ENG_REC_DRAW, ENG_REC_CLEAR_COLOR, ENG_REC_CLEAR_DS, ENG_REC_DEPTH_RESOLVE,
+-    ENG_REC_COLOR_SNAPSHOT, ENG_REC_DEPTH_COLOR
++    ENG_REC_COLOR_SNAPSHOT, ENG_REC_DEPTH_COLOR, ENG_REC_COLOR_REGION
+ } EngRecKind;
+ 
+ typedef struct {
+@@ -2560,6 +2560,7 @@
+     float clear_depth;
+     u8    clear_stencil;
+     u32   resolve_dst;          /* snapshot/resolve destination texture */
++    u32   copy_rect[4];         /* colour_region source x, y, w, h */
+     /* Polygon offset in Metal's terms (setDepthBias:slopeScale:clamp:),
+      * dynamic encoder state like the stencil reference. */
+     float depth_bias, depth_slope;
+@@ -3207,8 +3208,39 @@
+     EngRecord* r = &s_eng_rec[s_eng_rec_count++];
+     memset(r, 0, sizeof *r);
+     r->kind = ENG_REC_COLOR_SNAPSHOT;
++    r->rt[0] = surface;
++    r->resolve_dst = copy;
++    return copy;
++}
++
++/* rsx_draw_backend.color_region: the (x, y) w x h corner of a colour target
++ * as its own texture, copied in command order. GT5 samples its race scene as a
++ * smaller texture over a larger target; sampling the whole target squashes the
++ * scene into the top half of the picture. */
++static u32 eng_color_region(void* user, u32 surface, u32 x, u32 y, u32 w, u32 h)
++{
++    (void)user;
++    id<MTLTexture> src = eng_obj(surface);
++    if (!src || [src textureType] != MTLTextureType2D || [src sampleCount] != 1 ||
++        !w || !h || s_eng_rec_count >= ENG_MAX_RECORDS) { s_eng_dropped++; return 0; }
++    const u32 sw = (u32)[src width], sh = (u32)[src height];
++    if (x >= sw || y >= sh) return 0;
++    if (w > sw - x) w = sw - x;
++    if (h > sh - y) h = sh - y;
++    MTLTextureDescriptor* td =
++        [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:[src pixelFormat]
++                         width:w height:h mipmapped:NO];
++    td.storageMode = MTLStorageModePrivate;
++    td.usage = MTLTextureUsageShaderRead | MTLTextureUsagePixelFormatView;
++    const u32 copy = eng_obj_add([s_dev newTextureWithDescriptor:td]);
++    if (!copy) { s_eng_dropped++; return 0; }
++    EngRecord* r = &s_eng_rec[s_eng_rec_count++];
++    memset(r, 0, sizeof *r);
++    r->kind = ENG_REC_COLOR_REGION;
+     r->rt[0] = surface;
+     r->resolve_dst = copy;
++    r->copy_rect[0] = x; r->copy_rect[1] = y;
++    r->copy_rect[2] = w; r->copy_rect[3] = h;
+     return copy;
+ }
+ 
+@@ -4015,6 +4047,22 @@
+             [copy endEncoding];
+             continue;
+         }
++        if (s_eng_rec[i].kind == ENG_REC_COLOR_REGION) {
++            const EngRecord* r = &s_eng_rec[i++];
++            id<MTLTexture> src = eng_obj(r->rt[0]);
++            id<MTLTexture> dst = eng_obj(r->resolve_dst);
++            if (!src || !dst) { s_eng_dropped++; continue; }
++            id<MTLBlitCommandEncoder> copy = [cb blitCommandEncoder];
++            if (!copy) { s_eng_dropped++; continue; }
++            s_ft_copies++;
++            [copy copyFromTexture:src sourceSlice:0 sourceLevel:0
++                   sourceOrigin:MTLOriginMake(r->copy_rect[0], r->copy_rect[1], 0)
++                     sourceSize:MTLSizeMake(r->copy_rect[2], r->copy_rect[3], 1)
++                      toTexture:dst destinationSlice:0 destinationLevel:0
++              destinationOrigin:MTLOriginMake(0, 0, 0)];
++            [copy endEncoding];
++            continue;
++        }
+         if (s_eng_rec[i].kind == ENG_REC_DEPTH_COLOR) {
+             const EngRecord* r = &s_eng_rec[i++];
+             id<MTLTexture> src = eng_obj(r->depth);
+@@ -4107,6 +4155,7 @@
+                s_eng_rec[i].kind != ENG_REC_DEPTH_RESOLVE &&
+                s_eng_rec[i].kind != ENG_REC_DEPTH_COLOR &&
+                s_eng_rec[i].kind != ENG_REC_COLOR_SNAPSHOT &&
++               s_eng_rec[i].kind != ENG_REC_COLOR_REGION &&
+                !eng_record_is_rect_clear(&s_eng_rec[i])) {
+             const EngRecord* r = &s_eng_rec[i];
+             if (r->kind == ENG_REC_CLEAR_COLOR) {
+@@ -4613,6 +4662,7 @@
+     .depth_snapshot       = eng_depth_snapshot,
+     .depth_readback       = eng_depth_readback,
+     .color_snapshot       = eng_color_snapshot,
++    .color_region         = eng_color_region,
+     .depth_as_color       = eng_depth_as_color,
+     .pipeline_create      = eng_pipeline_create,
+     .pipeline_release     = eng_pipeline_release,
+--- /dev/null
++++ b/libs/video/tests/test_metal_color_region.m
+@@ -0,0 +1,150 @@
++/* The Metal backend's color_region through the real draw engine and GPU:
++ * GT5's race scene is a smaller texture over the top-left of a larger colour
++ * target. Without color_region the engine binds the whole target, so the race
++ * fills only the top half of the picture. No title data.
++ *
++ * Scene target 64x64: green rows, blue in the lower 32 rows. A full-screen
++ * draw samples a 32x32 texture at the target's base. The copy must be the
++ * target's green top-left corner, so the whole output becomes green; sampling
++ * the whole target leaves a blue half.
++ */
++#include "rsx_metal_backend.m"
++#define eng_texture_upload test_engine_texture_upload
++#define eng_present test_engine_present
++#include "rsx_draw_engine.c"
++#undef eng_texture_upload
++#undef eng_present
++#include "rsx_test_programs.h"
++
++u8* vm_base; u32 ppu_vm_size;
++u32 cellGcmResolveLocated(int local, u32 offset) { (void)local; return offset; }
++u32 cellGcmResolveIO(u32 offset) { return offset < ppu_vm_size ? offset : 0; }
++void cellGcm_replay_display_buffers_to_engine(void) {}
++float cellAvconfExt_display_gamma(void) { return 1.0f; }
++u32 cellGcmResolveOffset(u32 offset) { return offset; }
++int cellGcmOffsetIsDisplay(u32 offset) { (void)offset; return 0; }
++void rsx_fetch_attrib(const rsx_state* st, int idx, u32 vi, float out[4])
++{ (void)st; (void)idx; (void)vi; out[0] = out[1] = out[2] = 0.0f; out[3] = 1.0f; }
++u32 cellGcm_flip_serial(void) { return 0; }
++unsigned long long cellPad_last_activity_ms(void) { return 0; }
++unsigned long long cellPad_now_ms(void) { return 0; }
++int cellPad_race_pause_state(void) { return 0; }
++void cellVideoOut_scanout_size(u32* w, u32* h) { *w = 64; *h = 64; }
++volatile long g_gt5_hud_hidden;
++int ps3_ab_on(const char* what) { (void)what; return -1; }
++void ps3_ab_frame(void) {}
++
++static unsigned checks, failures;
++#define CHECK(x, ...) do { checks++; if (x) { printf("[PASS] " __VA_ARGS__); printf("\n"); } \
++                           else { failures++; printf("[FAIL] " __VA_ARGS__); printf("\n"); } } while (0)
++
++static void method(u32 a, u32 v) { rsx_draw_engine_method(a, v); }
++static void be_float(u8* p, float f)
++{ u32 v; memcpy(&v, &f, 4); p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v; }
++
++static void set_surface(u32 offset, u32 zeta)
++{
++    method(0x0194, 0xFEED0000);                 /* CONTEXT_DMA_COLOR_A: local */
++    method(0x0198, 0xFEED0000);                 /* CONTEXT_DMA_ZETA: local */
++    method(0x0210, offset);                     /* COLOR_A_OFFSET */
++    method(0x020C, 64 * 4);                     /* COLOR_A_PITCH */
++    method(0x0214, zeta);                       /* ZETA_OFFSET */
++    method(0x022C, 64 * 4);                     /* ZETA_PITCH */
++    method(0x0200, 64u << 16);
++    method(0x0204, 64u << 16);
++    method(0x0208, 8u | (2u << 5) | (1u << 8)); /* A8R8G8B8, linear, Z24S8 */
++}
++
++static void clear(u32 argb, u32 buffers)
++{
++    method(0x1D90, argb);                       /* CLEAR_COLOR_VALUE */
++    method(0x1D8C, 0xFFFFFF00u);                /* CLEAR_DEPTH_VALUE */
++    method(0x1D94, buffers);                    /* CLEAR_BUFFERS */
++}
++
++int main(void)
++{
++    @autoreleasepool {
++        s_dev = MTLCreateSystemDefaultDevice();
++        if (!s_dev) { puts("no Metal device: skipped"); return 0; }
++        s_queue = [s_dev newCommandQueue];
++        s_headless = 1; s_guest_shaders = 1;
++        CHECK(create_placeholders() == 0, "placeholder sampler and null texture");
++        vm_base = calloc(1, 1u << 20); ppu_vm_size = 1u << 20;
++        rsx_draw_engine_set_backend(&s_engine_backend);
++        CHECK(rsx_draw_engine_init(64, 64) == 0, "engine init");
++
++        /* Scene target 0x40000: green, then blue in the bottom half. */
++        set_surface(0x40000, 0x80000);
++        clear(0xFF00FF00u, 0xF3);               /* whole target green + depth/stencil */
++        method(0x08C0, (64u << 16) | 0u);       /* scissor: x 0, w 64 */
++        method(0x08C4, (32u << 16) | 32u);      /* scissor: y 32, h 32 */
++        clear(0xFF0000FFu, 0xF1);               /* colour only: bottom half blue */
++        method(0x08C0, 64u << 16); method(0x08C4, 64u << 16);   /* scissor back to the whole target */
++
++        /* Output target 0x60000, cleared black so a draw that never runs fails. */
++        set_surface(0x60000, 0x80000);
++        clear(0xFF000000u, 0xF1);
++
++        /* Vertex data: position, colour, texcoord (float32 x4, stride 48). */
++        method(0x1740, 2u | (4u << 4) | (48u << 8)); method(0x1680, 0x80010000);
++        method(0x1744, 2u | (4u << 4) | (48u << 8)); method(0x1684, 0x80010010);
++        method(0x1760, 2u | (4u << 4) | (48u << 8)); method(0x16A0, 0x80010020);
++        const float v[36] = { -1, -1, 0, 1,  1, 1, 1, 1,  0, 0, 0, 1,
++                               3, -1, 0, 1,  1, 1, 1, 1,  2, 0, 0, 1,
++                              -1,  3, 0, 1,  1, 1, 1, 1,  0, 2, 0, 1 };
++        for (u32 i = 0; i < 36; i++) be_float(vm_base + 0x10000 + i * 4, v[i]);
++        u8 vp[48];
++        rsx_test_vp_mov_out(vp, 0, RSX_TEST_VP_SWZ_IDENT, 0, 0);
++        rsx_test_vp_mov_out(vp + 16, 1, RSX_TEST_VP_SWZ_IDENT, 1, 0);
++        rsx_test_vp_mov_out(vp + 32, 8, RSX_TEST_VP_SWZ_IDENT, 7, 1);
++        method(0x1E9C, 0);
++        for (u32 i = 0; i < 12; i++) { u32 w; memcpy(&w, vp + i * 4, 4); method(0x0B80 + i * 4, w); }
++        method(0x1EA0, 0);
++
++        /* Fragment program: TEX r0, TC0, unit 0. */
++        rsx_test_fp_tex_r0_tc0(vm_base + 0x60040, 0);
++        method(0x08E4, 0x60042);
++        method(0x1D60, 64);
++        method(0x0A6C, 0x207);                  /* DEPTH_FUNC ALWAYS */
++        method(0x0A70, 1);                      /* DEPTH_MASK */
++        method(0x0A74, 1);                      /* DEPTH_TEST_ENABLE */
++
++        /* Texture unit 0: 32x32 A8R8G8B8 linear at the scene target's base. */
++        method(0x1A00, 0x40000);
++        method(0x1A04, 1u | (2u << 4) | (0xA5u << 8) | (1u << 16));
++        method(0x1A0C, 0x80000000);
++        method(0x1A10, 0xAAE4);
++        method(0x1A18, (32u << 16) | 32u);
++        method(0x1840, 64 * 4);                 /* texture pitch = target pitch */
++        method(0x1808, RSX_PRIMITIVE_TRIANGLES);
++        method(0x1814, 2u << 24);
++        method(0x1808, 0);
++
++        s_engine_backend.submit_and_wait(NULL, 0);
++        CHECK(s_eng_rec_count == 0, "queue drained");
++
++        /* Read the output target back through the engine's own surface. */
++        u32 out = 0;
++        for (u32 i = 0; i < g.n_surfaces; i++)
++            if (g.surfaces[i].offset == 0x60000) out = g.surfaces[i].handle;
++        CHECK(out != 0, "output target 0x60000 exists");
++        u8 px[64 * 64 * 4];
++        s_engine_backend.readback(NULL, out, 0, 0, 64, 64, px, 64 * 4);
++        int top_green = 1, bottom_green = 1;
++        for (u32 y = 0; y < 64; y++)
++            for (u32 x = 0; x < 64; x++) {
++                const u8* p = px + (y * 64 + x) * 4;
++                const int is_green = p[0] == 0 && p[1] == 255 && p[2] == 0 && p[3] == 255;
++                if (y < 32) top_green &= is_green; else bottom_green &= is_green;
++            }
++        CHECK(top_green, "the sampled corner is the scene target's top half (green)");
++        CHECK(bottom_green, "the race scene is not squashed into the top half: bottom is green too");
++
++        rsx_draw_engine_shutdown();
++        rsx_draw_engine_set_backend(NULL);
++        free(vm_base);
++    }
++    printf("%u checks, %u failed (metal color_region)\n", checks, failures);
++    return failures ? 1 : 0;
++}
