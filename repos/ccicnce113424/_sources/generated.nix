@@ -224,17 +224,17 @@
   };
   pipewire-bluez5-lhdc-git = {
     pname = "pipewire-bluez5-lhdc-git";
-    version = "177888c53455ca8ec6d65a6a9e5bf2f8c7cf7806";
+    version = "faa770f32ab6a405ebc850c4299a019b49cf816c";
     src = fetchgit {
       url = "https://gitlab.freedesktop.org/pipewire/pipewire.git";
-      rev = "177888c53455ca8ec6d65a6a9e5bf2f8c7cf7806";
+      rev = "faa770f32ab6a405ebc850c4299a019b49cf816c";
       fetchSubmodules = false;
       deepClone = false;
       leaveDotGit = false;
       sparseCheckout = [ ];
-      sha256 = "sha256-t3b6yrgxfAhsctlacTAfiei9VZvGarMFq7T1CM9o8vY=";
+      sha256 = "sha256-PADycaAzRlZJmIFH2c2bkzCfbxDhW+Y0VdzVqpZ8bOM=";
     };
-    date = "2026-12-16";
+    date = "2026-12-17";
   };
   pwasio = {
     pname = "pwasio";
@@ -250,16 +250,16 @@
   };
   rayburst-beta = {
     pname = "rayburst-beta";
-    version = "v4.1.4-beta.3";
+    version = "v4.1.4";
     src = fetchFromGitHub {
       owner = "AnInsomniacy";
       repo = "rayburst";
-      rev = "v4.1.4-beta.3";
+      rev = "v4.1.4";
       fetchSubmodules = false;
-      sha256 = "sha256-L1X2jeCa+xO9JLT5x3VcUgDNrnNiqyEY6i+Asd7WJDw=";
+      sha256 = "sha256-TfGCkAsvYO7ifgJopWwlVMZEy7/OWmju0J8dN5oEl2A=";
     };
     cargoLock."src-tauri/Cargo.lock" = {
-      lockFile = ./. + "/sha256-L1X2jeCa+xO9JLT5x3VcUgDNrnNiqyEY6i+Asd7WJDw=/src-tauri/Cargo.lock";
+      lockFile = ./. + "/sha256-TfGCkAsvYO7ifgJopWwlVMZEy7_OWmju0J8dN5oEl2A=/src-tauri/Cargo.lock";
       outputHashes = {
         
       };
@@ -267,21 +267,21 @@
   };
   reboot-to-windows = {
     pname = "reboot-to-windows";
-    version = "977d51874b64a42efa2b86a90a799cacd2853316";
+    version = "cf34dc4c75e95a41f2b436c42e745bec212ec4f2";
     src = fetchFromGitHub {
       owner = "ccicnce113424";
       repo = "reboot-to-windows";
-      rev = "977d51874b64a42efa2b86a90a799cacd2853316";
+      rev = "cf34dc4c75e95a41f2b436c42e745bec212ec4f2";
       fetchSubmodules = false;
-      sha256 = "sha256-cnTuqYkg9vKi7T3Ty72PhBVpV2Gy84bPsFd+leEU65M=";
+      sha256 = "sha256-FGw07TKeJCjkg4JV0pN6ic2eXX1B+JtCj6AACLZQakQ=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-cnTuqYkg9vKi7T3Ty72PhBVpV2Gy84bPsFd+leEU65M=/Cargo.lock";
+      lockFile = ./. + "/sha256-FGw07TKeJCjkg4JV0pN6ic2eXX1B+JtCj6AACLZQakQ=/Cargo.lock";
       outputHashes = {
         
       };
     };
-    date = "2026-12-16";
+    date = "2026-12-17";
   };
   splayer-kde-bar-lyc = {
     pname = "splayer-kde-bar-lyc";
