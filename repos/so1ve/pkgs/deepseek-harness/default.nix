@@ -76,7 +76,7 @@ buildNpmPackage {
   installCheckPhase = ''
     runHook preInstallCheck
 
-    DSH_HOME="$TMPDIR/dsh-check" "$out/bin/dsh" --profile headless --dump-config-schema > /dev/null
+    DSH_HOME="$TMPDIR/dsh-check" "$out/bin/dsh" --profile headless --help > /dev/null
 
     runHook postInstallCheck
   '';

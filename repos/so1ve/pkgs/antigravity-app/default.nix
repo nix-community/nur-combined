@@ -41,7 +41,7 @@
 }:
 
 stdenv.mkDerivation {
-  pname = "antigravity-hub";
+  pname = "antigravity-app";
   inherit (source) version src;
 
   __structuredAttrs = true;
@@ -94,7 +94,7 @@ stdenv.mkDerivation {
 
   desktopItems = [
     (makeDesktopItem {
-      name = "antigravity-hub";
+      name = "antigravity-app";
       desktopName = "Antigravity";
       comment = "Manage multiple autonomous agents across independent projects";
       exec = "antigravity %U";
@@ -118,7 +118,7 @@ stdenv.mkDerivation {
   '';
 
   postFixup = ''
-    makeShellWrapper $out/share/antigravity/antigravity $out/bin/antigravity \
+    makeShellWrapper $out/share/antigravity/antigravity-app $out/bin/antigravity \
       "''${gappsWrapperArgs[@]}" \
       --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations}}" \
       --add-flags "--password-store=gnome-libsecret"

@@ -3,12 +3,12 @@
 { fetchzip }:
 
 let
-  version = "5.2.3";
-  rev = "v5.2.3";
-  npmDepsHash = "sha256-c/ntGojxrjw7aA5m7hDQm6hfbfO2EWoxY+osuPX0hl0=";
+  version = "5.3.0";
+  rev = "v5.3.0";
+  npmDepsHash = "sha256-W/NLhpGiAsEGm3iO64ZbM0k1ZZsAXblxwbC+g4jALfs=";
   src = fetchzip {
-    url = "https://codeload.github.com/BIT-Admin/Yanhekt-AutoSlides/tar.gz/v5.2.3";
-    hash = "sha256-1zM7axIEggISQVpBiiLkpKElrqI9Z2VjlrCTS1WJ+lk=";
+    url = "https://codeload.github.com/BIT-Admin/Yanhekt-AutoSlides/tar.gz/v5.3.0";
+    hash = "sha256-5yfwxeT+2RyPQISZ02litDyd5U0ZJiqsZJAP+sKOCwg=";
     extension = "tar.gz";
   };
 in

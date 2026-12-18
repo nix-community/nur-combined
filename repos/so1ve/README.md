@@ -12,8 +12,8 @@ Ray's personal [NUR](https://github.com/nix-community/NUR) repository
 | `ab-download-manager` | [Usage](pkgs/ab-download-manager/README.md) |
 | `age` | [Upstream](https://github.com/FiloSottile/age) |
 | `alger-music-player` | [Upstream](https://github.com/algerkong/AlgerMusicPlayer) |
+| `antigravity-app` | [Upstream](https://antigravity.google/product/antigravity) |
 | `antigravity-cli` | [Upstream](https://antigravity.google/product/antigravity-cli) |
-| `antigravity-hub` | [Upstream](https://antigravity.google/product/antigravity) |
 | `antigravity-ide` | [Upstream](https://antigravity.google/product/antigravity-ide) |
 | `baidunetdisk` | [Upstream](https://pan.baidu.com/) |
 | `baidupcs-go` | [Upstream](https://github.com/qjfoidnh/BaiduPCS-Go) |

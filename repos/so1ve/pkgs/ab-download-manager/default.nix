@@ -2,6 +2,7 @@
   alsa-lib,
   autoPatchelfHook,
   callPackage,
+  dbus,
   fontconfig,
   jdk25_headless,
   lib,
@@ -13,6 +14,7 @@
   makeWrapper,
   source ? callPackage ./source.nix { },
   stdenv,
+  systemdLibs,
   uiScale ? null,
   wayland,
 }:
@@ -38,6 +40,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   buildInputs = [
     alsa-lib
+    dbus
     fontconfig
     libGL
     libXi
@@ -45,6 +48,7 @@ stdenv.mkDerivation (finalAttrs: {
     libXtst
     libxkbcommon
     stdenv.cc.cc.lib
+    systemdLibs
     wayland
   ];
 

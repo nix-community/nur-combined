@@ -3,15 +3,15 @@
 { fetchurl, stdenv }:
 
 let
-  version = "1.11.4";
+  version = "1.12.0";
   sources = {
     "aarch64-linux" = {
-      url = "https://github.com/amir1376/ab-download-manager/releases/download/v1.11.4/ABDownloadManager_1.11.4_linux_arm64.tar.gz";
-      hash = "sha256-zjDA4tinI7RlHpgN7w8ZqDipOaf89VxGV+kzvXvKR4s=";
+      url = "https://github.com/amir1376/ab-download-manager/releases/download/v1.12.0/ABDownloadManager_1.12.0_linux_arm64.tar.gz";
+      hash = "sha256-TvlV0pjJUqHYrlb7W+tShOSEDBvUTBE7bXgVtWm87YU=";
     };
     "x86_64-linux" = {
-      url = "https://github.com/amir1376/ab-download-manager/releases/download/v1.11.4/ABDownloadManager_1.11.4_linux_x64.tar.gz";
-      hash = "sha256-M8SzNHJRjB8Lgpw4jvEU+DY4BUk7jGfh54aI9YDvp0E=";
+      url = "https://github.com/amir1376/ab-download-manager/releases/download/v1.12.0/ABDownloadManager_1.12.0_linux_x64.tar.gz";
+      hash = "sha256-Yv226OTWSgAMaTqtIv9o2UxuXAd1SPW6itQtkY1/9Lg=";
     };
   };
   source =
