@@ -17,20 +17,20 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "artmatic";
-  version = "beta-unstable-2026-12-08";
+  version = "beta-unstable-2026-12-16";
 
   src = fetchFromGitHub {
     owner = "OxygenNine";
     repo = "artmatic";
-    rev = "3c9d7a6dfaa258eda4ef83da460746eed0fedf22";
-    hash = "sha256-ru6F15xdC5dD+N1uCdT3RwbKeCJYbIwoW5P814/jUDM=";
+    rev = "3a89be5cb5ed1c90ea60f639ce36e84e9edccea9";
+    hash = "sha256-/de3tv2zDnoSRrcCdfHllr3011I/Cc1lWzWtorX2bkU=";
   };
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_12;
     fetcherVersion = 5;
-    hash = "sha256-mybrhkym4XlULhPKYMahY8NYDRvxN1bEamT9K8Ozh+c=";
+    hash = "sha256-W3yvxfAnfansde1ohcypiqFs4rs50iaqboQIKO+B5gQ=";
   };
 
   strictDeps = true;

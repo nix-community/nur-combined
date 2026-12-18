@@ -55,7 +55,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "alma";
-  version = "0.4.2642";
+  version = "0.4.2802";
 
   src = fetchurl {
     url = "https://github.com/yetone/alma-releases/releases/download/v${finalAttrs.version}/alma-${finalAttrs.version}-linux-${
@@ -65,7 +65,7 @@ stdenv.mkDerivation (finalAttrs: {
       if stdenv.hostPlatform.isAarch64 then
         "sha256-/FZLalTm/AeE+Q2FtW2DIbjNjCaGDYlRTK4FpgIyzhM="
       else
-        "sha256-0an/4FuqFMZsDh6Zio64OnJ8Xf9YCgKkqcZCIxkMXIE=";
+        "sha256-DaDbAEnSG4OPKLd8qX7f6jc17c2QpRyxubXJsy8PAQ8=";
   };
 
   nativeBuildInputs = [
