@@ -1,4 +1,8 @@
 {
+  "26.4.1": {
+    "hash": "sha256-U2WxmXJFVYKIE7T0hT1pVAq7sJqat33zXwyOwNIshDc=",
+    "version": "26.4.1-0.20.1-1.1.2"
+  },
   "26.4": {
     "hash": "sha256-x3Vxw04jsnPn6XSCawAatkUv65B39bcNuUfe0GQ46PA=",
     "version": "26.4-0.20.1-1.1.2"

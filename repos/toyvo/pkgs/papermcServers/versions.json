@@ -223,5 +223,10 @@
     "hash": "sha256-eO/TRDS9286Cx5aypYKezr4afvliYOy2bTgODaXGnd0=",
     "version": "26.4-71",
     "url": "https://fill-data.papermc.io/v1/objects/78efd34434bddbce82c796b2a5829ecebe1a7ef96260ecb66d380e0da5c69ddd/paper-26.4-71.jar"
+  },
+  "26.4.1": {
+    "hash": "sha256-FulrSpYoXzECNxG+0rvn7fnoVrbofHCqeO37yLk9I3s=",
+    "version": "26.4.1-74",
+    "url": "https://fill-data.papermc.io/v1/objects/16e96b4a96285f31023711bed2bbe7edf9e856b6e87c70aa78edfbc8b93d237b/paper-26.4.1-74.jar"
   }
 }
