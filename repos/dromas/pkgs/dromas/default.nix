@@ -9,22 +9,22 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "1sqv8p8j524vb7dx5mwc5228ikzsbywd0vd1z4yjj01hdil1jbzg";
-    aarch64-linux = "1hf0aj6qhrsn1d53yqzxhdmawnh1wrc2ynqcplv6db3k8jv3k83b";
-    x86_64-darwin = "1cw2c0z3ljdq9jvm1435pk8f5nwr70ysb06aq06fg5sqyijlyjsc";
-    aarch64-darwin = "1i9rpbs97f3r4s23d8397yxsyyxpf9r40f307c55p0b1kbj9px8w";
+    x86_64-linux = "0rhii3i1jsn69vr5qljc89x8fq59x43mnba2p2lif1iml205lnax";
+    aarch64-linux = "1ij4ris73iifg7sd81mpb4yxw8j6sljxgcjnd72w13frqw4h5dqs";
+    x86_64-darwin = "109zlv1cbq352j0za8kqh3d924x70nn8km39wnwilpn6m6y18yv9";
+    aarch64-darwin = "0amr2p77s8yqjdmg270cg0mgsic5lw1na406gfr2bmv4jj7n07hp";
   };
 
   urlMap = {
-    x86_64-linux = "https://github.com/dromas-dev/dromas-client/releases/download/v0.7.1/dromas_0.7.1_linux_amd64.tar.gz";
-    aarch64-linux = "https://github.com/dromas-dev/dromas-client/releases/download/v0.7.1/dromas_0.7.1_linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/dromas-dev/dromas-client/releases/download/v0.7.1/dromas_0.7.1_darwin_amd64.tar.gz";
-    aarch64-darwin = "https://github.com/dromas-dev/dromas-client/releases/download/v0.7.1/dromas_0.7.1_darwin_arm64.tar.gz";
+    x86_64-linux = "https://github.com/dromas-dev/dromas-client/releases/download/v0.7.2/dromas_0.7.2_linux_amd64.tar.gz";
+    aarch64-linux = "https://github.com/dromas-dev/dromas-client/releases/download/v0.7.2/dromas_0.7.2_linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/dromas-dev/dromas-client/releases/download/v0.7.2/dromas_0.7.2_darwin_amd64.tar.gz";
+    aarch64-darwin = "https://github.com/dromas-dev/dromas-client/releases/download/v0.7.2/dromas_0.7.2_darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "dromas";
-  version = "0.7.1";
+  version = "0.7.2";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
