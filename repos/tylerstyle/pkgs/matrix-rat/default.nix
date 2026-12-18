@@ -12,7 +12,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "matrix-rat";
-  version = "1.7.0";
+  version = "1.8.0";
 
   __structuredAttrs = true;
 
@@ -20,10 +20,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "tylerstyle";
     repo = "matrix-rat";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-GajiqqyTmD9pzgXSGeBmpQVM2xjjQxJ2SSBpoOIYLuw=";
+    hash = "sha256-2gIMs9EhnRmYxNXscySYdWu0y8wJQi6vDjXs2EocMnc=";
   };
 
-  cargoHash = "sha256-6k8o74Zvb7j/GYo3Mn89QdEb50RiiOjjK27XMFBdwI4=";
+  cargoHash = "sha256-fBVr8GvoH002T3hn1uzIdZNaGyCXkSLhfyheCFKk0Ek=";
 
   nativeBuildInputs = [
     pkg-config
