@@ -1,8 +1,8 @@
 {
   "any-darwin": {
-    "version": "11.11.1",
-    "url": "https://c.y.qq.com/cgi-bin/file_redirect.fcg?bid=dldir&file=ecosfile%2Fmusic_clntupate%2Fmac%2Fother%2Fmwejkbzw-5e214dcd248f1b2e.dmg&sign=1-12db0e997392798cccc5b58dc1c539f1d771cd86e8b2aeab1aa84dbf0bd3175a-6af6b27a",
-    "hash": "sha256-zXfXmie8k9WwaPg41pmXY18hxBIFLr1X4nzGGPQFPA8="
+    "version": "11.12.0",
+    "url": "https://c.y.qq.com/cgi-bin/file_redirect.fcg?bid=dldir&file=ecosfile%2Fmusic_clntupate%2Fmac%2Fother%2FQQMusicMac11.12.0Build01.dmg&sign=1-0c58d5cc333cbb8768a0b6329cf28434a3ea19671274a416d1f3e64a8f27d73f-6b24d923",
+    "hash": "sha256-wtTwYweuh+Ed4THUzxI7xyYcB0CE+UGwNtJu9p/hWPs="
   },
   "x86_64-linux": {
     "version": "1.1.8",
