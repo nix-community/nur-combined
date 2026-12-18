@@ -1,6 +1,46 @@
 --- a/gt6launcher/core.py
 +++ b/gt6launcher/core.py
-@@ -363,6 +363,14 @@
+@@ -74,6 +74,7 @@
+         # profiles, logs) agree with the selected executable's portable/ folder.
+         if paths.IS_WINDOWS:
+             self.rpcs3_path()
++        self.settings.spu_block_size = "Mega"
+         self._migrate()
+ 
+     PROFILE_REV = 6
+@@ -99,11 +100,6 @@
+                     os.unlink(os.path.join(base, rel))
+                 except OSError:
+                     pass
+-        if rev < 5 and "profile" in self.data:
+-            # rev 5: upgrade spu_block_size from old "Safe" default to RAM-aware choice
+-            if self.data.get("profile", {}).get("spu_block_size") == "Safe":
+-                from .profile import default_spu_block_size
+-                self.settings.spu_block_size = default_spu_block_size()
+         if rev < 6 and "profile" in self.data:
+             # rev 6: v1.2 defaulted ZCull occlusion queries to on, which stalls the car delivery and
+             # part install screens at 1-5 fps (Issues #40, #42). Back to disabled for everyone.
+@@ -127,7 +123,7 @@
+     # ------------------------------------------------------------------ rpcs3
+     def rpcs3_path(self) -> Optional[str]:
+         # resolved once per session (the first call may copy the bundled emulator)
+-        key = self.data.get("rpcs3_path") or None
++        key = os.environ.get("GT6L_RPCS3") or self.data.get("rpcs3_path") or None
+         cached_key, cached = getattr(self, "_rpcs3_cache", (object(), None))
+         if cached_key != key or not cached or not os.path.isfile(cached):
+             cached = find_rpcs3(key)
+@@ -143,6 +139,10 @@
+ 
+     # ------------------------------------------------------------------ games
+     def games(self) -> list[GameEntry]:
++        prepared = os.environ.get("GT6L_PREPARED_GAME")
++        if prepared:
++            img = GameImage(prepared, "BCES01893", "Gran Turismo 6", "01.00")
++            return [GameEntry(img, installed_version(img.title_id))]
+         out = []
+         for tid, g in sorted(self.data.get("games", {}).items()):
+             p = g.get("path", "")
+@@ -368,6 +368,14 @@
          problem = disc_problem(entry.image.path)
          if problem:
              raise RuntimeError(problem)
@@ -15,7 +55,7 @@
          rp = self.rpcs3()
          self.prepare(entry)
          try:
-@@ -384,7 +392,7 @@
+@@ -389,7 +397,7 @@
              wrapper = ["gamemoderun"]
          from . import diagnostics
          diagnostics.preserve_last_session_rpcs3()
@@ -37,7 +77,133 @@
              "Accurate RSX reservation access": s.accurate_rsx_reservation,
 --- a/gt6launcher/ui.py
 +++ b/gt6launcher/ui.py
-@@ -926,16 +926,6 @@
+@@ -507,9 +507,6 @@
+         self.update_lbl.setVisible(False)
+         v.addWidget(self.update_lbl)
+         v.addStretch(1)
+-        self.game_box = QComboBox()
+-        self.game_box.currentIndexChanged.connect(self._on_game_changed)
+-        v.addWidget(self.game_box)
+         self.status_lbl = label("", 10)
+         v.addWidget(self.status_lbl)
+         self.build_lbl = label("", 9, False, "warn")
+@@ -545,39 +542,9 @@
+         w = QWidget()
+         v = QVBoxLayout(w)
+ 
+-        g = QGroupBox("1. PS3 firmware")
++        # Firmware, game dump, and 1.02->1.22 updates are prepared during the Nix build.
++        g = QGroupBox("1. Console language")
+         f = QVBoxLayout(g)
+-        self.fw_lbl = label()
+-        f.addWidget(self.fw_lbl)
+-        h = QHBoxLayout()
+-        self.fw_btn = QPushButton("Install firmware")
+-        self.fw_btn.setObjectName("accent")
+-        self.fw_btn.clicked.connect(self.install_firmware)
+-        h.addWidget(self.fw_btn)
+-        b = QPushButton("Choose PS3UPDAT.PUP...")
+-        b.clicked.connect(self.pick_firmware)
+-        h.addWidget(b)
+-        h.addStretch(1)
+-        f.addLayout(h)
+-        f.addWidget(label("If no PUP file is found locally it is downloaded from Sony's update server.", 9, name="muted"))
+-        v.addWidget(g)
+-
+-        g = QGroupBox("2. Game disc")
+-        f = QVBoxLayout(g)
+-        self.games_lbl = label()
+-        f.addWidget(self.games_lbl)
+-        h = QHBoxLayout()
+-        b = QPushButton("Add ISO...")
+-        b.clicked.connect(self.pick_iso)
+-        h.addWidget(b)
+-        b = QPushButton("Add folder...")
+-        b.clicked.connect(self.pick_folder)
+-        h.addWidget(b)
+-        b = QPushButton("Scan for ISOs")
+-        b.clicked.connect(self.scan_isos)
+-        h.addWidget(b)
+-        h.addStretch(1)
+-        f.addLayout(h)
+         h = QHBoxLayout()
+         h.addWidget(QLabel("Console language"))
+         self.ctl["console_language"] = self._combo({k: ("Automatic (from the disc region)" if k == "auto" else k)
+@@ -591,7 +558,7 @@
+                           "Options -> Global -> Units for km/h / mph.", 9, name="muted"))
+         v.addWidget(g)
+ 
+-        g = QGroupBox("3. Controllers")
++        g = QGroupBox("2. Controllers")
+         f = QVBoxLayout(g)
+         h = QHBoxLayout()
+         h.addWidget(QLabel("Player 1"))
+@@ -635,35 +602,6 @@
+                           "the wheel and press each pedal/button once.", 9, name="muted"))
+         v.addWidget(g)
+ 
+-        g = QGroupBox("4. Game updates")
+-        f = QVBoxLayout(g)
+-        self.upd_lbl = label()
+-        f.addWidget(self.upd_lbl)
+-        form = QFormLayout()
+-        self.target_box = QComboBox()
+-        self.target_box.currentIndexChanged.connect(self._on_target_changed)
+-        form.addRow("Target version", self.target_box)
+-        self.target_hint = label("", 9, name="muted")
+-        form.addRow("", self.target_hint)
+-        self.parallel_spin = QSpinBox()
+-        self.parallel_spin.setRange(1, 8)
+-        self.parallel_spin.valueChanged.connect(lambda n: self._set_data("parallel", n))
+-        form.addRow("Parallel downloads", self.parallel_spin)
+-        self.delete_pkgs = QCheckBox("Delete update packages after installing (saves ~10 GB)")
+-        self.delete_pkgs.toggled.connect(lambda b: self._set_data("delete_pkgs", b))
+-        form.addRow("", self.delete_pkgs)
+-        f.addLayout(form)
+-        h = QHBoxLayout()
+-        self.upd_btn = QPushButton("Download && install updates")
+-        self.upd_btn.setObjectName("accent")
+-        self.upd_btn.clicked.connect(self.install_updates)
+-        h.addWidget(self.upd_btn)
+-        h.addStretch(1)
+-        f.addLayout(h)
+-        f.addWidget(label("Updates are installed in order (1.02 -> 1.22, 1.01 is skipped), downloads resume and "
+-                          "every package is SHA-1 checked. After installing, start the game once so it can unpack "
+-                          "its update data - only then install mods.", 9, name="muted"))
+-        v.addWidget(g)
+         v.addStretch(1)
+         return w
+ 
+@@ -848,27 +786,12 @@
+         f.addRow("Aspect ratio", self.ctl["aspect"])
+         self.ctl["output_resolution"] = self._combo(profile.OUTPUT_RESOLUTIONS, "output_resolution")
+         f.addRow("PS3 output", self.ctl["output_resolution"])
+-        opt_row = QHBoxLayout()
+-        self.auto_opt_btn = QPushButton("⚡ Auto-configure for my PC")
+-        self.auto_opt_btn.setToolTip(
+-            "Automatically detects your CPU, GPU, and RAM to set optimal graphics and emulation settings.")
+-        self.auto_opt_btn.clicked.connect(self.auto_configure_hardware)
+-        opt_row.addWidget(self.auto_opt_btn, 1)
+-
+-        self.restore_opt_btn = QPushButton("Restore previous settings")
+-        self.restore_opt_btn.setToolTip(
+-            "Restore the settings you had before running auto-configuration.")
+-        self.restore_opt_btn.clicked.connect(self.restore_previous_settings)
+-        opt_row.addWidget(self.restore_opt_btn, 1)
+-        f.addRow("Presets", opt_row)
+-
+         self.handheld_preset_btn = QPushButton()
+         self.handheld_preset_btn.setToolTip(
+             "Apply the 800p handheld graphics preset. Press again to restore the graphics settings you had before.")
+         self.handheld_preset_btn.clicked.connect(self.apply_handheld_preset)
+         self._update_handheld_preset_button()
+-        self._update_auto_opt_buttons()
+-        f.addRow("", self.handheld_preset_btn)
++        f.addRow("Presets", self.handheld_preset_btn)
+         self.ctl["shadows"] = self._combo(profile.SHADOWS, "shadows")
+         f.addRow("Shadows", self.ctl["shadows"])
+         self.ctl["motion_blur"] = self._combo(profile.MOTION_BLUR, "motion_blur")
+@@ -926,16 +849,6 @@
          f.addRow("Audio output", self.ctl["audio_format"])
          self.ctl["render_path"] = self._combo(profile.RENDER_PATHS, "render_path")
          f.addRow("Render path", self.ctl["render_path"])
@@ -54,7 +220,19 @@
          self.ctl["thread_scheduler"] = self._combo(profile.SCHEDULERS, "thread_scheduler")
          f.addRow("Thread scheduler", self.ctl["thread_scheduler"])
          self.ctl["zcull_accuracy"] = self._combo(profile.ZCULL_ACCURACY, "zcull_accuracy")
-@@ -1144,8 +1134,7 @@
+@@ -1132,20 +1045,13 @@
+             b.clicked.connect(fn)
+             f.addWidget(b)
+         v.addWidget(g)
+-        g = QGroupBox("Danger zone")
+-        f = QVBoxLayout(g)
+-        b = QPushButton("Reset game data (removes installed updates and mods, keeps saves)")
+-        b.clicked.connect(self.reset_game_data)
+-        f.addWidget(b)
+-        v.addWidget(g)
+         g = QGroupBox("Troubleshooting")
+         f = QVBoxLayout(g)
+         f.addWidget(label("- Stuck at the Sony Computer Entertainment logo: delete GT6's save data "
                            "(RPCS3 -> Manage -> Save Data).\n"
                            "- Black 3D world on 1.06+: Render path must use color buffers (Automatic does this).\n"
                            "- Garage softlock while updating car pictures: keep 'Disable ZCull occlusion queries' on.\n"
@@ -64,7 +242,90 @@
          v.addWidget(g)
          g = QGroupBox("About")
          f = QVBoxLayout(g)
-@@ -1612,8 +1601,6 @@
+@@ -1359,8 +1265,6 @@
+                 elif isinstance(w, QDoubleSpinBox):
+                     w.setValue(float(val or 0))
+             self.lan_quick.setChecked(self.s.lan_enabled)
+-            self.parallel_spin.setValue(int(self.core.data.get("parallel", 4)))
+-            self.delete_pkgs.setChecked(bool(self.core.data.get("delete_pkgs", False)))
+             self.bind_edit.setText(self.s.lan_bind_address)
+         finally:
+             self._loading = False
+@@ -1491,19 +1395,9 @@
+ 
+     # ------------------------------------------------------------------ state refresh
+     def current(self):
+-        tid = self.game_box.currentData()
+-        return next((g for g in self.core.games() if g.title_id == tid), None)
++        return self.core.active()
+ 
+     def refresh(self) -> None:
+-        games = self.core.games()
+-        self._loading = True
+-        cur = self.core.data.get("active")
+-        self.game_box.clear()
+-        for g in games:
+-            self.game_box.addItem(f"{g.label}   (v{g.installed or g.image.disc_version})", g.title_id)
+-        i = self.game_box.findData(cur)
+-        self.game_box.setCurrentIndex(max(i, 0))
+-        self._loading = False
+         entry = self.current()
+ 
+         rp_path = self.core.rpcs3_path()
+@@ -1513,44 +1407,6 @@
+             self.build_lbl.setText(tr("Emulator component missing - reinstall the launcher.") if not paths.IS_WINDOWS
+                                    else tr("Preparing the emulator component..."))
+         fw_ok = bool(rp_path) and RPCS3(rp_path).firmware_installed()
+-        if fw_ok:
+-            self.fw_lbl.setText(f"{tr('Installed')} (version {RPCS3(rp_path).firmware_version() or '?'})")
+-            restyle(self.fw_lbl, "ok")
+-            self.fw_btn.setText(tr("Reinstall firmware"))
+-            restyle(self.fw_btn, "")
+-        else:
+-            self.fw_lbl.setText(tr("Not installed"))
+-            restyle(self.fw_lbl, "warn")
+-            self.fw_btn.setText(tr("Install firmware"))
+-            restyle(self.fw_btn, "accent")
+-        self.games_lbl.setText(wrap_path("\n".join(f"{g.label}: {g.image.path}" for g in games)) or tr("No game added yet."))
+-        restyle(self.games_lbl, "ok" if games else "warn")
+-
+-        # updates
+-        self._loading = True
+-        self.target_box.clear()
+-        if entry:
+-            vers = updates.available_versions(entry.title_id)
+-            tags = {"01.22": "  - recommended: mods, LAN, online", "01.05": "  - best performance, no mods/LAN"}
+-            for ver in reversed(vers):
+-                size = sum(p.size for p in updates.chain(entry.title_id, ver, None))
+-                self.target_box.addItem(f"{ver}   ({updates.bytes_h(size)} download){tags.get(ver, '')}", ver)
+-            self.target_box.setCurrentIndex(max(self.target_box.findData(self.core.target_version(entry.title_id)), 0))
+-        self._loading = False
+-        self._on_target_changed(update_only=True)
+-        if entry:
+-            todo = updates.chain(entry.title_id, self.core.target_version(entry.title_id), entry.installed)
+-            size = sum(p.size for p in todo)
+-            if todo:
+-                self.upd_lbl.setText(f"Installed: {entry.installed or '01.00 (disc)'} - {len(todo)} updates to install "
+-                                     f"({updates.bytes_h(size)}).")
+-                restyle(self.upd_lbl, "warn")
+-            else:
+-                self.upd_lbl.setText(f"Installed: {entry.installed or '01.00'} - up to date.")
+-                restyle(self.upd_lbl, "ok")
+-        else:
+-            self.upd_lbl.setText("Add a game disc first.")
+-
+         # mods
+         if entry:
+             stack = mods.installed_stack(entry.title_id)
+@@ -1605,15 +1461,13 @@
+ 
+         # left status
+         if not entry:
+-            st = tr("Add your Gran Turismo 6 disc image in Setup.")
++            st = "No game prepared."
+         else:
+             st = (f"{entry.image.title}  -  {GT6_TITLES.get(entry.title_id, '')}\n"
+                   f"Version {entry.installed or '01.00 (no updates)'}")
              stack = mods.installed_stack(entry.title_id)
              if stack:
                  st += "  -  mods: " + ", ".join(mods.mod_by_id(m).name for m in stack)
@@ -73,7 +334,34 @@
          self.status_lbl.setText(st)
          ready = bool(entry) and fw_ok and bool(rp_path)
          busy = self.job is not None
-@@ -2025,14 +2012,6 @@
+@@ -1621,14 +1475,6 @@
+         self.play_btn.setText(tr("RUNNING") if self.proc else tr("PLAY"))
+         self.shortcut_btn.setEnabled(ready)
+         self._fill_patch_list()
+-
+-    def _on_game_changed(self, _i) -> None:
+-        if self._loading:
+-            return
+-        tid = self.game_box.currentData()
+-        if tid:
+-            self.core.set_active(tid)
+-            self.refresh()
+ 
+     def _on_target_changed(self, _i=None, update_only: bool = False) -> None:
+         ver = self.target_box.currentData()
+@@ -1852,11 +1698,6 @@
+             self._run("Preparing emulator", lambda job: self.core.ensure_rpcs3_windows(job.progress),
+                       lambda _r: QTimer.singleShot(0, self._first_run))
+             return
+-        if not self.core.games():
+-            def work(job):
+-                job.progress("Looking for Gran Turismo 6 disc images...", 0, 0)
+-                return self.core.scan_for_games()
+-            self._run("Scan for games", work, lambda found: self._append_log(f"found {len(found)} disc image(s)"))
+ 
+     def pick_rpcs3(self) -> None:
+         flt = "rpcs3.exe (rpcs3.exe)" if paths.IS_WINDOWS else "RPCS3 AppImage (*.AppImage *.appimage rpcs3);;All files (*)"
+@@ -2025,14 +1866,6 @@
              return
          if not self._confirm_hardware():
              return

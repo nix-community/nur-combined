@@ -5,10 +5,15 @@
   fetchFromGitHub,
   fetchurl,
   makeWrapper,
+  bubblewrap,
+  util-linux,
+  coreutils,
   makeDesktopItem,
   copyDesktopItems,
   writeShellApplication,
   python3,
+  makeFontsConf,
+  dejavu_fonts,
   cacert,
   curl,
   jq,
@@ -150,6 +155,7 @@ stdenv.mkDerivation {
     ./bundle-updates.patch
     ./shortcut-wrapper.patch
     ./nix-precompile.patch
+    ./default-performance-settings.patch
   ];
 
   nativeBuildInputs = [
@@ -208,53 +214,34 @@ stdenv.mkDerivation {
   '';
 
   postFixup = ''
-    seedHook=$(cat <<'SEED'
-    data="''${GT6L_HOME:-''${XDG_DATA_HOME:-$HOME/.local/share}/gt6-launcher}"
-    seed="@seed@"
-    # Nix store files are mode 0444/0555; cp -a would leave the user tree
-    # unwritable and every launcher save would fail with Errno 13.
-    copy_seed() {
-      src="$1"; dst="$2"
-      if [ -e "$src" ] && [ ! -e "$dst" ]; then
-        mkdir -p "$(dirname "$dst")"
-        cp -a "$src" "$dst"
-        chmod -R u+w "$dst"
-      fi
-    }
-    if [ -d "$seed/config/rpcs3/dev_flash/vsh/module" ] && [ ! -d "$data/config/rpcs3/dev_flash/vsh/module" ]; then
-      mkdir -p "$data/config/rpcs3"
-      copy_seed "$seed/config/rpcs3/dev_flash" "$data/config/rpcs3/dev_flash"
-    fi
-    if [ -d "$seed/config/rpcs3/dev_hdd0/game" ] && [ ! -d "$data/config/rpcs3/dev_hdd0/game" ]; then
-      mkdir -p "$data/config/rpcs3/dev_hdd0"
-      copy_seed "$seed/config/rpcs3/dev_hdd0/game" "$data/config/rpcs3/dev_hdd0/game"
-    fi
-    copy_seed "$seed/launcher.json" "$data/launcher.json"
-    copy_seed "$seed/cache" "$data/cache"
-    if [ -d "$seed/config/rpcs3" ]; then
-      for f in patches GuiConfigs custom_configs patch_config.yml config.yml games.yml; do
-        copy_seed "$seed/config/rpcs3/$f" "$data/config/rpcs3/$f"
-      done
-    fi
-    SEED
-    )
-    seedHook=''${seedHook//@seed@/$out/share/gran-turismo-6-pc/seed}
-
-    makeWrapper ${python}/bin/python3 $out/bin/gt6-launcher \
+    mkdir -p "$out/bin" "$out/libexec"
+    makeWrapper ${python}/bin/python3 "$out/libexec/gt6-launcher" \
       --add-flags "-m gt6launcher" \
       --prefix PYTHONPATH : "$out/share/gran-turismo-6-pc" \
       --prefix LD_LIBRARY_PATH : "${sdlLibPath}" \
       --prefix PATH : "${lib.makeBinPath [ xdg-user-dirs ]}" \
-      --set-default GT6L_RPCS3 "$out/bin/rpcs3-gt6" \
-      --set-default SSL_CERT_FILE "${cacert}/etc/ssl/certs/ca-bundle.crt" \
-      --run "$seedHook"
+      --set GT6L_RPCS3 "$out/bin/rpcs3-gt6" \
+      ${
+        lib.optionalString (gameFiles != null) ''
+          --set GT6L_PREPARED_GAME ${lib.escapeShellArg (toString gameFiles)} \
+        ''
+      }--set-default SSL_CERT_FILE "${cacert}/etc/ssl/certs/ca-bundle.crt"
+
+    substitute ${./launcher.sh} "$out/bin/gt6-launcher" \
+      --replace-fail @shell@ "${stdenv.shell}" \
+      --replace-fail @bwrap@ "${bubblewrap}/bin/bwrap" \
+      --replace-fail @flock@ "${util-linux}/bin/flock" \
+      --replace-fail @realpath@ "${lib.getExe' coreutils "realpath"}" \
+      --replace-fail @hasGame@ "${if gameFiles != null then "yes" else "no"}" \
+      --replace-fail @out@ "$out"
+    chmod +x "$out/bin/gt6-launcher"
 
     # find_rpcs3 treats a binary whose name contains "gt6" as the patched build.
     makeWrapper ${rpcs3Gt6}/bin/rpcs3 $out/bin/rpcs3-gt6
 
     # Portable same-arch preparation: install firmware (and the EU update chain
-    # when gameFiles is available) into a seed tree that the wrapper copies on
-    # first launch. PPU/SPU LLVM caches are precompiled below when gameFiles is set.
+    # when gameFiles is available) into the store-backed data tree used at
+    # launch. PPU/SPU LLVM caches are precompiled below when gameFiles is set.
     seed=$out/share/gran-turismo-6-pc/seed
     export GT6L_HOME="$seed"
     export GT6L_RPCS3="$out/bin/rpcs3-gt6"
@@ -262,7 +249,7 @@ stdenv.mkDerivation {
     export SSL_CERT_FILE="${cacert}/etc/ssl/certs/ca-bundle.crt"
     mkdir -p "$seed"
     echo "=== seed: install PS3 firmware ${ps3FirmwareVersion} ==="
-    "$out/bin/gt6-launcher" firmware \
+    "$out/libexec/gt6-launcher" firmware \
       "$out/share/gran-turismo-6-pc/gt6launcher/data/firmware/PS3UPDAT.PUP"
     ${lib.optionalString (gameFiles != null) ''
       echo "=== seed: register game dump and install BCES01893 → 01.22 ==="
@@ -271,12 +258,12 @@ stdenv.mkDerivation {
       mkdir -p "$seed/downloads/BCES01893"
       cp -a "$out/share/gran-turismo-6-pc/gt6launcher/data/updates/BCES01893/." \
         "$seed/downloads/BCES01893/"
-      "$out/bin/gt6-launcher" add-game ${lib.escapeShellArg (toString gameFiles)}
-      "$out/bin/gt6-launcher" updates BCES01893 --target 01.22
+      "$out/libexec/gt6-launcher" add-game ${lib.escapeShellArg (toString gameFiles)}
+      "$out/libexec/gt6-launcher" updates BCES01893 --target 01.22
       # Stage patch DBs into the launcher data dir so prepare() does not fetch.
       mkdir -p "$seed/patches"
       cp -a "$out/share/gran-turismo-6-pc/gt6launcher/data/patches/." "$seed/patches/"
-      "$out/bin/gt6-launcher" prepare BCES01893
+      "$out/libexec/gt6-launcher" prepare BCES01893
       # Disc path for RPCS3 (PS3_GAME marker). Needed when booting the update EBOOT.
       printf 'BCES01893: %s/./\n' ${lib.escapeShellArg (toString gameFiles + "/PS3_GAME")} \
         > "$seed/config/rpcs3/games.yml"
@@ -381,6 +368,7 @@ stdenv.mkDerivation {
     runHook preInstallCheck
 
     export HOME="$TMPDIR/gt6-home"
+    export GT6L_HOME="$out/share/gran-turismo-6-pc/seed"
     export XDG_DATA_HOME="$HOME/.local/share"
     export XDG_CONFIG_HOME="$HOME/.config"
     export PATH="$out/bin:$PATH"
@@ -398,17 +386,66 @@ stdenv.mkDerivation {
     assert args == ["gt6-launcher", "play"], args
     env = os.environ.copy()
     del env["PYTHONPATH"]
-    subprocess.run([*args, "--help"], cwd=Path.home(), env=env, check=True)
+    subprocess.run([os.environ["out"] + "/libexec/" + args[0], *args[1:], "--help"],
+                   cwd=Path.home(), env=env, check=True)
     PY
     test -d "$out/share/gran-turismo-6-pc/seed/config/rpcs3/dev_flash/vsh/module"
     test -f "$out/share/gran-turismo-6-pc/gt6launcher/data/patches/patch.yml"
     test -f "$out/share/gran-turismo-6-pc/gt6launcher/data/patches/imported_patch.yml"
     test -e "$out/share/gran-turismo-6-pc/gt6launcher/data/updates/BCES01893/EP9001-BCES01893_00-0000000000000000-A0122-V0100-PE.pkg"
     ${lib.optionalString (gameFiles != null) ''
+      if "$out/bin/gt6-launcher" updates; then
+        echo "the prepared package accepted a runtime update command" >&2
+        exit 1
+      fi
       test -d "$out/share/gran-turismo-6-pc/seed/config/rpcs3/dev_hdd0/game/BCES01893"
       test -d "$out/share/gran-turismo-6-pc/seed/cache/rpcs3/cache/BCES01893"
       test -n "$(find "$out/share/gran-turismo-6-pc/seed/cache/rpcs3/cache" -name '*x86-64-v3*' -print -quit)"
-      ${python}/bin/python3 -c "import json; d=json.load(open('$out/share/gran-turismo-6-pc/seed/launcher.json')); assert any(x.startswith('BCES01893|01.22|') for x in d.get('compiled',[])), d.get('compiled')"
+      ${python}/bin/python3 -c "import json; d=json.load(open('$out/share/gran-turismo-6-pc/seed/launcher.json')); assert 'BCES01893|01.22|rpcs3-gt6|Mega' in d['compiled'], d['compiled']"
+      ${python}/bin/python3 - <<'PY'
+      import os
+      import yaml
+      cfg = yaml.safe_load(open(os.environ["out"] + "/share/gran-turismo-6-pc/seed/config/rpcs3/custom_configs/config_BCES01893.yml"))
+      vid = cfg["Video"]
+      assert vid["Force CPU Blit"] is True, vid
+      assert vid["Write Color Buffers"] is False, vid
+      assert vid["Read Color Buffers"] is False, vid
+      assert vid["Resolution Scale"] == 100, vid
+      assert vid["Output Scaling Mode"] == "FidelityFX Super Resolution", vid
+      assert vid["Vulkan"]["Asynchronous Texture Streaming"] is True, vid["Vulkan"]
+      assert vid["Vulkan"]["Use Re-BAR for GPU uploads"] is True, vid["Vulkan"]
+      PY
+      QT_QPA_PLATFORM=offscreen GT6L_RPCS3="$out/bin/rpcs3-gt6" \
+        GT6L_PREPARED_GAME=${lib.escapeShellArg (toString gameFiles)} \
+        FONTCONFIG_FILE="${makeFontsConf { fontDirectories = [ dejavu_fonts ]; }}" \
+        PYTHONPATH="$out/share/gran-turismo-6-pc" ${python}/bin/python3 -X faulthandler - <<'PY'
+      import os
+
+      from PySide6.QtCore import QTimer
+      from PySide6.QtWidgets import QApplication
+      from gt6launcher import ui
+
+      class CheckedWindow(ui.MainWindow):
+          def __init__(self):
+              super().__init__()
+              for attr in ("fw_btn", "fw_lbl", "game_box", "games_lbl", "upd_btn", "upd_lbl", "target_box",
+                           "parallel_spin", "delete_pkgs", "auto_opt_btn", "restore_opt_btn"):
+                  assert not hasattr(self, attr), f"unexpected prep UI widget: {attr}"
+              assert "spu_block_size" not in self.ctl, self.ctl.keys()
+              assert self.s.spu_block_size == "Mega", self.s.spu_block_size
+              assert self.s.render_path == "cpu_blit", self.s.render_path
+              assert self.current().image.path == os.environ["GT6L_PREPARED_GAME"]
+              assert self.play_btn.isEnabled()
+              QTimer.singleShot(0, QApplication.instance().quit)
+
+          def _load_patch_index(self):
+              # The patch index is unrelated to launch readiness and uses a worker thread.
+              self._patch_index = []
+              self._fill_patch_list()
+
+      ui.MainWindow = CheckedWindow
+      assert ui.main() == 0
+      PY
     ''}
 
     runHook postInstallCheck
@@ -442,9 +479,9 @@ stdenv.mkDerivation {
       that update chain into a seed RPCS3 data tree for x86_64-linux and
       headlessly precompiles PPU/SPU LLVM caches for x86-64-v3 (Null renderer,
       no GPU). GPU shader caches still build at runtime.
-      First launch copies the seed into the user data directory. Recompilation
-      UI is hidden at runtime. It includes no game disc image or keys of its
-      own: point the launcher at your own dump/ISO.
+      The launcher reads the prepared tree through a rootless overlay. Linux
+      user namespaces and writable overlayfs support are required. Recompilation
+      controls are hidden and Play uses the configured gameFiles input.
     '';
     homepage = "https://github.com/Mabec-games/Gran-Turismo-6-PC";
     changelog = "https://github.com/Mabec-games/Gran-Turismo-6-PC/releases/tag/v${version}";

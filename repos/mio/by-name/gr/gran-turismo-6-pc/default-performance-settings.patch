@@ -1,0 +1,51 @@
+--- a/gt6launcher/profile.py
++++ b/gt6launcher/profile.py
+@@ -442,18 +442,18 @@
+     # display
+     fullscreen: bool = True
+     output_resolution: str = "1920x1080"   # PS3 video output mode
+-    resolution_scale: int = 150
++    resolution_scale: int = 100
+     aspect: str = "16:9"
+-    aa: str = "mlaa_sharp"
+-    upscaler: str = "bilinear"
+-    cas_sharpening: int = 50
++    aa: str = "off"
++    upscaler: str = "fsr"
++    cas_sharpening: int = 60
+     anisotropic: int = 16
+     frame_mode: str = "60"
+     unlock_menu_fps: bool = True
+     motion_blur: str = "stock"
+-    depth_of_field: bool = True
+-    shadows: str = "sharp"
+-    lamp_glare: float = 1.0
++    depth_of_field: bool = False
++    shadows: str = "stock"
++    lamp_glare: float = 0.0
+     fov_bumper: int = 0
+     fov_cockpit: int = 0
+     fov_roof: int = 0
+@@ -462,18 +462,18 @@
+     # emulation
+     renderer: str = "Vulkan"
+     gpu_adapter: str = ""            # empty = RPCS3 default
+-    spu_block_size: str = field(default_factory=default_spu_block_size)
++    spu_block_size: str = "Mega"
+     thread_scheduler: str = "Operating System"
+     zcull_queries_disabled: bool = True   # see auto-config note (Issues #40, #42)
+     strict_rendering: bool = False
+     zcull_accuracy: str = "Approximate"
+-    render_path: str = "auto"       # never all three of WCB/RCB/CPU blit together (RPCS3 wiki)
++    render_path: str = "cpu_blit"   # Force CPU Blit + Speedboost avoids WCB/RCB PCIe readback stalls
+     accurate_rsx_reservation: bool = True
+     multithreaded_rsx: bool = False
+-    async_texture_streaming: bool = False
++    async_texture_streaming: bool = True
+     # Vulkan uploads through Resizable BAR memory (#74). Off by default, as in RPCS3; RPCS3 falls
+     # back to normal memory when the BAR is too small, so it is safe to turn on
+-    use_rebar: bool = False
++    use_rebar: bool = True
+     # GT6 binds tiled RSX memory (cellGcmSetTile); without this the race standings/name
+     # strip and other HUD text can show coloured noise blocks
+     handle_tiled_memory: bool = True
