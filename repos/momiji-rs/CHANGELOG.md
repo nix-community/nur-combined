@@ -11,13 +11,25 @@ Conformance is tracked separately as a ratchet against the official
 
 ## [Unreleased]
 
+## [0.23.3] - 2026-12-17
+
 ### Fixed
 
-- `FsImporter` now resolves canonical paths to their real on-disk casing on
-  Windows and macOS without following symlinks (matching Dart Sass, `#332`),
-  instead of lowercasing paths on Windows. This fixes failures in
-  case-sensitive Windows directories and deduplicates differently-cased imports
-  on case-insensitive macOS volumes.
+- `FsImporter` and the JS/WASM/NAPI front-ends resolve canonical paths to
+  their real on-disk casing on Windows and macOS without following symlinks
+  (matching Dart Sass 1.104.1, `#332`), fixing failures in case-sensitive
+  Windows directories and deduplicating differently-cased imports on
+  case-insensitive macOS volumes.
+- Diagnostics preserve both raw and canonical working-directory spellings
+  (including across the WASM bridge) so relative stack frames stay clean when
+  the host working directory uses short names or alternate casing, while CLI
+  source maps keep lexical output directories on macOS and resolve Windows
+  8.3 short paths.
+- Native and npm `--watch` modes refresh output exclusions across casing
+  changes, reconcile directory and dependency keys when missing load paths
+  appear or loaded dependencies undergo case-only or APFS-equivalent renames,
+  and prevent dangling case-differing output symlinks from recreating deleted
+  sources on macOS.
 
 ## [0.23.2] - 2026-12-15
 
@@ -4602,7 +4614,8 @@ real-world SCSS byte-identically to dart-sass.
 - Distribution: CLI binary (prebuilt via cargo-dist), library crate, and a
   zero-dependency WebAssembly build published to npm as `@momiji-rs/sasso`.
 
-[Unreleased]: https://github.com/momiji-rs/sasso/compare/v0.23.2...HEAD
+[Unreleased]: https://github.com/momiji-rs/sasso/compare/v0.23.3...HEAD
+[0.23.3]: https://github.com/momiji-rs/sasso/compare/v0.23.2...v0.23.3
 [0.23.2]: https://github.com/momiji-rs/sasso/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/momiji-rs/sasso/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/momiji-rs/sasso/compare/v0.22.3...v0.23.0
