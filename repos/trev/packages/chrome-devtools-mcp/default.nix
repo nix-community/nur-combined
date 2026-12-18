@@ -12,11 +12,11 @@
 # package instead, it is fully bundled and has no runtime dependencies
 stdenvNoCC.mkDerivation (final: {
   pname = "chrome-devtools-mcp";
-  version = "1.16.0";
+  version = "1.17.0";
 
   src = fetchzip {
     url = "https://registry.npmjs.org/chrome-devtools-mcp/-/chrome-devtools-mcp-${final.version}.tgz";
-    hash = "sha256-VeFe66iwIRPcJLBoTnj6T2Mj4oBHZ/FQT1rMqb4QeYE=";
+    hash = "sha256-e1rQfBjlCskSErZyNhObpNL/7b83WNnJCAcPfqhh4EQ=";
   };
 
   nativeBuildInputs = [ makeWrapper ];
