@@ -75,10 +75,25 @@ let
   mkOverrideDefault = lib.mkOverride 900;
 in
 {
-  # patch systemd module to not populate /etc/nsswitch.conf
-  # (i.e. system.{nssDatabases,nssModules}, processed by <repo:nixos/nixpkgs:nixos/modules/config/nsswitch.nix>).
-  # nsswitch.conf is a glibc-only thing, and i'd like to preserve compatibilty with musl, go, etc.
   disabledModules = [
+    # don't populate these env vars by default:
+    # - NIXPKGS_CONFIG
+    # - PATH
+    # - INFOPATH
+    # - QTWEBKIT_PLUGIN_PATH
+    # - GTK_PATH
+    # - XDG_CONFIG_DIRS
+    # - XDG_DATA_DIRS
+    # - LIBEXEC_PATH
+    # - NIX_USER_PROFILE_DIR
+    # - NIX_PROFILES
+    # and don't link these paths into the env:
+    # - /lib/gtk-{2.0,3.0.4.0}  (they're all empty)
+    # we fix this up further down
+    "programs/environment.nix"
+    # patch systemd module to not populate /etc/nsswitch.conf
+    # (i.e. system.{nssDatabases,nssModules}, processed by <repo:nixos/nixpkgs:nixos/modules/config/nsswitch.nix>).
+    # nsswitch.conf is a glibc-only thing, and i'd like to preserve compatibilty with musl, go, etc.
     "system/boot/systemd.nix"
   ];
   imports = [
@@ -257,17 +272,39 @@ in
     # disable non-required packages like nano, perl, rsync, strace
     environment.defaultPackages = [ ];
 
-    # remove all the non-existent default directories from XDG_DATA_DIRS, XDG_CONFIG_DIRS to simplify debugging.
-    # this is defaulted in <repo:nixos/nixpkgs:nixos/modules/programs/environment.nix>,
-    # without being gated by any higher config.
+    # restore just what we want, from <repo:nixos/nixpkgs:nixos/modules/programs/environment.nix>.
+    # it was blacklisted above, because it ships non-existent default directories in XDG_DATA_DIRS, XDG_CONFIG_DIRS, etc.
+    # `mkForce` because other places write to this (e.g. <repo:nixos/nixpkgs:nixos/modules/config/users-groups.nix>).
     environment.profiles = lib.mkForce [
       "/etc/profiles/per-user/$USER"
       "/run/current-system/sw"
     ];
 
+    # environment.sessionVariables = {
+    #   XDG_CONFIG_DIRS = [ "/etc/xdg" ];
+    # };
+
+    # select just the variables we actually want, from <repo:nixos/nixpkgs:nixos/modules/programs/environment.nix>
+    environment.profileRelativeSessionVariables = {
+      PATH = [ "/bin" ];
+      INFOPATH = [
+        # "/info" # nothing uses this bare directory
+        "/share/info"
+      ];
+      # QTWEBKIT_PLUGIN_PATH = [ "/lib/mozilla/plugins/" ];
+      # GTK_PATH = [
+      #   "/lib/gtk-2.0"
+      #   "/lib/gtk-3.0"
+      #   "/lib/gtk-4.0"
+      # ];
+      XDG_CONFIG_DIRS = [ "/etc/xdg" ];
+      XDG_DATA_DIRS = [ "/share" ];
+      # LIBEXEC_PATH = [ "/libexec" ];
+    };
+
     # NIXPKGS_CONFIG defaults to "/etc/nix/nixpkgs-config.nix" in <nixos/modules/programs/environment.nix>.
     # that's never existed on my system and everything does fine without it set empty (no nixpkgs API to forcibly *unset* it).
-    environment.variables.NIXPKGS_CONFIG = lib.mkForce "";
+    # environment.variables.NIXPKGS_CONFIG = lib.mkForce "";
     # XDG_CONFIG_DIRS defaults to "/etc/xdg", which doesn't exist.
     # in practice, pam appends the values i want to XDG_CONFIG_DIRS, though this approach causes an extra leading `:`
     # XXX(2025-06-06): some nixpkgs' systemd services actually depend on the default XDG_CONFIG_DIRS=/etc/xdg!

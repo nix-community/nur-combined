@@ -9,13 +9,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "model2vec";
-  version = "0.12.1";
+  version = "0.13.0";
 
   src = fetchFromGitHub {
     owner = "MinishLab";
     repo = "model2vec";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-fhwvbql1EVc8BrdD3ZBXwPHt16/NyNLjfVVxMwdkwpU=";
+    hash = "sha256-A17jO5kLPGg5rrU01HZC5AkK6CUvh8C4/jNNYhgnu9k=";
   };
 
   nativeBuildInputs = [

@@ -48,6 +48,8 @@
     # hashedPasswordFile = lib.mkIf (config.sops.secrets ? "colin-passwd") config.sops.secrets.colin-passwd.path;
 
     shell = lib.mkIf config.sane.programs.zsh.enableFor.user.colin config.sane.programs.zsh.package;
+    # nixos expects `programs.zsh.enable = true`, but I manage zsh manually.
+    ignoreShellProgramCheck = lib.mkIf config.sane.programs.zsh.enableFor.system true;
 
     # mount encrypted stuff at login
     # some other nix pam users:

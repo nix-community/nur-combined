@@ -8,13 +8,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "peerswap";
-  version = "3.99";
+  version = "7.0.2";
 
   src = fetchFromGitHub {
     owner = "ElementsProject";
     repo = "peerswap";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-mVse+97Q3EzLCgBwK2dXSD/LTUFGUe5W8p900G7ZOiI=";
+    hash = "sha256-07ZToMm28agfxh6ZIxx1eyBiTPrl7UYw9PQSVg7JmRs=";
   };
 
   subPackages = [
@@ -23,7 +23,7 @@ buildGoModule (finalAttrs: {
     "cmd/peerswap-plugin" # this becomes the actual `peerswap` binary
   ];
 
-  vendorHash = "sha256-42iyPebEAmBSWatXkopYqSuaQtwnn275tqRuw/6+mDM=";
+  vendorHash = "sha256-lB+KG9bLKLYXHEgwzBo6ZqRHcZU1UiziL3VGXLcztBg=";
   proxyVendor = true;
 
   postPatch = ''

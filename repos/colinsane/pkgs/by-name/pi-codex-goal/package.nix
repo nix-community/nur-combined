@@ -6,17 +6,17 @@
 }:
 mkPiExtension (finalAttrs: {
   pname = "pi-codex-goal";
-  version = "0.7.19";
+  version = "0.7.23";
 
   src = fetchFromGitHub {
     owner = "fitchmultz";
     repo = "pi-codex-goal";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-IU4r2rSrBGPSMM8R4hfubLVClfeAIKJ360WQod081BQ=";
+    hash = "sha256-3QJIEiy7BrgYhXtQtWsiLJFwnUD4nuVWaSejd4lVZU4=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-xzi/D6VQQOFM/mk0hediTWkl90M3DYzIy1s4gYE0vIQ=";
+  npmDepsHash = "sha256-rdKOvoQNVTyuF3nRxyAGshG3PB5XCmeKUrspbqRvUs0=";
 
   dontNpmBuild = true; # package.json defines no build script
 

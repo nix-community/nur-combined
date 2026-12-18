@@ -8,6 +8,7 @@
   libxkbcommon,
   pango,
   pkg-config,
+  scdoc,
   stdenv,
   wayland,
   wayland-scanner,
@@ -15,13 +16,13 @@
 
 stdenv.mkDerivation {
   pname = "wvkbd-mk";
-  version = "unstable-2024-01-01";
+  version = "0-unstable-2025-02-23";
 
   src = fetchFromGitHub {
     owner = "federvieh";
     repo = "wvkbd";
-    rev = "bf310be0509b8d217670ef8780765517726a4228";
-    hash = "sha256-xZ9HG0nwmLvHhwwXfnIO3UIzE0til54sNZ2aV6MEIuo=";
+    rev = "dc075753d568e24ccf57e552ea78d1642341864c";
+    hash = "sha256-x9ZTrnyZkzmw4JrwWBPtjzgxwBPAbqX5XvVin083orY=";
   };
 
   # tell it where to find pkg-config when cross-compiling:
@@ -32,6 +33,7 @@ stdenv.mkDerivation {
 
   nativeBuildInputs = [
     pkg-config
+    scdoc
     wayland-scanner
   ];
   buildInputs = [

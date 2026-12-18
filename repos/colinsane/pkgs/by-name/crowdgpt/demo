@@ -1,0 +1,214 @@
+#!/usr/bin/env -S NIX_BUILD_SHELL=/bin/sh nix-shell
+#!nix-shell -i python3 ../. -A static-nix-shell.mkPython3 --arg packages 'ps: [ ps.python3 ps.python3.pkgs.huggingface-hub ps.python3.pkgs.safetensors ps.python3.pkgs.torch ps.python3.pkgs.transformers ]'
+
+# the below demo is copied verbatim from
+# <https://huggingface.co/Vxtzq/Crowd-v1.6>
+#
+# before running, ensure 2 GB free disk space at ~/.cache/huggingface:
+# ```sh
+#     ln -s /tmp /home/colin/.cache/huggingface
+# ```
+
+import os
+
+os.environ["CUDA_LAUNCH_BLOCKING"] = "1"
+
+import math
+import os
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from transformers import AutoTokenizer
+from huggingface_hub import hf_hub_download
+from safetensors.torch import load_file
+
+
+VOCAB_SIZE = 151669
+DIM = 1536
+N_LAYERS = 24
+N_HEADS = 16
+N_KV_HEADS = 4
+HEAD_DIM = 96
+MAX_SEQ_LEN = 2048
+MLP_HIDDEN = 2560
+ENG_NUM_BUCKETS = 227865
+ROPE_THETA = 10000.0
+WEIGHT_TYING = True
+
+REPO_ID = "Vxtzq/Crowd-v1.6"
+MODEL_FILE = "model_bf16.safetensors"
+ENGRAM_FILE = "engram_bf16.safetensors"
+
+
+def rotate_half(x):
+    h = x.shape[-1] // 2
+    return torch.cat((-x[..., h:], x[..., :h]), dim=-1)
+
+
+def precompute_freqs(dim, sl, device):
+    inv = 1.0 / (ROPE_THETA ** (torch.arange(0, dim, 2, dtype=torch.float32) / dim))
+    f = torch.einsum("i,j->ij", torch.arange(sl, dtype=torch.float32), inv)
+    e = torch.cat((f, f), -1)
+    return e.cos()[None, None, :, :].to(device), e.sin()[None, None, :, :].to(device)
+
+
+class GroupedQueryAttention(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.nh = N_HEADS
+        self.nkv = N_KV_HEADS
+        self.nrep = N_HEADS // N_KV_HEADS
+        self.wq = nn.Linear(DIM, N_HEADS * HEAD_DIM, bias=False)
+        self.wk = nn.Linear(DIM, N_KV_HEADS * HEAD_DIM, bias=False)
+        self.wv = nn.Linear(DIM, N_KV_HEADS * HEAD_DIM, bias=False)
+        self.wo = nn.Linear(DIM, DIM, bias=False)
+
+    def forward(self, x, cos, sin):
+        B, T, C = x.size()
+        q = self.wq(x).view(B, T, self.nh, HEAD_DIM).transpose(1, 2)
+        k = self.wk(x).view(B, T, self.nkv, HEAD_DIM).transpose(1, 2)
+        v = self.wv(x).view(B, T, self.nkv, HEAD_DIM).transpose(1, 2)
+        ct, st = cos[:, :, :T, :], sin[:, :, :T, :]
+        q = q * ct + rotate_half(q) * st
+        k = k * ct + rotate_half(k) * st
+
+        k = k.repeat_interleave(self.nrep, dim=1)
+        v = v.repeat_interleave(self.nrep, dim=1)
+        o = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        return self.wo(o.transpose(1, 2).contiguous().view(B, T, C))
+
+
+class SwiGLU(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.w1 = nn.Linear(DIM, MLP_HIDDEN, bias=False)
+        self.w2 = nn.Linear(DIM, MLP_HIDDEN, bias=False)
+        self.w3 = nn.Linear(MLP_HIDDEN, DIM, bias=False)
+
+    def forward(self, x):
+        return self.w3(F.silu(self.w1(x)) * self.w2(x))
+
+
+class Block(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.ln_1 = nn.LayerNorm(DIM)
+        self.attn = GroupedQueryAttention()
+        self.ln_2 = nn.LayerNorm(DIM)
+        self.mlp = SwiGLU()
+
+    def forward(self, x, cos, sin):
+        x = x + self.attn(self.ln_1(x), cos, sin)
+        return x + self.mlp(self.ln_2(x))
+
+
+class EngramMemory(nn.Module):
+    def __init__(self, device):
+        super().__init__()
+        self.device = device
+        self.table = nn.Embedding(ENG_NUM_BUCKETS, DIM, sparse=True).to("cpu")
+        nn.init.normal_(self.table.weight, mean=0.0, std=0.02)
+
+    def forward(self, idx):
+        idx_cpu = idx.detach().cpu()
+        px = torch.cat([torch.zeros_like(idx_cpu[:, :1]), idx_cpu[:, :-1]], dim=1)
+        hi = (px * 1000003 + idx_cpu) % ENG_NUM_BUCKETS
+        uq, inv = torch.unique(hi.reshape(-1), return_inverse=True)
+        cr = self.table(uq)
+        out = cr[inv].view(idx.shape[0], idx.shape[1], DIM)
+        return out.to(self.device)
+
+
+class SotaGPT(nn.Module):
+    def __init__(self, device):
+        super().__init__()
+        self.device = device
+        self.wte = nn.Embedding(VOCAB_SIZE, DIM)
+        self.engram = EngramMemory(device)
+        self.blocks = nn.ModuleList([Block() for _ in range(N_LAYERS)])
+        self.ln_f = nn.LayerNorm(DIM)
+        self.lm_head = nn.Linear(DIM, VOCAB_SIZE, bias=False)
+        if WEIGHT_TYING:
+            self.wte.weight = self.lm_head.weight
+        # Precompute RoPE
+        cos, sin = precompute_freqs(HEAD_DIM, MAX_SEQ_LEN, device)
+        self.register_buffer("freqs_cos", cos)
+        self.register_buffer("freqs_sin", sin)
+
+    def forward(self, idx):
+        B, T = idx.shape
+        x = self.wte(idx.to(self.device))
+        x = x + self.engram(idx)
+        cos, sin = self.freqs_cos, self.freqs_sin
+        for block in self.blocks:
+            x = block(x, cos, sin)
+        x = self.ln_f(x)
+        logits = self.lm_head(x)
+        return logits
+
+    def load_base_weights(self, flat_tensor):
+        o = 0
+        for n, p in self.named_parameters():
+            if n.startswith("engram."):
+                continue
+            s = p.numel()
+            src = flat_tensor[o : o + s].view(p.shape)
+            p.data.copy_(src.to(device=p.device, dtype=p.dtype))
+            o += s
+
+
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print(f"Using device: {device}")
+
+print("Downloading model weights...")
+model_path = hf_hub_download(repo_id=REPO_ID, filename=MODEL_FILE)
+engram_path = hf_hub_download(repo_id=REPO_ID, filename=ENGRAM_FILE)
+
+print("Loading safetensors...")
+model_tensors = load_file(model_path)
+engram_tensors = load_file(engram_path)
+
+
+def get_flat(tensors, name):
+    if "weights" in tensors:
+        return tensors["weights"].contiguous().view(-1)
+    if "flat" in tensors:
+        return tensors["flat"].contiguous().view(-1)
+    return next(iter(tensors.values())).contiguous().view(-1)
+
+
+flat_model = get_flat(model_tensors, "model")
+flat_engram = get_flat(engram_tensors, "engram")
+
+print("Building model...")
+model = SotaGPT(device)
+model.load_base_weights(flat_model)
+
+model.engram.table.weight.data.copy_(flat_engram.view(ENG_NUM_BUCKETS, DIM))
+model.eval()
+model.to(device)
+model.engram.table.to("cpu")
+
+
+print("Loading tokenizer...")
+tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen3-0.6B")
+
+
+prompt = "The future of AI is"
+inputs = tokenizer(prompt, return_tensors="pt").to(device)
+input_ids = inputs["input_ids"]
+
+print(f"\nPrompt: {prompt!r}")
+print("Generating (output might be bad)...\n")
+
+max_new_tokens = 50
+generated = input_ids
+with torch.no_grad():
+    for _ in range(max_new_tokens):
+        logits = model(generated)
+        next_token = logits[:, -1, :].argmax(dim=-1, keepdim=True)
+        generated = torch.cat([generated, next_token], dim=1)
+        if next_token.item() == tokenizer.eos_token_id:
+            break
+output_text = tokenizer.decode(generated[0], skip_special_tokens=True)
+print(output_text)

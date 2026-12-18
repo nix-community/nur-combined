@@ -7,12 +7,12 @@
   pkgs,
 }:
 let
-  version = "0-unstable-2026-12-08";
+  version = "0-unstable-2026-12-14";
   src = fetchFromGitHub {
     owner = "vanilla-mobile-nixos";
     repo = "vanilla-mobile-nixos";
-    rev = "ef8d603afa8f67753ae9ec34028f8a806d696d00";
-    hash = "sha256-3YkZtck4r1rDfzhWsmecKEJCNc58VoT3rlem2pfX85I=";
+    rev = "39b6dbc2d39a1efccb04309c0950d60ae855bee2";
+    hash = "sha256-Ixqv4z9wtBCtU5NgMVVzrIY7WTSMYCYDeh0Yqcb7A08=";
   };
   flake = flake-inputs.import-flake {
     inherit src;

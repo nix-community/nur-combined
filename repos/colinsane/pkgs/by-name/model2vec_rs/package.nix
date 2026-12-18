@@ -26,18 +26,18 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "model2vec_rs";
-  version = "0.6.0";
+  version = "0.6.1";
 
   src = fetchFromGitHub {
     owner = "MinishLab";
     repo = "model2vec-rs";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-a1EjkL0KtGt5cEDJoRbSzi0FrlEcvEWtf52euJpXRak=";
+    hash = "sha256-HNOSSDwPmdQ1UBC2IMA0JMKE0eQREK+0/bTSVgvPEX0=";
   };
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) cargoRoot src;
-    hash = "sha256-xSM+EgmYwJBld7jjMzYrsHWN256D13C/250IW+Y0qQk=";
+    hash = "sha256-VXoldy9wq9rNU6APF/HrjDd5ybLLmGebjd0rXqY8H8c=";
   };
 
   buildAndTestSubdir = "python"; # for pypaInstallHook

@@ -26,7 +26,7 @@ in
       "ssh-agent"
     ];
 
-    env.SSH_AUTH_SOCK = "/run/user/colin/ssh-agent/agent";
+    env.SSH_AUTH_SOCK = "$XDG_RUNTIME_DIR/ssh-agent/agent";
 
     services.ssh-agent = {
       description = "ssh-agent authentication agent";

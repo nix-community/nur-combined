@@ -30,7 +30,7 @@ lib.recurseIntoAttrs (
       update-feed = static-nix-shell.mkPython3 {
         pname = "update-feed";
         srcRoot = ./.;
-        pkgs = {
+        packages = {
           inherit
             feedsearch-crawler
             podcastindex-db

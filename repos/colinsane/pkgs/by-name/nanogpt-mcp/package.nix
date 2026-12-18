@@ -7,14 +7,14 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "nanogpt-mcp";
-  version = "1.7.0";
+  version = "1.8.0";
 
   src = fetchzip {
     url = "https://registry.npmjs.org/@nanogpt/mcp/-/mcp-${finalAttrs.version}.tgz";
-    hash = "sha256-yv10iGJ5wXAiAVauPdEoBlmXGRY2ECAUSmJ79PH4ed8=";
+    hash = "sha256-B2wKq6WA0VHtSI4kTPzTFsxVIzGUDSrVwVZNcwjzzyk=";
   };
 
-  npmDepsHash = "sha256-jyWIXMoBDRtC3h9+LKkhfTQJC90Koiq3QMA84rt8rdc=";
+  npmDepsHash = "sha256-iQlaoBAWI2Z2WBi5qR/QUvORwwHcDCTxQYyQYiQo/EE=";
   dontNpmBuild = true;
 
   # generate package-lock.json with:
@@ -33,5 +33,6 @@ buildNpmPackage (finalAttrs: {
     description = "NanoGPT MCP server for Crush";
     homepage = "https://docs.nano-gpt.com/api-reference/miscellaneous/mcp-server#nanogpt-mcp-server";
     maintainers = with lib.maintainers; [ colinsane ];
+    platforms = lib.platforms.linux;
   };
 })

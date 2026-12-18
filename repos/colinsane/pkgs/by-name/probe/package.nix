@@ -9,13 +9,13 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "probe";
-  version = "0.6.0-rc347";
+  version = "0.6.0-rc348";
 
   src = fetchFromGitHub {
     owner = "probelabs";
     repo = "probe";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-XIcDw23NFk5M3QLnkKh6yhz+NCF12O5o1g/TK5Jn4eA=";
+    hash = "sha256-M+vBkLsvfkoWqTvHC/RUNaXLA6KhiX3uuoLj7Fn6yrw=";
   };
 
   # upstream does not ship a Cargo.lock, so we provide our own (generated with

@@ -7,21 +7,21 @@
   nix-update-script,
   perl,
   procps,
-  rustPlatform,
+  rustPackages_1_100,
 }:
 
-rustPlatform.buildRustPackage (finalAttrs: {
+rustPackages_1_100.rustPlatform.buildRustPackage (finalAttrs: {
   pname = "mcpls";
-  version = "0.10.0";
+  version = "0.11.0";
 
   src = fetchFromGitHub {
     owner = "bug-ops";
     repo = "mcpls";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-vq2uh4OTur7lJp83TegBqHblb2+nJjcx1DjBqTZHVRU=";
+    hash = "sha256-UsHl0foHAHW8n8ypbKONrvzd2ADhthERHwiOnP/KdTg=";
   };
 
-  cargoHash = "sha256-9a7ww4rKXx5Jtw+wTc4jZJg8WYei5YNGUw0gBRtOBUA=";
+  cargoHash = "sha256-Mj+wNKdO8N6K7bfvECzEwk5ac8CpiTZrrun+DRxD6UQ=";
 
   postPatch = ''
     substituteInPlace \

@@ -5,13 +5,23 @@
   ...
 }@callArgs:
 let
-  llama-cpp' = llama-cpp.override (
-    removeAttrs callArgs [
-      # "lib"
-      "llama-cpp"
-      "nix-update-script"
-    ]
-  );
+  callArgs' = removeAttrs callArgs [
+    # "lib"
+    "llama-cpp"
+    "nix-update-script"
+  ];
+  mkOverridable =
+    llama:
+    (llama.overrideAttrs (prevAttrs: {
+      passthru = (prevAttrs.passthru or { }) // {
+        # this `llama` has allready had its `overrideAttrs` called.
+        withVulkan = mkOverridable (llama.override { vulkanSupport = true; });
+      };
+    }))
+    // {
+      overrideAttrs = arg: mkOverridable (llama.overrideAttrs arg);
+    };
+  llama-cpp' = mkOverridable (llama-cpp.override callArgs');
 in
 llama-cpp'.overrideAttrs (
   finalAttrs: prevAttrs: {

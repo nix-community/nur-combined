@@ -123,4 +123,17 @@ _self: super: {
       OMP_NUM_THREADS = "1";
     };
   });
+
+  zstd = super.zstd.overrideAttrs (prevAttrs: {
+    # playTests runs `zstd -T0`, which auto-detects every host core.  On a
+    # high-core builder (256 physical cores here) the per-thread compression
+    # contexts exhaust the 32-bit address space:
+    #   zstd: error 11 : Allocation error : not enough memory
+    # Use a fixed worker count instead, as suggested upstream:
+    # <https://github.com/meta/zstd/issues/2528>
+    postPatch = (prevAttrs.postPatch or "") + ''
+      substituteInPlace tests/playTests.sh \
+        --replace-fail '-T0' '-T4'
+    '';
+  });
 }

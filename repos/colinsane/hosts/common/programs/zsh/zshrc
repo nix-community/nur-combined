@@ -1,74 +1,22 @@
 # zsh/prezto complains if zshrc doesn't exist or is empty;
 # preserve this comment to prevent that from ever happening.
 
-HISTFILE="$HOME/.local/share/zsh/history"
-HISTSIZE=1000000
-SAVEHIST=1000000
-
-# auto-cd into any of these dirs by typing them and pressing 'enter'.
-# in case of ambiguity, prefix with ~ e.g. ~3rd.
-hash -d 3rd="$HOME/dev/3rd"
-hash -d dev="$HOME/dev"
-hash -d knowledge="$HOME/knowledge"
-hash -d nixos="$HOME/nixos/master"
-hash -d nixpkgs="$HOME/ref/repos/NixOS/nixpkgs/master"
-hash -d ref="$HOME/ref"
-hash -d secrets="$HOME/knowledge/secrets"
-hash -d tmp="$HOME/tmp"
-hash -d uninsane="$HOME/dev/uninsane"
-hash -d Videos="$HOME/Videos"
-
-# emulate bash keybindings
-bindkey -e
-# emulate vim keybindings (a.k.a. `setopt VI`)
-# bindkey -v
-
-# fixup bindings not handled by bash, see: <https://wiki.archlinux.org/title/Zsh#Key_bindings>
-# `bindkey -e` seems to define most of the `key` array. everything in the Arch defaults except for these:
-if [[ -z "${key[Backspace]}" ]]; then
-  key[Backspace]="${terminfo[kbs]}"
+# only execute this file once per shell.
+if [ -n "${__ETC_ZSHENV_SOURCED-}" ]; then
+  return
 fi
-if [[ -z "${key[Control-Left]}" ]]; then
-  key[Control-Left]="${terminfo[kLFT5]}"
-fi
-if [[ -z "${key[Control-Right]}" ]]; then
-  key[Control-Right]="${terminfo[kRIT5]}"
-fi
-if [[ -z "${key[Shift-Tab]}" ]]; then
-  key[Shift-Tab]="${terminfo[kcbt]}"
+__ETC_ZSHENV_SOURCED=1
+
+# source initial environment, e.g. $PATH.
+# do this early, as rc.d files may assume certain binaries to already be present ambiently.
+# /etc/set-environment itself exports `__NIXOS_SET_ENVIRONMENT_DONE` when sourced
+# also available as ${config.system.build.setEnvironment}
+if [ -z "${__NIXOS_SET_ENVIRONMENT_DONE-}" ] && [ -e /etc/set-environment ]; then
+  source /etc/set-environment
+  # N.B. ~/.config/environment.d is sourced by ~/.profile, later in the init process.
 fi
 
-# XXX(2025-04-12): Control-Left and Control-Right sometimes _still_ don't exist (e.g. raw TTYs, ssh).
-# build them from `^` + `Left` instead:
-if [[ -z "${key[Left]}" ]]; then
-  key[Left]="${terminfo[kcub1]}"
-fi
-if [[ -z "${key[Right]}" ]]; then
-  key[Right]="${terminfo[kcuf1]}"
-fi
-if [[ -z "${key[Control-Left]}" ]] && [[ -n "${key[Left]}" ]]; then
-  key[Control-Left]="^${key[Left]}"
-fi
-if [[ -z "${key[Control-Right]}" ]] && [[ -n "${key[Right]}" ]]; then
-  key[Control-Right]="^${key[Right]}"
-fi
-
-bindkey -- "${key[Delete]}"         delete-char
-bindkey -- "${key[Control-Left]}"   backward-word
-bindkey -- "${key[Control-Right]}"  forward-word
-
-# or manually recreate what i care about...
-# key[Left]=${terminfo[kcub1]}
-# key[Right]=${terminfo[kcuf1]}
-# bindkey '^R'               history-incremental-search-backward
-# bindkey '^A'               beginning-of-line
-# bindkey '^E'               end-of-line
-# bindkey "^${key[Left]}"    backward-word
-# bindkey "^${key[Right]}"   forward-word
-
-# disable "flow control" (Ctrl+S to suspend terminal, Ctrl+Q to resume).
-# see: <https://forum.endeavouros.com/t/alacritty-flow-control-turn-off/6199/12>
-stty -ixon
+# TODO: should the below be guarded, to only run once per shell?
 
 # allow extensions (e.g. starship) to hook zsh startup
 # `(N)` at the end of a glob means to not error on zero matches

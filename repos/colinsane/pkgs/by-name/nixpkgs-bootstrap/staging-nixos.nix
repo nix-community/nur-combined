@@ -2,8 +2,8 @@
   mkNixpkgs ? import ./mkNixpkgs.nix { },
 }:
 mkNixpkgs {
-  rev = "bedf3967df353cfabda4a2a24d0ac2809e1dfc83";
-  sha256 = "sha256-CW7jEBlxx+R+VUi42xWBHKKDV6UkJR7KJA7nvWPG4us=";
-  version = "unstable-2026-12-10";
+  rev = "ffa100009db302ee9e60a2e2ae82e1816af9f976";
+  sha256 = "sha256-VnKeCJEhDwTc76lXF/Fei0+rL0vxhz0AjH0OeNaxAIM=";
+  version = "unstable-2026-12-16";
   branch = "staging-nixos";
 }

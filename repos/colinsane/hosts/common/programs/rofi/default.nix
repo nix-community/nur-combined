@@ -22,7 +22,7 @@
 # - <https://github.com/jluttine/rofi-power-menu>
 # - <https://github.com/ceuk/rofi-screenshot>
 # - <https://gitlab.com/DamienCassou/rofi-pulse-select>
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 let
   rofi-unwrapped = pkgs.rofi-unwrapped.overrideAttrs (prevAttrs: {
     # patches = (prevAttrs.patches or []) ++ [
@@ -49,13 +49,6 @@ let
     #   #   hash = "sha256-BzVAMBz4XSYLFN6Gz7HW+2ACrszvjCDK7RBt4rXxnOk=";
     #   # })
     # ];
-
-    version =
-      lib.warnIf (lib.versionOlder "2.1.1" prevAttrs.version) "rofi outdated: remove override?"
-        "2.1.1";
-    src = prevAttrs.src.overrideAttrs {
-      hash = "sha256-5XFz01UtF1LUR5Hcvdcs+svSQGedzDYgnUSt7iN3cV4=";
-    };
 
     mesonFlags = (prevAttrs.mesonFlags or [ ]) ++ [
       # i want `gio-launch: false`, so that rofi will use my `rofi-run-command`, but as of 2.1.1 that

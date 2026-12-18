@@ -24,13 +24,13 @@ in
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "semble";
-  version = "0.9.0";
+  version = "0.9.2";
 
   src = fetchFromGitHub {
     owner = "MinishLab";
     repo = "semble";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-LRRH3I+aCRIq5qqY1NEExxqgD+Jq3k6D27h5+5x3Y4g=";
+    hash = "sha256-6HZCE8Tvf2kSWRcNQQZigSexJN0KZ0A4VZlNVX/84Gc=";
   };
 
   nativeBuildInputs = [

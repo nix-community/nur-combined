@@ -451,6 +451,26 @@ prev.lib.composeManyExtensions [
       #   ];
       # });
 
+      # 2026-12-15: upstreaming is unblocked; fixed upstream for versions > 3.6.3
+      # knot-dns probes ML-DSA-44 support with an AC_RUN_IFELSE that has no cross-compiling branch:
+      # > configure: error: cannot run test program while cross compiling
+      # backport the upstream fix which reads the result from a cache variable instead.
+      knot-dns = prev.knot-dns.overrideAttrs (prevAttrs: {
+        patches =
+          (prevAttrs.patches or [ ])
+          ++
+            lib.warnIf (lib.versionOlder "3.6.3" prevAttrs.version)
+              "knot-dns is updated; remove overlays/cross.nix patch?"
+              [
+                (fetchpatch {
+                  url = "https://gitlab.nic.cz/knot/knot-dns/-/commit/3ff074839210a51dbbea315445cdbcd62772e815.patch";
+                  hash = "sha256-8CurCUyEEkqSWpk1ewJ3gScSOtJkrLFZn22W2enMB+w=";
+                })
+              ];
+        # native builds resolve this test to "no" (nixpkgs' gnutls lacks ML-DSA-44), so mirror that here.
+        configureFlags = (prevAttrs.configureFlags or [ ]) ++ [ "ac_cv_gnutls_mldsa44_works=no" ];
+      });
+
       # libsForQt5 = prev.libsForQt5.overrideScope (self: super: {
       #   # 2025/07/27: upstreaming is blocked on qtsvg
       #   phonon = super.phonon.overrideAttrs (orig: {
@@ -862,6 +882,28 @@ prev.lib.composeManyExtensions [
       # `ar` is provided by bintools
       # 2026/01/27: upstreaming is blocked on gnustep-base cross compilation
       # unar = addNativeInputs [ bintools ] prev.unar;
+
+      # 2026-12-16: still required
+      # nixpkgs' fastCross rust bootstrap uses `pkgsBuildBuild.rustPackages` (the default
+      # toolchain, 1.99), which cannot compile rust 1.100's std (`invalid ABI: llvm-intrinsic`).
+      rustPackages_1_100 =
+        let
+          native = pkgsBuildBuild.rustPackages_1_100;
+          buildRustPackages = prev.rustPackages_1_100.buildRustPackages.overrideScope (
+            _self: super: {
+              rustc-unwrapped = super.rustc-unwrapped.override {
+                rustc = native.rustc;
+                cargo = native.cargo;
+                rustfmt = native.rustfmt;
+              };
+            }
+          );
+        in
+        prev.rustPackages_1_100.overrideScope (
+          _self: _super: {
+            inherit buildRustPackages;
+          }
+        );
 
       # 2026-11-29: still required
       vips = prev.vips.overrideAttrs (prevAttrs: {

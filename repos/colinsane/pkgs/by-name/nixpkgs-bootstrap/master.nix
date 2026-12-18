@@ -7,8 +7,8 @@
   mkNixpkgs ? import ./mkNixpkgs.nix { },
 }:
 mkNixpkgs {
-  rev = "214cb3b6bf9d5b0f23ca908af2a6d8ddd497e8e4";
-  sha256 = "sha256-c0w0vB7O25bbqZ+mTOoc2A3dSXqZHz4eyX7f/WbklxM=";
-  version = "unstable-2026-12-11";
+  rev = "95ee58d991d9b1476319e78ffa55e24263977c0a";
+  sha256 = "sha256-/MKV2+oyHHI0VL7jFk1vG9vHxZ3pK3FIOzfoeqKyl30=";
+  version = "unstable-2026-12-16";
   branch = "master";
 }

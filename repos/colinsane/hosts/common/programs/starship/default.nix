@@ -1,7 +1,7 @@
 # starship prompt: <https://starship.rs/config/#prompt>
 # my own config heavily based off:
 # - <https://starship.rs/presets/pastel-powerline.html>
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 let
   toml = pkgs.formats.toml { };
   colors = {
@@ -16,23 +16,6 @@ let
 in
 {
   sane.programs.starship = {
-    packageUnwrapped = pkgs.starship.overrideAttrs (
-      prevAttrs:
-      lib.warnIf (lib.versionOlder "1.27.0-unstable-2026-11-30" prevAttrs.version)
-        "new starship release: drop override?"
-        {
-          # update to a version which includes the in-process gix ahead/behind computation
-          # (i.e. the `master ⇡59` status in git checkouts).
-          # this saves 3 subshells per prompt when inside a git repo.
-          version = "1.27.0-unstable-2026-11-30";
-          src = prevAttrs.src.overrideAttrs {
-            rev = "64e9fea1d5423ba3fb4e3c043411a1a03b17cb28";
-            hash = "sha256-DF0xz5u1oYLenWLW2BayM+Xsju6gnzpFTtpbGZWroMs=";
-          };
-          cargoHash = "sha256-3SmbKVUkFEp/nHKuXTqli60sK8nmZ6x+8yjEJEirWDw=";
-        }
-    );
-
     sandbox.method = null; # TODO: sandbox
 
     fs.".config/zsh/rc.d/10-starship".symlink.target = ./rc.zsh;

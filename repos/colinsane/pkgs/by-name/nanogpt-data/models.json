@@ -213,48 +213,6 @@
     }
   },
   {
-    "id": "kitani/clover-2",
-    "name": "Clover 2",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.0001,
-      "completion": 1.5,
-      "currency": "USD",
-      "prompt": 0.75,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 200000,
-    "max_output_tokens": 8192,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
-    "id": "kitani/clover-2:thinking",
-    "name": "Clover 2 Thinking",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.0001,
-      "completion": 1.5,
-      "currency": "USD",
-      "prompt": 0.75,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 200000,
-    "max_output_tokens": 8192,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
     "id": "sicariussicariistuff/assistant-pepe-32b",
     "name": "Assistant Pepe 32B",
     "pricing": {
@@ -498,30 +456,6 @@
     }
   },
   {
-    "id": "meta/muse-spark-1.3-contributor",
-    "name": "Muse Spark 1.3 Contributor",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 2e-06,
-      "completion": 0.2,
-      "currency": "USD",
-      "prompt": 0.1,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 1048576,
-    "max_output_tokens": null,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image",
-        "video",
-        "audio"
-      ]
-    }
-  },
-  {
     "id": "inception/mercury-3",
     "name": "Mercury 3",
     "pricing": {
@@ -560,50 +494,6 @@
     "architecture": {
       "input_modalities": [
         "text"
-      ]
-    }
-  },
-  {
-    "id": "moondream/moondream3-preview",
-    "name": "Moondream 3 Preview",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.00015,
-      "completion": 2.5,
-      "currency": "USD",
-      "prompt": 0.3,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 32000,
-    "max_output_tokens": 4096,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
-    "id": "moondream/moondream3.1-9b-a2b",
-    "name": "Moondream 3.1 9B A2B",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.00015,
-      "completion": 2.5,
-      "currency": "USD",
-      "prompt": 0.3,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 32000,
-    "max_output_tokens": 4096,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
       ]
     }
   },
@@ -1108,10 +998,10 @@
     "id": "deepseek/deepseek-v4.1-flash-abliterated",
     "name": "DeepSeek V4.1 Flash Abliterated",
     "pricing": {
-      "cacheReadInputPer1kTokens": 6.6e-05,
-      "completion": 1.045,
+      "cacheReadInputPer1kTokens": 3.3e-05,
+      "completion": 0.836,
       "currency": "USD",
-      "prompt": 0.297,
+      "prompt": 0.22,
       "unit": "per_million_tokens"
     },
     "context_length": 262144,
@@ -1916,72 +1806,6 @@
     }
   },
   {
-    "id": "ornith-ai/ornith-1.5-122b",
-    "name": "Ornith 1.5 122B",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 7e-05,
-      "completion": 2.08,
-      "currency": "USD",
-      "prompt": 0.26,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 262144,
-    "max_output_tokens": 32768,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
-    "id": "ornith-ai/ornith-1.5-35b-a3b",
-    "name": "Ornith 1.5 35B",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 5e-05,
-      "completion": 0.4,
-      "currency": "USD",
-      "prompt": 0.1,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 262144,
-    "max_output_tokens": 32768,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
-    "id": "ornith-ai/ornith-1.5-35b-a3b:thinking",
-    "name": "Ornith 1.5 35B Thinking",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 5e-05,
-      "completion": 0.4,
-      "currency": "USD",
-      "prompt": 0.1,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 262144,
-    "max_output_tokens": 32768,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
     "id": "qwen/qwen3.8-27b",
     "name": "Qwen3.8 27B",
     "pricing": {
@@ -2254,6 +2078,28 @@
     },
     "context_length": 1048064,
     "max_output_tokens": 65536,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  },
+  {
+    "id": "orca/orcacyber-flash-1214",
+    "name": "OrcaCyber Flash 1214",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 0.0003,
+      "completion": 3.2,
+      "currency": "USD",
+      "prompt": 1.6,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 1048064,
+    "max_output_tokens": 393216,
     "capabilities": {
       "reasoning": true
     },
@@ -2654,6 +2500,28 @@
     }
   },
   {
+    "id": "heabsy/qwen4-35b-a3b-unc-fast",
+    "name": "Qwen4 35B A3B Uncensored Fast by Heabsy",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 1.81e-05,
+      "completion": 1.0952,
+      "currency": "USD",
+      "prompt": 0.181,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 1048576,
+    "max_output_tokens": 131072,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  },
+  {
     "id": "xiaomi/mimo-v2.6-flash-uncensored",
     "name": "MiMo V2.6 Flash Uncensored",
     "pricing": {
@@ -2958,10 +2826,10 @@
     "id": "TEE/qwen3.6-27b",
     "name": "Qwen3.6 27B TEE",
     "pricing": {
-      "cacheReadInputPer1kTokens": 2.5e-05,
-      "completion": 2.0,
+      "cacheReadInputPer1kTokens": 9.462e-05,
+      "completion": 2.43,
       "currency": "USD",
-      "prompt": 0.25,
+      "prompt": 0.249,
       "unit": "per_million_tokens"
     },
     "context_length": 262144,
@@ -3060,30 +2928,6 @@
       "input_modalities": [
         "text",
         "image"
-      ]
-    }
-  },
-  {
-    "id": "meta/muse-spark-1.2-contributor",
-    "name": "Muse Spark 1.2 Contributor",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 2e-06,
-      "completion": 0.2,
-      "currency": "USD",
-      "prompt": 0.1,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 1000000,
-    "max_output_tokens": 65536,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image",
-        "video",
-        "audio"
       ]
     }
   },
@@ -4392,6 +4236,28 @@
     }
   },
   {
+    "id": "openai/gpt-6.3-astra",
+    "name": "GPT 6.3 Astra",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 0.0004,
+      "completion": 40.0,
+      "currency": "USD",
+      "prompt": 8.0,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 922000,
+    "max_output_tokens": 128000,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  },
+  {
     "id": "openai/gpt-6.2-astra",
     "name": "GPT 6.2 Astra",
     "pricing": {
@@ -4788,28 +4654,6 @@
     }
   },
   {
-    "id": "openai/gpt-5",
-    "name": "GPT 5",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.000125,
-      "completion": 10.0,
-      "currency": "USD",
-      "prompt": 1.25,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 400000,
-    "max_output_tokens": 128000,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
     "id": "openai/gpt-5.1",
     "name": "GPT 5.1",
     "pricing": {
@@ -4898,28 +4742,6 @@
     }
   },
   {
-    "id": "openai/gpt-5-pro",
-    "name": "GPT 5 Pro",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.0015,
-      "completion": 120.0,
-      "currency": "USD",
-      "prompt": 15.0,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 400000,
-    "max_output_tokens": 128000,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
     "id": "openai/gpt-5-mini",
     "name": "GPT 5 Mini",
     "pricing": {
@@ -4927,28 +4749,6 @@
       "completion": 2.0,
       "currency": "USD",
       "prompt": 0.25,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 400000,
-    "max_output_tokens": 128000,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
-    "id": "openai/gpt-5-nano",
-    "name": "GPT 5 Nano",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 5e-06,
-      "completion": 0.4,
-      "currency": "USD",
-      "prompt": 0.05,
       "unit": "per_million_tokens"
     },
     "context_length": 400000,
@@ -5331,6 +5131,29 @@
     }
   },
   {
+    "id": "google/gemini-nano-banana-3",
+    "name": "Nano Banana 3",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 0.00015,
+      "completion": 7.5,
+      "currency": "USD",
+      "prompt": 1.5,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 65536,
+    "max_output_tokens": 32768,
+    "capabilities": {
+      "reasoning": false
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image",
+        "audio"
+      ]
+    }
+  },
+  {
     "id": "google/gemini-3-flash-preview",
     "name": "Gemini 3 Flash (Preview)",
     "pricing": {
@@ -5681,28 +5504,6 @@
     }
   },
   {
-    "id": "nex-agi/nex-n2.6",
-    "name": "Nex N2.6",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 3e-05,
-      "completion": 0.5,
-      "currency": "USD",
-      "prompt": 0.15,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 262144,
-    "max_output_tokens": null,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
     "id": "qwen/qwen3-coder",
     "name": "Qwen 3 Coder 480B",
     "pricing": {
@@ -5967,28 +5768,6 @@
     }
   },
   {
-    "id": "mistralai/mistral-medium-3",
-    "name": "Mistral Medium 3",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 4.4e-05,
-      "completion": 2.2,
-      "currency": "USD",
-      "prompt": 0.44,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 131072,
-    "max_output_tokens": 32768,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
     "id": "mistralai/codestral-2508",
     "name": "Codestral 2508",
     "pricing": {
@@ -6028,27 +5807,6 @@
       "input_modalities": [
         "text",
         "image"
-      ]
-    }
-  },
-  {
-    "id": "openai/o3",
-    "name": "OpenAI o3",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.0005,
-      "completion": 8.0,
-      "currency": "USD",
-      "prompt": 2.0,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 200000,
-    "max_output_tokens": 100000,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
       ]
     }
   },
@@ -6164,10 +5922,10 @@
     "id": "moonshotai/kimi-k2.6",
     "name": "Kimi K2.6",
     "pricing": {
-      "cacheReadInputPer1kTokens": 0.000133,
-      "completion": 2.786,
+      "cacheReadInputPer1kTokens": 0.00016,
+      "completion": 3.7,
       "currency": "USD",
-      "prompt": 0.662,
+      "prompt": 0.8,
       "unit": "per_million_tokens"
     },
     "context_length": 256000,
@@ -6253,10 +6011,10 @@
     "id": "moonshotai/kimi-k2.6:thinking",
     "name": "Kimi K2.6 Thinking",
     "pricing": {
-      "cacheReadInputPer1kTokens": 0.000133,
-      "completion": 2.786,
+      "cacheReadInputPer1kTokens": 0.00016,
+      "completion": 3.7,
       "currency": "USD",
-      "prompt": 0.662,
+      "prompt": 0.8,
       "unit": "per_million_tokens"
     },
     "context_length": 256000,
@@ -6359,27 +6117,6 @@
     }
   },
   {
-    "id": "mistralai/mixtral-8x22b-instruct-v0.1",
-    "name": "Mixtral 8x22B",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.0002,
-      "completion": 6.0,
-      "currency": "USD",
-      "prompt": 2.0,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 65536,
-    "max_output_tokens": 52428,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
     "id": "doubao-seed-2-0-code-preview-260215",
     "name": "Doubao Seed 2.0 Code Preview",
     "pricing": {
@@ -6389,8 +6126,8 @@
       "prompt": 0.782,
       "unit": "per_million_tokens"
     },
-    "context_length": 256000,
-    "max_output_tokens": 128000,
+    "context_length": 128000,
+    "max_output_tokens": 32000,
     "capabilities": {
       "reasoning": false
     },
@@ -6590,27 +6327,6 @@
     }
   },
   {
-    "id": "minimax/minimax-01",
-    "name": "MiniMax 01",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 6.97e-05,
-      "completion": 1.122,
-      "currency": "USD",
-      "prompt": 0.1394,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 1000192,
-    "max_output_tokens": 16384,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
     "id": "minimax/minimax-m2.5",
     "name": "MiniMax M2.5",
     "pricing": {
@@ -6767,10 +6483,10 @@
     "id": "upstage/solar-mini-4-5",
     "name": "Solar Mini 4.5 Preview",
     "pricing": {
-      "cacheReadInputPer1kTokens": 1e-06,
-      "completion": 0.04,
+      "cacheReadInputPer1kTokens": 3e-06,
+      "completion": 0.12,
       "currency": "USD",
-      "prompt": 0.01,
+      "prompt": 0.03,
       "unit": "per_million_tokens"
     },
     "context_length": 524288,
@@ -6788,10 +6504,10 @@
     "id": "upstage/solar-mini-4-5:thinking",
     "name": "Solar Mini 4.5 Preview Thinking",
     "pricing": {
-      "cacheReadInputPer1kTokens": 1e-06,
-      "completion": 0.04,
+      "cacheReadInputPer1kTokens": 3e-06,
+      "completion": 0.12,
       "currency": "USD",
-      "prompt": 0.01,
+      "prompt": 0.03,
       "unit": "per_million_tokens"
     },
     "context_length": 524288,
@@ -6977,27 +6693,6 @@
     }
   },
   {
-    "id": "qwen/qwen3-235b-a22b-thinking-2507",
-    "name": "Qwen 3 235b A22B 2507 Thinking",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.00015,
-      "completion": 0.5,
-      "currency": "USD",
-      "prompt": 0.3,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 131072,
-    "max_output_tokens": null,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
     "id": "qwen/qwen3-next-80b-a3b-instruct",
     "name": "Qwen3 Next 80B A3B (Instruct)",
     "pricing": {
@@ -7011,27 +6706,6 @@
     "max_output_tokens": null,
     "capabilities": {
       "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
-    "id": "minimax/minimax-m2",
-    "name": "MiniMax M2",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 8.5e-05,
-      "completion": 1.53,
-      "currency": "USD",
-      "prompt": 0.17,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 200000,
-    "max_output_tokens": 131072,
-    "capabilities": {
-      "reasoning": true
     },
     "architecture": {
       "input_modalities": [
@@ -7082,6 +6756,28 @@
         "text",
         "image",
         "video"
+      ]
+    }
+  },
+  {
+    "id": "minimax/minimax-m4-highspeed",
+    "name": "MiniMax M4 Highspeed",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 0.0001,
+      "completion": 6.2,
+      "currency": "USD",
+      "prompt": 1.6,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 1000000,
+    "max_output_tokens": 262144,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
       ]
     }
   },
@@ -7162,50 +6858,6 @@
     },
     "context_length": 512000,
     "max_output_tokens": 80000,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
-    "id": "xiaomi/mimo-v2.5",
-    "name": "MiMo V2.5",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 8.44e-05,
-      "completion": 2.11,
-      "currency": "USD",
-      "prompt": 0.422,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 1048576,
-    "max_output_tokens": 131072,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
-    "id": "xiaomi/mimo-v2.5:thinking",
-    "name": "MiMo V2.5 Thinking",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 8.44e-05,
-      "completion": 2.11,
-      "currency": "USD",
-      "prompt": 0.422,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 1048576,
-    "max_output_tokens": 131072,
     "capabilities": {
       "reasoning": true
     },
@@ -7884,27 +7536,6 @@
     }
   },
   {
-    "id": "soob3123/GrayLine-Qwen3-8B",
-    "name": "Grayline Qwen3 8B",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.00015,
-      "completion": 0.3,
-      "currency": "USD",
-      "prompt": 0.3,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 32768,
-    "max_output_tokens": null,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
     "id": "anthropic/claude-haiku-5.5",
     "name": "Claude Haiku 5.5",
     "pricing": {
@@ -8025,27 +7656,6 @@
     },
     "context_length": 300000,
     "max_output_tokens": 32000,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
-    "id": "qwen/qwen-turbo",
-    "name": "Qwen Turbo",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 2.499e-05,
-      "completion": 0.2006,
-      "currency": "USD",
-      "prompt": 0.04998,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 1000000,
-    "max_output_tokens": 8192,
     "capabilities": {
       "reasoning": false
     },
@@ -8484,7 +8094,7 @@
     "id": "qwen/qwen3.5-27b",
     "name": "Qwen3.5 27B",
     "pricing": {
-      "cacheReadInputPer1kTokens": 1.8e-05,
+      "cacheReadInputPer1kTokens": 4.5e-05,
       "completion": 1.5,
       "currency": "USD",
       "prompt": 0.18,
@@ -8507,7 +8117,7 @@
     "id": "qwen/qwen3.5-27b:thinking",
     "name": "Qwen3.5 27B Thinking",
     "pricing": {
-      "cacheReadInputPer1kTokens": 1.8e-05,
+      "cacheReadInputPer1kTokens": 4.5e-05,
       "completion": 1.5,
       "currency": "USD",
       "prompt": 0.18,
@@ -8927,10 +8537,10 @@
     "id": "deepseek/deepseek-v4-flash-latest",
     "name": "DeepSeek Flash Latest",
     "pricing": {
-      "cacheReadInputPer1kTokens": 4.2e-06,
+      "cacheReadInputPer1kTokens": 3e-06,
       "completion": 0.6,
       "currency": "USD",
-      "prompt": 0.1,
+      "prompt": 0.15,
       "unit": "per_million_tokens"
     },
     "context_length": 1048576,
@@ -8988,6 +8598,50 @@
     }
   },
   {
+    "id": "deepseek/deepseek-v4.1-flash-1214",
+    "name": "DeepSeek V4.1 Flash 1214",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 3e-06,
+      "completion": 0.6,
+      "currency": "USD",
+      "prompt": 0.15,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 1048576,
+    "max_output_tokens": 393216,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  },
+  {
+    "id": "deepseek/deepseek-v4.1-flash-1214:thinking",
+    "name": "DeepSeek V4.1 Flash 1214 (Thinking)",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 3e-06,
+      "completion": 0.6,
+      "currency": "USD",
+      "prompt": 0.15,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 1048576,
+    "max_output_tokens": 393216,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  },
+  {
     "id": "deepseek/deepseek-v4.1-flash-1017",
     "name": "DeepSeek V4.1 Flash 1017",
     "pricing": {
@@ -9035,10 +8689,10 @@
     "id": "deepseek/deepseek-v4-pro-0813",
     "name": "DeepSeek V4 Pro 0813",
     "pricing": {
-      "cacheReadInputPer1kTokens": 4e-05,
-      "completion": 2.5,
+      "cacheReadInputPer1kTokens": 0.0001,
+      "completion": 2.6,
       "currency": "USD",
-      "prompt": 0.66,
+      "prompt": 1.3,
       "unit": "per_million_tokens"
     },
     "context_length": 1048576,
@@ -9056,10 +8710,10 @@
     "id": "deepseek/deepseek-v4-pro-0813:thinking",
     "name": "DeepSeek V4 Pro 0813 Thinking",
     "pricing": {
-      "cacheReadInputPer1kTokens": 4e-05,
-      "completion": 2.5,
+      "cacheReadInputPer1kTokens": 0.0001,
+      "completion": 2.6,
       "currency": "USD",
-      "prompt": 0.66,
+      "prompt": 1.3,
       "unit": "per_million_tokens"
     },
     "context_length": 1048576,
@@ -9098,10 +8752,10 @@
     "id": "deepseek/deepseek-latest",
     "name": "DeepSeek Latest",
     "pricing": {
-      "cacheReadInputPer1kTokens": 4e-05,
-      "completion": 2.5,
+      "cacheReadInputPer1kTokens": 0.0001,
+      "completion": 2.6,
       "currency": "USD",
-      "prompt": 0.66,
+      "prompt": 1.3,
       "unit": "per_million_tokens"
     },
     "context_length": 1048576,
@@ -9302,7 +8956,7 @@
       "prompt": 2.0,
       "unit": "per_million_tokens"
     },
-    "context_length": 991000,
+    "context_length": 1000000,
     "max_output_tokens": 65536,
     "capabilities": {
       "reasoning": false
@@ -9324,7 +8978,7 @@
       "prompt": 2.0,
       "unit": "per_million_tokens"
     },
-    "context_length": 991000,
+    "context_length": 1000000,
     "max_output_tokens": 131072,
     "capabilities": {
       "reasoning": true
@@ -9508,48 +9162,6 @@
     }
   },
   {
-    "id": "EVA-UNIT-01/EVA-LLaMA-3.33-70B-v0.0",
-    "name": "EVA Llama 3.33 70B",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.001003,
-      "completion": 2.006,
-      "currency": "USD",
-      "prompt": 2.006,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 32768,
-    "max_output_tokens": null,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
-    "id": "Steelskull/L3.3-MS-Nevoria-70b",
-    "name": "Steelskull Nevoria 70b",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.0002465,
-      "completion": 0.493,
-      "currency": "USD",
-      "prompt": 0.493,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 32768,
-    "max_output_tokens": null,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
     "id": "Steelskull/L3.3-Nevoria-R1-70b",
     "name": "Steelskull Nevoria R1 70b",
     "pricing": {
@@ -9561,69 +9173,6 @@
     },
     "context_length": 32768,
     "max_output_tokens": null,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
-    "id": "Steelskull/L3.3-Electra-R1-70b",
-    "name": "Steelskull Electra R1 70b",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.000349945,
-      "completion": 0.69989,
-      "currency": "USD",
-      "prompt": 0.69989,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 32768,
-    "max_output_tokens": null,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
-    "id": "abacusai/Dracarys-72B-Instruct",
-    "name": "Qwen2 72B Dracarys",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.0002465,
-      "completion": 0.493,
-      "currency": "USD",
-      "prompt": 0.493,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 32768,
-    "max_output_tokens": 8192,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
-    "id": "mistralai/mistral-large",
-    "name": "Mistral Large 2411",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.0002,
-      "completion": 6.001,
-      "currency": "USD",
-      "prompt": 2.006,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 128000,
-    "max_output_tokens": 102400,
     "capabilities": {
       "reasoning": false
     },
@@ -10118,27 +9667,6 @@
     }
   },
   {
-    "id": "TEE/deepseek-v3.2",
-    "name": "DeepSeek V3.2 TEE",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.0001,
-      "completion": 1.0,
-      "currency": "USD",
-      "prompt": 1.0,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 128000,
-    "max_output_tokens": 65536,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
     "id": "TEE/qwen3.6-35b-a3b",
     "name": "Qwen3.6 35B A3B TEE",
     "pricing": {
@@ -10314,10 +9842,10 @@
     "id": "TEE/qwen3.8-27b-uncensored-fp8",
     "name": "Qwen3.8 27B Uncensored FP8 TEE",
     "pricing": {
-      "cacheReadInputPer1kTokens": 3.9e-06,
-      "completion": 1.25,
+      "cacheReadInputPer1kTokens": 3e-05,
+      "completion": 1.5,
       "currency": "USD",
-      "prompt": 0.039,
+      "prompt": 0.06,
       "unit": "per_million_tokens"
     },
     "context_length": 262144,
@@ -10376,13 +9904,35 @@
     }
   },
   {
-    "id": "TEE/deepseek-v4.1-flash-1017",
-    "name": "DeepSeek V4.1 Flash 1017 TEE (Chutes)",
+    "id": "TEE/deepseek-v4.1-flash-1214",
+    "name": "DeepSeek V4.1 Flash 1214 TEE",
     "pricing": {
-      "cacheReadInputPer1kTokens": 2.5e-05,
-      "completion": 1.07,
+      "cacheReadInputPer1kTokens": 4.9e-05,
+      "completion": 1.4,
       "currency": "USD",
-      "prompt": 0.25,
+      "prompt": 0.35,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 1048576,
+    "max_output_tokens": 393216,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  },
+  {
+    "id": "TEE/deepseek-v4.1-flash-1214:thinking",
+    "name": "DeepSeek V4.1 Flash 1214 TEE (Thinking)",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 4.9e-05,
+      "completion": 1.4,
+      "currency": "USD",
+      "prompt": 0.35,
       "unit": "per_million_tokens"
     },
     "context_length": 1048576,
@@ -10401,10 +9951,10 @@
     "id": "TEE/deepseek-v4.1-flash-1017-uncensored",
     "name": "DeepSeek V4.1 Flash 1017 Uncensored TEE",
     "pricing": {
-      "cacheReadInputPer1kTokens": 2.5e-05,
-      "completion": 1.07,
+      "cacheReadInputPer1kTokens": 4.9e-05,
+      "completion": 1.4,
       "currency": "USD",
-      "prompt": 0.25,
+      "prompt": 0.35,
       "unit": "per_million_tokens"
     },
     "context_length": 1048576,
@@ -10472,27 +10022,6 @@
     },
     "context_length": 131072,
     "max_output_tokens": 16384,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
-    "id": "mistralai/mistral-saba",
-    "name": "Mistral Saba",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 9.945e-05,
-      "completion": 0.595,
-      "currency": "USD",
-      "prompt": 0.1989,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 32768,
-    "max_output_tokens": 26214,
     "capabilities": {
       "reasoning": false
     },
@@ -10692,27 +10221,6 @@
     }
   },
   {
-    "id": "featherless-ai/Qwerky-72B",
-    "name": "Qwerky 72B",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.00025,
-      "completion": 0.5,
-      "currency": "USD",
-      "prompt": 0.5,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 32000,
-    "max_output_tokens": 8192,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
     "id": "meta-llama/llama-3.2-3b-instruct",
     "name": "Llama 3.2 3b Instruct",
     "pricing": {
@@ -10766,27 +10274,6 @@
     },
     "context_length": 20480,
     "max_output_tokens": 16384,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
-    "id": "Steelskull/L3.3-Cu-Mai-R1-70b",
-    "name": "Llama 3.3 70B Cu Mai",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.0002465,
-      "completion": 0.493,
-      "currency": "USD",
-      "prompt": 0.493,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 32768,
-    "max_output_tokens": null,
     "capabilities": {
       "reasoning": false
     },
@@ -11363,28 +10850,6 @@
     }
   },
   {
-    "id": "anthropic/claude-opus-4.1",
-    "name": "Claude 4.1 Opus",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.0015,
-      "completion": 75.0,
-      "currency": "USD",
-      "prompt": 15.0,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 200000,
-    "max_output_tokens": 32000,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
     "id": "unsloth/gemma-3-27b-it",
     "name": "Gemma 3 27B IT",
     "pricing": {
@@ -11617,50 +11082,6 @@
     "architecture": {
       "input_modalities": [
         "text"
-      ]
-    }
-  },
-  {
-    "id": "Qwen3.5-27B-Claude-4.6-Opus-Reasoning-Distilled-Derestricted",
-    "name": "Qwen3.5 27B Claude 4.6 Opus Reasoning Distilled Derestricted",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 3.06e-05,
-      "completion": 0.306,
-      "currency": "USD",
-      "prompt": 0.306,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 262144,
-    "max_output_tokens": null,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
-    "id": "Qwen3.5-27B-Claude-4.6-Opus-Reasoning-Distilled-Derestricted-Lite",
-    "name": "Qwen3.5 27B Claude 4.6 Opus Reasoning Distilled Derestricted Lite",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 3.06e-05,
-      "completion": 0.306,
-      "currency": "USD",
-      "prompt": 0.306,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 262144,
-    "max_output_tokens": null,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
       ]
     }
   },
@@ -12082,70 +11503,6 @@
     }
   },
   {
-    "id": "TEE/kimi-k2.6",
-    "name": "Kimi K2.6 TEE",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 3.9e-05,
-      "completion": 1.8,
-      "currency": "USD",
-      "prompt": 0.39,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 262144,
-    "max_output_tokens": 65536,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text",
-        "image"
-      ]
-    }
-  },
-  {
-    "id": "TEE/glm-5.1",
-    "name": "GLM 5.1 TEE",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 9e-05,
-      "completion": 2.9,
-      "currency": "USD",
-      "prompt": 0.9,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 202752,
-    "max_output_tokens": 65535,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
-    "id": "TEE/glm-5.1-thinking",
-    "name": "GLM 5.1 Thinking TEE",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 9e-05,
-      "completion": 2.9,
-      "currency": "USD",
-      "prompt": 0.9,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 202752,
-    "max_output_tokens": 65535,
-    "capabilities": {
-      "reasoning": true
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
     "id": "TEE/glm-5.2",
     "name": "GLM 5.2 TEE",
     "pricing": {
@@ -12275,6 +11632,28 @@
     }
   },
   {
+    "id": "obliteratus/kimi-k3.1-pro-obliterated",
+    "name": "Obliteratus Kimi K3.1 Pro",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 0.0002,
+      "completion": 10.0,
+      "currency": "USD",
+      "prompt": 2.0,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 1000000,
+    "max_output_tokens": 131072,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  },
+  {
     "id": "venice-uncensored",
     "name": "Venice Uncensored",
     "pricing": {
@@ -12366,10 +11745,10 @@
     "id": "google/gemma-4-26b-a4b-it:thinking",
     "name": "Gemma 4 26B A4B Thinking",
     "pricing": {
-      "cacheReadInputPer1kTokens": 3.825e-05,
-      "completion": 0.2295,
+      "cacheReadInputPer1kTokens": 4.6e-05,
+      "completion": 0.24,
       "currency": "USD",
-      "prompt": 0.0765,
+      "prompt": 0.07,
       "unit": "per_million_tokens"
     },
     "context_length": 262144,
@@ -12459,8 +11838,8 @@
       "prompt": 0.3,
       "unit": "per_million_tokens"
     },
-    "context_length": 1048576,
-    "max_output_tokens": 262144,
+    "context_length": 262144,
+    "max_output_tokens": null,
     "capabilities": {
       "reasoning": true
     },
@@ -13097,17 +12476,17 @@
     }
   },
   {
-    "id": "pqhaz/DeepSeek-V4.1-Flash-1017-heretic",
-    "name": "DeepSeek V4.1 Flash Heretic",
+    "id": "deepseek/deepseek-v4.1-flash-1214-uncensored",
+    "name": "DeepSeek V4.1 Flash 1214 Uncensored",
     "pricing": {
-      "cacheReadInputPer1kTokens": 1.32e-05,
-      "completion": 0.792,
+      "cacheReadInputPer1kTokens": 1.1e-05,
+      "completion": 0.66,
       "currency": "USD",
-      "prompt": 0.198,
+      "prompt": 0.165,
       "unit": "per_million_tokens"
     },
-    "context_length": 512000,
-    "max_output_tokens": 128000,
+    "context_length": 1048576,
+    "max_output_tokens": 256000,
     "capabilities": {
       "reasoning": true
     },
@@ -13119,17 +12498,17 @@
     }
   },
   {
-    "id": "pqhaz/DeepSeek-V4.1-Flash-1017-heretic:thinking",
-    "name": "DeepSeek V4.1 Flash Heretic Thinking",
+    "id": "deepseek/deepseek-v4.1-flash-1214-uncensored:thinking",
+    "name": "DeepSeek V4.1 Flash 1214 Uncensored Thinking",
     "pricing": {
-      "cacheReadInputPer1kTokens": 1.32e-05,
-      "completion": 0.792,
+      "cacheReadInputPer1kTokens": 1.1e-05,
+      "completion": 0.66,
       "currency": "USD",
-      "prompt": 0.198,
+      "prompt": 0.165,
       "unit": "per_million_tokens"
     },
-    "context_length": 512000,
-    "max_output_tokens": 128000,
+    "context_length": 1048576,
+    "max_output_tokens": 256000,
     "capabilities": {
       "reasoning": true
     },
@@ -13172,27 +12551,6 @@
       "unit": "per_million_tokens"
     },
     "context_length": 131072,
-    "max_output_tokens": null,
-    "capabilities": {
-      "reasoning": false
-    },
-    "architecture": {
-      "input_modalities": [
-        "text"
-      ]
-    }
-  },
-  {
-    "id": "speakleash/bielik-11b-v3.0-instruct",
-    "name": "Bielik 11B v3.0",
-    "pricing": {
-      "cacheReadInputPer1kTokens": 0.00024,
-      "completion": 0.48,
-      "currency": "USD",
-      "prompt": 0.48,
-      "unit": "per_million_tokens"
-    },
-    "context_length": 32768,
     "max_output_tokens": null,
     "capabilities": {
       "reasoning": false
@@ -13459,6 +12817,72 @@
     }
   },
   {
+    "id": "deepseek/deepseek-v4.1-flash-1214-abliterated",
+    "name": "DeepSeek V4.1 Flash 1214 Abliterated",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 5.5e-05,
+      "completion": 1.25,
+      "currency": "USD",
+      "prompt": 0.3,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 1048576,
+    "max_output_tokens": 131072,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  },
+  {
+    "id": "openuncensored/deepseek-v4.1-flash-1214-uncensored",
+    "name": "DeepSeek V4.1 Flash 1214 Uncensored (OpenUncensored)",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 1.9e-05,
+      "completion": 0.45,
+      "currency": "USD",
+      "prompt": 0.12,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 1048576,
+    "max_output_tokens": 131072,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  },
+  {
+    "id": "openuncensored/deepseek-v4.1-flash-1214-uncensored:thinking",
+    "name": "DeepSeek V4.1 Flash 1214 Uncensored (OpenUncensored) (Thinking)",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 1.9e-05,
+      "completion": 0.45,
+      "currency": "USD",
+      "prompt": 0.12,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 1048576,
+    "max_output_tokens": 131072,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  },
+  {
     "id": "astorias/kimi-k3.1-pro-uncensored",
     "name": "Kimi K3.1 Pro Uncensored (Astorias)",
     "pricing": {
@@ -13503,17 +12927,17 @@
     }
   },
   {
-    "id": "lyber/deepseek-v4.1-flash-1017-abliterated",
-    "name": "DeepSeek V4.1 Flash 1017 Abliterated (Lyber)",
+    "id": "lyber/deepseek-v4.1-flash-1214-abliterated",
+    "name": "DeepSeek V4.1 Flash 1214 Abliterated (Dealign)",
     "pricing": {
-      "cacheReadInputPer1kTokens": 2.9e-05,
-      "completion": 0.99,
+      "cacheReadInputPer1kTokens": 2e-05,
+      "completion": 1.2,
       "currency": "USD",
-      "prompt": 0.29,
+      "prompt": 0.3,
       "unit": "per_million_tokens"
     },
     "context_length": 1048576,
-    "max_output_tokens": 126976,
+    "max_output_tokens": 262144,
     "capabilities": {
       "reasoning": true
     },
@@ -13521,6 +12945,70 @@
       "input_modalities": [
         "text",
         "image"
+      ]
+    }
+  },
+  {
+    "id": "lyber/deepseek-v4.1-flash-1214-abliterated:thinking",
+    "name": "DeepSeek V4.1 Flash 1214 Abliterated (Dealign) Thinking",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 2e-05,
+      "completion": 1.2,
+      "currency": "USD",
+      "prompt": 0.3,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 1048576,
+    "max_output_tokens": 262144,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  },
+  {
+    "id": "dealignai/deepseek-v4.1-flash-1214-uncensored",
+    "name": "DeepSeek V4.1 Flash 1214 Uncensored (DealignAI)",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 1e-05,
+      "completion": 0.6,
+      "currency": "USD",
+      "prompt": 0.15,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 262144,
+    "max_output_tokens": 128000,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text"
+      ]
+    }
+  },
+  {
+    "id": "dealignai/deepseek-v4.1-flash-1214-uncensored:thinking",
+    "name": "DeepSeek V4.1 Flash 1214 Uncensored (DealignAI) Thinking",
+    "pricing": {
+      "cacheReadInputPer1kTokens": 1e-05,
+      "completion": 0.6,
+      "currency": "USD",
+      "prompt": 0.15,
+      "unit": "per_million_tokens"
+    },
+    "context_length": 262144,
+    "max_output_tokens": 128000,
+    "capabilities": {
+      "reasoning": true
+    },
+    "architecture": {
+      "input_modalities": [
+        "text"
       ]
     }
   },

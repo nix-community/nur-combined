@@ -13,9 +13,9 @@
   openssl,
   pkg-config,
   python3,
-  rust,
   rustPlatform,
   rustc,
+  sqlite,
   stdenv,
   webkitgtk_6_0,
   wrapGAppsHook4,
@@ -23,20 +23,33 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "envelope";
-  version = "0.1.0-unstable-2025-05-17";
+  version = "0-unstable-2025-10-04";
 
   src = fetchFromGitLab {
     domain = "gitlab.gnome.org";
     owner = "felinira";
     repo = "envelope";
-    rev = "e2a8a56aa9b68d82486b99790b86322715d2a6db";
-    hash = "sha256-osVShCaKKoGhxWCjaYcMkOji8e0oETgDaDpCAfHauwQ=";
+    rev = "7a8a3f69abb50168b266b6f2ad394306cf59e43a";
+    hash = "sha256-KxuOIbYwLLAtxzUJmamMVQl5gizEkA4Sh4VN8wFYOm8=";
   };
 
+  # rsasl 2.2.0 -> 2.2.1 fixes build for rustc 1.99+.
+  # TODO: run `cargo update rsasl 2.2.1` in cargoDeps' prePatch? that should be hash stable.
+  patches = [ ./rsasl-2.2.1.patch ];
+
   cargoDeps = rustPlatform.fetchCargoVendor {
-    inherit (finalAttrs) pname version src;
-    hash = "sha256-8pK8cw9nYJmmybYRL+PUCK8FvUUPbyFp7oYYF461KPc=";
+    inherit (finalAttrs)
+      pname
+      version
+      src
+      patches
+      ;
+    hash = "sha256-8Rb8bPf9dOkGgagS2FjU7e+uMPPpJjT39vMLDrm0qUE=";
   };
+
+  depsBuildBuild = [
+    pkg-config
+  ];
 
   nativeBuildInputs = [
     cargo
@@ -47,6 +60,7 @@ stdenv.mkDerivation (finalAttrs: {
     python3
     rustPlatform.cargoSetupHook
     rustc
+    sqlite
     wrapGAppsHook4
   ];
 
@@ -56,6 +70,7 @@ stdenv.mkDerivation (finalAttrs: {
     libadwaita
     libsoup_3
     openssl
+    sqlite
     webkitgtk_6_0
   ];
 
@@ -68,11 +83,14 @@ stdenv.mkDerivation (finalAttrs: {
         "'src' / '${stdenv.hostPlatform.rust.cargoShortTarget}' / rust_target / meson.project_name()"
   '';
 
-  env."CC_${stdenv.buildPlatform.rust.rustcTarget}" = rust.envVars.ccForBuild; # fixes cross build of sql-macros proc-macro
+  # env."CC_${stdenv.buildPlatform.rust.rustcTarget}" = rust.envVars.ccForBuild; # fixes cross build of sql-macros proc-macro
   env.CARGO_BUILD_TARGET = stdenv.hostPlatform.rust.rustcTargetSpec;
+  env.HOST_PKG_CONFIG = "pkg-config"; # sqlx-macros links a proc-macro for the build platform, and uses `$HOST_PKG_CONFIG` to find a suitable libsqlite3
   env.OPENSSL_NO_VENDOR = true; # speculative, to use the nixos openssl
-  env.RUSTC_BOOTSTRAP = 1; # fixes 'error[E0554]: `#![feature]` may not be used on the stable release channel'
-  # env.LIBSQLITE3_SYS_USE_PKG_CONFIG = 1;  # TODO: use nixos libsqlite instead of pre-packaged one
+  env.RUSTC_BOOTSTRAP = "envelib";
+  env.LIBSQLITE3_SYS_USE_PKG_CONFIG = true;
+
+  strictDeps = true;
 
   passthru.updateScript = nix-update-script {
     extraArgs = [ "--version=branch" ];

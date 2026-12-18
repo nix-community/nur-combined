@@ -67,6 +67,7 @@ in
       "unixtools.sysctl"
       "unixtools.xxd"
       "uptime"
+      "zsh"
     ];
 
     sysadminUtils = declPackageSet [
@@ -75,7 +76,7 @@ in
       "ausyscall"
       "bandwhich" # network/bandwidth monitor
       "binwalk"
-      "bridge-utils" # for brctl; debug linux "bridge" inet devices
+      # "bridge-utils" # for brctl; debug linux "bridge" inet devices
       "btrfs-progs"
       "cacert.unbundled" # some services require unbundled /etc/ssl/certs
       "captree"
@@ -259,7 +260,6 @@ in
       "xdg-ninja"
       "xdg-open"
       # "yarn"
-      "zsh"
     ];
 
     pcConsoleUtils = declPackageSet [
@@ -370,6 +370,7 @@ in
       "blanket" # ambient noise generator
       "calls" # gnome calls (dialer/handler)
       "catgirl-downloader"
+      # "cinnamon-screenshot" # libcamera-based screenshotter, for debugging; should be compatible with gc2145 camera on Pinephone
       "confy" # conference planning app
       "dbus"
       # "dconf"  # or use `gsettings`, with its keyfile backend
@@ -398,7 +399,6 @@ in
       # "gnome.gnome-terminal"  # works on phosh
       # "gnome-frog"  # OCR/QR decoder. XXX(2026-10-22): build break due to dependency on broken `posthog`.
       "gnome-maps"
-      "gnome-screenshot" # libcamera-based screenshotter, for debugging; should be compatible with gc2145 camera on Pinephone
       "gnome-sound-recorder" # a simple microphone recorder/tester
       "gnome-weather"
       "gpodder"
@@ -558,6 +558,8 @@ in
     ccls.sandbox.method = null; # TODO: sandbox
 
     cdecl = { };
+
+    cinnamon-screenshot.sandbox.method = null;
 
     clang = { };
 
@@ -759,8 +761,6 @@ in
       "use/iso"
       # TODO: probably need /dev and such
     ];
-
-    gnome-screenshot.sandbox.method = null;
 
     google-chrome.sandbox.enable = false; # google-chrome is my "pleeeaaase work" fallback, so let it do anything.
 
