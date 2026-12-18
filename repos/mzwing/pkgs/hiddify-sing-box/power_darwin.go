@@ -47,52 +47,56 @@ static void darwinLoopEntryCallback(CFRunLoopObserverRef observer, CFRunLoopActi
 	singBoxDarwinPowerEvent(ctx->handle, 2);
 }
 
-static void darwinPowerCleanup(darwinPowerContext *ctx) {
-	if (ctx->entryObserver != NULL) {
-		CFRunLoopRemoveObserver(ctx->runLoop, ctx->entryObserver, kCFRunLoopDefaultMode);
-		CFRelease(ctx->entryObserver);
-		ctx->entryObserver = NULL;
-	}
-	CFRunLoopRemoveSource(ctx->runLoop, IONotificationPortGetRunLoopSource(ctx->notifyPort), kCFRunLoopDefaultMode);
-	IODeregisterForSystemPower(&ctx->notifier);
-	IOServiceClose(ctx->rootPort);
-	IONotificationPortDestroy(ctx->notifyPort);
-	CFRelease(ctx->runLoop);
-	free(ctx);
-}
-
-static darwinPowerContext *darwinPowerStart(uintptr_t handle) {
+static darwinPowerContext *darwinPowerOpen(uintptr_t handle) {
 	darwinPowerContext *ctx = (darwinPowerContext *)calloc(1, sizeof(darwinPowerContext));
 	if (ctx == NULL) {
 		return NULL;
 	}
 	ctx->handle = handle;
 	ctx->rootPort = IORegisterForSystemPower(ctx, &ctx->notifyPort, darwinSleepCallback, &ctx->notifier);
-	if (ctx->rootPort == MACH_PORT_NULL) {
+	if (ctx->rootPort == IO_OBJECT_NULL) {
 		free(ctx);
 		return NULL;
 	}
-	ctx->runLoop = (CFRunLoopRef)CFRetain(CFRunLoopGetCurrent());
+	return ctx;
+}
 
+static void darwinPowerClose(darwinPowerContext *ctx) {
+	IODeregisterForSystemPower(&ctx->notifier);
+	IOServiceClose(ctx->rootPort);
+	IONotificationPortDestroy(ctx->notifyPort);
+	free(ctx);
+}
+
+static int darwinPowerAttachRunLoop(darwinPowerContext *ctx) {
+	ctx->runLoop = (CFRunLoopRef)CFRetain(CFRunLoopGetCurrent());
 	CFRunLoopObserverContext obsCtx = {0, ctx, NULL, NULL, NULL};
 	// Signal readiness from inside CFRunLoopRun so Close cannot call CFRunLoopStop before the loop starts
 	ctx->entryObserver = CFRunLoopObserverCreate(kCFAllocatorDefault, kCFRunLoopEntry, 0, 0, darwinLoopEntryCallback, &obsCtx);
 	if (ctx->entryObserver == NULL) {
-		darwinPowerCleanup(ctx);
-		return NULL;
+		CFRelease(ctx->runLoop);
+		ctx->runLoop = NULL;
+		return 0;
 	}
 	CFRunLoopAddObserver(ctx->runLoop, ctx->entryObserver, kCFRunLoopDefaultMode);
 	CFRunLoopAddSource(ctx->runLoop, IONotificationPortGetRunLoopSource(ctx->notifyPort), kCFRunLoopDefaultMode);
-	return ctx;
+	return 1;
 }
 
-static CFRunLoopRef darwinPowerCopyRunLoop(darwinPowerContext *ctx) {
-	return (CFRunLoopRef)CFRetain(ctx->runLoop);
+static void darwinPowerStopRunLoop(darwinPowerContext *ctx) {
+	CFRunLoopStop(ctx->runLoop);
 }
 
-static void darwinPowerStopAndRelease(CFRunLoopRef rl) {
-	CFRunLoopStop(rl);
-	CFRelease(rl);
+static void darwinPowerTeardownAndClose(darwinPowerContext *ctx) {
+	if (ctx->entryObserver != NULL) {
+		CFRunLoopRemoveObserver(ctx->runLoop, ctx->entryObserver, kCFRunLoopDefaultMode);
+		CFRelease(ctx->entryObserver);
+		ctx->entryObserver = NULL;
+	}
+	CFRunLoopRemoveSource(ctx->runLoop, IONotificationPortGetRunLoopSource(ctx->notifyPort), kCFRunLoopDefaultMode);
+	CFRelease(ctx->runLoop);
+	ctx->runLoop = NULL;
+	darwinPowerClose(ctx);
 }
 */
 import "C"
@@ -121,17 +125,28 @@ type darwinPowerListener struct {
 	mu       sync.Mutex
 	callback winpowrprof.EventCallback
 	handle   uintptr
-	runLoop  C.CFRunLoopRef
+	ctx      *C.darwinPowerContext
 	ready    chan struct{}
 	done     chan struct{}
+	running  bool
 	sleeping bool
 	closed   bool
 }
 
 func newPlatformPowerListener(callback winpowrprof.EventCallback) (winpowrprof.EventListener, error) {
-	return &darwinPowerListener{
+	listener := &darwinPowerListener{
 		callback: callback,
-	}, nil
+	}
+	handle := registerDarwinPowerListener(listener)
+	// Register with IOKit here because route/network treats initialization errors as non-fatal warnings in sandboxed environments
+	ctx := C.darwinPowerOpen(C.uintptr_t(handle))
+	if ctx == nil {
+		unregisterDarwinPowerListener(handle)
+		return nil, errors.New("register IOKit power notifications")
+	}
+	listener.handle = handle
+	listener.ctx = ctx
+	return listener, nil
 }
 
 func registerDarwinPowerListener(listener *darwinPowerListener) uintptr {
@@ -157,50 +172,44 @@ func unregisterDarwinPowerListener(handle uintptr) {
 
 func (l *darwinPowerListener) Start() error {
 	l.mu.Lock()
-	if l.closed || l.runLoop != nil {
+	if l.closed || l.running || l.ctx == nil {
 		l.mu.Unlock()
 		return nil
 	}
-	handle := registerDarwinPowerListener(l)
 	ready := make(chan struct{})
 	done := make(chan struct{})
-	l.handle = handle
+	attachErr := make(chan error, 1)
 	l.ready = ready
 	l.done = done
-	l.mu.Unlock()
-
-	type startResult struct {
-		runLoop C.CFRunLoopRef
-		err     error
-	}
-	started := make(chan startResult, 1)
+	ctx := l.ctx
+	handle := l.handle
 
 	go func() {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 
-		ctx := C.darwinPowerStart(C.uintptr_t(handle))
-		if ctx == nil {
-			started <- startResult{err: errors.New("register IOKit power notifications")}
+		if C.darwinPowerAttachRunLoop(ctx) == 0 {
+			attachErr <- errors.New("attach IOKit power run loop")
 			close(done)
 			return
 		}
-		rl := C.darwinPowerCopyRunLoop(ctx)
-		started <- startResult{runLoop: rl}
+		attachErr <- nil
 		C.CFRunLoopRun()
-		C.darwinPowerCleanup(ctx)
+		C.darwinPowerTeardownAndClose(ctx)
 		close(done)
 	}()
 
-	res := <-started
-	if res.err != nil {
-		unregisterDarwinPowerListener(handle)
+	if err := <-attachErr; err != nil {
 		<-done
-		return res.err
+		l.closed = true
+		l.ctx = nil
+		l.mu.Unlock()
+		unregisterDarwinPowerListener(handle)
+		C.darwinPowerClose(ctx)
+		return err
 	}
 
-	l.mu.Lock()
-	l.runLoop = res.runLoop
+	l.running = true
 	l.mu.Unlock()
 
 	<-ready
@@ -215,19 +224,25 @@ func (l *darwinPowerListener) Close() error {
 	}
 	l.closed = true
 	handle := l.handle
-	rl := l.runLoop
+	ctx := l.ctx
+	running := l.running
+	ready := l.ready
 	done := l.done
-	l.runLoop = nil
+	l.ctx = nil
+	l.running = false
 	l.mu.Unlock()
 
+	if running {
+		<-ready
+	}
 	if handle != 0 {
 		unregisterDarwinPowerListener(handle)
 	}
-	if rl != nil {
-		C.darwinPowerStopAndRelease(rl)
-	}
-	if done != nil {
+	if running {
+		C.darwinPowerStopRunLoop(ctx)
 		<-done
+	} else if ctx != nil {
+		C.darwinPowerClose(ctx)
 	}
 	return nil
 }
