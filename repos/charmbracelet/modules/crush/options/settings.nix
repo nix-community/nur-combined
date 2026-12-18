@@ -163,6 +163,17 @@ lib.mkOption {
                   description = "Friendly display name shown in the TUI for this hook";
                 };
 
+                on_error = lib.mkOption {
+                  type = lib.types.nullOr (
+                    lib.types.enum [
+                      "allow"
+                      "deny"
+                    ]
+                  );
+                  default = null;
+                  description = "What a PreToolUse hook failure (timeout / non-blocking error / command that cannot run) does. allow (default) treats it as no opinion; deny blocks the tool call";
+                };
+
                 timeout = lib.mkOption {
                   type = lib.types.nullOr lib.types.int;
                   default = 30;
@@ -647,7 +658,7 @@ lib.mkOption {
                 ]
               );
               default = "normal";
-              description = "Mode Crush starts in. yolo and sysadmin skip permission prompts (sysadmin also allows dangerous commands), plan starts the planning agent. The -y and -yy flags and --normal take precedence over yolo and sysadmin. crush run ignores this setting.";
+              description = "Mode Crush starts in. yolo and sysadmin skip permission prompts (sysadmin also allows dangerous commands), plan starts the planning agent. The -y and -yy flags, --sysadmin, and --normal take precedence over yolo and sysadmin. crush run ignores this setting.";
             };
 
             disable_auto_summarize = lib.mkOption {
@@ -760,7 +771,7 @@ lib.mkOption {
                 ]
               );
               default = "auto";
-              description = "Notification style to use. Options: auto (default), native, osc, bell, disabled. Auto selects based on environment: native for local sessions, osc for SSH (with automatic OSC 99/777 detection).";
+              description = "Notification style to use. Options: auto (default), native, osc, bell, disabled. Auto selects based on environment: native for local sessions, osc for SSH (with automatic OSC 99/777/9 detection).";
             };
 
             pinentry_cache_timeout = lib.mkOption {
@@ -785,6 +796,12 @@ lib.mkOption {
               type = lib.types.nullOr (lib.types.attrsOf lib.types.str);
               default = null;
               description = "Files that replace Crush's built-in prompts, keyed by prompt name. A replacement is used verbatim, so anything the built-in template injected (skills, context files, LSP status) is lost unless the replacement asks for it too.";
+            };
+
+            redact_secrets = lib.mkOption {
+              type = lib.types.nullOr lib.types.bool;
+              default = true;
+              description = "Hide API keys, tokens, passwords, and private keys found in tool output, shell commands, and attachments before they reach the model";
             };
 
             request_timeout = lib.mkOption {
@@ -862,6 +879,12 @@ lib.mkOption {
                     );
                     default = "default";
                     description = "Exit banner style after quitting Crush";
+                  };
+
+                  images = lib.mkOption {
+                    type = lib.types.nullOr lib.types.bool;
+                    default = true;
+                    description = "Show pictures the agent views in the TUI. Terminals without graphics support get colored half blocks";
                   };
 
                   key_glyphs = lib.mkOption {
