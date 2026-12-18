@@ -27,16 +27,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "niri-git";
-  version = "26.04-unstable-2026-12-12";
+  version = "26.04-unstable-2026-12-17";
 
   src = fetchFromGitHub {
     owner = "niri-wm";
     repo = "niri";
-    rev = "87b894424e1e190517690de099542679a0eddb97";
-    hash = "sha256-HBdZ+IRbdb74XDYTrJYAf0iVL8wj6y48eXt6D/otzes=";
+    rev = "1c42182a3e4bc9718dfbd7075c3a18247b14f07c";
+    hash = "sha256-l4Nxd2iXhbpQkBG86RzsVwpefp41x8b6rQxfnDNKoec=";
   };
 
-  cargoHash = "sha256-al1roOd4uqpldF7vlPK9BO2KUZ7xvMpq1VMsr88cM0k=";
+  cargoHash = "sha256-Uh/PTKrhXKZRzHbTQ3mDL+Uh3T2Gg0P8iMlzvzIfpx8=";
 
   outputs = [
     "out"

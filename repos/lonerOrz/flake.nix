@@ -8,6 +8,11 @@
       url = "github:nixpak/nixpak/3b061c82f9ccb99973154ffced2391535da7b66b";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -15,6 +20,7 @@
       self,
       nixpkgs,
       nixpak,
+      rust-overlay,
       ...
     }:
     let
@@ -34,6 +40,7 @@
           inherit system;
           config.allowUnfree = true;
           overlays = [
+            rust-overlay.overlays.default
             (import ./overlays { inherit nixpak; })
           ];
         };
