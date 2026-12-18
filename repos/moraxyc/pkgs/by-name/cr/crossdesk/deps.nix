@@ -51,6 +51,10 @@
                 "relay_protocol"
                 "turn_channel_bind"
                 "proxy_turn"
+                "direct_recheck"
+                "reconnect_path"
+                "ice_startup"
+                "relay_retry"
                 "desktop_wired_preference"
               ];
         # proxy_turn_0.1.24.patch adds socket/turn-tls.c, which needs OpenSSL as upstream builds it
