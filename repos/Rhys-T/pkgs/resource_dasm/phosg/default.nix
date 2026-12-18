@@ -3,13 +3,17 @@
     needsFmt = fuzziqersoftwareFmtPatchHook.isNeeded;
 in stdenv.mkDerivation rec {
     pname = "phosg";
-    version = "0-unstable-2026-12-05";
+    version = "0-unstable-2026-12-10";
     src = fetchFromGitHub {
         owner = "fuzziqersoftware";
         repo = "phosg";
-        rev = "283cbf56edc4cf1f4a679688ce33c5c843732e7a";
-        hash = "sha256-lGcI8g7lvaLJHRk+Jb9G1PRuTEMQxEJpMpZh85qQGvM=";
+        rev = "dd7d59e7b81df5ef156691d7cf18f79f77e3bc6c";
+        hash = "sha256-C5f6TGXqD9nv+Gl8wKOYBSWIuQZIqoh2aoxG12SqYIU=";
     };
+    patches = [
+        # error: 'float_data' may be used uninitialized [-Werror=maybe-uninitialized]
+        ./0001-fix-uninitialized-float.patch
+    ];
     postPatch = ''
         substituteInPlace CMakeLists.txt \
             --replace-fail 'set(CMAKE_OSX_ARCHITECTURES' '#set(CMAKE_OSX_ARCHITECTURES'

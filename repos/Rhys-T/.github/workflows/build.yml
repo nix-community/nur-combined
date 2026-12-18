@@ -88,7 +88,7 @@ jobs:
               else "" end) as $nixFastBuildFlakeArgs |
               $nixpkgss[] as $nixpkgs |
               (if ($runner | startswith("macos")) then
-                $nixpkgs | gsub("^nixos-(?<version>[0-9]+\\.[0-9]+)$"; "nixpkgs-\(.version)-darwin")
+                $nixpkgs | gsub("^nixos-(?<version>[0-9]+\\.[0-9]+)$"; "nixpkgs-\(.version)\(if .version >= "26.11" then "" else "-darwin" end)")
               else $nixpkgs end) as $nixpkgs |
               select(($runner | startswith("ubuntu")) or ($nixpkgs | startswith("nixos") | not)) |
               ($runner | split("+qemu-")) as [$runner, $qemuSystem] |

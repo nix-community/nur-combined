@@ -34,12 +34,12 @@
     });
     hbmame' = mame''.overrideAttrs (old: rec {
         pname = "hbmame";
-        version = "0.289.6";
+        version = "0.289.8";
         src = fetchFromGitHub {
             owner = "Robbbert";
             repo = "hbmame";
             tag = "tag${builtins.replaceStrings [ "." ] [ "" ] (lib.removePrefix "0." version)}";
-            hash = "sha256-JoJKG/0qmsL9aZlmZoL2so1xKAdeDCbbcTpkkkfxhbM=";
+            hash = "sha256-IUFTIK13weiU4ytQcQQ4ULbIYkGrLcyy1G3bCFF1g/g=";
             forceFetchGit = true; # Avoids unstable hash issues - see:
             # https://github.com/NixOS/nixpkgs/issues/84312
             # https://github.com/NixOS/nixpkgs/issues/259488

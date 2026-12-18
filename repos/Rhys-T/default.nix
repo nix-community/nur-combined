@@ -264,12 +264,12 @@ in {
         inherit (pkgs) lib fetchFromGitHub;
         inherit (if myLib.isDeprecated.picolisp then pkgs else self) picolisp;
         picolisp' = picolisp.overrideAttrs (old: {
-            version = "26.12.1";
+            version = "26.12.16";
             src = fetchFromGitHub {
                 owner = "picolisp";
                 repo = "pil21";
-                rev = "eb96a0ac1d79ac1c7d0fead7156b65d1bae88855";
-                hash = "sha256-UAmMbAApksCCp743IXWQjoE/Xn5A1fVIJhs9ojfyMTk=";
+                rev = "9e7335ccb4eca57f44ed0555a197b3e9ef56d066";
+                hash = "sha256-rOEDuy5ucQiOzumCeAynatENXPLdi5/vsxgEULGdcDA=";
             };
             sourceRoot = null;
             passthru = (old.passthru or {}) // {
@@ -472,7 +472,7 @@ in {
     fetchzipRhys-T = pkgs.fetchzip.override { fetchurl = self.fetchurlRhys-T; };
     
     fuzziqersoftwareFmtPatchHook = callPackage ./pkgs/resource_dasm/fmt-patch-hook {};
-    phosg = callPackage ./pkgs/resource_dasm/phosg.nix {};
+    phosg = callPackage ./pkgs/resource_dasm/phosg {};
     resource_dasm = callPackage ./pkgs/resource_dasm {};
     
     shapez-ce = callPackage ./pkgs/shapez-ce {};

@@ -1,0 +1,18 @@
+diff --git a/src/JSON.cc b/src/JSON.cc
+--- a/src/JSON.cc
++++ b/src/JSON.cc
+@@ -194,11 +194,10 @@ JSON JSON::parse(StringReader& r, bool disable_extensions, ssize_t max_depth) {
+       }
+     }
+ 
+-    if (negative) {
+-      int_data = -int_data;
+-      float_data = -float_data;
++    if (is_int) {
++      return JSON{negative ? -int_data : int_data};
+     }
+-    return is_int ? JSON{int_data} : JSON{float_data};
++    return JSON{negative ? -float_data : float_data};
+ 
+   } else if (root_type_ch == '\"') {
+     r.get_s8();
