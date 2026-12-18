@@ -75,7 +75,8 @@ in
       assert assertMsg (xor (tag != null) (rev != null))
       "fetchFromTangled requires exactly one of `rev` or `tag`.";
       assert assertMsg (hasPrefix "did:" did)
-      "fetchFromTangled requires the `did` key to start with `did:`"; let
+      "fetchFromTangled requires the `did` key to start with `did:`";
+      let
         usesFetchGit =
           mapAttrs (
             name: default:

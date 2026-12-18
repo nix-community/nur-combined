@@ -5,7 +5,10 @@
 # Having pkgs default to <nixpkgs> is fine though, and it lets you use short
 # commands such as:
 #     nix-build -A mypackage
-{pkgs ? import <nixpkgs> {}, ...}: let
+{
+  pkgs ? import <nixpkgs> {},
+  ...
+}: let
   inherit (builtins) isAttrs;
 
   localPkgs =

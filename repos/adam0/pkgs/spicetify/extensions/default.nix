@@ -22,7 +22,10 @@
 
   root = ./.;
 
-  mkSpicetifyExtension = args @ {meta ? {}, ...}:
+  mkSpicetifyExtension = args @ {
+    meta ? {},
+    ...
+  }:
     args
     // {
       meta =
