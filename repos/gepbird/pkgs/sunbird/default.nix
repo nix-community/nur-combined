@@ -4,6 +4,7 @@
   brotli,
   buildFHSEnv,
   fetchurl,
+  gst_all_1,
   makeDesktopItem,
   runCommand,
   writeShellScript,
@@ -27,6 +28,20 @@ let
     mkdir -p "$out"
     brotli -dc ${src} | tar -x -C "$out" --strip-components=1 files
   '';
+  # discord-phoenix decodes video/audio through the system GStreamer, which
+  # it dlopens at runtime. appimageTools.defaultFhsEnvArgs already brings in
+  # gstreamer, gst-plugins-base and gst-plugins-ugly via multiPkgs; the rest
+  # has to be provided here:
+  #  - gst-libav: avdec_aac (AAC audio; without it videos play without sound)
+  #  - gst-plugins-good: MP4/Matroska demuxers, souphttpsrc, aacparse for ADTS,
+  #    VP8/VP9 software decoders, HLS, MP3/FLAC/Opus/Vorbis
+  #  - gst-plugins-bad: VA-API/NVDEC/V4L2 hardware decoders, HLS/DASH/MSE,
+  #    fdkaac, H.265 parser
+  gstLibs = with gst_all_1; [
+    gst-libav
+    gst-plugins-good
+    gst-plugins-bad
+  ];
   desktopItem = makeDesktopItem {
     name = pname;
     desktopName = "Sunbird";
@@ -47,6 +62,8 @@ buildFHSEnv (
       export LD_PRELOAD="${loader}''${LD_PRELOAD:+:$LD_PRELOAD}"
       exec ${contents}/bin/discord-phoenix "$@"
     '';
+
+    targetPkgs = pkgs: (appimageTools.defaultFhsEnvArgs.targetPkgs pkgs) ++ gstLibs;
 
     extraInstallCommands = ''
       install -Dm644 ${desktopItem}/share/applications/sunbird.desktop $out/share/applications/sunbird.desktop
