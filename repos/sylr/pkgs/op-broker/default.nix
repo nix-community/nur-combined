@@ -9,22 +9,22 @@
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "1vl43nrn8mkv6kbkanp1ibngv5w6n4gg1mgx1p6vl9my3yg7dqjx";
-    aarch64-linux = "08mdb0abnicxq1k1cag8zbam0nn4qpmsfy5swb0q38wdi7016md5";
-    x86_64-darwin = "1npzgx4p97g5l39qxjx0lhjg2i2fb3vkai6zfwnsljqk7iklpdfw";
-    aarch64-darwin = "1w487w9lpq310483wsm9w24mz926069gazamajg82iqkhkxqf6i8";
+    x86_64-linux = "1ypaqnq0gg7pb342m2asra2i1x7jw2dvfq2hdw1x9g3kpj0w96vj";
+    aarch64-linux = "00mcipvv9cw1l7v1c05jrqnj20fi25i5g1d7ngf9mdrwfnr6dnci";
+    x86_64-darwin = "1mafr6l1nh0a8iwa5wrrzli7zvf38dsqvl0zda2i7bnnc5hb790y";
+    aarch64-darwin = "0lbi5fia1w9s7hlwws4v6aybig1ayhg41pggklf6gnbqbwsic3sn";
   };
 
   urlMap = {
-    x86_64-linux = "https://github.com/sylr/op-broker/releases/download/v0.2.0/op-broker_v0.2.0_linux_amd64.tar.gz";
-    aarch64-linux = "https://github.com/sylr/op-broker/releases/download/v0.2.0/op-broker_v0.2.0_linux_arm64.tar.gz";
-    x86_64-darwin = "https://github.com/sylr/op-broker/releases/download/v0.2.0/op-broker_v0.2.0_darwin_amd64.tar.gz";
-    aarch64-darwin = "https://github.com/sylr/op-broker/releases/download/v0.2.0/op-broker_v0.2.0_darwin_arm64.tar.gz";
+    x86_64-linux = "https://github.com/sylr/op-broker/releases/download/v0.3.0/op-broker_v0.3.0_linux_amd64.tar.gz";
+    aarch64-linux = "https://github.com/sylr/op-broker/releases/download/v0.3.0/op-broker_v0.3.0_linux_arm64.tar.gz";
+    x86_64-darwin = "https://github.com/sylr/op-broker/releases/download/v0.3.0/op-broker_v0.3.0_darwin_amd64.tar.gz";
+    aarch64-darwin = "https://github.com/sylr/op-broker/releases/download/v0.3.0/op-broker_v0.3.0_darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "op-broker";
-  version = "0.2.0";
+  version = "0.3.0";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
@@ -35,6 +35,7 @@ stdenvNoCC.mkDerivation {
   nativeBuildInputs = [ installShellFiles ];
 
   installPhase = ''
+    runHook preInstall
     mkdir -p $out/bin
     cp -v ./opb $out/bin/opb
     if [ -e ./opbd ]; then cp -v ./opbd $out/bin/opbd; fi
@@ -42,6 +43,7 @@ stdenvNoCC.mkDerivation {
     --bash ./completions/opb.bash \
     --zsh ./completions/_opb \
     --fish ./completions/opb.fish
+    runHook postInstall
   '';
 
   meta = {
