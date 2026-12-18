@@ -2,11 +2,15 @@
   config,
   lib,
   pkgs,
-  nur,
   ...
 }:
 
 let
+  # updated 2026-12-18.
+  ryceeFirefoxAddons =
+    (builtins.getFlake "gitlab:rycee/nur-expressions/00fc0170d5fc354dd1aa8f92ebb1d06f79f23f1a?dir=pkgs/firefox-addons")
+    .packages.${pkgs.stdenv.hostPlatform.system};
+
   # Locked flake reference, pure-eval safe; the rev is pinned here instead of
   # in flake.nix.
   bruvtabPkgs =
@@ -82,13 +86,13 @@ in
         {
           Install = [
             # "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
-            (makeXpiPath nur.repos.rycee.firefox-addons.ublock-origin)
+            (makeXpiPath ryceeFirefoxAddons.ublock-origin)
             # "https://addons.mozilla.org/firefox/downloads/latest/vimium-ff/latest.xpi"
-            (makeXpiPath nur.repos.rycee.firefox-addons.vimium)
+            (makeXpiPath ryceeFirefoxAddons.vimium)
             # "https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi"
-            (makeXpiPath nur.repos.rycee.firefox-addons.darkreader)
+            (makeXpiPath ryceeFirefoxAddons.darkreader)
             # # "https://addons.mozilla.org/firefox/downloads/latest/toggley/latest.xpi"
-            # (makeXpiPath nur.repos.rycee.firefox-addons.toggley)
+            # (makeXpiPath ryceeFirefoxAddons.toggley)
             # "https://github.com/pschmitt/bruvtab"
             (makeXpiPath bruvtabPkgs.firefoxAddon)
 

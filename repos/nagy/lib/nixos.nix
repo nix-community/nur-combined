@@ -140,9 +140,9 @@ rec {
     also inspect session variables, fonts, etc.
 
     Callers pass the module arguments the target modules need as
-    `specialArgs`, for example `{ nur = <nur>; }`.  Legacy entry points
-    (default.nix) take `nur` from `<nur>`, flake callers from the flake
-    input.
+    `specialArgs`, for example `{ inherit dot; }`.  Legacy entry points
+    (default.nix) take inputs from NIX_PATH, flake callers from the flake
+    inputs.
   */
   mkNixosBuildEnv =
     {

@@ -20,16 +20,6 @@ let
     # host environment. Later entries win in bwrap.
     envs = map (name: "${name}=${cfg.envs.${name}}") (lib.attrNames cfg.envs) ++ cfg.inheritEnvs;
   };
-
-  # Git must never wait for an editor, a password prompt, or a pager.
-  # Shared by the host shell and the agent sandbox.
-  gitNonInteractiveEnv = {
-    GIT_EDITOR = "true";
-    GIT_SEQUENCE_EDITOR = "true";
-    GIT_TERMINAL_PROMPT = "0";
-    GIT_ASKPASS = "true";
-    GIT_PAGER = "cat";
-  };
 in
 {
   options.nagy.ai.agent = {
@@ -92,6 +82,7 @@ in
       # pkgs.llama-cpp # -vulkan
       # pkgs.aichat
       # self.llm-ttok
+      self.a0lite
     ];
 
     environment.sessionVariables = {
@@ -108,6 +99,9 @@ in
 
       # Cactus sends anonymous usage counts on every CLI start and API call.
       CACTUS_TELEMETRY = "0";
+
+      # DeepSeek harness
+      DSH_TELEMETRY_DISABLED = "1";
     };
 
     # Custom tool `agent` CLI
@@ -119,8 +113,18 @@ in
         "~/agent"
         "~/.cargo/"
         "~/.cache/nix/"
+
+        "~/.a0lite"
       ];
-      envs = gitNonInteractiveEnv // {
+      envs = {
+        # Git must never wait for an editor, a password prompt, or a pager.
+        # Shared by the host shell and the agent sandbox.
+        GIT_EDITOR = "true";
+        GIT_SEQUENCE_EDITOR = "true";
+        GIT_TERMINAL_PROMPT = "0";
+        GIT_ASKPASS = "true";
+        GIT_PAGER = "cat";
+
         EDITOR = "nvim";
         XDG_CACHE_HOME = "/home/user/agent/cache";
         CARGO_TARGET_DIR = "/tmp/cargo-target";

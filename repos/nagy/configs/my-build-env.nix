@@ -1,11 +1,10 @@
 {
   pkgs,
-  nur,
   dot,
 }:
 
 let
-  self = import ../. { inherit pkgs nur; };
+  self = import ../. { inherit pkgs; };
   # Upstream maintains the package and its meta; the locked flake reference is
   # pure-eval safe, so flake.nix needs no input for it.
   jsonrpc-httpproxy =
@@ -56,7 +55,7 @@ in
     self.pngattach
     pkgs.libjxl
     pkgs.disko
-    (pkgs.callPackage dot { inherit nur; }).bin
+    (pkgs.callPackage dot { }).bin
     pkgs.xh
   ];
 

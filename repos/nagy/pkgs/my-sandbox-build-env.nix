@@ -1,18 +1,14 @@
 {
   pkgs ? import <nixpkgs> { },
   lib ? pkgs.lib,
-  # Full NUR closure.  Required: modules/firefox.nix reads
-  # nur.repos.rycee.firefox-addons.
-  nur,
   localModule ? null,
 }:
 
 let
-  self = import ./.. { inherit pkgs nur; };
+  self = import ./.. { inherit pkgs; };
 in
 self.lib.mkBuildEnv {
   name = "my-sandbox-build-env";
-  specialArgs = { inherit nur; };
   # The same system configuration that flake.nixosConfigurations names.
   module = {
     imports = [

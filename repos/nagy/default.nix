@@ -4,13 +4,6 @@
   callPackage ? pkgs.callPackage,
   # Legacy NIX_PATH lookups live in this file only.  Flake callers pass
   # explicit values, so their evaluation stays pure.
-  nur ? import <nur> {
-    inherit pkgs;
-    nurpkgs = pkgs;
-    repoOverrides = {
-      nagy = import ./. { inherit pkgs; };
-    };
-  },
   dot ? <dot>,
   # Legacy NIX_PATH lookup: `-I local-module=...` sets this argument.
   localModule ?
@@ -66,14 +59,13 @@ packages
   # Needs private inputs, so this file does not live in ./pkgs/by-name.
   my-build-env = callPackage ./pkgs/my-build-env.nix {
     inherit
-      nur
       dot
       localModule
       ;
   };
 
   # Hello-world build env: the smallest mkBuildEnv call.
-  my-sandbox-build-env = callPackage ./pkgs/my-sandbox-build-env.nix { inherit localModule nur; };
+  my-sandbox-build-env = callPackage ./pkgs/my-sandbox-build-env.nix { inherit localModule; };
 
   # Extras
   lib = lib.foldr lib.mergeAttrs { } (
@@ -90,7 +82,7 @@ packages
   );
 
   # System configurations, discovered like modules/.  Each file is a
-  # function, so callers supply pkgs, nur and dot before importing it as a
+  # function, so callers supply pkgs and dot before importing it as a
   # NixOS module.
   configs = lib.listToAttrs (
     map (x: {
@@ -114,12 +106,10 @@ packages
   emacsPackages = emacsPackagesForScope pkgs.emacs.pkgs pkgs.emacs.pkgs;
 
   systemBuilder = import <nixpkgs/nixos/lib/eval-config.nix> {
-    specialArgs = { inherit nur; };
     modules = [ <nixos-config> ];
   };
 
   systemBuilderLiveCD = import <nixpkgs/nixos/lib/eval-config.nix> {
-    specialArgs = { inherit nur; };
     modules = [
       (
         { modulesPath, ... }:
