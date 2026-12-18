@@ -17,6 +17,7 @@
   libxml2,
   qt6,
   tokyocabinet,
+  xz,
   zlib,
 
   # Interpreters
@@ -35,7 +36,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "regina";
-  version = "7.4.1";
+  version = "8.0";
 
   outputs = [
     "out"
@@ -47,7 +48,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "regina-normal";
     repo = "regina";
     rev = "regina-${finalAttrs.version}";
-    hash = "sha256-E5R9SZsBxatV0fLv8rE9ANC8xZz7NAbect+SwKjo5N8=";
+    hash = "sha256-LZeEKB6Owip11E7qmFM0tpvGntgpC9vq7IPMQujlie8=";
   };
 
   strictDeps = true;
@@ -77,6 +78,7 @@ stdenv.mkDerivation (finalAttrs: {
     perl
     python3
     tokyocabinet
+    xz
     zlib
   ]
   ++ lib.optionals withGUI [
@@ -91,6 +93,9 @@ stdenv.mkDerivation (finalAttrs: {
 
     substituteInPlace python/regina/CMakeLists.txt \
       --replace-fail '$ENV{DESTDIR}''${Python_SITELIB}' '${placeholder "out"}/${python3.sitePackages}'
+
+    patchShebangs --build \
+      python/regina-python.in utils/testsuite/ python/testsuite/
   '';
 
   cmakeFlags = [
@@ -105,11 +110,6 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   doCheck = true;
-
-  preCheck = ''
-    patchShebangs --build \
-      ../utils/testsuite/runtest.sh python/{regina-python,testsuite/test*} utils/testsuite/{genout,testall}
-  '';
 
   nativeCheckInputs = [
     perl
@@ -142,7 +142,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   meta = {
     description = "Mathematical software for low-dimensional topology";
-    license = lib.licenses.gpl2Plus;
+    license = lib.licenses.gpl3Plus;
     homepage = "https://regina-normal.github.io";
     mainProgram = "regina-gui";
     # https://github.com/regina-normal/regina/blob/regina-7.4.1/engine/data/census/CMakeLists.txt
