@@ -9,30 +9,23 @@
  *   technitium_queries_total           — total queries since start
  *   technitium_queries_per_client      — queries per client IP (last N minutes)
  *   technitium_blocked_total           — total blocked queries
- *   technitium_blocked_per_client      — blocked queries per client IP
  *   technitium_cache_hits_total        — total cache hits
  *   technitium_zones_loaded            — number of zones loaded
  *   technitium_threat_detected_total   — queries matching threat patterns
  */
 
 const TECH_URL = process.env.TECHNITIUM_URL ?? "http://127.0.0.1:5380";
-let API_TOKEN = process.env.TECHNITIUM_TOKEN ?? "";
 const TOKEN_FILE = process.env.TECHNITIUM_TOKEN_FILE ?? "";
-if (!API_TOKEN && TOKEN_FILE) {
-  try {
-    API_TOKEN = (await Bun.file(TOKEN_FILE).text()).trim();
-  } catch {
-    // no token available; falls back to admin login below
-  }
-}
+const ENV_TOKEN = process.env.TECHNITIUM_TOKEN ?? "";
 
-let ADMIN_PASS = "";
-const ADMIN_PASS_FILE = process.env.TECHNITIUM_ADMIN_PASS_FILE ?? "";
-if (ADMIN_PASS_FILE) {
+/** Configured API token: env override wins, else token file (re-read on refresh). */
+async function loadToken(): Promise<string> {
+  if (ENV_TOKEN) return ENV_TOKEN;
+  if (!TOKEN_FILE) return "";
   try {
-    ADMIN_PASS = (await Bun.file(ADMIN_PASS_FILE).text()).trim();
+    return (await Bun.file(TOKEN_FILE).text()).trim();
   } catch {
-    // no admin password available
+    return "";
   }
 }
 
@@ -47,44 +40,30 @@ if (!Number.isInteger(REFRESH) || REFRESH <= 0) {
 // Auth helpers
 // ---------------------------------------------------------------------------
 
-async function getSessionToken(): Promise<string | null> {
-  // Try API_TOKEN first, fall back to admin login.
-  if (API_TOKEN) {
-    try {
-      const res = await fetch(`${TECH_URL}/api/stats`, {
-        headers: { Authorization: `Bearer ${API_TOKEN}` },
-        signal: AbortSignal.timeout(10_000),
-      });
-      const data = (await res.json()) as any;
-      if (data?.status === "ok") {
-        console.error("Using configured API token for auth");
-        return API_TOKEN;
-      }
-    } catch {
-      // token request failed; fall through to admin login
-    }
-    console.error("Configured API token invalid, falling back to admin login");
+// API-token-only auth (2026-12-18): no username/password fallback.
+async function getApiToken(): Promise<string | null> {
+  const token = await loadToken();
+  if (!token) {
+    console.error("WARNING: no API token configured");
+    return null;
   }
-
-  if (ADMIN_PASS) {
-    try {
-      const res = await fetch(`${TECH_URL}/api/user/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ user: "admin", pass: ADMIN_PASS }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      const data = (await res.json()) as any;
-      if (data?.status === "ok" && data?.token) {
-        console.error("Admin login successful, using session token");
-        return data.token as string;
-      }
-    } catch {
-      // login failed; warned below
+  try {
+    // Probe session/get (Permissions: None). /api/stats does not
+    // exist in Technitium >= 15 (authenticated requests 404), so
+    // valid tokens always looked invalid here.
+    const res = await fetch(`${TECH_URL}/api/user/session/get`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    const data = (await res.json()) as any;
+    if (data?.status === "ok") {
+      console.error("Using configured API token for auth");
+      return token;
     }
+  } catch {
+    // token request failed; warned below
   }
-
-  console.error("WARNING: no valid auth method available");
+  console.error("WARNING: configured API token invalid");
   return null;
 }
 
@@ -92,7 +71,7 @@ let sessionToken: string | null = null;
 
 async function activeToken(forceRefresh = false): Promise<string | null> {
   if (sessionToken === null || forceRefresh) {
-    sessionToken = await getSessionToken();
+    sessionToken = await getApiToken();
   }
   return sessionToken;
 }
@@ -103,7 +82,6 @@ async function activeToken(forceRefresh = false): Promise<string | null> {
 let queriesTotal = 0;
 const queriesPerClient = new Map<string, number>();
 let blockedTotal = 0;
-const blockedPerClient = new Map<string, number>();
 let cacheHits = 0;
 let zonesLoaded = 0;
 const threatDetected = new Map<string, number>();
@@ -147,10 +125,11 @@ async function apiGet(
     let data = await doFetch(await activeToken());
     // Detect auth failure and retry with fresh token
     if (
-      data?.status === "error" &&
-      String(data?.errorMessage ?? "")
-        .toLowerCase()
-        .includes("token")
+      data?.status === "invalid-token" ||
+      (data?.status === "error" &&
+        String(data?.errorMessage ?? "")
+          .toLowerCase()
+          .includes("token"))
     ) {
       const token = await activeToken(true);
       if (token) data = await doFetch(token);
@@ -161,27 +140,35 @@ async function apiGet(
   }
 }
 
-/** Poll /api/stats and update gauges. */
+/** Poll dashboard stats and update gauges. */
 async function updateStats(): Promise<void> {
-  const data = await apiGet("/api/stats");
+  // /api/stats (pre-v15) is gone; v15 exposes dashboard stats:
+  // response.stats.{totalQueries,totalBlocked,totalCached,zones,...}
+  // (scoped to the requested window — LastHour default).
+  const data = await apiGet("/api/dashboard/stats/get", {
+    type: "LastHour",
+  });
   if (!data || Object.keys(data).length === 0) return;
 
-  const stats = data.stats ?? data; // API may wrap or not wrap
+  const stats = data.response?.stats ?? data.stats ?? {};
   queriesTotal = stats.totalQueries ?? 0;
   blockedTotal = stats.totalBlocked ?? 0;
-  cacheHits = stats.totalCacheHits ?? 0;
+  cacheHits = stats.totalCached ?? 0;
   zonesLoaded = stats.zones ?? 0;
 
-  // Per-client breakdown (if available in the response)
-  for (const [ip, count] of Object.entries(
-    (stats.clientQueries ?? {}) as Record<string, number>,
-  )) {
-    queriesPerClient.set(ip, count);
-  }
-  for (const [ip, count] of Object.entries(
-    (stats.clientBlocked ?? {}) as Record<string, number>,
-  )) {
-    blockedPerClient.set(ip, count);
+  // Per-client breakdown via getTop (no v15 equivalent for
+  // per-client blocked — TopClients/TopDomains/TopBlockedDomains only).
+  const top = await apiGet("/api/dashboard/stats/getTop", {
+    type: "LastHour",
+    statsType: "TopClients",
+    limit: "1000",
+    noReverseLookup: "true",
+  });
+  for (const c of (top.response?.topClients ?? []) as Array<{
+    name?: string;
+    hits?: number;
+  }>) {
+    if (c.name) queriesPerClient.set(c.name, c.hits ?? 0);
   }
 }
 
@@ -248,14 +235,7 @@ function renderMetrics(): string {
     "# HELP technitium_blocked_total Total blocked queries",
     "# TYPE technitium_blocked_total gauge",
     `technitium_blocked_total ${blockedTotal}`,
-    "# HELP technitium_blocked_per_client Blocked queries per client IP",
-    "# TYPE technitium_blocked_per_client gauge",
   );
-  for (const [client, count] of blockedPerClient) {
-    lines.push(
-      `technitium_blocked_per_client{client="${escLabel(client)}"} ${count}`,
-    );
-  }
   lines.push(
     "# HELP technitium_cache_hits_total Total cache hits",
     "# TYPE technitium_cache_hits_total gauge",

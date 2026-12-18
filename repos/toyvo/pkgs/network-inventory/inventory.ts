@@ -176,14 +176,25 @@ async function parseTechnitium(): Promise<Device[]> {
   try {
     const headers: Record<string, string> = {};
     if (API_TOKEN) headers["Authorization"] = `Bearer ${API_TOKEN}`;
-    const res = await fetch(`${TECH_URL}/api/stats`, {
+    // v15 removed /api/stats; active clients come from dashboard
+    // getTop (TopClients). noReverseLookup keeps `name` as the IP.
+    const qs = new URLSearchParams({
+      type: "LastHour",
+      statsType: "TopClients",
+      limit: "1000",
+      noReverseLookup: "true",
+    });
+    const res = await fetch(`${TECH_URL}/api/dashboard/stats/getTop?${qs}`, {
       headers,
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return devices;
     const data = (await res.json()) as any;
-    const clients: Record<string, unknown> = data?.stats?.clientQueries ?? {};
-    for (const ip of Object.keys(clients)) {
+    const topClients: Array<{ name?: string }> =
+      data?.response?.topClients ?? [];
+    for (const c of topClients) {
+      const ip = c.name ?? "";
+      if (!ip) continue;
       devices.push({
         ip,
         mac: "",

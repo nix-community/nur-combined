@@ -594,6 +594,21 @@ in
     };
   };
   systemd.services.technitium-dns-server.serviceConfig.LogsDirectory = "technitium";
+  # cloudflare-dyndns (nixpkgs) only orders After=network.target, so on
+  # switches that restart networkd it fires with no route/DNS yet and
+  # fails (and upstream deletes its IP cache on transient errors).
+  # Wait for network-online and retry a few times; the 5-min timer is
+  # the backstop. (network-online alone isn't proof of upstream:
+  # wait-online succeeded 3 s before all IP-check services were still
+  # unreachable on 2026-12-18 — hence the retry.)
+  systemd.services.cloudflare-dyndns = {
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = {
+      Restart = "on-failure";
+      RestartSec = "30s";
+    };
+  };
   # Prometheus exporter for Technitium stats + query-log threat scanning
   systemd.services.technitium-exporter = {
     description = "Technitium DNS Prometheus Exporter";
@@ -611,7 +626,6 @@ in
         "EXPORTER_PORT=9187"
         "EXPORTER_ADDR=127.0.0.1"
         "TECHNITIUM_TOKEN_FILE=${config.sops.secrets.technitium_api_key.path}"
-        "TECHNITIUM_ADMIN_PASS_FILE=${config.sops.secrets.technitium_admin_password.path}"
       ];
       ExecStart = lib.getExe (pkgs.callPackage ../../pkgs/technitium-exporter { });
       Restart = "on-failure";
@@ -652,6 +666,10 @@ in
       "network.target"
       "technitium-dns-server.service"
     ];
+    # After= alone doesn't pull Technitium into a timer-triggered
+    # transaction (the 2026-12-18 switch race). ddns.ts also polls
+    # for API readiness, since started != listening (Type=simple).
+    wants = [ "technitium-dns-server.service" ];
     serviceConfig = {
       Type = "oneshot";
       User = "root";
@@ -665,7 +683,6 @@ in
         "STATIC_NAMES_FILE=${pkgs.writeText "kea-ddns-static-names.json" (builtins.toJSON (builtins.attrNames homelab))}"
         "TECHNITIUM_URL=http://127.0.0.1:${toString homelab.${hostName}.services.technitium.port}"
         "TECHNITIUM_TOKEN_FILE=${config.sops.secrets.technitium_api_key.path}"
-        "TECHNITIUM_ADMIN_PASS_FILE=${config.sops.secrets.technitium_admin_password.path}"
       ];
       ExecStart = lib.getExe (pkgs.callPackage ../../pkgs/kea-technitium-ddns { });
     };
@@ -724,7 +741,6 @@ in
       Environment = [
         "TECHNITIUM_URL=http://0.0.0.0:${toString homelab.${hostName}.services.technitium.port}"
         "TECHNITIUM_TOKEN_FILE=${config.sops.secrets.technitium_api_key.path}"
-        "TECHNITIUM_ADMIN_PASS_FILE=${config.sops.secrets.technitium_admin_password.path}"
         "TECHNITIUM_ZONE_RECORDS_FILE=${zoneRecordsFile}"
         "TECHNITIUM_FORWARDER_ZONES_FILE=${forwarderZonesFile}"
         "TECHNITIUM_BLOCKLISTS_FILE=${blocklistUrlsFile}"
@@ -761,7 +777,6 @@ in
   sops.secrets = {
     cloudflare_w_dns_r_zone_token = { };
     technitium_api_key = { };
-    technitium_admin_password = { };
     "k3s-token" = { };
   };
   disko.devices.disk.nvme0n1 = {

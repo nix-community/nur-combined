@@ -7,9 +7,7 @@
  *
  * Required environment:
  *   TECHNITIUM_URL                    (default http://127.0.0.1:5380)
- *   TECHNITIUM_TOKEN_FILE             API token (preferred auth)
- *   TECHNITIUM_ADMIN_PASS_FILE        admin password (fallback auth)
- *   TECHNITIUM_ADMIN_USER             (default "admin")
+ *   TECHNITIUM_TOKEN_FILE             API token (required; sole auth method)
  *   TECHNITIUM_ZONE_RECORDS_FILE      JSON list of DNS records
  *   TECHNITIUM_FORWARDER_ZONES_FILE   JSON list of forwarder zones
  *   TECHNITIUM_BLOCKLISTS_FILE        JSON list of blocklist URLs
@@ -18,8 +16,6 @@
 
 const url = process.env.TECHNITIUM_URL ?? "http://127.0.0.1:5380";
 const tokenFile = process.env.TECHNITIUM_TOKEN_FILE ?? "";
-const adminUser = process.env.TECHNITIUM_ADMIN_USER ?? "admin";
-const adminPassFile = process.env.TECHNITIUM_ADMIN_PASS_FILE ?? "";
 
 async function readFile(path: string): Promise<string> {
   if (path) {
@@ -33,7 +29,6 @@ async function readFile(path: string): Promise<string> {
 }
 
 const token = await readFile(tokenFile);
-const adminPass = (await readFile(adminPassFile)) || "admin";
 
 // ---------------------------------------------------------------------------
 // Low-level HTTP helpers
@@ -88,14 +83,21 @@ function isInvalidToken(resp: unknown): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Auth: try existing token → admin login → fail
+// Auth: API token only (no username/password fallback)
 // ---------------------------------------------------------------------------
 
 async function getAuthToken(): Promise<string | null> {
-  // 1. Try token file content as a Bearer token
   if (token) {
     console.log(`Trying token from ${tokenFile} ...`);
-    const resp = await request("/api/stats", undefined, "GET", token);
+    // Probe session/get (Permissions: None): /api/stats does not
+    // exist in Technitium >= 15 and 404s for authenticated requests,
+    // which made valid tokens always look rejected.
+    const resp = await request(
+      "/api/user/session/get",
+      undefined,
+      "GET",
+      token,
+    );
     if (isOk(resp)) {
       console.log("Token authenticated successfully.");
       return token;
@@ -106,26 +108,9 @@ async function getAuthToken(): Promise<string | null> {
     }
   }
 
-  // 2. Try admin password from sops secret (or default "admin")
-  console.log(`Trying login with ${adminUser}/<password-from-file> ...`);
-  const login = await request(
-    "/api/user/login",
-    { user: adminUser, pass: adminPass },
-    "POST",
-  );
-  if (isOk(login) && (login as any)?.token) {
-    console.log("Login successful.");
-    return (login as any).token as string;
-  } else {
-    console.log(`Login failed: ${JSON.stringify(login)}`);
-  }
-
   console.error("FATAL: Could not authenticate with Technitium API.");
   console.error(
-    "  - Put the admin password in the sops secret 'technitium_admin_password'.",
-  );
-  console.error(
-    "  - Or generate an API token via the web UI and save it to the sops secret 'technitium_api_key'.",
+    "  - Generate an API token via the web UI and save it to the sops secret 'technitium_api_key'.",
   );
   return null;
 }
@@ -138,11 +123,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Poll /api/stats without auth until it responds (any response = up). */
+/** Poll session/get without auth until it responds (any response = up). */
 async function waitForApi(maxWait = 120): Promise<boolean> {
   for (let i = 0; i < maxWait; i++) {
     try {
-      await fetch(url + "/api/stats", {
+      await fetch(url + "/api/user/session/get", {
         signal: AbortSignal.timeout(5_000),
       });
       // We got any HTTP response — API is up. We don't care about

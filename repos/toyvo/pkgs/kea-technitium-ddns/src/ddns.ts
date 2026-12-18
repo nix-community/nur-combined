@@ -18,9 +18,7 @@
  *
  * Required environment:
  *   TECHNITIUM_URL               (default http://127.0.0.1:5380)
- *   TECHNITIUM_TOKEN_FILE        API token (preferred auth)
- *   TECHNITIUM_ADMIN_PASS_FILE   admin password (fallback auth)
- *   TECHNITIUM_ADMIN_USER        (default "admin")
+ *   TECHNITIUM_TOKEN_FILE        API token (required; sole auth method)
  *   KEA_SOCKET                   (default /run/kea/kea-dhcp4.socket)
  *   DNS_ZONE                     (default "home.arpa")
  *   ALLOWED_SUBNETS              (default "1", comma separated)
@@ -43,8 +41,6 @@ const DYNAMIC_TTL = 120;
 
 const url = process.env.TECHNITIUM_URL ?? "http://127.0.0.1:5380";
 const tokenFile = process.env.TECHNITIUM_TOKEN_FILE ?? "";
-const adminUser = process.env.TECHNITIUM_ADMIN_USER ?? "admin";
-const adminPassFile = process.env.TECHNITIUM_ADMIN_PASS_FILE ?? "";
 const keaSocket = process.env.KEA_SOCKET ?? "/run/kea/kea-dhcp4.socket";
 const zone = process.env.DNS_ZONE ?? "home.arpa";
 const allowedSubnets = (process.env.ALLOWED_SUBNETS ?? "1")
@@ -93,6 +89,35 @@ async function request(
   }
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Poll until the Technitium API accepts a connection (any HTTP response
+ * = up). Needed because timer-triggered runs can race a Technitium
+ * restart: `After=` doesn't order against a unit that isn't in our
+ * transaction, and even `Wants=` only waits for the process to fork
+ * (Type=simple), not for it to listen. Mirrors waitForApi in
+ * systems/router/configure-technitium.ts.
+ */
+async function waitForApi(maxWaitSec = 120): Promise<boolean> {
+  console.error(`Waiting for Technitium API at ${url} ...`);
+  for (let i = 0; i < maxWaitSec; i++) {
+    try {
+      await fetch(url + "/api/user/session/get", {
+        signal: AbortSignal.timeout(5_000),
+      });
+      console.error("Technitium API reachable.");
+      return true;
+    } catch {
+      // not up yet
+    }
+    await sleep(1000);
+  }
+  return false;
+}
+
 /** True if response is an object with status == 'ok'. */
 function isOk(resp: unknown): boolean {
   return (
@@ -104,20 +129,18 @@ function isOk(resp: unknown): boolean {
 
 async function getAuthToken(): Promise<string | null> {
   const token = tokenFile ? await readFile(tokenFile).catch(() => "") : "";
-  if (token) {
-    const resp = await request("/api/stats", undefined, "GET", token);
-    if (isOk(resp)) return token;
-    console.error("Token rejected, falling back to admin login.");
+  if (!token) {
+    console.error(`No API token available from ${tokenFile || "<unset>"}.`);
+    return null;
   }
-  const adminPass = adminPassFile
-    ? await readFile(adminPassFile).catch(() => "")
-    : "";
-  const login = await request(
-    "/api/user/login",
-    { user: adminUser, pass: adminPass || "admin" },
-    "POST",
-  );
-  if (isOk(login) && (login as any)?.token) return (login as any).token;
+  // NOTE: probe /api/user/session/get (Permissions: None, returns
+  // status ok iff the token is valid). The old probe, /api/stats,
+  // does not exist in Technitium >= 15 — an authenticated request
+  // to it 404s, so a perfectly valid token always looked rejected.
+  // API-token-only auth (2026-12-18): no username/password fallback.
+  const resp = await request("/api/user/session/get", undefined, "GET", token);
+  if (isOk(resp)) return token;
+  console.error("Configured API token rejected by Technitium.");
   return null;
 }
 
@@ -201,10 +224,16 @@ async function main(): Promise<void> {
     `Leases: ${leases.length} valid, desired DNS records: ${desired.size}`,
   );
 
-  // 3. Auth.
+  // 3. Auth — first wait out a Technitium restart if we're racing one.
+  if (!(await waitForApi())) {
+    console.error("FATAL: Technitium API unreachable after 120s.");
+    process.exit(1);
+  }
   const t = await getAuthToken();
   if (!t) {
-    console.error("FATAL: Could not authenticate with Technitium API.");
+    console.error(
+      "FATAL: Could not authenticate with Technitium API (API token required).",
+    );
     process.exit(1);
   }
 

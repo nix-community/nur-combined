@@ -22,8 +22,9 @@
         # authentik's forward_auth login redirect and would otherwise just
         # get the login page's HTML back instead of API data.
         url = "http://10.1.0.1:5380";
-        username = "{{HOMEPAGE_VAR_TECHNITIUM_USERNAME}}";
-        password = "{{HOMEPAGE_VAR_TECHNITIUM_PASSWORD}}";
+        # v2 Technitium widget authenticates with `key` only
+        # (?token={key}); username/password fields are ignored.
+        key = "{{HOMEPAGE_VAR_TECHNITIUM_API_KEY}}";
       };
     };
   };
