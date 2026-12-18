@@ -1517,9 +1517,9 @@ function isFresh(output, input, deps) {
 // Its six modules are loaded by `loadWatchModules`, only for `--watch`: a
 // static import put them on every run's startup, including one that just hands
 // its command line to the binary.
-let triggersRecompile, coalesce, makeProbe, makePoller, baselineFor, makeWatchers;
+let triggersRecompile, coalesce, makeProbe, makePoller, baselineFor, makeWatchers, canonicalFsPath;
 async function loadWatchModules() {
-  [{ triggersRecompile }, { coalesce }, { makeProbe }, { makePoller }, { baselineFor }, { makeWatchers }] =
+  [{ triggersRecompile }, { coalesce }, { makeProbe }, { makePoller }, { baselineFor }, { makeWatchers }, { canonicalFsPath }] =
     await Promise.all([
       import("./_watchfilter.mjs"),
       import("./_coalesce.mjs"),
@@ -1527,9 +1527,33 @@ async function loadWatchModules() {
       import("./_poller.mjs"),
       import("./_baseline.mjs"),
       import("./_watchers.mjs"),
+      import("./_realpath.mjs"),
     ]);
 }
 function runWatch(jobs, common, opts) {
+  // Watch key aligned with `dirs_key` in ../../src/main.rs: real on-disk
+  // casing on Windows and macOS (symlinks preserved); non-existent segments
+  // retain their authored casing.
+  const watchKey = (p) => canonicalFsPath(p);
+  const COULD_BE_CASE_INSENSITIVE = process.platform === "win32" || process.platform === "darwin";
+  const foldName = (name) => (/[^\x00-\x7f]/.test(name) ? name.normalize("NFD").toLowerCase() : name.toLowerCase());
+  const namesCouldAlias = (a, b) => {
+    if (a === b) return true;
+    if (/[^\x00-\x7f]/.test(a) || /[^\x00-\x7f]/.test(b)) return true;
+    return a.toLowerCase() === b.toLowerCase();
+  };
+  const makePathResolver = () => {
+    const ancestorCache = new Map();
+    const fullCache = new Map();
+    return (p) => {
+      let hit = fullCache.get(p);
+      if (hit === undefined) {
+        hit = canonicalFsPath(p, ancestorCache);
+        fullCache.set(p, hit);
+      }
+      return hit;
+    };
+  };
   // `--poll` is the native watcher OFF, `--no-poll` is the sweep off, and
   // by default both run: see the flag's own comment, and `_poller.mjs` for
   // why one of them cannot be trusted alone.
@@ -1554,7 +1578,8 @@ function runWatch(jobs, common, opts) {
   // created later in `inc/` is in a directory nobody is watching. Widening
   // the filter cannot help — there is no watcher on that directory at all.
   // dart watches load paths too (measured: it sees this, we did not).
-  const loadPathDirs = (common.loadPaths || []).map((d) => resolve(d));
+  const rawLoadPaths = common.loadPaths || [];
+  const currentLoadPathDirs = (resolve = watchKey) => rawLoadPaths.map((d) => resolve(d));
 
   const units = jobs.map(({ input, output }, index) => ({
     index,
@@ -1608,38 +1633,102 @@ function runWatch(jobs, common, opts) {
     // happened. The directory watcher stayed in place, but the filename
     // filter below no longer recognised the dependency, so fixing the file
     // you had just broken did nothing — measured, and dart recovers.
-    known: new Set([pathKey(input)]),
-    // The directories this job follows, as `pathKey`s: its files' and the
+    known: new Set([watchKey(input)]),
+    // The directories this job follows, as `watchKey`s: its files' and the
     // load paths. Recomputed with `known`, because every event asks it.
-    dirs: new Set([pathKey(dirname(pathKey(input))), ...loadPathDirs.map(pathKey)]),
+    dirs: new Set([watchKey(dirname(watchKey(input))), ...currentLoadPathDirs()]),
     // While a compile is failing, anything in a watched directory may be the
     // fix: the file you broke, or a file that was missing and has just been
     // created. Filtering by `known` cannot see the second of those.
     failing: false,
     // Except our own output, which lands in a watched directory and would
     // otherwise retrigger the compile that wrote it, forever.
-    // `pathKey`, not `resolve`: it lowercases on Windows, where `SRC/a.scss`
-    // and `src/a.scss` are one file. Comparing raw `resolve()` strings meant
-    // a differently-cased spelling missed `ours`, and while `failing` the
-    // output's own removal could then retrigger the watch.
-    ours: new Set([pathKey(output), `${pathKey(output)}.map`]),
+    // Populated and refreshed monotonically via `recordOurs` so casing
+    // changes across creation/deletion stay excluded while prior aliases
+    // still ignore removal events.
+    ours: new Set(),
   }));
   // Every job's output, which is ALSO noise to every other job — unless that
   // job reads it. Two failing jobs writing error stylesheets beside each
   // other's sources would otherwise wake each other up forever.
-  const allOurs = new Set(units.flatMap((u) => [...u.ours]));
+  const allOurs = new Set();
+  const oursLowerBasenames = new Set();
+  let anyNonAsciiOur = false;
+  const recordOurs = (u, resolve = watchKey) => {
+    const outKey = resolve(u.output);
+    const mapKey = resolve(`${u.output}.map`);
+    for (const k of [outKey, `${outKey}.map`, mapKey]) {
+      u.ours.add(k);
+      allOurs.add(k);
+      const base = basename(k);
+      oursLowerBasenames.add(foldName(base));
+      if (/[^\x00-\x7f]/.test(base)) anyNonAsciiOur = true;
+    }
+    const rawBase = basename(u.output);
+    oursLowerBasenames.add(foldName(rawBase));
+    oursLowerBasenames.add(foldName(`${rawBase}.map`));
+    if (/[^\x00-\x7f]/.test(rawBase)) anyNonAsciiOur = true;
+  };
+  const couldMatchOurs = (name) => oursLowerBasenames.has(foldName(name)) || anyNonAsciiOur || /[^\x00-\x7f]/.test(name);
+  const refreshAllOurs = (resolve = watchKey) => {
+    for (const u of units) recordOurs(u, resolve);
+  };
+  refreshAllOurs();
   const oursFor = (u) => ({ has: (p) => u.ours.has(p) || (allOurs.has(p) && !u.known.has(p)) });
+  const reconcileDirKey = (oldKey, newKey) => {
+    if (oldKey === newKey) return;
+    for (const u of units) {
+      if (u.dirs.delete(oldKey)) u.dirs.add(newKey);
+    }
+    if (everyDir.delete(oldKey)) everyDir.add(newKey);
+  };
+  const hasWatchedDir = (u, dir, resolve = watchKey) => {
+    if (u.dirs.has(dir)) return true;
+    if (!COULD_BE_CASE_INSENSITIVE) return false;
+    for (const stored of [...u.dirs]) {
+      const resolved = resolve(stored);
+      if (resolved === dir) {
+        reconcileDirKey(stored, resolved);
+        return true;
+      }
+    }
+    return false;
+  };
+  const replaceKnown = (u, stored, resolved) => {
+    if (stored === resolved) return;
+    u.known.delete(stored);
+    u.known.add(resolved);
+    if (everyKnown.delete(stored)) everyKnown.add(resolved);
+    if (stamps.has(stored) && !stamps.has(resolved)) {
+      stamps.set(resolved, stamps.get(stored));
+      stamps.delete(stored);
+    }
+  };
+  const reconcileKnown = (u, path, pathDir, resolve = watchKey) => {
+    if (!path || !COULD_BE_CASE_INSENSITIVE || u.known.has(path)) return;
+    const pathBase = basename(path);
+    for (const stored of [...u.known]) {
+      if (!namesCouldAlias(basename(stored), pathBase)) continue;
+      if (resolve(dirname(stored)) !== pathDir) continue;
+      const resolved = resolve(stored);
+      if (resolved === path) {
+        replaceKnown(u, stored, resolved);
+        return;
+      }
+    }
+  };
   const setKnown = (u, loadedUrls) => {
-    const files = new Set([pathKey(u.input)]);
+    const resolve = makePathResolver();
+    const files = new Set([resolve(u.input)]);
     for (const url of loadedUrls) {
       try {
-        files.add(pathKey(fileURLToPath(url)));
+        files.add(resolve(fileURLToPath(url)));
       } catch {
         // non-file URL (a virtual importer) — nothing to watch
       }
     }
     u.known = files;
-    u.dirs = new Set([...[...files].map((f) => pathKey(dirname(f))), ...loadPathDirs.map(pathKey)]);
+    u.dirs = new Set([...[...files].map((f) => resolve(dirname(f))), ...currentLoadPathDirs(resolve)]);
   };
   // The union of every job's files and directories, rebuilt once per round
   // rather than once per question: the sweep asks both every tick.
@@ -1647,13 +1736,13 @@ function runWatch(jobs, common, opts) {
   let everyDir = new Set();
   const recount = () => {
     everyKnown = new Set(units.flatMap((u) => [...u.known]));
-    everyDir = new Set([...[...everyKnown].map((f) => dirname(f)), ...loadPathDirs]);
+    everyDir = new Set([...units.flatMap((u) => [...u.dirs]), ...currentLoadPathDirs()]);
   };
   recount();
 
   const aliasesASource = (u) => {
-    const dest = pathKey(u.output);
-    if (dest === pathKey(u.input) || u.known.has(dest)) return true;
+    const dest = watchKey(u.output);
+    if (dest === watchKey(u.input) || u.known.has(dest)) return true;
     // …and through any symlink, because two names for one file is the
     // other way to reach it. `out.css -> main.scss` passes the comparison
     // above and then overwrites the stylesheet with its own CSS.
@@ -1725,8 +1814,10 @@ function runWatch(jobs, common, opts) {
     return /[^\x00-\x7f]/.test(ext) || /^(scss|sass|css)$/i.test(ext);
   };
   let neighbours = new Map();
-  const surveyNeighbours = (dirs) => {
+  const surveyNeighbours = (dirs, resolve = makePathResolver()) => {
     const seen = new Map();
+    const renamedDirs = [];
+    let refreshedOurs = false;
     for (const d of dirs) {
       let entries;
       try {
@@ -1734,12 +1825,18 @@ function runWatch(jobs, common, opts) {
       } catch {
         continue; // vanished; the next event will notice
       }
+      const dirKey = resolve(d);
+      if (dirKey !== d) renamedDirs.push([d, dirKey]);
       for (const entry of entries) {
         // The filesystem importer tries stylesheet suffixes, including for
         // partials and index files. Directory and symlink names can be
         // arbitrary. An explicit input already has its own file stamp.
         if (entry.isFile() && !isStylesheetName(entry.name)) continue;
-        const full = pathKey(join(d, entry.name));
+        const full = join(dirKey, entry.name);
+        if (!allOurs.has(full) && !refreshedOurs && COULD_BE_CASE_INSENSITIVE && couldMatchOurs(entry.name)) {
+          refreshAllOurs(resolve);
+          refreshedOurs = true;
+        }
         if (allOurs.has(full)) continue;
         let st;
         try {
@@ -1752,6 +1849,7 @@ function runWatch(jobs, common, opts) {
         seen.set(full, st.mtimeMs);
       }
     }
+    for (const [oldKey, newKey] of renamedDirs) reconcileDirKey(oldKey, newKey);
     return seen;
   };
   /**
@@ -1774,9 +1872,9 @@ function runWatch(jobs, common, opts) {
     for (const f of neighbours.keys()) if (!now.has(f)) moved.push([f, true]);
     return moved;
   };
-  const readersOf = (path, arrivedOrLeft) => {
-    const dir = pathKey(dirname(path));
-    return units.filter((u) => u.known.has(path) || ((arrivedOrLeft || u.failing) && u.dirs.has(dir)));
+  const readersOf = (path, arrivedOrLeft, resolve = watchKey) => {
+    const dir = resolve(dirname(path));
+    return units.filter((u) => u.known.has(path) || ((arrivedOrLeft || u.failing) && hasWatchedDir(u, dir, resolve)));
   };
   /**
    * Re-baseline the sweep.
@@ -1831,7 +1929,7 @@ function runWatch(jobs, common, opts) {
   };
   /** What the sweep would have seen just before a compile started. */
   const snapshotBefore = (remaining) => {
-    const dirs = new Set(everyDir);
+    const resolve = makePathResolver();
     // Read before anything else here: a file whose mtime is at or past it
     // moved after this compile began, so what the compile read cannot be
     // assumed to be what is on disk now.
@@ -1850,18 +1948,26 @@ function runWatch(jobs, common, opts) {
         // Only a sweep can advance the preserved directory listing. With
         // --no-poll stale entries would retrigger every nameless event.
         if (!polling) continue;
-        for (const d of u.dirs) {
-          keepDirs.add(d);
-          if (u.failing) failingDirs.add(d);
+        for (const d of [...u.dirs]) {
+          const resolved = COULD_BE_CASE_INSENSITIVE ? resolve(d) : d;
+          reconcileDirKey(d, resolved);
+          keepDirs.add(resolved);
+          if (u.failing) failingDirs.add(resolved);
         }
       }
     }
+    const dirs = new Set(everyDir);
     const files = new Map();
     for (const f of everyKnown) files.set(f, keepFiles.has(f) ? stamps.get(f) : mtime(f));
-    const survey = surveyNeighbours(keepDirs.size ? [...dirs].filter((d) => !keepDirs.has(pathKey(d))) : dirs);
+    const survey = surveyNeighbours(
+      keepDirs.size
+        ? [...dirs].filter((d) => !keepDirs.has(COULD_BE_CASE_INSENSITIVE ? resolve(d) : d))
+        : dirs,
+      resolve,
+    );
     if (keepDirs.size) {
       for (const [f, stamp] of neighbours) {
-        const dir = dirname(f);
+        const dir = COULD_BE_CASE_INSENSITIVE ? resolve(dirname(f)) : dirname(f);
         if (!keepDirs.has(dir)) continue;
         // Match readersOf(f, false). A failed compile has no loaded URLs,
         // so even a file known only to A can be the fix B is waiting for.
@@ -1915,7 +2021,7 @@ function runWatch(jobs, common, opts) {
     // `everyDir`; `surveyNeighbours` skips it while `readdirSync` throws,
     // and the moment it exists with a file in it the entry set differs.
     if (nativeWatch) {
-      for (const lp of loadPathDirs) {
+      for (const lp of currentLoadPathDirs()) {
         if (!existsSync(lp)) probes.arm(lp);
       }
     }
@@ -1928,8 +2034,9 @@ function runWatch(jobs, common, opts) {
 
   /** One event from one watched directory. */
   const onDirEvent = (d, fn) => {
-    const dir = pathKey(d);
-    const following = units.filter((u) => u.dirs.has(dir));
+    const resolve = makePathResolver();
+    const dir = resolve(d);
+    const following = units.filter((u) => hasWatchedDir(u, dir, resolve));
     // The first nameless event cannot be judged — there is no snapshot
     // to compare against, because taking one before ever seeing such an
     // event is what made every compile pay for a directory survey.
@@ -1942,10 +2049,19 @@ function runWatch(jobs, common, opts) {
       schedule();
       return;
     }
-    const path = fn ? pathKey(join(d, fn)) : null;
+    const path = fn ? resolve(join(d, fn)) : null;
+    if (path && COULD_BE_CASE_INSENSITIVE && !allOurs.has(path) && couldMatchOurs(basename(path))) {
+      refreshAllOurs(resolve);
+    }
+    if (path && COULD_BE_CASE_INSENSITIVE) {
+      const pathDir = dirname(path);
+      for (const u of following) {
+        if (!u.ours.has(path)) reconcileKnown(u, path, pathDir, resolve);
+      }
+    }
     // One survey per event, however many failing jobs ask for it.
     let elsewhere;
-    const anythingElseChanged = () => (elsewhere ??= neighbourChanges().length > 0);
+    const anythingElseChanged = () => (elsewhere ??= neighbourChanges(surveyNeighbours(everyDir, resolve)).length > 0);
     const hit = following.filter((u) =>
       triggersRecompile({
         path,
@@ -2062,7 +2178,9 @@ function runWatch(jobs, common, opts) {
       // it was" leaves the output missing forever (#159, measured again
       // here).
       if (!aliasesASource(u) && failure.exception) {
+        recordOurs(u);
         const writeError = reportFailure(u.output, opts, failure.message, u.everWrote || !isSymlink(u.output));
+        recordOurs(u);
         if (writeError) process.stderr.write(`${writeError}\n`);
         // The destination is no longer the CSS we last wrote — it is the
         // error stylesheet, or gone. Forgetting that is how "fix the typo
@@ -2116,7 +2234,9 @@ function runWatch(jobs, common, opts) {
     // Created is "absent before and present after", not "absent before":
     // `--no-css` writes nothing, and its output is absent on every save.
     const absent = !existsSync(u.output);
+    recordOurs(u);
     const writeError = emit(result, u.output, common.sourceMap, opts);
+    recordOurs(u);
     if (writeError) process.stderr.write(`${writeError}\n`);
     else {
       u.onDisk = produced;
@@ -2212,9 +2332,60 @@ function runWatch(jobs, common, opts) {
   let created = [];
   let settles = 0;
   const wakeReaders = (provisional) => {
-    const reads = (v, w) => v.known.has(pathKey(w.output)) && !(collides && v.settledAt > w.settledAt);
-    const beside = (v, w) => v.failing && created.includes(w) && v.dirs.has(pathKey(dirname(pathKey(w.output))));
-    const woken = units.filter((v) => wrote.some((w) => w !== v && (reads(v, w) || beside(v, w))));
+    if (wrote.length === 0) return;
+    const resolve = makePathResolver();
+    const createdSet = new Set(created);
+    const writerInfos = [];
+    const writersByKey = new Map();
+    const writerFoldedBases = new Set();
+    let anyNonAsciiWriter = false;
+    for (const w of wrote) {
+      const outKey = resolve(w.output);
+      const outBase = basename(outKey);
+      const outDir = resolve(dirname(outKey));
+      const info = { w, outKey, outDir, wasCreated: createdSet.has(w) };
+      writerInfos.push(info);
+      let list = writersByKey.get(outKey);
+      if (!list) {
+        list = [];
+        writersByKey.set(outKey, list);
+      }
+      list.push(info);
+      writerFoldedBases.add(foldName(outBase));
+      if (/[^\x00-\x7f]/.test(outBase)) anyNonAsciiWriter = true;
+    }
+    const woken = [];
+    for (const v of units) {
+      let wake = false;
+      for (const info of writerInfos) {
+        if (info.w === v) continue;
+        if (v.known.has(info.outKey) && !(collides && v.settledAt > info.w.settledAt)) {
+          wake = true;
+          break;
+        }
+        if (v.failing && info.wasCreated && hasWatchedDir(v, info.outDir, resolve)) {
+          wake = true;
+          break;
+        }
+      }
+      if (!wake && COULD_BE_CASE_INSENSITIVE) {
+        for (const stored of [...v.known]) {
+          const base = basename(stored);
+          if (!writerFoldedBases.has(foldName(base)) && !anyNonAsciiWriter && !/[^\x00-\x7f]/.test(base)) {
+            continue;
+          }
+          const resolved = resolve(stored);
+          const matched = writersByKey.get(resolved);
+          if (!matched) continue;
+          replaceKnown(v, stored, resolved);
+          if (matched.some((info) => info.w !== v && !(collides && v.settledAt > info.w.settledAt))) {
+            wake = true;
+            break;
+          }
+        }
+      }
+      if (wake) woken.push(v);
+    }
     if (!reach(woken)) return;
     // A provisional round is always followed by its catch-up, which
     // compiles everything pending. After an authoritative one, ask for a
@@ -2276,9 +2447,10 @@ function runWatch(jobs, common, opts) {
         changes.push([f, stamp]);
         for (const u of units) if (u.known.has(f)) hit.add(u);
       }
-      const now = surveyNeighbours(everyDir);
+      const resolve = makePathResolver();
+      const now = surveyNeighbours(everyDir, resolve);
       for (const [f, arrivedOrLeft] of neighbourChanges(now)) {
-        for (const u of readersOf(f, arrivedOrLeft)) hit.add(u);
+        for (const u of readersOf(f, arrivedOrLeft, resolve)) hit.add(u);
       }
       for (const [f, stamp] of changes) stamps.set(f, stamp);
       neighbours = now;

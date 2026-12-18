@@ -400,10 +400,12 @@ impl Importer for HostImporter {
 /// ones delegate here so there is a single body to keep correct.
 /// `compile3` added `silenced_ptr`/`silenced_len`; `compile4` adds
 /// `cwd_ptr`/`cwd_len`, because this target has no `getcwd` and a diagnostic
-/// path has to be relative to something the host knows (#153).
+/// path has to be relative to something the host knows (#153). `compile5`
+/// adds `canon_cwd_ptr`/`canon_cwd_len` so both the host's raw cwd and its
+/// real-case canonical cwd are known when framing diagnostics (#332).
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn sasso_compile4(
+pub extern "C" fn sasso_compile5(
     input_ptr: *const u8,
     input_len: usize,
     compressed: u8,
@@ -420,6 +422,8 @@ pub extern "C" fn sasso_compile4(
     silenced_len: usize,
     cwd_ptr: *const u8,
     cwd_len: usize,
+    canon_cwd_ptr: *const u8,
+    canon_cwd_len: usize,
     out_len_ptr: *mut usize,
     ok_ptr: *mut u8,
 ) -> *mut u8 {
@@ -456,6 +460,12 @@ pub extern "C" fn sasso_compile4(
     } else {
         std::str::from_utf8(unsafe { std::slice::from_raw_parts(cwd_ptr, cwd_len) }).unwrap_or("")
     };
+    // SAFETY: the host wrote `canon_cwd_len` bytes at `canon_cwd_ptr`.
+    let canon_cwd: &str = if canon_cwd_ptr.is_null() || canon_cwd_len == 0 {
+        ""
+    } else {
+        std::str::from_utf8(unsafe { std::slice::from_raw_parts(canon_cwd_ptr, canon_cwd_len) }).unwrap_or("")
+    };
 
     let syntax = match syntax {
         1 => Syntax::Sass,
@@ -485,6 +495,9 @@ pub extern "C" fn sasso_compile4(
             }
             if !cwd.is_empty() {
                 opts = opts.with_cwd(cwd);
+            }
+            if !canon_cwd.is_empty() {
+                opts = opts.__with_canonical_cwd(canon_cwd);
             }
             if use_importer != 0 {
                 opts = opts.with_importer(&importer);
@@ -542,6 +555,54 @@ pub extern "C" fn sasso_compile4(
     };
 
     into_result(bytes, ok, out_len_ptr, ok_ptr)
+}
+
+/// The pre-`canon_cwd` entry point, kept so a host built against it still
+/// links. Delegates with no separate canonical working directory.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn sasso_compile4(
+    input_ptr: *const u8,
+    input_len: usize,
+    compressed: u8,
+    syntax: u8,
+    use_importer: u8,
+    url_ptr: *const u8,
+    url_len: usize,
+    want_map: u8,
+    include_sources: u8,
+    charset: u8,
+    quiet_deps: u8,
+    unicode: u8,
+    silenced_ptr: *const u8,
+    silenced_len: usize,
+    cwd_ptr: *const u8,
+    cwd_len: usize,
+    out_len_ptr: *mut usize,
+    ok_ptr: *mut u8,
+) -> *mut u8 {
+    sasso_compile5(
+        input_ptr,
+        input_len,
+        compressed,
+        syntax,
+        use_importer,
+        url_ptr,
+        url_len,
+        want_map,
+        include_sources,
+        charset,
+        quiet_deps,
+        unicode,
+        silenced_ptr,
+        silenced_len,
+        cwd_ptr,
+        cwd_len,
+        std::ptr::null(),
+        0,
+        out_len_ptr,
+        ok_ptr,
+    )
 }
 
 /// The pre-`cwd` entry point, kept so a host built against it still links.

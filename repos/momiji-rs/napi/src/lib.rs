@@ -403,7 +403,7 @@ fn file_url_to_path(s: &str) -> Option<String> {
 /// Is this canonical a native absolute path?
 ///
 /// The HOST's rule, asked of the host — not a leading `/`, and not a hand-
-/// written list of spellings. It is the same question `absolute_normalized`
+/// written list of spellings. It is the same question `lexical_absolute_normalized`
 /// in the core asked when it BUILT this canonical, so the two cannot
 /// disagree about a value the core produced: `/a`, `C:\a`, `\\server\share\a`,
 /// `\\?\C:\a`.

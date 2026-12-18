@@ -2199,19 +2199,14 @@ impl<'a> Evaluator<'a> {
     /// must produce the frame dart produces. `None` is "not a file": a
     /// `data:` URL, or a custom importer's key, which keep their own rule.
     pub(crate) fn pretty_name(&self, key: &str) -> Option<String> {
-        let cwd = self
+        let cached = self
             .cwd_cache
-            .get_or_init(|| match self.options.cwd {
-                Some(c) => Some(std::path::PathBuf::from(c)),
-                None => std::env::current_dir().ok(),
-            })
-            .as_deref()
-            .map(|c| c.to_string_lossy().into_owned());
-        let cwd = cwd.as_deref();
-        // The style the DATA is in, not the one this build was compiled for:
-        // the wasm module is always `Posix` by that measure and still has to
-        // read `C:\work` on Windows node. See `pathstyle::style_for`.
-        crate::pathstyle::pretty_name(crate::pathstyle::style_for(cwd, key), key, cwd)
+            .get_or_init(|| crate::importer::resolve_cwd_pair(self.options.cwd, self.options.canonical_cwd));
+        let (raw_cwd, canon_cwd) = match cached.as_ref() {
+            Some((raw, canon)) => (Some(raw.as_str()), canon.as_deref()),
+            None => (None, None),
+        };
+        crate::pathstyle::pretty_name_with_cwd_fallback(key, raw_cwd, canon_cwd)
     }
 
     /// Resolve a namespaced module variable `ns.$name`. Resolves a user module

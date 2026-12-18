@@ -219,19 +219,12 @@ use sasso::{
 };
 
 /// The canonical url `FsImporter` keys a resolved file by: the absolute path
-/// as it was reached, with the ASCII case folding `absolute_normalized` applies
-/// on Windows (dart's `Style.windows` canonicalizes each part, and that
-/// filesystem is case-insensitive).
+/// as it was reached, preserving symlinks and resolving real on-disk casing
+/// on Windows and macOS (matching dart-sass `#1169` / sasso `#332`).
 fn canon_key(p: std::path::PathBuf) -> String {
-    // `PathBuf::push` does not respell `/` as the platform separator, so a
-    // `join("src/sub/_p.scss")` keeps its `/` on Windows while the importer's
-    // key, built from the real path, uses `\`. Re-collecting the components
-    // respells it the way the platform does.
-    let p: std::path::PathBuf = p.components().collect();
-    let s = p.to_string_lossy().into_owned();
-    #[cfg(windows)]
-    let s = s.to_lowercase();
-    s
+    sasso::__private::canonicalize_fs_path(&p)
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Compile `src` with a source map and return `(css, decoded_mappings, raw_json)`.
@@ -1111,10 +1104,83 @@ fn sources_keep_a_symlinked_load_path_unresolved() {
         .with_url(&url)
         .with_warn_handler(std::rc::Rc::new(|_: &sasso::WarnEvent<'_>| {}));
     let r = compile_with_source_map("@import \"lib\";\n", &opts).expect("compile");
-    assert_eq!(
-        r.source_map.sources,
-        vec![dir.join("link/_lib.scss").to_string_lossy().into_owned()]
+    assert_eq!(r.source_map.sources, vec![canon_key(dir.join("link/_lib.scss"))]);
+    assert!(
+        r.source_map.sources[0].ends_with(&format!("link{}_lib.scss", std::path::MAIN_SEPARATOR)),
+        "expected symlink path preserved, got {:?}",
+        r.source_map.sources
     );
     assert_eq!(r.source_map.mappings, "AAAA;EACE");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// `FsImporter` preserves real on-disk casing rather than lowercasing on
+/// Windows (#332), and deduplicates differently-cased spellings of the same
+/// file on case-insensitive Windows and macOS volumes (matching dart-sass
+/// 1.104.1 `io.canonicalize` / `_realCasePath`).
+#[test]
+fn fs_importer_preserves_case_and_deduplicates_case_insensitive_imports() {
+    let dir = std::env::temp_dir().join(format!("sasso_sm_realcase_{}", std::process::id()));
+    std::fs::remove_dir_all(&dir).ok();
+    let sub = dir.join("MySub");
+    std::fs::create_dir_all(&sub).expect("mkdir");
+    std::fs::write(
+        sub.join("_MyFile.scss"),
+        "@warn \"from MyFile\";\n.a { color: red; }\n",
+    )
+    .unwrap();
+
+    let entry = dir.join("entry.scss");
+    let url = entry.to_string_lossy().into_owned();
+    let imp = sasso::FsImporter::new(Vec::new());
+    let opts = Options::default().with_importer(&imp).with_url(&url);
+    let r = compile_with_source_map("@use \"MySub/MyFile\";\n", &opts).expect("compile");
+    assert_eq!(r.css, ".a {\n  color: red;\n}");
+    assert_eq!(r.source_map.sources, vec![canon_key(sub.join("_MyFile.scss"))]);
+    assert!(
+        r.source_map.sources[0].ends_with(&format!("MySub{}_MyFile.scss", std::path::MAIN_SEPARATOR)),
+        "expected preserved case in source map, got {:?}",
+        r.source_map.sources
+    );
+
+    if cfg!(any(windows, target_os = "macos")) && dir.join("mysub/_myfile.scss").is_file() {
+        let warns = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let sink = std::rc::Rc::clone(&warns);
+        let opts = Options::default()
+            .with_importer(&imp)
+            .with_url(&url)
+            .with_warn_handler(std::rc::Rc::new(move |ev: &sasso::WarnEvent<'_>| {
+                sink.borrow_mut().push(ev.message.to_string());
+            }));
+        let r = compile_with_source_map(
+            "@use \"mysub/myfile\" as a;\n@use \"MySub/MyFile\" as b;\n",
+            &opts,
+        )
+        .expect("compile dedup");
+        assert_eq!(r.css, ".a {\n  color: red;\n}");
+        assert_eq!(*warns.borrow(), vec!["from MyFile".to_string()]);
+        assert_eq!(r.source_map.sources, vec![canon_key(sub.join("_MyFile.scss"))]);
+    } else {
+        std::fs::write(sub.join("_Case.scss"), ".upper { color: blue; }\n").unwrap();
+        std::fs::write(sub.join("_case.scss"), ".lower { color: green; }\n").unwrap();
+        if std::fs::read_to_string(sub.join("_Case.scss")).unwrap()
+            != std::fs::read_to_string(sub.join("_case.scss")).unwrap()
+        {
+            let r = compile_with_source_map("@use \"MySub/Case\" as a;\n@use \"MySub/case\" as b;\n", &opts)
+                .expect("compile case-sensitive");
+            assert_eq!(
+                r.css,
+                ".upper {\n  color: blue;\n}\n\n.lower {\n  color: green;\n}"
+            );
+            assert_eq!(
+                r.source_map.sources,
+                vec![
+                    canon_key(sub.join("_Case.scss")),
+                    canon_key(sub.join("_case.scss"))
+                ]
+            );
+        }
+    }
+
     std::fs::remove_dir_all(&dir).ok();
 }

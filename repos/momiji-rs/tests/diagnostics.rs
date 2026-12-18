@@ -2950,3 +2950,73 @@ fn anonymous_diagnostics_name_the_entry_dash() {
     let map = sasso::compile_with_source_map(".a { b: c; }\n", &opts).unwrap();
     assert_eq!(map.source_map.file.as_deref(), Some("stdin"));
 }
+
+/// Supplying both the raw host CWD (e.g. an 8.3 short name or unresolved case)
+/// and the real-case canonical CWD lets diagnostics relativize both entry URLs
+/// reached under the raw CWD and dependencies resolved under the canonical CWD.
+#[test]
+fn raw_and_canonical_cwd_spellings_both_relativize_diagnostics() {
+    struct DepImporter;
+    impl sasso::Importer for DepImporter {
+        fn canonicalize(
+            &self,
+            url: &str,
+            _ctx: &sasso::CanonicalizeContext<'_>,
+        ) -> Result<Option<sasso::CanonicalUrl>, sasso::ImporterError> {
+            if url == "dep" {
+                Ok(Some(sasso::CanonicalUrl::new(
+                    "file:///C:/Users/RunnerAdmin/work/sub/_dep.scss",
+                )))
+            } else {
+                Ok(None)
+            }
+        }
+
+        fn load(
+            &self,
+            canonical: &sasso::CanonicalUrl,
+        ) -> Result<Option<sasso::ImporterResult>, sasso::ImporterError> {
+            if canonical.as_str() == "file:///C:/Users/RunnerAdmin/work/sub/_dep.scss" {
+                Ok(Some(sasso::ImporterResult {
+                    contents: ".x { color: $missing; }\n".to_string(),
+                    syntax: sasso::Syntax::Scss,
+                    source_map_url: None,
+                }))
+            } else {
+                Ok(None)
+            }
+        }
+    }
+
+    let entry_url = "file:///C:/Users/RUNNER~1/work/entry.scss";
+    let base_opts = Options::default()
+        .with_url(entry_url)
+        .with_cwd(r"C:\Users\RUNNER~1\work")
+        .__with_canonical_cwd(r"C:\Users\RunnerAdmin\work");
+
+    let parse_err = compile(".a { b: }\n", &base_opts).unwrap_err().to_string();
+    assert!(
+        parse_err.contains("entry.scss 1:9  root stylesheet"),
+        "expected relative entry frame, got:\n{parse_err}"
+    );
+    assert!(
+        !parse_err.contains("RUNNER~1"),
+        "expected raw CWD prefix stripped, got:\n{parse_err}"
+    );
+
+    let imp = DepImporter;
+    let eval_opts = Options::default()
+        .with_url(entry_url)
+        .with_cwd(r"C:\Users\RUNNER~1\work")
+        .__with_canonical_cwd(r"C:\Users\RunnerAdmin\work")
+        .with_importer(&imp);
+    let eval_err = compile("@use \"dep\";\n", &eval_opts).unwrap_err().to_string();
+    assert!(
+        eval_err.contains("entry.scss 1:1") && eval_err.contains("_dep.scss 1:13"),
+        "expected relative entry and dep frames, got:\n{eval_err}"
+    );
+    assert!(
+        !eval_err.contains("RUNNER~1") && !eval_err.contains("RunnerAdmin"),
+        "expected CWD prefixes stripped, got:\n{eval_err}"
+    );
+}

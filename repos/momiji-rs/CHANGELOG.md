@@ -11,6 +11,14 @@ Conformance is tracked separately as a ratchet against the official
 
 ## [Unreleased]
 
+### Fixed
+
+- `FsImporter` now resolves canonical paths to their real on-disk casing on
+  Windows and macOS without following symlinks (matching Dart Sass, `#332`),
+  instead of lowercasing paths on Windows. This fixes failures in
+  case-sensitive Windows directories and deduplicates differently-cased imports
+  on case-insensitive macOS volumes.
+
 ## [0.23.2] - 2026-12-15
 
 ### Fixed

@@ -525,3 +525,39 @@ fn dart_differential_output_and_map_match() {
         std::fs::remove_dir_all(&dir).ok();
     }
 }
+
+/// On case-insensitive macOS, compiling `MySub/main.scss` to `mysub/out.css`
+/// must keep the output directory (`map_dir`) lexical (`mysub`) while resolving
+/// sources to on-disk case (`MySub`), matching Dart Sass `["../MySub/main.scss",
+/// "../MySub/_dep.scss"]` rather than collapsing `map_dir` to `MySub`.
+#[test]
+fn macos_relative_source_map_keeps_lexical_map_dir() {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let dir = scratch("macos_lexical_map");
+    let sub = dir.join("MySub");
+    std::fs::create_dir_all(&sub).expect("create MySub");
+    if !dir.join("mysub").is_dir() {
+        std::fs::remove_dir_all(&dir).ok();
+        return;
+    }
+    std::fs::write(sub.join("_dep.scss"), "$c: red;\n").expect("write _dep");
+    std::fs::write(sub.join("main.scss"), "@use \"dep\";\n.a { color: dep.$c; }\n").expect("write main");
+
+    let (ok, _out, err) = run(&dir, &["MySub/main.scss", "mysub/out.css"]);
+    assert!(ok, "sasso failed: {err}");
+    let map = std::fs::read_to_string(dir.join("mysub/out.css.map")).expect("read map");
+    let sources = json_sources(&map);
+    assert_eq!(sources.len(), 2, "sources={sources:?}");
+    assert!(
+        sources.contains(&"../MySub/main.scss".to_string()),
+        "sources={sources:?}"
+    );
+    assert!(
+        sources.contains(&"../MySub/_dep.scss".to_string()),
+        "sources={sources:?}"
+    );
+
+    std::fs::remove_dir_all(&dir).ok();
+}

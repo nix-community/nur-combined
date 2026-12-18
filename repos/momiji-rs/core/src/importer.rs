@@ -96,6 +96,8 @@ pub trait Importer {
 pub struct FsImporter {
     load_paths: Vec<PathBuf>,
     dependencies: DependencySet,
+    #[cfg(any(windows, target_os = "macos"))]
+    real_case_cache: RealCaseCache,
 }
 
 impl FsImporter {
@@ -104,6 +106,8 @@ impl FsImporter {
         FsImporter {
             load_paths,
             dependencies: DependencySet::default(),
+            #[cfg(any(windows, target_os = "macos"))]
+            real_case_cache: RealCaseCache::default(),
         }
     }
 
@@ -285,12 +289,13 @@ impl Importer for FsImporter {
             match resolve_in_base(&base, url, ctx.from_import) {
                 Resolution::Found(p) => {
                     // The canonical key is the absolute, lexically normalized
-                    // path (dart `p.canonicalize`), so the same file loaded via
+                    // path with real on-disk casing on Windows and macOS
+                    // (dart `io.canonicalize`), so the same file loaded via
                     // different URLs is cached once. Symlinks are NOT resolved,
                     // as in dart-sass: a file reached through two links is two
                     // modules, and a source map names the link path (a pnpm
                     // `node_modules/<pkg>` path, not its `.pnpm` target).
-                    let key = absolute_normalized(&p);
+                    let key = self.canonicalize_path(&p);
                     // Base 0 is the containing file's directory; anything
                     // else is a load path. A file found through a load path,
                     // or relatively from a file that was, is a dependency.
@@ -465,17 +470,409 @@ fn resolve_in_base(base: &Path, path: &str, allow_import_only: bool) -> Resoluti
     Resolution::NotFound
 }
 
-/// dart `p.canonicalize`: the absolute path with `.`/`..` segments removed
-/// lexically — no `realpath`, so symlinks stay unresolved. A relative path is
-/// taken from the current directory.
+impl FsImporter {
+    /// Compute the canonical key for a resolved path: absolute, lexically
+    /// normalized, and (on Windows and macOS) resolved to its real on-disk
+    /// casing without following symlinks.
+    ///
+    /// Matches dart-sass 1.104.1 `lib/src/io.dart` (`canonicalize` /
+    /// `_realCasePath`, addressing `sass/dart-sass#1169`): Windows and macOS
+    /// volumes may be case-insensitive OR case-sensitive (per-directory
+    /// case-sensitivity on Windows, APFS case-sensitive on macOS), so blindly
+    /// lowercasing fails when a directory is case-sensitive and skips dedup
+    /// on macOS. Measured against dart-sass 1.104.1 on macOS on 2026-12-17.
+    ///
+    /// Intentional improvement over dart-sass: `find_unique_symlink_match`
+    /// checks all `read_dir` entries rather than only files, so symlinked
+    /// directories also resolve their real on-disk casing.
+    fn canonicalize_path(&self, p: &Path) -> String {
+        let normalized = lexical_absolute_normalized(p);
+        #[cfg(windows)]
+        let normalized = match normalized.to_str().and_then(uppercase_windows_drive) {
+            Some(up) => PathBuf::from(up),
+            None => normalized,
+        };
+        #[cfg(any(windows, target_os = "macos"))]
+        let normalized = real_case_path(
+            &normalized,
+            Some((&self.real_case_cache, active_compile_cache_epoch())),
+        );
+        normalized.to_string_lossy().into_owned()
+    }
+}
+
+/// Resolve `p` to an absolute, lexically normalized path with real on-disk
+/// casing on Windows and macOS (without following symlinks or using a
+/// cross-compile cache). Used internally by CLI watch/source-map paths and
+/// `pretty_name`.
+pub fn canonicalize_fs_path(p: &Path) -> PathBuf {
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        lexical_absolute_normalized(p)
+    }
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        let normalized = lexical_absolute_normalized(p);
+        #[cfg(windows)]
+        let normalized = match normalized.to_str().and_then(uppercase_windows_drive) {
+            Some(up) => PathBuf::from(up),
+            None => normalized,
+        };
+        real_case_path(&normalized, None)
+    }
+}
+
+/// Return `(raw_cwd, canon_cwd)` for diagnostic frame relativization.
 ///
-/// On Windows the result is lowercased, as dart's `Style.windows` canonicalizes
-/// each part: the filesystem is case-insensitive there, so two spellings of one
-/// path must produce ONE key or the module would be loaded twice and appear
-/// twice in a source map's `sources`. Elsewhere the path is used as written,
-/// again like dart — which case-folds for no other style, not even on a
-/// case-insensitive macOS volume.
-fn absolute_normalized(p: &Path) -> String {
+/// When `opt_cwd` is supplied (e.g. by the JS bridges), normalize existing
+/// absolute directories on Windows/macOS while keeping the raw string for
+/// `pretty_name_with_cwd_fallback`. When `None`, read `std::env::current_dir()`.
+pub(crate) fn resolve_cwd_pair(
+    opt_cwd: Option<&str>,
+    opt_canon_cwd: Option<&str>,
+) -> Option<(String, Option<String>)> {
+    match opt_cwd {
+        Some(c) => {
+            let canon = if let Some(explicit) = opt_canon_cwd {
+                Some(explicit.to_string())
+            } else {
+                let p = Path::new(c);
+                if cfg!(any(windows, target_os = "macos"))
+                    && p.is_absolute()
+                    && std::fs::symlink_metadata(p).is_ok()
+                {
+                    Some(canonicalize_fs_path(p).to_string_lossy().into_owned())
+                } else {
+                    None
+                }
+            };
+            Some((c.to_string(), canon))
+        }
+        None => match std::env::current_dir().ok() {
+            Some(raw) => {
+                let canon = opt_canon_cwd
+                    .map(str::to_string)
+                    .unwrap_or_else(|| canonicalize_fs_path(&raw).to_string_lossy().into_owned());
+                Some((raw.to_string_lossy().into_owned(), Some(canon)))
+            }
+            None => opt_canon_cwd.map(|canon| (canon.to_string(), Some(canon.to_string()))),
+        },
+    }
+}
+
+#[cfg(any(windows, target_os = "macos", test))]
+static NEXT_COMPILE_CACHE_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+#[cfg(any(windows, target_os = "macos", test))]
+thread_local! {
+    static ACTIVE_COMPILE_CACHE_EPOCH: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+fn active_compile_cache_epoch() -> u64 {
+    ACTIVE_COMPILE_CACHE_EPOCH.with(|c| c.get())
+}
+
+/// Guard scoping `RealCaseCache` entries to a single `compile()` call so a
+/// reused `FsImporter` observes case-only directory renames between compiles.
+pub(crate) struct CompileCacheScope {
+    #[cfg(any(windows, target_os = "macos", test))]
+    prev: u64,
+}
+
+#[cfg(any(windows, target_os = "macos", test))]
+impl Drop for CompileCacheScope {
+    fn drop(&mut self) {
+        ACTIVE_COMPILE_CACHE_EPOCH.with(|c| c.set(self.prev));
+    }
+}
+
+/// Enter a per-compilation scope for `FsImporter`'s ancestor casing cache.
+pub(crate) fn enter_compile_cache_scope() -> CompileCacheScope {
+    #[cfg(any(windows, target_os = "macos", test))]
+    {
+        let mut epoch = NEXT_COMPILE_CACHE_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if epoch == 0 {
+            epoch = NEXT_COMPILE_CACHE_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if epoch == 0 {
+                epoch = 1;
+            }
+        }
+        let prev = ACTIVE_COMPILE_CACHE_EPOCH.with(|c| {
+            let p = c.get();
+            c.set(epoch);
+            p
+        });
+        CompileCacheScope { prev }
+    }
+    #[cfg(not(any(windows, target_os = "macos", test)))]
+    {
+        CompileCacheScope {}
+    }
+}
+
+#[cfg(any(windows, target_os = "macos", test))]
+#[derive(Default)]
+struct RealCaseCacheState {
+    epoch: u64,
+    map: std::collections::HashMap<PathBuf, PathBuf>,
+}
+
+/// Per-importer cache mapping normalized directory paths to their resolved
+/// on-disk casing for the active compile epoch, matching dart-sass's
+/// `_realCaseCache` while invalidating automatically between compiles.
+///
+/// Every access pauses the bump arena for the same reason as
+/// [`DependencySet::lock`]: `FsImporter` outlives individual compiles, so
+/// neither the lazily-initialized OS mutex nor cached `PathBuf` entries may
+/// be allocated inside a compile's bump arena.
+#[cfg(any(windows, target_os = "macos", test))]
+#[derive(Default)]
+struct RealCaseCache(std::sync::Mutex<RealCaseCacheState>);
+
+#[cfg(any(windows, target_os = "macos", test))]
+impl RealCaseCache {
+    fn get(&self, epoch: u64, path: &Path) -> Option<PathBuf> {
+        if epoch == 0 {
+            return None;
+        }
+        let _paused = crate::arena::pause();
+        let mut st = self.0.lock().ok()?;
+        if st.epoch != epoch {
+            st.map.clear();
+            st.epoch = epoch;
+            return None;
+        }
+        st.map.get(path).cloned()
+    }
+
+    fn insert(&self, epoch: u64, key: PathBuf, value: PathBuf) {
+        if epoch == 0 {
+            return;
+        }
+        let _paused = crate::arena::pause();
+        if let Ok(mut st) = self.0.lock() {
+            if st.epoch != epoch {
+                st.map.clear();
+                st.epoch = epoch;
+            }
+            st.map.insert(key, value);
+        }
+    }
+}
+
+/// Uppercase a leading Windows drive letter (`c:\...` -> `C:\...`), matching
+/// Dart Sass 1.104.1 `lib/src/io.dart:37-42`. UNC (`\\SERVER\Share\...`,
+/// `\\?\UNC\SERVER\Share\...`) and verbatim (`\\?\c:\...`, `\\.\c:\...`) roots
+/// keep their spelling unchanged.
+#[cfg(any(windows, test))]
+fn uppercase_windows_drive(s: &str) -> Option<String> {
+    let bytes = s.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_lowercase() && bytes[1] == b':' {
+        let mut out = String::with_capacity(s.len());
+        out.push((bytes[0] as char).to_ascii_uppercase());
+        out.push_str(&s[1..]);
+        Some(out)
+    } else {
+        None
+    }
+}
+
+/// Resolve `path` to its real on-disk casing iteratively (O(1) stack space)
+/// without dereferencing symlinks.
+#[cfg(any(windows, target_os = "macos", test))]
+fn real_case_path(path: &Path, cache: Option<(&RealCaseCache, u64)>) -> PathBuf {
+    use std::ffi::OsString;
+
+    // Pass 1: walk upward from leaf to root or the deepest cached ancestor.
+    let mut chain: Vec<&Path> = Vec::new();
+    let mut cur = path;
+    let base = loop {
+        let Some(parent) = cur.parent() else {
+            break cur.to_path_buf();
+        };
+        if parent.as_os_str().is_empty() || parent == cur || cur.file_name().is_none() {
+            break cur.to_path_buf();
+        }
+        if !chain.is_empty() {
+            if let Some((c, epoch)) = cache {
+                if let Some(cached) = c.get(epoch, cur) {
+                    break cached;
+                }
+            }
+        }
+        chain.push(cur);
+        cur = parent;
+    };
+
+    if chain.is_empty() {
+        return base;
+    }
+
+    // Pass 2: resolve each component bottom-up so `std::fs::canonicalize`
+    // is called once across consecutive non-symlink components.
+    let mut names: Vec<Option<OsString>> = vec![None; chain.len()];
+    let mut is_sym = vec![false; chain.len()];
+    let mut exists = vec![false; chain.len()];
+    let mut real_hint: Option<PathBuf> = None;
+
+    for (i, &p) in chain.iter().enumerate() {
+        match std::fs::symlink_metadata(p) {
+            Ok(m) if m.file_type().is_symlink() => {
+                is_sym[i] = true;
+                exists[i] = true;
+                real_hint = None;
+            }
+            Ok(_) => {
+                exists[i] = true;
+                let rp = real_hint.take().or_else(|| std::fs::canonicalize(p).ok());
+                if let Some(rp) = rp {
+                    names[i] = rp.file_name().map(std::ffi::OsStr::to_os_string);
+                    real_hint = rp.parent().map(Path::to_path_buf);
+                }
+            }
+            Err(_) => {
+                real_hint = None;
+            }
+        }
+    }
+
+    // Pass 3: reconstruct top-down, resolving symlinks by directory listing
+    // against the already-resolved parent directory and caching existing
+    // ancestors.
+    let mut out = base;
+    for i in (0..chain.len()).rev() {
+        let orig_name = chain[i].file_name().unwrap_or_default();
+        let next_name = if is_sym[i] {
+            find_unique_symlink_match(&out, orig_name).unwrap_or_else(|| orig_name.to_os_string())
+        } else {
+            names[i].take().unwrap_or_else(|| orig_name.to_os_string())
+        };
+        out.push(next_name);
+        if i > 0 && exists[i] {
+            if let Some((c, epoch)) = cache {
+                c.insert(epoch, chain[i].to_path_buf(), out.clone());
+            }
+        }
+    }
+    out
+}
+
+/// Find the unique directory entry in `dir` that refers to the same symlink
+/// as `target` without dereferencing it.
+///
+/// Checks exact names across `read_dir` before touching any sibling metadata so
+/// exactly-spelled symlinks pay zero `lstat` calls. Only when no exact name
+/// matches does it compare `(dev, ino)` from `lstat`, which matches kernel
+/// equivalence on macOS/Unix (case-insensitivity, NFC/NFD, APFS `ſ`/`s`) while
+/// never collapsing distinct entries on case-sensitive volumes.
+#[cfg(unix)]
+#[cfg(any(windows, target_os = "macos", test))]
+fn find_unique_symlink_match(dir: &Path, target: &std::ffi::OsStr) -> Option<std::ffi::OsString> {
+    use std::os::unix::fs::MetadataExt;
+    let entries = std::fs::read_dir(dir).ok()?;
+    let mut names = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if name == target {
+            return Some(name);
+        }
+        names.push(name);
+    }
+    let target_meta = std::fs::symlink_metadata(dir.join(target)).ok()?;
+    let target_id = (target_meta.dev(), target_meta.ino());
+    let mut matched = None;
+    for name in names {
+        if let Ok(meta) = std::fs::symlink_metadata(dir.join(&name)) {
+            if (meta.dev(), meta.ino()) == target_id {
+                if matched.is_some() {
+                    return None;
+                }
+                matched = Some(name);
+            }
+        }
+    }
+    matched
+}
+
+/// Windows counterpart to [`find_unique_symlink_match`]: checks exact spelling
+/// first across all entries, then falls back to a unique Windows-equivalent
+/// case-insensitive match in `dir`.
+#[cfg(not(unix))]
+#[cfg(any(windows, target_os = "macos", test))]
+fn find_unique_symlink_match(dir: &Path, target: &std::ffi::OsStr) -> Option<std::ffi::OsString> {
+    let entries = std::fs::read_dir(dir).ok()?;
+    let mut names = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if name == target {
+            return Some(name);
+        }
+        names.push(name);
+    }
+    let mut matched = None;
+    for name in names {
+        if os_str_eq_ignore_case(&name, target) {
+            if matched.is_some() {
+                return None;
+            }
+            matched = Some(name);
+        }
+    }
+    matched
+}
+
+#[cfg(any(windows, test))]
+fn single_char_upper(c: char) -> Option<char> {
+    let mut upper = c.to_uppercase();
+    let first = upper.next()?;
+    if upper.next().is_some() {
+        None
+    } else {
+        Some(first)
+    }
+}
+
+/// 1-to-1 Windows filename case equivalence: ASCII folds with ASCII, non-ASCII
+/// folds only when both characters have the same single-character uppercase
+/// mapping (excluding multi-char expansions like `'ß'` -> `"SS"` and mixed
+/// ASCII/non-ASCII like `'ſ'` vs `'s'`).
+#[cfg(any(windows, test))]
+fn os_str_eq_ignore_case(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+    if a == b {
+        return true;
+    }
+    let (Some(sa), Some(sb)) = (a.to_str(), b.to_str()) else {
+        return false;
+    };
+    let mut ca = sa.chars();
+    let mut cb = sb.chars();
+    loop {
+        match (ca.next(), cb.next()) {
+            (None, None) => return true,
+            (Some(x), Some(y)) => {
+                let eq = if x == y {
+                    true
+                } else if x.is_ascii() && y.is_ascii() {
+                    x.eq_ignore_ascii_case(&y)
+                } else if !x.is_ascii() && !y.is_ascii() {
+                    matches!((single_char_upper(x), single_char_upper(y)), (Some(ux), Some(uy)) if ux == uy)
+                } else {
+                    false
+                };
+                if !eq {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+}
+
+/// The absolute path with `.`/`..` segments removed lexically — no `realpath`,
+/// so symlinks stay unresolved. A relative path is taken from the current
+/// directory.
+fn lexical_absolute_normalized(p: &Path) -> PathBuf {
     use std::path::Component;
     let abs = if p.is_absolute() {
         p.to_path_buf()
@@ -497,9 +894,6 @@ fn absolute_normalized(p: &Path) -> String {
             c => out.push(c),
         }
     }
-    let out = out.to_string_lossy().into_owned();
-    #[cfg(windows)]
-    let out = out.to_lowercase();
     out
 }
 
@@ -569,4 +963,323 @@ fn tier_exact(dir: &Path, stem: &str, exts: &[&str], import_only: bool) -> Tier 
         }
     }
     Tier::from(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::OsStr;
+
+    fn scratch(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sasso_imp_{tag}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        dir
+    }
+
+    #[test]
+    fn uppercase_windows_drive_matches_dart_sass_root_prefix_rule() {
+        assert_eq!(uppercase_windows_drive(r"c:\a\b").as_deref(), Some(r"C:\a\b"));
+        assert_eq!(uppercase_windows_drive(r"C:\a\b"), None);
+        assert_eq!(uppercase_windows_drive(r"\\?\c:\a\b"), None);
+        assert_eq!(uppercase_windows_drive(r"\\.\d:\x"), None);
+        assert_eq!(uppercase_windows_drive(r"\\SERVER\Share\MySub\a.scss"), None);
+        assert_eq!(
+            uppercase_windows_drive(r"\\?\UNC\SERVER\Share\MySub\a.scss"),
+            None
+        );
+        assert_eq!(uppercase_windows_drive("/a/b"), None);
+    }
+
+    #[test]
+    fn os_str_eq_ignore_case_handles_ascii_unicode_and_aliases() {
+        assert!(os_str_eq_ignore_case(
+            OsStr::new("MyFile.scss"),
+            OsStr::new("myfile.scss")
+        ));
+        assert!(os_str_eq_ignore_case(OsStr::new("ÄRGER"), OsStr::new("ärger")));
+        assert!(os_str_eq_ignore_case(OsStr::new("ς"), OsStr::new("σ")));
+        assert!(!os_str_eq_ignore_case(
+            OsStr::new("_ß.scss"),
+            OsStr::new("_SS.scss")
+        ));
+        assert!(!os_str_eq_ignore_case(
+            OsStr::new("_ß.scss"),
+            OsStr::new("_ss.scss")
+        ));
+        assert!(!os_str_eq_ignore_case(
+            OsStr::new("_ſ.scss"),
+            OsStr::new("_s.scss")
+        ));
+        assert!(!os_str_eq_ignore_case(
+            OsStr::new("RUNNER~1"),
+            OsStr::new("runneradmin")
+        ));
+    }
+
+    #[test]
+    fn find_unique_symlink_match_handles_unique_and_missing_entries() {
+        let dir = scratch("unique_match");
+        std::fs::write(dir.join("MyFile.scss"), "").unwrap();
+        assert_eq!(
+            find_unique_symlink_match(&dir, OsStr::new("MyFile.scss")),
+            Some(std::ffi::OsString::from("MyFile.scss"))
+        );
+        if dir.join("myfile.scss").is_file() {
+            assert_eq!(
+                find_unique_symlink_match(&dir, OsStr::new("myfile.scss")),
+                Some(std::ffi::OsString::from("MyFile.scss"))
+            );
+        }
+        assert_eq!(find_unique_symlink_match(&dir, OsStr::new("missing.scss")), None);
+
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.join("MyFile.scss"), dir.join("MyLink.scss")).unwrap();
+            assert_eq!(
+                find_unique_symlink_match(&dir, OsStr::new("MyLink.scss")),
+                Some(std::ffi::OsString::from("MyLink.scss"))
+            );
+            #[cfg(target_os = "macos")]
+            if dir.join("mylink.scss").exists() {
+                assert_eq!(
+                    find_unique_symlink_match(&dir, OsStr::new("mylink.scss")),
+                    Some(std::ffi::OsString::from("MyLink.scss"))
+                );
+            }
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fs_importer_preserves_on_disk_casing_and_symlinks() {
+        let dir = scratch("real_case");
+        let sub = dir.join("MySub");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join("_MyFile.scss"), ".a { color: red; }\n").unwrap();
+        let entry = dir.join("entry.scss");
+        std::fs::write(&entry, "").unwrap();
+        let entry_canon = CanonicalUrl::new(entry.to_string_lossy().into_owned());
+        let imp = FsImporter::new(Vec::new());
+        let ctx = CanonicalizeContext {
+            from_import: false,
+            containing_url: Some(&entry_canon),
+        };
+
+        let exact = imp
+            .canonicalize("MySub/MyFile", &ctx)
+            .unwrap()
+            .expect("exact match");
+        let sep = std::path::MAIN_SEPARATOR;
+        assert!(
+            exact.as_str().ends_with(&format!("MySub{sep}_MyFile.scss")),
+            "expected mixed case preserved, got {:?}",
+            exact.as_str()
+        );
+
+        #[cfg(any(windows, target_os = "macos"))]
+        if dir.join("mysub/_myfile.scss").is_file() {
+            let lower = imp
+                .canonicalize("mysub/myfile", &ctx)
+                .unwrap()
+                .expect("case-insensitive match");
+            assert_eq!(lower, exact);
+        }
+
+        #[cfg(unix)]
+        {
+            let target_dir = dir.join("RealTargetDir");
+            std::fs::create_dir_all(&target_dir).unwrap();
+            std::fs::write(target_dir.join("_RealFile.scss"), ".sym { color: blue; }\n").unwrap();
+            std::os::unix::fs::symlink(&target_dir, dir.join("SymDir")).unwrap();
+            std::os::unix::fs::symlink(target_dir.join("_RealFile.scss"), dir.join("_SymFile.scss")).unwrap();
+
+            let sym_dir_exact = imp
+                .canonicalize("SymDir/RealFile", &ctx)
+                .unwrap()
+                .expect("symdir match");
+            assert!(
+                sym_dir_exact.as_str().ends_with("SymDir/_RealFile.scss"),
+                "symlink dir should not be dereferenced, got {:?}",
+                sym_dir_exact.as_str()
+            );
+
+            #[cfg(target_os = "macos")]
+            if dir.join("symdir/_realfile.scss").is_file() {
+                let sym_dir_lower = imp
+                    .canonicalize("symdir/realfile", &ctx)
+                    .unwrap()
+                    .expect("case-insensitive symdir");
+                assert_eq!(sym_dir_lower, sym_dir_exact);
+
+                let sym_file_lower = imp
+                    .canonicalize("symfile", &ctx)
+                    .unwrap()
+                    .expect("case-insensitive symfile");
+                assert!(
+                    sym_file_lower.as_str().ends_with("/_SymFile.scss"),
+                    "expected _SymFile.scss, got {:?}",
+                    sym_file_lower.as_str()
+                );
+            }
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn real_case_path_caches_ancestors_and_keeps_symlinks() {
+        let dir = scratch("real_case_cache");
+        let sub = dir.join("MySub");
+        std::fs::create_dir_all(&sub).unwrap();
+        let file_a = sub.join("_A.scss");
+        let file_b = sub.join("_B.scss");
+        std::fs::write(&file_a, "").unwrap();
+        std::fs::write(&file_b, "").unwrap();
+
+        let cache = RealCaseCache::default();
+        let sep = std::path::MAIN_SEPARATOR;
+        let res_a = real_case_path(&file_a, Some((&cache, 1)));
+        let res_b = real_case_path(&file_b, Some((&cache, 1)));
+        assert!(
+            res_a.to_string_lossy().ends_with(&format!("MySub{sep}_A.scss")),
+            "unexpected res_a: {res_a:?}"
+        );
+        assert!(
+            res_b.to_string_lossy().ends_with(&format!("MySub{sep}_B.scss")),
+            "unexpected res_b: {res_b:?}"
+        );
+
+        #[cfg(unix)]
+        {
+            let target_dir = dir.join("RealTargetDir");
+            std::fs::create_dir_all(&target_dir).unwrap();
+            std::fs::write(target_dir.join("_RealFile.scss"), "").unwrap();
+            std::os::unix::fs::symlink(&target_dir, dir.join("SymDir")).unwrap();
+
+            let res_sym = real_case_path(&dir.join("SymDir/_RealFile.scss"), Some((&cache, 1)));
+            assert!(
+                res_sym.to_string_lossy().ends_with("SymDir/_RealFile.scss"),
+                "symlink should not be dereferenced: {res_sym:?}"
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn real_case_path_handles_deep_paths_without_stack_overflow() {
+        let dir = scratch("deep_path");
+        let mut deep = dir.clone();
+        for i in 0..1500 {
+            deep.push(format!("d{i}"));
+        }
+        deep.push("_leaf.scss");
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(move || {
+                let cache = RealCaseCache::default();
+                real_case_path(&deep, Some((&cache, 1)))
+            })
+            .expect("spawn");
+        let resolved = handle.join().expect("no stack overflow");
+        assert_eq!(resolved.file_name(), Some(OsStr::new("_leaf.scss")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn real_case_cache_refreshes_between_compiles_after_case_rename() {
+        let dir = scratch("rename_refresh");
+        let sub = dir.join("MyDir");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join("_x.scss"), ".x {\n  a: 1;\n}\n").unwrap();
+        if !dir.join("mydir/_x.scss").is_file() {
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+
+        let imp = FsImporter::new(vec![dir.clone()]);
+        let opts = crate::Options::default().with_importer(&imp);
+        let r1 = crate::compile_with_source_map("@use \"mydir/x\";\n", &opts).unwrap();
+        let sep = std::path::MAIN_SEPARATOR;
+        assert!(
+            r1.source_map.sources[0].ends_with(&format!("MyDir{sep}_x.scss")),
+            "expected MyDir/_x.scss, got {:?}",
+            r1.source_map.sources
+        );
+
+        let tmp = dir.join("tmp_dir");
+        let renamed = dir.join("MYDIR");
+        std::fs::rename(&sub, &tmp).unwrap();
+        std::fs::rename(&tmp, &renamed).unwrap();
+
+        let r2 = crate::compile_with_source_map("@use \"mydir/x\" as a;\n@use \"MYDIR/x\" as b;\n", &opts)
+            .unwrap();
+        assert_eq!(r2.css, ".x {\n  a: 1;\n}");
+        assert_eq!(r2.source_map.sources.len(), 1);
+        assert!(
+            r2.source_map.sources[0].ends_with(&format!("MYDIR{sep}_x.scss")),
+            "expected refreshed MYDIR/_x.scss, got {:?}",
+            r2.source_map.sources
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn fs_importer_deduplicates_nfc_nfd_and_apfs_equivalent_names() {
+        let dir = scratch("macos_unicode_equiv");
+        let nfc_file = dir.join("_caf\u{00e9}.scss");
+        std::fs::write(&nfc_file, ".cafe {\n  color: red;\n}\n").unwrap();
+        if dir.join("_cafe\u{0301}.scss").is_file() {
+            let imp = FsImporter::new(vec![dir.clone()]);
+            let opts = crate::Options::default().with_importer(&imp);
+            let r = crate::compile_with_source_map(
+                "@use \"caf\u{00e9}\" as a;\n@use \"cafe\u{0301}\" as b;\n",
+                &opts,
+            )
+            .unwrap();
+            assert_eq!(r.css, ".cafe {\n  color: red;\n}");
+            assert_eq!(r.source_map.sources.len(), 1);
+
+            let nfc_link = dir.join("_caf\u{00e9}_link.scss");
+            std::os::unix::fs::symlink(&nfc_file, &nfc_link).unwrap();
+            let ctx = CanonicalizeContext {
+                from_import: false,
+                containing_url: None,
+            };
+            assert_eq!(
+                imp.canonicalize("caf\u{00e9}_link", &ctx).unwrap(),
+                imp.canonicalize("cafe\u{0301}_link", &ctx).unwrap()
+            );
+        }
+
+        let long_s_file = dir.join("_\u{017f}tyle.scss");
+        std::fs::write(&long_s_file, ".longs {\n  color: blue;\n}\n").unwrap();
+        if dir.join("_style.scss").is_file() {
+            let imp = FsImporter::new(vec![dir.clone()]);
+            let opts = crate::Options::default().with_importer(&imp);
+            let r =
+                crate::compile_with_source_map("@use \"style\" as a;\n@use \"\u{017f}tyle\" as b;\n", &opts)
+                    .unwrap();
+            assert_eq!(r.css, ".longs {\n  color: blue;\n}");
+            assert_eq!(r.source_map.sources.len(), 1);
+
+            let long_s_link = dir.join("_\u{017f}ymlink.scss");
+            std::os::unix::fs::symlink(&long_s_file, &long_s_link).unwrap();
+            let ctx = CanonicalizeContext {
+                from_import: false,
+                containing_url: None,
+            };
+            assert_eq!(
+                imp.canonicalize("symlink", &ctx).unwrap(),
+                imp.canonicalize("\u{017f}ymlink", &ctx).unwrap()
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -8,8 +8,9 @@
 
 import { createRequire } from "node:module";
 import { isMainThread } from "node:worker_threads";
-import { resolve as resolvePath, isAbsolute } from "node:path";
+import { isAbsolute } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { canonicalFsPath } from "./_realpath.mjs";
 import { decodeUtf8 } from "./_utf8.mjs";
 import { syntaxCode, syntaxForPath } from "./_syntax.mjs";
 import { Exception } from "./_exception.mjs";
@@ -255,9 +256,10 @@ export function entryFor(path, options) {
   // here, so without this the two halves of one compile disagreed.
   const source = decodeUtf8(readFileSync(fsPath));
   if (source === null) throw new Exception("Error: Invalid UTF-8.");
-  // As in the wasm loader: absolute and normalized, symlinks intact, so a map
-  // names the path the file was reached through (see `canonicalHrefFor`).
-  const realPath = resolvePath(fsPath);
+  // As in the wasm loader: absolute, normalized, and real-cased on Windows/macOS
+  // with symlinks intact, so a map names the path the file was reached through
+  // (see `canonicalHrefFor`).
+  const realPath = canonicalFsPath(fsPath);
   const syntax = options.syntax != null ? syntaxCode(options.syntax) : syntaxForPath(realPath);
   return { source, realPath, entryHref: pathToFileURL(realPath).href, syntax };
 }

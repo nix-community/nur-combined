@@ -324,17 +324,32 @@ mod dirs_key_tests {
     use super::dirs_key;
     use std::path::Path;
 
-    /// Windows: two spellings of one directory are one key.
-    ///
-    /// The importer lowercases a canonical path there and the command line
-    /// says whatever was typed, so without the fold the same directory
-    /// enters the snapshot twice — and the copy that is not marked as ours
-    /// watches the mtime our own output moves, which is a self-recompile
-    /// loop. #146 was this mistake one layer down.
+    /// Windows: two spellings of one directory are one key when the directory
+    /// exists on a case-insensitive volume, while non-existent trailing
+    /// segments retain their authored casing rather than drifting if created
+    /// later.
     #[cfg(windows)]
     #[test]
     fn two_spellings_of_one_directory_are_one_key() {
-        assert_eq!(dirs_key(Path::new(r"SRC\Sub")), dirs_key(Path::new(r"src\sub")));
+        let dir = std::env::temp_dir().join(format!("sasso_dirs_key_win_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(r"Src\Sub")).unwrap();
+        if !dir.join(r"src\sub").is_dir() {
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+        assert_eq!(dirs_key(&dir.join(r"SRC\Sub")), dirs_key(&dir.join(r"src\sub")));
+        // Missing trailing segment keeps its exact case while the existing
+        // ancestor normalizes to on-disk case.
+        assert_eq!(
+            dirs_key(&dir.join(r"SRC\NewDir")),
+            dirs_key(&dir.join(r"src\NewDir"))
+        );
+        assert_ne!(
+            dirs_key(&dir.join(r"SRC\NewDir")),
+            dirs_key(&dir.join(r"src\newdir"))
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// …and everywhere else they are two directories, because they are two
@@ -354,6 +369,32 @@ mod dirs_key_tests {
         assert!(key.is_absolute(), "{key:?}");
         let cwd = std::env::current_dir().unwrap();
         assert_eq!(key, dirs_key(&cwd.join("out.css")));
+    }
+
+    /// On case-insensitive macOS/Windows volumes, two spellings of an existing
+    /// directory (`Src` vs `src`) resolve to the same watch key (fixing output
+    /// exclusion under `--watch --no-error-css`), while symlinks stay distinct
+    /// and case-sensitive volumes keep distinct `Src` and `src` apart.
+    #[test]
+    fn existing_directories_match_disk_case_without_dereferencing_symlinks() {
+        let dir = std::env::temp_dir().join(format!("sasso_dirs_key_case_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Src")).unwrap();
+
+        if cfg!(any(windows, target_os = "macos")) && dir.join("src").is_dir() {
+            assert_eq!(dirs_key(&dir.join("src")), dirs_key(&dir.join("Src")));
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(dir.join("Src"), dir.join("Link")).unwrap();
+                assert_eq!(dirs_key(&dir.join("link")), dirs_key(&dir.join("Link")));
+                assert_ne!(dirs_key(&dir.join("Link")), dirs_key(&dir.join("Src")));
+            }
+        } else {
+            std::fs::create_dir_all(dir.join("src")).unwrap();
+            assert_ne!(dirs_key(&dir.join("src")), dirs_key(&dir.join("Src")));
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
@@ -1219,6 +1260,10 @@ struct Outcome {
     /// the wrong question and "did we change what is in it" is the right
     /// one.
     disturbed: Vec<PathBuf>,
+    /// True when `--watch` saw the output alias a source of this compile
+    /// (so it was left untouched, and its symlink target must enter
+    /// `watch_known` before the target can be deleted).
+    aliased_source: bool,
 }
 
 impl Outcome {
@@ -1230,6 +1275,7 @@ impl Outcome {
             loaded: Vec::new(),
             unresolved: Vec::new(),
             disturbed: Vec::new(),
+            aliased_source: false,
         }
     }
 }
@@ -1792,14 +1838,7 @@ impl sasso::Importer for RecordingImporter {
 /// directories.
 fn dirs_key(p: &Path) -> PathBuf {
     let cwd = std::env::current_dir().unwrap_or_default();
-    // `path_key` too, not just `normalize_path`. The importer lowercases a
-    // canonical path on Windows and the command line says whatever the user
-    // typed, so without the fold the same directory enters the snapshot
-    // under two keys — and the one that is not in the `minus` set watches
-    // the mtime our own output moves, which is the self-recompile loop this
-    // whole mechanism exists to avoid. #146 was the same mistake one layer
-    // down.
-    path_key(&normalize_path(&cwd.join(p)))
+    sasso::__private::canonicalize_fs_path(&normalize_path(&cwd.join(p)))
 }
 
 /// How many hops to follow before deciding the chain does not end.
@@ -2614,6 +2653,7 @@ fn compile_source(unit: &Unit, source: &str, shared: &Shared) -> Outcome {
         loaded: importer.loaded_stamps(),
         unresolved: importer.unresolved_urls(),
         disturbed: Vec::new(),
+        aliased_source: false,
     };
     match compiled {
         // `--no-css`: the compile (and its diagnostics) was all that was wanted.
@@ -2671,7 +2711,10 @@ fn compile_source(unit: &Unit, source: &str, shared: &Shared) -> Outcome {
             // its `deps` are the truth about what it read. See
             // `aliases_a_source_or_remembered`.
             Target::File(output)
-                if shared.watch && aliases_a_source(output, unit, &importer.attempted_paths()) => {}
+                if shared.watch && aliases_a_source(output, unit, &importer.attempted_paths()) =>
+            {
+                outcome.aliased_source = true;
+            }
             Target::File(output)
                 if shared.update && output_is_fresh(output, unit.source_path(), &importer.loaded_paths()) => {
             }
@@ -2901,6 +2944,7 @@ fn run_watch(units: &[Unit], shared: &Shared, jobs: usize, stop_on_error: bool) 
             };
             let mut ok = true;
             let mut disturbed: Vec<PathBuf> = Vec::new();
+            let mut aliased_outputs: Vec<&Path> = Vec::new();
             {
                 let mut stdout = std::io::stdout().lock();
                 let mut stderr = std::io::stderr().lock();
@@ -2921,6 +2965,11 @@ fn run_watch(units: &[Unit], shared: &Shared, jobs: usize, stop_on_error: bool) 
                     };
                     if outcome.status != Status::Ok {
                         ok = false;
+                    }
+                    if outcome.aliased_source {
+                        if let Target::File(output) = &units[i].target {
+                            aliased_outputs.push(output.as_path());
+                        }
                     }
                     // Follow the ENTRY too. A compile that failed before
                     // reading anything — a parse error in the entry, an
@@ -2987,6 +3036,17 @@ fn run_watch(units: &[Unit], shared: &Shared, jobs: usize, stop_on_error: bool) 
                         if let Some(dest) = link_destination(&watch_cwd.join(f)) {
                             known.insert(resolved_dir_key(&dest, &watch_cwd));
                         }
+                    }
+                }
+                // On case-insensitive macOS, an output symlink `out.css ->
+                // _dep.scss` can spell the dependency differently from the
+                // importer's `_Dep.scss`. Recording aliased output targets
+                // while `_Dep.scss` still exists keeps the dangling target
+                // protected after `_Dep.scss` is deleted.
+                for output in aliased_outputs {
+                    known.insert(resolved_dir_key(output, &watch_cwd));
+                    if let Some(dest) = link_destination(&watch_cwd.join(output)) {
+                        known.insert(resolved_dir_key(&dest, &watch_cwd));
                     }
                 }
             }
@@ -3450,7 +3510,21 @@ fn adjust_sources(
     map_path: &Path,
     mode: SourceMapUrls,
 ) -> Vec<String> {
-    let cwd = std::env::current_dir().unwrap_or_default();
+    let cwd = sasso::__private::canonicalize_fs_path(&std::env::current_dir().unwrap_or_default());
+    let map_dir = match mode {
+        SourceMapUrls::Relative => {
+            let dir = normalize_path(&cwd.join(map_path.parent().unwrap_or(Path::new(""))));
+            // On Windows, `map_path` itself may be an absolute path typed with
+            // an 8.3 short segment (e.g. `RUNNER~1`); resolving its directory
+            // matches `FsImporter`'s canonical keys while `relative_path` still
+            // compares casing insensitively. Keep macOS `map_dir` lexical so
+            // `MySub/main.scss` -> `mysub/out.css` emits `../MySub/main.scss`.
+            #[cfg(windows)]
+            let dir = sasso::__private::canonicalize_fs_path(&dir);
+            Some(dir)
+        }
+        SourceMapUrls::Absolute => None,
+    };
     sources
         .iter()
         .map(|src| {
@@ -3461,20 +3535,22 @@ fn adjust_sources(
             }
             // Treat each as a filesystem path relative to cwd.
             let raw: &str = if src == "stdin" { input_url } else { src.as_str() };
-            let abs = normalize_path(&cwd.join(raw));
-            match mode {
-                SourceMapUrls::Absolute => file_url(&abs),
-                SourceMapUrls::Relative => {
-                    let map_dir = normalize_path(&cwd.join(map_path.parent().unwrap_or(Path::new(""))));
-                    match relative_path(&map_dir, &abs) {
-                        Some(rel) => encode_url_path(&rel),
-                        // A source on another drive or share: dart's `p.relative`
-                        // returns the absolute path there and `p.toUri` spells it
-                        // as a `file:` URL. A `..` chain across roots would name
-                        // nothing at all.
-                        None => file_url(&abs),
-                    }
-                }
+            let joined = normalize_path(&cwd.join(raw));
+            let abs = if is_entry {
+                sasso::__private::canonicalize_fs_path(&joined)
+            } else {
+                joined
+            };
+            match map_dir.as_deref() {
+                None => file_url(&abs),
+                Some(dir) => match relative_path(dir, &abs) {
+                    Some(rel) => encode_url_path(&rel),
+                    // A source on another drive or share: dart's `p.relative`
+                    // returns the absolute path there and `p.toUri` spells it
+                    // as a `file:` URL. A `..` chain across roots would name
+                    // nothing at all.
+                    None => file_url(&abs),
+                },
             }
         })
         .collect()
@@ -3483,12 +3559,14 @@ fn adjust_sources(
 /// A path reduced to the key the two directory-relationship tests compare —
 /// "is this file inside the destination" and "is its destination itself".
 ///
-/// On Windows the filesystem is case-insensitive and dart canonicalizes each
-/// part to lowercase (see `importer::absolute_normalized`), so `Src:src/css`
-/// names one directory two ways and the tests have to see that. Everywhere
-/// else the path is compared as written, again like dart — which case-folds
-/// for no other style, not even on a case-insensitive macOS volume. The key
-/// is lexical either way: no `realpath`, so a symlink is not resolved.
+/// On Windows the filesystem is case-insensitive and `Src:src/css` names one
+/// directory two ways, so the CLI directory-relationship and watch-directory
+/// dedup tests fold case to recognize them as the same path even when user
+/// CLI spelling differs from on-disk casing (`FsImporter` resolves real
+/// on-disk casing instead of lowercasing, #332). Everywhere else the path is
+/// compared as written, again like dart — which case-folds for no other
+/// style, not even on a case-insensitive macOS volume. The key is lexical
+/// either way: no `realpath`, so a symlink is not resolved.
 fn path_key_in(style: pathstyle::Style, p: &Path) -> PathBuf {
     match style {
         pathstyle::Style::Windows => PathBuf::from(p.to_string_lossy().to_lowercase()),

@@ -29,12 +29,12 @@
 // `loadPaths`/relative loads) and record `loadedUrls`.
 
 import { readFileSync } from "node:fs";
-import { resolve as resolvePath } from "node:path";
 // Default import, NOT a named one: `availableParallelism` only exists on
 // Node >= 18.14, and a missing named export fails ESM *linking* — the whole
 // package (sync APIs included) would throw at import time on older Nodes.
 import os from "node:os";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { canonicalFsPath } from "./_realpath.mjs";
 import {
   isThenable,
   makeFsImporter,
@@ -291,7 +291,9 @@ export function makeApi(syncWasmUrl, asyncWasmUrl) {
   // Read the result buffer after a sasso_compile2 call, free scratch, and throw
   // on a Sass error. Shared by the sync and async drivers.
   function readResult(w, outPtr, m, wantMap) {
-    const { scratch, inPtr, inLen, urlPtr, urlLen, silencedPtr, silencedLen, cwdPtr, cwdLen } = m;
+    const {
+      scratch, inPtr, inLen, urlPtr, urlLen, silencedPtr, silencedLen, cwdPtr, cwdLen, canonCwdPtr, canonCwdLen,
+    } = m;
     const view = new DataView(w.memory.buffer);
     const outLen = view.getUint32(scratch, true);
     const ok = view.getUint8(scratch + 4);
@@ -300,6 +302,7 @@ export function makeApi(syncWasmUrl, asyncWasmUrl) {
     if (urlLen) w.sasso_free(urlPtr, urlLen);
     if (silencedLen) w.sasso_free(silencedPtr, silencedLen);
     if (cwdLen) w.sasso_free(cwdPtr, cwdLen);
+    if (canonCwdLen) w.sasso_free(canonCwdPtr, canonCwdLen);
     w.sasso_free(scratch, 8);
     w.sasso_free(outPtr, outLen);
     if (!ok) {
@@ -349,8 +352,12 @@ export function makeApi(syncWasmUrl, asyncWasmUrl) {
     // so a diagnostic path has nothing to be relative to unless we say. Left
     // unsaid, a stack frame kept the absolute path here while the native addon
     // printed a relative one: the same error, two answers (#153).
-    const cwdBytes = opts.cwd ? encoder.encode(opts.cwd) : null;
+    const hasCompile5 = typeof w.sasso_compile5 === "function";
+    const rawOrFallbackCwd = hasCompile5 ? opts.cwd : (opts.canonCwd || opts.cwd);
+    const cwdBytes = rawOrFallbackCwd ? encoder.encode(rawOrFallbackCwd) : null;
     const cwdLen = cwdBytes ? cwdBytes.length : 0;
+    const canonCwdBytes = hasCompile5 && opts.canonCwd ? encoder.encode(opts.canonCwd) : null;
+    const canonCwdLen = canonCwdBytes ? canonCwdBytes.length : 0;
     // Before the first allocation, deliberately: this throws for a list the
     // module cannot apply, and nothing frees these buffers on the way out —
     // `readResult` owns that and is only reached on a completed compile. A
@@ -361,12 +368,26 @@ export function makeApi(syncWasmUrl, asyncWasmUrl) {
     const urlPtr = urlLen ? w.sasso_alloc(urlLen) : 0;
     const silencedPtr = silencedLen ? w.sasso_alloc(silencedLen) : 0;
     const cwdPtr = cwdLen ? w.sasso_alloc(cwdLen) : 0;
+    const canonCwdPtr = canonCwdLen ? w.sasso_alloc(canonCwdLen) : 0;
     const scratch = w.sasso_alloc(8);
     if (input.length) new Uint8Array(w.memory.buffer, inPtr, input.length).set(input);
     if (urlLen) new Uint8Array(w.memory.buffer, urlPtr, urlLen).set(urlBytes);
     if (silencedLen) new Uint8Array(w.memory.buffer, silencedPtr, silencedLen).set(silBytes);
     if (cwdLen) new Uint8Array(w.memory.buffer, cwdPtr, cwdLen).set(cwdBytes);
-    return { inPtr, inLen: input.length, urlPtr, urlLen, silencedPtr, silencedLen, cwdPtr, cwdLen, scratch };
+    if (canonCwdLen) new Uint8Array(w.memory.buffer, canonCwdPtr, canonCwdLen).set(canonCwdBytes);
+    return {
+      inPtr,
+      inLen: input.length,
+      urlPtr,
+      urlLen,
+      silencedPtr,
+      silencedLen,
+      cwdPtr,
+      cwdLen,
+      canonCwdPtr,
+      canonCwdLen,
+      scratch,
+    };
   }
 
   function callCompile2(w, m, opts) {
@@ -380,6 +401,17 @@ export function makeApi(syncWasmUrl, asyncWasmUrl) {
     // what this build did before. A stale .wasm beside a new loader is the
     // reason each generation is checked rather than assumed — they are build
     // artifacts, not shipped in step with the JS.
+    if (typeof w.sasso_compile5 === "function") {
+      return w.sasso_compile5(
+        m.inPtr, m.inLen, opts.compressed ? 1 : 0, opts.syntax, 1,
+        m.urlPtr, m.urlLen, opts.wantMap ? 1 : 0, opts.includeSources ? 1 : 0, opts.charset ? 1 : 0,
+        opts.quietDeps ? 1 : 0, opts.unicode ? 1 : 0,
+        m.silencedPtr, m.silencedLen,
+        m.cwdPtr, m.cwdLen,
+        m.canonCwdPtr, m.canonCwdLen,
+        m.scratch, m.scratch + 4,
+      );
+    }
     if (typeof w.sasso_compile4 === "function") {
       return w.sasso_compile4(
         m.inPtr, m.inLen, opts.compressed ? 1 : 0, opts.syntax, 1,
@@ -865,22 +897,28 @@ export function makeApi(syncWasmUrl, asyncWasmUrl) {
    * absolute path in a frame — so a lost directory costs a nicer diagnostic
    * and nothing else.
    */
-  function currentDirectory() {
+  function currentDirectories() {
     try {
-      return typeof process !== "undefined" && process.cwd ? process.cwd() : null;
+      if (typeof process === "undefined" || !process.cwd) return { raw: null, canon: null };
+      const raw = process.cwd();
+      return { raw, canon: canonicalFsPath(raw) };
     } catch {
-      return null;
+      return { raw: null, canon: null };
     }
   }
 
   function rawOpts(options, syntax) {
+    const dirs = currentDirectories();
     return {
       compressed: options.style === "compressed",
       syntax,
       url: options.url ? toFileUrl(options.url).href : null,
       // What that url is SHOWN relative to. It has to be handed over: this
       // module is wasm32-unknown-unknown and has no getcwd of its own.
-      cwd: currentDirectory(),
+      // Send both raw `process.cwd()` (so entries opened relative to it still
+      // format cleanly) and canonical `cwd` (so real-cased deps format cleanly).
+      cwd: dirs.raw,
+      canonCwd: dirs.canon && dirs.canon !== dirs.raw ? dirs.canon : null,
       wantMap: !!options.sourceMap,
       includeSources: !!options.sourceMapIncludeSources,
       charset: options.charset !== false, // dart-sass default: true
@@ -972,9 +1010,9 @@ export function makeApi(syncWasmUrl, asyncWasmUrl) {
   function compile(path, options = {}) {
     const fsPath = toFsPath(path);
     const source = readEntry(fsPath);
-    // The entry keeps the path it was NAMED by (absolute and normalized, but
-    // symlinks intact), like every other load — see `canonicalHrefFor`.
-    const entryPath = resolvePath(fsPath);
+    // The entry keeps the path it was NAMED by (absolute, normalized, and
+    // real-cased on Windows/macOS, symlinks intact), like every other load.
+    const entryPath = canonicalFsPath(fsPath);
     const entryHref = toFileUrl(entryPath).href;
     const syntax = options.syntax != null ? syntaxCode(options.syntax) : syntaxForPath(entryPath);
     const chain = buildChain(options, false);
@@ -1018,7 +1056,7 @@ export function makeApi(syncWasmUrl, asyncWasmUrl) {
     return withEngine(async (engine) => {
       const fsPath = toFsPath(path);
       const source = readEntry(fsPath);
-      const entryPath = resolvePath(fsPath);
+      const entryPath = canonicalFsPath(fsPath);
       const entryHref = toFileUrl(entryPath).href;
       const syntax = options.syntax != null ? syntaxCode(options.syntax) : syntaxForPath(entryPath);
       const chain = buildChain(options, true);

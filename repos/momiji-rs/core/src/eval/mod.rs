@@ -1124,6 +1124,9 @@ pub(crate) struct EvalOptions<'a> {
     /// The directory diagnostic paths are relative to, or `None` to ask the
     /// operating system (see [`crate::Options::cwd`]).
     pub cwd: Option<&'a str>,
+    /// Canonicalized (real-case, symlinks intact) form of [`Self::cwd`] when
+    /// supplied explicitly by a sandboxed host such as WASM.
+    pub canonical_cwd: Option<&'a str>,
     /// The glyph set for snippet/gutter decoration (ASCII under `--no-unicode`).
     pub glyphs: crate::diag::GlyphSet,
     /// Diagnostic handler (dart-sass `logger`). When set, `@warn`/`@debug`/
@@ -1343,7 +1346,7 @@ pub(crate) struct Evaluator<'a> {
     /// being made once per module loaded. `None` means nobody knows one:
     /// either the call failed, or this is a target without `getcwd` and the
     /// host passed nothing.
-    cwd_cache: std::cell::OnceCell<Option<std::path::PathBuf>>,
+    cwd_cache: std::cell::OnceCell<Option<(String, Option<String>)>>,
     /// Whether evaluation is inside a `@keyframes` body: frame blocks are not
     /// style rules in dart-sass, so nested at-rules do not bubble out of them
     /// and frame selectors get keyframe normalization (`E` -> `e`).
@@ -10754,6 +10757,7 @@ mod tests {
             importer: Some(&imp),
             functions: &[],
             cwd: None,
+            canonical_cwd: None,
             source: "",
             url: "",
             anonymous_entry: false,

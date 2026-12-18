@@ -34,6 +34,7 @@
   "files": [
     "_loader.mjs",
     "_importer.mjs",
+    "_realpath.mjs",
     "_utf8.mjs",
     "_value.mjs",
     "_immutable.mjs",

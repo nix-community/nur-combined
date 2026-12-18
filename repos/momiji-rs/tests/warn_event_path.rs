@@ -12,19 +12,12 @@ use std::rc::Rc;
 use sasso::{compile, FsImporter, Options, WarnEvent};
 
 /// The canonical url `FsImporter` keys a resolved file by: the absolute path
-/// as it was reached, with the ASCII case folding `absolute_normalized` applies
-/// on Windows (dart's `Style.windows` canonicalizes each part, and that
-/// filesystem is case-insensitive).
+/// as it was reached, preserving symlinks and resolving real on-disk casing
+/// on Windows and macOS (matching dart-sass `#1169` / sasso `#332`).
 fn canon_key(p: std::path::PathBuf) -> String {
-    // `PathBuf::push` does not respell `/` as the platform separator, so a
-    // `join("lp/_dep.scss")` keeps its `/` on Windows while the importer's key,
-    // built from the real path, uses `\`. Re-collecting the components respells
-    // it the way the platform does.
-    let p: std::path::PathBuf = p.components().collect();
-    let s = p.to_string_lossy().into_owned();
-    #[cfg(windows)]
-    let s = s.to_lowercase();
-    s
+    sasso::__private::canonicalize_fs_path(&p)
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn scratch() -> PathBuf {

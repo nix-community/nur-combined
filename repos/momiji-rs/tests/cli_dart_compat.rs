@@ -3683,6 +3683,64 @@ fn watch_does_not_recreate_a_deleted_target_of_a_symlinked_dependency() {
     );
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn watch_does_not_recreate_case_differing_symlink_target_on_macos() {
+    use std::time::{Duration, Instant};
+
+    let dir = scratch("watch_dep_case_link");
+    write(
+        &dir,
+        "_Dep.scss",
+        "$c: red;\n@debug \"the dependency was read\";\n",
+    );
+    if !dir.join("_dep.scss").exists() {
+        std::fs::remove_dir_all(&dir).ok();
+        return;
+    }
+    write(&dir, "main.scss", "@use \"dep\" as d;\n.a { color: d.$c; }\n");
+    std::os::unix::fs::symlink("_dep.scss", dir.join("out.css")).unwrap();
+
+    let log = dir.join("watch.err");
+    let mut child = std::process::Command::new(BIN)
+        .args(["--no-source-map", "--watch", "main.scss", "out.css"])
+        .current_dir(&dir)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::from(std::fs::File::create(&log).unwrap()))
+        .spawn()
+        .expect("spawn --watch");
+
+    let until = |pred: &dyn Fn() -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < deadline {
+            if pred() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        false
+    };
+    let logged = |needle: &str| std::fs::read_to_string(&log).unwrap_or_default().contains(needle);
+
+    let read_it = until(&|| logged("the dependency was read"));
+    std::fs::remove_file(dir.join("_Dep.scss")).expect("rm _Dep.scss");
+    let failed = until(&|| logged("Can't find stylesheet to import"));
+    std::thread::sleep(Duration::from_millis(500));
+
+    let _ = child.kill();
+    let _ = child.wait();
+    let came_back = dir.join("_dep.scss").exists() || dir.join("_Dep.scss").exists();
+    let contents = std::fs::read_to_string(dir.join("_dep.scss")).unwrap_or_default();
+    std::fs::remove_dir_all(&dir).ok();
+
+    assert!(read_it, "the dependency was never read");
+    assert!(failed, "the missing import was never reported");
+    assert!(
+        !came_back,
+        "the case-differing deleted target was recreated: {contents:?}"
+    );
+}
+
 /// …and where the link's target climbs out with `..` through a symlinked
 /// holder, which is the one shape the FINAL parent's resolution cannot save.
 ///
