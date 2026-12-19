@@ -7,7 +7,7 @@
   moreutils,
 }:
 
-python3Packages.buildPythonApplication (finalAttrs: {
+python3Packages.buildPythonApplication {
   pname = "wgap";
   version = "0-unstable-2026-12-13";
 
@@ -53,4 +53,4 @@ python3Packages.buildPythonApplication (finalAttrs: {
     maintainers = with lib.maintainers; [ bartoostveen ];
     mainProgram = "daemon";
   };
-})
+}
