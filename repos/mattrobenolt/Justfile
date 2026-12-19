@@ -61,6 +61,11 @@ update-inbox:
 update-leaf:
     @just update leaf
 
+[doc("Update omlx package")]
+[group("updates")]
+update-omlx:
+    @just update omlx
+
 [doc("Update prismacat package")]
 [group("updates")]
 update-prismacat:
@@ -93,4 +98,4 @@ update-ziglint:
 
 [doc("Update all packages")]
 [group("updates")]
-update-all: update-benchstat update-go update-hunk update-inbox update-leaf update-prismacat update-qmd update-skills-ref update-txtar update-zigdoc update-ziglint
+update-all: update-benchstat update-go update-hunk update-inbox update-leaf update-omlx update-prismacat update-qmd update-skills-ref update-txtar update-zigdoc update-ziglint

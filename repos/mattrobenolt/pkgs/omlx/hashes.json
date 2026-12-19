@@ -1,0 +1,7 @@
+{
+  "hashes": {
+    "aarch64-darwin": "sha256-Yc88D86vSd2eDCErAe7CIiljeaky9/gBSg+W1/o9YTE=",
+    "aarch64-darwin-sequoia": "sha256-6opamJ/oQfXEfRIKi8rc6BSRYIxZjf1/ytCpaSK7EyA="
+  },
+  "version": "0.8.7"
+}

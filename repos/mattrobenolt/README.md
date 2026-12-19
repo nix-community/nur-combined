@@ -41,6 +41,7 @@ See [`pkgs/go-bin/README.md`](./pkgs/go-bin/README.md) for the resolution rules 
 - [`leaf`](https://github.com/DeepanshuMishraa/leaf) - Terminal reader for PDFs, EPUBs, markdown and web articles, with a diff and pull request reviewer (pre-built binary)
 - [`prismacat`](https://github.com/mattrobenolt/prismacat) - Themeable truecolor `cat` with Prism syntax highlighting (pre-built binary)
 - [`qmd`](https://github.com/tobi/qmd) - On-device search engine for Markdown and knowledge bases
+- [`omlx`](https://github.com/jundot/omlx) - LLM inference server for Apple Silicon (macOS app bundle, CLI only)
 - [`skills-ref`](https://github.com/agentskills/agentskills/tree/main/skills-ref) - Reference CLI for validating and reading Agent Skills
 - [`txtar`](https://github.com/mattrobenolt/txtar) - Go-style txtar archive tool (pre-built binary)
 - `zigdoc` - Generate documentation from Zig source code

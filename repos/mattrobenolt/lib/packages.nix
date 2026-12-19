@@ -65,6 +65,7 @@ let
       leaf = prev.callPackage ../pkgs/leaf/package.nix { };
       prismacat = prev.callPackage ../pkgs/prismacat/package.nix { };
       qmd = prev.callPackage ../pkgs/qmd/package.nix { };
+      omlx = prev.callPackage ../pkgs/omlx/package.nix { };
       skills-ref = prev.callPackage ../pkgs/skills-ref/package.nix { };
       txtar = prev.callPackage ../pkgs/txtar/package.nix { };
       zigdoc = prev.callPackage ../pkgs/zigdoc/package.nix { };
@@ -101,5 +102,8 @@ in
         tracy
         ;
       default = pkgs.ziglint;
+    }
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+      inherit (pkgs) omlx;
     };
 }
