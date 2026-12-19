@@ -12,7 +12,7 @@
   glibc,
 }:
 let
-  binaryVersion = "7.6.2";
+  binaryVersion = "8.0.0";
   # version = "70bb96845a05367f9bf1c1315073615d5283c122";
   version = binaryVersion;
   db = "h2";
@@ -21,7 +21,7 @@ let
     owner = "Athou";
     repo = "commafeed";
     rev = version;
-    hash = "sha256-H4VVEGOUWaxAtki0dYYfszfLNUpdy8NMRDxFLYFDlCc=";
+    hash = "sha256-/WvNrhV5Hj9MS03i7N8PwDX8dsxggGzgOTpz+6fO/Vg=";
   };
 
   frontend = buildNpmPackage {
@@ -30,7 +30,7 @@ let
 
     sourceRoot = "${src.name}/commafeed-client";
 
-    npmDepsHash = "sha256-Zr9d5VmVL8k3VyonBxEa7a8C2o8G6L+Pu1ZeICAd0vo=";
+    npmDepsHash = "sha256-GGx8Ty6jBqHF7cw5zpceJnrOj/bGU+LK1nFzgKbGYps=";
 
     env = {
       BIOME_BINARY = lib.getExe biome;
@@ -61,7 +61,7 @@ maven.buildMavenPackage {
   pname = "commafeed";
 
   mvnJdk = mandrel;
-  mvnHash = "sha256-j9OMYq6GPZ/A0XSR4CIGXkkOGIUTCcOrcmnQWdX0CIw=";
+  mvnHash = "sha256-tBph1lpw7Ke5RfRfJgop4WR97oagYl9qajekfqFRP0w=";
 
   mvnParameters = lib.escapeShellArgs [
     "-Pnative"
@@ -97,7 +97,7 @@ maven.buildMavenPackage {
     cp commafeed-server/target/quarkus-generated-doc/application.properties \
       $out/share/application.properties
 
-    install -Dm755 commafeed-server/target/commafeed-${binaryVersion}-${db}-linux-x86_64-runner \
+    install -Dm755 commafeed-server/target/commafeed-${binaryVersion}-linux-x86_64-runner \
       $out/bin/commafeed
 
     wrapProgram $out/bin/commafeed --prefix PATH : ${lib.makeBinPath [ glibc ]}
