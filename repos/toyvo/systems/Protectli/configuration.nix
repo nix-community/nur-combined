@@ -789,6 +789,8 @@ in
         ".local/share/herdr-core"
         ".local/state/herdr"
         ".local/state/herdr-core"
+        # Imperative per-user Proton Pass PAT for HM secretspec lazy re-login
+        ".local/state/protonpass"
       ];
       files = [
         # sops-nix age key (private key, must not be world-readable)
@@ -808,6 +810,7 @@ in
     "d /persistent/var/sops/age 0755 root root -"
     "d /persistent/home/toyvo/.config/sops/age 0755 toyvo toyvo -"
     "d /persistent/home/toyvo/nixcfg 0755 toyvo toyvo -"
+    "d /persistent/home/toyvo/.local/state/protonpass 0700 toyvo toyvo -"
     "d /var/lib/secretspec/pass-session 0700 root root -"
     "d /var/lib/secretspec/home 0700 root root -"
   ];

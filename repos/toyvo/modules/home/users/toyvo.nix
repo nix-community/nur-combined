@@ -8,6 +8,15 @@
 }:
 let
   cfg = config.nixcfg;
+  # Dual-source secret paths: prefer Home Manager SecretSpec when it is
+  # enabled (Protectli pilot), fall back to sops-nix everywhere else. The
+  # `?` guard keeps hosts that don't import the secretspec HM module working.
+  secretPath =
+    ssName: sopsName:
+    if config.services ? secretspec && config.services.secretspec.enable then
+      config.services.secretspec.secrets.${ssName}.path
+    else
+      config.sops.secrets.${sopsName}.path;
 in
 {
   imports = [
@@ -107,7 +116,7 @@ in
         signing = {
           # TODO: when github/forgejo/tangled all support pq signing/auth keys
           # key = config.sops.secrets."git_toyvo_sign_mldsa44_ed25519.pub".path;
-          key = config.sops.secrets."git_toyvo_sign_rsa4096.pub".path;
+          key = secretPath "GIT_TOYVO_SIGN_RSA4096_PUB" "git_toyvo_sign_rsa4096.pub";
           signByDefault = true;
         };
         settings.user = {
@@ -146,7 +155,7 @@ in
             behavior = "own";
             # TODO: when github/forgejo/tangled all support pq signing/auth keys
             # key = config.sops.secrets."git_toyvo_sign_mldsa44_ed25519.pub".path;
-            key = config.sops.secrets."git_toyvo_sign_rsa4096.pub".path;
+            key = secretPath "GIT_TOYVO_SIGN_RSA4096_PUB" "git_toyvo_sign_rsa4096.pub";
           };
         };
       };
@@ -158,7 +167,7 @@ in
           type = "remote";
           enabled = true;
           url = "https://api.githubcopilot.com/mcp";
-          headers.Authorization = "Bearer {file:${config.sops.secrets.github_toyvo_pat.path}}";
+          headers.Authorization = "Bearer {file:${secretPath "GITHUB_TOYVO_PAT" "github_toyvo_pat"}}";
         };
       };
       pi-coding-agent = {
@@ -169,7 +178,7 @@ in
         ];
         mcpServers.github-toyvo = {
           url = "https://api.githubcopilot.com/mcp";
-          headers.Authorization = "!echo Bearer $(cat ${config.sops.secrets.github_toyvo_pat.path})";
+          headers.Authorization = "!echo Bearer $(cat ${secretPath "GITHUB_TOYVO_PAT" "github_toyvo_pat"})";
         };
         mcpServers.rea = {
           type = "stdio";
@@ -186,7 +195,7 @@ in
           identityConfig = {
             IdentitiesOnly = "yes";
             IdentityFile = [
-              config.sops.secrets.ssh_toyvo_auth_mldsa44_ed25519.path
+              (secretPath "SSH_TOYVO_AUTH_MLDSA44_ED25519" "ssh_toyvo_auth_mldsa44_ed25519")
             ];
           };
         in
@@ -198,8 +207,8 @@ in
               HostName = "github.com";
               IdentitiesOnly = "yes";
               IdentityFile = [
-                config.sops.secrets.github_toyvo_auth_rsa4096.path
-                config.sops.secrets.github_toyvo_auth_mldsa44_ed25519.path
+                (secretPath "GITHUB_TOYVO_AUTH_RSA4096" "github_toyvo_auth_rsa4096")
+                (secretPath "GITHUB_TOYVO_AUTH_MLDSA44_ED25519" "github_toyvo_auth_mldsa44_ed25519")
               ];
             };
             "git.toyvo.dev" = {
@@ -207,8 +216,8 @@ in
               HostName = "git.toyvo.dev";
               IdentitiesOnly = "yes";
               IdentityFile = [
-                config.sops.secrets.github_toyvo_auth_rsa4096.path
-                config.sops.secrets.github_toyvo_auth_mldsa44_ed25519.path
+                (secretPath "GITHUB_TOYVO_AUTH_RSA4096" "github_toyvo_auth_rsa4096")
+                (secretPath "GITHUB_TOYVO_AUTH_MLDSA44_ED25519" "github_toyvo_auth_mldsa44_ed25519")
               ];
             };
             "macmini-intel" = identityConfig // {
