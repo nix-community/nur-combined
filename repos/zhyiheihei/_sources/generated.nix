@@ -8,12 +8,12 @@
 {
   ai-usagebar = {
     pname = "ai-usagebar";
-    version = "v1.60.0";
+    version = "v1.61.0";
     src = fetchFromGitHub {
       owner = "akitaonrails";
       repo = "ai-usagebar";
-      tag = "v1.60.0";
-      hash = "sha256-1je2OJIBNgi5Rp0/pvicF8U9936DxmGRploaL6pepvo=";
+      tag = "v1.61.0";
+      hash = "sha256-zV2fvhiGmz0VIEGQsE0/REevR7YoNfcUXz3yCTx9xhc=";
     };
   };
   aioshutil = {
@@ -178,12 +178,12 @@
   };
   pyromark = {
     pname = "pyromark";
-    version = "v0.10.11";
+    version = "v0.10.12";
     src = fetchFromGitHub {
       owner = "monosans";
       repo = "pyromark";
-      tag = "v0.10.11";
-      hash = "sha256-ubPNIhp6dt6V+VKi7KosbyGHP6r60OL+CdNQ5IuBZ0c=";
+      tag = "v0.10.12";
+      hash = "sha256-AEgBpvO7cde3iqJe86RzuPWsQKUP9/zY+pHgd2p/Nps=";
     };
   };
   qingjian = {

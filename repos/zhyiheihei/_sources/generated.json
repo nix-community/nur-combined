@@ -13,12 +13,12 @@
             "name": null,
             "owner": "akitaonrails",
             "repo": "ai-usagebar",
-            "rev": "v1.60.0",
-            "sha256": "sha256-1je2OJIBNgi5Rp0/pvicF8U9936DxmGRploaL6pepvo=",
+            "rev": "v1.61.0",
+            "sha256": "sha256-zV2fvhiGmz0VIEGQsE0/REevR7YoNfcUXz3yCTx9xhc=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v1.60.0"
+        "version": "v1.61.0"
     },
     "aioshutil": {
         "cargoLock": null,
@@ -353,12 +353,12 @@
             "name": null,
             "owner": "monosans",
             "repo": "pyromark",
-            "rev": "v0.10.11",
-            "sha256": "sha256-ubPNIhp6dt6V+VKi7KosbyGHP6r60OL+CdNQ5IuBZ0c=",
+            "rev": "v0.10.12",
+            "sha256": "sha256-AEgBpvO7cde3iqJe86RzuPWsQKUP9/zY+pHgd2p/Nps=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v0.10.11"
+        "version": "v0.10.12"
     },
     "qingjian": {
         "cargoLock": null,
