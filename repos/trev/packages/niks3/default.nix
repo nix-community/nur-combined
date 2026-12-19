@@ -18,8 +18,8 @@ buildGoModule (finalAttrs: {
   src = fetchFromGitHub {
     owner = "Mic92";
     repo = "niks3";
-    rev = "7d3b121eb8525eebdfda6ddcf78fe74001c45767";
-    hash = "sha256-Qwo/vSXwrQQ1IsbnrglifYaHaM1kxYuSSXf+skCn5Fs=";
+    rev = "51e30e3dfbd46b0954a885267737a8b1fe30cb6e";
+    hash = "sha256-3y9gxZd/D8Pb63U/lonJGWemw9s+Df7cM/Lv8eKbajw=";
   };
 
   vendorHash = "sha256-ll4RIGCv8xc6QHAM96Q97dkjKuvqTvN61ZZvM/9ZL8U=";
