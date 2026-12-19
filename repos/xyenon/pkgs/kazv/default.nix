@@ -1,7 +1,7 @@
 {
   lib,
   stdenv,
-  fetchFromCodeberg,
+  fetchFromForgejo,
   wrapQtAppsHook,
   cmake,
   pkg-config,
@@ -37,14 +37,15 @@ stdenv.mkDerivation {
   __structuredAttrs = true;
 
   pname = "kazv";
-  version = "0.7.0-unstable-2026-11-05";
+  version = "0.7.0-unstable-2026-12-14";
 
-  src = fetchFromCodeberg {
+  src = fetchFromForgejo {
+    domain = "r.lily-is.land";
     owner = "the-kazv-project";
     repo = "kazv";
     fetchSubmodules = true;
-    rev = "174ce0e3f5022042c72709f80e569021dd6e06db";
-    hash = "sha256-AXp32SFl2cdUThrKdwzBKLf3Re48MZEHznN9at6nU2Y=";
+    rev = "5b8f438b5e1dddfa04a81a638a122532e3bb68b8";
+    hash = "sha256-NMJRfyG9Em0U665mD8h5w4Jg2VeLQZI06P7mIPWs7sc=";
   };
 
   nativeBuildInputs = [

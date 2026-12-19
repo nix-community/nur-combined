@@ -1,7 +1,7 @@
 {
   lib,
   stdenv,
-  fetchFromCodeberg,
+  fetchFromForgejo,
   cmake,
   pkg-config,
   lager,
@@ -24,7 +24,8 @@ stdenv.mkDerivation (finalAttrs: {
   pname = "libkazv";
   version = "1.0.0-unstable-2026-11-04";
 
-  src = fetchFromCodeberg {
+  src = fetchFromForgejo {
+    domain = "r.lily-is.land";
     owner = "the-kazv-project";
     repo = "libkazv";
     rev = "4d1c8b10a7fd9a859dc74ed2bec29bc12e51963b";
