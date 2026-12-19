@@ -22,7 +22,7 @@ buildNpmPackage (finalAttrs: {
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-b+U2MZrKoSW9uM07KcMDRvmSr2weNXYkhx/hGsKY+kQ=";
+  npmDepsHash = "sha256-GW1TgcODjGAVXolw/oDGf4b6yqzDFrpmaAoYAb0qfsI=";
 
   nativeBuildInputs = [ makeWrapper ];
 

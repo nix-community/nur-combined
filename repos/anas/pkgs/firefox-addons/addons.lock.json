@@ -386,7 +386,7 @@
   },
   {
     "addonId": "keepassxc-browser@keepassxc.org",
-    "hash": "sha256:ae41157a3f017b0773abba2097d5b0056241631d0a38ad36d68d0b24b1a409c1",
+    "hash": "sha256:9fd78c9a71d998fe66976db4baa51a65d317a2eb87075fb9040cebd3755710c1",
     "homepage": "https://keepassxc.org/",
     "licenseId": 6,
     "permissions": [
@@ -408,8 +408,8 @@
     ],
     "slug": "keepassxc-browser",
     "summary": "Official browser plugin for the KeePassXC password manager (https://keepassxc.org).",
-    "url": "https://addons.mozilla.org/firefox/downloads/file/5078406/keepassxc_browser-1.10.4.1.xpi",
-    "version": "1.10.4.1"
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5433959/keepassxc_browser-1.10.5.xpi",
+    "version": "1.10.5"
   },
   {
     "addonId": "7esoorv3@alefvanoon.anonaddy.me",
@@ -1005,7 +1005,7 @@
   },
   {
     "addonId": "{531906d3-e22f-4a6c-a102-8057b88a1a63}",
-    "hash": "sha256:49c63b0774cacaec887df850a9a2fd261eb29e7f5d4947888a35c814d2e80b44",
+    "hash": "sha256:b5b1c21c116d23eb45d4f72d1fea81ab275c11d5e072872aa329fd8d8e067d2d",
     "homepage": "https://www.getsinglefile.com",
     "licenseId": 7714,
     "permissions": [
@@ -1018,8 +1018,8 @@
     ],
     "slug": "single-file",
     "summary": "Save an entire web page—including images and styling—as a single HTML file.",
-    "url": "https://addons.mozilla.org/firefox/downloads/file/5388880/single_file-1.47.1.xpi",
-    "version": "1.47.1"
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5430066/single_file-1.48.0.xpi",
+    "version": "1.48.0"
   },
   {
     "addonId": "sponsorBlocker@ajay.app",
