@@ -7,7 +7,6 @@
 
 let
   cfg = config.programs.miodroid-rootless;
-  wipWarning = "programs.miodroid-rootless is experimental: enable virtualisation.miodroid-rootless on the host, add this user to the NixOS rootless group and lxc-user, and allocate at least 131072 subordinate UIDs and GIDs for this user.";
 
   defaultImagePackage =
     if pkgs.stdenv.hostPlatform.isx86_64 then
@@ -244,7 +243,6 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    warnings = [ wipWarning ];
     assertions = [
       {
         assertion = cfg.instance == null || builtins.match "[a-zA-Z0-9_]{1,48}" cfg.instance != null;
