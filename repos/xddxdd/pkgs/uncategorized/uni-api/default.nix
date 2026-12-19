@@ -9,16 +9,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "uni-api";
-  version = "1.7.276-unstable-2026-12-18";
+  version = "1.7.276-unstable-2026-12-19";
   src = fetchFromGitHub {
     owner = "yym68686";
     repo = "uni-api";
-    rev = "3286c4534a394f99545a9c9613d3928e3773d11c";
-    hash = "sha256-Mx6RiLdvw3PiMMliI0/WJQAmYIMQrdQ+NnXSnE8CMpU=";
+    rev = "b3cb5867759201192cf7320fd60caa8124ec3d21";
+    hash = "sha256-PanLXFanLDAqAQEwMx0YXe59AiZQHYvcsYRe3xeC120=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  cargoHash = "sha256-y2pckN/Copi8pwQuGWHgDUOdl8WxTb/+mqtr6koe/zo=";
+  cargoHash = "sha256-G0QLtbZ1X6/Nw4yaKpvucr3fsdW7qTKK7US18Z9vCzM=";
 
   nativeBuildInputs = [ pkg-config ];
 
