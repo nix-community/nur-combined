@@ -10,7 +10,6 @@ let
     # keep-sorted start
     all
     any
-    elemAt
     escapeShellArg
     filter
     filterAttrsRecursive
@@ -24,7 +23,6 @@ let
     mkOption
     mkPackageOption
     optional
-    split
     types
     # keep-sorted end
     ;
@@ -44,8 +42,6 @@ let
     submodule
     # keep-sorted end
     ;
-
-  first = elemAt 0;
 
   cfg = config.services.wgap;
 
@@ -88,7 +84,12 @@ let
         peering_pubkey = cfg.extraPeeringPubkeys.${peer.publicKey};
         allowed_ips = peer.allowedIPs;
         fallback =
-          if cfg.host.fallback == null then peer.endpoint |> split ":" |> first else cfg.host.fallback;
+          if cfg.host.fallback != null then
+            cfg.host.fallback
+          else if peer.endpoint != null then
+            peer.endpoint
+          else
+            "keep";
       }) (filter (peer: cfg.extraPeeringPubkeys ? ${peer.publicKey}) hostWireguardPeers)
     else
       [ ];
