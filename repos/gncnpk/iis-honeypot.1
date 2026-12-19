@@ -1,0 +1,90 @@
+.TH IIS-HONEYPOT 1 "December 2026" "iis-honeypot 1.0.3" "User Commands"
+.SH NAME
+iis-honeypot \- low-interaction IIS honeypot for defensive research and detection
+.SH SYNOPSIS
+.B iis-honeypot.py
+.RB [ \-\-config
+.IR path ]
+.RB [ \-\-host
+.IR address ]
+.RB [ \-\-port
+.IR port ]
+.RB [ \-\-enable-reporting ]
+.SH DESCRIPTION
+.B iis-honeypot
+is a low-interaction honeypot that emulates a default Microsoft IIS site
+on Linux. It does not run Windows, .NET, or IIS, and it never executes
+request content. It logs every request as JSON, flags likely exploit
+attempts, and can optionally report attacker IP addresses to AbuseIPDB
+and Spamhaus.
+.PP
+Reporting is off by default. API keys belong in the config file with
+mode 0600, never in the script or in version control.
+.SH OPTIONS
+.TP
+.BI \-\-config " path"
+Read configuration from
+.IR path .
+Default search order is the command-line path, then
+.IR /etc/iis-honeypot.conf ,
+then
+.IR ./iis-honeypot.conf .
+.TP
+.BI \-\-host " address"
+Address to listen on. Default is configured in the config file.
+.TP
+.BI \-\-port " port"
+Port to listen on. Default is 8081, so it does not fight a real web
+server on ports 80 or 443.
+.TP
+.B \-\-enable-reporting
+Enable AbuseIPDB and Spamhaus reporting for real exploit attempts,
+once per IP per exploit type per 24 hours. Requires API keys in the
+config file or environment.
+.SH FILES
+.TP
+.I /etc/iis-honeypot.conf
+Configuration file. Copy from
+.I iis-honeypot.conf.example
+and edit. Keep mode 0600 if it contains API keys.
+.TP
+.I /var/log/iis-honeypot.log
+JSON request log.
+.TP
+.I /var/log/iis-honeypot-exploits.log
+Rotating full-request log for exploit attempts.
+.TP
+.I /usr/share/iis-honeypot/iisstart.png
+Default IIS page image served by the honeypot, when installed from a package.
+.SH EXAMPLES
+Run on the default port:
+.PP
+.RS
+.nf
+python3 iis-honeypot.py --port 8081
+.fi
+.RE
+.PP
+Run as a systemd service after package installation:
+.PP
+.RS
+.nf
+sudo systemctl enable --now iis-honeypot
+sudo systemctl status iis-honeypot
+.fi
+.RE
+.SH SAFETY
+Low-interaction only. No Windows, no .NET, no code execution. Do not
+forward ports 80 or 443 to it, keep it on a non-standard port, and do
+not run it as root if you can avoid it.
+.SH SEE ALSO
+.BR systemd (1),
+.BR journalctl (1)
+.PP
+Project home: https://github.com/gncnpk/nemesiis-honeypot
+.SH AUTHOR
+Gavin Phratsachack <me@gnpk.zip>
+.SH LICENSE
+MIT License. See the LICENSE file in the source distribution. The IIS
+default page image and markup are copyright Microsoft Corporation and
+are not covered by the MIT License. See the NOTICE file.

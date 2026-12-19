@@ -1,0 +1,21 @@
+iis-honeypot is licensed under the MIT License. See the LICENSE file.
+
+Exception: Microsoft IIS default page assets
+
+The following material is copyright Microsoft Corporation and is not
+covered by the MIT License:
+
+- iisstart.png, the default IIS 10 start page image (960x600)
+- The default IIS start page markup (iisstart.htm content) embedded
+  in iis-honeypot.py as IIS_BODY, along with the short IIS and ASP.NET
+  error page text the honeypot serves to emulate a default IIS site
+
+These assets are reproduced solely for honeypot fidelity and defensive
+security research, so the honeypot presents the same default page a
+fresh IIS install would. All rights in them are reserved by Microsoft.
+No endorsement by Microsoft is implied.
+
+If you redistribute this project, keep this notice with it. If your
+distribution channel requires fully free content, replace iisstart.png
+with your own image. The honeypot falls back to a 1x1 placeholder when
+the file is absent.

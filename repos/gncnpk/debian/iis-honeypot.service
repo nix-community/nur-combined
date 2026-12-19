@@ -1,0 +1,22 @@
+[Unit]
+Description=Low-interaction IIS honeypot for defensive research and detection
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/bin/iis-honeypot.py --config /etc/iis-honeypot.conf
+Restart=on-failure
+RestartSec=5
+User=nobody
+Group=nogroup
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/log
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

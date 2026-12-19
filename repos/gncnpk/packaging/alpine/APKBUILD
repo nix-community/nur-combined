@@ -1,0 +1,40 @@
+# Maintainer: Gavin Phratsachack <me@gnpk.zip>
+pkgname=iis-honeypot
+pkgver=1.0.3
+pkgrel=0
+pkgdesc="Low-interaction IIS honeypot for defensive research and detection"
+url="https://github.com/gncnpk/nemesiis-honeypot"
+arch="noarch"
+license="MIT"
+depends="python3"
+subpackages="$pkgname-doc $pkgname-openrc"
+install="$pkgname.pre-install $pkgname.post-install"
+source="$pkgname-$pkgver.tar.gz::https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v$pkgver.tar.gz
+	$pkgname.initd
+	$pkgname.confd"
+builddir="$srcdir/nemesiis-honeypot-$pkgver"
+
+check() {
+	python3 -m py_compile iis-honeypot.py iis_fixtures.py
+}
+
+package() {
+	install -Dm755 iis-honeypot.py "$pkgdir/usr/bin/iis-honeypot.py"
+	install -Dm644 iis_fixtures.py "$pkgdir/usr/bin/iis_fixtures.py"
+	ln -s iis-honeypot.py "$pkgdir/usr/bin/iis-honeypot"
+	install -Dm644 iisstart.png "$pkgdir/usr/share/iis-honeypot/iisstart.png"
+	install -Dm600 iis-honeypot.conf.example "$pkgdir/etc/iis-honeypot.conf"
+	install -Dm644 iis-honeypot.1 "$pkgdir/usr/share/man/man1/iis-honeypot.1"
+	install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+	install -Dm644 SECURITY.md "$pkgdir/usr/share/doc/$pkgname/SECURITY.md"
+	install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+	install -Dm755 "$srcdir/$pkgname.initd" "$pkgdir/etc/init.d/$pkgname"
+	install -Dm644 "$srcdir/$pkgname.confd" "$pkgdir/etc/conf.d/$pkgname"
+	install -d -m755 "$pkgdir/var/log"
+}
+
+sha512sums="
+d7e7401ba6d6132b8ed21db03d29e7a169c9169d4755c4e5d4febb78daad3ec6ab0ab8d5749febddc9f14d745182f4a8e87e8216afcc478ee4e5715d51b3448f  iis-honeypot-1.0.3.tar.gz
+cc270b68ad96ccca722aa2134896d24290e91d675f408c9085ea10a1b712a53383cf893047daa324b3caa26dc12f3b7f9849864522b1874f0a05555a06a3cde8  iis-honeypot.initd
+32670082cfdf4ab27f0e6f72d0f3095272d788827c60c8ed534c151fe1b2cd307df1d05d4b81d90977d6bf1f56f071ec06bd0978efebfbb3fb43e550e0ace301  iis-honeypot.confd
+"

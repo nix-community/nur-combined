@@ -1,0 +1,60 @@
+# Add this file as .github/workflows/update-hashes.yml via the GitHub web
+# editor (the Muse GitHub App cannot push workflow files).
+#
+# What it does: when a release is published, or when run manually with a
+# version input, it runs scripts/update-hashes.py for that version and
+# commits any hash changes back to main.
+#
+# Timing note: the script reads the Windows zip release asset and the PyPI
+# sdist digest. If those are not published yet when the release goes out,
+# the run still updates the tarball/zip hashes and reports the rest as
+# manual. Re-run it manually once the asset and PyPI upload exist.
+#
+# Permissions: contents: write is required for the commit-back step.
+
+name: Update release hashes
+
+permissions:
+  contents: write
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to update hashes for, e.g. 1.0.3"
+        required: true
+        type: string
+
+jobs:
+  update-hashes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            echo "version=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update hashes
+        run: python3 scripts/update-hashes.py "${{ steps.version.outputs.version }}"
+
+      - name: Commit hash updates
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "Hashes already up to date."
+            exit 0
+          fi
+          git add -A
+          git commit -m "Update release hashes for ${{ steps.version.outputs.version }}"
+          git push origin main

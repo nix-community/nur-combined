@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>iis-honeypot</id>
+    <version>1.0.3</version>
+    <packageSourceUrl>https://github.com/gncnpk/nemesiis-honeypot</packageSourceUrl>
+    <owners>Gavin Phratsachack</owners>
+    <title>IIS Honeypot</title>
+    <authors>Gavin Phratsachack</authors>
+    <projectUrl>https://github.com/gncnpk/nemesiis-honeypot</projectUrl>
+    <iconUrl>https://raw.githubusercontent.com/gncnpk/nemesiis-honeypot/main/nemesiis-banner.png</iconUrl>
+    <licenseUrl>https://github.com/gncnpk/nemesiis-honeypot/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <releaseNotes>https://github.com/gncnpk/nemesiis-honeypot/releases</releaseNotes>
+    <docsUrl>https://github.com/gncnpk/nemesiis-honeypot#readme</docsUrl>
+    <bugTrackerUrl>https://github.com/gncnpk/nemesiis-honeypot/issues</bugTrackerUrl>
+    <tags>honeypot iis security detection</tags>
+    <summary>Low-interaction IIS honeypot for defensive research and detection</summary>
+    <description>Low-interaction honeypot that emulates a default Microsoft IIS site. It does not run Windows, .NET, or IIS, and it never executes request content. It logs every request as JSON, flags likely exploit attempts, and can optionally report attacker IP addresses to AbuseIPDB and Spamhaus. Reporting is off by default. Run: iis-honeypot --port 8081. Set log_path in your config to a writable Windows path.</description>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

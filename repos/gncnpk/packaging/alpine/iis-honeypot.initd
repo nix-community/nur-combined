@@ -1,0 +1,23 @@
+#!/sbin/openrc-run
+# Copyright (c) 2026 Gavin Phratsachack
+# MIT License
+
+name="iis-honeypot"
+description="Low-interaction IIS honeypot for defensive research and detection"
+command="/usr/bin/python3"
+command_args="/usr/bin/iis-honeypot.py --config /etc/iis-honeypot.conf"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+command_user="nobody:nogroup"
+output_log="/var/log/iis-honeypot.log"
+error_log="/var/log/iis-honeypot.log"
+
+depend() {
+	need net
+	after firewall
+}
+
+start_pre() {
+	checkpath --file --owner nobody:nogroup --mode 0644 /var/log/iis-honeypot.log
+	checkpath --file --owner nobody:nogroup --mode 0644 /var/log/iis-honeypot-exploits.log
+}

@@ -1,0 +1,42 @@
+name: Chocolatey
+
+on:
+  workflow_dispatch:
+    inputs:
+      push:
+        description: Push to Chocolatey community feed
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  chocolatey:
+    runs-on: windows-latest
+    environment: chocolatey
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pack
+        shell: pwsh
+        run: |
+          choco pack packaging\chocolatey\iis-honeypot.nuspec --outputdirectory .
+          Get-ChildItem *.nupkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chocolatey-package
+          path: '*.nupkg'
+      - name: Test install
+        shell: pwsh
+        run: |
+          choco install iis-honeypot --source . -y --no-progress
+          iis-honeypot --help
+          choco uninstall iis-honeypot -y --no-progress
+      - name: Push
+        if: inputs.push
+        shell: pwsh
+        env:
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+        run: |
+          $nupkg = Get-ChildItem *.nupkg | Select-Object -First 1
+          choco push $nupkg.FullName --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY

@@ -1,0 +1,27 @@
+name: Build Snap
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+    paths:
+      - 'snap/**'
+      - 'iis-honeypot.py'
+      - 'iisstart.png'
+      - 'iis-honeypot.conf.example'
+      - '.github/workflows/snap.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: snapcore/action-build@v1
+        id: build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iis-honeypot-snap
+          path: ${{ steps.build.outputs.snap }}

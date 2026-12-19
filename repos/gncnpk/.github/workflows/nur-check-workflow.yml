@@ -1,0 +1,44 @@
+# Add as .github/workflows/nur-check.yml via the GitHub web editor.
+# Evaluates the NUR entry point (root default.nix) and builds the package
+# against nixpkgs unstable, the same channel NUR evaluates against.
+# On pushes touching the NUR files, also pokes NUR to refresh its index
+# instead of waiting for the daily lock update.
+name: NUR check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "default.nix"
+      - "ci.nix"
+      - "packaging/nur/**"
+      - ".github/workflows/nur-check.yml"
+  pull_request:
+    paths:
+      - "default.nix"
+      - "ci.nix"
+      - "packaging/nur/**"
+  schedule:
+    # Weekly rebuild against moving nixpkgs unstable, catches breakage
+    # before NUR's daily evaluation does.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v27
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+      - name: Evaluate NUR package set
+        run: nix-instantiate --eval --strict -E 'builtins.attrNames (import ./default.nix { pkgs = import <nixpkgs> { }; })'
+      - name: Build ci.nix buildPkgs
+        run: nix-build ci.nix -A buildPkgs --no-out-link
+      - name: Trigger NUR index update
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: curl -fsS -XPOST "https://nur-update.nix-community.org/update?repo=gncnpk" || true

@@ -1,0 +1,9 @@
+#!/bin/sh
+cat <<'MSG'
+iis-honeypot installed. Edit /etc/iis-honeypot.conf, mode 0600,
+reporting is off by default. Then enable the service:
+  rc-update add iis-honeypot default
+  rc-service iis-honeypot start
+Logs: /var/log/iis-honeypot.log
+MSG
+exit 0

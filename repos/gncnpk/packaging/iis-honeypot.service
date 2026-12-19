@@ -1,0 +1,24 @@
+[Unit]
+Description=Low-interaction IIS honeypot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/iis-honeypot.py
+Restart=on-failure
+RestartSec=5s
+
+# Hardening, adjust if your script needs write access elsewhere
+User=nobody
+Group=nogroup
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/log
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

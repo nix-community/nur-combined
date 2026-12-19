@@ -1,0 +1,33 @@
+{
+    "version": "1.0.3",
+    "description": "Low-interaction IIS honeypot for defensive research and detection",
+    "homepage": "https://github.com/gncnpk/nemesiis-honeypot",
+    "license": "MIT",
+    "depends": "python",
+    "url": "https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v1.0.3.zip",
+    "hash": "9581936ccbb371f56da733a1a73fab12e55a490e39ef8098c408a36c63d8438c",
+    "extract_dir": "nemesiis-honeypot-1.0.3",
+    "bin": [
+        [
+            "iis-honeypot.py",
+            "iis_fixtures.py",
+            "iis-honeypot"
+        ]
+    ],
+    "persist": [
+        "iis-honeypot.conf"
+    ],
+    "notes": [
+        "Run: iis-honeypot --port 8081",
+        "Config example: iis-honeypot.conf.example in the install directory.",
+        "Reporting is off by default. Never commit API keys.",
+        "Logs default to /var/log/iis-honeypot.log on Linux paths; on Windows set log_path in config to a writable Windows path, for example C:/ProgramData/iis-honeypot/iis-honeypot.log, or run with --config pointing to your config file."
+    ],
+    "checkver": {
+        "github": "https://github.com/gncnpk/nemesiis-honeypot"
+    },
+    "autoupdate": {
+        "url": "https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v$version.zip",
+        "extract_dir": "nemesiis-honeypot-$version"
+    }
+}

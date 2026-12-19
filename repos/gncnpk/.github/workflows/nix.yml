@@ -1,0 +1,77 @@
+name: Nix
+permissions:
+  contents: read
+  
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'iis-honeypot.py'
+      - 'iis_fixtures.py'
+      - 'iisstart.png'
+      - 'iis-honeypot.conf.example'
+      - '.github/workflows/nix.yml'
+  pull_request:
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'iis-honeypot.py'
+      - 'iis_fixtures.py'
+      - 'iisstart.png'
+      - 'iis-honeypot.conf.example'
+      - '.github/workflows/nix.yml'
+  workflow_dispatch:
+
+jobs:
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Flake check
+        run: nix flake check --all-systems
+
+      - name: Build package
+        run: nix build .#iis-honeypot --print-build-logs
+
+      - name: Smoke test binary
+        run: |
+          ./result/bin/iis-honeypot --help
+          timeout 5 ./result/bin/iis-honeypot --port 18081 > /tmp/iis-honeypot-nix.log 2>&1 &
+          sleep 2
+          curl -fsS http://127.0.0.1:18081/ | grep -qi 'IIS Windows Server'
+          curl -fsS -o /tmp/iisstart.png http://127.0.0.1:18081/iisstart.png
+          test "$(stat -c%s /tmp/iisstart.png)" -gt 10000
+          cat /tmp/iis-honeypot-nix.log
+
+      - name: NixOS module evaluation
+        run: |
+          cat > /tmp/nixos-test.nix <<'NIX'
+          { nixpkgs, self }:
+          nixpkgs.lib.nixosSystem {
+            system = "x86_64-linux";
+            modules = [
+              self.nixosModules.default
+              {
+                services.iis-honeypot.enable = true;
+                services.iis-honeypot.port = 8081;
+                boot.loader.grub.enable = false;
+                fileSystems."/" = { device = "none"; fsType = "tmpfs"; };
+                system.stateVersion = "24.11";
+              }
+            ];
+          }
+          NIX
+          nix eval --impure --expr '
+            let
+              flake = builtins.getFlake (toString ./.);
+              system = import /tmp/nixos-test.nix {
+                nixpkgs = flake.inputs.nixpkgs;
+                self = flake;
+              };
+            in system.config.systemd.services.iis-honeypot.serviceConfig.ExecStart
+          '

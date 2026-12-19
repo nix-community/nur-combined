@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 -m py_compile iis-honeypot.py iis_fixtures.py
+
+override_dh_auto_test:
+	python3 -m py_compile iis-honeypot.py iis_fixtures.py
+
+override_dh_auto_install:
+	install -Dm755 iis-honeypot.py debian/iis-honeypot/usr/bin/iis-honeypot.py
+	install -Dm644 iis_fixtures.py debian/iis-honeypot/usr/bin/iis_fixtures.py
+	install -Dm644 iisstart.png debian/iis-honeypot/usr/share/iis-honeypot/iisstart.png
+	install -Dm600 iis-honeypot.conf.example debian/iis-honeypot/etc/iis-honeypot.conf

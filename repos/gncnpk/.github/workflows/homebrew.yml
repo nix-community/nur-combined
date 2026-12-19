@@ -1,0 +1,48 @@
+name: Test Homebrew Formula
+permissions:
+  contents: read
+  
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Formula/**'
+      - 'packaging/homebrew/**'
+      - '.github/workflows/homebrew.yml'
+  pull_request:
+    paths:
+      - 'Formula/**'
+      - 'packaging/homebrew/**'
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tap local repository
+        run: |
+          brew tap gncnpk/iis-honeypot "$GITHUB_WORKSPACE"
+          brew trust gncnpk/iis-honeypot
+
+
+      - name: Audit formula
+        run: |
+          brew audit --strict --online gncnpk/iis-honeypot/iis-honeypot || true
+
+      - name: Install from source
+        run: |
+          brew install --build-from-source --verbose gncnpk/iis-honeypot/iis-honeypot
+
+      - name: Test formula
+        run: |
+          brew test gncnpk/iis-honeypot/iis-honeypot
+
+      - name: Smoke test honeypot
+        run: |
+          "$(brew --prefix)/bin/iis-honeypot.py" --help || true
+          brew services start iis-honeypot || true
+          sleep 3
+          curl -i http://127.0.0.1:8081/ || true
+          brew services stop iis-honeypot || true
+          ls -la "$(brew --prefix)/var/log/" || true

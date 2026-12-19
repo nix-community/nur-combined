@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+  <maintainer type="person">
+    <email>me@gnpk.zip</email>
+    <name>Gavin Phratsachack</name>
+  </maintainer>
+  <longdescription lang="en">
+    Low-interaction honeypot that emulates a default Microsoft IIS site.
+    It does not run Windows, .NET, or IIS, and it never executes request
+    content. It logs every request as JSON, flags likely exploit attempts,
+    and can optionally report attacker IP addresses to AbuseIPDB and
+    Spamhaus. Reporting is off by default.
+  </longdescription>
+  <upstream>
+    <remote-id type="github">gncnpk/nemesiis-honeypot</remote-id>
+  </upstream>
+</pkgmetadata>

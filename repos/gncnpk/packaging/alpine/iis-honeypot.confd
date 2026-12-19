@@ -1,0 +1,3 @@
+# Configuration for iis-honeypot OpenRC service.
+# Main configuration, including optional AbuseIPDB and Spamhaus API keys,
+# is in /etc/iis-honeypot.conf, mode 0600. Reporting is off by default.

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Snap wrapper: strict confinement, writable data in $SNAP_DATA,
+# read-only package files in $SNAP. Config and logs live in $SNAP_DATA.
+set -eu
+mkdir -p "$SNAP_DATA"
+if [ ! -f "$SNAP_DATA/iis-honeypot.conf" ]; then
+  cp "$SNAP/usr/share/iis-honeypot/iis-honeypot.conf.example" "$SNAP_DATA/iis-honeypot.conf"
+  chmod 600 "$SNAP_DATA/iis-honeypot.conf"
+  sed -i "s|^log_path = .*|log_path = $SNAP_DATA/iis-honeypot.log|" "$SNAP_DATA/iis-honeypot.conf" || true
+fi
+touch "$SNAP_DATA/iis-honeypot.log" "$SNAP_DATA/iis-honeypot-exploits.log"
+cd "$SNAP_DATA"
+exec "$SNAP/usr/bin/python3" "$SNAP/usr/bin/iis-honeypot.py" --config "$SNAP_DATA/iis-honeypot.conf"

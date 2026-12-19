@@ -1,0 +1,52 @@
+name: Windows executable
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build executable
+        run: |
+          python -m pip install --upgrade pyinstaller
+          pyinstaller --onefile --name iis-honeypot --add-data "iisstart.png;." iis-honeypot.py
+          .\dist\iis-honeypot.exe --help
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process .\dist\iis-honeypot.exe -ArgumentList '--port','18081' -PassThru
+          Start-Sleep -Seconds 3
+          Invoke-WebRequest http://127.0.0.1:18081/ -UseBasicParsing | Select-Object StatusCode
+          Invoke-WebRequest http://127.0.0.1:18081/iisstart.png -UseBasicParsing -OutFile iisstart-test.png
+          Get-Item iisstart-test.png | Select-Object Length
+          Stop-Process $p
+      - name: Package zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item dist\iis-honeypot.exe package\
+          Copy-Item iis-honeypot.conf.example package\
+          Copy-Item README.md package\
+          Copy-Item LICENSE package\
+          Compress-Archive -Path package\* -DestinationPath iis-honeypot-windows.zip -Force
+          Get-FileHash iis-honeypot-windows.zip -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iis-honeypot-windows
+          path: iis-honeypot-windows.zip
+      - name: Upload to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: iis-honeypot-windows.zip

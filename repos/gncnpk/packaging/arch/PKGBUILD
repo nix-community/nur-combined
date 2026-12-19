@@ -1,0 +1,28 @@
+# Maintainer: Gavin Phratsachack <me@gnpk.zip>
+pkgname=iis-honeypot
+pkgver=1.0.3
+pkgrel=1
+pkgdesc="Low-interaction IIS honeypot for defensive research and detection"
+arch=('any')
+url="https://github.com/gncnpk/nemesiis-honeypot"
+license=('MIT' 'custom:Microsoft-IIS-default-assets')
+depends=('python')
+backup=('etc/iis-honeypot.conf')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('e47ec4f2d4716d393502c8c771f6312bf0e74311f9c3013ae2a781d8ece7edf0')
+
+package() {
+  cd "$srcdir/nemesiis-honeypot-$pkgver"
+
+  install -Dm755 iis-honeypot.py "$pkgdir/usr/bin/iis-honeypot.py"
+  install -Dm644 iis_fixtures.py "$pkgdir/usr/bin/iis_fixtures.py"
+  install -Dm644 iisstart.png "$pkgdir/usr/share/iis-honeypot/iisstart.png"
+  install -Dm600 iis-honeypot.conf.example "$pkgdir/etc/iis-honeypot.conf"
+  install -Dm644 packaging/iis-honeypot.service "$pkgdir/usr/lib/systemd/system/iis-honeypot.service"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 SECURITY.md "$pkgdir/usr/share/doc/$pkgname/SECURITY.md"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  if [ -f NOTICE ]; then
+    install -Dm644 NOTICE "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
+  fi
+}

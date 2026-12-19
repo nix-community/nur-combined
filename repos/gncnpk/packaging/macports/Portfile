@@ -1,0 +1,58 @@
+# -*- coding: utf-8; mode: tcl; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*- vim:fenc=utf-8:ft=tcl:et:sw=4:ts=4:sts=4
+
+PortSystem          1.0
+PortGroup           github 1.0
+PortGroup           python 1.0
+
+github.setup        gncnpk nemesiis-honeypot 1.0.3 v
+checksums           rmd160  7eebbce02f1b9a7730fefaa775123f35090c2c21 \
+                    sha256  e47ec4f2d4716d393502c8c771f6312bf0e74311f9c3013ae2a781d8ece7edf0 \
+                    size    175117
+
+name                iis-honeypot
+categories          security net
+platforms           darwin
+license             MIT
+maintainers         {gnpk.zip:me @gncnpk} openmaintainer
+description         Low-interaction IIS honeypot for defensive research and detection
+long_description    Low-interaction honeypot that emulates a default Microsoft IIS site. \
+                    It does not run Windows, .NET, or IIS, and it never executes request \
+                    content. It logs every request as JSON, flags likely exploit attempts, \
+                    and can optionally report attacker IP addresses to AbuseIPDB and \
+                    Spamhaus. Reporting is off by default.
+homepage            https://github.com/gncnpk/nemesiis-honeypot
+
+python.default_version 313
+depends_lib-append  port:python${python.default_version}
+
+use_configure       no
+build               {}
+
+destroot {
+    xinstall -m 0755 ${worksrcpath}/iis-honeypot.py ${destroot}${prefix}/bin/iis-honeypot.py
+    xinstall -m 0644 ${worksrcpath}/iis_fixtures.py ${destroot}${prefix}/bin/iis_fixtures.py
+    xinstall -m 0644 ${worksrcpath}/iisstart.png ${destroot}${prefix}/bin/iisstart.png
+    set share ${destroot}${prefix}/share/iis-honeypot
+    xinstall -d ${share}
+    xinstall -m 0644 ${worksrcpath}/iisstart.png ${share}/iisstart.png
+    xinstall -m 0644 ${worksrcpath}/iis-honeypot.conf.example ${share}/iis-honeypot.conf.example
+    set wrapper [open ${destroot}${prefix}/bin/iis-honeypot w]
+    puts $wrapper "#!/bin/sh"
+    puts $wrapper "exec ${prefix}/bin/python${python.branch} ${prefix}/bin/iis-honeypot.py \"\$@\""
+    close $wrapper
+    file attributes ${destroot}${prefix}/bin/iis-honeypot -permissions 0755
+    set doc ${destroot}${prefix}/share/doc/${name}
+    xinstall -d ${doc}
+    xinstall -m 0644 ${worksrcpath}/README.md ${doc}/README.md
+    xinstall -m 0644 ${worksrcpath}/SECURITY.md ${doc}/SECURITY.md
+    xinstall -m 0644 ${worksrcpath}/LICENSE ${doc}/LICENSE
+    if {[file exists ${worksrcpath}/iis-honeypot.1]} {
+        xinstall -m 0644 ${worksrcpath}/iis-honeypot.1 ${destroot}${prefix}/share/man/man1/iis-honeypot.1
+    }
+}
+
+notes "
+Run: iis-honeypot --port 8081
+Config example: ${prefix}/share/iis-honeypot/iis-honeypot.conf.example
+Reporting is off by default. Never commit API keys.
+"

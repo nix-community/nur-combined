@@ -1,0 +1,77 @@
+name: Publish APT repository
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  apt-repo:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt update
+          sudo apt install -y reprepro gnupg
+
+      - name: Install nfpm and build .deb
+        run: |
+          echo 'deb [trusted=yes] https://repo.goreleaser.com/apt/ /' | sudo tee /etc/apt/sources.list.d/goreleaser.list
+          sudo apt update
+          sudo apt install -y nfpm
+          mkdir -p dist
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="1.0.2"
+          fi
+          sed -i "s/^version:.*/version: ${VERSION}/" nfpm.yaml
+          nfpm package --packager deb --target ./dist/
+          ls -lh dist/
+
+      - name: Import signing key
+        env:
+          APT_REPO_GPG_PRIVATE_KEY: ${{ secrets.APT_REPO_GPG_PRIVATE_KEY }}
+        run: |
+          echo "$APT_REPO_GPG_PRIVATE_KEY" | gpg --batch --import
+          gpg --list-secret-keys
+
+      - name: Build APT repository with reprepro
+        run: |
+          mkdir -p apt-repo/conf apt-repo/pool apt-repo/dists
+          KEYID=C4C3CE28CEBFA2041E9692C5FAA5D3C682D56CB5
+          cat > apt-repo/conf/distributions <<EOF
+          Origin: iis-honeypot
+          Label: iis-honeypot
+          Suite: stable
+          Codename: stable
+          Architectures: amd64 arm64
+          Components: main
+          Description: Low-interaction IIS honeypot for defensive research
+          SignWith: $KEYID
+          EOF
+          reprepro -b apt-repo includedeb stable dist/*.deb
+          cp apt-repo-public.asc apt-repo/
+          find apt-repo -type f | sort
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apt-repo
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,69 @@
+# IIS honeypot config - copy to /etc/iis-honeypot.conf
+# or ./iis-honeypot.conf, then edit. Or pass a path with:
+#   python3 iis-honeypot.py --config /etc/iis-honeypot.conf
+#
+# Everything here is optional. Unset / commented values use the
+# built-in defaults. There is only one reporting config, the
+# [reporting] section below. Do not put env vars in this file,
+# they go in systemd as Environment= lines, or in your shell.
+# Command-line flags override this file.
+[server]
+# Listen address and port. Port 8081 is used in the README so it
+# does not fight a real web server on 80/443.
+host = 0.0.0.0
+port = 8081
+
+# JSON log file. Falls back to ./iis-honeypot.log if not writable.
+log_path = /var/log/iis-honeypot.log
+
+[reporting]
+# Off by default. Set to true only if you want the honeypot to
+# report real NemesIIS exploit attempts to AbuseIPDB, Spamhaus,
+# AlienVault OTX, and abuse.ch URLhaus/ThreatFox.
+# Only an actual exploit payload is reported, once per IP per 24h.
+# Plain .aspx 404s, Censys 404 tests, and generic sweeps are not.
+enabled = false
+
+# How long before the same IP can be reported again, in seconds.
+# Default 86400, one day. This stops a 22-request burst in 2 seconds
+# from becoming 22 reports.
+dedup_seconds = 86400
+
+# AbuseIPDB API key. Get one at https://www.abuseipdb.com/account/api
+# Leave blank to skip AbuseIPDB. Reports use categories
+# 21 (Web App Attack) and 15 (Hacking).
+abuseipdb_api_key =
+
+# Spamhaus Threat Intel Community API key. Create an account at
+# https://submit.spamhaus.org, then Account, API Key Creation.
+# Leave blank to skip Spamhaus. A submission is not a guaranteed
+# blocklist entry, Spamhaus reviews it against its own criteria.
+spamhaus_api_key =
+
+# AlienVault OTX API key. Get one from your OTX account settings
+# at https://otx.alienvault.com. Leave blank to skip OTX.
+# OTX uses one singular public pulse: the first report creates it,
+# later reports append the source IP to that same pulse.
+otx_api_key =
+
+# Optional. Set this to append to an existing OTX pulse instead of
+# creating one. Leave blank to create once and reuse automatically.
+otx_pulse_id =
+
+# Where the created pulse ID and the IPs already in the pulse are
+# remembered between restarts, so OTX appends are deduplicated
+# persistently and an IP is never added to the pulse twice.
+# The directory must be writable by the honeypot user.
+otx_state_file = /var/log/iis-honeypot-otx-state.json
+
+# abuse.ch Auth-Key. Get one at https://auth.abuse.ch and log in
+# once at https://urlhaus.abuse.ch/login/ and
+# https://threatfox.abuse.ch/login/ so both profiles exist.
+# Leave blank to skip abuse.ch. Only payload-download URLs found
+# in a real exploit request are submitted, never scanner URLs from
+# User-Agent or Referer headers.
+abusech_auth_key =
+
+# Persistent abuse.ch URL dedupe state. Directory must be writable
+# by the honeypot user.
+abusech_state_file = /var/log/iis-honeypot-abusech-state.json

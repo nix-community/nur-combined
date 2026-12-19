@@ -1,0 +1,47 @@
+name: iis-honeypot
+base: core24
+version: '1.0.3'
+summary: Low-interaction IIS honeypot for defensive research and detection
+description: |
+  Low-interaction honeypot that emulates a default Microsoft IIS site on
+  Linux. It does not run Windows, .NET, or IIS, and it never executes
+  request content. It logs every request as JSON, flags likely exploit
+  attempts, and can optionally report attacker IP addresses to AbuseIPDB
+  and Spamhaus. Reporting is off by default.
+
+  Edit $SNAP_DATA/iis-honeypot.conf to configure reporting API keys.
+  Logs are in $SNAP_DATA/iis-honeypot.log.
+grade: stable
+confinement: strict
+license: MIT
+title: iis-honeypot
+contact: me@gnpk.zip
+issues: https://github.com/gncnpk/nemesiis-honeypot/issues
+source-code: https://github.com/gncnpk/nemesiis-honeypot
+website: https://github.com/gncnpk/nemesiis-honeypot
+
+apps:
+  iis-honeypot:
+    command: bin/iis-honeypot-wrapper
+    daemon: simple
+    restart-condition: on-failure
+    plugs:
+      - network
+      - network-bind
+
+parts:
+  iis-honeypot:
+    plugin: nil
+    source: .
+    stage-packages:
+      - python3
+    override-build: |
+      install -Dm755 iis-honeypot.py "$CRAFT_PART_INSTALL/usr/bin/iis-honeypot.py"
+      install -Dm644 iis_fixtures.py "$CRAFT_PART_INSTALL/usr/bin/iis_fixtures.py"
+      install -Dm644 iisstart.png "$CRAFT_PART_INSTALL/usr/share/iis-honeypot/iisstart.png"
+      install -Dm644 iis-honeypot.conf.example "$CRAFT_PART_INSTALL/usr/share/iis-honeypot/iis-honeypot.conf.example"
+      install -Dm644 README.md "$CRAFT_PART_INSTALL/usr/share/doc/iis-honeypot/README.md"
+      install -Dm644 SECURITY.md "$CRAFT_PART_INSTALL/usr/share/doc/iis-honeypot/SECURITY.md"
+      install -Dm644 LICENSE "$CRAFT_PART_INSTALL/usr/share/licenses/iis-honeypot/LICENSE"
+      install -Dm644 iis-honeypot.1 "$CRAFT_PART_INSTALL/usr/share/man/man1/iis-honeypot.1"
+      install -Dm755 snap/iis-honeypot-wrapper "$CRAFT_PART_INSTALL/bin/iis-honeypot-wrapper"

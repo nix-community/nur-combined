@@ -1,0 +1,55 @@
+name: iis-honeypot
+arch: all
+platform: linux
+version: 1.0.3
+section: net
+priority: optional
+maintainer: Gavin Phratsachack <me@gnpk.zip>
+description: |
+  Low-interaction IIS honeypot for defensive research and detection.
+  No Windows, no .NET, no code execution. Logs requests, flags exploit
+  attempts, and can report attacker IPs to AbuseIPDB and Spamhaus.
+vendor: Gavin Phratsachack
+homepage: https://github.com/gncnpk/nemesiis-honeypot
+license: MIT
+
+depends:
+  - python3
+
+contents:
+  - src: ./iis-honeypot.py
+    dst: /usr/local/bin/iis-honeypot.py
+  - src: ./iis_fixtures.py
+    dst: /usr/local/bin/iis_fixtures.py
+    file_info:
+      mode: 0755
+
+  - src: ./iisstart.png
+    dst: /usr/share/iis-honeypot/iisstart.png
+    file_info:
+      mode: 0644
+
+  - src: ./iis-honeypot.conf.example
+    dst: /etc/iis-honeypot.conf
+    type: config|noreplace
+    file_info:
+      mode: 0600
+
+  - src: ./packaging/iis-honeypot.service
+    dst: /lib/systemd/system/iis-honeypot.service
+    file_info:
+      mode: 0644
+
+  - src: ./README.md
+    dst: /usr/share/doc/iis-honeypot/README.md
+    file_info:
+      mode: 0644
+
+  - src: ./SECURITY.md
+    dst: /usr/share/doc/iis-honeypot/SECURITY.md
+    file_info:
+      mode: 0644
+
+scripts:
+  postinstall: ./packaging/postinstall.sh
+  preremove: ./packaging/preremove.sh
