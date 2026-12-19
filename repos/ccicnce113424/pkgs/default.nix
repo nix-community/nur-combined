@@ -107,11 +107,6 @@ lib.makeScope pkgs.newScope (
 
     liblhdcv5 = self.callPackage ./liblhdcv5/package.nix { };
 
-    linux-enable-ir-emitter = self.callPackage ./linux-enable-ir-emitter rec {
-      sources = fetchedSrc.linux-enable-ir-emitter;
-      version = sources.version;
-    };
-
     loveiwara = self.callPackage ./loveiwara rec {
       sources = fetchedSrc.loveiwara;
       version = stableVersion sources;

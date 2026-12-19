@@ -32,11 +32,6 @@ cargo_lock = ["Cargo.lock"]
 fetch.github = "hron/krunner-zed"
 src.github = "hron/krunner-zed"
 
-[linux-enable-ir-emitter]
-cargo_lock = ["Cargo.lock"]
-fetch.github = "EmixamPP/linux-enable-ir-emitter"
-src.github_tag = "EmixamPP/linux-enable-ir-emitter"
-
 [loveiwara]
 fetch.url = "https://github.com/FoxSensei001/LoveIwara/releases/download/$ver/i_iwara-linux-$ver.tar.gz.zip"
 src.github = "FoxSensei001/LoveIwara"
