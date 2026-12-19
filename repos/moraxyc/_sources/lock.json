@@ -77,15 +77,15 @@
       "fingerprint": "sha256-FbUkrewKZ0lckP8/i/BGu9EE6IXwByVR2mX/BVLIAn4="
     },
     "antigravity-claude-proxy": {
-      "version": "3.2.3",
-      "rawVersion": "3.2.3",
-      "date": "2026-12-07",
+      "version": "3.2.4",
+      "rawVersion": "3.2.4",
+      "date": "2026-12-18",
       "src": {
         "fetcher": "github",
         "owner": "badrisnarayanan",
         "repo": "antigravity-claude-proxy",
-        "rev": "v3.2.3",
-        "hash": "sha256-Fd0yz8hLiM0Z9ioJcojGzjK9LSYV4k2c7qgfsDhAPnA="
+        "rev": "v3.2.4",
+        "hash": "sha256-BTNkfn1YHcHxneqf4Sx5WzZLiCadEFu/vIIIqG5NMSE="
       },
       "derived": {
         "npmDeps": {
@@ -234,19 +234,19 @@
       "fingerprint": "sha256-0ZOszgPQKtup+CvOCK4zA28HzJnx0SDYVVtsN6lPoR8="
     },
     "cpa-reductant": {
-      "version": "0.1.11",
-      "rawVersion": "v0.1.11",
-      "date": "2026-12-13",
+      "version": "0.1.12",
+      "rawVersion": "v0.1.12",
+      "date": "2026-12-18",
       "src": {
         "fetcher": "github",
         "owner": "Moraxyc",
         "repo": "cpa-reductant",
-        "rev": "v0.1.11",
-        "hash": "sha256-2pT//RfTwS7CjGYwYoPSE5JKjwZICCVgKFLFc+O4XbY="
+        "rev": "v0.1.12",
+        "hash": "sha256-ARKyPII7NEUN1aqRwkdes32Xoz4MmA7YFdoVWYZCc7Y="
       },
       "derived": {
         "vendorHash": {
-          "hash": "sha256-vaq5gOncPxz5UeONDv5p5rqGfw9USiZHs6lb27RiFus="
+          "hash": "sha256-NmywENhuUi1rD9b6b3l8rIvbeNTw0B5bzkflWJ9QPZ8="
         }
       },
       "artifacts": {
@@ -275,14 +275,14 @@
       "fingerprint": "sha256-klw1I8Gyyya7pGDq2zSPFRJN6KsZkHFPtsiYx0SS/YE="
     },
     "crossdesk": {
-      "version": "1.7.13-1-20261218-unstable-2026-12-18",
-      "rawVersion": "a3e70bfe404c6414a2b01b2aad2317c2f8eb9990",
-      "date": "2026-12-18",
+      "version": "1.7.13-2-20261219-unstable-2026-12-19",
+      "rawVersion": "a3e9a43d6a58842789bedf31dfb639f565ee5c81",
+      "date": "2026-12-19",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/kunkundi/crossdesk.git",
-        "rev": "a3e70bfe404c6414a2b01b2aad2317c2f8eb9990",
-        "hash": "sha256-54uluB3plZGtEX/imeqcnodwOLiVoLdr7XXiVUYk1C0=",
+        "rev": "a3e9a43d6a58842789bedf31dfb639f565ee5c81",
+        "hash": "sha256-0hS8RBkXZh415tHkFpuDwZuwp4gN7h4Hic0orw5cq3I=",
         "fetchSubmodules": true
       },
       "derived": {
@@ -296,15 +296,15 @@
       "fingerprint": "sha256-R/sdbT5KzmDiX5W924hmDZmkIRC0U13lNxaRdi+PITE="
     },
     "crossdesk-server": {
-      "version": "1.1.53",
-      "rawVersion": "v1.1.53",
-      "date": "2026-12-13",
+      "version": "1.1.54",
+      "rawVersion": "v1.1.54",
+      "date": "2026-12-18",
       "src": {
         "fetcher": "github",
         "owner": "kunkundi",
         "repo": "crossdesk-server",
-        "tag": "v1.1.53",
-        "hash": "sha256-6cg9xw+KM4SJuR20EbTqLR5LLJmBeoKDDnig/0wfNTs="
+        "tag": "v1.1.54",
+        "hash": "sha256-mCsfORqxEM+qv0kUWdxRByIIWj0uIIgGp4vD8IekPCY="
       },
       "fingerprint": "sha256-lo9xzmauJSaOEBAj2trwtF0S7bdGbVwJXb4qrNjHESo="
     },
@@ -327,14 +327,14 @@
       "fingerprint": "sha256-DAk+AGRkm0Fn18SqYMF8qMu8Mha+bMMrO5BOrKjmWUs="
     },
     "dell-idrac-fan-controller": {
-      "version": "1.115",
-      "rawVersion": "v1.115",
+      "version": "1.116",
+      "rawVersion": "v1.116",
       "date": "2026-12-12",
       "src": {
         "fetcher": "github",
         "owner": "tigerblue77",
         "repo": "Dell_iDRAC_fan_controller_Docker",
-        "rev": "v1.115",
+        "rev": "v1.116",
         "hash": "sha256-28dt1vhLD5kQnS128sDoZ3jpij76q6dN7yCPfxcgogc="
       },
       "fingerprint": "sha256-r7mntDDQfi3/e44oN9H5AAkAhqTtZgop0gAJ1/hFF+U="
@@ -411,14 +411,14 @@
       "fingerprint": "sha256-30OsBkMRA0jMQKYo3jIET9P4D5xWLMEblIxAU7j2p2k="
     },
     "gaze": {
-      "version": "0.6.2-unstable-2026-12-17",
-      "rawVersion": "4dfd408cccd91872fa0a224408ed9ec1a28ec233",
-      "date": "2026-12-17",
+      "version": "0.6.2-unstable-2026-12-18",
+      "rawVersion": "e9ba2717f8463f8da24cca302d195df2274523a6",
+      "date": "2026-12-18",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/GunduLabs/gaze.git",
-        "rev": "4dfd408cccd91872fa0a224408ed9ec1a28ec233",
-        "hash": "sha256-kjZj5JOFEnc67Oy5ye/klPARbJYxhmOzHJe6JjpFECU="
+        "rev": "e9ba2717f8463f8da24cca302d195df2274523a6",
+        "hash": "sha256-2EtX1KdVlX7Krv/qC8fTwEsu8IChD3Y/X+KxbZokVH4="
       },
       "derived": {
         "cargoLock": {
@@ -599,14 +599,14 @@
       "fingerprint": "sha256-t9FqOeVHAGjQkgvnjnqYpKMvf9KM/sj0vdA2JRAu/Ts="
     },
     "lm-detector": {
-      "version": "0-unstable-2026-12-17",
-      "rawVersion": "99c77bca4a9e07c9d17b9f3e44fd0c274e3356b7",
-      "date": "2026-12-17",
+      "version": "0-unstable-2026-12-19",
+      "rawVersion": "9db0f219503bbad738f98d26624992486e47108a",
+      "date": "2026-12-19",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/Ikaleio/lm-detector.git",
-        "rev": "99c77bca4a9e07c9d17b9f3e44fd0c274e3356b7",
-        "hash": "sha256-aRnF/gxnxnj9oEMrD6I2zVCOK4OYobg0OMOi/UB5JLY="
+        "rev": "9db0f219503bbad738f98d26624992486e47108a",
+        "hash": "sha256-H9EHiAdCzvmqw0VIs5c4w4AlF6o4N59dIhVAqGJBclU="
       },
       "artifacts": {
         "fix-workspace.patch": "lm-detector/fix-workspace.patch",
@@ -627,15 +627,15 @@
       "fingerprint": "sha256-hx96JJO1209o6FzcJOvJLwehW78iolaRc0KDGJFxbgo="
     },
     "magic-context": {
-      "version": "0.49.150",
-      "rawVersion": "0.49.150",
-      "date": "2026-12-17",
+      "version": "0.49.152",
+      "rawVersion": "0.49.152",
+      "date": "2026-12-18",
       "src": {
         "fetcher": "github",
         "owner": "cortexkit",
         "repo": "magic-context",
-        "rev": "v0.49.150",
-        "hash": "sha256-UPsrC8CuklQLmnnqUKG3cEMVWX/75APfakedU5uKlRI="
+        "rev": "v0.49.152",
+        "hash": "sha256-jsDQ9dGfISnVtSIqvn9xemZiBohaG8Fbnc+nPcfHRYs="
       },
       "derived": {
         "npmDeps": {
@@ -697,14 +697,14 @@
       "fingerprint": "sha256-vR7sJIoluiLgop9ZZHZKD6Or/5XOXg5rf4u3QaTDtco="
     },
     "meta-rules-dat": {
-      "version": "0-unstable-2026-12-18",
-      "rawVersion": "725a031cddf169efd8b336cf7e2ade7d58f375d1",
-      "date": "2026-12-18",
+      "version": "0-unstable-2026-12-19",
+      "rawVersion": "3fb74e1cd36cfcd3aa11a01ba60a6533899a20c8",
+      "date": "2026-12-19",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/MetaCubeX/meta-rules-dat.git",
-        "rev": "725a031cddf169efd8b336cf7e2ade7d58f375d1",
-        "hash": "sha256-49EYMX2xCDXCc/riY89VVnpNJ4/KEOaeaHkbRGddmwA="
+        "rev": "3fb74e1cd36cfcd3aa11a01ba60a6533899a20c8",
+        "hash": "sha256-rVMmVGP6uGJ5bcxvy6xkwqU0P8AChmRgKzueoz2DPsc="
       },
       "fingerprint": "sha256-wX3xYgeMbiaHcGTwYkJLKkmGHaWP1yW5YbKKukaREX0="
     },
@@ -743,14 +743,14 @@
       "fingerprint": "sha256-o44sQxfLt/yYWgS+L/FJ97QIKdi7SKFXsj0fi43x4M4="
     },
     "mpv-danmaku": {
-      "version": "1.9.0-unstable-2026-07-31",
-      "rawVersion": "731dbc96c9b438b78b7ad115da181c6dc404982d",
-      "date": "2026-07-31",
+      "version": "1.9.0-unstable-2026-12-19",
+      "rawVersion": "427b54c14da24108f397edc378eccc99ea46453a",
+      "date": "2026-12-19",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/moraxyc/mpv-danmaku.git",
-        "rev": "731dbc96c9b438b78b7ad115da181c6dc404982d",
-        "hash": "sha256-9Zp+MxUHDD/lEqwf8TNj/n+MKO4maW8TjH8HOkRqQIQ="
+        "rev": "427b54c14da24108f397edc378eccc99ea46453a",
+        "hash": "sha256-9/V1qWQLSue2O0/uJJJYowVbllP0mHElz6i6SoETd8g="
       },
       "derived": {
         "cargoLock": {
@@ -773,47 +773,17 @@
       "fingerprint": "sha256-XGgYC0V+zgCBDK3pro5CgnEWs5e+XEhjsm9ntwty0pw="
     },
     "nezha-agent": {
-      "version": "2.12.0",
-      "rawVersion": "v2.12.0",
-      "date": "2026-12-17",
+      "version": "2.12.2",
+      "rawVersion": "v2.12.2",
+      "date": "2026-12-19",
       "src": {
         "fetcher": "github",
         "owner": "nezhahq",
         "repo": "agent",
-        "rev": "v2.12.0",
-        "hash": "sha256-LKBauQQ1g1ipr4zFb1NRhYKLpXAimel8EH/hwJA+qsg="
+        "rev": "v2.12.2",
+        "hash": "sha256-yt1MffAMhEzXPuD58wQEW2Ro5q4s3iA5mQ2dXFi0uRg="
       },
       "fingerprint": "sha256-auNeaN3UlxE3aWGKBkvVNrZkb14T2DxZMUO1zpasejY="
-    },
-    "nezha-theme-admin": {
-      "version": "2.12.0",
-      "rawVersion": "v2.12.0",
-      "date": "2026-12-17",
-      "src": {
-        "fetcher": "github",
-        "owner": "nezhahq",
-        "repo": "admin-frontend",
-        "rev": "v2.12.0",
-        "hash": "sha256-V2vjK1eMG+UOrOm8IrKVjB57VBTTSFg3+r1M69NzGds="
-      },
-      "derived": {
-        "npmDeps": {
-          "lockfile": "nezha-theme-admin/src/package-lock.json"
-        }
-      },
-      "fingerprint": "sha256-+m3lVhrsAFsUUf3vqQnZoFEBE3+Q4MJnEgUHe9LEr1k="
-    },
-    "nezha-theme-user": {
-      "version": "2.7.0",
-      "rawVersion": "v2.7.0",
-      "src": {
-        "fetcher": "github",
-        "owner": "hamster1963",
-        "repo": "nezha-dash-v2",
-        "rev": "v2.7.0",
-        "hash": "sha256-ECunE/tW83Ndp953SPiuZ5o8CozcI1GccgF8bhS1xtY="
-      },
-      "fingerprint": "sha256-f6Mw1+aEfLDmYWsQoTmh8hI/BwFA4vRfOQkiHPjK7FA="
     },
     "nipaplay-reload-aarch64-linux": {
       "version": "1.11.13",
@@ -1055,15 +1025,15 @@
       "fingerprint": "sha256-gzlQiwTata8e/xFKRglvKcc6pe9Qo/UXCwdMnZRnbhY="
     },
     "pi-cc-tools": {
-      "version": "1.0.89-unstable-2026-12-15",
-      "rawVersion": "36b738114645ade45ecb81e90a3ddd1307b1b963",
-      "date": "2026-12-15",
+      "version": "1.0.89-unstable-2026-12-18",
+      "rawVersion": "6695c2793cf83b1a9511aa09d287310cb15bb327",
+      "date": "2026-12-18",
       "src": {
         "fetcher": "github",
         "owner": "FammasMaz",
         "repo": "pi-cc-tools",
-        "rev": "36b738114645ade45ecb81e90a3ddd1307b1b963",
-        "hash": "sha256-9HWavl9cAAyfni4MsnDHWzn3SF4NjzhZaqHYXDbdZkE="
+        "rev": "6695c2793cf83b1a9511aa09d287310cb15bb327",
+        "hash": "sha256-f6VDHtQvYxjW03cWncP1DG3o6hgcdsBj43WHL0QI5uY="
       },
       "derived": {
         "npmDeps": {
@@ -1483,19 +1453,19 @@
       "fingerprint": "sha256-2YVZK9SaKstbB8g+Fzhd3oIQeuoEzz5l9AUGzESdLWE="
     },
     "self-cliproxy-antigravity": {
-      "version": "0.15.0-unstable-2026-12-14",
-      "rawVersion": "f6c9e41eeebbf4e138c08d9f8acf031109172b66",
-      "date": "2026-12-14",
+      "version": "0.15.0-unstable-2026-12-18",
+      "rawVersion": "999b2ac994587923ec22b4e24960d26d4f0d5bd4",
+      "date": "2026-12-18",
       "src": {
         "fetcher": "github",
         "owner": "Moraxyc",
         "repo": "cliproxy-antigravity",
-        "rev": "f6c9e41eeebbf4e138c08d9f8acf031109172b66",
-        "hash": "sha256-XJ+GbVCMfwhaK61D81IGdS2ZbQ7/52C70WzJeG96+mc="
+        "rev": "999b2ac994587923ec22b4e24960d26d4f0d5bd4",
+        "hash": "sha256-MyQ7Og9BeiJpSos4DJwfZ5S0ApxIxVx1W6gQ0P4gwec="
       },
       "derived": {
         "vendorHash": {
-          "hash": "sha256-ey3TWeaHCUV1Zk+RyW9mkVLqOd1H7hMotWXt2MyCzu8="
+          "hash": "sha256-Bmqx4l03dsoV+eR6680Xt4gawJox+wg5sKisbNiUa10="
         }
       },
       "fingerprint": "sha256-Aqs16gInJ2Rh30pwR+mIWVWto3yYytfQLTt+mEkx4ew="
@@ -1573,14 +1543,14 @@
     },
     "sunrise": {
       "version": "0-unstable-2026-12-18",
-      "rawVersion": "85bdabee89030b88468b1ab47e56e2c196d8f137",
+      "rawVersion": "206002f75491e35945f17d62335632c81f4a8c73",
       "date": "2026-12-18",
       "src": {
         "fetcher": "github",
         "owner": "sunrise-org",
         "repo": "sunrise",
-        "rev": "85bdabee89030b88468b1ab47e56e2c196d8f137",
-        "hash": "sha256-saVPz8fcegkiS1ltgdc/5XevIlK1ywhq9qXzAiAq0L0="
+        "rev": "206002f75491e35945f17d62335632c81f4a8c73",
+        "hash": "sha256-4UoaVv/Bfr+zwf4z40vmsv5DR2Cz5QdG+x/nesESI8M="
       },
       "derived": {
         "cargoLock": {
@@ -1635,26 +1605,26 @@
       "fingerprint": "sha256-imgtibGyweQKSt73wcN8RnflrzCvxGnXE2OOGS5lLSs="
     },
     "v2ray-rules-dat": {
-      "version": "0-unstable-2026-12-17",
-      "rawVersion": "56b01baefe7b9f61f1172599c6901417c6e30737",
-      "date": "2026-12-17",
+      "version": "0-unstable-2026-12-18",
+      "rawVersion": "f86d77dc560ca62b83338f45e1f6d8b10f0a699f",
+      "date": "2026-12-18",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/Loyalsoldier/v2ray-rules-dat.git",
-        "rev": "56b01baefe7b9f61f1172599c6901417c6e30737",
-        "hash": "sha256-TEqMY37N1p5AjNwVuSqvE33bPUaOzvV+nis1VQYSFv8="
+        "rev": "f86d77dc560ca62b83338f45e1f6d8b10f0a699f",
+        "hash": "sha256-cZAO0Ycnm8IGbB/LeRtqZus45ElGIQkP12MqIPyldGs="
       },
       "fingerprint": "sha256-VCqt6bExRQnJkTY51zmxmoGSt/p7RbF3g/HsGQUjUqs="
     },
     "whois42d-ng": {
-      "version": "2.2.1-unstable-2026-12-14",
-      "rawVersion": "fbbf603b5514f67a07d66b9183a98b611c047a55",
-      "date": "2026-12-14",
+      "version": "2.2.1-unstable-2026-12-19",
+      "rawVersion": "4c5680436cb3d4d4cad04de15d929d0043f67827",
+      "date": "2026-12-19",
       "src": {
         "fetcher": "git",
         "url": "https://github.com/moraxyc/whois42d-ng.git",
-        "rev": "fbbf603b5514f67a07d66b9183a98b611c047a55",
-        "hash": "sha256-CkwpTU4vDlTI8/qzqIR81SLemaV9sFh9g3I8mdI5XlE="
+        "rev": "4c5680436cb3d4d4cad04de15d929d0043f67827",
+        "hash": "sha256-8TTxfSKl5Kib0y0hpZ8xIbXkF7LeqfiPggkvMhZiOE8="
       },
       "derived": {
         "cargoLock": {

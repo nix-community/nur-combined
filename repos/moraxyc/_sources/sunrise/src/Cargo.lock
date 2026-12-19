@@ -1409,17 +1409,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "geckolib"
-version = "5.0.0"
-dependencies = [
- "glam",
- "log",
- "serde",
- "serde_json",
- "sunrise-mod-api",
-]
-
-[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
