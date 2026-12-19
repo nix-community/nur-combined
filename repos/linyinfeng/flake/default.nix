@@ -4,6 +4,7 @@
   imports = [
     ./apps.nix
     ./checks.nix
+    ./container-images.nix
     ./devshells.nix
     ./flake-modules.nix
     ./lib.nix

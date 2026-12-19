@@ -9,17 +9,17 @@
 
 buildGoModule (finalAttrs: {
   pname = "incusos-flasher";
-  version = "202612092004-unstable-2026-12-09";
+  version = "202612182214-unstable-2026-12-19";
 
   src = fetchFromGitHub {
     owner = "lxc";
     repo = "incus-os";
-    rev = "9c3a5b6c88ce8d47d3aae2a2838e71e62e80405e";
-    hash = "sha256-Gzgw5A9Y9FFfTmTB4hV8wRgz3o4T7bW/9XIa2HoU6TA=";
+    rev = "56b702aa0b0380bcf15ceff36c5dd53b0fb445c2";
+    hash = "sha256-8Rudo3N2oZOt/DduquTtxQMGYmf9Hmh8g75yLMR3kBc=";
   };
 
   modRoot = "incus-osd";
-  vendorHash = "sha256-JX+qHArCTYqh5aZ6PvI4IraHaOFiDWq+ZkHxpZTGhIQ=";
+  vendorHash = "sha256-FVm2yyekZSUqsAT/GY6MNG//q7KBqSlJT/Ly3fz8AJQ=";
   subPackages = [ "cmd/flasher-tool" ];
   # INCUSOS_IMAGE_ARCHITECTURE selects images for a different target architecture.
   patches = [ ./image-architecture.patch ];

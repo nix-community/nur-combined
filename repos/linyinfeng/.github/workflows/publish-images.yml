@@ -1,0 +1,155 @@
+name: "Publish container images"
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      build_matrix: ${{ steps.matrix.outputs.build_matrix }}
+      publish_matrix: ${{ steps.matrix.outputs.publish_matrix }}
+      has_images: ${{ steps.matrix.outputs.has_images }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install nix
+        uses: cachix/install-nix-action@v31
+      - id: matrix
+        name: Discover container images
+        run: |
+          set -euo pipefail
+          build_matrix="$(nix eval --json '.#containerImages.buildMatrix')"
+          publish_matrix="$(nix eval --json '.#containerImages.publishMatrix')"
+          has_images="$(jq -r 'if (.include | length) > 0 then "true" else "false" end' <<< "${build_matrix}")"
+          echo "build_matrix=${build_matrix}" >> "$GITHUB_OUTPUT"
+          echo "publish_matrix=${publish_matrix}" >> "$GITHUB_OUTPUT"
+          echo "has_images=${has_images}" >> "$GITHUB_OUTPUT"
+
+  build-images:
+    name: Build ${{ matrix.name }}
+    needs: discover
+    if: needs.discover.outputs.has_images == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.build_matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install nix
+        uses: cachix/install-nix-action@v31
+      - name: Setup cachix
+        uses: cachix/cachix-action@v17
+        with:
+          name: linyinfeng
+          signingKey: "${{ secrets.CACHIX_SIGNING_KEY }}"
+      - name: Build image
+        env:
+          SYSTEM: ${{ matrix.system }}
+          ATTR: ${{ matrix.attr }}
+          IMAGE_ID: ${{ matrix.id }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          nix build --print-build-logs ".#packages.${SYSTEM}.${ATTR}.image" -o result
+          cp -L result "image--${IMAGE_ID}--${ARCH}.tar.gz"
+          rm result
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: image--${{ matrix.id }}--${{ matrix.arch }}
+          path: image--${{ matrix.id }}--${{ matrix.arch }}.tar.gz
+          retention-days: 1
+
+  publish-images:
+    name: Publish ${{ matrix.attr }}
+    needs: [discover, build-images]
+    if: needs.discover.outputs.has_images == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.publish_matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install nix
+        uses: cachix/install-nix-action@v31
+      - name: Download image artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: image--${{ matrix.id }}--*
+          merge-multiple: true
+      - name: Assemble multi-arch OCI index
+        env:
+          IMAGE_ID: ${{ matrix.id }}
+          IMAGE_ARCHS: ${{ toJson(matrix.archs) }}
+        run: |
+          nix shell --inputs-from . nixpkgs#skopeo nixpkgs#regclient nixpkgs#jq -c bash -euo pipefail -c '
+            rm -rf ./oci
+            mapfile -t archs < <(jq -r ".[]" <<< "${IMAGE_ARCHS}")
+            ref_args=()
+            for arch in "${archs[@]}"; do
+              skopeo copy --insecure-policy --format oci \
+                "docker-archive:image--${IMAGE_ID}--${arch}.tar.gz" \
+                "oci:./oci:${arch}"
+              skopeo inspect --insecure-policy "oci:./oci:${arch}"
+              ref_args+=(--ref "ocidir://./oci:${arch}")
+            done
+
+            first_arch="${archs[0]}"
+            mapfile -t annotation_args < <(
+              skopeo inspect --insecure-policy --config "oci:./oci:${first_arch}" \
+                | jq -r ".config.Labels // {} | to_entries[] | select(.key | startswith(\"org.opencontainers.image.\")) | \"--annotation=\(.key)=\(.value)\""
+            )
+
+            regctl index create ocidir://./oci:multi \
+              "${ref_args[@]}" \
+              "${annotation_args[@]}"
+            regctl manifest get ocidir://./oci:multi
+          '
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push multi-arch image to GHCR
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGE_NAME: ${{ matrix.imageName }}
+          IMAGE_TAG: ${{ matrix.imageTag }}
+        run: |
+          nix shell --inputs-from . nixpkgs#regclient -c bash -euo pipefail -c '
+            local_digest="$(regctl image digest ocidir://./oci:multi)"
+            echo "Local index digest: ${local_digest}"
+
+            tags=("${IMAGE_TAG}")
+            if [ "${IMAGE_TAG}" != "latest" ]; then
+              tags+=("latest")
+            fi
+
+            for tag in "${tags[@]}"; do
+              target="${IMAGE_NAME}:${tag}"
+              remote_digest="$(regctl image digest "${target}" 2>/dev/null || true)"
+              if [ "${remote_digest}" = "${local_digest}" ]; then
+                echo "Skipping ${target} (digest unchanged)"
+                continue
+              fi
+              regctl image copy ocidir://./oci:multi "${target}"
+            done
+          '

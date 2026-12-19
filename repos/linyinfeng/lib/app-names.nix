@@ -66,6 +66,7 @@ let
     (trivial "mstickereditor")
     (trivial "nvfetcher-changes")
     (trivial "nvfetcher-changes-commit")
+    (trivial "openfga-sync")
     (trivial "otf2psf")
     (trivial "ssl-handshake")
     (trivial "telegram-send")

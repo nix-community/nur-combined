@@ -52,6 +52,7 @@ lib.makeScope newScope (
     nvfetcher-changes = callPackage ./nvfetcher-changes { };
     nvfetcher-changes-commit = callPackage ./nvfetcher-changes-commit { };
     oidc-pam = callPackage ./oidc-pam { };
+    openfga-sync = callPackage ./openfga-sync { };
     otf2psf = callPackage ./otf2psf { };
     plangothic = callPackage ./plangothic { };
     rcon-cli = callPackage ./rcon-cli { };
