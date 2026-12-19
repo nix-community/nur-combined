@@ -1,0 +1,7 @@
+confirm_lease = true
+deny_input_app_ids = ["kitty", "thunderbird", "org.telegram.desktop", "chromium-browser"]
+
+[[preset]]
+name = "tor-browser"
+argv = ["tor-browser"]
+app_id = "Tor Browser"

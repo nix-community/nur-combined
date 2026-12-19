@@ -1,5 +1,19 @@
 # SPIRE 长期上游 CA 接入记录
 
+## Synaeon 轮换（2026-12-18）
+
+主配置已为八台 Realm 节点固定 `Synaeon Realm SPIRE CA G1`，Eihort 用配套 Vaultix 凭据和 SPIRE 1.16.1。SPIRE 签发 CA 与 Agent SVID 使用 ML-DSA-87。JWT 和 Workload SVID 密钥暂用 P-256，以兼容当前 Caddy 与 Ghostunnel 的 SPIFFE 客户端。静态 bootstrap PEM 只包含 [Synaeon Realm 上游证书](../pki/synaeon-realm-spire-ca-g1.crt)。
+
+部署前先构建各节点的新 generation。保留 Eihort 的一致 Server 状态恢复点后，先切换 Eihort。已有 SQLite、密钥和 journal 的 Server 重启后可能继续使用旧 ACTIVE 签发 CA。隔离测试中须显式执行以下操作，之后使用新锚冷启动 Agent 和检查代理 mTLS 均通过：
+
+1. 在 Eihort 用 SPIRE 1.16.1 的 `spire-server localauthority x509 prepare -socketPath /run/spire/server/private/api.sock -output json` 准备新签发 CA。核对 `prepared_authority.upstream_authority_subject_key_id` 与仓库证书的 Subject Key Identifier 对应。可用 `openssl x509 -in pki/synaeon-realm-spire-ca-g1.crt -noout -ext subjectKeyIdentifier` 查看，比较时忽略冒号与字母大小写。
+2. 用 `spire-server localauthority x509 activate -socketPath /run/spire/server/private/api.sock -authorityID <上一步的 authority_id>` 激活，然后重启 `spire-server` 让服务端 SVID 使用新链。
+3. 确认 Server SVID 可仅用新锚验证，再切换各节点并验证 Agent 冷认证、Workload API 端的证书与代理 mTLS。检查运行时 bundle 中是否还含旧锚。当前主配置的静态锚与 SPIRE 数据库中的运行时 bundle 各自更新。
+
+生产于 2026-12-18 23:46（UTC+8）激活 Synaeon 签发 CA。切换前的 Server 状态恢复点位于 Eihort 的 `/var/lib/realm-spire/synaeon-before-cutover.yMgwKlBy`。仅信任 Synaeon 上游锚的 TLS 1.3 握手通过，服务端使用 `mldsa87` 签名。Eihort、Nodens、Abhoth、Azasos、Yidhra 和 Hastur 的 Agent 均健康，Nodens 经 Realm 到 Loki 的就绪探测返回 HTTP 200。Kaambl 和 Uubboo 在检查时 SSH 不可达。SPIRE 运行时 bundle 仍含 Milieuim 上游锚，旧链上未过期的 SVID 仍可被验证。
+
+## Milieuim 接入记录（2026-10-30）
+
 本记录对应 2026-10-30 的接入工作。用户已授权实施和部署。
 
 **当前阶段：配置、凭据接线和隔离测试已完成；生产切换尚未执行。**

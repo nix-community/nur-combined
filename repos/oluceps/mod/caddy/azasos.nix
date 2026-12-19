@@ -156,7 +156,7 @@
                       challenges.dns.provider = dns;
                     }
                   ];
-                  key_type = "p256";
+                  key_type = "p384";
                 }
               ];
             };

@@ -475,6 +475,8 @@ in
       Mod+Shift+E { quit; }
       Mod+Shift+P { power-off-monitors; }
 
+      Mod+Shift+Escape allow-inhibiting=false allow-when-locked=true hotkey-overlay-title="Stop the AI agent (niri-computer-use)" { spawn "${lib.getExe pkgs.niri-computer-use}" "stop"; }
+
       Mod+Shift+Ctrl+T { toggle-debug-tint; }
   }
 

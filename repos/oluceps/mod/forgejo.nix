@@ -44,6 +44,7 @@
           };
         };
       };
+      systemd.services.forgejo.restartTriggers = [ config.fn.pki.root_file ];
       services.forgejo = {
         enable = true;
         database.type = "postgres";

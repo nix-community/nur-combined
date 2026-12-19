@@ -34,6 +34,10 @@
       url = "github:YaLTeR/niri";
       # inputs.nixpkgs.follows = "nixpkgs";
     };
+    niri-computer-use = {
+      url = "github:ayagmar/niri-computer-use";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     antigravity-nix = {
       url = "github:jacopone/antigravity-nix";
       inputs.nixpkgs.follows = "nixpkgs";

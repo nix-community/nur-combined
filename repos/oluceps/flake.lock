@@ -1937,6 +1937,26 @@
         "type": "github"
       }
     },
+    "niri-computer-use": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797361174,
+        "narHash": "sha256-f8ENCicxkA304cocgA0qLRsZDs2SSHAs0jw5gj0Sg9k=",
+        "owner": "ayagmar",
+        "repo": "niri-computer-use",
+        "rev": "1ea0956bbb30071ac09ce2c970f4ab5038dcbb1c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ayagmar",
+        "repo": "niri-computer-use",
+        "type": "github"
+      }
+    },
     "nix": {
       "inputs": {
         "flake-compat": [
@@ -2975,11 +2995,11 @@
     },
     "nixpkgs_27": {
       "locked": {
-        "lastModified": 1796541329,
-        "narHash": "sha256-MUOpxIfAgUwK21CCfOOVW5fUuVQZp0NF0aIqd5iCPYA=",
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
         "type": "github"
       },
       "original": {
@@ -3717,6 +3737,7 @@
         "microvm": "microvm",
         "nbde": "nbde",
         "niri": "niri",
+        "niri-computer-use": "niri-computer-use",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nix-direnv": "nix-direnv",
         "nix-ld": "nix-ld",

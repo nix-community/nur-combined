@@ -54,6 +54,10 @@
         };
         realm.observability.endpoints.caddy.port = 20242;
         vaultix.secrets.caddy = { };
+        vaultix.secrets."nyaw-mldsa.key" = mkIf (!cfg.expose) {
+          owner = "root";
+          mode = "0400";
+        };
         networking.firewall = lib.mkIf (!config.data.node.${config.networking.hostName}.nat) {
           allowedTCPPorts = [
             80
@@ -73,6 +77,13 @@
             insecure = false;
           };
           apps = {
+            tls.certificates.load_files = mkIf (!cfg.expose) [
+              {
+                certificate = "${../pki/nyaw.xyz.fullchain.crt}";
+                key = "/run/credentials/caddy.service/nyaw-mldsa.key";
+                tags = [ "cert0" ];
+              }
+            ];
             http.servers.observability = {
               listen = [ "127.0.0.1:20242" ];
               automatic_https.disable = true;
@@ -140,12 +151,9 @@
               ];
               Restart = "always";
               EnvironmentFile = mkIf cfg.expose config.vaultix.secrets.caddy.path;
-              LoadCredential = mkIf (!cfg.expose) (
-                (map (config.fn.genCredPath)) [
-                  "nyaw.cert"
-                  "nyaw.key"
-                ]
-              );
+              LoadCredential = mkIf (!cfg.expose) [
+                (config.fn.genCredPath "nyaw-mldsa.key")
+              ];
               RestartSec = 1;
             };
           wantedBy = [ "multi-user.target" ];
@@ -155,10 +163,15 @@
             "systemd-tmpfiles-setup.service"
             "coredns.service"
           ]
-          ++ clockSync;
+          ++ clockSync
+          ++ lib.optional (!cfg.expose) "vaultix-activate.service";
           wants = [ "coredns.service" ] ++ clockSync;
-          requires = [ "network-online.target" ];
+          requires = [ "network-online.target" ] ++ lib.optional (!cfg.expose) "vaultix-activate.service";
           reloadTriggers = [ configfile ];
+          restartTriggers = [
+            config.fn.pki.root_file
+          ]
+          ++ lib.optional (!cfg.expose) config.vaultix.secrets."nyaw-mldsa.key".file;
         };
       };
     };

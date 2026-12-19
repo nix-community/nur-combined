@@ -10,8 +10,6 @@ alias ee := edit-sec
 alias r  := renc
 alias s  := search-history
 
-yubikey-ident := './sec/age-yubikey-identity-7d5d5540.txt.pub'
-
 host := `hostname`
 me := `whoami`
 loc := `pwd`
@@ -83,29 +81,28 @@ deploy-boot:
 
 encrypt-new *args:
     #!/usr/bin/env nu
-    const age_pub = "/run/vaultix/age"
     let output_dir = ['./sec/' '{{ home }}/Sec/'] |
                        reduce {|it, acc| $it + (char newline) + $acc } | fzf
     echo "input file name: "
     let name = (input)
     let tmp_path = (mktemp -t)
     hx $tmp_path
-    rage -e $tmp_path -i $age_pub -i {{ yubikey-ident }} -o $'($output_dir)($name).age'
+    use {{loc}}/util.nu
+    util encrypt $tmp_path $'($output_dir)($name).age'
     srm -C $tmp_path
 
 encrypt-exist *args:
     #!/usr/bin/env nu
-    let age_pub = "/run/vaultix/age"
     let origin_file_to_enc = ['./sec' '{{ home }}/Sec']
                                   | each {|| ls $in } | flatten | $in.name |
                                   reduce {|it, acc| $it + (char newline) + $acc } |
                                   fzf
-    rage -e $origin_file_to_enc -i $age_pub -i {{ yubikey-ident }} -o $'($origin_file_to_enc).age'
+    use {{loc}}/util.nu
+    util encrypt $origin_file_to_enc $'($origin_file_to_enc).age'
     srm -C $origin_file_to_enc
 
 edit-sec *args:
     #!/usr/bin/env nu
-    let age_pub = "/run/vaultix/age"
     let encrypted_file_tob_edit = ['./sec' '{{ home }}/Sec']
                                   | each {|| ls $in } | flatten | $in.name |
                                   reduce {|it, acc| $it + (char newline) + $acc } |

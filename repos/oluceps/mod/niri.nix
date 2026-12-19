@@ -58,8 +58,16 @@
       environment.systemPackages = [
         # pkgs.show-current-ws
         pkgs.rbw
+        pkgs.niri-computer-use
+        pkgs.grim
         # pkgs.shpool-mux
       ];
+      hjem.users.${config.identity.user} = {
+        files.".agents/skills/niri-computer-use".source =
+          "${pkgs.niri-computer-use}/share/niri-computer-use/skills/niri-computer-use";
+        xdg.data.files."noctalia/plugins/niri-computer-use".source =
+          "${pkgs.niri-computer-use}/share/niri-computer-use/noctalia/niri-computer-use";
+      };
       environment.sessionVariables = {
         SSH_AUTH_SOCK = "\${XDG_RUNTIME_DIR}/rbw/ssh-agent-socket";
       };

@@ -214,7 +214,7 @@
                       challenges.dns.provider = dns;
                     }
                   ];
-                  key_type = "p256";
+                  key_type = "p384";
                 }
               ];
               # encrypted_client_hello.configs = [

@@ -103,19 +103,7 @@ let
   };
 
   pki-data = {
-    root = ''
-      -----BEGIN CERTIFICATE-----
-      MIIBpTCCAUugAwIBAgIUfvuy7UCKFt2uZWaU7jbZa5H/S8cwCgYIKoZIzj0EAwIw
-      LjERMA8GA1UECgwITWlsaWV1aW0xGTAXBgNVBAMMEE1pbGlldWltIFJvb3QgQ0Ew
-      IBcNMjUwNzE2MDAxMTU0WhgPMjA1MjEyMDEwMDExNTRaMC4xETAPBgNVBAoMCE1p
-      bGlldWltMRkwFwYDVQQDDBBNaWxpZXVpbSBSb290IENBMFkwEwYHKoZIzj0CAQYI
-      KoZIzj0DAQcDQgAEsoAfEGkLVf7dEc8C5D8x3UOKO9J9PlliK1NMSa5QsPhmghX9
-      PL/b0ZZfsccQG7GRXvB81Mc8OSp9y0m2PM5rnaNFMEMwHQYDVR0OBBYEFHWuexIw
-      qD7YcVwXuHTPzHe02qT7MBIGA1UdEwEB/wQIMAYBAf8CAQEwDgYDVR0PAQH/BAQD
-      AgEGMAoGCCqGSM49BAMCA0gAMEUCIFtRgURKZS4waPg5nI0SkWq80vNkX9Ri6yfk
-      vf7FhcBxAiEAtyb3/swm3it411i/zHYR5ZDLRhYjCYyiJAVp2EdVlm4=
-      -----END CERTIFICATE-----
-    '';
+    root = builtins.readFile ../pki/synaeon-root-ca-g1.crt;
     intermediate = ''
       -----BEGIN CERTIFICATE-----
       MIIBzjCCAXSgAwIBAgIUXSZPhMXV7RmVGTARVoZLhkzqEpEwCgYIKoZIzj0EAwIw
@@ -130,21 +118,7 @@ let
       AiAiMKB95uZODsDB9lIaT8nAG7MRpEWSuJxUSw44Vsz9xg==
       -----END CERTIFICATE-----
     '';
-    realm-spire = ''
-      -----BEGIN CERTIFICATE-----
-      MIIB9zCCAZ2gAwIBAgIUAPlQsRYDxsLbaEsTmoY0nIAnvS4wCgYIKoZIzj0EAwMw
-      LjERMA8GA1UECgwITWlsaWV1aW0xGTAXBgNVBAMMEE1pbGlldWltIFJvb3QgQ0Ew
-      HhcNMjYxMDI5MDUzNzUzWhcNMzYxMDI2MDUzNzUzWjBEMREwDwYDVQQKDAhNaWxp
-      ZXVpbTEvMC0GA1UEAwwmTWlsaWV1aW0gUmVhbG0gU1BJUkUgSW50ZXJtZWRpYXRl
-      IFAzODQwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAAQayTikhokjUWGfF5nTz0PAAQpj
-      XXuvAgT2h/TNJPxLxytVPHA3gI/4G1CTtYl/QxaATpHvp9qe+lj6Hz6at7H+nLeg
-      RWTwrMcsWiS1ZaVrsFsfqh3/qpRzXefLqSWfjG6jZjBkMBIGA1UdEwEB/wQIMAYB
-      Af8CAQEwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBRPj3hPe6Bw5Zy+GQG/t4mI
-      f8p0kzAfBgNVHSMEGDAWgBR1rnsSMKg+2HFcF7h0z8x3tNqk+zAKBggqhkjOPQQD
-      AwNIADBFAiBNJcFS0l6g5CXrDNIaT2Xr8E2f+ZucwJktXxxjIb/jbwIhANdzJJ1q
-      Arml10TQ4p+/lgPaT4oT/BYRuhzIcUc47s+A
-      -----END CERTIFICATE-----
-    '';
+    realm-spire = builtins.readFile ../pki/synaeon-realm-spire-ca-g1.crt;
   };
 
   mkFn = pkgs: {

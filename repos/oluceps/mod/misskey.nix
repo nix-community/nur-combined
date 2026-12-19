@@ -127,22 +127,21 @@
               "${cabundle}/etc/ssl/certs/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt"
               "/run/postgresql:/run/postgresql:ro"
             ];
-          # pull = "always";
-          image = "misskey/misskey:latest";
+          image = "docker.io/misskey/misskey:2026.12.0@sha256:b8ab7fe234c70c4f43db6c615e296a1cea388fb050430dd7cb980f2793f87db6";
           networks = [ "none" ];
-          user = "1000:1000";
+          user = "991:991";
           # The image's tini entrypoint stays in place; tini runs the adapter,
           # which publishes the local sockets and then runs the migrate command.
           cmd = [
             "/realm/helper"
             "launch"
-            "pnpm"
-            "run"
-            "migrateandstart"
+            "node"
+            "scripts/start.mjs"
+            "--migrate"
           ];
           extraOptions = [
             "--add-host=s3.nyaw.xyz:127.0.0.1"
-            "--userns=keep-id:uid=1000,gid=1000"
+            "--userns=keep-id:uid=991,gid=991"
             "--cap-drop=ALL"
             "--security-opt=no-new-privileges"
             "--sysctl=net.ipv4.ip_unprivileged_port_start=0"

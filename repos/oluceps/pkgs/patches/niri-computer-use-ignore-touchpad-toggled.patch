@@ -1,0 +1,16 @@
+--- a/src/niri/events.rs
++++ b/src/niri/events.rs
+@@ -43,7 +43,12 @@
+ /// parse: niri-ipc's reducer panics on a `CastStopped` whose cast it never saw. Any other
+ /// kind, including one niri adds later, still ends the stream when it doesn't parse, since
+ /// the state or a waiter may depend on it.
+-const IGNORED: [&str; 3] = ["CastsChanged", "CastStartedOrChanged", "CastStopped"];
++const IGNORED: [&str; 4] = [
++    "CastsChanged",
++    "CastStartedOrChanged",
++    "CastStopped",
++    "TouchpadToggled",
++];
+ /// What a pixel aim's refusal says moved when a connection after the first got niri's
+ /// initial state (`Replica::shifted`).
+ const RECONNECTED: &str =

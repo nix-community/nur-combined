@@ -49,6 +49,7 @@
     { config, ... }:
     {
       imports = [ self.modules.nixos.postgresql-backup ];
+      services.postgresqlBackup.location = "/pool0/storage/postgre_backup";
       systemd.services.postgresqlBackup.onSuccess = [ "rustic-backups-critic.service" ];
 
       vaultix.secrets = {
@@ -56,7 +57,7 @@
           insert = {
             "0206c8ff3ff866c4212f1a968882f993e101fbf7ffdaa4e0e722b3ca069c5559".content = ''
               [[backup.snapshots]]
-              sources = [ "/var/lib/backup/postgresql/all.sql" ]
+              sources = [ "${config.services.postgresqlBackup.location}/all.sql" ]
             '';
           };
           name = "on-hastur.toml";
@@ -66,14 +67,14 @@
           name = "on-eihort.toml";
           insert."0206c8ff3ff866c4212f1a968882f993e101fbf7ffdaa4e0e722b3ca069c5559".content = ''
             [[backup.snapshots]]
-            sources = [ "/var/lib/backup/postgresql/all.sql" ]
+            sources = [ "${config.services.postgresqlBackup.location}/all.sql" ]
           '';
         };
         "on-coldarch" = {
           insert = {
             "0206c8ff3ff866c4212f1a968882f993e101fbf7ffdaa4e0e722b3ca069c5559".content = ''
               [[backup.snapshots]]
-              sources = [ "/var/lib/backup/postgresql/all.sql" ]
+              sources = [ "${config.services.postgresqlBackup.location}/all.sql" ]
             '';
           };
           name = "on-coldarch.toml";

@@ -7,6 +7,7 @@
         mode = "400";
       };
       systemd.services.ncps = {
+        restartTriggers = [ config.fn.pki.root_file ];
         requires = [
           "seaweedfs.service"
           "postgresql.service"

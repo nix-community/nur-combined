@@ -58,6 +58,13 @@ in
               ] (n: inputs'.${n}.packages.default))
 
               // {
+                # niri main (7aa0d0e) emits TouchpadToggled on the event stream,
+                # which niri-ipc 26.4.0 in niri-computer-use 0.2.2 cannot parse yet.
+                niri-computer-use = inputs'.niri-computer-use.packages.default.overrideAttrs (old: {
+                  patches = (old.patches or [ ]) ++ [
+                    ../pkgs/patches/niri-computer-use-ignore-touchpad-toggled.patch
+                  ];
+                });
                 inherit (inputs'.browser-previews.packages) google-chrome-beta;
                 inherit (inputs'.nixpkgs-stable.legacyPackages) calibre-web wayprompt;
                 # BIRD 3 loses the TX wakeup after one EAGAIN in sk_send_to(), so

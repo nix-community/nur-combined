@@ -92,13 +92,22 @@ export def d [
   }
 }
 
+export def encrypt [source: string, destination: string] {
+  let extra = (nix eval --json .#vaultix.extraRecipients | from json)
+  let recipients = ($extra | each {|key| ["-r" $key] } | flatten)
+  let identity = (nix eval --raw .#vaultix.identity)
+  let primary = (open --raw $identity | parse --regex 'Recipient: (?<key>age1tagpq1[a-z0-9]+)' | get 0.key)
+  # Native PQ recipients require rage >= 0.13.
+  nix shell nixpkgs#rage -c rage -e -r $primary ...$recipients -o $destination $source
+}
+
 const age_pub = "/run/vaultix/age"
 
 
 # decrypt
 export def de [path: string] {
   let tmp_path = (mktemp -t)
-  rage -d $path -i $age_pub -o $tmp_path # -i ./age-yubikey-identity-7d5d5540.txt.pub
+  rage -d $path -i $age_pub -i ./sec/age-yubikey-identity-7d5d5540.txt.pub -o $tmp_path
   let mime_type = (xdg-mime query filetype $tmp_path)
   if ($mime_type | str contains "image") {
     cat $tmp_path | img2sixel
