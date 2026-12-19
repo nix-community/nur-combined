@@ -11,18 +11,18 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "multi-scrobbler";
-  version = "0.21.6";
+  version = "0.21.7";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "FoxxMD";
     repo = "multi-scrobbler";
     tag = finalAttrs.version;
-    hash = "sha256-Nz4cTEqP+4BYqE+jBe6mJgWbzN9z3a6OyAVptubGMm4=";
+    hash = "sha256-WeMfz5z6dCVLKeEyNEPFSGJyaPIMTQR1P5KhgchsenY=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-GW1TgcODjGAVXolw/oDGf4b6yqzDFrpmaAoYAb0qfsI=";
+  npmDepsHash = "sha256-uXaYRPNrZYOFPaKHr7N8ynB9RAZwc4vtd7oaLiMyVx0=";
 
   nativeBuildInputs = [ makeWrapper ];
 
