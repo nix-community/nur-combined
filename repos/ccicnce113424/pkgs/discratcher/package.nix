@@ -15,16 +15,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "discratcher";
-  version = "0.3.10";
+  version = "0.3.11";
 
   src = fetchFromGitHub {
     owner = "POPCORNBOOM";
     repo = "discratcher";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Fg+8WUSi4GiEC+voqNa0KrSbmbiGBVt02lENioBpFdg=";
+    hash = "sha256-zSgJzoVeNZ2aBIodjYVSu1hFpd4zNY6wkCFJqoE1J2Y=";
   };
 
-  cargoHash = "sha256-aXzp/sE9KfJHA29xF78nD1vK7bolpdHlUih33vNOvKk=";
+  cargoHash = "sha256-3kT9EXsm5fgG7ZkhnGoUuv/8Vn86IJWLxKbpRZkZjzU=";
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;

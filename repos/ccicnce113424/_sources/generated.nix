@@ -176,23 +176,23 @@
   };
   open-orpheus-dev = {
     pname = "open-orpheus-dev";
-    version = "de03c1a5ed50495b054b3c8b8e15ad9b82ddc00c";
+    version = "8819ae26500be8d98c0945c6d9fc242ee828f187";
     src = fetchFromGitHub {
       owner = "YUCLing";
       repo = "open-orpheus";
-      rev = "de03c1a5ed50495b054b3c8b8e15ad9b82ddc00c";
+      rev = "8819ae26500be8d98c0945c6d9fc242ee828f187";
       fetchSubmodules = true;
-      sha256 = "sha256-huGAGw6pZ0u8nlri8xWxVJPQnnLBHP7F/EUYgRwnuog=";
+      sha256 = "sha256-TBZ/1qfhco6IOjrjNNeyP0HDYES/x7TIrESqhago6Ok=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-huGAGw6pZ0u8nlri8xWxVJPQnnLBHP7F_EUYgRwnuog=/Cargo.lock";
+      lockFile = ./. + "/sha256-TBZ_1qfhco6IOjrjNNeyP0HDYES_x7TIrESqhago6Ok=/Cargo.lock";
       outputHashes = {
         "font-kit-0.14.3" = "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=";
         "freetype-sys-0.23.0" = "sha256-erVVW/EX4ijAR5vIXLAAO4CE+PU9t3qGPj1Mp7/EV9I=";
         "avs3a-0.1.0" = "sha256-OcI39YMDhcBpP6Tij11rATcKtp+mVrXHsjy8gRSm3eI=";
       };
     };
-    date = "2026-12-16";
+    date = "2026-12-18";
   };
   pilinara = {
     pname = "pilinara";
@@ -299,21 +299,21 @@
   };
   splayer-next-dev = {
     pname = "splayer-next-dev";
-    version = "3983c94b20269ad4dd4eede5e39da00341571d8d";
+    version = "398b513d1d782c5ad46cf37e6c9dc2b644606463";
     src = fetchFromGitHub {
       owner = "SPlayer-Dev";
       repo = "SPlayer-Next";
-      rev = "3983c94b20269ad4dd4eede5e39da00341571d8d";
+      rev = "398b513d1d782c5ad46cf37e6c9dc2b644606463";
       fetchSubmodules = false;
-      sha256 = "sha256-bOeNjmY/ot87JgAtoExmndullFK+eFbyC/r6ADIgPnk=";
+      sha256 = "sha256-fKLx/98e1NE1lesRbjmXXNjGwMxrCSk7a6UZdCevH2Y=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-bOeNjmY_ot87JgAtoExmndullFK+eFbyC_r6ADIgPnk=/Cargo.lock";
+      lockFile = ./. + "/sha256-fKLx_98e1NE1lesRbjmXXNjGwMxrCSk7a6UZdCevH2Y=/Cargo.lock";
       outputHashes = {
         "ffmpeg_audio-0.4.0" = "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc=";
       };
     };
-    date = "2026-12-17";
+    date = "2026-12-19";
   };
   svt-av1-essential = {
     pname = "svt-av1-essential";
