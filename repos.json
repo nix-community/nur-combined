@@ -141,6 +141,9 @@
         "XiaoXioe": {
             "url": "https://github.com/XiaoXioe/nix-custompkgs"
         },
+        "YaroslavKupriyanov": {
+            "url": "https://github.com/YaroslavKupriyanov/nur-packages"
+        },
         "YisuiMilena": {
             "url": "https://github.com/YisuiDenghua/nur-apps"
         },
@@ -294,6 +297,9 @@
         },
         "badele": {
             "url": "https://github.com/badele/nur-packages"
+        },
+        "bailey3039": {
+            "url": "https://github.com/bailey3039/nur-packages"
         },
         "balsoft": {
             "url": "https://github.com/balsoft/nur-packages"
@@ -467,6 +473,9 @@
         },
         "crimsonvariable": {
             "url": "https://github.com/crimsonvariable/nur-packages"
+        },
+        "crowcat75": {
+            "url": "https://github.com/crowcat75/crowcat-nixpkgs"
         },
         "crtified": {
             "url": "https://github.com/CRTified/nur-packages"
@@ -725,6 +734,9 @@
         "glostis": {
             "url": "https://github.com/glostis/nur-packages"
         },
+        "gncnpk": {
+            "url": "https://github.com/gncnpk/nemesiis-honeypot"
+        },
         "goblinkingdev": {
             "url": "https://github.com/goblinkingdev/nur-packages"
         },
@@ -945,6 +957,9 @@
         "juxgd": {
             "url": "https://github.com/JuxGD/nur-packges"
         },
+        "jz": {
+            "url": "https://github.com/jzbz/nur"
+        },
         "k3a": {
             "url": "https://github.com/k3a/nurpkgs"
         },
@@ -992,6 +1007,10 @@
             "submodules": true,
             "url": "https://github.com/kreisys/nur-packages"
         },
+        "kris-taileer": {
+            "file": "packaging/nur/default.nix",
+            "url": "https://github.com/Kris-Taileer/UNpaXer"
+        },
         "krishnans2006": {
             "url": "https://github.com/krishnans2006/nur-packages"
         },
@@ -1018,6 +1037,9 @@
         "leonleespkg": {
             "url": "https://github.com/LeonLeeLi/LeesNixPackage"
         },
+        "lexwebb": {
+            "url": "https://github.com/lexwebb/nur-packages"
+        },
         "lheckemann": {
             "url": "https://github.com/lheckemann/nixwip"
         },
@@ -1038,6 +1060,9 @@
         },
         "lithon0lne": {
             "url": "https://codeberg.org/lithon0lne/nix-packages"
+        },
+        "littlewhole": {
+            "url": "https://github.com/LittleWhole/nur-packages"
         },
         "liyangau": {
             "url": "https://github.com/liyangau/nur-packages"
@@ -1369,6 +1394,9 @@
         "pascalthesing": {
             "url": "https://github.com/PascalThesing/NUR"
         },
+        "paymos-labs": {
+            "url": "https://github.com/Paymos-labs/nur-packages"
+        },
         "pborzenkov": {
             "url": "https://github.com/pborzenkov/nur-packages"
         },
@@ -1443,6 +1471,9 @@
         "qenya": {
             "url": "https://github.com/qenya/nur-packages"
         },
+        "qrzbing": {
+            "url": "https://github.com/qrzbing/nur-packages"
+        },
         "quriosity": {
             "url": "https://github.com/Quriosity0/NUR-Repo"
         },
@@ -1491,6 +1522,9 @@
         },
         "rhencloud": {
             "url": "https://github.com/RhenCloud/nur-packages"
+        },
+        "rinruna": {
+            "url": "https://github.com/Rinruna/nur-packages"
         },
         "robertodr": {
             "url": "https://github.com/robertodr/nur-packages"
@@ -1642,6 +1676,9 @@
         },
         "srcres258": {
             "url": "https://github.com/srcres258/nur-packages"
+        },
+        "strize404": {
+            "url": "https://github.com/strize404/nur-pkgs"
         },
         "stupremee": {
             "url": "https://github.com/Stupremee/nur-packages"
