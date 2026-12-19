@@ -1,0 +1,56 @@
+{
+  lib,
+  python3Packages,
+  fetchFromForgejo,
+  nix-update-script,
+  yq,
+  moreutils,
+}:
+
+python3Packages.buildPythonApplication (finalAttrs: {
+  pname = "wgap";
+  version = "0-unstable-2026-12-13";
+
+  pyproject = true;
+
+  src = fetchFromForgejo {
+    domain = "forge.koenoostveen.nl";
+    owner = "koen";
+    repo = "wg-lan-autodiscovery";
+    rev = "15d642a8e3ea9425446e7f3d26ef9e7f619105e3";
+    hash = "sha256-TC+4PUV1O+jOMK5zkcK3VUIa8+GJ0eeJs9hEl/TFrKc=";
+  };
+
+  postPatch = ''
+    ${lib.getExe' yq "tomlq"} -t \
+      '."build-system".requires = ["uv_build==${python3Packages.uv-build.version}"]' \
+      pyproject.toml | ${lib.getExe' moreutils "sponge"} pyproject.toml
+  '';
+
+  build-system = [
+    python3Packages.uv-build
+  ];
+
+  dependencies = with python3Packages; [
+    ifaddr
+    pynacl
+  ];
+
+  pythonImportsCheck = [
+    "wgap_daemon"
+  ];
+
+  pythonRelaxDeps = [
+    "uv_build"
+  ];
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
+    description = "Small daemon to automatically peer with preconfigured Wireguard peers";
+    homepage = "https://forge.koenoostveen.nl/koen/wg-lan-autodiscovery.git";
+    license = [ ];
+    maintainers = with lib.maintainers; [ bartoostveen ];
+    mainProgram = "daemon";
+  };
+})

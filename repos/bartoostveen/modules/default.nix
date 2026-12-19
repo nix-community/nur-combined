@@ -11,5 +11,6 @@
   timedout-registry = ./timedout-registry.nix;
   uptime-kuma-matrix = ./uptime-kuma-matrix.nix;
   venator = ./venator.nix;
+  wgap = ./wgap.nix;
   # keep-sorted end
 }
