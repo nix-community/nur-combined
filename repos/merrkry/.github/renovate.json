@@ -4,6 +4,8 @@
   "enabledManagers": ["mise", "pep621", "pyenv", "github-actions", "nix"],
   "schedule": ["* * * * 5"],
   "minimumReleaseAge": "7 days",
+  "automerge": true,
+  "automergeStrategy": "squash",
   "lockFileMaintenance": {
     "description": "uv enforces the 7-day release age natively and nix updates the channel lock directly; Renovate's check stays pending without release timestamps.",
     "enabled": true,
