@@ -7,7 +7,7 @@
 # must not block refresh from falling back to the encrypted cache.
 { pkgs }:
 pkgs.writeShellScript "secretspec-protonpass-login" ''
-  if pass-cli info >/dev/null 2>&1; then
+  if ${pkgs.proton-pass-cli}/bin/pass-cli info >/dev/null 2>&1; then
     exit 0
   fi
   echo "secretspec: pass-cli session missing/expired, re-logging in with PAT" >&2
@@ -18,7 +18,7 @@ pkgs.writeShellScript "secretspec-protonpass-login" ''
   fi
   IFS= read -r PROTON_PASS_PERSONAL_ACCESS_TOKEN < "$pat_file"
   export PROTON_PASS_PERSONAL_ACCESS_TOKEN
-  pass-cli logout --force >/dev/null 2>&1 || true
-  pass-cli login || echo "secretspec: WARNING pass-cli login failed; refresh will fall back to encrypted cache" >&2
+  ${pkgs.proton-pass-cli}/bin/pass-cli logout --force >/dev/null 2>&1 || true
+  ${pkgs.proton-pass-cli}/bin/pass-cli login || echo "secretspec: WARNING pass-cli login failed; refresh will fall back to encrypted cache" >&2
   exit 0
 ''

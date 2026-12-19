@@ -24,6 +24,7 @@ let
       export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
       secretspec=${config.services.secretspec.effectivePackage}/bin/secretspec
       repo_dir="''${SECRETSPEC_SYNC_REPO_DIR:-/home/toyvo/nixcfg}"
+      status=0
       for app in authentik homepage immich monitoring nextcloud office qbittorrent; do
         toml="$repo_dir/k8s/$app/secretspec.toml"
         if [ ! -f "$toml" ]; then
@@ -42,15 +43,18 @@ let
           for k in $keys; do echo "would sync $app $secret/$k (ns $ns)"; done
           continue
         fi
-        if ! kubectl get secret "$secret" -n "$ns" >/dev/null 2>&1; then
-          kubectl create secret generic "$secret" -n "$ns" --from-literal=placeholder=unset --dry-run=client -o yaml | kubectl apply -n "$ns" -f -
-        fi
-        for k in $keys; do
-          $secretspec -f "$toml" get "$k" -p protonpass | $secretspec -f "$toml" set "$k" -p kube --from-file -
-        done
-        kubectl patch secret "$secret" -n "$ns" -p '{"stringData":{"placeholder":null}}' >/dev/null 2>&1 || true
+        {
+          if ! kubectl get secret "$secret" -n "$ns" >/dev/null 2>&1; then
+            kubectl create secret generic "$secret" -n "$ns" --from-literal=placeholder=unset --dry-run=client -o yaml | kubectl apply -n "$ns" -f -
+          fi
+          for k in $keys; do
+            $secretspec -f "$toml" get "$k" -P default -p protonpass | $secretspec -f "$toml" set "$k" -P default -p kube --from-file -
+          done
+          kubectl patch secret "$secret" -n "$ns" -p '{"stringData":{"placeholder":null}}' >/dev/null 2>&1 || true
+        } || status=1
         echo "sync: $app $secret done"
       done
+      exit $status
     '';
   };
 in
