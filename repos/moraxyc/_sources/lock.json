@@ -95,12 +95,12 @@
       "fingerprint": "sha256-u0VFI0su0LMZbAm1oXbugUs9wzhi3q6e3r1WUY7SWd0="
     },
     "antigravity-cli": {
-      "version": "1.6.1",
-      "rawVersion": "1.6.1",
+      "version": "1.6.2",
+      "rawVersion": "1.6.2",
       "src": {
         "fetcher": "url",
-        "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1/manifest.json",
-        "hash": "sha256-/rf1+TWgE+Glx1lMo6ivvVr5MeZHaYZcWaCisnEGZ9Y="
+        "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2/manifest.json",
+        "hash": "sha256-NzW3UKA9O8J1+jt1m2QZ9+GZ+y6x1IEWOz+nuf8e5S4="
       },
       "artifacts": {
         "manifest.json": "antigravity-cli/manifest.json"
@@ -428,32 +428,32 @@
       "fingerprint": "sha256-towcatrM+06L5DicpsZfVGQtyJY6jfzlWnl5JtIKcs4="
     },
     "geolite2-asn": {
-      "version": "2026.12.16",
-      "rawVersion": "2026.12.16",
+      "version": "2026.12.19",
+      "rawVersion": "2026.12.19",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.16/GeoLite2-ASN.mmdb",
-        "hash": "sha256-9TniOi3+3uz6/oWxiP4i5kc1LdN2D0adcJ884ufy6o4="
+        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.19/GeoLite2-ASN.mmdb",
+        "hash": "sha256-2zDKRmjO7fpoAcjfFCOijYVCbG8R+/X9qSy/3PEjCMc="
       },
       "fingerprint": "sha256-0ToZa+2Em+tnyn9CPCmAPlp6lIcX7/Merx+CDKFXW1M="
     },
     "geolite2-city": {
-      "version": "2026.12.16",
-      "rawVersion": "2026.12.16",
+      "version": "2026.12.19",
+      "rawVersion": "2026.12.19",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.16/GeoLite2-City.mmdb",
-        "hash": "sha256-2SVezHKhsT0PD0FuFc48i4IgfP21o9iugaoPoa8i8Co="
+        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.19/GeoLite2-City.mmdb",
+        "hash": "sha256-3zHLRA7RPOLAgNH4QZMBPCvOlhZOhDOnKfoBu50c0Uc="
       },
       "fingerprint": "sha256-463eu1xFZXCx4oz8SRSvBA0hvpJyFhic5DHxAO5Hvus="
     },
     "geolite2-country": {
-      "version": "2026.12.16",
-      "rawVersion": "2026.12.16",
+      "version": "2026.12.19",
+      "rawVersion": "2026.12.19",
       "src": {
         "fetcher": "url",
-        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.16/GeoLite2-Country.mmdb",
-        "hash": "sha256-m0AFt7X/wtXcMM9hysKHhbhBkLGHzFI2BSsMf7splHw="
+        "url": "https://github.com/P3TERX/GeoLite.mmdb/releases/download/2026.12.19/GeoLite2-Country.mmdb",
+        "hash": "sha256-3mcoD2RAD7AQAMU2qjKg3wnJdDC4470Tp2EcDQu7X70="
       },
       "fingerprint": "sha256-J85WDuNyYNUaddQZHQiF6elxX2H2Ai5xb/pLo1lio2E="
     },
