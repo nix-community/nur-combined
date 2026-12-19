@@ -1,8 +1,8 @@
 [tools]
 actionlint = "1.7.12"
-node = "24.22.2"
-shellcheck = "0.11.0"
-uv = "0.13.7"
+node = "26.15.0"
+shellcheck = "0.12.0"
+uv = "0.13.15"
 
 [tasks.check]
 description = "Run all static checks and tests"
