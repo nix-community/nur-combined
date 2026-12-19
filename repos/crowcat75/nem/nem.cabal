@@ -1,0 +1,61 @@
+cabal-version: 3.0
+name: nem
+version: 0.1.0.0
+synopsis: Monitor Nix evaluations in a terminal
+description: Track Nix evaluation progress, diagnostics and resource use in the terminal.
+category: Development
+license: MIT
+license-file: LICENSE
+homepage: https://github.com/crowcat75/crowcat-nixpkgs/tree/main/nem
+bug-reports: https://github.com/crowcat75/crowcat-nixpkgs/issues
+maintainer: https://github.com/crowcat75/crowcat-nixpkgs/issues
+build-type: Simple
+extra-source-files: test/progress_integration.py
+
+common defaults
+  default-language: GHC2021
+  ghc-options: -Wall
+  build-depends:
+      base >= 4.17 && < 5
+    , bytestring
+    , text
+
+library
+  import: defaults
+  hs-source-dirs: src
+  exposed-modules: Nem.EvaluationEvent, Nem.Log, Nem.Profile, Nem.Progress, Nem.Resources
+  build-depends: aeson, containers, unix
+
+executable nem
+  import: defaults
+  main-is: Main.hs
+  hs-source-dirs: app
+  other-modules: Nem.Cli, Nem.Collect, Nem.Process, Nem.Run, Nem.View
+  ghc-options: -threaded
+  build-depends:
+      async
+    , brick >= 2.0
+    , containers
+    , directory
+    , filepath
+    , nem
+    , process
+    , stm
+    , time
+    , unix
+    , vty >= 6.0
+    , vty-unix
+
+test-suite parsers
+  import: defaults
+  main-is: Parsers.hs
+  hs-source-dirs: test
+  type: exitcode-stdio-1.0
+  build-depends: nem
+
+test-suite progress
+  import: defaults
+  main-is: Progress.hs
+  hs-source-dirs: test
+  type: exitcode-stdio-1.0
+  build-depends: nem

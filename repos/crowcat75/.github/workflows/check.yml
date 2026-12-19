@@ -1,0 +1,106 @@
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 1 * *'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@630ae543ea3a38a9a4166f03376c02c50f408342 # v31
+      - name: Check changes and select release checks
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
+            git show --check HEAD
+            echo 'full=true' >> "$GITHUB_OUTPUT"
+          else
+            git diff --check "$BASE" HEAD
+            if ! git cat-file -e "$BASE:flake.nix"; then
+              echo 'full=true' >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - name: Lint, scan and check package metadata
+        run: |
+          nix shell --inputs-from . nixpkgs#nixfmt nixpkgs#statix nixpkgs#deadnix \
+            nixpkgs#betterleaks nixpkgs#cabal-install -c bash -euo pipefail -c '
+              git ls-files -z "*.nix" | xargs -0 nixfmt --check
+              statix check .
+              deadnix --fail .
+              betterleaks dir --redact .
+              betterleaks git --redact .
+              cmp LICENSE nem/LICENSE
+              cd nem
+              cabal check
+            '
+      - name: Evaluate the flake and Home Manager configurations
+        run: |
+          nix flake show --no-update-lock-file --no-write-lock-file
+          nix flake check --no-build --no-update-lock-file --no-write-lock-file
+          nix flake check --no-update-lock-file --no-write-lock-file
+      - name: Build packages and exercise the plugins and jscpd
+        run: |
+          for pkg in nem jscpd r2dec r2ghidra; do
+            nix build --no-link --no-update-lock-file --no-write-lock-file -L ".#$pkg"
+          done
+          r2=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#radare2)
+          bash checks/packages.sh "$r2" "$(nix eval --raw .#r2dec.outPath)" \
+            "$(nix eval --raw .#r2ghidra.outPath)" "$(nix eval --raw .#jscpd.outPath)"
+      - name: Exercise NEM with the locked Nix CLI
+        run: |
+          runtime=$(nix build --no-link --print-out-paths --inputs-from . 'nixpkgs#nix^out')
+          export PATH="$runtime/bin:$PATH"
+          nix run .#nem -- eval --expr '1 + 1'
+          python3 nem/test/progress_integration.py --nem "$(nix eval --raw .#nem.outPath)/bin/nem"
+
+  release:
+    needs: check
+    if: needs.check.outputs.full == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [home-manager, nur]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@630ae543ea3a38a9a4166f03376c02c50f408342 # v31
+      - name: Build the combined Home Manager profile without activation
+        if: matrix.target == 'home-manager'
+        run: |
+          nix build --no-link --impure --expr '
+            let f = builtins.getFlake (toString ./.);
+            in (import ./checks/home-manager.nix {
+              pkgs = f.inputs.nixpkgs.legacyPackages.x86_64-linux;
+              inherit (f.inputs) home-manager;
+              modules = f.homeManagerModules;
+            }).activation'
+      - name: Check the NUR entry point against unstable
+        shell: bash
+        if: matrix.target == 'nur'
+        run: |
+          unstable=$(nix flake prefetch --json github:NixOS/nixpkgs/nixos-unstable | jq -er .storePath)
+          nix eval --impure --json --expr 'builtins.attrNames (import ./. { pkgs = null; }).homeModules' |
+            jq -e 'length == 11'
+          nix-env -f . -qa '*' --meta --json --drv-path --show-trace \
+            --allowed-uris https://static.rust-lang.org \
+            --option restrict-eval true --option allow-import-from-derivation true \
+            -I "nixpkgs=$unstable" -I "$PWD" |
+            jq -e 'keys == ["jscpd", "nem", "r2dec", "r2ghidra"]'
+          nix build --no-link -f . --arg pkgs "import $unstable {}" nem r2dec r2ghidra jscpd
