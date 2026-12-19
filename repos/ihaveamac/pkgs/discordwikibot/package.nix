@@ -7,13 +7,13 @@
 
 buildDotnetModule rec {
   pname = "DiscordWikiBot";
-  version = "0-unstable-2026-12-14";
+  version = "0-unstable-2026-12-17";
 
   src = fetchFromGitHub {
     owner = "stjohann";
     repo = pname;
-    rev = "0ccaafd619fe75c8e3e2225e3ca0c1ce84d7dc30";
-    hash = "sha256-mPV3sgAUOsOn1sp4hTbxqzx23Q4ZUeVKlO2pynS5UEM=";
+    rev = "01de71dd01cfdaaf24a59459b8d0b26c15cbc8dd";
+    hash = "sha256-KYBU+qriwM4caw3XrYaW5dljjyguGRJl2xBLpNf+It4=";
   };
 
   projectFile = "DiscordWikiBot/DiscordWikiBot.csproj";
