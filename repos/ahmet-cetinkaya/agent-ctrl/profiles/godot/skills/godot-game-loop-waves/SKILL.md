@@ -1,6 +1,6 @@
 ---
 name: godot-game-loop-waves
-description: Expert patterns for managing combat waves, difficulty scaling, and automated enemy spawning in Godot 4. Use when building wave-based shooters, tower defense, or arena games.
+description: "Covers wave-based survival game loops in Godot using enemy spawners and round timers. Use when managing wave progression, spawn intervals, and enemy count scaling."
 ---
 
 ## Architectural Thinking: The "Wave-State" Pattern

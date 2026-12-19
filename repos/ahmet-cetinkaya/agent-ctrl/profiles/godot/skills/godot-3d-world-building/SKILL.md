@@ -1,6 +1,6 @@
 ---
 name: godot-3d-world-building
-description: "Expert patterns for 3D level design using GridMap with MeshLibrary, CSG constructive solid geometry, occlusion, and runtime GridMap builders. Use when building 3D levels, modular tilesets, or BSP-style geometry. For sky/fog/Environment recipes, route to godot-3d-lighting. Trigger keywords: GridMap, MeshLibrary, set_cell_item, get_cell_item, map_to_local, local_to_map, CSGCombiner3D, CSGBox3D, CSGSphere3D, CSGPolygon3D, OccluderInstance3D, bake CSG."
+description: "Covers 3D level design in Godot using GridMap, CSG tools, and mesh instances. Use when blocking out environments, placing modular assets, or constructing static level geometry."
 ---
 
 # 3D World Building

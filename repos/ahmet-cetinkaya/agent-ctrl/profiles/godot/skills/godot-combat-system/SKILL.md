@@ -1,6 +1,6 @@
 ---
 name: godot-combat-system
-description: "Expert patterns for combat systems including hitbox/hurtbox architecture, damage calculation (DamageData class), health components, combat state machines, combo systems, ability cooldowns, and damage popups. Use for action games, RPGs, or fighting games. Trigger keywords: Hitbox, Hurtbox, DamageData, HealthComponent, combat_state, combo_system, ability_cooldown, invincibility_frames, damage_popup."
+description: "Covers combat mechanics and damage handling in Godot using hitboxes, hurtboxes, and stats. Use when implementing melee attacks, projectile damage, or health management systems."
 ---
 
 ## NEVER Do

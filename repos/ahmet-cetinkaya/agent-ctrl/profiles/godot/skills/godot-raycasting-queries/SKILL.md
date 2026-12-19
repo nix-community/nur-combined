@@ -1,6 +1,6 @@
 ---
 name: godot-raycasting-queries
-description: "Expert blueprint for physics queries using RayCast, ShapeCast, and DirectSpaceState. Covers hit detection, volume overlap, mouse picking, and high-performance server-side intersection queries. Use when implementing projectiles, LOS, terrain grounding, or AI sensors. Keywords raycast, shapecast, direct_space_state, intersect_ray, intersect_shape, PhysicsRayQueryParameters, collision mask, mouse picking."
+description: "Covers physics queries using RayCast, ShapeCast, and DirectSpaceState in Godot for hit detection and volume overlap. Use when implementing projectiles, line of sight, or AI sensors."
 ---
 
 ## Available Scripts

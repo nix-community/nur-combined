@@ -1,10 +1,6 @@
 ---
 name: survival-crafting
-description: >
-  Designs survival-crafting loops in any engine: gathering, recipes and tech trees, carry weight,
-  spoilage, hunger and temperature, and base building. Use for a Minecraft-, Valheim- or Don't
-  Starve-like, or crafting that eats materials or needs that feel like chores. Not for RPG
-  equipment stats (`rpg`), terrain generation (`procedural-gen`) or save files (`save-systems`).
+description: "Survival-crafting loops with gathering, recipes, tech trees, spoilage, and base building. Use for Minecraft-like crafting systems or when resource collection feels tedious."
 ---
 
 # Survival crafting

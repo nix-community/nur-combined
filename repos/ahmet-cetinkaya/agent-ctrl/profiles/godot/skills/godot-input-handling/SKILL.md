@@ -1,6 +1,6 @@
 ---
 name: godot-input-handling
-description: "Expert patterns for input handling covering InputMap actions, InputEvent processing, controller support, rebinding, deadzones, and input buffering. Use when setting up player controls, implementing input systems, or adding gamepad/accessibility features. Keywords InputMap, InputEvent, gamepad, controller, rebinding, deadzone, input buffer."
+description: "Covers user input mapping and event management in Godot using InputMap and _unhandled_input. Use when binding actions, handling controllers, or processing keyboard events."
 ---
 
 # Input Handling

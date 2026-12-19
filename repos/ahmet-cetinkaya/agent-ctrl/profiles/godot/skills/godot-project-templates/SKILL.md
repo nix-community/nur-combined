@@ -1,6 +1,6 @@
 ---
 name: godot-project-templates
-description: "Navigation skill for genre project scaffolds: pick platformer/RPG/FPS (or other genre) then load matching template scripts and route gameplay fill to godot-genre-* skills. Use when bootstrapping architecture, bootstrap order, pause modes, PCK DLC, or feature tags — not for pasting FPS/inventory recipes. Keywords: project templates, bootstrap, Subsystem Locator, PCK, feature tags, PROCESS_MODE_ALWAYS, genre scaffold."
+description: "Covers navigation of genre project scaffolds like platformer, RPG, and FPS in Godot. Use when bootstrapping architecture, setup order, pause modes, or feature tags for genre scaffolds."
 ---
 
 # Project Templates (Navigation)

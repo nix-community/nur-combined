@@ -1,6 +1,6 @@
 ---
 name: godot-dialogue-system
-description: "Expert patterns for branching dialogue systems including dialogue graphs (Resource-based), character portraits, player choices, conditional dialogue (flags/quests), typewriter effects, localization support, and voice acting integration. Use for narrative games, RPGs, or visual novels. Trigger keywords: DialogueLine, DialogueChoice, DialogueGraph, dialogue_manager, typewriter_effect, branching_dialogue, dialogue_flags, localization, voice_acting."
+description: "Covers branching dialogue trees and narrative UI in Godot using custom parsers and control nodes. Use when implementing conversation flows, character text boxes, or choice prompts."
 ---
 
 # Dialogue System

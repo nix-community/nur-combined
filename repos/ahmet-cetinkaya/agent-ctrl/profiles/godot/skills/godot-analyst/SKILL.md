@@ -1,6 +1,6 @@
 ---
 name: godot-analyst
-description: "Godot Expert Analyst: Anara. Visionary project scoring and certification for Godot 4.7+ architecture. Use when evaluating project health, modernity, scalability, dependency graphs, or generating Visionary Certificates. Keywords: analyst, Anara, scoring, certification, architecture audit, ResourceLoader.get_dependencies, typed Dictionary, folder-by-feature, Visionary Certificate, Godot 4.7."
+description: "Covers codebase analysis and architectural review in Godot projects. Use when evaluating code quality, identifying structural bottlenecks, or auditing project conventions."
 ---
 
 # Godot Expert Analyst: Anara

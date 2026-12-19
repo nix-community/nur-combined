@@ -1,6 +1,6 @@
 ---
 name: godot-platform-web
-description: "Expert blueprint for HTML5/web export on Compatibility (WebGL 2.0): JavaScriptBridge, localStorage wrapper, custom loading shells, COOP/COEP hosts, relative paths, beforeunload, visibility pause, and size optimization. WebGPU is out of scope. Keywords: web, HTML5, WebGL, Compatibility, JavaScriptBridge, localStorage, COOP, COEP, canvas, browser API."
+description: "Covers HTML5 and browser deployment in Godot using WebAssembly and JavaScript interfaces. Use when exporting games for web browsers, managing asset loading, or handling web audio."
 ---
 
 ## NEVER Do (Expert Web Rules)

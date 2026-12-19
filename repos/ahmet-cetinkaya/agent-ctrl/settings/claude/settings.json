@@ -209,14 +209,7 @@
       "Read(~/.local/share/keyrings/**)",
       "Read(~/.zsh_history)",
       "Read(~/.bash_history)",
-      "Read(**/.env)",
-      "Read(**/.env.local)",
-      "Read(**/.env.*.local)",
-      "Read(**/.env.development)",
-      "Read(**/.env.dev)",
-      "Read(**/.env.staging)",
-      "Read(**/.env.production)",
-      "Read(**/.env.prod)"
+      "Read(**/.env*)"
     ],
     "ask": [
       "Bash(gh secret *)",

@@ -1,6 +1,6 @@
 ---
 name: godot-builder
-description: "Expert-level toolkit for modular Godot 4.7+ CLI automation and headless build orchestration. Use when you need to: (1) Build complex scene trees or UI layouts programmatically, (2) Automate expert 3D asset pipelines (glTF -> Collision), (3) Optimize procedural geometry headlessly (CSG -> Static Mesh), or (4) Engineer production-grade CI/CD pipelines. Set GODOT_PATH env var for custom engine location. Keywords: Godot CLI, headless, CI, export, builder, 4.7."
+description: "Covers automated build tooling and deployment workflows for Godot projects using Python scripts. Use when packaging exports, managing build pipelines, or automating release distribution."
 ---
 
 # Godot Builder Skill

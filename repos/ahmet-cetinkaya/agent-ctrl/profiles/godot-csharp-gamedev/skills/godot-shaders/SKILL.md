@@ -1,10 +1,6 @@
 ---
 name: godot-shaders
-description: >
-  Godot 4.7 Shading Language syntax and pipeline: canvas_item, spatial and particle shaders,
-  built-ins, ShaderMaterial wiring, a headless compile check and 3.x porting. Use for a .gdshader,
-  a SHADER ERROR, shader parameters set from GDScript, or an effect that looks washed out or sorts
-  wrong. Not for effect maths such as dissolve or outline (`shader-programming`).
+description: "Godot 4.7 Shading Language syntax and pipeline for canvas_item and spatial shaders. Use for .gdshader files, shader errors, or shader parameters set from GDScript."
 ---
 
 # Godot Shaders (4.x)

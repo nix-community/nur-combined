@@ -1,10 +1,6 @@
 ---
 name: game-docs
-description: >
-  Writes and maintains a game's design docs: a one-page GDD with a feature index and short feature
-  notes, kept true to the code by a link and status checker. Use for "draft a GDD", "spec out this
-  mechanic", or updating docs after a playtest or code change. Not for building a game when no
-  docs were asked for (`prototype-fast`, `game-jam`), READMEs or level layouts (`level-design`).
+description: "Maintains a game design document with feature indexes and short notes checked against the code. Use when drafting a GDD, specing out a mechanic, or updating docs after playtests."
 ---
 
 # Game docs

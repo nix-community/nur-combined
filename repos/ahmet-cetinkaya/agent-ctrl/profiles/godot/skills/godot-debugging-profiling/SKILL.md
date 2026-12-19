@@ -1,6 +1,6 @@
 ---
 name: godot-debugging-profiling
-description: "Expert debugging and profiling for leaks, GPU/Visual Profiler, headless CI QA, orphan nodes, thread-safe logs, and custom Debugger monitors — not print/breakpoint tutorials. Trigger on OBJECT_ORPHAN_NODE_COUNT, ObjectDB growth, Visual Profiler GPU spikes, flaky headless exits, or remote device consoles. Keywords: orphan nodes, Performance.get_monitor, Visual Profiler, Time.get_ticks_usec, EditorDebuggerPlugin, headless QA, push_error, backtrace."
+description: "Covers performance debugging and bottleneck profiling in Godot using the built-in profiler and debugger. Use when tracking down frame drops, memory spikes, or logic errors."
 ---
 ## NEVER Do
 

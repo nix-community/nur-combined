@@ -1,6 +1,6 @@
 ---
 name: godot-genre-educational
-description: "Expert blueprint for educational games including gamification loops (learn/apply/feedback/adapt), progress tracking (student profiles, mastery %), adaptive difficulty (target 70% success rate), spaced repetition, curriculum trees (prerequisite system), and visual feedback (confetti, XP bars). Use for learning apps, training simulations, or edutainment. Trigger keywords: educational_game, gamification, adaptive_difficulty, spaced_repetition, student_profile, curriculum_tree, mastery_tracking."
+description: "Covers interactive quizzes, progress tracking, and reward systems for educational software in Godot. Use when designing pedagogical mini-games, lesson pathways, and student evaluation interfaces."
 ---
 
 ## NEVER Do (Expert Anti-Patterns)

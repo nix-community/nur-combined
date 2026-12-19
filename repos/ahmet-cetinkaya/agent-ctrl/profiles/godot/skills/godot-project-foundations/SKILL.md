@@ -1,6 +1,6 @@
 ---
 name: godot-project-foundations
-description: "Expert blueprint for Godot 4 project organization (feature-based folders, naming conventions, version control). Enforces snake_case files, PascalCase nodes, %SceneUniqueNames, and .gitignore best practices. Use when starting new projects or refactoring structure. Keywords project organization, naming conventions, snake_case, PascalCase, feature-based, .gitignore, .gdignore."
+description: "Covers Godot project organization, feature-based folders, naming conventions, and version control best practices. Use when starting new Godot projects or refactoring structure with snake_case files and PascalCase nodes."
 ---
 
 # Project Foundations

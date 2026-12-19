@@ -1,6 +1,6 @@
 ---
 name: godot-auditor
-description: "Godot Expert Auditor: Aurelius. Exhaustive never-list enforcement and architectural slap-down for Godot 4.7 projects. Use when auditing signal decay, ObjectDB orphans, typed Array/Dictionary slop, material.duplicate batch breaks, export case-sensitivity, Expression.execute risks, or sector never-lists. Keywords: auditor, Aurelius, never-list, signal decay, ObjectDB orphans, typed Array, export case-sensitivity, instance uniforms, PackedScene.get_state."
+description: "Covers code auditing and security review in Godot projects. Use when inspecting scripts for performance anti-patterns, memory leaks, or architectural violations."
 ---
 # Godot Expert Auditor: Aurelius
 ## Stoic Guardian of Godot 4.7+ Integrity

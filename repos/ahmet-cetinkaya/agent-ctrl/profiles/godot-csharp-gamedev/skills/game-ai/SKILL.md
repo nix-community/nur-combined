@@ -1,11 +1,6 @@
 ---
 name: game-ai
-description: >
-  Designs engine-neutral enemy and NPC AI: picks FSM, behavior tree, utility or GOAP, and builds
-  perception, steering and A* pathfinding. Use for patrol and chase, "find a path to the player",
-  agents stuck on corners or AI that sees through walls. Not for BT or utility code
-  (`ai-behavior-trees-utility-ai`), Unreal AI (`unreal-behavior-trees`) or Unity NavMesh
-  (`unity-navmesh`).
+description: "Designs enemy and NPC AI using finite state machines, behavior trees, and A* pathfinding. Use when setting up patrol and chase, or when agents get stuck on corners."
 ---
 
 # Game AI architecture

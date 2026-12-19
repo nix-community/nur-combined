@@ -1,6 +1,6 @@
 ---
 name: godot-save-load-systems
-description: "Expert blueprint for save/load systems using JSON/binary serialization, PERSIST group pattern, versioning, and migration. Covers player progress, settings, game state persistence, and error recovery. Use when implementing save systems OR data persistence. Keywords save, load, JSON, FileAccess, user://, serialization, version migration, PERSIST group."
+description: "Covers save and load systems using JSON or binary serialization, versioning, and migration in Godot. Use when implementing player progress persistence, user data, or version migration."
 ---
 
 ## NEVER Do

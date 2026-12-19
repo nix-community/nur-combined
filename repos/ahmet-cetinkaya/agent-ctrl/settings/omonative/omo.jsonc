@@ -1,34 +1,39 @@
 // Oh My Openagent configuration
-// Agent/category roles - see docs/omo-docs.md for details
-// GPT kotası bitti — Claude + GLM (z.ai) only
+// Native (omo-ai) defaults: no category, profile or model pins.
+// Connect providers with /login <provider>; omo then resolves its builtin category chains.
 {
   "$schema": "https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/dev/assets/omo.schema.json",
-  // Shared base key, read by the Senpi (native) harness too — NOT nested under [opencode].
-  // Pins for regular task() delegation in the main session (extensions loaded there, fine).
+  "telemetry": {
+    "enabled": false
+  },
+  "_migrations": [
+    "2026-08-reasoning-unification",
+    "2026-09-category-deep-split",
+    "2026-09-opencode-routing-notice"
+  ],
   "categories": {
     "quick": {
-      "model": "omni/glm/glm-5.3-flash"
+      "model": "omni/cc/claude-haiku-5-5"
     },
-    // init-deep writers: no anthropic provider connected; pin to the working omni GLM lane
     "unspecified-high": {
-      "model": "omni/glm/glm-5.3-flash"
+      "model": "omni/cc/claude-sonnet-5-5"
     }
   },
-  // Built-in model_profiles (capable/simple-work/deep-work) reference generic provider ids
-  // (anthropic, openai-codex...) that never match our custom "omni" gateway, so activating
-  // them as-is silently no-ops. Define our own "capable" chain for the main session.
   "model_profiles": {
     "capable": {
       "models": [
-        { "model": "omni/claude/claude-opus-5", "reasoning": "max" },
-        { "model": "omni/glm/glm-5.3", "reasoning": "max" }
+        {
+          "model": "omni/cc/claude-opus-5-5",
+          "reasoning": "max"
+        },
+        {
+          "model": "omni/cc/claude-sonnet-5-5",
+          "reasoning": "max"
+        }
       ]
     }
   },
   "model_profile": "capable",
-  "telemetry": {
-    "enabled": false
-  },
   "[opencode]": {
     "git_master": {
       "include_co_authored_by": false,
@@ -64,7 +69,7 @@
     },
     "agents": {
       "sisyphus": {
-        "prompt": "file://~/.config/opencode/.omo/custom_prompts/SISYPHUS.md",
+        "prompt": "file://~/.config/opencode/.omo/agents/SISYPHUS.md",
         "model": "omniroute/claude/claude-opus-5",
         "variant": "high",
         "fallback_models": [
@@ -96,7 +101,7 @@
         ]
       },
       "librarian": {
-        "prompt": "file://~/.config/opencode/.omo/custom_prompts/LIBRARIAN.md",
+        "prompt": "file://~/.config/opencode/.omo/agents/LIBRARIAN.md",
         "model": "omniroute/claude/claude-haiku-4-5-20251001",
         "fallback_models": [
           {
@@ -105,7 +110,7 @@
         ]
       },
       "explore": {
-        "prompt": "file://~/.config/opencode/.omo/custom_prompts/EXPLORE.md",
+        "prompt": "file://~/.config/opencode/.omo/agents/EXPLORE.md",
         "model": "omniroute/claude/claude-haiku-4-5-20251001",
         "fallback_models": [
           {
@@ -143,7 +148,7 @@
         ]
       },
       "atlas": {
-        "prompt": "file://~/.config/opencode/.omo/custom_prompts/ATLAS.md",
+        "prompt": "file://~/.config/opencode/.omo/agents/ATLAS.md",
         "model": "omniroute/claude/claude-sonnet-5",
         "fallback_models": [
           {
@@ -251,9 +256,5 @@
         ]
       }
     }
-  },
-  "_migrations": [
-    "2026-08-reasoning-unification",
-    "2026-09-category-deep-split"
-  ]
+  }
 }

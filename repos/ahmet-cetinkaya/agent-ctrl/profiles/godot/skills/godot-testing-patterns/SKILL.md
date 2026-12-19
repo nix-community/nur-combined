@@ -1,6 +1,6 @@
 ---
 name: godot-testing-patterns
-description: "Expert testing decision trees for GdUnit4: unit vs scene vs CI gates, headless runners, snapshots, and mock networks. Use when choosing test layers, wiring CI, or validating signals/physics without beginner assert catalogs. Keywords: GdUnit4, GdUnitTestSuite, headless CI, snapshot test, mock network, scene integration test, TDD."
+description: "Covers testing decision trees and GdUnit4 for unit tests, scene tests, and CI gates in Godot. Use when choosing test layers, wiring CI, or validating signals and physics without assertions."
 ---
 
 ## Decision Tree → Scripts

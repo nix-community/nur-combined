@@ -1,11 +1,6 @@
 ---
 name: godot-export
-description: >
-  Exports Godot 4.7 projects: templates, export_presets.cfg for desktop, Web and Android,
-  command-line exports and web COOP/COEP headers. Use on "No export template found", a blank web
-  build, a SharedArrayBuffer error or files missing after export. Not for tests in CI
-  (`godot-gdscript-headless-testing`), store uploads (`steam-publish`, `itch-publish`) or netcode
-  (`godot-multiplayer`).
+description: "Exports Godot 4.7 projects for desktop, Web, and Android with custom export presets. Use when exporting projects or encountering missing templates or build errors."
 ---
 
 # Godot Export & Builds (4.x)

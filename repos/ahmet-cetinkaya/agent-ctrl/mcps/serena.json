@@ -2,11 +2,8 @@
   "mcpServers": {
     "serena": {
       "type": "stdio",
-      "command": "uvx",
+      "command": "serena",
       "args": [
-        "--from",
-        "git+https://github.com/oraios/serena",
-        "serena",
         "start-mcp-server",
         "--context",
         "ide-assistant",
@@ -15,7 +12,7 @@
         "--enable-gui-log-window",
         "false"
       ],
-      "description": "LSP-based semantic code navigation and editing \u2014 find symbols, references, and diagnostics; symbol-level reads and edits across the project."
+      "description": "LSP-based semantic code navigation and editing — find symbols, references, and diagnostics; symbol-level reads and edits across the project."
     }
   }
 }

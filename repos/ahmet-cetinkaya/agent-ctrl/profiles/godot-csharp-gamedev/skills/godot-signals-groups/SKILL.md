@@ -1,10 +1,6 @@
 ---
 name: godot-signals-groups
-description: >
-  Godot 4.7 signals and node groups: typed signals, connect() with Callables, one-shot and
-  deferred connections, event-bus autoloads and call_group broadcasts. Use when nodes must talk
-  without hard references, a handler fires twice or never, or the log says "already connected".
-  Not for GDScript syntax (`godot-gdscript`) or autoload setup (`godot-nodes-scenes`).
+description: "Godot 4.7 signals and node groups with typed connections and event-bus autoloads. Use when nodes must talk without hard references or when handlers fire multiple times."
 ---
 
 # Godot Signals & Groups (4.x)

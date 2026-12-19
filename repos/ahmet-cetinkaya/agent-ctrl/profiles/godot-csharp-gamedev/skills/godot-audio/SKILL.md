@@ -1,10 +1,6 @@
 ---
 name: godot-audio
-description: >
-  Godot 4.7 audio APIs: AudioStreamPlayer 2D and 3D, the bus layout, AudioServer volume and mute,
-  polyphony, looping imports and playback position for beat sync. Use when wiring SFX, music or
-  volume sliders in Godot, or a sound is silent, cut off, does not loop or ignores its bus. Not
-  for engine-neutral mixing, ducking or adaptive music (`audio-design`).
+description: "Godot 4.7 audio APIs for AudioStreamPlayer, AudioServer volume, and beat sync. Use when wiring SFX and music or when a sound is silent, cut off, or ignores its bus."
 ---
 
 # Godot Audio (4.x)

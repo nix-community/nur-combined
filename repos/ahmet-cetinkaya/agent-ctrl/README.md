@@ -8,9 +8,9 @@ This is the source catalog applied by [agent-ctrl](https://github.com/ahmet-ceti
 - `commands/ac/`: 12 explicit workflow commands: `spec`, `plan`, `plan-review`, `implement`, `verify`, `review`, `fix`, `research`, `doc`, `changelog`, `pr`, and `pr-feedback`.
 - `skills/`: 12 skills — eleven with a short routing contract and focused references, plus `skill-creator` vendored verbatim from anthropics/skills (see `docs/skills/skill-creator.md`).
 - `rules/`: 3 shared rules, `safety.md`, `clean-code.md` and `shell.md`.
-- `profiles/`: 38 optional language, framework, platform, and domain profiles, applied per project; see `docs/profiles/README.md`.
+- `profiles/`: 40 optional language, framework, platform, and domain profiles, applied per project; see `docs/profiles/README.md`.
 - `mcps/`: existing MCP definitions, applied globally. The AFFiNE servers are not here: they are local-scoped to the ACBrain project (`projects["/home/ac/Documents/ACBrain"].mcpServers` in `~/.claude.json`) so only sessions in that vault load them.
-- `settings/claude/`, `settings/opencode/`, `settings/codex/`, and `settings/antigravity/`: platform-specific settings copied by apply. `settings/omonative/`: the standalone `oh-my-openagent` config, symlinked (not apply-copied) into `~/.config/opencode/.omo/`.
+- `settings/claude/`, `settings/opencode/`, `settings/codex/`, and `settings/antigravity/`: platform-specific settings copied by apply. `settings/omonative/`: the OmO Native `omo.jsonc`, symlinked (not apply-copied) into `~/.config/opencode/.omo/`.
 - `docs/`: composition indexes and one provenance record per executable artifact. Documentation is kept outside scanned artifact directories.
 
 ## Entry points

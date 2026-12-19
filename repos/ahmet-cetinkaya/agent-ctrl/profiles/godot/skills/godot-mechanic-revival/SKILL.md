@@ -1,6 +1,6 @@
 ---
 name: godot-mechanic-revival
-description: "Expert blueprint for player mortality loops: progress-index checkpoints, soul graves, ghost/spirit layers, I-frame restitution, world-progress persistence, and death analytics. Use when implementing respawn, shrine checkpoints, corpse-run retrieval, or second-chance mechanics. Keywords revival, respawn, checkpoint, soul grave, ghost mode, I-frames, death analytics, progress index."
+description: "Covers player revival and respawn mechanics in Godot using checkpoint nodes and state resets. Use when implementing death flows, health regeneration, or checkpoint saving."
 ---
 
 ## Overview

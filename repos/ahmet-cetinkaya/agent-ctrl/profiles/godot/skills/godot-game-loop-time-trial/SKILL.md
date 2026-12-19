@@ -1,6 +1,6 @@
 ---
 name: godot-game-loop-time-trial
-description: Expert patterns for racing mechanics, checkpoint tracking, and ghost recording/playback in Godot 4. Use when building racing games, speed-run platformers, or arcade trials.
+description: "Covers racing and time-trial game loops in Godot using timers and split-time tracking. Use when implementing lap counters, ghost replays, or leaderboard timing."
 ---
 
 ## Architectural Thinking: The "Validation-Chain" Pattern

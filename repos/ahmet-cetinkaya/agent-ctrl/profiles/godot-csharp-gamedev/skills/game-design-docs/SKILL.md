@@ -1,6 +1,6 @@
 ---
 name: game-design-docs
-description: Reference templates, genre notes and code-quality checklists for game design documents and Godot C# code. Use when drafting a game design document, game pillars, an economy model, a systems index, an architecture decision record, a sprint or test plan, or when you design a farming, co-op or factory-automation game, or review gameplay, network or data-file code. Not for the document workflow itself (`game-docs`), nor for running a studio process.
+description: "Reference templates and code-quality checklists for game design documents and Godot C# code. Use when drafting a game design document, game pillars, or an architecture decision record."
 ---
 
 # Game Design Docs

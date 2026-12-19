@@ -1,6 +1,6 @@
 ---
 name: godot-genre-platformer
-description: "Expert blueprint for platformer games including precision movement (coyote time, jump buffering, variable jump height), game feel polish (squash/stretch, particle trails, camera shake), level design principles (difficulty curves, checkpoint placement), collectible systems (progression rewards), and accessibility options (assist mode, remappable controls). Based on Celeste/Hollow Knight design research. Trigger keywords: platformer, coyote_time, jump_buffer, game_feel, level_design, precision_movement."
+description: "Covers rigid body movement, coyote time, and jump buffering physics for 2D and 3D platformers in Godot. Use when implementing precise jumping controls, moving platforms, and hazard interactions."
 ---
 
 ## NEVER Do (Expert Anti-Patterns)

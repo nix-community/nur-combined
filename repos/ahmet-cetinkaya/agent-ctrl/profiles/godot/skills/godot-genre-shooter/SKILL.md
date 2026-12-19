@@ -1,6 +1,6 @@
 ---
 name: godot-genre-shooter
-description: "Expert blueprint for TPS/hybrid shooters: soft-lock aim assist, cover validation rays, SpringArm TPS camera, and genre routing to FPS sibling for viewmodel/hitscan feel. Use for third-person/cover shooters and hybrids. Keywords: TPS, soft_lock, cover, SpringArm3D, hybrid shooter, aim assist — not FPS-only movement."
+description: "Covers top-down or side-scrolling bullet hell patterns, enemy spawn waves, and projectile pooling in Godot. Use when developing arcade shoot 'em up games with intense projectile dodging."
 ---
 
 ## Core Loop

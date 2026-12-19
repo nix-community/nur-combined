@@ -11,3 +11,8 @@ Third-party service and protocol integrations.
 
 - Artifacts: skills (11)
 - Tags: mcp, protocol, tools, integrations
+
+## Reverse Engineering (REA) (`reverse-engineering`)
+
+- Artifacts: skills (1), mcps (1)
+- Tags: reverse-engineering, binaries, electron, android, firmware

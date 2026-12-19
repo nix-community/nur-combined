@@ -1,6 +1,6 @@
 ---
 name: godot-monte-carlo-balancer
-description: "Use when auditing or recalibrating game balance: build a source-driven Monte Carlo balance lab (Rust + rayon) that extracts live game data, simulates human playstyles (AFK→pro), emits win-rate/economy verdicts with confidence intervals, and bruteforce-tunes parameters. Trigger on unfair levels, unreachable shops, farm exploits, interest-curve cliffs, post-content recalibration, or CI balance JSON diffs. Keywords: balance lab, Monte Carlo, win rate, difficulty curve, economy career, playstyle simulation, Resource extraction, GDScript parser, bruteforce tuning."
+description: "Covers stochastic balancing and probability simulation in Godot using Python scripts. Use when testing drop rates, combat balance, or economic simulations."
 ---
 
 ## Skill Chain

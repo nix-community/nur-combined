@@ -1,6 +1,6 @@
 ---
 name: godot-server-architecture
-description: "Expert blueprint for dedicated / headless multiplayer hosts: ENet/DTLS, authority validation, safe packet decode, matchmaker handoff, and health telemetry. Use when building authoritative servers, --headless hosts, or hardening host networking. Keywords: dedicated server, headless, ENet, DTLS, authority, safe_packet_decoder, multiplayer host, WebSocketMultiplayerPeer."
+description: "Covers dedicated and headless multiplayer hosts using ENet, DTLS, authority validation, and safe packet decode in Godot. Use when building authoritative servers or headless multiplayer hosts."
 ---
 
 ## Skill boundary (Do NOT Load)

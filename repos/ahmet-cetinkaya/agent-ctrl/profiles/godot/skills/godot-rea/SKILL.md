@@ -1,6 +1,6 @@
 ---
 name: godot-rea
-description: "Emit a Godot 4.7 project from a GDAS-reader evidence ledger. Stubs name the ledger id and the Domain Skill to load. Use after gdas-reader, not as a decompiler. Keywords: godot-rea, reconstruction, ledger, emit_project, Godot 4.7."
+description: "Covers emitting a Godot 4.7 project from a GDAS-reader evidence ledger using stubs and domain skills. Use when scaffolding a Godot 4.7 project from an evidence ledger after running gdas-reader."
 ---
 
 # godot-rea

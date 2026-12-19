@@ -1,6 +1,6 @@
 ---
 name: godot-genre-romance
-description: "Expert blueprint for romance games and dating sims (Tokimeki Memorial, Monster Prom, Persona social links) focusing on affection systems, multi-stat relationships, dated events, and route branching. Use when building relationship-centric games, social simulations, or otome games. Keywords romance, dating sim, affection system, relationship stats, date events, character routes, love interest."
+description: "Covers branching dialogue trees, affection meter tracking, and character visual novel portraits in Godot. Use when designing dating sims, visual novels, and relationship-driven narrative paths."
 ---
 
 ## Core Loop

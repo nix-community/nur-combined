@@ -1,6 +1,6 @@
 ---
 name: godot-game-loop-collection
-description: "Expert collection-loop systems for collectible IDs, scavenger hunts, completion archives, nearest-item compass UI, hidden spawners, and persistent find-all-X progress. Use when implementing collectibles, scavenger hunts, completion% archives, or compass-guided item hunts. Keywords: collectible_id, scavenger_hunt, collection_manager, collection_compass, completion_archive, hidden_item_spawner, find_all, collectible_item."
+description: "Covers collection and pickup mechanics in Godot using Area2D triggers and inventory signals. Use when implementing item gathering, score counting, or collectible rewards."
 ---
 
 ## NEVER Do (collection landmines)

@@ -1,10 +1,6 @@
 ---
 name: steam-publish
-description: >
-  Publishes or updates a game on Steam with Steamworks and SteamPipe: depots, app_build .vdf
-  scripts, steamcmd uploads, beta branches, SetLive, store review and Coming Soon. Use for
-  steamcmd, ContentBuilder, "Failed to get application info", Steam Deck Verified or "ship it on
-  Steam". Not for itch.io (`itch-publish`) or Steamworks SDK calls in game code.
+description: "Publishes games on Steam with Steamworks and SteamPipe depots and .vdf scripts. Use for steamcmd uploads, beta branches, content builder errors, or Steam Deck verification."
 ---
 
 # Steam Publish (Steamworks + SteamPipe)

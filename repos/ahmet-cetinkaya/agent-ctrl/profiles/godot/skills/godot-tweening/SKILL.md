@@ -1,6 +1,6 @@
 ---
 name: godot-tweening
-description: "Expert blueprint for programmatic animation using Tween for smooth property transitions, UI effects, camera movements, and juice. Covers easing functions, parallel tweens, chaining, and lifecycle management. Use when implementing UI animations OR procedural movement. Keywords Tween, easing, interpolation, EASE_IN_OUT, TRANS_CUBIC, tween_property, tween_callback."
+description: "Covers programmatic animation using Tween for property transitions, UI effects, and camera movement in Godot. Use when implementing smooth UI animations or procedural movement."
 ---
 
 ## Decision Tree — Tween vs AnimationPlayer

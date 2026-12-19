@@ -1,6 +1,6 @@
 ---
 name: godot-genre-shooter-fps
-description: "Expert blueprint for First-Person Shooters: fps_camera_look, fps_movement_logic, hitscan_weapon_query, weapon_bobbing_system, procedural recoil, and FPS NEVER rules. Shared TPS/cover theory links to godot-genre-shooter. Keywords: FPS, movement physics, weapon bobbing, camera sway, hitscan, viewmodel, air control."
+description: "Covers first-person camera controllers, raycast weapon firing, and recoil patterns in Godot. Use when building FPS gameplay, weapon switching, and tactical shooting combat mechanics."
 ---
 
 ## MANDATORY script reads (start here)

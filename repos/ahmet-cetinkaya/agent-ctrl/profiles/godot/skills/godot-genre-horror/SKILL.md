@@ -1,6 +1,6 @@
 ---
 name: godot-genre-horror
-description: "Expert blueprint for horror games: sawtooth tension pacing, Director macro-AI, sensory predator AI, sanity/stress FX, and scarcity loops. Use when building psychological/survival horror, dual-brain stalker AI (cheating Director + honest LoS/sound), flashlight/fog atmosphere, or safe-room saves. Keywords: horror_game, tension_pacing, director_system, sensory_perception, sanity_system, volumetric_fog, AI_reaction_time."
+description: "Covers dynamic lighting, atmospheric audio triggers, and sanity mechanics for psychological horror games in Godot. Use when building tension, jump scares, and claustrophobic environment exploration."
 ---
 
 ## NEVER Do (Expert Anti-Patterns)

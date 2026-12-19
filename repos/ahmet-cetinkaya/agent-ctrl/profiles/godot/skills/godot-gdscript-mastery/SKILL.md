@@ -1,6 +1,6 @@
 ---
 name: godot-gdscript-mastery
-description: "Expert GDScript landmine guidance: static typing opcodes, signal-up/call-down, %UniqueName/@onready lifecycle, Callable bind/unbind, await sequences, typed collections, and safe Dictionary iteration. Use for code review, refactoring hot paths, or project standards. Trigger keywords: static_typing, signal_architecture, unique_nodes, @onready, class_name, signal_up_call_down, Callable.bind, typed_collections, await_sequence."
+description: "Covers advanced GDScript syntax, typing, and optimization in Godot projects. Use when writing robust type-safe code, avoiding performance pitfalls, or refactoring scripts."
 ---
 
 # GDScript Mastery

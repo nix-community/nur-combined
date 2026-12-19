@@ -1,6 +1,6 @@
 ---
 name: godot-genre-rts
-description: "Expert blueprint for real-time strategy games including unit selection (drag box, shift-add), command systems (move, attack, gather), pathfinding (NavigationAgent2D with RVO avoidance), fog of war (SubViewport mask shader), resource economy (gather/build loop), and AI opponents (behavior trees, utility AI). Use for base-building RTS or tactical combat games. Trigger keywords: RTS, unit_selection, command_system, fog_of_war, pathfinding_RVO, resource_economy, command_queue."
+description: "Covers unit selection boxes, pathfinding formations, and resource harvesting loops for real-time strategy in Godot. Use when building base-building games, army management, and tactical combat."
 ---
 
 ## NEVER Do (Expert Anti-Patterns)

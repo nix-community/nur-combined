@@ -1,6 +1,6 @@
 ---
 name: godot-turn-system
-description: "Expert blueprint for turn-based combat with turn order, action points, phase management, and timeline systems for strategy/RPG games. Covers speed-based initiative, interrupts, and simultaneous turns. Use when implementing turn-based combat OR tactical systems. Keywords turn-based, initiative, action points, phase, round, turn order, combat."
+description: "Covers turn-based combat with initiative order, action points, and phase management for strategy and RPG games in Godot. Use when implementing turn-based combat or tactical systems."
 ---
 
 ## NEVER Do (Expert Anti-Patterns)

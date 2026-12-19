@@ -1,6 +1,6 @@
 ---
 name: godot-agent-vision
-description: "Agentic eyes for Godot work: cross-platform screenshot CLI (asset/region/window/screen) to budgeted WebP, TEMP editor viewport bridge under .gdskills/, and Taste Receptor Atlas v2 (~237 micro-receptors × 0–2: hierarchy, contrast, typography×41, affordance, space, color, icon, composition, light/FX, motion-tells, anti-slop, originality, identity). Use when agents must see UI, assets, or the editor — not for in-game screenshot Autoloads. Keywords: agent vision, screenshot, WebP, visual QA, taste receptors, typography, UI review, asset sheet, editor viewport, anti-slop."
+description: "Covers agent vision and perception systems in Godot using raycasts and spatial queries. Use when implementing line of sight, field of view checks, or environmental target detection."
 ---
 
 # Godot Agent Vision

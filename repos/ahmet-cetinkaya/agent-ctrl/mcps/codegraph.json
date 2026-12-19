@@ -2,8 +2,11 @@
   "mcpServers": {
     "codegraph": {
       "type": "stdio",
-      "command": "/home/ac/.omo/codegraph/bin/codegraph",
-      "args": ["serve", "--mcp"],
+      "command": "codegraph",
+      "args": [
+        "serve",
+        "--mcp"
+      ],
       "env": {
         "CODEGRAPH_MCP_TOOLS": "explore",
         "CODEGRAPH_NO_DAEMON": "1",

@@ -1,6 +1,6 @@
 ---
 name: godot-ui-rich-text
-description: "Expert blueprint for RichTextLabel with BBCode formatting (bold, italic, colors, images, clickable links) and custom effects. Covers meta tags, RichTextEffect shaders, and dynamic content. Use when implementing dialogue systems OR formatted text. Keywords RichTextLabel, BBCode, [b], [color], [url], meta_clicked, RichTextEffect, dialogue."
+description: "Covers RichTextLabel with BBCode formatting, clickable links, and custom effects in Godot. Use when implementing rich text dialogue systems or formatted UI text."
 ---
 
 # Rich Text & BBCode

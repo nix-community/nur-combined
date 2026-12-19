@@ -1,6 +1,6 @@
 # Profile Catalog
 
-Restored legacy profile catalog: 38 profiles across 8 categories. Directory IDs are stable (unchanged from the legacy tree) for compatibility; display names and category tags were normalized.
+Restored legacy profile catalog plus later additions: 40 profiles across 8 categories. Directory IDs are stable (unchanged from the legacy tree) for compatibility; display names and category tags were normalized.
 
 | ID | Name | Category | Artifacts | Tags |
 | --- | --- | --- | --- | --- |
@@ -18,6 +18,7 @@ Restored legacy profile catalog: 38 profiles across 8 categories. Directory IDs 
 | `fsharp` | F# | [language](language.md) | agents (1), skills (1), rules (5) | fsharp, dotnet, functional, programming |
 | `go` | Go | [language](language.md) | agents (2), commands (3), skills (2), rules (5) | golang, go, backend, services, concurrency, cloud-native |
 | `godot` | Godot | [platform](platform.md) | skills (2198), mcps (1) | godot, gdscript, game, 2d, 3d |
+| `godot-csharp-gamedev` | Godot C# Game Development | [platform](platform.md) | skills (28), rules (2), mcps (1) | platform, godot, csharp, dotnet, game, 3d |
 | `java` | Java | [language](language.md) | agents (2), commands (1), skills (17), rules (5) | java, jvm, spring, backend, enterprise |
 | `kotlin` | Kotlin | [language](language.md) | agents (2), commands (3), skills (7), rules (5) | kotlin, jvm, android, multiplatform |
 | `machine-learning` | Machine Learning | [data-ai](data-ai.md) | agents (1), skills (3) | ai, training, mlops, pytorch |
@@ -26,13 +27,14 @@ Restored legacy profile catalog: 38 profiles across 8 categories. Directory IDs 
 | `nestjs` | NestJS | [framework](framework.md) | skills (1) | nestjs, node, typescript, backend, ioc |
 | `networking` | Network Infrastructure | [infrastructure](infrastructure.md) | agents (4), skills (10) | networking, tcp-ip, routing, protocols |
 | `nextjs` | Next.js | [framework](framework.md) | skills (1) | nextjs, react, ssr, fullstack, vercel |
-| `nixos` | NixOS | [platform](platform.md) | skills (9) | devops, linux, nixos, system-management |
+| `nixos` | NixOS | [platform](platform.md) | skills (9), mcps (1) | devops, linux, nixos, system-management |
 | `nuxt` | Nuxt | [framework](framework.md) | skills (1), rules (5) | nuxt, vue, ssr, fullstack |
 | `oss-release-prep` | OSS Release Preparation | [workflow](workflow.md) | agents (3), skills (1) | oss-release, open-source, sanitization, packaging |
 | `php` | PHP | [language](language.md) | agents (1), skills (5), rules (5), mcps (1) | php, laravel, web, backend |
 | `python` | Python | [language](language.md) | agents (6), commands (2), skills (9), rules (6) | python, scripting, data, web, ml |
 | `react` | React | [framework](framework.md) | agents (2), commands (3), skills (3), rules (5), mcps (1) | react, jsx, components, frontend, hooks, spa |
 | `research` | Research Workflows | [workflow](workflow.md) | skills (8) | research, investigation, literature, synthesis |
+| `reverse-engineering` | Reverse Engineering (REA) | [integration](integration.md) | skills (1), mcps (1) | reverse-engineering, binaries, electron, android, firmware |
 | `ruby` | Ruby | [language](language.md) | rules (5) | ruby, rails, web, backend |
 | `rust` | Rust | [language](language.md) | agents (2), commands (3), skills (2), rules (5) | rust, systems, memory-safety, wasm, performance |
 | `supabase` | Supabase | [platform](platform.md) | agents (1), mcps (1) | supabase, postgres, auth, backend, baas |
@@ -47,9 +49,9 @@ Restored legacy profile catalog: 38 profiles across 8 categories. Directory IDs 
 
 - [Language Profiles](language.md) — 12 profiles. Programming-language toolchains: conventions, idioms, tooling, and per-language review guidance.
 - [Framework Profiles](framework.md) — 8 profiles. Frontend/backend framework-specific skills, agents, and rules.
-- [Platform Profiles](platform.md) — 6 profiles. Hosting platforms, engines, and OS-level environments.
+- [Platform Profiles](platform.md) — 7 profiles. Hosting platforms, engines, and OS-level environments.
 - [Infrastructure Profiles](infrastructure.md) — 3 profiles. Deployment, operations, and network infrastructure work.
 - [Data & AI Profiles](data-ai.md) — 2 profiles. Data engineering and machine-learning workflows.
 - [Domain Profiles](domain.md) — 3 profiles. Broad engineering domains that span languages and frameworks.
-- [Integration Profiles](integration.md) — 2 profiles. Third-party service and protocol integrations.
+- [Integration Profiles](integration.md) — 3 profiles. Third-party service and protocol integrations.
 - [Workflow Profiles](workflow.md) — 2 profiles. Cross-cutting process workflows independent of stack.

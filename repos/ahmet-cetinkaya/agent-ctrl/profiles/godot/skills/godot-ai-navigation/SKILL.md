@@ -1,6 +1,6 @@
 ---
 name: godot-ai-navigation
-description: "AI movement decision router for chase, patrol, crowd, and bake choices on top of NavigationAgent/Server. Use when deciding node agent vs RID server, bake vs obstacle, layer masks, or retarget policy — not for engine navmesh recipes. Keywords: AI navigation, chase retarget, patrol, crowd RVO, bake vs obstacle, NavigationAgent decision tree."
+description: "Covers AI navigation and pathfinding in Godot using NavigationAgent2D, NavigationServer3D, and avoidance. Use when implementing character pathfinding, obstacle avoidance, or map baking."
 ---
 
 ## Decision Trees (MANDATORY script triggers)

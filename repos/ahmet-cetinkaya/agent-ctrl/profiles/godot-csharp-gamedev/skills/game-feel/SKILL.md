@@ -1,10 +1,6 @@
 ---
 name: game-feel
-description: >
-  Adds engine-neutral juice to a working mechanic: trauma-based screen shake, hit-stop, eased
-  tweens, squash and stretch, and knockback. Use when the game feels flat, weightless or not
-  punchy, or hits and jumps should feel satisfying. Not for coyote time (`platformer`), input
-  buffering (`input-systems`), camera follow (`camera-systems`) or HUD layout (`game-ui-ux`).
+description: "Adds engine-neutral juice including trauma-based screen shake, hit-stop, and tweens. Use when the game feels flat or weightless, or hits and jumps should feel more satisfying."
 ---
 
 # Game feel (juice)

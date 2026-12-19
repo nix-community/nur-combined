@@ -1,6 +1,6 @@
 ---
 name: godot-game-loop-harvest
-description: "Data-driven resource harvesting (mining, logging, foraging) for Godot 4: apply_hit tool/tier validation via HarvestToolData enums, HarvestResourceData yields, harvestable_node shake/deplete, respawn_manager world persistence, UNIX offline progress, autosave, and noise vein proc-gen. Trigger keywords: apply_hit, HarvestResourceData, HarvestToolData, offline UNIX, respawn_manager, tool tier, harvestable_node, FastNoiseLite veins."
+description: "Covers data-driven resource harvesting and gathering mechanics in Godot. Use when implementing harvest timers, tool durability, or resource node depletion."
 ---
 
 ## Script Catalog (MANDATORY by path)

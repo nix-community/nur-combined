@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "nixos": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "mcp-nixos"
+      ],
+      "description": "Live NixOS lookups — search and inspect packages and NixOS, Home Manager, nix-darwin and Noogle options instead of guessing names."
+    }
+  }
+}

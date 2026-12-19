@@ -1,6 +1,6 @@
 ---
 name: godot-theme-easter
-description: "Apply a Classic Easter seasonal overlay: pastel Theme/StyleBox injection, confetti/shimmer VFX, elastic juice, mesh surface_override painting, cursor/audio swaps, and a date-window activation gate with player opt-out. Use when shipping holiday skins, April events, or egg-hunt juice without mutating shared .mesh/.tres assets. Keywords: pastel, seasonal Theme, StyleBox, confetti, Easter egg, surface_override, TRANS_ELASTIC, Disable Seasonal Themes, activation gate."
+description: "Covers seasonal Easter styling with pastel Theme injection, confetti visual effects, and date activation gates in Godot. Use when shipping holiday skins or April events without mutating assets."
 ---
 
 ## Overview

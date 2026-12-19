@@ -1,10 +1,6 @@
 ---
 name: ai-behavior-trees-utility-ai
-description: >
-  Engine-neutral behavior tree and utility AI code for NPCs in any language: Blackboard, reactive
-  composites, decorators and response-curve scoring. Use when an enemy keeps chasing after losing
-  sight, restarts its action every frame or flip-flops between choices. Not for FSMs, steering or
-  pathfinding (`game-ai`) or Unreal BT, EQS and StateTree (`unreal-behavior-trees`).
+description: "Engine-neutral behavior tree and utility AI for NPCs with Blackboard and response-curve scoring. Use when an enemy keeps chasing after losing sight or flip-flops between choices."
 ---
 
 # Behavior trees and Utility AI

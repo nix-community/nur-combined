@@ -1,6 +1,6 @@
 ---
 name: godot-ui-containers
-description: "Expert blueprint for responsive UI layouts using Container nodes (HBoxContainer, VBoxContainer, GridContainer, MarginContainer, ScrollContainer, HFlowContainer, SubViewportContainer). Covers size flags, anchors, split containers, virtual_list pooling, stretch_shrink previews, and dynamic layouts. Use when building adaptive interfaces OR implementing responsive menus. Keywords: Container, HBoxContainer, VBoxContainer, GridContainer, HFlowContainer, SubViewportContainer, virtual_list, stretch_shrink, size_flags, EXPAND_FILL, anchors, responsive."
+description: "Covers responsive UI layouts using Container nodes like HBoxContainer, VBoxContainer, and GridContainer with size flags in Godot. Use when building adaptive interfaces or responsive menus."
 ---
 
 ## Decision Tree: Container type → script

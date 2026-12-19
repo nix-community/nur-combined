@@ -1,0 +1,9 @@
+name: Reverse Engineering (REA)
+description: "Reverse engineering of shipped binaries, packages, Electron apps, Android and firmware with the REA skill and MCP server."
+tags:
+  - integration
+  - reverse-engineering
+  - binaries
+  - electron
+  - android
+  - firmware

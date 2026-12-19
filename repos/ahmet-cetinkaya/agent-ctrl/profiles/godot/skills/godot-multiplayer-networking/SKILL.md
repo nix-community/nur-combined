@@ -1,6 +1,6 @@
 ---
 name: godot-multiplayer-networking
-description: "Expert multiplayer for desync, rollback, dedicated --headless servers, interest culling, and bandwidth spikes: ENet/WebRTC choice, authority, secure RPCs, client prediction/reconcile, and adaptive sync. Trigger on rubber-banding, cheat-able clients, peer floods, late join, or profiler Network spikes — not only greenfield online games. Keywords: multiplayer, RPC, ENetMultiplayerPeer, MultiplayerSynchronizer, authority, client prediction, rollback, interest management, headless, desync."
+description: "Covers networked multiplayer synchronization in Godot using ENet and multiplayer synchronizers. Use when implementing client-server replication, RPC calls, or lobby connections."
 ---
 ## NEVER Do (Expert Networking Rules)
 

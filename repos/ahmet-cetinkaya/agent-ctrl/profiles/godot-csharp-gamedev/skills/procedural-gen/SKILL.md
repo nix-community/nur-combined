@@ -1,11 +1,6 @@
 ---
 name: procedural-gen
-description: >
-  Engine-neutral procedural generation in Python with Godot and Unity mappings: seeded RNG,
-  dungeon layouts, wave function collapse, noise terrain and loot tables. Use for a dungeon
-  generator, WFC or Perlin terrain, or seeds that give different maps. Not for roguelike run
-  structure (`roguelike`), deckbuilders (`card-game`) or painting tiles (`godot-tilemap`,
-  `unity-tilemap-2d`).
+description: "Engine-neutral procedural generation with seeded RNG, dungeon layouts, and noise terrain. Use for dungeon generators, wave function collapse, or Perlin noise terrain."
 ---
 
 # Procedural generation

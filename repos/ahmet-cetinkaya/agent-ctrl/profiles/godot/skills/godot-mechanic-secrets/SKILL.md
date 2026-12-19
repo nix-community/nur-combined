@@ -1,6 +1,6 @@
 ---
 name: godot-mechanic-secrets
-description: "Implement cheat codes, hidden interactions, and unlockable meta-content via time-windowed input sequence buffers, spam thresholds, look-at (dot-product) detectors, progress-% unlocks, and meta persistence in user://secrets.cfg. Use when adding Konami-style codes, curiosity spam eggs, glimmer cues, lockout anti-brute-force, or gallery flags that must survive slot deletes. Keywords: Konami, sequence buffer, meta secrets.cfg, visibility detector, lockout, glimmer, spam threshold, progress unlock."
+description: "Covers cheat codes and hidden easter egg mechanics in Godot using input sequence buffers. Use when implementing secret unlock codes, debug shortcuts, or hidden triggers."
 ---
 
 ## Decision Tree — Which Secret Trigger?
