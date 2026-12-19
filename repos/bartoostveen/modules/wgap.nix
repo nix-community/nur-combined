@@ -10,6 +10,7 @@ let
     # keep-sorted start
     all
     any
+    elemAt
     escapeShellArg
     filter
     filterAttrsRecursive
@@ -23,6 +24,7 @@ let
     mkOption
     mkPackageOption
     optional
+    split
     types
     # keep-sorted end
     ;
@@ -32,6 +34,8 @@ let
     attrs
     attrsOf
     bool
+    either
+    enum
     ints
     listOf
     nullOr
@@ -40,6 +44,8 @@ let
     submodule
     # keep-sorted end
     ;
+
+  first = elemAt 0;
 
   cfg = config.services.wgap;
 
@@ -69,24 +75,26 @@ let
   runtimeConfig = "${runtimeDir}/config.toml";
 
   hostWireguardInterface =
-    if cfg.useHostWireguard then
+    if cfg.host.enable then
       config.networking.wireguard.interfaces.${cfg.settings.local.interface} or null
     else
       null;
   hostWireguardPeers = if hostWireguardInterface == null then [ ] else hostWireguardInterface.peers;
 
   derivedHostPeers =
-    if cfg.useHostWireguard then
+    if cfg.host.enable then
       map (peer: {
         wg_pubkey = peer.publicKey;
         peering_pubkey = cfg.extraPeeringPubkeys.${peer.publicKey};
         allowed_ips = peer.allowedIPs;
+        fallback =
+          if cfg.host.fallback == null then peer.endpoint |> split ":" |> first else cfg.host.fallback;
       }) (filter (peer: cfg.extraPeeringPubkeys ? ${peer.publicKey}) hostWireguardPeers)
     else
       [ ];
 
   hostWireguardUnits = optional (
-    cfg.useHostWireguard && !config.networking.wireguard.useNetworkd
+    cfg.host.enable && !config.networking.wireguard.useNetworkd
   ) "wireguard-${cfg.settings.local.interface}.service";
 
   mergeConfigScript = pkgs.writeShellApplication {
@@ -160,30 +168,48 @@ in
       default = null;
       example = "/run/secrets/wgap.toml";
     };
-    useHostWireguard = mkOption {
-      description = ''
-        Whether to use {option}`networking.wireguard.interfaces` as a source of wgap peers.
+    host = {
+      enable = mkOption {
+        description = ''
+          Whether to use {option}`networking.wireguard.interfaces` as a source of wgap peers.
 
-        When enabled, {option}`services.wgap.settings.local.interface` selects the WireGuard interface.
-        Peers of that interface whose public key is in {option}`services.wgap.extraPeeringPubkeys`
-        are appended to {option}`services.wgap.settings.peers` unless already listed there.
+          When enabled, {option}`services.wgap.settings.local.interface` selects the WireGuard interface.
+          Peers of that interface whose public key is in {option}`services.wgap.extraPeeringPubkeys`
+          are appended to {option}`services.wgap.settings.peers` unless already listed there.
 
-        Every peer in {option}`services.wgap.settings.peers` must have a `wg_pubkey` matching a peer
-        of that interface. When `allowed_ips` is omitted, it is taken from the matching WireGuard peer.
-        When `peering_pubkey` is omitted, it is looked up in {option}`services.wgap.extraPeeringPubkeys`.
+          Every peer in {option}`services.wgap.settings.peers` must have a `wg_pubkey` matching a peer
+          of that interface. When `allowed_ips` is omitted, it is taken from the matching WireGuard peer.
+          When `peering_pubkey` is omitted, it is looked up in {option}`services.wgap.extraPeeringPubkeys`.
 
-        The peering key must be an Ed25519 key and cannot be derived from the WireGuard X25519 public key.
-      '';
-      type = bool;
-      default = true;
-      example = false;
+          The peering key must be an Ed25519 key and cannot be derived from the WireGuard X25519 public key.
+        '';
+        type = bool;
+        default = true;
+        example = false;
+      };
+      fallback = mkOption {
+        description = ''
+          The default fallback policy for the host's WireGuard peers.
+
+          May either be keep, remove, or the fallback endpoint to restore to.
+          Set to null to fall back to the original endpoint.
+        '';
+        type = nullOr (
+          either str (enum [
+            "keep"
+            "remove"
+          ])
+        );
+        default = "keep";
+        example = null;
+      };
     };
     extraPeeringPubkeys = mkOption {
       description = ''
         Mapping of WireGuard public key to wgap Ed25519 peering public key.
 
         Used when a peer in {option}`services.wgap.settings.peers` omits `peering_pubkey`, and when
-        {option}`services.wgap.useHostWireguard` is enabled to select and append peers from
+        {option}`services.wgap.host.enable` is enabled to select and append peers from
         {option}`networking.wireguard.interfaces`.
       '';
       type = attrsOf str;
@@ -254,7 +280,7 @@ in
             description = ''
               Peers that wgap may discover and update.
 
-              With {option}`services.wgap.useHostWireguard` enabled, every `wg_pubkey` must match a peer
+              With {option}`services.wgap.host.enable` enabled, every `wg_pubkey` must match a peer
               of the selected host WireGuard interface. `allowed_ips` may be omitted and is then taken
               from that host peer.
 
@@ -274,7 +300,7 @@ in
                       example = "base64-encoded-public-key";
                     };
                     wg_pubkey = mkOption {
-                      description = "WireGuard public key of the peer, used to match the host WireGuard peer when {option}`services.wgap.useHostWireguard` is enabled";
+                      description = "WireGuard public key of the peer, used to match the host WireGuard peer when {option}`services.wgap.host.enable` is enabled";
                       type = str;
                       example = "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=";
                     };
@@ -317,15 +343,15 @@ in
 
     assertions = [
       {
-        assertion = !cfg.useHostWireguard || hostWireguardInterface != null;
+        assertion = !cfg.host.enable || hostWireguardInterface != null;
         message = ''
-          services.wgap.useHostWireguard is enabled, but networking.wireguard.interfaces.${cfg.settings.local.interface} is not defined.
+          services.wgap.host.enable is enabled, but networking.wireguard.interfaces.${cfg.settings.local.interface} is not defined.
           Set services.wgap.settings.local.interface to an interface in networking.wireguard.interfaces.
         '';
       }
       {
         assertion =
-          !cfg.useHostWireguard
+          !cfg.host.enable
           || all (
             peer: any (hostPeer: hostPeer.publicKey == peer.wg_pubkey) hostWireguardPeers
           ) cfg.settings.peers;
