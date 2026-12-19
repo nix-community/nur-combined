@@ -1,0 +1,39 @@
+[package]
+name = "unpaxer"
+version = "0.3.2"
+edition = "2024"
+description = "Recursively extract archives and embedded files"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/Kris-Taileer/UNpaXer"
+
+[dependencies]
+adler2 = "2"
+base64 = "0.22.1"
+bzip2 = "0.6"
+cfb = "0.14"
+clap = { version = "4.5", features = ["derive"] }
+crc32fast = "1"
+fatfs = { version = "0.3.6", default-features = false, features = ["std", "alloc"] }
+flate2 = "1"
+jxl-oxide = { version = "0.12.6", default-features = false }
+lz4_flex = "0.14"
+lzo = "0.1.4"
+mail-parser = "1.0.2"
+memchr = "2"
+png = "0.18"
+roxmltree = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+snap = "1.1"
+tempfile = "3"
+twox-hash = { version = "2.1", default-features = false, features = ["xxhash64"] }
+xz2 = "0.1"
+zstd = { version = "0.13", default-features = false }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+libc = "0.2"
+
+[build-dependencies]
+cc = "1"

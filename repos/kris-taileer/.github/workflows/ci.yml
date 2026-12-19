@@ -1,0 +1,211 @@
+name: CI
+run-name: build and test unpaxer
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.platform }}
+    if: github.ref_type != 'tag'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy: &platforms
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            binary: unpaxer
+            bridge: unpaxer-bridge
+            python: python3
+          - platform: windows
+            runner: windows-2022
+            target: x86_64-pc-windows-msvc
+            binary: unpaxer.exe
+            bridge: unpaxer-bridge.exe
+            python: python
+          - platform: macos
+            runner: macos-15
+            target: aarch64-apple-darwin
+            binary: unpaxer
+            bridge: unpaxer-bridge
+            python: python3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libarchive-dev libjpeg-dev patchelf
+      - name: macOS dependencies
+        if: runner.os == 'macOS'
+        run: |
+          brew install libarchive jpeg-turbo
+          echo "UNPAXER_LIBARCHIVE_DIR=$(brew --prefix libarchive)" >> "$GITHUB_ENV"
+          echo "UNPAXER_LIBJPEG_DIR=$(brew --prefix jpeg-turbo)" >> "$GITHUB_ENV"
+      - name: Windows dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install libarchive libjpeg-turbo --triplet x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $prefix = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed\x64-windows'
+          "UNPAXER_LIBARCHIVE_DIR=$prefix" >> $env:GITHUB_ENV
+          "UNPAXER_LIBJPEG_DIR=$prefix" >> $env:GITHUB_ENV
+          Join-Path $prefix 'bin' >> $env:GITHUB_PATH
+      - name: Check target
+        shell: bash
+        run: |
+          rustc -vV | grep -Fx 'host: ${{ matrix.target }}'
+      - name: Test release build
+        run: cargo test --locked --release --target ${{ matrix.target }}
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: "1.27.4"
+      - name: Build recipe wrapper
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go vet ./cmd/unpaxer-bridge
+          go test ./cmd/unpaxer-bridge
+          go build -trimpath -o "target/${{ matrix.bridge }}" ./cmd/unpaxer-bridge
+      - name: Package
+        shell: bash
+        run: |
+          ${{ matrix.python }} bench/package_release.py \
+            target/${{ matrix.target }}/release/${{ matrix.binary }} packages \
+            --bridge target/${{ matrix.bridge }} 2>&1 | tee package.log || {
+              { echo '```text'; tail -n 25 package.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-${{ matrix.platform }}
+          path: packages/*
+          if-no-files-found: error
+
+  smoke:
+    name: ${{ matrix.platform }} package
+    needs: test
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy: *platforms
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-${{ matrix.platform }}
+          path: packages
+      - name: Test package
+        shell: bash
+        run: |
+          mkdir smoke
+          set -- packages/*
+          test "$#" -eq 1
+          case "$1" in
+            *.zip) ${{ matrix.python }} -m zipfile -e "$1" smoke ;;
+            *.tar.gz) tar -xzf "$1" -C smoke ;;
+            *) exit 1 ;;
+          esac
+          set -- smoke/*
+          test "$#" -eq 1
+          cmp LICENSE "$1/LICENSE"
+          cmp NOTICE "$1/NOTICE"
+          test -n "$(find "$1/licenses" -type f -print -quit)"
+          "$1/${{ matrix.binary }}" --version
+          "$1/${{ matrix.bridge }}" --help
+          ${{ matrix.python }} bench/portability.py check tests/fixtures/portable.zip \
+            "$1/${{ matrix.binary }}" ${{ matrix.platform }}.json
+      - name: Test Ubuntu runtime
+        if: runner.os == 'Linux'
+        run: |
+          set -- smoke/*
+          docker run --rm --network none -v "$PWD/$1:/bundle:ro" ubuntu:24.04 /bundle/unpaxer --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: portability-${{ matrix.platform }}
+          path: ${{ matrix.platform }}.json
+          if-no-files-found: error
+
+  compare:
+    name: Compare reports
+    needs: smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s bench -p test_portability.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: portability-*
+          path: portability-results
+          merge-multiple: true
+      - run: >-
+          python3 bench/portability.py compare portability-results/linux.json
+          portability-results/windows.json portability-results/macos.json
+
+  publish:
+    name: Publish release
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          commit=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)
+          runs=$(gh run list --workflow ci.yml --commit "$commit" --status success --event push \
+            --json databaseId --jq '.[].databaseId')
+          verified=
+          for run in $runs; do
+            if gh run view "$run" --json jobs \
+              --jq '.jobs[] | select(.name == "Compare reports" and .conclusion == "success") | .name' \
+              | grep -Fxq 'Compare reports'; then
+              verified=$run
+              break
+            fi
+          done
+          test -n "$verified"
+          gh run download "$verified" --name release-linux --dir packages
+          gh run download "$verified" --name release-windows --dir packages
+          gh run download "$verified" --name release-macos --dir packages
+          cd packages
+          linux="unpaxer-$GITHUB_REF_NAME-linux-x86_64.tar.gz"
+          windows="unpaxer-$GITHUB_REF_NAME-windows-x86_64.zip"
+          macos="unpaxer-$GITHUB_REF_NAME-macos-arm64.tar.gz"
+          sha256sum "$linux" "$windows" "$macos" > SHA256SUMS
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --clobber \
+              "$linux" "$windows" "$macos" SHA256SUMS
+            gh release edit "$GITHUB_REF_NAME" --draft=false --latest \
+              --title "unpaxer $GITHUB_REF_NAME" \
+              --notes-file "$GITHUB_WORKSPACE/docs/releases/$GITHUB_REF_NAME.md"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "unpaxer $GITHUB_REF_NAME" \
+              --notes-file "$GITHUB_WORKSPACE/docs/releases/$GITHUB_REF_NAME.md" \
+              "$linux" "$windows" "$macos" SHA256SUMS
+          fi
