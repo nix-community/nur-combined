@@ -19,10 +19,32 @@ let
       config.sops.secrets.${sopsName}.path;
   # ssh signing (git + jj) expects `.pub`-sibling layout: jj derives the
   # private key by stripping `.pub`. Secretspec's `_PUB` naming breaks
-  # that, so expose a stable dot-convention symlink farm regardless of
-  # which backend (sops or secretspec) supplies the key material.
+  # that, so expose a stable dot-convention farm regardless of which
+  # backend (sops or secretspec) supplies the key material. The farm
+  # holds normalized copies (see activation below): OpenSSH rejects
+  # keys with a leading blank line, CRLF, trailing spaces, or a missing
+  # final newline — all possible in vault-sourced PEM values.
   signingKeyDir = "${config.home.homeDirectory}/.local/state/secretspec-keys";
   signingKeyPub = "${signingKeyDir}/git_toyvo_sign_rsa4096.pub";
+  farmSecretPath =
+    ssName: sopsName:
+    if config.services ? secretspec && config.services.secretspec.enable then
+      "${signingKeyDir}/${ssName}"
+    else
+      config.sops.secrets.${sopsName}.path;
+  # SSH auth keys keep their secretspec names in the farm. The signing
+  # key is handled separately below: its farm names must be lowercase
+  # dot-convention (`git_toyvo_sign_rsa4096`[.pub]) for jj's stripping.
+  farmKeys = [
+    "GITHUB_TOYVO_AUTH_RSA4096"
+    "GITHUB_TOYVO_AUTH_MLDSA44_ED25519"
+    "SSH_TOYVO_AUTH_MLDSA44_ED25519"
+  ];
+  awkNormalize = ''{sub(/\r$/,""); sub(/[[:space:]]+$/,"")} NR==1{sub(/^[[:space:]]+/,"")} !found && $0==""{next} {found=1; print}'';
+  farmCopyScript = lib.concatMapStringsSep "\n" (name: ''
+    run awk '${awkNormalize}' ${secretPath name (lib.toLower name)} > ${signingKeyDir}/${name}
+    run chmod 0400 ${signingKeyDir}/${name}
+  '') farmKeys;
 in
 {
   imports = [
@@ -63,9 +85,8 @@ in
         ++ lib.optionals (!(config.services ? secretspec && config.services.secretspec.enable)) [
           pkgs.secretspec
         ];
-      # Normalized real copies (not symlinks): vault-sourced PEMs may carry
-      # a leading blank line, which OpenSSH rejects as "invalid format".
-      # Must run after whichever backend (secretspec refresh / sops-nix)
+      # Normalized real copies of private keys (+ signing pubkey). Must
+      # run after whichever backend (secretspec refresh / sops-nix)
       # materialized the source files.
       activation.secretspec-keys =
         lib.hm.dag.entryAfter
@@ -75,9 +96,10 @@ in
           )
           ''
             run mkdir -p ${signingKeyDir}
-            run sed -e 's/\r$//' -e 's/[[:space:]]*$//' -e '1s/^[[:space:]]*//' -e '/./,$!d' ${secretPath "GIT_TOYVO_SIGN_RSA4096" "git_toyvo_sign_rsa4096"} > ${signingKeyDir}/git_toyvo_sign_rsa4096
+            ${farmCopyScript}
+            run awk '${awkNormalize}' ${secretPath "GIT_TOYVO_SIGN_RSA4096" "git_toyvo_sign_rsa4096"} > ${signingKeyDir}/git_toyvo_sign_rsa4096
             run chmod 0400 ${signingKeyDir}/git_toyvo_sign_rsa4096
-            run sed -e 's/\r$//' -e 's/[[:space:]]*$//' -e '1s/^[[:space:]]*//' -e '/./,$!d' ${secretPath "GIT_TOYVO_SIGN_RSA4096_PUB" "git_toyvo_sign_rsa4096.pub"} > ${signingKeyPub}
+            run awk '${awkNormalize}' ${secretPath "GIT_TOYVO_SIGN_RSA4096_PUB" "git_toyvo_sign_rsa4096.pub"} > ${signingKeyPub}
             run chmod 0400 ${signingKeyPub}
           '';
       sessionVariables.EDITOR = "nvim";
@@ -226,7 +248,7 @@ in
           identityConfig = {
             IdentitiesOnly = "yes";
             IdentityFile = [
-              (secretPath "SSH_TOYVO_AUTH_MLDSA44_ED25519" "ssh_toyvo_auth_mldsa44_ed25519")
+              (farmSecretPath "SSH_TOYVO_AUTH_MLDSA44_ED25519" "ssh_toyvo_auth_mldsa44_ed25519")
             ];
           };
         in
@@ -238,8 +260,8 @@ in
               HostName = "github.com";
               IdentitiesOnly = "yes";
               IdentityFile = [
-                (secretPath "GITHUB_TOYVO_AUTH_RSA4096" "github_toyvo_auth_rsa4096")
-                (secretPath "GITHUB_TOYVO_AUTH_MLDSA44_ED25519" "github_toyvo_auth_mldsa44_ed25519")
+                (farmSecretPath "GITHUB_TOYVO_AUTH_RSA4096" "github_toyvo_auth_rsa4096")
+                (farmSecretPath "GITHUB_TOYVO_AUTH_MLDSA44_ED25519" "github_toyvo_auth_mldsa44_ed25519")
               ];
             };
             "git.toyvo.dev" = {
@@ -247,8 +269,8 @@ in
               HostName = "git.toyvo.dev";
               IdentitiesOnly = "yes";
               IdentityFile = [
-                (secretPath "GITHUB_TOYVO_AUTH_RSA4096" "github_toyvo_auth_rsa4096")
-                (secretPath "GITHUB_TOYVO_AUTH_MLDSA44_ED25519" "github_toyvo_auth_mldsa44_ed25519")
+                (farmSecretPath "GITHUB_TOYVO_AUTH_RSA4096" "github_toyvo_auth_rsa4096")
+                (farmSecretPath "GITHUB_TOYVO_AUTH_MLDSA44_ED25519" "github_toyvo_auth_mldsa44_ed25519")
               ];
             };
             "macmini-intel" = identityConfig // {
