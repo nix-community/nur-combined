@@ -164,7 +164,7 @@ This repository contains three types of packages:
 | [`re-lunatic-player`](pkgs/re-lunatic-player/default.nix) | [re-lunatic-player](https://github.com/Prince527Github/Re-Lunatic-Player), music player for Gensokyo Radio |
 | [`redream-dev`](pkgs/redream-dev/default.nix) | [redream-dev](https://redream.io), dreamcast emulator |
 | [`removemacai`](pkgs/removemacai/default.nix) | [removemacai](https://github.com/omlahore/RemoveMacAI), turn off Apple Intelligence on macOS 27 and remove its models |
-| [`retroarch`](pkgs/retroarch/default.nix) | [retroarch](https://libretro.com), deprecated, use retroarch-full from nixpkgs 26.11 or unstable instead |
+| [`retroarch`](pkgs/retroarch/default.nix) | [retroarch](https://libretro.com), multi-platform emulator frontend for libretro cores |
 | [`rhythia`](pkgs/rhythia/default.nix) | [rhythia](https://github.com/Rhythia/Client), aim-based rhythm game client, built in Godot 4 |
 | [`roblox`](pkgs/roblox/default.nix) | [roblox](https://www.roblox.com), online multiplayer game platform |
 | [`rpcs3`](pkgs/rpcs3/default.nix) | [rpcs3](https://rpcs3.net/), pS3 emulator/debugger |
