@@ -41,15 +41,21 @@ in
 
   config = lib.mkIf cfg.users.toyvo.enable {
     home = {
-      packages = with pkgs; [
-        ast-grep
-        (pkgs.callPackage ../../../pkgs/toyvo-neovim { })
-        (pkgs.callPackage ../../../pkgs/infinity-agent-cli { }).infinity-agent-cli
-        proton-pass-cli
-        ripgrep
-        secretspec
-        sops
-      ];
+      # nixpkgs secretspec, unless the HM secretspec module is enabled —
+      # it installs the flake package itself, and two versions in one
+      # buildEnv profile conflict on bin/secretspec.
+      packages = with pkgs;
+        [
+          ast-grep
+          (pkgs.callPackage ../../../pkgs/toyvo-neovim { })
+          (pkgs.callPackage ../../../pkgs/infinity-agent-cli { }).infinity-agent-cli
+          proton-pass-cli
+          ripgrep
+          sops
+        ]
+        ++ lib.optionals (!(config.services ? secretspec && config.services.secretspec.enable)) [
+          pkgs.secretspec
+        ];
       sessionVariables.EDITOR = "nvim";
     };
     programs = {
