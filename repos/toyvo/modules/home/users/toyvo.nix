@@ -21,7 +21,8 @@ let
   # private key by stripping `.pub`. Secretspec's `_PUB` naming breaks
   # that, so expose a stable dot-convention symlink farm regardless of
   # which backend (sops or secretspec) supplies the key material.
-  signingKeyPub = "${config.home.homeDirectory}/.local/state/secretspec-keys/git_toyvo_sign_rsa4096.pub";
+  signingKeyDir = "${config.home.homeDirectory}/.local/state/secretspec-keys";
+  signingKeyPub = "${signingKeyDir}/git_toyvo_sign_rsa4096.pub";
 in
 {
   imports = [
@@ -62,12 +63,23 @@ in
         ++ lib.optionals (!(config.services ? secretspec && config.services.secretspec.enable)) [
           pkgs.secretspec
         ];
-      file = {
-        ".local/state/secretspec-keys/git_toyvo_sign_rsa4096".source =
-          secretPath "GIT_TOYVO_SIGN_RSA4096" "git_toyvo_sign_rsa4096";
-        ".local/state/secretspec-keys/git_toyvo_sign_rsa4096.pub".source =
-          secretPath "GIT_TOYVO_SIGN_RSA4096_PUB" "git_toyvo_sign_rsa4096.pub";
-      };
+      # Normalized real copies (not symlinks): vault-sourced PEMs may carry
+      # a leading blank line, which OpenSSH rejects as "invalid format".
+      # Must run after whichever backend (secretspec refresh / sops-nix)
+      # materialized the source files.
+      activation.secretspec-keys =
+        lib.hm.dag.entryAfter
+          (
+            [ "sops-nix" ]
+            ++ lib.optional (config.services ? secretspec && config.services.secretspec.enable) "secretspec"
+          )
+          ''
+            run mkdir -p ${signingKeyDir}
+            run sed -e 's/\r$//' -e 's/[[:space:]]*$//' -e '1s/^[[:space:]]*//' -e '/./,$!d' ${secretPath "GIT_TOYVO_SIGN_RSA4096" "git_toyvo_sign_rsa4096"} > ${signingKeyDir}/git_toyvo_sign_rsa4096
+            run chmod 0400 ${signingKeyDir}/git_toyvo_sign_rsa4096
+            run sed -e 's/\r$//' -e 's/[[:space:]]*$//' -e '1s/^[[:space:]]*//' -e '/./,$!d' ${secretPath "GIT_TOYVO_SIGN_RSA4096_PUB" "git_toyvo_sign_rsa4096.pub"} > ${signingKeyPub}
+            run chmod 0400 ${signingKeyPub}
+          '';
       sessionVariables.EDITOR = "nvim";
     };
     programs = {
