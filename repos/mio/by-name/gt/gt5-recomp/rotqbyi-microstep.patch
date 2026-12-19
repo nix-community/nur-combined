@@ -1,0 +1,14 @@
+--- a/runtime/spu/spu_channels.c
++++ b/runtime/spu/spu_channels.c
+@@ -3893,6 +3893,11 @@
+          * corroboration gets for a decode bug. */
+         if (op11 == 0x1AC || op7 == 0x08 || op7 == 0x09) { pc += 4; continue; } /* hbr/hbra/hbrr */
+ 
++        if (op11 == 0x1FC) {                                    /* rotqbyi rt,ra,i7 */
++            ctx->gpr[rt] = spu_rotqbyi(ctx->gpr[ra], (int)((w >> 7) & 0x7F));
++            pc += 4; continue;
++        }
++
+         /* Hand off to the real interpreter rather than giving up.
+          *
+          * This microstepper knows a dozen opcodes -- enough for the

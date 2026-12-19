@@ -112,6 +112,7 @@ stdenv.mkDerivation {
     cp -a ${ps3recomp} ps3recomp
     chmod -R u+w ps3recomp
     patch --directory=ps3recomp --strip=1 < GT5/patches/ps3recomp.patch
+    patch --directory=ps3recomp --strip=1 < ${./rotqbyi-microstep.patch}
     patch --directory=ps3recomp --strip=1 < ${./draw-engine-method-runs.patch}
     patch --directory=ps3recomp --strip=1 < ${./walker-phase-stats.patch}
     patch --directory=ps3recomp --strip=1 < ${./walker-2d-inline-run.patch}
