@@ -44,7 +44,8 @@ in
       # nixpkgs secretspec, unless the HM secretspec module is enabled —
       # it installs the flake package itself, and two versions in one
       # buildEnv profile conflict on bin/secretspec.
-      packages = with pkgs;
+      packages =
+        with pkgs;
         [
           ast-grep
           (pkgs.callPackage ../../../pkgs/toyvo-neovim { })

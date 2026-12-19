@@ -49,14 +49,15 @@
   # injection into HM activation is needed. Runs before the upstream
   # `secretspec` activation entry that performs the refresh.
   home.activation.secretspec-protonpass-login = lib.hm.dag.entryBefore [ "secretspec" ] ''
-    if ! run pass-cli info >/dev/null 2>&1; then
+    pass_cli=${pkgs.proton-pass-cli}/bin/pass-cli
+    if ! run $pass_cli info >/dev/null 2>&1; then
       echo "secretspec HM: pass-cli session missing/expired, re-logging in with PAT" >&2
       pat_file="$HOME/.local/state/protonpass/proton-pass-pat"
       if [ -f "$pat_file" ]; then
         IFS= read -r PROTON_PASS_PERSONAL_ACCESS_TOKEN < "$pat_file"
         export PROTON_PASS_PERSONAL_ACCESS_TOKEN
-        run pass-cli logout --force >/dev/null 2>&1 || true
-        run pass-cli login || echo "secretspec HM: WARNING pass-cli login failed; refresh may fail" >&2
+        run $pass_cli logout --force >/dev/null 2>&1 || true
+        run $pass_cli login || echo "secretspec HM: WARNING pass-cli login failed; refresh may fail" >&2
       else
         echo "secretspec HM: WARNING $pat_file missing; refresh will fail" >&2
       fi
