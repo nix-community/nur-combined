@@ -5,15 +5,15 @@
     "repo": "ppy/osu",
     "query": "[0].tag_name"
   },
-  "version": "2026.1215.1-tachyon",
+  "version": "2026.1219.1-tachyon",
   "platforms": {
     "x86_64-linux": {
       "file": "osu.AppImage",
-      "hash": "sha256-bLjkmNEbCf8JHZ2irNy2Cdl/hl99gCKXWiyHuTKbUKw="
+      "hash": "sha256-AcZ7BizE6IAhHAy3mCkCQLSxDRtAy/XfBGQhiWlO/fk="
     },
     "aarch64-darwin": {
       "file": "osu.app.Apple.Silicon.zip",
-      "hash": "sha256-d+Ivdbm0XA8cgWorDF1Eh5qSl+fZRgQQJqW2qvVrA7c=",
+      "hash": "sha256-JdqlRk7tvRyJfmokJueYLit3bowa0S7kq5ZV0jANP0c=",
       "unpack": true
     }
   }

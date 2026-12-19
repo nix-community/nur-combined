@@ -7,10 +7,10 @@
     "tag_prefix": "native-v",
     "tag_filter": "^native-v"
   },
-  "version": "0.6.2",
+  "version": "0.6.3",
   "asset": {
     "file": "Nexus-x86_64.AppImage",
-    "hash": "sha256-FLxoRTYdpsPnPDABZbGiJV6y24MJt2yp0cv7UC7l1ew=",
+    "hash": "sha256-vowIwZjdWwV0LYoSnf9PWRZINCLjq4zhdanOCPE1GiA=",
     "unpack": false
   }
 }

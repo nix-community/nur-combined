@@ -8,15 +8,15 @@
     "tag_filter": "^v",
     "query": ".find(r => r.assets.some(a => /\\.(AppImage|dmg)$/.test(a.name)))?.tag_name"
   },
-  "version": "0.9.8",
+  "version": "0.9.9",
   "platforms": {
     "x86_64-linux": {
       "file": "ElixirOffice-{version}-x86_64.AppImage",
-      "hash": "sha256-JCA+L23E2Coa6O9xZEskzN3TTKUHz7Mv3CJx+ZaMHXA="
+      "hash": "sha256-nnAgJ+u+6BKF7nHAEQPg9HqBVlGDl4JbZdQ8bbXy53w="
     },
     "aarch64-darwin": {
       "file": "ElixirOffice-{version}-mac-arm64.dmg",
-      "hash": "sha256-OTVHLA/zQcXHFIMwZFCrdrnUZWl0SvXjf8bk14VYomk="
+      "hash": "sha256-vS6hbR33GGPPB3kZdB0/SIUAW5pMjAYuZaHdHkcSm8E="
     }
   }
 }
