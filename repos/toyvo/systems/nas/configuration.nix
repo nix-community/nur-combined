@@ -574,7 +574,7 @@ in
       "repo-maintainer.env" = {
         units = [ "repo-maintainer.service" ];
         content = ''
-          FORGEJO_TOKEN=${config.services.secretspec.secrets.REPO_MAINTAINER_FORGEJO_TOKEN.placeholder}
+          FORGEJO_TOKEN=${config.services.secretspec.secrets.FORGEJO_TOYVO_TOKEN.placeholder}
           OPENCODE_GO_API_KEY=${config.services.secretspec.secrets.OPENCODE_API_KEY.placeholder}
         '';
       };
