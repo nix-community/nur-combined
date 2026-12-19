@@ -14,11 +14,5 @@ in
 {
   command = map toString (pkgs.lib.toList (script.command or script));
   inherit snapshot;
-  env = {
-    UPDATE_NIX_NAME = target.name;
-    UPDATE_NIX_PNAME = target.pname;
-    UPDATE_NIX_OLD_VERSION = target.version;
-    UPDATE_NIX_ATTR_PATH = attrPath;
-  };
   identity = if snapshot && target.src ? rev then target.src.rev else target.version;
 }

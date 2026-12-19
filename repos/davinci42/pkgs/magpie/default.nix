@@ -1,6 +1,7 @@
 {
   lib,
   stdenvNoCC,
+  versionCheckHook,
   fetchGithubRelease,
 }:
 stdenvNoCC.mkDerivation (
@@ -42,6 +43,9 @@ stdenvNoCC.mkDerivation (
       install -Dm755 "$src" "$out/bin/magpie"
       runHook postInstall
     '';
+
+    nativeInstallCheckInputs = [ versionCheckHook ];
+    doInstallCheck = true;
 
     meta = {
       description = "Local AI model gateway and agent configuration manager";

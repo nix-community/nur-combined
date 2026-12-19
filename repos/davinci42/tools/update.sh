@@ -5,7 +5,7 @@ info_json() {
   nix-instantiate --eval --strict --json tools/update-info.nix --argstr root "$PWD" --argstr name "$1"
 }
 
-run_updater() {
+run_updater() (
   local pkg="$1" target="${2:-}" detect="${3:-}"
   local info cmd=() arg
   info=$(info_json "$pkg")
@@ -15,8 +15,6 @@ run_updater() {
     # shellcheck disable=SC2016
     nix-build --no-out-link --expr '{ root, name }: let pkgs = (builtins.getFlake (toString root)).inputs.nixpkgs.legacyPackages.${builtins.currentSystem}; in pkgs.writeText "update-script" (builtins.toJSON (import ./tools/update-info.nix { inherit root name pkgs; }).command)' --argstr root "$PWD" --argstr name "$pkg" >/dev/null
   fi
-
-  eval "$(jq -r '.env | to_entries[] | "export \(.key)=\(.value | @sh)"' <<<"$info")"
 
   local is_nix_update=0
   [[ "$(basename "${cmd[0]}")" == "nix-update" ]] && is_nix_update=1
@@ -33,7 +31,7 @@ run_updater() {
   fi
 
   "${cmd[@]}"
-}
+)
 
 cmd_update() {
   local pkg="$1" target="${2:-}"
@@ -143,6 +141,5 @@ action="${1:?action required}"; shift
 case "$action" in
   update) cmd_update "$@" ;;
   check-updates) cmd_check_updates "$@" ;;
-  detect) run_updater "$1" "" 1 ;;
   *) echo "Unknown action: $action" >&2; exit 2 ;;
 esac
