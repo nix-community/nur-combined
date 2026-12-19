@@ -1,0 +1,31 @@
+name: Build and populate cache
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v30
+        with:
+          nix_path: nixpkgs=channel:nixpkgs-unstable
+
+      - name: Evaluate NUR compatibility
+        run: |
+          NIXPKGS_PATH=$(nix-instantiate --find-file nixpkgs)
+          nix-env -f . -qa \* --meta --xml --allowed-uris https://static.rust-lang.org --option restrict-eval true --option allow-import-from-derivation true --drv-path --show-trace -I "nixpkgs=${NIXPKGS_PATH}" -I . > /dev/null
+
+      - name: Build paymos-cli
+        run: |
+          nix-build -A paymos-cli
+          ./result/bin/paymos --help || ./result/bin/paymos version || true
+
+      - name: Build and test paymos-cpp-sdk
+        run: nix-build -A paymos-cpp-sdk
