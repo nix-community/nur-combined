@@ -3,16 +3,16 @@ go = '1.27.3'
 
 [mod]
   [mod.'github.com/coder/websocket']
-    version = 'v1.8.15'
-    hash = 'sha256-6QnIQMMUSzrDXaUfO+9cl4uDh0SHizFUf4GpHmJedtk='
+    version = 'v1.8.17'
+    hash = 'sha256-nu8S20aKvK/lAc5SxARUHce9a54q7Iog5rJy2HWlsEo='
 
   [mod.'github.com/gofrs/flock']
     version = 'v0.13.2'
     hash = 'sha256-g+hsU7IRIavPUXe7EdoATSCIUZTGg1ZJRo/Wamzc2rk='
 
   [mod.'golang.org/x/sys']
-    version = 'v0.49.0'
-    hash = 'sha256-/1S3yy3in72ygZT1CKymvOzJZqCMYiGSqZDfvSyB3LI='
+    version = 'v0.51.0'
+    hash = 'sha256-VwpekRCcFYNHyIV2SEU1sy4ws1DkDI19wj2zzkee6Sc='
 
 [cacheModules]
   [cacheModules.'github.com/coder/websocket']
