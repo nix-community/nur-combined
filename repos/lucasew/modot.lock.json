@@ -372,6 +372,13 @@
     },
     {
       "kind": "tool",
+      "ref": "mise:jq",
+      "depName": "",
+      "currentValue": "1.8.2",
+      "datasource": ""
+    },
+    {
+      "kind": "tool",
       "ref": "registry:android-platform-tools",
       "depName": "",
       "currentValue": "37.0.1",

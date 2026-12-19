@@ -1,0 +1,29 @@
+#!/bin/sh
+# Launch the raw Spawn AppImage without unpacking it manually.
+# steam-run supplies the FHS /bin/bash that AppRun expects; the AppImage
+# runtime's extract-and-run path avoids needing a FUSE mount here.
+NIX_LD_LIBS=/run/current-system/sw/share/nix-ld/lib
+if [ ! -d "$NIX_LD_LIBS" ]; then
+  NIX_LD_LIBS=/nix/store/q87d3byy95i1qsq62np7b5chcxq76qn8-ld-library-path/share/nix-ld/lib
+fi
+
+# Remote Play captures via SHM on this hybrid-GPU setup; 4K capture caps
+# the stream near 30 FPS. Use 1080p while playing through Steam and restore
+# the preferred (4K) mode when the app exits.
+LOW_RES=0
+if [ -n "${SteamGameId:-}${SteamAppId:-}" ]; then
+  if /run/current-system/sw/bin/wlr-randr --output HDMI-A-1 --mode 1920x1080@60.000000Hz >/dev/null 2>&1; then
+    LOW_RES=1
+  fi
+fi
+
+/run/current-system/sw/bin/steam-run env \
+  APPIMAGE_EXTRACT_AND_RUN=1 \
+  LD_LIBRARY_PATH="$NIX_LD_LIBS:/run/opengl-driver/lib" \
+  /home/lucasew/Applications/Spawn-latest.AppImage --ozone-platform=x11 "$@"
+status=$?
+
+if [ "$LOW_RES" = 1 ]; then
+  /run/current-system/sw/bin/wlr-randr --output HDMI-A-1 --preferred >/dev/null 2>&1 || true
+fi
+exit "$status"

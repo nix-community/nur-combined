@@ -1,0 +1,14 @@
+#!/bin/sh
+# Helium launcher for the earth (modded) Steam shortcut.
+# Steam's runtime/FHS environment bypasses NixOS's nix-ld interpreter path
+# handling, so point the dynamic linker at the nix-ld library directory.
+NIX_LD_LIBS=/run/current-system/sw/share/nix-ld/lib
+if [ ! -d "$NIX_LD_LIBS" ]; then
+  NIX_LD_LIBS=/nix/store/q87d3byy95i1qsq62np7b5chcxq76qn8-ld-library-path/share/nix-ld/lib
+fi
+export LD_LIBRARY_PATH="$NIX_LD_LIBS:/run/opengl-driver/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# Steam's unit sets WAYLAND_DISPLAY=:0, which is not a socket here; fall back to X11.
+if [ -n "$WAYLAND_DISPLAY" ] && [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$WAYLAND_DISPLAY" ]; then
+  unset WAYLAND_DISPLAY
+fi
+exec /home/lucasew/.local/bin/modot open lazy --home --bin helium helium-browser -- "$@" --ozone-platform=x11

@@ -140,6 +140,11 @@ lazy_tools: {
 		global: true
 		bins: ["jless"]
 	}
+	jq: {
+		ref: "mise:jq"
+		global: true
+		bins: ["jq"]
+	}
 	gh: {
 		ref: "github:cli/cli"
 		global: true
@@ -226,6 +231,10 @@ modules: {
 	fontconfig: {
 		input: "self:modules/fontconfig"
 		enable:      true
+	}
+	game_spawn: {
+		input:  "self:modules/game_spawn"
+		enable: runtime.goos == "linux"
 	}
 	
 	script_directory: {input: "self:modules/script-directory", enable: true}

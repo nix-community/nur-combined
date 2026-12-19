@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+wayland_display="${WAYLAND_DISPLAY:-}"
+if [[ -z "$wayland_display" || ! -S "$runtime_dir/$wayland_display" ]]; then
+  for sock in "$runtime_dir"/wayland-*; do
+    [[ -S "$sock" ]] || continue
+    wayland_display="$(basename "$sock")"
+    break
+  done
+fi
+
+exec systemd-run --user \
+  -E DISPLAY=:0 \
+  -E "WAYLAND_DISPLAY=${wayland_display:-wayland-1}" \
+  -E GBM_BACKENDS_PATH=/run/opengl-driver/lib/gbm \
+  -u steam steam -pipewire -pipewire-dmabuf "$@"

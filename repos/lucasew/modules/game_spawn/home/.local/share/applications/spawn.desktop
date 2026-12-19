@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Spawn
+Comment=Spawn Desktop App
+Exec=/home/lucasew/.local/bin/spawn --no-sandbox %U
+Icon=/home/lucasew/Applications/Spawn.AppDir/usr/share/icons/hicolor/512x512/apps/spawn-desktop.png
+Terminal=false
+Categories=Game;
+StartupWMClass=spawn-desktop
+MimeType=x-scheme-handler/spawn;

@@ -1,3 +1,10 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-systemd-run --user -E DISPLAY=:0 -E WAYLAND_DISPLAY=:0 -u steam steam
+# The Steam Remote Play launcher lives in the game_spawn modot module
+# (~/.local/bin/launch_steam). Keep this SD entry as a thin bridge.
+if [[ -x "$HOME/.local/bin/launch_steam" ]]; then
+  exec "$HOME/.local/bin/launch_steam" "$@"
+fi
+
+systemd-run --user -E DISPLAY=:0 -E WAYLAND_DISPLAY=:0 -u steam steam "$@"
