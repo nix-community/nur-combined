@@ -10,8 +10,8 @@
     "hash": "sha256-HMdVw7b+bOnsRV9FJjko0qW8k6Ep5K+ri+nwCFB707A="
   },
   "ggml": {
-    "rev": "5db9ef67837ac4595b7d1470ef8070bf6c69b0f3",
-    "url": "https://codeload.github.com/leejet/ggml/tar.gz/5db9ef67837ac4595b7d1470ef8070bf6c69b0f3",
-    "hash": "sha256-pFOt+hUOwysgKxljl1kFftV7oP3hCfWV+RrzyNolTPM="
+    "rev": "3cbf201fbbbd6fadf41a9fae10a972d996a1329a",
+    "url": "https://codeload.github.com/leejet/ggml/tar.gz/3cbf201fbbbd6fadf41a9fae10a972d996a1329a",
+    "hash": "sha256-8qrBiqKe1+VGd7q/oahMrI6tdtAb5MEjAP8emx+cpRw="
   }
 }
