@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  date = "2026-12-17";
-  rev = "eede1fd60293f2d2b49d4cbd7fb884b493e27854";
+  date = "2026-12-19";
+  rev = "024fb12d91dea0910ab86b8b587e8f61be99231d";
   src = fetchzip {
-    url = "https://codeload.github.com/Supreeeme/xwayland-satellite/tar.gz/eede1fd60293f2d2b49d4cbd7fb884b493e27854";
-    hash = "sha256-93Knofs1oM9JxC6/+agzL1f+KUGgI3bh4ZFUAVTUxxA=";
+    url = "https://codeload.github.com/Supreeeme/xwayland-satellite/tar.gz/024fb12d91dea0910ab86b8b587e8f61be99231d";
+    hash = "sha256-NEM0hh36LeO4aCwId1ImXkFNyww7MeBv8WG5YzN7/88=";
     extension = "tar.gz";
   };
 in
