@@ -19,6 +19,7 @@ let
       pkgs.kubectl
       pkgs.python3
       pkgs.coreutils
+      pkgs.proton-pass-cli
     ];
     text = ''
       export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
@@ -43,16 +44,20 @@ let
           for k in $keys; do echo "would sync $app $secret/$k (ns $ns)"; done
           continue
         fi
-        {
-          if ! kubectl get secret "$secret" -n "$ns" >/dev/null 2>&1; then
-            kubectl create secret generic "$secret" -n "$ns" --from-literal=placeholder=unset --dry-run=client -o yaml | kubectl apply -n "$ns" -f -
-          fi
-          for k in $keys; do
-            $secretspec -f "$toml" get "$k" -P default -p protonpass | $secretspec -f "$toml" set "$k" -P default -p kube --from-file -
-          done
-          kubectl patch secret "$secret" -n "$ns" -p '{"stringData":{"placeholder":null}}' >/dev/null 2>&1 || true
-        } || status=1
-        echo "sync: $app $secret done"
+        app_status=0
+        if ! kubectl get secret "$secret" -n "$ns" >/dev/null 2>&1; then
+          kubectl create secret generic "$secret" -n "$ns" --from-literal=placeholder=unset --dry-run=client -o yaml | kubectl apply -n "$ns" -f - || app_status=1
+        fi
+        for k in $keys; do
+          $secretspec -f "$toml" get "$k" -P default -p protonpass | $secretspec -f "$toml" set "$k" -P default -p kube --from-file - || app_status=1
+        done
+        kubectl patch secret "$secret" -n "$ns" -p '{"stringData":{"placeholder":null}}' >/dev/null 2>&1 || true
+        if [ "$app_status" = 0 ]; then
+          echo "sync: $app $secret done"
+        else
+          echo "sync: $app $secret FAILED" >&2
+          status=1
+        fi
       done
       exit $status
     '';
@@ -85,6 +90,7 @@ in
         "PROTON_PASS_SESSION_DIR=/var/lib/secretspec/pass-session"
         "HOME=/var/lib/secretspec/home"
         "KUBECONFIG=/etc/rancher/k3s/k3s.yaml"
+        "SECRETSPEC_PROTONPASS_CLI_PATH=${pkgs.proton-pass-cli}/bin/pass-cli"
       ];
       ReadWritePaths = [
         "/var/lib/secretspec/pass-session"

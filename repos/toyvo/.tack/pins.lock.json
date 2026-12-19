@@ -289,9 +289,9 @@
     "type": "github",
     "owner": "cachix",
     "repo": "secretspec",
-    "rev": "7ce44e722a313dbb77d1039c916bda68b98b7ebd",
-    "narHash": "sha256-Tf7eXLLncfhVEtaPbxxTm2MNfnRowwxzr4URWqJSj3Y=",
-    "lastModified": 1796654954,
+    "rev": "9db961fae53a38a387807d9421d755ac427b6d83",
+    "narHash": "sha256-EIJlUz6y6M4/Ek8XQf4TmHWGq0abwqj6hBXgvOtaqXQ=",
+    "lastModified": 1797704454,
     "public": true
   },
   "sops-nix": {
