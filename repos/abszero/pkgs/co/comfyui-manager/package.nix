@@ -6,7 +6,7 @@
 }:
 stdenvNoCC.mkDerivation (final: {
   pname = "comfyui-manager";
-  version = "4.6";
+  version = "4.7";
 
   src = fetchFromGitHub {
     owner = "Comfy-Org";
