@@ -4,10 +4,10 @@
 }:
 python3Packages.buildPythonPackage rec {
   pname = "pysubs2";
-  version = "1.8.1";
+  version = "1.9.1";
   src = python3Packages.fetchPypi {
     inherit pname version;
-    sha256 = "sha256-rzoohkPah9trsT295w6UyVcHZcyPZCOxwh3hHxbXNNo=";
+    sha256 = "sha256-fClWeA1Q5UPSYfV0F77QZySScuk52hDb1EmiRGuZk68=";
   };
   pyproject = true;
   build-system = with python3Packages; [ hatchling ];

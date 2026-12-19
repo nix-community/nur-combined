@@ -6,32 +6,30 @@
 }:
 python312Packages.buildPythonPackage rec {
   pname = "ffsubsync";
-  version = "0.4.31";
+  version = "0.5.1";
   src = python312Packages.fetchPypi {
     inherit pname version;
-    sha256 = "sha256-mgH3m8EkO4pVJC37eDLQqTMU44b3AGK5nKM6xkQPksc=";
+    sha256 = "sha256-kaV3JNlYOfLoYXWIUuMgeJ+wA8T4w0MrPs2SjZ32XrU=";
   };
   pyproject = true;
   build-system = with python312Packages; [ setuptools ];
+  # The sdist omits requirements.txt, which setup.py reads. Upstream depends on
+  # webrtcvad-wheels; nixpkgs packages the same module as webrtcvad.
   preBuild = ''
     rm ffsubsync/ffsubsync_gui.py
     cat > requirements.txt << EOF
     auditok==0.1.5
-    chardet;python_version>='3.7'
+    chardet
     charset_normalizer
     faust-cchardet
     ffmpeg-python
-    future>=0.18.2
     numpy>=1.12.0
-    pysubs2;python_version<'3.7'
-    pysubs2>=1.2.0;python_version>='3.7'
+    pysubs2>=1.2.0
     rich
-    six
     srt>=3.0.0
     tqdm
     typing_extensions
-    webrtcvad;platform_system!='Windows'
-    webrtcvad-wheels;platform_system=='Windows'
+    webrtcvad
     EOF
   '';
   propagatedBuildInputs =
@@ -40,11 +38,8 @@ python312Packages.buildPythonPackage rec {
       charset-normalizer
       faust-cchardet
       ffmpeg-python
-      future
       numpy
       rich
-      setuptools
-      six
       srt
       tqdm
       typing-extensions

@@ -7,14 +7,14 @@
 }:
 rustPlatform.buildRustPackage rec {
   pname = "neocities-deploy";
-  version = "0.1.31";
+  version = "0.2.0";
   src = fetchFromGitHub {
     owner = "kugland";
     repo = "neocities-deploy";
     tag = "v${version}";
-    hash = "sha256-pKBp4qQIuYi+XzUqHaQV5K+DNTHvUJ6D33I2gBPw3d8=";
+    hash = "sha256-kGVaCr+n3F2tQX5nFISLPwa4BYsKjd8vrcugZN9TT9o=";
   };
-  cargoHash = "sha256-o/2WHIU2h2h9tiglBWEDTn6xR+bPcK7SgNCLHXkKwvU=";
+  cargoHash = "sha256-tfWdhpmsNsOJJpPbOCTEzJ9toVpLZEeuO04wYEpdDsw=";
   # ureq's rustls uses aws-lc-rs; nixpkgs builds aws-lc-sys against a system
   # AWS-LC, which its build script finds through pkg-config.
   nativeBuildInputs = [ pkg-config ];
@@ -24,7 +24,7 @@ rustPlatform.buildRustPackage rec {
   meta = with lib; {
     description = "A command-line tool for deploying your Neocities site";
     homepage = "https://github.com/kugland/neocities-deploy";
-    license = licenses.gpl3;
+    license = licenses.gpl3Plus;
     maintainers = [ maintainers.kugland ];
     mainProgram = "neocities-deploy";
   };

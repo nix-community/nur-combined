@@ -6,12 +6,12 @@
 }:
 let
   pname = "cursor";
-  version = "3.33.38";
+  version = "3.35.11";
   sources = {
-    x86_64.url = "https://downloads.cursor.com/production/a8bfc87b85413db79ee7568771c0de26b85f5150/linux/x64/Cursor-3.33.38-x86_64.AppImage";
-    x86_64.hash = "sha256-mipKhW/vOxfTy8Nthg4YRwVVoHcONJbw0HL2eiTlgZw=";
-    aarch64.url = "https://downloads.cursor.com/production/a8bfc87b85413db79ee7568771c0de26b85f5150/linux/arm64/Cursor-3.33.38-aarch64.AppImage";
-    aarch64.hash = "sha256-NPbJd7Dk2cs8sFArJhqy5dTRuNaSNq+cyRkCSJUcrTU=";
+    x86_64.url = "https://downloads.cursor.com/production/5f33098fd15d430a926ed47b4670d4ee2d1ee805/linux/x64/Cursor-3.35.11-x86_64.AppImage";
+    x86_64.hash = "sha256-zKnn2BIQuyx3zu7au9t8DWJePcneM/tT6bqZhacgB+s=";
+    aarch64.url = "https://downloads.cursor.com/production/5f33098fd15d430a926ed47b4670d4ee2d1ee805/linux/arm64/Cursor-3.35.11-aarch64.AppImage";
+    aarch64.hash = "sha256-jquYHJ33wC8WzhDWozyvFrsJjwIzlh4Hx5bhdD6S0fg=";
   };
   src = fetchurl (
     if stdenv.hostPlatform.isx86_64 then
