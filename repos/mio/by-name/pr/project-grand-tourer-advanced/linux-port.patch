@@ -1,28 +1,8 @@
-From: nurpkgs
-Subject: [PATCH] Build and run the port on Linux with the Vulkan RSX backend
-
-The upstream port is Windows/Direct3D 12 only. This patch keeps the Windows
-build unchanged and adds a Linux build against ps3recomp's Vulkan RSX backend:
-
-- CMakeLists.txt links the Vulkan backend instead of D3D12 and leaves out the
-  Direct3D 12 sources (the Dear ImGui backend, the D3D12 entry point check).
-- windows.h resolves to ps3recomp's POSIX Win32 shim, and gt6_posix_compat.h
-  supplies the few names the shim does not.
-- Host-source diagnostics that walk PE headers, the TEB or the foreground
-  window are compiled out or answer "not available".
-- The F2 menu (Dear ImGui on the D3D12 renderer) is replaced by stubs that
-  keep its settings at their defaults.
-- The x86-64-v3 branch passes -ffp-contract=off with the clang-cl spelling; on
-  POSIX the driver takes "/clang:..." as a file name, so use the plain flag.
-diff -ruN a/CMakeLists.txt b/CMakeLists.txt
---- a/CMakeLists.txt	2026-12-14 11:45:37.000000000 +1100
-+++ b/CMakeLists.txt	2026-12-14 13:53:40.884475089 +1100
-@@ -289,17 +289,27 @@
- # port) drawn by the live renderer. The ImGui include directory is scoped to these sources (see the SPU note below:
- # a target-wide include would rebuild every lifted TU).
- set(GT6_MENU_SOURCES
-+    gt6_menu_engine.cpp
-     gt6_menu_ui.cpp
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7834bd7..052b32a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -302,13 +302,22 @@ set(GT6_MENU_SOURCES
      third_party/imgui/imgui.cpp
      third_party/imgui/imgui_draw.cpp
      third_party/imgui/imgui_tables.cpp
@@ -37,36 +17,36 @@ diff -ruN a/CMakeLists.txt b/CMakeLists.txt
 +    # The menu's engine edits Direct3D 12 state and its UI is drawn by the live
 +    # D3D12 renderer; the Linux port has neither yet. The stubs below keep the
 +    # settings the rest of the port reads at their defaults.
-+    list(REMOVE_ITEM GT6_MENU_SOURCES gt6_menu_ui.cpp gt6_menu_engine.cpp)
-+    list(APPEND GT6_MENU_SOURCES gt6_linux_menu_stubs.cpp)
++    list(REMOVE_ITEM GT6_MENU_SOURCES "${GT6_SRC_DIR}/gt6_menu_ui.cpp")
++    list(APPEND GT6_MENU_SOURCES "${GT6_SRC_DIR}/gt6_linux_menu_stubs.cpp")
 +endif()
  set_source_files_properties(${GT6_MENU_SOURCES} PROPERTIES
      INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
  
  add_executable(${PROJECT_NAME}
--    gt6_cpu_check.c
-     main.cpp
-     stubs.cpp
-     gt6_host.cpp
-@@ -307,7 +317,6 @@
-     gt6_wall_sense.cpp
-     gt6_ai_lights.cpp
-     gt6_patch_caves.cpp
--    gt6_menu_engine.cpp
+-    "${GT6_SRC_DIR}/gt6_cpu_check.c"
+     "${GT6_SRC_DIR}/main.cpp"
+     "${GT6_SRC_DIR}/stubs.cpp"
+     "${GT6_SRC_DIR}/gt6_host.cpp"
+@@ -319,7 +328,6 @@ add_executable(${PROJECT_NAME}
+     "${GT6_SRC_DIR}/gt6_upscale_host.cpp"
+     "${GT6_SRC_DIR}/gt6_shds_scanner.cpp"
+     "${GT6_SRC_DIR}/gt6_patch_caves.cpp"
+-    "${GT6_SRC_DIR}/gt6_menu_engine.cpp"
      ${GT6_MENU_SOURCES}
      ${PS3RECOMP_SCAFFOLD}
      ${HLE_NID_TABLE}
-@@ -568,6 +577,9 @@
+@@ -583,6 +591,9 @@ set_target_properties(${PROJECT_NAME} PROPERTIES LINKER_LANGUAGE CXX)
  # anything a POSIX linker can find; the D3D12 backend's own imports come in
  # through the #pragma comment(lib) in libs/video/rsx_d3d12_backend.c.
  if(WIN32)
 +    # The CPU check is the executable's own entry point (linker /ENTRY); the
 +    # POSIX host starts at main() and has no MessageBox to report to.
-+    target_sources(${PROJECT_NAME} PRIVATE gt6_cpu_check.c)
++    target_sources(${PROJECT_NAME} PRIVATE "${GT6_SRC_DIR}/gt6_cpu_check.c" "${GT6_SRC_DIR}/gt6_menu_engine.cpp")
      # Decode the game's H.264 access units with the Windows hardware video
      # decoder. Guest APIs retain their PS3 memory/PTS contracts.
      target_sources(ps3recomp_runtime PRIVATE "${PS3RECOMP_DIR}/libs/codec/vdec_mf.cpp")
-@@ -581,6 +593,22 @@
+@@ -596,6 +607,22 @@ if(WIN32)
      )
  endif()
  
@@ -89,7 +69,7 @@ diff -ruN a/CMakeLists.txt b/CMakeLists.txt
  # ---------------------------------------------------------------------------
  # Compiler-specific flags
  # ---------------------------------------------------------------------------
-@@ -588,6 +616,10 @@
+@@ -603,6 +630,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
      target_compile_options(${PROJECT_NAME} PRIVATE
          -Wall -Wextra -Wno-unused-parameter
          -fno-strict-aliasing
@@ -100,10 +80,7 @@ diff -ruN a/CMakeLists.txt b/CMakeLists.txt
          # The lift spells PPC arithmetic as signed C arithmetic, which must wrap;
          # without this, clang exploits overflow UB (e.g. folds "x*x < 0" to false).
          -fwrapv
-diff -ruN a/CMakeLists.txt b/CMakeLists.txt
---- a/CMakeLists.txt
-+++ b/CMakeLists.txt
-@@ -662,7 +662,14 @@
+@@ -645,7 +676,14 @@ set(GT6_PPU_ARCH "OFF" CACHE STRING "Instruction set of the lifted PPU code and
  set(_gt6_tuned_targets ${PROJECT_NAME} ps3recomp_runtime)
  if(GT6_PPU_ARCH STREQUAL "V3" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
      foreach(_t ${_gt6_tuned_targets})
@@ -119,11 +96,11 @@ diff -ruN a/CMakeLists.txt b/CMakeLists.txt
      endforeach()
  endif()
  # [GT6 0232] gt6_cpu_check.c is the exe's real entry point (/ENTRY) and checks CPUID / XGETBV before any code that was
-
-diff -ruN a/gt6_host.cpp b/gt6_host.cpp
---- a/gt6_host.cpp	2026-12-14 11:45:37.000000000 +1100
-+++ b/gt6_host.cpp	2026-12-14 13:47:07.120168413 +1100
-@@ -272,7 +272,11 @@
+diff --git a/src/gt6_host.cpp b/src/gt6_host.cpp
+index 1705d0f..7eba270 100644
+--- a/src/gt6_host.cpp
++++ b/src/gt6_host.cpp
+@@ -272,7 +272,11 @@ void dt_hist(unsigned addr, ppu_context* ctx, int period_s)
      uint32_t k[3] = { 0, 0, 0 }; int n = 0;
      const uint32_t sp = (uint32_t)ctx->gpr[1];
      if (block) k[n++] = (uint32_t)ctx->lr;           /* the heap path that asks for the block */
@@ -135,7 +112,7 @@ diff -ruN a/gt6_host.cpp b/gt6_host.cpp
          for (uint32_t a = sp; n < 3 && a < sp + 0x1000; a += 4) {
              if ((!(a & 0xFFF) || a == sp) && !peek_ok(a, 4)) break;
              const uint32_t v = peek32(a);
-@@ -280,7 +284,12 @@
+@@ -280,7 +284,12 @@ void dt_hist(unsigned addr, ppu_context* ctx, int period_s)
              if ((v >= 0xA1EB00 && v < 0xA1F100) || (v >= 0xAEFD00 && v < 0xB0E000)) continue;   /* operator new, heap */
              k[n++] = v;
          }
@@ -148,9 +125,11 @@ diff -ruN a/gt6_host.cpp b/gt6_host.cpp
          static LONG once = 0;
          if (!InterlockedExchange(&once, 1)) fprintf(stderr, "[gt6-heap-hist] stack scan faulted (func_%08X tid=%u r1=0x%08X)\n", addr, (unsigned)ctx->thread_id, sp);
      }
-diff -ruN a/gt6_linux_menu_stubs.cpp b/gt6_linux_menu_stubs.cpp
---- a/gt6_linux_menu_stubs.cpp	1970-01-01 10:00:00.000000000 +1000
-+++ b/gt6_linux_menu_stubs.cpp	2026-12-14 13:48:51.995594466 +1100
+diff --git a/src/gt6_linux_menu_stubs.cpp b/src/gt6_linux_menu_stubs.cpp
+new file mode 100644
+index 0000000..2f34e32
+--- /dev/null
++++ b/src/gt6_linux_menu_stubs.cpp
 @@ -0,0 +1,25 @@
 +/*
 + * GT6 native port -- the in-game menu on Linux.
@@ -177,9 +156,11 @@ diff -ruN a/gt6_linux_menu_stubs.cpp b/gt6_linux_menu_stubs.cpp
 +
 +extern "C" void gt6_menu_install(void) { }
 +extern "C" void gt6_menu_bank_book(uint32_t plain, uint32_t size) { (void)plain; (void)size; }
-diff -ruN a/gt6_posix_compat.h b/gt6_posix_compat.h
---- a/gt6_posix_compat.h	1970-01-01 10:00:00.000000000 +1000
-+++ b/gt6_posix_compat.h	2026-12-14 13:49:52.741841246 +1100
+diff --git a/src/gt6_posix_compat.h b/src/gt6_posix_compat.h
+new file mode 100644
+index 0000000..4d26afe
+--- /dev/null
++++ b/src/gt6_posix_compat.h
 @@ -0,0 +1,115 @@
 +/*
 + * GT6 native port -- the last few Win32 names the host runner uses that
@@ -296,18 +277,19 @@ diff -ruN a/gt6_posix_compat.h b/gt6_posix_compat.h
 +
 +#endif /* !_WIN32 */
 +#endif /* GT6_POSIX_COMPAT_H */
-diff -ruN a/main.cpp b/main.cpp
---- a/main.cpp	2026-12-14 11:45:37.000000000 +1100
-+++ b/main.cpp	2026-12-14 13:43:18.371552901 +1100
-@@ -24,6 +24,7 @@
- extern "C" void gt6_menu_install(void);
+diff --git a/src/main.cpp b/src/main.cpp
+index 28f7279..3d4495c 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -30,6 +30,7 @@ extern "C" void gt6_menu_install(void);
+ extern "C" void gt6_menu_apply_boot_video_settings(void);
  
  #include "win32_compat.h"
 +#include "gt6_posix_compat.h"
  #include "ps3recomp/include/ps3emu/ps3_ftrace.h"
  #include "ps3recomp/include/ps3emu/ps3_ab.h"   /* [GT6 0164] the in-run A/B */
- 
-@@ -47,8 +48,16 @@
+ #include "ps3recomp/libs/video/cellGcmSys.h"   /* [GT6 0154] cellGcm_kick_stats_take */
+@@ -54,8 +55,16 @@ void     rsx_live_draw_set_present_nowait(int on);
  void     rsx_live_draw_set_video_active(int active);
  int      ps3_vdec_has_open_decoder(void);
  unsigned long long ps3_qpc_us(void);
@@ -324,7 +306,7 @@ diff -ruN a/main.cpp b/main.cpp
  void     ppu_report_guest_lrs(void);          /* every guest thread's lr/r3/sp */
  void     ps3_fiber_contexts_report(void);     /* cellFiber.c: active fiber stacks */
  extern void (*g_ppu_fs_open_hook)(const char* guest_path);
-@@ -91,9 +100,20 @@
+@@ -102,9 +111,20 @@ extern unsigned (*g_ps3_samp_frame_fn)(void); /* runtime/ppu/ppu_loader.cpp: the
  /* ---------------------------------------------------------------------------
   * RSX present backend
   * -----------------------------------------------------------------------*/
@@ -345,7 +327,7 @@ diff -ruN a/main.cpp b/main.cpp
  
  extern "C" int      rsx_live_draw_enabled(void);
  extern "C" int      rsx_live_draw_init(void* hwnd, uint32_t w, uint32_t h,
-@@ -1045,6 +1065,7 @@
+@@ -1187,6 +1207,7 @@ static LONG WINAPI vm_commit_veh(EXCEPTION_POINTERS* ep)
   * return addresses nearest its top are printed as offsets in the executable (tools\stack_cycle.py names them from
   * the .map and shows what repeats). This runs on the thread that overflowed; the runtime gives every guest thread a
   * 256 KB guarantee for exactly this (sys_ppu_thread.c). */
@@ -353,7 +335,7 @@ diff -ruN a/main.cpp b/main.cpp
  static void crash_report_stack(const EXCEPTION_POINTERS* ep, uintptr_t mod)
  {
      const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(mod + ((const IMAGE_DOS_HEADER*)mod)->e_lfanew);
-@@ -1091,11 +1112,16 @@
+@@ -1233,11 +1254,16 @@ static LONG WINAPI crash_report(EXCEPTION_POINTERS* ep)
      fflush(stderr); fflush(stdout);
      return EXCEPTION_CONTINUE_SEARCH;
  }
@@ -370,7 +352,7 @@ diff -ruN a/main.cpp b/main.cpp
      void* frames[20];
      const USHORT n = CaptureStackBackTrace(1, 20, frames, NULL);
      const uintptr_t mod = (uintptr_t)GetModuleHandleA(NULL);
-@@ -1103,6 +1129,7 @@
+@@ -1245,6 +1271,7 @@ static void gt6_log_fatal_rvas(void)
      for (USHORT i = 0; i < n && i < 16; i++)
          fprintf(stderr, " %llX", (unsigned long long)((uintptr_t)frames[i] - mod));
      fprintf(stderr, "\n");
@@ -378,7 +360,7 @@ diff -ruN a/main.cpp b/main.cpp
      fflush(stderr);
      fflush(stdout);
  }
-@@ -1252,7 +1279,9 @@
+@@ -1394,7 +1421,9 @@ int main(int argc, char** argv)
       * UCRT setvbuf races and ensuring 0xC0000409 paths leave a [gt6-fatal]
       * line in stderr). crash_report is installed before ps3_stdio_init() so
       * ps3_stdio_on_crash chains into it and flushes before/after. */

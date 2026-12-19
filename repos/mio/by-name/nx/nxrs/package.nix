@@ -34,13 +34,13 @@
   mesa,
 }:
 let
-  version = "0.6.0-unstable-2026-12-12";
-  rev = "5ddbac7e19c0d2d49f497b762634b2cd6fbe0072";
+  version = "0.6.0-unstable-2026-12-13";
+  rev = "670ecdfbd7ec675e943d8b588710d43c6330372d";
   src = fetchFromGitHub {
     owner = "ChrisColeTech";
     repo = "nxrs";
     inherit rev;
-    hash = "sha256-CeVGFXE9oY49c+xnJHDWci8WkmdOsFKhxyI1HyZZi5Y=";
+    hash = "sha256-R0inFTNKEz5WFPFd0tZLRRh6Snw8frgGNk7kFZRLS+U=";
   };
   codecs = [
     alsa-lib
@@ -96,7 +96,7 @@ let
     pname = "nxrs-engine";
     cargoDepsName = "nxrs-${version}";
     inherit src version;
-    cargoHash = "sha256-1cgwwVrTmrrPHqP5ol2UwCAZimo+GhKllDasXtrGVrU=";
+    cargoHash = "sha256-qN8G8mg07E6L9oBJ0w5eVhVyH+hcB2XKXWPCQf+XbuE=";
     cargoBuildFlags = [
       "-p"
       "nxrs-cli"

@@ -5,7 +5,10 @@
   fetchFromGitHub,
   zlib,
   cryptopp,
-  nix-update-script,
+  coreutils,
+  git,
+  nix-update,
+  writeShellApplication,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
@@ -48,7 +51,24 @@ stdenv.mkDerivation (finalAttrs: {
     grep -F "doesn't appear to be a valid PKG" <<< "$output"
   '';
 
-  passthru.updateScript = nix-update-script { };
+  passthru.updateScript = writeShellApplication {
+    name = "update-shadps4plus";
+    runtimeInputs = [
+      coreutils
+      git
+      nix-update
+    ];
+    text = ''
+      tag=$(git ls-remote --tags --refs https://github.com/AzaharPlus/shadPS4Plus.git 'PKG_EXTRACTOR_*' \
+        | cut -d/ -f3 | sort -V | tail -n 1)
+      if [ -z "$tag" ]; then
+        echo "No PKG_EXTRACTOR tag found" >&2
+        exit 1
+      fi
+      version=$(printf '%s' "''${tag#PKG_EXTRACTOR_}" | tr '_' '.')
+      nix-update --flake --version "$version" shadps4plus "$@"
+    '';
+  };
 
   meta = {
     description = "Standalone PlayStation 4 PKG extractor";

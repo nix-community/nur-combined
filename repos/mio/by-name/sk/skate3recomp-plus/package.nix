@@ -189,13 +189,13 @@ in
 }:
 
 let
-  version = "0.8";
+  version = "0.8a";
 
   src = fetchFromGitHub {
     owner = "dougieprishpreed";
     repo = "skate3recomp-plus";
     tag = "v${version}";
-    hash = "sha256-XBI4xCX6zuCoMBdTCd18OtA3sZ2SSUOl694Ff2+Y4Ss=";
+    hash = "sha256-qN6ZL5h2FtJWy//IcE0Yu/p92lhFWJCZoFfJmDeYgxc=";
   };
 
   # The fork of rexglue the project builds against, with its patch and ImGui

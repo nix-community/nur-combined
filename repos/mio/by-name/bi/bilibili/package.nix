@@ -19,23 +19,25 @@
   libva,
   writableTmpDirAsHomeHook,
   nix-update-script,
+  nix,
+  python3,
   writeShellApplication,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "bilibili";
-  version = "1.21.0-2";
+  version = "1.21.2-1";
 
   src = fetchFromGitHub {
     owner = "msojocs";
     repo = "bilibili-linux";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-tWteIL+mDG3iP87fyaCni+mXgKDVuhJqbtmhAI0YH8E=";
+    hash = "sha256-m3w2mtTn6SQBPyP8qVjPrVKdnS8QKqH3vTNYijFFBPk=";
   };
 
   bilibiliInstaller = fetchurl {
     url = "https://dl.hdslb.com/mobile/fixed/bili_win/bili_win-install.exe";
-    hash = "sha256-slj5jUft4Fc1faLgUjKef+5K4T4njAaX0siLSYiYAfI=";
+    hash = "sha256-HVdltEjv8Bwf0j+qmBD2y14szRMJIEoD4QxisVn72+o=";
   };
 
   pnpmDeps = fetchPnpmDeps {
@@ -144,9 +146,32 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pnpmDeps;
     updateScript = writeShellApplication {
       name = "update-bilibili";
+      runtimeInputs = [
+        nix
+        python3
+      ];
       text = ''
         export UPDATE_NIX_ATTR_PATH="bilibili"
-        exec ${lib.escapeShellArgs (nix-update-script { })} "$@"
+        ${lib.escapeShellArgs (nix-update-script { })} "$@"
+
+        # The Windows installer URL has no version, so nix-update cannot refresh its hash.
+        installer_hash=$(nix store prefetch-file --json \
+          "https://dl.hdslb.com/mobile/fixed/bili_win/bili_win-install.exe" \
+          | python3 -c 'import json, sys; print(json.load(sys.stdin)["hash"])')
+        python3 - "$installer_hash" <<'PY'
+        import pathlib, re, sys
+
+        path = pathlib.Path("by-name/bi/bilibili/package.nix")
+        text = path.read_text()
+        text, count = re.subn(
+            r'(bilibiliInstaller = fetchurl \{.*?hash = ")[^"]+(")',
+            lambda match: match.group(1) + sys.argv[1] + match.group(2),
+            text, count=1, flags=re.DOTALL,
+        )
+        if count != 1:
+            raise SystemExit("update-bilibili: no bilibiliInstaller hash found")
+        path.write_text(text)
+        PY
       '';
     };
   };

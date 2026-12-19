@@ -14,6 +14,7 @@
   libxtst,
   openh264,
   lame,
+  aws-lc,
   stdenv,
   writeShellApplication,
   nix-update-script,
@@ -33,16 +34,16 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "nectarlink";
-  version = "0.1.6";
+  version = "0.1.7";
 
   src = fetchFromGitHub {
     owner = "thtbee";
     repo = "nectarlink";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-l/b7qZDpR5wkKxbVCbGdbKed4CGbrKAdgsz6NIDdBoQ=";
+    hash = "sha256-BYSZc0yi/Y40btxmbasreTKGgRM6AV4aT4p0noFeyv4=";
   };
 
-  cargoHash = "sha256-YKW+XhgpWT65uPuG/JpeRzBKn2bYwIrWtHZF4lNSe40=";
+  cargoHash = "sha256-LqyHucoy3lgOoQTanr5000KuxWG0RXwZL3XSSijseoQ=";
 
   nativeBuildInputs = [
     pkg-config
@@ -52,6 +53,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ];
 
   buildInputs = [
+    aws-lc
     qtEnv
     qt6.qtbase
     qt6.qtdeclarative

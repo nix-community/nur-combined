@@ -13,8 +13,8 @@
 }:
 
 let
-  version = "1.11.3-unstable-2026-12-11";
-  sourceTag = "v1.11.3-beta.dev.724";
+  version = "1.11.4-unstable-2026-12-16";
+  sourceTag = "v1.11.4-beta.dev.757";
 
   python = python312.withPackages (
     ps: with ps; [
@@ -31,7 +31,7 @@ let
     owner = "TecnaGamer";
     repo = "BeamNG.Earth";
     tag = sourceTag;
-    hash = "sha256-HjIuSlE3RrkGOlowOE9iKsIS7GCCs10bwpMRhx3MEdk=";
+    hash = "sha256-8WTIuQrZIBgw1za/addduGEUkWGtEIsTsXeVlHx9y/M=";
   };
 
   # The world server's geometry kernels (native/earthfast): a pyo3 abi3

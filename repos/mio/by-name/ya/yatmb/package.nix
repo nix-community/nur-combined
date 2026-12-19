@@ -30,20 +30,20 @@
 }:
 
 let
-  version = "0.6.2";
+  version = "0.6.3";
 
   src = fetchFromGitHub {
     owner = "STS78721";
     repo = "YATMB";
     tag = version;
-    hash = "sha256-dL8NvShDOq79xd9D0KJkQco4Mn/b6tUZQ0zG9V2b5QY=";
+    hash = "sha256-E10XM0JAikligjT7ziD9o3rsTkE8vENfYbr5hwcpfo8=";
   };
 
   rustTools = rustPlatform.buildRustPackage {
     pname = "yatmb-tools";
     inherit src version;
 
-    cargoHash = "sha256-aHQaB+02/C9H5il4WilpISABNkR8fIXgTWqKs9Zz6Eo=";
+    cargoHash = "sha256-/ggkRfaNKS0tcpwQPouH4fSpr6OCrBep/BT1In7VM0g=";
 
     cargoBuildFlags = [
       "-p"
@@ -62,7 +62,10 @@ let
       description = "SteelTemple st-recomp and ns2_xlate tools for YATMB";
       homepage = "https://github.com/STS78721/YATMB";
       license = lib.licenses.gpl3Plus;
-      platforms = [ "x86_64-linux" ];
+      platforms = [
+        "x86_64-linux"
+        "aarch64-darwin"
+      ];
     };
   };
 
@@ -84,7 +87,10 @@ stdenv.mkDerivation (finalAttrs: {
   pname = "yatmb";
   inherit src version;
 
-  patches = [ ./nix.patch ];
+  patches = [
+    ./nix.patch
+    ./darwin.patch
+  ];
 
   hardeningDisable = [ "all" ];
   dontPatchELF = true;
@@ -108,7 +114,7 @@ stdenv.mkDerivation (finalAttrs: {
   ++ runtimeDeps;
 
   # Upstream links -l:libstdc++.a on Linux; expose GCC's static libstdc++.
-  NIX_LDFLAGS = "-L${stdenv.cc.cc}/lib -rpath ${runtimeLibPath}";
+  NIX_LDFLAGS = lib.optionalString stdenv.hostPlatform.isLinux "-L${stdenv.cc.cc}/lib -rpath ${runtimeLibPath}";
 
   C_INCLUDE_PATH = lib.makeSearchPath "include" [
     vulkan-headers
@@ -148,9 +154,10 @@ stdenv.mkDerivation (finalAttrs: {
   buildPhase = ''
     runHook preBuild
 
-    # Portable x86-64-v3 codegen for every host of that microarch level.
-    # The Nix patch hardcodes -march=x86-64-v3 (no host autodetection / -march=native).
-    export ST_CPU_ARCH=v3
+    # Portable x86-64-v3 codegen on x86-64 hosts (no host autodetection / -march=native).
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      export ST_CPU_ARCH=v3
+    ''}
     export HOME="$TMPDIR/home"
     mkdir -p "$HOME" toolchain/vma
 
@@ -168,7 +175,9 @@ stdenv.mkDerivation (finalAttrs: {
     nup="''${dump[0]}"
 
     echo "Using game dump: $nup"
-    echo "Portable ISA target: -march=x86-64-v3"
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      echo "Portable ISA target: -march=x86-64-v3"
+    ''}
 
     share="$out/share/yatmb"
 
@@ -213,14 +222,17 @@ stdenv.mkDerivation (finalAttrs: {
       --jobs "$NIX_BUILD_CORES"
 
     test -x build/yoshi102/yatmb
-    grep -F -- '-march=x86-64-v3' build/yoshi102/build.ninja
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      grep -F -- '-march=x86-64-v3' build/yoshi102/build.ninja
+    ''}
     if grep -F -- '-march=native' build/yoshi102/build.ninja; then
       echo "refusing host-native codegen in build.ninja" >&2
       exit 1
     fi
 
-    install -Dm755 ${rustTools}/bin/st-sm86-spirv build/yoshi102/ns2_xlate
-    sha256sum build/yoshi102/ns2_xlate | cut -d' ' -f1 > build/yoshi102/ns2_xlate.id
+    install -m755 ${rustTools}/bin/st-sm86-spirv build/yoshi102/ns2_xlate
+    python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' \
+      build/yoshi102/ns2_xlate > build/yoshi102/ns2_xlate.id
 
     printf '%s\n' "$nup" > build/yoshi102/romfs.nup.path
 
@@ -230,7 +242,9 @@ stdenv.mkDerivation (finalAttrs: {
   doCheck = true;
   checkPhase = ''
     runHook preCheck
-    LD_LIBRARY_PATH="${runtimeLibPath}" \
+    ${
+      if stdenv.hostPlatform.isDarwin then "DYLD_LIBRARY_PATH" else "LD_LIBRARY_PATH"
+    }="${runtimeLibPath}" \
       NS2_SHADER_CACHE="$TMPDIR/shader-cache" \
       NS2_INI="$TMPDIR/yatmb.ini" \
       YATMB_GPU=null \
@@ -244,19 +258,24 @@ stdenv.mkDerivation (finalAttrs: {
     share="$out/share/yatmb"
     mkdir -p "$share" "$out/bin" "$out/share/icons/hicolor/512x512/apps"
 
-    install -Dm755 build/yoshi102/yatmb "$share/yatmb"
-    install -Dm755 build/yoshi102/ns2_xlate "$share/ns2_xlate"
-    install -Dm644 build/yoshi102/ns2_xlate.id "$share/ns2_xlate.id"
-    install -Dm644 build/yoshi102/romfs-index.bin "$share/romfs-index.bin"
-    install -Dm644 yatmb.ini.example "$share/yatmb.ini.example"
-    install -Dm644 runtime/yatmb.png "$out/share/icons/hicolor/512x512/apps/yatmb.png"
-    cp -a --reflink=auto build/extracted/yoshi102/exefs "$share/exefs"
+    install -m755 build/yoshi102/yatmb "$share/yatmb"
+    install -m755 build/yoshi102/ns2_xlate "$share/ns2_xlate"
+    install -m644 build/yoshi102/ns2_xlate.id "$share/ns2_xlate.id"
+    install -m644 build/yoshi102/romfs-index.bin "$share/romfs-index.bin"
+    install -m644 yatmb.ini.example "$share/yatmb.ini.example"
+    install -m644 runtime/yatmb.png "$out/share/icons/hicolor/512x512/apps/yatmb.png"
+    cp -R build/extracted/yoshi102/exefs "$share/exefs"
 
     nup="$(cat build/yoshi102/romfs.nup.path)"
     ln -s "$nup" "$share/romfs.nup"
 
     makeWrapper "$share/yatmb" "$out/bin/yatmb" \
-      --prefix LD_LIBRARY_PATH : "${runtimeLibPath}" \
+      ${
+        if stdenv.hostPlatform.isDarwin then
+          "--prefix DYLD_LIBRARY_PATH :"
+        else
+          "--prefix LD_LIBRARY_PATH :"
+      } "${runtimeLibPath}" \
       --set-default TOTK_EXEFS "$share/exefs" \
       --set-default TOTK_ROMFS "$share/romfs.nup" \
       --set-default TOTK_ROMFS_INDEX "$share/romfs-index.bin" \
@@ -304,6 +323,9 @@ stdenv.mkDerivation (finalAttrs: {
     homepage = "https://github.com/STS78721/YATMB";
     license = lib.licenses.gpl3Plus;
     mainProgram = "yatmb";
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-darwin"
+    ];
   };
 })

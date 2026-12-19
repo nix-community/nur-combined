@@ -35,14 +35,14 @@ assert lib.assertOneOf "cpu" cpu [
 ];
 
 let
-  version = "0.2.10";
+  version = "0.2.11";
 
   src = fetchFromGitLab {
     domain = "gitlab.com";
     owner = "gooner-team";
     repo = "kar-recomp";
     tag = "v${version}";
-    hash = "sha256-SVCmTEtHp3+yhN7hbugRddu5T6WwbRop24RSS2UNAWc=";
+    hash = "sha256-fVV6VimEJDcGNP1/jFtmkQ0tevgn++RdT6FEHdTGJIE=";
   };
 
   buildPython = python3.withPackages (ps: [

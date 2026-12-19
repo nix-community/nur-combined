@@ -1,5 +1,5 @@
---- a/gt6_native_a8dec1.c
-+++ b/gt6_native_a8dec1.c
+--- a/src/gt6_native_a8dec1.c
++++ b/src/gt6_native_a8dec1.c
 @@ -29,7 +29,19 @@
  #include <stdint.h>
  #include <stdio.h>

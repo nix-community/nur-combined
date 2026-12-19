@@ -766,7 +766,7 @@ let
       python3
     ];
     text = ''
-      nix-update --flake --version-regex '^v([0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?)$' resortcompiled "$@"
+      nix-update --flake --version-regex '^v?([0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?)$' resortcompiled "$@"
 
       # Keep the coupled WiiCompiled commit and hash in sync with upstream setup.sh.
       src_path="$(nix build --no-link --print-out-paths .#resortcompiled.src)"

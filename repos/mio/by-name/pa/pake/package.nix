@@ -70,7 +70,7 @@ let
 
   linuxdeployPluginAppimage = fetchurl {
     url = "https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage";
-    hash = "sha256-SdahcWBnWmvReBaZqua992ktmFUuAqNnHSGD0QVHhC4=";
+    hash = "sha256-MenyXY9hac0nz0Q/rPNiMvlaR92JCwB63No3XKzBsJg=";
   };
 
   appimageTools =
@@ -103,13 +103,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "pake";
-  version = "3.21.0";
+  version = "3.22.0";
 
   src = fetchFromGitHub {
     owner = "tw93";
     repo = "Pake";
     rev = "V${finalAttrs.version}";
-    hash = "sha256-C9JUUkuBbyvPALTEMPo33j8UXa0SJSY6dUf0MY0gOA0=";
+    hash = "sha256-3CgEqCnG3ECIiwQBOi4wxd9GW2hjyBYZkHo+j7JI9FM=";
   };
 
   patches = [
@@ -150,7 +150,7 @@ stdenv.mkDerivation (finalAttrs: {
     # pnpm.fetchDeps hashes depend on whether the build dir and $out share a
     # partition (it hardlinks exec bits into the store, nixpkgs#422889), so this
     # value can differ between machines. Regenerate it locally if it mismatches.
-    hash = "sha256-iMftEClnN/Kgy1ZLjUL7MT55rYgsb2g8sp8s01wKMrg=";
+    hash = "sha256-cUcx9P5TC/wNq7klZOduxZIwbT5TQh4UpGLdihoR4kw=";
   };
 
   env = {
@@ -257,7 +257,7 @@ stdenv.mkDerivation (finalAttrs: {
       pname = "pake";
       inherit (finalAttrs) version src;
       cargoRoot = "src-tauri";
-      hash = "sha256-T+JpVU/FiZrI++1R3CI1x1BY1zGgvgqtNa9+6s5GC/A=";
+      hash = "sha256-YOQ76IlWo24VKUyEGKmK0HFBngUNALqj221qOMeYXwo=";
     };
     updateScript = writeShellApplication {
       name = "update-pake";

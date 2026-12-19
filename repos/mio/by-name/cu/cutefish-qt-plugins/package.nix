@@ -13,8 +13,6 @@ mkCutefishDerivation {
   pname = "cutefish-qt-plugins";
   withGettext = false;
 
-  patches = [ ./qt-handle-theme-change.patch ];
-
   postPatch = ''
     substituteInPlace platformtheme/CMakeLists.txt \
       --replace-fail 'LIBRARY DESTINATION "''${QT_PLUGINS_DIR}/platformthemes"' \

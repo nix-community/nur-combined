@@ -30,7 +30,7 @@ rustPlatform.buildRustPackage (
   finalAttrs:
   {
     pname = "futo-notes";
-    version = "2.0.7-1";
+    version = "2.0.8-1";
 
     strictDeps = true;
 
@@ -39,7 +39,7 @@ rustPlatform.buildRustPackage (
       owner = "futo-notes";
       repo = "futo-notes";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-miGrdubW1broo4FKr8LpAFi4HkF21391sD+BB28m0+c=";
+      hash = "sha256-TbVOPuQt4+pedhXzBIWDwQgR5IWUvOT9qVd5D4towZo=";
     };
 
     # Nix's rustc already ships the wasm32 standard library; skip upstream's
@@ -50,10 +50,10 @@ rustPlatform.buildRustPackage (
       inherit (finalAttrs) pname version src;
       pnpm = pnpm_10;
       fetcherVersion = 4;
-      hash = "sha256-OdCQN0kv0UyvSbxueNhH2gymO/P+vHGGcAmTEFXw1DY=";
+      hash = "sha256-DNbVDY428LD/q14KabRq3KNaUHFXdFJERz5GePXtBaY=";
     };
 
-    cargoHash = "sha256-wlMHRb2fX0MvBKMTxbhsThZEDyIj+gLVOwnLYoPSsIs=";
+    cargoHash = "sha256-c5WAO468QaRhwRqRFCbY5OMkOdMk5FaNy3AHUm+P4K8=";
 
     # The Cargo workspace root is in the repo root; we build the tauri app.
     buildAndTestSubdir = "apps/tauri/src-tauri";

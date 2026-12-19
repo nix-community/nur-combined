@@ -35,7 +35,7 @@ stdenv.mkDerivation (
     # its own tree and hash. This cannot live in the derivation attributes,
     # which are coerced to strings.
     depsHashes = {
-      x86_64-linux = "sha256-9AWUsKz8JlafFTEy3iOHirpe2/N56YT7BAw6dR4eCJM=";
+      x86_64-linux = "sha256-3dhGjFMthn3+eTioluQUBv0MhplotqAvF2M3zu83le0=";
       aarch64-darwin = "sha256-QP4ID0QOf6f2odTdDMm3CiWkHC299skDJMbedkZG3zI=";
     };
 
@@ -92,13 +92,13 @@ stdenv.mkDerivation (
   in
   {
     pname = "clice";
-    version = "1.3.2026121016";
+    version = "1.3.2026121521";
 
     src = fetchFromGitHub {
       owner = "clice-io";
       repo = "clice";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-DlpgGv1KIu2hhfqoxG7DyO8yB1wtSPVMZHn6KVvagUM=";
+      hash = "sha256-Ag57BjEsfWM2WBXBHARdpwS9f0K3laCPcLKIq3/gicI=";
     };
 
     deps = stdenvNoCC.mkDerivation {
@@ -233,6 +233,7 @@ stdenv.mkDerivation (
       # Point the registry lines at the vendored registries.
       sed -i -e "s|https://bazel.clice.io/|file://${finalAttrs.deps}/_registries/bazel.clice.io|g" bazel/clice.bazelrc
       sed -i -e "s|https://bcr.bazel.build/|file://${finalAttrs.deps}/_registries/bcr.bazel.build|g" bazel/clice.bazelrc
+      sed -i -e "s|https://raw.githubusercontent.com/bazelbuild/bazel-central-registry/main/|file://${finalAttrs.deps}/_registries/raw.githubusercontent.com/bazelbuild/bazel-central-registry/main/|g" bazel/clice.bazelrc
 
       # Copy the vendor directory with a plain copy (no hardlinks) so it works
       # across filesystems. Bazel deletes the .marker files of pinned

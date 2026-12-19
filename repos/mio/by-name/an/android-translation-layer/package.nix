@@ -49,13 +49,13 @@ let
 in
 stdenv.mkDerivation {
   pname = "android-translation-layer";
-  version = "0-unstable-2026-11-26";
+  version = "0-unstable-2026-12-18";
 
   src = fetchFromGitLab {
     owner = "android_translation_layer";
     repo = "android_translation_layer";
-    rev = "b87f0455fda749b8138eba52dee45e0105861656";
-    hash = "sha256-0ZmNQaS3ZJAjh03uSWki5snRkgFlISGJOy98rQCvcZ8=";
+    rev = "2db81583224fa23503ef38ada9dcc25340a5652a";
+    hash = "sha256-FtwZccPtGxO2J3ak2sWvW1d0Ef7z+3cXTYz9L5A5OQU=";
   };
 
   patches = [

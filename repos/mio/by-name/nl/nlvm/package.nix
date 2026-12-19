@@ -17,24 +17,31 @@
 }:
 
 let
-  rev = "edac89d616f00cd4819fa9fd7ee7a32d631de8ca";
+  rev = "0a44bba274924ea07bba8ff23131f23fd0abb2df";
 in
 stdenv.mkDerivation rec {
   pname = "nlvm";
-  version = "0.1.0-unstable-2026-12-02";
+  version = "0.1.0-unstable-2026-12-15";
 
   src = fetchgit {
     url = "https://github.com/arnetheduck/nlvm.git";
     inherit rev;
-    hash = "sha256-QH+Dj3K2gUanPzVcIBihFtNW6+JZ9F0oRI/sREAD+CU=";
+    hash = "sha256-8xoPKBaQpxo48NDM0V6WMbfCG5Ap2RNFFqVuL2aKjbc=";
     fetchSubmodules = true;
   };
 
   checksumsSrc = fetchFromGitHub {
     owner = "nim-lang";
     repo = "checksums";
-    rev = "f58b22377f26d30a89bfbbf1d8a412e20464557d";
-    hash = "sha256-JDOEWn6jE7husF3Rgz2mH9f9TYeTNzaCQRRWHaX/n9Q=";
+    rev = "5c132cd332cce5d64a0da9ac3e4c9664313dccb4";
+    hash = "sha256-EwGpWSzWeEt8KLracRUle8KFb/2c6Ndz1Sqm3FhBvRY=";
+  };
+
+  nimonySrc = fetchFromGitHub {
+    owner = "nim-lang";
+    repo = "nimony";
+    rev = "668edddcaa5651051e7683a38a04f31fba778f35";
+    hash = "sha256-ecOTQiSgii7yVi7pk2HXMa7sQDqjjNctK/W/6rWVd9s=";
   };
 
   patches = [
@@ -64,9 +71,10 @@ stdenv.mkDerivation rec {
   buildPhase = ''
     runHook preBuild
 
-    # Fix checksums dependency missing in the nim submodule
-    mkdir -p lib/nim/dist/checksums
+    # Fix checksums and nimony dependencies missing in the nim submodule
+    mkdir -p lib/nim/dist/checksums lib/nim/dist/nimony
     cp -a ${checksumsSrc}/* lib/nim/dist/checksums/
+    cp -a ${nimonySrc}/* lib/nim/dist/nimony/
 
     # We must build LLVM to satisfy nlvm's llgen/llplatform/lllink.nim dependencies.
     # Use the static path (sta/) matching the Makefile's CI/release build:

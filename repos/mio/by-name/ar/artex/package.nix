@@ -12,13 +12,13 @@
 }:
 
 let
-  version = "0.7.1";
+  version = "0.7.2";
 
   src = fetchFromGitHub {
     owner = "BaaRai";
     repo = "ARTEX";
     tag = "v${version}";
-    hash = "sha256-2qi4n8GZ9hiO8NarAEaaCCLCQWsipxl6NsdVflGNekA=";
+    hash = "sha256-dZTbFWutw8r5+kZE04TZFqRXtqd84Pcv/zW2OxxFmNA=";
   };
 
   # Next.js static export, embedded into the Go binary through `go:embed`
@@ -27,7 +27,7 @@ let
     pname = "artex-web";
     inherit version src;
     sourceRoot = "${src.name}/web";
-    npmDepsHash = "sha256-AqYmi2pEVcbhAk/ICWdHxCOikHgsxdwhy5XTzFWNR0c=";
+    npmDepsHash = "sha256-BCfov9a1pSZlmKCFuagWmIX18gUOI6ly9Oi8nbgAc14=";
     npmBuildScript = "build:static";
     env.NEXT_TELEMETRY_DISABLED = "1";
 
@@ -43,7 +43,7 @@ buildGoModule {
   pname = "artex";
   inherit version src;
 
-  vendorHash = "sha256-CZjFa/aYH4xQyJJD5Xy0+reY87z3lUEwS+TzXvm2akQ=";
+  vendorHash = "sha256-ZZbeLlg7JoubRU1avjnimIboANzNy0g8nJAsFmdUJvY=";
 
   # The UI is only compiled in with this tag; the rest of the server is unchanged.
   tags = [ "embedui" ];
@@ -89,11 +89,21 @@ buildGoModule {
       repo=$(git rev-parse --show-toplevel)
       pkg="$repo/by-name/ar/artex/package.nix"
 
+      # Refresh vendorHash from goModules directly so npmDepsHash mismatches cannot mask it.
+      sed -i -E 's|^  vendorHash = .*|  vendorHash = lib.fakeHash;|' "$pkg"
+      cd "$repo"
+      go_log=$(nix build --no-link .#artex.goModules 2>&1 || true)
+      go_hash=$(printf '%s\n' "$go_log" | sed -nE 's/^ *got: *(sha256-[^ ]+)$/\1/p' | head -n 1)
+      if [ -z "$go_hash" ]; then
+        echo "artex: could not determine the Go vendor hash; set vendorHash by hand" >&2
+        exit 1
+      fi
+      sed -i -E "s|^  vendorHash = lib.fakeHash;|  vendorHash = \"$go_hash\";|" "$pkg"
+
       # Both patterns are anchored to the attribute's own indentation so they
       # cannot rewrite these lines inside this script.
       sed -i -E 's|^    npmDepsHash = .*|    npmDepsHash = lib.fakeHash;|' "$pkg"
-      cd "$repo"
-      build_log=$(nix build .#artex 2>&1 || true)
+      build_log=$(nix build --no-link .#artex 2>&1 || true)
       npm_hash=$(printf '%s\n' "$build_log" | sed -nE 's/^ *got: *(sha256-[^ ]+)$/\1/p' | head -n 1)
       if [ -z "$npm_hash" ]; then
         echo "artex: could not determine the npm dependency hash; set npmDepsHash by hand" >&2

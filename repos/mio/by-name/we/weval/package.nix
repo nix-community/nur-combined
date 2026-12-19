@@ -9,19 +9,19 @@
 
 rustPlatform.buildRustPackage {
   pname = "weval";
-  version = "0.5.1";
+  version = "0.5.2";
 
   src = fetchFromGitHub {
     owner = "bytecodealliance";
     repo = "weval";
-    rev = "v0.5.1";
-    hash = "sha256-7cA0W4jVToHjC6BF3ppIl7aCd+B2Y35Wz7CH6+OA05M=";
+    rev = "v0.5.2";
+    hash = "sha256-ZyIVdpkipdrWAdq0AdGcfUmvm2LGRngRhCrCj8HEgFM=";
   };
 
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [ zstd ];
 
-  cargoHash = "sha256-ULvU1+z1ZMlA2Jzl/kPn5S2NhjlbvM266KYeNvTlF08=";
+  cargoHash = "sha256-JixJb3wXSgVKfJ+SNTR+inlzjCDWXS6PMUR9Y1jcoeI=";
 
   passthru.updateScript = nix-update-script { };
 

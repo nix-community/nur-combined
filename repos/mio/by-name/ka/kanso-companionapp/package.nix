@@ -19,7 +19,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "kanso-companionapp";
-  version = "0.2.3";
+  version = "0.2.32";
 
   # The companion workspace embeds files from the repository root
   # (registry/packages.json, assets/fonts, assets/cover_catalog.json), so the
@@ -28,13 +28,13 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "v0lumehi";
     repo = "kanso";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-MLUbOIpjUmz8ZesiuVme3kmbWTeTN25+J+ujCN7zvyk=";
+    hash = "sha256-tDB83gQ1Ckf2cKMOG2QW41YWIItpx9ThYEVXf+eAtJY=";
   };
 
   cargoRoot = "companion";
   buildAndTestSubdir = finalAttrs.cargoRoot;
 
-  cargoHash = "sha256-wHXXdNYdJV2mtrd2Z3XrX5enF/3ET/Xut7I6yspgyW0=";
+  cargoHash = "sha256-nY3GHWxe+vYTIceJyyfVL6uQV30PHivuzzqKCDBr8ik=";
 
   cargoBuildFlags = [
     "--package"

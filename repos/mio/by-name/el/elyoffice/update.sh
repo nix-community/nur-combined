@@ -80,31 +80,42 @@ except OSError as err:
     print(f"update.sh: warning: cannot read {lock_url}: {err}; cargoLock.outputHashes not refreshed", file=sys.stderr)
     raise SystemExit(0)
 
-sources = set(re.findall(r'source = "git\+(https://[^?]+)\?rev=([0-9a-f]+)#', lock))
-if len(sources) != 1:
-    print(f"update.sh: warning: {len(sources)} distinct git sources in Cargo.lock; leaving cargoLock.outputHashes alone", file=sys.stderr)
+groups = {}
+for block in lock.split("[[package]]")[1:]:
+    name = re.search(r'^name = "([^"]+)"', block, re.M)
+    version_match = re.search(r'^version = "([^"]+)"', block, re.M)
+    source = re.search(r'^source = "git\+(https://[^?]+)\?rev=([0-9a-f]+)#', block, re.M)
+    if name and version_match and source:
+        url, rev = source.groups()
+        groups.setdefault((url, rev), set()).add(f"{name.group(1)}-{version_match.group(1)}")
+if not groups:
+    print("update.sh: warning: no git sources in Cargo.lock; leaving cargoLock.outputHashes alone", file=sys.stderr)
     raise SystemExit(0)
-(url, rev), = sources
 
-tree = subprocess.run(
-    ["nix", "eval", "--impure", "--raw", "--expr",
-     f'builtins.fetchTree {{ type = "git"; url = "{url}"; rev = "{rev}"; }}'],
-    check=True, capture_output=True, text=True,
-).stdout
-new_hash = subprocess.run(
-    ["nix", "hash", "path", tree], check=True, capture_output=True, text=True,
-).stdout.strip()
+blocks = []
+for (url, rev), crates in sorted(groups.items()):
+    tree = subprocess.run(
+        ["nix", "eval", "--impure", "--raw", "--expr",
+         f'builtins.fetchTree {{ type = "git"; url = "{url}"; rev = "{rev}"; }}'],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    new_hash = subprocess.run(
+        ["nix", "hash", "path", tree], check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    names = " ".join(f'"{crate}"' for crate in sorted(crates))
+    blocks.append(f'lib.genAttrs [ {names} ] (_: "{new_hash}")')
+    print(f"update.sh: refreshed cargoLock.outputHashes for {url}@{rev[:7]}")
 
+output_hashes = "\n      // ".join(blocks)
 text = package.read_text(encoding="utf-8")
 text, n = re.subn(
-    r'(outputHashes = lib\.genAttrs \[[^\]]*\] \(_: ")[^"]+(")',
-    lambda match: match.group(1) + new_hash + match.group(2),
+    r'(\n\s*outputHashes =)[^;]*;',
+    lambda match: f"{match.group(1)} {output_hashes};",
     text, count=1,
 )
 if n != 1:
     raise SystemExit("update.sh: no cargoLock.outputHashes pin found")
 package.write_text(text, encoding="utf-8")
-print(f"update.sh: refreshed cargoLock.outputHashes for {url}@{rev[:7]}")
 PY
 
 nixfmt "$pkg"

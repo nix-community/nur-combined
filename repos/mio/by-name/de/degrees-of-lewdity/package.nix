@@ -20,12 +20,12 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "degrees-of-lewdity";
-  version = "0.5.13.8";
+  version = "0.5.14.4";
 
   src = fetchgit {
     url = "https://gitgud.io/Vrelnir/degrees-of-lewdity.git";
     rev = finalAttrs.version;
-    hash = "sha256-pdDizqfQBwHLKbD6KdSIWhNUHbeMRE663TDko8fEghk=";
+    hash = "sha256-Urs+R36u7IsbxoHJWYptxWUyoAQ+Uo5GuFDVodZ/rgw=";
   };
 
   strictDeps = true;

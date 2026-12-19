@@ -24,10 +24,10 @@ import re, urllib.request
 url = "https://github.com/dougieprishpreed/skate3recomp-plus/releases.atom"
 data = urllib.request.urlopen(url, timeout=60).read().decode()
 entry = data.split("<entry>", 1)[1]
-print(re.search(r"<title>\s*v?([^<]+?)\s*</title>", entry).group(1))
+print(re.search(r'href="[^"]+/releases/tag/v?([^"]+)"', entry).group(1))
 PY
     )
-    nix-update skate3recomp-plus --version="$version"
+    nix-update --flake skate3recomp-plus --version="$version"
     ;;
 *) echo "usage: update.sh [--refresh-sdk]" >&2; exit 2 ;;
 esac

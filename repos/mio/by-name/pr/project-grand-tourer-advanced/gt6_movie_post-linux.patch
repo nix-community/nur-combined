@@ -1,5 +1,5 @@
---- gt6_movie_post.h
-+++ gt6_movie_post.h
+--- src/gt6_movie_post.h
++++ src/gt6_movie_post.h
 @@ -114,9 +114,12 @@
      static std::mutex mutex;
      std::lock_guard<std::mutex> guard(mutex);

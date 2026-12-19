@@ -39,12 +39,12 @@ let
   isDarwin = stdenvNoCC.hostPlatform.isDarwin;
   isx86_64 = stdenvNoCC.hostPlatform.isx86_64;
 
-  version = "0.1.0-unstable-2026-12-15";
+  version = "0.1.0-unstable-2026-12-18";
   src = fetchgit {
     url = "https://github.com/PrimeTimerer/Project-Grand-Tourer-Advanced.git";
-    tag = "v20261216-0126";
+    tag = "v20261218-1537";
     fetchSubmodules = true;
-    hash = "sha256-qEB6KkaGFF+crlpcWrP0wqAA20+upGJD/UHwhnYqlDU=";
+    hash = "sha256-vEeWfMrhL5vnZtd0jcqBIdjQ1YxJP+P2KUlznHF9v+s=";
   };
 
   # Python with ps3recomp tool dependencies for the lift pipeline.
@@ -241,6 +241,14 @@ let
     ++ lib.optional isDarwin ./darwin-port.patch;
 
     postPatch = ''
+      ${lib.optionalString isLinux ''
+        # Newer upstream (2026-12-18) added Windows-only helpers (mouse injection,
+        # upscaler bridge, SHDS scanner) that use Win32 file/cursor APIs. Provide
+        # inert POSIX stubs for them so the Linux port still builds; the features
+        # stay disabled on Linux (they are optional and Windows-only upstream).
+        cat ${./gt6-posix-stubs.inc} >> src/gt6_posix_compat.h
+      ''}
+
       # patches/*.patch in the release were generated on a Windows checkout
       # (CRLF). Normalise each patch and the files it touches to LF first, or
       # GNU patch rejects the hunks on a POSIX tree.
@@ -285,7 +293,7 @@ let
 
       # The movie-post path uses a Windows-only D3D11 converter; on Linux use a
       # no-op stub so the SPU fallback is always taken.
-      cp ${./gt6_movie_gpu.h} gt6_movie_gpu.h
+      cp ${./gt6_movie_gpu.h} src/gt6_movie_gpu.h
       patch -p0 --forward --silent < ${./gt6_movie_post-linux.patch}
 
       ${lib.optionalString (generatedGameData != null) ''
@@ -321,11 +329,11 @@ let
 
       # Sampler stubs are always required on Linux (ppu_loader nests them under
       # _WIN32). Empty libsre tables are only linked when the PRX lift is skipped.
-      cp ${./gt6_linux_stubs.h} gt6_linux_stubs.h
+      cp ${./gt6_linux_stubs.h} src/gt6_linux_stubs.h
       if [ ! -f prx_src/libsre/libsre_exports.c ]; then
-        printf '\n#define GT6_LINUX_LIBSRE_STUBS\n#include "gt6_linux_stubs.h"\n' >> main.cpp
+        printf '\n#define GT6_LINUX_LIBSRE_STUBS\n#include "gt6_linux_stubs.h"\n' >> src/main.cpp
       else
-        printf '\n#include "gt6_linux_stubs.h"\n' >> main.cpp
+        printf '\n#include "gt6_linux_stubs.h"\n' >> src/main.cpp
       fi
 
       ${lib.optionalString (generatedGameData == null) ''
@@ -419,7 +427,7 @@ let
         # Declare WANT guards that the current patch.yml may not emit yet.
         ${python}/bin/python3 - <<'PY'
         import re
-        p = 'gt6_patches.inc'
+        p = 'src/gt6_patches.inc'
         s = open(p).read()
         for _g in ('g_gt6p_exposure_scale_fix', 'g_gt6p_no_dof',
                    'g_gt6p_bloom_all_cameras', 'g_gt6p_no_motion_blur', 'g_gt6p_unlock_fps',

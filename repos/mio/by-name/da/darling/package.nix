@@ -135,14 +135,14 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "darling";
-  version = "0.1.20260608-unstable-2026-12-11";
+  version = "0.1.20260608-unstable-2026-12-18";
 
   src = fetchFromGitHub {
     owner = "darlinghq";
     repo = "darling";
-    rev = "6776afab165038dc55b32990c13c8737a12721eb";
+    rev = "9fa91bf9017d3595b7194d6e2d9db7cf74aa09c2";
     fetchSubmodules = true;
-    hash = "sha256-WQqvqcQe72QFsJ92RsSzHnwDnWg6ZwNHjhcGkqjHu/o=";
+    hash = "sha256-1VL1OSvRWi6L68yG0XU4QtvHsFCLL7UxiLYGqbpmUD0=";
     # Remove 500MB of dependency test files to get under Hydra output limit
     postFetch = ''
       rm -r $out/src/external/openjdk/test
@@ -233,7 +233,7 @@ stdenv.mkDerivation (finalAttrs: {
     makeWrapper
     ninja
     pkg-config
-    python3
+    (python3.withPackages (ps: [ ps.pyyaml ]))
     unzip
     xz
   ]

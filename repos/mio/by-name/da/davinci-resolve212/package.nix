@@ -484,7 +484,7 @@ buildFHSEnv {
     inherit davinci;
   }
   // lib.optionalAttrs (!studioVariant) {
-    updateScript = lib.getExe (writeShellApplication {
+    updateScript = writeShellApplication {
       name = "update-davinci-resolve";
       runtimeInputs = [
         curl
@@ -506,7 +506,7 @@ buildFHSEnv {
         latestStudioLinuxVersion="$(echo "$downloadsJSON" | jq '[.downloads[] | select(.urls.Linux) | .urls.Linux[] | select(.downloadTitle | test("DaVinci Resolve")) | .downloadTitle]' | grep -oP 'DaVinci Resolve Studio \K\d+\.\d+(\.\d+)?' | sort | tail -n 1)"
         update-source-version davinci-resolve-studio "$latestStudioLinuxVersion" --source-key=davinci.src
       '';
-    });
+    };
   };
 
   meta = {

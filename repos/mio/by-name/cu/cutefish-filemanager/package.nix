@@ -14,6 +14,7 @@
   lzfse,
   libzip,
   libarchive,
+  curl,
 }:
 
 mkCutefishDerivation {
@@ -34,6 +35,7 @@ mkCutefishDerivation {
     lzfse
     libzip
     libarchive
+    curl
   ];
 
   meta = {

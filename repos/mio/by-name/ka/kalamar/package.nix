@@ -354,27 +354,10 @@ let
 
   updateScript = writeShellApplication {
     name = "update-kalamar";
-    runtimeInputs = [
-      nix-update
-      python3
-    ];
+    runtimeInputs = [ nix-update ];
     text = ''
+      # The Windows companion inherits version, rev and src from this package.
       nix-update --flake --version=branch=main kalamar "$@"
-      # Keep the Windows companion on the same rev/hash/version.
-      python3 - <<'PY'
-      import pathlib, re
-      main = pathlib.Path("by-name/ka/kalamar/package.nix").read_text()
-      ver = re.search(r'(?m)^  version = "([^"]+)";$', main).group(1)
-      rev = re.search(r'(?m)^  rev = "([^"]+)";$', main).group(1)
-      h = re.search(r'(?m)^    hash = "(sha256-[^"]+)";$', main).group(1)
-      win = pathlib.Path("by-name/ka/kalamar-windows/package.nix")
-      text = win.read_text()
-      text2 = re.sub(r'(?m)^  version = "[^"]+";$', f'  version = "{ver}";', text, count=1)
-      text2 = re.sub(r'(?m)^  rev = "[^"]+";$', f'  rev = "{rev}";', text2, count=1)
-      text2 = re.sub(r'(?m)^    hash = "sha256-[^"]+";$', f'    hash = "{h}";', text2, count=1)
-      if text2 != text:
-          win.write_text(text2)
-      PY
     '';
   };
 in

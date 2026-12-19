@@ -1,6 +1,8 @@
+diff --git a/src/external/darling-dmg/CMakeLists.txt b/src/external/darling-dmg/CMakeLists.txt
+index 517c2a9..fb1266f 100644
 --- a/src/external/darling-dmg/CMakeLists.txt
 +++ b/src/external/darling-dmg/CMakeLists.txt
-@@ -114,7 +114,7 @@
+@@ -151,7 +151,7 @@ SET(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/lib")
  SET(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE) 
  SET(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
  
@@ -9,7 +11,7 @@
  install(TARGETS darling-dmg RUNTIME DESTINATION bin)
  
  # This is used in Darling build.
-@@ -125,15 +125,16 @@
+@@ -163,15 +163,16 @@ else (NOT DARLING)
  
  	add_definitions(-D_FILE_OFFSET_BITS=64 -DCOMPILE_WITH_LZFSE=1)
  
@@ -28,6 +30,39 @@
  
  	include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
  
+diff --git a/src/external/darling-dmg/src/main-fuse.cpp b/src/external/darling-dmg/src/main-fuse.cpp
+index 59a1693..2fbeae2 100644
+--- a/src/external/darling-dmg/src/main-fuse.cpp
++++ b/src/external/darling-dmg/src/main-fuse.cpp
+@@ -195,7 +195,7 @@ static int handle_exceptions_bsd(std::function<int()> func)
+ 	}
+ }
+ 
+-int hfs_getattr(const char* path, struct stat* stat)
++int hfs_getattr(const char* path, struct stat* stat, struct fuse_file_info* fi)
+ {
+ 	return handle_exceptions([&]() {
+ #ifndef DARLING
+@@ -263,7 +263,7 @@ int hfs_release(const char* path, struct fuse_file_info* info)
+ 	});
+ }
+ 
+-int hfs_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t offset, struct fuse_file_info* info)
++int hfs_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t offset, struct fuse_file_info* info, enum fuse_readdir_flags flags)
+ {
+ 	return handle_exceptions([&]() {
+ 		std::map<std::string, struct stat> contents;
+@@ -280,7 +280,7 @@ int hfs_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t offse
+ #else
+ 			const auto* entry = &it->second;
+ #endif
+-			if (filler(buf, it->first.c_str(), entry, 0) != 0)
++			if (filler(buf, it->first.c_str(), entry, 0, FUSE_FILL_DIR_DEFAULTS) != 0)
+ 				return -ENOMEM;
+ 		}
+ 
+diff --git a/src/external/darling-dmg/src/main-fuse.h b/src/external/darling-dmg/src/main-fuse.h
+index 7d79bf4..4400368 100644
 --- a/src/external/darling-dmg/src/main-fuse.h
 +++ b/src/external/darling-dmg/src/main-fuse.h
 @@ -1,18 +1,18 @@
@@ -52,38 +87,11 @@
  #if defined(__APPLE__) && !defined(DARLING)
    int hfs_getxattr(const char* path, const char* name, char* value, size_t vlen, uint32_t position);
  #else
---- a/src/external/darling-dmg/src/main-fuse.cpp
-+++ b/src/external/darling-dmg/src/main-fuse.cpp
-@@ -172,7 +172,7 @@
- 	}
- }
- 
--int hfs_getattr(const char* path, struct stat* stat)
-+int hfs_getattr(const char* path, struct stat* stat, struct fuse_file_info* fi)
- {
- 	std::cerr << "hfs_getattr(" << path << ")\n";
- 
-@@ -246,7 +246,7 @@
- 	});
- }
- 
--int hfs_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t offset, struct fuse_file_info* info)
-+int hfs_readdir(const char* path, void* buf, fuse_fill_dir_t filler, off_t offset, struct fuse_file_info* info, enum fuse_readdir_flags flags)
- {
- 	std::cerr << "hfs_readdir(" << path << ")\n";
- 
-@@ -257,7 +257,7 @@
- 
- 		for (auto it = contents.begin(); it != contents.end(); it++)
- 		{
--			if (filler(buf, it->first.c_str(), &it->second, 0) != 0)
-+			if (filler(buf, it->first.c_str(), &it->second, 0, FUSE_FILL_DIR_DEFAULTS) != 0)
- 				return -ENOMEM;
- 		}
- 
+diff --git a/src/external/darling-dmg/src/main-mount.cpp b/src/external/darling-dmg/src/main-mount.cpp
+index 8f9754d..b2dd350 100644
 --- a/src/external/darling-dmg/src/main-mount.cpp
 +++ b/src/external/darling-dmg/src/main-mount.cpp
-@@ -16,7 +16,7 @@
+@@ -17,7 +17,7 @@
  
  #define main main_fuse
  #define BEFORE_MOUNT_EXTRA ops.init = mountReady
@@ -92,7 +100,7 @@
  #include "main-fuse.cpp"
  #undef main
  
-@@ -46,7 +46,7 @@
+@@ -47,7 +47,7 @@ static void reportMount(int err)
  	g_readyFd = -1;
  }
  

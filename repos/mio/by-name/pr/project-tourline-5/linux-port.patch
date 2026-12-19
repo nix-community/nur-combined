@@ -196,7 +196,7 @@ diff --git a/src/gt5p_linux_check_stubs.cpp b/src/gt5p_linux_check_stubs.cpp
 diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
 --- a/src/gt5p_linux_link_stubs.c
 +++ b/src/gt5p_linux_link_stubs.c
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,91 @@
 +/*
 + * Linux CHECK_ONLY / Vulkan link stubs for symbols Tourline's Windows patch
 + * expects from the D3D12 backend and host diagnostics (see step2b_diag.h).
@@ -274,6 +274,20 @@ diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
 +    clock_gettime(CLOCK_MONOTONIC, &ts);
 +    return (unsigned long long)ts.tv_sec * 1000ull + (unsigned long long)ts.tv_nsec / 1000000ull;
 +}
++int rsx_d3d12_backend_disc_begin(int seed_threads) { (void)seed_threads; return 0; }
++unsigned long long rsx_d3d12_backend_disc_tag(void) { return 0; }
++const char* rsx_d3d12_backend_disc_cache_dir(void) { return ""; }
++int rsx_d3d12_backend_disc_fp(const unsigned char* code, unsigned bytes, unsigned cube, unsigned vol)
++{ (void)code; (void)bytes; (void)cube; (void)vol; return 0; }
++int rsx_d3d12_backend_disc_vp(const unsigned char* code, unsigned bytes)
++{ (void)code; (void)bytes; return 0; }
++void rsx_d3d12_backend_disc_progress(long* compiling, long* seeding, long long* seeded)
++{ if (compiling) *compiling = 0; if (seeding) *seeding = 0; if (seeded) *seeded = 0; }
++void rsx_d3d12_backend_disc_end(void) {}
++int rsx_d3d12_backend_disc_pipeline(uint64_t a, uint64_t b, uint64_t c, const uint32_t* d)
++{ (void)a; (void)b; (void)c; (void)d; return 0; }
++int rsx_d3d12_backend_disc_register(const uint64_t* p, unsigned n)
++{ (void)p; (void)n; return 0; }
 diff --git a/src/gt5p_linux_ui_stubs.cpp b/src/gt5p_linux_ui_stubs.cpp
 --- a/src/gt5p_linux_ui_stubs.cpp
 +++ b/src/gt5p_linux_ui_stubs.cpp
@@ -326,7 +340,7 @@ diff --git a/src/gt5p_linux_ui_stubs.cpp b/src/gt5p_linux_ui_stubs.cpp
 diff --git a/src/gt5p_posix_compat.h b/src/gt5p_posix_compat.h
 --- a/src/gt5p_posix_compat.h
 +++ b/src/gt5p_posix_compat.h
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,493 @@
 +/*
 + * Project Tourline 5 -- Linux port: Win32 names beyond ps3recomp's win32_compat.h.
 + */
@@ -622,6 +636,202 @@ diff --git a/src/gt5p_posix_compat.h b/src/gt5p_posix_compat.h
 +#  define _S_IWRITE 0220
 +#endif
 +
++
++/* ---- Win32 file API shims (gt5p_disc_shaders.cpp) ---- */
++#include <dirent.h>
++
++#ifndef GENERIC_READ
++#  define GENERIC_READ 0x80000000u
++#endif
++#ifndef GENERIC_WRITE
++#  define GENERIC_WRITE 0x40000000u
++#endif
++#ifndef FILE_SHARE_READ
++#  define FILE_SHARE_READ 0x00000001u
++#  define FILE_SHARE_WRITE 0x00000002u
++#  define FILE_SHARE_DELETE 0x00000004u
++#endif
++#ifndef CREATE_NEW
++#  define CREATE_NEW 1
++#  define CREATE_ALWAYS 2
++#  define OPEN_EXISTING 3
++#  define OPEN_ALWAYS 4
++#  define TRUNCATE_EXISTING 5
++#endif
++#ifndef FILE_FLAG_OPEN_REPARSE_POINT
++#  define FILE_FLAG_OPEN_REPARSE_POINT 0x00200000u
++#endif
++#ifndef FILE_FLAG_SEQUENTIAL_SCAN
++#  define FILE_FLAG_SEQUENTIAL_SCAN 0x08000000u
++#endif
++#ifndef FILE_ATTRIBUTE_REPARSE_POINT
++#  define FILE_ATTRIBUTE_REPARSE_POINT 0x00000400u
++#endif
++#ifndef MOVEFILE_REPLACE_EXISTING
++#  define MOVEFILE_REPLACE_EXISTING 0x00000001u
++#endif
++
++#ifndef OVERLAPPED
++typedef struct {
++    DWORD Offset;
++    DWORD OffsetHigh;
++} OVERLAPPED;
++#endif
++
++#ifndef WIN32_FIND_DATAA
++typedef struct {
++    DWORD dwFileAttributes;
++    DWORD nFileSizeHigh;
++    DWORD nFileSizeLow;
++    char  cFileName[260];
++} WIN32_FIND_DATAA;
++#endif
++
++static inline int gt5p_handle_fd(HANDLE h)
++{
++    intptr_t v = (intptr_t)h;
++    if (v <= -3 && v > -(intptr_t)0x1000000) return (int)(-3 - v);
++    return -1;
++}
++
++static inline HANDLE CreateFileA(const char* path, DWORD access, DWORD share,
++                                 void* sa, DWORD creation, DWORD flags, void* templ)
++{
++    (void)share; (void)sa; (void)flags; (void)templ;
++    int oflags = 0;
++    if (access & GENERIC_WRITE) oflags |= O_RDWR;
++    else oflags |= O_RDONLY;
++    switch (creation) {
++    case CREATE_NEW:        oflags |= O_CREAT | O_EXCL; break;
++    case CREATE_ALWAYS:     oflags |= O_CREAT | O_TRUNC; break;
++    case OPEN_ALWAYS:       oflags |= O_CREAT; break;
++    case TRUNCATE_EXISTING: oflags |= O_TRUNC; break;
++    default: break;
++    }
++    int fd = open(path, oflags | O_CLOEXEC, 0666);
++    if (fd < 0) return INVALID_HANDLE_VALUE;
++    return (HANDLE)(intptr_t)(-3 - fd);
++}
++
++static inline BOOL ReadFile(HANDLE h, void* buf, DWORD n, DWORD* got, OVERLAPPED* ov)
++{
++    int fd = gt5p_handle_fd(h);
++    if (fd < 0) return FALSE;
++    ssize_t r;
++    if (ov) {
++        uint64_t off = ((uint64_t)ov->OffsetHigh << 32) | ov->Offset;
++        r = pread(fd, buf, n, (off_t)off);
++    } else {
++        r = read(fd, buf, n);
++    }
++    if (got) *got = r > 0 ? (DWORD)r : 0;
++    return r >= 0;
++}
++
++static inline BOOL GetFileSizeEx(HANDLE h, LARGE_INTEGER* sz)
++{
++    int fd = gt5p_handle_fd(h);
++    if (fd < 0) return FALSE;
++    struct stat st;
++    if (fstat(fd, &st) != 0) return FALSE;
++    if (sz) sz->QuadPart = (LONGLONG)st.st_size;
++    return TRUE;
++}
++
++static inline BOOL MoveFileExA(const char* src, const char* dst, DWORD flags)
++{
++    (void)flags;
++    return rename(src, dst) == 0;
++}
++
++typedef struct {
++    DIR* d;
++    char dir[1024];
++    WIN32_FIND_DATAA* out;
++} GT5P_FIND_STATE;
++
++static inline HANDLE FindFirstFileA(const char* pattern, WIN32_FIND_DATAA* fd)
++{
++    if (!pattern || !fd) return INVALID_HANDLE_VALUE;
++    char dir[1024];
++    const char* slash = strrchr(pattern, '/');
++    if (slash) {
++        size_t n = (size_t)(slash - pattern);
++        if (n >= sizeof dir) return INVALID_HANDLE_VALUE;
++        memcpy(dir, pattern, n);
++        dir[n] = 0;
++        if (n == 0) { dir[0] = '/'; dir[1] = 0; }
++    } else {
++        strcpy(dir, ".");
++    }
++    DIR* d = opendir(dir);
++    if (!d) return INVALID_HANDLE_VALUE;
++    GT5P_FIND_STATE* st = (GT5P_FIND_STATE*)calloc(1, sizeof *st);
++    if (!st) { closedir(d); return INVALID_HANDLE_VALUE; }
++    st->d = d;
++    snprintf(st->dir, sizeof st->dir, "%s", dir);
++    st->out = fd;
++    struct dirent* e;
++    while ((e = readdir(d))) {
++        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
++        char path[2048];
++        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
++        struct stat stbuf;
++        if (lstat(path, &stbuf) != 0) continue;
++        memset(fd, 0, sizeof *fd);
++        fd->dwFileAttributes = S_ISDIR(stbuf.st_mode) ? FILE_ATTRIBUTE_DIRECTORY
++                             : S_ISLNK(stbuf.st_mode) ? FILE_ATTRIBUTE_REPARSE_POINT
++                             : FILE_ATTRIBUTE_NORMAL;
++        fd->nFileSizeLow = (DWORD)(uint64_t)stbuf.st_size;
++        fd->nFileSizeHigh = (DWORD)((uint64_t)stbuf.st_size >> 32);
++        snprintf(fd->cFileName, sizeof fd->cFileName, "%s", e->d_name);
++        return (HANDLE)st;
++    }
++    free(st);
++    closedir(d);
++    return INVALID_HANDLE_VALUE;
++}
++
++static inline BOOL FindNextFileA(HANDLE h, WIN32_FIND_DATAA* fd)
++{
++    GT5P_FIND_STATE* st = (GT5P_FIND_STATE*)h;
++    if (!st || !st->d) return FALSE;
++    struct dirent* e;
++    while ((e = readdir(st->d))) {
++        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
++        char path[2048];
++        snprintf(path, sizeof path, "%s/%s", st->dir, e->d_name);
++        struct stat stbuf;
++        if (lstat(path, &stbuf) != 0) continue;
++        memset(fd, 0, sizeof *fd);
++        fd->dwFileAttributes = S_ISDIR(stbuf.st_mode) ? FILE_ATTRIBUTE_DIRECTORY
++                             : S_ISLNK(stbuf.st_mode) ? FILE_ATTRIBUTE_REPARSE_POINT
++                             : FILE_ATTRIBUTE_NORMAL;
++        fd->nFileSizeLow = (DWORD)(uint64_t)stbuf.st_size;
++        fd->nFileSizeHigh = (DWORD)((uint64_t)stbuf.st_size >> 32);
++        snprintf(fd->cFileName, sizeof fd->cFileName, "%s", e->d_name);
++        return TRUE;
++    }
++    return FALSE;
++}
++
++static inline BOOL FindClose(HANDLE h)
++{
++    GT5P_FIND_STATE* st = (GT5P_FIND_STATE*)h;
++    if (!st) return FALSE;
++    if (st->d) closedir(st->d);
++    free(st);
++    return TRUE;
++}
++
++static inline BOOL gt5p_close_handle(HANDLE h)
++{
++    int fd = gt5p_handle_fd(h);
++    if (fd >= 0) return close(fd) == 0;
++    return CloseHandle(h);
++}
++#define CloseHandle gt5p_close_handle
++
 +#endif /* !_WIN32 */
 +#endif /* GT5P_POSIX_COMPAT_H */
 diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
@@ -776,7 +986,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
  }
  extern "C" volatile unsigned long g_spurs_lane_tid[16][8];   /* cellSpurs.c: pool lane host threads */
  extern "C" void gt5p_memsnap_write(void);   /* gt5p_settings_ui.cpp */
-@@ -973,8 +1014,10 @@
+@@ -973,10 +1014,12 @@
  extern "C" volatile double g_rsx_gpu_ms_last, g_rsx_gpu_ms_sum, g_rsx_gpu_ms_max;
  extern "C" volatile long g_rsx_gpu_n;
  
@@ -784,6 +994,8 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
  extern "C" void rsx_d3d12_backend_prewarm(void);
  extern "C" void rsx_d3d12_backend_prepare_library(void);
 +#endif
+ extern "C" void gt5p_disc_shaders_run(void);
+ extern "C" void gt5p_disc_pipelines_run(void);
  static HANDLE s_startup_ready;
  
  /* GT5P_VBLANK_THREAD (on; =0 off): the vblank and flip clock on its own

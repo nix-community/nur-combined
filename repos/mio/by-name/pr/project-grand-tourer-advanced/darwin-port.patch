@@ -9,7 +9,7 @@
 +    if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
 +        set(GT6_SPU_SIMD "OFF" CACHE STRING "Instruction set for the lifted SPU code: AVX2, SSE41 or OFF" FORCE)
 +    endif()
-     set(_gt6_spu_opts "-O2")
+     set(_gt6_spu_opts "-O2" "-Wno-unsafe-buffer-usage")
      # -mfma since 2026-11-16: the SPU_FLOAT_RZ forms of fa/fs/fm/fma in spu_helpers.h use one native op a vector
      # and need FMA3 for the fused multiply-add (every AVX2 CPU of Intel and AMD has it). -ffp-contract=off stays,
 @@ -661,7 +666,7 @@
@@ -21,8 +21,8 @@
      foreach(_t ${_gt6_tuned_targets})
          target_compile_options(${_t} PRIVATE -mavx2 -mfma -mbmi -mbmi2 -mlzcnt -mmovbe -mpopcnt -mf16c)
          # "/clang:" tells clang-cl to forward a flag; the POSIX driver would
---- a/main.cpp
-+++ b/main.cpp
+--- a/src/main.cpp
++++ b/src/main.cpp
 @@ -111,6 +111,15 @@
  extern "C" int  rsx_d3d12_backend_init(uint32_t w, uint32_t h, const char* title);
  extern "C" void rsx_d3d12_backend_present(void);
@@ -39,8 +39,8 @@
  #else
  /* ps3recomp's Vulkan RSX backend (built with -DPS3RECOMP_RSX_VULKAN=ON) is the
   * Linux present path. The rest of the runner keeps the D3D12 names. */
---- a/gt6_posix_compat.h
-+++ b/gt6_posix_compat.h
+--- a/src/gt6_posix_compat.h
++++ b/src/gt6_posix_compat.h
 @@ -24,6 +24,9 @@
  #include <limits.h>
  #include <setjmp.h>
@@ -69,8 +69,8 @@
  }
  static inline unsigned long GetFullPathNameA(const char* name, unsigned long n, char* buf, char** part)
  {
---- a/gt6_native_aud12dc0.c
-+++ b/gt6_native_aud12dc0.c
+--- a/src/gt6_native_aud12dc0.c
++++ b/src/gt6_native_aud12dc0.c
 @@ -26,7 +26,9 @@
  #include <stdio.h>
  #include <stdlib.h>
@@ -81,8 +81,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  
---- a/gt6_native_aud19ce4.c
-+++ b/gt6_native_aud19ce4.c
+--- a/src/gt6_native_aud19ce4.c
++++ b/src/gt6_native_aud19ce4.c
 @@ -38,7 +38,9 @@
  #include <stdio.h>
  #include <stdlib.h>
@@ -93,8 +93,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  
---- a/gt6_native_aud6500.c
-+++ b/gt6_native_aud6500.c
+--- a/src/gt6_native_aud6500.c
++++ b/src/gt6_native_aud6500.c
 @@ -38,7 +38,9 @@
  #include <stdio.h>
  #include <stdlib.h>
@@ -105,8 +105,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  
---- a/gt6_native_aud6a80.c
-+++ b/gt6_native_aud6a80.c
+--- a/src/gt6_native_aud6a80.c
++++ b/src/gt6_native_aud6a80.c
 @@ -38,7 +38,9 @@
  #include <stdio.h>
  #include <stdlib.h>
@@ -117,8 +117,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  
---- a/gt6_native_aud90c4.c
-+++ b/gt6_native_aud90c4.c
+--- a/src/gt6_native_aud90c4.c
++++ b/src/gt6_native_aud90c4.c
 @@ -41,7 +41,9 @@
  #include <stdio.h>
  #include <stdlib.h>
@@ -129,8 +129,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  
---- a/gt6_native_aud9318.c
-+++ b/gt6_native_aud9318.c
+--- a/src/gt6_native_aud9318.c
++++ b/src/gt6_native_aud9318.c
 @@ -29,7 +29,9 @@
  #include <stdio.h>
  #include <stdlib.h>
@@ -141,8 +141,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  
---- a/gt6_native_aud9878.c
-+++ b/gt6_native_aud9878.c
+--- a/src/gt6_native_aud9878.c
++++ b/src/gt6_native_aud9878.c
 @@ -28,7 +28,9 @@
  #include <stdio.h>
  #include <stdlib.h>
@@ -153,8 +153,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  
---- a/gt6_native_auddist19598.c
-+++ b/gt6_native_auddist19598.c
+--- a/src/gt6_native_auddist19598.c
++++ b/src/gt6_native_auddist19598.c
 @@ -28,7 +28,9 @@
  #include <stdio.h>
  #include <stdlib.h>
@@ -165,8 +165,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  
---- a/gt6_native_audeq5670.c
-+++ b/gt6_native_audeq5670.c
+--- a/src/gt6_native_audeq5670.c
++++ b/src/gt6_native_audeq5670.c
 @@ -43,7 +43,9 @@
  #include <stdlib.h>
  #include <string.h>
@@ -177,8 +177,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  
---- a/gt6_native_audtverb8320.c
-+++ b/gt6_native_audtverb8320.c
+--- a/src/gt6_native_audtverb8320.c
++++ b/src/gt6_native_audtverb8320.c
 @@ -34,7 +34,9 @@
  #include <stdio.h>
  #include <stdlib.h>
@@ -189,8 +189,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  
---- a/gt6_native_cull.c
-+++ b/gt6_native_cull.c
+--- a/src/gt6_native_cull.c
++++ b/src/gt6_native_cull.c
 @@ -39,7 +39,9 @@
  #include <stdio.h>
  #include <stdlib.h>
@@ -201,8 +201,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  #include "ps3emu/ps3_ab.h"
---- a/gt6_native_eb57_4958.c
-+++ b/gt6_native_eb57_4958.c
+--- a/src/gt6_native_eb57_4958.c
++++ b/src/gt6_native_eb57_4958.c
 @@ -40,7 +40,9 @@
  #include <stdio.h>
  #include <stdlib.h>
@@ -213,8 +213,8 @@
  #include "spu_context.h"
  #include "spu_helpers.h"
  
---- a/gt6_host.cpp
-+++ b/gt6_host.cpp
+--- a/src/gt6_host.cpp
++++ b/src/gt6_host.cpp
 @@ -562,7 +562,7 @@
              }
              fprintf(stderr, "[gt6] heap page fault: %s 0x%08X by host thread %lu at rva %llx; callers (rva, 0 = outside the exe):%s\n",
@@ -224,8 +224,8 @@
          }
      }
      return ps3_mmapper_page_fault(guest_addr, ep->ExceptionRecord->ExceptionInformation[0] == 1);
---- a/gt6_watch_write.h
-+++ b/gt6_watch_write.h
+--- a/src/gt6_watch_write.h
++++ b/src/gt6_watch_write.h
 @@ -54,7 +54,13 @@
          LeaveCriticalSection(&W.lock);
          InterlockedIncrement(&W.hits);

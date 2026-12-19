@@ -2,8 +2,25 @@ import json
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+
+
+def asset_url(template: str, version: str, suffix: str) -> str:
+    return template.replace("${version}", version).replace("${package.assetSuffix}", suffix)
+
+
+def url_available(url: str) -> bool:
+    request = urllib.request.Request(url, method="HEAD")
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status == 200
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return False
+        raise
 
 pname, asset_json = sys.argv[1:]
 assets = json.loads(asset_json)
@@ -26,18 +43,32 @@ refs = subprocess.check_output(
     text=True,
 )
 stable = re.compile(rf"refs/tags/{re.escape(prefix)}([0-9]+\.[0-9]+\.[0-9]+)")
-latest = next(
-    (match[1] for ref in refs.splitlines() if (match := stable.fullmatch(ref.split()[1]))),
-    None,
-)
-if latest is None:
-    sys.exit(f"No stable {pname} tag found")
-if tuple(map(int, latest.split("."))) <= tuple(map(int, current[1].split("."))):
+candidates = []
+for ref in refs.splitlines():
+    match = stable.fullmatch(ref.split()[1])
+    if match and match[1] not in candidates:
+        candidates.append(match[1])
+newer = [v for v in candidates if tuple(map(int, v.split("."))) > tuple(map(int, current[1].split(".")))]
+if not newer:
+    if not candidates:
+        sys.exit(f"No stable {pname} tag found")
     sys.exit(0)
 
+latest = None
+urls = {}
+for candidate in newer:
+    candidate_urls = {
+        system: asset_url(template, candidate, suffix) for system, suffix in assets.items()
+    }
+    if all(url_available(url) for url in candidate_urls.values()):
+        latest = candidate
+        urls = candidate_urls
+        break
+if latest is None:
+    sys.exit(f"No newer {pname} release with all expected assets found")
+
 updated = text[:current.start(1)] + latest + text[current.end(1):]
-for system, suffix in assets.items():
-    url = template.replace("${version}", latest).replace("${package.assetSuffix}", suffix)
+for system, url in urls.items():
     digest = subprocess.check_output(["nix-prefetch-url", "--type", "sha256", url], text=True).strip()
     sri = subprocess.check_output(
         ["nix", "hash", "convert", "--hash-algo", "sha256", "--to", "sri", digest], text=True

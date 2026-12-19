@@ -10,8 +10,8 @@ game's folder, because the exe folder is a read-only store path under Nix
 ("nix run .#pkg" from a directory that holds game/ now works). Windows keeps
 its current search order.
 
---- a/main.cpp
-+++ b/main.cpp
+--- a/src/main.cpp
++++ b/src/main.cpp
 @@ -1215,11 +1215,22 @@
  static char s_game_elf[1024];
  static char s_game_dir[1024];

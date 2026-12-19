@@ -55,13 +55,13 @@ let
     rustc = rustPackages_1_100.rustc;
   };
 
-  version = "0.1.20";
+  version = "0.1.21";
 
   src = fetchFromGitHub {
     owner = "ELY-Open-Source";
     repo = "ElyOffice";
     tag = "v${version}";
-    hash = "sha256-AUaK/cTXJ3/KBoc92iuNYV2bzDUCpiyPRZ6L64/lYLw=";
+    hash = "sha256-MmxVnBgaL5qw004N105D0wcEXTymFFnTl+FNWHEWrtw=";
   };
 
   # ely-pdf-worker's build script links a static libcrypto beside MuPDF's own
@@ -151,7 +151,7 @@ let
 
         src = fetchurl {
           url = "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v${version}/ElyOffice-${version}-arm64.pkg";
-          hash = "sha256-G5xmFEWjg+1ubctd2VWXD5zyBChRgBxuGsw4ePZao8Q=";
+          hash = "sha256-aaJe5Jjkjhe83vhb0EyVesPzMYHyKY/GGxrorKKGEK8=";
         };
 
         nativeBuildInputs = [
@@ -195,7 +195,7 @@ let
 
         src = fetchurl {
           url = "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v${version}/ely-office-${version}-1-x86_64.pkg.tar.zst";
-          hash = "sha256-95kuusIC/BkTxzNW4NYlBaFDyPRHEUvMUJQV7jnI2ug=";
+          hash = "sha256-8GQcF8OBTgCNrSG8w3aYjAuwE1ryoDsvkIKAq6S3USQ=";
         };
 
         nativeBuildInputs = [ zstd ];
@@ -322,39 +322,47 @@ rustPlatform.buildRustPackage {
 
   cargoLock = {
     lockFile = "${src}/Cargo.lock";
-    outputHashes = lib.genAttrs [
-      "ely-account-0.2.0"
-      "ely-agent-0.2.0"
-      "ely-calendar-0.2.0"
-      "ely-canvas-0.2.0"
-      "ely-charts-0.2.0"
-      "ely-chat-0.2.0"
-      "ely-collab-0.2.0"
-      "ely-core-0.3.0"
-      "ely-dashboard-0.2.0"
-      "ely-debug-0.2.0"
-      "ely-desktop-0.2.0"
-      "ely-devtools-0.2.0"
-      "ely-documents-0.2.0"
-      "ely-editor-0.2.0"
-      "ely-files-0.2.0"
-      "ely-finance-0.2.0"
-      "ely-generative-0.2.0"
-      "ely-git-0.2.0"
-      "ely-gpui-component-0.2.0"
-      "ely-interaction-0.2.0"
-      "ely-mail-0.2.0"
-      "ely-maps-0.2.0"
-      "ely-media-0.2.0"
-      "ely-messaging-0.2.0"
-      "ely-misc-0.2.0"
-      "ely-onboarding-0.2.0"
-      "ely-project-0.2.0"
-      "ely-rendering-0.2.0"
-      "ely-settings-0.2.0"
-      "ely-terminal-0.2.0"
-      "ely-tooling-0.2.0"
-    ] (_: "sha256-t/PcaLg0J34251CgiJm5D0440Hp3IJng4iGwCyNFBgY=");
+    outputHashes =
+      lib.genAttrs [
+        "ely-account-0.2.0"
+        "ely-agent-0.2.0"
+        "ely-calendar-0.2.0"
+        "ely-canvas-0.2.0"
+        "ely-charts-0.2.0"
+        "ely-chat-0.2.0"
+        "ely-collab-0.2.0"
+        "ely-core-0.3.0"
+        "ely-dashboard-0.2.0"
+        "ely-debug-0.2.0"
+        "ely-desktop-0.2.0"
+        "ely-devtools-0.2.0"
+        "ely-documents-0.2.0"
+        "ely-editor-0.2.0"
+        "ely-files-0.2.0"
+        "ely-finance-0.2.0"
+        "ely-generative-0.2.0"
+        "ely-git-0.2.0"
+        "ely-gpui-component-0.2.0"
+        "ely-interaction-0.2.0"
+        "ely-mail-0.2.0"
+        "ely-maps-0.2.0"
+        "ely-media-0.2.0"
+        "ely-messaging-0.2.0"
+        "ely-misc-0.2.0"
+        "ely-onboarding-0.2.0"
+        "ely-project-0.2.0"
+        "ely-rendering-0.2.0"
+        "ely-settings-0.2.0"
+        "ely-terminal-0.2.0"
+        "ely-tooling-0.2.0"
+      ] (_: "sha256-qHjgCuGG7ilhwZ0mFXrnyy23SM4q1TbHOkVNmxXlu8Y=")
+      // lib.genAttrs [
+        "gpui-pre-0.3.16"
+        "gpui-pre-d3d11-0.3.16"
+        "gpui-pre-linux-0.3.16"
+        "gpui-pre-macos-0.3.16"
+        "gpui-pre-windows-0.3.16"
+      ] (_: "sha256-xkOUW83BvaPT1zqOrtvh8iqaX8TtVM7zGMpDEWpbJ6k=");
   };
 
   # The worker's build script includes engines/mupdf-src/include, which

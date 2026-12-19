@@ -9,18 +9,18 @@
 
 rustPlatform.buildRustPackage {
   pname = "pmd-rs";
-  version = "0.1.0-unstable-2026-12-11";
+  version = "0.1.0-unstable-2026-12-17";
 
   src = fetchFromGitHub {
     owner = "portable-markdown";
     repo = "pmd-rs";
-    rev = "bf8805928c7baca8ab7533be54109ddfa54c32aa";
-    hash = "sha256-1uYISB9HX4n0tjNa6Zc1yLZy0Jvyn90QUOUlBmk7Z8Y=";
+    rev = "14779d4ad90ded4c9dec5172a128524f8b9b6678";
+    hash = "sha256-e7lixPKNF51tO4IOabOR4LOyQLOzpZlWtWsUeTM0nMA=";
     # The upstream tests use fixtures from the specification repository.
     fetchSubmodules = true;
   };
 
-  cargoHash = "sha256-MQuU2WKLGuirXFil72262/9JJTsN3tDEWp6GrnlUW5g=";
+  cargoHash = "sha256-wPG2+vxFOj2akHPCg+kU4VnawxrRC9+q2v7fFfWWcBM=";
   cargoBuildFlags = [
     "-p"
     "pmd-cli"
