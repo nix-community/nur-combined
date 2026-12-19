@@ -1454,14 +1454,14 @@
     },
     "self-cliproxy-antigravity": {
       "version": "0.15.0-unstable-2026-12-19",
-      "rawVersion": "1b876e7592e1c8a7ac9e80a9bbebacd6cbf22afa",
+      "rawVersion": "d6938eb383537c831d3387d11aa8ea9c48b420ee",
       "date": "2026-12-19",
       "src": {
         "fetcher": "github",
         "owner": "Moraxyc",
         "repo": "cliproxy-antigravity",
-        "rev": "1b876e7592e1c8a7ac9e80a9bbebacd6cbf22afa",
-        "hash": "sha256-+eG9D8fp6k8boF1m4jTjMafgAHGIvu3sBlUjMIvVGsw="
+        "rev": "d6938eb383537c831d3387d11aa8ea9c48b420ee",
+        "hash": "sha256-kXS6KgPsRN9/IvD5UISS3cW905TtqfETaD83tcZ4Obk="
       },
       "derived": {
         "vendorHash": {
