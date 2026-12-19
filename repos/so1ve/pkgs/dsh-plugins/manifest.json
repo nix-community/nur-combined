@@ -13,9 +13,9 @@
   },
   "github:kingcharleslzy-ai/dsh-purge": {
     "version": "1.8.13",
-    "rev": "f37bd92b31e980c9651e5087b4ffd16682b34869",
-    "url": "https://codeload.github.com/kingcharleslzy-ai/dsh-purge/tar.gz/f37bd92b31e980c9651e5087b4ffd16682b34869",
-    "hash": "sha256-WGp9A6LfYWrmvXGcp4HXDucLnBfPUnjam6wxnZLTOQ0=",
+    "rev": "a20de22d96bb2d5ac27dd036b3a8b80ce5db2e6c",
+    "url": "https://codeload.github.com/kingcharleslzy-ai/dsh-purge/tar.gz/a20de22d96bb2d5ac27dd036b3a8b80ce5db2e6c",
+    "hash": "sha256-x3DlXZ3XQPsADVHm3rpzXBh/iQv8Qr16sPsEfLsWTEs=",
     "npmDepsHash": "sha256-7F+o8pJKm6yO9TjadTM4nczO9EvJLI4WPhKmDxkbkHY="
   },
   "npm:@anionex/dsh-turn-rewind": {
