@@ -205,12 +205,40 @@ in
   # sops secret retained as instant rollback (repoint tokenFile above).
   services.secretspec = {
     enable = true;
-    manifest = ../../secretspec.toml;
+    # Dedicated per-host manifest (only K3S_TOKEN): the root manifest would
+    # put all ~90 declarations into the plan as required secrets. writeText
+    # keeps the manifest in the toplevel closure — a plain path literal
+    # stringifies to a flake-source store path that is not a dependency of
+    # the plan derivation and disappears after GC (refresh then fails with
+    # a misleading "No secretspec.toml found").
+    manifest = unstablePkgs.writeText "protectli-secretspec.toml" (builtins.readFile ./secretspec.toml);
     profile = "default";
     buildFeatures = [ "cli" ];
     extraPackages = [ unstablePkgs.proton-pass-cli ];
     useSystemdActivation = true;
   };
+  # pass-cli (protonpass provider) keeps its session as root: filesystem key
+  # storage so it survives reboots (kernel keyring does not), in a persisted
+  # dir the sandboxed service may write (ProtectHome hides /root).
+  systemd.services.secretspec.serviceConfig = {
+    Environment = [
+      "PROTON_PASS_KEY_PROVIDER=fs"
+      "PROTON_PASS_SESSION_DIR=/var/lib/secretspec/pass-session"
+      "HOME=/var/lib/secretspec/home"
+    ];
+    ReadWritePaths = [
+      "/var/lib/secretspec/pass-session"
+      "/var/lib/secretspec/home"
+    ];
+  };
+  # Pin netbird-wt0 uid/gid: dynamic allocation shifted when nixpkgs added
+  # systemd-oom, stranding the persisted config.json under the old uid
+  # (now systemd-oom's). 363 is free in ids.uids/gids on this host.
+  users.users.netbird-wt0 = {
+    uid = 363;
+    group = "netbird-wt0";
+  };
+  users.groups.netbird-wt0.gid = 363;
   # Order k3s after the secretspec refresh and restart it on token change:
   # on tmpfs root /run/secretspec is empty until the first refresh publishes.
   services.secretspec.secrets.K3S_TOKEN.units = [ "k3s.service" ];
@@ -744,5 +772,7 @@ in
     "d /persistent/var/sops/age 0755 root root -"
     "d /persistent/home/toyvo/.config/sops/age 0755 toyvo toyvo -"
     "d /persistent/home/toyvo/nixcfg 0755 toyvo toyvo -"
+    "d /var/lib/secretspec/pass-session 0700 root root -"
+    "d /var/lib/secretspec/home 0700 root root -"
   ];
 }
