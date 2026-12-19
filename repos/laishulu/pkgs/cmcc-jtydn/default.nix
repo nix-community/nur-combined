@@ -44,7 +44,17 @@ let
     lib.optional (p ? lame) (p.lame.lib or p.lame)
     ++ lib.optional (p ? krb5) (p.krb5.lib or p.krb5)
     ++ lib.optional (p ? libidn2) (p.libidn2.out or p.libidn2)
-    ++ lib.optional (p ? libXv) p.libXv;
+    ++ lib.optional (p ? libXv) p.libXv
+    # 2.34.1's Qt 5.11.3 libQt5XcbQpa links these xcb-util libraries directly.
+    # Without them libqxcb cannot be loaded and chuanyun-view aborts in
+    # QGuiApplicationPrivate::createPlatformIntegration with
+    # "Could not load the Qt platform plugin \"xcb\"".
+    ++ lib.optionals (p ? xorg) (available p.xorg [
+      "xcbutilwm"
+      "xcbutilimage"
+      "xcbutilkeysyms"
+      "xcbutilrenderutil"
+    ]);
 
   version = "2.34.1";
 

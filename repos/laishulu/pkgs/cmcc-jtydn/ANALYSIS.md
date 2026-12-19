@@ -81,6 +81,11 @@ Depends 是典型的 Electron 依赖集（gtk3 / nss / xss / xtst / atspi / secr
   要旧 soname），由本包补齐；`bootCypc` 的 RUNPATH 还是构建机路径
   `/home/chuanyunAddon-zte/ccsdk/lib`，需要把 ZTE 的 `ccsdk/lib` 加进
   `LD_LIBRARY_PATH` 才能找到 `libvdconn.so.1`。
+- 新版 Qt 5.11.3 的 `libQt5XcbQpa.so.5` 直接链接 `libxcb-icccm.so.4`、
+  `libxcb-image.so.0`、`libxcb-keysyms.so.1`、`libxcb-render-util.so.0`，而
+  2.34.1 之前的 FHS 依赖集没有这组 xcb-util 库；缺了它，`chuanyun-view` 在
+  `QGuiApplicationPrivate::createPlatformIntegration` 加载 `libqxcb.so` 失败后
+  `qFatal`/`abort`。本包把 `xorg.xcbutilwm/image/keysyms/renderutil` 加入 FHS。
 
 - `postinst` 引用的 `netdetectAddOn/ntsdk`、`net_ping`、`99-usb-permissions.rules`、
   `zqoe.service`、`start_qoe.sh`、`monitor_qoe.sh` 在 2.34.1 里**根本不存在**：

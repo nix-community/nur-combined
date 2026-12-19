@@ -67,7 +67,10 @@ ${XDG_DATA_HOME:-~/.local/share}/cmcc-jtydn/2.34.1/app
   `libQt5PrintSupport.so.5`、`libidn2.so.0`、`libcrypt.so.1` 由本包补齐
   （Qt 5.11.3 取自 Debian 10 的 `libqt5concurrent5`/`libqt5printsupport5`，
   `libcrypt.so.1` 取自 Debian 11 的 `libcrypt1`）；另外补了
-  `libclipboard.so` 的 `libwinpr3` 需要的 krb5 和厂商 `libavdevice.so` 的 libXv。
+  `libclipboard.so` 的 `libwinpr3` 需要的 krb5、厂商 `libavdevice.so` 的 libXv，
+  以及新版 Qt xcb 平台插件直接链接的 `xcb-util-wm`/`image`/`keysyms`/`render-util`。
+  缺少这组 xcb-util 时，连接后 `chuanyun-view` 会在 Qt 初始化阶段 abort
+  （`Could not load the Qt platform plugin "xcb"`）。
 - 默认附加 `--no-sandbox --disable-setuid-sandbox`：`.deb` 依赖 setuid 的
   `chrome-sandbox`，而 setuid 程序不能放在 Nix store。NixOS 开启
   unprivileged user namespaces 时仍会走 Chromium 的 namespace sandbox。
