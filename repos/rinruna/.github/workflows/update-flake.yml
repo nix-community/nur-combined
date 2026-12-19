@@ -1,0 +1,55 @@
+name: Update Flake
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Monday 04:00 CST = Sunday 20:00 UTC, before the weekly package sync.
+    # Actions cron is UTC-only; the `timezone` key is ignored.
+    - cron: "0 20 * * 0"
+  push:
+    paths:
+      - ".github/workflows/update-flake.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-flake
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          # PAT: a push made with GITHUB_TOKEN does not trigger Build.
+          token: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
+
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@v36
+        with:
+          nix_conf: |
+            accept-flake-config = true
+
+      - name: Update flake.lock
+        run: nix flake update --accept-flake-config
+
+      # Evaluation-only guard: fail before pushing if the new lock no longer
+      # evaluates. The next package sync performs the full build.
+      - name: Check evaluation
+        run: nix flake check --no-build
+
+      - name: Commit and push
+        run: |
+          if git diff --quiet -- flake.lock; then
+            echo "flake.lock is already up to date."
+            exit 0
+          fi
+          git add flake.lock
+          # Both author and committer are the triggering user.
+          git config user.name "${GITHUB_ACTOR}"
+          git config user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
+          git commit -m "flake: update $(date -u +%Y-%m-%d)"
+          git push

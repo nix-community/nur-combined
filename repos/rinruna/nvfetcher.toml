@@ -1,0 +1,18 @@
+# Upstream publishes only prereleases, so /releases/latest returns 404.
+# It also publishes non-version releases (plugin-sdk-inputs-*), so scan a
+# page and take the first v* tag instead of only the newest release.
+[nexacl]
+fetch.url = "https://github.com/Nexa-MC/NexaCL/releases/download/v$ver/Nexa-$ver-linux-x64.portable.tar.gz"
+src.cmd = '''curl -fsSL 'https://api.github.com/repos/Nexa-MC/NexaCL/releases?per_page=30' | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' | head -n1'''
+
+[jmcomic-qt]
+src.github = "tonquer/JMComic-qt"
+src.prefix = "v"
+fetch.url = "https://github.com/tonquer/JMComic-qt/archive/refs/tags/v$ver.tar.gz"
+
+# Tracks the latest GitHub release tag.
+[open-orpheus]
+cargo_lock = ["Cargo.lock"]
+fetch.github = "YUCLing/open-orpheus"
+git.fetchSubmodules = true
+src.github = "YUCLing/open-orpheus"

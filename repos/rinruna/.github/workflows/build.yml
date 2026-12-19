@@ -1,0 +1,134 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "**.nix"
+      - "**.sh"
+      - "**.json"
+      - "**.toml"
+      # flake.lock is only eval-checked by update-flake; the next package
+      # sync runs the single full build against the new nixpkgs.
+      - "**.patch"
+      - "_scripts/**"
+      - "_sources/**"
+      - "modules/**"
+      - "pkgs/**"
+      - ".github/workflows/build.yml"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+# A newer push or PR commit supersedes the previous build.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            system: x86_64-linux
+          - os: ubuntu-24.04-arm
+            system: aarch64-linux
+          - os: macos-latest
+            system: aarch64-darwin
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        uses: jlumbroso/free-disk-space@v1.3.2
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@v36
+        with:
+          nix_conf: |
+            accept-flake-config = true
+
+      - name: Setup Cachix
+        uses: cachix/cachix-action@v18
+        with:
+          name: rinruna
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          extraPullNames: nix-community
+          # Same-repo PRs may fill the cache so the post-merge build only
+          # substitutes; forks must never push.
+          skipPush: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+
+      # Evaluates all ciJobs in one pass and skips paths already in a substituter.
+      - name: Build all packages
+        run: >
+          nix run nixpkgs#nix-fast-build --
+          --no-nom --skip-cached
+          --flake .#ciJobs.${{ matrix.system }}
+
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@v36
+        with:
+          nix_conf: |
+            accept-flake-config = true
+
+      - name: Flake check
+        run: nix flake check --no-build
+
+  all-builds:
+    name: All Builds
+    needs:
+      - build
+      - check
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Verify build and check results
+        run: |
+          test "${{ needs.build.result }}" = "success"
+          test "${{ needs.check.result }}" = "success"
+
+  trigger:
+    name: Trigger NUR Update
+    needs:
+      - build
+      - check
+    # PRs must not refresh NUR; only pushes to main (and manual runs) do.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Trigger NUR update
+        run: |
+          status=$(curl -sS -o /tmp/nur-update-response -w '%{http_code}' -XPOST "https://nur-update.nix-community.org/update?repo=rinruna")
+          if [ "$status" = "429" ]; then
+            echo "NUR update already ran recently; skipping."
+            exit 0
+          fi
+          if [ "$status" -ge 400 ]; then
+            cat /tmp/nur-update-response
+            exit 1
+          fi

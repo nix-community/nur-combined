@@ -1,0 +1,77 @@
+name: Update Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      units:
+        description: "Space-separated unit names to update (default: all)"
+        required: false
+        default: ""
+  schedule:
+    # Monday 04:30 CST = Sunday 20:30 UTC, after the flake update.
+    # Actions cron is UTC-only; the `timezone` key is ignored.
+    - cron: "30 20 * * 0"
+
+permissions:
+  contents: read
+
+# One batch at a time; a newer run supersedes an older one.
+concurrency:
+  group: update-packages
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          # PAT: a push made with GITHUB_TOKEN does not trigger Build.
+          token: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
+
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@v36
+        with:
+          nix_conf: |
+            accept-flake-config = true
+
+      - name: Update packages
+        env:
+          UNITS: ${{ inputs.units }}
+        run: |
+          set -euo pipefail
+
+          # shellcheck disable=SC2086
+          units=$(_scripts/run-update-scripts.sh --list $UNITS)
+          mapfile -t selected < <(
+            python3 -c 'import json, sys; [print(u) for u in json.load(sys.stdin)]' <<<"$units"
+          )
+
+          failed=()
+          for unit in "${selected[@]}"; do
+            echo "::group::Update $unit"
+            if ! _scripts/run-update-scripts.sh "$unit"; then
+              echo "::error::Failed to update $unit"
+              failed+=("$unit")
+            fi
+            echo "::endgroup::"
+          done
+
+          # Commit all successful updates as one batch, so the push triggers
+          # one Build and one NUR update.
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No package updates."
+          else
+            # Both author and committer are the triggering user.
+            git config user.name "${GITHUB_ACTOR}"
+            git config user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
+            git commit -m "packages: update $(date -u +%Y-%m-%d)"
+            git push
+          fi
+
+          if [ "${#failed[@]}" -ne 0 ]; then
+            echo "::error::Failed units: ${failed[*]}"
+            exit 1
+          fi

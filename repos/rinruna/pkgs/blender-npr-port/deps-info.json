@@ -1,0 +1,18 @@
+{
+  "jolt": {
+    "version": "5.6.0",
+    "hash": "sha256-igPNGwYtXjR2BXKD20/uzfn7x7JwBdbVjMQIk957+TU="
+  },
+  "dlss": {
+    "version": "310.9.1",
+    "hash": "sha256-ObQldo66x8fEbRWn2B/YyA/++6aIO8+Z2xnwSieRkUM="
+  },
+  "otio": {
+    "version": "0.19.0",
+    "rev": "31e3101e750be2aa992274ac02c0679077872e57",
+    "hash": "sha256-Rpx/PMqhmW1MNTaOLaALB/o47GNrCaWG0JbEeN2vHn8="
+  },
+  "ktx": {
+    "version": "4.4.2"
+  }
+}

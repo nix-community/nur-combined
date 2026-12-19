@@ -1,0 +1,62 @@
+{
+    "jmcomic-qt": {
+        "cargoLock": null,
+        "date": null,
+        "extract": null,
+        "name": "jmcomic-qt",
+        "passthru": null,
+        "pinned": false,
+        "src": {
+            "name": null,
+            "sha256": "sha256-yroRVz8uUZjH9XtHal82Rg78hD3agXEWT1kQ2MNhW5U=",
+            "type": "url",
+            "url": "https://github.com/tonquer/JMComic-qt/archive/refs/tags/v1.3.8.tar.gz"
+        },
+        "version": "1.3.8"
+    },
+    "nexacl": {
+        "cargoLock": null,
+        "date": null,
+        "extract": null,
+        "name": "nexacl",
+        "passthru": null,
+        "pinned": false,
+        "src": {
+            "name": null,
+            "sha256": "sha256-CCN2EdV3mPpN1ga780JbDV4bpcQA03d48f+4tn4wUsc=",
+            "type": "url",
+            "url": "https://github.com/Nexa-MC/NexaCL/releases/download/v2.0.0.alpha.34/Nexa-2.0.0.alpha.34-linux-x64.portable.tar.gz"
+        },
+        "version": "2.0.0.alpha.34"
+    },
+    "open-orpheus": {
+        "cargoLock": {
+            "Cargo.lock": [
+                "sha256-lx6k6mvTUv2xMzNPaQ5Maky50bcdvu+Urbxcw4PC_GY=/Cargo.lock",
+                {
+                    "avs3a-0.1.0": "sha256-OcI39YMDhcBpP6Tij11rATcKtp+mVrXHsjy8gRSm3eI=",
+                    "font-kit-0.14.3": "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=",
+                    "freetype-sys-0.23.0": "sha256-erVVW/EX4ijAR5vIXLAAO4CE+PU9t3qGPj1Mp7/EV9I="
+                }
+            ]
+        },
+        "date": null,
+        "extract": null,
+        "name": "open-orpheus",
+        "passthru": null,
+        "pinned": false,
+        "src": {
+            "deepClone": false,
+            "fetchSubmodules": true,
+            "leaveDotGit": false,
+            "name": null,
+            "owner": "YUCLing",
+            "repo": "open-orpheus",
+            "rev": "v0.22.2",
+            "sha256": "sha256-lx6k6mvTUv2xMzNPaQ5Maky50bcdvu+Urbxcw4PC/GY=",
+            "sparseCheckout": [],
+            "type": "github"
+        },
+        "version": "v0.22.2"
+    }
+}
