@@ -201,6 +201,10 @@ in
   };
   sops.useSystemdActivation = true;
   sops.secrets."k3s-token" = { };
+  # NOTE: the Proton Pass PAT is NOT in sops. Like the age key at
+  # /persistent/var/sops/age/keys.txt, it is an imperative per-machine file
+  # at /var/lib/secretspec/proton-pass-pat (0600 root), provisioned by hand
+  # on the host. See the ExecStartPre hook below.
   # Protectli pilot: provision k3s-token from Proton Pass at runtime.
   # sops secret retained as instant rollback (repoint tokenFile above).
   services.secretspec = {
@@ -220,16 +224,40 @@ in
   # pass-cli (protonpass provider) keeps its session as root: filesystem key
   # storage so it survives reboots (kernel keyring does not), in a persisted
   # dir the sandboxed service may write (ProtectHome hides /root).
-  systemd.services.secretspec.serviceConfig = {
-    Environment = [
-      "PROTON_PASS_KEY_PROVIDER=fs"
-      "PROTON_PASS_SESSION_DIR=/var/lib/secretspec/pass-session"
-      "HOME=/var/lib/secretspec/home"
-    ];
-    ReadWritePaths = [
-      "/var/lib/secretspec/pass-session"
-      "/var/lib/secretspec/home"
-    ];
+  systemd.services.secretspec = {
+    serviceConfig = {
+      Environment = [
+        "PROTON_PASS_KEY_PROVIDER=fs"
+        "PROTON_PASS_SESSION_DIR=/var/lib/secretspec/pass-session"
+        "HOME=/var/lib/secretspec/home"
+      ];
+      ReadWritePaths = [
+        "/var/lib/secretspec/pass-session"
+        "/var/lib/secretspec/home"
+      ];
+      # Lazy PAT session renewal: PAT sessions expire after 2h, so check
+      # validity on every refresh and only re-login when actually expired.
+      # Warn-and-continue: a failed login must not block refresh from
+      # falling back to the encrypted cache.
+      ExecStartPre = toString (
+        unstablePkgs.writeShellScript "secretspec-protonpass-login" ''
+          if pass-cli info >/dev/null 2>&1; then
+            exit 0
+          fi
+          echo "secretspec: pass-cli session missing/expired, re-logging in with PAT" >&2
+          pat_file=/var/lib/secretspec/proton-pass-pat
+          if [ ! -f "$pat_file" ]; then
+            echo "secretspec: WARNING $pat_file missing; refresh will fall back to encrypted cache" >&2
+            exit 0
+          fi
+          IFS= read -r PROTON_PASS_PERSONAL_ACCESS_TOKEN < "$pat_file"
+          export PROTON_PASS_PERSONAL_ACCESS_TOKEN
+          pass-cli logout --force >/dev/null 2>&1 || true
+          pass-cli login || echo "secretspec: WARNING pass-cli login failed; refresh will fall back to encrypted cache" >&2
+          exit 0
+        ''
+      );
+    };
   };
   # Pin netbird-wt0 uid/gid: dynamic allocation shifted when nixpkgs added
   # systemd-oom, stranding the persisted config.json under the old uid
