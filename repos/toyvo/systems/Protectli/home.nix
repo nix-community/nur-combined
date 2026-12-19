@@ -50,6 +50,10 @@
   # `secretspec` activation entry that performs the refresh.
   home.activation.secretspec-protonpass-login = lib.hm.dag.entryBefore [ "secretspec" ] ''
     pass_cli=${pkgs.proton-pass-cli}/bin/pass-cli
+    # pass-cli refuses a session dir accessible by group/others (activation
+    # umask creates it 0755), so normalize before any check.
+    run mkdir -p "$HOME/.local/share/proton-pass-cli/.session"
+    run chmod 700 "$HOME/.local/share/proton-pass-cli/.session"
     if ! run $pass_cli info >/dev/null 2>&1; then
       echo "secretspec HM: pass-cli session missing/expired, re-logging in with PAT" >&2
       pat_file="$HOME/.local/state/protonpass/proton-pass-pat"

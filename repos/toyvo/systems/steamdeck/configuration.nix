@@ -161,7 +161,6 @@
           pool = {
             size = "100%";
             content = {
-              device = "/dev/disk/by-label/POOL";
               type = "btrfs";
               extraArgs = [
                 "-f"
