@@ -60,12 +60,6 @@
             url = "https://github.com/Skyb0rg007/mxc/commit/8b0a582f955261b3270dc20e7c9ac993ff1ea14b.patch";
             hash = "sha256-z2mw1L0umXCeLtSRt+sjH+WNSca2GsyVGDu7w0I9XUg=";
           })
-          # The grant-alias test still expects grants spelled with ".." to
-          # work, which lxc-exec has rejected since microsoft/mxc#1675.
-          (pkgs.fetchpatch {
-            url = "https://github.com/Skyb0rg007/mxc/commit/d7dc39f159e80a30e9d6b126926d0f26453eb05a.patch";
-            hash = "sha256-IqZ96p6jVYBVRv8+E2wRpfj/y0/oPlmsxcOvomxynxw=";
-          })
         ];
         postPatch = ''
           # The baseline-alias test needs /bin and /lib to be merged-usr

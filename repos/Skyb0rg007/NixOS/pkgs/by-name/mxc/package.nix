@@ -67,19 +67,19 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "mxc";
-  version = "1.2.0";
+  version = "1.3.0";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "microsoft";
     repo = "mxc";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-rTG3eiuVVaIzNFnWsS6rcjOERd5nILiHb63ffiOeNwA=";
+    hash = "sha256-AzMlP/lbNohlLEm40F0CGpw2LFINmA+PzPEOfYNoPpI=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/src";
 
-  cargoHash = "sha256-wlPwR/dOVi9DOpR5dgA/LSt5wSMP4WhpyZFR1o451Kk=";
+  cargoHash = "sha256-BAvp/MISsnyou9N2p82TjHwvZtiI05lE+QNGS2vsaDE=";
 
   env.RUST_BACKTRACE = "1";
 
@@ -109,12 +109,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ++ lib.optionals stdenv.hostPlatform.isDarwin darwinPackages;
   checkFlags = [
     "--skip=signal_cleanup::tests::the_watchdogs_view_of_a_container_is_built_and_reset_as_a_single_unit"
-    # Inspects a descendant through /proc after it may already have been reaped.
-    "--skip=bwrap_version::tests::subprocess_probe_terminates_a_descendant_with_closed_pipes"
-    # Spawns /bin/true, which the build sandbox lacks.
-    "--skip=lxc_bindings::tests::an_unconfined_command_spawns_whoever_the_caller_is"
     # Timing-sensitive; flaky under a loaded builder.
-    "--skip=bwrap_version::tests::subprocess_probe_times_out_and_terminates_the_child"
     "--skip=mxc_pty::tests::native_bridge_cancellation_does_not_inject_eof"
     # Sets the setuid bit on a scratch file, which the build sandbox forbids.
     "--skip=bwrap_version::tests::setuid_mode_is_reported_from_the_selected_bwrap_file"
@@ -191,6 +186,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # Unit tests that spawn /bin/sleep directly or from a script.
     substituteInPlace \
       mxc-sdk/src/core/mxc_pty/mod.rs \
+      mxc-sdk/src/backends/bubblewrap/common/bwrap_version.rs \
       mxc-sdk/src/backends/bubblewrap/common/probe_exec.rs \
       mxc-sdk/src/backends/lxc/common/signal_cleanup_timeout_spec.rs \
       --replace-fail /bin/sleep ${lib.getExe' coreutils "sleep"}
