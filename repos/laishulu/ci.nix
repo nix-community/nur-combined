@@ -43,9 +43,10 @@ let
   nurAttrs = import ./default.nix { inherit pkgs; };
 
   # A single attribute that fails to evaluate -- a package for another platform,
-  # an unfree client under a strict `pkgs`, a channel that moved an attribute
-  # name -- must not take the whole CI job down.  It is reported as absent and
-  # the rest is still built and cached.
+  # a channel that moved an attribute name -- must not take the whole CI job
+  # down.  It is reported as absent and the rest is still built and cached.
+  # Unfree packages do evaluate to a derivation (with `meta.available = false`)
+  # and are filtered by `isBuildable` below.
   packageOf = n:
     let
       evaluated = tryEval nurAttrs.${n};

@@ -1,6 +1,6 @@
 # nur-packages
 
-[laishulu](https://github.com/laishulu) 的个人仓库，按 [NUR](https://github.com/nix-community/NUR) 的格式组织（当前未收录进 NUR 索引）。
+[laishulu](https://github.com/laishulu) 的个人仓库，按 [NUR](https://github.com/nix-community/NUR) 的格式组织，已收录进 NUR 索引。
 
 ## 包
 
@@ -24,8 +24,8 @@
 
 ## 用法
 
-> **注意**：这个仓库目前**没有进 nix-community/NUR 的索引**（NUR 的 `repos.json` 里没有
-> `laishulu`），所以 `pkgs.nur.repos.laishulu.*` 取不到。用下面的 flake 入口。
+> 这个仓库已收录进 nix-community/NUR（`repos.json` 中的 `laishulu`），启用 NUR overlay 后
+> 可以直接使用 `pkgs.nur.repos.laishulu.*`；下面的 flake 入口不依赖 NUR。
 
 ### flake（推荐）
 
@@ -47,9 +47,9 @@
 }
 ```
 
-`allowUnfree = true` 是必须的：本仓库只在 `pkgs.config.allowUnfree` 打开时才暴露
-`cmcc-jtydn` 和 `baidunetdisk`（NUR 用它自己的严格 `pkgs` 评估每个仓库，不省略 unfree
-属性会让整个仓库评估失败，所以做成按需暴露）。
+`allowUnfree = true` 是必须的：`cmcc-jtydn` 和 `baidunetdisk` 的 `meta.license` 是
+unfree。即使不打开，这两个属性也仍然可见（NUR 索引里能搜到），但评估/构建它们会被
+nixpkgs 的 unfree 检查拒绝。
 
 ### 直接运行 / 构建
 
@@ -71,27 +71,19 @@ $ nix-build -A baidunetdisk --arg pkgs 'import <nixpkgs> { config.allowUnfree = 
 $ nix-shell -A cmcc-jtydn
 ```
 
-### 自己把本仓库挂进 NUR 的情况
+### 通过 NUR 使用
 
-有些配置会自己写一层 overlay 把本仓库挂到 `nur.repos.<名字>` 下，例如：
-
-```nix
-nur = prev.nur // {
-  repos = prev.nur.repos // {
-    laishulu = import inputs.nur-laishulu { pkgs = prev; };
-  };
-};
-```
-
-只有这样才有 `pkgs.nur.repos.laishulu.cmcc-jtydn`（以及
-`pkgs.nur.repos.laishulu.modules.cmcc-jtydn-usb`，注意是 `modules`，不是 flake 输出名
+本仓库已经收录进 nix-community/NUR。启用 NUR overlay 后即可访问
+`pkgs.nur.repos.laishulu.cmcc-jtydn`、`pkgs.nur.repos.laishulu.baidunetdisk` 和
+`pkgs.nur.repos.laishulu.font-sarasa-nerd`，以及
+`pkgs.nur.repos.laishulu.modules.cmcc-jtydn-usb`（注意是 `modules`，不是 flake 输出名
 `nixosModules`）。模块的 `package` 选项会依次找 `pkgs.cmcc-jtydn` 和
 `pkgs.nur.repos.laishulu.cmcc-jtydn`，都不用显式指定。
 
 ## 维护
 
 - 更新 nixpkgs：`nix flake update`，然后 `nix flake check`。
-- 如果哪天这个仓库被 NUR 收录了，推送后想让它立刻感知：
+- 推送后想让 NUR 立刻感知更新：
   `curl -XPOST "https://nur-update.nix-community.org/update?repo=laishulu"`。
 - CI 会按 `ci.nix` 只构建可自由分发（`license.free`）且可缓存的包；`cmcc-jtydn` 和
   `baidunetdisk` 因为 unfree 不会进 CI，需要用户本地构建，这是预期行为。

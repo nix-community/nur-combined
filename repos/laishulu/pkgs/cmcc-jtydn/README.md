@@ -24,7 +24,7 @@ nixpkgs.config.allowUnfree = true;
 ```sh
 nix-build -A cmcc-jtydn          # 传统方式
 nix run .#cmcc-jtydn             # flake
-nix-build -A cmcc-jtydn --arg pkgs 'import <nixpkgs> {}'
+nix-build -A cmcc-jtydn --arg pkgs 'import <nixpkgs> { config.allowUnfree = true; }'
 ```
 
 作为 flake 输入或通过本仓库的 overlay 使用，见仓库根 [`README.md`](../../README.md)。
@@ -274,9 +274,8 @@ guest 建好显示后，viewer 立刻通过 `spice_main_channel_update_display()
 }
 ```
 
-如果你的配置把本仓库挂到了 `nur.repos.<名字>` 下（例如自己写一层 overlay：
-`laishulu = import inputs.nur-laishulu { pkgs = prev; };`——注意本仓库目前**不在**
-nix-community/NUR 的索引里，`pkgs.nur.repos.laishulu` 默认是不存在的），模块名是
+本仓库已收录进 nix-community/NUR（启用 NUR overlay 后有 `pkgs.nur.repos.laishulu.*`；
+如果配置自己写一层 overlay 挂到 `nur.repos.<名字>` 下也同理），模块名是
 `modules.cmcc-jtydn-usb`（复数 `modules`，`nixosModules` 是 flake 的输出名）。
 
 这种情况下**不要**在模块文件里写 `imports = [ pkgs.nur... ]`：`pkgs` 是模块参数，

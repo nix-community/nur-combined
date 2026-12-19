@@ -7,9 +7,9 @@
     in
     {
       legacyPackages = forAllSystems (system: import ./default.nix {
-        # cmcc-jtydn is unfree; without this the whole `nix flake check` fails
-        # instead of only hiding that one package.  Overlay consumers keep their
-        # own nixpkgs policy.
+        # cmcc-jtydn and baidunetdisk are unfree; the flake's own package
+        # outputs should remain buildable, so allow them here.  Overlay
+        # consumers keep their own nixpkgs policy.
         pkgs = import nixpkgs {
           inherit system;
           config.allowUnfree = true;
@@ -31,13 +31,14 @@
         default = self.nixosModules.cmcc-jtydn-usb;
         cmcc-jtydn-usb = { pkgs, lib, ... }: {
           imports = [ ./modules/cmcc-jtydn-usb.nix ];
-          # Only pin the package when this package set can provide it: with a
-          # strict `pkgs` (`allowUnfree = false`) the attribute is absent, and
-          # the module's own "not found" message is more useful than
-          # "attribute 'cmcc-jtydn' missing".
-          config = lib.mkIf (pkgs.config.allowUnfree or false) {
-            services.cmcc-jtydn-usb.package = lib.mkDefault
-              (import ./default.nix { inherit pkgs; }).cmcc-jtydn;
+          # Pin the package whenever this package set exposes it.  Unfree
+          # packages are exposed for every consumer now; building them without
+          # `allowUnfree = true` is supposed to hit nixpkgs' unfree check, not
+          # a misleading "package not found" error.
+          config = let
+            repo = import ./default.nix { inherit pkgs; };
+          in lib.mkIf (repo ? cmcc-jtydn) {
+            services.cmcc-jtydn-usb.package = lib.mkDefault repo.cmcc-jtydn;
           };
         };
       };
