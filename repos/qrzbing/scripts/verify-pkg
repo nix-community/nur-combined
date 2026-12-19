@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Lightweight universal verification for a single NUR package."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+
+from common import EVAL_NIX, FLAKE_LOCK, REPO_ROOT, discover_packages
+
+
+def check_ci_eval() -> tuple[bool, str]:
+    expr = f"""
+let
+  lock = builtins.fromJSON (builtins.readFile {FLAKE_LOCK});
+  pkgs = import (builtins.fetchTree lock.nodes.nixpkgs.locked) {{}};
+  ci = import {REPO_ROOT / "ci.nix"} {{ inherit pkgs; }};
+in
+builtins.length ci.buildPkgs
+"""
+    res = subprocess.run(
+        ["nix-instantiate", "--eval", "--strict", "--expr", expr],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        return False, f"ci.nix evaluation failed:\n{res.stderr.strip()}"
+    return True, f"ci.nix evaluated cleanly (buildPkgs={res.stdout.strip()})"
+
+
+def check_output_sanity(out_path: Path, main_program: str | None) -> list[str]:
+    failures: list[str] = []
+
+    if not out_path.exists():
+        return [f"Output path does not exist: {out_path}"]
+
+    entries = list(out_path.iterdir())
+    if not entries:
+        failures.append(f"Output directory is empty: {out_path}")
+
+    bin_dir = out_path / "bin"
+    if main_program:
+        exe = bin_dir / main_program
+        if not exe.exists():
+            if exe.is_symlink():
+                failures.append(
+                    f"meta.mainProgram symlink is broken: {exe} -> {os.readlink(exe)}"
+                )
+            else:
+                failures.append(f"meta.mainProgram not found: {exe}")
+        elif not os.access(exe, os.X_OK):
+            failures.append(f"meta.mainProgram is not executable: {exe}")
+
+    for sub in ("bin", "share/applications"):
+        target_dir = out_path / sub
+        if not target_dir.is_dir():
+            continue
+        for item in target_dir.rglob("*"):
+            if item.is_symlink() and not item.exists():
+                failures.append(
+                    f"Broken symlink in {sub}: {item.relative_to(out_path)} -> {os.readlink(item)}"
+                )
+
+    apps_dir = out_path / "share" / "applications"
+    if apps_dir.is_dir():
+        for desktop in sorted(apps_dir.glob("*.desktop")):
+            for line in desktop.read_text(encoding="utf-8", errors="replace").splitlines():
+                if not line.startswith("Exec="):
+                    continue
+                raw_exec = line.split("=", 1)[1].strip()
+                if not raw_exec:
+                    failures.append(f"Empty Exec= in {desktop.name}")
+                    continue
+                try:
+                    tokens = shlex.split(raw_exec)
+                except ValueError:
+                    tokens = raw_exec.split()
+                if not tokens:
+                    continue
+                cmd = tokens[0]
+                if cmd == "env":
+                    for tok in tokens[1:]:
+                        if "=" not in tok and not tok.startswith("-"):
+                            cmd = tok
+                            break
+                if cmd.startswith("/nix/store/"):
+                    if not Path(cmd).exists():
+                        failures.append(f"Missing Exec target in {desktop.name}: {cmd}")
+                elif "/" not in cmd and cmd not in ("sh", "bash", "xdg-open") and bin_dir.is_dir():
+                    if not (bin_dir / cmd).exists():
+                        failures.append(
+                            f"Desktop Exec '{cmd}' in {desktop.name} not found under $out/bin"
+                        )
+                break
+
+    return failures
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Verify that a NUR package evaluates, builds, and passes basic sanity checks."
+    )
+    parser.add_argument("package", help="Package attribute name in default.nix")
+    parser.add_argument(
+        "--expect-version",
+        help="Optional expected version string to assert against the evaluated package",
+    )
+    args = parser.parse_args()
+
+    try:
+        all_pkgs = discover_packages()
+    except RuntimeError as exc:
+        print(f"FAIL [eval]: {exc}", file=sys.stderr)
+        return 1
+
+    if args.package not in all_pkgs:
+        print(
+            f"FAIL [eval]: Unknown package '{args.package}'. "
+            f"Available: {', '.join(sorted(all_pkgs.keys()))}",
+            file=sys.stderr,
+        )
+        return 1
+
+    pkg = all_pkgs[args.package]
+    print(f"Verifying {pkg.name} (version={pkg.version}, channel={pkg.channel})")
+
+    if not pkg.version:
+        print("FAIL [version]: evaluated version is empty", file=sys.stderr)
+        return 1
+
+    if args.expect_version and pkg.version != args.expect_version:
+        print(
+            f"FAIL [version]: expected '{args.expect_version}', got '{pkg.version}'",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"  OK [version]: {pkg.version}")
+
+    ci_ok, ci_msg = check_ci_eval()
+    if not ci_ok:
+        print(f"FAIL [ci.nix]: {ci_msg}", file=sys.stderr)
+        return 1
+    print(f"  OK [ci.nix]: {ci_msg}")
+
+    build_res = subprocess.run(
+        ["nix-build", str(EVAL_NIX), "-A", pkg.name, "--no-out-link"],
+        cwd=REPO_ROOT,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    if build_res.returncode != 0:
+        print(f"FAIL [build]: nix-build {pkg.name} failed", file=sys.stderr)
+        return 1
+
+    out_lines = [line.strip() for line in build_res.stdout.splitlines() if line.strip()]
+    if not out_lines:
+        print("FAIL [build]: nix-build produced no output path", file=sys.stderr)
+        return 1
+
+    out_path = Path(out_lines[0])
+    print(f"  OK [build]: {out_path}")
+
+    sanity_failures = check_output_sanity(out_path, pkg.main_program)
+    if sanity_failures:
+        for failure in sanity_failures:
+            print(f"FAIL [sanity]: {failure}", file=sys.stderr)
+        return 1
+    print("  OK [sanity]: output non-empty, entrypoints and symlinks valid")
+
+    print(f"PASS: {pkg.name} ({pkg.version})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

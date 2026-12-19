@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Apply a single-package update using the package's assigned update channel."""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+
+from common import (
+    EVAL_NIX,
+    NVFETCHER_TOML,
+    REPO_ROOT,
+    SOURCES_DIR,
+    build_tool_env,
+    discover_packages,
+    ensure_tool,
+    eval_packages_metadata,
+    make_nvfetcher_keyfile,
+)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Update a single NUR package in place without committing."
+    )
+    parser.add_argument("package", help="Package attribute name in default.nix")
+    args = parser.parse_args()
+
+    try:
+        all_pkgs = discover_packages()
+    except RuntimeError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.package not in all_pkgs:
+        print(
+            f"Error: Unknown package '{args.package}'. "
+            f"Available: {', '.join(sorted(all_pkgs.keys()))}",
+            file=sys.stderr,
+        )
+        return 1
+
+    pkg = all_pkgs[args.package]
+    old_version = pkg.version
+
+    if pkg.channel == "skipped":
+        print(f"Skipping {pkg.name}: passthru.skipUpdate = true")
+        return 0
+
+    print(f"Updating {pkg.name} via [{pkg.channel}] (current: {old_version})...")
+
+    if pkg.channel == "nvfetcher":
+        nvfetcher_bin = ensure_tool("nvfetcher")
+        with tempfile.TemporaryDirectory(prefix="nur-nvfetcher-key-") as tmp:
+            cmd = [
+                nvfetcher_bin,
+                "-c",
+                str(NVFETCHER_TOML),
+                "-o",
+                str(SOURCES_DIR),
+                "-f",
+                "^(" + "|".join(re.escape(s) for s in pkg.nvfetcher_sources) + ")$",
+            ]
+            keyfile = make_nvfetcher_keyfile(Path(tmp))
+            if keyfile is not None:
+                cmd.extend(["-k", str(keyfile)])
+            res = subprocess.run(cmd, cwd=REPO_ROOT)
+            if res.returncode != 0:
+                return res.returncode
+
+    elif pkg.channel == "nix-update":
+        nix_update_bin = ensure_tool("nix-update")
+        cmd = [
+            nix_update_bin,
+            "-f",
+            str(EVAL_NIX),
+            *pkg.nix_update_args,
+            pkg.name,
+        ]
+        res = subprocess.run(cmd, cwd=REPO_ROOT)
+        if res.returncode != 0:
+            return res.returncode
+
+    elif pkg.channel == "custom":
+        assert pkg.custom_script is not None
+        env = build_tool_env(("dpkg-deb", "dpkg"))
+        res = subprocess.run([str(pkg.custom_script), "--apply"], cwd=REPO_ROOT, env=env)
+        if res.returncode != 0:
+            return res.returncode
+
+    else:
+        print(f"Error: Unsupported channel {pkg.channel!r}", file=sys.stderr)
+        return 1
+
+    new_meta = eval_packages_metadata().get(pkg.name, {})
+    new_version = new_meta.get("version") or ""
+    if new_version != old_version:
+        print(f"Updated {pkg.name}: {old_version} -> {new_version}")
+    else:
+        print(f"No version change for {pkg.name} ({old_version})")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

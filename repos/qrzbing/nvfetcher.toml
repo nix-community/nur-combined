@@ -1,0 +1,28 @@
+[opentrace]
+src.github = "Archeb/opentrace"
+src.use_latest_release = true
+src.prefix = "v"
+fetch.url = "https://github.com/Archeb/opentrace/releases/download/v$ver/linux-x64.tar.gz"
+
+[sam-toki-mouse-cursors]
+src.github = "SamToki/Sam-Toki-Mouse-Cursors"
+src.use_latest_release = true
+src.prefix = "v"
+fetch.url = "https://github.com/SamToki/Sam-Toki-Mouse-Cursors/releases/download/v$ver/STMC.zip"
+
+[star-rail-grub-theme-firefly-cn]
+src.github = "voidlhf/StarRailGrubThemes"
+src.use_latest_release = true
+fetch.url = "https://github.com/voidlhf/StarRailGrubThemes/releases/download/$ver/Firefly_cn.tar.gz"
+
+[winc-x86_64-linux]
+src.github = "DEEIX-AI/Winc"
+src.use_latest_release = true
+src.prefix = "v"
+fetch.url = "https://github.com/DEEIX-AI/Winc/releases/download/v$ver/Winc-$ver-linux-x64.deb"
+
+[winc-aarch64-linux]
+src.github = "DEEIX-AI/Winc"
+src.use_latest_release = true
+src.prefix = "v"
+fetch.url = "https://github.com/DEEIX-AI/Winc/releases/download/v$ver/Winc-$ver-linux-arm64.deb"

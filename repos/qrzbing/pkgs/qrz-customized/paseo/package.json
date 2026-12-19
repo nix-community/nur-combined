@@ -1,0 +1,7 @@
+{
+  "name": "paseo-runtime",
+  "private": true,
+  "dependencies": {
+    "@getpaseo/cli": "0.22.1"
+  }
+}

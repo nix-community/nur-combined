@@ -1,0 +1,11 @@
+cache = "honkai"
+
+packages = [
+  "audiveris",
+  "qrzAi.burpsuite-mcp-proxy",
+  "qrzCustomized.musescore",
+  "qrzCustomized.paseo",
+  "quartz",
+  "sam-toki-mouse-cursors",
+  "tiny-dlna",
+]

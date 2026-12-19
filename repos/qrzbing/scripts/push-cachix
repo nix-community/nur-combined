@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Build and push whitelisted NUR packages to the configured Cachix cache."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+from typing import Any
+
+sys.dont_write_bytecode = True
+
+from common import CACHIX_TOML, EVAL_NIX, REPO_ROOT, discover_packages, ensure_tool
+
+
+def load_cachix_config() -> tuple[str, list[str]]:
+    if not CACHIX_TOML.is_file():
+        raise RuntimeError(f"Missing Cachix config file: {CACHIX_TOML}")
+    with CACHIX_TOML.open("rb") as f:
+        data = tomllib.load(f)
+
+    cache = data.get("cache")
+    if not isinstance(cache, str) or not cache.strip():
+        raise RuntimeError(f"Invalid or missing 'cache' in {CACHIX_TOML}")
+
+    raw_packages = data.get("packages")
+    if not isinstance(raw_packages, list) or not all(
+        isinstance(p, str) and p.strip() for p in raw_packages
+    ):
+        raise RuntimeError(f"Invalid or missing 'packages' list in {CACHIX_TOML}")
+
+    return cache.strip(), [p.strip() for p in raw_packages]
+
+
+def has_cachix_credentials() -> bool:
+    if os.environ.get("CACHIX_AUTH_TOKEN") or os.environ.get("CACHIX_SIGNING_KEY"):
+        return True
+    xdg_config = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+    return (xdg_config / "cachix" / "cachix.dhall").is_file()
+
+
+def build_and_push_package(
+    cachix_bin: str, cache: str, pkg_name: str, *, log_stream: Any
+) -> dict[str, Any]:
+    print(f"Building {pkg_name} for Cachix ({cache})...", file=log_stream, flush=True)
+    build_res = subprocess.run(
+        ["nix-build", str(EVAL_NIX), "-A", pkg_name, "--no-out-link"],
+        cwd=REPO_ROOT,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    if build_res.returncode != 0:
+        msg = f"nix-build failed for {pkg_name} (exit {build_res.returncode})"
+        print(f"  FAIL [build]: {msg}", file=sys.stderr)
+        return {"name": pkg_name, "status": "failed", "stage": "build", "error": msg}
+
+    out_paths = [line.strip() for line in build_res.stdout.splitlines() if line.strip()]
+    if not out_paths:
+        msg = f"nix-build produced no output path for {pkg_name}"
+        print(f"  FAIL [build]: {msg}", file=sys.stderr)
+        return {"name": pkg_name, "status": "failed", "stage": "build", "error": msg}
+
+    print(
+        f"  Pushing {pkg_name} -> {cache} ({len(out_paths)} path(s))...",
+        file=log_stream,
+        flush=True,
+    )
+    push_res = subprocess.run(
+        [cachix_bin, "push", cache, *out_paths],
+        cwd=REPO_ROOT,
+        stdout=log_stream,
+    )
+    if push_res.returncode != 0:
+        msg = f"cachix push failed for {pkg_name} (exit {push_res.returncode})"
+        print(f"  FAIL [push]: {msg}", file=sys.stderr)
+        return {
+            "name": pkg_name,
+            "status": "failed",
+            "stage": "push",
+            "paths": out_paths,
+            "error": msg,
+        }
+
+    print(f"  OK [pushed]: {pkg_name} -> {cache}", file=log_stream, flush=True)
+    return {"name": pkg_name, "status": "pushed", "paths": out_paths}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Build and push NUR packages listed in cachix.toml to Cachix. "
+            "When package names are passed, non-whitelisted packages are skipped."
+        )
+    )
+    parser.add_argument(
+        "packages",
+        nargs="*",
+        help="Optional package names to push (defaults to all packages in cachix.toml)",
+    )
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="Print configured cache name and whitelisted packages, then exit",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit a machine-readable JSON summary to stdout at the end",
+    )
+    args = parser.parse_args()
+
+    try:
+        cache, whitelist = load_cachix_config()
+        all_pkgs = discover_packages()
+    except RuntimeError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    unknown_whitelist = [name for name in whitelist if name not in all_pkgs]
+    if unknown_whitelist:
+        print(
+            f"Error: Unknown package(s) in {CACHIX_TOML.name}: {', '.join(unknown_whitelist)}",
+            file=sys.stderr,
+        )
+        return 1
+
+    if args.list:
+        if args.json:
+            print(json.dumps({"cache": cache, "packages": whitelist}, indent=2))
+        else:
+            print(f"Cache: {cache} (https://{cache}.cachix.org)")
+            for name in whitelist:
+                print(f"  - {name}")
+        return 0
+
+    if args.packages:
+        unknown_requested = [name for name in args.packages if name not in all_pkgs]
+        if unknown_requested:
+            print(
+                f"Error: Unknown package(s): {', '.join(unknown_requested)}. "
+                f"Available: {', '.join(sorted(all_pkgs.keys()))}",
+                file=sys.stderr,
+            )
+            return 1
+        # Deduplicate while preserving order
+        requested = list(dict.fromkeys(args.packages))
+    else:
+        requested = list(whitelist)
+
+    whitelist_set = set(whitelist)
+    to_push = [name for name in requested if name in whitelist_set]
+    skipped = [name for name in requested if name not in whitelist_set]
+
+    log_stream = sys.stderr if args.json else sys.stdout
+    results: list[dict[str, Any]] = []
+    for name in skipped:
+        print(
+            f"Skipping {name}: not in {CACHIX_TOML.name} whitelist",
+            file=log_stream,
+            flush=True,
+        )
+        results.append({"name": name, "status": "skipped", "reason": "not whitelisted"})
+
+    if not to_push:
+        if args.json:
+            print(json.dumps({"cache": cache, "results": results}, ensure_ascii=False, indent=2))
+        return 0
+
+    if not has_cachix_credentials():
+        print(
+            "Error: No Cachix credentials found. Configure ~/.config/cachix/cachix.dhall "
+            "(or set CACHIX_AUTH_TOKEN / CACHIX_SIGNING_KEY) before pushing.",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
+        cachix_bin = ensure_tool("cachix")
+    except (RuntimeError, subprocess.CalledProcessError) as exc:
+        print(f"Error: Failed to resolve cachix CLI: {exc}", file=sys.stderr)
+        return 1
+
+    for name in to_push:
+        results.append(build_and_push_package(cachix_bin, cache, name, log_stream=log_stream))
+
+    pushed_names = [r["name"] for r in results if r["status"] == "pushed"]
+    failed = [r for r in results if r["status"] == "failed"]
+
+    if args.json:
+        print(json.dumps({"cache": cache, "results": results}, ensure_ascii=False, indent=2))
+    else:
+        print(
+            f"\nCachix summary ({cache}): "
+            f"{len(pushed_names)} pushed, {len(skipped)} skipped, {len(failed)} failed"
+        )
+
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

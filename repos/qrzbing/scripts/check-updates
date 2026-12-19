@@ -1,0 +1,373 @@
+#!/usr/bin/env python3
+"""Read-only update checker across nvfetcher, nix-update, and custom script channels."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+sys.dont_write_bytecode = True
+
+from common import (
+    EVAL_NIX,
+    NVFETCHER_TOML,
+    REPO_ROOT,
+    SOURCES_DIR,
+    PackageInfo,
+    discover_packages,
+    ensure_tool,
+    make_nvfetcher_keyfile,
+    select_packages,
+)
+
+
+def check_nvfetcher_group(pkgs: list[PackageInfo]) -> list[dict[str, Any]]:
+    if not pkgs:
+        return []
+
+    nvfetcher_bin = ensure_tool("nvfetcher")
+    old_json_path = SOURCES_DIR / "generated.json"
+    old_data: dict[str, Any] = (
+        json.loads(old_json_path.read_text(encoding="utf-8"))
+        if old_json_path.is_file()
+        else {}
+    )
+
+    with tempfile.TemporaryDirectory(prefix="nur-nvfetcher-check-") as tmp:
+        tmp_path = Path(tmp)
+        tmp_sources = tmp_path / "_sources"
+        if SOURCES_DIR.is_dir():
+            shutil.copytree(SOURCES_DIR, tmp_sources)
+        else:
+            tmp_sources.mkdir()
+
+        changelog_path = tmp_path / "changelog.txt"
+        source_names = [s for p in pkgs for s in p.nvfetcher_sources]
+        pattern = "^(" + "|".join(re.escape(s) for s in source_names) + ")$"
+        cmd = [
+            nvfetcher_bin,
+            "-c",
+            str(NVFETCHER_TOML),
+            "-o",
+            str(tmp_sources),
+            "-l",
+            str(changelog_path),
+            "-f",
+            pattern,
+            "--keep-going",
+        ]
+        keyfile = make_nvfetcher_keyfile(tmp_path)
+        if keyfile is not None:
+            cmd.extend(["-k", str(keyfile)])
+
+        env = os.environ.copy()
+        env["XDG_CACHE_HOME"] = str(tmp_path / "cache")
+
+        res = subprocess.run(
+            cmd,
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+        new_json_path = tmp_sources / "generated.json"
+        new_data: dict[str, Any] = (
+            json.loads(new_json_path.read_text(encoding="utf-8"))
+            if new_json_path.is_file()
+            else {}
+        )
+
+        combined_output = (res.stdout + "\n" + res.stderr).strip()
+        results: list[dict[str, Any]] = []
+        for p in pkgs:
+            sources = p.nvfetcher_sources
+            old_vers = {s: (old_data.get(s) or {}).get("version") or "" for s in sources}
+            new_entries = {s: new_data.get(s) for s in sources}
+            new_vers = {s: (e or {}).get("version") or "" for s, e in new_entries.items()}
+            current_ver = p.version or next((v for v in old_vers.values() if v), "")
+
+            # Detect per-package failures reported by nvfetcher when --keep-going is set.
+            pkg_failed = any(
+                new_entries[s] is None
+                or (
+                    res.returncode != 0
+                    and (s in combined_output or len(pkgs) == 1)
+                    and new_vers[s] == old_vers[s]
+                )
+                or bool(
+                    re.search(
+                        rf"(error|failed|exception).*{re.escape(s)}|{re.escape(s)}.*(failed|error)",
+                        combined_output,
+                        re.I,
+                    )
+                )
+                for s in sources
+            )
+            distinct_new = set(new_vers.values())
+
+            if pkg_failed:
+                results.append(
+                    {
+                        "name": p.name,
+                        "channel": p.channel,
+                        "status": "error",
+                        "current": current_ver,
+                        "latest": "",
+                        "error": combined_output[-1000:] or f"nvfetcher exited {res.returncode}",
+                    }
+                )
+            elif "" in distinct_new or len(distinct_new) != 1:
+                summary = ", ".join(f"{s}={new_vers[s] or '?'}" for s in sources)
+                results.append(
+                    {
+                        "name": p.name,
+                        "channel": p.channel,
+                        "status": "error",
+                        "current": current_ver,
+                        "latest": "",
+                        "error": f"Inconsistent or empty versions across nvfetcher sources: {summary}",
+                    }
+                )
+            else:
+                new_ver = next(iter(distinct_new))
+                any_outdated = any(old_vers[s] != new_ver for s in sources)
+                results.append(
+                    {
+                        "name": p.name,
+                        "channel": p.channel,
+                        "status": "outdated" if any_outdated else "up_to_date",
+                        "current": current_ver,
+                        "latest": new_ver,
+                        "notes": "",
+                    }
+                )
+        return results
+
+
+def check_nix_update_pkg(p: PackageInfo) -> dict[str, Any]:
+    nix_update_bin = ensure_tool("nix-update")
+    if not p.pos_file or not os.path.isfile(p.pos_file):
+        return {
+            "name": p.name,
+            "channel": p.channel,
+            "status": "error",
+            "current": p.version,
+            "latest": "",
+            "error": f"Could not locate source nix file for {p.name} (posFile={p.pos_file!r})",
+        }
+
+    with tempfile.TemporaryDirectory(prefix=f"nur-nix-update-{p.name}-") as tmp:
+        tmp_path = Path(tmp)
+        tmp_file = tmp_path / Path(p.pos_file).name
+        commit_msg_file = tmp_path / "commit-msg.txt"
+        shutil.copy2(p.pos_file, tmp_file)
+
+        cmd = [
+            nix_update_bin,
+            "-f",
+            str(EVAL_NIX),
+            "--no-src",
+            "--src-only",
+            "--override-filename",
+            str(tmp_file),
+            "--write-commit-message",
+            str(commit_msg_file),
+            *p.nix_update_args,
+            p.name,
+        ]
+        res = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+        if res.returncode != 0:
+            err = (res.stderr or res.stdout).strip()
+            return {
+                "name": p.name,
+                "channel": p.channel,
+                "status": "error",
+                "current": p.version,
+                "latest": "",
+                "error": err[-1000:] or f"nix-update exited {res.returncode}",
+            }
+
+        commit_msg = (
+            commit_msg_file.read_text(encoding="utf-8").strip()
+            if commit_msg_file.is_file()
+            else ""
+        )
+        if not commit_msg:
+            return {
+                "name": p.name,
+                "channel": p.channel,
+                "status": "up_to_date",
+                "current": p.version,
+                "latest": p.version,
+                "notes": "",
+            }
+
+        first_line = commit_msg.splitlines()[0]
+        match = re.search(r":\s*(.+?)\s*->\s*(.+)$", first_line)
+        current = match.group(1).strip() if match else p.version
+        latest = match.group(2).strip() if match else ""
+        diff_match = re.search(r"^Diff:\s*(\S+)", commit_msg, re.M)
+        notes = diff_match.group(1) if diff_match else ""
+
+        if latest and latest != current:
+            return {
+                "name": p.name,
+                "channel": p.channel,
+                "status": "outdated",
+                "current": current,
+                "latest": latest,
+                "notes": notes,
+            }
+        return {
+            "name": p.name,
+            "channel": p.channel,
+            "status": "up_to_date",
+            "current": p.version,
+            "latest": p.version,
+            "notes": "",
+        }
+
+
+def check_custom_pkg(p: PackageInfo) -> dict[str, Any]:
+    assert p.custom_script is not None
+    res = subprocess.run(
+        [str(p.custom_script), "--check"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        err = (res.stderr or res.stdout).strip()
+        return {
+            "name": p.name,
+            "channel": p.channel,
+            "status": "error",
+            "current": p.version,
+            "latest": "",
+            "error": err[-1000:] or f"{p.custom_script.name} exited {res.returncode}",
+        }
+
+    try:
+        payload = json.loads(res.stdout.strip())
+    except json.JSONDecodeError as exc:
+        return {
+            "name": p.name,
+            "channel": p.channel,
+            "status": "error",
+            "current": p.version,
+            "latest": "",
+            "error": f"Invalid JSON from {p.custom_script.relative_to(REPO_ROOT)}: {exc}\n{res.stdout}",
+        }
+
+    current = str(payload.get("current") or p.version)
+    latest = str(payload.get("latest") or current)
+    has_update = bool(payload.get("has_update"))
+    notes = str(payload.get("notes") or "")
+
+    return {
+        "name": p.name,
+        "channel": p.channel,
+        "status": "outdated" if has_update else "up_to_date",
+        "current": current,
+        "latest": latest,
+        "notes": notes,
+    }
+
+
+def print_table(results: list[dict[str, Any]]) -> None:
+    by_status = {
+        "outdated": [r for r in results if r["status"] == "outdated"],
+        "up_to_date": [r for r in results if r["status"] == "up_to_date"],
+        "skipped": [r for r in results if r["status"] == "skipped"],
+        "error": [r for r in results if r["status"] == "error"],
+    }
+
+    if by_status["outdated"]:
+        print("Outdated:")
+        for r in by_status["outdated"]:
+            extra = f"  ({r['notes']})" if r.get("notes") else ""
+            print(f"  - {r['name']} [{r['channel']}]: {r['current']} -> {r['latest']}{extra}")
+    else:
+        print("Outdated: none")
+
+    if by_status["up_to_date"]:
+        print("Up to date:")
+        for r in by_status["up_to_date"]:
+            print(f"  - {r['name']} [{r['channel']}]: {r['current']}")
+
+    if by_status["skipped"]:
+        print("Skipped:")
+        for r in by_status["skipped"]:
+            print(f"  - {r['name']}: {r['current']} (passthru.skipUpdate = true)")
+
+    if by_status["error"]:
+        print("Errors:")
+        for r in by_status["error"]:
+            print(f"  - {r['name']} [{r['channel']}]: {r.get('error', 'unknown error')}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Check NUR packages for upstream updates without modifying the repo."
+    )
+    parser.add_argument("packages", nargs="*", help="Optional package names to check")
+    parser.add_argument("--json", action="store_true", help="Emit structured JSON")
+    args = parser.parse_args()
+
+    try:
+        all_pkgs = discover_packages()
+        selected = select_packages(all_pkgs, args.packages)
+    except RuntimeError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    results: list[dict[str, Any]] = []
+    nvfetcher_pkgs = [p for p in selected if p.channel == "nvfetcher"]
+    results.extend(check_nvfetcher_group(nvfetcher_pkgs))
+
+    for p in selected:
+        if p.channel == "nvfetcher":
+            continue
+        if p.channel == "skipped":
+            results.append(
+                {
+                    "name": p.name,
+                    "channel": p.channel,
+                    "status": "skipped",
+                    "current": p.version,
+                    "latest": p.version,
+                    "notes": "",
+                }
+            )
+        elif p.channel == "nix-update":
+            results.append(check_nix_update_pkg(p))
+        elif p.channel == "custom":
+            results.append(check_custom_pkg(p))
+
+    results.sort(key=lambda r: r["name"])
+
+    if args.json:
+        summary = {
+            "outdated": [r for r in results if r["status"] == "outdated"],
+            "up_to_date": [r for r in results if r["status"] == "up_to_date"],
+            "skipped": [r for r in results if r["status"] == "skipped"],
+            "errors": [r for r in results if r["status"] == "error"],
+        }
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+    else:
+        print_table(results)
+
+    return 1 if any(r["status"] == "error" for r in results) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
