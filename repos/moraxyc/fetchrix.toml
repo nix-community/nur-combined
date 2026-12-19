@@ -24,7 +24,9 @@ fetch = { type = "github", repo = "aliasmode/aliasmode", rev = "v{version}" }
 [packages.aliasmode.prepare]
 steps = [{ type = "hook", run = ["./pkgs/by-name/al/aliasmode/prepare.py"] }]
 artifacts."browser-runtime.json" = { type = "json", path = "browser-runtime.json" }
-artifacts."fix-playwright-patch.patch" = { type = "patch", paths = ["patches/playwright-core@1.58.2.patch"] }
+artifacts."fix-playwright-patch.patch" = { type = "patch", paths = [
+    "patches/playwright-core@1.58.2.patch",
+] }
 
 [packages.aliasmode.derive.cargoHash]
 strategy = "fod"
@@ -69,7 +71,7 @@ strategy = "fod"
 attr = ".#arcmd.goModules"
 
 [packages.artex]
-version = { source = "git", url = "https://github.com/RuoJi6/ARTEX.git", unstable = { } }
+version = { source = "git", url = "https://github.com/RuoJi6/ARTEX.git", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/RuoJi6/ARTEX.git", rev = "{version}" }
 
@@ -97,8 +99,16 @@ transform = ["strip-v"]
 fetch = { type = "github", repo = "libnyanpasu/clash-nyanpasu", rev = "{version}", submodules = true }
 
 [packages.clash-nyanpasu.prepare]
-steps = [{ type = "hook", run = ["./pkgs/by-name/cl/clash-nyanpasu/prepare.sh"] }]
-artifacts."fix-local-inlang-plugins.patch" = { type = "patch", paths = ["frontend/nyanpasu/package.json", "frontend/nyanpasu/project.inlang/settings.json", "pnpm-lock.yaml"] }
+steps = [
+    { type = "hook", run = [
+        "./pkgs/by-name/cl/clash-nyanpasu/prepare.sh",
+    ] },
+]
+artifacts."fix-local-inlang-plugins.patch" = { type = "patch", paths = [
+    "frontend/nyanpasu/package.json",
+    "frontend/nyanpasu/project.inlang/settings.json",
+    "pnpm-lock.yaml",
+] }
 
 [packages.clash-nyanpasu.derive.pnpmDepsHash]
 strategy = "fod"
@@ -129,7 +139,9 @@ transform = ["strip-v"]
 fetch = { type = "github", repo = "Moraxyc/cpa-reductant", rev = "{version}" }
 
 [packages.cpa-reductant.prepare]
-artifacts."magpie.json" = { type = "json", path = "sources.json", fields = ["/magpie"] }
+artifacts."magpie.json" = { type = "json", path = "sources.json", fields = [
+    "/magpie",
+] }
 
 [packages.cpa-reductant.derive.vendorHash]
 strategy = "fod"
@@ -193,17 +205,17 @@ kind = "cargo-vendor"
 strategy = "lockfile"
 
 [packages.english_words]
-version = { source = "git", url = "https://github.com/dwyl/english-words.git", unstable = { } }
+version = { source = "git", url = "https://github.com/dwyl/english-words.git", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/dwyl/english-words.git", rev = "{version}" }
 
 [packages.exloli-next]
-version = { source = "git", url = "https://github.com/lolishinshi/exloli-next", unstable = { } }
+version = { source = "git", url = "https://github.com/lolishinshi/exloli-next", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/lolishinshi/exloli-next", rev = "{version}" }
 
 [packages.fcitx5-themes-candlelight]
-version = { source = "git", url = "https://github.com/thep0y/fcitx5-themes-candlelight.git", unstable = { } }
+version = { source = "git", url = "https://github.com/thep0y/fcitx5-themes-candlelight.git", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/thep0y/fcitx5-themes-candlelight.git", rev = "{version}" }
 
@@ -269,7 +281,7 @@ strategy = "lockfile"
 sub_dir = "web"
 
 [packages.headscale-ui]
-version = { source = "git", url = "https://github.com/gurucomputing/headscale-ui", unstable = { } }
+version = { source = "git", url = "https://github.com/gurucomputing/headscale-ui", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/gurucomputing/headscale-ui", rev = "{version}" }
 
@@ -307,12 +319,12 @@ transform = ["strip-v"]
 fetch = { type = "url", url = "https://static.9fnnn.com/electron/stable/jiufenxuezhang-ielts-{version}-universal.dmg" }
 
 [packages.libinput-three-finger-drag]
-version = { source = "git", url = "https://github.com/marsqing/libinput-three-finger-drag", unstable = { } }
+version = { source = "git", url = "https://github.com/marsqing/libinput-three-finger-drag", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/marsqing/libinput-three-finger-drag", rev = "{version}" }
 
 [packages.lm-detector]
-version = { source = "git", url = "https://github.com/Ikaleio/lm-detector.git", unstable = { } }
+version = { source = "git", url = "https://github.com/Ikaleio/lm-detector.git", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/Ikaleio/lm-detector.git", rev = "{version}" }
 
@@ -322,7 +334,7 @@ artifacts."package-lock.json" = { type = "file", path = "package-lock.json" }
 artifacts."fix-workspace.patch" = { type = "patch", paths = ["package.json"] }
 
 [packages.loyalsoldier-geoip]
-version = { source = "git", url = "https://github.com/Loyalsoldier/geoip.git", branch = "release", unstable = { } }
+version = { source = "git", url = "https://github.com/Loyalsoldier/geoip.git", branch = "release", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/Loyalsoldier/geoip.git", rev = "{version}" }
 
@@ -333,10 +345,18 @@ fetch = { type = "github", repo = "cortexkit/magic-context", rev = "v{version}" 
 
 [packages.magic-context.prepare]
 steps = [
-  { type = "hook", run = ["./pkgs/by-name/ma/magic-context/prepare.py"] },
-  { type = "npm-lock" },
+    { type = "hook", run = [
+        "./pkgs/by-name/ma/magic-context/prepare.py",
+    ] },
+    { type = "npm-lock" },
 ]
-artifacts."npm-workspace.patch" = { type = "patch", paths = ["package.json", "package-lock.json", "packages/cli/package.json", "packages/plugin/package.json", "packages/pi-plugin/package.json"] }
+artifacts."npm-workspace.patch" = { type = "patch", paths = [
+    "package.json",
+    "package-lock.json",
+    "packages/cli/package.json",
+    "packages/plugin/package.json",
+    "packages/pi-plugin/package.json",
+] }
 
 [packages.magic-context.derive.npmDeps]
 kind = "npm-deps"
@@ -357,7 +377,7 @@ strategy = "fod"
 attr = ".#mautrix-telegram.goModules"
 
 [packages.meta-rules-converter]
-version = { source = "git", url = "https://github.com/MetaCubeX/meta-rules-converter", unstable = { } }
+version = { source = "git", url = "https://github.com/MetaCubeX/meta-rules-converter", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/MetaCubeX/meta-rules-converter", rev = "{version}" }
 
@@ -366,7 +386,7 @@ strategy = "fod"
 attr = ".#meta-rules-converter.goModules"
 
 [packages.meta-rules-dat]
-version = { source = "git", url = "https://github.com/MetaCubeX/meta-rules-dat.git", branch = "release", unstable = { } }
+version = { source = "git", url = "https://github.com/MetaCubeX/meta-rules-dat.git", branch = "release", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/MetaCubeX/meta-rules-dat.git", rev = "{version}" }
 
@@ -407,20 +427,6 @@ version = { source = "github-release", repo = "nezhahq/agent" }
 transform = ["strip-v"]
 fetch = { type = "github", repo = "nezhahq/agent", rev = "{version}" }
 
-[packages.nezha-theme-admin]
-version = { source = "github-release", repo = "nezhahq/admin-frontend" }
-transform = ["strip-v"]
-fetch = { type = "github", repo = "nezhahq/admin-frontend", rev = "{version}" }
-
-[packages.nezha-theme-admin.derive.npmDeps]
-kind = "npm-deps"
-strategy = "lockfile"
-
-[packages.nezha-theme-user]
-version = { source = "github-release", repo = "hamster1963/nezha-dash-v2" }
-transform = ["strip-v"]
-fetch = { type = "github", repo = "hamster1963/nezha-dash-v2", rev = "{version}" }
-
 [packages.nipaplay-reload-aarch64-linux]
 version = { source = "github-release", repo = "AimesSoft/NipaPlay-Reload", strip_prefix = "v" }
 transform = ["strip-v"]
@@ -442,7 +448,9 @@ fetch = { type = "url", url = "https://registry.npmjs.org/node-addon-api/-/node-
 
 [packages.noctalia-plugin-w-engine]
 version = { source = "git", url = "https://github.com/noctalia-dev/community-plugins.git", unstable = { stable = { source = "regex", url = "https://raw.githubusercontent.com/noctalia-dev/community-plugins/main/w-engine/plugin.toml", regex = "(?m)^version\\s*=\\s*\"([^\"]+)\"" } } }
-fetch = { type = "git", url = "https://github.com/noctalia-dev/community-plugins.git", rev = "{version}", sparse_checkout = ["w-engine"] }
+fetch = { type = "git", url = "https://github.com/noctalia-dev/community-plugins.git", rev = "{version}", sparse_checkout = [
+    "w-engine",
+] }
 
 [packages.nvdriver]
 version = { source = "github-tag", repo = "QuixiAI/nvdriver", strip_prefix = "v" }
@@ -568,7 +576,7 @@ kind = "npm-deps"
 strategy = "lockfile"
 
 [packages.pi-emphasis]
-version = { source = "git", url = "https://github.com/johnlindquist/pi-emphasis.git", unstable = { } }
+version = { source = "git", url = "https://github.com/johnlindquist/pi-emphasis.git", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "github", repo = "johnlindquist/pi-emphasis", rev = "{version}" }
 
@@ -627,7 +635,7 @@ transform = ["strip-v"]
 fetch = { type = "github", repo = "Moraxyc/pi-nix-build", rev = "{version}" }
 
 [packages.pi-nvim]
-version = { source = "git", url = "https://github.com/alex35mil/pi.nvim.git", unstable = { } }
+version = { source = "git", url = "https://github.com/alex35mil/pi.nvim.git", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "github", repo = "alex35mil/pi.nvim", rev = "{version}" }
 
@@ -683,7 +691,7 @@ kind = "npm-deps"
 strategy = "lockfile"
 
 [packages.pi-working-activity]
-version = { source = "git", url = "https://github.com/ccch1mneyyy/working-activity.git", unstable = { } }
+version = { source = "git", url = "https://github.com/ccch1mneyyy/working-activity.git", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "github", repo = "ccch1mneyyy/working-activity", rev = "{version}" }
 
@@ -706,7 +714,7 @@ transform = ["strip-v"]
 fetch = { type = "github", repo = "sipeed/picoclaw", rev = "v{version}" }
 
 [packages.pixy2]
-version = { source = "git", url = "https://github.com/charmedlabs/pixy2", unstable = { } }
+version = { source = "git", url = "https://github.com/charmedlabs/pixy2", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/charmedlabs/pixy2", rev = "{version}" }
 
@@ -782,12 +790,12 @@ attr = ".#slint-cpp.fetchrix.withSource"
 select = "cargoDeps.vendorStaging"
 
 [packages.subconverter]
-version = { source = "git", url = "https://github.com/tindy2013/subconverter", unstable = { } }
+version = { source = "git", url = "https://github.com/tindy2013/subconverter", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/tindy2013/subconverter", rev = "{version}" }
 
 [packages.sunrise]
-version = { source = "git", url = "https://github.com/sunrise-org/sunrise.git", unstable = { } }
+version = { source = "git", url = "https://github.com/sunrise-org/sunrise.git", unstable = {} }
 fetch = { type = "github", repo = "sunrise-org/sunrise", rev = "{version}" }
 
 [packages.sunrise.derive.cargoLock]
@@ -795,7 +803,7 @@ kind = "cargo-vendor"
 strategy = "lockfile"
 
 [packages.superpowers-skills]
-version = { source = "git", url = "https://github.com/obra/superpowers.git", unstable = { } }
+version = { source = "git", url = "https://github.com/obra/superpowers.git", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/obra/superpowers.git", rev = "{version}" }
 
@@ -818,7 +826,7 @@ transform = ["strip-v"]
 fetch = { type = "github", repo = "pcherenkov/udpxy", rev = "{version}" }
 
 [packages.v2ray-rules-dat]
-version = { source = "git", url = "https://github.com/Loyalsoldier/v2ray-rules-dat.git", branch = "release", unstable = { } }
+version = { source = "git", url = "https://github.com/Loyalsoldier/v2ray-rules-dat.git", branch = "release", unstable = {} }
 transform = ["strip-v"]
 fetch = { type = "git", url = "https://github.com/Loyalsoldier/v2ray-rules-dat.git", rev = "{version}" }
 
