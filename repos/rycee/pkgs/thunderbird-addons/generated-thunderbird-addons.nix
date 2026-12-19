@@ -9,7 +9,7 @@
       meta = with lib;
       {
         homepage = "https://gitlab.com/CardBook/CardBook";
-        description = "A new Thunderbird address book based on the CardDAV and vCard standards.\n\nTwitter: <a rel=\"nofollow\" href=\"https://twitter.com/CardBookAddon\">@CardBookAddon</a>";
+        description = "A new Thunderbird address book based on the CardDAV and vCard standards.\n\nTwitter: <a href=\"https://twitter.com/CardBookAddon\" rel=\"nofollow\">@CardBookAddon</a>";
         license = licenses.mpl20;
         mozPermissions = [
           "compose"

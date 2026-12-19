@@ -53,10 +53,10 @@
     };
     "7tv-new" = buildMozillaXpiAddon {
       pname = "7tv-new";
-      version = "1.11.5";
+      version = "1.12.1";
       addonId = "seventv-next@7tv.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5420952/7tv_new-1.11.5.xpi";
-      sha256 = "ea255ddb07eea3294c7860dd37a37c1c927080ad9f985ea61a89474bad78b1d7";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5426742/7tv_new-1.12.1.xpi";
+      sha256 = "02ed3fdcfe02f42987afb9ec95a60d3cd3f65a55a24e9c0a6d1d6c72b660be6e";
       meta = with lib;
       {
         description = "Improve your viewing experience with 7TV on Twitch and YouTube with new features, emotes, vanity and performance.";
@@ -588,10 +588,10 @@
     };
     "augmented-steam" = buildMozillaXpiAddon {
       pname = "augmented-steam";
-      version = "5.0.0";
+      version = "6.0.0";
       addonId = "{1be309c5-3e4f-4b99-927d-bb500eb4fa88}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5079049/augmented_steam-5.0.0.xpi";
-      sha256 = "18c128b2326f35e9c0a9d1973ab206a8e35d7cca89a0f7f61812e7a14b31a8f4";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5429417/augmented_steam-6.0.0.xpi";
+      sha256 = "bb4c9642f36b1f495b0e96c86ec88ee655b8d0562a0590077f38d204f6848257";
       meta = with lib;
       {
         homepage = "https://augmentedsteam.com/";
@@ -603,30 +603,141 @@
           "webRequest"
           "*://store.steampowered.com/*"
           "*://steamcommunity.com/*"
-          "*://store.steampowered.com/"
-          "*://store.steampowered.com/?*"
+          "*://steamcommunity.com/app/*"
+          "*://steamcommunity.com/id/*/badges"
+          "*://steamcommunity.com/id/*/badges/"
+          "*://steamcommunity.com/id/*/badges/*"
+          "*://steamcommunity.com/id/*/badges?*"
+          "*://steamcommunity.com/profiles/*/badges"
+          "*://steamcommunity.com/profiles/*/badges/"
+          "*://steamcommunity.com/profiles/*/badges/*"
+          "*://steamcommunity.com/profiles/*/badges?*"
+          "*://steamcommunity.com//tradingcards/boostercreator"
+          "*://steamcommunity.com//tradingcards/boostercreator/"
+          "*://steamcommunity.com//tradingcards/boostercreator/*"
+          "*://steamcommunity.com//tradingcards/boostercreator?*"
+          "*://steamcommunity.com/tradingcards/boostercreator"
+          "*://steamcommunity.com/tradingcards/boostercreator/"
+          "*://steamcommunity.com/tradingcards/boostercreator/*"
+          "*://steamcommunity.com/tradingcards/boostercreator?*"
+          "*://steamcommunity.com/sharedfiles/editguide/?*"
+          "*://steamcommunity.com/sharedfiles/editguide?*"
+          "*://steamcommunity.com/workshop/editguide/?*"
+          "*://steamcommunity.com/workshop/editguide?*"
+          "*://steamcommunity.com/id/*/friends"
+          "*://steamcommunity.com/id/*/friends/"
+          "*://steamcommunity.com/id/*/friends/*"
+          "*://steamcommunity.com/id/*/friends?*"
+          "*://steamcommunity.com/profiles/*/friends"
+          "*://steamcommunity.com/profiles/*/friends/"
+          "*://steamcommunity.com/profiles/*/friends/*"
+          "*://steamcommunity.com/profiles/*/friends?*"
+          "*://steamcommunity.com/id/*/groups"
+          "*://steamcommunity.com/id/*/groups/"
+          "*://steamcommunity.com/id/*/groups/*"
+          "*://steamcommunity.com/id/*/groups?*"
+          "*://steamcommunity.com/profiles/*/groups"
+          "*://steamcommunity.com/profiles/*/groups/"
+          "*://steamcommunity.com/profiles/*/groups/*"
+          "*://steamcommunity.com/profiles/*/groups?*"
+          "*://steamcommunity.com/id/*/following"
+          "*://steamcommunity.com/id/*/following/"
+          "*://steamcommunity.com/id/*/following/*"
+          "*://steamcommunity.com/id/*/following?*"
+          "*://steamcommunity.com/profiles/*/following"
+          "*://steamcommunity.com/profiles/*/following/"
+          "*://steamcommunity.com/profiles/*/following/*"
+          "*://steamcommunity.com/profiles/*/following?*"
+          "*://steamcommunity.com/id/*/friendsthatplay/*"
+          "*://steamcommunity.com/profiles/*/friendsthatplay/*"
+          "*://steamcommunity.com/id/*/gamecards/*"
+          "*://steamcommunity.com/profiles/*/gamecards/*"
+          "*://steamcommunity.com/id/*/games"
+          "*://steamcommunity.com/id/*/games/"
+          "*://steamcommunity.com/id/*/games/*"
+          "*://steamcommunity.com/id/*/games?*"
+          "*://steamcommunity.com/profiles/*/games"
+          "*://steamcommunity.com/profiles/*/games/"
+          "*://steamcommunity.com/profiles/*/games/*"
+          "*://steamcommunity.com/profiles/*/games?*"
+          "*://steamcommunity.com/id/*/followedgames"
+          "*://steamcommunity.com/id/*/followedgames/"
+          "*://steamcommunity.com/id/*/followedgames/*"
+          "*://steamcommunity.com/id/*/followedgames?*"
+          "*://steamcommunity.com/profiles/*/followedgames"
+          "*://steamcommunity.com/profiles/*/followedgames/"
+          "*://steamcommunity.com/profiles/*/followedgames/*"
+          "*://steamcommunity.com/profiles/*/followedgames?*"
+          "*://steamcommunity.com/groups/*"
+          "*://steamcommunity.com/app/*/guides"
+          "*://steamcommunity.com/app/*/guides/"
+          "*://steamcommunity.com/app/*/guides/*"
+          "*://steamcommunity.com/app/*/guides?*"
           "*://steamcommunity.com/id/*/inventory"
           "*://steamcommunity.com/id/*/inventory/"
-          "*://steamcommunity.com/id/*/inventory/?*"
+          "*://steamcommunity.com/id/*/inventory/*"
           "*://steamcommunity.com/id/*/inventory?*"
           "*://steamcommunity.com/profiles/*/inventory"
           "*://steamcommunity.com/profiles/*/inventory/"
-          "*://steamcommunity.com/profiles/*/inventory/?*"
+          "*://steamcommunity.com/profiles/*/inventory/*"
           "*://steamcommunity.com/profiles/*/inventory?*"
           "*://steamcommunity.com/market"
           "*://steamcommunity.com/market/"
-          "*://steamcommunity.com/market/?*"
+          "*://steamcommunity.com/market/*"
           "*://steamcommunity.com/market?*"
-          "*://steamcommunity.com/app/*"
-          "*://steamcommunity.com/market/listings/*"
-          "*://steamcommunity.com/id/*/friendsthatplay/*"
-          "*://steamcommunity.com/profiles/*/friendsthatplay/*"
-          "*://steamcommunity.com/market/search"
-          "*://steamcommunity.com/market/search/*"
-          "*://steamcommunity.com/market/search?*"
-          "*://steamcommunity.com/id/*/gamecards/*"
-          "*://steamcommunity.com/profiles/*/gamecards/*"
-          "*://*.steampowered.com/*"
+          "*://steamcommunity.com/id/*/myworkshopfiles/?*browsefilter=mysubscriptions*"
+          "*://steamcommunity.com/id/*/myworkshopfiles?*browsefilter=mysubscriptions*"
+          "*://steamcommunity.com/profiles/*/myworkshopfiles/?*browsefilter=mysubscriptions*"
+          "*://steamcommunity.com/profiles/*/myworkshopfiles?*browsefilter=mysubscriptions*"
+          "*://steamcommunity.com/id/*/home"
+          "*://steamcommunity.com/id/*/home/"
+          "*://steamcommunity.com/id/*/home/*"
+          "*://steamcommunity.com/id/*/home?*"
+          "*://steamcommunity.com/profiles/*/home"
+          "*://steamcommunity.com/profiles/*/home/"
+          "*://steamcommunity.com/profiles/*/home/*"
+          "*://steamcommunity.com/profiles/*/home?*"
+          "*://steamcommunity.com/id/*/myactivity"
+          "*://steamcommunity.com/id/*/myactivity/"
+          "*://steamcommunity.com/id/*/myactivity/*"
+          "*://steamcommunity.com/id/*/myactivity?*"
+          "*://steamcommunity.com/profiles/*/myactivity"
+          "*://steamcommunity.com/profiles/*/myactivity/"
+          "*://steamcommunity.com/profiles/*/myactivity/*"
+          "*://steamcommunity.com/profiles/*/myactivity?*"
+          "*://steamcommunity.com/id/*/friendactivitydetail/*"
+          "*://steamcommunity.com/profiles/*/friendactivitydetail/*"
+          "*://steamcommunity.com/id/*/status/*"
+          "*://steamcommunity.com/profiles/*/status/*"
+          "*://steamcommunity.com/id/*/edit/*"
+          "*://steamcommunity.com/profiles/*/edit/*"
+          "*://steamcommunity.com/id/*"
+          "*://steamcommunity.com/profiles/*"
+          "*://steamcommunity.com/id/*/recommended"
+          "*://steamcommunity.com/id/*/recommended/"
+          "*://steamcommunity.com/id/*/recommended/*"
+          "*://steamcommunity.com/id/*/recommended?*"
+          "*://steamcommunity.com/profiles/*/recommended"
+          "*://steamcommunity.com/profiles/*/recommended/"
+          "*://steamcommunity.com/profiles/*/recommended/*"
+          "*://steamcommunity.com/profiles/*/recommended?*"
+          "*://steamcommunity.com/id/*/reviews"
+          "*://steamcommunity.com/id/*/reviews/"
+          "*://steamcommunity.com/id/*/reviews/*"
+          "*://steamcommunity.com/id/*/reviews?*"
+          "*://steamcommunity.com/profiles/*/reviews"
+          "*://steamcommunity.com/profiles/*/reviews/"
+          "*://steamcommunity.com/profiles/*/reviews/*"
+          "*://steamcommunity.com/profiles/*/reviews?*"
+          "*://steamcommunity.com/sharedfiles/filedetails"
+          "*://steamcommunity.com/sharedfiles/filedetails/"
+          "*://steamcommunity.com/sharedfiles/filedetails/*"
+          "*://steamcommunity.com/sharedfiles/filedetails?*"
+          "*://steamcommunity.com/workshop/filedetails"
+          "*://steamcommunity.com/workshop/filedetails/"
+          "*://steamcommunity.com/workshop/filedetails/*"
+          "*://steamcommunity.com/workshop/filedetails?*"
+          "*://steamcommunity.com/tradeoffer/*"
           "*://steamcommunity.com/sharedfiles"
           "*://steamcommunity.com/sharedfiles/"
           "*://steamcommunity.com/sharedfiles/?*"
@@ -635,167 +746,53 @@
           "*://steamcommunity.com/workshop/"
           "*://steamcommunity.com/workshop/?*"
           "*://steamcommunity.com/workshop?*"
-          "*://*.steampowered.com/bundle/*"
-          "*://steamcommunity.com/id/*/edit/*"
-          "*://steamcommunity.com/profiles/*/edit/*"
-          "*://steamcommunity.com/sharedfiles/editguide/?*"
-          "*://steamcommunity.com/sharedfiles/editguide?*"
-          "*://steamcommunity.com/workshop/editguide/?*"
-          "*://steamcommunity.com/workshop/editguide?*"
-          "*://steamcommunity.com/id/*/friends"
-          "*://steamcommunity.com/id/*/friends/*"
-          "*://steamcommunity.com/id/*/friends?*"
-          "*://steamcommunity.com/profiles/*/friends"
-          "*://steamcommunity.com/profiles/*/friends/*"
-          "*://steamcommunity.com/profiles/*/friends?*"
-          "*://steamcommunity.com/id/*/groups"
-          "*://steamcommunity.com/id/*/groups/*"
-          "*://steamcommunity.com/id/*/groups?*"
-          "*://steamcommunity.com/profiles/*/groups"
-          "*://steamcommunity.com/profiles/*/groups/*"
-          "*://steamcommunity.com/profiles/*/groups?*"
-          "*://steamcommunity.com/id/*/following"
-          "*://steamcommunity.com/id/*/following/*"
-          "*://steamcommunity.com/id/*/following?*"
-          "*://steamcommunity.com/profiles/*/following"
-          "*://steamcommunity.com/profiles/*/following/*"
-          "*://steamcommunity.com/profiles/*/following?*"
-          "*://steamcommunity.com/id/*/myworkshopfiles/?*browsefilter=mysubscriptions*"
-          "*://steamcommunity.com/id/*/myworkshopfiles?*browsefilter=mysubscriptions*"
-          "*://steamcommunity.com/profiles/*/myworkshopfiles/?*browsefilter=mysubscriptions*"
-          "*://steamcommunity.com/profiles/*/myworkshopfiles?*browsefilter=mysubscriptions*"
-          "*://steamcommunity.com/id/*/badges"
-          "*://steamcommunity.com/id/*/badges/"
-          "*://steamcommunity.com/id/*/badges/?*"
-          "*://steamcommunity.com/id/*/badges?*"
-          "*://steamcommunity.com/profiles/*/badges"
-          "*://steamcommunity.com/profiles/*/badges/"
-          "*://steamcommunity.com/profiles/*/badges/?*"
-          "*://steamcommunity.com/profiles/*/badges?*"
-          "*://steamcommunity.com/sharedfiles/browse"
-          "*://steamcommunity.com/sharedfiles/browse/"
-          "*://steamcommunity.com/sharedfiles/browse/?*"
-          "*://steamcommunity.com/sharedfiles/browse?*"
-          "*://steamcommunity.com/workshop/browse"
-          "*://steamcommunity.com/workshop/browse/"
-          "*://steamcommunity.com/workshop/browse/?*"
-          "*://steamcommunity.com/workshop/browse?*"
-          "*://*.steampowered.com/cart"
-          "*://*.steampowered.com/cart/*"
-          "*://*.steampowered.com/cart?*"
-          "*://steamcommunity.com/id/*/games"
-          "*://steamcommunity.com/id/*/games/"
-          "*://steamcommunity.com/id/*/games/?*"
-          "*://steamcommunity.com/id/*/games?*"
-          "*://steamcommunity.com/profiles/*/games"
-          "*://steamcommunity.com/profiles/*/games/"
-          "*://steamcommunity.com/profiles/*/games/?*"
-          "*://steamcommunity.com/profiles/*/games?*"
-          "*://steamcommunity.com/id/*/followedgames"
-          "*://steamcommunity.com/id/*/followedgames/"
-          "*://steamcommunity.com/id/*/followedgames/?*"
-          "*://steamcommunity.com/id/*/followedgames?*"
-          "*://steamcommunity.com/profiles/*/followedgames"
-          "*://steamcommunity.com/profiles/*/followedgames/"
-          "*://steamcommunity.com/profiles/*/followedgames/?*"
-          "*://steamcommunity.com/profiles/*/followedgames?*"
           "*://*.steampowered.com/account"
           "*://*.steampowered.com/account/"
           "*://*.steampowered.com/account/?*"
           "*://*.steampowered.com/account?*"
-          "*://steamcommunity.com/groups/*"
-          "*://steamcommunity.com/sharedfiles/filedetails"
-          "*://steamcommunity.com/sharedfiles/filedetails/*"
-          "*://steamcommunity.com/sharedfiles/filedetails?*"
-          "*://steamcommunity.com/workshop/filedetails"
-          "*://steamcommunity.com/workshop/filedetails/*"
-          "*://steamcommunity.com/workshop/filedetails?*"
-          "*://steamcommunity.com/tradeoffer/*"
-          "*://steamcommunity.com/id/*/recommended"
-          "*://steamcommunity.com/id/*/recommended/"
-          "*://steamcommunity.com/id/*/recommended/?*"
-          "*://steamcommunity.com/id/*/recommended?*"
-          "*://steamcommunity.com/profiles/*/recommended"
-          "*://steamcommunity.com/profiles/*/recommended/"
-          "*://steamcommunity.com/profiles/*/recommended/?*"
-          "*://steamcommunity.com/profiles/*/recommended?*"
-          "*://steamcommunity.com/id/*/reviews"
-          "*://steamcommunity.com/id/*/reviews/"
-          "*://steamcommunity.com/id/*/reviews/?*"
-          "*://steamcommunity.com/id/*/reviews?*"
-          "*://steamcommunity.com/profiles/*/reviews"
-          "*://steamcommunity.com/profiles/*/reviews/"
-          "*://steamcommunity.com/profiles/*/reviews/?*"
-          "*://steamcommunity.com/profiles/*/reviews?*"
-          "*://steamcommunity.com/app/*/guides"
-          "*://steamcommunity.com/app/*/guides/"
-          "*://steamcommunity.com/app/*/guides/?*"
-          "*://steamcommunity.com/app/*/guides?*"
-          "*://steamcommunity.com/id/*/stats/*"
-          "*://steamcommunity.com/profiles/*/stats/*"
-          "*://steamcommunity.com/tradingcards/boostercreator"
-          "*://steamcommunity.com/tradingcards/boostercreator/"
-          "*://steamcommunity.com/tradingcards/boostercreator/?*"
-          "*://steamcommunity.com/tradingcards/boostercreator?*"
-          "*://steamcommunity.com/id/*"
-          "*://steamcommunity.com/profiles/*"
+          "*://*.steampowered.com/agecheck/*"
           "*://*.steampowered.com/app/*"
+          "*://*.steampowered.com/bundle/*"
+          "*://*.steampowered.com/cart"
+          "*://*.steampowered.com/cart/"
+          "*://*.steampowered.com/cart/*"
+          "*://*.steampowered.com/cart?*"
+          "*://*.steampowered.com/*"
+          "*://store.steampowered.com/"
+          "*://store.steampowered.com/?*"
           "*://*.steampowered.com/steamaccount/addfunds"
           "*://*.steampowered.com/steamaccount/addfunds/"
-          "*://*.steampowered.com/steamaccount/addfunds/?*"
+          "*://*.steampowered.com/steamaccount/addfunds/*"
           "*://*.steampowered.com/steamaccount/addfunds?*"
           "*://*.steampowered.com/digitalgiftcards/selectgiftcard"
           "*://*.steampowered.com/digitalgiftcards/selectgiftcard/"
-          "*://*.steampowered.com/digitalgiftcards/selectgiftcard/?*"
+          "*://*.steampowered.com/digitalgiftcards/selectgiftcard/*"
           "*://*.steampowered.com/digitalgiftcards/selectgiftcard?*"
-          "*://*.steampowered.com/points"
-          "*://*.steampowered.com/points/*"
-          "*://*.steampowered.com/points?*"
-          "*://*.steampowered.com/agecheck/*"
-          "*://*.steampowered.com/sub/*"
-          "*://*.steampowered.com/wishlist"
-          "*://*.steampowered.com/wishlist/"
-          "*://*.steampowered.com/wishlist/?*"
-          "*://*.steampowered.com/wishlist?*"
-          "*://*.steampowered.com/wishlist/id/*"
-          "*://*.steampowered.com/wishlist/profiles/*"
-          "*://*.steampowered.com//wishlist"
-          "*://*.steampowered.com//wishlist/"
-          "*://*.steampowered.com//wishlist/?*"
-          "*://*.steampowered.com//wishlist?*"
-          "*://*.steampowered.com//wishlist/id/*"
-          "*://*.steampowered.com//wishlist/profiles/*"
-          "*://steamcommunity.com/id/*/home"
-          "*://steamcommunity.com/id/*/home/"
-          "*://steamcommunity.com/id/*/home/?*"
-          "*://steamcommunity.com/id/*/home?*"
-          "*://steamcommunity.com/profiles/*/home"
-          "*://steamcommunity.com/profiles/*/home/"
-          "*://steamcommunity.com/profiles/*/home/?*"
-          "*://steamcommunity.com/profiles/*/home?*"
-          "*://steamcommunity.com/id/*/myactivity"
-          "*://steamcommunity.com/id/*/myactivity/"
-          "*://steamcommunity.com/id/*/myactivity/?*"
-          "*://steamcommunity.com/id/*/myactivity?*"
-          "*://steamcommunity.com/profiles/*/myactivity"
-          "*://steamcommunity.com/profiles/*/myactivity/"
-          "*://steamcommunity.com/profiles/*/myactivity/?*"
-          "*://steamcommunity.com/profiles/*/myactivity?*"
-          "*://steamcommunity.com/id/*/friendactivitydetail/*"
-          "*://steamcommunity.com/profiles/*/friendactivitydetail/*"
-          "*://steamcommunity.com/id/*/status/*"
-          "*://steamcommunity.com/profiles/*/status/*"
-          "*://*.steampowered.com/account/registerkey"
-          "*://*.steampowered.com/account/registerkey/"
-          "*://*.steampowered.com/account/registerkey/?*"
-          "*://*.steampowered.com/account/registerkey?*"
-          "*://*.steampowered.com/search"
-          "*://*.steampowered.com/search/*"
-          "*://*.steampowered.com/search?*"
           "*://store.steampowered.com/account/licenses"
           "*://store.steampowered.com/account/licenses/"
-          "*://store.steampowered.com/account/licenses/?*"
+          "*://store.steampowered.com/account/licenses/*"
           "*://store.steampowered.com/account/licenses?*"
+          "*://*.steampowered.com/points"
+          "*://*.steampowered.com/points/"
+          "*://*.steampowered.com/points/*"
+          "*://*.steampowered.com/points?*"
+          "*://*.steampowered.com/account/registerkey"
+          "*://*.steampowered.com/account/registerkey/"
+          "*://*.steampowered.com/account/registerkey/*"
+          "*://*.steampowered.com/account/registerkey?*"
+          "*://*.steampowered.com/search"
+          "*://*.steampowered.com/search/"
+          "*://*.steampowered.com/search/*"
+          "*://*.steampowered.com/search?*"
+          "*://*.steampowered.com/sub/*"
+          "*://*.steampowered.com//wishlist"
+          "*://*.steampowered.com//wishlist/"
+          "*://*.steampowered.com//wishlist/*"
+          "*://*.steampowered.com//wishlist?*"
+          "*://*.steampowered.com/wishlist"
+          "*://*.steampowered.com/wishlist/"
+          "*://*.steampowered.com/wishlist/*"
+          "*://*.steampowered.com/wishlist?*"
         ];
         platforms = platforms.all;
       };
@@ -2597,10 +2594,10 @@
     };
     "control-panel-for-youtube" = buildMozillaXpiAddon {
       pname = "control-panel-for-youtube";
-      version = "1.40.0";
+      version = "1.41.0";
       addonId = "control-panel-for-youtube@jbscript.dev";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5413991/control_panel_for_youtube-1.40.0.xpi";
-      sha256 = "f873cf632693a02e752433fbf408d4a3bd4d030620dbbec816848192f0e42f82";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5430609/control_panel_for_youtube-1.41.0.xpi";
+      sha256 = "a6f72da8970cc29456e4f7428d523e036e050534d3b94a3427bdaeac23de8161";
       meta = with lib;
       {
         homepage = "https://soitis.dev/control-panel-for-youtube";
@@ -3115,10 +3112,10 @@
     };
     "danish-language-pack" = buildMozillaXpiAddon {
       pname = "danish-language-pack";
-      version = "163.0.20261216.90508";
+      version = "162.0.20261218.144139";
       addonId = "langpack-da@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5415071/dansk_da_language_pack-163.0.20261216.90508.xpi";
-      sha256 = "0bd348aab3e8188c27010b207f269197bf4acdf50d0cd67a014848773789b691";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5428364/dansk_da_language_pack-162.0.20261218.144139.xpi";
+      sha256 = "28cfa817891405718afd51011f903544f9059758e8a6b6645c9cf9f65e322723";
       meta = with lib;
       {
         description = "Firefox Language Pack for Dansk (da) – Danish";
@@ -3333,10 +3330,10 @@
     };
     "deutsch-de-language-pack" = buildMozillaXpiAddon {
       pname = "deutsch-de-language-pack";
-      version = "163.0.20261216.90508";
+      version = "162.0.20261218.144139";
       addonId = "langpack-de@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5415070/deutsch_de_language_pack-163.0.20261216.90508.xpi";
-      sha256 = "ff3b193d82543bbe34f8c76b39f3855a6a3da38734e0e14f8efac3b98a54c1d6";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5428345/deutsch_de_language_pack-162.0.20261218.144139.xpi";
+      sha256 = "c7a9a5c4bab1bad25025f204b15eb3fd0f58f1f33e0093bdb8d3deae2b472588";
       meta = with lib;
       {
         description = "Firefox Language Pack for Deutsch (de) – German";
@@ -4829,10 +4826,10 @@
     };
     "french-language-pack" = buildMozillaXpiAddon {
       pname = "french-language-pack";
-      version = "163.0.20261216.90508";
+      version = "162.0.20261218.144139";
       addonId = "langpack-fr@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5414969/francais_language_pack-163.0.20261216.90508.xpi";
-      sha256 = "c5bad998054efe3065ae7a301ad09795125d86cbb6d59111f69276169a410393";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5428442/francais_language_pack-162.0.20261218.144139.xpi";
+      sha256 = "760d49b456b10235ff91f2728346eabba7e1de1145b93b96ceee2f38632eda3e";
       meta = with lib;
       {
         description = "Firefox Language Pack for Français (fr) – French";
@@ -4866,10 +4863,10 @@
     };
     "gaidhlig-language-pack" = buildMozillaXpiAddon {
       pname = "gaidhlig-language-pack";
-      version = "163.0.20261216.90508";
+      version = "162.0.20261218.144139";
       addonId = "langpack-gd@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5414963/gaidhlig_language_pack-163.0.20261216.90508.xpi";
-      sha256 = "6e5327ee16945c9860e5cebae86606f865c9cd5d30f8be48cebc086c533338da";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5428347/gaidhlig_language_pack-162.0.20261218.144139.xpi";
+      sha256 = "61ecf0e69d1b194f96e7f277478808b5c635d8f0d41a08acf9bbb1c221e168bc";
       meta = with lib;
       {
         description = "Firefox Language Pack for Gàidhlig (gd) – Scottish Gaelic";
@@ -7173,10 +7170,10 @@
     };
     "javascript-restrictor" = buildMozillaXpiAddon {
       pname = "javascript-restrictor";
-      version = "0.26";
+      version = "0.26.2";
       addonId = "jsr@javascriptrestrictor";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5416506/javascript_restrictor-0.26.xpi";
-      sha256 = "c5384c4a2f69b5c226c08d0b106e01d998136cd342f394f498d3bda994fd993e";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5428696/javascript_restrictor-0.26.2.xpi";
+      sha256 = "08413b4ed91354c40b1e506969cf354ea36950f2387db0ee11b974385c737643";
       meta = with lib;
       {
         homepage = "https://jshelter.org";
@@ -8356,10 +8353,10 @@
     };
     "lichess-tools-by-siderite" = buildMozillaXpiAddon {
       pname = "lichess-tools-by-siderite";
-      version = "2.5.19";
+      version = "2.5.20";
       addonId = "{052ad9f9-a99a-483b-bd8b-67e1a7065548}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5421927/lichess_tools_by_siderite-2.5.19.xpi";
-      sha256 = "db21d7f08dea9630800cf1739ec0606a8ef0d6b3f60a89d11cefa9ea0bfebbd7";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5425478/lichess_tools_by_siderite-2.5.20.xpi";
+      sha256 = "ec93ae5c79046da5a2ade4f2239a2a69f38d8b0b47930c50000442cf2a64514b";
       meta = with lib;
       {
         homepage = "https://siderite.dev/LiChessTools/";
@@ -8819,10 +8816,10 @@
     };
     "load-reddit-images-directly" = buildMozillaXpiAddon {
       pname = "load-reddit-images-directly";
-      version = "2.0";
+      version = "2.1";
       addonId = "{4c421bb7-c1de-4dc6-80c7-ce8625e34d24}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5413107/load_reddit_images_directly-2.0.xpi";
-      sha256 = "84399276e805ca0ec6353c8a4eb3f1412c5442ce8adf3be4b64bb2357848a609";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5427315/load_reddit_images_directly-2.1.xpi";
+      sha256 = "9d69bdf4c1c57a890979e067c4a4113744b2cc4f24a066e812f23246a468f62f";
       meta = with lib;
       {
         homepage = "https://github.com/nopperl/load-reddit-images-directly";
@@ -12189,10 +12186,10 @@
     };
     "proton-pass" = buildMozillaXpiAddon {
       pname = "proton-pass";
-      version = "1.45.0";
+      version = "1.46.0";
       addonId = "78272b6fa58f4a1abaac99321d503a20@proton.me";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5337012/proton_pass-1.45.0.xpi";
-      sha256 = "124add37bdb4750ede100716fbf5ba2f777926f946a30db3b25ee3dd967525ce";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5426167/proton_pass-1.46.0.xpi";
+      sha256 = "7fa431629d8ca37227179f692ec9f9208943ae1eace29ca90f1075d8f0aeb409";
       meta = with lib;
       {
         homepage = "https://proton.me";
@@ -12538,10 +12535,10 @@
     };
     "raindropio" = buildMozillaXpiAddon {
       pname = "raindropio";
-      version = "6.8.9";
+      version = "6.8.11";
       addonId = "jid0-adyhmvsP91nUO8pRv0Mn2VKeB84@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5407149/raindropio-6.8.9.xpi";
-      sha256 = "f252c384ea7a45aa6d1df746907dfb86991ba4f53fabdedd055edddc7d3809a6";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5426304/raindropio-6.8.11.xpi";
+      sha256 = "ee1ca6aee935bc91f3affd6cb658a469df0f5bb62e0b1a6bb4fc8badb877ea8e";
       meta = with lib;
       {
         homepage = "https://raindrop.io";
@@ -14047,10 +14044,10 @@
     };
     "scots-language-pack" = buildMozillaXpiAddon {
       pname = "scots-language-pack";
-      version = "163.0.20261216.90508";
+      version = "162.0.20261218.144139";
       addonId = "langpack-sco@firefox.mozilla.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5415054/scots_language_pack-163.0.20261216.90508.xpi";
-      sha256 = "7acb2b090ed3f2ed127864081143567be4a873a2eb25aa6b4a68654a2c2a3dcf";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5428358/scots_language_pack-162.0.20261218.144139.xpi";
+      sha256 = "906bf5545a5412b6648cc5adb751366e1136e21d673c4c01430a39761414174a";
       meta = with lib;
       {
         description = "Firefox Language Pack for Scots (sco)";
@@ -14578,10 +14575,10 @@
     };
     "single-file" = buildMozillaXpiAddon {
       pname = "single-file";
-      version = "1.47.1";
+      version = "1.48.0";
       addonId = "{531906d3-e22f-4a6c-a102-8057b88a1a63}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5388880/single_file-1.47.1.xpi";
-      sha256 = "49c63b0774cacaec887df850a9a2fd261eb29e7f5d4947888a35c814d2e80b44";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5430066/single_file-1.48.0.xpi";
+      sha256 = "b5b1c21c116d23eb45d4f72d1fea81ab275c11d5e072872aa329fd8d8e067d2d";
       meta = with lib;
       {
         homepage = "https://www.getsinglefile.com";
@@ -14800,10 +14797,10 @@
     };
     "sourcegraph" = buildMozillaXpiAddon {
       pname = "sourcegraph";
-      version = "23.4.14.1343";
+      version = "26.11.18.1224";
       addonId = "sourcegraph-for-firefox@sourcegraph.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/4097469/sourcegraph_for_firefox-23.4.14.1343.xpi";
-      sha256 = "fa02236d75a82a7c47dabd0272b77dd9a74e8069563415a7b8b2b9d37c36d20b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5271547/sourcegraph_for_firefox-26.11.18.1224.xpi";
+      sha256 = "2216ca235a460aa7a640844f7ae0abb25b879ef8371cbb3af536486416e6c4d5";
       meta = with lib;
       {
         description = "Adds code intelligence to GitHub, GitLab, Bitbucket Server, and Phabricator: hovers, definitions, references. Supports 20+ languages.";
@@ -16678,10 +16675,10 @@
     };
     "ublock-origin-lite" = buildMozillaXpiAddon {
       pname = "ublock-origin-lite";
-      version = "2026.1214.1444";
+      version = "2026.1218.1630";
       addonId = "uBOLiteRedux@raymondhill.net";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5402647/ublock_origin_lite-2026.1214.1444.xpi";
-      sha256 = "8764064b6a9afd0dd54d63a55d69c3ce7659eab116732d3e5a6982cf1d82c461";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5428309/ublock_origin_lite-2026.1218.1630.xpi";
+      sha256 = "6b2e30931c4ae4ce30dbd3160d7a23907f8f9eff67e459df4983420bb51d4dea";
       meta = with lib;
       {
         homepage = "https://github.com/uBlockOrigin/uBOL-home";
@@ -17128,10 +17125,10 @@
     };
     "video-downloadhelper" = buildMozillaXpiAddon {
       pname = "video-downloadhelper";
-      version = "10.7.9.2";
+      version = "10.7.27.2";
       addonId = "{b9db16a4-6edc-47ec-a1f4-b86292ed211d}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5303327/video_downloadhelper-10.7.9.2.xpi";
-      sha256 = "e6ef7a98b4cda8c351678f7f983e74c9f266e8988ff64182ef95e5a6de7998a9";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5425583/video_downloadhelper-10.7.27.2.xpi";
+      sha256 = "7eb4d628b7be3c78a2e74495389af88b26fd57133726ea9d3b8abff5451182f8";
       meta = with lib;
       {
         homepage = "https://www.downloadhelper.net/";
@@ -17639,10 +17636,10 @@
     };
     "wappalyzer" = buildMozillaXpiAddon {
       pname = "wappalyzer";
-      version = "6.12.11";
+      version = "6.12.15";
       addonId = "wappalyzer@crunchlabz.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5398747/wappalyzer-6.12.11.xpi";
-      sha256 = "39e000334ec76b2a70321fcd247b90a9dbaacf05b51fb7f0d910a41588cecd40";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5430516/wappalyzer-6.12.15.xpi";
+      sha256 = "b23aba941c37e7d1106f818df43259654c981abb6ad93b1dbaa2edc5f1c147af";
       meta = with lib;
       {
         homepage = "https://www.wappalyzer.com";
@@ -18713,10 +18710,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.15";
+      version = "18.12.19";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5420759/youtube_subscription_groups-18.12.15.xpi";
-      sha256 = "65ed15e22ecb576fbb51cb895e0d6a4cb916137d040b3db3bd48b0a881407254";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5429708/youtube_subscription_groups-18.12.19.xpi";
+      sha256 = "1dd0677d29e242465066fdbd426195979c6181bc1e208d1cf0270b28f874d923";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
