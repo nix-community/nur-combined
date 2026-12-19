@@ -9,6 +9,7 @@ packages.
 | --- | --- |
 | `crpropa` | Framework for simulations of cosmic ray propagation. |
 | `jammy-flows` | Python library for normalizing flow PDFs on manifolds. |
+| `matterport-dl` | Download and serve Matterport tours offline. |
 | `prometheus` | Python package for simulating neutrino telescopes. |
 | `proposal` | C++ and Python library for propagating leptons and gamma rays through matter. |
 | `radiopropa` | Radio propagation in inhomogeneous media ray tracing. |

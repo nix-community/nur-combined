@@ -14,6 +14,7 @@ in
     numpy = pkgs.python312Packages.numpy;
   };
   jammy-flows = pythonPackages.callPackage ./jammy-flows { inherit mhealpy; };
+  matterport-dl = pkgs.callPackage ./matterport-dl { };
   prometheus = pkgs.callPackage ./prometheus {
     python = pkgs.python3;
     inherit proposal;
