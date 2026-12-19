@@ -13,7 +13,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "vsgimgui";
-  version = "0.8.0";
+  version = "0.10.0";
 
   __structuredAttrs = true;
 
@@ -21,7 +21,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "vsg-dev";
     repo = "vsgImGui";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-aThT+iY4j3maCuxyzg0iusMwTMz10v339Ku5aLx4wKM=";
+    hash = "sha256-aKnB/gEjyt5tDU01tqjbsqWjCCmtW898wSqgnL5NSzw=";
     fetchSubmodules = true;
   };
 

@@ -5,35 +5,35 @@
   },
   "deu_sentences_detailed": {
     "url": "https://downloads.tatoeba.org/exports/per_language/deu/deu_sentences_detailed.tsv.bz2",
-    "hash": "sha256-QFS710FZBKzelszmDiN3WYxVyNyWZ7qhU/s/hPnxOTA="
+    "hash": "sha256-CCiSYlcS5N29kiTIjmhViijKZ3SQuN7b27zQBeWZYF0="
   },
   "eng_sentences_detailed": {
     "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences_detailed.tsv.bz2",
-    "hash": "sha256-7p7akXfyjq6V6qPEqI9KxX2wIJXJBhN0yJwjBUu8/LY="
+    "hash": "sha256-eIguEwmEm8fljzpeNShYimTVHrho9nCgrQThHPS0/GI="
   },
   "epo_sentences_detailed": {
     "url": "https://downloads.tatoeba.org/exports/per_language/epo/epo_sentences_detailed.tsv.bz2",
-    "hash": "sha256-/FVnyHqQNOV0QfgNDgbj2xXdoYErIA6+h3LMMp7T1QE="
+    "hash": "sha256-GD6coOUMKd3MMJGQwex7PbSrBl1hOXBfGCWYTkuKdeg="
   },
   "fin_sentences_detailed": {
     "url": "https://downloads.tatoeba.org/exports/per_language/fin/fin_sentences_detailed.tsv.bz2",
-    "hash": "sha256-OO48NMVFCbwKgLPFKGuQmNAZ6hEsZV696Pvd2jOf+8Q="
+    "hash": "sha256-iYBacXY/pBNVFDKueRjfxmpG0KG9IiLvZP1pUjGHXdU="
   },
   "hye_sentences_detailed": {
     "url": "https://downloads.tatoeba.org/exports/per_language/hye/hye_sentences_detailed.tsv.bz2",
-    "hash": "sha256-/vA7NgN0Eewge4D5Vui6MOlKCULIfURFgKFYQiLVr7M="
+    "hash": "sha256-hGXXJyo1+OId9bX1080t5lCNie+a/mDDER28+3wPeeA="
   },
   "rus_sentences_detailed": {
     "url": "https://downloads.tatoeba.org/exports/per_language/rus/rus_sentences_detailed.tsv.bz2",
-    "hash": "sha256-KNqvhEktZvRt/0dFdSsBvZB44ptZJD7rtoQ8+gNbkGY="
+    "hash": "sha256-GWXuoBCwJqHkNmTKhWJFWaiS/qcmJ2JCoC4N25AhA80="
   },
   "swe_sentences_detailed": {
     "url": "https://downloads.tatoeba.org/exports/per_language/swe/swe_sentences_detailed.tsv.bz2",
-    "hash": "sha256-24a2d8HPbTjp3hnXV07KniMsYVcc/z5B0FrSNX4keAg="
+    "hash": "sha256-Ldzhjc3cxk/URpiv3CpCJYz2Re+FtDaW0o7iW+Zcbkg="
   },
   "ukr_sentences_detailed": {
     "url": "https://downloads.tatoeba.org/exports/per_language/ukr/ukr_sentences_detailed.tsv.bz2",
-    "hash": "sha256-zd8ZyPAsBLyIBqUIRMRZxPHEDDWlsJ1RmHIJ5aEEOiY="
+    "hash": "sha256-cSfvzofLwvFHDL8VZQpOF1cKv3oIUMacvuUeq+433VM="
   },
   "bel-eng_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/bel/bel-eng_links.tsv.bz2",
@@ -45,15 +45,15 @@
   },
   "deu-eng_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/deu/deu-eng_links.tsv.bz2",
-    "hash": "sha256-zsFIbByFuFtftglWZ/ljAqGjtEiCVA10M+vxXsx2Vsk="
+    "hash": "sha256-71pixL6REwoayoKiLUewntrlVptKW2VaahAbbgcM6n8="
   },
   "deu-rus_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/deu/deu-rus_links.tsv.bz2",
-    "hash": "sha256-DbZ+j3CE7DYHPqQqCD1hrzpA8Pa2WTO96AO19++PULg="
+    "hash": "sha256-BGr+PigW/bQXuVr3NmQ3KGvkMX6pR4yOIuse8SiEucQ="
   },
   "eng-epo_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng-epo_links.tsv.bz2",
-    "hash": "sha256-NezV7o5KgE2uAJoy9SUTKSSRRhJO0Mtk3B9lIC36XSM="
+    "hash": "sha256-tJUV3KY2UYu7DPhc6QpmzrHp3xSQku90qq/qi7O34qs="
   },
   "eng-bel_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng-bel_links.tsv.bz2",
@@ -61,39 +61,39 @@
   },
   "eng-deu_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng-deu_links.tsv.bz2",
-    "hash": "sha256-EvzLXMiZaPxFvAXm2euaZ1g5eYQ9klo5ETOMW+DUjow="
+    "hash": "sha256-4MD+qu2kVcSSqvxTSrppEFMzVGdcCRxR2YfoCL7h1OQ="
   },
   "eng-fin_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng-fin_links.tsv.bz2",
-    "hash": "sha256-yyrGtnb4tEaaMVWxHSb3BwlaMl9Bm4kjpJpPbPCRZk4="
+    "hash": "sha256-NiPNiUXgav5rzddaiYiW/OmeKrg57buRX8np+013X2E="
   },
   "eng-hye_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng-hye_links.tsv.bz2",
-    "hash": "sha256-wb5G5+tpem6fhLPWszxdBhmZjzFtCmQaJFY8mJoKqV8="
+    "hash": "sha256-YujNRVveB5zyTg4abzbpIkWRsPb/QHR4N6N8qybhrZs="
   },
   "eng-rus_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng-rus_links.tsv.bz2",
-    "hash": "sha256-9Fz9CUbVzPm7syhmGMQXoH/TqsTtxJuICoJdTVadd8w="
+    "hash": "sha256-J+tBkVXiU+xVr3RHGlnCJNSaj79DF91AFsgiseWJn7o="
   },
   "eng-swe_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng-swe_links.tsv.bz2",
-    "hash": "sha256-VlROalDmR+MOI40DUp4qtIZs9ijYSHsMzliRHU6YJ+4="
+    "hash": "sha256-EYemXl6eTjewUJXXRluE0xH3Hq8orFTxrD1AWfk8TUU="
   },
   "eng-ukr_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng-ukr_links.tsv.bz2",
-    "hash": "sha256-0YTNPwEq082iXZtP25qxZlqx92QvyRyazVdEK8GPgQw="
+    "hash": "sha256-Qrt5McDLzxFaoO6dCJad2LEFoPc66RslYdsNir9XZAM="
   },
   "epo-eng_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/epo/epo-eng_links.tsv.bz2",
-    "hash": "sha256-EuOd6OvCTVP9GCGUpa7Z9bXCx433dd2Yduih2PgVhAs="
+    "hash": "sha256-HRrS5Zr0R687DNkFcbH+fyTRPTeCP2ABCPpeiuxepXw="
   },
   "epo-rus_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/epo/epo-rus_links.tsv.bz2",
-    "hash": "sha256-aK4SwM16CuFlxyJrbyPXD2x6EcCuDD1PEEFZI8mhVxU="
+    "hash": "sha256-ioXQh2xnS3zCv1CRYKf7g6akhR+YF6zj9PVsVp1nWKk="
   },
   "fin-eng_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/fin/fin-eng_links.tsv.bz2",
-    "hash": "sha256-VBl4NAUqXfFyivwu9trIzDKqSQTduRCPrL8DIXdLdxk="
+    "hash": "sha256-Ec9UDvsknA4VHAZSgfU/RRwekTIN9WFrSh0BgbrEYOI="
   },
   "fin-rus_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/fin/fin-rus_links.tsv.bz2",
@@ -101,11 +101,11 @@
   },
   "hye-eng_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/hye/hye-eng_links.tsv.bz2",
-    "hash": "sha256-NxGzIvScu4BBIvStbH4fxQCCkdsZFmJuedb85D1GoV0="
+    "hash": "sha256-Pl00PkINL/NOMtgHabLLfPpAmHTt9IyfzpxuVPmqpoo="
   },
   "hye-rus_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/hye/hye-rus_links.tsv.bz2",
-    "hash": "sha256-+wSeupls27yGGGXJfMRdXVsPTyTBWshHS05gzvbBnm8="
+    "hash": "sha256-mL+uO67o7VHXn22dYYLsob5fBgUIF5g4zlhPEkQsyYo="
   },
   "rus-bel_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/rus/rus-bel_links.tsv.bz2",
@@ -113,15 +113,15 @@
   },
   "rus-deu_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/rus/rus-deu_links.tsv.bz2",
-    "hash": "sha256-1OfO8UhYVoKqW1M1idgukT6h5BpglJaGqkDxDeqV8vI="
+    "hash": "sha256-vJ8IS0fyX7BFRRw+U64ov550em7pF0nIoBk0gH3Ydto="
   },
   "rus-eng_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/rus/rus-eng_links.tsv.bz2",
-    "hash": "sha256-L5xp6OgH7bYytcyECrw5HPeqa98QVd+jr5wVrg7uR3I="
+    "hash": "sha256-gwRhY9d+WOC7YnbWJRFjygW6UN5t/kFnBgPQs22RAcs="
   },
   "rus-epo_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/rus/rus-epo_links.tsv.bz2",
-    "hash": "sha256-TCJKiSsYTn+aSF6KhRJlpXpBVzmrRsTdaRBY/JseOc4="
+    "hash": "sha256-H2lg8vuGOzUsGobHJcCeDZBKzcK92SyoU2ECiobjxo8="
   },
   "rus-fin_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/rus/rus-fin_links.tsv.bz2",
@@ -129,30 +129,30 @@
   },
   "rus-hye_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/rus/rus-hye_links.tsv.bz2",
-    "hash": "sha256-k3eoLWDZQUhTEL+Zqlsa4Ql4GtY9qe97mvxRFLd44jM="
+    "hash": "sha256-v6wnQeEpJaX+8wKj3dV72tgBYiOiuwWkh+Sgr14kQ+s="
   },
   "rus-swe_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/rus/rus-swe_links.tsv.bz2",
-    "hash": "sha256-drJjWFzf5m2Z0vqf2ID9VTfzpSui985B8tgvVo5tZek="
+    "hash": "sha256-dOb7leNhGdFz3/UOxtYEX/iTQ3vuUBbyBDjIEcCB290="
   },
   "rus-ukr_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/rus/rus-ukr_links.tsv.bz2",
-    "hash": "sha256-lZTDIqsJY8JCEX3iuLv4k+BCVwVhgc62/n6lw1N9RVs="
+    "hash": "sha256-jXVNwMc1QiiPzaVbPcKhfqx3U738lQLMaDKDZLXMRN0="
   },
   "swe-eng_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/swe/swe-eng_links.tsv.bz2",
-    "hash": "sha256-SwPD2Ae8eI2XLm1w9vMLNJR7l7pZeAWlNatz/huce6s="
+    "hash": "sha256-Hr80lEH7k1TX/F7UePr/GbyYOSZk863KAY7eYH+QIZw="
   },
   "swe-rus_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/swe/swe-rus_links.tsv.bz2",
-    "hash": "sha256-MP3HfPESfqz7VrzcEuGmAreRUol9/Yk4xJ/c+oBlJ3g="
+    "hash": "sha256-luHxo4DGqmxB4wDNv9mZcofinf6A+DL+VfTlquFXwKQ="
   },
   "ukr-eng_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/ukr/ukr-eng_links.tsv.bz2",
-    "hash": "sha256-Y24W/QjbOa0U2yActeIJvbNrgCHHnIlKOC5tM6AV4b0="
+    "hash": "sha256-hMjw3rElbBpKVk/91GjfYEG1EGZURdrYgpoNSvCXykc="
   },
   "ukr-rus_links": {
     "url": "https://downloads.tatoeba.org/exports/per_language/ukr/ukr-rus_links.tsv.bz2",
-    "hash": "sha256-852sF+hu2SD4+rIZlILh3uUrVhjc4w/whUxz7FIiefQ="
+    "hash": "sha256-HwPFQPFl4IDcJyLvKApzEfUEldLiuJC5rZb7+I2E2Ag="
   }
 }

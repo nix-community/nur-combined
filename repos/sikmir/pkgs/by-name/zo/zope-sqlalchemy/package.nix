@@ -6,14 +6,14 @@
 
 python3Packages.buildPythonPackage (finalAttrs: {
   pname = "zope-sqlalchemy";
-  version = "4.1";
+  version = "4.2";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "zopefoundation";
     repo = "zope.sqlalchemy";
     tag = finalAttrs.version;
-    hash = "sha256-E8Z1ljtF66K7XVfIU9pmXVYduzMOGaemNWmN1ysSm1w=";
+    hash = "sha256-btExZZMlab3l1QiusKUawYNt/lQ84TQePfF5705KjCc=";
   };
 
   build-system = with python3Packages; [ setuptools_80 ];

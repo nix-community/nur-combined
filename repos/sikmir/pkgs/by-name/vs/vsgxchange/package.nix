@@ -16,7 +16,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "vsgxchange";
-  version = "1.1.14";
+  version = "1.1.15";
 
   __structuredAttrs = true;
 
@@ -24,7 +24,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "vsg-dev";
     repo = "vsgXchange";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-8u1b104O4qBoeBYUIkhJuXZoFvttO44zQk53kGk7oS0=";
+    hash = "sha256-V8bEahQED5gN1LmtiwGJiqgDM0ITDrKFlPb/diaWU6U=";
   };
 
   nativeBuildInputs = [
