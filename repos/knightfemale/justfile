@@ -3,7 +3,7 @@ format:
     treefmt .
 
 show:
-    fsn
+    nix flake show
 
 update *args:
     nix flake update {{ args }}

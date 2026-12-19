@@ -4,7 +4,6 @@
 
 pkgs.mkShell {
   packages = with pkgs; [
-    flake-show-ng
     just
     just-lsp
     nixd
