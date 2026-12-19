@@ -5,15 +5,15 @@
   fetchPnpmDeps,
 
   # nativeBuildInputs
-  pnpm_11,
+  pnpm_12,
   pnpmConfigHook,
 }:
 let
-  pnpm = pnpm_11;
+  pnpm = pnpm_12;
 in
 buildNpmPackage (finalAttrs: {
   pname = "gotgenes-pi-permission-system";
-  version = "52.1.0";
+  version = "53.0.0";
 
   __structuredAttrs = true;
 
@@ -21,7 +21,7 @@ buildNpmPackage (finalAttrs: {
     owner = "gotgenes";
     repo = "pi-packages";
     tag = "pi-permission-system-v${finalAttrs.version}";
-    hash = "sha256-/Stet4zgFEi46ksRr0l7a5sT3FajhaTXFiQXMLtW9pM=";
+    hash = "sha256-hck3M5nBwR4ktfYlFKrqdXVFpfGhRqEUriFjdh1ILlQ=";
   };
 
   pnpmWorkspaces = [ "@gotgenes/pi-permission-system" ];
@@ -35,8 +35,8 @@ buildNpmPackage (finalAttrs: {
       pnpmWorkspaces
       ;
     inherit pnpm;
-    fetcherVersion = 4;
-    hash = "sha256-RDmlKlL4eC3oK7hW0HO5n3OZFUC63RUCdckAMYG+eFI=";
+    fetcherVersion = 5;
+    hash = "sha256-xAtGq26AqS3ugm2o9JMBdaXAj4nUgT1j3tQTbtnB8d4=";
   };
 
   nativeBuildInputs = [ pnpm ];

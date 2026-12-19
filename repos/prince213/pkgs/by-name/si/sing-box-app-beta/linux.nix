@@ -20,12 +20,12 @@
   pnpmConfigHook,
 
   # buildInputs
-  electron_43,
+  electron_45,
 }:
 let
   pnpm = pnpm_12;
   sing-box = sing-box-beta;
-  electron = electron_43;
+  electron = electron_45;
 
   boxdd = sing-box.overrideAttrs (previousAttrs: {
     subPackages = [ "experimental/boxdd" ];
@@ -51,8 +51,8 @@ buildNpmPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "SagerNet";
     repo = "sing-box-for-desktop";
-    rev = "ba4cebb340de1f9cb56ee79d7e7078e128eb3571";
-    hash = "sha256-/P4+F8aCnRaw6lB7nr+1JSqsu1HSpxnksqw+RVwhkoc=";
+    rev = "b160a351f73db46db480c002e46d5686fc3d1d1f";
+    hash = "sha256-wnwC8pmvd3RjiqB4LRIj7xu9GNFZYZFMAUmeQ+wj0YY=";
   };
 
   postPatch = ''
@@ -82,7 +82,7 @@ buildNpmPackage (finalAttrs: {
     inherit (finalAttrs) pname version src;
     inherit pnpm;
     fetcherVersion = 5;
-    hash = "sha256-R4J6Zix65nQQqOyXHMALCZAqkNXRQCoJdvML+Xgk0oc=";
+    hash = "sha256-buAYOLyX+2C8TLh3taBJWKxI4RJhzeZMXb6PwE4eVPI=";
   };
 
   nativeBuildInputs = [

@@ -13,16 +13,16 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "sing-box-dashboard";
-  version = "0-unstable-2026-12-15";
+  version = "0-unstable-2026-12-16";
 
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "SagerNet";
     repo = "sing-box-dashboard";
-    rev = "df56a68bc9f19fbff02ec6001a69aeac2a750a83";
+    rev = "8dc3deb770cb39bdb53724bff84b687c68b7d4a7";
     fetchSubmodules = true;
-    hash = "sha256-pMGEjfK+Q86c0X7f1EiH30KIGul7zkJahaobjqd+to4=";
+    hash = "sha256-zgat6F8W3gKf8uQMAA4YKcpkJRUd5IubxHN7r2IEoiM=";
   };
 
   npmDeps = null;

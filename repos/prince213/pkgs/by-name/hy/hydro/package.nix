@@ -19,7 +19,7 @@ in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "hydro";
   # https://github.com/hydro-dev/Hydro/blob/master/packages/hydrooj/package.json
-  version = "5.1.1";
+  version = "5.1.4";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -27,9 +27,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "hydro-dev";
     repo = "Hydro";
-    rev = "e339264e9467ada54f41b0b3d7a7f4960a0d411b";
+    rev = "7d515a8496269ba7f1535a1295c05913a6a821b1";
     fetchSubmodules = true;
-    hash = "sha256-WSufSkrcqotEcHhD31JKb6QyPTr7yZkd/ZW8ySNHQA8=";
+    hash = "sha256-HmGR610jjx+FUPM6UPOjYTJigHtDY3x+XEN5ytk/b2E=";
   };
 
   nativeBuildInputs = [
@@ -43,12 +43,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   offlineCache = yarn-berry.fetchYarnBerryDeps {
     inherit (finalAttrs) src missingHashes;
     yarnLock = ./yarn.lock;
-    hash = "sha256-0mkLA1mz/qoErd5JnrUANVUllFM2vfBmcuV4ZhPLkAA=";
+    hash = "sha256-czV2ODC+UbC035Q0AfEGOdNbvuDtiEizUofKFVZ1/NA=";
   };
 
   patches = [
     ./paths.patch
     ./log-to-stderr.patch
+    ./no-hydro-center.patch
   ];
 
   postPatch = ''

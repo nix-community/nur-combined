@@ -10,11 +10,11 @@
 
 cronet-go.overrideAttrs (previousAttrs: {
   pname = previousAttrs.pname + "-beta";
-  version = "154.0.8037.49-2-unstable-2026-11-26";
+  version = "154.0.8037.49-2-unstable-2026-12-13";
 
   src = previousAttrs.src.override {
-    rev = "e265295f7be0bc2209ec36078028667e6b9c217e";
-    hash = "sha256-3rxR8bRsh0EJQJ6fqVOS/7E+OO001b9BvQM1Q7QdIyM=";
+    rev = "77382008f8ba4fcb86da1e58c5b4a9d053ca122e";
+    hash = "sha256-n4Kq5za1rTvcPiZUCfBRSslK3j/X6r1LIjvqEfFFfJI=";
   };
 
   patches = [
@@ -25,4 +25,10 @@ cronet-go.overrideAttrs (previousAttrs: {
       libresolv = lib.getInclude darwin.libresolv;
     }
   );
+
+  passthru = previousAttrs.passthru // {
+    build-naive = previousAttrs.passthru.build-naive.overrideAttrs {
+      vendorHash = "sha256-2xFu6wpPJKlDGlUrTqjV8svybG3kcpXd1NBV9pmZoYM=";
+    };
+  };
 })

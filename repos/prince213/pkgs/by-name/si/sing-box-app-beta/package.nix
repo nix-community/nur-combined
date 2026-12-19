@@ -21,7 +21,7 @@
   xar,
 
   # buildInputs
-  electron_43,
+  electron_45,
 }:
 let
   pname = "sing-box-app-beta";
@@ -73,6 +73,6 @@ else
       makeBinaryWrapper
       pnpm_12
       pnpmConfigHook
-      electron_43
+      electron_45
       ;
   }

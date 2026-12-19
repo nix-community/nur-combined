@@ -1,11 +1,11 @@
 {
   "aarch64-darwin": {
-    "url": "https://github.com/anyproto/anytype-ts/releases/download/v0.57.7/Anytype-0.57.7-mac-arm64.zip",
-    "hash": "sha256-MKfq8ViZHDQ/vYIGzIk6zwxqI/xGE9F0fOU709OJ8R4="
+    "url": "https://github.com/anyproto/anytype-ts/releases/download/v0.58.0/Anytype-0.58.0-mac-arm64.zip",
+    "hash": "sha256-9Od+jzeFrEt6RT5OxS1xBmZzHDXkCku79/76NX1JTBE="
   },
-  "version": "0.57.7",
+  "version": "0.58.0",
   "x86_64-darwin": {
-    "url": "https://github.com/anyproto/anytype-ts/releases/download/v0.57.7/Anytype-0.57.7-mac-x64.zip",
-    "hash": "sha256-QUfylHUEAxkvIu7FzkHApQeXHqyRBMdft8s/tpaqJ+g="
+    "url": "https://github.com/anyproto/anytype-ts/releases/download/v0.58.0/Anytype-0.58.0-mac-x64.zip",
+    "hash": "sha256-T77hsB4Jngc2DJuJgusy1liZhZQG+/P7ezmyU0yzYnU="
   }
 }
