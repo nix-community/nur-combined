@@ -50,6 +50,7 @@ in
     ../../modules/nixos/syncthing.nix
     ../../modules/nixos/tmpfiles.nix
     ./samba.nix
+    ./k8s-sync.nix
     inputs.hermes-agent.nixosModules.default
     inputs.catppuccin.nixosModules.catppuccin
     inputs.disko.nixosModules.disko
@@ -58,6 +59,7 @@ in
     inputs.nixos-unstable.nixosModules.notDetected
     inputs.nur.modules.nixos.default
     inputs.sops-nix.nixosModules.sops
+    inputs.secretspec.nixosModules.default
   ];
   home-manager = {
     extraSpecialArgs = {
@@ -137,7 +139,7 @@ in
       role = "server";
       traefik.enable = true;
       clusterInit = true;
-      tokenFile = config.sops.secrets."k3s-token".path;
+      tokenFile = config.services.secretspec.secrets.K3S_TOKEN.path;
       extraSANs = [
         "10.1.0.3"
         "nas"
@@ -251,7 +253,8 @@ in
         };
         # File contains just the runner secret; the module loads it via
         # systemd LoadCredential and templates it into the daemon config.
-        secrets.server.connections.default.token_url = config.sops.secrets."forgejo-runner-token-nas".path;
+        secrets.server.connections.default.token_url =
+          config.services.secretspec.secrets.FORGEJO_RUNNER_TOKEN_NAS.path;
         settings.runner.labels = [
           # Jobs run directly on the host so builds share the system nix store.
           "x86_64-linux:host"
@@ -274,7 +277,7 @@ in
     };
     harmonia.cache = {
       enable = true;
-      signKeyPaths = [ config.sops.secrets."cache-priv-key.pem".path ];
+      signKeyPaths = [ config.services.secretspec.secrets.CACHE_PRIV_KEY_PEM.path ];
       settings = {
         # Same endpoint Traefik already routes (cache.toyvo.dev -> nas:5000).
         # Replaces nix-serve, which is uninstallable on this nixpkgs: its
@@ -372,9 +375,7 @@ in
 
   # Set authentik user password from sops secret at activation time
   systemd.services.postgresql.postStart = lib.mkAfter ''
-    ${config.services.postgresql.package}/bin/psql -tAc "ALTER ROLE authentik PASSWORD '$(cat ${
-      config.sops.secrets."authentik-db-password".path
-    })';"
+    ${config.services.postgresql.package}/bin/psql -tAc "ALTER ROLE authentik PASSWORD '$(cat ${config.services.secretspec.secrets.AUTHENTIK_DB_PASSWORD.path})';"
   '';
 
   catppuccin = {
@@ -449,13 +450,13 @@ in
   };
   services.signal-cli = {
     enable = true;
-    environmentFile = config.sops.templates."signal-cli.env".path;
+    environmentFile = config.services.secretspec.templates."signal-cli.env".path;
   };
   services.repo-maintainer = {
     enable = true;
     stateDir = "/mnt/POOL/repo-maintainer";
     forgejoLogDir = "/mnt/POOL/forgejo/data/actions_log";
-    environmentFile = config.sops.templates."repo-maintainer.env".path;
+    environmentFile = config.services.secretspec.templates."repo-maintainer.env".path;
   };
   services.hermes-agent = {
     enable = true;
@@ -502,7 +503,7 @@ in
     # agent.env must also export HERMES_DASHBOARD_OIDC_CLIENT_SECRET (the
     # confidential-client secret from the Authentik provider); env wins over
     # config.yaml and keeps the secret out of the world-readable store.
-    environmentFiles = [ config.sops.templates."agent.env".path ];
+    environmentFiles = [ config.services.secretspec.templates."agent.env".path ];
     environment = {
       API_SERVER_HOST = "0.0.0.0";
       WIKI_PATH = "/mnt/POOL/agent/wiki";
@@ -519,6 +520,97 @@ in
   systemd.services.hermes-agent.serviceConfig.Environment = [
     "PATH=/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/etc/profiles/per-user/agent/bin:/mnt/POOL/agent/.nix-profile/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   ];
+
+  # nas pilot: provision system secrets from Proton Pass at runtime.
+  # sops block below retained as instant rollback during the pilot.
+  # Dedicated per-host manifest (only nas keys): the root manifest would
+  # put all ~90 declarations into the plan as required secrets. writeText
+  # keeps the manifest in the toplevel closure — a plain path literal
+  # stringifies to a flake-source store path that is not a dependency of
+  # the plan derivation and disappears after GC (Protectli lesson).
+  services.secretspec = {
+    enable = true;
+    manifest = pkgs.writeText "nas-secretspec.toml" (builtins.readFile ./secretspec.toml);
+    profile = "default";
+    buildFeatures = [
+      "cli"
+      "kubernetes"
+    ];
+    extraPackages = [
+      pkgs.proton-pass-cli
+      pkgs.kubectl
+    ];
+    useSystemdActivation = true;
+    secrets = {
+      AUTHENTIK_BOOTSTRAP_PASSWORD.mode = "0444";
+      AUTHENTIK_DB_PASSWORD = {
+        mode = "0444";
+        owner = "postgres";
+      };
+      AUTHENTIK_LDAP_TOKEN.mode = "0444";
+      AUTHENTIK_SECRET_KEY.mode = "0444";
+      GRAFANA_ADMIN_PASSWORD.mode = "0444";
+      GRAFANA_SECRET_KEY.mode = "0444";
+      PROTONMAIL_BRIDGE_SMTP_PASSWORD.mode = "0444";
+    };
+    templates = {
+      "agent.env" = {
+        owner = "agent";
+        units = [ "hermes-agent.service" ];
+        content = ''
+          API_SERVER_ENABLED=true
+          API_SERVER_KEY=your-secret-key
+          HASS_TOKEN=${config.services.secretspec.secrets.HOMEASSISTANT_API_KEY.placeholder}
+          HASS_URL=https://home-assistant.diekvoss.net
+          HERMES_DASHBOARD_OIDC_CLIENT_SECRET=${config.services.secretspec.secrets.HERMES_DASHBOARD_OIDC_CLIENT_SECRET.placeholder}
+          HERMES_MAX_ITERATIONS=90
+          OPENCODE_GO_API_KEY=${config.services.secretspec.secrets.OPENCODE_API_KEY.placeholder}
+          OPENROUTER_API_KEY=${config.services.secretspec.secrets.OPENROUTER_API_KEY.placeholder}
+          SIGNAL_ACCOUNT=+${config.services.secretspec.secrets.SIGNAL_ACCOUNT.placeholder}
+          SIGNAL_ALLOWED_USERS=+${config.services.secretspec.secrets.SIGNAL_ALLOWED_USERS.placeholder}
+          SIGNAL_HTTP_URL=http://127.0.0.1:8181
+        '';
+      };
+      "repo-maintainer.env" = {
+        units = [ "repo-maintainer.service" ];
+        content = ''
+          FORGEJO_TOKEN=${config.services.secretspec.secrets.REPO_MAINTAINER_FORGEJO_TOKEN.placeholder}
+          OPENCODE_GO_API_KEY=${config.services.secretspec.secrets.OPENCODE_API_KEY.placeholder}
+        '';
+      };
+      "signal-cli.env" = {
+        owner = "signal-cli";
+        units = [ "signal-cli.service" ];
+        content = ''
+          SIGNAL_ACCOUNT=+${config.services.secretspec.secrets.SIGNAL_ACCOUNT.placeholder}
+        '';
+      };
+    };
+  };
+  # pass-cli (protonpass provider) keeps its session as root: filesystem key
+  # storage so it survives reboots (kernel keyring does not), in a persisted
+  # dir the sandboxed service may write (ProtectHome hides /root). The PAT
+  # itself is an imperative per-machine file (see secretspec-login.nix).
+  systemd.services.secretspec = {
+    serviceConfig = {
+      Environment = [
+        "PROTON_PASS_KEY_PROVIDER=fs"
+        "PROTON_PASS_SESSION_DIR=/var/lib/secretspec/pass-session"
+        "HOME=/var/lib/secretspec/home"
+      ];
+      ReadWritePaths = [
+        "/var/lib/secretspec/pass-session"
+        "/var/lib/secretspec/home"
+      ];
+      ExecStartPre = toString (import ./secretspec-login.nix { inherit pkgs; });
+    };
+  };
+  systemd.tmpfiles.rules = [
+    "d /var/lib/secretspec/pass-session 0700 root root -"
+    "d /var/lib/secretspec/home 0700 root root -"
+  ];
+  # Order k3s after the secretspec refresh and restart it on token change.
+  services.secretspec.secrets.K3S_TOKEN.units = [ "k3s.service" ];
 
   sops = {
     secrets = {
