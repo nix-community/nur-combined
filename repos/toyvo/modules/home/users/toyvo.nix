@@ -123,7 +123,11 @@ in
         signing = {
           # TODO: when github/forgejo/tangled all support pq signing/auth keys
           # key = config.sops.secrets."git_toyvo_sign_mldsa44_ed25519.pub".path;
-          key = secretPath "GIT_TOYVO_SIGN_RSA4096_PUB" "git_toyvo_sign_rsa4096.pub";
+          # Private key path, not .pub: jj/ssh-keygen derive the private
+          # key by stripping a `.pub` suffix, which secretspec's `_PUB`
+          # naming breaks. ssh-keygen derives the public key itself.
+          key = secretPath "GIT_TOYVO_SIGN_RSA4096" "git_toyvo_sign_rsa4096.pub";
+          format = "ssh";
           signByDefault = true;
         };
         settings.user = {
@@ -162,7 +166,7 @@ in
             behavior = "own";
             # TODO: when github/forgejo/tangled all support pq signing/auth keys
             # key = config.sops.secrets."git_toyvo_sign_mldsa44_ed25519.pub".path;
-            key = secretPath "GIT_TOYVO_SIGN_RSA4096_PUB" "git_toyvo_sign_rsa4096.pub";
+            key = secretPath "GIT_TOYVO_SIGN_RSA4096" "git_toyvo_sign_rsa4096.pub";
           };
         };
       };
