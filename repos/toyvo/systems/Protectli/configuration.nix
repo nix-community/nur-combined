@@ -239,6 +239,14 @@ in
     group = "netbird-wt0";
   };
   users.groups.netbird-wt0.gid = 363;
+  # Same pin for kea: /var/lib/kea is persisted, and the sequential-by-name
+  # dynamic allocation reshuffles on every generation change (pinning
+  # netbird-wt0 shifted every later name). 364 is free in ids on this host.
+  users.users.kea = {
+    uid = 364;
+    group = "kea";
+  };
+  users.groups.kea.gid = 364;
   # Order k3s after the secretspec refresh and restart it on token change:
   # on tmpfs root /run/secretspec is empty until the first refresh publishes.
   services.secretspec.secrets.K3S_TOKEN.units = [ "k3s.service" ];
