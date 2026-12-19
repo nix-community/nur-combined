@@ -13,6 +13,7 @@
   imagemagick,
   freetype,
   libX11,
+  libxrandr,
   libxext,
   libxfixes,
   libGL,
@@ -52,6 +53,7 @@ stdenv.mkDerivation {
   buildInputs = [
     freetype
     libX11
+    libxrandr
     libxext
     libxfixes
     libGL
@@ -128,7 +130,7 @@ stdenv.mkDerivation {
     homepage = "https://github.com/EpicGames/raddebugger";
     license = lib.licenses.mit;
     mainProgram = "raddbg";
-    # maintainers = with lib.maintainers; [ anas ];
+    maintainers = with lib.maintainers; [ anas ];
     platforms = lib.platforms.linux;
   };
 }
