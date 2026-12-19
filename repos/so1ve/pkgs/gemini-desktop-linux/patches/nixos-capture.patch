@@ -1,0 +1,22 @@
+--- a/gemini-desktop-bin/linux-capture.cjs
++++ b/gemini-desktop-bin/linux-capture.cjs
+@@ -10,7 +10,7 @@
+ class CaptureEnded extends Error {}
+ 
+ function openPortal(onEnd) {
+-  const child = spawn('/usr/bin/python3', ['-I', path.join(__dirname, 'linux-capture.py')], {
++  const child = spawn(process.env.GEMINI_CAPTURE_PYTHON || '/usr/bin/python3', ['-I', path.join(__dirname, 'linux-capture.py')], {
+     stdio: ['pipe', 'pipe', 'inherit'],
+   });
+   const lines = readline.createInterface({input: child.stdout});
+--- a/gemini-desktop-bin/linux-capture.test.cjs
++++ b/gemini-desktop-bin/linux-capture.test.cjs
+@@ -125,7 +125,7 @@
+ });
+ 
+ function withGStreamer(t, run) {
+-  const python = '/usr/bin/python3';
++  const python = process.env.GEMINI_CAPTURE_PYTHON || '/usr/bin/python3';
+   const probe = spawnSync(python, ['-I', '-c', `
+ import gi
+ gi.require_version('Gst', '1.0')

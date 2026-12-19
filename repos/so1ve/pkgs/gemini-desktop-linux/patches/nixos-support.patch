@@ -1,0 +1,186 @@
+From d5cfc2e327e48196384a3d7bf7111feb772cca81 Mon Sep 17 00:00:00 2001
+From: yankedi <2696596951@qq.com>
+Date: Sat, 19 Dec 2026 20:38:36 +0800
+Subject: [PATCH 1/2] fix(linux): support NixOS bwrap sandbox and non-FHS
+ autostart path
+
+---
+ .../internal/tools/hardening_test.go          | 60 +++++++++++++++++++
+ .../connector/internal/tools/sandbox.go       | 59 +++++++++++++++++-
+ gemini-desktop-bin/linux.cjs                  |  4 +-
+ 3 files changed, 121 insertions(+), 2 deletions(-)
+
+diff --git a/gemini-desktop-bin/connector/internal/tools/hardening_test.go b/gemini-desktop-bin/connector/internal/tools/hardening_test.go
+index 568b848..b3cf96a 100644
+--- a/gemini-desktop-bin/connector/internal/tools/hardening_test.go
++++ b/gemini-desktop-bin/connector/internal/tools/hardening_test.go
+@@ -213,6 +213,66 @@ func TestBwrapRealIsolation(t *testing.T) {
+ 	}
+ }
+ 
++func TestNixOSSandboxPathsAndBinds(t *testing.T) {
++	if _, err := os.Stat("/nix/store"); err != nil {
++		want := "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
++		if got := defaultSandboxPath(); got != want {
++			t.Fatalf("expected FHS defaultSandboxPath %q, got %q", want, got)
++		}
++		return
++	}
++
++	workDir := t.TempDir()
++	args := BuildBwrapArgs(SandboxConfig{WorkingDir: workDir}, workDir)
++	hasBind := func(p string) bool {
++		for i := 0; i+2 < len(args); i++ {
++			if args[i] == "--ro-bind" && args[i+1] == p && args[i+2] == p {
++				return true
++			}
++		}
++		return false
++	}
++	for _, p := range []string{"/nix/store", "/run/current-system", "/etc/static", "/etc/profiles"} {
++		if _, err := os.Stat(p); err == nil && !hasBind(p) {
++			t.Fatalf("expected --ro-bind %s %s in args: %v", p, p, args)
++		}
++	}
++
++	var storeDir string
++	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
++		clean := filepath.Clean(entry)
++		if strings.HasPrefix(clean, "/nix/store/") {
++			if info, err := os.Stat(clean); err == nil && info.IsDir() {
++				storeDir = clean
++				break
++			}
++		}
++	}
++	if storeDir == "" {
++		resolved, err := filepath.EvalSymlinks("/bin/sh")
++		if err != nil {
++			t.Fatalf("failed to resolve /bin/sh: %v", err)
++		}
++		storeDir = filepath.Dir(resolved)
++	}
++
++	untrustedDir := "/tmp/untrusted-sandbox-bin"
++	t.Setenv("PATH", storeDir+string(os.PathListSeparator)+untrustedDir)
++	gotPath := defaultSandboxPath()
++	entries := filepath.SplitList(gotPath)
++	if !slices.Contains(entries, storeDir) {
++		t.Fatalf("expected %q in defaultSandboxPath(), got %q", storeDir, gotPath)
++	}
++	if info, err := os.Stat("/run/current-system/sw/bin"); err == nil && info.IsDir() {
++		if !slices.Contains(entries, "/run/current-system/sw/bin") {
++			t.Fatalf("expected /run/current-system/sw/bin in defaultSandboxPath(), got %q", gotPath)
++		}
++	}
++	if slices.Contains(entries, untrustedDir) {
++		t.Fatalf("did not expect %q in defaultSandboxPath(), got %q", untrustedDir, gotPath)
++	}
++}
++
+ func TestValidateConnectPathRejectsSensitiveAndGeminiDirs(t *testing.T) {
+ 	fakeHome := t.TempDir()
+ 	t.Setenv("HOME", fakeHome)
+diff --git a/gemini-desktop-bin/connector/internal/tools/sandbox.go b/gemini-desktop-bin/connector/internal/tools/sandbox.go
+index cc80d11..3b89525 100644
+--- a/gemini-desktop-bin/connector/internal/tools/sandbox.go
++++ b/gemini-desktop-bin/connector/internal/tools/sandbox.go
+@@ -176,6 +176,9 @@ func BuildBwrapArgs(cfg SandboxConfig, wd string) []string {
+ 
+ 	roCandidates := []string{
+ 		"/usr", "/bin", "/sbin", "/lib", "/lib64",
++		"/nix/store", "/nix/var/nix/profiles",
++		"/run/current-system",
++		"/etc/static", "/etc/profiles",
+ 		"/etc/ssl", "/etc/ca-certificates", "/etc/alternatives",
+ 		"/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d",
+ 	}
+@@ -335,9 +338,49 @@ func resolveExistingMaskTarget(p string, expectDir bool) (string, bool) {
+ 	return resolved, true
+ }
+ 
++func defaultSandboxPath() string {
++	const base = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
++	if _, err := os.Stat("/nix/store"); err != nil {
++		return base
++	}
++	seen := make(map[string]bool)
++	var parts []string
++	addIfDir := func(p string) {
++		clean := filepath.Clean(p)
++		if seen[clean] {
++			return
++		}
++		if info, err := os.Stat(clean); err == nil && info.IsDir() {
++			seen[clean] = true
++			parts = append(parts, clean)
++		}
++	}
++	if user := strings.TrimSpace(os.Getenv("USER")); user != "" && !strings.ContainsAny(user, "/\\") {
++		addIfDir(filepath.Join("/etc/profiles/per-user", user, "bin"))
++	}
++	addIfDir("/nix/var/nix/profiles/default/bin")
++	addIfDir("/run/current-system/sw/bin")
++	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
++		if entry == "" {
++			continue
++		}
++		clean := filepath.Clean(entry)
++		if strings.HasPrefix(clean, "/nix/store/") && !strings.Contains(clean, "..") {
++			addIfDir(clean)
++		}
++	}
++	for _, entry := range strings.Split(base, ":") {
++		if !seen[entry] {
++			seen[entry] = true
++			parts = append(parts, entry)
++		}
++	}
++	return strings.Join(parts, ":")
++}
++
+ func sanitizedEnv(extra []string, tmpDir string) []string {
+ 	envMap := map[string]string{
+-		"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
++		"PATH": defaultSandboxPath(),
+ 		"LANG": "C.UTF-8",
+ 	}
+ 	for _, pass := range []string{"HOME", "USER", "TERM"} {
+@@ -345,6 +388,20 @@ func sanitizedEnv(extra []string, tmpDir string) []string {
+ 			envMap[pass] = v
+ 		}
+ 	}
++	if _, err := os.Stat("/nix/store"); err == nil {
++		for _, k := range []string{"SSL_CERT_FILE", "NIX_SSL_CERT_FILE"} {
++			v := strings.TrimSpace(os.Getenv(k))
++			if v == "" {
++				continue
++			}
++			clean := filepath.Clean(v)
++			if strings.HasPrefix(clean, "/etc/ssl/") || strings.HasPrefix(clean, "/nix/store/") {
++				if _, err := os.Stat(clean); err == nil {
++					envMap[k] = clean
++				}
++			}
++		}
++	}
+ 	if tmpDir != "" {
+ 		envMap["TMPDIR"] = filepath.Clean(tmpDir)
+ 	}
+diff --git a/gemini-desktop-bin/linux.cjs b/gemini-desktop-bin/linux.cjs
+index 86bfc0f..620219a 100644
+--- a/gemini-desktop-bin/linux.cjs
++++ b/gemini-desktop-bin/linux.cjs
+@@ -99,8 +99,10 @@ function setAutostart(enabled) {
+     if (enabled) {
+       fs.mkdirSync(path.dirname(filename), {recursive: true});
+       const temporary = `${filename}.${process.pid}.tmp`;
++      const execBin = (process.env.GEMINI_DESKTOP_EXEC || '').trim() ||
++        (fs.existsSync('/usr/bin/gemini-desktop') ? '/usr/bin/gemini-desktop' : 'gemini-desktop');
+       fs.writeFileSync(temporary, '[Desktop Entry]\nType=Application\nName=Gemini\n' +
+-        'Exec=/usr/bin/gemini-desktop --hide\nTryExec=/usr/bin/gemini-desktop\n' +
++        `Exec=${execBin} --hide\nTryExec=${execBin}\n` +
+         'Icon=gemini-desktop\nTerminal=false\nX-GNOME-Autostart-enabled=true\n', {mode: 0o600});
+       fs.renameSync(temporary, filename);
+     } else {
+

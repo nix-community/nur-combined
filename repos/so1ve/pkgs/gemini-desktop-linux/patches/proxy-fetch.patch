@@ -1,0 +1,80 @@
+diff --git a/gemini-desktop-bin/linux-auth.cjs b/gemini-desktop-bin/linux-auth.cjs
+index 852fd4b..8bbcea5 100644
+--- a/gemini-desktop-bin/linux-auth.cjs
++++ b/gemini-desktop-bin/linux-auth.cjs
+@@ -269,7 +269,20 @@ async function fetchWithTimeout(url, options, timeoutMs) {
+   const timer = setTimeout(() => controller.abort(), timeoutMs);
+   timer.unref?.();
+   try {
+-    return await fetch(url, {
++    const electron = getElectron();
++    if (
++      electron?.app &&
++      typeof electron.app.whenReady === 'function' &&
++      typeof electron.app.isReady === 'function' &&
++      !electron.app.isReady()
++    ) {
++      await electron.app.whenReady();
++    }
++    const fetchImpl =
++      electron?.app?.isReady?.() && typeof electron?.net?.fetch === 'function'
++        ? (u, opts) => electron.net.fetch(u, {credentials: 'omit', ...opts})
++        : fetch;
++    return await fetchImpl(url, {
+       ...options,
+       signal: controller.signal,
+     });
+diff --git a/gemini-desktop-bin/linux.cjs b/gemini-desktop-bin/linux.cjs
+index 86bfc0f..80b87b1 100644
+--- a/gemini-desktop-bin/linux.cjs
++++ b/gemini-desktop-bin/linux.cjs
+@@ -1154,13 +1154,30 @@ function decodeJwtPayload(jwt) {
+   }
+ }
+ 
++async function electronFetch(url, options) {
++  let electron = null;
++  try { electron = require('electron'); } catch {}
++  if (
++    electron?.app &&
++    typeof electron.app.whenReady === 'function' &&
++    typeof electron.app.isReady === 'function' &&
++    !electron.app.isReady()
++  ) {
++    await electron.app.whenReady();
++  }
++  if (electron?.app?.isReady?.() && typeof electron?.net?.fetch === 'function') {
++    return await electron.net.fetch(url, {credentials: 'omit', ...options});
++  }
++  return await fetch(url, options);
++}
++
+ async function fetchAccountIdentity(accessToken, idToken) {
+   const claims = decodeJwtPayload(idToken);
+   if (claims && (claims.sub || claims.email)) {
+     return {subject: String(claims.sub || claims.email), email: String(claims.email || '')};
+   }
+   try {
+-    const resp = await fetch(OAUTH_USERINFO_ENDPOINT, {
++    const resp = await electronFetch(OAUTH_USERINFO_ENDPOINT, {
+       headers: {Authorization: `Bearer ${accessToken}`},
+     });
+     if (resp.ok) {
+@@ -1199,7 +1216,7 @@ async function refreshConnectorToken(force = false) {
+         client_secret: cachedAuth.clientSecret || oauthClientSecret(),
+         refresh_token: cachedAuth.refreshToken,
+       });
+-      const resp = await fetch(OAUTH_TOKEN_ENDPOINT, {
++      const resp = await electronFetch(OAUTH_TOKEN_ENDPOINT, {
+         method: 'POST',
+         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+         body: body.toString(),
+@@ -1550,7 +1567,7 @@ async function authorizeTasks() {
+           code_verifier: verifier,
+           redirect_uri: redirectUri,
+         });
+-        const resp = await fetch(OAUTH_TOKEN_ENDPOINT, {
++        const resp = await electronFetch(OAUTH_TOKEN_ENDPOINT, {
+           method: 'POST',
+           headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+           body: body.toString(),

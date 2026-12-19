@@ -55,6 +55,7 @@ jobs:
               "cirrus-music": 10,
               "terracotta": 10,
               "deepseek-harness": 6,
+              "gemini-desktop-linux": 6,
               "magpie": 6,
               "pocket-id": 6,
               "bluez-5_86": 6,

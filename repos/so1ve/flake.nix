@@ -49,6 +49,7 @@
           settings.formatter.nixfmt.excludes = [
             "pkgs/*/source.nix"
             "pkgs/*/cargo-lock.nix"
+            "pkgs/*/crx-source.nix"
             "pkgs/rea/frida.nix"
           ];
         };
