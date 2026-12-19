@@ -29,7 +29,9 @@
   doCheck = false;
 
   passthru = {
-    updateScriptEnabled = true;
+    # TODO: remove version guard once go_latest >= 1.27.5 reaches nixos-unstable
+    # (and bump meta.broken to 1.27.5 once cf-terraforming updates to >= 0.32.0).
+    updateScriptEnabled = lib.versionAtLeast go_latest.version "1.27.5";
     updateScript = nix-update-script { attrPath = pname; };
   };
 
