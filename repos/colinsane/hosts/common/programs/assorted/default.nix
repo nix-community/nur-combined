@@ -989,6 +989,8 @@ in
       "/nix/var"
     ];
 
+    nix-zsh-completions.sandbox.method = null;
+
     nixfmt.sandbox.autodetectCliPaths = "existingDirOrParent"; # it formats via rename
 
     nmap.sandbox.net = "all"; # clearnet and lan

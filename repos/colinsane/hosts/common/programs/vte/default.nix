@@ -10,6 +10,7 @@ in
       gtkVersion = null;
     };
     sandbox.wrapperType = "inplace";
-    fs.".config/zsh/rc.d/20-vte".symlink.target = "${cfg.package}/etc/profile.d/vte.sh";
+    # despite the extension, the file is explicitly zsh-compatible (see the ZSH_VERSION guard at its top)
+    fs.".config/zsh/rc.d/20-vte.zsh".symlink.target = "${cfg.package}/etc/profile.d/vte.sh";
   };
 }

@@ -176,7 +176,7 @@ in
         plugins = plugin-packages;
         viAlias = true;
         vimAlias = true;
-        wrapRc = false; # don't force VIMINIT env var; let nvim load config from ~/.config/nvim/init.vim instead
+        wrapRc = false; # don't force VIMINIT env var; let nvim load config from ~/.config/nvim/init.lua instead
         # withRuby = false;  # doesn't cross-compile w/o binfmt
       }).overrideAttrs
         (base: {
@@ -189,7 +189,7 @@ in
         });
 
     fs = {
-      ".config/nvim/init.vim".symlink.target = ./init.vim;
+      ".config/nvim/init.lua".symlink.target = ./init.lua;
       ".config/nvim/rc.d/00-vim.vim".symlink.target = ./00-vim.vim;
       # ".config/nvim/rc.d/10-plugins.vim".symlink.text = plugin-configs;
     }

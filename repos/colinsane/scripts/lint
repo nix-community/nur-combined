@@ -27,14 +27,16 @@
 #   - [x] ts
 #   - [ ] vim
 #   - [x] yaml
-#   - [ ] zsh
+#   - [x] zsh
 # - [ ] ensure i have no shebang-based scripts which aren't linted
 #   - [x] #!/bin/sh
 #   - [x] #!/usr/bin/env bash
 #   - [ ] #!/usr/bin/env python
 #     - [ ] pkgs/by-name/sane-weather/sane-weather
 #   - [x] #!/usr/bin/env sh
-
+# - [ ] integrate stronger checks, not just formatting:
+#   - [ ] py (mypy; ty)
+#   - [ ] sh (shellcheck)
 usage() {
   echo "lint: flag style errors across the repo"
   echo ""

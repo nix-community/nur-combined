@@ -41,6 +41,7 @@ in
     # packageUnwrapped = pkgs.pkgsStatic.zsh;
 
     suggestedPrograms = [
+      "nix-zsh-completions"
       "starship"
       "vte"
       "zsh-syntax-highlighting"
@@ -53,10 +54,16 @@ in
       ".local/share/zsh"
     ];
 
-    fs.".config/zsh/.zshrc".symlink.target = ./zshrc;
-    fs.".config/zsh/rc.d/10-sane".symlink.target = ./10-sane;
-    fs.".config/zsh/rc.d/20-helpers".symlink.target = ./20-helpers;
-    fs.".config/zsh/rc.d/20-keybinds".symlink.target = ./20-keybinds;
+    persist.byStore.ephemeral = [
+      # completion cache
+      ".cache/zsh"
+    ];
+
+    fs.".config/zsh/.zshrc".symlink.target = ./zshrc.zsh;
+    fs.".config/zsh/rc.d/10-sane.zsh".symlink.target = ./10-sane.zsh;
+    fs.".config/zsh/rc.d/20-helpers.zsh".symlink.target = ./20-helpers.zsh;
+    fs.".config/zsh/rc.d/20-keybinds.zsh".symlink.target = ./20-keybinds.zsh;
+    fs.".config/zsh/rc.d/30-completion.zsh".symlink.target = ./30-completion.zsh;
   };
 
   # enable zsh completions

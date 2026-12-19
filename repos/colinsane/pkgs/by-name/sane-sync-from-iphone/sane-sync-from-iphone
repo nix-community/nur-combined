@@ -34,20 +34,17 @@ parseArgs() {
 
 main() {
   # make sure the mountpoint exists
-  if ! (test -e /mnt/iphone)
-  then
-    sudo umount /mnt/iphone || true  # maybe the mount hung
+  if ! (test -e /mnt/iphone); then
+    sudo umount /mnt/iphone || true # maybe the mount hung
 
-    if ! (test -e /mnt/iphone)
-    then
+    if ! (test -e /mnt/iphone); then
       sudo mkdir /mnt/iphone
       sudo chown colin:users /mnt/iphone
     fi
   fi
 
   # make sure the device is mounted
-  if ! (test -d /mnt/iphone/DCIM)
-  then
+  if ! (test -d /mnt/iphone/DCIM); then
     sudo umount /mnt/iphone || true
     sudo ifuse /mnt/iphone
   fi

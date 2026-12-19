@@ -374,7 +374,7 @@ in
     config = ./tty_colors.lua;
   }
   {
-    config = ./source_nav.vim;
+    config = ./source_nav.lua;
   }
   {
     # show commit which last modified text under the cursor.

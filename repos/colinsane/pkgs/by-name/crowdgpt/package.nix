@@ -30,18 +30,18 @@
   lib,
   python3,
   stdenv,
-  unstableGitUpdater,
+  gitUpdater,
   versionCheckHook,
 }:
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "crowdgpt";
-  version = "0-unstable-2026-12-18";
+  version = "4.33";
 
   src = fetchFromGitHub {
     owner = "Vxtzq";
     repo = "CrowdGPT";
-    rev = "5e30218defc5fa69fb7d4484eb0158bd740b7ea8";
-    hash = "sha256-Se6IWFl3qql4DZpoX9FOT1XO1AcMn0QuWghFVFb7CEA=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-U4/rbY/Y4V7aon/WH+Jb1QMzex7J59AzPqCC5KOFVLI=";
   };
 
   nativeBuildInputs = [
@@ -118,7 +118,9 @@ stdenv.mkDerivation {
 
   passthru = {
     pythonModule = python3;
-    updateScript = unstableGitUpdater { };
+    updateScript = gitUpdater {
+      tagPrefix = "v";
+    };
   };
 
   meta = {
@@ -128,4 +130,4 @@ stdenv.mkDerivation {
     maintainers = with lib.maintainers; [ colinsane ];
     mainProgram = "crowdgpt";
   };
-}
+})

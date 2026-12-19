@@ -177,7 +177,7 @@ function switch() {
     dir=~/nixos/master
   fi
 
-  ( cd "$dir" && ./scripts/deploy "$@" )
+  (cd "$dir" && ./scripts/deploy "$@")
 }
 
 function tmp() {
@@ -199,7 +199,7 @@ function tmp() {
 function git() {
   emulate -L zsh
   setopt err_return nounset pipefail
-  if [ "$#" -ne 0 ] && command -v "git-$1" > /dev/null; then
+  if [ "$#" -ne 0 ] && command -v "git-$1" >/dev/null; then
     local subcommand=$1
     shift
     # allow extensions to override builtin git behavior (e.g. git-sane's `git-cherry-pick` extension)

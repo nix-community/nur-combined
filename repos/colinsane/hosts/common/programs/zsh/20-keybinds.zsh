@@ -50,9 +50,9 @@ if [[ -z "${key[Control-Right]}" ]] && [[ -n "${key[Right]}" ]]; then
   key[Control-Right]="^${key[Right]}"
 fi
 
-bindkey -- "${key[Delete]}"         delete-char
-bindkey -- "${key[Control-Left]}"   backward-word
-bindkey -- "${key[Control-Right]}"  forward-word
+bindkey -- "${key[Delete]}" delete-char
+bindkey -- "${key[Control-Left]}" backward-word
+bindkey -- "${key[Control-Right]}" forward-word
 
 # or manually recreate what i care about...
 # key[Left]=${terminfo[kcub1]}
@@ -64,6 +64,20 @@ bindkey -- "${key[Control-Right]}"  forward-word
 # bindkey "^${key[Right]}"   forward-word
 
 # disable "flow control" (Ctrl+S to suspend terminal, Ctrl+Q to resume).
-# see: <https://forum.endeavouros.com/t/alacritty-flow-control-turn-off/6199/12>
-stty -ixon
-
+# recommended here: <https://forum.endeavouros.com/t/alacritty-flow-control-turn-off/6199/12>
+# explained here: <https://tdudziak.com/2026/02/28/xon-xoff-tty.html>
+# XXX(2026-12-18): IIUC it's the responsibility of each application which enters "raw" mode to
+# disable flow control, itself.
+# - [x] neovim: correctly disables flow control by default
+# - [x] zsh/zle: disables flow control if `setopt NO_FLOW_CONTROL` (for its prompt editor)
+# - [x] less: disables flow control manually (not via ixon)
+# - [x] vim: disables flow control based on TERM env var (terminfo?)
+#   - [x] vim on alacritty: disables flow control
+#   - [ ] vim on TERM=linux (plain console): doesn't disable flow control
+# - [ ] more: doesn't disable flow control
+# in other contexts, e.g. `cat`, flow control allows to pause fast-moving output so you can read it.
+# alternatives to `stty -ixon`:
+# - `stty ixany` keeps ^S as "pause", but causes *any* keypress to resume the tty (not only ^Q).
+# - a terminal emulator could use `TIOCPKT` mode to be notified of stop/start, and render an indicator.
+#   no known terminal does this as of 2026-12-18. libvte has partial support (logs debug messages for start/stop).
+# stty -ixon

@@ -18,7 +18,7 @@
 # after drawing the prompt. This ensures that the timing for one command is only
 # ever drawn once (for the prompt immediately after it is run).
 
-zmodload zsh/parameter  # Needed for `jobstates` builtin
+zmodload zsh/parameter # Needed for `jobstates` builtin
 zmodload zsh/datetime  # Needed for `epochtime` builtin
 
 # returns the current timestamp, as nanoseconds since epoch
@@ -66,7 +66,7 @@ sane_starship_render() {
   local -i duration_ms
   local -i cmd_status
   local pipe_status
-  if (( _SANE_STARSHIP_CMD_END_NS > _SANE_STARSHIP_CMD_START_NS )) && (( _SANE_STARSHIP_CMD_START_NS != 0 )); then
+  if ((_SANE_STARSHIP_CMD_END_NS > _SANE_STARSHIP_CMD_START_NS)) && ((_SANE_STARSHIP_CMD_START_NS != 0)); then
     # the command is complete -> render all fields
     duration_ms='(_SANE_STARSHIP_CMD_END_NS - _SANE_STARSHIP_CMD_START_NS + 500000) / 1000000'
     cmd_status=${_SANE_STARSHIP_CMD_STATUS}

@@ -18,7 +18,7 @@ in
   sane.programs.starship = {
     sandbox.method = null; # TODO: sandbox
 
-    fs.".config/zsh/rc.d/10-starship".symlink.target = ./rc.zsh;
+    fs.".config/zsh/rc.d/10-starship.zsh".symlink.target = ./rc.zsh;
     fs.".config/starship.toml".symlink.target =
       # let
       #   x1b = builtins.fromJSON ''"\u001b"'';  # i.e `^[`

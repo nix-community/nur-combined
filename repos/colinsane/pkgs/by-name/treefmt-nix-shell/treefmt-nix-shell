@@ -3,17 +3,26 @@
 
 set -euo pipefail
 
-python_files=()
 bash_files=()
+python_files=()
+zsh_files=()
 for file in "$@"; do
   if [[ -f "$file" ]]; then
+    if grep -q '^#[!]nix-shell -i bash' "$file"; then
+      bash_files+=("$file")
+    fi
     if grep -q '^#[!]nix-shell -i python3' "$file"; then
       python_files+=("$file")
-    elif grep -q '^#[!]nix-shell -i bash' "$file"; then
-      bash_files+=("$file")
+    fi
+    if grep -q '^#[!]nix-shell -i zsh' "$file"; then
+      zsh_files+=("$file")
     fi
   fi
 done
+
+if ((${#bash_files[@]})); then
+  shfmt -w -i 2 -ci -- "${bash_files[@]}"
+fi
 
 if ((${#python_files[@]})); then
   tmp=$(mktemp)
@@ -24,6 +33,6 @@ if ((${#python_files[@]})); then
   done
 fi
 
-if ((${#bash_files[@]})); then
-  shfmt -w -i 2 -ci -- "${bash_files[@]}"
+if ((${#zsh_files[@]})); then
+  shfmt -ln zsh -w -i 2 -ci -- "${zsh_files[@]}"
 fi
