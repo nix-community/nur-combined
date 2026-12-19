@@ -26,6 +26,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
       - name: Update flake.lock
+        id: update-flake
         uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3 # v29
         with:
           pr-title: "Update flake.lock" # Title of PR to be created
@@ -37,3 +38,8 @@ jobs:
           git-author-email: '${{ steps.get-user-id.outputs.user-id }}+${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com'
           git-committer-name: '${{ steps.app-token.outputs.app-slug }}[bot]'
           git-committer-email: '${{ steps.get-user-id.outputs.user-id }}+${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com'
+      - name: Enable auto-merge
+        if: ${{ !cancelled() && (steps.update-flake.outputs.pull-request-operation == 'created' || steps.update-flake.outputs.pull-request-operation == 'updated') }}
+        run: gh pr merge --rebase --auto ${{ steps.update-flake.outputs.pull-request-number }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
