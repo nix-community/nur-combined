@@ -5,8 +5,8 @@ nu_scripts.overrideAttrs (
     src = fetchFromGitHub {
       owner = "nushell";
       repo = "nu_scripts";
-      rev = "ad870e29154953a033ef0e0de2c55203e108f805";
-      hash = "sha256-xEEqhBov7tdpSvSbGeAyrSRRo7YHXll6Yp03f96weto=";
+      rev = "c91cf8985407322a4bab59114471b475360246c8";
+      hash = "sha256-4XGiXQd0+3vgA3b4EqOqBqNE9lBUT8YUTKXGJaqVOwo=";
     };
   }
 )
