@@ -7,27 +7,27 @@
 }:
 
 let
-  version = "1.1.3";
+  version = "1.2.1";
   sources = {
     x86_64-linux = {
-      url = "https://github.com/signalridge/mare/releases/download/v1.1.3/mare-v1.1.3-x86_64-unknown-linux-musl.tar.gz";
-      sha256 = "82db5827a99670295e6175de3f1ea72c6a19624308acf7592be217c7a96a18ef";
-      dir = "mare-v1.1.3-x86_64-unknown-linux-musl";
+      url = "https://github.com/signalridge/mare/releases/download/v1.2.1/mare-v1.2.1-x86_64-unknown-linux-musl.tar.gz";
+      sha256 = "c6121f5576c1c605a70627a5c5af108864adebcfeee7b6f81dba94d5d0ae28b5";
+      dir = "mare-v1.2.1-x86_64-unknown-linux-musl";
     };
     aarch64-linux = {
-      url = "https://github.com/signalridge/mare/releases/download/v1.1.3/mare-v1.1.3-aarch64-unknown-linux-musl.tar.gz";
-      sha256 = "d985ff919dbfcba0668d454f6ec699973f9f5223263e8802af1e25742b903f06";
-      dir = "mare-v1.1.3-aarch64-unknown-linux-musl";
+      url = "https://github.com/signalridge/mare/releases/download/v1.2.1/mare-v1.2.1-aarch64-unknown-linux-musl.tar.gz";
+      sha256 = "7b66f24eb5cff4fbc3998c67226e609fdf8556ce98a8c2308167cb87270b68ea";
+      dir = "mare-v1.2.1-aarch64-unknown-linux-musl";
     };
     x86_64-darwin = {
-      url = "https://github.com/signalridge/mare/releases/download/v1.1.3/mare-v1.1.3-x86_64-apple-darwin.tar.gz";
-      sha256 = "f2cf12b3be29dd5d6089fe7f60392122890ac53c381d20f0b0704ca1253c3ab6";
-      dir = "mare-v1.1.3-x86_64-apple-darwin";
+      url = "https://github.com/signalridge/mare/releases/download/v1.2.1/mare-v1.2.1-x86_64-apple-darwin.tar.gz";
+      sha256 = "63901c8481aad34d4e42f15324471b8a3c6daec40c4d15db6a25d00e99878bc7";
+      dir = "mare-v1.2.1-x86_64-apple-darwin";
     };
     aarch64-darwin = {
-      url = "https://github.com/signalridge/mare/releases/download/v1.1.3/mare-v1.1.3-aarch64-apple-darwin.tar.gz";
-      sha256 = "802412973a70c0a8e66790cea3b77648b0af8496b4ff0b8e61ec284e190c2bb3";
-      dir = "mare-v1.1.3-aarch64-apple-darwin";
+      url = "https://github.com/signalridge/mare/releases/download/v1.2.1/mare-v1.2.1-aarch64-apple-darwin.tar.gz";
+      sha256 = "ba6c4de7642d7d98f4f2ea5ff36576f1bba6414fd567e7494f12390cf4d33d22";
+      dir = "mare-v1.2.1-aarch64-apple-darwin";
     };
   };
   srcInfo = sources.${stdenv.hostPlatform.system} or (throw "Unsupported system: ${stdenv.hostPlatform.system}");
