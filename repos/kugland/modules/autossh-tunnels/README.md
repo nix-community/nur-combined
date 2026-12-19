@@ -44,10 +44,8 @@ destination reached from *this* machine.
   connection sharing. The autossh monitoring port is disabled; ssh’s keepalives detect dead
   connections instead.
 - Hardens the resulting `autossh-<name>` systemd services: most `Protect*`/`Private*` sandboxing
-  options, only `CAP_NET_BIND_SERVICE`, only `AF_UNIX` and `AF_INET` sockets, a 10% CPU quota, and
-  `graphene-hardened-malloc` preloaded.
-
-Since only `AF_INET` is allowed, the sessions connect over IPv4 only.
+  options, only `CAP_NET_BIND_SERVICE`, only `AF_UNIX`, `AF_INET` and `AF_INET6` sockets, a 10% CPU
+  quota, and `graphene-hardened-malloc` preloaded.
 
 The `autossh` user has no home directory to keep a `known_hosts` file in, and the connection is not
 interactive, so ssh can’t ask you to accept an unknown host key. Add each remote host’s key to

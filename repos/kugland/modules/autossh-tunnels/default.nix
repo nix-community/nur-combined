@@ -164,6 +164,7 @@ in
             RestrictAddressFamilies = lib.mkForce [
               "AF_UNIX"
               "AF_INET"
+              "AF_INET6"
             ];
             RestrictNamespaces = true;
             RestrictRealtime = true;
