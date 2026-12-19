@@ -140,6 +140,12 @@ in
       traefik.enable = true;
       clusterInit = true;
       tokenFile = config.services.secretspec.secrets.K3S_TOKEN.path;
+      # kube-router's iptables-mode netpol controller panics with
+      # `cmp sreg undef` when verifying FORWARD rules on this host
+      # (nft-owned chain + netbird native-nft rules, iptables 1.8.13/
+      # kernel 6.18). No NetworkPolicy resources are used anywhere in
+      # the cluster, so disabling the controller costs nothing.
+      extraFlags = [ "--disable-network-policy" ];
       extraSANs = [
         "10.1.0.3"
         "nas"

@@ -65,6 +65,13 @@ in
       description = "Disable default k3s components (traefik stays off unless traefik.enable).";
     };
 
+    extraFlags = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "--disable-network-policy" ];
+      description = "Extra flags appended to the k3s server command line.";
+    };
+
     disableAgent = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -188,7 +195,8 @@ in
         ]
         ++ map (t: "--node-taint=${t}") cfg.nodeTaints
         ++ lib.optional (cfg.nodeIP != null) "--node-ip=${cfg.nodeIP}"
-        ++ lib.optional (cfg.nodeIP != null) "--advertise-address=${cfg.nodeIP}";
+        ++ lib.optional (cfg.nodeIP != null) "--advertise-address=${cfg.nodeIP}"
+        ++ cfg.extraFlags;
       manifests = lib.mkIf cfg.traefik.enable {
         "traefik-config.yaml".content = {
           apiVersion = "helm.cattle.io/v1";
