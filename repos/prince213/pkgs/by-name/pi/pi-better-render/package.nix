@@ -6,7 +6,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "pi-better-render";
-  version = "0.6.0";
+  version = "0.6.1";
 
   __structuredAttrs = true;
 
@@ -14,13 +14,13 @@ buildNpmPackage (finalAttrs: {
     owner = "JeffeyChou";
     repo = "pi-better-render";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-JCEbOJtYK1o8fvnN39kbnS+1EQX7pmc4+35wxuaegeA=";
+    hash = "sha256-fEKsYpOI8B12lP3uBp+Eei3S50TpqBeaPNRgT6YBn+A=";
   };
 
   patches = [ ./bundle-beautiful-mermaid.patch ];
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-Bw3iXC05QnGcXMHGNJC7dxx/pgibHP7qxBoE7mO7HQA=";
+  npmDepsHash = "sha256-gYDSmZKl4/5bli6aYeoCQQPsBaBuC3VQlNt3rGsMuw4=";
 
   npmInstallFlags = [ "--omit=dev" ];
 
