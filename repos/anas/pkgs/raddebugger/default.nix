@@ -23,7 +23,7 @@
 
 let
   pname = "raddebugger";
-  version = "0.9.29-alpha";
+  version = "0.9.30-alpha";
 in
 stdenv.mkDerivation {
   inherit pname version;
@@ -32,7 +32,7 @@ stdenv.mkDerivation {
     owner = "EpicGames";
     repo = "${pname}";
     rev = "v${version}";
-    hash = "sha256-IQNicRWKdIamDeQU1RRceRR2QgoUlomQYoeCgepO10w=";
+    hash = "sha256-uC3PjxgEe/XrVn73+q2SOQElQ+C6i62ybBXhyegfjlc=";
   };
 
   strictDeps = true;
