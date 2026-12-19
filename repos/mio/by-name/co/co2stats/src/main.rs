@@ -373,25 +373,22 @@ const LOG_DUMP_STEP_SECS: f64 = 600.0;
 /// the card still has.
 const CARD_LOG_WINDOW_SECS: i64 = 3 * 24 * 3600;
 
-/// Snap dump times to the 10-minute grid so a repeated dump produces the same
-/// timestamps for the same card samples and duplicates can be ignored.
-fn aligned_log_dump_end(now: f64) -> f64 {
-    (now / LOG_DUMP_STEP_SECS).floor() * LOG_DUMP_STEP_SECS
-}
-
-/// Times for one log dump: oldest sample first, 10 minutes apart.
+/// Chartty interprets LOG:<seconds> as the age of the newest sample, then
+/// assigns each following (older) row a timestamp 10 minutes earlier.
 struct LogDumpTimes {
     next: f64,
 }
 
 impl LogDumpTimes {
-    fn new(end: f64, secs: f64) -> Self {
-        Self { next: end - secs }
+    fn new(response_time: f64, seconds_since_latest: f64) -> Self {
+        Self {
+            next: response_time - seconds_since_latest.max(0.0),
+        }
     }
 
     fn take(&mut self) -> f64 {
         let timestamp = self.next;
-        self.next += LOG_DUMP_STEP_SECS;
+        self.next -= LOG_DUMP_STEP_SECS;
         timestamp
     }
 }
@@ -848,14 +845,10 @@ impl Co2StatsView {
                 .unwrap_or(0);
             self.expecting_log_dump = false;
             self.log_dump_active = true;
-            // A dump lists the oldest stored sample first; host time is used,
-            // so a wrong card clock or a timezone change cannot shift the data.
-            // The end is snapped to the 10-minute grid so repeated dumps of the
-            // same card samples use the same timestamps.
-            self.log_dump_times = Some(LogDumpTimes::new(
-                aligned_log_dump_end(received_at),
-                secs as f64,
-            ));
+            // Match Chartty: LOG:<secs> is seconds since the newest stored
+            // sample, and the card sends rows newest first. Anchor to host time
+            // because the card does not provide absolute timestamps.
+            self.log_dump_times = Some(LogDumpTimes::new(received_at, secs as f64));
             self.log_request_deadline = Some(now_secs() + 20.0);
             return;
         }
@@ -1852,8 +1845,8 @@ fn main() {
 mod tests {
     use super::{
         CARD_LOG_WINDOW_SECS, Co2StatsView, LOG_DUMP_STEP_SECS, LogDumpTimes, ReadingStore,
-        SerialEvent, SerialFramer, aligned_log_dump_end, app_data_dir_from, format_local_time,
-        is_card_identity, now_secs, readings_csv, run_serial, trim_readings,
+        SerialEvent, SerialFramer, app_data_dir_from, format_local_time, is_card_identity,
+        now_secs, readings_csv, run_serial, trim_readings,
     };
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, mpsc};
@@ -2017,10 +2010,12 @@ mod tests {
         view.process_line_at("501,41,21.5", 1_001.0);
         view.process_line("LOGEND");
         assert!(!view.log_dump_active);
-        let points = store.read_points("CO2", 0., 10_000.);
+        let points = store.read_points("CO2", -1_000., 10_000.);
         assert_eq!(points.len(), 2);
-        assert_eq!(points[0].timestamp, 400.0);
-        assert_eq!(points[1].timestamp, 1_000.0);
+        assert_eq!(points[0].timestamp, -200.0);
+        assert_eq!(points[0].value, 501.0);
+        assert_eq!(points[1].timestamp, 400.0);
+        assert_eq!(points[1].value, 500.0);
     }
 
     #[test]
@@ -2349,20 +2344,21 @@ mod tests {
         let store = Arc::new(ReadingStore::in_memory());
         let mut view = view_with_schema(&store);
         let start = 1_200_000.0;
-        let dump = |view: &mut Co2StatsView, at: f64, values: [&str; 4]| {
-            view.process_line_at("LOG:1800", at);
-            for value in values {
-                view.process_line_at(&format!("{value},40,20"), at + 1.0);
-            }
-            view.process_line("LOGEND");
-        };
-        dump(&mut view, start, ["400", "410", "420", "430"]);
+        let dump =
+            |view: &mut Co2StatsView, at: f64, seconds_since_latest: i64, values: [&str; 4]| {
+                view.process_line_at(&format!("LOG:{seconds_since_latest}"), at);
+                for value in values {
+                    view.process_line_at(&format!("{value},40,20"), at + 1.0);
+                }
+                view.process_line("LOGEND");
+            };
+        dump(&mut view, start, 0, ["430", "420", "410", "400"]);
         assert_eq!(store.read_points("CO2", 0., 2_000_000.).len(), 4);
-        // A second startup 70 s later snaps to the same 10-minute grid.
-        dump(&mut view, start + 70.0, ["400", "410", "420", "430"]);
+        // A second startup 70 s later reports the same newest sample as 70 s old.
+        dump(&mut view, start + 70.0, 70, ["430", "420", "410", "400"]);
         assert_eq!(store.read_points("CO2", 0., 2_000_000.).len(), 4);
-        // A later dump overlaps three stored points and adds only the new one.
-        dump(&mut view, start + 600.0, ["410", "420", "430", "440"]);
+        // A later dump overlaps three samples and adds the newest one.
+        dump(&mut view, start + 600.0, 0, ["440", "430", "420", "410"]);
         let points = store.read_points("CO2", 0., 2_000_000.);
         assert_eq!(points.len(), 5);
         assert_eq!(points.last().unwrap().timestamp, start + 600.0);
@@ -2434,19 +2430,13 @@ mod tests {
     }
 
     #[test]
-    fn log_dump_end_is_snapped_to_the_ten_minute_grid() {
-        assert_eq!(aligned_log_dump_end(1_200_059.9), 1_200_000.0);
-        assert_eq!(aligned_log_dump_end(1_200_600.0), 1_200_600.0);
-    }
-
-    #[test]
-    fn log_dump_times_step_forward_from_oldest_to_newest() {
+    fn log_dump_times_step_backward_from_newest_to_oldest() {
         let now = 1_000_000.;
         let mut times = LogDumpTimes::new(now, 1800.);
         assert_eq!(times.take(), now - 1800.);
-        assert_eq!(times.take(), now - 1200.);
-        assert_eq!(times.take(), now - 600.);
-        assert_eq!(times.take(), now);
+        assert_eq!(times.take(), now - 2400.);
+        assert_eq!(times.take(), now - 3000.);
+        assert_eq!(times.take(), now - 3600.);
     }
 
     #[test]
