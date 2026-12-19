@@ -37,14 +37,33 @@ in
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Enable UPnP support for automatic port forwarding.";
+      description = ''
+        Enable UPnP support. This is the master switch: when it is off, nothing in this module
+        takes effect, whatever the other options say.
+      '';
+    };
+    nftables.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = cfg.enable && config.networking.nftables.enable;
+      defaultText = lib.literalExpression "config.networking.upnp.enable && config.networking.nftables.enable";
+      description = ''
+        Add nftables rules that let the router's replies to SSDP discovery through the firewall,
+        so that any program on this machine can use UPnP, not only the port forwarding service.
+        Requires networking.nftables.enable.
+      '';
     };
     forward = {
       enable = lib.mkOption {
         type = lib.types.bool;
         default =
-          ((builtins.length cfg.forward.ifaces) > 0)
+          cfg.enable
+          && ((builtins.length cfg.forward.ifaces) > 0)
           && ((builtins.length cfg.forward.tcpPorts) + (builtins.length cfg.forward.udpPorts)) > 0;
+        defaultText = lib.literalExpression ''
+          config.networking.upnp.enable
+          && config.networking.upnp.forward.ifaces != [ ]
+          && (config.networking.upnp.forward.tcpPorts ++ config.networking.upnp.forward.udpPorts) != [ ]
+        '';
         description = "Enable automatic UPnP port forwarding.";
       };
       updateInterval = lib.mkOption {
@@ -54,7 +73,7 @@ in
       };
       ifaces = lib.mkOption {
         type = lib.types.listOf lib.types.str;
-        default = [ config.hostConfig.primaryNetIface ];
+        default = [ ];
         description = "List of network ifaces to enable UPnP on.";
       };
       tcpPorts = lib.mkOption {
@@ -71,7 +90,13 @@ in
   };
 
   config = lib.mkMerge [
-    (lib.mkIf (cfg.forward.enable && config.networking.nftables.enable) {
+    (lib.mkIf (cfg.enable && cfg.nftables.enable) {
+      assertions = [
+        {
+          assertion = config.networking.nftables.enable;
+          message = "networking.upnp.nftables.enable requires networking.nftables.enable.";
+        }
+      ];
       networking.nftables.ruleset = ''
         table inet nixos-fw {
           # Create a set to track the source ports we use for SSDP discovery
@@ -99,7 +124,7 @@ in
           }
         }'';
     })
-    (lib.mkIf cfg.forward.enable (
+    (lib.mkIf (cfg.enable && cfg.forward.enable) (
       let
         inherit (cfg.forward) ifaces tcpPorts udpPorts;
       in
