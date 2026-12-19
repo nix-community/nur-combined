@@ -22,6 +22,7 @@
   overlays = import ./overlays; # nixpkgs overlays
 
   asebi = pkgs.callPackage ./pkgs/asebi { };
+  kage = pkgs.callPackage ./pkgs/kage { };
   # some-qt5-package = pkgs.libsForQt5.callPackage ./pkgs/some-qt5-package { };
   # ...
 }
