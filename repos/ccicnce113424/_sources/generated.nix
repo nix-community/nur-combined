@@ -159,23 +159,23 @@
   };
   open-orpheus-dev = {
     pname = "open-orpheus-dev";
-    version = "8819ae26500be8d98c0945c6d9fc242ee828f187";
+    version = "9b9d0130b8dea30470870dbbff032e0b64c5ed92";
     src = fetchFromGitHub {
       owner = "YUCLing";
       repo = "open-orpheus";
-      rev = "8819ae26500be8d98c0945c6d9fc242ee828f187";
+      rev = "9b9d0130b8dea30470870dbbff032e0b64c5ed92";
       fetchSubmodules = true;
-      sha256 = "sha256-TBZ/1qfhco6IOjrjNNeyP0HDYES/x7TIrESqhago6Ok=";
+      sha256 = "sha256-vovzOqvrVGrRpvgWCb4VUeWQufKkp9IHAS7DZPew2KA=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-TBZ_1qfhco6IOjrjNNeyP0HDYES_x7TIrESqhago6Ok=/Cargo.lock";
+      lockFile = ./. + "/sha256-vovzOqvrVGrRpvgWCb4VUeWQufKkp9IHAS7DZPew2KA=/Cargo.lock";
       outputHashes = {
         "font-kit-0.14.3" = "sha256-1/5w7y6XhNNg7jRZmJazM188v6vWkdYHn+94WqmJpMg=";
         "freetype-sys-0.23.0" = "sha256-erVVW/EX4ijAR5vIXLAAO4CE+PU9t3qGPj1Mp7/EV9I=";
         "avs3a-0.1.0" = "sha256-OcI39YMDhcBpP6Tij11rATcKtp+mVrXHsjy8gRSm3eI=";
       };
     };
-    date = "2026-12-18";
+    date = "2026-12-19";
   };
   pilinara = {
     pname = "pilinara";
