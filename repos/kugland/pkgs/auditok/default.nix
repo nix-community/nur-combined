@@ -1,6 +1,11 @@
 {
   lib,
   python3Packages,
+  ffmpeg,
+  # pyaudio is only used to read from the microphone, matplotlib only for
+  # --plot. Together they add several hundred MiB to the closure.
+  withMicrophone ? true,
+  withPlot ? true,
 }:
 python3Packages.buildPythonPackage rec {
   pname = "auditok";
@@ -11,13 +16,14 @@ python3Packages.buildPythonPackage rec {
   };
   pyproject = true;
   build-system = [ python3Packages.setuptools ];
-  propagatedBuildInputs = with python3Packages; [
-    pydub
-    pyaudio
-    tqdm
-    matplotlib
-    numpy
-  ];
+  propagatedBuildInputs =
+    (with python3Packages; [
+      (pydub.override { inherit ffmpeg; })
+      tqdm
+      numpy
+    ])
+    ++ lib.optional withMicrophone python3Packages.pyaudio
+    ++ lib.optional withPlot python3Packages.matplotlib;
   meta = with lib; {
     description = "An audio/acoustic activity detection and audio segmentation tool";
     homepage = "https://github.com/amsehili/auditok";

@@ -1,0 +1,107 @@
+diff --git a/ffsubsync/speech_transformers.py b/ffsubsync/speech_transformers.py
+index 2dbee74..055fb57 100644
+--- a/ffsubsync/speech_transformers.py
++++ b/ffsubsync/speech_transformers.py
+@@ -6,6 +6,7 @@ import logging
+ import io
+ import re
+ import subprocess
++import warnings
+ import sys
+ import tempfile
+ from datetime import timedelta
+@@ -191,50 +192,60 @@ def _make_silero_detector(
+ ) -> Callable[[bytes], np.ndarray]:
+     try:
+         import torch
++        from silero_vad import load_silero_vad
+     except ImportError as e:
+         logger.error(
+-            "Error: the silero VAD requires PyTorch, which is not installed!\n"
+-            "        Install it with `pip install ffsubsync[torch]`, or install\n"
+-            "        torch directly with `pip install torch` (see https://pytorch.org\n"
+-            "        for platform-specific instructions). torch is an optional\n"
+-            "        dependency and is not installed with ffsubsync by default."
++            "Error: the silero VAD requires PyTorch and the silero-vad package,\n"
++            "        which are not installed!"
+         )
+         raise e
+ 
+-    window_duration = 1.0 / sample_rate  # duration in seconds
+-    frames_per_window = int(window_duration * frame_rate + 0.5)
+-    bytes_per_frame = 1
++    # Silero v5+ only accepts windows of exactly 512 samples at 16 kHz (or 256
++    # at 8 kHz), which don't line up with our 1/sample_rate output frames. Run
++    # the model over consecutive native windows and map each output frame to
++    # the window containing its centre.
++    if frame_rate % 16000 == 0:
++        silero_rate, silero_window = 16000, 512
++    elif frame_rate % 8000 == 0:
++        silero_rate, silero_window = 8000, 256
++    else:
++        raise ValueError(
++            "silero VAD needs a frame rate that is a multiple of 8000 (got %d)"
++            % frame_rate
++        )
++    decimation = frame_rate // silero_rate
++    frames_per_window = frame_rate // sample_rate
+ 
+-    model, _ = torch.hub.load(
+-        repo_or_dir="snakers4/silero-vad",
+-        model="silero_vad",
+-        force_reload=False,
+-        onnx=False,
+-    )
++    with warnings.catch_warnings():
++        # torch.jit.load warns about Python 3.14 support; the model loads fine.
++        warnings.filterwarnings("ignore", message=r".*torch\.jit\.load.*")
++        model = load_silero_vad(onnx=False)
+ 
+     exception_logged = False
+ 
+     def _detect(asegment) -> np.ndarray:
+-        asegment = np.frombuffer(asegment, np.int16).astype(np.float32) / (1 << 15)
+-        asegment = torch.FloatTensor(asegment)
+-        media_bstring = []
+-        failures = 0
+-        for start in range(0, len(asegment) // bytes_per_frame, frames_per_window):
+-            stop = min(start + frames_per_window, len(asegment))
+-            try:
+-                speech_prob = model(
+-                    asegment[start * bytes_per_frame : stop * bytes_per_frame],
+-                    frame_rate,
+-                ).item()
+-            except Exception:
+-                nonlocal exception_logged
+-                if not exception_logged:
+-                    exception_logged = True
+-                    logger.exception("exception occurred during speech detection")
+-                speech_prob = 0.0
+-                failures += 1
+-            media_bstring.append(1.0 - (1.0 - speech_prob) * (1.0 - non_speech_label))
+-        return np.array(media_bstring)
++        nonlocal exception_logged
++        samples = np.frombuffer(asegment, np.int16).astype(np.float32) / (1 << 15)
++        num_out = (len(samples) + frames_per_window - 1) // frames_per_window
++        resampled = samples[::decimation]
++        num_windows = max(1, -(-len(resampled) // silero_window))
++        padded = np.zeros(num_windows * silero_window, dtype=np.float32)
++        padded[: len(resampled)] = resampled
++        tensor = torch.from_numpy(padded)
++        probs = np.zeros(num_windows, dtype=np.float64)
++        with torch.no_grad():
++            for i in range(num_windows):
++                chunk = tensor[i * silero_window : (i + 1) * silero_window]
++                try:
++                    probs[i] = model(chunk, silero_rate).item()
++                except Exception:
++                    if not exception_logged:
++                        exception_logged = True
++                        logger.exception("exception occurred during speech detection")
++        centres = (np.arange(num_out) + 0.5) * frames_per_window / decimation
++        idx = np.minimum((centres // silero_window).astype(np.int64), num_windows - 1)
++        speech_prob = probs[idx]
++        return 1.0 - (1.0 - speech_prob) * (1.0 - non_speech_label)
+ 
+     return _detect
+ 
