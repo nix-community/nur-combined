@@ -323,6 +323,13 @@
     },
     {
       "kind": "tool",
+      "ref": "github:sai2fast/zword",
+      "depName": "sai2fast/zword",
+      "currentValue": "v0.2.3",
+      "datasource": "github-releases"
+    },
+    {
+      "kind": "tool",
       "ref": "github:sharkdp/fd",
       "depName": "sharkdp/fd",
       "currentValue": "v10.5.0",

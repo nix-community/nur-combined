@@ -56,6 +56,19 @@ file: home: {
 						startup_timeout_sec: 60
 						enabled:             true
 					}
+					zword: {
+						command: "\(runtime.home)/.local/share/modot/shim/lazy/zword-mcp"
+						args: [
+							"--store",
+							"\(runtime.home)/WORKSPACE/ZWORD/store",
+							"--import-root",
+							"\(runtime.home)/WORKSPACE/ZWORD/samples",
+							"--tools",
+							"compact",
+						]
+						startup_timeout_sec: 60
+						enabled:             true
+					}
 				}
 			}
 		}

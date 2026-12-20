@@ -225,6 +225,11 @@ lazy_tools: {
 		global: true
 		bins: ["zlib"]
 	}
+	zword: {
+		ref: "github:sai2fast/zword"
+		global: true
+		bins: ["zword", "zword-mcp"]
+	}
 }
 
 modules: {
@@ -662,6 +667,12 @@ file: home: {
 				terminal: default_shell: "/opt/homebrew/bin/bash"
 			}
 		}
+	}
+	// zword-mcp needs an existing import root. The placeholder creates the
+	// directory; drop binaries there to analyze them through the MCP server.
+	"WORKSPACE/ZWORD/samples/.keep": {
+		type: "text"
+		values: content: ""
 	}
 }
 

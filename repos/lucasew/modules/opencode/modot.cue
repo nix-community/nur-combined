@@ -57,6 +57,20 @@ file: home: {
 								OPENCODE_BROWSER_AUTO_UPDATE: "off"
 							}
 						}
+						// Reverse engineering engine. The binaries come from the modot
+						// lazy tool zword; the store is separate from the import root.
+						zword: {
+							type: "local"
+							command: [
+								"\(runtime.home)/.local/share/modot/shim/lazy/zword-mcp",
+								"--store",
+								"\(runtime.home)/WORKSPACE/ZWORD/store",
+								"--import-root",
+								"\(runtime.home)/WORKSPACE/ZWORD/samples",
+								"--tools",
+								"compact",
+							]
+						}
 						// Streamable HTTP MCP endpoint exposed by the Aperture gateway.
 						aperture: {
 							type: "remote"
