@@ -14,8 +14,8 @@ buildGoModule (finalAttrs: {
   src = fetchFromGitHub {
     owner = "lxc";
     repo = "incus-os";
-    rev = "97717fcc724f99493002b2e8829c200c1f812375";
-    hash = "sha256-wVmoOhn0FRNl/tz/jUkDYslvr1OnFiDDqrFFwMB6iRc=";
+    rev = "64fac91512b43263e6125edc4d51629f52bb66f8";
+    hash = "sha256-3FCZdhvA3Jkx7SdWFnxJwqHWQKfPRu+h2EIilv1wfM0=";
   };
 
   modRoot = "incus-osd";
