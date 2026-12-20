@@ -30,6 +30,8 @@ rec {
 
   unflac = pkgs.callPackage ./pkgs/unflac { };
 
+  respira = pkgs.callPackage ./pkgs/respira { };
+
   # Upstream source of Kalico, exposed separately so nix-update can bump the
   # version and hash (the `kalico` package itself builds from a prepared tree).
   kalico-src = import ./pkgs/kalico/source.nix { inherit (pkgs) fetchFromGitHub; };

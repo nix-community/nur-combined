@@ -58,6 +58,7 @@ jobs:
             "self-service-password|--url https://github.com/LTB-Project/self-service-password"
             "smarty4|--version stable -vr ^v?(4\.[0-9]+\.[0-9]+)$"
             "unflac|--version stable -vr ^([0-9]+\.[0-9]+)$"
+            "respira|"
             "hl_l2370dn|--version skip"
             "mfc_l2710dn|--version skip"
           )
@@ -105,6 +106,7 @@ jobs:
           # Kept as an ordered list because associative arrays are unordered.
           known=(
             "pkgs/unflac/default.nix|unflac"
+            "pkgs/respira/default.nix|respira"
             "pkgs/hl_l2370dn/default.nix|hl_l2370dn"
             "pkgs/mfc_l2710dn/default.nix|mfc_l2710dn"
             "pkgs/self-service-password/default.nix|self-service-password"
