@@ -15,9 +15,9 @@
     "version": "0.20.0"
   },
   "designcraft": {
-    "hash": "sha256-zvOVbLvU3xCHvIRSAOWeXEeGZqQLGCnUuWWS4Af9m6Y=",
-    "url": "https://github.com/storytold/designcraft/releases/download/v0.22.0/designcraft-0.22.0-linux-x86_64.tar.gz",
-    "version": "0.22.0"
+    "hash": "sha256-Vx+6rEd8q6+PTWWpoD4A0U/TVdusy9VBB8nFbe1PXBQ=",
+    "url": "https://github.com/storytold/designcraft/releases/download/v0.23.0/designcraft-0.23.0-linux-x86_64.tar.gz",
+    "version": "0.23.0"
   },
   "effectcraft": {
     "hash": "sha256-0XYDXv1auwqLVeOHUEqpz3HQC0+9Vi0g9o+t9v7HN1c=",

@@ -6,10 +6,10 @@
 
 let
   pname = "winpodx-bin";
-  version = "0.12.1";
+  version = "0.13.0";
   src = fetchurl {
     url = "https://github.com/kernalix7/winpodx/releases/download/v${version}/winpodx-x86_64.AppImage";
-    hash = "sha256-OshH3xkPAfUW/HAbtZKD3FzumhHek2j2ovFxSMKCoBQ=";
+    hash = "sha256-rxDYV4yvA/ZlMy3fW75tKv246FP6P6w0vDrSh9eT9/U=";
   };
   contents = appimageTools.extract { inherit pname version src; };
 in
