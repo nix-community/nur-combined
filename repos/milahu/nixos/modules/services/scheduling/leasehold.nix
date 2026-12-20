@@ -10,12 +10,12 @@ let
 in
 {
   options.services.leasehold = {
-    enable = lib.mkEnableOption "the system-wide Leasehold scheduler" // {
-      description = ''
-        Whether to enable the system-wide Leasehold scheduler.
-        Add users who need access to the daemon socket to the
-        `leasehold` group.
-      '';
+    enable = lib.mkEnableOption "the system-wide Leasehold scheduler";
+
+    group = lib.mkOption {
+      type = lib.types.str;
+      default = "users";
+      description = "Group to run Leasehold as. Members can connect to the daemon socket.";
     };
 
     package = lib.mkOption {
@@ -38,10 +38,10 @@ in
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [ cfg.package ];
 
-    users.groups.leasehold = { };
+    users.groups.${cfg.group} = { };
     users.users.leasehold = {
       isSystemUser = true;
-      group = "leasehold";
+      group = cfg.group;
     };
 
     systemd.services.leasehold = {
@@ -50,7 +50,7 @@ in
       serviceConfig = {
         ExecStart = "${lib.getExe cfg.package} serve --system";
         User = "leasehold";
-        Group = "leasehold";
+        Group = cfg.group;
         RuntimeDirectory = "leasehold";
         RuntimeDirectoryMode = "0750";
         StateDirectory = "leasehold";

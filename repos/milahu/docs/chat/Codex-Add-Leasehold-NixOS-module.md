@@ -127,3 +127,154 @@ The module starts `leasehold serve --system` at boot, creates a dedicated servic
 For non-root client access, add your user to the `leasehold` group.
 
 Verified that both enabled and disabled NixOS configurations evaluate successfully. The running service has not been tested.
+
+> ok, now the leasehold server is running
+> ```
+> $ sudo systemctl status leasehold.service
+> ● leasehold.service - Leasehold system scheduler
+>      Loaded: loaded (/etc/systemd/system/leasehold.service; enabled; preset: ignored)
+>      Active: active (running) since Sun 2026-12-20 11:37:33 CET; 27min ago
+>  Invocation: 2ba609d8f27d41258906c0c58f8d1b01
+>    Main PID: 1536453 (.leasehold-wrap)
+>          IP: 0B in, 0B out
+>          IO: 5.9M read, 16.2M written
+>       Tasks: 3 (limit: 33458)
+>      Memory: 11M (peak: 31.5M, swap: 15.2M, swap peak: 15.2M)
+>         CPU: 5.678s
+>      CGroup: /system.slice/leasehold.service
+>              └─1536453 /nix/store/b5bpi6zfajzzrwwpgba2q6li3nnya4bs-python3-3.14.7/bin/python3.14 /nix/store/7j6vh4gkcccq7dy3g0lzswm3h7np9pfn-leasehold-0.4.0/bin/.leasehold-wrapped serve --system
+>
+> Dez 20 11:37:33 laptop systemd[1]: Started Leasehold system scheduler.
+> Dez 20 11:37:33 laptop leasehold[1536453]: leasehold: no config, so 12 slots (one per CPU) and the default pools; `leasehold init` writes one to edit
+> Dez 20 11:37:33 laptop leasehold[1536453]: leasehold: laptop (system) serving on /run/leasehold/leasehold.sock
+> ```
+>
+>
+>
+> but the leasehold client says "no daemon answers", so apparently it fails to find the leasehold server on localhost
+> ```
+> $ leasehold hold -- sleep 1
+> leasehold hold: no daemon answers; running without a lease
+> ```
+
+<details><summary>4 previous messages</summary>
+
+> I’ll check the socket permissions, your active groups, and how the client discovers the daemon.
+>
+> <details><summary>Ran 2 commands</summary>
+>
+> - Ran `id; getent group leasehold; namei -l /run/leasehold/leasehold.sock; env | grep '^LEASEHOLD'; leasehold status 2>&1 | head; cat nixos/modules/services/scheduling/leasehold.nix; tail -65 /nix/store/*-leasehold-0.4.0/lib/python*/site-packages/leasehold/discovery.py`
+> - Ran `id; getent group leasehold; namei -l /run/leasehold/leasehold.sock; leasehold status`
+>
+> </details>
+>
+> I confirmed the client tried the right socket. Your login lacks the `leasehold` group, so it can’t enter `/run/leasehold`. I’ll update the module to grant access to normal NixOS users by default, with an option to limit access to named users.
+>
+> <details><summary>Edited a file, ran a command</summary>
+>
+> - Wrote `./nixos/modules/services/scheduling/leasehold.nix` (+12 -5)
+> - Ran `cat > /tmp/leasehold-access.nix <<EOF
+> let mk = extra: (import <nixpkgs/nixos> { configuration = {
+>   imports = [ (import $PWD/modules).services.leasehold ];
+>   users.users.user.isNormalUser = true;
+>   services.leasehold = { enable = true; } // extra;
+>   system.stateVersion = "25.11";
+> }; }).config;
+> in {
+>   default = (mk {}).users.groups.leasehold.members;
+>   restricted = (mk { allowedUsers = []; }).users.groups.leasehold.members;
+>   disabled = (mk {enable=false;}).users.groups ? leasehold;
+> }
+> EOF
+> nix-instantiate --store dummy:// --eval --strict /tmp/leasehold-access.nix; git diff --check -- nixos/modules/services/scheduling/leasehold.nix`
+>
+> </details>
+</details>
+
+Confirmed the cause. The client finds the correct Unix socket, but your user lacks permission to access it.
+
+I updated [leasehold.nix](nixos/modules/services/scheduling/leasehold.nix) to automatically add all normal NixOS users to the `leasehold` group by default.
+
+Your configuration remains unchanged.
+
+```nix
+services.leasehold.enable = true;
+```
+
+Rebuild and refresh your group membership:
+
+```bash
+sudo nixos-rebuild switch
+newgrp leasehold
+```
+
+Then test:
+
+```bash
+leasehold status
+leasehold hold -- sleep 1
+```
+
+Alternatively, log out and back in instead of using `newgrp`.
+
+For multi-user machines, you can restrict access explicitly:
+
+```nix
+services.leasehold.allowedUsers = [ "user" ];
+```
+
+Verified NixOS evaluation with default, restricted, and disabled configurations. Runtime verification remains pending the rebuild.
+
+> hmm, i guess it would be simpler to run the leasehold server as user=leasehold group=users, so the default is `services.leasehold.group = "users";`, or why could that be a bad idea? i really want to keep the service config as simple as possible, so merging `{ services.leasehold.enable = true; }` should be enough to enable the leasehold server for all users in the "users" group, no need for a special "leasehold" group by default
+
+<details><summary>2 previous messages</summary>
+
+> I’ll check how the daemon sets socket ownership and update the module to use `users` by default while keeping the ledger private.
+>
+> <details><summary>Explored 2 files, ran a command</summary>
+>
+> <details><summary>Explored 2 files</summary>
+>
+> - Read `./nixos/modules/services/scheduling/leasehold.nix`
+> - Read `/tmp/leasehold-access.nix`
+>
+> </details>
+>
+> - Ran `sed -i '/    allowedUsers =/,/^    };/c\    group = lib.mkOption {\n      type = lib.types.str;\n      default = "users";\n      description = "Group to run Leasehold as. Members can connect to the daemon socket.";\n    };' nixos/modules/services/scheduling/leasehold.nix
+> sed -i 's/users.groups.leasehold.members = cfg.allowedUsers;/users.groups.${cfg.group} = { };/; s/group = "leasehold";/group = cfg.group;/; s/Group = "leasehold";/Group = cfg.group;/' nixos/modules/services/scheduling/leasehold.nix
+> sed '/^in {/,$d' /tmp/leasehold-access.nix >/tmp/leasehold-group.nix
+> cat >>/tmp/leasehold-group.nix <<'EOF'
+>     check = group: let c = mk group; in {
+>       account = c.users.users.leasehold.group;
+>       service = c.systemd.services.leasehold.serviceConfig.Group;
+>       dedicated = c.users.groups ? leasehold;
+>       gid = c.users.groups.users.gid;
+>     };
+> in {
+>   default = check {};
+>   custom = check {group="leasehold";};
+>   disabled = (mk {enable=false;}).users.users ? leasehold;
+> }
+> EOF
+> nix-instantiate --store dummy:// --eval --strict /tmp/leasehold-group.nix; git diff --check -- nixos/modules/services/scheduling/leasehold.nix`
+>
+> </details>
+</details>
+
+Updated [leasehold.nix](nixos/modules/services/scheduling/leasehold.nix) to use `users` as the default group. No dedicated `leasehold` group is created by default.
+
+```nix
+services.leasehold.enable = true;
+```
+
+This gives every member of `users` access to the daemon without requiring a new login.
+
+The only downside is that the daemon also inherits access to files accessible by the `users` group. Its own state directory remains private (`0700`).
+
+For stricter isolation, you can still configure:
+
+```nix
+services.leasehold.group = "leasehold";
+```
+
+Verified NixOS evaluation for both groups and the disabled configuration. After rebuilding, `leasehold status` should work immediately.
