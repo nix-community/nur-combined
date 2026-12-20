@@ -10,17 +10,17 @@
 }:
 let
   pname = "proton-pass";
-  version = "1.45.0";
+  version = "1.46.0";
 
   passthru = {
     sources = {
       "x86_64-linux" = fetchurl {
         url = "https://proton.me/download/pass/linux/x64/proton-pass_${version}_amd64.deb";
-        hash = "sha256-U33N3nwEanM/GuvRtVZpftF1f14CkrRD10gyN3kymH0=";
+        hash = "sha256-CgLynfTt/X6Jw/yU/UL4I9m+giwBBTEnUBoadCGJJnU=";
       };
       "aarch64-darwin" = fetchurl {
         url = "https://proton.me/download/pass/macos/ProtonPass_${version}.dmg";
-        hash = "sha256-xRw+reS+Xw9dvXzzunD63/cRqMtKYXJGoni/kb2OAe8=";
+        hash = "sha256-3St7zGLrUIqOjDCH2/5UZ8APhfkSY5KiLsHZvVdzSkU=";
       };
       "x86_64-darwin" = passthru.sources."aarch64-darwin";
     };
