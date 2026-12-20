@@ -28,8 +28,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     domain = "codeberg.org";
     owner = "uzu";
     repo = "strudel";
-    rev = "02b14bafa89a28caa1e35e1ab958a198b065cd3a";
-    hash = "sha256-i3SWdPfIvIUgHtcdoqj8qn4MEzXLNQTyZ1iqOztDvHQ=";
+    rev = "226316f38f1c2127ebcfc776056dd02c00d9ce3e";
+    hash = "sha256-05n3ghQDWzgHdsgXR0J4IOpf/l2OgQe6vEFNCDxHW/U=";
   };
 
   pnpmDeps = fetchPnpmDeps {
@@ -41,7 +41,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     prePnpmInstall = ''
       export pnpm_config_trust_lockfile=true
     '';
-    hash = "sha256-hr/4Ikfnm2Z2Do3YwUOCMsHOwV0AkWrY8ofXeCAutBk=";
+    hash = "sha256-gtPqA6+fvE63VesGk2ErRWPHpIkxxaBl8GHZcIQ1EUI=";
   };
 
   nativeBuildInputs = [
