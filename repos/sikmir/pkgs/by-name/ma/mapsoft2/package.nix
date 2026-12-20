@@ -38,15 +38,15 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "mapsoft2";
-  version = "2.10-alt1-unstable-2025-09-28";
+  version = "2.10-alt1-unstable-2026-05-28";
 
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "slazav";
     repo = "mapsoft2";
-    rev = "e217d77bce2c0a3e64ca96156efdf20533b656ad";
-    hash = "sha256-/sWScmKxeVEI1+vEyZEXwqgEk99SS5CBOGeyENylSNw=";
+    rev = "787d057f0712f77cc4bacff135d7c8c9ffa6d744";
+    hash = "sha256-7i/tZ/dPgIJMV4B/IsM9IjruiCQnz57RWZ0GkegGAQc=";
   };
 
   prePatch = ''

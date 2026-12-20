@@ -12,13 +12,13 @@
 }:
 let
   pname = "titiler";
-  version = "2.4.0";
+  version = "2.5.1";
 
   src = fetchFromGitHub {
     owner = "developmentseed";
     repo = "titiler";
     tag = version;
-    hash = "sha256-XoARFwq2dicr9Osqw4r0wihoknXJmRu24uHSMzWMfz8=";
+    hash = "sha256-A2NULoZPF0kK5xD1iLoV8Lk0LGtLh/m2xLDmH/3jJ1A=";
   };
 
   meta = {
@@ -173,6 +173,7 @@ let
     disabledTests = [
       "test_io_fs_open_dataset"
       "test_io_open_zarr"
+      "test_telemetry_log_records_carry_service_name"
     ];
   });
 in

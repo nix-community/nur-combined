@@ -6,14 +6,14 @@
 
 python3Packages.buildPythonPackage (finalAttrs: {
   pname = "pyrtcm";
-  version = "1.2.1";
+  version = "1.2.4";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "semuconsulting";
     repo = "pyrtcm";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-sOqbQEp6dCFvSlk1k/h10kU+nJUX5k25RJaZG90+dGs=";
+    hash = "sha256-BsAIh1sdlDb5KF1GgoRwcdTRH5Wo/ZfnNcOAPPGJdVI=";
   };
 
   build-system = with python3Packages; [ setuptools ];

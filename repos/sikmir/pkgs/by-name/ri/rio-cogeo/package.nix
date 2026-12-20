@@ -7,14 +7,14 @@
 
 python3Packages.buildPythonPackage (finalAttrs: {
   pname = "rio-cogeo";
-  version = "7.0.2";
+  version = "7.0.4";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "cogeotiff";
     repo = "rio-cogeo";
     tag = finalAttrs.version;
-    hash = "sha256-MQhG4TOyA5UyPUfcVHSUihKR/eWChrxzDGDY42umGW4=";
+    hash = "sha256-uH/8nvsUYwIqfEpINOoW1eIWdg1DRXqq+ciIqhg7kjY=";
   };
 
   build-system = with python3Packages; [ hatchling ];

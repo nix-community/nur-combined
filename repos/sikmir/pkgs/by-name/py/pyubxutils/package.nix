@@ -7,14 +7,14 @@
 
 python3Packages.buildPythonPackage (finalAttrs: {
   pname = "pyubxutils";
-  version = "1.0.6";
+  version = "1.0.7";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "semuconsulting";
     repo = "pyubxutils";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-bNuC4WuAQDxL52DDO8T/byqeW7ircjoDtaC1ZNKvU2I=";
+    hash = "sha256-+hyqfeRMqPFm4LGKjKv6T6fR0E7HnHoxy+IixldRu30=";
   };
 
   build-system = with python3Packages; [ setuptools ];

@@ -12,14 +12,14 @@
 
 python3Packages.buildPythonPackage (finalAttrs: {
   pname = "pygnssutils";
-  version = "1.3.2";
+  version = "1.3.3";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "semuconsulting";
     repo = "pygnssutils";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-MzqWWyiePu/KHtX8mqy5fLGErZyOWooCqhaYsxT0keA=";
+    hash = "sha256-AH1sgEOY8II07gOmOPixa2TEvCguYF9gGxSRAWruiVU=";
   };
 
   build-system = with python3Packages; [ setuptools ];
