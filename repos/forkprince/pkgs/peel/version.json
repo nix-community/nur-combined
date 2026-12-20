@@ -1,0 +1,14 @@
+{
+  "name": "Peel",
+  "source": {
+    "type": "github-release",
+    "repo": "TuguiDragos/Peel",
+    "skip_prerelease": true,
+    "tag_prefix": "v"
+  },
+  "version": "1.4.1",
+  "asset": {
+    "file": "Peel-{version}.dmg",
+    "hash": "sha256-OEwsi2j9Qj2GJ2qRXa89h6ATFNqDYbdeVv6a7wHLlOg="
+  }
+}

@@ -139,6 +139,7 @@
     astris = lib.callPackage ./pkgs/astris {};
     zeiger = lib.callPackage ./pkgs/zeiger {};
     alloy = lib.callPackage ./pkgs/alloy {};
+    peel = lib.callPackage ./pkgs/peel {};
     orca = lib.callPackage ./pkgs/orca {};
     muxy = lib.callPackage ./pkgs/muxy {};
     blip = lib.callPackage ./pkgs/blip {};
