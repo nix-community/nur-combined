@@ -933,6 +933,9 @@
         "johnazoidberg": {
             "url": "https://github.com/JohnAZoidberg/nur-packages"
         },
+        "johnrtitor": {
+            "url": "https://github.com/JohnRTitor/nur-packages"
+        },
         "jomik": {
             "url": "https://gitlab.com/jomik/nur-expressions"
         },
@@ -1790,6 +1793,9 @@
         },
         "uniquepointer": {
             "url": "https://github.com/uniquepointer/nur-babies"
+        },
+        "unirate": {
+            "url": "https://github.com/UniRate-API/nur-packages"
         },
         "unstable-code": {
             "url": "https://github.com/unstable-code/nur-packages"
