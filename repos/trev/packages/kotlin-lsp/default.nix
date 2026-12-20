@@ -15,7 +15,7 @@
 let
   # EAP builds stop working 30 days after this UTC build date,
   # from idea/IntelliJServerApplicationInfo.xml in lib/language-server.main.jar
-  buildDate = "202611231638";
+  buildDate = "202612101058";
 
   # converts a UTC "YYYYMMDDhhmm" timestamp to seconds since the epoch
   toEpoch =
@@ -55,23 +55,23 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "kotlin-lsp";
-  version = "271.3588.0";
+  version = "271.4960.0";
 
   src =
     let
       sources = {
         x86_64-linux = fetchzip {
           url = "https://download.jetbrains.com/language-server/kotlin-server/${finalAttrs.version}/kotlin-server-${finalAttrs.version}.tar.gz";
-          hash = "sha256-TzJu1YaT1n7FUqX572ykGwkR2DYJxUgkHucKdgOurMU=";
+          hash = "sha256-Z7R5PKPcSXOhRgegfg4WAi2qgCNxeDeNsuMjCAvnO4s=";
         };
         aarch64-linux = fetchzip {
           url = "https://download.jetbrains.com/language-server/kotlin-server/${finalAttrs.version}/kotlin-server-${finalAttrs.version}-aarch64.tar.gz";
-          hash = "sha256-noXfn0iWYirdMIqamJeyYWXqRS8r+EB0FbpHx1dhPw4=";
+          hash = "sha256-HSZmdcBJCVrT8aKTytRswFLsEaY1Xf5UwWdN8vCBqEM=";
         };
         aarch64-darwin = fetchzip {
           url = "https://download.jetbrains.com/language-server/kotlin-server/${finalAttrs.version}/kotlin-server-${finalAttrs.version}-aarch64.sit";
           extension = "zip";
-          hash = "sha256-kFzXsT+/r8pEBTZLPbOCuYEw1LNcVlFDvGdS7c1mTa8=";
+          hash = "sha256-qeSRLAAXI1lDxIFkQMr6PlwGPENuB9EOwZB4Aha1aN4=";
         };
       };
     in
