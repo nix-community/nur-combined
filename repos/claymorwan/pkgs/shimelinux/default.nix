@@ -16,13 +16,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "shimelinux";
-  version = "1.5.1";
+  version = "1.5.3";
 
   src = fetchFromGitHub {
     owner = "BujjuIsABee";
     repo = "shimelinux";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Ps0SIE68JO9Ghom67VmWD2F1JpcNRb2O+xwZYY2+rvM=";
+    hash = "sha256-hLmhxL/1LI08JpFmiK+SVwYO6ebmUwuRVJlBpxDDTMo=";
   };
 
   nativeBuildInputs = [
@@ -47,7 +47,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     src = "${finalAttrs.src}/shimelinux_wayland";
-    hash = "sha256-2MaG8P/HEF7qCvvepMwSHQHGaWCs6PqeXXwIBXR+QBw=";
+    hash = "sha256-4GCEOXmw9a58lpwmdMnv+Cmawo1yYLBL6FbdIPaY8pk=";
   };
 
   cargoRoot = "shimelinux_wayland";
