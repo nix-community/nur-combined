@@ -353,12 +353,12 @@
             "name": null,
             "owner": "monosans",
             "repo": "pyromark",
-            "rev": "v0.10.12",
-            "sha256": "sha256-AEgBpvO7cde3iqJe86RzuPWsQKUP9/zY+pHgd2p/Nps=",
+            "rev": "v0.10.13",
+            "sha256": "sha256-KHcKSsa+dSM6z3oQ4mIXgX3zKbrphfYMwCQD5Sjo6u8=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v0.10.12"
+        "version": "v0.10.13"
     },
     "qingjian": {
         "cargoLock": null,
@@ -492,11 +492,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-HuSUFR/3/Npyb67Yz20Tu7G6PQuqaWUZI9xSgfjNuXI=",
+            "sha256": "sha256-zg+AmlIceZ1buSlbhEOEKt56ykCZ/X39/JIcu8G6RIA=",
             "type": "url",
-            "url": "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.17/vaults3-linux-amd64.tar.gz"
+            "url": "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.21/vaults3-linux-amd64.tar.gz"
         },
-        "version": "5.0.17"
+        "version": "5.0.21"
     },
     "vaults3-linux-arm64": {
         "cargoLock": null,
@@ -507,11 +507,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-WC0ctmAaH+eV6RolEloB0l61/oBDR3hQE/4JkVWzdLk=",
+            "sha256": "sha256-/eTk79dc1EH8v0MAbItiOAS0mT5ErChcYU63CUBShxM=",
             "type": "url",
-            "url": "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.17/vaults3-linux-arm64.tar.gz"
+            "url": "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.21/vaults3-linux-arm64.tar.gz"
         },
-        "version": "5.0.17"
+        "version": "5.0.21"
     },
     "vertex": {
         "cargoLock": null,

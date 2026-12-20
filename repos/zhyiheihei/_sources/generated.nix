@@ -178,12 +178,12 @@
   };
   pyromark = {
     pname = "pyromark";
-    version = "v0.10.12";
+    version = "v0.10.13";
     src = fetchFromGitHub {
       owner = "monosans";
       repo = "pyromark";
-      tag = "v0.10.12";
-      hash = "sha256-AEgBpvO7cde3iqJe86RzuPWsQKUP9/zY+pHgd2p/Nps=";
+      tag = "v0.10.13";
+      hash = "sha256-KHcKSsa+dSM6z3oQ4mIXgX3zKbrphfYMwCQD5Sjo6u8=";
     };
   };
   qingjian = {
@@ -250,18 +250,18 @@
   };
   vaults3-linux-amd64 = {
     pname = "vaults3-linux-amd64";
-    version = "5.0.17";
+    version = "5.0.21";
     src = fetchurl {
-      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.17/vaults3-linux-amd64.tar.gz";
-      hash = "sha256-HuSUFR/3/Npyb67Yz20Tu7G6PQuqaWUZI9xSgfjNuXI=";
+      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.21/vaults3-linux-amd64.tar.gz";
+      hash = "sha256-zg+AmlIceZ1buSlbhEOEKt56ykCZ/X39/JIcu8G6RIA=";
     };
   };
   vaults3-linux-arm64 = {
     pname = "vaults3-linux-arm64";
-    version = "5.0.17";
+    version = "5.0.21";
     src = fetchurl {
-      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.17/vaults3-linux-arm64.tar.gz";
-      hash = "sha256-WC0ctmAaH+eV6RolEloB0l61/oBDR3hQE/4JkVWzdLk=";
+      url = "https://github.com/Kodiqa-Solutions/VaultS3/releases/download/v5.0.21/vaults3-linux-arm64.tar.gz";
+      hash = "sha256-/eTk79dc1EH8v0MAbItiOAS0mT5ErChcYU63CUBShxM=";
     };
   };
   vertex = {
