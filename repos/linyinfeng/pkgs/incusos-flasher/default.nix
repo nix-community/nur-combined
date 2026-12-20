@@ -9,13 +9,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "incusos-flasher";
-  version = "202612192303-unstable-2026-12-20";
+  version = "202612202004-unstable-2026-12-20";
 
   src = fetchFromGitHub {
     owner = "lxc";
     repo = "incus-os";
-    rev = "64fac91512b43263e6125edc4d51629f52bb66f8";
-    hash = "sha256-3FCZdhvA3Jkx7SdWFnxJwqHWQKfPRu+h2EIilv1wfM0=";
+    rev = "215880a24303224727130f999b6848c3422492ce";
+    hash = "sha256-DDWOJPeRdAC+5NepIaA8b4DDSzEQfxY5CBaJSD6QpZY=";
   };
 
   modRoot = "incus-osd";
