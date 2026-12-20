@@ -29,12 +29,12 @@
 }:
 
 let
-  version = "0.1.258";
+  version = "0.1.266";
   src = fetchFromGitHub {
     owner = "MormonFTP-hub";
     repo = "gt5-recomp";
-    rev = "8cbfabf4dfd01b21957211ab8bfe297c40eb5d73";
-    hash = "sha256-a9pYFX4X646QDrpTf+WroOXuWby0ju6n68JFCi3DaDQ=";
+    rev = "735eaf28f5fba40a92b2ff870cf8125d726afbe0";
+    hash = "sha256-SDfqPD2Jnjs3cfxW2A2/0x5BSNIn/oVyMqeh+SGtsq8=";
   };
   ps3recomp = fetchFromGitHub {
     owner = "sp00nznet";

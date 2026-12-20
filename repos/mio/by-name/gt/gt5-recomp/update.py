@@ -7,6 +7,7 @@ import urllib.request
 from pathlib import Path
 
 PACKAGE_OVERRIDE = os.environ.get("GT5_RECOMP_PACKAGE")
+TAG_OVERRIDE = os.environ.get("GT5_RECOMP_TAG")
 OWNER = "MormonFTP-hub"
 REPO = "gt5-recomp"
 PS3_OWNER = "sp00nznet"
@@ -34,8 +35,10 @@ def archive_hash(owner, repo, revision):
 
 def main():
     package = Path(PACKAGE_OVERRIDE) if PACKAGE_OVERRIDE else Path(run("git", "rev-parse", "--show-toplevel")) / "by-name/gt/gt5-recomp/package.nix"
-    release = fetch_json(f"https://api.github.com/repos/{OWNER}/{REPO}/releases/latest")
-    tag = release["tag_name"]
+    tag = TAG_OVERRIDE
+    if tag is None:
+        release = fetch_json(f"https://api.github.com/repos/{OWNER}/{REPO}/releases/latest")
+        tag = release["tag_name"]
     refs = run(
         "git",
         "ls-remote",
