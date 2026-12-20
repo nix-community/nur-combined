@@ -106,10 +106,10 @@
     };
     "reduxdevtools" = buildMozillaXpiAddon {
       pname = "reduxdevtools";
-      version = "3.2.12";
+      version = "3.2.13";
       addonId = "extension@redux.devtools";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5141168/reduxdevtools-3.2.12.xpi";
-      sha256 = "0ea0b00c23ea302ea6145a29e8c28fd5c94145dfbeab18016744fe597da1045a";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5434330/reduxdevtools-3.2.13.xpi";
+      sha256 = "6cffff505cab41cae045eac8cf0ad1a37314d85fb49290f9e8ca1975ec67f5de";
       meta = with lib;
       {
         homepage = "https://github.com/reduxjs/redux-devtools";
