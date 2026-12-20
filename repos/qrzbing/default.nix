@@ -60,4 +60,5 @@ in
       aarch64-linux = sources.winc-aarch64-linux;
     };
   };
+  wpsoffice-365 = pkgs.callPackage ./pkgs/uncategorized/wpsoffice-365 { };
 }

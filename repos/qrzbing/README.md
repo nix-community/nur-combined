@@ -39,7 +39,7 @@ nix.settings = {
 <!-- PACKAGES_TABLE_START -->
 
 <details open>
-<summary>Package set: (Uncategorized) (10 packages)</summary>
+<summary>Package set: (Uncategorized) (11 packages)</summary>
 
 | State | Path | Name | Version | Description |
 | ----- | ---- | ---- | ------- | ----------- |
@@ -53,6 +53,7 @@ nix.settings = {
 |  | `star-rail-grub-theme-firefly-cn` | [star-rail-grub-theme-firefly-cn](https://github.com/voidlhf/StarRailGrubThemes) | 20261121-044459 | Honkai: Star Rail Firefly (CN) GRUB2 theme |
 |  | `tiny-dlna` | [tiny-dlna](https://github.com/mitnk/tiny-dlna) | 0-unstable-2026-11-30 | Tiny DLNA sender and receiver |
 |  | `winc` | [winc](https://github.com/DEEIX-AI/Winc) | 0.3.798 | Desktop code and text editor built with Rust and its own rendering engine |
+| `Unfree` | `wpsoffice-365` | [wpsoffice-365](https://365.wps.cn) | 12.1.2.30327 | WPS 365 Office Suite (Writer, Presentation, Spreadsheets, and PDF) |
 </details>
 
 <details open>
