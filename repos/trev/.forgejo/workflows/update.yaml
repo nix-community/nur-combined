@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout
-        uses: spotdemo4/better-checkout@d44e490a0dce276fb597c634b1cdb5ffc1b26dfc # v0.17.0
+        uses: spotdemo4/better-checkout@5a87a5d37e4a5fd0a8d68d7babd005c38b7a233d # v0.18.0
         with:
           token: ${{ secrets.DOCTOR_TOKEN }}
           fetch-depth: 0
