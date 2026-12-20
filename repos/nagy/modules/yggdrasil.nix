@@ -69,11 +69,13 @@ in
       group = "wheel";
       package = lib.mkDefault (
         pkgs.yggdrasil.overrideAttrs {
-          src = pkgs.fetchurl {
-            url = "https://github.com/nagy/yggdrasil-go/archive/6cd2de78db5780bb82d2dfdc9904dd838e2ea8e4.tar.gz";
-            hash = "sha256-ZKTuCOATSoMLvK/rsMOFfE6TZChAf1YAFsZuQs4jZPI=";
+          src = pkgs.fetchFromGitHub {
+            owner = "nagy";
+            repo = "yggdrasil-go";
+            rev = "826ed076e015049012eb4bb4c709e996ba00fee7";
+            hash = "sha256-fj9vjvyIx9KmU43EXCqXlG54qvT/EExZpZJVPqb3BWY=";
           };
-          vendorHash = "sha256-sp1wN3ySHg1dx/PeGGvc7h1CaWM0NBeBSqAJQpgXdG8=";
+          vendorHash = "sha256-uPU4UyARoCd/vM8Buc2TXeS2PBrmPuH2eesssoyE+ZY=";
         }
       );
       settings = {

@@ -3,18 +3,19 @@
   python3,
   fetchFromGitHub,
   nix-update-script,
+  versionCheckHook,
 }:
 
 python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "a0lite";
-  version = "0.16.0";
+  version = "0.17.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "agent0ai";
     repo = "a0lite";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Nx3GRPryEXfPS/E1T0DLNSw2YNz//k6iLFKGQBsXBKQ=";
+    hash = "sha256-WBs0YiQGw5TDfW8cuCsCaAug8J+mHDonoN2mgo+FqJQ=";
   };
 
   build-system = [
@@ -30,6 +31,11 @@ python3.pkgs.buildPythonApplication (finalAttrs: {
   pythonImportsCheck = [
     "a0lite"
   ];
+
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  versionCheckProgramArg = "/info";
+  versionCheckKeepEnvironment = [ "HOME" ];
+  doInstallCheck = true;
 
   passthru.updateScript = nix-update-script { };
 

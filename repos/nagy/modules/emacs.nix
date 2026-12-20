@@ -89,12 +89,16 @@ in
 
     nixpkgs.overlays = lib.mkIf cfg.useEmacsOverlay [
       (import (
-        builtins.fetchTarball {
+        builtins.fetchTree {
           # updated 2026-12-11
-          # to update: curl -s https://api.github.com/repos/nix-community/emacs-overlay/commits/master | head -2
-          url = "https://github.com/nix-community/emacs-overlay/archive/7e94718b98bb879cc0e5b27e8d7ee0c20ea71a40.tar.gz";
+          # to update rev: curl -s https://api.github.com/repos/nix-community/emacs-overlay/commits/master | head -2
+          # to update narHash: nix flake prefetch --json github:nix-community/emacs-overlay/<rev>
+          type = "github";
+          owner = "nix-community";
+          repo = "emacs-overlay";
+          rev = "7e94718b98bb879cc0e5b27e8d7ee0c20ea71a40";
           # Pinned, so pure evaluation works without a flake input.
-          sha256 = "0ka5naw77l0hy7ysjf1r2f5czlaglvwaix3mvy2n95vzkwdy4nsg";
+          narHash = "sha256-T1viG59/l2SF33X0qPimT9HPihM5OKn98RDQc7iyRU0=";
         }
       ))
     ];
