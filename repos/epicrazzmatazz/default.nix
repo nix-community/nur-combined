@@ -24,5 +24,14 @@
 
 		  # "color-icon-matrix barcode" implementation
 		  libcimbar = callPackage ./pkgs/libcimbar {};
+
+		  # C API for Coraza web application firewall
+		  libcoraza = callPackage ./pkgs/libcoraza {};
+
+		  # YouTube frontend
+		  flow-desktop = callPackage ./pkgs/flow-desktop {};
+
+		  # SSH GUI client
+		  sshpilot = callPackage ./pkgs/sshpilot {};
 	  };
   in self
