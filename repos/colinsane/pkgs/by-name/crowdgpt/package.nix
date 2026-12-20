@@ -13,25 +13,14 @@
 ### it may take ~20m before you see activity
 # > [INFO] [CODEC] server asks for [...]
 # followed by model downloads to ~/.local/share/crowdgpt
-#
-### set `OMP_NUM_THREADS=64` env var
-# else failure at runtime on 512thread CPU:
-# > OpenBLAS warning: precompiled NUM_THREADS exceeded, adding auxiliary array for thread metadata.
-# > Note that your application may still crash, if it is calling OpenBLAS from multiple threads in parallel
-# > To avoid this warning, please rebuild your copy of OpenBLAS with a larger NUM_THREADS setting
-# > or set the environment variable OMP_NUM_THREADS to 64 or lower
-# > zsh: segmentation fault (core dumped)   --headless --anon --no-tui
-#
-# TODO:
-# - [ ] ship the other .py files (crowd_*.py, etc).
-#       without these, i can only train the base model, not the MTP model, etc.
 {
   fetchFromGitHub,
+  gitUpdater,
   lib,
   python3,
   stdenv,
-  gitUpdater,
   versionCheckHook,
+  writableTmpDirAsHomeHook,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "crowdgpt";
@@ -69,13 +58,14 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   nativeCheckInputs = [
-    # python3.pkgs.pythonImportsCheckHook
+    python3.pkgs.pythonImportsCheckHook
     versionCheckHook
+    writableTmpDirAsHomeHook
   ];
 
-  # pythonImportsCheck = [
-  #   "crowdgpt"
-  # ];
+  pythonImportsCheck = [
+    "client"
+  ];
 
   # upstream keeps its state (checkpoints, weights, logs) in `checkpoints/` next to `client.py`;
   # patch to use xdg-based dirs instead:
@@ -84,12 +74,52 @@ stdenv.mkDerivation (finalAttrs: {
       --replace-fail \
         'CHECKPOINT_DIR = Path(__file__).resolve().parent / "checkpoints"' \
         'CHECKPOINT_DIR = Path(os.environ["XDG_DATA_HOME"]) / "crowdgpt/checkpoints" if "XDG_DATA_HOME" in os.environ else Path(os.environ.get("HOME", "~")) / ".local/share/crowdgpt/checkpoints"'
-    mv client.py crowdgpt
+    chmod +x client.py
 
+    # `crowdgpt` imports sibling modules (crowd_sparse, crowd_mtp, crowd_dash, ...) lazily.
+    # these are *all* strictly optional.
+    # - (crowd_dash): required by the web UI.
+    # - ~crowd_diloco~: dead code; previously a CROWDGPT_PARADIGM option?
+    # - (crowd_dust): optional paradigm
+    # - ~crowd_jepa~: dead code
+    # - (crowd_mosaic): optional paradigm
+    # - crowd_mtp: imported by client.py to train not just the model weights, but also the MTP portion.
+    # - (crowdgpt_ng): used by crowd_diloco.py
+    # - crowd_paradigm: abstraction over the optional "experiments"
+    #   - backprop", "solo", "relora", "dust", "mosaic"
+    # - (crowd_relora): optional paradigm
+    # - (crowd_solo): optional paradigm
+    # - **crowd_sparse**: cuts model weight uploads from ~1GB to ~125MB, after each round (only uploads the modified weights).
+    #   this one is heavily recommended; codebase alludes to it being required, even though it's not *technically* (yet?)
+    # - (crowd_web): optional web frontend, loaded by client.py
+    # - ~hivemind_*~: never used; dead/legacy code
+    # - (mx250_*): optimized routines specifically for NVIDIA MX250 card (never loaded elsewhere).
     cat > setup.py <<EOF
+    from pathlib import Path
     from setuptools import setup
-    setup(name='crowdgpt', scripts=["crowdgpt"], py_modules=[])
+
+    setup(
+        name='crowdgpt',
+        py_modules=[
+          'client',
+          'crowd_mtp',
+          'crowd_sparse',
+        ],
+    )
     EOF
+  '';
+
+  # postInstall = ''
+  #   # client.py loads its HTML template from its own directory
+  #   install -Dm644 client.html $out/${python3.sitePackages}/client.html
+  # '';
+
+  postFixup = ''
+    chmod +x $out/${python3.sitePackages}/client.py
+    wrapProgram() {
+      makeShellWrapper "$1" "$out/bin/crowdgpt" --inherit-argv0 "''${@:2}"
+    }
+    wrapPythonProgramsIn $out/${python3.sitePackages} "$out ''${pythonPath[*]}"
   '';
 
   makeWrapperArgs = [
@@ -99,18 +129,31 @@ stdenv.mkDerivation (finalAttrs: {
     "--set-default"
     "CROWDGPT_UPDATE_POLICY"
     "off"
+    # avoid a runtime crash on a 512thread CPU:
+    # > OpenBLAS warning: precompiled NUM_THREADS exceeded, adding auxiliary array for thread metadata.
+    # > Note that your application may still crash, if it is calling OpenBLAS from multiple threads in parallel
+    # > To avoid this warning, please rebuild your copy of OpenBLAS with a larger NUM_THREADS setting
+    # > or set the environment variable OMP_NUM_THREADS to 64 or lower
+    # > zsh: segmentation fault (core dumped)   --headless --anon --no-tui
+    # nixpkgs builds openblas with NUM_THREADS=64 since 2015.
+    # <https://github.com/nixos/nixpkgs/commit/c90744fcb502263497a7e07548a2f0a7e574d7a8>
+    # <repo:nixos/nixpkgs:pkgs/development/libraries/science/math/openblas/default.nix>
+    # <https://github.com/NixOS/nixpkgs/pull/8182>
+    # unclear why that value was chosen, nor what effect compiling openblas with a larger value here would really have.
+    # - does it bloat memory usage?
+    # - would it negatively affect workloads, by making the synchronization more expensive?
+    "--set-default"
+    "OMP_NUM_THREADS"
+    "64"
   ];
 
-  postFixup = ''
-    wrapPythonPrograms
-  '';
+  versionCheckKeepEnvironment = [ "HOME" ];
 
-  preInstallCheck = ''
-    export XDG_DATA_HOME=$(mktemp -d)
-    mkdir -p $XDG_DATA_HOME/crowdgpt
-    versionCheckKeepEnvironment=(XDG_DATA_HOME)
-    version=crowdgpt-client
-  '';
+  # preInstallCheck = ''
+  #   export XDG_DATA_HOME=$(mktemp -d)
+  #   mkdir -p $XDG_DATA_HOME/crowdgpt
+  #   versionCheckKeepEnvironment=(XDG_DATA_HOME)
+  # '';
 
   doCheck = true;
   doInstallCheck = true;

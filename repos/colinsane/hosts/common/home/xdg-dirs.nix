@@ -6,9 +6,13 @@
   # note that several of these are not actually standardized anywhere.
   # some are even non-conventional, like:
   # - XDG_PHOTOS_DIR: only works because i patch e.g. megapixels
+  #
+  # standard directories are described here:
+  # - <https://specifications.freedesktop.org/basedir/latest/#variables>
   sane.user.fs.".config/user-dirs.dirs".symlink.text = ''
     XDG_CACHE_HOME="$HOME/.cache"
     XDG_CONFIG_HOME="$HOME/.config"
+    XDG_DATA_HOME="$HOME/.local/share"
     XDG_STATE_HOME="$HOME/.local/state"
     XDG_DESKTOP_DIR="$HOME/.xdg/Desktop"
     XDG_DOCUMENTS_DIR="$HOME/dev"

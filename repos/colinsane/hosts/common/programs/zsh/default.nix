@@ -1,3 +1,6 @@
+# ZSH TIPS/DOCS:
+# - <https://wiki.archlinux.org/title/Zsh#Tips_and_tricks>
+#
 # zsh files/init order
 # - see `man zsh` => "STARTUP/SHUTDOWN FILES"
 # - /etc/zshenv

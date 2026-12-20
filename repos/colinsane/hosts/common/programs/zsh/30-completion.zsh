@@ -6,7 +6,7 @@
 
 autoload -U compinit
 
-typeset -U fpath  # dedupe entries
+typeset -U fpath # dedupe entries
 () {
   # fpath comes pre-initialized with one entry, containing just zsh's builtin functions.
   # prepend the XDG_DATA_DIRS items to it, so that the earliest XDG_DATA_DIR takes precedence over the latest.

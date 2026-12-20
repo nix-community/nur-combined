@@ -102,21 +102,25 @@ configureKeyboard() {
 }
 
 open_application() {
-  log "open_application: '$1'"
+  local appname=$1
+  shift
+  log "open_application: '$appname'"
   gdbus wait --session --timeout 5 org.freedesktop.portal.Desktop
   gdbus call --session --timeout 10 \
     --dest org.freedesktop.portal.Desktop \
     --object-path /org/freedesktop/portal/desktop \
     --method org.freedesktop.portal.DynamicLauncher.Launch \
-    "$1" {}
+    "$appname" {}
 }
 open_desktopFile() {
-  log "open_desktopFile: '$1'"
-  local target=$(tryAsDesktopFile "$1")
+  local path=$1
+  shift
+  log "open_desktopFile: '$path'"
+  local target=$(tryAsDesktopFile "$path")
   if [ -n "$target" ]; then
     open_application "$target"
   else
-    log "open_desktopFile: '$path' does not deref to anything in ~/.local/share/applications: falling back to heuristics"
+    log "open_desktopFile: '$path' does not deref to a known .desktop file (usually ~/.local/share/applications/*.desktop): falling back to heuristics"
     # assume that the deref'd name matches the application name.
     # there's nothing *guaranteeing* this, but i have yet to see it fail.
     local target=$(basename "$path")
@@ -124,9 +128,11 @@ open_desktopFile() {
   fi
 }
 open_file() {
+  local path=$1
+  shift
   # open the file, and then pass the fd to dbus
-  log "open_file: '$1'"
-  exec 3<"$1"
+  log "open_file: '$path'"
+  exec 3<"$path"
   gdbus wait --session --timeout 5 org.freedesktop.portal.Desktop
   gdbus call --session --timeout 10 \
     --dest org.freedesktop.portal.Desktop \
@@ -135,13 +141,15 @@ open_file() {
     "" 3 "{'ask': <false>}"
 }
 open_uri() {
-  log "open_uri: '$1'"
+  local uri=$1
+  shift
+  log "open_uri: '$uri'"
   gdbus wait --session --timeout 5 org.freedesktop.portal.Desktop
   gdbus call --session --timeout 10 \
     --dest org.freedesktop.portal.Desktop \
     --object-path /org/freedesktop/portal/desktop \
     --method org.freedesktop.portal.OpenURI.OpenURI \
-    "" "$1" "{'ask': <false>}"
+    "" "$uri" "{'ask': <false>}"
 }
 
 open() {
@@ -166,10 +174,13 @@ tryAsDesktopFile() {
   # .desktop filename (relative to ~/.local/share/applications) -- not by their full path.
   # therefore, see if this .desktop file is equivalent to anything in ~/.local/share/applications.
   local path="$1"
+  shift
   if [[ "${path:0:1}" != "/" ]]; then
     path="$PWD/$path"
   fi
-  if [[ "$path" == $HOME/.local/share/applications/*.desktop ]]; then
+  local xdg_home=${XDG_DATA_HOME:-$HOME/.local/share}
+  local applications_dir=$xdg_home/applications
+  if [[ "$path" == $applications_dir/*.desktop ]]; then
     echo $(basename "$path")
     return
   fi
@@ -183,7 +194,7 @@ tryAsDesktopFile() {
     fi
     tryAsDesktopFile "$target"
   else
-    log "tryAsDesktopFile: '$path' does not deref to anything in ~/.local/share/applications"
+    log "tryAsDesktopFile: '$path' does not deref to anything in '$applications_dir'"
   fi
 }
 
