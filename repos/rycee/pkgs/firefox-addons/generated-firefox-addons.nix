@@ -482,10 +482,10 @@
     };
     "archivebox-exporter" = buildMozillaXpiAddon {
       pname = "archivebox-exporter";
-      version = "3.3.30";
+      version = "3.3.33";
       addonId = "archivebox@tjhorner.dev";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5408974/archivebox_exporter-3.3.30.xpi";
-      sha256 = "9a63545556dc7c138b321965edb3037821a15117d9c923b55d24bc79beb2988f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5430943/archivebox_exporter-3.3.33.xpi";
+      sha256 = "414ec0d5c45237c9234c18c980ad7bc0ae1ce5526373ecd7cc05ed16be95e9a9";
       meta = with lib;
       {
         homepage = "https://extension.archivebox.io/";
@@ -1550,10 +1550,10 @@
     };
     "bramble" = buildMozillaXpiAddon {
       pname = "bramble";
-      version = "1.47.0";
+      version = "1.48.0";
       addonId = "firefox@bramble.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5424836/bramble-1.47.0.xpi";
-      sha256 = "2f78d3e74f4b2e88e697d864a1a351af66e12dc13635eb34645ff56cd31a2723";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5434595/bramble-1.48.0.xpi";
+      sha256 = "de0fa1e23f0f8218d78d8eb9972aea94bcd17113faf515eb41ef0e37d9ac1908";
       meta = with lib;
       {
         homepage = "https://bramble.sh";
@@ -1566,6 +1566,7 @@
           "idle"
           "clipboardWrite"
           "identity"
+          "webRequest"
           "<all_urls>"
         ];
         platforms = platforms.all;
@@ -1814,10 +1815,10 @@
     };
     "cardpointers-x" = buildMozillaXpiAddon {
       pname = "cardpointers-x";
-      version = "8.1.8";
+      version = "8.1.9";
       addonId = "firefox@cardpointers.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5386938/cardpointers_x-8.1.8.xpi";
-      sha256 = "f4d9ac883129f68e6afa4c96da8b5a8b9be06f0f99ac64ee0692708b9e7909f0";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5433417/cardpointers_x-8.1.9.xpi";
+      sha256 = "1128b82c859e790642cad51ff5e7895e22a7985f04f59b176e31852cadc76856";
       meta = with lib;
       {
         homepage = "https://cardpointers.com/";
@@ -2594,10 +2595,10 @@
     };
     "control-panel-for-youtube" = buildMozillaXpiAddon {
       pname = "control-panel-for-youtube";
-      version = "1.41.0";
+      version = "1.42.0";
       addonId = "control-panel-for-youtube@jbscript.dev";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5430609/control_panel_for_youtube-1.41.0.xpi";
-      sha256 = "a6f72da8970cc29456e4f7428d523e036e050534d3b94a3427bdaeac23de8161";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5435307/control_panel_for_youtube-1.42.0.xpi";
+      sha256 = "ed728050cd4ff66fb321a3f1fa29e23f9ba4a3db06d4132be2637c5ff6a1cfab";
       meta = with lib;
       {
         homepage = "https://soitis.dev/control-panel-for-youtube";
@@ -3266,10 +3267,10 @@
     };
     "dearrow" = buildMozillaXpiAddon {
       pname = "dearrow";
-      version = "2.3.11";
+      version = "2.3.12";
       addonId = "deArrow@ajay.app";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5397763/dearrow-2.3.11.xpi";
-      sha256 = "f3a644d54c0611118e2970aaee98530a408821a4f327a84d444806f0da158223";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5431401/dearrow-2.3.12.xpi";
+      sha256 = "404b48c58a45c00aaad4a3da48f81a500dc9d05fcf2f3a199532843f99b7d4e1";
       meta = with lib;
       {
         homepage = "https://dearrow.ajay.app";
@@ -5693,10 +5694,10 @@
     };
     "hover-zoom-plus" = buildMozillaXpiAddon {
       pname = "hover-zoom-plus";
-      version = "1.1.20";
+      version = "1.1.21";
       addonId = "{92e6fe1c-6e1d-44e1-8bc6-d309e59406af}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5394119/hover_zoom_plus-1.1.20.xpi";
-      sha256 = "d8dc8cbdcea6181526521e1630cf53840076f30f9d054aa8e55b43c508834e82";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5433654/hover_zoom_plus-1.1.21.xpi";
+      sha256 = "a22f5d575500a95f83542473039ab73056d906ddc854c060aa5fc436d3800656";
       meta = with lib;
       {
         homepage = "https://github.com/extesy/hoverzoom/";
@@ -5937,6 +5938,7 @@
           "*://*.amazon.sg/*"
           "*://*.ebay.at/*"
           "*://*.ebay.be/*"
+          "*://*.ebay.ca/*"
           "*://*.ebay.ch/*"
           "*://*.ebay.co.th/*"
           "*://*.ebay.co.uk/*"
@@ -5944,6 +5946,7 @@
           "*://*.ebay.com.hk/*"
           "*://*.ebay.com.my/*"
           "*://*.ebay.com.sg/*"
+          "*://*.ebay.com.tw/*"
           "*://*.ebay.com/*"
           "*://*.ebay.de/*"
           "*://*.ebay.es/*"
@@ -6560,6 +6563,23 @@
           "*://*.printables.com/*"
           "*://*.erome.com/*"
           "*://*.otempo.com.br/*"
+          "*://*.publico.pt/*"
+          "*://*.observador.pt/*"
+          "*://*.cmjornal.pt/*"
+          "*://*.record.pt/*"
+          "*://*.sabado.pt/*"
+          "*://*.flash.pt/*"
+          "*://*.jornaldenegocios.pt/*"
+          "*://*.maxima.pt/*"
+          "*://*.jn.pt/*"
+          "*://*.ojogo.pt/*"
+          "*://*.tsf.pt/*"
+          "*://*.dn.pt/*"
+          "*://*.abola.pt/*"
+          "*://*.noticiasaominuto.com/*"
+          "*://*.rr.pt/*"
+          "*://*.radiocomercial.pt/*"
+          "*://*.sapo.pt/*"
           "*://*.listal.com/*"
           "*://*.sankaku.app/*"
           "*://*.vinted.com/*"
@@ -6588,9 +6608,40 @@
           "*://*.vinted.se/*"
           "*://*.vinted.si/*"
           "*://*.vinted.sk/*"
+          "*://*.olx.pt/*"
+          "*://*.olx.bg/*"
+          "*://*.olx.pl/*"
+          "*://*.olx.ro/*"
+          "*://*.olx.ua/*"
+          "*://*.standvirtual.com/*"
+          "*://*.imovirtual.com/*"
+          "*://*.otomoto.pl/*"
+          "*://*.otodom.pl/*"
+          "*://*.autovit.ro/*"
+          "*://*.storia.ro/*"
+          "*://*.custojusto.pt/*"
+          "*://casa.sapo.pt/*"
+          "*://*.supercasa.pt/*"
+          "*://*.idealista.com/*"
+          "*://*.idealista.pt/*"
+          "*://*.worten.pt/*"
+          "*://*.continente.pt/*"
+          "*://*.auchan.pt/*"
+          "*://*.wook.pt/*"
+          "*://*.bertrand.pt/*"
+          "*://*.bol.pt/*"
           "*://gemini.google.com/*"
           "*://chatgpt.com/*"
           "*://chat.openai.com/*"
+          "*://*.rtp.pt/*"
+          "*://*.sic.pt/*"
+          "*://*.sicnoticias.pt/*"
+          "*://*.expresso.pt/*"
+          "*://opto.sic.pt/*"
+          "*://*.iol.pt/*"
+          "*://*.filmin.pt/*"
+          "*://*.filmin.es/*"
+          "*://*.filmtwist.pt/*"
         ];
         platforms = platforms.all;
       };
@@ -7408,10 +7459,10 @@
     };
     "keepassxc-browser" = buildMozillaXpiAddon {
       pname = "keepassxc-browser";
-      version = "1.10.4.1";
+      version = "1.10.5";
       addonId = "keepassxc-browser@keepassxc.org";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5078406/keepassxc_browser-1.10.4.1.xpi";
-      sha256 = "ae41157a3f017b0773abba2097d5b0056241631d0a38ad36d68d0b24b1a409c1";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5433959/keepassxc_browser-1.10.5.xpi";
+      sha256 = "9fd78c9a71d998fe66976db4baa51a65d317a2eb87075fb9040cebd3755710c1";
       meta = with lib;
       {
         homepage = "https://keepassxc.org/";
@@ -7483,10 +7534,10 @@
     };
     "kiss-translator" = buildMozillaXpiAddon {
       pname = "kiss-translator";
-      version = "2.2.9";
+      version = "2.2.10";
       addonId = "{fb25c100-22ce-4d5a-be7e-75f3d6f0fc13}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5396322/kiss_translator-2.2.9.xpi";
-      sha256 = "86f18504c68b500c20b825c00982c248488a2cd8358e9eb17a01101cf8f5703f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5431692/kiss_translator-2.2.10.xpi";
+      sha256 = "32d62e227390e86872e85ada740021c7cd0709f443aae8660bc72fce2e918c16";
       meta = with lib;
       {
         homepage = "https://github.com/fishjar/kiss-translator";
@@ -13706,10 +13757,10 @@
     };
     "reduxdevtools" = buildMozillaXpiAddon {
       pname = "reduxdevtools";
-      version = "3.2.12";
+      version = "3.2.13";
       addonId = "extension@redux.devtools";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5141168/reduxdevtools-3.2.12.xpi";
-      sha256 = "0ea0b00c23ea302ea6145a29e8c28fd5c94145dfbeab18016744fe597da1045a";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5434330/reduxdevtools-3.2.13.xpi";
+      sha256 = "6cffff505cab41cae045eac8cf0ad1a37314d85fb49290f9e8ca1975ec67f5de";
       meta = with lib;
       {
         homepage = "https://github.com/reduxjs/redux-devtools";
@@ -18710,10 +18761,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.19";
+      version = "18.12.21";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5429708/youtube_subscription_groups-18.12.19.xpi";
-      sha256 = "1dd0677d29e242465066fdbd426195979c6181bc1e208d1cf0270b28f874d923";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5432289/youtube_subscription_groups-18.12.21.xpi";
+      sha256 = "cdc5bcce8a67b57640280664f69c2fdab73c55c40c0a6594679acddc865db9d6";
       meta = with lib;
       {
         homepage = "https://pockettube.io";
