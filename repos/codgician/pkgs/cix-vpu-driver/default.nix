@@ -31,6 +31,10 @@ stdenv.mkDerivation (finalAttrs: {
   # build directly from `driver/` using the in-tree Kbuild.
   sourceRoot = "${finalAttrs.src.name}/driver";
 
+  patches = [
+    ./strscpy.patch
+  ];
+
   nativeBuildInputs = [ kmod ] ++ kernel.moduleBuildDependencies;
 
   hardeningDisable = [
