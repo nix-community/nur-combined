@@ -169,9 +169,19 @@ the competing nix-index Bash and Zsh handlers to off.
 
 ## NUR compatibility
 
-This repository is **not registered in NUR**. The root `default.nix` takes
-`pkgs` and returns the four packages plus `homeModules`. To try the entry
-point from a local checkout, use the following in Home Manager.
+This repository is registered in NUR as [crowcat75](https://nur.nix-community.org/repos/crowcat75/).
+The registration was merged in [NUR PR #1316](https://github.com/nix-community/NUR/pull/1316).
+
+With the [NUR overlay](https://github.com/nix-community/NUR#using-flakes)
+enabled, packages can be referenced in NixOS or Home Manager, for example.
+
+```nix
+home.packages = [ pkgs.nur.repos.crowcat75.nem ];
+```
+
+The root `default.nix` accepts `pkgs` and exposes `nem`, `r2dec`,
+`r2ghidra`, `jscpd` and `homeModules`. For a local checkout, the entry
+point can also be imported directly in Home Manager.
 
 ```nix
 { pkgs, ... }:
