@@ -17,7 +17,7 @@ buildGoModule (finalAttrs: {
   vendorHash = "sha256-+PxkdVg2Q6PuCujG4bbisDi0CnojjmpJmgYGCcRLcLc=";
 
   meta = {
-    description = "Cache busting for Go by using file hashes.";
+    description = "Cache busting for Go by using file hashes";
     longDescription = "Hashets (a portmanteau of 'hash' and 'assets') is a utility for handling cache busting of static assets. It works by adding the hash of the file's contents to the file name.";
     homepage = "http://github.com/mavolin/hashets";
     license = lib.licenses.mit;

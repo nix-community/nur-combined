@@ -8,7 +8,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    systems.url = "github:nix-systems/default";
     # keep-sorted end
   };
 
@@ -18,24 +17,28 @@
       # keep-sorted start
       git-hooks,
       nixpkgs,
-      systems,
       # keep-sorted end
     }@inputs:
     let
-      forAllSystems = nixpkgs.lib.genAttrs (import systems);
+      forAllSystems = nixpkgs.lib.genAttrs nixpkgs.lib.systems.flakeExposed;
+      pkgsFor =
+        system:
+        import nixpkgs {
+          inherit system;
+        };
     in
     {
       legacyPackages = forAllSystems (
         system:
         import ./default.nix {
-          pkgs = import nixpkgs { inherit system; };
+          pkgs = pkgsFor system;
         }
       );
       packages = forAllSystems (
         system: nixpkgs.lib.filterAttrs (_: v: nixpkgs.lib.isDerivation v) self.legacyPackages.${system}
       );
-      nixosModules = import ./nixos-modules;
-      homeModules = import ./home-modules;
+      nixosModules = import ./nixos-modules { inherit (nixpkgs) lib; };
+      homeModules = import ./home-modules { inherit (nixpkgs) lib; };
 
       formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt);
 
@@ -63,7 +66,7 @@
       devShells = forAllSystems (system: {
         default =
           let
-            pkgs = nixpkgs.legacyPackages.${system};
+            pkgs = pkgsFor system;
             inherit (self.checks.${system}.pre-commit-check) shellHook enabledPackages;
           in
           pkgs.mkShell {

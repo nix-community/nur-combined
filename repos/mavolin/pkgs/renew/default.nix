@@ -18,6 +18,9 @@
   jetbrains, # jetbrains.jdk fixes UI issues under wayland
   # keep-sorted end
 }:
+let
+  jdk = jetbrains.jdk;
+in
 stdenv.mkDerivation (finalAttrs: {
   pname = "renew";
   version = "5.0";
@@ -37,7 +40,7 @@ stdenv.mkDerivation (finalAttrs: {
     # keep-sorted end
   ];
 
-  buildInputs = [ jetbrains.jdk ];
+  buildInputs = [ jdk ];
 
   patches = [
     ./build.gradle.patch
@@ -141,6 +144,7 @@ stdenv.mkDerivation (finalAttrs: {
     homepage = "http://renew.de";
     changelog = "https://www.informatik.uni-hamburg.de/TGI/renew/history.html";
     license = lib.licenses.lgpl21;
+    platforms = jdk.meta.platforms;
     mainProgram = "renew";
   };
 })
