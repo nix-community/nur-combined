@@ -46,6 +46,7 @@ in
       new_user_displayname_suffix = "";
       ip_lookup_strategy = 5;
       log_colors = false;
+      federation_timeout = 15;
     };
   };
 

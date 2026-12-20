@@ -84,6 +84,10 @@
     saturn4-bridge
   '';
 
+  # add as a local configuration source in PrusaSlicer's wizard
+  environment.etc."PrusaSlicer/uvtools-sla.zip".source =
+    "${pkgs.prusa-slicer-uvtools-profiles}/share/PrusaSlicer/uvtools-sla.zip";
+
   services.power-profiles-daemon.enable = true;
 
   networking.firewall.enable = false;
