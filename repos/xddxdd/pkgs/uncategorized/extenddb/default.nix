@@ -10,16 +10,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "extenddb";
-  version = "1.2.0";
+  version = "1.3.0";
   src = fetchFromGitHub {
     owner = "ExtendDB";
     repo = "extenddb";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-3cWTTFsTPlX5HnEYjAKllDTxQj+lqMa5B6pMy2FHRpA=";
+    hash = "sha256-So3KeF3ReBjLZdCDh2NMer0NokOZfwvopVrqEZCv42o=";
   };
   __structuredAttrs = true;
   strictDeps = true;
-  cargoHash = "sha256-PuoT35RNMyuzdnQ3uuNO7FZXJVWekfvE5rour4sQugk=";
+  cargoHash = "sha256-2LpF+igIpsob1qLZVAzZNXxTcKXkMmnmrS8bdiL+dCA=";
 
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [
