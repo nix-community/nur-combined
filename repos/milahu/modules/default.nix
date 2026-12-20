@@ -11,6 +11,8 @@
 
     deluge = ../nixos/modules/services/torrent/deluge.nix;
 
+    leasehold = ../nixos/modules/services/scheduling/leasehold.nix;
+
   };
 
 }
