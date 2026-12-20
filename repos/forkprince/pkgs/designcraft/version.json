@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.22.0",
+  "version": "0.23.0",
   "platforms": {
     "aarch64-darwin": {
       "file": "designcraft-{version}-macos-universal.dmg",
-      "hash": "sha256-Rq2cmCbsWRXUaC0ita3W2rluNLSxrne9rsIoRBLdNEM="
+      "hash": "sha256-apSArD8jZvsQ/Gxq36PfEv/pmYHNPETYF7CkflK9KnU="
     },
     "x86_64-linux": {
       "file": "designcraft-{version}-linux-x86_64.AppImage",
-      "hash": "sha256-+EjUZ+RixAjcqxZtcPTBtKhHzA0pdeWTRB8D11Kn76Q="
+      "hash": "sha256-tlTRLQMt7PWjPV7ZoG3YhDv5ZjGMHHEtdPxbVcvYDSY="
     },
     "aarch64-linux": {
       "file": "designcraft-{version}-linux-aarch64.AppImage",
-      "hash": "sha256-7c5lBK6BhGwQxKKFM83mU5/zSEz2n+dn0BHa14Ne+9k="
+      "hash": "sha256-ur6Vi0BndBJHK7oLshcdIxu8fV/0aBxdMQMuZm3q3Eg="
     }
   }
 }

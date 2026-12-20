@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.55.0",
+  "version": "0.55.1",
   "platforms": {
     "aarch64-darwin": {
       "file": "sonora-v{version}-macos.dmg",
-      "hash": "sha256-0d3C7kirjkTxkAckNNP6B8yySyHHx86mB57MYF0qW5E="
+      "hash": "sha256-XzYzCnEgebKjh/TOlpo0ZP/TevwGS0PZolpacV9SNjY="
     },
     "x86_64-linux": {
       "file": "sonora-v{version}-x86_64.AppImage",
-      "hash": "sha256-Ra2w8+zpHoxFwk9vgnqtyn/Lnmpu3OgfDK0+ghZNfDU="
+      "hash": "sha256-oEe4G+ATzIPZqAd0cVTJTiIlauz01O1wyy4dCTDvE/s="
     },
     "aarch64-linux": {
       "file": "sonora-v{version}-aarch64.AppImage",
-      "hash": "sha256-19zD8sORiLUPz0jUipbBTgpiy2HDbt83IX/xeqFnhx8="
+      "hash": "sha256-cX1mGqlQYX62zVxf1/e99Oq4w8GrBcSqC8VBggWpMx8="
     }
   }
 }
