@@ -2164,8 +2164,8 @@
             "url": "https://github.com/nooneknowspeter/nurpkgs"
         },
         "nosugarcoffee": {
-            "rev": "e0d90abfb83ab171530a04047957732e70219689",
-            "sha256": "0nqmvf9jrh0zkrwajcwkw2czzj5ynqfy90n9y6x0ssc96kpf5xd0",
+            "rev": "0bc82daefdbcee16f3fd8302c1d7e7ec231268cd",
+            "sha256": "0z7f0d971a71ck214hwgn4im9ygdxh5rsn62g0djzxc0przyfn0f",
             "url": "https://github.com/NoSugarCoffee/nur-packages"
         },
         "nousefreak": {
@@ -2598,11 +2598,6 @@
             "rev": "a744f648fc4ed8a8b461f0847e9f800077919881",
             "sha256": "1ryyc11hj9szq9zwl913vd3waiyfass792c0s6c0shpxdmp45rk2",
             "url": "https://github.com/SCOTT-HAMILTON/nur-packages"
-        },
-        "shelvacu": {
-            "rev": "cc546002400302da9d0e7de20ae9b268c5a7f839",
-            "sha256": "0qin0qg5p3wpk2cwg9jad3bakkc0jhc4fi0im004k3d0l3d133az",
-            "url": "https://git.uninsane.org/shelvacu/nix-stuff"
         },
         "shirok1": {
             "rev": "0eaa764bd3bc0d6212130d89c0f9a9a3ffd81515",
