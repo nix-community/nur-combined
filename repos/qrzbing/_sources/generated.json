@@ -53,11 +53,11 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-6vrx0s2C3lf78jYVI+BEGOHRV+T6jbXLlr2svYTdh2w=",
+            "sha256": "sha256-eXzKfPTCIvqJ5e9q3Fct2+YDIoo/JOUKdUDtSwLFhvY=",
             "type": "url",
-            "url": "https://github.com/DEEIX-AI/Winc/releases/download/v0.3.798/Winc-0.3.798-linux-arm64.deb"
+            "url": "https://github.com/DEEIX-AI/Winc/releases/download/v0.3.978/Winc-0.3.978-linux-arm64.deb"
         },
-        "version": "0.3.798"
+        "version": "0.3.978"
     },
     "winc-x86_64-linux": {
         "cargoLock": null,
@@ -68,10 +68,10 @@
         "pinned": false,
         "src": {
             "name": null,
-            "sha256": "sha256-xqbS5uH6xoKpB/FukaVncHRW7Xll2WfCqGakw+61+3Y=",
+            "sha256": "sha256-S69y1FWUhPCOqodxHkt2rKoZ8DrvS+8a5cD1fpLc7eU=",
             "type": "url",
-            "url": "https://github.com/DEEIX-AI/Winc/releases/download/v0.3.798/Winc-0.3.798-linux-x64.deb"
+            "url": "https://github.com/DEEIX-AI/Winc/releases/download/v0.3.978/Winc-0.3.978-linux-x64.deb"
         },
-        "version": "0.3.798"
+        "version": "0.3.978"
     }
 }
