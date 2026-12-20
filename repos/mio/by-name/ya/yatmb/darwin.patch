@@ -232,7 +232,7 @@ diff -ruN a/runtime/ov_movie.c b/runtime/ov_movie.c
 diff -ruN a/runtime/platform/darwin.c b/runtime/platform/darwin.c
 --- a/runtime/platform/darwin.c	1970-01-01 10:00:00
 +++ b/runtime/platform/darwin.c	2026-12-19 18:16:13
-@@ -0,0 +1,1388 @@
+@@ -0,0 +1,1382 @@
 +// macOS implementation of platform.h: pthreads, Mach time and memory queries, pthread rwlocks and condition
 +// variables allocated lazily from zero-initialised storage, POSIX files, mach_vm_region for fixed reservations and
 +// Mach exceptions for faults. There is no write watch on macOS: plat_mem_written reports UINT64_MAX and the back end
@@ -273,8 +273,6 @@ diff -ruN a/runtime/platform/darwin.c b/runtime/platform/darwin.c
 +#include <SDL3/SDL_clipboard.h>
 +
 +#include "platform.h"
-+
-+extern char **environ;
 +
 +// ---- threads
 +
@@ -1790,13 +1788,6 @@ diff -ruN a/tools/build_game.py b/tools/build_game.py
  else:
      # -no-pie: the lifted modules' function tables (hundreds of thousands of pointers) need no load-time relocation.
      # $ORIGIN: a libSDL3.so.0 next to totk comes before the system's (the release's portable folder).
-@@ -281,6 +288,8 @@
-     stem = name.rsplit('.', 1)[0]
-     if WIN:
-         return stem.endswith('_sdl') or name == 'linux.c'
-+    if IS_DARWIN:
-+        return stem.endswith('_win') or name in ('win32.c', 'linux.c') or name.endswith('.rc')
-     return stem.endswith('_win') or name == 'win32.c' or name.endswith('.rc')
  
  
 @@ -381,15 +390,16 @@

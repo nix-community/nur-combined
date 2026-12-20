@@ -26,6 +26,14 @@
              count, size, dt = romfs_index.write(paths['romfs'], out)
              print(f'romfs index: {count} files, {mib(size)}, {dt:.1f} s')
          else:
+--- a/tools/build_game.py
++++ b/tools/build_game.py
+@@ -283,1 +283,1 @@
+-        return stem.endswith('_sdl') or name == 'linux.c'
++        return stem.endswith('_sdl') or name in ('linux.c', 'darwin.c')
+@@ -284,1 +284,1 @@
+-    return stem.endswith('_win') or name == 'win32.c' or name.endswith('.rc')
++    return stem.endswith('_win') or name == 'win32.c' or name.endswith('.rc') or (name == 'linux.c' if sys.platform == 'darwin' else name == 'darwin.c')
 --- a/runtime/cfg.c
 +++ b/runtime/cfg.c
 @@ -760,6 +760,12 @@
