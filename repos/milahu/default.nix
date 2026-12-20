@@ -756,6 +756,8 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
         pkgs-camoufox = callPackage ./pkgs/by-name/ca/camoufox-unwrapped/package.nix { };
       };
 
+      leasehold = callPackage ./pkgs/development/python-modules/leasehold { };
+
     #}))); # python3.pkgs
 
   #}))); # python3
@@ -809,6 +811,8 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
   pdf-toc = python3Packages.pdf-toc;
 
   fsindex = python3Packages.fsindex;
+
+  leasehold = python3Packages.leasehold;
 
   deno = pkgs.deno // {
     pkgs = (pkgs.deno.pkgs or {}) // (
