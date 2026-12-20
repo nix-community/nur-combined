@@ -293,6 +293,8 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
         ctranslate2-cpp = pkgs.ctranslate2;
       };
 
+      argos-translate-files = callPackage ./pkgs/development/python-modules/argos-translate-files { };
+
       gnumake-tokenpool = callPackage ./pkgs/python3/pkgs/gnumake-tokenpool { };
 
       chromecontroller = callPackage ./pkgs/python3/pkgs/chromecontroller/chromecontroller.nix { };
@@ -813,6 +815,8 @@ pkgs.lib.makeScope pkgs.newScope (self: let inherit (self) callPackage; in rec {
   fsindex = python3Packages.fsindex;
 
   leasehold = python3Packages.leasehold;
+
+  argos-translate-files = python3Packages.argos-translate-files;
 
   deno = pkgs.deno // {
     pkgs = (pkgs.deno.pkgs or {}) // (
