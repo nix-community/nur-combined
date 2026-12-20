@@ -29,6 +29,7 @@
   libx11,
   libxi,
   libxkbcommon,
+  libxtst,
   stdenv,
 }:
 let
@@ -98,6 +99,7 @@ stdenvNoCC.mkDerivation {
     libx11
     libxi
     libxkbcommon
+    libxtst
     stdenv.cc.cc.lib
   ];
 
