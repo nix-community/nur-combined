@@ -39,6 +39,7 @@
         );
 
       identity.user = "elen";
+
       system = {
         stateVersion = "25.11";
       };

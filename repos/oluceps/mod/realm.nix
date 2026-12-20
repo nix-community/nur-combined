@@ -83,8 +83,8 @@
       };
       services.spire.agent.settings.agent = {
         agent_svid_key_type = "ml-dsa-87";
-        # The bundled Workload API clients require an ECDSA workload key.
-        workload_x509_svid_key_type = "ec-p256";
+        # Consumers now support ML-DSA X.509-SVID keys.
+        workload_x509_svid_key_type = "ml-dsa-87";
       };
     };
 }

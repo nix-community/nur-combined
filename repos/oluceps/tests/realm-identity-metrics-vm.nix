@@ -39,6 +39,7 @@ pkgs.testers.runNixOSTest {
       ];
       realm = {
         enable = true;
+        ghostunnelPackage = pkgs.callPackage ../pkgs/by-name/ghostunnel.nix { };
         address = "::1";
         serviceDiscovery = {
           enable = true;

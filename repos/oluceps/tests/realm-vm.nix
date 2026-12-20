@@ -159,6 +159,7 @@ pkgs.testers.runNixOSTest {
 
       realm = {
         enable = true;
+        ghostunnelPackage = pkgs.callPackage ../pkgs/by-name/ghostunnel.nix { };
         # Stub receivers and imposter callers exercise runtime rejection.
         authorization.rejectDeniedConnections = false;
         # Pin the gateway allowlist; the imposter's Internet egress stays unauthorized.
