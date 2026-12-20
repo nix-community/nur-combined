@@ -89,9 +89,10 @@ in
             --replace-fail 'b[0] == device.MessageInitiationType' 'binary.LittleEndian.Uint32(b) == device.DefaultMessageInitiationType'
         fi
         cp ${./power_darwin.go} route/power_darwin.go
+        cp ${./power_linux.go} route/power_linux.go
         cp ${./power_other.go} route/power_other.go
         substituteInPlace route/network.go \
-          --replace-fail 'if runtime.GOOS == "windows" {' 'if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {' \
+          --replace-fail 'if runtime.GOOS == "windows" {' 'if runtime.GOOS == "windows" || runtime.GOOS == "darwin" || runtime.GOOS == "linux" || runtime.GOOS == "android" {' \
           --replace-fail 'winpowrprof.NewEventListener(r.notifyWindowsPowerEvent)' 'newPlatformPowerListener(r.notifyWindowsPowerEvent)'
         localReplaceRegex='^[[:space:]]*(replace[[:space:]]+)?([^[:space:]]+)([[:space:]]+[^[:space:]]+)?[[:space:]]*=>[[:space:]]*\./([^[:space:]]+)'
         while IFS= read -r line; do

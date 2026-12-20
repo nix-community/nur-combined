@@ -37,6 +37,7 @@ mzwing's [NUR](https://github.com/nix-community/NUR) packages.
 | `hiddify-sing-box-alpha-musl` | [Usage](https://github.com/hiddify/hiddify-sing-box) |
 | `hiddify-sing-box-beta` | [Usage](https://github.com/hiddify/hiddify-sing-box) |
 | `icalingua++` | [Usage](https://github.com/Icalingua-plus-plus/Icalingua-plus-plus) |
+| `instabox` | [Usage](https://instabox.sh/docs/reference/cli) |
 | `jplag` | [Usage](https://github.com/jplag/JPlag) |
 | `kelivo` | [Usage](https://github.com/Chevey339/kelivo) |
 | `lmfpd` | [Usage](https://github.com/Ikaleio/lm-detector) |
