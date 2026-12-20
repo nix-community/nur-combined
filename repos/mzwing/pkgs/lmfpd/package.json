@@ -1,8 +1,8 @@
 {
   "name": "nix-repin-package",
   "private": true,
-  "version": "0.0.1797620751605",
+  "version": "0.0.1797796595389",
   "dependencies": {
-    "lmfpd": "0.0.1797620751605"
+    "lmfpd": "0.0.1797796595389"
   }
 }

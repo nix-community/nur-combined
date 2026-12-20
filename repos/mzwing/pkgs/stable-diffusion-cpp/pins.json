@@ -5,9 +5,9 @@
     "hash": "sha256-teziPNA9csYvhkG5t2ht8W8x5+1YGGbHm8VKx4JoxgI="
   },
   "frontend": {
-    "rev": "bda72319b77e02ebd24efe4904787475a2916a3e",
-    "url": "https://codeload.github.com/leejet/sdcpp-webui/tar.gz/bda72319b77e02ebd24efe4904787475a2916a3e",
-    "hash": "sha256-HMdVw7b+bOnsRV9FJjko0qW8k6Ep5K+ri+nwCFB707A="
+    "rev": "0a1780f215c4539807c8586264e3f085582d9948",
+    "url": "https://codeload.github.com/leejet/sdcpp-webui/tar.gz/0a1780f215c4539807c8586264e3f085582d9948",
+    "hash": "sha256-xUMBibZYcqP5r0QCwjaZkA6ZDZ4qG/Tfy2LjPBV6mzc="
   },
   "ggml": {
     "rev": "a40bdf1511f543cf722e34be2378e80351c90835",

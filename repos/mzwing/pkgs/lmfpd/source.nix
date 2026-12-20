@@ -3,6 +3,6 @@
 { }:
 
 {
-  version = "0.0.1797620751605";
-  npmDepsHash = "sha256-Xy/zrsfvC7QpNXZAdnD9/sbgFWWJ+Yggbl5cm+mqmAE=";
+  version = "0.0.1797796595389";
+  npmDepsHash = "sha256-7Y/WMknQF7BUb4MOCEgs/x+q+r8LE+MFI/V12hM4+fE=";
 }
