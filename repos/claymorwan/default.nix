@@ -24,8 +24,10 @@ rec {
   fabric-cli = callPackage ./pkgs/fabric-cli { };
   pvpn = callPackage ./pkgs/pvpn { };
   shimelinux = callPackage ./pkgs/shimelinux { };
-  twintaillauncher = callPackage ./pkgs/twintaillauncher/twintaillauncher { inherit twintaillauncher-unwrapped; };
-  twintaillauncher-unwrapped = callPackage ./pkgs/twintaillauncher/twintaillauncher-unwrapped { };
+  solarlauncher = callPackage ./pkgs/solarlauncher { inherit solarlauncher-unwrapped; };
+  solarlauncher-unwrapped = callPackage ./pkgs/solarlauncher-unwrapped { };
+  twintaillauncher = callPackage ./pkgs/twintaillauncher { inherit twintaillauncher-unwrapped; };
+  twintaillauncher-unwrapped = callPackage ./pkgs/twintaillauncher-unwrapped { };
   uppies = callPackage ./pkgs/uppies { };
   # utmt-cli = pkgs.callPackage ./pkgs/utmt-cli { };
   # some-qt5-package = pkgs.libsForQt5.callPackage ./pkgs/some-qt5-package { };

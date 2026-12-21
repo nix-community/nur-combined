@@ -19,4 +19,4 @@ jobs:
       - name: Update flake packages
         uses: gepbird/nix-update-action@v3.1.3
         with:
-          blacklist: "twintaillauncher"
+          blacklist: "twintaillauncher solarlauncher"
