@@ -657,128 +657,128 @@ go = '1.27'
     hash = 'sha256-DcWWmHlCiZFv876Ay05UbcMZhQkiAmuChXcCrOd7pqQ='
 
   [mod.'github.com/sagernet/cronet-go']
-    version = 'v0.0.0-20261213053525-e6cf7d3dc950'
-    hash = 'sha256-gSBgON0y83uK5mv+/9fVB1svqXHZJWKPOxQbQxVEQ/o='
+    version = 'v0.0.0-20261219121230-29b0a1b87e3e'
+    hash = 'sha256-mha8eYYMdgpYs2E9dHmwiFa4+XRTJx72X3vFXJnixqk='
 
   [mod.'github.com/sagernet/cronet-go/all']
-    version = 'v0.0.0-20261213053525-e6cf7d3dc950'
-    hash = 'sha256-GnzBS48XN0c2q0LG8jRCqijTzIFGd7G1233PwjOZhBY='
+    version = 'v0.0.0-20261219121230-29b0a1b87e3e'
+    hash = 'sha256-Px8lJIlLRhWhAmPI3uSnNEdavV2iti0I7ZDug9ddG/U='
 
   [mod.'github.com/sagernet/cronet-go/lib/android_386']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-cfx2LuxCzdwMsn3XxP/JTAIDg+Pz3fgQe7t8+gv6kow='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-9eT9gDRdCRO3xz9MguqViy5l6CNg/ZR3RgqTK97XGIY='
 
   [mod.'github.com/sagernet/cronet-go/lib/android_amd64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-wAU0eqXccpLl78M8vBWKnvrCguawHJDW4QD97wcJ5+c='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-W23/xGKHlz5lbs3kKcg6pQ2nWEpj8/78mSCjXmoRHuc='
 
   [mod.'github.com/sagernet/cronet-go/lib/android_arm']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-CsOfj1Xx1G6mQDo1uRVXBmaLAwfgkBPzZS5Z/CIXzeU='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-jvs10NJkO7lop+4qIqiznAmfaK5SjUQHc3CT9Id487E='
 
   [mod.'github.com/sagernet/cronet-go/lib/android_arm64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-Ofe6ZXmFVMUwq8Obh3r/GRN1Z1xH2LN+gdxOLvHvT4E='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-p6KQFWb9SbH8OGMu65MevMX1B7y/nCrckp7umOGoaq0='
 
   [mod.'github.com/sagernet/cronet-go/lib/darwin_amd64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-/gQ+f40Rge81/WgKbqs38yv+5vg/n3DqhiWRK9GYhzc='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-mYPFnF70RP/vbjqedBzZd/IQj4uSyM4EFrlYQsvjRdw='
 
   [mod.'github.com/sagernet/cronet-go/lib/darwin_arm64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-zdxIeejzgE1jRy/uLNC78gkJ8ayJ0k38NDO02/iZqI8='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-IvhWwZ0BUeSSzMNtRZywJ+9cjat6NASeOMUTj7nrg3M='
 
   [mod.'github.com/sagernet/cronet-go/lib/ios_amd64_simulator']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-wNFTLIhm7w0CpDE5Sxpv0PrKqn83MC+vJkw5MueZhG8='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-mD49mvQG5QYNTO7rnE3Ez1wwq/H58V33ldkD+7U1DYc='
 
   [mod.'github.com/sagernet/cronet-go/lib/ios_arm64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-nE45AQS9RExVZTxrMTqB+sesM8mJaH6pW8GrRoKYHoo='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-j46p6CYLLIUqfjhkaW0qXKnMFs5OSbc7hJmOidVW4EM='
 
   [mod.'github.com/sagernet/cronet-go/lib/ios_arm64_simulator']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-RVSktcrP48OEKJV2FS4e/XQPeUID2chgjDho7OwcBL8='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-f/E/Pz42NVq+52nsjD6ebAjSW6QyKfs8zLI/IWHzwRs='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_386']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-qok2xXTqKA42dGASoJkEVUf8eVoMVFd9pOUtBjDyOCc='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-MgddzZvR8gYHA8P4lYaIMxo1At8OkV4fUQFXrsnsO74='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_386_musl']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-BNbEi8SsPW4aKm0GiQPQMssCPzMl4cIDpmrEw5p3OKU='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-qK6v2f9EX1THg2ensMR6c+N04IxZqbSpT5Wa2lUEuak='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_amd64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-p6VOzbTira7gAbQ32kkciOrw+bW0HZo44XBOmODtNms='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-YAP3y5w5PWv1F2BCEZiwMpNyoJsIPxLk2HdF28AaN80='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_amd64_musl']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-It4IPrjLJDUg3POkuteAqF4Rg5aS3yAAHtTaVzCNujI='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-GRAcEb+F3zXjVcpYZFwQ/DlqkVPmmy1/JaLUhfgjblM='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_arm']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-yZHxg62JbOvE4Eww3Gm/ambVGpt9GQOUxvodv72oFpQ='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-B9cw8jDxd20TsUjT6lziRO5KTkVqxqyTxIGTb4PKXgw='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_arm64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-fH0qzKmdzhXyVO5c1IWl+7ek8sMzpPo3tRMXUTosLfo='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-KTXTVhJJPZ1PhjOxPlLmnSeeogdi79HWNUAI8xQdS2A='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_arm64_musl']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-1sC4GxcSRvDEPemwjIWQzyZGlyb2dnkpTvE0YFV9Hgc='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-4VFQAJv9h7CKzL2Nck+bsCv85rT3b64NXOV0BOyzvUs='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_arm_musl']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-zjQroeSKRdHnF4gqYnKLHWx2PULFw61vLs9kROvzeKo='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-8CAIu/kXv7ogRTlgJrRXyUT7HK9GsSgyOnSp4TmsKdQ='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_loong64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-xhVww/03PB4CUkJytmzsVW7LMHEoMeEHk2vD9jJbyXQ='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-biGsOFd9zvpL79hX8OMlDMhA/0Rp/deS9Caxdp2sXq8='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_loong64_musl']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-Zop8WjGxYZpSjAe31SJlSE6TPmLFkED267cd1X/jH5M='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-v/kOMyXzgOVjbpTBdDXp36DE2KXP+jhKB+PnpZKlX0s='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_mips64le']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-mXe24n5YVuIEzA26tKcb4FPG4DDCf4UDMpQKJpLGxIo='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-UOPLi7mzWp65c4ddKKCYUal/iLRHs/5KCTGWBMbmdBo='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_mipsle']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-3Pf8yXKIlc9/YY+XbO6rP2g+tPE77/3/KGycSo2uy4I='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-UUGBEdqeZq4KYrNIdwOUwNSEf3oabIG0RZ21WSrrD30='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_mipsle_musl']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-wxXKmB7A/d8SYbRM3uJi12sV5QJoc9ViC7jr0bbn5dg='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-6RDP/dCqGNKfR/ZE9haivvVTlUAWp1xi1O8mianN4QQ='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_riscv64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-JMSshtSb7Lny3SNgX4NwI1BkfIKXKXDHWokwt91qEpQ='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-+SD5kioWyWQlB3wXvkfRPULBk0F4glQ014bGbVv95BE='
 
   [mod.'github.com/sagernet/cronet-go/lib/linux_riscv64_musl']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-daY0z2wzWoIXDXaHxnjNF/JXydY5TVOn0S215IJzgfM='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-el4iGaSSRpG6pE+irUfi4HAYN7gLIGrIZlCqkJ5BnZ4='
 
   [mod.'github.com/sagernet/cronet-go/lib/tvos_amd64_simulator']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-X0/5fWkE288L9TweE0lWOKDLe7HWOFoyu385gfgv+uU='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-zzVF1avZmTRvpr+aYg/+TZ1KCM31VX8Phf4mqDBZ14U='
 
   [mod.'github.com/sagernet/cronet-go/lib/tvos_arm64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-rupYAdcYkkfYHkJFCH5wEF+P6CMUOc3k6XhxPOtpZHk='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-IF35Xnm/93r4gADDh3iG3suAVSjry0yT9HNCILcXz2o='
 
   [mod.'github.com/sagernet/cronet-go/lib/tvos_arm64_simulator']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-lXWj527Vv8ouyIO8cZjjfrCxPgpaQD45bpiVShKSg3Y='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-Kw6gml+fTHviLlmKq8O8jNhqzPoTO2LRiyNsWVk/cWo='
 
   [mod.'github.com/sagernet/cronet-go/lib/windows_amd64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-LbCahAmJK6nUhkcneaOadgcgtQyB83q5DID5WKAih3U='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-++q1mS801bnXSRjmasFGhpeK8w144AamJr1sCHEfadw='
 
   [mod.'github.com/sagernet/cronet-go/lib/windows_arm64']
-    version = 'v0.0.0-20261213052827-e565c81beeef'
-    hash = 'sha256-Zvv9a1mAjq8pMPSjRBfUuXDR+EzV3t4oC4YsSqwsrO8='
+    version = 'v0.0.0-20261219120536-6931229edef8'
+    hash = 'sha256-wUouUOlxaG4QNCT3uzEYqUmy5TDjlOyExUI+bS3qNRY='
 
   [mod.'github.com/sagernet/fswatch']
     version = 'v0.1.3-0.20261206004412-0f3da2cc8c36'
@@ -813,8 +813,8 @@ go = '1.27'
     hash = 'sha256-kMUJrfWb1MMgtDA0V4IbHUgHm24ctDWwMkDcRJkaqZg='
 
   [mod.'github.com/sagernet/sing-openconnect']
-    version = 'v0.1.1-0.20261217090410-af1e0fb9e9c7'
-    hash = 'sha256-eoCJOyy7Tkl2ELS8TBXeuukb9PuIHlCklHzOkrV+bVE='
+    version = 'v0.1.1-0.20261219010209-a3fcf367a93b'
+    hash = 'sha256-v33YAAJNi+OUCq0wjZ60rXQZG693R3DK9KfycGgSDTw='
 
   [mod.'github.com/sagernet/sing-quic']
     version = 'v0.7.2-0.20261207120018-5d931954bd65'
@@ -837,8 +837,8 @@ go = '1.27'
     hash = 'sha256-aLARElcePHNvaYvzQkxWpKMKkcnsVThbreFyELVHlA4='
 
   [mod.'github.com/sagernet/sing-sstp']
-    version = 'v0.0.0-20261217042009-7984c15784a9'
-    hash = 'sha256-K6lZ2OX6I5SLA/JSX49Vwg3mh6E5vVZ9AvRFRm1wzY8='
+    version = 'v0.0.0-20261219002605-1b06ff5a4363'
+    hash = 'sha256-7vPCD/TYEfpYrCctD8ytSpdTwRbU35aQKMFnhhiKPeY='
 
   [mod.'github.com/sagernet/sing-usbip']
     version = 'v0.0.0-20261215065319-9b98aa2e5327'
