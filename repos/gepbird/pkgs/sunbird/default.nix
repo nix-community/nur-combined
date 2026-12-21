@@ -12,16 +12,16 @@
 
 let
   pname = "sunbird";
-  version = "2.0.101321";
+  version = "2.0.101652";
   loader = fetchurl {
-    name = "libphoenix-2026.12.17.1810-f215d3acb.so";
-    url = "https://web.archive.org/web/20261218101348id_/https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
-    hash = "sha256-+522ZpQjygPczH8j9DfSxpjMy0Q9ZmVwrRpW7wSUhlg=";
+    name = "libphoenix-2026.12.21.0050-9db86e4db.so";
+    url = "https://web.archive.org/web/20261221112517id_/https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
+    hash = "sha256-NNDV0Dnmt3I92mFBPD2C15vSUCPCr8a28zLvREZtxrA=";
     curlOpts = "--compressed";
   };
   src = fetchurl {
-    url = "https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/2.0.101321/full.distro";
-    hash = "sha256-UMvHljG9H0JvAbd1MzwMLVeapOVlwifYu7X+OMYShXc=";
+    url = "https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/2.0.101652/full.distro";
+    hash = "sha256-UXd5pUiBUTFOCiiwI3ZQm+iWwF7L/iNf0GJpO/kaZN0=";
   };
 
   contents = runCommand "${pname}-phoenix-${version}" { nativeBuildInputs = [ brotli ]; } ''
