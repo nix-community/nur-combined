@@ -169,7 +169,7 @@ in
         options = {
           config_version = lib.mkOption {
             type = lib.types.int;
-            default = 3;
+            default = 4;
             readOnly = true;
             description = "TokenRouter configuration schema version.";
           };
@@ -360,7 +360,7 @@ in
       };
       description = ''
         Configuration written to TokenRouter's YAML configuration file
-        (`config_version: 3`). Supports explicit `''${VAR}` references resolved
+        (`config_version: 4`). Supports explicit `''${VAR}` references resolved
         from {option}`services.tokenrouter.environmentFile`.
       '';
     };

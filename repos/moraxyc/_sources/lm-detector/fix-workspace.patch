@@ -1,11 +1,11 @@
 diff --git a/package.json b/package.json
-index ea476fd..af63a3d 100644
+index f3c6ac7..37075de 100644
 --- a/package.json
 +++ b/package.json
 @@ -4,13 +4,6 @@
    "version": "0.1.0",
    "type": "module",
-   "packageManager": "bun@1.4.4",
+   "packageManager": "bun@1.5.0",
 -  "workspaces": [
 -    "web",
 -    "cli",

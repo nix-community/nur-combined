@@ -67,15 +67,7 @@ diff --git a/backend/internal/setup/validation.go b/backend/internal/setup/valid
 index 79a41fb..1526bb3 100644
 --- a/backend/internal/setup/validation.go
 +++ b/backend/internal/setup/validation.go
-@@ -3,6 +3,7 @@ package setup
- import (
- 	"net/mail"
- 	"regexp"
-+	"strings"
- )
- 
- // validation.go validates setup connection fields, administrator email, and
-@@ -16,6 +17,7 @@ import (
+@@ -19,6 +19,7 @@ import (
  // reach connection probes. Host validation is character-based rather than DNS or IP resolution.
  var (
  	hostnamePattern = regexp.MustCompile(`^[a-zA-Z0-9.\-:]+$`)
@@ -83,13 +75,15 @@ index 79a41fb..1526bb3 100644
  	dbNamePattern   = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*$`)
  	usernamePattern = regexp.MustCompile(`^[a-zA-Z0-9_]+$`)
  )
-@@ -24,6 +26,9 @@ var (
- // 253 bytes. Colons permit bare IPv6-like input, but the check validates
- // neither actual IP structure nor name resolution and does not trim text.
- func validateHostname(host string) bool {
-+	if strings.HasPrefix(host, "/") {
-+		return unixSockPattern.MatchString(host) && len(host) <= 253
-+	}
+@@ -34,3 +35,3 @@ func validateHostname(host string) bool {
  	// Host checks use byte length and allow colons for bare IPv6 input.
- 	return hostnamePattern.MatchString(host) && len(host) <= 253
+-	return hostnamePattern.MatchString(host) && len(host) <= 253
++	return len(host) <= 253 && (hostnamePattern.MatchString(host) || unixSockPattern.MatchString(host))
  }
+@@ -120,5 +121,5 @@
+ 		return setupValidationError("Invalid Redis hostname")
+ 	}
+-	if !validatePort(cfg.Redis.Port) {
++	if !unixSockPattern.MatchString(cfg.Redis.Host) && !validatePort(cfg.Redis.Port) {
+ 		return setupValidationError("Invalid Redis port")
+ 	}

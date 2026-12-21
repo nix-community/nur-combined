@@ -35,7 +35,7 @@ buildGoLatestModule (finalAttrs: {
   ];
 
   postPatch = ''
-    sed -i -E "s/^go [0-9.]+$/go ${go_latest.version}/" backend/go.mod
+    sed -i -E "s/^go [0-9.]+$/go ${go_latest.version}/" backend/go.mod plugin-sdk/go/go.mod
   '';
 
   postConfigure = ''
