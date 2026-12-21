@@ -5,15 +5,15 @@ packages.
 
 ## Packages
 
-| Package | Description |
-| --- | --- |
-| `crpropa` | Framework for simulations of cosmic ray propagation. |
-| `jammy-flows` | Python library for normalizing flow PDFs on manifolds. |
-| `matterport-dl` | Download and serve Matterport tours offline. |
-| `prometheus` | Python package for simulating neutrino telescopes. |
-| `proposal` | C++ and Python library for propagating leptons and gamma rays through matter. |
-| `radiopropa` | Radio propagation in inhomogeneous media ray tracing. |
-| `rainlendar2` | Customizable desktop calendar (Rainlendar Lite). |
+| Package | Description | Source repository |
+| --- | --- | --- |
+| `crpropa` | Framework for simulations of cosmic ray propagation. | [CRPropa/CRPropa3](https://github.com/CRPropa/CRPropa3) |
+| `jammy-flows` | Python library for normalizing flow PDFs on manifolds. | [thoglu/jammy_flows](https://github.com/thoglu/jammy_flows) |
+| `matterport-dl` | Download and serve Matterport tours offline. | [rebane2001/matterport-dl](https://github.com/rebane2001/matterport-dl) |
+| `prometheus` | Python package for simulating neutrino telescopes. | [Harvard-Neutrino/prometheus](https://github.com/Harvard-Neutrino/prometheus) |
+| `proposal` | C++ and Python library for propagating leptons and gamma rays through matter. | [tudo-astroparticlephysics/PROPOSAL](https://github.com/tudo-astroparticlephysics/PROPOSAL) |
+| `radiopropa` | Radio propagation in inhomogeneous media ray tracing. | [nu-radio/RadioPropa](https://github.com/nu-radio/RadioPropa) |
+| `rainlendar2` | Customizable desktop calendar (Rainlendar Lite). | — |
 
 ## Installation
 
