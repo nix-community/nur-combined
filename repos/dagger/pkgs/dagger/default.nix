@@ -9,24 +9,24 @@ lib
 let
   inherit (stdenvNoCC.hostPlatform) system;
   shaMap = {
-    x86_64-linux = "0gl05653y0sb99alwmax9ya0y75w44hy6pdimbc75nk7jc19l3ib";
-    armv7l-linux = "0jjcnkip8brg9ihq5rdn5cp69axmdz00lm562b1spywi6flryrpl";
-    aarch64-linux = "1f37iw0x230izp0k7r3pbcp5dlpf4mxkla6wr0sg558hjdpcfdx8";
-    x86_64-darwin = "00bxdcvdf5d43nr7qpsrxac529znwryng83qscwpavadjshcz41n";
-    aarch64-darwin = "1iw2n65bzljdrq8smsq9fqhnsihql5f16nm870kzg6mxvvw11jz3";
+    x86_64-linux = "17fvwwnwnfy2q983b88i08qk5g17x4v1llsnpggiic9bbdy36169";
+    armv7l-linux = "12m25dnmsjz07gzfzfgyr8c1fycbdh4h791rrw7191s00wir06ym";
+    aarch64-linux = "1c2k82cwbx04rnk783y3m5sgfhm1hy0ibnqnxsmnnxbdhy917liv";
+    x86_64-darwin = "0hv60sikx6w704nh1vd7i2jc475ga2z7db0bf5izdaxsq0lgvzwd";
+    aarch64-darwin = "0xjd67kcvcdw27fa1psq02gg06rsvx89rbxxjr57qhniz19rdpkd";
   };
 
   urlMap = {
-    x86_64-linux = "https://dl.dagger.io/dagger/releases/1.0.0-beta.34/dagger_v1.0.0-beta.34_linux_amd64.tar.gz";
-    armv7l-linux = "https://dl.dagger.io/dagger/releases/1.0.0-beta.34/dagger_v1.0.0-beta.34_linux_armv7.tar.gz";
-    aarch64-linux = "https://dl.dagger.io/dagger/releases/1.0.0-beta.34/dagger_v1.0.0-beta.34_linux_arm64.tar.gz";
-    x86_64-darwin = "https://dl.dagger.io/dagger/releases/1.0.0-beta.34/dagger_v1.0.0-beta.34_darwin_amd64.tar.gz";
-    aarch64-darwin = "https://dl.dagger.io/dagger/releases/1.0.0-beta.34/dagger_v1.0.0-beta.34_darwin_arm64.tar.gz";
+    x86_64-linux = "https://dl.dagger.io/dagger/releases/1.0.0/dagger_v1.0.0_linux_amd64.tar.gz";
+    armv7l-linux = "https://dl.dagger.io/dagger/releases/1.0.0/dagger_v1.0.0_linux_armv7.tar.gz";
+    aarch64-linux = "https://dl.dagger.io/dagger/releases/1.0.0/dagger_v1.0.0_linux_arm64.tar.gz";
+    x86_64-darwin = "https://dl.dagger.io/dagger/releases/1.0.0/dagger_v1.0.0_darwin_amd64.tar.gz";
+    aarch64-darwin = "https://dl.dagger.io/dagger/releases/1.0.0/dagger_v1.0.0_darwin_arm64.tar.gz";
   };
 in
 stdenvNoCC.mkDerivation {
   pname = "dagger";
-  version = "1.0.0-beta.34";
+  version = "1.0.0";
   src = fetchurl {
     url = urlMap.${system};
     sha256 = shaMap.${system};
