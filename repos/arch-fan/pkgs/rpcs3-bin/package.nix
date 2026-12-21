@@ -11,7 +11,7 @@
 }:
 
 let
-  commit = "33afa21ffc9df88724b54fe610661dff569353ef";
+  commit = "291ceaf049480e54ccd23936c05811ef90934062";
 
   updateScript = writeShellApplication {
     name = "update-rpcs3-bin";
@@ -28,11 +28,11 @@ let
 in
 appimageTools.wrapAppImage (finalAttrs: {
   pname = "rpcs3";
-  version = "0.0.44-20769";
+  version = "0.0.44-20781";
 
   src = fetchurl {
     url = "https://github.com/RPCS3/rpcs3-binaries-linux/releases/download/build-${commit}/rpcs3-v${finalAttrs.version}-${lib.substring 0 8 commit}_linux64.AppImage";
-    hash = "sha256-zJCauyIhJWeRDxaYFrbPvu55+MkC2jLuBCOfWK+A41I=";
+    hash = "sha256-Bw0CERSS0NKqxjHC7mpu+uWwgBcTLqUJnHRcx6Ki98k=";
   };
 
   # A uruntime (DwarFS) AppImage, which appimageTools.extract can't unpack:
