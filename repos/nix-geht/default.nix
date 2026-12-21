@@ -1,16 +1,13 @@
 {
   system ? builtins.currentSystem,
-  nixpkgs ? <nixpkgs>,
+  pkgs ? import <nixpkgs> {inherit system;}
 }: let
   overlay = import ./pkgs;
-  pkgs = import nixpkgs {
-    inherit system;
-    overlays = [overlay];
-  };
+  mypkgs = overlay pkgs null;
 in
   {
     lib = import ./lib {inherit pkgs;}; # functions
     modules = import ./modules; # NixOS modules
-    inherit pkgs; # all packages
+    pkgs = mypkgs; # custom packages.
   }
   // (overlay pkgs null)
