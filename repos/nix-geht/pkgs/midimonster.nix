@@ -3,10 +3,8 @@
   stdenv,
   fetchFromGitHub,
   pkg-config,
-  darwin,
   alsa-lib ? null,
   libevdev ? null,
-  IOKit ? null,
   lua5_3,
   olaSupport ? false,
   ola,
@@ -30,7 +28,6 @@ stdenv.mkDerivation rec {
   buildInputs =
     [lua5_3 libjack2 openssl python3]
     ++ lib.optionals stdenv.isLinux [alsa-lib libevdev]
-    ++ lib.optionals stdenv.isDarwin [darwin.apple_sdk.frameworks.IOKit]
     ++ lib.optionals olaSupport [ola];
 
   postBuild = lib.optionalString olaSupport ''

@@ -16,13 +16,19 @@
       "x86_64-darwin"
     ];
     forAllSystems = nixpkgs.lib.genAttrs systems;
+
+    nixpkgsFor = forAllSystems (system:
+      import nixpkgs {
+        inherit system;
+        overlays = [self.overlays.default];
+      });
   in {
     formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.alejandra);
-    packages = forAllSystems (system: (import ./pkgs {
-      inherit system;
-      lib = nixpkgs.lib;
-      pkgs = nixpkgs.legacyPackages.${system};
-    }));
+    overlays.default = import ./pkgs;
     nixosModules = import ./modules;
+    packages = forAllSystems (system: let
+      pkgs = nixpkgsFor.${system};
+    in
+      self.overlays.default pkgs null);
   };
 }
