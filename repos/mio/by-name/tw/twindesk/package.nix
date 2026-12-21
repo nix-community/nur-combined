@@ -53,7 +53,7 @@ if pkgs.stdenv.hostPlatform.isDarwin then
     npmDeps = pkgs.fetchNpmDeps {
       inherit src;
       postPatch = "cp mac/package-lock.json package-lock.json";
-      hash = "sha256-eaClB+QuN09xOHpDbKVsNlYIiI4etmpBqhiVxmDjVrE=";
+      hash = "sha256-exZCOgjGYvO5OVQHVwQaLutldxgfi+hFkSf7TPVWvH0=";
     };
 
     nativeBuildInputs = [
