@@ -11,7 +11,7 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "dgit";
-  version = "17.2";
+  version = "17.3";
   __structuredAttrs = true;
   strictDeps = true;
 
@@ -20,7 +20,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "dgit-team";
     repo = "dgit";
     tag = "debian/${finalAttrs.version}";
-    hash = "sha256-o7YCFvY0h8GPiWVZ+fAPvzYidUY78cQ/gSxhZmLRIlc=";
+    hash = "sha256-9zlM8ZSkSr54i/7fC8FYPzmP7TyrNEE2bK1KrChzxjM=";
   };
 
   nativeBuildInputs = [
