@@ -22,6 +22,7 @@ in {
   overlays = import ./overlays;
 
   agent-vault = callPackage ./pkgs/agent-vault;
+  backplane = callPackage ./pkgs/backplane;
   benchstat = callPackage ./pkgs/benchstat;
   cargo-dylint = callPackage ./pkgs/cargo-dylint;
   cargo-hawk = callPackage ./pkgs/cargo-hawk;

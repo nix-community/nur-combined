@@ -7,6 +7,7 @@ My [NUR](https://github.com/nix-community/NUR) repository: developer tools that 
 | Package | What it does |
 | --- | --- |
 | `agent-vault` | Credential proxy for AI agents: agents hold placeholders, the vault adds the secrets (built from source, telemetry off) |
+| `backplane` | Agentic hardware workspace: agents edit KiCad and CAD files while you watch (macOS; from source, no telemetry, no self-update) |
 | `benchstat` | Statistical summaries and A/B comparisons of Go benchmarks |
 | `cargo-dylint` | Run Rust lints from dynamic libraries |
 | `cargo-hawk` | Workspace-aware public API lints (upstream release binaries) |
