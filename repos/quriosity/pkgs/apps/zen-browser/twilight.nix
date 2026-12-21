@@ -2,11 +2,11 @@
 
 let
   pname = "zen-browser-twilight";
-  version = "1.26b";
+  version = "1.28t";
 
   src = fetchurl {
     url = "https://github.com/zen-browser/desktop/releases/download/twilight-1/zen-x86_64.AppImage";
-    hash = "sha256-n2Y+cZT5ru2eja/5rIVnDHxF+YjlZKRlFumShyaSdWI=";
+    hash = "sha256-zGdR5d34cjaUDL9l9ZFprnqTY9erSh+SfHLqNy0CNYo=";
   };
 
   appimageContents = appimageTools.extract {
@@ -44,9 +44,16 @@ appimageTools.wrapType2 {
 
   passthru.updateScript = writeScript "update-zen-twilight" ''
     #!/usr/bin/env nix-shell
-    #!nix-shell -i bash -p common-updater-scripts
+    #!nix-shell -i bash -p curl jq common-updater-scripts
     set -euo pipefail
-    update-source-version zen-twilight "${version}" --source-key=src
+
+    version="$(
+      curl -fsSL --retry 3 \
+        https://api.github.com/repos/zen-browser/desktop/releases/tags/twilight-1 |
+        jq -er '.name | capture("^Twilight build - (?<version>[0-9]+[.][0-9]+([.][0-9]+)?t) ").version'
+    )"
+
+    update-source-version zen-twilight "$version" --source-key=src
   '';
 
   meta = with lib; {
