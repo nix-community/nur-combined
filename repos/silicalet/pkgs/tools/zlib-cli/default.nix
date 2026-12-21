@@ -8,13 +8,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "zlib-cli";
-  version = "0.0.17";
+  version = "0.0.18";
 
   src = fetchFromGitHub {
     owner = "heartleo";
     repo = "zlib";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Gh7igk/6jqAycp9fkPEfrLCE7m7SGcyLAXgGDGpGYJw=";
+    hash = "sha256-gUDkV2AJhtmQBLg6kKxYdqXWD87/r03xX2I8pYEnW4U=";
   };
 
   vendorHash = "sha256-UmHkKNBEf6Phjnd9UwU7kj31JPKtiqxUazQ6Fov+WXU=";
