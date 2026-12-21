@@ -392,7 +392,19 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "lints": {
+        "clippy": {
+          "dbg-macro": "warn",
+          "doc-markdown": "warn",
+          "manual-let-else": "warn",
+          "missing-panics-doc": "allow",
+          "question-mark": "allow",
+          "semicolon-if-nothing-returned": "warn",
+          "todo": "warn",
+          "uninlined-format-args": "warn"
+        }
+      }
     },
     "bumpalo": {
       "crateName": "bumpalo",
@@ -1766,7 +1778,19 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "lints": {
+        "clippy": {
+          "dbg-macro": "warn",
+          "doc-markdown": "warn",
+          "manual-let-else": "warn",
+          "missing-panics-doc": "allow",
+          "question-mark": "allow",
+          "semicolon-if-nothing-returned": "warn",
+          "todo": "warn",
+          "uninlined-format-args": "warn"
+        }
+      }
     },
     "idna": {
       "crateName": "idna",
@@ -2423,7 +2447,19 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "lints": {
+        "clippy": {
+          "dbg-macro": "warn",
+          "doc-markdown": "warn",
+          "manual-let-else": "warn",
+          "missing-panics-doc": "allow",
+          "question-mark": "allow",
+          "semicolon-if-nothing-returned": "warn",
+          "todo": "warn",
+          "uninlined-format-args": "warn"
+        }
+      }
     },
     "nix-interop": {
       "crateName": "nix-interop",
@@ -2476,7 +2512,19 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "lints": {
+        "clippy": {
+          "dbg-macro": "warn",
+          "doc-markdown": "warn",
+          "manual-let-else": "warn",
+          "missing-panics-doc": "allow",
+          "question-mark": "allow",
+          "semicolon-if-nothing-returned": "warn",
+          "todo": "warn",
+          "uninlined-format-args": "warn"
+        }
+      }
     },
     "num-traits": {
       "crateName": "num-traits",
@@ -3916,7 +3964,19 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "lints": {
+        "clippy": {
+          "dbg-macro": "warn",
+          "doc-markdown": "warn",
+          "manual-let-else": "warn",
+          "missing-panics-doc": "allow",
+          "question-mark": "allow",
+          "semicolon-if-nothing-returned": "warn",
+          "todo": "warn",
+          "uninlined-format-args": "warn"
+        }
+      }
     },
     "stable_deref_trait": {
       "crateName": "stable_deref_trait",
@@ -4128,7 +4188,19 @@
       ],
       "libCrateTypes": [
         "lib"
-      ]
+      ],
+      "lints": {
+        "clippy": {
+          "dbg-macro": "warn",
+          "doc-markdown": "warn",
+          "manual-let-else": "warn",
+          "missing-panics-doc": "allow",
+          "question-mark": "allow",
+          "semicolon-if-nothing-returned": "warn",
+          "todo": "warn",
+          "uninlined-format-args": "warn"
+        }
+      }
     },
     "termcolor": {
       "crateName": "termcolor",
