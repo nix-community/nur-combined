@@ -37,15 +37,15 @@ stdenv.mkDerivation {
   __structuredAttrs = true;
 
   pname = "kazv";
-  version = "0.7.0-unstable-2026-12-20";
+  version = "0.7.0-unstable-2026-12-22";
 
   src = fetchFromForgejo {
     domain = "r.lily-is.land";
     owner = "the-kazv-project";
     repo = "kazv";
     fetchSubmodules = true;
-    rev = "08cc99f902788d46bd4a65ff1d17e63f2242ffaf";
-    hash = "sha256-TPDFRhidS4rZGR8LpJA5WMgcOZp5Rnvgi3qPppjhumU=";
+    rev = "58740baf097ed0be502e81f6820079ef3b635c8b";
+    hash = "sha256-W9Q/hxK6YZj8gookXSGpvtRPfTleCMI1TTLJFzZrShI=";
   };
 
   nativeBuildInputs = [
