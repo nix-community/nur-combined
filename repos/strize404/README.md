@@ -1,14 +1,16 @@
 # Nur pkgs ❄️
 
-My personal Nix packages, for use with flakes or as a [NUR](https://github.com/nix-community/NUR)-style repo.
+My personal Nix packages, for use with flakes or as a [NUR](https://github.com/nix-community/NUR) repo.
+
+📦 [My NUR repo](https://nur.nix-community.org/repos/strize404/)
 
 ## Packages
 
-| Package           | Description                                                         | License |
-| ----------------- | ------------------------------------------------------------------- | ------- |
-| `audio-relay`     | Stream audio between devices ([AudioRelay](https://audiorelay.net)) | Unfree  |
-| `shutter-encoder` | Video/audio converter and encoder                                   | Unfree  |
-| `ytm-rs`          | YouTube Music client                                                | Free    |
+| Package                    | Description                                                         | License |
+| -------------------------- | ------------------------------------------------------------------- | ------- |
+| `audio-relay`              | Stream audio between devices ([AudioRelay](https://audiorelay.net)) | Unfree  |
+| `shutter-encoder`          | Video/audio converter and encoder                                   | Unfree  |
+| `aeri` (formerly `ytm-rs`) | YouTube Music client                                                | Free    |
 
 Platform: `x86_64-linux`
 
@@ -17,8 +19,20 @@ Platform: `x86_64-linux`
 ### Try without installing
 
 ```sh
-nix run github:strize404/nur-pkgs#ytm-rs --no-write-lock-file
+nix run github:strize404/nur-pkgs#aeri --no-write-lock-file
 ```
+
+### Via NUR
+
+Once [NUR](https://github.com/nix-community/NUR) is set up in your config, packages are available under `nur.repos.strize404`:
+
+```nix
+environment.systemPackages = [
+  nur.repos.strize404.aeri
+];
+```
+
+Browse everything on the [NUR package search](https://nur.nix-community.org/repos/strize404/).
 
 ### As a flake input
 
