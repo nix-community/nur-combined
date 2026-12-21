@@ -15,14 +15,14 @@ let
 in
 python.pkgs.buildPythonApplication rec {
   pname = "tewi";
-  version = "4.0.0";
+  version = "6.0.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "anlar";
     repo = "tewi";
     rev = "v${version}";
-    sha256 = "sha256-dfAgEkk0fflFffX8tAn/RZrKG8XVIbkEg6AA5rXH2dE=";
+    sha256 = "sha256-5wQ8WkOk/4JQ7h//0GWC2DCHjPHL35xVsqkbFnmWAJQ=";
   };
 
   build-system = [ python.pkgs.setuptools ];
