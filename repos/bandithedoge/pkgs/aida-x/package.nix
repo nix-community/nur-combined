@@ -12,12 +12,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "aida-x";
-  version = "1.1.0";
+  version = "1.1.1";
   src = fetchFromGitHub {
     owner = "AidaDSP";
     repo = "AIDA-X";
     rev = finalAttrs.version;
-    hash = "sha256-qBoUojQDp7a5MrdIvbXmhcTuYIRPNwAaQ/ascTZ7NRI=";
+    hash = "sha256-enMxNO6fxnevksXhQxJxNUjRH7KPDQJ2ls10a86IORg=";
     fetchSubmodules = true;
   };
 

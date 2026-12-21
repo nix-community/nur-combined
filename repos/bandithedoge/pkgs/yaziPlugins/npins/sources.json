@@ -9,9 +9,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "f5c5c5c1a891b1c94372cdca44f3645d6f26bfe2",
-      "url": "https://github.com/AnirudhG07/archivemount.yazi/archive/f5c5c5c1a891b1c94372cdca44f3645d6f26bfe2.tar.gz",
-      "hash": "sha256-J+D4kmbtRcgYuLEOknAZ4pwWeJkxY3gpEDDfUTGUajA="
+      "revision": "a3d3a658c0fe050938b129e9a2d2ac78bfe07cd2",
+      "url": "https://github.com/AnirudhG07/archivemount.yazi/archive/a3d3a658c0fe050938b129e9a2d2ac78bfe07cd2.tar.gz",
+      "hash": "sha256-T5IQTQyRBnpagSA304jYM4pu8CvBYqyE9zMAlsxXjAo="
     },
     "augment-command.yazi": {
       "type": "Git",
@@ -191,9 +191,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "6b96ffe7af8d97e323e1eab816d32c07c44400f2",
-      "url": "https://github.com/pirafrank/what-size.yazi/archive/6b96ffe7af8d97e323e1eab816d32c07c44400f2.tar.gz",
-      "hash": "sha256-lRcGKb6N41Y2I+IFHPKMz6+NlEn0UUfpKAE7BgVP/Ps="
+      "revision": "777460d62ca69f111ccf96a971f3ab91eb2c497c",
+      "url": "https://github.com/pirafrank/what-size.yazi/archive/777460d62ca69f111ccf96a971f3ab91eb2c497c.tar.gz",
+      "hash": "sha256-cbmVxvF7ZixL4A1NLn93JqdNZzWUcewHXamakVvt0d8="
     }
   },
   "version": 8
