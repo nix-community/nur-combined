@@ -10,7 +10,6 @@ let
     (lib)
     mkEnableOption
     mkIf
-    mkOption
     ;
 
   cfg = config.my.services.nextcloud;
@@ -20,18 +19,8 @@ let
   fqdn = "${hostname}.${domain}";
   dbName = "nextcloud";
 in {
-  options.my.services.nextcloud = let
-    inherit (lib) types;
-  in {
+  options.my.services.nextcloud = {
     enable = mkEnableOption "NextCloud";
-
-    adminpassFile = mkOption {
-      type = types.path;
-      description = ''
-        Path to a file containing the admin's password, must be readable by
-        'nextcloud' user.
-      '';
-    };
   };
 
   config = mkIf cfg.enable {
@@ -62,7 +51,7 @@ in {
 
       hostName = "cloud.${domain}";
       https = true;
-      package = pkgs.nextcloud33;
+      package = pkgs.nextcloud35;
 
       maxUploadSize = "1G";
 
@@ -71,9 +60,6 @@ in {
         dbuser = "nextcloud";
         dbname = dbName;
         dbhost = "/run/postgresql";
-
-        adminuser = "admin";
-        adminpassFile = cfg.adminpassFile;
       };
 
       settings = {

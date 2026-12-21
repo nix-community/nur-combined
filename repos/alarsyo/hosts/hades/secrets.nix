@@ -29,9 +29,7 @@
 
         "miniflux/admin-credentials" = {};
 
-        "nextcloud/admin-pass" = {
-          owner = "nextcloud";
-        };
+        "msmtp/hades-password" = {};
 
         "ovh/credentials" = {};
 

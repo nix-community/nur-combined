@@ -50,17 +50,17 @@ in {
       enable = true;
       port = cfg.port;
       passwordFile = cfg.passwordFile;
+      # Provides PAPERLESS_SECRET_KEY to every paperless service
+      environmentFile = cfg.secretKeyFile;
+      # Sets up the PostgreSQL database and the PAPERLESS_DB* settings
+      database.createLocally = true;
       settings = {
-        # Postgres settings
-        PAPERLESS_DBHOST = "/run/postgresql";
-        PAPERLESS_DBUSER = "paperless";
-        PAPERLESS_DBNAME = "paperless";
-
         PAPERLESS_URL = "https://${paperlessDomain}";
 
         PAPERLESS_OCR_LANGUAGE = "fra+eng";
-        PAPERLESS_OCR_MODE = "skip";
-        PAPERLESS_OCR_SKIP_ARCHIVE_FILE = "with_text";
+        PAPERLESS_OCR_MODE = "auto";
+        # skip the archive file for born-digital PDFs that already have text
+        PAPERLESS_ARCHIVE_FILE_GENERATION = "auto";
 
         PAPERLESS_TIME_ZONE = config.time.timeZone;
 
@@ -71,34 +71,8 @@ in {
       };
     };
 
-    systemd.services = {
-      paperless-scheduler.serviceConfig = {
-        EnvironmentFile = cfg.secretKeyFile;
-      };
-
-      paperless-consumer.serviceConfig = {
-        EnvironmentFile = cfg.secretKeyFile;
-      };
-
-      paperless-web.serviceConfig = {
-        EnvironmentFile = cfg.secretKeyFile;
-      };
-    };
-
-    services.postgresql = {
-      enable = true;
-      ensureDatabases = ["paperless"];
-      ensureUsers = [
-        {
-          name = "paperless";
-          ensureDBOwnership = true;
-        }
-      ];
-    };
-
-    systemd.services.paperless-server = {
-      # Make sure the DB is available
-      after = ["postgresql.service"];
+    services.postgresqlBackup = {
+      databases = ["paperless"];
     };
 
     services.nginx.virtualHosts = {

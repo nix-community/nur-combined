@@ -15,6 +15,7 @@
     ./microbin.nix
     ./miniflux.nix
     ./monitoring.nix
+    ./msmtp.nix
     ./navidrome.nix
     ./nextcloud.nix
     ./nginx.nix

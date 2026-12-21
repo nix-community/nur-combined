@@ -105,9 +105,11 @@ in {
     };
 
     services.fail2ban.jails = {
+      # filter shipped with fail2ban since 1.1.1
       vaultwarden = ''
         enabled = true
         filter = vaultwarden
+        journalmatch = _SYSTEMD_UNIT=vaultwarden.service
         port = http,https
         maxretry = 5
       '';
@@ -122,13 +124,6 @@ in {
     };
 
     environment.etc = {
-      "fail2ban/filter.d/vaultwarden.conf".text = ''
-        [Definition]
-        failregex = ^.*Username or password is incorrect\. Try again\. IP: <ADDR>\. Username:.*$
-        ignoreregex =
-        journalmatch = _SYSTEMD_UNIT=vaultwarden.service
-      '';
-
       "fail2ban/filter.d/vaultwarden-admin.conf".text = ''
         [Definition]
         failregex = ^.*Invalid admin token\. IP: <ADDR>.*$

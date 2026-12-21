@@ -29,7 +29,7 @@ in {
 
   "miniflux/admin-credentials.age".publicKeys = [alarsyo hades];
 
-  "nextcloud/admin-pass.age".publicKeys = [alarsyo hades];
+  "msmtp/hades-password.age".publicKeys = [alarsyo hades];
 
   "ovh/credentials.age".publicKeys = [alarsyo hades];
 
