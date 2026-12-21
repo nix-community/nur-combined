@@ -8,6 +8,7 @@
   mold,
   pkg-config,
   wrapGAppsHook4,
+  writableTmpDirAsHomeHook,
   aws-lc,
   gtk4,
   libadwaita,
@@ -25,17 +26,17 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "sequin";
-  version = "0-unstable-2026-12-13";
+  version = "0-unstable-2026-12-20";
   __structuredAttrs = true;
 
   src = fetchFromGitLab {
     owner = "sequoia-pgp";
     repo = "Sequin";
-    rev = "d935084829429824c7e5a02d9b87033570e9760e";
-    hash = "sha256-oLGSsZV4+vuWQVwOjjHz7O2ljTM7WNl/AgytUVaavBM=";
+    rev = "e234fb2f197aeda9670120b3a73b324de95f47b0";
+    hash = "sha256-w08iS7+u5Wxp5k4Fs5gKpl4Y3eiRi6it2ntXO8jZc3o=";
   };
 
-  cargoHash = "sha256-qPU+8BNBezQaQ4+T/TEoiYzQIiG7DB9cO+iVfBWwprw=";
+  cargoHash = "sha256-x0UR2G2CuSeGC80DqCvgv8sGKzUyJLHjW39jCjCsMCA=";
 
   nativeBuildInputs = [
     autoPatchelfHook
@@ -57,6 +58,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     pipewire
     sqlite
   ];
+  # index::test_index creates its database under $HOME
+  nativeCheckInputs = [ writableTmpDirAsHomeHook ];
+
   # dlopen()ed: Slint's Skia renderer tries a wgpu (Vulkan) surface first.
   runtimeDependencies = [
     libxkbcommon
