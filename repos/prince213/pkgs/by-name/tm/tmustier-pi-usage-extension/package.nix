@@ -6,7 +6,7 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "tmustier-pi-usage-extension";
-  version = "0.10.2";
+  version = "0.11.0";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -15,7 +15,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     owner = "tmustier";
     repo = "pi-extensions";
     tag = "usage-extension/v${finalAttrs.version}";
-    hash = "sha256-tVAS5gD9q3T0Qu0j/jGjErvfmb43+yB5BLY1TETZs6I=";
+    hash = "sha256-eECEhL2Wa7sban5bVoR6N5sYaobSv8a3rYaOiFa2YJk=";
   };
 
   sourceRoot = "${finalAttrs.src.name}/usage-extension";
