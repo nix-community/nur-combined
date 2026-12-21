@@ -51,11 +51,11 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "misterdownloadmanager";
-  version = "0.6.0";
+  version = "0.6.1";
 
   src = fetchurl {
     url = "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v${version}/MisterDownloadManager-${version}-linux-x86_64.deb";
-    sha256 = "sha256-v6Ad2oSV73aYlK1RTyvFOXSXMvIDIxLTev+G0JiFP2U=";
+    sha256 = "sha256-Uhap6qwf9roSmn9egUKlu5fQtyxEB9ZImCplw/jjWAw=";
   };
 
   nativeBuildInputs = [
