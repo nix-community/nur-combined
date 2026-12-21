@@ -9,32 +9,28 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: write
-  pull-requests: write
-  actions: write
+  contents: read
 
 concurrency:
   group: update
   cancel-in-progress: false
 
-env:
-  CACHIX_NAME: nosugarcoffee
-
 jobs:
   update:
-    # macOS: almost every package is a macOS app, and a bump is only merged
-    # after it builds.
-    runs-on: macos-latest
-    env:
-      CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+    runs-on: ubuntu-latest
     steps:
+      # Opens and merges the PR. With the workflow token the PR would trigger
+      # no CI, so main's required checks would never report on it. Scope the
+      # write token to this check and the two consumers below — not job-wide.
+      - env:
+          UPDATE_PAT: ${{ secrets.UPDATE_PAT }}
+        run: |
+          if [ -z "$UPDATE_PAT" ]; then
+            echo "::error::The UPDATE_PAT secret is not set, so the update PR could not trigger CI. Add a token with contents and pull-requests write access to this repository as the UPDATE_PAT Actions secret."
+            exit 1
+          fi
       - uses: actions/checkout@v6
       - uses: cachix/install-nix-action@v31
-      - if: env.CACHIX_AUTH_TOKEN != ''
-        uses: cachix/cachix-action@v16
-        with:
-          name: ${{ env.CACHIX_NAME }}
-          authToken: ${{ env.CACHIX_AUTH_TOKEN }}
 
       # Writes every pin it could bump even when another one fails, so one
       # broken upstream doesn't hold the rest back; the run still ends red.
@@ -44,28 +40,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release_pins.py
 
-      - id: build
-        if: steps.bump.outputs.changed == 'true'
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          available=$(nix eval --raw .#packages.aarch64-darwin \
-            --apply 'ps: builtins.concatStringsSep " " (builtins.attrNames ps)')
-          attrs=""
-          for name in $(git diff --name-only -- pkgs | cut -d/ -f2 | sort -u); do
-            case " $available " in
-              *" $name "*) attrs="$attrs .#$name" ;;
-            esac
-          done
-          if [ -n "$attrs" ]; then
-            # shellcheck disable=SC2086 # one flake ref per word
-            nix build --keep-going --print-build-logs $attrs
-          fi
-
       - id: pr
         if: steps.bump.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v8
         with:
+          token: ${{ secrets.UPDATE_PAT }}
           branch: update/pins
           delete-branch: true
           title: "chore(pkgs): bump release pins"
@@ -73,25 +52,18 @@ jobs:
             chore(pkgs): bump release pins
 
             ${{ steps.bump.outputs.summary }}
-          body: |
-            ${{ steps.bump.outputs.summary }}
-
-            Build on aarch64-darwin: **${{ steps.build.outcome }}**
+          body: ${{ steps.bump.outputs.summary }}
           labels: automation
 
-      # Merged here rather than by CI on the PR: a PR opened with the
-      # workflow token doesn't trigger other workflows, and this job has
-      # just built the bumped packages. A failed build leaves the PR open.
-      - if: steps.pr.outputs.pull-request-number && steps.build.outcome == 'success'
+      # Auto-merge waits for main's required checks (lint and every system's
+      # build in ci.yml), so a failed one leaves the PR open and red.
+      - if: steps.pr.outputs.pull-request-number
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh pr merge ${{ steps.pr.outputs.pull-request-number }} --squash --delete-branch
-          # The merge push doesn't trigger CI either (workflow token), but a
-          # dispatch does: it builds the other systems and fills the cache.
-          gh workflow run ci.yml --ref main
+          GH_TOKEN: ${{ secrets.UPDATE_PAT }}
+          PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
+        run: gh pr merge "$PR_NUMBER" --auto --squash --delete-branch
 
-      - if: steps.bump.outcome == 'failure' || steps.build.outcome == 'failure'
+      - if: steps.bump.outcome == 'failure'
         run: |
-          echo "::error::bump: ${{ steps.bump.outcome }}, build: ${{ steps.build.outcome }} (see the logs above)"
+          echo "::error::bump failed (see the logs above)"
           exit 1

@@ -50,6 +50,10 @@ jobs:
         run: nix flake check --all-systems --no-build
 
   build:
+    # main's branch protection requires `lint` and these three names, so they
+    # leave out the runner label: bumping a runner must not orphan a required
+    # check. Renaming a job or adding a system means updating the protection.
+    name: build-${{ matrix.system }}
     strategy:
       fail-fast: false
       matrix:

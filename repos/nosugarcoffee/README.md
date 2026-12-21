@@ -2,7 +2,7 @@
 
 Nix packages that nixpkgs lacks, lags on, or only ships for Linux — mostly macOS apps
 repacked from their official releases. Every package follows its upstream automatically:
-a workflow checks for new releases 4× a day, builds the bump, and merges it.
+a workflow checks for new releases 4× a day and merges the bump once it builds on every system.
 
 Modeled on [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix).
 
@@ -76,8 +76,11 @@ Each package is `pkgs/<name>/package.nix`, and if it follows an upstream release
 `pkgs/<name>/pin.json` with the version, URL template and per-system hashes. The
 [Update workflow](.github/workflows/update.yml) runs `scripts/release_pins.py` 4× a day: it asks
 each upstream (GitHub releases, the JetBrains products API, a vendor's RSS release feed, or a
-re-fetch for vendors with unversioned URLs) for its latest release, prefetches the new hashes, builds the bumped packages
-on macOS, and merges the PR when they build. A failed build leaves the PR open.
+re-fetch for vendors with unversioned URLs) for its latest release, prefetches the new hashes and opens
+a PR with auto-merge on. [CI](.github/workflows/ci.yml) then lints it and builds every package for
+aarch64-darwin, x86_64-linux and aarch64-linux; `main` requires all four checks, so the PR merges
+when they pass and stays open and red when one fails. The workflow opens the PR with the
+`UPDATE_PAT` secret, because a PR opened with the workflow's own token triggers no CI.
 
 ## Adding a package
 
