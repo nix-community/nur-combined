@@ -1,3 +1,9 @@
+## Conventions
+
+- Follow [Nixpkgs best practices](https://nixos.org/manual/nixpkgs/unstable/#chap-pkgs) for package definitions and updates.
+- Use Nixpkgs-style package commit subjects, such as `package-name: init at version`, `package-name: old-version -> new-version`, and `package-name: short description`.
+- Put package-specific usage and maintenance documentation in the package subdirectory's `README.md`. Link to it from the root package list when applicable.
+
 ## Before packaging
 
 Search for existing packages and relevant prior work in

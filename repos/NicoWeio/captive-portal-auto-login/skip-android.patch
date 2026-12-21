@@ -1,0 +1,121 @@
+--- a/modules.gradle.kts
++++ b/modules.gradle.kts
+@@ -1,7 +1,9 @@
+ include(":api")
+ include(":api:client")
+ include(":api:server")
+-include(":app")
++if (providers.gradleProperty("skipAndroid").orNull != "true") {
++    include(":app")
++}
+ include(":liberator")
+ include(":liberator:processor")
+ include(":linux")
+@@ -10,5 +12,7 @@
+ include(":util:json-kts")
+ include(":util:logger")
+ include(":util:okhttp-kts")
+-include(":util:reflection")
++if (providers.gradleProperty("skipAndroid").orNull != "true") {
++    include(":util:reflection")
++}
+ include(":util:rhino")
+--- a/util/logger/build.gradle.kts
++++ b/util/logger/build.gradle.kts
+@@ -1,11 +1,19 @@
+ plugins {
+-    alias(libs.plugins.buildlogic.android.library)
++    alias(libs.plugins.buildlogic.android.library) apply false
+-    alias(libs.plugins.buildlogic.kotlin.multiplatform)
++    alias(libs.plugins.buildlogic.kotlin.multiplatform) apply false
++}
++
++val enableAndroid = providers.gradleProperty("skipAndroid").orNull != "true"
++if (enableAndroid) {
++    apply(plugin = libs.plugins.buildlogic.android.library.get().pluginId)
+ }
++apply(plugin = libs.plugins.buildlogic.kotlin.multiplatform.get().pluginId)
+ 
+-kotlin {
++extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension> {
+     jvm()
+-    androidTarget()
++    if (enableAndroid) {
++        androidTarget()
++    }
+     
+     
+     @Suppress("unused", "RedundantSuppression") //
+@@ -16,15 +24,17 @@
+             }
+         }
+         
+-        val androidMain by getting {
+-            dependencies {
+-                compileOnly(libs.androidx.collection.ktx)
+-                compileOnly(libs.androidx.core.ktx)
++        if (enableAndroid) {
++            named("androidMain") {
++                dependencies {
++                    compileOnly(libs.androidx.collection.ktx)
++                    compileOnly(libs.androidx.core.ktx)
+                 
+-                compileOnly(libs.xposed.api)
++                    compileOnly(libs.xposed.api)
++                }
+             }
+         }
+-        
++
+         val jvmMain by getting {
+             dependencies {}
+         }
+@@ -32,17 +42,19 @@
+ }
+ 
+ 
+-android {
+-    namespace = "de.binarynoise.logger"
++if (enableAndroid) {
++    extensions.configure<com.android.build.gradle.LibraryExtension> {
++        namespace = "de.binarynoise.logger"
+     
+-    defaultConfig {
+-        minSdk = 21
++        defaultConfig {
++            minSdk = 21
++        }
++        compileOptions {
++            isCoreLibraryDesugaringEnabled = true
++        }
+     }
+-    compileOptions {
+-        isCoreLibraryDesugaringEnabled = true
++
++    dependencies {
++        add("coreLibraryDesugaring", libs.android.desugarJdkLibs)
+     }
+ }
+-
+-dependencies {
+-    coreLibraryDesugaring(libs.android.desugarJdkLibs)
+-}
+--- a/build-logic/convention/src/main/kotlin/Common.kt
++++ b/build-logic/convention/src/main/kotlin/Common.kt
+@@ -238,9 +238,14 @@
+                 
+             }
+             
++            val implementation = if ("implementation" in configurations.names) {
++                "implementation"
++            } else {
++                "commonMainImplementation"
++            }
+             dependencies {
+-                add("implementation", platform(libs.kotlin.bom))
+-                add("implementation", libs.jebtrains.annotations)
++                add(implementation, platform(libs.kotlin.bom))
++                add(implementation, libs.jebtrains.annotations)
+             }
+             
+             tasks.withType<KotlinCompile> {

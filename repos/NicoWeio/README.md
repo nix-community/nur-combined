@@ -7,6 +7,7 @@ packages.
 
 | Package | Description | Source repository |
 | --- | --- | --- |
+| [`captivePortalAutoLogin`](captive-portal-auto-login/README.md) | Linux CLI that detects and solves supported captive portals. | [binarynoise/CaptivePortalAutoLogin](https://github.com/binarynoise/CaptivePortalAutoLogin) |
 | `crpropa` | Framework for simulations of cosmic ray propagation. | [CRPropa/CRPropa3](https://github.com/CRPropa/CRPropa3) |
 | `jammy-flows` | Python library for normalizing flow PDFs on manifolds. | [thoglu/jammy_flows](https://github.com/thoglu/jammy_flows) |
 | `matterport-dl` | Download and serve Matterport tours offline. | [rebane2001/matterport-dl](https://github.com/rebane2001/matterport-dl) |
@@ -34,7 +35,7 @@ environment.systemPackages = [
 ];
 ```
 
-`rainlendar2` is unfree, so the Nixpkgs configuration must allow unfree
+`rainlendar2` and `captivePortalAutoLogin` are unfree, so the Nixpkgs configuration must allow unfree
 packages:
 
 ```nix

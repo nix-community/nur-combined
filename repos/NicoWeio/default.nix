@@ -9,6 +9,7 @@ let
   };
 in
 {
+  captivePortalAutoLogin = pkgs.callPackage ./captive-portal-auto-login { };
   crpropa = pkgs.callPackage ./crpropa {
     python = pkgs.python312;
     numpy = pkgs.python312Packages.numpy;
