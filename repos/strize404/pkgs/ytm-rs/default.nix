@@ -1,66 +1,55 @@
-{ lib, stdenv, fetchzip, fetchurl, autoPatchelfHook, wrapGAppsHook3
-, copyDesktopItems, makeDesktopItem
-, webkitgtk_4_1, libsoup_3, gtk3, gdk-pixbuf, cairo, pango, atk, harfbuzz
-, glib, dbus, openssl, alsa-lib, libayatana-appindicator, libxkbcommon, wayland
+{ lib, stdenv, fetchzip, autoPatchelfHook, copyDesktopItems, makeDesktopItem
+, openssl, alsa-lib, libxkbcommon, wayland, libGL, vulkan-loader
+, webkitgtk_4_1, gtk3, cairo, gdk-pixbuf, libsoup_3, glib, dbus
 }:
 
 let
   runtimeLibs = [
-    webkitgtk_4_1 libsoup_3 gtk3 gdk-pixbuf cairo pango atk harfbuzz glib dbus
-    openssl alsa-lib libayatana-appindicator libxkbcommon wayland
-    stdenv.cc.cc.lib
+    stdenv.cc.cc.lib openssl alsa-lib
+    webkitgtk_4_1  # libwebkit2gtk-4.1, libjavascriptcoregtk-4.1
+    gtk3           # libgtk-3, libgdk-3
+    cairo          # libcairo
+    gdk-pixbuf     # libgdk_pixbuf-2.0
+    libsoup_3      # libsoup-3.0
+    glib           # libglib-2.0, libgio-2.0, libgobject-2.0
+    dbus           # libdbus-1
   ];
 in
-stdenv.mkDerivation {
-  pname = "ytm-rs";
-  version = "0.4.2";
+stdenv.mkDerivation rec {
+  pname = "aeri";
+  version = "0.5.0";
 
   src = fetchzip {
-    url = "https://github.com/grapedjuice/ytm-rs/releases/download/v0.4.2/ytm-rs-0.4.2-linux-x86_64.tar.gz";
-    hash = "sha256-ze6YO6eklarZQ8QshX95+KU9lBA4nalSLVMxH8Oflik=";
+    url = "https://github.com/grapedjuice/ytm-rs/releases/download/v${version}/aeri-${version}-linux-x86_64.tar.gz";
+    hash = "sha256-BASzykUMYfMCHAdC5xwiZgtbKQivmUV7JdLXmlSs9F8=";
   };
 
-  icon = fetchurl {
-    url = "https://raw.githubusercontent.com/grapedjuice/ytm-rs/v0.3.4/assets/icon/icon.png";
-    hash = "sha256-IRg7VRlROrU8/WPCQHPY8BbcCd6/xiFTEZ06EdXOJys=";
-  };
-
-  nativeBuildInputs = [ autoPatchelfHook wrapGAppsHook3 copyDesktopItems ];
+  nativeBuildInputs = [ autoPatchelfHook copyDesktopItems ];
   buildInputs = runtimeLibs;
+
+  runtimeDependencies = [ libxkbcommon wayland libGL vulkan-loader ];
 
   dontConfigure = true;
   dontBuild = true;
-  dontStrip = true;
-
-  preFixup = ''
-    gappsWrapperArgs+=(
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs}
-    )
-  '';
 
   installPhase = ''
     runHook preInstall
-    install -Dm755 ytm-rs $out/bin/ytm-rs
-    install -Dm644 $icon $out/share/icons/hicolor/256x256/apps/ytm-rs.png
+    install -Dm755 ytm-rs $out/bin/aeri
+    install -Dm644 ytm-rs.png $out/share/icons/hicolor/256x256/apps/aeri.png
     runHook postInstall
-  '';
-
-  postFixup = ''
-    substituteInPlace $out/share/applications/ytm-rs.desktop \
-      --replace-fail "Exec=ytm-rs" "Exec=$out/bin/ytm-rs"
   '';
 
   desktopItems = [
     (makeDesktopItem {
-      name = "ytm-rs";
-      exec = "ytm-rs %U";
-      icon = "ytm-rs";
-      desktopName = "YT Music";
+      name = "aeri";
+      exec = "aeri %U";
+      icon = "aeri";
+      desktopName = "Aeri";
       genericName = "Music Player";
       comment = "Native YouTube Music client";
       categories = [ "AudioVideo" "Audio" "Player" ];
       keywords = [ "youtube" "music" "player" ];
-      startupWMClass = "ytm-rs";
+      startupWMClass = "aeri";
       terminal = false;
     })
   ];
@@ -71,6 +60,6 @@ stdenv.mkDerivation {
     license = lib.licenses.gpl3Only;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
     platforms = [ "x86_64-linux" ];
-    mainProgram = "ytm-rs";
+    mainProgram = "aeri";
   };
 }
