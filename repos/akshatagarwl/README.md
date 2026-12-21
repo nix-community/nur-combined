@@ -15,6 +15,7 @@ My [NUR](https://github.com/nix-community/NUR) repository: developer tools that 
 | `cargo-workspace-unused-pub` | Find unused `pub` items in a Rust workspace |
 | `pmat` | Code quality and AI context toolkit |
 | `rexboard` | Attention board for coding agents running in Rex panes |
+| `snaptune` | Real-time vocal pitch correction plugin (VST3, AU, LV2, standalone), built without usage pings |
 | `telemetrygen` | Generate OpenTelemetry traces, metrics and logs |
 | `warnalyzer` | Find unused code across a multi-crate Rust project |
 

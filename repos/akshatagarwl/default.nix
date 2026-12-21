@@ -30,6 +30,7 @@ in {
   cargo-workspace-unused-pub = callPackage ./pkgs/cargo-workspace-unused-pub;
   pmat = callPackage ./pkgs/pmat;
   rexboard = callPackage ./pkgs/rexboard;
+  snaptune = callPackage ./pkgs/snaptune;
   telemetrygen = callPackage ./pkgs/telemetrygen;
   warnalyzer = callPackage ./pkgs/warnalyzer;
 }
