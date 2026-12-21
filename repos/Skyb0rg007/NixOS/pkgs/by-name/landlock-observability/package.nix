@@ -11,13 +11,13 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "landlock-observability";
-  version = "0-unstable-2026-10-02";
+  version = "0-unstable-2026-12-15";
 
   src = fetchFromGitHub {
     owner = "landlock-lsm";
     repo = "landlock-observability";
-    rev = "23a6e54c9adbda53e89960ab32d03882bc46d20c";
-    hash = "sha256-2XRe4yMyo5C3PjhxX+/hzo+L5fEtmV04jt9a6Up01t4=";
+    rev = "342133f26f48841f25560c5dacd9dcd6b28418d0";
+    hash = "sha256-nbHpJgp3yyFx0RpOl4yR/GHl9TA4uqVLqm2I6zRNxLo=";
   };
 
   patches = [
@@ -28,7 +28,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     })
   ];
 
-  cargoHash = "sha256-t8VJ6yYGfDFL8EnsT4ZUamkTMwzXPcUhte5XvSEZQ0A=";
+  cargoHash = "sha256-BjbnOnJOSEzRLlRVvtpMVK47r3CFZ0/06l1q+IVAwk8=";
 
   nativeBuildInputs = [
     pkg-config
@@ -41,8 +41,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
     zlib
   ];
 
-  cargoBuildFlags = [ "--package=lltop" ];
-  cargoTestFlags = [ "--package=lltop" ];
+  cargoBuildFlags = [ "--package=landlock-top" ];
+  cargoTestFlags = [ "--package=landlock-top" ];
 
   passthru.updateScript = nix-update-script { extraArgs = [ "--version=branch" ]; };
 
@@ -58,7 +58,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
         ])
         gpl2Only
       ];
-    mainProgram = "lltop";
+    mainProgram = "landlock-top";
     maintainers = [ lib.maintainers.skyesoss ];
     platforms = lib.platforms.linux;
     badPlatforms = [ "aarch64-linux" ];

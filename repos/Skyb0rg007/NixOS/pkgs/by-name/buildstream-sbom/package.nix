@@ -6,7 +6,7 @@
 }:
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "buildstream-sbom";
-  version = "1.2";
+  version = "1.3.1";
   pyproject = true;
   strictDeps = true;
 
@@ -14,7 +14,7 @@ python3Packages.buildPythonApplication (finalAttrs: {
     owner = "BuildStream";
     repo = "buildstream-sbom";
     tag = finalAttrs.version;
-    hash = "sha256-Eo9aoJFdYFQWE6K/C44Q45XUDH0R8I+Hxqu0EHkbIbk=";
+    hash = "sha256-0DHm7Qds6kW4TmD34vERpVtJhKjoVksIY2bMcy5CeTQ=";
   };
 
   build-system = [
@@ -23,6 +23,7 @@ python3Packages.buildPythonApplication (finalAttrs: {
 
   dependencies = [
     python3Packages.pyyaml
+    python3Packages.tomlkit
   ];
 
   passthru.updateScript = nix-update-script { };
