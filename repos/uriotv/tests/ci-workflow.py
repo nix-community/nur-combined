@@ -48,9 +48,16 @@ if "--dry-run" in sys.argv:
     with open(os.environ["NIX_CALLS"] + ".dry", "a") as f: f.write(name + "\\n")
     if name == os.environ.get("DRY_RUN_FAIL"): print("error: eval", file=sys.stderr); sys.exit(1)
     heavy = name == os.environ.get("HEAVY_PACKAGE")
-    print("these 2 derivations will be built:", file=sys.stderr)
-    print("  /nix/store/" + "f"*32 + "-" + name + "-1.0.drv", file=sys.stderr)
-    print("  /nix/store/" + "9"*32 + ("-dotnet-vmr-8.0.134.drv" if heavy else "-gcc-wrapper-14.drv"), file=sys.stderr)
+    node = os.environ.get("NODE_PLAN") if name == "unfree" else None
+    drvs = ["f"*32 + "-" + name + "-1.0.drv",
+            "9"*32 + ("-dotnet-vmr-8.0.134.drv" if heavy else "-gcc-wrapper-14.drv")]
+    if node:
+        drvs.append("0"*32 + "-nodejs-24.22.3.drv")
+    if node == "compile-slim":
+        drvs.append("1"*32 + "-nodejs-slim-24.22.3.drv")
+    print(f"these {len(drvs)} derivations will be built:", file=sys.stderr)
+    for drv in drvs:
+        print("  /nix/store/" + drv, file=sys.stderr)
     print("these 3 paths will be fetched (1 MiB download):", file=sys.stderr)
     print("  /nix/store/" + "8"*32 + "-rustc-1.91.0", file=sys.stderr)
     sys.exit(0)
@@ -63,6 +70,15 @@ if name == os.environ.get("WRONG_OUTPUT"): paths = ["/nix/store/" + "e"*32 + "-w
 outputs = {str(i): {"path": p} if os.environ.get("OBJECT_FORMAT") else p for i, p in enumerate(paths)}
 print("Nix progress/warning on stderr", file=sys.stderr)
 print(json.dumps([{"outputs": outputs}]))
+''')
+        self._stub("nix-store", '''import os, sys
+assert sys.argv[1:] == ["--query", "--references", "/nix/store/" + "0"*32 + "-nodejs-24.22.3.drv"]
+case = os.environ["NODE_PLAN"]
+if case == "query-fails":
+    sys.exit(1)
+if case != "monolithic":
+    version = "24.22.2" if case == "different-version" else "24.22.3"
+    print("/nix/store/" + "1"*32 + f"-nodejs-slim-{version}.drv")
 ''')
         self._stub("cachix", '''import json, os, sys
 with open(os.environ["CACHE_CALLS"], "a") as f:
@@ -138,6 +154,23 @@ sys.exit(22)
         result = self.run_helper()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(Path(str(self.calls) + ".dry").read_text().split(), ["freepkg", "unfree", "localpkg"])
+
+    def test_nodejs_join_can_build_with_cached_nodejs_slim(self):
+        result = self.run_helper(NODE_PLAN="join")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.built_names(), ["freepkg", "unfree", "localpkg"])
+
+    def test_guard_does_not_allow_nodejs_compilation(self):
+        for case in ("compile-slim", "monolithic", "different-version", "query-fails"):
+            with self.subTest(case=case):
+                self.calls.unlink(missing_ok=True)
+                result = self.run_helper(NODE_PLAN=case)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.built_names(), ["freepkg", "localpkg"])
+                expected = "nodejs-slim" if case == "compile-slim" else "nodejs"
+                self.assertIn(f"-{expected}-24.22.3.drv", result.stdout)
+                if case == "compile-slim":
+                    self.assertNotIn("-nodejs-24.22.3.drv", result.stdout)
 
     def test_dry_run_error_falls_through_to_real_build(self):
         result = self.run_helper(DRY_RUN_FAIL="freepkg")
