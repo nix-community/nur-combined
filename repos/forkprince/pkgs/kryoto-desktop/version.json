@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.4.2",
+  "version": "0.4.3",
   "asset": {
     "file": "Kryoto-Desktop_{version}_amd64.AppImage",
-    "hash": "sha256-eQMCuIxoYWgVn2WHA4THbXjESaG+36x4zJY8SeMwD2A=",
+    "hash": "sha256-Gm3DtMJL5oYAT0Yp42PZMC2Xj1+EAHZeFnCUrPlQEuE=",
     "unpack": false
   }
 }

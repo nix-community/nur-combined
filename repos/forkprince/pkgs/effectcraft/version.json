@@ -6,19 +6,19 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "0.26.0",
+  "version": "0.27.0",
   "platforms": {
     "aarch64-darwin": {
       "file": "effectcraft-{version}-macos-universal.dmg",
-      "hash": "sha256-DlIvUkFovgVtV1whb4/wyU7PkX87H4BuNSyCr2AgkXk="
+      "hash": "sha256-H/BECSULogvat5KyyQO/W7HTT5dVSVCYDgAN0fVO1Aw="
     },
     "x86_64-linux": {
       "file": "effectcraft-{version}-linux-x86_64.AppImage",
-      "hash": "sha256-NLs6oo4HrZEGUTN7VkiNjyMeXo/GQ9pmeCeeZgeyXos="
+      "hash": "sha256-ajPzkvx0x/f+nGyUNvZ3PGAr/P0fnZdBHaKllKYesBc="
     },
     "aarch64-linux": {
       "file": "effectcraft-{version}-linux-aarch64.AppImage",
-      "hash": "sha256-pI6vDUasXf9PnZVNwVCahdW0mMbEiMzEbeQAx8QJav4="
+      "hash": "sha256-cAb4ujaO4Y/0uYMdj+00wEwCcJa4fcYhUdGc5/btNuw="
     }
   }
 }
