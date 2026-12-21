@@ -1,14 +1,6 @@
 --- a/internal/app/bootstrap/setup_connections.go
 +++ b/internal/app/bootstrap/setup_connections.go
-@@ -10,6 +10,7 @@
- 	_ "github.com/lib/pq"
- 	"github.com/redis/go-redis/v9"
- 
-+	"github.com/TokenFlux/TokenRouter/internal/config"
- 	"github.com/TokenFlux/TokenRouter/internal/identity"
- 	ip "github.com/TokenFlux/TokenRouter/internal/identity/postgres"
- 	postgresinfra "github.com/TokenFlux/TokenRouter/internal/infra/postgres"
-@@ -170,7 +171,7 @@
+@@ -170,7 +170,7 @@
  // command attempt, so one Ping call can send more than one probe command.
  func TestSetupRedisConnection(cfg *SetupRedisConfig) error {
  	opts := &redis.Options{

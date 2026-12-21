@@ -19,7 +19,7 @@ in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "hydro";
   # https://github.com/hydro-dev/Hydro/blob/master/packages/hydrooj/package.json
-  version = "5.1.4";
+  version = "5.1.5";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -27,9 +27,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "hydro-dev";
     repo = "Hydro";
-    rev = "7d515a8496269ba7f1535a1295c05913a6a821b1";
+    rev = "203136697f51d9e301ffb429a0de4ab21e215a3f";
     fetchSubmodules = true;
-    hash = "sha256-HmGR610jjx+FUPM6UPOjYTJigHtDY3x+XEN5ytk/b2E=";
+    hash = "sha256-0NQVEjcWUIIlO/iQagzIl5wQctRjqp+rw0X4gbgfZjc=";
   };
 
   nativeBuildInputs = [

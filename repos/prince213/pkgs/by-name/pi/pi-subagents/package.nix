@@ -6,7 +6,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "pi-subagents";
-  version = "0.90.0";
+  version = "0.91.0";
 
   __structuredAttrs = true;
 
@@ -14,11 +14,11 @@ buildNpmPackage (finalAttrs: {
     owner = "nicobailon";
     repo = "pi-subagents";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-I8vK89gZ2o6nTL3N0vvE2/BHJVGJMS4m/VspBlsGYvE=";
+    hash = "sha256-OuqiWwfX6fuO5z1Bfimtv2mIvp8nAeCdeSPVGcCB+UE=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-JCa1btDHqg3rXQ4lby6K5lNtc8sP4XKj+8jc63lXtkg=";
+  npmDepsHash = "sha256-OqqBIHb4VmEyPoVZtSn2TxWy5nhTc4n3E/d0ce31KW4=";
 
   npmBuildScript = "build:pkg";
 
