@@ -1,4 +1,6 @@
-import { defineSource, github, nix, runCommand } from "nix-repin";
+import * as path from "node:path";
+
+import { defineSource, github, nix, runCommand, semver } from "nix-repin";
 
 import { gomod2nix } from "./sources.ts";
 
@@ -9,6 +11,8 @@ const hiddifyAppRepo = "hiddify-app";
 const hiddifyCoreRepo = "hiddify-core";
 const hiddifySingBoxRepo = "hiddify-sing-box";
 const hiddifySingBoxGitUrl = `https://github.com/${hiddifyOwner}/${hiddifySingBoxRepo}.git`;
+const upstreamOwner = "SagerNet";
+const upstreamSingBoxRepo = "sing-box";
 
 const stableTagPattern = /^v(\d+(?:\.\d+)+)$/;
 const betaTagPattern = /^v(\d+(?:\.\d+)+(?:[.-](?:beta|rc)(?:\.?\d+)*)?)$/;
@@ -305,15 +309,108 @@ async function prefetchWithSubmodules(
   return { hash: parsed.hash, storePath: parsed.path };
 }
 
+interface UpstreamTag {
+  tag: string;
+  version: string;
+}
+
+let upstreamTagsPromise: Promise<UpstreamTag[]> | undefined;
+const upstreamVersionByRev = new Map<string, Promise<string>>();
+
+function parseStrictSemver(rawVersion: string): string | undefined {
+  const parsed = semver.parse(rawVersion);
+  if (!parsed) {
+    return undefined;
+  }
+  const canonical =
+    parsed.build.length > 0
+      ? `${parsed.version}+${parsed.build.join(".")}`
+      : parsed.version;
+  return canonical === rawVersion ? parsed.version : undefined;
+}
+
+function parseUpstreamTagVersion(tagName: string): string | undefined {
+  return tagName.startsWith("v")
+    ? parseStrictSemver(tagName.slice(1))
+    : undefined;
+}
+
+function fetchUpstreamTags(): Promise<UpstreamTag[]> {
+  if (!upstreamTagsPromise) {
+    upstreamTagsPromise = github.octokit
+      .paginate(github.octokit.rest.repos.listTags, {
+        owner: upstreamOwner,
+        repo: upstreamSingBoxRepo,
+        per_page: 100,
+      })
+      .then((tags) =>
+        tags
+          .map((tag) => {
+            const version = parseUpstreamTagVersion(tag.name);
+            return version ? { tag: tag.name, version } : undefined;
+          })
+          .filter((entry): entry is UpstreamTag => entry !== undefined)
+          .sort((left, right) => semver.rcompare(left.version, right.version)),
+      );
+  }
+  return upstreamTagsPromise;
+}
+
+function resolveUpstreamSingBoxVersion(rev: string): Promise<string> {
+  let pending = upstreamVersionByRev.get(rev);
+  if (!pending) {
+    pending = (async () => {
+      const upstreamTags = await fetchUpstreamTags();
+      // Walk tags in SemVer order because alpha and beta branches diverge in ancestry
+      for (const candidate of upstreamTags) {
+        const { data } =
+          await github.octokit.rest.repos.compareCommitsWithBasehead({
+            owner: upstreamOwner,
+            repo: upstreamSingBoxRepo,
+            basehead: `${candidate.tag}...${hiddifyOwner}:${rev}`,
+            per_page: 1,
+          });
+        if (data.status === "ahead" || data.status === "identical") {
+          return candidate.version;
+        }
+      }
+      throw new Error(
+        `Failed to find upstream ${upstreamOwner}/${upstreamSingBoxRepo} ancestor tag for ${rev}`,
+      );
+    })();
+    upstreamVersionByRev.set(rev, pending);
+  }
+  return pending;
+}
+
 export const hiddifySingBox = (channel: HiddifyChannel) =>
   defineSource(async (source) => {
     const candidate = await selectChannelCandidate(channel);
     const rev = await resolveSingBoxRev(candidate);
-    const { version } = candidate;
-
-    if (await source.shouldSkip(() => source.matches({ version, rev }))) {
+    const hiddifySuffix = `-hiddify-${candidate.version}`;
+    if (
+      await source.shouldSkip(async () => {
+        const existing = await nix.evalSource(
+          path.join(source.packageDirectory, "source.nix"),
+          ["version", "rev"],
+        );
+        if (
+          !existing ||
+          existing.rev !== rev ||
+          typeof existing.version !== "string" ||
+          !existing.version.endsWith(hiddifySuffix)
+        ) {
+          return false;
+        }
+        const baseVersion = existing.version.slice(0, -hiddifySuffix.length);
+        return parseStrictSemver(baseVersion) === baseVersion;
+      })
+    ) {
       return false;
     }
+
+    const upstreamVersion = await resolveUpstreamSingBoxVersion(rev);
+    const version = `${upstreamVersion}${hiddifySuffix}`;
 
     const fetched = await prefetchWithSubmodules(rev);
     source.setNixSource(fetched.storePath, { version, rev }, (attributes) =>

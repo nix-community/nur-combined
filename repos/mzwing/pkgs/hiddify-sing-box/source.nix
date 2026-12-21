@@ -3,7 +3,7 @@
 { fetchFromGitHub }:
 
 let
-  version = "5.9.15";
+  version = "1.15.0-alpha.13-hiddify-5.9.15";
   rev = "a26e58b376987a3305b201ec87fbc8918f620ad3";
   src = fetchFromGitHub {
     owner = "hiddify";

@@ -88,6 +88,13 @@ in
           substituteInPlace replace/tailscale/wgengine/magicsock/magicsock.go \
             --replace-fail 'b[0] == device.MessageInitiationType' 'binary.LittleEndian.Uint32(b) == device.DefaultMessageInitiationType'
         fi
+        # Tailscale magicsock manages its own sockets; wireguard-go BindUpdate closes them without reopening
+        if [[ -f replace/wireguard-go/device/h_handshake_rebind.go ]] && ! grep -qF 'if _, ok := device.net.bind.(interface{ Rebind() }); ok {' replace/wireguard-go/device/h_handshake_rebind.go; then
+          substituteInPlace replace/wireguard-go/device/h_handshake_rebind.go \
+            --replace-fail \
+            $'func (peer *Peer) rebindAfterFailedHandshake(trigger string) {\n\tdevice := peer.device\n' \
+            $'func (peer *Peer) rebindAfterFailedHandshake(trigger string) {\n\tdevice := peer.device\n\tif _, ok := device.net.bind.(interface{ Rebind() }); ok {\n\t\treturn\n\t}\n'
+        fi
         cp ${./power_darwin.go} route/power_darwin.go
         cp ${./power_linux.go} route/power_linux.go
         cp ${./power_other.go} route/power_other.go
