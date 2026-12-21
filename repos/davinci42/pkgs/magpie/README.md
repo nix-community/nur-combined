@@ -81,6 +81,11 @@ not overwrite or prune `.nix-managed-keys.json`).
         agents = [ "crush" "zed" ];
       };
     };
+    instructions = {
+      agents = [ "crush" ];
+      memory = false;
+      sets.base.text = "Keep responses concise.";
+    };
     rtk.agents = [ "claude" ];
     plugins."@magpie-community/page-day-card@latest" = {
       bg = "none";

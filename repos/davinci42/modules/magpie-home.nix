@@ -93,6 +93,71 @@ let
     };
   };
 
+  instructionSetModule = lib.types.submodule (
+    { name, ... }:
+    {
+      options = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Whether this instruction set is enabled (`on` in library.json).";
+        };
+
+        name = lib.mkOption {
+          type = lib.types.str;
+          default = if name == "default" then "" else name;
+          description = "Display name for the instruction set.";
+        };
+
+        text = lib.mkOption {
+          type = lib.types.lines;
+          default = "";
+          description = "Inline Markdown content for this instruction set. Merges across modules by line.";
+        };
+
+        source = lib.mkOption {
+          type = lib.types.nullOr lib.types.path;
+          default = null;
+          description = "File whose content is copied into this instruction set. Mutually exclusive with `text` and `file`.";
+        };
+
+        file = lib.mkOption {
+          type = lib.types.nullOr absolutePath;
+          default = null;
+          description = "External file path referenced directly by Magpie (`InstrSet.file`). Mutually exclusive with `text` and `source`.";
+        };
+
+        agents = lib.mkOption {
+          type = lib.types.nullOr (lib.types.listOf lib.types.str);
+          default = null;
+          description = "Subset of enabled instruction agents receiving this set. Null applies to all enabled instruction agents.";
+        };
+      };
+    }
+  );
+
+  validSetId =
+    id:
+    id != ""
+    && builtins.match ".*[/\\\\:*?\"<>|].*" id == null
+    && builtins.match "[. ].*|.*[. ]" id == null;
+
+  instructionSetSources =
+    s:
+    (if s.text != "" then 1 else 0)
+    + (if s.source != null then 1 else 0)
+    + (if s.file != null then 1 else 0);
+
+  declaredInstructionSets = lib.mapAttrs (_: s: {
+    inherit (s)
+      enable
+      name
+      agents
+      file
+      ;
+    text = if s.source != null then builtins.readFile s.source else s.text;
+  }) cfg.instructions.sets;
+
   declaredSettings = lib.filterAttrs (_: value: value != null) (
     if builtins.isAttrs cfg.settings then cfg.settings else { }
   );
@@ -102,6 +167,10 @@ let
     settings = declaredSettings;
     mcp = {
       inherit (cfg.mcp) hub sync servers;
+    };
+    instructions = {
+      inherit (cfg.instructions) agents memory sync;
+      sets = declaredInstructionSets;
     };
     rtk = {
       inherit (cfg.rtk) agents;
@@ -213,6 +282,47 @@ in
       };
     };
 
+    instructions = {
+      agents = lib.mkOption {
+        type = lib.types.nullOr (lib.types.listOf lib.types.str);
+        default = null;
+        example = [ "crush" ];
+        description = ''
+          Agents that receive shared Magpie library instructions. Merges across
+          modules when set; leave null to leave instructions.agents unmanaged.
+        '';
+      };
+
+      memory = lib.mkOption {
+        type = lib.types.nullOr lib.types.bool;
+        default = null;
+        example = false;
+        description = ''
+          Whether Magpie appends its memory digest to synced instructions
+          (`noMemory = false` when true, `noMemory = true` when false).
+        '';
+      };
+
+      sync = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Run `magpie library sync` after updating instructions when CLI is available.";
+      };
+
+      sets = lib.mkOption {
+        type = lib.types.attrsOf instructionSetModule;
+        default = { };
+        example = {
+          base.text = "Always explain tradeoffs concisely.";
+        };
+        description = ''
+          Named instruction sets synchronized into library.json and
+          library/instruction-sets/<id>.md (or library/instructions.md for
+          "default"). Unmanaged sets remain untouched.
+        '';
+      };
+    };
+
     rtk = {
       agents = lib.mkOption {
         type = lib.types.listOf lib.types.str;
@@ -269,6 +379,14 @@ in
       {
         assertion = lib.all builtins.isAttrs (lib.attrValues cfg.plugins);
         message = "programs.magpie.plugins values must be attribute sets of plugin options.";
+      }
+      {
+        assertion = lib.all validSetId (builtins.attrNames cfg.instructions.sets);
+        message = "programs.magpie.instructions.sets names must be valid filenames without / \\ : * ? \" < > | or leading/trailing spaces or dots.";
+      }
+      {
+        assertion = lib.all (s: instructionSetSources s == 1) (lib.attrValues cfg.instructions.sets);
+        message = "programs.magpie.instructions.sets.<name>: set exactly one of `text`, `source`, or `file`.";
       }
     ];
 

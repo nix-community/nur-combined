@@ -18,20 +18,30 @@ def read_json(path: Path, default: Any = None) -> Any:
     return ({} if default is None else default) if not raw else json.loads(raw.decode())
 
 
-def write_json(path: Path, data: Any) -> None:
+def write_bytes(path: Path, content: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
     tmp = Path(tmp_name)
     try:
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb") as f:
-            f.write((json.dumps(data, indent=2) + "\n").encode())
+            f.write(content)
             f.flush()
             os.fsync(f.fileno())
         tmp.replace(path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
+
+
+def write_json(path: Path, data: Any) -> None:
+    write_bytes(path, (json.dumps(data, indent=2) + "\n").encode())
+
+
+def set_md_path(folder: Path, set_id: str) -> Path:
+    if set_id == "default":
+        return folder / "library" / "instructions.md"
+    return folder / "library" / "instruction-sets" / f"{set_id}.md"
 
 
 def merge_items(
@@ -119,15 +129,66 @@ def sync_home(folder: Path, manifest: dict[str, Any], secret_file: str | None, m
     hub = mcp.get("hub")
     servers = {n: {k: v for k, v in c.items() if v is not None} | {"name": n} for n, c in mcp.get("servers", {}).items()}
     prev_servers, prev_hub = set(prev.get("mcpServers", [])), bool(prev.get("mcpHub", False))
-    if hub is not None or prev_hub or servers or prev_servers:
+    needs_mcp = hub is not None or prev_hub or bool(servers) or bool(prev_servers)
+
+    instr_cfg = manifest.get("instructions", {})
+    instr_agents: list[str] | None = instr_cfg.get("agents")
+    instr_memory: bool | None = instr_cfg.get("memory")
+    instr_sets: dict[str, dict[str, Any]] = instr_cfg.get("sets", {})
+    prev_instr_agents = bool(prev.get("instructionsAgents", False))
+    prev_instr_memory = bool(prev.get("instructionsMemory", False))
+    prev_instr_sets = set(prev.get("instructionsSets", []))
+    needs_instr = (
+        instr_agents is not None
+        or prev_instr_agents
+        or instr_memory is not None
+        or prev_instr_memory
+        or bool(instr_sets)
+        or bool(prev_instr_sets)
+    )
+
+    if needs_mcp or needs_instr:
         lib_data = read_json(folder / "library.json")
-        if hub is not None:
-            lib_data["mcpHub"] = hub
-        elif prev_hub:
-            lib_data.pop("mcpHub", None)
-        lib_data["mcp"] = merge_items(lib_data.get("mcp") or [], "name", servers, prev_servers - servers.keys(), replace=True)
+        if needs_mcp:
+            if hub is not None:
+                lib_data["mcpHub"] = hub
+            elif prev_hub:
+                lib_data.pop("mcpHub", None)
+            lib_data["mcp"] = merge_items(lib_data.get("mcp") or [], "name", servers, prev_servers - servers.keys(), replace=True)
+        if needs_instr:
+            instr = lib_data.get("instructions") if isinstance(lib_data.get("instructions"), dict) else {}
+            if instr_agents is not None:
+                instr["agents"] = sorted(set(instr_agents))
+            elif prev_instr_agents:
+                instr["agents"] = []
+            if instr_memory is not None:
+                if instr_memory:
+                    instr.pop("noMemory", None)
+                else:
+                    instr["noMemory"] = True
+            elif prev_instr_memory:
+                instr.pop("noMemory", None)
+            if instr_sets or prev_instr_sets:
+                instr["each"] = True
+                declared_sets: dict[str, dict[str, Any]] = {}
+                for set_id, cfg in instr_sets.items():
+                    entry: dict[str, Any] = {"id": set_id, "name": cfg.get("name", "" if set_id == "default" else set_id), "on": bool(cfg.get("enable", True))}
+                    if cfg.get("file"):
+                        entry["file"] = cfg["file"]
+                    else:
+                        text = str(cfg.get("text", "")).rstrip("\n")
+                        write_bytes(set_md_path(folder, set_id), (text + "\n").encode() if text else b"")
+                    if cfg.get("agents") is not None:
+                        entry["agents"] = sorted(set(cfg["agents"]))
+                        entry["picked"] = True
+                    declared_sets[set_id] = entry
+                stale_sets = prev_instr_sets - declared_sets.keys()
+                for sid in stale_sets:
+                    set_md_path(folder, sid).unlink(missing_ok=True)
+                instr["sets"] = merge_items(instr.get("sets") or [], "id", declared_sets, stale_sets, replace=True)
+            lib_data["instructions"] = instr
         write_json(folder / "library.json", lib_data)
-        if mcp.get("sync", True) and magpie:
+        if ((needs_mcp and mcp.get("sync", True)) or (needs_instr and instr_cfg.get("sync", True))) and magpie:
             run_magpie(magpie, ["library", "sync"])
 
     rtk = sorted(set(manifest.get("rtk", {}).get("agents", [])))
@@ -158,6 +219,9 @@ def sync_home(folder: Path, manifest: dict[str, Any], secret_file: str | None, m
         "settings": sorted(declared),
         "mcpHub": hub is not None,
         "mcpServers": sorted(servers),
+        "instructionsAgents": instr_agents is not None,
+        "instructionsMemory": instr_memory is not None,
+        "instructionsSets": sorted(instr_sets),
         "rtkAgents": rtk if magpie else sorted(prev_rtk),
         "plugins": sorted(plugins),
     }
