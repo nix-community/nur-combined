@@ -12,12 +12,6 @@ in
 
 {
   options.abszero.programs.driftwm.enable = mkEnableOption "infinite canvas wayland compositor";
-  options.wayland.windowManager.driftwm.systemd.variables =
-    with lib;
-    mkOption {
-      type = types.listOf types.str;
-      default = [ ];
-    };
 
   config = mkIf cfg.enable {
     xdg.portal.config.driftwm = {
@@ -52,6 +46,11 @@ in
         navigation.edge_pan = {
           speed_min = 1;
           speed_max = 4;
+        };
+
+        canvas = {
+          size = "windows";
+          void = false;
         };
 
         zoom.reset_on_activation = false;

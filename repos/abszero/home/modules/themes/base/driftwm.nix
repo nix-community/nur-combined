@@ -18,6 +18,12 @@ in
           default_mode = "minimal"; # SSD
           border_width = 6;
         };
+
+        background = {
+          type = "shader";
+          path = "${config.wayland.windowManager.driftwm.package}/share/driftwm/wallpapers/textured/parallax.glsl";
+          texture = "~/Pictures/Art/XPPen-Chan.png"; # TODO: use noctalia wallpaper
+        };
       }
 
       (mkIf (!cfg.enableCompactLayout) {

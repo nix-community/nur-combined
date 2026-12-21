@@ -40,7 +40,7 @@ in
 
     services = {
       fwupd.enable = true;
-      # llama-cpp.package = pkgs.strix-llama-cpp;
+      llama-cpp.package = pkgs.strix-llama-cpp;
     };
   };
 }
