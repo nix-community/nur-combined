@@ -6,12 +6,12 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "enimul";
-  version = "0.7.7";
+  version = "0.7.8";
   src = fetchFromGitHub {
     owner = "lzpls";
     repo = "enimul";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-/V08mAu2y3OFTEjzlw0lxUEeTf3PLjI77qoXi5IiZHU=";
+    hash = "sha256-nkF6DflIUBIwvI3Tn/1apclK8Yaq2ukJWOaRB0++egI=";
   };
 
   vendorHash = "sha256-MdklXynEG8VWOcsAwgqRz556McYoN0XSh9FrzQseiT0=";

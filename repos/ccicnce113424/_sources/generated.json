@@ -393,11 +393,11 @@
     "reboot-to-windows": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-9lHIVj+fJLwLYG_evP9S6jjyNhxAktNMbhGhX2HjjQk=/Cargo.lock",
+                "sha256-ryLjGRqzATO3gwoczkvFxQL98bG6+YMndCp6e0pH4rk=/Cargo.lock",
                 {}
             ]
         },
-        "date": "2026-12-19",
+        "date": "2026-12-20",
         "extract": null,
         "name": "reboot-to-windows",
         "passthru": null,
@@ -409,12 +409,12 @@
             "name": null,
             "owner": "ccicnce113424",
             "repo": "reboot-to-windows",
-            "rev": "91fa67e308c102774e7b3acee74e84ea4e7bef73",
-            "sha256": "sha256-9lHIVj+fJLwLYG/evP9S6jjyNhxAktNMbhGhX2HjjQk=",
+            "rev": "bb18074004ded6c623aca38539452171f7b00a16",
+            "sha256": "sha256-ryLjGRqzATO3gwoczkvFxQL98bG6+YMndCp6e0pH4rk=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "91fa67e308c102774e7b3acee74e84ea4e7bef73"
+        "version": "bb18074004ded6c623aca38539452171f7b00a16"
     },
     "splayer-kde-bar-lyc": {
         "cargoLock": null,
@@ -442,13 +442,13 @@
     "splayer-next-dev": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-fKLx_98e1NE1lesRbjmXXNjGwMxrCSk7a6UZdCevH2Y=/Cargo.lock",
+                "sha256-ycl_AAgbonaSFHiTw24hmNwyRYPh8eTRWgRwyYRidHM=/Cargo.lock",
                 {
                     "ffmpeg_audio-0.4.0": "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc="
                 }
             ]
         },
-        "date": "2026-12-19",
+        "date": "2026-12-20",
         "extract": null,
         "name": "splayer-next-dev",
         "passthru": null,
@@ -460,12 +460,12 @@
             "name": null,
             "owner": "SPlayer-Dev",
             "repo": "SPlayer-Next",
-            "rev": "398b513d1d782c5ad46cf37e6c9dc2b644606463",
-            "sha256": "sha256-fKLx/98e1NE1lesRbjmXXNjGwMxrCSk7a6UZdCevH2Y=",
+            "rev": "24cc5445923e644fdce1631d03490ae219713abb",
+            "sha256": "sha256-ycl/AAgbonaSFHiTw24hmNwyRYPh8eTRWgRwyYRidHM=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "398b513d1d782c5ad46cf37e6c9dc2b644606463"
+        "version": "24cc5445923e644fdce1631d03490ae219713abb"
     },
     "svt-av1-essential": {
         "cargoLock": null,

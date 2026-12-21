@@ -250,21 +250,21 @@
   };
   reboot-to-windows = {
     pname = "reboot-to-windows";
-    version = "91fa67e308c102774e7b3acee74e84ea4e7bef73";
+    version = "bb18074004ded6c623aca38539452171f7b00a16";
     src = fetchFromGitHub {
       owner = "ccicnce113424";
       repo = "reboot-to-windows";
-      rev = "91fa67e308c102774e7b3acee74e84ea4e7bef73";
+      rev = "bb18074004ded6c623aca38539452171f7b00a16";
       fetchSubmodules = false;
-      sha256 = "sha256-9lHIVj+fJLwLYG/evP9S6jjyNhxAktNMbhGhX2HjjQk=";
+      sha256 = "sha256-ryLjGRqzATO3gwoczkvFxQL98bG6+YMndCp6e0pH4rk=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-9lHIVj+fJLwLYG_evP9S6jjyNhxAktNMbhGhX2HjjQk=/Cargo.lock";
+      lockFile = ./. + "/sha256-ryLjGRqzATO3gwoczkvFxQL98bG6+YMndCp6e0pH4rk=/Cargo.lock";
       outputHashes = {
         
       };
     };
-    date = "2026-12-19";
+    date = "2026-12-20";
   };
   splayer-kde-bar-lyc = {
     pname = "splayer-kde-bar-lyc";
@@ -282,21 +282,21 @@
   };
   splayer-next-dev = {
     pname = "splayer-next-dev";
-    version = "398b513d1d782c5ad46cf37e6c9dc2b644606463";
+    version = "24cc5445923e644fdce1631d03490ae219713abb";
     src = fetchFromGitHub {
       owner = "SPlayer-Dev";
       repo = "SPlayer-Next";
-      rev = "398b513d1d782c5ad46cf37e6c9dc2b644606463";
+      rev = "24cc5445923e644fdce1631d03490ae219713abb";
       fetchSubmodules = false;
-      sha256 = "sha256-fKLx/98e1NE1lesRbjmXXNjGwMxrCSk7a6UZdCevH2Y=";
+      sha256 = "sha256-ycl/AAgbonaSFHiTw24hmNwyRYPh8eTRWgRwyYRidHM=";
     };
     cargoLock."Cargo.lock" = {
-      lockFile = ./. + "/sha256-fKLx_98e1NE1lesRbjmXXNjGwMxrCSk7a6UZdCevH2Y=/Cargo.lock";
+      lockFile = ./. + "/sha256-ycl_AAgbonaSFHiTw24hmNwyRYPh8eTRWgRwyYRidHM=/Cargo.lock";
       outputHashes = {
         "ffmpeg_audio-0.4.0" = "sha256-sUDVvR61i+ZKfB3TlifQfiWYJ9F9rzCHP++p7ZkvYhc=";
       };
     };
-    date = "2026-12-19";
+    date = "2026-12-20";
   };
   svt-av1-essential = {
     pname = "svt-av1-essential";
