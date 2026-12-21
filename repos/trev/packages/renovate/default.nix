@@ -18,13 +18,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "renovate";
-  version = "45.44.5";
+  version = "45.45.0";
 
   src = fetchFromGitHub {
     owner = "renovatebot";
     repo = "renovate";
     tag = finalAttrs.version;
-    hash = "sha256-uCkV3pvzXpIBvCriXrbh1doOtAlnXa2nA1mskJkmU0w=";
+    hash = "sha256-vREclpAjUiuWGAprZybbai6mxlACqi/aaDWVnrupiW4=";
   };
 
   patches = [
