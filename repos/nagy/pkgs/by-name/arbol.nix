@@ -7,20 +7,20 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "arbol";
-  version = "0.1.0-unstable-2026-05-12";
+  version = "0.1.1";
 
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "joaommartins";
     repo = "arbol";
-    rev = "3edfaeba2257b3b8bb87c798f4edd6f3a777bb1a";
-    hash = "sha256-47+0yUID8tkqe08Zy0Ubc3gfY+lN7sDURj1nMMKMJLI=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-wSZYnoVSFZQS89Zx7C+2EENTMyxLOBNNCi5oIF/WXaQ=";
   };
 
-  cargoHash = "sha256-WBLu00DP9UJgWkoGBRJCFVFl6xr4bfaS/HXJ5MT+t6s=";
+  cargoHash = "sha256-sa88RH5ai00UWClsasuYN2vr0q6C5JljsVbXbXOAhqA=";
 
-  passthru.updateScript = nix-update-script { extraArgs = [ "--version=unstable" ]; };
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     description = "Tree-sitter powered Rust workspace explorer";
