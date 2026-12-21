@@ -16,10 +16,10 @@
 
 buildGoModule rec {
   pname = "lunar-tear";
-  version = "1.0.3";
+  version = "1.0.4";
 
   src = fetchFromGitHub {
-    hash = "sha256-l5WXH9CxOUsN6cCuz1fk81KZLug02+z7t8pqsB6sOB4=";
+    hash = "sha256-6oI+HaVfvm7pEpkSgCAbD+wP80O0BTYKmmryEjlJal0=";
     owner = "Walter-Sparrow";
     repo = "lunar-tear";
     rev = "v${version}";
