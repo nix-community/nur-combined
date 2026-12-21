@@ -3,11 +3,11 @@
 { fetchzip }:
 
 let
-  version = "1278-f5917dd";
-  rev = "master-1278-f5917dd";
+  version = "1280-e368242";
+  rev = "master-1280-e368242";
   src = fetchzip {
-    url = "https://codeload.github.com/leejet/stable-diffusion.cpp/tar.gz/master-1278-f5917dd";
-    hash = "sha256-8g9vEfpO+XpFhr7SidVGVAmmNtsBfq9rI+2TJAvCzKc=";
+    url = "https://codeload.github.com/leejet/stable-diffusion.cpp/tar.gz/master-1280-e368242";
+    hash = "sha256-z2gUhycBsv+XsuFVVrrgetku+DcN1F1OeIF14hdt4tc=";
     extension = "tar.gz";
   };
 in
