@@ -1,6 +1,7 @@
 {
   authentik = ./authentik.nix;
   endfield = ./endfield.nix;
+  flclashx = ./flclashx.nix;
   flibrary-opds = ./flibrary-opds.nix;
   homepage = ./homepage.nix;
   hoyolab = ./hoyolab.nix;

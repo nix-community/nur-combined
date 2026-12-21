@@ -118,6 +118,7 @@ let
       proton-cachyos-bin = final.callPackage ./proton-cachyos-bin { };
     }
     // lib.optionalAttrs (prev.stdenv.hostPlatform.system == "x86_64-linux") {
+      flclashx = final.callPackage ./flclashx { };
       proton-cachyos-bin-v3 = final.callPackage ./proton-cachyos-bin { variant = "x86_64_v3"; };
     };
 in

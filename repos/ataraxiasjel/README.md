@@ -14,6 +14,8 @@
 
 * [endfield-daily](https://github.com/AtaraxiaSjel), daily check-in bot for Arknights: Endfield. Available as [services.endfield-daily](modules/nixos/endfield.nix).
 
+* [FlClashX](https://github.com/flclashx/FlClashX), a multi-platform proxy client based on ClashMeta with a privileged TUN Helper. Available as [services.flclashx](modules/nixos/flclashx.nix).
+
 * [flibrary-opds](https://github.com/heimdallr/books), headless OPDS/web server for FLibrary book collections. Available as [services.flibrary-opds](modules/nixos/flibrary-opds.nix).
 
 * [homepage](https://gethomepage.dev/), a modern, fully static, fast, secure fully proxied, highly customizable application dashboard. Available as [services.homepage-dashboard](modules/nixos/homepage.nix).
