@@ -20,9 +20,9 @@
     "version": "0.23.0"
   },
   "effectcraft": {
-    "hash": "sha256-SpHPKKs5MXPl/uZdt9g7NcoL96wvqdEpQhdgPRKXP84=",
-    "url": "https://github.com/storytold/effectcraft/releases/download/v0.26.0/effectcraft-0.26.0-linux-aarch64.tar.gz",
-    "version": "0.26.0"
+    "hash": "sha256-aNkeIIIGgCINjUqQ29H31U++Oitzh+RXtKp7IrrsQtQ=",
+    "url": "https://github.com/storytold/effectcraft/releases/download/v0.27.0/effectcraft-0.27.0-linux-aarch64.tar.gz",
+    "version": "0.27.0"
   },
   "figcraft": {
     "hash": "sha256-8omqecByCyl5pUqouIhv4ae4YBfD060IbBbGpspfzXU=",
