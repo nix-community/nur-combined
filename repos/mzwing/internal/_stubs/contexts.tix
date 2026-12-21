@@ -34,3 +34,7 @@ module systemServiceRenderer {
   val renderSystemdCommand :: { ... } -> string;
   val resolveAccount :: string -> ({ ... } | null) -> ({ ... } | null);
 }
+
+module internalLib {
+  val lib :: Lib;
+}

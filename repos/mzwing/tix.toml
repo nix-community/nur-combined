@@ -39,13 +39,16 @@ includes = [
 ]
 stubs = ["@systemServiceRenderer"]
 
+[context.internal-lib]
+includes = [
+  "internal/discover.nix",
+  "internal/system-service/default.nix",
+]
+stubs = ["@internalLib"]
+
 [context.callpackage]
 includes = [
   "pkgs/**/*.nix",
-  "internal/config-merge/default.nix",
-  "internal/discover.nix",
-  "internal/packages.nix",
-  "internal/system-service/default.nix",
-  "scripts/**/*.nix",
+  "scripts/*/**/*.nix",
 ]
 stubs = ["@callpackage"]
