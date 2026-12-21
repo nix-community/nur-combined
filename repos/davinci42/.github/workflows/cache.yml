@@ -54,10 +54,12 @@ jobs:
         if: matrix.system == 'x86_64-linux'
         run: nix develop -c just lint
       - name: Build packages for ${{ matrix.system }}
+        env:
+          NIXPKGS_ALLOW_UNFREE: '1'
         run: |
           sys="${{ matrix.system }}"
           expr='p: builtins.concatStringsSep "\n"'
           expr="$expr (map (k: \".#packages.$sys.\" + k)"
           expr="$expr (builtins.attrNames p))"
           nix eval ".#packages.$sys" --apply "$expr" --raw |
-            xargs nix build --no-link
+            xargs nix build --impure --no-link

@@ -10,6 +10,7 @@ in
   fluxdown-server = pkgs.callPackage ./pkgs/fluxdown-server { inherit fetchGithubRelease; };
   ksud = pkgs.callPackage ./pkgs/ksud { inherit fetchGithubRelease; };
   magpie = pkgs.callPackage ./pkgs/magpie { inherit fetchGithubRelease; };
+  mobilecli = pkgs.callPackage ./pkgs/mobilecli { inherit fetchGithubRelease; };
   mnamer-rs = pkgs.callPackage ./pkgs/mnamer-rs { };
   nixosModules = {
     fluxdown = ./modules/fluxdown.nix;
