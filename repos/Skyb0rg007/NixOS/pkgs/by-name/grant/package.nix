@@ -8,14 +8,14 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "grant";
-  version = "0.8.0";
+  version = "0.8.1";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "anchore";
     repo = "grant";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-TbOwYQTX34Z/RsEVPEOdxzfhtQoTbysjCtgIwKcJspc=";
+    hash = "sha256-q6ecxX61lr+K64OgLsDdt9bdRmSETWnO3b4DHCSc73A=";
     leaveDotGit = true;
     postFetch = ''
       cd "$out"
@@ -26,7 +26,7 @@ buildGoModule (finalAttrs: {
     '';
   };
 
-  vendorHash = "sha256-Kr1NWf4xrkCe60zAUDM/H1XX8cldkDd+sHZ8H4CqQTo=";
+  vendorHash = "sha256-BQLRF2A41vkgq+qiSmL2Tlov9RxJ9LYf9MFTv9sLhL0=";
 
   nativeBuildInputs = [ installShellFiles ];
 

@@ -52,13 +52,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "raven";
-  version = "0-unstable-2026-12-13";
+  version = "0-unstable-2026-12-20";
 
   src = fetchFromGitHub {
     owner = "mirkobrombin";
     repo = "raven";
-    rev = "7c974c1713471ff8167ba6898e1f0102f2cd4a98";
-    hash = "sha256-WWqbi+t3xY9jpJJ0AtpC8drGJ/LooJdH+fL37bh7q8s=";
+    rev = "8eedc2c4790cffc69ce62e3d0803abf6fd5c1628";
+    hash = "sha256-mp3/aRlCViYmr2IPxZLpMRMU3JVbqcAANkeb/EtUkxA=";
   };
 
   # The waits on kernel objects are a Rust static library, built by cargo from CMake

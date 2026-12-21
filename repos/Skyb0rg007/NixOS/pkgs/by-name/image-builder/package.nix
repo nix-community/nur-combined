@@ -14,14 +14,14 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "image-builder";
-  version = "92.0.0";
+  version = "93.0.0";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "osbuild";
     repo = "image-builder";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-D3Pb8XiLd8W5dE7++LBanR1p+ffq67lRYfggxEJOdAc=";
+    hash = "sha256-il8Or85MI87J8Xlc+Ia25y6+9DoU3N7+StwgYtIa4KU=";
   };
 
   nativeBuildInputs = [ pkg-config ];

@@ -6,17 +6,17 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "masque-go";
-  version = "0.6.0";
+  version = "0.7.0";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "quic-go";
     repo = "masque-go";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-O6Sy6Z1LV7m5boI1/IvtcWm5Q08doYTBifVsKjWoWfo=";
+    hash = "sha256-1ZmeEaZHVieNg5SS0tpjGeogMypo5p43F7BQr21POIU=";
   };
 
-  vendorHash = "sha256-TLsI3wcdP7OLI5RFC4UZQy2Wrp0/DEc0Ee9UGAI3Exs=";
+  vendorHash = "sha256-w+CkRYx//cAEfByTqT5WLznmIb4fSUSjajvPq9tbKbc=";
 
   # This test requires a working DNS server
   checkFlags = [ "-skip=^TestProxyNXDOMAIN$" ];

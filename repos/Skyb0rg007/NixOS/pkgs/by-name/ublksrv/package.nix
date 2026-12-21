@@ -18,7 +18,7 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "ublksrv";
-  version = "1.9";
+  version = "1.10";
   __structuredAttrs = true;
   strictDeps = true;
 
@@ -26,7 +26,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "ublk-org";
     repo = "ublksrv";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-kCcCaAj4HuV9XYszbuipDnLS/IGJHhm31Uz286cfD54=";
+    hash = "sha256-hlGVS+6+X1Jht729wkxfRD5yRFjD9SRdnbMyNmZZNqY=";
   };
 
   nativeBuildInputs = [

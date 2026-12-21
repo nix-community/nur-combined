@@ -107,7 +107,7 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "voice-studio";
-  version = "0.5.9";
+  version = "0.5.10";
   __structuredAttrs = true;
   strictDeps = true;
 
@@ -115,7 +115,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     owner = "VoiceStudio-Labs";
     repo = "VoiceStudio";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-6JRkfnngBv/eSwjaop4W6M+R4QcJxoU5xt62pY6bjjc=";
+    hash = "sha256-1xNabZb3IVRrxu8NfD8xtkEp/StCXm9xHETky3rAg3E=";
   };
 
   # finalPackage so that overriding src propagates.

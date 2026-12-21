@@ -6,14 +6,14 @@
 }:
 buildNpmPackage (finalAttrs: {
   pname = "bgd-browser";
-  version = "0-unstable-2026-12-09";
+  version = "0-unstable-2026-12-16";
   __structuredAttrs = true;
 
   src = fetchFromGitLab {
     owner = "BuildGrid";
     repo = "bgd-browser";
-    rev = "8f824e20847f9724f9f8d0e6468af4bb39e546f4";
-    hash = "sha256-qgi/8jUeiKDEudf0lsP1NO2zH7so23K2OYi1WXDx7/4=";
+    rev = "e9a50be21daec8b26cc0185951b3736dac9af787";
+    hash = "sha256-WEhIys8DoGL3G+105Ea2w4UN2KvwLuETnP5RrN/yT1Q=";
   };
 
   npmDepsHash = "sha256-aeLnbcfqwSQIS4aOYvotoIl5pH65Ql9q/Fc2vsqPu6w=";

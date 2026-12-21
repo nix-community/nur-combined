@@ -14,13 +14,13 @@
 xdg-desktop-portal.overrideAttrs (
   finalAttrs: prevAttrs: {
     pname = "xdg-desktop-portal-HEAD";
-    version = "1.22.1-unstable-2026-12-03";
+    version = "1.22.2-unstable-2026-12-18";
 
     src = fetchFromGitHub {
       owner = "flatpak";
       repo = "xdg-desktop-portal";
-      rev = "68809391ea1b66937d932661449a9019ac2fb575";
-      hash = "sha256-CI8a7d5ik6VbEZJbFKxkSgmVJeqHZY3hTzR3op5KH0k=";
+      rev = "383383e02538af1487e14b9e2acda7a3684bc410";
+      hash = "sha256-870ZuFTGxbmX6AyCvzGTVFfhebBt+0JchOnkMem3mTA=";
     };
 
     # nixpkgs' patches, rebased onto the src/ -> desktop-portal/ rename. Its

@@ -8,14 +8,14 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "brush";
-  version = "0.5.0-unstable-2026-12-11";
+  version = "0.5.0-unstable-2026-12-20";
   __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "reubeno";
     repo = "brush";
-    rev = "8d5f3af0ce2ead1149b0cea3ec3750f0c08e5b06";
-    hash = "sha256-lp4ymPUsq8/Jtid4lHXZbUgw3doLc1ecZq/uCqhZC6I=";
+    rev = "542727c603a8ba6ec71adc93f2c34957f8b678dc";
+    hash = "sha256-v9JK8FPr0qH+bTWvZr2rkUupvHcUfnMXynDr158IcXg=";
   };
 
   cargoHash = "sha256-04g1hJl1ms0t1VNUAf77kTm3eJmE8Vt2JPqBmvRglc4=";
