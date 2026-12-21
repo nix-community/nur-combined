@@ -77,6 +77,23 @@ rule:
 fix: appdir.LaunchProgram(os.Executable)
 ' --update-all . "${globs[@]}" --globs '!internal/appdir/**'
 
+# The standalone helper reports its own executable as the MCP command. Find
+# the helper call site by the bridge it creates, so an upstream file move does
+# not make this depend on tuihelper's current path.
+helper_files=$(go_files 'tuitools\.NewBridge')
+if [[ -n $helper_files ]]; then
+	mapfile -t helper_file_list <<<"$helper_files"
+	ast-grep scan --inline-rules '
+id: nix-helper-program
+language: Go
+rule:
+  kind: field_identifier
+  regex: "^LaunchProgram$"
+fix: HelperProgram
+' --update-all "${helper_file_list[@]}"
+	goimports -w "${helper_file_list[@]}"
+fi
+
 # Self-alias checks need the running binary and its wrapper, even after a profile switch.
 ast-grep run --lang go \
 	--pattern 'if self, err := appdir.LaunchProgram(os.Executable); err == nil && sameProgram(self, $BIN) { $$$BODY }' \
@@ -216,6 +233,13 @@ func LaunchProgram(executable func() (string, error)) (string, error) {
 	return executable()
 }
 
+func HelperProgram(executable func() (string, error)) (string, error) {
+	if os.Getenv("MAGPIE_HELPER_EXE") != "" {
+		return executable()
+	}
+	return LaunchProgram(executable)
+}
+
 func desktopKey(lines []string, wanted string) int {
 	index, inEntry := -1, false
 	for i, line := range lines {
@@ -328,16 +352,21 @@ Terminal=false
 EOF
 
 # Give newly patched call sites their import wherever they are in the tree.
-files=$(go_files 'appdir\.\(LaunchProgram\|ChangedProfile\|NixDesktopExec\|RetireNixDesktopEntry\)')
+files=$(go_files 'appdir\.\(HelperProgram\|LaunchProgram\|ChangedProfile\|NixDesktopExec\|RetireNixDesktopEntry\)')
 if [[ -n $files ]]; then
-	while IFS= read -r file; do
-		grep -Fq "$appdir" "$file" && continue
-		ast-grep run --lang go --pattern 'import ($$$IMPORTS)' \
-			--rewrite "import (\$\$\$IMPORTS; \"$appdir\")" --update-all "$file" ||
-			sed -i "0,/^package .*/s//&\n\nimport \"$appdir\"/" "$file"
-	done <<<"$files"
+	mapfile -t files_list <<<"$files"
+	for file in "${files_list[@]}"; do
+		if ! grep -Fq "\"$appdir\"" "$file"; then
+			ast-grep run --lang go --pattern 'import ($$$IMPORTS)' \
+				--rewrite "import (\$\$\$IMPORTS; \"$appdir\")" --update-all "$file" || true
+		fi
+	done
+	goimports -w "${files_list[@]}"
 fi
 
 # Only what this patch changed is formatted; upstream files stay as they are.
 find . \( -path ./vendor -o -path ./third_party \) -prune -o \
 	-name '*.go' -newer "$marker" -exec goimports -w {} +
+if [[ -n $helper_files ]]; then
+	goimports -w "${helper_file_list[@]}"
+fi

@@ -44,12 +44,27 @@ buildGoModule (finalAttrs: {
     bash ${./patch.sh} ${stdenv.hostPlatform.parsed.kernel.name} ${lib.getExe bun}
   '';
 
+  preBuild = ''
+    if [ -d internal/helperexe ] && [ -f internal/helperexe/cmd/main.go ]; then
+      CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" \
+        -o internal/helperexe/helper.bin ./internal/helperexe/cmd
+      sha256sum internal/helperexe/helper.bin | cut -d' ' -f1 > internal/helperexe/helper.sum
+    fi
+  '';
+
   subPackages = [ "." ];
   tags =
     if guiSupport then
-      [ "production" ] ++ lib.optional stdenv.hostPlatform.isLinux "gtk3"
+      [
+        "production"
+        "packedhelper"
+      ]
+      ++ lib.optional stdenv.hostPlatform.isLinux "gtk3"
     else
-      [ "nogui" ];
+      [
+        "nogui"
+        "packedhelper"
+      ];
   env.CGO_ENABLED = if guiSupport then "1" else "0";
   ldflags = [
     "-s"
