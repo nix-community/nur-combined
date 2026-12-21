@@ -588,10 +588,10 @@
     };
     "augmented-steam" = buildMozillaXpiAddon {
       pname = "augmented-steam";
-      version = "6.0.0";
+      version = "6.0.1";
       addonId = "{1be309c5-3e4f-4b99-927d-bb500eb4fa88}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5429417/augmented_steam-6.0.0.xpi";
-      sha256 = "bb4c9642f36b1f495b0e96c86ec88ee655b8d0562a0590077f38d204f6848257";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5439656/augmented_steam-6.0.1.xpi";
+      sha256 = "ad0a469461786b3b3c0c8b9615cdd5d44dc637aae5b9665ac4fb3017983e9223";
       meta = with lib;
       {
         homepage = "https://augmentedsteam.com/";
@@ -10509,15 +10509,19 @@
     };
     "nixpkgs-pr-tracker" = buildMozillaXpiAddon {
       pname = "nixpkgs-pr-tracker";
-      version = "0.1.4";
+      version = "0.1.5";
       addonId = "nixpkgs-pr-tracker@tahayassine.me";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5083277/nixpkgs_pr_tracker-0.1.4.xpi";
-      sha256 = "744b21365a2c72123550b9a9976d8f635f29a02402ac2c45999e17011a7be520";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5441222/nixpkgs_pr_tracker-0.1.5.xpi";
+      sha256 = "512ae90d73f12b06bd072784d1a0e640c2e551a7a01f01e69ff1dc6e93ac9362";
       meta = with lib;
       {
         description = "Shows which branch a Nixpkgs PR is merged into.";
         license = licenses.mit;
-        mozPermissions = [ "storage" "https://github.com/*" ];
+        mozPermissions = [
+          "storage"
+          "https://api.github.com/"
+          "https://github.com/*"
+        ];
         platforms = platforms.all;
       };
     };
@@ -11180,10 +11184,10 @@
     };
     "page-assist" = buildMozillaXpiAddon {
       pname = "page-assist";
-      version = "1.5.96";
+      version = "1.5.97";
       addonId = "page-assist@nazeem";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5396953/page_assist-1.5.96.xpi";
-      sha256 = "8ed9c078f22ef179344f595f3c12c339063f6f41cc1fda06058ddc9cf713b492";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5438272/page_assist-1.5.97.xpi";
+      sha256 = "d5900b808cac4d74bc015cc543beb35dc6ead66f95e829be20366ace3fcc4478";
       meta = with lib;
       {
         homepage = "https://github.com/n4ze3m/page-assist";
@@ -11564,10 +11568,10 @@
     };
     "print-friendly-pdf" = buildMozillaXpiAddon {
       pname = "print-friendly-pdf";
-      version = "7.14.0";
+      version = "7.15.0";
       addonId = "jid0-YQz0l1jthOIz179ehuitYAOdBEs@jetpack";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5422759/print_friendly_pdf-7.14.0.xpi";
-      sha256 = "98bafb816dc6e6c81209c13d0d7867236d828466448a069bb0a86aea0a142601";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5441118/print_friendly_pdf-7.15.0.xpi";
+      sha256 = "cfb3ba25c9385b9d32c9247caba84c700a7a2e8d24bf5870527557267889b6e4";
       meta = with lib;
       {
         homepage = "https://www.printfriendly.com/";
@@ -14602,10 +14606,10 @@
     };
     "simplifygmail" = buildMozillaXpiAddon {
       pname = "simplifygmail";
-      version = "3.6.5";
+      version = "3.8.0";
       addonId = "{a4c1064c-95dd-47a7-9b02-bb30213b7b29}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5389500/simplifygmail-3.6.5.xpi";
-      sha256 = "725fe30fe973cd92b836f8026160ebc8abaf93ceb15d3b21eed084ab007352f3";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5439622/simplifygmail-3.8.0.xpi";
+      sha256 = "2dfdfdb31c93d2209b0b8e77a9b79321020c7932ea89a5caca2efa84f7cc5401";
       meta = with lib;
       {
         homepage = "https://simpl.fyi";
@@ -14619,6 +14623,7 @@
         mozPermissions = [
           "storage"
           "declarativeNetRequestWithHostAccess"
+          "identity"
           "https://mail.google.com/*"
         ];
         platforms = platforms.all;
@@ -14931,10 +14936,10 @@
     };
     "statshunters" = buildMozillaXpiAddon {
       pname = "statshunters";
-      version = "3.4.6";
+      version = "3.4.7";
       addonId = "browserextension@statshunters.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5403511/statshunters-3.4.6.xpi";
-      sha256 = "f81df6fb083b0841ddb03ec59bc6214134d796bc873447b45ba8da891d59087b";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5436854/statshunters-3.4.7.xpi";
+      sha256 = "4e7bcfaa754f58992d69f1108788c9cc34e30e198c24d66abee8121c165b74fd";
       meta = with lib;
       {
         homepage = "https://www.statshunters.com";
@@ -15129,10 +15134,10 @@
     };
     "stylus" = buildMozillaXpiAddon {
       pname = "stylus";
-      version = "2.4.19";
+      version = "2.4.20";
       addonId = "{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5307848/styl_us-2.4.19.xpi";
-      sha256 = "3261b7482ff352783138221387ad9495b3d8d3ddb90ccb99454a0fcd3f47941f";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5439920/styl_us-2.4.20.xpi";
+      sha256 = "1cd88ede475ce540cd8bbbea027e1a82b03384d4d761f8d03f47b33d0cef632f";
       meta = with lib;
       {
         homepage = "https://add0n.com/stylus.html";
@@ -16470,10 +16475,10 @@
     };
     "ublacklist" = buildMozillaXpiAddon {
       pname = "ublacklist";
-      version = "10.1.2";
+      version = "10.1.3";
       addonId = "@ublacklist";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5084901/ublacklist-10.1.2.xpi";
-      sha256 = "086accbfbd68662a75dd754c5f13a0673cd5e627a109d762eb5d332d255da1b2";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5436678/ublacklist-10.1.3.xpi";
+      sha256 = "7e4aeabf25fec3a4f5110b226dfea411925983e762bd7dffbc9baf07aa4a5707";
       meta = with lib;
       {
         homepage = "https://ublacklist.github.io/";
@@ -16686,10 +16691,10 @@
     };
     "ublock-origin" = buildMozillaXpiAddon {
       pname = "ublock-origin";
-      version = "1.77.4";
+      version = "1.78.0";
       addonId = "uBlock0@raymondhill.net";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5316374/ublock_origin-1.77.4.xpi";
-      sha256 = "5ffd52b863d5a02a639423e90252f7a7f8866c5599e360970f4d1f69dfc4b74a";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5440433/ublock_origin-1.78.0.xpi";
+      sha256 = "47351e2b1a14e7843153a2b8a7dc16d58b9152348abbf81562b631c818d06c2d";
       meta = with lib;
       {
         homepage = "https://github.com/gorhill/uBlock#ublock-origin";
@@ -18761,10 +18766,10 @@
     };
     "youtube-subscription-groups" = buildMozillaXpiAddon {
       pname = "youtube-subscription-groups";
-      version = "18.12.21";
+      version = "18.12.24";
       addonId = "danabok16@gmail.com";
-      url = "https://addons.mozilla.org/firefox/downloads/file/5432289/youtube_subscription_groups-18.12.21.xpi";
-      sha256 = "cdc5bcce8a67b57640280664f69c2fdab73c55c40c0a6594679acddc865db9d6";
+      url = "https://addons.mozilla.org/firefox/downloads/file/5440581/youtube_subscription_groups-18.12.24.xpi";
+      sha256 = "1e8ceec99bbe51c062c693fdce160f73a703af32899295db556fb2fcd66fcc0c";
       meta = with lib;
       {
         homepage = "https://pockettube.io";

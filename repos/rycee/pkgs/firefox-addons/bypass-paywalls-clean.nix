@@ -6,10 +6,10 @@
 
 buildFirefoxXpiAddon {
   pname = "bypass-paywalls-clean";
-  version = "4.5.1.5";
+  version = "4.5.2.0";
   addonId = "magnolia@12.34";
-  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.1.5.xpi";
-  sha256 = "3d5a3d6571711d406c4b86022fa69d2da0de5309c11784769070a17191bae5a5";
+  url = "https://gitflic.ru/project/magnolia1234/bpc_uploads/blob/raw?file=bypass_paywalls_clean-4.5.2.0.xpi";
+  sha256 = "afd49155793e2b89ff91993310ce17413a7764e636b4c2eb3fc13bd2e49a84fa";
   meta = with lib; {
     homepage = "https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean";
     description = "Bypass Paywalls of (custom) news sites";
@@ -369,7 +369,6 @@ buildFirefoxXpiAddon {
       "*://*.infolibre.es/*"
       "*://*.informacion.es/*"
       "*://*.infzm.com/*"
-      "*://*.inkl.com/*"
       "*://*.inquirer.com/*"
       "*://*.insidehighered.com/*"
       "*://*.interestingengineering.com/*"
@@ -460,6 +459,7 @@ buildFirefoxXpiAddon {
       "*://*.lequotidiendupharmacien.fr/*"
       "*://*.lerevenu.com/*"
       "*://*.lescienze.it/*"
+      "*://*.lesechos.fr/*"
       "*://*.lesinrocks.com/*"
       "*://*.lesoir.be/*"
       "*://*.lesoleil.com/*"
@@ -775,6 +775,7 @@ buildFirefoxXpiAddon {
       "*://*.thehindubusinessline.com/*"
       "*://*.theintercept.com/*"
       "*://*.thejuggernaut.com/*"
+      "*://*.thekitchn.com/*"
       "*://*.thelampmagazine.com/*"
       "*://*.thelawyer.com/*"
       "*://*.theleaflet.in/*"
@@ -919,7 +920,6 @@ buildFirefoxXpiAddon {
       "*://*.californiatimes.com/*"
       "*://*.cedscdn.it/*"
       "*://*.cedsdigital.it/*"
-      "*://*.coxohio.com/*"
       "*://*.danzz.ch/*"
       "*://*.emol.cl/*"
       "*://*.epochbase.com/*"
