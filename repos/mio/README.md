@@ -125,6 +125,7 @@ files are copied from following locations. some are modified in this repo and so
 
 
 + versionCheckHomeHook <https://github.com/numtide/llm-agents.nix/tree/main/packages/versionCheckHomeHook> commit 04df876de28f0684a0d7110444d7f64da5c14d17
++ bifrost_patched (`by-name/bi/bifrost_patched/`) — nixpkgs' `bifrost` (the maximhq LLM gateway, not this repo's zacharee Bifrost firmware downloader) with Darwin added to `meta.platforms`.
 + ryubing_patched (`by-name/ry/ryubing_patched/`) — nixpkgs' `ryubing` with the Darwin packaging added: installs the desktop file and icon so `desktopToDarwinBundle` can generate a macOS application bundle.
 + famistudio_patched (`by-name/fa/famistudio_patched/`) — nixpkgs' `famistudio` with the Darwin packaging added: installs a desktop entry and the upstream scalable icon so `desktopToDarwinBundle` can generate `FamiStudio.app`.
 + xpipe_patched (`by-name/xp/xpipe_patched/`) — nixpkgs' `xpipe` with the upstream macOS portable app bundle packaged for Darwin.
