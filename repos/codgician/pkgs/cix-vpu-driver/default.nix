@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  fetchpatch2,
   gitUpdater,
   kernel,
   kernelModuleMakeFlags,
@@ -10,6 +11,16 @@
 
 let
   kernelDir = "${kernel.dev}/lib/modules/${kernel.modDirVersion}/build";
+
+  # CIX's own Debian package of this tag (cix_mainline_dev, 1.0.2-1) applies
+  # debian/patches/series on top of it; re-check that series on updates.
+  debianPatch =
+    name: hash:
+    fetchpatch2 {
+      url = "https://raw.githubusercontent.com/cixtech/cix_opensource__vpu_driver/51d1ec01c0952d1d3a8b6ef2fc34a0ca84fe9436/debian/patches/${name}";
+      relative = "driver";
+      inherit hash;
+    };
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "cix-vpu-driver";
@@ -32,6 +43,11 @@ stdenv.mkDerivation (finalAttrs: {
   sourceRoot = "${finalAttrs.src.name}/driver";
 
   patches = [
+    # Open sessions in NV12M rather than AFBC, which mainline and clients
+    # such as GStreamer and Chromium cannot consume.
+    (debianPatch "0001-Revert-use-afbc-as-default-format.patch" "sha256-wylOtiA4obmywKG3tY24TBUpCfaebPm9QB9cad5epAg=")
+    # Pad plane strides to 16 bytes so Mali can import decoded frames.
+    (debianPatch "0002-mvx_buffer_frame_dim-set-stride_align-to-16-for-chro.patch" "sha256-xSpzZEVKHLAip2sl2n/uNx+2nRa1pg3otMFR4JPM/aE=")
     ./strscpy.patch
   ];
 
