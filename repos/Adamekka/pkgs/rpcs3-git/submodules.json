@@ -36,10 +36,10 @@
     "rev": "013ac3beddff3dbffafd5177e7972067cd2b5083"
   },
   "3rdparty/wolfssl/wolfssl": {
-    "hash": "sha256-wIbqua+V+03qfogPKxxhNWlEsllWwa6sAkn4tFbyFL8=",
+    "hash": "sha256-txM2aDdeGyOagZpu4cyCGb0jJ2NZF+M9D6LG24TFwz0=",
     "owner": "wolfSSL",
     "repo": "wolfssl",
-    "rev": "3c5eead44904df64e6a5a1f4ebdce377d35a849a"
+    "rev": "e45c9bb894c69176b7c1b8c45aa04fbe258a3370"
   },
   "3rdparty/yaml-cpp/yaml-cpp": {
     "hash": "sha256-2b3dkgidPdAlMy8kJzM2FhlLm2zFGZc/BZLfd8mlAt4=",
