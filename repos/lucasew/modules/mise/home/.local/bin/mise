@@ -14,4 +14,5 @@ if [[ -z "$_modot" ]]; then
 fi
 
 # Home lazy tool "mise" (registry:mise). Pins live in the home lockfile.
-exec "$_modot" open lazy --home --bin mise mise -- "$@"
+# -a preserves argv[0] for shim invocations (once modot forwards it to mise).
+exec -a "$0" "$_modot" open lazy --home --bin mise mise -- "$@"

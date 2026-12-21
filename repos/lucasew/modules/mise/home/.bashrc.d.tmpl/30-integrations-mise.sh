@@ -1,20 +1,12 @@
 # shellcheck shell=bash
 # Mise via modot (home lazy tool). Prefer ~/.local/bin/mise from this module.
 
-# Mise shims are symlinks back to the mise binary, so a shim named like a
-# wrapper (e.g. shims/modot from a mise-installed modot) can hijack
-# `modot`/`mise` and loop. Keep the shims dir out of PATH, both now and
-# after `mise activate` re-adds it.
-_ws_mise_strip_shims() {
-	local shims="$HOME/.local/share/mise/shims"
-	local clean=":$PATH:"
-	clean="${clean//:$shims:/:}"
-	clean="${clean#:}"
-	clean="${clean%:}"
-	export PATH="$clean"
-}
-
-_ws_mise_strip_shims
+# Shims stay out of PATH: they point at ~/.local/bin/mise, whose modot lazy
+# wrapper does not preserve argv[0], so a shim named after a tool re-enters
+# mise instead of running that tool. `mise activate` still adds each active
+# tool's real bin directory. Keep the global config setting and env override
+# in sync so neither activation nor stale hooks prepend the shims dir.
+export MISE_ACTIVATE_SHIMS=false
 
 # Ensure module wrapper wins over a broken fixed path or stale activate hook.
 if [[ -x "$HOME/.local/bin/mise" ]]; then
@@ -34,7 +26,4 @@ elif command -v mise >/dev/null 2>&1; then
 		eval "${__ws_mise_activate}" 2>/dev/null
 	fi
 	unset __ws_mise_activate
-	# `mise activate` prepends the shims dir again; drop it so shims never
-	# shadow ~/.local/bin (modot, mise, tools installed by modot).
-	_ws_mise_strip_shims
 fi

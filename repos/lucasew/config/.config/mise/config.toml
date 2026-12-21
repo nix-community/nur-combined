@@ -1,5 +1,9 @@
 [settings]
 idiomatic_version_file_enable_tools = ["python"]
+# Mise shims point at ~/.local/bin/mise, whose modot lazy wrapper does not
+# preserve argv[0], so shims re-enter mise instead of running the tool.
+# `mise activate` already puts active tool bin dirs on PATH; keep shims out.
+activate_shims = false
 # NixOS defaults all_compile=true (source builds). Prefer prebuilt tool binaries.
 all_compile = false
 # core:node: download official nodejs.org tarballs, do not compile Node from source.
