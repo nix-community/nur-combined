@@ -29,11 +29,16 @@
   commandLineArgs ? "",
   useVSCodeRipgrep ? false,
   pname ? "vscodium",
+  branding ? "vscodium",
   extraPatches ? [ ],
   description ? "Open source VS Code build (from source, VSCodium-branded)",
 }:
 
-# From-source VSCodium based on microsoft/vscode + VSCodium product branding.
+# From-source VS Code build based on microsoft/vscode.
+# Two variants are supported:
+#   - branding = "vscodium": VSCodium product branding (prepare_vscode.sh).
+#   - branding = "vscode":   upstream microsoft/vscode (Code - OSS) build with
+#                            no VSCodium branding overlay.
 # Build approach adapted from the experimental nixpkgs code-oss WIP
 # (https://github.com/NixOS/nixpkgs/pull/445245), updated for vscode 1.143's
 # TypeScript npm postinstall.
@@ -41,8 +46,14 @@ let
   inherit (stdenv) hostPlatform;
   inherit (hostPlatform.node) arch platform;
   commitInfo = lib.importJSON ./commit.json;
+  isVscodium = branding == "vscodium";
+  # Upstream microsoft/vscode release that the VSCodium release tracks.
+  vscodeTag = "1.143.1";
   # VSCodium release that our version tracks (used for branding assets).
   vscodiumTag = "1.143.17232";
+  appVersion = if isVscodium then vscodiumTag else vscodeTag;
+  appBundleName = if isVscodium then "VSCodium.app" else "Code - OSS.app";
+  serverName = if isVscodium then "codium-server" else "code-server-oss";
   nodejs = nodejs_24;
 
   # The integrated terminal is drawn by xterm.js' WebGL renderer, which sets the
@@ -102,10 +113,15 @@ let
   # would make the darwin build reuse a linux-built cache and fail offline in
   # `npm ci` (ENOTCACHED for @electron/osx-sign).
   npmDepsHash =
-    if hostPlatform.isDarwin then
-      "sha256-CoJ6/T0ZgVJePMRovOI6DcaPZN+mNVBWKrznag5ByFY="
+    if isVscodium then
+      (
+        if hostPlatform.isDarwin then
+          "sha256-CoJ6/T0ZgVJePMRovOI6DcaPZN+mNVBWKrznag5ByFY="
+        else
+          "sha256-q2Y7ecerzB34BrnVVZf8uyqkr9PWX18a0MLDyqCLc7o="
+      )
     else
-      "sha256-q2Y7ecerzB34BrnVVZf8uyqkr9PWX18a0MLDyqCLc7o=";
+      "sha256-miPmgWywubDqsEbz69MTGBrBz758Ibbq7QsoovS8nq4=";
 
   # Upstream VSCodium repository at the release we track: the src/stable source
   # overlay (branded icons, resources and vscode source replacements), the patch
@@ -173,20 +189,29 @@ let
 
   vscodium-build = stdenv.mkDerivation (finalAttrs: {
     pname = "${pname}-unwrapped";
-    version = vscodiumTag;
+    version = appVersion;
     # `reh` holds the remote server images; the app bundle stays in `out`.
     outputs = [
       "out"
       "reh"
     ];
 
-    src = fetchFromGitHub {
-      owner = "microsoft";
-      repo = "vscode";
-      # VSCodium 1.143.17232 tracks vscode 1.143.1.
-      tag = "1.143.1";
-      hash = "sha256-GuR+613RHZ876yC1e1glj0TC+4syMDG0SV7IVKY7S+4=";
-    };
+    src =
+      if isVscodium then
+        fetchFromGitHub {
+          owner = "microsoft";
+          repo = "vscode";
+          # VSCodium 1.143.17232 tracks vscode 1.143.1.
+          tag = vscodeTag;
+          hash = "sha256-GuR+613RHZ876yC1e1glj0TC+4syMDG0SV7IVKY7S+4=";
+        }
+      else
+        # Release tarball avoids unpacking tens of thousands of store files on
+        # slow stores; the tree contents match the GitHub source archive.
+        fetchurl {
+          url = "https://github.com/microsoft/vscode/archive/refs/tags/${vscodeTag}.tar.gz";
+          hash = "sha256-0KoP6VYCmY7Nq4eh9RE5RVtDSGo6i1D39i9rRZ/9Mag=";
+        };
 
     patches = [
       ./patches/postinstall-nix.patch
@@ -197,9 +222,9 @@ let
     ++ extraPatches;
 
     npmDeps = stdenvNoCC.mkDerivation {
-      name = "vscodium-${finalAttrs.version}-npm-deps";
+      name = "${branding}-${finalAttrs.version}-npm-deps";
       inherit (finalAttrs) src patches;
-      prePatch = vscodium-prepare;
+      prePatch = lib.optionalString isVscodium vscodium-prepare;
 
       nativeBuildInputs = [
         prefetch-npm-deps
@@ -327,7 +352,7 @@ let
     # Applied before `patches`, so our nix-specific adaptations land on top of
     # the branded tree. Branding (product.json, patches, announcements, …) is
     # entirely upstream prepare_vscode.sh; see vscodium-prepare.
-    prePatch = vscodium-prepare;
+    prePatch = lib.optionalString isVscodium vscodium-prepare;
 
     buildPhase = ''
       runHook preBuild
@@ -438,38 +463,62 @@ let
           --replace-fail 'let downloadOpts = {' 'let downloadOpts = { unsafelyDisableChecksums: true,' || true
       fi
 
-      # build.sh: compile in a prepack step, then run the platform packaging.
-      npm run gulp -- vscode-min-prepack
+      ${lib.optionalString isVscodium ''
+        # Upstream VSCodium's gulp patch splits compiling (prepack) from
+        # packaging (packing) so desktop and remote server share the output.
+        npm run gulp -- vscode-min-prepack
 
-      # Remove the Windows-only debugger binaries from the mac/linux package.
-      rm -f .build/extensions/ms-vscode.js-debug/src/win32-app-container-tokens.*.node
+        # Remove the Windows-only debugger binaries from the mac/linux package.
+        rm -f .build/extensions/ms-vscode.js-debug/src/win32-app-container-tokens.*.node
 
-      # Group Policy / MDM definitions; the packaging below picks them up from
-      # .build/policies/${platform}.
-      npm run copy-policy-dto --prefix build
-      node build/lib/policies/policyGenerator.ts build/lib/policies/policyData.jsonc ${platform}
+        # Group Policy / MDM definitions; the packaging below picks them up from
+        # .build/policies/${platform}.
+        npm run copy-policy-dto --prefix build
+        node build/lib/policies/policyGenerator.ts build/lib/policies/policyData.jsonc ${platform}
 
-      # The reh gulp task fetches Node from nodejs.org unless this directory is
-      # already populated; seed it with nixpkgs' Node to stay offline.
-      # Copy (don't hardlink) so the packaged server owns a private writable binary.
-      node_version=$(sed -nE 's/^target="?([^"]+)"?$/\1/p' remote/.npmrc | head -1)
-      node_seed=".build/node/v$node_version/${platform}-${arch}"
-      mkdir -p "$node_seed"
-      cp --remove-destination --no-preserve=mode ${nodejs}/bin/node "$node_seed/node"
-      chmod u+w,a+x "$node_seed/node"
+        # The reh gulp task fetches Node from nodejs.org unless this directory is
+        # already populated; seed it with nixpkgs' Node to stay offline.
+        # Copy (don't hardlink) so the packaged server owns a private writable binary.
+        node_version=$(sed -nE 's/^target="?([^"]+)"?$/\1/p' remote/.npmrc | head -1)
+        node_seed=".build/node/v$node_version/${platform}-${arch}"
+        mkdir -p "$node_seed"
+        cp --remove-destination --no-preserve=mode ${nodejs}/bin/node "$node_seed/node"
+        chmod u+w,a+x "$node_seed/node"
 
-      npm run gulp -- vscode-${platform}-${arch}-min-packing
+        npm run gulp -- vscode-${platform}-${arch}-min-packing
 
-      # Remote server and its web variant, packaged from the same sources.
-      npm run gulp -- vscode-reh-${platform}-${arch}-min-packing
-      npm run gulp -- vscode-reh-web-${platform}-${arch}-min-packing
+        # Remote server and its web variant, packaged from the same sources.
+        npm run gulp -- vscode-reh-${platform}-${arch}-min-packing
+        npm run gulp -- vscode-reh-web-${platform}-${arch}-min-packing
+      ''}
+      ${lib.optionalString (!isVscodium) ''
+        # Group Policy / MDM definitions; the packaging below picks them up from
+        # .build/policies/${platform}.
+        npm run copy-policy-dto --prefix build
+        node build/lib/policies/policyGenerator.ts build/lib/policies/policyData.jsonc ${platform}
+
+        # The reh gulp task fetches Node from nodejs.org unless this directory is
+        # already populated; seed it with nixpkgs' Node to stay offline.
+        # Copy (don't hardlink) so the packaged server owns a private writable binary.
+        node_version=$(sed -nE 's/^target="?([^"]+)"?$/\1/p' remote/.npmrc | head -1)
+        node_seed=".build/node/v$node_version/${platform}-${arch}"
+        mkdir -p "$node_seed"
+        cp --remove-destination --no-preserve=mode ${nodejs}/bin/node "$node_seed/node"
+        chmod u+w,a+x "$node_seed/node"
+
+        # Plain upstream gulp tasks: compile and package in one pass.
+        npm run gulp -- vscode-${platform}-${arch}-min
+
+        # Remote server and its web variant, packaged from the same sources.
+        npm run gulp -- vscode-reh-${platform}-${arch}-min
+        npm run gulp -- vscode-reh-web-${platform}-${arch}-min
+      ''}
       mkdir -p "$reh/libexec"
-      mv "../vscode-reh-${platform}-${arch}" "$reh/libexec/codium-server"
-      mv "../vscode-reh-web-${platform}-${arch}" "$reh/libexec/codium-server-web"
+      mv "../vscode-reh-${platform}-${arch}" "$reh/libexec/${serverName}"
+      mv "../vscode-reh-web-${platform}-${arch}" "$reh/libexec/${serverName}-web"
     ''
     + lib.optionalString hostPlatform.isDarwin ''
-      mv "../VSCode-${platform}-${arch}/VSCodium.app" $out \
-        || mv "../VSCode-${platform}-${arch}/Code - OSS.app" $out
+      mv "../VSCode-${platform}-${arch}/${appBundleName}" $out
     ''
     + lib.optionalString hostPlatform.isLinux ''
       mv "../VSCode-${platform}-${arch}" $out
@@ -490,16 +539,18 @@ in
     ;
 
   inherit (vscodium-build) version;
-  vscodeVersion = "1.143.1";
+  vscodeVersion = vscodeTag;
 
-  executableName = "codium";
+  executableName = if isVscodium then "codium" else "code";
   # VSCodium's 00-binary-fix-name.patch renames the launcher from bin/code to
-  # bin/${applicationName}.
-  sourceExecutableName = "codium";
-  longName = "VSCodium";
-  shortName = "vscodium";
+  # bin/${applicationName}. Upstream darwin uses bin/code, Linux uses
+  # bin/${applicationName} (code-oss).
+  sourceExecutableName =
+    if isVscodium then "codium" else (if hostPlatform.isDarwin then "code" else "code-oss");
+  longName = if isVscodium then "VSCodium" else "Code - OSS";
+  shortName = if isVscodium then "vscodium" else "Code - OSS";
   libraryName = "vscode";
-  iconName = "vscodium";
+  iconName = if isVscodium then "vscodium" else "vscode";
 
   src = vscodium-build;
   sourceRoot = "";
@@ -513,12 +564,23 @@ in
 
   meta = {
     inherit description;
-    mainProgram = "codium";
-    longDescription = ''
-      VSCodium-branded build of Microsoft's MIT-licensed vscode sources, compiled
-      in this repository instead of using the upstream binary release.
-    '';
-    homepage = "https://github.com/VSCodium/vscodium";
+    mainProgram = if isVscodium then "codium" else "code";
+    longDescription =
+      if isVscodium then
+        ''
+          VSCodium-branded build of Microsoft's MIT-licensed vscode sources, compiled
+          in this repository instead of using the upstream binary release.
+        ''
+      else
+        ''
+          Upstream microsoft/vscode (Code - OSS) sources, compiled in this
+          repository instead of using the upstream binary release.
+        '';
+    homepage =
+      if isVscodium then
+        "https://github.com/VSCodium/vscodium"
+      else
+        "https://github.com/microsoft/vscode";
     license = lib.licenses.mit;
     sourceProvenance = with lib.sourceTypes; [ fromSource ];
     platforms = [
@@ -547,22 +609,30 @@ in
             ln -s ${nodejs}/bin/node "$n"
           fi
         done
-        ln -sfn "$out/libexec/codium-server/bin/codium-server" "$out/bin/codium-server"
-        ln -sfn "$out/libexec/codium-server-web/bin/codium-server" "$out/bin/codium-server-web"
+        ln -sfn "$out/libexec/${serverName}/bin/${serverName}" "$out/bin/${serverName}"
+        ln -sfn "$out/libexec/${serverName}-web/bin/${serverName}" "$out/bin/${serverName}-web"
+      ''
+      + lib.optionalString (!isVscodium) ''
+        # The copy above does not preserve the executable bit on the server launchers.
+        for b in "$out/libexec"/*/bin/*; do
+          if [ -f "$b" ]; then
+            chmod +x "$b"
+          fi
+        done
       ''
       + lib.optionalString hostPlatform.isDarwin ''
         # fixup's strip leaves the launcher with an embedded signature that declares
         # resources the bundle no longer has, so launchd refuses to start the app
         # (no window, no crash report). Re-sign the bundle ad hoc afterwards.
-        chmod -R u+w "$out/Applications/VSCodium.app"
+        chmod -R u+w "$out/Applications/${appBundleName}"
         # generic.nix symlinks vscode's bundled ripgrep to nixpkgs, and codesign
         # rejects symlinks escaping the bundle, so materialize the target first.
-        rg_link=$(find "$out/Applications/VSCodium.app" -type l -name rg | head -1)
+        rg_link=$(find "$out/Applications/${appBundleName}" -type l -name rg | head -1)
         if [ -n "$rg_link" ]; then
           rm "$rg_link"
           cp ${ripgrep}/bin/rg "$rg_link"
           chmod +x "$rg_link"
         fi
-        /usr/bin/codesign --force --deep --sign - "$out/Applications/VSCodium.app"
+        /usr/bin/codesign --force --deep --sign - "$out/Applications/${appBundleName}"
       '';
   })
