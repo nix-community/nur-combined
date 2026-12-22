@@ -8,11 +8,12 @@
 
 {
   pkgs ? import <nixpkgs> { },
+  lib ? pkgs.lib, # NUR's flake passes `lib` but not `pkgs`.
 }:
 
 let
   modules = import ./modules;
-  lib' = import ./lib.nix { inherit (pkgs) lib; };
+  lib' = import ./lib.nix { inherit lib; };
 in
 {
   # The `lib`, `modules`, and `overlays` names are special

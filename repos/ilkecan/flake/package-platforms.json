@@ -31,6 +31,16 @@
       "x86_64-linux"
     ]
   },
+  "flatseal": {
+    "available": [
+      "aarch64-linux",
+      "x86_64-linux"
+    ],
+    "build": [
+      "aarch64-linux",
+      "x86_64-linux"
+    ]
+  },
   "fmodstudio": {
     "available": [
       "x86_64-linux"
@@ -50,6 +60,18 @@
     ]
   },
   "icu56": {
+    "available": [
+      "aarch64-darwin",
+      "aarch64-linux",
+      "x86_64-linux"
+    ],
+    "build": [
+      "aarch64-darwin",
+      "aarch64-linux",
+      "x86_64-linux"
+    ]
+  },
+  "jasmine-gjs": {
     "available": [
       "aarch64-darwin",
       "aarch64-linux",

@@ -6,6 +6,9 @@ pr = "https://github.com/NixOS/nixpkgs/pull/493671"
 
 [flake-input-linter]
 
+[flatseal]
+pr = "https://github.com/NixOS/nixpkgs/pull/605931"
+
 [fmodstudio]
 pr = "https://github.com/NixOS/nixpkgs/pull/491823"
 
@@ -14,6 +17,9 @@ pr = "https://github.com/NixOS/nixpkgs/pull/550188"
 
 [icu56]
 pr = "https://github.com/NixOS/nixpkgs/pull/491823"
+
+[jasmine-gjs]
+pr = "https://github.com/NixOS/nixpkgs/pull/605931"
 
 [pokeclicker]
 
