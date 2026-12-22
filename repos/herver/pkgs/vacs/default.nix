@@ -26,21 +26,21 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "vacs";
-  version = "3.1.0";
+  version = "3.2.0";
 
   src = fetchFromGitHub {
     owner = "vacs-project";
     repo = "vacs";
     tag = "vacs-client-v${finalAttrs.version}";
-    hash = "sha256-z0C0F+jWC26izkNglKeX65IwndjAFPDRKnYQsFFtrTg=";
+    hash = "sha256-WV2324En5IF/wQvcFVU0QesszGriUL/+GmW3XBPnt8w=";
   };
 
-  cargoHash = "sha256-Espv6trkxERZWYiWGLauWph/KYi0UMohP4eHbOgFpCA=";
+  cargoHash = "sha256-tb3evuOyl1L3840Nzd8paJVRioiTqokCQUfQRT1Pm4Y=";
 
   npmDeps = fetchNpmDeps {
     name = "${finalAttrs.pname}-${finalAttrs.version}-npm-deps";
     src = "${finalAttrs.src}/vacs-client";
-    hash = "sha256-FDUIzMpPmWXXEwg54Fg0tmcrrJFqUTohP1jjPAmFWAA=";
+    hash = "sha256-e1n1kqZhyGM2BteP3jHgY8sxuTl2RHfhMY6ZpizVahs=";
   };
   npmRoot = "vacs-client";
 
