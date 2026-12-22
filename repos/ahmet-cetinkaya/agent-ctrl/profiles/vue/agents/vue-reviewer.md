@@ -198,7 +198,6 @@ Verdict: BLOCK — HIGH issues must be fixed before merge.
 
 - Agents: `typescript-reviewer` (generic TS/JS, invoked alongside on `.vue`/`.ts`), `security-reviewer` (project-wide audit)
 - Rules: `rules/coding-style.md`, `rules/hooks.md`, `rules/patterns.md`, `rules/security.md`, `rules/testing.md`
-- Skills: `skills/vue-patterns/`
 - Commands: `/vue-review`
 
 ---

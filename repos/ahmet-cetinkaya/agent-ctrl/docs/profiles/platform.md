@@ -9,7 +9,7 @@ Hosting platforms, engines, and OS-level environments.
 
 ## Godot (`godot`)
 
-- Artifacts: skills (2198), mcps (1)
+- Artifacts: skills (100), mcps (1)
 - Tags: godot, gdscript, game, 2d, 3d
 
 ## Godot C# Game Development (`godot-csharp-gamedev`)
@@ -19,7 +19,7 @@ Hosting platforms, engines, and OS-level environments.
 
 ## NixOS (`nixos`)
 
-- Artifacts: skills (9), mcps (1)
+- Artifacts: skills (1), mcps (1)
 - Tags: devops, linux, nixos, system-management
 
 ## Supabase (`supabase`)

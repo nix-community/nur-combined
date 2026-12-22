@@ -22,15 +22,15 @@ Use whenever a task needs a real browser rather than a plain HTTP fetch: pages t
 Use the system Chromium, not the downloaded Chrome for Testing, which does not run on NixOS:
 
 ```bash
-AGENT_BROWSER_EXECUTABLE_PATH=${CHROMIUM_PATH} agent-browser open <url>
+AGENT_BROWSER_EXECUTABLE_PATH="$(command -v chromium)" agent-browser open <url>
 ```
 
-`${CHROMIUM_PATH}` is filled from the catalog `.env` when the catalog is applied; if it still reads literally, set `CHROMIUM_PATH` there and re-apply. Do not run `agent-browser install`.
+Set the variable on every `open`: shell variables do not persist between Bash calls. If `command -v chromium` prints nothing, report that Chromium is not on `PATH` and stop. Do not run `agent-browser install`.
 
 ## Core loop
 
 ```bash
-agent-browser open <url>
+AGENT_BROWSER_EXECUTABLE_PATH="$(command -v chromium)" agent-browser open <url>
 agent-browser snapshot -i          # interactive elements with refs: @e1, @e2 ...
 agent-browser click @e2
 agent-browser fill @e3 "text"

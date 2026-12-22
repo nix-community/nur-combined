@@ -12,7 +12,7 @@ Safely open-source any project through a 3-stage pipeline: **Fork** (strip secre
 - User says "open source this project" or "make this public"
 - User wants to prepare a private repo for OSS release
 - User needs to strip secrets before pushing to GitHub
-- User invokes `/opensource fork`, `/opensource verify`, or `/opensource package`
+- User invokes `/oss-release-prep fork`, `/oss-release-prep verify`, or `/oss-release-prep package`
 
 ## Commands
 
@@ -171,8 +171,13 @@ Proceed with GitHub creation? (yes/no/review first)
 
 #### Step 7: GitHub Publish (on user approval)
 
+The two reports name the private source path and what was stripped. Keep them out of the repository, then commit the packaging files:
+
 ```bash
 cd "{STAGING_PATH}"
+printf '%s\n' FORK_REPORT.md SANITIZATION_REPORT.md >> .git/info/exclude
+git log --all --oneline -- FORK_REPORT.md SANITIZATION_REPORT.md   # must print nothing; stop if it does
+git add -A && git commit -m "Add open-source packaging"
 gh repo create "{github_org}/{github_repo}" --public --source=. --push --description "{description}"
 ```
 

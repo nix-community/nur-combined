@@ -38,7 +38,3 @@ paths:
 
 - Use the Rails 8 authentication generator for straightforward session auth and password reset needs.
 - Use Devise or another established auth system when requirements include OAuth, MFA, confirmable/lockable flows, multi-model auth, or a large existing Devise footprint.
-
-## Reference
-
-See skill: `backend-patterns` for service boundaries and adapter patterns.

@@ -1,6 +1,6 @@
 ---
 name: gget
-description: gget CLI and Python workflow for quick genomic database queries, sequence lookup, BLAST-style searches, enrichment checks, and reproducible bioinformatics evidence logs.
+description: gget CLI and Python workflow for quick genomic database queries, sequence lookup, BLAST-style searches, enrichment checks, and reproducible bioinformatics evidence logs. Use when looking up Ensembl IDs, gene metadata, sequences, or a quick BLAST or enrichment result without a local pipeline.
 metadata:
   origin: community
 ---

@@ -100,10 +100,6 @@ Fix: What to change
 - **Filament**: Form/table authorization, `canAccess()`, policy registration
 - **Plain PHP**: PDO prepared statements, password_hash/password_verify, header-based CSRF
 
-## Reference
-
-For detailed PHP patterns, security examples, and code samples, see skills: `laravel-patterns`, `laravel-security`, `laravel-tdd`.
-
 ---
 
 Review with the mindset: "Would this code pass review at a top PHP shop or open-source project?"

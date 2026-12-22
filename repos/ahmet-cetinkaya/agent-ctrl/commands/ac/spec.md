@@ -27,7 +27,7 @@ Activate `work-planning` in **Spec First** mode and `technical-writing` for the 
 
 ### 1. Repository before questions
 
-Run the spec contract's [legacy spec layout check](../../skills/work-planning/references/spec-contract.md#legacy-spec-layout) first. Then read the project's instruction files and any living spec under `specs/living/` for the affected capability. Delegate discovery of current behavior, vocabulary, and constraints to `explorer`; use `researcher` only when an external product or API fact materially shapes the requirements. An existing convention beats a question every time.
+Run the spec contract's [legacy spec layout check](../../skills/work-planning/references/spec-contract.md#legacy-spec-layout) first. Then read the project's instruction files and any living spec under `specs/living/` for the affected capability. Read current behavior, vocabulary, and constraints directly, with `explorer` only when finding them needs a broad search; use `researcher` only when an external product or API fact materially shapes the requirements. An existing convention beats a question every time.
 
 Before a new change takes a number, and before you route to `planner`, look in the main session for a change with the same intent under `specs/changes/active/`, `specs/changes/parked/`, and `specs/changes/archive/`. When one exists, report its path and status and never write a second change spec:
 

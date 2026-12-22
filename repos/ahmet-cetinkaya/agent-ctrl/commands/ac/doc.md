@@ -40,15 +40,15 @@ The reader and the form are inferred from the target and the request, and the Ou
 
 ### 2. Establish repository truth
 
-Use `explorer` to read the implementation, public interfaces, immediate callers, tests, configuration, and existing docs. Follow cross-references far enough to verify behavior and failure paths. Do not document names, guarantees, examples, or commands that were not verified.
+Read the implementation, public interfaces, immediate callers, tests, configuration, and existing docs, with `explorer` only when finding them needs a broad search. Follow cross-references far enough to verify behavior and failure paths. Do not document names, guarantees, examples, or commands that were not verified.
 
 ### 3. Match local style and placement
 
-Find neighboring docs, heading conventions, terminology, link style, generated-doc markers, and ownership. Prefer updating the canonical existing document over creating a parallel one. Never hand-edit generated, vendored, or external documentation. Write to the `technical-writing` skill: local style first, Simplified Technical English where the repository has none.
+Find neighboring docs, heading conventions, terminology, link style, generated-doc markers, and ownership. Prefer updating the canonical existing document over creating a parallel one. Never hand-edit generated, vendored, or external documentation. Write to the `technical-writing` skill: local style first, plain prose for the named reader where the repository has none.
 
 ### 4. Write only when authorized
 
-For requested edits other than an explainer, delegate the bounded change to `worker`. Explain behavior at the reader's level, distinguish guarantees from examples, include error/failure behavior, and use runnable examples where the repository supports them. Public API, security, migration, or operational runbook changes receive an independent `advisor` review.
+Make requested edits yourself, in this session. Explain behavior at the reader's level, distinguish guarantees from examples, include error/failure behavior, and use runnable examples where the repository supports them. Public API, security, migration, or operational runbook changes receive an independent `advisor` review.
 
 ### 5. Verify
 

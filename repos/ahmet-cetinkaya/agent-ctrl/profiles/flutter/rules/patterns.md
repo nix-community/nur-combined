@@ -119,7 +119,7 @@ class CartPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final items = ref.watch(cartNotifierProvider);
+    final items = ref.watch(cartProvider);
     return ListView(
       children: items.map((item) => CartItemTile(item: item)).toList(),
     );
@@ -195,7 +195,7 @@ class CreateUserUseCase {
 
 ```dart
 @freezed
-class UserState with _$UserState {
+abstract class UserState with _$UserState { // Freezed 3 requires abstract, or sealed for unions
   const factory UserState({
     @Default([]) List<User> users,
     @Default(false) bool isLoading,
@@ -244,7 +244,8 @@ final router = GoRouter(
     ),
   ],
   // refreshListenable re-evaluates redirect whenever auth state changes
-  refreshListenable: GoRouterRefreshStream(authCubit.stream),
+  // StreamListenable: your own ChangeNotifier that calls notifyListeners() on each event (go_router 5 removed GoRouterRefreshStream)
+  refreshListenable: StreamListenable(authCubit.stream),
   redirect: (context, state) {
     final isLoggedIn = context.read<AuthCubit>().state is AuthAuthenticated;
     if (!isLoggedIn && !state.matchedLocation.startsWith('/login')) {
@@ -258,4 +259,3 @@ final router = GoRouter(
 ## References
 
 See skill: `flutter-dart-code-review` for the comprehensive review checklist.
-See skill: `compose-multiplatform-patterns` for Kotlin Multiplatform/Flutter interop patterns.

@@ -104,7 +104,7 @@ bun build ./src/index.tsx --outdir=dist
 | `"jsx"` not set | Set `"jsx": "react-jsx"` (React 17+) or `"react"` for legacy |
 | `"esModuleInterop"` missing | Add `"esModuleInterop": true` for `import React from 'react'` |
 | `"moduleResolution"` outdated | Set to `"bundler"` for Vite/Next 13+ |
-| Path aliases not resolving | Sync `paths` in `tsconfig.json` with bundler config (`vite-tsconfig-paths`, webpack `resolve.alias`, Next.js automatic) |
+| Path aliases not resolving | Sync `paths` in `tsconfig.json` with bundler config (Vite 8 `resolve.tsconfigPaths: true`, `vite-tsconfig-paths` before; webpack `resolve.alias`, Next.js automatic) |
 
 ### Bundler-Specific
 
@@ -211,5 +211,4 @@ Final: `Build Status: SUCCESS | Errors Fixed: N | Files Modified: <list>` or `Bu
 
 - Agent: `react-reviewer` for code review after build is green
 - Rules: `rules/coding-style.md`, `rules/patterns.md`
-- Skills: `skills/react-patterns/`, `skills/frontend-patterns/`
 - Commands: `/react-build`, `/react-review`

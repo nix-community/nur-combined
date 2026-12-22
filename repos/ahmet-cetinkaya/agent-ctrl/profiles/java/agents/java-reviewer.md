@@ -184,7 +184,3 @@ Read `pom.xml`, `build.gradle`, or `build.gradle.kts` to determine the build too
 - **Approve**: No CRITICAL or HIGH issues
 - **Warning**: MEDIUM issues only
 - **Block**: CRITICAL or HIGH issues found
-
-For detailed patterns and examples:
-- **[SPRING]**: See `skill: springboot-patterns`
-- **[QUARKUS]**: See `skill: quarkus-patterns`

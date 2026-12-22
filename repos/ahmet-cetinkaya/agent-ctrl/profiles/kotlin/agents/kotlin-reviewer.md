@@ -79,7 +79,7 @@ try { fetchData() } catch (e: Exception) { log(e) }
 
 // GOOD — preserves cancellation
 try { fetchData() } catch (e: CancellationException) { throw e } catch (e: Exception) { log(e) }
-// or use runCatching and check
+// not runCatching: it catches CancellationException too
 ```
 
 ### Compose (HIGH)

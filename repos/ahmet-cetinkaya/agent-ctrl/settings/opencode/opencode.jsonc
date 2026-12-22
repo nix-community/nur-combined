@@ -1,28 +1,13 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "default_agent": "lead",
-  "plugin": [
-    "oh-my-openagent@latest",
-    "opencode-omniroute-auth@latest",
+  "plugins": [
+    {
+      "package": "./omniroute-plugin",
+      "options": { "baseURL": "${OMNIROUTE_BASE_URL}" },
+    },
     "@mohak34/opencode-notifier@latest",
     "opencode-wakelock@latest",
-    "opencode-mermaid-renderer@latest"
+    "opencode-mermaid-renderer@latest",
   ],
-  "provider": {
-    // opencode-omniroute-auth Settings
-    "omniroute": {
-      "options": {
-        "baseURL": "${OMNIROUTE_BASE_URL}",
-        "apiMode": "chat",
-        "refreshOnList": true,
-        "modelCacheTtl": 300000,
-        "modelsDev": {
-          "enabled": true,
-          "url": "https://models.dev/api.json",
-          "timeoutMs": 1000,
-          "cacheTtl": 86400000,
-        },
-      },
-    },
-  },
 }

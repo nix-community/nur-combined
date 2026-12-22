@@ -178,10 +178,8 @@ The agent will stop and report if:
 - `/react-test` — run tests after the build is green
 - `/react-review` — review code quality after the build succeeds
 - `/build-fix` — generic build fixer (non-React)
-- `verification-loop` skill — full verification loop
 
 ## Related
 
 - Agent: `agents/react-build-resolver.md`
-- Skills: `skills/react-patterns/`, `skills/frontend-patterns/`
 - Rules: `rules/coding-style.md`, `rules/patterns.md`

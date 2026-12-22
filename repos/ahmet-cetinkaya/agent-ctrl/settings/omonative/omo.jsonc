@@ -16,18 +16,18 @@
       "model": "omni/cc/claude-haiku-5-5"
     },
     "unspecified-high": {
-      "model": "omni/cc/claude-sonnet-5-5"
+      "model": "omni/cc/claude-sonnet-5-6"
     }
   },
   "model_profiles": {
     "capable": {
       "models": [
         {
-          "model": "omni/cc/claude-opus-5-5",
+          "model": "omni/cc/claude-opus-5-6",
           "reasoning": "max"
         },
         {
-          "model": "omni/cc/claude-sonnet-5-5",
+          "model": "omni/cc/claude-sonnet-5-6",
           "reasoning": "max"
         }
       ]

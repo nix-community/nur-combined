@@ -17,3 +17,7 @@ Read-only. It scans a project and suggests one or two hooks, subagents, skills, 
 ## Not changed
 
 Its text suggests `claude mcp add` and `.claude/` paths. Those lines are advice to the user; the skill itself cannot run them.
+
+## Local modifications
+
+Repeat these after a re-vendor: `tools:`, which Claude Code ignores in a skill, became `disallowed-tools: Edit Write NotebookEdit`, and `--mcp-debug` became `--debug='mcp'`, also in `references/mcp-servers.md`.

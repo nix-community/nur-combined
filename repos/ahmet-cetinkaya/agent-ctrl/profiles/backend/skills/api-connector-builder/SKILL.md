@@ -1,6 +1,6 @@
 ---
 name: api-connector-builder
-description: Build a new API connector or provider by matching the target repo's existing integration pattern exactly. Use when adding one more integration without inventing a second architecture. direct-port adaptation
+description: Build a new API connector or provider by matching the target repo's existing integration pattern exactly. Use when adding one more integration without inventing a second architecture.
 version: "1.0.0"
 ---
 
@@ -111,9 +111,3 @@ src/integrations/
 - [ ] registry/discovery wiring is complete
 - [ ] tests mirror the host repo's style
 - [ ] docs/examples are updated if expected by the repo
-
-## Related Skills
-
-- `backend-patterns`
-- `mcp-server-patterns`
-- `github-ops`

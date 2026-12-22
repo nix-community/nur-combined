@@ -210,7 +210,7 @@ services:
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql   # postgres:18+ exits if the volume is mounted at .../data
     x-machines: db-machine
 
 volumes:

@@ -17,16 +17,11 @@ Find, evaluate, and choose healthy Laravel packages using the LaraPlugins.io MCP
 
 ## MCP Requirement
 
-LaraPlugins MCP server must be configured. Add to your `~/.claude.json` mcpServers:
+LaraPlugins MCP server must be configured. If its tools are missing, ask the user to add it; no API key is needed:
 
-```json
-"laraplugins": {
-  "type": "http",
-  "url": "https://laraplugins.io/mcp/plugins"
-}
+```bash
+claude mcp add --transport http laraplugins https://laraplugins.io/mcp/plugins
 ```
-
-No API key required — the server is free for the Laravel community.
 
 ## MCP Tools
 
@@ -92,11 +87,7 @@ SearchPluginTool({
 })
 ```
 
-Returns packages matching "authentication" with healthy status:
-- spatie/laravel-permission
-- laravel/breeze
-- laravel/passport
-- etc.
+Returns packages matching "authentication" with healthy status.
 
 ### Example: Find Laravel 12 Compatible Packages
 
@@ -153,15 +144,7 @@ Returns all healthy packages from vendor "spatie".
 
 ### By Laravel Version
 
-| Version | Notes |
-|---------|-------|
-| `13` | Latest Laravel |
-| `12` | Current stable |
-| `11` | Still widely used |
-| `10` | Legacy but common |
-| `5`-`9` | Deprecated |
-
-**Recommendation**: Match the target project's Laravel version.
+Filter by the version in the project's `composer.lock`.
 
 ### Combining Filters
 
@@ -216,13 +199,3 @@ The detailed response includes:
 2. **Match Laravel version** — Always check `laravel_compatibility` matches the target project
 3. **Check vendor reputation** — Prefer packages from known vendors (spatie, laravel, etc.)
 4. **Review before recommending** — Use GetPluginDetailsTool for a comprehensive assessment
-5. **No API key needed** — The MCP is free, no authentication required
-
----
-
-## Related Skills
-
-- `laravel-patterns` — Laravel architecture and patterns
-- `laravel-tdd` — Test-driven development for Laravel
-- `laravel-security` — Laravel security best practices
-- `documentation-lookup` — General library documentation lookup (Context7)

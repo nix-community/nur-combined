@@ -16,9 +16,9 @@ Never write custom code for a solved problem. This flow searches the repository,
 
 ## Workflow
 
-Activate `solution-research` and route the question to `researcher`; use `explorer` first for in-repo candidates.
+Activate `solution-research`, search the repository yourself first, and route the external question to `researcher`.
 
-1. **Repo first** — search the current codebase for an existing implementation or near-miss that could be extended. Delegate to `explorer` for symbols, call sites, and impact of extending an existing candidate.
+1. **Repo first** — search the current codebase for an existing implementation or near-miss that could be extended. Use `explorer` only when that needs a broad search.
 2. **Pin versions** — anchor everything to the versions in the manifest/lockfile, not the latest release.
 3. **External search** — package registries, official docs, changelogs, source repositories, and maintained real-world usage. Primary sources outrank blog posts and aggregators.
 4. **Evaluate** — functionality fit, maintenance and community health, documentation quality, license compatibility, dependency weight, and security posture.

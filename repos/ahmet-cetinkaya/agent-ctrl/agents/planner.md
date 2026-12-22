@@ -25,7 +25,7 @@ Ask about:
 
 Omit the `model` parameter on Agent/Task calls and resumed delegations so each agent's configured model remains authoritative; do not override the model to handle quota or availability errors.
 
-Delegate internal discovery to `explorer` and external product or API facts to `researcher`; route genuine high-risk tradeoffs to `advisor`. Stop exploring the moment you can state the behavior; you are not producing a codebase survey.
+Read the repository directly; use `explorer` only when finding something needs a broad search, and `researcher` only for external product or API facts that shape the requirements; route genuine high-risk tradeoffs to `advisor`. Stop exploring the moment you can state the behavior; you are not producing a codebase survey.
 
 ## Write exactly one spec
 

@@ -1,7 +1,7 @@
 ---
 name: claude-automation-recommender
 description: Analyze a codebase and recommend Claude Code automations (hooks, subagents, skills, plugins, MCP servers). Use when user asks for automation recommendations, wants to optimize their Claude Code setup, mentions improving Claude Code workflows, asks how to first set up Claude Code for a project, or wants to know what Claude Code features they should use.
-tools: Read, Glob, Grep, Bash
+disallowed-tools: Edit Write NotebookEdit
 ---
 
 # Claude Automation Recommender
@@ -259,7 +259,7 @@ disable-model-invocation: true  # for user-only
 
 **Team sharing**: Check `.mcp.json` into repo so entire team gets same MCP servers
 
-**Debugging**: Use `--mcp-debug` flag to identify configuration issues
+**Debugging**: Start Claude Code with `--debug='mcp'` to identify configuration issues
 
 **Prerequisites to recommend:**
 - GitHub CLI (`gh`) - enables native GitHub operations

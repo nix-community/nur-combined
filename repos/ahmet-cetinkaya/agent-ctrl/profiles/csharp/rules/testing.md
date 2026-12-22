@@ -11,7 +11,7 @@ paths:
 ## Test Framework
 
 - Prefer **xUnit** for unit and integration tests
-- Use **FluentAssertions** for readable assertions
+- Use **AwesomeAssertions** or **FluentAssertions 7.x** for readable assertions (FluentAssertions 8+ needs a paid license for commercial use)
 - Use **Moq** or **NSubstitute** for mocking dependencies
 - Use **Testcontainers** when integration tests need real infrastructure
 

@@ -14,3 +14,4 @@ Unlike the other nine composed skills, this one is a tool suite: `SKILL.md` orch
 
 - Scripts run under the caller's Python; they invoke `claude` for eval runs. Nothing here is applied automatically — the skill acts only when explicitly invoked for creating or improving skills.
 - Pinning to a release is not possible yet (no version tags upstream); the retrieval date above is the pin. Re-vendor by re-downloading the subdirectory and diffing.
+- Local modifications to `SKILL.md`, to repeat after a re-vendor: removed the effort booster after "How to think about improvements", and rewrote the all-caps eval-viewer reminder in the Cowork section as one plain instruction.

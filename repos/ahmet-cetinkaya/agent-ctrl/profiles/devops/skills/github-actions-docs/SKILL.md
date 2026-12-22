@@ -20,10 +20,9 @@ Use this skill when the request is about:
 
 Do not use this skill for:
 
-- A specific failing PR check, missing workflow log, or CI failure triage. Use `gh-fix-ci`.
-- General GitHub pull request, branch, or repository operations. Use `github`.
-- CodeQL-specific configuration or code scanning guidance. Use `codeql`.
-- Dependabot configuration, grouping, or dependency update strategy. Use `dependabot`.
+- A specific failing PR check, missing workflow log, or CI failure triage. Use the `gh` CLI directly.
+- General GitHub pull request, branch, or repository operations. Use the `gh` CLI directly.
+- CodeQL or Dependabot configuration. Read their own sections of the GitHub docs instead.
 
 ## Workflow
 
@@ -40,7 +39,7 @@ Decide which bucket the question belongs to before searching:
 - Monitoring, logs, and troubleshooting
 - Migration
 
-If you need a quick starting point, load `references/topic-map.md` and jump to the closest section.
+If you need a quick starting point, load `topic-map.md` and jump to the closest section.
 
 ### 2. Search official GitHub docs first
 
@@ -90,9 +89,8 @@ Keep citations close to the claim they support.
 - Linking the GitHub Actions docs landing page when a narrower page exists
 - Mixing up reusable workflows and composite actions
 - Suggesting long-lived cloud credentials when OIDC is the better documented path
-- Treating repo-specific CI debugging as a documentation question when it should be handed to `gh-fix-ci`
-- Letting adjacent domains absorb the request when `codeql` or `dependabot` is the sharper fit
+- Treating repo-specific CI debugging as a documentation question; read the run log with `gh run view --log-failed` instead
 
 ## Bundled Reference
 
-Read `references/topic-map.md` only as a compact index of likely doc entry points. It is intentionally incomplete and should never replace the live GitHub docs as the final authority.
+Read `topic-map.md` only as a compact index of likely doc entry points. It is intentionally incomplete and should never replace the live GitHub docs as the final authority.

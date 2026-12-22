@@ -99,11 +99,6 @@ Fix: What to change
 - **EF Core**: Migration safety, eager loading, `AsNoTracking` for reads
 - **Fable**: Elmish architecture, message handling completeness, view function purity
 
-## Reference
-
-For detailed .NET patterns, see skill: `dotnet-patterns`.
-For testing guidelines, see skill: `fsharp-testing`.
-
 ---
 
 Review with the mindset: "Is this idiomatic F# that leverages the type system and functional patterns effectively?"

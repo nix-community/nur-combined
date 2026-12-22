@@ -1,6 +1,6 @@
 ---
 name: manim-video
-description: Build reusable Manim explainers for technical concepts, graphs, system diagrams, and product walkthroughs, then hand off to the wider ECC video stack if needed. Use when the user wants a clean animated explainer rather than a generic talking-head script.
+description: Build reusable Manim explainers for technical concepts, graphs, system diagrams, and product walkthroughs. Use when the user wants a clean animated explainer rather than a generic talking-head script.
 ---
 
 # Manim Video
@@ -18,7 +18,6 @@ Use Manim for technical explainers where motion, structure, and clarity matter m
 
 - `manim` CLI for scene rendering
 - `ffmpeg` for post-processing if needed
-- `video-editing` for final assembly or polish
 - `remotion-video-creation` when the final package needs composited UI, captions, or additional motion layers
 
 ## Default Output
@@ -52,7 +51,6 @@ For social-graph and network-optimization explainers:
 - show the current graph before showing the optimized graph
 - distinguish low-signal follow clutter from high-signal bridges
 - highlight warm-path nodes and target clusters
-- if useful, add a final scene showing the self-improvement lineage that informed the skill
 
 ## Render Conventions
 
@@ -75,6 +73,7 @@ manim -ql assets/network_graph_scene.py NetworkGraphExplainer
 
 Return:
 
+- the rendered MP4 and the poster frame
 - core visual thesis
 - storyboard
 - scene outline
@@ -83,6 +82,4 @@ Return:
 
 ## Related Skills
 
-- `video-editing` for final polish
 - `remotion-video-creation` for motion-heavy post-processing or compositing
-- `content-engine` when the animation is part of a broader launch

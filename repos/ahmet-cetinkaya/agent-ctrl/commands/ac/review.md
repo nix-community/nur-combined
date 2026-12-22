@@ -66,9 +66,9 @@ Collect the files in scope from the target (PR / git diff / path), per the rules
 
 **Every review runs in an independent subagent, never in this session.** The session that orchestrates the review never applies a lens itself, and neither does a session that wrote the code or reviewed it before. Delegate the lenses to fresh-context, read-only reviewers (in Claude Code: `advisor`); split the selected areas across parallel reviewers when that keeps each one focused. Hand each reviewer the target diff and files, the original request, and its areas, and nothing that anchors it: not the author's reasoning, not the plan's decisions offered as justification, not an earlier review's verdict or findings. The orchestrating session only resolves the target, asks for the areas, verifies each returned finding against the code, consolidates, and records which reviewer ran which areas. If no subagent can run, stop and report the review as not run; never fall back to reviewing in this session.
 
-For each selected area, the reviewer applies its lens to the target files. Run independent areas in parallel where possible. Use `explorer` to establish surrounding context — callers, contracts, and tests — so findings rest on how the code is actually used rather than on the diff in isolation.
+For each selected area, the reviewer applies its lens to the target files and reads the surrounding context itself — callers, contracts, and tests — so findings rest on how the code is actually used rather than on the diff in isolation. Run independent areas in parallel where possible.
 
-Reviewers may use **`serena`** for symbol-level navigation and **`codegraph`** for call paths and blast-radius analysis on the changed symbols. For the top-level `tests` area, include production code plus its corresponding tests in context and review from a risk-based testing perspective.
+For the top-level `tests` area, include production code plus its corresponding tests in context and review from a risk-based testing perspective.
 
 ### 4. Consolidate
 

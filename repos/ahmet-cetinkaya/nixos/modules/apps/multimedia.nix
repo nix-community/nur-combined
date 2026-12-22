@@ -32,6 +32,7 @@
     "com.obsproject.Studio"
     # Streaming
     "com.stremio.Stremio"
+    "io.moonfin.moonfin"
     # Cloud Storage
     "com.nextcloud.desktopclient.nextcloud"
   ];

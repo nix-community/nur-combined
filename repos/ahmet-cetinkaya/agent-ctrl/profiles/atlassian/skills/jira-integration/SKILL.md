@@ -35,7 +35,7 @@ Install the `mcp-atlassian` MCP server. This exposes Jira tools directly to your
     "args": ["mcp-atlassian==0.21.0"],
     "env": {
       "JIRA_URL": "https://YOUR_ORG.atlassian.net",
-      "JIRA_EMAIL": "your.email@example.com",
+      "JIRA_USERNAME": "your.email@example.com",
       "JIRA_API_TOKEN": "your-api-token"
     },
     "description": "Jira issue tracking — search, create, update, comment, transition"
@@ -43,7 +43,7 @@ Install the `mcp-atlassian` MCP server. This exposes Jira tools directly to your
 }
 ```
 
-> **Security:** Never hardcode secrets. Prefer setting `JIRA_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` in your system environment (or a secrets manager). Only use the MCP `env` block for local, uncommitted config files.
+> **Security:** Never hardcode secrets. Prefer setting `JIRA_URL`, `JIRA_USERNAME` (the MCP server) or `JIRA_EMAIL` (the REST calls below), and `JIRA_API_TOKEN` in your system environment (or a secrets manager). Only use the MCP `env` block for local, uncommitted config files.
 
 **To get a Jira API token:**
 1. Go to <https://id.atlassian.com/manage-profile/security/api-tokens>
@@ -83,6 +83,7 @@ When the `mcp-atlassian` MCP server is configured, these tools are available:
 | `jira_get_issue` | Fetch full issue details by key | `PROJ-1234` |
 | `jira_create_issue` | Create issues (Task, Bug, Story, Epic) | New bug report |
 | `jira_update_issue` | Update fields (summary, description, assignee) | Change assignee |
+| `jira_get_transitions` | List the transitions an issue allows | Find the ID for "In Review" |
 | `jira_transition_issue` | Change status | Move to "In Review" |
 | `jira_add_comment` | Add comments | Progress update |
 | `jira_get_sprint_issues` | List issues in a sprint | Active sprint review |
@@ -159,8 +160,11 @@ jira_curl -X POST \
 ```bash
 jira_curl -G \
   --data-urlencode "jql=project = PROJ AND status = 'In Progress'" \
-  "$JIRA_URL/rest/api/3/search"
+  --data-urlencode "fields=summary,status,assignee" \
+  "$JIRA_URL/rest/api/3/search/jql"
 ```
+
+The endpoint returns only issue IDs unless you name `fields`. For more results, repeat the call with the `nextPageToken` from the response; there is no `total`.
 
 ## Analyzing a Ticket
 

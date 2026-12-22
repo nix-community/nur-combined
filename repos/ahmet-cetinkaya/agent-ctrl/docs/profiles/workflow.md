@@ -9,5 +9,5 @@ Cross-cutting process workflows independent of stack.
 
 ## Research Workflows (`research`)
 
-- Artifacts: skills (8)
+- Artifacts: skills (7)
 - Tags: research, investigation, literature, synthesis

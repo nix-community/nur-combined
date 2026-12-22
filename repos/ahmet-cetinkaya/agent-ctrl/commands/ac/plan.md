@@ -25,7 +25,7 @@ An argument in a form of the spec contract's [Naming a spec](../../skills/work-p
 
 ### 1. Repository before questions
 
-Inspect project instructions, existing patterns, configs, and conventions first. An existing convention beats a question every time. Delegate internal discovery to `explorer` and external contracts to `researcher`; route genuine architecture tradeoffs to `advisor`.
+Inspect project instructions, existing patterns, configs, and conventions first. An existing convention beats a question every time. Do this reading yourself; use `explorer` only when finding something needs a broad search, and `researcher` only for an external contract the repository cannot settle. Route genuine architecture tradeoffs to `advisor`.
 
 In a spec-driven project (its root holds `specs/changes/`), a request that names no `<spec>` and is not the amendments of a `/ac:plan-review` report on an existing plan first runs the work-planning spec contract's [lane triage](../../skills/work-planning/references/spec-contract.md#lane-triage), unless an unmerged spec-linked change owns the work. Owned work gets no new plan: it keeps the routes of that change, and a repair too large for them goes to `/ac:implement <plan>` as a Convergence task, on the user's decision. `CHANGE` goes to `/ac:spec` before any plan. A `BUG` repair too large for `/ac:fix` is planned without a spec, with the agreed entry as an acceptance criterion. `TRIVIAL` is planned as requested.
 

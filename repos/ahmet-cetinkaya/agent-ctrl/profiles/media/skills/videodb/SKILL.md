@@ -1,6 +1,6 @@
 ---
 name: videodb
-description: See, Understand, Act on video and audio. See- ingest from local files, URLs, RTSP/live feeds, or live record desktop; return realtime context and playable stream links. Understand- extract frames, build visual/semantic/temporal indexes, and search moments with timestamps and auto-clips. Act- transcode and normalize (codec, fps, resolution, aspect ratio), perform timeline edits (subtitles, text/image overlays, branding, audio overlays, dubbing, translation), generate media assets (image, audio, video), and create real time alerts for events from live streams or desktop capture.
+description: Ingest, index, search, edit, and stream video and audio with VideoDB, from files, URLs, live streams, or desktop capture. It covers semantic search with timestamps, clips, subtitles, overlays, dubbing, generated media, and live alerts. Use when the user wants to search inside a video, build clips or a timeline from footage, or monitor a live feed.
 allowed-tools: Read Grep Glob Bash(python:*)
 argument-hint: "[task description]"
 ---
@@ -366,8 +366,3 @@ Reference documentation is in the `reference/` directory adjacent to this SKILL.
 | Need to add subtitles | `video.add_subtitle()` or `CaptionAsset` |
 | Need to combine/trim clips | `VideoAsset` on a `Timeline` |
 | Need to generate voiceover, music, or SFX | `coll.generate_voice()`, `generate_music()`, `generate_sound_effect()` |
-
-## Provenance
-
-Reference material for this skill is vendored locally under `skills/videodb/reference/`.
-Use the local copies above instead of following external repository links at runtime.

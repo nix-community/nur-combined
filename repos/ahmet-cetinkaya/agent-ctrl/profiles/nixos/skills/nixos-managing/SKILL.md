@@ -98,7 +98,7 @@ CI agent (GitHub Actions / GitLab CI) → deploy to NixOS server
 
 ## MCP Server: `mcp-nixos` (optional accelerator)
 
-If the `mcp-nixos` MCP server ([utensils/mcp-nixos](https://github.com/utensils/mcp-nixos)) is configured in the environment, prefer it for lookups over SSH/web round-trips — **but ask the user first** before using it for a given task: *"I can use the mcp-nixos MCP server to look this up directly — want me to use it?"*
+If the `mcp-nixos` MCP server ([utensils/mcp-nixos](https://github.com/utensils/mcp-nixos)) is configured in the environment, prefer it for lookups over SSH/web round-trips. Lookups are read-only and need no confirmation.
 
 **What it's good at:**
 - Exact **NixOS package** names, versions, metadata (130K+ packages)
@@ -117,7 +117,7 @@ If the `mcp-nixos` MCP server ([utensils/mcp-nixos](https://github.com/utensils/
 
 **Tools exposed:** `nix` (unified query), `nix_versions` (version history).
 
-**When NOT to ask:** the user has already said they want (or don't want) to use it this session — honor that preference.
+If the user has said not to use it this session, honor that.
 
 **Before installing — security review required.** Any MCP server runs with your shell privileges. Before adding `mcp-nixos` (or any MCP) to the configuration:
 1. Download the source (`git clone https://github.com/utensils/mcp-nixos` or inspect the PyPI tarball via `uvx --from mcp-nixos --print` / `pip download mcp-nixos --no-deps`).
@@ -131,7 +131,7 @@ If the `mcp-nixos` MCP server ([utensils/mcp-nixos](https://github.com/utensils/
 
 **Never suggest a NixOS option from memory alone.** Option names change between NixOS versions, and incorrect options fail silently or produce confusing errors.
 
-**Fastest path (if available):** the `mcp-nixos` MCP server — see section above. Ask the user before using it.
+**Fastest path (if available):** the `mcp-nixos` MCP server — see section above.
 
 **Run on the NixOS host** (not macOS, not CI unless it runs NixOS):
 

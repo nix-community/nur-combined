@@ -1,5 +1,5 @@
 name: Rust
-description: "Rust development — agents, commands, rules, and skills for memory-safe systems, WASM, and high-performance code."
+description: "Rust development — agents, commands, and rules for memory-safe systems, WASM, and high-performance code."
 tags:
   - language
   - rust

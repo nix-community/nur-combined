@@ -175,9 +175,7 @@ The agent will stop and report if:
 
 - `/go-test` - Run tests after build succeeds
 - `/go-review` - Review code quality
-- `verification-loop` skill - Full verification loop
 
 ## Related
 
 - Agent: `agents/go-build-resolver.md`
-- Skill: `skills/golang-patterns/`

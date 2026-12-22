@@ -73,7 +73,7 @@ Use the right scope function:
 ## Error Handling
 
 - Use `Result<T>` or custom sealed types
-- Use `runCatching {}` for wrapping throwable code
+- Use `runCatching {}` only in non-suspending code: it also catches `CancellationException`
 - Never catch `CancellationException` — always rethrow it
 - Avoid `try-catch` for control flow
 

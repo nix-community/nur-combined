@@ -360,6 +360,7 @@ const BASE_URL = process.env.QA_BASE_URL || 'http://localhost:3000';
 const VIDEO_DIR = path.join(__dirname, 'screenshots');
 const OUTPUT_NAME = 'demo-FEATURE.webm';
 const REHEARSAL = process.argv.includes('--rehearse');
+const steps = []; // the { label, selector } list from Phase 2
 
 // Paste injectCursor, injectSubtitleBar, showSubtitle, moveAndClick,
 // typeSlowly, ensureVisible, and panElements here.
@@ -370,8 +371,16 @@ const REHEARSAL = process.argv.includes('--rehearse');
   if (REHEARSAL) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const page = await context.newPage();
-    // Navigate through the flow and run ensureVisible for each selector.
+    // Navigate through the flow between the checks when a step is on another page.
+    let allVisible = steps.length > 0;
+    for (const step of steps) {
+      if (!await ensureVisible(page, step.selector, step.label)) allVisible = false;
+    }
     await browser.close();
+    if (!allVisible) {
+      console.error('REHEARSAL FAILED - fix selectors before recording');
+      process.exit(1);
+    }
     return;
   }
 

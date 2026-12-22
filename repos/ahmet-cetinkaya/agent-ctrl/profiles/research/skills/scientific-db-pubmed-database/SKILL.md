@@ -1,6 +1,6 @@
 ---
 name: pubmed-database
-description: Direct PubMed and NCBI E-utilities search workflows for biomedical literature, MeSH queries, PMID lookup, citation retrieval, and API-backed literature monitoring.
+description: Direct PubMed and NCBI E-utilities search workflows for biomedical literature, MeSH queries, PMID lookup, citation retrieval, and API-backed literature monitoring. Use when searching biomedical literature, building MeSH queries, looking up PMIDs, or calling the NCBI E-utilities.
 metadata:
   origin: community
 ---

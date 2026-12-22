@@ -188,7 +188,7 @@ Once `gh pr view` confirms the draft PR, always open it in the user's browser wi
 gh pr view <number> --web --repo <owner>/<repo>
 ```
 
-Pass `--repo`, so the call does not depend on the shell's working directory; run outside a repository, `gh pr view` without it fails. This step is required, not optional: only after creation is confirmed, never for a PR that was not created. When the "No existing PR" check stops on an existing PR, open that PR the same way. Skip it only when the session has no display (a remote or headless session); then say so and print the URL. If the command exits non-zero, do not retry; report its error and print the URL.
+Pass `--repo`, so the call does not depend on the shell's working directory; run outside a repository, `gh pr view` without it fails. Open it only after creation is confirmed, never for a PR that was not created. When the "No existing PR" check stops on an existing PR, open that PR the same way. Skip it only when the session has no display (a remote or headless session); then say so and print the URL. If the command exits non-zero, do not retry; report its error and print the URL.
 
 ---
 
@@ -250,5 +250,5 @@ The ready-for-review step is the user's, so it gets no `/goal` line.
 ## Boundaries
 
 - The command authorizes pushing the current branch and creating a **draft** PR. It does not authorize merge, release, deploy, marking ready, or rewriting published history.
-- The archive sweep's move of finished, merged work items under `.agents/`, and a renumber the user confirmed after a number collision, are the command's only local file changes outside its existing behavior; the sweep only reads merge state from the remote.
+- The command's only local changes, apart from the records of a `/ac:verify` run it starts, are the archive sweep's move of finished, merged work items under `.agents/` and, each only on the user's confirmation, an autosquash of unpushed fixups and a renumber after a number collision. The sweep only reads merge state from the remote.
 - Never bypass hooks, force-push, or push when validation or the readiness gate is not clean.

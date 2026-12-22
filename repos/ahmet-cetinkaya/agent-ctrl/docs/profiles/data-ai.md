@@ -9,5 +9,5 @@ Data engineering and machine-learning workflows.
 
 ## Machine Learning (`machine-learning`)
 
-- Artifacts: agents (1), skills (3)
+- Artifacts: agents (1), skills (2)
 - Tags: ai, training, mlops, pytorch

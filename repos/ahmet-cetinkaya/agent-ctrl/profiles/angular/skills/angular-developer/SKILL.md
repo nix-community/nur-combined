@@ -21,33 +21,20 @@ description: Generates Angular code and provides architectural guidance. Trigger
 
 2. When generating code, follow Angular's style guide and best practices for maintainability and performance. Use the Angular CLI for scaffolding components, services, directives, pipes, and routes to ensure consistency.
 
-3. Once you finish generating code, run `ng build` to ensure there are no build errors. If there are errors, analyze the error messages and fix them before proceeding. Do not skip this step, as it is critical for ensuring the generated code is correct and functional.
+3. Once you finish generating code, run `ng build` to ensure there are no build errors. If there are errors, analyze the error messages and fix them before proceeding.
 
 ## Creating New Projects
 
 If no guidelines are provided by the user, use these defaults when creating a new Angular project:
 
-1. Use the latest stable version of Angular unless the user specifies otherwise.
+1. Use the version the user names; otherwise the installed Angular CLI's version, and the latest stable version when no CLI is installed.
 2. Prefer Signal Forms for new projects only when the target Angular version supports them. [Find out more](references/signal-forms.md).
 
-**Execution Rules for `ng new`:**
-When asked to create a new Angular project, you must determine the correct execution command by following these strict steps:
+**Command for `ng new`:**
 
-**Step 1: Check for an explicit user version.**
-
-- **IF** the user requests a specific version (e.g., Angular 15), bypass local installations and strictly use `npx`.
-- **Command:** `npx @angular/cli@<requested_version> new <project-name>`
-
-**Step 2: Check for an existing Angular installation.**
-
-- **IF** no specific version is requested, run `ng version` in the terminal to check if the Angular CLI is already installed on the system.
-- **IF** the command succeeds and returns an installed version, use the local/global installation directly.
-- **Command:** `ng new <project-name>`
-
-**Step 3: Fallback to Latest.**
-
-- **IF** no specific version is requested AND the `ng version` command fails (indicating no Angular installation exists), you must use `npx` to fetch the latest version.
-- **Command:** `npx @angular/cli@latest new <project-name>`
+- The user named a version: `npx @angular/cli@<requested_version> new <project-name>`
+- No version named, and `ng version` succeeds: `ng new <project-name>`
+- No version named, and no CLI installed: `npx @angular/cli@latest new <project-name>`
 
 ## Components
 
@@ -148,6 +135,4 @@ When working with Angular tooling, consult the following references:
 
 ## Related Skills
 
-- `tdd-workflow` — test-driven development workflow applicable to Angular components and services
 - `security-review` — security checklist for web applications including Angular-specific concerns
-- `frontend-patterns` — general frontend patterns for context on React/Next.js approaches

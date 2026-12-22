@@ -304,9 +304,3 @@ open build/reports/kover/html/index.html
 
 - `/kotlin-build` - Fix build errors
 - `/kotlin-review` - Review code after implementation
-- `verification-loop` skill - Run full verification loop
-
-## Related
-
-- Skill: `skills/kotlin-testing/`
-- Skill: `skills/tdd-workflow/`

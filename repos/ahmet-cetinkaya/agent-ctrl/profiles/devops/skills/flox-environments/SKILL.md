@@ -439,21 +439,11 @@ base.floxhub = "myorg/python-base"
 fastapi.pkg-path = "python311Packages.fastapi"
 ```
 
-## AI-Assisted and Vibe Coding
+## Adding a Missing Tool
 
-Flox is ideal for AI-assisted development and vibe coding workflows. When an AI agent needs a tool that isn't available in the current environment — a compiler, a database, a linter, a CLI utility — it can add it to the project's Flox manifest without requiring sudo access, polluting system packages, or hitting sandbox restrictions.
-
-**Why this matters for agents:**
-- **No sudo required** — `flox install` works entirely in user space, so agents can add packages without elevated permissions
-- **Project-scoped** — packages are installed into the project environment only, not globally, so different projects can have different versions without conflict
-- **Sandbox-friendly** — agents running in sandboxed or restricted environments can still install the tools they need through Flox
-- **Reversible** — every change is captured in `manifest.toml`, so unwanted packages can be removed cleanly with no system residue
-- **Reproducible** — when an agent sets up an environment, that exact setup is committed to git and works for everyone
-
-**Agent workflow pattern:**
+When a command the task needs is not installed, add it to the project environment instead of the system: `flox install` needs no sudo, and the change lands in `manifest.toml`, so it is committed and reversible.
 
 ```bash
-# Agent discovers it needs a tool (e.g., jq for JSON processing)
 flox search jq                    # Verify the package exists
 flox install jq                   # Install into project environment
 
@@ -466,8 +456,6 @@ flox edit -f "$tmp_manifest"
 # Run a command with the tool available
 flox activate -- jq '.results[]' data.json
 ```
-
-This makes Flox a natural fit for any workflow where Claude Code or other AI agents need to bootstrap project tooling on the fly.
 
 ## Debugging
 

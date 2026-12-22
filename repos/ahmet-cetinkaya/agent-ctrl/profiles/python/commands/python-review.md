@@ -68,7 +68,6 @@ bandit -r .
 
 # Dependency audit
 pip-audit
-safety check
 
 # Testing
 pytest --cov=app --cov-report=term-missing
@@ -132,7 +131,7 @@ def get_user(user_id):  # Bad
 ```
 Fix: Add type hints
 ```python
-def get_user(user_id: str) -> Optional[User]:  # Good
+def get_user(user_id: str) -> User | None:  # Good
     return db.find(user_id)
 ```
 
@@ -171,7 +170,6 @@ Run: `black app/routes/user.py app/services/auth.py`
 
 ## Integration with Other Commands
 
-- Use the `tdd-workflow` skill first to ensure tests pass
 - Use `/code-review` for non-Python specific concerns
 - Use `/python-review` before committing
 - Use `/build-fix` if static analysis tools fail
@@ -203,7 +201,6 @@ The reviewer checks for:
 ## Related
 
 - Agent: `agents/python-reviewer.md`
-- Skills: `skills/python-patterns/`, `skills/python-testing/`
 
 ## Common Fixes
 

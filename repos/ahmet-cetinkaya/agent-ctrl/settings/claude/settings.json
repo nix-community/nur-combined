@@ -20,12 +20,13 @@
     "ANTHROPIC_BASE_URL": "${OMNIROUTE_BASE_URL}",
     "ANTHROPIC_AUTH_TOKEN": "${OMNIROUTE_AUTH_TOKEN}",
     "ANTHROPIC_DEFAULT_FABLE_MODEL": "cc/claude-fable-5-1[1m]",
-    "ANTHROPIC_DEFAULT_OPUS_MODEL": "cc/claude-opus-5-5[1m]",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL": "cc/claude-sonnet-5-5[1m]",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "cc/claude-opus-5-6[1m]",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "cc/claude-sonnet-5-6[1m]",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL": "cc/claude-haiku-5-5",
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
     "CLAUDE_CODE_AUTO_MODE_MODEL": "cc/claude-sonnet-5[1m]",
-    "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"
+    "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
+    "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "3"
   },
   "modelPicker": {
     "replaceBuiltInOptions": true,
@@ -36,24 +37,24 @@
         "behavesAs": "claude-fable-5-2"
       },
       {
-        "model": "cc/claude-opus-5-5[1m]",
-        "label": "Claude Opus 5.5",
+        "model": "cc/claude-opus-5-6[1m]",
+        "label": "Claude Opus 5.6",
         "behavesAs": "claude-opus-5-5"
       },
       {
-        "model": "cc/claude-opus-4-8[1m]",
-        "label": "Claude Opus 4.8",
-        "behavesAs": "claude-opus-4-8"
-      },
-      {
-        "model": "cc/claude-sonnet-5-5[1m]",
-        "label": "Claude Sonnet 5.5",
+        "model": "cc/claude-sonnet-5-6[1m]",
+        "label": "Claude Sonnet 5.6",
         "behavesAs": "claude-sonnet-5-5"
       },
       {
         "model": "cc/claude-haiku-5-5",
         "label": "Claude Haiku 5.5",
         "behavesAs": "claude-haiku-5-5"
+      },
+      {
+        "model": "cc/claude-opus-4-8[1m]",
+        "label": "Claude Opus 4.8",
+        "behavesAs": "claude-opus-4-8"
       },
       {
         "model": "cx/gpt-6-luna[1m]",

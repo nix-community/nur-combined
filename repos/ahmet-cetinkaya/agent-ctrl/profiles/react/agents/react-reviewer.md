@@ -159,7 +159,7 @@ Always include the file path and line number. Quote the offending snippet when i
 
 - Agents: `typescript-reviewer` (generic TS/JS, invoked alongside on `.tsx`/`.jsx`), `security-reviewer` (project-wide audit)
 - Rules: `rules/coding-style.md`, `rules/hooks.md`, `rules/patterns.md`, `rules/security.md`, `rules/testing.md`
-- Skills: `skills/react-patterns/`, `skills/react-testing/`, `skills/accessibility/`
+- Skill: `skills/accessibility/` (frontend profile)
 - Commands: `/react-review`, `/react-build`, `/react-test`
 
 ---

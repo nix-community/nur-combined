@@ -9,7 +9,7 @@ Third-party service and protocol integrations.
 
 ## MCP Development (`mcp`)
 
-- Artifacts: skills (11)
+- Artifacts: skills (1)
 - Tags: mcp, protocol, tools, integrations
 
 ## Reverse Engineering (REA) (`reverse-engineering`)

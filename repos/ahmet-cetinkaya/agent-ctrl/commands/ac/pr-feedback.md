@@ -35,7 +35,7 @@ Fetch newest-first:
 
 ### 2. Classify feedback
 
-For every comment, use `explorer` to inspect current code and classify it as:
+For every comment, inspect the current code and classify it as:
 
 - **actionable** — valid and still applies;
 - **already addressed** — current code satisfies it, with evidence;
@@ -57,7 +57,7 @@ Before edits, list feedback ID/link, classification, affected files, proposed ch
 
 ### 4. Implement accepted items
 
-Delegate one coherent task per independent issue to `worker`; serialize overlapping files or shared decisions. Use `researcher` for disputed external contracts and `advisor` for architecture/security or a reasoned disagreement. Preserve unrelated work and do not expand the PR's scope.
+Treat each independent issue as one coherent task that the executor fixes itself; it dispatches a `worker` only for independent issues that are each large enough to repay the worker's start-up reading. Serialize overlapping files or shared decisions. Use `researcher` for disputed external contracts and `advisor` for architecture/security or a reasoned disagreement. Preserve unrelated work and do not expand the PR's scope.
 
 ### 5. Verify
 

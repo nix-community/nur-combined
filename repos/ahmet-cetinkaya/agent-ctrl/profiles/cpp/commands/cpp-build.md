@@ -165,9 +165,7 @@ The agent will stop and report if:
 
 - `/cpp-test` - Run tests after build succeeds
 - `/cpp-review` - Review code quality
-- `verification-loop` skill - Full verification loop
 
 ## Related
 
 - Agent: `agents/cpp-build-resolver.md`
-- Skill: `skills/cpp-coding-standards/`

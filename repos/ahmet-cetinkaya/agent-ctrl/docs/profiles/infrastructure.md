@@ -4,7 +4,7 @@ Deployment, operations, and network infrastructure work.
 
 ## DevOps (`devops`)
 
-- Artifacts: skills (10)
+- Artifacts: skills (4)
 - Tags: devops, cicd, iac, containers, kubernetes, observability
 
 ## Dokploy (`dokploy`)
