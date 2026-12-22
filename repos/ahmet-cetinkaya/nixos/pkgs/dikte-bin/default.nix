@@ -19,7 +19,7 @@
   pulseaudio,
   runCommandLocal,
   wl-clipboard,
-  xcbutilcursor,
+  libxcb-cursor,
   xclip,
   xdotool,
   ydotool,
@@ -27,11 +27,12 @@
 }: let
   # The wrapper executable is named after pname, and the command must be `dikte`.
   pname = "dikte";
-  version = "2.5.0";
+  sources = lib.importJSON ./sources.json;
+  inherit (sources) version;
 
   src = fetchurl {
     url = "https://github.com/yusufipk/dikte/releases/download/v${version}/Dikte-${version}-x86_64.AppImage";
-    hash = "sha256-ashorvWI65ny6TOeiOKyv7f/T73ujpdvRbdSk84E+A0=";
+    inherit (sources) hash;
   };
 
   # Extract the AppImage contents so we can lift out the .desktop entry and
@@ -80,7 +81,7 @@ in
       pcreSonameCompat
       pulseaudio
       wl-clipboard
-      xcbutilcursor
+      libxcb-cursor
       xclip
       xdotool
       ydotool
@@ -94,7 +95,7 @@ in
       sourceProvenance = with sourceTypes; [binaryNativeCode];
       platforms = ["x86_64-linux"];
       mainProgram = "dikte";
-      maintainers = ["Ahmet Çetinkaya <contact@ahmetcetinkaya.me>"];
+      maintainers = [(import ../maintainer.nix)];
     };
 
     # Dikte uses APPIMAGE both for its saved desktop entries and Linux execv

@@ -56,6 +56,6 @@ in
       sourceProvenance = with sourceTypes; [binaryNativeCode];
       platforms = ["x86_64-linux"];
       mainProgram = "orca-bin";
-      maintainers = ["Ahmet Çetinkaya <contact@ahmetcetinkaya.me>"];
+      maintainers = [(import ../maintainer.nix)];
     };
   }

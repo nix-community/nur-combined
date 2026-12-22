@@ -2,43 +2,24 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
+# shellcheck source=SCRIPTDIR/../update-lib.sh
+source ../update-lib.sh
 
-CURRENT_VERSION=$(grep 'version = "' default.nix | sed 's/.*version = "\(.*\)".*/\1/')
-echo "📌 Current version: $CURRENT_VERSION"
+current=$(source_field version)
+echo "📌 Current version: $current"
+latest=$(github_latest_tag zed-industries/zed --prerelease)
+echo "🏷️  Latest version: $latest"
 
-VERSIONS_JSON=$(curl -sSL "https://api.github.com/repos/zed-industries/zed/releases")
-LATEST_VERSION=$(echo "$VERSIONS_JSON" | jq -r '.[] | select(.prerelease == true) | .tag_name' | head -1 | sed 's/^v//')
-echo "🏷️  Latest version: $LATEST_VERSION"
-
-if [ "$CURRENT_VERSION" = "$LATEST_VERSION" ]; then
+if [ "$current" = "$latest" ]; then
 	echo "✅ Already up to date"
 	exit 0
 fi
 
-echo "🔐 Fetching SHA256 for x86_64..."
-TMPFILE_X86=$(mktemp)
-trap 'rm -f "$TMPFILE_X86"' EXIT
-curl -SLf "https://github.com/zed-industries/zed/releases/download/v${LATEST_VERSION}/zed-linux-x86_64.tar.gz" -o "$TMPFILE_X86"
-SHA256_X86=$(sha256sum "$TMPFILE_X86" | cut -d' ' -f1)
-echo "🔐 SHA256 (x86_64): $SHA256_X86"
+url="https://github.com/zed-industries/zed/releases/download/v${latest}"
+echo "🔐 Prefetching x86_64 and aarch64 tarballs..."
+hash_x86=$(prefetch_sri "$url/zed-linux-x86_64.tar.gz")
+hash_aarch64=$(prefetch_sri "$url/zed-linux-aarch64.tar.gz")
 
-echo "🔐 Fetching SHA256 for aarch64..."
-TMPFILE_AARCH64=$(mktemp)
-trap 'rm -f "$TMPFILE_AARCH64"' EXIT
-curl -SLf "https://github.com/zed-industries/zed/releases/download/v${LATEST_VERSION}/zed-linux-aarch64.tar.gz" -o "$TMPFILE_AARCH64"
-SHA256_AARCH64=$(sha256sum "$TMPFILE_AARCH64" | cut -d' ' -f1)
-echo "🔐 SHA256 (aarch64): $SHA256_AARCH64"
-
-sed -i "s|version = \".*\"|version = \"$LATEST_VERSION\"|" default.nix
-
-# Replace sha256 within the x86_64 block (between "x86_64-linux" and "aarch64-linux")
-sed -i "/x86_64-linux/,/aarch64-linux/{
-  s|sha256 = \".*\"|sha256 = \"$SHA256_X86\"|
-}" default.nix
-
-# Replace sha256 within the aarch64 block (between "aarch64-linux" and "else")
-sed -i "/aarch64-linux/,/else/{
-  s|sha256 = \".*\"|sha256 = \"$SHA256_AARCH64\"|
-}" default.nix
-
-echo "✅ Updated default.nix"
+jq -n --arg version "$latest" --arg x86 "$hash_x86" --arg aarch64 "$hash_aarch64" \
+	'{version: $version, hashes: {"x86_64-linux": $x86, "aarch64-linux": $aarch64}}' >sources.json
+echo "✅ Updated sources.json: $current -> $latest"

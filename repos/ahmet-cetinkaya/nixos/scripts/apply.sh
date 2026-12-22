@@ -43,12 +43,28 @@ HOST="$1"
 
 echo "🔧 Applying NixOS flake for ${HOST}..."
 
+# A host's extra binary caches only reach the Nix daemon after its first switch,
+# so pass them on the command line too. They are read from the host's own
+# config, so this list cannot drift from it. The output is two plain-text
+# lines (caches, then their keys) because akana has no JSON tooling.
+cache_settings=$(nix eval --impure --raw "$NIXOS_DIR#nixosConfigurations.$HOST.config.nix.settings" \
+	--apply 's: builtins.concatStringsSep " " (s.extra-substituters or []) + "\n" + builtins.concatStringsSep " " (s.extra-trusted-public-keys or [])')
+extra_substituters=${cache_settings%%$'\n'*}
+extra_trusted_keys=${cache_settings#*$'\n'}
+
+cache_options=()
+if [ -n "$extra_substituters" ]; then
+	cache_options=(
+		--option extra-substituters "$extra_substituters"
+		--option extra-trusted-public-keys "$extra_trusted_keys"
+	)
+fi
+
 # --impure: modules/apps/work/insurup.nix loads a gitignored, machine-local
 # module by absolute path, which pure flake evaluation forbids.
 run_shown sudo nixos-rebuild switch \
 	--impure \
-	--option extra-substituters "https://cache.nixos-cuda.org https://cache.lantian.pub/lantian" \
-	--option extra-trusted-public-keys "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M= lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=" \
+	"${cache_options[@]}" \
 	--flake "$NIXOS_DIR#$HOST"
 
 echo "✨ NixOS flake applied successfully!"

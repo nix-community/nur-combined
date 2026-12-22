@@ -41,7 +41,7 @@ in
       description = "Give your AI a memory — mine projects and conversations into a searchable palace";
       homepage = "https://github.com/MemPalace/mempalace";
       license = licenses.mit;
-      maintainers = ["Ahmet Çetinkaya <contact@ahmetcetinkaya.me>"];
+      maintainers = [(import ../maintainer.nix)];
       mainProgram = "mempalace";
     };
   }

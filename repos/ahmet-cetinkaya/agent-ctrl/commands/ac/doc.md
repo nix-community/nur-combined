@@ -65,7 +65,7 @@ The source plan or spec stays the only contract; approval is still given to the 
 - Say what approval authorizes and what it does not.
 - Cite the task, requirement, or decision ID for every claim. Put the source path and the date at the top, and state that the source file wins on any conflict.
 
-This session writes the explainer itself and does not delegate it to a `worker`. Show it as an artifact when the runtime supports artifacts. Otherwise write `.agents/work/<slug>/plan.explain.html` (or `explain.html` next to the spec) as one self-contained file. For an archived plan, or a spec under `specs/changes/archive/`, show the artifact or return the explainer in chat, and write no file: archived items are never edited. Check that the target is git-ignored before writing; if it is not, ask before writing it. Writing the explainer to a work item sets that item's `state.json` `updated_at`. Do not edit the source plan or spec.
+This session writes the explainer itself and does not delegate it to a `worker`. Show it as an artifact when the runtime supports artifacts. Otherwise write `.agents/work/<slug>/plan.explain.html` (or `explain.html` next to the `SPEC.md` of a change or of a living spec) as one self-contained file. For an archived plan, or a spec under `specs/changes/archive/`, show the artifact or return the explainer in chat, and write no file: archived items are never edited. Check that the target is git-ignored before writing; if it is not, ask before writing it. Writing the explainer to a work item sets that item's `state.json` `updated_at`. Do not edit the source plan or spec.
 
 ## Output
 

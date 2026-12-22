@@ -11,27 +11,12 @@ A NixOS package for **Antigravity Tools** — a professional game account manage
 
 ## Installation
 
-Add this package to your NixOS configuration flake inputs:
+The package is published through [NUR](https://github.com/nix-community/NUR)
+as `nur.repos.ahmet-cetinkaya.antigravity-tools-bin`. With the NUR overlay enabled:
 
 ```nix
-{
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    configs.url = "github:ahmet-cetinkaya/dotfiles";
-  };
-
-  outputs = { self, nixpkgs, configs, ... }: {
-    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        {
-          environment.systemPackages = [
-            configs.packages.x86_64-linux.antigravity-tools-bin
-          ];
-        }
-      ];
-    };
-  };
+{ pkgs, ... }: {
+  environment.systemPackages = [ pkgs.nur.repos.ahmet-cetinkaya.antigravity-tools-bin ];
 }
 ```
 
@@ -58,10 +43,12 @@ An update script is provided to automatically fetch the latest release:
 ```
 
 The script:
-1. Queries the GitHub API for the latest release of [lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)
-2. Downloads the `.deb` package
-3. Computes SHA256 hash
-4. Updates `default.nix` with the new version and hash
+1. Reads the latest GitHub release of [lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)
+2. Prefetches the `.deb` package into the Nix store and takes its SRI hash
+3. Writes the new version and hash to `sources.json`
+
+Versions and checksums are validated before they are written, and a GitHub
+rate limit is reported by name; set `GITHUB_TOKEN` to raise it.
 
 ---
 
@@ -77,7 +64,7 @@ The package bundles and patches the following runtime libraries:
 | `openssl`         | TLS/SSL support                  |
 | `glib`            | Core GLib library                |
 | `libgcc`          | GCC runtime library              |
-| `libX11`          | X11 client library              |
+| `libx11`          | X11 client library              |
 
 ---
 
@@ -85,7 +72,8 @@ The package bundles and patches the following runtime libraries:
 
 ```text
 antigravity-tools-bin/
-├── default.nix       # Nix derivation (version, sources, build inputs, install phase)
+├── default.nix       # Nix derivation (sources, build inputs, install phase)
+├── sources.json      # Pinned version and hashes, written by update.sh
 ├── update.sh         # Script to fetch latest release and update hashes
 └── README.md
 ```

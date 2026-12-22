@@ -8,6 +8,7 @@ Runtime state makes a plan run resumable after compaction or a new session and k
 .agents/work/<id>/
 ├── plan.md             # planned work only
 ├── plan.explain.html   # when written
+├── research.md         # research notes, when planning researched
 ├── state.json      # resume pointer and review receipts
 ├── notepad.md      # append-only learnings handed to later tasks
 ├── ledger.jsonl    # one event per line
@@ -23,7 +24,7 @@ Every `.agents/` path in this contract, including the legacy check, resolves aga
 
 Only the orchestrating agent writes state: the session running `/ac:plan` when it creates a work item, the main session during a `/ac:implement` run or a `/ac:fix` run, the executor during a verification or a `/ac:pr-feedback` run, the main session when it records an owner waiver, during a plan review, a code review, a user-requested migration, or when the user approves a plan, the `/ac:doc` session when it writes `plan.explain.html`, and the `/ac:pr` session during its archive sweep. Workers never write it; they return findings and evidence, and the orchestrator records them. This keeps parallel workers from conflicting on shared files.
 
-Runtime state is local and never committed. Before the first write to a work item, check `git check-ignore -q .agents/work/`; when it is not ignored, say so once and recommend adding `.agents/work/` and `.agents/archive/` to `.gitignore`, not `.agents/`, because `.agents/skills/` is committed in some runtimes. Do not edit `.gitignore` unasked.
+Runtime state is git-ignored by default. A project may track `.agents/work/` and `.agents/archive/`, but never the `evidence/` and `reports/` of a work item, because they hold captured output. Before the first write to a work item, check `git check-ignore -q .agents/work/`; when it succeeds, nothing more. When it fails, check `git check-ignore -q .agents/work/<id>/evidence/x` and `git check-ignore -q .agents/work/<id>/reports/x`; when both succeed, nothing more. Otherwise say so once, and recommend either the default, `.agents/work/` and `.agents/archive/` in `.gitignore` (not `.agents/`, because `.agents/skills/` is committed in some runtimes), or, to track work items, the lines `.agents/work/*/evidence/`, `.agents/work/*/reports/`, `.agents/archive/*/*/evidence/`, and `.agents/archive/*/*/reports/`. The patterns are narrow, so a committed `.agents/skills/` keeps folders of these names. Do not edit `.gitignore` unasked.
 
 ## `state.json`
 
@@ -47,10 +48,10 @@ Runtime state is local and never committed. Before the first write to a work ite
 
 ### Plan body digest
 
-A review receipt's `plan_sha256` covers the plan body: the text after the frontmatter's closing `---` line when the file starts with `---`, otherwise the whole file, so status and approval writes do not change it. The main session computes it, never an agent without a shell:
+A review receipt's `plan_sha256` covers the plan body: the text after the frontmatter's closing `---` line when the file starts with `---`, otherwise the whole file, so status and approval writes do not change it. For a plan derived from a spec, the digest also covers the linked change's `design.md`, appended to the body, because the plan's technical decisions live there; the main session passes its path as the second argument when the file exists, and a plan without `design.md` keeps the digest of its body alone. The main session computes it, never an agent without a shell:
 
 ```text
-python3 -I -c "import hashlib,sys;t=open(sys.argv[1],encoding='utf-8').read();p=t.split('\n---\n',1) if t.startswith('---\n') else ['',t];print(hashlib.sha256(p[-1].encode()).hexdigest())" <path to plan.md>
+python3 -I -c "import hashlib,sys;t=open(sys.argv[1],encoding='utf-8').read();p=t.split('\n---\n',1) if t.startswith('---\n') else ['',t];d=''.join(open(f,encoding='utf-8').read() for f in sys.argv[2:3]);print(hashlib.sha256((p[-1]+d).encode()).hexdigest())" <path to plan.md> [<path to design.md>]
 ```
 
 `/ac:plan-review` records it, and `/ac:implement` compares it with the latest receipt, when one exists, only on `approved → in_progress`.
@@ -127,7 +128,7 @@ Finished work moves from `.agents/work/<id>/` to `.agents/archive/<YYYY>/<id>/`,
 - The automatic sweep also requires that the item's work PR is merged. It never archives an item whose PR is open or closed without merge, or that has no `branch` or no PR; those are archived only by hand, on user request.
 - [`/ac:pr`](../../../commands/ac/pr.md) owns the sweep and runs it at its start. For each distinct `branch` among finished items it runs one standalone call, `gh pr list --head '<branch>' --author '@me' --state merged --json number,mergedAt`. An item is archived only if a returned PR has `mergedAt` later than the item's `updated_at`, compared as UTC instants; this guards against a reused branch name. The session running `/ac:implement` refreshes `updated_at` at the end of the run. `--author '@me'` guards against another author's PR with the same head branch name; such an item is archived by hand.
 - Use a `branch` value only if it matches `^[A-Za-z0-9._/-]+$`, and pass it single-quoted. Otherwise skip the item and report it as `unsafe branch name`.
-- The orchestrating agent performs the move. Skip and report it when `git check-ignore -q .agents/archive/` fails or when `.agents/archive/<YYYY>/<id>/` already exists. Never merge into or overwrite an archive.
+- The orchestrating agent performs the move. Skip and report it when `git check-ignore -q` fails on `.agents/archive/<YYYY>/<id>/evidence/x` or on `.agents/archive/<YYYY>/<id>/reports/x` (reason `evidence not ignored`), or when `.agents/archive/<YYYY>/<id>/` already exists. Otherwise move the item with a plain `mv`; when `.agents/work/` or `.agents/archive/` is tracked, report the move as an uncommitted change for the user to commit. Never merge into or overwrite an archive.
 - Archived items are never edited. A later plan review, verification, or code review of archived work starts a new plan-less item, whose `plan` points at the archived plan.
 - Known gap: merged work stays in `.agents/work/` until the next `/ac:pr` run or a manual archive. An item with any state write after its PR merged (for example a later `/ac:verify`) is skipped by every later sweep and is archived by hand.
 
@@ -135,7 +136,7 @@ Finished work moves from `.agents/work/<id>/` to `.agents/archive/<YYYY>/<id>/`,
 
 The catalog never uses the layout that kept plans in `.agents/plans/` and run state in `.agents/state/`; only the legacy check below looks into it, to list what it finds, and it never migrates on its own.
 
-**Legacy check.** Every command or agent that discovers plans, or reads or creates run state, runs this first. If `.agents/plans/` or `.agents/state/` exists, read only the names and `status:` lines of the legacy items, and stop before any other read or write of plans or run state. Name each legacy item found, flagging every plan whose `status:` is `in_progress` or `blocked`, and point the user to these steps.
+**Legacy check.** Every command or agent that discovers plans, or reads or creates run state, runs this first. If `.agents/plans/` or `.agents/state/` exists, read only the names and `status:` lines of the legacy items, and stop before any other read or write of plans or run state. Name each legacy item found, flagging every plan whose `status:` is `in_progress` or `blocked`, and point the user to these steps. In a spec-driven project, the check also runs the work-planning spec contract's [legacy spec layout check](../../work-planning/references/spec-contract.md#legacy-spec-layout), which names the legacy spec items and stops in the same way.
 
 **Migration steps.** Perform them only when the user asks; there is no script.
 

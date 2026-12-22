@@ -33,7 +33,7 @@ gh pr list --head '<branch>' --author '@me' --state merged --json number,mergedA
 Each `gh` call runs alone, with no pipe, chain, redirect, or `$(...)`.
 
 - Archive an item to `.agents/archive/<YYYY>/<id>/` only when a returned PR's `mergedAt` is later than the item's `updated_at`, compared as UTC instants.
-- Report every item in `.agents/work/` that is not archived, with one reason: `not finished`, `no branch`, `unsafe branch name`, `no merged PR`, `merged before updated_at`, `archive not ignored`, or `archive exists`, using the first reason in this list that applies.
+- Report every item in `.agents/work/` that is not archived, with one reason: `not finished`, `no branch`, `unsafe branch name`, `no merged PR`, `merged before updated_at`, `evidence not ignored`, or `archive exists`, using the first reason in this list that applies.
 - If `gh` is unavailable or unauthenticated, skip and report the whole sweep; Phase 1 then stops on its `gh` check.
 - The sweep never writes to the remote.
 
@@ -53,7 +53,7 @@ git fetch origin <base>
 git diff --name-only --diff-filter=A origin/<base>...HEAD -- specs/changes docs/adr
 git ls-tree -r --name-only origin/<base> -- specs/changes docs/adr
 git merge-base --is-ancestor <revision> HEAD
-git diff --name-only <revision> HEAD -- . ':(exclude)specs'
+git diff --name-only <revision> HEAD -- . ':(exclude)specs' ':(exclude).agents/work' ':(exclude).agents/archive'
 ```
 
 Run each `git` call standalone.
@@ -66,10 +66,10 @@ Run each `git` call standalone.
 | Has commits ahead | `git log origin/<base>..HEAD` not empty | **STOP**: "No commits ahead of `<base>`. Nothing to PR." |
 | No pending fixups | no local `fixup!` or `amend!` commits | **STOP**: request confirmation to autosquash local fixups, rerun checks, then continue. |
 | No existing PR | `gh pr list --head <branch>` empty | **STOP**: "PR already exists: #<n>." Open it in the browser as Phase 5 says. |
-| Spec and ADR numbers | no `<NNNN>-<slug>` that `--diff-filter=A` adds reuses a number that `ls-tree` lists in the same space with a different slug: spec changes across `specs/changes/`, `archive/`, and `parked/`, or ADRs in `docs/adr/`; a missing `origin/<base>` fails as for "Has commits ahead" | **STOP**: name both paths and propose a number above the highest in both the local tree and the `ls-tree` output. On the user's confirmation, renumber per the spec contract's Layout rule (an ADR: rename the file and rewrite its citations); the user commits, then reruns `/ac:pr`. |
+| Spec and ADR numbers | no `<NNNN>-<slug>` that `--diff-filter=A` adds reuses a number that `ls-tree` lists in the same space with a different slug: spec changes across `specs/changes/active/`, `archive/`, and `parked/`, or ADRs in `docs/adr/`; a missing `origin/<base>` fails as for "Has commits ahead" | **STOP**: name both paths and propose a number above the highest in both the local tree and the `ls-tree` output. On the user's confirmation, renumber per the spec contract's Layout rule (an ADR: rename the file and rewrite its citations); the user commits, then reruns `/ac:pr`. |
 | Test gate | repo test command passes (`npm test`, `pytest`, …) | **STOP** with the failure output. |
 | Spec lifecycle | every spec-linked work item on this branch with a `completed` plan has its ship step in HEAD, and the change it delivers has no lifecycle drift (work-planning spec contract) | **STOP**: name the spec and the missing step; run the ship step through `/ac:implement <plan>`, commit, and rerun. |
-| Verification summary | for every spec-linked work item on this branch with a `completed` plan: the change has a [verification summary](../../skills/work-planning/references/spec-contract.md#verification-summary) that is neither missing nor stale (from the project root, `git merge-base --is-ancestor` succeeds and the `':(exclude)specs'` diff prints nothing, both with the summary's Revision), and the latest `reports/*-verify.md` of the work item, when one exists, has the exact line `Verdict: READY` | **STOP**: name the change and its plan; commit the change, run `/ac:verify <plan>`, commit the summary, and rerun. |
+| Verification summary | for every spec-linked work item on this branch with a `completed` plan: the change has a [verification summary](../../skills/work-planning/references/spec-contract.md#verification-summary) that is neither missing nor stale (from the project root, `git merge-base --is-ancestor` succeeds and the `':(exclude)specs' ':(exclude).agents/work' ':(exclude).agents/archive'` diff prints nothing, both with the summary's Revision), and the latest `reports/*-verify.md` of the work item, when one exists, has the exact line `Verdict: READY` | **STOP**: name the change and its plan; commit the change, run `/ac:verify <plan>`, commit the summary, and rerun. |
 | No merge conflicts | `git merge-tree` dry-run vs `<base>` is clean | **STOP** and list conflicting paths. |
 
 **Branch naming policy:** validate the source branch against `^(feat|fix|docs|style|refactor|perf|test|chore)\/[\w-]+$`. If it doesn't match, **WARN** but do not abort. Pass the branch name to a command single-quoted, and **STOP** when it does not match `^[A-Za-z0-9._/-]+$`.
@@ -102,7 +102,7 @@ git diff origin/<base>..HEAD --name-only
 
 ### Planning artifacts
 
-Reference the plans of work items whose `state.json` `branch` equals the head branch (`.agents/work/<id>/plan.md`), summarized in the body because they are git-ignored, plus any repository-specific product or design documents the branch implements. Link the committed verification summary of each spec-linked change the branch delivers; it needs no summary in the body.
+Reference the plans of work items whose `state.json` `branch` equals the head branch (`.agents/work/<id>/plan.md`), summarized in the body, plus any repository-specific product or design documents the branch implements. Link the committed `design.md` and verification summary of each spec-linked change the branch delivers; they need no summary in the body.
 
 ---
 
@@ -124,7 +124,7 @@ If the push fails because the remote branch has commits that the local branch la
 
 **Body** — if a template was found, fill each section (keep all sections; mark "N/A" rather than deleting). Otherwise use the structure below.
 
-Use GitHub alert blocks when they clarify skimmable PR context: `NOTE` for useful context, `TIP` for optional success guidance, `IMPORTANT` for required reviewer/user information, `WARNING` for immediate risk, and `CAUTION` for negative consequences. When the latest `reports/*-verify.md` of a work item whose `state.json` `branch` equals the head branch lists `WAIVED` checks, list each one (criterion, check, owner, date, reason) under an `IMPORTANT` alert in Implementation Details.
+Use GitHub alert blocks when they clarify skimmable PR context: `NOTE` for useful context, `TIP` for optional success guidance, `IMPORTANT` for required reviewer/user information, `WARNING` for immediate risk, and `CAUTION` for negative consequences. When the latest `reports/*-verify.md` of a work item whose `state.json` `branch` equals the head branch lists `WAIVED` checks, list each one (criterion, check, owner, date, reason) under an `IMPORTANT` alert in Implementation Details. When that work item has no `reports/*-verify.md`, take them from the `check` events with status `WAIVED` in its `ledger.jsonl`, with the check, owner, date, and reason that each event records.
 
 Use Mermaid diagrams when they make architecture, data flow, state transitions, or rollout sequencing easier to review than prose alone.
 

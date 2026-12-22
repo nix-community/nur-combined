@@ -6,6 +6,7 @@
 }: let
   cfg = config.cachyos;
   hasKernels = builtins.hasAttr "cachyosKernels" pkgs;
+  kernelAttr = "linuxPackages-cachyos-${cfg.kernel.variant}${lib.optionalString cfg.kernel.lto "-lto"}${lib.optionalString (cfg.kernel.march != "generic") "-${cfg.kernel.march}"}";
 in {
   options.cachyos = {
     # Master enable switch for the custom CachyOS kernel module.
@@ -86,14 +87,12 @@ in {
       {
         assertion =
           !cfg.kernel.enable
-          || builtins.hasAttr "linuxPackages-cachyos-${cfg.kernel.variant}${lib.optionalString cfg.kernel.lto "-lto"}${lib.optionalString (cfg.kernel.march != "generic") "-${cfg.kernel.march}"}" pkgs.cachyosKernels;
+          || builtins.hasAttr kernelAttr pkgs.cachyosKernels;
         message = "The selected CachyOS kernel variant, LTO mode, and CPU target are unavailable in pkgs.cachyosKernels";
       }
     ];
 
-    boot.kernelPackages = lib.mkIf cfg.kernel.enable (
-      pkgs.cachyosKernels."linuxPackages-cachyos-${cfg.kernel.variant}${lib.optionalString cfg.kernel.lto "-lto"}${lib.optionalString (cfg.kernel.march != "generic") "-${cfg.kernel.march}"}"
-    );
+    boot.kernelPackages = lib.mkIf cfg.kernel.enable pkgs.cachyosKernels.${kernelAttr};
 
     boot.kernelModules = lib.mkIf cfg.bbr.enable ["tcp_bbr"];
     boot.kernel.sysctl = lib.mkIf cfg.bbr.enable {

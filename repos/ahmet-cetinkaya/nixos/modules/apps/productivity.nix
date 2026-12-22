@@ -4,7 +4,8 @@
   ...
 }: let
   whph = inputs.whph.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
-    #TODO this will not require in next version
+    # TODO(ahmet-cetinkaya): drop this override once whph's packaging/nix ships
+    # DBusActivatable=false itself.
     postFixup =
       (old.postFixup or "")
       + ''
@@ -29,10 +30,5 @@ in {
     obsidian
     affine
     pdfcraft-bin # PDF editor; replaces Okular, which plasma.nix excludes
-  ];
-
-  # Firewall
-  networking.firewall.interfaces.eno1.allowedTCPPorts = [
-    44040 # whph syncs over the trusted wired LAN interface, not all interfaces.
   ];
 }

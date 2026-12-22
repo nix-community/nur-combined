@@ -1,0 +1,7 @@
+{
+  "version": "1.34.0-pre",
+  "hashes": {
+    "x86_64-linux": "sha256-BkcbNumfNeS9jYT3OwWwjx7KoLKlpJsV3URW0PdcjOw=",
+    "aarch64-linux": "sha256-TSKqU+J9siq7GkhsAXtBZtY9RTIGocG6crkwX8URo0s="
+  }
+}

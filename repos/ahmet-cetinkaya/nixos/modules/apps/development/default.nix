@@ -34,8 +34,5 @@
   services.flatpak.packages = [
     # Database
     "io.dbeaver.DBeaverCommunity"
-
-    # Containers
-    "io.podman_desktop.PodmanDesktop"
   ];
 }

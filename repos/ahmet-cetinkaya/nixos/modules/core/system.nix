@@ -7,30 +7,23 @@
       libnotify
     ];
 
-    # Forces propagation of PKG_CONFIG_PATH to expose development headers and pkg-config
-    # metadata for GTK/GLib stack; required by build systems that search for dependencies.
-    extraInit = ''
-      export PKG_CONFIG_PATH="${pkgs.lib.makeSearchPath "lib/pkgconfig" [
-        pkgs.gtk3.dev
-        pkgs.glib.dev
-        pkgs.pango.dev
-        pkgs.cairo.dev
-        pkgs.gdk-pixbuf.dev
-        pkgs.atk.dev
-        pkgs.at-spi2-atk.dev
-        pkgs.harfbuzz.dev
-        pkgs.libsecret.dev
-      ]}"
-    '';
+    # Expose pkg-config metadata of the GTK/GLib stack to build systems (Flutter
+    # Linux builds among them). A session variable, unlike extraInit, also
+    # reaches graphical sessions, so IDEs started from the desktop see it.
+    sessionVariables.PKG_CONFIG_PATH = pkgs.lib.makeSearchPath "lib/pkgconfig" [
+      pkgs.gtk3.dev
+      pkgs.glib.dev
+      pkgs.pango.dev
+      pkgs.cairo.dev
+      pkgs.gdk-pixbuf.dev
+      pkgs.atk.dev
+      pkgs.at-spi2-atk.dev
+      pkgs.harfbuzz.dev
+      pkgs.libsecret.dev
+    ];
 
     # pathsToLink merges .dev outputs into environment so pkg-config and C headers are discoverable.
     pathsToLink = ["/lib/pkgconfig" "/include"];
-  };
-
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than 14d";
   };
 
   # Let dynamically linked binaries outside the Nix store find these shared libraries.
@@ -62,7 +55,4 @@
       icu
     ];
   };
-
-  # Preserve the release used for initial installation; do not bump during upgrades.
-  system.stateVersion = "26.05";
 }

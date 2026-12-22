@@ -9,6 +9,7 @@
   openssl,
   ppp,
 }: let
+  sources = lib.importJSON ./sources.json;
   openfortivpnSrc = fetchFromGitHub {
     owner = "adrienverge";
     repo = "openfortivpn";
@@ -18,14 +19,14 @@
 in
   stdenv.mkDerivation rec {
     pname = "openfortigui";
-    version = "0.9.13";
+    inherit (sources) version;
 
+    # No submodules: postPatch replaces the bundled openfortivpn with openfortivpnSrc.
     src = fetchFromGitHub {
       owner = "theinvisible";
       repo = "openfortigui";
       rev = "v${version}";
-      hash = "sha256-rCx0QYc8zNOeW87v5jqxANzRyHWDRez/3tLjrrSRDRI=";
-      fetchSubmodules = true;
+      inherit (sources) hash;
     };
 
     buildInputs = [
@@ -64,6 +65,6 @@ in
       homepage = "https://github.com/theinvisible/openfortigui";
       license = licenses.gpl3Only;
       platforms = platforms.linux;
-      maintainers = ["Ahmet Çetinkaya <contact@ahmetcetinkaya.me>"];
+      maintainers = [(import ../maintainer.nix)];
     };
   }

@@ -1,6 +1,6 @@
-{ pkgs, ... }: {
+{cudaSupport ? false}: {pkgs, ...}: {
   environment.systemPackages = [
-    (pkgs.whisper-cpp.override {cudaSupport = true;}) # CUDA acceleration keeps local transcription off the CPU.
+    (pkgs.whisper-cpp.override {inherit cudaSupport;}) # CUDA acceleration keeps local transcription off the CPU.
     pkgs.whisperx
     pkgs.dikte-bin # Local voice dictation that pastes Turkish transcripts into terminal agents.
   ];

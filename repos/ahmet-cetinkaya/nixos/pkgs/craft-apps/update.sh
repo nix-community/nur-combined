@@ -1,43 +1,31 @@
 #!/usr/bin/env bash
 # Update every Craft app pin from upstream releases.
 # Reads each release's SHA256SUMS.txt so pinned hashes match the published
-# ones byte for byte. Run from anywhere; edits <app>/sources.nix in place.
+# ones byte for byte. Run from anywhere; rewrites <app>/sources.json.
 set -euo pipefail
 
 cd "$(dirname "$0")"
+# shellcheck source=SCRIPTDIR/../update-lib.sh
+source ../update-lib.sh
 
-APPS="photocraft lightcraft filmcraft designcraft vectorcraft pdfcraft effectcraft wordcraft deckcraft gridcraft cadcraft soundcraft"
+for sources in */sources.json; do
+	app=${sources%/sources.json}
+	current=$(jq -r '.version' "$sources")
+	latest=$(github_latest_tag "storytold/$app")
 
-for app in $APPS; do
-  current=$(grep 'version = "' "$app/sources.nix" | sed 's/.*version = "\(.*\)".*/\1/')
-  tag=$(curl -sSL "https://api.github.com/repos/storytold/$app/releases/latest" | jq -r '.tag_name')
-  latest=${tag#v}
+	if [ "$current" = "$latest" ]; then
+		echo "✅ $app: $current (up to date)"
+		continue
+	fi
 
-  if [ -z "$latest" ] || [ "$latest" = "null" ]; then
-    echo "❌ $app: could not resolve latest release tag" >&2
-    exit 1
-  fi
+	sums=$(curl -fsSL "https://github.com/storytold/$app/releases/download/v$latest/SHA256SUMS.txt") ||
+		die "$app: could not download SHA256SUMS.txt for v$latest"
+	sha_x86=$(awk '$2 ~ /linux-x86_64\.tar\.gz$/ {print $1}' <<<"$sums" | head -1)
+	sha_aarch64=$(awk '$2 ~ /linux-aarch64\.tar\.gz$/ {print $1}' <<<"$sums" | head -1)
+	require_sha256 "$sha_x86"
+	require_sha256 "$sha_aarch64"
 
-  if [ "$current" = "$latest" ]; then
-    echo "✅ $app: $current (up to date)"
-    continue
-  fi
-
-  sums=$(curl -sSL "https://github.com/storytold/$app/releases/download/$tag/SHA256SUMS.txt")
-  sha_x86=$(echo "$sums" | awk '$2 ~ /linux-x86_64\.tar\.gz$/ {print $1}' | head -1)
-  sha_aarch64=$(echo "$sums" | awk '$2 ~ /linux-aarch64\.tar\.gz$/ {print $1}' | head -1)
-
-  if [ -z "$sha_x86" ] || [ -z "$sha_aarch64" ]; then
-    echo "❌ $app: SHA256SUMS.txt missing linux tarball hashes" >&2
-    exit 1
-  fi
-
-  cat > "$app/sources.nix" <<EOF
-{
-  version = "$latest";
-  x86_64-linux = "$sha_x86";
-  aarch64-linux = "$sha_aarch64";
-}
-EOF
-  echo "⬆️  $app: $current -> $latest"
+	jq -n --arg version "$latest" --arg x86 "$sha_x86" --arg aarch64 "$sha_aarch64" \
+		'{version: $version, "x86_64-linux": $x86, "aarch64-linux": $aarch64}' >"$sources"
+	echo "⬆️  $app: $current -> $latest"
 done

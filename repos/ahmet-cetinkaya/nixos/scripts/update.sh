@@ -32,45 +32,50 @@ run_shown() {
 	"$@"
 }
 
-usage() {
-	echo "Usage: $0"
-	echo ""
-	echo "Update custom pkgs and flake inputs."
-	echo ""
-	echo "This script:"
-	echo "  1. Runs update.sh for each custom package"
-	echo "  2. Moves the mpv script pins forward and installs them (../mpv)"
-	echo "  3. Runs nix flake update"
-	exit 1
+failed=()
+
+# Run one step and record its name when it fails, so one broken upstream does
+# not stop the remaining updates.
+run_step() {
+	local name="$1"
+	shift
+	if ! "$@"; then
+		echo "❌ ${name} failed"
+		failed+=("$name")
+	fi
 }
 
 update_pkg() {
 	local pkg_dir="$1"
-	local pkg_name
-	pkg_name="$(basename "$pkg_dir")"
-	echo "⬆️  Updating ${pkg_name}..."
-	if [ -f "${pkg_dir}/update.sh" ]; then
-		(cd "$pkg_dir" && run_shown ./update.sh)
-	else
-		echo "⚠️  Warning: update.sh not found for ${pkg_name}, skipping"
-	fi
+	echo "⬆️  Updating $(basename "$pkg_dir")..."
+	(cd "$pkg_dir" && run_shown bash ./update.sh)
+}
+
+flake_update() {
+	(cd "$NIXOS_DIR" && run_shown nix flake update)
 }
 
 echo -e "\n📦 Updating custom pkgs..."
-for pkg_dir in "${PKGS_DIR}"/*/; do
-    [ -f "${pkg_dir}/update.sh" ] && update_pkg "$pkg_dir"
+for update_script in "${PKGS_DIR}"/*/update.sh; do
+	pkg_dir="$(dirname "$update_script")"
+	run_step "$(basename "$pkg_dir")" update_pkg "$pkg_dir"
 done
 
 echo -e "\n🎬 Updating mpv scripts..."
 MPV_DIR="$(dirname "$NIXOS_DIR")/mpv"
 if [ -x "${MPV_DIR}/update-scripts.sh" ]; then
-	run_shown "${MPV_DIR}/update-scripts.sh"
-	run_shown "${MPV_DIR}/install-scripts.sh"
+	run_step "mpv scripts" run_shown "${MPV_DIR}/update-scripts.sh"
+	run_step "mpv install" run_shown "${MPV_DIR}/install-scripts.sh"
 else
 	echo "⚠️  Warning: ${MPV_DIR}/update-scripts.sh not found, skipping"
 fi
 
 echo -e "\n🔄 Running nix flake update."
-(cd "$NIXOS_DIR" && run_shown nix flake update)
+run_step "nix flake update" flake_update
+
+if [ "${#failed[@]}" -gt 0 ]; then
+	echo -e "\n❌ Update finished with failures: ${failed[*]}"
+	exit 1
+fi
 
 echo -e "\n✅ Update completed successfully!"

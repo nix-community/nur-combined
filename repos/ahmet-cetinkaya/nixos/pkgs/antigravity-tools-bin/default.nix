@@ -11,10 +11,11 @@
   openssl,
   glib,
   libgcc,
-  libX11,
+  libx11,
 }: let
   pname = "antigravity-tools-bin";
-  version = "5.0.7";
+  sources = lib.importJSON ./sources.json;
+  inherit (sources) version;
   runtimeLibs = [
     gtk3
     webkitgtk_4_1
@@ -22,11 +23,11 @@
     openssl
     glib
     libgcc
-    libX11
+    libx11
   ];
   src = fetchurl {
     url = "https://github.com/lbjlaq/Antigravity-Manager/releases/download/v${version}/Antigravity.Tools_${version}_amd64.deb";
-    sha256 = "afdfd00e379f7e6a41ab5d511312788ccb06aa20dbdbb5669b92ee6b59de3397";
+    inherit (sources) hash;
   };
 in
   stdenvNoCC.mkDerivation {
@@ -38,15 +39,7 @@ in
       makeWrapper
     ];
 
-    buildInputs = [
-      gtk3
-      webkitgtk_4_1
-      libappindicator
-      openssl
-      glib
-      libgcc
-      libX11
-    ];
+    buildInputs = runtimeLibs;
 
     unpackPhase = ''
       runHook preUnpack
@@ -68,15 +61,8 @@ in
         cp -a usr/. "$out/"
       fi
 
-      if [ -f "$out/share/licenses/antigravity-tools-bin/LICENSE" ]; then
-        install -Dm644 "$out/share/licenses/antigravity-tools-bin/LICENSE" "$out/share/licenses/antigravity-tools-bin/LICENSE"
-      fi
-
       for exe in $(find "$out/bin" -maxdepth 1 -type f -executable); do
-        cp "$exe" "$exe.real"
-        chmod -x "$exe"
-        makeWrapper "$exe.real" "$exe" \
-          --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath runtimeLibs}"
+        wrapProgram "$exe" --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath runtimeLibs}"
       done
 
       runHook postInstall
@@ -88,6 +74,6 @@ in
       license = licenses.cc-by-nc-sa-40;
       sourceProvenance = with sourceTypes; [binaryNativeCode];
       platforms = ["x86_64-linux"];
-      maintainers = ["Ahmet Çetinkaya <contact@ahmetcetinkaya.me>"];
+      maintainers = [(import ../maintainer.nix)];
     };
   }

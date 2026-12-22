@@ -1,52 +1,21 @@
 {
   home-manager.sharedModules = [
     ({
+      config,
       lib,
       pkgs,
       ...
-    }: {
+    }: let
+      vscodeConfigDir = "${config.home.homeDirectory}/Configs/vs-codium";
+    in {
       home = {
         packages = [pkgs.vscode-fhs];
 
-        activation.vscodeSettings = lib.hm.dag.entryAfter ["writeBoundary"] ''
-          vs_dir="$HOME/Configs/vs-codium"
-
-          for vs_file in settings.json keybindings.json; do
-            if [ ! -f "$vs_dir/$vs_file" ]; then
-              echo "VS Code configuration file not found: $vs_dir/$vs_file" >&2
-              exit 1
-            fi
-          done
-
-          mkdir -p "$HOME/.config/Code/User"
-
-          vs_dst="$HOME/.config/Code/User/settings.json"
-          if [ -e "$vs_dst" ] && [ ! -L "$vs_dst" ]; then
-            echo "Refusing to replace non-symlink VS Code configuration: $vs_dst" >&2
-            exit 1
-          fi
-
-          ln -sfn "$vs_dir/settings.json" "$vs_dst"
-        '';
-
-        activation.vscodeKeybindings = lib.hm.dag.entryAfter ["vscodeSettings"] ''
-          vs_dir="$HOME/Configs/vs-codium"
-          user_dir="$HOME/.config/Code/User"
-          profiles_dir="$user_dir/profiles"
-
-          if [ ! -f "$vs_dir/keybindings.json" ]; then
-            echo "VS Code keybindings file not found: $vs_dir/keybindings.json" >&2
-            exit 1
-          fi
-
+        # Each VS Code profile reads its own keybindings.json, and profiles are
+        # created at runtime, so their links cannot be declared as files.
+        activation.vscodeProfileKeybindings = lib.hm.dag.entryAfter ["writeBoundary"] ''
+          profiles_dir="$HOME/.config/Code/User/profiles"
           mkdir -p "$profiles_dir"
-
-          if [ -e "$user_dir/keybindings.json" ] && [ ! -L "$user_dir/keybindings.json" ]; then
-            echo "Refusing to replace non-symlink VS Code keybindings: $user_dir/keybindings.json" >&2
-            exit 1
-          fi
-
-          ln -sfn "$vs_dir/keybindings.json" "$user_dir/keybindings.json"
 
           for profile in "$profiles_dir"/*; do
             if [ -d "$profile" ]; then
@@ -55,10 +24,15 @@
                 exit 1
               fi
 
-              ln -sfn "$vs_dir/keybindings.json" "$profile/keybindings.json"
+              ln -sfn "${vscodeConfigDir}/keybindings.json" "$profile/keybindings.json"
             fi
           done
         '';
+      };
+
+      xdg.configFile = {
+        "Code/User/settings.json".source = config.lib.file.mkOutOfStoreSymlink "${vscodeConfigDir}/settings.json";
+        "Code/User/keybindings.json".source = config.lib.file.mkOutOfStoreSymlink "${vscodeConfigDir}/keybindings.json";
       };
     })
   ];

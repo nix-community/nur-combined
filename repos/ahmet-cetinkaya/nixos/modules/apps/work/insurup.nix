@@ -3,13 +3,20 @@
   lib,
   ...
 }: let
-  dotnetSdk = pkgs.dotnetCorePackages.sdk_10_0-bin; # Insurup currently targets the .NET 10 SDK.
-
   # Must match the domain set with `./dev-env domain set`.
   devDomain = "insurup.dev";
   devDnsInterface = "devdns0";
   devDnsAddress = "169.254.53.53";
   devDnsOctets = lib.concatStringsSep " " (lib.splitString "." devDnsAddress);
+
+  # The exact command the GUI runs for each VPN profile in ~/.openfortigui/vpnprofiles.
+  # sudo allows only these, so ac cannot pass its own --main-config or other flags.
+  # A profile added in the GUI needs its name here and a rebuild before it can start.
+  openfortiguiWrapped = "${pkgs.openfortigui}/bin/.openfortigui-wrapped";
+  vpnProfiles = ["AcerPro" "AcerPro2"];
+  vpnStartCommands =
+    map (profile: "${openfortiguiWrapped} --start-vpn --vpn-name ${profile} --main-config /home/ac/.openfortigui/main.conf --api-socket /run/user/1000/openfortiGUI")
+    vpnProfiles;
 
   # Machine-local module (internal CA, VPN DNS) — gitignored, never committed.
   # A git flake never sees ignored files, so it is imported by ABSOLUTE path,
@@ -25,9 +32,6 @@ in {
   '';
 
   environment.systemPackages = with pkgs; [
-    # .NET
-    dotnetSdk
-
     # JavaScript / Node
     nodejs
     bun
@@ -47,18 +51,11 @@ in {
 
     # Database
     mongosh
-    # mongodb-compass  # TODO: re-enable once nixpkgs fixes wrap-gapps-hook
-    # "bad array subscript" crash on bash 5.3 (buildCommand calls
-    # wrapGAppsHook before $output is set; empty-string array subscript
-    # errors on bash 5.3+). No upstream fix as of current nixpkgs pin.
+    # TODO(ahmet-cetinkaya): add mongodb-compass back once nixpkgs fixes its
+    # wrapGAppsHook "bad array subscript" crash on bash 5.3+.
 
     # PDF generation
     wkhtmltopdf
-
-    # Containers
-    docker
-    docker-compose
-    podman-desktop
 
     # Communication
     teams-for-linux
@@ -67,10 +64,6 @@ in {
 
   home-manager.sharedModules = [
     {
-      home.sessionVariables = {
-        DOTNET_ROOT = lib.mkDefault "${dotnetSdk}/share/dotnet";
-      };
-
       home.sessionPath = ["$HOME/.dotnet/tools"];
     }
   ];
@@ -132,9 +125,6 @@ in {
     '';
   };
 
-  # Docker Engine (daemon + CLI)
-  virtualisation.docker.enable = true;
-
   # openfortigui needs passwordless sudo to start VPN tunnels.
   # It re-execs itself as root via QCoreApplication::applicationFilePath(),
   # which under NixOS's Qt wrapper resolves through /proc/self/exe to the
@@ -144,12 +134,12 @@ in {
   security.sudo.extraRules = [
     {
       groups = ["wheel"];
-      commands = [
-        {
-          command = "${pkgs.openfortigui}/bin/.openfortigui-wrapped --start-vpn *";
+      commands =
+        map (command: {
+          inherit command;
           options = ["NOPASSWD"];
-        }
-      ];
+        })
+        vpnStartCommands;
     }
   ];
 
@@ -160,8 +150,11 @@ in {
   # log. openfortigui only passes "sudo -E" when its own sudopresenv setting
   # is enabled, which it is not by default. Preserve $HOME for this one
   # command so the caller's home (and thus the profile path) survives.
+  # Remaining risk: root still reads main.conf and the profiles, which ac owns, so a
+  # process running as ac can point a profile at its own pppd plugin. Accepted while
+  # ac is root-equivalent anyway (docs/adr/0001-accept-root-equivalent-docker-and-libvirt-groups.md).
   security.sudo.extraConfig = ''
-    Cmnd_Alias OPENFORTIGUI_START = ${pkgs.openfortigui}/bin/.openfortigui-wrapped --start-vpn *
+    Cmnd_Alias OPENFORTIGUI_START = ${lib.concatStringsSep ", " vpnStartCommands}
     Defaults!OPENFORTIGUI_START env_keep += "HOME"
   '';
 }

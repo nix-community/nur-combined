@@ -1,5 +1,0 @@
-{
-  version = "0.21.0";
-  x86_64-linux = "865c004305f8704fc5568b94a28db6f6ce5c2809a0a3ce34a02f62c07fdacf98";
-  aarch64-linux = "82959ccc812deb78e841d362047f18cd67318a54b3984c7aeb66508e52b6a9e5";
-}

@@ -5,7 +5,7 @@ A durable plan under `.agents/work/<slug>/plan.md` contains frontmatter followed
 ```yaml
 ---
 status: draft
-spec: # optional: specs/changes/<NNNN>-<slug>/SPEC.md this plan implements
+spec: # optional: specs/changes/active/<NNNN>-<slug>/SPEC.md this plan implements
 commits: none # none | per-task | per-phase; see Commit strategy
 approved_by: # written on approval
 approved_at: # written on approval: <YYYY-MM-DD>
@@ -37,9 +37,9 @@ The plan body contains:
 10. **Final verification** — checks over the complete delivered state, covering four dimensions: plan and spec compliance (every criterion has evidence, or is struck through as descoped and cites its move), code quality, real-surface QA, and scope fidelity (nothing unrequested added, nothing requested missing). A spec-linked plan ends it with the spec contract's [ship step](spec-contract.md#ship-step).
 11. **Traceability** — required when `spec:` is set: a table with one row per `FR-###`, `SC-###`, `US<n>/S<k>`, and `PB-<n>` from the spec (IDs written as the spec contract's [Requirement IDs](spec-contract.md#requirement-ids) section says), naming the task(s) that satisfy it and the evidence source that proves it. A criterion with no task is a planning gap, unless it is struck through as descoped and its row cites the move; a task with no criterion is unrequested work and needs a stated reason.
 
-Plans are working documents that age with their run: recommend git-ignoring `.agents/work/` together with `.agents/archive/`, and keep durable design in the spec directory. Do not edit `.gitignore` unasked.
+Plans are working documents that age with their run. `.agents/work/` and `.agents/archive/` are git-ignored by default, and a project may track them, except the `evidence/` and `reports/` of every work item, as the [run-state reference](../../plan-execution/references/run-state.md) says. Durable design lives in the spec directory. Do not edit `.gitignore` unasked.
 
-A plan derived from a spec writes its durable design beside the spec as [design artifacts](design-artifacts.md) — `research.md`, `data-model.md`, and `contracts/`, each only when its condition holds — and its Context names the ones written. It starts only from a spec with `status: approved` and no `[NEEDS CLARIFICATION]` marker; the plan's Decisions section records the Constitution Check — whether the design honors the project's instruction files (`AGENTS.md`, `CLAUDE.md`, or equivalent) and, for each conflict, the justification or the owner-decision it raises.
+A plan derived from a spec writes its design beside the spec as [design artifacts](design-artifacts.md): always `design.md`, and `data-model.md` and `contracts/` each only when its condition holds. Its Context names the ones written. Its Decisions cite the `DD-<n>` entries of `design.md` for its technical decisions instead of repeating them, and keep only its execution decisions: delivery, commits, task order, and defaults adopted for the owner. It starts only from a spec with `status: approved` and no `[NEEDS CLARIFICATION]` marker; the plan's Decisions section records the Constitution Check — whether the design honors the project's instruction files (`AGENTS.md`, `CLAUDE.md`, or equivalent) and, for each conflict, the justification or the owner-decision it raises.
 
 A plan that makes a real design tradeoff writes an [architecture decision record](design-artifacts.md#architecture-decision-records) and cites it under Decisions. When the change adds, removes, renames, or moves a module, package, process, service boundary, data store, or external integration, and `docs/ARCHITECTURE.md` (or the project's equivalent) exists, one task updates it to match the delivered structure, with acceptance criteria naming the sections changed; the plan does not create that file unasked.
 
@@ -79,7 +79,7 @@ Approving a plan with `per-task` or `per-phase` authorizes exactly those local c
 Execution rules:
 
 - Only the session running `/ac:implement` commits, and only after the task's or phase's checks pass. Workers never commit. Commits are serialized because parallel tasks share one git index.
-- Stage by path the declared write set of the committed tasks only; never `git add -A` or `git add .`. Unrelated working-tree changes and the work directory under `.agents/work/` stay out of every commit. When a write-set file also holds unrelated changes that predate the run, stage only the task's hunks; when they cannot be separated, skip that commit and report it.
+- Stage by path the declared write set of the committed tasks only; never `git add -A` or `git add .`. Unrelated working-tree changes and the work directory under `.agents/work/` stay out of every task commit; in a project that tracks `.agents/work/`, the user commits run state. When a write-set file also holds unrelated changes that predate the run, stage only the task's hunks; when they cannot be separated, skip that commit and report it.
 - Write the message with the `git-workflow` commit guidance: local style, no co-author or AI trailers. Use the plan's proposed message unless the delivered change makes it inaccurate.
 - Never bypass hooks. A failing hook means the task is not complete: fix the cause, rerun the checks, and commit again.
 - Record the commit hash and message on the task's `task_completed` ledger event.

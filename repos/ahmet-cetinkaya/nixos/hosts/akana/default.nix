@@ -7,7 +7,7 @@
     ../../modules/core/nix.nix
     ../../modules/core/ssh.nix
     ../../modules/core/docker.nix
-    ../../modules/core/dokploy.nix
+    ./dokploy.nix
     ../../modules/core/cloudflared.nix
     ../../modules/core/tailscale.nix
   ];

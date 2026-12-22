@@ -30,8 +30,6 @@
     LIBVA_DRIVER_NAME = "nvidia";
     # Disable driver-side OpenGL synchronization to the display refresh.
     __GL_SYNC_TO_VBLANK = "0";
-    # Required for Firefox/NVIDIA hardware acceleration
-    MOZ_DISABLE_RDD_SANDBOX = "1";
   };
 
   hardware.nvidia = {

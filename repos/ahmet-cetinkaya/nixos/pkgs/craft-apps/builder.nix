@@ -3,7 +3,7 @@
 # Every app publishes identical tarballs:
 #   <app>-<version>-linux-<arch>.tar.gz containing <app>-<version>-linux-<arch>/{bin,share}
 # with share/ already following the freedesktop layout and a SHA256SUMS.txt
-# per release. App pins live in ./<app>/sources.nix.
+# per release. The app list is ./apps.nix; pins live in ./<app>/sources.json.
 {
   lib,
   stdenvNoCC,
@@ -15,33 +15,25 @@
   alsa-lib,
   fontconfig,
   libglvnd,
-  libX11,
-  libXcursor,
-  libXi,
+  libx11,
+  libxcursor,
+  libxi,
   libxcb,
   libxkbcommon,
   vulkan-loader,
   wayland,
-}: app: let
-  inherit (app) pname description homepage;
-  sources = import ./${app.upstream}/sources.nix;
-  version = sources.version;
-  hashes = sources;
+}: upstream: description: let
+  pname = "${upstream}-bin";
+  homepage = "https://github.com/storytold/${upstream}";
+  sources = lib.importJSON ./${upstream}/sources.json;
+  inherit (sources) version;
+  inherit (stdenvNoCC.hostPlatform) system;
+  arch = lib.head (lib.splitString "-" system);
 
-  src =
-    if stdenvNoCC.hostPlatform.system == "x86_64-linux"
-    then
-      fetchurl {
-        url = "https://github.com/storytold/${app.upstream}/releases/download/v${version}/${app.upstream}-${version}-linux-x86_64.tar.gz";
-        sha256 = hashes.x86_64-linux;
-      }
-    else if stdenvNoCC.hostPlatform.system == "aarch64-linux"
-    then
-      fetchurl {
-        url = "https://github.com/storytold/${app.upstream}/releases/download/v${version}/${app.upstream}-${version}-linux-aarch64.tar.gz";
-        sha256 = hashes.aarch64-linux;
-      }
-    else throw "Unsupported system for ${pname}: ${stdenvNoCC.hostPlatform.system}";
+  src = fetchurl {
+    url = "https://github.com/storytold/${upstream}/releases/download/v${version}/${upstream}-${version}-linux-${arch}.tar.gz";
+    sha256 = sources.${system} or (throw "Unsupported system for ${pname}: ${system}");
+  };
 
   # Mirrors the upstream Arch depends lists: the pure-Rust winit/wgpu
   # binaries dlopen() the windowing, GPU and session libraries at runtime,
@@ -51,9 +43,9 @@
     dbus
     fontconfig
     libglvnd
-    libX11
-    libXcursor
-    libXi
+    libx11
+    libxcursor
+    libxi
     libxcb
     libxkbcommon
     stdenv.cc.cc.lib
@@ -73,7 +65,7 @@ in
 
     # The release tarball has a single top-level directory:
     # <upstream>-<version>-linux-<arch>/{bin,share}
-    sourceRoot = "${app.upstream}-${version}-linux-${stdenvNoCC.hostPlatform.parsed.cpu.name}";
+    sourceRoot = "${upstream}-${version}-linux-${stdenvNoCC.hostPlatform.parsed.cpu.name}";
 
     installPhase = ''
       runHook preInstall
@@ -81,9 +73,9 @@ in
       install -d "$out/bin" "$out/lib/${pname}" "$out/share"
 
       # GUI binary plus the headless CLI companion every app ships.
-      install -Dm755 "bin/${app.upstream}" "$out/lib/${pname}/${app.upstream}"
-      if [ -f "bin/${app.upstream}-cli" ]; then
-        install -Dm755 "bin/${app.upstream}-cli" "$out/lib/${pname}/${app.upstream}-cli"
+      install -Dm755 "bin/${upstream}" "$out/lib/${pname}/${upstream}"
+      if [ -f "bin/${upstream}-cli" ]; then
+        install -Dm755 "bin/${upstream}-cli" "$out/lib/${pname}/${upstream}-cli"
       fi
 
       # share/ follows the freedesktop layout (applications, icons, mime,
@@ -103,7 +95,7 @@ in
     meta = {
       inherit description homepage;
       license = with lib.licenses; [mit asl20];
-      mainProgram = app.upstream;
+      mainProgram = upstream;
       platforms = ["x86_64-linux" "aarch64-linux"];
       maintainers = [];
       sourceProvenance = with lib.sourceTypes; [binaryNativeCode];

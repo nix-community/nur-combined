@@ -15,27 +15,12 @@ A NixOS package for **Zed Editor (Preview)** — a high-performance, multiplayer
 
 ## Installation
 
-Add this package to your NixOS configuration flake inputs:
+The package is published through [NUR](https://github.com/nix-community/NUR)
+as `nur.repos.ahmet-cetinkaya.zed-preview-bin`. With the NUR overlay enabled:
 
 ```nix
-{
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    configs.url = "github:ahmet-cetinkaya/dotfiles";
-  };
-
-  outputs = { self, nixpkgs, configs, ... }: {
-    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        {
-          environment.systemPackages = [
-            configs.packages.x86_64-linux.zed-preview-bin
-          ];
-        }
-      ];
-    };
-  };
+{ pkgs, ... }: {
+  environment.systemPackages = [ pkgs.nur.repos.ahmet-cetinkaya.zed-preview-bin ];
 }
 ```
 
@@ -59,10 +44,12 @@ An update script is provided to automatically fetch the latest Zed preview relea
 ```
 
 The script:
-1. Queries the GitHub API for the latest **prerelease** of [zed-industries/zed](https://github.com/zed-industries/zed)
-2. Downloads tarballs for both `x86_64` and `aarch64` architectures
-3. Computes SHA256 hashes for each
-4. Updates `default.nix` with the new version and hashes
+1. Reads the latest **prerelease** of [zed-industries/zed](https://github.com/zed-industries/zed)
+2. Prefetches the x86_64 and aarch64 tarballs into the Nix store and takes their SRI hashes
+3. Writes the new version and hashes to `sources.json`
+
+Versions and checksums are validated before they are written, and a GitHub
+rate limit is reported by name; set `GITHUB_TOKEN` to raise it.
 
 ---
 
@@ -78,7 +65,7 @@ The package bundles and patches the following runtime libraries:
 | `glibc`        | C standard library               |
 | `libxcb`       | X11 protocol library             |
 | `libxkbcommon` | Keyboard handling                |
-| `libX11`       | X11 client library               |
+| `libx11`       | X11 client library               |
 | `openssl`      | TLS/SSL support                  |
 | `sqlite`       | Embedded database                |
 | `vulkan-loader`| GPU acceleration                 |
@@ -91,7 +78,8 @@ The package bundles and patches the following runtime libraries:
 
 ```text
 zed-preview-bin/
-├── default.nix       # Nix derivation (version, sources, build inputs, install phase)
+├── default.nix       # Nix derivation (sources, build inputs, install phase)
+├── sources.json      # Pinned version and hashes, written by update.sh
 ├── update.sh         # Script to fetch latest prerelease and update hashes
 └── README.md
 ```

@@ -4,11 +4,12 @@
   fetchurl,
 }: let
   pname = "mister-download-manager-bin";
-  version = "0.6.0";
+  sources = lib.importJSON ./sources.json;
+  inherit (sources) version;
 
   src = fetchurl {
     url = "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v${version}/MisterDownloadManager-${version}-linux-x86_64.AppImage";
-    hash = "sha256-SIJHleXHPtejM5BRs9p0LIvnUfquF2yiTCRVolgF9p0=";
+    inherit (sources) hash;
   };
 
   # Extract the AppImage contents so we can lift out the .desktop entry and
@@ -48,6 +49,6 @@ in
       sourceProvenance = with sourceTypes; [binaryNativeCode];
       platforms = ["x86_64-linux"];
       mainProgram = pname;
-      maintainers = ["Ahmet Çetinkaya <contact@ahmetcetinkaya.me>"];
+      maintainers = [(import ../maintainer.nix)];
     };
   }

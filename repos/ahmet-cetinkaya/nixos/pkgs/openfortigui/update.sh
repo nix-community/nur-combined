@@ -2,24 +2,24 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
+# shellcheck source=SCRIPTDIR/../update-lib.sh
+source ../update-lib.sh
 
-CURRENT_VERSION=$(grep 'version = "' default.nix | sed 's/.*version = "\(.*\)".*/\1/')
-echo "📌 Current version: $CURRENT_VERSION"
+current=$(source_field version)
+echo "📌 Current version: $current"
+latest=$(github_latest_tag theinvisible/openfortigui)
+echo "🏷️  Latest version: $latest"
 
-LATEST_TAG=$(curl -sSL "https://api.github.com/repos/theinvisible/openfortigui/tags" | jq -r '.[0].name')
-LATEST_VERSION=$(echo "$LATEST_TAG" | sed 's/^v//; s/-[0-9]*$//')
-echo "🏷️  Latest version: $LATEST_VERSION (tag: $LATEST_TAG)"
-
-if [ "$CURRENT_VERSION" = "$LATEST_VERSION" ]; then
+if [ "$current" = "$latest" ]; then
 	echo "✅ Already up to date"
 	exit 0
 fi
 
-echo "🔐 Fetching SRI hash (with submodules)..."
-SRI_HASH=$(nix flake prefetch --json "github:theinvisible/openfortigui/$LATEST_TAG" 2>/dev/null | jq -r '.hash')
-echo "🔐 SRI hash: $SRI_HASH"
+# fetchFromGitHub hashes the unpacked tarball, so prefetch it the same way.
+# The openfortivpn source in default.nix is pinned separately and is not touched here.
+echo "🔐 Prefetching the v$latest source tarball..."
+hash=$(nix flake prefetch --json "github:theinvisible/openfortigui/v$latest" | jq -r '.hash')
+require_sri "$hash"
 
-sed -i "s|version = \".*\"|version = \"$LATEST_VERSION\"|" default.nix
-sed -i "s|hash = \".*\"|hash = \"$SRI_HASH\"|" default.nix
-
-echo "✅ Updated default.nix"
+jq -n --arg version "$latest" --arg hash "$hash" '{version: $version, hash: $hash}' >sources.json
+echo "✅ Updated sources.json: $current -> $latest"

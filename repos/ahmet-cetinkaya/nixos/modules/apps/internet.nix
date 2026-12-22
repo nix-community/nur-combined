@@ -9,8 +9,11 @@
     paths = [zenPackages.default];
     nativeBuildInputs = [pkgs.makeWrapper];
     postBuild = ''
+      # nvidia-vaapi-driver needs the media decoder process unsandboxed. Scope that to
+      # zen only, instead of disabling the sandbox for every Firefox-based browser.
       wrapProgram "$out/bin/zen" \
-        --prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath [pkgs.ffmpeg]}"
+        --prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath [pkgs.ffmpeg]}" \
+        --set MOZ_DISABLE_RDD_SANDBOX 1
     '';
   };
 in {

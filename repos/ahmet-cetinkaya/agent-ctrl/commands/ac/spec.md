@@ -11,9 +11,9 @@ Captures the intended behavior of one change as a testable spec that the user ap
 ## Usage
 
 ```
-/ac:spec <intent>                 # new change: write specs/changes/<NNNN>-<slug>/SPEC.md
+/ac:spec <intent>                 # new change: write specs/changes/active/<NNNN>-<slug>/SPEC.md
 /ac:spec <spec>                   # existing draft: clarify and refine it in place
-/ac:spec <intent> --capability <name>   # target an existing living spec as a delta
+/ac:spec <intent> --capability <name>   # name the target capability; a new one is asked first
 /ac:spec <spec> --checklist <domain>   # requirements-quality checklist for one domain
 ```
 
@@ -27,9 +27,9 @@ Activate `work-planning` in **Spec First** mode and `technical-writing` for the 
 
 ### 1. Repository before questions
 
-Read the project's instruction files and any living spec under `specs/` for the affected capability. Delegate discovery of current behavior, vocabulary, and constraints to `explorer`; use `researcher` only when an external product or API fact materially shapes the requirements. An existing convention beats a question every time.
+Run the spec contract's [legacy spec layout check](../../skills/work-planning/references/spec-contract.md#legacy-spec-layout) first. Then read the project's instruction files and any living spec under `specs/living/` for the affected capability. Delegate discovery of current behavior, vocabulary, and constraints to `explorer`; use `researcher` only when an external product or API fact materially shapes the requirements. An existing convention beats a question every time.
 
-Before a new change takes a number, and before you route to `planner`, look in the main session for a change with the same intent under `specs/changes/`, `specs/changes/parked/`, and `specs/changes/archive/`. When one exists, report its path and status and never write a second change spec:
+Before a new change takes a number, and before you route to `planner`, look in the main session for a change with the same intent under `specs/changes/active/`, `specs/changes/parked/`, and `specs/changes/archive/`. When one exists, report its path and status and never write a second change spec:
 
 - `draft` → refine it (step 5).
 - `approved` or `in_progress` → amend it, as step 5 says; when the amendment rule refuses the request as a new change, the request is not the same work, so continue with a new change spec.
@@ -41,9 +41,11 @@ Before a new change takes a number, and before you route to `planner`, look in t
 
 Write no file until the direction is clear. When the intent arrives as a solution ("add X"), ask what problem it solves and for whom, and restate it as the outcome that matters. When several product directions are plausible, present two to four distinct alternatives with benefits, costs, risks, and reversibility, recommend one, and let the user choose; use `advisor` for a genuine high-impact tradeoff. Ask one focused question about the direction at a time and stop as soon as the intent can be specified; the questions about the content of the spec come in step 4. If the idea does not survive this step, say so and create nothing.
 
+Settle the capability in this step too, as the spec contract's [Choosing a capability](../../skills/work-planning/references/spec-contract.md#choosing-a-capability) says: show the known capabilities, target the narrowest one that covers the behavior, ask before a new one, and pass the result to `planner`.
+
 ### 3. Write the change spec
 
-Create `specs/changes/<NNNN>-<slug>/SPEC.md` following the spec contract: intent, prioritized user stories with a priority reason, an independent test, and Given/When/Then scenarios, `FR-###` requirements in EARS form, the user experience (or `none — no user interface`), key entities when data is involved, measurable `SC-###` success criteria, edge cases, assumptions, and out-of-scope boundaries. If no user flow can be identified, stop and say so instead of writing a spec; a change with no observable behavior change is the exception and uses the contract's small form for it. Use the contract's `shape: small` when its limits hold, and target the narrowest existing capability. `<NNNN>` is the next unused number across `specs/changes/`, `archive/`, and `parked/`; `<slug>` is two to four kebab-case words.
+Create `specs/changes/active/<NNNN>-<slug>/SPEC.md` following the spec contract: intent, prioritized user stories with a priority reason, an independent test, and Given/When/Then scenarios, `FR-###` requirements in EARS form, the user experience (or `none — no user interface`), key entities when data is involved, measurable `SC-###` success criteria, edge cases, assumptions, and out-of-scope boundaries. If no user flow can be identified, stop and say so instead of writing a spec; a change with no observable behavior change is the exception and uses the contract's small form for it. Use the contract's `shape: small` when its limits hold, and use the capability settled in step 2. `<NNNN>` is the next unused number across `specs/changes/active/`, `archive/`, and `parked/`; `<slug>` is two to four kebab-case words.
 
 When the change alters an existing capability, write the requirements as `ADDED`, `MODIFIED`, and `REMOVED` deltas against the living spec, citing existing entries by their [qualified IDs](../../skills/work-planning/references/spec-contract.md#requirement-ids), and add at least two `PRESERVED` statements naming behavior that must keep working. For behavior that has no living-spec entry yet, follow the contract's rule: `ADDED`, plus `PRESERVED` statements observed from the current code.
 
@@ -67,7 +69,7 @@ The spec keeps `status: draft`. Say plainly that only explicit user approval cha
 
 ## Output
 
-The spec path, the user stories with their priorities, the count of requirements and success criteria, adopted assumptions, the requirements checklist result (passing count, failing items), any open `[NEEDS CLARIFICATION]` markers, and, after a refinement, the questions answered and any Deferred areas.
+The spec path, its capability and whether it is new, the user stories with their priorities, the count of requirements and success criteria, adopted assumptions, the requirements checklist result (passing count, failing items), any open `[NEEDS CLARIFICATION]` markers, and, after a refinement, the questions answered and any Deferred areas.
 
 ## Next Step
 
@@ -97,6 +99,6 @@ Under the recommendation, add a `/goal` line as the [next-step reference](../../
 ## Boundaries
 
 - Do not write product code, a plan, or technology choices; the plan owns the how.
-- Do not edit a spec under `specs/changes/archive/` or a living spec under `specs/`; new behavior is a new change.
+- Do not edit a spec under `specs/changes/archive/` or a living spec under `specs/living/`; new behavior is a new change.
 - Do not approve the spec or move it past `draft`; only the user does, and on that explicit message the main session, never the planner, writes `status: approved`, `approved_by`, and `approved_at`. Park or unpark a spec only on the user's decision, as the spec contract's lifecycle says.
 - Do not commit or push.

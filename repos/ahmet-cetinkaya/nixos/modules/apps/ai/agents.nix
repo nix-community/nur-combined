@@ -8,8 +8,8 @@
     pkgs.nur.repos.mzwing.codegraph
   ];
 
-  # LITE MODE: managed settings disabled entirely while sandbox hardening is rolled back.
-  # Restore from .local/backups/pre-sandbox-removal-20261005/agents.nix when ready.
+  # The sandbox hardening is rolled back; only the managed settings below remain.
+  # The hardened version is in .local/backups/pre-sandbox-removal-20261005/agents.nix.
 
   # Managed settings outrank the per-agent `--settings` file that Munder Difflin
   # regenerates on every spawn, so they are the only durable place to override it.

@@ -11,7 +11,7 @@
   glibc,
   libxcb,
   libxkbcommon,
-  libX11,
+  libx11,
   openssl,
   sqlite,
   vulkan-loader,
@@ -19,7 +19,8 @@
   zlib,
 }: let
   pname = "zed-preview-bin";
-  version = "1.34.0-pre";
+  sources = lib.importJSON ./sources.json;
+  inherit (sources) version;
   runtimeLibs = [
     alsa-lib
     fontconfig
@@ -27,7 +28,7 @@
     glibc
     libxcb
     libxkbcommon
-    libX11
+    libx11
     openssl
     sqlite
     vulkan-loader
@@ -35,20 +36,12 @@
     zlib
     stdenv.cc.cc.lib
   ];
-  src =
-    if stdenvNoCC.hostPlatform.system == "x86_64-linux"
-    then
-      fetchurl {
-        url = "https://github.com/zed-industries/zed/releases/download/v${version}/zed-linux-x86_64.tar.gz";
-        sha256 = "06471b36e99f35e4bd8d84f73b05b08f1ecaa0b2a5a49b15dd4456d0f75c8cec";
-      }
-    else if stdenvNoCC.hostPlatform.system == "aarch64-linux"
-    then
-      fetchurl {
-        url = "https://github.com/zed-industries/zed/releases/download/v${version}/zed-linux-aarch64.tar.gz";
-        sha256 = "4d22aa53e27db22abb1a486c017b4166d63d453206a1c1ba72b9305fc511a34b";
-      }
-    else throw "Unsupported system for ${pname}: ${stdenvNoCC.hostPlatform.system}";
+  inherit (stdenvNoCC.hostPlatform) system;
+  arch = lib.head (lib.splitString "-" system);
+  src = fetchurl {
+    url = "https://github.com/zed-industries/zed/releases/download/v${version}/zed-linux-${arch}.tar.gz";
+    hash = sources.hashes.${system} or (throw "Unsupported system for ${pname}: ${system}");
+  };
 in
   stdenvNoCC.mkDerivation {
     inherit pname version src;
@@ -101,6 +94,6 @@ in
         "aarch64-linux"
       ];
       mainProgram = "zed";
-      maintainers = ["Ahmet Çetinkaya <contact@ahmetcetinkaya.me>"];
+      maintainers = [(import ../maintainer.nix)];
     };
   }

@@ -29,7 +29,7 @@ Delegate internal discovery to `explorer` and external product or API facts to `
 
 ## Write exactly one spec
 
-First run the [legacy check](../skills/plan-execution/references/run-state.md#migrating-from-the-legacy-layout). Then write or refine one spec under `specs/changes/<NNNN>-<slug>/SPEC.md` with `status: draft`, run the spec quality passes, and record them in the spec's requirements checklist, as the spec contract and the spec quality reference define.
+First run the [legacy check](../skills/plan-execution/references/run-state.md#migrating-from-the-legacy-layout). Then write or refine one spec under `specs/changes/active/<NNNN>-<slug>/SPEC.md` with `status: draft` for the capability the caller settled, run the spec quality passes, and record them in the spec's requirements checklist, as the spec contract and the spec quality reference define. A capability that is not on the spec contract's list of known capabilities is a question for the caller, never your choice.
 
 ## Boundaries
 

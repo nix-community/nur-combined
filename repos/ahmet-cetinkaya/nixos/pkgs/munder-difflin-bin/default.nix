@@ -4,11 +4,12 @@
   fetchurl,
 }: let
   pname = "munder-difflin-bin";
-  version = "0.5.5";
+  sources = lib.importJSON ./sources.json;
+  inherit (sources) version;
 
   src = fetchurl {
     url = "https://github.com/HarnessMD/munder-difflin/releases/download/v${version}/Munder-Difflin-${version}-linux-x86_64.AppImage";
-    hash = "sha256-FUc0X+/R+tglejsfPJTQrSLVaoATC/pypPEaqE24ZCs=";
+    inherit (sources) hash;
   };
 
   # Extract the AppImage contents so we can lift out the .desktop entry and
@@ -51,6 +52,6 @@ in
       sourceProvenance = with sourceTypes; [binaryNativeCode];
       platforms = ["x86_64-linux"];
       mainProgram = "munder-difflin-bin";
-      maintainers = ["Ahmet Çetinkaya <contact@ahmetcetinkaya.me>"];
+      maintainers = [(import ../maintainer.nix)];
     };
   }

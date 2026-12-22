@@ -10,12 +10,14 @@
 
       home.packages = with pkgs; [
         gnupg
-        pinentry-tty
+        pinentry-qt
       ];
 
       services.gpg-agent = {
         enable = true;
-        pinentry.package = pkgs.pinentry-tty;
+        # Git also signs from GUI clients and agents that have no terminal;
+        # pinentry-tty can only prompt on a terminal, so those commits failed.
+        pinentry.package = pkgs.pinentry-qt;
         enableSshSupport = true;
       };
     })

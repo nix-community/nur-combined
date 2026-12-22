@@ -1,5 +1,9 @@
-{cudaSupport ? false}: {pkgs, ...}: let
-  modelDir = "/home/ac/.cache/llmfit/models";
+{cudaSupport ? false}: {
+  lib,
+  pkgs,
+  ...
+}: let
+  modelDir = "/home/ac/models";
 in {
   services.llama-cpp = {
     enable = true;
@@ -19,6 +23,11 @@ in {
     };
   };
 
-  # The service runs as a dynamic user with ProtectHome, so it reads the models through a read-only bind mount.
-  systemd.services.llama-cpp.serviceConfig.BindReadOnlyPaths = [modelDir];
+  # The service runs as a dynamic user. ProtectHome=true makes /home inaccessible, and systemd
+  # drops any bind mount below an inaccessible path, so use an empty tmpfs /home instead and
+  # bind only the model directory into it.
+  systemd.services.llama-cpp.serviceConfig = {
+    ProtectHome = lib.mkForce "tmpfs";
+    BindReadOnlyPaths = [modelDir];
+  };
 }

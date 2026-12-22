@@ -9,11 +9,13 @@
     ../../modules/core/flatpak.nix
     ../../modules/core/fonts.nix
     ../../modules/core/locale.nix
+    ../../modules/core/logitech.nix
     ../../modules/core/network.nix
     ../../modules/core/nvidia.nix
     ../../modules/core/nix.nix
     ../../modules/core/plasma.nix
     ../../modules/core/printing.nix
+    ../../modules/core/rk-keyboard.nix
     ../../modules/core/sound.nix
     ../../modules/core/swap.nix
     ../../modules/core/system.nix
@@ -42,7 +44,7 @@
     ../../modules/apps/ai/default.nix
     (import ../../modules/apps/ai/ollama.nix {cudaSupport = true;})
     (import ../../modules/apps/ai/llama-cpp.nix {cudaSupport = true;}) # CUDA backend for the RTX 4080 SUPER.
-    ../../modules/apps/ai/whisper.nix
+    (import ../../modules/apps/ai/whisper.nix {cudaSupport = true;})
     # Document Conversion
     ../../modules/apps/document-conversion.nix
     # Graphics
@@ -77,7 +79,7 @@
   # Instead, only the packages that actually need the GPU opt in:
   #   - ollama:      via pkgs.ollama-cuda        (modules/apps/ai/ollama.nix)
   #   - llama-cpp:   via pkgs.llama-cpp.override (cudaSupport arg in the import above)
-  #   - whisper-gui-cuda: via pkgs.pkgsCuda.python3 (pkgs/default.nix)
+  #   - whisper-cpp: via pkgs.whisper-cpp.override (cudaSupport arg in the import above)
   # Do NOT set cudaCapabilities anywhere: pinning to ["8.9"] changes the
   # derivation hash so nothing matches the community cache and everything
   # (magma, torch, ...) compiles from source. Default capabilities resolve
@@ -110,6 +112,17 @@
   # I/O schedulers, ...) applies only once its own `enable` is set. Swap lives in swap.nix.
   cachyos.settings.enable = true;
 
+  # Xbox controller over Bluetooth: full button mapping and rumble.
+  hardware.xpadneo.enable = true;
+
+  # eno1 is this machine's wired LAN uplink.
+  # whph (modules/apps/productivity.nix) syncs over the trusted wired LAN only.
+  networking.firewall.interfaces.eno1.allowedTCPPorts = [44040];
+  # IPv4 forwarding for the libvirt and Docker NAT networks makes the kernel stop
+  # accepting IPv6 Router Advertisements (RFC 4862), which breaks IPv6
+  # autoconfiguration on the uplink. Mode 2 accepts them even with forwarding on.
+  boot.kernel.sysctl."net.ipv6.conf.eno1.accept_ra" = 2;
+
   boot.loader.systemd-boot = {
     extraEntries."windows11-atlas.conf" = ''
       title Windows 11 Atlas OS
@@ -122,4 +135,7 @@
       printf '\nauto-entries no\n' >> /boot/loader/loader.conf
     '';
   };
+
+  # Preserve the release used for initial installation; do not bump during upgrades.
+  system.stateVersion = "26.05";
 }

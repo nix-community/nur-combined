@@ -1,7 +1,7 @@
 # Prince NixOS Flake Configuration
 
 [![NixOS](https://img.shields.io/badge/NixOS-5277C3?logo=nixos&logoColor=white)](https://nixos.org)
-[![Prince](https://img.shields.io/badge/Prince-16.2-orange)](https://www.princexml.com/)
+[![Prince](https://img.shields.io/badge/Prince-17-orange)](https://www.princexml.com/)
 
 A NixOS package for **Prince** — a tool that converts HTML documents to PDF using
 CSS. This package wraps the official generic Linux binary with automatic library
@@ -13,32 +13,14 @@ path configuration via `autoPatchelfHook`.
 
 ## Installation
 
-Add this package to your NixOS configuration flake inputs:
+The package is published through [NUR](https://github.com/nix-community/NUR)
+as `nur.repos.ahmet-cetinkaya.prince-bin`. With the NUR overlay enabled:
 
 ```nix
-{
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    configs.url = "github:ahmet-cetinkaya/dotfiles";
-  };
-
-  outputs = { self, nixpkgs, configs, ... }: {
-    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        {
-          environment.systemPackages = [
-            configs.packages.x86_64-linux.prince-bin
-          ];
-        }
-      ];
-    };
-  };
+{ pkgs, ... }: {
+  environment.systemPackages = [ pkgs.nur.repos.ahmet-cetinkaya.prince-bin ];
 }
 ```
-
-`nixpkgs.config.allowUnfree = true;` is required — Prince is distributed under a
-proprietary license.
 
 ---
 
@@ -65,9 +47,10 @@ An update script is provided to automatically fetch the latest release:
 
 The script:
 1. Resolves the latest Prince version from [princexml.com](https://www.princexml.com/)
-2. Downloads tarballs for both `x86_64` and `aarch64` architectures
-3. Computes SHA256 hashes for each
-4. Updates `default.nix` with the new version and hashes
+2. Prefetches the x86_64 and aarch64 tarballs into the Nix store and takes their SRI hashes
+3. Writes the new version and hashes to `sources.json`
+
+Versions and checksums are validated before they are written.
 
 ---
 
@@ -89,7 +72,8 @@ The package bundles and patches the following runtime libraries:
 
 ```text
 prince-bin/
-├── default.nix       # Nix derivation (version, sources, build inputs, install phase)
+├── default.nix       # Nix derivation (sources, build inputs, install phase)
+├── sources.json      # Pinned version and hashes, written by update.sh
 ├── update.sh         # Script to fetch latest release and update hashes
 └── README.md
 ```

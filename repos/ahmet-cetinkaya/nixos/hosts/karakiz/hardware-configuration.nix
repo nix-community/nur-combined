@@ -8,7 +8,7 @@
     (modulesPath + "/installer/scan/not-detected.nix")
   ];
 
-  # TODO: Keep this existing UUID-based layout. Consider disko only for a fresh NixOS installation or a planned disk-layout change.
+  # Keep this existing UUID-based layout. Consider disko only for a fresh NixOS installation or a planned disk-layout change.
   boot = {
     initrd.availableKernelModules = [
       "nvme"
