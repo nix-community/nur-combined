@@ -86,12 +86,24 @@ class Hit:
     reply: Reply
 
 
+# Cookieless-session segment variants seen in the wild, e.g. /(S(A))/,
+# /(F(A))/, /(A(A))/ in place of the usual /(X(A))/. req.path is casefolded.
+SESSION_SEGMENT = re.compile(r"/\([a-z]\(a\)\)/")
+
+
 def nemesiis_path(req: Request) -> bool:
-    known_path = (
-        "/winsxs/" in req.path
-        or "/asp.netwebadminfiles/default.aspx/" in req.path
+    if "/(x(a))/" in req.path:
+        return (
+            "/winsxs/" in req.path
+            or "/asp.netwebadminfiles/default.aspx/" in req.path
+        )
+    # Other single-letter session segments are only in scope with the full
+    # WinSxS webadmin traversal context, so ordinary paths do not match.
+    return (
+        SESSION_SEGMENT.search(req.path) is not None
+        and "/winsxs/" in req.path
+        and "/default.aspx/" in req.path
     )
-    return known_path and "/(x(a))/" in req.path
 
 
 def chanjet_identity_scope(req: Request) -> bool:
