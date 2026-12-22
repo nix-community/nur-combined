@@ -17,9 +17,10 @@
   hyper = pkgs.callPackage ./pkgs/apps/hyper {};
   opennow = pkgs.callPackage ./pkgs/apps/opennow {};
   openide = pkgs.callPackage ./pkgs/apps/openide {};
+  opendevelop = pkgs.callPackage ./pkgs/apps/opendevelop {};
+  sharpide = pkgs.callPackage ./pkgs/apps/sharpide {};
   materialgram = pkgs.callPackage ./pkgs/apps/materialgram {};
   paintdotjs = pkgs.callPackage ./pkgs/apps/paintdotjs {};
-  sharpide = pkgs.callPackage ./pkgs/apps/sharpide {};
   gmpublisher = pkgs.callPackage ./pkgs/apps/gmpublisher {};
   hammerpro = pkgs.callPackage ./pkgs/apps/hammerpro {};
   # Minecraft
