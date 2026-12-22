@@ -577,8 +577,11 @@ in
           SIGNAL_HTTP_URL=http://127.0.0.1:8181
         '';
       };
+      # No `units` here on purpose: repo-maintainer is a ~90s cyclic
+      # oneshot (Restart=always). Listing it would make every cycle
+      # Require-pull a full secretspec refresh. It re-reads its env
+      # file on every cycle anyway, so it picks up changes unaided.
       "repo-maintainer.env" = {
-        units = [ "repo-maintainer.service" ];
         content = ''
           FORGEJO_TOKEN=${config.services.secretspec.secrets.FORGEJO_TOYVO_TOKEN.placeholder}
           OPENCODE_GO_API_KEY=${config.services.secretspec.secrets.OPENCODE_API_KEY.placeholder}
