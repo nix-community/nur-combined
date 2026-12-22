@@ -1,0 +1,3 @@
+{
+  ghorg = ./ghorg.nix;
+}

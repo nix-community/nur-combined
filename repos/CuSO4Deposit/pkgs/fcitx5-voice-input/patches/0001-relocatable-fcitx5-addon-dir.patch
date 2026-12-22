@@ -1,0 +1,18 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -32,7 +32,14 @@
+ if(FCITX5_LIBRARY_DIRS)
+     list(GET FCITX5_LIBRARY_DIRS 0 _fcitx5_libdir)
+     file(RELATIVE_PATH _rel_fcitx5_libdir "${CMAKE_INSTALL_PREFIX}" "${_fcitx5_libdir}")
+-    set(FCITX5_ADDON_DIR "${_rel_fcitx5_libdir}/fcitx5")
++    if(_rel_fcitx5_libdir MATCHES "^\\.\\./")
++        # Nix: fcitx5 libdir lives in a different store path than the install
++        # prefix, so the relative path escapes the output. Fall back to the
++        # conventional in-prefix addon directory.
++        set(FCITX5_ADDON_DIR "lib/fcitx5")
++    else()
++        set(FCITX5_ADDON_DIR "${_rel_fcitx5_libdir}/fcitx5")
++    endif()
+     message(STATUS "Fcitx5 addon dir: ${FCITX5_ADDON_DIR}")
+ else()
+     set(FCITX5_ADDON_DIR "lib/fcitx5")
