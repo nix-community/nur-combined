@@ -44,17 +44,18 @@ let
       toml-parser,
       transformers,
       unix,
+      vector,
       wai,
       warp,
     }:
     mkDerivation {
       pname = "akyuu";
-      version = "0.5.1.0";
+      version = "0.5.2.0";
       src = fetchFromGitHub {
         owner = "lillycham";
         repo = "akyuu";
-        rev = "d014e58034d823a6546d1ef9643058c8a8702919"; # v0.5.1.0
-        hash = "sha256-7RkxSI7j9LOyoumRvQHAX/5wzPn9eWDanV+DTXnnTDY=";
+        rev = "11825ad7cb4b78ed16474930986a2ac5ec3558f3"; # v0.5.2.0
+        hash = "sha256-Vw9sIk11cfao/D9RfS+qqkpZtY/cBrLT0T8w3bWPPG8=";
       };
       isLibrary = true;
       isExecutable = true;
@@ -81,6 +82,7 @@ let
         toml-parser
         transformers
         unix
+        vector
         wai
         warp
       ];
@@ -106,6 +108,7 @@ let
         text
         time
         unix
+        vector
         wai
       ];
       benchmarkHaskellDepends = [
