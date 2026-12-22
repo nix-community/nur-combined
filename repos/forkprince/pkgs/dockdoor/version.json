@@ -5,10 +5,10 @@
     "repo": "ejbills/DockDoor",
     "skip_prerelease": true
   },
-  "version": "1.42.6",
+  "version": "1.42.7",
   "asset": {
     "file": "DockDoor.dmg",
-    "hash": "sha256-6aC+AO9rPXhazhkyvwi+EtteYmfaEnHDGGWvMhwlh4A=",
+    "hash": "sha256-eV728KKi7oT6GiBufdj9pC/u1DYQuUfuevPg5VJ4D/M=",
     "unpack": false
   }
 }

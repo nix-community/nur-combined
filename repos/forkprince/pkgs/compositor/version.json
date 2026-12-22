@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "2.0",
+  "version": "2.1.1",
   "asset": {
     "file": "Compositor.dmg",
-    "hash": "sha256-vToJO74s5FTFuP/Ahd9fsYAq0QRnVouk/qcCqSuHQKA=",
+    "hash": "sha256-VGhALQjMR4EcHhQQOfJPrMiOIDhi/fkPNiX4bMuPQ5A=",
     "unpack": false
   }
 }

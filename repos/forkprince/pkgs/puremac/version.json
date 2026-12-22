@@ -7,10 +7,10 @@
     "tag_filter": "^v\\d",
     "tag_prefix": "v"
   },
-  "version": "3.5.0",
+  "version": "3.6.0",
   "asset": {
     "file": "PureMac-{version}.zip",
-    "hash": "sha256-no9rfLSKd7I/UFev9UcQ8DPcee4GocQBvpm1g8NIcrI=",
+    "hash": "sha256-OZhUXAoX9k0aV7lN7ILfj5SVhu7XNC77u3gkzhKxAWU=",
     "unpack": false
   }
 }

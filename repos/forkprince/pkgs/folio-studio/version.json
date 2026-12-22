@@ -4,22 +4,22 @@
     "type": "redirect",
     "version_regex": "([0-9]+\\.[0-9]+\\.[0-9]+)"
   },
-  "version": "0.1.26",
+  "version": "0.1.27",
   "platforms": {
     "aarch64-darwin": {
       "redirect_url": "https://tenzen.studio/api/v1/folio-studio/download?platform=darwin&arch=arm64&kind=dmg",
-      "url": "https://downloads.tenzen.studio/folio-studio/stable/darwin/0.1.26/Folio-Studio-0.1.26-mac-arm64.dmg",
-      "hash": "sha256-hFiL0Jvs6Up+mSuybZKpH51p4sHjsR9/w8ZsPR8kOr4="
+      "url": "https://downloads.tenzen.studio/folio-studio/stable/darwin/0.1.27/Folio-Studio-0.1.27-mac-arm64.dmg",
+      "hash": "sha256-JEzwvekU4PEwKnuJqBYzSeTDe2JleAn7UfuJPwPLEUY="
     },
     "aarch64-linux": {
       "redirect_url": "https://tenzen.studio/api/v1/folio-studio/download?platform=linux&arch=arm64&kind=appimage",
-      "url": "https://downloads.tenzen.studio/folio-studio/stable/linux/0.1.26/Folio-Studio-0.1.26-linux-arm64.AppImage",
-      "hash": "sha256-2MXnoqN1ZkWcP1OireG5az4/W0VQQJocatAB+GbM15A="
+      "url": "https://downloads.tenzen.studio/folio-studio/stable/linux/0.1.27/Folio-Studio-0.1.27-linux-arm64.AppImage",
+      "hash": "sha256-gmKnmqy7qve4EHX8947Byw3txBQLgZjeeZC3TOCA7qA="
     },
     "x86_64-linux": {
       "redirect_url": "https://tenzen.studio/api/v1/folio-studio/download?platform=linux&arch=x64&kind=appimage",
-      "url": "https://downloads.tenzen.studio/folio-studio/stable/linux/0.1.26/Folio-Studio-0.1.26-linux-x64.AppImage",
-      "hash": "sha256-vCDyXzWtcGaxSazZNOKjozg7uuxNi3O87Kw+Yu8yrN0="
+      "url": "https://downloads.tenzen.studio/folio-studio/stable/linux/0.1.27/Folio-Studio-0.1.27-linux-x64.AppImage",
+      "hash": "sha256-OuIf009OU2iWTkQ8AETxQonxbVPFHWerJMAooUsyxTY="
     }
   }
 }

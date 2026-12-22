@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.6.1",
+  "version": "1.6.2",
   "asset": {
     "file": "OpenDisk-{version}.zip",
-    "hash": "sha256-ddTSDvfQEMjq8srrnJs7e0f0S5E4clrCJhfziX1Om6Q=",
+    "hash": "sha256-vwvbjs83tU+Upkzshkk/mdTOiJ53gESYIvFs/ksCszU=",
     "unpack": false
   }
 }

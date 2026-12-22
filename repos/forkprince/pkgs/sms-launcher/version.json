@@ -6,15 +6,15 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "1.2.0",
+  "version": "1.3.0",
   "platforms": {
     "aarch64-darwin": {
       "file": "SMS-Launcher-{version}-mac-universal.dmg",
-      "hash": "sha256-l3v7P3lNElmaJiJ6fbvEFIjVuTr6NQL5MUl4xl5/W7M="
+      "hash": "sha256-MogeiiQlqzBCwg18IfpScJNhjyJ6SHLugT2R/uRQM6o="
     },
     "x86_64-linux": {
       "file": "SMS-Launcher.AppImage",
-      "hash": "sha256-BEs1fs4i0eAmhpzuSKgB8Cal3J7C/Rvj5C9DiaCw/Ak="
+      "hash": "sha256-dzfubIpXnzfoZqwF2Cv9ra1GXG/wZOixW1jyXk+/pBg="
     }
   }
 }

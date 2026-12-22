@@ -6,10 +6,10 @@
     "skip_prerelease": true,
     "tag_prefix": "v"
   },
-  "version": "3.1",
+  "version": "3.1.1",
   "asset": {
     "file": "Alloy-{version}.zip",
-    "hash": "sha256-3yEuzRg/6FJhT3z00ARxMDlMJ37vGkZ5x4YeZcG8BJM=",
+    "hash": "sha256-m0e8Q4o0W5hzA9Ekd9NstTsYAhlZlM34aRU+gg8urcc=",
     "unpack": false
   }
 }
