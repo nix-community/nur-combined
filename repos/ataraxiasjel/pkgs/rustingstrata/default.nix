@@ -14,16 +14,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "rustingstrata";
-  version = "1.8.7";
+  version = "1.8.8";
 
   src = fetchFromGitHub {
     owner = "RustingStudio";
     repo = "RustingStrata";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-7lQAyxFO6q83fMYgWXHnCorQhCq0Qhs+KWjJm3kkWDo=";
+    hash = "sha256-Yfvr90xo5cmvrgwDHBR+Pg/0tWn71SY6ede1IFpTVMo=";
   };
 
-  cargoHash = "sha256-B6scIPcb+M4vj6Pq2UolaHkStcGQAoIAK7/OSzk+Qt4=";
+  cargoHash = "sha256-iiJLitEJdNCaAioQI34ePiv5EWTR0wVP4iqH+/vOAL8=";
 
   # .cargo/config.toml sets `target-cpu=native`, which would make the cached
   # binary depend on the CPU it was built on. Target x86-64-v3 like upstream's
