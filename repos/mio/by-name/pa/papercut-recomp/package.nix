@@ -35,14 +35,14 @@
 
 let
   pname = "papercut-recomp";
-  version = "0.1.0";
+  version = "0.2.7";
   stdenv = llvmPackages.stdenv;
 
   src = fetchFromGitHub {
     owner = "rydof";
     repo = "PaperCutRecomp";
     tag = "v${version}";
-    hash = "sha256-Y865fA5doR41ppIcEye2kw3xNk0joJPu4uAZz3uSgAI=";
+    hash = "sha256-42Yz65RbBfBL4G6E1yb7J/6+hVUAYGLclZwk0J7pYoI=";
   };
 
   generatorPython = python3.withPackages (ps: [

@@ -1,8 +1,8 @@
 # Add phase timing for the draw engine, 2D transfers, and walk.
 --- a/libs/video/cellGcmSys.c
 +++ b/libs/video/cellGcmSys.c
-@@ -2767,6 +2767,22 @@
-                     (unsigned)s_flip_status, last && now > last ? (double)(now - last) / 1e9 : -1.0);
+@@ -2783,6 +2783,22 @@
+     return now > t0 ? (unsigned)(now - t0 > 0xFFFFFFFFull ? 0xFFFFFFFFull : now - t0) : 0;
  }
  
 +/* GCM_PHASE_STATS=1: how much of the walk's time each engine takes. The walk is
@@ -24,7 +24,7 @@
  void cellGcm_rsx_process_fifo(void)
  {
      wprof_note_walker();
-@@ -2798,6 +2814,11 @@
+@@ -2815,6 +2831,11 @@
                fprintf(stderr, "[drain] per second: passes %.0f (parked %.0f, get==put %.0f), walking %.0f ms, waiting %.0f ms, method words %.0f\n",
                        s_ds_pass / sec, s_ds_park / sec, s_ds_dry / sec, s_ds_pass_us / 1000.0 / sec, s_ds_wait_us / 1000.0 / sec,
                        (double)s_fifo_words / sec);
@@ -36,20 +36,30 @@
                s_ds_pass = s_ds_park = s_ds_dry = s_ds_wait_us = s_ds_pass_us = 0;
                s_fifo_words = 0;
                s_ds_t0 = t1;
-@@ -3447,8 +3468,10 @@
-                      * decode (an offset lookup, the diagnostic checks below) for
-                      * every word, and the walk was the frame. GCM_ENGINE_RUNS=0
-                      * sends it down the word-by-word path again. */
--                    if (!gcm_engine_runs_off())
--                        rsx_draw_engine_method_run((subch << 13) | method, vm_base + dea, count, type == 0);
-+                    { const unsigned long long ph = gcm_ph_start();
-+                      if (!gcm_engine_runs_off())
-+                          rsx_draw_engine_method_run((subch << 13) | method, vm_base + dea, count, type == 0);
-+                      gcm_ph_add(0, ph); }
-                     if (legacy_state_live) {
+@@ -3471,14 +3492,19 @@
+                                     if (type != 0) break;      /* one method: none of its words */
+                                     continue;
+                                 }
+-                                rsx_draw_engine_method_run(type == 0 ? em + from * 4 : em, be + from * 4,
+-                                                           i + 1 - from, type == 0);
++                                { const unsigned long long ph = gcm_ph_start();
++                                  rsx_draw_engine_method_run(type == 0 ? em + from * 4 : em, be + from * 4,
++                                                             i + 1 - from, type == 0);
++                                  gcm_ph_add(0, ph); }
+                                 from = i + 1;
+                                 gcm_3d_method(&s_state, m, vm_read32(dea + i * 4), legacy_state_live);
+                             }
+-                        if (from < count)
++                        if (from < count) {
++                            const unsigned long long ph = gcm_ph_start();
+                             rsx_draw_engine_method_run(type == 0 ? em + from * 4 : em, be + from * 4,
+                                                        count - from, type == 0);
++                            gcm_ph_add(0, ph);
++                        }
+                     } else if (legacy_state_live) {
                          if (!(type == 0 && rsx_process_vp_run(&s_state, method, vm_base + dea, count)))
                              for (u32 i = 0; i < count; i++)
-@@ -3590,7 +3613,9 @@
+@@ -3616,7 +3642,9 @@
                   * same reason the live engine does, and masks them itself. */
                  if (wdiag) { static int eng = -1;
                    if (eng < 0) eng = rsx_draw_engine_enabled();
@@ -60,7 +70,7 @@
  
                  /* RSX_LIVE_FEED_DBG=1: what the FIFO actually carries. Counted
                   * for any run, live engine or not, so the method stream and the
-@@ -3620,11 +3645,18 @@
+@@ -3646,11 +3674,18 @@
                          fprintf(stderr, "[fliproute] method 0x%04X data=0x%08X count=%u%c", mfull, vm_read32(dea), count, 10); }
                      cellGcmSetFlipCommand(vm_read32(dea) & 7u);
                  } else if (subch == 1 && !s1_2d && gcm_subch1_is_m2mf(m, vm_read32(dea), method, count, type)) {

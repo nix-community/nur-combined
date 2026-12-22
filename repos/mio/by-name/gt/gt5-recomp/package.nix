@@ -29,12 +29,12 @@
 }:
 
 let
-  version = "0.1.268";
+  version = "0.1.272";
   src = fetchFromGitHub {
     owner = "MormonFTP-hub";
     repo = "gt5-recomp";
-    rev = "ec445cfbc91f099b03d4aff04e9db07003ffc6d0";
-    hash = "sha256-VkAXIDoqG/A/Sgl4FxbfhFeMKV+oJmnwAnB/vGsiZhs=";
+    rev = "44658644434f8ef532e84ed0cd081a43f8dff96c";
+    hash = "sha256-QAAEZKvKsbkH/AHUwRbSOPVvZRRXavJHSA7lto+LpOg=";
   };
   ps3recomp = fetchFromGitHub {
     owner = "sp00nznet";
@@ -113,7 +113,6 @@ stdenv.mkDerivation {
     chmod -R u+w ps3recomp
     patch --directory=ps3recomp --strip=1 < GT5/patches/ps3recomp.patch
     patch --directory=ps3recomp --strip=1 < ${./rotqbyi-microstep.patch}
-    patch --directory=ps3recomp --strip=1 < ${./draw-engine-method-runs.patch}
     patch --directory=ps3recomp --strip=1 < ${./walker-phase-stats.patch}
     patch --directory=ps3recomp --strip=1 < ${./walker-2d-inline-run.patch}
     patch --directory=ps3recomp --strip=1 < ${./draw-engine-texture-skip.patch}

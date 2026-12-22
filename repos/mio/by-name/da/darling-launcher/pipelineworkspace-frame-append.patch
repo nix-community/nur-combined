@@ -1,0 +1,11 @@
+--- a/src/pipelineworkspace.cpp
++++ b/src/pipelineworkspace.cpp
+@@ -81,7 +81,7 @@
+     QList<Frame> stack;
+     for (qsizetype i = 0; i < line.size(); ++i) {
+         const char c = line.at(i);
+-        if (c == '{' || c == '[') { stack.append({c == '{', c == '{', {}}); continue; }
++        if (c == '{' || c == '[') { stack.append(Frame{c == '{', c == '{', {}}); continue; }
+         if (c == '}' || c == ']') { if (!stack.isEmpty()) stack.removeLast(); continue; }
+         if (c == ',' && !stack.isEmpty()) { stack.last().expectKey = stack.last().object; continue; }
+         if (c != '"') continue;

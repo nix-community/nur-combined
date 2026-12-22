@@ -24,16 +24,16 @@
 }:
 
 let
-  rev = "da4549a766325faecbd58d7c0b830b1614d2b44b";
-  buildStamp = "20261219050721";
-  version = "0.8.1";
+  rev = "e71f45ab581e2a6e4562e3dd4413ee72a29add5b";
+  buildStamp = "20261222045301";
+  version = "0.9.0";
   mingw = pkgsCross.mingw-msvcrt-x86_64;
 
   src = fetchFromGitHub {
     owner = "skuza-oss";
     repo = "vodka";
     rev = "v${version}";
-    hash = "sha256-/8QSZlN3JuqhYQcahHPtNdRjjYilKf0thsggLt9JeCY=";
+    hash = "sha256-evFoLsNCdO1joh1R5ZhCrKk+cQpZ7oMpjFy813g2Tos=";
   };
 
   windowsBuild = mingw.rustPlatform.buildRustPackage {

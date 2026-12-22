@@ -25,14 +25,19 @@
 # runtime) works normally.
 stdenv.mkDerivation {
   pname = "darling-launcher";
-  version = "0.1-unstable-2026-12-07";
+  version = "0.1-unstable-2026-12-22";
 
   src = fetchFromGitHub {
     owner = "cristim";
     repo = "darling-launcher";
-    rev = "1309badd323d4b584166096dd0e9a3fe1d55952d";
-    hash = "sha256-g9hMu8wD7g/OPZgv/epL2J95RuK9xZp8MBVoPq7odMc=";
+    rev = "bda1bc64283f5da8ae20e1728a12d88d62a2eacf";
+    hash = "sha256-3gzt5X1QBJFBmeghp0rrZ0VA3WKp0zUTuEyuYvbxggE=";
   };
+
+  patches = [
+    # GCC rejects the untyped braced QList::append argument in duplicateKey().
+    ./pipelineworkspace-frame-append.patch
+  ];
 
   # Upstream uses /usr/bin/stat to validate the ownership of every component
   # of the root-run helper path, which does not exist on NixOS.

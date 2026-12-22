@@ -37,7 +37,7 @@
 +             * (method extraction, diagnostic checks) is skipped; the destination
 +             * base is resolved once by the cache above. GCM_ENGINE_RUNS does not
 +             * apply: these words never go to the 3D engines. */
-+            if (!gcm_word_diag_switch() && count && (subch == 4 || subch == 5) &&
++            if (!wenv && count && (subch == 4 || subch == 5) &&
 +                method >= 0x0400u && method <= 0x07FCu &&
 +                ((s_fifo_getoff + 4) >> 20) == ((s_fifo_getoff + count * 4) >> 20)) {
 +                const u32 dea = gcm_io2ea(s_fifo_getoff + 4);
@@ -54,5 +54,5 @@
 +                }
 +            }
              /* Subchannel 1 takes this path only once it is known to be 3D (gcm_subch1_is_m2mf). */
-             if (!gcm_word_diag_switch() && count && (subch == 0 || (subch == 1 && !s1_2d && s_subch1_m2mf == 0)) &&
+             if (!wenv && count && (subch == 0 || (subch == 1 && !s1_2d && s_subch1_m2mf == 0)) &&
                  ((s_fifo_getoff + 4) >> 20) == ((s_fifo_getoff + count * 4) >> 20)) {

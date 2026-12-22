@@ -110,13 +110,13 @@ let
 in
 rustPlatform.buildRustPackage {
   pname = "serein";
-  version = "1.0.0-unstable-2026-12-21";
+  version = "1.0.0-unstable-2026-12-22";
 
   src = fetchFromGitHub {
     owner = "ViceVerse-cz";
     repo = "Serein";
-    rev = "680ef2529af819bf9d42fc9b79227a4fe1281ef4";
-    hash = "sha256-Pp8uHVpjmvwnMeNowHDZASSSl6uA+3+Vxom174HNBA0=";
+    rev = "4e1ec4805dcc034846c57b7f21d05e38d6ccaee9";
+    hash = "sha256-CG6kaI9UCAWO0FInXU3g8/kE+WZjtE7RM5IraOOMjJU=";
   };
 
   # Keep bundled symbols local so each copy stays consistent.

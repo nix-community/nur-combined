@@ -20,7 +20,7 @@
 }:
 
 let
-  version = "3.5.0";
+  version = "3.6.0";
 in
 rustPlatform.buildRustPackage {
   pname = "arnis";
@@ -30,10 +30,10 @@ rustPlatform.buildRustPackage {
     owner = "louis-e";
     repo = "arnis";
     tag = "v${version}";
-    hash = "sha256-nKkVIzSdcmT/2+ttZodQ/zqWgmECLinZzkuf5HvVnKI=";
+    hash = "sha256-2ddEgHUcysZcd2KYcgPMPL4XnHlXaWLRBhIdbxV/Mog=";
   };
 
-  cargoHash = "sha256-m8sFlnHSKCIxjriyQF97+noti/esfAU4t1xn7ukG+8g=";
+  cargoHash = "sha256-6EcvAxDqLSykwkzabAA0hsFvTZDNh/B6ubDFA4YdymQ=";
 
   # Upstream notes that the test suite needs internet access, which the build
   # sandbox does not have.

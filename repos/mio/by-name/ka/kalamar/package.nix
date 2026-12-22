@@ -23,7 +23,7 @@
   gcc,
   sp3,
   gameDump ? sp3,
-  # Kalamar 0.4.0 targets Splatoon 3 12.0.1 (content-meta 2883584). The stock
+  # Kalamar 0.5.0 targets Splatoon 3 12.0.1 (content-meta 2883584). The stock
   # `sp3` torrent currently has v2818048 (12.0.0) — override updateGame (or
   # refresh the torrent) with the 12.0.1 update NSP before building.
   baseGame ? "${gameDump}/Splatoon 3 [0100C2500FC20000][v0].nsp",
@@ -38,8 +38,8 @@
 
 let
   pname = "kalamar";
-  version = "0.4.0";
-  rev = "3ce1453358a1364269b976d6f68d4cc114129b89";
+  version = "0.5.0-unstable-2026-12-22";
+  rev = "c86b1bb16dca1ad4f522216e9d762368b32f50f8";
   target = "splatoon3-v1201";
   # recomp/targets.py for splatoon3-v1201 (content-meta 2883584).
   expectedMainSha256 = "f2edc4d27fa4c9e3cec058451b52b191a33554c87b0d045447421c8cb79da2dc";
@@ -48,7 +48,7 @@ let
     owner = "CyriacFR";
     repo = "Kalamar";
     inherit rev;
-    hash = "sha256-gabnFFiTWxcdwSIlI05Nb0jjf2pewGa/wWAfTE2jEMA=";
+    hash = "sha256-p9vvSOjINnzVWx7OihTxYPIPTd1IiLyv859c66C8udc=";
   };
 
   hactoolSrc = fetchFromGitHub {

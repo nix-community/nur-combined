@@ -1,5 +1,5 @@
 diff --git a/runtime/main.c b/runtime/main.c
-index 0bb3ce3..a5d6542 100644
+index 36ae6ab..f0566b5 100644
 --- a/runtime/main.c
 +++ b/runtime/main.c
 @@ -78,6 +78,11 @@ static void papercut_start(Cpu *c) {
@@ -14,7 +14,7 @@ index 0bb3ce3..a5d6542 100644
  int main(int argc, char **argv) {
      trace_init();
      if (!getenv("PAPERCUT_NVN_UI")) {
-@@ -139,23 +144,33 @@ int main(int argc, char **argv) {
+@@ -139,12 +144,19 @@ int main(int argc, char **argv) {
      bool is_vtime = (vtime_env && strcmp(vtime_env, "1") == 0);
      bool has_nvn_ui = (nvn_ui_env && strcmp(nvn_ui_env, "1") == 0);
  
@@ -35,7 +35,8 @@ index 0bb3ce3..a5d6542 100644
              root = g_settings.game_dir;
          }
          if (force_launcher || (has_nvn_ui && !skip_launcher && g_settings.show_launcher)) {
-             if (launcher_run(root, chosen_dir, sizeof chosen_dir) == LAUNCHER_QUIT) {
+@@ -159,11 +171,14 @@ int main(int argc, char **argv) {
+             } else {
                  return 0;
              }
 -            if (chosen_dir[0]) {
@@ -51,10 +52,10 @@ index 0bb3ce3..a5d6542 100644
              audio_device_set(g_settings.audio_device);
          }
 diff --git a/runtime/ui/launcher.cpp b/runtime/ui/launcher.cpp
-index 967f653..5f9008e 100644
+index b7742cb..4fdac95 100644
 --- a/runtime/ui/launcher.cpp
 +++ b/runtime/ui/launcher.cpp
-@@ -82,6 +82,13 @@ static bool dir_exists(const char *path) {
+@@ -90,6 +90,13 @@ static bool dir_exists(const char *path) {
      return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
  }
  
@@ -68,7 +69,7 @@ index 967f653..5f9008e 100644
  static void destroy_swapchain(LauncherVk &vk) {
      for (auto fb : vk.framebuffers) {
          if (fb != VK_NULL_HANDLE) vkDestroyFramebuffer(vk.device, fb, nullptr);
-@@ -713,6 +720,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
+@@ -1013,6 +1020,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
      IMGUI_CHECKVERSION();
      ImGui::CreateContext();
      ImGuiIO &io = ImGui::GetIO();
@@ -76,16 +77,16 @@ index 967f653..5f9008e 100644
      io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
  
      float scale = SDL_GetWindowDisplayScale(win);
-@@ -733,6 +741,8 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
+@@ -1033,6 +1041,8 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
      ii.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
      ImGui_ImplVulkan_Init(&ii);
  
 +    const bool store_game = store_game_mode();
 +    const int tab_count = store_game ? 4 : 5;
      std::string game_root = (root_dir && root_dir[0]) ? root_dir : "extracted";
+     strip_trailing_slashes(game_root);
      FolderPickerState game_picker;
-     FolderPickerState save_picker;
-@@ -808,9 +818,9 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
+@@ -1110,9 +1120,9 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
                          result = LAUNCHER_QUIT;
                          running = false;
                      } else if (ev.key.key == SDLK_LEFT && (ev.key.mod & SDL_KMOD_CTRL)) {
@@ -94,19 +95,19 @@ index 967f653..5f9008e 100644
                      } else if (ev.key.key == SDLK_RIGHT && (ev.key.mod & SDL_KMOD_CTRL)) {
 -                        active_tab = (active_tab + 1) % 5;
 +                        active_tab = (active_tab + 1) % tab_count;
-                     } else if (ev.key.key == SDLK_RETURN && active_tab == 0 && !ImGui::IsAnyItemActive()) {
+                     } else if (ev.key.key == SDLK_RETURN && active_tab == 0 &&
+                                !ImGui::IsAnyItemActive() && last_can_play) {
                          result = LAUNCHER_PLAY;
-                         running = false;
-@@ -852,7 +862,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
+@@ -1155,7 +1165,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
              continue;
          }
  
 -        if (game_picker.updated) {
 +        if (!store_game && game_picker.updated) {
              game_root = game_picker.chosen;
+             strip_trailing_slashes(game_root);
              snprintf(g_settings.game_dir, sizeof(g_settings.game_dir), "%s", game_root.c_str());
-             settings_save();
-@@ -883,7 +893,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
+@@ -1187,7 +1197,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
          // Top Notebook Pill Tab Strip (auto-sized, zero clipping)
          ImGui::SetCursorPos(ImVec2(24, 16));
          ImGui::BeginGroup();
@@ -115,25 +116,25 @@ index 967f653..5f9008e 100644
              if (i > 0) ImGui::SameLine(0, 10);
              if (paper_pill_tab(tab_names[i], active_tab == i, tab_accents[i])) {
                  active_tab = i;
-@@ -945,7 +955,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
- 
+@@ -1261,7 +1271,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
              ImGui::Spacing();
              ImVec4 pill_col = can_play ? PaperColors::PaperTeal : PaperColors::ClipGold;
--            const char *pill_txt = can_play ? "Ready to Play" : "Build Required";
-+            const char *pill_txt = can_play ? "Ready to Play" : (store_game ? "Missing Package Data" : "Build Required");
-             ImGui::PushStyleColor(ImGuiCol_Button, pill_col);
-             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, pill_col);
-             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
-@@ -964,7 +974,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
+             char pill_buf[64];
+-            const char *pill_txt = "Build Required";
++            const char *pill_txt = store_game ? "Missing Package Data" : "Build Required";
+             if (build_running) {
+                 int pct = (int)(build_snap.progress.overall * 100.0f + 0.5f);
+                 if (pct < 0) pct = 0;
+@@ -1291,7 +1301,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
              ImGui::PopStyleColor(3);
              if (!can_play) {
                  ImGui::EndDisabled();
 -                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
 +                if (!store_game && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                     ImGui::SetTooltip("Missing %s or <game_dir>/exefs/main. Open Game Files tab to configure & build.", PCGAME_NAME);
-                 }
-             }
-@@ -983,8 +993,8 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
+                     const char *why = "Missing required game files. Open Game Files tab to configure & build.";
+                     if (build_running) {
+                         why = "Build in progress - Play unlocks automatically when it finishes.";
+@@ -1329,8 +1339,8 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
              char save_dir_buf[512];
              save_editor_resolve_dir(save_dir_buf, sizeof(save_dir_buf));
  
@@ -144,7 +145,7 @@ index 967f653..5f9008e 100644
              ImGui::Spacing();
              ImGui::TextColored(PaperColors::MutedInk, "Save Folder:");
              ImGui::TextWrapped("%s", save_dir_buf);
-@@ -1491,7 +1501,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
+@@ -1837,7 +1847,7 @@ LauncherAction launcher_run(const char *root_dir, char *out_game_dir, size_t out
              }
              ImGui::EndChild();
  

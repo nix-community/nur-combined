@@ -44,13 +44,13 @@
 }:
 
 let
-  version = "26.12.2";
+  version = "26.12.3";
 
   src = fetchFromGitHub {
     owner = "RedBearAK";
     repo = "toshy";
     rev = "Toshy_v${version}";
-    hash = "sha256-EJ8y+/z9ggIDTY0Hy979zDz6u/IdJ6lyu/BD4i0QX7Q=";
+    hash = "sha256-rRfGQ9wD+NI8G2WeLoTz9/BiGcqFvBboD4r1+YHFiSc=";
   };
 
   # Version pins applied as an overlay so every package in the set resolves

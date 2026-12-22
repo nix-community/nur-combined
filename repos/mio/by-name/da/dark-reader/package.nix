@@ -10,7 +10,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "dark-reader";
-  version = "4.9.137";
+  version = "4.9.138";
 
   extid = "addon@darkreader.org";
 
@@ -28,12 +28,12 @@ buildNpmPackage (finalAttrs: {
     owner = "darkreader";
     repo = "darkreader";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-zqSx8HQPFfkhjxEUed+GVIPYpQm71hcy1Tb7xyeMbKM=";
+    hash = "sha256-Xe2BwBdFx5fF8G7QMqadlGykdFLPdNRhrb47ids+108=";
   };
 
   nodejs = nodejs_22;
 
-  npmDepsHash = "sha256-rV9OoN+gH/xiXT8sLoVNasCawMT0ejHmYDuOos4dDdY=";
+  npmDepsHash = "sha256-8/bUpj1faXWZLHbgJ5nzdDPpBicq/rJjO0xqY1ykvLE=";
 
   buildPhase = ''
     runHook preBuild

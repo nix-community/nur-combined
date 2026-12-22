@@ -11,14 +11,14 @@ let
 in
 python3Packages.buildPythonPackage {
   pname = "Mathics3-Module-networkx";
-  version = "10.0.0-unstable-2026-12-20";
+  version = "10.0.0-unstable-2026-12-21";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "Mathics3";
     repo = "Mathics3-Module-networkx";
-    rev = "9fedac631ca90bf1ae6ee31c8345caf6d545376e";
-    hash = "sha256-p9fRcAyFXqKvfroHaxf7+YbV2aPH8tSe66aTbbJwbk4=";
+    rev = "26df6f98ee80e597e7d13a494357f35a1a70238a";
+    hash = "sha256-RM+OHUZ85ZlxPyuEdmwWPtR7GvtBD+PkJaL4uce9Tqo=";
   };
 
   # Upstream's explicit package list omits the eval subpackage imported at runtime.

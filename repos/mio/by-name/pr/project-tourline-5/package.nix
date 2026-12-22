@@ -26,12 +26,12 @@
 }:
 
 let
-  version = "0.7.2";
+  version = "0.8.0";
   src = fetchFromGitHub {
     owner = "mathewdouglas";
     repo = "Project-Tourline-5";
-    rev = "8784f98d4e2438162d48a3afe02934de088c0a73"; # tag v0.7.2
-    hash = "sha256-AKSVWhFATJkkvtexKRPSwcIfSLbVTXE2qZvfFXLjSPA=";
+    rev = "d7ac4e5008204f313def893e2a6ee24bdd661da8"; # tag v0.8.0
+    hash = "sha256-mk4x162InwT1McOYOoYn0sv4h/pwXkhK5RyM/fuO68c=";
   };
   ps3recomp = fetchFromGitHub {
     owner = "sp00nznet";
