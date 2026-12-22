@@ -131,6 +131,7 @@ buildFHSEnv {
     p11-kit
     libbsd
     harfbuzz
+    libvlc
 
     # WINE
     lcms2
