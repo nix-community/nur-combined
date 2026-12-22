@@ -43,4 +43,5 @@
   plannotator = pkgs.callPackage ./pkgs/plannotator { };
   asyar = pkgs.callPackage ./pkgs/asyar { };
   tern = pkgs.callPackage ./pkgs/tern { };
+  immurok = pkgs.callPackage ./pkgs/immurok { };
 }
