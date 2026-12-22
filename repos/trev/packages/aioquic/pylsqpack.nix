@@ -11,13 +11,13 @@
 
 buildPythonPackage (final: {
   pname = "pylsqpack";
-  version = "1.2.0";
+  version = "1.2.1";
   pyproject = true;
 
   # the sdist includes the vendored ls-qpack sources
   src = fetchPypi {
     inherit (final) pname version;
-    hash = "sha256-FpRdP+cXdu9SvouxmTB3OM7W0SANz7p2mRZ6u/8vMW0=";
+    hash = "sha256-MF0itTFxNcVwIuDWQmpQShSYpb2fy/X1R/f511DfX9s=";
   };
 
   build-system = [
