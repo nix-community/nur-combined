@@ -6,7 +6,7 @@
 #   pkgs/solidping/update.sh 0.62.0     # a given release
 set -euo pipefail
 
-repo=fclairamb/solidping
+repo=solidping/solidping
 dir="$(cd "$(dirname "$0")" && pwd)"
 
 version="${1:-}"

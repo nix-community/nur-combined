@@ -17,7 +17,7 @@ stdenvNoCC.mkDerivation {
   inherit version;
 
   src = fetchurl {
-    url = "https://github.com/fclairamb/solidping/releases/download/v${version}/sp-${platform}.gz";
+    url = "https://github.com/solidping/solidping/releases/download/v${version}/sp-${platform}.gz";
     hash = sources.hashes.sp.${system};
   };
 
@@ -49,8 +49,8 @@ stdenvNoCC.mkDerivation {
   meta = {
     description = "SolidPing CLI (sp): manage and monitor SolidPing instances";
     homepage = "https://solidping.io";
-    downloadPage = "https://github.com/fclairamb/solidping/releases";
-    changelog = "https://github.com/fclairamb/solidping/releases/tag/v${version}";
+    downloadPage = "https://github.com/solidping/solidping/releases";
+    changelog = "https://github.com/solidping/solidping/releases/tag/v${version}";
     license = lib.licenses.agpl3Only;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
     platforms = builtins.attrNames sources.hashes.sp;

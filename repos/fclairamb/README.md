@@ -2,13 +2,13 @@
 
 [NUR](https://github.com/nix-community/NUR) repository of [fclairamb](https://github.com/fclairamb).
 
-![Build and populate cache](https://github.com/fclairamb/nur-packages/workflows/Build%20and%20populate%20cache/badge.svg)
+![Build and populate cache](https://github.com/solidping/nur-packages/workflows/Build%20and%20populate%20cache/badge.svg)
 
 ## Packages
 
 | Package | Description |
 |---|---|
-| `solidping` | [SolidPing](https://github.com/fclairamb/solidping), self-hosted uptime and synthetic monitoring. Prebuilt release binaries for x86_64-linux, aarch64-linux, riscv64-linux, x86_64-darwin and aarch64-darwin. |
+| `solidping` | [SolidPing](https://github.com/solidping/solidping), self-hosted uptime and synthetic monitoring. Prebuilt release binaries for x86_64-linux, aarch64-linux, riscv64-linux, x86_64-darwin and aarch64-darwin. |
 | `solidping-client` | `sp`, the SolidPing CLI: manage and monitor SolidPing instances. Prebuilt release binaries for the same platforms. |
 
 Both packages always share one version.
@@ -18,15 +18,15 @@ Both packages always share one version.
 Without NUR set up:
 
 ```console
-$ nix-build https://github.com/fclairamb/nur-packages/archive/main.tar.gz -A solidping
+$ nix-build https://github.com/solidping/nur-packages/archive/main.tar.gz -A solidping
 $ ./result/bin/solidping serve
 ```
 
 With flakes:
 
 ```console
-$ nix run github:fclairamb/nur-packages#solidping -- serve
-$ nix profile install github:fclairamb/nur-packages#solidping-client
+$ nix run github:solidping/nur-packages#solidping -- serve
+$ nix profile install github:solidping/nur-packages#solidping-client
 ```
 
 Once the repository is in NUR:
@@ -38,7 +38,7 @@ $ nix-shell -p nur.repos.fclairamb.solidping
 Only the CLI:
 
 ```console
-$ nix-env -f https://github.com/fclairamb/nur-packages/archive/main.tar.gz -iA solidping-client
+$ nix-env -f https://github.com/solidping/nur-packages/archive/main.tar.gz -iA solidping-client
 $ sp --version
 ```
 
