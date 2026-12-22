@@ -30,11 +30,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "super-productivity";
-  version = "20.3.2";
+  version = "20.4.0";
 
   src = fetchurl {
     url = "https://github.com/super-productivity/super-productivity/releases/download/v${finalAttrs.version}/superProductivity-amd64.deb";
-    hash = "sha256-8BysjMoKi9QVm7HtcMTfSaHIxA3lLBr69PJo5Puf2to=";
+    hash = "sha256-nGHG6ukW/P0jzRJH0PegpKZg69W4q5vx43EqQd2KNMM=";
   };
 
   nativeBuildInputs = [

@@ -26,7 +26,7 @@
 }:
 
 let
-  version = "0.76.0";
+  version = "0.77.3";
 
   srcArgs = {
     owner = "voxelum";

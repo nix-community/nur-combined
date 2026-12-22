@@ -31,7 +31,7 @@ let
     ;
 
   src = fetchFromGitHub (
-    srcArgs // { hash = "sha256-3FLQoKZlZatn3sdn2leSRYbZOUSQH1fUHZCf+p+mr6Q="; }
+    srcArgs // { hash = "sha256-+kcNxizrKF3+hvz+8lkD1qZ4aFlAwUCZ7QAWe1ug9mQ="; }
   );
 
   sandboxVersion = "v0.2.0";
@@ -69,7 +69,7 @@ let
     inherit pname version src;
     pnpm = pnpm_12;
     fetcherVersion = 5;
-    hash = "sha256-DoRUQTb5fleZ93lS/gHpUnmf2C99RJ9Twk9W5Vyg3O8=";
+    hash = "sha256-kUkf6yqWYrMwrNuloxlQ+4wgrvI+EbkSWJ0YSzJhUqc=";
   };
 
   patches = [
