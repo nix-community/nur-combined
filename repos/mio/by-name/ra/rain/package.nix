@@ -6,21 +6,25 @@
   makeDesktopItem,
   runCommand,
   yq-go,
-  _experimental-update-script-combinators,
-  gitUpdater,
   dart,
   geoclue2,
+  git,
+  nix,
+  nix-prefetch-git,
+  nix-update,
+  python3,
+  writeShellApplication,
 }:
 
 flutter.buildFlutterApplication rec {
   pname = "rain";
-  version = "1.3.19";
+  version = "1.4.0";
 
   src = fetchFromGitHub {
     owner = "darkmoonight";
     repo = "Rain";
     tag = "v${version}";
-    hash = "sha256-/4GbzTfMW9Vh7oIYPRoCylJJ2em96xS4uxNzzHWOxtM=";
+    hash = "sha256-dvQ/qONu7f+VfIqWUX6El3RBO8D9h+jpN5mrB0lyUWs=";
   };
 
   pubspecLock =
@@ -104,33 +108,27 @@ flutter.buildFlutterApplication rec {
         ''
           yq eval --output-format=json --prettyPrint $src/pubspec.lock > "$out"
         '';
-    updateScript = _experimental-update-script-combinators.sequence [
-      (
-        (gitUpdater {
-          ignoredVersions = ".*(rc|beta).*";
-          rev-prefix = "v";
-        })
-        // {
-          supportedFeatures = [ ];
-        }
-      )
-      (
-        (_experimental-update-script-combinators.copyAttrOutputToFile "rain.pubspecSource" ./pubspec.lock.json)
-        // {
-          supportedFeatures = [ ];
-        }
-      )
-      {
-        command = [
-          dart.fetchGitHashesScript
-          "--input"
-          ./pubspec.lock.json
-          "--output"
-          ./git-hashes.json
-        ];
-        supportedFeatures = [ ];
-      }
-    ];
+    updateScript = writeShellApplication {
+      name = "update-rain";
+      runtimeInputs = [
+        git
+        nix
+        nix-prefetch-git
+        nix-update
+        python3
+      ];
+      text = ''
+        cd "$(git rev-parse --show-toplevel)"
+        nix-update --flake --src-only --version-regex '^v([0-9.]+)$' rain "$@"
+        system=$(nix eval --raw --impure --expr builtins.currentSystem)
+        lock=$(nix build --no-link --print-out-paths ".#legacyPackages.$system.rain.pubspecSource")
+        package_dir=by-name/ra/rain
+        cp --no-preserve=mode "$lock" "$package_dir/pubspec.lock.json"
+        python3 ${dart.fetchGitHashesScript} \
+          --input "$package_dir/pubspec.lock.json" \
+          --output "$package_dir/git-hashes.json"
+      '';
+    };
   };
 
   meta = {

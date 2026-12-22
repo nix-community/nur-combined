@@ -10,7 +10,7 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "floccus-firefox";
-  version = "5.14.0";
+  version = "5.15.0";
 
   extid = "floccus@handmadeideas.org";
 
@@ -18,12 +18,12 @@ buildNpmPackage (finalAttrs: {
     owner = "floccusaddon";
     repo = "floccus";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-ah6SYe4ozCxY2mWgZZBNtivK2+PLdG5z5cfxEVjL+nQ=";
+    hash = "sha256-1XggC+buhGdx6zXCyhoS3Coy6rSKDHQVmDrB8lsrlkQ=";
   };
 
   nodejs = nodejs_22;
 
-  npmDepsHash = "sha256-xOiO2LelTDaegROsB1refI+AG6yisphlvly+vb1IMNI=";
+  npmDepsHash = "sha256-Ks038T5F/yeuD/0b3ImhQps8Jlo7HTKlRS9zpPG65uQ=";
 
   nativeBuildInputs = [ zip ];
 

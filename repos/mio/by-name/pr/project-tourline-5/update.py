@@ -11,6 +11,7 @@ import json
 import os
 import re
 import subprocess
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -28,37 +29,26 @@ def root() -> Path:
     return Path(run("git", "rev-parse", "--show-toplevel"))
 
 
-def gh_json(url: str):
-    req = urllib.request.Request(
-        url,
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "nurpkgs-update"},
-    )
-    with urllib.request.urlopen(req) as resp:
-        return json.load(resp)
-
-
 def latest_release() -> tuple[str, str]:
-    releases = gh_json(f"https://api.github.com/repos/{OWNER}/{REPO}/releases?per_page=20")
-    for rel in releases:
-        if not rel.get("draft") and not rel.get("prerelease"):
-            tag = rel["tag_name"]
-            break
-    else:
-        raise SystemExit(f"no stable release for {OWNER}/{REPO}")
-
-    ref = gh_json(f"https://api.github.com/repos/{OWNER}/{REPO}/git/ref/tags/{tag}")
-    obj = ref["object"]
-    if obj["type"] == "tag":
-        rev = gh_json(obj["url"])["object"]["sha"]
-    else:
-        rev = obj["sha"]
-    version = tag[1:] if tag.startswith("v") else tag
-    return version, rev
+    upstream = f"https://github.com/{OWNER}/{REPO}"
+    request = urllib.request.Request(f"{upstream}/releases/latest", method="HEAD")
+    with urllib.request.urlopen(request, timeout=60) as response:
+        path = urllib.parse.urlsplit(response.url).path
+    tag = urllib.parse.unquote(path.rsplit("/", 1)[-1])
+    if not re.fullmatch(r"v[0-9]+(?:\.[0-9]+)+", tag):
+        raise SystemExit(f"No stable release for {OWNER}/{REPO}: {path}")
+    ref = f"refs/tags/{tag}"
+    remote = run("git", "ls-remote", f"{upstream}.git", ref, f"{ref}^{{}}")
+    refs = {name: sha for sha, name in (line.split("\t") for line in remote.splitlines())}
+    rev = refs.get(f"{ref}^{{}}", refs.get(ref))
+    if rev is None:
+        raise SystemExit(f"Could not resolve {tag}")
+    return tag.removeprefix("v"), rev
 
 
 def prefetch_github(owner: str, repo: str, rev: str) -> str:
-    prefetch = json.loads(run("nix", "flake", "prefetch", f"github:{owner}/{repo}/{rev}", "--json"))
-    return prefetch.get("hash") or prefetch["locked"]["narHash"]
+    digest = run("nix-prefetch-url", "--unpack", f"https://github.com/{owner}/{repo}/archive/{rev}.tar.gz")
+    return run("nix", "hash", "convert", "--hash-algo", "sha256", "--to", "sri", digest)
 
 
 def replace1(text: str, pattern: str, replacement: str) -> str:
@@ -88,8 +78,8 @@ def main() -> None:
         text = replace1(text, r'^  version = "[^"]+";', f'  version = "{version}";')
         text = replace1(
             text,
-            r'(repo = "Project-Tourline-5";\n    rev = ")[^"]+(")',
-            rf"\g<1>{rev}\2",
+            r'(repo = "Project-Tourline-5";\n    rev = ")[^"]+"; # tag [^\n]+',
+            rf'\g<1>{rev}"; # tag v{version}',
         )
         text = replace1(
             text,
@@ -141,8 +131,7 @@ def main() -> None:
         package.write_text(text)
         run("nixfmt", str(package))
 
-    if windows_update.exists():
-        subprocess.check_call(["bash", str(windows_update)])
+    subprocess.check_call(["bash", str(windows_update), f"v{version}"])
 
 
 if __name__ == "__main__":

@@ -12,9 +12,13 @@ if [ -z "$current_version" ]; then
   exit 1
 fi
 
-tag=$(curl -fsSL --retry 3 "https://api.github.com/repos/mathewdouglas/Project-Tourline-5/releases?per_page=20" |
-  jq -r 'map(select((.draft | not) and (.prerelease | not))) | .[0].tag_name // empty')
+tag=${1:-}
 if [ -z "$tag" ]; then
+  release=$(curl -fsSLI --retry 3 -o /dev/null -w '%{url_effective}' \
+    https://github.com/mathewdouglas/Project-Tourline-5/releases/latest)
+  tag=${release##*/}
+fi
+if [[ ! "$tag" =~ ^v[0-9]+(\.[0-9]+)+$ ]]; then
   echo "update-project-tourline-5-windows: no stable release found" >&2
   exit 1
 fi

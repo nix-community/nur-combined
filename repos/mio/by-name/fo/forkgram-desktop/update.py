@@ -131,15 +131,6 @@ def app_version(text: str) -> str:
     return VERSION.search(block).group(2)
 
 
-def prefetch_git(url: str, rev: str) -> tuple[str, str]:
-    out = subprocess.check_output(
-        ["nix-prefetch-git", "--url", url, "--rev", rev],
-        text=True,
-    )
-    data = json.loads(out[out.index("{") :])
-    return data["hash"], data["date"][:10]
-
-
 def commit_date(url: str, rev: str) -> str:
     repo = url.removesuffix(".git").removeprefix("https://github.com/")
     request = urllib.request.Request(
@@ -259,6 +250,12 @@ def ensure_output(pkg: Path, attr: str, kind: str) -> Path:
     return Path(OUT_PATH.findall(output)[-1])
 
 
+def pin_src_attr(name: str, kind: str) -> str:
+    if kind == "stage":
+        return "fixedOutputs.tgOwtSrc"
+    return f"fixedOutputs.{name}Src"
+
+
 def main() -> int:
     root = repo_root()
     pkg = root / PKG_REL
@@ -284,28 +281,24 @@ def main() -> int:
     pins = parse_pins(read(pkg))
 
     changed = False
-    for name, url, kind, _ in PINS:
+    for name, url, _, _ in PINS:
         rev = revisions[name]
         if pins[name]["rev"] == rev and pins[name]["hash"] != FAKE_HASH:
             continue
-        hash_ = ""
-        if kind == "stage":
-            date = commit_date(url, rev)
-        else:
-            hash_, date = prefetch_git(url, rev)
+        date = commit_date(url, rev)
         pins[name] = {
             "version": snapshot_version(pins[name]["version"], date),
             "rev": rev,
-            "hash": hash_ or FAKE_HASH,
+            "hash": FAKE_HASH,
         }
         changed = True
 
     if changed:
         write(pkg, replace_pins(read(pkg), pins))
         for name, _, kind, _ in PINS:
-            if kind != "stage" or pins[name]["hash"] != FAKE_HASH:
+            if pins[name]["hash"] != FAKE_HASH:
                 continue
-            pins[name]["hash"] = hash_from_nix("fixedOutputs.tgOwtSrc")
+            pins[name]["hash"] = hash_from_nix(pin_src_attr(name, kind))
             write(pkg, replace_pins(read(pkg), pins))
 
     for name, url, kind, _ in PINS:

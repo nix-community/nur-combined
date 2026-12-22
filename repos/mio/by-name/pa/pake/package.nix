@@ -55,6 +55,7 @@
   openssl,
   libsysprof-capture,
   gst_all_1,
+  xz,
 }:
 
 let
@@ -103,13 +104,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "pake";
-  version = "3.22.0";
+  version = "3.23.0";
 
   src = fetchFromGitHub {
     owner = "tw93";
     repo = "Pake";
     rev = "V${finalAttrs.version}";
-    hash = "sha256-3CgEqCnG3ECIiwQBOi4wxd9GW2hjyBYZkHo+j7JI9FM=";
+    hash = "sha256-l0KxW7ciiAqHJF9dBSLCiBJ1yVaV8wNfHDzaVCv60yQ=";
   };
 
   patches = [
@@ -245,6 +246,7 @@ stdenv.mkDerivation (finalAttrs: {
         --prefix LD_LIBRARY_PATH : ${
           lib.makeLibraryPath [
             libayatana-appindicator
+            xz
           ]
         }
       ''}
@@ -257,7 +259,7 @@ stdenv.mkDerivation (finalAttrs: {
       pname = "pake";
       inherit (finalAttrs) version src;
       cargoRoot = "src-tauri";
-      hash = "sha256-YOQ76IlWo24VKUyEGKmK0HFBngUNALqj221qOMeYXwo=";
+      hash = "sha256-z8vFEzgAhuOCQM65jt21DNMjUGy7SX0YXOfhGFK3xBw=";
     };
     updateScript = writeShellApplication {
       name = "update-pake";

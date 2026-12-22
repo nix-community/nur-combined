@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json
+import argparse
 import os
 from pathlib import Path
 import re
@@ -73,125 +73,75 @@ def get_current_system() -> str:
     ).strip()
 
 
-def compute_deps_hash(repo_root: Path, *, refresh: bool) -> str | None:
-    print("Building clice.deps to determine updated fixed-output hash...")
-    deps_expr = "pkgs.clice.deps"
-    if refresh:
-        deps_expr += '.overrideAttrs (_: { outputHash = ""; outputHashAlgo = "sha256"; })'
-    # Quote the path as a Nix string; import accepts either a path or a string.
-    repo_arg = json.dumps(str(repo_root))
+def compute_deps_hash(repo_root: Path, system: str) -> str:
+    print("Vendoring clice dependencies for", system, flush=True)
     proc = subprocess.run(
-        [
-            "nix-build", "--no-out-link", "--expr",
-            f"let pkgs = import {repo_arg} {{}}; in {deps_expr}",
-        ],
+        ["nix", "build", "--no-link", f".#legacyPackages.{system}.clice.deps"],
+        cwd=repo_root,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
-    if proc.returncode == 0:
-        print("clice.deps built cleanly with the existing hash.")
-        return None
-    m = re.search(r"got:\s+(sha256-[A-Za-z0-9+/=]+)", proc.stdout)
-    if not m:
+    match = re.search(r"got:\s+(sha256-[A-Za-z0-9+/=]+)", proc.stdout)
+    if not match:
         print(proc.stdout, file=sys.stderr)
-        raise RuntimeError("Failed to extract new deps hash from nix-build output")
-    return m.group(1)
+        raise RuntimeError("Failed to determine the clice vendor hash")
+    return match.group(1)
 
 
 def main() -> int:
-    script_dir = Path(__file__).resolve().parent
-    try:
-        repo_root = Path(
-            subprocess.check_output(
-                ["git", "rev-parse", "--show-toplevel"],
-                stderr=subprocess.DEVNULL,
-                text=True,
-            ).strip()
-        )
-        pkg_nix = repo_root / "by-name/cl/clice/package.nix"
-    except Exception:
-        pkg_nix = script_dir / "package.nix"
-        repo_root = pkg_nix.parent.parent.parent.parent
+    parser = argparse.ArgumentParser()
+    parser.add_argument("target", nargs="?")
+    parser.add_argument("--version")
+    args = parser.parse_args()
+    target = (args.version or args.target or get_latest_tag()).removeprefix("v")
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", target):
+        raise RuntimeError(f"Invalid release version: {target}")
 
-    if not pkg_nix.is_file():
-        print(f"Error: Could not find package.nix at {pkg_nix}", file=sys.stderr)
-        return 1
-
-    content = pkg_nix.read_text(encoding="utf-8")
-    m_ver = re.search(r'(?m)^\s*version = "([^"]+)";', content)
-    if not m_ver:
-        print("Error: Could not find version in package.nix", file=sys.stderr)
-        return 1
-    current_version = m_ver.group(1)
-
-    target_version = None
-    for arg in sys.argv[1:]:
-        if arg in ("-h", "--help"):
-            print("Usage: update.py [TARGET_VERSION]")
-            return 0
-        if arg.startswith("--version="):
-            target_version = arg.split("=", 1)[1].lstrip("v")
-        elif not arg.startswith("-"):
-            target_version = arg.lstrip("v")
-
-    if not target_version:
-        target_version = get_latest_tag()
-
-    print(f"Current version: {current_version}")
-    print(f"Target version:  {target_version}")
-
-    src_hash = prefetch_src_hash(target_version)
-    print(f"New source hash: {src_hash}")
-
-    # Preserve the registry snapshot on retries, but still recalculate deps:
-    # an interrupted/failed run may have written the version before its hash.
-    registry_rev = (
-        get_registry_rev() if current_version != target_version
-        else re.search(r'registryRev = "([^"]+)";', content).group(1)
-    )
-    print(f"New registryRev: {registry_rev}")
-
-    content, n_ver = re.subn(
-        r'(?m)^(\s*version = )"[^"]+";',
-        rf'\g<1>"{target_version}";',
-        content,
-        count=1,
-    )
-    content, n_reg = re.subn(
-        r'(?m)^(\s*registryRev = )"[^"]+";',
-        rf'\g<1>"{registry_rev}";',
-        content,
-        count=1,
-    )
-    content, n_src = re.subn(
-        r'(src = fetchFromGitHub \{\s*owner = "clice-io";\s*repo = "clice";\s*tag = "v\$\{finalAttrs\.version\}";\s*hash = ")[^"]+(";)',
-        rf"\g<1>{src_hash}\g<2>",
-        content,
-        count=1,
-    )
-    if n_ver != 1 or n_reg != 1 or n_src != 1:
-        raise RuntimeError(
-            f"Failed to update attributes in {pkg_nix} (ver={n_ver}, reg={n_reg}, src={n_src})"
-        )
-
-    pkg_nix.write_text(content, encoding="utf-8")
-
+    root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
+    package = root / "by-name/cl/clice/package.nix"
+    original = package.read_text(encoding="utf-8")
     system = get_current_system()
-    new_deps_hash = compute_deps_hash(repo_root, refresh=current_version != target_version)
-    if new_deps_hash:
-        print(f"New depsHash for {system}: {new_deps_hash}")
-        content, n_deps = re.subn(
-            rf'(?m)^(\s*{re.escape(system)} = )"[^"]+";',
-            rf'\g<1>"{new_deps_hash}";',
-            content,
+    match = re.search(
+        rf"(?ms)^      {re.escape(system)} = \{{\n(.*?)^      \}};", original
+    )
+    if not match:
+        raise RuntimeError(f"No release pins for {system}")
+    release = match.group(1)
+
+    def set_pin(name: str, value: str) -> None:
+        nonlocal release
+        release, count = re.subn(
+            rf'(?m)^(        {name} = )"[^"]+";',
+            rf'\g<1>"{value}";',
+            release,
             count=1,
         )
-        if n_deps != 1:
-            raise RuntimeError(f"Failed to update depsHashes.{system} in {pkg_nix}")
-        pkg_nix.write_text(content, encoding="utf-8")
+        if count != 1:
+            raise RuntimeError(f"No {name} pin for {system}")
 
-    print(f"Successfully updated clice to {target_version}")
+    def write_release() -> None:
+        package.write_text(original[:match.start(1)] + release + original[match.end(1):], encoding="utf-8")
+
+    if f'version = "{target}";' in release:
+        print(f"clice is already at {target} on {system}")
+        return 0
+
+    set_pin("version", target)
+    set_pin("sourceHash", prefetch_src_hash(target))
+    if "registryRev =" in release:
+        set_pin("registryRev", get_registry_rev())
+    set_pin("depsHash", "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+
+    try:
+        write_release()
+        set_pin("depsHash", compute_deps_hash(root, system))
+        write_release()
+    except BaseException:
+        package.write_text(original, encoding="utf-8")
+        raise
+
+    print(f"Updated clice to {target} on {system}")
     return 0
 
 

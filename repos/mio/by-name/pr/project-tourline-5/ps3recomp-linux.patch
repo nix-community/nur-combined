@@ -41,7 +41,7 @@ diff -ruN a/include/ps3emu/thread_name.h b/include/ps3emu/thread_name.h
 diff -ruN a/libs/filesystem/cellFs.c b/libs/filesystem/cellFs.c
 --- a/libs/filesystem/cellFs.c	2026-12-16 19:40:17.521594419 +1100
 +++ b/libs/filesystem/cellFs.c	2026-12-16 19:40:16.910596801 +1100
-@@ -1128,7 +1128,7 @@
+@@ -1136,7 +1136,7 @@
        if (hi && b < hi && b + nbytes > lo) {
            extern unsigned long long ps3_ms_now(void);
            const unsigned char* g = (const unsigned char*)gptr(buf);
@@ -76,6 +76,18 @@ diff -ruN a/libs/video/rsx_commands.c b/libs/video/rsx_commands.c
  #include "rsx_replay_cap.h"
  #include "../../include/ps3emu/geotrace.h"
  #include "../../include/ps3emu/framerec.h"   /* GT5P_FRAMEREC drain-point counts */
+diff -ruN a/runtime/platform/win32_compat.c b/runtime/platform/win32_compat.c
+--- a/runtime/platform/win32_compat.c
++++ b/runtime/platform/win32_compat.c
+@@ -360,6 +360,8 @@
+ }
+ HANDLE CreateWaitableTimerW(void* sa, BOOL manual_reset, LPCWSTR name)
+ { (void)name; return CreateWaitableTimerA(sa, manual_reset, NULL); }
++HANDLE CreateWaitableTimerExW(void* sa, LPCWSTR name, DWORD flags, DWORD access)
++{ (void)name; (void)flags; (void)access; return CreateWaitableTimerA(sa, FALSE, NULL); }
+ BOOL SetWaitableTimer(HANDLE h, const LARGE_INTEGER* due, LONG period_ms,
+                       void* completion, void* arg, BOOL resume)
+ {
 diff -ruN a/runtime/platform/win32_compat.h b/runtime/platform/win32_compat.h
 --- a/runtime/platform/win32_compat.h	1970-01-01 10:00:01.000000000 +1000
 +++ b/runtime/platform/win32_compat.h	2026-12-16 19:46:03.449307993 +1100
@@ -151,6 +163,16 @@ diff -ruN a/runtime/platform/win32_compat.h b/runtime/platform/win32_compat.h
  /* ---------------------------------------------------------------------------
   * Waitable handles: events, semaphores, threads, waitable timers
   *
+@@ -782,5 +834,9 @@
+ HANDLE CreateWaitableTimerA(void* sa, BOOL manual_reset, LPCSTR name);
+ HANDLE CreateWaitableTimerW(void* sa, BOOL manual_reset, LPCWSTR name);
++#ifndef TIMER_ALL_ACCESS
++#define TIMER_ALL_ACCESS 0x1F0003u
++#endif
++HANDLE CreateWaitableTimerExW(void* sa, LPCWSTR name, DWORD flags, DWORD access);
+ #define CreateWaitableTimer CreateWaitableTimerA
+ /* due: negative = relative, in 100 ns units (the only form used in-tree);
+  * positive = absolute FILETIME. period in ms, 0 = one-shot. */
 diff -ruN a/runtime/ppu/ppu_loader.cpp b/runtime/ppu/ppu_loader.cpp
 --- a/runtime/ppu/ppu_loader.cpp	2026-12-16 19:40:17.563594256 +1100
 +++ b/runtime/ppu/ppu_loader.cpp	2026-12-16 19:51:44.024083702 +1100

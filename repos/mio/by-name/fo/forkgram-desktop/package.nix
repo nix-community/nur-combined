@@ -43,9 +43,9 @@ let
   # BEGIN pinned-deps
   pins = {
     tgOwt = {
-      version = "0-unstable-2026-12-01";
-      rev = "a9aea5d1b0bb02a9646941906d671186e9b8bace";
-      hash = "sha256-qbwgGaLuwSod72XH61xwUQGYfmP9jiqtjznGACQl71g=";
+      version = "0-unstable-2026-12-09";
+      rev = "b0f60203a4348eb4062346a18276170a499f9234";
+      hash = "sha256-5Br3actWZQGU/CRjB41oi7piGkJpUqspjk3Rrw73FjY=";
     };
     tinyasr = {
       version = "0.1.0-unstable-2026-11-25";
@@ -60,12 +60,12 @@ let
     tmath = {
       version = "0.1.0-unstable-2026-12-04";
       rev = "07d318749f99f6fb876d94191fb816595eb32eb3";
-      hash = "sha256-Ce1x3Xhawp0h5wSi3GDwrxDMD7jMCIXygvD5XwFSOKs=";
+      hash = "sha256-2SdGY+d9x0+Z1JSoKMdHYuon9VYYFLiDgJl4H7ztvPA=";
     };
     tmarkdown = {
       version = "0.1.0-unstable-2026-12-04";
       rev = "dd7cf4866be733acc1e22becc257143f4720c198";
-      hash = "sha256-CUKGiB0XCuGtEI50Ebmkr4aIX1GH+FdC8PpeunYGxU4=";
+      hash = "sha256-jdwjsccuO8SBZ+2A8j6Ua1btZwo6TWPYmLGEHRV9P4k=";
     };
   };
   # END pinned-deps
@@ -254,14 +254,15 @@ let
   unwrapped = telegram-desktop.unwrapped.overrideAttrs (
     finalAttrs: previousAttrs: {
       pname = "forkgram-desktop-unwrapped";
-      version = "7.5.1";
+      version = "7.5.3";
 
       src = fetchFromGitHub {
+        name = "forkgram-desktop-source";
         owner = "forkgram";
         repo = "tdesktop";
         tag = "v${finalAttrs.version}";
         fetchSubmodules = true;
-        hash = "sha256-1ZqBrzE0X4V+OdLdi39O36ndmKGut8E/TODOiaZIUtw=";
+        hash = "sha256-4kzgqL9/VVdJzXX8hvZ9JQ5zOTn6pclWwqPiULU22ak=";
       };
 
       # nixpkgs' telegram-desktop already pulls its own tlottie and
@@ -350,6 +351,10 @@ let
         # refresh the pinned sources without building the whole desktop app.
         fixedOutputs = {
           tgOwtSrc = tgOwt.src;
+          tinyasrSrc = tinyasr.src;
+          tinylidSrc = tinylid.src;
+          tmathSrc = tmath.src;
+          tmarkdownSrc = tmarkdown.src;
           inherit widgetHelperCargoDeps;
         };
       };

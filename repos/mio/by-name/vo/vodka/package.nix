@@ -13,6 +13,8 @@
   curl,
   cabextract,
   gnused,
+  git,
+  nix-update,
   umu-launcher,
   winetricks,
   zenity,
@@ -22,15 +24,16 @@
 }:
 
 let
-  rev = "8ae22b02f19c15bf0da60a8f0d4fb076004e88f7";
-  version = "0.7.3";
+  rev = "da4549a766325faecbd58d7c0b830b1614d2b44b";
+  buildStamp = "20261219050721";
+  version = "0.8.1";
   mingw = pkgsCross.mingw-msvcrt-x86_64;
 
   src = fetchFromGitHub {
     owner = "skuza-oss";
     repo = "vodka";
     rev = "v${version}";
-    hash = "sha256-imKH9D8dN/MlmCfvKoKctqBdZ5eShNn/PF4cxVy4u7I=";
+    hash = "sha256-/8QSZlN3JuqhYQcahHPtNdRjjYilKf0thsggLt9JeCY=";
   };
 
   windowsBuild = mingw.rustPlatform.buildRustPackage {
@@ -60,7 +63,7 @@ let
     ];
 
     env = {
-      VODKA_BUILD_ID = "${builtins.substring 0 12 rev}-20261214173621";
+      VODKA_BUILD_ID = "${builtins.substring 0 12 rev}-${buildStamp}";
       VODKA_SOURCE_COMMIT = rev;
       DXC = "${directx-shader-compiler}/bin/dxc";
     };
@@ -149,7 +152,41 @@ if stdenv.hostPlatform.isLinux then
       setupLauncher
       desktopItem
     ];
-    passthru = { inherit windowsBuild src; };
+    passthru = {
+      inherit windowsBuild src;
+      updateScript = writeShellApplication {
+        name = "update-vodka";
+        runtimeInputs = [
+          coreutils
+          git
+          gnused
+          nix-update
+        ];
+        text = ''
+          cd "$(git rev-parse --show-toplevel)"
+          package=by-name/vo/vodka/package.nix
+          original=$(cat "$package")
+          trap 'printf "%s\n" "$original" > "$package"' ERR
+          nix-update --flake --src-only --version-regex '^v([0-9.]+)$' vodka "$@"
+          version=$(sed -n 's/^  version = "\([^"]*\)";$/\1/p' "$package")
+          if [[ $(cat "$package") == "$original" ]]; then
+            exit 0
+          fi
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          git -C "$tmp" init -q
+          git -C "$tmp" fetch -q --depth=1 --filter=blob:none \
+            https://github.com/skuza-oss/vodka.git "refs/tags/v$version"
+          rev=$(git -C "$tmp" rev-parse 'FETCH_HEAD^{commit}')
+          commit_time=$(git -C "$tmp" show -s --format=%ct "$rev")
+          stamp=$(date -u -d "@$commit_time" +%Y%m%d%H%M%S)
+          sed -i -E \
+            -e "s/^  rev = \"[^\"]*\";/  rev = \"$rev\";/" \
+            -e "s/^  buildStamp = \"[^\"]*\";/  buildStamp = \"$stamp\";/" \
+            "$package"
+        '';
+      };
+    };
     meta = {
       description = "VODKA Linux runtime (source-built Windows core)";
       homepage = "https://github.com/skuza-oss/vodka";

@@ -26,23 +26,23 @@
 }:
 
 let
-  kotlinVersion = "2.4.21";
+  kotlinVersion = "2.5.0";
 
   kotlinStdlibWasmWasi = fetchurl {
     url = "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-wasm-wasi/${kotlinVersion}/kotlin-stdlib-wasm-wasi-${kotlinVersion}.klib";
-    hash = "sha256-q9lRrNda7vKgjwGzsEN6+gS6BaO37s9EdIqy+Aoua/g=";
+    hash = "sha256-8z/i+CXWH0A+THoATYQWmrjfcZkknLnuZg08Xqtsxj8=";
   };
 
   witBindgenKotlin = rustPlatform.buildRustPackage {
     pname = "wit-bindgen-kotlin";
-    version = "0-unstable-2026-12-02";
+    version = "0-unstable-2026-12-09";
     src = fetchFromGitHub {
       owner = "Kotlin";
       repo = "wit-bindgen";
-      rev = "ec7639b7133e637565cf64e5cbf98d1288c5024d";
-      hash = "sha256-050dwNGYO2L5Qzve3uFyXl9vppxyghM2D7IMnoJqA4E=";
+      rev = "2a4877c7a2c486700501b79b76fde0ad75aee4e2";
+      hash = "sha256-zwKwemKKj28NLoZk0ozcie/+SIBMb8clI4LB67DAmvU=";
     };
-    cargoHash = "sha256-UrwzUcAJWGNo68d8toYgJbvOB5p5iABARwNpubh7n40=";
+    cargoHash = "sha256-rniUiLLCkKDVXd4J18n/8HYCtvHHZcza1ePTMTa8jfg=";
     doCheck = false;
     meta = {
       description = "WIT bindgen with the experimental Kotlin/Wasm generator";
@@ -136,7 +136,7 @@ stdenv.mkDerivation {
         mkdir -p wit bindings klib out
         cp -a ${../hanga/wit}/. wit/
         ${witBindgenKotlin}/bin/wit-bindgen kotlin \
-          --kotlin-imports 'impl.*' --generate-cabi-realloc-export true wit --out-dir bindings
+          --kotlin-imports 'impl.*' wit --out-dir bindings
 
         kotlinc-wasm -Xwasm-target=wasm-wasi -XXLanguage:+UnnamedLocalVariables \
           -ir-output-dir klib -ir-output-name lab_tile \
@@ -244,8 +244,9 @@ stdenv.mkDerivation {
           -Wno-#pragma-messages \
           -DKK_STATIC_LIB=1 -DKK_COMP_VERSION='"3.2.3"' \
           -D_WASI_EMULATED_SIGNAL \
+          -D_WASI_EMULATED_PROCESS_CLOCKS \
           -target wasm32-wasi-musl -O2 -Wl,--no-entry -Wl,--export-dynamic \
-          -lc -lwasi-emulated-signal \
+          -lc -lwasi-emulated-signal -lwasi-emulated-process-clocks \
           -o lab_koka.core.wasm
         wat2wasm wasi_p1_koka_stub.wat -o wasi_p1_koka_stub.wasm
         wasm-tools component embed wit lab_koka.core.wasm -o lab_koka.embedded.wasm

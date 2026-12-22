@@ -2,16 +2,17 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  nix-update-script,
 }:
 
 stdenv.mkDerivation rec {
   pname = "unself";
-  version = "0-unstable-2026-10-31";
+  version = "0-unstable-2026-11-30";
 
   src = fetchFromGitHub {
     owner = "Mava-b";
     repo = "folklore-decomp";
-    rev = "main";
+    rev = "91ecf77bb6386840fa7a463020a7a1ddc2e3147a";
     hash = "sha256-7clAsqtASKcfe+717CgLNQ3MwEhdaFTDRxBXX7xVoMY=";
   };
 
@@ -22,6 +23,11 @@ stdenv.mkDerivation rec {
   installPhase = ''
     install -Dm755 unself $out/bin/unself
   '';
+
+  passthru.updateScript = nix-update-script {
+    attrPath = "unself";
+    extraArgs = [ "--version=branch=main" ];
+  };
 
   meta = {
     description = "Decrypt PS3 SELF files to ELF (Folklore's unself)";

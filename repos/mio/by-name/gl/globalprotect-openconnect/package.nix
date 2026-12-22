@@ -24,23 +24,23 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "globalprotect-openconnect";
-  version = "3.7.1";
+  version = "3.8.0";
 
   src = fetchFromGitHub {
     owner = "yuezk";
     repo = "GlobalProtect-openconnect";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-iqKaXx7INfhlOEz5Boh45CJTsB5fxHkDR7rmpP8FOoI=";
+    hash = "sha256-3YzFXVT4DE2syBhqYeOLAsFvbq5U/xzIY7xXxEI9yeg=";
     fetchSubmodules = true;
   };
 
-  cargoHash = "sha256-y+3+O0kW+s9NQmUpIpIIzFXbJ3n6yCUicGwyOVd6Iok=";
+  cargoHash = "sha256-gs94jhHU7XJcxLyD5Xc2TABEHYH3d2XAS0MGo0/jMic=";
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     sourceRoot = "${finalAttrs.src.name}/apps/gpgui-helper";
     pnpm = pnpm_10;
-    hash = "sha256-AK9MZXeLNpVSSEaRzs27kVs81TWV7JqalR7FwkPCUN8=";
+    hash = "sha256-XB/eNvtVoiZ7v2KGAO99+v6+b+iJSg/uedWkeAZG4ck=";
     fetcherVersion = 4;
   };
 

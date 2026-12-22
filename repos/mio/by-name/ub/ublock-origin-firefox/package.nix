@@ -12,27 +12,27 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "ublock-origin-firefox";
-  version = "1.77.4";
+  version = "1.78.0";
 
   src = fetchFromGitHub {
     owner = "gorhill";
     repo = "uBlock";
     rev = finalAttrs.version;
-    hash = "sha256-Hwb8zOJGt6E0P+8K9X0sV10zmPnESEMoarUwc1HVRvk=";
+    hash = "sha256-scpLQIiAcLFzgonerneg/jR73JihvpgvdVQwF1u/9T4=";
   };
 
   uAssetsMain = fetchFromGitHub {
     owner = "uBlockOrigin";
     repo = "uAssets";
-    rev = "93b0e56afa92abf4918cc26242b3761936fcb84a";
-    hash = "sha256-7V62U8BCal0FfHC74uqtdj/2e3A1IzNOGrRMXKYA3uE=";
+    rev = "6429ec390c5e3e189f8cd7148d4996d4fe72bd86";
+    hash = "sha256-Mmxj3gw0/8iNjKP0Ep4OJWoummIfeH6vnNFUPfQ4nSI=";
   };
 
   uAssetsProd = fetchFromGitHub {
     owner = "uBlockOrigin";
     repo = "uAssets";
-    rev = "483bd1d016dfa58966c8b22487dd1c6240aeeb09";
-    hash = "sha256-Foby9xEgpBpEBZGmt2LCFtYzA9MN0gvZ6TQoOGzJHag=";
+    rev = "919920d6a5a37c809b73b103009c76343f87acb2";
+    hash = "sha256-93GSZjfCHWm0+4cxeCnPQHjD4vtLv5jQpt1hiHl9sSE=";
   };
 
   nativeBuildInputs = [

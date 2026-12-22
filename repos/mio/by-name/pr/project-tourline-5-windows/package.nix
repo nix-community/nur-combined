@@ -11,7 +11,6 @@
   curl,
   git,
   gnused,
-  jq,
   nix,
   nixfmt,
   proton-ge-bin,
@@ -23,7 +22,7 @@ let
   myLib = import ../../../lib { inherit pkgs; };
   inherit (myLib) mkWindowsAppNoCC;
 
-  version = "0.6.4";
+  version = "0.7.2";
 
   # Upstream ships MSVC/clang-cl Windows x64 player builds only (D3D12). A
   # MinGW cross-compile of the host would need the Windows SDK and the same
@@ -31,7 +30,7 @@ let
   # vkd3d-proton/DXVK stack (same approach as longroad).
   src = fetchurl {
     url = "https://github.com/mathewdouglas/Project-Tourline-5/releases/download/v${version}/project-tourline-5-v${version}-windows-x64.zip";
-    hash = "sha256-jJHFab8JaINARy5XsaOMn6feoFLXqwiqIjQ1xN3CyMM=";
+    hash = "sha256-m9EXs9z8yHwdUtbIIcKByoSJaFselnIxJRnuD8EpCrk=";
   };
 
   # Proton's Direct3D translation DLLs only (~12 MB of PE), not the full Proton
@@ -147,7 +146,6 @@ mkWindowsAppNoCC rec {
       curl
       git
       gnused
-      jq
       nix
       nixfmt
     ];

@@ -6,6 +6,7 @@
   util-linux,
   openssl,
   cacert,
+  nix-update-script,
   # The primary --enable-XXX variant. 'all' enables most features, but causes build-errors for some software,
   # requiring to build a special variant for that software. Example: 'haproxy'
   variant ? "all",
@@ -18,13 +19,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "wolfssl-${variant}";
-  version = "5.9.4";
+  version = "5.9.6";
 
   src = fetchFromGitHub {
     owner = "wolfSSL";
     repo = "wolfssl";
     tag = "v${finalAttrs.version}-stable";
-    hash = "sha256-wIbqua+V+03qfogPKxxhNWlEsllWwa6sAkn4tFbyFL8=";
+    hash = "sha256-txM2aDdeGyOagZpu4cyCGb0jJ2NZF+M9D6LG24TFwz0=";
   };
 
   postPatch = ''
@@ -119,6 +120,14 @@ stdenv.mkDerivation (finalAttrs: {
     # moveToOutput also removes "$out" so recreate it
     mkdir -p "$out"
   '';
+
+  passthru.updateScript = nix-update-script {
+    attrPath = "wolfssl";
+    extraArgs = [
+      "--version-regex"
+      "^v([0-9.]+)-stable$"
+    ];
+  };
 
   meta = {
     description = "Small, fast, portable implementation of TLS/SSL for embedded devices";

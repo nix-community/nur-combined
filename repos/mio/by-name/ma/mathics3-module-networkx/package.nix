@@ -3,6 +3,7 @@
   fetchFromGitHub,
   python3Packages,
   callPackage,
+  nix-update-script,
 }:
 let
   mathicsCore = callPackage ../mathics-core/package.nix { };
@@ -10,14 +11,14 @@ let
 in
 python3Packages.buildPythonPackage {
   pname = "Mathics3-Module-networkx";
-  version = "0-unstable-2026-04-20";
+  version = "10.0.0-unstable-2026-12-20";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "Mathics3";
     repo = "Mathics3-Module-networkx";
-    rev = "04e03d08e0fba077ebabe85a0d97a02459d883c9";
-    hash = "sha256-5c7UF3xO5Y6Pn/8iz9XYMFsut4NDsWdH6U44g1cFQLY=";
+    rev = "9fedac631ca90bf1ae6ee31c8345caf6d545376e";
+    hash = "sha256-p9fRcAyFXqKvfroHaxf7+YbV2aPH8tSe66aTbbJwbk4=";
   };
 
   # Upstream's explicit package list omits the eval subpackage imported at runtime.
@@ -41,6 +42,11 @@ python3Packages.buildPythonPackage {
     scipy
   ];
   pythonImportsCheck = [ "pymathics.graph" ];
+
+  passthru.updateScript = nix-update-script {
+    attrPath = "mathics3-module-networkx";
+    extraArgs = [ "--version=branch" ];
+  };
 
   meta = {
     description = "NetworkX graph module for Mathics3";

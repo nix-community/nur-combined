@@ -24,7 +24,7 @@
 }:
 
 let
-  version = "0.2.1";
+  version = "0.2.2";
 
   # cmake/Dependencies.cmake fetches libchdr at configure time; the sandbox has
   # no network, so it gets the same pinned source tree GT3 Revisited's package
@@ -53,7 +53,7 @@ stdenv.mkDerivation {
     owner = "matt-pulsipher";
     repo = "GT4-revisited";
     tag = "v${version}";
-    hash = "sha256-X/58UwYXYEsUx9t824kOlQvMFw5mNu2fp3wXwzKONoQ=";
+    hash = "sha256-caf58swMXfKNBVZJLcHtkWBPDZcYEZaWOrKTPm/Wz80=";
     fetchSubmodules = true;
   };
 

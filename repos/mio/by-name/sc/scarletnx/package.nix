@@ -24,13 +24,13 @@
   nixfmt,
 }:
 let
-  rev = "0f247545850ba123ba0e30045d08fa2c74bbc99e";
-  version = "0-unstable-2026-12-14";
+  rev = "e1ceb819bd2b48d11322bafc7852584c6c0a5c84";
+  version = "0-unstable-2026-12-20";
   src = fetchFromGitHub {
     owner = "scarletnx";
     repo = "ScarletNX";
     inherit rev;
-    hash = "sha256-UHFcPmL8JQ7tVWp18HPxBzvqnhBN7jBATak+luZUE0Q=";
+    hash = "sha256-tRaifPTnOafGoNZYa6IGKyXg3JbeEQML0lNkgdlBzWQ=";
   };
   deps = lib.mapAttrs (_: fetchurl) (lib.importJSON ./deps.json);
   # CPMUtil identifies downloads by the SHA-512 from the upstream manifest.

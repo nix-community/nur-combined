@@ -6,6 +6,7 @@
   flutter,
   nix,
   nix-prefetch-git,
+  nix-update,
   runCommand,
   yq-go,
   cacert,
@@ -18,11 +19,8 @@
   writableTmpDirAsHomeHook,
   writeShellApplication,
   writeScript,
-  _experimental-update-script-combinators,
-  gitUpdater,
   dart,
   git,
-  jq,
   pkg-config,
   cmake,
   ninja,
@@ -30,6 +28,7 @@
   patchelf,
   gtk3,
   glib,
+  gst_all_1,
   libsecret,
   keybinder3,
   curl,
@@ -66,6 +65,13 @@ let
   isDarwin = stdenv.hostPlatform.isDarwin;
   isLinux = stdenv.hostPlatform.isLinux;
 
+  gstPlugins = with gst_all_1; [
+    gst-plugins-base
+    gst-plugins-good
+    gst-plugins-bad
+    gst-libav
+  ];
+
   linuxLibs = [
     gtk3
     glib
@@ -86,7 +92,9 @@ let
     libdrm
     mesa
     sqlite
-  ];
+    gst_all_1.gstreamer
+  ]
+  ++ gstPlugins;
 
   # Reuse the Telegram API credentials nixpkgs already passes to
   # telegram-desktop. Only plain strings are read from cmakeFlags, so
@@ -123,29 +131,6 @@ let
   # the resolved credentials in postPatch.
   secretsApiIdPlaceholder = "static const int apiId = 0;";
   secretsApiHashPlaceholder = "static const String apiHash = '';";
-
-  mdkArchiveName =
-    if stdenv.hostPlatform.isAarch64 then "mdk-sdk-linux.tar.xz" else "mdk-sdk-linux-x64.tar.xz";
-
-  mdkSha256 =
-    if stdenv.hostPlatform.isAarch64 then
-      "d89195411c42d213013f3e48f2ae707dffc6b750a73a56bdf7793dade582d6ae"
-    else
-      "0e0aee20b1c12cbc2e5b362ad028e556748a39ba9785a1065bed0dea1148a882";
-
-  # The upstream GitHub mirror can lag behind MDK's key-free playback window.
-  # Pin the verified nightly archive and let fvp validate its digest, API level,
-  # supported Apple slices, and build stamp before linking it.
-  mdkAppleSdkUrl = "https://sourceforge.net/projects/mdk-sdk/files/nightly/mdk-sdk-apple.tar.xz/download";
-  mdkAppleSdkSha256 = "41caa38064a8c175e931b80ef5493273ef64f000db9ed68a7df3838020f52889";
-
-  mdkArchive = fetchurl {
-    url = "https://github.com/iebb/f-videoplayer/releases/download/mdk-nightly-2026-08-14/${mdkArchiveName}";
-    hash = builtins.convertHash {
-      hash = "sha256:${mdkSha256}";
-      toHashFormat = "sri";
-    };
-  };
 
   updateMithka = writeShellApplication {
     name = "update-mithka";
@@ -200,6 +185,45 @@ let
   # nixpkgs only ships prebuilt sqlcipher binaries for Linux. Mithka uses the
   # default SQLite implementation, so point both sqlite3.dart backends at the
   # Nixpkgs libraries instead of making a Darwin build depend on sqlcipher.
+  cineplayCodecsArchives = {
+    ffmpeg = fetchurl {
+      url = "https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz";
+      hash = "sha256-gVW9r2ZAv87CBtVDoVKDLRc3oiXrZO332eT5EvDwS6w=";
+    };
+    dav1d = fetchurl {
+      url = "https://downloads.videolan.org/pub/videolan/dav1d/1.5.2/dav1d-1.5.2.tar.xz";
+      hash = "sha256-zOiOvP/T95C95Jyqdfl7nMLdVMqPV+OMYnByZuxxvE4=";
+    };
+    miniaudio = fetchurl {
+      url = "https://raw.githubusercontent.com/mackron/miniaudio/0.11.23/miniaudio.h";
+      hash = "sha256-fk8/E8j+Zt8ggKw90SqJGT48JGPLfwZ8eYq9czHNjuY=";
+    };
+  };
+
+  # The codec hook downloads its sources with curl at build time. Point it at
+  # the pinned Nix store copies so the sandboxed build stays offline.
+  cineplayCodecsSourceBuilder =
+    { version, src, ... }:
+    stdenv.mkDerivation {
+      pname = "cineplay_codecs";
+      inherit version src;
+      inherit (src) passthru;
+
+      postPatch = ''
+        substituteInPlace packages/cineplay_codecs/hook/build.dart \
+          --replace-fail "'https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz'" "'file://${cineplayCodecsArchives.ffmpeg}'" \
+          --replace-fail "'https://downloads.videolan.org/pub/videolan/dav1d/1.5.2/dav1d-1.5.2.tar.xz'" "'file://${cineplayCodecsArchives.dav1d}'" \
+          --replace-fail "'https://raw.githubusercontent.com/mackron/miniaudio/0.11.23/miniaudio.h'" "'file://${cineplayCodecsArchives.miniaudio}'" \
+          --replace-fail "'=https'" "'=file'"
+      '';
+
+      installPhase = ''
+        runHook preInstall
+        cp -R . "$out"
+        runHook postInstall
+      '';
+    };
+
   sqlite3SourceBuilder =
     { version, src, ... }:
     stdenv.mkDerivation {
@@ -231,44 +255,6 @@ let
         runHook postInstall
       '';
     };
-
-  # fvp comes from a path inside the pinned cineplay monorepo. nixpkgs'
-  # prebuilt fvp builder assumes a standalone package on Linux, so select the
-  # package subdirectory here and leave Darwin's SDK refresh to upstream.
-  fvpSourceBuilder =
-    { version, src, ... }:
-    let
-      packageRoot = src.passthru.packageRoot or ".";
-    in
-    stdenv.mkDerivation {
-      pname = "fvp";
-      inherit version;
-      src = "${src}/${packageRoot}";
-
-      nativeBuildInputs = lib.optionals isLinux [ xz ];
-
-      passthru = (src.passthru or { }) // {
-        packageRoot = ".";
-      };
-
-      installPhase = ''
-        runHook preInstall
-        cp -R . "$out"
-      ''
-      + lib.optionalString isLinux ''
-        # fvp's CMake downloads this SDK at build time. Bake the verified
-        # archive's contents and its expected digest into the source so the
-        # sandboxed build takes the no-download path. The macro resolves
-        # MDK_SDK_ROOT from linux/CMakeLists.txt, hence linux/ here.
-        mkdir -p "$out/linux"
-        tar -xf ${mdkArchive} -C "$out/linux"
-        echo ${mdkSha256} > "$out/linux/mdk-sdk/.fvp-archive-sha256"
-        cp ${mdkArchive} "$out/linux/${mdkArchiveName}"
-      ''
-      + ''
-        runHook postInstall
-      '';
-    };
 in
 lib.overrideDerivation
   (buildFlutterApp (
@@ -289,13 +275,13 @@ lib.overrideDerivation
     in
     {
       pname = "mithka";
-      version = "1.15.9";
+      version = "1.16.11";
 
       src = fetchFromGitHub {
         owner = "iebb";
         repo = "mithka";
         tag = "v${finalAttrs.version}";
-        hash = "sha256-23Cl+BRKte4N8pc+f5yK7ICE+gKaU/8KZxYi5AWdb9I=";
+        hash = "sha256-rUMqNHjs7liUBZOJ73Cf9U9ISI14XyRqT0OmSWltIgY=";
       };
 
       patches = [
@@ -329,7 +315,7 @@ lib.overrideDerivation
         };
       gitHashes = lib.importJSON ./git-hashes.json;
       customSourceBuilders.sqlite3 = sqlite3SourceBuilder;
-      customSourceBuilders.fvp = fvpSourceBuilder;
+      customSourceBuilders.cineplay_codecs = cineplayCodecsSourceBuilder;
       sdkSourceBuilders.flutter =
         name:
         runCommand "flutter-sdk-${name}"
@@ -354,8 +340,8 @@ lib.overrideDerivation
 
       nativeBuildInputs = [
         cacert
+        curl
         python3
-        jq
       ]
       ++ lib.optionals isDarwin [
         cocoapods
@@ -412,32 +398,6 @@ lib.overrideDerivation
         + lib.optionalString isDarwin ''
           flutter config --enable-swift-package-manager >/dev/null
         ''
-        + ''
-          # The git dependency is immutable in the Nix store, but upstream's MDK
-          # freshness policy writes a newly verified SDK into its package. Repoint
-          # package_config at a writable copy for that refresh and the build.
-          fvp_root="$(
-            jq --raw-output '
-              .packages[]
-              | select(.name == "fvp")
-              | .rootUri
-              | sub("file://"; "")
-              | sub("/$"; "")
-            ' .dart_tool/package_config.json
-          )"
-          cp -R "$fvp_root" fvp
-          chmod -R u+w fvp
-          jq --arg root "file://$PWD/fvp/." '
-            .packages |= map(if .name == "fvp" then .rootUri = $root else . end)
-          ' .dart_tool/package_config.json > .dart_tool/package_config.json.tmp
-          mv .dart_tool/package_config.json.tmp .dart_tool/package_config.json
-        ''
-        + lib.optionalString isDarwin ''
-          MDK_APPLE_SDK_SOURCE=url \
-            MDK_APPLE_SDK_URL=${lib.escapeShellArg mdkAppleSdkUrl} \
-            MDK_APPLE_SDK_SHA256=${mdkAppleSdkSha256} \
-            MDK_FVP_ROOT="$PWD/fvp" sh scripts/refresh-apple-mdk.sh refresh
-        ''
         + lib.optionalString isLinux ''
           export CC=clang
           export CXX=clang++
@@ -445,10 +405,6 @@ lib.overrideDerivation
           # package:jni's CMake looks for the JNI headers and libjvm.
           export JAVA_HOME="${jdk.home}"
 
-          # fvp's CMake fetches this archive from the network. Park the pinned
-          # copy where deps.cmake looks (linux/, the macro's caller) so the
-          # sandboxed build reuses it.
-          cp ${mdkArchive} "fvp/linux/${mdkArchiveName}"
         '';
 
       postInstall = lib.optionalString isLinux ''
@@ -618,25 +574,20 @@ lib.overrideDerivation
               yq eval --output-format=json --prettyPrint "$src/pubspec.lock" > "$out"
             '';
 
-        # The combinator below only names this updater; expose the derivation
-        # too so it can be built and run on its own.
         updateMithka = updateMithka;
 
-        updateScript = _experimental-update-script-combinators.sequence [
-          (
-            (gitUpdater {
-              ignoredVersions = ".*nightly.*";
-              rev-prefix = "v";
-            })
-            // {
-              supportedFeatures = [ ];
-            }
-          )
-          {
-            command = [ "${lib.getExe updateMithka}" ];
-            supportedFeatures = [ ];
-          }
-        ];
+        updateScript = writeShellApplication {
+          name = "update-mithka-release";
+          runtimeInputs = [
+            git
+            nix-update
+          ];
+          text = ''
+            cd "$(git rev-parse --show-toplevel)"
+            nix-update --flake --src-only --version-regex '^v([0-9.]+)$' mithka "$@"
+            exec ${lib.getExe updateMithka}
+          '';
+        };
       };
 
       meta = {
@@ -689,6 +640,10 @@ lib.overrideDerivation
         "LD_LIBRARY_PATH"
         ":"
         (lib.makeLibraryPath linuxLibs)
+        "--prefix"
+        "GST_PLUGIN_PATH_1_0"
+        ":"
+        (lib.makeSearchPath "lib/gstreamer-1.0" gstPlugins)
       ];
     }
   )

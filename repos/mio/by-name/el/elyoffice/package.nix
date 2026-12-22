@@ -55,13 +55,13 @@ let
     rustc = rustPackages_1_100.rustc;
   };
 
-  version = "0.1.21";
+  version = "0.1.22";
 
   src = fetchFromGitHub {
     owner = "ELY-Open-Source";
     repo = "ElyOffice";
     tag = "v${version}";
-    hash = "sha256-MmxVnBgaL5qw004N105D0wcEXTymFFnTl+FNWHEWrtw=";
+    hash = "sha256-RF5BNIK6VSRobxSZRIdrADHWPoIkIyrLHStbBilcuC8=";
   };
 
   # ely-pdf-worker's build script links a static libcrypto beside MuPDF's own
@@ -151,7 +151,7 @@ let
 
         src = fetchurl {
           url = "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v${version}/ElyOffice-${version}-arm64.pkg";
-          hash = "sha256-aaJe5Jjkjhe83vhb0EyVesPzMYHyKY/GGxrorKKGEK8=";
+          hash = "sha256-ElRz4QeECBmSSRqnJgit9dEqdB0LSgJ+5NS81rsZd2U=";
         };
 
         nativeBuildInputs = [
@@ -195,7 +195,7 @@ let
 
         src = fetchurl {
           url = "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v${version}/ely-office-${version}-1-x86_64.pkg.tar.zst";
-          hash = "sha256-8GQcF8OBTgCNrSG8w3aYjAuwE1ryoDsvkIKAq6S3USQ=";
+          hash = "sha256-hPY8E7KUX+GDOjUyt/Q7DBqz7twiKgxejOrvrwWB53Y=";
         };
 
         nativeBuildInputs = [ zstd ];
@@ -355,14 +355,14 @@ rustPlatform.buildRustPackage {
         "ely-settings-0.2.0"
         "ely-terminal-0.2.0"
         "ely-tooling-0.2.0"
-      ] (_: "sha256-qHjgCuGG7ilhwZ0mFXrnyy23SM4q1TbHOkVNmxXlu8Y=")
+      ] (_: "sha256-62Yh9c+TakJ36ZVavy+/EJOTKc/jlthiTZnD8SVr4Qg=")
       // lib.genAttrs [
-        "gpui-pre-0.3.16"
-        "gpui-pre-d3d11-0.3.16"
-        "gpui-pre-linux-0.3.16"
-        "gpui-pre-macos-0.3.16"
-        "gpui-pre-windows-0.3.16"
-      ] (_: "sha256-xkOUW83BvaPT1zqOrtvh8iqaX8TtVM7zGMpDEWpbJ6k=");
+        "gpui-0.3.0"
+        "gpui_platform_linux-0.3.0"
+        "gpui_platform_macos-0.3.0"
+        "gpui_platform_windows-0.3.0"
+        "gpui_renderer_d3d11-0.3.0"
+      ] (_: "sha256-z6TpTSKSh/7ijRULcAO5UOvHkcmaP/vf66TWV7llyDM=");
   };
 
   # The worker's build script includes engines/mupdf-src/include, which

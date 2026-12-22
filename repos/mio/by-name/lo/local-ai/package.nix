@@ -94,10 +94,10 @@ let
     ;
 
   # Upstream prepares its gRPC backend against this exact llama.cpp revision.
-  llamaRev = "a4e5552dbbb8128d5a3335b7dafba40a45a24eac";
-  llamaHash = "sha256-EoAg50v3HBWQlXXMa643HP3/0yVD80NnqsDqapBlSVc=";
-  stableDiffusionRev = "f036d778c08c8dc7173adda072848cd89f22e47f";
-  stableDiffusionHash = "sha256-BOXjyiPIOKTKd8PqBL4SYVD8uA0XKAWXtvjIAsC1G10=";
+  llamaRev = "80ca635e13fe0baadbb82861e5937b0400ce7ba2";
+  llamaHash = "sha256-x/qu7+vXvrTqP8SKnPCF+fCNRUmPcY9SwputnRoBsQo=";
+  stableDiffusionRev = "6f3aac65c75655a78a07201433b9410a669f3040";
+  stableDiffusionHash = "sha256-+eFnCRN2YONVswWLLn/tHRolVxthk1jQ9As1pFzZr1U=";
 
   llama-cpp-rpc =
     (llama-cpp-grpc.overrideAttrs (prev: {
@@ -144,6 +144,11 @@ let
             --replace-fail 'git -C llama.cpp rev-parse HEAD 2>/dev/null || echo unknown' 'echo ${llamaRev}'
           mkdir -p tools/grpc-server
           (cd "$backend" && bash prepare.sh)
+          # GCC 16 with C++20 returns std::u8string from path::u8string(),
+          # which these assignments store in std::string.
+          sed -i 's/\.u8string()/\.string()/g' \
+            tools/grpc-server/sophon_runtime.h \
+            tools/grpc-server/grpc-server.cpp
           cp --no-preserve=mode ${src}/backend/backend.proto tools/grpc-server/
           sed -i '/add_subdirectory(tts)/d' tools/CMakeLists.txt
 
@@ -436,12 +441,12 @@ let
       stdenv;
 
   pname = "local-ai";
-  version = "5.2.0";
+  version = "5.3.0";
   src = fetchFromGitHub {
     owner = "mudler";
     repo = "LocalAI";
     tag = "v${version}";
-    hash = "sha256-7y83RZGav5DkOyyC4f9W2cr8A8S2sP3WyX8h+qU/A8s=";
+    hash = "sha256-1VqbDbV52nuXXJ/mx1mkyW5sRxvZJ7EyUFmdW1WZvw0=";
   };
 
   prepare-sources =
@@ -491,7 +496,7 @@ let
   self = buildGoModule.override { stdenv = effectiveStdenv; } {
     inherit pname version src;
 
-    vendorHash = "sha256-92+GES/8YCvwQsPTM8DhgNRx83oSkI9NYZXnWMbQrjM=";
+    vendorHash = "sha256-3NuqiRoAcPJSt7aHixokqZ4arCfc11AN47vGLnDs61I=";
 
     env.NIX_CFLAGS_COMPILE = " -isystem ${opencv}/include/opencv4";
 

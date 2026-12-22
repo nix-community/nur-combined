@@ -7,25 +7,27 @@
   jemalloc,
   sqlite,
   stdenv,
+  nix-update-script,
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "agent2api";
-  version = "3.6.8";
+  version = "3.7.4";
 
   src = fetchFromGitHub {
     owner = "aimod-cc";
     repo = "Agent2API";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-b838vB7+YdxGjaxM0T2BwyySgTAjbrAp4ECGKfb7Iwg=";
+    hash = "sha256-ae/TVnIQvNwLo5JYx7E4cB7OY8ewd3eBpWFeGwr8m0E=";
   };
 
   cargoRoot = "desktop-tauri/src-tauri";
   buildAndTestSubdir = finalAttrs.cargoRoot;
   cargoLock = {
     lockFile = "${finalAttrs.src}/desktop-tauri/src-tauri/Cargo.lock";
-    outputHashes."agent2api-provider-protocol-0.2.1" =
-      "sha256-KiebbY8VtV6Dc1YAqIgt2PhB/eRQTJjXlSph2qcJBtQ=";
+    outputHashes = {
+      "agent2api-provider-protocol-0.2.1" = "sha256-KiebbY8VtV6Dc1YAqIgt2PhB/eRQTJjXlSph2qcJBtQ=";
+    };
   };
   cargoBuildFlags = [
     "-p"
@@ -51,6 +53,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
     runHook postInstall
   '';
+
+  passthru.updateScript = nix-update-script { attrPath = "agent2api"; };
 
   meta = {
     description = "AI routing gateway and Agent client management server";

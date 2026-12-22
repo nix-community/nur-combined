@@ -17,16 +17,16 @@
 }:
 
 let
-  rev = "0a44bba274924ea07bba8ff23131f23fd0abb2df";
+  rev = "2f75e8c8cbbb1f8bde60d564712c9133395eef62";
 in
 stdenv.mkDerivation rec {
   pname = "nlvm";
-  version = "0.1.0-unstable-2026-12-15";
+  version = "0.1.0-unstable-2026-12-20";
 
   src = fetchgit {
     url = "https://github.com/arnetheduck/nlvm.git";
     inherit rev;
-    hash = "sha256-8xoPKBaQpxo48NDM0V6WMbfCG5Ap2RNFFqVuL2aKjbc=";
+    hash = "sha256-arSUZKp2Ca4PpSzEioNicleIyoxV0KesqQuxGasvKnM=";
     fetchSubmodules = true;
   };
 
@@ -97,7 +97,7 @@ stdenv.mkDerivation rec {
     # clang headers required by nlvm at runtime
     rm -rf lib/clang
     cp -ar llvm/sta/lib/clang lib/
-    nim c -d:release -d:staticLLVM --nimcache:nimcache nlvm/nlvm.nim
+    nim c -d:release -d:staticLLVM --lib:lib/nim/lib --nimcache:nimcache nlvm/nlvm.nim
 
     runHook postBuild
   '';

@@ -24,7 +24,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  add_subdirectory(${PS3RECOMP_DIR} ps3recomp EXCLUDE_FROM_ALL)
  
  # =============================================================================
-@@ -169,11 +182,30 @@
+@@ -188,11 +201,30 @@
  # =============================================================================
  set(GENERATED_DIR "${CMAKE_SOURCE_DIR}/generated")
  
@@ -60,7 +60,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  endif()
  list(LENGTH GENERATED_SOURCES N_CHUNKS)
  message(STATUS "lifted PPU chunks: ${N_CHUNKS}")
-@@ -196,7 +228,7 @@
+@@ -215,7 +247,7 @@
              COMPILE_OPTIONS "/FI${GT5P_VM_INLINE_H}")
      else()
          set_source_files_properties(${GENERATED_SOURCES} PROPERTIES
@@ -69,7 +69,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      endif()
      message(STATUS "lifted PPU chunks: guest memory access inline")
  endif()
-@@ -373,13 +405,17 @@
+@@ -393,13 +425,17 @@
  
  target_include_directories(gt5p PRIVATE
      ${CMAKE_SOURCE_DIR}/src
@@ -89,7 +89,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  
  # Report identity only belongs to the export TU; never invalidate lifted code.
  # The release is named by the project version, with the commit beside it:
-@@ -780,7 +816,73 @@
+@@ -840,7 +876,73 @@
              COMMAND ${CMAKE_COMMAND} -E copy_if_different "${dll}" "$<TARGET_FILE_DIR:gt5p>/${dll_name}")
      endforeach()
  else()
@@ -196,7 +196,7 @@ diff --git a/src/gt5p_linux_check_stubs.cpp b/src/gt5p_linux_check_stubs.cpp
 diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
 --- a/src/gt5p_linux_link_stubs.c
 +++ b/src/gt5p_linux_link_stubs.c
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,102 @@
 +/*
 + * Linux CHECK_ONLY / Vulkan link stubs for symbols Tourline's Windows patch
 + * expects from the D3D12 backend and host diagnostics (see step2b_diag.h).
@@ -288,10 +288,21 @@ diff --git a/src/gt5p_linux_link_stubs.c b/src/gt5p_linux_link_stubs.c
 +{ (void)a; (void)b; (void)c; (void)d; return 0; }
 +int rsx_d3d12_backend_disc_register(const uint64_t* p, unsigned n)
 +{ (void)p; (void)n; return 0; }
++unsigned rsx_d3d12_backend_disc_settings(void) { return 0; }
++int rsx_d3d12_backend_disc_vp_ex(const unsigned char* code, unsigned bytes, int key_only, uint64_t* out_gpu_shc)
++{ (void)code; (void)bytes; (void)key_only; if (out_gpu_shc) *out_gpu_shc = 0; return 0; }
++int rsx_d3d12_backend_disc_fp_ex(const unsigned char* code, unsigned bytes, unsigned cube, unsigned vol,
++                                 int key_only, uint64_t* out_plain, uint64_t* out_mv)
++{ (void)code; (void)bytes; (void)cube; (void)vol; (void)key_only;
++  if (out_plain) *out_plain = 0; if (out_mv) *out_mv = 0; return 0; }
++int rsx_d3d12_backend_race_active(void) { return 0; }
++long rsx_d3d12_backend_race_gen(void) { return 0; }
++void rsx_d3d12_backend_race_predict_pair(uint64_t vs_shc, uint64_t ps_plain, uint64_t ps_mv, int is_track)
++{ (void)vs_shc; (void)ps_plain; (void)ps_mv; (void)is_track; }
 diff --git a/src/gt5p_linux_ui_stubs.cpp b/src/gt5p_linux_ui_stubs.cpp
 --- a/src/gt5p_linux_ui_stubs.cpp
 +++ b/src/gt5p_linux_ui_stubs.cpp
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,46 @@
 +/*
 + * Linux port stubs for Win32 GDI / D3D12 / WIC / shellapi overlay UI always
 + * dropped from the Vulkan build.
@@ -315,6 +326,7 @@ diff --git a/src/gt5p_linux_ui_stubs.cpp b/src/gt5p_linux_ui_stubs.cpp
 +extern "C" void gt5p_mouse_set_enabled(int on) { (void)on; }
 +extern "C" void gt5p_mouse_poll(void* game, int in_race, int page_up)
 +{ (void)game; (void)in_race; (void)page_up; }
++void gt5p_mouse_install() {}
 +
 +void gt5p_glyphs_init() {}
 +void gt5p_glyphs_set_style(int style) { (void)style; }
@@ -986,7 +998,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
  }
  extern "C" volatile unsigned long g_spurs_lane_tid[16][8];   /* cellSpurs.c: pool lane host threads */
  extern "C" void gt5p_memsnap_write(void);   /* gt5p_settings_ui.cpp */
-@@ -973,10 +1014,12 @@
+@@ -973,8 +1014,10 @@
  extern "C" volatile double g_rsx_gpu_ms_last, g_rsx_gpu_ms_sum, g_rsx_gpu_ms_max;
  extern "C" volatile long g_rsx_gpu_n;
  
@@ -997,9 +1009,7 @@ diff --git a/src/gt5p_present.cpp b/src/gt5p_present.cpp
  extern "C" void gt5p_disc_shaders_run(void);
  extern "C" void gt5p_disc_pipelines_run(void);
  static HANDLE s_startup_ready;
- 
- /* GT5P_VBLANK_THREAD (on; =0 off): the vblank and flip clock on its own
-@@ -1079,7 +1122,11 @@
+@@ -1097,7 +1140,11 @@
              const ppu_thread_info* t = &g_ppu_threads[i];
              if (t->state != PPU_THREAD_STATE_FREE && t->host_thread &&
                  strcmp(t->name, "9qstY") == 0) {

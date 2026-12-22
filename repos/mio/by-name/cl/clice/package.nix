@@ -30,20 +30,25 @@
 stdenv.mkDerivation (
   finalAttrs:
   let
-    # The vendored tree carries the prebuilt xclang toolchain and the CMake and
-    # Python shims of the host that produced it, so every supported platform has
-    # its own tree and hash. This cannot live in the derivation attributes,
-    # which are coerced to strings.
-    depsHashes = {
-      x86_64-linux = "sha256-3dhGjFMthn3+eTioluQUBv0MhplotqAvF2M3zu83le0=";
-      aarch64-darwin = "sha256-QP4ID0QOf6f2odTdDMm3CiWkHC299skDJMbedkZG3zI=";
+    # Bazel vendors the host's xclang distribution and tool shims, so the
+    # source and vendor hashes are updated together on each platform.
+    releases = {
+      aarch64-darwin = {
+        version = "1.3.2026121521";
+        sourceHash = "sha256-Ag57BjEsfWM2WBXBHARdpwS9f0K3laCPcLKIq3/gicI=";
+        depsHash = "sha256-QP4ID0QOf6f2odTdDMm3CiWkHC299skDJMbedkZG3zI=";
+        # The gh-pages branch is rewritten on every clice release.
+        registryRev = "c5573009dbedc5bd16f6d8a26c18efea83807b9d";
+      };
+      x86_64-linux = {
+        version = "1.3.2026122108";
+        sourceHash = "sha256-yJAuDwgRRFZlnuzqj6+ppQL3hAcPjPe/eHlHV4J7inI=";
+        depsHash = "sha256-3dhGjFMthn3+eTioluQUBv0MhplotqAvF2M3zu83le0=";
+      };
     };
-
-    # Commit of the gh-pages branch of clice-io/bazel that `deps` is vendored
-    # from. The branch is rewritten on every clice release, so a branch URL
-    # would make the fixed-output hash stale within a day; the commit keeps the
-    # build reproducible. Bump it together with the source revision.
-    registryRev = "c5573009dbedc5bd16f6d8a26c18efea83807b9d";
+    release =
+      releases.${stdenv.hostPlatform.system}
+        or (throw "clice: no release pins for ${stdenv.hostPlatform.system}");
 
     # The darwin build cannot listen in the sandbox (--batch), and its link
     # actions cache ThinLTO output in $TMPDIR. The link action does not inherit
@@ -92,13 +97,13 @@ stdenv.mkDerivation (
   in
   {
     pname = "clice";
-    version = "1.3.2026121521";
+    inherit (release) version;
 
     src = fetchFromGitHub {
       owner = "clice-io";
       repo = "clice";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-Ag57BjEsfWM2WBXBHARdpwS9f0K3laCPcLKIq3/gicI=";
+      hash = release.sourceHash;
     };
 
     deps = stdenvNoCC.mkDerivation {
@@ -144,7 +149,7 @@ stdenv.mkDerivation (
           # reproducible.
           export SSL_CERT_FILE=${cacert}/etc/ssl/certs/ca-bundle.crt
           curl -fsSL -o $TMPDIR/clice-registry.tar.gz \
-            https://codeload.github.com/clice-io/bazel/tar.gz/${registryRev}
+            https://codeload.github.com/clice-io/bazel/tar.gz/${release.registryRev}
           mkdir -p $TMPDIR/clice-registry
           tar -xzf $TMPDIR/clice-registry.tar.gz -C $TMPDIR/clice-registry --strip-components=1
           sed -i -e "s|https://bazel.clice.io/|file://$TMPDIR/clice-registry/|g" bazel/clice.bazelrc
@@ -196,9 +201,7 @@ stdenv.mkDerivation (
       installPhase = "true";
 
       outputHashMode = "recursive";
-      outputHash =
-        depsHashes.${stdenv.hostPlatform.system}
-          or (throw "clice: no vendored dependency hash for ${stdenv.hostPlatform.system}");
+      outputHash = release.depsHash;
     };
 
     nativeBuildInputs = [

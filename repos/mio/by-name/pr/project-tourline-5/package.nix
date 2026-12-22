@@ -16,6 +16,7 @@
   vulkan-loader,
   git,
   nix,
+  nixfmt,
   writeShellApplication,
   # US disc BCUS98114 tree with decrypted input/EMAIN.ELF (or EBOOT.elf next to
   # PS3_GAME/). null => smoke/check-only build (compiles the Linux port without
@@ -25,12 +26,12 @@
 }:
 
 let
-  version = "0.6.4";
+  version = "0.7.2";
   src = fetchFromGitHub {
     owner = "mathewdouglas";
     repo = "Project-Tourline-5";
-    rev = "14b8e64a28af15d1a9008596bd8168d0cccae607"; # tag v0.6.4
-    hash = "sha256-NZi7uqdmoSDbs05uryyN5cNfeHf3t2W1G1DnLtNGnps=";
+    rev = "8784f98d4e2438162d48a3afe02934de088c0a73"; # tag v0.7.2
+    hash = "sha256-AKSVWhFATJkkvtexKRPSwcIfSLbVTXE2qZvfFXLjSPA=";
   };
   ps3recomp = fetchFromGitHub {
     owner = "sp00nznet";
@@ -209,6 +210,7 @@ stdenv.mkDerivation {
       runtimeInputs = [
         git
         nix
+        nixfmt
         python3
       ];
       text = ''

@@ -72,16 +72,20 @@ def submodules(tag: str, paths: set[str]) -> dict[str, tuple[str, str]]:
         url = re.search(r"(?m)^\s*url = (\S+)$", section)
         if path and url:
             urls[path.group(1)] = url.group(1)
-    pinned = {}
-    for path in sorted(paths):
-        entry = json.load(
-            urllib.request.urlopen(
-                f"https://api.github.com/repos/{OWNER}/{REPO}/contents/{path}?ref={tag}",
-                timeout=60,
-            )
-        )
-        pinned[path] = (urls[path], entry["sha"])
-    return pinned
+    with tempfile.TemporaryDirectory(prefix="gr2port-tree-") as tmp:
+        run("git", "-C", tmp, "init", "-q")
+        run("git", "-C", tmp, "fetch", "-q", "--depth=1", "--filter=blob:none", REPO_URL, f"refs/tags/{tag}")
+        entries = run("git", "-C", tmp, "ls-tree", "FETCH_HEAD", "--", *sorted(paths))
+
+    revisions = {}
+    for line in entries.splitlines():
+        metadata, path = line.split("\t", 1)
+        _, kind, revision = metadata.split()
+        if kind == "commit":
+            revisions[path] = revision
+    if missing := paths - revisions.keys():
+        raise SystemExit(f"error: missing submodules in {tag}: {', '.join(sorted(missing))}")
+    return {path: (urls[path], revisions[path]) for path in sorted(paths)}
 
 
 def patch_target(patch: Path) -> str:

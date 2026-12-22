@@ -16,16 +16,16 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "penguin-mail";
-  version = "1.1.1";
+  version = "1.1.2";
 
   src = fetchFromGitHub {
     owner = "c9dev";
     repo = "penguin-mail";
     rev = "v${version}";
-    hash = "sha256-xfAN3LirlgNOMQpjWXsjrbGcCSd4P0MUfQvzFwNdAEQ=";
+    hash = "sha256-JC2lAhRny+YYcwKT+clEEEap/nNazLh1UhSz6OGNsak=";
   };
 
-  cargoHash = "sha256-qhlLQCMduOesOw2iHskQppI63VUB8AHXzlXgdtVn0Nw=";
+  cargoHash = "sha256-y7cVRqCTY5zeXdisJR5gvCvVyWTh6pxrTWv4fgb1gY4=";
 
   nativeBuildInputs = [
     pkg-config

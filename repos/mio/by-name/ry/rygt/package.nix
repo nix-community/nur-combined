@@ -3,6 +3,7 @@
   stdenv,
   callPackage,
   fetchFromGitHub,
+  nix-update-script,
   cmake,
   ninja,
   pkg-config,
@@ -29,12 +30,13 @@ let
 in
 stdenv.mkDerivation {
   pname = "rygt";
-  version = "0-unstable-2026-12-09";
+  version = "rygt-2026-12-03-unstable-2026-12-20";
 
   src = fetchFromGitHub {
+    name = "rygt-source";
     owner = "RyGT-Team";
     repo = "RyGT";
-    rev = "7bdccc5bfa90eefd93ad17c88651a3aa19367fa4";
+    rev = "3cb21477b056ea1a452a0c2d9b6038fc412394ac";
     hash = "sha256-Wyn7nJa8GBxrPvv/oDvbEj2e3hOgpAdl1zxfrMwWqOk=";
     fetchSubmodules = true;
   };
@@ -204,6 +206,14 @@ stdenv.mkDerivation {
     ''}
     runHook postInstallCheck
   '';
+
+  passthru.updateScript = nix-update-script {
+    attrPath = "rygt";
+    extraArgs = [
+      "--flake"
+      "--version=branch=main"
+    ];
+  };
 
   meta = {
     description = "Native relinker and runtime libraries for PlayStation 4 and PlayStation 5 executables";

@@ -2,12 +2,13 @@
 """Update Magnitude to its latest CLI release and refresh all source pins."""
 
 import datetime
-import json
 from pathlib import Path
 import re
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 
 OWNER = "magnitudedev"
 REPO = "magnitude"
@@ -19,10 +20,24 @@ def run(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, text=True, capture_output=True, check=check)
 
 
-def fetch_json(url: str) -> dict:
-    request = urllib.request.Request(url, headers={"User-Agent": "nurpkgs-magnitude-update"})
-    with urllib.request.urlopen(request) as response:
-        return json.load(response)
+def latest_cli_release() -> tuple[str, str, str]:
+    atom = {"atom": "http://www.w3.org/2005/Atom"}
+    url = f"https://github.com/{OWNER}/{REPO}/releases.atom"
+    with urllib.request.urlopen(url, timeout=60) as response:
+        feed = ET.fromstring(response.read())
+    for entry in feed.findall("atom:entry", atom):
+        link = entry.find("atom:link[@rel='alternate']", atom)
+        if link is None:
+            continue
+        tag = urllib.parse.unquote(link.attrib["href"].split("/releases/tag/", 1)[-1])
+        match = re.fullmatch(r"@magnitudedev/cli@(\d+\.\d+\.\d+)", tag)
+        if match:
+            updated = entry.findtext("atom:updated", namespaces=atom)
+            if not updated:
+                raise RuntimeError(f"Release {tag} has no date")
+            date = datetime.datetime.fromisoformat(updated).date().isoformat()
+            return tag, match.group(1), date
+    raise RuntimeError("No Magnitude CLI release was found")
 
 
 def hash_archive(url: str) -> str:
@@ -55,16 +70,7 @@ def refresh_dependency_hash(package: Path, system: str) -> None:
 def main() -> int:
     package = Path(run("git", "rev-parse", "--show-toplevel").stdout.strip()) / PACKAGE
 
-    release = fetch_json(f"https://api.github.com/repos/{OWNER}/{REPO}/releases/latest")
-    tag = release["tag_name"]
-    match = re.fullmatch(r"@magnitudedev/cli@(\d+\.\d+\.\d+)", tag)
-    if not match:
-        raise RuntimeError(f"Unexpected Magnitude release tag: {tag}")
-
-    version = match.group(1)
-    published = datetime.datetime.fromisoformat(
-        release["published_at"].replace("Z", "+00:00")
-    ).strftime("%Y-%m-%d")
+    tag, version, published = latest_cli_release()
     # Hash the immutable commit archive, while keeping the package rev pinned to
     # the human-readable release tag.
     tag_ref = f"refs/tags/{tag}"

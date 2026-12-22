@@ -13,6 +13,8 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 dir=by-name/el/elyoffice
 pkg=$dir/package.nix
+original=$(cat "$pkg")
+trap 'if (( $? != 0 )); then printf "%s\n" "$original" > "$pkg"; fi' EXIT
 
 # Dependency hashes need nix-prefetch-git and would rewrite the shared
 # cargoLock.outputHashes; the blocks below refresh them themselves.
@@ -77,8 +79,7 @@ lock_url = f"https://raw.githubusercontent.com/ELY-Open-Source/ElyOffice/v{versi
 try:
     lock = urllib.request.urlopen(lock_url, timeout=120).read().decode()
 except OSError as err:
-    print(f"update.sh: warning: cannot read {lock_url}: {err}; cargoLock.outputHashes not refreshed", file=sys.stderr)
-    raise SystemExit(0)
+    raise SystemExit(f"update.sh: cannot read {lock_url}: {err}") from err
 
 groups = {}
 for block in lock.split("[[package]]")[1:]:
@@ -89,8 +90,7 @@ for block in lock.split("[[package]]")[1:]:
         url, rev = source.groups()
         groups.setdefault((url, rev), set()).add(f"{name.group(1)}-{version_match.group(1)}")
 if not groups:
-    print("update.sh: warning: no git sources in Cargo.lock; leaving cargoLock.outputHashes alone", file=sys.stderr)
-    raise SystemExit(0)
+    raise SystemExit("update.sh: no git source pins found in Cargo.lock")
 
 blocks = []
 for (url, rev), crates in sorted(groups.items()):

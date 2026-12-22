@@ -5,7 +5,7 @@
   writeShellScript,
   writeShellApplication,
   nix-update-script,
-  fetchFromGitHub,
+  fetchgit,
   fetchurl,
   testers,
 
@@ -135,14 +135,19 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "darling";
-  version = "0.1.20260608-unstable-2026-12-18";
+  version = "0.1.20260608-unstable-2026-12-21";
 
-  src = fetchFromGitHub {
-    owner = "darlinghq";
-    repo = "darling";
-    rev = "9fa91bf9017d3595b7194d6e2d9db7cf74aa09c2";
+  src = fetchgit {
+    # The swift submodule stores its prebuilt libraries through Git LFS, and
+    # GitHub's source archives only contain the pointer files. Fetch the full
+    # repository with submodules and LFS objects instead.
+    # Keep this large recursive fetch from holding the generic source hash lock.
+    name = "darling-source";
+    url = "https://github.com/darlinghq/darling.git";
+    rev = "3f451effd8313111156f5d3ddd3c06dd9a45dab6";
     fetchSubmodules = true;
-    hash = "sha256-1VL1OSvRWi6L68yG0XU4QtvHsFCLL7UxiLYGqbpmUD0=";
+    fetchLFS = true;
+    hash = "sha256-6Q6+qCXrFRF6+OcTV86g9sQui97cO32M88N5ncllgTk=";
     # Remove 500MB of dependency test files to get under Hydra output limit
     postFetch = ''
       rm -r $out/src/external/openjdk/test
