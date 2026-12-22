@@ -122,9 +122,9 @@ in
       installPhase = ''
         runHook preInstall
 
-        install -Dm755 irori irori-sign-in -t $out/bin
-        install -Dm644 irori.desktop -t $out/share/applications
-        install -Dm644 irori.svg -t $out/share/icons/hicolor/scalable/apps
+        install -Dm755 irori irori-sign-in irori-session -t $out/bin
+        install -Dm644 app.irori.Irori.desktop irori-session.desktop -t $out/share/applications
+        install -Dm644 app.irori.Irori.svg -t $out/share/icons/hicolor/scalable/apps
         install -Dm644 app.irori.Irori.metainfo.xml -t $out/share/metainfo
         install -Dm644 LICENSE -t $out/share/licenses/irori
 

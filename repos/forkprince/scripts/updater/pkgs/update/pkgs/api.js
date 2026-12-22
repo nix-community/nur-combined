@@ -1,9 +1,10 @@
+const { getURL } = require("../../github");
 const { apply } = require("../../text");
 const getHash = require("../../hash");
 const update = require("../../file");
 
 async function single(file, { config, force }) {
-  const api = await (await fetch(config.source.url)).json();
+  const api = await (await getURL(config.source.url)).json();
 
   const raw = JSON.stringify(api);
 
@@ -46,7 +47,7 @@ async function platforms(file, { config, force }) {
 
   const api_url = first?.substitutions ? apply(config.source.url, first.substitutions) : config.source.url;
 
-  const api = await (await fetch(api_url)).json();
+  const api = await (await getURL(api_url)).json();
   const raw = JSON.stringify(api);
 
   const version = eval(`(${raw})${config.source.version_path}`);
@@ -78,7 +79,7 @@ async function platforms(file, { config, force }) {
     } else {
       let link = apply(config.source.url, settings.substitutions);
 
-      const api = await (await fetch(link)).json();
+      const api = await (await getURL(link)).json();
 
       const url = apply(url_path, settings.substitutions);
 
