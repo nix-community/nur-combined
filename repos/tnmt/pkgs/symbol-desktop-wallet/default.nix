@@ -10,11 +10,11 @@
 }:
 stdenv.mkDerivation rec {
   pname = "symbol-desktop-wallet";
-  version = "1.2.0";
+  version = "1.3.0";
 
   src = fetchurl {
     url = "https://github.com/symbol/desktop-wallet/releases/download/v${version}/symbol-desktop-wallet-linux-amd64-${version}.deb";
-    hash = "sha256-HaqQURzvgNxt1yePl8FXG2L2hoDxCSJkUCZesMG4g0w=";
+    hash = "sha256-uNHGvVRfj6dTdf6rp4ZEsodVC1nRyGj5zDxhEfm+JmI=";
   };
 
   nativeBuildInputs = [
