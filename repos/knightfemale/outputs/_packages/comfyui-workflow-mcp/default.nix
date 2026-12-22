@@ -1,21 +1,31 @@
 {
   lib,
+  aws-lc,
   fetchFromGitHub,
+  pkg-config,
   rustPlatform,
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "comfyui-workflow-mcp";
-  version = "0.4.0";
+  version = "0.4.1";
 
   src = fetchFromGitHub {
     owner = "Silicon-AI-Garden-Ecosystem";
     repo = "comfyui-workflow-mcp";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-gld4CLmc9uZvVW9jf7nh9gzIkR4sDZOqo76xnK7iVoU=";
+    hash = "sha256-uez2UtDo2RmPKzfepbfX9QhOLC1rTNhV5x4IuushgPY=";
   };
 
-  cargoHash = "sha256-JlfjMV8sP0wjJ80ijFWwesLmZoDvOINyyhnsZFFPtoI=";
+  cargoHash = "sha256-lTefePZBVmXytPf1E7mKhte847RCyHa4SF4tTFSlloc=";
+
+  nativeBuildInputs = [
+    pkg-config
+  ];
+
+  buildInputs = [
+    aws-lc
+  ];
 
   doCheck = true;
 
