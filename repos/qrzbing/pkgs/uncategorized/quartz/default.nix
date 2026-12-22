@@ -15,17 +15,17 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "quartz";
-  version = "5.5.0";
+  version = "5.6.0";
 
   src = fetchFromGitHub {
     owner = "jackyzha0";
     repo = "quartz";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-LVMfNC1w8eNca90nHdqAl8hROam492uagFAs78IlMN0=";
+    hash = "sha256-cLNZgYqgUvjI37dos+u4Q1gbmCjxdoO7BPspoJ5p1QI=";
   };
 
   inherit nodejs;
-  npmDepsHash = "sha256-uDULbPX76Ig9p0z7D9BQ0ihWNKVXdWyC0+d49gWdNF8=";
+  npmDepsHash = "sha256-lWjehhHEdSZ201BbgBfneYqQifvLs+wYMipRS+a4/oU=";
   npmRebuildFlags = [ "--ignore-scripts" ];
   dontNpmBuild = true;
 
@@ -112,46 +112,61 @@ export const cacheFile = path.join(cacheDir, "transpiled-build.mjs")' \
         'export const QUARTZ = "quartz"' \
         'export const QUARTZ = /* @__PURE__ */ (() => typeof process !== "undefined" && process.env?.QUARTZ_HOME ? `''${process.env.QUARTZ_HOME}/quartz` : "quartz")()'
 
-    substituteInPlace quartz/processors/parse.ts \
+    substituteInPlace quartz/bootstrap-cli.mjs \
+      --replace-fail \
+        'import module from "module"' \
+        'import module from "module"
+import os from "node:os"
+import path from "node:path"' \
+      --replace-fail \
+        '    : `''${import.meta.dirname}/.quartz-cache/node-compile-cache`,' \
+        '    : path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"), "quartz", "node-compile-cache"),'
+
+    substituteInPlace quartz/cli/build-threads.js \
       --replace-fail \
         'import path from "path"' \
         'import os from "os"
 import path from "path"' \
       --replace-fail \
-        '  const cacheFile = "./.quartz-cache/transpiled-worker.mjs"
-  const fp = "./quartz/worker.ts"
+        'export async function transpileWorkerScript(quartzDir = "quartz") {
   return esbuild.build({
-    entryPoints: [fp],
-    outfile: path.join(QUARTZ, cacheFile),' \
-        '  const cacheDir = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"), "quartz")
-  const cacheFile = path.join(cacheDir, "transpiled-worker.mjs")
-  const fp = process.env.QUARTZ_HOME
-    ? path.join(process.env.QUARTZ_HOME, "quartz", "worker.ts")
-    : "./quartz/worker.ts"
+    entryPoints: [path.join(quartzDir, "worker.ts")],
+    outfile: path.join(quartzDir, ".quartz-cache", "transpiled-worker.mjs"),' \
+        'export async function transpileWorkerScript(
+  quartzDir = process.env.QUARTZ_HOME
+    ? path.join(process.env.QUARTZ_HOME, "quartz")
+    : "quartz",
+) {
+  const cacheDir = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"), "quartz")
   return esbuild.build({
-    entryPoints: [fp],
-    outfile: cacheFile,
+    entryPoints: [path.join(quartzDir, "worker.ts")],
+    outfile: path.join(cacheDir, "transpiled-worker.mjs"),
     nodePaths: process.env.QUARTZ_HOME ? [path.join(process.env.QUARTZ_HOME, "node_modules")] : undefined,' \
       --replace-fail \
-        'const pool = workerpool.pool("./quartz/bootstrap-worker.mjs", {' \
-        'const pool = workerpool.pool(
-      process.env.QUARTZ_HOME
-        ? path.join(process.env.QUARTZ_HOME, "quartz", "bootstrap-worker.mjs")
-        : "./quartz/bootstrap-worker.mjs",
-      {'
+        '  return workerpool.pool("./quartz/bootstrap-worker.mjs", {' \
+        '  return workerpool.pool(
+    process.env.QUARTZ_HOME
+      ? path.join(process.env.QUARTZ_HOME, "quartz", "bootstrap-worker.mjs")
+      : "./quartz/bootstrap-worker.mjs",
+    {'
 
     substituteInPlace quartz/bootstrap-worker.mjs \
       --replace-fail \
-        'import workerpool from "workerpool"
-const cacheFile = "./.quartz-cache/transpiled-worker.mjs"
-const { parseMarkdown, processHtml } = await import(cacheFile)' \
+        'import module from "module"
+import workerpool from "workerpool"' \
         'import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import module from "module"
 import workerpool from "workerpool"
-const cacheDir = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"), "quartz")
-const cacheFile = pathToFileURL(path.join(cacheDir, "transpiled-worker.mjs")).href
-const { parseMarkdown, processHtml } = await import(cacheFile)'
+const cacheDir = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"), "quartz")' \
+      --replace-fail \
+        '    : `''${import.meta.dirname}/.quartz-cache/node-compile-cache`,
+)
+const cacheFile = "./.quartz-cache/transpiled-worker.mjs"' \
+        '    : path.join(cacheDir, "node-compile-cache"),
+)
+const cacheFile = pathToFileURL(path.join(cacheDir, "transpiled-worker.mjs")).href'
 
     substituteInPlace quartz/plugins/loader/config-extends.ts \
       --replace-fail \
@@ -248,21 +263,30 @@ const { parseMarkdown, processHtml } = await import(cacheFile)'
     find "$out/lib/quartz/node_modules/sharp/src/build/Release" -mindepth 1 -maxdepth 1 ! -name '*.node' -exec rm -rf {} +
 
     # Patch bundled @quartz-community plugins that hardcode relative "quartz" paths
-    # so static assets resolve from QUARTZ_HOME and font cache stays writable.
+    # so static assets resolve from QUARTZ_HOME and caches stay writable.
     substituteInPlace \
       "$out/lib/quartz/node_modules/@quartz-community/favicon/dist/index.js" \
       "$out/lib/quartz/node_modules/@quartz-community/og-image/dist/index.js" \
+      "$out/lib/quartz/node_modules/@quartz-community/og-image/dist/imageWorker.js" \
       --replace-fail \
         'var QUARTZ = "quartz";' \
         'var QUARTZ = process.env.QUARTZ_HOME ? process.env.QUARTZ_HOME + "/quartz" : "quartz";'
     substituteInPlace \
       "$out/lib/quartz/node_modules/@quartz-community/og-image/dist/index.js" \
       --replace-fail \
-        'const mapPath = path2.join("quartz", "util", "emojimap.json");' \
-        'const mapPath = path2.join(process.env.QUARTZ_HOME ? process.env.QUARTZ_HOME + "/quartz" : "quartz", "util", "emojimap.json");' \
+        'const mapPath = path3.join("quartz", "util", "emojimap.json");' \
+        'const mapPath = path3.join(process.env.QUARTZ_HOME ? process.env.QUARTZ_HOME + "/quartz" : "quartz", "util", "emojimap.json");' \
       --replace-fail \
-        'const cacheDir = path.join(QUARTZ, ".quartz-cache", "fonts");' \
-        'const cacheDir = path.join(process.env.XDG_CACHE_HOME || path.join(process.env.HOME || "/tmp", ".cache"), "quartz", "fonts");'
+        'const cacheDir = path2.join(QUARTZ, ".quartz-cache", "fonts");' \
+        'const cacheDir = path2.join(process.env.XDG_CACHE_HOME || path2.join(process.env.HOME || "/tmp", ".cache"), "quartz", "fonts");' \
+      --replace-fail \
+        'var IMAGE_CACHE_DIR = path2.join(QUARTZ, ".quartz-cache", "og-images");' \
+        'var IMAGE_CACHE_DIR = path2.join(process.env.XDG_CACHE_HOME || path2.join(process.env.HOME || "/tmp", ".cache"), "quartz", "og-images");'
+    substituteInPlace \
+      "$out/lib/quartz/node_modules/@quartz-community/og-image/dist/imageWorker.js" \
+      --replace-fail \
+        'const mapPath = path2.join("quartz", "util", "emojimap.json");' \
+        'const mapPath = path2.join(process.env.QUARTZ_HOME ? process.env.QUARTZ_HOME + "/quartz" : "quartz", "util", "emojimap.json");'
 
     patchShebangs --build "$out/lib/quartz"
 

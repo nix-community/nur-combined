@@ -47,7 +47,7 @@ nix.settings = {
 | `Unfree` | `ignis` | [ignis](https://github.com/Nystik-gh/ignis) | 0-unstable-2026-12-18 | Self-hosted browser-based Obsidian client without obsidian-headless |
 | `Unfree` `x86_64-linux` | `lanxin` | [lanxin](https://www.lanxin.cn/) | 9.10.0.113166 | Lanxin Instant Messenger |
 | `x86_64-linux` | `opentrace` | [opentrace](https://github.com/Archeb/opentrace) | 1.5.2 | Visualized network route tracing with NextTrace |
-| `x86_64-linux` | `quartz` | [quartz](https://quartz.jzhao.xyz) | 5.5.0 | Fast, batteries-included static-site generator for Markdown and Obsidian notes |
+| `x86_64-linux` | `quartz` | [quartz](https://quartz.jzhao.xyz) | 5.6.0 | Fast, batteries-included static-site generator for Markdown and Obsidian notes |
 |  | `qylock` | [qylock](https://github.com/Darkkal44/qylock) | 0-unstable-2026-12-03 | qylock SDDM and Quickshell lockscreen themes (sparse checkout) |
 | `Unfree` | `sam-toki-mouse-cursors` | [sam-toki-mouse-cursors](https://github.com/SamToki/Sam-Toki-Mouse-Cursors) | 10.01 | Sam Toki's mouse cursor themes for XCursor and Hyprcursor |
 |  | `star-rail-grub-theme-firefly-cn` | [star-rail-grub-theme-firefly-cn](https://github.com/voidlhf/StarRailGrubThemes) | 20261121-044459 | Honkai: Star Rail Firefly (CN) GRUB2 theme |
@@ -76,7 +76,7 @@ nix.settings = {
 | State | Path | Name | Version | Description |
 | ----- | ---- | ---- | ------- | ----------- |
 |  | `qrzCustomized.musescore` | [musescore](https://musescore.org/) | 4.7.8 | Music notation and composition software |
-| `x86_64-linux` | `qrzCustomized.paseo` | [paseo](https://paseo.sh) | 0.22.2 | Paseo CLI and daemon from the official npm release |
+| `x86_64-linux` | `qrzCustomized.paseo` | [paseo](https://paseo.sh) | 0.22.3 | Paseo CLI and daemon from the official npm release |
 </details>
 
 <!-- PACKAGES_TABLE_END -->
