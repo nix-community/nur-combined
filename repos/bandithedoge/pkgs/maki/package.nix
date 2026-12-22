@@ -12,15 +12,15 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "maki";
-  version = "0.8.0";
+  version = "0.8.2";
   src = fetchFromGitHub {
     owner = "tontinton";
     repo = "maki";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-pW+3MN25u4POYoRs+xn5ntluqVm4rMExpHZtnQ74qu8=";
+    hash = "sha256-59EwRvtncYWp6+Nrx8SmRIeQkObythKeyNqMwZQ1Evs=";
   };
 
-  cargoHash = "sha256-GOBb9GM3qN0TdIKrj4cMLL2v9Te+uL0gm1Osmbmq8c4=";
+  cargoHash = "sha256-+xSCB/E2GU1NodPmS6bwlKT2a3fuyubAoYMAqV4SsEI=";
 
   nativeBuildInputs = [
     cmake

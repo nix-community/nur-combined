@@ -14,12 +14,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "two-filters";
-  version = "Nightly-unstable-2026-12-19";
+  version = "Nightly-unstable-2026-12-21";
   src = fetchFromGitHub {
     owner = "baconpaul";
     repo = "two-filters";
-    rev = "00abbfe2cb171c35907f2109d37fc4448d645bd2";
-    hash = "sha256-WAeXXUBep2t1eN5Cb2q4TxeZ7lxoixpH3Codw2LotnM=";
+    rev = "92320a5cf12f6163954f6064bf82e0e033b7d40c";
+    hash = "sha256-h18RdqOtqcyiY2FpmFdZyKMRUdeEGONPyBrmm2tws70=";
     fetchSubmodules = true;
   };
 
