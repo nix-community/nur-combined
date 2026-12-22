@@ -30,6 +30,7 @@ mod text_layers;
 mod upx;
 mod upx_pe;
 mod upx_rebuild;
+mod visual;
 mod wrp;
 mod zip;
 mod zstd_seekable;
@@ -216,6 +217,7 @@ struct Engine<'a> {
     report: Report,
     by_hash: HashMap<String, usize>,
     remuxed_media: std::collections::HashSet<usize>,
+    visual_calls: usize,
 }
 
 pub fn run(input_path: &Path, directory: &Path, limits: Limits) -> io::Result<Report> {
@@ -282,6 +284,7 @@ pub fn run_with_stego(
         },
         by_hash: HashMap::new(),
         remuxed_media: std::collections::HashSet::new(),
+        visual_calls: 0,
     };
     engine.analyze(0, &mut input)?;
 
@@ -367,6 +370,13 @@ impl Engine<'_> {
         self.extract_candidates(id, input, size, candidates.hits, &mut covered)?;
         if !is_executable && !covered.covers(0, size.saturating_sub(1)) {
             self.extract_text_layers(id, input, size)?;
+            if self.report.stego_analysis {
+                if let Err(error) = self.carve_text(id, input, size) {
+                    let mut finding = Finding::new(id, "text-carving", 0);
+                    finding.failed(error)?;
+                    self.report.findings.push(finding);
+                }
+            }
         }
         let covered = &mut covered.data;
         if !is_executable
@@ -1650,6 +1660,19 @@ impl Engine<'_> {
                 return Err(invalid("truncated image during extraction"));
             }
             let output = self.store_with_extension(id, decoded.output, image.kind.extension())?;
+            let lookback = offset.min(1024);
+            if image.kind == image::Kind::Jpeg && self.budget.scan_left >= lookback {
+                let mut header = vec![0; lookback as usize];
+                self.budget.scan_left -= lookback;
+                read_at(input, offset - lookback, &mut header)?;
+                if let Some(boundary) = jpeg::multipart_header(&header, span.length) {
+                    finding.profile = Some("multipart-mjpeg");
+                    finding.detail = Some(format!("multipart boundary {boundary}"));
+                    finding
+                        .evidence
+                        .push("JPEG extent matches multipart Content-Length");
+                }
+            }
             finding.output = Some(output);
             Ok(Some(span))
         })();
@@ -1676,9 +1699,15 @@ impl Engine<'_> {
             if kind == image::Kind::Png {
                 self.extract_idat_extras(id, span, &bytes)?;
             }
-            let Some(carrier) = stego::read(kind, &bytes)? else {
-                return Ok(());
+            let carrier = match stego::read(kind, &bytes) {
+                Ok(Some(carrier)) => carrier,
+                result => {
+                    self.visual(id, span, &bytes, None)?;
+                    return result.map(|_| ());
+                }
             };
+            let mut best_text: Option<(usize, String, StegoInfo)> = None;
+            let mut tokens = std::collections::HashSet::new();
             let mut emitted = std::collections::HashSet::new();
             let mut hints = std::collections::HashSet::new();
             stego::views(
@@ -1690,6 +1719,34 @@ impl Engine<'_> {
                      text,
                  }| {
                     stego::charge_view(&mut self.budget, view)?;
+                    for hit in text_layers::find_text(view) {
+                        if tokens.contains(&hit.bytes) {
+                            continue;
+                        }
+                        if tokens.len() >= 16 {
+                            continue;
+                        }
+                        self.budget.charge_candidate()?;
+                        let mut finding = Finding::new(id, hit.format, span.offset);
+                        finding.span = Some(span);
+                        finding.status = Status::Heuristic;
+                        finding.detail = Some(
+                            String::from_utf8_lossy(&hit.bytes[..hit.bytes.len().min(256)])
+                                .into_owned(),
+                        );
+                        transform.derived_offset = Some(hit.offset);
+                        transform.derived_length = Some(hit.length);
+                        finding.stego = Some(transform);
+                        let Some(output) = self.emit_text_hit(id, &hit)? else {
+                            continue;
+                        };
+                        tokens.insert(hit.bytes);
+                        finding.output = Some(output);
+                        finding
+                            .evidence
+                            .push("bounded text format recognized in derived sample bytes");
+                        self.report.findings.push(finding);
+                    }
                     for (offset, payload) in matches {
                         self.budget.charge_candidate()?;
                         let candidate = &view[offset..];
@@ -1731,21 +1788,24 @@ impl Engine<'_> {
                             Err(error) => return Err(error),
                         }
                     }
-                    if hints.len() < 8
-                        && let Some(text) = text
-                        && hints.insert(text.clone())
+                    if let Some((score, text)) = text
+                        && best_text.as_ref().is_none_or(|(best, _, _)| score > *best)
                     {
                         transform.derived_offset = Some(0);
-                        let mut finding = self.stego_hint(id, span, transform);
-                        finding.detail = Some(text);
-                        finding
-                            .evidence
-                            .push("printable text prefix in derived sample bytes");
-                        self.report.findings.push(finding);
+                        best_text = Some((score, text, transform));
                     }
                     Ok(())
                 },
-            )
+            )?;
+            if let Some((_, text, transform)) = best_text {
+                let mut finding = self.stego_hint(id, span, transform);
+                finding.detail = Some(text);
+                finding
+                    .evidence
+                    .push("highest ranked readable UTF-8 sample prefix");
+                self.report.findings.push(finding);
+            }
+            self.visual(id, span, &bytes, None)
         })();
         if let Err(error) = result {
             let mut finding = Finding::new(id, "stego", span.offset);
@@ -1871,10 +1931,15 @@ impl Engine<'_> {
             }
         };
         for part in parts {
+            if kind == image::Kind::Jpeg && !part.thumbnail && !self.report.stego_analysis {
+                continue;
+            }
             let mut finding = Finding::new(
                 id,
                 if part.thumbnail {
                     "exif-thumbnail"
+                } else if kind == image::Kind::Jpeg {
+                    "jpeg-comment"
                 } else {
                     "png-metadata"
                 },

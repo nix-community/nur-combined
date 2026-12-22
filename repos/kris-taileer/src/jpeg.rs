@@ -244,3 +244,42 @@ fn skip(source: &mut impl BufRead, mut length: usize) -> Result<(), Problem> {
     }
     Ok(())
 }
+
+pub(crate) fn multipart_header(prefix: &[u8], length: u64) -> Option<String> {
+    let head = prefix.strip_suffix(b"\r\n\r\n")?;
+    let start = head
+        .windows(4)
+        .rposition(|w| w == b"\r\n--")
+        .map_or(0, |p| p + 2);
+    let mut lines = std::str::from_utf8(&head[start..]).ok()?.split("\r\n");
+    let boundary = lines.next()?.strip_prefix("--")?;
+    if !(1..=70).contains(&boundary.len()) || !boundary.bytes().all(|b| b.is_ascii_graphic()) {
+        return None;
+    }
+    let mut jpeg = false;
+    let mut size = None;
+    for line in lines {
+        let (key, value) = line.split_once(':')?;
+        if key.eq_ignore_ascii_case("Content-Type") {
+            jpeg = value.trim().eq_ignore_ascii_case("image/jpeg");
+        } else if key.eq_ignore_ascii_case("Content-Length") {
+            if size.is_some() {
+                return None;
+            }
+            size = Some(value.trim().parse::<u64>().ok()?);
+        }
+    }
+    (jpeg && size == Some(length)).then(|| boundary.to_owned())
+}
+
+#[cfg(test)]
+mod multipart_tests {
+    #[test]
+    fn checks_length_and_boundary() {
+        let bytes =
+            b"\xff\xd9\r\n--frame\r\nContent-type: image/jpeg\r\nContent-Length: 42\r\n\r\n";
+        assert_eq!(super::multipart_header(bytes, 42).as_deref(), Some("frame"));
+        assert_eq!(super::multipart_header(bytes, 43), None);
+        assert_eq!(super::multipart_header(&bytes[6..], 42), None);
+    }
+}

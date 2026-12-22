@@ -96,7 +96,7 @@ def windows(libraries, licenses):
     )
 
 
-def package(binary, destination, bridge=None):
+def package(binary, destination, bridge=None, visual=None):
     binary = binary.resolve()
     version = command(binary, "--version").strip().removeprefix("unpaxer ")
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
@@ -116,6 +116,8 @@ def package(binary, destination, bridge=None):
         shutil.copy2(binary, executable)
         if bridge is not None:
             shutil.copy2(bridge.resolve(), bundle / bridge.name)
+        if visual is not None:
+            shutil.copytree(visual.resolve(), bundle / "visual", symlinks=True)
         project = Path(__file__).resolve().parents[1]
         for document in ("LICENSE", "NOTICE"):
             shutil.copy2(project / document, bundle / document)
@@ -136,8 +138,9 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--bridge", type=Path, help="include the Go recipe wrapper")
+    parser.add_argument("--visual", type=Path, help="include the portable visual worker")
     args = parser.parse_args()
-    package(args.binary, args.destination, args.bridge)
+    package(args.binary, args.destination, args.bridge, args.visual)
 
 
 if __name__ == "__main__":

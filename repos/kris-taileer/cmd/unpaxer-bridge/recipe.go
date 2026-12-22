@@ -80,7 +80,7 @@ func planExtraction(ctx context.Context, engine, input string, maxBytes uint64, 
 		plan.Steps = append(plan.Steps, recipeStep{
 			Operation: "decompress", Backend: "zstd", Reason: stream.Detail,
 		})
-	case native.Status == "verified":
+	case native.Status == "verified" || native.Status == "heuristic":
 		plan.Steps = append(plan.Steps, recipeStep{
 			Operation: "extract-recursively", Backend: "native", Reason: native.Detail, Layers: layers,
 		})
@@ -127,6 +127,7 @@ func predictNative(ctx context.Context, engine, input string, maxBytes uint64, s
 		return nil, prediction{"native", "error", err.Error()}
 	}
 	var layers []json.RawMessage
+	verified := 0
 	for _, raw := range result.Findings {
 		var finding struct {
 			Status string `json:"status"`
@@ -135,14 +136,23 @@ func predictNative(ctx context.Context, engine, input string, maxBytes uint64, s
 		if err := json.Unmarshal(raw, &finding); err != nil {
 			return nil, prediction{"native", "error", err.Error()}
 		}
-		if finding.Status == "complete" && finding.Output != nil {
+		if finding.Output == nil {
+			continue
+		}
+		if finding.Status == "complete" {
+			verified++
+		}
+		if finding.Status == "complete" || (stego && finding.Status == "heuristic") {
 			layers = append(layers, raw)
 		}
 	}
 	if len(layers) == 0 {
 		return nil, prediction{"native", "unconfirmed", "no extraction produced a verified artifact"}
 	}
-	return layers, prediction{"native", "verified", fmt.Sprintf("%d verified extraction findings", len(layers))}
+	if verified == 0 {
+		return layers, prediction{"native", "heuristic", fmt.Sprintf("%d candidate findings require review", len(layers))}
+	}
+	return layers, prediction{"native", "verified", fmt.Sprintf("%d verified extraction findings, %d candidates", verified, len(layers)-verified)}
 }
 
 func writeRecipe(output string, plan recipe) error {

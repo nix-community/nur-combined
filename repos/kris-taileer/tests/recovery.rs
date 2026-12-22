@@ -1613,11 +1613,11 @@ fn validates_lsb_payloads_and_keeps_text_hints_out_of_artifacts() {
 }
 
 #[test]
-fn clean_stego_projections_only_scan_prefixes() {
+fn clean_stego_projections_respect_scan_budget() {
     let input = png(256, 256, &zlib(&vec![0; 256 * (1 + 3 * 256)]));
     let (_, report) = analyze_stego(&input);
     assert_eq!(report.artifacts.len(), 1);
-    assert!(report.scanned_bytes < input.len() as u64 + 60_000);
+    assert!(report.scanned_bytes < 32 * 1024 * 1024);
 }
 
 #[test]
@@ -3724,4 +3724,134 @@ fn put16(bytes: &mut [u8], offset: usize, value: u16) {
 
 fn put32(bytes: &mut [u8], offset: usize, value: u32) {
     bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+}
+
+#[test]
+fn stego_reads_plain_metadata_and_shifted_tokens() {
+    let token = b"example{hidden_text_42}";
+    let mut image = png(1, 1, &zlib(&[0, 0, 0, 0]));
+    let iend = image.split_off(image.len() - 12);
+    png_chunk(
+        &mut image,
+        b"tEXt",
+        &[b"Comment\0".as_slice(), token].concat(),
+    );
+    image.extend(iend);
+    for (bytes, format) in [
+        (image, "png-metadata"),
+        (jpeg(2, token), "jpeg-comment"),
+        (lsb_png_after(5, token), "stego-token"),
+    ] {
+        let (work, report) = analyze_stego(&bytes);
+        let hit = finding(&report, format);
+        assert_eq!(artifact(&work, &report, hit.output.unwrap()), token);
+        if format == "stego-token" {
+            assert_eq!(hit.stego.as_ref().unwrap().skip_bits, 5);
+            assert_eq!(hit.status, Status::Heuristic);
+        }
+    }
+}
+
+#[test]
+fn blue_lsb_msb_first_crosses_two_scanline_boundaries() {
+    let text: &[u8; 25] = b"demo{blue_channel_msb_01}";
+    let mut rows = vec![0u8; 64 * (1 + 96 * 3)];
+    for i in 0..200 {
+        let blue = (i / 96) * (1 + 96 * 3) + 1 + (i % 96) * 3 + 2;
+        rows[blue] = 128 | ((text[i / 8] >> (7 - i % 8)) & 1);
+    }
+    let input = png(96, 64, &zlib(&rows));
+    let (work, report) = analyze_stego(&input);
+    let hit = finding(&report, "stego-token");
+    let info = hit.stego.as_ref().unwrap();
+    assert_eq!((info.channels, info.order), ("B", "rows"));
+    assert_eq!(
+        (info.bit_plane, info.bits_per_sample, info.skip_bits),
+        (0, 1, 0)
+    );
+    assert!(!info.lsb_first);
+    assert_eq!(info.derived_offset, Some(0));
+    assert_eq!(artifact(&work, &report, hit.output.unwrap()), text);
+}
+
+#[test]
+fn readable_lsb_is_a_single_hint_and_noise_stays_out_of_outputs() {
+    let message = "Встречаемся завтра на вокзале";
+    let (_, report) = analyze_stego(&lsb_png_after(4, message.as_bytes()));
+    let hints: Vec<_> = report
+        .findings
+        .iter()
+        .filter(|f| f.format == "stego-hint" && f.name.is_none())
+        .collect();
+    assert_eq!(hints.len(), 1);
+    assert_eq!(hints[0].detail.as_deref(), Some(message));
+    assert_eq!(hints[0].stego.as_ref().unwrap().skip_bits, 4);
+    assert_eq!(report.artifacts.len(), 1);
+    for bytes in [
+        vec![0; 64],
+        b"aaaaaaaa bbbbbbbb aaaaaaaa bbbbbbbb".to_vec(),
+        (0..100u8).map(|i| i.wrapping_mul(173)).collect(),
+    ] {
+        let (_, report) = analyze_stego(&lsb_png(&bytes));
+        assert_eq!(report.artifacts.len(), 1);
+        assert!(
+            !report
+                .findings
+                .iter()
+                .any(|f| f.format == "stego-hint" && f.name.is_none())
+        );
+    }
+}
+
+#[test]
+fn carves_text_formats_at_nonzero_offsets() {
+    let json = br#"{"message":"independent sample","value":42}"#;
+    let xml = b"<record><value>12345</value></record>";
+    let url = b"https://example.org/path?q=42";
+    let encoded = general_purpose::STANDARD.encode(json);
+    let hex: String = xml.iter().map(|b| format!("{b:02x}")).collect();
+    let mut carrier = vec![0; 1024 * 1024 - 9];
+    for (index, data) in [encoded.as_bytes(), hex.as_bytes(), url, json, xml]
+        .into_iter()
+        .enumerate()
+    {
+        if index == 1 {
+            carrier.resize(2 * 1024 * 1024 + 19, 0);
+        }
+        carrier.extend(data);
+        carrier.extend([0; 17]);
+    }
+    let (work, report) = analyze_stego(&carrier);
+    for (format, expected, ext) in [
+        ("base64", json.as_slice(), "json"),
+        ("hex", xml.as_slice(), "xml"),
+        ("url", url.as_slice(), "url"),
+        ("json", json.as_slice(), "json"),
+        ("xml", xml.as_slice(), "xml"),
+    ] {
+        let hit = report
+            .findings
+            .iter()
+            .find(|f| f.source == 0 && f.format == format && f.output.is_some())
+            .unwrap();
+        assert!(hit.offset >= 1024 * 1024 - 9);
+        assert_eq!(artifact(&work, &report, hit.output.unwrap()), expected);
+        assert!(
+            report.artifacts[hit.output.unwrap()]
+                .path
+                .as_ref()
+                .unwrap()
+                .ends_with(ext)
+        );
+    }
+    let mut hidden = vec![0; 1200];
+    hidden.extend(encoded.as_bytes());
+    let (work, report) = analyze_stego(&lsb_png_after(3, &hidden));
+    let hit = finding(&report, "base64");
+    assert_eq!(hit.stego.as_ref().unwrap().derived_offset, Some(1200));
+    assert_eq!(
+        hit.stego.as_ref().unwrap().derived_length,
+        Some(encoded.len())
+    );
+    assert_eq!(artifact(&work, &report, hit.output.unwrap()), json);
 }

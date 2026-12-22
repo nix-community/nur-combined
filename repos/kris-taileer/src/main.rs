@@ -38,7 +38,7 @@ struct Args {
 
     #[arg(
         long,
-        help = "Search image samples, JPEG coefficients, and WAVE PCM bits for hidden payloads"
+        help = "Search bit planes, image text, spectrograms and Morse signals"
     )]
     stego: bool,
 
@@ -171,6 +171,22 @@ fn print_summary(stdout: &mut impl Write, report: &Report, directory: &Path) -> 
         writeln!(stdout, "No supported wrapper found.")?;
     } else {
         writeln!(stdout, "No files extracted.")?;
+    }
+    for item in report
+        .findings
+        .iter()
+        .filter(|f| f.status == Status::Heuristic && f.output.is_some())
+        .take(12)
+    {
+        if let Some(detail) = &item.detail {
+            writeln!(
+                stdout,
+                "Candidate · #{} · {} · {}",
+                item.source,
+                item.format,
+                detail.escape_default()
+            )?;
+        }
     }
     for (_, label, format, detail) in warnings.iter().take(3) {
         write!(stdout, "{label} · {format}")?;

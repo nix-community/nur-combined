@@ -220,7 +220,7 @@ pub(crate) struct View<'a> {
     pub info: StegoInfo,
     pub bytes: &'a [u8],
     pub matches: Vec<(usize, Payload)>,
-    pub text: Option<String>,
+    pub text: Option<(usize, String)>,
 }
 
 pub(crate) fn views(
@@ -311,6 +311,7 @@ impl<F: FnMut(View<'_>) -> Result<(), Problem>> Projections<F> {
     ) -> Result<(), Problem> {
         const PREFIX: usize = 101;
         generate(PREFIX, &mut self.prefix);
+        generate(1024 * 1024, &mut self.packed);
         let mut generated = false;
         for shift in 0..8 {
             info.skip_bits = shift;
@@ -322,10 +323,8 @@ impl<F: FnMut(View<'_>) -> Result<(), Problem>> Projections<F> {
             };
             let matches = signatures(head);
             let text = text_hint(head);
-            let bytes = if matches.is_empty() || self.prefix.len() < PREFIX {
-                head
-            } else {
-                if !generated {
+            let bytes = {
+                if !generated && !matches.is_empty() && self.prefix.len() >= PREFIX {
                     generate(usize::MAX, &mut self.packed);
                     generated = true;
                 }
@@ -491,24 +490,38 @@ pub(crate) fn charge_view(budget: &mut Budget, view: &[u8]) -> Result<(), Proble
     Ok(())
 }
 
-pub(crate) fn text_hint(view: &[u8]) -> Option<String> {
-    let end = view
-        .iter()
-        .take(100)
-        .take_while(|&&byte| {
-            byte.is_ascii_graphic() || matches!(byte, b' ' | b'\t' | b'\r' | b'\n')
-        })
-        .count();
-    let mut seen = [false; 128];
-    let mut unique = 0;
-    for &byte in &view[..end] {
-        if !seen[usize::from(byte)] {
-            seen[usize::from(byte)] = true;
-            unique += 1;
-        }
+/// Rank readable prefixes for the report. A high score alone never creates a file.
+pub(crate) fn text_hint(view: &[u8]) -> Option<(usize, String)> {
+    let prefix = &view[..view.len().min(100)];
+    let valid = match std::str::from_utf8(prefix) {
+        Ok(s) => s,
+        Err(e) => std::str::from_utf8(&prefix[..e.valid_up_to()]).ok()?,
+    };
+    let text = valid
+        .split(|c: char| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+        .next()?
+        .trim();
+    if text.len() < 16 || text.contains(['{', '}']) {
+        return None;
     }
-    (end >= 32 && unique >= 8 && view[..end].contains(&b' '))
-        .then(|| String::from_utf8_lossy(&view[..end]).into_owned())
+    let count = text.chars().count();
+    let letters = text.chars().filter(|c| c.is_alphabetic()).count();
+    let words = text
+        .split_whitespace()
+        .filter(|word| word.chars().any(char::is_alphabetic))
+        .count();
+    if count < 16 || letters * 100 < count * 65 || (words < 3 && text.is_ascii()) {
+        return None;
+    }
+    let mut freq = std::collections::HashMap::new();
+    for c in text.chars() {
+        *freq.entry(c).or_insert(0usize) += 1;
+    }
+    if freq.len() < 8 || freq.values().any(|&n| n * 3 > count) {
+        return None;
+    }
+    let score = letters + freq.len() + words.min(12) * 2;
+    Some((score, text.to_owned()))
 }
 
 /// Recognize a bounded printable label{value} token in derived text.

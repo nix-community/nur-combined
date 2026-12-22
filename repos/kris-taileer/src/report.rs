@@ -68,6 +68,8 @@ pub struct StegoInfo {
     pub skip_bits: u8,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub derived_offset: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub derived_length: Option<usize>,
 }
 
 impl StegoInfo {
@@ -88,6 +90,7 @@ impl StegoInfo {
             lsb_first,
             skip_bits: 0,
             derived_offset: None,
+            derived_length: None,
         }
     }
 }

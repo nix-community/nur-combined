@@ -82,12 +82,21 @@ jobs:
           go vet ./cmd/unpaxer-bridge
           go test ./cmd/unpaxer-bridge
           go build -trimpath -o "target/${{ matrix.bridge }}" ./cmd/unpaxer-bridge
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Build visual worker
+        shell: bash
+        run: |
+          python -m pip install --only-binary=:all: -r packaging/visual-requirements.txt
+          python bench/build_visual.py target/visual-runtime
       - name: Package
         shell: bash
         run: |
           ${{ matrix.python }} bench/package_release.py \
             target/${{ matrix.target }}/release/${{ matrix.binary }} packages \
-            --bridge target/${{ matrix.bridge }} 2>&1 | tee package.log || {
+            --bridge target/${{ matrix.bridge }} --visual target/visual-runtime/visual 2>&1 | tee package.log || {
               { echo '```text'; tail -n 25 package.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
               exit 1
             }
@@ -129,6 +138,7 @@ jobs:
           test -n "$(find "$1/licenses" -type f -print -quit)"
           "$1/${{ matrix.binary }}" --version
           "$1/${{ matrix.bridge }}" --help
+          ${{ matrix.python }} bench/visual_smoke.py "$1/${{ matrix.binary }}" --bridge "$1/${{ matrix.bridge }}"
           ${{ matrix.python }} bench/portability.py check tests/fixtures/portable.zip \
             "$1/${{ matrix.binary }}" ${{ matrix.platform }}.json
       - name: Test Ubuntu runtime
@@ -136,6 +146,12 @@ jobs:
         run: |
           set -- smoke/*
           docker run --rm --network none -v "$PWD/$1:/bundle:ro" ubuntu:24.04 /bundle/unpaxer --version
+          docker run --rm --network none -v "$PWD/$1:/bundle:ro" -v "$PWD/tests/fixtures:/fixtures:ro" ubuntu:24.04 sh -ec '
+            /bundle/unpaxer --stego /fixtures/visual-ocr.png -o /tmp/ocr
+            grep -Fx "demo{image_text_42}" /tmp/ocr/*.txt
+            /bundle/unpaxer --stego /fixtures/visual-morse.wav -o /tmp/morse
+            grep -Fx SOSA /tmp/morse/*.txt
+          '
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: portability-${{ matrix.platform }}

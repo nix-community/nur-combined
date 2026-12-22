@@ -20,7 +20,7 @@
           unpaxer = pkgs.callPackage ./packaging/nix/unpaxer.nix {
             src = self;
             version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).package.version;
-            cargoHash = "sha256-b05SjcUhURssNwFV5stI37WTgHik0Cwp4yK5vVdLaaE=";
+            cargoHash = "sha256-a7Y0NAVfKGrLhb6f5SgVzWIUA+frD3ycbtuaPN/dC08=";
           };
         in
         {
@@ -45,11 +45,17 @@
         in
         {
           default = pkgs.mkShell {
+            UNPAXER_OCR_FONT = "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSansMono-Bold.ttf";
             nativeBuildInputs = [
               pkgs.cargo
               pkgs.rustc
               pkgs.go
               pkgs.pkg-config
+              (pkgs.python3.withPackages (ps: [
+                ps.numpy
+                ps.pillow
+              ]))
+              (pkgs.tesseract5.override { enableLanguages = [ "eng" ]; })
             ];
             buildInputs = [
               pkgs.libarchive

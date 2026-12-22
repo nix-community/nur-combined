@@ -48,6 +48,18 @@ fn jpeg_parts(source: &mut Source<'_>) -> Result<Vec<Part>, Problem> {
             return Err(invalid("invalid JPEG metadata segment size"));
         }
         let end = source.end(pos, size)?;
+        if marker == 0xfe && size > 2 {
+            source.budget.charge_entry()?;
+            result.push(part(
+                source,
+                pos + 2,
+                end,
+                "JPEG comment",
+                Codec::Stored,
+                "txt",
+                false,
+            ));
+        }
         if marker == 0xe1
             && size >= 16
             && &source.bytes::<6>(pos + 2)? == b"Exif\0\0"
@@ -71,7 +83,7 @@ fn png_parts(source: &mut Source<'_>) -> Result<Vec<Part>, Problem> {
         let end = source.end(start, size)?;
         let part = match kind {
             b"eXIf" => exif_thumbnail(source, start, end)?,
-            b"zTXt" | b"iTXt" | b"iCCP" => png_text(source, kind, start, end)?,
+            b"tEXt" | b"zTXt" | b"iTXt" | b"iCCP" => png_text(source, kind, start, end)?,
             b"acTL" | b"fcTL" | b"fdAT" => None,
             _ if kind[0].is_ascii_lowercase() && kind[1].is_ascii_lowercase() && size > 0 => {
                 Some(part(
@@ -109,7 +121,9 @@ fn png_text(
         return Err(invalid("missing or invalid PNG metadata keyword"));
     };
     let compression_pos = keyword + 1;
-    let (name, extension, offset, compressed) = if kind == b"iTXt" {
+    let (name, extension, offset, compressed) = if kind == b"tEXt" {
+        ("PNG tEXt text", "txt", compression_pos, false)
+    } else if kind == b"iTXt" {
         let flags = header
             .get(compression_pos..compression_pos + 2)
             .ok_or_else(|| invalid("truncated PNG international text flags"))?;
