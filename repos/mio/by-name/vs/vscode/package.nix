@@ -1,9 +1,428 @@
-{ callPackage }:
+{
+  lib,
+  stdenv,
+  fetchurl,
+  fetchzip,
+  fetchPnpmDeps,
+  pnpm_12,
+  pnpmConfigHook,
+  nodejs_24,
+  node-gyp,
+  electron_43-bin,
+  buildVscode,
+  writableTmpDirAsHomeHook,
+  which,
+  jq,
+  pkg-config,
+  krb5,
+  xorgproto,
+  git,
+  ripgrep,
+  runCommand,
+  libsecret,
+  libx11,
+  libxkbfile,
+  vscode-extensions,
+  commandLineArgs ? "",
+  useVSCodeRipgrep ? false,
+  pname ? "vscode",
+  description ? "Open source VS Code build from microsoft/vscode source (Code - OSS)",
+}:
 
-# From-source VS Code built from upstream microsoft/vscode (Code - OSS
-# product configuration), using the same build machinery as `vscodium`.
-callPackage ../vscodium/package.nix {
-  pname = "vscode";
-  branding = "vscode";
-  description = "Open source VS Code build from microsoft/vscode source (Code - OSS)";
-}
+# From-source upstream VS Code (Code - OSS) build.
+#
+# Upstream 1.151 switched from npm to pnpm workspaces with separate root,
+# build/ and remote/ install roots.  The dependency stores are prefetched per
+# root and installed offline; the npm lifecycle scripts that only orchestrate
+# those installs are skipped in favour of the explicit Nix steps below.
+let
+  inherit (stdenv) hostPlatform;
+  inherit (hostPlatform.node) arch platform;
+  nodejs = nodejs_24;
+  pnpm = pnpm_12;
+
+  vscodeTag = "1.151.1";
+  vscodeRev = "5333c1dd678257d8b3d71cbd683e0923ad2d3d0d";
+  vscodeDate = "2026-12-19T00:41:15Z";
+
+  electronVersion = "43.8.13";
+  electronDistTag =
+    {
+      aarch64-darwin = "darwin-arm64";
+      aarch64-linux = "linux-arm64";
+      x86_64-linux = "linux-x64";
+    }
+    .${hostPlatform.system};
+  electronDistHash =
+    {
+      aarch64-darwin = "sha256-gu12suPhyMZw4TXggapuO3IBXnKzgpzIhCfCcuVInV4=";
+      aarch64-linux = "sha256-BkgKM0jv4UXAIGmzRp/5PylYAr0KcUo0HuZwOQkb+BA=";
+      x86_64-linux = "sha256-7v/kwHkQdEo1SK33GOVKgnXAZ8Ztc0kBeIlnRmgwrRE=";
+    }
+    .${hostPlatform.system};
+  electron = {
+    inherit electronVersion;
+    version = electronVersion;
+    src = fetchurl {
+      url = "https://github.com/electron/electron/releases/download/v${electronVersion}/electron-v${electronVersion}-${electronDistTag}.zip";
+      hash = electronDistHash;
+    };
+    headers = fetchzip {
+      url = "https://artifacts.electronjs.org/headers/dist/v${electronVersion}/node-v${electronVersion}-headers.tar.gz";
+      hash = "sha256-uBPi6d/lsCINFbzrF+7xQejnQFFnYa/Dl8CetYlmpxY=";
+    };
+  };
+  electron-d-ts = fetchurl {
+    url = "https://github.com/electron/electron/releases/download/v${electronVersion}/electron.d.ts";
+    hash = "sha256-1DL9VpCgU8jg2C9SiXTQ222+OO64Z/35Vqy45wGxF7Q=";
+  };
+
+  src = fetchurl {
+    url = "https://github.com/microsoft/vscode/archive/refs/tags/${vscodeTag}.tar.gz";
+    hash = "sha256-BlyxuuI9yONqLT+gBHDtBllWdogB8e24FtLOAMlx4z8=";
+  };
+
+  # Built-in extensions that upstream normally downloads from GitHub during
+  # packaging.  Pin them as FODs so the build stays offline.
+  jsDebugCompanion = fetchurl {
+    url = "https://github.com/microsoft/vscode-js-debug-companion/releases/download/v1.1.3/ms-vscode.js-debug-companion.1.1.3.vsix";
+    hash = "sha256-c4CokHh0UvFLLbeDXfqU3lOMrzWOvCY/nUbdaKxS3pM=";
+  };
+  jsDebug = fetchurl {
+    url = "https://github.com/microsoft/vscode-js-debug/releases/download/v1.151.0/ms-vscode.js-debug.1.151.0.vsix";
+    hash = "sha256-0hkuHcBHUzCzBvY34oYYmYH1SrSYZV50ak2BqjdYpKE=";
+  };
+  jsProfileTable = fetchurl {
+    url = "https://github.com/microsoft/vscode-js-profile-visualizer/releases/download/v1.0.11/ms-vscode.vscode-js-profile-table.1.0.11.vsix";
+    hash = "sha256-qWKh5qO690yTVLf0f6lubW8EI6Y7/1XX+Xa2E0p0iuk=";
+  };
+
+  # Each of the three pnpm install roots (root, build/, remote/) has its own
+  # lockfile, so prefetch a separate store per root.  The build extracts each
+  # into its own store directory and points pnpm at the right one per install.
+  pnpmDeps = fetchPnpmDeps {
+    pname = "${pname}-${vscodeTag}";
+    version = vscodeTag;
+    inherit src pnpm;
+    fetcherVersion = 5;
+    hash = "sha256-KGIE7Gg4GMODNJE7coa94/91gl3UrdeneH4rkSWe8sA=";
+  };
+  pnpmDepsBuild = fetchPnpmDeps {
+    pname = "${pname}-${vscodeTag}-build";
+    version = vscodeTag;
+    inherit src pnpm;
+    sourceRoot = "vscode-${vscodeTag}/build";
+    fetcherVersion = 5;
+    hash = "sha256-XsVJ4T6A6f9Wa43cejSCz2JgkrJBYUMON1jkZkrg950=";
+  };
+  pnpmDepsRemote = fetchPnpmDeps {
+    pname = "${pname}-${vscodeTag}-remote";
+    version = vscodeTag;
+    inherit src pnpm;
+    sourceRoot = "vscode-${vscodeTag}/remote";
+    fetcherVersion = 5;
+    hash = "sha256-2GaGxVMRw3YhEku9fjBmubn407i78uKAR9tNsWe6D9U=";
+  };
+
+  cache-dir = if hostPlatform.isDarwin then "$HOME/Library/Caches" else "$HOME/.cache";
+
+  vscode-build = stdenv.mkDerivation (finalAttrs: {
+    pname = "${pname}-unwrapped";
+    version = vscodeTag;
+    # `reh` holds the remote server images; the app bundle stays in `out`.
+    outputs = [
+      "out"
+      "reh"
+    ];
+
+    inherit src;
+
+    patches = [
+      ./patches/nix-offline.patch
+      ./patches/nix-electron.patch
+      ./patches/nix-date.patch
+    ];
+
+    pnpmDeps = pnpmDeps;
+    dontPnpmConfigure = true;
+
+    buildInputs = [
+      krb5
+    ]
+    ++ lib.optionals hostPlatform.isLinux [
+      libsecret
+      libx11
+      libxkbfile
+      libx11.dev
+      libxkbfile.dev
+      xorgproto
+    ];
+
+    nativeBuildInputs = [
+      writableTmpDirAsHomeHook
+      nodejs
+      nodejs.python
+      which
+      jq
+      pkg-config
+      node-gyp
+      git
+      pnpm
+      pnpmConfigHook
+    ]
+    ++ lib.optionals hostPlatform.isDarwin [
+      stdenv.cc
+    ];
+
+    strictDeps = true;
+
+    env = {
+      BUILD_DATE = vscodeDate;
+      BUILD_SOURCEVERSION = vscodeRev;
+      VSCODE_SKIP_NODE_VERSION_CHECK = "1";
+      VSCODE_PUBLISH_COUNTER = "1";
+      VSCODE_QUALITY = "stable";
+      VSCODE_FORCE_INSTALL = "1";
+      VSCODE_NIX_SKIP_PNPM_INSTALL = "1";
+      VSCODE_NIX_SKIP_POSTINSTALL = "1";
+      VSCODE_NIX_ELECTRON_VERSION = electronVersion;
+      VSCODE_NIX_ELECTRON_SRC = "${electron.src}";
+      VSCODE_NIX_ELECTRON_TYPES = "${electron-d-ts}";
+      VSCODE_NIX_JS_DEBUG_VSIX = "${jsDebug}";
+      VSCODE_NIX_JS_DEBUG_COMPANION_VSIX = "${jsDebugCompanion}";
+      VSCODE_NIX_JS_PROFILE_TABLE_VSIX = "${jsProfileTable}";
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "true";
+      ELECTRON_SKIP_BINARY_DOWNLOAD = "true";
+      NODE_OPTIONS = "--max-old-space-size=8192";
+      npm_config_build_from_source = "true";
+      npm_config_node_gyp = "${lib.getExe node-gyp}";
+      pnpm_config_pm_on_fail = "ignore";
+      pnpm_config_trust_lockfile = "true";
+      pnpm_config_offline = "true";
+      pnpm_config_side_effects_cache = "false";
+    };
+
+    prePatch = ''
+      # Seed the node-gyp header cache for the Electron and Node runtimes.
+      mkdir -p "${cache-dir}/node-gyp/${electronVersion}"
+      echo 11 > "${cache-dir}/node-gyp/${electronVersion}/installVersion"
+      ln -sfn "${electron.headers}/include" "${cache-dir}/node-gyp/${electronVersion}/include"
+
+      mkdir -p "${cache-dir}/node-gyp/${nodejs.version}"
+      echo 11 > "${cache-dir}/node-gyp/${nodejs.version}/installVersion"
+      ln -sfn "${nodejs}/include" "${cache-dir}/node-gyp/${nodejs.version}/include"
+    '';
+
+    buildPhase = ''
+      runHook preBuild
+
+      export HOME="$TMPDIR/home"
+      mkdir -p "$HOME"
+      export XDG_CACHE_HOME="$HOME/.cache"
+
+      mkdir -p "${cache-dir}/node-gyp/${electronVersion}"
+      echo 11 > "${cache-dir}/node-gyp/${electronVersion}/installVersion"
+      ln -sfn "${electron.headers}/include" "${cache-dir}/node-gyp/${electronVersion}/include"
+
+      mkdir -p "${cache-dir}/node-gyp/${nodejs.version}"
+      echo 11 > "${cache-dir}/node-gyp/${nodejs.version}/installVersion"
+      ln -sfn "${nodejs}/include" "${cache-dir}/node-gyp/${nodejs.version}/include"
+
+      # Install all three pnpm roots offline from their prefetched stores.
+      ROOT_STORE=$(mktemp -d)
+      tar --zstd -xf "${pnpmDeps}/pnpm-store.tar.zst" -C "$ROOT_STORE"
+      chmod -R +w "$ROOT_STORE"
+      if [ -f "$ROOT_STORE/v11/index.db.sql" ]; then
+        sqlite3 "$ROOT_STORE/v11/index.db" < "$ROOT_STORE/v11/index.db.sql"
+        rm "$ROOT_STORE/v11/index.db.sql"
+      fi
+
+      BUILD_STORE=$(mktemp -d)
+      tar --zstd -xf "${pnpmDepsBuild}/pnpm-store.tar.zst" -C "$BUILD_STORE"
+      chmod -R +w "$BUILD_STORE"
+      if [ -f "$BUILD_STORE/v11/index.db.sql" ]; then
+        sqlite3 "$BUILD_STORE/v11/index.db" < "$BUILD_STORE/v11/index.db.sql"
+        rm "$BUILD_STORE/v11/index.db.sql"
+      fi
+
+      REMOTE_STORE=$(mktemp -d)
+      tar --zstd -xf "${pnpmDepsRemote}/pnpm-store.tar.zst" -C "$REMOTE_STORE"
+      chmod -R +w "$REMOTE_STORE"
+      if [ -f "$REMOTE_STORE/v11/index.db.sql" ]; then
+        sqlite3 "$REMOTE_STORE/v11/index.db" < "$REMOTE_STORE/v11/index.db.sql"
+        rm "$REMOTE_STORE/v11/index.db.sql"
+      fi
+
+      export pnpm_config_offline=true
+      export pnpm_config_pm_on_fail=ignore
+      export pnpm_config_trust_lockfile=true
+      export pnpm_config_side_effects_cache=false
+      export pnpm_config_package_import_method=clone-or-copy
+
+      export pnpm_config_store_dir="$ROOT_STORE"
+      pnpm install --offline --ignore-scripts --frozen-lockfile
+      export pnpm_config_store_dir="$BUILD_STORE"
+      (cd build && pnpm install --offline --ignore-scripts --frozen-lockfile)
+      export pnpm_config_store_dir="$REMOTE_STORE"
+      (cd remote && pnpm install --offline --ignore-scripts --frozen-lockfile)
+
+      # Electron and Node headers are already in node-gyp's cache; skip the
+      # upstream downloader and let node-gyp use the Nix header paths.
+      export npm_config_nodedir="${electron.headers}"
+      export PATH="${lib.makeBinPath [ node-gyp ]}:$PATH"
+
+      # Build the native addons required by the desktop and remote runtimes.
+      # The desktop root builds for Electron; build/ builds for Node; remote/
+      # builds for the server's Node runtime.  Explicit package lists avoid
+      # network-only postinstall scripts such as Playwright and Foundry.
+      export npm_config_runtime=electron
+      export npm_config_target="${electronVersion}"
+      export npm_config_disturl="https://electronjs.org/headers"
+      export npm_config_build_from_source=true
+      export pnpm_config_store_dir="$ROOT_STORE"
+      pnpm rebuild --reporter append-only @parcel/watcher @vscode/deviceid @vscode/fs-copyfile @vscode/native-watchdog @vscode/policy-watcher @vscode/spdlog @vscode/sqlite3 bufferutil kerberos native-is-elevated native-keymap node-pty utf-8-validate
+
+      export npm_config_runtime=node
+      export npm_config_target="${nodejs.version}"
+      export npm_config_disturl="https://nodejs.org/dist"
+      export pnpm_config_store_dir="$BUILD_STORE"
+      (cd build && pnpm rebuild --reporter append-only esbuild)
+      export pnpm_config_store_dir="$REMOTE_STORE"
+      (cd remote && pnpm rebuild --reporter append-only @parcel/watcher @vscode/fs-copyfile kerberos node-pty)
+
+      # Stage the Electron archive and type definitions in the places the build
+      # expects them, avoiding network access in @electron/get and electronTypes.
+      mkdir -p .build/typings
+      cp "${electron-d-ts}" .build/typings/electron.d.ts
+      electronCacheDir="${cache-dir}/electron/$(printf 'https://github.com/electron/electron/releases/download/v${electronVersion}' | sha256sum | cut -f1 -d' ')"
+      mkdir -p "$electronCacheDir"
+      ln -sfn "${electron.src}" "$electronCacheDir/electron-v${electronVersion}-${platform}-${arch}.zip"
+
+      # Stage the built-in marketplace extensions as local VSIX files.
+      mkdir -p .build/builtInExtensions
+      ln -sfn "${jsDebugCompanion}" ./ms-vscode.js-debug-companion.vsix
+      ln -sfn "${jsDebug}" ./ms-vscode.js-debug.vsix
+      ln -sfn "${jsProfileTable}" ./ms-vscode.vscode-js-profile-table.vsix
+      jq \
+        --arg js_debug_companion_vsix_sha "$(sha256sum ./ms-vscode.js-debug-companion.vsix | cut -d' ' -f1)" \
+        --arg js_debug_vsix_sha "$(sha256sum ./ms-vscode.js-debug.vsix | cut -d' ' -f1)" \
+        --arg vscode_js_profile_table_vsix_sha "$(sha256sum ./ms-vscode.vscode-js-profile-table.vsix | cut -d' ' -f1)" \
+        '.builtInExtensions |=
+          map(if .name == "ms-vscode.js-debug-companion" then del(.repo) | .vsix = "./\(.name).vsix" | .sha256 = $js_debug_companion_vsix_sha
+            elif .name == "ms-vscode.js-debug" then del(.repo) | .vsix = "./\(.name).vsix" | .sha256 = $js_debug_vsix_sha
+            elif .name == "ms-vscode.vscode-js-profile-table" then del(.repo) | .vsix = "./\(.name).vsix" | .sha256 = $vscode_js_profile_table_vsix_sha
+            else . end)' product.json > product.json.tmp && mv product.json.tmp product.json
+
+      # The desktop and server packaging steps expect these generated files.
+      (cd build && pnpm run copy-policy-dto)
+      node build/lib/policies/policyGenerator.ts build/lib/policies/policyData.jsonc ${platform}
+
+      # Seed the remote server's Node binary.  The build scripts read the
+      # target from remote/package.json and otherwise download it.
+      node_version=$(jq -r '.nativeBuild.target' remote/package.json)
+      node_seed=".build/node/v$node_version/${platform}-${arch}"
+      mkdir -p "$node_seed"
+      cp --remove-destination --no-preserve=mode ${nodejs}/bin/node "$node_seed/node"
+      chmod u+w,a+x "$node_seed/node"
+
+      # Compile and package the desktop app, remote server and web server.
+      pnpm run gulp -- vscode-${platform}-${arch}-min
+      pnpm run gulp -- vscode-reh-${platform}-${arch}-min
+      pnpm run gulp -- vscode-reh-web-${platform}-${arch}-min
+
+      mkdir -p "$reh/libexec"
+      mv "../vscode-reh-${platform}-${arch}" "$reh/libexec/code-server-oss"
+      mv "../vscode-reh-web-${platform}-${arch}" "$reh/libexec/code-server-oss-web"
+    ''
+    + lib.optionalString hostPlatform.isDarwin ''
+      mv "../VSCode-${platform}-${arch}/Code - OSS.app" $out
+    ''
+    + lib.optionalString hostPlatform.isLinux ''
+      # Generic's postFixup expects the app's main binary at $out/<name>
+      # (executableName = "code"); upstream ships it as code-oss, so expose
+      # a "code" entry point for patchelf without renaming the real binary.
+      ln -s code-oss "../VSCode-${platform}-${arch}/code"
+      mv "../VSCode-${platform}-${arch}" $out
+    ''
+    + ''
+      runHook postBuild
+    '';
+
+    dontInstall = true;
+  });
+in
+(buildVscode {
+  inherit
+    commandLineArgs
+    useVSCodeRipgrep
+    pname
+    ;
+
+  inherit (vscode-build) version;
+  vscodeVersion = vscodeTag;
+
+  executableName = "code";
+  sourceExecutableName = if hostPlatform.isDarwin then "code" else "code-oss";
+  longName = "Code - OSS";
+  shortName = "Code - OSS";
+  libraryName = "vscode";
+  iconName = "vscode";
+
+  src = vscode-build;
+  sourceRoot = "";
+
+  tests = { };
+  updateScript = null;
+
+  meta = {
+    inherit description;
+    mainProgram = "code";
+    longDescription = ''
+      Upstream microsoft/vscode (Code - OSS) sources, compiled in this
+      repository instead of using the upstream binary release.
+    '';
+    homepage = "https://github.com/microsoft/vscode";
+    license = lib.licenses.mit;
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+      "aarch64-darwin"
+    ];
+  };
+}).overrideAttrs
+  (old: {
+    __noChroot = hostPlatform.isDarwin;
+    postFixup =
+      (old.postFixup or "")
+      + ''
+        # Ship the locally built remote server, so Remote-SSH, dev containers and
+        # `code serve-web` work without downloading a server at runtime.
+        mkdir -p "$out/libexec" "$out/bin"
+        cp -R --no-preserve=mode ${vscode-build.reh}/libexec/. "$out/libexec/"
+        chmod -R u+w "$out/libexec"
+        for n in "$out/libexec"/*/node; do
+          if [ -e "$n" ]; then
+            rm -f "$n"
+            ln -s ${nodejs}/bin/node "$n"
+          fi
+        done
+        for b in "$out/libexec"/*/bin/*; do
+          if [ -f "$b" ]; then
+            chmod +x "$b"
+          fi
+        done
+        ln -sfn "$out/libexec/code-server-oss/bin/code-server-oss" "$out/bin/code-server-oss"
+        ln -sfn "$out/libexec/code-server-oss-web/bin/code-server-oss" "$out/bin/code-server-oss-web"
+      ''
+      + lib.optionalString hostPlatform.isDarwin ''
+        chmod -R u+w "$out/Applications/Code - OSS.app"
+        rg_link=$(find "$out/Applications/Code - OSS.app" -type l -name rg | head -1)
+        if [ -n "$rg_link" ]; then
+          rm "$rg_link"
+          cp ${ripgrep}/bin/rg "$rg_link"
+          chmod +x "$rg_link"
+        fi
+        /usr/bin/codesign --force --deep --sign - "$out/Applications/Code - OSS.app"
+      '';
+  })

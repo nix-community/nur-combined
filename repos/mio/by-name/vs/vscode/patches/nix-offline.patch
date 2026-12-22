@@ -1,0 +1,28 @@
+--- a/build/npm/preinstall.ts
++++ b/build/npm/preinstall.ts
+@@ -10,4 +10,8 @@ import { getNodeGypHeadersDirectory, installNodeGypHeaders } from './nodeGypHead
+ import { headerOverlayDir, readNativeBuildConfig } from './pnpm/nativeBuildEnv.ts';
+ 
++if (process.env['VSCODE_NIX_SKIP_PREINSTALL']) {
++	process.exit(0);
++}
++
+ if (!process.env.npm_config_node_gyp) {
+ 	// pnpm passes the node-gyp that it builds native modules with to the scripts it runs.
+--- a/build/npm/postinstall.ts
++++ b/build/npm/postinstall.ts
+@@ -102,4 +102,7 @@ async function pnpmInstallAsync(dir: string, env: NodeJS.ProcessEnv): Promise<vo
+ 		}
+ 	} else {
++		if (process.env['VSCODE_NIX_SKIP_POSTINSTALL']) {
++			return;
++		}
+ 		log(dir, 'Installing dependencies...');
+ 		const output = await spawnAsync(pnpm.command, [...pnpm.args, 'install'], { env, cwd: path.join(root, dir), shell: pnpm.shell });
+@@ -210,4 +213,7 @@ async function runWithConcurrency(tasks: (() => Promise<void>)[], concurrency: n
+ async function main() {
++	if (process.env['VSCODE_NIX_SKIP_POSTINSTALL']) {
++		return;
++	}
+ 	await ensureElectronTypes();
+ 

@@ -1,0 +1,18 @@
+--- a/build/lib/electron.ts
++++ b/build/lib/electron.ts
+@@ -133,6 +133,15 @@ const electronChecksumFile = path.join(root, 'build', 'checksums', 'electron.txt
+ // Serve that file from the checksums pinned in this repository instead: `@vscode/gulp-electron`
+ // validates the archive against the same file afterwards.
+ const githubAssetResolver = async ({ url, fileName }: { url: string; fileName: string }): Promise<Response> => {
++	if (process.env['VSCODE_NIX_ELECTRON_SRC']) {
++		if (fileName === 'SHASUMS256.txt') {
++			return new Response(await fs.promises.readFile(electronChecksumFile));
++		}
++		if (fileName.startsWith('electron-v') && fileName.endsWith('.zip')) {
++			return new Response(await fs.promises.readFile(process.env['VSCODE_NIX_ELECTRON_SRC']));
++		}
++		return new Response(null, { status: 404 });
++	}
+ 	if (fileName === 'SHASUMS256.txt') {
+ 		return new Response(await fs.promises.readFile(electronChecksumFile));
+ 	}
