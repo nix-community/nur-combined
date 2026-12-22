@@ -9,7 +9,7 @@
 
 buildGoModule (finalAttrs: {
   pname = "incusos-flasher";
-  version = "202612202004-unstable-2026-12-20";
+  version = "202612212004-unstable-2026-12-20";
 
   src = fetchFromGitHub {
     owner = "lxc";

@@ -23,7 +23,7 @@
     "baibot": {
         "cargoLock": {
             "Cargo.lock": [
-                "sha256-TC95XtqiMO_E5WAQWPQ9JJfeu7pPfjEYFpXo3OYIpp4=/Cargo.lock",
+                "sha256-Qn8oJh8Btmk+_cSCJrC2dooF6QCzv+wc+TNWQGSSqxE=/Cargo.lock",
                 {}
             ]
         },
@@ -39,12 +39,12 @@
             "name": null,
             "owner": "etkecc",
             "repo": "baibot",
-            "rev": "v2026.12.19.0",
-            "sha256": "sha256-TC95XtqiMO/E5WAQWPQ9JJfeu7pPfjEYFpXo3OYIpp4=",
+            "rev": "v2026.12.21.0",
+            "sha256": "sha256-Qn8oJh8Btmk+/cSCJrC2dooF6QCzv+wc+TNWQGSSqxE=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "v2026.12.19.0"
+        "version": "v2026.12.21.0"
     },
     "codestable": {
         "cargoLock": null,
