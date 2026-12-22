@@ -11,14 +11,14 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "uv-build";
-  version = "0.13.17";
+  version = "0.14.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "astral-sh";
     repo = "uv";
     tag = finalAttrs.version;
-    hash = "sha256-zO56fTZjgZwipqjAT53rg3qBnqfOMFZk1/9DXBkgsWI=";
+    hash = "sha256-P+BcCF7pDaXNIawZPcE2986TWFlI323bC2CHRq8uiaY=";
   };
 
   nativeBuildInputs = [
@@ -28,7 +28,7 @@ buildPythonPackage (finalAttrs: {
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) pname version src;
-    hash = "sha256-gqpWUJlcUm6R0b8bNNTKBB9SlrQnNVn8r/IX+rBTQ2M=";
+    hash = "sha256-Ry4hIAvsCINTrHu0llbGjCGAH3cjcjdgZdsACH9bszw=";
   };
 
   buildAndTestSubdir = "crates/uv-build";
@@ -51,7 +51,8 @@ buildPythonPackage (finalAttrs: {
   meta = {
     description = "Minimal build backend for uv";
     homepage = "https://docs.astral.sh/uv/reference/settings/#build-backend";
-    inherit (uv.meta) changelog license;
+    changelog = "https://github.com/astral-sh/uv/blob/${finalAttrs.version}/CHANGELOG.md";
+    inherit (uv.meta) license;
     platforms = lib.platforms.all;
   };
 })
