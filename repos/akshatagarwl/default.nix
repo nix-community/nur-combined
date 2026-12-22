@@ -29,6 +29,7 @@ in {
   cargo-unused-allow = callPackage ./pkgs/cargo-unused-allow;
   cargo-workspace-unused-pub = callPackage ./pkgs/cargo-workspace-unused-pub;
   pmat = callPackage ./pkgs/pmat;
+  pi-roam = callPackage ./pkgs/pi-roam;
   rexboard = callPackage ./pkgs/rexboard;
   snaptune = callPackage ./pkgs/snaptune;
   telemetrygen = callPackage ./pkgs/telemetrygen;

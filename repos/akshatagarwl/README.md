@@ -14,6 +14,7 @@ My [NUR](https://github.com/nix-community/NUR) repository: developer tools that 
 | `cargo-unused-allow` | Find unused `#[allow(...)]` attributes |
 | `cargo-workspace-unused-pub` | Find unused `pub` items in a Rust workspace |
 | `pmat` | Code quality and AI context toolkit |
+| `pi-roam` | Pi Roam, Earendil's agentic workspace (local server, browser UI), built from source on Node 26.15.1+ |
 | `rexboard` | Attention board for coding agents running in Rex panes |
 | `snaptune` | Real-time vocal pitch correction plugin (VST3, AU, LV2, standalone), built without usage pings |
 | `telemetrygen` | Generate OpenTelemetry traces, metrics and logs |
