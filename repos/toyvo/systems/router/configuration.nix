@@ -175,6 +175,7 @@ in
     inputs.nixos-unstable.nixosModules.notDetected
     inputs.nur.modules.nixos.default
     inputs.sops-nix.nixosModules.sops
+    inputs.secretspec.nixosModules.default
   ];
   catppuccin = {
     enable = true;
@@ -358,7 +359,11 @@ in
       role = "server";
       clusterInit = false;
       serverAddr = "https://10.1.0.3:6443";
-      tokenFile = config.sops.secrets."k3s-token".path;
+      tokenFile = config.services.secretspec.secrets.K3S_TOKEN.path;
+      # kube-router iptables netpol panics (`cmp sreg undef`) verifying
+      # FORWARD rules against the nft-owned chain (see nas for the full
+      # story). No NetworkPolicy resources exist cluster-wide.
+      extraFlags = [ "--disable-network-policy" ];
       # Edge workloads allowed: kubelet on, but the node taint keeps
       # everything except the Traefik DaemonSet off this box.
       disableAgent = false;
@@ -572,7 +577,7 @@ in
         "git.toyvo.dev"
       ];
       proxied = true;
-      apiTokenFile = config.sops.secrets.cloudflare_w_dns_r_zone_token.path;
+      apiTokenFile = config.services.secretspec.secrets.CLOUDFLARE_W_DNS_R_ZONE_TOKEN.path;
     };
   };
   # git.toyvo.dev resolves to the router; relay TCP/22 to the nas so
@@ -625,7 +630,7 @@ in
         "TECHNITIUM_URL=http://127.0.0.1:${toString homelab.${hostName}.services.technitium.port}"
         "EXPORTER_PORT=9187"
         "EXPORTER_ADDR=127.0.0.1"
-        "TECHNITIUM_TOKEN_FILE=${config.sops.secrets.technitium_api_key.path}"
+        "TECHNITIUM_TOKEN_FILE=${config.services.secretspec.secrets.TECHNITIUM_API_KEY.path}"
       ];
       ExecStart = lib.getExe (pkgs.callPackage ../../pkgs/technitium-exporter { });
       Restart = "on-failure";
@@ -644,7 +649,7 @@ in
         "INVENTORY_OUTPUT=/var/lib/alloy/textfiles/network_inventory.prom"
         "KEA_LEASES=/var/lib/kea/dhcp4.leases"
         "TECHNITIUM_URL=http://127.0.0.1:${toString homelab.${hostName}.services.technitium.port}"
-        "TECHNITIUM_TOKEN_FILE=${config.sops.secrets.technitium_api_key.path}"
+        "TECHNITIUM_TOKEN_FILE=${config.services.secretspec.secrets.TECHNITIUM_API_KEY.path}"
       ];
       ExecStartPre = "+${pkgs.coreutils}/bin/install -d -m 0755 -o root -g root /var/lib/alloy/textfiles";
       ExecStart = lib.getExe (pkgs.callPackage ../../pkgs/network-inventory { });
@@ -682,7 +687,7 @@ in
         "GRACE_PERIOD_SEC=3600"
         "STATIC_NAMES_FILE=${pkgs.writeText "kea-ddns-static-names.json" (builtins.toJSON (builtins.attrNames homelab))}"
         "TECHNITIUM_URL=http://127.0.0.1:${toString homelab.${hostName}.services.technitium.port}"
-        "TECHNITIUM_TOKEN_FILE=${config.sops.secrets.technitium_api_key.path}"
+        "TECHNITIUM_TOKEN_FILE=${config.services.secretspec.secrets.TECHNITIUM_API_KEY.path}"
       ];
       ExecStart = lib.getExe (pkgs.callPackage ../../pkgs/kea-technitium-ddns { });
     };
@@ -740,7 +745,7 @@ in
       Group = "root";
       Environment = [
         "TECHNITIUM_URL=http://0.0.0.0:${toString homelab.${hostName}.services.technitium.port}"
-        "TECHNITIUM_TOKEN_FILE=${config.sops.secrets.technitium_api_key.path}"
+        "TECHNITIUM_TOKEN_FILE=${config.services.secretspec.secrets.TECHNITIUM_API_KEY.path}"
         "TECHNITIUM_ZONE_RECORDS_FILE=${zoneRecordsFile}"
         "TECHNITIUM_FORWARDER_ZONES_FILE=${forwarderZonesFile}"
         "TECHNITIUM_BLOCKLISTS_FILE=${blocklistUrlsFile}"
@@ -758,7 +763,7 @@ in
         email = "collin@diekvoss.com";
         dnsProvider = "cloudflare";
         credentialFiles = {
-          "CF_DNS_API_TOKEN_FILE" = config.sops.secrets.cloudflare_w_dns_r_zone_token.path;
+          "CF_DNS_API_TOKEN_FILE" = config.services.secretspec.secrets.CLOUDFLARE_W_DNS_R_ZONE_TOKEN.path;
         };
       };
     in
@@ -779,6 +784,55 @@ in
     technitium_api_key = { };
     "k3s-token" = { };
   };
+  # Provision router secrets from Proton Pass at runtime (Protectli/nas
+  # pattern). sops secrets retained as instant rollback during the pilot.
+  # NOTE: the Proton Pass PAT is NOT in sops — imperative per-machine file
+  # at /var/lib/secretspec/proton-pass-pat (0600 root), like the age key.
+  services.secretspec = {
+    enable = true;
+    manifest = pkgs.writeText "router-secretspec.toml" (builtins.readFile ./secretspec.toml);
+    profile = "default";
+    buildFeatures = [ "cli" ];
+    extraPackages = [ pkgs.proton-pass-cli ];
+    useSystemdActivation = true;
+  };
+  # Order k3s after the secretspec refresh and restart it on token change.
+  services.secretspec.secrets.K3S_TOKEN.units = [ "k3s.service" ];
+  systemd.services.secretspec.serviceConfig = {
+    Environment = [
+      "PROTON_PASS_KEY_PROVIDER=fs"
+      "PROTON_PASS_SESSION_DIR=/var/lib/secretspec/pass-session"
+      "HOME=/var/lib/secretspec/home"
+    ];
+    ReadWritePaths = [
+      "/var/lib/secretspec/pass-session"
+      "/var/lib/secretspec/home"
+    ];
+    # Lazy PAT renewal (2h sessions): check validity, login only if expired.
+    ExecStartPre = toString (
+      pkgs.writeShellScript "secretspec-protonpass-login" ''
+        pass_cli=${pkgs.proton-pass-cli}/bin/pass-cli
+        if $pass_cli info >/dev/null 2>&1; then
+          exit 0
+        fi
+        echo "secretspec: pass-cli session missing/expired, re-logging in with PAT" >&2
+        pat_file=/var/lib/secretspec/proton-pass-pat
+        if [ ! -f "$pat_file" ]; then
+          echo "secretspec: WARNING $pat_file missing; refresh will fall back to encrypted cache" >&2
+          exit 0
+        fi
+        IFS= read -r PROTON_PASS_PERSONAL_ACCESS_TOKEN < "$pat_file"
+        export PROTON_PASS_PERSONAL_ACCESS_TOKEN
+        $pass_cli logout --force >/dev/null 2>&1 || true
+        $pass_cli login || echo "secretspec: WARNING pass-cli login failed; refresh will fall back to encrypted cache" >&2
+        exit 0
+      ''
+    );
+  };
+  systemd.tmpfiles.rules = [
+    "d /var/lib/secretspec/pass-session 0700 root root -"
+    "d /var/lib/secretspec/home 0700 root root -"
+  ];
   disko.devices.disk.nvme0n1 = {
     type = "disk";
     device = "/dev/nvme0n1";
