@@ -1,8 +1,8 @@
 {
   "name": "nix-repin-package",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "dependencies": {
-    "@mzwing/devin-search-mcp": "0.1.2"
+    "@mzwing/devin-search-mcp": "0.1.3"
   }
 }

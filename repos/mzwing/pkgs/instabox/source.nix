@@ -3,11 +3,11 @@
 { fetchurl }:
 
 let
-  version = "0.8.849";
+  version = "0.8.851";
   src = fetchurl {
     curlOptsList = [ "--compressed" ];
-    url = "https://registry.npmjs.org/instabox/-/instabox-0.8.849.tgz";
-    hash = "sha256-f3q76AmmaZ+oA6uSJ50719QPgdXjTkZSh0q1rBiP5Kw=";
+    url = "https://registry.npmjs.org/instabox/-/instabox-0.8.851.tgz";
+    hash = "sha256-LEf8vRNZT+PaBzXBCPi+KdM76DWGu37VBWFfoEQvMzM=";
   };
 in
 {
