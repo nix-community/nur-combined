@@ -114,16 +114,11 @@ makeScope newScope (
           add_filter( 'site_transient_update_themes', 'ignore_translation_updates' );
         ''
       ) { };
+      antispam-bee = self.callPackage ../pkgs/antispam-bee/package.nix { };
       gutenberg = self.callPackage ../pkgs/gutenberg/package.nix { };
       wp-oidc-roles = self.callPackage ../pkgs/wp-oidc-roles/package.nix { };
     }
     // mapAttrs (_: self.callPackage self.mkWpPlugin) {
-      antispam-bee = {
-        pname = "antispam-bee";
-        version = "2.12.0";
-        id = "antispam-bee";
-        hash = "sha256-RD5nqZYmDLmEJduSdIpHFgMQDVH/zbziSx/g052EJWE=";
-      };
       contact-form-7 = {
         pname = "wp-contact-form-7";
         version = "6.2.6";
