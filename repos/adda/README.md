@@ -10,7 +10,7 @@ Adda's [NUR](https://github.com/nix-community/NUR) repository (`nur.repos.adda`)
 ## Packages (11)
 
 - **`ai-memory`**
-  - version: 3.7.0
+  - version: 3.7.5
   - description: Long-term memory for AI coding agents
   - homepage: <https://aimemory.sh>
   - license: MIT
@@ -71,7 +71,7 @@ Adda's [NUR](https://github.com/nix-community/NUR) repository (`nur.repos.adda`)
   - main program: `rmrfrs`
   - source: [pkgs/rmrfrs/package.nix](pkgs/rmrfrs/package.nix)
 - **`telescope`**
-  - version: 5.2.1
+  - version: 5.4.0
   - description: Use an Android phone's cameras as a webcam
   - homepage: <https://github.com/LunarKittyy/Telescope>
   - license: AGPL-3.0-only
@@ -127,12 +127,13 @@ are forwarded.
 - `just build <attribute>`: build one package. The Build workflow does the same per package, as a
   matrix of jobs generated from the flake's packages, so no single long build serializes the rest.
 - `just update [attribute]`: bump one package, or every package when none is named, with `nix-update`
-  and the per-package flags it needs; every changed package becomes its own commit,
+  and the per-package flags and fixups it needs (telescope's release stamp comes from the release's
+  `manifest.json`); every changed package becomes its own commit,
   `<name>: <old> -> <new>` (through `jj` in a jj checkout, `git` otherwise), and failures are listed at
   the end. CI runs it weekly for `feluda`, `jjfx`, `pinepods`, `pinepods-firewood`, `rimstack`,
-  `rmrfrs`, `workshop-walker` and `zonetimeline-tui` and opens PRs; it needs an
+  `rmrfrs`, `telescope`, `workshop-walker` and `zonetimeline-tui` and opens PRs; it needs an
   `UPDATE_TOKEN` secret (a PAT or GitHub App token with `contents` and
   `pull-requests` write), since PRs opened with `GITHUB_TOKEN` do not trigger the build
-  workflow. `atuin-desktop` and `telescope` need manual hash/stamp fixes after an update.
+  workflow. `atuin-desktop` needs a manual hash fix after an update.
 - `just flake::update [input…]`: update flake inputs manually. Dependabot also opens weekly PRs
   for `flake.lock` and GitHub Actions.

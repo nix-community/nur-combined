@@ -9,6 +9,7 @@
   freetype,
   lib,
   libGL,
+  libgphoto2,
   libX11,
   libXcursor,
   libXi,
@@ -16,6 +17,7 @@
   libxkbcommon,
   makeDesktopItem,
   makeWrapper,
+  pipewire,
   pkg-config,
   pulseaudio,
   rnnoise,
@@ -25,33 +27,36 @@
 }:
 
 let
-  # Opened with dlopen by winit, femtovg and wgpu, so the linker never records them.
+  # Opened with dlopen by winit, femtovg and wgpu, and by the app for DSLRs (libgphoto2; it falls back to the gphoto2
+  # command) and Spout (PipeWire), so the linker never records them.
   dlopenLibs = [
     libGL
     libX11
     libXcursor
     libXi
     libXrandr
+    libgphoto2
     libxkbcommon
+    pipewire
     vulkan-loader
     wayland
   ];
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "telescope";
-  version = "5.2.1";
+  version = "5.4.0";
 
   src = fetchFromGitHub {
     owner = "LunarKittyy";
     repo = "Telescope";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-TBwCXse3qr1DM3i7T3pkajSTbpXDMeqSYxRCf+ClkG4=";
+    hash = "sha256-4QjcvTPCXUHakbs7CIilbM8+oNltrpFANBmTj2XXn7o=";
   };
 
   cargoRoot = "rust";
   buildAndTestSubdir = finalAttrs.cargoRoot;
 
-  cargoHash = "sha256-jda94nZay3dwWz5nzltnFjfhvHJonxqTVBIEB0p6u2k=";
+  cargoHash = "sha256-Inerzrn9Y0E0jAZ2l1aab4rkcGG+8HVZ8t6jX5pg2uA=";
 
   # Menu and sign-in entries the app writes into ~/.local and ~/.config name its own executable, a store path that
   # garbage collection removes; point them at the wrapper on PATH instead.
@@ -63,9 +68,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   # A release stamp: the "dev" default keeps settings in a throwaway profile. Build number from the release's manifest.json.
   env = {
-    TELESCOPE_BUILD = "2648";
+    TELESCOPE_BUILD = "5436";
     TELESCOPE_CHANNEL = "stable";
-    TELESCOPE_COMMIT = "e02e2a8e5f04c99238e137e4095ec16e672eb886";
+    TELESCOPE_COMMIT = "358d0cf2ae001958dbd52e8fb014563e8ccd6a1a";
   };
 
   nativeBuildInputs = [
@@ -110,6 +115,17 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
     mkdir --parents $out/share/icons/hicolor/256x256/apps
     $app/telescope-rs app-icon $out/share/icons/hicolor/256x256/apps/telescope.png
+
+    # Android over USB without USB debugging needs this rule. The app offers to write it into /etc/udev/rules.d, which NixOS
+    # manages, so ship it for services.udev.packages instead. Built from the source's constants; fail if their shape changed.
+    accessory=rust/crates/core/src/accessory.rs
+    grep --quiet --fixed-strings 'pub const RULE: &str = concat!(r#"SUBSYSTEM=="usb", ATTR{idVendor}==""#, vendor!(), r#"", ATTR{idProduct}==""#, products!(), r#"", TAG+="uaccess""#);' $accessory
+    vendor=$(sed --quiet '/^macro_rules! vendor/,/^}/s/^ *"\([^"]*\)"$/\1/p' $accessory)
+    products=$(sed --quiet '/^macro_rules! products/,/^}/s/^ *"\([^"]*\)"$/\1/p' $accessory)
+    [[ -n $vendor && -n $products ]]
+    mkdir --parents $out/lib/udev/rules.d
+    printf 'SUBSYSTEM=="usb", ATTR{idVendor}=="%s", ATTR{idProduct}=="%s", TAG+="uaccess"\n' "$vendor" "$products" \
+      > $out/lib/udev/rules.d/70-telescope-aoa.rules
   '';
 
   postFixup = ''

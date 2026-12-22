@@ -1,6 +1,8 @@
 #!/usr/bin/env just --justfile
 
 set shell := [ "nu", "--commands" ]
+# Recipes that forward arguments run as sh scripts and get them as "$@": `{{ARGS}}` joins them with spaces, and nu
+# rewrites `--flag=value` script arguments and evaluates `--flag=(…)`.
 
 set positional-arguments
 set unstable
@@ -12,26 +14,43 @@ help:
 
 alias g := generate
 # Regenerate README.md and flake.nix from modules/.
+[script("sh")]
 generate *ARGS:
-  nix run .#generate-files {{ARGS}}
+  nix run .#generate-files "$@"
 
 alias f := fmt
+[script("sh")]
 fmt *ARGS:
-  nix fmt {{ARGS}}
+  nix fmt "$@"
 
 alias c := check
+[script("sh")]
 check *ARGS:
-  nix flake check {{ARGS}}
+  nix flake check "$@"
 
 alias b := build
+[script("sh")]
 build PACKAGE *ARGS:
-  nix build .#{{PACKAGE}} {{ARGS}}
+  package=$1
+  shift
+  nix build ".#$package" "$@"
+
+alias r := run
+# Run a package's main program; trailing arguments go to the program.
+[script("sh")]
+run PACKAGE *ARGS:
+  package=$1
+  shift
+  nix run ".#$package" -- "$@"
 
 alias u := update
-# Bump packages to their latest release, one commit per package as `<name>: <old> -> <new>`: one
-# (`just update pinepods`) or, with no name, all of them. Trailing flags go to nix-update.
+# Bump one package (`just update pinepods`) or all to their latest release, one `<name>: <old> -> <new>` commit each; trailing flags go to nix-update.
 [script("nu")]
 update PACKAGE="" *ARGS:
+  # Arguments as given (see `set shell`): argv minus nu and the script's path, without the trailing NUL.
+  let argv = open --raw /proc/self/cmdline | split row (char nul) | drop | skip 2
+  let requested = $argv | first
+  let args = $argv | skip 1
   # Flags a package always needs: hashes nix-update would otherwise leave stale.
   let extra = {
     # Separate frontend and Tauri Cargo.lock files need separate vendor hashes.
@@ -40,7 +59,7 @@ update PACKAGE="" *ARGS:
     # Fork branch, untagged: nix-update names it `0-unstable-<date>`; normalize it below.
     rimstack: [--version=branch=ideas-tip]
   }
-  let packages = if "{{PACKAGE}}" != "" { ["{{PACKAGE}}"] } else {
+  let packages = if $requested != "" { [$requested] } else {
     let system = nix eval --raw --impure --expr builtins.currentSystem
     nix eval --json $".#legacyPackages.($system)" --apply 'ps: builtins.filter (n: (ps.${n}.type or null) == "derivation") (builtins.attrNames ps)'
       | from json
@@ -55,8 +74,8 @@ update PACKAGE="" *ARGS:
     let old_digest = if $package == "rimstack" { open --raw $package_file | hash sha256 } else { "" }
     # nix-update's own commit message, written only when it actually changed something.
     let message_file = (mktemp --suffix .txt)
-    let ok = try {
-      nix develop --command nix-update --flake --use-update-script --write-commit-message $message_file $package ...($extra | get --optional $package | default []) {{ARGS}}
+    mut ok = try {
+      nix develop --command nix-update --flake --use-update-script --write-commit-message $message_file $package ...($extra | get --optional $package | default []) ...$args
       true
     } catch { false }
     if $package == "rimstack" {
@@ -67,6 +86,22 @@ update PACKAGE="" *ARGS:
         open --raw $message_file | str replace --all "-> 0-unstable-" "-> 1.1.0-unstable-" | save --force $message_file
         if (open --raw $package_file | hash sha256) == $old_digest { rm --force $message_file }
       }
+    }
+    if $ok and $package == "telescope" and (open --raw $message_file | is-not-empty) {
+      # The release stamp (build number, channel, commit) isn't in the source; take it from the release's manifest.json.
+      $ok = try {
+        let version = nix eval --raw $".#($package).version"
+        let homepage = nix eval --raw $".#($package).meta.homepage"
+        let manifest = http get --raw $"($homepage)/releases/download/v($version)/manifest.json" | into binary | decode utf-8 | from json
+        if $manifest.version != $version { error make { msg: $"manifest.json is for ($manifest.version), not ($version)" } }
+        let stamp = { TELESCOPE_BUILD: ($manifest.build | into string), TELESCOPE_CHANNEL: $manifest.channel, TELESCOPE_COMMIT: $manifest.commit }
+        let stamped = $stamp | items {|name, value| {name: $name, value: $value} } | reduce --fold (open --raw $package_file) {|it, text|
+          if not ($text | str contains $"($it.name) = \"") { error make { msg: $"($package_file) has no ($it.name)" } }
+          $text | str replace --regex $"($it.name) = \"[^\"]*\"" $"($it.name) = \"($it.value)\""
+        }
+        $stamped | save --force $package_file
+        true
+      } catch {|e| print --stderr $e.msg; false }
     }
     let message = if ($message_file | path exists) { open --raw $message_file | str trim } else { "" }
     rm --force $message_file

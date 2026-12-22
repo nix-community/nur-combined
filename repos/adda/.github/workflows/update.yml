@@ -9,9 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Bumped by hand: telescope stamps a release build number and commit, atuin-desktop has a per-system
-        # node_modules hash nix-update does not refresh.
-        package: [feluda, jjfx, pinepods, pinepods-firewood, rimstack, rmrfrs, workshop-walker, zonetimeline-tui]
+        # Bumped by hand: atuin-desktop has a per-system node_modules hash nix-update does not refresh.
+        package: [feluda, jjfx, pinepods, pinepods-firewood, rimstack, rmrfrs, telescope, workshop-walker, zonetimeline-tui]
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v32
