@@ -7,16 +7,16 @@
 }:
 
 let
-  version = "2.1.353";
+  version = "2.1.354";
 
   sources = {
     x86_64-linux = {
       arch = "linux-x64";
-      hash = "sha256-X5iMVcyM1vW/qoFYqzHEbPrLcV0RI/BowezPt8eefoc=";
+      hash = "sha256-LdhCbvUCBevG64olq6BAt8zkl3YFc6DcbHjjmwNgMOI=";
     };
     aarch64-linux = {
       arch = "linux-arm64";
-      hash = "sha256-Ej7C6WKWhupTIjzT59D5i6s3Re0ImJAisGrzvRiFLio=";
+      hash = "sha256-oFlI1zhLt/z1mN6KV5YEaQkgPBNnEYemlTYw8HjajLU=";
     };
   };
 
